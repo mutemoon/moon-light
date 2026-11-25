@@ -16,6 +16,10 @@ pub const Out = struct {
 
 pub const Config = struct {
     key: wire.Key,
+    /// Set for a match the control plane arranged: it is played once and reported.
+    match: wire.Id = wire.no_id,
+    /// Start without the missing once this many seconds have passed and somebody is here; 0 = wait forever.
+    patience: f64 = 0,
     /// Humans to wait for before the clock starts.
     wait_for: u4 = 2,
     /// Seconds after the last packet before a bot takes over.
@@ -38,7 +42,7 @@ const Link = struct {
 };
 
 const SeatState = struct {
-    ident: u64 = 0,
+    ident: wire.Id = wire.no_id,
     live: ?Link = null,
     /// A newer handshake, promoted by the first packet sealed with its keys.
     pending: ?Link = null,
@@ -65,6 +69,8 @@ pub const Host = struct {
     started: bool = false,
     over: f64 = 0,
     last_human: f64 = 0,
+    born: f64 = 0,
+    ended: f64 = 0,
     seat: [rep.seats]SeatState = @splat(.{}),
     rng: std.Random,
     stats: Stats = .{},
@@ -164,18 +170,22 @@ pub const Host = struct {
         return false;
     }
 
+    fn idle(id: wire.Id) bool {
+        return std.mem.eql(u8, &id, &wire.no_id);
+    }
+
     fn assign(h: *Host, grant: wire.Grant) ?rep.Seat {
-        if (grant.ident == 0) return null;
-        for (h.seat, 0..) |s, i| if (s.ident == grant.ident) return @intCast(i);
+        if (idle(grant.ident) or !std.mem.eql(u8, &grant.match, &h.cfg.match)) return null;
+        for (h.seat, 0..) |s, i| if (std.mem.eql(u8, &s.ident, &grant.ident)) return @intCast(i);
         if (grant.seat < rep.seats) {
-            if (h.seat[grant.seat].ident != 0) return null;
+            if (!idle(h.seat[grant.seat].ident)) return null;
             h.seat[grant.seat].ident = grant.ident;
             return grant.seat;
         }
         // Any seat: fill the sides evenly.
         for (0..rep.seats) |k| {
             const i = (k % 2) * game.team_size + k / 2;
-            if (h.seat[i].ident != 0) continue;
+            if (!idle(h.seat[i].ident)) continue;
             h.seat[i].ident = grant.ident;
             return @intCast(i);
         }
@@ -244,7 +254,7 @@ pub const Host = struct {
     /// One 30 Hz step: simulate, capture, send.
     pub fn step(h: *Host, now: f64, out: Out) !void {
         if (h.humans() > 0) h.last_human = now;
-        const abandoned = h.started and now - h.last_human > h.cfg.abandon;
+        const abandoned = h.cfg.rematch > 0 and h.started and now - h.last_human > h.cfg.abandon;
         if (abandoned or (h.over > 0 and now >= h.over)) {
             h.started = !abandoned;
             // Seats are kept for people who are here, or may still be reconnecting.
@@ -261,12 +271,15 @@ pub const Host = struct {
             s.tokens = @min(60, s.tokens + 30 * game.dt);
             if (s.here and now - s.last_heard > h.cfg.takeover) h.control(@intCast(i), false);
             // Before the start an absent player frees the seat for somebody else.
-            if (!h.started and !s.here and s.ident != 0 and now - s.last_heard > h.cfg.takeover) s.* = .{};
+            if (!h.started and !s.here and !idle(s.ident) and now - s.last_heard > h.cfg.takeover) s.* = .{};
         }
-        if (!h.started and h.humans() >= h.cfg.wait_for) h.started = true;
+        if (h.born == 0) h.born = now;
+        const tired = h.cfg.patience > 0 and now - h.born > h.cfg.patience and h.humans() > 0;
+        if (!h.started and (tired or h.humans() >= h.cfg.wait_for)) h.started = true;
         h.g.events.clearRetainingCapacity();
         if (h.started) h.g.tick();
         if (h.g.winner != null and h.over == 0 and h.cfg.rematch > 0) h.over = now + h.cfg.rematch;
+        if (h.g.winner != null and h.ended == 0) h.ended = now;
         h.tick += 1;
         const f = h.frame(h.tick);
         var human: [rep.seats]bool = undefined;
@@ -274,6 +287,13 @@ pub const Host = struct {
         h.track.capture(h.g, f, h.tick, .{ .match = h.match, .waiting_for = if (h.started) 0 else h.cfg.wait_for -| h.humans(), .human = human });
         for (f.ev) |b| h.stats.dropped_events += b.dropped;
         for (&h.seat, 0..) |*s, i| if (s.live != null and s.here) h.snapshot(s, @intCast(i), f, out);
+    }
+
+    /// An arranged match that has run its course and may be reported and dropped.
+    pub fn finished(h: *const Host, now: f64) bool {
+        if (idle(h.cfg.match)) return false;
+        if (h.ended > 0) return now - h.ended > 8; // leave the result on screen a moment
+        return h.born > 0 and now - @max(h.born, h.last_human) > h.cfg.abandon;
     }
 
     fn frame(h: *Host, tick: u32) *rep.Frame {

@@ -3,6 +3,9 @@
 const std = @import("std");
 const wire = @import("wire.zig");
 const lan = @import("lan.zig");
+const fleet = @import("fleet.zig");
+const rep = @import("rep.zig");
+const game = @import("../sim/game.zig");
 const host_mod = @import("host.zig");
 const Udp = @import("../udp.zig").Udp;
 const Host = host_mod.Host;
@@ -19,6 +22,8 @@ pub const Options = struct {
     stop: ?*const std.atomic.Value(bool) = null,
     /// Answer probes on the local network with the first room's code.
     lan: bool = false,
+    /// Open a room for every match a valid ticket names.
+    fleet: ?struct { key: wire.Key, box: *fleet.Mailbox, max_rooms: u32 } = null,
     /// One JSON line of numbers every ten seconds.
     report: bool = true,
 };
@@ -61,7 +66,10 @@ pub fn work(gpa: std.mem.Allocator, io: std.Io, o: Options) !void {
     defer rooms.deinit(gpa);
     for (o.codes) |code| try rooms.append(gpa, try Host.init(gpa, .{ .key = wire.roomKey(code), .wait_for = o.wait, .rematch = o.rematch }, rng.int(u64) >> 1, rng));
     defer for (rooms.items) |h| h.deinit();
-    if (rooms.items.len == 0) return;
+    if (rooms.items.len == 0 and o.fleet == null) return;
+    // Matches already played: their tickets stay valid for a while, and must not open them again.
+    var played: [512]wire.Id = @splat(wire.no_id);
+    var played_n: usize = 0;
 
     const clock = std.Io.Clock.awake;
     const t0 = clock.now(io);
@@ -84,7 +92,17 @@ pub fn work(gpa: std.mem.Allocator, io: std.Io, o: Options) !void {
             for (messages[0..n]) |m| if (o.lan and lan.isProbe(m.data)) {
                 var buf: [lan.probe_len]u8 = undefined;
                 Socket.send(&sock, m.from, lan.answer(&buf, o.codes[0], rooms.items[0].humans()));
-            } else route(rooms.items, m.from, m.data, secs, ms, out);
+            } else {
+                if (o.fleet) |f| if (rooms.items.len < f.max_rooms) if (arranged(f.key, m.data, ms)) |g| {
+                    const known = for (rooms.items) |h| {
+                        if (std.mem.eql(u8, &h.cfg.match, &g.match)) break true;
+                    } else for (played) |id| {
+                        if (std.mem.eql(u8, &id, &g.match)) break true;
+                    } else false;
+                    if (!known) try rooms.append(gpa, try Host.init(gpa, .{ .key = f.key, .match = g.match, .wait_for = @max(1, g.humans), .patience = 45, .rematch = 0 }, rng.int(u64) >> 1, rng));
+                };
+                route(rooms.items, m.from, m.data, secs, ms, out);
+            };
             sock.flush();
             if (err) |e| switch (e) {
                 error.Timeout => {},
@@ -97,6 +115,21 @@ pub fn work(gpa: std.mem.Allocator, io: std.Io, o: Options) !void {
         const start = now;
         for (rooms.items) |h| try h.step(@as(f64, @floatFromInt(now)) / 1e9, out);
         sock.flush();
+        if (o.fleet) |f| {
+            var i: usize = 0;
+            while (i < rooms.items.len) {
+                const h = rooms.items[i];
+                if (!h.finished(@as(f64, @floatFromInt(now)) / 1e9) or !f.box.push(outcome(h))) {
+                    i += 1;
+                    continue;
+                }
+                played[played_n % played.len] = h.cfg.match;
+                played_n += 1;
+                h.deinit();
+                _ = rooms.swapRemove(i);
+            }
+            f.box.rooms.store(@intCast(rooms.items.len), .monotonic);
+        }
         now = t0.durationTo(clock.now(io)).nanoseconds;
         busy += now - start;
         worst = @max(worst, now - start);
@@ -138,4 +171,23 @@ fn route(rooms: []const *Host, from: Addr, pkt: []const u8, now: f64, ms: u64, o
     } else if (wire.upConn(pkt)) |id| {
         for (rooms) |h| if (h.owns(id)) return h.receive(from, pkt, now, ms, out);
     }
+}
+
+/// The grant of a match the control plane arranged, when this is a current request to join one.
+fn arranged(key: wire.Key, pkt: []const u8, now_ms: u64) ?wire.Grant {
+    if (pkt.len == 0 or pkt[0] != @intFromEnum(wire.Kind.connect)) return null;
+    const c = wire.openConnect(pkt, key) catch return null;
+    if (!c.same_version or now_ms > c.grant.expires_ms or std.mem.eql(u8, &c.grant.match, &wire.no_id)) return null;
+    return c.grant;
+}
+
+fn outcome(h: *const Host) fleet.Report {
+    var r: fleet.Report = .{ .match = h.cfg.match, .winner = if (h.g.winner) |w| @intCast(w) else null, .duration_s = @intFromFloat(@min(h.g.time, 65535)), .outcomes = undefined, .n = 0 };
+    for (h.seat, 0..) |s, i| {
+        if (std.mem.eql(u8, &s.ident, &wire.no_id)) continue;
+        const p = h.g.w.get(h.g.seatHero(@intCast(i)), .hero).?;
+        r.outcomes[r.n] = .{ .seat = @intCast(i), .left = !s.here, .kills = p.kills, .deaths = p.deaths, .assists = p.assists, .cs = p.cs };
+        r.n += 1;
+    }
+    return r;
 }

@@ -14,6 +14,7 @@ test {
     _ = @import("net/host_tests.zig");
     _ = @import("net_play.zig");
     _ = @import("net/lan.zig");
+    _ = @import("net/fleet.zig");
     _ = @import("lan_play.zig");
     _ = @import("udp.zig");
     _ = @import("audio/mixer.zig");

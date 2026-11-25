@@ -16,8 +16,7 @@ pub const Report = struct { ok: bool, seated: u32, rooms: u32, down_packets: u64
 const Dumb = struct {
     sock: Udp,
     to: Addr,
-    server: wire.Key,
-    grant: wire.Grant,
+    ticket: wire.Ticket,
     crand: wire.Rand,
     conn: ?u32 = null,
     up: wire.Key = undefined,
@@ -41,14 +40,18 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, o: Options) !Report {
         const room = i / o.clients;
         var name: [32]u8 = undefined;
         const any: Addr = .{ .ip4 = .unspecified(0) };
+        var key: wire.Key = undefined;
+        rng.bytes(&key);
+        var nonce: [12]u8 = undefined;
+        rng.bytes(&nonce);
+        var ident: wire.Id = wire.no_id;
+        std.mem.writeInt(u64, ident[0..8], i + 1, .little);
         c.* = .{
             .sock = try Udp.bind(io, any),
             .to = .{ .ip4 = .loopback(o.port + @as(u16, @intCast(room % o.workers))) },
-            .server = wire.roomKey(try std.fmt.bufPrint(&name, "LOAD-{d}", .{room})),
-            .grant = .{ .match = 0, .ident = i + 1, .seat = rep.seats, .expires_ms = std.math.maxInt(u64), .key = undefined },
+            .ticket = wire.sealGrant(wire.roomKey(try std.fmt.bufPrint(&name, "LOAD-{d}", .{room})), .{ .match = wire.no_id, .ident = ident, .seat = rep.seats, .humans = 0, .expires_ms = std.math.maxInt(u64), .key = key }, nonce),
             .crand = undefined,
         };
-        rng.bytes(&c.grant.key);
         rng.bytes(&c.crand);
         made += 1;
     }
@@ -78,9 +81,7 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, o: Options) !Report {
                 c.seq += 1;
                 c.sock.send(io, &c.to, wire.sealUp(&pkt, id, c.seq, try w.finish(), c.up)) catch {};
             } else if (step % 8 == 0) {
-                var nonce: [12]u8 = undefined;
-                rng.bytes(&nonce);
-                c.sock.send(io, &c.to, wire.sealConnect(&pkt, c.server, c.grant, c.crand, nonce)) catch {};
+                c.sock.send(io, &c.to, wire.sealConnect(&pkt, &c.ticket, c.crand)) catch {};
             }
         }
         const next = @divTrunc(@as(i96, step + 1) * std.time.ns_per_s, 30);
@@ -106,10 +107,10 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, o: Options) !Report {
 fn take(c: *Dumb, pkt: []const u8) void {
     if (pkt.len == 0) return;
     if (pkt[0] == @intFromEnum(wire.Kind.accept) and c.conn == null) {
-        const a = wire.openAccept(pkt, c.grant.key, c.crand) catch return;
+        const a = wire.openAccept(pkt, c.ticket.key, c.crand) catch return;
         c.conn = a.conn;
-        c.up = wire.derive(c.grant.key, c.crand, a.srand, "up");
-        c.down = wire.derive(c.grant.key, c.crand, a.srand, "down");
+        c.up = wire.derive(c.ticket.key, c.crand, a.srand, "up");
+        c.down = wire.derive(c.ticket.key, c.crand, a.srand, "down");
     } else if (pkt[0] == @intFromEnum(wire.Kind.down) and c.conn != null) {
         var buf: [wire.mtu]u8 = undefined;
         const o = wire.openDown(&buf, pkt, c.down) catch return;

@@ -5,7 +5,7 @@ import type { ApiError, Routes } from "./gen.ts";
 export type Schema =
   | ["bool"]
   | ["int", number, number]
-  | ["str", number, number, "text" | "email" | "id" | "name"]
+  | ["str", number, number, "text" | "email" | "id" | "name" | "code"]
   | ["enum", string[]]
   | ["opt", Schema]
   | ["list", number, Schema]
@@ -16,7 +16,7 @@ export type Schema =
 export interface RouteInfo {
   method: "GET" | "POST" | "DELETE";
   path: string;
-  auth: "none" | "session" | "verified";
+  auth: "none" | "session" | "verified" | "fleet";
   req: string;
   res: string;
 }
@@ -25,6 +25,7 @@ const formats = {
   text: /^[^\p{Cc}]*$/u,
   email: /^[^\s@\p{Cc}]+@[^\s@\p{Cc}]+$/u,
   id: /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+  code: /^[A-HJ-NP-Z2-9]+$/,
   name: /^[\p{L}\p{N}_]+$/u,
 };
 

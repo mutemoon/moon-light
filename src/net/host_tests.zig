@@ -20,13 +20,13 @@ test "soak: frames match under loss, reordering, duplicates and an outage; same 
 
 test "handshake: wrong key, stale grant, altered bytes and other versions get no seat" {
     const key = wire.roomKey("ABCD");
-    const grant: wire.Grant = .{ .match = 0, .ident = 7, .seat = rep.seats, .expires_ms = 1000, .key = @splat(9) };
+    const grant: wire.Grant = .{ .match = wire.no_id, .ident = @splat(7), .seat = rep.seats, .humans = 0, .expires_ms = 1000, .key = @splat(9) };
     var buf: [wire.mtu]u8 = undefined;
-    const pkt = wire.sealConnect(&buf, key, grant, @splat(1), @splat(2));
-    try expect((try wire.openConnect(pkt, key)).grant.ident == 7);
+    const pkt = wire.sealConnect(&buf, &wire.sealGrant(key, grant, @splat(2)), @splat(1));
+    try expect((try wire.openConnect(pkt, key)).grant.ident[3] == 7);
     try std.testing.expectError(error.Forged, wire.openConnect(pkt, wire.roomKey("ABCE")));
     try std.testing.expectError(error.Forged, wire.openConnect(pkt[0..600], key));
-    for ([_]usize{ 1, 10, 22, 40, 60 }) |i| {
+    for ([_]usize{ 25, 30, 40, 60, 132 }) |i| {
         var bad = buf;
         bad[i] ^= 1;
         try std.testing.expectError(error.Forged, wire.openConnect(&bad, key));
@@ -46,14 +46,14 @@ test "handshake: a client from another build is told so, and takes no seat" {
     const key = wire.roomKey("ABCD");
     const h = try host_mod.Host.init(gpa, .{ .key = key }, 1, prng.random());
     defer h.deinit();
-    const grant: wire.Grant = .{ .match = 0, .ident = 7, .seat = rep.seats, .expires_ms = 1000, .key = @splat(9) };
+    const grant: wire.Grant = .{ .match = wire.no_id, .ident = @splat(7), .seat = rep.seats, .humans = 0, .expires_ms = 1000, .key = @splat(9) };
     var dummy: u8 = 0;
-    const c = try client_mod.Client.init(gpa, key, grant, prng.random());
+    const c = try client_mod.Client.init(gpa, wire.sealGrant(key, grant, @splat(2)), prng.random());
     defer c.deinit();
     var buf: [wire.mtu]u8 = undefined;
-    // Same bytes a different build would produce: its own fingerprint, sealed as associated data.
-    h.receive(here, wire.sealConnectAs(&buf, key, grant, c.crand, @splat(2), wire.proto ^ 1), 0, 0, .{ .ctx = &dummy, .send = Reply.send });
-    try expect(Reply.len > 0 and h.seat[0].ident == 0);
+    // The bytes a different build would produce.
+    h.receive(here, wire.sealConnectAs(&buf, &c.ticket, c.crand, wire.proto ^ 1), 0, 0, .{ .ctx = &dummy, .send = Reply.send });
+    try expect(Reply.len > 0 and h.seat[0].ident[0] == 0);
     c.receive(Reply.buf[0..Reply.len], 0);
     try expect(c.state == .wrong_version);
 }
@@ -121,16 +121,16 @@ test "room: an abandoned match resets, frees its seats and waits for people agai
     defer h.deinit();
     var dummy: u8 = 0;
     const out: host_mod.Out = .{ .ctx = &dummy, .send = Null.send };
-    h.seat[3].ident = 9;
+    h.seat[3].ident = @splat(9);
     h.seat[3].last_heard = 0;
     h.control(3, true);
     try h.step(1, out);
     try expect(h.started and h.g.time > 0);
     try h.step(10, out); // silent past the takeover limit: a bot plays, the seat is kept
-    try expect(h.started and h.humans() == 0 and h.seat[3].ident == 9);
+    try expect(h.started and h.humans() == 0 and h.seat[3].ident[0] == 9);
     const match = h.match;
     try h.step(75, out);
-    try expect(!h.started and h.seat[3].ident == 0 and h.match == match + 1 and h.g.time == 0);
+    try expect(!h.started and h.seat[3].ident[0] == 0 and h.match == match + 1 and h.g.time == 0);
 }
 
 test "fog: a hero in brush is absent from the enemy's bytes and back when it acts" {
@@ -210,7 +210,7 @@ test "prediction: the hero starts walking on the next step despite 200 ms of lag
     const key = wire.roomKey("x");
     const h = try host_mod.Host.init(gpa, .{ .key = key, .wait_for = 1 }, 4, prng.random());
     defer h.deinit();
-    const c = try client_mod.Client.init(gpa, key, .{ .match = 0, .ident = 1, .seat = 0, .expires_ms = 1, .key = @splat(3) }, prng.random());
+    const c = try client_mod.Client.init(gpa, wire.sealGrant(key, .{ .match = wire.no_id, .ident = @splat(1), .seat = 0, .humans = 0, .expires_ms = 1, .key = @splat(3) }, @splat(1)), prng.random());
     defer c.deinit();
     const Pipe = struct {
         const P = struct { at: u32, len: usize, b: [wire.mtu]u8 };
@@ -263,4 +263,45 @@ test "prediction: the hero starts walking on the next step despite 200 ms of lag
     const drawn = c.mirror.?.g.w.get(c.mirror.?.g.player, .pos).?.p;
     try expect(real.dist(start) > 800 and drawn.dist(real) < 10 and c.predictor.snaps == 0);
     try expect(c.predictor.error_sum / @as(f64, @floatFromInt(c.predictor.error_n)) < 25);
+}
+
+test "arranged match: one play, its own tickets only, done after the result or when nobody stays" {
+    var prng: std.Random.DefaultPrng = .init(8);
+    const key = wire.roomKey("fleet");
+    const id: wire.Id = @splat(4);
+    const h = try host_mod.Host.init(gpa, .{ .key = key, .match = id, .wait_for = 10, .patience = 45, .rematch = 0 }, 1, prng.random());
+    defer h.deinit();
+    var dummy: u8 = 0;
+    const out: host_mod.Out = .{ .ctx = &dummy, .send = Null.send };
+    var buf: [wire.mtu]u8 = undefined;
+    var grant: wire.Grant = .{ .match = @splat(5), .ident = @splat(7), .seat = 6, .humans = 10, .expires_ms = 1000, .key = @splat(9) };
+    h.receive(here, wire.sealConnect(&buf, &wire.sealGrant(key, grant, @splat(2)), @splat(1)), 0, 0, out);
+    try expect(h.seat[6].ident[0] == 0); // another match's ticket
+    grant.match = id;
+    h.receive(here, wire.sealConnect(&buf, &wire.sealGrant(key, grant, @splat(2)), @splat(1)), 0, 2000, out);
+    try expect(h.seat[6].ident[0] == 0); // out of date
+    h.receive(here, wire.sealConnect(&buf, &wire.sealGrant(key, grant, @splat(2)), @splat(1)), 0, 0, out);
+    try expect(h.seat[6].ident[0] == 7);
+    h.control(6, true);
+    h.seat[6].last_heard = 1000;
+    try h.step(1, out);
+    try expect(!h.started);
+    try h.step(50, out);
+    try expect(h.started and !h.finished(51));
+    h.g.winner = 1;
+    try h.step(60, out);
+    try expect(!h.finished(61) and h.finished(70));
+    h.ended = 0;
+    h.g.winner = null;
+    try expect(h.finished(60 + 61));
+}
+
+test "ticket: text survives a round trip and its layout is the one web/proto writes" {
+    var k: wire.Key = undefined;
+    for (&k, 0..) |*b, i| b.* = @intCast(i);
+    const t = wire.sealGrant(k, .{ .match = @splat(0x11), .ident = @splat(0x22), .seat = 3, .humans = 9, .expires_ms = 0x123456789a, .key = k }, @splat(7));
+    var buf: [wire.Ticket.text_len]u8 = undefined;
+    const back = try wire.Ticket.parse(t.text(&buf));
+    try expect(std.meta.eql(back, t));
+    try std.testing.expectError(error.BadTicket, wire.Ticket.parse(buf[1..]));
 }

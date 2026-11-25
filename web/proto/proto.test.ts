@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { routes, schemas } from "./gen.ts";
+import { grantExample, routes, schemas } from "./gen.ts";
+import { sealTicket } from "./grant.ts";
 import { call, check, type Schema } from "./runtime.ts";
 
 const id = "01890a5d-ac96-774b-bcce-b302099a8057";
@@ -13,7 +14,7 @@ function sample(s: Schema): unknown {
     case "ref": return sample(schemas[s[1]]!);
     case "bool": return true;
     case "int": return s[2];
-    case "str": return s[3] === "id" ? id : s[3] === "email" ? "a@b.c" : "a".repeat(s[1]);
+    case "str": return s[3] === "id" ? id : s[3] === "email" ? "a@b.c" : s[3] === "code" ? "A".repeat(s[1]) : "a".repeat(s[1]);
     case "enum": return s[1][0];
     case "opt": return sample(s[1]);
     case "list": return [sample(s[2])];
@@ -51,6 +52,12 @@ test("limits and formats", () => {
   assert.equal(check(["int", 0, 255], 256), "$");
   assert.equal(check(["int", 0, 255], 1.5), "$");
   assert.equal(check(schemas.Push!, { type: "constructor", data: {} }), "$");
+});
+
+test("grant: TypeScript seals exactly what Zig seals", async () => {
+  const key = Uint8Array.from({ length: 32 }, (_, i) => i);
+  const text = await sealTicket(key, { match: "11111111-1111-1111-1111-111111111111", ident: "22222222-2222-2222-2222-222222222222", seat: 3, humans: 9, expires_ms: 0x123456789a, key }, new Uint8Array(12).fill(7));
+  assert.equal(text, grantExample);
 });
 
 test("routes: names, paths and methods are unique", () => {

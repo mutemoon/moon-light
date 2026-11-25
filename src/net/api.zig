@@ -4,7 +4,7 @@ const std = @import("std");
 const types = @import("../sim/types.zig");
 const data = @import("../sim/data.zig");
 
-pub const Format = enum { text, email, id, name };
+pub const Format = enum { text, email, id, name, code };
 
 /// A JSON string with limits, carried by generated validators on both sides.
 pub fn Str(comptime min: u32, comptime max: u32, comptime f: Format) type {
@@ -45,7 +45,8 @@ pub const Rank = struct { tier: Tier, division: u8, points: u16, wins: u32, loss
 
 pub const Register = struct { email: Email, password: Password, name: Name };
 pub const Login = struct { email: Email, password: Password, platform: Platform };
-pub const Session = struct { token: Token, expires_at: Time, account: Account };
+/// `token` is null for the website, whose session lives in an HttpOnly cookie.
+pub const Session = struct { token: ?Token, expires_at: Time, account: Account };
 pub const VerifyEmail = struct { token: Token };
 pub const ForgotPassword = struct { email: Email };
 pub const ResetPassword = struct { token: Token, password: Password };
@@ -53,34 +54,56 @@ pub const ResetPassword = struct { token: Token, password: Password };
 pub const Friend = struct { profile: Profile, state: FriendState, since: Time };
 pub const Friends = struct { friends: List(Friend, 300) };
 pub const FriendTarget = struct { id: Id };
+pub const FriendName = struct { name: Name };
 
-pub const RoomSeat = struct { team: u1, slot: u8, kind: SeatKind, profile: ?Profile, hero: ?data.HeroKind, ready: bool };
-pub const Room = struct { id: Id, code: Str(6, 6, .text), name: Str(1, 24, .text), mode: RoomMode, host: Id, seats: List(RoomSeat, 2 * types.team_size), private: bool };
-pub const CreateRoom = struct { name: Str(1, 24, .text), private: bool, password: ?Str(1, 32, .text) };
-pub const JoinRoom = struct { code: Str(6, 6, .text), password: ?Str(1, 32, .text) };
-pub const SetSeat = struct { room: Id, team: u1, slot: u8, kind: SeatKind, hero: ?data.HeroKind, ready: bool };
-pub const RoomTarget = struct { room: Id };
+pub const RoomSeat = struct { team: u1, slot: u8, kind: SeatKind, profile: ?Profile, hero: HeroKind, ready: bool };
+pub const Code = Str(6, 6, .code);
+pub const RoomName = Str(1, 24, .text);
+pub const RoomPassword = Str(1, 32, .text);
+pub const Room = struct { code: Code, name: RoomName, host: Id, locked: bool, seats: List(RoomSeat, 2 * types.team_size) };
+pub const CreateRoom = struct { name: RoomName, password: ?RoomPassword };
+pub const JoinRoom = struct { code: Code, password: ?RoomPassword };
+/// Where the caller wants to sit, and as whom.
+pub const TakeSeat = struct { team: u1, slot: u8, hero: HeroKind, ready: bool };
+/// Host only; putting `open`, `closed` or `bot` on a person's seat removes them from the room.
+pub const ArrangeSeat = struct { team: u1, slot: u8, kind: SeatKind };
 
-pub const Enqueue = struct { proto: Str(16, 16, .text) };
-pub const Queue = struct { ticket: Id, since: Time, estimate_s: u16 };
-/// Everything a client needs to dial a game server; `grant` is a signed, single-use connect token.
-pub const MatchReady = struct { match: Id, host: Str(1, 255, .text), port: u16, grant: Str(1, 2048, .text), expires_at: Time };
-pub const PlayerResult = struct { profile: Profile, team: u1, hero: data.HeroKind, kills: u16, deaths: u16, assists: u16, cs: u16, points_delta: i16 };
-pub const Match = struct { id: Id, mode: RoomMode, started_at: Time, duration_s: u16, winner: ?u1, players: List(PlayerResult, 2 * types.team_size) };
+pub const Queue = struct { since: Time, waiting: u32 };
+/// `invite` goes into the game client as is: moon://host:port/t.<ticket>
+pub const MatchReady = struct { match: Id, mode: RoomMode, invite: Str(1, 512, .text), expires_at: Time };
+pub const PlayerResult = struct { profile: Profile, team: u1, hero: HeroKind, kills: u16, deaths: u16, assists: u16, cs: u16, points_delta: i16 };
+pub const MatchState = enum { running, finished, abandoned };
+pub const Match = struct { id: Id, mode: RoomMode, state: MatchState, started_at: Time, duration_s: u16, winner: ?u1, players: List(PlayerResult, 2 * types.team_size) };
 pub const Matches = struct { matches: List(Match, 50) };
 
-/// Server-sent events on /v1/events.
+pub const Standing = struct { place: u32, profile: Profile };
+pub const Leaderboard = struct { season: u16, standings: List(Standing, 100) };
+
+/// Everything a page needs when it connects.
+pub const Hello = struct { account: Account, rank: Rank, friends: List(Friend, 300), room: ?Room, queue: ?Queue, match: ?MatchReady };
+/// Messages on the /v1/events WebSocket, server to page. The first is `hello`.
 pub const Push = union(enum) {
-    presence: Profile,
+    hello: Hello,
+    profile: Profile,
     friend: Friend,
+    friend_removed: Id,
     room: Room,
-    room_closed: Id,
+    room_left: Code,
+    queue: Queue,
+    queue_left: Empty,
     match_ready: MatchReady,
-    queue_cancelled: Id,
+    match_over: Match,
 };
 
+/// Game server to control plane, signed with the fleet key (header x-moon-sig = hex HMAC-SHA256 of "time.body").
+pub const ServerId = Str(1, 64, .name);
+pub const Heartbeat = struct { server: ServerId, host: Str(1, 255, .text), port: u16, workers: u8, proto: Str(16, 16, .text), rooms: u32, capacity: u32, draining: bool };
+pub const Outcome = struct { seat: u8, left: bool, kills: u16, deaths: u16, assists: u16, cs: u16 };
+/// `winner` null: nobody finished it.
+pub const MatchReport = struct { server: ServerId, match: Id, winner: ?u1, duration_s: u16, outcomes: List(Outcome, 2 * types.team_size) };
+
 pub const Method = enum { GET, POST, DELETE };
-pub const Auth = enum { none, session, verified };
+pub const Auth = enum { none, session, verified, fleet };
 pub const Route = struct { name: []const u8, method: Method, path: []const u8, auth: Auth, req: type, res: type };
 
 fn route(comptime name: []const u8, comptime method: Method, comptime path: []const u8, comptime auth: Auth, comptime Req: type, comptime Res: type) Route {
@@ -91,21 +114,26 @@ pub const routes = [_]Route{
     route("register", .POST, "/v1/auth/register", .none, Register, Empty),
     route("login", .POST, "/v1/auth/login", .none, Login, Session),
     route("logout", .POST, "/v1/auth/logout", .session, Empty, Empty),
+    route("resendVerify", .POST, "/v1/auth/resend", .session, Empty, Empty),
     route("verifyEmail", .POST, "/v1/auth/verify", .none, VerifyEmail, Empty),
     route("forgotPassword", .POST, "/v1/auth/forgot", .none, ForgotPassword, Empty),
     route("resetPassword", .POST, "/v1/auth/reset", .none, ResetPassword, Empty),
     route("me", .GET, "/v1/me", .session, Empty, Account),
     route("friends", .GET, "/v1/friends", .session, Empty, Friends),
-    route("friendRequest", .POST, "/v1/friends/request", .verified, FriendTarget, Friend),
+    route("friendRequest", .POST, "/v1/friends/request", .verified, FriendName, Friend),
     route("friendAccept", .POST, "/v1/friends/accept", .verified, FriendTarget, Friend),
     route("friendRemove", .POST, "/v1/friends/remove", .session, FriendTarget, Empty),
     route("friendBlock", .POST, "/v1/friends/block", .session, FriendTarget, Empty),
     route("createRoom", .POST, "/v1/rooms", .verified, CreateRoom, Room),
     route("joinRoom", .POST, "/v1/rooms/join", .verified, JoinRoom, Room),
-    route("setSeat", .POST, "/v1/rooms/seat", .verified, SetSeat, Room),
-    route("leaveRoom", .POST, "/v1/rooms/leave", .verified, RoomTarget, Empty),
-    route("startRoom", .POST, "/v1/rooms/start", .verified, RoomTarget, Empty),
-    route("enqueue", .POST, "/v1/queue", .verified, Enqueue, Queue),
+    route("takeSeat", .POST, "/v1/rooms/seat", .verified, TakeSeat, Room),
+    route("arrangeSeat", .POST, "/v1/rooms/arrange", .verified, ArrangeSeat, Room),
+    route("leaveRoom", .POST, "/v1/rooms/leave", .session, Empty, Empty),
+    route("startRoom", .POST, "/v1/rooms/start", .verified, Empty, Empty),
+    route("enqueue", .POST, "/v1/queue", .verified, Empty, Queue),
     route("dequeue", .DELETE, "/v1/queue", .session, Empty, Empty),
     route("matches", .GET, "/v1/matches", .session, Empty, Matches),
+    route("leaderboard", .GET, "/v1/leaderboard", .none, Empty, Leaderboard),
+    route("heartbeat", .POST, "/v1/fleet/heartbeat", .fleet, Heartbeat, Empty),
+    route("report", .POST, "/v1/fleet/report", .fleet, MatchReport, Empty),
 };

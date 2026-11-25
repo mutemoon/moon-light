@@ -16,8 +16,7 @@ const max_delay = 8;
 
 pub const Client = struct {
     gpa: std.mem.Allocator,
-    server: wire.Key,
-    grant: wire.Grant,
+    ticket: wire.Ticket,
     rng: std.Random,
     state: State = .connecting,
     seat: rep.Seat = 0,
@@ -54,10 +53,10 @@ pub const Client = struct {
 
     stats: struct { snapshots: u64 = 0, no_base: u64 = 0, bad: u64 = 0, stalls: u64 = 0, skips: u64 = 0, bytes: u64 = 0 } = .{},
 
-    pub fn init(gpa: std.mem.Allocator, server: wire.Key, grant: wire.Grant, rng: std.Random) !*Client {
+    pub fn init(gpa: std.mem.Allocator, ticket: wire.Ticket, rng: std.Random) !*Client {
         const c = try gpa.create(Client);
         errdefer gpa.destroy(c);
-        c.* = .{ .gpa = gpa, .server = server, .grant = grant, .rng = rng, .crand = undefined, .frames = undefined, .blocks = undefined, .empty = undefined };
+        c.* = .{ .gpa = gpa, .ticket = ticket, .rng = rng, .crand = undefined, .frames = undefined, .blocks = undefined, .empty = undefined };
         c.frames = try gpa.create([rep.ring]rep.Frame);
         errdefer gpa.destroy(c.frames);
         c.blocks = @ptrCast(try gpa.create(@TypeOf(c.blocks.*)));
@@ -116,9 +115,7 @@ pub const Client = struct {
         }
         if (c.state == .connecting) {
             c.next_send = now + 0.25;
-            var rnd: [12]u8 = undefined;
-            c.rng.bytes(&rnd);
-            return wire.sealConnect(buf, c.server, c.grant, c.crand, rnd);
+            return wire.sealConnect(buf, &c.ticket, c.crand);
         }
         c.next_send = @max(c.next_send + game.dt, now);
         var body: [wire.max_body]u8 = undefined;
@@ -137,15 +134,15 @@ pub const Client = struct {
         if (pkt.len == 0) return;
         c.stats.bytes += pkt.len;
         if (pkt[0] == @intFromEnum(wire.Kind.accept) and c.state == .connecting) {
-            const a = wire.openAccept(pkt, c.grant.key, c.crand) catch |e| {
+            const a = wire.openAccept(pkt, c.ticket.key, c.crand) catch |e| {
                 if (e == error.Version) c.state = .wrong_version;
                 return;
             };
             if (a.seat >= rep.seats) return;
             c.conn = a.conn;
             c.seat = a.seat;
-            c.up = wire.derive(c.grant.key, c.crand, a.srand, "up");
-            c.down = wire.derive(c.grant.key, c.crand, a.srand, "down");
+            c.up = wire.derive(c.ticket.key, c.crand, a.srand, "up");
+            c.down = wire.derive(c.ticket.key, c.crand, a.srand, "down");
             c.seq = 0;
             c.window = .{};
             c.cmd_first = 0;

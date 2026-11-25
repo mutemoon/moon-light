@@ -208,10 +208,10 @@ pub const App = struct {
             a.notice = "剪贴板里没有邀请。复制 moon:// 开头的邀请后再点";
             return;
         };
-        a.joinAt(inv.addr, inv.code);
+        a.joinAt(inv);
     }
-    fn joinAt(a: *App, at: std.Io.net.IpAddress, code: []const u8) void {
-        a.net = net_play.NetPlay.init(a.gpa, a.io, .{ .addr = at, .code = code }, a.ident) catch {
+    fn joinAt(a: *App, invite: net_play.Invite) void {
+        a.net = net_play.NetPlay.init(a.gpa, a.io, invite, a.ident) catch {
             a.notice = "无法打开网络";
             return;
         };
@@ -228,7 +228,7 @@ pub const App = struct {
             return true;
         }
         for (s.rooms[0..s.n], 0..) |*r, i| if (hud_mod.roomButton(ui, i, r.humans, r.same_version)) {
-            a.joinAt(r.at, r.code[0..r.code_len]);
+            a.joinAt(.{ .addr = r.at, .entry = .{ .code = r.code[0..r.code_len] } });
             return true;
         };
         return false;
@@ -239,7 +239,7 @@ pub const App = struct {
             a.notice = "无法开房间";
             return;
         };
-        a.joinAt(.{ .ip4 = .loopback(@import("net/lan.zig").port) }, &a.hosted.?.code);
+        a.joinAt(.{ .addr = .{ .ip4 = .loopback(@import("net/lan.zig").port) }, .entry = .{ .code = &a.hosted.?.code } });
     }
     fn leaveNet(a: *App) !void {
         if (a.net) |n| n.deinit();

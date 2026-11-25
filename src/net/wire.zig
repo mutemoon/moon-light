@@ -19,9 +19,12 @@ pub const max_commands = 16;
 pub const Up = struct { match: u8, ack: u32, stamp: u16, first: u16, count: u5 };
 pub const DownHead = struct { tick: u32, base: u32, cmd_ack: u16, stamp: u16, seat: rep.Seat };
 
-/// Who may sit down. Sealed under a key the server shares with the control plane, or derived from a room code.
-pub const Grant = struct { match: u64, ident: u64, seat: rep.Seat, expires_ms: u64, key: Key };
-pub const name_len = 24;
+/// UUID bytes of a match or an account; direct rooms use all-zero matches and a random ident.
+pub const Id = [16]u8;
+pub const no_id: Id = @splat(0);
+/// Who may sit down. Sealed by the control plane under the key it shares with the servers, or by the client itself
+/// under a key made from a room code. `seat` = rep.seats lets the server choose.
+pub const Grant = struct { match: Id, ident: Id, seat: rep.Seat, humans: u4, expires_ms: u64, key: Key };
 pub const Accept = struct { conn: u32, seat: rep.Seat, srand: Rand };
 
 pub fn roomKey(code: []const u8) Key {
@@ -67,31 +70,61 @@ fn open(out: []u8, pkt: []const u8, head: usize, n: [nonce]u8, key: Key) error{F
 
 // ---------------------------------------------------------------- connect
 
-const connect_head = 1 + 8 + nonce + 16;
-const grant_bytes = 128;
+pub const grant_bytes = 80;
+pub const blob_len = nonce + grant_bytes + tag;
+const grant_label = "moon-grant-1";
+/// A sealed grant as the player carries it, with the key only they and the server know.
+pub const Ticket = struct {
+    blob: [blob_len]u8,
+    key: Key,
 
-pub fn sealConnect(out: *[mtu]u8, server: Key, grant: Grant, crand: Rand, rnd: [nonce]u8) []const u8 {
-    return sealConnectAs(out, server, grant, crand, rnd, proto);
+    pub const text_len = std.base64.url_safe_no_pad.Encoder.calcSize(blob_len + 32);
+    pub fn parse(t: []const u8) error{BadTicket}!Ticket {
+        if (t.len != text_len) return error.BadTicket;
+        var raw: [blob_len + 32]u8 = undefined;
+        std.base64.url_safe_no_pad.Decoder.decode(&raw, t) catch return error.BadTicket;
+        return .{ .blob = raw[0..blob_len].*, .key = raw[blob_len..].* };
+    }
+    pub fn text(t: Ticket, out: *[text_len]u8) []const u8 {
+        var raw: [blob_len + 32]u8 = undefined;
+        raw[0..blob_len].* = t.blob;
+        raw[blob_len..].* = t.key;
+        return std.base64.url_safe_no_pad.Encoder.encode(out, &raw);
+    }
+};
+
+pub fn sealGrant(server: Key, g: Grant, rnd: [nonce]u8) Ticket {
+    var t: Ticket = .{ .blob = undefined, .key = g.key };
+    var body: [grant_bytes]u8 = @splat(0);
+    _ = codec.pack(&body, g) catch unreachable;
+    t.blob[0..nonce].* = rnd;
+    Aes.encrypt(t.blob[nonce..][0..grant_bytes], t.blob[nonce + grant_bytes ..][0..tag], &body, grant_label, rnd, server);
+    return t;
 }
-pub fn sealConnectAs(out: *[mtu]u8, server: Key, grant: Grant, crand: Rand, rnd: [nonce]u8, version: u64) []const u8 {
+fn openGrant(server: Key, blob: *const [blob_len]u8) error{Forged}!Grant {
+    var body: [grant_bytes]u8 = undefined;
+    Aes.decrypt(&body, blob[nonce..][0..grant_bytes], blob[nonce + grant_bytes ..][0..tag].*, grant_label, blob[0..nonce].*, server) catch return error.Forged;
+    var r: bits.Reader = .{ .buf = &body };
+    return codec.decode(&r, Grant) catch error.Forged;
+}
+
+pub fn sealConnect(out: *[mtu]u8, t: *const Ticket, crand: Rand) []const u8 {
+    return sealConnectAs(out, t, crand, proto);
+}
+pub fn sealConnectAs(out: *[mtu]u8, t: *const Ticket, crand: Rand, version: u64) []const u8 {
     @memset(out, 0); // padded so the reply is always smaller than the request
     out[0] = @intFromEnum(Kind.connect);
     std.mem.writeInt(u64, out[1..9], version, .little);
-    out[9..][0..nonce].* = rnd;
-    out[9 + nonce ..][0..16].* = crand;
-    var body: [grant_bytes]u8 = @splat(0);
-    _ = codec.pack(&body, grant) catch unreachable;
-    _ = seal(out, connect_head, &body, rnd, server);
+    out[9..][0..16].* = crand;
+    out[25..][0..blob_len].* = t.blob;
     return out;
 }
 pub const Connect = struct { grant: Grant, crand: Rand, same_version: bool };
-/// A genuine request from another build still opens, so it can be told why it is refused. Grant must not change layout.
+/// A genuine request from another build still opens, so it can be told why it is refused: keep this layout and Grant's.
+/// The version and crand are not authenticated; altering them only makes the handshake fail.
 pub fn openConnect(pkt: []const u8, server: Key) error{Forged}!Connect {
     if (pkt.len != mtu) return error.Forged;
-    var body: [grant_bytes]u8 = undefined;
-    _ = try open(&body, pkt[0 .. connect_head + grant_bytes + tag], connect_head, pkt[9..][0..nonce].*, server);
-    var r: bits.Reader = .{ .buf = &body };
-    return .{ .grant = codec.decode(&r, Grant) catch return error.Forged, .crand = pkt[9 + nonce ..][0..16].*, .same_version = std.mem.readInt(u64, pkt[1..9], .little) == proto };
+    return .{ .grant = try openGrant(server, pkt[25..][0..blob_len]), .crand = pkt[9..][0..16].*, .same_version = std.mem.readInt(u64, pkt[1..9], .little) == proto };
 }
 
 /// `null` body = refused: the peer speaks another protocol version.

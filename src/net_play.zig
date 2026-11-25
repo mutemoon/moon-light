@@ -6,19 +6,22 @@ const Client = @import("net/client.zig").Client;
 const game = @import("sim/game.zig");
 const Udp = @import("udp.zig").Udp;
 
-pub const Invite = struct { addr: std.Io.net.IpAddress, code: []const u8 };
+pub const Entry = union(enum) { code: []const u8, ticket: wire.Ticket };
+pub const Invite = struct { addr: std.Io.net.IpAddress, entry: Entry };
 
-/// `moon://1.2.3.4:27600/CODE`, scheme optional.
+/// `moon://1.2.3.4:27600/CODE`, or `/t.` and a ticket from the website. The scheme is optional.
 pub fn parseInvite(text: []const u8) !Invite {
     var s = std.mem.trim(u8, text, " \t\r\n");
     if (std.mem.startsWith(u8, s, "moon://")) s = s["moon://".len..];
     const slash = std.mem.indexOfScalar(u8, s, '/') orelse return error.BadInvite;
     const colon = std.mem.lastIndexOfScalar(u8, s[0..slash], ':') orelse return error.BadInvite;
     const code = s[slash + 1 ..];
+    const port = std.fmt.parseInt(u16, s[colon + 1 .. slash], 10) catch return error.BadInvite;
+    const addr = std.Io.net.IpAddress.parse(s[0..colon], port) catch return error.BadInvite;
+    if (std.mem.startsWith(u8, code, "t.")) return .{ .addr = addr, .entry = .{ .ticket = wire.Ticket.parse(code[2..]) catch return error.BadInvite } };
     if (code.len < 4 or code.len > 64) return error.BadInvite;
     for (code) |ch| if (!std.ascii.isAlphanumeric(ch) and ch != '-') return error.BadInvite;
-    const port = std.fmt.parseInt(u16, s[colon + 1 .. slash], 10) catch return error.BadInvite;
-    return .{ .addr = std.Io.net.IpAddress.parse(s[0..colon], port) catch return error.BadInvite, .code = code };
+    return .{ .addr = addr, .entry = .{ .code = code } };
 }
 
 pub const NetPlay = struct {
@@ -42,9 +45,20 @@ pub const NetPlay = struct {
         };
         n.* = .{ .gpa = gpa, .io = io, .sock = try Udp.bind(io, any), .to = invite.addr, .client = undefined, .csprng = .init(secret), .t0 = std.Io.Clock.awake.now(io) };
         errdefer n.sock.close(io);
-        var key: wire.Key = undefined;
-        n.csprng.random().bytes(&key);
-        n.client = try Client.init(gpa, wire.roomKey(invite.code), .{ .match = 0, .ident = ident, .seat = rep.seats, .expires_ms = std.math.maxInt(u64), .key = key }, n.csprng.random());
+        const rng = n.csprng.random();
+        const ticket = switch (invite.entry) {
+            .ticket => |t| t,
+            .code => |code| blk: {
+                var key: wire.Key = undefined;
+                rng.bytes(&key);
+                var nonce: [12]u8 = undefined;
+                rng.bytes(&nonce);
+                var id: wire.Id = wire.no_id;
+                std.mem.writeInt(u64, id[0..8], ident, .little);
+                break :blk wire.sealGrant(wire.roomKey(code), .{ .match = wire.no_id, .ident = id, .seat = rep.seats, .humans = 0, .expires_ms = std.math.maxInt(u64), .key = key }, nonce);
+            },
+        };
+        n.client = try Client.init(gpa, ticket, rng);
         return n;
     }
     pub fn deinit(n: *NetPlay) void {
@@ -104,6 +118,6 @@ pub fn identity(io: std.Io, home: ?[]const u8) !u64 {
 
 test "invites" {
     const a = try parseInvite(" moon://10.0.0.2:27600/ABCD-23 \n");
-    try std.testing.expect(a.addr.getPort() == 27600 and std.mem.eql(u8, a.code, "ABCD-23"));
-    for ([_][]const u8{ "", "moon://", "1.2.3.4/ABCD", "1.2.3.4:1/AB", "host:27600/ABCD", "1.2.3.4:99999/ABCD", "1.2.3.4:1/AB CD" }) |s| try std.testing.expectError(error.BadInvite, parseInvite(s));
+    try std.testing.expect(a.addr.getPort() == 27600 and std.mem.eql(u8, a.entry.code, "ABCD-23"));
+    for ([_][]const u8{ "", "moon://", "1.2.3.4/ABCD", "1.2.3.4:1/AB", "host:27600/ABCD", "1.2.3.4:99999/ABCD", "1.2.3.4:1/AB CD", "1.2.3.4:1/t.abcd" }) |s| try std.testing.expectError(error.BadInvite, parseInvite(s));
 }
