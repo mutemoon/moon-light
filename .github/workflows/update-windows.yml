@@ -50,13 +50,16 @@ jobs:
           $p = Start-Process moon-moba\moba.exe -PassThru -WorkingDirectory moon-moba -RedirectStandardError old.log
           $null = $p.Handle
           $done = $false
-          foreach ($i in 1..80) {
+          foreach ($i in 1..50) {
             Start-Sleep 3
             $now = (Get-FileHash moon-moba\moba.exe -Algorithm SHA256 -ErrorAction SilentlyContinue).Hash
             if ($now -and $now.ToLower() -eq $want) { $done = $true; break }
             if ($p.HasExited) { Start-Sleep 5; break }
           }
           Get-Content old.log -ErrorAction SilentlyContinue
+          Get-Content $env:TEMP\moon-moba.log -ErrorAction SilentlyContinue
+          Get-ChildItem -Force moon-moba | Format-Table Name, Length
+          "exited: $($p.HasExited)"
           if (-not $done) { $done = (Get-FileHash moon-moba\moba.exe -Algorithm SHA256).Hash.ToLower() -eq $want }
           if (-not $done) { throw "still the old build" }
           Start-Sleep 25
