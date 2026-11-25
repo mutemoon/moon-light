@@ -48,6 +48,7 @@ pub fn cast(g: *Game, e: Entity, slot: u8, cursor: Vec2) void {
     const pos = g.w.get(e, .pos).?;
     const st = g.w.get(e, .stats).?.*;
     h.queued = null;
+    g.w.get(e, .unit).?.reveal = 1.2;
     h.mp -= a.mana;
     h.cd[slot] = a.cooldown(h.rank[slot], st);
     h.cd_max[slot] = h.cd[slot];

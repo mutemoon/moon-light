@@ -96,7 +96,7 @@ pub fn nearestEnemy(g: *Game, p: Vec2, team: u8, range: f32) Entity {
     var bd: f32 = std.math.floatMax(f32);
     var q = g.w.query(&.{ .unit, .pos, .health });
     while (q.next()) |r| {
-        if (!g.targetable(r.e, team)) continue;
+        if (!g.aimable(r.e, team)) continue;
         const d = r.get(.pos).p.dist(p) - r.get(.unit).radius;
         if (d <= range and d < bd) {
             bd = d;
@@ -140,7 +140,7 @@ pub fn controlSystem(g: *Game) void {
                 }
             },
             .attack => {
-                if (g.targetable(o.target, u.team)) {
+                if (g.aimable(o.target, u.team)) {
                     target = o.target;
                 } else {
                     o.* = .{};
@@ -191,6 +191,7 @@ pub fn launch(g: *Game, e: Entity, target: Entity) void {
     const st = g.w.get(e, .stats).?;
     const u = g.w.get(e, .unit).?;
     const at = g.w.get(e, .attack).?;
+    u.reveal = 1.2;
     var dmg = st.ad;
     var flags: comp.DamageFlags = .{ .basic = true };
     if (st.crit > 0 and g.prng.random().float(f32) < st.crit) {

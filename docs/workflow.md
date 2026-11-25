@@ -10,7 +10,8 @@
 | 姿势 | anim:K（行：跑/普攻1/普攻2/Q/W/E/R，10 帧，近景实机） |
 | 单个技能 | cast:K:Q（15 帧，含特效与目标）——主力迭代图 |
 | 全部特效 | fx:K（对局镜头；0.08–3.3s） |
-| 地面/光 | map |
+| 地图布局 | plan |
+| 地面/墙/植被/红方视角 | map |
 | HUD/图标 | ui |
 | 任何收尾 | smoke，性能相关加 bench |
 
@@ -29,6 +30,9 @@
 
 ## 加道具/场景件
 `assets.zig` 枚举 + `props.zig` 部件（cell≈尺寸/40）→ `view.scenery` 摆放（成组构图，不撒点）→ props、map。
+
+## 改地图
+改 `src/sim/moon.map` → `zig build plan`（平面图+占比，1s）→ `look -- map` → `sim`。加新地表：`terrain.zig` 加权重场 → `view.groundMask` 通道 → ground.frag 一层。
 
 ## 雕刻要点
 - 部件 = 距离场函数 + 包围盒 + cell + 骨链；`mirror` 自动左右；`loose` 不参与 AO。

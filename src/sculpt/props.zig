@@ -346,7 +346,7 @@ fn rockB(p: V) S {
     for ([_]A{ .{ .o = v(0.35, 0.30, 0.30), .a = 0.7, .b = 0.5, .r = 0.46 }, .{ .o = v(-0.40, 0.28, 0.05), .a = -0.8, .b = 2.3, .r = 0.40 }, .{ .o = v(0.05, 0.34, -0.45), .a = 0.4, .b = 4.0, .r = 0.36 } }) |q| {
         const t = s.rz(s.ry(p, q.o, q.b), v(0, 0, 0), q.a);
         const bowl = @max(@abs(sph(t, v(0, q.r * 0.6, 0), q.r)) - 0.028, t.y - q.r * 0.35 + 0.12 * @sin(std.math.atan2(t.z, t.x) * 4 + q.b));
-        r = u(r, m(bowl * 0.85, if (t.y > q.r * 0.24) c(.gold) else c(.porcelain)));
+        r = u(r, m(bowl * 0.85, if (t.y > q.r * 0.24) c(.rust) else c(.celadon)));
     }
     return r;
 }
@@ -384,6 +384,82 @@ fn rubble(p: V) S {
     const d = ell(p, v(0, 0, 0), v(0.5, 0.42, 0.46)) + 0.22 * s.smooth(0.5, 0.0, s.chisel(p.add(v(3, 1, 2)), 1.4)) - 0.05;
     return m(d * 0.8, c(.stone));
 }
+/// Low scrub: two lopsided mounds, one far larger.
+fn bush(p: V) S {
+    var r = pad(p, v(-0.08, 0.26, 0.02), 0.62, 0.46);
+    r = u(r, pad(p, v(0.46, 0.16, 0.24), 0.30, 0.24));
+    return m(@max(r.d, -p.y - 0.05), r.m);
+}
+/// A tuft of moon-bleached grass: blades of unequal length leaning one way.
+fn reed(p: V) S {
+    var d: f32 = 9;
+    for (0..11) |i| {
+        const a = @as(f32, @floatFromInt(i)) * 2.4;
+        const k = s.hash(@floatFromInt(i), 3, 1);
+        const r0 = 0.05 + 0.16 * @sqrt(k);
+        const o = v(@cos(a) * r0, 0, @sin(a) * r0);
+        const h = 0.55 + 0.65 * s.hash(@floatFromInt(i), 9, 4);
+        const mid_ = o.add(v(@cos(a) * 0.05 + 0.05, h * 0.6, @sin(a) * 0.05));
+        const tip = o.add(v(@cos(a) * 0.16 + 0.22 * h, h, @sin(a) * 0.16 + 0.04));
+        d = @min(d, cap(p, o, mid_, 0.040, 0.036));
+        d = @min(d, cap(p, mid_, tip, 0.036, 0.012));
+    }
+    return m(d, if (p.y > 0.62 + 0.2 * s.noise(p, 5)) c(.reed) else c(.leaf_hi));
+}
+/// Saggars (the clay boxes ware is fired in): a stack that has begun to go.
+fn saggar(p: V) S {
+    var r: S = m(9, c(.clay));
+    const B = struct { o: V, r: f32, h: f32, t: f32 };
+    for ([_]B{ .{ .o = v(0, 0.26, 0), .r = 0.50, .h = 0.27, .t = 0 }, .{ .o = v(0.06, 0.78, -0.03), .r = 0.47, .h = 0.24, .t = 0.05 }, .{ .o = v(-0.02, 1.20, 0.06), .r = 0.49, .h = 0.17, .t = -0.12 }, .{ .o = v(0.10, 1.56, 0.0), .r = 0.36, .h = 0.15, .t = 0.16 }, .{ .o = v(0.78, 0.18, 0.40), .r = 0.34, .h = 0.20, .t = 1.2 }, .{ .o = v(-0.62, 0.13, -0.52), .r = 0.40, .h = 0.14, .t = 0.2 } }, 0..) |b, i| {
+        const q = s.rz(p, b.o, b.t);
+        var d = cyl(q, v(0, 0, 0), b.r, b.r * 0.96, b.h, 0.04);
+        d = smax(d, -cyl(q, v(0, b.h, 0), b.r - 0.08, b.r - 0.08, b.h * 0.7, 0.02), 0.02);
+        d += s.noise(p, 5) * 0.03;
+        r = u(r, m(d, if (i % 3 == 1) c(.soot) else c(.clay)));
+    }
+    return m(smax(r.d, -p.y - 0.05, 0.02), r.m);
+}
+/// A great storage vat, half buried, its mouth broken toward the path.
+fn jar(p: V) S {
+    const q = s.rz(p, v(0, 0.55, 0), -0.32);
+    const pts = [_][2]f32{ .{ 0, -0.9 }, .{ 0.55, -0.9 }, .{ 0.98, -0.2 }, .{ 1.06, 0.35 }, .{ 0.86, 0.85 }, .{ 0.58, 1.02 }, .{ 0.66, 1.14 }, .{ 0, 1.14 } };
+    var d = lathe(q, &pts) + 0.012 * @sin(q.y * 30);
+    d = @abs(d + 0.07) - 0.07;
+    d = smax(d, -cyl(q, v(0, 1.1, 0), 0.50, 0.50, 0.3, 0.02), 0.03);
+    // The bite out of the rim.
+    d = smax(d, -(sph(q, v(0.95, 0.85, 0.35), 0.62) + s.noise(p, 3) * 0.3), 0.02);
+    return m(smax(d * 0.8, -p.y - 0.08, 0.02), if (q.y > 0.98 + 0.2 * s.noise(p, 2)) c(.celadon) else if (s.noise(p, 1.6) > 0.16) c(.soot) else c(.clay));
+}
+/// A kiln's stoking mouth: a thick arch of brick with embers far inside.
+fn mouth(p: V) S {
+    const q = v(p.x, p.y, p.z);
+    const a = @sqrt(q.z * q.z + @max(q.y - 0.5, 0) * @max(q.y - 0.5, 0) + (if (q.y < 0.5) @as(f32, 0) else 0));
+    var d = @max(@max(a - 0.98, @abs(q.x) - 0.62), q.y - 1.55);
+    d = @max(d, -@max(a - 0.52, 0.10 - q.y));
+    d += 0.012 * @sin(std.math.atan2(q.z, q.y - 0.5) * 18) + s.noise(p, 4) * 0.05;
+    var r = m(smax(d, -q.y - 0.05, 0.03), if (a < 0.66) c(.soot) else c(.grit));
+    r = u(r, m(box(p, v(-0.35, 0.30, 0), v(0.12, 0.26, 0.5), 0.03), c(.soot)));
+    r = u(r, m(ell(p, v(-0.05, 0.12, 0.05), v(0.26, 0.12, 0.36)) + s.noise(p, 6) * 0.08, c(.ms_amber)));
+    r = u(r, m(box(p, v(0.56, 0.10, 0.1), v(0.22, 0.10, 0.75), 0.03) + s.noise(p, 4) * 0.04, c(.clay)));
+    return r;
+}
+/// A kiln's flue: straight, square-shouldered, its lip broken on one side.
+fn flue(p: V) S {
+    const k = 1 - 0.10 * p.y;
+    var d = box(v(p.x / k, p.y, p.z / k), v(0, 1.1, 0), v(0.40, 1.15, 0.36), 0.04) * 0.85;
+    d = @min(d, box(p, v(0, 0.12, 0), v(0.58, 0.16, 0.52), 0.04));
+    d = @min(d, box(p, v(0.02, 1.72, 0), v(0.42, 0.07, 0.38), 0.02));
+    d = smax(d, -box(p, v(0, 2.2, 0), v(0.20, 0.9, 0.18), 0.02), 0.02);
+    d = smax(d, -(p.y - 2.02 - 0.5 * p.x - 0.25 * s.noise(p, 3)) * -1, 0.02);
+    d += 0.014 * s.smooth(0.10, 0.03, @abs(@mod(p.y, 0.26) - 0.13)) + s.noise(p, 5) * 0.03;
+    return m(smax(d, -p.y - 0.1, 0.02), if (p.y > 1.5 + 0.3 * s.noise(p, 2)) c(.soot) else c(.grit));
+}
+const flue_ = [_]Part{.{ .name = "flue", .f = flue, .lo = v(-0.75, -0.15, -0.7), .hi = v(0.75, 2.5, 0.7), .cell = 0.052, .chain = bone(0) }};
+const bush_ = [_]Part{.{ .name = "bush", .f = bush, .lo = v(-1.0, -0.1, -0.9), .hi = v(1.0, 0.95, 0.9), .cell = 0.060, .chain = bone(0) }};
+const reed_ = [_]Part{.{ .name = "reed", .f = reed, .lo = v(-0.5, -0.06, -0.5), .hi = v(0.9, 1.3, 0.6), .cell = 0.034, .chain = bone(0) }};
+const saggar_ = [_]Part{.{ .name = "saggar", .f = saggar, .lo = v(-1.2, -0.1, -1.1), .hi = v(1.3, 1.9, 1.0), .cell = 0.055, .chain = bone(0) }};
+const jar_ = [_]Part{.{ .name = "jar", .f = jar, .lo = v(-1.3, -0.15, -1.25), .hi = v(1.6, 1.9, 1.25), .cell = 0.055, .chain = bone(0) }};
+const mouth_ = [_]Part{.{ .name = "mouth", .f = mouth, .lo = v(-0.8, -0.1, -1.15), .hi = v(0.9, 1.7, 1.15), .cell = 0.052, .chain = bone(0) }};
 const pine_a = [_]Part{.{ .name = "pine", .f = pineA, .lo = v(-1.7, -0.05, -1.5), .hi = v(1.8, 2.75, 1.4), .cell = 0.070, .chain = bone(0) }};
 const pine_b = [_]Part{.{ .name = "pine", .f = pineB, .lo = v(-1.5, -0.05, -1.2), .hi = v(1.2, 2.1, 1.1), .cell = 0.062, .chain = bone(0) }};
 const rock_a = [_]Part{.{ .name = "rock", .f = rockA, .lo = v(-1.0, -0.08, -0.9), .hi = v(1.0, 2.1, 0.9), .cell = 0.055, .chain = bone(0) }};
@@ -394,4 +470,4 @@ const shard_ = [_]Part{.{ .name = "shard", .f = shard, .lo = v(-0.6, -0.4, -0.65
 const rubble_ = [_]Part{.{ .name = "rubble", .f = rubble, .lo = v(-0.7, -0.6, -0.65), .hi = v(0.7, 0.6, 0.65), .cell = 0.09, .chain = bone(0) }};
 
 /// Assets after the heroes, in assets.zig order.
-pub const all = [_][]const Part{ &melee, &ranged, &siege, &tower, &core, &pine_a, &pine_b, &rock_a, &rock_b, &lantern_, &pedestal_, &shard_, &rubble_ };
+pub const all = [_][]const Part{ &melee, &ranged, &siege, &tower, &core, &pine_a, &pine_b, &rock_a, &rock_b, &lantern_, &pedestal_, &shard_, &rubble_, &bush_, &reed_, &saggar_, &jar_, &mouth_, &flue_ };

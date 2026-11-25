@@ -9,6 +9,11 @@ const Mat4 = math.Mat4;
 
 const frames = 2;
 const max_decals = 2048;
+/// Mirrored in ground.vert and decal.vert.
+pub const tile_row = 14;
+pub const water_tile = tile_row * tile_row;
+const tile_verts = 28 * 28 * 6;
+const decal_verts = 12 * 12 * 6;
 const max_ui = 8192;
 const max_particles = 8192;
 const max_ribbons = 1024;
@@ -43,6 +48,8 @@ pub const Scene = struct {
     /// Indexed by asset * 2 + lod.
     skinned: [mesh_kinds]std.ArrayList(Skinned) = @splat(.empty),
     bones: std.ArrayList(Mat4) = .empty,
+    /// Ground tiles to draw; `water_tile` and up are water surfaces.
+    tiles: std.ArrayList(u32) = .empty,
 
     pub fn clear(s: *Scene) void {
         s.decals.clearRetainingCapacity();
@@ -52,9 +59,11 @@ pub const Scene = struct {
         s.lights.clearRetainingCapacity();
         for (&s.skinned) |*k| k.clearRetainingCapacity();
         s.bones.clearRetainingCapacity();
+        s.tiles.clearRetainingCapacity();
     }
     pub fn deinit(s: *Scene, gpa: std.mem.Allocator) void {
         s.decals.deinit(gpa);
+        s.tiles.deinit(gpa);
         s.ui.deinit(gpa);
         s.particles.deinit(gpa);
         s.ribbons.deinit(gpa);
@@ -366,25 +375,50 @@ pub const Renderer = struct {
         c.vkFreeMemory(r.dev, im.mem, null);
     }
 
-    fn loadAssets(r: *Renderer) ![]u8 {
+    fn loadBlob(r: *Renderer, comptime name: []const u8) ![]u8 {
         const dir = try std.process.executableDirPathAlloc(r.io, r.gpa);
         defer r.gpa.free(dir);
-        const path = try std.fs.path.join(r.gpa, &.{ dir, "../assets.bin" });
+        const path = try std.fs.path.join(r.gpa, &.{ dir, "../" ++ name });
         defer r.gpa.free(path);
         return std.Io.Dir.cwd().readFileAlloc(r.io, path, r.gpa, .unlimited) catch
-            std.Io.Dir.cwd().readFileAlloc(r.io, "zig-out/assets.bin", r.gpa, .unlimited);
+            std.Io.Dir.cwd().readFileAlloc(r.io, "zig-out/" ++ name, r.gpa, .unlimited);
     }
 
     fn initResources(r: *Renderer, ground_px: []const u8, gw: u32, gh: u32) !void {
-        const blob = try r.loadAssets();
+        // assets.bin holds two LODs per named asset, terrain.bin one mesh per wall chunk; they share one buffer.
+        const blob = try r.loadBlob("assets.bin");
         defer r.gpa.free(blob);
-        const hs = @sizeOf(@TypeOf(r.heads));
-        @memcpy(std.mem.asBytes(&r.heads), blob[0..hs]);
-        var nv: u64 = 0;
-        for (r.heads) |h| nv += h.vertex_count;
-        r.index_off = nv * @sizeOf(sk.Vertex);
-        r.geo = try r.createBuffer(blob.len - hs, c.VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | c.VK_BUFFER_USAGE_INDEX_BUFFER_BIT);
-        @memcpy(r.geo.ptr[0 .. blob.len - hs], blob[hs..]);
+        const land = try r.loadBlob("terrain.bin");
+        defer r.gpa.free(land);
+        const H = sk.Header;
+        const hs = assets.named * 2 * @sizeOf(H);
+        const ls = (assets.count - assets.named) * @sizeOf(H);
+        @memcpy(std.mem.sliceAsBytes(r.heads[0 .. assets.named * 2]), blob[0..hs]);
+        var nv: u32 = 0;
+        var ni: u32 = 0;
+        for (r.heads[0 .. assets.named * 2]) |h| {
+            nv += h.vertex_count;
+            ni += h.index_count;
+        }
+        const lh = try r.gpa.alloc(H, assets.count - assets.named);
+        defer r.gpa.free(lh);
+        @memcpy(std.mem.sliceAsBytes(lh), land[0..ls]);
+        var lv: u32 = 0;
+        for (lh, 0..) |h, k| {
+            for (0..2) |l| r.heads[(assets.named + k) * 2 + l] = .{ .first_index = h.first_index + ni, .index_count = h.index_count, .first_vertex = h.first_vertex + nv, .vertex_count = h.vertex_count };
+            lv += h.vertex_count;
+        }
+        const vs = @sizeOf(sk.Vertex);
+        r.index_off = @as(u64, nv + lv) * vs;
+        r.geo = try r.createBuffer(blob.len - hs + land.len - ls, c.VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | c.VK_BUFFER_USAGE_INDEX_BUFFER_BIT);
+        var o: usize = 0;
+        for ([_][]const u8{ blob[hs..][0 .. nv * vs], land[ls..][0 .. lv * vs], blob[hs + nv * vs ..] }) |part| {
+            @memcpy(r.geo.ptr[o..][0..part.len], part);
+            o += part.len;
+        }
+        const land_idx = land[ls + lv * vs ..];
+        const dst: [*]align(1) u32 = @ptrCast(r.geo.ptr + o);
+        for (0..land_idx.len / 4) |k| dst[k] = std.mem.readInt(u32, land_idx[k * 4 ..][0..4], .little) + nv;
 
         r.shadow = try r.createImage(shadow_size, shadow_size, depth_format, c.VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | c.VK_IMAGE_USAGE_SAMPLED_BIT, 1, c.VK_IMAGE_ASPECT_DEPTH_BIT);
         r.ground = try r.createImage(gw, gh, c.VK_FORMAT_R8G8B8A8_UNORM, c.VK_IMAGE_USAGE_SAMPLED_BIT | c.VK_IMAGE_USAGE_TRANSFER_DST_BIT, 1, c.VK_IMAGE_ASPECT_COLOR_BIT);
@@ -613,10 +647,10 @@ pub const Renderer = struct {
         const v3 = c.VK_FORMAT_R32G32B32_SFLOAT;
         const v4 = c.VK_FORMAT_R32G32B32A32_SFLOAT;
         const A = c.VkVertexInputAttributeDescription;
-        r.p_ground = try r.pipeline("ground.vert", "ground.frag", .{ .strides = &.{}, .per_vertex = false, .attrs = &.{}, .strip = true });
+        r.p_ground = try r.pipeline("ground.vert", "ground.frag", .{ .strides = &.{}, .per_vertex = false, .attrs = &.{}, .strip = false });
         var inst: [5]A = undefined;
         for (&inst, 0..) |*a, i| a.* = .{ .location = @intCast(i), .binding = 0, .format = v4, .offset = @intCast(i * 16) };
-        r.p_decal = try r.pipeline("decal.vert", "decal.frag", .{ .strides = &.{@sizeOf(Decal)}, .per_vertex = false, .attrs = inst[0..4], .strip = true, .blend = .premul, .depth_write = false });
+        r.p_decal = try r.pipeline("decal.vert", "decal.frag", .{ .strides = &.{@sizeOf(Decal)}, .per_vertex = false, .attrs = inst[0..4], .strip = false, .blend = .premul, .depth_write = false });
         r.p_ui = try r.pipeline("ui.vert", "ui.frag", .{ .strides = &.{@sizeOf(UiQuad)}, .per_vertex = false, .attrs = &inst, .strip = true, .blend = .alpha, .post = true, .to_swapchain = true });
         const un = c.VK_FORMAT_R8G8B8A8_UNORM;
         const skin_attrs = [_]A{
@@ -949,12 +983,12 @@ pub const Renderer = struct {
             setViewport(cmd, r.extent.width, r.extent.height);
             r.drawSkinned(f, s, r.p_skin, false);
             c.vkCmdBindPipeline(cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, r.p_ground);
-            c.vkCmdDraw(cmd, 4, 1, 0, 0);
+            for (s.tiles.items) |i| c.vkCmdDraw(cmd, if (i < water_tile) tile_verts else 6, 1, 0, i);
             const zero: c.VkDeviceSize = 0;
             if (nd > 0) {
                 c.vkCmdBindPipeline(cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, r.p_decal);
                 c.vkCmdBindVertexBuffers(cmd, 0, 1, &f.decals.buf, &zero);
-                c.vkCmdDraw(cmd, 4, @intCast(nd), 0, 0);
+                c.vkCmdDraw(cmd, decal_verts, @intCast(nd), 0, 0);
             }
             if (nr > 0) {
                 c.vkCmdBindPipeline(cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, r.p_ribbon);

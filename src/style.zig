@@ -36,21 +36,32 @@ pub const team = [2]RGB{ hex(0x2F7BF0), hex(0xE0402F) };
 /// Each hero owns exactly one hue; every one of its effects is built from it plus `moon` and `gold`.
 pub const hue = [_]RGB{hex(0xFF9A2E)};
 
+// Walls and the grass that hides you.
+pub const cliff = hex(0x444A50);
+pub const kiln = hex(0x473F39);
+pub const turf = hex(0x3A4C4C);
+pub const reed = hex(0x66756F);
+
 // Ground. Kept dark, cool and unsaturated so characters read.
-pub const moss_lo = hex(0x16242A);
-pub const moss_hi = hex(0x293D42);
-pub const path_lo = hex(0x333A46);
-pub const path_hi = hex(0x464E5B);
+pub const moss_lo = hex(0x1B292D);
+pub const moss_hi = hex(0x35484A);
+pub const path_lo = hex(0x3D434D);
+pub const path_hi = hex(0x525963);
+pub const dirt_lo = hex(0x2E3234);
+pub const dirt_hi = hex(0x454847);
+pub const ash_lo = hex(0x2B2726);
+pub const ash_hi = hex(0x403935);
+pub const bank = hex(0x2A2E30);
 pub const tile_lo = hex(0x28303D);
 pub const tile_hi = hex(0x374252);
-pub const water_lo = hex(0x0E1A22);
-pub const water_hi = hex(0x1A3038);
-pub const leaf_lo = hex(0x1C373E);
-pub const leaf_hi = hex(0x335653);
+pub const water_lo = hex(0x101E25);
+pub const water_hi = hex(0x22383E);
+pub const leaf_lo = hex(0x1B3036);
+pub const leaf_hi = hex(0x2E4A49);
 
 // ---------------------------------------------------------------- materials
 /// Shader-side surface behaviour. Order is mirrored into GLSL as FAM_*.
-pub const Family = enum(u8) { porcelain, lacquer, gold, silk, stone, glow, leaf, clay, linen, wood };
+pub const Family = enum(u8) { porcelain, lacquer, gold, silk, stone, glow, leaf, clay, linen, wood, rock };
 /// Contrast budget, loudest last. Targets per hero in docs/art.md, measured by `look -- metrics:K`.
 pub const Tier = enum(u8) { base, second, accent, spark, team };
 
@@ -83,6 +94,9 @@ pub const Mat = enum(u8) {
     rust, // iron-brown brushwork on porcelain
     dye, // team-dyed linen
     tint, // effect debris, coloured per instance
+    cliff, // wild walls
+    kiln, // masonry walls
+    reed, // moon-bleached grass
     // one silk + one glaze + one moonstone per hero
     silk_amber,
     glaze_amber,
@@ -114,6 +128,9 @@ pub const materials = blk: {
     t.set(.rust, .{ .col = rust, .fam = .porcelain, .rough = 0.3, .tier = .accent });
     t.set(.dye, .{ .col = porcelain, .fam = .linen, .rough = 0.9, .team = true, .tier = .team });
     t.set(.tint, .{ .col = porcelain, .fam = .clay, .rough = 0.7, .team = true });
+    t.set(.cliff, .{ .col = cliff, .fam = .rock, .rough = 0.92 });
+    t.set(.kiln, .{ .col = kiln, .fam = .rock, .rough = 0.9 });
+    t.set(.reed, .{ .col = reed, .fam = .leaf, .rough = 0.9 });
     const per_hero = [_][3]Mat{.{ .silk_amber, .glaze_amber, .ms_amber }};
     for (per_hero, hue) |m, h| {
         t.set(m[0], .{ .col = mix(k(h, 0.62), night, 0.35), .fam = .silk, .rough = 0.78 });

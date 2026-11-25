@@ -101,8 +101,9 @@ const Emit = struct {
     spin: f32 = 0,
 };
 
+/// `h` metres above the floor (or the water) at `p`.
 pub fn at(p: Vec2, h: f32) Vec3 {
-    return .init(p.x, h, -p.y);
+    return .init(p.x, h + @max(view.gy(p), map.terrain.water_level), -p.y);
 }
 pub fn dir3(a: f32) Vec3 {
     return .init(@cos(a), 0, -@sin(a));
@@ -395,8 +396,9 @@ pub const Vfx = struct {
             p.v = p.v.mul(@exp(-p.drag * dt));
             p.v.y -= p.grav * dt;
             p.p = p.p.add(p.v.mul(dt));
-            if (p.p.y < 0.03 and p.grav > 0) {
-                p.p.y = 0.03;
+            const fl = if (p.grav > 0) view.gy(.{ .x = p.p.x, .y = -p.p.z }) + 0.03 else 0;
+            if (p.grav > 0 and p.p.y < fl) {
+                p.p.y = fl;
                 p.v = .init(p.v.x * 0.6, -p.v.y * 0.4, p.v.z * 0.6);
             }
             const single = p.life <= 0.002;
@@ -464,8 +466,9 @@ pub const Vfx = struct {
             } else {
                 p.v.y -= 16 * dt;
                 p.p = p.p.add(p.v.mul(dt));
-                if (p.p.y < p.s.y * 0.4) {
-                    p.p.y = p.s.y * 0.4;
+                const rest = view.gy(.{ .x = p.p.x, .y = -p.p.z }) + p.s.y * 0.4;
+                if (p.p.y < rest) {
+                    p.p.y = rest;
                     p.v = .init(p.v.x * 0.5, -p.v.y * 0.35, p.v.z * 0.5);
                     p.spin *= 0.5;
                 }

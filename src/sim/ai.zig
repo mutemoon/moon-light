@@ -24,7 +24,7 @@ pub fn minionSystem(g: *Game) void {
         const o = r.get(.order);
         const p = r.get(.pos).p;
 
-        const keep = o.kind == .attack and g.targetable(o.target, u.team) and
+        const keep = o.kind == .attack and g.aimable(o.target, u.team) and
             g.w.get(o.target, .pos).?.p.dist(p) < minion_sight + 300;
         // Re-evaluate on a staggered schedule, or whenever the target is lost.
         const slot = (@as(u32, @intFromFloat(g.time * 30)) + r.e.index) % 10 == 0;
@@ -72,7 +72,7 @@ fn minionTarget(g: *Game, p: Vec2, team: u8, self: Entity) Entity {
     var bs: f32 = std.math.floatMax(f32);
     var q = g.w.query(&.{ .unit, .pos, .health });
     while (q.next()) |r| {
-        if (!g.targetable(r.e, team)) continue;
+        if (!g.aimable(r.e, team)) continue;
         const u = r.get(.unit);
         const d = r.get(.pos).p.dist(p) - u.radius;
         if (d > minion_sight) continue;
@@ -106,14 +106,14 @@ pub fn towerSystem(g: *Game) void {
         at.cd -= dt;
 
         const prev = t.target;
-        if (!g.targetable(t.target, u.team) or g.w.get(t.target, .pos).?.p.dist(p) > range + g.w.get(t.target, .unit).?.radius) t.target = .none;
+        if (!g.aimable(t.target, u.team) or g.w.get(t.target, .pos).?.p.dist(p) > range + g.w.get(t.target, .unit).?.radius) t.target = .none;
 
         // Dive protection: switch to a hero that just hurt an allied hero under this tower.
         var best: Entity = .none;
         var bs: f32 = std.math.floatMax(f32);
         var uq = g.w.query(&.{ .unit, .pos, .health, .mover });
         while (uq.next()) |ur| {
-            if (!g.targetable(ur.e, u.team)) continue;
+            if (!g.aimable(ur.e, u.team)) continue;
             const ud = ur.get(.pos).p.dist(p) - ur.get(.unit).radius;
             if (ud > range) continue;
             var s = ud;
@@ -220,6 +220,7 @@ fn scan(g: *Game, e: Entity, u: *comp.Unit, p: Vec2, st: *data.Stats, lane: u8) 
             };
             continue;
         }
+        if (!g.seen(r.e, u.team)) continue;
         switch (o.kind) {
             .hero => {
                 if (d < 1400) s.enemies += 1;

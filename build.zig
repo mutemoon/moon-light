@@ -50,6 +50,10 @@ pub fn build(b: *std.Build) void {
     const run_sculpt = b.addRunArtifact(sculpt);
     const blob = run_sculpt.addOutputFileArg("assets.bin");
     b.getInstallStep().dependOn(&b.addInstallFile(blob, "assets.bin").step);
+    const land = b.addExecutable(.{ .name = "terrain", .root_module = b.createModule(.{ .root_source_file = b.path("src/terrain_main.zig"), .target = host, .optimize = .fast }) });
+    const run_land = b.addRunArtifact(land);
+    const land_blob = run_land.addOutputFileArg("terrain.bin");
+    b.getInstallStep().dependOn(&b.addInstallFile(land_blob, "terrain.bin").step);
     const exe = b.addExecutable(.{ .name = "moba", .root_module = mod });
     b.installArtifact(exe);
     const run = b.addRunArtifact(exe);
@@ -65,6 +69,11 @@ pub fn build(b: *std.Build) void {
 
     const sketch = b.addExecutable(.{ .name = "sketch", .root_module = b.createModule(.{ .root_source_file = b.path("src/sketch.zig"), .target = host, .optimize = .fast }) });
     b.step("sketch", "Silhouette proposals -> zig-out/look/sketch.png").dependOn(&b.addRunArtifact(sketch).step);
+
+    const plan = b.addExecutable(.{ .name = "plan", .root_module = b.createModule(.{ .root_source_file = b.path("src/plan.zig"), .target = host, .optimize = .fast }) });
+    const run_plan = b.addRunArtifact(plan);
+    run_plan.has_side_effects = true;
+    b.step("plan", "Map plan in flat values -> zig-out/look/plan.png").dependOn(&run_plan.step);
 
     const sim = b.addExecutable(.{ .name = "moba-sim", .root_module = b.createModule(.{
         .root_source_file = b.path("src/headless.zig"),

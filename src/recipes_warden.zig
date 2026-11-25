@@ -156,7 +156,7 @@ fn sherdPos(o: anytype, i: usize) Vec3 {
 /// Per frame: breathing kiln, weapon trails, telegraphs, dash wake, the open shell.
 pub fn live(v: *Vfx, b: view.Builder, h: anytype, team: u8, st: *anim.State, p: Vec2, face: f32, dash: ?f32, dt: f32) void {
     const o = st.out orelse return;
-    const tc = style.team[team];
+    const tc = view.teamColor(@intCast(team));
     const def = data.hero(h.kind);
     const chest = @intFromEnum(sk.Bone.chest);
     const heat = st.heat + st.crack * 0.5 + (if (dash != null) @as(f32, 1.5) else 0);

@@ -9,7 +9,7 @@ const assets = @import("../assets.zig");
 
 const sculpts = [_][]const heroes.Part{ &@import("warden.zig").parts } ++ props.all;
 comptime {
-    std.debug.assert(sculpts.len == assets.count);
+    std.debug.assert(sculpts.len == assets.named);
 }
 fn material(i: u8) style.Material {
     return style.materials.get(@enumFromInt(i));
@@ -275,10 +275,10 @@ pub fn main(init: std.process.Init) !void {
     for (&threads) |*t| t.* = try std.Thread.spawn(.{}, worker, .{ gpa, jobs });
     for (threads) |t| t.join();
 
-    var heads: [assets.count * 2]sk.Header = undefined;
+    var heads: [assets.named * 2]sk.Header = undefined;
     var verts: std.ArrayList(sk.Vertex) = .empty;
     var idx: std.ArrayList(u32) = .empty;
-    for (0..assets.count) |a| for (0..lod_count) |l| {
+    for (0..assets.named) |a| for (0..lod_count) |l| {
         const v0 = verts.items.len;
         const first = idx.items.len;
         for (jobs) |*j| {

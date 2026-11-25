@@ -5,6 +5,8 @@ pub const Asset = enum(u8) {
     tower, core,
     pine_a, pine_b, rock_a, rock_b, lantern, pedestal,
     shard, rubble, // effects debris
+    bush, reed, saggar, jar, mouth, flue,
+    _, // wall chunks follow: `chunk`
 };
 
 /// Frequency of the damage seams, per bind-space metre.
@@ -16,4 +18,13 @@ pub fn seamFreq(a: Asset) f32 {
         else => 3.0,
     };
 }
-pub const count = @typeInfo(Asset).@"enum".field_names.len;
+/// Assets in assets.bin; the rest live in terrain.bin.
+pub const named = @typeInfo(Asset).@"enum".field_names.len;
+/// Walls: `chunks`² squares of `chunk_m` metres, starting `chunk_margin` outside the map.
+pub const chunks = 12;
+pub const chunk_m: f32 = 14;
+pub const chunk_margin: f32 = 14;
+pub fn chunk(i: usize) Asset {
+    return @enumFromInt(named + i);
+}
+pub const count = named + chunks * chunks;

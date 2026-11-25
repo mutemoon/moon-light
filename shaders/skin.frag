@@ -17,6 +17,9 @@ layout(location = 0) out vec4 o_color;
 // Triplanar-ish noise in bind space so detail sticks to the surface.
 float n3(vec3 p, vec3 w) { return fbm(p.yz) * w.x + fbm(p.zx + 3.1) * w.y + fbm(p.xy + 7.7) * w.z; }
 
+// Walls cover half the screen: one oblique projection instead of three, good enough on broken rock.
+float n1(vec3 p) { return fbm(p.xz + p.y * vec2(0.83, -0.71)); }
+
 float height(vec3 p, vec3 w) {
     if (v_fam == FAM_stone) return n3(p * 9.0, w) * 1.6 + n3(p * 40.0, w) * 0.35;
     if (v_fam == FAM_gold) return n3(p * 24.0, w) * 0.30;
@@ -24,6 +27,7 @@ float height(vec3 p, vec3 w) {
     if (v_fam == FAM_leaf) return n3(p * 14.0, w) * 2.2;
     if (v_fam == FAM_clay) return n3(p * 7.0, w) * 1.2 + n3(p * 34.0, w) * 0.5;
     if (v_fam == FAM_linen) return n3(p * 9.0, w) * 0.9 + n3(p * 60.0, w) * 0.25;
+    if (v_fam == FAM_rock) return n1(p * 2.2) * 5.0 + vnoise(p.xz * 9.0 + p.y * 7.0) * 1.2;
     if (v_fam == FAM_wood) return fbm(vec2(p.y * 6.0, (p.x + p.z) * 70.0)) * 0.7;
     return 0.0;
 }
@@ -48,7 +52,7 @@ void main() {
     vec3 gn = normalize(v_normal);
     vec3 w = abs(gn) / dot(abs(gn), vec3(1));
     float texel = length(fwidth(v_bind));
-    float fade = smoothstep(0.012, 0.003, texel);
+    float fade = v_fam == FAM_rock ? smoothstep(0.10, 0.02, texel) : smoothstep(0.012, 0.003, texel);
     vec3 n = gn;
     if (fade > 0.01) {
         float h = height(v_bind, w);
@@ -64,7 +68,7 @@ void main() {
     vec3 base = srgb(v_color.rgb);
 
     // Shared hand-painted treatment: broad value variation, darker recesses, lighter edges.
-    float var = n3(v_bind * 6.0, w);
+    float var = v_fam == FAM_rock ? n1(v_bind * 2.2) : n3(v_bind * 6.0, w);
     float lift = smoothstep(0.05, 0.45, edge), cav = smoothstep(-0.05, -0.5, edge);
     float tone = v_fam == FAM_porcelain ? 0.10 : 0.30;
     base *= 1.0 - tone * 0.5 + tone * var;
@@ -75,6 +79,42 @@ void main() {
         float sp = smoothstep(0.80, 0.86, n3(v_bind * 48.0, w));
         base *= 1.0 - 0.35 * sp;
         base = mix(base, base * 1.28, smoothstep(0.45, 0.8, n3(v_bind * 2.6 + 4.0, w)) * smoothstep(0.0, 0.8, gn.y + 0.3));
+    }
+    if (v_fam == FAM_rock) { // walls: bind space is the world; metal carries "built"
+        float built = metal; metal = 0.0;
+        vec3 p = v_bind;
+        float a = n1(p * 0.5), c = var;
+        // Wild: bedding planes, iron stains, a thin seam of old sherds.
+        float y = p.y + (a - 0.5) * 1.6;
+        float bed = smoothstep(0.30, 0.75, vnoise(vec2(y * 2.6, (p.x + p.z) * 0.18)));
+        vec3 wild = base * (0.55 + 0.45 * c) * mix(0.72, 1.10, bed);
+        wild = mix(wild, srgb(ST_rust) * 0.45, smoothstep(0.62, 0.8, a) * 0.30);
+        float seam = smoothstep(0.16, 0.04, abs(y - 0.85)) * smoothstep(0.45, 0.6, vnoise(p.xz * 0.23 + 3.0));
+        wild = mix(wild, srgb(ST_clay) * 0.8, seam * step(0.56, vnoise(p.xz * 5.0 + p.y * 4.0)) * 0.7);
+        // Built: brick courses on the faces, slabs on top; fired black toward the foot in patches.
+        vec2 uv = w.y > 0.6 ? p.xz * 1.5 : vec2(abs(gn.x) > abs(gn.z) ? p.z : p.x, p.y);
+        vec2 b = w.y > 0.6 ? uv : uv * vec2(1.35, 3.2);
+        b.x += 0.5 * mod(floor(b.y), 2.0) + 0.13 * sin(floor(b.y) * 7.1);
+        vec2 bf = fract(b);
+        float px = length(fwidth(b));
+        float mortar = smoothstep(0.10 + px, 0.04, min(min(bf.x, 1.0 - bf.x) * 0.7, min(bf.y, 1.0 - bf.y))) * smoothstep(0.9, 0.3, px);
+        float id = fract(sin(dot(floor(b), vec2(12.99, 78.23))) * 43758.5);
+        vec3 cut = base * (0.66 + 0.42 * id * smoothstep(0.9, 0.3, px) + 0.25 * c);
+        cut = mix(cut, srgb(ST_soot) * 0.8, smoothstep(0.55, 0.72, a) * 0.75);
+        cut = mix(cut, srgb(ST_ink), mortar * 0.6);
+        // Roofs are trodden earth and ash; only patches of the old slabs still show. Faces wear too.
+        vec3 earth = mix(srgb(ST_ash_lo), srgb(ST_dirt_hi), c * 0.8) * 1.15;
+        float bald = w.y > 0.6 ? smoothstep(0.60, 0.50, a + (c - 0.5) * 0.35) : smoothstep(0.50, 0.36, a + (c - 0.5) * 0.4) * 0.55;
+        cut = mix(cut, earth, bald);
+        base = mix(wild, cut, built);
+        // Moss takes whatever faces the sky.
+        float sky = smoothstep(0.55, 0.85, gn.y + (c - 0.5) * 0.5) * mix(1.0, smoothstep(0.50, 0.85, a + (c - 0.5) * 0.5) * 0.75, built);
+        base = mix(base, mix(srgb(ST_moss_lo), srgb(ST_turf), c * 0.7 + a * 0.5), sky * 0.92);
+        base *= mix(0.55, 1.0, ao);
+        base = mix(base, srgb(ST_moss_lo) * 0.7, smoothstep(0.75, 0.2, ao) * 0.35);
+        vec2 q = max(max(vec2(-p.x, p.z), vec2(p.x, -p.z) - 140.0), vec2(0)); // lint:ok
+        rough = 0.92;
+        base *= exp(-length(q) * 0.10);
     }
     if (v_fam == FAM_leaf) base = mix(base * 0.55, base, smoothstep(0.2, 0.9, ao));
     base = mix(base, srgb(ST_mist), v_inst.z * 0.6);
@@ -108,5 +148,9 @@ void main() {
     // Hit flash is a rim, never a white-out: the silhouette must survive.
     float fr = pow(1.0 - max(dot(n, normalize(frame.eye.xyz - v_pos)), 0.0), 1.5);
     col += ST_moon * v_inst.y * (0.04 + 0.32 * fr);
+    if (v_fam == FAM_rock || v_fam == FAM_leaf) { // the land dissolves into night past the edge
+        vec2 q = max(max(vec2(-v_pos.x, v_pos.z), vec2(v_pos.x, -v_pos.z) - 140.0), vec2(0)); // lint:ok
+        col = mix(srgb(ST_ink), col, exp(-length(q) * 0.16));
+    }
     o_color = vec4(col, 1.0);
 }

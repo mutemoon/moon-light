@@ -16,6 +16,8 @@ pub const Unit = struct {
     gold: f32 = 0,
     xp: f32 = 0,
     empowered: bool = false,
+    brush: u8 = 0, // brush patch the unit stands in, 0 = none
+    reveal: f32 = 0, // seconds left of being visible there after acting
 };
 
 pub const Credit = struct { hero: Entity = .none, time: f32 = -100 };

@@ -362,16 +362,36 @@ fn primeKit(g: *game.Game, kind: Kind) void {
 }
 
 fn mapSheet(a: *App, topic: []const u8) !void {
-    var s: Sheet = .{ .app = a, .cols = 3, .tw = 640, .th = 360 };
+    var s: Sheet = .{ .app = a, .cols = 4, .tw = 640, .th = 360 };
     a.hide_ui = true;
     try match(a, .warden, 45, null);
     a.cam.locked = false;
     const V = struct { n: []const u8, x: f32, y: f32, z: f32 };
-    for ([_]V{ .{ .n = "overview", .x = 53, .y = 53, .z = 86 }, .{ .n = "base", .x = 14, .y = 14, .z = 24 }, .{ .n = "lane", .x = 40, .y = 39, .z = 21 }, .{ .n = "river", .x = 60, .y = 46, .z = 21 }, .{ .n = "grove", .x = 40, .y = 60, .z = 21 }, .{ .n = "enemy base", .x = 92, .y = 92, .z = 24 } }) |v| {
-        a.cam.at = u(v.x, v.y);
+    a.cam.pitch = 1.45;
+    // Metres. The first tile is the whole map from above.
+    for ([_]V{ .{ .n = "overview", .x = 70, .y = 68, .z = 205 }, .{ .n = "blue zone", .x = 34, .y = 70, .z = 26 }, .{ .n = "red zone", .x = 72, .y = 34, .z = 26 }, .{ .n = "base", .x = 24, .y = 24, .z = 30 }, .{ .n = "river", .x = 56, .y = 84, .z = 24 }, .{ .n = "corner", .x = 17, .y = 122, .z = 26 } }) |v| {
+        if (v.z < 100) a.cam.pitch = 0.98;
+        a.cam.at = .{ .x = v.x * 100, .y = v.y * 100 };
+        a.cam.lift = 0;
         a.cam.zoom = v.z;
         try s.add(v.n);
     }
+    // The far side must read exactly like the near one: own base bottom-left, own colour blue.
+    try a.newGame(.{ .seed = 7, .player = .warden, .autoplay = true, .side = 1 });
+    for (0..30 * 60) |_| {
+        a.g.tick();
+        a.g.events.clearRetainingCapacity();
+    }
+    a.cam.at = .{ .x = 11600, .y = 11600 };
+    a.cam.zoom = 30;
+    try warm(a, 0.2);
+    try s.add("red side: base");
+    a.hide_ui = false;
+    a.cam.at = .{ .x = 8200, .y = 8200 };
+    a.cam.zoom = 22;
+    try warm(a, 0.2);
+    try s.add("red side: mid");
+    view.side = 0;
     try s.finish(topic);
 }
 
@@ -389,7 +409,7 @@ fn props(a: *App, topic: []const u8) !void {
     try sandbox(a, .warden);
     const g = a.g;
     for ([_]game.data.UnitKind{ .melee, .ranged, .siege, .siege }, 0..) |k, i| {
-        for (0..2) |t| _ = g.spawnMinion(k, @intCast(t), 1, .{ .x = 26 + @as(f32, @floatFromInt(i)) * 1.9 - @as(f32, @floatFromInt(t)) * 1.56, .y = 26 + @as(f32, @floatFromInt(i)) * 1.9 + @as(f32, @floatFromInt(t)) * 1.56 }, i == 3);
+        for (0..2) |t| _ = g.spawnMinion(k, @intCast(t), 1, u(26 + @as(f32, @floatFromInt(i)) * 1.9 - @as(f32, @floatFromInt(t)) * 1.56, 26 + @as(f32, @floatFromInt(i)) * 1.9 + @as(f32, @floatFromInt(t)) * 1.56), i == 3);
     }
     a.cam.at = u(30, 30);
     a.cam.zoom = 9;
@@ -430,7 +450,8 @@ fn train(a: *App, topic: []const u8) !void {
     try warm(a, 1);
     try s.add("ready");
     const hp = g.w.get(foe, .health).?.hp;
-    g.command(g.player, .{ .cast = .{ .slot = 0, .at = u(48, 39) } });
+    const foe_p = g.w.get(foe, .pos).?.p;
+    g.command(g.player, .{ .cast = .{ .slot = 0, .at = foe_p } });
     try warm(a, 0.5);
     try s.add("Q");
     std.debug.print("Q dealt {d:.0}, cd after {d:.1}\n", .{ hp - g.w.get(foe, .health).?.hp, g.w.get(g.player, .hero).?.cd[0] });
@@ -440,7 +461,7 @@ fn train(a: *App, topic: []const u8) !void {
     try warm(a, 2);
     std.debug.print("dummy died {}, back {}\n", .{ died, g.w.get(foe, .unit).?.alive });
     a.training.?.fight = true;
-    g.teleport(g.player, u(47.3, 39));
+    g.teleport(g.player, foe_p.add(.{ .x = -120, .y = -60 }));
     try warm(a, 3);
     std.debug.print("cracks from dummies {d:.0}\n", .{g.w.get(g.player, .hero).?.kit.cracks});
     try s.add("fight");
@@ -466,18 +487,22 @@ fn smoke(a: *App, topic: []const u8) !void {
 /// Frame cost of the worst case we ship: late game, everyone mid. Present is vsynced, so ~16.7 ms means "fits".
 fn bench(a: *App) !void {
     try match(a, .warden, 780, u(53, 53));
-    const clock = std.Io.Clock.awake;
-    for (0..60) |_| try a.frame(step, true);
-    const t0 = clock.now(a.io);
-    const n = 240;
-    for (0..n) |_| try a.frame(step, true);
-    const ms = @as(f64, @floatFromInt(t0.durationTo(clock.now(a.io)).nanoseconds)) / 1e6 / n;
-    var inst: usize = 0;
-    var verts: usize = 0;
-    for (a.scene.skinned, 0..) |l, i| {
-        inst += l.items.len;
-        verts += l.items.len * a.r.heads[i].vertex_count;
+    const V = struct { n: []const u8, x: f32, y: f32 };
+    for ([_]V{ .{ .n = "mid", .x = 70, .y = 70 }, .{ .n = "blue zone", .x = 36, .y = 70 }, .{ .n = "border", .x = 14, .y = 120 } }) |v| {
+        a.cam.at = .{ .x = v.x * 100, .y = v.y * 100 };
+        const clock = std.Io.Clock.awake;
+        for (0..60) |_| try a.frame(step, true);
+        const t0 = clock.now(a.io);
+        const n = 240;
+        for (0..n) |_| try a.frame(step, true);
+        const ms = @as(f64, @floatFromInt(t0.durationTo(clock.now(a.io)).nanoseconds)) / 1e6 / n;
+        var inst: usize = 0;
+        var verts: usize = 0;
+        for (a.scene.skinned, 0..) |l, i| {
+            inst += l.items.len;
+            verts += l.items.len * a.r.heads[i].vertex_count;
+        }
+        std.debug.print("bench {s:<10} {d:.2} ms/frame, {d} instances, {d}k vertices, {d} particles, {d} decals\n", .{ v.n, ms, inst, verts / 1000, a.scene.particles.items.len, a.scene.decals.items.len });
     }
-    std.debug.print("bench {d:.2} ms/frame, {d} instances, {d}k vertices, {d} particles, {d} decals\n", .{ ms, inst, verts / 1000, a.scene.particles.items.len, a.scene.decals.items.len });
 }
 const pi: f32 = std.math.pi;

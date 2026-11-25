@@ -1,7 +1,7 @@
-//! Map layout (square; bases at bottom-left and top-right, mirror-symmetric across the
-//! top-left/bottom-right anti-diagonal) and the navigation grid.
+//! Lanes, structures and spots read from moon.map (via terrain.zig), and the navigation grid.
 const std = @import("std");
 const math = @import("../math.zig");
+pub const terrain = @import("terrain.zig");
 const Vec2 = math.Vec2;
 
 /// Simulation units per metre: the presentation layer divides world positions and sizes by this.
@@ -14,25 +14,66 @@ pub const hf: f32 = height;
 pub const lane_count = 3;
 pub const lane_half_width: f32 = 420;
 
-/// Waypoints from team 0's core to team 1's core.
-/// lane 0 hugs the top-left edge, lane 1 is the main diagonal, lane 2 hugs the bottom-right edge.
-pub const lanes = [lane_count][]const Vec2{
-    &.{ v(2377, 2642), v(1849, 5283), v(2377, 7660), v(3962, 10038), v(6340, 11623), v(8717, 12151), v(11358, 11623) },
-    &.{ v(2377, 2377), v(4491, 4491), v(7000, 7000), v(9509, 9509), v(11623, 11623) },
-    &.{ v(2642, 2377), v(5283, 1849), v(7660, 2377), v(10038, 3962), v(11623, 6340), v(12151, 8717), v(11623, 11358) },
+/// Waypoints from team 0's core to team 1's core. lane 0 = top-left corner, 1 = diagonal, 2 = bottom-right corner.
+pub const lanes = [lane_count][]const Vec2{ &side(false), &mid, &side(true) };
+const mid = blk: {
+    const h = terrain.lane(1);
+    var out: [h.len * 2 - 1]Vec2 = undefined;
+    for (h, 0..) |q, i| {
+        out[i] = cells(q[0], q[1]);
+        out[out.len - 1 - i] = turned(out[i]);
+    }
+    break :blk out;
 };
+/// Side lanes reflect across the river axis; bottom is top with x and y swapped.
+fn side(comptime swap: bool) [terrain.lane(0).len * 2 - 1]Vec2 {
+    const h = terrain.lane(0);
+    var out: [h.len * 2 - 1]Vec2 = undefined;
+    for (h, 0..) |q, i| {
+        const p = cells(q[0], q[1]);
+        const r = v(wf - p.y, hf - p.x);
+        out[i] = if (swap) v(p.y, p.x) else p;
+        out[out.len - 1 - i] = if (swap) v(r.y, r.x) else r;
+    }
+    return out;
+}
+/// Grid cells -> units.
+fn cells(x: f32, y: f32) Vec2 {
+    return v(x * terrain.cell_m * unit_per_m, y * terrain.cell_m * unit_per_m);
+}
+
+pub const Spot = struct { p: Vec2, kind: u8 };
+/// Every mark in the props layer of team 0's half, at its cell centre.
+pub const spots = blk: {
+    @setEvalBranchQuota(4000000);
+    var out: [256]Spot = undefined;
+    var k: usize = 0;
+    for (0..terrain.n) |y| for (0..terrain.n - y) |x| {
+        if (x + y == terrain.n - 1 and x >= terrain.n / 2) continue;
+        const c = terrain.at(.props, x, y);
+        if (c == '.') continue;
+        out[k] = .{ .p = cells(@as(f32, x) + 0.5, @as(f32, y) + 0.5), .kind = c };
+        k += 1;
+    };
+    const final = out[0..k].*;
+    break :blk final;
+};
+fn only(comptime kind: u8) Vec2 {
+    for (spots) |s| if (s.kind == kind) return s.p;
+    unreachable;
+}
 
 fn v(x: f32, y: f32) Vec2 {
     return .{ .x = x, .y = y };
 }
 
-/// Reflection across the anti-diagonal x + y = S: swaps the two bases, keeps each lane's own side.
-pub fn mirror(p: Vec2) Vec2 {
-    return .{ .x = wf - p.y, .y = hf - p.x };
+/// Half turn about the centre: swaps the bases, and the top lane with the bottom lane.
+pub fn turned(p: Vec2) Vec2 {
+    return .{ .x = wf - p.x, .y = hf - p.y };
 }
 
 pub fn forTeam(p: Vec2, team: u8) Vec2 {
-    return if (team == 0) p else mirror(p);
+    return if (team == 0) p else turned(p);
 }
 
 /// k-th waypoint as seen by `team` walking toward the enemy.
@@ -41,42 +82,28 @@ pub fn waypoint(lane: usize, team: u8, k: usize) Vec2 {
     return if (team == 0) l[k] else l[l.len - 1 - k];
 }
 
-pub const fountain = v(792, 792);
+pub const fountain = only('F');
 pub const fountain_radius: f32 = 650;
-pub const core = v(1849, 1849);
+pub const core = only('C');
 
 pub const TowerSpot = struct { p: Vec2, lane: u8, tier: u8 };
+/// Team 0's towers; team 1's are turned, which also swaps their side lanes (`laneFor`).
 /// tier 0 = outer, 1 = inner, 2 = core guards (lane is meaningless for guards)
-pub const towers = [_]TowerSpot{
-    .{ .p = v(3170, 8321), .lane = 0, .tier = 0 },
-    .{ .p = v(2113, 5943), .lane = 0, .tier = 1 },
-    .{ .p = v(5811, 6340), .lane = 1, .tier = 0 },
-    .{ .p = v(4755, 4094), .lane = 1, .tier = 1 },
-    .{ .p = v(8321, 3170), .lane = 2, .tier = 0 },
-    .{ .p = v(5943, 2113), .lane = 2, .tier = 1 },
-    .{ .p = v(2642, 3302), .lane = 1, .tier = 2 },
-    .{ .p = v(3302, 2642), .lane = 1, .tier = 2 },
+pub const towers = blk: {
+    @setEvalBranchQuota(100000);
+    var out: [16]TowerSpot = undefined;
+    var k: usize = 0;
+    for (spots) |s| if (s.kind >= '1' and s.kind <= '3') {
+        const lane: u8 = if (@abs(s.p.x - s.p.y) < 1200) 1 else if (s.p.y > s.p.x) 0 else 2;
+        out[k] = .{ .p = s.p, .lane = lane, .tier = s.kind - '1' };
+        k += 1;
+    };
+    const final = out[0..k].*;
+    break :blk final;
 };
-
-pub const Rock = struct { p: Vec2, r: f32 };
-/// Team 0 half only (x + y < S); mirrored at load. No rock sits on the axis.
-pub const rocks = [_]Rock{
-    .{ .p = v(3434, 6075), .r = 320 },
-    .{ .p = v(3962, 6868), .r = 340 },
-    .{ .p = v(4491, 7660), .r = 280 },
-    .{ .p = v(5283, 7925), .r = 260 },
-    .{ .p = v(6075, 3434), .r = 320 },
-    .{ .p = v(6868, 3962), .r = 340 },
-    .{ .p = v(7660, 4491), .r = 280 },
-    .{ .p = v(7925, 5283), .r = 260 },
-    .{ .p = v(1057, 10566), .r = 550 },
-    .{ .p = v(1849, 11623), .r = 500 },
-    .{ .p = v(10566, 1057), .r = 550 },
-    .{ .p = v(11623, 1849), .r = 500 },
-    .{ .p = v(264, 3962), .r = 400 },
-    .{ .p = v(3962, 264), .r = 400 },
-};
-
+pub fn laneFor(lane: u8, team: u8) u8 {
+    return if (team == 0) lane else lane_count - 1 - lane;
+}
 
 pub const unit_clearance: f32 = 45;
 pub const tower_radius: f32 = 110;
@@ -106,13 +133,10 @@ pub const Nav = struct {
         nav.stamp = @splat(0);
         nav.closed = @splat(0);
         nav.gen = 0;
-        for (0..grid) |y| for (0..grid) |x| {
-            if (x < 2 or y < 2 or x >= grid - 2 or y >= grid - 2) nav.blocked[y * grid + x] = 1;
+        terrain.ensure();
+        for (0..n) |c| if (terrain.wall(center(c).mul(1 / unit_per_m)) < unit_clearance / unit_per_m) {
+            nav.blocked[c] = 1;
         };
-        for (rocks) |r| {
-            nav.circle(r.p, r.r, true);
-            nav.circle(mirror(r.p), r.r, true);
-        }
     }
 
     /// Adds or removes the cells whose centres lie within `r + unit_clearance` of `p`.
@@ -304,20 +328,46 @@ pub const Nav = struct {
     }
 };
 
-test "paths exist between bases and around rocks" {
+test "terrain is fair, connected and clear of the lanes" {
     const nav = try std.testing.allocator.create(Nav);
     defer std.testing.allocator.destroy(nav);
     nav.reset();
     var out: [max_path]Vec2 = undefined;
-    const k = nav.findPath(v(2900, 2900), v(11100, 11100), &out);
-    try std.testing.expect(k > 0);
-    try std.testing.expect(out[k - 1].dist(v(11100, 11100)) < 0.1);
-    var prev = v(2900, 2900);
+    const home = v(2400, 2400);
+    const k = nav.findPath(home, turned(home), &out);
+    try std.testing.expect(out[k - 1].dist(turned(home)) < 1);
+    var prev = home;
     for (out[0..k]) |p| {
         try std.testing.expect(nav.los(prev, p));
         prev = p;
     }
-    // Lanes are never obstructed by terrain.
     for (lanes) |l| for (1..l.len) |i| try std.testing.expect(nav.los(l[i - 1], l[i]));
     for (towers) |t| try std.testing.expect(nav.walkable(t.p));
+    // Both teams get the same ground.
+    for (0..grid) |y| for (0..grid) |x| try std.testing.expectEqual(nav.blocked[y * grid + x], nav.blocked[(grid - 1 - y) * grid + (grid - 1 - x)]);
+    // No sealed pockets: flood from the lane reaches (almost) every open cell.
+    const seen = try std.testing.allocator.alloc(bool, n);
+    defer std.testing.allocator.free(seen);
+    @memset(seen, false);
+    const stack = try std.testing.allocator.alloc(usize, n);
+    defer std.testing.allocator.free(stack);
+    var sp: usize = 1;
+    stack[0] = Nav.cellOf(home);
+    seen[stack[0]] = true;
+    var reached: usize = 0;
+    while (sp > 0) {
+        sp -= 1;
+        const c = stack[sp];
+        reached += 1;
+        for ([_]usize{ c - 1, c + 1, c - grid, c + grid }) |q| if (nav.blocked[q] == 0 and !seen[q]) {
+            seen[q] = true;
+            stack[sp] = q;
+            sp += 1;
+        };
+    }
+    var open: usize = 0;
+    for (nav.blocked) |b| open += @intFromBool(b == 0);
+    const frac = @as(f32, @floatFromInt(open)) / n;
+    std.debug.print("terrain: open {d:.1}% of the square, {d} sealed cells\n", .{ frac * 100, open - reached });
+    try std.testing.expect(open - reached < 40);
 }

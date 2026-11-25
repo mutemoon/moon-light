@@ -167,7 +167,7 @@ fn joint(m: Mat4, at: Vec3, rz: f32, rx: f32, ry: f32) Mat4 {
 fn root(p: Vec2, face: f32, lift: f32, k: f32, ps: Pose) Mat4 {
     const fall = ease(ps.dead);
     const sink: f32 = if (ps.dead > 2) (ps.dead - 2) * 0.5 else 0;
-    var m = Mat4.translate(p.x, lift - sink + fall * 0.22, -p.y).mul(Mat4.rotY(face)).mul(Mat4.rotX(ps.turn));
+    var m = Mat4.translate(p.x, view.gy(p) + lift - sink + fall * 0.22, -p.y).mul(Mat4.rotY(face)).mul(Mat4.rotX(ps.turn));
     m = m.mul(Mat4.rotZ(fall * 1.48));
     const s = k * (0.2 + 0.8 * ps.spawn);
     return m.mul(Mat4.scale(s, s, s));
@@ -327,7 +327,7 @@ pub fn idlePose(p: Pose) rig.Pose {
 }
 pub fn corpse(b: view.Builder, kind: data.HeroKind, team: u8, pos: Vec2, face: f32, t: f32) void {
     const sink = @max(0, t - 3.3) * 0.5;
-    const m = Mat4.translate(pos.x, -sink, -pos.y).mul(Mat4.rotY(face)).mul(Mat4.scale(hero_scale, hero_scale, hero_scale));
+    const m = Mat4.translate(pos.x, view.gy(pos) - sink, -pos.y).mul(Mat4.rotY(face)).mul(Mat4.scale(hero_scale, hero_scale, hero_scale));
     heroPosed(b, kind, view.teamColor(team), m, clips.death.sample(t), .{ .time = t, .crack = @min(1, t * 3) * std.math.clamp(2.6 - t, 0.25, 1) }, 1);
 }
 fn mix3(a: [3]f32, b: [3]f32, t: f32) [3]f32 {
@@ -375,7 +375,7 @@ pub fn minion(b: view.Builder, kind: data.UnitKind, team: u8, empowered: bool, p
 
 pub fn tower(b: view.Builder, team: u8, tier: u8, pos: Vec2, time: f32, vulnerable: bool, hurt: f32, strike: f32, aim: f32, flash: f32) void {
     const k: f32 = if (tier == 2) 0.9 else if (tier == 1) 1.05 else 1.0;
-    const m = Mat4.translate(pos.x, 0, -pos.y).mul(Mat4.scale(k, k, k));
+    const m = Mat4.translate(pos.x, view.gy(pos), -pos.y).mul(Mat4.scale(k, k, k));
     const bob = @sin(time * 1.6 + pos.x) * 0.06;
     const s = 1 + strike * 0.25;
     const bones = [_]Mat4{
@@ -388,7 +388,7 @@ pub fn tower(b: view.Builder, team: u8, tier: u8, pos: Vec2, time: f32, vulnerab
 }
 
 pub fn core(b: view.Builder, team: u8, pos: Vec2, time: f32, hurt: f32, flash: f32) void {
-    const m = Mat4.translate(pos.x, 0, -pos.y);
+    const m = Mat4.translate(pos.x, view.gy(pos), -pos.y);
     const y = 2.75 + @sin(time * 0.9) * 0.10;
     const bones = [_]Mat4{
         m,

@@ -69,7 +69,7 @@ pub const Hud = struct {
                 },
                 .tower => {
                     h.push(name(g, k.killer), "防御塔", 1 - k.team);
-                    h.say("{s}", .{if (k.team == 0) "我方防御塔被摧毁" else "敌方防御塔被摧毁"});
+                    h.say("{s}", .{if (k.team == view.side) "我方防御塔被摧毁" else "敌方防御塔被摧毁"});
                 },
                 else => {},
             },
@@ -138,7 +138,7 @@ pub const Hud = struct {
         }
         if (g.winner) |w| {
             u.rect(.{ .x = 0, .y = 0, .w = u.w, .h = u.h }, shadeBg(0.62));
-            u.shadowed(u.w / 2, 95, 54, .center, if (w == 0) gold_c else bad, "{s}", .{if (w == 0) "胜 利" else "失 败"});
+            u.shadowed(u.w / 2, 95, 54, .center, if (w == view.side) gold_c else bad, "{s}", .{if (w == view.side) "胜 利" else "失 败"});
             board(u, g, 170);
             u.shadowed(u.w / 2, 560, 18, .center, white, "按 Enter 再来一局", .{});
         }
@@ -150,7 +150,7 @@ pub const Hud = struct {
         var q = g.w.query(&.{ .unit, .health, .pos });
         while (q.next()) |r| {
             const un = r.get(.unit);
-            if (!un.alive) continue;
+            if (!un.alive or !g.seen(r.e, view.side)) continue;
             const hp = r.get(.health);
             const ps = r.get(.pos);
             const height: f32 = switch (un.kind) {
@@ -215,8 +215,8 @@ pub const Hud = struct {
         u.panel(.{ .x = cx - 150, .y = 6, .w = 300, .h = 40 });
         const t: u32 = @intFromFloat(g.time);
         u.print(cx, 26, 18, .center, white, "{d:0>2}:{d:0>2}", .{ t / 60, t % 60 });
-        u.print(cx - 60, 26, 22, .center, ui.rgba(view.ally, 1), "{d}", .{g.team_kills[0]});
-        u.print(cx + 60, 26, 22, .center, ui.rgba(view.enemy, 1), "{d}", .{g.team_kills[1]});
+        u.print(cx - 60, 26, 22, .center, ui.rgba(view.ally, 1), "{d}", .{g.team_kills[view.side]});
+        u.print(cx + 60, 26, 22, .center, ui.rgba(view.enemy, 1), "{d}", .{g.team_kills[1 - view.side]});
         u.print(cx - 140, 26, 13, .left, dim, "塔 {d}", .{g.towers_lost[1]});
         u.print(cx + 140, 26, 13, .right, dim, "塔 {d}", .{g.towers_lost[0]});
         u.print(8, 12, 11, .left, dim, "{d:.0} FPS  {d} 实体", .{ h.fps, g.w.count });
@@ -241,54 +241,33 @@ pub const Hud = struct {
     }
 
     pub fn mapRect(u: *const Ui) Rect {
-        return .{ .x = u.w - 258, .y = u.h - 152, .w = 250, .h = 250.0 };
+        return .{ .x = u.w - 258, .y = u.h - 258, .w = 250, .h = 250.0 };
     }
 
     /// World point under the pointer when it is over the minimap.
     pub fn mapPick(u: *const Ui) ?Vec2 {
         const r = mapRect(u);
         if (!r.has(u.mx, u.my)) return null;
-        return .{ .x = (u.mx - r.x) / r.w * map.wf, .y = (1 - (u.my - r.y) / r.h) * map.hf };
+        const q: Vec2 = .{ .x = (u.mx - r.x) / r.w * map.wf, .y = (1 - (u.my - r.y) / r.h) * map.hf };
+        return if (view.side == 0) q else map.turned(q);
     }
 
     fn minimap(_: *Hud, u: *Ui, g: *Game, cam: *view.Camera) void {
         const r = mapRect(u);
         u.panel(.{ .x = r.x - 4, .y = r.y - 4, .w = r.w + 8, .h = r.h + 8 });
-        u.rect(r, ui.rgba(style.moss_lo, 1));
         const P = struct {
             fn at(rc: Rect, p: Vec2) Vec2 {
-                return .{ .x = rc.x + p.x / map.wf * rc.w, .y = rc.y + (1 - p.y / map.hf) * rc.h };
+                const q = if (view.side == 0) p else map.turned(p);
+                return .{ .x = rc.x + q.x / map.wf * rc.w, .y = rc.y + (1 - q.y / map.hf) * rc.h };
             }
         };
-        for (0..48) |i| {
-            const t = (@as(f32, @floatFromInt(i)) + 0.5) / 48;
-            const q = P.at(r, .{ .x = t * map.wf, .y = (1 - t) * map.hf });
-            const rw = r.w * 0.07;
-            u.round(.{ .x = q.x - rw / 2, .y = q.y - rw / 2, .w = rw, .h = rw }, rw / 2, ui.rgba(style.water_lo, 1), @splat(0), 0);
-        }
-        for (map.rocks) |k| for (0..2) |s| {
-            const p = P.at(r, if (s == 0) k.p else map.mirror(k.p));
-            const rr = k.r / map.wf * r.w;
-            const x0 = @max(p.x - rr, r.x);
-            const y0 = @max(p.y - rr, r.y);
-            const x1 = @min(p.x + rr, r.x + r.w);
-            const y1 = @min(p.y + rr, r.y + r.h);
-            u.round(.{ .x = x0, .y = y0, .w = x1 - x0, .h = y1 - y0 }, rr, ui.rgba(style.leaf_lo, 1), @splat(0), 0);
-        };
-        for (map.lanes) |l| for (1..l.len) |i| {
-            const d = l[i].sub(l[i - 1]);
-            const n: usize = @intFromFloat(d.len() / map.wf * r.w / 1.5 + 1); // dots about 1.5 px apart
-            for (0..n) |j| {
-                const p = P.at(r, l[i - 1].add(d.mul(@as(f32, @floatFromInt(j)) / @as(f32, @floatFromInt(n)))));
-                u.rect(.{ .x = p.x - 2, .y = p.y - 2, .w = 4, .h = 4 }, ui.rgba(style.path_lo, 1));
-            }
-        };
+        u.quad(r, @splat(0), @splat(1), .{ if (view.side == 0) 0 else 1, 0, 0, 0 }, .{ 5, 0, 0, 0 });
         // Structures, minions, then heroes on top.
         for (0..3) |layer| {
             var q = g.w.query(&.{ .unit, .pos });
             while (q.next()) |row| {
                 const un = row.get(.unit);
-                if (!un.alive) continue;
+                if (!un.alive or !g.seen(row.e, view.side)) continue;
                 const l: usize = switch (un.kind) {
                     .tower, .core => 0,
                     .hero => 2,
@@ -310,8 +289,8 @@ pub const Hud = struct {
             }
         }
         const p = P.at(r, cam.at);
-        const vw = cam.zoom * 1.25 / map.wf * r.w;
-        const vh = cam.zoom * 0.9 / map.hf * r.h;
+        const vw = cam.zoom * 1.25 * map.unit_per_m / map.wf * r.w;
+        const vh = cam.zoom * 0.9 * map.unit_per_m / map.hf * r.h;
         const x0 = @max(p.x - vw / 2, r.x);
         const y0 = @max(p.y - vh / 2, r.y);
         u.round(.{ .x = x0, .y = y0, .w = @min(vw, r.x + r.w - x0), .h = @min(vh, r.y + r.h - y0) }, 1, @splat(0), ui.rgba(style.porcelain, 0.8), 1);
@@ -513,8 +492,8 @@ pub const Hud = struct {
         const x = u.w / 2 - w / 2;
         u.panel(.{ .x = x, .y = top, .w = w, .h = 340 });
         for (0..2) |t| {
-            const y0 = top + 16 + @as(f32, @floatFromInt(t)) * 164;
-            u.label(x + 20, y0 + 8, 15, .left, ui.rgba(view.teamColor(@intCast(t)), 1), if (t == 0) "我方" else "敌方");
+            const y0 = top + 16 + @as(f32, @floatFromInt(t ^ view.side)) * 164;
+            u.label(x + 20, y0 + 8, 15, .left, ui.rgba(view.teamColor(@intCast(t)), 1), if (t == view.side) "我方" else "敌方");
             for ([_][]const u8{ "等级", "K / D / A", "补刀", "总经济", "装备" }, [_]f32{ 180, 250, 340, 405, 475 }) |s, dx| u.label(x + dx, y0 + 8, 11, .left, dim, s);
             for (g.heroes[t], 0..) |e, i| {
                 const h = g.w.get(e, .hero).?;
@@ -577,6 +556,15 @@ pub fn trainButton(u: *Ui) bool {
     u.panel(r);
     if (u.hover(r)) u.round(r, 7, ui.rgba(style.gold, 0.06), gold_c, 1.5);
     u.label(r.x + r.w / 2, r.y + 18, 14, .center, gold_c, "训练场  T");
+    return u.button(r);
+}
+
+/// Picks the side to play; the far side's view is turned so it reads the same.
+pub fn sideButton(u: *Ui, side: u8) bool {
+    const r: Rect = .{ .x = 28, .y = 24, .w = 140, .h = 36 };
+    u.panel(r);
+    if (u.hover(r)) u.round(r, 7, ui.rgba(style.gold, 0.06), gold_c, 1.5);
+    u.label(r.x + r.w / 2, r.y + 18, 14, .center, gold_c, if (side == 0) "蓝方出战  Tab" else "红方出战  Tab");
     return u.button(r);
 }
 

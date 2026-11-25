@@ -68,9 +68,11 @@ pub const HeroPick = struct { kind: data.HeroKind, lane: u8 };
 
 pub const Options = struct {
     seed: u64 = 1,
-    /// team 0 slot 0's hero
+    /// the player's hero (slot 0 of `side`)
     player: data.HeroKind = .warden,
-    /// when false a human controls team 0 slot 0
+    /// team of the player's hero (0 = bottom-left)
+    side: u8 = 0,
+    /// when false a human controls the player's hero
     autoplay: bool = false,
     /// no waves, no bots; used by training and look.zig
     sandbox: bool = false,
@@ -105,7 +107,8 @@ pub const Game = struct {
         const nav = try gpa.create(map.Nav);
         nav.reset();
         g.* = .{ .gpa = gpa, .w = w, .nav = nav, .prng = .init(opt.seed) };
-        for (0..2) |t| {
+        for (0..2) |ord| {
+            const t = (ord + opt.seed) % 2;
             const team: u8 = @intCast(t);
             for (map.towers) |s| {
                 const p = map.forTeam(s.p, team);
@@ -118,7 +121,7 @@ pub const Game = struct {
                     .health = comp.Health{ .hp = st.hp, .max = st.hp },
                     .stats = st,
                     .attack = comp.Attack{ .proj_speed = 18 },
-                    .tower = comp.Tower{ .lane = s.lane, .tier = s.tier },
+                    .tower = comp.Tower{ .lane = map.laneFor(s.lane, team), .tier = s.tier },
                 });
             }
             const cp = map.forTeam(map.core, team);
@@ -132,13 +135,13 @@ pub const Game = struct {
             });
             // Roster: slots cycle through the hero list, the player's pick goes mid.
             for (0..team_size) |i| {
-                const base: usize = if (t == 0) @intFromEnum(opt.player) else 0;
+                const base: usize = if (t == opt.side) @intFromEnum(opt.player) else 0;
                 const kind: data.HeroKind = @enumFromInt((base + i) % data.hero_count);
-                const lane = ([_]u8{ 1, 0, 2 })[i];
+                const lane = map.laneFor(([_]u8{ 1, 0, 2 })[i], team);
                 const e = g.spawnHero(kind, team, @intCast(i));
                 g.heroes[t][i] = e;
-                if (t == 0 and i == 0) g.player = e;
-                if (!opt.sandbox and (!(t == 0 and i == 0) or opt.autoplay)) w.set(e, .bot, .{ .lane = lane });
+                if (t == opt.side and i == 0) g.player = e;
+                if (!opt.sandbox and (!(t == opt.side and i == 0) or opt.autoplay)) w.set(e, .bot, .{ .lane = lane });
             }
         }
         g.sandbox = opt.sandbox;
@@ -223,6 +226,30 @@ pub const Game = struct {
         return true;
     }
 
+    /// Whether `team` can see a unit: brush hides it unless an enemy shares the patch or it just acted.
+    pub fn seen(g: *Game, e: Entity, team: u8) bool {
+        const u = g.w.get(e, .unit) orelse return false;
+        if (u.team == team or u.brush == 0 or u.reveal > 0) return true;
+        var q = g.w.query(&.{.unit});
+        while (q.next()) |r| {
+            const o = r.get(.unit);
+            if (o.team == team and o.alive and o.brush == u.brush) return true;
+        }
+        return false;
+    }
+    /// Targetable and visible: what a player or bot may aim an attack at.
+    pub fn aimable(g: *Game, e: Entity, team: u8) bool {
+        return g.targetable(e, team) and g.seen(e, team);
+    }
+    fn brushSystem(g: *Game) void {
+        var q = g.w.query(&.{ .unit, .pos, .mover });
+        while (q.next()) |r| {
+            const u = r.get(.unit);
+            u.brush = map.terrain.brushAt(r.get(.pos).p.mul(1 / map.unit_per_m));
+            u.reveal = @max(0, u.reveal - dt);
+        }
+    }
+
     pub fn inFountain(g: *Game, e: Entity) bool {
         const u = g.w.get(e, .unit) orelse return false;
         return g.w.get(e, .pos).?.p.dist(map.forTeam(map.fountain, u.team)) < map.fountain_radius;
@@ -251,7 +278,7 @@ pub const Game = struct {
                 at.windup = 0;
             },
             .attack => |t| {
-                if (!g.targetable(t, u.team)) return;
+                if (!g.aimable(t, u.team)) return;
                 if (!at.target.eql(t)) at.windup = 0;
                 o.* = .{ .kind = .attack, .target = t };
             },
@@ -312,6 +339,7 @@ pub const Game = struct {
         abilities.castSystem(g);
         combat.controlSystem(g);
         movement.system(g);
+        g.brushSystem();
         combat.projectileSystem(g);
         abilities.zoneSystem(g);
         combat.buffSystem(g);
@@ -326,7 +354,8 @@ pub const Game = struct {
         if (g.time < g.next_wave) return;
         g.next_wave += wave_interval;
         g.wave += 1;
-        for (0..2) |t| for (0..map.lane_count) |l| {
+        for (0..2) |ord| for (0..map.lane_count) |l| {
+            const t = (ord + g.wave) % 2; // neither side always acts first
             const team: u8 = @intCast(t);
             const lane: u8 = @intCast(l);
             const start = map.waypoint(l, team, 0);

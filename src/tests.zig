@@ -35,6 +35,29 @@ fn freeze(g: *Game) void {
     };
 }
 
+test "brush hides a unit until an enemy steps in or it acts" {
+    const g = try Game.create(std.testing.allocator, .{ .seed = 7, .sandbox = true });
+    defer g.destroy();
+    const T = game.map.terrain;
+    // Any patch the map has.
+    var spot: ?@import("math.zig").Vec2 = null;
+    for (0..140) |y| for (0..140) |x| {
+        const p: @import("math.zig").Vec2 = .{ .x = @as(f32, @floatFromInt(x)) * 100 + 50, .y = @as(f32, @floatFromInt(y)) * 100 + 50 };
+        if (T.brush(p.mul(0.01)) < -0.6 and g.nav.walkable(p)) spot = p;
+    };
+    const foe = g.heroes[1][0];
+    g.teleport(foe, spot.?);
+    g.tick();
+    try expect(!g.aimable(foe, 0));
+    try expect(g.targetable(foe, 0)); // areas still hit
+    g.w.get(foe, .unit).?.reveal = 1;
+    try expect(g.aimable(foe, 0));
+    g.w.get(foe, .unit).?.reveal = 0;
+    g.teleport(g.player, spot.?.add(.{ .x = 60 }));
+    g.tick();
+    try expect(g.aimable(foe, 0));
+}
+
 test "damage formula: resistances and penetration" {
     try approx(@as(f32, 50), combat.mitigate(100, .physical, .{}, .{ .armor = 100 }), 0.01);
     try approx(@as(f32, 100), combat.mitigate(100, .true_damage, .{}, .{ .armor = 500 }), 0.01);
@@ -121,7 +144,7 @@ test "tower prefers minions, then punishes a hero who dives" {
     defer g.destroy();
     freeze(g);
     g.next_wave = 1e9;
-    const spot = map.mirror(map.towers[2].p); // enemy mid outer
+    const spot = map.turned(map.towers[2].p); // enemy mid outer
     var tower: game.Entity = .none;
     var q = g.w.query(&.{ .tower, .pos });
     while (q.next()) |r| if (r.get(.pos).p.dist(spot) < 1) {

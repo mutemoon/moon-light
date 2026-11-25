@@ -18,9 +18,20 @@ const Game = game.Game;
 
 pub const ally = style.team[0];
 pub const enemy = style.team[1];
+const scatter = @import("scatter.zig");
+const terrain = map.terrain;
 
+/// Which team the viewer plays. The far side sees the world turned 180 degrees: own base bottom-left, always blue.
+pub var side: u8 = 0;
 pub fn teamColor(t: u8) [3]f32 {
-    return if (t == 0) ally else enemy;
+    return style.team[t ^ side];
+}
+pub fn turnSign() f32 {
+    return if (side == 0) 1 else -1;
+}
+/// Floor height in metres under a point in metres.
+pub fn gy(p: Vec2) f32 {
+    return terrain.floor(p);
 }
 
 /// Dev close-up of a single hero in a fixed pose.
@@ -38,22 +49,23 @@ pub const Camera = struct {
     shake: Vec2 = .{},
     pitch: f32 = 0.98, // radians below the horizon
     up0: f32 = 0, // look-at height (dev close-ups)
+    lift: f32 = 0, // floor under the focus, eased
     const fov: f32 = 0.72;
 
     pub fn update(c: *Camera, aspect: f32) void {
         c.at.x = std.math.clamp(c.at.x, 0, map.wf);
         c.at.y = std.math.clamp(c.at.y, 0, map.hf);
         // `at` is in simulation units; the camera works in metres.
-        const t = Vec3.init(c.at.x / map.unit_per_m + c.shake.x, c.up0, -c.at.y / map.unit_per_m - c.shake.y);
-        c.eye = t.add(.init(0, @sin(c.pitch) * c.zoom, @cos(c.pitch) * c.zoom));
-        c.vp = Mat4.perspective(fov, aspect, 1, 220).mul(Mat4.lookAt(c.eye, t, .init(0, 1, 0)));
+        const t = Vec3.init(c.at.x / map.unit_per_m + c.shake.x, c.up0 + c.lift, -c.at.y / map.unit_per_m - c.shake.y);
+        c.eye = t.add(.init(0, @sin(c.pitch) * c.zoom, @cos(c.pitch) * c.zoom * turnSign()));
+        c.vp = Mat4.perspective(fov, aspect, 1, 320).mul(Mat4.lookAt(c.eye, t, .init(0, 1, 0)));
         c.fwd = t.sub(c.eye).norm();
         c.right = c.fwd.cross(.init(0, 1, 0)).norm();
         c.up = c.right.cross(c.fwd);
     }
 
     /// Studio framing for the hero-select screen, or a close-up of one subject.
-    pub const stage: Vec3 = .{ .x = 70, .y = 0, .z = -150 };
+    pub const stage: Vec3 = .{ .x = 70, .y = 0.04, .z = -150 };
     pub fn studio(c: *Camera, aspect: f32, one: ?Stage) void {
         var at = stage.add(.init(0.12, 1.12, 0));
         var dist: f32 = 9.6;
@@ -73,43 +85,40 @@ pub const Camera = struct {
         const nx = (mx / w * 2 - 1) * t * w / h;
         const ny = (1 - my / h * 2) * t;
         const d = c.fwd.add(c.right.mul(nx)).add(c.up.mul(ny));
-        const k = if (d.y < -0.01) -c.eye.y / d.y else 500;
-        const p = c.eye.add(d.mul(k));
+        var p = c.eye;
+        // March onto the rolling floor.
+        var fl: f32 = 0;
+        for (0..6) |_| {
+            const k = if (d.y < -0.01) (fl - c.eye.y) / d.y else 500;
+            p = c.eye.add(d.mul(k));
+            fl = gy(.{ .x = p.x, .y = -p.z });
+        }
         return .{ .x = p.x * map.unit_per_m, .y = -p.z * map.unit_per_m };
     }
 
     pub fn project(c: *const Camera, p: Vec2, height: f32, w: f32, h: f32) ?Vec2 {
-        const q = c.vp.apply(.init(p.x / map.unit_per_m, height, -p.y / map.unit_per_m));
+        const q = c.vp.apply(.init(p.x / map.unit_per_m, height + gy(p.mul(to_m)), -p.y / map.unit_per_m));
         if (q[3] < 0.1) return null;
         return .{ .x = (q[0] / q[3] * 0.5 + 0.5) * w, .y = (q[1] / q[3] * 0.5 + 0.5) * h };
     }
 };
 
-/// Lane/water/base mask sampled by the ground shader.
-pub const ground_w = 700; // one texel per 20 units
-pub const ground_h = 700;
+/// Terrain fields for the GPU (layout in shaders/terrain.glsl).
+pub const ground_w = 560;
+pub const ground_h = 1120;
 pub fn groundMask(gpa: std.mem.Allocator) ![]u8 {
+    terrain.ensure();
     const px = try gpa.alloc(u8, ground_w * ground_h * 4);
-    for (0..ground_h) |y| for (0..ground_w) |x| {
-        const p = Vec2.init((@as(f32, @floatFromInt(x)) + 0.5) * map.wf / ground_w, (@as(f32, @floatFromInt(y)) + 0.5) * map.hf / ground_h);
-        var d: f32 = 999;
-        for (map.lanes) |l| for (1..l.len) |i| {
-            d = @min(d, p.segDist(l[i - 1], l[i]));
-        };
-        // River runs along the anti-diagonal x + y = S, meandering across it.
-        const along = (p.x - p.y) * 0.7071;
-        const bend = @sin(along * 0.0011) * 350;
-        const river = @abs((p.x + p.y - map.wf) * 0.7071 - bend);
-        const bd = @min(p.dist(map.core), p.dist(map.mirror(map.core)));
-        const fd = @min(p.dist(map.fountain), p.dist(map.mirror(map.fountain)));
-        const o = px[(y * ground_w + x) * 4 ..][0..4];
-        o.* = .{ fall(d, 260, 440), fall(river, 300, 550), @max(fall(bd, 850, 950), fall(fd, 600, 700)), 255 };
+    for (0..ground_w) |y| for (0..ground_w) |x| {
+        const p = Vec2.init((@as(f32, @floatFromInt(x)) + 0.5) * terrain.size / ground_w, (@as(f32, @floatFromInt(y)) + 0.5) * terrain.size / ground_w);
+        px[(y * ground_w + x) * 4 ..][0..4].* = .{ u8f(terrain.laneAt(p)), u8f(terrain.pave(p)), u8f(terrain.ash(p)), u8f(0.5 + terrain.wall(p) / 12) };
+        const h: u16 = @intFromFloat(std.math.clamp((terrain.ground(p) + 2) / 8, 0, 1) * 65535);
+        px[((y + ground_w) * ground_w + x) * 4 ..][0..4].* = .{ @truncate(h >> 8), @truncate(h), u8f(0.5 + terrain.water(p) / 12), u8f(0.5 - terrain.brush(p) * 0.6) };
     };
     return px;
 }
-
-fn fall(d: f32, a: f32, b: f32) u8 {
-    return @intFromFloat(255 * std.math.clamp((b - d) / (b - a), 0, 1));
+fn u8f(x: f32) u8 {
+    return @intFromFloat(255 * std.math.clamp(x, 0, 1));
 }
 
 pub const Builder = struct {
@@ -156,68 +165,60 @@ fn hash(a: usize) f32 {
 /// Scenery is placed in metres; map data is in units.
 const to_m: f32 = 1.0 / map.unit_per_m;
 
-fn scenery(b: Builder, cam: *const Camera) void {
-    for (map.rocks, 0..) |rk0, i| {
-        const rr = rk0.r * to_m;
-        for (0..2) |side| {
-            const p = (if (side == 0) rk0.p else map.mirror(rk0.p)).mul(to_m);
-            if (!near(cam, p, rr + 1.5)) continue;
-            // One anchor rock, pines around it, smaller rocks at the rim: a composed clump, not scatter.
-            const sd0 = i * 131 + side * 7;
-            const ar = rr * 0.42;
-            b.prop(if (i % 2 == 0) .rock_a else .rock_b, Mat4.trs(.init(p.x, 0, -p.y), hash(sd0) * 6.28, 0, .init(ar, ar * 0.95, ar)), style.porcelain);
-            const n: usize = @intFromFloat(@max(4, rr * 1.9));
-            for (0..n) |j| {
-                const sd = sd0 + 1000 + j * 17;
-                const a = (@as(f32, @floatFromInt(j)) + hash(sd) * 0.6) / @as(f32, @floatFromInt(n)) * std.math.tau;
-                const ring: f32 = if (j % 2 == 0) 0.80 else 0.52;
-                const q = p.add(Vec2.fromAngle(a).mul(rr * ring));
-                const h = hash(sd + 2);
-                if (j % 4 == 3) {
-                    const k = 0.45 + h * 0.4;
-                    b.prop(if (h > 0.5) .rock_a else .rock_b, Mat4.trs(.init(q.x, 0, -q.y), h * 40, 0, .init(k, k, k)), style.porcelain);
-                } else {
-                    const k = 0.85 + h * 0.45;
-                    b.prop(if (hash(sd + 3) > 0.45) .pine_a else .pine_b, Mat4.trs(.init(q.x, -0.05, -q.y), h * 40, 0, .init(k, k * (0.9 + 0.3 * hash(sd + 4)), k)), style.porcelain);
-                }
+/// Ground tiles and water under a view centred on `at` (metres).
+pub fn tiles(b: Builder, at: Vec2, reach: f32) void {
+    for (0..rnd.tile_row) |y| for (0..rnd.tile_row) |x| {
+        const c = Vec2.init(@as(f32, @floatFromInt(x)) * 14 - 21, @as(f32, @floatFromInt(y)) * 14 - 21);
+        if (@abs(c.x - at.x) > reach + 7 or @abs(c.y - at.y) > reach + 7) continue;
+        const i: u32 = @intCast(y * rnd.tile_row + x);
+        b.s.tiles.append(b.gpa, i) catch {};
+        if (@max(@abs(c.x - 70), @abs(c.y - 70)) < 77 and wet(c)) b.s.tiles.append(b.gpa, i + rnd.water_tile) catch {};
+    };
+}
+fn wet(c: Vec2) bool {
+    for (0..5) |j| for (0..5) |i| {
+        const p = c.add(.init(@as(f32, @floatFromInt(i)) * 3.5 - 7, @as(f32, @floatFromInt(j)) * 3.5 - 7));
+        if (terrain.water(p) < 2.6) return true;
+    };
+    return false;
+}
+
+fn scenery(b: Builder, cam: *const Camera, time: f32) void {
+    tiles(b, cam.at.mul(to_m), cam.zoom * 1.25);
+    for (0..assets.chunks) |y| for (0..assets.chunks) |x| {
+        const i = y * assets.chunks + x;
+        const c = Vec2.init((@as(f32, @floatFromInt(x)) + 0.5) * assets.chunk_m - assets.chunk_margin, (@as(f32, @floatFromInt(y)) + 0.5) * assets.chunk_m - assets.chunk_margin);
+        if (!near(cam, c, assets.chunk_m * 0.5 + 2)) continue;
+        b.prop(assets.chunk(i), .identity, style.porcelain);
+        for (scatter.items.items[scatter.first[i]..scatter.first[i + 1]]) |it| {
+            if (!near(cam, it.p, 1.5)) continue;
+            var yaw = it.yaw;
+            var roll: f32 = 0;
+            if (it.asset == .reed) { // the wind crosses the patch as a wave
+                const w = @sin(time * 1.3 + it.p.x * 0.5 + it.p.y * 0.35) * 0.10 + @sin(time * 2.9 + it.p.x * 1.7) * 0.03;
+                roll = -0.06 + w;
+                yaw += w * 0.4;
             }
-        }
-    }
-    // Lanterns mark the lane verges; each side lights its own half (x + y < S is team 0).
-    for (map.lanes, 0..) |l, li| for (1..l.len) |i| {
-        const a0 = l[i - 1].mul(to_m);
-        const a1 = l[i].mul(to_m);
-        const d = a1.sub(a0);
-        if (li == 1 and i == 1) continue;
-        const side = Vec2.init(-d.y, d.x).norm();
-        for ([_]f32{ -1, 1 }) |sg| {
-            const p = a0.add(d.mul(0.5)).add(side.mul(sg * 4.6));
-            if (!near(cam, p, 1)) continue;
-            b.prop(.lantern, Mat4.trs(.init(p.x, 0, -p.y), 0, 0, .init(1, 1, 1)), style.team[if (p.x + p.y < map.wf * to_m) 0 else 1]);
-            b.light(.init(p.x, 1.2, -p.y), style.k(style.ember, 0.55), 4.5);
+            b.prop(it.asset, Mat4.trs(.init(it.p.x, it.y, -it.p.y), yaw, roll, it.s), style.porcelain);
         }
     };
-    // Pine wall around the playable area.
-    const S = map.wf * to_m;
-    for (0..260) |i| {
-        const t = @as(f32, @floatFromInt(i)) / 260 * 4 * S;
-        const j = hash(i + 900) * 4;
-        const p: Vec2 = if (t < S) .init(t, S + 1 + j) else if (t < 2 * S) .init(S + 1 + j, t - S) else if (t < 3 * S) .init(t - 2 * S, -1 - j) else .init(-1 - j, t - 3 * S);
-        if (!near(cam, p, 2.5)) continue;
-        const k = 1.2 + hash(i + 50) * 0.7;
-        b.prop(if (hash(i) > 0.75) .rock_a else if (hash(i + 7) > 0.4) .pine_a else .pine_b, Mat4.trs(.init(p.x, -0.1, -p.y), j * 9, 0, .init(k, k * 1.1, k)), style.porcelain);
+    for (scatter.lamps.items) |l| {
+        if (!near(cam, l.p, 4)) continue;
+        const y = gy(l.p);
+        b.prop(.lantern, Mat4.trs(.init(l.p.x, y, -l.p.y), l.p.x, 0, .init(1, 1, 1)), teamColor(l.team));
+        b.light(.init(l.p.x, y + 1.2, -l.p.y), style.k(style.ember, 1.5), 6.5);
     }
 }
 
 /// `p` and `r` in metres.
 fn near(cam: *const Camera, p: Vec2, r: f32) bool {
     const k = cam.zoom;
-    const d = p.sub(cam.at.mul(to_m));
+    const d = p.sub(cam.at.mul(to_m)).mul(turnSign());
     return @abs(d.x) < k * 1.15 + r and d.y < k * 1.15 + r and d.y > -k * 0.75 - r;
 }
 
 pub fn build(g: *Game, b: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f32, time: f32, dt: f32) void {
-    scenery(b, cam);
+    scenery(b, cam, time);
     for (0..2) |t| b.ring(map.forTeam(map.fountain, @intCast(t)).mul(to_m), map.fountain_radius * to_m, 0.2, teamColor(@intCast(t)), 0.6);
     var q = g.w.query(&.{ .unit, .pos });
     while (q.next()) |row| {
@@ -225,7 +226,7 @@ pub fn build(g: *Game, b: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f32,
         if (!u.alive) continue;
         const ps = row.get(.pos);
         const p = ps.prev.lerp(ps.p, alpha).mul(to_m);
-        if (!near(cam, p, 4)) continue;
+        if (!near(cam, p, 4) or !g.seen(row.e, side)) continue;
         const pose, const face = fx.anims.pose(g, row.e, ps.face, dt, time);
         switch (u.kind) {
             .hero => {
@@ -244,7 +245,7 @@ pub fn build(g: *Game, b: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f32,
                 const strike: f32 = if (t.target.isNone()) 0 else std.math.clamp(1 - since / 0.3, 0, 1);
                 anim.tower(b, u.team, t.tier, p, time, t.vulnerable, 1 - hp.hp / hp.max, strike, aim_at, pose.flash);
                 // Warn the player when in range of a hostile tower.
-                if (u.team != 0) if (g.w.get(g.player, .pos)) |pp| {
+                if (u.team != side) if (g.w.get(g.player, .pos)) |pp| {
                     const rr = (data.tower_stats.range + u.radius) * to_m;
                     const d = pp.p.mul(to_m).dist(p);
                     if (d < rr + 4) b.ring(p, rr, 0.14, enemy, if (t.target.eql(g.player)) 0.95 else 0.4 * std.math.clamp((rr + 4 - d) / 4, 0.2, 1));
@@ -275,7 +276,7 @@ pub fn build(g: *Game, b: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f32,
                 for (0..10) |i| { // vertical light streaks
                     const a = hash(i) * std.math.tau;
                     const d = R * 0.8 * @sqrt(hash(i + 9));
-                    b.s.particles.append(b.gpa, .{ .pos_size = .{ p.x + @cos(a) * d, 0.6 + t * 2, -p.y + @sin(a) * d, 0.05 }, .color = .{ f.color[0] * 2, f.color[1] * 2, f.color[2] * 2, 1 - t }, .axis = .{ 0, 0.9 * (1 - t) + 0.1, 0, 0 }, .param = .{ 1, 0, t, 1 } }) catch {};
+                    b.s.particles.append(b.gpa, .{ .pos_size = .{ p.x + @cos(a) * d, gy(p) + 0.6 + t * 2, -p.y + @sin(a) * d, 0.05 }, .color = .{ f.color[0] * 2, f.color[1] * 2, f.color[2] * 2, 1 - t }, .axis = .{ 0, 0.9 * (1 - t) + 0.1, 0, 0 }, .param = .{ 1, 0, t, 1 } }) catch {};
                 }
             },
         }
@@ -285,6 +286,7 @@ pub fn build(g: *Game, b: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f32,
 
 /// Hero-select stage: full-detail models on lit pedestals.
 pub fn showcase(b: Builder, time: f32, hovered: ?usize) void {
+    tiles(b, .{ .x = Camera.stage.x, .y = -Camera.stage.z }, 60);
     for (0..data.hero_count) |i| {
         const f = slotOffset(i);
         const o = Camera.stage.add(.init(f * 3.7, 0, 0));
@@ -292,7 +294,7 @@ pub fn showcase(b: Builder, time: f32, hovered: ?usize) void {
         const col = data.hero(kind).color;
         const hot: f32 = if (hovered == i) 1 else 0;
         b.prop(.pedestal, Mat4.trs(o, pi2 / 4, 0, .init(0.95, 1, 0.95)), col);
-        b.decalX(.{ .x = o.x, .y = -o.z }, 1.2, 1.2, col, 0.4 + hot * 0.5, .dial, 0, 1 - f * 0.45 - 0.4, 0.012, 1, 0, f);
+        b.decalX(.{ .x = o.x, .y = -o.z }, 1.2, 1.2, col, 0.4 + hot * 0.5, .dial, 0, 1 - f * 0.45 - 0.4, 0.07, 1, 0, f);
         const yaw = -pi2 + 0.32 - f * 0.12 + @sin(time * 0.5 + f) * 0.14;
         const pose: anim.Pose = .{ .time = time + f * 2 };
         const k: f32 = 1.30;
@@ -309,6 +311,7 @@ pub fn showcase(b: Builder, time: f32, hovered: ?usize) void {
 pub fn single(b: Builder, st: Stage, time: f32) void {
     _ = time;
     const o = Camera.stage;
+    tiles(b, .{ .x = o.x, .y = -o.z }, 60);
     b.prop(.pedestal, Mat4.trs(o, 0.4, 0, .init(1, 1, 1)), style.porcelain);
     if (!st.hidden) anim.heroPosed(b, st.kind, ally, Mat4.translate(o.x, 0, o.z).mul(Mat4.rotY(st.spin)).mul(Mat4.scale(1.3, 1.3, 1.3)), st.rig orelse anim.idlePose(st.pose), st.pose, st.lod);
     const col = data.hero(st.kind).color;

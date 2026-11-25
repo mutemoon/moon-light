@@ -16,7 +16,7 @@ app.zig = 一帧；main.zig = 交互入口；look.zig = 出图入口（固定步
 | sim/kits.zig | 招牌机制与状态 `comp.Hero.kit` |
 | sim/abilities.zig | `cast` 起手 → `castSystem` 前摇/打断/缓冲 → `resolve` 生效。bolt/zone/nova 是通用原语，暂无英雄使用 |
 | sim/combat.zig ai.zig movement.zig map.zig shop.zig | 见文件头 |
-| assets.zig | 资产枚举；顺序 = sculpt/main.zig 的 `sculpts` |
+| assets.zig | 资产枚举；顺序 = sculpt/main.zig 的 `sculpts`；其后是地形块 |
 | skeleton.zig | 英雄 35 骨（含 8 片壳）；顶点格式；`pivots` 左右可不同；`vat` 缸的倾斜与碎片边界 |
 | sculpt/anatomy.zig | 人形公共件、面具；warden.zig 磐；props.zig 其余 |
 | anim.zig | 每实体动作状态、步态、布料弹簧；陶偶/塔/水晶姿势 |
@@ -37,10 +37,17 @@ app.zig = 一帧；main.zig = 交互入口；look.zig = 出图入口（固定步
 - 上限：实例 4096、骨矩阵 16384、粒子 8192、光带 1024、贴花 2048、点光 16。
 
 ## 地图
-- 正方形 14000×14000 单位；两队基地在左下（队 0）与右上（队 1）。
-- 对称：反对角线镜像 `(x,y) → (S−y, S−x)`，队伍互换，每条路自身对称。
-- 三路：左上弧（lane 0）、主对角（lane 1）、右下弧（lane 2）。队 0 半区手写，其余由镜像得到。
-- 河沿 `x+y=S` 走；场景与地面遮罩都从这条线取值，不写死坐标。
+**唯一源 `src/sim/moon.map`**（70×70 格文本，2 米/格，三层：terrain / height / props，外加 seed 与 lane）。只写左下半张，其余由转 180° 得到。改它即可，别处不写坐标。
+| 文件 | 从网格得到什么 |
+| --- | --- |
+| sim/terrain.zig | 0.25 米场：墙距、水距、草丛、地面高、墙高、窑/岩、路/铺地/灰权重。边缘抖动是奇函数，保证公平 |
+| sim/map.zig | 路点、塔、月心、泉（props 标记）、0.5 米导航格、寻路 |
+| sculpt/terrain.zig → terrain.bin | 墙体网格，12×12 块；只在网格变时重建（约 3s） |
+| scatter.zig | 植被、草、物件（固定种子，启动时） |
+| ground.vert/frag、decal.vert、ui.frag(mode 5) | 起伏地面、水面、贴地特效、小地图，同读 `terrain.glsl` |
+- 高度只属于表现层：`view.gy(p)`；模拟仍是 2D。特效用 `vfx.at(p,h)` 自动贴地。
+- 草丛：`Unit.brush`，`g.seen/aimable`；范围伤害不受影响。
+- 视角：`view.side`；队色一律 `view.teamColor`，禁止 `style.team[队号]`。
 
 ## 预算
 bench（fast）≤ 16.7ms；LOD 顶点：英雄 ≤60k、建筑 ≤25k、小兵 ≤10k、场景件 ≤3k；`assets.bin` ≤ 100MB（量化后目标 30MB）。

@@ -4,6 +4,7 @@ const c = @import("c");
 const math = @import("math.zig");
 const game = @import("sim/game.zig");
 const view = @import("view.zig");
+const scatter = @import("scatter.zig");
 const hud_mod = @import("hud.zig");
 const ui_mod = @import("ui.zig");
 const rnd = @import("gfx/renderer.zig");
@@ -109,6 +110,7 @@ pub const App = struct {
     fx: *vfx.Vfx,
     cam: view.Camera = .{},
     seed: u64,
+    side: u8 = 0, // chosen on hero select
     selecting: bool,
     autoplay: bool = false,
     acc: f32 = 0,
@@ -135,6 +137,7 @@ pub const App = struct {
         _ = c.glfwSetScrollCallback(window, onScroll);
         _ = c.glfwSetFramebufferSizeCallback(window, onResize);
         const ground = try view.groundMask(gpa);
+        try scatter.build(gpa);
         defer gpa.free(ground);
         const a = try gpa.create(App);
         a.* = .{
@@ -158,6 +161,7 @@ pub const App = struct {
     pub fn deinit(a: *App) void {
         a.g.destroy();
         a.gpa.destroy(a.fx);
+        scatter.deinit(a.gpa);
         a.scene.deinit(a.gpa);
         a.font.deinit();
         a.r.deinit();
@@ -169,6 +173,7 @@ pub const App = struct {
     /// Replace the match (dev shots and rematches).
     pub fn newGame(a: *App, opt: game.Options) !void {
         const next = try Game.create(a.gpa, opt);
+        view.side = opt.side;
         a.g.destroy();
         a.g = next;
         a.fx.reset();
@@ -240,6 +245,7 @@ pub const App = struct {
         var g = a.g;
 
         // ---------------------------------------------------------- input
+        cam.lift += (@max(view.gy(cam.at.mul(1.0 / game.map.unit_per_m)), game.map.terrain.water_level) - cam.lift) * (1 - @exp(-dt * 6));
         cam.update(ui.w / ui.h);
         const cursor = cam.pick(ui.mx, ui.my, ui.w, ui.h);
         var aiming: ?usize = null;
@@ -305,7 +311,7 @@ pub const App = struct {
                 cam.at = cam.at.lerp(ps.prev.lerp(ps.p, alpha), 1 - @exp(-dt * 14));
                 if (cam.at.dist(ps.p) > 2000) cam.at = ps.p;
             } else if (c.glfwGetWindowAttrib(a.window, c.GLFW_FOCUSED) != 0) {
-                const sp = dt * cam.zoom * 1.3;
+                const sp = dt * cam.zoom * 1.3 * game.map.unit_per_m * view.turnSign();
                 if (ui.mx <= 3) cam.at.x -= sp;
                 if (ui.mx >= ui.w - 3) cam.at.x += sp;
                 if (ui.my <= 3) cam.at.y += sp;
@@ -314,6 +320,7 @@ pub const App = struct {
         }
         const sh = fx.shake * fx.shake * 0.45;
         cam.shake = .{ .x = sh * @sin(time * 71), .y = sh * @sin(time * 83 + 1.7) };
+        cam.lift += (@max(view.gy(cam.at.mul(1.0 / game.map.unit_per_m)), game.map.terrain.water_level) - cam.lift) * (1 - @exp(-dt * 6));
         cam.update(ui.w / ui.h);
 
         // ----------------------------------------------------------- draw
@@ -344,17 +351,21 @@ pub const App = struct {
             };
             g.events.clearRetainingCapacity();
             if (pick) |k| {
-                try a.newGame(.{ .seed = a.seed, .player = k, .autoplay = a.autoplay });
+                try a.newGame(.{ .seed = a.seed, .player = k, .autoplay = a.autoplay, .side = a.side });
                 g = a.g;
                 a.training = null;
                 a.enter();
+            } else if (a.stage == null and (hud_mod.sideButton(ui, a.side) or input.hit(c.GLFW_KEY_TAB))) {
+                a.side ^= 1;
             } else if (a.stage == null and (hud_mod.trainButton(ui) or input.hit(c.GLFW_KEY_T))) {
                 try a.startTraining(@enumFromInt(a.hovered orelse 0));
                 g = a.g;
             }
         }
-        const focus = if (a.selecting) Vec2.init(view.Camera.stage.x, -view.Camera.stage.z) else Vec2.init(cam.at.x, cam.at.y + cam.zoom * 0.12);
-        const sun = if (a.selecting) math.Vec3.init(-0.5, 0.75, 0.75).norm() else math.Vec3.init(style.sun_dir[0], style.sun_dir[1], style.sun_dir[2]).norm();
+        const um = 1.0 / game.map.unit_per_m;
+        const ts = view.turnSign();
+        const focus = if (a.selecting) Vec2.init(view.Camera.stage.x, -view.Camera.stage.z) else Vec2.init(cam.at.x * um, cam.at.y * um + cam.zoom * 0.12 * ts);
+        const sun = if (a.selecting) math.Vec3.init(-0.5, 0.75, 0.75).norm() else math.Vec3.init(style.sun_dir[0] * ts, style.sun_dir[1], style.sun_dir[2] * ts).norm();
         const center = math.Vec3.init(focus.x, 0, -focus.y);
         const extent = if (a.selecting) 7.5 else cam.zoom * 1.35;
         const php = g.w.get(g.player, .health).?;
@@ -365,7 +376,7 @@ pub const App = struct {
             .light_proj = math.Mat4.ortho(extent, extent, 1, 120).mul(math.Mat4.lookAt(center.add(sun.mul(60)), center, .init(0, 1, 0))),
             .eye = .{ cam.eye.x, cam.eye.y, cam.eye.z, 1 },
             .sun = .{ sun.x, sun.y, sun.z, time },
-            .screen = .{ @floatFromInt(fw), @floatFromInt(fh), @floatFromInt(@min(scene.lights.items.len, rnd.max_lights)), if (a.selecting) 0 else hurt },
+            .screen = .{ @floatFromInt(fw), @floatFromInt(fh), @floatFromInt(@min(scene.lights.items.len, rnd.max_lights)), if (a.selecting or a.hide_ui) 0 else hurt },
             .light_pos = @splat(@splat(0)),
             .light_col = @splat(@splat(0)),
         };
@@ -386,7 +397,7 @@ fn hoverTarget(g: *Game, p: Vec2) game.Entity {
     var bd: f32 = std.math.floatMax(f32);
     var q = g.w.query(&.{ .unit, .pos, .health });
     while (q.next()) |row| {
-        if (!g.targetable(row.e, 0)) continue;
+        if (!g.aimable(row.e, view.side)) continue;
         const u = row.get(.unit);
         // Units stand up toward the camera, so the body covers ground slightly beyond its feet.
         const tall: f32 = switch (u.kind) {
@@ -394,7 +405,7 @@ fn hoverTarget(g: *Game, p: Vec2) game.Entity {
             .hero => 70,
             else => 40,
         };
-        const d = Vec2.segDist(p, row.get(.pos).p, row.get(.pos).p.add(.{ .x = 0, .y = tall })) - u.radius;
+        const d = Vec2.segDist(p, row.get(.pos).p, row.get(.pos).p.add(.{ .x = 0, .y = tall * view.turnSign() })) - u.radius;
         if (d < 50 and d < bd) {
             bd = d;
             best = row.e;

@@ -15,7 +15,7 @@ const Game = game.Game;
 
 /// Clear stretch of lane between two towers.
 pub const arena: Vec2 = layoutPoint(39, 39);
-const homes = [_]Vec2{ layoutPoint(42.5, 42.5), layoutPoint(43.8, 41.2), layoutPoint(41.2, 43.8) };
+const homes = [_]Vec2{ arena.add(.{ .x = 260, .y = 260 }), arena.add(.{ .x = 470, .y = 250 }), arena.add(.{ .x = 250, .y = 470 }) };
 
 pub const Training = struct {
     free: bool = true, // no cooldowns, full mana
