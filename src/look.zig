@@ -130,7 +130,7 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, topic: []const u8, validate: bool
     if (eq(u8, t, "props")) return props(a, topic);
     if (eq(u8, t, "ui")) return uiSheet(a, topic);
     if (eq(u8, t, "metrics")) {
-        const i = @intFromEnum(kind);
+        const i = @backingInt(kind);
         const h = a.r.heads[i * 2 + 1];
         const all: [*]const sk.Vertex = @ptrCast(@alignCast(a.r.geo.ptr));
         const ix: [*]const u32 = @ptrCast(@alignCast(a.r.geo.ptr + a.r.index_off));
@@ -438,7 +438,7 @@ fn props(a: *App, topic: []const u8) !void {
     try match(a, .warden, 45, null);
     a.cam.locked = false;
     const V = struct { n: []const u8, x: f32, y: f32, z: f32 };
-    for ([_]V{ .{ .n = "tower", .x = 44, .y = 48, .z = 12 }, .{ .n = "guard", .x = 20, .y = 25, .z = 12 }, .{ .n = "core", .x = 14, .y = 14, .z = 14 }, .{ .n = "grove", .x = 30, .y = 52, .z = 12 } }) |v| {
+    for ([_]V{ .{ .n = "tower", .x = 44, .y = 48, .z = 12 }, .{ .n = "guard", .x = 16, .y = 19, .z = 12 }, .{ .n = "core", .x = 14, .y = 14, .z = 14 }, .{ .n = "grove", .x = 30, .y = 52, .z = 12 }, .{ .n = "gate top", .x = 11, .y = 27, .z = 20 }, .{ .n = "gate mid", .x = 27, .y = 26, .z = 20 }, .{ .n = "barracks", .x = 25, .y = 20, .z = 11 } }) |v| {
         a.cam.at = u(v.x, v.y);
         a.cam.zoom = v.z;
         try s.add(v.n);

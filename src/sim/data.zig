@@ -1,6 +1,7 @@
 //! Static tuning data: heroes, abilities, items, minions, structures.
 const std = @import("std");
 const style = @import("../style.zig");
+const map = @import("map.zig");
 
 pub const DamageType = enum { physical, magic, true_damage };
 
@@ -117,7 +118,7 @@ pub const HeroDef = struct {
 };
 
 pub fn hero(k: HeroKind) *const HeroDef {
-    return &heroes[@intFromEnum(k)];
+    return &heroes[@backingInt(k)];
 }
 
 const heroes = blk: {
@@ -193,7 +194,7 @@ pub const Item = struct {
 };
 
 pub fn item(id: ItemId) *const Item {
-    return &items[@intFromEnum(id)];
+    return &items[@backingInt(id)];
 }
 
 const phys = style.k(style.ui.physical, 0.8);
@@ -229,7 +230,19 @@ pub const items = [_]Item{
 
 // ------------------------------------------------------ minions & structures
 
-pub const UnitKind = enum { hero, melee, ranged, siege, tower, core };
+pub const UnitKind = enum {
+    hero,
+    melee,
+    ranged,
+    siege,
+    tower,
+    core,
+    barracks,
+
+    pub fn structure(k: UnitKind) bool {
+        return k == .tower or k == .core or k == .barracks;
+    }
+};
 
 pub const MinionDef = struct {
     stats: Stats,
@@ -252,7 +265,21 @@ pub fn minion(k: UnitKind) MinionDef {
 
 pub const tower_shot_speed: f32 = 1800;
 pub const tower_stats: Stats = .{ .hp = 3000, .ad = 165, .armor = 45, .mr = 45, .attack_speed = 0.83, .range = 1050 };
+pub const high_stats: Stats = .{ .hp = 3300, .ad = 180, .armor = 50, .mr = 50, .attack_speed = 0.83, .range = 1050 };
 pub const guard_stats: Stats = .{ .hp = 3000, .ad = 190, .armor = 55, .mr = 55, .attack_speed = 0.95, .range = 1050 };
+pub const barracks_stats: Stats = .{ .hp = 2400, .armor = 30, .mr = 30, .hp_regen = 4 };
+/// Broken barracks fire up again after this long, with this share of health.
+pub const relight_time: f32 = 150;
+pub const relight_hp: f32 = 0.6;
+pub fn towerStats(tier: u8) Stats {
+    var s = switch (tier) {
+        map.tier_guard => guard_stats,
+        map.tier_high => high_stats,
+        else => tower_stats,
+    };
+    if (tier == map.tier_inner) s.ad += 15;
+    return s;
+}
 pub const core_stats: Stats = .{ .hp = 4500, .armor = 40, .mr = 40, .hp_regen = 6 };
 
 pub const max_level = 18;

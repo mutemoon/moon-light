@@ -497,17 +497,18 @@ pub const Mirror = struct {
                 const at = u.place.pos.vec();
                 const pos: comp.Position = .{ .p = at, .prev = at, .face = uang(u.place.face), .prev_face = uang(u.place.face) };
                 switch (u.meta.kind) {
-                    .tower, .core => {
+                    .tower, .core, .barracks => {
                         const core = u.meta.kind == .core;
-                        const st = if (core) data.core_stats else if (u.meta.tier == 2) data.guard_stats else data.tower_stats;
+                        const barracks = u.meta.kind == .barracks;
+                        const st = if (core) data.core_stats else if (barracks) data.barracks_stats else data.towerStats(u.meta.tier);
                         const e = g.w.spawnWith(.{
                             .pos = pos,
-                            .unit = comp.Unit{ .kind = u.meta.kind, .team = u.meta.team, .radius = if (core) game.map.core_radius else game.map.tower_radius },
+                            .unit = comp.Unit{ .kind = u.meta.kind, .team = u.meta.team, .radius = if (core) game.map.core_radius else if (barracks) game.map.barracks_radius else game.map.tower_radius },
                             .health = comp.Health{ .hp = 1, .max = 1 },
                             .stats = st,
                             .tower = comp.Tower{ .lane = u.meta.lane, .tier = u.meta.tier },
                         });
-                        if (core) g.cores[u.meta.team] = e else g.w.set(e, .attack, .{ .proj_speed = data.tower_shot_speed });
+                        if (core) g.cores[u.meta.team] = e else if (!barracks) g.w.set(e, .attack, .{ .proj_speed = data.tower_shot_speed });
                         return e;
                     },
                     // A hero without a seat cannot come from our server; show it as nothing much.

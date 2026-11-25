@@ -294,7 +294,7 @@ pub fn hero(b: view.Builder, kind: data.HeroKind, team: u8, pos: Vec2, face: f32
             const n: usize = if (@abs(st.clip_t - c.hit) < 0.2 and st.clip_t > t0) 4 else 1;
             for (1..n) |k| {
                 const tk = t0 + (st.clip_t - t0) * @as(f32, @floatFromInt(k)) / @as(f32, @floatFromInt(n));
-                const o = rig.solve(@intFromEnum(kind), m0, blend(base, c, tk, p), .{});
+                const o = rig.solve(@backingInt(kind), m0, blend(base, c, tk, p), .{});
                 st.mark(o);
             }
             q = blend(base, c, st.clip_t, p);
@@ -310,17 +310,17 @@ pub fn hero(b: view.Builder, kind: data.HeroKind, team: u8, pos: Vec2, face: f32
     q.fx[1] = st.orbit;
     const bob = if (st.open > 0.01) st.open * (0.10 + 0.03 * @sin(p.time * 3)) else 0;
     const m = root(pos, face, bob, hero_scale, p);
-    const o = rig.solve(@intFromEnum(kind), m, q, loose(p, st, @min(dt, 0.033)));
+    const o = rig.solve(@backingInt(kind), m, q, loose(p, st, @min(dt, 0.033)));
     st.out = o;
     st.mark(o);
-    b.draw(@enumFromInt(@intFromEnum(kind)), &o.skin, .{ .team = view.teamColor(team), .flash = p.flash, .frozen = p.frozen, .glow = st.heat, .hue = data.hero(kind).color, .crack = if (st.clip == &clips.r) @max(p.crack, @min(1, st.clip_t / clips.r.hit)) else p.crack });
+    b.draw(@fromBackingInt(@intCast(@backingInt(kind))), &o.skin, .{ .team = view.teamColor(team), .flash = p.flash, .frozen = p.frozen, .glow = st.heat, .hue = data.hero(kind).color, .crack = if (st.clip == &clips.r) @max(p.crack, @min(1, st.clip_t / clips.r.hit)) else p.crack });
 }
 pub const hero_scale: f32 = 1.36;
 
 /// Fixed pose at an arbitrary transform: select screen, dev sheets, corpses.
 pub fn heroPosed(b: view.Builder, kind: data.HeroKind, team: [3]f32, m: Mat4, q: rig.Pose, p: Pose, lod: u8) void {
-    const o = rig.solve(@intFromEnum(kind), m, q, loose(p, null, 0));
-    b.draw(@enumFromInt(@intFromEnum(kind)), &o.skin, .{ .team = team, .flash = p.flash, .glow = q.fx[0], .hue = data.hero(kind).color, .crack = p.crack, .lod = lod });
+    const o = rig.solve(@backingInt(kind), m, q, loose(p, null, 0));
+    b.draw(@fromBackingInt(@intCast(@backingInt(kind))), &o.skin, .{ .team = team, .flash = p.flash, .glow = q.fx[0], .hue = data.hero(kind).color, .crack = p.crack, .lod = lod });
 }
 pub fn idlePose(p: Pose) rig.Pose {
     return locomotion(p);
@@ -374,7 +374,7 @@ pub fn minion(b: view.Builder, kind: data.UnitKind, team: u8, empowered: bool, p
 }
 
 pub fn tower(b: view.Builder, team: u8, tier: u8, pos: Vec2, time: f32, vulnerable: bool, hurt: f32, strike: f32, aim: f32, flash: f32) void {
-    const k: f32 = if (tier == 2) 0.9 else if (tier == 1) 1.05 else 1.0;
+    const k: f32 = if (tier == 3) 1.14 else if (tier == 2) 0.9 else if (tier == 1) 1.05 else 1.0;
     const m = Mat4.translate(pos.x, view.gy(pos), -pos.y).mul(Mat4.scale(k, k, k));
     const bob = @sin(time * 1.6 + pos.x) * 0.06;
     const s = 1 + strike * 0.25;
@@ -385,6 +385,12 @@ pub fn tower(b: view.Builder, team: u8, tier: u8, pos: Vec2, time: f32, vulnerab
         xf(m, 0, 4.42 + bob, 0).mul(Mat4.rotY(if (strike > 0) aim else time * 0.5)).mul(Mat4.rotZ(strike * 0.4)),
     };
     b.draw(.tower, &bones, .{ .team = view.teamColor(team), .flash = flash * 0.5, .glow = if (vulnerable) strike * 1.2 else -0.3, .hue = style.gold, .crack = hurt * 0.9 });
+}
+
+/// The mouth faces the lane's gate; a cold kiln is cracked through and dark.
+pub fn barracks(b: view.Builder, team: u8, pos: Vec2, face: f32, lit: bool, hurt: f32, flash: f32) void {
+    const m = Mat4.translate(pos.x, view.gy(pos), -pos.y).mul(Mat4.rotY(face));
+    b.draw(.barracks, &.{m}, .{ .team = if (lit) view.teamColor(team) else style.soot, .flash = flash * 0.5, .hue = style.gold, .crack = if (lit) hurt else 1 });
 }
 
 pub fn core(b: view.Builder, team: u8, pos: Vec2, time: f32, hurt: f32, flash: f32) void {

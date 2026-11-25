@@ -134,7 +134,7 @@ fn resolve(g: *Game, e: Entity) void {
             g.emit(.{ .area = .{ .p = pos.p, .dir = dir.angle(), .radius = a.range, .a = a, .src = e } });
             var q = g.w.query(&.{ .unit, .pos, .health });
             while (q.next()) |r| {
-                if (!g.targetable(r.e, u.team) or r.get(.unit).kind == .tower or r.get(.unit).kind == .core) continue;
+                if (!g.targetable(r.e, u.team) or r.get(.unit).kind.structure()) continue;
                 const d = r.get(.pos).p.sub(pos.p);
                 if (d.len() > a.range + r.get(.unit).radius) continue;
                 if (d.len() > 80 and @abs(math.lerpAngle(0, d.angle() - dir.angle(), 1)) > a.radius) continue;
@@ -199,7 +199,7 @@ pub fn circle(g: *Game, src: Entity, team: u8, p: Vec2, radius: f32, a: *const A
     var q = g.w.query(&.{ .unit, .pos, .health });
     while (q.next()) |r| {
         const u = r.get(.unit);
-        if (u.kind == .tower or u.kind == .core or !g.targetable(r.e, team)) continue;
+        if (u.kind.structure() or !g.targetable(r.e, team)) continue;
         if (r.get(.pos).p.dist(p) > radius + u.radius) continue;
         strike(g, src, r.e, a, dmg);
         kits.displace(g, r.e, p, push);

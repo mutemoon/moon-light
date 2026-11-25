@@ -84,7 +84,7 @@ fn minionTarget(g: *Game, p: Vec2, team: u8, self: Entity) Entity {
                 // Defend allied heroes: a recent aggressor outranks everything nearby.
                 score += if (h.aggro_until > g.time) -2000 else 1200;
             },
-            .tower, .core => score += 600,
+            .tower, .core, .barracks => score += 600,
             else => score += @as(f32, @floatFromInt((r.e.index ^ self.index) % 4)) * 40, // spread focus
         }
         if (score < bs) {
@@ -174,6 +174,8 @@ const Scan = struct {
     allies: u8 = 1,
     tower: Entity = .none, // closest enemy tower/core, vulnerable or not
     tower_d: f32 = far,
+    barracks: Entity = .none, // closest one that can be hit
+    barracks_d: f32 = far,
     last_hit: Entity = .none,
     minion: Entity = .none,
     minion_d: f32 = far,
@@ -234,6 +236,10 @@ fn scan(g: *Game, e: Entity, u: *comp.Unit, p: Vec2, st: *data.Stats, lane: u8) 
                     s.hero = r.e;
                     s.hero_d = d;
                 }
+            },
+            .barracks => if (d < s.barracks_d and g.targetable(r.e, u.team)) {
+                s.barracks_d = d;
+                s.barracks = r.e;
             },
             .tower, .core => if (d < s.tower_d and o.kind == .tower or (o.kind == .core and d < s.tower_d)) {
                 s.tower_d = d;
@@ -326,6 +332,7 @@ fn think(g: *Game, e: Entity, bot: *comp.Bot, h: *comp.Hero, u: *comp.Unit, p: V
     // Objectives: hit a tower once minions absorb the shots.
     if (!s.tower.isNone() and g.targetable(s.tower, u.team) and s.tower_d < 1300 and tower_safe and s.tanking >= 2 and s.last_hit.isNone())
         return g.command(e, .{ .attack = s.tower });
+    if (s.barracks_d < 1400 and tower_safe) return g.command(e, .{ .attack = s.barracks });
     const core = g.w.get(s.tower, .unit);
     if (core != null and core.?.kind == .core and g.targetable(s.tower, u.team) and s.tower_d < 1400)
         return g.command(e, .{ .attack = s.tower });
@@ -366,7 +373,7 @@ fn frontTower(g: *Game, team: u8, lane: u8) Vec2 {
     while (q.next()) |r| {
         const t = r.get(.tower);
         const u = r.get(.unit);
-        if (u.team != team or !u.alive or t.tier >= 2 or t.lane != lane) continue;
+        if (u.team != team or !u.alive or u.kind != .tower or t.tier == map.tier_guard or t.lane != lane) continue;
         if (t.tier < bt) {
             bt = t.tier;
             best = r.get(.pos).p.add(map.forTeam(map.core, team).sub(r.get(.pos).p).norm().mul(300));

@@ -88,18 +88,33 @@ pub const core = only('C');
 
 pub const TowerSpot = struct { p: Vec2, lane: u8, tier: u8 };
 /// Team 0's towers; team 1's are turned, which also swaps their side lanes (`laneFor`).
-/// tier 0 = outer, 1 = inner, 2 = core guards (lane is meaningless for guards)
+/// Tiers as marked in moon.map (1..4, minus one). Lane is meaningless for guards.
+pub const tier_outer = 0;
+pub const tier_inner = 1;
+pub const tier_guard = 2;
+pub const tier_high = 3;
+/// Order they must fall in: outer, inner, high, guards, core.
 pub const towers = blk: {
     @setEvalBranchQuota(100000);
     var out: [16]TowerSpot = undefined;
     var k: usize = 0;
-    for (spots) |s| if (s.kind >= '1' and s.kind <= '3') {
-        const lane: u8 = if (@abs(s.p.x - s.p.y) < 1200) 1 else if (s.p.y > s.p.x) 0 else 2;
-        out[k] = .{ .p = s.p, .lane = lane, .tier = s.kind - '1' };
+    for (spots) |s| if (s.kind >= '1' and s.kind <= '4') {
+        out[k] = .{ .p = s.p, .lane = laneOf(s.p), .tier = s.kind - '1' };
         k += 1;
     };
     const final = out[0..k].*;
     break :blk final;
+};
+fn laneOf(p: Vec2) u8 {
+    return if (@abs(p.x - p.y) < 1200) 1 else if (p.y > p.x) 0 else 2;
+}
+/// Team 0's barracks, by lane.
+pub const barracks = blk: {
+    var out: [lane_count]Vec2 = undefined;
+    for (spots) |s| if (s.kind == 'B') {
+        out[laneOf(s.p)] = s.p;
+    };
+    break :blk out;
 };
 /// Team 0's lane tower of a tier.
 pub fn tower(lane: u8, tier: u8) Vec2 {
@@ -113,6 +128,7 @@ pub fn laneFor(lane: u8, team: u8) u8 {
 pub const unit_clearance: f32 = 45;
 pub const tower_radius: f32 = 110;
 pub const core_radius: f32 = 220;
+pub const barracks_radius: f32 = 150;
 
 pub const max_path = 24;
 
@@ -348,6 +364,8 @@ test "terrain is fair, connected and clear of the lanes" {
     }
     for (lanes) |l| for (1..l.len) |i| try std.testing.expect(nav.los(l[i - 1], l[i]));
     for (towers) |t| try std.testing.expect(nav.walkable(t.p));
+    for (barracks) |p| try std.testing.expect(terrain.plateau(p.mul(1 / unit_per_m)) == 1);
+    for (towers) |t| try std.testing.expectEqual(@as(u8, if (t.tier >= tier_guard) 1 else 0), terrain.plateau(t.p.mul(1 / unit_per_m)));
     // Both teams get the same ground.
     for (0..grid) |y| for (0..grid) |x| try std.testing.expectEqual(nav.blocked[y * grid + x], nav.blocked[(grid - 1 - y) * grid + (grid - 1 - x)]);
     // No sealed pockets: flood from the lane reaches (almost) every open cell.

@@ -70,8 +70,17 @@ pub const Hud = struct {
                     if (k.victim.eql(g.player)) h.say("你被击杀了", .{}) else if (k.killer.eql(g.player)) h.say("你击杀了 {s}", .{name(g, k.victim)});
                 },
                 .tower => {
-                    h.push(name(g, k.killer), "防御塔", 1 - k.team);
-                    h.say("{s}", .{if (k.team == view.side) "我方防御塔被摧毁" else "敌方防御塔被摧毁"});
+                    const what = switch (k.tier) {
+                        map.tier_guard => "门牙塔",
+                        map.tier_high => "高地塔",
+                        else => "防御塔",
+                    };
+                    h.push(name(g, k.killer), what, 1 - k.team);
+                    h.say("{s}{s}被摧毁", .{ if (k.team == view.side) "我方" else "敌方", what });
+                },
+                .barracks => {
+                    h.push(name(g, k.killer), "坯窑", 1 - k.team);
+                    h.say("{s}坯窑熄火，{s}炮车强化", .{ if (k.team == view.side) "我方" else "敌方", if (k.team == view.side) "敌方" else "我方" });
                 },
                 else => {},
             },
@@ -159,6 +168,7 @@ pub const Hud = struct {
                 .hero => 3.0,
                 .tower => 6.4,
                 .core => 6.2,
+                .barracks => 4.4,
                 .siege => 1.8,
                 else => 1.6,
             };
@@ -182,7 +192,7 @@ pub const Hud = struct {
                 if (h.recall > 0) u.shadowed(sp.x, y - 12, 12, .center, ui.rgba(style.moon, 1), "回城 {d:.1}", .{game.recall_time - h.recall});
             } else {
                 const w: f32 = switch (un.kind) {
-                    .tower, .core => 110,
+                    .tower, .core, .barracks => 110,
                     .siege => 52,
                     else => 40,
                 };
@@ -271,7 +281,7 @@ pub const Hud = struct {
                 const un = row.get(.unit);
                 if (!un.alive or !g.seen(row.e, view.side)) continue;
                 const l: usize = switch (un.kind) {
-                    .tower, .core => 0,
+                    .tower, .core, .barracks => 0,
                     .hero => 2,
                     else => 1,
                 };
@@ -279,7 +289,7 @@ pub const Hud = struct {
                 const p = P.at(r, row.get(.pos).p);
                 const s: f32 = switch (un.kind) {
                     .core => 12,
-                    .tower => 8,
+                    .tower, .barracks => 8,
                     .hero => 13,
                     else => 4,
                 };
