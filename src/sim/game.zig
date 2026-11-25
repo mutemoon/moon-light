@@ -62,7 +62,7 @@ pub const Game = struct {
     cores: [2]Entity = undefined,
     team_kills: [2]u16 = .{ 0, 0 },
     towers_lost: [2]u8 = .{ 0, 0 },
-    /// inner tower fallen per [team][lane]
+    /// barracks broken per [team][lane]
     lane_open: [2][map.lane_count]bool = @splat(@splat(false)),
     winner: ?u8 = null,
     /// training / review ground: no waves or bots, shop open everywhere
@@ -83,8 +83,7 @@ pub const Game = struct {
             const team: u8 = @intCast(t);
             for (map.towers) |s| {
                 const p = map.forTeam(s.p, team);
-                var st = if (s.tier == 2) data.guard_stats else data.tower_stats;
-                if (s.tier == 1) st.ad += 15;
+                const st = data.towerStats(s.tier);
                 nav.circle(p, map.tower_radius, true);
                 _ = w.spawnWith(.{
                     .pos = comp.Position{ .p = p, .prev = p },
@@ -104,11 +103,22 @@ pub const Game = struct {
                 .stats = data.core_stats,
                 .tower = comp.Tower{ .lane = 1, .tier = 3 },
             });
+            for (map.barracks, 0..) |b, l| {
+                const p = map.forTeam(b, team);
+                nav.circle(p, map.barracks_radius, true); // the ruin keeps blocking
+                _ = w.spawnWith(.{
+                    .pos = comp.Position{ .p = p, .prev = p },
+                    .unit = comp.Unit{ .kind = .barracks, .team = team, .radius = map.barracks_radius, .gold = 120, .xp = 100 },
+                    .health = comp.Health{ .hp = data.barracks_stats.hp, .max = data.barracks_stats.hp },
+                    .stats = data.barracks_stats,
+                    .tower = comp.Tower{ .lane = map.laneFor(@intCast(l), team), .tier = 0 },
+                });
+            }
             // Roster: slots cycle through the hero list, the player's pick goes mid.
             for (0..team_size) |i| {
-                const base: usize = if (t == opt.side) @intFromEnum(opt.player) else 0;
+                const base: usize = if (t == opt.side) @backingInt(opt.player) else 0;
                 const seat: ?types.Seat = if (opt.roster) |ro| ro[t][i] else null;
-                const kind: data.HeroKind = if (seat) |s| s.hero else @enumFromInt((base + i) % data.hero_count);
+                const kind: data.HeroKind = if (seat) |s| s.hero else @fromBackingInt(@intCast((base + i) % data.hero_count));
                 const lane = map.laneFor(slot_lanes[i], team);
                 const e = g.spawnHero(kind, team, @intCast(i));
                 g.heroes[t][i] = e;
@@ -204,10 +214,12 @@ pub const Game = struct {
         return true;
     }
 
-    /// Whether `team` can see a unit: brush hides it unless an enemy shares the patch or it just acted.
+    /// Whether `team` can see a unit: high ground shelters its owners; brush hides it unless an enemy shares the patch or it just acted.
     pub fn seen(g: *Game, e: Entity, team: u8) bool {
         const u = g.w.get(e, .unit) orelse return false;
-        if (u.team == team or u.brush == 0 or u.reveal > 0) return true;
+        if (u.team == team or u.reveal > 0) return true;
+        if (u.sheltered) return false;
+        if (u.brush == 0) return true;
         var q = g.w.query(&.{.unit});
         while (q.next()) |r| {
             const o = r.get(.unit);
@@ -219,13 +231,38 @@ pub const Game = struct {
     pub fn aimable(g: *Game, e: Entity, team: u8) bool {
         return g.targetable(e, team) and g.seen(e, team);
     }
-    fn brushSystem(g: *Game) void {
+    /// Seen from below only when an enemy is this close (centre to centre).
+    pub const ledge_sight: f32 = 350;
+    fn coverSystem(g: *Game) void {
+        var climbed: [2]bool = @splat(false); // an enemy stands on [team]'s high ground
+        var cq = g.w.query(&.{ .unit, .pos, .mover });
+        while (cq.next()) |r| {
+            const on = map.terrain.plateau(r.get(.pos).p.mul(1 / map.unit_per_m));
+            const u = r.get(.unit);
+            u.sheltered = u.alive and on == u.team + 1;
+            if (u.alive and on != 0 and on != u.team + 1) climbed[on - 1] = true;
+        }
+        var sq = g.w.query(&.{ .unit, .pos, .mover });
+        while (sq.next()) |r| {
+            const u = r.get(.unit);
+            if (!u.sheltered) continue;
+            u.sheltered = !climbed[u.team] and !g.enemyWithin(r.get(.pos).p, u.team, ledge_sight);
+        }
         var q = g.w.query(&.{ .unit, .pos, .mover });
         while (q.next()) |r| {
             const u = r.get(.unit);
             u.brush = map.terrain.brushAt(r.get(.pos).p.mul(1 / map.unit_per_m));
             u.reveal = @max(0, u.reveal - dt);
         }
+    }
+
+    fn enemyWithin(g: *Game, p: Vec2, team: u8, range: f32) bool {
+        var q = g.w.query(&.{ .unit, .pos, .mover });
+        while (q.next()) |r| {
+            const u = r.get(.unit);
+            if (u.alive and u.team != team and r.get(.pos).p.dist(p) < range) return true;
+        }
+        return false;
     }
 
     pub fn inFountain(g: *Game, e: Entity) bool {
@@ -310,6 +347,7 @@ pub const Game = struct {
         }
         g.time += dt;
         g.waveSystem();
+        combat.relightSystem(g);
         combat.vulnerabilitySystem(g);
         combat.statsSystem(g);
         ai.minionSystem(g);
@@ -318,7 +356,7 @@ pub const Game = struct {
         abilities.castSystem(g);
         combat.controlSystem(g);
         movement.system(g);
-        g.brushSystem();
+        g.coverSystem();
         combat.projectileSystem(g);
         abilities.zoneSystem(g);
         combat.buffSystem(g);
@@ -343,6 +381,7 @@ pub const Game = struct {
             const breached = g.lane_open[1 - t][l];
             const kinds = [_]data.UnitKind{ .melee, .melee, .melee, .siege, .ranged, .ranged, .ranged };
             for (kinds, 0..) |k, i| {
+                if (i == 0 and g.lane_open[t][l]) continue; // a cold kiln fires one doll fewer
                 if (k == .siege and g.wave % 3 != 0 and !breached) continue;
                 const row: f32 = if (i < 3) -200 else if (i == 3) -100 else 0;
                 const off: f32 = (@as(f32, @floatFromInt(i % 3)) - 1) * 110;

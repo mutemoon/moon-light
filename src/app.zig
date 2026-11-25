@@ -452,7 +452,7 @@ fn hoverTarget(g: *Game, p: Vec2) game.Entity {
         const u = row.get(.unit);
         // Units stand up toward the camera, so the body covers ground slightly beyond its feet.
         const tall: f32 = switch (u.kind) {
-            .tower, .core => 160,
+            .tower, .core, .barracks => 160,
             .hero => 70,
             else => 40,
         };

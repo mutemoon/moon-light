@@ -129,7 +129,7 @@ pub const Builder = struct {
     pub fn draw(b: Builder, a: Asset, bones: []const Mat4, o: Look) void {
         const base = b.s.bones.items.len;
         b.s.bones.appendSlice(b.gpa, bones) catch return;
-        b.s.skinned[@as(usize, @intFromEnum(a)) * 2 + o.lod].append(b.gpa, .{
+        b.s.skinned[@as(usize, @backingInt(a)) * 2 + o.lod].append(b.gpa, .{
             .inst = .{ @floatFromInt(base), o.flash, if (o.frozen) 1 else 0, o.glow },
             .team = .{ o.team[0], o.team[1], o.team[2], assets.seamFreq(a) },
             .hue = .{ o.hue[0], o.hue[1], o.hue[2], o.crack },
@@ -144,7 +144,7 @@ pub const Builder = struct {
     }
     /// Full-control decal: `add` 0 = alpha blended, 1 = additive; `t` is effect progress.
     pub fn decalX(b: Builder, p: Vec2, hx: f32, hy: f32, col: [3]f32, a: f32, kind: vfx.DK, rot: f32, param: f32, h: f32, add_: f32, t: f32, seed: f32) void {
-        b.s.decals.append(b.gpa, .{ .rect = .{ p.x, p.y, hx, hy }, .color = .{ col[0], col[1], col[2], a }, .shape = .{ @floatFromInt(@intFromEnum(kind)), rot, param, 0 }, .extra = .{ h, add_, t, seed } }) catch {};
+        b.s.decals.append(b.gpa, .{ .rect = .{ p.x, p.y, hx, hy }, .color = .{ col[0], col[1], col[2], a }, .shape = .{ @floatFromInt(@backingInt(kind)), rot, param, 0 }, .extra = .{ h, add_, t, seed } }) catch {};
     }
     pub fn light(b: Builder, p: Vec3, col: [3]f32, r: f32) void {
         b.s.lights.append(b.gpa, .{ .{ p.x, p.y, p.z, r }, .{ col[0], col[1], col[2], 0 } }) catch {};
@@ -223,7 +223,7 @@ pub fn build(g: *Game, b: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f32,
     var q = g.w.query(&.{ .unit, .pos });
     while (q.next()) |row| {
         const u = row.get(.unit);
-        if (!u.alive) continue;
+        if (!u.alive and u.kind != .barracks) continue;
         const ps = row.get(.pos);
         const p = ps.prev.lerp(ps.p, alpha).mul(to_m);
         if (!near(cam, p, 4) or !g.seen(row.e, side)) continue;
@@ -254,6 +254,11 @@ pub fn build(g: *Game, b: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f32,
             .core => {
                 const hp = g.w.get(row.e, .health).?;
                 anim.core(b, u.team, p, time, 1 - hp.hp / hp.max, pose.flash);
+            },
+            .barracks => {
+                const hp = g.w.get(row.e, .health).?;
+                const gate = map.waypoint(g.w.get(row.e, .tower).?.lane, u.team, 1).mul(to_m);
+                anim.barracks(b, u.team, p, gate.sub(p).angle(), u.alive, 1 - hp.hp / hp.max, pose.flash);
             },
             else => anim.minion(b, u.kind, u.team, u.empowered, p, face, pose),
         }
@@ -290,7 +295,7 @@ pub fn showcase(b: Builder, time: f32, hovered: ?usize) void {
     for (0..data.hero_count) |i| {
         const f = slotOffset(i);
         const o = Camera.stage.add(.init(f * 3.7, 0, 0));
-        const kind: data.HeroKind = @enumFromInt(i);
+        const kind: data.HeroKind = @fromBackingInt(@intCast(i));
         const col = data.hero(kind).color;
         const hot: f32 = if (hovered == i) 1 else 0;
         b.prop(.pedestal, Mat4.trs(o, pi2 / 4, 0, .init(0.95, 1, 0.95)), col);

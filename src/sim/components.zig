@@ -17,6 +17,7 @@ pub const Unit = struct {
     xp: f32 = 0,
     empowered: bool = false,
     brush: u8 = 0, // brush patch the unit stands in, 0 = none
+    sheltered: bool = false, // on its own high ground, with no enemy up there or close by
     reveal: f32 = 0, // seconds left of being visible there after acting
 };
 
@@ -106,6 +107,7 @@ pub const Tower = struct {
     target: Entity = .none,
     ramp: f32 = 0,
     vulnerable: bool = false,
+    relight: f32 = 0, // seconds until broken barracks fire up again
 };
 
 /// An ability between key press and hit.

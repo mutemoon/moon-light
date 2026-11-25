@@ -2,7 +2,7 @@
 pub const Asset = enum(u8) {
     warden, // heroes first, in data.HeroKind order
     melee, ranged, siege,
-    tower, core,
+    tower, core, barracks,
     pine_a, pine_b, rock_a, rock_b, lantern, pedestal,
     shard, rubble, // effects debris
     bush, reed, saggar, jar, mouth, flue,
@@ -15,6 +15,7 @@ pub fn seamFreq(a: Asset) f32 {
         .warden => 4.2,
         .tower => 1.5,
         .core => 1.1,
+        .barracks => 1.3,
         else => 3.0,
     };
 }

@@ -122,18 +122,22 @@ test "structures unlock in order" {
     g.hit(.{ .src = g.player, .dst = core, .amount = 99999, .dtype = .true_damage });
     g.tick();
     try expect(g.winner == null);
-    for (0..3) |tier| {
+    const order = [_]u8{ map.tier_outer, map.tier_inner, map.tier_high, 9, map.tier_guard }; // 9 = barracks
+    for (order) |tier| {
         var q = g.w.query(&.{ .tower, .unit });
         var left: u32 = 0;
         while (q.next()) |r| {
             const t = r.get(.tower);
-            if (r.get(.unit).team != 1 or t.tier != tier) continue;
+            const k = r.get(.unit).kind;
+            if (r.get(.unit).team != 1 or k == .core or (if (k == .barracks) 9 else t.tier) != tier) {
+                continue;
+            }
             left += 1;
             // The next tier is protected while this one stands.
             try expect(t.vulnerable);
             g.hit(.{ .src = g.player, .dst = r.e, .amount = 99999, .dtype = .true_damage });
         }
-        try expect(left == if (tier == 2) @as(u32, 2) else 3);
+        try expect(left == if (tier == map.tier_guard) @as(u32, 2) else 3);
         g.tick();
         g.tick();
     }
@@ -141,6 +145,65 @@ test "structures unlock in order" {
     g.hit(.{ .src = g.player, .dst = core, .amount = 99999, .dtype = .true_damage });
     g.tick();
     try expect(g.winner.? == 0);
+}
+
+test "broken barracks strengthen the enemy wave, then relight unless the high ground is held" {
+    const g = try newGame();
+    defer g.destroy();
+    freeze(g);
+    var b: game.Entity = .none;
+    var q = g.w.query(&.{ .tower, .unit });
+    while (q.next()) |r| {
+        const u = r.get(.unit);
+        if (u.team != 1 or r.get(.tower).lane != 1) continue;
+        if (u.kind == .barracks) b = r.e;
+        if (u.kind == .tower and r.get(.tower).tier == map.tier_high) g.w.kill(r.e);
+    }
+    g.w.flush();
+    g.next_wave = 1e9;
+    g.tick();
+    g.hit(.{ .src = g.player, .dst = b, .amount = 99999, .dtype = .true_damage });
+    g.tick();
+    try expect(!g.w.get(b, .unit).?.alive and g.lane_open[1][1]);
+    g.next_wave = 0;
+    g.tick();
+    g.next_wave = 1e9;
+    var own: u32 = 0;
+    var strong: u32 = 0;
+    var mq = g.w.query(&.{ .lane, .unit });
+    while (mq.next()) |r| if (r.get(.lane).lane == 1) {
+        own += @intFromBool(r.get(.unit).team == 1);
+        strong += @intFromBool(r.get(.unit).team == 0 and r.get(.unit).empowered);
+    };
+    try expect(own == 5 and strong == 1);
+    // Held: an attacker standing up there stops the clock.
+    for (0..2) |i| {
+        const t0 = g.w.get(b, .tower).?.relight;
+        g.teleport(g.player, if (i == 0) map.turned(.{ .x = 2500, .y = 2500 }) else map.core);
+        g.tick();
+        try expect((g.w.get(b, .tower).?.relight == t0) == (i == 0));
+    }
+    g.w.get(b, .tower).?.relight = 0.01;
+    g.tick();
+    try expect(g.w.get(b, .unit).?.alive and !g.lane_open[1][1]);
+}
+
+test "high ground hides its defenders until someone climbs up or comes close" {
+    const g = try newGame();
+    defer g.destroy();
+    freeze(g);
+    g.next_wave = 1e9;
+    const foe = g.heroes[1][0];
+    g.teleport(foe, map.turned(.{ .x = 2500, .y = 2500 }));
+    g.teleport(g.player, map.turned(.{ .x = 5000, .y = 5000 }));
+    g.tick();
+    try expect(!g.seen(foe, 0) and g.seen(foe, 1) and g.seen(g.player, 1));
+    g.w.get(foe, .unit).?.reveal = 1;
+    try expect(g.seen(foe, 0));
+    g.w.get(foe, .unit).?.reveal = 0;
+    g.teleport(g.player, map.turned(.{ .x = 1500, .y = 2500 }));
+    g.tick();
+    try expect(g.seen(foe, 0) and g.seen(g.player, 1));
 }
 
 test "tower prefers minions, then punishes a hero who dives" {

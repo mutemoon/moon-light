@@ -23,7 +23,7 @@ pub fn at(comptime layer: Layer, x0: usize, y0: usize) u8 {
     return raw(layer, x, y);
 }
 fn raw(comptime layer: Layer, x: usize, y: usize) u8 {
-    return text[starts[@intFromEnum(layer)] + (n - 1 - y) * (n + 1) + x];
+    return text[starts[@backingInt(layer)] + (n - 1 - y) * (n + 1) + x];
 }
 const starts = blk: {
     @setEvalBranchQuota(2000000);
@@ -360,6 +360,16 @@ pub fn brush(p: Vec2) f32 {
 pub fn brushAt(p: Vec2) u8 {
     if (p.x < 0 or p.y < 0 or p.x >= size or p.y >= size) return 0;
     return brush_id[@as(usize, @intFromFloat(p.y / pitch)) * res + @as(usize, @intFromFloat(p.x / pitch))];
+}
+/// Team (+1) whose high ground `p` stands on, 0 = none. Open cells of level 5 and up.
+pub fn plateau(p: Vec2) u8 {
+    if (p.x < 0 or p.y < 0 or p.x >= size or p.y >= size) return 0;
+    const x: usize = @intFromFloat(p.x / cell_m);
+    const y: usize = @intFromFloat(p.y / cell_m);
+    const t = at(.terrain, x, y);
+    const h = at(.height, x, y);
+    if (t == '#' or t == 'M' or h == '.' or h < '5') return 0;
+    return if (x + y < n - 1) 1 else 2;
 }
 pub fn ground(p: Vec2) f32 {
     return sample(&f_ground, p);
