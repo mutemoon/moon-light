@@ -122,7 +122,7 @@ pub const Hud = struct {
         h.nfeed += 1;
     }
 
-    fn say(h: *Hud, comptime fmt: []const u8, args: anytype) void {
+    pub fn say(h: *Hud, comptime fmt: []const u8, args: anytype) void {
         const s = std.fmt.bufPrint(&h.banner, fmt, args) catch return;
         h.banner_len = s.len;
         h.banner_t = 2.5;

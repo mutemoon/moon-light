@@ -13,6 +13,8 @@ test {
     _ = @import("net/tests.zig");
     _ = @import("net/host_tests.zig");
     _ = @import("net_play.zig");
+    _ = @import("audio/mixer.zig");
+    _ = @import("audio/sound.zig");
     _ = @import("sim/data.zig");
     _ = @import("sim/map.zig");
 }
