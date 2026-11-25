@@ -80,7 +80,7 @@ pub fn run(gpa: std.mem.Allocator, p: Profile) !Report {
         s.* = .{ .gpa = gpa };
         var k: wire.Key = undefined;
         rng.bytes(&k);
-        c.* = try client_mod.Client.init(gpa, wire.sealGrant(key, .{ .match = wire.no_id, .ident = @splat(@intCast(i + 1)), .seat = rep.seats, .humans = 0, .expires_ms = 1 << 60, .key = k }, @splat(0)), rng);
+        c.* = try client_mod.Client.init(gpa, wire.sealGrant(key, .{ .match = wire.no_id, .ident = @splat(@intCast(i + 1)), .seat = rep.seats, .humans = 0, .expires_ms = 1 << 60, .key = k, .empty = 0 }, @splat(0)), rng);
     }
     defer for (cs, gs) |c, s| {
         c.deinit();

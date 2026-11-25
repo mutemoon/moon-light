@@ -38,7 +38,8 @@ pub const Name = Text(64);
 
 pub const Friend = struct { id: Id, name: Name, presence: api.Presence, state: api.FriendState };
 pub const Seat = struct { kind: api.SeatKind = .open, id: Id = .{}, name: Name = .{}, ready: bool = false, hero: api.HeroKind = .warden };
-pub const Room = struct { code: Text(6), name: Text(96), host: Id, locked: bool, seat: [seats]Seat };
+pub const Room = struct { code: Text(6), name: Text(96), host: Id, locked: bool, hidden: bool, seat: [seats]Seat };
+pub const RoomLine = struct { code: Text(6), name: Text(96), host: Name, locked: bool, players: u8, bots: u8, seats: u8 };
 pub const Player = struct { id: Id, name: Name, team: u8, kills: u16, deaths: u16, assists: u16, cs: u16, delta: i16 };
 pub const Result = struct { match: Id, ranked: bool, finished: bool, winner: ?u8, players: [seats]Player, n: usize };
 
@@ -67,7 +68,7 @@ pub const Lobby = struct {
         l.friends_n += 1;
     }
     fn enterRoom(l: *Lobby, r: api.Room) void {
-        var room: Room = .{ .code = .of(r.code.v), .name = .of(r.name.v), .host = .of(r.host.v), .locked = r.locked, .seat = @splat(.{}) };
+        var room: Room = .{ .code = .of(r.code.v), .name = .of(r.name.v), .host = .of(r.host.v), .locked = r.locked, .hidden = r.hidden, .seat = @splat(.{}) };
         for (r.seats.v) |s| {
             if (s.slot >= types.team_size) continue;
             const x = &room.seat[@as(usize, s.team) * types.team_size + s.slot];
@@ -115,11 +116,15 @@ pub const Lobby = struct {
             .queue => |q| l.queue_since = q.since,
             .queue_left => l.queue_since = null,
             .match_ready => |m| l.enterMatch(m),
+            .match_left => |id| if (l.match.is(id.v)) {
+                l.match = .{};
+                l.invite = .{};
+            },
             .match_over => |m| {
-                if (l.match.is(m.id.v)) {
-                    l.match = .{};
-                    l.invite = .{};
-                }
+                // One we walked out of is no longer our business.
+                if (!l.match.is(m.id.v)) return;
+                l.match = .{};
+                l.invite = .{};
                 var r: Result = .{ .match = .of(m.id.v), .ranked = m.mode == .ranked, .finished = m.state == .finished, .winner = if (m.winner) |w| w else null, .players = undefined, .n = 0 };
                 for (m.players.v) |p| {
                     if (r.n == seats) break;
@@ -153,8 +158,8 @@ const plain = blk: {
     break :blk final;
 };
 
-const Job = struct { route: u8, body: [700]u8, len: usize };
-const jobs_max = 8;
+const Job = struct { quiet: bool, route: u8, body: [700]u8, len: usize };
+const jobs_max = 24;
 
 pub const Online = struct {
     gpa: std.mem.Allocator,
@@ -165,6 +170,8 @@ pub const Online = struct {
     lobby: Lobby = .{},
     state: State = .signed_out,
     failure: ?Failure = null,
+    rooms: [50]RoomLine = undefined,
+    rooms_n: usize = 0,
     busy: u32 = 0,
     token: Text(64) = .{},
     jobs: [jobs_max]Job = undefined,
@@ -202,11 +209,11 @@ pub const Online = struct {
         if (o.stream) |s| s.shutdown(o.io, .both) catch {};
     }
 
-    pub const View = struct { lobby: Lobby, state: State, failure: ?Failure, busy: bool };
+    pub const View = struct { lobby: Lobby, state: State, failure: ?Failure, busy: bool, rooms: [50]RoomLine, rooms_n: usize };
     pub fn view(o: *Online, out: *View) void {
         o.lock();
         defer o.unlock();
-        out.* = .{ .lobby = o.lobby, .state = o.state, .failure = o.failure, .busy = o.busy > 0 };
+        out.* = .{ .lobby = o.lobby, .state = o.state, .failure = o.failure, .busy = o.busy > 0, .rooms = o.rooms, .rooms_n = o.rooms_n };
     }
     pub fn dismissFailure(o: *Online) void {
         o.lock();
@@ -225,6 +232,13 @@ pub const Online = struct {
     }
     /// Queue a request; the outcome shows up in `view`.
     pub fn send(o: *Online, comptime name: []const u8, req: api.routes[routeIndex(name)].req) void {
+        o.queue(name, req, false);
+    }
+    /// Background refresh: never blocks a button, and its failure is nobody's news.
+    pub fn poll(o: *Online, comptime name: []const u8, req: api.routes[routeIndex(name)].req) void {
+        o.queue(name, req, true);
+    }
+    fn queue(o: *Online, comptime name: []const u8, req: api.routes[routeIndex(name)].req, quiet: bool) void {
         o.lock();
         defer o.unlock();
         if (o.jobs_n == jobs_max) return;
@@ -234,9 +248,11 @@ pub const Online = struct {
             o.failure = .bad_request;
             return;
         };
+        j.quiet = quiet;
         j.route = routeIndex(name);
         j.len = w.end;
         o.jobs_n += 1;
+        if (quiet) return;
         o.busy += 1;
         o.failure = null;
     }
@@ -258,8 +274,10 @@ pub const Online = struct {
             o.lock();
             std.mem.copyForwards(Job, o.jobs[0 .. jobs_max - 1], o.jobs[1..jobs_max]);
             o.jobs_n -= 1;
-            o.busy -= 1;
-            if (failure) |f| o.failure = f;
+            if (!j.quiet) {
+                o.busy -= 1;
+                if (failure) |f| o.failure = f;
+            }
             o.unlock();
         }
     }
@@ -302,6 +320,13 @@ pub const Online = struct {
             o.saveToken();
         }
         if (std.mem.eql(u8, r.name, "logout")) o.signedOut();
+        if (std.mem.eql(u8, r.name, "rooms")) {
+            const list = std.json.parseFromSliceLeaky(api.Rooms, arena, out.written(), .{ .ignore_unknown_fields = true }) catch return .refused;
+            o.lock();
+            defer o.unlock();
+            o.rooms_n = @min(list.rooms.v.len, o.rooms.len);
+            for (list.rooms.v[0..o.rooms_n], o.rooms[0..o.rooms_n]) |x, *y| y.* = .{ .code = .of(x.code.v), .name = .of(x.name.v), .host = .of(x.host.v), .locked = x.locked, .players = x.players, .bots = x.bots, .seats = x.seats };
+        }
         return null;
     }
 
@@ -459,6 +484,16 @@ pub const Online = struct {
     }
 };
 
+/// The website, in the player's own browser. `base` comes from the build or the command line, never from the network.
+pub fn openSite(io: std.Io, base: []const u8) void {
+    const argv: []const []const u8 = switch (@import("builtin").os.tag) {
+        .windows => &.{ "rundll32.exe", "url.dll,FileProtocolHandler", base },
+        .macos => &.{ "/usr/bin/open", base },
+        else => &.{ "xdg-open", base },
+    };
+    _ = std.process.spawn(io, .{ .argv = argv }) catch {};
+}
+
 const Frame = struct { fin: bool, op: u4, len: usize };
 fn readFrame(r: *std.Io.Reader) !Frame {
     const head = (try r.takeArray(2)).*;
@@ -484,7 +519,7 @@ test "lobby: pushes land where they belong" {
     try std.testing.expect(!l.ready);
     l.apply(try parsePush(a, "{\"type\":\"hello\",\"data\":{\"account\":{\"id\":\"" ++ id ++ "\",\"name\":\"磐\",\"email_verified\":true,\"created_at\":1},\"rank\":{\"tier\":\"glaze\",\"division\":4,\"points\":1500,\"wins\":0,\"losses\":0,\"placements_left\":5},\"friends\":[{\"profile\":{\"id\":\"" ++ id ++ "\",\"name\":\"釉\",\"presence\":\"online\",\"rank\":null},\"state\":\"accepted\",\"since\":1}],\"room\":null,\"queue\":null,\"match\":null}}"));
     try std.testing.expect(l.ready and l.friends_n == 1 and l.name.is("磐") and l.rank.tier == .glaze);
-    l.apply(try parsePush(a, "{\"type\":\"room\",\"data\":{\"code\":\"ABCDEF\",\"name\":\"窑\",\"host\":\"" ++ id ++ "\",\"locked\":true,\"seats\":[{\"team\":1,\"slot\":3,\"kind\":\"human\",\"profile\":{\"id\":\"" ++ id ++ "\",\"name\":\"磐\",\"presence\":\"in_room\",\"rank\":null},\"hero\":\"warden\",\"ready\":true}]}}"));
+    l.apply(try parsePush(a, "{\"type\":\"room\",\"data\":{\"code\":\"ABCDEF\",\"name\":\"窑\",\"host\":\"" ++ id ++ "\",\"locked\":true,\"hidden\":false,\"seats\":[{\"team\":1,\"slot\":3,\"kind\":\"human\",\"profile\":{\"id\":\"" ++ id ++ "\",\"name\":\"磐\",\"presence\":\"in_room\",\"rank\":null},\"hero\":\"warden\",\"ready\":true}]}}"));
     try std.testing.expect(l.room.?.seat[8].ready and l.room.?.seat[8].name.is("磐"));
     l.apply(try parsePush(a, "{\"type\":\"room_left\",\"data\":\"ZZZZZZ\"}"));
     try std.testing.expect(l.room != null);

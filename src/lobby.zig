@@ -6,6 +6,7 @@ const online = @import("online.zig");
 const api = @import("net/api.zig");
 const types = @import("sim/types.zig");
 const data = @import("sim/data.zig");
+const button = @import("menu.zig").button;
 const Ui = ui_mod.Ui;
 const Rect = ui_mod.Rect;
 const rgba = ui_mod.rgba;
@@ -39,12 +40,19 @@ fn limits(f: Field) Limits {
     };
 }
 
-pub const Action = enum { none, close, enter_match };
+/// `copy`: put `Screen.code` on the clipboard. `paste`: bring the clipboard to `pasteCode`.
+pub const Action = enum { none, close, enter_match, copy, paste, website };
 
 pub const Screen = struct {
     text: [std.enums.values(Field).len]online.Text(128) = @splat(.{}),
     focus: ?Field = null,
     scroll: usize = 0,
+    page: usize = 0, // of the room list
+    making: bool = false, // filling in a new room
+    hidden: bool = false,
+    copied: f32 = 0,
+    code: online.Text(6) = .{},
+    todo: Action = .none,
     v: online.Online.View = undefined,
     blink: f32 = 0,
 
@@ -110,12 +118,6 @@ pub const Screen = struct {
         return focused and t.enter;
     }
 
-    fn button(u: *Ui, r: Rect, label: []const u8, enabled: bool) bool {
-        u.panel(r);
-        if (enabled and u.hover(r)) u.slab(r, 1);
-        u.label(r.x + r.w / 2, r.y + r.h / 2, 14, .center, if (enabled) leaf else dim, label);
-        return enabled and u.button(r);
-    }
     fn link(u: *Ui, x: f32, y: f32, label: []const u8) bool {
         const w = u.textWidth(13, label);
         const r: Rect = .{ .x = x - w - 6, .y = y - 11, .w = w + 12, .h = 22 };
@@ -125,6 +127,8 @@ pub const Screen = struct {
 
     pub fn draw(s: *Screen, u: *Ui, o: *online.Online, t: *const Typing, dt: f32) Action {
         s.blink += dt;
+        s.copied = @max(0, s.copied - dt);
+        s.todo = .none;
         s.typed(t);
         o.view(&s.v);
         u.rect(.{ .x = 0, .y = 0, .w = u.w, .h = u.h }, rgba(style.ink, 0.55));
@@ -132,7 +136,7 @@ pub const Screen = struct {
         if (button(u, .{ .x = 28, .y = 24, .w = 96, .h = 36 }, "返回", true)) return .close;
         if (s.v.state == .signed_out) {
             s.signIn(u, o, t);
-            return .none;
+            return s.todo;
         }
         if (!s.v.lobby.ready) {
             u.label(u.w / 2, u.h / 2, 16, .center, dim, if (s.v.state == .lost) "连不上大厅，正在重试" else "正在进入大厅");
@@ -150,14 +154,37 @@ pub const Screen = struct {
         if (l.invite.len > 0) {
             u.label(left.x + left.w / 2, left.y + 200, 22, .center, honey, "对局已就绪");
             if (button(u, .{ .x = left.x + 240, .y = left.y + 240, .w = 160, .h = 44 }, "进入对局", true)) return .enter_match;
+            u.label(left.x + left.w / 2, left.y + 322, 13, .center, dim, "不想打了可以放弃，机器人会替你打完；排位照样算分");
+            if (button(u, .{ .x = left.x + 240, .y = left.y + 344, .w = 160, .h = 36 }, "放弃这局", !s.v.busy)) o.send("leaveMatch", .{});
         } else if (l.result != null) {
             s.result(u, o, left);
         } else if (l.room != null) {
             s.room(u, o, left);
         } else if (l.queue_since) |since| {
             s.queue(u, o, left, since);
+        } else if (s.making) {
+            s.make(u, o, left, t);
         } else s.choose(u, o, left, t);
-        return .none;
+        return s.todo;
+    }
+
+    /// A room code from the clipboard: fill it in and go.
+    pub fn pasteCode(s: *Screen, o: *online.Online, text: []const u8) bool {
+        const code = codeIn(text) orelse return false;
+        s.text[@intFromEnum(Field.join_code)] = .of(&code);
+        o.send("joinRoom", .{ .code = .{ .v = &code }, .password = password(s.str(.join_password)) });
+        return true;
+    }
+    /// The six letters of a room code, when that is all the text holds.
+    pub fn codeIn(text: []const u8) ?[6]u8 {
+        const x = std.mem.trim(u8, text, " \t\r\n");
+        if (x.len != 6) return null;
+        var out: [6]u8 = undefined;
+        for (x, &out) |c, *d| {
+            d.* = std.ascii.toUpper(c);
+            if (std.mem.indexOfScalar(u8, "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", d.*) == null) return null;
+        }
+        return out;
     }
 
     fn failure(s: *Screen, u: *Ui, x: f32, y: f32) void {
@@ -188,31 +215,92 @@ pub const Screen = struct {
             o.send("login", .{ .email = .{ .v = s.str(.email) }, .password = .{ .v = s.str(.password) }, .platform = .client });
             s.clear(.password);
         }
-        u.label(r.x + r.w / 2, r.y + 256, 13, .center, dim, "没有账号？在官网注册");
+        u.label(r.x + r.w / 2 - 20, r.y + 260, 13, .center, dim, "大厅要登录才能看房间。没有账号？");
+        if (link(u, r.x + r.w - 40, r.y + 260, "去注册")) s.todo = .website;
         s.failure(u, r.x + r.w / 2, r.y + r.h + 24);
     }
 
     fn choose(s: *Screen, u: *Ui, o: *online.Online, r: Rect, t: *const Typing) void {
-        const x = r.x + 36;
-        u.label(x, r.y + 44, 20, .left, white, "排位");
-        u.label(x, r.y + 74, 14, .left, dim, "十名玩家，按分数配成两队");
-        if (button(u, .{ .x = x, .y = r.y + 94, .w = 160, .h = 40 }, "开始排队", !s.v.busy)) o.send("enqueue", .{});
-        u.label(x, r.y + 190, 20, .left, white, "自定义房间");
-        u.label(x, r.y + 220, 14, .left, dim, "空座由机器人补上");
-        const y1 = r.y + 246;
-        const a = s.input(u, .{ .x = x, .y = y1, .w = 240, .h = 38 }, .room_name, "房间名", t);
-        const b = s.input(u, .{ .x = x + 252, .y = y1, .w = 190, .h = 38 }, .room_password, "密码，可不填", t);
-        const named = s.str(.room_name).len > 0 and !s.v.busy;
-        if ((button(u, .{ .x = x + 454, .y = y1, .w = 114, .h = 38 }, "开房间", named) or a or b) and named)
-            o.send("createRoom", .{ .name = .{ .v = s.str(.room_name) }, .password = password(s.str(.room_password)) });
-        const y2 = y1 + 52;
-        const c = s.input(u, .{ .x = x, .y = y2, .w = 240, .h = 38 }, .join_code, "6 位房间码", t);
-        const d = s.input(u, .{ .x = x + 252, .y = y2, .w = 190, .h = 38 }, .join_password, "密码，没有就不填", t);
-        const coded = s.str(.join_code).len == 6 and !s.v.busy;
-        if ((button(u, .{ .x = x + 454, .y = y2, .w = 114, .h = 38 }, "加入", coded) or c or d) and coded)
+        const x = r.x + 28;
+        const free = !s.v.busy and s.v.lobby.verified;
+        u.label(x, r.y + 38, 20, .left, white, "房间");
+        u.print(x + 56, r.y + 39, 13, .left, dim, "{d} 个在等人", .{s.v.rooms_n});
+        if (button(u, .{ .x = r.x + r.w - 298, .y = r.y + 18, .w = 130, .h = 40 }, "创建房间", free)) {
+            s.making = true;
+            s.hidden = false;
+            var buf: [96]u8 = undefined;
+            s.text[@intFromEnum(Field.room_name)] = .of(std.fmt.bufPrint(&buf, "{s}的房间", .{s.v.lobby.name.str()}) catch "");
+            s.focus = .room_name;
+        }
+        if (button(u, .{ .x = r.x + r.w - 158, .y = r.y + 18, .w = 130, .h = 40 }, "排位", free)) o.send("enqueue", .{});
+        const rows = 7;
+        if (s.page * rows >= s.v.rooms_n) s.page = 0;
+        const from = s.page * rows;
+        for (s.v.rooms[from..s.v.rooms_n], 0..) |*m, i| {
+            if (i == rows) break;
+            const b: Rect = .{ .x = x, .y = r.y + 74 + @as(f32, @floatFromInt(i)) * 50, .w = r.w - 56, .h = 44 };
+            u.slot(b);
+            const mid = b.y + 22;
+            u.label(b.x + 14, mid - 8, 15, .left, white, m.name.str());
+            u.print(b.x + 14, mid + 11, 12, .left, dim, "房主 {s}", .{m.host.str()});
+            if (m.locked) u.label(b.x + 318, mid, 13, .center, honey, "有密码");
+            u.print(b.x + 420, mid - 8, 14, .center, white, "{d} / {d} 人", .{ m.players, m.seats });
+            if (m.bots > 0) u.print(b.x + 420, mid + 11, 12, .center, dim, "人机 {d}", .{m.bots});
+            const full = m.players + m.bots >= m.seats;
+            if (button(u, .{ .x = b.x + b.w - 94, .y = b.y + 6, .w = 86, .h = 32 }, if (full) "满了" else "加入", free and !full)) {
+                if (m.locked) {
+                    s.text[@intFromEnum(Field.join_code)] = .of(m.code.str());
+                    s.focus = .join_password;
+                } else o.send("joinRoom", .{ .code = .{ .v = m.code.str() }, .password = null });
+            }
+        }
+        if (s.v.rooms_n == 0) {
+            u.label(r.x + r.w / 2, r.y + 210, 16, .center, dim, "现在没有公开的房间");
+            u.label(r.x + r.w / 2, r.y + 240, 13, .center, dim, "开一个等朋友来，或在下面输入邀请码");
+        }
+        if (s.v.rooms_n > rows) {
+            u.print(r.x + r.w / 2, r.y + 436, 12, .center, dim, "第 {d} 页", .{s.page + 1});
+            if (s.page > 0 and link(u, r.x + r.w / 2 - 50, r.y + 436, "上一页")) s.page -= 1;
+            if (from + rows < s.v.rooms_n and link(u, r.x + r.w / 2 + 100, r.y + 436, "下一页")) s.page += 1;
+        }
+        const y = r.y + 462;
+        u.label(x, y, 14, .left, dim, "用邀请码加入（私有房间只能这样进）");
+        const c = s.input(u, .{ .x = x, .y = y + 18, .w = 150, .h = 38 }, .join_code, "6 位邀请码", t);
+        const d = s.input(u, .{ .x = x + 160, .y = y + 18, .w = 160, .h = 38 }, .join_password, "密码，没有不填", t);
+        const coded = s.str(.join_code).len == 6 and free;
+        if ((button(u, .{ .x = x + 330, .y = y + 18, .w = 90, .h = 38 }, "加入", coded) or c or d) and coded)
             o.send("joinRoom", .{ .code = .{ .v = s.str(.join_code) }, .password = password(s.str(.join_password)) });
-        if (!s.v.lobby.verified) u.label(x, r.y + r.h - 40, 14, .left, honey, "邮箱还没验证：先点开验证邮件里的链接，再重新登录");
+        if (button(u, .{ .x = x + 430, .y = y + 18, .w = 154, .h = 38 }, "粘贴邀请码", free)) s.todo = .paste;
+        if (!s.v.lobby.verified) u.label(x, r.y + r.h - 18, 13, .left, honey, "邮箱还没验证：先点开验证邮件里的链接，再重新登录");
     }
+
+    fn make(s: *Screen, u: *Ui, o: *online.Online, r: Rect, t: *const Typing) void {
+        const x = r.x + 120;
+        u.label(r.x + r.w / 2, r.y + 60, 22, .center, white, "创建房间");
+        u.label(x, r.y + 114, 14, .left, dim, "房间名");
+        const a = s.input(u, .{ .x = x, .y = r.y + 130, .w = 400, .h = 40 }, .room_name, "房间名", t);
+        u.label(x, r.y + 200, 14, .left, dim, "谁能看见");
+        for ([_][]const u8{ "公开", "私有" }, 0..) |text, i| {
+            const b: Rect = .{ .x = x + @as(f32, @floatFromInt(i)) * 204, .y = r.y + 216, .w = 196, .h = 42 };
+            if (button(u, b, text, true)) s.hidden = i == 1;
+            if (s.hidden == (i == 1)) u.round(b, 3, @splat(0), leaf, 2);
+        }
+        u.label(x, r.y + 276, 13, .left, dim, if (s.hidden) "不进房间列表，只有拿到邀请码的人能进" else "出现在大厅的房间列表里，谁都能加入");
+        u.label(x, r.y + 318, 14, .left, dim, "密码（可不填）");
+        const b = s.input(u, .{ .x = x, .y = r.y + 334, .w = 400, .h = 40 }, .room_password, "密码", t);
+        if (t.tab) s.focus = if (s.focus == .room_name) .room_password else .room_name;
+        const named = s.str(.room_name).len > 0 and !s.v.busy;
+        if ((button(u, .{ .x = x, .y = r.y + 410, .w = 256, .h = 44 }, "创建", named) or a or b) and named) {
+            o.send("createRoom", .{ .name = .{ .v = s.str(.room_name) }, .password = password(s.str(.room_password)), .hidden = s.hidden });
+            s.making = false;
+            s.focus = null;
+        }
+        if (button(u, .{ .x = x + 268, .y = r.y + 410, .w = 132, .h = 44 }, "取消", true)) {
+            s.making = false;
+            s.focus = null;
+        }
+    }
+
     fn password(x: []const u8) ?api.RoomPassword {
         return if (x.len == 0) null else .{ .v = x };
     }
@@ -230,7 +318,13 @@ pub const Screen = struct {
         const rm = &l.room.?;
         const hosting = rm.host.is(l.id.str());
         u.label(r.x + 36, r.y + 40, 20, .left, white, rm.name.str());
-        u.print(r.x + r.w - 36, r.y + 40, 16, .right, honey, "房间码 {s}{s}", .{ rm.code.str(), if (rm.locked) " · 有密码" else "" });
+        u.print(r.x + 36, r.y + 66, 12, .left, dim, "{s}{s}", .{ if (rm.hidden) "私有" else "公开", if (rm.locked) " · 有密码" else "" });
+        u.print(r.x + r.w - 178, r.y + 44, 22, .right, honey, "{s}", .{rm.code.str()});
+        if (button(u, .{ .x = r.x + r.w - 164, .y = r.y + 26, .w = 128, .h = 36 }, if (s.copied > 0) "已复制" else "复制邀请码", true)) {
+            s.code = rm.code;
+            s.copied = 2;
+            s.todo = .copy;
+        }
         var mine: ?usize = null;
         var waiting: u32 = 0;
         for (rm.seat, 0..) |x, i| if (x.id.len > 0) {
@@ -238,11 +332,11 @@ pub const Screen = struct {
         };
         for (0..2) |team| {
             const x = r.x + 36 + @as(f32, @floatFromInt(team)) * 296;
-            u.label(x, r.y + 84, 15, .left, rgba(style.team[team], 1), if (team == 0) "蓝方" else "红方");
+            u.label(x, r.y + 94, 15, .left, rgba(style.team[team], 1), if (team == 0) "蓝方" else "红方");
             for (0..types.team_size) |slot| {
                 const i = team * types.team_size + slot;
                 const seat = &rm.seat[i];
-                const b: Rect = .{ .x = x, .y = r.y + 104 + @as(f32, @floatFromInt(slot)) * 62, .w = 272, .h = 54 };
+                const b: Rect = .{ .x = x, .y = r.y + 112 + @as(f32, @floatFromInt(slot)) * 62, .w = 272, .h = 54 };
                 u.round(b, 3, rgba(style.ui.slot, 0.8), rgba(style.ui.bark, if (mine == i) 1 else 0.5), 1);
                 const mid = b.y + 27;
                 if (seat.id.len == 0) {
@@ -251,7 +345,18 @@ pub const Screen = struct {
                         .closed => "已关",
                         else => "机器人",
                     });
-                    if (seat.kind == .open and !s.v.busy and link(u, b.x + b.w - 12, mid, "坐这里"))
+                    if (s.v.busy) continue;
+                    var right = b.x + b.w - 12;
+                    if (hosting) {
+                        const to: api.SeatKind = if (seat.kind == .open) .bot else .open;
+                        if (link(u, right, mid, if (seat.kind == .open) "加人机" else if (seat.kind == .bot) "移除" else "打开"))
+                            o.send("arrangeSeat", .{ .team = @intCast(team), .slot = @intCast(slot), .kind = to });
+                        right -= 62;
+                        if (seat.kind == .open and link(u, right, mid, "关闭"))
+                            o.send("arrangeSeat", .{ .team = @intCast(team), .slot = @intCast(slot), .kind = .closed });
+                        right -= 48;
+                    }
+                    if (seat.kind == .open and link(u, right, mid, "坐这里"))
                         o.send("takeSeat", .{ .team = @intCast(team), .slot = @intCast(slot), .hero = .warden, .ready = false });
                     continue;
                 }
@@ -262,7 +367,7 @@ pub const Screen = struct {
                     o.send("arrangeSeat", .{ .team = @intCast(team), .slot = @intCast(slot), .kind = .open });
             }
         }
-        const y = r.y + 446;
+        const y = r.y + 440;
         if (hosting) {
             var buf: [48]u8 = undefined;
             const label = if (waiting == 0) "开始" else std.fmt.bufPrint(&buf, "还有 {d} 人没准备", .{waiting}) catch "等待";
@@ -271,7 +376,22 @@ pub const Screen = struct {
             if (button(u, .{ .x = r.x + 36, .y = y, .w = 200, .h = 42 }, if (rm.seat[i].ready) "取消准备" else "准备", !s.v.busy))
                 o.send("takeSeat", .{ .team = @intCast(i / types.team_size), .slot = @intCast(i % types.team_size), .hero = rm.seat[i].hero, .ready = !rm.seat[i].ready });
         }
-        if (button(u, .{ .x = r.x + 252, .y = y, .w = 120, .h = 42 }, "离开", !s.v.busy)) o.send("leaveRoom", .{});
+        if (button(u, .{ .x = r.x + r.w - 136, .y = y, .w = 100, .h = 42 }, "离开", !s.v.busy)) o.send("leaveRoom", .{});
+        if (!hosting) return;
+        var open: u32 = 0;
+        var bots: u32 = 0;
+        for (rm.seat) |x| if (x.id.len == 0) {
+            open += @intFromBool(x.kind == .open);
+            bots += @intFromBool(x.kind == .bot);
+        };
+        if (button(u, .{ .x = r.x + 252, .y = y, .w = 116, .h = 42 }, "补满人机", open > 0 and !s.v.busy)) arrangeAll(o, rm, .open, .bot);
+        if (button(u, .{ .x = r.x + 376, .y = y, .w = 116, .h = 42 }, "清空人机", bots > 0 and !s.v.busy)) arrangeAll(o, rm, .bot, .open);
+        u.label(r.x + 36, y + 62, 12, .left, dim, "空座开局后就空着；要人机就自己加");
+    }
+
+    fn arrangeAll(o: *online.Online, rm: *const online.Room, from: api.SeatKind, to: api.SeatKind) void {
+        for (rm.seat, 0..) |x, i| if (x.id.len == 0 and x.kind == from)
+            o.send("arrangeSeat", .{ .team = @intCast(i / types.team_size), .slot = @intCast(i % types.team_size), .kind = to });
     }
 
     fn result(s: *Screen, u: *Ui, o: *online.Online, r: Rect) void {
@@ -367,6 +487,11 @@ pub fn rankText(buf: []u8, r: api.Rank) []const u8 {
         .moon => "月",
     };
     return std.fmt.bufPrint(buf, "{s} {d} · {d} 分", .{ tier, r.division, r.points }) catch "";
+}
+
+test "room codes: six letters of the code alphabet, whatever the case" {
+    try std.testing.expectEqualStrings("ABC2DE", &Screen.codeIn(" abc2de\n").?);
+    for ([_][]const u8{ "", "ABC2D", "ABC2DEF", "ABC1DE", "moon://1.2.3.4:5/ABCD" }) |x| try std.testing.expect(Screen.codeIn(x) == null);
 }
 
 test "fields: limits, case and whole characters" {

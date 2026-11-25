@@ -2,11 +2,11 @@
 # Windows package: zig-out/moon-moba-windows.zip (x86_64, Windows 10 or newer). Cross-compiles from macOS or Linux; needs glslc and Vulkan headers under $PREFIX.
 set -eu
 prefix=${PREFIX:-/opt/homebrew}
-zig build -Dtarget=x86_64-windows -Doptimize=fast ${ZIG_FLAGS:-} -Ddeps-prefix="$prefix" --prefix zig-out/win
+zig build -Dtarget=x86_64-windows -Doptimize=fast -Dforge=true ${ZIG_FLAGS:-} -Ddeps-prefix="$prefix" --prefix zig-out/win
 out=zig-out/moon-moba
 rm -rf "$out" zig-out/moon-moba-windows.zip
 mkdir -p "$out"
-cp zig-out/win/bin/moba.exe zig-out/win/assets.bin zig-out/win/terrain.bin zig-out/win/sounds.bin "$out/"
+cp zig-out/win/bin/moba.exe zig-out/win/sounds.bin "$out/"
 # A byte-order mark, so that Notepad reads it as UTF-8.
 printf '\357\273\277' > "$out/readme.txt"
 cat deploy/win-readme.txt >> "$out/readme.txt"

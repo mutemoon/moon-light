@@ -34,7 +34,7 @@ const play = async (invite: string, seconds: number): Promise<{ ok: boolean; sea
 test("a room started on the website is played on a real game server, which reports back", { skip: !ready && "build moba-gamed and moba-net first" }, async () => {
   const [a, b] = [await server.player("Ga"), await server.player("Gb")];
   await Promise.all([a.connect(), b.connect()]);
-  const room = await a.call("createRoom", { name: "real", password: null });
+  const room = await a.call("createRoom", { name: "real", password: null, hidden: true });
   await b.call("joinRoom", { code: room.code, password: null });
   await b.call("takeSeat", { team: 1, slot: 3, hero: "warden", ready: true });
   for (let i = 0; ; i++) {

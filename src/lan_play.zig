@@ -10,6 +10,7 @@ pub const Hosted = struct {
     thread: std.Thread,
     stop: std.atomic.Value(bool) = .init(false),
     failed: std.atomic.Value(bool) = .init(false),
+    gate: @import("net/host.zig").Gate = .{},
     code: [8]u8,
     codes: [1][]const u8 = undefined,
 
@@ -24,7 +25,7 @@ pub const Hosted = struct {
         return h;
     }
     fn run(h: *Hosted, io: std.Io) void {
-        serve.work(h.gpa, io, .{ .port = lan.port, .codes = &h.codes, .stop = &h.stop, .lan = true, .report = false }) catch h.failed.store(true, .release);
+        serve.work(h.gpa, io, .{ .port = lan.port, .codes = &h.codes, .stop = &h.stop, .lan = true, .gate = &h.gate, .report = false }) catch h.failed.store(true, .release);
     }
     pub fn finish(h: *Hosted) void {
         h.stop.store(true, .release);

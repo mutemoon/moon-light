@@ -55,7 +55,7 @@ pub const NetPlay = struct {
                 rng.bytes(&nonce);
                 var id: wire.Id = wire.no_id;
                 std.mem.writeInt(u64, id[0..8], ident, .little);
-                break :blk wire.sealGrant(wire.roomKey(code), .{ .match = wire.no_id, .ident = id, .seat = rep.seats, .humans = 0, .expires_ms = std.math.maxInt(u64), .key = key }, nonce);
+                break :blk wire.sealGrant(wire.roomKey(code), .{ .match = wire.no_id, .ident = id, .seat = rep.seats, .humans = 0, .expires_ms = std.math.maxInt(u64), .key = key, .empty = 0 }, nonce);
             },
         };
         n.client = try Client.init(gpa, ticket, rng);
@@ -96,6 +96,7 @@ pub const NetPlay = struct {
         if (c.mirror == null) return "正在连接服务器…";
         if (c.state == .connecting or n.now() - c.last_heard > 1.5) return "连接中断，正在重连…";
         const g = &c.frames[c.newest % rep.ring].globals;
+        if (c.frames[c.newest % rep.ring].tick == c.newest and g.waiting_for == @import("net/host.zig").waiting_for_host) return "等房主开局";
         if (c.frames[c.newest % rep.ring].tick == c.newest and g.waiting_for > 0) return std.fmt.bufPrint(buf, "还差 {d} 人开局", .{g.waiting_for}) catch null;
         return null;
     }

@@ -240,24 +240,8 @@ pub const Renderer = struct {
         c.vkFreeMemory(r.dev, im.mem, null);
     }
 
-    fn loadBlob(r: *Renderer, comptime name: []const u8) ![]u8 {
-        const dir = try std.process.executableDirPathAlloc(r.io, r.gpa);
-        defer r.gpa.free(dir);
-        // Beside the executable (Windows package), above it (zig-out/bin, .app), or the source tree.
-        for ([_][]const u8{ "", ".." }) |up| {
-            const path = try std.fs.path.join(r.gpa, &.{ dir, up, name });
-            defer r.gpa.free(path);
-            return std.Io.Dir.cwd().readFileAlloc(r.io, path, r.gpa, .unlimited) catch continue;
-        }
-        return std.Io.Dir.cwd().readFileAlloc(r.io, "zig-out/" ++ name, r.gpa, .unlimited);
-    }
-
-    fn initResources(r: *Renderer, ground_px: []const u8, gw: u32, gh: u32) !void {
-        // assets.bin holds two LODs per named asset, terrain.bin one mesh per wall chunk; they share one buffer.
-        const blob = try r.loadBlob("assets.bin");
-        defer r.gpa.free(blob);
-        const land = try r.loadBlob("terrain.bin");
-        defer r.gpa.free(land);
+    /// `blob` holds two LODs per named asset, `land` one mesh per wall chunk; they share one buffer.
+    pub fn setMeshes(r: *Renderer, blob: []const u8, land: []const u8) !void {
         const H = sk.Header;
         const hs = assets.named * 2 * @sizeOf(H);
         const ls = (assets.count - assets.named) * @sizeOf(H);
@@ -278,6 +262,8 @@ pub const Renderer = struct {
         }
         const vs = @sizeOf(sk.Vertex);
         r.index_off = @as(u64, nv + lv) * vs;
+        _ = c.vkDeviceWaitIdle(r.dev);
+        r.destroyBuffer(r.geo);
         r.geo = try r.createBuffer(blob.len - hs + land.len - ls, c.VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | c.VK_BUFFER_USAGE_INDEX_BUFFER_BIT);
         var o: usize = 0;
         for ([_][]const u8{ blob[hs..][0 .. nv * vs], land[ls..][0 .. lv * vs], blob[hs + nv * vs ..] }) |part| {
@@ -287,7 +273,13 @@ pub const Renderer = struct {
         const land_idx = land[ls + lv * vs ..];
         const dst: [*]align(1) u32 = @ptrCast(r.geo.ptr + o);
         for (0..land_idx.len / 4) |k| dst[k] = std.mem.readInt(u32, land_idx[k * 4 ..][0..4], .little) + nv;
+    }
 
+    fn initResources(r: *Renderer, ground_px: []const u8, gw: u32, gh: u32) !void {
+        // Nothing to draw until `setMeshes`.
+        r.heads = @splat(std.mem.zeroes(sk.Header));
+        r.index_off = 0;
+        r.geo = try r.createBuffer(64, c.VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | c.VK_BUFFER_USAGE_INDEX_BUFFER_BIT);
         r.shadow = try r.createImage(shadow_size, shadow_size, depth_format, c.VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | c.VK_IMAGE_USAGE_SAMPLED_BIT, 1, c.VK_IMAGE_ASPECT_DEPTH_BIT);
         r.ground = try r.createImage(gw, gh, c.VK_FORMAT_R8G8B8A8_UNORM, c.VK_IMAGE_USAGE_SAMPLED_BIT | c.VK_IMAGE_USAGE_TRANSFER_DST_BIT, 1, c.VK_IMAGE_ASPECT_COLOR_BIT);
         r.font = try r.createImage(atlas_size, atlas_size, c.VK_FORMAT_R8_UNORM, c.VK_IMAGE_USAGE_SAMPLED_BIT | c.VK_IMAGE_USAGE_TRANSFER_DST_BIT, 1, c.VK_IMAGE_ASPECT_COLOR_BIT);

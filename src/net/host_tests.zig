@@ -20,7 +20,7 @@ test "soak: frames match under loss, reordering, duplicates and an outage; same 
 
 test "handshake: wrong key, stale grant, altered bytes and other versions get no seat" {
     const key = wire.roomKey("ABCD");
-    const grant: wire.Grant = .{ .match = wire.no_id, .ident = @splat(7), .seat = rep.seats, .humans = 0, .expires_ms = 1000, .key = @splat(9) };
+    const grant: wire.Grant = .{ .match = wire.no_id, .ident = @splat(7), .seat = rep.seats, .humans = 0, .expires_ms = 1000, .key = @splat(9), .empty = 0 };
     var buf: [wire.mtu]u8 = undefined;
     const pkt = wire.sealConnect(&buf, &wire.sealGrant(key, grant, @splat(2)), @splat(1));
     try expect((try wire.openConnect(pkt, key)).grant.ident[3] == 7);
@@ -46,7 +46,7 @@ test "handshake: a client from another build is told so, and takes no seat" {
     const key = wire.roomKey("ABCD");
     const h = try host_mod.Host.init(gpa, .{ .key = key }, 1, prng.random());
     defer h.deinit();
-    const grant: wire.Grant = .{ .match = wire.no_id, .ident = @splat(7), .seat = rep.seats, .humans = 0, .expires_ms = 1000, .key = @splat(9) };
+    const grant: wire.Grant = .{ .match = wire.no_id, .ident = @splat(7), .seat = rep.seats, .humans = 0, .expires_ms = 1000, .key = @splat(9), .empty = 0 };
     var dummy: u8 = 0;
     const c = try client_mod.Client.init(gpa, wire.sealGrant(key, grant, @splat(2)), prng.random());
     defer c.deinit();
@@ -210,7 +210,7 @@ test "prediction: the hero starts walking on the next step despite 200 ms of lag
     const key = wire.roomKey("x");
     const h = try host_mod.Host.init(gpa, .{ .key = key, .wait_for = 1 }, 4, prng.random());
     defer h.deinit();
-    const c = try client_mod.Client.init(gpa, wire.sealGrant(key, .{ .match = wire.no_id, .ident = @splat(1), .seat = 0, .humans = 0, .expires_ms = 1, .key = @splat(3) }, @splat(1)), prng.random());
+    const c = try client_mod.Client.init(gpa, wire.sealGrant(key, .{ .match = wire.no_id, .ident = @splat(1), .seat = 0, .humans = 0, .expires_ms = 1, .key = @splat(3), .empty = 0 }, @splat(1)), prng.random());
     defer c.deinit();
     const Pipe = struct {
         const P = struct { at: u32, len: usize, b: [wire.mtu]u8 };
@@ -274,7 +274,7 @@ test "arranged match: one play, its own tickets only, done after the result or w
     var dummy: u8 = 0;
     const out: host_mod.Out = .{ .ctx = &dummy, .send = Null.send };
     var buf: [wire.mtu]u8 = undefined;
-    var grant: wire.Grant = .{ .match = @splat(5), .ident = @splat(7), .seat = 6, .humans = 10, .expires_ms = 1000, .key = @splat(9) };
+    var grant: wire.Grant = .{ .match = @splat(5), .ident = @splat(7), .seat = 6, .humans = 10, .expires_ms = 1000, .key = @splat(9), .empty = 0 };
     h.receive(here, wire.sealConnect(&buf, &wire.sealGrant(key, grant, @splat(2)), @splat(1)), 0, 0, out);
     try expect(h.seat[6].ident[0] == 0); // another match's ticket
     grant.match = id;
@@ -299,9 +299,44 @@ test "arranged match: one play, its own tickets only, done after the result or w
 test "ticket: text survives a round trip and its layout is the one web/proto writes" {
     var k: wire.Key = undefined;
     for (&k, 0..) |*b, i| b.* = @intCast(i);
-    const t = wire.sealGrant(k, .{ .match = @splat(0x11), .ident = @splat(0x22), .seat = 3, .humans = 9, .expires_ms = 0x123456789a, .key = k }, @splat(7));
+    const t = wire.sealGrant(k, .{ .match = @splat(0x11), .ident = @splat(0x22), .seat = 3, .humans = 9, .expires_ms = 0x123456789a, .key = k, .empty = 0x201 }, @splat(7));
     var buf: [wire.Ticket.text_len]u8 = undefined;
     const back = try wire.Ticket.parse(t.text(&buf));
     try expect(std.meta.eql(back, t));
     try std.testing.expectError(error.BadTicket, wire.Ticket.parse(buf[1..]));
+}
+
+test "gate: nothing starts before the host says so; only chosen seats have heroes, and the mirror knows" {
+    var prng: std.Random.DefaultPrng = .init(9);
+    var gate: host_mod.Gate = .{};
+    const key = wire.roomKey("lan");
+    const h = try host_mod.Host.init(gpa, .{ .key = key, .gate = &gate }, 1, prng.random());
+    defer h.deinit();
+    var dummy: u8 = 0;
+    const out: host_mod.Out = .{ .ctx = &dummy, .send = Null.send };
+    var buf: [wire.mtu]u8 = undefined;
+    for (1..3) |i| h.receive(here, wire.sealConnect(&buf, &wire.sealGrant(key, .{ .match = wire.no_id, .ident = @splat(@intCast(i)), .seat = rep.seats, .humans = 0, .expires_ms = 1000, .key = @splat(9), .empty = 0 }, @splat(2)), @splat(@intCast(i))), 0, 0, out);
+    h.control(0, true);
+    h.control(5, true);
+    try h.step(1, out);
+    try expect(!h.started and gate.taken.load(.acquire) == 0b100001);
+    try expect(h.frames[h.tick % rep.ring].globals.waiting_for == host_mod.waiting_for_host);
+    gate.bots.store(0b10, .monotonic);
+    gate.begin.store(true, .release);
+    try h.step(1.1, out);
+    try expect(h.started and gate.started.load(.acquire) and h.cfg.empty == 0b1111011100);
+    try h.step(1.2, out);
+    const f = &h.frames[h.tick % rep.ring];
+    var bodies: usize = 0;
+    var it = f.seen[0].iterator(.{});
+    while (it.next()) |s| bodies += @intFromBool(f.bodies[s] == .unit and f.bodies[s].unit.meta.kind == .hero and f.bodies[s].unit.meta.team == 0);
+    try expect(bodies == 2 and f.globals.heroes[2].absent and !f.globals.heroes[1].absent);
+    const g = try game.Game.create(gpa, .{ .sandbox = true });
+    defer g.destroy();
+    var m: rep.Mirror = .init(g, 0);
+    m.apply(f);
+    try expect(g.absent[0][2] and !g.w.get(g.seatHero(2), .unit).?.alive and g.w.get(g.seatHero(1), .unit).?.alive);
+    // Nobody can take an empty seat afterwards, but a bot's seat is free.
+    h.receive(here, wire.sealConnect(&buf, &wire.sealGrant(key, .{ .match = wire.no_id, .ident = @splat(8), .seat = rep.seats, .humans = 0, .expires_ms = 1000, .key = @splat(9), .empty = 0 }, @splat(2)), @splat(8)), 2, 0, out);
+    try expect(h.seat[1].ident[0] == 8);
 }

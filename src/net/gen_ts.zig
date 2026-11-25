@@ -122,7 +122,7 @@ fn grantLayout(w: *Writer) Writer.Error!void {
     }
     var k: wire.Key = undefined;
     for (&k, 0..) |*b, i| b.* = @intCast(i);
-    const t = wire.sealGrant(k, .{ .match = @splat(0x11), .ident = @splat(0x22), .seat = 3, .humans = 9, .expires_ms = 0x123456789a, .key = k }, @splat(7));
+    const t = wire.sealGrant(k, .{ .match = @splat(0x11), .ident = @splat(0x22), .seat = 3, .humans = 9, .expires_ms = 0x123456789a, .key = k, .empty = 0x201 }, @splat(7));
     var buf: [wire.Ticket.text_len]u8 = undefined;
     try w.print("] }} as const;\nexport const grantExample = \"{s}\";\n", .{t.text(&buf)});
 }

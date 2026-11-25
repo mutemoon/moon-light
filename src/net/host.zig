@@ -14,12 +14,24 @@ pub const Out = struct {
     send: *const fn (ctx: *anyopaque, to: Addr, bytes: []const u8) void,
 };
 
+/// A host's own hand on a room: nothing starts until they say so, with the bots they chose. Shared with their screen.
+pub const Gate = struct {
+    bots: std.atomic.Value(u16) = .init(0),
+    begin: std.atomic.Value(bool) = .init(false),
+    /// Seats with a person, and whether the match is on. Written by the room.
+    taken: std.atomic.Value(u16) = .init(0),
+    started: std.atomic.Value(bool) = .init(false),
+};
+
 pub const Config = struct {
     key: wire.Key,
     /// Set for a match the control plane arranged: it is played once and reported.
     match: wire.Id = wire.no_id,
+    /// Seats without a hero, by bit.
+    empty: u10 = 0,
     /// Start without the missing once this many seconds have passed and somebody is here; 0 = wait forever.
     patience: f64 = 0,
+    gate: ?*Gate = null,
     /// Humans to wait for before the clock starts.
     wait_for: u4 = 2,
     /// Seconds after the last packet before a bot takes over.
@@ -54,6 +66,8 @@ const SeatState = struct {
     tokens: f32 = 60,
 };
 
+/// `Globals.waiting_for` while only the host's word is missing.
+pub const waiting_for_host = 15;
 pub const Stats = struct { sent_bytes: u64 = 0, packets: u64 = 0, snapshots: u64 = 0, full: u64 = 0, commands: u64 = 0, forged: u64 = 0, limited: u64 = 0, max_snapshot: u32 = 0, oversize: u64 = 0, dropped_events: u64 = 0 };
 
 pub const Host = struct {
@@ -98,7 +112,10 @@ pub const Host = struct {
     }
 
     fn begin(h: *Host) !void {
-        const roster: game.Roster = @splat(@splat(.{ .control = .bot, .hero = .warden }));
+        var roster: game.Roster = @splat(@splat(.{ .control = .bot, .hero = .warden }));
+        for (0..rep.seats) |i| if (h.vacant(i)) {
+            roster[i / game.team_size][i % game.team_size].control = .none;
+        };
         h.g = try Game.create(h.gpa, .{ .seed = h.seed, .roster = roster });
         h.track.* = .{};
         for (h.frames) |*f| f.tick = 0;
@@ -110,9 +127,13 @@ pub const Host = struct {
         }
     }
 
-    /// Bots sit in every seat; a present human only silences one.
+    fn vacant(h: *const Host, seat: usize) bool {
+        return h.cfg.empty >> @intCast(seat) & 1 != 0;
+    }
+    /// Bots sit in every seat that is not empty; a present human only silences one.
     pub fn control(h: *Host, seat: rep.Seat, human: bool) void {
         h.seat[seat].here = human;
+        if (h.vacant(seat)) return;
         h.g.w.get(h.g.seatHero(seat), .bot).?.think = if (human) 1e9 else 0;
     }
 
@@ -178,14 +199,14 @@ pub const Host = struct {
         if (idle(grant.ident) or !std.mem.eql(u8, &grant.match, &h.cfg.match)) return null;
         for (h.seat, 0..) |s, i| if (std.mem.eql(u8, &s.ident, &grant.ident)) return @intCast(i);
         if (grant.seat < rep.seats) {
-            if (!idle(h.seat[grant.seat].ident)) return null;
+            if (!idle(h.seat[grant.seat].ident) or h.vacant(grant.seat)) return null;
             h.seat[grant.seat].ident = grant.ident;
             return grant.seat;
         }
         // Any seat: fill the sides evenly.
         for (0..rep.seats) |k| {
             const i = (k % 2) * game.team_size + k / 2;
-            if (!idle(h.seat[i].ident)) continue;
+            if (!idle(h.seat[i].ident) or h.vacant(i)) continue;
             h.seat[i].ident = grant.ident;
             return @intCast(i);
         }
@@ -275,7 +296,21 @@ pub const Host = struct {
         }
         if (h.born == 0) h.born = now;
         const tired = h.cfg.patience > 0 and now - h.born > h.cfg.patience and h.humans() > 0;
-        if (!h.started and (tired or h.humans() >= h.cfg.wait_for)) h.started = true;
+        if (h.cfg.gate) |gate| {
+            var taken: u16 = 0;
+            for (h.seat, 0..) |s, i| if (!idle(s.ident)) {
+                taken |= @as(u16, 1) << @intCast(i);
+            };
+            if (!h.started and h.humans() > 0 and gate.begin.load(.acquire)) {
+                h.cfg.empty = @truncate(~(taken | gate.bots.load(.monotonic)));
+                h.g.destroy();
+                h.match +%= 1;
+                try h.begin();
+                h.started = true;
+            }
+            gate.taken.store(taken, .release);
+            gate.started.store(h.started, .release);
+        } else if (!h.started and (tired or h.humans() >= h.cfg.wait_for)) h.started = true;
         h.g.events.clearRetainingCapacity();
         if (h.started) h.g.tick();
         if (h.g.winner != null and h.over == 0 and h.cfg.rematch > 0) h.over = now + h.cfg.rematch;
@@ -284,7 +319,7 @@ pub const Host = struct {
         const f = h.frame(h.tick);
         var human: [rep.seats]bool = undefined;
         for (h.seat, &human) |s, *x| x.* = s.here;
-        h.track.capture(h.g, f, h.tick, .{ .match = h.match, .waiting_for = if (h.started) 0 else h.cfg.wait_for -| h.humans(), .human = human });
+        h.track.capture(h.g, f, h.tick, .{ .match = h.match, .waiting_for = if (h.started) 0 else if (h.cfg.gate != null) waiting_for_host else h.cfg.wait_for -| h.humans(), .human = human });
         for (f.ev) |b| h.stats.dropped_events += b.dropped;
         for (&h.seat, 0..) |*s, i| if (s.live != null and s.here) h.snapshot(s, @intCast(i), f, out);
     }

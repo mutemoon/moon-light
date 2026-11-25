@@ -16,10 +16,11 @@
     "bindings": [
       { "name": "HUB", "class_name": "Hub" },
       { "name": "ROOM", "class_name": "RoomObject" },
+      { "name": "ROOMS", "class_name": "RoomDirectory" },
       { "name": "QUEUE", "class_name": "QueueObject" },
       { "name": "FLEET", "class_name": "Fleet" },
       { "name": "LIMITER", "class_name": "Limiter" }
     ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub", "RoomObject", "QueueObject", "Fleet", "Limiter"] }]
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub", "RoomObject", "QueueObject", "Fleet", "Limiter"] }, { "tag": "v2", "new_sqlite_classes": ["RoomDirectory"] }]
 }

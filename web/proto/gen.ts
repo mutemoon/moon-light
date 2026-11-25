@@ -33,9 +33,11 @@ export type RoomSeat = { team: number; slot: number; kind: SeatKind; profile: Pr
 export type Code = string;
 export type RoomName = string;
 export type RoomPassword = string;
-export type Room = { code: Code; name: RoomName; host: Id; locked: boolean; seats: Array<RoomSeat> };
-export type CreateRoom = { name: RoomName; password: RoomPassword | null };
+export type Room = { code: Code; name: RoomName; host: Id; locked: boolean; hidden: boolean; seats: Array<RoomSeat> };
+export type CreateRoom = { name: RoomName; password: RoomPassword | null; hidden: boolean };
 export type JoinRoom = { code: Code; password: RoomPassword | null };
+export type RoomSummary = { code: Code; name: RoomName; host: Name; locked: boolean; players: number; bots: number; seats: number };
+export type Rooms = { rooms: Array<RoomSummary> };
 export type TakeSeat = { team: number; slot: number; hero: HeroKind; ready: boolean };
 export type ArrangeSeat = { team: number; slot: number; kind: SeatKind };
 export type Queue = { since: number; waiting: number };
@@ -57,7 +59,8 @@ export type Push =
   | { type: "queue"; data: Queue }
   | { type: "queue_left"; data: Empty }
   | { type: "match_ready"; data: MatchReady }
-  | { type: "match_over"; data: Match };
+  | { type: "match_over"; data: Match }
+  | { type: "match_left"; data: Id };
 export type ServerId = string;
 export type Heartbeat = { server: ServerId; host: string; port: number; workers: number; proto: string; rooms: number; capacity: number; draining: boolean };
 export type Outcome = { seat: number; left: boolean; kills: number; deaths: number; assists: number; cs: number };
@@ -98,9 +101,11 @@ export const schemas: Record<string, Schema> = {
   Code: ["str", 6, 6, "code"],
   RoomName: ["str", 1, 24, "text"],
   RoomPassword: ["str", 1, 32, "text"],
-  Room: ["obj", { code: ["ref", "Code"], name: ["ref", "RoomName"], host: ["ref", "Id"], locked: ["bool"], seats: ["list", 10, ["ref", "RoomSeat"]] }],
-  CreateRoom: ["obj", { name: ["ref", "RoomName"], password: ["opt", ["ref", "RoomPassword"]] }],
+  Room: ["obj", { code: ["ref", "Code"], name: ["ref", "RoomName"], host: ["ref", "Id"], locked: ["bool"], hidden: ["bool"], seats: ["list", 10, ["ref", "RoomSeat"]] }],
+  CreateRoom: ["obj", { name: ["ref", "RoomName"], password: ["opt", ["ref", "RoomPassword"]], hidden: ["bool"] }],
   JoinRoom: ["obj", { code: ["ref", "Code"], password: ["opt", ["ref", "RoomPassword"]] }],
+  RoomSummary: ["obj", { code: ["ref", "Code"], name: ["ref", "RoomName"], host: ["ref", "Name"], locked: ["bool"], players: ["int", 0, 255], bots: ["int", 0, 255], seats: ["int", 0, 255] }],
+  Rooms: ["obj", { rooms: ["list", 50, ["ref", "RoomSummary"]] }],
   TakeSeat: ["obj", { team: ["int", 0, 1], slot: ["int", 0, 255], hero: ["ref", "HeroKind"], ready: ["bool"] }],
   ArrangeSeat: ["obj", { team: ["int", 0, 1], slot: ["int", 0, 255], kind: ["ref", "SeatKind"] }],
   Queue: ["obj", { since: ["int", 0, 9007199254740991], waiting: ["int", 0, 4294967295] }],
@@ -112,7 +117,7 @@ export const schemas: Record<string, Schema> = {
   Standing: ["obj", { place: ["int", 0, 4294967295], profile: ["ref", "Profile"] }],
   Leaderboard: ["obj", { season: ["int", 0, 65535], standings: ["list", 100, ["ref", "Standing"]] }],
   Hello: ["obj", { account: ["ref", "Account"], rank: ["ref", "Rank"], friends: ["list", 300, ["ref", "Friend"]], room: ["opt", ["ref", "Room"]], queue: ["opt", ["ref", "Queue"]], match: ["opt", ["ref", "MatchReady"]] }],
-  Push: ["union", { hello: ["ref", "Hello"], profile: ["ref", "Profile"], friend: ["ref", "Friend"], friend_removed: ["ref", "Id"], room: ["ref", "Room"], room_left: ["ref", "Code"], queue: ["ref", "Queue"], queue_left: ["ref", "Empty"], match_ready: ["ref", "MatchReady"], match_over: ["ref", "Match"] }],
+  Push: ["union", { hello: ["ref", "Hello"], profile: ["ref", "Profile"], friend: ["ref", "Friend"], friend_removed: ["ref", "Id"], room: ["ref", "Room"], room_left: ["ref", "Code"], queue: ["ref", "Queue"], queue_left: ["ref", "Empty"], match_ready: ["ref", "MatchReady"], match_over: ["ref", "Match"], match_left: ["ref", "Id"] }],
   ServerId: ["str", 1, 64, "name"],
   Heartbeat: ["obj", { server: ["ref", "ServerId"], host: ["str", 1, 255, "text"], port: ["int", 0, 65535], workers: ["int", 0, 255], proto: ["str", 16, 16, "text"], rooms: ["int", 0, 4294967295], capacity: ["int", 0, 4294967295], draining: ["bool"] }],
   Outcome: ["obj", { seat: ["int", 0, 255], left: ["bool"], kills: ["int", 0, 65535], deaths: ["int", 0, 65535], assists: ["int", 0, 65535], cs: ["int", 0, 65535] }],
@@ -135,6 +140,7 @@ export const routes = {
   friendAccept: { method: "POST", path: "/v1/friends/accept", auth: "verified", req: "FriendTarget", res: "Friend" },
   friendRemove: { method: "POST", path: "/v1/friends/remove", auth: "session", req: "FriendTarget", res: "Empty" },
   friendBlock: { method: "POST", path: "/v1/friends/block", auth: "session", req: "FriendTarget", res: "Empty" },
+  rooms: { method: "GET", path: "/v1/rooms", auth: "session", req: "Empty", res: "Rooms" },
   createRoom: { method: "POST", path: "/v1/rooms", auth: "verified", req: "CreateRoom", res: "Room" },
   joinRoom: { method: "POST", path: "/v1/rooms/join", auth: "verified", req: "JoinRoom", res: "Room" },
   takeSeat: { method: "POST", path: "/v1/rooms/seat", auth: "verified", req: "TakeSeat", res: "Room" },
@@ -143,6 +149,7 @@ export const routes = {
   startRoom: { method: "POST", path: "/v1/rooms/start", auth: "verified", req: "Empty", res: "Empty" },
   enqueue: { method: "POST", path: "/v1/queue", auth: "verified", req: "Empty", res: "Queue" },
   dequeue: { method: "DELETE", path: "/v1/queue", auth: "session", req: "Empty", res: "Empty" },
+  leaveMatch: { method: "POST", path: "/v1/match/leave", auth: "session", req: "Empty", res: "Empty" },
   matches: { method: "GET", path: "/v1/matches", auth: "session", req: "Empty", res: "Matches" },
   leaderboard: { method: "GET", path: "/v1/leaderboard", auth: "none", req: "Empty", res: "Leaderboard" },
   heartbeat: { method: "POST", path: "/v1/fleet/heartbeat", auth: "fleet", req: "Heartbeat", res: "Empty" },
@@ -163,6 +170,7 @@ export interface Routes {
   friendAccept: { req: FriendTarget; res: Friend };
   friendRemove: { req: FriendTarget; res: Empty };
   friendBlock: { req: FriendTarget; res: Empty };
+  rooms: { req: Empty; res: Rooms };
   createRoom: { req: CreateRoom; res: Room };
   joinRoom: { req: JoinRoom; res: Room };
   takeSeat: { req: TakeSeat; res: Room };
@@ -171,11 +179,12 @@ export interface Routes {
   startRoom: { req: Empty; res: Empty };
   enqueue: { req: Empty; res: Queue };
   dequeue: { req: Empty; res: Empty };
+  leaveMatch: { req: Empty; res: Empty };
   matches: { req: Empty; res: Matches };
   leaderboard: { req: Empty; res: Leaderboard };
   heartbeat: { req: Heartbeat; res: Empty };
   report: { req: MatchReport; res: Empty };
 }
 
-export const grantLayout = { bytes: 80, anySeat: 10, fields: [["match", 128], ["ident", 128], ["seat", 4], ["humans", 4], ["expires_ms", 64], ["key", 256]] } as const;
-export const grantExample = "BwcHBwcHBwcHBwcHHnu3TX4exuXXjAKRkUDlioN-r1Gq1aM73Jl82Cb8EDm03okotVL0kgL-oP_BE9wgvEC6Q96tDAWS-PDwfqyW5lK96SiS1DffU9s3QOeDENq5MwmFmfdRG9EEPO9EFdeKAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";
+export const grantLayout = { bytes: 80, anySeat: 10, fields: [["match", 128], ["ident", 128], ["seat", 4], ["humans", 4], ["expires_ms", 64], ["key", 256], ["empty", 10]] } as const;
+export const grantExample = "BwcHBwcHBwcHBwcHHnu3TX4exuXXjAKRkUDlioN-r1Gq1aM73Jl82Cb8EDm03okotVL0kgL-oP_BE9wgvEC6Q96tDAWS-PDwfqyW5lK96SiS1DffU9o1QOeDENoJaHOMfZIXZEVhDg0K7F6EAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";

@@ -54,9 +54,12 @@ pub const Command = union(enum) {
     buy: data.ItemId,
     sell: u8,
     use_item: u8,
+    /// Propose giving up or agree to it, or refuse (surrender.zig).
+    surrender: bool,
 };
 
-pub const Control = enum { human, bot };
+/// `none` leaves the seat empty: its hero exists, dead and unseen.
+pub const Control = enum { human, bot, none };
 pub const Seat = struct { control: Control, hero: data.HeroKind };
 /// Who plays each hero, per team and slot.
 pub const Roster = [2][team_size]Seat;

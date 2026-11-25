@@ -69,6 +69,13 @@ export class Hub extends DurableObject<Env> {
     return true;
   }
 
+  async leaveMatch(): Promise<void> {
+    const current = await this.activity();
+    if (current?.kind !== "match") throw new DomainError("not_found");
+    await this.release("match");
+    this.push({ type: "match_left", data: current.ready.match });
+  }
+
   async matchOver(match: Match): Promise<void> {
     const current = await this.activity();
     if (current?.kind === "match" && current.ready.match === match.id) await this.release("match");

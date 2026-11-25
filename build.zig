@@ -31,10 +31,13 @@ pub fn build(b: *std.Build) void {
     });
     mod.addImport("c", c.createModule());
     const config = b.addOptions();
-    config.addOption([]const u8, "control", b.option([]const u8, "control", "Control plane address built into the client") orelse "");
+    config.addOption([]const u8, "control", b.option([]const u8, "control", "Control plane address built into the client; empty = no lobby") orelse "https://117.72.214.5/moon");
     config.addOption([]const u8, "update_url", b.option([]const u8, "update-url", "Where packaged clients look for updates; empty = never") orelse "");
     config.addOption([]const u8, "update_key", b.option([]const u8, "update-key", "Release public key, hex") orelse "");
     config.addOption(u32, "build", b.option(u32, "build", "Build number of a packaged client") orelse 0);
+    // A package carries no meshes: the client sculpts them itself on first start (src/forge.zig).
+    const forged = b.option(bool, "forge", "Leave the meshes out and sculpt them on first start") orelse false;
+    config.addOption(bool, "forge", forged);
     mod.addOptions("config", config);
     if (windows) {
         for ([_][]const u8{ "kernel32", "user32", "gdi32", "imm32", "ws2_32" }) |l| mod.linkSystemLibrary(l, .{ .use_pkg_config = .no });
@@ -73,6 +76,12 @@ pub fn build(b: *std.Build) void {
     const run_land = b.addRunArtifact(land);
     const land_blob = run_land.addOutputFileArg("terrain.bin");
     b.getInstallStep().dependOn(&b.addInstallFile(land_blob, "terrain.bin").step);
+    const keyer = b.addExecutable(.{ .name = "asset_key", .root_module = b.createModule(.{ .root_source_file = b.path("src/asset_key.zig"), .target = host }) });
+    const run_keyer = b.addRunArtifact(keyer);
+    const asset_key = run_keyer.addOutputFileArg("asset_key");
+    run_keyer.addFileArg(blob);
+    run_keyer.addFileArg(land_blob);
+    if (forged) mod.addAnonymousImport("asset_key", .{ .root_source_file = asset_key });
     // Recorded clips, edited into every cue (src/audio/cues.zig).
     const bake = b.addExecutable(.{ .name = "bake", .root_module = b.createModule(.{ .root_source_file = b.path("src/audio/bake.zig"), .target = host, .optimize = .fast }) });
     const run_bake = b.addRunArtifact(bake);

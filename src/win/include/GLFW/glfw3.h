@@ -27,6 +27,7 @@ void glfwGetCursorPos(GLFWwindow *w, double *x, double *y);
 int glfwGetMouseButton(GLFWwindow *w, int button);
 int glfwGetWindowAttrib(GLFWwindow *w, int attrib);
 const char *glfwGetClipboardString(GLFWwindow *w);
+void glfwSetClipboardString(GLFWwindow *w, const char *text);
 const char **glfwGetRequiredInstanceExtensions(unsigned int *count);
 VkResult glfwCreateWindowSurface(VkInstance instance, GLFWwindow *w, const VkAllocationCallbacks *a, VkSurfaceKHR *out);
 #define GLFW_FALSE 0

@@ -14,6 +14,7 @@ comptime {
 fn material(i: u8) style.Material {
     return style.materials.get(@enumFromInt(i));
 }
+const Meter = @import("meter.zig").Meter;
 const V = sdf.V;
 const v = sdf.v;
 
@@ -254,12 +255,12 @@ fn build(gpa: std.mem.Allocator, j: *Job) !void {
     }
 }
 
-var next: std.atomic.Value(usize) = .init(0);
-fn worker(gpa: std.mem.Allocator, jobs: []Job) void {
-    while (true) {
+fn worker(gpa: std.mem.Allocator, jobs: []Job, next: *std.atomic.Value(usize), meter: *Meter) void {
+    while (!meter.stop.load(.acquire)) {
         const i = next.fetchAdd(1, .monotonic);
         if (i >= jobs.len) return;
         build(gpa, &jobs[i]) catch @panic("sculpt failed");
+        _ = meter.done.fetchAdd(1, .monotonic);
     }
 }
 
@@ -268,17 +269,33 @@ pub fn main(init: std.process.Init) !void {
     var it = init.minimal.args.iterate();
     _ = it.next();
     const path = it.next() orelse return error.MissingOutput;
+    var meter: Meter = .{};
+    try std.Io.Dir.cwd().writeFile(init.io, .{ .sub_path = path, .data = try make(gpa, &meter) });
+}
+
+/// Every named mesh as one blob (skeleton.zig's Header). A stopped meter gives error.Stopped.
+pub fn make(gpa: std.mem.Allocator, meter: *Meter) ![]u8 {
+    var arena_state: std.heap.ArenaAllocator = .init(gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
     var list: std.ArrayList(Job) = .empty;
     // Heroes first per LOD keeps the slowest jobs at the front of the queue.
-    for (0..lod_count) |l| for (sculpts, 0..) |parts, a| for (0..parts.len) |q| try list.append(gpa, .{ .asset = a, .lod = l, .part = q });
+    for (0..lod_count) |l| for (sculpts, 0..) |parts, a| for (0..parts.len) |q| try list.append(arena, .{ .asset = a, .lod = l, .part = q });
     const jobs = list.items;
-    var threads: [8]std.Thread = undefined;
-    for (&threads) |*t| t.* = try std.Thread.spawn(.{}, worker, .{ gpa, jobs });
-    for (threads) |t| t.join();
+    defer for (jobs) |*j| {
+        j.out.verts.deinit(gpa);
+        j.out.idx.deinit(gpa);
+    };
+    _ = meter.total.fetchAdd(@intCast(jobs.len), .monotonic);
+    var next: std.atomic.Value(usize) = .init(0);
+    try meter.crew(worker, .{ gpa, jobs, &next, meter });
+    if (meter.stop.load(.acquire)) return error.Stopped;
 
     var heads: [assets.named * 2]sk.Header = undefined;
     var verts: std.ArrayList(sk.Vertex) = .empty;
+    defer verts.deinit(gpa);
     var idx: std.ArrayList(u32) = .empty;
+    defer idx.deinit(gpa);
     for (0..assets.named) |a| for (0..lod_count) |l| {
         const v0 = verts.items.len;
         const first = idx.items.len;
@@ -290,12 +307,5 @@ pub fn main(init: std.process.Init) !void {
         }
         heads[a * 2 + l] = .{ .first_index = @intCast(first), .index_count = @intCast(idx.items.len - first), .first_vertex = @intCast(v0), .vertex_count = @intCast(verts.items.len - v0) };
     };
-    const file = try std.Io.Dir.cwd().createFile(init.io, path, .{});
-    defer file.close(init.io);
-    var buf: [65536]u8 = undefined;
-    var w = file.writer(init.io, &buf);
-    try w.interface.writeAll(std.mem.sliceAsBytes(heads[0..]));
-    try w.interface.writeAll(std.mem.sliceAsBytes(verts.items));
-    try w.interface.writeAll(std.mem.sliceAsBytes(idx.items));
-    try w.interface.flush();
+    return std.mem.concat(gpa, u8, &.{ std.mem.sliceAsBytes(heads[0..]), std.mem.sliceAsBytes(verts.items), std.mem.sliceAsBytes(idx.items) });
 }

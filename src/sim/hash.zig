@@ -16,7 +16,7 @@ pub fn of(g: *Game) u64 {
         }
     }
     put(&h, g.prng.s);
-    inline for (.{ "time", "next_wave", "wave", "team_kills", "towers_lost", "lane_open", "winner" }) |n| put(&h, @field(g, n));
+    inline for (.{ "time", "next_wave", "wave", "team_kills", "towers_lost", "lane_open", "winner", "surrender", "absent" }) |n| put(&h, @field(g, n));
     return h.final();
 }
 

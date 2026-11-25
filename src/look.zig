@@ -8,6 +8,7 @@ const clips = @import("clips_warden.zig");
 const metrics = @import("metrics.zig");
 const sk = @import("skeleton.zig");
 const png = @import("gfx/png.zig");
+const online_sheets = @import("look_online.zig");
 const App = @import("app.zig").App;
 const Vec2 = math.Vec2;
 /// Points written in the 106-unit layout frame (map centre 53,53) -> simulation units.
@@ -27,14 +28,14 @@ pub fn levelTo(g: *game.Game, lv: u8) void {
     for (0..5) |_| for (0..4) |i| g.command(g.player, .{ .level = @intCast(3 - i) });
 }
 
-const Sheet = struct {
+pub const Sheet = struct {
     app: *App,
     cols: u32,
     tw: u32,
     th: u32,
     tiles: std.ArrayList([]u8) = .empty,
 
-    fn add(s: *Sheet, name: []const u8) !void {
+    pub fn add(s: *Sheet, name: []const u8) !void {
         const a = s.app;
         const px = try a.r.gpa.alloc(u8, @as(usize, a.r.extent.width) * a.r.extent.height * 4);
         defer a.gpa.free(px);
@@ -46,7 +47,7 @@ const Sheet = struct {
         try s.tiles.append(a.gpa, out);
     }
 
-    fn finish(s: *Sheet, topic: []const u8) !void {
+    pub fn finish(s: *Sheet, topic: []const u8) !void {
         const gpa = s.app.gpa;
         const n: u32 = @intCast(s.tiles.items.len);
         const rows = (n + s.cols - 1) / s.cols;
@@ -114,11 +115,17 @@ fn report(name: []const u8, rgb: []const u8) void {
     std.debug.print("{s:<18} luma {d:.2} sat {d:.2} black {d:.0}% clip {d:.1}%\n", .{ name, luma / n, sat / n, dark / n * 100, clip / n * 100 });
 }
 
-pub fn run(gpa: std.mem.Allocator, io: std.Io, topic: []const u8, validate: bool) !void {
-    const a = try App.init(gpa, io, .{ .hidden = true, .validate = validate, .seed = 7 });
+pub fn run(gpa: std.mem.Allocator, io: std.Io, topic: []const u8, validate: bool, env: *const std.process.Environ.Map) !void {
+    const a = try App.init(gpa, io, .{ .hidden = true, .validate = validate, .seed = 7, .env = env });
     defer a.deinit();
-    if (std.mem.startsWith(u8, topic, "lobby:")) return lobbySheet(a, topic["lobby:".len..]);
-    if (std.mem.startsWith(u8, topic, "net:")) return netSheet(a, topic["net:".len..]);
+    // A package sculpts first.
+    while (a.sculpting) |f| {
+        if (f.state.load(.acquire) == .failed) return error.ForgeFailed;
+        try a.frame(step, false);
+        a.io.sleep(.fromMilliseconds(50), .awake) catch {};
+    }
+    if (std.mem.startsWith(u8, topic, "lobby:")) return online_sheets.lobbySheet(a, topic["lobby:".len..]);
+    if (std.mem.startsWith(u8, topic, "net:")) return online_sheets.netSheet(a, topic["net:".len..]);
     var it = std.mem.splitScalar(u8, topic, ':');
     const t = it.first();
     const kind: Kind = if (it.next()) |k| std.meta.stringToEnum(Kind, k) orelse return error.UnknownHero else .warden;
@@ -130,6 +137,7 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, topic: []const u8, validate: bool
     if (eq(u8, t, "hit")) return hitSheet(a, topic, kind);
     if (eq(u8, t, "map")) return mapSheet(a, topic);
     if (eq(u8, t, "props")) return props(a, topic);
+    if (eq(u8, t, "lan")) return online_sheets.lanSheet(a, topic);
     if (eq(u8, t, "ui")) return uiSheet(a, topic);
     if (eq(u8, t, "metrics")) {
         const i = @backingInt(kind);
@@ -147,84 +155,6 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, topic: []const u8, validate: bool
     if (eq(u8, t, "tower")) return tower(a, topic);
     if (eq(u8, t, "bench")) return bench(a);
     return error.UnknownTopic;
-}
-
-/// `lobby:URL|EMAIL|PASSWORD`: sign in to a local control plane, open a room, start it, and play a moment.
-fn lobbySheet(a: *App, spec: []const u8) !void {
-    const online = @import("online.zig");
-    var it = std.mem.splitScalar(u8, spec, '|');
-    const url = it.first();
-    const email = it.next() orelse return error.BadTopic;
-    const pass = it.next() orelse return error.BadTopic;
-    a.online = try online.Online.start(a.gpa, a.io, url, null);
-    const o = a.online.?;
-    a.lobby_open = true;
-    var sh: Sheet = .{ .app = a, .cols = 3, .tw = 960, .th = 540 };
-    try settle(a, 0.5);
-    try sh.add("sign in");
-    o.send("login", .{ .email = .{ .v = email }, .password = .{ .v = pass }, .platform = .client });
-    try settle(a, 3);
-    try sh.add("lobby");
-    o.send("createRoom", .{ .name = .{ .v = "夜烧" }, .password = null });
-    try settle(a, 1.5);
-    try sh.add("room");
-    o.send("startRoom", .{});
-    try settle(a, 5);
-    try sh.add("match");
-    const playing = a.net != null and a.net.?.client.mirror != null;
-    const seat: u8 = if (a.net) |n| n.client.seat else 255;
-    try a.leaveNet();
-    try settle(a, 1);
-    try sh.add("left");
-    // The server drops an empty match after a while and reports it.
-    try settle(a, 22);
-    try sh.add("result");
-    try sh.finish("lobby");
-    o.view(&a.lobby.v);
-    const v = &a.lobby.v;
-    std.debug.print("{{\"ok\":{},\"state\":\"{t}\",\"seat\":{d},\"result\":{},\"failure\":\"{?t}\"}}\n", .{ playing and v.lobby.result != null, v.state, seat, v.lobby.result != null, v.failure });
-    o.send("logout", .{});
-    try settle(a, 1);
-}
-/// Real time, frames not drawn.
-fn settle(a: *App, secs: f32) !void {
-    const clock = std.Io.Clock.awake;
-    const t0 = clock.now(a.io);
-    while (@as(f32, @floatFromInt(t0.durationTo(clock.now(a.io)).nanoseconds)) / 1e9 < secs) {
-        try a.frame(1.0 / 60.0, false);
-        a.io.sleep(.fromMilliseconds(14), clock) catch {};
-    }
-}
-
-/// `net:HOST:PORT/CODE`: join a running server in real time, walk up mid, and shoot what the player sees.
-fn netSheet(a: *App, invite: []const u8) !void {
-    a.ident = @as(u64, @intCast(std.Io.Clock.real.now(a.io).nanoseconds)) | 1;
-    a.join(invite);
-    if (a.net == null) return error.BadInvite;
-    var sh: Sheet = .{ .app = a, .cols = 2, .tw = 960, .th = 540 };
-    const clock = std.Io.Clock.awake;
-    const t0 = clock.now(a.io);
-    var last = t0;
-    var orders: f32 = 0;
-    for ([_]f32{ 4, 25, 45, 65 }) |until| {
-        while (@as(f32, @floatFromInt(t0.durationTo(clock.now(a.io)).nanoseconds)) / 1e9 < until) {
-            const now = clock.now(a.io);
-            const dt: f32 = @as(f32, @floatFromInt(last.durationTo(now).nanoseconds)) / 1e9;
-            last = now;
-            try a.frame(@min(dt, 0.1), false);
-            orders -= dt;
-            if (orders <= 0 and !a.selecting) {
-                orders = 1;
-                a.g.command(a.g.player, .{ .level = 0 });
-                a.g.command(a.g.player, .{ .attack_move = game.map.forTeam(game.map.core, 1 - view.side) });
-            }
-            a.io.sleep(.fromMilliseconds(8), clock) catch {};
-        }
-        try sh.add("net");
-    }
-    try sh.finish("net");
-    const c = a.net.?.client;
-    std.debug.print("{{\"ok\":{},\"seat\":{d},\"rtt_ms\":{d:.1},\"snapshots\":{d},\"stalls\":{d},\"skips\":{d},\"bad\":{d},\"delay\":{d:.1}}}\n", .{ c.mirror != null and c.stats.bad == 0, c.seat, c.rtt, c.stats.snapshots, c.stats.stalls, c.stats.skips, c.stats.bad, c.delay });
 }
 
 fn warm(a: *App, secs: f32) !void {
@@ -575,6 +505,28 @@ fn uiSheet(a: *App, topic: []const u8) !void {
     a.hold_board = true;
     try warm(a, 0.1);
     try s.add("board");
+    a.hold_board = false;
+    a.pause.open = true;
+    try warm(a, 0.1);
+    try s.add("menu");
+    a.pause.ask = .surrender;
+    try warm(a, 0.1);
+    try s.add("surrender");
+    a.pause = .{};
+    a.g.surrender[0] = .{ .left = 48, .yes = 2, .voters = 7 };
+    try warm(a, 0.1);
+    try s.add("vote");
+    a.g.surrender[0] = .{};
+    a.g.winner = 1;
+    try warm(a, 0.1);
+    try s.add("end");
+    var f: @import("forge.zig").Forge = .{ .gpa = a.gpa, .io = a.io, .folder = null };
+    f.meter.total.raw = 322;
+    f.meter.done.raw = 140;
+    a.sculpting = &f;
+    try warm(a, 0.1);
+    try s.add("first start");
+    a.sculpting = null;
     try s.finish(topic);
 }
 

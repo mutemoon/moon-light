@@ -56,7 +56,7 @@ test("limits and formats", () => {
 
 test("grant: TypeScript seals exactly what Zig seals", async () => {
   const key = Uint8Array.from({ length: 32 }, (_, i) => i);
-  const text = await sealTicket(key, { match: "11111111-1111-1111-1111-111111111111", ident: "22222222-2222-2222-2222-222222222222", seat: 3, humans: 9, expires_ms: 0x123456789a, key }, new Uint8Array(12).fill(7));
+  const text = await sealTicket(key, { match: "11111111-1111-1111-1111-111111111111", ident: "22222222-2222-2222-2222-222222222222", seat: 3, humans: 9, expires_ms: 0x123456789a, key, empty: 0x201 }, new Uint8Array(12).fill(7));
   assert.equal(text, grantExample);
 });
 

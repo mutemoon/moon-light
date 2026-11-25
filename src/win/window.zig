@@ -25,6 +25,8 @@ const WndClass = extern struct {
 };
 
 extern "kernel32" fn GetModuleHandleW(?[*:0]const u16) callconv(.winapi) ?*anyopaque;
+extern "kernel32" fn GlobalAlloc(u32, usize) callconv(.winapi) ?*anyopaque;
+extern "kernel32" fn GlobalFree(*anyopaque) callconv(.winapi) ?*anyopaque;
 extern "kernel32" fn GlobalLock(*anyopaque) callconv(.winapi) ?*anyopaque;
 extern "kernel32" fn GlobalUnlock(*anyopaque) callconv(.winapi) i32;
 extern "kernel32" fn GetStdHandle(u32) callconv(.winapi) ?*anyopaque;
@@ -53,6 +55,8 @@ extern "user32" fn ReleaseCapture() callconv(.winapi) i32;
 extern "user32" fn SetWindowPos(HWND, ?HWND, i32, i32, i32, i32, u32) callconv(.winapi) i32;
 extern "user32" fn OpenClipboard(?HWND) callconv(.winapi) i32;
 extern "user32" fn GetClipboardData(u32) callconv(.winapi) ?*anyopaque;
+extern "user32" fn EmptyClipboard() callconv(.winapi) i32;
+extern "user32" fn SetClipboardData(u32, *anyopaque) callconv(.winapi) ?*anyopaque;
 extern "user32" fn CloseClipboard() callconv(.winapi) i32;
 extern "user32" fn MessageBoxW(?HWND, [*:0]const u16, [*:0]const u16, u32) callconv(.winapi) i32;
 extern "imm32" fn ImmAssociateContext(HWND, ?*anyopaque) callconv(.winapi) ?*anyopaque;
@@ -292,6 +296,25 @@ export fn glfwGetClipboardString(_: ?*c.GLFWwindow) ?[*:0]const u8 {
     const n = std.unicode.utf16LeToUtf8(clip[0 .. clip.len - 1], s[0..@min(s.len, 300)]) catch return null;
     clip[n] = 0;
     return clip[0..n :0];
+}
+export fn glfwSetClipboardString(_: ?*c.GLFWwindow, text: [*:0]const u8) void {
+    const s = std.mem.span(text);
+    // The clipboard takes over memory it accepts. UTF-16 never needs more units than UTF-8 has bytes.
+    const h = GlobalAlloc(2, (s.len + 1) * 2) orelse return;
+    const units: [*]u16 = @ptrCast(@alignCast(GlobalLock(h) orelse {
+        _ = GlobalFree(h);
+        return;
+    }));
+    const n = std.unicode.utf8ToUtf16Le(units[0..s.len], s) catch 0;
+    units[n] = 0;
+    _ = GlobalUnlock(h);
+    if (OpenClipboard(hwnd) == 0) {
+        _ = GlobalFree(h);
+        return;
+    }
+    defer _ = CloseClipboard();
+    _ = EmptyClipboard();
+    if (SetClipboardData(13, h) == null) _ = GlobalFree(h);
 }
 
 var extensions = [_][*:0]const u8{ "VK_KHR_surface", "VK_KHR_win32_surface" };

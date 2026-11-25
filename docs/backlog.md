@@ -13,7 +13,7 @@
 8. **磐对局手感** ｜ data.zig、workflow.md#平衡 ｜ 镜像局均时 18–26 分钟（已达成：240 局中位 20.7，p10–p90 17.5–25.3，最长 37.7）；四技能都有使用理由（sim 打印施法次数与命中率）
 9. **场景二八** ｜ props.zig、view.scenery、hud ｜ 灯笼等距、月相盘八等分、金环等距、台座八角全部打散；塔/水晶/树各过一遍不平均
 10. **地图二期** ｜ moon.map、combat/ai、props.zig ｜ 蓝营/红营/小营放野怪（现为空地标记）；桥、断瓷岸；窑口火光
-11. **资产体积** ｜ sculpt/main.zig、renderer ｜ 顶点量化+减面，assets.bin ≤30MB
+11. **资产体积** ｜ sculpt/main.zig、renderer ｜ 顶点量化+减面，缓存 90MB → ≤40MB；首次生成弱机 ≤20 秒
 
 12. **联机平台** ｜ net-arch.md、web.md ｜ 剩：部署控制面到 ocd（cloudflare.config.ts 未写、备份恢复演练）、HTTPS 与邮件、官网下载页与回放、联机选人（有第 2 位英雄后）、gamed 录制上传、断线进度
 

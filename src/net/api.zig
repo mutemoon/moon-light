@@ -80,9 +80,13 @@ pub const RoomSeat = struct { team: u1, slot: u8, kind: SeatKind, profile: ?Prof
 pub const Code = Str(6, 6, .code);
 pub const RoomName = Str(1, 24, .text);
 pub const RoomPassword = Str(1, 32, .text);
-pub const Room = struct { code: Code, name: RoomName, host: Id, locked: bool, seats: List(RoomSeat, 2 * types.team_size) };
-pub const CreateRoom = struct { name: RoomName, password: ?RoomPassword };
+/// `hidden`: private, left out of the list and entered by code only.
+pub const Room = struct { code: Code, name: RoomName, host: Id, locked: bool, hidden: bool, seats: List(RoomSeat, 2 * types.team_size) };
+pub const CreateRoom = struct { name: RoomName, password: ?RoomPassword, hidden: bool };
 pub const JoinRoom = struct { code: Code, password: ?RoomPassword };
+/// One line of the room list. `players` and `bots` sit on some of `seats` usable seats.
+pub const RoomSummary = struct { code: Code, name: RoomName, host: Name, locked: bool, players: u8, bots: u8, seats: u8 };
+pub const Rooms = struct { rooms: List(RoomSummary, 50) };
 /// Where the caller wants to sit, and as whom.
 pub const TakeSeat = struct { team: u1, slot: u8, hero: HeroKind, ready: bool };
 /// Host only; putting `open`, `closed` or `bot` on a person's seat removes them from the room.
@@ -113,6 +117,7 @@ pub const Push = union(enum) {
     queue_left: Empty,
     match_ready: MatchReady,
     match_over: Match,
+    match_left: Id,
 };
 
 /// Game server to control plane, signed with the fleet key (header x-moon-sig = hex HMAC-SHA256 of "time.body").
@@ -144,6 +149,7 @@ pub const routes = [_]Route{
     route("friendAccept", .POST, "/v1/friends/accept", .verified, FriendTarget, Friend),
     route("friendRemove", .POST, "/v1/friends/remove", .session, FriendTarget, Empty),
     route("friendBlock", .POST, "/v1/friends/block", .session, FriendTarget, Empty),
+    route("rooms", .GET, "/v1/rooms", .session, Empty, Rooms),
     route("createRoom", .POST, "/v1/rooms", .verified, CreateRoom, Room),
     route("joinRoom", .POST, "/v1/rooms/join", .verified, JoinRoom, Room),
     route("takeSeat", .POST, "/v1/rooms/seat", .verified, TakeSeat, Room),
@@ -152,6 +158,7 @@ pub const routes = [_]Route{
     route("startRoom", .POST, "/v1/rooms/start", .verified, Empty, Empty),
     route("enqueue", .POST, "/v1/queue", .verified, Empty, Queue),
     route("dequeue", .DELETE, "/v1/queue", .session, Empty, Empty),
+    route("leaveMatch", .POST, "/v1/match/leave", .session, Empty, Empty),
     route("matches", .GET, "/v1/matches", .session, Empty, Matches),
     route("leaderboard", .GET, "/v1/leaderboard", .none, Empty, Leaderboard),
     route("heartbeat", .POST, "/v1/fleet/heartbeat", .fleet, Heartbeat, Empty),

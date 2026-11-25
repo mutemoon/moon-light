@@ -6,12 +6,14 @@ const look = @import("look.zig");
 const net_play = @import("net_play.zig");
 const online = @import("online.zig");
 const update = @import("update.zig");
+const forge = @import("forge.zig");
 const config = @import("config");
 
 const Args = struct {
     validate: bool = false,
     autoplay: bool = false,
     train: bool = false,
+    forge: bool = false, // dev: sculpt and keep the meshes, then exit
     hero: ?game.data.HeroKind = null,
     seed: ?u64 = null,
     skip: f32 = 0, // fast-forward seconds before the first frame
@@ -33,6 +35,8 @@ fn parseArgs(init: std.process.Init) !Args {
             a.validate = true;
         } else if (eq(u8, s, "--autoplay")) {
             a.autoplay = true;
+        } else if (eq(u8, s, "--forge")) {
+            a.forge = true;
         } else if (eq(u8, s, "--train")) {
             a.train = true;
         } else {
@@ -81,7 +85,8 @@ fn play(init: std.process.Init) !void {
         std.debug.print("usage: moba [--hero H] [--seed N] [--train] [--autoplay] [--validate] [--skip SEC] [--level N] [--script '...'] [--look TOPIC]\n", .{});
         return e;
     };
-    if (args.look) |topic| return look.run(init.gpa, init.io, topic, args.validate);
+    if (args.forge) return forge.selfTest(init.gpa, init.io, init.environ_map);
+    if (args.look) |topic| return look.run(init.gpa, init.io, topic, args.validate, init.environ_map);
 
     const clock = std.Io.Clock.awake;
     var last = clock.now(init.io);
@@ -90,6 +95,7 @@ fn play(init: std.process.Init) !void {
         .seed = args.seed orelse @truncate(@as(u96, @bitCast(last.nanoseconds))),
         .hero = args.hero,
         .autoplay = args.autoplay,
+        .env = init.environ_map,
     });
     defer a.deinit();
     a.script = args.script;
@@ -98,6 +104,7 @@ fn play(init: std.process.Init) !void {
     const root: ?[]u8 = if (config.update_url.len > 0) try update.packageRoot(init.gpa, init.io) else null;
     defer if (root) |r| init.gpa.free(r);
     if (root) |r| {
+        if (config.forge) forge.dropShipped(init.io, r);
         var key: [32]u8 = undefined;
         _ = try std.fmt.hexToBytes(&key, config.update_key);
         a.updater = try update.Updater.start(init.gpa, init.io, .{ .url = config.update_url, .key = key, .build = config.build, .root = r });

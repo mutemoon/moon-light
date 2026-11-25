@@ -13,7 +13,6 @@ const Game = game.Game;
 const Entity = game.Entity;
 
 const style = @import("style.zig");
-const update_mod = @import("update.zig");
 const icons = @import("icons.zig");
 const white = ui.rgba(style.ui.text, 1);
 const dim = ui.rgba(style.ui.dim, 1);
@@ -151,9 +150,8 @@ pub const Hud = struct {
         }
         if (g.winner) |w| {
             u.rect(.{ .x = 0, .y = 0, .w = u.w, .h = u.h }, shadeBg(0.62));
-            u.shadowed(u.w / 2, 95, 54, .center, if (w == view.side) leaf_c else bad, "{s}", .{if (w == view.side) "胜 利" else "失 败"});
-            board(u, g, 170);
-            u.shadowed(u.w / 2, 560, 18, .center, white, "按 Enter 再来一局", .{});
+            u.shadowed(u.w / 2, 72, 50, .center, if (w == view.side) leaf_c else bad, "{s}", .{if (w == view.side) "胜 利" else "失 败"});
+            board(u, g, 120);
         }
     }
 
@@ -511,10 +509,13 @@ pub const Hud = struct {
             const y0 = top + 16 + @as(f32, @floatFromInt(t ^ view.side)) * 252;
             u.label(x + 20, y0 + 8, 15, .left, ui.rgba(view.teamColor(@intCast(t)), 1), if (t == view.side) "我方" else "敌方");
             for ([_][]const u8{ "等级", "K / D / A", "补刀", "总经济", "装备" }, [_]f32{ 180, 250, 340, 405, 475 }) |s, dx| u.label(x + dx, y0 + 8, 12, .left, dim, s);
+            var row: f32 = 0;
             for (g.heroes[t], 0..) |e, i| {
+                if (g.absent[t][i]) continue;
+                defer row += 1;
                 const h = g.w.get(e, .hero).?;
                 const d = data.hero(h.kind);
-                const y = y0 + 22 + @as(f32, @floatFromInt(i)) * 44;
+                const y = y0 + 22 + row * 44;
                 u.round(.{ .x = x + 12, .y = y, .w = w - 24, .h = 40 }, 3, if (e.eql(g.player)) ui.rgba(style.ui.moss, 0.22) else ui.rgba(style.ui.slot, 0.45), @splat(0), 0);
                 u.icon(.{ .x = x + 17, .y = y + 4, .w = 32, .h = 32 }, 16, icons.hero(h.kind), d.color, 1, ui.rgba(view.teamColor(@intCast(t)), 1));
                 u.label(x + 58, y + 20, 14, .left, white, d.name);
@@ -564,108 +565,6 @@ pub fn heroSelect(u: *Ui, hovered: *?usize) ?data.HeroKind {
         if (u.button(hit)) picked = k;
     }
     return picked;
-}
-
-/// Entry to the training ground on the select screen.
-pub fn trainButton(u: *Ui) bool {
-    const r: Rect = .{ .x = u.w - 168, .y = 24, .w = 140, .h = 36 };
-    u.panel(r);
-    if (u.hover(r)) u.slab(r, 1);
-    u.label(r.x + r.w / 2, r.y + 18, 14, .center, leaf_c, "训练场  T");
-    return u.button(r);
-}
-
-/// Online play with the invite on the clipboard; `notice` says why the last try failed.
-pub fn joinButton(u: *Ui, notice: []const u8) bool {
-    const r: Rect = .{ .x = u.w - 168, .y = 112, .w = 140, .h = 36 };
-    u.panel(r);
-    if (u.hover(r)) u.slab(r, 1);
-    u.label(r.x + r.w / 2, r.y + 18, 14, .center, leaf_c, "粘贴邀请联机  J");
-    if (notice.len > 0) u.label(u.w - 28, 208, 13, .right, ui.rgba(style.ui.bad, 1), notice);
-    return u.button(r);
-}
-
-/// Covers the game while an update is fetched; there is no way around it.
-pub fn updateGate(u: *Ui, up: *update_mod.Updater) void {
-    const state = up.state.load(.acquire);
-    switch (state) {
-        .off, .checking, .current, .unreachable_ => return,
-        else => {},
-    }
-    u.captured = true;
-    u.rect(.{ .x = 0, .y = 0, .w = u.w, .h = u.h }, ui.rgba(style.ink, 0.86));
-    const r: Rect = .{ .x = u.w / 2 - 240, .y = u.h / 2 - 90, .w = 480, .h = 180 };
-    u.panel(r);
-    const x = u.w / 2;
-    switch (state) {
-        .failed => {
-            u.label(x, r.y + 60, 20, .center, white, "更新没有成功");
-            u.label(x, r.y + 104, 14, .center, dim, switch (up.problem.load(.acquire)) {
-                .read_only => "没有写权限。把游戏移到别的文件夹再打开",
-                .translocated => "先把月境拖进“应用程序”文件夹再打开",
-                .network => "网络断了。关掉游戏重新打开，会接着下载",
-                else => "更新包不完整或来源不对。稍后重新打开，或找朋友要新包",
-            });
-        },
-        .ready => u.label(x, r.y + 90, 20, .center, white, "更新完成，正在重启"),
-        else => {
-            u.label(x, r.y + 52, 20, .center, white, "有新版本，正在更新");
-            const total = @max(1, up.total.load(.acquire));
-            const done = @min(total, up.done.load(.acquire));
-            const k = @as(f32, @floatFromInt(done)) / @as(f32, @floatFromInt(total));
-            u.bar(.{ .x = r.x + 40, .y = r.y + 92, .w = 400, .h = 14 }, k, ui.rgba(style.ui.moss_hi, 1));
-            u.print(x, r.y + 134, 14, .center, dim, "{d:.1} / {d:.1} MB", .{ @as(f32, @floatFromInt(done)) / 1e6, @as(f32, @floatFromInt(total)) / 1e6 });
-        },
-    }
-}
-
-/// Accounts, friends, rooms and the ranked queue.
-pub fn lobbyButton(u: *Ui) bool {
-    const r: Rect = .{ .x = u.w - 168, .y = 68, .w = 140, .h = 36 };
-    u.panel(r);
-    if (u.hover(r)) u.slab(r, 1);
-    u.label(r.x + r.w / 2, r.y + 18, 14, .center, leaf_c, "联机大厅  O");
-    return u.button(r);
-}
-pub fn hostButton(u: *Ui) bool {
-    const r: Rect = .{ .x = u.w - 168, .y = 156, .w = 140, .h = 36 };
-    u.panel(r);
-    if (u.hover(r)) u.slab(r, 1);
-    u.label(r.x + r.w / 2, r.y + 18, 14, .center, leaf_c, "开局域网房间  L");
-    return u.button(r);
-}
-/// The `i`-th room found on the local network.
-pub fn roomButton(u: *Ui, i: usize, humans: u8, same_version: bool) bool {
-    const r: Rect = .{ .x = u.w - 168, .y = 228 + @as(f32, @floatFromInt(i)) * 40, .w = 140, .h = 34 };
-    u.panel(r);
-    if (same_version and u.hover(r)) u.slab(r, 1);
-    var buf: [48]u8 = undefined;
-    const text = if (same_version) std.fmt.bufPrint(&buf, "加入局域网 · {d} 人", .{humans}) catch return false else "局域网 · 版本不同";
-    u.label(r.x + r.w / 2, r.y + 17, 13, .center, if (same_version) leaf_c else dim, text);
-    return same_version and u.button(r);
-}
-
-/// Connection line during online play. Returns true when the player leaves.
-pub fn netBar(u: *Ui, status: ?[]const u8, rtt: f32) bool {
-    if (status) |s| {
-        const p: Rect = .{ .x = u.w / 2 - 170, .y = 92, .w = 340, .h = 40 };
-        u.panel(p);
-        u.label(u.w / 2, p.y + 20, 15, .center, leaf_c, s);
-    }
-    u.print(84, 46, 12, .left, dim, "延迟 {d:.0} 毫秒", .{rtt});
-    const r: Rect = .{ .x = 10, .y = 34, .w = 64, .h = 24 };
-    u.panel(r);
-    u.label(r.x + 32, r.y + 12, 12, .center, leaf_c, "离开");
-    return u.button(r);
-}
-
-/// Picks the side to play; the far side's view is turned so it reads the same.
-pub fn sideButton(u: *Ui, side: u8) bool {
-    const r: Rect = .{ .x = 28, .y = 24, .w = 140, .h = 36 };
-    u.panel(r);
-    if (u.hover(r)) u.slab(r, 1);
-    u.label(r.x + r.w / 2, r.y + 18, 14, .center, leaf_c, if (side == 0) "蓝方出战  Tab" else "红方出战  Tab");
-    return u.button(r);
 }
 
 /// Two-line greedy wrap for CJK text.

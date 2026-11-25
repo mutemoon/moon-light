@@ -106,10 +106,12 @@ pub const Zone = struct {
 };
 pub const Body = union(enum) { unit: Unit, proj: Proj, zone: Zone };
 
+const Mask = game.surrender.Mask;
 /// Scoreboard facts, the same for everybody.
 pub const HeroPub = struct {
     kind: data.HeroKind = .warden,
     human: bool = false,
+    absent: bool = false,
     level: u5 = 1,
     respawn: u12 = 0,
     items: [6]data.ItemId = @splat(.none),
@@ -121,6 +123,7 @@ pub const Own = struct {
     purse: struct { gold: u17 = 0, xp: u14 = 0 } = .{},
     ranks: struct { points: u5 = 0, rank: [4]u3 = @splat(0) } = .{},
     cds: struct { cd: [4]u14 = @splat(0), max: [4]u14 = @splat(1), blink: u13 = 0 } = .{},
+    vote: struct { left: u11 = 0, cool: u12 = 0, yes: Mask = 0, no: Mask = 0, voters: Mask = 0 } = .{},
 };
 pub const Globals = struct {
     match: u8 = 0,
@@ -213,7 +216,7 @@ pub const Tracker = struct {
         for (0..seats) |i| {
             const e = g.seatHero(@intCast(i));
             const h = g.w.get(e, .hero).?;
-            f.globals.heroes[i] = .{ .kind = h.kind, .human = meta.human[i], .level = @intCast(h.level), .respawn = q(u12, hz, h.respawn), .items = h.items, .score = .{
+            f.globals.heroes[i] = .{ .kind = h.kind, .human = meta.human[i], .absent = g.absent[i / game.team_size][i % game.team_size], .level = @intCast(h.level), .respawn = q(u12, hz, h.respawn), .items = h.items, .score = .{
                 .kills = @truncate(h.kills),
                 .deaths = @truncate(h.deaths),
                 .assists = @truncate(h.assists),
@@ -227,6 +230,8 @@ pub const Tracker = struct {
                 own.cds.max[k] = q(u14, hz, h.cd_max[k]);
             }
             own.cds.blink = q(u13, hz, h.blink_cd);
+            const v = &g.surrender[i / game.team_size];
+            own.vote = .{ .left = q(u11, hz, v.left), .cool = q(u12, hz, v.cool), .yes = v.yes, .no = v.no, .voters = v.voters };
             f.own[i] = own;
         }
     }
@@ -303,6 +308,8 @@ fn ahead(v: anytype, n: u32) @TypeOf(v) {
         Own => {
             for (&o.cds.cd) |*c| c.* -|= k;
             o.cds.blink -|= k;
+            o.vote.left -|= k;
+            o.vote.cool -|= k;
         },
         Body => switch (o) {
             .unit => |*u| {
@@ -531,6 +538,8 @@ pub const Mirror = struct {
             const h = w.get(e, .hero).?;
             const p = &f.globals.heroes[i];
             h.kind = p.kind;
+            g.absent[i / game.team_size][i % game.team_size] = p.absent;
+            if (p.absent) w.get(e, .unit).?.alive = false;
             h.level = p.level;
             h.respawn = uq(p.respawn, hz);
             h.items = p.items;
@@ -544,6 +553,7 @@ pub const Mirror = struct {
             w.get(e, .unit).?.reveal = 0;
             if (!e.eql(g.player)) continue;
             const own = &f.own[i];
+            g.surrender[m.side] = .{ .left = uq(own.vote.left, hz), .cool = uq(own.vote.cool, hz), .yes = own.vote.yes, .no = own.vote.no, .voters = own.vote.voters };
             h.gold = uq(own.purse.gold, 1);
             h.xp = uq(own.purse.xp, 1);
             h.points = own.ranks.points;

@@ -1,5 +1,4 @@
 # 架构
-
 ```
 style.zig ──gen──> style.glsl          sculpt/* ──build──> zig-out/assets.bin
 sim/ (30Hz 确定性) ──events──> recipes.zig ──words──> vfx.zig ─┐
@@ -63,7 +62,7 @@ app.zig = 一帧；main.zig = 交互入口；look.zig = 出图入口（固定步
 - 视角：`view.side`；队色一律 `view.teamColor`，禁止 `style.team[队号]`。
 
 ## 预算
-bench（fast）≤ 16.7ms；LOD 顶点：英雄 ≤60k、建筑 ≤25k、小兵 ≤10k、场景件 ≤3k；`assets.bin` ≤ 100MB（量化后目标 30MB）。
+bench（fast）≤ 16.7ms；LOD 顶点：英雄 ≤60k、建筑 ≤25k、小兵 ≤10k、场景件 ≤3k；`assets.bin` ≤ 100MB（量化后目标 30MB）。打包用 `-Dforge=true`，不带网格：首次打开由 `forge.zig` 生成并缓存到用户目录，名带网格摘要。
 
 ## 已知限制
 macOS 与 Windows（x86_64，Win10+）；Windows 版由 `deploy/win.sh` 交叉编译；窗口坐标按 720 虚拟高。

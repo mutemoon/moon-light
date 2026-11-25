@@ -14,10 +14,13 @@ const style = @import("style.zig");
 const Training = @import("training.zig").Training;
 const net_play = @import("net_play.zig");
 const lan_play = @import("lan_play.zig");
+const menu = @import("menu.zig");
 const lobby_mod = @import("lobby.zig");
 const online_mod = @import("online.zig");
 const update_mod = @import("update.zig");
 const Sound = @import("audio/sound.zig").Sound;
+const forge = @import("forge.zig");
+const config = @import("config");
 const Vec2 = math.Vec2;
 const Game = game.Game;
 const map = game.map;
@@ -152,10 +155,16 @@ pub const App = struct {
     lobby_open: bool = false,
     typing: bool = false,
     updater: ?*update_mod.Updater = null,
+    /// Still sculpting the meshes; nothing else runs until it is done.
+    sculpting: ?*forge.Forge = null,
+    pause: menu.Pause = .{},
+    voting: bool = false,
+    copied: f32 = 0,
+    next_rooms: f32 = 0,
     /// The arranged match we are in, so that its end brings us back.
     in_match: online_mod.Id = .{},
 
-    pub fn init(gpa: std.mem.Allocator, io: std.Io, opt: struct { validate: bool = false, hidden: bool = false, seed: u64 = 1, hero: ?game.data.HeroKind = null, autoplay: bool = false }) !*App {
+    pub fn init(gpa: std.mem.Allocator, io: std.Io, opt: struct { validate: bool = false, hidden: bool = false, seed: u64 = 1, hero: ?game.data.HeroKind = null, autoplay: bool = false, env: ?*const std.process.Environ.Map = null }) !*App {
         _ = c.glfwSetErrorCallback(onError);
         if (c.glfwInit() == 0) return error.GlfwInit;
         c.glfwWindowHint(c.GLFW_CLIENT_API, c.GLFW_NO_API);
@@ -182,6 +191,13 @@ pub const App = struct {
             .selecting = opt.hero == null,
             .autoplay = opt.autoplay,
         };
+        if (config.forge) {
+            a.sculpting = try forge.Forge.start(gpa, io, opt.env orelse return error.NoEnvironment);
+        } else {
+            const b = try forge.built(gpa, io);
+            defer b.free(gpa);
+            try a.r.setMeshes(b.meshes, b.land);
+        }
         a.fx.* = .{};
         a.ui = .{ .gpa = gpa, .s = &a.scene, .font = &a.font };
         if (a.selecting) a.cam.at = .{ .x = 7000, .y = 7000 };
@@ -191,6 +207,7 @@ pub const App = struct {
     pub fn deinit(a: *App) void {
         a.snd.deinit(a.gpa);
         if (a.online) |o| o.finish();
+        if (a.sculpting) |f| f.finish();
         if (a.updater) |u| u.finish();
         if (a.hosted) |h| h.finish();
         if (a.scan) |*s| s.deinit();
@@ -228,7 +245,16 @@ pub const App = struct {
     /// Join the match an invite names. Bad invites only leave a notice.
     pub fn join(a: *App, invite: []const u8) void {
         const inv = net_play.parseInvite(invite) catch {
-            a.notice = "剪贴板里没有邀请。复制 moon:// 开头的邀请后再点";
+            // A bare code: a room on this network, or one in the lobby.
+            const code = std.mem.trim(u8, invite, " \t\r\n");
+            if (a.scan) |*s| for (s.rooms[0..s.n]) |*r| if (r.same_version and std.mem.eql(u8, r.code[0..r.code_len], code)) return a.joinAt(.{ .addr = r.at, .entry = .{ .code = r.code[0..r.code_len] } });
+            a.notice = "剪贴板里没有邀请码";
+            const o = a.online orelse return;
+            if (lobby_mod.Screen.codeIn(code) == null) return;
+            a.notice = "";
+            a.lobby_open = true;
+            o.view(&a.lobby.v);
+            if (a.lobby.v.state == .live) _ = a.lobby.pasteCode(o, code);
             return;
         };
         a.joinAt(inv);
@@ -241,24 +267,20 @@ pub const App = struct {
         };
         a.notice = "";
     }
-    /// Rooms on the local network, and the button that opens one. True when something was chosen.
+    /// Rooms on the local network. True when one was chosen.
     fn lanMenu(a: *App, ui: *ui_mod.Ui) bool {
         if (a.script != null) return false;
         if (a.scan == null) a.scan = lan_play.Scan.init(a.io) catch return false;
         const s = &a.scan.?;
         s.update(a.time);
-        if (hud_mod.hostButton(ui) or input.hit(c.GLFW_KEY_L)) {
-            a.hostLan();
-            return true;
-        }
-        for (s.rooms[0..s.n], 0..) |*r, i| if (hud_mod.roomButton(ui, i, r.humans, r.same_version)) {
+        for (s.rooms[0..s.n], 0..) |*r, i| if (menu.roomButton(ui, i, r.humans, r.same_version)) {
             a.joinAt(.{ .addr = r.at, .entry = .{ .code = r.code[0..r.code_len] } });
             return true;
         };
         return false;
     }
     /// Open a room on this machine for the local network, and sit down in it.
-    fn hostLan(a: *App) void {
+    pub fn hostLan(a: *App) void {
         a.hosted = lan_play.Hosted.start(a.gpa, a.io) catch {
             a.notice = "无法开房间";
             return;
@@ -298,10 +320,15 @@ pub const App = struct {
         o.view(&a.lobby.v);
         const l = &a.lobby.v.lobby;
         if (a.net == null) {
+            if (a.selecting and a.lobby.v.state == .live and a.time >= a.next_rooms) {
+                a.next_rooms = a.time + 3;
+                o.poll("rooms", .{});
+            }
             if (a.lobby_open and l.invite.len > 0 and !l.match.is(a.in_match.str())) a.enterMatch();
             return;
         }
-        if (a.in_match.len == 0) return;
+        // The final scoreboard stays until the player leaves it.
+        if (a.in_match.len == 0 or a.g.winner != null) return;
         if (l.result) |r| if (r.match.is(a.in_match.str())) {
             try a.leaveNet();
             a.lobby_open = true;
@@ -313,8 +340,54 @@ pub const App = struct {
         if (a.in_match.len > 0) a.lobby_open = true;
         if (a.hosted) |h| h.finish();
         a.hosted = null;
+        a.pause = .{};
         try a.newGame(.{ .seed = a.seed, .autoplay = true });
         a.selecting = true;
+    }
+    /// Back to the front menu from whatever is being played.
+    pub fn leave(a: *App) !void {
+        a.pause = .{};
+        a.training = null;
+        if (a.net != null) return a.leaveNet();
+        a.seed +%= 1;
+        // Attract mode until a hero is picked.
+        try a.newGame(.{ .seed = a.seed, .autoplay = true });
+        a.selecting = true;
+    }
+    fn copy(a: *App, words: []const u8) void {
+        var buf: [64]u8 = undefined;
+        c.glfwSetClipboardString(a.window, std.fmt.bufPrintSentinel(&buf, "{s}", .{words}, 0) catch return);
+    }
+    fn matchKind(a: *const App) menu.Pause.Kind {
+        if (a.training != null) return .training;
+        if (a.net == null) return .alone;
+        if (a.hosted != null) return .lan_host;
+        return if (a.in_match.len > 0) .arranged else .guest;
+    }
+    /// Panels over a running match that are not part of the fight. May leave it.
+    fn matchPanels(a: *App, ui: *ui_mod.Ui, dt: f32) !void {
+        a.copied = @max(0, a.copied - dt);
+        const g = a.g;
+        a.pause.corner(ui);
+        if (a.hosted) |h| if (!h.gate.started.load(.acquire)) switch (menu.lanRoom(ui, &h.code, h.gate.taken.load(.acquire), h.gate.bots.load(.monotonic), a.copied > 0)) {
+            .none => {},
+            .copy => {
+                a.copy(&h.code);
+                a.copied = 2;
+            },
+            .bots => |b| h.gate.bots.store(b, .monotonic),
+            .start => h.gate.begin.store(true, .release),
+        };
+        const open = g.surrender[view.side].left > 0;
+        if (a.voting and !open and g.winner == null) a.hud.say("投降没有通过", .{});
+        a.voting = open;
+        if (menu.vote(ui, g, view.side)) |yes| g.command(g.player, .{ .surrender = yes });
+        if (g.winner != null and !a.pause.open and (menu.endButton(ui, a.in_match.len > 0) or input.hit(c.GLFW_KEY_ENTER))) return a.leave();
+        switch (a.pause.draw(ui, a.matchKind(), g, view.side)) {
+            .none => {},
+            .surrender => g.command(g.player, .{ .surrender = true }),
+            .leave => return a.leave(),
+        }
     }
     /// A match began on the server: start mirroring it.
     fn mirrorGame(a: *App) anyerror!*Game {
@@ -379,7 +452,13 @@ pub const App = struct {
         ui.rclicked = input.rclick;
         // `captured` still holds last frame's answer here: panels are laid out after input.
         // A pending update takes every click: the old build may not be played.
-        const gated = if (a.updater) |u| switch (u.state.load(.acquire)) {
+        if (a.sculpting) |f| if (f.state.load(.acquire) == .done) {
+            const b = f.result.?;
+            try a.r.setMeshes(b.meshes, b.land);
+            f.finish();
+            a.sculpting = null;
+        };
+        const gated = a.sculpting != null or if (a.updater) |u| switch (u.state.load(.acquire)) {
             .fetching, .installing, .ready, .failed => true,
             else => false,
         } else false;
@@ -392,11 +471,11 @@ pub const App = struct {
 
         try a.followLobby();
         // ------------------------------------------------------- simulate
-        if (a.training) |*t| if (!a.selecting) t.update(a.g, dt);
+        if (a.training) |*t| if (!a.selecting and !a.pause.open) t.update(a.g, dt);
         a.acc += dt;
         if (a.net) |n| n.pump();
         while (a.acc >= game.dt) : (a.acc -= game.dt) {
-            if (a.net) |n| try n.client.advance(a, mirrorGame) else a.g.tick();
+            if (a.net) |n| try n.client.advance(a, mirrorGame) else if (!a.pause.open) a.g.tick();
         }
         const alpha = a.acc / game.dt;
         var g = a.g;
@@ -408,14 +487,13 @@ pub const App = struct {
         var aiming: ?usize = null;
         fx.consume(g);
         if (a.selecting) a.snd.lobby(dt) else a.snd.match(g, .{ .at = cam.at, .side = view.side }, dt);
-        if (!a.selecting) {
-            hud.consume(g);
+        if (!a.selecting) hud.consume(g);
+        if (!a.selecting and input.hit(c.GLFW_KEY_ESCAPE)) {
+            if (hud.shop_open) hud.shop_open = false else if (a.attack_mode) a.attack_mode = false else a.pause.toggle();
+        }
+        if (!a.selecting and !a.pause.open) {
             const p = g.player;
             const mini = hud_mod.Hud.mapPick(ui);
-            if (input.hit(c.GLFW_KEY_ESCAPE)) {
-                hud.shop_open = false;
-                a.attack_mode = false;
-            }
             if (input.hit(c.GLFW_KEY_P)) hud.shop_open = !hud.shop_open;
             if (input.hit(c.GLFW_KEY_Y)) cam.locked = !cam.locked;
             if (input.hit('M')) hud.say("音量 {d:.0}%", .{a.snd.cycleVolume() * 100});
@@ -456,14 +534,6 @@ pub const App = struct {
                     g.command(p, .{ .move = cursor });
                     g.fx(cursor, .{ .kind = .ring, .dur = 0.3, .radius = 70, .color = style.ui.good });
                 }
-            }
-            if (g.winner != null and a.net == null and input.hit(c.GLFW_KEY_ENTER)) {
-                a.seed +%= 1;
-                try a.newGame(.{ .seed = a.seed });
-                g = a.g;
-                a.selecting = true;
-                // Attract mode again until a hero is picked.
-                g.w.set(g.player, .bot, .{ .lane = 1 });
             }
             if (input.scroll != 0) cam.zoom = std.math.clamp(cam.zoom - input.scroll * 1.2, 14, 34);
             if (cam.locked or input.down(c.GLFW_KEY_SPACE)) {
@@ -517,6 +587,11 @@ pub const App = struct {
                 .none => {},
                 .close => a.lobby_open = false,
                 .enter_match => a.enterMatch(),
+                .copy => a.copy(a.lobby.code.str()),
+                .paste => if (c.glfwGetClipboardString(a.window)) |p| {
+                    _ = a.lobby.pasteCode(a.online.?, std.mem.span(p));
+                },
+                .website => online_mod.openSite(a.io, a.online.?.base),
             }
             if (input.hit(c.GLFW_KEY_ESCAPE)) a.lobby_open = false;
             a.textInput(a.lobby_open and a.lobby.focus != null);
@@ -532,31 +607,40 @@ pub const App = struct {
                 g = a.g;
                 a.training = null;
                 a.enter();
-            } else if (a.stage == null and (hud_mod.sideButton(ui, a.side) or input.hit(c.GLFW_KEY_TAB))) {
+            } else if (a.stage == null and (menu.sideButton(ui, a.side) or input.hit(c.GLFW_KEY_TAB))) {
                 a.side ^= 1;
-            } else if (a.net != null) {} else if (a.stage == null and a.online != null and (hud_mod.lobbyButton(ui) or input.hit(c.GLFW_KEY_O))) {
-                a.lobby_open = true;
-            } else if (a.stage == null and a.lanMenu(ui)) {} else if (a.stage == null and (hud_mod.joinButton(ui, a.notice) or input.hit(c.GLFW_KEY_J))) {
-                const clip = c.glfwGetClipboardString(a.window);
-                a.join(if (clip) |p| std.mem.span(p) else "");
-            } else if (a.stage == null and (hud_mod.trainButton(ui) or input.hit(c.GLFW_KEY_T))) {
-                try a.startTraining(@enumFromInt(a.hovered orelse 0));
-                g = a.g;
+            } else if (a.net == null and a.stage == null) {
+                var want = menu.front(ui, a.online != null, if (a.online != null and a.lobby.v.state == .live) a.lobby.v.rooms_n else null, a.notice);
+                for ([_]c_int{ c.GLFW_KEY_O, c.GLFW_KEY_T, c.GLFW_KEY_L, c.GLFW_KEY_J }, [_]menu.Front{ .lobby, .train, .host, .join }) |k, w| if (input.hit(k)) {
+                    want = w;
+                };
+                if (want) |w| switch (w) {
+                    .lobby => a.lobby_open = a.online != null,
+                    .host => a.hostLan(),
+                    .join => a.join(if (c.glfwGetClipboardString(a.window)) |p| std.mem.span(p) else ""),
+                    .train => {
+                        try a.startTraining(@enumFromInt(a.hovered orelse 0));
+                        g = a.g;
+                    },
+                } else _ = a.lanMenu(ui);
             }
         }
         if (a.net) |n| if (n.client.state == .wrong_version) if (a.updater) |u| u.recheck();
+        if (a.sculpting) |f| menu.forgeGate(ui, f.progress(), f.state.load(.acquire) == .failed);
         if (a.updater) |u| {
             u.hold.store(a.net != null and a.net.?.client.state != .wrong_version, .release);
-            if (!a.hide_ui) hud_mod.updateGate(ui, u);
+            if (!a.hide_ui) menu.updateGate(ui, u);
         }
         a.snd.interface(ui.pressed, if (ui.hot) |h| .{ h.x, h.y } else null, hud.shop_open);
         if (a.net) |n| if (!a.hide_ui) {
             var line: [64]u8 = undefined;
-            if (hud_mod.netBar(ui, n.status(&line), n.client.rtt)) {
-                try a.leaveNet();
-                g = a.g;
-            }
+            if (a.hosted == null or a.hosted.?.gate.started.load(.acquire)) if (a.g.winner == null) if (n.status(&line)) |x| menu.status(ui, x);
+            if (a.selecting) {
+                if (menu.button(ui, .{ .x = ui.w / 2 - 60, .y = 140, .w = 120, .h = 34 }, "取消", true)) try a.leaveNet();
+            } else menu.latency(ui, n.client.rtt);
         };
+        if (!a.selecting and !a.hide_ui and a.stage == null) try a.matchPanels(ui, dt);
+        g = a.g;
         const um = 1.0 / game.map.unit_per_m;
         const ts = view.turnSign();
         const focus = if (a.selecting) Vec2.init(view.Camera.stage.x, -view.Camera.stage.z) else Vec2.init(cam.at.x * um, cam.at.y * um + cam.zoom * 0.12 * ts);

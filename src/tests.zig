@@ -440,6 +440,61 @@ test "scale: a calm, wounded bot recalls" {
     try expect(g.w.get(e, .hero).?.recall > 0);
 }
 
+test "surrender: everyone with a hand on the mouse must agree; bots and empty seats have no say" {
+    var ro: game.Roster = @splat(@splat(.{ .control = .bot, .hero = .warden }));
+    ro[0][0].control = .human;
+    ro[0][1].control = .human;
+    ro[1][0].control = .human;
+    ro[1][4].control = .none;
+    const g = try Game.create(std.testing.allocator, .{ .seed = 3, .roster = ro });
+    defer g.destroy();
+    // Nobody can speak for a bot, and refusing opens nothing.
+    g.command(g.seatHero(2), .{ .surrender = true });
+    g.command(g.seatHero(0), .{ .surrender = false });
+    g.tick();
+    try expect(g.surrender[0].left == 0);
+    g.command(g.seatHero(0), .{ .surrender = true });
+    g.tick();
+    try expect(g.surrender[0].left > 0 and g.winner == null and @popCount(g.surrender[0].voters) == 2);
+    g.command(g.seatHero(1), .{ .surrender = false });
+    g.tick();
+    try expect(g.surrender[0].left == 0 and g.surrender[0].cool > 0);
+    g.command(g.seatHero(0), .{ .surrender = true });
+    g.tick();
+    try expect(g.surrender[0].left == 0); // too soon
+    // Alone on a team: at once.
+    g.command(g.seatHero(5), .{ .surrender = true });
+    g.tick();
+    try expect(g.winner.? == 0);
+}
+
+test "surrender: seven in ten after ten minutes, and an unanswered vote runs out" {
+    const g = try Game.create(std.testing.allocator, .{ .seed = 3, .roster = @splat(@splat(.{ .control = .human, .hero = .warden })) });
+    defer g.destroy();
+    for (0..4) |i| g.command(g.seatHero(@intCast(i)), .{ .surrender = true });
+    g.tick();
+    try expect(g.winner == null);
+    g.surrender[0].left = 0.02;
+    g.tick();
+    try expect(g.surrender[0].left == 0 and g.surrender[0].cool > 0);
+    g.time = game.surrender.majority_after;
+    g.surrender = @splat(.{});
+    for (0..4) |i| g.command(g.seatHero(@intCast(i)), .{ .surrender = true });
+    g.tick();
+    try expect(g.winner.? == 1);
+}
+
+test "an empty seat stays empty: no body, no respawn, no target" {
+    var ro: game.Roster = @splat(@splat(.{ .control = .bot, .hero = .warden }));
+    ro[1][2].control = .none;
+    const g = try Game.create(std.testing.allocator, .{ .seed = 3, .roster = ro });
+    defer g.destroy();
+    run(g, 60);
+    const e = g.heroes[1][2];
+    try expect(!g.w.get(e, .unit).?.alive and !g.seen(e, 0) and !g.seen(e, 1) and g.w.get(e, .hero).?.deaths == 0);
+    try expect(g.w.get(g.heroes[1][1], .unit).?.alive);
+}
+
 test "ten players clicking across the map every tick cannot stall the simulation, and still arrive" {
     const g = try Game.create(std.testing.allocator, .{ .seed = 2, .roster = @splat(@splat(.{ .control = .human, .hero = .warden })) });
     defer g.destroy();

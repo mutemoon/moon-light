@@ -7,6 +7,7 @@ pub const map = @import("map.zig");
 pub const comp = @import("components.zig");
 const combat = @import("combat.zig");
 const ai = @import("ai.zig");
+pub const surrender = @import("surrender.zig");
 const movement = @import("movement.zig");
 pub const kits = @import("kits.zig");
 const style = @import("../style.zig");
@@ -65,6 +66,9 @@ pub const Game = struct {
     /// barracks broken per [team][lane]
     lane_open: [2][map.lane_count]bool = @splat(@splat(false)),
     winner: ?u8 = null,
+    surrender: [2]surrender.Vote = @splat(.{}),
+    /// Seats nobody plays.
+    absent: [2][team_size]bool = @splat(@splat(false)),
     /// training / review ground: no waves or bots, shop open everywhere
     sandbox: bool = false,
     /// Set on a mirrored match: orders go to the server instead of into this state.
@@ -124,6 +128,12 @@ pub const Game = struct {
                 g.heroes[t][i] = e;
                 if (t == opt.side and i == 0) g.player = e;
                 const human = if (seat) |s| s.control == .human else t == opt.side and i == 0 and !opt.autoplay;
+                if (seat) |s| if (s.control == .none) {
+                    g.absent[t][i] = true;
+                    w.get(e, .unit).?.alive = false;
+                    w.get(e, .health).?.hp = 0;
+                    continue;
+                };
                 if (!opt.sandbox and !human) w.set(e, .bot, .{ .lane = lane });
             }
         }
@@ -228,9 +238,16 @@ pub const Game = struct {
         return true;
     }
 
+    /// A hero nobody plays.
+    pub fn hollow(g: *const Game, e: Entity) bool {
+        const h = g.w.get(e, .hero) orelse return false;
+        return g.absent[g.w.get(e, .unit).?.team][h.slot];
+    }
+
     /// Whether `team` can see a unit: high ground shelters its owners; brush hides it unless an enemy shares the patch or it just acted.
     pub fn seen(g: *Game, e: Entity, team: u8) bool {
         const u = g.w.get(e, .unit) orelse return false;
+        if (!u.alive and u.kind == .hero and g.hollow(e)) return false;
         if (u.team == team or u.reveal > 0) return true;
         if (u.sheltered) return false;
         if (u.brush == 0) return true;
@@ -296,6 +313,7 @@ pub const Game = struct {
             .buy => |id| return shop.buy(g, e, id),
             .sell => |i| return shop.sell(g, e, i),
             .level => |s| return abilities.levelUp(h, s),
+            .surrender => |agree| return surrender.command(g, e, agree),
             else => {},
         }
         if (!u.alive) return;
@@ -341,7 +359,7 @@ pub const Game = struct {
                 movement.stop(g.w.get(e, .mover).?);
             },
             .use_item => |i| shop.use(g, e, i),
-            .buy, .sell, .level => unreachable,
+            .buy, .sell, .level, .surrender => unreachable,
         }
     }
 
@@ -379,6 +397,7 @@ pub const Game = struct {
         combat.damageSystem(g);
         kits.tick(g);
         g.heroSystem();
+        surrender.tick(g);
         g.w.flush();
     }
 
@@ -418,6 +437,7 @@ pub const Game = struct {
             h.cast_lock = @max(0, h.cast_lock - dt);
             if (g.time > first_wave) g.giveGold(r.e, 1.9 * dt, false);
             if (!u.alive) {
+                if (g.absent[u.team][h.slot]) continue;
                 h.respawn -= dt;
                 if (h.respawn <= 0) {
                     u.alive = true;

@@ -23,8 +23,8 @@ pub const DownHead = struct { tick: u32, base: u32, cmd_ack: u16, stamp: u16, se
 pub const Id = [16]u8;
 pub const no_id: Id = @splat(0);
 /// Who may sit down. Sealed by the control plane under the key it shares with the servers, or by the client itself
-/// under a key made from a room code. `seat` = rep.seats lets the server choose.
-pub const Grant = struct { match: Id, ident: Id, seat: rep.Seat, humans: u4, expires_ms: u64, key: Key };
+/// under a key made from a room code. `seat` = rep.seats lets the server choose. `empty`: seats that stay without a hero; bots take the rest.
+pub const Grant = struct { match: Id, ident: Id, seat: rep.Seat, humans: u4, expires_ms: u64, key: Key, empty: u10 };
 pub const Accept = struct { conn: u32, seat: rep.Seat, srand: Rand };
 
 pub fn roomKey(code: []const u8) Key {

@@ -7,6 +7,7 @@ const sk = @import("../skeleton.zig");
 const style = @import("../style.zig");
 const assets = @import("../assets.zig");
 const Vec2 = @import("../math.zig").Vec2;
+const Meter = @import("meter.zig").Meter;
 const V = s.V;
 const v = s.v;
 
@@ -213,43 +214,47 @@ fn vertex(p: V) sk.Vertex {
 }
 
 const total = assets.chunks * assets.chunks;
-var next: std.atomic.Value(usize) = .init(0);
-fn worker(gpa: std.mem.Allocator, outs: []Out) void {
-    while (true) {
+fn worker(gpa: std.mem.Allocator, outs: []Out, next: *std.atomic.Value(usize), meter: *Meter) void {
+    while (!meter.stop.load(.acquire)) {
         const i = next.fetchAdd(1, .monotonic);
         if (i >= total) return;
         chunk(gpa, &outs[i], i % assets.chunks, i / assets.chunks) catch @panic("terrain failed");
+        _ = meter.done.fetchAdd(1, .monotonic);
     }
 }
 
 pub fn main(init: std.process.Init) !void {
-    const gpa = init.gpa;
     var it = init.minimal.args.iterate();
     _ = it.next();
     const path = it.next() orelse return error.MissingOutput;
+    var meter: Meter = .{};
+    try std.Io.Dir.cwd().writeFile(init.io, .{ .sub_path = path, .data = try make(init.gpa, &meter) });
+}
+
+/// One mesh per wall chunk as one blob. A stopped meter gives error.Stopped.
+pub fn make(gpa: std.mem.Allocator, meter: *Meter) ![]u8 {
     T.ensure();
     var outs: [total]Out = @splat(.{});
-    var threads: [8]std.Thread = undefined;
-    for (&threads) |*t| t.* = try std.Thread.spawn(.{}, worker, .{ gpa, &outs });
-    for (threads) |t| t.join();
+    defer for (&outs) |*o| {
+        o.verts.deinit(gpa);
+        o.idx.deinit(gpa);
+    };
+    _ = meter.total.fetchAdd(total, .monotonic);
+    var next: std.atomic.Value(usize) = .init(0);
+    try meter.crew(worker, .{ gpa, &outs, &next, meter });
+    if (meter.stop.load(.acquire)) return error.Stopped;
     var heads: [total]sk.Header = undefined;
     var verts: std.ArrayList(sk.Vertex) = .empty;
+    defer verts.deinit(gpa);
     var idx: std.ArrayList(u32) = .empty;
+    defer idx.deinit(gpa);
     for (&outs, &heads) |*o, *h| {
         const base: u32 = @intCast(verts.items.len);
         h.* = .{ .first_index = @intCast(idx.items.len), .index_count = @intCast(o.idx.items.len), .first_vertex = base, .vertex_count = @intCast(o.verts.items.len) };
         try verts.appendSlice(gpa, o.verts.items);
         for (o.idx.items) |i| try idx.append(gpa, i + base);
     }
-    std.debug.print("terrain: {d}k vertices\n", .{verts.items.len / 1000});
-    const file = try std.Io.Dir.cwd().createFile(init.io, path, .{});
-    defer file.close(init.io);
-    var buf: [65536]u8 = undefined;
-    var w = file.writer(init.io, &buf);
-    try w.interface.writeAll(std.mem.sliceAsBytes(heads[0..]));
-    try w.interface.writeAll(std.mem.sliceAsBytes(verts.items));
-    try w.interface.writeAll(std.mem.sliceAsBytes(idx.items));
-    try w.interface.flush();
+    return std.mem.concat(gpa, u8, &.{ std.mem.sliceAsBytes(heads[0..]), std.mem.sliceAsBytes(verts.items), std.mem.sliceAsBytes(idx.items) });
 }
 
 /// Height of the wall surface at a point (its floor when open). Vegetation stands on this.

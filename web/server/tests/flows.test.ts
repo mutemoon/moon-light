@@ -30,7 +30,7 @@ test("auth: verification gates play, answers never reveal an address, reset ends
   await assert.rejects(call(server.base, "login", { email: "nobody@example.com", password: PASSWORD, platform: "client" }), refused("unauthorized"));
   const session = await call(server.base, "login", { email, password: PASSWORD, platform: "client" });
   const token = session.token ?? "";
-  await assert.rejects(call(server.base, "createRoom", { name: "r", password: null }, token), refused("forbidden"));
+  await assert.rejects(call(server.base, "createRoom", { name: "r", password: null, hidden: true }, token), refused("forbidden"));
   const link = await server.mailTo(email, "verify");
   await call(server.base, "verifyEmail", { token: link });
   await assert.rejects(call(server.base, "verifyEmail", { token: link }), refused("not_found"));
@@ -55,8 +55,8 @@ test("website session: HttpOnly cookie, foreign origins refused", async () => {
   const sent = cookie.split(";")[0] ?? "";
   assert.equal((await fetch(`${server.base}/v1/me`, { headers: { cookie: sent } })).status, 200);
   const evil = { "content-type": "application/json", origin: "http://evil.example", cookie: sent };
-  assert.equal((await fetch(`${server.base}/v1/rooms`, { method: "POST", headers: evil, body: JSON.stringify({ name: "x", password: null }) })).status, 403);
-  assert.equal((await fetch(`${server.base}/v1/rooms`, { method: "POST", headers: { ...headers, cookie: sent }, body: JSON.stringify({ name: "x", password: null, extra: 1 }) })).status, 400);
+  assert.equal((await fetch(`${server.base}/v1/rooms`, { method: "POST", headers: evil, body: JSON.stringify({ name: "x", password: null, hidden: true }) })).status, 403);
+  assert.equal((await fetch(`${server.base}/v1/rooms`, { method: "POST", headers: { ...headers, cookie: sent }, body: JSON.stringify({ name: "x", password: null, hidden: true, extra: 1 }) })).status, 400);
 });
 
 test("rate limit: guessing one address stops after a few tries", async () => {
@@ -87,7 +87,7 @@ test("friends: request, accept, presence, remove, block", async () => {
 async function roomOfTwo(prefix: string): Promise<[Player, Player]> {
   const [a, b] = [await server.player(`${prefix}a`), await server.player(`${prefix}b`)];
   await Promise.all([a.connect(), b.connect()]);
-  const room = await a.call("createRoom", { name: "窑口", password: "pw" });
+  const room = await a.call("createRoom", { name: "窑口", password: "pw", hidden: true });
   await b.call("joinRoom", { code: room.code, password: "pw" });
   return [a, b];
 }
@@ -95,13 +95,13 @@ async function roomOfTwo(prefix: string): Promise<[Player, Player]> {
 test("rooms: password, seats, host rights, kicking, host hand-over", async () => {
   const [a, b, c] = [await server.player("Ra"), await server.player("Rb"), await server.player("Rc")];
   await Promise.all([a.connect(), b.connect(), c.connect()]);
-  const room = await a.call("createRoom", { name: "窑口", password: "pw" });
+  const room = await a.call("createRoom", { name: "窑口", password: "pw", hidden: true });
   await assert.rejects(b.call("joinRoom", { code: room.code, password: "no" }), refused("forbidden"));
   await assert.rejects(b.call("joinRoom", { code: "ZZZZZZ", password: null }), refused("not_found"));
   const joined = await b.call("joinRoom", { code: room.code, password: "pw" });
   assert.equal(joined.seats.filter((s) => s.profile !== null).length, 2);
   assert.notEqual(joined.seats.find((s) => s.profile?.id === a.account.id)?.team, joined.seats.find((s) => s.profile?.id === b.account.id)?.team);
-  await assert.rejects(b.call("createRoom", { name: "two", password: null }), refused("conflict"));
+  await assert.rejects(b.call("createRoom", { name: "two", password: null, hidden: true }), refused("conflict"));
   await assert.rejects(b.call("enqueue", {}), refused("conflict"));
   await assert.rejects(b.call("arrangeSeat", { team: 0, slot: 4, kind: "bot" }), refused("forbidden"));
   await a.call("arrangeSeat", { team: 0, slot: 4, kind: "closed" });
@@ -116,6 +116,23 @@ test("rooms: password, seats, host rights, kicking, host hand-over", async () =>
   assert.equal((await c.next("room", (r) => r.host === c.account.id)).host, c.account.id);
   await c.call("leaveRoom", {});
   await assert.rejects(a.call("joinRoom", { code: room.code, password: "pw" }), refused("not_found"));
+});
+
+test("room list: public rooms show up and go away, private ones never; bots are placed by the host", async () => {
+  const [a, b, c] = [await server.player("La"), await server.player("Lb"), await server.player("Lc")];
+  await Promise.all([a.connect(), b.connect(), c.connect()]);
+  const open = await a.call("createRoom", { name: "来人", password: null, hidden: false });
+  const secret = await b.call("createRoom", { name: "私窑", password: null, hidden: true });
+  const listed = (await c.call("rooms", {})).rooms;
+  assert.ok(!listed.some((r) => r.code === secret.code));
+  assert.deepEqual(listed.find((r) => r.code === open.code), { code: open.code, name: "来人", host: "La", locked: false, players: 1, bots: 0, seats: 10 });
+  assert.ok((await c.call("joinRoom", { code: secret.code, password: null })).hidden);
+  const full = await a.call("arrangeSeat", { team: 1, slot: 0, kind: "bot" });
+  assert.equal(full.seats.filter((s) => s.kind === "bot").length, 1);
+  await a.call("arrangeSeat", { team: 1, slot: 1, kind: "closed" });
+  assert.deepEqual((await c.call("rooms", {})).rooms.filter((r) => r.code === open.code).map((r) => [r.bots, r.seats]), [[1, 9]]);
+  await a.call("leaveRoom", {});
+  assert.ok(!(await c.call("rooms", {})).rooms.some((r) => r.code === open.code));
 });
 
 test("room start: no server is an error, then everyone gets a ticket; results are recorded once", async () => {
@@ -179,4 +196,19 @@ test("an abandoned match moves nothing and frees its players", async () => {
   await b.next("match_over");
   await b.call("enqueue", {});
   await b.call("dequeue", {});
+});
+
+test("leaving a match for good frees the player", async () => {
+  const a = await server.player("Gone");
+  await a.connect();
+  await assert.rejects(a.call("leaveMatch", {}), refused("not_found"));
+  await a.call("createRoom", { name: "走", password: null, hidden: true });
+  await server.heartbeat();
+  await a.call("startRoom", {});
+  const ready = await a.next("match_ready");
+  await assert.rejects(a.call("enqueue", {}), refused("conflict"));
+  await a.call("leaveMatch", {});
+  assert.equal(await a.next("match_left"), ready.match);
+  await a.call("enqueue", {});
+  await a.call("dequeue", {});
 });

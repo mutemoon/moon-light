@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import type { ApiError } from "@moon/proto/gen";
 import { forgotPassword, login, register, resendVerify, resetPassword, sweepExpired, verifyEmail } from "./auth/service.ts";
 import { authenticate, closeSession } from "./auth/session.ts";
-import { type Env, fleetOf, hubOf, queueOf, roomOf } from "./env.ts";
+import { type Env, fleetOf, hubOf, queueOf, roomOf, roomsOf } from "./env.ts";
 import { acceptFriend, blockFriend, listFriends, removeFriend, requestFriend } from "./friends/service.ts";
 import { history, settle } from "./match/settle.ts";
 import { leaderboard, profileOf, standingsOf } from "./profile/service.ts";
@@ -96,14 +96,18 @@ bind(app, "friendBlock", async ({ env, account }, { id }) => {
   return {};
 });
 
-bind(app, "createRoom", async ({ env, account }, { name, password }) => {
+bind(app, "createRoom", async ({ env, account }, { name, password, hidden }) => {
   await enforce(env, `room:${account.id}`, PER_ACCOUNT);
   const host = await profileOf(env, account.id);
   for (;;) {
     const code = newRoomCode();
-    const room = await roomOf(env, code).create(code, name, password, host);
+    const room = await roomOf(env, code).create(code, name, password, hidden, host);
     if (room !== null) return room;
   }
+});
+bind(app, "rooms", async ({ env, account }) => {
+  await enforce(env, `rooms:${account.id}`, PER_ACCOUNT);
+  return { rooms: await roomsOf(env).list() };
 });
 bind(app, "joinRoom", async ({ env, account }, { code, password }) => {
   await enforce(env, `room:${account.id}`, PER_ACCOUNT);
@@ -128,6 +132,10 @@ bind(app, "dequeue", async ({ env, account }) => {
   await queueOf(env).leave(account.id);
   return {};
 });
+bind(app, "leaveMatch", async ({ env, account }) => {
+  await hubOf(env, account.id).leaveMatch();
+  return {};
+});
 bind(app, "matches", async ({ env, account }) => ({ matches: await history(env, account.id) }));
 bind(app, "leaderboard", async ({ env, ip }) => {
   await enforce(env, `board:${ip}`, PER_ACCOUNT);
@@ -146,6 +154,7 @@ bind(app, "report", async ({ env }, report) => {
 export { Fleet } from "./fleet/object.ts";
 export { Hub } from "./hub/object.ts";
 export { QueueObject } from "./queue/object.ts";
+export { RoomDirectory } from "./room/directory.ts";
 export { RoomObject } from "./room/object.ts";
 export { Limiter } from "./shared/limiter.ts";
 

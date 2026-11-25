@@ -22,6 +22,7 @@ pub const Options = struct {
     stop: ?*const std.atomic.Value(bool) = null,
     /// Answer probes on the local network with the first room's code.
     lan: bool = false,
+    gate: ?*host_mod.Gate = null,
     /// Open a room for every match a valid ticket names.
     fleet: ?struct { key: wire.Key, box: *fleet.Mailbox, max_rooms: u32, abandon: f32 = 60 } = null,
     /// One JSON line of numbers every ten seconds.
@@ -64,7 +65,7 @@ pub fn work(gpa: std.mem.Allocator, io: std.Io, o: Options) !void {
     const rng = csprng.random();
     var rooms: std.ArrayList(*Host) = .empty;
     defer rooms.deinit(gpa);
-    for (o.codes) |code| try rooms.append(gpa, try Host.init(gpa, .{ .key = wire.roomKey(code), .wait_for = o.wait, .rematch = o.rematch }, rng.int(u64) >> 1, rng));
+    for (o.codes) |code| try rooms.append(gpa, try Host.init(gpa, .{ .key = wire.roomKey(code), .wait_for = o.wait, .rematch = o.rematch, .gate = o.gate }, rng.int(u64) >> 1, rng));
     defer for (rooms.items) |h| h.deinit();
     if (rooms.items.len == 0 and o.fleet == null) return;
     // Matches already played: their tickets stay valid for a while, and must not open them again.
@@ -99,7 +100,7 @@ pub fn work(gpa: std.mem.Allocator, io: std.Io, o: Options) !void {
                     } else for (played) |id| {
                         if (std.mem.eql(u8, &id, &g.match)) break true;
                     } else false;
-                    if (!known) try rooms.append(gpa, try Host.init(gpa, .{ .key = f.key, .match = g.match, .wait_for = @max(1, g.humans), .patience = 45, .rematch = 0, .abandon = f.abandon }, rng.int(u64) >> 1, rng));
+                    if (!known) try rooms.append(gpa, try Host.init(gpa, .{ .key = f.key, .match = g.match, .empty = g.empty, .wait_for = @max(1, g.humans), .patience = 45, .rematch = 0, .abandon = f.abandon }, rng.int(u64) >> 1, rng));
                 };
                 route(rooms.items, m.from, m.data, secs, ms, out);
             };

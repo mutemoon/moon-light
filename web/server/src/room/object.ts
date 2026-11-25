@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
-import type { ArrangeSeat, HeroKind, Profile, Room, RoomSeat, TakeSeat } from "@moon/proto/gen";
-import { type Env, hubOf } from "../env.ts";
+import type { ArrangeSeat, HeroKind, Profile, Room, RoomSeat, RoomSummary, TakeSeat } from "@moon/proto/gen";
+import { type Env, hubOf, roomsOf } from "../env.ts";
 import { launch } from "../match/launch.ts";
 import { DomainError } from "../shared/errors.ts";
 import { sha256 } from "../shared/ids.ts";
@@ -19,13 +19,22 @@ const openSeats = (): RoomSeat[] =>
   [0, 1].flatMap((team) => Array.from({ length: TEAM_SIZE }, (_, slot) => ({ team, slot, kind: "open" as const, profile: null, hero: DEFAULT_HERO, ready: false })));
 
 const cleared = (seat: RoomSeat, kind: RoomSeat["kind"]): RoomSeat => ({ ...seat, kind, profile: null, hero: DEFAULT_HERO, ready: false });
+const summaryOf = (room: Room): RoomSummary => ({
+  code: room.code,
+  name: room.name,
+  host: room.seats.find((s) => s.profile?.id === room.host)?.profile?.name ?? room.name,
+  locked: room.locked,
+  players: members(room).length,
+  bots: room.seats.filter((s) => s.kind === "bot").length,
+  seats: room.seats.filter((s) => s.kind !== "closed").length,
+});
 const members = (room: Room) => room.seats.flatMap((s) => (s.profile === null ? [] : [s.profile.id]));
 
 export class RoomObject extends DurableObject<Env> {
-  async create(code: string, name: string, password: string | null, host: Profile): Promise<Room | null> {
+  async create(code: string, name: string, password: string | null, hidden: boolean, host: Profile): Promise<Room | null> {
     if ((await this.ctx.storage.get(STATE)) !== undefined) return null;
     await hubOf(this.env, host.id).claim(host.id, { kind: "room", code });
-    const room: Room = { code, name, host: host.id, locked: password !== null, seats: openSeats() };
+    const room: Room = { code, name, host: host.id, locked: password !== null, hidden, seats: openSeats() };
     this.sit(room, host);
     return this.save({ room, password: password === null ? null : await sha256(password) });
   }
@@ -73,7 +82,7 @@ export class RoomObject extends DurableObject<Env> {
     Object.assign(seat, cleared(seat, "open"));
     await this.dismiss(state.room.code, account);
     const [next] = members(state.room);
-    if (next === undefined) return this.ctx.storage.deleteAll();
+    if (next === undefined) return this.close(state.room.code);
     if (state.room.host === account) state.room.host = next;
     await this.save(state);
   }
@@ -87,15 +96,21 @@ export class RoomObject extends DurableObject<Env> {
       this.env,
       "custom",
       people.flatMap((s) => (s.profile === null ? [] : [{ account: s.profile.id, seat: s.team * TEAM_SIZE + s.slot, hero: s.hero }])),
+      state.room.seats.flatMap((s) => (s.kind === "open" || s.kind === "closed" ? [s.team * TEAM_SIZE + s.slot] : [])),
     );
-    await this.ctx.storage.deleteAll();
+    await this.close(state.room.code);
   }
 
   async alarm(): Promise<void> {
     const state = await this.ctx.storage.get<State>(STATE);
     if (state === undefined) return;
     await Promise.all(members(state.room).map((id) => this.dismiss(state.room.code, id)));
+    await this.close(state.room.code);
+  }
+
+  private async close(code: string): Promise<void> {
     await this.ctx.storage.deleteAll();
+    await roomsOf(this.env).remove(code);
   }
 
   private async state(): Promise<State> {
@@ -127,6 +142,7 @@ export class RoomObject extends DurableObject<Env> {
   private async save(state: State): Promise<Room> {
     await this.ctx.storage.put(STATE, state);
     await this.ctx.storage.setAlarm(Date.now() + IDLE_MS);
+    if (!state.room.hidden) await roomsOf(this.env).put(summaryOf(state.room));
     await Promise.all(members(state.room).map((id) => hubOf(this.env, id).push({ type: "room", data: state.room })));
     return state.room;
   }

@@ -49,7 +49,7 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, o: Options) !Report {
         c.* = .{
             .sock = try Udp.bind(io, any),
             .to = .{ .ip4 = .loopback(o.port + @as(u16, @intCast(room % o.workers))) },
-            .ticket = wire.sealGrant(wire.roomKey(try std.fmt.bufPrint(&name, "LOAD-{d}", .{room})), .{ .match = wire.no_id, .ident = ident, .seat = rep.seats, .humans = 0, .expires_ms = std.math.maxInt(u64), .key = key }, nonce),
+            .ticket = wire.sealGrant(wire.roomKey(try std.fmt.bufPrint(&name, "LOAD-{d}", .{room})), .{ .match = wire.no_id, .ident = ident, .seat = rep.seats, .humans = 0, .expires_ms = std.math.maxInt(u64), .key = key, .empty = 0 }, nonce),
             .crand = undefined,
         };
         rng.bytes(&c.crand);

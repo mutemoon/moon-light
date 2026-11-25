@@ -7,6 +7,7 @@ export interface Grant {
   humans: number;
   expires_ms: number;
   key: Uint8Array;
+  empty: number;
 }
 
 const LABEL = new TextEncoder().encode("moon-grant-1");
