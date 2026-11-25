@@ -21,7 +21,8 @@ pub const State = struct {
     run: f32 = 0, // 0 idle .. 1 full stride
     face: f32 = 0,
     turn: f32 = 0, // smoothed yaw rate, for banking
-    flash: f32 = 0,
+    hit: Hit = .{},
+    stop: f32 = 0, // hit-stop left, presentation only
     crack: f32 = 0,
     age: f32 = 0,
     still: f32 = 0, // seconds without moving or acting
@@ -69,6 +70,36 @@ pub const State = struct {
     }
 };
 
+/// The last blow taken: what it looks like on the body and how far it knocks the torso.
+pub const Hit = struct {
+    t: f32 = 9, // since the blow
+    last: f32 = 9, // since a blow last drew its shape
+    power: f32 = 0,
+    dir: f32 = 0, // world angle the body is pushed toward
+    dtype: data.DamageType = .physical,
+
+    /// A weaker blow never cuts short a stronger one still showing.
+    pub fn take(h: *Hit, power: f32, dir: f32, dtype: data.DamageType) void {
+        if (h.t < 0.14 and h.power * h.glow() > power) return;
+        h.* = .{ .t = 0, .last = h.last, .power = power, .dir = dir, .dtype = dtype };
+    }
+    fn glow(h: *const Hit) f32 {
+        const x = std.math.clamp(1 - (h.t - 0.05) / 0.28, 0, 1);
+        return x * x;
+    }
+    /// Shader input: direction toward the blow in world x, z; strength; type.
+    fn mark(h: *const Hit) [4]f32 {
+        return .{ -@cos(h.dir), @sin(h.dir), h.glow() * @min(1, 0.45 + h.power), @floatFromInt(@backingInt(h.dtype)) };
+    }
+    /// Out in 0.04 s, back through zero once, settled by 0.35 s.
+    fn knock(h: *const Hit) f32 {
+        if (h.t > 0.5) return 0;
+        const out = ease(h.t / 0.04);
+        const t = @max(0, h.t - 0.04);
+        return h.power * out * @exp(-t * 11) * @cos(t * 15);
+    }
+};
+
 pub const Pose = struct {
     phase: f32 = 0,
     run: f32 = 0,
@@ -79,7 +110,9 @@ pub const Pose = struct {
     recall: bool = false,
     dash: bool = false,
     time: f32 = 0,
-    flash: f32 = 0,
+    flash: f32 = 0, // outline checks only
+    hit: [4]f32 = .{ 0, 0, 0, 0 },
+    lean: [2]f32 = .{ 0, 0 }, // knock from a blow: forward, left
     frozen: bool = false,
     dead: f32 = 0, // 0 alive .. 1 on the ground, >1 sinking
     spawn: f32 = 1,
@@ -130,7 +163,12 @@ pub const Anim = struct {
         if (g.w.get(e, .mover)) |m| p.dash = m.dash_t > 0 and m.dash_slot < 4;
         s.run += (std.math.clamp(speed / 4.5, 0, 1.15) - s.run) * (1 - @exp(-dt * 12));
         s.phase += dt * speed * (if (g.w.has(e, .hero)) @as(f32, 2.75) else 1.9);
-        s.flash = @max(0, s.flash - dt * 7);
+        s.stop = @max(0, s.stop - dt);
+        s.hit.last += dt;
+        if (s.stop <= 0 or s.hit.t < 0.04) s.hit.t += dt; // the recoil hangs at its peak while the blow lands
+        const kn = s.hit.knock();
+        p.lean = .{ @cos(s.hit.dir - s.face) * kn, @sin(s.hit.dir - s.face) * kn };
+        p.hit = s.hit.mark();
         if (g.w.get(e, .attack)) |at| {
             if (at.windup > 0) {
                 const total = g.w.get(e, .stats).?.attackPeriod() * 0.22;
@@ -154,7 +192,6 @@ pub const Anim = struct {
         p.phase = s.phase;
         p.run = s.run;
         p.turn = s.turn;
-        p.flash = s.flash;
         p.spawn = ease(s.age * 2.5);
         return .{ p, s.face };
     }
@@ -168,7 +205,7 @@ fn root(p: Vec2, face: f32, lift: f32, k: f32, ps: Pose) Mat4 {
     const fall = ease(ps.dead);
     const sink: f32 = if (ps.dead > 2) (ps.dead - 2) * 0.5 else 0;
     var m = Mat4.translate(p.x, view.gy(p) + lift - sink + fall * 0.22, -p.y).mul(Mat4.rotY(face)).mul(Mat4.rotX(ps.turn));
-    m = m.mul(Mat4.rotZ(fall * 1.48));
+    m = m.mul(Mat4.rotX(-ps.lean[1])).mul(Mat4.rotZ(fall * 1.48 - ps.lean[0]));
     const s = k * (0.2 + 0.8 * ps.spawn);
     return m.mul(Mat4.scale(s, s, s));
 }
@@ -278,14 +315,17 @@ fn blend(base: rig.Pose, c: *const rig.Clip, t: f32, p: Pose) rig.Pose {
 }
 
 /// Live hero: advances its clip, solves the rig, records attachment points.
-pub fn hero(b: view.Builder, kind: data.HeroKind, team: u8, pos: Vec2, face: f32, p: Pose, st: *State, dt: f32) void {
+pub fn hero(b: view.Builder, kind: data.HeroKind, team: u8, pos: Vec2, face: f32, pose: Pose, st: *State, dt: f32) void {
+    // Heroes keep their feet: the knock bends the torso, not the root.
+    var p = pose;
+    p.lean = .{ 0, 0 };
     const base = locomotion(p);
     var q = base;
     const m0 = root(pos, face, 0, hero_scale, p);
     if (st.clip) |c| {
         const swinging = c == &clips.attack_a or c == &clips.attack_b;
         const t0 = st.seen_t;
-        if (!swinging or st.clip_t > c.hit + 0.001) st.clip_t += dt;
+        if (!swinging or st.clip_t > c.hit + 0.001) st.clip_t += if (st.stop > 0 and st.clip_t >= c.hit) dt * 0.06 else dt;
         st.seen_t = st.clip_t;
         if (st.clip_t >= c.length()) {
             st.clip = null;
@@ -300,6 +340,16 @@ pub fn hero(b: view.Builder, kind: data.HeroKind, team: u8, pos: Vec2, face: f32
             q = blend(base, c, st.clip_t, p);
         }
     }
+    const give: f32 = if (p.dash) 0 else if (st.clip != null) 0.4 else 1;
+    const fwd = pose.lean[0] * give;
+    const left = pose.lean[1] * give;
+    q.hip[0] += fwd * 0.10;
+    q.hip[2] -= left * 0.10;
+    inline for (.{ "spine", "chest", "head" }, .{ 0.45, 0.65, -0.5 }) |n, k| { // the head whips the other way
+        @field(q, n)[0] -= fwd * k;
+        @field(q, n)[1] -= left * k;
+    }
+    q.chest[2] += left * 0.5;
     const moving = p.run > 0.05 or p.stun or p.dash;
     st.still = if (moving or st.clip != null) 0 else st.still + dt;
     if (st.still > 7) st.play(&clips.fidget);
@@ -313,7 +363,7 @@ pub fn hero(b: view.Builder, kind: data.HeroKind, team: u8, pos: Vec2, face: f32
     const o = rig.solve(@backingInt(kind), m, q, loose(p, st, @min(dt, 0.033)));
     st.out = o;
     st.mark(o);
-    b.draw(@fromBackingInt(@intCast(@backingInt(kind))), &o.skin, .{ .team = view.teamColor(team), .flash = p.flash, .frozen = p.frozen, .glow = st.heat, .hue = data.hero(kind).color, .crack = if (st.clip == &clips.r) @max(p.crack, @min(1, st.clip_t / clips.r.hit)) else p.crack });
+    b.draw(@fromBackingInt(@intCast(@backingInt(kind))), &o.skin, .{ .team = view.teamColor(team), .hit = p.hit, .frozen = p.frozen, .glow = st.heat, .hue = data.hero(kind).color, .crack = if (st.clip == &clips.r) @max(p.crack, @min(1, st.clip_t / clips.r.hit)) else p.crack });
 }
 pub const hero_scale: f32 = 1.36;
 
@@ -344,11 +394,11 @@ fn about(m: Mat4, x: f32, y: f32, z: f32, rz: f32, rx: f32, ry: f32) Mat4 {
 
 pub fn minion(b: view.Builder, kind: data.UnitKind, team: u8, empowered: bool, pos: Vec2, face: f32, p: Pose) void {
     const sw = p.swing();
-    const o: view.Builder.Look = .{ .team = view.teamColor(team), .flash = p.flash, .frozen = p.frozen, .glow = p.windup, .crack = std.math.clamp(p.dead, 0, 1) };
+    const o: view.Builder.Look = .{ .team = view.teamColor(team), .hit = p.hit, .frozen = p.frozen, .glow = p.windup, .crack = std.math.clamp(p.dead, 0, 1) };
     if (kind == .siege) {
         const k: f32 = if (empowered) 1.4 else 1.1;
         const recoil = if (p.strike > 0) p.strike * p.strike else 0;
-        const m = xf(root(pos, face, @abs(@sin(p.phase * 0.8)) * 0.03 * p.run, k, .{ .dead = p.dead * 0.5, .spawn = p.spawn, .turn = p.turn * 0.4 }), -recoil * 0.12, 0, 0);
+        const m = xf(root(pos, face, @abs(@sin(p.phase * 0.8)) * 0.03 * p.run, k, .{ .lean = .{ p.lean[0] * 0.4, p.lean[1] * 0.4 }, .dead = p.dead * 0.5, .spawn = p.spawn, .turn = p.turn * 0.4 }), -recoil * 0.12, 0, 0);
         var bones: [6]Mat4 = undefined;
         bones[0] = m;
         bones[1] = joint(m, .init(0.05 - recoil * 0.1, 0.74, 0), -0.95 + p.windup * 0.15 + recoil * 0.2, 0, 0);
@@ -373,7 +423,7 @@ pub fn minion(b: view.Builder, kind: data.UnitKind, team: u8, empowered: bool, p
     b.draw(if (kind == .melee) .melee else .ranged, &bones, o);
 }
 
-pub fn tower(b: view.Builder, team: u8, tier: u8, pos: Vec2, time: f32, vulnerable: bool, hurt: f32, strike: f32, aim: f32, flash: f32) void {
+pub fn tower(b: view.Builder, team: u8, tier: u8, pos: Vec2, time: f32, vulnerable: bool, hurt: f32, strike: f32, aim: f32, hit: [4]f32) void {
     const k: f32 = if (tier == 3) 1.14 else if (tier == 2) 0.9 else if (tier == 1) 1.05 else 1.0;
     const m = Mat4.translate(pos.x, view.gy(pos), -pos.y).mul(Mat4.scale(k, k, k));
     const bob = @sin(time * 1.6 + pos.x) * 0.06;
@@ -384,16 +434,16 @@ pub fn tower(b: view.Builder, team: u8, tier: u8, pos: Vec2, time: f32, vulnerab
         // The crescent turns to face its target and tips when it fires.
         xf(m, 0, 4.42 + bob, 0).mul(Mat4.rotY(if (strike > 0) aim else time * 0.5)).mul(Mat4.rotZ(strike * 0.4)),
     };
-    b.draw(.tower, &bones, .{ .team = view.teamColor(team), .flash = flash * 0.5, .glow = if (vulnerable) strike * 1.2 else -0.3, .hue = style.gold, .crack = hurt * 0.9 });
+    b.draw(.tower, &bones, .{ .team = view.teamColor(team), .hit = hit, .glow = if (vulnerable) strike * 1.2 else -0.3, .hue = style.gold, .crack = hurt * 0.9 });
 }
 
 /// The mouth faces the lane's gate; a cold kiln is cracked through and dark.
-pub fn barracks(b: view.Builder, team: u8, pos: Vec2, face: f32, lit: bool, hurt: f32, flash: f32) void {
+pub fn barracks(b: view.Builder, team: u8, pos: Vec2, face: f32, lit: bool, hurt: f32, hit: [4]f32) void {
     const m = Mat4.translate(pos.x, view.gy(pos), -pos.y).mul(Mat4.rotY(face));
-    b.draw(.barracks, &.{m}, .{ .team = if (lit) view.teamColor(team) else style.soot, .flash = flash * 0.5, .hue = style.gold, .crack = if (lit) hurt else 1 });
+    b.draw(.barracks, &.{m}, .{ .team = if (lit) view.teamColor(team) else style.soot, .hit = hit, .hue = style.gold, .crack = if (lit) hurt else 1 });
 }
 
-pub fn core(b: view.Builder, team: u8, pos: Vec2, time: f32, hurt: f32, flash: f32) void {
+pub fn core(b: view.Builder, team: u8, pos: Vec2, time: f32, hurt: f32, hit: [4]f32) void {
     const m = Mat4.translate(pos.x, view.gy(pos), -pos.y);
     const y = 2.75 + @sin(time * 0.9) * 0.10;
     const bones = [_]Mat4{
@@ -401,5 +451,5 @@ pub fn core(b: view.Builder, team: u8, pos: Vec2, time: f32, hurt: f32, flash: f
         xf(m, 0, y, 0).mul(Mat4.rotY(time * 0.25)),
         xf(m, 0, y, 0).mul(Mat4.rotY(-time * 0.5)).mul(Mat4.rotX(0.35)),
     };
-    b.draw(.core, &bones, .{ .team = view.teamColor(team), .flash = flash * 0.5, .hue = style.gold, .crack = hurt });
+    b.draw(.core, &bones, .{ .team = view.teamColor(team), .hit = hit, .hue = style.gold, .crack = hurt });
 }

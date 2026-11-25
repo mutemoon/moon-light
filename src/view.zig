@@ -125,7 +125,7 @@ pub const Builder = struct {
     gpa: std.mem.Allocator,
     s: *rnd.Scene,
 
-    pub const Look = struct { team: [3]f32 = style.porcelain, flash: f32 = 0, frozen: bool = false, glow: f32 = 0, hue: [3]f32 = style.gold, crack: f32 = 0, lod: u8 = 1 };
+    pub const Look = struct { team: [3]f32 = style.porcelain, flash: f32 = 0, hit: [4]f32 = .{ 0, 0, 0, 0 }, frozen: bool = false, glow: f32 = 0, hue: [3]f32 = style.gold, crack: f32 = 0, lod: u8 = 1 };
     pub fn draw(b: Builder, a: Asset, bones: []const Mat4, o: Look) void {
         const base = b.s.bones.items.len;
         b.s.bones.appendSlice(b.gpa, bones) catch return;
@@ -133,6 +133,7 @@ pub const Builder = struct {
             .inst = .{ @floatFromInt(base), o.flash, if (o.frozen) 1 else 0, o.glow },
             .team = .{ o.team[0], o.team[1], o.team[2], assets.seamFreq(a) },
             .hue = .{ o.hue[0], o.hue[1], o.hue[2], o.crack },
+            .hit = o.hit,
         }) catch {};
     }
     /// Static one-bone asset.
@@ -257,7 +258,7 @@ pub fn build(g: *Game, b: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f32,
                 // Towers have no swing state; derive the kick from their cooldown.
                 const since = row.w.get(row.e, .stats).?.attackPeriod() - at.cd;
                 const strike: f32 = if (t.target.isNone()) 0 else std.math.clamp(1 - since / 0.3, 0, 1);
-                anim.tower(b, u.team, t.tier, p, time, t.vulnerable, 1 - hp.hp / hp.max, strike, aim_at, pose.flash);
+                anim.tower(b, u.team, t.tier, p, time, t.vulnerable, 1 - hp.hp / hp.max, strike, aim_at, pose.hit);
                 // Warn the player when in range of a hostile tower.
                 if (u.team != side) if (g.w.get(g.player, .pos)) |pp| {
                     const rr = (row.w.get(row.e, .stats).?.range + g.w.get(g.player, .unit).?.radius) * to_m; // same test as towerSystem
@@ -267,12 +268,12 @@ pub fn build(g: *Game, b: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f32,
             },
             .core => {
                 const hp = g.w.get(row.e, .health).?;
-                anim.core(b, u.team, p, time, 1 - hp.hp / hp.max, pose.flash);
+                anim.core(b, u.team, p, time, 1 - hp.hp / hp.max, pose.hit);
             },
             .barracks => {
                 const hp = g.w.get(row.e, .health).?;
                 const gate = map.waypoint(g.w.get(row.e, .tower).?.lane, u.team, 1).mul(to_m);
-                anim.barracks(b, u.team, p, gate.sub(p).angle(), u.alive, 1 - hp.hp / hp.max, pose.flash);
+                anim.barracks(b, u.team, p, gate.sub(p).angle(), u.alive, 1 - hp.hp / hp.max, pose.hit);
             },
             else => anim.minion(b, u.kind, u.team, u.empowered, p, face, pose),
         }

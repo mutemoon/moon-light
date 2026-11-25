@@ -16,7 +16,7 @@ const Mat4 = math.Mat4;
 const Game = game.Game;
 const pi = std.math.pi;
 
-pub const PK = enum(u8) { glow, spark, smoke, star, ring, flame, sliver };
+pub const PK = enum(u8) { glow, spark, smoke, star, ring, flame, sliver, cut };
 /// Must match decal.frag.
 pub const DK = enum(u8) { ring, disc, glow, cone, strip, shock, dial, seam, arc, swirl, scorch, ripple, trail, fissure };
 
@@ -224,6 +224,14 @@ pub const Vfx = struct {
     /// Bright flecks thrown along `dir`.
     pub fn flecks(v: *Vfx, p: Vec3, dir: Vec3, n: usize, col: [3]f32, speed: f32) void {
         v.emit(.{ .kind = .spark, .n = n, .p = p, .dir = dir, .speed = .{ speed * 0.3, speed }, .spread = 0.7, .up = 1.2, .grav = 9, .drag = 2.5, .life = .{ 0.18, 0.45 }, .s0 = 0.045, .col = k3(col, 2.4), .col2 = k3(col, 0.8), .stretch = 0.035 });
+    }
+    /// Hard-edged splinter of light that shoots out along `dir` and shrinks as it brakes.
+    pub fn splinter(v: *Vfx, p: Vec3, dir: Vec3, len: f32, width: f32, col: [3]f32, dur: f32, kind: PK) void {
+        v.emit(.{ .kind = kind, .n = 1, .p = p.add(dir.mul(len * 0.5)), .dir = dir, .speed = .{ 6, 6 }, .spread = 0, .drag = 9, .life = .{ dur, dur }, .s0 = width, .col = .{ col[0] * col[0], col[1] * col[1], col[2] * col[2] }, .add = 0, .stretch = len / 12 });
+    }
+    /// Ring in the air that closes on the point.
+    pub fn halo(v: *Vfx, p: Vec3, r: f32, col: [3]f32, dur: f32) void {
+        v.emit(.{ .kind = .ring, .n = 1, .p = p, .life = .{ dur, dur }, .s0 = r, .s1 = r * 0.25, .col = col });
     }
     /// Slow rising motes.
     pub fn motes(v: *Vfx, p: Vec3, n: usize, r: f32, col: [3]f32, up: f32) void {
@@ -492,7 +500,7 @@ pub const Vfx = struct {
             // Pose.dead: 0..1 falling, then sinking once past 2.
             const sink = @max(0, c.t - (life - 1.2));
             const dead = @max(0.001, @min(1, c.t / 0.45)) + (if (sink > 0) 1 + sink else 0);
-            const ps: anim.Pose = .{ .dead = dead, .time = c.t, .flash = @max(0, 0.5 - c.t * 3) };
+            const ps: anim.Pose = .{ .dead = dead, .time = c.t };
             if (c.kind == .hero) anim.corpse(b, c.hero, c.team, c.p, c.face, c.t) else anim.minion(b, c.kind, c.team, false, c.p, c.face, ps);
             i += 1;
         }

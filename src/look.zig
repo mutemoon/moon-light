@@ -1,5 +1,5 @@
 //! Dev contact sheets: deterministic, fixed-step, hidden window, one PNG per topic plus metrics.
-//! `zig build look -- <topic>` writes zig-out/look/<topic>.png. Topics: smoke map props ui hero:K anim:K fx:K cast:K:A|Q|W|E|R metrics:K train tower bench
+//! `zig build look -- <topic>` writes zig-out/look/<topic>.png. Topics: smoke map props ui hero:K anim:K fx:K cast:K:A|Q|W|E|R hit:K metrics:K train tower bench
 const std = @import("std");
 const math = @import("math.zig");
 const game = @import("sim/game.zig");
@@ -127,6 +127,7 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, topic: []const u8, validate: bool
     if (eq(u8, t, "anim")) return animSheet(a, topic, kind);
     if (eq(u8, t, "fx")) return fx(a, topic, kind);
     if (eq(u8, t, "cast")) return castSheet(a, topic, kind, if (it.next()) |x| x[0] else @as(u8, 'Q'));
+    if (eq(u8, t, "hit")) return hitSheet(a, topic, kind);
     if (eq(u8, t, "map")) return mapSheet(a, topic);
     if (eq(u8, t, "props")) return props(a, topic);
     if (eq(u8, t, "ui")) return uiSheet(a, topic);
@@ -387,6 +388,59 @@ fn castSheet(a: *App, topic: []const u8, kind: Kind, key: u8) !void {
         while (t < want) : (t += step) try a.frame(step, false);
         try s.add(&.{key});
         t += step;
+    }
+    try s.finish(topic);
+}
+
+/// Every kind of blow on the body that takes it: basic, crit, heavy ability, magic, true, then a minion and a blow from behind.
+fn hitSheet(a: *App, topic: []const u8, kind: Kind) !void {
+    var s: Sheet = .{ .app = a, .cols = 6, .tw = 360, .th = 270 };
+    a.hide_ui = true;
+    const Row = struct { n: []const u8, amount: f32, dtype: game.data.DamageType = .physical, flags: game.comp.DamageFlags = .{}, from: f32 = -2.2, minion: bool = false };
+    for ([_]Row{
+        .{ .n = "basic", .amount = 160, .flags = .{ .basic = true } },
+        .{ .n = "crit", .amount = 420, .flags = .{ .basic = true, .crit = true } },
+        .{ .n = "ability", .amount = 520, .flags = .{ .ability = true } },
+        .{ .n = "magic", .amount = 320, .dtype = .magic, .flags = .{ .ability = true } },
+        .{ .n = "true", .amount = 260, .dtype = .true_damage, .flags = .{ .ability = true } },
+        .{ .n = "minion", .amount = 120, .flags = .{ .basic = true }, .minion = true },
+        .{ .n = "behind", .amount = 420, .flags = .{ .basic = true }, .from = 2.2 },
+    }) |row| {
+        try sandbox(a, kind);
+        const g = a.g;
+        var tq = g.w.query(&.{ .tower, .attack });
+        while (tq.next()) |tw| tw.get(.attack).cd = 1e9; // nobody else joins in
+        for (g.heroes[1]) |e| g.teleport(e, u(110, 60));
+        const mid = u(arena + 2, 39);
+        var dst = g.heroes[1][0];
+        if (row.minion) {
+            dst = g.spawnMinion(.melee, 1, 1, mid, false);
+            g.w.get(dst, .stats).?.ms = 0;
+        } else g.teleport(dst, mid);
+        const hp = g.w.get(dst, .health).?;
+        hp.hp = 1e4;
+        hp.max = if (row.minion) 600 else 3000;
+        g.w.get(dst, .pos).?.face = pi;
+        g.teleport(g.player, mid.add(.{ .x = row.from * 100, .y = 0 }));
+        g.command(g.player, .stop);
+        g.w.get(g.player, .attack).?.cd = 1e9;
+        g.w.get(g.player, .pos).?.face = if (row.from < 0) 0 else pi;
+        a.cam.zoom = 7.5;
+        a.cam.pitch = 0.80;
+        a.cam.up0 = 0.8;
+        a.cam.at = mid;
+        try warm(a, 1.4); // the teleport marks have to fade first
+        a.fx.reset();
+        try warm(a, 0.6);
+        g.w.get(dst, .pos).?.* = .{ .p = mid, .prev = mid, .face = pi };
+        g.hit(.{ .src = g.player, .dst = dst, .amount = row.amount, .dtype = row.dtype, .flags = row.flags });
+        while (g.damage.items.len > 0) try a.frame(step, false);
+        var t: f32 = 0;
+        for ([_]f32{ 0.015, 0.05, 0.10, 0.18, 0.32, 0.6 }) |want| {
+            while (t + step * 0.5 < want) : (t += step) try a.frame(step, false);
+            try s.add(row.n);
+            t += step;
+        }
     }
     try s.finish(topic);
 }

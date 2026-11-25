@@ -8,6 +8,7 @@ const style = @import("style.zig");
 const data = game.data;
 const map = game.map;
 const warden = @import("recipes_warden.zig");
+const hits = @import("recipes_hit.zig");
 const Vec2 = math.Vec2;
 const Vec3 = math.Vec3;
 const Mat4 = math.Mat4;
@@ -29,7 +30,7 @@ fn wm(p: Vec2) Vec2 {
 
 pub fn event(v: *Vfx, g: *Game, ev: game.Event) void {
     switch (ev) {
-        .damage => |d| onDamage(v, g, d),
+        .damage => |d| hits.damage(v, g, d),
         .cast => |c| warden.cast(v, g, c),
         .release => |c| warden.release(v, g, c),
         .cancel => |c| v.anims.get(c.src).clip = null,
@@ -45,40 +46,6 @@ pub fn event(v: *Vfx, g: *Game, ev: game.Event) void {
         },
         .gold => |x| if (x.hero.eql(g.player)) v.motes(at(wm(x.p), 0.8), 5, 0.4, gold, 1.8),
         .heal => {},
-    }
-}
-
-fn hueOf(g: *Game, e: game.Entity) [3]f32 {
-    return if (g.w.get(e, .hero)) |h| data.hero(h.kind).color else moon;
-}
-
-fn onDamage(v: *Vfx, g: *Game, d: anytype) void {
-    const dp = wm(d.p);
-    const s = v.anims.get(d.dst);
-    s.flash = @max(s.flash, if (d.amount > 8) @as(f32, 0.8) else 0.25);
-    if (d.dst.eql(g.player)) {
-        const mx = g.w.get(g.player, .health).?.max;
-        v.hurt = @min(1, v.hurt + d.amount / mx * 3);
-        if (d.amount > mx * 0.08) v.shake = @min(1, v.shake + 0.18);
-    }
-    // Struck ware sheds chips; the harder the blow, the more.
-    if (g.w.get(d.dst, .hero) != null and d.amount > 40) v.shards(dp, 0.3, @min(6, @as(usize, @intFromFloat(d.amount / 60)) + 1), style.clay, 3.2, 0.11);
-    if (!d.basic) return;
-    var back = Vec3.init(0, 0, 0);
-    if (g.w.get(d.src, .pos)) |sp| back = dir3(dp.sub(wm(sp.p)).angle());
-    const col = m3(hueOf(g, d.src), moon, 0.35);
-    const tall: f32 = if (g.w.get(d.dst, .unit)) |u| switch (u.kind) {
-        .hero => 1.1,
-        .tower, .core, .barracks => 1.6,
-        else => 0.6,
-    } else 0.8;
-    const hit = at(dp, tall).add(back.mul(-0.35));
-    const n: usize = if (d.crit) 2 else 1;
-    v.flecks(hit, back, 5 * n, col, 6);
-    v.flash(hit, 0.5 * @as(f32, @floatFromInt(n)), col, 0.13);
-    if (d.crit) {
-        v.shards(dp, 0.2, 3, style.porcelain, 3, 0.12);
-        v.flash(hit, 1.3, gold, 0.2);
     }
 }
 

@@ -12,6 +12,7 @@ layout(location = 5) in vec4 in_weights;
 layout(location = 6) in vec4 in_inst;   // bone base, flash, frozen, glow boost
 layout(location = 7) in vec4 in_team;   // rgb, crack frequency
 layout(location = 8) in vec4 in_hue;    // rgb, crack amount
+layout(location = 9) in vec4 in_hit;    // toward the blow (x, z), strength, damage type
 layout(location = 0) out vec3 v_pos;
 layout(location = 1) out vec3 v_normal;
 layout(location = 2) out vec4 v_color;
@@ -21,6 +22,7 @@ layout(location = 5) flat out uint v_fam;
 layout(location = 6) flat out vec4 v_inst;
 layout(location = 7) flat out vec4 v_hue;
 layout(location = 8) flat out float v_freq;
+layout(location = 9) flat out vec4 v_hit;
 
 void main() {
     uint base = uint(in_inst.x + 0.5);
@@ -41,5 +43,6 @@ void main() {
     v_inst = in_inst;
     v_hue = in_hue;
     v_freq = in_team.w;
+    v_hit = in_hit;
     gl_Position = frame.view_proj * p;
 }

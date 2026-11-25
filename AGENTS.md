@@ -12,7 +12,7 @@
 zig build run -Doptimize=fast        # 玩；加 -- --train 直接进训练场
 zig build check                      # 编译+测试+lint，收工必过
 zig build look -- <主题>             # 出图 zig-out/look/<主题>.png 并打印指标
-   主题: net:IP:端口/房间码 lobby:网址|邮箱|密码（都需开着服务器） smoke map tower props ui train bench hero:K anim:K fx:K cast:K:A|Q|W|E|R metrics:K   K=warden
+   主题: net:IP:端口/房间码 lobby:网址|邮箱|密码（都需开着服务器） smoke map tower props ui train bench hero:K anim:K fx:K cast:K:A|Q|W|E|R hit:K metrics:K   K=warden
 zig build plan                       # 地图平面 → zig-out/look/plan.png（地图只改 src/sim/moon.map）
 zig build sketch                     # 剪影方案 → zig-out/look/sketch.png
 zig build sim -- 40 60 warden        # 无头对局：平衡与崩溃
@@ -39,7 +39,7 @@ zig build proto                      # src/net/api.zig → web/proto/gen.ts
 ## 评分（2026-11-24）
 目标：**均衡**，任何时刻都像成熟产品。0 没有 · 2 原型 · 4 能玩 · 6 可上架 · 8 商业水准 · 10 标杆。
 据：测=有数据 看=看过图 无=功能缺失。每次由用户选方向；推进后凭新证据改分，一次最多 +2（从 0 起最多到 3），退步要扣，没有新图或新数据不许加分；改分同时改均值。
-总均 **3.4**：画面 5.0 · 声音 0.7 · 玩法 3.2 · 界面与流程 2.5 · 内容与世界 2.4 · 联机与运营 2.1 · 工程 4.6
+总均 **3.4**：画面 5.0 · 声音 0.7 · 玩法 3.3 · 界面与流程 2.5 · 内容与世界 2.4 · 联机与运营 2.1 · 工程 4.6
 
 | 维度 | 分 | 据 | 现状与差距 |
 | --- | --- | --- | --- |
@@ -62,7 +62,7 @@ zig build proto                      # src/net/api.zig → web/proto/gen.ts
 | **玩法** | | | |
 | 英雄数量 | 1 | 测 | 1 位（按铁律 7 暂停） |
 | 英雄机制 | 5.5 | 看 | 裂痕资源成立、可反制；只验证过镜像对局 |
-| 打击感 | 4 | 看 | 有震屏、碎屑；无命中停顿、无受击方向、无音 |
+| 打击感 | 5 | 看 | 受击面开裂、三种伤害三种形状、沿力道后仰；停顿手感未经人试 |
 | 操作手感 | 4.5 | 测 | 有缓冲与攻击移动；闪现 5 米可用；起步急停无过渡 |
 | 地图布局 | 5.5 | 测 | 方图、宽路薄墙、河口两岸草丛；100 局 55:45、中位 23.1 分；无地标与战略点 |
 | 塔与推进 | 4.5 | 测 | 外、内、高地塔、坯窑、门牙塔逐级；坯窑可复燃；无目标连线、损毁阶段 |

@@ -12,6 +12,7 @@ layout(location = 5) flat in uint v_fam;
 layout(location = 6) flat in vec4 v_inst; // -, flash, frozen, glow boost
 layout(location = 7) flat in vec4 v_hue;  // rgb, crack amount
 layout(location = 8) flat in float v_freq;
+layout(location = 9) flat in vec4 v_hit;  // toward the blow (x, z), strength, damage type
 layout(location = 0) out vec4 o_color;
 
 // Triplanar-ish noise in bind space so detail sticks to the surface.
@@ -150,6 +151,24 @@ void main() {
         rough = mix(rough, v_fam == FAM_clay ? 0.8 : 0.3, crack);
     }
 
+    // A blow splits the struck side only: coarse dark cracks lit from inside by the colour of the damage. Never a white-out.
+    vec3 sore = vec3(0.0);
+    if (v_hit.z > 0.01) {
+        float side = smoothstep(0.30, 0.95, dot(gn, normalize(vec3(v_hit.x, 0.35, v_hit.y)))) * v_hit.z;
+        vec3 tint = v_hit.w < 0.5 ? srgb(ST_ui_physical) : v_hit.w < 1.5 ? srgb(ST_ui_magic) : srgb(ST_moon);
+        float cut = 0.0, halo = 0.0;
+        if (side > 0.01 && (v_fam == FAM_porcelain || v_fam == FAM_clay || v_fam == FAM_stone)) {
+            float f = max(v_freq, 1.0) * 0.8;
+            float d = seams(v_bind * f + 3.7 + n3(v_bind * f * 2.0, w) * 0.4);
+            float wd = 0.11 * side;
+            cut = smoothstep(wd, wd * 0.5, d) * smoothstep(0.1, 0.4, side);
+            halo = smoothstep(wd * 3.0, 0.0, d) * side;
+        }
+        base = mix(base, srgb(ST_soot) * 0.5, cut);
+        float rim = pow(1.0 - max(dot(gn, normalize(frame.eye.xyz - v_pos)), 0.0), 2.5);
+        sore = tint * (cut * smoothstep(0.25, 0.8, side) * 1.15 + halo * 0.10 + rim * side * 0.10);
+    }
+
     Surface s = Surface(v_pos, n, gn, base, metal, rough, ao, v_fam);
     vec3 col = lit(s);
     if (v_color.a > 0.02) {
@@ -162,9 +181,8 @@ void main() {
     vec3 hue = srgb(v_hue.rgb);
     float beat = 0.75 + 0.25 * sin(frame.sun.w * 4.0);
     col += hue * (crack * 1.3 + seam_glow * 0.22) * beat * v_hue.a;
-    // Hit flash is a rim, never a white-out: the silhouette must survive.
-    float fr = pow(1.0 - max(dot(n, normalize(frame.eye.xyz - v_pos)), 0.0), 1.5);
-    col += ST_moon * v_inst.y * (0.04 + 0.32 * fr);
+    col += sore;
+    col += ST_moon * v_inst.y; // outline checks only (look.zig)
     if (v_fam == FAM_rock || v_fam == FAM_leaf) { // the land dissolves into night past the edge
         vec2 q = max(max(vec2(-v_pos.x, v_pos.z), vec2(v_pos.x, -v_pos.z) - 140.0), vec2(0)); // lint:ok
         col = mix(srgb(ST_ink), col, exp(-length(q) * 0.16));

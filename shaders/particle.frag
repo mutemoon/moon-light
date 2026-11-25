@@ -31,6 +31,10 @@ void main() {
         float n = fbm(v_uv * 2.2 + vec2(v_param.y * 23.0, -v_param.z * 2.5));
         a = smoothstep(0.9, 0.1, r + (n - 0.45) * 0.9 + v_param.z * 0.35);
         col = mix(col, col * vec3(1.6, 1.9, 2.4), smoothstep(0.5, 1.0, a));
+    } else if (kind == 7) {     // cut: an ink slit with a bright hard edge
+        float d = abs(v_uv.x) + pow(abs(v_uv.y), 0.8) * 1.4;
+        a = smoothstep(1.0, 0.85, d);
+        col *= smoothstep(0.50, 0.62, d);
     } else {                    // feather / leaf sliver
         a = smoothstep(1.0, 0.75, abs(v_uv.x) + pow(abs(v_uv.y), 0.8) * 1.4);
     }
