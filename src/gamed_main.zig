@@ -17,6 +17,7 @@ const Config = struct {
     host: []const u8 = "127.0.0.1",
     name: []const u8 = "local",
     max_rooms: u32 = 50,
+    abandon: f32 = 60,
     codes: std.ArrayList([]const u8) = .empty,
 };
 
@@ -31,7 +32,7 @@ pub fn main(init: std.process.Init) !void {
         if (eq(u8, a, "--port")) cfg.port = try std.fmt.parseInt(u16, v, 10) else if (eq(u8, a, "--workers")) cfg.workers = try std.fmt.parseInt(u8, v, 10) else if (eq(u8, a, "--wait")) cfg.wait = try std.fmt.parseInt(u4, v, 10) else if (eq(u8, a, "--rematch")) cfg.rematch = try std.fmt.parseFloat(f32, v) else if (eq(u8, a, "--seconds")) cfg.seconds = try std.fmt.parseFloat(f64, v) else if (eq(u8, a, "--rooms")) {
             // Load tests: LOAD-0, LOAD-1, ...
             for (0..try std.fmt.parseInt(u32, v, 10)) |i| try cfg.codes.append(arena, try std.fmt.allocPrint(arena, "LOAD-{d}", .{i}));
-        } else if (eq(u8, a, "--control")) cfg.control = v else if (eq(u8, a, "--host")) cfg.host = v else if (eq(u8, a, "--name")) cfg.name = v else if (eq(u8, a, "--max-rooms")) cfg.max_rooms = try std.fmt.parseInt(u32, v, 10) else if (eq(u8, a, "--code")) try cfg.codes.append(arena, v) else return error.UnknownArgument;
+        } else if (eq(u8, a, "--control")) cfg.control = v else if (eq(u8, a, "--host")) cfg.host = v else if (eq(u8, a, "--name")) cfg.name = v else if (eq(u8, a, "--abandon")) cfg.abandon = try std.fmt.parseFloat(f32, v) else if (eq(u8, a, "--max-rooms")) cfg.max_rooms = try std.fmt.parseInt(u32, v, 10) else if (eq(u8, a, "--code")) try cfg.codes.append(arena, v) else return error.UnknownArgument;
     }
     if ((cfg.codes.items.len == 0 and cfg.control == null) or cfg.workers == 0 or cfg.wait == 0 or cfg.wait > 10) {
         std.debug.print("usage: moba-gamed --code CODE [--port 27600] [--workers 1] [--wait 2] [--rematch 25] [--seconds 0]\n", .{});
@@ -59,7 +60,7 @@ pub fn main(init: std.process.Init) !void {
     for (threads, 0..) |*t, i| {
         var mine: std.ArrayList([]const u8) = .empty;
         for (cfg.codes.items, 0..) |code, k| if (k % cfg.workers == i) try mine.append(arena, code);
-        t.* = try std.Thread.spawn(.{}, run, .{ init.gpa, init.io, serve.Options{ .port = cfg.port + @as(u16, @intCast(i)), .codes = mine.items, .wait = cfg.wait, .rematch = cfg.rematch, .worker = i, .seconds = cfg.seconds, .fleet = if (cfg.control != null) .{ .key = key, .box = &boxes[i], .max_rooms = cfg.max_rooms } else null } });
+        t.* = try std.Thread.spawn(.{}, run, .{ init.gpa, init.io, serve.Options{ .port = cfg.port + @as(u16, @intCast(i)), .codes = mine.items, .wait = cfg.wait, .rematch = cfg.rematch, .worker = i, .seconds = cfg.seconds, .fleet = if (cfg.control != null) .{ .key = key, .box = &boxes[i], .max_rooms = cfg.max_rooms, .abandon = cfg.abandon } else null } });
     }
     for (threads) |t| t.join();
 }

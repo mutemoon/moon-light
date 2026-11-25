@@ -118,6 +118,7 @@ zig build proto                      # src/net/api.zig → web/proto/gen.ts
 | docs/standard.md | 英雄验收条目与审阅流程 |
 | docs/arch.md | 动渲染/ECS/构建 |
 | docs/net-arch.md | 动 src/net、web、服务器、数据库、CI |
+| docs/web.md | 动 web/ 或控制面 |
 | docs/symbols.md | 找声明的文件与行号（`zig build symbols` 生成，`check` 校验不过期） |
 
 文档写法：祈使句、表格、不写历史和理由散文。行数预算由 lint 强制，超了就删旧的。

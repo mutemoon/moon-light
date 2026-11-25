@@ -1,0 +1,11 @@
+{
+  "name": "moon-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.21.0",
+  "scripts": {
+    "check": "pnpm -r run typecheck && pnpm -r run test && pnpm -r run build"
+  },
+  "engines": { "node": ">=22.18.0" }
+}

@@ -2,3 +2,8 @@
 zig-out/
 zig-pkg/
 *.bmp
+node_modules/
+.wrangler/
+web/site/dist/
+web/server/dist/
+.dev.vars

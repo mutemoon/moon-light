@@ -7,11 +7,12 @@ const replay = @import("net/replay.zig");
 const state_hash = @import("sim/hash.zig");
 
 const soak = @import("net/soak.zig");
+const join = @import("net/join.zig");
 const load = @import("net/load.zig");
 const wire = @import("net/wire.zig");
 const rep = @import("net/rep.zig");
 
-const usage = "net: fingerprint | record FILE [seed] [minutes] [humans] | verify FILE | bench | soak [key=value ...] | load [key=value ...]\n";
+const usage = "net: fingerprint | record FILE [seed] [minutes] [humans] | verify FILE | bench | soak [key=value ...] | load [key=value ...] | join INVITE [seconds]\n";
 
 pub fn main(init: std.process.Init) !void {
     var it = try init.minimal.args.iterateAllocator(init.arena.allocator());
@@ -36,6 +37,13 @@ pub fn main(init: std.process.Init) !void {
         return;
     }
     if (eq(u8, cmd, "bench")) return bench(init);
+    if (eq(u8, cmd, "join")) {
+        const invite = it.next() orelse return error.MissingArgument;
+        const r = try join.run(init.gpa, init.io, invite, if (it.next()) |s| try std.fmt.parseFloat(f32, s) else 10);
+        try report(init.io, r);
+        if (!r.ok) std.process.exit(1);
+        return;
+    }
     if (eq(u8, cmd, "load")) {
         const r = try load.run(init.gpa, init.io, try options(load.Options, &it));
         try report(init.io, r);

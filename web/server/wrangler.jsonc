@@ -1,0 +1,25 @@
+{
+  "name": "moon-server",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-09-08",
+  "compatibility_flags": ["nodejs_compat"],
+  "vars": {
+    "SITE_ORIGINS": "http://localhost:5173",
+    "SITE_URL": "http://localhost:5173",
+    "MAIL_MODE": "log",
+    "RANKED_SIZE": "10",
+    "FLEET_KEY": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  },
+  "d1_databases": [{ "binding": "DB", "database_name": "moon", "database_id": "local", "migrations_dir": "migrations" }],
+  "kv_namespaces": [{ "binding": "CACHE", "id": "local" }],
+  "durable_objects": {
+    "bindings": [
+      { "name": "HUB", "class_name": "Hub" },
+      { "name": "ROOM", "class_name": "RoomObject" },
+      { "name": "QUEUE", "class_name": "QueueObject" },
+      { "name": "FLEET", "class_name": "Fleet" },
+      { "name": "LIMITER", "class_name": "Limiter" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub", "RoomObject", "QueueObject", "Fleet", "Limiter"] }]
+}

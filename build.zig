@@ -145,10 +145,17 @@ pub fn build(b: *std.Build) void {
     const gamed = b.addExecutable(.{ .name = "moba-gamed", .root_module = b.createModule(.{ .root_source_file = b.path("src/gamed_main.zig"), .target = target, .optimize = .safe }) });
     const install_gamed = b.addInstallArtifact(gamed, .{});
     b.step("gamed", "Build the dedicated game server (add -Dtarget=x86_64-linux-musl for the VPS)").dependOn(&install_gamed.step);
+    b.step("net-tools", "Install moba-net for scripts that run it directly").dependOn(&b.addInstallArtifact(net, .{}).step);
 
     const proto = b.addExecutable(.{ .name = "proto", .root_module = b.createModule(.{ .root_source_file = b.path("src/proto_main.zig"), .target = host }) });
     const run_proto = b.addRunArtifact(proto);
     run_proto.has_side_effects = true;
+    const argon2 = b.addExecutable(.{ .name = "argon2", .root_module = b.createModule(.{ .root_source_file = b.path("src/argon2_wasm.zig"), .target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .freestanding }), .optimize = .small }) });
+    argon2.entry = .disabled;
+    argon2.rdynamic = true;
+    const copy_argon2 = b.addUpdateSourceFiles();
+    copy_argon2.addCopyFileToSource(argon2.getEmittedBin(), "web/server/src/auth/argon2.wasm");
+    run_proto.step.dependOn(&copy_argon2.step);
     b.step("proto", "Regenerate web/proto/gen.ts from src/net/api.zig").dependOn(&run_proto.step);
     const run_proto_check = b.addRunArtifact(proto);
     run_proto_check.has_side_effects = true;
