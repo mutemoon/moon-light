@@ -12,6 +12,6 @@ trap 'ssh -o ControlPath="$ctl" -O exit "$host" 2>/dev/null || true; rm -rf "$di
 opts="-o ControlMaster=auto -o ControlPersist=60 -o ControlPath=$ctl"
 ssh $opts "$host" 'test "$(uname -m)" = x86_64 && mkdir -p ~/.moon-gamed'
 scp -q $opts zig-out/linux/bin/moba-gamed deploy/gamed.service deploy/install.sh "$host:.moon-gamed/"
-out=$(ssh -t $opts "$host" "sudo sh ~/.moon-gamed/install.sh $wait" | tr -d '\r')
-echo "$out"
+# tee keeps a sudo prompt visible while the output is captured.
+out=$(ssh -t $opts "$host" "sudo sh ~/.moon-gamed/install.sh $wait" | tee /dev/stderr | tr -d '\r')
 echo "moon://$ip:27600/$(echo "$out" | sed -n 's/^CODE //p')"
