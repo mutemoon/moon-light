@@ -72,6 +72,7 @@ pub fn main(init: std.process.Init) !void {
     });
     defer a.deinit();
     a.script = args.script;
+    a.snd.start(init.gpa, init.io);
     a.ident = args.ident orelse try net_play.identity(init.io, init.environ_map.get("HOME"));
     if (args.join) |s| a.join(s);
     if (args.train) try a.startTraining(args.hero orelse .warden);

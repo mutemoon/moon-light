@@ -13,6 +13,7 @@ const text = @import("gfx/text.zig");
 const style = @import("style.zig");
 const Training = @import("training.zig").Training;
 const net_play = @import("net_play.zig");
+const Sound = @import("audio/sound.zig").Sound;
 const Vec2 = math.Vec2;
 const Game = game.Game;
 const map = game.map;
@@ -109,6 +110,7 @@ pub const App = struct {
     g: *Game,
     hud: hud_mod.Hud = .{ .shop_open = false, .scoreboard = false },
     fx: *vfx.Vfx,
+    snd: Sound = .{}, // silent until started (main.zig)
     cam: view.Camera = .{},
     seed: u64,
     side: u8 = 0, // chosen on hero select
@@ -163,6 +165,7 @@ pub const App = struct {
     }
 
     pub fn deinit(a: *App) void {
+        a.snd.deinit(a.gpa);
         if (a.net) |n| n.deinit();
         a.g.destroy();
         a.gpa.destroy(a.fx);
@@ -182,6 +185,7 @@ pub const App = struct {
         a.g.destroy();
         a.g = next;
         a.fx.reset();
+        a.snd.reset();
         a.hud = .{ .shop_open = false, .scoreboard = false };
         a.acc = 0;
     }
@@ -290,6 +294,7 @@ pub const App = struct {
         const cursor = cam.pick(ui.mx, ui.my, ui.w, ui.h);
         var aiming: ?usize = null;
         fx.consume(g);
+        if (a.selecting) a.snd.lobby(dt) else a.snd.match(g, .{ .at = cam.at, .side = view.side }, dt);
         if (!a.selecting) {
             hud.consume(g);
             const p = g.player;
@@ -300,6 +305,7 @@ pub const App = struct {
             }
             if (input.hit(c.GLFW_KEY_P)) hud.shop_open = !hud.shop_open;
             if (input.hit(c.GLFW_KEY_Y)) cam.locked = !cam.locked;
+            if (input.hit('M')) hud.say("音量 {d:.0}%", .{a.snd.cycleVolume() * 100});
             hud.scoreboard = input.down(c.GLFW_KEY_TAB) or a.hold_board;
             const ctrl = input.down(c.GLFW_KEY_LEFT_CONTROL) or input.down(c.GLFW_KEY_LEFT_SUPER);
             for (ability_keys, 0..) |k, i| {
@@ -309,6 +315,7 @@ pub const App = struct {
                     continue;
                 }
                 // Hold to preview, release to cast.
+                if (input.up(k) and !game.abilities.ready(g.w.get(p, .hero).?, slot)) a.snd.ui(.ui_deny);
                 if (input.up(k)) g.command(p, .{ .cast = .{ .slot = slot, .at = cursor } }) else if (input.down(k) and g.w.get(p, .hero).?.rank[i] > 0) aiming = i;
             }
             if (input.hit(c.GLFW_KEY_A)) a.attack_mode = true;
@@ -367,6 +374,8 @@ pub const App = struct {
         const scene = &a.scene;
         scene.clear();
         ui.captured = false;
+        ui.hot = null;
+        ui.pressed = false;
         const b: view.Builder = .{ .gpa = a.gpa, .s = scene };
         if (a.selecting) {
             cam.studio(ui.w / ui.h, a.stage);
@@ -405,6 +414,7 @@ pub const App = struct {
                 g = a.g;
             }
         }
+        a.snd.interface(ui.pressed, if (ui.hot) |h| .{ h.x, h.y } else null, hud.shop_open);
         if (a.net) |n| if (!a.hide_ui) {
             var line: [64]u8 = undefined;
             if (hud_mod.netBar(ui, n.status(&line), n.client.rtt)) {

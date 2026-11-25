@@ -35,10 +35,10 @@ app.zig = 一帧；main.zig = 交互入口；look.zig = 出图入口（固定步
 | recipes_warden.zig | 磐的特效，按动作帧触发 |
 | gfx/renderer.zig | 资源、帧循环与各通道 draw；Vulkan 1.3，4xMSAA，HDR+bloom，1 阴影图；少动 |
 | gfx/device.zig | 实例、表面、物理/逻辑设备、校验层 |
-| gfx/swapchain.zig | 交换链、HDR/MSAA/深度图、bloom 链尺寸 |
+| gfx/swapchain.zig sync.zig | 交换链、HDR/MSAA/深度图、bloom 链尺寸；图像布局屏障、缓冲到图像拷贝、视口 |
 | gfx/pipelines.zig | 着色器模块与各通道管线（`pipeline()` 描述符） |
-| gfx/sync.zig | 图像布局屏障、缓冲到图像拷贝、视口 |
 | gfx/scene.zig | CPU 侧绘制列表（`Scene`）与镜像着色器输入的 extern 结构；renderer 再导出 |
+| audio/cues.zig bake.zig | 每种声音的剪辑表；构建时剪成 sounds.bin；素材与许可 clips/。sound.zig 读事件发声（不写模拟）、mixer.zig、out.zig（AudioQueue / waveOut） |
 
 ## 渲染约定
 - 绘制：`Builder.draw(asset, bones, look)`；静态物 `prop()` 用 1 骨。
@@ -66,4 +66,4 @@ app.zig = 一帧；main.zig = 交互入口；look.zig = 出图入口（固定步
 bench（fast）≤ 16.7ms；LOD 顶点：英雄 ≤60k、建筑 ≤25k、小兵 ≤10k、场景件 ≤3k；`assets.bin` ≤ 100MB（量化后目标 30MB）。
 
 ## 已知限制
-仅 macOS（CoreText 字形、Homebrew 路径）；无声音；窗口坐标按 720 虚拟高。
+仅 macOS（CoreText 字形、Homebrew 路径）；窗口坐标按 720 虚拟高。
