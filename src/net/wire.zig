@@ -71,9 +71,12 @@ const connect_head = 1 + 8 + nonce + 16;
 const grant_bytes = 128;
 
 pub fn sealConnect(out: *[mtu]u8, server: Key, grant: Grant, crand: Rand, rnd: [nonce]u8) []const u8 {
+    return sealConnectAs(out, server, grant, crand, rnd, proto);
+}
+pub fn sealConnectAs(out: *[mtu]u8, server: Key, grant: Grant, crand: Rand, rnd: [nonce]u8, version: u64) []const u8 {
     @memset(out, 0); // padded so the reply is always smaller than the request
     out[0] = @intFromEnum(Kind.connect);
-    std.mem.writeInt(u64, out[1..9], proto, .little);
+    std.mem.writeInt(u64, out[1..9], version, .little);
     out[9..][0..nonce].* = rnd;
     out[9 + nonce ..][0..16].* = crand;
     var body: [grant_bytes]u8 = @splat(0);
@@ -81,14 +84,14 @@ pub fn sealConnect(out: *[mtu]u8, server: Key, grant: Grant, crand: Rand, rnd: [
     _ = seal(out, connect_head, &body, rnd, server);
     return out;
 }
-pub const Connect = struct { grant: Grant, crand: Rand };
-pub fn openConnect(pkt: []const u8, server: Key) error{ Forged, Version }!Connect {
+pub const Connect = struct { grant: Grant, crand: Rand, same_version: bool };
+/// A genuine request from another build still opens, so it can be told why it is refused. Grant must not change layout.
+pub fn openConnect(pkt: []const u8, server: Key) error{Forged}!Connect {
     if (pkt.len != mtu) return error.Forged;
     var body: [grant_bytes]u8 = undefined;
     _ = try open(&body, pkt[0 .. connect_head + grant_bytes + tag], connect_head, pkt[9..][0..nonce].*, server);
-    if (std.mem.readInt(u64, pkt[1..9], .little) != proto) return error.Version;
     var r: bits.Reader = .{ .buf = &body };
-    return .{ .grant = codec.decode(&r, Grant) catch return error.Forged, .crand = pkt[9 + nonce ..][0..16].* };
+    return .{ .grant = codec.decode(&r, Grant) catch return error.Forged, .crand = pkt[9 + nonce ..][0..16].*, .same_version = std.mem.readInt(u64, pkt[1..9], .little) == proto };
 }
 
 /// `null` body = refused: the peer speaks another protocol version.
