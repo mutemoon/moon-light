@@ -19,7 +19,7 @@ app.zig = 一帧；main.zig = 交互入口；look.zig = 出图入口（固定步
 | net/replay.zig | 录制、重放校验 |
 | net/wire.zig host.zig client.zig | 加密包、服务端一局、客户端一席；无套接字无时钟 |
 | net/rep.zig events.zig | 快照记录、差量、视野、`Mirror` 把帧写回普通 Game |
-| gamed_main.zig net_play.zig | 真套接字两端；net/soak.zig 虚拟弱网 |
+| gamed_main.zig net_play.zig udp.zig | 真套接字两端，共用 udp；net/soak.zig 虚拟弱网 |
 | net/api.zig gen_ts.zig | 控制面契约与 TS 生成；`web/proto/runtime.ts` 解释生成表 |
 | sim/kits.zig | 招牌机制与状态 `comp.Hero.kit` |
 | sim/abilities.zig | `cast` 起手 → `castSystem` 前摇/打断/缓冲 → `resolve` 生效。bolt/zone/nova 是通用原语，暂无英雄使用 |
@@ -36,11 +36,8 @@ app.zig = 一帧；main.zig = 交互入口；look.zig = 出图入口（固定步
 | gfx/renderer.zig | 资源、帧循环与各通道 draw；Vulkan 1.3，4xMSAA，HDR+bloom，1 阴影图；少动 |
 | gfx/device.zig | 实例、表面、物理/逻辑设备、校验层 |
 | gfx/swapchain.zig | 交换链、HDR/MSAA/深度图、bloom 链尺寸 |
-| gfx/pipelines.zig | 着色器模块与各通道管线（`pipeline()` 描述符） |
-| gfx/sync.zig | 图像布局屏障、缓冲到图像拷贝、视口 |
-| gfx/text.zig | 字形图集；raster_mac（CoreText）、raster_win（GDI）各管一个系统 |
-| src/win | Windows：window.zig 用 Win32 实现所用的 GLFW 子集，vulkan.zig 运行时加载（缺符号就加名字），udp.zig 收发 |
-| udp.zig | 一个 UDP 套接字，客户端与 gamed 共用 |
+| gfx/pipelines.zig sync.zig | 着色器模块与各通道管线（`pipeline()` 描述符）；布局屏障、拷贝、视口 |
+| gfx/text.zig src/win | 字形图集，raster_mac（CoreText）/ raster_win（GDI）；Windows：window.zig 用 Win32 实现所用的 GLFW 子集，vulkan.zig 运行时加载（缺符号就加名字），udp.zig 收发 |
 | gfx/scene.zig | CPU 侧绘制列表（`Scene`）与镜像着色器输入的 extern 结构；renderer 再导出 |
 
 ## 渲染约定
