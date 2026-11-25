@@ -1,0 +1,27 @@
+#!/bin/sh
+# Build, sign and publish both clients from a clean main: deploy/release.sh SSH_HOST
+# Installed games pick it up by themselves and must install it. Publish before restarting the game server.
+set -eu
+host=$1
+cd "$(dirname "$0")/.."
+[ -z "$(git status --porcelain)" ] || { echo "commit first"; exit 1; }
+build=$(git rev-list --count HEAD)
+key=$HOME/.moon-release.key
+base=https://117.72.214.5/moon
+export ZIG_FLAGS="-Dcontrol=$base -Dupdate-url=$base/update -Dupdate-key=$(tr -d '\n' < deploy/release.pub) -Dbuild=$build"
+deploy/mac.sh
+deploy/win.sh
+out=zig-out/update
+mkdir -p $out
+zig build release -- pack zig-out/月境.app macos-aarch64 "$build" "$key" $out
+zig build release -- pack zig-out/moon-moba windows-x86_64 "$build" "$key" $out
+# Contents first, lists last, so that nobody sees a list whose files are missing.
+rsync -a --ignore-existing $out/f/ "$host:/var/www/moon/update/f/"
+rsync -a zig-out/月境.zip "$host:/var/www/moon/download/moon-moba-mac.zip.new"
+rsync -a zig-out/moon-moba-windows.zip "$host:/var/www/moon/download/moon-moba-windows.zip.new"
+scp -q $out/macos-aarch64.json $out/macos-aarch64.json.sig $out/windows-x86_64.json $out/windows-x86_64.json.sig "$host:/var/www/moon/"
+ssh "$host" 'set -eu; cd /var/www/moon
+  mv download/moon-moba-mac.zip.new download/moon-moba-mac.zip; mv download/moon-moba-windows.zip.new download/moon-moba-windows.zip
+  mv macos-aarch64.json macos-aarch64.json.sig windows-x86_64.json windows-x86_64.json.sig update/
+  chmod -R a+rX .'
+echo "published build $build"

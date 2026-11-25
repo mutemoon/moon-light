@@ -3,7 +3,7 @@
 # Runs on the macOS version its Homebrew libraries were built for, or newer.
 set -eu
 prefix=${PREFIX:-/opt/homebrew}
-zig build -Doptimize=fast
+zig build -Doptimize=fast ${ZIG_FLAGS:-}
 app=zig-out/月境.app/Contents
 rm -rf zig-out/月境.app zig-out/月境.zip
 mkdir -p "$app/MacOS" "$app/Frameworks" "$app/Resources/vulkan/icd.d"

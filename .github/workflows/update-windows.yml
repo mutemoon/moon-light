@@ -1,0 +1,59 @@
+name: update-windows
+# Does an older published Windows client really update itself? Run after deploy/release.sh with the previous package.
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: URL of the older package (zip)
+        required: true
+permissions:
+  contents: read
+jobs:
+  update:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Unpack the old package beside a software Vulkan driver
+        env:
+          PACKAGE: ${{ inputs.package }}
+        run: |
+          curl.exe -fsSL --retry 3 -o old.zip $env:PACKAGE
+          Expand-Archive old.zip -DestinationPath .
+          $dir = Get-ChildItem "C:\Program Files\Google\Chrome\Application", "C:\Program Files (x86)\Microsoft\Edge\Application" -Recurse -Filter vk_swiftshader_icd.json -ErrorAction SilentlyContinue | Select-Object -First 1 | ForEach-Object DirectoryName
+          if (-not $dir) { throw "no software Vulkan driver on this runner" }
+          Copy-Item "$dir\vulkan-1.dll", "$dir\vk_swiftshader.dll", "$dir\vk_swiftshader_icd.json" moon-moba
+          Get-ChildItem moon-moba
+      - name: Start it and wait for the new build
+        run: |
+          $env:MOON_QUIET = "1"
+          $env:VK_ICD_FILENAMES = "$pwd\moon-moba\vk_swiftshader_icd.json"
+          $list = curl.exe -fsSL --retry 3 https://117.72.214.5/moon/update/windows-x86_64.json | ConvertFrom-Json
+          $want = ($list.files | Where-Object path -eq "moba.exe").sha256
+          $have = (Get-FileHash moon-moba\moba.exe -Algorithm SHA256).Hash.ToLower()
+          if ($want -eq $have) { throw "the old package is already the newest" }
+          $p = Start-Process moon-moba\moba.exe -PassThru -WorkingDirectory moon-moba -RedirectStandardError old.log
+          $null = $p.Handle
+          $done = $false
+          foreach ($i in 1..240) {
+            Start-Sleep 3
+            $now = (Get-FileHash moon-moba\moba.exe -Algorithm SHA256 -ErrorAction SilentlyContinue).Hash
+            if ($now -and $now.ToLower() -eq $want) { $done = $true; break }
+            if ($p.HasExited) { Start-Sleep 5; break }
+          }
+          Get-Content old.log -ErrorAction SilentlyContinue
+          if (-not $done) { $done = (Get-FileHash moon-moba\moba.exe -Algorithm SHA256).Hash.ToLower() -eq $want }
+          if (-not $done) { throw "still the old build" }
+          Start-Sleep 25
+          $new = Get-Process moba -ErrorAction SilentlyContinue | Where-Object Id -ne $p.Id
+          if (-not $new) { Get-Content $env:TEMP\moon-moba.log -ErrorAction SilentlyContinue; throw "updated but not restarted" }
+          if (-not $p.HasExited) { throw "the old process is still running" }
+          $new | Stop-Process
+          foreach ($f in $list.files) {
+            $h = (Get-FileHash ("moon-moba\" + $f.path) -Algorithm SHA256).Hash.ToLower()
+            if ($h -ne $f.sha256) { throw "$($f.path) differs" }
+          }
+          if (Test-Path moon-moba\.update) { throw "staging folder left" }
+          "updated to build $($list.build)"

@@ -6,4 +6,5 @@ node_modules/
 .wrangler/
 web/site/dist/
 web/server/dist/
+web/server/.cloudflare/
 .dev.vars

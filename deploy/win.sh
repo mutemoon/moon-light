@@ -2,7 +2,7 @@
 # Windows package: zig-out/moon-moba-windows.zip (x86_64, Windows 10 or newer). Cross-compiles from macOS or Linux; needs glslc and Vulkan headers under $PREFIX.
 set -eu
 prefix=${PREFIX:-/opt/homebrew}
-zig build -Dtarget=x86_64-windows -Doptimize=fast -Ddeps-prefix="$prefix" --prefix zig-out/win
+zig build -Dtarget=x86_64-windows -Doptimize=fast ${ZIG_FLAGS:-} -Ddeps-prefix="$prefix" --prefix zig-out/win
 out=zig-out/moon-moba
 rm -rf "$out" zig-out/moon-moba-windows.zip
 mkdir -p "$out"
