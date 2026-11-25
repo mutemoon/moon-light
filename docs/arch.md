@@ -11,6 +11,7 @@ app.zig = 一帧；main.zig = 交互入口；look.zig = 出图入口（固定步
 | 文件 | 职责 |
 | --- | --- |
 | ecs.zig | 稀疏集，定容 2048，延迟销毁，代际句柄 |
+| sim/types.zig | Entity、dt、team_size、Event、DamageEvent、Command、HeroPick；game.zig 再导出，系统直接引用它 |
 | sim/game.zig | 调度、命令、事件、出兵、经济；`Options.sandbox` 给出图/测试 |
 | sim/data.zig | 全部数值；`Ability.kind=.special` 走 kits |
 | sim/kits.zig | 招牌机制与状态 `comp.Hero.kit` |
@@ -25,7 +26,12 @@ app.zig = 一帧；main.zig = 交互入口；look.zig = 出图入口（固定步
 | metrics.zig | CPU 光栅化实测层级/大小/对称/细节，目标值在此 |
 | sketch.zig + sculpt/sketch_*.zig | 剪影阶段，不进引擎 |
 | recipes_warden.zig | 磐的特效，按动作帧触发 |
-| gfx/renderer.zig | Vulkan 1.3，4xMSAA，HDR+bloom，1 阴影图；少动 |
+| gfx/renderer.zig | 资源、帧循环与各通道 draw；Vulkan 1.3，4xMSAA，HDR+bloom，1 阴影图；少动 |
+| gfx/device.zig | 实例、表面、物理/逻辑设备、校验层 |
+| gfx/swapchain.zig | 交换链、HDR/MSAA/深度图、bloom 链尺寸 |
+| gfx/pipelines.zig | 着色器模块与各通道管线（`pipeline()` 描述符） |
+| gfx/sync.zig | 图像布局屏障、缓冲到图像拷贝、视口 |
+| gfx/scene.zig | CPU 侧绘制列表（`Scene`）与镜像着色器输入的 extern 结构；renderer 再导出 |
 
 ## 渲染约定
 - 绘制：`Builder.draw(asset, bones, look)`；静态物 `prop()` 用 1 骨。

@@ -1,0 +1,57 @@
+//! CPU-side draw lists and the extern structs that mirror shader inputs.
+//! Renderer re-exports these, so callers keep using renderer.Scene and friends.
+const std = @import("std");
+const math = @import("../math.zig");
+const assets = @import("../assets.zig");
+
+const Mat4 = math.Mat4;
+pub const max_lights = 16;
+pub const mesh_kinds = assets.count * 2;
+
+pub const Decal = extern struct { rect: [4]f32, color: [4]f32, shape: [4]f32, extra: [4]f32 };
+pub const Particle = extern struct { pos_size: [4]f32, color: [4]f32, axis: [4]f32, param: [4]f32 };
+/// Trail quad: a,b newer edge, c,d older edge; w = age.
+pub const Ribbon = extern struct { a: [4]f32, b: [4]f32, c: [4]f32, d: [4]f32, color: [4]f32 };
+pub const UiQuad = extern struct { rect: [4]f32, uv: [4]f32, color: [4]f32, border: [4]f32, param: [4]f32 };
+/// inst: bone base, flash, frozen, glow boost. team: rgb, crack frequency. hue: rgb, crack amount.
+pub const Skinned = extern struct { inst: [4]f32, team: [4]f32, hue: [4]f32 = .{ 0, 0, 0, 0 } };
+pub const FrameUniform = extern struct { view_proj: Mat4, light_proj: Mat4, eye: [4]f32, sun: [4]f32, screen: [4]f32, light_pos: [max_lights][4]f32, light_col: [max_lights][4]f32 };
+
+/// CPU-side draw list, rebuilt every frame.
+pub const Scene = struct {
+    uniform: FrameUniform = undefined,
+    decals: std.ArrayList(Decal) = .empty,
+    ui: std.ArrayList(UiQuad) = .empty,
+    particles: std.ArrayList(Particle) = .empty,
+    ribbons: std.ArrayList(Ribbon) = .empty,
+    lights: std.ArrayList([2][4]f32) = .empty,
+    /// Indexed by asset * 2 + lod.
+    skinned: [mesh_kinds]std.ArrayList(Skinned) = @splat(.empty),
+    bones: std.ArrayList(Mat4) = .empty,
+    /// Ground tiles to draw; `water_tile` and up are water surfaces.
+    tiles: std.ArrayList(u32) = .empty,
+
+    pub fn clear(s: *Scene) void {
+        s.decals.clearRetainingCapacity();
+        s.ui.clearRetainingCapacity();
+        s.particles.clearRetainingCapacity();
+        s.ribbons.clearRetainingCapacity();
+        s.lights.clearRetainingCapacity();
+        for (&s.skinned) |*k| k.clearRetainingCapacity();
+        s.bones.clearRetainingCapacity();
+        s.tiles.clearRetainingCapacity();
+    }
+    pub fn deinit(s: *Scene, gpa: std.mem.Allocator) void {
+        s.decals.deinit(gpa);
+        s.tiles.deinit(gpa);
+        s.ui.deinit(gpa);
+        s.particles.deinit(gpa);
+        s.ribbons.deinit(gpa);
+        s.lights.deinit(gpa);
+        for (&s.skinned) |*k| k.deinit(gpa);
+        s.bones.deinit(gpa);
+    }
+};
+
+/// Font pixels plus the rows touched since the last upload.
+pub const AtlasSource = struct { pixels: []const u8, dirty_lo: *u32, dirty_hi: *u32 };

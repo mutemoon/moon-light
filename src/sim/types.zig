@@ -1,0 +1,56 @@
+//! Leaf types shared by the sim systems: entity handle, time step, events, commands.
+//! Systems import this instead of game.zig when they only need these names.
+const math = @import("../math.zig");
+const ecs = @import("../ecs.zig");
+const data = @import("data.zig");
+const comp = @import("components.zig");
+const Vec2 = math.Vec2;
+
+pub const Entity = ecs.Entity;
+
+pub const dt: f32 = 1.0 / 30.0;
+pub const team_size = 3;
+
+/// One-way notifications for the presentation layer.
+pub const Event = union(enum) {
+    damage: struct { p: Vec2, amount: f32, dtype: data.DamageType, crit: bool, basic: bool, src: Entity, dst: Entity },
+    gold: struct { p: Vec2, amount: f32, hero: Entity },
+    heal: struct { p: Vec2, amount: f32 },
+    kill: struct { killer: Entity, victim: Entity, victim_kind: data.UnitKind, team: u8, p: Vec2, face: f32, hero: data.HeroKind, tier: u8 }, // team of the victim
+    /// Windup begins / effect fires / windup interrupted.
+    cast: struct { src: Entity, slot: u8, p: Vec2, dir: f32, a: *const data.Ability },
+    release: struct { src: Entity, slot: u8, p: Vec2, dir: f32, a: *const data.Ability },
+    cancel: struct { src: Entity },
+    /// An ability resolved over an area (nova, cone, zone tick, explosion, dash landing).
+    area: struct { p: Vec2, dir: f32, radius: f32, a: *const data.Ability, src: Entity = .none, push: f32 = 0, left: u8 = 0 },
+    /// Signature-mechanic moments (kits.zig).
+    kit: struct { src: Entity, tag: enum { reassemble }, p: Vec2 = .{} },
+    shot: struct { src: Entity, p: Vec2, dir: f32 },
+    level_up: struct { hero: Entity },
+};
+
+pub const DamageEvent = struct {
+    src: Entity,
+    dst: Entity,
+    amount: f32,
+    dtype: data.DamageType,
+    flags: comp.DamageFlags = .{},
+};
+
+/// Everything a controller (human or bot) may ask a hero to do.
+pub const Command = union(enum) {
+    move: Vec2,
+    attack: Entity,
+    attack_move: Vec2,
+    stop,
+    cast: struct { slot: u8, at: Vec2 },
+    level: u8,
+    blink: Vec2,
+    recall,
+    buy: data.ItemId,
+    sell: u8,
+    use_item: u8,
+};
+
+pub const HeroPick = struct { kind: data.HeroKind, lane: u8 };
+

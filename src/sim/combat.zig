@@ -6,13 +6,14 @@ const style = @import("../style.zig");
 const comp = @import("components.zig");
 const map = @import("map.zig");
 const game = @import("game.zig");
+const types = @import("types.zig");
 const movement = @import("movement.zig");
 const abilities = @import("abilities.zig");
 const kits = @import("kits.zig");
 const Vec2 = math.Vec2;
 const Game = game.Game;
-const Entity = game.Entity;
-const dt = game.dt;
+const Entity = types.Entity;
+const dt = types.dt;
 
 /// Final hero stats = base + level growth + items + buffs.
 pub fn heroStats(h: *const comp.Hero, b: *const comp.Buffs) data.Stats {
@@ -366,7 +367,7 @@ pub fn damageSystem(g: *Game) void {
     g.damage.clearRetainingCapacity();
 }
 
-fn apply(g: *Game, d: game.DamageEvent) void {
+fn apply(g: *Game, d: types.DamageEvent) void {
     const u = g.aliveUnit(d.dst) orelse return;
     if (g.w.get(d.dst, .tower)) |t| if (!t.vulnerable) return;
     const hp = g.w.get(d.dst, .health).?;
@@ -502,7 +503,7 @@ fn die(g: *Game, e: Entity, killer_in: Entity) void {
 }
 
 fn shareXp(g: *Game, p: Vec2, team: u8, xp: f32) void {
-    var near: [game.team_size]Entity = undefined;
+    var near: [types.team_size]Entity = undefined;
     var n: usize = 0;
     for (g.heroes[team]) |h| {
         if (g.aliveUnit(h) == null or g.w.get(h, .pos).?.p.dist(p) > 1400) continue;

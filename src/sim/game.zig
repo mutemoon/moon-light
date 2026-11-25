@@ -13,58 +13,21 @@ const style = @import("../style.zig");
 pub const abilities = @import("abilities.zig");
 pub const shop = @import("shop.zig");
 const Vec2 = math.Vec2;
-pub const Entity = ecs.Entity;
 const World = comp.World;
 
-pub const dt: f32 = 1.0 / 30.0;
+pub const types = @import("types.zig");
+pub const Entity = types.Entity;
+pub const dt = types.dt;
+pub const team_size = types.team_size;
+pub const Event = types.Event;
+pub const DamageEvent = types.DamageEvent;
+pub const Command = types.Command;
+pub const HeroPick = types.HeroPick;
+
 pub const first_wave: f32 = 12;
 pub const wave_interval: f32 = 28;
 pub const recall_time: f32 = 5;
 pub const blink_range: f32 = 500;
-pub const team_size = 3;
-
-/// One-way notifications for the presentation layer.
-pub const Event = union(enum) {
-    damage: struct { p: Vec2, amount: f32, dtype: data.DamageType, crit: bool, basic: bool, src: Entity, dst: Entity },
-    gold: struct { p: Vec2, amount: f32, hero: Entity },
-    heal: struct { p: Vec2, amount: f32 },
-    kill: struct { killer: Entity, victim: Entity, victim_kind: data.UnitKind, team: u8, p: Vec2, face: f32, hero: data.HeroKind, tier: u8 }, // team of the victim
-    /// Windup begins / effect fires / windup interrupted.
-    cast: struct { src: Entity, slot: u8, p: Vec2, dir: f32, a: *const data.Ability },
-    release: struct { src: Entity, slot: u8, p: Vec2, dir: f32, a: *const data.Ability },
-    cancel: struct { src: Entity },
-    /// An ability resolved over an area (nova, cone, zone tick, explosion, dash landing).
-    area: struct { p: Vec2, dir: f32, radius: f32, a: *const data.Ability, src: Entity = .none, push: f32 = 0, left: u8 = 0 },
-    /// Signature-mechanic moments (kits.zig).
-    kit: struct { src: Entity, tag: enum { reassemble }, p: Vec2 = .{} },
-    shot: struct { src: Entity, p: Vec2, dir: f32 },
-    level_up: struct { hero: Entity },
-};
-
-pub const DamageEvent = struct {
-    src: Entity,
-    dst: Entity,
-    amount: f32,
-    dtype: data.DamageType,
-    flags: comp.DamageFlags = .{},
-};
-
-/// Everything a controller (human or bot) may ask a hero to do.
-pub const Command = union(enum) {
-    move: Vec2,
-    attack: Entity,
-    attack_move: Vec2,
-    stop,
-    cast: struct { slot: u8, at: Vec2 },
-    level: u8,
-    blink: Vec2,
-    recall,
-    buy: data.ItemId,
-    sell: u8,
-    use_item: u8,
-};
-
-pub const HeroPick = struct { kind: data.HeroKind, lane: u8 };
 
 pub const Options = struct {
     seed: u64 = 1,

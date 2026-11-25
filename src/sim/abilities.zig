@@ -4,11 +4,12 @@ const math = @import("../math.zig");
 const data = @import("data.zig");
 const comp = @import("components.zig");
 const game = @import("game.zig");
+const types = @import("types.zig");
 const movement = @import("movement.zig");
 const kits = @import("kits.zig");
 const Vec2 = math.Vec2;
 const Game = game.Game;
-const Entity = game.Entity;
+const Entity = types.Entity;
 const Ability = data.Ability;
 
 pub fn maxRank(slot: u8) u8 {
@@ -74,7 +75,7 @@ pub fn castSystem(g: *Game) void {
                 g.emit(.{ .cancel = .{ .src = r.e } });
                 continue;
             }
-            h.cast.t -= game.dt;
+            h.cast.t -= types.dt;
             if (h.cast.t <= 0) resolve(g, r.e);
         } else if (h.queued) |k| {
             if (h.cast_lock > 0) continue;
@@ -209,7 +210,7 @@ pub fn zoneSystem(g: *Game) void {
     var q = g.w.query(&.{ .zone, .pos });
     while (q.next()) |r| {
         const z = r.get(.zone);
-        z.delay -= game.dt;
+        z.delay -= types.dt;
         if (z.delay > 0) continue;
         const p = r.get(.pos).p;
         g.emit(.{ .area = .{ .p = p, .dir = 0, .radius = z.ability.radius, .a = z.ability, .src = z.src, .push = z.push, .left = z.ticks - 1 } });

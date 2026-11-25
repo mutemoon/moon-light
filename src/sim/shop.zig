@@ -1,8 +1,9 @@
 const std = @import("std");
 const data = @import("data.zig");
 const game = @import("game.zig");
+const types = @import("types.zig");
 const Game = game.Game;
-const Entity = game.Entity;
+const Entity = types.Entity;
 const ItemId = data.ItemId;
 
 /// Price after crediting owned components. `consumed[i]` marks slots that would be used up.

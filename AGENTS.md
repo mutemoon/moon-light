@@ -4,7 +4,7 @@
 
 ## 开场（每个 session）
 1. 读本文件 + `docs/backlog.md`。做用户选的方向，**一次一个**；没选就按评分表报最低的三项请用户选。
-2. 按该条的「读」列表读文件，别通读仓库。
+2. 按该条的「读」列表读文件，别通读仓库。找函数或类型在哪，先查 `docs/symbols.md`（每个顶层 `pub` 声明的行号）。
 3. 动手前先 `zig build look -- <主题>` 看现状。
 
 ## 命令
@@ -113,5 +113,6 @@ zig build sim -- 40 60 warden        # 无头对局：平衡与崩溃
 | docs/heroes.md | 动英雄或玩法（只读对应一节） |
 | docs/standard.md | 英雄验收条目与审阅流程 |
 | docs/arch.md | 动渲染/ECS/构建 |
+| docs/symbols.md | 找声明的文件与行号（`zig build symbols` 生成，`check` 校验不过期） |
 
 文档写法：祈使句、表格、不写历史和理由散文。行数预算由 lint 强制，超了就删旧的。

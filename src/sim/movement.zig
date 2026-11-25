@@ -4,10 +4,11 @@ const math = @import("../math.zig");
 const comp = @import("components.zig");
 const map = @import("map.zig");
 const game = @import("game.zig");
+const types = @import("types.zig");
 const abilities = @import("abilities.zig");
 const Vec2 = math.Vec2;
 const Game = game.Game;
-const dt = game.dt;
+const dt = types.dt;
 
 pub fn stop(m: *comp.Mover) void {
     m.len = 0;

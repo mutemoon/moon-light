@@ -144,6 +144,8 @@ pub const materials = blk: {
 pub const sun_dir = [3]f32{ -0.50, 1.0, 0.42 };
 pub const sun_col = [3]f32{ 1.42, 1.46, 1.56 };
 pub const sky_col = [3]f32{ 0.24, 0.31, 0.46 };
+/// Swapchain clear behind the map; only visible past the edge of the world.
+pub const clear_col = [4]f32{ 0.01, 0.015, 0.02, 1 };
 pub const bounce_col = [3]f32{ 0.13, 0.11, 0.14 };
 pub const rim_col = [3]f32{ 0.50, 0.66, 0.95 };
 

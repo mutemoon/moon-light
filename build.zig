@@ -97,8 +97,17 @@ pub fn build(b: *std.Build) void {
     run_lint.has_side_effects = true;
     b.step("lint", "Style and docs consistency rules").dependOn(&run_lint.step);
 
+    const symbols = b.addExecutable(.{ .name = "symbols", .root_module = b.createModule(.{ .root_source_file = b.path("src/symbols.zig"), .target = host }) });
+    const run_symbols = b.addRunArtifact(symbols);
+    run_symbols.has_side_effects = true;
+    b.step("symbols", "Regenerate docs/symbols.md").dependOn(&run_symbols.step);
+    const run_symbols_check = b.addRunArtifact(symbols);
+    run_symbols_check.has_side_effects = true;
+    run_symbols_check.addArgs(&.{ "--check", "docs/symbols.md" });
+
     const check = b.step("check", "Everything cheap: build + test + lint");
     check.dependOn(b.getInstallStep());
     check.dependOn(&run_tests.step);
     check.dependOn(&run_lint.step);
+    check.dependOn(&run_symbols_check.step);
 }

@@ -16,6 +16,7 @@
 11. **资产体积** ｜ sculpt/main.zig、renderer ｜ 顶点量化+减面，assets.bin ≤30MB
 
 ## 小修
+- sim 循环依赖未拆净：`Game` 结构与 `tick` 仍在 game.zig，combat/ai/movement/abilities/kits/shop 仍 import game.zig（约 190 处 `g.method()` 调用）。彻底拆开需把 Game 状态移到 state.zig，系统改为自由函数
 - tick 约 24 µs：nav 格子 50 单位（280×280），`snap` 与 A* 仍偏贵
 - 审阅场地被墙挡：`anim:warden` 的 E 行冲进墙后、cast 取景被遮；需要一块空场或关掉墙
 - 岩面 n1 单平面投影在竖面拉丝；基地铺地与兵线接缝处石板错乱

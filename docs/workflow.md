@@ -44,6 +44,6 @@
 `sim -- 100 60 <hero>` 看胜率与时长（目标 18–26 分钟）。改一个数值跑一次。
 
 ## 上下文管理
-- 大文件用 grep 定位后读片段；图一次最多两张；不读 `gfx/renderer.zig` 除非动渲染。
+- 大文件用 grep 定位后读片段；图一次最多两张；`gfx/renderer.zig` 只在动渲染时读：初始化去 device/swapchain/pipelines，布局与拷贝去 sync。
 - 发现范围外问题：写进 backlog 一行，不顺手修。
 - 用户给的审美反馈：提炼成 art.md 一条规则，不留聊天记录。

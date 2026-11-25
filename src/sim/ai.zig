@@ -5,13 +5,14 @@ const data = @import("data.zig");
 const comp = @import("components.zig");
 const map = @import("map.zig");
 const game = @import("game.zig");
+const types = @import("types.zig");
 const combat = @import("combat.zig");
 const abilities = @import("abilities.zig");
 const shop = @import("shop.zig");
 const Vec2 = math.Vec2;
 const Game = game.Game;
-const Entity = game.Entity;
-const dt = game.dt;
+const Entity = types.Entity;
+const dt = types.dt;
 
 const minion_sight: f32 = 800;
 
