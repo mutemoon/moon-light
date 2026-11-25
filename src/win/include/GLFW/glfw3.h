@@ -45,6 +45,7 @@ VkResult glfwCreateWindowSurface(VkInstance instance, GLFWwindow *w, const VkAll
 #define GLFW_KEY_D 68
 #define GLFW_KEY_E 69
 #define GLFW_KEY_J 74
+#define GLFW_KEY_L 76
 #define GLFW_KEY_P 80
 #define GLFW_KEY_Q 81
 #define GLFW_KEY_R 82
