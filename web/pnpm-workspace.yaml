@@ -1,6 +1,7 @@
 packages:
   - proto
   - server
+  - site
 
 allowBuilds:
   esbuild: true

@@ -3,8 +3,9 @@ import type { HeroKind, MatchReady, RoomMode } from "@moon/proto/gen";
 import { sealTicket } from "@moon/proto/grant";
 import { matches, matchPlayers } from "../db/schema.ts";
 import { type Env, fleetOf, hubOf } from "../env.ts";
+import { fleetKey } from "../fleet/key.ts";
 import { DomainError } from "../shared/errors.ts";
-import { fromHex, uuidv7 } from "../shared/ids.ts";
+import { uuidv7 } from "../shared/ids.ts";
 
 export interface Seating {
   account: string;
@@ -29,7 +30,7 @@ export async function launch(env: Env, mode: RoomMode, seats: readonly Seating[]
   await Promise.all(
     seats.map(async (s) => {
       const grant = { match: id, ident: s.account, seat: s.seat, humans: seats.length, expires_ms: expires_at, key: crypto.getRandomValues(new Uint8Array(32)) };
-      const ticket = await sealTicket(fromHex(env.FLEET_KEY), grant, crypto.getRandomValues(new Uint8Array(12)));
+      const ticket = await sealTicket(fleetKey(env), grant, crypto.getRandomValues(new Uint8Array(12)));
       const ready: MatchReady = { match: id, mode, invite: `moon://${place.host}:${place.port}/t.${ticket}`, expires_at };
       await hubOf(env, s.account).claim(s.account, { kind: "match", ready });
     }),

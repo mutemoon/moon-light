@@ -13,7 +13,7 @@
 | --- | --- |
 | `pnpm install` | 装依赖 |
 | `pnpm run check` | 类型检查 + 测试 + 构建；收工必过 |
-| `pnpm -C server dev` / `pnpm -C site dev` | 本地起控制面 8790 / 网页 5173 |
+| `pnpm -C server dev` / `pnpm -C site dev` | 本地起控制面 8790 / 网页 5391 |
 | `pnpm -C server db:generate` | 改 schema 后生成迁移 |
 | `zig build gamed net-tools` | 真对局进程测试需要的两个程序；缺了该测试会跳过 |
 

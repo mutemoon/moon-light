@@ -45,7 +45,7 @@ test("auth: verification gates play, answers never reveal an address, reset ends
 
 test("website session: HttpOnly cookie, foreign origins refused", async () => {
   const p = await server.player("Cookie");
-  const headers = { "content-type": "application/json", origin: "http://localhost:5173" };
+  const headers = { "content-type": "application/json", origin: "http://localhost:5391" };
   const res = await fetch(`${server.base}/v1/auth/login`, { method: "POST", headers, body: JSON.stringify({ email: p.email, password: PASSWORD, platform: "web" }) });
   const cookie = res.headers.get("set-cookie") ?? "";
   assert.match(cookie, /HttpOnly/);
