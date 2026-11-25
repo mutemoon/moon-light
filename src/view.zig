@@ -113,7 +113,7 @@ pub fn groundMask(gpa: std.mem.Allocator) ![]u8 {
         const p = Vec2.init((@as(f32, @floatFromInt(x)) + 0.5) * terrain.size / ground_w, (@as(f32, @floatFromInt(y)) + 0.5) * terrain.size / ground_w);
         px[(y * ground_w + x) * 4 ..][0..4].* = .{ u8f(terrain.laneAt(p)), u8f(terrain.pave(p)), u8f(terrain.ash(p)), u8f(0.5 + terrain.wall(p) / 12) };
         const h: u16 = @intFromFloat(std.math.clamp((terrain.ground(p) + 2) / 8, 0, 1) * 65535);
-        px[((y + ground_w) * ground_w + x) * 4 ..][0..4].* = .{ @truncate(h >> 8), @truncate(h), u8f(0.5 + terrain.water(p) / 12), u8f(0.5 - terrain.brush(p) * 0.6) };
+        px[((y + ground_w) * ground_w + x) * 4 ..][0..4].* = .{ @truncate(h >> 8), @truncate(h), u8f(0.5 + terrain.water(p) / 24), u8f(0.5 - terrain.brush(p) * 0.6) };
     };
     return px;
 }

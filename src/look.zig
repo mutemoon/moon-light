@@ -136,6 +136,7 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, topic: []const u8, validate: bool
     if (eq(u8, t, "cast")) return castSheet(a, topic, kind, if (it.next()) |x| x[0] else @as(u8, 'Q'));
     if (eq(u8, t, "hit")) return hitSheet(a, topic, kind);
     if (eq(u8, t, "map")) return mapSheet(a, topic);
+    if (eq(u8, t, "road")) return roadSheet(a, topic);
     if (eq(u8, t, "props")) return props(a, topic);
     if (eq(u8, t, "lan")) return online_sheets.lanSheet(a, topic);
     if (eq(u8, t, "ui")) return uiSheet(a, topic);
@@ -428,6 +429,23 @@ fn primeKit(g: *game.Game, kind: Kind) void {
     switch (kind) {
         .warden => g.w.get(g.player, .hero).?.kit.cracks = kits.crackCap(g.w.get(g.player, .health).?.max) * 0.8,
     }
+}
+
+/// The ground alone: lanes, embankments, the ford, the court.
+fn roadSheet(a: *App, topic: []const u8) !void {
+    var s: Sheet = .{ .app = a, .cols = 3, .tw = 800, .th = 450 };
+    a.hide_ui = true;
+    try match(a, .warden, 3, null);
+    a.cam.locked = false;
+    a.cam.pitch = 0.98;
+    a.cam.lift = 0;
+    const V = struct { n: []const u8, x: f32, y: f32, z: f32 };
+    for ([_]V{ .{ .n = "top lane", .x = 15, .y = 68, .z = 30 }, .{ .n = "mid lane", .x = 48, .y = 48, .z = 30 }, .{ .n = "ford", .x = 70, .y = 69, .z = 34 }, .{ .n = "embankment", .x = 52, .y = 92, .z = 30 }, .{ .n = "corner", .x = 22, .y = 118, .z = 34 }, .{ .n = "bottom lane", .x = 90, .y = 15, .z = 22 } }) |v| {
+        a.cam.at = .{ .x = v.x * 100, .y = v.y * 100 };
+        a.cam.zoom = v.z;
+        try s.add(v.n);
+    }
+    try s.finish(topic);
 }
 
 fn mapSheet(a: *App, topic: []const u8) !void {

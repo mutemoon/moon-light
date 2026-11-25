@@ -61,8 +61,11 @@ pub const dirt_hi = hex(0x48463E);
 pub const ash_lo = hex(0x2B2726);
 pub const ash_hi = hex(0x403935);
 pub const bank = hex(0x2C2E2B);
-pub const tile_lo = hex(0x2B3139);
-pub const tile_hi = hex(0x3C444C);
+// The trodden road, pale at the crown and dark at the verge; `mark` is the stone its broken signs are painted in.
+pub const road_hi = hex(0x5B5B4C);
+pub const road_mid = hex(0x44463B);
+pub const road_lo = hex(0x262F29);
+pub const mark = hex(0x747A75);
 pub const water_lo = hex(0x101E25);
 pub const water_hi = hex(0x22383E);
 pub const leaf_lo = hex(0x1A302C);

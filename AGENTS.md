@@ -12,7 +12,7 @@
 zig build run -Doptimize=fast        # 玩；加 -- --train 直接进训练场
 zig build check                      # 编译+测试+lint，收工必过
 zig build look -- <主题>             # 出图 zig-out/look/<主题>.png 并打印指标
-   主题: lan net:IP:端口/房间码 lobby:网址|邮箱|密码（都需开着服务器） smoke map tower props ui train bench hero:K anim:K fx:K cast:K:A|Q|W|E|R hit:K metrics:K   K=warden
+   主题: road lan net:IP:端口/房间码 lobby:网址|邮箱|密码（都需开着服务器） smoke map tower props ui train bench hero:K anim:K fx:K cast:K:A|Q|W|E|R hit:K metrics:K   K=warden
 zig build plan                       # 地图平面 → zig-out/look/plan.png（地图只改 src/sim/moon.map）
 zig build sketch                     # 剪影方案 → zig-out/look/sketch.png
 zig build sim -- 40 60 warden        # 无头对局：平衡与崩溃
@@ -49,7 +49,7 @@ zig build proto                      # src/net/api.zig → web/proto/gen.ts
 | 英雄动作 | 5 | 看 | 命中帧准；起步急停转向无过渡，重心未按新体型重编 |
 | 技能特效 | 6 | 看 | 三拍齐、判定一致；R 期间身体缺内壁与熔边 |
 | 小兵与建筑 | 4 | 看 | 只有 3 种兵、1 种塔；等距重复，无损毁阶段 |
-| 地形与地表 | 6.5 | 看 | 卡通块面、苔丘台阶与成堆立石；窑墙砖面仍碎、边界岩带偏亮 |
+| 地形与地表 | 7 | 看 | 笔触路面中浅边深、残破路纹、河堤长坡；窑墙砖面仍碎、边界岩带偏亮 |
 | 植被与场景物件 | 6.5 | 看 | 尖叶层叠的树、按主次簇摆放有节奏；红区仍少地标 |
 | 水面 | 3.5 | 看 | 浅滩、水草、岸线碎浪；无倒影、涉水无涟漪 |
 | 光影氛围 | 4.5 | 看 | 云隙月光漂移、窑火、萤点；无雾层与体积光 |
@@ -97,7 +97,7 @@ zig build proto                      # src/net/api.zig → web/proto/gen.ts
 | 数据统计 | 1 | 测 | 只有无头 sim 文本输出 |
 | **工程** | | | |
 | 架构 | 6.5 | 看 | 模拟/表现分离、数据分层；英雄分发仍直连磐 |
-| 性能 | 5.5 | 测 | 最重 14.1ms、顶点 142 万（空闲机器；有负载时波动大）；tick 24µs（寻路偏贵） |
+| 性能 | 5 | 测 | 最重 15.8ms（改地面前同机 14.8）、顶点 142 万（空闲机器；有负载时波动大）；tick 24µs（寻路偏贵） |
 | 包体与加载 | 5 | 测 | 包 7.0/8.7MB，首次打开本机约 10 秒生成网格；未量化，弱机时间未测 |
 | 构建迭代 | 7 | 测 | 代码 3s、地图 9s、雕刻约 12s |
 | 自动化测试 | 4.5 | 测 | 18 条，含标尺回归（改回旧值即失败）；无画面回归 |

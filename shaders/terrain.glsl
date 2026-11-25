@@ -9,7 +9,7 @@ vec4 land(vec2 p) { // lane, pave, ash, wall distance (m)
 vec2 wet_brush(vec2 p) { // water distance (m, negative inside), brush coverage
     vec2 uv = clamp(p / MAP, 0.5 / RES, 1.0 - 0.5 / RES);
     vec2 t = textureLod(ground_tex, uv * vec2(1.0, 0.5) + vec2(0.0, 0.5), 0.0).ba;
-    return vec2((t.x - 0.5) * 12.0, t.y);
+    return vec2((t.x - 0.5) * 24.0, t.y);
 }
 float height_texel(ivec2 i) {
     vec2 t = texelFetch(ground_tex, clamp(i, ivec2(0), ivec2(RES - 1.0)) + ivec2(0, int(RES)), 0).rg;

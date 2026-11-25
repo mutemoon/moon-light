@@ -303,6 +303,11 @@ pub fn ensure() void {
         const bump = (noise(x * 0.22, y * 0.22) + noise(size * 0.22 - x * 0.22, size * 0.22 - y * 0.22)) * 0.16;
         f_ground[k] += bump * (1 - firm);
         const d = f_water[k];
+        // River embankment: a long climb from the water to a crest, easing off behind it. Roads cut a longer, lower ramp through.
+        const road = smooth(0.1, 0.9, f_lane[k]);
+        const run = d - 4.5 * road;
+        const bank = -0.22 * smooth(9, 1, run) + 0.85 * smooth(2, 11, run) * smooth(23, 12, run);
+        f_ground[k] += bank * (1 - smooth(0.2, 0.9, f_ground[k])) * (1 - f_pave[k]) * smooth(1.2, 3.0, d + 1.2);
         const cut = smooth(1.5, -2.6, d) * (1 - 0.72 * smooth(0.3, 0.7, f_lane[k]));
         f_ground[k] += (bed - f_ground[k]) * cut;
     };
