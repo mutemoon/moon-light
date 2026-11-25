@@ -68,7 +68,7 @@ fn onDamage(v: *Vfx, g: *Game, d: anytype) void {
     const col = m3(hueOf(g, d.src), moon, 0.35);
     const tall: f32 = if (g.w.get(d.dst, .unit)) |u| switch (u.kind) {
         .hero => 1.1,
-        .tower, .core => 1.6,
+        .tower, .core, .barracks => 1.6,
         else => 0.6,
     } else 0.8;
     const hit = at(dp, tall).add(back.mul(-0.35));
@@ -98,7 +98,7 @@ fn onShot(v: *Vfx, g: *Game, s: anytype) void {
         },
         .hero => {},
         .melee => v.arc(sp, 1.2, s.dir, 0.8, 0.2, moon, 0.35, 0.6),
-        .ranged, .core => {},
+        .ranged, .core, .barracks => {},
     }
 }
 
@@ -106,7 +106,7 @@ fn onKill(v: *Vfx, k: anytype) void {
     const kp = wm(k.p);
     const tc = view.teamColor(@intCast(k.team));
     switch (k.victim_kind) {
-        .tower, .core => {
+        .tower, .core, .barracks => {
             const big: f32 = if (k.victim_kind == .core) 2 else 1;
             v.bump(kp, 0.9);
             v.shards(kp, 1.4 * big, 40, style.clay, 6 * big, 0.6 * big);
@@ -160,7 +160,7 @@ fn projectiles(v: *Vfx, g: *Game, b: Builder, alpha: f32, dt: f32) void {
         var h: f32 = 1.05;
         if (!pr.target.isNone()) if (g.w.get(pr.target, .pos)) |tp| {
             const left = p.dist(wm(tp.p));
-            const th: f32 = if (g.w.get(pr.target, .unit)) |x| (if (x.kind == .tower or x.kind == .core) 1.8 else 0.9) else 0.9;
+            const th: f32 = if (g.w.get(pr.target, .unit)) |x| (if (x.kind.structure()) 1.8 else 0.9) else 0.9;
             h = th + (if (is_tower) std.math.clamp(left / 10, 0, 1) * 3.4 else @min(left * 0.05, 0.3));
         };
         const w = at(p, h);
@@ -255,7 +255,7 @@ fn structures(v: *Vfx, g: *Game, b: Builder, dt: f32) void {
         const p = wm(row.get(.pos).p);
         if (!u.alive or !v.visible(p)) continue;
         const tc = view.teamColor(@intCast(u.team));
-        const top: f32 = if (u.kind == .core) 3.2 else 4.4;
+        const top: f32 = if (u.kind == .core) 3.2 else if (u.kind == .barracks) 1.0 else 4.4;
         if (row.get(.tower).vulnerable) v.motes(at(p, top), v.rate(5, dt), 0.6, tc, 0.5);
         if (u.kind == .core) b.light(at(p, 3), k3(tc, 1.3), 8) else b.light(at(p, top), k3(tc, 0.7), 6);
         const f = row.get(.health).hp / row.get(.health).max;

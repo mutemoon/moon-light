@@ -60,30 +60,48 @@ pub fn statsSystem(g: *Game) void {
     }
 }
 
-/// outer -> inner -> (any lane's inner) -> guards -> (both guards) -> core
+/// Per lane: outer -> inner -> high -> barracks. Guards open while any barracks is broken; core once both guards fell.
 pub fn vulnerabilitySystem(g: *Game) void {
-    var alive: [2][4][3]bool = @splat(@splat(@splat(false)));
+    var alive: [2][4][map.lane_count]bool = @splat(@splat(@splat(false)));
     var guards: [2]u8 = .{ 0, 0 };
     var q = g.w.query(&.{ .tower, .unit });
     while (q.next()) |r| {
         const t = r.get(.tower);
         const u = r.get(.unit);
-        if (!u.alive) continue;
-        if (t.tier < 2) alive[u.team][t.tier][t.lane] = true;
-        if (t.tier == 2) guards[u.team] += 1;
+        if (!u.alive or u.kind != .tower) continue;
+        if (t.tier == map.tier_guard) guards[u.team] += 1 else alive[u.team][t.tier][t.lane] = true;
     }
     var q2 = g.w.query(&.{ .tower, .unit });
     while (q2.next()) |r| {
         const t = r.get(.tower);
-        const team = r.get(.unit).team;
-        t.vulnerable = switch (t.tier) {
-            0 => true,
-            1 => !alive[team][0][t.lane],
-            2 => for (g.lane_open[team]) |o| {
-                if (o) break true;
-            } else false,
-            else => guards[team] == 0,
+        const u = r.get(.unit);
+        t.vulnerable = if (u.kind == .core) guards[u.team] == 0 else if (u.kind == .barracks) !alive[u.team][map.tier_high][t.lane] else switch (t.tier) {
+            map.tier_outer => true,
+            map.tier_inner => !alive[u.team][map.tier_outer][t.lane],
+            map.tier_high => !alive[u.team][map.tier_inner][t.lane],
+            else => std.mem.indexOfScalar(bool, &g.lane_open[u.team], true) != null,
         };
+    }
+}
+
+/// Broken barracks count down while no enemy hero stands on their high ground.
+pub fn relightSystem(g: *Game) void {
+    var held: [2]bool = @splat(false);
+    for (g.heroes, 0..) |team, t| for (team) |h| {
+        if (g.aliveUnit(h) == null) continue;
+        if (map.terrain.plateau(g.w.get(h, .pos).?.p.mul(1 / map.unit_per_m)) == 2 - t) held[1 - t] = true;
+    };
+    var q = g.w.query(&.{ .tower, .unit, .health });
+    while (q.next()) |r| {
+        const u = r.get(.unit);
+        const t = r.get(.tower);
+        if (u.kind != .barracks or u.alive or held[u.team]) continue;
+        t.relight -= dt;
+        if (t.relight > 0) continue;
+        u.alive = true;
+        const hp = r.get(.health);
+        hp.hp = hp.max * data.relight_hp;
+        g.lane_open[u.team][t.lane] = false;
     }
 }
 
@@ -202,7 +220,7 @@ pub fn launch(g: *Game, e: Entity, target: Entity) void {
     const tu = g.w.get(target, .unit).?;
     if (u.kind == .tower) {
         dmg = towerShot(g, e, target);
-    } else if (u.kind == .siege and tu.kind == .tower) {
+    } else if (u.kind == .siege and (tu.kind == .tower or tu.kind == .barracks)) {
         dmg *= 1.6;
     }
     if (at.proj_speed <= 0) {
@@ -266,7 +284,7 @@ pub fn projectileSystem(g: *Game) void {
         var fd: f32 = std.math.floatMax(f32);
         while (uq.next()) |ur| {
             const u = ur.get(.unit);
-            if (u.kind == .tower or u.kind == .core or !g.targetable(ur.e, p.team)) continue;
+            if (u.kind.structure() or !g.targetable(ur.e, p.team)) continue;
             const up = ur.get(.pos).p;
             if (Vec2.segDist(up, from, pos.p) > p.width + u.radius) continue;
             if (p.pierce) {
@@ -387,7 +405,7 @@ fn apply(g: *Game, d: types.DamageEvent) void {
             break;
         };
         // Casters may hit structures with part of their ability power.
-        if (u.kind == .tower or u.kind == .core) raw = @max(raw, ss.ad * 0.6 + ss.ap * 0.5);
+        if (u.kind.structure()) raw = @max(raw, ss.ad * 0.6 + ss.ap * 0.5);
     }
     if (d.flags.ability and sh != null and sh.?.hasPassive(.burn)) {
         if (g.w.get(d.dst, .buffs)) |b| b.add(.{ .kind = .burn, .value = 12 + 0.06 * ss.ap, .time = 3, .src = d.src });
@@ -486,14 +504,20 @@ fn die(g: *Game, e: Entity, killer_in: Entity) void {
             g.w.kill(e);
         },
         .tower => {
-            const t = g.w.get(e, .tower).?;
             g.towers_lost[u.team] += 1;
-            if (t.tier == 1) g.lane_open[u.team][t.lane] = true;
             g.nav.circle(pos, map.tower_radius, false);
             for (g.heroes[enemy]) |h| g.giveGold(h, 130, false);
             g.giveGold(killer, u.gold, true);
             shareXp(g, pos, enemy, u.xp);
             g.w.kill(e);
+        },
+        .barracks => {
+            const t = g.w.get(e, .tower).?;
+            t.relight = data.relight_time;
+            g.lane_open[u.team][t.lane] = true;
+            for (g.heroes[enemy]) |h| g.giveGold(h, 60, false);
+            g.giveGold(killer, u.gold, true);
+            shareXp(g, pos, enemy, u.xp);
         },
         .core => {
             g.winner = enemy;

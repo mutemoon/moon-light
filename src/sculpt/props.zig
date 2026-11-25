@@ -19,10 +19,10 @@ const cyl = s.cyl;
 const sph = s.sph;
 const pi = std.math.pi;
 fn c(x: style.Mat) u8 {
-    return @intFromEnum(x);
+    return @backingInt(x);
 }
 fn bone(comptime i: u8) []const H.Link {
-    return &.{.{ .b = @enumFromInt(i) }};
+    return &.{.{ .b = @fromBackingInt(@intCast(i)) }};
 }
 fn rad(p: V) f32 {
     return @sqrt(p.x * p.x + p.z * p.z);
@@ -58,7 +58,7 @@ fn tPlinth(p: V) S {
     d = @min(d, @max(q.x - 1.38, p.y - 0.46));
     d = @max(d, -p.y);
     var r = m(d + 0.010 * s.smooth(0.10, 0.0, s.chisel(p, 3.0)), c(.stone));
-    
+
     const post = fold(s.ry(p, v(0, 0, 0), pi / 8.0), 4);
     r = u(r, m(box(post, v(1.42, 0.45, 0), v(0.13, 0.45, 0.13), 0.05), c(.wood)));
     r = u(r, m(sph(post, v(1.42, 0.96, 0), 0.10), c(.soot)));
@@ -149,6 +149,30 @@ const core = [_]Part{
     .{ .name = "ring", .f = cRing, .lo = v(-2.2, -0.2, -2.2), .hi = v(2.2, 0.2, 2.2), .cell = 0.045, .chain = bone(2), .loose = true },
 };
 
+// ---------------------------------------------------------------- barracks
+// The doll kiln: a slumped brick dome, one wide mouth, a chimney off to one side, unfired wares by the door.
+fn kDome(p: V) S {
+    const q = s.rz(p, v(0, 0, 0), 0.07);
+    const pts = [_][2]f32{ .{ 0, -0.1 }, .{ 1.62, -0.1 }, .{ 1.70, 0.5 }, .{ 1.50, 1.35 }, .{ 1.02, 2.05 }, .{ 0.5, 2.36 }, .{ 0, 2.42 } };
+    var d = lathe(v(q.x * 0.94, q.y, q.z), &pts) - 0.05;
+    d += 0.016 * s.smooth(0.07, 0.02, @abs(@mod(q.y + 0.04 * s.noise(p, 1.5), 0.30) - 0.15)) + s.noise(p, 4) * 0.05;
+    const arch = @sqrt(p.z * p.z * 0.8 + @max(p.y - 0.42, 0) * @max(p.y - 0.42, 0));
+    const lip = @max(@max(arch - 0.92, @abs(p.x - 1.5) - 0.34), -p.y);
+    d = smax(smin(d, lip, 0.08), -@max(arch - 0.58, 0.9 - p.x), 0.04);
+    // Chimney on the cold side, its lip bitten off.
+    var ch = cap(p, v(-0.85, 1.2, -0.55), v(-1.05, 3.25, -0.72), 0.46, 0.33);
+    ch = smax(ch, p.y - 3.1 - 0.4 * p.z - 0.2 * s.noise(p, 3), 0.03);
+    d = smin(d, smax(ch, -cap(p, v(-1.0, 2.4, -0.7), v(-1.08, 3.8, -0.74), 0.2, 0.2), 0.03), 0.12);
+    var r = m(smax(d, -p.y - 0.05, 0.02), if (arch < 0.74 and p.x > 0.9 or p.y > 2.75 + 0.3 * s.noise(p, 2)) c(.soot) else if (s.noise(p, 1.3) > 0.2) c(.clay) else c(.grit));
+    // Team glaze poured over the crown, running furthest down one flank.
+    const run = 1.75 - 0.75 * s.smooth(0.1, 1.0, @sin(std.math.atan2(p.z, p.x) + 2.2)) - 0.3 * s.noise(p, 1.6);
+    if (p.y > run and p.x > -0.72) r = m(r.d - 0.015, c(.glaze));
+    r = u(r, m(ell(p, v(1.0, 0.25, 0.04), v(0.34, 0.26, 0.48)) + s.noise(p, 5) * 0.08, c(.team_glow)));
+    r = u(r, m(cyl(p, v(1.55, 0.28, 1.25), 0.34, 0.30, 0.28, 0.04), c(.clay)));
+    return u(r, m(sph(p, v(1.58, 0.74, 1.23), 0.22), c(.porcelain)));
+}
+const barracks = [_]Part{.{ .name = "kiln", .f = kDome, .lo = v(-2.0, -0.1, -2.0), .hi = v(2.1, 3.7, 2.0), .cell = 0.055, .chain = bone(0) }};
+
 // ----------------------------------------------------------------- minions
 // Kiln dolls: unglazed-bright bodies, team-glazed lids. Bones: 0 body 1 head 2/3 arms 4/5 legs. One unit tall.
 
@@ -162,7 +186,7 @@ fn mBody(p: V) S {
     const d = lathe(p, &pts) - 0.02;
     var r = m(d, if (p.y < 0.40 + 0.03 * @sin(std.math.atan2(p.z, p.x) * 6)) c(.soot) else c(.clay));
     r = u(r, m(s.torus(p, v(0, 0.50, 0), 0.365, 0.026), c(.hemp)));
-    
+
     // Sash knot
     r = u(r, m(@max(@abs(p.x - 0.36) - 0.02, @max(@abs(p.z) - 0.10, @max(p.y - 0.50, 0.26 - p.y + @abs(p.z) * 0.6))), c(.dye)));
     return r;
@@ -196,7 +220,7 @@ fn rHead(p: V) S {
     // Tall reed hat
     const pts = [_][2]f32{ .{ 0, 1.0 }, .{ 0.36, 0.99 }, .{ 0.37, 1.02 }, .{ 0.16, 1.18 }, .{ 0.05, 1.42 }, .{ 0, 1.44 } };
     r = u(r, m(lathe(p, &pts) - 0.012, c(.dye)));
-    
+
     r = u(r, m(sph(p, v(0, 1.45, 0), 0.04), c(.wood)));
     return r;
 }
@@ -470,4 +494,4 @@ const shard_ = [_]Part{.{ .name = "shard", .f = shard, .lo = v(-0.6, -0.4, -0.65
 const rubble_ = [_]Part{.{ .name = "rubble", .f = rubble, .lo = v(-0.7, -0.6, -0.65), .hi = v(0.7, 0.6, 0.65), .cell = 0.09, .chain = bone(0) }};
 
 /// Assets after the heroes, in assets.zig order.
-pub const all = [_][]const Part{ &melee, &ranged, &siege, &tower, &core, &pine_a, &pine_b, &rock_a, &rock_b, &lantern_, &pedestal_, &shard_, &rubble_, &bush_, &reed_, &saggar_, &jar_, &mouth_, &flue_ };
+pub const all = [_][]const Part{ &melee, &ranged, &siege, &tower, &core, &barracks, &pine_a, &pine_b, &rock_a, &rock_b, &lantern_, &pedestal_, &shard_, &rubble_, &bush_, &reed_, &saggar_, &jar_, &mouth_, &flue_ };
