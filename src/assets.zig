@@ -7,6 +7,7 @@ pub const Asset = enum(u8) {
     shard, rubble, // effects debris
     bush, reed, saggar, jar, mouth, flue,
     oak, sapling, snag, log, stump, grass, fern, bloom, vine, lily, rush, pebbles, roots, // sculpt/flora.zig
+    crag, boulder, ledge, // sculpt/stone.zig
     _, // wall chunks follow: `chunk`
 };
 

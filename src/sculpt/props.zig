@@ -4,6 +4,7 @@ const s = @import("sdf.zig");
 const sk = @import("../skeleton.zig");
 const style = @import("../style.zig");
 const H = @import("anatomy.zig");
+const flora = @import("flora.zig");
 const Part = H.Part;
 const V = s.V;
 const S = s.S;
@@ -320,37 +321,6 @@ const siege = [_]Part{
 
 // ----------------------------------------------------------------- scenery
 
-/// Cloud-pine pad: flattened mound, flat underside, painted highlight on top.
-fn pad(p: V, at: V, r: f32, h: f32) S {
-    const q = p.sub(at);
-    const n = s.noise(p, 2.6) * 0.20 + s.noise(p, 6.0) * 0.10;
-    // Needle tufts: small scalloped cells over a flattened pad
-    const tuft = s.smooth(0.6, 0.0, s.chisel(p, 4.2)) * 0.07;
-    const d = smax(ell(q, v(0, 0, 0), v(r, h * 0.8, r)) - n * r * 0.6 + tuft, -q.y - h * 0.12, 0.06);
-    return m(d * 0.75, if (q.y + n * 0.5 > h * 0.42) c(.leaf_hi) else c(.leaf));
-}
-fn pineA(p: V) S {
-    var t = cap(p, v(0, 0, 0), v(0.18, 0.9, 0.05), 0.20, 0.14);
-    t = smin(t, cap(p, v(0.18, 0.9, 0.05), v(-0.10, 1.8, -0.05), 0.14, 0.09), 0.08);
-    t = smin(t, cap(p, v(0.1, 1.0, 0.0), v(0.75, 1.35, 0.35), 0.09, 0.05), 0.06);
-    t = smin(t, cap(p, v(-0.02, 1.4, 0.0), v(-0.65, 1.65, -0.30), 0.08, 0.04), 0.06);
-    var r = m(t + 0.02 * s.noise(p, 7), c(.lacquer_soft));
-    r = u(r, pad(p, v(-0.05, 2.05, -0.05), 0.95, 0.50));
-    r = u(r, pad(p, v(0.80, 1.42, 0.35), 0.72, 0.36));
-    r = u(r, pad(p, v(-0.75, 1.62, -0.35), 0.66, 0.34));
-    r = u(r, pad(p, v(0.10, 1.30, -0.78), 0.55, 0.28));
-    return r;
-}
-fn pineB(p: V) S {
-    var t = cap(p, v(0, 0, 0), v(-0.22, 0.7, 0.10), 0.18, 0.12);
-    t = smin(t, cap(p, v(-0.22, 0.7, 0.10), v(0.10, 1.25, 0.0), 0.12, 0.07), 0.08);
-    t = smin(t, cap(p, v(-0.22, 0.7, 0.1), v(-0.70, 0.95, 0.30), 0.07, 0.04), 0.06);
-    var r = m(t + 0.02 * s.noise(p, 7), c(.lacquer_soft));
-    r = u(r, pad(p, v(0.15, 1.45, 0.0), 0.85, 0.42));
-    r = u(r, pad(p, v(-0.75, 1.05, 0.32), 0.60, 0.30));
-    r = u(r, pad(p, v(0.45, 0.95, -0.50), 0.50, 0.25));
-    return r;
-}
 /// Scholar's rock: upright, waisted, pierced.
 fn rockA(p: V) S {
     var d = ell(p, v(0, 0.35, 0), v(0.75, 0.55, 0.60));
@@ -408,16 +378,10 @@ fn rubble(p: V) S {
     const d = ell(p, v(0, 0, 0), v(0.5, 0.42, 0.46)) + 0.22 * s.smooth(0.5, 0.0, s.chisel(p.add(v(3, 1, 2)), 1.4)) - 0.05;
     return m(d * 0.8, c(.stone));
 }
-/// Low scrub: two lopsided mounds, one far larger.
-fn bush(p: V) S {
-    var r = pad(p, v(-0.08, 0.26, 0.02), 0.62, 0.46);
-    r = u(r, pad(p, v(0.46, 0.16, 0.24), 0.30, 0.24));
-    return m(@max(r.d, -p.y - 0.05), r.m);
-}
 /// A tuft of moon-bleached grass: blades of unequal length leaning one way.
 fn reed(p: V) S {
     var d: f32 = 9;
-    for (0..11) |i| {
+    for (0..8) |i| {
         const a = @as(f32, @floatFromInt(i)) * 2.4;
         const k = s.hash(@floatFromInt(i), 3, 1);
         const r0 = 0.05 + 0.16 * @sqrt(k);
@@ -425,8 +389,8 @@ fn reed(p: V) S {
         const h = 0.55 + 0.65 * s.hash(@floatFromInt(i), 9, 4);
         const mid_ = o.add(v(@cos(a) * 0.05 + 0.05, h * 0.6, @sin(a) * 0.05));
         const tip = o.add(v(@cos(a) * 0.16 + 0.22 * h, h, @sin(a) * 0.16 + 0.04));
-        d = @min(d, cap(p, o, mid_, 0.040, 0.036));
-        d = @min(d, cap(p, mid_, tip, 0.036, 0.012));
+        d = @min(d, cap(p, o, mid_, 0.058, 0.054));
+        d = @min(d, cap(p, mid_, tip, 0.054, 0.016));
     }
     return m(d, if (p.y > 0.62 + 0.2 * s.noise(p, 5)) c(.reed) else c(.leaf_hi));
 }
@@ -479,13 +443,10 @@ fn flue(p: V) S {
     return m(smax(d, -p.y - 0.1, 0.02), if (p.y > 1.5 + 0.3 * s.noise(p, 2)) c(.soot) else c(.grit));
 }
 const flue_ = [_]Part{.{ .name = "flue", .f = flue, .lo = v(-0.75, -0.15, -0.7), .hi = v(0.75, 2.5, 0.7), .cell = 0.052, .chain = bone(0) }};
-const bush_ = [_]Part{.{ .name = "bush", .f = bush, .lo = v(-1.0, -0.1, -0.9), .hi = v(1.0, 0.95, 0.9), .cell = 0.060, .chain = bone(0) }};
 const reed_ = [_]Part{.{ .name = "reed", .f = reed, .lo = v(-0.5, -0.06, -0.5), .hi = v(0.9, 1.3, 0.6), .cell = 0.034, .chain = bone(0) }};
 const saggar_ = [_]Part{.{ .name = "saggar", .f = saggar, .lo = v(-1.2, -0.1, -1.1), .hi = v(1.3, 1.9, 1.0), .cell = 0.055, .chain = bone(0) }};
 const jar_ = [_]Part{.{ .name = "jar", .f = jar, .lo = v(-1.3, -0.15, -1.25), .hi = v(1.6, 1.9, 1.25), .cell = 0.055, .chain = bone(0) }};
 const mouth_ = [_]Part{.{ .name = "mouth", .f = mouth, .lo = v(-0.8, -0.1, -1.15), .hi = v(0.9, 1.7, 1.15), .cell = 0.052, .chain = bone(0) }};
-const pine_a = [_]Part{.{ .name = "pine", .f = pineA, .lo = v(-1.7, -0.05, -1.5), .hi = v(1.8, 2.75, 1.4), .cell = 0.070, .chain = bone(0) }};
-const pine_b = [_]Part{.{ .name = "pine", .f = pineB, .lo = v(-1.5, -0.05, -1.2), .hi = v(1.2, 2.1, 1.1), .cell = 0.062, .chain = bone(0) }};
 const rock_a = [_]Part{.{ .name = "rock", .f = rockA, .lo = v(-1.0, -0.08, -0.9), .hi = v(1.0, 2.1, 0.9), .cell = 0.055, .chain = bone(0) }};
 const rock_b = [_]Part{.{ .name = "rock", .f = rockB, .lo = v(-1.0, -0.08, -0.95), .hi = v(1.0, 0.95, 0.95), .cell = 0.042, .chain = bone(0) }};
 const lantern_ = [_]Part{.{ .name = "lantern", .f = lantern, .lo = v(-0.48, -0.04, -0.48), .hi = v(0.48, 1.75, 0.48), .cell = 0.026, .chain = bone(0) }};
@@ -494,4 +455,4 @@ const shard_ = [_]Part{.{ .name = "shard", .f = shard, .lo = v(-0.6, -0.4, -0.65
 const rubble_ = [_]Part{.{ .name = "rubble", .f = rubble, .lo = v(-0.7, -0.6, -0.65), .hi = v(0.7, 0.6, 0.65), .cell = 0.09, .chain = bone(0) }};
 
 /// Assets after the heroes, in assets.zig order.
-pub const all = [_][]const Part{ &melee, &ranged, &siege, &tower, &core, &barracks, &pine_a, &pine_b, &rock_a, &rock_b, &lantern_, &pedestal_, &shard_, &rubble_, &bush_, &reed_, &saggar_, &jar_, &mouth_, &flue_ };
+pub const all = [_][]const Part{ &melee, &ranged, &siege, &tower, &core, &barracks, &flora.pine_a, &flora.pine_b, &rock_a, &rock_b, &lantern_, &pedestal_, &shard_, &rubble_, &flora.bush_, &reed_, &saggar_, &jar_, &mouth_, &flue_ };

@@ -55,24 +55,21 @@ void main() {
     float fine = smoothstep(0.10, 0.02, px);
     float n0 = vnoise(p * 0.06 + 2.0), n1 = fbm(p * 0.16), n2 = fbm(p * 0.7 + 5.0), n3 = mix(0.5, vnoise(p * 3.0) * 0.6 + vnoise(p * 7.3) * 0.4, fine);
 
-    // Moss over trodden clay: feet keep the middle of every path bare, moss and litter bank up against the walls.
-    float open_ = smoothstep(0.3, 2.4, m.w + (n2 - 0.5) * 1.6);
-    vec3 moss = mix(srgb(ST_moss_lo), srgb(ST_moss_hi), smoothstep(0.25, 0.75, n1 * 0.6 + n2 * 0.4));
-    float crk = fbm(p * 0.55 + 31.0);
-    moss = mix(moss, srgb(ST_fern_lo) * (0.8 + 0.6 * n3), smoothstep(0.50, 0.68, n0 + (n2 - 0.5) * 0.5) * 0.75);
-    // Short nap: streaks that lie with the slope of a slow field.
-    float nap = vnoise(vec2(p.x * 3.0 + p.y * 2.0, p.y * 11.0 - p.x * 7.0) + n1 * 6.0);
-    moss *= mix(1.0, 0.70 + 0.60 * nap, fine);
-    vec3 dirt = mix(srgb(ST_dirt_lo), srgb(ST_dirt_hi), n2 * 0.6 + n3 * 0.4);
-    dirt *= 1.0 - 0.28 * smoothstep(0.035, 0.0, abs(crk - 0.5)) * fine; // dry cracks
-    float bare = smoothstep(0.42, 0.66, open_ * 0.55 + n2 * 0.35 + n3 * 0.15 + (n0 - 0.5) * 0.5);
-    vec3 base = mix(moss, dirt, bare * 0.85);
-    base *= 0.84 + 0.30 * n3;
-    float rough = 0.95, relief = n3 * 0.5 + n2 * 0.3;
-    // Gravel works loose where feet pass; leaves collect in the lee of walls and along drifts.
-    vec3 gr = stones(p * 2.7, 0.12 + 0.5 * smoothstep(0.50, 0.72, n1)) * fine;
-    base = mix(base, mix(srgb(ST_dirt_hi), srgb(ST_path_hi), gr.z) * (0.65 + 0.6 * gr.y), gr.x * bare * 0.8);
-    relief += gr.y * bare * 0.7;
+    // Painted floor: turf and trodden earth as clean shapes with a soft lip, each in two values and no grain.
+    float open_ = smoothstep(0.3, 2.4, m.w + (n2 - 0.5) * 1.2);
+    float blot = smoothstep(0.46, 0.56, n1 * 0.65 + n2 * 0.35);
+    vec3 moss = mix(srgb(ST_moss_lo), srgb(ST_moss_hi), 0.40 + 0.55 * blot);
+    moss = mix(moss, srgb(ST_fern_lo) * 1.15, smoothstep(0.52, 0.60, n0 + (n1 - 0.5) * 0.5) * 0.75);
+    vec3 dirt = mix(srgb(ST_dirt_lo), srgb(ST_dirt_hi), 0.35 + 0.5 * smoothstep(0.42, 0.56, n2 * 0.7 + n1 * 0.3));
+    float q_ = open_ * 0.55 + n1 * 0.30 + n2 * 0.30 + (n0 - 0.5) * 0.6;
+    float bare = smoothstep(0.60, 0.66, q_);
+    moss *= 1.0 - 0.28 * smoothstep(0.53, 0.60, q_);
+    vec3 base = mix(moss, dirt, bare * 0.9);
+    base *= 0.95 + 0.10 * n3;
+    float rough = 0.95, relief = bare * -0.25;
+    vec3 gr = stones(p * 1.7, 0.05 + 0.30 * smoothstep(0.52, 0.70, n1)) * fine;
+    base = mix(base, mix(srgb(ST_dirt_hi), srgb(ST_path_hi), gr.z) * (0.60 + 0.7 * gr.y), gr.x * bare * 0.9);
+    relief += gr.y * bare * 0.9;
     // Sherd litter, in drifts only.
     float drift = smoothstep(0.60, 0.74, n1 + (n0 - 0.5) * 0.4) * fine;
     if (drift > 0.01) {
@@ -94,11 +91,11 @@ void main() {
     if (m.x > 0.01) {
         vec2 fl = flags(p * 0.74 + (n2 - 0.5) * 0.4);
         float joint = smoothstep(0.10 + px, 0.03, fl.x);
-        vec3 path = mix(srgb(ST_path_lo), srgb(ST_path_hi), fl.y * 0.75 + n2 * 0.25) * (0.80 + 0.30 * n3);
+        vec3 path = mix(srgb(ST_path_lo), srgb(ST_path_hi), fl.y * 0.75 + n2 * 0.25) * (0.94 + 0.10 * n3);
+        // Each slab is a pillow: pale along the moon side of its edge, darker toward the joint.
+        path *= mix(0.74, 1.00, smoothstep(0.04, 0.22, fl.x));
         // Hairline splits across some slabs, moss creeping out of joints, the crown polished by traffic.
-        float split = smoothstep(0.016 + px * 0.3, 0.0, abs(crk - 0.5)) * step(0.45, fl.y) * fine;
-        path *= 1.0 - 0.25 * split;
-        float crown_ = smoothstep(0.75, 1.0, m.x);
+                float crown_ = smoothstep(0.75, 1.0, m.x);
         path = mix(path, path * 1.12, crown_ * smoothstep(0.1, 0.3, fl.x));
         float creep = smoothstep(0.34, 0.06, fl.x - (n2 - 0.45) * 0.5) * smoothstep(0.40, 0.62, n1 + (1.0 - crown_) * 0.22);
         path = mix(path, moss * 1.15, creep * 0.75);
@@ -107,7 +104,7 @@ void main() {
         lane = smoothstep(0.40, 0.46, m.x + (fl.y - 0.5) * 0.50 * smoothstep(0.9, 0.6, m.x) - joint * 0.12 + (n3 - 0.5) * 0.10);
         base *= 1.0 - 0.45 * smoothstep(0.02, 0.45, m.x) * (1.0 - lane);
         base = mix(base, path, lane);
-        relief = mix(relief, 0.9 - joint, lane);
+        relief = mix(relief, smoothstep(0.02, 0.22, fl.x) * 1.4 - 0.5, lane);
     }
 
     // Base court: coursed paving, two thin gold lines.
@@ -136,7 +133,7 @@ void main() {
     // Leaf fall: over everything but the polished middle, thick under walls.
     float fall = (0.10 + 0.55 * smoothstep(2.2, 0.2, m.w) + 0.5 * smoothstep(0.52, 0.72, n1)) * (1.0 - 0.8 * smoothstep(0.7, 1.0, m.x)) * (1.0 - 0.75 * pave) * (1.0 - 0.8 * smoothstep(0.2, 0.6, m.z));
     if (fine > 0.01 && wb.x > 0.4 && fall > 0.02) {
-        vec2 la = leaves(p * 1.35, fall * 0.6), lb = leaves(p * 2.3 + 19.0, fall * 0.65);
+        vec2 la = leaves(p * 1.1, fall * 0.35), lb = leaves(p * 1.6 + 19.0, fall * 0.30);
         vec3 lc = mix(srgb(ST_litter), srgb(ST_fern_lo) * 1.5, step(0.62, la.y)) * (0.55 + 0.7 * la.y);
         base = mix(base, lc, la.x * fine * 0.85);
         base = mix(base, srgb(ST_litter) * (0.45 + 0.6 * lb.y), lb.x * fine * 0.75);
@@ -155,7 +152,7 @@ void main() {
     vec3 bank = mix(srgb(ST_bank), srgb(ST_dirt_hi), n3 * 0.5) * (0.8 + 0.5 * smoothstep(0.5, 0.75, n3));
     base = mix(base, bank * 0.72, damp * 0.9);
     rough = mix(rough, 0.45, damp * 0.7);
-    vec3 bs = stones(p * 1.9 + 7.0, 0.35 + 0.5 * smoothstep(0.4, 0.6, n1)) * fine;
+    vec3 bs = stones(p * 1.9 + 7.0, 0.18 + 0.35 * smoothstep(0.4, 0.6, n1)) * fine;
     base = mix(base, mix(srgb(ST_bank), srgb(ST_path_hi), bs.z) * (0.55 + 0.6 * bs.y), bs.x * damp * 0.9);
     relief += bs.y * damp;
     // Wrack line: what the last high water left.
@@ -185,7 +182,7 @@ void main() {
         // Moving light on the shallows, weed beds further out.
         float ca = smoothstep(0.10, 0.0, abs(ha - 0.70)) * smoothstep(0.30, 0.05, depth) * smoothstep(0.45, 0.65, n1);
         wc += srgb(ST_mist) * ca * 0.04;
-        wc = mix(wc, srgb(ST_moss_lo) * 0.8, smoothstep(0.52, 0.66, crk + 0.04 * ha) * 0.55 * (1.0 - clear));
+        wc = mix(wc, srgb(ST_moss_lo) * 0.8, smoothstep(0.50, 0.56, n2 + 0.04 * ha) * 0.55 * (1.0 - clear));
         float line = abs(wb.x + 0.35 + (n2 - 0.5) * 1.2 + 0.10 * sin(t * 0.7 + n1 * 18.0));
         float shore = smoothstep(0.14, 0.0, line) * smoothstep(0.48, 0.70, fbm(p * 0.8 - t * 0.05));
         // Wavelets run in toward the bank and die there.
