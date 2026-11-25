@@ -38,6 +38,9 @@ app.zig = 一帧；main.zig = 交互入口；look.zig = 出图入口（固定步
 | gfx/swapchain.zig | 交换链、HDR/MSAA/深度图、bloom 链尺寸 |
 | gfx/pipelines.zig | 着色器模块与各通道管线（`pipeline()` 描述符） |
 | gfx/sync.zig | 图像布局屏障、缓冲到图像拷贝、视口 |
+| gfx/text.zig | 字形图集；raster_mac（CoreText）、raster_win（GDI）各管一个系统 |
+| src/win | Windows：window.zig 用 Win32 实现所用的 GLFW 子集，vulkan.zig 运行时加载（缺符号就加名字），udp.zig 收发 |
+| udp.zig | 一个 UDP 套接字，客户端与 gamed 共用 |
 | gfx/scene.zig | CPU 侧绘制列表（`Scene`）与镜像着色器输入的 extern 结构；renderer 再导出 |
 
 ## 渲染约定
@@ -66,4 +69,4 @@ app.zig = 一帧；main.zig = 交互入口；look.zig = 出图入口（固定步
 bench（fast）≤ 16.7ms；LOD 顶点：英雄 ≤60k、建筑 ≤25k、小兵 ≤10k、场景件 ≤3k；`assets.bin` ≤ 100MB（量化后目标 30MB）。
 
 ## 已知限制
-仅 macOS（CoreText 字形、Homebrew 路径）；无声音；窗口坐标按 720 虚拟高。
+macOS 与 Windows（x86_64，Win10+）；Windows 版由 `deploy/win.sh` 交叉编译；无声音；窗口坐标按 720 虚拟高。

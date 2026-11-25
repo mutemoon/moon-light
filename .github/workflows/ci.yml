@@ -9,6 +9,10 @@ on:
         description: Also run the full macOS check (10x minutes)
         type: boolean
         default: false
+      windows:
+        description: Also package the Windows client and run it on Windows (2x minutes)
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -34,6 +38,9 @@ jobs:
             zig build net -- verify "$RUNNER_TEMP/$seed.rep"
           done
       - run: zig build net -- bench
+      - run: sudo apt-get update && sudo apt-get install -y glslc libvulkan-dev
+      - name: The Windows client compiles
+        run: zig build client -Dtarget=x86_64-windows -Ddeps-prefix=/usr
   macos:
     if: inputs.macos
     runs-on: macos-26
@@ -48,3 +55,70 @@ jobs:
           node-version: 26
       - run: brew install glfw vulkan-headers vulkan-loader shaderc
       - run: zig build check
+  windows-package:
+    if: inputs.windows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.17.1
+      - run: sudo apt-get update && sudo apt-get install -y glslc libvulkan-dev zip
+      - run: PREFIX=/usr deploy/win.sh
+      - run: zig build gamed -Dtarget=x86_64-windows --prefix zig-out/win
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: moon-moba-windows
+          path: |
+            zig-out/moon-moba-windows.zip
+            zig-out/win/bin/moba-gamed.exe
+          retention-days: 14
+  windows:
+    if: inputs.windows
+    needs: windows-package
+    runs-on: windows-2025
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.17.1
+      - run: zig build test
+      - run: zig build net -- fingerprint
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: moon-moba-windows
+          path: dl
+      - name: Unpack; borrow the browser's software Vulkan driver (the runner has no GPU)
+        run: |
+          Expand-Archive dl/moon-moba-windows.zip -DestinationPath .
+          $dir = Get-ChildItem "C:\Program Files\Google\Chrome\Application", "C:\Program Files (x86)\Microsoft\Edge\Application" -Recurse -Filter vk_swiftshader_icd.json -ErrorAction SilentlyContinue | Select-Object -First 1 | ForEach-Object DirectoryName
+          if (-not $dir) { throw "no software Vulkan driver on this runner" }
+          Copy-Item "$dir\vulkan-1.dll" moon-moba
+          New-Item -Force "HKLM:\SOFTWARE\Khronos\Vulkan\Drivers" | Out-Null
+          New-ItemProperty -Force "HKLM:\SOFTWARE\Khronos\Vulkan\Drivers" -Name "$dir\vk_swiftshader_icd.json" -Value 0 -PropertyType DWord | Out-Null
+      - name: Draw, then join a local server
+        run: |
+          $env:MOON_QUIET = "1"
+          function Look($topic, $log) {
+            $p = Start-Process moon-moba/moba.exe "--look $topic" -PassThru -NoNewWindow -RedirectStandardError $log -RedirectStandardOutput "$log.out"
+            $null = $p.Handle
+            if (-not $p.WaitForExit(600000)) { $p.Kill(); Get-Content $log; throw "$topic hung" }
+            Get-Content $log
+            if ($p.ExitCode -ne 0) { throw "$topic failed: $($p.ExitCode)" }
+          }
+          Look smoke smoke.log
+          Look ui ui.log
+          $server = Start-Process (Get-ChildItem -Recurse dl -Filter moba-gamed.exe).FullName "--code CITEST-01 --wait 1" -PassThru -NoNewWindow
+          try { Look net:127.0.0.1:27600/CITEST-01 net.log } finally { $server.Kill() }
+          if (-not (Select-String -Quiet '"ok":true' net.log)) { throw "did not join" }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: windows-look
+          path: zig-out/look
+          retention-days: 14

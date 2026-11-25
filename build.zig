@@ -70,6 +70,7 @@ pub fn build(b: *std.Build) void {
     const exe = b.addExecutable(.{ .name = "moba", .root_module = mod });
     if (windows) exe.subsystem = .windows; // no console window
     b.installArtifact(exe);
+    b.step("client", "Only compile the client, without sculpting assets").dependOn(&exe.step);
     const run = b.addRunArtifact(exe);
     run.step.dependOn(b.getInstallStep());
     run.addPassthruArgs();
