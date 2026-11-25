@@ -6,6 +6,9 @@ on:
       package:
         description: URL of the older package (zip)
         required: true
+      probe:
+        description: URL of a moba-net.exe to run the updater with first, showing its errors
+        required: false
 permissions:
   contents: read
 jobs:
@@ -28,6 +31,15 @@ jobs:
           New-Item -Force "HKLM:\SOFTWARE\Khronos\Vulkan\Drivers" | Out-Null
           New-ItemProperty -Force "HKLM:\SOFTWARE\Khronos\Vulkan\Drivers" -Name "$dir\vk_swiftshader_icd.json" -Value 0 -PropertyType DWord | Out-Null
           Get-ChildItem moon-moba
+      - name: Probe
+        if: inputs.probe != ''
+        env:
+          PROBE: ${{ inputs.probe }}
+        run: |
+          curl.exe -fsSL --retry 3 -o net.exe $env:PROBE
+          Copy-Item -Recurse moon-moba probe
+          & .\net.exe update probe https://117.72.214.5/moon/update 39ae62ea18f6edef7400b984c30fa869103d6a830fb5051240e39e0fd808ab85 1 windows-x86_64
+          exit 0
       - name: Start it and wait for the new build
         run: |
           $env:MOON_QUIET = "1"
@@ -38,7 +50,7 @@ jobs:
           $p = Start-Process moon-moba\moba.exe -PassThru -WorkingDirectory moon-moba -RedirectStandardError old.log
           $null = $p.Handle
           $done = $false
-          foreach ($i in 1..240) {
+          foreach ($i in 1..80) {
             Start-Sleep 3
             $now = (Get-FileHash moon-moba\moba.exe -Algorithm SHA256 -ErrorAction SilentlyContinue).Hash
             if ($now -and $now.ToLower() -eq $want) { $done = $true; break }

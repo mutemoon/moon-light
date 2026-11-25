@@ -146,9 +146,15 @@ pub const Updater = struct {
         u.state.store(.ready, .release);
     }
 
+    /// The log is all we get from a machine that cannot reach us.
+    fn offline(e: anyerror) error{Offline} {
+        std.debug.print("update: {s}\n", .{@errorName(e)});
+        return error.Offline;
+    }
+
     fn get(u: *Updater, http: *std.http.Client, arena: std.mem.Allocator, url: []const u8) ![]const u8 {
         var out: std.Io.Writer.Allocating = .init(arena);
-        const res = http.fetch(.{ .location = .{ .url = url }, .response_writer = &out.writer }) catch return error.Offline;
+        const res = http.fetch(.{ .location = .{ .url = url }, .response_writer = &out.writer }) catch |e| return offline(e);
         if (u.stop.load(.acquire)) return error.Stopped;
         if (res.status != .ok) return error.Offline;
         return out.written();
@@ -175,10 +181,10 @@ pub const Updater = struct {
 
     fn fetch(u: *Updater, http: *std.http.Client, arena: std.mem.Allocator, root: Dir, at: []const u8, f: File) !void {
         const url = try std.fmt.allocPrint(arena, "{s}/f/{s}.gz", .{ u.o.url, f.sha256 });
-        var req = http.request(.GET, std.Uri.parse(url) catch return error.Damaged, .{ .headers = .{ .accept_encoding = .omit } }) catch return error.Offline;
+        var req = http.request(.GET, std.Uri.parse(url) catch return error.Damaged, .{ .headers = .{ .accept_encoding = .omit } }) catch |e| return offline(e);
         defer req.deinit();
-        req.sendBodiless() catch return error.Offline;
-        var res = req.receiveHead(&.{}) catch return error.Offline;
+        req.sendBodiless() catch |e| return offline(e);
+        var res = req.receiveHead(&.{}) catch |e| return offline(e);
         if (res.head.status != .ok) return error.Offline;
         var transfer: [16 * 1024]u8 = undefined;
         var window: [std.compress.flate.max_window_len]u8 = undefined;
