@@ -105,9 +105,31 @@ pub fn build(b: *std.Build) void {
     run_symbols_check.has_side_effects = true;
     run_symbols_check.addArgs(&.{ "--check", "docs/symbols.md" });
 
+    const net = b.addExecutable(.{ .name = "moba-net", .root_module = b.createModule(.{ .root_source_file = b.path("src/net_main.zig"), .target = target, .optimize = .safe }) });
+    const run_net = b.addRunArtifact(net);
+    run_net.addPassthruArgs();
+    b.step("net", "Protocol tools, JSON on stdout: -- fingerprint|record|verify|bench").dependOn(&run_net.step);
+
+    const proto = b.addExecutable(.{ .name = "proto", .root_module = b.createModule(.{ .root_source_file = b.path("src/proto_main.zig"), .target = host }) });
+    const run_proto = b.addRunArtifact(proto);
+    run_proto.has_side_effects = true;
+    b.step("proto", "Regenerate web/proto/gen.ts from src/net/api.zig").dependOn(&run_proto.step);
+    const run_proto_check = b.addRunArtifact(proto);
+    run_proto_check.has_side_effects = true;
+    run_proto_check.addArg("--check");
+    const run_proto_ts = b.addSystemCommand(&.{ "node", "--test", "web/proto/proto.test.ts" });
+    run_proto_ts.has_side_effects = true;
+    run_proto_ts.step.dependOn(&run_proto_check.step);
+
+    // Everything that builds without a GPU toolchain: what Linux CI and the game server need.
+    const core = b.step("check-core", "Simulation, protocol and docs checks; no graphics dependencies");
+    core.dependOn(&run_tests.step);
+    core.dependOn(&run_lint.step);
+    core.dependOn(&run_symbols_check.step);
+    core.dependOn(&run_proto_ts.step);
+    core.dependOn(&net.step);
+
     const check = b.step("check", "Everything cheap: build + test + lint");
     check.dependOn(b.getInstallStep());
-    check.dependOn(&run_tests.step);
-    check.dependOn(&run_lint.step);
-    check.dependOn(&run_symbols_check.step);
+    check.dependOn(core);
 }

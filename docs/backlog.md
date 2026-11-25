@@ -15,7 +15,10 @@
 10. **地图二期** ｜ moon.map、combat/ai、props.zig ｜ 蓝营/红营/小营放野怪（现为空地标记）；桥、断瓷岸；窑口火光
 11. **资产体积** ｜ sculpt/main.zig、renderer ｜ 顶点量化+减面，assets.bin ≤30MB
 
+12. **联机平台** ｜ net-arch.md ｜ 按第 10 节分段；第 1 段已完成，下一段 2（传输、快照、gamed）
+
 ## 小修
+- 每局内存 9.9MB（World 3.7 + Nav 6.2），p99 tick 437µs 来自寻路；net-arch 第 4 节
 - sim 循环依赖未拆净：`Game` 结构与 `tick` 仍在 game.zig，combat/ai/movement/abilities/kits/shop 仍 import game.zig（约 190 处 `g.method()` 调用）。彻底拆开需把 Game 状态移到 state.zig，系统改为自由函数
 - tick 约 24 µs：nav 格子 50 单位（280×280），`snap` 与 A* 仍偏贵
 - 审阅场地被墙挡：`anim:warden` 的 E 行冲进墙后、cast 取景被遮；需要一块空场或关掉墙

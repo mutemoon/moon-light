@@ -16,6 +16,8 @@ zig build look -- <主题>             # 出图 zig-out/look/<主题>.png 并打
 zig build plan                       # 地图平面 → zig-out/look/plan.png（地图只改 src/sim/moon.map）
 zig build sketch                     # 剪影方案 → zig-out/look/sketch.png
 zig build sim -- 40 60 warden        # 无头对局：平衡与崩溃
+zig build net -- bench               # 协议工具：fingerprint|record|verify|bench，末行 JSON
+zig build proto                      # src/net/api.zig → web/proto/gen.ts
 ```
 构建约：改代码 4s，改 shader 4s，改雕刻 12s。
 
@@ -27,7 +29,8 @@ zig build sim -- 40 60 warden        # 无头对局：平衡与崩溃
 5. 美术规则以 `docs/art.md` 为准，英雄以 `docs/heroes.md` 为准：**先改文档再改代码**。
 6. 不平均（art.md 第一原则）：你习惯循环/镜像/复用，造型里这是错误。
 7. 只打磨磐；`docs/standard.md` 全勾之前不开新英雄。
-8. 没看过图不算完成；指标超出 art.md 区间要修或说明。
+8. 上线的类型只写在 `src/net`（对局线 = Zig 类型，控制面 = `api.zig`）；不手写第二份。
+9. 没看过图不算完成；指标超出 art.md 区间要修或说明。
 
 ## 收工
 `zig build check` 过 → 看 `smoke` + 受影响主题 → 更新 `docs/backlog.md`（划掉、补新发现）→ 有证据才改评分表 → 一句话结论。
@@ -89,7 +92,7 @@ zig build sim -- 40 60 warden        # 无头对局：平衡与崩溃
 | **联机与运营** | | | |
 | 联机 | 0.5 | 无 | 模拟确定性已备；无网络 |
 | 账号匹配 | 0 | 无 | 无 |
-| 回放与观战 | 0.5 | 无 | 确定性可支持；未录制命令 |
+| 回放与观战 | 1.5 | 测 | 25 分钟 6 人局逐位重放；无界面、无观战 |
 | 数据统计 | 1 | 测 | 只有无头 sim 文本输出 |
 | **工程** | | | |
 | 架构 | 6.5 | 看 | 模拟/表现分离、数据分层；英雄分发仍直连磐 |
@@ -113,6 +116,7 @@ zig build sim -- 40 60 warden        # 无头对局：平衡与崩溃
 | docs/heroes.md | 动英雄或玩法（只读对应一节） |
 | docs/standard.md | 英雄验收条目与审阅流程 |
 | docs/arch.md | 动渲染/ECS/构建 |
+| docs/net-arch.md | 动 src/net、web、服务器、数据库、CI |
 | docs/symbols.md | 找声明的文件与行号（`zig build symbols` 生成，`check` 校验不过期） |
 
 文档写法：祈使句、表格、不写历史和理由散文。行数预算由 lint 强制，超了就删旧的。

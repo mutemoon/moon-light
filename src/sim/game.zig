@@ -23,6 +23,7 @@ pub const Event = types.Event;
 pub const DamageEvent = types.DamageEvent;
 pub const Command = types.Command;
 pub const HeroPick = types.HeroPick;
+pub const Roster = types.Roster;
 
 pub const first_wave: f32 = 12;
 pub const wave_interval: f32 = 28;
@@ -39,6 +40,8 @@ pub const Options = struct {
     autoplay: bool = false,
     /// no waves, no bots; used by training and look.zig
     sandbox: bool = false,
+    /// Networked and recorded matches: overrides player/side/autoplay for control and hero picks.
+    roster: ?types.Roster = null,
 };
 
 pub const Game = struct {
@@ -99,12 +102,14 @@ pub const Game = struct {
             // Roster: slots cycle through the hero list, the player's pick goes mid.
             for (0..team_size) |i| {
                 const base: usize = if (t == opt.side) @intFromEnum(opt.player) else 0;
-                const kind: data.HeroKind = @enumFromInt((base + i) % data.hero_count);
+                const seat: ?types.Seat = if (opt.roster) |ro| ro[t][i] else null;
+                const kind: data.HeroKind = if (seat) |s| s.hero else @enumFromInt((base + i) % data.hero_count);
                 const lane = map.laneFor(([_]u8{ 1, 0, 2 })[i], team);
                 const e = g.spawnHero(kind, team, @intCast(i));
                 g.heroes[t][i] = e;
                 if (t == opt.side and i == 0) g.player = e;
-                if (!opt.sandbox and (!(t == opt.side and i == 0) or opt.autoplay)) w.set(e, .bot, .{ .lane = lane });
+                const human = if (seat) |s| s.control == .human else t == opt.side and i == 0 and !opt.autoplay;
+                if (!opt.sandbox and !human) w.set(e, .bot, .{ .lane = lane });
             }
         }
         g.sandbox = opt.sandbox;
@@ -118,6 +123,11 @@ pub const Game = struct {
         g.w.deinit();
         g.gpa.destroy(g.nav);
         g.gpa.destroy(g);
+    }
+
+    /// Hero of a flat seat index: team 0's slots first, then team 1's.
+    pub fn seatHero(g: *const Game, seat: u8) Entity {
+        return g.heroes[seat / team_size][seat % team_size];
     }
 
     fn spawnHero(g: *Game, kind: data.HeroKind, team: u8, slot: u8) Entity {

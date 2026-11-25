@@ -10,6 +10,7 @@ const approx = std.testing.expectApproxEqAbs;
 
 test {
     _ = @import("ecs.zig");
+    _ = @import("net/tests.zig");
     _ = @import("sim/data.zig");
     _ = @import("sim/map.zig");
 }

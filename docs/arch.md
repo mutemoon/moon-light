@@ -14,6 +14,10 @@ app.zig = 一帧；main.zig = 交互入口；look.zig = 出图入口（固定步
 | sim/types.zig | Entity、dt、team_size、Event、DamageEvent、Command、HeroPick；game.zig 再导出，系统直接引用它 |
 | sim/game.zig | 调度、命令、事件、出兵、经济；`Options.sandbox` 给出图/测试 |
 | sim/data.zig | 全部数值；`Ability.kind=.special` 走 kits |
+| sim/hash.zig | 整局状态摘要（不含特效），回放与分叉检查 |
+| net/bits.zig codec.zig | 位流与编译期编解码；`fingerprint` 布局指纹 |
+| net/replay.zig | 录制、重放校验 |
+| net/api.zig gen_ts.zig | 控制面契约与 TS 生成；`web/proto/runtime.ts` 解释生成表 |
 | sim/kits.zig | 招牌机制与状态 `comp.Hero.kit` |
 | sim/abilities.zig | `cast` 起手 → `castSystem` 前摇/打断/缓冲 → `resolve` 生效。bolt/zone/nova 是通用原语，暂无英雄使用 |
 | sim/combat.zig ai.zig movement.zig map.zig shop.zig | 见文件头 |

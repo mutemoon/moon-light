@@ -1,0 +1,120 @@
+//! `zig build net -- <command>`: protocol and determinism checks for agents and CI.
+//! Contract: the last stdout line is one JSON object with `ok`; the exit code agrees with it.
+const std = @import("std");
+const game = @import("sim/game.zig");
+const codec = @import("net/codec.zig");
+const replay = @import("net/replay.zig");
+const state_hash = @import("sim/hash.zig");
+
+const usage = "net: fingerprint | record FILE [seed] [minutes] [humans] | verify FILE | bench\n";
+
+pub fn main(init: std.process.Init) !void {
+    var it = init.minimal.args.iterate();
+    _ = it.next();
+    const cmd = it.next() orelse "";
+    const eq = std.mem.eql;
+    if (eq(u8, cmd, "fingerprint")) return report(init.io, .{ .ok = true, .proto = std.fmt.hex(replay.fingerprint) });
+    if (eq(u8, cmd, "record")) {
+        const path = it.next() orelse return error.MissingArgument;
+        const seed = if (it.next()) |s| try std.fmt.parseInt(u64, s, 10) else 1;
+        const minutes = if (it.next()) |s| try std.fmt.parseFloat(f32, s) else 5;
+        const humans = if (it.next()) |s| try std.fmt.parseInt(u8, s, 10) else 2;
+        return record(init, path, seed, minutes, humans);
+    }
+    if (eq(u8, cmd, "verify")) {
+        const path = it.next() orelse return error.MissingArgument;
+        const bytes = try std.Io.Dir.cwd().readFileAlloc(init.io, path, init.gpa, .unlimited);
+        defer init.gpa.free(bytes);
+        const r = replay.verify(init.gpa, bytes) catch |e| return fail(init.io, @errorName(e));
+        try report(init.io, .{ .ok = r.diverged_at == null, .ticks = r.ticks, .commands = r.commands, .checkpoints = r.checkpoints, .hash = std.fmt.hex(r.hash), .winner = r.winner, .diverged_at = r.diverged_at });
+        if (r.diverged_at != null) std.process.exit(1);
+        return;
+    }
+    if (eq(u8, cmd, "bench")) return bench(init);
+    std.debug.print(usage, .{});
+    return fail(init.io, "usage");
+}
+
+fn report(io: std.Io, v: anytype) !void {
+    var buf: [1024]u8 = undefined;
+    var w = std.Io.File.stdout().writerStreaming(io, &buf);
+    try std.json.Stringify.value(v, .{}, &w.interface);
+    try w.interface.writeAll("\n");
+    try w.interface.flush();
+}
+fn fail(io: std.Io, reason: []const u8) !void {
+    try report(io, .{ .ok = false, .@"error" = reason });
+    std.process.exit(1);
+}
+
+fn roster(humans: u8) game.Roster {
+    var r: game.Roster = undefined;
+    for (&r, 0..) |*team, t| for (team, 0..) |*s, i| {
+        // Humans alternate between the sides.
+        s.* = .{ .control = if (i * 2 + t < humans) .human else .bot, .hero = .warden };
+    };
+    return r;
+}
+
+fn record(init: std.process.Init, path: []const u8, seed: u64, minutes: f32, humans: u8) !void {
+    const ro = roster(humans);
+    const g = try game.Game.create(init.gpa, .{ .seed = seed, .roster = ro });
+    defer g.destroy();
+    var rec = try replay.Recorder.init(init.gpa, g, seed, ro);
+    defer rec.deinit();
+    var prng: std.Random.DefaultPrng = .init(seed ^ 0x5eed);
+    var n: u32 = 0;
+    while (g.time < minutes * 60 and g.winner == null) {
+        for (0..2 * game.team_size) |seat| {
+            if (ro[seat / game.team_size][seat % game.team_size].control == .bot) continue;
+            // About four clicks a second, like an active player.
+            if (prng.random().float(f32) > 4 * game.dt) continue;
+            try rec.command(@intCast(seat), replay.monkey(prng.random()));
+            n += 1;
+        }
+        try rec.step();
+        g.events.clearRetainingCapacity();
+    }
+    const bytes = try rec.finish();
+    try std.Io.Dir.cwd().writeFile(init.io, .{ .sub_path = path, .data = bytes });
+    try report(init.io, .{ .ok = true, .ticks = rec.tick, .commands = n, .bytes = bytes.len, .hash = std.fmt.hex(state_hash.of(g)) });
+}
+
+fn bench(init: std.process.Init) !void {
+    const clock = std.Io.Clock.awake;
+    const g = try game.Game.create(init.gpa, .{ .seed = 1, .roster = roster(0) });
+    defer g.destroy();
+    const ticks = 30 * 60 * 10;
+    const samples = try init.gpa.alloc(u64, ticks);
+    defer init.gpa.free(samples);
+    for (samples) |*s| {
+        const t = clock.now(init.io);
+        g.tick();
+        s.* = @intCast(t.durationTo(clock.now(init.io)).nanoseconds);
+        g.events.clearRetainingCapacity();
+    }
+    std.mem.sort(u64, samples, {}, std.sort.asc(u64));
+    var prng: std.Random.DefaultPrng = .init(1);
+    var buf: [64]u8 = undefined;
+    var bytes: u64 = 0;
+    const n = 1_000_000;
+    const t = clock.now(init.io);
+    for (0..n) |_| {
+        const b = try codec.pack(&buf, replay.monkey(prng.random()));
+        bytes += b.len;
+        std.mem.doNotOptimizeAway(try codec.unpack(game.Command, b));
+    }
+    const codec_ns: u64 = @intCast(@divTrunc(t.durationTo(clock.now(init.io)).nanoseconds, n));
+    var world: usize = @sizeOf(game.comp.World);
+    inline for (comptime @typeInfo(game.comp.Spec).@"struct".field_types) |C| world += @as(usize, game.comp.World.capacity_n) * (@sizeOf(C) + 4);
+    try report(init.io, .{
+        .ok = true,
+        .tick_us_p50 = samples[ticks / 2] / 1000,
+        .tick_us_p99 = samples[ticks * 99 / 100] / 1000,
+        .tick_us_max = samples[ticks - 1] / 1000,
+        .command_roundtrip_ns = codec_ns,
+        .command_bytes_avg = @as(f32, @floatFromInt(bytes)) / n,
+        .world_kb = world / 1024,
+        .nav_kb = @sizeOf(game.map.Nav) / 1024,
+    });
+}

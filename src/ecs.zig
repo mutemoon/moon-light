@@ -21,6 +21,7 @@ pub const Entity = packed struct(u32) {
 pub fn World(comptime Spec: type, comptime capacity: u16) type {
     return struct {
         const Self = @This();
+        pub const capacity_n = capacity;
         pub const Tag = std.meta.FieldEnum(Spec);
         const ncomp = @typeInfo(Tag).@"enum".field_names.len;
         const absent: u16 = std.math.maxInt(u16);
@@ -96,7 +97,7 @@ pub fn World(comptime Spec: type, comptime capacity: u16) type {
         }
 
         pub fn valid(w: *const Self, e: Entity) bool {
-            return e.gen != 0 and w.alive[e.index] and w.gens[e.index] == e.gen;
+            return e.gen != 0 and e.index < capacity and w.alive[e.index] and w.gens[e.index] == e.gen;
         }
 
         pub fn set(w: *Self, e: Entity, comptime tag: Tag, value: T(tag)) void {

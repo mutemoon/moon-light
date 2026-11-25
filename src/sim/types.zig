@@ -52,5 +52,10 @@ pub const Command = union(enum) {
     use_item: u8,
 };
 
+pub const Control = enum { human, bot };
+pub const Seat = struct { control: Control, hero: data.HeroKind };
+/// Who plays each hero, per team and slot.
+pub const Roster = [2][team_size]Seat;
+
 pub const HeroPick = struct { kind: data.HeroKind, lane: u8 };
 
