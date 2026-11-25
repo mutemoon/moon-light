@@ -14,7 +14,6 @@ export default defineConfig({
     exports: {
       Hub: exports.durableObject({ storage: "sqlite" }),
       RoomObject: exports.durableObject({ storage: "sqlite" }),
-      RoomDirectory: exports.durableObject({ storage: "sqlite" }),
       QueueObject: exports.durableObject({ storage: "sqlite" }),
       Fleet: exports.durableObject({ storage: "sqlite" }),
       Limiter: exports.durableObject({ storage: "sqlite" }),
@@ -24,7 +23,6 @@ export default defineConfig({
       CACHE: bindings.kv({ id: "55785a59f9a70c496d917494710840fc" }),
       HUB: object("Hub"),
       ROOM: object("RoomObject"),
-      ROOMS: object("RoomDirectory"),
       QUEUE: object("QueueObject"),
       FLEET: object("Fleet"),
       LIMITER: object("Limiter"),

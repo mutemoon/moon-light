@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import type { ApiError } from "@moon/proto/gen";
 import { forgotPassword, login, register, resendVerify, resetPassword, sweepExpired, verifyEmail } from "./auth/service.ts";
 import { authenticate, closeSession } from "./auth/session.ts";
-import { type Env, fleetOf, hubOf, queueOf, roomOf, roomsOf } from "./env.ts";
+import { type Env, fleetOf, hubOf, queueOf, roomOf } from "./env.ts";
 import { acceptFriend, blockFriend, listFriends, removeFriend, requestFriend } from "./friends/service.ts";
 import { history, settle } from "./match/settle.ts";
 import { leaderboard, profileOf, standingsOf } from "./profile/service.ts";
@@ -107,7 +107,7 @@ bind(app, "createRoom", async ({ env, account }, { name, password, hidden }) => 
 });
 bind(app, "rooms", async ({ env, account }) => {
   await enforce(env, `rooms:${account.id}`, PER_ACCOUNT);
-  return { rooms: await roomsOf(env).list() };
+  return { rooms: await queueOf(env).rooms() };
 });
 bind(app, "joinRoom", async ({ env, account }, { code, password }) => {
   await enforce(env, `room:${account.id}`, PER_ACCOUNT);
@@ -154,7 +154,6 @@ bind(app, "report", async ({ env }, report) => {
 export { Fleet } from "./fleet/object.ts";
 export { Hub } from "./hub/object.ts";
 export { QueueObject } from "./queue/object.ts";
-export { RoomDirectory } from "./room/directory.ts";
 export { RoomObject } from "./room/object.ts";
 export { Limiter } from "./shared/limiter.ts";
 

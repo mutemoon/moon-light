@@ -1,14 +1,29 @@
 import { DurableObject } from "cloudflare:workers";
-import type { Queue } from "@moon/proto/gen";
+import type { Queue, RoomSummary } from "@moon/proto/gen";
 import { type Env, hubOf } from "../env.ts";
 import { launch } from "../match/launch.ts";
 import { pickGroup, splitTeams, type Ticket } from "../rating/rating.ts";
+import { RoomDirectory } from "../room/directory.ts";
 import { DomainError, domainErrorOf } from "../shared/errors.ts";
 
 const PREFIX = "ticket:";
 const ROUND_MS = 1000;
 
 export class QueueObject extends DurableObject<Env> {
+  private readonly directory = new RoomDirectory(this.ctx.storage);
+
+  async listRoom(summary: RoomSummary): Promise<void> {
+    await this.directory.put(summary);
+  }
+
+  async unlistRoom(code: string): Promise<void> {
+    await this.directory.remove(code);
+  }
+
+  async rooms(): Promise<RoomSummary[]> {
+    return this.directory.list();
+  }
+
   async enter(account: string, points: number): Promise<Queue> {
     await hubOf(this.env, account).claim(account, { kind: "queue" });
     const ticket: Ticket = { account, points, since: Date.now() };

@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import type { ArrangeSeat, HeroKind, Profile, Room, RoomSeat, RoomSummary, TakeSeat } from "@moon/proto/gen";
-import { type Env, hubOf, roomsOf } from "../env.ts";
+import { type Env, hubOf, queueOf } from "../env.ts";
 import { launch } from "../match/launch.ts";
 import { DomainError } from "../shared/errors.ts";
 import { sha256 } from "../shared/ids.ts";
@@ -110,7 +110,7 @@ export class RoomObject extends DurableObject<Env> {
 
   private async close(code: string): Promise<void> {
     await this.ctx.storage.deleteAll();
-    await roomsOf(this.env).remove(code);
+    await queueOf(this.env).unlistRoom(code);
   }
 
   private async state(): Promise<State> {
@@ -142,7 +142,7 @@ export class RoomObject extends DurableObject<Env> {
   private async save(state: State): Promise<Room> {
     await this.ctx.storage.put(STATE, state);
     await this.ctx.storage.setAlarm(Date.now() + IDLE_MS);
-    if (!state.room.hidden) await roomsOf(this.env).put(summaryOf(state.room));
+    if (!state.room.hidden) await queueOf(this.env).listRoom(summaryOf(state.room));
     await Promise.all(members(state.room).map((id) => hubOf(this.env, id).push({ type: "room", data: state.room })));
     return state.room;
   }

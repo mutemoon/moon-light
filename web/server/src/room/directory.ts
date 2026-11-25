@@ -1,6 +1,4 @@
-import { DurableObject } from "cloudflare:workers";
 import type { RoomSummary } from "@moon/proto/gen";
-import type { Env } from "../env.ts";
 
 const PREFIX = "room:";
 const LIFETIME_MS = 31 * 60 * 1000;
@@ -11,19 +9,25 @@ interface Entry {
   at: number;
 }
 
-export class RoomDirectory extends DurableObject<Env> {
+export class RoomDirectory {
+  private readonly storage: DurableObjectStorage;
+
+  constructor(storage: DurableObjectStorage) {
+    this.storage = storage;
+  }
+
   async put(summary: RoomSummary): Promise<void> {
-    await this.ctx.storage.put<Entry>(PREFIX + summary.code, { summary, at: Date.now() });
+    await this.storage.put<Entry>(PREFIX + summary.code, { summary, at: Date.now() });
   }
 
   async remove(code: string): Promise<void> {
-    await this.ctx.storage.delete(PREFIX + code);
+    await this.storage.delete(PREFIX + code);
   }
 
   async list(): Promise<RoomSummary[]> {
-    const entries = await this.ctx.storage.list<Entry>({ prefix: PREFIX });
+    const entries = await this.storage.list<Entry>({ prefix: PREFIX });
     const stale = [...entries].filter(([, e]) => e.at + LIFETIME_MS < Date.now()).map(([key]) => key);
-    if (stale.length > 0) await this.ctx.storage.delete(stale.slice(0, 128));
+    if (stale.length > 0) await this.storage.delete(stale.slice(0, 128));
     return [...entries]
       .filter(([key]) => !stale.includes(key))
       .map(([, e]) => e)
