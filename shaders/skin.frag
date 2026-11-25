@@ -26,7 +26,7 @@ float height(vec3 p, vec3 w) {
     if (v_fam == FAM_stone) return n3(p * 9.0, w) * 1.6 + n3(p * 40.0, w) * 0.35;
     if (v_fam == FAM_gold) return n3(p * 24.0, w) * 0.30;
     if (v_fam == FAM_silk) return n3(p * 12.0, w) * 0.45;
-    if (v_fam == FAM_leaf) return n1(p * 14.0) * 2.2;
+    if (v_fam == FAM_leaf) return 0.0;
     if (v_fam == FAM_clay) return n3(p * 7.0, w) * 1.2 + n3(p * 34.0, w) * 0.5;
     if (v_fam == FAM_linen) return n3(p * 9.0, w) * 0.9 + n3(p * 60.0, w) * 0.25;
     if (v_fam == FAM_wood) return fbm(vec2(p.y * 6.0, (p.x + p.z) * 70.0)) * 0.7;
@@ -58,7 +58,7 @@ void main() {
     float var = -1.0; // rock reuses its relief as tone
     if (fade > 0.01) {
         float h;
-        if (v_fam == FAM_rock) { var = n1(v_bind * 2.2, w); h = var * 6.0; } else h = height(v_bind, w);
+        if (v_fam == FAM_rock) { var = n1(v_bind * 2.2, w); h = var * 0.9; } else h = height(v_bind, w);
         vec3 dpx = dFdx(v_pos), dpy = dFdy(v_pos);
         vec3 r1 = cross(dpy, gn), r2 = cross(gn, dpx);
         float det = dot(dpx, r1);
@@ -71,9 +71,9 @@ void main() {
     vec3 base = srgb(v_color.rgb);
 
     // Shared hand-painted treatment: broad value variation, darker recesses, lighter edges.
-    if (var < 0.0) var = v_fam == FAM_rock ? n1(v_bind * 2.2, w) : v_fam == FAM_leaf ? n1(v_bind * 6.0) : n3(v_bind * 6.0, w);
+    if (var < 0.0) var = v_fam == FAM_rock ? n1(v_bind * 2.2, w) : v_fam == FAM_leaf ? 0.5 : n3(v_bind * 6.0, w);
     float lift = smoothstep(0.05, 0.45, edge), cav = smoothstep(-0.05, -0.5, edge);
-    float tone = v_fam == FAM_porcelain ? 0.10 : 0.30;
+    float tone = v_fam == FAM_porcelain || v_fam == FAM_leaf ? 0.10 : 0.30;
     base *= 1.0 - tone * 0.5 + tone * var;
     base *= 1.0 - 0.45 * cav;
     base = mix(base, base * 1.35 + 0.02, lift * 0.45);
@@ -85,21 +85,15 @@ void main() {
     }
     if (v_fam == FAM_rock) { // walls: bind space is the world; metal carries "built"
         float built = metal; metal = 0.0;
-        vec3 p = v_bind;
+        vec3 p = v_pos;
         float a = n1(p * 0.5), c = var;
-        // Wild: bedding planes, iron stains, a thin seam of old sherds.
-        float y = p.y + (a - 0.5) * 1.6;
-        float bed = smoothstep(0.30, 0.75, vnoise(vec2(y * 2.6, (p.x + p.z) * 0.18)));
-        vec3 wild = base * (0.55 + 0.45 * c) * mix(0.72, 1.10, bed);
-        // Cracks between blocks, damp runs below them, pale lichen rosettes on dry faces.
-        float crk = smoothstep(0.045, 0.0, abs(a - 0.5)) * smoothstep(0.10, 0.03, texel);
-        wild *= 1.0 - 0.45 * crk;
-        wild *= 1.0 - 0.28 * smoothstep(0.55, 0.75, vnoise(vec2((p.x + p.z) * 1.3, p.y * 0.22))) * (1.0 - w.y);
-        float lich = smoothstep(0.66, 0.72, c) * smoothstep(0.50, 0.62, a);
-        wild = mix(wild, srgb(ST_celadon) * 0.55, lich * (0.35 + 0.4 * c));
-        wild = mix(wild, srgb(ST_rust) * 0.45, smoothstep(0.62, 0.8, a) * 0.30);
-        float seam = smoothstep(0.16, 0.04, abs(y - 0.85)) * smoothstep(0.45, 0.6, vnoise(p.xz * 0.23 + 3.0));
-        wild = mix(wild, srgb(ST_clay) * 0.8, seam * step(0.56, vnoise(p.xz * 5.0 + p.y * 4.0)) * 0.7);
+        // Wild: painted planes. Three values by facing, a cool foot, clean pale edges; one slow hue drift, no grain.
+        float lo = vnoise(p.xz * 0.35 + p.y * 0.2);
+        vec3 wild = mix(base, srgb(ST_kiln), smoothstep(0.55, 0.75, vnoise(p.xz * 0.11 + 20.0)) * 0.45);
+        wild *= 0.82 + 0.36 * smoothstep(0.35, 0.65, lo);
+        wild *= mix(0.66, 1.12, smoothstep(-0.1, 0.7, gn.y));
+        wild = mix(wild, srgb(ST_celadon) * 0.62, lift * 0.28);
+        wild = mix(wild, srgb(ST_night), cav * 0.45);
         // Built: brick courses on the faces, slabs on top; fired black toward the foot in patches.
         vec2 uv = w.y > 0.6 ? p.xz * 1.5 : vec2(abs(gn.x) > abs(gn.z) ? p.z : p.x, p.y);
         vec2 b = w.y > 0.6 ? uv : uv * vec2(1.35, 3.2);
@@ -113,27 +107,32 @@ void main() {
         cut = mix(cut, srgb(ST_ink), mortar * 0.6);
         // Roofs are trodden earth and ash; only patches of the old slabs still show. Faces wear too.
         vec3 earth = mix(srgb(ST_ash_lo), srgb(ST_dirt_hi), c * 0.8) * 1.15;
-        float bald = w.y > 0.6 ? smoothstep(0.60, 0.50, a + (c - 0.5) * 0.35) : smoothstep(0.50, 0.36, a + (c - 0.5) * 0.4) * 0.55;
+        float bald = w.y > 0.6 ? smoothstep(0.56, 0.52, a) : smoothstep(0.46, 0.42, a) * 0.30;
         cut = mix(cut, earth, bald);
         base = mix(wild, cut, built);
-        // Moss takes whatever faces the sky.
-        float sky = smoothstep(0.55, 0.85, gn.y + (c - 0.5) * 0.5) * mix(1.0, smoothstep(0.50, 0.85, a + (c - 0.5) * 0.5) * 0.75, built);
-        base = mix(base, mix(mix(srgb(ST_moss_lo), srgb(ST_turf), c * 0.7 + a * 0.5), srgb(ST_fern_lo) * 1.15, smoothstep(0.45, 0.7, vnoise(p.xz * 0.17 + 30.0)) * 0.6), sky * 0.92);
-        // ...and hangs a ragged skirt over the lip.
-        base = mix(base, srgb(ST_moss_lo) * 1.1, smoothstep(0.1, 0.45, gn.y + (c - 0.5) * 0.9) * (1.0 - sky) * 0.55 * (1.0 - 0.6 * built));
-        base *= mix(0.55, 1.0, ao);
-        base = mix(base, srgb(ST_moss_lo) * 0.7, smoothstep(0.75, 0.2, ao) * 0.35);
+        // Turf lies on whatever faces the sky, with a crisp scalloped hem and a dark line under it.
+        float hem = gn.y + (vnoise(p.xz * 2.3 + p.y) - 0.5) * 0.30 + (lo - 0.5) * 0.25;
+        float take = mix(1.0, smoothstep(0.50, 0.62, a), built);
+        float sky = smoothstep(0.66, 0.72, hem) * take;
+        base *= 1.0 - 0.35 * smoothstep(0.54, 0.64, hem) * (1.0 - sky) * take;
+        vec3 turf_ = mix(srgb(ST_moss_hi), srgb(ST_turf) * 1.25, smoothstep(0.40, 0.60, lo));
+        turf_ = mix(turf_, srgb(ST_fern_lo) * 1.35, smoothstep(0.52, 0.64, vnoise(p.xz * 0.17 + 30.0)) * 0.7);
+        turf_ *= 0.90 + 0.22 * smoothstep(0.48, 0.60, vnoise(p.xz * 1.1 + 8.0));
+        base = mix(base, turf_, sky);
+        base *= mix(0.50, 1.0, smoothstep(0.15, 0.85, ao));
         vec2 q = max(max(vec2(-p.x, p.z), vec2(p.x, -p.z) - 140.0), vec2(0)); // lint:ok
         rough = 0.92;
         base *= exp(-length(q) * 0.10);
     }
     if (v_fam == FAM_leaf) {
-        base = mix(base * 0.55, base, smoothstep(0.2, 0.9, ao));
-        // No two stands share a green: drier here, deeper there, each crown a little off its neighbour.
-        float stand = vnoise(v_pos.xz * 0.12 + 4.0) * 0.7 + var * 0.3;
-        float lum = dot(base, vec3(0.33));
-        base = mix(base, srgb(ST_blade) / 0.12 * lum, smoothstep(0.52, 0.80, stand) * 0.55);
-        base *= mix(0.80, 1.22, stand) * mix(0.82, 1.15, smoothstep(0.35, 0.65, var));
+        // Leaf masses in three flat values: shaded belly, body, moonlit crown. Stands differ in hue, single crowns in value.
+        float up = gn.y * 0.6 + smoothstep(0.1, 2.6, v_bind.y) * 0.55 + (ao - 0.6) * 0.5;
+        float stand = vnoise(v_pos.xz * 0.12 + 4.0) * 0.7 + vnoise(v_pos.xz * 0.45) * 0.3;
+        vec3 body = mix(base, srgb(ST_blade) / 0.14 * dot(base, vec3(0.33)), smoothstep(0.50, 0.75, stand) * 0.55);
+        base = body * mix(0.50, 1.0, smoothstep(0.10, 0.22, up));
+        base = mix(base, body * 1.22, smoothstep(0.66, 0.78, up));
+        base *= mix(0.85, 1.18, stand) * mix(0.6, 1.0, smoothstep(0.15, 0.8, ao));
+        base *= 1.0 + 0.18 * lift;
     }
     base = mix(base, srgb(ST_mist), v_inst.z * 0.6);
 

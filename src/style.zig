@@ -40,7 +40,7 @@ pub const hue = [_]RGB{hex(0xFF9A2E)};
 pub const cliff = hex(0x444A50);
 pub const kiln = hex(0x473F39);
 pub const turf = hex(0x3A4E45);
-pub const reed = hex(0x66756F);
+pub const reed = hex(0x53685A);
 
 // Undergrowth. Same hue family as the crowns, drier toward the tips.
 pub const bough = hex(0x3B342C);
@@ -65,8 +65,8 @@ pub const tile_lo = hex(0x2B3139);
 pub const tile_hi = hex(0x3C444C);
 pub const water_lo = hex(0x101E25);
 pub const water_hi = hex(0x22383E);
-pub const leaf_lo = hex(0x1B3036);
-pub const leaf_hi = hex(0x2E4A49);
+pub const leaf_lo = hex(0x1A302C);
+pub const leaf_hi = hex(0x2B4A40);
 
 // ---------------------------------------------------------------- materials
 /// Shader-side surface behaviour. Order is mirrored into GLSL as FAM_*.

@@ -56,10 +56,10 @@ fn column(x: f32, z: f32) Column {
     c.n1 = T.noise(x * 0.35 + 3, z * 0.35);
     c.n2 = T.noise(x * 1.1, z * 1.1 + 17);
     if (c.b < 0.99) {
-        const wx = x + c.n2 * 0.5;
-        const wz = z + T.noise(x * 0.9 + 50, z * 0.9) * 0.6;
-        c.big = block(wx, wz, 0.42, 1);
-        c.small = block(wx, wz, 1.05, 7);
+        const wx = x + c.n2 * 0.25;
+        const wz = z + T.noise(x * 0.9 + 50, z * 0.9) * 0.3;
+        c.big = block(wx, wz, 0.46, 1);
+        c.small = block(wx, wz, 0.95, 7);
     }
     return c;
 }
@@ -67,15 +67,22 @@ fn dist(c: Column, y: f32) f32 {
     if (c.d > 1.6) return c.d - 0.9;
     const h = y - c.g;
     const n3 = T.noise(c.x * 2.6 + 9, c.y * 2.6 + y * 1.3);
-    // Wild rock: split blocks, each pushed and tilted its own way, over a lower shelf of smaller ones.
-    const deep = s.smooth(0.1, 2.2, -c.d);
-    const top = c.rise * (0.62 + 0.38 * deep) * (0.78 + 0.44 * c.big.b) + c.n1 * 0.5 + c.big.tilt * 0.9 + c.small.tilt * 0.35;
-    const lean = @max(h, 0) * 0.10 + n3 * 0.14;
-    const groove = s.smooth(0.22, 0.0, c.big.e) * 0.30 + s.smooth(0.10, 0.0, c.small.e) * 0.10;
-    const body = s.smax(c.d + (c.big.a - 0.42) * 0.85 + (c.small.a - 0.5) * 0.28 + groove + lean, (h - top + groove * 1.2) * 0.85, 0.12);
-    const shelf_top = c.rise * (0.10 + 0.34 * c.small.b) + c.small.tilt * 0.8;
-    const shelf = s.smax(c.d - 0.34 + c.small.a * 0.75 + groove + lean * 1.4, (h - shelf_top) * 0.85, 0.10);
-    const wild = @min(body, shelf);
+    // Wild walls read in three plain shapes: a soft mound, a step of turf, and boulders gathered in a few places on top.
+    const n2 = c.n2;
+    const swell = c.n1 * 0.45;
+    const mound_top = c.rise * (0.30 + 0.10 * c.n1);
+    const mound = s.smax(c.d + 0.08 + n2 * 0.22 + @max(h, 0) * 0.16, (h - mound_top) * 0.9, 0.42);
+    const step_top = c.rise * 0.50 + c.n1 * 0.30;
+    const step = s.smax(c.d + 1.05 + swell + @max(h, 0) * 0.12, (h - step_top) * 0.9, 0.36);
+    // Where boulders gather (a slow mask), each voronoi stone stands by itself: own height, own lean, wide clean gaps.
+    const gather = s.smooth(-0.12, 0.10, T.noise(c.x * 0.15 + 31, c.y * 0.15 + 7));
+    const pick = c.big.a;
+    const top = c.rise * gather * (0.34 + 0.78 * pick * pick) + c.big.tilt * 0.75;
+    const gap = (0.20 - c.big.e * 0.5);
+    const stone = s.smax(s.smax(c.d + 0.16 + (c.big.b - 0.5) * 0.55 + @max(h, 0) * 0.11, gap, 0.16), (h - top) * 0.85, 0.22);
+    const small_top = c.rise * gather * (0.12 + 0.26 * c.small.b) + c.small.tilt * 0.5;
+    const small = s.smax(s.smax(c.d - 0.02 + c.small.a * 0.5 + @max(h, 0) * 0.2, 0.14 - c.small.e * 0.5, 0.12), (h - small_top) * 0.85, 0.16);
+    const wild = @min(s.smin(mound, step, 0.30), @min(stone, small));
     if (c.b < 0.01) return wild;
     // Masonry. Two families by region: terraces that step back, and dragon kilns with a barrel roof. Some corners have fallen in.
     const kind = T.noise(c.x * 0.05 + 12, c.y * 0.05 + 4);
@@ -83,14 +90,14 @@ fn dist(c: Column, y: f32) f32 {
     const rise = @round(c.rise / 0.8) * 0.8 * (1 - fallen * 0.62);
     const n4 = T.noise(@floor(c.x / 1.1) * 3.1, @floor(c.y / 1.1) * 5.7);
     const notch = if (n4 > 0.33) @as(f32, 0.42) else 0;
-    const cap = s.smooth(rise * 0.55 - 0.30, rise * 0.55 - 0.26, h) * s.smooth(rise * 0.55 + 0.02, rise * 0.55 - 0.02, h) * 0.12;
-    const foot = s.smooth(0.42, 0.34, h) * 0.14;
-    const rough = n3 * (0.04 + 0.5 * fallen) + fallen * h * 0.35;
+    const cap = s.smooth(rise * 0.55 - 0.30, rise * 0.55 - 0.26, h) * s.smooth(rise * 0.55 + 0.02, rise * 0.55 - 0.02, h) * 0.16;
+    const foot = s.smooth(0.46, 0.34, h) * 0.20;
+    const rough = n3 * (0.02 + 0.4 * fallen) + fallen * h * 0.35;
     const face = c.d + h * 0.03 - cap - foot + 0.04 + rough;
-    const low = s.smax(face, h - rise * 0.55 + notch * s.smooth(1.2, 0.3, -c.d) + n4 * 0.05, 0.03);
-    const step = s.smax(c.d + 0.95 + rough, h - rise, 0.03);
-    const vault = s.smax(face, (h - rise * (0.50 + 0.62 * @sqrt(std.math.clamp(-c.d / 2.6, 0, 1))) - 0.05 * s.smooth(0.10, 0.16, @abs(@mod(c.x * 0.7071 + c.y * 0.7071, 2.3) - 1.15))) * 0.8, 0.04);
-    const cut = if (kind > 0.0) vault else @min(low, step);
+    const low = s.smax(face, h - rise * 0.55 + notch * s.smooth(1.2, 0.3, -c.d) + n4 * 0.10, 0.14);
+    const tier = s.smax(c.d + 0.95 + rough, h - rise, 0.14);
+    const vault = s.smax(face, (h - rise * (0.50 + 0.62 * @sqrt(std.math.clamp(-c.d / 2.6, 0, 1))) - 0.05 * s.smooth(0.10, 0.16, @abs(@mod(c.x * 0.7071 + c.y * 0.7071, 2.3) - 1.15))) * 0.8, 0.14);
+    const cut = if (kind > 0.0) vault else @min(low, tier);
     return wild + (cut - wild) * c.b;
 }
 fn f(p: V) f32 {

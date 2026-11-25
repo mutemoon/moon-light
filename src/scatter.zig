@@ -48,7 +48,8 @@ pub fn build(gpa: std.mem.Allocator) !void {
     if (items.items.len > 0) return;
     T.ensure();
     var b: Bins = .{ .gpa = gpa };
-    grove(&b);
+    groups(&b);
+    forest(&b);
     undergrowth(&b);
     for (&b.l) |*l| for (l.items) |it| if (it.asset == .bloom and rnd(@intFromFloat(it.p.x * 8), @intFromFloat(it.p.y * 8), 51) < 0.22) try glows.append(gpa, .{ .p = it.p, .hot = false });
     facing(&b);
@@ -72,9 +73,9 @@ pub fn deinit(gpa: std.mem.Allocator) void {
 
 /// Stands of one kind: each region has a dominant tree and a few strangers.
 fn tree(p: Vec2, r: f32) assets.Asset {
-    const stand = T.noise(p.x * 0.055 + 9, p.y * 0.055 + 33) + (r - 0.5) * 0.22;
-    if (stand > 0.10) return if (r < 0.80) .oak else .sapling;
-    if (stand < -0.16) return if (r < 0.72) .sapling else if (r < 0.92) .oak else .snag;
+    const kind = T.noise(p.x * 0.055 + 9, p.y * 0.055 + 33) + (r - 0.5) * 0.22;
+    if (kind > 0.10) return if (r < 0.80) .oak else .sapling;
+    if (kind < -0.16) return if (r < 0.72) .sapling else if (r < 0.92) .oak else .snag;
     return if (r < 0.52) .pine_a else if (r < 0.90) .pine_b else if (r < 0.95) .snag else .oak;
 }
 
@@ -122,11 +123,11 @@ fn undergrowth(b: *Bins) void {
             const lush = hug * 0.85 + drift * 0.9 + patch * 0.7 - built * 0.25;
             if (d < 0.75 and patch > -0.05 and r > 0.985) {
                 b.put(if (size < 0.55) .stump else .log, p, y, if (size < 0.55) yaw else out(p).angle() + 1.35 + 0.4 * size, 0.6 + 0.4 * rnd(i, j, 36), 1);
-            } else if (patch > 0.13 and drift > 0.05 and d < 3 and r < 0.16) {
+            } else if (patch > 0.16 and drift > 0.10 and d < 2 and r < 0.14) {
                 b.put(.bloom, p, y, yaw, 0.55 + 0.7 * size * size, 0.8 + 0.3 * r);
-            } else if (lush > 0.55 and d < 1.4 and r < 0.22) {
+            } else if (lush > 0.75 and d < 1.2 and r < 0.10) {
                 b.put(.fern, p, y, yaw, 0.5 + 0.75 * size * size, 0.9 + 0.4 * r);
-            } else if (lush > 0.22 and r < 0.12 + 0.42 * lush) {
+            } else if (lush > 0.50 and r < 0.30 * lush) {
                 b.put(.grass, p, y, yaw, 0.65 + 0.75 * size * size, 0.75 + 0.5 * rnd(i, j, 36));
             } else if (d < 1.8 and drift < -0.12 and r < 0.10) {
                 b.put(.pebbles, p, y - 0.02, yaw, 0.30 + 0.7 * size * size, 1);
@@ -161,50 +162,109 @@ fn facing(b: *Bins) void {
     }
 }
 
-const step: f32 = 1.1;
-fn grove(b: *Bins) void {
-    const n: i32 = @trunc((T.size + 18) / step);
+/// Walls are dressed in groups, never sprinkled: a lead, a half-size second, small followers, and something low in front.
+/// Between groups the turf stays bare. Anchors sit on a jittered lattice and slide to the nearest wall.
+const beat: f32 = 4.4;
+fn groups(b: *Bins) void {
+    const n: i32 = @trunc((T.size + 4) / beat);
     var j: i32 = 0;
     while (j < n) : (j += 1) {
         var i: i32 = 0;
         while (i < n) : (i += 1) {
-            const p: Vec2 = .{
-                .x = -9 + (@as(f32, @floatFromInt(i)) + 0.15 + 0.7 * rnd(i, j, 1)) * step,
-                .y = -9 + (@as(f32, @floatFromInt(j)) + 0.15 + 0.7 * rnd(i, j, 2)) * step,
-            };
+            const p0: Vec2 = .{ .x = -2 + (@as(f32, @floatFromInt(i)) + 0.1 + 0.8 * rnd(i, j, 1)) * beat, .y = -2 + (@as(f32, @floatFromInt(j)) + 0.1 + 0.8 * rnd(i, j, 2)) * beat };
+            const d0 = T.wall(p0);
+            if (d0 > 1.6 or d0 < -3.2) continue;
+            const p = onto(p0, -0.85 - 0.5 * rnd(i, j, 3));
             const d = T.wall(p);
-            const r = rnd(i, j, 3);
-            const yaw = rnd(i, j, 4) * std.math.tau;
-            const size = rnd(i, j, 5);
-            // Woods gather and leave bald rock between: one low-frequency mask decides both.
-            const wood = T.noise(p.x * 0.085 + 40, p.y * 0.085) + T.noise(p.x * 0.21, p.y * 0.21 + 70) * 0.45;
-            if (d > 0) { // open ground: scrub and stones only against the wall, off the roads
-                if (d < 0.55 and wood > 0.0 and r < 0.30 and T.laneAt(p) < 0.05 and T.pave(p) < 0.05 and T.water(p) > 0.6) {
-                    if (T.built(p) > 0.5 or r < 0.10) b.put(if (r < 0.10) .saggar else .rubble, p, T.floor(p) - 0.06, yaw, 0.42 + size * 0.45, 1) else b.put(.bush, p, T.floor(p) - 0.05, yaw, 0.45 + size * 0.35, 0.9);
-                }
+            if (d > -0.3 or T.rise(p) < 0.5) continue;
+            const role = rnd(i, j, 4);
+            const o = out(p).norm();
+            const along: Vec2 = .{ .x = -o.y, .y = o.x };
+            group(b, p, o, along, if (rnd(i, j, 5) < 0.5) -1 else 1, role, i, j);
+        }
+    }
+}
+/// `x` along the wall, `y` out of it, metres.
+fn at(p: Vec2, o: Vec2, along: Vec2, x: f32, y: f32) Vec2 {
+    return p.add(along.mul(x)).add(o.mul(y));
+}
+fn stand(b: *Bins, a: assets.Asset, p: Vec2, sink: f32, yaw: f32, k0: f32, tall: f32) void {
+    const d = T.wall(p);
+    if (T.laneAt(p) > 0.35 or T.pave(p) > 0.1 or T.brush(p) < 0.15) return;
+    if (d > 0 and T.water(p) < 0.5) return;
+    // Nothing tall may hide a fighter standing behind it, nothing may stand in a path.
+    const k = if (d < 0) @min(k0, 0.50 + -d * 0.50) else @min(k0, 0.55);
+    if (d > 0.75) return;
+    b.put(a, p, if (d < 0) walls.topAt(p) - sink * k else T.floor(p) - sink * k, yaw, k, tall);
+}
+fn group(b: *Bins, p: Vec2, o: Vec2, al: Vec2, hand: f32, role: f32, i: i32, j: i32) void {
+    const r = rnd(i, j, 7);
+    const yaw = rnd(i, j, 8) * std.math.tau;
+    const face = o.angle();
+    const lead = tree(p, rnd(i, j, 6));
+    const built = T.built(p) > 0.5;
+    if (role < (if (built) @as(f32, 0.24) else 0.42)) { // grove
+        const k = 0.98 + 0.30 * r;
+        stand(b, lead, at(p, o, al, 0, -0.35), 0.12, yaw, k, 1.0 + 0.15 * rnd(i, j, 9));
+        stand(b, lead, at(p, o, al, hand * (1.35 + 0.3 * r), -0.1), 0.10, yaw + 2, k * 0.64, 1.05);
+        if (r > 0.35) stand(b, .sapling, at(p, o, al, hand * -1.15, 0.0), 0.10, yaw + 4, k * 0.46, 0.95);
+        stand(b, .bush, at(p, o, al, hand * 0.60, 0.50), 0.05, yaw + 1, 0.62 + 0.2 * r, 0.95);
+        stand(b, .bush, at(p, o, al, hand * 2.2, 0.35), 0.05, yaw + 5, 0.40, 0.9);
+        if (!built) stand(b, .boulder, at(p, o, al, hand * -0.9, 0.95), 0.15, yaw + 3, 0.55, 1);
+        foot(b, p, o, al, hand, i, j);
+    } else if (role < 0.70) { // outcrop, or on masonry a working corner
+        const k = 0.85 + 0.35 * r;
+        if (built) {
+            stand(b, if (r < 0.5) .flue else .saggar, at(p, o, al, 0, -0.5), 0.12, face + 0.3, 0.8 + 0.25 * r, 1);
+            stand(b, .saggar, at(p, o, al, hand * 1.1, 0.1), 0.08, yaw, 0.55, 1);
+            stand(b, .saggar, at(p, o, al, hand * 1.5, 1.15), 0.05, yaw + 2, 0.40, 0.8);
+            stand(b, .rubble, at(p, o, al, hand * -0.8, 1.2), 0.1, yaw, 0.5, 0.8);
+        } else {
+            stand(b, .crag, at(p, o, al, 0, 0.05), 0.25, face + (r - 0.5), k, 0.85 + 0.35 * r);
+            stand(b, .ledge, at(p, o, al, hand * 1.6, 0.1), 0.15, face + r * 2, k * 0.72, 1);
+            stand(b, .boulder, at(p, o, al, hand * 2.0, 1.0), 0.2, yaw, 0.48, 1);
+            stand(b, .boulder, at(p, o, al, hand * -1.15, 0.85), 0.2, yaw + 2, 0.62, 0.9);
+            if (r > 0.4) stand(b, lead, at(p, o, al, hand * 1.0, -0.9), 0.1, yaw, 0.75, 1.0);
+        }
+        stand(b, .bush, at(p, o, al, hand * -0.5, 0.45), 0.05, yaw, 0.46, 0.9);
+        foot(b, p, o, al, -hand, i, j);
+    } else if (role < 0.84) { // a pause: one low thing
+        stand(b, if (r < 0.4) .bush else if (r < 0.75 and !built) .ledge else .stump, at(p, o, al, 0, 0.2), 0.1, yaw, 0.6, 0.9);
+    }
+}
+/// What gathers at the foot of a group: a fan that thins with distance.
+fn foot(b: *Bins, p: Vec2, o: Vec2, al: Vec2, hand: f32, i: i32, j: i32) void {
+    const f = onto(p, 0.30);
+    for (0..9) |n_| {
+        const n: i32 = @intCast(n_);
+        const u_ = rnd(i, j, 60 + n);
+        const w = rnd(i, j, 80 + n);
+        const q = at(f, o, al, hand * (u_ * u_ * 3.4 - 0.9), w * w * 1.1 - 0.1);
+        if (T.wall(q) < 0.05 or T.laneAt(q) > 0.4 or T.water(q) < 0.6 or T.brush(q) < 0.2 or T.ash(q) > 0.4) continue;
+        const k = 1.15 - 0.7 * u_;
+        const a: assets.Asset = if (n_ < 2) .fern else if (n_ < 6) .grass else if (rnd(i, j, 10) < 0.3) .bloom else if (n_ < 8) .pebbles else .grass;
+        b.put(a, q, T.floor(q) - 0.04, rnd(i, j, 99 + n) * std.math.tau, k * (if (a == .pebbles) @as(f32, 0.6) else 0.95), 1);
+    }
+}
+/// The wood outside the playfield: rows that climb and close up, canopy against canopy.
+fn forest(b: *Bins) void {
+    const gap: f32 = 1.75;
+    const n: i32 = @trunc((T.size + 18) / gap);
+    var j: i32 = 0;
+    while (j < n) : (j += 1) {
+        var i: i32 = 0;
+        while (i < n) : (i += 1) {
+            const p: Vec2 = .{ .x = -9 + (@as(f32, @floatFromInt(i)) + rnd(i, j, 21)) * gap, .y = -9 + (@as(f32, @floatFromInt(j)) + rnd(i, j, 22)) * gap };
+            const deep = -T.wall(p);
+            if (deep < 2.4) continue;
+            const wood = T.noise(p.x * 0.10 + 40, p.y * 0.10);
+            const r = rnd(i, j, 23);
+            if (wood < -0.24) {
+                if (r < 0.14) b.put(if (r < 0.06) .crag else .boulder, p, walls.topAt(p) - 0.2, r * 60, 0.7 + r * 3, 1);
                 continue;
             }
-            const deep = -d;
-            const built = T.built(p);
-            const y = walls.topAt(p);
-            // Nothing may hide a fighter standing behind it.
-            const cap = 0.30 + deep * 0.42;
-            if (built > 0.5) {
-                if (deep > 1.7 and rnd(i, j, 8) < 0.022) {
-                    b.put(.flue, p, y - 0.25, yaw * 0.06 + 0.785, 1.0 + size * 0.5, 1 + 0.35 * r);
-                } else if (wood > 0.05 and r < 0.20 and deep > 0.4) b.put(.bush, p, y - 0.06, yaw, @min(cap, 0.5 + size * 0.5), 1) else if (wood > 0.12 and r > 0.88 and deep > 1.0) b.put(.pine_b, p, y - 0.1, yaw, @min(cap, 0.8 + size * 0.4), 1) else if (wood < -0.12 and r > 0.40 and r < 0.52 and deep > 0.35) b.put(if (r < 0.46) .saggar else .rubble, p, y - 0.08, yaw, @min(cap + 0.2, 0.45 + size * 0.5), 1);
-                continue;
-            }
-            const border = deep > 3.4;
-            const need: f32 = if (border) -0.22 else -0.16;
-            if (wood > need and deep > 0.55) {
-                if (r < 0.16) b.put(.bush, p, y - 0.06, yaw, @min(cap, 0.5 + size * 0.6), 1) else if (r < 0.74) {
-                    const k = @min(cap + (if (border) @as(f32, 0.4) else 0.1), 0.55 + size * size * 0.85);
-                    b.put(tree(p, rnd(i, j, 6)), p, y - 0.12, yaw, k, 0.9 + 0.35 * rnd(i, j, 7));
-                }
-            } else if (wood < -0.18 and r < 0.10 and deep > 0.5) {
-                b.put(if (r < 0.05) .rock_a else .rubble, p, y - 0.05, yaw, @min(cap, 0.4 + size * 0.5), 1);
-            }
+            const size = rnd(i, j, 24);
+            if (r < 0.16) b.put(.bush, p, walls.topAt(p) - 0.06, r * 60, 0.6 + size * 0.5, 1) else b.put(tree(p, rnd(i, j, 25)), p, walls.topAt(p) - 0.12, r * 60, @min(0.30 + deep * 0.28, 0.75 + size * size * 0.95), 0.95 + 0.3 * rnd(i, j, 26));
         }
     }
 }
@@ -257,7 +317,7 @@ fn setPieces(gpa: std.mem.Allocator, b: *Bins) void {
             },
             'R' => {
                 const p = onto(p0, -0.5);
-                b.put(.rock_a, p, walls.topAt(p) - 0.3, yaw, 0.95 + 0.5 * r, 1.0);
+                b.put(.crag, p, walls.topAt(p) - 0.3, yaw, 0.95 + 0.3 * r, 1.15);
             },
             'J' => {
                 const p = onto(p0, -0.2);

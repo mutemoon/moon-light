@@ -19,7 +19,7 @@ float dapple(vec3 p) {
     float t = frame.sun.w;
     float broad = vnoise(q * 0.055 + vec2(0.012, 0.007) * t);
     float leaf = vnoise(q * 0.42 + vec2(0.05, -0.03) * t + broad * 2.0);
-    return mix(0.72, 1.24, smoothstep(0.28, 0.68, broad * 0.68 + leaf * 0.32));
+    return mix(0.72, 1.18, smoothstep(0.28, 0.68, broad * 0.68 + leaf * 0.32));
 }
 
 vec3 lit(Surface s) {
@@ -31,6 +31,7 @@ vec3 lit(Surface s) {
     float wrap = s.fam == FAM_porcelain ? 0.28 : s.fam == FAM_leaf ? 0.40 : 0.12;
     float d = clamp((ndl + wrap) / (1.0 + wrap), 0.0, 1.0);
     d = mix(d, smoothstep(0.08, 0.62, d), 0.55);
+    if (s.fam == FAM_leaf || s.fam == FAM_rock || s.fam == FAM_stone) d = mix(d, smoothstep(0.16, 0.34, d) * 0.62 + smoothstep(0.60, 0.74, d) * 0.38, 0.75);
     float key = d * mix(1.0, sh, smoothstep(-0.25, 0.05, ndl));
 
     vec3 f0 = mix(vec3(0.04), s.base, s.metal);
@@ -49,7 +50,7 @@ vec3 lit(Surface s) {
     c += diff * mix(ST_bounce_col, ST_sky_col, s.n.y * 0.5 + 0.5) * occ;
     vec3 Fr = f0 + (max(vec3(1.0 - s.rough), f0) - f0) * pow(1.0 - nv, 5.0);
     float so = clamp(pow(nv + s.ao, 2.0) - 1.0 + s.ao, 0.0, 1.0);
-    c += env(reflect(-v, s.n), s.rough) * Fr * so * 0.9;
+    if (s.fam != FAM_leaf && s.fam != FAM_rock) c += env(reflect(-v, s.n), s.rough) * Fr * so * 0.9;
     c += (diff + f0 * 0.6) * point_lights(s.pos, s.n) * occ;
     if (s.fam == FAM_silk || s.fam == FAM_linen) c += s.base * pow(1.0 - nv, 2.0) * (s.fam == FAM_linen ? 0.3 : 0.5) * occ;
     float rim = pow(1.0 - nv, 3.0) * smoothstep(-0.2, 0.8, s.n.y + 0.2);

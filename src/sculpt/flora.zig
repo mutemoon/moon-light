@@ -21,35 +21,84 @@ fn fi(i: usize) f32 {
 }
 const root: []const H.Link = &.{.{ .b = @enumFromInt(0) }};
 
-/// Broadleaf crown: many small tilted leaf clumps on a lopsided shell, gaps between them showing the dark inside.
-fn crown(p: V, at: V, r: V, f: f32, salt: f32) S {
+/// Leaf mass: one smooth cushion, its rim cut into unequal leaf tips that droop, underside dished and dark.
+/// `sharp` 1 = needle skirt with pointed tips, 0 = fat round leaves.
+fn cushion(p: V, at: V, r: V, lobes: f32, turn: f32, sharp: f32) S {
     const q = p.sub(at);
-    const w = p.add(v(salt, salt * 0.7, -salt));
-    const body = ell(q, v(0, 0, 0), r) - s.noise(w, 1.5) * 0.34 * r.x;
-    const clump = s.chisel(w.add(v(0, p.y * 0.25, 0)), f);
-    const d = smax(body + s.smooth(0.42, 0.0, clump) * 0.17 - 0.04, -q.y - r.y * 0.45, 0.10);
-    const lit_ = q.y + s.noise(w, 3.1) * 0.5 > r.y * 0.30;
-    return m(d * 0.7, if (lit_) c(.leaf_hi) else c(.leaf));
+    const a = std.math.atan2(q.z, q.x) + turn;
+    const rr = @sqrt(q.x * q.x + q.z * q.z) / r.x;
+    const w0 = @abs(@sin(a * lobes * 0.5 + 0.8 * @sin(a + turn) + 0.4 * @sin(a * 2 + turn * 3)));
+    const wave = (1 - w0) * sharp + (1 - (1 - w0) * (1 - w0)) * (1 - sharp);
+    const rim = s.smooth(0.42, 1.0, rr);
+    const y = q.y + rim * rim * r.y * (0.55 + 0.35 * wave);
+    const k = 1 + 0.26 * (wave - 0.62) * rim;
+    var d = ell(v(q.x / k, y, q.z / k), v(0, 0, 0), r);
+    d = smax(d, -y - r.y * (0.28 - 0.20 * rim), 0.05);
+    // Shingled leaves up the whole dome: each row's tips lie over the next, half a step round.
+    const rows: f32 = 3.4;
+    const n0 = @floor(rr * rows);
+    var saw: f32 = 1;
+    for ([_]f32{ n0, n0 + 1 }) |row| { // which row's tip covers this point
+        const around = lobes * (0.35 + 0.65 * (row / rows));
+        const w1 = @abs(@sin(a * @round(around) * 0.5 + row * 2.1 + 0.6 * @sin(a * 2 + row)));
+        const tip = 0.62 * ((1 - w1) * sharp + (1 - (1 - w1) * (1 - w1)) * (1 - sharp));
+        const e = row + tip - rr * rows; // >0 inside this row's leaf
+        if (e > 0) {
+            saw = std.math.clamp(1 - e, 0, 1);
+            break;
+        }
+    }
+    d -= (saw - 0.5) * 0.10 * r.x * s.smooth(0.10, 0.35, rr);
+    return m(d * 0.65, if (saw > 0.42) c(.leaf_hi) else c(.leaf));
 }
-/// Old broadleaf: the trunk leans out, forks once, one big crown and two that got the leftovers.
-fn oak(p: V) S {
-    var t = cap(p, v(0, -0.1, 0), v(-0.22, 0.75, 0.10), 0.30, 0.19);
-    t = smin(t, cap(p, v(-0.22, 0.75, 0.10), v(0.34, 1.75, -0.02), 0.18, 0.11), 0.10);
-    t = smin(t, cap(p, v(-0.20, 0.8, 0.10), v(-0.95, 1.40, 0.30), 0.12, 0.06), 0.08);
-    for ([_][3]f32{ .{ 0.3, 0.62, 0.11 }, .{ 2.1, 0.48, 0.09 }, .{ 4.4, 0.74, 0.12 } }) |k| t = smin(t, cap(p, v(0, 0.16, 0), v(@cos(k[0]) * k[1], -0.06, @sin(k[0]) * k[1]), k[2], 0.04), 0.10);
-    var r = m(t + 0.03 * s.noise(p, 6), c(.bough));
-    r = u(r, crown(p, v(0.36, 2.10, -0.05), v(1.10, 0.74, 0.98), 2.5, 1));
-    r = u(r, crown(p, v(-1.02, 1.58, 0.36), v(0.60, 0.40, 0.54), 2.9, 6));
-    return u(r, crown(p, v(0.50, 1.45, 0.92), v(0.42, 0.28, 0.40), 3.2, 11));
-}
-/// Slender young tree: three storeys that shrink fast, each slipped off the axis.
-fn sapling(p: V) S {
-    var t = cap(p, v(0, -0.1, 0), v(0.10, 1.1, 0.04), 0.10, 0.07);
-    t = smin(t, cap(p, v(0.10, 1.1, 0.04), v(-0.04, 2.5, 0.0), 0.07, 0.03), 0.05);
+/// Cloud pine: a bent trunk offering its pads at four heights, the largest low on the windward side.
+fn pineA(p: V) S {
+    var t = cap(p, v(0, -0.1, 0), v(0.24, 0.8, 0.05), 0.25, 0.17);
+    t = smin(t, cap(p, v(0.24, 0.8, 0.05), v(-0.16, 1.85, -0.05), 0.17, 0.09), 0.10);
+    t = smin(t, cap(p, v(0.2, 0.85, 0), v(0.80, 1.15, 0.30), 0.10, 0.06), 0.07);
     var r = m(t, c(.bough));
-    r = u(r, crown(p, v(0.14, 1.15, 0.05), v(0.66, 0.44, 0.60), 3.0, 3));
-    r = u(r, crown(p, v(-0.10, 1.85, -0.06), v(0.46, 0.44, 0.42), 3.3, 8));
-    return u(r, crown(p, v(0.02, 2.42, 0.03), v(0.24, 0.34, 0.24), 3.6, 14));
+    r = u(r, cushion(p, v(0.86, 1.28, 0.32), v(0.88, 0.36, 0.80), 13, 0.4, 0.7));
+    r = u(r, cushion(p, v(-0.62, 1.50, -0.22), v(0.64, 0.28, 0.60), 11, 2.0, 0.7));
+    r = u(r, cushion(p, v(-0.10, 1.95, -0.04), v(0.84, 0.36, 0.78), 12, 4.1, 0.7));
+    r = u(r, cushion(p, v(0.14, 2.28, 0.04), v(0.56, 0.30, 0.52), 10, 2.7, 0.7));
+    return u(r, cushion(p, v(-0.04, 2.58, 0.02), v(0.32, 0.26, 0.30), 8, 1.2, 0.7));
+}
+/// Tiered cedar: four skirts shrinking fast, each slipped off the axis and tipped its own way.
+fn pineB(p: V) S {
+    var r = m(cap(p, v(0, -0.1, 0), v(0.06, 2.2, 0), 0.19, 0.07), c(.bough));
+    r = u(r, cushion(p, v(0.06, 0.72, 0.05), v(1.00, 0.40, 0.96), 15, 0.3, 1));
+    r = u(r, cushion(p, v(-0.08, 1.08, -0.05), v(0.86, 0.40, 0.82), 13, 1.9, 1));
+    r = u(r, cushion(p, v(0.07, 1.46, 0.03), v(0.66, 0.40, 0.64), 11, 3.6, 1));
+    r = u(r, cushion(p, v(-0.04, 1.82, -0.02), v(0.50, 0.38, 0.48), 10, 5.0, 1));
+    r = u(r, cushion(p, v(0.05, 2.14, 0.02), v(0.33, 0.34, 0.32), 8, 0.8, 1));
+    return u(r, m(cap(p, v(0.04, 2.25, 0), v(0.10, 2.68, 0.03), 0.15, 0.03), c(.leaf_hi)));
+}
+/// Broadleaf: one great round head, a half-size one leaning on it, a knot of leaves low on the lee side.
+fn oak(p: V) S {
+    var t = cap(p, v(0, -0.1, 0), v(-0.20, 0.75, 0.10), 0.34, 0.22);
+    t = smin(t, cap(p, v(-0.20, 0.75, 0.10), v(0.30, 1.5, 0), 0.22, 0.13), 0.12);
+    t = smin(t, cap(p, v(-0.20, 0.8, 0.10), v(-0.90, 1.30, 0.30), 0.13, 0.07), 0.10);
+    for ([_][3]f32{ .{ 0.3, 0.66, 0.13 }, .{ 2.1, 0.50, 0.10 }, .{ 4.4, 0.78, 0.14 } }) |k| t = smin(t, cap(p, v(0, 0.18, 0), v(@cos(k[0]) * k[1], -0.06, @sin(k[0]) * k[1]), k[2], 0.05), 0.12);
+    var r = m(t, c(.bough));
+    r = u(r, cushion(p, v(0.36, 1.62, 0.0), v(1.12, 0.46, 1.02), 13, 0.2, 0));
+    r = u(r, cushion(p, v(0.24, 2.06, -0.06), v(0.88, 0.56, 0.82), 11, 2.6, 0));
+    r = u(r, cushion(p, v(-0.96, 1.46, 0.34), v(0.58, 0.36, 0.54), 10, 5.0, 0));
+    return u(r, cushion(p, v(0.62, 1.22, 0.86), v(0.40, 0.26, 0.38), 9, 1.0, 0));
+}
+/// Young tree: an egg of leaves on a thin stem, one shoot that overtook it.
+fn sapling(p: V) S {
+    var t = cap(p, v(0, -0.1, 0), v(0.10, 1.0, 0.04), 0.11, 0.07);
+    t = smin(t, cap(p, v(0.10, 1.0, 0.04), v(-0.04, 2.0, 0.0), 0.07, 0.04), 0.05);
+    var r = m(t, c(.bough));
+    r = u(r, cushion(p, v(0.08, 0.98, 0.04), v(0.58, 0.40, 0.54), 10, 0.9, 0));
+    r = u(r, cushion(p, v(-0.02, 1.45, 0.0), v(0.46, 0.46, 0.44), 9, 3.2, 0));
+    return u(r, cushion(p, v(-0.10, 1.95, 0.03), v(0.26, 0.36, 0.25), 8, 5.1, 0));
+}
+/// Scrub: two cushions, one far larger.
+fn bush(p: V) S {
+    var r = cushion(p, v(-0.08, 0.26, 0.02), v(0.66, 0.46, 0.60), 11, 0.5, 0);
+    r = u(r, cushion(p, v(0.50, 0.15, 0.26), v(0.32, 0.28, 0.30), 9, 2.2, 0));
+    return m(smax(r.d, -p.y - 0.05, 0.02), r.m);
 }
 /// Dead pine, struck once: bare spar, broken top, all the branches on the lee side.
 fn snag(p: V) S {
@@ -115,8 +164,8 @@ fn fern(p: V) S {
         const t = s.clamp(x / k[1], 0, 1);
         const y = k[2] * (1 - (t * 1.35 - 0.8) * (t * 1.35 - 0.8) / 0.64);
         const wide = 0.17 * (1 - t * 0.85) * s.smooth(0.02, 0.22, t);
-        const teeth = 0.5 + 0.5 * @sin(x * 46 - @abs(z) * 16);
-        const blade = @max(@max(@abs(z) - wide * (0.70 + 0.30 * teeth) - 0.026, @abs(p.y - y + @abs(z) * 0.5) - 0.036), @max(x - k[1], -x));
+        const teeth = 0.5 + 0.5 * @sin(x * 26 - @abs(z) * 12);
+        const blade = @max(@max(@abs(z) - wide * (0.78 + 0.22 * teeth) - 0.034, @abs(p.y - y + @abs(z) * 0.5) - 0.048), @max(x - k[1], -x));
         if (blade < d) tip = t;
         d = @min(d, blade);
     }
@@ -193,7 +242,10 @@ fn roots(p: V) S {
 fn one(comptime name: []const u8, comptime f: fn (V) S, lo: V, hi: V, cell: f32) [1]Part {
     return .{.{ .name = name, .f = f, .lo = lo, .hi = hi, .cell = cell, .chain = root }};
 }
-const oak_ = one("oak", oak, v(-1.9, -0.15, -1.4), v(1.8, 3.2, 1.6), 0.070);
+pub const pine_a = one("pine", pineA, v(-1.4, -0.15, -1.1), v(1.9, 3.0, 1.3), 0.070);
+pub const pine_b = one("cedar", pineB, v(-1.1, -0.15, -1.1), v(1.1, 2.75, 1.1), 0.066);
+pub const bush_ = one("bush", bush, v(-0.9, -0.1, -0.8), v(1.0, 0.9, 0.8), 0.060);
+const oak_ = one("oak", oak, v(-1.8, -0.15, -1.3), v(1.8, 2.9, 1.5), 0.072);
 const sapling_ = one("sapling", sapling, v(-0.9, -0.15, -0.9), v(1.1, 3.0, 0.9), 0.058);
 const snag_ = one("snag", snag, v(-0.8, -0.15, -0.7), v(1.1, 2.9, 0.7), 0.048);
 const log_ = one("log", log, v(-1.5, -0.12, -0.5), v(1.4, 0.8, 0.6), 0.046);
