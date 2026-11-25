@@ -1,0 +1,123 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#include "common.glsl"
+#include "noise.glsl"
+layout(location = 0) in vec2 v_uv;
+layout(location = 1) in vec4 v_color;
+layout(location = 2) flat in vec4 v_shape;
+layout(location = 3) flat in vec2 v_half;
+layout(location = 4) flat in vec4 v_extra;
+layout(location = 0) out vec4 o_color;
+const float TAU = 6.2831853;
+
+float band(float x, float c, float w) { return smoothstep(w, 0.0, abs(x - c)); }
+
+void main() {
+    float r = length(v_uv);
+    float px = fwidth(r);
+    float ang = atan(v_uv.y, v_uv.x);
+    float t = v_extra.z, seed = v_extra.w, time = frame.sun.w;
+    float a = 0.0, hot = 0.0;
+    int kind = int(v_shape.x + 0.5);
+    float edge = smoothstep(1.0, 0.98, r);
+    if (kind == 0) {          // ring
+        float w = v_shape.z / v_half.x;
+        a = smoothstep(1.0, 1.0 - px * 1.5, r) * smoothstep(1.0 - w - px * 1.5, 1.0 - w, r);
+    } else if (kind == 1) {   // disc with bright rim
+        a = smoothstep(1.0, 1.0 - px * 1.5, r) * mix(0.35, 1.0, smoothstep(0.75, 1.0, r));
+    } else if (kind == 2) {   // soft glow
+        a = pow(max(1.0 - r, 0.0), 1.6);
+    } else if (kind == 3) {   // cone
+        a = smoothstep(1.0, 0.97, r) * smoothstep(v_shape.z, v_shape.z - 0.04, abs(ang)) * mix(0.35, 1.0, r);
+    } else if (kind == 4) {   // strip
+        a = smoothstep(1.0, 0.7, abs(v_uv.y)) * smoothstep(1.0, 0.95, abs(v_uv.x));
+        a *= 0.6 + 0.4 * sin(v_uv.x * v_half.x * 3.0 - time * 14.0);
+    } else if (kind == 5) {   // shockwave: noisy expanding front, t = progress
+        float e = 1.0 - pow(1.0 - t, 3.0);
+        float n = fbm(vec2(ang * 3.0 + seed, r * 4.0 - t * 2.0));
+        float d = r - e * 0.94 + (n - 0.5) * 0.10;
+        a = smoothstep(0.02, -0.015, d) * exp(min(d, 0.0) * 9.0) * (1.0 - t) * edge;
+        hot = smoothstep(0.03, 0.0, abs(d)) * (1.0 - t);
+    } else if (kind == 6) {   // moon-phase dial: param = fullness of the centre moon
+        float rot = ang + time * 0.25;
+        a = band(r, 0.96, 0.020) + 0.7 * band(r, 0.72, 0.014);
+        float sec = TAU / 8.0;
+        float cell = floor((rot + TAU) / sec);
+        float la = mod(rot + TAU, sec) - sec * 0.5;
+        vec2 q = vec2(sin(la), cos(la)) * r - vec2(0.0, 0.84);   // eight small moons on the rim
+        float ph = mod(cell, 8.0) / 8.0;
+        float off = (ph - 0.5) * 0.24;
+        float disc = smoothstep(0.076, 0.062, length(q)), cutd = smoothstep(0.062, 0.076, length(q - vec2(off, 0.0)));
+        a += max(band(length(q), 0.07, 0.014) * 0.6, disc * (abs(off) < 0.02 ? 0.2 : cutd));
+        // Centre moon: waxes with param
+        float mr = 0.30, full = v_shape.z;
+        float md = smoothstep(mr, mr - 0.03, r);
+        float sh2 = smoothstep(mr - 0.03, mr, length(v_uv - vec2(full * 2.1 * mr, 0.0)));
+        a += 0.8 * band(r, mr, 0.02) + 0.55 * md * sh2;
+        hot = 0.25 * md * sh2;
+        a = min(a, 1.2) * smoothstep(1.0, 0.98, r) * 0.75 + 0.05 * edge;
+    } else if (kind == 7) {   // glowing cracks
+        float sum = 0.0;
+        for (int k = 0; k < 9; k++) {
+            float ca = float(k) * TAU / 9.0 + (h21(vec2(k, seed)) - 0.5) * 0.5;
+            float wob = (vnoise(vec2(r * 6.0 + float(k) * 9.0, seed)) - 0.5) * 0.9;
+            float da = mod(ang - ca + wob * r + TAU * 0.5, TAU) - TAU * 0.5;
+            float len = 0.6 + 0.4 * h21(vec2(k + 20, seed));
+            sum += smoothstep(0.05 * (1.0 - r / len), 0.0, abs(da) * r) * step(r, len);
+        }
+        float grow = smoothstep(min(t * 10.0, 1.0), min(t * 10.0, 1.0) - 0.1, r);
+        a = min(sum, 1.0) * grow * smoothstep(1.0, 0.6, t);
+        hot = a * smoothstep(0.35, 0.0, t) * 0.5;
+    } else if (kind == 8) {   // slash crescent: sweeps across +-param, t = progress
+        float sweep = v_shape.z * 2.0;
+        float head = -v_shape.z + sweep * min(t * 2.6, 1.0);
+        float u = (head - ang) / sweep;                 // 0 at blade, grows along the tail
+        float inside = step(0.0, u) * step(abs(ang), v_shape.z + 0.05);
+        float thick = 0.42 * (1.0 - u) * smoothstep(1.0, 0.75, abs(ang) / (v_shape.z + 0.05));
+        float d = (0.95 - r) / max(thick, 0.02);
+        float n = fbm(vec2(ang * 5.0, r * 16.0 - t * 8.0) + seed);
+        a = inside * smoothstep(0.0, 0.08, d) * smoothstep(1.0, 0.1, d) * exp(-max(u, 0.0) * 1.5) * (0.5 + 0.8 * n) * smoothstep(1.0, 0.45, t) * edge;
+        hot = a * smoothstep(0.5, 0.0, d);
+    } else if (kind == 9) {   // swirl / vortex
+        float sp = sin(ang * 4.0 + 9.0 * sqrt(r) - time * 7.0 + seed) * 0.5 + 0.5;
+        float n = fbm(vec2(ang * 2.0 / TAU * 6.0 + r * 4.0 - time * 1.5, r * 5.0 + time));
+        a = pow(sp, 2.0) * (0.4 + n) * smoothstep(1.0, 0.75, r) * smoothstep(0.0, 0.25, r);
+        hot = a * 0.4 * smoothstep(0.8, 0.1, r);
+        a += 0.5 * smoothstep(0.25, 0.0, r);
+    } else if (kind == 10) {  // scorch
+        float n = fbm(v_uv * 4.0 + seed);
+        a = smoothstep(0.95, 0.2, r + (n - 0.5) * 0.6) * smoothstep(1.0, 0.5, t);
+    } else if (kind == 11) {  // tide lines: param > 0 outward, < 0 inward
+        float dirn = sign(v_shape.z);
+        float n = fbm(vec2(ang * 2.5, r * 3.0) + seed) - 0.5;
+        float w = fract((r + n * 0.10) * 3.2 - dirn * t * 2.4);
+        float ln = smoothstep(0.13, 0.0, abs(w - 0.5)) + 0.18 * smoothstep(0.5, 0.0, abs(w - 0.5));
+        float front = dirn > 0.0 ? smoothstep(0.0, 0.25, min(t * 2.2, 1.0) - r + 0.2) : smoothstep(0.0, 0.3, r - t * 0.9 + 0.1);
+        a = ln * 0.75 * front * edge * smoothstep(1.0, 0.3, t) * smoothstep(0.0, 0.25, r);
+        hot = a * smoothstep(0.05, 0.0, abs(w - 0.5)) * 0.25;
+    } else if (kind == 13) {  // fissure: jagged split running out along +x, t = progress
+        float x = v_uv.x * 0.5 + 0.5;
+        float zig = (vnoise(vec2(x * 7.0, seed)) - 0.5) * 0.75 + (vnoise(vec2(x * 19.0, seed + 3.0)) - 0.5) * 0.30;
+        float w = 0.20 * (1.0 - x) * (0.5 + vnoise(vec2(x * 11.0, seed + 9.0)));
+        float d0 = abs(v_uv.y - zig * smoothstep(0.0, 0.12, x));
+        float br = abs(v_uv.y - zig - (x - 0.35) * 1.4) + step(x, 0.35) * 9.0 + step(0.62, x) * 9.0;
+        float run = smoothstep(min(t * 14.0, 1.0), min(t * 14.0, 1.0) - 0.06, x);
+        float core = smoothstep(w, w * 0.35, d0) + smoothstep(0.06, 0.0, br) * 0.6;
+        // param 0: the dark split itself; 1: molten light deep inside it, cooling from the tip back
+        if (v_shape.z < 0.5) a = min(core, 1.0) * run * smoothstep(1.0, 0.6, t);
+        else {
+            float in_ = smoothstep(w * 0.55, 0.0, d0) + smoothstep(0.025, 0.0, br) * 0.5;
+            a = (in_ + 0.20 * smoothstep(w * 2.6 + 0.04, 0.0, d0)) * run * smoothstep(1.0, 0.0, t + x * 0.25);
+            hot = in_ * run * smoothstep(0.22, 0.0, t) * 0.6;
+        }
+    } else {                  // energy trail along +x, head at x=1
+        float n = fbm(vec2(v_uv.x * 4.0 - time * 7.0, v_uv.y * 2.0 + seed));
+        a = pow(max(v_uv.x * 0.5 + 0.5, 0.0), 2.0) * smoothstep(1.0, 0.0, abs(v_uv.y) + (n - 0.5) * 0.5) * smoothstep(1.0, 0.9, v_uv.x);
+        hot = a * smoothstep(0.4, 0.0, abs(v_uv.y));
+    }
+    vec3 base = srgb(v_color.rgb);
+    float add = v_extra.y;
+    a *= v_color.a;
+    vec3 col = base * a * mix(1.0, 1.7, add) + mix(base, vec3(1), 0.18) * hot * v_color.a * 2.0 * add;
+    o_color = vec4(col, clamp(a, 0.0, 1.0) * (1.0 - add));
+}

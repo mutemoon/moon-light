@@ -1,0 +1,111 @@
+//! Training ground: three dummies on an empty lane, instant resets. Toggled from its own panel or Z X C V.
+const std = @import("std");
+const c = @import("c");
+const math = @import("math.zig");
+const game = @import("sim/game.zig");
+const style = @import("style.zig");
+const ui_mod = @import("ui.zig");
+const Vec2 = math.Vec2;
+const Game = game.Game;
+
+/// Clear stretch of lane between two towers.
+pub const arena: Vec2 = .{ .x = 44, .y = 40 };
+const homes = [_]Vec2{ .{ .x = 48.5, .y = 40 }, .{ .x = 50, .y = 42.6 }, .{ .x = 50, .y = 37.4 } };
+
+pub const Training = struct {
+    free: bool = true, // no cooldowns, full mana
+    fight: bool = false, // dummies swing back (feeds the cracks)
+    down: [homes.len]f32 = @splat(0),
+
+    pub fn start(t: *Training, g: *Game) void {
+        const h = g.w.get(g.player, .hero).?;
+        while (h.level < game.data.max_level) g.giveXp(g.player, game.data.xpForNext(h.level));
+        for (0..5) |_| for (0..4) |i| g.command(g.player, .{ .level = @intCast(3 - i) });
+        h.gold = 20000;
+        // Towers stay as scenery.
+        var q = g.w.query(&.{ .tower, .stats });
+        while (q.next()) |r| r.get(.stats).range = 0;
+        t.reset(g);
+    }
+
+    pub fn reset(t: *Training, g: *Game) void {
+        const h = g.w.get(g.player, .hero).?;
+        h.kit = .{};
+        h.cd = @splat(0);
+        revive(g, g.player, arena, 0);
+        for (g.heroes[1], homes) |e, p| revive(g, e, p, std.math.pi);
+        for (g.heroes[0][1..], 0..) |e, i| g.teleport(e, .{ .x = 6, .y = 38 + 4 * @as(f32, @floatFromInt(i)) });
+        t.down = @splat(0);
+    }
+
+    fn revive(g: *Game, e: game.Entity, p: Vec2, face: f32) void {
+        g.w.get(e, .unit).?.alive = true;
+        g.w.get(e, .buffs).?.* = .{};
+        const hp = g.w.get(e, .health).?;
+        hp.hp = hp.max;
+        g.w.get(e, .hero).?.mp = g.w.get(e, .stats).?.mp;
+        g.teleport(e, p);
+        g.w.get(e, .pos).?.face = face;
+    }
+
+    /// Runs once per frame before the simulation advances.
+    pub fn update(t: *Training, g: *Game, dt: f32) void {
+        const h = g.w.get(g.player, .hero).?;
+        if (t.free and h.cast.slot > 3) {
+            h.cd = @splat(0);
+            h.blink_cd = 0;
+            h.mp = g.w.get(g.player, .stats).?.mp;
+        }
+        if (!g.w.get(g.player, .unit).?.alive) h.respawn = @min(h.respawn, 1);
+        for (g.heroes[1], homes, &t.down) |e, p, *d| {
+            const at = g.w.get(e, .attack).?;
+            if (!t.fight) at.cd = 1e6 else if (at.cd > 1e3) at.cd = 0;
+            const u = g.w.get(e, .unit).?;
+            const hp = g.w.get(e, .health).?;
+            if (!u.alive) {
+                d.* += dt;
+                if (d.* > 1.5) {
+                    revive(g, e, p, std.math.pi);
+                    d.* = 0;
+                }
+                continue;
+            }
+            // Left alone, a dummy heals and walks back to its mark.
+            if (g.time - hp.last_hit > 2.5) {
+                hp.hp = @min(hp.max, hp.hp + hp.max * dt);
+                const m = g.w.get(e, .mover).?;
+                if (g.w.get(e, .pos).?.p.dist(p) > 0.4 and !m.moving) g.command(e, .{ .move = p });
+            }
+        }
+    }
+
+    const keys = [_]c_int{ c.GLFW_KEY_Z, c.GLFW_KEY_X, c.GLFW_KEY_C, c.GLFW_KEY_V };
+
+    /// Panel under the top-left corner. `pressed` is this frame's key edge table.
+    pub fn panel(t: *Training, u: *ui_mod.Ui, g: *Game, pressed: []const bool) void {
+        const h = g.w.get(g.player, .hero).?;
+        const r: ui_mod.Rect = .{ .x = 10, .y = 28, .w = 182, .h = 134 };
+        u.panel(r);
+        u.label(r.x + 14, r.y + 18, 14, .left, ui_mod.rgba(style.gold, 1), "训练场");
+        const rows = [_]struct { key: []const u8, name: []const u8, on: ?bool }{
+            .{ .key = "Z", .name = "无冷却 · 无消耗", .on = t.free },
+            .{ .key = "X", .name = "木桩还手", .on = t.fight },
+            .{ .key = "C", .name = "裂痕拉满", .on = null },
+            .{ .key = "V", .name = "重置场地", .on = null },
+        };
+        for (rows, 0..) |row, i| {
+            const b: ui_mod.Rect = .{ .x = r.x + 10, .y = r.y + 32 + @as(f32, @floatFromInt(i)) * 24, .w = r.w - 20, .h = 21 };
+            if (u.hover(b)) u.round(b, 4, ui_mod.rgba(style.gold, 0.12), @splat(0), 0);
+            u.label(b.x + 8, b.y + 10.5, 12, .left, ui_mod.rgba(style.gold, 1), row.key);
+            u.label(b.x + 28, b.y + 10.5, 12, .left, ui_mod.rgba(style.ui.text, 1), row.name);
+            if (row.on) |on| u.label(b.x + b.w - 8, b.y + 10.5, 12, .right, ui_mod.rgba(if (on) style.ui.good else style.ui.dim, 1), if (on) "开" else "关");
+            if (!u.button(b) and !pressed[@intCast(keys[i])]) continue;
+            switch (i) {
+                0 => t.free = !t.free,
+                1 => t.fight = !t.fight,
+                2 => h.kit.cracks = game.kits.crackCap(g.w.get(g.player, .health).?.max),
+                else => t.reset(g),
+            }
+        }
+    }
+};

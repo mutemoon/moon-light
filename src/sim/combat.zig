@@ -1,0 +1,549 @@
+//! Stats, attack orders, projectiles, buffs, and the damage pipeline.
+const std = @import("std");
+const math = @import("../math.zig");
+const data = @import("data.zig");
+const style = @import("../style.zig");
+const comp = @import("components.zig");
+const map = @import("map.zig");
+const game = @import("game.zig");
+const movement = @import("movement.zig");
+const abilities = @import("abilities.zig");
+const kits = @import("kits.zig");
+const Vec2 = math.Vec2;
+const Game = game.Game;
+const Entity = game.Entity;
+const dt = game.dt;
+
+/// Final hero stats = base + level growth + items + buffs.
+pub fn heroStats(h: *const comp.Hero, b: *const comp.Buffs) data.Stats {
+    const d = data.hero(h.kind);
+    var s = d.base;
+    s.addScaled(d.per, @floatFromInt(h.level - 1));
+    for (h.items) |it| s.addScaled(data.item(it).stats, 1);
+    var ms: f32 = 0;
+    var slow: f32 = 0;
+    for (b.list) |x| switch (x.kind) {
+        .stats => s.addScaled(x.stats, 1),
+        .ms => ms = @max(ms, x.value),
+        .slow => slow = @max(slow, x.value),
+        else => {},
+    };
+    if (h.hasPassive(.ap_amp)) s.ap *= 1.25;
+    s.ms *= (1 + ms) * (1 - slow);
+    s.crit = @min(s.crit, 1);
+    return s;
+}
+
+pub fn statsSystem(g: *Game) void {
+    var q = g.w.query(&.{ .hero, .stats, .health, .buffs, .unit });
+    while (q.next()) |r| {
+        const h = r.get(.hero);
+        const hp = r.get(.health);
+        const s = heroStats(h, r.get(.buffs));
+        r.get(.stats).* = s;
+        // Max-hp gains also grant current hp.
+        if (s.hp > hp.max and r.get(.unit).alive) hp.hp += s.hp - hp.max;
+        hp.max = s.hp;
+        hp.hp = @min(hp.hp, s.hp);
+        h.mp = @min(h.mp, s.mp);
+        if (r.get(.unit).alive) {
+            hp.hp = @min(hp.max, hp.hp + s.hp_regen * dt);
+            h.mp = @min(s.mp, h.mp + s.mp_regen * dt);
+        }
+    }
+    // Structures regenerate slowly out of combat (core only has regen).
+    var q2 = g.w.query(&.{ .tower, .health, .stats, .unit });
+    while (q2.next()) |r| {
+        const hp = r.get(.health);
+        if (r.get(.unit).alive and g.time - hp.last_hit > 8) hp.hp = @min(hp.max, hp.hp + r.get(.stats).hp_regen * dt);
+    }
+}
+
+/// outer -> inner -> (any lane's inner) -> guards -> (both guards) -> core
+pub fn vulnerabilitySystem(g: *Game) void {
+    var alive: [2][4][3]bool = @splat(@splat(@splat(false)));
+    var guards: [2]u8 = .{ 0, 0 };
+    var q = g.w.query(&.{ .tower, .unit });
+    while (q.next()) |r| {
+        const t = r.get(.tower);
+        const u = r.get(.unit);
+        if (!u.alive) continue;
+        if (t.tier < 2) alive[u.team][t.tier][t.lane] = true;
+        if (t.tier == 2) guards[u.team] += 1;
+    }
+    var q2 = g.w.query(&.{ .tower, .unit });
+    while (q2.next()) |r| {
+        const t = r.get(.tower);
+        const team = r.get(.unit).team;
+        t.vulnerable = switch (t.tier) {
+            0 => true,
+            1 => !alive[team][0][t.lane],
+            2 => for (g.lane_open[team]) |o| {
+                if (o) break true;
+            } else false,
+            else => guards[team] == 0,
+        };
+    }
+}
+
+pub fn reach(g: *Game, e: Entity, t: Entity) f32 {
+    return g.w.get(e, .stats).?.range + g.w.get(e, .unit).?.radius + g.w.get(t, .unit).?.radius;
+}
+
+/// Closest enemy within `range` (edge to edge).
+pub fn nearestEnemy(g: *Game, p: Vec2, team: u8, range: f32) Entity {
+    var best: Entity = .none;
+    var bd: f32 = std.math.floatMax(f32);
+    var q = g.w.query(&.{ .unit, .pos, .health });
+    while (q.next()) |r| {
+        if (!g.targetable(r.e, team)) continue;
+        const d = r.get(.pos).p.dist(p) - r.get(.unit).radius;
+        if (d <= range and d < bd) {
+            bd = d;
+            best = r.e;
+        }
+    }
+    return best;
+}
+
+/// Turn orders into movement and attacks.
+pub fn controlSystem(g: *Game) void {
+    var q = g.w.query(&.{ .order, .attack, .mover, .pos, .unit, .stats, .buffs });
+    while (q.next()) |r| {
+        const at = r.get(.attack);
+        at.anim = @max(0, at.anim - dt * 4);
+        const u = r.get(.unit);
+        if (!u.alive) continue;
+        const o = r.get(.order);
+        const m = r.get(.mover);
+        const pos = r.get(.pos);
+        const st = r.get(.stats);
+        at.cd -= dt;
+        const hero = g.w.get(r.e, .hero);
+        const locked = r.get(.buffs).has(.stun) or m.dash_t > 0 or (if (hero) |h| h.cast_lock > 0 or h.recall > 0 else false);
+        if (locked) {
+            at.windup = 0;
+            movement.stop(m);
+            continue;
+        }
+        var target: Entity = .none;
+        switch (o.kind) {
+            .idle => {
+                if (hero != null) target = nearestEnemy(g, pos.p, u.team, st.range + u.radius);
+                if (target.isNone()) movement.stop(m);
+            },
+            .move => {
+                movement.moveTo(g, m, pos.p, o.point);
+                if (pos.p.dist(g.nav.snap(o.point)) < 0.15) {
+                    o.* = .{};
+                    movement.stop(m);
+                }
+            },
+            .attack => {
+                if (g.targetable(o.target, u.team)) {
+                    target = o.target;
+                } else {
+                    o.* = .{};
+                    movement.stop(m);
+                }
+            },
+            .attack_move => {
+                target = nearestEnemy(g, pos.p, u.team, @max(st.range + u.radius, 7));
+                if (target.isNone()) {
+                    movement.moveTo(g, m, pos.p, o.point);
+                    if (pos.p.dist(g.nav.snap(o.point)) < 0.4) o.* = .{};
+                }
+            },
+        }
+        if (target.isNone()) {
+            at.windup = 0;
+            continue;
+        }
+        const tp = g.w.get(target, .pos).?.p;
+        const inside = pos.p.dist(tp) <= reach(g, r.e, target);
+        // Once a swing starts it completes unless cancelled or the target escapes far away.
+        if (at.windup > 0 and at.target.eql(target) and pos.p.dist(tp) <= reach(g, r.e, target) + 1.5) {
+            movement.stop(m);
+            pos.face = tp.sub(pos.p).angle();
+            at.windup -= dt;
+            if (at.windup <= 0) {
+                at.windup = 0;
+                at.anim = 1;
+                at.cd = st.attackPeriod() * 0.78;
+                launch(g, r.e, target);
+            }
+        } else if (inside) {
+            movement.stop(m);
+            pos.face = tp.sub(pos.p).angle();
+            if (at.cd <= 0) {
+                at.target = target;
+                at.windup = st.attackPeriod() * 0.22;
+            }
+        } else {
+            at.windup = 0;
+            if (o.kind != .idle) movement.moveTo(g, m, pos.p, tp) else movement.stop(m);
+        }
+    }
+}
+
+/// Fire a basic attack (instant for melee, homing projectile otherwise).
+pub fn launch(g: *Game, e: Entity, target: Entity) void {
+    const st = g.w.get(e, .stats).?;
+    const u = g.w.get(e, .unit).?;
+    const at = g.w.get(e, .attack).?;
+    var dmg = st.ad;
+    var flags: comp.DamageFlags = .{ .basic = true };
+    if (st.crit > 0 and g.prng.random().float(f32) < st.crit) {
+        dmg *= 1.75 + st.crit_dmg;
+        flags.crit = true;
+    }
+    const tu = g.w.get(target, .unit).?;
+    if (u.kind == .tower) {
+        dmg = towerShot(g, e, target);
+    } else if (u.kind == .siege and tu.kind == .tower) {
+        dmg *= 1.6;
+    }
+    if (at.proj_speed <= 0) {
+        g.hit(.{ .src = e, .dst = target, .amount = dmg, .dtype = .physical, .flags = flags });
+        return;
+    }
+    const p = g.w.get(e, .pos).?.p;
+    g.emit(.{ .shot = .{ .src = e, .p = p, .dir = g.w.get(target, .pos).?.p.sub(p).angle() } });
+    const color = if (g.w.get(e, .hero)) |h| data.hero(h.kind).color else style.team[u.team];
+    _ = g.w.spawnWith(.{
+        .pos = comp.Position{ .p = p, .prev = p },
+        .proj = comp.Projectile{ .src = e, .team = u.team, .speed = at.proj_speed, .dmg = dmg, .dtype = .physical, .flags = flags, .target = target, .color = color, .size = if (u.kind == .tower) 0.45 else 0.2 },
+    });
+}
+
+/// Towers take fixed shares of minion health; consecutive hero hits ramp up.
+fn towerShot(g: *Game, e: Entity, target: Entity) f32 {
+    const t = g.w.get(e, .tower).?;
+    const ad = g.w.get(e, .stats).?.ad + g.time / 60 * 5;
+    const tu = g.w.get(target, .unit).?;
+    const max = g.w.get(target, .health).?.max;
+    switch (tu.kind) {
+        .melee => return max * 0.45,
+        .ranged => return max * 0.70,
+        .siege => return max * 0.14,
+        else => {
+            const d = ad * (1 + t.ramp);
+            t.ramp = @min(1.2, t.ramp + 0.4);
+            return d;
+        },
+    }
+}
+
+pub fn projectileSystem(g: *Game) void {
+    var q = g.w.query(&.{ .proj, .pos });
+    while (q.next()) |r| {
+        const p = r.get(.proj);
+        const pos = r.get(.pos);
+        const step = p.speed * dt;
+        if (!p.target.isNone()) {
+            if (g.aliveUnit(p.target) == null) {
+                g.w.kill(r.e);
+                continue;
+            }
+            const tp = g.w.get(p.target, .pos).?.p;
+            const d = tp.sub(pos.p);
+            pos.face = d.angle();
+            if (d.len() <= step) {
+                g.hit(.{ .src = p.src, .dst = p.target, .amount = p.dmg, .dtype = p.dtype, .flags = p.flags });
+                g.w.kill(r.e);
+            } else pos.p = pos.p.add(d.norm().mul(step));
+            continue;
+        }
+        const from = pos.p;
+        pos.p = from.add(p.dir.mul(@min(step, p.left)));
+        p.left -= step;
+        var done = p.left <= 0;
+        var uq = g.w.query(&.{ .unit, .pos, .health });
+        // Non-piercing bolts stop at the first unit along the segment.
+        var first: Entity = .none;
+        var fd: f32 = std.math.floatMax(f32);
+        while (uq.next()) |ur| {
+            const u = ur.get(.unit);
+            if (u.kind == .tower or u.kind == .core or !g.targetable(ur.e, p.team)) continue;
+            const up = ur.get(.pos).p;
+            if (Vec2.segDist(up, from, pos.p) > p.width + u.radius) continue;
+            if (p.pierce) {
+                const seen = for (p.hits[0..p.nhits]) |h| {
+                    if (h.eql(ur.e)) break true;
+                } else false;
+                if (seen or p.nhits == p.hits.len) continue;
+                p.hits[p.nhits] = ur.e;
+                p.nhits += 1;
+                abilities.strike(g, p.src, ur.e, p.ability.?, p.dmg);
+            } else if (up.sub(from).dot(p.dir) < fd) {
+                fd = up.sub(from).dot(p.dir);
+                first = ur.e;
+            }
+        }
+        if (!first.isNone()) {
+            done = true;
+            if (p.explode > 0) {
+                const c = g.w.get(first, .pos).?.p;
+                g.emit(.{ .area = .{ .p = c, .dir = pos.face, .radius = p.explode, .a = p.ability.?, .src = p.src, .push = p.push } });
+                abilities.circle(g, p.src, p.team, c, p.explode, p.ability.?, p.dmg, p.push);
+            } else abilities.strike(g, p.src, first, p.ability.?, p.dmg);
+        }
+        if (done) {
+            g.w.kill(r.e);
+        }
+    }
+}
+
+pub fn buffSystem(g: *Game) void {
+    var q = g.w.query(&.{ .buffs, .health, .unit });
+    while (q.next()) |r| {
+        const hp = r.get(.health);
+        var shield: f32 = 0;
+        for (&r.get(.buffs).list) |*b| {
+            if (b.kind == .none) continue;
+            b.time -= dt;
+            if (b.time <= 0 or (b.kind == .shield and b.value <= 0)) {
+                b.* = .{};
+                continue;
+            }
+            switch (b.kind) {
+                .shield => shield += b.value,
+                .regen => if (r.get(.unit).alive) {
+                    hp.hp = @min(hp.max, hp.hp + b.value * dt);
+                },
+                .burn => g.hit(.{ .src = b.src, .dst = r.e, .amount = b.value * dt, .dtype = .magic, .flags = .{ .proc = true } }),
+                else => {},
+            }
+        }
+        hp.shield = shield;
+    }
+    // Slows on non-hero units are applied here; heroes fold them into statsSystem.
+    var q2 = g.w.query(&.{ .lane, .buffs, .stats, .unit });
+    while (q2.next()) |r| {
+        var slow: f32 = 0;
+        for (r.get(.buffs).list) |b| if (b.kind == .slow) {
+            slow = @max(slow, b.value);
+        };
+        r.get(.stats).ms = data.minion(r.get(.unit).kind).stats.ms * (1 - slow);
+    }
+}
+
+pub fn fountainSystem(g: *Game) void {
+    var q = g.w.query(&.{ .unit, .pos, .health, .buffs });
+    while (q.next()) |r| {
+        const u = r.get(.unit);
+        if (!u.alive) continue;
+        const hp = r.get(.health);
+        const p = r.get(.pos).p;
+        if (p.dist(map.forTeam(map.fountain, u.team)) < map.fountain_radius) {
+            if (g.w.get(r.e, .hero)) |h| {
+                hp.hp = @min(hp.max, hp.hp + hp.max * 0.12 * dt);
+                h.mp = @min(g.w.get(r.e, .stats).?.mp, h.mp + g.w.get(r.e, .stats).?.mp * 0.12 * dt);
+            }
+        } else if (p.dist(map.forTeam(map.fountain, 1 - u.team)) < map.fountain_radius) {
+            g.hit(.{ .src = .none, .dst = r.e, .amount = 600 * dt, .dtype = .true_damage, .flags = .{ .proc = true } });
+        }
+    }
+}
+
+// --------------------------------------------------------------- damage
+
+/// Post-mitigation damage.
+pub fn mitigate(amount: f32, dtype: data.DamageType, src: data.Stats, dst: data.Stats) f32 {
+    const resist = switch (dtype) {
+        .physical => @max(0, dst.armor * (1 - src.armor_pen) - src.lethality),
+        .magic => @max(0, dst.mr * (1 - src.magic_pen)),
+        .true_damage => return amount,
+    };
+    return amount * 100 / (100 + resist);
+}
+
+pub fn damageSystem(g: *Game) void {
+    // Indexed: procs append while we iterate.
+    var i: usize = 0;
+    while (i < g.damage.items.len) : (i += 1) apply(g, g.damage.items[i]);
+    g.damage.clearRetainingCapacity();
+}
+
+fn apply(g: *Game, d: game.DamageEvent) void {
+    const u = g.aliveUnit(d.dst) orelse return;
+    if (g.w.get(d.dst, .tower)) |t| if (!t.vulnerable) return;
+    const hp = g.w.get(d.dst, .health).?;
+    const ss: data.Stats = if (g.w.get(d.src, .stats)) |s| s.* else .{};
+    const su = g.w.get(d.src, .unit);
+    const sh = g.w.get(d.src, .hero);
+    var raw = d.amount;
+    const sb = g.w.get(d.src, .buffs);
+
+    // On-hit empowerment is folded into the triggering attack as a separate magic hit.
+    if (d.flags.basic and sh != null) {
+        if (sh.?.hasPassive(.on_hit_magic))
+            g.hit(.{ .src = d.src, .dst = d.dst, .amount = 35, .dtype = .magic, .flags = .{ .proc = true } });
+        if (sb) |b| for (b.list) |x| if (x.kind == .empower) {
+            g.hit(.{ .src = d.src, .dst = d.dst, .amount = x.value, .dtype = .magic, .flags = .{ .proc = true } });
+            b.remove(.empower);
+            break;
+        };
+        // Casters may hit structures with part of their ability power.
+        if (u.kind == .tower or u.kind == .core) raw = @max(raw, ss.ad * 0.6 + ss.ap * 0.5);
+    }
+    if (d.flags.ability and sh != null and sh.?.hasPassive(.burn)) {
+        if (g.w.get(d.dst, .buffs)) |b| b.add(.{ .kind = .burn, .value = 12 + 0.06 * ss.ap, .time = 3, .src = d.src });
+    }
+    // Minions tickle heroes; that keeps trading meaningful.
+    if (su) |s| if (u.kind == .hero and (s.kind == .melee or s.kind == .ranged)) {
+        raw *= 0.8;
+    };
+
+    var amt = mitigate(raw, d.dtype, ss, g.w.get(d.dst, .stats).?.*);
+    const shown = amt;
+
+    if (g.w.get(d.dst, .buffs)) |b| {
+        for (&b.list) |*x| {
+            if (x.kind != .shield or amt <= 0) continue;
+            const a = @min(x.value, amt);
+            x.value -= a;
+            amt -= a;
+            hp.shield = @max(0, hp.shield - a);
+        }
+    }
+
+    if (g.w.get(d.dst, .hero)) |h| {
+        // Lifeline: would drop below 30% -> shield, once per minute.
+        if (h.hasPassive(.lifeline) and h.lifeline_cd <= 0 and hp.hp - amt < hp.max * 0.3) {
+            h.lifeline_cd = 60;
+            const sv = 150 + hp.max * 0.12;
+            const absorbed = @min(sv, amt);
+            amt -= absorbed;
+            if (sv > absorbed) g.w.get(d.dst, .buffs).?.add(.{ .kind = .shield, .value = sv - absorbed, .time = 4 });
+            g.fx(g.w.get(d.dst, .pos).?.p, .{ .kind = .burst, .dur = 0.5, .radius = 1.8, .color = style.gold });
+        }
+        if (h.hasPassive(.thorns) and d.flags.basic and su != null and su.?.kind != .tower)
+            g.hit(.{ .src = d.dst, .dst = d.src, .amount = 12 + 0.15 * g.w.get(d.dst, .stats).?.armor, .dtype = .magic, .flags = .{ .proc = true } });
+        h.recall = 0;
+    }
+
+    const dealt = @min(amt, hp.hp);
+    hp.hp -= amt;
+    hp.last_hit = g.time;
+    hp.last_src = d.src;
+    if (g.w.get(d.dst, .hero)) |h| kits.onHurt(h, hp.max, dealt);
+
+    if (sh) |h| {
+        if (u.kind == .hero) {
+            h.damage_done += dealt;
+            h.aggro_until = g.time + 2.5;
+            credit(hp, d.src, g.time);
+        }
+        const vamp = if (d.flags.basic) ss.lifesteal else if (d.flags.ability) ss.omnivamp else 0;
+        if (vamp > 0 and su.?.alive) {
+            const shp = g.w.get(d.src, .health).?;
+            shp.hp = @min(shp.max, shp.hp + dealt * vamp);
+        }
+    }
+    if (shown >= 1) g.emit(.{ .damage = .{ .p = g.w.get(d.dst, .pos).?.p, .amount = shown, .dtype = d.dtype, .crit = d.flags.crit, .basic = d.flags.basic, .src = d.src, .dst = d.dst } });
+    if (hp.hp <= 0) die(g, d.dst, d.src);
+}
+
+fn credit(hp: *comp.Health, src: Entity, time: f32) void {
+    var oldest = &hp.credits[0];
+    for (&hp.credits) |*c| {
+        if (c.hero.eql(src)) {
+            c.time = time;
+            return;
+        }
+        if (c.time < oldest.time) oldest = c;
+    }
+    oldest.* = .{ .hero = src, .time = time };
+}
+
+fn die(g: *Game, e: Entity, killer_in: Entity) void {
+    const u = g.w.get(e, .unit).?;
+    const pos = g.w.get(e, .pos).?.p;
+    const hp = g.w.get(e, .health).?;
+    hp.hp = 0;
+    u.alive = false;
+    var killer = killer_in;
+    // A hero executed by minions/towers still credits the last enemy hero involved.
+    if (u.kind == .hero and !g.w.has(killer, .hero)) {
+        var t: f32 = g.time - 10;
+        for (hp.credits) |c| if (c.time > t) {
+            t = c.time;
+            killer = c.hero;
+        };
+    }
+    g.emit(.{ .kill = .{ .killer = killer, .victim = e, .victim_kind = u.kind, .team = u.team, .p = pos, .face = g.w.get(e, .pos).?.face, .hero = if (g.w.get(e, .hero)) |h| h.kind else .warden, .tier = if (g.w.get(e, .tower)) |t| t.tier else 0 } });
+    const enemy = 1 - u.team;
+    switch (u.kind) {
+        .melee, .ranged, .siege => {
+            if (g.w.get(killer, .hero)) |h| {
+                h.cs += 1;
+                g.giveGold(killer, u.gold, true);
+            }
+            shareXp(g, pos, enemy, u.xp);
+            g.w.kill(e);
+        },
+        .tower => {
+            const t = g.w.get(e, .tower).?;
+            g.towers_lost[u.team] += 1;
+            if (t.tier == 1) g.lane_open[u.team][t.lane] = true;
+            g.nav.circle(pos, map.tower_radius, false);
+            for (g.heroes[enemy]) |h| g.giveGold(h, 130, false);
+            g.giveGold(killer, u.gold, true);
+            shareXp(g, pos, enemy, u.xp);
+            g.w.kill(e);
+        },
+        .core => {
+            g.winner = enemy;
+        },
+        .hero => heroDeath(g, e, killer),
+    }
+}
+
+fn shareXp(g: *Game, p: Vec2, team: u8, xp: f32) void {
+    var near: [game.team_size]Entity = undefined;
+    var n: usize = 0;
+    for (g.heroes[team]) |h| {
+        if (g.aliveUnit(h) == null or g.w.get(h, .pos).?.p.dist(p) > 14) continue;
+        near[n] = h;
+        n += 1;
+    }
+    if (n == 0) return;
+    const each = xp * (1 + 0.25 * @as(f32, @floatFromInt(n - 1))) / @as(f32, @floatFromInt(n));
+    for (near[0..n]) |h| g.giveXp(h, each);
+}
+
+fn heroDeath(g: *Game, e: Entity, killer: Entity) void {
+    const u = g.w.get(e, .unit).?;
+    const h = g.w.get(e, .hero).?;
+    const hp = g.w.get(e, .health).?;
+    const pos = g.w.get(e, .pos).?.p;
+    const enemy = 1 - u.team;
+    h.deaths += 1;
+    h.recall = 0;
+    h.respawn = 5 + 2 * @as(f32, @floatFromInt(h.level)) + @min(15, g.time / 120);
+    g.team_kills[enemy] += 1;
+    const bounty = 260 + 60 * @as(f32, @floatFromInt(@min(h.streak, 6)));
+    h.streak = 0;
+    if (g.w.get(killer, .hero)) |kh| {
+        kh.kills += 1;
+        kh.streak +|= 1;
+        g.giveGold(killer, bounty, true);
+    }
+    for (hp.credits) |c| {
+        if (c.hero.eql(killer) or g.time - c.time > 10) continue;
+        if (g.w.get(c.hero, .hero)) |ah| {
+            ah.assists += 1;
+            g.giveGold(c.hero, 110, true);
+        }
+    }
+    hp.credits = @splat(.{});
+    shareXp(g, pos, enemy, 110 + 45 * @as(f32, @floatFromInt(h.level)));
+    g.w.get(e, .buffs).?.* = .{};
+    g.w.get(e, .order).?.* = .{};
+    g.w.get(e, .attack).?.windup = 0;
+    const m = g.w.get(e, .mover).?;
+    m.dash_t = 0;
+    m.dash_slot = 255;
+    movement.stop(m);
+}

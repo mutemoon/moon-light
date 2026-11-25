@@ -1,0 +1,121 @@
+// Every icon in the game, drawn from the same few strokes. p in [-1,1], y up. Returns (ink, accent). Ids: src/icons.zig.
+float i_fill(float d) { float w = fwidth(d); return smoothstep(w, -w, d); }
+float i_circ(vec2 p, vec2 c, float r) { return length(p - c) - r; }
+float i_seg(vec2 p, vec2 a, vec2 b, float ra, float rb) {
+    vec2 pa = p - a, ba = b - a;
+    float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+    return length(pa - ba * h) - mix(ra, rb, h);
+}
+float i_box(vec2 p, vec2 c, vec2 h, float r) { vec2 q = abs(p - c) - h + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
+float i_moon(vec2 p, vec2 c, float r, vec2 o) { return max(i_circ(p, c, r), -i_circ(p, c + o, r * 0.86)); }
+float i_ring(vec2 p, vec2 c, float r, float w) { return abs(length(p - c) - r) - w; }
+vec2 i_rot(vec2 p, float a) { float s = sin(a), c = cos(a); return vec2(p.x * c + p.y * s, -p.x * s + p.y * c); }
+float i_dia(vec2 p, vec2 c, vec2 h) { vec2 q = abs(p - c) / h; return (q.x + q.y - 1.0) * min(h.x, h.y) * 0.7; }
+// Upward blade: tapering body with a point at b.
+float i_blade(vec2 p, vec2 a, vec2 b, float w) {
+    vec2 d = normalize(b - a), q = p - a;
+    float x = dot(q, d), y = abs(dot(q, vec2(-d.y, d.x))), l = length(b - a);
+    return max(max(-x, y - w * clamp((l - x) / (l * 0.35), 0.0, 1.0)), x - l);
+}
+
+vec2 icon(int id, vec2 p) {
+    float a = 9.0, g = 9.0;
+    vec2 m = vec2(abs(p.x), p.y);
+    if (id == 0) {          // cleave: crescent sweep over a crack
+        a = i_moon(i_rot(p, 0.5), vec2(0.0, 0.05), 0.72, vec2(-0.30, 0.12));
+        g = min(i_seg(p, vec2(-0.55, -0.10), vec2(-0.15, -0.30), 0.05, 0.05), min(i_seg(p, vec2(-0.15, -0.30), vec2(-0.28, -0.52), 0.05, 0.04), i_seg(p, vec2(-0.28, -0.52), vec2(0.05, -0.78), 0.04, 0.02)));
+    } else if (id == 1) {   // mend: bowl closed by a gold seam
+        a = max(i_circ(p, vec2(0.0, 0.28), 0.80), p.y - 0.25);
+        a = min(a, i_box(p, vec2(0.0, -0.58), vec2(0.28, 0.08), 0.03));
+        g = min(i_seg(p, vec2(-0.12, 0.30), vec2(0.10, 0.02), 0.055, 0.055), min(i_seg(p, vec2(0.10, 0.02), vec2(-0.10, -0.18), 0.055, 0.05), i_seg(p, vec2(-0.10, -0.18), vec2(0.08, -0.50), 0.05, 0.03)));
+        a = max(a, -(g - 0.06));
+        g = min(g, i_dia(p, vec2(0.0, 0.62), vec2(0.14, 0.20)));
+    } else if (id == 2) {   // charge: three chevrons
+        for (int k = 0; k < 3; k++) {
+            float x = float(k) * 0.42 - 0.50;
+            float d = min(i_seg(p, vec2(x, 0.55), vec2(x + 0.34, 0.0), 0.085, 0.085), i_seg(p, vec2(x, -0.55), vec2(x + 0.34, 0.0), 0.085, 0.085));
+            if (k == 2) g = d; else a = min(a, d);
+        }
+    } else if (id == 3) {   // sunder: shards bursting from a core
+        for (int k = 0; k < 7; k++) { vec2 q = i_rot(p, float(k) * 0.8976 + 0.2); a = min(a, i_blade(q, vec2(0.30, 0.0), vec2(0.86, 0.0), 0.13)); }
+        g = i_circ(p, vec2(0.0), 0.20);
+    } else if (id == 12) {  // blink
+        a = i_dia(p, vec2(-0.34, -0.22), vec2(0.30, 0.46));
+        g = i_dia(p, vec2(0.36, 0.22), vec2(0.36, 0.54));
+    } else if (id == 13) {  // warden: tilted hat, mask, one flue
+        vec2 q = p - vec2(-0.10, -0.30);
+        float face = max(length(q * vec2(1.35, q.y < 0.0 ? 0.95 : 1.2)) - 0.48, p.y + 0.02);
+        vec2 e = vec2(abs(q.x) - 0.19, q.y - 0.02 + 0.10 * (abs(q.x) - 0.19));
+        float eye = length(e * vec2(1.0, 2.6)) - 0.11;
+        vec2 h = i_rot(p - vec2(-0.06, 0.06), -0.28);
+        float hat = max(abs(h.x) * 0.40 + h.y - 0.40, max(-h.y, abs(h.x) - 0.82));
+        hat = max(hat, -i_circ(h, vec2(0.66, 0.0), 0.20));
+        float flue = max(i_box(p, vec2(0.62, 0.40), vec2(0.13, 0.60), 0.02), -(hat - 0.06));
+        a = min(min(max(face, -eye), hat), flue);
+        g = min(eye + 0.02, i_box(p, vec2(0.62, 0.93), vec2(0.10, 0.04), 0.02));
+    } else if (id == 16) {  // potion
+        a = min(max(i_circ(p, vec2(0.0, -0.25), 0.50), -i_circ(p, vec2(0.0, -0.25), 0.38)), min(i_box(p, vec2(0.0, 0.40), vec2(0.15, 0.22), 0.03), i_box(p, vec2(0.0, 0.66), vec2(0.24, 0.07), 0.04)));
+        g = max(i_circ(p, vec2(0.0, -0.25), 0.34), p.y + 0.18 + 0.05 * sin(p.x * 12.0));
+    } else if (id == 17) {  // blade
+        vec2 q = i_rot(p, 0.6);
+        a = i_blade(q, vec2(0.0, -0.22), vec2(0.0, 0.90), 0.14);
+        g = min(i_box(q, vec2(0.0, -0.30), vec2(0.30, 0.06), 0.04), i_seg(q, vec2(0.0, -0.36), vec2(0.0, -0.72), 0.06, 0.07));
+    } else if (id == 18 || id == 30) {  // wand / sceptre
+        vec2 q = i_rot(p, -0.5);
+        a = i_seg(q, vec2(0.0, -0.85), vec2(0.0, 0.40), 0.06, 0.05);
+        g = i_circ(q, vec2(0.0, 0.60), 0.20);
+        a = min(a, id == 18 ? i_ring(q, vec2(0.0, 0.60), 0.30, 0.04) : i_moon(q, vec2(0.0, 0.60), 0.46, vec2(0.0, 0.16)));
+    } else if (id == 19 || id == 31) {  // vest / plate
+        a = max(i_box(p, vec2(0.0, -0.10), vec2(0.50, 0.62), 0.16), -i_circ(p, vec2(0.0, 0.66), 0.28));
+        a = min(a, i_box(m, vec2(0.58, 0.34), vec2(0.18, 0.16), 0.10));
+        g = min(i_seg(p, vec2(0.0, 0.28), vec2(0.0, -0.60), 0.03, 0.03), i_dia(p, vec2(0.0, -0.05), vec2(0.18, 0.24)));
+        if (id == 31) for (int k = 0; k < 3; k++) a = min(a, i_blade(m, vec2(0.48, 0.06 - float(k) * 0.28), vec2(0.92, 0.16 - float(k) * 0.28), 0.10));
+        a = max(a, -(g - 0.05));
+    } else if (id == 20) {  // cloak
+        a = max(abs(p.x) - 0.28 - (0.55 - p.y) * 0.32, max(p.y - 0.55, -0.72 - p.y + 0.10 * cos(p.x * 12.0)));
+        g = i_dia(p, vec2(0.0, 0.52), vec2(0.16, 0.22));
+        a = max(a, -(g - 0.06));
+    } else if (id == 21) {  // crystal
+        a = max(i_dia(p, vec2(0.0), vec2(0.52, 0.86)), -(abs(p.x * 0.9 + abs(p.y) * 0.25 - 0.10) - 0.03));
+        g = i_dia(p, vec2(-0.10, 0.10), vec2(0.14, 0.30));
+        a = max(a, -(g - 0.04));
+    } else if (id == 22 || id == 26) {  // dagger(s)
+        vec2 q = i_rot(p, id == 22 ? 0.6 : 0.5);
+        vec2 r = id == 22 ? q : vec2(i_rot(vec2(-p.x, p.y), 0.5));
+        a = min(i_blade(q, vec2(0.0, -0.20), vec2(0.0, 0.85), 0.12), i_blade(r, vec2(0.0, -0.20), vec2(0.0, 0.85), 0.12));
+        g = min(min(i_box(q, vec2(0.0, -0.26), vec2(0.20, 0.05), 0.03), i_seg(q, vec2(0.0, -0.3), vec2(0.0, -0.62), 0.05, 0.05)), min(i_box(r, vec2(0.0, -0.26), vec2(0.20, 0.05), 0.03), i_seg(r, vec2(0.0, -0.3), vec2(0.0, -0.62), 0.05, 0.05)));
+    } else if (id == 23) {  // glove
+        a = min(i_box(p, vec2(0.0, -0.05), vec2(0.36, 0.34), 0.14), i_seg(p, vec2(0.36, -0.05), vec2(0.60, 0.22), 0.11, 0.09));
+        for (int k = 0; k < 3; k++) a = min(a, i_seg(p, vec2(-0.25 + float(k) * 0.24, 0.2), vec2(-0.27 + float(k) * 0.26, 0.68), 0.10, 0.09));
+        g = i_box(p, vec2(0.0, -0.58), vec2(0.40, 0.14), 0.05);
+    } else if (id == 24 || id == 32) {  // boots
+        a = min(i_box(p, vec2(-0.14, 0.18), vec2(0.24, 0.52), 0.08), i_box(p, vec2(0.10, -0.46), vec2(0.50, 0.18), 0.14));
+        g = i_box(p, vec2(-0.14, 0.60), vec2(0.30, 0.08), 0.04);
+        if (id == 32) for (int k = 0; k < 3; k++) g = min(g, i_seg(p, vec2(-0.48, 0.30 - float(k) * 0.24), vec2(-0.88 + float(k) * 0.12, 0.42 - float(k) * 0.24), 0.05, 0.015));
+    } else if (id == 25) {  // greatsword
+        a = max(i_blade(p, vec2(0.0, -0.28), vec2(0.0, 0.92), 0.24), -(abs(p.x) - 0.03 + step(p.y, -0.2) * 9.0 + step(0.4, p.y) * 9.0));
+        g = min(i_box(p, vec2(0.0, -0.36), vec2(0.46, 0.07), 0.04), min(i_seg(p, vec2(0.0, -0.42), vec2(0.0, -0.74), 0.07, 0.07), i_circ(p, vec2(0.0, -0.82), 0.10)));
+    } else if (id == 27) {  // hammer
+        vec2 q = i_rot(p, 0.6);
+        a = min(i_box(q, vec2(0.0, 0.42), vec2(0.52, 0.28), 0.10), i_seg(q, vec2(0.0, 0.2), vec2(0.0, -0.88), 0.065, 0.065));
+        g = i_box(q, vec2(0.0, 0.42), vec2(0.10, 0.32), 0.03);
+        a = max(a, -(g - 0.05));
+    } else if (id == 28) {  // crown
+        a = max(i_box(p, vec2(0.0, -0.40), vec2(0.62, 0.16), 0.04), -9.0);
+        a = min(a, min(i_blade(p, vec2(0.0, -0.40), vec2(0.0, 0.62), 0.20), i_blade(m, vec2(0.46, -0.40), vec2(0.66, 0.42), 0.16)));
+        g = min(i_circ(p, vec2(0.0, 0.70), 0.10), min(i_circ(m, vec2(0.68, 0.50), 0.09), i_dia(p, vec2(0.0, -0.38), vec2(0.12, 0.13))));
+        a = max(a, -(i_dia(p, vec2(0.0, -0.38), vec2(0.18, 0.19))));
+    } else if (id == 29) {  // tome
+        a = max(i_box(p, vec2(0.0), vec2(0.56, 0.72), 0.06), -(abs(p.x + 0.36) - 0.03));
+        g = i_moon(p, vec2(0.10, 0.06), 0.30, vec2(0.14, 0.06));
+        a = max(a, -(g - 0.05));
+    } else if (id == 33) {  // charm
+        a = i_ring(p, vec2(0.0, -0.18), 0.48, 0.10);
+        g = min(i_dia(p, vec2(0.0, -0.18), vec2(0.24, 0.34)), i_seg(m, vec2(0.0, 0.86), vec2(0.26, 0.36), 0.04, 0.04));
+    } else if (id == 34) {  // belt
+        a = max(abs(p.y + 0.12 * p.x * p.x) - 0.24, abs(p.x) - 0.88);
+        g = min(i_ring(p, vec2(0.0), 0.34, 0.09), i_circ(p, vec2(0.0), 0.12));
+        a = max(a, -i_circ(p, vec2(0.0), 0.46));
+    }
+    return vec2(i_fill(a), i_fill(g));
+}

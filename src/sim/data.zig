@@ -1,0 +1,268 @@
+//! Static tuning data: heroes, abilities, items, minions, structures.
+const std = @import("std");
+const style = @import("../style.zig");
+
+pub const DamageType = enum { physical, magic, true_damage };
+
+/// Additive stat block. Items, buffs and level growth are all expressed with it.
+pub const Stats = struct {
+    hp: f32 = 0,
+    mp: f32 = 0,
+    hp_regen: f32 = 0, // per second
+    mp_regen: f32 = 0,
+    ad: f32 = 0,
+    ap: f32 = 0,
+    armor: f32 = 0,
+    mr: f32 = 0,
+    attack_speed: f32 = 0, // base attacks/s
+    as_pct: f32 = 0, // bonus attack speed
+    ms: f32 = 0,
+    range: f32 = 0,
+    crit: f32 = 0,
+    crit_dmg: f32 = 0, // bonus over the base 1.75x
+    lifesteal: f32 = 0, // basic attacks
+    omnivamp: f32 = 0, // abilities
+    haste: f32 = 0, // cooldown = base * 100/(100+haste)
+    armor_pen: f32 = 0, // fraction
+    lethality: f32 = 0, // flat
+    magic_pen: f32 = 0, // fraction
+
+    pub fn addScaled(s: *Stats, o: Stats, k: f32) void {
+        inline for (comptime std.meta.fieldNames(Stats)) |n| @field(s, n) += @field(o, n) * k;
+    }
+    pub fn attackPeriod(s: Stats) f32 {
+        return 1 / std.math.clamp(s.attack_speed * (1 + s.as_pct), 0.2, 2.5);
+    }
+};
+
+// ---------------------------------------------------------------- abilities
+
+pub const AbilityKind = enum {
+    bolt, // linear projectile toward the cursor
+    cone, // instant frontal cone
+    nova, // instant circle around the caster
+    zone, // delayed / ticking circle at the cursor
+    dash, // dash toward the cursor, optional impact damage
+    self_buff,
+    special, // code in kits.zig; bots cast it within `radius`
+};
+
+/// Purely cosmetic: which effect recipe the presentation layer plays.
+pub const Style = enum { cleave, mend, charge, sunder };
+
+pub const Cc = enum { none, slow, root, stun };
+
+pub const Ability = struct {
+    name: []const u8,
+    desc: []const u8,
+    kind: AbilityKind,
+    style: Style,
+    cd: f32,
+    cd_per: f32 = 0, // cooldown reduction per rank
+    mana: f32,
+    dmg: f32 = 0,
+    dmg_per: f32 = 0,
+    ad: f32 = 0, // ratios
+    ap: f32 = 0,
+    dtype: DamageType = .physical,
+    range: f32 = 0,
+    radius: f32 = 0, // aoe radius, bolt half-width, or cone half-angle(rad)
+    speed: f32 = 0,
+    pierce: bool = false,
+    explode: f32 = 0, // bolt explosion radius
+    /// Seconds from the key press to the hit, and from the hit to regaining control. The clip must match (docs/heroes.md).
+    windup: f32 = 0,
+    recover: f32 = 0,
+    delay: f32 = 0,
+    ticks: u8 = 1,
+    interval: f32 = 0.5,
+    cc: Cc = .none,
+    cc_amt: f32 = 0,
+    cc_dur: f32 = 0,
+    push: f32 = 0, // displacement in metres: > 0 away from the centre, < 0 toward it
+    // self_buff / dash extras
+    shield: f32 = 0,
+    shield_per: f32 = 0,
+    buff: Stats = .{},
+    buff_per: Stats = .{},
+    ms_pct: f32 = 0,
+    buff_dur: f32 = 0,
+    color: [3]f32 = style.moon, // always the owner's hue, filled in below
+
+    pub fn damage(a: Ability, rank: u8, s: Stats) f32 {
+        return a.dmg + a.dmg_per * @as(f32, @floatFromInt(rank -| 1)) + a.ad * s.ad + a.ap * s.ap;
+    }
+    pub fn cooldown(a: Ability, rank: u8, s: Stats) f32 {
+        return (a.cd - a.cd_per * @as(f32, @floatFromInt(rank -| 1))) * 100 / (100 + s.haste);
+    }
+};
+
+pub const HeroKind = enum(u8) { warden };
+
+pub const hero_count = std.enums.values(HeroKind).len;
+
+pub const HeroDef = struct {
+    name: []const u8,
+    title: []const u8,
+    role: []const u8,
+    lore: []const u8,
+    passive: [2][]const u8, // name, text
+    base: Stats,
+    per: Stats,
+    projectile_speed: f32, // 0 = melee
+    color: [3]f32,
+    abilities: [4]Ability,
+    skill_order: [3]u8, // bot max order for Q/W/E
+    build: []const ItemId,
+};
+
+pub fn hero(k: HeroKind) *const HeroDef {
+    return &heroes[@intFromEnum(k)];
+}
+
+const heroes = blk: {
+    var t = raw_heroes;
+    for (&t, style.hue) |*h, hue| {
+        h.color = hue;
+        for (&h.abilities) |*a| a.color = hue;
+    }
+    break :blk t;
+};
+
+const raw_heroes = [_]HeroDef{
+    .{
+        .name = "磐",
+        .title = "守窑人",
+        .role = "近战 · 承伤反击",
+        .lore = "他守着最后一座活窑，每道裂痕都是一次没有倒下的证明。",
+        .passive = .{ "金缮", "所受伤害的 40% 化为身上的裂痕；裂痕是你的弹药" },
+        .base = .{ .hp = 660, .mp = 300, .hp_regen = 1.8, .mp_regen = 1.6, .ad = 64, .armor = 36, .mr = 32, .attack_speed = 0.68, .ms = 5.6, .range = 1.6 },
+        .per = .{ .hp = 108, .mp = 40, .hp_regen = 0.16, .mp_regen = 0.12, .ad = 4.2, .armor = 4.4, .mr = 2.0, .as_pct = 0.025 },
+        .projectile_speed = 0,
+        .color = undefined,
+        .abilities = .{
+            .{ .style = .cleave, .windup = 0.34, .recover = 0.30, .name = "开片", .desc = "扇形重击并减速 30%；附加裂痕 25% 的伤害", .kind = .cone, .cd = 7, .cd_per = 0.6, .mana = 35, .dmg = 65, .dmg_per = 36, .ad = 0.75, .range = 5, .radius = 0.65, .cc = .slow, .cc_amt = 0.3, .cc_dur = 1.5 },
+            .{ .style = .mend, .windup = 0.24, .recover = 0.16, .name = "弥合", .desc = "消耗全部裂痕，等量化为护盾并提升双抗 4 秒", .kind = .self_buff, .cd = 14, .cd_per = 1, .mana = 50, .shield = 70, .shield_per = 35, .buff = .{ .armor = 14, .mr = 14 }, .buff_per = .{ .armor = 4, .mr = 4 }, .buff_dur = 4 },
+            .{ .style = .charge, .windup = 0.24, .recover = 0.30, .name = "倾窑", .desc = "冲锋，落点范围伤害并眩晕 0.6 秒", .kind = .dash, .cd = 13, .cd_per = 0.8, .mana = 45, .dmg = 55, .dmg_per = 32, .ad = 0.5, .range = 7.5, .radius = 2.2, .speed = 20, .cc = .stun, .cc_amt = 1, .cc_dur = 0.6 },
+            .{ .style = .sunder, .windup = 0.60, .recover = 0.30, .name = "碎身", .desc = "崩碎外壳重创周围（附加裂痕 60%）；3 秒后碎片归体，拉回敌人并治疗", .kind = .special, .cd = 90, .cd_per = 12, .mana = 100, .dmg = 160, .dmg_per = 95, .ad = 0.8, .radius = 5.2, .cc = .stun, .cc_amt = 1, .cc_dur = 0.75 },
+        },
+        .skill_order = .{ 0, 2, 1 },
+        .build = &.{ .boots, .titan_belt, .war_hammer, .swift_boots, .thorn_mail, .aegis_charm, .blood_drinker },
+    },
+};
+
+// -------------------------------------------------------------------- items
+
+pub const ItemId = enum(u8) {
+    none,
+    potion,
+    short_blade,
+    novice_wand,
+    leather_vest,
+    ward_cloak,
+    red_crystal,
+    blue_crystal,
+    wind_dagger,
+    eagle_glove,
+    boots,
+    swift_boots,
+    sunder_blade,
+    blood_drinker,
+    thunder_blades,
+    war_hammer,
+    star_crown,
+    ember_tome,
+    void_scepter,
+    echo_staff,
+    thorn_mail,
+    aegis_charm,
+    titan_belt,
+};
+
+pub const Passive = enum { none, on_hit_magic, burn, thorns, lifeline, ap_amp, empower };
+
+pub const Item = struct {
+    name: []const u8,
+    short: []const u8, // two-glyph icon text
+    desc: []const u8,
+    cost: u16, // total price including components
+    from: []const ItemId = &.{},
+    stats: Stats = .{},
+    passive: Passive = .none,
+    color: [3]f32 = style.slate,
+};
+
+pub fn item(id: ItemId) *const Item {
+    return &items[@intFromEnum(id)];
+}
+
+const phys = style.k(style.ui.physical, 0.8);
+const mag = style.k(style.ui.magic, 0.8);
+const def = style.k(style.ui.good, 0.7);
+const misc = style.k(style.gold, 0.8);
+
+pub const items = [_]Item{
+    .{ .name = "", .short = "", .desc = "", .cost = 0 },
+    .{ .name = "治疗药水", .short = "药", .desc = "使用：8 秒内回复 130 生命", .cost = 50, .color = style.ui.bad },
+    .{ .name = "精铁短刃", .short = "短刃", .desc = "+10 攻击力", .cost = 350, .stats = .{ .ad = 10 }, .color = phys },
+    .{ .name = "学徒法杖", .short = "法杖", .desc = "+20 法强", .cost = 400, .stats = .{ .ap = 20 }, .color = mag },
+    .{ .name = "硬皮甲", .short = "皮甲", .desc = "+16 护甲", .cost = 300, .stats = .{ .armor = 16 }, .color = def },
+    .{ .name = "御法披风", .short = "披风", .desc = "+20 魔抗", .cost = 400, .stats = .{ .mr = 20 }, .color = def },
+    .{ .name = "赤晶", .short = "赤晶", .desc = "+150 生命", .cost = 400, .stats = .{ .hp = 150 }, .color = def },
+    .{ .name = "蓝晶", .short = "蓝晶", .desc = "+240 法力", .cost = 300, .stats = .{ .mp = 240 }, .color = mag },
+    .{ .name = "风刃匕首", .short = "匕首", .desc = "+12% 攻速", .cost = 300, .stats = .{ .as_pct = 0.12 }, .color = phys },
+    .{ .name = "鹰眼手套", .short = "手套", .desc = "+15% 暴击", .cost = 600, .stats = .{ .crit = 0.15 }, .color = phys },
+    .{ .name = "轻便靴", .short = "轻靴", .desc = "+0.4 移速", .cost = 300, .stats = .{ .ms = 0.4 }, .color = misc },
+    .{ .name = "疾行之靴", .short = "疾行", .desc = "+0.8 移速 +15% 攻速 +10 急速", .cost = 1000, .from = &.{ .boots, .wind_dagger }, .stats = .{ .ms = 0.8, .as_pct = 0.15, .haste = 10 }, .color = misc },
+    .{ .name = "断界重剑", .short = "断界", .desc = "+60 攻击 +25% 暴击 +35% 暴伤", .cost = 3300, .from = &.{ .short_blade, .short_blade, .eagle_glove }, .stats = .{ .ad = 60, .crit = 0.25, .crit_dmg = 0.35 }, .color = phys },
+    .{ .name = "饮魂刃", .short = "饮魂", .desc = "+50 攻击 +18% 生命偷取", .cost = 3000, .from = &.{ .short_blade, .short_blade, .red_crystal }, .stats = .{ .ad = 50, .lifesteal = 0.18, .hp = 100 }, .color = phys },
+    .{ .name = "雷鸣双刃", .short = "雷鸣", .desc = "+40% 攻速 +20% 暴击；普攻附带 35 魔法伤害", .cost = 2600, .from = &.{ .wind_dagger, .wind_dagger, .eagle_glove }, .stats = .{ .as_pct = 0.40, .crit = 0.20 }, .passive = .on_hit_magic, .color = phys },
+    .{ .name = "破甲战锤", .short = "破甲", .desc = "+40 攻击 +30% 护甲穿透 +10 穿甲", .cost = 2900, .from = &.{ .short_blade, .short_blade }, .stats = .{ .ad = 40, .armor_pen = 0.30, .lethality = 10, .haste = 10 }, .color = phys },
+    .{ .name = "星界法冠", .short = "法冠", .desc = "+110 法强；总法强提升 25%", .cost = 3400, .from = &.{ .novice_wand, .novice_wand }, .stats = .{ .ap = 110 }, .passive = .ap_amp, .color = mag },
+    .{ .name = "余烬典籍", .short = "余烬", .desc = "+75 法强 +200 生命；技能灼烧 3 秒", .cost = 2900, .from = &.{ .novice_wand, .red_crystal }, .stats = .{ .ap = 75, .hp = 200, .haste = 10 }, .passive = .burn, .color = mag },
+    .{ .name = "虚空权杖", .short = "虚空", .desc = "+70 法强 +35% 法术穿透", .cost = 2800, .from = &.{ .novice_wand, .novice_wand }, .stats = .{ .ap = 70, .magic_pen = 0.35 }, .color = mag },
+    .{ .name = "回响之杖", .short = "回响", .desc = "+65 法强 +300 法力 +20 急速；施法后强化下次普攻", .cost = 2700, .from = &.{ .novice_wand, .blue_crystal }, .stats = .{ .ap = 65, .mp = 300, .haste = 20, .mp_regen = 1.5 }, .passive = .empower, .color = mag },
+    .{ .name = "荆棘战甲", .short = "荆棘", .desc = "+65 护甲 +250 生命；反弹普攻伤害", .cost = 2600, .from = &.{ .leather_vest, .leather_vest, .red_crystal }, .stats = .{ .armor = 65, .hp = 250 }, .passive = .thorns, .color = def },
+    .{ .name = "圣辉护符", .short = "圣辉", .desc = "+50 魔抗 +300 生命；濒死时获得护盾（60 秒）", .cost = 2700, .from = &.{ .ward_cloak, .red_crystal }, .stats = .{ .mr = 50, .hp = 300 }, .passive = .lifeline, .color = def },
+    .{ .name = "泰坦腰带", .short = "泰坦", .desc = "+450 生命 +20 急速 +25 攻击", .cost = 2800, .from = &.{ .red_crystal, .red_crystal, .short_blade }, .stats = .{ .hp = 450, .haste = 20, .ad = 25, .hp_regen = 2 }, .color = def },
+};
+
+// ------------------------------------------------------ minions & structures
+
+pub const UnitKind = enum { hero, melee, ranged, siege, tower, core };
+
+pub const MinionDef = struct {
+    stats: Stats,
+    growth: Stats, // per minute
+    radius: f32,
+    projectile_speed: f32,
+    gold: f32,
+    xp: f32,
+};
+
+pub fn minion(k: UnitKind) MinionDef {
+    return switch (k) {
+        .melee => .{ .stats = .{ .hp = 460, .ad = 13, .attack_speed = 0.9, .ms = 4.6, .range = 0.9 }, .growth = .{ .hp = 26, .ad = 1.1, .armor = 0.8, .mr = 0.5 }, .radius = 0.5, .projectile_speed = 0, .gold = 21, .xp = 60 },
+        .ranged => .{ .stats = .{ .hp = 300, .ad = 24, .attack_speed = 0.7, .ms = 4.6, .range = 6 }, .growth = .{ .hp = 16, .ad = 2.0, .armor = 0.3, .mr = 0.4 }, .radius = 0.42, .projectile_speed = 15, .gold = 16, .xp = 32 },
+        .siege => .{ .stats = .{ .hp = 850, .ad = 42, .armor = 20, .attack_speed = 0.8, .ms = 4.4, .range = 5.5 }, .growth = .{ .hp = 55, .ad = 3.2, .armor = 1, .mr = 0.5 }, .radius = 0.75, .projectile_speed = 14, .gold = 60, .xp = 95 },
+        else => unreachable,
+    };
+}
+
+pub const tower_stats: Stats = .{ .hp = 3000, .ad = 165, .armor = 45, .mr = 45, .attack_speed = 0.83, .range = 10.5 };
+pub const guard_stats: Stats = .{ .hp = 3000, .ad = 190, .armor = 55, .mr = 55, .attack_speed = 0.95, .range = 10.5 };
+pub const core_stats: Stats = .{ .hp = 4500, .armor = 40, .mr = 40, .hp_regen = 6 };
+
+pub const max_level = 18;
+
+pub fn xpForNext(level: u8) f32 {
+    return 190 + 95 * @as(f32, @floatFromInt(level));
+}
+
+test "item recipes never exceed total cost" {
+    for (items) |it| {
+        var sum: u32 = 0;
+        for (it.from) |c| sum += item(c).cost;
+        try std.testing.expect(sum <= it.cost);
+    }
+}

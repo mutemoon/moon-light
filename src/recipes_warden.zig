@@ -1,0 +1,240 @@
+//! 磐: effects keyed to his clips. Every beat is windup -> hit -> settle; spec in docs/heroes.md.
+const std = @import("std");
+const math = @import("math.zig");
+const game = @import("sim/game.zig");
+const view = @import("view.zig");
+const vfx = @import("vfx.zig");
+const anim = @import("anim.zig");
+const style = @import("style.zig");
+const sk = @import("skeleton.zig");
+const clips = @import("clips_warden.zig");
+const data = game.data;
+const kits = game.kits;
+const Vec2 = math.Vec2;
+const Vec3 = math.Vec3;
+const Vfx = vfx.Vfx;
+const at = vfx.at;
+const dir3 = vfx.dir3;
+const k3 = vfx.k3;
+const m3 = vfx.m3;
+const pi = std.math.pi;
+const moon = style.moon;
+const gold = style.gold;
+const hue = style.hue[@intFromEnum(data.HeroKind.warden)];
+
+pub fn cast(v: *Vfx, _: *game.Game, c: anytype) void {
+    v.anims.get(c.src).play(clips.casts[c.slot]);
+}
+
+/// Windup finished: what leaves the body. Ground damage is drawn by `area`.
+pub fn release(v: *Vfx, _: *game.Game, c: anytype) void {
+    switch (c.a.style) {
+        .mend => { // gold runs inward along the ground, then the seams shut
+            v.ripple(c.p, 2.6, 0.45, gold, -1);
+            v.dial(c.p, 1.9, 0.9, gold, 1);
+            v.flash(at(c.p, 1.1), 1.8, gold, 0.22);
+            v.motes(at(c.p, 0.2), 18, 0.9, gold, 3.0);
+            v.recall(c.p, 1.8, 12, gold, 0.14);
+            v.light(at(c.p, 1.1), k3(gold, 2.6), 6, 0.45);
+        },
+        .charge => {
+            const back = c.dir + pi;
+            v.mist(c.p, 0.3, 8, 3.2);
+            v.tiles(c.p, 0.7, back, 0.9, 5, style.slate, 0.34, 0.7, 0);
+            v.flecks(at(c.p, 0.3), dir3(back), 14, hue, 8);
+            v.bump(c.p, 0.15);
+        },
+        .cleave, .sunder => {},
+    }
+}
+
+pub fn area(v: *Vfx, g: *game.Game, e: anytype) void {
+    const p = e.p;
+    const r = e.radius;
+    switch (e.a.style) {
+        .cleave => {
+            const half = e.a.radius;
+            const cracked: f32 = if (g.w.get(e.src, .hero)) |h| kits.crackFraction(h, g.w.get(e.src, .health).?.max) else 0;
+            const dirv = Vec2.fromAngle(e.dir);
+            const o = p.add(dirv.mul(0.9));
+            // Five splits fan out; the middle one is longest. Tiles tip up behind each front.
+            for (0..5) |i| {
+                const f = @as(f32, @floatFromInt(i)) / 2 - 1;
+                v.fissure(o, e.dir + f * half * 0.92, (r - 0.9) * (1 - 0.12 * @abs(f)), 0.50, 1.7, if (i % 2 == 0) hue else gold);
+            }
+            for (0..4) |i| {
+                const f: f32 = @floatFromInt(i);
+                v.tiles(p, 1.7 + f * 0.95, e.dir, half * 0.95, 4 + i * 2, if (i % 2 == 0) style.slate else style.clay, 0.34 + 0.05 * f, 0.75, 0.02 + f * 0.035);
+            }
+            for (0..9) |i| {
+                const f = @as(f32, @floatFromInt(i)) / 4 - 1;
+                const q = p.add(Vec2.fromAngle(e.dir + f * half).mul(r * (0.45 + 0.5 * v.rnd())));
+                v.flecks(at(q, 0.2), dir3(e.dir + f * half).mul(0.7).add(.init(0, 0.8, 0)), 3, hue, 8);
+                v.emit(.{ .kind = .smoke, .n = 1, .p = at(q, 0.2), .dir = dir3(e.dir + f * half), .speed = .{ 1, 2.5 }, .spread = 0.2, .up = 0.6, .drag = 3, .life = .{ 0.5, 0.9 }, .s0 = 0.4, .s1 = 1.1, .col = k3(style.mist, 0.7), .alpha = 0.30, .add = 0 });
+            }
+            const hit = p.add(dirv.mul(1.5));
+            v.flash(at(hit, 0.4), 1.1 + cracked, hue, 0.16);
+            v.shards(hit, 0.5, 5 + @as(usize, @intFromFloat(cracked * 14)), if (cracked > 0.3) hue else style.clay, 4.5 + 2 * cracked, 0.18);
+            if (cracked > 0.25) for (0..3) |i| v.arc(p, r * (0.5 + 0.24 * @as(f32, @floatFromInt(i))), e.dir, half * 1.15, 0.30 + 0.06 * @as(f32, @floatFromInt(i)), hue, 0.5 + 0.4 * cracked, 0.35); // stored cracks vent forward
+            v.light(at(hit, 0.8), k3(hue, 2.2 + 2.5 * cracked), 6, 0.35);
+            v.bump(p, 0.22 + 0.2 * cracked);
+        },
+        .charge => {
+            v.anims.get(e.src).play(&clips.bash);
+            const f = if (g.w.get(e.src, .pos)) |ps| ps.face else 0;
+            v.shock(p, r * 1.35, 0.38, hue);
+            v.arc(p, r * 1.15, f, 1.3, 0.35, moon, 0.8, 0.7);
+            v.tiles(p, 1.2, f, 1.5, 8, style.slate, 0.46, 0.9, 0);
+            v.tiles(p, r, f, 1.2, 10, style.clay, 0.40, 0.9, 0.05);
+            for (0..5) |i| v.fissure(p, f + (@as(f32, @floatFromInt(i)) - 2) * 0.55, r * 1.1, 0.35, 1.4, gold);
+            v.mist(p, 0.5, 14, 4.5);
+            v.shards(p.add(Vec2.fromAngle(f).mul(0.7)), 0.4, 4, style.porcelain, 4, 0.16);
+            v.flecks(at(p, 0.6), dir3(f).add(.init(0, 0.8, 0)), 18, hue, 9);
+            v.light(at(p, 0.8), k3(hue, 3), 6, 0.35);
+            v.bump(p, 0.42);
+        },
+        .sunder => {
+            v.mark(.{ .p = p, .r = r * 1.15, .ry = 0, .dur = 0.55, .col = hue, .a = 0.75, .kind = .shock });
+            v.mark(.{ .p = p, .r = r * 0.8, .ry = 0, .dur = 0.5, .delay = 0.07, .col = moon, .a = 0.5, .kind = .shock });
+            for (0..9) |i| v.fissure(p, @as(f32, @floatFromInt(i)) * 0.698 + 0.2, r * (0.85 + 0.2 * v.rnd()), 0.55, 3.0, if (i % 3 == 0) gold else hue);
+            for (0..4) |i| {
+                const f: f32 = @floatFromInt(i);
+                v.tiles(p, 1.3 + f * 1.15, 0, pi, 9 + i * 5, if (i % 2 == 0) style.slate else style.clay, 0.48 - 0.03 * f, 1.0 + 0.15 * f, f * 0.045);
+            }
+            v.shards(p, 0.6, 32, style.clay, 8.5, 0.34);
+            v.shards(p, 0.6, 5, style.porcelain, 7.5, 0.22);
+            v.shards(p, 0.6, 12, hue, 7, 0.22);
+            v.mist(p, r * 0.35, 22, 6);
+            v.flecks(at(p, 0.8), .init(0, 1, 0), 26, hue, 13);
+            v.flash(at(p, 1.2), 1.7, hue, 0.22);
+            v.light(at(p, 1.2), k3(hue, 6), 12, 0.7);
+            v.bump(p, 0.9);
+        },
+        .mend => {},
+    }
+}
+
+pub fn reassemble(v: *Vfx, k: anytype) void {
+    const p = k.p;
+    v.anims.get(k.src).play(&clips.reform);
+    v.mark(.{ .p = p, .r = 5.2, .ry = 0, .dur = 0.45, .col = gold, .a = 0.6, .kind = .ripple, .param = -1 });
+    v.recall(p, 4.6, 36, style.clay, 0.26);
+    v.recall(p, 4.2, 5, style.porcelain, 0.20);
+    v.recall(p, 4.0, 12, hue, 0.20);
+    v.mist(p, 4.4, 20, -5);
+    for (0..40) |_| {
+        const a = v.rnd() * std.math.tau;
+        v.emit(.{ .kind = .spark, .n = 1, .p = at(p.add(Vec2.fromAngle(a).mul(4.6)), 0.3 + v.rnd() * 1.4), .dir = dir3(a + pi), .speed = .{ 12, 17 }, .spread = 0.02, .drag = 0.3, .life = .{ 0.24, 0.33 }, .s0 = 0.06, .col = k3(gold, 2.2), .stretch = 0.05 });
+    }
+    v.dial(p, 2.0, 0.9, gold, 1);
+    v.flash(at(p, 1.2), 2.0, gold, 0.30);
+    v.light(at(p, 1.2), k3(gold, 3.5), 8, 0.5);
+    v.bump(p, 0.45);
+}
+
+/// Chimney mouths in bind space.
+const flues = [_]Vec3{ .{ .x = -0.30, .y = 2.42, .z = 0.34 }, .{ .x = -0.46, .y = 1.86, .z = -0.40 } };
+
+fn apply(m: math.Mat4, p: Vec3) Vec3 {
+    const r = m.apply(p);
+    return .init(r[0], r[1], r[2]);
+}
+fn sherdPos(o: anytype, i: usize) Vec3 {
+    const piv = sk.pivots(0)[@intFromEnum(sk.Bone.shell0) + i];
+    return apply(o.skin[@intFromEnum(sk.Bone.shell0) + i], .init(piv[0], piv[1], piv[2]));
+}
+
+/// Per frame: breathing kiln, weapon trails, telegraphs, dash wake, the open shell.
+pub fn live(v: *Vfx, b: view.Builder, h: anytype, team: u8, st: *anim.State, p: Vec2, face: f32, dash: ?f32, dt: f32) void {
+    const o = st.out orelse return;
+    const tc = style.team[team];
+    const def = data.hero(h.kind);
+    const chest = @intFromEnum(sk.Bone.chest);
+    const heat = st.heat + st.crack * 0.5 + (if (dash != null) @as(f32, 1.5) else 0);
+
+    // The kiln breathes: thin vapour at rest, jets when the fire is up.
+    for (flues, 0..) |f, fi| {
+        const w = apply(o.skin[chest], f);
+        const heat_ = if (fi == 0) heat else heat * 0.25; // the stump only leaks
+        v.emit(.{ .kind = .smoke, .n = v.rate(if (fi == 0) 2.5 + 10 * heat_ else 0.6 + 2 * heat_, dt), .p = w, .jitter = 0.05, .up = 0.7 + heat * 0.9, .dir = dir3(if (dash) |d| d + pi else face + pi), .speed = .{ 0.1, 0.3 + heat }, .spread = 0.3, .drag = 1.2, .life = .{ 0.5, 1.0 }, .s0 = 0.10, .s1 = 0.34 + 0.12 * heat, .col = k3(style.mist, 0.8), .alpha = 0.16 + 0.08 * @min(heat, 2), .add = 0, .spin = 1 });
+        v.emit(.{ .kind = .glow, .n = v.rate(1.0 + 22 * heat_, dt), .p = w, .jitter = 0.06, .up = 1.4 + heat, .drag = 0.8, .life = .{ 0.3, 0.8 }, .s0 = 0.06, .col = k3(hue, 2) });
+    }
+    if (heat > 0.2) b.light(o.chest, k3(hue, 0.7 * heat), 3.5);
+
+    // Weapon trail around every hit.
+    if (st.clip) |c| {
+        const swing = c == &clips.attack_a or c == &clips.attack_b or c == &clips.q or c == &clips.r;
+        const t = st.clip_t - c.hit;
+        if (swing and t > -0.13 and t < 0.16) {
+            const big = c == &clips.q or c == &clips.r;
+            const n = @min(st.nt, @as(usize, 26));
+            const a: f32 = std.math.clamp((0.16 - t) * 10, 0, 1) * std.math.clamp((t + 0.13) * 14, 0, 1);
+            v.ribbon(b, st.trail[0..n], if (big) 0.55 else 0.40, 0.28, if (big) hue else m3(hue, moon, 0.45), a * (if (big) @as(f32, 1.9) else 1.2));
+            if (big) v.flecks(o.head, .init(0, 0.5, 0), v.rate(90, dt), hue, 4);
+        }
+    }
+
+    if (h.cast.slot < 4) {
+        const a = &def.abilities[h.cast.slot];
+        const f = std.math.clamp(1 - h.cast.t / @max(a.windup, 0.01), 0, 1);
+        switch (a.style) {
+            .cleave => {
+                b.decalX(p, a.range, a.range, tc, 0.22 + 0.25 * f, .cone, face, a.radius, 0.05, 0, f, 0);
+                v.part1(o.head, 0.5 + 0.8 * f, k3(hue, 1.0 * f));
+                b.light(o.head, k3(hue, 1.6 * f), 4);
+                if (o.head.y < 0.6) v.flecks(.init(o.head.x, 0.05, o.head.z), dir3(face), v.rate(60, dt), hue, 4);
+            },
+            .mend => for (0..v.rate(80, dt)) |_| {
+                const an = v.rnd() * std.math.tau;
+                v.emit(.{ .kind = .spark, .n = 1, .p = at(p.add(Vec2.fromAngle(an).mul(1.8)), 0.2 + v.rnd() * 1.6), .dir = dir3(an + pi), .speed = .{ 5, 7 }, .spread = 0.04, .drag = 0.3, .life = .{ 0.2, 0.3 }, .s0 = 0.04, .col = k3(gold, 2), .stretch = 0.06 });
+            },
+            .charge => {
+                const d = h.cast.at.sub(p);
+                const l = @min(d.len(), a.range);
+                b.decalX(p.add(d.norm().mul(l * 0.5)), l * 0.5, 0.75, tc, 0.18 + 0.2 * f, .strip, face, 0, 0.05, 0, f, 0);
+                b.ring(p.add(d.norm().mul(l)), a.radius, 0.08, tc, 0.4 + 0.5 * f);
+                v.emit(.{ .kind = .smoke, .n = v.rate(50, dt), .p = at(p.sub(Vec2.fromAngle(face).mul(0.6)), 0.1), .jitter = 0.2, .dir = dir3(face + pi), .speed = .{ 1, 4 }, .spread = 0.25, .drag = 3, .life = .{ 0.3, 0.7 }, .s0 = 0.3, .s1 = 0.8, .col = k3(style.mist, 0.75), .alpha = 0.25, .add = 0 });
+            },
+            .sunder => {
+                b.ring(p, a.radius, 0.10, tc, 0.9);
+                b.decalX(p, a.radius * f, a.radius * f, tc, 0.30, .ring, 0, 0.06, 0.05, 1, 0, 0);
+                b.decalX(p, a.radius * 0.6, a.radius * 0.6, hue, 0.5 * f, .glow, 0, 0, 0.05, 1, f, 0);
+                v.part1(o.head, 0.6 + f, k3(hue, 1.2 * f));
+                b.light(o.chest, k3(hue, 2.5 * f), 5);
+                for (0..v.rate(70, dt)) |_| {
+                    const an = v.rnd() * std.math.tau;
+                    v.emit(.{ .kind = .spark, .n = 1, .p = at(p.add(Vec2.fromAngle(an).mul(2.6)), 0.1 + v.rnd() * 0.6), .dir = dir3(an + pi), .speed = .{ 6, 9 }, .spread = 0.05, .up = 1.0, .drag = 0.4, .life = .{ 0.22, 0.34 }, .s0 = 0.05, .col = k3(hue, 2), .stretch = 0.05 });
+                }
+            },
+        }
+    }
+
+    if (dash) |d| { // a vat rolling downhill
+        const fwd = Vec2.fromAngle(d);
+        const nose = p.add(fwd.mul(0.9));
+        b.decalX(nose.sub(fwd.mul(0.9)), 1.7, 1.7, moon, 0.8, .arc, d, 1.15, 0.9, 1, 0.34, 0);
+        b.decalX(p.sub(fwd.mul(1.5)), 2.2, 0.9, hue, 0.9, .trail, d, 0, 0.5, 1, 0, 1);
+        for (0..v.rate(14, dt)) |_| v.fissure(p.sub(fwd.mul(0.6)), d + pi + (v.rnd() - 0.5) * 0.3, 1.5, 0.4, 1.3, hue);
+        for ([_]f32{ 1, -1 }) |sg| v.emit(.{ .kind = .smoke, .n = v.rate(50, dt), .p = at(p, 0.2), .jitter = 0.3, .dir = dir3(d + sg * 2.2), .speed = .{ 2, 4 }, .spread = 0.2, .up = 0.5, .drag = 3, .life = .{ 0.4, 0.8 }, .s0 = 0.4, .s1 = 1.1, .col = k3(style.mist, 0.75), .alpha = 0.28, .add = 0 });
+        v.flecks(o.shield, dir3(d + pi), v.rate(60, dt), hue, 6);
+    }
+
+    if (h.kit.shell > 0) {
+        const left = h.kit.shell / kits.shell_time;
+        const r = def.abilities[3].radius;
+        b.ring(p, r, 0.06, tc, 0.55);
+        b.decalX(p, 1.4 + (r - 1.4) * left, 1.4 + (r - 1.4) * left, hue, 0.7, .ring, 0, 0.07, 0.06, 1, 0, 0);
+        // Kintsugi filaments keep every sherd on its leash.
+        for (0..8) |i| {
+            const q = sherdPos(o, i);
+            v.line(b, o.chest, q, 0.018, gold, 0.55);
+            v.part1(q, 0.10, k3(gold, 0.6));
+        }
+        v.motes(at(p, 0.6), v.rate(26, dt), 0.5, hue, 2.4);
+        v.part1(o.chest, 1.1, k3(hue, 0.35));
+        b.light(o.chest, k3(hue, 1.4), 5);
+        if (h.kit.shell < 0.45) {
+            b.decalX(p, r, r, moon, 0.5, .ripple, 0, -1, 0.06, 1, 1 - h.kit.shell / 0.45, 0);
+        }
+    }
+}

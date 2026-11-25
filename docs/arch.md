@@ -1,0 +1,42 @@
+# 架构
+
+```
+style.zig ──gen──> style.glsl          sculpt/* ──build──> zig-out/assets.bin
+sim/ (30Hz 确定性) ──events──> recipes.zig ──words──> vfx.zig ─┐
+                   ──state──> view.zig / anim.zig ────────────┼─> gfx/renderer.zig
+                              hud.zig / ui.zig ───────────────┘
+app.zig = 一帧；main.zig = 交互入口；look.zig = 出图入口（固定步长、隐藏窗口）
+```
+
+| 文件 | 职责 |
+| --- | --- |
+| ecs.zig | 稀疏集，定容 2048，延迟销毁，代际句柄 |
+| sim/game.zig | 调度、命令、事件、出兵、经济；`Options.sandbox` 给出图/测试 |
+| sim/data.zig | 全部数值；`Ability.kind=.special` 走 kits |
+| sim/kits.zig | 招牌机制与状态 `comp.Hero.kit` |
+| sim/abilities.zig | `cast` 起手 → `castSystem` 前摇/打断/缓冲 → `resolve` 生效。bolt/zone/nova 是通用原语，暂无英雄使用 |
+| sim/combat.zig ai.zig movement.zig map.zig shop.zig | 见文件头 |
+| assets.zig | 资产枚举；顺序 = sculpt/main.zig 的 `sculpts` |
+| skeleton.zig | 英雄 35 骨（含 8 片壳）；顶点格式；`pivots` 左右可不同；`vat` 缸的倾斜与碎片边界 |
+| sculpt/anatomy.zig | 人形公共件、面具；warden.zig 磐；props.zig 其余 |
+| anim.zig | 每实体动作状态、步态、布料弹簧；陶偶/塔/水晶姿势 |
+| rig.zig | 姿势结构、Clip、四肢 IK、手持物朝向、壳片轨道、挂点输出 |
+| clips_warden.zig | 磐的全部关键姿势；命中时刻编译期校验 |
+| metrics.zig | CPU 光栅化实测层级/大小/对称/细节，目标值在此 |
+| sketch.zig + sculpt/sketch_*.zig | 剪影阶段，不进引擎 |
+| recipes_warden.zig | 磐的特效，按动作帧触发 |
+| gfx/renderer.zig | Vulkan 1.3，4xMSAA，HDR+bloom，1 阴影图；少动 |
+
+## 渲染约定
+- 绘制：`Builder.draw(asset, bones, look)`；静态物 `prop()` 用 1 骨。
+- `Skinned`：inst(骨基址, 闪, 冻, 辉光) team(rgb, 裂纹频率) hue(rgb, 裂痕量)。
+- 顶点 `mat`=金属/粗糙/AO/边缘，`bones.w`=材质族 `FAM_*`，`weights.w`=队色占比。
+- 世界 x 右、模拟 y → 世界 -z；米制；英雄高 2 × 1.36。
+- 贴花 DK 枚举顺序 = decal.frag 的 kind；粒子 PK = particle.frag；图标 id = icons.zig。
+- 上限：实例 4096、骨矩阵 16384、粒子 8192、光带 1024、贴花 2048、点光 16。
+
+## 预算
+bench（fast）≤ 16.7ms；LOD 顶点：英雄 ≤60k、建筑 ≤25k、小兵 ≤10k、场景件 ≤3k；`assets.bin` ≤ 100MB（量化后目标 30MB）。
+
+## 已知限制
+仅 macOS（CoreText 字形、Homebrew 路径）；无声音；无联网；窗口坐标按 720 虚拟高。

@@ -1,0 +1,47 @@
+// The single lighting model. Every opaque surface (characters, props, ground) goes through lit().
+#include "style.glsl"
+struct Surface { vec3 pos, n, gn, base; float metal, rough, ao; uint fam; };
+
+// Night sky with one big moon, for reflections.
+vec3 env(vec3 d, float rough) {
+    float k = mix(0.08, 0.7, rough);
+    vec3 c = mix(ST_sky_col * 1.25, ST_sky_col * 0.55, smoothstep(0.0, 0.6 + k, d.y));
+    c = mix(ST_bounce_col * 0.45, c, smoothstep(-k * 0.6, k * 0.6, d.y));
+    float m = max(dot(d, normalize(frame.sun.xyz)), 0.0);
+    return c + ST_moon * smoothstep(0.90 - rough * 0.5, 0.995, m) * (1.0 - rough) * 1.5;
+}
+
+vec3 lit(Surface s) {
+    vec3 l = normalize(frame.sun.xyz), v = normalize(frame.eye.xyz - s.pos), h = normalize(l + v);
+    float nv = max(dot(s.n, v), 1e-3), nh = max(dot(s.n, h), 0.0), lh = max(dot(l, h), 0.0);
+    float ndl = dot(s.n, l);
+    float sh = ndl > -0.25 ? shadow(s.pos + s.gn * 0.05) : 0.0;
+    // Wrapped diffuse with a fairly crisp terminator: forms read as painted planes, not plastic.
+    float wrap = s.fam == FAM_porcelain ? 0.28 : s.fam == FAM_leaf ? 0.40 : 0.12;
+    float d = clamp((ndl + wrap) / (1.0 + wrap), 0.0, 1.0);
+    d = mix(d, smoothstep(0.08, 0.62, d), 0.55);
+    float key = d * mix(1.0, sh, smoothstep(-0.25, 0.05, ndl));
+
+    vec3 f0 = mix(vec3(0.04), s.base, s.metal);
+    vec3 diff = s.base * (1.0 - s.metal);
+    float a = s.rough * s.rough, a2 = a * a;
+    float dn = nh * nh * (a2 - 1.0) + 1.0;
+    float D = a2 / (3.14159 * dn * dn);
+    float nl = max(ndl, 0.0);
+    float k = (s.rough + 1.0) * (s.rough + 1.0) / 8.0;
+    float G = 1.0 / ((nv * (1.0 - k) + k) * (nl * (1.0 - k) + k) * 4.0);
+    vec3 F = f0 + (1.0 - f0) * pow(1.0 - lh, 5.0);
+
+    vec3 sun = ST_sun_col;
+    vec3 c = diff * key * sun + min(D * G, 8.0) * F * nl * sun * sh;
+    float occ = s.ao * mix(1.0, s.ao, 0.5);
+    c += diff * mix(ST_bounce_col, ST_sky_col, s.n.y * 0.5 + 0.5) * occ;
+    vec3 Fr = f0 + (max(vec3(1.0 - s.rough), f0) - f0) * pow(1.0 - nv, 5.0);
+    float so = clamp(pow(nv + s.ao, 2.0) - 1.0 + s.ao, 0.0, 1.0);
+    c += env(reflect(-v, s.n), s.rough) * Fr * so * 0.9;
+    c += (diff + f0 * 0.6) * point_lights(s.pos, s.n) * occ;
+    if (s.fam == FAM_silk || s.fam == FAM_linen) c += s.base * pow(1.0 - nv, 2.0) * (s.fam == FAM_linen ? 0.3 : 0.5) * occ;
+    float rim = pow(1.0 - nv, 3.0) * smoothstep(-0.2, 0.8, s.n.y + 0.2);
+    c += ST_rim_col * rim * 0.30 * s.ao;
+    return c;
+}

@@ -1,0 +1,66 @@
+const std = @import("std");
+const data = @import("data.zig");
+const game = @import("game.zig");
+const Game = game.Game;
+const Entity = game.Entity;
+const ItemId = data.ItemId;
+
+/// Price after crediting owned components. `consumed[i]` marks slots that would be used up.
+pub fn price(inv: [6]ItemId, id: ItemId, consumed: *[6]bool) f32 {
+    consumed.* = @splat(false);
+    var cost: f32 = @floatFromInt(data.item(id).cost);
+    for (data.item(id).from) |c| {
+        for (inv, 0..) |have, i| {
+            if (have == c and !consumed[i]) {
+                consumed[i] = true;
+                cost -= @floatFromInt(data.item(c).cost);
+                break;
+            }
+        }
+    }
+    return cost;
+}
+
+pub fn canShop(g: *Game, e: Entity) bool {
+    const u = g.w.get(e, .unit) orelse return false;
+    return g.sandbox or !u.alive or g.inFountain(e);
+}
+
+pub fn canBuy(g: *Game, e: Entity, id: ItemId) bool {
+    const h = g.w.get(e, .hero) orelse return false;
+    if (id == .none or !canShop(g, e)) return false;
+    var used: [6]bool = undefined;
+    if (price(h.items, id, &used) > h.gold) return false;
+    for (h.items, used) |it, c| if (it == .none or c) return true;
+    return false;
+}
+
+pub fn buy(g: *Game, e: Entity, id: ItemId) void {
+    if (!canBuy(g, e, id)) return;
+    const h = g.w.get(e, .hero).?;
+    var used: [6]bool = undefined;
+    h.gold -= price(h.items, id, &used);
+    for (&h.items, used) |*it, c| if (c) {
+        it.* = .none;
+    };
+    for (&h.items) |*it| if (it.* == .none) {
+        it.* = id;
+        break;
+    };
+}
+
+pub fn sell(g: *Game, e: Entity, i: u8) void {
+    const h = g.w.get(e, .hero) orelse return;
+    if (i >= 6 or h.items[i] == .none or !canShop(g, e)) return;
+    h.gold += @as(f32, @floatFromInt(data.item(h.items[i]).cost)) * 0.7;
+    h.items[i] = .none;
+}
+
+pub fn use(g: *Game, e: Entity, i: u8) void {
+    const h = g.w.get(e, .hero) orelse return;
+    if (i >= 6 or h.items[i] != .potion) return;
+    const b = g.w.get(e, .buffs).?;
+    if (b.has(.regen)) return; // don't waste one while another is active
+    b.add(.{ .kind = .regen, .value = 130.0 / 8.0, .time = 8 });
+    h.items[i] = .none;
+}

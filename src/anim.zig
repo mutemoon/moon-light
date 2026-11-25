@@ -1,0 +1,398 @@
+//! Per-entity animation state. Heroes: clips (clips_*.zig) over procedural locomotion, solved by rig.zig. Dolls and structures: joint matrices.
+//! Local space: +x forward, +y up, +z right. Positive rotZ swings a hanging limb forward.
+const std = @import("std");
+const math = @import("math.zig");
+const game = @import("sim/game.zig");
+const style = @import("style.zig");
+const assets = @import("assets.zig");
+const rig = @import("rig.zig");
+const clips = @import("clips_warden.zig");
+const view = @import("view.zig");
+const data = game.data;
+const Vec2 = math.Vec2;
+const Vec3 = math.Vec3;
+const Mat4 = math.Mat4;
+const pi = std.math.pi;
+
+pub const State = struct {
+    gen: u16 = 0,
+    phase: f32 = 0,
+    run: f32 = 0, // 0 idle .. 1 full stride
+    face: f32 = 0,
+    turn: f32 = 0, // smoothed yaw rate, for banking
+    flash: f32 = 0,
+    crack: f32 = 0,
+    age: f32 = 0,
+    still: f32 = 0, // seconds without moving or acting
+    clip: ?*const rig.Clip = null,
+    clip_t: f32 = 0,
+    seen_t: f32 = 0,
+    beat: u8 = 0, // attack chain position
+    open: f32 = 0, // shell openness
+    orbit: f32 = 0,
+    heat: f32 = 0, // lingering glow after a cast
+    cape: [5][2]f32 = @splat(.{ 0, 0 }), // spring angle, velocity
+    sway: [2]f32 = .{ 0, 0 },
+    /// Last frame's attachment points, for effects.
+    out: ?rig.Out = null,
+    trail: [64][2]Vec3 = undefined, // weapon head, grip
+    nt: usize = 0,
+
+    /// Keep the swing clip in step with the simulated windup, whatever the attack speed.
+    fn attackClip(s: *State, at: *const game.comp.Attack, windup: f32) void {
+        const swinging = s.clip == &clips.attack_a or s.clip == &clips.attack_b;
+        if (at.windup > 0) {
+            const c: *const rig.Clip = if (s.beat == 0) &clips.attack_a else &clips.attack_b;
+            if (s.clip != c or s.clip_t > c.hit) s.play(c);
+            s.clip_t = @max(s.clip_t, std.math.clamp(1 - at.windup / windup, 0, 1) * c.hit);
+            s.clip_t = @min(s.clip_t, c.hit);
+        } else if (swinging and s.clip_t < s.clip.?.hit + 0.001) {
+            if (at.anim > 0.6) { // released: let go of the simulation's clock
+                s.clip_t = s.clip.?.hit + 0.002;
+                s.beat ^= 1;
+            } else s.clip = null; // cancelled
+        }
+    }
+
+    fn mark(s: *State, o: rig.Out) void {
+        if (s.nt < s.trail.len) s.nt += 1;
+        std.mem.copyBackwards([2]Vec3, s.trail[1..s.nt], s.trail[0 .. s.nt - 1]);
+        s.trail[0] = .{ o.head, o.grip };
+    }
+
+    pub fn play(s: *State, c: *const rig.Clip) void {
+        s.clip = c;
+        s.clip_t = 0;
+        s.seen_t = 0;
+        s.still = 0;
+    }
+};
+
+pub const Pose = struct {
+    phase: f32 = 0,
+    run: f32 = 0,
+    turn: f32 = 0,
+    windup: f32 = 0, // 0..1 while preparing a swing
+    strike: f32 = 0, // 1 -> 0 after release
+    stun: bool = false,
+    recall: bool = false,
+    dash: bool = false,
+    time: f32 = 0,
+    flash: f32 = 0,
+    frozen: bool = false,
+    dead: f32 = 0, // 0 alive .. 1 on the ground, >1 sinking
+    spawn: f32 = 1,
+    shield: bool = false,
+    crack: f32 = 0, // 0..1 damage seams
+
+    /// -1 fully drawn back, +1 fully extended, 0 at rest.
+    fn swing(p: Pose) f32 {
+        if (p.strike > 0) {
+            const x = 1 - p.strike;
+            if (x < 0.3) return -1 + 2 * ease(x / 0.3);
+            return 1 - ease((x - 0.3) / 0.7);
+        }
+        return -ease(p.windup);
+    }
+};
+
+pub fn ease(x: f32) f32 {
+    const t = std.math.clamp(x, 0, 1);
+    return t * t * (3 - 2 * t);
+}
+
+fn mix(a: f32, b: f32, t: f32) f32 {
+    return a + (b - a) * t;
+}
+
+pub const Anim = struct {
+    states: [2048]State = @splat(.{}),
+
+    pub fn get(a: *Anim, e: game.Entity) *State {
+        const s = &a.states[e.index];
+        if (s.gen != e.gen) s.* = .{ .gen = e.gen };
+        return s;
+    }
+
+    /// Advance blend state for one visible unit and return its pose.
+    pub fn pose(a: *Anim, g: *game.Game, e: game.Entity, face: f32, dt: f32, time: f32) struct { Pose, f32 } {
+        const s = a.get(e);
+        if (s.age == 0) s.face = face;
+        s.age += dt;
+        const prev = s.face;
+        s.face = math.lerpAngle(s.face, face, 1 - @exp(-dt * 16));
+        const rate = math.lerpAngle(0, s.face - prev, 1) / @max(dt, 1e-3);
+        s.turn += (std.math.clamp(rate * 0.06, -0.35, 0.35) - s.turn) * (1 - @exp(-dt * 10));
+        var p: Pose = .{ .time = time + @as(f32, @floatFromInt(e.index)) * 0.37 };
+        var speed: f32 = 0;
+        if (g.w.get(e, .pos)) |ps| speed = ps.p.dist(ps.prev) / game.dt;
+        if (g.w.get(e, .mover)) |m| p.dash = m.dash_t > 0 and m.dash_slot < 4;
+        s.run += (std.math.clamp(speed / 4.5, 0, 1.15) - s.run) * (1 - @exp(-dt * 12));
+        s.phase += dt * speed * (if (g.w.has(e, .hero)) @as(f32, 2.75) else 1.9);
+        s.flash = @max(0, s.flash - dt * 7);
+        if (g.w.get(e, .attack)) |at| {
+            if (at.windup > 0) {
+                const total = g.w.get(e, .stats).?.attackPeriod() * 0.22;
+                p.windup = std.math.clamp(1 - at.windup / total, 0.01, 1);
+            }
+            p.strike = at.anim;
+            if (g.w.has(e, .hero)) s.attackClip(at, g.w.get(e, .stats).?.attackPeriod() * 0.22);
+        }
+        if (g.w.get(e, .buffs)) |b| {
+            p.stun = b.has(.stun);
+            p.frozen = b.has(.root);
+            p.shield = b.has(.shield);
+        }
+        if (g.w.get(e, .hero)) |h| {
+            p.recall = h.recall > 0;
+            s.crack += (game.kits.crackFraction(h, g.w.get(e, .health).?.max) - s.crack) * (1 - @exp(-dt * 6));
+            p.crack = s.crack;
+            s.open += ((if (h.kit.shell > 0.12) @as(f32, 1) else 0) - s.open) * (1 - @exp(-dt * (if (h.kit.shell > 0.12) @as(f32, 9) else 16)));
+            s.orbit += dt * (1.4 + 2.2 * s.open);
+        }
+        p.phase = s.phase;
+        p.run = s.run;
+        p.turn = s.turn;
+        p.flash = s.flash;
+        p.spawn = ease(s.age * 2.5);
+        return .{ p, s.face };
+    }
+};
+
+fn joint(m: Mat4, at: Vec3, rz: f32, rx: f32, ry: f32) Mat4 {
+    return m.mul(Mat4.translate(at.x, at.y, at.z)).mul(Mat4.rotY(ry)).mul(Mat4.rotX(rx)).mul(Mat4.rotZ(rz));
+}
+
+fn root(p: Vec2, face: f32, lift: f32, k: f32, ps: Pose) Mat4 {
+    const fall = ease(ps.dead);
+    const sink: f32 = if (ps.dead > 2) (ps.dead - 2) * 0.5 else 0;
+    var m = Mat4.translate(p.x, lift - sink + fall * 0.22, -p.y).mul(Mat4.rotY(face)).mul(Mat4.rotX(ps.turn));
+    m = m.mul(Mat4.rotZ(fall * 1.48));
+    const s = k * (0.2 + 0.8 * ps.spawn);
+    return m.mul(Mat4.scale(s, s, s));
+}
+
+/// Feet cycle on the ground, hips ride the stride, hammer trails: everything the clips are layered over.
+fn locomotion(p: Pose) rig.Pose {
+    var q: rig.Pose = .{};
+    const idle = 1 - @min(p.run, 1);
+    const r = @min(p.run, 1);
+    const br = @sin(p.time * 1.7);
+    q.chest[0] += br * 0.022 * idle;
+    q.hand_r[1] += br * 0.008 * idle;
+    q.hand_l[1] += br * 0.012 * idle;
+    q.head[1] += @sin(p.time * 0.9) * 0.03 * idle;
+    if (r > 0.01) {
+        const s = @sin(p.phase);
+        const c2 = @cos(p.phase * 2);
+        // A top-heavy load on short legs: it rolls, it does not bounce.
+        var run: rig.Pose = .{
+            .hip = .{ 0.03, -0.07 + 0.025 * c2, 0.035 * s },
+            .hip_r = .{ -0.10, 0.10 * s, 0.12 * s },
+            .spine = .{ -0.08, 0.03 * s, -0.08 * s },
+            .chest = .{ -0.06, 0.03 * s, -0.12 * s },
+            .head = .{ 0.20, -0.05 * s, 0.05 * s },
+            .hand_r = .{ 0.10 - 0.06 * s, -0.34 + 0.02 * c2, 0.20 },
+            .weapon = .{ 2.00 + 0.05 * c2, 0.25 + 0.05 * s, -0.1 },
+            .hand_l = .{ 0.16 + 0.10 * s, -0.42, -0.08 },
+        };
+        for ([_]f32{ 0, pi }, 0..) |off, i| {
+            const ph = @mod((p.phase + off) / (2 * pi), 1);
+            const stance: f32 = 0.56;
+            var f: [3]f32 = .{ 0, 0.10, if (i == 0) @as(f32, 0.16) else -0.16 };
+            var toe: f32 = 0;
+            if (ph < stance) {
+                const t = ph / stance;
+                f[0] = mix(0.38, -0.38, t);
+                toe = if (t > 0.7) -(t - 0.7) * 2.2 else if (t < 0.15) (0.15 - t) * 2.5 else 0;
+                f[1] += @max(0, t - 0.75) * 0.30;
+            } else {
+                const t = (ph - stance) / (1 - stance);
+                f[0] = mix(-0.38, 0.38, ease(t));
+                f[1] += 0.075 * (1 - t) + @sin(t * pi) * 0.15;
+                toe = -0.65 * (1 - t) + 0.35 * t;
+            }
+            if (i == 0) {
+                run.foot_r = f;
+                run.toe[0] = toe;
+            } else {
+                run.foot_l = f;
+                run.toe[1] = toe;
+            }
+        }
+        q = rig.lerp(q, run, ease(r));
+    }
+    if (p.dash) {
+        // Held airborne pose for the length of a charge.
+        q = clips.e.sample(clips.e.hit + 0.02);
+    }
+    if (p.stun) {
+        const w = @sin(p.time * 7);
+        q.hip[1] -= 0.10;
+        q.spine[0] -= 0.16;
+        q.chest[1] += w * 0.12;
+        q.head = .{ 0.10, w * 0.25, @cos(p.time * 5) * 0.3 };
+        q.hand_l = .{ 0.10, -0.50, -0.16 };
+    }
+    q.hip_r[1] += p.turn * 0.4;
+    return q;
+}
+
+fn loose(p: Pose, st: ?*State, dt: f32) rig.Loose {
+    var l: rig.Loose = .{};
+    const gust = 0.5 + 0.5 * @sin(p.time * 0.8);
+    const s = @sin(p.phase);
+    for (0..5) |i| {
+        const f: f32 = @floatFromInt(i);
+        const wave = @sin(p.time * (2.2 + p.run * 5) - f * 0.9) * (0.03 + 0.06 * p.run + 0.02 * gust);
+        const want: f32 = (if (i == 0) -0.04 - 0.40 * p.run - (if (p.dash) @as(f32, 0.55) else 0) else -0.015 - 0.07 * p.run * (1.5 - f * 0.4)) + wave;
+        if (st) |x| { // each segment is a damped spring chasing the one above
+            const c = &x.cape[i];
+            const drive = want + (if (i > 0) (x.cape[i - 1][0] - want) * 0.25 else x.sway[0]);
+            c[1] += ((drive - c[0]) * (150 - f * 18) - c[1] * 13) * dt;
+            c[0] = std.math.clamp(c[0] + c[1] * dt, -1.5, 0.5);
+            l.cape[i] = .{ c[0], @sin(p.time * 1.6 - f * 0.7) * 0.03 - p.turn * 0.25 + x.sway[1] * 0.2, 0 };
+        } else l.cape[i] = .{ want, @sin(p.time * 1.6 - f * 0.7) * 0.03, 0 };
+    }
+    l.skirt = .{
+        .{ @max(0.03, 0.32 * p.run * @abs(s)) + @sin(p.time * 3) * 0.02 + (if (p.dash) @as(f32, 0.3) else 0), 0, 0 },
+        .{ -0.04 - 0.30 * p.run - 0.06 * p.run * @abs(s) + @sin(p.time * 2.6) * 0.025, 0, 0 },
+        .{ -0.06 * p.run, 0.05 + 0.10 * p.run * @abs(s) + @sin(p.time * 2.3) * 0.02, 0 },
+        .{ -0.06 * p.run, -0.05 - 0.10 * p.run * @abs(s) - @sin(p.time * 2.4) * 0.02, 0 },
+    };
+    return l;
+}
+
+fn blend(base: rig.Pose, c: *const rig.Clip, t: f32, p: Pose) rig.Pose {
+    var act = c.sample(t);
+    // Recovering on the move: legs go back to the run first.
+    if (t > c.hit and p.run > 0.1) {
+        const k = @min(p.run, 1);
+        act.foot_r = mix3(act.foot_r, base.foot_r, k);
+        act.foot_l = mix3(act.foot_l, base.foot_l, k);
+        act.hip = mix3(act.hip, base.hip, k);
+        act.toe = mix3(act.toe, base.toe, k);
+    }
+    return rig.lerp(base, act, c.weight(t));
+}
+
+/// Live hero: advances its clip, solves the rig, records attachment points.
+pub fn hero(b: view.Builder, kind: data.HeroKind, team: u8, pos: Vec2, face: f32, p: Pose, st: *State, dt: f32) void {
+    const base = locomotion(p);
+    var q = base;
+    const m0 = root(pos, face, 0, hero_scale, p);
+    if (st.clip) |c| {
+        const swinging = c == &clips.attack_a or c == &clips.attack_b;
+        const t0 = st.seen_t;
+        if (!swinging or st.clip_t > c.hit + 0.001) st.clip_t += dt;
+        st.seen_t = st.clip_t;
+        if (st.clip_t >= c.length()) {
+            st.clip = null;
+        } else {
+            // Fast swings cross a metre per frame: sample in between so trails curve.
+            const n: usize = if (@abs(st.clip_t - c.hit) < 0.2 and st.clip_t > t0) 4 else 1;
+            for (1..n) |k| {
+                const tk = t0 + (st.clip_t - t0) * @as(f32, @floatFromInt(k)) / @as(f32, @floatFromInt(n));
+                const o = rig.solve(@intFromEnum(kind), m0, blend(base, c, tk, p), .{});
+                st.mark(o);
+            }
+            q = blend(base, c, st.clip_t, p);
+        }
+    }
+    const moving = p.run > 0.05 or p.stun or p.dash;
+    st.still = if (moving or st.clip != null) 0 else st.still + dt;
+    if (st.still > 7) st.play(&clips.fidget);
+    st.heat += (q.fx[0] + st.open * 0.7 - st.heat) * (1 - @exp(-dt * 10));
+    st.sway[0] += ((-q.chest[0] - q.spine[0] - q.hip_r[0]) * 0.8 - st.sway[0]) * (1 - @exp(-dt * 8));
+    st.sway[1] += ((q.chest[2] + q.hip_r[2]) - st.sway[1]) * (1 - @exp(-dt * 8));
+    q.fx[2] = st.open;
+    q.fx[1] = st.orbit;
+    const bob = if (st.open > 0.01) st.open * (0.10 + 0.03 * @sin(p.time * 3)) else 0;
+    const m = root(pos, face, bob, hero_scale, p);
+    const o = rig.solve(@intFromEnum(kind), m, q, loose(p, st, @min(dt, 0.033)));
+    st.out = o;
+    st.mark(o);
+    b.draw(@enumFromInt(@intFromEnum(kind)), &o.skin, .{ .team = view.teamColor(team), .flash = p.flash, .frozen = p.frozen, .glow = st.heat, .hue = data.hero(kind).color, .crack = if (st.clip == &clips.r) @max(p.crack, @min(1, st.clip_t / clips.r.hit)) else p.crack });
+}
+pub const hero_scale: f32 = 1.36;
+
+/// Fixed pose at an arbitrary transform: select screen, dev sheets, corpses.
+pub fn heroPosed(b: view.Builder, kind: data.HeroKind, team: [3]f32, m: Mat4, q: rig.Pose, p: Pose, lod: u8) void {
+    const o = rig.solve(@intFromEnum(kind), m, q, loose(p, null, 0));
+    b.draw(@enumFromInt(@intFromEnum(kind)), &o.skin, .{ .team = team, .flash = p.flash, .glow = q.fx[0], .hue = data.hero(kind).color, .crack = p.crack, .lod = lod });
+}
+pub fn idlePose(p: Pose) rig.Pose {
+    return locomotion(p);
+}
+pub fn corpse(b: view.Builder, kind: data.HeroKind, team: u8, pos: Vec2, face: f32, t: f32) void {
+    const sink = @max(0, t - 3.3) * 0.5;
+    const m = Mat4.translate(pos.x, -sink, -pos.y).mul(Mat4.rotY(face)).mul(Mat4.scale(hero_scale, hero_scale, hero_scale));
+    heroPosed(b, kind, view.teamColor(team), m, clips.death.sample(t), .{ .time = t, .crack = @min(1, t * 3) * std.math.clamp(2.6 - t, 0.25, 1) }, 1);
+}
+fn mix3(a: [3]f32, b: [3]f32, t: f32) [3]f32 {
+    return .{ mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t) };
+}
+
+fn xf(m: Mat4, x: f32, y: f32, z: f32) Mat4 {
+    return m.mul(Mat4.translate(x, y, z));
+}
+/// Rotate about a pivot given in the asset's own space.
+fn about(m: Mat4, x: f32, y: f32, z: f32, rz: f32, rx: f32, ry: f32) Mat4 {
+    return xf(joint(m, .init(x, y, z), rz, rx, ry), -x, -y, -z);
+}
+
+pub fn minion(b: view.Builder, kind: data.UnitKind, team: u8, empowered: bool, pos: Vec2, face: f32, p: Pose) void {
+    const sw = p.swing();
+    const o: view.Builder.Look = .{ .team = view.teamColor(team), .flash = p.flash, .frozen = p.frozen, .glow = p.windup, .crack = std.math.clamp(p.dead, 0, 1) };
+    if (kind == .siege) {
+        const k: f32 = if (empowered) 1.4 else 1.1;
+        const recoil = if (p.strike > 0) p.strike * p.strike else 0;
+        const m = xf(root(pos, face, @abs(@sin(p.phase * 0.8)) * 0.03 * p.run, k, .{ .dead = p.dead * 0.5, .spawn = p.spawn, .turn = p.turn * 0.4 }), -recoil * 0.12, 0, 0);
+        var bones: [6]Mat4 = undefined;
+        bones[0] = m;
+        bones[1] = joint(m, .init(0.05 - recoil * 0.1, 0.74, 0), -0.95 + p.windup * 0.15 + recoil * 0.2, 0, 0);
+        for ([_][2]f32{ .{ 0.46, 0.47 }, .{ -0.46, 0.47 }, .{ 0.46, -0.47 }, .{ -0.46, -0.47 } }, 2..) |w, i| bones[i] = xf(m, w[0], 0.30, w[1]).mul(Mat4.rotZ(-p.phase * 1.4));
+        b.draw(.siege, &bones, o);
+        return;
+    }
+    const ph = p.phase * 1.3;
+    const bob = @abs(@sin(ph)) * 0.07 * p.run;
+    const wob: f32 = if (p.stun) @sin(p.time * 10) * 0.15 else 0;
+    const m = root(pos, face, bob, 1.2, p);
+    // Pot-bellied dolls waddle: body rolls with the stride.
+    const body = about(m, 0, 0.3, 0, -0.12 * p.run - sw * 0.22, wob + @sin(ph) * 0.10 * p.run, @sin(ph) * 0.2 * p.run + sw * 0.35);
+    var bones: [6]Mat4 = undefined;
+    bones[0] = body;
+    bones[1] = about(body, 0, 0.78, 0, 0.08 * p.run + @sin(p.time * 2) * 0.02, -@sin(ph) * 0.08 * p.run, @sin(p.time * 0.7) * 0.15);
+    const armr = if (kind == .melee) (if (sw < 0) mix(0.35, 2.2, -sw) else mix(0.35, -0.5, sw)) else (if (sw < 0) mix(0.1, -0.5, -sw) else mix(0.1, 1.0, sw));
+    bones[2] = about(body, 0, 0.66, 0.30, armr - @sin(ph) * 0.35 * p.run, 0.08, 0);
+    bones[3] = about(body, 0, 0.66, -0.30, 0.1 + @sin(ph) * 0.35 * p.run, -0.08, 0);
+    bones[4] = about(m, 0, 0.34, 0.13, @sin(ph) * 0.75 * p.run, 0, 0);
+    bones[5] = about(m, 0, 0.34, -0.13, -@sin(ph) * 0.75 * p.run, 0, 0);
+    b.draw(if (kind == .melee) .melee else .ranged, &bones, o);
+}
+
+pub fn tower(b: view.Builder, team: u8, tier: u8, pos: Vec2, time: f32, vulnerable: bool, hurt: f32, strike: f32, aim: f32, flash: f32) void {
+    const k: f32 = if (tier == 2) 0.9 else if (tier == 1) 1.05 else 1.0;
+    const m = Mat4.translate(pos.x, 0, -pos.y).mul(Mat4.scale(k, k, k));
+    const bob = @sin(time * 1.6 + pos.x) * 0.06;
+    const s = 1 + strike * 0.25;
+    const bones = [_]Mat4{
+        m,
+        xf(m, 0, 4.42 + bob, 0).mul(Mat4.rotY(aim)).mul(Mat4.scale(s, s, s)),
+        // The crescent turns to face its target and tips when it fires.
+        xf(m, 0, 4.42 + bob, 0).mul(Mat4.rotY(if (strike > 0) aim else time * 0.5)).mul(Mat4.rotZ(strike * 0.4)),
+    };
+    b.draw(.tower, &bones, .{ .team = view.teamColor(team), .flash = flash * 0.5, .glow = if (vulnerable) strike * 1.2 else -0.3, .hue = style.gold, .crack = hurt * 0.9 });
+}
+
+pub fn core(b: view.Builder, team: u8, pos: Vec2, time: f32, hurt: f32, flash: f32) void {
+    const m = Mat4.translate(pos.x, 0, -pos.y);
+    const y = 2.75 + @sin(time * 0.9) * 0.10;
+    const bones = [_]Mat4{
+        m,
+        xf(m, 0, y, 0).mul(Mat4.rotY(time * 0.25)),
+        xf(m, 0, y, 0).mul(Mat4.rotY(-time * 0.5)).mul(Mat4.rotX(0.35)),
+    };
+    b.draw(.core, &bones, .{ .team = view.teamColor(team), .flash = flash * 0.5, .hue = style.gold, .crack = hurt });
+}

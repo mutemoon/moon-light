@@ -1,0 +1,71 @@
+//! `zig build lint`: the consistency rules a compiler can't see (docs/workflow.md). Waive one line with `lint:ok`.
+const std = @import("std");
+const data = @import("sim/data.zig");
+
+const Rule = enum { color, shader_color, size };
+var failures: usize = 0;
+
+fn fail(path: []const u8, line: usize, comptime fmt: []const u8, args: anytype) void {
+    failures += 1;
+    std.debug.print("{s}:{d}: " ++ fmt ++ "\n", .{ path, line } ++ args);
+}
+
+/// `.{ 0.1, 0.2, 0.3 }` / `rgb(0.1, ...)`: three or four bare numeric literals, not all equal.
+fn literalTriple(s: []const u8, open: []const u8, close: u8) bool {
+    var from: usize = 0;
+    while (std.mem.indexOfPos(u8, s, from, open)) |i| {
+        from = i + open.len;
+        const end = std.mem.indexOfScalarPos(u8, s, from, close) orelse return false;
+        var it = std.mem.splitScalar(u8, s[from..end], ',');
+        var n: usize = 0;
+        var first: f32 = 0;
+        var varied = false;
+        const ok = while (it.next()) |p| {
+            const x = std.fmt.parseFloat(f32, std.mem.trim(u8, p, " ")) catch break false;
+            if (x < 0 or x > 1) break false;
+            if (n == 0) first = x;
+            varied = varied or (n < 3 and x != first);
+            n += 1;
+        } else true;
+        if (ok and (n == 3 or n == 4) and varied) return true;
+    }
+    return false;
+}
+
+fn check(gpa: std.mem.Allocator, io: std.Io, path: []const u8, max_lines: usize, colors: bool, shader: bool) !void {
+    const text = try std.Io.Dir.cwd().readFileAlloc(io, path, gpa, .unlimited);
+    defer gpa.free(text);
+    var it = std.mem.splitScalar(u8, text, '\n');
+    var n: usize = 0;
+    while (it.next()) |line| {
+        n += 1;
+        if (std.mem.indexOf(u8, line, "lint:ok") != null) continue;
+        if (colors and (literalTriple(line, ".{ ", '}') or literalTriple(line, "rgb(", ')')) and std.mem.indexOf(u8, line, "f32{ ") == null)
+            fail(path, n, "colour literal outside style.zig", .{});
+        if (shader and literalTriple(line, "vec3(", ')') and std.mem.indexOf(u8, line, "0, 1, 0") == null)
+            fail(path, n, "colour literal outside style.zig (shader)", .{});
+    }
+    if (std.mem.startsWith(u8, path, "src/sculpt/warden") and std.mem.indexOf(u8, text, ".mirror = true") != null) fail(path, 1, "mirrored hero part: sculpt each side", .{});
+    if (n > max_lines) fail(path, n, "{d} lines, budget {d}: split it", .{ n, max_lines });
+}
+
+pub fn main(init: std.process.Init) !void {
+    const gpa = init.gpa;
+    const io = init.io;
+    for ([_][]const u8{ "src/app.zig", "src/main.zig", "src/training.zig", "src/look.zig", "src/view.zig", "src/vfx.zig", "src/recipes.zig", "src/recipes_warden.zig", "src/metrics.zig", "src/hud.zig", "src/ui.zig", "src/anim.zig", "src/sim/data.zig", "src/sim/combat.zig", "src/sim/game.zig", "src/sim/abilities.zig", "src/sim/kits.zig" }) |p| try check(gpa, io, p, 700, true, false);
+    for ([_][]const u8{ "src/sculpt/anatomy.zig", "src/sculpt/props.zig", "src/sculpt/warden.zig" }) |p| try check(gpa, io, p, 500, false, false);
+    for ([_][]const u8{ "shaders/skin.frag", "shaders/ground.frag", "shaders/ui.frag", "shaders/decal.frag", "shaders/icons.glsl", "shaders/lit.glsl" }) |p| try check(gpa, io, p, 300, false, true);
+    for ([_]struct { []const u8, usize }{ .{ "AGENTS.md", 60 }, .{ "docs/art.md", 100 }, .{ "docs/heroes.md", 120 }, .{ "docs/standard.md", 80 }, .{ "docs/arch.md", 70 }, .{ "docs/workflow.md", 90 }, .{ "docs/backlog.md", 80 } }) |d| try check(gpa, io, d[0], d[1], false, false);
+
+    // Every hero has a spec sheet, and no two heroes share a hue.
+    const heroes = try std.Io.Dir.cwd().readFileAlloc(io, "docs/heroes.md", gpa, .unlimited);
+    defer gpa.free(heroes);
+    for (std.enums.values(data.HeroKind)) |k| {
+        if (std.mem.indexOf(u8, heroes, @tagName(k)) == null) fail("docs/heroes.md", 1, "no sheet for {t}", .{k});
+        const d = data.hero(k);
+        if (d.lore.len == 0 or d.passive[1].len == 0) fail("src/sim/data.zig", 1, "{t} lacks lore or passive", .{k});
+        for (d.abilities) |a| if (std.mem.indexOf(u8, heroes, a.name) == null) fail("docs/heroes.md", 1, "{s} missing from the sheet", .{a.name});
+    }
+    if (failures > 0) std.process.exit(1);
+    std.debug.print("lint ok\n", .{});
+}

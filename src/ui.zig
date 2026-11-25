@@ -1,0 +1,117 @@
+//! Immediate-mode 2D drawing. Coordinates are virtual pixels on a 720-high canvas.
+const std = @import("std");
+const rnd = @import("gfx/renderer.zig");
+const text = @import("gfx/text.zig");
+const style = @import("style.zig");
+
+pub const Color = [4]f32;
+
+pub fn rgb(r: f32, g: f32, b: f32) Color {
+    return .{ r, g, b, 1 };
+}
+pub fn rgba(c: [3]f32, a: f32) Color {
+    return .{ c[0], c[1], c[2], a };
+}
+
+pub const Align = enum { left, center, right };
+
+pub const Rect = struct {
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    pub fn has(r: Rect, x: f32, y: f32) bool {
+        return x >= r.x and y >= r.y and x < r.x + r.w and y < r.y + r.h;
+    }
+};
+
+pub const Ui = struct {
+    gpa: std.mem.Allocator,
+    s: *rnd.Scene,
+    font: *text.Font,
+    k: f32 = 1, // virtual -> framebuffer pixels
+    w: f32 = 1280,
+    h: f32 = 720,
+    mx: f32 = 0,
+    my: f32 = 0,
+    clicked: bool = false,
+    rclicked: bool = false,
+    captured: bool = false, // pointer is over a panel
+
+    pub fn quad(u: *Ui, r: Rect, uv: [4]f32, col: Color, border: Color, param: [4]f32) void {
+        u.s.ui.append(u.gpa, .{
+            .rect = .{ r.x * u.k, r.y * u.k, r.w * u.k, r.h * u.k },
+            .uv = uv,
+            .color = col,
+            .border = border,
+            .param = .{ param[0], param[1] * u.k, param[2] * u.k, param[3] },
+        }) catch {};
+    }
+    pub fn rect(u: *Ui, r: Rect, col: Color) void {
+        u.quad(r, @splat(0), col, @splat(0), .{ 0, 0, 0, 0 });
+    }
+    pub fn round(u: *Ui, r: Rect, rad: f32, col: Color, border: Color, bw: f32) void {
+        u.quad(r, @splat(0), col, border, .{ 0, rad, bw, 0 });
+    }
+    pub fn panel(u: *Ui, r: Rect) void {
+        u.quad(r, @splat(0), rgba(style.ui.panel, style.ui.panel_a), rgba(style.gold, 1), .{ 4, 7, 4, 0 });
+        if (r.has(u.mx, u.my)) u.captured = true;
+    }
+    /// Lacquer tile with an icon (icons.zig). `lit` 0..1 fades it out when unavailable.
+    pub fn icon(u: *Ui, r: Rect, rad: f32, id: u8, hue: [3]f32, lit: f32, border: Color) void {
+        const f: f32 = @floatFromInt(id);
+        u.quad(r, .{ f, 0, f, 0 }, rgba(hue, lit), border, .{ 3, rad, 1.5, 0 });
+    }
+    pub fn sweep(u: *Ui, r: Rect, rad: f32, frac: f32) void {
+        u.quad(r, @splat(0), rgba(style.ink, 0.74), @splat(0), .{ 2, rad, 0, frac });
+    }
+    pub fn bar(u: *Ui, r: Rect, frac: f32, col: Color) void {
+        u.rect(r, rgba(style.ink, 0.9));
+        const f = std.math.clamp(frac, 0, 1);
+        if (f > 0) u.rect(.{ .x = r.x + 1, .y = r.y + 1, .w = (r.w - 2) * f, .h = r.h - 2 }, col);
+    }
+    pub fn hover(u: *Ui, r: Rect) bool {
+        return r.has(u.mx, u.my);
+    }
+    pub fn button(u: *Ui, r: Rect) bool {
+        if (!u.hover(r)) return false;
+        u.captured = true;
+        return u.clicked;
+    }
+
+    /// `y` is the vertical centre of the line.
+    pub fn label(u: *Ui, x: f32, y: f32, size: f32, al: Align, col: Color, str: []const u8) void {
+        const px: u16 = @intFromFloat(@max(6, @round(size * u.k)));
+        const tw = u.font.width(str, px);
+        var pen = @round(switch (al) {
+            .left => x * u.k,
+            .center => x * u.k - tw / 2,
+            .right => x * u.k - tw,
+        });
+        const base = @round(y * u.k + @as(f32, @floatFromInt(px)) * 0.36);
+        var it = (std.unicode.Utf8View.init(str) catch return).iterator();
+        while (it.nextCodepoint()) |cp| {
+            const g = u.font.glyph(cp, px);
+            if (g.w > 0) u.s.ui.append(u.gpa, .{
+                .rect = .{ @round(pen) + g.left, base - g.top, g.w, g.h },
+                .uv = g.uv,
+                .color = col,
+                .border = @splat(0),
+                .param = .{ 1, 0, 0, 0 }, // lint:ok
+            }) catch {};
+            pen += g.advance;
+        }
+    }
+    pub fn print(u: *Ui, x: f32, y: f32, size: f32, al: Align, col: Color, comptime fmt: []const u8, args: anytype) void {
+        var buf: [256]u8 = undefined;
+        const s = std.fmt.bufPrint(&buf, fmt, args) catch return;
+        u.label(x, y, size, al, col, s);
+    }
+    pub fn shadowed(u: *Ui, x: f32, y: f32, size: f32, al: Align, col: Color, comptime fmt: []const u8, args: anytype) void {
+        u.print(x + 1, y + 1, size, al, rgba(style.ink, col[3] * 0.9), fmt, args);
+        u.print(x, y, size, al, col, fmt, args);
+    }
+    pub fn textWidth(u: *Ui, size: f32, str: []const u8) f32 {
+        return u.font.width(str, @intFromFloat(@max(6, @round(size * u.k)))) / u.k;
+    }
+};

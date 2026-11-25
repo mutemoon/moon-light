@@ -1,0 +1,218 @@
+const math = @import("../math.zig");
+const ecs = @import("../ecs.zig");
+const data = @import("data.zig");
+const map = @import("map.zig");
+pub const kits = @import("kits.zig");
+const Vec2 = math.Vec2;
+const Entity = ecs.Entity;
+
+pub const Position = struct { p: Vec2, prev: Vec2, face: f32 = 0, prev_face: f32 = 0 };
+
+pub const Unit = struct {
+    kind: data.UnitKind,
+    team: u8,
+    radius: f32,
+    alive: bool = true,
+    gold: f32 = 0,
+    xp: f32 = 0,
+    empowered: bool = false,
+};
+
+pub const Credit = struct { hero: Entity = .none, time: f32 = -100 };
+
+pub const Health = struct {
+    hp: f32,
+    max: f32,
+    shield: f32 = 0,
+    last_hit: f32 = -100, // game time of last damage taken
+    last_src: Entity = .none,
+    credits: [5]Credit = @splat(.{}), // recent enemy heroes, for assists
+};
+
+pub const Mover = struct {
+    path: [map.max_path]Vec2 = undefined,
+    len: usize = 0,
+    i: usize = 0,
+    goal: Vec2 = .{},
+    repath: f32 = 0,
+    stuck: f32 = 0,
+    moving: bool = false,
+    dash_t: f32 = 0,
+    dash_vel: Vec2 = .{},
+    dash_slot: u8 = 255, // ability resolved on landing
+};
+
+pub const OrderKind = enum { idle, move, attack, attack_move };
+pub const Order = struct {
+    kind: OrderKind = .idle,
+    target: Entity = .none,
+    point: Vec2 = .{},
+};
+
+pub const Attack = struct {
+    cd: f32 = 0,
+    windup: f32 = 0, // >0 while winding up
+    target: Entity = .none,
+    proj_speed: f32 = 0,
+    anim: f32 = 0, // 1 -> 0 after a swing, for rendering
+};
+
+pub const BuffKind = enum { none, slow, root, stun, ms, stats, shield, regen, burn, empower };
+pub const Buff = struct {
+    kind: BuffKind = .none,
+    value: f32 = 0,
+    time: f32 = 0,
+    stats: data.Stats = .{},
+    src: Entity = .none,
+};
+pub const Buffs = struct {
+    list: [10]Buff = @splat(.{}),
+
+    pub fn has(b: *const Buffs, k: BuffKind) bool {
+        for (b.list) |x| if (x.kind == k) return true;
+        return false;
+    }
+    /// Same-kind effects refresh instead of stacking; shields stack.
+    pub fn add(b: *Buffs, n: Buff) void {
+        var free: ?*Buff = null;
+        for (&b.list) |*x| {
+            if (x.kind == n.kind and n.kind != .shield and n.kind != .stats) {
+                // A weaker effect must not shorten or replace a stronger one.
+                if (n.value >= x.value) {
+                    const t = @max(x.time, n.time);
+                    x.* = n;
+                    if (n.kind == .stun or n.kind == .root) x.time = t;
+                }
+                return;
+            }
+            if (x.kind == .none and free == null) free = x;
+        }
+        if (free) |f| f.* = n;
+    }
+    pub fn remove(b: *Buffs, k: BuffKind) void {
+        for (&b.list) |*x| if (x.kind == k) {
+            x.* = .{};
+        };
+    }
+};
+
+pub const LaneWalker = struct { lane: u8, wp: usize = 0 };
+
+pub const Tower = struct {
+    lane: u8,
+    tier: u8,
+    target: Entity = .none,
+    ramp: f32 = 0,
+    vulnerable: bool = false,
+};
+
+/// An ability between key press and hit.
+pub const Cast = struct { slot: u8 = 255, t: f32 = 0, at: Vec2 = .{} };
+
+pub const Hero = struct {
+    kind: data.HeroKind,
+    slot: u8, // index within team
+    level: u8 = 1,
+    xp: f32 = 0,
+    points: u8 = 1,
+    gold: f32 = 500,
+    total_gold: f32 = 500,
+    mp: f32 = 0,
+    rank: [4]u8 = @splat(0),
+    cd: [4]f32 = @splat(0),
+    cd_max: [4]f32 = @splat(1),
+    blink_cd: f32 = 0,
+    items: [6]data.ItemId = @splat(.none),
+    lifeline_cd: f32 = 0,
+    cast_lock: f32 = 0,
+    cast: Cast = .{},
+    queued: ?struct { slot: u8, at: Vec2, until: f32 } = null, // pressed while still recovering
+    respawn: f32 = 0,
+    recall: f32 = 0, // channel progress in seconds, 0 = not recalling
+    kills: u16 = 0,
+    deaths: u16 = 0,
+    assists: u16 = 0,
+    cs: u16 = 0,
+    streak: u8 = 0,
+    aggro_until: f32 = 0, // towers & minions focus this hero until then
+    damage_done: f32 = 0,
+    kit: kits.State = .{},
+
+    pub fn hasPassive(h: *const Hero, p: data.Passive) bool {
+        for (h.items) |it| if (data.item(it).passive == p) return true;
+        return false;
+    }
+};
+
+pub const Bot = struct { lane: u8, think: f32 = 0, retreat: bool = false, next_item: usize = 0 };
+
+pub const DamageFlags = packed struct {
+    basic: bool = false,
+    ability: bool = false,
+    crit: bool = false,
+    proc: bool = false, // never triggers further on-hit effects
+};
+
+pub const Projectile = struct {
+    src: Entity,
+    team: u8,
+    speed: f32,
+    dmg: f32,
+    dtype: data.DamageType,
+    flags: DamageFlags,
+    target: Entity = .none, // homing when set, else linear
+    dir: Vec2 = .{},
+    left: f32 = 0, // remaining range (linear)
+    width: f32 = 0,
+    pierce: bool = false,
+    explode: f32 = 0,
+    ability: ?*const data.Ability = null,
+    hits: [12]Entity = @splat(.none),
+    nhits: u8 = 0,
+    color: [3]f32,
+    size: f32 = 0.22,
+    push: f32 = 0, // signed displacement on explosion
+};
+
+pub const Zone = struct {
+    src: Entity,
+    team: u8,
+    ability: *const data.Ability,
+    dmg: f32,
+    delay: f32,
+    total_delay: f32,
+    ticks: u8,
+    push: f32 = 0,
+};
+
+pub const FxKind = enum { ring, burst, cone, beam, arrow };
+pub const Fx = struct {
+    kind: FxKind,
+    t: f32 = 0,
+    dur: f32,
+    radius: f32,
+    color: [3]f32,
+    dir: f32 = 0,
+    width: f32 = 0,
+    to: Vec2 = .{},
+};
+
+pub const Spec = struct {
+    pos: Position,
+    unit: Unit,
+    health: Health,
+    stats: data.Stats,
+    mover: Mover,
+    order: Order,
+    attack: Attack,
+    buffs: Buffs,
+    lane: LaneWalker,
+    tower: Tower,
+    hero: Hero,
+    bot: Bot,
+    proj: Projectile,
+    zone: Zone,
+    fx: Fx,
+};
+
+pub const World = ecs.World(Spec, 2048);

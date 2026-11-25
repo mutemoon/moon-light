@@ -1,0 +1,57 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#include "common.glsl"
+#include "style.glsl"
+#include "icons.glsl"
+layout(location = 0) in vec2 v_local;
+layout(location = 1) in vec2 v_uv;
+layout(location = 2) flat in vec4 v_color;
+layout(location = 3) flat in vec4 v_border;
+layout(location = 4) flat in vec4 v_param;
+layout(location = 5) flat in vec2 v_size;
+// modes: 0 box, 1 glyph, 2 cooldown sweep, 3 icon (uv.x id, color rgb hue, a = lit), 4 lacquer panel
+layout(location = 0) out vec4 o_color;
+
+void main() {
+    int mode = int(v_param.x + 0.5);
+    if (mode == 1) {                       // glyph
+        o_color = vec4(srgb(v_color.rgb), v_color.a * texture(font_tex, v_uv).r);
+        return;
+    }
+    vec2 q = abs(v_local - v_size * 0.5) - v_size * 0.5 + v_param.y;
+    float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - v_param.y;
+    float cover = clamp(0.5 - d, 0.0, 1.0);
+    if (mode == 2) {                       // radial cooldown sweep, value = fraction left
+        vec2 k = v_local - v_size * 0.5;
+        float ang = atan(k.x, -k.y) / 6.2831853;
+        if (ang < 0.0) ang += 1.0;
+        if (ang < 1.0 - v_param.w) discard;
+    }
+    vec4 col = v_color;
+    if (v_param.z > 0.0) {
+        float b = clamp(d + v_param.z + 0.5, 0.0, 1.0);
+        col = mix(col, v_border, b);
+    }
+    if (mode == 3) {
+        vec2 q = v_local / v_size;
+        vec2 ic = icon(int(v_uv.x + 0.5), (q * 2.0 - 1.0) * vec2(1.22, -1.22));
+        float lit = v_color.a;
+        vec3 hue = srgb(v_color.rgb);
+        float glow = exp(-dot(q - vec2(0.5, 0.42), q - vec2(0.5, 0.42)) * 7.0);
+        vec3 c = mix(srgb(ST_night) * 0.8, srgb(ST_lacquer) * 0.5, q.y) + hue * glow * 0.42 * lit;
+        c = mix(c, srgb(ST_porcelain) * mix(0.30, 1.0, lit), ic.x);
+        c = mix(c, hue * mix(0.35, 1.25, lit), ic.y);
+        float b = clamp(d + v_param.z + 0.5, 0.0, 1.0);
+        o_color = vec4(mix(c, srgb(v_border.rgb), b * v_border.a), cover);
+        return;
+    }
+    if (mode == 4) {
+        float q = v_local.y / v_size.y;
+        vec3 c = srgb(v_color.rgb) * mix(1.25, 0.7, q);
+        float line = smoothstep(1.0, 0.0, abs(d + 0.8)) * 0.9 + smoothstep(1.0, 0.0, abs(d + v_param.z)) * 0.22;
+        c = mix(c, srgb(v_border.rgb), line * mix(1.0, 0.55, q));
+        o_color = vec4(c, max(v_color.a, line * v_border.a) * cover);
+        return;
+    }
+    o_color = vec4(srgb(col.rgb), col.a * cover);
+}

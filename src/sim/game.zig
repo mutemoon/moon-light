@@ -1,0 +1,422 @@
+//! Match state, fixed-step scheduler, spawning, orders and economy.
+const std = @import("std");
+const math = @import("../math.zig");
+const ecs = @import("../ecs.zig");
+pub const data = @import("data.zig");
+pub const map = @import("map.zig");
+pub const comp = @import("components.zig");
+const combat = @import("combat.zig");
+const ai = @import("ai.zig");
+const movement = @import("movement.zig");
+pub const kits = @import("kits.zig");
+const style = @import("../style.zig");
+pub const abilities = @import("abilities.zig");
+pub const shop = @import("shop.zig");
+const Vec2 = math.Vec2;
+pub const Entity = ecs.Entity;
+const World = comp.World;
+
+pub const dt: f32 = 1.0 / 30.0;
+pub const first_wave: f32 = 12;
+pub const wave_interval: f32 = 28;
+pub const recall_time: f32 = 5;
+pub const blink_range: f32 = 5;
+pub const team_size = 3;
+
+/// One-way notifications for the presentation layer.
+pub const Event = union(enum) {
+    damage: struct { p: Vec2, amount: f32, dtype: data.DamageType, crit: bool, basic: bool, src: Entity, dst: Entity },
+    gold: struct { p: Vec2, amount: f32, hero: Entity },
+    heal: struct { p: Vec2, amount: f32 },
+    kill: struct { killer: Entity, victim: Entity, victim_kind: data.UnitKind, team: u8, p: Vec2, face: f32, hero: data.HeroKind, tier: u8 }, // team of the victim
+    /// Windup begins / effect fires / windup interrupted.
+    cast: struct { src: Entity, slot: u8, p: Vec2, dir: f32, a: *const data.Ability },
+    release: struct { src: Entity, slot: u8, p: Vec2, dir: f32, a: *const data.Ability },
+    cancel: struct { src: Entity },
+    /// An ability resolved over an area (nova, cone, zone tick, explosion, dash landing).
+    area: struct { p: Vec2, dir: f32, radius: f32, a: *const data.Ability, src: Entity = .none, push: f32 = 0, left: u8 = 0 },
+    /// Signature-mechanic moments (kits.zig).
+    kit: struct { src: Entity, tag: enum { reassemble }, p: Vec2 = .{} },
+    shot: struct { src: Entity, p: Vec2, dir: f32 },
+    level_up: struct { hero: Entity },
+};
+
+pub const DamageEvent = struct {
+    src: Entity,
+    dst: Entity,
+    amount: f32,
+    dtype: data.DamageType,
+    flags: comp.DamageFlags = .{},
+};
+
+/// Everything a controller (human or bot) may ask a hero to do.
+pub const Command = union(enum) {
+    move: Vec2,
+    attack: Entity,
+    attack_move: Vec2,
+    stop,
+    cast: struct { slot: u8, at: Vec2 },
+    level: u8,
+    blink: Vec2,
+    recall,
+    buy: data.ItemId,
+    sell: u8,
+    use_item: u8,
+};
+
+pub const HeroPick = struct { kind: data.HeroKind, lane: u8 };
+
+pub const Options = struct {
+    seed: u64 = 1,
+    /// team 0 slot 0's hero
+    player: data.HeroKind = .warden,
+    /// when false a human controls team 0 slot 0
+    autoplay: bool = false,
+    /// no waves, no bots; used by training and look.zig
+    sandbox: bool = false,
+};
+
+pub const Game = struct {
+    gpa: std.mem.Allocator,
+    w: *World,
+    nav: *map.Nav,
+    prng: std.Random.DefaultPrng,
+    time: f32 = 0,
+    next_wave: f32 = first_wave,
+    wave: u32 = 0,
+    damage: std.ArrayList(DamageEvent) = .empty,
+    events: std.ArrayList(Event) = .empty,
+    player: Entity = .none,
+    heroes: [2][team_size]Entity = undefined,
+    cores: [2]Entity = undefined,
+    team_kills: [2]u16 = .{ 0, 0 },
+    towers_lost: [2]u8 = .{ 0, 0 },
+    /// inner tower fallen per [team][lane]
+    lane_open: [2][map.lane_count]bool = @splat(@splat(false)),
+    winner: ?u8 = null,
+    /// training / review ground: no waves or bots, shop open everywhere
+    sandbox: bool = false,
+
+    pub fn create(gpa: std.mem.Allocator, opt: Options) !*Game {
+        const g = try gpa.create(Game);
+        errdefer gpa.destroy(g);
+        const w = try World.init(gpa);
+        errdefer w.deinit();
+        const nav = try gpa.create(map.Nav);
+        nav.reset();
+        g.* = .{ .gpa = gpa, .w = w, .nav = nav, .prng = .init(opt.seed) };
+        for (0..2) |t| {
+            const team: u8 = @intCast(t);
+            for (map.towers) |s| {
+                const p = map.forTeam(s.p, team);
+                var st = if (s.tier == 2) data.guard_stats else data.tower_stats;
+                if (s.tier == 1) st.ad += 15;
+                nav.circle(p, map.tower_radius, true);
+                _ = w.spawnWith(.{
+                    .pos = comp.Position{ .p = p, .prev = p },
+                    .unit = comp.Unit{ .kind = .tower, .team = team, .radius = map.tower_radius, .gold = 160, .xp = 120 },
+                    .health = comp.Health{ .hp = st.hp, .max = st.hp },
+                    .stats = st,
+                    .attack = comp.Attack{ .proj_speed = 18 },
+                    .tower = comp.Tower{ .lane = s.lane, .tier = s.tier },
+                });
+            }
+            const cp = map.forTeam(map.core, team);
+            nav.circle(cp, map.core_radius, true);
+            g.cores[t] = w.spawnWith(.{
+                .pos = comp.Position{ .p = cp, .prev = cp },
+                .unit = comp.Unit{ .kind = .core, .team = team, .radius = map.core_radius },
+                .health = comp.Health{ .hp = data.core_stats.hp, .max = data.core_stats.hp },
+                .stats = data.core_stats,
+                .tower = comp.Tower{ .lane = 1, .tier = 3 },
+            });
+            // Roster: slots cycle through the hero list, the player's pick goes mid.
+            for (0..team_size) |i| {
+                const base: usize = if (t == 0) @intFromEnum(opt.player) else 0;
+                const kind: data.HeroKind = @enumFromInt((base + i) % data.hero_count);
+                const lane = ([_]u8{ 1, 0, 2 })[i];
+                const e = g.spawnHero(kind, team, @intCast(i));
+                g.heroes[t][i] = e;
+                if (t == 0 and i == 0) g.player = e;
+                if (!opt.sandbox and (!(t == 0 and i == 0) or opt.autoplay)) w.set(e, .bot, .{ .lane = lane });
+            }
+        }
+        g.sandbox = opt.sandbox;
+        if (opt.sandbox) g.next_wave = 1e9;
+        return g;
+    }
+
+    pub fn destroy(g: *Game) void {
+        g.damage.deinit(g.gpa);
+        g.events.deinit(g.gpa);
+        g.w.deinit();
+        g.gpa.destroy(g.nav);
+        g.gpa.destroy(g);
+    }
+
+    fn spawnHero(g: *Game, kind: data.HeroKind, team: u8, slot: u8) Entity {
+        const d = data.hero(kind);
+        const p = spawnPoint(team, slot);
+        return g.w.spawnWith(.{
+            .pos = comp.Position{ .p = p, .prev = p, .face = if (team == 0) 0 else std.math.pi },
+            .unit = comp.Unit{ .kind = .hero, .team = team, .radius = 0.65 },
+            .health = comp.Health{ .hp = d.base.hp, .max = d.base.hp },
+            .stats = d.base,
+            .mover = comp.Mover{},
+            .order = comp.Order{},
+            .attack = comp.Attack{ .proj_speed = d.projectile_speed },
+            .buffs = comp.Buffs{},
+            .hero = comp.Hero{ .kind = kind, .slot = slot, .mp = d.base.mp },
+        });
+    }
+
+    pub fn spawnPoint(team: u8, slot: u8) Vec2 {
+        const off: f32 = (@as(f32, @floatFromInt(slot)) - 1) * 2;
+        return map.forTeam(.{ .x = 6, .y = 40 + off }, team);
+    }
+
+    pub fn spawnMinion(g: *Game, kind: data.UnitKind, team: u8, lane: u8, p: Vec2, empowered: bool) Entity {
+        const d = data.minion(kind);
+        var st = d.stats;
+        st.addScaled(d.growth, g.time / 60);
+        if (empowered) {
+            st.hp *= 2;
+            st.ad *= 1.8;
+        }
+        return g.w.spawnWith(.{
+            .pos = comp.Position{ .p = p, .prev = p, .face = if (team == 0) 0 else std.math.pi },
+            .unit = comp.Unit{ .kind = kind, .team = team, .radius = d.radius, .gold = d.gold + g.time / 120, .xp = d.xp, .empowered = empowered },
+            .health = comp.Health{ .hp = st.hp, .max = st.hp },
+            .stats = st,
+            .mover = comp.Mover{},
+            .order = comp.Order{},
+            .attack = comp.Attack{ .proj_speed = d.projectile_speed },
+            .buffs = comp.Buffs{},
+            .lane = comp.LaneWalker{ .lane = lane, .wp = ai.nearestWaypoint(lane, team, p) },
+        });
+    }
+
+    pub fn fx(g: *Game, p: Vec2, f: comp.Fx) void {
+        _ = g.w.spawnWith(.{ .pos = comp.Position{ .p = p, .prev = p }, .fx = f });
+    }
+
+    pub fn emit(g: *Game, e: Event) void {
+        // Nobody may be draining events (tests); cap the backlog.
+        if (g.events.items.len > 512) g.events.clearRetainingCapacity();
+        g.events.append(g.gpa, e) catch {};
+    }
+
+    pub fn hit(g: *Game, d: DamageEvent) void {
+        g.damage.append(g.gpa, d) catch @panic("oom");
+    }
+
+    pub fn aliveUnit(g: *Game, e: Entity) ?*comp.Unit {
+        const u = g.w.get(e, .unit) orelse return null;
+        return if (u.alive) u else null;
+    }
+
+    /// A living enemy of `team` that is currently allowed to take damage.
+    pub fn targetable(g: *Game, e: Entity, team: u8) bool {
+        const u = g.aliveUnit(e) orelse return false;
+        if (u.team == team) return false;
+        if (g.w.get(e, .tower)) |t| return t.vulnerable;
+        return true;
+    }
+
+    pub fn inFountain(g: *Game, e: Entity) bool {
+        const u = g.w.get(e, .unit) orelse return false;
+        return g.w.get(e, .pos).?.p.dist(map.forTeam(map.fountain, u.team)) < map.fountain_radius;
+    }
+
+    // ------------------------------------------------------------- commands
+
+    pub fn command(g: *Game, e: Entity, c: Command) void {
+        const h = g.w.get(e, .hero) orelse return;
+        const u = g.w.get(e, .unit).?;
+        if (g.winner != null) return;
+        // Shopping and skilling work while dead.
+        switch (c) {
+            .buy => |id| return shop.buy(g, e, id),
+            .sell => |i| return shop.sell(g, e, i),
+            .level => |s| return abilities.levelUp(h, s),
+            else => {},
+        }
+        if (!u.alive) return;
+        const o = g.w.get(e, .order).?;
+        const at = g.w.get(e, .attack).?;
+        if (c != .recall) h.recall = 0;
+        switch (c) {
+            .move => |p| {
+                o.* = .{ .kind = .move, .point = p };
+                at.windup = 0;
+            },
+            .attack => |t| {
+                if (!g.targetable(t, u.team)) return;
+                if (!at.target.eql(t)) at.windup = 0;
+                o.* = .{ .kind = .attack, .target = t };
+            },
+            .attack_move => |p| o.* = .{ .kind = .attack_move, .point = p },
+            .stop => {
+                o.* = .{};
+                at.windup = 0;
+                movement.stop(g.w.get(e, .mover).?);
+            },
+            .cast => |k| abilities.cast(g, e, k.slot, k.at),
+            .blink => |p| {
+                const b = g.w.get(e, .buffs).?;
+                if (h.blink_cd > 0 or b.has(.stun) or b.has(.root)) return;
+                const pos = g.w.get(e, .pos).?;
+                const d = p.sub(pos.p);
+                const l = @min(d.len(), blink_range);
+                g.fx(pos.p, .{ .kind = .burst, .dur = 0.35, .radius = 1.2, .color = style.gold });
+                pos.p = g.nav.snap(pos.p.add(d.norm().mul(l)));
+                pos.prev = pos.p;
+                g.fx(pos.p, .{ .kind = .burst, .dur = 0.35, .radius = 1.2, .color = style.gold });
+                h.blink_cd = 180;
+                o.* = .{};
+                movement.stop(g.w.get(e, .mover).?);
+            },
+            .recall => {
+                if (h.recall > 0 or g.w.get(e, .buffs).?.has(.stun)) return;
+                h.recall = 0.001;
+                o.* = .{};
+                at.windup = 0;
+                movement.stop(g.w.get(e, .mover).?);
+            },
+            .use_item => |i| shop.use(g, e, i),
+            .buy, .sell, .level => unreachable,
+        }
+    }
+
+    // ------------------------------------------------------------- schedule
+
+    pub fn tick(g: *Game) void {
+        var q = g.w.query(&.{.pos});
+        while (q.next()) |r| {
+            const p = r.get(.pos);
+            p.prev = p.p;
+            p.prev_face = p.face;
+        }
+        g.fxSystem();
+        if (g.winner != null) {
+            g.w.flush();
+            return;
+        }
+        g.time += dt;
+        g.waveSystem();
+        combat.vulnerabilitySystem(g);
+        combat.statsSystem(g);
+        ai.minionSystem(g);
+        ai.towerSystem(g);
+        ai.botSystem(g);
+        abilities.castSystem(g);
+        combat.controlSystem(g);
+        movement.system(g);
+        combat.projectileSystem(g);
+        abilities.zoneSystem(g);
+        combat.buffSystem(g);
+        combat.fountainSystem(g);
+        combat.damageSystem(g);
+        kits.tick(g);
+        g.heroSystem();
+        g.w.flush();
+    }
+
+    fn waveSystem(g: *Game) void {
+        if (g.time < g.next_wave) return;
+        g.next_wave += wave_interval;
+        g.wave += 1;
+        for (0..2) |t| for (0..map.lane_count) |l| {
+            const team: u8 = @intCast(t);
+            const lane: u8 = @intCast(l);
+            const start = map.waypoint(l, team, 0);
+            const back = map.waypoint(l, team, 0).sub(map.waypoint(l, team, 1)).norm();
+            const side = Vec2.init(-back.y, back.x);
+            const breached = g.lane_open[1 - t][l];
+            const kinds = [_]data.UnitKind{ .melee, .melee, .melee, .siege, .ranged, .ranged, .ranged };
+            for (kinds, 0..) |k, i| {
+                if (k == .siege and g.wave % 3 != 0 and !breached) continue;
+                const row: f32 = if (i < 3) -2 else if (i == 3) -1 else 0;
+                const off: f32 = (@as(f32, @floatFromInt(i % 3)) - 1) * 1.1;
+                const p = start.add(back.mul(row)).add(side.mul(off));
+                _ = g.spawnMinion(k, team, lane, g.nav.snap(p), breached and k == .siege);
+            }
+        };
+    }
+
+    fn heroSystem(g: *Game) void {
+        var q = g.w.query(&.{ .hero, .unit, .health, .stats, .pos });
+        while (q.next()) |r| {
+            const h = r.get(.hero);
+            const u = r.get(.unit);
+            const hp = r.get(.health);
+            for (&h.cd) |*c| c.* = @max(0, c.* - dt);
+            h.blink_cd = @max(0, h.blink_cd - dt);
+            h.lifeline_cd = @max(0, h.lifeline_cd - dt);
+            h.cast_lock = @max(0, h.cast_lock - dt);
+            if (g.time > first_wave) g.giveGold(r.e, 1.9 * dt, false);
+            if (!u.alive) {
+                h.respawn -= dt;
+                if (h.respawn <= 0) {
+                    u.alive = true;
+                    hp.hp = hp.max;
+                    h.mp = r.get(.stats).mp;
+                    hp.last_hit = -100;
+                    g.teleport(r.e, spawnPoint(u.team, h.slot));
+                }
+                continue;
+            }
+            if (h.recall > 0) {
+                if (hp.last_hit > g.time - h.recall) {
+                    h.recall = 0;
+                } else {
+                    h.recall += dt;
+                    if (h.recall >= recall_time) {
+                        h.recall = 0;
+                        g.teleport(r.e, spawnPoint(u.team, h.slot));
+                    }
+                }
+            }
+        }
+    }
+
+    pub fn teleport(g: *Game, e: Entity, p: Vec2) void {
+        const pos = g.w.get(e, .pos).?;
+        pos.p = p;
+        pos.prev = p;
+        g.w.get(e, .order).?.* = .{};
+        movement.stop(g.w.get(e, .mover).?);
+        g.fx(p, .{ .kind = .burst, .dur = 0.6, .radius = 1.8, .color = style.moon });
+    }
+
+    fn fxSystem(g: *Game) void {
+        var q = g.w.query(&.{.fx});
+        while (q.next()) |r| {
+            const f = r.get(.fx);
+            f.t += dt;
+            if (f.t >= f.dur) g.w.kill(r.e);
+        }
+    }
+
+    // -------------------------------------------------------------- economy
+
+    pub fn giveGold(g: *Game, e: Entity, amount: f32, show: bool) void {
+        const h = g.w.get(e, .hero) orelse return;
+        h.gold += amount;
+        h.total_gold += amount;
+        if (show) g.emit(.{ .gold = .{ .p = g.w.get(e, .pos).?.p, .amount = amount, .hero = e } });
+    }
+
+    pub fn giveXp(g: *Game, e: Entity, amount: f32) void {
+        const h = g.w.get(e, .hero) orelse return;
+        if (h.level >= data.max_level) return;
+        h.xp += amount;
+        while (h.level < data.max_level and h.xp >= data.xpForNext(h.level)) {
+            h.xp -= data.xpForNext(h.level);
+            h.level += 1;
+            h.points += 1;
+            g.emit(.{ .level_up = .{ .hero = e } });
+            g.fx(g.w.get(e, .pos).?.p, .{ .kind = .burst, .dur = 0.8, .radius = 2, .color = style.gold });
+        }
+    }
+};

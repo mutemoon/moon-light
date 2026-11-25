@@ -1,0 +1,403 @@
+//! The running game: window input, fixed-step simulation, presentation. Driven by main.zig (interactive) or look.zig (headless shots).
+const std = @import("std");
+const c = @import("c");
+const math = @import("math.zig");
+const game = @import("sim/game.zig");
+const view = @import("view.zig");
+const hud_mod = @import("hud.zig");
+const ui_mod = @import("ui.zig");
+const rnd = @import("gfx/renderer.zig");
+const vfx = @import("vfx.zig");
+const text = @import("gfx/text.zig");
+const style = @import("style.zig");
+const Training = @import("training.zig").Training;
+const Vec2 = math.Vec2;
+const Game = game.Game;
+
+/// Scripted input for smoke tests, fed through the normal callbacks.
+/// Space-separated `frame:action:...` where action is down/up/tap:KEY, click:X:Y, rclick:X:Y or hover:X:Y
+/// (X/Y on the virtual 720-high canvas).
+fn playScript(script: []const u8, frame: u64, mouse: *?Vec2) !void {
+    var it = std.mem.tokenizeScalar(u8, script, ' ');
+    while (it.next()) |tok| {
+        var f = std.mem.splitScalar(u8, tok, ':');
+        const at = try std.fmt.parseInt(u64, f.first(), 10);
+        const act = f.next() orelse return error.BadScript;
+        const a = f.next() orelse return error.BadScript;
+        const eq = std.mem.eql;
+        if (eq(u8, act, "tap") or eq(u8, act, "down") or eq(u8, act, "up")) {
+            const key: c_int = if (eq(u8, a, "ctrl")) c.GLFW_KEY_LEFT_CONTROL else a[0];
+            if (at == frame and !eq(u8, act, "up")) onKey(null, key, 0, c.GLFW_PRESS, 0);
+            if ((at == frame and eq(u8, act, "up")) or (at + 1 == frame and eq(u8, act, "tap"))) onKey(null, key, 0, c.GLFW_RELEASE, 0);
+        } else if (at == frame) {
+            mouse.* = .{ .x = try std.fmt.parseFloat(f32, a), .y = try std.fmt.parseFloat(f32, f.next() orelse return error.BadScript) };
+            if (eq(u8, act, "click")) onMouse(null, c.GLFW_MOUSE_BUTTON_LEFT, c.GLFW_PRESS, 0);
+            if (eq(u8, act, "rclick")) onMouse(null, c.GLFW_MOUSE_BUTTON_RIGHT, c.GLFW_PRESS, 0);
+        }
+    }
+}
+
+const Input = struct {
+    keys: [512]bool = @splat(false),
+    pressed: [512]bool = @splat(false),
+    released: [512]bool = @splat(false),
+    click: bool = false,
+    rclick: bool = false,
+    scroll: f32 = 0,
+
+    fn endFrame(in: *Input) void {
+        in.pressed = @splat(false);
+        in.released = @splat(false);
+        in.click = false;
+        in.rclick = false;
+        in.scroll = 0;
+    }
+    fn down(in: *const Input, k: c_int) bool {
+        return in.keys[@intCast(k)];
+    }
+    fn hit(in: *const Input, k: c_int) bool {
+        return in.pressed[@intCast(k)];
+    }
+    fn up(in: *const Input, k: c_int) bool {
+        return in.released[@intCast(k)];
+    }
+};
+
+var input: Input = .{};
+var resized = false;
+
+fn onKey(_: ?*c.GLFWwindow, key: c_int, _: c_int, action: c_int, _: c_int) callconv(.c) void {
+    if (key < 0 or key >= 512) return;
+    const k: usize = @intCast(key);
+    if (action == c.GLFW_PRESS) {
+        input.keys[k] = true;
+        input.pressed[k] = true;
+    } else if (action == c.GLFW_RELEASE) {
+        input.keys[k] = false;
+        input.released[k] = true;
+    }
+}
+fn onMouse(_: ?*c.GLFWwindow, button: c_int, action: c_int, _: c_int) callconv(.c) void {
+    if (action != c.GLFW_PRESS) return;
+    if (button == c.GLFW_MOUSE_BUTTON_LEFT) input.click = true;
+    if (button == c.GLFW_MOUSE_BUTTON_RIGHT) input.rclick = true;
+}
+fn onScroll(_: ?*c.GLFWwindow, _: f64, y: f64) callconv(.c) void {
+    input.scroll += @floatCast(y);
+}
+fn onResize(_: ?*c.GLFWwindow, _: c_int, _: c_int) callconv(.c) void {
+    resized = true;
+}
+fn onError(code: c_int, msg: [*c]const u8) callconv(.c) void {
+    std.debug.print("glfw {d}: {s}\n", .{ code, std.mem.span(msg) });
+}
+
+const ability_keys = [_]c_int{ c.GLFW_KEY_Q, c.GLFW_KEY_W, c.GLFW_KEY_E, c.GLFW_KEY_R };
+
+
+pub const App = struct {
+    gpa: std.mem.Allocator,
+    io: std.Io,
+    window: *c.GLFWwindow,
+    r: *rnd.Renderer,
+    font: text.Font,
+    scene: rnd.Scene = .{},
+    ui: ui_mod.Ui = undefined,
+    g: *Game,
+    hud: hud_mod.Hud = .{ .shop_open = false, .scoreboard = false },
+    fx: *vfx.Vfx,
+    cam: view.Camera = .{},
+    seed: u64,
+    selecting: bool,
+    autoplay: bool = false,
+    acc: f32 = 0,
+    time: f32 = 0,
+    frame_no: u64 = 0,
+    attack_mode: bool = false,
+    fake_mouse: ?Vec2 = null,
+    hovered: ?usize = null,
+    script: ?[]const u8 = null,
+    hold_board: bool = false,
+    /// Dev: replaces the hero-select line-up with one subject.
+    stage: ?view.Stage = null,
+    hide_ui: bool = false,
+    training: ?Training = null,
+
+    pub fn init(gpa: std.mem.Allocator, io: std.Io, opt: struct { validate: bool = false, hidden: bool = false, seed: u64 = 1, hero: ?game.data.HeroKind = null, autoplay: bool = false }) !*App {
+        _ = c.glfwSetErrorCallback(onError);
+        if (c.glfwInit() == 0) return error.GlfwInit;
+        c.glfwWindowHint(c.GLFW_CLIENT_API, c.GLFW_NO_API);
+        if (opt.hidden) c.glfwWindowHint(c.GLFW_VISIBLE, c.GLFW_FALSE);
+        const window = c.glfwCreateWindow(1280, 720, "月境", null, null) orelse return error.Window;
+        _ = c.glfwSetKeyCallback(window, onKey);
+        _ = c.glfwSetMouseButtonCallback(window, onMouse);
+        _ = c.glfwSetScrollCallback(window, onScroll);
+        _ = c.glfwSetFramebufferSizeCallback(window, onResize);
+        const ground = try view.groundMask(gpa);
+        defer gpa.free(ground);
+        const a = try gpa.create(App);
+        a.* = .{
+            .gpa = gpa,
+            .io = io,
+            .window = window,
+            .r = try rnd.Renderer.init(gpa, io, window, ground, view.ground_w, view.ground_h, opt.validate),
+            .font = try text.Font.init(gpa),
+            .g = try Game.create(gpa, .{ .seed = opt.seed, .player = opt.hero orelse .warden, .autoplay = opt.autoplay or opt.hero == null }),
+            .fx = try gpa.create(vfx.Vfx),
+            .seed = opt.seed,
+            .selecting = opt.hero == null,
+            .autoplay = opt.autoplay,
+        };
+        a.fx.* = .{};
+        a.ui = .{ .gpa = gpa, .s = &a.scene, .font = &a.font };
+        if (a.selecting) a.cam.at = .{ .x = 60, .y = 40 };
+        return a;
+    }
+
+    pub fn deinit(a: *App) void {
+        a.g.destroy();
+        a.gpa.destroy(a.fx);
+        a.scene.deinit(a.gpa);
+        a.font.deinit();
+        a.r.deinit();
+        c.glfwDestroyWindow(a.window);
+        c.glfwTerminate();
+        a.gpa.destroy(a);
+    }
+
+    /// Replace the match (dev shots and rematches).
+    pub fn newGame(a: *App, opt: game.Options) !void {
+        const next = try Game.create(a.gpa, opt);
+        a.g.destroy();
+        a.g = next;
+        a.fx.reset();
+        a.hud = .{ .shop_open = false, .scoreboard = false };
+        a.acc = 0;
+    }
+
+    pub fn startTraining(a: *App, k: game.data.HeroKind) !void {
+        try a.newGame(.{ .seed = a.seed, .player = k, .sandbox = true });
+        a.training = .{};
+        a.training.?.start(a.g);
+        a.g.events.clearRetainingCapacity();
+        a.enter();
+    }
+    /// Leave hero select for the match in `a.g`.
+    fn enter(a: *App) void {
+        a.selecting = false;
+        a.cam.locked = true;
+        a.cam.at = a.g.w.get(a.g.player, .pos).?.p;
+        a.ui.captured = true; // swallow this click
+    }
+
+    /// Advance one frame. `draw = false` skips GPU submission while warming up a shot.
+    pub fn frame(a: *App, dt: f32, draw: bool) !void {
+        a.time += dt;
+        const time = a.time;
+        const r = a.r;
+        const ui = &a.ui;
+        const cam = &a.cam;
+        const fx = a.fx;
+        const hud = &a.hud;
+        var fw: c_int = 0;
+        var fh: c_int = 0;
+        c.glfwGetFramebufferSize(a.window, &fw, &fh);
+        if (fw == 0 or fh == 0) {
+            c.glfwWaitEvents();
+            return;
+        }
+        if (resized) {
+            r.needs_resize = true;
+            resized = false;
+        }
+        var ww: c_int = 0;
+        var wh: c_int = 0;
+        c.glfwGetWindowSize(a.window, &ww, &wh);
+        var mx: f64 = 0;
+        var my: f64 = 0;
+        c.glfwGetCursorPos(a.window, &mx, &my);
+        ui.k = @as(f32, @floatFromInt(fh)) / 720;
+        ui.h = 720;
+        ui.w = @as(f32, @floatFromInt(fw)) / ui.k;
+        ui.mx = @as(f32, @floatCast(mx)) / @as(f32, @floatFromInt(@max(ww, 1))) * ui.w;
+        ui.my = @as(f32, @floatCast(my)) / @as(f32, @floatFromInt(@max(wh, 1))) * ui.h;
+        if (a.script) |sc| try playScript(sc, a.frame_no, &a.fake_mouse);
+        if (a.fake_mouse) |m| {
+            ui.mx = m.x;
+            ui.my = m.y;
+        }
+        ui.clicked = input.click;
+        ui.rclicked = input.rclick;
+        // `captured` still holds last frame's answer here: panels are laid out after input.
+        const over_ui = ui.captured or hud_mod.Hud.mapPick(ui) != null;
+
+        // ------------------------------------------------------- simulate
+        if (a.training) |*t| if (!a.selecting) t.update(a.g, dt);
+        a.acc += dt;
+        while (a.acc >= game.dt) : (a.acc -= game.dt) a.g.tick();
+        const alpha = a.acc / game.dt;
+        var g = a.g;
+
+        // ---------------------------------------------------------- input
+        cam.update(ui.w / ui.h);
+        const cursor = cam.pick(ui.mx, ui.my, ui.w, ui.h);
+        var aiming: ?usize = null;
+        fx.consume(g);
+        if (!a.selecting) {
+            hud.consume(g);
+            const p = g.player;
+            const mini = hud_mod.Hud.mapPick(ui);
+            if (input.hit(c.GLFW_KEY_ESCAPE)) {
+                hud.shop_open = false;
+                a.attack_mode = false;
+            }
+            if (input.hit(c.GLFW_KEY_P)) hud.shop_open = !hud.shop_open;
+            if (input.hit(c.GLFW_KEY_Y)) cam.locked = !cam.locked;
+            hud.scoreboard = input.down(c.GLFW_KEY_TAB) or a.hold_board;
+            const ctrl = input.down(c.GLFW_KEY_LEFT_CONTROL) or input.down(c.GLFW_KEY_LEFT_SUPER);
+            for (ability_keys, 0..) |k, i| {
+                const slot: u8 = @intCast(i);
+                if (ctrl) {
+                    if (input.hit(k)) g.command(p, .{ .level = slot });
+                    continue;
+                }
+                // Hold to preview, release to cast.
+                if (input.up(k)) g.command(p, .{ .cast = .{ .slot = slot, .at = cursor } }) else if (input.down(k) and g.w.get(p, .hero).?.rank[i] > 0) aiming = i;
+            }
+            if (input.hit(c.GLFW_KEY_A)) a.attack_mode = true;
+            if (input.hit(c.GLFW_KEY_S)) g.command(p, .stop);
+            if (input.hit(c.GLFW_KEY_D)) g.command(p, .{ .blink = cursor });
+            if (input.hit(c.GLFW_KEY_B)) g.command(p, .recall);
+            for (0..6) |i| if (input.hit(c.GLFW_KEY_1 + @as(c_int, @intCast(i)))) g.command(p, .{ .use_item = @intCast(i) });
+            if (input.click and mini == null and !over_ui and a.attack_mode) {
+                g.command(p, .{ .attack_move = cursor });
+                a.attack_mode = false;
+                g.fx(cursor, .{ .kind = .ring, .dur = 0.3, .radius = 0.8, .color = style.ui.bad });
+            }
+            if (mini) |m| {
+                if (c.glfwGetMouseButton(a.window, c.GLFW_MOUSE_BUTTON_LEFT) == c.GLFW_PRESS) {
+                    cam.locked = false;
+                    cam.at = m;
+                }
+                if (input.rclick) g.command(p, .{ .move = m });
+            } else if (input.rclick and !over_ui) {
+                a.attack_mode = false;
+                const t = hoverTarget(g, cursor);
+                if (!t.isNone()) {
+                    g.command(p, .{ .attack = t });
+                } else {
+                    g.command(p, .{ .move = cursor });
+                    g.fx(cursor, .{ .kind = .ring, .dur = 0.3, .radius = 0.7, .color = style.ui.good });
+                }
+            }
+            if (g.winner != null and input.hit(c.GLFW_KEY_ENTER)) {
+                a.seed +%= 1;
+                try a.newGame(.{ .seed = a.seed });
+                g = a.g;
+                a.selecting = true;
+                // Attract mode again until a hero is picked.
+                g.w.set(g.player, .bot, .{ .lane = 1 });
+            }
+            if (input.scroll != 0) cam.zoom = std.math.clamp(cam.zoom - input.scroll * 1.2, 14, 34);
+            if (cam.locked or input.down(c.GLFW_KEY_SPACE)) {
+                const ps = g.w.get(g.player, .pos).?;
+                cam.at = cam.at.lerp(ps.prev.lerp(ps.p, alpha), 1 - @exp(-dt * 14));
+                if (cam.at.dist(ps.p) > 20) cam.at = ps.p;
+            } else if (c.glfwGetWindowAttrib(a.window, c.GLFW_FOCUSED) != 0) {
+                const sp = dt * cam.zoom * 1.3;
+                if (ui.mx <= 3) cam.at.x -= sp;
+                if (ui.mx >= ui.w - 3) cam.at.x += sp;
+                if (ui.my <= 3) cam.at.y += sp;
+                if (ui.my >= ui.h - 3) cam.at.y -= sp;
+            }
+        }
+        const sh = fx.shake * fx.shake * 0.45;
+        cam.shake = .{ .x = sh * @sin(time * 71), .y = sh * @sin(time * 83 + 1.7) };
+        cam.update(ui.w / ui.h);
+
+        // ----------------------------------------------------------- draw
+        const scene = &a.scene;
+        scene.clear();
+        ui.captured = false;
+        const b: view.Builder = .{ .gpa = a.gpa, .s = scene };
+        if (a.selecting) {
+            cam.studio(ui.w / ui.h, a.stage);
+            if (a.stage) |st| view.single(b, st, time) else view.showcase(b, time, a.hovered);
+        } else view.build(g, b, cam, fx, alpha, time, dt);
+        if (!a.selecting) {
+            const pp = g.w.get(g.player, .pos).?;
+            const pos = pp.prev.lerp(pp.p, alpha);
+            if (aiming) |i| view.aim(b, pos, cursor, &game.data.hero(g.w.get(g.player, .hero).?.kind).abilities[i]);
+            if (a.attack_mode) b.ring(pos, g.w.get(g.player, .stats).?.range + 0.65, 0.1, style.ui.physical, 0.7);
+            const t = hoverTarget(g, cursor);
+            if (!t.isNone()) b.ring(g.w.get(t, .pos).?.p, g.w.get(t, .unit).?.radius + 0.35, 0.12, style.ui.bad, 0.9);
+            if (!a.hide_ui) {
+                hud.draw(ui, g, cam, alpha, dt);
+                if (a.training) |*tr| tr.panel(ui, g, &input.pressed);
+            }
+        } else {
+            var pick: ?game.data.HeroKind = null;
+            if (a.stage == null) pick = hud_mod.heroSelect(ui, &a.hovered);
+            for (0..game.data.hero_count) |i| if (input.hit(c.GLFW_KEY_1 + @as(c_int, @intCast(i)))) {
+                pick = @enumFromInt(i);
+            };
+            g.events.clearRetainingCapacity();
+            if (pick) |k| {
+                try a.newGame(.{ .seed = a.seed, .player = k, .autoplay = a.autoplay });
+                g = a.g;
+                a.training = null;
+                a.enter();
+            } else if (a.stage == null and (hud_mod.trainButton(ui) or input.hit(c.GLFW_KEY_T))) {
+                try a.startTraining(@enumFromInt(a.hovered orelse 0));
+                g = a.g;
+            }
+        }
+        const focus = if (a.selecting) Vec2.init(view.Camera.stage.x, -view.Camera.stage.z) else Vec2.init(cam.at.x, cam.at.y + cam.zoom * 0.12);
+        const sun = if (a.selecting) math.Vec3.init(-0.5, 0.75, 0.75).norm() else math.Vec3.init(style.sun_dir[0], style.sun_dir[1], style.sun_dir[2]).norm();
+        const center = math.Vec3.init(focus.x, 0, -focus.y);
+        const extent = if (a.selecting) 7.5 else cam.zoom * 1.35;
+        const php = g.w.get(g.player, .health).?;
+        const low = if (php.hp <= 0) 0 else std.math.clamp(0.3 - php.hp / php.max, 0, 0.3) * (1.6 + 0.6 * @sin(time * 5));
+        const hurt = std.math.clamp(fx.hurt * 0.6 + low, 0, 0.85);
+        scene.uniform = .{
+            .view_proj = cam.vp,
+            .light_proj = math.Mat4.ortho(extent, extent, 1, 120).mul(math.Mat4.lookAt(center.add(sun.mul(60)), center, .init(0, 1, 0))),
+            .eye = .{ cam.eye.x, cam.eye.y, cam.eye.z, 1 },
+            .sun = .{ sun.x, sun.y, sun.z, time },
+            .screen = .{ @floatFromInt(fw), @floatFromInt(fh), @floatFromInt(@min(scene.lights.items.len, rnd.max_lights)), if (a.selecting) 0 else hurt },
+            .light_pos = @splat(@splat(0)),
+            .light_col = @splat(@splat(0)),
+        };
+        for (scene.lights.items, 0..) |l, i| {
+            if (i == rnd.max_lights) break;
+            scene.uniform.light_pos[i] = l[0];
+            scene.uniform.light_col[i] = l[1];
+        }
+        if (draw) try r.draw(scene, .{ .pixels = a.font.pixels, .dirty_lo = &a.font.dirty_lo, .dirty_hi = &a.font.dirty_hi });
+        input.endFrame();
+        a.frame_no += 1;
+    }
+};
+
+/// Enemy under the cursor, with generous hit areas.
+fn hoverTarget(g: *Game, p: Vec2) game.Entity {
+    var best: game.Entity = .none;
+    var bd: f32 = std.math.floatMax(f32);
+    var q = g.w.query(&.{ .unit, .pos, .health });
+    while (q.next()) |row| {
+        if (!g.targetable(row.e, 0)) continue;
+        const u = row.get(.unit);
+        // Units stand up toward the camera, so the body covers ground slightly beyond its feet.
+        const tall: f32 = switch (u.kind) {
+            .tower, .core => 1.6,
+            .hero => 0.7,
+            else => 0.4,
+        };
+        const d = Vec2.segDist(p, row.get(.pos).p, row.get(.pos).p.add(.{ .x = 0, .y = tall })) - u.radius;
+        if (d < 0.5 and d < bd) {
+            bd = d;
+            best = row.e;
+        }
+    }
+    return best;
+}

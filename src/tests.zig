@@ -1,0 +1,274 @@
+const std = @import("std");
+const game = @import("sim/game.zig");
+const combat = @import("sim/combat.zig");
+const map = @import("sim/map.zig");
+const data = game.data;
+const Game = game.Game;
+const expect = std.testing.expect;
+const approx = std.testing.expectApproxEqAbs;
+
+test {
+    _ = @import("ecs.zig");
+    _ = @import("sim/data.zig");
+    _ = @import("sim/map.zig");
+}
+
+fn newGame() !*Game {
+    return Game.create(std.testing.allocator, .{ .seed = 7 });
+}
+
+fn run(g: *Game, seconds: f32) void {
+    const end = g.time + seconds;
+    while (g.time < end) g.tick();
+}
+
+/// Remove every bot so scenarios stay controlled.
+fn freeze(g: *Game) void {
+    for (g.heroes) |t| for (t) |e| {
+        if (g.w.get(e, .bot)) |b| b.think = 1e9;
+    };
+}
+
+test "damage formula: resistances and penetration" {
+    try approx(@as(f32, 50), combat.mitigate(100, .physical, .{}, .{ .armor = 100 }), 0.01);
+    try approx(@as(f32, 100), combat.mitigate(100, .true_damage, .{}, .{ .armor = 500 }), 0.01);
+    // 100 armor, 30% pen, 10 flat -> 60 effective
+    try approx(@as(f32, 62.5), combat.mitigate(100, .physical, .{ .armor_pen = 0.3, .lethality = 10 }, .{ .armor = 100 }), 0.01);
+    try approx(@as(f32, 80), combat.mitigate(100, .magic, .{ .magic_pen = 0.5 }, .{ .mr = 50 }), 0.01);
+}
+
+test "shields absorb before health, kills pay gold and respawn" {
+    const g = try newGame();
+    defer g.destroy();
+    freeze(g);
+    const a = g.player;
+    const b = g.heroes[1][0];
+    g.teleport(a, .{ .x = 70, .y = 40 });
+    g.teleport(b, .{ .x = 70, .y = 68 });
+    g.tick();
+    g.w.get(b, .buffs).?.add(.{ .kind = .shield, .value = 100, .time = 5 });
+    const hp0 = g.w.get(b, .health).?.hp;
+    g.hit(.{ .src = a, .dst = b, .amount = 60, .dtype = .true_damage });
+    g.tick();
+    try expect(g.w.get(b, .health).?.hp >= hp0);
+    const gold0 = g.w.get(a, .hero).?.gold;
+    g.hit(.{ .src = a, .dst = b, .amount = 5000, .dtype = .true_damage });
+    g.tick();
+    try expect(!g.w.get(b, .unit).?.alive);
+    try expect(g.w.get(a, .hero).?.kills == 1);
+    try expect(g.w.get(a, .hero).?.gold >= gold0 + 260);
+    run(g, g.w.get(b, .hero).?.respawn + 0.1);
+    try expect(g.w.get(b, .unit).?.alive);
+    try expect(g.inFountain(b));
+}
+
+test "waves spawn on every lane and siege minions come every third wave" {
+    const g = try newGame();
+    defer g.destroy();
+    freeze(g);
+    run(g, game.first_wave + 0.1);
+    var n: u32 = 0;
+    var q = g.w.query(&.{.lane});
+    while (q.next()) |_| n += 1;
+    try expect(n == 2 * 3 * 6);
+    // Third wave adds one siege per lane and team.
+    run(g, game.wave_interval * 2);
+    var siege: u32 = 0;
+    var q2 = g.w.query(&.{ .lane, .unit });
+    while (q2.next()) |r| siege += @intFromBool(r.get(.unit).kind == .siege);
+    try expect(siege == 6);
+}
+
+test "structures unlock in order" {
+    const g = try newGame();
+    defer g.destroy();
+    freeze(g);
+    g.tick();
+    const core = g.cores[1];
+    try expect(!g.targetable(core, 0));
+    g.hit(.{ .src = g.player, .dst = core, .amount = 99999, .dtype = .true_damage });
+    g.tick();
+    try expect(g.winner == null);
+    for (0..3) |tier| {
+        var q = g.w.query(&.{ .tower, .unit });
+        var left: u32 = 0;
+        while (q.next()) |r| {
+            const t = r.get(.tower);
+            if (r.get(.unit).team != 1 or t.tier != tier) continue;
+            left += 1;
+            // The next tier is protected while this one stands.
+            try expect(t.vulnerable);
+            g.hit(.{ .src = g.player, .dst = r.e, .amount = 99999, .dtype = .true_damage });
+        }
+        try expect(left == if (tier == 2) @as(u32, 2) else 3);
+        g.tick();
+        g.tick();
+    }
+    try expect(g.targetable(core, 0));
+    g.hit(.{ .src = g.player, .dst = core, .amount = 99999, .dtype = .true_damage });
+    g.tick();
+    try expect(g.winner.? == 0);
+}
+
+test "tower prefers minions, then punishes a hero who dives" {
+    const g = try newGame();
+    defer g.destroy();
+    freeze(g);
+    g.next_wave = 1e9;
+    const spot = map.mirror(map.towers[2].p); // enemy mid outer
+    var tower: game.Entity = .none;
+    var q = g.w.query(&.{ .tower, .pos });
+    while (q.next()) |r| if (r.get(.pos).p.dist(spot) < 0.1) {
+        tower = r.e;
+    };
+    const m = g.spawnMinion(.siege, 0, 1, .{ .x = spot.x - 8, .y = 40 }, false);
+    g.teleport(g.player, .{ .x = spot.x - 7, .y = 40 });
+    const victim = g.heroes[1][0];
+    g.teleport(victim, .{ .x = spot.x - 2, .y = 40 });
+    g.w.get(g.player, .health).?.hp = 580;
+    g.tick();
+    try expect(g.w.get(tower, .tower).?.target.eql(m));
+    g.hit(.{ .src = g.player, .dst = victim, .amount = 10, .dtype = .physical });
+    g.tick();
+    g.tick();
+    try expect(g.w.get(tower, .tower).?.target.eql(g.player));
+}
+
+test "shop: component discount, range check, sell" {
+    const g = try newGame();
+    defer g.destroy();
+    freeze(g);
+    g.tick();
+    const h = g.w.get(g.player, .hero).?;
+    h.gold = 5000;
+    g.command(g.player, .{ .buy = .boots });
+    g.command(g.player, .{ .buy = .wind_dagger });
+    try approx(@as(f32, 4400), h.gold, 0.01);
+    g.command(g.player, .{ .buy = .swift_boots }); // 1000 - 300 - 300
+    try approx(@as(f32, 4000), h.gold, 0.01);
+    var n: u32 = 0;
+    for (h.items) |i| n += @intFromBool(i != .none);
+    try expect(n == 1);
+    const ms = g.w.get(g.player, .stats).?.ms;
+    g.tick();
+    try approx(ms + 0.8, g.w.get(g.player, .stats).?.ms, 0.01);
+    g.command(g.player, .{ .sell = 0 });
+    try approx(@as(f32, 4700), h.gold, 0.5);
+    g.teleport(g.player, .{ .x = 70, .y = 40 });
+    g.command(g.player, .{ .buy = .boots });
+    try approx(@as(f32, 4700), h.gold, 0.5);
+}
+
+test "abilities: rank gates, mana, cooldown, crowd control" {
+    const g = try newGame();
+    defer g.destroy();
+    freeze(g);
+    const h = g.w.get(g.player, .hero).?;
+    g.command(g.player, .{ .level = 3 }); // ultimate needs level 6
+    try expect(h.rank[3] == 0);
+    g.command(g.player, .{ .level = 2 });
+    try expect(h.rank[2] == 1);
+    const foe = g.heroes[1][0];
+    g.teleport(g.player, .{ .x = 70, .y = 40 });
+    g.teleport(foe, .{ .x = 75, .y = 40 });
+    g.tick();
+    const mp = h.mp;
+    const hp = g.w.get(foe, .health).?.hp;
+    cast(g, 2, 75, 40);
+    try approx(mp - 45, h.mp, 0.01);
+    try expect(h.cd[2] > 10);
+    run(g, 0.2); // still winding up
+    try approx(hp, g.w.get(foe, .health).?.hp, 5);
+    run(g, 0.4);
+    try expect(g.w.get(foe, .health).?.hp < hp - 30);
+    try expect(g.w.get(foe, .buffs).?.has(.stun));
+}
+
+test "a stun during the windup eats the cast; a press during recovery is buffered" {
+    const g = try duel(.warden);
+    defer g.destroy();
+    const h = g.w.get(g.player, .hero).?;
+    cast(g, 3, 68, 40);
+    run(g, 0.2);
+    g.w.get(g.player, .buffs).?.add(.{ .kind = .stun, .time = 0.3 });
+    run(g, 0.6);
+    try expect(h.kit.shell <= 0 and h.cast.slot == 255);
+    cast(g, 0, 68, 40);
+    run(g, 0.5);
+    cast(g, 1, 68, 40); // pressed during the recovery of Q
+    try approx(0, h.cd[1], 0.01);
+    run(g, 0.5);
+    try expect(g.w.get(g.player, .health).?.shield > 0);
+}
+
+const Vec2 = @import("math.zig").Vec2;
+fn duel(kind: data.HeroKind) !*Game {
+    const g = try Game.create(std.testing.allocator, .{ .player = kind, .sandbox = true });
+    while (g.w.get(g.player, .hero).?.level < 18) g.giveXp(g.player, 1000);
+    for (0..5) |_| for (0..4) |i| g.command(g.player, .{ .level = @intCast(3 - i) });
+    g.teleport(g.player, .{ .x = 64, .y = 40 });
+    g.tick();
+    return g;
+}
+fn put(g: *Game, i: usize, x: f32, y: f32) game.Entity {
+    const e = g.heroes[1][i];
+    g.teleport(e, .{ .x = x, .y = y });
+    g.w.get(e, .attack).?.cd = 1e9;
+    return e;
+}
+fn armour(g: *Game, e: game.Entity) void {
+    g.w.get(e, .buffs).?.add(.{ .kind = .shield, .value = 1e5, .time = 99 });
+}
+fn cast(g: *Game, slot: u8, x: f32, y: f32) void {
+    g.command(g.player, .{ .cast = .{ .slot = slot, .at = .{ .x = x, .y = y } } });
+}
+
+test "warden: damage becomes cracks, mend spends them, the shell returns and pulls" {
+    const g = try duel(.warden);
+    defer g.destroy();
+    const h = g.w.get(g.player, .hero).?;
+    const foe = put(g, 0, 68, 40);
+    g.hit(.{ .src = foe, .dst = g.player, .amount = 300, .dtype = .true_damage });
+    g.tick();
+    try approx(120, h.kit.cracks, 5);
+    cast(g, 1, 64, 40);
+    run(g, 0.5);
+    try approx(0, h.kit.cracks, 0.01);
+    try expect(g.w.get(g.player, .health).?.shield > 300);
+    armour(g, foe);
+    cast(g, 3, 68, 40);
+    run(g, 0.75);
+    try expect(g.w.get(foe, .buffs).?.has(.stun));
+    try expect(h.kit.shell > 0);
+    run(g, 3.6);
+    try expect(h.kit.shell <= 0);
+    try expect(g.w.get(foe, .pos).?.p.dist(g.w.get(g.player, .pos).?.p) < 3);
+}
+
+test "player attack order walks into range and last-hits" {
+    const g = try newGame();
+    defer g.destroy();
+    freeze(g);
+    g.next_wave = 1e9;
+    g.teleport(g.player, .{ .x = 60, .y = 40 });
+    const m = g.spawnMinion(.melee, 1, 1, .{ .x = 74, .y = 40 }, false);
+    g.w.get(m, .health).?.hp = 5;
+    const gold = g.w.get(g.player, .hero).?.gold;
+    g.command(g.player, .{ .attack = m });
+    run(g, 4);
+    try expect(!g.w.valid(m));
+    try expect(g.w.get(g.player, .hero).?.cs == 1);
+    try expect(g.w.get(g.player, .hero).?.gold >= gold + 20);
+}
+
+test "simulation is deterministic for a seed and matches finish" {
+    var res: [2]struct { t: f32, w: ?u8, gold: f32 } = undefined;
+    for (&res) |*r| {
+        const g = try Game.create(std.testing.allocator, .{ .seed = 3, .autoplay = true });
+        defer g.destroy();
+        while (g.winner == null and g.time < 45 * 60) g.tick();
+        r.* = .{ .t = g.time, .w = g.winner, .gold = g.w.get(g.player, .hero).?.total_gold };
+    }
+    try expect(res[0].w != null);
+    try expect(res[0].t == res[1].t and res[0].gold == res[1].gold and res[0].w.? == res[1].w.?);
+}

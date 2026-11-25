@@ -1,0 +1,219 @@
+//! Data-driven casting plus the shared effect primitives.
+const std = @import("std");
+const math = @import("../math.zig");
+const data = @import("data.zig");
+const comp = @import("components.zig");
+const game = @import("game.zig");
+const movement = @import("movement.zig");
+const kits = @import("kits.zig");
+const Vec2 = math.Vec2;
+const Game = game.Game;
+const Entity = game.Entity;
+const Ability = data.Ability;
+
+pub fn maxRank(slot: u8) u8 {
+    return if (slot == 3) 3 else 5;
+}
+
+pub fn canLevel(h: *const comp.Hero, slot: u8) bool {
+    if (slot > 3 or h.points == 0 or h.rank[slot] >= maxRank(slot)) return false;
+    const next = h.rank[slot] + 1;
+    const need: u8 = if (slot == 3) 1 + 5 * next else 2 * next - 1;
+    return h.level >= need;
+}
+
+pub fn levelUp(h: *comp.Hero, slot: u8) void {
+    if (!canLevel(h, slot)) return;
+    h.rank[slot] += 1;
+    h.points -= 1;
+}
+
+pub fn ready(h: *const comp.Hero, slot: u8) bool {
+    return h.rank[slot] > 0 and h.cd[slot] <= 0 and h.mp >= data.hero(h.kind).abilities[slot].mana;
+}
+
+/// Start an ability: pay, face, wind up. `resolve` fires when the windup ends.
+pub fn cast(g: *Game, e: Entity, slot: u8, cursor: Vec2) void {
+    const h = g.w.get(e, .hero) orelse return;
+    if (slot > 3 or !ready(h, slot)) return;
+    const b = g.w.get(e, .buffs).?;
+    const m = g.w.get(e, .mover).?;
+    if (h.cast_lock > 0 or m.dash_t > 0) {
+        h.queued = .{ .slot = slot, .at = cursor, .until = g.time + 0.35 };
+        return;
+    }
+    const a = &data.hero(h.kind).abilities[slot];
+    if (b.has(.stun)) return;
+    if (a.kind == .dash and b.has(.root)) return;
+    const pos = g.w.get(e, .pos).?;
+    const st = g.w.get(e, .stats).?.*;
+    h.queued = null;
+    h.mp -= a.mana;
+    h.cd[slot] = a.cooldown(h.rank[slot], st);
+    h.cd_max[slot] = h.cd[slot];
+    h.recall = 0;
+    if (h.hasPassive(.empower)) b.add(.{ .kind = .empower, .value = 30 + 0.4 * st.ap, .time = 6 });
+    if (a.kind != .self_buff) pos.face = cursor.sub(pos.p).norm().angle();
+    g.w.get(e, .attack).?.windup = 0;
+    h.cast = .{ .slot = slot, .t = a.windup, .at = cursor };
+    h.cast_lock = a.windup + a.recover;
+    g.emit(.{ .cast = .{ .src = e, .slot = slot, .p = pos.p, .dir = pos.face, .a = a } });
+    if (a.windup <= 0) resolve(g, e);
+}
+
+pub fn castSystem(g: *Game) void {
+    var q = g.w.query(&.{ .hero, .unit, .buffs });
+    while (q.next()) |r| {
+        const h = r.get(.hero);
+        if (h.cast.slot < 4) {
+            // A stun or death during the windup eats the cast.
+            if (!r.get(.unit).alive or r.get(.buffs).has(.stun)) {
+                h.cast = .{};
+                h.cast_lock = 0;
+                g.emit(.{ .cancel = .{ .src = r.e } });
+                continue;
+            }
+            h.cast.t -= game.dt;
+            if (h.cast.t <= 0) resolve(g, r.e);
+        } else if (h.queued) |k| {
+            if (h.cast_lock > 0) continue;
+            h.queued = null;
+            if (g.time <= k.until) cast(g, r.e, k.slot, k.at);
+        }
+    }
+}
+
+fn resolve(g: *Game, e: Entity) void {
+    const h = g.w.get(e, .hero).?;
+    const slot = h.cast.slot;
+    const cursor = h.cast.at;
+    h.cast = .{};
+    const a = &data.hero(h.kind).abilities[slot];
+    const b = g.w.get(e, .buffs).?;
+    const m = g.w.get(e, .mover).?;
+    const pos = g.w.get(e, .pos).?;
+    const u = g.w.get(e, .unit).?;
+    const st = g.w.get(e, .stats).?.*;
+    const rank = h.rank[slot];
+    const dmg = a.damage(rank, st) + kits.bonusDamage(h, a);
+    const to = cursor.sub(pos.p);
+    const dir = to.norm();
+    const push = a.push;
+    g.emit(.{ .release = .{ .src = e, .slot = slot, .p = pos.p, .dir = pos.face, .a = a } });
+    switch (a.kind) {
+        .special => switch (a.style) {
+            .sunder => kits.sunder(g, e, a, dmg),
+            else => unreachable,
+        },
+        .bolt => {
+            const start = pos.p.add(dir.mul(u.radius));
+            _ = g.w.spawnWith(.{
+                .pos = comp.Position{ .p = start, .prev = start, .face = dir.angle() },
+                .proj = comp.Projectile{
+                    .src = e,
+                    .team = u.team,
+                    .speed = a.speed,
+                    .dmg = dmg,
+                    .dtype = a.dtype,
+                    .flags = .{ .ability = true },
+                    .dir = dir,
+                    .left = a.range,
+                    .width = a.radius,
+                    .pierce = a.pierce,
+                    .explode = a.explode,
+                    .ability = a,
+                    .color = a.color,
+                    .size = 0.4,
+                    .push = push,
+                },
+            });
+        },
+        .cone => {
+            g.emit(.{ .area = .{ .p = pos.p, .dir = dir.angle(), .radius = a.range, .a = a, .src = e } });
+            var q = g.w.query(&.{ .unit, .pos, .health });
+            while (q.next()) |r| {
+                if (!g.targetable(r.e, u.team) or r.get(.unit).kind == .tower or r.get(.unit).kind == .core) continue;
+                const d = r.get(.pos).p.sub(pos.p);
+                if (d.len() > a.range + r.get(.unit).radius) continue;
+                if (d.len() > 0.8 and @abs(math.lerpAngle(0, d.angle() - dir.angle(), 1)) > a.radius) continue;
+                strike(g, e, r.e, a, dmg);
+            }
+        },
+        .nova => {
+            g.emit(.{ .area = .{ .p = pos.p, .dir = pos.face, .radius = a.radius, .a = a, .src = e, .push = push } });
+            circle(g, e, u.team, pos.p, a.radius, a, dmg, push);
+        },
+        .zone => {
+            const p = pos.p.add(dir.mul(@min(to.len(), a.range)));
+            _ = g.w.spawnWith(.{
+                .pos = comp.Position{ .p = p, .prev = p },
+                .zone = comp.Zone{ .src = e, .team = u.team, .ability = a, .dmg = dmg, .delay = a.delay, .total_delay = a.delay, .ticks = a.ticks, .push = push },
+            });
+        },
+        .dash => {
+            var l = @min(to.len(), a.range);
+            // Land on the furthest walkable spot; walls in between may be crossed.
+            while (l > 0.5 and !g.nav.walkable(pos.p.add(dir.mul(l)))) l -= 0.25;
+            movement.dashTo(m, pos.p, pos.p.add(dir.mul(l)), a.speed, slot);
+            if (a.buff_dur > 0 and a.ms_pct > 0) b.add(.{ .kind = .ms, .value = a.ms_pct, .time = a.buff_dur });
+        },
+        .self_buff => {
+            const k: f32 = @floatFromInt(rank - 1);
+            var s = a.buff;
+            s.addScaled(a.buff_per, k);
+            b.add(.{ .kind = .stats, .stats = s, .time = a.buff_dur });
+            if (a.ms_pct > 0) b.add(.{ .kind = .ms, .value = a.ms_pct, .time = a.buff_dur });
+            var sh = a.shield + a.shield_per * k;
+            if (a.style == .mend) sh += kits.mend(h);
+            if (sh > 0) b.add(.{ .kind = .shield, .value = sh + st.hp * 0.04, .time = a.buff_dur });
+        },
+    }
+}
+
+pub fn dashImpact(g: *Game, e: Entity, slot: u8) void {
+    const h = g.w.get(e, .hero) orelse return;
+    const a = &data.hero(h.kind).abilities[slot];
+    h.cast_lock = @max(h.cast_lock, a.recover);
+    if (a.radius <= 0) return;
+    const p = g.w.get(e, .pos).?.p;
+    g.emit(.{ .area = .{ .p = p, .dir = 0, .radius = a.radius, .a = a, .src = e } });
+    circle(g, e, g.w.get(e, .unit).?.team, p, a.radius, a, a.damage(h.rank[slot], g.w.get(e, .stats).?.*), 0);
+}
+
+/// Damage + crowd control to one target.
+pub fn strike(g: *Game, src: Entity, dst: Entity, a: *const Ability, dmg: f32) void {
+    g.hit(.{ .src = src, .dst = dst, .amount = dmg, .dtype = a.dtype, .flags = .{ .ability = true } });
+    const b = g.w.get(dst, .buffs) orelse return;
+    switch (a.cc) {
+        .none => {},
+        .slow => b.add(.{ .kind = .slow, .value = a.cc_amt, .time = a.cc_dur }),
+        .root => b.add(.{ .kind = .root, .time = a.cc_dur }),
+        .stun => b.add(.{ .kind = .stun, .time = a.cc_dur }),
+    }
+}
+
+/// Abilities never damage structures.
+pub fn circle(g: *Game, src: Entity, team: u8, p: Vec2, radius: f32, a: *const Ability, dmg: f32, push: f32) void {
+    var q = g.w.query(&.{ .unit, .pos, .health });
+    while (q.next()) |r| {
+        const u = r.get(.unit);
+        if (u.kind == .tower or u.kind == .core or !g.targetable(r.e, team)) continue;
+        if (r.get(.pos).p.dist(p) > radius + u.radius) continue;
+        strike(g, src, r.e, a, dmg);
+        kits.displace(g, r.e, p, push);
+    }
+}
+
+pub fn zoneSystem(g: *Game) void {
+    var q = g.w.query(&.{ .zone, .pos });
+    while (q.next()) |r| {
+        const z = r.get(.zone);
+        z.delay -= game.dt;
+        if (z.delay > 0) continue;
+        const p = r.get(.pos).p;
+        g.emit(.{ .area = .{ .p = p, .dir = 0, .radius = z.ability.radius, .a = z.ability, .src = z.src, .push = z.push, .left = z.ticks - 1 } });
+        circle(g, z.src, z.team, p, z.ability.radius, z.ability, z.dmg, z.push);
+        z.ticks -= 1;
+        if (z.ticks == 0) g.w.kill(r.e) else z.delay = z.ability.interval;
+    }
+}

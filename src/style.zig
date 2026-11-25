@@ -1,0 +1,148 @@
+//! The only place colours, materials and light live. Rules: docs/art.md. Mirrored into shaders by src/style_glsl.zig.
+const std = @import("std");
+
+pub const RGB = [3]f32; // sRGB 0..1
+pub fn hex(comptime v: u24) RGB {
+    return .{ @as(f32, v >> 16) / 255, @as(f32, v >> 8 & 255) / 255, @as(f32, v & 255) / 255 };
+}
+pub fn k(c: RGB, f: f32) RGB {
+    return .{ c[0] * f, c[1] * f, c[2] * f };
+}
+pub fn mix(a: RGB, b: RGB, t: f32) RGB {
+    return .{ a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t };
+}
+
+// ---------------------------------------------------------------- palette
+pub const ink = hex(0x0D121C);
+pub const night = hex(0x1A2433);
+pub const lacquer = hex(0x22222F);
+pub const slate = hex(0x4A5462);
+pub const mist = hex(0x93A6B6);
+pub const moon = hex(0xDDE8F2);
+pub const porcelain = hex(0xC0B8AC);
+pub const gold = hex(0xE0AC55);
+pub const ember = hex(0xFFC27A); // lantern light only
+// Hero base tier: matte, close in value, low chroma. Three quarters of any character.
+pub const clay = hex(0x6C5D4E);
+pub const soot = hex(0x302C2A);
+pub const linen = hex(0x3F3F44);
+pub const hemp = hex(0x6A5C48);
+pub const bamboo = hex(0x5A4D3A);
+pub const wood = hex(0x3A302A);
+pub const celadon = hex(0x8F9A8E);
+pub const rust = hex(0x5B3D2F);
+
+pub const team = [2]RGB{ hex(0x2F7BF0), hex(0xE0402F) };
+/// Each hero owns exactly one hue; every one of its effects is built from it plus `moon` and `gold`.
+pub const hue = [_]RGB{hex(0xFF9A2E)};
+
+// Ground. Kept dark, cool and unsaturated so characters read.
+pub const moss_lo = hex(0x16242A);
+pub const moss_hi = hex(0x293D42);
+pub const path_lo = hex(0x333A46);
+pub const path_hi = hex(0x464E5B);
+pub const tile_lo = hex(0x28303D);
+pub const tile_hi = hex(0x374252);
+pub const water_lo = hex(0x0E1A22);
+pub const water_hi = hex(0x1A3038);
+pub const leaf_lo = hex(0x1C373E);
+pub const leaf_hi = hex(0x335653);
+
+// ---------------------------------------------------------------- materials
+/// Shader-side surface behaviour. Order is mirrored into GLSL as FAM_*.
+pub const Family = enum(u8) { porcelain, lacquer, gold, silk, stone, glow, leaf, clay, linen, wood };
+/// Contrast budget, loudest last. Targets per hero in docs/art.md, measured by `look -- metrics:K`.
+pub const Tier = enum(u8) { base, second, accent, spark, team };
+
+pub const Material = struct { col: RGB, fam: Family, metal: f32 = 0, rough: f32 = 0.6, glow: f32 = 0, team: bool = false, tier: Tier = .base };
+
+pub const Mat = enum(u8) {
+    porcelain, // bodies, masks
+    glaze, // porcelain dipped in team colour
+    lacquer, // armour, hair, structure
+    lacquer_soft, // straps, gloves, under-layers
+    gold, // rims, seams, joinery; never large areas
+    silk_team,
+    silk_ink,
+    silk_pale,
+    stone,
+    leaf,
+    leaf_hi,
+    team_glow,
+    lamp, // warm lantern paper
+    // hero base tier
+    clay, // coarse unglazed stoneware
+    soot, // fired black
+    linen,
+    hemp, // rope
+    bamboo,
+    wood,
+    grit, // millstone
+    // hero accents
+    celadon,
+    rust, // iron-brown brushwork on porcelain
+    dye, // team-dyed linen
+    tint, // effect debris, coloured per instance
+    // one silk + one glaze + one moonstone per hero
+    silk_amber,
+    glaze_amber,
+    ms_amber,
+};
+pub const materials = blk: {
+    var t: std.EnumArray(Mat, Material) = .initUndefined();
+    t.set(.porcelain, .{ .col = porcelain, .fam = .porcelain, .rough = 0.22, .tier = .accent });
+    t.set(.glaze, .{ .col = porcelain, .fam = .porcelain, .rough = 0.18, .team = true, .tier = .team });
+    t.set(.lacquer, .{ .col = lacquer, .fam = .lacquer, .rough = 0.28, .tier = .second });
+    t.set(.lacquer_soft, .{ .col = hex(0x34303A), .fam = .lacquer, .rough = 0.6, .tier = .second });
+    t.set(.gold, .{ .col = gold, .fam = .gold, .metal = 1, .rough = 0.3, .tier = .spark });
+    t.set(.silk_team, .{ .col = porcelain, .fam = .silk, .rough = 0.8, .team = true, .tier = .team });
+    t.set(.silk_ink, .{ .col = hex(0x2A2C3C), .fam = .silk, .rough = 0.85 });
+    t.set(.silk_pale, .{ .col = hex(0xCFCFD4), .fam = .silk, .rough = 0.75 });
+    t.set(.stone, .{ .col = slate, .fam = .stone, .rough = 0.85, .tier = .second });
+    t.set(.leaf, .{ .col = leaf_lo, .fam = .leaf, .rough = 0.9 });
+    t.set(.leaf_hi, .{ .col = leaf_hi, .fam = .leaf, .rough = 0.9 });
+    t.set(.team_glow, .{ .col = porcelain, .fam = .glow, .rough = 0.15, .glow = 0.9, .team = true, .tier = .team });
+    t.set(.lamp, .{ .col = ember, .fam = .glow, .rough = 0.6, .glow = 0.7, .tier = .spark });
+    t.set(.clay, .{ .col = clay, .fam = .clay, .rough = 0.88 });
+    t.set(.soot, .{ .col = soot, .fam = .clay, .rough = 0.8 });
+    t.set(.linen, .{ .col = linen, .fam = .linen, .rough = 0.95 });
+    t.set(.hemp, .{ .col = hemp, .fam = .linen, .rough = 0.92, .tier = .second });
+    t.set(.bamboo, .{ .col = bamboo, .fam = .wood, .rough = 0.8, .tier = .second });
+    t.set(.wood, .{ .col = wood, .fam = .wood, .rough = 0.7, .tier = .second });
+    t.set(.grit, .{ .col = hex(0x4A4642), .fam = .stone, .rough = 0.92 });
+    t.set(.celadon, .{ .col = celadon, .fam = .porcelain, .rough = 0.24, .tier = .accent });
+    t.set(.rust, .{ .col = rust, .fam = .porcelain, .rough = 0.3, .tier = .accent });
+    t.set(.dye, .{ .col = porcelain, .fam = .linen, .rough = 0.9, .team = true, .tier = .team });
+    t.set(.tint, .{ .col = porcelain, .fam = .clay, .rough = 0.7, .team = true });
+    const per_hero = [_][3]Mat{.{ .silk_amber, .glaze_amber, .ms_amber }};
+    for (per_hero, hue) |m, h| {
+        t.set(m[0], .{ .col = mix(k(h, 0.62), night, 0.35), .fam = .silk, .rough = 0.78 });
+        t.set(m[1], .{ .col = mix(k(h, 0.66), lacquer, 0.18), .fam = .porcelain, .rough = 0.2, .tier = .accent });
+        t.set(m[2], .{ .col = h, .fam = .glow, .rough = 0.12, .glow = 0.75, .tier = .spark });
+    }
+    break :blk t;
+};
+
+// ---------------------------------------------------------------- light (linear)
+pub const sun_dir = [3]f32{ -0.50, 1.0, 0.42 };
+pub const sun_col = [3]f32{ 1.42, 1.46, 1.56 };
+pub const sky_col = [3]f32{ 0.24, 0.31, 0.46 };
+pub const bounce_col = [3]f32{ 0.13, 0.11, 0.14 };
+pub const rim_col = [3]f32{ 0.50, 0.66, 0.95 };
+
+// ---------------------------------------------------------------- ui
+pub const ui = struct {
+    pub const panel = lacquer;
+    pub const panel_a: f32 = 0.86;
+    pub const line = gold;
+    pub const text = porcelain;
+    pub const dim = mist;
+    pub const good = hex(0x6FD68A);
+    pub const bad = hex(0xF0645A);
+    pub const hp = hex(0x57C785);
+    pub const mp = hex(0x4F8FE8);
+    pub const xp = hex(0xB48CFF);
+    pub const physical = hex(0xF2A65A);
+    pub const magic = hex(0x9AA8FF);
+    pub const true_dmg = porcelain;
+};

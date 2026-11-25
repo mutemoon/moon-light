@@ -1,0 +1,42 @@
+layout(set = 0, binding = 0) uniform Frame {
+    mat4 view_proj;
+    mat4 light_proj;
+    vec4 eye;
+    vec4 sun;      // xyz direction to light, w time
+    vec4 screen;   // framebuffer size, light count, hurt vignette
+    vec4 light_pos[16]; // xyz, radius
+    vec4 light_col[16];
+} frame;
+layout(set = 0, binding = 1) uniform sampler2D ground_tex;
+layout(set = 0, binding = 2) uniform sampler2DShadow shadow_tex;
+layout(set = 0, binding = 3) uniform sampler2D font_tex;
+
+float shadow(vec3 p) {
+    vec4 s = frame.light_proj * vec4(p, 1.0);
+    vec2 uv = s.xy * 0.5 + 0.5;
+    if (any(lessThan(uv, vec2(0))) || any(greaterThan(uv, vec2(1)))) return 1.0;
+    vec2 px = 1.0 / vec2(textureSize(shadow_tex, 0));
+    float sum = 0.0;
+    for (int y = -1; y <= 1; y++)
+        for (int x = -1; x <= 1; x++)
+            sum += texture(shadow_tex, vec3(uv + vec2(x, y) * px, s.z - 0.0012));
+    return sum / 9.0;
+}
+
+// Short-range point lights attached to effects.
+vec3 point_lights(vec3 p, vec3 n) {
+    vec3 sum = vec3(0);
+    for (int i = 0; i < int(frame.screen.z); i++) {
+        vec3 d = frame.light_pos[i].xyz - p;
+        float r = frame.light_pos[i].w;
+        float k = max(1.0 - dot(d, d) / (r * r), 0.0);
+        sum += frame.light_col[i].rgb * k * k * (0.35 + 0.65 * max(dot(n, normalize(d)), 0.0));
+    }
+    return sum;
+}
+
+vec3 tonemap(vec3 c) {
+    return (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14);
+}
+
+vec3 srgb(vec3 c) { return pow(c, vec3(2.2)); }
