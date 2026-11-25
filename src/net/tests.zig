@@ -41,7 +41,7 @@ test "codec: the wire layout only changes on purpose" {
     var a: [64]u8 = undefined;
     const b = try codec.pack(&a, game.Command{ .cast = .{ .slot = 2, .at = .{ .x = 100, .y = 200 } } });
     try std.testing.expectEqualSlices(u8, &golden_cast, b);
-    try std.testing.expectEqual(golden_fingerprint, replay.fingerprint);
+    try std.testing.expectEqual(golden_fingerprint, replay.fingerprint ^ game.map.terrain.fingerprint);
 }
 const golden_cast = [_]u8{ 0x24, 0x00, 0x32, 0x00, 0xC8, 0x00 };
 const golden_fingerprint: u64 = 15483981191991270613;

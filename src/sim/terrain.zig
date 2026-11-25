@@ -7,6 +7,13 @@ pub const size: f32 = 140;
 pub const n = 70;
 pub const cell_m: f32 = size / @as(f32, n);
 const text = @embedFile("moon.map");
+/// FNV64 of the map: peers and replays on another map must not match.
+pub const fingerprint: u64 = blk: {
+    @setEvalBranchQuota(200000);
+    var h: u64 = 0xcbf29ce484222325;
+    for (text) |c| h = (h ^ c) *% 0x100000001b3;
+    break :blk h;
+};
 
 pub const Layer = enum { terrain, height, props };
 pub const water_level: f32 = -0.32;

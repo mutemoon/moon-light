@@ -18,7 +18,7 @@ pub const Record = union(enum) {
     end: struct { tick: u32, hash: u64 },
 };
 /// Excludes Header.proto itself, which would be circular.
-pub const fingerprint: u64 = codec.fingerprint(struct { roster: game.Roster, record: Record });
+pub const fingerprint: u64 = codec.fingerprint(struct { roster: game.Roster, record: Record }) ^ game.map.terrain.fingerprint;
 
 pub const Recorder = struct {
     gpa: std.mem.Allocator,

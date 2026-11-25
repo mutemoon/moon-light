@@ -18,6 +18,7 @@
 12. **联机平台** ｜ net-arch.md ｜ 按第 10 节分段；第 1 段完成，2、3 主体已通；剩：内存瘦身、load 压测、移动预测、局域网发现、联机选人、录制进 gamed、闪现等小特效复制
 
 ## 小修
+- 新地形：高地坡口仍 8 米宽，与加宽后的兵线收口偏急；红区墙偏平直，缺塌角
 - 每局内存 9.9MB（World 3.7 + Nav 6.2），p99 tick 437µs 来自寻路；net-arch 第 4 节
 - sim 循环依赖未拆净：`Game` 结构与 `tick` 仍在 game.zig，combat/ai/movement/abilities/kits/shop 仍 import game.zig（约 190 处 `g.method()` 调用）。彻底拆开需把 Game 状态移到 state.zig，系统改为自由函数
 - tick 约 24 µs：nav 格子 50 单位（280×280），`snap` 与 A* 仍偏贵
