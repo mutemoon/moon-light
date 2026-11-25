@@ -33,6 +33,8 @@ pub const Part = struct {
     fixed_blend: f32 = 0,
     mirror: bool = false,
     loose: bool = false,
+    /// Leaf blades laid over the sculpted body.
+    leaves: []const @import("foliage.zig").Spray = &.{},
 };
 
 pub const style = @import("../style.zig");

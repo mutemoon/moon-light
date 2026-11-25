@@ -54,6 +54,7 @@ void main() {
     vec3 w = abs(gn) / dot(abs(gn), vec3(1));
     float texel = length(fwidth(v_bind));
     float fade = v_fam == FAM_rock ? smoothstep(0.10, 0.02, texel) : smoothstep(0.012, 0.003, texel);
+    if (v_fam == FAM_leaf) fade = 0.0; // blades carry their own facets
     vec3 n = gn;
     float var = -1.0; // rock reuses its relief as tone
     if (fade > 0.01) {

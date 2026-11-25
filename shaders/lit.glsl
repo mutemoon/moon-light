@@ -54,6 +54,6 @@ vec3 lit(Surface s) {
     c += (diff + f0 * 0.6) * point_lights(s.pos, s.n) * occ;
     if (s.fam == FAM_silk || s.fam == FAM_linen) c += s.base * pow(1.0 - nv, 2.0) * (s.fam == FAM_linen ? 0.3 : 0.5) * occ;
     float rim = pow(1.0 - nv, 3.0) * smoothstep(-0.2, 0.8, s.n.y + 0.2);
-    c += ST_rim_col * rim * 0.30 * s.ao;
+    c += ST_rim_col * rim * (s.fam == FAM_leaf ? 0.06 : 0.30) * s.ao;
     return c;
 }
