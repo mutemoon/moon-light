@@ -231,6 +231,7 @@ fn build(gpa: std.mem.Allocator, j: *Job) !void {
     const out = &j.out;
     try polygonise(gpa, out, parts, j.part, cellScale(j.asset, j.lod));
     if (out.verts.items.len == 0) std.debug.print("sculpt: {t} part '{s}' is empty\n", .{ @as(assets.Asset, @enumFromInt(j.asset)), part.name });
+    try @import("foliage.zig").append(gpa, &out.verts, &out.idx, part.leaves);
     if (!part.mirror) return;
     const ve = out.verts.items.len;
     const ie = out.idx.items.len;
