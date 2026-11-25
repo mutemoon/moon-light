@@ -39,21 +39,30 @@ pub const hue = [_]RGB{hex(0xFF9A2E)};
 // Walls and the grass that hides you.
 pub const cliff = hex(0x444A50);
 pub const kiln = hex(0x473F39);
-pub const turf = hex(0x3A4C4C);
+pub const turf = hex(0x3A4E45);
 pub const reed = hex(0x66756F);
 
-// Ground. Kept dark, cool and unsaturated so characters read.
-pub const moss_lo = hex(0x1B292D);
-pub const moss_hi = hex(0x35484A);
-pub const path_lo = hex(0x3D434D);
-pub const path_hi = hex(0x525963);
-pub const dirt_lo = hex(0x2E3234);
-pub const dirt_hi = hex(0x454847);
+// Undergrowth. Same hue family as the crowns, drier toward the tips.
+pub const bough = hex(0x3B342C);
+pub const sward = hex(0x33503F);
+pub const blade = hex(0x4F6750);
+pub const petal = hex(0xA9B7B4); // the only pale thing on the forest floor
+pub const fungus = hex(0x7A5A40);
+
+// Ground. Kept dark and unsaturated so characters read: forest floor by moonlight, greener than blue.
+pub const moss_lo = hex(0x1C2A26);
+pub const moss_hi = hex(0x37493F);
+pub const fern_lo = hex(0x303C2C); // drier moss, in drifts
+pub const litter = hex(0x6B5136); // fallen leaves
+pub const path_lo = hex(0x40444A);
+pub const path_hi = hex(0x565B5F);
+pub const dirt_lo = hex(0x2F302D);
+pub const dirt_hi = hex(0x48463E);
 pub const ash_lo = hex(0x2B2726);
 pub const ash_hi = hex(0x403935);
-pub const bank = hex(0x2A2E30);
-pub const tile_lo = hex(0x28303D);
-pub const tile_hi = hex(0x374252);
+pub const bank = hex(0x2C2E2B);
+pub const tile_lo = hex(0x2B3139);
+pub const tile_hi = hex(0x3C444C);
 pub const water_lo = hex(0x101E25);
 pub const water_hi = hex(0x22383E);
 pub const leaf_lo = hex(0x1B3036);
@@ -97,6 +106,11 @@ pub const Mat = enum(u8) {
     cliff, // wild walls
     kiln, // masonry walls
     reed, // moon-bleached grass
+    bough, // living bark
+    sward,
+    blade,
+    petal,
+    fungus,
     // one silk + one glaze + one moonstone per hero
     silk_amber,
     glaze_amber,
@@ -131,6 +145,11 @@ pub const materials = blk: {
     t.set(.cliff, .{ .col = cliff, .fam = .rock, .rough = 0.92 });
     t.set(.kiln, .{ .col = kiln, .fam = .rock, .rough = 0.9 });
     t.set(.reed, .{ .col = reed, .fam = .leaf, .rough = 0.9 });
+    t.set(.bough, .{ .col = bough, .fam = .wood, .rough = 0.85 });
+    t.set(.sward, .{ .col = sward, .fam = .leaf, .rough = 0.92 });
+    t.set(.blade, .{ .col = blade, .fam = .leaf, .rough = 0.9 });
+    t.set(.petal, .{ .col = petal, .fam = .leaf, .rough = 0.8, .glow = 0.06, .tier = .spark });
+    t.set(.fungus, .{ .col = fungus, .fam = .clay, .rough = 0.8, .tier = .second });
     const per_hero = [_][3]Mat{.{ .silk_amber, .glaze_amber, .ms_amber }};
     for (per_hero, hue) |m, h| {
         t.set(m[0], .{ .col = mix(k(h, 0.62), night, 0.35), .fam = .silk, .rough = 0.78 });

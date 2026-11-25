@@ -17,6 +17,8 @@ extern "gdi32" fn GetGlyphOutlineW(Handle, u32, u32, *GlyphBox, u32, ?[*]u8, *co
 const W = std.unicode.utf8ToUtf16LeStringLiteral;
 const families = [_][*:0]const u16{ W("Microsoft YaHei UI"), W("SimSun"), W("Segoe UI Symbol"), W("Segoe UI") };
 const none = std.math.maxInt(u32);
+/// Glyphs are drawn this much larger and averaged down: at 11 px GDI alone drops thin strokes.
+const scale = 4;
 const gray: u32 = 6 | 0x100; // 65 levels, unhinted
 
 pub const Faces = struct {
@@ -40,7 +42,7 @@ pub const Faces = struct {
     fn select(f: *Faces, cp: u16, px: u16) void {
         const set = f.fonts.get(px) orelse make: {
             var s: [families.len]Handle = undefined;
-            for (families, &s) |name, *h| h.* = CreateFontW(-@as(i32, px), 0, 0, 0, 500, 0, 0, 0, 1, 0, 0, 4, 0, name);
+            for (families, &s) |name, *h| h.* = CreateFontW(-@as(i32, px) * scale, 0, 0, 0, 500, 0, 0, 0, 1, 0, 0, 4, 0, name);
             f.fonts.put(px, s) catch {};
             break :make s;
         };
@@ -58,9 +60,13 @@ pub const Faces = struct {
         var b: GlyphBox = .{};
         const n = GetGlyphOutlineW(f.dc, cp, gray, &b, 0, null, &.{});
         if (n == none) return .{ .advance = 0 };
-        const adv: f32 = @floatFromInt(b.adv_x);
+        const adv = @as(f32, @floatFromInt(b.adv_x)) / scale;
         if (n == 0) return .{ .advance = adv }; // blank
-        return .{ .advance = adv, .left = @floatFromInt(b.x - 1), .top = @floatFromInt(b.y + 1), .w = b.w + 2, .h = b.h + 2 };
+        const x0 = @divFloor(b.x, scale) - 1;
+        const y1 = -@divFloor(-b.y, scale) + 1; // up is positive
+        const x1 = -@divFloor(-(b.x + @as(i32, @intCast(b.w))), scale) + 1;
+        const y0 = @divFloor(b.y - @as(i32, @intCast(b.h)), scale) - 1;
+        return .{ .advance = adv, .left = @floatFromInt(x0), .top = @floatFromInt(y1), .w = @intCast(x1 - x0), .h = @intCast(y1 - y0) };
     }
 
     /// Coverage, one byte a pixel, top row first.
@@ -72,10 +78,16 @@ pub const Faces = struct {
         const buf = f.gpa.alloc(u8, n) catch return false;
         defer f.gpa.free(buf);
         if (GetGlyphOutlineW(f.dc, cp, gray, &b, n, buf.ptr, &.{}) == none) return false;
+        const sum = f.gpa.alloc(u32, out.len) catch return false;
+        defer f.gpa.free(sum);
+        @memset(sum, 0);
         const pitch = std.mem.alignForward(usize, b.w, 4);
+        const ox: usize = @intCast(b.x - @as(i32, @intFromFloat(m.left)) * scale);
+        const oy: usize = @intCast(@as(i32, @intFromFloat(m.top)) * scale - b.y);
         for (0..b.h) |y| for (0..b.w) |x| {
-            out[(y + 1) * m.w + x + 1] = @intCast(@as(u32, buf[y * pitch + x]) * 255 / 64);
+            sum[(y + oy) / scale * m.w + (x + ox) / scale] += buf[y * pitch + x];
         };
+        for (sum, out) |v, *o| o.* = @intCast(@min(255, v * 255 / (64 * scale * scale)));
         return true;
     }
 };

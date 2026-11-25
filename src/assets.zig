@@ -6,6 +6,7 @@ pub const Asset = enum(u8) {
     pine_a, pine_b, rock_a, rock_b, lantern, pedestal,
     shard, rubble, // effects debris
     bush, reed, saggar, jar, mouth, flue,
+    oak, sapling, snag, log, stump, grass, fern, bloom, vine, lily, rush, pebbles, roots, // sculpt/flora.zig
     _, // wall chunks follow: `chunk`
 };
 
@@ -17,6 +18,13 @@ pub fn seamFreq(a: Asset) f32 {
         .core => 1.1,
         .barracks => 1.3,
         else => 3.0,
+    };
+}
+/// Ankle-high growth: culled tightly, casts no shadow.
+pub fn small(a: Asset) bool {
+    return switch (a) {
+        .grass, .fern, .bloom, .rush, .reed, .lily, .pebbles => true,
+        else => false,
     };
 }
 /// Assets in assets.bin; the rest live in terrain.bin.
