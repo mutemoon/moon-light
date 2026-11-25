@@ -85,14 +85,17 @@ pub const Updater = struct {
     }
 
     pub fn once(u: *Updater) void {
-        u.attempt() catch |e| switch (e) {
-            error.Offline => {
-                // Once an update has begun there is no going back to an old game.
-                if (u.state.load(.acquire) == .fetching) u.fail(.network) else u.state.store(.unreachable_, .release);
-            },
-            error.Forged, error.Damaged => u.fail(.damaged),
-            error.Stopped => {},
-            else => u.fail(if (u.state.load(.acquire) == .fetching or u.state.load(.acquire) == .installing) .read_only else .damaged),
+        u.attempt() catch |e| {
+            std.debug.print("update stopped: {s}\n", .{@errorName(e)});
+            switch (e) {
+                error.Offline => {
+                    // Once an update has begun there is no going back to an old game.
+                    if (u.state.load(.acquire) == .fetching) u.fail(.network) else u.state.store(.unreachable_, .release);
+                },
+                error.Forged, error.Damaged => u.fail(.damaged),
+                error.Stopped => {},
+                else => u.fail(if (u.state.load(.acquire) == .fetching or u.state.load(.acquire) == .installing) .read_only else .damaged),
+            }
         };
     }
     fn fail(u: *Updater, p: Problem) void {
@@ -142,6 +145,7 @@ pub const Updater = struct {
             try u.fetch(&http, arena, root, at, f);
         }
         u.state.store(.installing, .release);
+        std.debug.print("update: installing {d} files\n", .{wanted.items.len});
         try u.install(arena, root, wanted.items);
         u.state.store(.ready, .release);
     }
@@ -212,6 +216,26 @@ pub const Updater = struct {
         if (size != f.size or !std.mem.eql(u8, &std.fmt.bytesToHex(h.finalResult(), .lower), f.sha256)) return error.Damaged;
     }
 
+    /// Windows lets a running program be renamed, but not through the access std asks for.
+    fn move(u: *Updater, arena: std.mem.Allocator, root: Dir, from: []const u8, to: []const u8) !void {
+        if (builtin.os.tag != .windows) return root.rename(from, root, to, u.io);
+        const a = try std.unicode.wtf8ToWtf16LeAllocZ(arena, try std.fs.path.join(arena, &.{ u.o.root, from }));
+        const b = try std.unicode.wtf8ToWtf16LeAllocZ(arena, try std.fs.path.join(arena, &.{ u.o.root, to }));
+        for ([_][:0]u16{ a, b }) |p| for (p) |*c| if (c.* == '/') {
+            c.* = '\\';
+        };
+        if (MoveFileExW(a, b, 1) != 0) return; // replace what is there
+        return switch (GetLastError()) {
+            2, 3 => error.FileNotFound,
+            else => |code| {
+                std.debug.print("update: cannot move {s}: {d}\n", .{ from, code });
+                return error.CannotReplace;
+            },
+        };
+    }
+    extern "kernel32" fn MoveFileExW([*:0]const u16, [*:0]const u16, u32) callconv(.winapi) i32;
+    extern "kernel32" fn GetLastError() callconv(.winapi) u32;
+
     /// Swap every file by renaming, which also works on a running program; undo everything if one cannot be swapped.
     fn install(u: *Updater, arena: std.mem.Allocator, root: Dir, files: []const File) !void {
         var n: usize = 0;
@@ -221,7 +245,7 @@ pub const Updater = struct {
             const aside = try std.fmt.allocPrint(arena, "{s}" ++ old, .{f.path});
             const from = try std.fmt.allocPrint(arena, stage ++ "/{s}", .{f.sha256});
             root.deleteFile(u.io, aside) catch {};
-            root.rename(f.path, root, aside, u.io) catch |e| switch (e) {
+            u.move(arena, root, f.path, aside) catch |e| switch (e) {
                 error.FileNotFound => {},
                 else => return e,
             };
@@ -235,7 +259,7 @@ pub const Updater = struct {
     fn restore(u: *Updater, arena: std.mem.Allocator, root: Dir, f: File) void {
         const aside = std.fmt.allocPrint(arena, "{s}" ++ old, .{f.path}) catch return;
         root.deleteFile(u.io, f.path) catch {};
-        root.rename(aside, root, f.path, u.io) catch {};
+        u.move(arena, root, aside, f.path) catch {};
     }
 };
 
