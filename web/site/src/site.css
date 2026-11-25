@@ -198,6 +198,11 @@ input::placeholder {
   border: 0;
   cursor: pointer;
 }
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+}
 .foot {
   display: flex;
   justify-content: space-between;

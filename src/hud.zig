@@ -13,6 +13,7 @@ const Game = game.Game;
 const Entity = game.Entity;
 
 const style = @import("style.zig");
+const update_mod = @import("update.zig");
 const icons = @import("icons.zig");
 const white = ui.rgba(style.ui.text, 1);
 const dim = ui.rgba(style.ui.dim, 1);
@@ -582,6 +583,40 @@ pub fn joinButton(u: *Ui, notice: []const u8) bool {
     u.label(r.x + r.w / 2, r.y + 18, 14, .center, leaf_c, "粘贴邀请联机  J");
     if (notice.len > 0) u.label(u.w - 28, 208, 13, .right, ui.rgba(style.ui.bad, 1), notice);
     return u.button(r);
+}
+
+/// Covers the game while an update is fetched; there is no way around it.
+pub fn updateGate(u: *Ui, up: *update_mod.Updater) void {
+    const state = up.state.load(.acquire);
+    switch (state) {
+        .off, .checking, .current, .unreachable_ => return,
+        else => {},
+    }
+    u.captured = true;
+    u.rect(.{ .x = 0, .y = 0, .w = u.w, .h = u.h }, ui.rgba(style.ink, 0.86));
+    const r: Rect = .{ .x = u.w / 2 - 240, .y = u.h / 2 - 90, .w = 480, .h = 180 };
+    u.panel(r);
+    const x = u.w / 2;
+    switch (state) {
+        .failed => {
+            u.label(x, r.y + 60, 20, .center, white, "更新没有成功");
+            u.label(x, r.y + 104, 14, .center, dim, switch (up.problem.load(.acquire)) {
+                .read_only => "没有写权限。把游戏移到别的文件夹再打开",
+                .translocated => "先把月境拖进“应用程序”文件夹再打开",
+                .network => "网络断了。关掉游戏重新打开，会接着下载",
+                else => "更新包不完整或来源不对。稍后重新打开，或找朋友要新包",
+            });
+        },
+        .ready => u.label(x, r.y + 90, 20, .center, white, "更新完成，正在重启"),
+        else => {
+            u.label(x, r.y + 52, 20, .center, white, "有新版本，正在更新");
+            const total = @max(1, up.total.load(.acquire));
+            const done = @min(total, up.done.load(.acquire));
+            const k = @as(f32, @floatFromInt(done)) / @as(f32, @floatFromInt(total));
+            u.bar(.{ .x = r.x + 40, .y = r.y + 92, .w = 400, .h = 14 }, k, ui.rgba(style.ui.moss_hi, 1));
+            u.print(x, r.y + 134, 14, .center, dim, "{d:.1} / {d:.1} MB", .{ @as(f32, @floatFromInt(done)) / 1e6, @as(f32, @floatFromInt(total)) / 1e6 });
+        },
+    }
 }
 
 /// Accounts, friends, rooms and the ranked queue.

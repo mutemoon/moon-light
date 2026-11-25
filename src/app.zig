@@ -16,6 +16,7 @@ const net_play = @import("net_play.zig");
 const lan_play = @import("lan_play.zig");
 const lobby_mod = @import("lobby.zig");
 const online_mod = @import("online.zig");
+const update_mod = @import("update.zig");
 const Sound = @import("audio/sound.zig").Sound;
 const Vec2 = math.Vec2;
 const Game = game.Game;
@@ -150,6 +151,7 @@ pub const App = struct {
     lobby: lobby_mod.Screen = .{},
     lobby_open: bool = false,
     typing: bool = false,
+    updater: ?*update_mod.Updater = null,
     /// The arranged match we are in, so that its end brings us back.
     in_match: online_mod.Id = .{},
 
@@ -189,6 +191,7 @@ pub const App = struct {
     pub fn deinit(a: *App) void {
         a.snd.deinit(a.gpa);
         if (a.online) |o| o.finish();
+        if (a.updater) |u| u.finish();
         if (a.hosted) |h| h.finish();
         if (a.scan) |*s| s.deinit();
         if (a.net) |n| n.deinit();
@@ -231,6 +234,7 @@ pub const App = struct {
         a.joinAt(inv);
     }
     fn joinAt(a: *App, invite: net_play.Invite) void {
+        if (!a.mayGoOnline()) return;
         a.net = net_play.NetPlay.init(a.gpa, a.io, invite, a.ident) catch {
             a.notice = "无法打开网络";
             return;
@@ -260,6 +264,13 @@ pub const App = struct {
             return;
         };
         a.joinAt(.{ .addr = .{ .ip4 = .loopback(@import("net/lan.zig").port) }, .entry = .{ .code = &a.hosted.?.code } });
+    }
+    /// Whether the version allows online play; an unanswered check only leaves offline modes.
+    fn mayGoOnline(a: *App) bool {
+        const u = a.updater orelse return true;
+        if (u.state.load(.acquire) == .current) return true;
+        a.notice = "正在确认版本，连上更新服务器后才能联机";
+        return false;
     }
     fn textInput(a: *App, on: bool) void {
         if (@import("builtin").os.tag != .windows or on == a.typing) return;
@@ -367,6 +378,16 @@ pub const App = struct {
         ui.clicked = input.click;
         ui.rclicked = input.rclick;
         // `captured` still holds last frame's answer here: panels are laid out after input.
+        // A pending update takes every click: the old build may not be played.
+        const gated = if (a.updater) |u| switch (u.state.load(.acquire)) {
+            .fetching, .installing, .ready, .failed => true,
+            else => false,
+        } else false;
+        if (gated) {
+            ui.clicked = false;
+            ui.rclicked = false;
+            input.endFrame();
+        }
         const over_ui = ui.captured or hud_mod.Hud.mapPick(ui) != null;
 
         try a.followLobby();
@@ -522,6 +543,11 @@ pub const App = struct {
                 try a.startTraining(@enumFromInt(a.hovered orelse 0));
                 g = a.g;
             }
+        }
+        if (a.net) |n| if (n.client.state == .wrong_version) if (a.updater) |u| u.recheck();
+        if (a.updater) |u| {
+            u.hold.store(a.net != null and a.net.?.client.state != .wrong_version, .release);
+            if (!a.hide_ui) hud_mod.updateGate(ui, u);
         }
         a.snd.interface(ui.pressed, if (ui.hot) |h| .{ h.x, h.y } else null, hud.shop_open);
         if (a.net) |n| if (!a.hide_ui) {

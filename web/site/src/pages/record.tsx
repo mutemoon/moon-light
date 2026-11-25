@@ -39,7 +39,7 @@ function Matches({ account, matches }: Mine) {
   const leave = () =>
     run(async () => {
       await api("logout", {});
-      location.assign("/");
+      location.assign(import.meta.env.BASE_URL);
     });
   return (
     <section className="panel">

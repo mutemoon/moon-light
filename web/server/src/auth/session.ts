@@ -11,6 +11,8 @@ const COOKIE = "moon_session";
 const LIFETIME_MS = 30 * 24 * 3600 * 1000;
 const BEARER = "Bearer ";
 
+const cookiePath = (env: Env) => new URL(env.SITE_URL).pathname;
+
 const tokenOf = (c: AppContext): string | undefined => {
   const header = c.req.header("authorization");
   return header?.startsWith(BEARER) ? header.slice(BEARER.length) : getCookie(c, COOKIE);
@@ -37,12 +39,12 @@ export async function openSession(c: AppContext, env: Env, account: Account, pla
   await drizzle(env.DB).insert(sessions).values({ token_hash: await sha256(token), created_at: now, account_id: account.id, platform, expires_at });
   if (platform === "client") return { token, expires_at, account };
   const secure = env.SITE_URL.startsWith("https://");
-  setCookie(c, COOKIE, token, { httpOnly: true, sameSite: "Lax", secure, path: "/", maxAge: LIFETIME_MS / 1000 });
+  setCookie(c, COOKIE, token, { httpOnly: true, sameSite: "Lax", secure, path: cookiePath(env), maxAge: LIFETIME_MS / 1000 });
   return { token: null, expires_at, account };
 }
 
 export async function closeSession(c: AppContext): Promise<void> {
   const token = tokenOf(c);
   if (token !== undefined) await drizzle(c.env.DB).delete(sessions).where(eq(sessions.token_hash, await sha256(token)));
-  deleteCookie(c, COOKIE, { path: "/" });
+  deleteCookie(c, COOKIE, { path: cookiePath(c.env) });
 }

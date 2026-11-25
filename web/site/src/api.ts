@@ -2,7 +2,9 @@ import { useCallback, useState } from "react";
 import type { ErrorCode, Routes } from "@moon/proto/gen";
 import { call, CallError } from "@moon/proto/runtime";
 
-export const api = <K extends keyof Routes>(name: K, req: Routes[K]["req"]) => call("", name, req);
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+export const api = <K extends keyof Routes>(name: K, req: Routes[K]["req"]) => call(BASE, name, req);
 
 const TEXT: Record<ErrorCode, string> = {
   bad_request: "填写的内容不符合要求",

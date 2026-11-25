@@ -14,6 +14,7 @@ test {
     _ = @import("net/host_tests.zig");
     _ = @import("net_play.zig");
     _ = @import("online.zig");
+    _ = @import("update.zig");
     _ = @import("lobby.zig");
     _ = @import("net/lan.zig");
     _ = @import("net/fleet.zig");

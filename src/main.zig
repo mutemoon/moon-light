@@ -5,6 +5,8 @@ const App = @import("app.zig").App;
 const look = @import("look.zig");
 const net_play = @import("net_play.zig");
 const online = @import("online.zig");
+const update = @import("update.zig");
+const config = @import("config");
 
 const Args = struct {
     validate: bool = false,
@@ -16,7 +18,7 @@ const Args = struct {
     script: ?[]const u8 = null,
     level: ?u8 = null, // dev: start at this level with abilities ranked up
     join: ?[]const u8 = null, // invite to join at once
-    control: []const u8 = @import("config").control, // control plane address, empty = no lobby
+    control: []const u8 = config.control, // control plane address, empty = no lobby
     ident: ?u64 = null, // dev: several clients on one machine
     look: ?[]const u8 = null, // dev: render a contact sheet and exit
 };
@@ -93,6 +95,13 @@ fn play(init: std.process.Init) !void {
     a.script = args.script;
     a.snd.start(init.gpa, init.io);
     a.ident = args.ident orelse try net_play.identity(init.io, init.environ_map.get("HOME") orelse init.environ_map.get("USERPROFILE"));
+    const root: ?[]u8 = if (config.update_url.len > 0) try update.packageRoot(init.gpa, init.io) else null;
+    defer if (root) |r| init.gpa.free(r);
+    if (root) |r| {
+        var key: [32]u8 = undefined;
+        _ = try std.fmt.hexToBytes(&key, config.update_key);
+        a.updater = try update.Updater.start(init.gpa, init.io, .{ .url = config.update_url, .key = key, .build = config.build, .root = r });
+    }
     if (args.control.len > 0) a.online = try online.Online.start(init.gpa, init.io, args.control, init.environ_map.get("HOME") orelse init.environ_map.get("USERPROFILE"));
     if (args.join) |s| a.join(s);
     if (args.train) try a.startTraining(args.hero orelse .warden);
@@ -107,5 +116,6 @@ fn play(init: std.process.Init) !void {
         last = now;
         a.hud.fps = a.hud.fps * 0.95 + 0.05 / @max(real, 1e-4);
         try a.frame(@min(real, 0.1), true);
+        if (a.updater) |u| if (u.state.load(.acquire) == .ready) return update.relaunch(init.gpa, init.io, root.?);
     }
 }

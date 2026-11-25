@@ -1,5 +1,5 @@
+import { connect } from "cloudflare:sockets";
 import type { Env } from "../env.ts";
-import { sha256, toHex, uuidv7 } from "../shared/ids.ts";
 
 export interface Mail {
   to: string;
@@ -7,56 +7,75 @@ export interface Mail {
   text: string;
 }
 
-const ENDPOINT = "dm.aliyuncs.com";
-const VERSION = "2015-11-23";
-const ACTION = "SingleSendMail";
-const ALGORITHM = "ACS3-HMAC-SHA256";
+const CRLF = "\r\n";
+const LINE = 76;
+const CLIENT_NAME = "moon-server";
 
 const required = (value: string | undefined, name: string): string => {
-  if (value === undefined) throw new Error(`${name} is not set`);
+  if (value === undefined || value === "") throw new Error(`${name} is not set`);
   return value;
 };
 
-const percent = (text: string) => encodeURIComponent(text).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+const base64 = (text: string) => btoa(String.fromCharCode(...new TextEncoder().encode(text)));
+const wrapped = (text: string) => base64(text).replace(new RegExp(`.{${LINE}}`, "g"), `$&${CRLF}`);
 
-async function hmac(secret: string, text: string): Promise<string> {
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  return toHex(new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(text))));
+export function compose(from: string, mail: Mail, date: Date): string {
+  if (/[\r\n<>]/.test(mail.to)) throw new Error("address");
+  return [
+    `From: =?utf-8?B?${base64("月境")}?= <${from}>`,
+    `To: <${mail.to}>`,
+    `Subject: =?utf-8?B?${base64(mail.subject)}?=`,
+    `Date: ${date.toUTCString().replace("GMT", "+0000")}`,
+    "MIME-Version: 1.0",
+    "Content-Type: text/plain; charset=utf-8",
+    "Content-Transfer-Encoding: base64",
+    "",
+    wrapped(mail.text),
+    "",
+  ].join(CRLF);
 }
 
-async function sendAliyun(env: Env, mail: Mail): Promise<void> {
-  const query = Object.entries({
-    AccountName: required(env.MAIL_FROM, "MAIL_FROM"),
-    AddressType: "1",
-    ReplyToAddress: "false",
-    Subject: mail.subject,
-    TextBody: mail.text,
-    ToAddress: mail.to,
-  })
-    .map(([k, v]) => `${percent(k)}=${percent(v)}`)
-    .sort()
-    .join("&");
-  const bodyHash = await sha256("");
-  const headers: Record<string, string> = {
-    host: ENDPOINT,
-    "x-acs-action": ACTION,
-    "x-acs-content-sha256": bodyHash,
-    "x-acs-date": new Date().toISOString().replace(/\.\d+Z$/, "Z"),
-    "x-acs-signature-nonce": uuidv7(),
-    "x-acs-version": VERSION,
+async function sendSmtp(env: Env, mail: Mail): Promise<void> {
+  const from = required(env.MAIL_FROM, "MAIL_FROM");
+  const socket = connect({ hostname: required(env.MAIL_HOST, "MAIL_HOST"), port: 465 }, { secureTransport: "on", allowHalfOpen: false });
+  const reader = socket.readable.pipeThrough(new TextDecoderStream()).getReader();
+  const writer = socket.writable.getWriter();
+  const encoder = new TextEncoder();
+  let pending = "";
+  const reply = async (): Promise<string> => {
+    for (;;) {
+      const done = /^(?:\d{3}-.*\r\n)*(\d{3}) .*\r\n/.exec(pending);
+      if (done?.[1] !== undefined) {
+        pending = pending.slice(done[0].length);
+        return done[1];
+      }
+      const chunk = await reader.read();
+      if (chunk.done) throw new Error("mail: connection closed");
+      pending += chunk.value;
+    }
   };
-  const names = Object.keys(headers).sort();
-  const canonical = ["POST", "/", query, ...names.map((n) => `${n}:${headers[n]}`), "", names.join(";"), bodyHash].join("\n");
-  const signature = await hmac(required(env.ALIBABA_CLOUD_ACCESS_KEY_SECRET, "ALIBABA_CLOUD_ACCESS_KEY_SECRET"), `${ALGORITHM}\n${await sha256(canonical)}`);
-  const id = required(env.ALIBABA_CLOUD_ACCESS_KEY_ID, "ALIBABA_CLOUD_ACCESS_KEY_ID");
-  const res = await fetch(`https://${ENDPOINT}/?${query}`, {
-    method: "POST",
-    headers: { ...headers, authorization: `${ALGORITHM} Credential=${id},SignedHeaders=${names.join(";")},Signature=${signature}` },
-  });
-  if (!res.ok) throw new Error(`mail: HTTP ${res.status} ${await res.text()}`);
+  const step = async (line: string | null, expect: string, name: string) => {
+    if (line !== null) await writer.write(encoder.encode(line + CRLF));
+    const code = await reply();
+    if (code !== expect) throw new Error(`mail: ${name} answered ${code}`);
+  };
+  try {
+    await step(null, "220", "greeting");
+    await step(`EHLO ${CLIENT_NAME}`, "250", "EHLO");
+    await step("AUTH LOGIN", "334", "AUTH");
+    await step(base64(from), "334", "user");
+    await step(base64(required(env.MAIL_PASSWORD, "MAIL_PASSWORD")), "235", "password");
+    await step(`MAIL FROM:<${from}>`, "250", "MAIL");
+    await step(`RCPT TO:<${mail.to}>`, "250", "RCPT");
+    await step("DATA", "354", "DATA");
+    await step(`${compose(from, mail, new Date())}${CRLF}.`, "250", "body");
+    await writer.write(encoder.encode(`QUIT${CRLF}`));
+  } finally {
+    await socket.close();
+  }
 }
 
 export async function sendMail(env: Env, mail: Mail): Promise<void> {
-  if (env.MAIL_MODE === "aliyun") return sendAliyun(env, mail);
+  if (env.MAIL_MODE === "smtp") return sendSmtp(env, mail);
   console.log(JSON.stringify({ mail }));
 }

@@ -14,10 +14,10 @@ export interface Env {
   LIMITER: DurableObjectNamespace<Limiter>;
   SITE_ORIGINS: string;
   SITE_URL: string;
-  MAIL_MODE: "log" | "aliyun";
+  MAIL_MODE: "log" | "smtp";
+  MAIL_HOST?: string;
   MAIL_FROM?: string;
-  ALIBABA_CLOUD_ACCESS_KEY_ID?: string;
-  ALIBABA_CLOUD_ACCESS_KEY_SECRET?: string;
+  MAIL_PASSWORD?: string;
   RANKED_SIZE: string;
   FLEET_KEY: string;
 }

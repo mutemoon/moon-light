@@ -7,6 +7,7 @@ const replay = @import("net/replay.zig");
 const state_hash = @import("sim/hash.zig");
 
 const soak = @import("net/soak.zig");
+const update = @import("update.zig");
 const join = @import("net/join.zig");
 const load = @import("net/load.zig");
 const wire = @import("net/wire.zig");
@@ -37,6 +38,20 @@ pub fn main(init: std.process.Init) !void {
         return;
     }
     if (eq(u8, cmd, "bench")) return bench(init);
+    if (eq(u8, cmd, "update")) {
+        // update ROOT URL KEYHEX BUILD PLATFORM: one pass of the updater on any folder
+        var key: [32]u8 = undefined;
+        const root = it.next() orelse return error.MissingArgument;
+        const url = it.next() orelse return error.MissingArgument;
+        _ = try std.fmt.hexToBytes(&key, it.next() orelse return error.MissingArgument);
+        const build = try std.fmt.parseInt(u32, it.next() orelse return error.MissingArgument, 10);
+        const platform = it.next() orelse return error.MissingArgument;
+        var u: update.Updater = .{ .gpa = init.gpa, .io = init.io, .o = .{ .url = url, .key = key, .build = build, .root = root, .platform = platform } };
+        u.once();
+        const state = u.state.load(.acquire);
+        try report(init.io, .{ .ok = state != .failed, .state = state, .problem = u.problem.load(.acquire), .fetched = u.done.load(.acquire) });
+        return;
+    }
     if (eq(u8, cmd, "join")) {
         const invite = it.next() orelse return error.MissingArgument;
         const r = try join.run(init.gpa, init.io, invite, if (it.next()) |s| try std.fmt.parseFloat(f32, s) else 10);

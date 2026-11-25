@@ -32,6 +32,9 @@ pub fn build(b: *std.Build) void {
     mod.addImport("c", c.createModule());
     const config = b.addOptions();
     config.addOption([]const u8, "control", b.option([]const u8, "control", "Control plane address built into the client") orelse "");
+    config.addOption([]const u8, "update_url", b.option([]const u8, "update-url", "Where packaged clients look for updates; empty = never") orelse "");
+    config.addOption([]const u8, "update_key", b.option([]const u8, "update-key", "Release public key, hex") orelse "");
+    config.addOption(u32, "build", b.option(u32, "build", "Build number of a packaged client") orelse 0);
     mod.addOptions("config", config);
     if (windows) {
         for ([_][]const u8{ "kernel32", "user32", "gdi32", "imm32", "ws2_32" }) |l| mod.linkSystemLibrary(l, .{ .use_pkg_config = .no });
@@ -144,6 +147,11 @@ pub fn build(b: *std.Build) void {
     const run_net = b.addRunArtifact(net);
     run_net.addPassthruArgs();
     b.step("net", "Protocol tools, JSON on stdout: -- fingerprint|record|verify|bench").dependOn(&run_net.step);
+
+    const release = b.addExecutable(.{ .name = "moba-release", .root_module = b.createModule(.{ .root_source_file = b.path("src/release_main.zig"), .target = host, .optimize = .safe }) });
+    const run_release = b.addRunArtifact(release);
+    run_release.addPassthruArgs();
+    b.step("release", "Signing key and update packages: -- keygen|pack").dependOn(&run_release.step);
 
     const gamed = b.addExecutable(.{ .name = "moba-gamed", .root_module = b.createModule(.{ .root_source_file = b.path("src/gamed_main.zig"), .target = target, .optimize = .safe }) });
     const install_gamed = b.addInstallArtifact(gamed, .{});
