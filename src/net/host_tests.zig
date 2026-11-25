@@ -33,6 +33,31 @@ test "handshake: wrong key, stale grant, altered bytes and other versions get no
     }
 }
 
+test "handshake: a client from another build is told so, and takes no seat" {
+    const Reply = struct {
+        var buf: [wire.mtu]u8 = undefined;
+        var len: usize = 0;
+        fn send(_: *anyopaque, _: std.Io.net.IpAddress, b: []const u8) void {
+            @memcpy(buf[0..b.len], b);
+            len = b.len;
+        }
+    };
+    var prng: std.Random.DefaultPrng = .init(2);
+    const key = wire.roomKey("ABCD");
+    const h = try host_mod.Host.init(gpa, .{ .key = key }, 1, prng.random());
+    defer h.deinit();
+    const grant: wire.Grant = .{ .match = 0, .ident = 7, .seat = rep.seats, .expires_ms = 1000, .key = @splat(9) };
+    var dummy: u8 = 0;
+    const c = try client_mod.Client.init(gpa, key, grant, prng.random());
+    defer c.deinit();
+    var buf: [wire.mtu]u8 = undefined;
+    // Same bytes a different build would produce: its own fingerprint, sealed as associated data.
+    h.receive(here, wire.sealConnectAs(&buf, key, grant, c.crand, @splat(2), wire.proto ^ 1), 0, 0, .{ .ctx = &dummy, .send = Reply.send });
+    try expect(Reply.len > 0 and h.seat[0].ident == 0);
+    c.receive(Reply.buf[0..Reply.len], 0);
+    try expect(c.state == .wrong_version);
+}
+
 test "window: each number once, old ones never" {
     var w: wire.Window = .{};
     try expect(w.fresh(5) and !w.fresh(5) and w.fresh(3) and !w.fresh(3) and w.fresh(200) and !w.fresh(100) and w.fresh(199) and !w.fresh(0));

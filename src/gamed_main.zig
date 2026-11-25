@@ -139,7 +139,7 @@ fn route(rooms: []const *Host, from: Addr, pkt: []const u8, now: f64, ms: u64, o
     if (pkt.len == 0) return;
     if (pkt[0] == @intFromEnum(wire.Kind.connect)) {
         for (rooms) |h| {
-            _ = wire.openConnect(pkt, h.cfg.key) catch |e| if (e == error.Forged) continue;
+            _ = wire.openConnect(pkt, h.cfg.key) catch continue;
             return h.receive(from, pkt, now, ms, out);
         }
     } else if (wire.upConn(pkt)) |id| {

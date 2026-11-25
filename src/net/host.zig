@@ -137,6 +137,7 @@ pub const Host = struct {
             return;
         };
         if (now_ms > c.grant.expires_ms) return;
+        if (!c.same_version) return h.emit(out, from, wire.sealAccept(&buf, c.grant.key, c.crand, null, rnd));
         const seat = h.assign(c.grant) orelse return;
         const s = &h.seat[seat];
         // A repeated request repeats the answer. An old one of ours must not reset a working link.
