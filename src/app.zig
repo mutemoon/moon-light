@@ -12,6 +12,7 @@ const vfx = @import("vfx.zig");
 const text = @import("gfx/text.zig");
 const style = @import("style.zig");
 const Training = @import("training.zig").Training;
+const net_play = @import("net_play.zig");
 const Vec2 = math.Vec2;
 const Game = game.Game;
 const map = game.map;
@@ -125,6 +126,9 @@ pub const App = struct {
     stage: ?view.Stage = null,
     hide_ui: bool = false,
     training: ?Training = null,
+    net: ?*net_play.NetPlay = null,
+    ident: u64 = 1,
+    notice: []const u8 = "",
 
     pub fn init(gpa: std.mem.Allocator, io: std.Io, opt: struct { validate: bool = false, hidden: bool = false, seed: u64 = 1, hero: ?game.data.HeroKind = null, autoplay: bool = false }) !*App {
         _ = c.glfwSetErrorCallback(onError);
@@ -159,6 +163,7 @@ pub const App = struct {
     }
 
     pub fn deinit(a: *App) void {
+        if (a.net) |n| n.deinit();
         a.g.destroy();
         a.gpa.destroy(a.fx);
         scatter.deinit(a.gpa);
@@ -188,6 +193,38 @@ pub const App = struct {
         a.g.events.clearRetainingCapacity();
         a.enter();
     }
+    /// Join the match an invite names. Bad invites only leave a notice.
+    pub fn join(a: *App, invite: []const u8) void {
+        const inv = net_play.parseInvite(invite) catch {
+            a.notice = "剪贴板里没有邀请。复制 moon:// 开头的邀请后再点";
+            return;
+        };
+        a.net = net_play.NetPlay.init(a.gpa, a.io, inv, a.ident) catch {
+            a.notice = "无法打开网络";
+            return;
+        };
+        a.notice = "";
+    }
+    fn leaveNet(a: *App) !void {
+        if (a.net) |n| n.deinit();
+        a.net = null;
+        try a.newGame(.{ .seed = a.seed, .autoplay = true });
+        a.selecting = true;
+    }
+    /// A match began on the server: start mirroring it.
+    fn mirrorGame(a: *App) anyerror!*Game {
+        const n = a.net.?;
+        a.training = null;
+        try a.newGame(.{ .sandbox = true, .side = n.client.seat / game.team_size });
+        a.g.remote = .{ .ctx = n, .send = net_play.NetPlay.send };
+        a.side = n.client.seat / game.team_size;
+        a.cam.at = game.Game.spawnPoint(a.side, 2);
+        a.cam.locked = true;
+        a.selecting = false;
+        a.ui.captured = true;
+        return a.g;
+    }
+
     /// Leave hero select for the match in `a.g`.
     fn enter(a: *App) void {
         a.selecting = false;
@@ -240,7 +277,10 @@ pub const App = struct {
         // ------------------------------------------------------- simulate
         if (a.training) |*t| if (!a.selecting) t.update(a.g, dt);
         a.acc += dt;
-        while (a.acc >= game.dt) : (a.acc -= game.dt) a.g.tick();
+        if (a.net) |n| n.pump();
+        while (a.acc >= game.dt) : (a.acc -= game.dt) {
+            if (a.net) |n| try n.client.advance(a, mirrorGame) else a.g.tick();
+        }
         const alpha = a.acc / game.dt;
         var g = a.g;
 
@@ -297,7 +337,7 @@ pub const App = struct {
                     g.fx(cursor, .{ .kind = .ring, .dur = 0.3, .radius = 70, .color = style.ui.good });
                 }
             }
-            if (g.winner != null and input.hit(c.GLFW_KEY_ENTER)) {
+            if (g.winner != null and a.net == null and input.hit(c.GLFW_KEY_ENTER)) {
                 a.seed +%= 1;
                 try a.newGame(.{ .seed = a.seed });
                 g = a.g;
@@ -357,11 +397,21 @@ pub const App = struct {
                 a.enter();
             } else if (a.stage == null and (hud_mod.sideButton(ui, a.side) or input.hit(c.GLFW_KEY_TAB))) {
                 a.side ^= 1;
+            } else if (a.net != null) {} else if (a.stage == null and (hud_mod.joinButton(ui, a.notice) or input.hit(c.GLFW_KEY_J))) {
+                const clip = c.glfwGetClipboardString(a.window);
+                a.join(if (clip) |p| std.mem.span(p) else "");
             } else if (a.stage == null and (hud_mod.trainButton(ui) or input.hit(c.GLFW_KEY_T))) {
                 try a.startTraining(@enumFromInt(a.hovered orelse 0));
                 g = a.g;
             }
         }
+        if (a.net) |n| if (!a.hide_ui) {
+            var line: [64]u8 = undefined;
+            if (hud_mod.netBar(ui, n.status(&line), n.client.rtt)) {
+                try a.leaveNet();
+                g = a.g;
+            }
+        };
         const um = 1.0 / game.map.unit_per_m;
         const ts = view.turnSign();
         const focus = if (a.selecting) Vec2.init(view.Camera.stage.x, -view.Camera.stage.z) else Vec2.init(cam.at.x * um, cam.at.y * um + cam.zoom * 0.12 * ts);

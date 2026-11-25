@@ -15,7 +15,7 @@
 10. **地图二期** ｜ moon.map、combat/ai、props.zig ｜ 蓝营/红营/小营放野怪（现为空地标记）；桥、断瓷岸；窑口火光
 11. **资产体积** ｜ sculpt/main.zig、renderer ｜ 顶点量化+减面，assets.bin ≤30MB
 
-12. **联机平台** ｜ net-arch.md ｜ 按第 10 节分段；第 1 段已完成，下一段 2（传输、快照、gamed）
+12. **联机平台** ｜ net-arch.md ｜ 按第 10 节分段；第 1 段完成，2、3 主体已通；剩：内存瘦身、load 压测、移动预测、局域网发现、联机选人、录制进 gamed、闪现等小特效复制
 
 ## 小修
 - 每局内存 9.9MB（World 3.7 + Nav 6.2），p99 tick 437µs 来自寻路；net-arch 第 4 节

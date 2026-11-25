@@ -12,11 +12,11 @@
 zig build run -Doptimize=fast        # 玩；加 -- --train 直接进训练场
 zig build check                      # 编译+测试+lint，收工必过
 zig build look -- <主题>             # 出图 zig-out/look/<主题>.png 并打印指标
-   主题: smoke map tower props ui train bench hero:K anim:K fx:K cast:K:A|Q|W|E|R metrics:K   K=warden
+   主题: net:IP:端口/房间码（需开着 zig build gamed 的服务器） smoke map tower props ui train bench hero:K anim:K fx:K cast:K:A|Q|W|E|R metrics:K   K=warden
 zig build plan                       # 地图平面 → zig-out/look/plan.png（地图只改 src/sim/moon.map）
 zig build sketch                     # 剪影方案 → zig-out/look/sketch.png
 zig build sim -- 40 60 warden        # 无头对局：平衡与崩溃
-zig build net -- bench               # 协议工具：fingerprint|record|verify|bench，末行 JSON
+zig build net -- bench               # 协议工具：fingerprint|record|verify|bench|soak，末行 JSON
 zig build proto                      # src/net/api.zig → web/proto/gen.ts
 ```
 构建约：改代码 4s，改 shader 4s，改雕刻 12s。
@@ -90,7 +90,7 @@ zig build proto                      # src/net/api.zig → web/proto/gen.ts
 | 模式 | 1 | 无 | 只有 5v5 人机与训练 |
 | 收藏与长期目标 | 0 | 无 | 无皮肤、等级、成就、存档 |
 | **联机与运营** | | | |
-| 联机 | 0.5 | 无 | 模拟确定性已备；无网络 |
+| 联机 | 2.5 | 测 | 权威服务器、差量快照、重连；弱网压测收敛；未过公网、无预测 |
 | 账号匹配 | 0 | 无 | 无 |
 | 回放与观战 | 1.5 | 测 | 25 分钟 6 人局逐位重放；无界面、无观战 |
 | 数据统计 | 1 | 测 | 只有无头 sim 文本输出 |

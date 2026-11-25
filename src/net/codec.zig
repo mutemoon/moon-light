@@ -10,9 +10,13 @@ pub const Error = bits.Error;
 const PosInt = u17;
 const pos_scale: f32 = 8;
 
-fn packPos(x: f32) PosInt {
+pub fn packPos(x: f32) PosInt {
     if (!std.math.isFinite(x)) return 0;
     return @intFromFloat(std.math.clamp(@round(x * pos_scale), 0, std.math.maxInt(PosInt)));
+}
+
+pub fn unpackPos(x: PosInt) f32 {
+    return @as(f32, @floatFromInt(x)) / pos_scale;
 }
 
 fn TagInt(comptime E: type) type {
@@ -22,7 +26,7 @@ fn TagInt(comptime E: type) type {
     return std.math.IntFittingRange(0, max);
 }
 
-pub fn encode(w: *bits.Writer, v: anytype) Error!void {
+pub noinline fn encode(w: *bits.Writer, v: anytype) Error!void {
     const T = @TypeOf(v);
     if (T == Vec2) {
         try w.int(PosInt, packPos(v.x));
@@ -51,11 +55,11 @@ pub fn encode(w: *bits.Writer, v: anytype) Error!void {
     }
 }
 
-pub fn decode(r: *bits.Reader, comptime T: type) Error!T {
+pub noinline fn decode(r: *bits.Reader, comptime T: type) Error!T {
     if (T == Vec2) {
         const x = try r.int(PosInt);
         const y = try r.int(PosInt);
-        return .{ .x = @as(f32, @floatFromInt(x)) / pos_scale, .y = @as(f32, @floatFromInt(y)) / pos_scale };
+        return .{ .x = unpackPos(x), .y = unpackPos(y) };
     }
     switch (@typeInfo(T)) {
         .void => return {},

@@ -3,6 +3,7 @@ const c = @import("c");
 const game = @import("sim/game.zig");
 const App = @import("app.zig").App;
 const look = @import("look.zig");
+const net_play = @import("net_play.zig");
 
 const Args = struct {
     validate: bool = false,
@@ -13,6 +14,8 @@ const Args = struct {
     skip: f32 = 0, // fast-forward seconds before the first frame
     script: ?[]const u8 = null,
     level: ?u8 = null, // dev: start at this level with abilities ranked up
+    join: ?[]const u8 = null, // invite to join at once
+    ident: ?u64 = null, // dev: several clients on one machine
     look: ?[]const u8 = null, // dev: render a contact sheet and exit
 };
 
@@ -40,6 +43,10 @@ fn parseArgs(init: std.process.Init) !Args {
                 a.level = try std.fmt.parseInt(u8, v, 10);
             } else if (eq(u8, s, "--script")) {
                 a.script = v;
+            } else if (eq(u8, s, "--join")) {
+                a.join = v;
+            } else if (eq(u8, s, "--ident")) {
+                a.ident = try std.fmt.parseInt(u64, v, 10);
             } else if (eq(u8, s, "--look")) {
                 a.look = v;
             } else return error.UnknownArgument;
@@ -65,6 +72,8 @@ pub fn main(init: std.process.Init) !void {
     });
     defer a.deinit();
     a.script = args.script;
+    a.ident = args.ident orelse try net_play.identity(init.io, init.environ_map.get("HOME"));
+    if (args.join) |s| a.join(s);
     if (args.train) try a.startTraining(args.hero orelse .warden);
     while (a.g.time < args.skip and a.g.winner == null) a.g.tick();
     if (args.level) |lv| look.levelTo(a.g, lv);

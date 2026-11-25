@@ -117,6 +117,7 @@ fn report(name: []const u8, rgb: []const u8) void {
 pub fn run(gpa: std.mem.Allocator, io: std.Io, topic: []const u8, validate: bool) !void {
     const a = try App.init(gpa, io, .{ .hidden = true, .validate = validate, .seed = 7 });
     defer a.deinit();
+    if (std.mem.startsWith(u8, topic, "net:")) return netSheet(a, topic["net:".len..]);
     var it = std.mem.splitScalar(u8, topic, ':');
     const t = it.first();
     const kind: Kind = if (it.next()) |k| std.meta.stringToEnum(Kind, k) orelse return error.UnknownHero else .warden;
@@ -144,6 +145,37 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, topic: []const u8, validate: bool
     if (eq(u8, t, "tower")) return tower(a, topic);
     if (eq(u8, t, "bench")) return bench(a);
     return error.UnknownTopic;
+}
+
+/// `net:HOST:PORT/CODE`: join a running server in real time, walk up mid, and shoot what the player sees.
+fn netSheet(a: *App, invite: []const u8) !void {
+    a.ident = @as(u64, @intCast(std.Io.Clock.real.now(a.io).nanoseconds)) | 1;
+    a.join(invite);
+    if (a.net == null) return error.BadInvite;
+    var sh: Sheet = .{ .app = a, .cols = 2, .tw = 960, .th = 540 };
+    const clock = std.Io.Clock.awake;
+    const t0 = clock.now(a.io);
+    var last = t0;
+    var orders: f32 = 0;
+    for ([_]f32{ 4, 25, 45, 65 }) |until| {
+        while (@as(f32, @floatFromInt(t0.durationTo(clock.now(a.io)).nanoseconds)) / 1e9 < until) {
+            const now = clock.now(a.io);
+            const dt: f32 = @as(f32, @floatFromInt(last.durationTo(now).nanoseconds)) / 1e9;
+            last = now;
+            try a.frame(@min(dt, 0.1), false);
+            orders -= dt;
+            if (orders <= 0 and !a.selecting) {
+                orders = 1;
+                a.g.command(a.g.player, .{ .level = 0 });
+                a.g.command(a.g.player, .{ .attack_move = game.map.forTeam(game.map.core, 1 - view.side) });
+            }
+            a.io.sleep(.fromMilliseconds(8), clock) catch {};
+        }
+        try sh.add("net");
+    }
+    try sh.finish("net");
+    const c = a.net.?.client;
+    std.debug.print("{{\"ok\":{},\"seat\":{d},\"rtt_ms\":{d:.1},\"snapshots\":{d},\"stalls\":{d},\"skips\":{d},\"bad\":{d},\"delay\":{d:.1}}}\n", .{ c.mirror != null and c.stats.bad == 0, c.seat, c.rtt, c.stats.snapshots, c.stats.stalls, c.stats.skips, c.stats.bad, c.delay });
 }
 
 fn warm(a: *App, secs: f32) !void {

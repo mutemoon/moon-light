@@ -110,6 +110,10 @@ pub fn build(b: *std.Build) void {
     run_net.addPassthruArgs();
     b.step("net", "Protocol tools, JSON on stdout: -- fingerprint|record|verify|bench").dependOn(&run_net.step);
 
+    const gamed = b.addExecutable(.{ .name = "moba-gamed", .root_module = b.createModule(.{ .root_source_file = b.path("src/gamed_main.zig"), .target = target, .optimize = .safe }) });
+    const install_gamed = b.addInstallArtifact(gamed, .{});
+    b.step("gamed", "Build the dedicated game server (add -Dtarget=x86_64-linux-musl for the VPS)").dependOn(&install_gamed.step);
+
     const proto = b.addExecutable(.{ .name = "proto", .root_module = b.createModule(.{ .root_source_file = b.path("src/proto_main.zig"), .target = host }) });
     const run_proto = b.addRunArtifact(proto);
     run_proto.has_side_effects = true;
@@ -128,6 +132,7 @@ pub fn build(b: *std.Build) void {
     core.dependOn(&run_symbols_check.step);
     core.dependOn(&run_proto_ts.step);
     core.dependOn(&net.step);
+    core.dependOn(&gamed.step);
 
     const check = b.step("check", "Everything cheap: build + test + lint");
     check.dependOn(b.getInstallStep());

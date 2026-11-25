@@ -6,14 +6,18 @@ const codec = @import("net/codec.zig");
 const replay = @import("net/replay.zig");
 const state_hash = @import("sim/hash.zig");
 
-const usage = "net: fingerprint | record FILE [seed] [minutes] [humans] | verify FILE | bench\n";
+const soak = @import("net/soak.zig");
+const wire = @import("net/wire.zig");
+const rep = @import("net/rep.zig");
+
+const usage = "net: fingerprint | record FILE [seed] [minutes] [humans] | verify FILE | bench | soak [key=value ...]\n";
 
 pub fn main(init: std.process.Init) !void {
     var it = init.minimal.args.iterate();
     _ = it.next();
     const cmd = it.next() orelse "";
     const eq = std.mem.eql;
-    if (eq(u8, cmd, "fingerprint")) return report(init.io, .{ .ok = true, .proto = std.fmt.hex(replay.fingerprint) });
+    if (eq(u8, cmd, "fingerprint")) return report(init.io, .{ .ok = true, .replay = std.fmt.hex(replay.fingerprint), .proto = std.fmt.hex(wire.proto) });
     if (eq(u8, cmd, "record")) {
         const path = it.next() orelse return error.MissingArgument;
         const seed = if (it.next()) |s| try std.fmt.parseInt(u64, s, 10) else 1;
@@ -31,6 +35,20 @@ pub fn main(init: std.process.Init) !void {
         return;
     }
     if (eq(u8, cmd, "bench")) return bench(init);
+    if (eq(u8, cmd, "soak")) {
+        var p: soak.Profile = .{};
+        while (it.next()) |a| {
+            const i = std.mem.indexOfScalar(u8, a, '=') orelse return fail(init.io, "soak: key=value");
+            inline for (comptime std.meta.fieldNames(soak.Profile)) |n| if (eq(u8, n, a[0..i])) {
+                const F = @FieldType(soak.Profile, n);
+                @field(p, n) = if (F == bool) eq(u8, a[i + 1 ..], "true") else if (F == f32) try std.fmt.parseFloat(f32, a[i + 1 ..]) else try std.fmt.parseInt(F, a[i + 1 ..], 10);
+            };
+        }
+        const r = try soak.run(init.gpa, p);
+        try report(init.io, r);
+        if (!r.ok) std.process.exit(1);
+        return;
+    }
     std.debug.print(usage, .{});
     return fail(init.io, "usage");
 }
@@ -116,5 +134,6 @@ fn bench(init: std.process.Init) !void {
         .command_bytes_avg = @as(f32, @floatFromInt(bytes)) / n,
         .world_kb = world / 1024,
         .nav_kb = @sizeOf(game.map.Nav) / 1024,
+        .frames_kb = rep.ring * @sizeOf(rep.Frame) / 1024,
     });
 }

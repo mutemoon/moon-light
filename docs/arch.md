@@ -17,6 +17,9 @@ app.zig = 一帧；main.zig = 交互入口；look.zig = 出图入口（固定步
 | sim/hash.zig | 整局状态摘要（不含特效），回放与分叉检查 |
 | net/bits.zig codec.zig | 位流与编译期编解码；`fingerprint` 布局指纹 |
 | net/replay.zig | 录制、重放校验 |
+| net/wire.zig host.zig client.zig | 加密包、服务端一局、客户端一席；无套接字无时钟 |
+| net/rep.zig events.zig | 快照记录、差量、视野、`Mirror` 把帧写回普通 Game |
+| gamed_main.zig net_play.zig | 真套接字两端；net/soak.zig 虚拟弱网 |
 | net/api.zig gen_ts.zig | 控制面契约与 TS 生成；`web/proto/runtime.ts` 解释生成表 |
 | sim/kits.zig | 招牌机制与状态 `comp.Hero.kit` |
 | sim/abilities.zig | `cast` 起手 → `castSystem` 前摇/打断/缓冲 → `resolve` 生效。bolt/zone/nova 是通用原语，暂无英雄使用 |
@@ -63,4 +66,4 @@ app.zig = 一帧；main.zig = 交互入口；look.zig = 出图入口（固定步
 bench（fast）≤ 16.7ms；LOD 顶点：英雄 ≤60k、建筑 ≤25k、小兵 ≤10k、场景件 ≤3k；`assets.bin` ≤ 100MB（量化后目标 30MB）。
 
 ## 已知限制
-仅 macOS（CoreText 字形、Homebrew 路径）；无声音；无联网；窗口坐标按 720 虚拟高。
+仅 macOS（CoreText 字形、Homebrew 路径）；无声音；窗口坐标按 720 虚拟高。

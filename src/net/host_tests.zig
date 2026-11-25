@@ -1,0 +1,163 @@
+const std = @import("std");
+const rep = @import("rep.zig");
+const wire = @import("wire.zig");
+const soak = @import("soak.zig");
+const host_mod = @import("host.zig");
+const client_mod = @import("client.zig");
+const game = @import("../sim/game.zig");
+const gpa = std.testing.allocator;
+const expect = std.testing.expect;
+const here: std.Io.net.IpAddress = .{ .ip4 = .{ .bytes = .{ 127, 0, 0, 1 }, .port = 1 } };
+
+test "soak: frames match under loss, reordering, duplicates and an outage; same seed, same run" {
+    const p: soak.Profile = .{ .clients = 3, .seconds = 48, .loss = 0.08, .delay = 0.04, .jitter = 0.08, .dup = 0.05, .outage = true };
+    const a = try soak.run(gpa, p);
+    if (!a.ok) std.debug.print("soak: {s}\n", .{a.reason});
+    try expect(a.ok and a.frames_compared > 2000 and a.reconnects == 1);
+    const b = try soak.run(gpa, p);
+    try expect(a.digest == b.digest);
+}
+
+test "handshake: wrong key, stale grant, altered bytes and other versions get no seat" {
+    const key = wire.roomKey("ABCD");
+    const grant: wire.Grant = .{ .match = 0, .ident = 7, .seat = rep.seats, .expires_ms = 1000, .key = @splat(9) };
+    var buf: [wire.mtu]u8 = undefined;
+    const pkt = wire.sealConnect(&buf, key, grant, @splat(1), @splat(2));
+    try expect((try wire.openConnect(pkt, key)).grant.ident == 7);
+    try std.testing.expectError(error.Forged, wire.openConnect(pkt, wire.roomKey("ABCE")));
+    try std.testing.expectError(error.Forged, wire.openConnect(pkt[0..600], key));
+    for ([_]usize{ 1, 10, 22, 40, 60 }) |i| {
+        var bad = buf;
+        bad[i] ^= 1;
+        try std.testing.expectError(error.Forged, wire.openConnect(&bad, key));
+    }
+}
+
+test "window: each number once, old ones never" {
+    var w: wire.Window = .{};
+    try expect(w.fresh(5) and !w.fresh(5) and w.fresh(3) and !w.fresh(3) and w.fresh(200) and !w.fresh(100) and w.fresh(199) and !w.fresh(0));
+}
+
+const Null = struct {
+    var sent: usize = 0;
+    fn send(_: *anyopaque, _: std.Io.net.IpAddress, _: []const u8) void {
+        sent += 1;
+    }
+};
+
+test "fuzz: a host shrugs off garbage and replies to none of it" {
+    var prng: std.Random.DefaultPrng = .init(3);
+    const rng = prng.random();
+    const h = try host_mod.Host.init(gpa, .{ .key = wire.roomKey("x") }, 1, rng);
+    defer h.deinit();
+    var dummy: u8 = 0;
+    const out: host_mod.Out = .{ .ctx = &dummy, .send = Null.send };
+    Null.sent = 0;
+    for (0..20000) |_| {
+        var b: [wire.mtu]u8 = undefined;
+        rng.bytes(&b);
+        b[0] = rng.uintLessThan(u8, 6);
+        h.receive(here, b[0..if (rng.boolean()) wire.mtu else rng.uintLessThan(usize, 80)], 0, 0, out);
+    }
+    try expect(Null.sent == 0);
+}
+
+test "fuzz: decoding a damaged snapshot errors, never crashes" {
+    var prng: std.Random.DefaultPrng = .init(8);
+    const rng = prng.random();
+    const h = try host_mod.Host.init(gpa, .{ .key = wire.roomKey("x") }, 1, rng);
+    defer h.deinit();
+    var dummy: u8 = 0;
+    h.started = true;
+    for (0..600) |_| try h.step(0, .{ .ctx = &dummy, .send = Null.send });
+    const out = try gpa.create(rep.Frame);
+    defer gpa.destroy(out);
+    const g = try game.Game.create(gpa, .{ .sandbox = true });
+    defer g.destroy();
+    var m: rep.Mirror = .init(g, 0);
+    var buf: [8000]u8 = undefined;
+    const cur = &h.frames[h.tick % rep.ring];
+    var w: @import("bits.zig").Writer = .{ .buf = &buf };
+    try rep.write(&w, h.empty, cur, 0, &.{cur});
+    const good = try w.finish();
+    for (0..4000) |_| {
+        var bad: [8000]u8 = undefined;
+        @memcpy(bad[0..good.len], good);
+        for (0..rng.intRangeAtMost(u8, 1, 4)) |_| bad[rng.uintLessThan(usize, good.len)] ^= @as(u8, 1) << rng.int(u3);
+        var r: @import("bits.zig").Reader = .{ .buf = bad[0..rng.intRangeAtMost(usize, 1, good.len)] };
+        rep.read(&r, h.empty, out, 0) catch continue;
+        m.apply(out);
+    }
+}
+
+test "fog: a hero in brush is absent from the enemy's bytes and back when it acts" {
+    var prng: std.Random.DefaultPrng = .init(8);
+    const h = try host_mod.Host.init(gpa, .{ .key = wire.roomKey("x") }, 1, prng.random());
+    defer h.deinit();
+    h.started = true;
+    for (0..10) |i| h.control(@intCast(i), true);
+    var dummy: u8 = 0;
+    const out: host_mod.Out = .{ .ctx = &dummy, .send = Null.send };
+    // Any brush cell will do; look for one on the half-metre lattice.
+    const bush = blk: {
+        var y: f32 = 5;
+        while (y < 135) : (y += 0.5) {
+            var x: f32 = 5;
+            while (x < 135) : (x += 0.5) if (game.map.terrain.brushAt(.{ .x = x, .y = y }) != 0 and h.g.nav.walkable(.{ .x = x * 100, .y = y * 100 })) break :blk @import("../math.zig").Vec2{ .x = x * 100, .y = y * 100 };
+        }
+        return error.NoBrush;
+    };
+    const hero = h.g.seatHero(9);
+    h.g.teleport(hero, bush);
+    try h.step(0, out);
+    const slot = h.track.id(hero).slot;
+    const f = &h.frames[h.tick % rep.ring];
+    try expect(!f.seen[0].isSet(slot) and f.seen[1].isSet(slot));
+    // The raw position must not appear in what team 0 receives, body or event.
+    const got = try gpa.create(rep.Frame);
+    defer gpa.destroy(got);
+    var buf: [8000]u8 = undefined;
+    var w: @import("bits.zig").Writer = .{ .buf = &buf };
+    try rep.write(&w, h.empty, f, 0, &.{f});
+    var r: @import("bits.zig").Reader = .{ .buf = try w.finish() };
+    try rep.read(&r, h.empty, got, 0);
+    try expect(!got.seen[0].isSet(slot));
+    h.g.w.get(hero, .unit).?.reveal = 1;
+    try h.step(0, out);
+    try expect(h.frames[h.tick % rep.ring].seen[0].isSet(slot));
+}
+
+test "mirror: what a client draws equals what the server has" {
+    var prng: std.Random.DefaultPrng = .init(8);
+    const h = try host_mod.Host.init(gpa, .{ .key = wire.roomKey("x") }, 4, prng.random());
+    defer h.deinit();
+    h.started = true;
+    var dummy: u8 = 0;
+    for (0..30 * 150) |_| try h.step(0, .{ .ctx = &dummy, .send = Null.send });
+    const g = try game.Game.create(gpa, .{ .sandbox = true });
+    defer g.destroy();
+    var m: rep.Mirror = .init(g, 0);
+    const got = try gpa.create(rep.Frame);
+    defer gpa.destroy(got);
+    const f = &h.frames[h.tick % rep.ring];
+    var buf: [8000]u8 = undefined;
+    var w: @import("bits.zig").Writer = .{ .buf = &buf };
+    try rep.write(&w, h.empty, f, 0, &.{f});
+    var r: @import("bits.zig").Reader = .{ .buf = try w.finish() };
+    try rep.read(&r, h.empty, got, 0);
+    m.apply(got);
+    for (0..rep.max_slots) |s| {
+        if (!f.seen[0].isSet(s)) continue;
+        const mine = m.ents[s];
+        const real = h.track.by_slot[s];
+        try expect(g.w.get(mine, .pos).?.p.dist(h.g.w.get(real, .pos).?.p) < 0.13);
+        const a = g.w.get(mine, .unit) orelse continue;
+        const b = h.g.w.get(real, .unit).?;
+        try expect(a.kind == b.kind and a.team == b.team and a.alive == b.alive and g.seen(mine, 0));
+        try expect(@abs(g.w.get(mine, .health).?.hp - h.g.w.get(real, .health).?.hp) <= 1);
+        try expect(@abs(g.w.get(mine, .stats).?.range - h.g.w.get(real, .stats).?.range) < 0.01);
+    }
+    const a = g.w.get(g.player, .hero).?;
+    const b = h.g.w.get(h.g.seatHero(0), .hero).?;
+    try expect(a.level == b.level and a.gold == @floor(b.gold) and a.points == b.points and std.meta.eql(a.rank, b.rank));
+}

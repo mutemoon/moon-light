@@ -67,6 +67,8 @@ pub const Game = struct {
     winner: ?u8 = null,
     /// training / review ground: no waves or bots, shop open everywhere
     sandbox: bool = false,
+    /// Set on a mirrored match: orders go to the server instead of into this state.
+    remote: ?struct { ctx: *anyopaque, send: *const fn (ctx: *anyopaque, c: Command) void } = null,
 
     pub fn create(gpa: std.mem.Allocator, opt: Options) !*Game {
         const g = try gpa.create(Game);
@@ -237,6 +239,7 @@ pub const Game = struct {
         const h = g.w.get(e, .hero) orelse return;
         const u = g.w.get(e, .unit).?;
         if (g.winner != null) return;
+        if (g.remote) |r| return r.send(r.ctx, c);
         // Shopping and skilling work while dead.
         switch (c) {
             .buy => |id| return shop.buy(g, e, id),
@@ -394,7 +397,7 @@ pub const Game = struct {
         g.fx(p, .{ .kind = .burst, .dur = 0.6, .radius = 180, .color = style.moon });
     }
 
-    fn fxSystem(g: *Game) void {
+    pub fn fxSystem(g: *Game) void {
         var q = g.w.query(&.{.fx});
         while (q.next()) |r| {
             const f = r.get(.fx);

@@ -563,6 +563,30 @@ pub fn trainButton(u: *Ui) bool {
     return u.button(r);
 }
 
+/// Online play with the invite on the clipboard; `notice` says why the last try failed.
+pub fn joinButton(u: *Ui, notice: []const u8) bool {
+    const r: Rect = .{ .x = u.w - 168, .y = 68, .w = 140, .h = 36 };
+    u.panel(r);
+    if (u.hover(r)) u.slab(r, 1);
+    u.label(r.x + r.w / 2, r.y + 18, 14, .center, leaf_c, "粘贴邀请联机  J");
+    if (notice.len > 0) u.label(u.w - 28, 122, 13, .right, ui.rgba(style.ui.bad, 1), notice);
+    return u.button(r);
+}
+
+/// Connection line during online play. Returns true when the player leaves.
+pub fn netBar(u: *Ui, status: ?[]const u8, rtt: f32) bool {
+    if (status) |s| {
+        const p: Rect = .{ .x = u.w / 2 - 170, .y = 92, .w = 340, .h = 40 };
+        u.panel(p);
+        u.label(u.w / 2, p.y + 20, 15, .center, leaf_c, s);
+    }
+    u.print(84, 46, 12, .left, dim, "延迟 {d:.0} 毫秒", .{rtt});
+    const r: Rect = .{ .x = 10, .y = 34, .w = 64, .h = 24 };
+    u.panel(r);
+    u.label(r.x + 32, r.y + 12, 12, .center, leaf_c, "离开");
+    return u.button(r);
+}
+
 /// Picks the side to play; the far side's view is turned so it reads the same.
 pub fn sideButton(u: *Ui, side: u8) bool {
     const r: Rect = .{ .x = 28, .y = 24, .w = 140, .h = 36 };
