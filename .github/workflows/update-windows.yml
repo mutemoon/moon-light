@@ -24,12 +24,13 @@ jobs:
           Expand-Archive old.zip -DestinationPath .
           $dir = Get-ChildItem "C:\Program Files\Google\Chrome\Application", "C:\Program Files (x86)\Microsoft\Edge\Application" -Recurse -Filter vk_swiftshader_icd.json -ErrorAction SilentlyContinue | Select-Object -First 1 | ForEach-Object DirectoryName
           if (-not $dir) { throw "no software Vulkan driver on this runner" }
-          Copy-Item "$dir\vulkan-1.dll", "$dir\vk_swiftshader.dll", "$dir\vk_swiftshader_icd.json" moon-moba
+          Copy-Item "$dir\vulkan-1.dll" moon-moba
+          New-Item -Force "HKLM:\SOFTWARE\Khronos\Vulkan\Drivers" | Out-Null
+          New-ItemProperty -Force "HKLM:\SOFTWARE\Khronos\Vulkan\Drivers" -Name "$dir\vk_swiftshader_icd.json" -Value 0 -PropertyType DWord | Out-Null
           Get-ChildItem moon-moba
       - name: Start it and wait for the new build
         run: |
           $env:MOON_QUIET = "1"
-          $env:VK_ICD_FILENAMES = "$pwd\moon-moba\vk_swiftshader_icd.json"
           $list = curl.exe -fsSL --retry 3 https://117.72.214.5/moon/update/windows-x86_64.json | ConvertFrom-Json
           $want = ($list.files | Where-Object path -eq "moba.exe").sha256
           $have = (Get-FileHash moon-moba\moba.exe -Algorithm SHA256).Hash.ToLower()
