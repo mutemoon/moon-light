@@ -150,18 +150,24 @@ pub const bounce_col = [3]f32{ 0.13, 0.11, 0.14 };
 pub const rim_col = [3]f32{ 0.50, 0.66, 0.95 };
 
 // ---------------------------------------------------------------- ui
+/// Forest UI (art.md UI：林间). Every RGB here is mirrored into GLSL as ST_ui_*.
 pub const ui = struct {
-    pub const panel = hex(0x1C1714); // 漆黑偏暖：只给 UI 面板，与冷世界对照；英雄的漆仍是 lacquer
-    pub const panel_a: f32 = 0.86;
-    pub const panel_r: f32 = 2.5; // 直角微圆；大圆角是网页语言
-    pub const line = gold;
-    pub const text = porcelain;
-    pub const dim = mist;
-    pub const good = hex(0x6FD68A);
-    pub const bad = hex(0xF0645A);
-    pub const hp = hex(0x57C785);
-    pub const mp = hex(0x4F8FE8);
-    pub const xp = hex(0xB48CFF);
+    pub const panel = hex(0x1C2722); // 低饱和深绿木面，占八成
+    pub const panel_a: f32 = 0.97; // 世界只透出一点，字压在上面要清楚
+    pub const slot = hex(0x0B100F); // 挖空的槽
+    pub const bark = hex(0x4B3C2B);
+    pub const bark_hi = hex(0x85704F);
+    pub const moss = hex(0x2F5C57); // 与场景树冠同色相，只作点缀
+    pub const moss_hi = hex(0x5F968C);
+    pub const sprout = hex(0xA3CBBD); // 标题、可用、选中
+    pub const honey = hex(0xE2B766); // 只给钱
+    pub const text = hex(0xE6E2D0); // 桦白
+    pub const dim = hex(0x9DACA6); // 地衣灰
+    pub const good = hex(0x86CBA4);
+    pub const bad = hex(0xEA6D5C);
+    pub const hp = hex(0x69AE80);
+    pub const mp = hex(0x4C8DB8);
+    pub const xp = hex(0xCDBB62); // 花粉
     pub const physical = hex(0xF2A65A);
     pub const magic = hex(0x9AA8FF);
     pub const true_dmg = porcelain;

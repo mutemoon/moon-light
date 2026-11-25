@@ -91,7 +91,7 @@ pub const Training = struct {
         const h = g.w.get(g.player, .hero).?;
         const r: ui_mod.Rect = .{ .x = 10, .y = 28, .w = 182, .h = 134 };
         u.panel(r);
-        u.label(r.x + 14, r.y + 18, 14, .left, ui_mod.rgba(style.gold, 1), "训练场");
+        u.label(r.x + 14, r.y + 18, 14, .left, ui_mod.rgba(style.ui.sprout, 1), "训练场");
         const rows = [_]struct { key: []const u8, name: []const u8, on: ?bool }{
             .{ .key = "Z", .name = "无冷却 · 无消耗", .on = t.free },
             .{ .key = "X", .name = "木桩还手", .on = t.fight },
@@ -100,8 +100,8 @@ pub const Training = struct {
         };
         for (rows, 0..) |row, i| {
             const b: ui_mod.Rect = .{ .x = r.x + 10, .y = r.y + 32 + @as(f32, @floatFromInt(i)) * 24, .w = r.w - 20, .h = 21 };
-            if (u.hover(b)) u.round(b, 4, ui_mod.rgba(style.gold, 0.12), @splat(0), 0);
-            u.label(b.x + 8, b.y + 10.5, 12, .left, ui_mod.rgba(style.gold, 1), row.key);
+            if (u.hover(b)) u.round(b, 4, ui_mod.rgba(style.ui.moss, 0.5), @splat(0), 0);
+            u.label(b.x + 8, b.y + 10.5, 12, .left, ui_mod.rgba(style.ui.sprout, 1), row.key);
             u.label(b.x + 28, b.y + 10.5, 12, .left, ui_mod.rgba(style.ui.text, 1), row.name);
             if (row.on) |on| u.label(b.x + b.w - 8, b.y + 10.5, 12, .right, ui_mod.rgba(if (on) style.ui.good else style.ui.dim, 1), if (on) "开" else "关");
             if (!u.button(b) and !pressed[@intCast(keys[i])]) continue;

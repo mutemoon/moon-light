@@ -53,15 +53,24 @@ pub const Ui = struct {
     pub fn round(u: *Ui, r: Rect, rad: f32, col: Color, border: Color, bw: f32) void {
         u.quad(r, @splat(0), col, border, .{ 0, rad, bw, 0 });
     }
+    /// The one panel: a slab of pine-green wood with a bark rim (ui.frag mode 4).
     pub fn panel(u: *Ui, r: Rect) void {
-        u.panelSeam(r, 0);
+        u.slab(r, 0);
+        if (u.hover(r)) u.captured = true;
     }
-    /// `seam` > 0 draws the kintsugi crack on the top-left corner. Use on one panel only (art.md: 单点夸张).
-    pub fn panelSeam(u: *Ui, r: Rect, seam: f32) void {
-        u.quad(r, @splat(0), rgba(style.ui.panel, style.ui.panel_a), rgba(style.gold, 1), .{ 4, style.ui.panel_r, 4, seam });
-        if (r.has(u.mx, u.my)) u.captured = true;
+    /// Panel face without capturing the pointer. `lit` 0..1 warms the rim (hover, selected).
+    pub fn slab(u: *Ui, r: Rect, lit: f32) void {
+        u.quad(r, @splat(0), rgba(style.ui.panel, style.ui.panel_a), @splat(0), .{ 4, 0, 1, lit });
     }
-    /// Lacquer tile with an icon (icons.zig). `lit` 0..1 fades it out when unavailable.
+    /// Moss and one sprig growing over a panel's top-left corner. Use on one panel only (art.md: 单点夸张).
+    pub fn sprig(u: *Ui, r: Rect) void {
+        u.quad(r, @splat(0), @splat(1), @splat(0), .{ 7, 0, 1, 0 });
+    }
+    /// Empty hollow cut into a panel.
+    pub fn slot(u: *Ui, r: Rect) void {
+        u.round(r, 3, rgba(style.ui.slot, 0.9), rgba(style.ui.bark, 0.8), 1);
+    }
+    /// Dark wood tile with an icon (icons.zig). `lit` 0..1 fades it out when unavailable.
     pub fn icon(u: *Ui, r: Rect, rad: f32, id: u8, hue: [3]f32, lit: f32, border: Color) void {
         const f: f32 = @floatFromInt(id);
         u.quad(r, .{ f, 0, f, 0 }, rgba(hue, lit), border, .{ 3, rad, 1.5, 0 });
@@ -69,13 +78,13 @@ pub const Ui = struct {
     pub fn sweep(u: *Ui, r: Rect, rad: f32, frac: f32) void {
         u.quad(r, @splat(0), rgba(style.ink, 0.74), @splat(0), .{ 2, rad, 0, frac });
     }
-    /// Meter: dark track, lacquer-gloss fill (top lit, bottom dark, lighter edge), ticks every tenth on long bars.
+    /// Meter: dark hollow, glossy fill (top lit, bottom dark, lighter edge), ticks every tenth on long bars.
     pub fn bar(u: *Ui, r: Rect, frac: f32, col: Color) void {
-        u.rect(r, rgba(style.ink, 0.9));
+        u.rect(r, rgba(style.ui.slot, 0.95));
         const f = std.math.clamp(frac, 0, 1);
         if (f > 0) {
             const edge: Color = .{ @min(col[0] * 1.4, 1), @min(col[1] * 1.4, 1), @min(col[2] * 1.4, 1), 1 };
-            u.quad(.{ .x = r.x + 1, .y = r.y + 1, .w = (r.w - 2) * f, .h = r.h - 2 }, @splat(0), col, edge, .{ 4, 0, 0, 0 });
+            u.quad(.{ .x = r.x + 1, .y = r.y + 1, .w = (r.w - 2) * f, .h = r.h - 2 }, @splat(0), col, edge, .{ 6, 0, 0, 0 });
         }
         if (r.w >= 60) {
             var t: f32 = 0.1;
