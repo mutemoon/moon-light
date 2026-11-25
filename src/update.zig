@@ -85,14 +85,17 @@ pub const Updater = struct {
     }
 
     pub fn once(u: *Updater) void {
-        u.attempt() catch |e| switch (e) {
-            error.Offline => {
-                // Once an update has begun there is no going back to an old game.
-                if (u.state.load(.acquire) == .fetching) u.fail(.network) else u.state.store(.unreachable_, .release);
-            },
-            error.Forged, error.Damaged => u.fail(.damaged),
-            error.Stopped => {},
-            else => u.fail(if (u.state.load(.acquire) == .fetching or u.state.load(.acquire) == .installing) .read_only else .damaged),
+        u.attempt() catch |e| {
+            std.debug.print("update stopped: {s}\n", .{@errorName(e)});
+            switch (e) {
+                error.Offline => {
+                    // Once an update has begun there is no going back to an old game.
+                    if (u.state.load(.acquire) == .fetching) u.fail(.network) else u.state.store(.unreachable_, .release);
+                },
+                error.Forged, error.Damaged => u.fail(.damaged),
+                error.Stopped => {},
+                else => u.fail(if (u.state.load(.acquire) == .fetching or u.state.load(.acquire) == .installing) .read_only else .damaged),
+            }
         };
     }
     fn fail(u: *Updater, p: Problem) void {
@@ -142,6 +145,7 @@ pub const Updater = struct {
             try u.fetch(&http, arena, root, at, f);
         }
         u.state.store(.installing, .release);
+        std.debug.print("update: installing {d} files\n", .{wanted.items.len});
         try u.install(arena, root, wanted.items);
         u.state.store(.ready, .release);
     }
