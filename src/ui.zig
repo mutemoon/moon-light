@@ -54,7 +54,11 @@ pub const Ui = struct {
         u.quad(r, @splat(0), col, border, .{ 0, rad, bw, 0 });
     }
     pub fn panel(u: *Ui, r: Rect) void {
-        u.quad(r, @splat(0), rgba(style.ui.panel, style.ui.panel_a), rgba(style.gold, 1), .{ 4, 7, 4, 0 });
+        u.panelSeam(r, 0);
+    }
+    /// `seam` > 0 draws the kintsugi crack on the top-left corner. Use on one panel only (art.md: 单点夸张).
+    pub fn panelSeam(u: *Ui, r: Rect, seam: f32) void {
+        u.quad(r, @splat(0), rgba(style.ui.panel, style.ui.panel_a), rgba(style.gold, 1), .{ 4, style.ui.panel_r, 4, seam });
         if (r.has(u.mx, u.my)) u.captured = true;
     }
     /// Lacquer tile with an icon (icons.zig). `lit` 0..1 fades it out when unavailable.
@@ -65,10 +69,18 @@ pub const Ui = struct {
     pub fn sweep(u: *Ui, r: Rect, rad: f32, frac: f32) void {
         u.quad(r, @splat(0), rgba(style.ink, 0.74), @splat(0), .{ 2, rad, 0, frac });
     }
+    /// Meter: dark track, lacquer-gloss fill (top lit, bottom dark, lighter edge), ticks every tenth on long bars.
     pub fn bar(u: *Ui, r: Rect, frac: f32, col: Color) void {
         u.rect(r, rgba(style.ink, 0.9));
         const f = std.math.clamp(frac, 0, 1);
-        if (f > 0) u.rect(.{ .x = r.x + 1, .y = r.y + 1, .w = (r.w - 2) * f, .h = r.h - 2 }, col);
+        if (f > 0) {
+            const edge: Color = .{ @min(col[0] * 1.4, 1), @min(col[1] * 1.4, 1), @min(col[2] * 1.4, 1), 1 };
+            u.quad(.{ .x = r.x + 1, .y = r.y + 1, .w = (r.w - 2) * f, .h = r.h - 2 }, @splat(0), col, edge, .{ 4, 0, 0, 0 });
+        }
+        if (r.w >= 60) {
+            var t: f32 = 0.1;
+            while (t < 1) : (t += 0.1) u.rect(.{ .x = r.x + r.w * t - 0.5, .y = r.y + 1, .w = 1, .h = r.h - 2 }, rgba(style.ink, 0.55));
+        }
     }
     pub fn hover(u: *Ui, r: Rect) bool {
         return r.has(u.mx, u.my);

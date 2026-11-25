@@ -306,7 +306,7 @@ pub const Hud = struct {
         const st = g.w.get(e, .stats).?;
         const x = u.w / 2 - 330;
         const y = u.h - 112;
-        u.panel(.{ .x = x, .y = y, .w = 660, .h = 108 });
+        u.panelSeam(.{ .x = x, .y = y, .w = 660, .h = 108 }, 1);
 
         // Portrait + level + xp.
         u.icon(.{ .x = x + 10, .y = y + 10, .w = 74, .h = 74 }, 37, icons.hero(hero.kind), d.color, 1, gold_c);

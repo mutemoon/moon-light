@@ -151,8 +151,9 @@ pub const rim_col = [3]f32{ 0.50, 0.66, 0.95 };
 
 // ---------------------------------------------------------------- ui
 pub const ui = struct {
-    pub const panel = lacquer;
+    pub const panel = hex(0x1C1714); // 漆黑偏暖：只给 UI 面板，与冷世界对照；英雄的漆仍是 lacquer
     pub const panel_a: f32 = 0.86;
+    pub const panel_r: f32 = 2.5; // 直角微圆；大圆角是网页语言
     pub const line = gold;
     pub const text = porcelain;
     pub const dim = mist;
