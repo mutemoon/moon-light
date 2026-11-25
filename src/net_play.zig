@@ -4,6 +4,7 @@ const wire = @import("net/wire.zig");
 const rep = @import("net/rep.zig");
 const Client = @import("net/client.zig").Client;
 const game = @import("sim/game.zig");
+const Udp = @import("udp.zig").Udp;
 
 pub const Invite = struct { addr: std.Io.net.IpAddress, code: []const u8 };
 
@@ -23,7 +24,7 @@ pub fn parseInvite(text: []const u8) !Invite {
 pub const NetPlay = struct {
     gpa: std.mem.Allocator,
     io: std.Io,
-    sock: std.Io.net.Socket,
+    sock: Udp,
     to: std.Io.net.IpAddress,
     client: *Client,
     csprng: std.Random.DefaultCsprng,
@@ -39,7 +40,7 @@ pub const NetPlay = struct {
             .ip4 => .{ .ip4 = .unspecified(0) },
             .ip6 => .{ .ip6 = .unspecified(0) },
         };
-        n.* = .{ .gpa = gpa, .io = io, .sock = try any.bind(io, .{ .mode = .dgram }), .to = invite.addr, .client = undefined, .csprng = .init(secret), .t0 = std.Io.Clock.awake.now(io) };
+        n.* = .{ .gpa = gpa, .io = io, .sock = try Udp.bind(io, any), .to = invite.addr, .client = undefined, .csprng = .init(secret), .t0 = std.Io.Clock.awake.now(io) };
         errdefer n.sock.close(io);
         var key: wire.Key = undefined;
         n.csprng.random().bytes(&key);
@@ -60,8 +61,8 @@ pub const NetPlay = struct {
     pub fn pump(n: *NetPlay) void {
         var data: [32 * 1500]u8 = undefined;
         while (true) {
-            var ms: [32]std.Io.net.IncomingMessage = @splat(.init);
-            const err, const got = n.sock.receiveManyTimeout(n.io, &ms, &data, .{}, .{ .duration = .{ .raw = .fromNanoseconds(0), .clock = .awake } });
+            var ms: [32]std.Io.net.IncomingMessage = undefined;
+            const err, const got = n.sock.receive(n.io, &ms, &data, 0);
             for (ms[0..got]) |m| if (m.from.eql(&n.to)) n.client.receive(m.data, n.now());
             if (err != null or got < ms.len) break;
         }

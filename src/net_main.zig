@@ -13,7 +13,7 @@ const rep = @import("net/rep.zig");
 const usage = "net: fingerprint | record FILE [seed] [minutes] [humans] | verify FILE | bench | soak [key=value ...]\n";
 
 pub fn main(init: std.process.Init) !void {
-    var it = init.minimal.args.iterate();
+    var it = try init.minimal.args.iterateAllocator(init.arena.allocator());
     _ = it.next();
     const cmd = it.next() orelse "";
     const eq = std.mem.eql;

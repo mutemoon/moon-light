@@ -4,7 +4,7 @@ const game = @import("sim/game.zig");
 const data = game.data;
 
 pub fn main(init: std.process.Init) !void {
-    var it = init.minimal.args.iterate();
+    var it = try init.minimal.args.iterateAllocator(init.arena.allocator());
     _ = it.next();
     const seeds = if (it.next()) |s| try std.fmt.parseInt(u64, s, 10) else 1;
     const minutes = if (it.next()) |s| try std.fmt.parseFloat(f32, s) else 45;

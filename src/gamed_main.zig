@@ -5,6 +5,7 @@ const std = @import("std");
 const wire = @import("net/wire.zig");
 const host_mod = @import("net/host.zig");
 const game = @import("sim/game.zig");
+const Udp = @import("udp.zig").Udp;
 const Host = host_mod.Host;
 const Addr = std.Io.net.IpAddress;
 
@@ -19,7 +20,7 @@ const Config = struct {
 
 pub fn main(init: std.process.Init) !void {
     var cfg: Config = .{};
-    var it = init.minimal.args.iterate();
+    var it = try init.minimal.args.iterateAllocator(init.arena.allocator());
     _ = it.next();
     const eq = std.mem.eql;
     while (it.next()) |a| {
@@ -47,7 +48,7 @@ fn run(gpa: std.mem.Allocator, io: std.Io, cfg: *const Config, index: usize) voi
 }
 
 const Socket = struct {
-    s: std.Io.net.Socket,
+    s: Udp,
     io: std.Io,
     failed: u64 = 0,
     fn send(ctx: *anyopaque, to: Addr, bytes: []const u8) void {
@@ -60,7 +61,7 @@ const Socket = struct {
 
 fn work(gpa: std.mem.Allocator, io: std.Io, cfg: *const Config, index: usize) !void {
     const addr: Addr = .{ .ip4 = .unspecified(cfg.port + @as(u16, @intCast(index))) };
-    var sock: Socket = .{ .s = try addr.bind(io, .{ .mode = .dgram }), .io = io };
+    var sock: Socket = .{ .s = try Udp.bind(io, addr), .io = io };
     defer sock.s.close(io);
     const out: host_mod.Out = .{ .ctx = &sock, .send = Socket.send };
     var secret: [std.Random.DefaultCsprng.secret_seed_length]u8 = undefined;
@@ -90,8 +91,7 @@ fn work(gpa: std.mem.Allocator, io: std.Io, cfg: *const Config, index: usize) !v
         var now = t0.durationTo(clock.now(io)).nanoseconds;
         // Idle time belongs to the socket: sleep in the kernel until a packet or the next step.
         while (now < due) {
-            for (&messages) |*m| m.* = .init;
-            const err, const n = sock.s.receiveManyTimeout(io, &messages, &data, .{}, .{ .duration = .{ .raw = .fromNanoseconds(due - now), .clock = clock } });
+            const err, const n = sock.s.receive(io, &messages, &data, due - now);
             const secs = @as(f64, @floatFromInt(now)) / 1e9;
             const ms: u64 = @intCast(@divTrunc(std.Io.Clock.real.now(io).nanoseconds, std.time.ns_per_ms));
             for (messages[0..n]) |m| route(rooms.items, m.from, m.data, secs, ms, out);

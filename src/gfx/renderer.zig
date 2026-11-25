@@ -173,12 +173,15 @@ pub const Renderer = struct {
         try check(c.vkCreateBuffer(r.dev, &ci, null, &b.buf));
         var req: c.VkMemoryRequirements = undefined;
         c.vkGetBufferMemoryRequirements(r.dev, b.buf, &req);
-        const ai: c.VkMemoryAllocateInfo = .{
-            .sType = c.VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
-            .allocationSize = req.size,
-            .memoryTypeIndex = try r.memType(req.memoryTypeBits, c.VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | c.VK_MEMORY_PROPERTY_HOST_COHERENT_BIT),
-        };
-        try check(c.vkAllocateMemory(r.dev, &ai, null, &b.mem));
+        const host = c.VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | c.VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+        var ai: c.VkMemoryAllocateInfo = .{ .sType = c.VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .allocationSize = req.size, .memoryTypeIndex = try r.memType(req.memoryTypeBits, host) };
+        // Meshes are read every frame: keep them in video memory when the CPU can write there too.
+        const plain = ai.memoryTypeIndex;
+        if (usage & c.VK_BUFFER_USAGE_INDEX_BUFFER_BIT != 0) ai.memoryTypeIndex = r.memType(req.memoryTypeBits, host | c.VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) catch plain;
+        if (c.vkAllocateMemory(r.dev, &ai, null, &b.mem) != c.VK_SUCCESS) {
+            ai.memoryTypeIndex = plain;
+            try check(c.vkAllocateMemory(r.dev, &ai, null, &b.mem));
+        }
         try check(c.vkBindBufferMemory(r.dev, b.buf, b.mem, 0));
         var p: ?*anyopaque = null;
         try check(c.vkMapMemory(r.dev, b.mem, 0, size, 0, &p));
@@ -240,10 +243,13 @@ pub const Renderer = struct {
     fn loadBlob(r: *Renderer, comptime name: []const u8) ![]u8 {
         const dir = try std.process.executableDirPathAlloc(r.io, r.gpa);
         defer r.gpa.free(dir);
-        const path = try std.fs.path.join(r.gpa, &.{ dir, "../" ++ name });
-        defer r.gpa.free(path);
-        return std.Io.Dir.cwd().readFileAlloc(r.io, path, r.gpa, .unlimited) catch
-            std.Io.Dir.cwd().readFileAlloc(r.io, "zig-out/" ++ name, r.gpa, .unlimited);
+        // Beside the executable (Windows package), above it (zig-out/bin, .app), or the source tree.
+        for ([_][]const u8{ "", ".." }) |up| {
+            const path = try std.fs.path.join(r.gpa, &.{ dir, up, name });
+            defer r.gpa.free(path);
+            return std.Io.Dir.cwd().readFileAlloc(r.io, path, r.gpa, .unlimited) catch continue;
+        }
+        return std.Io.Dir.cwd().readFileAlloc(r.io, "zig-out/" ++ name, r.gpa, .unlimited);
     }
 
     fn initResources(r: *Renderer, ground_px: []const u8, gw: u32, gh: u32) !void {

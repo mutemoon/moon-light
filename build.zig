@@ -7,12 +7,21 @@ pub fn build(b: *std.Build) void {
     const inc: std.Build.LazyPath = .{ .cwd_relative = b.fmt("{s}/include", .{prefix}) };
     const lib: std.Build.LazyPath = .{ .cwd_relative = b.fmt("{s}/lib", .{prefix}) };
 
+    // Windows needs no libraries: src/win finds Vulkan at run time and speaks Win32 itself. Only the Vulkan headers come
+    // from the host, staged so that the host's other headers stay out.
+    const windows = target.result.os.tag == .windows;
+
     const c = b.addTranslateC(.{
         .root_source_file = b.path("src/c.h"),
         .target = target,
         .optimize = optimize,
     });
-    c.addIncludePath(inc);
+    if (windows) {
+        const headers = b.addWriteFiles();
+        for ([_][]const u8{ "vulkan", "vk_video" }) |d| _ = headers.addCopyDirectory(inc.path(b, d), d, .{});
+        c.addIncludePath(b.path("src/win/include"));
+        c.addIncludePath(headers.getDirectory());
+    } else c.addIncludePath(inc);
 
     const mod = b.createModule(.{
         .root_source_file = b.path("src/main.zig"),
@@ -21,11 +30,15 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
     });
     mod.addImport("c", c.createModule());
-    mod.addLibraryPath(lib);
-    mod.addRPath(lib);
-    mod.linkSystemLibrary("glfw", .{ .use_pkg_config = .no });
-    mod.linkSystemLibrary("vulkan", .{ .use_pkg_config = .no });
-    for ([_][]const u8{ "CoreFoundation", "CoreGraphics", "CoreText" }) |f| mod.linkFramework(f, .{});
+    if (windows) {
+        for ([_][]const u8{ "kernel32", "user32", "gdi32", "imm32", "ws2_32" }) |l| mod.linkSystemLibrary(l, .{ .use_pkg_config = .no });
+    } else {
+        mod.addLibraryPath(lib);
+        mod.addRPath(lib);
+        mod.linkSystemLibrary("glfw", .{ .use_pkg_config = .no });
+        mod.linkSystemLibrary("vulkan", .{ .use_pkg_config = .no });
+        for ([_][]const u8{ "CoreFoundation", "CoreGraphics", "CoreText" }) |f| mod.linkFramework(f, .{});
+    }
 
     const host = b.graph.host;
     const gen = b.addExecutable(.{ .name = "style_glsl", .root_module = b.createModule(.{ .root_source_file = b.path("src/style_glsl.zig"), .target = host }) });
@@ -55,6 +68,7 @@ pub fn build(b: *std.Build) void {
     const land_blob = run_land.addOutputFileArg("terrain.bin");
     b.getInstallStep().dependOn(&b.addInstallFile(land_blob, "terrain.bin").step);
     const exe = b.addExecutable(.{ .name = "moba", .root_module = mod });
+    if (windows) exe.subsystem = .windows; // no console window
     b.installArtifact(exe);
     const run = b.addRunArtifact(exe);
     run.step.dependOn(b.getInstallStep());

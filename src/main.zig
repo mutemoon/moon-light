@@ -21,7 +21,7 @@ const Args = struct {
 
 fn parseArgs(init: std.process.Init) !Args {
     var a: Args = .{};
-    var it = init.minimal.args.iterate();
+    var it = try init.minimal.args.iterateAllocator(init.arena.allocator());
     _ = it.next();
     const eq = std.mem.eql;
     while (it.next()) |s| {
@@ -55,7 +55,22 @@ fn parseArgs(init: std.process.Init) !Args {
     return a;
 }
 
+const windows = @import("builtin").os.tag == .windows;
+const window = if (windows) @import("win/window.zig") else struct {};
+comptime {
+    _ = window;
+}
+
 pub fn main(init: std.process.Init) !void {
+    if (!windows) return play(init);
+    window.keepLog();
+    play(init) catch |e| {
+        if (init.environ_map.get("MOON_QUIET") == null) window.alert(e);
+        return e;
+    };
+}
+
+fn play(init: std.process.Init) !void {
     const args = parseArgs(init) catch |e| {
         std.debug.print("usage: moba [--hero H] [--seed N] [--train] [--autoplay] [--validate] [--skip SEC] [--level N] [--script '...'] [--look TOPIC]\n", .{});
         return e;
@@ -72,7 +87,7 @@ pub fn main(init: std.process.Init) !void {
     });
     defer a.deinit();
     a.script = args.script;
-    a.ident = args.ident orelse try net_play.identity(init.io, init.environ_map.get("HOME"));
+    a.ident = args.ident orelse try net_play.identity(init.io, init.environ_map.get("HOME") orelse init.environ_map.get("USERPROFILE"));
     if (args.join) |s| a.join(s);
     if (args.train) try a.startTraining(args.hero orelse .warden);
     while (a.g.time < args.skip and a.g.winner == null) a.g.tick();

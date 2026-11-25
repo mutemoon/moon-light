@@ -246,6 +246,7 @@ pub const App = struct {
         var fh: c_int = 0;
         c.glfwGetFramebufferSize(a.window, &fw, &fh);
         if (fw == 0 or fh == 0) {
+            if (a.net) |n| n.pump(); // minimised: keep the connection
             c.glfwWaitEvents();
             return;
         }
