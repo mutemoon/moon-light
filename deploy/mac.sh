@@ -28,6 +28,7 @@ cat > "$app/Info.plist" <<EOF
 <key>CFBundleShortVersionString</key><string>0.1.0</string>
 <key>LSMinimumSystemVersion</key><string>$min</string>
 <key>NSHighResolutionCapable</key><true/>
+<key>NSLocalNetworkUsageDescription</key><string>寻找和加入局域网里的房间</string>
 </dict></plist>
 EOF
 codesign -s - -f --deep zig-out/月境.app

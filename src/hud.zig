@@ -63,6 +63,7 @@ pub const Hud = struct {
             },
             .gold => |x| if (x.hero.eql(g.player)) h.float(x.p.add(.{ .x = 0, .y = 120 }), gold_c, 15, "+{d:.0}", .{x.amount}),
             .heal, .cast, .release, .cancel, .area, .shot, .kit => {},
+            .flash => {},
             .level_up => |x| if (x.hero.eql(g.player)) h.say("升级！按 ⌃+QWER 学习技能", .{}),
             .kill => |k| switch (k.victim_kind) {
                 .hero => {
@@ -579,8 +580,26 @@ pub fn joinButton(u: *Ui, notice: []const u8) bool {
     u.panel(r);
     if (u.hover(r)) u.slab(r, 1);
     u.label(r.x + r.w / 2, r.y + 18, 14, .center, leaf_c, "粘贴邀请联机  J");
-    if (notice.len > 0) u.label(u.w - 28, 122, 13, .right, ui.rgba(style.ui.bad, 1), notice);
+    if (notice.len > 0) u.label(u.w - 28, 164, 13, .right, ui.rgba(style.ui.bad, 1), notice);
     return u.button(r);
+}
+
+pub fn hostButton(u: *Ui) bool {
+    const r: Rect = .{ .x = u.w - 168, .y = 112, .w = 140, .h = 36 };
+    u.panel(r);
+    if (u.hover(r)) u.slab(r, 1);
+    u.label(r.x + r.w / 2, r.y + 18, 14, .center, leaf_c, "开局域网房间  L");
+    return u.button(r);
+}
+/// The `i`-th room found on the local network.
+pub fn roomButton(u: *Ui, i: usize, humans: u8, same_version: bool) bool {
+    const r: Rect = .{ .x = u.w - 168, .y = 184 + @as(f32, @floatFromInt(i)) * 40, .w = 140, .h = 34 };
+    u.panel(r);
+    if (same_version and u.hover(r)) u.slab(r, 1);
+    var buf: [48]u8 = undefined;
+    const text = if (same_version) std.fmt.bufPrint(&buf, "加入局域网 · {d} 人", .{humans}) catch return false else "局域网 · 版本不同";
+    u.label(r.x + r.w / 2, r.y + 17, 13, .center, if (same_version) leaf_c else dim, text);
+    return same_version and u.button(r);
 }
 
 /// Connection line during online play. Returns true when the player leaves.

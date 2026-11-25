@@ -6,6 +6,7 @@ const codec = @import("codec.zig");
 const rep = @import("rep.zig");
 const wire = @import("wire.zig");
 const events = @import("events.zig");
+const predict = @import("predict.zig");
 const game = @import("../sim/game.zig");
 
 pub const State = enum { connecting, playing, wrong_version };
@@ -39,6 +40,7 @@ pub const Client = struct {
     delay: f32 = min_delay,
     match: u8 = 0,
     mirror: ?rep.Mirror = null,
+    predictor: predict.Predictor = .{},
 
     cmds: [64]game.Command = undefined,
     cmd_first: u16 = 0,
@@ -81,10 +83,19 @@ pub const Client = struct {
         c.part_tick = 0;
     }
 
+    /// The server's newest word on our own hero.
+    fn me(c: *Client) ?*const rep.Unit {
+        const f = &c.frames[c.newest % rep.ring];
+        if (f.tick != c.newest) return null;
+        for (0..rep.max_slots) |s| if (f.seen[0].isSet(s) and f.bodies[s] == .unit and f.bodies[s].unit.meta.seat == c.seat) return &f.bodies[s].unit;
+        return null;
+    }
+
     /// Queue an order. `m` translates local handles into wire names.
     pub fn command(c: *Client, cmd_in: game.Command) void {
         var cmd = cmd_in;
         const m = &(c.mirror orelse return);
+        if (c.me()) |u| c.predictor.order(m, u, cmd);
         if (cmd == .attack) {
             const n = m.id(cmd.attack);
             if (n.gen == 0) return;
@@ -238,6 +249,7 @@ pub const Client = struct {
         if (c.newest == 0) return;
         if (c.mirror == null) {
             c.mirror = .init(try fresh(ctx), c.seat);
+            c.predictor = .{};
             c.shown = 0;
         }
         const lead = @as(f32, @floatFromInt(c.newest)) - @as(f32, @floatFromInt(c.shown));
@@ -257,6 +269,14 @@ pub const Client = struct {
             c.delay = @max(min_delay, c.delay - 0.02);
         } else c.delay = @max(min_delay, c.delay - 0.002);
         const m = &c.mirror.?;
+        const own = m.g.w.get(m.g.player, .pos).?;
+        const drawn = own.p;
+        // The mirror continues from what the server showed, not from what we drew over it.
+        if (c.predictor.raw) |r| own.p = r;
+        defer if (c.me()) |u| {
+            const lag: u32 = @intFromFloat(@ceil(c.rtt / 1000 * 30) + 1);
+            c.predictor.step(m, u, @floatFromInt(c.frames[c.newest % rep.ring].own[c.seat].ms), lag, drawn);
+        };
         m.g.fxSystem();
         m.g.w.flush();
         // Events first: they may name things that leave in this very frame.

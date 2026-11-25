@@ -37,6 +37,7 @@ pub fn event(v: *Vfx, g: *Game, ev: game.Event) void {
         .shot => |s| onShot(v, g, s),
         .kill => |k| onKill(v, k),
         .kit => |k| warden.reassemble(v, k),
+        .flash => {},
         .level_up => |l| if (g.w.get(l.hero, .pos)) |p| {
             v.dial(wm(p.p), 2.2, 1.3, gold, 1);
             v.motes(at(wm(p.p), 0.2), 22, 1.2, gold, 2.6);

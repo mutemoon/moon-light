@@ -24,6 +24,8 @@ pub const Report = struct {
     reconnects: u32 = 0,
     rtt_ms: f32 = 0,
     dropped_events: u64 = 0,
+    predict_error: f32 = 0, // units, mean while predicting
+    predict_snaps: u32 = 0,
     digest: u64 = 0,
 };
 
@@ -123,6 +125,8 @@ pub fn run(gpa: std.mem.Allocator, p: Profile) !Report {
     for (cs) |c| {
         res.stalls += c.stats.stalls;
         res.skips += c.stats.skips;
+        if (c.predictor.error_n > 0) res.predict_error += @as(f32, @floatCast(c.predictor.error_sum / @as(f64, @floatFromInt(c.predictor.error_n)))) / @as(f32, @floatFromInt(cs.len));
+        res.predict_snaps += c.predictor.snaps;
         if (c.stats.bad > 0) {
             res.ok = false;
             res.reason = "client rejected a packet";

@@ -84,7 +84,7 @@ pub fn ability(r: AbilityRef) *const data.Ability {
     return &data.hero(r.hero).abilities[r.slot];
 }
 
-const Flag = enum { shield, stun, root, slow, burn, empower, regen };
+pub const Flag = enum { shield, stun, root, slow, burn, empower, regen };
 const flag_count = std.enums.values(Flag).len;
 
 const Casting = struct { slot: u2, t: u8, at: Pos };
@@ -117,6 +117,7 @@ pub const HeroPub = struct {
 };
 /// Only its owner receives it.
 pub const Own = struct {
+    ms: u10 = 0,
     purse: struct { gold: u17 = 0, xp: u14 = 0 } = .{},
     ranks: struct { points: u5 = 0, rank: [4]u3 = @splat(0) } = .{},
     cds: struct { cd: [4]u14 = @splat(0), max: [4]u14 = @splat(1), blink: u13 = 0 } = .{},
@@ -219,7 +220,7 @@ pub const Tracker = struct {
                 .cs = @truncate(h.cs),
                 .total_gold = q(u12, 0.1, h.total_gold),
             } };
-            var own: Own = .{ .purse = .{ .gold = q(u17, 1, @floor(h.gold)), .xp = q(u14, 1, h.xp) }, .ranks = .{ .points = @intCast(h.points) } };
+            var own: Own = .{ .ms = q(u10, 1, g.w.get(e, .stats).?.ms), .purse = .{ .gold = q(u17, 1, @floor(h.gold)), .xp = q(u14, 1, h.xp) }, .ranks = .{ .points = @intCast(h.points) } };
             for (0..4) |k| {
                 own.ranks.rank[k] = @intCast(h.rank[k]);
                 own.cds.cd[k] = q(u14, hz, h.cd[k]);
@@ -557,6 +558,7 @@ pub const Mirror = struct {
             const live = f.seen[0].isSet(s);
             if (!m.ents[s].isNone() and (!live or m.gens[s] != f.gens[s])) {
                 // Heroes are permanent; everything else leaves with its body.
+                if (w.get(m.ents[s], .unit)) |u| if (u.kind == .tower) g.nav.circle(w.get(m.ents[s], .pos).?.p, game.map.tower_radius, false);
                 if (!w.has(m.ents[s], .hero)) w.kill(m.ents[s]);
                 m.ents[s] = .none;
             }

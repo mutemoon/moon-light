@@ -436,7 +436,7 @@ fn apply(g: *Game, d: types.DamageEvent) void {
             const absorbed = @min(sv, amt);
             amt -= absorbed;
             if (sv > absorbed) g.w.get(d.dst, .buffs).?.add(.{ .kind = .shield, .value = sv - absorbed, .time = 4 });
-            g.fx(g.w.get(d.dst, .pos).?.p, .{ .kind = .burst, .dur = 0.5, .radius = 180, .color = style.gold });
+            g.flash(g.w.get(d.dst, .pos).?.p, d.dst, .lifeline);
         }
         if (h.hasPassive(.thorns) and d.flags.basic and su != null and su.?.kind != .tower)
             g.hit(.{ .src = d.dst, .dst = d.src, .amount = 12 + 0.15 * g.w.get(d.dst, .stats).?.armor, .dtype = .magic, .flags = .{ .proc = true } });

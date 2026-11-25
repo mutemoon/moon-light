@@ -12,6 +12,7 @@ extern "ws2_32" fn socket(c_int, c_int, c_int) callconv(.winapi) SOCKET;
 extern "ws2_32" fn closesocket(SOCKET) callconv(.winapi) c_int;
 extern "ws2_32" fn ioctlsocket(SOCKET, c_long, *c_ulong) callconv(.winapi) c_int;
 extern "ws2_32" fn WSAIoctl(SOCKET, u32, ?*const anyopaque, u32, ?*anyopaque, u32, *u32, ?*anyopaque, ?*anyopaque) callconv(.winapi) c_int;
+extern "ws2_32" fn setsockopt(SOCKET, c_int, c_int, *const anyopaque, c_int) callconv(.winapi) c_int;
 extern "ws2_32" fn sendto(SOCKET, [*]const u8, c_int, c_int, *const Sockaddr, c_int) callconv(.winapi) c_int;
 extern "ws2_32" fn recvfrom(SOCKET, [*]u8, c_int, c_int, *Sockaddr, *c_int) callconv(.winapi) c_int;
 extern "ws2_32" fn WSAPoll(*PollFd, c_ulong, c_int) callconv(.winapi) c_int;
@@ -68,6 +69,13 @@ pub const Udp = struct {
         _ = WSAIoctl(s, 0x9800000C, &off, 4, null, 0, &got, null, null);
         if (winBind(s, &sa, sa.len()) != 0) return error.AddressInUse;
         return .{ .s = s };
+    }
+    pub fn bindBroadcast(io: std.Io, addr: IpAddress) !Udp {
+        const u = try bind(io, addr);
+        errdefer u.close(io);
+        var on: c_int = 1;
+        if (setsockopt(u.s, 0xffff, 0x0020, @ptrCast(&on), 4) != 0) return error.NetworkDown; // SOL_SOCKET, SO_BROADCAST
+        return u;
     }
     pub fn close(u: *const Udp, _: std.Io) void {
         _ = closesocket(u.s);

@@ -11,6 +11,9 @@ pub const Entity = ecs.Entity;
 pub const dt: f32 = 1.0 / 30.0;
 pub const team_size = 5;
 
+/// Short burst of light around somebody.
+pub const Flash = enum { blink, teleport, level, lifeline };
+
 /// One-way notifications for the presentation layer.
 pub const Event = union(enum) {
     damage: struct { p: Vec2, amount: f32, dtype: data.DamageType, crit: bool, basic: bool, src: Entity, dst: Entity },
@@ -27,6 +30,7 @@ pub const Event = union(enum) {
     kit: struct { src: Entity, tag: enum { reassemble }, p: Vec2 = .{} },
     shot: struct { src: Entity, p: Vec2, dir: f32 },
     level_up: struct { hero: Entity },
+    flash: struct { p: Vec2, src: Entity, kind: Flash },
 };
 
 pub const DamageEvent = struct {

@@ -112,6 +112,10 @@ pub const Block = struct {
         for (0..b.count) |_| {
             var r: bits.Reader = .{ .buf = b.buf[at..b.len] };
             switch (try codec.decode(&r, std.meta.Tag(Event))) {
+                .flash => {
+                    const x = try get(&r, m, @FieldType(Event, "flash"));
+                    m.g.flashLight(x.p, x.kind);
+                },
                 inline else => |tag| m.g.emit(@unionInit(Event, @tagName(tag), try get(&r, m, @FieldType(Event, @tagName(tag))))),
             }
             at += r.pos;

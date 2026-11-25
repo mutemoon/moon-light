@@ -198,6 +198,7 @@ pub const Sound = struct {
                 .ranged => s.at(ear, .ranged_shot, x.p),
                 else => {},
             },
+            .flash => {},
             .level_up => |l| if (l.hero.eql(g.player)) s.ui(.level_up) else if (g.seen(l.hero, ear.side)) s.atGain(ear, .level_up, g.w.get(l.hero, .pos).?.p, 0.3),
         }
     }

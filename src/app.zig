@@ -13,6 +13,7 @@ const text = @import("gfx/text.zig");
 const style = @import("style.zig");
 const Training = @import("training.zig").Training;
 const net_play = @import("net_play.zig");
+const lan_play = @import("lan_play.zig");
 const Sound = @import("audio/sound.zig").Sound;
 const Vec2 = math.Vec2;
 const Game = game.Game;
@@ -131,6 +132,8 @@ pub const App = struct {
     net: ?*net_play.NetPlay = null,
     ident: u64 = 1,
     notice: []const u8 = "",
+    hosted: ?*lan_play.Hosted = null,
+    scan: ?lan_play.Scan = null,
 
     pub fn init(gpa: std.mem.Allocator, io: std.Io, opt: struct { validate: bool = false, hidden: bool = false, seed: u64 = 1, hero: ?game.data.HeroKind = null, autoplay: bool = false }) !*App {
         _ = c.glfwSetErrorCallback(onError);
@@ -166,6 +169,8 @@ pub const App = struct {
 
     pub fn deinit(a: *App) void {
         a.snd.deinit(a.gpa);
+        if (a.hosted) |h| h.finish();
+        if (a.scan) |*s| s.deinit();
         if (a.net) |n| n.deinit();
         a.g.destroy();
         a.gpa.destroy(a.fx);
@@ -203,15 +208,44 @@ pub const App = struct {
             a.notice = "剪贴板里没有邀请。复制 moon:// 开头的邀请后再点";
             return;
         };
-        a.net = net_play.NetPlay.init(a.gpa, a.io, inv, a.ident) catch {
+        a.joinAt(inv.addr, inv.code);
+    }
+    fn joinAt(a: *App, at: std.Io.net.IpAddress, code: []const u8) void {
+        a.net = net_play.NetPlay.init(a.gpa, a.io, .{ .addr = at, .code = code }, a.ident) catch {
             a.notice = "无法打开网络";
             return;
         };
         a.notice = "";
     }
+    /// Rooms on the local network, and the button that opens one. True when something was chosen.
+    fn lanMenu(a: *App, ui: *ui_mod.Ui) bool {
+        if (a.script != null) return false;
+        if (a.scan == null) a.scan = lan_play.Scan.init(a.io) catch return false;
+        const s = &a.scan.?;
+        s.update(a.time);
+        if (hud_mod.hostButton(ui) or input.hit(c.GLFW_KEY_L)) {
+            a.hostLan();
+            return true;
+        }
+        for (s.rooms[0..s.n], 0..) |*r, i| if (hud_mod.roomButton(ui, i, r.humans, r.same_version)) {
+            a.joinAt(r.at, r.code[0..r.code_len]);
+            return true;
+        };
+        return false;
+    }
+    /// Open a room on this machine for the local network, and sit down in it.
+    fn hostLan(a: *App) void {
+        a.hosted = lan_play.Hosted.start(a.gpa, a.io) catch {
+            a.notice = "无法开房间";
+            return;
+        };
+        a.joinAt(.{ .ip4 = .loopback(@import("net/lan.zig").port) }, &a.hosted.?.code);
+    }
     fn leaveNet(a: *App) !void {
         if (a.net) |n| n.deinit();
         a.net = null;
+        if (a.hosted) |h| h.finish();
+        a.hosted = null;
         try a.newGame(.{ .seed = a.seed, .autoplay = true });
         a.selecting = true;
     }
@@ -407,7 +441,7 @@ pub const App = struct {
                 a.enter();
             } else if (a.stage == null and (hud_mod.sideButton(ui, a.side) or input.hit(c.GLFW_KEY_TAB))) {
                 a.side ^= 1;
-            } else if (a.net != null) {} else if (a.stage == null and (hud_mod.joinButton(ui, a.notice) or input.hit(c.GLFW_KEY_J))) {
+            } else if (a.net != null) {} else if (a.stage == null and a.lanMenu(ui)) {} else if (a.stage == null and (hud_mod.joinButton(ui, a.notice) or input.hit(c.GLFW_KEY_J))) {
                 const clip = c.glfwGetClipboardString(a.window);
                 a.join(if (clip) |p| std.mem.span(p) else "");
             } else if (a.stage == null and (hud_mod.trainButton(ui) or input.hit(c.GLFW_KEY_T))) {

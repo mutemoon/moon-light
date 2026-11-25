@@ -10,6 +10,9 @@ pub const Udp = if (windows) @import("win/udp.zig").Udp else struct {
     pub fn bind(io: std.Io, addr: net.IpAddress) !Self {
         return .{ .s = try addr.bind(io, .{ .mode = .dgram }) };
     }
+    pub fn bindBroadcast(io: std.Io, addr: net.IpAddress) !Self {
+        return .{ .s = try addr.bind(io, .{ .mode = .dgram, .allow_broadcast = true }) };
+    }
     pub fn close(u: *const Self, io: std.Io) void {
         u.s.close(io);
     }

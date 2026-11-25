@@ -187,6 +187,20 @@ pub const Game = struct {
         });
     }
 
+    pub fn flash(g: *Game, p: Vec2, src: Entity, kind: types.Flash) void {
+        g.flashLight(p, kind);
+        g.emit(.{ .flash = .{ .p = p, .src = src, .kind = kind } });
+    }
+    /// Only the light; mirrored matches call this when the event arrives.
+    pub fn flashLight(g: *Game, p: Vec2, kind: types.Flash) void {
+        g.fx(p, switch (kind) {
+            .blink => .{ .kind = .burst, .dur = 0.35, .radius = 120, .color = style.gold },
+            .teleport => .{ .kind = .burst, .dur = 0.6, .radius = 180, .color = style.moon },
+            .level => .{ .kind = .burst, .dur = 0.8, .radius = 200, .color = style.gold },
+            .lifeline => .{ .kind = .burst, .dur = 0.5, .radius = 180, .color = style.gold },
+        });
+    }
+
     pub fn fx(g: *Game, p: Vec2, f: comp.Fx) void {
         _ = g.w.spawnWith(.{ .pos = comp.Position{ .p = p, .prev = p }, .fx = f });
     }
@@ -311,10 +325,10 @@ pub const Game = struct {
                 const pos = g.w.get(e, .pos).?;
                 const d = p.sub(pos.p);
                 const l = @min(d.len(), blink_range);
-                g.fx(pos.p, .{ .kind = .burst, .dur = 0.35, .radius = 120, .color = style.gold });
+                g.flash(pos.p, e, .blink);
                 pos.p = g.nav.snap(pos.p.add(d.norm().mul(l)));
                 pos.prev = pos.p;
-                g.fx(pos.p, .{ .kind = .burst, .dur = 0.35, .radius = 120, .color = style.gold });
+                g.flash(pos.p, e, .blink);
                 h.blink_cd = 180;
                 o.* = .{};
                 movement.stop(g.w.get(e, .mover).?);
@@ -434,7 +448,7 @@ pub const Game = struct {
         pos.prev = p;
         g.w.get(e, .order).?.* = .{};
         movement.stop(g.w.get(e, .mover).?);
-        g.fx(p, .{ .kind = .burst, .dur = 0.6, .radius = 180, .color = style.moon });
+        g.flash(p, e, .teleport);
     }
 
     pub fn fxSystem(g: *Game) void {
@@ -464,7 +478,7 @@ pub const Game = struct {
             h.level += 1;
             h.points += 1;
             g.emit(.{ .level_up = .{ .hero = e } });
-            g.fx(g.w.get(e, .pos).?.p, .{ .kind = .burst, .dur = 0.8, .radius = 200, .color = style.gold });
+            g.flash(g.w.get(e, .pos).?.p, e, .level);
         }
     }
 };

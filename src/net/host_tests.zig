@@ -204,3 +204,63 @@ test "mirror: what a client draws equals what the server has" {
     const b = h.g.w.get(h.g.seatHero(0), .hero).?;
     try expect(a.level == b.level and a.gold == @floor(b.gold) and a.points == b.points and std.meta.eql(a.rank, b.rank));
 }
+
+test "prediction: the hero starts walking on the next step despite 200 ms of lag, and ends where the server puts it" {
+    var prng: std.Random.DefaultPrng = .init(8);
+    const key = wire.roomKey("x");
+    const h = try host_mod.Host.init(gpa, .{ .key = key, .wait_for = 1 }, 4, prng.random());
+    defer h.deinit();
+    const c = try client_mod.Client.init(gpa, key, .{ .match = 0, .ident = 1, .seat = 0, .expires_ms = 1, .key = @splat(3) }, prng.random());
+    defer c.deinit();
+    const Pipe = struct {
+        const P = struct { at: u32, len: usize, b: [wire.mtu]u8 };
+        var down: std.ArrayList(P) = .empty;
+        var up: std.ArrayList(P) = .empty;
+        var now: u32 = 0;
+        fn put(q: *std.ArrayList(P), b: []const u8) void {
+            var p: P = .{ .at = now + 3, .len = b.len, .b = undefined };
+            @memcpy(p.b[0..b.len], b);
+            q.append(gpa, p) catch unreachable;
+        }
+        fn send(_: *anyopaque, _: std.Io.net.IpAddress, b: []const u8) void {
+            put(&down, b);
+        }
+    };
+    defer Pipe.down.deinit(gpa);
+    defer Pipe.up.deinit(gpa);
+    const Local = struct {
+        var g: ?*game.Game = null;
+        fn fresh(_: void) anyerror!*game.Game {
+            g = try game.Game.create(gpa, .{ .sandbox = true });
+            return g.?;
+        }
+    };
+    defer Local.g.?.destroy();
+    var dummy: u8 = 0;
+    const out: host_mod.Out = .{ .ctx = &dummy, .send = Pipe.send };
+    var start: @import("../math.zig").Vec2 = .{};
+    for (0..330) |i| {
+        Pipe.now = @intCast(i);
+        const t = @as(f64, @floatFromInt(i)) / 30.0;
+        while (Pipe.up.items.len > 0 and Pipe.up.items[0].at <= i) {
+            const p = Pipe.up.orderedRemove(0);
+            h.receive(here, p.b[0..p.len], t, 0, out);
+        }
+        while (Pipe.down.items.len > 0 and Pipe.down.items[0].at <= i) {
+            const p = Pipe.down.orderedRemove(0);
+            c.receive(p.b[0..p.len], t);
+        }
+        try h.step(t, out);
+        try c.advance({}, Local.fresh);
+        const drawn = if (c.mirror) |m| m.g.w.get(m.g.player, .pos).?.p else start;
+        if (i == 89) start = drawn;
+        if (i == 90) c.command(.{ .move = start.add(.{ .x = 900, .y = 900 }) });
+        if (i == 92) try expect(drawn.dist(start) > 10); // long before any answer could be back
+        var buf: [wire.mtu]u8 = undefined;
+        if (c.poll(t, &buf)) |b| Pipe.put(&Pipe.up, b);
+    }
+    const real = h.g.w.get(h.g.seatHero(0), .pos).?.p;
+    const drawn = c.mirror.?.g.w.get(c.mirror.?.g.player, .pos).?.p;
+    try expect(real.dist(start) > 800 and drawn.dist(real) < 10 and c.predictor.snaps == 0);
+    try expect(c.predictor.error_sum / @as(f64, @floatFromInt(c.predictor.error_n)) < 25);
+}
