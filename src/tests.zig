@@ -433,3 +433,20 @@ test "scale: a calm, wounded bot recalls" {
     run(g, 2);
     try expect(g.w.get(e, .hero).?.recall > 0);
 }
+
+test "ten players clicking across the map every tick cannot stall the simulation, and still arrive" {
+    const g = try Game.create(std.testing.allocator, .{ .seed = 2, .roster = @splat(@splat(.{ .control = .human, .hero = .warden })) });
+    defer g.destroy();
+    var worst: i32 = map.tick_budget;
+    for (0..300) |i| {
+        for (0..10) |s| g.command(g.seatHero(@intCast(s)), .{ .move = if ((i + s) % 2 == 0) .{ .x = 900, .y = 13000 } else .{ .x = 13000, .y = 900 } });
+        g.tick();
+        worst = @min(worst, g.nav.budget);
+    }
+    try expect(worst > -20000); // at most one whole-map search past the limit
+    const goal: math.Vec2 = .{ .x = 2400, .y = 2400 };
+    for (0..10) |s| g.command(g.seatHero(@intCast(s)), .{ .move = goal });
+    const from = g.w.get(g.seatHero(0), .pos).?.p.dist(goal);
+    run(g, 2);
+    try expect(g.w.get(g.seatHero(0), .pos).?.p.dist(goal) < from - 200 or from < 200);
+}

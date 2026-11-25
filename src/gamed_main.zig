@@ -19,20 +19,24 @@ const Config = struct {
 };
 
 pub fn main(init: std.process.Init) !void {
+    const arena = init.arena.allocator();
     var cfg: Config = .{};
     var it = try init.minimal.args.iterateAllocator(init.arena.allocator());
     _ = it.next();
     const eq = std.mem.eql;
     while (it.next()) |a| {
         const v = it.next() orelse return error.MissingArgument;
-        if (eq(u8, a, "--port")) cfg.port = try std.fmt.parseInt(u16, v, 10) else if (eq(u8, a, "--workers")) cfg.workers = try std.fmt.parseInt(u8, v, 10) else if (eq(u8, a, "--wait")) cfg.wait = try std.fmt.parseInt(u4, v, 10) else if (eq(u8, a, "--rematch")) cfg.rematch = try std.fmt.parseFloat(f32, v) else if (eq(u8, a, "--seconds")) cfg.seconds = try std.fmt.parseFloat(f64, v) else if (eq(u8, a, "--code")) try cfg.codes.append(init.gpa, v) else return error.UnknownArgument;
+        if (eq(u8, a, "--port")) cfg.port = try std.fmt.parseInt(u16, v, 10) else if (eq(u8, a, "--workers")) cfg.workers = try std.fmt.parseInt(u8, v, 10) else if (eq(u8, a, "--wait")) cfg.wait = try std.fmt.parseInt(u4, v, 10) else if (eq(u8, a, "--rematch")) cfg.rematch = try std.fmt.parseFloat(f32, v) else if (eq(u8, a, "--seconds")) cfg.seconds = try std.fmt.parseFloat(f64, v) else if (eq(u8, a, "--rooms")) {
+            // Load tests: LOAD-0, LOAD-1, ...
+            for (0..try std.fmt.parseInt(u32, v, 10)) |i| try cfg.codes.append(arena, try std.fmt.allocPrint(arena, "LOAD-{d}", .{i}));
+        } else if (eq(u8, a, "--code")) try cfg.codes.append(arena, v) else return error.UnknownArgument;
     }
     if (cfg.codes.items.len == 0 or cfg.workers == 0 or cfg.wait == 0 or cfg.wait > 10) {
         std.debug.print("usage: moba-gamed --code CODE [--port 27600] [--workers 1] [--wait 2] [--rematch 25] [--seconds 0]\n", .{});
         return error.Usage;
     }
     // Built once, before any thread reads it.
-    game.map.terrain.ensure();
+    game.map.ensure();
     const threads = try init.gpa.alloc(std.Thread, cfg.workers);
     defer init.gpa.free(threads);
     for (threads, 0..) |*t, i| t.* = try std.Thread.spawn(.{}, run, .{ init.gpa, init.io, &cfg, i });
@@ -51,11 +55,24 @@ const Socket = struct {
     s: Udp,
     io: std.Io,
     failed: u64 = 0,
+    // Outgoing packets gather here and leave together (sendmmsg on Linux).
+    n: usize = 0,
+    to: [batch]Addr = undefined,
+    out: [batch]std.Io.net.OutgoingMessage = undefined,
+    bytes: [batch][wire.mtu]u8 = undefined,
+    const batch = 64;
+
     fn send(ctx: *anyopaque, to: Addr, bytes: []const u8) void {
         const k: *Socket = @ptrCast(@alignCast(ctx));
-        k.s.send(k.io, &to, bytes) catch {
-            k.failed += 1;
-        };
+        if (k.n == batch) k.flush();
+        @memcpy(k.bytes[k.n][0..bytes.len], bytes);
+        k.to[k.n] = to;
+        k.out[k.n] = .{ .address = &k.to[k.n], .data_ptr = &k.bytes[k.n], .data_len = bytes.len };
+        k.n += 1;
+    }
+    fn flush(k: *Socket) void {
+        k.failed += k.s.sendMany(k.io, k.out[0..k.n]);
+        k.n = 0;
     }
 };
 
@@ -95,6 +112,7 @@ fn work(gpa: std.mem.Allocator, io: std.Io, cfg: *const Config, index: usize) !v
             const secs = @as(f64, @floatFromInt(now)) / 1e9;
             const ms: u64 = @intCast(@divTrunc(std.Io.Clock.real.now(io).nanoseconds, std.time.ns_per_ms));
             for (messages[0..n]) |m| route(rooms.items, m.from, m.data, secs, ms, out);
+            sock.flush();
             if (err) |e| switch (e) {
                 error.Timeout => {},
                 // Answers to our packets from vanished peers surface here on some systems.
@@ -105,6 +123,7 @@ fn work(gpa: std.mem.Allocator, io: std.Io, cfg: *const Config, index: usize) !v
         }
         const start = now;
         for (rooms.items) |h| try h.step(@as(f64, @floatFromInt(now)) / 1e9, out);
+        sock.flush();
         now = t0.durationTo(clock.now(io)).nanoseconds;
         busy += now - start;
         worst = @max(worst, now - start);

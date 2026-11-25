@@ -346,6 +346,7 @@ pub const Game = struct {
             return;
         }
         g.time += dt;
+        g.nav.budget = map.tick_budget;
         g.waveSystem();
         combat.relightSystem(g);
         combat.vulnerabilitySystem(g);

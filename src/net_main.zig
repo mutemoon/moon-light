@@ -7,10 +7,11 @@ const replay = @import("net/replay.zig");
 const state_hash = @import("sim/hash.zig");
 
 const soak = @import("net/soak.zig");
+const load = @import("net/load.zig");
 const wire = @import("net/wire.zig");
 const rep = @import("net/rep.zig");
 
-const usage = "net: fingerprint | record FILE [seed] [minutes] [humans] | verify FILE | bench | soak [key=value ...]\n";
+const usage = "net: fingerprint | record FILE [seed] [minutes] [humans] | verify FILE | bench | soak [key=value ...] | load [key=value ...]\n";
 
 pub fn main(init: std.process.Init) !void {
     var it = try init.minimal.args.iterateAllocator(init.arena.allocator());
@@ -35,15 +36,14 @@ pub fn main(init: std.process.Init) !void {
         return;
     }
     if (eq(u8, cmd, "bench")) return bench(init);
+    if (eq(u8, cmd, "load")) {
+        const r = try load.run(init.gpa, init.io, try options(load.Options, &it));
+        try report(init.io, r);
+        if (!r.ok) std.process.exit(1);
+        return;
+    }
     if (eq(u8, cmd, "soak")) {
-        var p: soak.Profile = .{};
-        while (it.next()) |a| {
-            const i = std.mem.indexOfScalar(u8, a, '=') orelse return fail(init.io, "soak: key=value");
-            inline for (comptime std.meta.fieldNames(soak.Profile)) |n| if (eq(u8, n, a[0..i])) {
-                const F = @FieldType(soak.Profile, n);
-                @field(p, n) = if (F == bool) eq(u8, a[i + 1 ..], "true") else if (F == f32) try std.fmt.parseFloat(f32, a[i + 1 ..]) else try std.fmt.parseInt(F, a[i + 1 ..], 10);
-            };
-        }
+        const p = try options(soak.Profile, &it);
         const r = try soak.run(init.gpa, p);
         try report(init.io, r);
         if (!r.ok) std.process.exit(1);
@@ -51,6 +51,21 @@ pub fn main(init: std.process.Init) !void {
     }
     std.debug.print(usage, .{});
     return fail(init.io, "usage");
+}
+
+/// `key=value` arguments onto a struct of defaults.
+fn options(comptime T: type, it: anytype) !T {
+    var p: T = .{};
+    outer: while (it.next()) |a| {
+        const i = std.mem.indexOfScalar(u8, a, '=') orelse return error.ExpectedKeyValue;
+        inline for (comptime std.meta.fieldNames(T)) |n| if (std.mem.eql(u8, n, a[0..i])) {
+            const F = @FieldType(T, n);
+            @field(p, n) = if (F == bool) std.mem.eql(u8, a[i + 1 ..], "true") else if (F == f32) try std.fmt.parseFloat(f32, a[i + 1 ..]) else try std.fmt.parseInt(F, a[i + 1 ..], 10);
+            continue :outer;
+        };
+        return error.UnknownOption;
+    }
+    return p;
 }
 
 fn report(io: std.Io, v: anytype) !void {
@@ -124,7 +139,7 @@ fn bench(init: std.process.Init) !void {
     }
     const codec_ns: u64 = @intCast(@divTrunc(t.durationTo(clock.now(init.io)).nanoseconds, n));
     var world: usize = @sizeOf(game.comp.World);
-    inline for (comptime @typeInfo(game.comp.Spec).@"struct".field_types) |C| world += @as(usize, game.comp.World.capacity_n) * (@sizeOf(C) + 4);
+    inline for (comptime @typeInfo(game.comp.Spec).@"struct".field_types) |C| world += @sizeOf(game.comp.World.Store(C));
     try report(init.io, .{
         .ok = true,
         .tick_us_p50 = samples[ticks / 2] / 1000,

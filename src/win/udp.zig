@@ -76,6 +76,13 @@ pub const Udp = struct {
         const sa: Sockaddr = .from(to);
         if (sendto(u.s, bytes.ptr, @intCast(bytes.len), 0, &sa, sa.len()) < 0) return error.NetworkUnreachable;
     }
+    pub fn sendMany(u: *const Udp, io: std.Io, messages: []net.OutgoingMessage) usize {
+        var failed: usize = 0;
+        for (messages) |m| u.send(io, m.address, m.data_ptr[0..m.data_len]) catch {
+            failed += 1;
+        };
+        return failed;
+    }
     pub fn receive(u: *const Udp, _: std.Io, messages: []net.IncomingMessage, data: []u8, ns: i96) struct { ?net.Socket.ReceiveTimeoutError, usize } {
         const each = data.len / messages.len;
         if (ns > 0) {

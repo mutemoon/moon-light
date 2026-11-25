@@ -9,6 +9,7 @@ const Entity = ecs.Entity;
 pub const Position = struct { p: Vec2, prev: Vec2, face: f32 = 0, prev_face: f32 = 0 };
 
 pub const Unit = struct {
+    pub const max_count = 512;
     kind: data.UnitKind,
     team: u8,
     radius: f32,
@@ -24,6 +25,7 @@ pub const Unit = struct {
 pub const Credit = struct { hero: Entity = .none, time: f32 = -100 };
 
 pub const Health = struct {
+    pub const max_count = 512;
     hp: f32,
     max: f32,
     shield: f32 = 0,
@@ -33,6 +35,7 @@ pub const Health = struct {
 };
 
 pub const Mover = struct {
+    pub const max_count = 512;
     path: [map.max_path]Vec2 = undefined,
     len: usize = 0,
     i: usize = 0,
@@ -47,12 +50,14 @@ pub const Mover = struct {
 
 pub const OrderKind = enum { idle, move, attack, attack_move };
 pub const Order = struct {
+    pub const max_count = 512;
     kind: OrderKind = .idle,
     target: Entity = .none,
     point: Vec2 = .{},
 };
 
 pub const Attack = struct {
+    pub const max_count = 512;
     cd: f32 = 0,
     windup: f32 = 0, // >0 while winding up
     target: Entity = .none,
@@ -69,6 +74,7 @@ pub const Buff = struct {
     src: Entity = .none,
 };
 pub const Buffs = struct {
+    pub const max_count = 512;
     list: [10]Buff = @splat(.{}),
 
     pub fn has(b: *const Buffs, k: BuffKind) bool {
@@ -99,9 +105,14 @@ pub const Buffs = struct {
     }
 };
 
-pub const LaneWalker = struct { lane: u8, wp: usize = 0 };
+pub const LaneWalker = struct {
+    pub const max_count = 480;
+    lane: u8,
+    wp: usize = 0,
+};
 
 pub const Tower = struct {
+    pub const max_count = 48;
     lane: u8,
     tier: u8,
     target: Entity = .none,
@@ -114,6 +125,7 @@ pub const Tower = struct {
 pub const Cast = struct { slot: u8 = 255, t: f32 = 0, at: Vec2 = .{} };
 
 pub const Hero = struct {
+    pub const max_count = 16;
     kind: data.HeroKind,
     slot: u8, // index within team
     level: u8 = 1,
@@ -148,7 +160,13 @@ pub const Hero = struct {
     }
 };
 
-pub const Bot = struct { lane: u8, think: f32 = 0, retreat: bool = false, next_item: usize = 0 };
+pub const Bot = struct {
+    pub const max_count = 16;
+    lane: u8,
+    think: f32 = 0,
+    retreat: bool = false,
+    next_item: usize = 0,
+};
 
 pub const DamageFlags = packed struct {
     basic: bool = false,
@@ -158,6 +176,7 @@ pub const DamageFlags = packed struct {
 };
 
 pub const Projectile = struct {
+    pub const max_count = 512;
     src: Entity,
     team: u8,
     speed: f32,
@@ -179,6 +198,7 @@ pub const Projectile = struct {
 };
 
 pub const Zone = struct {
+    pub const max_count = 128;
     src: Entity,
     team: u8,
     ability: *const data.Ability,
@@ -219,4 +239,4 @@ pub const Spec = struct {
     fx: Fx,
 };
 
-pub const World = ecs.World(Spec, 2048);
+pub const World = ecs.World(Spec, 1024);

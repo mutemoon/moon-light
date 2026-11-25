@@ -29,6 +29,7 @@ pub fn moveTo(g: *Game, m: *comp.Mover, from: Vec2, goal: Vec2) void {
         m.moving = true;
         return;
     }
+    if (g.nav.budget <= 0) return;
     m.len = g.nav.findPath(from, goal, &m.path);
     m.i = 0;
     m.goal = goal;

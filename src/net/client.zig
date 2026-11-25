@@ -209,7 +209,7 @@ pub const Client = struct {
         const out = &c.frames[head.tick % rep.ring];
         if (out.tick >= head.tick) return;
         out.tick = 0;
-        try rep.read(&r, base, out, c.seat);
+        try rep.read(&r, base, out, c.seat, head.tick);
         const n = try r.int(u6);
         if (n == 0 or n > rep.ring or n > head.tick) return error.BadValue;
         for (0..n) |k| {

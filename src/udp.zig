@@ -16,6 +16,20 @@ pub const Udp = if (windows) @import("win/udp.zig").Udp else struct {
     pub fn send(u: *const Self, io: std.Io, to: *const net.IpAddress, bytes: []const u8) !void {
         return u.s.send(io, to, bytes);
     }
+    /// Several datagrams in one system call where there is one. Returns how many could not be sent.
+    pub fn sendMany(u: *const Self, io: std.Io, messages: []net.OutgoingMessage) usize {
+        var from: usize = 0;
+        var failed: usize = 0;
+        while (from < messages.len) {
+            const err, const done = u.s.sendManyTimeout(io, messages[from..], .{}, .none);
+            from += done;
+            if (err != null) {
+                failed += 1;
+                from += 1; // give up on this one only
+            }
+        }
+        return failed;
+    }
     /// Waits up to `ns` for the first datagram, then takes what is there.
     pub fn receive(u: *const Self, io: std.Io, messages: []net.IncomingMessage, data: []u8, ns: i96) struct { ?net.Socket.ReceiveTimeoutError, usize } {
         for (messages) |*m| m.* = .init;

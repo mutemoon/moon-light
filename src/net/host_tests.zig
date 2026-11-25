@@ -110,7 +110,7 @@ test "fuzz: decoding a damaged snapshot errors, never crashes" {
         @memcpy(bad[0..good.len], good);
         for (0..rng.intRangeAtMost(u8, 1, 4)) |_| bad[rng.uintLessThan(usize, good.len)] ^= @as(u8, 1) << rng.int(u3);
         var r: @import("bits.zig").Reader = .{ .buf = bad[0..rng.intRangeAtMost(usize, 1, good.len)] };
-        rep.read(&r, h.empty, out, 0) catch continue;
+        rep.read(&r, h.empty, out, 0, h.tick) catch continue;
         m.apply(out);
     }
 }
@@ -163,7 +163,7 @@ test "fog: a hero in brush is absent from the enemy's bytes and back when it act
     var w: @import("bits.zig").Writer = .{ .buf = &buf };
     try rep.write(&w, h.empty, f, 0, &.{f});
     var r: @import("bits.zig").Reader = .{ .buf = try w.finish() };
-    try rep.read(&r, h.empty, got, 0);
+    try rep.read(&r, h.empty, got, 0, h.tick);
     try expect(!got.seen[0].isSet(slot));
     h.g.w.get(hero, .unit).?.reveal = 1;
     try h.step(0, out);
@@ -187,13 +187,13 @@ test "mirror: what a client draws equals what the server has" {
     var w: @import("bits.zig").Writer = .{ .buf = &buf };
     try rep.write(&w, h.empty, f, 0, &.{f});
     var r: @import("bits.zig").Reader = .{ .buf = try w.finish() };
-    try rep.read(&r, h.empty, got, 0);
+    try rep.read(&r, h.empty, got, 0, h.tick);
     m.apply(got);
     for (0..rep.max_slots) |s| {
         if (!f.seen[0].isSet(s)) continue;
         const mine = m.ents[s];
         const real = h.track.by_slot[s];
-        try expect(g.w.get(mine, .pos).?.p.dist(h.g.w.get(real, .pos).?.p) < 0.13);
+        try expect(g.w.get(mine, .pos).?.p.dist(h.g.w.get(real, .pos).?.p) < 0.9);
         const a = g.w.get(mine, .unit) orelse continue;
         const b = h.g.w.get(real, .unit).?;
         try expect(a.kind == b.kind and a.team == b.team and a.alive == b.alive and g.seen(mine, 0));

@@ -37,6 +37,23 @@ pub const Pos = struct {
     }
 };
 
+/// Movement during the last tick, in Pos steps; zero when it was a jump.
+pub const Vel = struct {
+    x: i11 = 0,
+    y: i11 = 0,
+    fn of(from: Vec2, to: Vec2) Vel {
+        const a: Pos = .of(from);
+        const b: Pos = .of(to);
+        return .{
+            .x = std.math.cast(i11, @as(i32, b.x) - a.x) orelse return .{},
+            .y = std.math.cast(i11, @as(i32, b.y) - a.y) orelse return .{},
+        };
+    }
+};
+
+/// Timers travel as simulation ticks, so both ends can count them down.
+const hz = 30;
+
 /// Fixed point: `T` counts steps of 1/scale, clamped.
 fn q(comptime T: type, scale: f32, v: f32) T {
     if (!std.math.isFinite(v)) return 0;
@@ -70,16 +87,18 @@ pub fn ability(r: AbilityRef) *const data.Ability {
 const Flag = enum { shield, stun, root, slow, burn, empower, regen };
 const flag_count = std.enums.values(Flag).len;
 
+const Casting = struct { slot: u2, t: u8, at: Pos };
 pub const Unit = struct {
     meta: struct { kind: data.UnitKind = .hero, team: u1 = 0, seat: Seat = seats, lane: u2 = 0, tier: u2 = 0, empowered: bool = false } = .{},
-    place: struct { pos: Pos = .{}, face: u9 = 0 } = .{},
+    place: struct { pos: Pos = .{}, vel: Vel = .{}, face: u9 = 0 } = .{},
     vital: struct { hp: u14 = 0, max: u14 = 0, shield: u14 = 0, mp: u13 = 0, alive: bool = true, vulnerable: bool = false } = .{},
-    act: struct { cd: u10 = 0, windup: u9 = 0, anim: u5 = 0, target: NetId = .{}, as_pct: u9 = 0 } = .{},
-    state: struct { flags: [flag_count]bool = @splat(false), dash: ?struct { slot: u3, dir: u9 } = null, recall: u8 = 0, cast: ?struct { slot: u2, t: u9, at: Pos } = null, cracks: u13 = 0, shell: u7 = 0 } = .{},
+    act: struct { cd: u10 = 0, windup: u8 = 0, anim: u5 = 0, target: NetId = .{}, as_pct: u9 = 0 } = .{},
+    state: struct { flags: [flag_count]bool = @splat(false), dash: ?struct { slot: u3, dir: u9 } = null, recall: u8 = 0, cast: ?Casting = null, cracks: u13 = 0, shell: u7 = 0 } = .{},
 };
 pub const Proj = struct {
     shot: struct { src: NetId = .{}, team: u1 = 0, target: NetId = .{}, ability: ?AbilityRef = null, crit: bool = false, dir: u9 = 0, size: u8 = 0 } = .{},
     pos: Pos = .{},
+    vel: Vel = .{},
 };
 pub const Zone = struct {
     made: struct { src: NetId = .{}, team: u1 = 0, pos: Pos = .{}, ability: AbilityRef = .{ .hero = .warden, .slot = 0 }, total: u8 = 0 } = .{},
@@ -92,7 +111,7 @@ pub const HeroPub = struct {
     kind: data.HeroKind = .warden,
     human: bool = false,
     level: u5 = 1,
-    respawn: u10 = 0,
+    respawn: u12 = 0,
     items: [6]data.ItemId = @splat(.none),
     score: struct { kills: u8 = 0, deaths: u8 = 0, assists: u8 = 0, cs: u10 = 0, total_gold: u12 = 0 } = .{}, // gold in tens
 };
@@ -129,6 +148,9 @@ pub const Tracker = struct {
     used: Slots = .empty,
     gens: [max_slots]u8 = @splat(0),
     by_slot: [max_slots]Entity = @splat(.none),
+    /// Previous capture, to keep records on the course already announced.
+    last: [max_slots]Body = undefined,
+    last_gen: [max_slots]u8 = @splat(0),
     dropped: u32 = 0, // entities that found no slot
 
     pub fn id(t: *const Tracker, e: Entity) NetId {
@@ -175,7 +197,11 @@ pub const Tracker = struct {
                 continue;
             }
             f.gens[s] = t.gens[s];
-            f.bodies[s] = t.body(g, e);
+            var b = t.body(g, e);
+            if (t.last_gen[s] == t.gens[s]) settle(&b, &t.last[s]);
+            t.last[s] = b;
+            t.last_gen[s] = t.gens[s];
+            f.bodies[s] = b;
             for (0..2) |team| if (visible(g, e, @intCast(team))) f.seen[team].set(s);
         }
         f.globals = .{ .match = meta.match, .waiting_for = meta.waiting_for, .clock = @intFromFloat(@round(g.time / game.dt)), .tally = .{
@@ -186,7 +212,7 @@ pub const Tracker = struct {
         for (0..seats) |i| {
             const e = g.seatHero(@intCast(i));
             const h = g.w.get(e, .hero).?;
-            f.globals.heroes[i] = .{ .kind = h.kind, .human = meta.human[i], .level = @intCast(h.level), .respawn = q(u10, 10, h.respawn), .items = h.items, .score = .{
+            f.globals.heroes[i] = .{ .kind = h.kind, .human = meta.human[i], .level = @intCast(h.level), .respawn = q(u12, hz, h.respawn), .items = h.items, .score = .{
                 .kills = @truncate(h.kills),
                 .deaths = @truncate(h.deaths),
                 .assists = @truncate(h.assists),
@@ -196,10 +222,10 @@ pub const Tracker = struct {
             var own: Own = .{ .purse = .{ .gold = q(u17, 1, @floor(h.gold)), .xp = q(u14, 1, h.xp) }, .ranks = .{ .points = @intCast(h.points) } };
             for (0..4) |k| {
                 own.ranks.rank[k] = @intCast(h.rank[k]);
-                own.cds.cd[k] = q(u14, 32, h.cd[k]);
-                own.cds.max[k] = q(u14, 32, h.cd_max[k]);
+                own.cds.cd[k] = q(u14, hz, h.cd[k]);
+                own.cds.max[k] = q(u14, hz, h.cd_max[k]);
             }
-            own.cds.blink = q(u13, 32, h.blink_cd);
+            own.cds.blink = q(u13, hz, h.blink_cd);
             f.own[i] = own;
         }
     }
@@ -214,13 +240,13 @@ pub const Tracker = struct {
             .crit = p.flags.crit,
             .dir = qang(p.dir.angle()),
             .size = q(u8, 1, p.size),
-        }, .pos = .of(pos.p) } };
-        if (g.w.get(e, .zone)) |z| return .{ .zone = .{ .made = .{ .src = t.id(z.src), .team = @intCast(z.team), .pos = .of(pos.p), .ability = abilityRef(z.ability), .total = q(u8, 32, z.total_delay) }, .delay = q(u8, 32, z.delay) } };
+        }, .pos = .of(pos.p), .vel = .of(pos.prev, pos.p) } };
+        if (g.w.get(e, .zone)) |z| return .{ .zone = .{ .made = .{ .src = t.id(z.src), .team = @intCast(z.team), .pos = .of(pos.p), .ability = abilityRef(z.ability), .total = q(u8, hz, z.total_delay) }, .delay = q(u8, hz, z.delay) } };
         const u = g.w.get(e, .unit).?;
         const hp = g.w.get(e, .health).?;
         var out: Unit = .{};
         out.meta = .{ .kind = u.kind, .team = @intCast(u.team), .empowered = u.empowered };
-        out.place = .{ .pos = .of(pos.p), .face = qang(pos.face) };
+        out.place = .{ .pos = .of(pos.p), .vel = .of(pos.prev, pos.p), .face = qang(pos.face) };
         out.vital = .{ .hp = qhp(hp.hp), .max = qhp(hp.max), .shield = q(u14, 1, hp.shield), .alive = u.alive };
         if (g.w.get(e, .tower)) |w| {
             out.meta.lane = @intCast(w.lane);
@@ -229,9 +255,9 @@ pub const Tracker = struct {
             out.act.target = t.id(w.target);
         }
         if (g.w.get(e, .attack)) |a| {
-            out.act.cd = q(u10, 128, a.cd);
-            out.act.windup = q(u9, 128, a.windup);
-            out.act.anim = q(u5, 31, a.anim);
+            out.act.cd = q(u10, hz, a.cd);
+            out.act.windup = q(u8, hz, a.windup);
+            out.act.anim = q(u5, 15, a.anim);
             if (!g.w.has(e, .tower)) out.act.target = t.id(a.target);
         }
         if (g.w.get(e, .buffs)) |b| inline for (comptime std.enums.values(Flag)) |fl| {
@@ -244,11 +270,11 @@ pub const Tracker = struct {
         if (g.w.get(e, .hero)) |h| {
             out.meta.seat = @intCast(u.team * game.team_size + h.slot);
             out.vital.mp = q(u13, 1, h.mp);
-            out.state.recall = q(u8, 32, h.recall);
+            out.state.recall = q(u8, hz, h.recall);
             if (h.recall > 0) out.state.recall = @max(1, out.state.recall);
-            if (h.cast.slot < 4) out.state.cast = .{ .slot = @intCast(h.cast.slot), .t = q(u9, 128, h.cast.t), .at = .of(h.cast.at) };
+            if (h.cast.slot < 4) out.state.cast = .{ .slot = @intCast(h.cast.slot), .t = q(u8, hz, h.cast.t), .at = .of(h.cast.at) };
             out.state.cracks = q(u13, 1, h.kit.cracks);
-            out.state.shell = if (h.kit.shell > 0) @max(1, q(u7, 32, h.kit.shell)) else 0;
+            out.state.shell = if (h.kit.shell > 0) @max(1, q(u7, hz, h.kit.shell)) else 0;
         }
         return .{ .unit = out };
     }
@@ -263,6 +289,69 @@ pub const Tracker = struct {
 
 // ------------------------------------------------------------------ delta
 
+/// What both ends expect `n` ticks later if nothing special happens: things keep moving, timers run down.
+/// Anything that follows the expectation costs no bytes.
+fn ahead(v: anytype, n: u32) @TypeOf(v) {
+    var o = v;
+    const k: u6 = @intCast(@min(n, ring));
+    switch (@TypeOf(v)) {
+        Globals => {
+            if (n > 0) o.clock +|= k;
+            for (&o.heroes) |*h| h.respawn -|= k;
+        },
+        Own => {
+            for (&o.cds.cd) |*c| c.* -|= k;
+            o.cds.blink -|= k;
+        },
+        Body => switch (o) {
+            .unit => |*u| {
+                u.place.pos = move(u.place.pos, u.place.vel, k);
+                u.act.cd -|= k;
+                u.act.windup -|= k;
+                u.act.anim = @intCast(@as(u8, u.act.anim) -| @as(u8, k) * 2); // a swing settles in 7.5 ticks
+                if (u.state.cast) |*c| c.t -|= k;
+                if (u.state.recall > 0) u.state.recall +|= k;
+                u.state.shell -|= k;
+            },
+            .proj => |*p| p.pos = move(p.pos, p.vel, k),
+            .zone => |*z| z.delay -|= @intCast(k),
+        },
+        else => @compileError("no forecast"),
+    }
+    return o;
+}
+/// A record that is within a hair of where everyone already expects it stays exactly there: half a unit and a
+/// hundredth of a turn are invisible, and cost nothing on the wire.
+fn settle(b: *Body, last: *const Body) void {
+    if (std.meta.activeTag(b.*) != std.meta.activeTag(last.*)) return;
+    switch (b.*) {
+        .unit => |*u| {
+            const was = last.unit.place;
+            course(&u.place.pos, &u.place.vel, was.pos, was.vel);
+            const turn: i10 = @bitCast(@as(u10, u.place.face) -% @as(u10, was.face));
+            const t9: i9 = @truncate(turn);
+            if (@abs(t9) <= 4) u.place.face = was.face;
+        },
+        .proj => |*p| course(&p.pos, &p.vel, last.proj.pos, last.proj.vel),
+        .zone => {},
+    }
+}
+fn course(pos: *Pos, vel: *Vel, was: Pos, was_vel: Vel) void {
+    const stopped = vel.x == 0 and vel.y == 0;
+    const near = @abs(@as(i32, vel.x) - was_vel.x) <= 3 and @abs(@as(i32, vel.y) - was_vel.y) <= 3;
+    // Standing still must be exact, or it would creep.
+    if (near and (!stopped or (was_vel.x == 0 and was_vel.y == 0))) vel.* = was_vel;
+    const want = move(was, vel.*, 1);
+    if (@abs(@as(i32, pos.x) - want.x) <= 4 and @abs(@as(i32, pos.y) - want.y) <= 4) pos.* = want;
+}
+fn move(p: Pos, v: Vel, n: u6) Pos {
+    const top = std.math.maxInt(u17);
+    return .{
+        .x = @intCast(std.math.clamp(@as(i32, p.x) + @as(i32, v.x) * n, 0, top)),
+        .y = @intCast(std.math.clamp(@as(i32, p.y) + @as(i32, v.y) * n, 0, top)),
+    };
+}
+
 /// One bit per unchanged field, recursively. Positions move as short offsets when they can.
 pub noinline fn diff(w: *bits.Writer, base: anytype, cur: @TypeOf(base)) bits.Error!void {
     const T = @TypeOf(base);
@@ -272,6 +361,12 @@ pub noinline fn diff(w: *bits.Writer, base: anytype, cur: @TypeOf(base)) bits.Er
     if (T == Pos) {
         const dx = @as(i32, cur.x) - base.x;
         const dy = @as(i32, cur.y) - base.y;
+        const tiny = @abs(dx) < 8 and @abs(dy) < 8;
+        try w.int(u1, @intFromBool(tiny));
+        if (tiny) {
+            try w.int(u4, @bitCast(@as(i4, @intCast(dx))));
+            return w.int(u4, @bitCast(@as(i4, @intCast(dy))));
+        }
         const short = @abs(dx) < 512 and @abs(dy) < 512;
         try w.int(u1, @intFromBool(short));
         if (!short) return codec.encode(w, cur);
@@ -291,9 +386,16 @@ pub noinline fn patch(r: *bits.Reader, base: anytype) bits.Error!@TypeOf(base) {
     const T = @TypeOf(base);
     if (try r.int(u1) == 0) return base;
     if (T == Pos) {
-        if (try r.int(u1) == 0) return codec.decode(r, Pos);
-        const x = @as(i32, base.x) + @as(i10, @bitCast(try r.int(u10)));
-        const y = @as(i32, base.y) + @as(i10, @bitCast(try r.int(u10)));
+        var x: i32 = base.x;
+        var y: i32 = base.y;
+        if (try r.int(u1) == 1) {
+            x += @as(i4, @bitCast(try r.int(u4)));
+            y += @as(i4, @bitCast(try r.int(u4)));
+        } else {
+            if (try r.int(u1) == 0) return codec.decode(r, Pos);
+            x += @as(i10, @bitCast(try r.int(u10)));
+            y += @as(i10, @bitCast(try r.int(u10)));
+        }
         return .{ .x = std.math.cast(u17, x) orelse return error.BadValue, .y = std.math.cast(u17, y) orelse return error.BadValue };
     }
     switch (@typeInfo(T)) {
@@ -318,8 +420,9 @@ const Op = enum { remove, update, create };
 /// `between` are the frames after base up to and including cur, for their events.
 pub noinline fn write(w: *bits.Writer, base: *const Frame, cur: *const Frame, seat: Seat, between: []const *const Frame) bits.Error!void {
     const team = seat / game.team_size;
-    try diff(w, base.globals, cur.globals);
-    try diff(w, base.own[seat], cur.own[seat]);
+    const n = if (base.tick == 0) 0 else cur.tick - base.tick;
+    try diff(w, ahead(base.globals, n), cur.globals);
+    try diff(w, ahead(base.own[seat], n), cur.own[seat]);
     const old = &base.seen[team];
     const now = &cur.seen[team];
     for (0..max_slots) |s| {
@@ -328,14 +431,15 @@ pub noinline fn write(w: *bits.Writer, base: *const Frame, cur: *const Frame, se
         if (!had and !has) continue;
         const same = had and has and base.gens[s] == cur.gens[s];
         const op: Op = if (!has) .remove else if (same and std.meta.activeTag(base.bodies[s]) == std.meta.activeTag(cur.bodies[s])) .update else .create;
-        if (op == .update and std.meta.eql(base.bodies[s], cur.bodies[s])) continue;
+        const from = if (op == .update) ahead(base.bodies[s], n) else undefined;
+        if (op == .update and std.meta.eql(from, cur.bodies[s])) continue;
         try w.int(u1, 1);
         try w.int(u8, @intCast(s));
         try codec.encode(w, op);
         switch (op) {
             .remove => {},
             .update => switch (cur.bodies[s]) {
-                inline else => |b, tag| try diff(w, @field(base.bodies[s], @tagName(tag)), b),
+                inline else => |b, tag| try diff(w, @field(from, @tagName(tag)), b),
             },
             .create => {
                 try w.int(u8, cur.gens[s]);
@@ -351,22 +455,23 @@ pub noinline fn write(w: *bits.Writer, base: *const Frame, cur: *const Frame, se
     for (between) |f| try f.ev[team].write(w);
 }
 
-/// Client side of `write`. `out` must not alias `base`.
-pub noinline fn read(r: *bits.Reader, base: *const Frame, out: *Frame, seat: Seat) bits.Error!void {
-    out.globals = try patch(r, base.globals);
+/// Client side of `write`. `out` must not alias `base`; `out.tick` is not touched.
+pub noinline fn read(r: *bits.Reader, base: *const Frame, out: *Frame, seat: Seat, tick: u32) bits.Error!void {
+    const n = if (base.tick == 0) 0 else tick - base.tick;
+    out.globals = try patch(r, ahead(base.globals, n));
     out.own = base.own;
-    out.own[seat] = try patch(r, base.own[seat]);
+    out.own[seat] = try patch(r, ahead(base.own[seat], n));
     out.gens = base.gens;
     out.seen = base.seen;
     var it = base.seen[0].iterator(.{});
-    while (it.next()) |s| out.bodies[s] = base.bodies[s];
+    while (it.next()) |s| out.bodies[s] = ahead(base.bodies[s], n);
     while (try r.int(u1) == 1) {
         const s = try r.int(u8);
         switch (try codec.decode(r, Op)) {
             .remove => out.seen[0].unset(s),
             .update => {
                 if (!base.seen[0].isSet(s)) return error.BadValue;
-                switch (base.bodies[s]) {
+                switch (out.bodies[s]) {
                     inline else => |b, tag| out.bodies[s] = @unionInit(Body, @tagName(tag), try patch(r, b)),
                 }
             },
@@ -426,7 +531,7 @@ pub const Mirror = struct {
             const p = &f.globals.heroes[i];
             h.kind = p.kind;
             h.level = p.level;
-            h.respawn = uq(p.respawn, 10);
+            h.respawn = uq(p.respawn, hz);
             h.items = p.items;
             h.kills = p.score.kills;
             h.deaths = p.score.deaths;
@@ -441,11 +546,11 @@ pub const Mirror = struct {
             h.gold = uq(own.purse.gold, 1);
             h.xp = uq(own.purse.xp, 1);
             h.points = own.ranks.points;
-            h.blink_cd = uq(own.cds.blink, 32);
+            h.blink_cd = uq(own.cds.blink, hz);
             for (0..4) |k| {
                 h.rank[k] = own.ranks.rank[k];
-                h.cd[k] = uq(own.cds.cd[k], 32);
-                h.cd_max[k] = @max(0.01, uq(own.cds.max[k], 32));
+                h.cd[k] = uq(own.cds.cd[k], hz);
+                h.cd_max[k] = @max(0.01, uq(own.cds.max[k], hz));
             }
         }
         for (0..max_slots) |s| {
@@ -526,7 +631,7 @@ pub const Mirror = struct {
             }),
             .zone => |z| return g.w.spawnWith(.{
                 .pos = comp.Position{ .p = z.made.pos.vec(), .prev = z.made.pos.vec() },
-                .zone = comp.Zone{ .src = .none, .team = z.made.team, .ability = ability(z.made.ability), .dmg = 0, .delay = 0, .total_delay = uq(z.made.total, 32), .ticks = 1 },
+                .zone = comp.Zone{ .src = .none, .team = z.made.team, .ability = ability(z.made.ability), .dmg = 0, .delay = 0, .total_delay = uq(z.made.total, hz), .ticks = 1 },
             }),
         }
     }
@@ -550,7 +655,7 @@ pub const Mirror = struct {
             .zone => |z| {
                 const x = w.get(e, .zone) orelse return;
                 x.src = m.entity(z.made.src);
-                x.delay = uq(z.delay, 32);
+                x.delay = uq(z.delay, hz);
             },
             .unit => |u| {
                 const un = w.get(e, .unit) orelse return;
@@ -569,9 +674,9 @@ pub const Mirror = struct {
                     t.target = m.entity(u.act.target);
                 }
                 if (w.get(e, .attack)) |a| {
-                    a.cd = uq(u.act.cd, 128);
-                    a.windup = uq(u.act.windup, 128);
-                    a.anim = uq(u.act.anim, 31);
+                    a.cd = uq(u.act.cd, hz);
+                    a.windup = uq(u.act.windup, hz);
+                    a.anim = uq(u.act.anim, 15);
                     a.target = m.entity(u.act.target);
                 }
                 if (w.get(e, .buffs)) |bf| {
@@ -587,9 +692,9 @@ pub const Mirror = struct {
                 }
                 if (w.get(e, .hero)) |h| {
                     h.mp = uq(u.vital.mp, 1);
-                    h.recall = uq(u.state.recall, 32);
-                    h.cast = if (u.state.cast) |c| .{ .slot = c.slot, .t = uq(c.t, 128), .at = c.at.vec() } else .{};
-                    h.kit = .{ .cracks = uq(u.state.cracks, 1), .shell = uq(u.state.shell, 32) };
+                    h.recall = uq(u.state.recall, hz);
+                    h.cast = if (u.state.cast) |c| .{ .slot = c.slot, .t = uq(c.t, hz), .at = c.at.vec() } else .{};
+                    h.kit = .{ .cracks = uq(u.state.cracks, 1), .shell = uq(u.state.shell, hz) };
                     w.get(e, .stats).?.* = combat.heroStats(h, w.get(e, .buffs).?);
                 }
                 if (w.get(e, .stats)) |st| st.as_pct = uq(u.act.as_pct, 100);

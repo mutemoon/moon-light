@@ -30,12 +30,17 @@ pub fn World(comptime Spec: type, comptime capacity: u16) type {
             return @FieldType(Spec, @tagName(tag));
         }
 
-        fn Store(comptime C: type) type {
+        /// Most entities that may hold one component: `C.max_count` when declared, else every entity.
+        pub fn maxOf(comptime C: type) u16 {
+            return if (@typeInfo(C) == .@"struct" and @hasDecl(C, "max_count")) @min(C.max_count, capacity) else capacity;
+        }
+
+        pub fn Store(comptime C: type) type {
             return struct {
                 len: u16 = 0,
                 sparse: [capacity]u16,
-                dense: [capacity]u16,
-                data: [capacity]C,
+                dense: [maxOf(C)]u16,
+                data: [maxOf(C)]C,
             };
         }
 
@@ -104,6 +109,7 @@ pub fn World(comptime Spec: type, comptime capacity: u16) type {
             std.debug.assert(w.valid(e));
             const s = w.store(tag);
             if (s.sparse[e.index] == absent) {
+                if (s.len == s.data.len) @panic("ecs: component capacity exhausted: " ++ @tagName(tag));
                 s.sparse[e.index] = s.len;
                 s.dense[s.len] = e.index;
                 s.len += 1;
