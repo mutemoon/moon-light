@@ -9,7 +9,7 @@ const Vec2 = math.Vec2;
 pub const Entity = ecs.Entity;
 
 pub const dt: f32 = 1.0 / 30.0;
-pub const team_size = 3;
+pub const team_size = 5;
 
 /// One-way notifications for the presentation layer.
 pub const Event = union(enum) {

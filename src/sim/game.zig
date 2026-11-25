@@ -25,6 +25,9 @@ pub const Command = types.Command;
 pub const HeroPick = types.HeroPick;
 pub const Roster = types.Roster;
 
+/// Default lane of each team slot: one mid, two on each side lane.
+const slot_lanes = [team_size]u8{ 1, 0, 2, 0, 2 };
+
 pub const first_wave: f32 = 12;
 pub const wave_interval: f32 = 28;
 pub const recall_time: f32 = 5;
@@ -104,7 +107,7 @@ pub const Game = struct {
                 const base: usize = if (t == opt.side) @intFromEnum(opt.player) else 0;
                 const seat: ?types.Seat = if (opt.roster) |ro| ro[t][i] else null;
                 const kind: data.HeroKind = if (seat) |s| s.hero else @enumFromInt((base + i) % data.hero_count);
-                const lane = map.laneFor(([_]u8{ 1, 0, 2 })[i], team);
+                const lane = map.laneFor(slot_lanes[i], team);
                 const e = g.spawnHero(kind, team, @intCast(i));
                 g.heroes[t][i] = e;
                 if (t == opt.side and i == 0) g.player = e;
@@ -147,7 +150,7 @@ pub const Game = struct {
     }
 
     pub fn spawnPoint(team: u8, slot: u8) Vec2 {
-        const off: f32 = (@as(f32, @floatFromInt(slot)) - 1) * 2;
+        const off: f32 = (@as(f32, @floatFromInt(slot)) - (team_size - 1) / 2) * 2;
         return map.forTeam(.{ .x = map.fountain.x + off * 100, .y = map.fountain.y - off * 100 }, team);
     }
 

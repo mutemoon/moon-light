@@ -38,7 +38,8 @@ pub const Training = struct {
         h.kit = .{};
         h.cd = @splat(0);
         revive(g, g.player, arena, 0);
-        for (g.heroes[1], homes) |e, p| revive(g, e, p, std.math.pi);
+        for (g.heroes[1][0..homes.len], homes) |e, p| revive(g, e, p, std.math.pi);
+        for (g.heroes[1][homes.len..], 0..) |e, i| g.teleport(e, .{ .x = 13000 - 300 * @as(f32, @floatFromInt(i)), .y = 13500 });
         for (g.heroes[0][1..], 0..) |e, i| g.teleport(e, .{ .x = 1000 + 300 * @as(f32, @floatFromInt(i)), .y = 500 });
         t.down = @splat(0);
     }
@@ -62,7 +63,7 @@ pub const Training = struct {
             h.mp = g.w.get(g.player, .stats).?.mp;
         }
         if (!g.w.get(g.player, .unit).?.alive) h.respawn = @min(h.respawn, 1);
-        for (g.heroes[1], homes, &t.down) |e, p, *d| {
+        for (g.heroes[1][0..homes.len], homes, &t.down) |e, p, *d| {
             const at = g.w.get(e, .attack).?;
             if (!t.fight) at.cd = 1e6 else if (at.cd > 1e3) at.cd = 0;
             const u = g.w.get(e, .unit).?;

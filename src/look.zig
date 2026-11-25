@@ -319,7 +319,11 @@ fn sandbox(a: *App, kind: Kind) !void {
     levelTo(g, 18);
     g.teleport(g.player, u(arena, 39));
     g.w.get(g.player, .pos).?.face = 0;
-    for (g.heroes[1], [_]Vec2{ u(arena + 4.2, 40.6), u(arena + 4.6, 37.2), u(110, 60) }) |e, p| g.teleport(e, p);
+    for (g.heroes[1], 0..) |e, i| g.teleport(e, switch (i) {
+        0 => u(arena + 4.2, 40.6),
+        1 => u(arena + 4.6, 37.2),
+        else => u(110, 60),
+    });
     for (g.heroes[1]) |e| {
         g.w.get(e, .attack).?.cd = 1e9;
         g.w.get(e, .buffs).?.add(.{ .kind = .regen, .value = 3000, .time = 1e9 });

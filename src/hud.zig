@@ -494,9 +494,9 @@ pub const Hud = struct {
     fn board(u: *Ui, g: *Game, top: f32) void {
         const w: f32 = 720;
         const x = u.w / 2 - w / 2;
-        u.panel(.{ .x = x, .y = top, .w = w, .h = 340 });
+        u.panel(.{ .x = x, .y = top, .w = w, .h = 524 });
         for (0..2) |t| {
-            const y0 = top + 16 + @as(f32, @floatFromInt(t ^ view.side)) * 164;
+            const y0 = top + 16 + @as(f32, @floatFromInt(t ^ view.side)) * 252;
             u.label(x + 20, y0 + 8, 15, .left, ui.rgba(view.teamColor(@intCast(t)), 1), if (t == view.side) "我方" else "敌方");
             for ([_][]const u8{ "等级", "K / D / A", "补刀", "总经济", "装备" }, [_]f32{ 180, 250, 340, 405, 475 }) |s, dx| u.label(x + dx, y0 + 8, 12, .left, dim, s);
             for (g.heroes[t], 0..) |e, i| {
