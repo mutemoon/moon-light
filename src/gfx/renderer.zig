@@ -434,7 +434,8 @@ pub const Renderer = struct {
             const n: u32 = @intCast(list.items.len);
             const h = r.heads[if (force_lod) i | 1 else i];
             // Indices are already absolute within the shared vertex buffer.
-            if (n > 0) c.vkCmdDrawIndexed(f.cmd, h.index_count, n, h.first_index, 0, first);
+            const shade = !force_lod or i / 2 >= assets.named or !assets.small(@enumFromInt(i / 2));
+            if (n > 0 and shade) c.vkCmdDrawIndexed(f.cmd, h.index_count, n, h.first_index, 0, first);
             first += n;
         }
     }

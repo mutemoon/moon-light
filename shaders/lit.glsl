@@ -11,6 +11,17 @@ vec3 env(vec3 d, float rough) {
     return c + ST_moon * smoothstep(0.90 - rough * 0.5, 0.995, m) * (1.0 - rough) * 1.5;
 }
 
+// Moonlight through drifting cloud and unseen canopy: broad slow pools, one finer break-up. Only over the map.
+float dapple(vec3 p) {
+    if (p.z > 8.0 || p.z < -148.0) return 1.0;
+    vec3 l = normalize(frame.sun.xyz);
+    vec2 q = p.xz - l.xz / l.y * p.y;
+    float t = frame.sun.w;
+    float broad = vnoise(q * 0.055 + vec2(0.012, 0.007) * t);
+    float leaf = vnoise(q * 0.42 + vec2(0.05, -0.03) * t + broad * 2.0);
+    return mix(0.72, 1.24, smoothstep(0.28, 0.68, broad * 0.68 + leaf * 0.32));
+}
+
 vec3 lit(Surface s) {
     vec3 l = normalize(frame.sun.xyz), v = normalize(frame.eye.xyz - s.pos), h = normalize(l + v);
     float nv = max(dot(s.n, v), 1e-3), nh = max(dot(s.n, h), 0.0), lh = max(dot(l, h), 0.0);
@@ -32,7 +43,7 @@ vec3 lit(Surface s) {
     float G = 1.0 / ((nv * (1.0 - k) + k) * (nl * (1.0 - k) + k) * 4.0);
     vec3 F = f0 + (1.0 - f0) * pow(1.0 - lh, 5.0);
 
-    vec3 sun = ST_sun_col;
+    vec3 sun = ST_sun_col * dapple(s.pos);
     vec3 c = diff * key * sun + min(D * G, 8.0) * F * nl * sun * sh;
     float occ = s.ao * mix(1.0, s.ao, 0.5);
     c += diff * mix(ST_bounce_col, ST_sky_col, s.n.y * 0.5 + 0.5) * occ;

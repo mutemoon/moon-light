@@ -191,10 +191,11 @@ fn scenery(b: Builder, cam: *const Camera, time: f32) void {
         if (!near(cam, c, assets.chunk_m * 0.5 + 2)) continue;
         b.prop(assets.chunk(i), .identity, style.porcelain);
         for (scatter.items.items[scatter.first[i]..scatter.first[i + 1]]) |it| {
-            if (!near(cam, it.p, 1.5)) continue;
+            const small = assets.small(it.asset);
+            if (!near(cam, it.p, if (small) 0.2 else 1.5) or (small and cam.zoom > 60)) continue;
             var yaw = it.yaw;
             var roll: f32 = 0;
-            if (it.asset == .reed) { // the wind crosses the patch as a wave
+            if (small and it.asset != .lily and it.asset != .pebbles) { // the wind crosses the patch as a wave
                 const w = @sin(time * 1.3 + it.p.x * 0.5 + it.p.y * 0.35) * 0.10 + @sin(time * 2.9 + it.p.x * 1.7) * 0.03;
                 roll = -0.06 + w;
                 yaw += w * 0.4;
@@ -202,6 +203,19 @@ fn scenery(b: Builder, cam: *const Camera, time: f32) void {
             b.prop(it.asset, Mat4.trs(.init(it.p.x, it.y, -it.p.y), yaw, roll, it.s), style.porcelain);
         }
     };
+    for (scatter.glows.items, 0..) |g, i| { // pollen over the moon-bells, embers at the kiln mouths
+        if (!near(cam, g.p, 3)) continue;
+        const y = gy(g.p);
+        const col = if (g.hot) style.ember else style.petal;
+        if (g.hot) b.light(.init(g.p.x, y + 0.5, -g.p.y), style.k(style.ember, 1.0 + 0.15 * @sin(time * 5.1 + g.p.x)), 4.2);
+        for (0..3) |j| {
+            const h = hash(i * 7 + j);
+            const t = @mod(time * (0.07 + 0.05 * h) + h * 9, 1);
+            const a = h * 40 + time * (0.3 + 0.3 * h);
+            const r = (if (g.hot) @as(f32, 0.4) else 1.0) * (0.4 + h);
+            b.s.particles.append(b.gpa, .{ .pos_size = .{ g.p.x + @cos(a) * r, y + 0.25 + t * (0.7 + h), -g.p.y + @sin(a) * r, 0.035 + 0.02 * h }, .color = .{ col[0] * 1.3, col[1] * 1.3, col[2] * 1.3, 0.8 * @sin(t * std.math.pi) }, .axis = .{ 0, 0, 0, 0 }, .param = .{ 0, 0, t, 1 } }) catch {};
+        }
+    }
     for (scatter.lamps.items) |l| {
         if (!near(cam, l.p, 4)) continue;
         const y = gy(l.p);

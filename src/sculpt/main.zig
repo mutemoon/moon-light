@@ -7,7 +7,7 @@ const props = @import("props.zig");
 const style = @import("../style.zig");
 const assets = @import("../assets.zig");
 
-const sculpts = [_][]const heroes.Part{ &@import("warden.zig").parts } ++ props.all;
+const sculpts = [_][]const heroes.Part{ &@import("warden.zig").parts } ++ props.all ++ @import("flora.zig").all;
 comptime {
     std.debug.assert(sculpts.len == assets.named);
 }

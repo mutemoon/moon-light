@@ -53,7 +53,7 @@ pub fn main(init: std.process.Init) !void {
     const gpa = init.gpa;
     const io = init.io;
     for ([_][]const u8{ "src/app.zig", "src/main.zig", "src/training.zig", "src/look.zig", "src/view.zig", "src/scatter.zig", "src/vfx.zig", "src/recipes.zig", "src/recipes_warden.zig", "src/metrics.zig", "src/hud.zig", "src/ui.zig", "src/anim.zig", "src/sim/data.zig", "src/sim/combat.zig", "src/sim/game.zig", "src/sim/abilities.zig", "src/sim/kits.zig", "src/sim/ai.zig", "src/gfx/renderer.zig", "src/gfx/device.zig", "src/gfx/pipelines.zig", "src/gfx/swapchain.zig", "src/gfx/sync.zig" }) |p| try check(gpa, io, p, 700, true, false);
-    for ([_][]const u8{ "src/sculpt/anatomy.zig", "src/sculpt/props.zig", "src/sculpt/warden.zig", "src/sculpt/terrain.zig" }) |p| try check(gpa, io, p, 500, false, false);
+    for ([_][]const u8{ "src/sculpt/anatomy.zig", "src/sculpt/props.zig", "src/sculpt/flora.zig", "src/sculpt/warden.zig", "src/sculpt/terrain.zig" }) |p| try check(gpa, io, p, 500, false, false);
     for ([_][]const u8{ "shaders/skin.frag", "shaders/ground.frag", "shaders/ui.frag", "shaders/decal.frag", "shaders/icons.glsl", "shaders/lit.glsl" }) |p| try check(gpa, io, p, 300, false, true);
     for ([_]struct { []const u8, usize }{ .{ "AGENTS.md", 125 }, .{ "docs/art.md", 100 }, .{ "docs/heroes.md", 120 }, .{ "docs/standard.md", 80 }, .{ "docs/arch.md", 70 }, .{ "docs/workflow.md", 90 }, .{ "docs/backlog.md", 80 }, .{ "docs/net-arch.md", 190 } }) |d| try check(gpa, io, d[0], d[1], false, false);
 
