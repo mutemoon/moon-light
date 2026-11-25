@@ -37,7 +37,7 @@ pub fn build(b: *std.Build) void {
         mod.addRPath(lib);
         mod.linkSystemLibrary("glfw", .{ .use_pkg_config = .no });
         mod.linkSystemLibrary("vulkan", .{ .use_pkg_config = .no });
-        for ([_][]const u8{ "CoreFoundation", "CoreGraphics", "CoreText" }) |f| mod.linkFramework(f, .{});
+        for ([_][]const u8{ "CoreFoundation", "CoreGraphics", "CoreText", "AudioToolbox" }) |f| mod.linkFramework(f, .{});
     }
 
     const host = b.graph.host;
@@ -67,6 +67,23 @@ pub fn build(b: *std.Build) void {
     const run_land = b.addRunArtifact(land);
     const land_blob = run_land.addOutputFileArg("terrain.bin");
     b.getInstallStep().dependOn(&b.addInstallFile(land_blob, "terrain.bin").step);
+    // Recorded clips, edited into every cue (src/audio/cues.zig).
+    const bake = b.addExecutable(.{ .name = "bake", .root_module = b.createModule(.{ .root_source_file = b.path("src/audio/bake.zig"), .target = host, .optimize = .fast }) });
+    const run_bake = b.addRunArtifact(bake);
+    const sounds = run_bake.addOutputFileArg("sounds.bin");
+    b.getInstallStep().dependOn(&b.addInstallFile(sounds, "sounds.bin").step);
+    const run_sfx = b.addRunArtifact(bake);
+    run_sfx.has_side_effects = true;
+    _ = run_sfx.addOutputFileArg("sounds.bin");
+    run_sfx.addArg("zig-out/sfx");
+    const scene = b.addExecutable(.{ .name = "sfx-scene", .root_module = b.createModule(.{ .root_source_file = b.path("src/sfx_main.zig"), .target = host, .optimize = .fast }) });
+    const run_scene = b.addRunArtifact(scene);
+    run_scene.has_side_effects = true;
+    run_scene.addFileArg(sounds);
+    run_scene.addPassthruArgs();
+    run_scene.step.dependOn(&run_sfx.step);
+    b.step("sfx", "Every sound and a bot match as heard -> zig-out/sfx/*.wav; -- [seconds] [skip] [seed]").dependOn(&run_scene.step);
+
     const exe = b.addExecutable(.{ .name = "moba", .root_module = mod });
     if (windows) exe.subsystem = .windows; // no console window
     b.installArtifact(exe);

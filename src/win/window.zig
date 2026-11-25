@@ -134,6 +134,12 @@ fn proc(h: HWND, msg: u32, wp: usize, lp: isize) callconv(.winapi) isize {
             };
             buttons = @splat(false);
         },
+        0x0024 => { // size limits: a window for contact sheets may exceed the screen
+            if (visible) return DefWindowProcW(h, msg, wp, lp);
+            const limits: *[10]i32 = @ptrFromInt(@as(usize, @bitCast(lp)));
+            limits[8] = 8192;
+            limits[9] = 8192;
+        },
         0x0100 => key(wp, if (lp & (1 << 30) != 0) c.GLFW_REPEAT else c.GLFW_PRESS),
         0x0101 => key(wp, c.GLFW_RELEASE),
         0x0105 => { // a key let go while Alt is down

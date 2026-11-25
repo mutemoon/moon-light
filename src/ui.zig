@@ -37,6 +37,8 @@ pub const Ui = struct {
     clicked: bool = false,
     rclicked: bool = false,
     captured: bool = false, // pointer is over a panel
+    hot: ?Rect = null, // button under the pointer this frame
+    pressed: bool = false, // a button was clicked this frame
 
     pub fn quad(u: *Ui, r: Rect, uv: [4]f32, col: Color, border: Color, param: [4]f32) void {
         u.s.ui.append(u.gpa, .{
@@ -97,6 +99,8 @@ pub const Ui = struct {
     pub fn button(u: *Ui, r: Rect) bool {
         if (!u.hover(r)) return false;
         u.captured = true;
+        u.hot = r;
+        u.pressed = u.pressed or u.clicked;
         return u.clicked;
     }
 

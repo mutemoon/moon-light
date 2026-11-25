@@ -87,6 +87,7 @@ fn play(init: std.process.Init) !void {
     });
     defer a.deinit();
     a.script = args.script;
+    a.snd.start(init.gpa, init.io);
     a.ident = args.ident orelse try net_play.identity(init.io, init.environ_map.get("HOME") orelse init.environ_map.get("USERPROFILE"));
     if (args.join) |s| a.join(s);
     if (args.train) try a.startTraining(args.hero orelse .warden);
