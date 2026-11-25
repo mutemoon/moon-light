@@ -90,6 +90,24 @@ test "fuzz: decoding a damaged snapshot errors, never crashes" {
     }
 }
 
+test "room: an abandoned match resets, frees its seats and waits for people again" {
+    var prng: std.Random.DefaultPrng = .init(8);
+    const h = try host_mod.Host.init(gpa, .{ .key = wire.roomKey("x"), .wait_for = 1 }, 1, prng.random());
+    defer h.deinit();
+    var dummy: u8 = 0;
+    const out: host_mod.Out = .{ .ctx = &dummy, .send = Null.send };
+    h.seat[3].ident = 9;
+    h.seat[3].last_heard = 0;
+    h.control(3, true);
+    try h.step(1, out);
+    try expect(h.started and h.g.time > 0);
+    try h.step(10, out); // silent past the takeover limit: a bot plays, the seat is kept
+    try expect(h.started and h.humans() == 0 and h.seat[3].ident == 9);
+    const match = h.match;
+    try h.step(75, out);
+    try expect(!h.started and h.seat[3].ident == 0 and h.match == match + 1 and h.g.time == 0);
+}
+
 test "fog: a hero in brush is absent from the enemy's bytes and back when it acts" {
     var prng: std.Random.DefaultPrng = .init(8);
     const h = try host_mod.Host.init(gpa, .{ .key = wire.roomKey("x") }, 1, prng.random());

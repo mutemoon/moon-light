@@ -20,6 +20,8 @@ pub const Config = struct {
     wait_for: u4 = 2,
     /// Seconds after the last packet before a bot takes over.
     takeover: f32 = 8,
+    /// Seconds without any human before the room resets and waits again.
+    abandon: f32 = 60,
     /// Seconds the result stays up before the next match begins; 0 = never.
     rematch: f32 = 25,
 };
@@ -62,6 +64,7 @@ pub const Host = struct {
     seed: u64,
     started: bool = false,
     over: f64 = 0,
+    last_human: f64 = 0,
     seat: [rep.seats]SeatState = @splat(.{}),
     rng: std.Random,
     stats: Stats = .{},
@@ -239,7 +242,14 @@ pub const Host = struct {
 
     /// One 30 Hz step: simulate, capture, send.
     pub fn step(h: *Host, now: f64, out: Out) !void {
-        if (h.over > 0 and now >= h.over) {
+        if (h.humans() > 0) h.last_human = now;
+        const abandoned = h.started and now - h.last_human > h.cfg.abandon;
+        if (abandoned or (h.over > 0 and now >= h.over)) {
+            h.started = !abandoned;
+            // Seats are kept for people who are here, or may still be reconnecting.
+            for (&h.seat) |*s| if (!s.here) {
+                s.* = .{};
+            };
             h.g.destroy();
             h.match +%= 1;
             if (h.match == 0) h.match = 1;
