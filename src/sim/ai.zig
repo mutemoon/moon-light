@@ -81,10 +81,10 @@ fn minionTarget(g: *Game, p: Vec2, team: u8, self: Entity) Entity {
             .hero => {
                 const h = g.w.get(r.e, .hero).?;
                 // Defend allied heroes: a recent aggressor outranks everything nearby.
-                score += if (h.aggro_until > g.time) -20 else 12;
+                score += if (h.aggro_until > g.time) -2000 else 1200;
             },
-            .tower, .core => score += 6,
-            else => score += @as(f32, @floatFromInt((r.e.index ^ self.index) % 4)) * 0.4, // spread focus
+            .tower, .core => score += 600,
+            else => score += @as(f32, @floatFromInt((r.e.index ^ self.index) % 4)) * 40, // spread focus
         }
         if (score < bs) {
             bs = score;
@@ -163,16 +163,19 @@ pub fn botSystem(g: *Game) void {
     }
 }
 
+/// Distance meaning "nothing found".
+const far: f32 = 1e9;
+
 const Scan = struct {
     hero: Entity = .none, // weakest reachable enemy hero
-    hero_d: f32 = 999,
+    hero_d: f32 = far,
     enemies: u8 = 0,
     allies: u8 = 1,
     tower: Entity = .none, // closest enemy tower/core, vulnerable or not
-    tower_d: f32 = 999,
+    tower_d: f32 = far,
     last_hit: Entity = .none,
     minion: Entity = .none,
-    minion_d: f32 = 999,
+    minion_d: f32 = far,
     front: ?Vec2 = null, // furthest-advanced allied minion in our lane
     tanking: u8 = 0, // allied minions inside that tower's range
 };
@@ -201,7 +204,7 @@ fn progress(team: u8, p: Vec2, lane: u8) f32 {
 fn scan(g: *Game, e: Entity, u: *comp.Unit, p: Vec2, st: *data.Stats, lane: u8) Scan {
     var s: Scan = .{};
     var hero_score: f32 = std.math.floatMax(f32);
-    var lh_d: f32 = 999;
+    var lh_d: f32 = far;
     var front_prog: f32 = -1;
     var q = g.w.query(&.{ .unit, .pos, .health });
     while (q.next()) |r| {
@@ -224,7 +227,7 @@ fn scan(g: *Game, e: Entity, u: *comp.Unit, p: Vec2, st: *data.Stats, lane: u8) 
         switch (o.kind) {
             .hero => {
                 if (d < 1400) s.enemies += 1;
-                const score = d + 14 * r.get(.health).hp / r.get(.health).max;
+                const score = d + 1400 * r.get(.health).hp / r.get(.health).max;
                 if (d < 1400 and score < hero_score) {
                     hero_score = score;
                     s.hero = r.e;
@@ -337,7 +340,7 @@ fn think(g: *Game, e: Entity, bot: *comp.Bot, h: *comp.Hero, u: *comp.Unit, p: V
     if (s.front) |f| {
         const back = map.forTeam(map.core, u.team).sub(f).norm();
         const gap: f32 = if (st.range > 400) 450 else 150;
-        if (progress(u.team, f, lane) > progress(u.team, goal, lane) - 8) goal = f.add(back.mul(gap));
+        if (progress(u.team, f, lane) > progress(u.team, goal, lane) - 800) goal = f.add(back.mul(gap));
     }
     g.command(e, .{ .move = goal });
 }

@@ -17,7 +17,7 @@ pub fn stop(m: *comp.Mover) void {
 
 /// Request movement to `goal`; re-plans only when the goal drifts or the unit is stuck.
 pub fn moveTo(g: *Game, m: *comp.Mover, from: Vec2, goal: Vec2) void {
-    if (m.repath > 0 and m.len > 0 and m.goal.dist(goal) < 4) {
+    if (m.repath > 0 and m.len > 0 and m.goal.dist(goal) < 150) {
         // Cheap tracking of moving targets on the final leg.
         if (m.i + 1 == m.len and g.nav.walkable(goal)) m.path[m.i] = goal;
         m.goal = goal;

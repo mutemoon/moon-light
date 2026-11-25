@@ -101,6 +101,11 @@ pub const towers = blk: {
     const final = out[0..k].*;
     break :blk final;
 };
+/// Team 0's lane tower of a tier.
+pub fn tower(lane: u8, tier: u8) Vec2 {
+    for (towers) |t| if (t.lane == lane and t.tier == tier) return t.p;
+    unreachable;
+}
 pub fn laneFor(lane: u8, team: u8) u8 {
     return if (team == 0) lane else lane_count - 1 - lane;
 }

@@ -246,7 +246,7 @@ pub fn build(g: *Game, b: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f32,
                 anim.tower(b, u.team, t.tier, p, time, t.vulnerable, 1 - hp.hp / hp.max, strike, aim_at, pose.flash);
                 // Warn the player when in range of a hostile tower.
                 if (u.team != side) if (g.w.get(g.player, .pos)) |pp| {
-                    const rr = (data.tower_stats.range + u.radius) * to_m;
+                    const rr = (row.w.get(row.e, .stats).?.range + g.w.get(g.player, .unit).?.radius) * to_m; // same test as towerSystem
                     const d = pp.p.mul(to_m).dist(p);
                     if (d < rr + 4) b.ring(p, rr, 0.14, enemy, if (t.target.eql(g.player)) 0.95 else 0.4 * std.math.clamp((rr + 4 - d) / 4, 0.2, 1));
                 };

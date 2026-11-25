@@ -144,7 +144,7 @@ test "tower prefers minions, then punishes a hero who dives" {
     defer g.destroy();
     freeze(g);
     g.next_wave = 1e9;
-    const spot = map.turned(map.towers[2].p); // enemy mid outer
+    const spot = map.turned(map.tower(1, 0)); // enemy mid outer
     var tower: game.Entity = .none;
     var q = g.w.query(&.{ .tower, .pos });
     while (q.next()) |r| if (r.get(.pos).p.dist(spot) < 1) {
@@ -303,4 +303,64 @@ test "simulation is deterministic for a seed and matches finish" {
     }
     try expect(res[0].w != null);
     try expect(res[0].t == res[1].t and res[0].gold == res[1].gold and res[0].w.? == res[1].w.?);
+}
+
+test "scale: tower shots reach every distance they are fired at" {
+    const g = try newGame();
+    defer g.destroy();
+    freeze(g);
+    g.next_wave = 1e9;
+    const spot = map.turned(map.tower(1, 0));
+    // Edge of the range: the farthest shot a tower can take.
+    g.teleport(g.player, .{ .x = spot.x - data.tower_stats.range + 20, .y = spot.y });
+    g.w.get(g.player, .order).?.* = .{};
+    const hp = g.w.get(g.player, .health).?.hp;
+    run(g, 1.2);
+    try expect(g.w.get(g.player, .health).?.hp < hp - 80);
+    // Shots keep landing instead of piling up in the air.
+    run(g, 3);
+    var flying: u32 = 0;
+    var q = g.w.query(&.{.proj});
+    while (q.next()) |_| flying += 1;
+    try expect(flying <= 1);
+}
+
+test "scale: projectiles outrun every unit, blink outdoes a step, waves start in rows" {
+    const fastest = data.hero(.warden).base.ms + 120;
+    try expect(data.tower_shot_speed > fastest * 2);
+    for ([_]data.UnitKind{ .melee, .ranged, .siege }) |k| {
+        const s = data.minion(k).projectile_speed;
+        try expect(s == 0 or s > fastest);
+    }
+    const g = try newGame();
+    defer g.destroy();
+    freeze(g);
+    g.teleport(g.player, at(53, 53));
+    g.tick();
+    const from = g.w.get(g.player, .pos).?.p;
+    g.command(g.player, .{ .blink = from.add(.{ .x = 2000, .y = 2000 }) });
+    try approx(game.blink_range, g.w.get(g.player, .pos).?.p.dist(from), map.cell_size * 2);
+    try expect(game.blink_range > g.w.get(g.player, .stats).?.ms);
+    // Melee stand in front of ranged by more than their own width.
+    run(g, game.first_wave - g.time + 0.05);
+    var front: [2]f32 = .{ 0, 0 };
+    const core = map.waypoint(1, 0, 0);
+    var q = g.w.query(&.{ .lane, .unit, .pos });
+    while (q.next()) |r| {
+        const u = r.get(.unit);
+        if (u.team != 0 or r.get(.lane).lane != 1) continue;
+        front[@intFromBool(u.kind == .ranged)] += r.get(.pos).p.dist(core) / 3;
+    }
+    try expect(front[0] > front[1] + 70);
+}
+
+test "scale: a calm, wounded bot recalls" {
+    const g = try newGame();
+    defer g.destroy();
+    g.next_wave = 1e9;
+    const e = g.heroes[0][1];
+    g.teleport(e, at(40, 40));
+    g.w.get(e, .health).?.hp *= 0.2;
+    run(g, 2);
+    try expect(g.w.get(e, .hero).?.recall > 0);
 }

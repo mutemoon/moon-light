@@ -250,6 +250,7 @@ pub fn minion(k: UnitKind) MinionDef {
     };
 }
 
+pub const tower_shot_speed: f32 = 1800;
 pub const tower_stats: Stats = .{ .hp = 3000, .ad = 165, .armor = 45, .mr = 45, .attack_speed = 0.83, .range = 1050 };
 pub const guard_stats: Stats = .{ .hp = 3000, .ad = 190, .armor = 55, .mr = 55, .attack_speed = 0.95, .range = 1050 };
 pub const core_stats: Stats = .{ .hp = 4500, .armor = 40, .mr = 40, .hp_regen = 6 };

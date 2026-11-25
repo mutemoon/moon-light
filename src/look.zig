@@ -1,5 +1,5 @@
 //! Dev contact sheets: deterministic, fixed-step, hidden window, one PNG per topic plus metrics.
-//! `zig build look -- <topic>` writes zig-out/look/<topic>.png. Topics: smoke map props ui hero:K anim:K fx:K cast:K:A|Q|W|E|R metrics:K train bench
+//! `zig build look -- <topic>` writes zig-out/look/<topic>.png. Topics: smoke map props ui hero:K anim:K fx:K cast:K:A|Q|W|E|R metrics:K train tower bench
 const std = @import("std");
 const math = @import("math.zig");
 const game = @import("sim/game.zig");
@@ -141,6 +141,7 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, topic: []const u8, validate: bool
     }
     if (eq(u8, t, "train")) return train(a, topic);
     if (eq(u8, t, "smoke")) return smoke(a, topic);
+    if (eq(u8, t, "tower")) return tower(a, topic);
     if (eq(u8, t, "bench")) return bench(a);
     return error.UnknownTopic;
 }
@@ -484,6 +485,38 @@ fn smoke(a: *App, topic: []const u8) !void {
     try s.add("base");
     try s.finish(topic);
 }
+
+/// A dive: standing at the range ring, the shot in flight, the hit, then blinking out.
+fn tower(a: *App, topic: []const u8) !void {
+    var s: Sheet = .{ .app = a, .cols = 2, .tw = 800, .th = 450 };
+    try sandbox(a, .warden);
+    a.hide_ui = false;
+    const g = a.g;
+    const spot = game.map.turned(game.map.tower(1, 0)); // enemy mid outer
+    const reach = game.data.tower_stats.range + 65;
+    const dir = Vec2.init(-1, -1).norm();
+    g.teleport(g.player, spot.add(dir.mul(reach + 60)));
+    g.w.get(g.player, .health).?.hp = g.w.get(g.player, .health).?.max;
+    a.cam.locked = false;
+    a.cam.at = spot.add(dir.mul(reach * 0.6));
+    a.cam.zoom = 30;
+    try warm(a, 0.6);
+    try s.add("outside");
+    const hp = g.w.get(g.player, .health).?.hp;
+    g.teleport(g.player, spot.add(dir.mul(reach - 120)));
+    try warm(a, 0.3);
+    try s.add("in flight");
+    try warm(a, 0.4);
+    try s.add("hit");
+    std.debug.print("tower dealt {d:.0}\n", .{hp - g.w.get(g.player, .health).?.hp});
+    const from = g.w.get(g.player, .pos).?.p;
+    g.command(g.player, .{ .blink = from.add(dir.mul(2000)) });
+    try warm(a, 0.15);
+    try s.add("blink");
+    std.debug.print("blink moved {d:.0}\n", .{from.dist(g.w.get(g.player, .pos).?.p)});
+    try s.finish(topic);
+}
+
 /// Frame cost of the worst case we ship: late game, everyone mid. Present is vsynced, so ~16.7 ms means "fits".
 fn bench(a: *App) !void {
     try match(a, .warden, 780, u(53, 53));

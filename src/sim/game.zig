@@ -20,7 +20,7 @@ pub const dt: f32 = 1.0 / 30.0;
 pub const first_wave: f32 = 12;
 pub const wave_interval: f32 = 28;
 pub const recall_time: f32 = 5;
-pub const blink_range: f32 = 5;
+pub const blink_range: f32 = 500;
 pub const team_size = 3;
 
 /// One-way notifications for the presentation layer.
@@ -120,7 +120,7 @@ pub const Game = struct {
                     .unit = comp.Unit{ .kind = .tower, .team = team, .radius = map.tower_radius, .gold = 160, .xp = 120 },
                     .health = comp.Health{ .hp = st.hp, .max = st.hp },
                     .stats = st,
-                    .attack = comp.Attack{ .proj_speed = 18 },
+                    .attack = comp.Attack{ .proj_speed = data.tower_shot_speed },
                     .tower = comp.Tower{ .lane = map.laneFor(s.lane, team), .tier = s.tier },
                 });
             }
@@ -365,7 +365,7 @@ pub const Game = struct {
             const kinds = [_]data.UnitKind{ .melee, .melee, .melee, .siege, .ranged, .ranged, .ranged };
             for (kinds, 0..) |k, i| {
                 if (k == .siege and g.wave % 3 != 0 and !breached) continue;
-                const row: f32 = if (i < 3) -2 else if (i == 3) -1 else 0;
+                const row: f32 = if (i < 3) -200 else if (i == 3) -100 else 0;
                 const off: f32 = (@as(f32, @floatFromInt(i % 3)) - 1) * 110;
                 const p = start.add(back.mul(row)).add(side.mul(off));
                 _ = g.spawnMinion(k, team, lane, g.nav.snap(p), breached and k == .siege);
