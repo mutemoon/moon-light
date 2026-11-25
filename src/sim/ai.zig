@@ -13,7 +13,7 @@ const Game = game.Game;
 const Entity = game.Entity;
 const dt = game.dt;
 
-const minion_sight: f32 = 8;
+const minion_sight: f32 = 800;
 
 pub fn minionSystem(g: *Game) void {
     var q = g.w.query(&.{ .lane, .order, .pos, .unit });
@@ -25,7 +25,7 @@ pub fn minionSystem(g: *Game) void {
         const p = r.get(.pos).p;
 
         const keep = o.kind == .attack and g.targetable(o.target, u.team) and
-            g.w.get(o.target, .pos).?.p.dist(p) < minion_sight + 3;
+            g.w.get(o.target, .pos).?.p.dist(p) < minion_sight + 300;
         // Re-evaluate on a staggered schedule, or whenever the target is lost.
         const slot = (@as(u32, @intFromFloat(g.time * 30)) + r.e.index) % 10 == 0;
         if (!keep or (slot and isHero(g, o.target))) {
@@ -41,7 +41,7 @@ pub fn minionSystem(g: *Game) void {
         } else continue;
 
         const n = map.lanes[l.lane].len;
-        const radius: f32 = 3.0;
+        const radius: f32 = 300;
         while (l.wp < n and p.dist(map.waypoint(l.lane, u.team, l.wp)) < radius) l.wp += 1;
         const goal = if (l.wp < n) map.waypoint(l.lane, u.team, l.wp) else map.forTeam(map.core, 1 - u.team);
         o.* = .{ .kind = .move, .point = goal };
@@ -121,7 +121,7 @@ pub fn towerSystem(g: *Game) void {
                 if (h.aggro_until > g.time and allyHeroNear(g, p, u.team, range)) {
                     if (!isHero(g, t.target)) t.target = ur.e;
                 }
-                s += 100;
+                s += 10000; // heroes last: a 100-metre penalty in the old scale
             }
             if (s < bs) {
                 bs = s;
@@ -143,7 +143,7 @@ pub fn towerSystem(g: *Game) void {
 
 fn allyHeroNear(g: *Game, p: Vec2, team: u8, range: f32) bool {
     for (g.heroes[team]) |h| {
-        if (g.aliveUnit(h) != null and g.w.get(h, .pos).?.p.dist(p) < range + 2) return true;
+        if (g.aliveUnit(h) != null and g.w.get(h, .pos).?.p.dist(p) < range + 200) return true;
     }
     return false;
 }
@@ -210,7 +210,7 @@ fn scan(g: *Game, e: Entity, u: *comp.Unit, p: Vec2, st: *data.Stats, lane: u8) 
         const op = r.get(.pos).p;
         const d = op.dist(p);
         if (o.team == u.team) {
-            if (o.kind == .hero and d < 14) s.allies += 1;
+            if (o.kind == .hero and d < 1400) s.allies += 1;
             if (g.w.get(r.e, .lane)) |l| if (l.lane == lane) {
                 const pr = progress(u.team, op, lane);
                 if (pr > front_prog) {
@@ -222,9 +222,9 @@ fn scan(g: *Game, e: Entity, u: *comp.Unit, p: Vec2, st: *data.Stats, lane: u8) 
         }
         switch (o.kind) {
             .hero => {
-                if (d < 14) s.enemies += 1;
+                if (d < 1400) s.enemies += 1;
                 const score = d + 14 * r.get(.health).hp / r.get(.health).max;
-                if (d < 14 and score < hero_score) {
+                if (d < 1400 and score < hero_score) {
                     hero_score = score;
                     s.hero = r.e;
                     s.hero_d = d;
@@ -240,7 +240,7 @@ fn scan(g: *Game, e: Entity, u: *comp.Unit, p: Vec2, st: *data.Stats, lane: u8) 
                     s.minion = r.e;
                 }
                 const dmg = combat.mitigate(st.ad, .physical, st.*, g.w.get(r.e, .stats).?.*);
-                if (d < st.range + 4 and r.get(.health).hp < dmg * 1.3 and d < lh_d) {
+                if (d < st.range + 400 and r.get(.health).hp < dmg * 1.3 and d < lh_d) {
                     lh_d = d;
                     s.last_hit = r.e;
                 }
@@ -285,18 +285,18 @@ fn think(g: *Game, e: Entity, bot: *comp.Bot, h: *comp.Hero, u: *comp.Unit, p: V
 
     if (bot.retreat) {
         if (h.recall > 0) return;
-        if (s.enemies > 0 and s.hero_d < 8) {
+        if (s.enemies > 0 and s.hero_d < 800) {
             defensive(g, e, h, p, home, s);
-        } else if (s.enemies == 0 and s.minion_d > 11 and g.time - hp.last_hit > 1.5) {
+        } else if (s.enemies == 0 and s.minion_d > 1100 and g.time - hp.last_hit > 1.5) {
             return g.command(e, .recall);
         }
         return g.command(e, .{ .move = home });
     }
     // Shopping trip when rich and the lane is calm.
     if (h.recall > 0) return;
-    if (s.enemies == 0 and s.minion_d > 12 and frac < 0.7 and g.time - hp.last_hit > 3 and wantsShop(bot, h)) return g.command(e, .recall);
+    if (s.enemies == 0 and s.minion_d > 1200 and frac < 0.7 and g.time - hp.last_hit > 3 and wantsShop(bot, h)) return g.command(e, .recall);
 
-    const in_tower = !s.tower.isNone() and g.w.get(s.tower, .unit).?.kind == .tower and s.tower_d < g.w.get(s.tower, .stats).?.range + 1.2;
+    const in_tower = !s.tower.isNone() and g.w.get(s.tower, .unit).?.kind == .tower and s.tower_d < g.w.get(s.tower, .stats).?.range + 120;
     const tower_safe = !in_tower or s.tanking >= 2;
     const tower_on_me = in_tower and g.w.get(s.tower, .tower).?.target.eql(e);
     if (tower_on_me and frac < 0.8) return g.command(e, .{ .move = home });
@@ -311,23 +311,23 @@ fn think(g: *Game, e: Entity, bot: *comp.Bot, h: *comp.Hero, u: *comp.Unit, p: V
         const target_under_tower = underTower(g, ep, u.team);
         if ((my > their * 0.85 or killable) and (!target_under_tower or s.tanking >= 2 or (killable and frac > 0.6))) {
             combo(g, e, h, st, p, s.hero, s.hero_d);
-            if (s.hero_d < st.range + 4 or killable) return g.command(e, .{ .attack = s.hero });
-        } else if (my < their * 0.6 and s.hero_d < 9) {
+            if (s.hero_d < st.range + 400 or killable) return g.command(e, .{ .attack = s.hero });
+        } else if (my < their * 0.6 and s.hero_d < 900) {
             defensive(g, e, h, p, home, s);
             return g.command(e, .{ .move = home });
         }
     }
 
     // Objectives: hit a tower once minions absorb the shots.
-    if (!s.tower.isNone() and g.targetable(s.tower, u.team) and s.tower_d < 13 and tower_safe and s.tanking >= 2 and s.last_hit.isNone())
+    if (!s.tower.isNone() and g.targetable(s.tower, u.team) and s.tower_d < 1300 and tower_safe and s.tanking >= 2 and s.last_hit.isNone())
         return g.command(e, .{ .attack = s.tower });
     const core = g.w.get(s.tower, .unit);
-    if (core != null and core.?.kind == .core and g.targetable(s.tower, u.team) and s.tower_d < 14)
+    if (core != null and core.?.kind == .core and g.targetable(s.tower, u.team) and s.tower_d < 1400)
         return g.command(e, .{ .attack = s.tower });
 
     if (!s.last_hit.isNone() and tower_safe) return g.command(e, .{ .attack = s.last_hit });
-    if (!s.minion.isNone() and s.minion_d < st.range + 4 and tower_safe) {
-        if (s.minion_d < 9 and h.mp > st.mp * 0.55) farmCast(g, e, h, p, s.minion);
+    if (!s.minion.isNone() and s.minion_d < st.range + 400 and tower_safe) {
+        if (s.minion_d < 900 and h.mp > st.mp * 0.55) farmCast(g, e, h, p, s.minion);
         return g.command(e, .{ .attack = s.minion });
     }
 
@@ -335,7 +335,7 @@ fn think(g: *Game, e: Entity, bot: *comp.Bot, h: *comp.Hero, u: *comp.Unit, p: V
     var goal = frontTower(g, u.team, lane);
     if (s.front) |f| {
         const back = map.forTeam(map.core, u.team).sub(f).norm();
-        const gap: f32 = if (st.range > 4) 4.5 else 1.5;
+        const gap: f32 = if (st.range > 400) 450 else 150;
         if (progress(u.team, f, lane) > progress(u.team, goal, lane) - 8) goal = f.add(back.mul(gap));
     }
     g.command(e, .{ .move = goal });
@@ -349,13 +349,13 @@ fn underTower(g: *Game, p: Vec2, team: u8) bool {
     var q = g.w.query(&.{ .tower, .unit, .pos, .stats });
     while (q.next()) |r| {
         const u = r.get(.unit);
-        if (u.kind == .tower and u.alive and u.team != team and r.get(.pos).p.dist(p) < r.get(.stats).range + 0.5) return true;
+        if (u.kind == .tower and u.alive and u.team != team and r.get(.pos).p.dist(p) < r.get(.stats).range + 50) return true;
     }
     return false;
 }
 
 fn frontTower(g: *Game, team: u8, lane: u8) Vec2 {
-    var best = map.forTeam(.{ .x = 22, .y = 40 }, team);
+    var best = map.forTeam(.{ .x = 2900, .y = 2900 }, team);
     var bt: u8 = 9;
     var q = g.w.query(&.{ .tower, .unit, .pos });
     while (q.next()) |r| {
@@ -364,7 +364,7 @@ fn frontTower(g: *Game, team: u8, lane: u8) Vec2 {
         if (u.team != team or !u.alive or t.tier >= 2 or t.lane != lane) continue;
         if (t.tier < bt) {
             bt = t.tier;
-            best = r.get(.pos).p.add(map.forTeam(map.core, team).sub(r.get(.pos).p).norm().mul(3));
+            best = r.get(.pos).p.add(map.forTeam(map.core, team).sub(r.get(.pos).p).norm().mul(300));
         }
     }
     return best;
@@ -386,15 +386,15 @@ fn combo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, target: E
             .bolt => if (dist < a.range * 0.9) {
                 return g.command(e, .{ .cast = .{ .slot = slot, .at = tpos.p.add(vel.mul(dist / a.speed)) } });
             },
-            .zone => if (dist < a.range + 1) {
+            .zone => if (dist < a.range + 100) {
                 return g.command(e, .{ .cast = .{ .slot = slot, .at = tpos.p.add(vel.mul(a.delay * 0.7)) } });
             },
             .cone => if (dist < a.range) return g.command(e, .{ .cast = .{ .slot = slot, .at = tpos.p } }),
             .nova => if (dist < a.radius) return g.command(e, .{ .cast = .{ .slot = slot, .at = tpos.p } }),
-            .dash => if (a.radius > 0 and dist < a.range + 1 and dist > 2) {
+            .dash => if (a.radius > 0 and dist < a.range + 100 and dist > 200) {
                 return g.command(e, .{ .cast = .{ .slot = slot, .at = tpos.p } });
             },
-            .self_buff => if (dist < st.range + 2 and (a.style != .mend or h.kit.cracks > hpMax(g, e) * 0.12)) return g.command(e, .{ .cast = .{ .slot = slot, .at = p } }),
+            .self_buff => if (dist < st.range + 200 and (a.style != .mend or h.kit.cracks > hpMax(g, e) * 0.12)) return g.command(e, .{ .cast = .{ .slot = slot, .at = p } }),
             .special => switch (a.style) {
                 else => if (dist < a.radius) return g.command(e, .{ .cast = .{ .slot = slot, .at = p } }),
             },

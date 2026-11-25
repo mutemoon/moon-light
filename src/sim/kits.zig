@@ -76,10 +76,10 @@ pub fn displace(g: *Game, dst: Entity, c: Vec2, amount: f32) void {
     const p = g.w.get(dst, .pos).?.p;
     const d = p.sub(c);
     const l = d.len();
-    const dir = if (l < 0.05) Vec2.init(1, 0) else d.mul(1 / l);
-    var step = if (amount < 0) -@min(-amount, @max(0, l - 0.6)) else amount;
-    while (@abs(step) > 0.3 and !g.nav.walkable(p.add(dir.mul(step)))) step *= 0.75;
-    if (@abs(step) > 0.3) movement.dashTo(m, p, p.add(dir.mul(step)), 15, 255);
+    const dir = if (l < 5) Vec2.init(1, 0) else d.mul(1 / l);
+    var step = if (amount < 0) -@min(-amount, @max(0, l - 60)) else amount;
+    while (@abs(step) > 30 and !g.nav.walkable(p.add(dir.mul(step)))) step *= 0.75;
+    if (@abs(step) > 30) movement.dashTo(m, p, p.add(dir.mul(step)), 1500, 255);
 }
 
 /// R: burst the shell outward; it comes back `shell_time` later.
@@ -99,10 +99,10 @@ fn reassemble(g: *Game, e: Entity) void {
     const p = g.w.get(e, .pos).?.p;
     h.kit.shell = 0;
     var heroes: f32 = 0;
-    for (g.heroes[1 - g.w.get(e, .unit).?.team]) |x| if (g.aliveUnit(x) != null and g.w.get(x, .pos).?.p.dist(p) < a.radius + 0.6) {
+    for (g.heroes[1 - g.w.get(e, .unit).?.team]) |x| if (g.aliveUnit(x) != null and g.w.get(x, .pos).?.p.dist(p) < a.radius + 60) {
         heroes += 1;
     };
-    abilities.circle(g, e, g.w.get(e, .unit).?.team, p, a.radius, a, a.damage(h.rank[3], g.w.get(e, .stats).?.*) * 0.5, -2.5);
+    abilities.circle(g, e, g.w.get(e, .unit).?.team, p, a.radius, a, a.damage(h.rank[3], g.w.get(e, .stats).?.*) * 0.5, -250);
     hp.hp = @min(hp.max, hp.hp + h.kit.cracks * 0.5 + hp.max * 0.06 * heroes);
     h.kit.cracks = 0;
     g.emit(.{ .kit = .{ .src = e, .tag = .reassemble, .p = p } });

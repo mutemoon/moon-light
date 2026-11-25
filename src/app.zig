@@ -13,6 +13,7 @@ const style = @import("style.zig");
 const Training = @import("training.zig").Training;
 const Vec2 = math.Vec2;
 const Game = game.Game;
+const map = game.map;
 
 /// Scripted input for smoke tests, fed through the normal callbacks.
 /// Space-separated `frame:action:...` where action is down/up/tap:KEY, click:X:Y, rclick:X:Y or hover:X:Y
@@ -150,7 +151,7 @@ pub const App = struct {
         };
         a.fx.* = .{};
         a.ui = .{ .gpa = gpa, .s = &a.scene, .font = &a.font };
-        if (a.selecting) a.cam.at = .{ .x = 60, .y = 40 };
+        if (a.selecting) a.cam.at = .{ .x = 7000, .y = 7000 };
         return a;
     }
 
@@ -272,7 +273,7 @@ pub const App = struct {
             if (input.click and mini == null and !over_ui and a.attack_mode) {
                 g.command(p, .{ .attack_move = cursor });
                 a.attack_mode = false;
-                g.fx(cursor, .{ .kind = .ring, .dur = 0.3, .radius = 0.8, .color = style.ui.bad });
+                g.fx(cursor, .{ .kind = .ring, .dur = 0.3, .radius = 80, .color = style.ui.bad });
             }
             if (mini) |m| {
                 if (c.glfwGetMouseButton(a.window, c.GLFW_MOUSE_BUTTON_LEFT) == c.GLFW_PRESS) {
@@ -287,7 +288,7 @@ pub const App = struct {
                     g.command(p, .{ .attack = t });
                 } else {
                     g.command(p, .{ .move = cursor });
-                    g.fx(cursor, .{ .kind = .ring, .dur = 0.3, .radius = 0.7, .color = style.ui.good });
+                    g.fx(cursor, .{ .kind = .ring, .dur = 0.3, .radius = 70, .color = style.ui.good });
                 }
             }
             if (g.winner != null and input.hit(c.GLFW_KEY_ENTER)) {
@@ -302,7 +303,7 @@ pub const App = struct {
             if (cam.locked or input.down(c.GLFW_KEY_SPACE)) {
                 const ps = g.w.get(g.player, .pos).?;
                 cam.at = cam.at.lerp(ps.prev.lerp(ps.p, alpha), 1 - @exp(-dt * 14));
-                if (cam.at.dist(ps.p) > 20) cam.at = ps.p;
+                if (cam.at.dist(ps.p) > 2000) cam.at = ps.p;
             } else if (c.glfwGetWindowAttrib(a.window, c.GLFW_FOCUSED) != 0) {
                 const sp = dt * cam.zoom * 1.3;
                 if (ui.mx <= 3) cam.at.x -= sp;
@@ -330,7 +331,7 @@ pub const App = struct {
             if (aiming) |i| view.aim(b, pos, cursor, &game.data.hero(g.w.get(g.player, .hero).?.kind).abilities[i]);
             if (a.attack_mode) b.ring(pos, g.w.get(g.player, .stats).?.range + 0.65, 0.1, style.ui.physical, 0.7);
             const t = hoverTarget(g, cursor);
-            if (!t.isNone()) b.ring(g.w.get(t, .pos).?.p, g.w.get(t, .unit).?.radius + 0.35, 0.12, style.ui.bad, 0.9);
+            if (!t.isNone()) b.ring(g.w.get(t, .pos).?.p.mul(1.0 / map.unit_per_m), g.w.get(t, .unit).?.radius / map.unit_per_m + 0.35, 0.12, style.ui.bad, 0.9);
             if (!a.hide_ui) {
                 hud.draw(ui, g, cam, alpha, dt);
                 if (a.training) |*tr| tr.panel(ui, g, &input.pressed);
@@ -389,12 +390,12 @@ fn hoverTarget(g: *Game, p: Vec2) game.Entity {
         const u = row.get(.unit);
         // Units stand up toward the camera, so the body covers ground slightly beyond its feet.
         const tall: f32 = switch (u.kind) {
-            .tower, .core => 1.6,
-            .hero => 0.7,
-            else => 0.4,
+            .tower, .core => 160,
+            .hero => 70,
+            else => 40,
         };
         const d = Vec2.segDist(p, row.get(.pos).p, row.get(.pos).p.add(.{ .x = 0, .y = tall })) - u.radius;
-        if (d < 0.5 and d < bd) {
+        if (d < 50 and d < bd) {
             bd = d;
             best = row.e;
         }

@@ -10,11 +10,16 @@ const sk = @import("skeleton.zig");
 const png = @import("gfx/png.zig");
 const App = @import("app.zig").App;
 const Vec2 = math.Vec2;
+/// Points written in the 106-unit layout frame (map centre 53,53) -> simulation units.
+fn u(x: f32, y: f32) Vec2 {
+    const k: f32 = 14000.0 / 106.0;
+    return .{ .x = x * k, .y = y * k };
+}
 const Vec3 = math.Vec3;
 const Kind = game.data.HeroKind;
 const step: f32 = 1.0 / 60.0;
 /// Clear stretch of lane where heroes are reviewed.
-const arena: f32 = 44;
+const arena: f32 = 39;
 
 pub fn levelTo(g: *game.Game, lv: u8) void {
     const h = g.w.get(g.player, .hero).?;
@@ -149,7 +154,8 @@ fn warm(a: *App, secs: f32) !void {
 fn match(a: *App, kind: Kind, secs: f32, at: ?Vec2) !void {
     a.selecting = false;
     try a.newGame(.{ .seed = 7, .player = kind, .autoplay = true });
-    while (a.g.time < secs) {
+    // Stop at the time limit or when the match ends: a finished game no longer advances its clock.
+    while (a.g.time < secs and a.g.winner == null) {
         a.g.tick();
         a.g.events.clearRetainingCapacity();
     }
@@ -226,12 +232,12 @@ fn animSheet(a: *App, topic: []const u8, kind: Kind) !void {
         try sandbox(a, kind);
         const g = a.g;
         const far = row == 1 or row == 2;
-        for (g.heroes[1], 0..) |e, i| g.teleport(e, if (far and i == 0) .{ .x = arena + 1.9, .y = 39.0 } else .{ .x = 100, .y = 60 });
+        for (g.heroes[1], 0..) |e, i| g.teleport(e, if (far and i == 0) u(arena + 1.9, 38.0) else u(100, 60));
         closeUp(a);
         try warm(a, 0.3);
         var span: f32 = 1.0;
         switch (row) {
-            0 => g.command(g.player, .{ .move = .{ .x = arena + 16, .y = 31 } }),
+            0 => g.command(g.player, .{ .move = u(arena + 16, 30) }),
             1, 2 => {
                 g.command(g.player, .{ .attack = g.heroes[1][0] });
                 span = 0.8;
@@ -242,7 +248,7 @@ fn animSheet(a: *App, topic: []const u8, kind: Kind) !void {
             },
             else => {
                 span = if (row == 6) 1.1 else 0.9;
-                g.command(g.player, .{ .cast = .{ .slot = @intCast(row - 3), .at = .{ .x = arena + 6, .y = 37 } } });
+                g.command(g.player, .{ .cast = .{ .slot = @intCast(row - 3), .at = u(arena + 6, 38) } });
             },
         }
         var t: f32 = 0;
@@ -284,11 +290,11 @@ fn castSheet(a: *App, topic: []const u8, kind: Kind, key: u8) !void {
     a.cam.zoom = if (slot == 3) 14 else 10.5;
     a.cam.pitch = 0.80;
     a.cam.up0 = 0.6;
-    a.cam.at = if (slot == 2) .{ .x = arena + 2.6, .y = 40 } else .{ .x = arena + 1.6, .y = 40 };
+    a.cam.at = if (slot == 2) u(arena + 2.6, 39) else u(arena + 1.6, 39);
     primeKit(g, kind);
     try warm(a, 0.25);
-    if (slot < 4) g.command(g.player, .{ .cast = .{ .slot = slot, .at = .{ .x = arena + 5, .y = 40 } } }) else {
-        g.teleport(g.heroes[1][0], .{ .x = arena + 2, .y = 40 });
+    if (slot < 4) g.command(g.player, .{ .cast = .{ .slot = slot, .at = u(arena + 5, 39) } }) else {
+        g.teleport(g.heroes[1][0], u(arena + 2, 39));
         g.command(g.player, .{ .attack = g.heroes[1][0] });
     }
     const times: [15]f32 = if (slot == 3)
@@ -310,14 +316,14 @@ fn sandbox(a: *App, kind: Kind) !void {
     try a.newGame(.{ .seed = 7, .player = kind, .sandbox = true });
     const g = a.g;
     levelTo(g, 18);
-    g.teleport(g.player, .{ .x = arena, .y = 40 });
+    g.teleport(g.player, u(arena, 39));
     g.w.get(g.player, .pos).?.face = 0;
-    for (g.heroes[1], [_]Vec2{ .{ .x = arena + 4.2, .y = 41.6 }, .{ .x = arena + 4.6, .y = 38.2 }, .{ .x = 110, .y = 60 } }) |e, p| g.teleport(e, p);
+    for (g.heroes[1], [_]Vec2{ u(arena + 4.2, 40.6), u(arena + 4.6, 37.2), u(110, 60) }) |e, p| g.teleport(e, p);
     for (g.heroes[1]) |e| {
         g.w.get(e, .attack).?.cd = 1e9;
         g.w.get(e, .buffs).?.add(.{ .kind = .regen, .value = 3000, .time = 1e9 });
     }
-    a.cam = .{ .at = .{ .x = arena + 2, .y = 40 }, .locked = false, .zoom = 17 };
+    a.cam = .{ .at = u(arena + 2, 39), .locked = false, .zoom = 17 };
     for (0..45) |_| {
         g.tick();
         g.events.clearRetainingCapacity();
@@ -335,7 +341,7 @@ fn fx(a: *App, topic: []const u8, kind: Kind) !void {
         // Row 0 is the basic attack.
         if (row == 0) g.command(g.player, .{ .attack = g.heroes[1][0] }) else {
             primeKit(g, kind);
-            g.command(g.player, .{ .cast = .{ .slot = @intCast(row - 1), .at = .{ .x = arena + 4.5, .y = 40 } } });
+            g.command(g.player, .{ .cast = .{ .slot = @intCast(row - 1), .at = u(arena + 4.5, 39) } });
         }
         var t: f32 = 0;
         for (times) |at| {
@@ -361,8 +367,8 @@ fn mapSheet(a: *App, topic: []const u8) !void {
     try match(a, .warden, 45, null);
     a.cam.locked = false;
     const V = struct { n: []const u8, x: f32, y: f32, z: f32 };
-    for ([_]V{ .{ .n = "overview", .x = 70, .y = 36, .z = 78 }, .{ .n = "base", .x = 12, .y = 40, .z = 24 }, .{ .n = "lane", .x = 55, .y = 41, .z = 21 }, .{ .n = "river", .x = 70, .y = 50, .z = 21 }, .{ .n = "grove", .x = 42, .y = 55, .z = 21 }, .{ .n = "enemy base", .x = 122, .y = 40, .z = 24 } }) |v| {
-        a.cam.at = .{ .x = v.x, .y = v.y };
+    for ([_]V{ .{ .n = "overview", .x = 53, .y = 53, .z = 86 }, .{ .n = "base", .x = 14, .y = 14, .z = 24 }, .{ .n = "lane", .x = 40, .y = 39, .z = 21 }, .{ .n = "river", .x = 60, .y = 46, .z = 21 }, .{ .n = "grove", .x = 40, .y = 60, .z = 21 }, .{ .n = "enemy base", .x = 92, .y = 92, .z = 24 } }) |v| {
+        a.cam.at = u(v.x, v.y);
         a.cam.zoom = v.z;
         try s.add(v.n);
     }
@@ -375,23 +381,23 @@ fn props(a: *App, topic: []const u8) !void {
     try match(a, .warden, 45, null);
     a.cam.locked = false;
     const V = struct { n: []const u8, x: f32, y: f32, z: f32 };
-    for ([_]V{ .{ .n = "tower", .x = 55, .y = 43.6, .z = 12 }, .{ .n = "guard", .x = 20, .y = 35, .z = 12 }, .{ .n = "core", .x = 14, .y = 40, .z = 14 }, .{ .n = "grove", .x = 45, .y = 51, .z = 12 } }) |v| {
-        a.cam.at = .{ .x = v.x, .y = v.y };
+    for ([_]V{ .{ .n = "tower", .x = 44, .y = 48, .z = 12 }, .{ .n = "guard", .x = 20, .y = 25, .z = 12 }, .{ .n = "core", .x = 14, .y = 14, .z = 14 }, .{ .n = "grove", .x = 30, .y = 52, .z = 12 } }) |v| {
+        a.cam.at = u(v.x, v.y);
         a.cam.zoom = v.z;
         try s.add(v.n);
     }
     try sandbox(a, .warden);
     const g = a.g;
     for ([_]game.data.UnitKind{ .melee, .ranged, .siege, .siege }, 0..) |k, i| {
-        for (0..2) |t| _ = g.spawnMinion(k, @intCast(t), 1, .{ .x = 26 + @as(f32, @floatFromInt(i)) * 1.9, .y = 39 + @as(f32, @floatFromInt(t)) * 2.2 }, i == 3);
+        for (0..2) |t| _ = g.spawnMinion(k, @intCast(t), 1, .{ .x = 26 + @as(f32, @floatFromInt(i)) * 1.9 - @as(f32, @floatFromInt(t)) * 1.56, .y = 26 + @as(f32, @floatFromInt(i)) * 1.9 + @as(f32, @floatFromInt(t)) * 1.56 }, i == 3);
     }
-    a.cam.at = .{ .x = 29, .y = 39.5 };
+    a.cam.at = u(30, 30);
     a.cam.zoom = 9;
     try a.frame(step, false);
     a.acc = -10; // hold still
     for (0..30) |_| try a.frame(step, false);
     try s.add("minions");
-    a.cam.at = .{ .x = 45, .y = 51 };
+    a.cam.at = u(45, 51);
     a.cam.zoom = 21;
     try s.add("grove far");
     try s.finish(topic);
@@ -424,7 +430,7 @@ fn train(a: *App, topic: []const u8) !void {
     try warm(a, 1);
     try s.add("ready");
     const hp = g.w.get(foe, .health).?.hp;
-    g.command(g.player, .{ .cast = .{ .slot = 0, .at = .{ .x = 48, .y = 40 } } });
+    g.command(g.player, .{ .cast = .{ .slot = 0, .at = u(48, 39) } });
     try warm(a, 0.5);
     try s.add("Q");
     std.debug.print("Q dealt {d:.0}, cd after {d:.1}\n", .{ hp - g.w.get(foe, .health).?.hp, g.w.get(g.player, .hero).?.cd[0] });
@@ -434,7 +440,7 @@ fn train(a: *App, topic: []const u8) !void {
     try warm(a, 2);
     std.debug.print("dummy died {}, back {}\n", .{ died, g.w.get(foe, .unit).?.alive });
     a.training.?.fight = true;
-    g.teleport(g.player, .{ .x = 47.3, .y = 40 });
+    g.teleport(g.player, u(47.3, 39));
     try warm(a, 3);
     std.debug.print("cracks from dummies {d:.0}\n", .{g.w.get(g.player, .hero).?.kit.cracks});
     try s.add("fight");
@@ -452,14 +458,14 @@ fn smoke(a: *App, topic: []const u8) !void {
     try s.add("mid game");
     a.hide_ui = true;
     a.cam.locked = false;
-    a.cam.at = .{ .x = 14, .y = 40 };
+    a.cam.at = u(14, 14);
     a.cam.zoom = 24;
     try s.add("base");
     try s.finish(topic);
 }
 /// Frame cost of the worst case we ship: late game, everyone mid. Present is vsynced, so ~16.7 ms means "fits".
 fn bench(a: *App) !void {
-    try match(a, .warden, 780, .{ .x = 70, .y = 40 });
+    try match(a, .warden, 780, u(53, 53));
     const clock = std.Io.Clock.awake;
     for (0..60) |_| try a.frame(step, true);
     const t0 = clock.now(a.io);

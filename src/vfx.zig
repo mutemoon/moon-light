@@ -353,7 +353,7 @@ pub const Vfx = struct {
     /// Emission from live entities plus integration of everything in flight.
     pub fn update(v: *Vfx, g: *Game, b: view.Builder, cam: *const view.Camera, alpha: f32, dt: f32) void {
         v.time += dt;
-        v.focus = cam.at;
+        v.focus = cam.at.mul(1.0 / map.unit_per_m);
         v.range = cam.zoom * 1.35;
         v.shake = @max(0, v.shake - dt * 1.9);
         v.hurt = @max(0, v.hurt - dt * 1.4);

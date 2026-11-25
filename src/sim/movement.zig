@@ -24,7 +24,7 @@ pub fn moveTo(g: *Game, m: *comp.Mover, from: Vec2, goal: Vec2) void {
         m.moving = true;
         return;
     }
-    if (m.len > 0 and m.goal.dist(goal) < 0.05) {
+    if (m.len > 0 and m.goal.dist(goal) < 5) {
         m.moving = true;
         return;
     }
@@ -85,7 +85,7 @@ pub fn system(g: *Game) void {
             const to = m.path[m.i];
             const d = to.sub(pos.p);
             const l = d.len();
-            if (l < 0.05) {
+            if (l < 5) {
                 m.i += 1;
                 continue;
             }

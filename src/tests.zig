@@ -2,6 +2,7 @@ const std = @import("std");
 const game = @import("sim/game.zig");
 const combat = @import("sim/combat.zig");
 const map = @import("sim/map.zig");
+const math = @import("math.zig");
 const data = game.data;
 const Game = game.Game;
 const expect = std.testing.expect;
@@ -13,13 +14,18 @@ test {
     _ = @import("sim/map.zig");
 }
 
+/// Test coordinates are metres around the map centre (53,53) of the old 106-metre layout; 1 m = 100 units.
+fn at(x: f32, y: f32) math.Vec2 {
+    return .{ .x = 7000 + (x - 53) * 100, .y = 7000 + (y - 53) * 100 };
+}
+
 fn newGame() !*Game {
     return Game.create(std.testing.allocator, .{ .seed = 7 });
 }
 
 fn run(g: *Game, seconds: f32) void {
     const end = g.time + seconds;
-    while (g.time < end) g.tick();
+    while (g.time < end and g.winner == null) g.tick();
 }
 
 /// Remove every bot so scenarios stay controlled.
@@ -43,8 +49,8 @@ test "shields absorb before health, kills pay gold and respawn" {
     freeze(g);
     const a = g.player;
     const b = g.heroes[1][0];
-    g.teleport(a, .{ .x = 70, .y = 40 });
-    g.teleport(b, .{ .x = 70, .y = 68 });
+    g.teleport(a, at(53, 53));
+    g.teleport(b, at(53, 81));
     g.tick();
     g.w.get(b, .buffs).?.add(.{ .kind = .shield, .value = 100, .time = 5 });
     const hp0 = g.w.get(b, .health).?.hp;
@@ -118,13 +124,13 @@ test "tower prefers minions, then punishes a hero who dives" {
     const spot = map.mirror(map.towers[2].p); // enemy mid outer
     var tower: game.Entity = .none;
     var q = g.w.query(&.{ .tower, .pos });
-    while (q.next()) |r| if (r.get(.pos).p.dist(spot) < 0.1) {
+    while (q.next()) |r| if (r.get(.pos).p.dist(spot) < 1) {
         tower = r.e;
     };
-    const m = g.spawnMinion(.siege, 0, 1, .{ .x = spot.x - 8, .y = 40 }, false);
-    g.teleport(g.player, .{ .x = spot.x - 7, .y = 40 });
+    const m = g.spawnMinion(.siege, 0, 1, .{ .x = spot.x - 800, .y = spot.y }, false);
+    g.teleport(g.player, .{ .x = spot.x - 700, .y = spot.y });
     const victim = g.heroes[1][0];
-    g.teleport(victim, .{ .x = spot.x - 2, .y = 40 });
+    g.teleport(victim, .{ .x = spot.x - 200, .y = spot.y });
     g.w.get(g.player, .health).?.hp = 580;
     g.tick();
     try expect(g.w.get(tower, .tower).?.target.eql(m));
@@ -151,10 +157,10 @@ test "shop: component discount, range check, sell" {
     try expect(n == 1);
     const ms = g.w.get(g.player, .stats).?.ms;
     g.tick();
-    try approx(ms + 0.8, g.w.get(g.player, .stats).?.ms, 0.01);
+    try approx(ms + 80, g.w.get(g.player, .stats).?.ms, 0.01);
     g.command(g.player, .{ .sell = 0 });
     try approx(@as(f32, 4700), h.gold, 0.5);
-    g.teleport(g.player, .{ .x = 70, .y = 40 });
+    g.teleport(g.player, at(53, 53));
     g.command(g.player, .{ .buy = .boots });
     try approx(@as(f32, 4700), h.gold, 0.5);
 }
@@ -169,12 +175,12 @@ test "abilities: rank gates, mana, cooldown, crowd control" {
     g.command(g.player, .{ .level = 2 });
     try expect(h.rank[2] == 1);
     const foe = g.heroes[1][0];
-    g.teleport(g.player, .{ .x = 70, .y = 40 });
-    g.teleport(foe, .{ .x = 75, .y = 40 });
+    g.teleport(g.player, at(53, 53));
+    g.teleport(foe, at(58, 53));
     g.tick();
     const mp = h.mp;
     const hp = g.w.get(foe, .health).?.hp;
-    cast(g, 2, 75, 40);
+    cast(g, 2, 58, 53);
     try approx(mp - 45, h.mp, 0.01);
     try expect(h.cd[2] > 10);
     run(g, 0.2); // still winding up
@@ -188,14 +194,14 @@ test "a stun during the windup eats the cast; a press during recovery is buffere
     const g = try duel(.warden);
     defer g.destroy();
     const h = g.w.get(g.player, .hero).?;
-    cast(g, 3, 68, 40);
+    cast(g, 3, 51, 53);
     run(g, 0.2);
     g.w.get(g.player, .buffs).?.add(.{ .kind = .stun, .time = 0.3 });
     run(g, 0.6);
     try expect(h.kit.shell <= 0 and h.cast.slot == 255);
-    cast(g, 0, 68, 40);
+    cast(g, 0, 51, 53);
     run(g, 0.5);
-    cast(g, 1, 68, 40); // pressed during the recovery of Q
+    cast(g, 1, 51, 53); // pressed during the recovery of Q
     try approx(0, h.cd[1], 0.01);
     run(g, 0.5);
     try expect(g.w.get(g.player, .health).?.shield > 0);
@@ -206,13 +212,13 @@ fn duel(kind: data.HeroKind) !*Game {
     const g = try Game.create(std.testing.allocator, .{ .player = kind, .sandbox = true });
     while (g.w.get(g.player, .hero).?.level < 18) g.giveXp(g.player, 1000);
     for (0..5) |_| for (0..4) |i| g.command(g.player, .{ .level = @intCast(3 - i) });
-    g.teleport(g.player, .{ .x = 64, .y = 40 });
+    g.teleport(g.player, at(47, 53));
     g.tick();
     return g;
 }
 fn put(g: *Game, i: usize, x: f32, y: f32) game.Entity {
     const e = g.heroes[1][i];
-    g.teleport(e, .{ .x = x, .y = y });
+    g.teleport(e, at(x, y));
     g.w.get(e, .attack).?.cd = 1e9;
     return e;
 }
@@ -220,29 +226,29 @@ fn armour(g: *Game, e: game.Entity) void {
     g.w.get(e, .buffs).?.add(.{ .kind = .shield, .value = 1e5, .time = 99 });
 }
 fn cast(g: *Game, slot: u8, x: f32, y: f32) void {
-    g.command(g.player, .{ .cast = .{ .slot = slot, .at = .{ .x = x, .y = y } } });
+    g.command(g.player, .{ .cast = .{ .slot = slot, .at = at(x, y) } });
 }
 
 test "warden: damage becomes cracks, mend spends them, the shell returns and pulls" {
     const g = try duel(.warden);
     defer g.destroy();
     const h = g.w.get(g.player, .hero).?;
-    const foe = put(g, 0, 68, 40);
+    const foe = put(g, 0, 51, 53);
     g.hit(.{ .src = foe, .dst = g.player, .amount = 300, .dtype = .true_damage });
     g.tick();
     try approx(120, h.kit.cracks, 5);
-    cast(g, 1, 64, 40);
+    cast(g, 1, 47, 53);
     run(g, 0.5);
     try approx(0, h.kit.cracks, 0.01);
     try expect(g.w.get(g.player, .health).?.shield > 300);
     armour(g, foe);
-    cast(g, 3, 68, 40);
+    cast(g, 3, 51, 53);
     run(g, 0.75);
     try expect(g.w.get(foe, .buffs).?.has(.stun));
     try expect(h.kit.shell > 0);
     run(g, 3.6);
     try expect(h.kit.shell <= 0);
-    try expect(g.w.get(foe, .pos).?.p.dist(g.w.get(g.player, .pos).?.p) < 3);
+    try expect(g.w.get(foe, .pos).?.p.dist(g.w.get(g.player, .pos).?.p) < 300);
 }
 
 test "player attack order walks into range and last-hits" {
@@ -250,8 +256,11 @@ test "player attack order walks into range and last-hits" {
     defer g.destroy();
     freeze(g);
     g.next_wave = 1e9;
-    g.teleport(g.player, .{ .x = 60, .y = 40 });
-    const m = g.spawnMinion(.melee, 1, 1, .{ .x = 74, .y = 40 }, false);
+    // Towers off: the minion walks into our outer tower's range otherwise.
+    var tq = g.w.query(&.{ .tower, .stats });
+    while (tq.next()) |r| r.get(.stats).range = 0;
+    g.teleport(g.player, at(42, 50));
+    const m = g.spawnMinion(.melee, 1, 1, at(56, 50), false);
     g.w.get(m, .health).?.hp = 5;
     const gold = g.w.get(g.player, .hero).?.gold;
     g.command(g.player, .{ .attack = m });

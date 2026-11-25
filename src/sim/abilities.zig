@@ -123,7 +123,7 @@ fn resolve(g: *Game, e: Entity) void {
                     .explode = a.explode,
                     .ability = a,
                     .color = a.color,
-                    .size = 0.4,
+                    .size = 40,
                     .push = push,
                 },
             });
@@ -135,7 +135,7 @@ fn resolve(g: *Game, e: Entity) void {
                 if (!g.targetable(r.e, u.team) or r.get(.unit).kind == .tower or r.get(.unit).kind == .core) continue;
                 const d = r.get(.pos).p.sub(pos.p);
                 if (d.len() > a.range + r.get(.unit).radius) continue;
-                if (d.len() > 0.8 and @abs(math.lerpAngle(0, d.angle() - dir.angle(), 1)) > a.radius) continue;
+                if (d.len() > 80 and @abs(math.lerpAngle(0, d.angle() - dir.angle(), 1)) > a.radius) continue;
                 strike(g, e, r.e, a, dmg);
             }
         },
@@ -153,7 +153,7 @@ fn resolve(g: *Game, e: Entity) void {
         .dash => {
             var l = @min(to.len(), a.range);
             // Land on the furthest walkable spot; walls in between may be crossed.
-            while (l > 0.5 and !g.nav.walkable(pos.p.add(dir.mul(l)))) l -= 0.25;
+            while (l > 50 and !g.nav.walkable(pos.p.add(dir.mul(l)))) l -= 25;
             movement.dashTo(m, pos.p, pos.p.add(dir.mul(l)), a.speed, slot);
             if (a.buff_dur > 0 and a.ms_pct > 0) b.add(.{ .kind = .ms, .value = a.ms_pct, .time = a.buff_dur });
         },

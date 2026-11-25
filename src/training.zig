@@ -6,11 +6,16 @@ const game = @import("sim/game.zig");
 const style = @import("style.zig");
 const ui_mod = @import("ui.zig");
 const Vec2 = math.Vec2;
+/// Points written in the 106-unit layout frame (map centre 53,53) -> simulation units.
+fn layoutPoint(x: f32, y: f32) Vec2 {
+    const k: f32 = 14000.0 / 106.0;
+    return .{ .x = x * k, .y = y * k };
+}
 const Game = game.Game;
 
 /// Clear stretch of lane between two towers.
-pub const arena: Vec2 = .{ .x = 44, .y = 40 };
-const homes = [_]Vec2{ .{ .x = 48.5, .y = 40 }, .{ .x = 50, .y = 42.6 }, .{ .x = 50, .y = 37.4 } };
+pub const arena: Vec2 = layoutPoint(39, 39);
+const homes = [_]Vec2{ layoutPoint(42.5, 42.5), layoutPoint(43.8, 41.2), layoutPoint(41.2, 43.8) };
 
 pub const Training = struct {
     free: bool = true, // no cooldowns, full mana
@@ -34,7 +39,7 @@ pub const Training = struct {
         h.cd = @splat(0);
         revive(g, g.player, arena, 0);
         for (g.heroes[1], homes) |e, p| revive(g, e, p, std.math.pi);
-        for (g.heroes[0][1..], 0..) |e, i| g.teleport(e, .{ .x = 6, .y = 38 + 4 * @as(f32, @floatFromInt(i)) });
+        for (g.heroes[0][1..], 0..) |e, i| g.teleport(e, .{ .x = 1000 + 300 * @as(f32, @floatFromInt(i)), .y = 500 });
         t.down = @splat(0);
     }
 
@@ -74,7 +79,7 @@ pub const Training = struct {
             if (g.time - hp.last_hit > 2.5) {
                 hp.hp = @min(hp.max, hp.hp + hp.max * dt);
                 const m = g.w.get(e, .mover).?;
-                if (g.w.get(e, .pos).?.p.dist(p) > 0.4 and !m.moving) g.command(e, .{ .move = p });
+                if (g.w.get(e, .pos).?.p.dist(p) > 40 and !m.moving) g.command(e, .{ .move = p });
             }
         }
     }

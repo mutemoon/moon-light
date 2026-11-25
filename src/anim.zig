@@ -3,6 +3,7 @@
 const std = @import("std");
 const math = @import("math.zig");
 const game = @import("sim/game.zig");
+const map = game.map;
 const style = @import("style.zig");
 const assets = @import("assets.zig");
 const rig = @import("rig.zig");
@@ -125,7 +126,7 @@ pub const Anim = struct {
         s.turn += (std.math.clamp(rate * 0.06, -0.35, 0.35) - s.turn) * (1 - @exp(-dt * 10));
         var p: Pose = .{ .time = time + @as(f32, @floatFromInt(e.index)) * 0.37 };
         var speed: f32 = 0;
-        if (g.w.get(e, .pos)) |ps| speed = ps.p.dist(ps.prev) / game.dt;
+        if (g.w.get(e, .pos)) |ps| speed = ps.p.dist(ps.prev) / map.unit_per_m / game.dt; // metres per second
         if (g.w.get(e, .mover)) |m| p.dash = m.dash_t > 0 and m.dash_slot < 4;
         s.run += (std.math.clamp(speed / 4.5, 0, 1.15) - s.run) * (1 - @exp(-dt * 12));
         s.phase += dt * speed * (if (g.w.has(e, .hero)) @as(f32, 2.75) else 1.9);

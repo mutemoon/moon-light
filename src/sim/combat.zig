@@ -134,7 +134,7 @@ pub fn controlSystem(g: *Game) void {
             },
             .move => {
                 movement.moveTo(g, m, pos.p, o.point);
-                if (pos.p.dist(g.nav.snap(o.point)) < 0.15) {
+                if (pos.p.dist(g.nav.snap(o.point)) < 15) {
                     o.* = .{};
                     movement.stop(m);
                 }
@@ -148,10 +148,10 @@ pub fn controlSystem(g: *Game) void {
                 }
             },
             .attack_move => {
-                target = nearestEnemy(g, pos.p, u.team, @max(st.range + u.radius, 7));
+                target = nearestEnemy(g, pos.p, u.team, @max(st.range + u.radius, 700));
                 if (target.isNone()) {
                     movement.moveTo(g, m, pos.p, o.point);
-                    if (pos.p.dist(g.nav.snap(o.point)) < 0.4) o.* = .{};
+                    if (pos.p.dist(g.nav.snap(o.point)) < 40) o.* = .{};
                 }
             },
         }
@@ -162,7 +162,7 @@ pub fn controlSystem(g: *Game) void {
         const tp = g.w.get(target, .pos).?.p;
         const inside = pos.p.dist(tp) <= reach(g, r.e, target);
         // Once a swing starts it completes unless cancelled or the target escapes far away.
-        if (at.windup > 0 and at.target.eql(target) and pos.p.dist(tp) <= reach(g, r.e, target) + 1.5) {
+        if (at.windup > 0 and at.target.eql(target) and pos.p.dist(tp) <= reach(g, r.e, target) + 150) {
             movement.stop(m);
             pos.face = tp.sub(pos.p).angle();
             at.windup -= dt;
@@ -212,7 +212,7 @@ pub fn launch(g: *Game, e: Entity, target: Entity) void {
     const color = if (g.w.get(e, .hero)) |h| data.hero(h.kind).color else style.team[u.team];
     _ = g.w.spawnWith(.{
         .pos = comp.Position{ .p = p, .prev = p },
-        .proj = comp.Projectile{ .src = e, .team = u.team, .speed = at.proj_speed, .dmg = dmg, .dtype = .physical, .flags = flags, .target = target, .color = color, .size = if (u.kind == .tower) 0.45 else 0.2 },
+        .proj = comp.Projectile{ .src = e, .team = u.team, .speed = at.proj_speed, .dmg = dmg, .dtype = .physical, .flags = flags, .target = target, .color = color, .size = if (u.kind == .tower) 45 else 20 },
     });
 }
 
@@ -416,7 +416,7 @@ fn apply(g: *Game, d: game.DamageEvent) void {
             const absorbed = @min(sv, amt);
             amt -= absorbed;
             if (sv > absorbed) g.w.get(d.dst, .buffs).?.add(.{ .kind = .shield, .value = sv - absorbed, .time = 4 });
-            g.fx(g.w.get(d.dst, .pos).?.p, .{ .kind = .burst, .dur = 0.5, .radius = 1.8, .color = style.gold });
+            g.fx(g.w.get(d.dst, .pos).?.p, .{ .kind = .burst, .dur = 0.5, .radius = 180, .color = style.gold });
         }
         if (h.hasPassive(.thorns) and d.flags.basic and su != null and su.?.kind != .tower)
             g.hit(.{ .src = d.dst, .dst = d.src, .amount = 12 + 0.15 * g.w.get(d.dst, .stats).?.armor, .dtype = .magic, .flags = .{ .proc = true } });
@@ -504,7 +504,7 @@ fn shareXp(g: *Game, p: Vec2, team: u8, xp: f32) void {
     var near: [game.team_size]Entity = undefined;
     var n: usize = 0;
     for (g.heroes[team]) |h| {
-        if (g.aliveUnit(h) == null or g.w.get(h, .pos).?.p.dist(p) > 14) continue;
+        if (g.aliveUnit(h) == null or g.w.get(h, .pos).?.p.dist(p) > 1400) continue;
         near[n] = h;
         n += 1;
     }

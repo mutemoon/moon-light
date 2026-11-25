@@ -21,6 +21,14 @@ const pi = std.math.pi;
 const moon = style.moon;
 const gold = style.gold;
 const hue = style.hue[@intFromEnum(data.HeroKind.warden)];
+/// Sim positions and sizes are in units; everything here is drawn in metres.
+const toM: f32 = 1.0 / game.map.unit_per_m;
+fn wm(p: Vec2) Vec2 {
+    return p.mul(toM);
+}
+fn mm(x: f32) f32 {
+    return x * toM;
+}
 
 pub fn cast(v: *Vfx, _: *game.Game, c: anytype) void {
     v.anims.get(c.src).play(clips.casts[c.slot]);
@@ -28,29 +36,30 @@ pub fn cast(v: *Vfx, _: *game.Game, c: anytype) void {
 
 /// Windup finished: what leaves the body. Ground damage is drawn by `area`.
 pub fn release(v: *Vfx, _: *game.Game, c: anytype) void {
+    const cp = wm(c.p);
     switch (c.a.style) {
         .mend => { // gold runs inward along the ground, then the seams shut
-            v.ripple(c.p, 2.6, 0.45, gold, -1);
-            v.dial(c.p, 1.9, 0.9, gold, 1);
-            v.flash(at(c.p, 1.1), 1.8, gold, 0.22);
-            v.motes(at(c.p, 0.2), 18, 0.9, gold, 3.0);
-            v.recall(c.p, 1.8, 12, gold, 0.14);
-            v.light(at(c.p, 1.1), k3(gold, 2.6), 6, 0.45);
+            v.ripple(cp, 2.6, 0.45, gold, -1);
+            v.dial(cp, 1.9, 0.9, gold, 1);
+            v.flash(at(cp, 1.1), 1.8, gold, 0.22);
+            v.motes(at(cp, 0.2), 18, 0.9, gold, 3.0);
+            v.recall(cp, 1.8, 12, gold, 0.14);
+            v.light(at(cp, 1.1), k3(gold, 2.6), 6, 0.45);
         },
         .charge => {
             const back = c.dir + pi;
-            v.mist(c.p, 0.3, 8, 3.2);
-            v.tiles(c.p, 0.7, back, 0.9, 5, style.slate, 0.34, 0.7, 0);
-            v.flecks(at(c.p, 0.3), dir3(back), 14, hue, 8);
-            v.bump(c.p, 0.15);
+            v.mist(cp, 0.3, 8, 3.2);
+            v.tiles(cp, 0.7, back, 0.9, 5, style.slate, 0.34, 0.7, 0);
+            v.flecks(at(cp, 0.3), dir3(back), 14, hue, 8);
+            v.bump(cp, 0.15);
         },
         .cleave, .sunder => {},
     }
 }
 
 pub fn area(v: *Vfx, g: *game.Game, e: anytype) void {
-    const p = e.p;
-    const r = e.radius;
+    const p = wm(e.p);
+    const r = mm(e.radius);
     switch (e.a.style) {
         .cleave => {
             const half = e.a.radius;
@@ -115,7 +124,7 @@ pub fn area(v: *Vfx, g: *game.Game, e: anytype) void {
 }
 
 pub fn reassemble(v: *Vfx, k: anytype) void {
-    const p = k.p;
+    const p = wm(k.p);
     v.anims.get(k.src).play(&clips.reform);
     v.mark(.{ .p = p, .r = 5.2, .ry = 0, .dur = 0.45, .col = gold, .a = 0.6, .kind = .ripple, .param = -1 });
     v.recall(p, 4.6, 36, style.clay, 0.26);
@@ -179,7 +188,7 @@ pub fn live(v: *Vfx, b: view.Builder, h: anytype, team: u8, st: *anim.State, p: 
         const f = std.math.clamp(1 - h.cast.t / @max(a.windup, 0.01), 0, 1);
         switch (a.style) {
             .cleave => {
-                b.decalX(p, a.range, a.range, tc, 0.22 + 0.25 * f, .cone, face, a.radius, 0.05, 0, f, 0);
+                b.decalX(p, mm(a.range), mm(a.range), tc, 0.22 + 0.25 * f, .cone, face, a.radius, 0.05, 0, f, 0);
                 v.part1(o.head, 0.5 + 0.8 * f, k3(hue, 1.0 * f));
                 b.light(o.head, k3(hue, 1.6 * f), 4);
                 if (o.head.y < 0.6) v.flecks(.init(o.head.x, 0.05, o.head.z), dir3(face), v.rate(60, dt), hue, 4);
@@ -189,16 +198,17 @@ pub fn live(v: *Vfx, b: view.Builder, h: anytype, team: u8, st: *anim.State, p: 
                 v.emit(.{ .kind = .spark, .n = 1, .p = at(p.add(Vec2.fromAngle(an).mul(1.8)), 0.2 + v.rnd() * 1.6), .dir = dir3(an + pi), .speed = .{ 5, 7 }, .spread = 0.04, .drag = 0.3, .life = .{ 0.2, 0.3 }, .s0 = 0.04, .col = k3(gold, 2), .stretch = 0.06 });
             },
             .charge => {
-                const d = h.cast.at.sub(p);
-                const l = @min(d.len(), a.range);
+                const d = wm(h.cast.at).sub(p);
+                const l = @min(d.len(), mm(a.range));
                 b.decalX(p.add(d.norm().mul(l * 0.5)), l * 0.5, 0.75, tc, 0.18 + 0.2 * f, .strip, face, 0, 0.05, 0, f, 0);
-                b.ring(p.add(d.norm().mul(l)), a.radius, 0.08, tc, 0.4 + 0.5 * f);
+                b.ring(p.add(d.norm().mul(l)), mm(a.radius), 0.08, tc, 0.4 + 0.5 * f);
                 v.emit(.{ .kind = .smoke, .n = v.rate(50, dt), .p = at(p.sub(Vec2.fromAngle(face).mul(0.6)), 0.1), .jitter = 0.2, .dir = dir3(face + pi), .speed = .{ 1, 4 }, .spread = 0.25, .drag = 3, .life = .{ 0.3, 0.7 }, .s0 = 0.3, .s1 = 0.8, .col = k3(style.mist, 0.75), .alpha = 0.25, .add = 0 });
             },
             .sunder => {
-                b.ring(p, a.radius, 0.10, tc, 0.9);
-                b.decalX(p, a.radius * f, a.radius * f, tc, 0.30, .ring, 0, 0.06, 0.05, 1, 0, 0);
-                b.decalX(p, a.radius * 0.6, a.radius * 0.6, hue, 0.5 * f, .glow, 0, 0, 0.05, 1, f, 0);
+                const sr = mm(a.radius);
+                b.ring(p, sr, 0.10, tc, 0.9);
+                b.decalX(p, sr * f, sr * f, tc, 0.30, .ring, 0, 0.06, 0.05, 1, 0, 0);
+                b.decalX(p, sr * 0.6, sr * 0.6, hue, 0.5 * f, .glow, 0, 0, 0.05, 1, f, 0);
                 v.part1(o.head, 0.6 + f, k3(hue, 1.2 * f));
                 b.light(o.chest, k3(hue, 2.5 * f), 5);
                 for (0..v.rate(70, dt)) |_| {
@@ -221,7 +231,7 @@ pub fn live(v: *Vfx, b: view.Builder, h: anytype, team: u8, st: *anim.State, p: 
 
     if (h.kit.shell > 0) {
         const left = h.kit.shell / kits.shell_time;
-        const r = def.abilities[3].radius;
+        const r = mm(def.abilities[3].radius);
         b.ring(p, r, 0.06, tc, 0.55);
         b.decalX(p, 1.4 + (r - 1.4) * left, 1.4 + (r - 1.4) * left, hue, 0.7, .ring, 0, 0.07, 0.06, 1, 0, 0);
         // Kintsugi filaments keep every sherd on its leash.

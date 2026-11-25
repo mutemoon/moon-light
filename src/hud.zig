@@ -59,7 +59,7 @@ pub const Hud = struct {
                 const col = if (d.dst.eql(g.player)) bad else dmgColor(d.dtype);
                 h.float(d.p, col, if (d.crit) 24 else 16, "{d:.0}{s}", .{ d.amount, if (d.crit) "!" else "" });
             },
-            .gold => |x| if (x.hero.eql(g.player)) h.float(x.p.add(.{ .x = 0, .y = 1.2 }), gold_c, 15, "+{d:.0}", .{x.amount}),
+            .gold => |x| if (x.hero.eql(g.player)) h.float(x.p.add(.{ .x = 0, .y = 120 }), gold_c, 15, "+{d:.0}", .{x.amount}),
             .heal, .cast, .release, .cancel, .area, .shot, .kit => {},
             .level_up => |x| if (x.hero.eql(g.player)) h.say("升级！按 ⌃+QWER 学习技能", .{}),
             .kill => |k| switch (k.victim_kind) {
@@ -241,7 +241,7 @@ pub const Hud = struct {
     }
 
     pub fn mapRect(u: *const Ui) Rect {
-        return .{ .x = u.w - 258, .y = u.h - 152, .w = 250, .h = 250.0 * 80.0 / 140.0 };
+        return .{ .x = u.w - 258, .y = u.h - 152, .w = 250, .h = 250.0 };
     }
 
     /// World point under the pointer when it is over the minimap.
@@ -260,7 +260,12 @@ pub const Hud = struct {
                 return .{ .x = rc.x + p.x / map.wf * rc.w, .y = rc.y + (1 - p.y / map.hf) * rc.h };
             }
         };
-        u.rect(.{ .x = r.x + r.w * 0.47, .y = r.y, .w = r.w * 0.06, .h = r.h }, ui.rgba(style.water_lo, 1));
+        for (0..48) |i| {
+            const t = (@as(f32, @floatFromInt(i)) + 0.5) / 48;
+            const q = P.at(r, .{ .x = t * map.wf, .y = (1 - t) * map.hf });
+            const rw = r.w * 0.07;
+            u.round(.{ .x = q.x - rw / 2, .y = q.y - rw / 2, .w = rw, .h = rw }, rw / 2, ui.rgba(style.water_lo, 1), @splat(0), 0);
+        }
         for (map.rocks) |k| for (0..2) |s| {
             const p = P.at(r, if (s == 0) k.p else map.mirror(k.p));
             const rr = k.r / map.wf * r.w;
@@ -272,7 +277,7 @@ pub const Hud = struct {
         };
         for (map.lanes) |l| for (1..l.len) |i| {
             const d = l[i].sub(l[i - 1]);
-            const n: usize = @intFromFloat(d.len() / 1.5 + 1);
+            const n: usize = @intFromFloat(d.len() / map.wf * r.w / 1.5 + 1); // dots about 1.5 px apart
             for (0..n) |j| {
                 const p = P.at(r, l[i - 1].add(d.mul(@as(f32, @floatFromInt(j)) / @as(f32, @floatFromInt(n)))));
                 u.rect(.{ .x = p.x - 2, .y = p.y - 2, .w = 4, .h = 4 }, ui.rgba(style.path_lo, 1));

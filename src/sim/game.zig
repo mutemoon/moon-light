@@ -159,7 +159,7 @@ pub const Game = struct {
         const p = spawnPoint(team, slot);
         return g.w.spawnWith(.{
             .pos = comp.Position{ .p = p, .prev = p, .face = if (team == 0) 0 else std.math.pi },
-            .unit = comp.Unit{ .kind = .hero, .team = team, .radius = 0.65 },
+            .unit = comp.Unit{ .kind = .hero, .team = team, .radius = 65 },
             .health = comp.Health{ .hp = d.base.hp, .max = d.base.hp },
             .stats = d.base,
             .mover = comp.Mover{},
@@ -172,7 +172,7 @@ pub const Game = struct {
 
     pub fn spawnPoint(team: u8, slot: u8) Vec2 {
         const off: f32 = (@as(f32, @floatFromInt(slot)) - 1) * 2;
-        return map.forTeam(.{ .x = 6, .y = 40 + off }, team);
+        return map.forTeam(.{ .x = map.fountain.x + off * 100, .y = map.fountain.y - off * 100 }, team);
     }
 
     pub fn spawnMinion(g: *Game, kind: data.UnitKind, team: u8, lane: u8, p: Vec2, empowered: bool) Entity {
@@ -268,10 +268,10 @@ pub const Game = struct {
                 const pos = g.w.get(e, .pos).?;
                 const d = p.sub(pos.p);
                 const l = @min(d.len(), blink_range);
-                g.fx(pos.p, .{ .kind = .burst, .dur = 0.35, .radius = 1.2, .color = style.gold });
+                g.fx(pos.p, .{ .kind = .burst, .dur = 0.35, .radius = 120, .color = style.gold });
                 pos.p = g.nav.snap(pos.p.add(d.norm().mul(l)));
                 pos.prev = pos.p;
-                g.fx(pos.p, .{ .kind = .burst, .dur = 0.35, .radius = 1.2, .color = style.gold });
+                g.fx(pos.p, .{ .kind = .burst, .dur = 0.35, .radius = 120, .color = style.gold });
                 h.blink_cd = 180;
                 o.* = .{};
                 movement.stop(g.w.get(e, .mover).?);
@@ -337,7 +337,7 @@ pub const Game = struct {
             for (kinds, 0..) |k, i| {
                 if (k == .siege and g.wave % 3 != 0 and !breached) continue;
                 const row: f32 = if (i < 3) -2 else if (i == 3) -1 else 0;
-                const off: f32 = (@as(f32, @floatFromInt(i % 3)) - 1) * 1.1;
+                const off: f32 = (@as(f32, @floatFromInt(i % 3)) - 1) * 110;
                 const p = start.add(back.mul(row)).add(side.mul(off));
                 _ = g.spawnMinion(k, team, lane, g.nav.snap(p), breached and k == .siege);
             }
@@ -386,7 +386,7 @@ pub const Game = struct {
         pos.prev = p;
         g.w.get(e, .order).?.* = .{};
         movement.stop(g.w.get(e, .mover).?);
-        g.fx(p, .{ .kind = .burst, .dur = 0.6, .radius = 1.8, .color = style.moon });
+        g.fx(p, .{ .kind = .burst, .dur = 0.6, .radius = 180, .color = style.moon });
     }
 
     fn fxSystem(g: *Game) void {
@@ -416,7 +416,7 @@ pub const Game = struct {
             h.level += 1;
             h.points += 1;
             g.emit(.{ .level_up = .{ .hero = e } });
-            g.fx(g.w.get(e, .pos).?.p, .{ .kind = .burst, .dur = 0.8, .radius = 2, .color = style.gold });
+            g.fx(g.w.get(e, .pos).?.p, .{ .kind = .burst, .dur = 0.8, .radius = 200, .color = style.gold });
         }
     }
 };

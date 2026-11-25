@@ -1,29 +1,34 @@
-//! Map layout (mirror-symmetric in x) and the navigation grid.
+//! Map layout (square; bases at bottom-left and top-right, mirror-symmetric across the
+//! top-left/bottom-right anti-diagonal) and the navigation grid.
 const std = @import("std");
 const math = @import("../math.zig");
 const Vec2 = math.Vec2;
 
-pub const width = 140;
-pub const height = 80;
+/// Simulation units per metre: the presentation layer divides world positions and sizes by this.
+pub const unit_per_m: f32 = 100;
+pub const width = 14000;
+pub const height = 14000;
 pub const wf: f32 = width;
 pub const hf: f32 = height;
 
 pub const lane_count = 3;
-pub const lane_half_width: f32 = 4.2;
+pub const lane_half_width: f32 = 420;
 
 /// Waypoints from team 0's core to team 1's core.
+/// lane 0 hugs the top-left edge, lane 1 is the main diagonal, lane 2 hugs the bottom-right edge.
 pub const lanes = [lane_count][]const Vec2{
-    &.{ v(17, 43), v(20, 54), v(26, 63), v(36, 68), v(52, 70), v(70, 70.5), v(88, 70), v(104, 68), v(114, 63), v(120, 54), v(123, 43) },
-    &.{ v(18, 40), v(36, 40), v(54, 40), v(70, 40), v(86, 40), v(104, 40), v(122, 40) },
-    &.{ v(17, 37), v(20, 26), v(26, 17), v(36, 12), v(52, 10), v(70, 9.5), v(88, 10), v(104, 12), v(114, 17), v(120, 26), v(123, 37) },
+    &.{ v(2377, 2642), v(1849, 5283), v(2377, 7660), v(3962, 10038), v(6340, 11623), v(8717, 12151), v(11358, 11623) },
+    &.{ v(2377, 2377), v(4491, 4491), v(7000, 7000), v(9509, 9509), v(11623, 11623) },
+    &.{ v(2642, 2377), v(5283, 1849), v(7660, 2377), v(10038, 3962), v(11623, 6340), v(12151, 8717), v(11623, 11358) },
 };
 
 fn v(x: f32, y: f32) Vec2 {
     return .{ .x = x, .y = y };
 }
 
+/// Reflection across the anti-diagonal x + y = S: swaps the two bases, keeps each lane's own side.
 pub fn mirror(p: Vec2) Vec2 {
-    return .{ .x = wf - p.x, .y = p.y };
+    return .{ .x = wf - p.y, .y = hf - p.x };
 }
 
 pub fn forTeam(p: Vec2, team: u8) Vec2 {
@@ -36,45 +41,55 @@ pub fn waypoint(lane: usize, team: u8, k: usize) Vec2 {
     return if (team == 0) l[k] else l[l.len - 1 - k];
 }
 
-pub const fountain = v(5, 40);
-pub const fountain_radius: f32 = 6.5;
-pub const core = v(14, 40);
+pub const fountain = v(792, 792);
+pub const fountain_radius: f32 = 650;
+pub const core = v(1849, 1849);
 
 pub const TowerSpot = struct { p: Vec2, lane: u8, tier: u8 };
 /// tier 0 = outer, 1 = inner, 2 = core guards (lane is meaningless for guards)
 pub const towers = [_]TowerSpot{
-    .{ .p = v(53, 66.5), .lane = 0, .tier = 0 },
-    .{ .p = v(31, 63), .lane = 0, .tier = 1 },
-    .{ .p = v(55, 43.6), .lane = 1, .tier = 0 },
-    .{ .p = v(35, 36.4), .lane = 1, .tier = 1 },
-    .{ .p = v(53, 13.5), .lane = 2, .tier = 0 },
-    .{ .p = v(31, 17), .lane = 2, .tier = 1 },
-    .{ .p = v(20, 45), .lane = 1, .tier = 2 },
-    .{ .p = v(20, 35), .lane = 1, .tier = 2 },
+    .{ .p = v(3170, 8321), .lane = 0, .tier = 0 },
+    .{ .p = v(2113, 5943), .lane = 0, .tier = 1 },
+    .{ .p = v(5811, 6340), .lane = 1, .tier = 0 },
+    .{ .p = v(4755, 4094), .lane = 1, .tier = 1 },
+    .{ .p = v(8321, 3170), .lane = 2, .tier = 0 },
+    .{ .p = v(5943, 2113), .lane = 2, .tier = 1 },
+    .{ .p = v(2642, 3302), .lane = 1, .tier = 2 },
+    .{ .p = v(3302, 2642), .lane = 1, .tier = 2 },
 };
 
 pub const Rock = struct { p: Vec2, r: f32 };
-/// Left half only; mirrored at load.
+/// Team 0 half only (x + y < S); mirrored at load. No rock sits on the axis.
 pub const rocks = [_]Rock{
-    .{ .p = v(29, 50), .r = 3.2 },  .{ .p = v(33, 54), .r = 3.4 },  .{ .p = v(40, 49), .r = 2.8 },
-    .{ .p = v(45, 51), .r = 3.6 },  .{ .p = v(42, 60), .r = 2.6 },  .{ .p = v(48, 60), .r = 3.4 },
-    .{ .p = v(56, 53), .r = 3.4 },  .{ .p = v(60, 59), .r = 3.2 },  .{ .p = v(61, 48), .r = 2.4 },
-    .{ .p = v(29, 30), .r = 3.2 },  .{ .p = v(33, 26), .r = 3.4 },  .{ .p = v(40, 31), .r = 2.8 },
-    .{ .p = v(45, 29), .r = 3.6 },  .{ .p = v(42, 20), .r = 2.6 },  .{ .p = v(48, 20), .r = 3.4 },
-    .{ .p = v(56, 27), .r = 3.4 },  .{ .p = v(60, 21), .r = 3.2 },  .{ .p = v(61, 32), .r = 2.4 },
-    .{ .p = v(9, 60), .r = 6.0 },   .{ .p = v(8, 72), .r = 8.0 },   .{ .p = v(18, 74), .r = 7.0 },
-    .{ .p = v(9, 20), .r = 6.0 },   .{ .p = v(8, 8), .r = 8.0 },    .{ .p = v(18, 6), .r = 7.0 },
-    .{ .p = v(2, 52), .r = 4.0 },   .{ .p = v(2, 28), .r = 4.0 },
+    .{ .p = v(3434, 6075), .r = 320 },
+    .{ .p = v(3962, 6868), .r = 340 },
+    .{ .p = v(4491, 7660), .r = 280 },
+    .{ .p = v(5283, 7925), .r = 260 },
+    .{ .p = v(6075, 3434), .r = 320 },
+    .{ .p = v(6868, 3962), .r = 340 },
+    .{ .p = v(7660, 4491), .r = 280 },
+    .{ .p = v(7925, 5283), .r = 260 },
+    .{ .p = v(1057, 10566), .r = 550 },
+    .{ .p = v(1849, 11623), .r = 500 },
+    .{ .p = v(10566, 1057), .r = 550 },
+    .{ .p = v(11623, 1849), .r = 500 },
+    .{ .p = v(264, 3962), .r = 400 },
+    .{ .p = v(3962, 264), .r = 400 },
 };
 
-pub const unit_clearance: f32 = 0.45;
-pub const tower_radius: f32 = 1.1;
-pub const core_radius: f32 = 2.2;
+
+pub const unit_clearance: f32 = 45;
+pub const tower_radius: f32 = 110;
+pub const core_radius: f32 = 220;
 
 pub const max_path = 24;
 
+/// Navigation cell size in units; the grid is width/cell_size cells on a side.
+pub const cell_size: f32 = 50;
+const grid = width / 50;
+const n = grid * grid;
+
 pub const Nav = struct {
-    const n = width * height;
     blocked: [n]u8, // reference count so structures can be removed
     g: [n]f32,
     stamp: [n]u32,
@@ -91,8 +106,8 @@ pub const Nav = struct {
         nav.stamp = @splat(0);
         nav.closed = @splat(0);
         nav.gen = 0;
-        for (0..height) |y| for (0..width) |x| {
-            if (x < 2 or y < 2 or x >= width - 2 or y >= height - 2) nav.blocked[y * width + x] = 1;
+        for (0..grid) |y| for (0..grid) |x| {
+            if (x < 2 or y < 2 or x >= grid - 2 or y >= grid - 2) nav.blocked[y * grid + x] = 1;
         };
         for (rocks) |r| {
             nav.circle(r.p, r.r, true);
@@ -100,20 +115,24 @@ pub const Nav = struct {
         }
     }
 
+    /// Adds or removes the cells whose centres lie within `r + unit_clearance` of `p`.
     pub fn circle(nav: *Nav, p: Vec2, r: f32, add: bool) void {
         const rr = r + unit_clearance;
-        for (0..height) |y| for (0..width) |x| {
-            const c = v(@as(f32, @floatFromInt(x)) + 0.5, @as(f32, @floatFromInt(y)) + 0.5);
-            if (c.dist(p) >= rr) continue;
-            const b = &nav.blocked[y * width + x];
+        const x0: usize = @intFromFloat(std.math.clamp(@floor((p.x - rr) / cell_size), 0, grid - 1));
+        const x1: usize = @intFromFloat(std.math.clamp(@floor((p.x + rr) / cell_size), 0, grid - 1));
+        const y0: usize = @intFromFloat(std.math.clamp(@floor((p.y - rr) / cell_size), 0, grid - 1));
+        const y1: usize = @intFromFloat(std.math.clamp(@floor((p.y + rr) / cell_size), 0, grid - 1));
+        for (y0..y1 + 1) |y| for (x0..x1 + 1) |x| {
+            if (center(y * grid + x).dist(p) >= rr) continue;
+            const b = &nav.blocked[y * grid + x];
             if (add) b.* += 1 else b.* -|= 1;
         };
     }
 
     fn cellOf(p: Vec2) usize {
-        const x: usize = @intFromFloat(std.math.clamp(p.x, 0, wf - 1));
-        const y: usize = @intFromFloat(std.math.clamp(p.y, 0, hf - 1));
-        return y * width + x;
+        const x: usize = @intFromFloat(std.math.clamp(@floor(p.x / cell_size), 0, grid - 1));
+        const y: usize = @intFromFloat(std.math.clamp(@floor(p.y / cell_size), 0, grid - 1));
+        return y * grid + x;
     }
 
     pub fn walkable(nav: *const Nav, p: Vec2) bool {
@@ -122,28 +141,44 @@ pub const Nav = struct {
     }
 
     fn center(c: usize) Vec2 {
-        return v(@as(f32, @floatFromInt(c % width)) + 0.5, @as(f32, @floatFromInt(c / width)) + 0.5);
+        return v((@as(f32, @floatFromInt(c % grid)) + 0.5) * cell_size, (@as(f32, @floatFromInt(c / grid)) + 0.5) * cell_size);
     }
 
-    /// Nearest walkable point (the input itself when already walkable).
+    /// Nearest walkable point (the input itself when already walkable). Searches outward ring by ring.
     pub fn snap(nav: *const Nav, p: Vec2) Vec2 {
         if (nav.walkable(p)) return p;
+        const c = cellOf(p);
+        const cx: i32 = @intCast(c % grid);
+        const cy: i32 = @intCast(c / grid);
         var best = p;
         var bd: f32 = std.math.floatMax(f32);
-        for (0..n) |c| {
-            if (nav.blocked[c] != 0) continue;
-            const d = center(c).dist(p);
-            if (d < bd) {
-                bd = d;
-                best = center(c);
+        var r: i32 = 0;
+        while (r < grid) : (r += 1) {
+            var dy: i32 = -r;
+            while (dy <= r) : (dy += 1) {
+                const edge_row = dy == -r or dy == r;
+                var dx: i32 = -r;
+                while (dx <= r) : (dx += if (edge_row or r == 0) 1 else 2 * r) {
+                    const x = cx + dx;
+                    const y = cy + dy;
+                    if (x < 0 or y < 0 or x >= grid or y >= grid) continue;
+                    const q: usize = @intCast(y * grid + x);
+                    if (nav.blocked[q] != 0) continue;
+                    const d = center(q).dist(p);
+                    if (d < bd) {
+                        bd = d;
+                        best = center(q);
+                    }
+                }
             }
+            if (bd <= @as(f32, @floatFromInt(r)) * cell_size) break;
         }
         return best;
     }
 
     pub fn los(nav: *const Nav, a: Vec2, b: Vec2) bool {
         const d = a.dist(b);
-        const steps: usize = @intFromFloat(d / 0.3 + 1);
+        const steps: usize = @intFromFloat(d / (cell_size * 0.3) + 1);
         for (0..steps + 1) |i| {
             const t = @as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(steps));
             if (!nav.walkable(a.lerp(b, t))) return false;
@@ -183,6 +218,11 @@ pub const Nav = struct {
         return top;
     }
 
+    /// Cost is in cells (1 per step); the heuristic converts the distance to the goal into cells too.
+    fn hCells(c: usize, goal: usize) f32 {
+        return center(c).dist(center(goal)) / cell_size;
+    }
+
     /// Fills `out` with smoothed waypoints ending at the (snapped) goal.
     pub fn findPath(nav: *Nav, from_raw: Vec2, to_raw: Vec2, out: *[max_path]Vec2) usize {
         const from = nav.snap(from_raw);
@@ -201,19 +241,19 @@ pub const Nav = struct {
         nav.parent[start] = @intCast(start);
         nav.push(.{ .f = 0, .c = @intCast(start) });
         var best = start;
-        var best_h: f32 = center(start).dist(center(goal));
+        var best_h: f32 = hCells(start, goal);
         while (nav.pop()) |nd| {
             const c: usize = nd.c;
             if (nav.closed[c] == gen) continue;
             nav.closed[c] = gen;
-            const h0 = center(c).dist(center(goal));
+            const h0 = hCells(c, goal);
             if (h0 < best_h) {
                 best_h = h0;
                 best = c;
             }
             if (c == goal) break;
-            const cx: i32 = @intCast(c % width);
-            const cy: i32 = @intCast(c / width);
+            const cx: i32 = @intCast(c % grid);
+            const cy: i32 = @intCast(c / grid);
             var dy: i32 = -1;
             while (dy <= 1) : (dy += 1) {
                 var dx: i32 = -1;
@@ -221,13 +261,13 @@ pub const Nav = struct {
                     if (dx == 0 and dy == 0) continue;
                     const nx = cx + dx;
                     const ny = cy + dy;
-                    if (nx < 0 or ny < 0 or nx >= width or ny >= height) continue;
-                    const nc: usize = @intCast(ny * width + nx);
+                    if (nx < 0 or ny < 0 or nx >= grid or ny >= grid) continue;
+                    const nc: usize = @intCast(ny * grid + nx);
                     if (nav.blocked[nc] != 0 or nav.closed[nc] == gen) continue;
                     // no corner cutting
                     if (dx != 0 and dy != 0) {
-                        if (nav.blocked[@intCast(cy * width + nx)] != 0) continue;
-                        if (nav.blocked[@intCast(ny * width + cx)] != 0) continue;
+                        if (nav.blocked[@intCast(cy * grid + nx)] != 0) continue;
+                        if (nav.blocked[@intCast(ny * grid + cx)] != 0) continue;
                     }
                     const step: f32 = if (dx != 0 and dy != 0) 1.41421 else 1;
                     const ng = nav.g[c] + step;
@@ -235,7 +275,7 @@ pub const Nav = struct {
                     nav.stamp[nc] = gen;
                     nav.g[nc] = ng;
                     nav.parent[nc] = @intCast(c);
-                    nav.push(.{ .f = ng + center(nc).dist(center(goal)), .c = @intCast(nc) });
+                    nav.push(.{ .f = ng + hCells(nc, goal), .c = @intCast(nc) });
                 }
             }
         }
@@ -269,10 +309,10 @@ test "paths exist between bases and around rocks" {
     defer std.testing.allocator.destroy(nav);
     nav.reset();
     var out: [max_path]Vec2 = undefined;
-    const k = nav.findPath(v(22, 50), v(118, 30), &out);
+    const k = nav.findPath(v(2900, 2900), v(11100, 11100), &out);
     try std.testing.expect(k > 0);
-    try std.testing.expect(out[k - 1].dist(v(118, 30)) < 0.1);
-    var prev = v(22, 50);
+    try std.testing.expect(out[k - 1].dist(v(11100, 11100)) < 0.1);
+    var prev = v(2900, 2900);
     for (out[0..k]) |p| {
         try std.testing.expect(nav.los(prev, p));
         prev = p;

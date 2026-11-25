@@ -170,8 +170,8 @@ pub const Projectile = struct {
     hits: [12]Entity = @splat(.none),
     nhits: u8 = 0,
     color: [3]f32,
-    size: f32 = 0.22,
-    push: f32 = 0, // signed displacement on explosion
+    size: f32 = 22,
+    push: f32 = 0, // signed displacement on explosion, units
 };
 
 pub const Zone = struct {

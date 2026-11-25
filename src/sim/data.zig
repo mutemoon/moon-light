@@ -16,8 +16,8 @@ pub const Stats = struct {
     mr: f32 = 0,
     attack_speed: f32 = 0, // base attacks/s
     as_pct: f32 = 0, // bonus attack speed
-    ms: f32 = 0,
-    range: f32 = 0,
+    ms: f32 = 0, // units per second
+    range: f32 = 0, // units
     crit: f32 = 0,
     crit_dmg: f32 = 0, // bonus over the base 1.75x
     lifesteal: f32 = 0, // basic attacks
@@ -66,7 +66,7 @@ pub const Ability = struct {
     ap: f32 = 0,
     dtype: DamageType = .physical,
     range: f32 = 0,
-    radius: f32 = 0, // aoe radius, bolt half-width, or cone half-angle(rad)
+    radius: f32 = 0, // aoe radius or bolt half-width in units; cone half-angle in radians
     speed: f32 = 0,
     pierce: bool = false,
     explode: f32 = 0, // bolt explosion radius
@@ -79,7 +79,7 @@ pub const Ability = struct {
     cc: Cc = .none,
     cc_amt: f32 = 0,
     cc_dur: f32 = 0,
-    push: f32 = 0, // displacement in metres: > 0 away from the centre, < 0 toward it
+    push: f32 = 0, // displacement in units: > 0 away from the centre, < 0 toward it
     // self_buff / dash extras
     shield: f32 = 0,
     shield_per: f32 = 0,
@@ -136,15 +136,15 @@ const raw_heroes = [_]HeroDef{
         .role = "近战 · 承伤反击",
         .lore = "他守着最后一座活窑，每道裂痕都是一次没有倒下的证明。",
         .passive = .{ "金缮", "所受伤害的 40% 化为身上的裂痕；裂痕是你的弹药" },
-        .base = .{ .hp = 660, .mp = 300, .hp_regen = 1.8, .mp_regen = 1.6, .ad = 64, .armor = 36, .mr = 32, .attack_speed = 0.68, .ms = 5.6, .range = 1.6 },
+        .base = .{ .hp = 660, .mp = 300, .hp_regen = 1.8, .mp_regen = 1.6, .ad = 64, .armor = 36, .mr = 32, .attack_speed = 0.68, .ms = 325, .range = 160 },
         .per = .{ .hp = 108, .mp = 40, .hp_regen = 0.16, .mp_regen = 0.12, .ad = 4.2, .armor = 4.4, .mr = 2.0, .as_pct = 0.025 },
         .projectile_speed = 0,
         .color = undefined,
         .abilities = .{
-            .{ .style = .cleave, .windup = 0.34, .recover = 0.30, .name = "开片", .desc = "扇形重击并减速 30%；附加裂痕 25% 的伤害", .kind = .cone, .cd = 7, .cd_per = 0.6, .mana = 35, .dmg = 65, .dmg_per = 36, .ad = 0.75, .range = 5, .radius = 0.65, .cc = .slow, .cc_amt = 0.3, .cc_dur = 1.5 },
+            .{ .style = .cleave, .windup = 0.34, .recover = 0.30, .name = "开片", .desc = "扇形重击并减速 30%；附加裂痕 25% 的伤害", .kind = .cone, .cd = 7, .cd_per = 0.6, .mana = 35, .dmg = 65, .dmg_per = 36, .ad = 0.75, .range = 500, .radius = 0.65, .cc = .slow, .cc_amt = 0.3, .cc_dur = 1.5 },
             .{ .style = .mend, .windup = 0.24, .recover = 0.16, .name = "弥合", .desc = "消耗全部裂痕，等量化为护盾并提升双抗 4 秒", .kind = .self_buff, .cd = 14, .cd_per = 1, .mana = 50, .shield = 70, .shield_per = 35, .buff = .{ .armor = 14, .mr = 14 }, .buff_per = .{ .armor = 4, .mr = 4 }, .buff_dur = 4 },
-            .{ .style = .charge, .windup = 0.24, .recover = 0.30, .name = "倾窑", .desc = "冲锋，落点范围伤害并眩晕 0.6 秒", .kind = .dash, .cd = 13, .cd_per = 0.8, .mana = 45, .dmg = 55, .dmg_per = 32, .ad = 0.5, .range = 7.5, .radius = 2.2, .speed = 20, .cc = .stun, .cc_amt = 1, .cc_dur = 0.6 },
-            .{ .style = .sunder, .windup = 0.60, .recover = 0.30, .name = "碎身", .desc = "崩碎外壳重创周围（附加裂痕 60%）；3 秒后碎片归体，拉回敌人并治疗", .kind = .special, .cd = 90, .cd_per = 12, .mana = 100, .dmg = 160, .dmg_per = 95, .ad = 0.8, .radius = 5.2, .cc = .stun, .cc_amt = 1, .cc_dur = 0.75 },
+            .{ .style = .charge, .windup = 0.24, .recover = 0.30, .name = "倾窑", .desc = "冲锋，落点范围伤害并眩晕 0.6 秒", .kind = .dash, .cd = 13, .cd_per = 0.8, .mana = 45, .dmg = 55, .dmg_per = 32, .ad = 0.5, .range = 750, .radius = 220, .speed = 2000, .cc = .stun, .cc_amt = 1, .cc_dur = 0.6 },
+            .{ .style = .sunder, .windup = 0.60, .recover = 0.30, .name = "碎身", .desc = "崩碎外壳重创周围（附加裂痕 60%）；3 秒后碎片归体，拉回敌人并治疗", .kind = .special, .cd = 90, .cd_per = 12, .mana = 100, .dmg = 160, .dmg_per = 95, .ad = 0.8, .radius = 520, .cc = .stun, .cc_amt = 1, .cc_dur = 0.75 },
         },
         .skill_order = .{ 0, 2, 1 },
         .build = &.{ .boots, .titan_belt, .war_hammer, .swift_boots, .thorn_mail, .aegis_charm, .blood_drinker },
@@ -212,8 +212,8 @@ pub const items = [_]Item{
     .{ .name = "蓝晶", .short = "蓝晶", .desc = "+240 法力", .cost = 300, .stats = .{ .mp = 240 }, .color = mag },
     .{ .name = "风刃匕首", .short = "匕首", .desc = "+12% 攻速", .cost = 300, .stats = .{ .as_pct = 0.12 }, .color = phys },
     .{ .name = "鹰眼手套", .short = "手套", .desc = "+15% 暴击", .cost = 600, .stats = .{ .crit = 0.15 }, .color = phys },
-    .{ .name = "轻便靴", .short = "轻靴", .desc = "+0.4 移速", .cost = 300, .stats = .{ .ms = 0.4 }, .color = misc },
-    .{ .name = "疾行之靴", .short = "疾行", .desc = "+0.8 移速 +15% 攻速 +10 急速", .cost = 1000, .from = &.{ .boots, .wind_dagger }, .stats = .{ .ms = 0.8, .as_pct = 0.15, .haste = 10 }, .color = misc },
+    .{ .name = "轻便靴", .short = "轻靴", .desc = "+40 移速", .cost = 300, .stats = .{ .ms = 40 }, .color = misc },
+    .{ .name = "疾行之靴", .short = "疾行", .desc = "+80 移速 +15% 攻速 +10 急速", .cost = 1000, .from = &.{ .boots, .wind_dagger }, .stats = .{ .ms = 80, .as_pct = 0.15, .haste = 10 }, .color = misc },
     .{ .name = "断界重剑", .short = "断界", .desc = "+60 攻击 +25% 暴击 +35% 暴伤", .cost = 3300, .from = &.{ .short_blade, .short_blade, .eagle_glove }, .stats = .{ .ad = 60, .crit = 0.25, .crit_dmg = 0.35 }, .color = phys },
     .{ .name = "饮魂刃", .short = "饮魂", .desc = "+50 攻击 +18% 生命偷取", .cost = 3000, .from = &.{ .short_blade, .short_blade, .red_crystal }, .stats = .{ .ad = 50, .lifesteal = 0.18, .hp = 100 }, .color = phys },
     .{ .name = "雷鸣双刃", .short = "雷鸣", .desc = "+40% 攻速 +20% 暴击；普攻附带 35 魔法伤害", .cost = 2600, .from = &.{ .wind_dagger, .wind_dagger, .eagle_glove }, .stats = .{ .as_pct = 0.40, .crit = 0.20 }, .passive = .on_hit_magic, .color = phys },
@@ -240,17 +240,18 @@ pub const MinionDef = struct {
     xp: f32,
 };
 
+/// Values from the LoL asset configs (SRU_Order*). Gold keeps the prototype's economy until its source is read.
 pub fn minion(k: UnitKind) MinionDef {
     return switch (k) {
-        .melee => .{ .stats = .{ .hp = 460, .ad = 13, .attack_speed = 0.9, .ms = 4.6, .range = 0.9 }, .growth = .{ .hp = 26, .ad = 1.1, .armor = 0.8, .mr = 0.5 }, .radius = 0.5, .projectile_speed = 0, .gold = 21, .xp = 60 },
-        .ranged => .{ .stats = .{ .hp = 300, .ad = 24, .attack_speed = 0.7, .ms = 4.6, .range = 6 }, .growth = .{ .hp = 16, .ad = 2.0, .armor = 0.3, .mr = 0.4 }, .radius = 0.42, .projectile_speed = 15, .gold = 16, .xp = 32 },
-        .siege => .{ .stats = .{ .hp = 850, .ad = 42, .armor = 20, .attack_speed = 0.8, .ms = 4.4, .range = 5.5 }, .growth = .{ .hp = 55, .ad = 3.2, .armor = 1, .mr = 0.5 }, .radius = 0.75, .projectile_speed = 14, .gold = 60, .xp = 95 },
+        .melee => .{ .stats = .{ .hp = 430, .ad = 11, .attack_speed = 1.25, .ms = 350, .range = 110 }, .growth = .{ .hp = 26, .ad = 1.1, .armor = 0.8, .mr = 0.5 }, .radius = 35.7, .projectile_speed = 0, .gold = 21, .xp = 62 },
+        .ranged => .{ .stats = .{ .hp = 275, .ad = 19.5, .attack_speed = 0.6667, .ms = 350, .range = 550 }, .growth = .{ .hp = 16, .ad = 2.0, .armor = 0.3, .mr = 0.4 }, .radius = 35.7, .projectile_speed = 650, .gold = 16, .xp = 31 },
+        .siege => .{ .stats = .{ .hp = 750, .ad = 36, .armor = 20, .attack_speed = 1.0, .ms = 350, .range = 300 }, .growth = .{ .hp = 55, .ad = 3.2, .armor = 1, .mr = 0.5 }, .radius = 55.7, .projectile_speed = 1200, .gold = 60, .xp = 75 },
         else => unreachable,
     };
 }
 
-pub const tower_stats: Stats = .{ .hp = 3000, .ad = 165, .armor = 45, .mr = 45, .attack_speed = 0.83, .range = 10.5 };
-pub const guard_stats: Stats = .{ .hp = 3000, .ad = 190, .armor = 55, .mr = 55, .attack_speed = 0.95, .range = 10.5 };
+pub const tower_stats: Stats = .{ .hp = 3000, .ad = 165, .armor = 45, .mr = 45, .attack_speed = 0.83, .range = 1050 };
+pub const guard_stats: Stats = .{ .hp = 3000, .ad = 190, .armor = 55, .mr = 55, .attack_speed = 0.95, .range = 1050 };
 pub const core_stats: Stats = .{ .hp = 4500, .armor = 40, .mr = 40, .hp_regen = 6 };
 
 pub const max_level = 18;

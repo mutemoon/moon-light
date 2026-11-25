@@ -21,6 +21,11 @@ const m3 = vfx.m3;
 const pi = std.math.pi;
 const moon = style.moon;
 const gold = style.gold;
+/// Sim positions and sizes are in units; everything here is drawn in metres.
+const toM: f32 = 1.0 / map.unit_per_m;
+fn wm(p: Vec2) Vec2 {
+    return p.mul(toM);
+}
 
 pub fn event(v: *Vfx, g: *Game, ev: game.Event) void {
     switch (ev) {
@@ -33,11 +38,11 @@ pub fn event(v: *Vfx, g: *Game, ev: game.Event) void {
         .kill => |k| onKill(v, k),
         .kit => |k| warden.reassemble(v, k),
         .level_up => |l| if (g.w.get(l.hero, .pos)) |p| {
-            v.dial(p.p, 2.2, 1.3, gold, 1);
-            v.motes(at(p.p, 0.2), 22, 1.2, gold, 2.6);
-            v.light(at(p.p, 1.5), k3(gold, 2.4), 6, 0.9);
+            v.dial(wm(p.p), 2.2, 1.3, gold, 1);
+            v.motes(at(wm(p.p), 0.2), 22, 1.2, gold, 2.6);
+            v.light(at(wm(p.p), 1.5), k3(gold, 2.4), 6, 0.9);
         },
-        .gold => |x| if (x.hero.eql(g.player)) v.motes(at(x.p, 0.8), 5, 0.4, gold, 1.8),
+        .gold => |x| if (x.hero.eql(g.player)) v.motes(at(wm(x.p), 0.8), 5, 0.4, gold, 1.8),
         .heal => {},
     }
 }
@@ -47,6 +52,7 @@ fn hueOf(g: *Game, e: game.Entity) [3]f32 {
 }
 
 fn onDamage(v: *Vfx, g: *Game, d: anytype) void {
+    const dp = wm(d.p);
     const s = v.anims.get(d.dst);
     s.flash = @max(s.flash, if (d.amount > 8) @as(f32, 0.8) else 0.25);
     if (d.dst.eql(g.player)) {
@@ -55,75 +61,77 @@ fn onDamage(v: *Vfx, g: *Game, d: anytype) void {
         if (d.amount > mx * 0.08) v.shake = @min(1, v.shake + 0.18);
     }
     // Struck ware sheds chips; the harder the blow, the more.
-    if (g.w.get(d.dst, .hero) != null and d.amount > 40) v.shards(d.p, 0.3, @min(6, @as(usize, @intFromFloat(d.amount / 60)) + 1), style.clay, 3.2, 0.11);
+    if (g.w.get(d.dst, .hero) != null and d.amount > 40) v.shards(dp, 0.3, @min(6, @as(usize, @intFromFloat(d.amount / 60)) + 1), style.clay, 3.2, 0.11);
     if (!d.basic) return;
     var back = Vec3.init(0, 0, 0);
-    if (g.w.get(d.src, .pos)) |sp| back = dir3(d.p.sub(sp.p).angle());
+    if (g.w.get(d.src, .pos)) |sp| back = dir3(dp.sub(wm(sp.p)).angle());
     const col = m3(hueOf(g, d.src), moon, 0.35);
     const tall: f32 = if (g.w.get(d.dst, .unit)) |u| switch (u.kind) {
         .hero => 1.1,
         .tower, .core => 1.6,
         else => 0.6,
     } else 0.8;
-    const hit = at(d.p, tall).add(back.mul(-0.35));
+    const hit = at(dp, tall).add(back.mul(-0.35));
     const n: usize = if (d.crit) 2 else 1;
     v.flecks(hit, back, 5 * n, col, 6);
     v.flash(hit, 0.5 * @as(f32, @floatFromInt(n)), col, 0.13);
     if (d.crit) {
-        v.shards(d.p, 0.2, 3, style.porcelain, 3, 0.12);
+        v.shards(dp, 0.2, 3, style.porcelain, 3, 0.12);
         v.flash(hit, 1.3, gold, 0.2);
     }
 }
 
 fn onShot(v: *Vfx, g: *Game, s: anytype) void {
+    const sp = wm(s.p);
     const u = g.w.get(s.src, .unit) orelse return;
     const d = dir3(s.dir);
     switch (u.kind) {
         .tower => {
             const col = style.team[u.team];
-            v.flash(at(s.p, 4.4), 1.8, col, 0.22);
-            v.light(at(s.p, 4.4), k3(col, 3), 8, 0.25);
+            v.flash(at(sp, 4.4), 1.8, col, 0.22);
+            v.light(at(sp, 4.4), k3(col, 3), 8, 0.25);
         },
         .siege => {
-            const p = at(s.p, 1.1).add(d.mul(0.7));
+            const p = at(sp, 1.1).add(d.mul(0.7));
             v.flash(p, 0.8, style.team[u.team], 0.15);
-            v.mist(s.p.add(Vec2.fromAngle(s.dir).mul(0.8)), 0.1, 4, 1.2);
+            v.mist(sp.add(Vec2.fromAngle(s.dir).mul(0.8)), 0.1, 4, 1.2);
         },
         .hero => {},
-        .melee => v.arc(s.p, 1.2, s.dir, 0.8, 0.2, moon, 0.35, 0.6),
+        .melee => v.arc(sp, 1.2, s.dir, 0.8, 0.2, moon, 0.35, 0.6),
         .ranged, .core => {},
     }
 }
 
 fn onKill(v: *Vfx, k: anytype) void {
+    const kp = wm(k.p);
     const tc = style.team[k.team];
     switch (k.victim_kind) {
         .tower, .core => {
             const big: f32 = if (k.victim_kind == .core) 2 else 1;
-            v.bump(k.p, 0.9);
-            v.shards(k.p, 1.4 * big, 40, style.clay, 6 * big, 0.6 * big);
-            v.shards(k.p, 1.4 * big, 14, tc, 6 * big, 0.5 * big);
-            for (0..14) |_| v.prop(.{ .kind = .rubble, .p = at(k.p, 0.4), .v = dir3(v.rnd() * 6.28).mul(3 * big).add(.init(0, 5, 0)), .s = .init(0.5, 0.5, 0.5), .col = style.slate, .yaw = v.rnd() * 6, .roll = 0, .spin = 5, .dur = 1.6, .spike = false });
-            v.shock(k.p, 7 * big, 1.0, tc);
-            v.seam(k.p, 4 * big, 9, gold);
-            v.mist(k.p, 1.2 * big, 26, 5 * big);
-            v.motes(at(k.p, 2.5), 40, 1.5, tc, 3);
-            v.flash(at(k.p, 3), 6 * big, tc, 0.5);
-            v.light(at(k.p, 3), k3(tc, 6), 16, 0.9);
+            v.bump(kp, 0.9);
+            v.shards(kp, 1.4 * big, 40, style.clay, 6 * big, 0.6 * big);
+            v.shards(kp, 1.4 * big, 14, tc, 6 * big, 0.5 * big);
+            for (0..14) |_| v.prop(.{ .kind = .rubble, .p = at(kp, 0.4), .v = dir3(v.rnd() * 6.28).mul(3 * big).add(.init(0, 5, 0)), .s = .init(0.5, 0.5, 0.5), .col = style.slate, .yaw = v.rnd() * 6, .roll = 0, .spin = 5, .dur = 1.6, .spike = false });
+            v.shock(kp, 7 * big, 1.0, tc);
+            v.seam(kp, 4 * big, 9, gold);
+            v.mist(kp, 1.2 * big, 26, 5 * big);
+            v.motes(at(kp, 2.5), 40, 1.5, tc, 3);
+            v.flash(at(kp, 3), 6 * big, tc, 0.5);
+            v.light(at(kp, 3), k3(tc, 6), 16, 0.9);
         },
         .hero => {
-            v.corpse(.{ .p = k.p, .face = k.face, .kind = k.victim_kind, .hero = k.hero, .team = k.team });
-            v.shards(k.p, 0.5, 18, style.clay, 4.5, 0.22);
-            v.seam(k.p, 2.0, 3, gold);
-            v.shock(k.p, 2.6, 0.7, tc);
-            v.motes(at(k.p, 0.8), 22, 0.6, data.hero(k.hero).color, 1.8);
-            v.light(at(k.p, 1), k3(tc, 2.2), 6, 0.6);
-            v.bump(k.p, 0.3);
+            v.corpse(.{ .p = kp, .face = k.face, .kind = k.victim_kind, .hero = k.hero, .team = k.team });
+            v.shards(kp, 0.5, 18, style.clay, 4.5, 0.22);
+            v.seam(kp, 2.0, 3, gold);
+            v.shock(kp, 2.6, 0.7, tc);
+            v.motes(at(kp, 0.8), 22, 0.6, data.hero(k.hero).color, 1.8);
+            v.light(at(kp, 1), k3(tc, 2.2), 6, 0.6);
+            v.bump(kp, 0.3);
         },
         else => {
-            v.corpse(.{ .p = k.p, .face = k.face, .kind = k.victim_kind, .hero = k.hero, .team = k.team });
-            v.shards(k.p, 0.2, 7, style.clay, 3, 0.15);
-            v.motes(at(k.p, 0.5), 3, 0.2, tc, 1.4);
+            v.corpse(.{ .p = kp, .face = k.face, .kind = k.victim_kind, .hero = k.hero, .team = k.team });
+            v.shards(kp, 0.2, 7, style.clay, 3, 0.15);
+            v.motes(at(kp, 0.5), 3, 0.2, tc, 1.4);
         },
     }
 }
@@ -143,7 +151,7 @@ fn projectiles(v: *Vfx, g: *Game, b: Builder, alpha: f32, dt: f32) void {
     while (q.next()) |row| {
         const pr = row.get(.proj);
         const ps = row.get(.pos);
-        const p = ps.prev.lerp(ps.p, alpha);
+        const p = ps.prev.lerp(ps.p, alpha).mul(toM);
         if (!v.visible(p)) continue;
         const face = if (ps.p.dist(ps.prev) > 0.01) ps.p.sub(ps.prev).angle() else ps.face;
         const u = g.w.get(pr.src, .unit);
@@ -151,7 +159,7 @@ fn projectiles(v: *Vfx, g: *Game, b: Builder, alpha: f32, dt: f32) void {
         // Homing shots leave a tall muzzle and drop onto the target.
         var h: f32 = 1.05;
         if (!pr.target.isNone()) if (g.w.get(pr.target, .pos)) |tp| {
-            const left = p.dist(tp.p);
+            const left = p.dist(wm(tp.p));
             const th: f32 = if (g.w.get(pr.target, .unit)) |x| (if (x.kind == .tower or x.kind == .core) 1.8 else 0.9) else 0.9;
             h = th + (if (is_tower) std.math.clamp(left / 10, 0, 1) * 3.4 else @min(left * 0.05, 0.3));
         };
@@ -185,8 +193,8 @@ fn zones(v: *Vfx, g: *Game, b: Builder) void {
     while (q.next()) |row| {
         const z = row.get(.zone);
         const a = z.ability;
-        const p = row.get(.pos).p;
-        const r = a.radius;
+        const p = wm(row.get(.pos).p);
+        const r = a.radius * toM;
         if (!v.visible(p)) continue;
         const f = std.math.clamp(1 - z.delay / @max(z.total_delay, 0.01), 0, 1);
         const tc = style.team[z.team];
@@ -201,7 +209,7 @@ fn units(v: *Vfx, g: *Game, b: Builder, alpha: f32, dt: f32) void {
     while (q.next()) |row| {
         if (!row.get(.unit).alive) continue;
         const ps = row.get(.pos);
-        const p = ps.prev.lerp(ps.p, alpha);
+        const p = ps.prev.lerp(ps.p, alpha).mul(toM);
         const hero = g.w.get(row.e, .hero);
         if (!v.visible(p)) continue;
         const bf = row.get(.buffs);
@@ -244,7 +252,7 @@ fn structures(v: *Vfx, g: *Game, b: Builder, dt: f32) void {
     var tq = g.w.query(&.{ .tower, .unit, .pos, .health });
     while (tq.next()) |row| {
         const u = row.get(.unit);
-        const p = row.get(.pos).p;
+        const p = wm(row.get(.pos).p);
         if (!u.alive or !v.visible(p)) continue;
         const tc = style.team[u.team];
         const top: f32 = if (u.kind == .core) 3.2 else 4.4;
@@ -254,10 +262,10 @@ fn structures(v: *Vfx, g: *Game, b: Builder, dt: f32) void {
         if (f < 0.5) v.motes(at(p, 2.0), v.rate((0.6 - f) * 24, dt), 0.9, gold, 1.4);
     }
     for (0..2) |t| {
-        const p = map.forTeam(map.fountain, @intCast(t));
+        const p = wm(map.forTeam(map.fountain, @intCast(t)));
         if (!v.visible(p)) continue;
-        b.decalX(p, map.fountain_radius, map.fountain_radius, style.team[t], 0.45, .dial, 0, 1, 0.06, 1, 0, 1);
-        v.motes(at(p, 0.1), v.rate(10, dt), map.fountain_radius, style.team[t], 0.9);
+        b.decalX(p, map.fountain_radius * toM, map.fountain_radius * toM, style.team[t], 0.45, .dial, 0, 1, 0.06, 1, 0, 1);
+        v.motes(at(p, 0.1), v.rate(10, dt), map.fountain_radius * toM, style.team[t], 0.9);
     }
 }
 
@@ -265,6 +273,10 @@ fn structures(v: *Vfx, g: *Game, b: Builder, dt: f32) void {
 fn ambient(v: *Vfx, dt: f32) void {
     const o = v.focus.add(.{ .x = (v.rnd() - 0.5) * v.range * 1.5, .y = (v.rnd() - 0.4) * v.range });
     v.emit(.{ .kind = .glow, .n = v.rate(7, dt), .p = at(o, 0.5 + v.rnd() * 2.5), .speed = .{ 0.1, 0.4 }, .up = 0.1, .drag = 0, .life = .{ 2, 4 }, .s0 = 0.05, .s1 = 0.05, .col = moon, .alpha = 0.6 });
-    const rx = 70 + @sin(o.y * 0.11) * 3.5 + (v.rnd() - 0.5) * 6;
-    v.emit(.{ .kind = .star, .n = v.rate(8, dt), .p = at(.{ .x = rx, .y = o.y }, 0.06), .life = .{ 0.4, 0.9 }, .s0 = 0.14, .col = moon });
+    // Foot of the perpendicular from the focus onto the river line x + y = S, then a little wobble across it.
+    const k = (map.wf * toM - o.x - o.y) / 2;
+    const foot: @TypeOf(o) = .{ .x = o.x + k, .y = o.y + k };
+    const across = @sin((foot.x - foot.y) * 0.07) * 3.5 + (v.rnd() - 0.5) * 6;
+    const q: @TypeOf(o) = .{ .x = foot.x + across * 0.7071, .y = foot.y + across * 0.7071 };
+    v.emit(.{ .kind = .star, .n = v.rate(8, dt), .p = at(q, 0.06), .life = .{ 0.4, 0.9 }, .s0 = 0.14, .col = moon });
 }

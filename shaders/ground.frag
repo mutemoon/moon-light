@@ -21,7 +21,7 @@ vec2 flags(vec2 p) {
 
 void main() {
     vec2 p = vec2(v_pos.x, -v_pos.z);
-    vec3 m = texture(ground_tex, p / vec2(140.0, 80.0)).rgb; // r lane, g water, b base paving
+    vec3 m = texture(ground_tex, p / 140.0).rgb; // r lane, g water, b base paving
     float n1 = fbm(p * 0.16), n2 = fbm(p * 0.7 + 5.0), n3 = fbm(p * 3.0);
     float px = length(fwidth(p));
 
@@ -37,7 +37,7 @@ void main() {
     path = mix(path, srgb(ST_moss_lo) * 0.8, joint * 0.85);
 
     // Base: ring-laid paving with thin gold inlay.
-    vec2 c = vec2(p.x < 70.0 ? 14.0 : 126.0, 40.0);
+    vec2 c = (p.x + p.y < 140.0) ? vec2(18.5, 18.5) : vec2(121.5, 121.5);
     vec2 q = p - c;
     float r = length(q), ring = floor(r / 1.6);
     float seg = max(6.0, floor(ring * 5.0));
@@ -76,7 +76,7 @@ void main() {
         n = normalize(mix(n, wn, wet));
         rough = mix(rough, 0.24, wet);
     }
-    vec2 out_d = max(max(-p, p - vec2(140, 80)), vec2(0));
+    vec2 out_d = max(max(-p, p - vec2(140.0)), vec2(0));
     float fog = exp(-length(out_d) * 0.16);
     Surface s = Surface(v_pos, n, vec3(0, 1, 0), base * mix(0.25, 1.0, fog), 0.0, rough, 1.0, FAM_stone);
     o_color = vec4(mix(srgb(ST_ink), lit(s), fog), 1.0);
