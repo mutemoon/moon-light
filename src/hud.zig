@@ -576,16 +576,24 @@ pub fn trainButton(u: *Ui) bool {
 
 /// Online play with the invite on the clipboard; `notice` says why the last try failed.
 pub fn joinButton(u: *Ui, notice: []const u8) bool {
-    const r: Rect = .{ .x = u.w - 168, .y = 68, .w = 140, .h = 36 };
+    const r: Rect = .{ .x = u.w - 168, .y = 112, .w = 140, .h = 36 };
     u.panel(r);
     if (u.hover(r)) u.slab(r, 1);
     u.label(r.x + r.w / 2, r.y + 18, 14, .center, leaf_c, "粘贴邀请联机  J");
-    if (notice.len > 0) u.label(u.w - 28, 164, 13, .right, ui.rgba(style.ui.bad, 1), notice);
+    if (notice.len > 0) u.label(u.w - 28, 208, 13, .right, ui.rgba(style.ui.bad, 1), notice);
     return u.button(r);
 }
 
+/// Accounts, friends, rooms and the ranked queue.
+pub fn lobbyButton(u: *Ui) bool {
+    const r: Rect = .{ .x = u.w - 168, .y = 68, .w = 140, .h = 36 };
+    u.panel(r);
+    if (u.hover(r)) u.slab(r, 1);
+    u.label(r.x + r.w / 2, r.y + 18, 14, .center, leaf_c, "联机大厅  O");
+    return u.button(r);
+}
 pub fn hostButton(u: *Ui) bool {
-    const r: Rect = .{ .x = u.w - 168, .y = 112, .w = 140, .h = 36 };
+    const r: Rect = .{ .x = u.w - 168, .y = 156, .w = 140, .h = 36 };
     u.panel(r);
     if (u.hover(r)) u.slab(r, 1);
     u.label(r.x + r.w / 2, r.y + 18, 14, .center, leaf_c, "开局域网房间  L");
@@ -593,7 +601,7 @@ pub fn hostButton(u: *Ui) bool {
 }
 /// The `i`-th room found on the local network.
 pub fn roomButton(u: *Ui, i: usize, humans: u8, same_version: bool) bool {
-    const r: Rect = .{ .x = u.w - 168, .y = 184 + @as(f32, @floatFromInt(i)) * 40, .w = 140, .h = 34 };
+    const r: Rect = .{ .x = u.w - 168, .y = 228 + @as(f32, @floatFromInt(i)) * 40, .w = 140, .h = 34 };
     u.panel(r);
     if (same_version and u.hover(r)) u.slab(r, 1);
     var buf: [48]u8 = undefined;

@@ -4,7 +4,7 @@
 | --- | --- |
 | web/proto | 由 `zig build proto` 生成的契约 + 校验、调用、票据封装 |
 | web/server | 控制面：Hono on ocd；D1（Drizzle）、Durable Objects、KV |
-| web/site | 官网与大厅：Vite + React |
+| web/site | 官网：首页、账号、排行、战绩（Vite + React）。大厅与开房在客户端 |
 
 约定跟随 `~/Documents/GitHub/workspace/AGENTS.md`：无注释、无 any/`!`、按领域分目录、迁移由 drizzle-kit 生成。
 
@@ -18,6 +18,10 @@
 | `zig build gamed net-tools` | 真对局进程测试需要的两个程序；缺了该测试会跳过 |
 
 测试起真 workerd（wrangler dev）+ 临时 D1，不打桩；邮件从日志取链接。失败看日志：`MOON_LOG=1 node --test tests/flows.test.ts`。
+
+## 分工
+官网只有首页、账号、排行、战绩。好友、开房、排队、进对局都在客户端大厅（`src/lobby.zig`）。
+客户端用 `--control 网址` 或构建参数 `-Dcontrol=网址` 指定控制面；没有就不显示大厅入口。会话存在 `~/.moon-moba-session`（仅本人可读）。
 
 ## 控制面结构
 | 对象 | 职责 |

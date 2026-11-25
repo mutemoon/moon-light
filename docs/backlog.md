@@ -15,7 +15,7 @@
 10. **地图二期** ｜ moon.map、combat/ai、props.zig ｜ 蓝营/红营/小营放野怪（现为空地标记）；桥、断瓷岸；窑口火光
 11. **资产体积** ｜ sculpt/main.zig、renderer ｜ 顶点量化+减面，assets.bin ≤30MB
 
-12. **联机平台** ｜ net-arch.md、web.md ｜ 剩：部署控制面到 ocd（cloudflare.config.ts 未写、备份恢复演练）、HTTPS 与邮件、官网下载页与回放、moon:// 一键唤起、联机选人（有第 2 位英雄后）、gamed 录制上传、断线进度
+12. **联机平台** ｜ net-arch.md、web.md ｜ 剩：部署控制面到 ocd（cloudflare.config.ts 未写、备份恢复演练）、HTTPS 与邮件、官网下载页与回放、联机选人（有第 2 位英雄后）、gamed 录制上传、断线进度
 
 ## 小修
 - 新地形：高地坡口仍 8 米宽，与加宽后的兵线收口偏急；红区墙偏平直，缺塌角

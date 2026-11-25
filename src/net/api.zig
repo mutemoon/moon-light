@@ -11,12 +11,32 @@ pub fn Str(comptime min: u32, comptime max: u32, comptime f: Format) type {
     return struct {
         pub const wire_str = .{ .min = min, .max = max, .format = f };
         v: []const u8,
+        pub const jsonParse = Bare(@This(), []const u8).jsonParse;
+        pub const jsonParseFromValue = Bare(@This(), []const u8).jsonParseFromValue;
+        pub const jsonStringify = Bare(@This(), []const u8).jsonStringify;
     };
 }
 pub fn List(comptime T: type, comptime max: u32) type {
     return struct {
         pub const wire_list = .{ .child = T, .max = max };
         v: []const T,
+        pub const jsonParse = Bare(@This(), []const T).jsonParse;
+        pub const jsonParseFromValue = Bare(@This(), []const T).jsonParseFromValue;
+        pub const jsonStringify = Bare(@This(), []const T).jsonStringify;
+    };
+}
+/// In JSON the wrapper is invisible: only the value appears.
+fn Bare(comptime Self: type, comptime V: type) type {
+    return struct {
+        pub fn jsonParse(gpa: std.mem.Allocator, source: anytype, o: std.json.ParseOptions) !Self {
+            return .{ .v = try std.json.innerParse(V, gpa, source, o) };
+        }
+        pub fn jsonParseFromValue(gpa: std.mem.Allocator, source: std.json.Value, o: std.json.ParseOptions) !Self {
+            return .{ .v = try std.json.innerParseFromValue(V, gpa, source, o) };
+        }
+        pub fn jsonStringify(s: Self, w: anytype) !void {
+            try w.write(s.v);
+        }
     };
 }
 

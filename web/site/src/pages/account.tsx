@@ -53,7 +53,7 @@ const Done = (props: { title: string; children: ReactNode }) => (
 export function Login() {
   const submit = async (form: FormData) => {
     await api("login", { email: field(form, "email"), password: field(form, "password"), platform: "web" });
-    go("/lobby");
+    go("/record");
   };
   return (
     <Form
@@ -79,7 +79,7 @@ export function Register() {
     await api("register", { email: field(form, "email"), password: field(form, "password"), name: field(form, "name") });
     setSent(true);
   };
-  if (sent) return <Done title="去邮箱看看">我们寄出了一封验证邮件。点开里面的链接，就可以进大厅。</Done>;
+  if (sent) return <Done title="去邮箱看看">我们寄出了一封验证邮件。点开里面的链接，就可以在游戏里登录。</Done>;
   return (
     <Form title="注册" action="注册" submit={submit}>
       <Email />

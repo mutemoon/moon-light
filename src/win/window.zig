@@ -40,6 +40,7 @@ extern "user32" fn CreateWindowExW(u32, [*:0]const u16, [*:0]const u16, u32, i32
 extern "user32" fn DestroyWindow(HWND) callconv(.winapi) i32;
 extern "user32" fn ShowWindow(HWND, i32) callconv(.winapi) i32;
 extern "user32" fn DefWindowProcW(HWND, u32, usize, isize) callconv(.winapi) isize;
+extern "user32" fn TranslateMessage(*const Msg) callconv(.winapi) i32;
 extern "user32" fn PeekMessageW(*Msg, ?HWND, u32, u32, u32) callconv(.winapi) i32;
 extern "user32" fn DispatchMessageW(*const Msg) callconv(.winapi) isize;
 extern "user32" fn MsgWaitForMultipleObjects(u32, ?*anyopaque, i32, u32, u32) callconv(.winapi) u32;
@@ -65,6 +66,8 @@ var on_error: c.GLFWerrorfun = null;
 var on_key: c.GLFWkeyfun = null;
 var on_mouse: c.GLFWmousebuttonfun = null;
 var on_scroll: c.GLFWscrollfun = null;
+var on_char: c.GLFWcharfun = null;
+var high_half: u16 = 0; // first half of a character outside the basic plane
 var on_size: c.GLFWframebuffersizefun = null;
 var clip: [1024]u8 = undefined;
 
@@ -107,6 +110,7 @@ fn key(vk: usize, action: c_int) void {
         'A'...'Z', '0'...'9', ' ' => vk,
         0x1B => c.GLFW_KEY_ESCAPE,
         0x0D => c.GLFW_KEY_ENTER,
+        0x08 => c.GLFW_KEY_BACKSPACE,
         0x09 => c.GLFW_KEY_TAB,
         0x11 => c.GLFW_KEY_LEFT_CONTROL,
         else => return,
@@ -114,6 +118,26 @@ fn key(vk: usize, action: c_int) void {
     if (action == c.GLFW_RELEASE and !held[k]) return;
     held[k] = action != c.GLFW_RELEASE;
     if (on_key) |f| f(win(), @intCast(k), 0, action, 0);
+}
+
+var ime: ?*anyopaque = null;
+/// The input method is off while playing (it would swallow QWER) and on while a text box is in use.
+pub fn textInput(on: bool) void {
+    if (hwnd) |h| _ = ImmAssociateContext(h, if (on) ime else null);
+}
+
+fn char(unit: u16) void {
+    const f = on_char orelse return;
+    if (unit & 0xFC00 == 0xD800) {
+        high_half = unit;
+        return;
+    }
+    const cp: u32 = if (unit & 0xFC00 == 0xDC00) blk: {
+        if (high_half == 0) return;
+        break :blk 0x10000 + ((@as(u32, high_half) & 0x3FF) << 10) + (unit & 0x3FF);
+    } else unit;
+    high_half = 0;
+    if (cp >= 32 and cp != 127) f(win(), cp);
 }
 
 fn mouse(h: HWND, b: usize, action: c_int) void {
@@ -141,6 +165,7 @@ fn proc(h: HWND, msg: u32, wp: usize, lp: isize) callconv(.winapi) isize {
             limits[9] = 8192;
         },
         0x0100 => key(wp, if (lp & (1 << 30) != 0) c.GLFW_REPEAT else c.GLFW_PRESS),
+        0x0102 => char(@truncate(wp)),
         0x0101 => key(wp, c.GLFW_RELEASE),
         0x0105 => { // a key let go while Alt is down
             key(wp, c.GLFW_RELEASE);
@@ -193,7 +218,7 @@ export fn glfwCreateWindow(w: c_int, h: c_int, title: [*:0]const u8, _: ?*anyopa
     const def: i32 = std.math.minInt(i32);
     hwnd = CreateWindowExW(0, W("moon-moba"), &name, style, def, def, r.r - r.l, r.b - r.t, null, null, instance, null) orelse return null;
     // A Chinese input method would swallow Q W E R.
-    _ = ImmAssociateContext(hwnd.?, null);
+    ime = ImmAssociateContext(hwnd.?, null);
     if (visible) _ = ShowWindow(hwnd.?, 5);
     return win();
 }
@@ -206,7 +231,10 @@ export fn glfwWindowShouldClose(_: ?*c.GLFWwindow) c_int {
 }
 export fn glfwPollEvents() void {
     var m: Msg = undefined;
-    while (PeekMessageW(&m, null, 0, 0, 1) != 0) _ = DispatchMessageW(&m);
+    while (PeekMessageW(&m, null, 0, 0, 1) != 0) {
+        _ = TranslateMessage(&m); // key presses become WM_CHAR, input methods included
+        _ = DispatchMessageW(&m);
+    }
 }
 /// Returns after 20 ms at the latest, so a minimised client keeps its connection.
 export fn glfwWaitEvents() void {
@@ -223,6 +251,10 @@ export fn glfwSetMouseButtonCallback(_: ?*c.GLFWwindow, f: c.GLFWmousebuttonfun)
 }
 export fn glfwSetScrollCallback(_: ?*c.GLFWwindow, f: c.GLFWscrollfun) c.GLFWscrollfun {
     on_scroll = f;
+    return null;
+}
+export fn glfwSetCharCallback(_: ?*c.GLFWwindow, f: c.GLFWcharfun) c.GLFWcharfun {
+    on_char = f;
     return null;
 }
 export fn glfwSetFramebufferSizeCallback(_: ?*c.GLFWwindow, f: c.GLFWframebuffersizefun) c.GLFWframebuffersizefun {

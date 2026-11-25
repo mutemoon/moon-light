@@ -15,10 +15,10 @@ app.zig = 一帧；main.zig = 交互入口；look.zig = 出图入口（固定步
 | sim/game.zig | 调度、命令、事件、出兵、经济；`Options.sandbox` 给出图/测试 |
 | sim/data.zig | 全部数值；`Ability.kind=.special` 走 kits |
 | sim/hash.zig | 整局状态摘要（不含特效），回放与分叉检查 |
-| net/bits.zig codec.zig | 位流与编译期编解码；`fingerprint` 布局指纹 |
-| net/replay.zig | 录制、重放校验 |
+| net/bits.zig codec.zig replay.zig | 位流与编译期编解码；`fingerprint` 布局指纹；录制、重放校验 |
 | net/wire.zig host.zig client.zig | 加密包、服务端一局、客户端一席；无套接字无时钟 |
 | net/rep.zig events.zig | 快照记录、差量、视野、`Mirror` 把帧写回普通 Game |
+| online.zig lobby.zig | 控制面会话（请求线程 + WebSocket 线程，状态整份拷给 UI）；大厅界面与文字输入 |
 | gamed_main.zig net_play.zig udp.zig | 真套接字两端，共用 udp；net/soak.zig 虚拟弱网 |
 | net/api.zig gen_ts.zig | 控制面契约与 TS 生成；`web/proto/runtime.ts` 解释生成表 |
 | sim/kits.zig | 招牌机制与状态 `comp.Hero.kit` |

@@ -117,6 +117,7 @@ fn report(name: []const u8, rgb: []const u8) void {
 pub fn run(gpa: std.mem.Allocator, io: std.Io, topic: []const u8, validate: bool) !void {
     const a = try App.init(gpa, io, .{ .hidden = true, .validate = validate, .seed = 7 });
     defer a.deinit();
+    if (std.mem.startsWith(u8, topic, "lobby:")) return lobbySheet(a, topic["lobby:".len..]);
     if (std.mem.startsWith(u8, topic, "net:")) return netSheet(a, topic["net:".len..]);
     var it = std.mem.splitScalar(u8, topic, ':');
     const t = it.first();
@@ -145,6 +146,53 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, topic: []const u8, validate: bool
     if (eq(u8, t, "tower")) return tower(a, topic);
     if (eq(u8, t, "bench")) return bench(a);
     return error.UnknownTopic;
+}
+
+/// `lobby:URL|EMAIL|PASSWORD`: sign in to a local control plane, open a room, start it, and play a moment.
+fn lobbySheet(a: *App, spec: []const u8) !void {
+    const online = @import("online.zig");
+    var it = std.mem.splitScalar(u8, spec, '|');
+    const url = it.first();
+    const email = it.next() orelse return error.BadTopic;
+    const pass = it.next() orelse return error.BadTopic;
+    a.online = try online.Online.start(a.gpa, a.io, url, null);
+    const o = a.online.?;
+    a.lobby_open = true;
+    var sh: Sheet = .{ .app = a, .cols = 3, .tw = 960, .th = 540 };
+    try settle(a, 0.5);
+    try sh.add("sign in");
+    o.send("login", .{ .email = .{ .v = email }, .password = .{ .v = pass }, .platform = .client });
+    try settle(a, 3);
+    try sh.add("lobby");
+    o.send("createRoom", .{ .name = .{ .v = "夜烧" }, .password = null });
+    try settle(a, 1.5);
+    try sh.add("room");
+    o.send("startRoom", .{});
+    try settle(a, 5);
+    try sh.add("match");
+    const playing = a.net != null and a.net.?.client.mirror != null;
+    const seat: u8 = if (a.net) |n| n.client.seat else 255;
+    try a.leaveNet();
+    try settle(a, 1);
+    try sh.add("left");
+    // The server drops an empty match after a while and reports it.
+    try settle(a, 22);
+    try sh.add("result");
+    try sh.finish("lobby");
+    o.view(&a.lobby.v);
+    const v = &a.lobby.v;
+    std.debug.print("{{\"ok\":{},\"state\":\"{t}\",\"seat\":{d},\"result\":{},\"failure\":\"{?t}\"}}\n", .{ playing and v.lobby.result != null, v.state, seat, v.lobby.result != null, v.failure });
+    o.send("logout", .{});
+    try settle(a, 1);
+}
+/// Real time, frames not drawn.
+fn settle(a: *App, secs: f32) !void {
+    const clock = std.Io.Clock.awake;
+    const t0 = clock.now(a.io);
+    while (@as(f32, @floatFromInt(t0.durationTo(clock.now(a.io)).nanoseconds)) / 1e9 < secs) {
+        try a.frame(1.0 / 60.0, false);
+        a.io.sleep(.fromMilliseconds(14), clock) catch {};
+    }
 }
 
 /// `net:HOST:PORT/CODE`: join a running server in real time, walk up mid, and shoot what the player sees.

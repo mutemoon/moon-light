@@ -12,8 +12,8 @@ export function Home() {
           <h1>月境</h1>
           <p className="lead">{hero.lore}</p>
           <p>五对五。一张对称的方图，三条路，两座月心。挨的打会变成你的弹药。</p>
-          <a className="button" {...link("/lobby")}>
-            进入大厅
+          <a className="button" {...link("/register")}>
+            注册账号
           </a>
         </div>
         <img src="/warden.jpg" alt={`${hero.name}，${hero.title}，身上的裂痕透出窑火`} width="520" height="520" />

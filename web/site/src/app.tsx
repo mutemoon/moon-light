@@ -1,13 +1,13 @@
 import type { ReactElement } from "react";
 import { Forgot, Login, Register, Reset, Verify } from "./pages/account.tsx";
 import { Home } from "./pages/home.tsx";
-import { LobbyPage } from "./pages/lobby.tsx";
+import { Record } from "./pages/record.tsx";
 import { Ranks } from "./pages/ranks.tsx";
 import { link, usePath } from "./router.ts";
 
-const PAGES: Record<string, () => ReactElement> = {
+const PAGES: { [path: string]: () => ReactElement } = {
   "/": Home,
-  "/lobby": LobbyPage,
+  "/record": Record,
   "/ranks": Ranks,
   "/login": Login,
   "/register": Register,
@@ -26,8 +26,8 @@ export function App() {
           月境
         </a>
         <nav>
-          <a aria-current={path === "/lobby" ? "page" : undefined} {...link("/lobby")}>
-            大厅
+          <a aria-current={path === "/record" ? "page" : undefined} {...link("/record")}>
+            战绩
           </a>
           <a aria-current={path === "/ranks" ? "page" : undefined} {...link("/ranks")}>
             排行

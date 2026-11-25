@@ -14,6 +14,8 @@ const style = @import("style.zig");
 const Training = @import("training.zig").Training;
 const net_play = @import("net_play.zig");
 const lan_play = @import("lan_play.zig");
+const lobby_mod = @import("lobby.zig");
+const online_mod = @import("online.zig");
 const Sound = @import("audio/sound.zig").Sound;
 const Vec2 = math.Vec2;
 const Game = game.Game;
@@ -49,6 +51,8 @@ const Input = struct {
     click: bool = false,
     rclick: bool = false,
     scroll: f32 = 0,
+    chars: [32]u21 = undefined,
+    chars_n: usize = 0,
 
     fn endFrame(in: *Input) void {
         in.pressed = @splat(false);
@@ -56,6 +60,7 @@ const Input = struct {
         in.click = false;
         in.rclick = false;
         in.scroll = 0;
+        in.chars_n = 0;
     }
     fn down(in: *const Input, k: c_int) bool {
         return in.keys[@intCast(k)];
@@ -74,6 +79,7 @@ var resized = false;
 fn onKey(_: ?*c.GLFWwindow, key: c_int, _: c_int, action: c_int, _: c_int) callconv(.c) void {
     if (key < 0 or key >= 512) return;
     const k: usize = @intCast(key);
+    if (action == c.GLFW_REPEAT and key == c.GLFW_KEY_BACKSPACE) input.pressed[k] = true;
     if (action == c.GLFW_PRESS) {
         input.keys[k] = true;
         input.pressed[k] = true;
@@ -81,6 +87,11 @@ fn onKey(_: ?*c.GLFWwindow, key: c_int, _: c_int, action: c_int, _: c_int) callc
         input.keys[k] = false;
         input.released[k] = true;
     }
+}
+fn onChar(_: ?*c.GLFWwindow, cp: c_uint) callconv(.c) void {
+    if (input.chars_n == input.chars.len or cp > 0x10FFFF) return;
+    input.chars[input.chars_n] = @intCast(cp);
+    input.chars_n += 1;
 }
 fn onMouse(_: ?*c.GLFWwindow, button: c_int, action: c_int, _: c_int) callconv(.c) void {
     if (action != c.GLFW_PRESS) return;
@@ -134,6 +145,13 @@ pub const App = struct {
     notice: []const u8 = "",
     hosted: ?*lan_play.Hosted = null,
     scan: ?lan_play.Scan = null,
+    /// Control plane session; null when this build has no server to talk to.
+    online: ?*online_mod.Online = null,
+    lobby: lobby_mod.Screen = .{},
+    lobby_open: bool = false,
+    typing: bool = false,
+    /// The arranged match we are in, so that its end brings us back.
+    in_match: online_mod.Id = .{},
 
     pub fn init(gpa: std.mem.Allocator, io: std.Io, opt: struct { validate: bool = false, hidden: bool = false, seed: u64 = 1, hero: ?game.data.HeroKind = null, autoplay: bool = false }) !*App {
         _ = c.glfwSetErrorCallback(onError);
@@ -142,6 +160,7 @@ pub const App = struct {
         if (opt.hidden) c.glfwWindowHint(c.GLFW_VISIBLE, c.GLFW_FALSE);
         const window = c.glfwCreateWindow(1280, 720, "月境", null, null) orelse return error.Window;
         _ = c.glfwSetKeyCallback(window, onKey);
+        _ = c.glfwSetCharCallback(window, onChar);
         _ = c.glfwSetMouseButtonCallback(window, onMouse);
         _ = c.glfwSetScrollCallback(window, onScroll);
         _ = c.glfwSetFramebufferSizeCallback(window, onResize);
@@ -169,6 +188,7 @@ pub const App = struct {
 
     pub fn deinit(a: *App) void {
         a.snd.deinit(a.gpa);
+        if (a.online) |o| o.finish();
         if (a.hosted) |h| h.finish();
         if (a.scan) |*s| s.deinit();
         if (a.net) |n| n.deinit();
@@ -241,9 +261,45 @@ pub const App = struct {
         };
         a.joinAt(.{ .addr = .{ .ip4 = .loopback(@import("net/lan.zig").port) }, .entry = .{ .code = &a.hosted.?.code } });
     }
-    fn leaveNet(a: *App) !void {
+    fn textInput(a: *App, on: bool) void {
+        if (@import("builtin").os.tag != .windows or on == a.typing) return;
+        a.typing = on;
+        @import("win/window.zig").textInput(on);
+    }
+    /// Take the seat the control plane reserved.
+    fn enterMatch(a: *App) void {
+        const o = a.online orelse return;
+        o.view(&a.lobby.v);
+        const l = &a.lobby.v.lobby;
+        if (l.invite.len == 0) return;
+        const invite = net_play.parseInvite(l.invite.str()) catch {
+            a.notice = "服务器给的入场券看不懂，请更新客户端";
+            return;
+        };
+        a.in_match = l.match;
+        a.lobby_open = false;
+        a.textInput(false);
+        a.joinAt(invite);
+    }
+    /// Follow the control plane: a match that is ready pulls us in once, its end brings us back.
+    fn followLobby(a: *App) !void {
+        const o = a.online orelse return;
+        o.view(&a.lobby.v);
+        const l = &a.lobby.v.lobby;
+        if (a.net == null) {
+            if (a.lobby_open and l.invite.len > 0 and !l.match.is(a.in_match.str())) a.enterMatch();
+            return;
+        }
+        if (a.in_match.len == 0) return;
+        if (l.result) |r| if (r.match.is(a.in_match.str())) {
+            try a.leaveNet();
+            a.lobby_open = true;
+        };
+    }
+    pub fn leaveNet(a: *App) !void {
         if (a.net) |n| n.deinit();
         a.net = null;
+        if (a.in_match.len > 0) a.lobby_open = true;
         if (a.hosted) |h| h.finish();
         a.hosted = null;
         try a.newGame(.{ .seed = a.seed, .autoplay = true });
@@ -313,6 +369,7 @@ pub const App = struct {
         // `captured` still holds last frame's answer here: panels are laid out after input.
         const over_ui = ui.captured or hud_mod.Hud.mapPick(ui) != null;
 
+        try a.followLobby();
         // ------------------------------------------------------- simulate
         if (a.training) |*t| if (!a.selecting) t.update(a.g, dt);
         a.acc += dt;
@@ -414,7 +471,7 @@ pub const App = struct {
         const b: view.Builder = .{ .gpa = a.gpa, .s = scene };
         if (a.selecting) {
             cam.studio(ui.w / ui.h, a.stage);
-            if (a.stage) |st| view.single(b, st, time) else view.showcase(b, time, a.hovered);
+            if (a.stage) |st| view.single(b, st, time) else view.showcase(b, time, if (a.lobby_open) null else a.hovered);
         } else view.build(g, b, cam, fx, alpha, time, dt);
         if (!a.selecting) {
             const pp = g.w.get(g.player, .pos).?;
@@ -427,6 +484,21 @@ pub const App = struct {
                 hud.draw(ui, g, cam, alpha, dt);
                 if (a.training) |*tr| tr.panel(ui, g, &input.pressed);
             }
+        } else if (a.lobby_open and a.net == null) {
+            const ctrl = input.down(c.GLFW_KEY_LEFT_CONTROL) or input.down(c.GLFW_KEY_LEFT_SUPER);
+            var typing: lobby_mod.Typing = .{ .chars = input.chars, .n = input.chars_n, .backspace = input.hit(c.GLFW_KEY_BACKSPACE), .tab = input.hit(c.GLFW_KEY_TAB), .enter = input.hit(c.GLFW_KEY_ENTER) };
+            if (ctrl) typing.n = 0;
+            if (ctrl and input.hit(c.GLFW_KEY_V)) if (c.glfwGetClipboardString(a.window)) |p| {
+                typing.paste = std.mem.span(p);
+            };
+            g.events.clearRetainingCapacity();
+            switch (a.lobby.draw(ui, a.online.?, &typing, dt)) {
+                .none => {},
+                .close => a.lobby_open = false,
+                .enter_match => a.enterMatch(),
+            }
+            if (input.hit(c.GLFW_KEY_ESCAPE)) a.lobby_open = false;
+            a.textInput(a.lobby_open and a.lobby.focus != null);
         } else {
             var pick: ?game.data.HeroKind = null;
             if (a.stage == null) pick = hud_mod.heroSelect(ui, &a.hovered);
@@ -441,7 +513,9 @@ pub const App = struct {
                 a.enter();
             } else if (a.stage == null and (hud_mod.sideButton(ui, a.side) or input.hit(c.GLFW_KEY_TAB))) {
                 a.side ^= 1;
-            } else if (a.net != null) {} else if (a.stage == null and a.lanMenu(ui)) {} else if (a.stage == null and (hud_mod.joinButton(ui, a.notice) or input.hit(c.GLFW_KEY_J))) {
+            } else if (a.net != null) {} else if (a.stage == null and a.online != null and (hud_mod.lobbyButton(ui) or input.hit(c.GLFW_KEY_O))) {
+                a.lobby_open = true;
+            } else if (a.stage == null and a.lanMenu(ui)) {} else if (a.stage == null and (hud_mod.joinButton(ui, a.notice) or input.hit(c.GLFW_KEY_J))) {
                 const clip = c.glfwGetClipboardString(a.window);
                 a.join(if (clip) |p| std.mem.span(p) else "");
             } else if (a.stage == null and (hud_mod.trainButton(ui) or input.hit(c.GLFW_KEY_T))) {

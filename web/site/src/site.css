@@ -198,17 +198,6 @@ input::placeholder {
   border: 0;
   cursor: pointer;
 }
-.row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.7rem;
-  margin-top: 0.8rem;
-}
-.row input {
-  flex: 1 1 9rem;
-  width: auto;
-  min-width: 0;
-}
 .foot {
   display: flex;
   justify-content: space-between;
@@ -218,7 +207,6 @@ input::placeholder {
   color: var(--bad);
 }
 .dim,
-li small,
 .empty {
   color: var(--dim);
 }
@@ -230,66 +218,6 @@ li small,
   padding: 0.6rem 1rem;
   border-left: 4px solid var(--honey);
   background: var(--panel);
-}
-.lobby {
-  max-width: 72rem;
-  margin: 0 auto;
-  padding: 2rem clamp(1rem, 4vw, 3rem);
-}
-.columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 17rem;
-  gap: 2.5rem;
-}
-.teams {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2rem;
-}
-ol,
-.friends ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.seat {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  min-height: 3rem;
-  border-top: 1px solid var(--bark);
-}
-.seat > span {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.seat small {
-  margin-left: 0.6em;
-}
-.away {
-  opacity: 0.65;
-}
-.code {
-  letter-spacing: 0.15em;
-  color: var(--honey);
-}
-.clock {
-  margin: 0;
-  font-size: 3rem;
-  font-variant-numeric: tabular-nums;
-}
-.ready {
-  border-color: var(--honey);
-}
-.me {
-  display: flex;
-  align-items: baseline;
-  gap: 0.8rem;
-  padding-bottom: 1rem;
-}
-.me .link {
-  margin-left: auto;
 }
 table {
   width: 100%;
@@ -309,8 +237,7 @@ th {
 }
 @media (max-width: 52rem) {
   .cover,
-  .hero,
-  .columns {
+  .hero {
     grid-template-columns: minmax(0, 1fr);
   }
   .cover img {
@@ -319,10 +246,5 @@ th {
   }
   .field {
     padding-right: clamp(1rem, 5vw, 4rem);
-  }
-}
-@media (max-width: 34rem) {
-  .teams {
-    grid-template-columns: 1fr;
   }
 }

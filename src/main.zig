@@ -4,6 +4,7 @@ const game = @import("sim/game.zig");
 const App = @import("app.zig").App;
 const look = @import("look.zig");
 const net_play = @import("net_play.zig");
+const online = @import("online.zig");
 
 const Args = struct {
     validate: bool = false,
@@ -15,6 +16,7 @@ const Args = struct {
     script: ?[]const u8 = null,
     level: ?u8 = null, // dev: start at this level with abilities ranked up
     join: ?[]const u8 = null, // invite to join at once
+    control: []const u8 = @import("config").control, // control plane address, empty = no lobby
     ident: ?u64 = null, // dev: several clients on one machine
     look: ?[]const u8 = null, // dev: render a contact sheet and exit
 };
@@ -45,6 +47,8 @@ fn parseArgs(init: std.process.Init) !Args {
                 a.script = v;
             } else if (eq(u8, s, "--join")) {
                 a.join = v;
+            } else if (eq(u8, s, "--control")) {
+                a.control = v;
             } else if (eq(u8, s, "--ident")) {
                 a.ident = try std.fmt.parseInt(u64, v, 10);
             } else if (eq(u8, s, "--look")) {
@@ -89,6 +93,7 @@ fn play(init: std.process.Init) !void {
     a.script = args.script;
     a.snd.start(init.gpa, init.io);
     a.ident = args.ident orelse try net_play.identity(init.io, init.environ_map.get("HOME") orelse init.environ_map.get("USERPROFILE"));
+    if (args.control.len > 0) a.online = try online.Online.start(init.gpa, init.io, args.control, init.environ_map.get("HOME") orelse init.environ_map.get("USERPROFILE"));
     if (args.join) |s| a.join(s);
     if (args.train) try a.startTraining(args.hero orelse .warden);
     while (a.g.time < args.skip and a.g.winner == null) a.g.tick();

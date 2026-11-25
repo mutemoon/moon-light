@@ -5,6 +5,7 @@ typedef void (*GLFWerrorfun)(int, const char *);
 typedef void (*GLFWkeyfun)(GLFWwindow *, int, int, int, int);
 typedef void (*GLFWmousebuttonfun)(GLFWwindow *, int, int, int);
 typedef void (*GLFWscrollfun)(GLFWwindow *, double, double);
+typedef void (*GLFWcharfun)(GLFWwindow*, unsigned int);
 typedef void (*GLFWframebuffersizefun)(GLFWwindow *, int, int);
 int glfwInit(void);
 void glfwTerminate(void);
@@ -18,6 +19,7 @@ void glfwWaitEvents(void);
 GLFWkeyfun glfwSetKeyCallback(GLFWwindow *w, GLFWkeyfun f);
 GLFWmousebuttonfun glfwSetMouseButtonCallback(GLFWwindow *w, GLFWmousebuttonfun f);
 GLFWscrollfun glfwSetScrollCallback(GLFWwindow *w, GLFWscrollfun f);
+GLFWcharfun glfwSetCharCallback(GLFWwindow*, GLFWcharfun);
 GLFWframebuffersizefun glfwSetFramebufferSizeCallback(GLFWwindow *w, GLFWframebuffersizefun f);
 void glfwGetFramebufferSize(GLFWwindow *w, int *x, int *y);
 void glfwGetWindowSize(GLFWwindow *w, int *x, int *y);
@@ -44,7 +46,9 @@ VkResult glfwCreateWindowSurface(VkInstance instance, GLFWwindow *w, const VkAll
 #define GLFW_KEY_C 67
 #define GLFW_KEY_D 68
 #define GLFW_KEY_E 69
+#define GLFW_KEY_BACKSPACE 259
 #define GLFW_KEY_J 74
+#define GLFW_KEY_O 79
 #define GLFW_KEY_L 76
 #define GLFW_KEY_P 80
 #define GLFW_KEY_Q 81

@@ -30,6 +30,9 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
     });
     mod.addImport("c", c.createModule());
+    const config = b.addOptions();
+    config.addOption([]const u8, "control", b.option([]const u8, "control", "Control plane address built into the client") orelse "");
+    mod.addOptions("config", config);
     if (windows) {
         for ([_][]const u8{ "kernel32", "user32", "gdi32", "imm32", "ws2_32" }) |l| mod.linkSystemLibrary(l, .{ .use_pkg_config = .no });
     } else {
