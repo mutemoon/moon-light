@@ -173,7 +173,6 @@ pub fn warm(a: *App, secs: f32) !void {
     var t: f32 = 0;
     while (t < secs) : (t += step) try a.frame(step, false);
 }
-
 /// A live bot match around the player.
 pub fn match(a: *App, kind: Kind, secs: f32, at: ?Vec2) !void {
     a.selecting = false;
