@@ -1,5 +1,5 @@
 //! Dev contact sheets: deterministic, fixed-step, hidden window, one PNG per topic plus metrics.
-//! `zig build look -- <topic>` writes zig-out/look/<topic>.png. Topics: smoke map props glow brush ui hero:K anim:K walk:K fx:K cast:K:A|Q|W|E|R hit:K metrics:K train tower bench
+//! `zig build look -- <topic>` writes zig-out/look/<topic>.png. Topics: smoke map props glow brush bars ui hero:K anim:K walk:K fx:K cast:K:A|Q|W|E|R hit:K metrics:K train tower bench
 const std = @import("std");
 const gait = @import("gait.zig");
 const math = @import("math.zig");
@@ -144,6 +144,7 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, topic: []const u8, validate: bool
     if (eq(u8, t, "glow")) return glowSheet(a, topic);
     if (eq(u8, t, "camps")) return @import("look_camps.zig").campSheet(a, topic);
     if (eq(u8, t, "brush")) return @import("look_brush.zig").brushSheet(a, topic);
+    if (eq(u8, t, "bars")) return @import("look_bars.zig").barsSheet(a, topic);
     if (eq(u8, t, "lan")) return online_sheets.lanSheet(a, topic);
     if (eq(u8, t, "ui")) return uiSheet(a, topic);
     if (eq(u8, t, "metrics")) {

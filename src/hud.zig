@@ -14,6 +14,7 @@ const Entity = game.Entity;
 
 const style = @import("style.zig");
 const icons = @import("icons.zig");
+const bar = @import("bar.zig");
 const white = ui.rgba(style.ui.text, 1);
 const dim = ui.rgba(style.ui.dim, 1);
 const gold_c = ui.rgba(style.ui.honey, 1); // money only
@@ -52,6 +53,8 @@ pub const Hud = struct {
     banner_len: usize = 0,
     banner_t: f32 = 0,
     fps: f32 = 0,
+    store: bar.Store = .{},
+    clock: f32 = 0,
 
     pub fn consume(h: *Hud, g: *Game) void {
         for (g.events.items) |ev| switch (ev) {
@@ -130,7 +133,8 @@ pub const Hud = struct {
     }
 
     pub fn draw(h: *Hud, u: *Ui, g: *Game, cam: *view.Camera, alpha: f32, dt: f32) void {
-        h.bars(u, g, cam, alpha);
+        h.clock += dt;
+        h.bars(u, g, cam, alpha, dt);
         h.drawFloats(u, cam, dt);
         h.topBar(u, g);
         h.drawFeed(u, dt);
@@ -157,11 +161,11 @@ pub const Hud = struct {
 
     // ---------------------------------------------------------- world space
 
-    fn bars(_: *Hud, u: *Ui, g: *Game, cam: *view.Camera, alpha: f32) void {
+    fn bars(h: *Hud, u: *Ui, g: *Game, cam: *view.Camera, alpha: f32, dt: f32) void {
+        h.store.begin();
         var q = g.w.query(&.{ .unit, .health, .pos });
         while (q.next()) |r| {
             const un = r.get(.unit);
-            if (!un.alive or !g.seen(r.e, view.side)) continue;
             const hp = r.get(.health);
             const ps = r.get(.pos);
             const height: f32 = switch (un.kind) {
@@ -172,28 +176,67 @@ pub const Hud = struct {
                 .siege => 1.8,
                 else => 1.6,
             };
-            const sp = cam.project(ps.prev.lerp(ps.p, alpha), height, u.w, u.h) orelse continue;
-            if (sp.x < -80 or sp.x > u.w + 80 or sp.y < -40 or sp.y > u.h + 40) continue;
+            const sp_opt = cam.project(ps.prev.lerp(ps.p, alpha), height, u.w, u.h);
+            const on = if (sp_opt) |sp| sp.x >= -80 and sp.x <= u.w + 80 and sp.y >= -40 and sp.y <= u.h + 40 else false;
+            const sl = h.store.slot(r.e);
+            sl.live(un.alive, un.alive and on and g.seen(r.e, view.side), dt);
+            if (!un.alive) continue;
+
+            // Gauges step every frame, on screen or not, so they are current when a unit comes back.
+            const hero = g.w.get(r.e, .hero);
+            const total = @max(hp.max, hp.hp + hp.shield);
+            sl.hp.step(hp.hp / (if (hero != null) total else hp.max), dt);
+            sl.shield.step(hp.shield / total, dt);
+            if (hero) |hr| {
+                const st = g.w.get(r.e, .stats);
+                sl.mp.step(hr.mp / @max(1, if (st) |s| s.mp else 1), dt);
+                // Level up: the xp bar fills, then starts again from empty.
+                if (hr.level != sl.level) {
+                    if (sl.level != 0) sl.wrap = bar.wrap_s;
+                    sl.level = hr.level;
+                }
+                var xt: f32 = if (hr.level >= data.max_level) 1 else hr.xp / data.xpForNext(hr.level);
+                if (sl.wrap > 0) {
+                    sl.wrap -= dt;
+                    xt = 1;
+                    if (sl.wrap <= 0) sl.xp.reset(0);
+                }
+                sl.xp.step(xt, dt);
+            }
+
+            const sp = sp_opt orelse continue;
+            if (sl.vis < 0.01) continue;
             const mine = r.e.eql(g.player);
             const col: ui.Color = if (mine) green else ui.rgba(view.teamColor(un.team), 1);
-            const total = @max(hp.max, hp.hp + hp.shield);
-            if (g.w.get(r.e, .hero)) |h| {
+            // Our hero in brush turns translucent with its patch, the same ease as the grass.
+            const fade: f32 = if (hero != null) view.heroFade(un.team, un.brush) else 0;
+            const a = sl.vis * (1 - fade);
+            if (hero) |hr| {
                 const w: f32 = 84;
-                const x = sp.x - w / 2 + 8;
+                const x = sp.x - w / 2 + 8 + bar.shake(&sl.hp, h.clock);
                 const y = sp.y - 22;
                 // One wood tile holds the level badge and both meters: the same slab as the HUD panels.
-                u.round(.{ .x = x - 27, .y = y - 4, .w = w + 33, .h = 28 }, 4, ui.rgba(style.ui.panel, style.ui.panel_a), rim_lo, 1.5);
-                u.rect(.{ .x = x - 25, .y = y - 3, .w = w + 29, .h = 1 }, rim);
-                u.round(.{ .x = x - 22, .y = y - 1, .w = 18, .h = 17 }, 3, slot_bg, rim, 1.2);
-                u.rect(.{ .x = x - 20, .y = y + 13, .w = 14, .h = 2 }, col);
-                u.print(x - 13, y + 7.5, 12, .center, white, "{d}", .{h.level});
-                u.bar(.{ .x = x - 1, .y = y - 1, .w = w + 2, .h = 11 }, hp.hp / total, col);
-                if (hp.shield > 0) u.rect(.{ .x = x + w * hp.hp / total, .y = y, .w = w * hp.shield / total, .h = 9 }, ui.rgba(style.moon, 0.95));
+                u.round(.{ .x = x - 27, .y = y - 4, .w = w + 33, .h = 28 }, 4, ui.rgba(style.ui.panel, style.ui.panel_a * a), ui.rgba(style.ui.bark, a), 1.5);
+                u.rect(.{ .x = x - 25, .y = y - 3, .w = w + 29, .h = 1 }, ui.rgba(style.ui.bark_hi, a));
+                u.round(.{ .x = x - 22, .y = y - 1, .w = 18, .h = 17 }, 3, ui.rgba(style.ui.slot, a), ui.rgba(style.ui.bark_hi, a), 1.2);
+                u.rect(.{ .x = x - 20, .y = y + 13, .w = 14, .h = 2 }, .{ col[0], col[1], col[2], a });
+                u.print(x - 13, y + 7.5, 12, .center, ui.rgba(style.ui.text, a), "{d}", .{hr.level});
+                const hb: Rect = .{ .x = x - 1, .y = y - 1, .w = w + 2, .h = 11 };
+                bar.meter(u, hb, &sl.hp, col, a, h.clock, hp.hp < 0.25 * total);
+                sl.bar_r = hb;
+                // Shield: its own band on top of the hp fill, hatched.
+                if (sl.shield.cur > 0.001) {
+                    const sx = x + w * sl.hp.cur;
+                    const sw = w * sl.shield.cur;
+                    u.rect(.{ .x = sx, .y = y, .w = sw, .h = 9 }, ui.rgba(style.moon, 0.95 * a));
+                    var k: f32 = 4;
+                    while (k < sw) : (k += 5) u.rect(.{ .x = sx + k, .y = y, .w = 1, .h = 9 }, ui.rgba(style.ink, 0.35 * a));
+                }
                 // 250-hp ticks
                 var t: f32 = 250;
-                while (t < total) : (t += 250) u.rect(.{ .x = x + w * t / total, .y = y, .w = 1, .h = if (@mod(t, 1000) == 0) 9 else 5 }, shadeBg(0.7));
-                u.bar(.{ .x = x - 1, .y = y + 11, .w = w + 2, .h = 6 }, h.mp / @max(1, (if (g.w.get(r.e, .stats)) |s| s.mp else 1)), blue);
-                if (h.recall > 0) u.shadowed(sp.x, y - 14, 12, .center, ui.rgba(style.moon, 1), "回城 {d:.1}", .{game.recall_time - h.recall});
+                while (t < total) : (t += 250) u.rect(.{ .x = x + w * t / total, .y = y, .w = 1, .h = if (@mod(t, 1000) == 0) 9 else 5 }, ui.rgba(style.ink, 0.7 * a));
+                bar.meter(u, .{ .x = x - 1, .y = y + 11, .w = w + 2, .h = 6 }, &sl.mp, blue, a, h.clock, false);
+                if (hr.recall > 0) u.shadowed(sp.x, y - 14, 12, .center, ui.rgba(style.moon, a), "回城 {d:.1}", .{game.recall_time - hr.recall});
             } else {
                 const w: f32 = switch (un.kind) {
                     .tower, .core, .barracks => 110,
@@ -202,8 +245,16 @@ pub const Hud = struct {
                 };
                 const hh: f32 = if (w > 100) 9 else 5;
                 const dimmed = if (g.w.get(r.e, .tower)) |t| !t.vulnerable else false;
-                u.bar(.{ .x = sp.x - w / 2, .y = sp.y, .w = w, .h = hh }, hp.hp / hp.max, if (dimmed) ui.rgba(style.slate, 1) else col);
+                const br: Rect = .{ .x = sp.x - w / 2 + bar.shake(&sl.hp, h.clock), .y = sp.y, .w = w, .h = hh };
+                bar.meter(u, br, &sl.hp, if (dimmed) ui.rgba(style.slate, a) else .{ col[0], col[1], col[2], a }, a, h.clock, hp.hp < 0.25 * hp.max);
+                sl.bar_r = br;
             }
+        }
+        h.store.finish(dt);
+        // Units that died this frame or earlier shrink into grey in their last place.
+        for (&h.store.slots) |*sl| {
+            if (sl.e.isNone() or sl.alive or sl.dying < 0 or sl.dying >= bar.death_s) continue;
+            bar.dying(u, sl);
         }
     }
 
@@ -329,7 +380,7 @@ pub const Hud = struct {
         u.icon(.{ .x = x + 10, .y = y + 10, .w = 74, .h = 74 }, 37, icons.hero(hero.kind), d.color, 1, rim);
         u.round(.{ .x = x + 62, .y = y + 62, .w = 26, .h = 22 }, 3, slot_bg, rim, 1.2);
         u.print(x + 75, y + 73, 14, .center, white, "{d}", .{hero.level});
-        u.bar(.{ .x = x + 10, .y = y + 92, .w = 78, .h = 7 }, if (hero.level >= data.max_level) 1 else hero.xp / data.xpForNext(hero.level), ui.rgba(style.ui.xp, 1));
+        bar.meter(u, .{ .x = x + 10, .y = y + 92, .w = 78, .h = 7 }, &h.store.slot(g.player).xp, ui.rgba(style.ui.xp, 1), 1, h.clock, false);
 
         // Stat column.
         // Each stat is an icon tile; the name shows while hovered.
@@ -396,11 +447,11 @@ pub const Hud = struct {
 
         // Health / mana.
         const hb: Rect = .{ .x = x + 220, .y = y + 64, .w = 264, .h = 18 };
-        u.bar(hb, hp.hp / @max(hp.max, hp.hp + hp.shield), green);
+        bar.meter(u, hb, &h.store.slot(g.player).hp, green, 1, h.clock, false);
         if (hp.shield > 0) u.print(hb.x + hb.w - 6, hb.y + 9, 11, .right, white, "+{d:.0}", .{hp.shield});
         u.shadowed(hb.x + hb.w / 2, hb.y + 9, 12, .center, white, "{d:.0} / {d:.0}", .{ hp.hp, hp.max });
         const mb: Rect = .{ .x = x + 220, .y = y + 84, .w = 264, .h = 15 };
-        u.bar(mb, hero.mp / @max(1, st.mp), blue);
+        bar.meter(u, mb, &h.store.slot(g.player).mp, blue, 1, h.clock, false);
         u.shadowed(mb.x + mb.w / 2, mb.y + 7.5, 11, .center, white, "{d:.0} / {d:.0}", .{ hero.mp, st.mp });
 
         // Inventory + gold.

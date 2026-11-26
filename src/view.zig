@@ -219,7 +219,7 @@ fn allies(g: *Game, alpha: f32, dt: f32, out: *[game.team_size]Ally) []Ally {
 
 /// Our heroes in brush turn translucent with their patch (same ease as the grass), never fully gone: the silhouette stays readable.
 /// Enemies get 0, so a foe inside brush stays hidden by the fog rule and is never shown by the fade.
-fn heroFade(team: u8, brush: u8) f32 {
+pub fn heroFade(team: u8, brush: u8) f32 {
     if (team != side or brush == 0) return 0;
     return thinned[brush] * hero_fade_max;
 }
