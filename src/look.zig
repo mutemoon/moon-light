@@ -1,5 +1,5 @@
 //! Dev contact sheets: deterministic, fixed-step, hidden window, one PNG per topic plus metrics.
-//! `zig build look -- <topic>` writes zig-out/look/<topic>.png. Topics: smoke map props glow ui hero:K anim:K fx:K cast:K:A|Q|W|E|R hit:K metrics:K train tower bench
+//! `zig build look -- <topic>` writes zig-out/look/<topic>.png. Topics: smoke map props glow brush ui hero:K anim:K fx:K cast:K:A|Q|W|E|R hit:K metrics:K train tower bench
 const std = @import("std");
 const math = @import("math.zig");
 const game = @import("sim/game.zig");
@@ -12,7 +12,7 @@ const online_sheets = @import("look_online.zig");
 const App = @import("app.zig").App;
 const Vec2 = math.Vec2;
 /// Points written in the 106-unit layout frame (map centre 53,53) -> simulation units.
-fn u(x: f32, y: f32) Vec2 {
+pub fn u(x: f32, y: f32) Vec2 {
     const k: f32 = 14000.0 / 106.0;
     return .{ .x = x * k, .y = y * k };
 }
@@ -139,6 +139,7 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, topic: []const u8, validate: bool
     if (eq(u8, t, "road")) return roadSheet(a, topic);
     if (eq(u8, t, "props")) return props(a, topic);
     if (eq(u8, t, "glow")) return glowSheet(a, topic);
+    if (eq(u8, t, "brush")) return @import("look_brush.zig").brushSheet(a, topic);
     if (eq(u8, t, "lan")) return online_sheets.lanSheet(a, topic);
     if (eq(u8, t, "ui")) return uiSheet(a, topic);
     if (eq(u8, t, "metrics")) {
@@ -159,7 +160,7 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, topic: []const u8, validate: bool
     return error.UnknownTopic;
 }
 
-fn warm(a: *App, secs: f32) !void {
+pub fn warm(a: *App, secs: f32) !void {
     var t: f32 = 0;
     while (t < secs) : (t += step) try a.frame(step, false);
 }
@@ -378,7 +379,7 @@ fn hitSheet(a: *App, topic: []const u8, kind: Kind) !void {
 }
 
 /// Empty lane, no bots, no waves: the player at max level facing three training dummies.
-fn sandbox(a: *App, kind: Kind) !void {
+pub fn sandbox(a: *App, kind: Kind) !void {
     a.selecting = false;
     try a.newGame(.{ .seed = 7, .player = kind, .sandbox = true });
     const g = a.g;

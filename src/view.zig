@@ -125,7 +125,7 @@ pub const Builder = struct {
     gpa: std.mem.Allocator,
     s: *rnd.Scene,
 
-    pub const Look = struct { team: [3]f32 = style.porcelain, flash: f32 = 0, hit: [4]f32 = .{ 0, 0, 0, 0 }, frozen: bool = false, glow: f32 = 0, hue: [3]f32 = style.gold, crack: f32 = 0, lod: u8 = 1 };
+    pub const Look = struct { team: [3]f32 = style.porcelain, flash: f32 = 0, hit: [4]f32 = .{ 0, 0, 0, 0 }, frozen: bool = false, glow: f32 = 0, hue: [3]f32 = style.gold, crack: f32 = 0, lod: u8 = 1, fade: f32 = 0 };
     pub fn draw(b: Builder, a: Asset, bones: []const Mat4, o: Look) void {
         const base = b.s.bones.items.len;
         b.s.bones.appendSlice(b.gpa, bones) catch return;
@@ -134,6 +134,7 @@ pub const Builder = struct {
             .team = .{ o.team[0], o.team[1], o.team[2], assets.seamFreq(a) },
             .hue = .{ o.hue[0], o.hue[1], o.hue[2], o.crack },
             .hit = o.hit,
+            .fade = o.fade,
         }) catch {};
     }
     /// Static one-bone asset.
@@ -190,7 +191,41 @@ fn breath(time: f32, p: Vec2) f32 {
     return x * x * (3 - 2 * x);
 }
 
-fn scenery(b: Builder, cam: *const Camera, time: f32) void {
+/// How far each brush patch has thinned around our own heroes, 0..1, eased over about a quarter second.
+var thinned: [256]f32 = @splat(0);
+const Ally = struct { p: Vec2, patch: u8 };
+
+/// Our heroes standing in brush, and each patch eased toward thin (someone of ours inside) or full.
+fn allies(g: *Game, alpha: f32, dt: f32, out: *[game.team_size]Ally) []Ally {
+    var n: usize = 0;
+    var want: [256]bool = @splat(false);
+    for (g.heroes[side]) |e| {
+        const u = g.w.get(e, .unit) orelse continue;
+        if (!u.alive or u.brush == 0) continue;
+        const ps = g.w.get(e, .pos).?;
+        want[u.brush] = true;
+        out[n] = .{ .p = ps.prev.lerp(ps.p, alpha).mul(to_m), .patch = u.brush };
+        n += 1;
+    }
+    const k = 1 - @exp(-dt * 9);
+    for (&thinned, want) |*t, w| t.* += ((if (w) @as(f32, 1) else 0) - t.*) * k;
+    return out[0..n];
+}
+
+/// Thinning of one brush item: the whole patch goes to glass, most of all within a few metres of the hero inside,
+/// the far rim keeping more of its body so the patch still reads as a place.
+fn thinAt(p: Vec2, near_: []const Ally) f32 {
+    const patch = terrain.brushAt(p);
+    if (patch == 0 or thinned[patch] < 0.005) return 0;
+    var close: f32 = 0;
+    for (near_) |a| if (a.patch == patch) {
+        const d = a.p.dist(p);
+        close = @max(close, std.math.clamp((4.5 - d) / 3.0, 0, 1));
+    };
+    return thinned[patch] * (0.40 + 0.40 * close * close * (3 - 2 * close));
+}
+
+fn scenery(b: Builder, cam: *const Camera, time: f32, ours: []const Ally) void {
     tiles(b, cam.at.mul(to_m), cam.zoom * 1.25);
     for (0..assets.chunks) |y| for (0..assets.chunks) |x| {
         const i = y * assets.chunks + x;
@@ -207,7 +242,8 @@ fn scenery(b: Builder, cam: *const Camera, time: f32) void {
                 roll = -0.06 + w;
                 yaw += w * 0.4;
             }
-            b.draw(it.asset, &.{Mat4.trs(.init(it.p.x, it.y, -it.p.y), yaw, roll, it.s)}, .{ .hue = it.hue, .crack = it.vein });
+            const fade = if (it.asset == .reed or it.asset == .rush or it.asset == .bush) thinAt(it.p, ours) else 0;
+            b.draw(it.asset, &.{Mat4.trs(.init(it.p.x, it.y, -it.p.y), yaw, roll, it.s)}, .{ .hue = it.hue, .crack = it.vein, .fade = fade });
         }
     };
     for (scatter.glows.items, 0..) |g, i| { // pollen over the moon-bells, embers at the kiln mouths
@@ -240,7 +276,8 @@ fn near(cam: *const Camera, p: Vec2, r: f32) bool {
 }
 
 pub fn build(g: *Game, b: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f32, time: f32, dt: f32) void {
-    scenery(b, cam, time);
+    var buf: [game.team_size]Ally = undefined;
+    scenery(b, cam, time, allies(g, alpha, dt, &buf));
     for (0..2) |t| b.ring(map.forTeam(map.fountain, @intCast(t)).mul(to_m), map.fountain_radius * to_m, 0.2, teamColor(@intCast(t)), 0.6);
     var q = g.w.query(&.{ .unit, .pos });
     while (q.next()) |row| {
