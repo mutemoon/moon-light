@@ -116,6 +116,48 @@ vec2 icon(int id, vec2 p) {
         a = max(abs(p.y + 0.12 * p.x * p.x) - 0.24, abs(p.x) - 0.88);
         g = min(i_ring(p, vec2(0.0), 0.34, 0.09), i_circ(p, vec2(0.0), 0.12));
         a = max(a, -i_circ(p, vec2(0.0), 0.46));
+    } else if (id == 35) {  // stat: attack, three claw slashes (accent: the middle one)
+        for (int k = 0; k < 3; k++) {
+            float x = float(k) * 0.42 - 0.42;
+            float d = i_seg(p, vec2(x - 0.24, 0.80), vec2(x + 0.24, -0.80), 0.09, 0.02);
+            if (k == 1) g = d; else a = min(a, d);
+        }
+    } else if (id == 36) {  // stat: ability power, four-point spark
+        a = min(i_dia(p, vec2(0.0), vec2(0.92, 0.20)), i_dia(p, vec2(0.0), vec2(0.20, 0.92)));
+        g = i_circ(p, vec2(0.0), 0.16);
+    } else if (id == 37) {  // stat: armor, shield with a seam
+        float t = clamp((p.y + 0.85) / 0.80, 0.0, 1.0);
+        a = max(abs(p.x) - 0.58 * t, max(p.y - 0.74, -0.86 - p.y));
+        g = i_seg(p, vec2(0.0, 0.44), vec2(0.0, -0.46), 0.05, 0.05);
+    } else if (id == 38) {  // stat: magic resist, six wards around a core
+        for (int k = 0; k < 6; k++) {
+            float t = float(k) * 1.0472;
+            a = min(a, i_circ(p, vec2(cos(t), sin(t)) * 0.66, 0.17));
+        }
+        g = i_circ(p, vec2(0.0), 0.20);
+    } else if (id == 39) {  // stat: attack speed, bolt (accent: the crossbar)
+        a = min(i_seg(p, vec2(0.32, 0.90), vec2(-0.20, 0.02), 0.10, 0.10), i_seg(p, vec2(0.20, 0.02), vec2(-0.32, -0.90), 0.10, 0.10));
+        g = i_seg(p, vec2(-0.20, 0.02), vec2(0.20, 0.02), 0.09, 0.09);
+    } else if (id == 40) {  // stat: crit, crosshair
+        float ring = i_ring(p, vec2(0.0), 0.62, 0.09);
+        float t1 = i_box(p, vec2(0.0, 0.88), vec2(0.07, 0.22), 0.02);
+        float t2 = i_box(p, vec2(0.0, -0.88), vec2(0.07, 0.22), 0.02);
+        float t3 = i_box(p, vec2(0.88, 0.0), vec2(0.22, 0.07), 0.02);
+        float t4 = i_box(p, vec2(-0.88, 0.0), vec2(0.22, 0.07), 0.02);
+        a = min(ring, min(min(t1, t2), min(t3, t4)));
+        g = i_circ(p, vec2(0.0), 0.20);
+    } else if (id == 41) {  // stat: move speed, three streaks (accent: the top one)
+        for (int k = 0; k < 3; k++) {
+            float y = 0.42 - float(k) * 0.42;
+            float d = i_seg(p, vec2(-0.82 + float(k) * 0.26, y), vec2(0.84, y), 0.08, 0.01);
+            if (k == 0) g = d; else a = min(a, d);
+        }
+    } else if (id == 42) {  // stat: haste, hourglass with sand (accent)
+        float tu = max(abs(p.x) - 0.5 * p.y / 0.70, max(-p.y, p.y - 0.70));
+        float tl = max(abs(p.x) + 0.5 * p.y / 0.70, max(p.y, -0.70 - p.y));
+        float bars = min(i_box(p, vec2(0.0, 0.84), vec2(0.60, 0.10), 0.03), i_box(p, vec2(0.0, -0.84), vec2(0.60, 0.10), 0.03));
+        a = min(bars, min(max(tu, -(tu + 0.14)), max(tl, -(tl + 0.14))));
+        g = tl + 0.24;
     }
     return vec2(i_fill(a), i_fill(g));
 }

@@ -5,6 +5,15 @@ pub fn ability(s: data.Style) u8 {
     return @intFromEnum(s); // cleave .. sunder = 0 .. 3; 4-11 reserved
 }
 pub const blink: u8 = 12;
+// Hero stat rows in the bottom panel (hud.zig); drawn in icons.glsl 35-42.
+pub const stat_attack: u8 = 35;
+pub const stat_power: u8 = 36;
+pub const stat_armor: u8 = 37;
+pub const stat_resist: u8 = 38;
+pub const stat_aspeed: u8 = 39;
+pub const stat_crit: u8 = 40;
+pub const stat_speed: u8 = 41;
+pub const stat_haste: u8 = 42;
 pub fn hero(k: data.HeroKind) u8 {
     return switch (k) {
         .warden => 13,

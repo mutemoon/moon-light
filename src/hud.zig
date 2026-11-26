@@ -328,21 +328,28 @@ pub const Hud = struct {
         u.bar(.{ .x = x + 10, .y = y + 92, .w = 78, .h = 7 }, if (hero.level >= data.max_level) 1 else hero.xp / data.xpForNext(hero.level), ui.rgba(style.ui.xp, 1));
 
         // Stat column.
-        const rows = [_]struct { n: []const u8, v: f32, pct: bool }{
-            .{ .n = "攻击", .v = st.ad, .pct = false },
-            .{ .n = "法强", .v = st.ap, .pct = false },
-            .{ .n = "护甲", .v = st.armor, .pct = false },
-            .{ .n = "魔抗", .v = st.mr, .pct = false },
-            .{ .n = "攻速", .v = 1 / st.attackPeriod(), .pct = false },
-            .{ .n = "暴击", .v = st.crit * 100, .pct = true },
-            .{ .n = "移速", .v = st.ms, .pct = false },
-            .{ .n = "急速", .v = st.haste, .pct = false },
+        // Each stat is an icon tile; the name shows while hovered.
+        const rows = [_]struct { ic: u8, hue: [3]f32, n: []const u8, v: f32, pct: bool }{
+            .{ .ic = icons.stat_attack, .hue = style.ui.physical, .n = "攻击", .v = st.ad, .pct = false },
+            .{ .ic = icons.stat_power, .hue = style.ui.magic, .n = "法强", .v = st.ap, .pct = false },
+            .{ .ic = icons.stat_armor, .hue = style.ui.hp, .n = "护甲", .v = st.armor, .pct = false },
+            .{ .ic = icons.stat_resist, .hue = style.ui.mp, .n = "魔抗", .v = st.mr, .pct = false },
+            .{ .ic = icons.stat_aspeed, .hue = style.ui.xp, .n = "攻速", .v = 1 / st.attackPeriod(), .pct = false },
+            .{ .ic = icons.stat_crit, .hue = style.ui.bad, .n = "暴击", .v = st.crit * 100, .pct = true },
+            .{ .ic = icons.stat_speed, .hue = style.ui.good, .n = "移速", .v = st.ms, .pct = false },
+            .{ .ic = icons.stat_haste, .hue = style.ui.sprout, .n = "急速", .v = st.haste, .pct = false },
         };
         for (rows, 0..) |row, i| {
             const cx = x + 98 + @as(f32, @floatFromInt(i % 2)) * 58;
             const cy = y + 19 + @as(f32, @floatFromInt(i / 2)) * 23;
-            u.label(cx, cy, 12, .left, dim, row.n);
-            if (row.pct) u.print(cx + 28, cy, 12, .left, white, "{d:.0}%", .{row.v}) else if (row.v < 10) u.print(cx + 28, cy, 12, .left, white, "{d:.1}", .{row.v}) else u.print(cx + 28, cy, 12, .left, white, "{d:.0}", .{row.v});
+            const ir: Rect = .{ .x = cx, .y = cy - 2, .w = 18, .h = 18 };
+            u.icon(ir, 3, row.ic, row.hue, 1, rim_lo);
+            if (row.pct) u.print(cx + 25, cy, 12, .left, white, "{d:.0}%", .{row.v}) else if (row.v < 10) u.print(cx + 25, cy, 12, .left, white, "{d:.1}", .{row.v}) else u.print(cx + 25, cy, 12, .left, white, "{d:.0}", .{row.v});
+            if (u.hover(ir)) {
+                const tr: Rect = .{ .x = cx - 4, .y = cy - 30, .w = u.textWidth(13, row.n) + 20, .h = 22 };
+                u.slab(tr, 0);
+                u.label(tr.x + 10, tr.y + 4, 13, .left, white, row.n);
+            }
         }
 
         // Abilities.
