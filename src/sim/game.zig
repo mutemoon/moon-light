@@ -47,6 +47,8 @@ pub const Options = struct {
     autoplay: bool = false,
     /// no waves, no bots; used by training and look.zig
     sandbox: bool = false,
+    /// fog of war: units show only inside a side's sight (off in sandbox matches and in tests that are not about sight)
+    fog: bool = true,
     /// Networked and recorded matches: overrides player/side/autoplay for control and hero picks.
     roster: ?types.Roster = null,
 };
@@ -75,6 +77,9 @@ pub const Game = struct {
     /// training / review ground: no waves or bots, shop open everywhere
     sandbox: bool = false,
     camps: [jungle.count]jungle.Camp = @splat(.{}),
+    /// Fog of war: per side, one byte per metre cell (255 = in sight now). Rebuilt every tick by `sightSystem`.
+    sight: [2]Sight = std.mem.zeroes([2]Sight),
+    fog: bool = true,
     /// Set on a mirrored match: orders go to the server instead of into this state.
     remote: ?struct { ctx: *anyopaque, send: *const fn (ctx: *anyopaque, c: Command) void } = null,
 
@@ -142,6 +147,7 @@ pub const Game = struct {
             }
         }
         g.sandbox = opt.sandbox;
+        g.fog = opt.fog and !opt.sandbox;
         if (opt.sandbox) g.next_wave = 1e9;
         jungle.init(g, opt.sandbox);
         return g;
@@ -267,11 +273,55 @@ pub const Game = struct {
         return g.absent[g.w.get(e, .unit).?.team][h.slot];
     }
 
-    /// Whether `team` can see a unit: high ground shelters its owners; brush hides it unless an enemy shares the patch or it just acted.
+    /// Sight grid size: the map in metres, one cell each.
+    pub const sight_n = @as(usize, @intFromFloat(map.width / map.unit_per_m));
+    pub const Sight = [sight_n * sight_n]u8;
+
+    /// Sight radius in units. Heroes see furthest, buildings next, then minions; monsters see nothing.
+    pub fn sightRange(k: data.UnitKind) f32 {
+        return switch (k) {
+            .hero => 1400,
+            .tower, .core, .barracks => 900,
+            .melee, .ranged, .siege => 800,
+            else => 0,
+        };
+    }
+    fn sightCell(v: f32) usize {
+        return @intFromFloat(std.math.clamp(@floor(v / map.unit_per_m), 0, @as(f32, sight_n - 1)));
+    }
+    /// Rebuilds both sides' sight from their living heroes, minions and buildings.
+    fn sightSystem(g: *Game) void {
+        for (&g.sight) |*s| @memset(s, 0);
+        var q = g.w.query(&.{ .unit, .pos });
+        while (q.next()) |r| {
+            const u = r.get(.unit);
+            const range = sightRange(u.kind);
+            if (!u.alive or u.team >= 2 or range == 0) continue;
+            const p = r.get(.pos).p;
+            var y = sightCell(p.y - range);
+            while (y <= sightCell(p.y + range)) : (y += 1) {
+                var x = sightCell(p.x - range);
+                while (x <= sightCell(p.x + range)) : (x += 1) {
+                    const c = Vec2.init((@as(f32, @floatFromInt(x)) + 0.5) * map.unit_per_m, (@as(f32, @floatFromInt(y)) + 0.5) * map.unit_per_m);
+                    if (c.dist(p) <= range) g.sight[u.team][y * sight_n + x] = 255;
+                }
+            }
+        }
+    }
+    /// Whether `team` has sight of a point. Monsters, and matches without fog, see everything.
+    pub fn inSight(g: *const Game, team: u8, p: Vec2) bool {
+        if (team >= 2 or !g.fog) return true;
+        return g.sight[team][sightCell(p.y) * sight_n + sightCell(p.x)] != 0;
+    }
+
+    /// Whether `team` can see a unit. Outside its sight nothing shows, not even after an attack.
+    /// Inside it, high ground shelters its owners; brush hides a unit unless an enemy shares the patch or it just acted.
     pub fn seen(g: *Game, e: Entity, team: u8) bool {
         const u = g.w.get(e, .unit) orelse return false;
         if (!u.alive and u.kind == .hero and g.hollow(e)) return false;
-        if (u.team == team or u.team == jungle.neutral or u.reveal > 0) return true; // monsters never hide
+        if (u.team == team) return true;
+        if (!g.inSight(team, g.w.get(e, .pos).?.p)) return false;
+        if (u.team == jungle.neutral or u.reveal > 0) return true; // monsters never hide in brush
         if (u.sheltered) return false;
         if (u.brush == 0) return true;
         var q = g.w.query(&.{.unit});
@@ -415,6 +465,7 @@ pub const Game = struct {
         combat.controlSystem(g);
         movement.system(g);
         g.coverSystem();
+        g.sightSystem();
         combat.projectileSystem(g);
         abilities.zoneSystem(g);
         combat.buffSystem(g);

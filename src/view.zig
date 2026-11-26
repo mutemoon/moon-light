@@ -15,6 +15,11 @@ const Vec2 = math.Vec2;
 const Vec3 = math.Vec3;
 const Mat4 = math.Mat4;
 const Game = game.Game;
+const scene = @import("gfx/scene.zig");
+
+comptime {
+    std.debug.assert(Game.sight_n == scene.fog_side);
+}
 
 pub const ally = style.team[0];
 pub const enemy = style.team[1];
@@ -276,7 +281,27 @@ fn near(cam: *const Camera, p: Vec2, r: f32) bool {
     return @abs(d.x) < k * 1.15 + r and d.y < k * 1.15 + r and d.y > -k * 0.75 - r;
 }
 
+/// Fog of war for the viewer's side: every cell the side has ever had in sight this match.
+var explored: [Game.sight_n * Game.sight_n]bool = @splat(false);
+var fog_clock: f32 = -1;
+var fog_cells: rnd.Fog = @splat(0);
+
+/// Fills `fog_cells`: 255 in sight now, 110 seen before, 0 never. A clock that runs backwards means a new match.
+fn fogOfWar(g: *Game) void {
+    if (g.time < fog_clock) @memset(&explored, false);
+    fog_clock = g.time;
+    for (0..fog_cells.len) |i| {
+        const s = g.sight[side][i];
+        if (s != 0) explored[i] = true;
+        fog_cells[i] = if (s != 0) 255 else if (explored[i]) 110 else 0;
+    }
+}
+
 pub fn build(g: *Game, b: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f32, time: f32, dt: f32) void {
+    if (g.fog) {
+        fogOfWar(g);
+        b.s.fog = &fog_cells;
+    }
     var buf: [game.team_size]Ally = undefined;
     scenery(b, cam, time, allies(g, alpha, dt, &buf));
     for (0..2) |t| b.ring(map.forTeam(map.fountain, @intCast(t)).mul(to_m), map.fountain_radius * to_m, 0.2, teamColor(@intCast(t)), 0.6);

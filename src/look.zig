@@ -143,6 +143,7 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, topic: []const u8, validate: bool
     if (eq(u8, t, "glow")) return glowSheet(a, topic);
     if (eq(u8, t, "camps")) return @import("look_camps.zig").campSheet(a, topic);
     if (eq(u8, t, "brush")) return @import("look_brush.zig").brushSheet(a, topic);
+    if (eq(u8, t, "fog")) return @import("look_fog.zig").fogSheet(a, topic);
     if (eq(u8, t, "lan")) return online_sheets.lanSheet(a, topic);
     if (eq(u8, t, "ui")) return uiSheet(a, topic);
     if (eq(u8, t, "metrics")) {

@@ -160,6 +160,15 @@ test "fog: a hero in brush is absent from the enemy's bytes and back when it act
     };
     const hero = h.g.seatHero(9);
     h.g.teleport(hero, bush);
+    // Team 0 sees the bush from a spot outside its patch: one of ours a dozen metres off.
+    const id = T.brushAt(bush.mul(0.01));
+    for ([_][2]f32{ .{ 1200, 0 }, .{ -1200, 0 }, .{ 0, 1200 }, .{ 0, -1200 } }) |o| {
+        const q = bush.add(.{ .x = o[0], .y = o[1] });
+        if (T.brushAt(q.mul(0.01)) != id and h.g.nav.walkable(q)) {
+            h.g.teleport(h.g.seatHero(0), q);
+            break;
+        }
+    }
     try h.step(0, out);
     const slot = h.track.id(hero).slot;
     const f = &h.frames[h.tick % rep.ring];

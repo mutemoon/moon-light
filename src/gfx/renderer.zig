@@ -29,6 +29,7 @@ const Mat4 = math.Mat4;
 
 const frames = 2;
 const max_decals = 2048;
+const all_sight: scene.Fog = @splat(255);
 /// Mirrored in ground.vert and decal.vert.
 pub const tile_row = 14;
 pub const water_tile = tile_row * tile_row;
@@ -46,6 +47,7 @@ pub const depth_format = c.VK_FORMAT_D32_SFLOAT;
 pub const atlas_size = 2048;
 
 pub const Decal = scene.Decal;
+pub const Fog = scene.Fog;
 pub const Particle = scene.Particle;
 pub const Ribbon = scene.Ribbon;
 pub const UiQuad = scene.UiQuad;
@@ -78,6 +80,8 @@ const Frame = struct {
     ribbons: Buffer,
     skinned: Buffer,
     bones: Buffer,
+    fog: Image, // fog of war grid, per frame so a frame still in flight never reads a rewrite
+    fog_staging: Buffer,
     set: c.VkDescriptorSet,
 };
 
@@ -299,14 +303,14 @@ pub const Renderer = struct {
         si.compareOp = c.VK_COMPARE_OP_LESS_OR_EQUAL;
         try check(c.vkCreateSampler(r.dev, &si, null, &r.shadow_sampler));
 
-        var binds: [5]c.VkDescriptorSetLayoutBinding = undefined;
+        var binds: [6]c.VkDescriptorSetLayoutBinding = undefined;
         for (&binds, 0..) |*b, i| b.* = .{
             .binding = @intCast(i),
             .descriptorType = if (i == 0) c.VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER else if (i == 4) c.VK_DESCRIPTOR_TYPE_STORAGE_BUFFER else c.VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
             .descriptorCount = 1,
             .stageFlags = c.VK_SHADER_STAGE_VERTEX_BIT | c.VK_SHADER_STAGE_FRAGMENT_BIT,
         };
-        const li: c.VkDescriptorSetLayoutCreateInfo = .{ .sType = c.VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, .bindingCount = 5, .pBindings = &binds };
+        const li: c.VkDescriptorSetLayoutCreateInfo = .{ .sType = c.VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, .bindingCount = binds.len, .pBindings = &binds };
         try check(c.vkCreateDescriptorSetLayout(r.dev, &li, null, &r.set_layout));
         var pb: [2]c.VkDescriptorSetLayoutBinding = undefined;
         for (&pb, 0..) |*b, i| b.* = .{ .binding = @intCast(i), .descriptorType = c.VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1, .stageFlags = c.VK_SHADER_STAGE_FRAGMENT_BIT };
@@ -326,7 +330,7 @@ pub const Renderer = struct {
 
         const sizes = [_]c.VkDescriptorPoolSize{
             .{ .type = c.VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, .descriptorCount = frames },
-            .{ .type = c.VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = frames * 3 },
+            .{ .type = c.VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = frames * 4 },
             .{ .type = c.VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, .descriptorCount = frames },
         };
         const dpi: c.VkDescriptorPoolCreateInfo = .{ .sType = c.VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, .maxSets = frames, .poolSizeCount = sizes.len, .pPoolSizes = &sizes };
@@ -346,6 +350,8 @@ pub const Renderer = struct {
             f.ribbons = try r.createBuffer(@sizeOf(Ribbon) * max_ribbons, c.VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
             f.skinned = try r.createBuffer(@sizeOf(Skinned) * max_skinned, c.VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
             f.bones = try r.createBuffer(@sizeOf(Mat4) * max_bones, c.VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+            f.fog = try r.createImage(scene.fog_side, scene.fog_side, c.VK_FORMAT_R8_UNORM, c.VK_IMAGE_USAGE_SAMPLED_BIT | c.VK_IMAGE_USAGE_TRANSFER_DST_BIT, 1, c.VK_IMAGE_ASPECT_COLOR_BIT);
+            f.fog_staging = try r.createBuffer(scene.fog_side * scene.fog_side, c.VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
             f.ui = try r.createBuffer(@sizeOf(UiQuad) * max_ui, c.VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
             const dai: c.VkDescriptorSetAllocateInfo = .{ .sType = c.VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO, .descriptorPool = r.desc_pool, .descriptorSetCount = 1, .pSetLayouts = &r.set_layout };
             try check(c.vkAllocateDescriptorSets(r.dev, &dai, &f.set));
@@ -356,8 +362,9 @@ pub const Renderer = struct {
                 .{ .sampler = r.sampler, .imageView = r.ground.view, .imageLayout = ro },
                 .{ .sampler = r.shadow_sampler, .imageView = r.shadow.view, .imageLayout = ro },
                 .{ .sampler = r.sampler, .imageView = r.font.view, .imageLayout = ro },
+                .{ .sampler = r.sampler, .imageView = f.fog.view, .imageLayout = ro },
             };
-            var ws: [5]c.VkWriteDescriptorSet = undefined;
+            var ws: [6]c.VkWriteDescriptorSet = undefined;
             for (&ws, 0..) |*w, i| w.* = .{
                 .sType = c.VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
                 .dstSet = f.set,
@@ -365,9 +372,9 @@ pub const Renderer = struct {
                 .descriptorCount = 1,
                 .descriptorType = binds[i].descriptorType,
                 .pBufferInfo = if (i == 0) &bi else if (i == 4) &bb else null,
-                .pImageInfo = if (i > 0 and i < 4) &ii[i - 1] else null,
+                .pImageInfo = if (i > 0 and i < 4) &ii[i - 1] else if (i == 5) &ii[3] else null,
             };
-            c.vkUpdateDescriptorSets(r.dev, 5, &ws, 0, null);
+            c.vkUpdateDescriptorSets(r.dev, 6, &ws, 0, null);
         }
 
         // One-shot upload of the ground mask; clear the font atlas.
@@ -382,6 +389,10 @@ pub const Renderer = struct {
         toDst(cmd, r.font.img, c.VK_IMAGE_LAYOUT_UNDEFINED);
         copyToImage(cmd, r.font_staging.buf, r.font.img, atlas_size, 0, atlas_size);
         toRead(cmd, r.font.img);
+        for (&r.frame) |*f| { // start with no fog: every cell in sight
+            @memset(f.fog_staging.ptr[0 .. scene.fog_side * scene.fog_side], 255);
+            toDst(cmd, f.fog.img, c.VK_IMAGE_LAYOUT_UNDEFINED); copyToImage(cmd, f.fog_staging.buf, f.fog.img, scene.fog_side, 0, scene.fog_side); toRead(cmd, f.fog.img);
+        }
         try check(c.vkEndCommandBuffer(cmd));
         const ci: c.VkCommandBufferSubmitInfo = .{ .sType = c.VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO, .commandBuffer = cmd };
         const sub: c.VkSubmitInfo2 = .{ .sType = c.VK_STRUCTURE_TYPE_SUBMIT_INFO_2, .commandBufferInfoCount = 1, .pCommandBufferInfos = &ci };
@@ -478,6 +489,9 @@ pub const Renderer = struct {
         const nu = @min(s.ui.items.len, max_ui);
         const ub = std.mem.sliceAsBytes(s.ui.items[0..nu]);
         @memcpy(f.ui.ptr[0..ub.len], ub);
+        // No fog unless the scene brings a grid: an all-sight grid leaves the picture as it is.
+        const fog: *const scene.Fog = s.fog orelse &all_sight;
+        @memcpy(f.fog_staging.ptr[0..fog.len], fog);
 
         const cmd = f.cmd;
         try begin(cmd);
@@ -492,6 +506,7 @@ pub const Renderer = struct {
             atlas.dirty_lo.* = atlas_size;
             atlas.dirty_hi.* = 0;
         }
+        toDst(cmd, f.fog.img, c.VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL); copyToImage(cmd, f.fog_staging.buf, f.fog.img, scene.fog_side, 0, scene.fog_side); toRead(cmd, f.fog.img);
         c.vkCmdBindDescriptorSets(cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, r.layout, 0, 1, &f.set, 0, null);
 
         // Shadow pass.
@@ -657,7 +672,7 @@ pub const Renderer = struct {
             c.vkDestroyCommandPool(r.dev, f.pool, null);
             c.vkDestroyFence(r.dev, f.fence, null);
             c.vkDestroySemaphore(r.dev, f.acquired, null);
-            for ([_]Buffer{ f.uniform, f.decals, f.ui, f.particles, f.ribbons, f.skinned, f.bones }) |b| r.destroyBuffer(b);
+            for ([_]Buffer{ f.uniform, f.decals, f.ui, f.particles, f.ribbons, f.skinned, f.bones, f.fog_staging }) |b| r.destroyBuffer(b); r.destroyImage(f.fog);
         }
         for ([_]c.VkPipeline{ r.p_ground, r.p_decal, r.p_ui, r.p_particle, r.p_ribbon, r.p_down, r.p_up, r.p_composite, r.p_skin, r.p_skin_shadow }) |p| c.vkDestroyPipeline(r.dev, p, null);
         c.vkDestroyPipelineLayout(r.dev, r.layout, null);
