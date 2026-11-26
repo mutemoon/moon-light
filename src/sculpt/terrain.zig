@@ -1,4 +1,4 @@
-//! Wall meshes grown from moon.map: the fields of sim/terrain.zig lifted into cliffs and kiln masonry, in 12x12 chunks.
+//! Wall meshes grown from moon.map: the fields of sim/terrain.zig lifted into mossy hill walls, in 12x12 chunks.
 //! `zig build` reruns this only when the map or this file changes. Nothing here knows where a wall is.
 const std = @import("std");
 const T = @import("../sim/terrain.zig");
@@ -56,7 +56,7 @@ fn column(x: f32, z: f32) Column {
     if (c.d > 1.6) return c;
     c.n1 = T.noise(x * 0.35 + 3, z * 0.35);
     c.n2 = T.noise(x * 1.1, z * 1.1 + 17);
-    if (c.b < 0.99) {
+    {
         const wx = x + c.n2 * 0.25;
         const wz = z + T.noise(x * 0.9 + 50, z * 0.9) * 0.3;
         c.big = block(wx, wz, 0.46, 1);
@@ -67,7 +67,6 @@ fn column(x: f32, z: f32) Column {
 fn dist(c: Column, y: f32) f32 {
     if (c.d > 1.6) return c.d - 0.9;
     const h = y - c.g;
-    const n3 = T.noise(c.x * 2.6 + 9, c.y * 2.6 + y * 1.3);
     // Wild walls read in three plain shapes: a soft mound, a step of turf, and boulders gathered in a few places on top.
     const n2 = c.n2;
     const swell = c.n1 * 0.45;
@@ -80,26 +79,11 @@ fn dist(c: Column, y: f32) f32 {
     const pick = c.big.a;
     const top = c.rise * gather * (0.34 + 0.78 * pick * pick) + c.big.tilt * 0.75;
     const gap = (0.20 - c.big.e * 0.5);
-    const stone = s.smax(s.smax(c.d + 0.16 + (c.big.b - 0.5) * 0.55 + @max(h, 0) * 0.11, gap, 0.16), (h - top) * 0.85, 0.22);
+    const stone = s.smax(s.smax(c.d + 0.16 + (c.big.b - 0.5) * 0.55 + @max(h, 0) * 0.11, gap, 0.16), (h - top) * 0.85, 0.05 + 0.30 * c.big.b * c.big.b);
     const small_top = c.rise * gather * (0.12 + 0.26 * c.small.b) + c.small.tilt * 0.5;
     const small = s.smax(s.smax(c.d - 0.02 + c.small.a * 0.5 + @max(h, 0) * 0.2, 0.14 - c.small.e * 0.5, 0.12), (h - small_top) * 0.85, 0.16);
     const wild = @min(s.smin(mound, step, 0.30), @min(stone, small));
-    if (c.b < 0.01) return wild;
-    // Masonry. Two families by region: terraces that step back, and dragon kilns with a barrel roof. Some corners have fallen in.
-    const kind = T.noise(c.x * 0.05 + 12, c.y * 0.05 + 4);
-    const fallen = s.smooth(0.20, 0.32, T.noise(c.x * 0.16 + 60, c.y * 0.16)) * s.smooth(1.8, 0.2, -c.d);
-    const rise = @round(c.rise / 0.8) * 0.8 * (1 - fallen * 0.62);
-    const n4 = T.noise(@floor(c.x / 1.1) * 3.1, @floor(c.y / 1.1) * 5.7);
-    const notch = if (n4 > 0.33) @as(f32, 0.42) else 0;
-    const cap = s.smooth(rise * 0.55 - 0.30, rise * 0.55 - 0.26, h) * s.smooth(rise * 0.55 + 0.02, rise * 0.55 - 0.02, h) * 0.16;
-    const foot = s.smooth(0.46, 0.34, h) * 0.20;
-    const rough = n3 * (0.02 + 0.4 * fallen) + fallen * h * 0.35;
-    const face = c.d + h * 0.03 - cap - foot + 0.04 + rough;
-    const low = s.smax(face, h - rise * 0.55 + notch * s.smooth(1.2, 0.3, -c.d) + n4 * 0.10, 0.14);
-    const tier = s.smax(c.d + 0.95 + rough, h - rise, 0.14);
-    const vault = s.smax(face, (h - rise * (0.50 + 0.62 * @sqrt(std.math.clamp(-c.d / 2.6, 0, 1))) - 0.05 * s.smooth(0.10, 0.16, @abs(@mod(c.x * 0.7071 + c.y * 0.7071, 2.3) - 1.15))) * 0.8, 0.14);
-    const cut = if (kind > 0.0) vault else @min(low, tier);
-    return wild + (cut - wild) * c.b;
+    return wild; // both zones wear the same hill walls (art.md 地图)
 }
 fn f(p: V) f32 {
     return dist(column(p.x, p.z), p.y);
@@ -199,16 +183,14 @@ fn vertex(p: V) sk.Vertex {
     const t1 = (if (@abs(g.y) < 0.9) v(0, 1, 0) else v(1, 0, 0)).cross(g).norm();
     const t2 = g.cross(t1);
     var curv: f32 = 0;
-    for ([_]V{ t1, t2, t1.mul(-1), t2.mul(-1) }) |t| curv += f(p.add(t.mul(0.45)));
-    const c = column(p.x, p.z);
-    const mt = style.materials.get(if (c.b > 0.5) .kiln else .cliff);
+    for ([_]V{ t1, t2, t1.mul(-1), t2.mul(-1) }) |t| curv += f(p.add(t.mul(0.25)));
+    const mt = style.materials.get(.cliff);
     return .{
         .p = .{ p.x, p.y, p.z },
         .n = .{ g.x, g.y, g.z },
         .color = .{ u8f(mt.col[0]), u8f(mt.col[1]), u8f(mt.col[2]), 0 },
-        // metal carries "built", unused otherwise by this family
-        .mat = .{ u8f(c.b), u8f(mt.rough), u8f(std.math.clamp(1 - occ * 0.40, 0.15, 1)), u8f(std.math.clamp(0.5 + curv / 0.45 * 0.5, 0, 1)) },
-        .bones = .{ 0, 0, @intFromEnum(if (c.b > 0.5) style.Mat.kiln else style.Mat.cliff), @intFromEnum(style.Family.rock) },
+        .mat = .{ 0, u8f(mt.rough), u8f(std.math.clamp(1 - occ * 0.40, 0.15, 1)), u8f(std.math.clamp(0.5 + curv / 0.25 * 0.55, 0, 1)) },
+        .bones = .{ 0, 0, @intFromEnum(style.Mat.cliff), @intFromEnum(style.Family.rock) },
         .weights = .{ 255, 0, 0, 0 },
     };
 }

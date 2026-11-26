@@ -48,6 +48,8 @@ pub const sward = hex(0x33503F);
 pub const blade = hex(0x4F6750);
 pub const petal = hex(0xA9B7B4); // the only pale thing on the forest floor
 pub const fungus = hex(0x7A5A40);
+pub const maple = hex(0x5E3027); // red-zone accent leaves, a few trees only
+pub const lumen = hex(0x6FCFB4); // moon-cap glow: the only cold light on the floor
 
 // Ground. Kept dark and unsaturated so characters read: forest floor by moonlight, greener than blue.
 pub const moss_lo = hex(0x1C2A26);
@@ -114,6 +116,7 @@ pub const Mat = enum(u8) {
     blade,
     petal,
     fungus,
+    lumen,
     // one silk + one glaze + one moonstone per hero
     silk_amber,
     glaze_amber,
@@ -152,6 +155,7 @@ pub const materials = blk: {
     t.set(.sward, .{ .col = sward, .fam = .leaf, .rough = 0.92 });
     t.set(.blade, .{ .col = blade, .fam = .leaf, .rough = 0.9 });
     t.set(.petal, .{ .col = petal, .fam = .leaf, .rough = 0.8, .glow = 0.06, .tier = .spark });
+    t.set(.lumen, .{ .col = lumen, .fam = .glow, .rough = 0.5, .glow = 0.6, .tier = .spark });
     t.set(.fungus, .{ .col = fungus, .fam = .clay, .rough = 0.8, .tier = .second });
     const per_hero = [_][3]Mat{.{ .silk_amber, .glaze_amber, .ms_amber }};
     for (per_hero, hue) |m, h| {

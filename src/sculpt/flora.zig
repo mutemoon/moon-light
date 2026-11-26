@@ -64,11 +64,23 @@ const oak_leaves = [_]Spray{
     .{ .at = v(0.70, 1.66, 0.86), .r = 0.44, .h = 0.48, .n = 8, .rows = 2, .turn = 1.0, .cone = 0.15, .wide = 1.15 },
 };
 fn oak(p: V) S {
+    return heart(p, oakWood(p), &oak_leaves);
+}
+fn oakWood(p: V) S {
     var t = cap(p, v(0, -0.1, 0), v(-0.20, 0.75, 0.10), 0.34, 0.22);
     t = smin(t, cap(p, v(-0.20, 0.75, 0.10), v(0.30, 1.7, 0), 0.22, 0.13), 0.12);
     t = smin(t, cap(p, v(-0.20, 0.8, 0.10), v(-0.90, 1.40, 0.30), 0.13, 0.07), 0.10);
     for ([_][3]f32{ .{ 0.3, 0.66, 0.13 }, .{ 2.1, 0.50, 0.10 }, .{ 4.4, 0.78, 0.14 } }) |k| t = smin(t, cap(p, v(0, 0.18, 0), v(@cos(k[0]) * k[1], -0.06, @sin(k[0]) * k[1]), k[2], 0.05), 0.12);
-    return heart(p, m(t, c(.bough)), &oak_leaves);
+    return m(t, c(.bough));
+}
+/// Red-zone maple: the oak's frame wearing the one red the forest allows.
+const maple_leaves = blk: {
+    var l = oak_leaves;
+    for (&l) |*x| x.red = true;
+    break :blk l;
+};
+fn maple(p: V) S {
+    return heart(p, oakWood(p), &maple_leaves);
 }
 /// Young tree: narrow, three steep skirts and a leader that outgrew them.
 const sapling_leaves = [_]Spray{
@@ -207,6 +219,18 @@ fn rush(p: V) S {
     }
     return r;
 }
+/// Moon caps: one fat cap and a crowd of small ones leaning away from it; the caps glow.
+fn caps(p: V) S {
+    var r = m(9, c(.silk_pale));
+    for ([_][5]f32{ .{ 0, 0, 0.30, 0.20, 0.10 }, .{ 0.26, 0.14, 0.18, 0.13, -0.3 }, .{ -0.20, 0.18, 0.15, 0.10, 0.25 }, .{ 0.10, -0.24, 0.12, 0.08, 0.4 }, .{ -0.30, -0.12, 0.09, 0.06, -0.2 }, .{ 0.38, -0.10, 0.07, 0.05, 0.3 } }) |k| {
+        const o = v(k[0], 0, k[1]);
+        const top = o.add(v(k[4] * k[2], k[2], 0));
+        r = u(r, m(cap(p, o.sub(v(0, 0.05, 0)), top, k[3] * 0.32, k[3] * 0.26), c(.silk_pale)));
+        const q = p.sub(top);
+        r = u(r, m(smax(ell(q, v(0, 0, 0), v(k[3], k[3] * 0.62, k[3])), -q.y - k[3] * 0.12, 0.02), c(.lumen)));
+    }
+    return r;
+}
 /// River stones: one big, worn, the rest huddle.
 fn pebbles(p: V) S {
     var d: f32 = 9;
@@ -239,6 +263,7 @@ fn one(comptime name: []const u8, comptime f: fn (V) S, lo: V, hi: V, cell: f32)
 pub const pine_a = leafy("pine", pineA, v(-1.2, -0.15, -0.9), v(1.5, 3.0, 1.0), 0.085, &pine_leaves);
 pub const pine_b = leafy("cedar", pineB, v(-0.8, -0.15, -0.8), v(0.8, 3.0, 0.8), 0.085, &cedar_leaves);
 pub const bush_ = leafy("bush", bush, v(-0.6, -0.1, -0.6), v(0.9, 0.8, 0.7), 0.070, &bush_leaves);
+pub const maple_ = leafy("maple", maple, v(-1.5, -0.15, -0.9), v(1.2, 2.8, 1.3), 0.085, &maple_leaves);
 const oak_ = leafy("oak", oak, v(-1.5, -0.15, -0.9), v(1.2, 2.8, 1.3), 0.085, &oak_leaves);
 const sapling_ = leafy("sapling", sapling, v(-0.5, -0.15, -0.5), v(0.6, 2.5, 0.5), 0.070, &sapling_leaves);
 const snag_ = one("snag", snag, v(-0.8, -0.15, -0.7), v(1.1, 2.9, 0.7), 0.048);
@@ -250,8 +275,9 @@ const bloom_ = one("bloom", bloom, v(-0.45, -0.05, -0.38), v(0.45, 0.55, 0.38), 
 const vine_ = one("vine", vine, v(-0.5, -1.9, -0.9), v(0.6, 0.3, 0.9), 0.055);
 const lily_ = one("lily", lily, v(-0.6, -0.06, -0.7), v(1.1, 0.3, 0.9), 0.040);
 const rush_ = one("rush", rush, v(-0.4, -0.1, -0.4), v(0.5, 1.0, 0.4), 0.026);
+const caps_ = one("caps", caps, v(-0.5, -0.06, -0.5), v(0.6, 0.55, 0.5), 0.022);
 const pebbles_ = one("pebbles", pebbles, v(-0.6, -0.06, -0.6), v(0.8, 0.3, 0.5), 0.036);
 const roots_ = one("roots", roots, v(-0.5, -0.12, -0.9), v(1.2, 1.1, 0.9), 0.040);
 
 /// In assets.zig order, after props.
-pub const all = [_][]const Part{ &oak_, &sapling_, &snag_, &log_, &stump_, &grass_, &fern_, &bloom_, &vine_, &lily_, &rush_, &pebbles_, &roots_ };
+pub const all = [_][]const Part{ &oak_, &sapling_, &snag_, &log_, &stump_, &grass_, &fern_, &bloom_, &vine_, &lily_, &rush_, &pebbles_, &roots_, &maple_, &caps_ };

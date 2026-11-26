@@ -207,7 +207,7 @@ fn scenery(b: Builder, cam: *const Camera, time: f32) void {
     for (scatter.glows.items, 0..) |g, i| { // pollen over the moon-bells, embers at the kiln mouths
         if (!near(cam, g.p, 3)) continue;
         const y = gy(g.p);
-        const col = if (g.hot) style.ember else style.petal;
+        const col = if (g.hot) style.ember else style.lumen;
         if (g.hot) b.light(.init(g.p.x, y + 0.5, -g.p.y), style.k(style.ember, 1.0 + 0.15 * @sin(time * 5.1 + g.p.x)), 4.2);
         for (0..3) |j| {
             const h = hash(i * 7 + j);

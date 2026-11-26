@@ -23,22 +23,22 @@ fn dress(p: V, d: f32) S {
 }
 /// Three stones shoulder to shoulder: one tall, one half, one a wedge at the foot.
 fn crag(p: V) S {
-    var d = block(p, v(0, 0.95, 0), v(0.62, 1.20, 0.54), 0.5, -0.10, 0.23);
-    d = @min(d, block(p, v(0.86, 0.48, 0.26), v(0.46, 0.66, 0.44), 1.5, 0.16, 0.19));
-    d = @min(d, block(p, v(-0.62, 0.22, 0.58), v(0.40, 0.36, 0.34), 2.5, 0.05, 0.15));
-    d = @min(d, block(p, v(0.34, 0.12, 0.86), v(0.22, 0.20, 0.20), 0.2, 0.2, 0.08));
+    var d = block(p, v(0, 0.95, 0), v(0.62, 1.20, 0.54), 0.5, -0.10, 0.07);
+    d = @min(d, block(p, v(0.86, 0.48, 0.26), v(0.46, 0.66, 0.44), 1.5, 0.16, 0.24));
+    d = @min(d, block(p, v(-0.62, 0.22, 0.58), v(0.40, 0.36, 0.34), 2.5, 0.05, 0.06));
+    d = @min(d, block(p, v(0.34, 0.12, 0.86), v(0.22, 0.20, 0.20), 0.2, 0.2, 0.16));
     return dress(p, d);
 }
 /// A rounded boulder with a turf cap and one that split off it.
 fn boulder(p: V) S {
-    var d = block(p, v(0, 0.34, 0), v(0.84, 0.62, 0.68), 0.9, 0.08, 0.28);
-    d = @min(d, block(p, v(0.92, 0.14, 0.40), v(0.32, 0.28, 0.28), 0.2, -0.2, 0.12));
+    var d = block(p, v(0, 0.34, 0), v(0.84, 0.62, 0.68), 0.9, 0.08, 0.30);
+    d = @min(d, block(p, v(0.92, 0.14, 0.40), v(0.32, 0.28, 0.28), 0.2, -0.2, 0.05));
     return dress(p, d);
 }
 /// Slabs laid like a dropped stack of plates, each slid further out.
 fn ledge(p: V) S {
-    var d = block(p, v(0, 0.16, 0), v(1.15, 0.26, 0.74), 0.2, 0.03, 0.16);
-    d = @min(d, block(p, v(-0.26, 0.56, -0.10), v(0.76, 0.22, 0.54), 0.55, -0.06, 0.13));
+    var d = block(p, v(0, 0.16, 0), v(1.15, 0.26, 0.74), 0.2, 0.03, 0.05);
+    d = @min(d, block(p, v(-0.26, 0.56, -0.10), v(0.76, 0.22, 0.54), 0.55, -0.06, 0.20));
     d = @min(d, block(p, v(-0.44, 0.88, -0.14), v(0.40, 0.17, 0.32), 1.1, 0.05, 0.08));
     return dress(p, d);
 }

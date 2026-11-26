@@ -33,6 +33,8 @@ vec3 lit(Surface s) {
     d = mix(d, smoothstep(0.08, 0.62, d), 0.55);
     if (s.fam == FAM_leaf || s.fam == FAM_rock || s.fam == FAM_stone) d = mix(d, smoothstep(0.16, 0.34, d) * 0.62 + smoothstep(0.60, 0.74, d) * 0.38, 0.75);
     float key = d * mix(1.0, sh, smoothstep(-0.25, 0.05, ndl));
+    // Foliage takes exactly two values: lit or not. Cast shadow only moves the line, it never adds a third tone.
+    if (s.fam == FAM_leaf) key = smoothstep(0.30, 0.36, d) * smoothstep(0.35, 0.65, sh);
 
     vec3 f0 = mix(vec3(0.04), s.base, s.metal);
     vec3 diff = s.base * (1.0 - s.metal);

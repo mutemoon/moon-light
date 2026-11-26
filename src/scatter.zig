@@ -51,7 +51,7 @@ pub fn build(gpa: std.mem.Allocator) !void {
     groups(&b);
     forest(&b);
     undergrowth(&b);
-    for (&b.l) |*l| for (l.items) |it| if (it.asset == .bloom and rnd(@intFromFloat(it.p.x * 8), @intFromFloat(it.p.y * 8), 51) < 0.22) try glows.append(gpa, .{ .p = it.p, .hot = false });
+    for (&b.l) |*l| for (l.items) |it| if (it.asset == .caps or (it.asset == .bloom and rnd(@intFromFloat(it.p.x * 8), @intFromFloat(it.p.y * 8), 51) < 0.22)) try glows.append(gpa, .{ .p = it.p, .hot = false });
     facing(&b);
     reeds(&b);
     setPieces(gpa, &b);
@@ -107,7 +107,7 @@ fn undergrowth(b: *Bins) void {
                 if (w < -0.9) {
                     if (w > -2.4 and patch > 0.14 and drift > 0.0 and r < 0.16) b.put(.lily, p, T.water_level + 0.01, yaw, 0.5 + 0.8 * size * size, 1);
                 } else if (T.laneAt(p) < 0.1 and w > -0.5) {
-                    if (drift > 0.10 and r < 0.34) b.put(.rush, p, @max(y, T.water_level - 0.1), yaw, 0.65 + 0.5 * size, 0.8 + 0.4 * r) else if (drift < -0.04 and r < 0.24) b.put(.pebbles, p, y - 0.02, yaw, 0.35 + 0.9 * size * size * size, 1);
+                    if (drift > 0.10 and r < 0.34) b.put(.rush, p, @max(y, T.water_level - 0.1), yaw, 0.65 + 0.5 * size, 0.8 + 0.4 * r) else if (drift < -0.04 and r < 0.025) b.put(.caps, p, y, yaw, 0.8 + 0.5 * size, 1) else if (drift < -0.04 and r < 0.24) b.put(.pebbles, p, y - 0.02, yaw, 0.35 + 0.9 * size * size * size, 1);
                 }
                 continue;
             }
@@ -201,35 +201,32 @@ fn group(b: *Bins, p: Vec2, o: Vec2, al: Vec2, hand: f32, role: f32, i: i32, j: 
     const r = rnd(i, j, 7);
     const yaw = rnd(i, j, 8) * std.math.tau;
     const face = o.angle();
-    const lead = tree(p, rnd(i, j, 6));
-    const built = T.built(p) > 0.5;
-    if (role < (if (built) @as(f32, 0.24) else 0.42)) { // grove
+    // The red zone: same hills, but now and then a maple leads the grove.
+    const red = T.built(p) > 0.5;
+    const lead = if (red and rnd(i, j, 12) < 0.16) .maple else tree(p, rnd(i, j, 6));
+    if (role < 0.42) { // grove
         const k = 0.98 + 0.30 * r;
         stand(b, lead, at(p, o, al, 0, -0.35), 0.12, yaw, k, 1.0 + 0.15 * rnd(i, j, 9));
-        stand(b, lead, at(p, o, al, hand * (1.35 + 0.3 * r), -0.1), 0.10, yaw + 2, k * 0.64, 1.05);
+        stand(b, if (lead == .maple) tree(p, r) else lead, at(p, o, al, hand * (1.35 + 0.3 * r), -0.1), 0.10, yaw + 2, k * 0.64, 1.05);
         if (r > 0.35) stand(b, .sapling, at(p, o, al, hand * -1.15, 0.0), 0.10, yaw + 4, k * 0.46, 0.95);
         stand(b, .bush, at(p, o, al, hand * 0.60, 0.50), 0.05, yaw + 1, 0.62 + 0.2 * r, 0.95);
         stand(b, .bush, at(p, o, al, hand * 2.2, 0.35), 0.05, yaw + 5, 0.40, 0.9);
-        if (!built) stand(b, .boulder, at(p, o, al, hand * -0.9, 0.95), 0.15, yaw + 3, 0.55, 1);
+        stand(b, .boulder, at(p, o, al, hand * -0.9, 0.95), 0.15, yaw + 3, 0.55, 1);
         foot(b, p, o, al, hand, i, j);
     } else if (role < 0.70) { // outcrop, or on masonry a working corner
         const k = 0.85 + 0.35 * r;
-        if (built) {
-            stand(b, if (r < 0.5) .flue else .saggar, at(p, o, al, 0, -0.5), 0.12, face + 0.3, 0.8 + 0.25 * r, 1);
-            stand(b, .saggar, at(p, o, al, hand * 1.1, 0.1), 0.08, yaw, 0.55, 1);
-            stand(b, .saggar, at(p, o, al, hand * 1.5, 1.15), 0.05, yaw + 2, 0.40, 0.8);
-            stand(b, .rubble, at(p, o, al, hand * -0.8, 1.2), 0.1, yaw, 0.5, 0.8);
-        } else {
+        {
             stand(b, .crag, at(p, o, al, 0, 0.05), 0.25, face + (r - 0.5), k, 0.85 + 0.35 * r);
             stand(b, .ledge, at(p, o, al, hand * 1.6, 0.1), 0.15, face + r * 2, k * 0.72, 1);
             stand(b, .boulder, at(p, o, al, hand * 2.0, 1.0), 0.2, yaw, 0.48, 1);
             stand(b, .boulder, at(p, o, al, hand * -1.15, 0.85), 0.2, yaw + 2, 0.62, 0.9);
             if (r > 0.4) stand(b, lead, at(p, o, al, hand * 1.0, -0.9), 0.1, yaw, 0.75, 1.0);
+            if (red and r < 0.3) stand(b, .saggar, at(p, o, al, hand * -1.9, 0.6), 0.08, yaw, 0.5, 1);
         }
         stand(b, .bush, at(p, o, al, hand * -0.5, 0.45), 0.05, yaw, 0.46, 0.9);
         foot(b, p, o, al, -hand, i, j);
     } else if (role < 0.84) { // a pause: one low thing
-        stand(b, if (r < 0.4) .bush else if (r < 0.75 and !built) .ledge else .stump, at(p, o, al, 0, 0.2), 0.1, yaw, 0.6, 0.9);
+        stand(b, if (r < 0.4) .bush else if (r < 0.75) .ledge else .stump, at(p, o, al, 0, 0.2), 0.1, yaw, 0.6, 0.9);
     }
 }
 /// What gathers at the foot of a group: a fan that thins with distance.
@@ -243,7 +240,8 @@ fn foot(b: *Bins, p: Vec2, o: Vec2, al: Vec2, hand: f32, i: i32, j: i32) void {
         if (T.wall(q) < 0.05 or T.laneAt(q) > 0.4 or T.water(q) < 0.6 or T.brush(q) < 0.2 or T.ash(q) > 0.4) continue;
         const k = 1.15 - 0.7 * u_;
         const a: assets.Asset = if (n_ < 2) .fern else if (n_ < 6) .grass else if (rnd(i, j, 10) < 0.3) .bloom else if (n_ < 8) .pebbles else .grass;
-        b.put(a, q, T.floor(q) - 0.04, rnd(i, j, 99 + n) * std.math.tau, k * (if (a == .pebbles) @as(f32, 0.6) else 0.95), 1);
+        const glow = n_ == 2 and rnd(i, j, 13) < 0.30; // now and then a ring of moon caps in the damp at the foot
+        b.put(if (glow) .caps else a, q, T.floor(q) - 0.04, rnd(i, j, 99 + n) * std.math.tau, if (glow) 0.9 + 0.5 * w else k * (if (a == .pebbles) @as(f32, 0.6) else 0.95), 1);
     }
 }
 /// The wood outside the playfield: rows that climb and close up, canopy against canopy.
