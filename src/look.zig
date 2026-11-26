@@ -488,7 +488,7 @@ fn props(a: *App, topic: []const u8) !void {
     try match(a, .warden, 45, null);
     a.cam.locked = false;
     const V = struct { n: []const u8, x: f32, y: f32, z: f32 };
-    for ([_]V{ .{ .n = "tower", .x = 44, .y = 48, .z = 12 }, .{ .n = "guard", .x = 16, .y = 19, .z = 12 }, .{ .n = "core", .x = 14, .y = 14, .z = 14 }, .{ .n = "grove", .x = 30, .y = 52, .z = 12 }, .{ .n = "trees", .x = 28, .y = 55, .z = 8 }, .{ .n = "gate top", .x = 11, .y = 27, .z = 20 }, .{ .n = "gate mid", .x = 27, .y = 26, .z = 20 }, .{ .n = "barracks", .x = 25, .y = 20, .z = 11 }, .{ .n = "blue camp", .x = 32.6, .y = 55.3, .z = 9 }, .{ .n = "red camp", .x = 55.3, .y = 32.6, .z = 9 }, .{ .n = "fallen trunk", .x = 38.8, .y = 29.9, .z = 8 } }) |v| {
+    for ([_]V{ .{ .n = "tower", .x = 44, .y = 48, .z = 12 }, .{ .n = "guard", .x = 16, .y = 19, .z = 12 }, .{ .n = "core", .x = 14, .y = 14, .z = 14 }, .{ .n = "grove", .x = 30, .y = 52, .z = 12 }, .{ .n = "trees", .x = 28, .y = 55, .z = 8 }, .{ .n = "gate top", .x = 11, .y = 27, .z = 20 }, .{ .n = "gate mid", .x = 27, .y = 26, .z = 20 }, .{ .n = "barracks", .x = 25, .y = 20, .z = 11 }, .{ .n = "blue camp", .x = 32.6, .y = 55.3, .z = 9 }, .{ .n = "red camp", .x = 55.3, .y = 32.6, .z = 9 }, .{ .n = "fallen trunk", .x = 38.8, .y = 29.9, .z = 8 }, .{ .n = "split stone", .x = 30.1, .y = 52.6, .z = 6 } }) |v| {
         a.cam.at = u(v.x, v.y);
         a.cam.zoom = v.z;
         try s.add(v.n);

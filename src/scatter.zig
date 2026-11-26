@@ -244,7 +244,9 @@ fn stand(b: *Bins, a: assets.Asset, p: Vec2, sink: f32, yaw: f32, k0: f32, tall:
     if (T.laneAt(p) > 0.35 or T.pave(p) > 0.1 or T.brush(p) < 0.15) return;
     if (d > 0 and T.water(p) < 0.5) return;
     // Nothing tall may hide a fighter standing behind it, nothing may stand in a path.
-    const k = if (d < 0) @min(k0, 0.50 + -d * 0.50) else @min(k0, 0.55);
+    // A split stone is broad and low: it may grow further before it could hide anyone.
+    const room: f32 = if (a == .cleft) 0.40 else 0;
+    const k = if (d < 0) @min(k0, 0.50 + room + -d * 0.50) else @min(k0, 0.55);
     if (d > 0.75) return;
     b.put(a, p, if (d < 0) walls.topAt(p) - sink * k else T.floor(p) - sink * k, yaw, k, tall);
 }
@@ -266,7 +268,10 @@ fn group(b: *Bins, p: Vec2, o: Vec2, al: Vec2, hand: f32, role: f32, i: i32, j: 
     } else if (role < 0.70) { // outcrop, or on masonry a working corner
         const k = 0.85 + 0.35 * r;
         {
-            stand(b, .crag, at(p, o, al, 0, 0.05), 0.25, face + (r - 0.5), k, 0.85 + 0.35 * r);
+            // One outcrop in five is led by a split stone instead, and of those one in five is a giant.
+            const split = rnd(i, j, 15) < 0.2;
+            const giant: f32 = if (rnd(i, j, 16) < 0.2) 1.45 else 0.85;
+            if (split) stand(b, .cleft, at(p, o, al, 0, 0.15), 0.2, face + r * 3, k * giant, 0.9 + 0.2 * r) else stand(b, .crag, at(p, o, al, 0, 0.05), 0.25, face + (r - 0.5), k, 0.85 + 0.35 * r);
             stand(b, .ledge, at(p, o, al, hand * 1.6, 0.1), 0.15, face + r * 2, k * 0.72, 1);
             stand(b, .boulder, at(p, o, al, hand * 2.0, 1.0), 0.2, yaw, 0.48, 1);
             stand(b, .boulder, at(p, o, al, hand * -1.15, 0.85), 0.2, yaw + 2, 0.62, 0.9);

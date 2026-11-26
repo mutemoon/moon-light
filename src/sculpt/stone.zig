@@ -42,10 +42,25 @@ fn ledge(p: V) S {
     d = @min(d, block(p, v(-0.44, 0.88, -0.14), v(0.40, 0.17, 0.32), 1.1, 0.05, 0.08));
     return dress(p, d);
 }
+/// A round stone split by frost into a big part and a small one leaning away; a chip lies in the gap.
+fn cleft(p: V) S {
+    const n = v(0.93, 0.06, 0.36); // the split face, off-centre so the parts come out about seven to three
+    const cut = 0.30;
+    const big = block(p, v(0, 0.52, 0), v(0.95, 0.70, 0.80), 0.4, 0.05, 0.42);
+    var d = smax(big, (p.x * n.x + p.y * n.y + p.z * n.z) - cut + 0.08, 0.03);
+    // The small part slid out along the face and tipped.
+    const pivot = v(0.35, 0, 0);
+    const q = s.rz(p.sub(v(n.x, 0, n.z).mul(0.24)), pivot, -0.30).add(pivot);
+    const small = smax(block(q, v(0, 0.52, 0), v(0.95, 0.70, 0.80), 0.4, 0.05, 0.42), cut + 0.08 - (q.x * n.x + q.y * n.y + q.z * n.z), 0.03);
+    d = @min(d, smax(small, -p.y + 0.02, 0.02));
+    d = @min(d, block(p, v(0.42, 0.10, -0.62), v(0.16, 0.12, 0.13), 1.2, 0.3, 0.06));
+    return dress(p, d);
+}
 fn one(comptime name: []const u8, comptime f: fn (V) S, lo: V, hi: V, cell: f32) [1]Part {
     return .{.{ .name = name, .f = f, .lo = lo, .hi = hi, .cell = cell, .chain = &.{.{ .b = @enumFromInt(0) }} }};
 }
 pub const crag_ = one("crag", crag, v(-1.3, -0.2, -0.9), v(1.6, 2.4, 1.3), 0.060);
 pub const boulder_ = one("boulder", boulder, v(-1.2, -0.2, -1.1), v(1.5, 1.2, 1.1), 0.056);
 pub const ledge_ = one("ledge", ledge, v(-1.5, -0.2, -1.1), v(1.4, 1.3, 1.1), 0.054);
-pub const all = [_][]const Part{ &crag_, &boulder_, &ledge_ };
+pub const cleft_ = one("cleft", cleft, v(-1.4, -0.2, -1.3), v(1.7, 1.5, 1.4), 0.056);
+pub const all = [_][]const Part{ &crag_, &boulder_, &ledge_, &cleft_ };
