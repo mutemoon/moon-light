@@ -21,6 +21,9 @@ const update_mod = @import("update.zig");
 const Sound = @import("audio/sound.zig").Sound;
 const forge = @import("forge.zig");
 const keyinput = @import("keyinput.zig");
+const pointer = @import("pointer.zig");
+const cursor_win = @import("cursor.zig");
+const pointer_frame = @import("pointer_frame.zig");
 const config = @import("config");
 const Vec2 = math.Vec2;
 const Game = game.Game;
@@ -132,6 +135,9 @@ pub const App = struct {
     time: f32 = 0,
     frame_no: u64 = 0,
     attack_mode: bool = false,
+    pointer: pointer.State = .{},
+    /// The kind drawn this frame, for the look sheets to label.
+    pointer_kind: pointer.Kind = .arrow,
     fake_mouse: ?Vec2 = null,
     hovered: ?usize = null,
     script: ?[]const u8 = null,
@@ -167,6 +173,9 @@ pub const App = struct {
         if (opt.hidden) c.glfwWindowHint(c.GLFW_VISIBLE, c.GLFW_FALSE);
         const window = c.glfwCreateWindow(1280, 720, "月境", null, null) orelse return error.Window;
         _ = c.glfwSetKeyCallback(window, onKey);
+        _ = c.glfwSetCursorEnterCallback(window, cursor_win.onChange);
+        _ = c.glfwSetWindowFocusCallback(window, cursor_win.onChange);
+        cursor_win.sync(window);
         _ = c.glfwSetCharCallback(window, onChar);
         _ = c.glfwSetMouseButtonCallback(window, onMouse);
         _ = c.glfwSetScrollCallback(window, onScroll);
@@ -215,6 +224,7 @@ pub const App = struct {
         a.font.deinit();
         a.r.deinit();
         c.glfwDestroyWindow(a.window);
+        c.glfwSetInputMode(a.window, c.GLFW_CURSOR, c.GLFW_CURSOR_NORMAL); // never leave the system pointer hidden
         c.glfwTerminate();
         a.gpa.destroy(a);
     }
@@ -493,18 +503,14 @@ pub const App = struct {
             if (input.hit(c.GLFW_KEY_Y)) cam.locked = !cam.locked;
             if (input.hit('M')) hud.say("音量 {d:.0}%", .{a.snd.cycleVolume() * 100});
             hud.scoreboard = input.down(c.GLFW_KEY_TAB) or a.hold_board;
-            // Skills fire on the press: Ctrl held at that press levels up, otherwise cast at the cursor.
-            for (ability_keys, 0..) |k, i| {
-                const slot: u8 = @intCast(i);
-                switch (keyinput.skillAction(&input.keys, k)) {
-                    .none => {},
-                    .level => g.command(p, .{ .level = slot }),
-                    .cast => {
-                        if (!game.abilities.ready(g.w.get(p, .hero).?, slot)) a.snd.ui(.ui_deny);
-                        g.command(p, .{ .cast = .{ .slot = slot, .at = cursor } });
-                    },
-                }
-            }
+            for (ability_keys, 0..) |k, i| switch (keyinput.skillAction(&input.keys, k)) {
+                .none => {},
+                .level => g.command(p, .{ .level = @intCast(i) }),
+                .cast => {
+                    if (!game.abilities.ready(g.w.get(p, .hero).?, @intCast(i))) a.snd.ui(.ui_deny);
+                    g.command(p, .{ .cast = .{ .slot = @intCast(i), .at = cursor } });
+                },
+            };
             if (input.hit(c.GLFW_KEY_A)) a.attack_mode = true;
             if (input.hit(c.GLFW_KEY_S)) g.command(p, .stop);
             if (input.hit(c.GLFW_KEY_D)) g.command(p, .{ .blink = cursor });
@@ -529,6 +535,7 @@ pub const App = struct {
                 } else {
                     g.command(p, .{ .move = cursor });
                     g.fx(cursor, .{ .kind = .ring, .dur = 0.3, .radius = 70, .color = style.ui.good });
+                    a.pointer.splash(ui.mx, ui.my);
                 }
             }
             if (input.scroll != 0) cam.zoom = std.math.clamp(cam.zoom - input.scroll * 1.2, view.Camera.zoom_min, view.Camera.zoom_max);
@@ -556,6 +563,7 @@ pub const App = struct {
         ui.hot = null;
         ui.pressed = false;
         const b: view.Builder = .{ .gpa = a.gpa, .s = scene };
+        var hover_t: game.Entity = .none;
         if (a.selecting) {
             cam.studio(ui.w / ui.h, a.stage);
             if (a.stage) |st| view.single(b, st, time) else view.showcase(b, time, if (a.lobby_open) null else a.hovered);
@@ -564,8 +572,8 @@ pub const App = struct {
             const pp = g.w.get(g.player, .pos).?;
             const pos = pp.prev.lerp(pp.p, alpha);
             if (a.attack_mode) b.ring(pos, g.w.get(g.player, .stats).?.range + 0.65, 0.1, style.ui.physical, 0.7);
-            const t = hoverTarget(g, cursor);
-            if (!t.isNone()) b.ring(g.w.get(t, .pos).?.p.mul(1.0 / map.unit_per_m), g.w.get(t, .unit).?.radius / map.unit_per_m + 0.35, 0.12, style.ui.bad, 0.9);
+            hover_t = hoverTarget(g, cursor);
+            if (!hover_t.isNone()) b.ring(g.w.get(hover_t, .pos).?.p.mul(1.0 / map.unit_per_m), g.w.get(hover_t, .unit).?.radius / map.unit_per_m + 0.35, 0.12, style.ui.bad, 0.9);
             if (!a.hide_ui) {
                 hud.draw(ui, g, cam, alpha, dt);
                 if (a.training) |*tr| tr.panel(ui, g, &input.keys.pressed);
@@ -645,6 +653,8 @@ pub const App = struct {
         const php = g.w.get(g.player, .health).?;
         const low = if (php.hp <= 0) 0 else std.math.clamp(0.3 - php.hp / php.max, 0, 0.3) * (1.6 + 0.6 * @sin(time * 5));
         const hurt = std.math.clamp(fx.hurt * 0.6 + low, 0, 0.85);
+        // The game's own pointer, drawn last so it sits over the HUD.
+        pointer_frame.run(a, cam, hover_t, cursor, dt, input.down(c.GLFW_KEY_SPACE));
         scene.uniform = .{
             .view_proj = cam.vp,
             .light_proj = math.Mat4.ortho(extent, extent, 1, 120).mul(math.Mat4.lookAt(center.add(sun.mul(60)), center, .init(0, 1, 0))),
