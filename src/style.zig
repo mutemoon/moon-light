@@ -197,6 +197,7 @@ pub const ui = struct {
     pub const dim = hex(0x9DACA6); // 地衣灰
     pub const good = hex(0x86CBA4);
     pub const bad = hex(0xEA6D5C);
+    pub const wound = hex(0x6E2A24); // hit kick on a bar, darker than bad
     pub const hp = hex(0x69AE80);
     pub const mp = hex(0x4C8DB8);
     pub const xp = hex(0xCDBB62); // 花粉
