@@ -1,5 +1,5 @@
 //! Dev contact sheets: deterministic, fixed-step, hidden window, one PNG per topic plus metrics.
-//! `zig build look -- <topic>` writes zig-out/look/<topic>.png. Topics: smoke map props ui hero:K anim:K fx:K cast:K:A|Q|W|E|R hit:K metrics:K train tower bench
+//! `zig build look -- <topic>` writes zig-out/look/<topic>.png. Topics: smoke map props glow ui hero:K anim:K fx:K cast:K:A|Q|W|E|R hit:K metrics:K train tower bench
 const std = @import("std");
 const math = @import("math.zig");
 const game = @import("sim/game.zig");
@@ -138,6 +138,7 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, topic: []const u8, validate: bool
     if (eq(u8, t, "map")) return mapSheet(a, topic);
     if (eq(u8, t, "road")) return roadSheet(a, topic);
     if (eq(u8, t, "props")) return props(a, topic);
+    if (eq(u8, t, "glow")) return glowSheet(a, topic);
     if (eq(u8, t, "lan")) return online_sheets.lanSheet(a, topic);
     if (eq(u8, t, "ui")) return uiSheet(a, topic);
     if (eq(u8, t, "metrics")) {
@@ -507,6 +508,21 @@ fn props(a: *App, topic: []const u8) !void {
     a.cam.at = u(45, 51);
     a.cam.zoom = 21;
     try s.add("grove far");
+    try s.finish(topic);
+}
+
+/// Glows breathe: one camp stone, moon caps and a lantern across one breath (about 4.7 s), four frames.
+fn glowSheet(a: *App, topic: []const u8) !void {
+    var s: Sheet = .{ .app = a, .cols = 4, .tw = 480, .th = 360 };
+    a.hide_ui = true;
+    try match(a, .warden, 45, null);
+    a.cam.locked = false;
+    a.cam.at = u(33.9, 55.6);
+    a.cam.zoom = 7;
+    for ([_][]const u8{ "0.0 s", "1.2 s", "2.3 s", "3.5 s" }, 0..) |n, i| {
+        if (i > 0) try warm(a, 1.17);
+        try s.add(n);
+    }
     try s.finish(topic);
 }
 

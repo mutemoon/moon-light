@@ -52,6 +52,12 @@ float seams(vec3 p) {
     return b - a;
 }
 
+// Everything that glows breathes: a slow swell and ebb, each object a little out of step with its neighbours.
+float breath(float ph) {
+    float b = 0.5 + 0.5 * sin(frame.sun.w * 1.35 + ph);
+    return b * b * (3.0 - 2.0 * b);
+}
+
 void main() {
     vec3 gn = normalize(v_normal);
     vec3 w = abs(gn) / dot(abs(gn), vec3(1));
@@ -201,13 +207,13 @@ void main() {
         vec3 c = srgb(v_color.rgb);
         float nv = max(dot(n, normalize(frame.eye.xyz - v_pos)), 0.0);
         float inner = n3(v_bind * 10.0 + vec3(0, -frame.sun.w * 0.25, 0), w);
-        float pulse = 0.9 + 0.1 * sin(frame.sun.w * 2.2 + v_bind.y * 4.0);
+        float pulse = mix(0.68, 1.15, breath(vnoise(v_pos.xz * 0.05) * 6.2832));
         col += c * v_color.a * (0.8 + 1.5 * v_inst.w) * (0.45 + 0.45 * nv + inner * 0.8 + max(edge, 0.0) * 0.8) * pulse;
     }
     vec3 hue = srgb(v_hue.rgb);
     float beat = 0.75 + 0.25 * sin(frame.sun.w * 4.0);
     col += hue * (crack * 1.3 + seam_glow * 0.22) * beat * v_hue.a;
-    col += hue * vein * (0.30 + 0.10 * sin(frame.sun.w * 1.3 + v_bind.x * 2.0));
+    col += hue * vein * mix(0.16, 0.42, breath(vnoise(v_pos.xz * 0.05) * 6.2832 + 1.7));
     col += sore;
     col += ST_moon * v_inst.y; // outline checks only (look.zig)
     if (v_fam == FAM_rock || v_fam == FAM_leaf) { // the land dissolves into night past the edge

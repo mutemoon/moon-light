@@ -184,6 +184,12 @@ fn wet(c: Vec2) bool {
     return false;
 }
 
+/// The slow swell every glow shares (skin.frag `breath`), out of step from place to place: 0..1.
+fn breath(time: f32, p: Vec2) f32 {
+    const x = 0.5 + 0.5 * @sin(time * 1.35 + terrain.noise(p.x * 0.05, p.y * 0.05) * std.math.tau * 2);
+    return x * x * (3 - 2 * x);
+}
+
 fn scenery(b: Builder, cam: *const Camera, time: f32) void {
     tiles(b, cam.at.mul(to_m), cam.zoom * 1.25);
     for (0..assets.chunks) |y| for (0..assets.chunks) |x| {
@@ -208,20 +214,21 @@ fn scenery(b: Builder, cam: *const Camera, time: f32) void {
         if (!near(cam, g.p, 3)) continue;
         const y = gy(g.p);
         const col = if (g.hot) style.ember else style.lumen;
-        if (g.hot) b.light(.init(g.p.x, y + 0.5, -g.p.y), style.k(style.ember, 1.0 + 0.15 * @sin(time * 5.1 + g.p.x)), 4.2);
+        const br = breath(time, g.p);
+        if (g.hot) b.light(.init(g.p.x, y + 0.5, -g.p.y), style.k(style.ember, (0.75 + 0.40 * br) * (1.0 + 0.10 * @sin(time * 5.1 + g.p.x))), 4.2);
         for (0..3) |j| {
             const h = hash(i * 7 + j);
             const t = @mod(time * (0.07 + 0.05 * h) + h * 9, 1);
             const a = h * 40 + time * (0.3 + 0.3 * h);
             const r = (if (g.hot) @as(f32, 0.4) else 1.0) * (0.4 + h);
-            b.s.particles.append(b.gpa, .{ .pos_size = .{ g.p.x + @cos(a) * r, y + 0.25 + t * (0.7 + h), -g.p.y + @sin(a) * r, 0.035 + 0.02 * h }, .color = .{ col[0] * 1.3, col[1] * 1.3, col[2] * 1.3, 0.8 * @sin(t * std.math.pi) }, .axis = .{ 0, 0, 0, 0 }, .param = .{ 0, 0, t, 1 } }) catch {};
+            b.s.particles.append(b.gpa, .{ .pos_size = .{ g.p.x + @cos(a) * r, y + 0.25 + t * (0.7 + h), -g.p.y + @sin(a) * r, 0.035 + 0.02 * h }, .color = .{ col[0] * 1.3, col[1] * 1.3, col[2] * 1.3, (0.45 + 0.55 * br) * @sin(t * std.math.pi) }, .axis = .{ 0, 0, 0, 0 }, .param = .{ 0, 0, t, 1 } }) catch {};
         }
     }
     for (scatter.lamps.items) |l| {
         if (!near(cam, l.p, 4)) continue;
         const y = gy(l.p);
         b.prop(.lantern, Mat4.trs(.init(l.p.x, y, -l.p.y), l.p.x, 0, .init(1, 1, 1)), teamColor(l.team));
-        b.light(.init(l.p.x, y + 1.2, -l.p.y), style.k(style.ember, 1.5), 6.5);
+        b.light(.init(l.p.x, y + 1.2, -l.p.y), style.k(style.ember, 1.2 + 0.5 * breath(time, l.p)), 6.5);
     }
 }
 
