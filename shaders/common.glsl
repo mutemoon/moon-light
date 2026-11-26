@@ -10,6 +10,7 @@ layout(set = 0, binding = 0) uniform Frame {
 layout(set = 0, binding = 1) uniform sampler2D ground_tex;
 layout(set = 0, binding = 2) uniform sampler2DShadow shadow_tex;
 layout(set = 0, binding = 3) uniform sampler2D font_tex;
+layout(set = 0, binding = 5) uniform sampler2D fog_tex; // fog of war: 1 in sight, ~0.43 seen before, 0 never
 
 float shadow(vec3 p) {
     vec4 s = frame.light_proj * vec4(p, 1.0);

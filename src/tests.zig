@@ -33,7 +33,12 @@ fn at(x: f32, y: f32) math.Vec2 {
     return .{ .x = 7000 + (x - 53) * 100, .y = 7000 + (y - 53) * 100 };
 }
 
+/// No fog: most scenarios here are about combat or the jungle, and place enemies beyond any sight.
 fn newGame() !*Game {
+    return Game.create(std.testing.allocator, .{ .seed = 7, .fog = false });
+}
+
+fn newFogGame() !*Game {
     return Game.create(std.testing.allocator, .{ .seed = 7 });
 }
 
@@ -70,6 +75,26 @@ test "brush hides a unit until an enemy steps in or it acts" {
     g.teleport(g.player, spot.?.add(.{ .x = 60 }));
     g.tick();
     try expect(g.aimable(foe, 0));
+}
+
+test "fog: sight reaches a hero's radius and no further, even for a unit that just acted" {
+    const g = try newFogGame();
+    defer g.destroy();
+    freeze(g);
+    const me = g.heroes[0][0];
+    const foe = g.heroes[1][0];
+    g.teleport(me, at(30, 30));
+    g.teleport(foe, at(50, 30)); // 20 m away, beyond the 14 m hero sight
+    g.w.get(foe, .unit).?.reveal = 1;
+    g.tick();
+    try expect(g.inSight(0, at(30, 30)));
+    try expect(g.inSight(0, at(42, 30)));
+    try expect(!g.inSight(0, at(50, 30)));
+    try expect(!g.seen(foe, 0));
+    g.teleport(foe, at(38, 30)); // 8 m away: inside
+    g.w.get(foe, .unit).?.reveal = 1;
+    g.tick();
+    try expect(g.seen(foe, 0));
 }
 
 test "damage formula: resistances and penetration" {

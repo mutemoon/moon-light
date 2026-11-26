@@ -7,6 +7,9 @@ const assets = @import("../assets.zig");
 const Mat4 = math.Mat4;
 pub const max_lights = 16;
 pub const mesh_kinds = assets.count * 2;
+/// Fog of war grid: one byte per metre, 255 in sight, 110 seen before, 0 never seen.
+pub const fog_side = 140;
+pub const Fog = [fog_side * fog_side]u8;
 
 pub const Decal = extern struct { rect: [4]f32, color: [4]f32, shape: [4]f32, extra: [4]f32 };
 pub const Particle = extern struct { pos_size: [4]f32, color: [4]f32, axis: [4]f32, param: [4]f32 };
@@ -31,8 +34,11 @@ pub const Scene = struct {
     bones: std.ArrayList(Mat4) = .empty,
     /// Ground tiles to draw; `water_tile` and up are water surfaces.
     tiles: std.ArrayList(u32) = .empty,
+    /// Fog of war for the viewer's side; null draws the map with no fog.
+    fog: ?*const Fog = null,
 
     pub fn clear(s: *Scene) void {
+        s.fog = null;
         s.decals.clearRetainingCapacity();
         s.ui.clearRetainingCapacity();
         s.particles.clearRetainingCapacity();

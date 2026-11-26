@@ -59,6 +59,8 @@ pub const fern_lo = hex(0x303C2C); // drier moss, in drifts
 pub const litter = hex(0x6B5136); // fallen leaves
 pub const path_lo = hex(0x40444A);
 pub const path_hi = hex(0x565B5F);
+/// Fog of war: unseen ground sinks into this cold moss-blue, seen-before ground only dims toward it.
+pub const veil = hex(0x142025);
 pub const dirt_lo = hex(0x2F302D);
 pub const dirt_hi = hex(0x48463E);
 pub const ash_lo = hex(0x2B2726);

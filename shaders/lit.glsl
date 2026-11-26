@@ -22,6 +22,17 @@ float dapple(vec3 p) {
     return mix(0.72, 1.18, smoothstep(0.28, 0.68, broad * 0.68 + leaf * 0.32));
 }
 
+// Fog of war, from the viewer's sight grid (1 in sight, about 0.43 seen before, 0 never). The edge is warped by
+// noise so it reads as brushed on, and unseen ground sinks into the cold veil colour instead of going black.
+vec3 sightVeil(vec3 c, vec3 pos) {
+    vec2 p = vec2(pos.x, -pos.z); // metres, the frame of the grid
+    vec2 w = p + (vec2(vnoise(p * 0.8), vnoise(p * 0.8 + 13.0)) - 0.5) * 1.6;
+    float v = texture(fog_tex, clamp(w / 140.0, 0.0, 1.0)).r;
+    float dark = mix(0.92, 0.50, smoothstep(0.05, 0.30, v));
+    dark = mix(dark, 0.0, smoothstep(0.55, 0.85, v));
+    return mix(c, srgb(ST_veil) * (0.75 + 0.25 * vnoise(p * 3.0)), dark);
+}
+
 vec3 lit(Surface s) {
     vec3 l = normalize(frame.sun.xyz), v = normalize(frame.eye.xyz - s.pos), h = normalize(l + v);
     float nv = max(dot(s.n, v), 1e-3), nh = max(dot(s.n, h), 0.0), lh = max(dot(l, h), 0.0);
@@ -57,5 +68,5 @@ vec3 lit(Surface s) {
     if (s.fam == FAM_silk || s.fam == FAM_linen) c += s.base * pow(1.0 - nv, 2.0) * (s.fam == FAM_linen ? 0.3 : 0.5) * occ;
     float rim = pow(1.0 - nv, 3.0) * smoothstep(-0.2, 0.8, s.n.y + 0.2);
     c += ST_rim_col * rim * (s.fam == FAM_leaf ? 0.06 : 0.30) * s.ao;
-    return c;
+    return sightVeil(c, s.pos);
 }
