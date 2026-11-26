@@ -134,6 +134,8 @@ fn u8f(x: f32) u8 {
 pub const Builder = struct {
     gpa: std.mem.Allocator,
     s: *rnd.Scene,
+    /// Dissolve applied to every body drawn through this builder (sight fade-in and ghosts); 0 = solid.
+    fade: f32 = 0,
 
     pub const Look = struct { team: [3]f32 = style.porcelain, flash: f32 = 0, hit: [4]f32 = .{ 0, 0, 0, 0 }, frozen: bool = false, glow: f32 = 0, hue: [3]f32 = style.gold, crack: f32 = 0, lod: u8 = 1, fade: f32 = 0 };
     pub fn draw(b: Builder, a: Asset, bones: []const Mat4, o: Look) void {
@@ -144,7 +146,7 @@ pub const Builder = struct {
             .team = .{ o.team[0], o.team[1], o.team[2], assets.seamFreq(a) },
             .hue = .{ o.hue[0], o.hue[1], o.hue[2], o.crack },
             .hit = o.hit,
-            .fade = o.fade,
+            .fade = @max(o.fade, b.fade),
         }) catch {};
     }
     /// Static one-bone asset.
@@ -294,24 +296,96 @@ fn near(cam: *const Camera, p: Vec2, r: f32) bool {
 }
 
 /// Fog of war for the viewer's side: every cell the side has ever had in sight this match.
-var explored: [Game.sight_n * Game.sight_n]bool = @splat(false);
+const fog_n = Game.sight_n * Game.sight_n;
+var explored: [fog_n]bool = @splat(false);
 var fog_clock: f32 = -1;
 var fog_cells: rnd.Fog = @splat(0);
+/// Eased visibility per cell, 0..1 (1 in sight, `fog_seen` seen before, 0 never), and its two blur passes.
+var fog_vis: [fog_n]f32 = @splat(0);
+var fog_blur: [fog_n]f32 = undefined;
+var fog_tmp: [fog_n]f32 = undefined;
+/// Time constants (s) of the ease: rising to ~90% in about 0.2 s, falling in about 0.5 s.
+const fog_rise: f32 = 0.09;
+const fog_fall: f32 = 0.22;
+const fog_seen: f32 = 110.0 / 255.0;
 
-/// Fills `fog_cells`: 255 in sight now, 110 seen before, 0 never. A clock that runs backwards means a new match.
-fn fogOfWar(g: *Game) void {
-    if (g.time < fog_clock) @memset(&explored, false);
+/// Fills `fog_cells`: visibility eased per frame, then softened over neighbouring metres so the edge is not stepped.
+/// A clock that runs backwards means a new match.
+fn fogOfWar(g: *Game, dt: f32) void {
+    if (g.time < fog_clock) {
+        @memset(&explored, false);
+        @memset(&fog_vis, 0);
+        watch = @splat(Watch{});
+    }
     fog_clock = g.time;
-    for (0..fog_cells.len) |i| {
+    const k_rise = 1 - @exp(-dt / fog_rise);
+    const k_fall = 1 - @exp(-dt / fog_fall);
+    for (&fog_vis, 0..) |*v, i| {
         const s = g.sight[side][i];
         if (s != 0) explored[i] = true;
-        fog_cells[i] = if (s != 0) 255 else if (explored[i]) 110 else 0;
+        const target: f32 = if (s != 0) 1 else if (explored[i]) fog_seen else 0;
+        v.* += (target - v.*) * (if (target > v.*) k_rise else k_fall);
+    }
+    const n = Game.sight_n;
+    for (0..n) |y| for (0..n) |x| { // [1 2 1] along x, clamped at the map edge
+        const l = fog_vis[y * n + @max(x, 1) - 1];
+        const r = fog_vis[y * n + @min(x + 1, n - 1)];
+        fog_tmp[y * n + x] = (l + 2 * fog_vis[y * n + x] + r) * 0.25;
+    };
+    for (0..n) |y| for (0..n) |x| { // then along y
+        const u = fog_tmp[@max(y, 1) * n + x - n];
+        const d = fog_tmp[@min(y + 1, n - 1) * n + x];
+        fog_blur[y * n + x] = (u + 2 * fog_tmp[y * n + x] + d) * 0.25;
+    };
+    for (&fog_cells, fog_blur) |*c, v| c.* = @intFromFloat(@round(std.math.clamp(v, 0, 1) * 255));
+}
+
+/// Enemy visibility as we last saw it, one per entity slot. `t` is seconds since it last changed between seen and unseen.
+const Watch = struct { e: game.Entity = .none, seen: bool = false, t: f32 = 1e3, p: Vec2 = .{ .x = 0, .y = 0 }, face: f32 = 0 };
+var watch: [game.comp.World.capacity_n]Watch = @splat(.{});
+/// Seconds an enemy takes to fade in as it enters our sight, and the ghost it leaves behind as it goes.
+const fade_in: f32 = 0.2;
+const ghost_out: f32 = 0.3;
+
+/// Steps one enemy's sight state and returns how much of its body is still hidden (1 = not yet faded in).
+/// While it is seen, its spot is kept for the ghost; the ghost uses only that spot, never its live position.
+fn sightStep(e: game.Entity, seen: bool, p: Vec2, face: f32, dt: f32) f32 {
+    const w = &watch[e.index];
+    if (!w.e.eql(e)) w.* = .{ .e = e };
+    if (seen != w.seen) {
+        w.seen = seen;
+        w.t = 0;
+    }
+    w.t += dt;
+    if (!seen) return 0;
+    w.p = p;
+    w.face = face;
+    return 1 - std.math.clamp(w.t / fade_in, 0, 1);
+}
+
+/// Enemies that just left our sight: drawn where we last saw them, dissolving over `ghost_out`.
+fn ghosts(g: *Game, b: Builder, cam: *const Camera, fx: *vfx.Vfx, dt: f32) void {
+    for (&watch) |*w| {
+        if (w.seen or w.t >= ghost_out) continue;
+        const u = g.w.get(w.e, .unit) orelse continue;
+        if (!u.alive or !near(cam, w.p, 4)) continue;
+        var gb = b;
+        gb.fade = std.math.clamp(w.t / ghost_out, 0, 1);
+        switch (u.kind) {
+            .tower, .core, .barracks => continue, // buildings stay where they are: they just leave the picture
+            .hero => {
+                const h = g.w.get(w.e, .hero) orelse continue;
+                anim.hero(gb, h.kind, u.team, w.p, w.face, .{}, fx.anims.get(w.e), dt, 0);
+            },
+            else => if (u.kind.wild()) anim.wild(gb, u.kind, w.p, w.face, .{}) else anim.minion(gb, u.kind, u.team, u.empowered, w.p, w.face, .{}),
+        }
     }
 }
 
-pub fn build(g: *Game, b: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f32, time: f32, dt: f32) void {
+pub fn build(g: *Game, b_in: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f32, time: f32, dt: f32) void {
+    var b = b_in;
     if (g.fog) {
-        fogOfWar(g);
+        fogOfWar(g, dt);
         b.s.fog = &fog_cells;
     }
     var buf: [game.team_size]Ally = undefined;
@@ -323,7 +397,9 @@ pub fn build(g: *Game, b: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f32,
         if (!u.alive and u.kind != .barracks) continue;
         const ps = row.get(.pos);
         const p = ps.prev.lerp(ps.p, alpha).mul(to_m);
-        if (!near(cam, p, 4) or !g.seen(row.e, side)) continue;
+        const seen = g.seen(row.e, side);
+        b.fade = if (u.team == side) 0 else sightStep(row.e, seen, p, ps.face, dt);
+        if (!near(cam, p, 4) or !seen) continue;
         const pose, const face = fx.anims.pose(g, row.e, ps.face, dt, time);
         switch (u.kind) {
             .hero => {
@@ -360,6 +436,8 @@ pub fn build(g: *Game, b: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f32,
             else => if (u.kind.wild()) anim.wild(b, u.kind, p, face, pose) else anim.minion(b, u.kind, u.team, u.empowered, p, face, pose),
         }
     }
+    b.fade = 0;
+    ghosts(g, b, cam, fx, dt);
     // Small simulation-side markers: move pings, blinks, teleports, lifeline.
     var fq = g.w.query(&.{ .fx, .pos });
     while (fq.next()) |row| {
@@ -451,4 +529,25 @@ pub fn aim(b: Builder, p0: Vec2, cursor0: Vec2, a: *const data.Ability) void {
         .self_buff => {},
         .special => b.ring(p, radius, 0.1, col, 0.5),
     }
+}
+
+test "sight fade: an enemy fades in on entering, leaves a ghost at its last seen spot, and never ghosts unseen" {
+    const e: game.Entity = .{ .index = 7, .gen = 1 };
+    watch[7] = .{};
+    const spot: Vec2 = .init(300, 400);
+    const dt: f32 = 1.0 / 60.0;
+    // Never seen: no ghost, however long it stays out of sight.
+    for (0..60) |_| _ = sightStep(e, false, spot, 0, dt);
+    try std.testing.expect(watch[7].t >= ghost_out);
+    // Entering: hidden at once (less one frame of fade), fully in after fade_in.
+    try std.testing.expectApproxEqAbs(1 - dt / fade_in, sightStep(e, true, spot, 0.5, dt), 1e-5);
+    for (0..30) |_| _ = sightStep(e, true, spot, 0.5, dt);
+    try std.testing.expectEqual(@as(f32, 0), sightStep(e, true, spot, 0.5, dt));
+    // Leaving: the ghost keeps the spot it was last seen at, and dissolves over ghost_out.
+    _ = sightStep(e, false, .init(900, 900), 0, dt);
+    try std.testing.expect(watch[7].t < ghost_out);
+    try std.testing.expectEqual(spot.x, watch[7].p.x);
+    try std.testing.expectEqual(spot.y, watch[7].p.y);
+    for (0..30) |_| _ = sightStep(e, false, .init(900, 900), 0, dt);
+    try std.testing.expect(watch[7].t >= ghost_out);
 }
