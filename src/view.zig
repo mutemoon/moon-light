@@ -213,6 +213,14 @@ fn allies(g: *Game, alpha: f32, dt: f32, out: *[game.team_size]Ally) []Ally {
     return out[0..n];
 }
 
+/// Our heroes in brush turn translucent with their patch (same ease as the grass), never fully gone: the silhouette stays readable.
+/// Enemies get 0, so a foe inside brush stays hidden by the fog rule and is never shown by the fade.
+fn heroFade(team: u8, brush: u8) f32 {
+    if (team != side or brush == 0) return 0;
+    return thinned[brush] * hero_fade_max;
+}
+const hero_fade_max: f32 = 0.55;
+
 /// Thinning of one brush item: the whole patch goes to glass, most of all within a few metres of the hero inside,
 /// the far rim keeping more of its body so the patch still reads as a place.
 fn thinAt(p: Vec2, near_: []const Ally) f32 {
@@ -293,7 +301,7 @@ pub fn build(g: *Game, b: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f32,
                 const h = g.w.get(row.e, .hero).?;
                 const mine = row.e.eql(g.player);
                 b.ring(p, 0.95, if (mine) 0.10 else 0.07, if (mine) style.ui.good else teamColor(u.team), 0.7);
-                anim.hero(b, h.kind, u.team, p, face, pose, fx.anims.get(row.e), dt);
+                anim.hero(b, h.kind, u.team, p, face, pose, fx.anims.get(row.e), dt, heroFade(u.team, u.brush));
             },
             .tower => {
                 const t = g.w.get(row.e, .tower).?;

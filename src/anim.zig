@@ -301,7 +301,7 @@ fn blend(base: rig.Pose, c: *const rig.Clip, t: f32, p: Pose) rig.Pose {
 }
 
 /// Live hero: advances its clip, solves the rig, records attachment points.
-pub fn hero(b: view.Builder, kind: data.HeroKind, team: u8, pos: Vec2, face: f32, pose: Pose, st: *State, dt: f32) void {
+pub fn hero(b: view.Builder, kind: data.HeroKind, team: u8, pos: Vec2, face: f32, pose: Pose, st: *State, dt: f32, fade: f32) void {
     // Heroes keep their feet: the knock bends the torso, not the root.
     var p = pose;
     p.lean = .{ 0, 0 };
@@ -349,7 +349,7 @@ pub fn hero(b: view.Builder, kind: data.HeroKind, team: u8, pos: Vec2, face: f32
     const o = rig.solve(@backingInt(kind), m, q, loose(p, st, @min(dt, 0.033)));
     st.out = o;
     st.mark(o);
-    b.draw(@fromBackingInt(@intCast(@backingInt(kind))), &o.skin, .{ .team = view.teamColor(team), .hit = p.hit, .frozen = p.frozen, .glow = st.heat, .hue = data.hero(kind).color, .crack = if (st.clip == &clips.r) @max(p.crack, @min(1, st.clip_t / clips.r.hit)) else p.crack });
+    b.draw(@fromBackingInt(@intCast(@backingInt(kind))), &o.skin, .{ .team = view.teamColor(team), .hit = p.hit, .frozen = p.frozen, .glow = st.heat, .hue = data.hero(kind).color, .crack = if (st.clip == &clips.r) @max(p.crack, @min(1, st.clip_t / clips.r.hit)) else p.crack, .fade = fade });
 }
 pub const hero_scale: f32 = 1.36;
 
