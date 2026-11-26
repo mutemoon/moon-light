@@ -12,7 +12,7 @@
 zig build run -Doptimize=fast        # 玩；加 -- --train 直接进训练场
 zig build check                      # 编译+测试+lint，收工必过
 zig build look -- <主题>             # 出图 zig-out/look/<主题>.png 并打印指标
-   主题: road lan net:IP:端口/房间码 lobby:网址|邮箱|密码（都需开着服务器） smoke map tower props glow ui train bench hero:K anim:K fx:K cast:K:A|Q|W|E|R hit:K metrics:K   K=warden
+   主题: road lan net:IP:端口/房间码 lobby:网址|邮箱|密码（都需开着服务器） smoke map tower props glow ui train bench hero:K anim:K fx:K cast:K:A|Q|W|E|R hit:K metrics:K camps   K=warden
 zig build plan                       # 地图平面 → zig-out/look/plan.png（地图只改 src/sim/moon.map）
 zig build sketch                     # 剪影方案 → zig-out/look/sketch.png
 zig build sim -- 40 60 warden        # 无头对局：平衡与崩溃
@@ -39,7 +39,7 @@ zig build proto                      # src/net/api.zig → web/proto/gen.ts
 ## 评分（2026-11-24）
 目标：**均衡**，任何时刻都像成熟产品。0 没有 · 2 原型 · 4 能玩 · 6 可上架 · 8 商业水准 · 10 标杆。
 据：测=有数据 看=看过图 无=功能缺失。每次由用户选方向；推进后凭新证据改分，一次最多 +2（从 0 起最多到 3），退步要扣，没有新图或新数据不许加分；改分同时改均值。
-总均 **3.5**：画面 5.1 · 声音 0.7 · 玩法 3.2 · 界面与流程 2.7 · 内容与世界 2.4 · 联机与运营 2.4 · 工程 4.8
+总均 **3.6**：画面 5.1 · 声音 0.7 · 玩法 3.4 · 界面与流程 2.7 · 内容与世界 2.4 · 联机与运营 2.4 · 工程 4.8
 
 | 维度 | 分 | 据 | 现状与差距 |
 | --- | --- | --- | --- |
@@ -48,7 +48,7 @@ zig build proto                      # src/net/api.zig → web/proto/gen.ts
 | 英雄模型 | 5.5 | 测 | metrics 12 项全过；近看帽编绳股机械、面具没年纪 |
 | 英雄动作 | 5 | 看 | 命中帧准；起步急停转向无过渡，重心未按新体型重编 |
 | 技能特效 | 6 | 看 | 三拍齐、判定一致；R 期间身体缺内壁与熔边 |
-| 小兵与建筑 | 4 | 看 | 只有 3 种兵、1 种塔；等距重复，无损毁阶段 |
+| 小兵与建筑 | 4 | 看 | 3 种兵、1 种塔、7 种野怪（陶石苔整体明暗）；无损毁阶段 |
 | 地形与地表 | 7 | 看 | 笔触路面中浅边深、残破路纹、河堤长坡；两区墙都是自然弧线；基地窑墙仍直、边界岩带偏亮 |
 | 植被与场景物件 | 7.5 | 看 | 高瘦枝团树（层拉高、不露干）、层数疏密不一、顶黄绿渐变带笔触；散石半露、墙沿倒伏粗树干；营地微光裂缝；无大地标 |
 | 水面 | 3.5 | 看 | 浅滩、水草、岸线碎浪；无倒影、涉水无涟漪 |
@@ -68,11 +68,11 @@ zig build proto                      # src/net/api.zig → web/proto/gen.ts
 | 塔与推进 | 4.5 | 测 | 外、内、高地塔、坯窑、门牙塔逐级；坯窑可复燃；无目标连线、损毁阶段 |
 | 节奏与局长 | 4 | 测 | 5v5 后 60 局 18.9–30.0 分、中位 23.2；中期缺目标 |
 | 平衡 | 3 | 测 | 5v5 200 局 100:100；数值未围绕机制调过，小兵数值源自他人配置 |
-| 野区与中立目标 | 1 | 无 | 营地是空标记，河道无目标 |
+| 野区与中立目标 | 3 | 测 | 每半场 6 营 13 只、蓝红 buff、拉扯回家、机器人打野；河道无大目标，野怪数值未经真人 |
 | 视野与信息 | 2 | 测 | 草丛与高地；无战争迷雾、眼位、脚步 |
 | 装备与经济 | 3.5 | 看 | 22 件可合成；无主动效果，一半无人用 |
 | 成长与召唤师技能 | 2 | 无 | 只有固定闪现；无符文、天赋 |
-| 机器人 | 4 | 测 | 会对线推塔、残血回城；不打野、不配合、无难度 |
+| 机器人 | 4 | 测 | 会对线推塔、残血回城、4 号位打野；不配合、不反野、无难度 |
 | 团队沟通 | 0 | 无 | 无信号、标记、表情 |
 | **界面与流程** | | | |
 | 对局 HUD | 5 | 看 | 信息全、风格统一；无状态图标与伤害来源 |
@@ -114,7 +114,7 @@ zig build proto                      # src/net/api.zig → web/proto/gen.ts
 | docs/backlog.md | 总是（头部） |
 | docs/workflow.md | 加英雄/技能/道具/小兵的步骤；验证方法 |
 | docs/art.md | 动任何画面 |
-| docs/heroes.md | 动英雄或玩法（只读对应一节） |
+| docs/heroes.md / jungle.md | 动英雄或玩法（只读对应一节）/ 动野区、野怪、buff |
 | docs/standard.md | 英雄验收条目与审阅流程 |
 | docs/arch.md | 动渲染/ECS/构建 |
 | docs/net-arch.md | 动 src/net、web、服务器、数据库、CI |

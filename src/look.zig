@@ -1,5 +1,5 @@
 //! Dev contact sheets: deterministic, fixed-step, hidden window, one PNG per topic plus metrics.
-//! `zig build look -- <topic>` writes zig-out/look/<topic>.png. Topics: smoke map props glow ui hero:K anim:K fx:K cast:K:A|Q|W|E|R hit:K metrics:K train tower bench
+//! `zig build look -- <topic>` writes zig-out/look/<topic>.png. Topics: smoke map props glow brush ui hero:K anim:K fx:K cast:K:A|Q|W|E|R hit:K metrics:K train tower bench
 const std = @import("std");
 const math = @import("math.zig");
 const game = @import("sim/game.zig");
@@ -12,7 +12,7 @@ const online_sheets = @import("look_online.zig");
 const App = @import("app.zig").App;
 const Vec2 = math.Vec2;
 /// Points written in the 106-unit layout frame (map centre 53,53) -> simulation units.
-fn u(x: f32, y: f32) Vec2 {
+pub fn u(x: f32, y: f32) Vec2 {
     const k: f32 = 14000.0 / 106.0;
     return .{ .x = x * k, .y = y * k };
 }
@@ -20,7 +20,7 @@ const Vec3 = math.Vec3;
 const Kind = game.data.HeroKind;
 const step: f32 = 1.0 / 60.0;
 /// Clear stretch of lane where heroes are reviewed.
-const arena: f32 = 39;
+pub const arena: f32 = 39;
 
 pub fn levelTo(g: *game.Game, lv: u8) void {
     const h = g.w.get(g.player, .hero).?;
@@ -139,7 +139,8 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, topic: []const u8, validate: bool
     if (eq(u8, t, "road")) return roadSheet(a, topic);
     if (eq(u8, t, "props")) return props(a, topic);
     if (eq(u8, t, "glow")) return glowSheet(a, topic);
-    if (eq(u8, t, "camps")) return campSheet(a, topic);
+    if (eq(u8, t, "camps")) return @import("look_camps.zig").campSheet(a, topic);
+    if (eq(u8, t, "brush")) return @import("look_brush.zig").brushSheet(a, topic);
     if (eq(u8, t, "lan")) return online_sheets.lanSheet(a, topic);
     if (eq(u8, t, "ui")) return uiSheet(a, topic);
     if (eq(u8, t, "metrics")) {
@@ -160,13 +161,13 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, topic: []const u8, validate: bool
     return error.UnknownTopic;
 }
 
-fn warm(a: *App, secs: f32) !void {
+pub fn warm(a: *App, secs: f32) !void {
     var t: f32 = 0;
     while (t < secs) : (t += step) try a.frame(step, false);
 }
 
 /// A live bot match around the player.
-fn match(a: *App, kind: Kind, secs: f32, at: ?Vec2) !void {
+pub fn match(a: *App, kind: Kind, secs: f32, at: ?Vec2) !void {
     a.selecting = false;
     try a.newGame(.{ .seed = 7, .player = kind, .autoplay = true });
     // Stop at the time limit or when the match ends: a finished game no longer advances its clock.
@@ -379,7 +380,7 @@ fn hitSheet(a: *App, topic: []const u8, kind: Kind) !void {
 }
 
 /// Empty lane, no bots, no waves: the player at max level facing three training dummies.
-fn sandbox(a: *App, kind: Kind) !void {
+pub fn sandbox(a: *App, kind: Kind) !void {
     a.selecting = false;
     try a.newGame(.{ .seed = 7, .player = kind, .sandbox = true });
     const g = a.g;
@@ -509,39 +510,6 @@ fn props(a: *App, topic: []const u8) !void {
     a.cam.at = u(45, 51);
     a.cam.zoom = 21;
     try s.add("grove far");
-    try s.finish(topic);
-}
-
-/// Jungle: every camp of the blue half in place at 1:32, then the cast side by side, close, and struck.
-fn campSheet(a: *App, topic: []const u8) !void {
-    var s: Sheet = .{ .app = a, .cols = 3, .tw = 560, .th = 420 };
-    a.hide_ui = true;
-    try match(a, .warden, game.data.camp_first + 2, null);
-    a.cam.locked = false;
-    for (a.g.camps, 0..) |c, i| if (game.jungle.half(i) == 0) {
-        a.cam.at = c.home;
-        a.cam.zoom = 8;
-        try warm(a, 0.6); // first sight plays the rise
-        try s.add(&.{c.mark}); // b blue buff, r red buff, w wolves, t turtle, h hens, g stone bugs
-    };
-    try sandbox(a, .warden);
-    const g = a.g;
-    const kinds = [_]game.data.UnitKind{ .blue_buff, .wolf_big, .wolf, .turtle, .red_buff, .hen_big, .hen, .bug_big, .bug };
-    const xs = [_]f32{ 0, 2.1, 3.3, 4.6, 6.9, 9.0, 10.0, 11.4, 13.0 };
-    var ents: [kinds.len]game.Entity = undefined;
-    for (kinds, xs, 0..) |k, x, i| ents[i] = g.spawnMonster(k, u(arena - 6 + x, 34), -0.6, 0);
-    a.cam.at = u(arena - 2.5, 34);
-    a.cam.zoom = 4.5;
-    try warm(a, 0.6);
-    try s.add("blue buff, wolves, turtle close");
-    a.cam.at = u(arena + 3, 34);
-    try s.add("red buff, hens, bugs close");
-    // Struck from the camera's side: cracks open where the blow lands, no white.
-    for (ents) |e| g.hit(.{ .src = g.player, .dst = e, .amount = 120, .dtype = .physical, .flags = .{ .basic = true } });
-    a.cam.at = u(arena - 1, 34);
-    a.cam.zoom = 6;
-    try warm(a, 0.07);
-    try s.add("struck 0.07 s");
     try s.finish(topic);
 }
 

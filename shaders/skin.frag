@@ -15,6 +15,7 @@ layout(location = 6) flat in vec4 v_inst; // -, flash, frozen, glow boost
 layout(location = 7) flat in vec4 v_hue;  // rgb, crack amount
 layout(location = 8) flat in float v_freq;
 layout(location = 9) flat in vec4 v_hit;  // toward the blow (x, z), strength, damage type
+layout(location = 10) flat in float v_fade; // brush around an ally: share of MSAA samples dropped
 layout(location = 0) out vec4 o_color;
 
 // Triplanar-ish noise in bind space so detail sticks to the surface.
@@ -58,7 +59,20 @@ float breath(float ph) {
     return b * b * (3.0 - 2.0 * b);
 }
 
+// Brush thins out around an ally: whole MSAA samples drop out, spread over a 2x2 pixel block,
+// so the resolve reads as glass (16 steps) without a blended pass. Written on every path: an unwritten mask is undefined.
+void thin() {
+    if (v_fade < 0.01) { gl_SampleMask[0] = -1; return; }
+    ivec2 q = ivec2(gl_FragCoord.xy) & 1;
+    int b = (q.x ^ q.y) * 2 + q.y; // 0 2 / 3 1
+    int n = (int(round((1.0 - v_fade) * 16.0)) + 3 - b) / 4;
+    if (n <= 0) discard;
+    int m = (1 << n) - 1;
+    gl_SampleMask[0] = ((m << b) | (m >> (4 - b))) & 15;
+}
+
 void main() {
+    thin();
     vec3 gn = normalize(v_normal);
     vec3 w = abs(gn) / dot(abs(gn), vec3(1));
     float texel = length(fwidth(v_bind));

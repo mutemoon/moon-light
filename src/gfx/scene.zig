@@ -14,8 +14,8 @@ pub const Particle = extern struct { pos_size: [4]f32, color: [4]f32, axis: [4]f
 pub const Ribbon = extern struct { a: [4]f32, b: [4]f32, c: [4]f32, d: [4]f32, color: [4]f32 };
 pub const UiQuad = extern struct { rect: [4]f32, uv: [4]f32, color: [4]f32, border: [4]f32, param: [4]f32 };
 /// inst: bone base, all-white (outline checks), frozen, glow boost. team: rgb, crack frequency. hue: rgb, crack amount.
-/// hit: world direction toward the blow (x, z), strength, damage type.
-pub const Skinned = extern struct { inst: [4]f32, team: [4]f32, hue: [4]f32 = .{ 0, 0, 0, 0 }, hit: [4]f32 = .{ 0, 0, 0, 0 } };
+/// hit: world direction toward the blow (x, z), strength, damage type. fade: share of samples dropped (brush around an ally).
+pub const Skinned = extern struct { inst: [4]f32, team: [4]f32, hue: [4]f32 = .{ 0, 0, 0, 0 }, hit: [4]f32 = .{ 0, 0, 0, 0 }, fade: f32 = 0 };
 pub const FrameUniform = extern struct { view_proj: Mat4, light_proj: Mat4, eye: [4]f32, sun: [4]f32, screen: [4]f32, light_pos: [max_lights][4]f32, light_col: [max_lights][4]f32 };
 
 /// CPU-side draw list, rebuilt every frame.
