@@ -7,6 +7,7 @@ const map = game.map;
 const style = @import("style.zig");
 const assets = @import("assets.zig");
 const rig = @import("rig.zig");
+const gait = @import("gait.zig");
 const clips = @import("clips_warden.zig");
 const view = @import("view.zig");
 const data = game.data;
@@ -19,6 +20,7 @@ pub const State = struct {
     gen: u16 = 0,
     phase: f32 = 0,
     run: f32 = 0, // 0 idle .. 1 full stride
+    stride: f32 = gait.stride(0),
     face: f32 = 0,
     turn: f32 = 0, // smoothed yaw rate, for banking
     hit: Hit = .{},
@@ -103,6 +105,7 @@ pub const Hit = struct {
 pub const Pose = struct {
     phase: f32 = 0,
     run: f32 = 0,
+    stride: f32 = gait.stride(3.25), // half-stride, rig units
     turn: f32 = 0,
     windup: f32 = 0, // 0..1 while preparing a swing
     strike: f32 = 0, // 1 -> 0 after release
@@ -162,7 +165,10 @@ pub const Anim = struct {
         if (g.w.get(e, .pos)) |ps| speed = ps.p.dist(ps.prev) / map.unit_per_m / game.dt; // metres per second
         if (g.w.get(e, .mover)) |m| p.dash = m.dash_t > 0 and m.dash_slot < 4;
         s.run += (std.math.clamp(speed / 4.5, 0, 1.15) - s.run) * (1 - @exp(-dt * 12));
-        s.phase += dt * speed * (if (g.w.has(e, .hero)) @as(f32, 2.75) else 1.9);
+        if (g.w.has(e, .hero)) {
+            s.stride += (gait.stride(speed) - s.stride) * (1 - @exp(-dt * 8));
+            s.phase += dt * speed * gait.rate(s.stride, hero_scale);
+        } else s.phase += dt * speed * 1.9;
         s.stop = @max(0, s.stop - dt);
         s.hit.last += dt;
         if (s.stop <= 0 or s.hit.t < 0.04) s.hit.t += dt; // the recoil hangs at its peak while the blow lands
@@ -191,6 +197,7 @@ pub const Anim = struct {
         }
         p.phase = s.phase;
         p.run = s.run;
+        p.stride = s.stride;
         p.turn = s.turn;
         p.spawn = ease(s.age * 2.5);
         return .{ p, s.face };
@@ -221,44 +228,23 @@ fn locomotion(p: Pose) rig.Pose {
     q.hand_l[1] += br * 0.012 * idle;
     q.head[1] += @sin(p.time * 0.9) * 0.03 * idle;
     if (r > 0.01) {
-        const s = @sin(p.phase);
+        const lo = gait.lower(p.phase, p.stride);
+        const ld = lo.lead; // right foot ahead: left arm forward, shoulders turn against the hips
         const c2 = @cos(p.phase * 2);
         // A top-heavy load on short legs: it rolls, it does not bounce.
-        var run: rig.Pose = .{
-            .hip = .{ 0.03, -0.07 + 0.025 * c2, 0.035 * s },
-            .hip_r = .{ -0.10, 0.10 * s, 0.12 * s },
-            .spine = .{ -0.08, 0.03 * s, -0.08 * s },
-            .chest = .{ -0.06, 0.03 * s, -0.12 * s },
-            .head = .{ 0.20, -0.05 * s, 0.05 * s },
-            .hand_r = .{ 0.10 - 0.06 * s, -0.34 + 0.02 * c2, 0.20 },
-            .weapon = .{ 2.00 + 0.05 * c2, 0.25 + 0.05 * s, -0.1 },
-            .hand_l = .{ 0.16 + 0.10 * s, -0.42, -0.08 },
-        };
-        for ([_]f32{ 0, pi }, 0..) |off, i| {
-            const ph = @mod((p.phase + off) / (2 * pi), 1);
-            const stance: f32 = 0.56;
-            var f: [3]f32 = .{ 0, 0.10, if (i == 0) @as(f32, 0.16) else -0.16 };
-            var toe: f32 = 0;
-            if (ph < stance) {
-                const t = ph / stance;
-                f[0] = mix(0.38, -0.38, t);
-                toe = if (t > 0.7) -(t - 0.7) * 2.2 else if (t < 0.15) (0.15 - t) * 2.5 else 0;
-                f[1] += @max(0, t - 0.75) * 0.30;
-            } else {
-                const t = (ph - stance) / (1 - stance);
-                f[0] = mix(-0.38, 0.38, ease(t));
-                f[1] += 0.075 * (1 - t) + @sin(t * pi) * 0.15;
-                toe = -0.65 * (1 - t) + 0.35 * t;
-            }
-            if (i == 0) {
-                run.foot_r = f;
-                run.toe[0] = toe;
-            } else {
-                run.foot_l = f;
-                run.toe[1] = toe;
-            }
-        }
-        q = rig.lerp(q, run, ease(r));
+        var run = lo.pose;
+        run.spine = .{ -0.08, -0.4 * run.hip_r[1], -0.07 * ld };
+        run.chest = .{ -0.06, -0.3 * run.hip_r[1], -0.04 - 0.13 * ld };
+        run.head = .{ 0.20, -0.3 * run.hip_r[1], -0.10 + 0.07 * ld };
+        run.hand_r = .{ 0.10 - 0.05 * ld, -0.34 + 0.02 * c2, 0.20 };
+        run.weapon = .{ 2.00 + 0.05 * c2, 0.25 - 0.05 * ld, -0.1 };
+        run.hand_l = .{ 0.16 + 0.14 * ld, -0.42 + 0.03 * ld * ld, -0.08 };
+        // The upper body eases into the run; the feet commit at once, or they skate.
+        const legs = ease(r / 0.2);
+        const body = ease(r);
+        const idle_q = q;
+        q = rig.lerp(idle_q, run, body);
+        inline for (.{ "foot_r", "foot_l", "toe", "hip" }) |n| @field(q, n) = mix3(@field(idle_q, n), @field(run, n), legs);
     }
     if (p.dash) {
         // Held airborne pose for the length of a charge.
@@ -279,7 +265,7 @@ fn locomotion(p: Pose) rig.Pose {
 fn loose(p: Pose, st: ?*State, dt: f32) rig.Loose {
     var l: rig.Loose = .{};
     const gust = 0.5 + 0.5 * @sin(p.time * 0.8);
-    const s = @sin(p.phase);
+    const s = gait.lower(p.phase, p.stride).lead;
     for (0..5) |i| {
         const f: f32 = @floatFromInt(i);
         const wave = @sin(p.time * (2.2 + p.run * 5) - f * 0.9) * (0.03 + 0.06 * p.run + 0.02 * gust);

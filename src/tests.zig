@@ -24,6 +24,7 @@ test {
     _ = @import("audio/sound.zig");
     _ = @import("sim/data.zig");
     _ = @import("sim/map.zig");
+    _ = @import("gait.zig");
 }
 
 /// Test coordinates are metres around the map centre (53,53) of the old 106-metre layout; 1 m = 100 units.
