@@ -238,9 +238,22 @@ pub const UnitKind = enum {
     tower,
     core,
     barracks,
+    // jungle (team `neutral`), docs/jungle.md
+    blue_buff,
+    wolf_big,
+    wolf,
+    turtle,
+    red_buff,
+    hen_big,
+    hen,
+    bug_big,
+    bug,
 
     pub fn structure(k: UnitKind) bool {
         return k == .tower or k == .core or k == .barracks;
+    }
+    pub fn wild(k: UnitKind) bool {
+        return @intFromEnum(k) >= @intFromEnum(UnitKind.blue_buff);
     }
 };
 
@@ -256,12 +269,39 @@ pub const MinionDef = struct {
 /// Values from the LoL asset configs (SRU_Order*). Gold keeps the prototype's economy until its source is read.
 pub fn minion(k: UnitKind) MinionDef {
     return switch (k) {
-        .melee => .{ .stats = .{ .hp = 430, .ad = 11, .attack_speed = 1.25, .ms = 350, .range = 110 }, .growth = .{ .hp = 26, .ad = 1.1, .armor = 0.8, .mr = 0.5 }, .radius = 35.7, .projectile_speed = 0, .gold = 21, .xp = 62 },
-        .ranged => .{ .stats = .{ .hp = 275, .ad = 19.5, .attack_speed = 0.6667, .ms = 350, .range = 550 }, .growth = .{ .hp = 16, .ad = 2.0, .armor = 0.3, .mr = 0.4 }, .radius = 35.7, .projectile_speed = 650, .gold = 16, .xp = 31 },
-        .siege => .{ .stats = .{ .hp = 750, .ad = 36, .armor = 20, .attack_speed = 1.0, .ms = 350, .range = 300 }, .growth = .{ .hp = 55, .ad = 3.2, .armor = 1, .mr = 0.5 }, .radius = 55.7, .projectile_speed = 1200, .gold = 60, .xp = 75 },
+        .melee => .{ .stats = .{ .hp = 430, .ad = 11, .attack_speed = 1.25, .ms = 350, .range = 110 }, .growth = .{ .hp = 26, .ad = 1.1, .armor = 0.8, .mr = 0.5 }, .radius = 35.7, .projectile_speed = 0, .gold = 21, .xp = 99 },
+        .ranged => .{ .stats = .{ .hp = 275, .ad = 19.5, .attack_speed = 0.6667, .ms = 350, .range = 550 }, .growth = .{ .hp = 16, .ad = 2.0, .armor = 0.3, .mr = 0.4 }, .radius = 35.7, .projectile_speed = 650, .gold = 16, .xp = 50 },
+        .siege => .{ .stats = .{ .hp = 750, .ad = 36, .armor = 20, .attack_speed = 1.0, .ms = 350, .range = 300 }, .growth = .{ .hp = 55, .ad = 3.2, .armor = 1, .mr = 0.5 }, .radius = 55.7, .projectile_speed = 1200, .gold = 60, .xp = 120 },
         else => unreachable,
     };
 }
+
+/// Jungle monsters. Growth is per minute of game time at spawn.
+pub fn wild(k: UnitKind) MinionDef {
+    return switch (k) {
+        .blue_buff, .red_buff => .{ .stats = .{ .hp = 1700, .ad = 34, .armor = 18, .mr = 18, .attack_speed = 0.5, .ms = 260, .range = 150 }, .growth = .{ .hp = 85, .ad = 1.6, .armor = 0.6, .mr = 0.6 }, .radius = 105, .projectile_speed = 0, .gold = 95, .xp = 272 },
+        .wolf_big => .{ .stats = .{ .hp = 780, .ad = 15, .armor = 10, .mr = 8, .attack_speed = 0.7, .ms = 340, .range = 130 }, .growth = .{ .hp = 40, .ad = 0.8, .armor = 0.4 }, .radius = 70, .projectile_speed = 0, .gold = 48, .xp = 128 },
+        .wolf => .{ .stats = .{ .hp = 270, .ad = 5, .armor = 6, .attack_speed = 0.8, .ms = 360, .range = 110 }, .growth = .{ .hp = 14, .ad = 0.3, .armor = 0.2 }, .radius = 45, .projectile_speed = 0, .gold = 14, .xp = 35 },
+        .turtle => .{ .stats = .{ .hp = 1250, .ad = 28, .armor = 24, .mr = 6, .attack_speed = 0.45, .ms = 220, .range = 140 }, .growth = .{ .hp = 62, .ad = 1.3, .armor = 0.6 }, .radius = 95, .projectile_speed = 0, .gold = 72, .xp = 192 },
+        .hen_big => .{ .stats = .{ .hp = 680, .ad = 14, .armor = 8, .mr = 8, .attack_speed = 0.85, .ms = 350, .range = 120 }, .growth = .{ .hp = 36, .ad = 0.7, .armor = 0.3 }, .radius = 62, .projectile_speed = 0, .gold = 42, .xp = 99 },
+        .hen => .{ .stats = .{ .hp = 170, .ad = 3, .attack_speed = 1.0, .ms = 370, .range = 100 }, .growth = .{ .hp = 9, .ad = 0.2 }, .radius = 34, .projectile_speed = 0, .gold = 10, .xp = 26 },
+        .bug_big => .{ .stats = .{ .hp = 1050, .ad = 22, .armor = 30, .mr = 10, .attack_speed = 0.55, .ms = 240, .range = 130 }, .growth = .{ .hp = 52, .ad = 1.0, .armor = 0.7 }, .radius = 85, .projectile_speed = 0, .gold = 62, .xp = 160 },
+        .bug => .{ .stats = .{ .hp = 430, .ad = 9, .armor = 20, .attack_speed = 0.6, .ms = 260, .range = 110 }, .growth = .{ .hp = 22, .ad = 0.4, .armor = 0.4 }, .radius = 55, .projectile_speed = 0, .gold = 20, .xp = 54 },
+        else => unreachable,
+    };
+}
+/// Seconds before the first camps stand, and between a camp's clearing and its return.
+pub const camp_first: f32 = 90;
+pub const camp_back: f32 = 120;
+pub const buff_back: f32 = 240;
+/// Boons from the two buff monsters, for the killer.
+pub const boon_time: f32 = 90;
+pub const lunar_stats: Stats = .{ .mp_regen = 5, .haste = 15 }; // 月辉
+pub const ember_stats: Stats = .{ .hp_regen = 3 }; // 窑火: plus burn and slow on basic hits
+pub fn emberBurn(level: u8) f32 {
+    return 9 + 2 * @as(f32, @floatFromInt(level));
+}
+pub const ember_slow: f32 = 0.15;
 
 pub const tower_shot_speed: f32 = 1800;
 pub const tower_stats: Stats = .{ .hp = 3000, .ad = 165, .armor = 45, .mr = 45, .attack_speed = 0.83, .range = 1050 };

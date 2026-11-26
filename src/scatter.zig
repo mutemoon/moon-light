@@ -388,7 +388,7 @@ fn setPieces(gpa: std.mem.Allocator, b: *Bins) void {
                 b.put(.mouth, p, T.floor(p), g.angle(), 1.25, 1.1);
                 glows.append(gpa, .{ .p = p.add(g.norm().mul(0.9)), .hot = true }) catch {};
             },
-            'c', 'b', 'r' => { // camp dressing: offset, never on the spot itself
+            'c', 'b', 'r', 'w', 't', 'h', 'g' => { // camp dressing: offset, never on the spot itself
                 const big = s.kind != 'c';
                 const o = onto(p0, 0.5);
                 b.put(if (s.kind == 'r') .saggar else .rock_b, o, T.floor(o) - 0.08, yaw, if (big) 0.75 else 0.5, 1);

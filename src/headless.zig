@@ -16,16 +16,20 @@ pub fn main(init: std.process.Init) !void {
         const t0 = std.Io.Clock.awake.now(init.io);
         var ticks: u64 = 0;
         var peak: u32 = 0;
+        var wild: [2]u32 = .{ 0, 0 }; // monsters each team killed
         while (g.winner == null and g.time < minutes * 60) : (ticks += 1) {
             g.tick();
             peak = @max(peak, g.w.count);
+            for (g.events.items) |ev| if (ev == .kill and ev.kill.victim_kind.wild()) if (g.w.get(ev.kill.killer, .unit)) |k| if (k.team < 2) {
+                wild[k.team] += 1;
+            };
             g.events.clearRetainingCapacity();
             if (seeds == 1 and ticks % (30 * 60 * 3) == 0) report(g);
         }
         const ns: f64 = @floatFromInt(t0.durationTo(std.Io.Clock.awake.now(init.io)).nanoseconds);
         if (g.winner) |w| wins[w] += 1;
         report(g);
-        std.debug.print("seed {d}: winner {?d} at {d:.1} min, {d:.1} us/tick, peak entities {d}\n\n", .{ seed, g.winner, g.time / 60, ns / 1000 / @as(f64, @floatFromInt(ticks)), peak });
+        std.debug.print("seed {d}: winner {?d} at {d:.1} min, {d:.1} us/tick, peak entities {d}, monsters killed {d}-{d}\n\n", .{ seed, g.winner, g.time / 60, ns / 1000 / @as(f64, @floatFromInt(ticks)), peak, wild[0], wild[1] });
     }
     std.debug.print("wins: blue {d}, red {d}\n", .{ wins[0], wins[1] });
 }
@@ -37,6 +41,7 @@ fn report(g: *game.Game) void {
         const p = g.w.get(e, .pos).?.p;
         var n: u8 = 0;
         for (h.items) |i| n += @intFromBool(i != .none);
-        std.debug.print("   team{d} {s:<8} lv{d:<2} {d}/{d}/{d} cs {d:<3} gold {d:.0} items {d} at ({d:.0},{d:.0})\n", .{ t, @tagName(h.kind), h.level, h.kills, h.deaths, h.assists, h.cs, h.total_gold, n, p.x, p.y });
+        const role: []const u8 = if (g.w.get(e, .bot)) |b| (if (b.jungle) "J" else " ") else "P";
+        std.debug.print("   team{d}{s} {s:<8} lv{d:<2} {d}/{d}/{d} cs {d:<3} gold {d:.0} items {d} at ({d:.0},{d:.0})\n", .{ t, role, @tagName(h.kind), h.level, h.kills, h.deaths, h.assists, h.cs, h.total_gold, n, p.x, p.y });
     };
 }

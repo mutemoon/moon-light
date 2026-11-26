@@ -8,6 +8,7 @@ pub const Asset = enum(u8) {
     bush, reed, saggar, jar, mouth, flue,
     oak, sapling, snag, log, stump, grass, fern, bloom, vine, lily, rush, pebbles, roots, caps, trunk, // sculpt/flora.zig
     crag, boulder, ledge, cleft, // sculpt/stone.zig
+    wolf, turtle, hen, chick, beetle, golem, furnace, // sculpt/wild.zig
     _, // wall chunks follow: `chunk`
 };
 

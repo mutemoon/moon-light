@@ -13,6 +13,7 @@ pub const kits = @import("kits.zig");
 const style = @import("../style.zig");
 pub const abilities = @import("abilities.zig");
 pub const shop = @import("shop.zig");
+pub const jungle = @import("jungle.zig");
 const Vec2 = math.Vec2;
 const World = comp.World;
 
@@ -28,6 +29,8 @@ pub const Roster = types.Roster;
 
 /// Default lane of each team slot: one mid, two on each side lane.
 const slot_lanes = [team_size]u8{ 1, 0, 2, 0, 2 };
+/// The bot in this slot clears the jungle instead (its lane is where it joins the late push).
+const jungler = 3;
 
 pub const first_wave: f32 = 12;
 pub const wave_interval: f32 = 28;
@@ -71,6 +74,7 @@ pub const Game = struct {
     absent: [2][team_size]bool = @splat(@splat(false)),
     /// training / review ground: no waves or bots, shop open everywhere
     sandbox: bool = false,
+    camps: [jungle.count]jungle.Camp = @splat(.{}),
     /// Set on a mirrored match: orders go to the server instead of into this state.
     remote: ?struct { ctx: *anyopaque, send: *const fn (ctx: *anyopaque, c: Command) void } = null,
 
@@ -134,11 +138,12 @@ pub const Game = struct {
                     w.get(e, .health).?.hp = 0;
                     continue;
                 };
-                if (!opt.sandbox and !human) w.set(e, .bot, .{ .lane = lane });
+                if (!opt.sandbox and !human) w.set(e, .bot, .{ .lane = lane, .jungle = i == jungler });
             }
         }
         g.sandbox = opt.sandbox;
         if (opt.sandbox) g.next_wave = 1e9;
+        jungle.init(g, opt.sandbox);
         return g;
     }
 
@@ -197,6 +202,24 @@ pub const Game = struct {
         });
     }
 
+    pub fn spawnMonster(g: *Game, kind: data.UnitKind, p: Vec2, face: f32, camp: u8) Entity {
+        const d = data.wild(kind);
+        const min = g.time / 60;
+        var st = d.stats;
+        st.addScaled(d.growth, min);
+        return g.w.spawnWith(.{
+            .pos = comp.Position{ .p = p, .prev = p, .face = face, .prev_face = face },
+            .unit = comp.Unit{ .kind = kind, .team = jungle.neutral, .radius = d.radius, .gold = d.gold * (1 + min / 40), .xp = d.xp * (1 + min / 25) },
+            .health = comp.Health{ .hp = st.hp, .max = st.hp },
+            .stats = st,
+            .mover = comp.Mover{},
+            .order = comp.Order{},
+            .attack = comp.Attack{},
+            .buffs = comp.Buffs{},
+            .wild = comp.Wild{ .camp = camp, .home = p, .face = face },
+        });
+    }
+
     pub fn flash(g: *Game, p: Vec2, src: Entity, kind: types.Flash) void {
         g.flashLight(p, kind);
         g.emit(.{ .flash = .{ .p = p, .src = src, .kind = kind } });
@@ -248,7 +271,7 @@ pub const Game = struct {
     pub fn seen(g: *Game, e: Entity, team: u8) bool {
         const u = g.w.get(e, .unit) orelse return false;
         if (!u.alive and u.kind == .hero and g.hollow(e)) return false;
-        if (u.team == team or u.reveal > 0) return true;
+        if (u.team == team or u.team == jungle.neutral or u.reveal > 0) return true; // monsters never hide
         if (u.sheltered) return false;
         if (u.brush == 0) return true;
         var q = g.w.query(&.{.unit});
@@ -270,6 +293,7 @@ pub const Game = struct {
         while (cq.next()) |r| {
             const on = map.terrain.plateau(r.get(.pos).p.mul(1 / map.unit_per_m));
             const u = r.get(.unit);
+            if (u.team == jungle.neutral) continue;
             u.sheltered = u.alive and on == u.team + 1;
             if (u.alive and on != 0 and on != u.team + 1) climbed[on - 1] = true;
         }
@@ -384,6 +408,7 @@ pub const Game = struct {
         combat.vulnerabilitySystem(g);
         combat.statsSystem(g);
         ai.minionSystem(g);
+        jungle.system(g);
         ai.towerSystem(g);
         ai.botSystem(g);
         abilities.castSystem(g);

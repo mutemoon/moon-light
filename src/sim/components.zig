@@ -65,7 +65,7 @@ pub const Attack = struct {
     anim: f32 = 0, // 1 -> 0 after a swing, for rendering
 };
 
-pub const BuffKind = enum { none, slow, root, stun, ms, stats, shield, regen, burn, empower };
+pub const BuffKind = enum { none, slow, root, stun, ms, stats, shield, regen, burn, empower, lunar, ember };
 pub const Buff = struct {
     kind: BuffKind = .none,
     value: f32 = 0,
@@ -121,6 +121,15 @@ pub const Tower = struct {
     relight: f32 = 0, // seconds until broken barracks fire up again
 };
 
+/// A jungle monster: where it stands guard, and whether it is walking back there.
+pub const Wild = struct {
+    pub const max_count = 64;
+    camp: u8,
+    home: Vec2,
+    face: f32,
+    back: bool = false,
+};
+
 /// An ability between key press and hit.
 pub const Cast = struct { slot: u8 = 255, t: f32 = 0, at: Vec2 = .{} };
 
@@ -163,6 +172,7 @@ pub const Hero = struct {
 pub const Bot = struct {
     pub const max_count = 16;
     lane: u8,
+    jungle: bool = false, // clears camps instead of holding a lane
     think: f32 = 0,
     retreat: bool = false,
     next_item: usize = 0,
@@ -232,6 +242,7 @@ pub const Spec = struct {
     buffs: Buffs,
     lane: LaneWalker,
     tower: Tower,
+    wild: Wild,
     hero: Hero,
     bot: Bot,
     proj: Projectile,

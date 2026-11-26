@@ -512,3 +512,57 @@ test "ten players clicking across the map every tick cannot stall the simulation
     run(g, 2);
     try expect(g.w.get(g.seatHero(0), .pos).?.p.dist(goal) < from - 200 or from < 200);
 }
+
+test "jungle: camps stand at 1:30, fight back as one, give up past the leash and walk home whole" {
+    const g = try newGame();
+    defer g.destroy();
+    freeze(g);
+    g.next_wave = 1e9;
+    run(g, data.camp_first + 0.1);
+    var n: usize = 0;
+    for (g.camps) |c| for (c.members) |m| {
+        n += @intFromBool(g.aliveUnit(m) != null);
+    };
+    try expect(n == 26); // 13 a half: buff, buff, turtle, 3 wolves, 5 hens, 2 bugs
+    const wolves = for (g.camps) |c| {
+        if (c.mark == 'w' and game.jungle.half(0) == 0) break c;
+    } else unreachable;
+    const big = wolves.members[0];
+    const home = g.w.get(big, .pos).?.p;
+    g.teleport(g.player, home.add(.{ .x = 300 }));
+    g.command(g.player, .{ .attack = big });
+    run(g, 2);
+    for (wolves.members[0..3]) |m| try expect(g.w.get(m, .order).?.target.eql(g.player));
+    // Run off: they follow to the leash, then turn home and mend.
+    g.command(g.player, .{ .move = home.add(home.sub(at(53, 53)).norm().mul(-2500)) });
+    run(g, 12);
+    const hp = g.w.get(big, .health).?;
+    try expect(hp.hp == hp.max);
+    try expect(g.w.get(big, .pos).?.p.dist(home) < 60);
+}
+
+test "jungle: the blue buff monster hands its boon to the killer, and it passes on at death" {
+    const g = try newGame();
+    defer g.destroy();
+    freeze(g);
+    g.next_wave = 1e9;
+    run(g, data.camp_first + 0.1);
+    const blue = for (g.camps, 0..) |c, i| {
+        if (c.mark == 'b' and game.jungle.half(i) == 0) break c.members[0];
+    } else unreachable;
+    g.teleport(g.player, g.w.get(blue, .pos).?.p.add(.{ .x = 200 }));
+    g.command(g.player, .{ .attack = blue });
+    run(g, 1); // first blow lands: the camp now fights back instead of mending
+    g.w.get(blue, .health).?.hp = 5;
+    run(g, 3);
+    try expect(!g.w.valid(blue));
+    const b = g.w.get(g.player, .buffs).?;
+    try expect(b.has(.lunar));
+    const mp_regen = g.w.get(g.player, .stats).?.mp_regen;
+    try expect(mp_regen >= data.lunar_stats.mp_regen);
+    const foe = g.heroes[1][0];
+    g.w.get(g.player, .health).?.hp = 1;
+    g.hit(.{ .src = foe, .dst = g.player, .amount = 500, .dtype = .true_damage, .flags = .{} });
+    g.tick();
+    try expect(g.w.get(foe, .buffs).?.has(.lunar));
+}

@@ -142,6 +142,7 @@ pub fn initPipelines(r: *Renderer) !void {
         .{ .location = 7, .binding = 1, .format = v4, .offset = 16 },
         .{ .location = 8, .binding = 1, .format = v4, .offset = 32 },
         .{ .location = 9, .binding = 1, .format = v4, .offset = 48 },
+        .{ .location = 10, .binding = 1, .format = c.VK_FORMAT_R32_SFLOAT, .offset = 64 },
     };
     const sstr = [_]u32{ @sizeOf(sk.Vertex), @sizeOf(Skinned) };
     r.p_skin = try pipeline(r, "skin.vert", "skin.frag", .{ .strides = &sstr, .per_vertex = true, .attrs = &skin_attrs, .strip = false });

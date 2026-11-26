@@ -33,6 +33,8 @@ pub const celadon = hex(0x8F9A8E);
 pub const rust = hex(0x5B3D2F);
 
 pub const team = [2]RGB{ hex(0x2F7BF0), hex(0xE0402F) };
+/// Jungle monsters' eye slits: a dim lichen glow belonging to neither side.
+pub const wild = hex(0xA8B486);
 /// Each hero owns exactly one hue; every one of its effects is built from it plus `moon` and `gold`.
 pub const hue = [_]RGB{hex(0xFF9A2E)};
 
@@ -118,6 +120,7 @@ pub const Mat = enum(u8) {
     petal,
     fungus,
     lumen,
+    moss, // matted moss on jungle monsters: soft, dark, one patch
     // one silk + one glaze + one moonstone per hero
     silk_amber,
     glaze_amber,
@@ -158,6 +161,7 @@ pub const materials = blk: {
     t.set(.blade, .{ .col = blade, .fam = .leaf, .rough = 0.9 });
     t.set(.petal, .{ .col = petal, .fam = .leaf, .rough = 0.8, .glow = 0.06, .tier = .spark });
     t.set(.lumen, .{ .col = lumen, .fam = .glow, .rough = 0.5, .glow = 0.6, .tier = .spark });
+    t.set(.moss, .{ .col = hex(0x2F4234), .fam = .linen, .rough = 0.96 });
     t.set(.fungus, .{ .col = fungus, .fam = .clay, .rough = 0.8, .tier = .second });
     const per_hero = [_][3]Mat{.{ .silk_amber, .glaze_amber, .ms_amber }};
     for (per_hero, hue) |m, h| {
