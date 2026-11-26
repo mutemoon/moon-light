@@ -201,7 +201,7 @@ fn scenery(b: Builder, cam: *const Camera, time: f32) void {
                 roll = -0.06 + w;
                 yaw += w * 0.4;
             }
-            b.prop(it.asset, Mat4.trs(.init(it.p.x, it.y, -it.p.y), yaw, roll, it.s), style.porcelain);
+            b.draw(it.asset, &.{Mat4.trs(.init(it.p.x, it.y, -it.p.y), yaw, roll, it.s)}, .{ .hue = it.hue, .crack = it.vein });
         }
     };
     for (scatter.glows.items, 0..) |g, i| { // pollen over the moon-bells, embers at the kiln mouths

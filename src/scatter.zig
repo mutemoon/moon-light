@@ -5,11 +5,13 @@ const math = @import("math.zig");
 const map = @import("sim/map.zig");
 const assets = @import("assets.zig");
 const walls = @import("sculpt/terrain.zig");
+const style = @import("style.zig");
 const T = map.terrain;
 const Vec2 = math.Vec2;
 const Vec3 = math.Vec3;
 
-pub const Item = struct { asset: assets.Asset, p: Vec2, y: f32, yaw: f32, s: Vec3 };
+/// `vein` > 0: faint glowing fissures in `hue` (camp stones only).
+pub const Item = struct { asset: assets.Asset, p: Vec2, y: f32, yaw: f32, s: Vec3, hue: [3]f32 = style.gold, vein: f32 = 0 };
 pub const Lamp = struct { p: Vec2, team: u8 };
 pub var items: std.ArrayList(Item) = .empty;
 /// Items of chunk i are items[first[i]..first[i + 1]].
@@ -39,8 +41,11 @@ const Bins = struct {
     gpa: std.mem.Allocator,
     l: [assets.chunks * assets.chunks]std.ArrayList(Item) = @splat(.empty),
     fn put(b: *Bins, a: assets.Asset, p: Vec2, y: f32, yaw: f32, k: f32, tall: f32) void {
-        const c = chunkOf(p) orelse return;
-        b.l[c].append(b.gpa, .{ .asset = a, .p = p, .y = y, .yaw = yaw, .s = .init(k, k * tall, k) }) catch {};
+        b.add(.{ .asset = a, .p = p, .y = y, .yaw = yaw, .s = .init(k, k * tall, k) });
+    }
+    fn add(b: *Bins, it: Item) void {
+        const c = chunkOf(it.p) orelse return;
+        b.l[c].append(b.gpa, it) catch {};
     }
 };
 
@@ -53,6 +58,7 @@ pub fn build(gpa: std.mem.Allocator) !void {
     undergrowth(&b);
     for (&b.l) |*l| for (l.items) |it| if (it.asset == .caps or (it.asset == .bloom and rnd(@intFromFloat(it.p.x * 8), @intFromFloat(it.p.y * 8), 51) < 0.22)) try glows.append(gpa, .{ .p = it.p, .hot = false });
     facing(&b);
+    twiggy(&b);
     reeds(&b);
     setPieces(gpa, &b);
     for (&b.l, 0..) |*l, i| {
@@ -162,6 +168,30 @@ fn facing(b: *Bins) void {
     }
 }
 
+/// The red zone is the jungle between the bottom lane and mid on each side (and its turn): kiln ash, red camp light.
+fn redZone(p: Vec2) bool {
+    return (p.x - p.y) * (T.size - p.x - p.y) > 0;
+}
+
+/// Twigs wound over the moss of wall tops, in loose drifts: never a carpet.
+fn twiggy(b: *Bins) void {
+    const gap: f32 = 2.0;
+    const n: i32 = @trunc(T.size / gap);
+    var j: i32 = 0;
+    while (j < n) : (j += 1) {
+        var i: i32 = 0;
+        while (i < n) : (i += 1) {
+            const p: Vec2 = .{ .x = (@as(f32, @floatFromInt(i)) + rnd(i, j, 71)) * gap, .y = (@as(f32, @floatFromInt(j)) + rnd(i, j, 72)) * gap };
+            const d = T.wall(p);
+            if (d > -0.6 or d < -3.6 or T.rise(p) < 0.6) continue;
+            const drift = T.noise(p.x * 0.21 + 13, p.y * 0.21 + 5);
+            if (drift < -0.20 or rnd(i, j, 73) > 0.80) continue;
+            const k = 1.0 + 0.6 * rnd(i, j, 74);
+            b.put(.twigs, p, walls.topAt(p) - 0.05 * k, rnd(i, j, 75) * std.math.tau, k, 1);
+        }
+    }
+}
+
 /// Walls are dressed in groups, never sprinkled: a lead, a half-size second, small followers, and something low in front.
 /// Between groups the turf stays bare. Anchors sit on a jittered lattice and slide to the nearest wall.
 const beat: f32 = 4.4;
@@ -201,13 +231,12 @@ fn group(b: *Bins, p: Vec2, o: Vec2, al: Vec2, hand: f32, role: f32, i: i32, j: 
     const r = rnd(i, j, 7);
     const yaw = rnd(i, j, 8) * std.math.tau;
     const face = o.angle();
-    // The red zone: same hills, but now and then a maple leads the grove.
-    const red = T.built(p) > 0.5;
-    const lead = if (red and rnd(i, j, 12) < 0.16) .maple else tree(p, rnd(i, j, 6));
+    const red = redZone(p);
+    const lead = tree(p, rnd(i, j, 6));
     if (role < 0.42) { // grove
         const k = 0.98 + 0.30 * r;
-        stand(b, lead, at(p, o, al, 0, -0.35), 0.12, yaw, k, 1.0 + 0.15 * rnd(i, j, 9));
-        stand(b, if (lead == .maple) tree(p, r) else lead, at(p, o, al, hand * (1.35 + 0.3 * r), -0.1), 0.10, yaw + 2, k * 0.64, 1.05);
+        stand(b, lead, at(p, o, al, 0, -0.35), 0.12, yaw, k, 1.0 + 0.35 * rnd(i, j, 9));
+        stand(b, lead, at(p, o, al, hand * (1.35 + 0.3 * r), -0.1), 0.10, yaw + 2, k * 0.64, 1.0 + 0.4 * rnd(i, j, 14));
         if (r > 0.35) stand(b, .sapling, at(p, o, al, hand * -1.15, 0.0), 0.10, yaw + 4, k * 0.46, 0.95);
         stand(b, .bush, at(p, o, al, hand * 0.60, 0.50), 0.05, yaw + 1, 0.62 + 0.2 * r, 0.95);
         stand(b, .bush, at(p, o, al, hand * 2.2, 0.35), 0.05, yaw + 5, 0.40, 0.9);
@@ -340,6 +369,15 @@ fn setPieces(gpa: std.mem.Allocator, b: *Bins) void {
                 if (big) {
                     const q = p0.add(Vec2.fromAngle(yaw).mul(0.6));
                     b.put(.rubble, q, T.floor(q) - 0.2, yaw, 0.9, 0.6);
+                }
+                // One or two stones at the wall foot carry faint fissures: blue light in the blue zone, red in the red.
+                const hue = style.team[if (redZone(p0)) 1 else 0];
+                const side = Vec2.fromAngle(yaw + 1.9);
+                const a0 = onto(p0.add(side.mul(2.2)), -0.15);
+                b.add(.{ .asset = if (big) .crag else .boulder, .p = a0, .y = T.floor(a0) - 0.15, .yaw = yaw * 3, .s = .init(0.75, if (big) 0.8 else 0.75, 0.75), .hue = hue, .vein = 1 });
+                if (big) {
+                    const a1 = onto(p0.add(side.mul(-2.6)), 0.05);
+                    b.add(.{ .asset = .boulder, .p = a1, .y = T.floor(a1) - 0.12, .yaw = yaw * 5 + 1, .s = .init(0.55, 0.5, 0.55), .hue = hue, .vein = 0.7 });
                 }
             },
             else => {},

@@ -3,6 +3,8 @@
 #include "common.glsl"
 #include "noise.glsl"
 #include "lit.glsl"
+#include "terrain.glsl"
+#include "paint.glsl"
 layout(location = 0) in vec3 v_pos;
 layout(location = 1) in vec3 v_normal;
 layout(location = 2) in vec4 v_color;
@@ -71,6 +73,7 @@ void main() {
     float metal = v_mat.x, rough = clamp(v_mat.y, 0.08, 1.0), ao = v_mat.z;
     float edge = (v_mat.w - 0.5) * 2.0;
     vec3 base = srgb(v_color.rgb);
+    float tone_lit = 1.0;
 
     // Shared hand-painted treatment: broad value variation, darker recesses, lighter edges.
     if (var < 0.0) var = v_fam == FAM_rock ? n1(v_bind * 2.2, w) : v_fam == FAM_leaf ? 0.5 : n3(v_bind * 6.0, w);
@@ -88,25 +91,48 @@ void main() {
         base = mix(base, base * 1.28, smoothstep(0.45, 0.8, n3(v_bind * 2.6 + 4.0, w)) * smoothstep(0.0, 0.8, gn.y + 0.3));
     }
     if (v_fam == FAM_rock) { // walls and loose stone: painted planes, mossed on top
+        float loose = v_mat.x; // standing stones and loose rock bare their faces; turf mounds stay green
         metal = 0.0;
         vec3 p = v_pos;
         float lo = vnoise(p.xz * 0.22 + p.y * 0.15);
         // One stone colour, two values by facing; the shade side stays flat.
         vec3 wild = base * (0.92 + 0.14 * smoothstep(0.40, 0.60, lo));
         wild *= mix(0.70, 1.06, smoothstep(0.05, 0.55, gn.y + 0.25));
+        // Bedding: tilted layers of unequal depth, a dark seam between them, a shade apart in tone. Faces only.
+        float bed = v_bind.y * 2.4 + dot(v_bind.xz, vec2(0.42, -0.26)) + vnoise(v_bind.xz * 1.1 + 5.0) * 0.7;
+        bed += 0.35 * sin(bed * 0.9 + 1.3);
+        float layer = floor(bed), f = fract(bed), fw = fwidth(bed);
+        float face = smoothstep(0.80, 0.55, abs(gn.y)) * loose;
+        wild *= 1.0 + (h21(vec2(layer, 7.0)) - 0.5) * 0.14 * face;
+        float seam = 1.0 - smoothstep(0.0, 0.07 + fw, min(f, 1.0 - f) - 0.015);
+        wild *= 1.0 - 0.40 * seam * face * smoothstep(0.30, 0.60, vnoise(v_bind.xz * 2.0 + layer));
         // Pale highlights on some edges only: a slow mask says which runs of edge are cut sharp, the rest stay blunt.
         float keen = smoothstep(0.52, 0.60, vnoise(p.xz * 0.55 + p.y * 0.4 + 11.0));
         float ridge = smoothstep(0.30, 0.42, edge) * keen + smoothstep(0.45, 0.85, edge) * 0.25 * (1.0 - keen);
         wild = mix(wild, srgb(ST_mist) * 0.75, ridge * 0.55 * smoothstep(-0.3, 0.4, gn.y));
         wild = mix(wild, wild * 0.72, cav * 0.6);
         base = wild;
-        // Turf on whatever faces the sky: one green, a pale lip where it breaks over, a dark line under the lip.
+        // Turf on whatever faces the sky. On stone only about half wear it, some just a scrap on the very top.
+        float mossy = mix(1.0, smoothstep(0.38, 0.62, vnoise(p.xz * 0.30 + 71.0)), loose);
         float hem = gn.y + (vnoise(p.xz * 1.4 + p.y) - 0.5) * 0.26 + (lo - 0.5) * 0.18;
-        float sky = smoothstep(0.62, 0.66, hem);
-        base *= 1.0 - 0.32 * smoothstep(0.52, 0.62, hem) * (1.0 - sky);
+        float th = mix(1.30, 0.62, mossy);
+        float sky = smoothstep(th, th + 0.04, hem);
+        base *= 1.0 - 0.32 * smoothstep(th - 0.10, th, hem) * (1.0 - sky);
         vec3 turf_ = mix(srgb(ST_moss_hi), srgb(ST_turf) * 1.2, 0.55);
         turf_ = mix(turf_, srgb(ST_fern_lo) * 1.3, smoothstep(0.55, 0.62, vnoise(p.xz * 0.09 + 30.0)) * 0.5);
-        turf_ = mix(turf_, turf_ * 1.28, smoothstep(0.70, 0.64, hem) * sky);
+        // Crests yellow-green, falling to plain green down the slope.
+        float rel = p.y - floor_h(vec2(p.x, -p.z));
+        float crest = smoothstep(0.25, 1.9, rel) * smoothstep(0.55, 0.95, gn.y);
+        turf_ = mix(turf_, srgb(ST_leaf_top), crest * 0.55);
+        // Brush dabs laid in drifting directions: a few tones of one green, never a new colour.
+        float ang = vnoise(p.xz * 0.07 + 3.0) * 6.2832;
+        vec2 dq = mat2(cos(ang), -sin(ang), sin(ang), cos(ang)) * p.xz;
+        vec2 at_;
+        vec3 dab = dabs(dq, vec2(0.95, 0.20), 11.0, at_);
+        vec3 dab2 = dabs(dq * 1.6 + 7.0, vec2(0.95, 0.20), 23.0, at_);
+        turf_ *= mix(0.95, 1.07, dab.x * dab.z) * mix(1.0, 0.95, dab2.x * (1.0 - dab2.z));
+        turf_ = mix(turf_, srgb(ST_leaf_top), dab.x * step(0.72, dab.y) * (0.12 + 0.20 * crest));
+        turf_ = mix(turf_, turf_ * 1.22, smoothstep(th + 0.08, th + 0.02, hem) * sky);
         base = mix(base, turf_, sky);
         ao = mix(0.75, 1.0, ao);
         vec2 q = max(max(vec2(-p.x, p.z), vec2(p.x, -p.z) - 140.0), vec2(0)); // lint:ok
@@ -115,10 +141,21 @@ void main() {
     }
     if (v_fam == FAM_leaf) {
         // Whole masses, not leaves: one colour per plant from the stand it grows in; light and shade are lit()'s two bands.
+        float across = v_mat.x, along = v_mat.w; // clump coordinates (sculpt/foliage.zig)
+        metal = 0.0;
         float stand = vnoise(v_pos.xz * 0.07 + 4.0);
-        bool red = base.r > base.g;
-        if (!red) base = mix(base, srgb(ST_blade) / 0.14 * dot(base, vec3(0.33)), smoothstep(0.45, 0.75, stand) * 0.45);
-        base *= mix(0.92, 1.08, stand) * mix(0.90, 1.0, smoothstep(0.3, 0.9, ao));
+        base = mix(base, srgb(ST_blade) / 0.14 * dot(base, vec3(0.33)), smoothstep(0.45, 0.75, stand) * 0.30);
+        base *= mix(0.94, 1.06, stand) * mix(0.90, 1.0, smoothstep(0.3, 0.9, ao));
+        // Strokes run from the root of each clump to its head; the head drags dry and a little yellower.
+        float clump = step(0.01, across); // sculpted grass and ivy have no clump coordinates
+        float seed = dot(floor(v_bind * 2.5), vec3(1.7, 9.2, 4.1));
+        float bristle = mix(0.5, vnoise(vec2(across * 7.0 + seed, along * 1.5)), clump);
+        float dry = clump * smoothstep(0.62, 0.95, along) * smoothstep(0.50, 0.70, vnoise(vec2(across * 12.0 + seed, along * 3.0)));
+        // Lit side only, so the shade stays one flat value: each clump darkens toward its root and under the tier above.
+        tone_lit = mix(0.92, 1.08, bristle) * mix(0.60, 1.08, smoothstep(0.30, 0.95, along) * clump + (1.0 - clump));
+        base = mix(base, srgb(ST_leaf_top), dry * 0.30);
+        // The line between light and shade breaks along the same strokes instead of running smooth.
+        n = normalize(n + normalize(frame.sun.xyz) * (bristle - 0.5) * 0.55);
         ao = mix(0.88, 1.0, ao);
     }
     base = mix(base, srgb(ST_mist), v_inst.z * 0.6);
@@ -135,6 +172,17 @@ void main() {
         base = mix(base, v_fam == FAM_clay ? srgb(ST_soot) * 0.5 : srgb(ST_gold), crack);
         metal = mix(metal, v_fam == FAM_clay ? 0.0 : 1.0, crack);
         rough = mix(rough, v_fam == FAM_clay ? 0.8 : 0.3, crack);
+    }
+
+    // Camp stones: a few faint fissures in the zone's colour, breathing slowly. Never brighter than the moon caps.
+    float vein = 0.0;
+    if (v_hue.a > 0.01 && v_fam == FAM_rock) {
+        // One or two wandering lines, not a net: the mid isoline of a slow noise, kept only where a second noise allows.
+        float s = abs(n3(v_bind * 0.9 + 2.0, w) - 0.5);
+        float reach = smoothstep(0.48, 0.62, vnoise(v_bind.xz * 0.9 + v_bind.y * 0.7 + 3.0)) * v_hue.a;
+        float wd = 0.022 * reach;
+        vein = smoothstep(wd, wd * 0.25, s) * step(0.01, reach) * smoothstep(-0.2, 0.3, 1.0 - abs(gn.y));
+        base = mix(base, srgb(ST_soot) * 0.6, vein);
     }
 
     // A blow splits the struck side only: coarse dark cracks lit from inside by the colour of the damage. Never a white-out.
@@ -155,7 +203,7 @@ void main() {
         sore = tint * (cut * smoothstep(0.25, 0.8, side) * 1.15 + halo * 0.10 + rim * side * 0.10);
     }
 
-    Surface s = Surface(v_pos, n, gn, base, metal, rough, ao, v_fam);
+    Surface s = Surface(v_pos, n, gn, base, metal, rough, ao, v_fam, tone_lit);
     vec3 col = lit(s);
     if (v_color.a > 0.02) {
         vec3 c = srgb(v_color.rgb);
@@ -167,6 +215,7 @@ void main() {
     vec3 hue = srgb(v_hue.rgb);
     float beat = 0.75 + 0.25 * sin(frame.sun.w * 4.0);
     col += hue * (crack * 1.3 + seam_glow * 0.22) * beat * v_hue.a;
+    col += hue * vein * (0.30 + 0.10 * sin(frame.sun.w * 1.3 + v_bind.x * 2.0));
     col += sore;
     col += ST_moon * v_inst.y; // outline checks only (look.zig)
     if (v_fam == FAM_rock || v_fam == FAM_leaf) { // the land dissolves into night past the edge

@@ -31,66 +31,55 @@ fn heart(p: V, r_: S, comptime sprays: []const Spray) S {
     }
     return r;
 }
-/// Cloud pine: a bent trunk offering flat spiky pads at four heights, the largest low on the windward side.
+/// Cloud pine: a bent, tall trunk offering three flat pads, far apart; the largest low on the windward side.
 const pine_leaves = [_]Spray{
-    .{ .at = v(0.86, 1.62, 0.32), .r = 0.92, .h = 0.46, .n = 13, .turn = 0.4, .cone = 0.75 },
-    .{ .at = v(-0.64, 1.78, -0.22), .r = 0.66, .h = 0.36, .n = 10, .turn = 2.0, .cone = 0.75 },
-    .{ .at = v(-0.12, 2.30, -0.04), .r = 0.88, .h = 0.50, .n = 13, .turn = 4.1, .cone = 0.75 },
-    .{ .at = v(0.10, 2.64, 0.04), .r = 0.56, .h = 0.44, .n = 9, .turn = 2.7, .cone = 0.8 },
-    .{ .at = v(-0.04, 2.98, 0.02), .r = 0.28, .h = 0.42, .n = 6, .turn = 1.2 },
+    .{ .at = v(0.62, 2.02, 0.24), .r = 0.80, .h = 0.44, .n = 12, .turn = 0.4, .cone = 0.75 },
+    .{ .at = v(-0.46, 2.78, -0.16), .r = 0.56, .h = 0.40, .n = 9, .turn = 2.0, .cone = 0.75 },
+    .{ .at = v(0.02, 3.62, 0.02), .r = 0.30, .h = 0.62, .n = 7, .turn = 1.2 },
 };
 fn pineA(p: V) S {
-    var t = cap(p, v(0, -0.1, 0), v(0.24, 0.8, 0.05), 0.25, 0.17);
-    t = smin(t, cap(p, v(0.24, 0.8, 0.05), v(-0.16, 1.95, -0.05), 0.17, 0.09), 0.10);
-    t = smin(t, cap(p, v(0.2, 0.85, 0), v(0.80, 1.25, 0.30), 0.10, 0.06), 0.07);
+    var t = cap(p, v(0, -0.1, 0), v(0.20, 1.1, 0.05), 0.22, 0.15);
+    t = smin(t, cap(p, v(0.20, 1.1, 0.05), v(-0.10, 2.40, -0.05), 0.15, 0.08), 0.10);
+    t = smin(t, cap(p, v(-0.10, 2.40, -0.05), v(0.02, 3.30, 0.0), 0.08, 0.05), 0.06);
+    t = smin(t, cap(p, v(0.16, 1.35, 0), v(0.58, 1.78, 0.22), 0.09, 0.05), 0.07);
     return heart(p, m(t, c(.bough)), &pine_leaves);
 }
-/// Tiered cedar: skirts of barbed blades, each slipped off the axis, the second one the widest.
+/// Tiered cedar: seven skirts in a rhythm, three crowded low, a gap, two, a wider gap, a spire.
 const cedar_leaves = [_]Spray{
-    .{ .at = v(0.04, 1.16, 0.04), .r = 0.94, .h = 0.72, .n = 13, .turn = 0.3 },
-    .{ .at = v(-0.07, 1.58, -0.05), .r = 0.98, .h = 0.74, .n = 13, .turn = 1.9 },
-    .{ .at = v(0.07, 2.00, 0.03), .r = 0.74, .h = 0.68, .n = 11, .turn = 3.6 },
-    .{ .at = v(-0.03, 2.38, -0.02), .r = 0.54, .h = 0.62, .n = 9, .turn = 5.0 },
-    .{ .at = v(0.04, 2.74, 0.02), .r = 0.36, .h = 0.56, .n = 7, .turn = 0.8 },
-    .{ .at = v(0.08, 3.06, 0.03), .r = 0.18, .h = 0.50, .n = 5, .rows = 1, .turn = 2.2 },
+    .{ .at = v(0.04, 1.34, 0.04), .r = 0.70, .h = 0.62, .n = 12, .turn = 0.3 },
+    .{ .at = v(-0.05, 1.62, -0.04), .r = 0.76, .h = 0.60, .n = 12, .turn = 1.9 },
+    .{ .at = v(0.05, 1.88, 0.03), .r = 0.62, .h = 0.56, .n = 11, .turn = 3.6 },
+    .{ .at = v(-0.03, 2.52, -0.02), .r = 0.50, .h = 0.58, .n = 9, .turn = 5.0 },
+    .{ .at = v(0.04, 2.78, 0.02), .r = 0.42, .h = 0.52, .n = 8, .turn = 0.8 },
+    .{ .at = v(0.06, 3.46, 0.03), .r = 0.26, .h = 0.56, .n = 6, .turn = 2.2 },
+    .{ .at = v(0.07, 3.86, 0.03), .r = 0.12, .h = 0.46, .n = 4, .rows = 1, .turn = 4.4 },
 };
 fn pineB(p: V) S {
-    return heart(p, m(cap(p, v(0, -0.1, 0), v(0.06, 2.6, 0), 0.20, 0.06), c(.bough)), &cedar_leaves);
+    return heart(p, m(cap(p, v(0, -0.1, 0), v(0.06, 3.4, 0), 0.18, 0.05), c(.bough)), &cedar_leaves);
 }
-/// Broadleaf: one great head, a half-size one leaning on it, a knot of leaves low on the lee side.
+/// Broadleaf: one tall head, a half-size one leaning on it, a knot of clumps low on the lee side.
 const oak_leaves = [_]Spray{
-    .{ .at = v(0.34, 2.72, -0.04), .r = 1.08, .h = 1.10, .n = 13, .rows = 4, .turn = 0.2, .cone = 0.10, .wide = 1.10 },
-    .{ .at = v(-0.92, 1.96, 0.36), .r = 0.62, .h = 0.66, .n = 9, .rows = 3, .turn = 5.0, .cone = 0.12, .wide = 1.15 },
-    .{ .at = v(0.70, 1.66, 0.86), .r = 0.44, .h = 0.48, .n = 8, .rows = 2, .turn = 1.0, .cone = 0.15, .wide = 1.15 },
+    .{ .at = v(0.20, 3.36, -0.04), .r = 0.80, .h = 1.30, .n = 12, .rows = 4, .turn = 0.2, .cone = 0.25, .wide = 1.05 },
+    .{ .at = v(-0.66, 2.38, 0.28), .r = 0.48, .h = 0.70, .n = 9, .rows = 3, .turn = 5.0, .cone = 0.2, .wide = 1.10 },
+    .{ .at = v(0.52, 1.88, 0.62), .r = 0.34, .h = 0.46, .n = 7, .rows = 2, .turn = 1.0, .cone = 0.2, .wide = 1.10 },
 };
 fn oak(p: V) S {
-    return heart(p, oakWood(p), &oak_leaves);
+    var t = cap(p, v(0, -0.1, 0), v(-0.14, 0.95, 0.08), 0.30, 0.20);
+    t = smin(t, cap(p, v(-0.14, 0.95, 0.08), v(0.18, 2.3, 0), 0.20, 0.11), 0.12);
+    t = smin(t, cap(p, v(-0.14, 1.0, 0.08), v(-0.64, 1.75, 0.26), 0.11, 0.06), 0.10);
+    for ([_][3]f32{ .{ 0.3, 0.60, 0.12 }, .{ 2.1, 0.44, 0.09 }, .{ 4.4, 0.70, 0.13 } }) |k| t = smin(t, cap(p, v(0, 0.18, 0), v(@cos(k[0]) * k[1], -0.06, @sin(k[0]) * k[1]), k[2], 0.05), 0.12);
+    return heart(p, m(t, c(.bough)), &oak_leaves);
 }
-fn oakWood(p: V) S {
-    var t = cap(p, v(0, -0.1, 0), v(-0.20, 0.75, 0.10), 0.34, 0.22);
-    t = smin(t, cap(p, v(-0.20, 0.75, 0.10), v(0.30, 1.7, 0), 0.22, 0.13), 0.12);
-    t = smin(t, cap(p, v(-0.20, 0.8, 0.10), v(-0.90, 1.40, 0.30), 0.13, 0.07), 0.10);
-    for ([_][3]f32{ .{ 0.3, 0.66, 0.13 }, .{ 2.1, 0.50, 0.10 }, .{ 4.4, 0.78, 0.14 } }) |k| t = smin(t, cap(p, v(0, 0.18, 0), v(@cos(k[0]) * k[1], -0.06, @sin(k[0]) * k[1]), k[2], 0.05), 0.12);
-    return m(t, c(.bough));
-}
-/// Red-zone maple: the oak's frame wearing the one red the forest allows.
-const maple_leaves = blk: {
-    var l = oak_leaves;
-    for (&l) |*x| x.red = true;
-    break :blk l;
-};
-fn maple(p: V) S {
-    return heart(p, oakWood(p), &maple_leaves);
-}
-/// Young tree: narrow, three steep skirts and a leader that outgrew them.
+/// Young tree: very narrow, four skirts with the gaps opening upward, a leader that outgrew them.
 const sapling_leaves = [_]Spray{
-    .{ .at = v(0.08, 1.36, 0.04), .r = 0.56, .h = 0.74, .n = 9, .turn = 0.9 },
-    .{ .at = v(-0.03, 1.86, 0.0), .r = 0.44, .h = 0.70, .n = 8, .turn = 3.2 },
-    .{ .at = v(-0.09, 2.40, 0.03), .r = 0.27, .h = 0.70, .n = 6, .turn = 5.1 },
+    .{ .at = v(0.06, 1.42, 0.03), .r = 0.44, .h = 0.62, .n = 9, .turn = 0.9 },
+    .{ .at = v(-0.02, 1.70, 0.0), .r = 0.38, .h = 0.56, .n = 8, .turn = 3.2 },
+    .{ .at = v(-0.06, 2.30, 0.02), .r = 0.28, .h = 0.58, .n = 6, .turn = 5.1 },
+    .{ .at = v(-0.08, 3.12, 0.03), .r = 0.16, .h = 0.62, .n = 5, .rows = 1, .turn = 2.0 },
 };
 fn sapling(p: V) S {
-    var t = cap(p, v(0, -0.1, 0), v(0.10, 1.0, 0.04), 0.11, 0.07);
-    t = smin(t, cap(p, v(0.10, 1.0, 0.04), v(-0.06, 2.0, 0.0), 0.07, 0.04), 0.05);
+    var t = cap(p, v(0, -0.1, 0), v(0.08, 1.2, 0.03), 0.10, 0.06);
+    t = smin(t, cap(p, v(0.08, 1.2, 0.03), v(-0.07, 2.8, 0.0), 0.06, 0.03), 0.05);
     return heart(p, m(t, c(.bough)), &sapling_leaves);
 }
 /// Scrub: a fountain of blades and a much smaller one at its knee.
@@ -252,6 +241,47 @@ fn roots(p: V) S {
     return m(smax(t + 0.02 * s.noise(p, 8), -p.y - 0.1, 0.02), if (s.noise(p, 2.4) > 0.1) c(.sward) else c(.bough));
 }
 
+/// Twigs wound over the moss: three stems curling at different rates, a few forks, dipping in and out of the turf.
+const twig_segs = blk: {
+    @setEvalBranchQuota(400000);
+    var out: [96][8]f32 = undefined; // a xyz, b xyz, radius at a, radius at b
+    var n: usize = 0;
+    // start x, z, heading, curl per metre, length, base radius
+    const stems = [_][6]f32{ .{ -0.78, 0.12, 0.2, 2.6, 2.0, 0.072 }, .{ 0.20, -0.62, 2.1, -1.5, 1.35, 0.056 }, .{ 0.46, 0.52, 4.0, 3.8, 0.95, 0.042 } };
+    const step = 0.12;
+    for (stems, 0..) |st, si| {
+        var x = st[0];
+        var z = st[1];
+        var h = st[2];
+        const steps: usize = @intFromFloat(@round(st[4] / step));
+        var prev = [3]f32{ x, -0.02, z };
+        for (0..steps) |i| {
+            const t0 = @as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(steps));
+            const t = @as(f32, @floatFromInt(i + 1)) / @as(f32, @floatFromInt(steps));
+            h += st[3] * step * (0.5 + 1.1 * t);
+            x += @cos(h) * step;
+            z += @sin(h) * step;
+            const y = 0.02 + 0.06 * @sin(t * std.math.pi * (2.0 + @as(f32, @floatFromInt(si)) * 0.7) + @as(f32, @floatFromInt(si)));
+            const cur = [3]f32{ x, y, z };
+            out[n] = .{ prev[0], prev[1], prev[2], cur[0], cur[1], cur[2], st[5] * (1 - 0.72 * t0), st[5] * (1 - 0.72 * t) };
+            n += 1;
+            if (i % 5 == 2 and t < 0.8) { // a fork, always to the outside of the curl
+                const fh = h - std.math.sign(st[3]) * (0.9 + 0.3 * t);
+                const len = 0.30 - 0.12 * t;
+                out[n] = .{ x, y, z, x + @cos(fh) * len, y + 0.03, z + @sin(fh) * len, st[5] * 0.55 * (1 - 0.7 * t), 0.009 };
+                n += 1;
+            }
+            prev = cur;
+        }
+    }
+    break :blk out[0..n].*;
+};
+fn twigs(p: V) S {
+    var d: f32 = 9;
+    for (twig_segs) |k| d = @min(d, cap(p, v(k[0], k[1], k[2]), v(k[3], k[4], k[5]), k[6], k[7]));
+    return m(smax(d + 0.006 * s.noise(p, 30), -p.y - 0.06, 0.01), c(.bough));
+}
+
 fn leafy(comptime name: []const u8, comptime f: fn (V) S, lo: V, hi: V, cell: f32, comptime sprays: []const Spray) [1]Part {
     var r = one(name, f, lo, hi, cell);
     r[0].leaves = sprays;
@@ -260,12 +290,11 @@ fn leafy(comptime name: []const u8, comptime f: fn (V) S, lo: V, hi: V, cell: f3
 fn one(comptime name: []const u8, comptime f: fn (V) S, lo: V, hi: V, cell: f32) [1]Part {
     return .{.{ .name = name, .f = f, .lo = lo, .hi = hi, .cell = cell, .chain = root }};
 }
-pub const pine_a = leafy("pine", pineA, v(-1.2, -0.15, -0.9), v(1.5, 3.0, 1.0), 0.085, &pine_leaves);
-pub const pine_b = leafy("cedar", pineB, v(-0.8, -0.15, -0.8), v(0.8, 3.0, 0.8), 0.085, &cedar_leaves);
+pub const pine_a = leafy("pine", pineA, v(-1.0, -0.15, -0.8), v(1.3, 3.6, 0.9), 0.085, &pine_leaves);
+pub const pine_b = leafy("cedar", pineB, v(-0.7, -0.15, -0.7), v(0.7, 3.8, 0.7), 0.085, &cedar_leaves);
 pub const bush_ = leafy("bush", bush, v(-0.6, -0.1, -0.6), v(0.9, 0.8, 0.7), 0.070, &bush_leaves);
-pub const maple_ = leafy("maple", maple, v(-1.5, -0.15, -0.9), v(1.2, 2.8, 1.3), 0.085, &maple_leaves);
-const oak_ = leafy("oak", oak, v(-1.5, -0.15, -0.9), v(1.2, 2.8, 1.3), 0.085, &oak_leaves);
-const sapling_ = leafy("sapling", sapling, v(-0.5, -0.15, -0.5), v(0.6, 2.5, 0.5), 0.070, &sapling_leaves);
+const oak_ = leafy("oak", oak, v(-1.3, -0.15, -0.9), v(1.1, 3.0, 1.2), 0.085, &oak_leaves);
+const sapling_ = leafy("sapling", sapling, v(-0.5, -0.15, -0.5), v(0.5, 3.2, 0.5), 0.070, &sapling_leaves);
 const snag_ = one("snag", snag, v(-0.8, -0.15, -0.7), v(1.1, 2.9, 0.7), 0.048);
 const log_ = one("log", log, v(-1.5, -0.12, -0.5), v(1.4, 0.8, 0.6), 0.046);
 const stump_ = one("stump", stump, v(-0.95, -0.12, -0.8), v(1.15, 0.95, 0.9), 0.042);
@@ -278,6 +307,7 @@ const rush_ = one("rush", rush, v(-0.4, -0.1, -0.4), v(0.5, 1.0, 0.4), 0.026);
 const caps_ = one("caps", caps, v(-0.5, -0.06, -0.5), v(0.6, 0.55, 0.5), 0.022);
 const pebbles_ = one("pebbles", pebbles, v(-0.6, -0.06, -0.6), v(0.8, 0.3, 0.5), 0.036);
 const roots_ = one("roots", roots, v(-0.5, -0.12, -0.9), v(1.2, 1.1, 0.9), 0.040);
+const twigs_ = one("twigs", twigs, v(-1.3, -0.10, -0.9), v(1.2, 0.20, 1.3), 0.018);
 
 /// In assets.zig order, after props.
-pub const all = [_][]const Part{ &oak_, &sapling_, &snag_, &log_, &stump_, &grass_, &fern_, &bloom_, &vine_, &lily_, &rush_, &pebbles_, &roots_, &maple_, &caps_ };
+pub const all = [_][]const Part{ &oak_, &sapling_, &snag_, &log_, &stump_, &grass_, &fern_, &bloom_, &vine_, &lily_, &rush_, &pebbles_, &roots_, &caps_, &twigs_ };

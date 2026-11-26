@@ -48,7 +48,6 @@ pub const sward = hex(0x33503F);
 pub const blade = hex(0x4F6750);
 pub const petal = hex(0xA9B7B4); // the only pale thing on the forest floor
 pub const fungus = hex(0x7A5A40);
-pub const maple = hex(0x5E3027); // red-zone accent leaves, a few trees only
 pub const lumen = hex(0x6FCFB4); // moon-cap glow: the only cold light on the floor
 
 // Ground. Kept dark and unsaturated so characters read: forest floor by moonlight, greener than blue.
@@ -72,6 +71,7 @@ pub const water_lo = hex(0x101E25);
 pub const water_hi = hex(0x22383E);
 pub const leaf_lo = hex(0x1A302C);
 pub const leaf_hi = hex(0x2B4A40);
+pub const leaf_top = hex(0x485E36); // crown tops and moss crests: yellow-green, fading down into leaf_hi
 
 // ---------------------------------------------------------------- materials
 /// Shader-side surface behaviour. Order is mirrored into GLSL as FAM_*.
@@ -110,6 +110,7 @@ pub const Mat = enum(u8) {
     tint, // effect debris, coloured per instance
     cliff, // wild walls
     kiln, // masonry walls
+    crag, // loose stone: rock family with `metal` 1 as the flag for bare faces, strata and patchy moss
     reed, // moon-bleached grass
     bough, // living bark
     sward,
@@ -150,6 +151,7 @@ pub const materials = blk: {
     t.set(.tint, .{ .col = porcelain, .fam = .clay, .rough = 0.7, .team = true });
     t.set(.cliff, .{ .col = cliff, .fam = .rock, .rough = 0.92 });
     t.set(.kiln, .{ .col = kiln, .fam = .rock, .rough = 0.9 });
+    t.set(.crag, .{ .col = cliff, .fam = .rock, .metal = 1, .rough = 0.92 });
     t.set(.reed, .{ .col = reed, .fam = .leaf, .rough = 0.9 });
     t.set(.bough, .{ .col = bough, .fam = .wood, .rough = 0.85 });
     t.set(.sward, .{ .col = sward, .fam = .leaf, .rough = 0.92 });

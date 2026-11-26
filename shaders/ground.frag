@@ -250,6 +250,6 @@ void main() {
     }
     vec2 o = max(max(-p, p - MAP), vec2(0));
     float fog = exp(-length(o) * 0.16);
-    Surface s = Surface(v_pos, n, gn, base * mix(0.25, 1.0, fog), 0.0, rough, ao, FAM_stone);
+    Surface s = Surface(v_pos, n, gn, base * mix(0.25, 1.0, fog), 0.0, rough, ao, FAM_stone, 1.0);
     o_color = vec4(mix(srgb(ST_ink), lit(s), fog), 1.0);
 }

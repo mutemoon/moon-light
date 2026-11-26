@@ -19,7 +19,7 @@ fn block(p: V, at: V, half: V, yaw: f32, lean: f32, r: f32) f32 {
     return smax(d, (-q.x * 0.70 + q.z * 0.60 + q.y * 0.18) - (half.x * 0.52 + half.z * 0.46), r);
 }
 fn dress(p: V, d: f32) S {
-    return s.m(smax(d * 0.85, -p.y - 0.2, 0.02), c(.cliff)); // the shader lays the turf
+    return s.m(smax(d * 0.85, -p.y - 0.2, 0.02), c(.crag)); // the shader lays patchy turf and strata
 }
 /// Three stones shoulder to shoulder: one tall, one half, one a wedge at the foot.
 fn crag(p: V) S {

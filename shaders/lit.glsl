@@ -1,6 +1,6 @@
 // The single lighting model. Every opaque surface (characters, props, ground) goes through lit().
 #include "style.glsl"
-struct Surface { vec3 pos, n, gn, base; float metal, rough, ao; uint fam; };
+struct Surface { vec3 pos, n, gn, base; float metal, rough, ao; uint fam; float tone; }; // tone scales the lit side only
 
 // Night sky with one big moon, for reflections.
 vec3 env(vec3 d, float rough) {
@@ -47,7 +47,7 @@ vec3 lit(Surface s) {
     vec3 F = f0 + (1.0 - f0) * pow(1.0 - lh, 5.0);
 
     vec3 sun = ST_sun_col * dapple(s.pos);
-    vec3 c = diff * key * sun + min(D * G, 8.0) * F * nl * sun * sh;
+    vec3 c = diff * key * sun * s.tone + min(D * G, 8.0) * F * nl * sun * sh;
     float occ = s.ao * mix(1.0, s.ao, 0.5);
     c += diff * mix(ST_bounce_col, ST_sky_col, s.n.y * 0.5 + 0.5) * occ;
     vec3 Fr = f0 + (max(vec3(1.0 - s.rough), f0) - f0) * pow(1.0 - nv, 5.0);

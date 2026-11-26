@@ -18,7 +18,8 @@
 12. **联机平台** ｜ net-arch.md、web.md ｜ 剩：部署控制面到 ocd（cloudflare.config.ts 未写、备份恢复演练）、HTTPS 与邮件、官网下载页与回放、联机选人（有第 2 位英雄后）、gamed 录制上传、断线进度
 
 ## 小修
-- 新地形：高地坡口仍 8 米宽，与加宽后的兵线收口偏急；红区墙偏平直，缺塌角
+- 新地形：高地坡口仍 8 米宽，与加宽后的兵线收口偏急；基地窑墙（M）仍横平竖直
+- 野区：近看（zoom 8）亮部树冠仍偏平，枝团层次只在侧面明显；盘枝只长在墙顶，散石顶上的苔还没有；营地仍无野怪
 - sim 循环依赖未拆净：`Game` 结构与 `tick` 仍在 game.zig，combat/ai/movement/abilities/kits/shop 仍 import game.zig（约 190 处 `g.method()` 调用）。彻底拆开需把 Game 状态移到 state.zig，系统改为自由函数
 - tick 约 24 µs：nav 格子 50 单位（280×280），`snap` 与 A* 仍偏贵
 - 审阅场地被墙挡：`anim:warden` 的 E 行冲进墙后、cast 取景被遮；需要一块空场或关掉墙

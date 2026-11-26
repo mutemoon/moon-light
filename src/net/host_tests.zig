@@ -141,12 +141,20 @@ test "fog: a hero in brush is absent from the enemy's bytes and back when it act
     for (0..10) |i| h.control(@intCast(i), true);
     var dummy: u8 = 0;
     const out: host_mod.Out = .{ .ctx = &dummy, .send = Null.send };
-    // Any brush cell will do; look for one on the half-metre lattice.
+    // Any brush will do, but deep in its patch: a bot's first step must not carry the hero out of it.
+    const T = game.map.terrain;
     const bush = blk: {
         var y: f32 = 5;
         while (y < 135) : (y += 0.5) {
             var x: f32 = 5;
-            while (x < 135) : (x += 0.5) if (game.map.terrain.brushAt(.{ .x = x, .y = y }) != 0 and h.g.nav.walkable(.{ .x = x * 100, .y = y * 100 })) break :blk @import("../math.zig").Vec2{ .x = x * 100, .y = y * 100 };
+            while (x < 135) : (x += 0.5) {
+                const id = T.brushAt(.{ .x = x, .y = y });
+                if (id == 0 or !h.g.nav.walkable(.{ .x = x * 100, .y = y * 100 })) continue;
+                const deep = for ([_][2]f32{ .{ 1.5, 0 }, .{ -1.5, 0 }, .{ 0, 1.5 }, .{ 0, -1.5 } }) |o| {
+                    if (T.brushAt(.{ .x = x + o[0], .y = y + o[1] }) != id) break false;
+                } else true;
+                if (deep) break :blk @import("../math.zig").Vec2{ .x = x * 100, .y = y * 100 };
+            }
         }
         return error.NoBrush;
     };

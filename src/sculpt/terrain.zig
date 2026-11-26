@@ -64,8 +64,9 @@ fn column(x: f32, z: f32) Column {
     }
     return c;
 }
-fn dist(c: Column, y: f32) f32 {
-    if (c.d > 1.6) return c.d - 0.9;
+/// The turf (mound and step) and the standing stones of a wall, apart.
+const Parts = struct { turf: f32, stones: f32 };
+fn parts(c: Column, y: f32) Parts {
     const h = y - c.g;
     // Wild walls read in three plain shapes: a soft mound, a step of turf, and boulders gathered in a few places on top.
     const n2 = c.n2;
@@ -82,8 +83,18 @@ fn dist(c: Column, y: f32) f32 {
     const stone = s.smax(s.smax(c.d + 0.16 + (c.big.b - 0.5) * 0.55 + @max(h, 0) * 0.11, gap, 0.16), (h - top) * 0.85, 0.05 + 0.30 * c.big.b * c.big.b);
     const small_top = c.rise * gather * (0.12 + 0.26 * c.small.b) + c.small.tilt * 0.5;
     const small = s.smax(s.smax(c.d - 0.02 + c.small.a * 0.5 + @max(h, 0) * 0.2, 0.14 - c.small.e * 0.5, 0.12), (h - small_top) * 0.85, 0.16);
-    const wild = @min(s.smin(mound, step, 0.30), @min(stone, small));
-    return wild; // both zones wear the same hill walls (art.md 地图)
+    return .{ .turf = s.smin(mound, step, 0.30), .stones = @min(stone, small) };
+}
+fn dist(c: Column, y: f32) f32 {
+    if (c.d > 1.6) return c.d - 0.9;
+    const q = parts(c, y);
+    return @min(q.turf, q.stones); // both zones wear the same hill walls (art.md 地图)
+}
+/// 1 where the surface belongs to a standing stone rather than the turf: the shader bares and layers it.
+fn bare(c: Column, y: f32) f32 {
+    if (c.d > 1.6) return 0;
+    const q = parts(c, y);
+    return s.smooth(0.12, 0.0, q.stones - q.turf + 0.04);
 }
 fn f(p: V) f32 {
     return dist(column(p.x, p.z), p.y);
@@ -185,11 +196,12 @@ fn vertex(p: V) sk.Vertex {
     var curv: f32 = 0;
     for ([_]V{ t1, t2, t1.mul(-1), t2.mul(-1) }) |t| curv += f(p.add(t.mul(0.25)));
     const mt = style.materials.get(.cliff);
+    const flag = bare(column(p.x, p.z), p.y);
     return .{
         .p = .{ p.x, p.y, p.z },
         .n = .{ g.x, g.y, g.z },
         .color = .{ u8f(mt.col[0]), u8f(mt.col[1]), u8f(mt.col[2]), 0 },
-        .mat = .{ 0, u8f(mt.rough), u8f(std.math.clamp(1 - occ * 0.40, 0.15, 1)), u8f(std.math.clamp(0.5 + curv / 0.25 * 0.55, 0, 1)) },
+        .mat = .{ u8f(flag), u8f(mt.rough), u8f(std.math.clamp(1 - occ * 0.40, 0.15, 1)), u8f(std.math.clamp(0.5 + curv / 0.25 * 0.55, 0, 1)) },
         .bones = .{ 0, 0, @intFromEnum(style.Mat.cliff), @intFromEnum(style.Family.rock) },
         .weights = .{ 255, 0, 0, 0 },
     };
