@@ -11,7 +11,7 @@ const u = look.u;
 const step: f32 = 1.0 / 60.0;
 
 /// One frame, cropped around `at` (a world point 3 m up, as the bar sits).
-fn snap(a: *App, s: *Sheet, name: []const u8, at: Vec2) !void {
+fn snap(a: *App, s: *Sheet, name: []const u8, at: Vec2, span: f32) !void {
     _ = name;
     const W = a.r.extent.width;
     const H = a.r.extent.height;
@@ -23,10 +23,11 @@ fn snap(a: *App, s: *Sheet, name: []const u8, at: Vec2) !void {
     const fh: f32 = @floatFromInt(H);
     const sp = a.cam.project(at, 3.0, fw, fh) orelse return error.HeroOffScreen;
     const k = fh / 720.0; // pixels per virtual unit, as ui.zig
-    const bw = 240 * k;
-    const bh = 200 * k;
+    const sc = span / 240.0;
+    const bw = span * k;
+    const bh = 200 * sc * k;
     const x0 = sp.x - bw / 2;
-    const y0 = sp.y - 130 * k;
+    const y0 = sp.y - 130 * sc * k;
     const out = try a.gpa.alloc(u8, s.tw * s.th * 3);
     for (0..s.th) |y| for (0..s.tw) |x| {
         const sx = std.math.clamp(x0 + (@as(f32, @floatFromInt(x)) + 0.5) * bw / @as(f32, @floatFromInt(s.tw)), 0, fw - 1);
@@ -65,15 +66,29 @@ pub fn barsSheet(a: *App, topic: []const u8) !void {
     const hp = g.w.get(dst, .health).?;
     const max = hp.max;
 
+    if (std.mem.eql(u8, topic, "barflow")) { // eight frames 0.25 s apart: flow, breath and a heal shimmer
+        hp.hp = 0.5 * max;
+        var ft: f32 = 0;
+        while (ft < 0.8) : (ft += step) try a.frame(step, false);
+        hp.hp = 0.7 * max;
+        for (0..8) |_| {
+            try snap(a, &s, "flow", mid, 110);
+            ft = 0;
+            while (ft + step * 0.5 < 0.25) : (ft += step) try a.frame(step, false);
+        }
+        try s.finish(topic);
+        return;
+    }
+
     // Each entry: a time after the event, and what the frame is called.
-    try snap(a, &s, "full", mid);
+    try snap(a, &s, "full", mid, 240);
 
     g.hit(.{ .src = g.player, .dst = dst, .amount = 0.3 * max, .dtype = .physical, .flags = .{ .ability = true } });
     while (g.damage.items.len > 0) try a.frame(step, false);
     var t: f32 = 0;
     for ([_]f32{ 0.05, 0.2, 0.6 }) |want| {
         while (t + step * 0.5 < want) : (t += step) try a.frame(step, false);
-        try snap(a, &s, "hit", mid);
+        try snap(a, &s, "hit", mid, 240);
         t += step;
     }
 
@@ -81,21 +96,21 @@ pub fn barsSheet(a: *App, topic: []const u8) !void {
     t = 0;
     for ([_]f32{ 0.05, 0.3, 0.8 }) |want| {
         while (t + step * 0.5 < want) : (t += step) try a.frame(step, false);
-        try snap(a, &s, "heal", mid);
+        try snap(a, &s, "heal", mid, 240);
         t += step;
     }
 
     hp.hp = 0.18 * max; // low hp: the fill breathes
     t = 0;
     while (t + step * 0.5 < 0.4) : (t += step) try a.frame(step, false);
-    try snap(a, &s, "low", mid);
+    try snap(a, &s, "low", mid, 240);
 
     g.hit(.{ .src = g.player, .dst = dst, .amount = hp.hp + 10, .dtype = .true_damage, .flags = .{ .ability = true } }); // death: the bar shrinks into grey
     while (g.damage.items.len > 0) try a.frame(step, false);
     t = 0;
     for ([_]f32{ 0.1, 0.25, 0.6 }) |want| {
         while (t + step * 0.5 < want) : (t += step) try a.frame(step, false);
-        try snap(a, &s, "dying", mid);
+        try snap(a, &s, "dying", mid, 240);
         t += step;
     }
     try s.finish(topic);
