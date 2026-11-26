@@ -453,3 +453,86 @@ pub fn core(b: view.Builder, team: u8, pos: Vec2, time: f32, hurt: f32, hit: [4]
     };
     b.draw(.core, &bones, .{ .team = view.teamColor(team), .hit = hit, .hue = style.gold, .crack = hurt });
 }
+
+// ------------------------------------------------------------------ jungle
+/// Like `root`, but a fallen monster rolls onto its side instead of pitching over.
+fn wroot(p: Vec2, face: f32, lift: f32, k: f32, ps: Pose) Mat4 {
+    const fall = ease(ps.dead);
+    const sink: f32 = if (ps.dead > 2) (ps.dead - 2) * 0.5 else 0;
+    var m = Mat4.translate(p.x, view.gy(p) + lift - sink, -p.y).mul(Mat4.rotY(face)).mul(Mat4.rotX(ps.turn * 0.6));
+    m = m.mul(Mat4.rotX(fall * 1.35 - ps.lean[1] * 0.5)).mul(Mat4.rotZ(-ps.lean[0] * 0.5));
+    const s = k * (0.2 + 0.8 * ps.spawn);
+    return m.mul(Mat4.scale(s, s, s));
+}
+
+/// Four legs on a trot (diagonal pairs together); the body lunges and the head snaps on the blow.
+const Quad = struct { asset: assets.Asset, k: f32, fore: [2]f32, hind: [2]f32, z: f32, neck: [2]f32, stride: f32, bob: f32, bite: f32, lunge: f32 };
+fn quad(b: view.Builder, q: Quad, pos: Vec2, face: f32, p: Pose, o: view.Builder.Look) void {
+    const sw = p.swing();
+    const ph = p.phase * 1.1;
+    const lunge = if (sw > 0) sw * q.lunge else sw * q.lunge * 0.35;
+    const m = xf(wroot(pos, face, @abs(@sin(ph)) * q.bob * p.run, q.k, p), lunge, 0, 0);
+    const wob: f32 = if (p.stun) @sin(p.time * 10) * 0.10 else 0;
+    const breathe = @sin(p.time * 1.6) * 0.015 * (1 - @min(p.run, 1));
+    var bones: [6]Mat4 = undefined;
+    bones[0] = about(m, 0, q.fore[1], 0, -sw * 0.06 + @sin(ph * 2) * 0.03 * p.run, wob, 0).mul(Mat4.scale(1, 1 + breathe, 1));
+    bones[1] = about(bones[0], q.neck[0], q.neck[1], 0, -sw * q.bite - 0.05 * p.run + @sin(p.time * 0.9) * 0.03, 0, @sin(p.time * 0.45) * 0.18 * (1 - @min(p.run, 1)));
+    const a = @sin(ph) * q.stride * p.run;
+    bones[2] = about(m, q.fore[0], q.fore[1], q.z, a, 0, 0);
+    bones[3] = about(m, q.fore[0], q.fore[1], -q.z, -a, 0, 0);
+    bones[4] = about(m, q.hind[0], q.hind[1], q.z, -a, 0, 0);
+    bones[5] = about(m, q.hind[0], q.hind[1], -q.z, a, 0, 0);
+    b.draw(q.asset, &bones, o);
+}
+
+pub fn wild(b: view.Builder, kind: data.UnitKind, pos: Vec2, face: f32, p: Pose) void {
+    const sw = p.swing();
+    const fire: [3]f32 = switch (kind) {
+        .blue_buff => style.team[0],
+        .red_buff => style.team[1],
+        else => style.wild,
+    };
+    const boss = kind == .blue_buff or kind == .red_buff;
+    const o: view.Builder.Look = .{ .team = fire, .hit = p.hit, .frozen = p.frozen, .glow = if (boss) p.windup * 0.8 else -0.4, .crack = std.math.clamp(p.dead, 0, 1) };
+    const ph = p.phase;
+    switch (kind) {
+        .wolf_big, .wolf => quad(b, .{ .asset = .wolf, .k = if (kind == .wolf) 0.8 else 1.15, .fore = .{ 0.27, 0.56 }, .hind = .{ -0.30, 0.56 }, .z = 0.13, .neck = .{ 0.48, 0.76 }, .stride = 0.75, .bob = 0.05, .bite = 0.45, .lunge = 0.22 }, pos, face, p, o),
+        .turtle => quad(b, .{ .asset = .turtle, .k = 1.05, .fore = .{ 0.44, 0.30 }, .hind = .{ -0.46, 0.30 }, .z = 0.42, .neck = .{ 0.62, 0.36 }, .stride = 0.45, .bob = 0.02, .bite = 0.35, .lunge = 0.10 }, pos, face, p, o),
+        .red_buff => quad(b, .{ .asset = .furnace, .k = 1.05, .fore = .{ 0.50, 0.66 }, .hind = .{ -0.52, 0.66 }, .z = 0.40, .neck = .{ 0.66, 0.84 }, .stride = 0.40, .bob = 0.04, .bite = 0.30, .lunge = 0.16 }, pos, face, p, o),
+        .hen_big, .hen => {
+            const small = kind == .hen;
+            const k: f32 = if (small) 0.75 else 1.05;
+            const hop = @abs(@sin(ph * 1.6)) * @as(f32, if (small) 0.08 else 0.05) * p.run;
+            const m = wroot(pos, face, hop, k, p);
+            const body = about(m, 0, 0.3, 0, -0.10 * p.run - sw * 0.25, @sin(ph * 1.6) * 0.10 * p.run, @sin(ph * 1.6) * 0.18 * p.run);
+            // Pecks: head bobs forward at a walk, stabs on the blow.
+            const neck: [2]f32 = if (small) .{ 0.08, 0.46 } else .{ 0.16, 0.78 };
+            const head = about(body, neck[0], neck[1], 0, -sw * 0.8 - @max(0, @sin(ph * 3.2)) * 0.25 * p.run + @sin(p.time * 3.1) * 0.05, 0, @sin(p.time * 1.3 + pos.x) * 0.3);
+            const hip: f32 = if (small) 0.15 else 0.33;
+            const legs = [2]Mat4{ about(m, 0.02, hip, 0.1, @sin(ph * 1.6) * 0.7 * p.run, 0, 0), about(m, 0.02, hip, -0.1, -@sin(ph * 1.6) * 0.7 * p.run, 0, 0) };
+            b.draw(if (small) .chick else .hen, &.{ body, head, legs[0], legs[1] }, o);
+        },
+        .bug_big, .bug => {
+            const k: f32 = if (kind == .bug) 1.05 else 1.7;
+            const m = wroot(pos, face, @abs(@sin(ph * 2.2)) * 0.012 * p.run, k, p);
+            // Plates ripple as it scuttles; on the blow it rears the front half and slams it down.
+            const front = about(m, -0.05, 0.12, 0, @sin(ph * 2.2) * 0.04 * p.run - sw * 0.22, @sin(ph * 2.2) * 0.04 * p.run, 0);
+            const rear = about(m, -0.05, 0.12, 0, -@sin(ph * 2.2 + 1) * 0.05 * p.run + sw * 0.08, 0, @sin(ph * 1.1) * 0.08 * p.run);
+            const head = about(front, 0.52, 0.24, 0, -sw * 0.3 + @sin(p.time * 2.3) * 0.04, 0, @sin(p.time * 0.8) * 0.15);
+            b.draw(.beetle, &.{ front, head, rear }, o);
+        },
+        .blue_buff => {
+            const m = wroot(pos, face, @abs(@sin(ph * 0.8)) * 0.05 * p.run, 1.15, p);
+            const sway = @sin(ph * 0.8) * p.run;
+            const body = about(m, -0.1, 0.8, 0, -0.08 * p.run + sw * 0.10 + @sin(p.time * 1.1) * 0.02, sway * 0.06, sway * 0.10);
+            const head = about(body, 0.45, 1.5, 0, sw * 0.15, 0, @sin(p.time * 0.4) * 0.12);
+            // Knuckle-walk: arms swing alternately; the big right arm rises overhead and comes down on the blow.
+            const raise = if (sw < 0) -sw * 1.9 else -sw * 0.35;
+            const arm_r = about(body, 0.10, 1.62, 0.66, sway * 0.35 + raise, 0, 0);
+            const arm_l = about(body, 0.10, 1.62, -0.60, -sway * 0.35 + (if (sw < 0) -sw * 0.3 else 0), 0, 0);
+            const legs = [2]Mat4{ about(m, -0.25, 0.7, 0.34, -sway * 0.45, 0, 0), about(m, -0.25, 0.7, -0.34, sway * 0.45, 0, 0) };
+            b.draw(.golem, &.{ body, head, arm_r, arm_l, legs[0], legs[1] }, o);
+        },
+        else => unreachable,
+    }
+}

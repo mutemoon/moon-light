@@ -66,7 +66,7 @@ fn onShot(v: *Vfx, g: *Game, s: anytype) void {
         },
         .hero => {},
         .melee => v.arc(sp, 1.2, s.dir, 0.8, 0.2, moon, 0.35, 0.6),
-        .ranged, .core, .barracks => {},
+        .ranged, .core, .barracks, .blue_buff, .wolf_big, .wolf, .turtle, .red_buff, .hen_big, .hen, .bug_big, .bug => {},
     }
 }
 

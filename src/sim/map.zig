@@ -116,6 +116,17 @@ pub const barracks = blk: {
     };
     break :blk out;
 };
+/// Team 0's jungle camps (`b w t r h g` in moon.map); team 1's are turned.
+pub const camps = blk: {
+    var out: [16]Spot = undefined;
+    var k: usize = 0;
+    for (spots) |s| if (std.mem.indexOfScalar(u8, "bwtrhg", s.kind) != null) {
+        out[k] = s;
+        k += 1;
+    };
+    const final = out[0..k].*;
+    break :blk final;
+};
 /// Team 0's lane tower of a tier.
 pub fn tower(lane: u8, tier: u8) Vec2 {
     for (towers) |t| if (t.lane == lane and t.tier == tier) return t.p;

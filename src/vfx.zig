@@ -501,7 +501,7 @@ pub const Vfx = struct {
             const sink = @max(0, c.t - (life - 1.2));
             const dead = @max(0.001, @min(1, c.t / 0.45)) + (if (sink > 0) 1 + sink else 0);
             const ps: anim.Pose = .{ .dead = dead, .time = c.t };
-            if (c.kind == .hero) anim.corpse(b, c.hero, c.team, c.p, c.face, c.t) else anim.minion(b, c.kind, c.team, false, c.p, c.face, ps);
+            if (c.kind == .hero) anim.corpse(b, c.hero, c.team, c.p, c.face, c.t) else if (c.kind.wild()) anim.wild(b, c.kind, c.p, c.face, ps) else anim.minion(b, c.kind, c.team, false, c.p, c.face, ps);
             i += 1;
         }
     }

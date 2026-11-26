@@ -84,19 +84,19 @@ pub fn ability(r: AbilityRef) *const data.Ability {
     return &data.hero(r.hero).abilities[r.slot];
 }
 
-pub const Flag = enum { shield, stun, root, slow, burn, empower, regen };
+pub const Flag = enum { shield, stun, root, slow, burn, empower, regen, lunar, ember };
 const flag_count = std.enums.values(Flag).len;
 
 const Casting = struct { slot: u2, t: u8, at: Pos };
 pub const Unit = struct {
-    meta: struct { kind: data.UnitKind = .hero, team: u1 = 0, seat: Seat = seats, lane: u2 = 0, tier: u2 = 0, empowered: bool = false } = .{},
+    meta: struct { kind: data.UnitKind = .hero, team: u2 = 0, seat: Seat = seats, lane: u2 = 0, tier: u2 = 0, empowered: bool = false } = .{},
     place: struct { pos: Pos = .{}, vel: Vel = .{}, face: u9 = 0 } = .{},
     vital: struct { hp: u14 = 0, max: u14 = 0, shield: u14 = 0, mp: u13 = 0, alive: bool = true, vulnerable: bool = false } = .{},
     act: struct { cd: u10 = 0, windup: u8 = 0, anim: u5 = 0, target: NetId = .{}, as_pct: u9 = 0 } = .{},
     state: struct { flags: [flag_count]bool = @splat(false), dash: ?struct { slot: u3, dir: u9 } = null, recall: u8 = 0, cast: ?Casting = null, cracks: u13 = 0, shell: u7 = 0 } = .{},
 };
 pub const Proj = struct {
-    shot: struct { src: NetId = .{}, team: u1 = 0, target: NetId = .{}, ability: ?AbilityRef = null, crit: bool = false, dir: u9 = 0, size: u8 = 0 } = .{},
+    shot: struct { src: NetId = .{}, team: u2 = 0, target: NetId = .{}, ability: ?AbilityRef = null, crit: bool = false, dir: u9 = 0, size: u8 = 0 } = .{},
     pos: Pos = .{},
     vel: Vel = .{},
 };
@@ -613,6 +613,7 @@ pub const Mirror = struct {
                 }
                 const at = u.place.pos.vec();
                 const pos: comp.Position = .{ .p = at, .prev = at, .face = uang(u.place.face), .prev_face = uang(u.place.face) };
+                const team: u8 = u.meta.team & 1; // a damaged frame may say 3
                 switch (u.meta.kind) {
                     .tower, .core, .barracks => {
                         const core = u.meta.kind == .core;
@@ -620,18 +621,19 @@ pub const Mirror = struct {
                         const st = if (core) data.core_stats else if (barracks) data.barracks_stats else data.towerStats(u.meta.tier);
                         const e = g.w.spawnWith(.{
                             .pos = pos,
-                            .unit = comp.Unit{ .kind = u.meta.kind, .team = u.meta.team, .radius = if (core) game.map.core_radius else if (barracks) game.map.barracks_radius else game.map.tower_radius },
+                            .unit = comp.Unit{ .kind = u.meta.kind, .team = team, .radius = if (core) game.map.core_radius else if (barracks) game.map.barracks_radius else game.map.tower_radius },
                             .health = comp.Health{ .hp = 1, .max = 1 },
                             .stats = st,
                             .tower = comp.Tower{ .lane = u.meta.lane, .tier = u.meta.tier },
                         });
-                        if (core) g.cores[u.meta.team] = e else if (!barracks) g.w.set(e, .attack, .{ .proj_speed = data.tower_shot_speed });
+                        if (core) g.cores[team] = e else if (!barracks) g.w.set(e, .attack, .{ .proj_speed = data.tower_shot_speed });
                         return e;
                     },
                     // A hero without a seat cannot come from our server; show it as nothing much.
                     .hero => return g.w.spawnWith(.{ .pos = pos }),
+                    .blue_buff, .wolf_big, .wolf, .turtle, .red_buff, .hen_big, .hen, .bug_big, .bug => return g.spawnMonster(u.meta.kind, at, pos.face, 0),
                     else => {
-                        const e = g.spawnMinion(u.meta.kind, u.meta.team, 0, at, u.meta.empowered);
+                        const e = g.spawnMinion(u.meta.kind, team, 0, at, u.meta.empowered);
                         g.w.get(e, .pos).?.* = pos;
                         return e;
                     },
@@ -662,7 +664,7 @@ pub const Mirror = struct {
                 x.ability = if (p.shot.ability) |a| ability(a) else null;
                 x.dir = Vec2.fromAngle(uang(p.shot.dir));
                 x.size = uq(p.shot.size, 1);
-                x.color = if (x.ability) |a| a.color else if (w.get(x.src, .hero)) |h| data.hero(h.kind).color else @import("../style.zig").team[x.team];
+                x.color = if (x.ability) |a| a.color else if (w.get(x.src, .hero)) |h| data.hero(h.kind).color else if (x.team > 1) @import("../style.zig").moon else @import("../style.zig").team[x.team];
             },
             .zone => |z| {
                 const x = w.get(e, .zone) orelse return;

@@ -10,6 +10,7 @@ const types = @import("types.zig");
 const movement = @import("movement.zig");
 const abilities = @import("abilities.zig");
 const kits = @import("kits.zig");
+const jungle = @import("jungle.zig");
 const Vec2 = math.Vec2;
 const Game = game.Game;
 const Entity = types.Entity;
@@ -24,7 +25,7 @@ pub fn heroStats(h: *const comp.Hero, b: *const comp.Buffs) data.Stats {
     var ms: f32 = 0;
     var slow: f32 = 0;
     for (b.list) |x| switch (x.kind) {
-        .stats => s.addScaled(x.stats, 1),
+        .stats, .lunar, .ember => s.addScaled(x.stats, 1),
         .ms => ms = @max(ms, x.value),
         .slow => slow = @max(slow, x.value),
         else => {},
@@ -109,13 +110,13 @@ pub fn reach(g: *Game, e: Entity, t: Entity) f32 {
     return g.w.get(e, .stats).?.range + g.w.get(e, .unit).?.radius + g.w.get(t, .unit).?.radius;
 }
 
-/// Closest enemy within `range` (edge to edge).
-pub fn nearestEnemy(g: *Game, p: Vec2, team: u8, range: f32) Entity {
+/// Closest enemy within `range` (edge to edge); jungle monsters only when `wild`.
+pub fn nearestEnemy(g: *Game, p: Vec2, team: u8, range: f32, wild: bool) Entity {
     var best: Entity = .none;
     var bd: f32 = std.math.floatMax(f32);
     var q = g.w.query(&.{ .unit, .pos, .health });
     while (q.next()) |r| {
-        if (!g.aimable(r.e, team)) continue;
+        if (!g.aimable(r.e, team) or (!wild and r.get(.unit).team == jungle.neutral)) continue;
         const d = r.get(.pos).p.dist(p) - r.get(.unit).radius;
         if (d <= range and d < bd) {
             bd = d;
@@ -148,7 +149,7 @@ pub fn controlSystem(g: *Game) void {
         var target: Entity = .none;
         switch (o.kind) {
             .idle => {
-                if (hero != null) target = nearestEnemy(g, pos.p, u.team, st.range + u.radius);
+                if (hero != null) target = nearestEnemy(g, pos.p, u.team, st.range + u.radius, false);
                 if (target.isNone()) movement.stop(m);
             },
             .move => {
@@ -167,7 +168,7 @@ pub fn controlSystem(g: *Game) void {
                 }
             },
             .attack_move => {
-                target = nearestEnemy(g, pos.p, u.team, @max(st.range + u.radius, 700));
+                target = nearestEnemy(g, pos.p, u.team, @max(st.range + u.radius, 700), true);
                 if (target.isNone()) {
                     movement.moveTo(g, m, pos.p, o.point);
                     if (pos.p.dist(g.nav.snap(o.point)) < 40) o.* = .{};
@@ -229,7 +230,7 @@ pub fn launch(g: *Game, e: Entity, target: Entity) void {
     }
     const p = g.w.get(e, .pos).?.p;
     g.emit(.{ .shot = .{ .src = e, .p = p, .dir = g.w.get(target, .pos).?.p.sub(p).angle() } });
-    const color = if (g.w.get(e, .hero)) |h| data.hero(h.kind).color else style.team[u.team];
+    const color = if (g.w.get(e, .hero)) |h| data.hero(h.kind).color else if (u.team == jungle.neutral) style.moon else style.team[u.team];
     _ = g.w.spawnWith(.{
         .pos = comp.Position{ .p = p, .prev = p },
         .proj = comp.Projectile{ .src = e, .team = u.team, .speed = at.proj_speed, .dmg = dmg, .dtype = .physical, .flags = flags, .target = target, .color = color, .size = if (u.kind == .tower) 45 else 20 },
@@ -346,13 +347,21 @@ pub fn buffSystem(g: *Game) void {
         };
         r.get(.stats).ms = data.minion(r.get(.unit).kind).stats.ms * (1 - slow);
     }
+    var q3 = g.w.query(&.{ .wild, .buffs, .stats, .unit });
+    while (q3.next()) |r| {
+        var slow: f32 = 0;
+        for (r.get(.buffs).list) |b| if (b.kind == .slow) {
+            slow = @max(slow, b.value);
+        };
+        r.get(.stats).ms = data.wild(r.get(.unit).kind).stats.ms * (1 - slow);
+    }
 }
 
 pub fn fountainSystem(g: *Game) void {
     var q = g.w.query(&.{ .unit, .pos, .health, .buffs });
     while (q.next()) |r| {
         const u = r.get(.unit);
-        if (!u.alive) continue;
+        if (!u.alive or u.team == jungle.neutral) continue;
         const hp = r.get(.health);
         const p = r.get(.pos).p;
         if (p.dist(map.forTeam(map.fountain, u.team)) < map.fountain_radius) {
@@ -388,6 +397,8 @@ pub fn damageSystem(g: *Game) void {
 fn apply(g: *Game, d: types.DamageEvent) void {
     const u = g.aliveUnit(d.dst) orelse return;
     if (g.w.get(d.dst, .tower)) |t| if (!t.vulnerable) return;
+    const wild = g.w.get(d.dst, .wild);
+    if (wild) |w| if (w.back) return; // a monster walking home shrugs everything off
     const hp = g.w.get(d.dst, .health).?;
     const ss: data.Stats = if (g.w.get(d.src, .stats)) |s| s.* else .{};
     const su = g.w.get(d.src, .unit);
@@ -407,6 +418,10 @@ fn apply(g: *Game, d: types.DamageEvent) void {
         // Casters may hit structures with part of their ability power.
         if (u.kind.structure()) raw = @max(raw, ss.ad * 0.6 + ss.ap * 0.5);
     }
+    if (d.flags.basic and sh != null and sb != null and sb.?.has(.ember)) if (g.w.get(d.dst, .buffs)) |b| {
+        b.add(.{ .kind = .burn, .value = data.emberBurn(sh.?.level), .time = 3, .src = d.src });
+        if (!u.kind.structure()) b.add(.{ .kind = .slow, .value = data.ember_slow, .time = 1.5 });
+    };
     if (d.flags.ability and sh != null and sh.?.hasPassive(.burn)) {
         if (g.w.get(d.dst, .buffs)) |b| b.add(.{ .kind = .burn, .value = 12 + 0.06 * ss.ap, .time = 3, .src = d.src });
     }
@@ -448,6 +463,7 @@ fn apply(g: *Game, d: types.DamageEvent) void {
     hp.last_hit = g.time;
     hp.last_src = d.src;
     if (g.w.get(d.dst, .hero)) |h| kits.onHurt(h, hp.max, dealt);
+    if (wild) |w| jungle.provoke(g, w, d.src);
 
     if (sh) |h| {
         if (u.kind == .hero) {
@@ -493,6 +509,7 @@ fn die(g: *Game, e: Entity, killer_in: Entity) void {
         };
     }
     g.emit(.{ .kill = .{ .killer = killer, .victim = e, .victim_kind = u.kind, .team = u.team, .p = pos, .face = g.w.get(e, .pos).?.face, .hero = if (g.w.get(e, .hero)) |h| h.kind else .warden, .tier = if (g.w.get(e, .tower)) |t| t.tier else 0 } });
+    if (u.kind.wild()) return jungle.slain(g, e, killer, pos);
     const enemy = 1 - u.team;
     switch (u.kind) {
         .melee, .ranged, .siege => {
@@ -523,10 +540,11 @@ fn die(g: *Game, e: Entity, killer_in: Entity) void {
             g.winner = enemy;
         },
         .hero => heroDeath(g, e, killer),
+        .blue_buff, .wolf_big, .wolf, .turtle, .red_buff, .hen_big, .hen, .bug_big, .bug => unreachable,
     }
 }
 
-fn shareXp(g: *Game, p: Vec2, team: u8, xp: f32) void {
+pub fn shareXp(g: *Game, p: Vec2, team: u8, xp: f32) void {
     var near: [types.team_size]Entity = undefined;
     var n: usize = 0;
     for (g.heroes[team]) |h| {
@@ -565,6 +583,8 @@ fn heroDeath(g: *Game, e: Entity, killer: Entity) void {
     }
     hp.credits = @splat(.{});
     shareXp(g, pos, enemy, 110 + 45 * @as(f32, @floatFromInt(h.level)));
+    // Boons pass to the hero who took them off you.
+    if (g.w.get(killer, .buffs)) |kb| if (g.w.has(killer, .hero)) for (g.w.get(e, .buffs).?.list) |x| if (x.kind == .lunar or x.kind == .ember) kb.add(x);
     g.w.get(e, .buffs).?.* = .{};
     g.w.get(e, .order).?.* = .{};
     g.w.get(e, .attack).?.windup = 0;

@@ -24,6 +24,7 @@ const terrain = map.terrain;
 /// Which team the viewer plays. The far side sees the world turned 180 degrees: own base bottom-left, always blue.
 pub var side: u8 = 0;
 pub fn teamColor(t: u8) [3]f32 {
+    if (t > 1) return style.wild;
     return style.team[t ^ side];
 }
 pub fn turnSign() f32 {
@@ -282,7 +283,7 @@ pub fn build(g: *Game, b: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f32,
                 const gate = map.waypoint(g.w.get(row.e, .tower).?.lane, u.team, 1).mul(to_m);
                 anim.barracks(b, u.team, p, gate.sub(p).angle(), u.alive, 1 - hp.hp / hp.max, pose.hit);
             },
-            else => anim.minion(b, u.kind, u.team, u.empowered, p, face, pose),
+            else => if (u.kind.wild()) anim.wild(b, u.kind, p, face, pose) else anim.minion(b, u.kind, u.team, u.empowered, p, face, pose),
         }
     }
     // Small simulation-side markers: move pings, blinks, teleports, lifeline.

@@ -9,6 +9,7 @@ const types = @import("types.zig");
 const combat = @import("combat.zig");
 const abilities = @import("abilities.zig");
 const shop = @import("shop.zig");
+const jungle = @import("jungle.zig");
 const Vec2 = math.Vec2;
 const Game = game.Game;
 const Entity = types.Entity;
@@ -73,8 +74,8 @@ fn minionTarget(g: *Game, p: Vec2, team: u8, self: Entity) Entity {
     var bs: f32 = std.math.floatMax(f32);
     var q = g.w.query(&.{ .unit, .pos, .health });
     while (q.next()) |r| {
-        if (!g.aimable(r.e, team)) continue;
         const u = r.get(.unit);
+        if (u.team == jungle.neutral or !g.aimable(r.e, team)) continue;
         const d = r.get(.pos).p.dist(p) - u.radius;
         if (d > minion_sight) continue;
         var score = d;
@@ -114,7 +115,7 @@ pub fn towerSystem(g: *Game) void {
         var bs: f32 = std.math.floatMax(f32);
         var uq = g.w.query(&.{ .unit, .pos, .health, .mover });
         while (uq.next()) |ur| {
-            if (!g.aimable(ur.e, u.team)) continue;
+            if (ur.get(.unit).team == jungle.neutral or !g.aimable(ur.e, u.team)) continue; // camps are not the towers' business
             const ud = ur.get(.pos).p.dist(p) - ur.get(.unit).radius;
             if (ud > range) continue;
             var s = ud;
@@ -212,7 +213,7 @@ fn scan(g: *Game, e: Entity, u: *comp.Unit, p: Vec2, st: *data.Stats, lane: u8) 
     var q = g.w.query(&.{ .unit, .pos, .health });
     while (q.next()) |r| {
         const o = r.get(.unit);
-        if (!o.alive or r.e.eql(e)) continue;
+        if (!o.alive or r.e.eql(e) or o.team == jungle.neutral) continue;
         const op = r.get(.pos).p;
         const d = op.dist(p);
         if (o.team == u.team) {
@@ -327,6 +328,19 @@ fn think(g: *Game, e: Entity, bot: *comp.Bot, h: *comp.Hero, u: *comp.Unit, p: V
             defensive(g, e, h, p, home, s);
             return g.command(e, .{ .move = home });
         }
+    }
+
+    // The jungler clears its own half's camps until the late-game push, waiting by the next one to return.
+    if (bot.jungle and g.time < 14 * 60) {
+        if (jungle.prey(g, e, u.team, p)) |m| {
+            const fighting = g.camps[g.w.get(m, .wild).?.camp].foe.eql(e);
+            if (fighting or frac > 0.45) {
+                if (fighting and h.mp > st.mp * 0.3) farmCast(g, e, h, p, m);
+                return g.command(e, .{ .attack = m });
+            }
+        }
+        if (frac < 0.45 and s.enemies == 0 and g.time - hp.last_hit > 2) return g.command(e, .recall);
+        return g.command(e, .{ .move = jungle.nextPost(g, u.team) });
     }
 
     // Objectives: hit a tower once minions absorb the shots.
