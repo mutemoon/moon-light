@@ -58,7 +58,7 @@ pub fn build(gpa: std.mem.Allocator) !void {
     undergrowth(&b);
     for (&b.l) |*l| for (l.items) |it| if (it.asset == .caps or (it.asset == .bloom and rnd(@intFromFloat(it.p.x * 8), @intFromFloat(it.p.y * 8), 51) < 0.22)) try glows.append(gpa, .{ .p = it.p, .hot = false });
     facing(&b);
-    twiggy(&b);
+    fallen(&b);
     reeds(&b);
     setPieces(gpa, &b);
     for (&b.l, 0..) |*l, i| {
@@ -173,21 +173,29 @@ fn redZone(p: Vec2) bool {
     return (p.x - p.y) * (T.size - p.x - p.y) > 0;
 }
 
-/// Twigs wound over the moss of wall tops, in loose drifts: never a carpet.
-fn twiggy(b: *Bins) void {
-    const gap: f32 = 2.0;
-    const n: i32 = @trunc(T.size / gap);
+/// Now and then a great trunk lies along a wall's lip, half sunk into it: a stretch of wall made of wood.
+fn fallen(b: *Bins) void {
+    const beat_: f32 = 7.5;
+    const n: i32 = @trunc(T.size / beat_);
     var j: i32 = 0;
     while (j < n) : (j += 1) {
         var i: i32 = 0;
         while (i < n) : (i += 1) {
-            const p: Vec2 = .{ .x = (@as(f32, @floatFromInt(i)) + rnd(i, j, 71)) * gap, .y = (@as(f32, @floatFromInt(j)) + rnd(i, j, 72)) * gap };
-            const d = T.wall(p);
-            if (d > -0.6 or d < -3.6 or T.rise(p) < 0.6) continue;
-            const drift = T.noise(p.x * 0.21 + 13, p.y * 0.21 + 5);
-            if (drift < -0.20 or rnd(i, j, 73) > 0.80) continue;
-            const k = 1.0 + 0.6 * rnd(i, j, 74);
-            b.put(.twigs, p, walls.topAt(p) - 0.05 * k, rnd(i, j, 75) * std.math.tau, k, 1);
+            if (rnd(i, j, 71) > 0.30) continue;
+            const p0: Vec2 = .{ .x = (@as(f32, @floatFromInt(i)) + 0.2 + 0.6 * rnd(i, j, 72)) * beat_, .y = (@as(f32, @floatFromInt(j)) + 0.2 + 0.6 * rnd(i, j, 73)) * beat_ };
+            const d0 = T.wall(p0);
+            if (d0 > 2.5 or d0 < -2.5) continue;
+            const p = onto(p0, -0.35);
+            if (@abs(T.wall(p) + 0.35) > 0.25 or T.rise(p) < 0.7) continue;
+            // Lie along the lip, and only where the lip runs straight enough for the whole length.
+            const o = out(p).norm();
+            const al: Vec2 = .{ .x = -o.y, .y = o.x };
+            const k = 1.15 + 0.35 * rnd(i, j, 74);
+            if (@abs(T.wall(p.add(al.mul(1.9 * k))) + 0.35) > 0.6 or @abs(T.wall(p.sub(al.mul(1.9 * k))) + 0.35) > 0.6) continue;
+            if (T.laneAt(p) > 0.2) continue;
+            const flip: f32 = if (rnd(i, j, 75) < 0.5) 0 else std.math.pi;
+            // Lies at the foot of the wall face, its back sunk into the turf: from outside it reads as the wall itself.
+            b.put(.trunk, p, T.floor(p) - 0.06 * k, al.angle() + flip, k, 1);
         }
     }
 }

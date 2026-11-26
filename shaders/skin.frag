@@ -98,14 +98,6 @@ void main() {
         // One stone colour, two values by facing; the shade side stays flat.
         vec3 wild = base * (0.92 + 0.14 * smoothstep(0.40, 0.60, lo));
         wild *= mix(0.70, 1.06, smoothstep(0.05, 0.55, gn.y + 0.25));
-        // Bedding: tilted layers of unequal depth, a dark seam between them, a shade apart in tone. Faces only.
-        float bed = v_bind.y * 2.4 + dot(v_bind.xz, vec2(0.42, -0.26)) + vnoise(v_bind.xz * 1.1 + 5.0) * 0.7;
-        bed += 0.35 * sin(bed * 0.9 + 1.3);
-        float layer = floor(bed), f = fract(bed), fw = fwidth(bed);
-        float face = smoothstep(0.80, 0.55, abs(gn.y)) * loose;
-        wild *= 1.0 + (h21(vec2(layer, 7.0)) - 0.5) * 0.14 * face;
-        float seam = 1.0 - smoothstep(0.0, 0.07 + fw, min(f, 1.0 - f) - 0.015);
-        wild *= 1.0 - 0.40 * seam * face * smoothstep(0.30, 0.60, vnoise(v_bind.xz * 2.0 + layer));
         // Pale highlights on some edges only: a slow mask says which runs of edge are cut sharp, the rest stay blunt.
         float keen = smoothstep(0.52, 0.60, vnoise(p.xz * 0.55 + p.y * 0.4 + 11.0));
         float ridge = smoothstep(0.30, 0.42, edge) * keen + smoothstep(0.45, 0.85, edge) * 0.25 * (1.0 - keen);
