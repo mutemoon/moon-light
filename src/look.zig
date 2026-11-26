@@ -127,6 +127,7 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, topic: []const u8, validate: bool
     }
     if (std.mem.startsWith(u8, topic, "lobby:")) return online_sheets.lobbySheet(a, topic["lobby:".len..]);
     if (std.mem.startsWith(u8, topic, "net:")) return online_sheets.netSheet(a, topic["net:".len..]);
+    if (std.mem.startsWith(u8, topic, "zoom:")) return zoomSheet(a, topic, try std.fmt.parseFloat(f32, topic["zoom:".len..]));
     var it = std.mem.splitScalar(u8, topic, ':');
     const t = it.first();
     const kind: Kind = if (it.next()) |k| std.meta.stringToEnum(Kind, k) orelse return error.UnknownHero else .warden;
@@ -614,6 +615,15 @@ fn train(a: *App, topic: []const u8) !void {
 }
 
 /// The one sheet to check before calling anything done.
+/// The widest view the scroll wheel can reach: `zoom:Z` frames the field at camera distance Z.
+fn zoomSheet(a: *App, topic: []const u8, z: f32) !void {
+    var s: Sheet = .{ .app = a, .cols = 1, .tw = 1200, .th = 675 };
+    try match(a, .warden, 3, null);
+    a.cam = .{ .at = u(48, 48), .locked = false, .zoom = z };
+    try s.add("max zoom");
+    try s.finish(topic);
+}
+
 fn smoke(a: *App, topic: []const u8) !void {
     var s: Sheet = .{ .app = a, .cols = 2, .tw = 800, .th = 450 };
     try warm(a, 0.5);

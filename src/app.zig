@@ -535,7 +535,7 @@ pub const App = struct {
                     g.fx(cursor, .{ .kind = .ring, .dur = 0.3, .radius = 70, .color = style.ui.good });
                 }
             }
-            if (input.scroll != 0) cam.zoom = std.math.clamp(cam.zoom - input.scroll * 1.2, 14, 34);
+            if (input.scroll != 0) cam.zoom = std.math.clamp(cam.zoom - input.scroll * 1.2, view.Camera.zoom_min, view.Camera.zoom_max);
             if (cam.locked or input.down(c.GLFW_KEY_SPACE)) {
                 const ps = g.w.get(g.player, .pos).?;
                 cam.at = cam.at.lerp(ps.prev.lerp(ps.p, alpha), 1 - @exp(-dt * 14));

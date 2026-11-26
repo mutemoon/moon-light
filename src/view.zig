@@ -39,8 +39,12 @@ pub fn gy(p: Vec2) f32 {
 pub const Stage = struct { kind: data.HeroKind, spin: f32 = 0, fy: f32 = 1.35, fd: f32 = 5.6, pose: anim.Pose = .{ .time = 1 }, rig: ?rig.Pose = null, hidden: bool = false, lod: u8 = 0, pan: f32 = 0 };
 
 pub const Camera = struct {
+    /// Camera distance range in metres: the wheel stops at `zoom_max`, the widest view (half the old 34).
+    pub const zoom_min: f32 = 14;
+    pub const zoom_max: f32 = 17;
+
     at: Vec2 = .{ .x = 1800, .y = 1800 }, // simulation units
-    zoom: f32 = 21,
+    zoom: f32 = zoom_max,
     locked: bool = true,
     vp: Mat4 = .identity,
     eye: Vec3 = .{},
