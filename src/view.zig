@@ -46,7 +46,7 @@ pub const Stage = struct { kind: data.HeroKind, spin: f32 = 0, fy: f32 = 1.35, f
 pub const Camera = struct {
     /// Camera distance range in metres: the wheel stops at `zoom_max`, the widest view.
     pub const zoom_min: f32 = 14;
-    pub const zoom_max: f32 = 24;
+    pub const zoom_max: f32 = 30;
     pub const zoom_default: f32 = 21;
 
     at: Vec2 = .{ .x = 1800, .y = 1800 }, // simulation units
