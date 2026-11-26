@@ -302,6 +302,8 @@ pub fn ensure() void {
         const firm = @max(f_lane[k], f_pave[k]);
         const bump = (noise(x * 0.22, y * 0.22) + noise(size * 0.22 - x * 0.22, size * 0.22 - y * 0.22)) * 0.16;
         f_ground[k] += bump * (1 - firm);
+        // Trodden lanes lie flat on the lowland floor, from base mouth to river; the bank below still climbs out of the water.
+        f_ground[k] += -f_ground[k] * smooth(0.1, 0.9, f_lane[k]) * (1 - f_pave[k]);
         const d = f_water[k];
         // River embankment: a long climb from the water to a crest, easing off behind it. Roads cut a longer, lower ramp through.
         const road = smooth(0.1, 0.9, f_lane[k]);
