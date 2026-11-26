@@ -1,6 +1,6 @@
 //! Animated bars for the HUD: a front that eases to its goal, a damage trail that lags behind,
 //! a heal shimmer, a jolt on big hits, a low-hp pulse, and fades for fog, brush and death.
-//! The look of the fill (flow, breath, hatching) lives in shaders/ui.frag mode 8; time is the frame clock.
+//! Overhead bars are still (ui.frag mode 8); panel bars flow like liquid and silk (mode 10, 11). Time is the frame clock.
 //! Pure state, no allocation. Every ease is exp-based, so the motion is the same at any frame rate.
 const std = @import("std");
 const ecs = @import("ecs.zig");
@@ -142,34 +142,42 @@ fn mix(c: ui.Color, to: [3]f32, t: f32) ui.Color {
     return .{ c[0] + (to[0] - c[0]) * t, c[1] + (to[1] - c[1]) * t, c[2] + (to[2] - c[2]) * t, c[3] };
 }
 
-/// Bar flavour: hp and bars flow slowly; energy (mana, xp) flows a little faster and brighter.
-pub const Kind = enum { bar, energy };
+/// Where a bar sits. `head` is over a unit: static and cheap. The rest are the HUD panel's bars and flow like liquid.
+pub const Kind = enum { head, hp, mp, xp };
 
 /// Per-bar phase, so neighbouring bars never breathe in step.
 fn phase(r: Rect) f32 {
     return @mod(r.x * 0.618 + r.y * 0.377, 1.0);
 }
 
-/// One bar face, drawn by ui.frag mode 8 in a single quad: slot, lag trail, flowing fill, heal band, breathing head.
-/// The tick marks go on top. `a` fades the whole bar; `pulse` turns on the low-hp breath and red tint.
+/// One bar face in a single quad: slot, lag trail, fill, heal band. Overhead bars are ui.frag mode 8; panel bars are mode 10.
+/// The tick marks go on top. `a` fades the whole bar; `pulse` is the low-hp state (red tint, turbid liquid).
 pub fn meter(u: *ui.Ui, r: Rect, g: *const Gauge, col: ui.Color, a: f32, pulse: bool, kind: Kind) void {
     const f = std.math.clamp(g.cur, 0, 1);
     const t = std.math.clamp(g.trail, f, 1);
     const k: f32 = if (g.sweep > 0) g.sweep / sweep_s else 0;
     const kind_id: f32 = switch (kind) {
-        .bar => 0,
-        .energy => 1,
+        .head => 0,
+        .hp => 1,
+        .mp => 2,
+        .xp => 3,
     };
     const p: f32 = if (pulse) 1 else 0;
-    u.quad(r, .{ p, kind_id, p, kind_id }, .{ col[0], col[1], col[2], a }, .{ t, g.jolt, k, phase(r) }, .{ 8, 0, 0, f });
+    const mode: f32 = if (kind == .head) 8 else 10;
+    u.quad(r, .{ p, kind_id, p, kind_id }, .{ col[0], col[1], col[2], a }, .{ t, g.jolt, k, phase(r) }, .{ mode, 0, 0, f });
     if (r.w >= 60) {
         var t2: f32 = 0.1;
         while (t2 < 1) : (t2 += 0.1) u.rect(.{ .x = r.x + r.w * t2 - 0.5, .y = r.y + 1, .w = 1, .h = r.h - 2 }, ui.rgba(style.ink, 0.55 * a));
     }
 }
 
-/// The shield band on top of the hp fill: moon colour with hatching that slides across it (ui.frag mode 8, kind 2).
-pub fn shield(u: *ui.Ui, r: Rect, a: f32) void {
+/// The shield band on top of the hp fill: moon colour, hatched when overhead (ui.frag mode 8, kind 2),
+/// translucent frost silk on a panel (mode 11).
+pub fn shield(u: *ui.Ui, r: Rect, a: f32, panel: bool) void {
+    if (panel) {
+        u.quad(r, @splat(0), ui.rgba(style.moon, 0.6 * a), .{ 0, 0, 0, phase(r) }, .{ 11, 0, 0, 1 });
+        return;
+    }
     u.quad(r, .{ 0, 2, 0, 2 }, ui.rgba(style.moon, 0.95 * a), .{ 0, 0, 0, phase(r) }, .{ 8, 0, 0, 1 });
 }
 

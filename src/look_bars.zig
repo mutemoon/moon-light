@@ -41,7 +41,59 @@ fn snap(a: *App, s: *Sheet, name: []const u8, at: Vec2, span: f32) !void {
     try s.tiles.append(a.gpa, out);
 }
 
+/// The HUD panel's hp and mp bars, cropped at full resolution: a hit, then a heal, eight frames 0.25 s apart.
+fn panelSheet(a: *App, topic: []const u8) !void {
+    var s: Sheet = .{ .app = a, .cols = 1, .tw = 840, .th = 156 };
+    try sandbox(a, .warden);
+    const g = a.g;
+    const php = g.w.get(g.player, .health).?;
+    const max = php.max;
+    php.hp = 0.9 * max;
+    var ft: f32 = 0;
+    while (ft < 1.0) : (ft += step) try a.frame(step, false);
+    g.hit(.{ .src = g.player, .dst = g.player, .amount = 0.55 * max, .dtype = .physical, .flags = .{ .ability = true } });
+    while (g.damage.items.len > 0) try a.frame(step, false);
+    php.hp = 0.2 * max;
+    php.shield = 0.1 * max;
+    const heal_at = 4;
+    for (0..8) |i| {
+        if (i == heal_at) php.hp = 0.8 * max;
+        try panelSnap(a, &s);
+        ft = 0;
+        while (ft + step * 0.5 < 0.25) : (ft += step) try a.frame(step, false);
+    }
+    try s.finish(topic);
+}
+
+/// Crop the panel's hp and mp bars (virtual px: x centre-330+216, y 720-112+56, 280 x 52) at full resolution.
+fn panelSnap(a: *App, s: *Sheet) !void {
+    const W = a.r.extent.width;
+    const H = a.r.extent.height;
+    const px = try a.r.gpa.alloc(u8, @as(usize, W) * H * 4);
+    defer a.gpa.free(px);
+    a.r.capture = px;
+    try a.frame(step, true);
+    const k = @as(f32, @floatFromInt(H)) / 720.0;
+    const vw = @as(f32, @floatFromInt(W)) / k;
+    const x0 = (vw / 2 - 330 + 216) * k;
+    const y0 = (720 - 112 + 56) * k;
+    const bw = 280 * k;
+    const bh = 52 * k;
+    const out = try a.gpa.alloc(u8, s.tw * s.th * 3);
+    for (0..s.th) |y| for (0..s.tw) |x| {
+        const sx = std.math.clamp(x0 + (@as(f32, @floatFromInt(x)) + 0.5) * bw / @as(f32, @floatFromInt(s.tw)), 0, @as(f32, @floatFromInt(W - 1)));
+        const sy = std.math.clamp(y0 + (@as(f32, @floatFromInt(y)) + 0.5) * bh / @as(f32, @floatFromInt(s.th)), 0, @as(f32, @floatFromInt(H - 1)));
+        const i = (@as(usize, @intFromFloat(sy)) * W + @as(usize, @intFromFloat(sx))) * 4;
+        const o = (y * s.tw + x) * 3;
+        out[o] = px[i + 2];
+        out[o + 1] = px[i + 1];
+        out[o + 2] = px[i];
+    };
+    try s.tiles.append(a.gpa, out);
+}
+
 pub fn barsSheet(a: *App, topic: []const u8) !void {
+    if (std.mem.eql(u8, topic, "barpanel")) return panelSheet(a, topic);
     var s: Sheet = .{ .app = a, .cols = 4, .tw = 360, .th = 300 };
     try sandbox(a, .warden);
     const g = a.g;

@@ -1,5 +1,5 @@
 //! The game's own pointer. The system cursor is hidden over the window and this is drawn last in the UI layer,
-//! carved from the same wood as the panels (shaders/ui.frag mode 8). Pure logic here; no GLFW.
+//! carved from the same wood as the panels (shaders/ui.frag mode 9). Pure logic here; no GLFW.
 const std = @import("std");
 const ui_mod = @import("ui.zig");
 const game = @import("sim/game.zig");
@@ -98,7 +98,7 @@ fn drawCell(u: *ui_mod.Ui, x: f32, y: f32, kind: Kind, angle: f32, value: f32, c
         .{ kind_f, angle, kind_f, angle },
         @splat(1),
         @splat(0),
-        .{ 8, 0, 0, value },
+        .{ 9, 0, 0, value },
     );
 }
 
