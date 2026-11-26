@@ -72,6 +72,63 @@ void main() {
         o_color = vec4(c, cover);
         return;
     }
+    if (mode == 8) {
+        // Animated meter, one quad per bar. uv: x pulse (low hp), y kind (0 bar, 1 energy, 2 shield hatch), both
+        // repeated in zw so they stay flat across the quad; param.w fill. border: x trail end, y jolt, z heal sweep
+        // (1 to 0), w phase. Time is frame.sun.w; every bar sits on its own phase. (ui.quad scales param.y and z.)
+        float pulse = v_uv.x, kind = v_uv.y, f = v_param.w;
+        float trail = v_border.x, jolt = v_border.y, sweep = v_border.z, seed = v_border.w;
+        float tm = frame.sun.w;
+        float alpha = v_color.a;
+        vec2 inner = max(v_size - 2.0, vec2(1.0));
+        vec2 ip = v_local - 1.0;
+        float u = clamp(ip.x / inner.x, 0.0, 1.0);
+        float yv = clamp(ip.y / inner.y, 0.0, 1.0);
+        vec3 base = srgb(v_color.rgb);
+        if (kind > 1.5) { // shield: hatched band that slides up and to the right
+            float st = 0.5 + 0.5 * sin(6.2831853 * (v_local.x * 0.2 + v_local.y * 0.2 - tm * 0.6 + seed));
+            vec3 c = mix(base, srgb(ST_ink), 0.35 * smoothstep(0.3, 0.9, st));
+            c *= mix(1.15, 0.8, yv);
+            o_color = vec4(c, alpha);
+            return;
+        }
+        float breath = 0.5 + 0.5 * sin(tm * 2.6 + seed * 6.2831853);
+        // Slot behind the fill: a faint red glow when hp is low.
+        vec3 slot = srgb(ST_ui_slot);
+        slot = mix(slot, srgb(ST_ui_wound) * 0.7, pulse * (0.10 + 0.08 * breath));
+        // Front edge wobbles a little, like a hand-cut line.
+        float front = f * inner.x + (vnoise(vec2(ip.y * 0.35, seed * 11.0 + tm * 0.25)) - 0.5) * 0.7;
+        float inFill = smoothstep(front + 0.5, front - 0.5, ip.x) * step(0.0, ip.x);
+        // Damage trail: old bark, its stripes slowly drawn back toward the front.
+        float s = clamp((u - f) / max(trail - f, 0.001), 0.0, 1.0);
+        float strip = 0.5 + 0.5 * sin(6.2831853 * (s * 2.0 + tm * 0.35 + seed));
+        vec3 trailC = mix(srgb(ST_ui_bark), srgb(ST_ui_bark_hi), 0.12 * strip) * mix(1.0, 0.85, yv);
+        float inTrail = step(f, u) * step(u, trail) * step(0.0, ip.x) * (1.0 - inFill);
+        // Fill: gradient, a soft light band flowing along the bar, slow ripple, a breathing head.
+        float speed = kind > 0.5 ? 0.12 : 0.2;
+        float run = fract(u * (kind > 0.5 ? 2.2 : 1.6) - tm * speed + seed);
+        float band = pow(sin(3.14159265 * run), kind > 0.5 ? 3.0 : 2.0);
+        float ripple = vnoise(vec2(u * 5.0 - tm * 0.45, yv * 2.0 + seed * 4.0)) - 0.5;
+        vec3 fc = base * mix(1.25, 0.62, yv);
+        fc *= 1.0 + 0.12 * ripple + (kind > 0.5 ? 0.30 : 0.32) * band;
+        float headDist = max(front - ip.x, 0.0);
+        float head = exp(-headDist / 1.6) * (0.55 + 0.45 * breath);
+        fc = mix(fc, base * 1.9, head * 0.7);
+        // Low hp: the whole fill breathes toward red.
+        fc = mix(fc * (0.9 + 0.1 * sin(tm * 3.2 + seed)), srgb(ST_ui_wound) * 1.1, pulse * (0.10 + 0.10 * breath));
+        // Big hit: the fill blushes.
+        fc = mix(fc, srgb(ST_ui_wound), 0.55 * jolt);
+        // Heal: a green band runs forward across the new fill.
+        float sx = front * (1.0 - sweep);
+        float heal = exp(-abs(ip.x - sx) / 2.5) * sweep * step(ip.x, front);
+        fc = mix(fc, srgb(ST_ui_sprout), heal * 0.6);
+        // Compose: slot, then trail, then fill over both.
+        vec3 c = mix(slot, trailC, inTrail * 0.95);
+        c = mix(c, fc, inFill);
+        float a = mix(0.95 * alpha, alpha, max(inFill, inTrail));
+        o_color = vec4(c, a);
+        return;
+    }
     if (mode == 6) {
         float y = v_local.y / v_size.y;
         vec3 c = srgb(v_color.rgb) * mix(1.25, 0.62, y);

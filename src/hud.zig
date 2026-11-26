@@ -222,20 +222,18 @@ pub const Hud = struct {
                 u.rect(.{ .x = x - 20, .y = y + 13, .w = 14, .h = 2 }, .{ col[0], col[1], col[2], a });
                 u.print(x - 13, y + 7.5, 12, .center, ui.rgba(style.ui.text, a), "{d}", .{hr.level});
                 const hb: Rect = .{ .x = x - 1, .y = y - 1, .w = w + 2, .h = 11 };
-                bar.meter(u, hb, &sl.hp, col, a, h.clock, hp.hp < 0.25 * total);
+                bar.meter(u, hb, &sl.hp, col, a, hp.hp < 0.25 * total, .bar);
                 sl.bar_r = hb;
                 // Shield: its own band on top of the hp fill, hatched.
                 if (sl.shield.cur > 0.001) {
                     const sx = x + w * sl.hp.cur;
                     const sw = w * sl.shield.cur;
-                    u.rect(.{ .x = sx, .y = y, .w = sw, .h = 9 }, ui.rgba(style.moon, 0.95 * a));
-                    var k: f32 = 4;
-                    while (k < sw) : (k += 5) u.rect(.{ .x = sx + k, .y = y, .w = 1, .h = 9 }, ui.rgba(style.ink, 0.35 * a));
+                    bar.shield(u, .{ .x = sx, .y = y, .w = sw, .h = 9 }, a);
                 }
                 // 250-hp ticks
                 var t: f32 = 250;
                 while (t < total) : (t += 250) u.rect(.{ .x = x + w * t / total, .y = y, .w = 1, .h = if (@mod(t, 1000) == 0) 9 else 5 }, ui.rgba(style.ink, 0.7 * a));
-                bar.meter(u, .{ .x = x - 1, .y = y + 11, .w = w + 2, .h = 6 }, &sl.mp, blue, a, h.clock, false);
+                bar.meter(u, .{ .x = x - 1, .y = y + 11, .w = w + 2, .h = 6 }, &sl.mp, blue, a, false, .energy);
                 if (hr.recall > 0) u.shadowed(sp.x, y - 14, 12, .center, ui.rgba(style.moon, a), "回城 {d:.1}", .{game.recall_time - hr.recall});
             } else {
                 const w: f32 = switch (un.kind) {
@@ -246,7 +244,7 @@ pub const Hud = struct {
                 const hh: f32 = if (w > 100) 9 else 5;
                 const dimmed = if (g.w.get(r.e, .tower)) |t| !t.vulnerable else false;
                 const br: Rect = .{ .x = sp.x - w / 2 + bar.shake(&sl.hp, h.clock), .y = sp.y, .w = w, .h = hh };
-                bar.meter(u, br, &sl.hp, if (dimmed) ui.rgba(style.slate, a) else .{ col[0], col[1], col[2], a }, a, h.clock, hp.hp < 0.25 * hp.max);
+                bar.meter(u, br, &sl.hp, if (dimmed) ui.rgba(style.slate, a) else .{ col[0], col[1], col[2], a }, a, hp.hp < 0.25 * hp.max, .bar);
                 sl.bar_r = br;
             }
         }
@@ -380,7 +378,7 @@ pub const Hud = struct {
         u.icon(.{ .x = x + 10, .y = y + 10, .w = 74, .h = 74 }, 37, icons.hero(hero.kind), d.color, 1, rim);
         u.round(.{ .x = x + 62, .y = y + 62, .w = 26, .h = 22 }, 3, slot_bg, rim, 1.2);
         u.print(x + 75, y + 73, 14, .center, white, "{d}", .{hero.level});
-        bar.meter(u, .{ .x = x + 10, .y = y + 92, .w = 78, .h = 7 }, &h.store.slot(g.player).xp, ui.rgba(style.ui.xp, 1), 1, h.clock, false);
+        bar.meter(u, .{ .x = x + 10, .y = y + 92, .w = 78, .h = 7 }, &h.store.slot(g.player).xp, ui.rgba(style.ui.xp, 1), 1, false, .energy);
 
         // Stat column.
         // Each stat is an icon tile; the name shows while hovered.
@@ -447,11 +445,11 @@ pub const Hud = struct {
 
         // Health / mana.
         const hb: Rect = .{ .x = x + 220, .y = y + 64, .w = 264, .h = 18 };
-        bar.meter(u, hb, &h.store.slot(g.player).hp, green, 1, h.clock, false);
+        bar.meter(u, hb, &h.store.slot(g.player).hp, green, 1, false, .bar);
         if (hp.shield > 0) u.print(hb.x + hb.w - 6, hb.y + 9, 11, .right, white, "+{d:.0}", .{hp.shield});
         u.shadowed(hb.x + hb.w / 2, hb.y + 9, 12, .center, white, "{d:.0} / {d:.0}", .{ hp.hp, hp.max });
         const mb: Rect = .{ .x = x + 220, .y = y + 84, .w = 264, .h = 15 };
-        bar.meter(u, mb, &h.store.slot(g.player).mp, blue, 1, h.clock, false);
+        bar.meter(u, mb, &h.store.slot(g.player).mp, blue, 1, false, .energy);
         u.shadowed(mb.x + mb.w / 2, mb.y + 7.5, 11, .center, white, "{d:.0} / {d:.0}", .{ hero.mp, st.mp });
 
         // Inventory + gold.
