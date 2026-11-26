@@ -4,7 +4,7 @@
 
 ## 候选（顺序由用户按 AGENTS.md 评分选）
 1. **表面手工感** ｜ sculpt/warden.zig ｜ 帽编断股、绳股磨损、陶面手印与落灰釉、面具皱纹；metrics 不退
-2. **动作过渡** ｜ anim.zig、clips_warden.zig ｜ 起步/急停/转向有过渡；待机小动作 2 段；回城与胜利动作
+2. **动作过渡** ｜ anim.zig、gait.zig、clips_warden.zig ｜ 起步/急停/转向有过渡（停步时脚仍滑回站姿）；待机小动作 2 段；回城与胜利动作
 3. **打击感二期** ｜ recipes_hit.zig、anim.zig ｜ 真人试停顿长短与后仰幅度；建筑受击碎块与损毁阶段；死亡那一击的专属受击
 4. **动作重校** ｜ clips_warden.zig、cast 图 ｜ 新体型重心偏左：起手向右找平衡、挥锤靠甩缸；W 空手按缝到位；E 撞角读得清
 5. **R 期间的身体** ｜ rig.zig、sculpt/warden.zig ｜ 绕身碎片有内壁厚度与熔边；熔芯随呼吸明暗；归体瞬间逐片咬合（错开 40ms）

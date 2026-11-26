@@ -12,7 +12,7 @@
 zig build run -Doptimize=fast        # 玩；加 -- --train 直接进训练场
 zig build check                      # 编译+测试+lint，收工必过
 zig build look -- <主题>             # 出图 zig-out/look/<主题>.png 并打印指标
-   主题: road lan net:IP:端口/房间码 lobby:网址|邮箱|密码（都需开着服务器） smoke map tower props glow ui train bench hero:K anim:K fx:K cast:K:A|Q|W|E|R hit:K metrics:K   K=warden
+   主题: road lan net:IP:端口/房间码 lobby:网址|邮箱|密码（都需开着服务器） smoke map tower props glow ui train bench hero:K anim:K walk:K fx:K cast:K:A|Q|W|E|R hit:K metrics:K   K=warden
 zig build plan                       # 地图平面 → zig-out/look/plan.png（地图只改 src/sim/moon.map）
 zig build sketch                     # 剪影方案 → zig-out/look/sketch.png
 zig build sim -- 40 60 warden        # 无头对局：平衡与崩溃

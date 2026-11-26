@@ -27,6 +27,7 @@ app.zig = 一帧；main.zig = 交互入口；look.zig = 出图入口（固定步
 | skeleton.zig | 英雄 35 骨（含 8 片壳）；顶点格式；`pivots` 左右可不同；`vat` 缸的倾斜与碎片边界 |
 | sculpt/anatomy.zig | 人形公共件、面具；warden.zig 磐；props.zig 其余 |
 | anim.zig | 每实体动作状态、步态、布料弹簧；陶偶/塔/水晶姿势 |
+| gait.zig | 走路着地：步幅随速、着地脚不滑、骨盆随承重 |
 | rig.zig | 姿势结构、Clip、四肢 IK、手持物朝向、壳片轨道、挂点输出 |
 | clips_warden.zig | 磐的全部关键姿势；命中时刻编译期校验 |
 | metrics.zig | CPU 光栅化实测层级/大小/对称/细节，目标值在此 |

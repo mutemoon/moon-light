@@ -1,6 +1,7 @@
 //! Dev contact sheets: deterministic, fixed-step, hidden window, one PNG per topic plus metrics.
-//! `zig build look -- <topic>` writes zig-out/look/<topic>.png. Topics: smoke map props glow ui hero:K anim:K fx:K cast:K:A|Q|W|E|R hit:K metrics:K train tower bench
+//! `zig build look -- <topic>` writes zig-out/look/<topic>.png. Topics: smoke map props glow ui hero:K anim:K walk:K fx:K cast:K:A|Q|W|E|R hit:K metrics:K train tower bench
 const std = @import("std");
+const gait = @import("gait.zig");
 const math = @import("math.zig");
 const game = @import("sim/game.zig");
 const view = @import("view.zig");
@@ -132,6 +133,7 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, topic: []const u8, validate: bool
     const eq = std.mem.eql;
     if (eq(u8, t, "hero")) return hero(a, topic, kind);
     if (eq(u8, t, "anim")) return animSheet(a, topic, kind);
+    if (eq(u8, t, "walk")) return walkSheet(a, topic, kind);
     if (eq(u8, t, "fx")) return fx(a, topic, kind);
     if (eq(u8, t, "cast")) return castSheet(a, topic, kind, if (it.next()) |x| x[0] else @as(u8, 'Q'));
     if (eq(u8, t, "hit")) return hitSheet(a, topic, kind);
@@ -277,6 +279,22 @@ fn animSheet(a: *App, topic: []const u8, kind: Kind) !void {
             t += step;
         }
     }
+    try s.finish(topic);
+}
+
+/// One stride cycle from the side at jog and stroll speed: rhythm, reach, weight.
+fn walkSheet(a: *App, topic: []const u8, kind: Kind) !void {
+    var s: Sheet = .{ .app = a, .cols = 8, .tw = 260, .th = 300 };
+    a.hide_ui = true;
+    for ([_]f32{ 3.25, 1.2 }) |speed| {
+        const half = gait.stride(speed);
+        for (0..8) |i| {
+            const ph = 2 * pi * @as(f32, @floatFromInt(i)) / 8;
+            a.stage = .{ .kind = kind, .spin = pi + 0.3, .fy = 1.2, .fd = 6.0, .pose = .{ .time = 1, .run = speed / 4.5, .stride = half, .phase = ph } };
+            try s.add(if (speed > 2) "jog" else "stroll");
+        }
+    }
+    a.stage = null;
     try s.finish(topic);
 }
 
