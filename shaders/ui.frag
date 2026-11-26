@@ -171,6 +171,7 @@ void main() {
     if (mode == 9) {
         // The game's own pointer (pointer.zig). uv.x kind, uv.y tilt (edge chevron), value.w press scale or ripple progress.
         // Kinds: 0 arrow, 1 click, 2 enemy, 3 ally, 4 attack-move crosshair, 5 edge chevron, 6 ripple.
+        // Mode 9, not 8: mode 8 is the HUD meter above.
         int kind = int(v_uv.x + 0.5);
         float unit = v_size.x / 32.0; // framebuffer px per virtual px
         vec2 p = v_local / unit;      // virtual px inside the 32 cell
@@ -183,16 +184,19 @@ void main() {
         }
         float d;
         vec3 fill;
-        if (kind == 4) {              // crosshair: ring, four ticks, a dot
+        if (kind == 4) {              // crosshair: ring, four ticks, a dot; the ticks turn slowly
+            float spin = frame.sun.w * 0.9;
             vec2 c = p - vec2(16.0);
+            c = vec2(c.x * cos(spin) - c.y * sin(spin), c.x * sin(spin) + c.y * cos(spin));
             float ring = abs(length(c) - 7.5) - 0.9;
             vec2 bh = abs(vec2(abs(c.x) - 12.3, c.y)) - vec2(2.2, 0.9);
             vec2 bv = abs(vec2(c.x, abs(c.y) - 12.3)) - vec2(0.9, 2.2);
             d = min(min(ring, length(max(bh, 0.0)) + min(max(bh.x, bh.y), 0.0)), min(length(max(bv, 0.0)) + min(max(bv.x, bv.y), 0.0), length(c) - 1.4));
             fill = srgb(ST_ui_bad);
         } else if (kind == 5) {       // edge chevron: a triangle turned toward the scroll, centred on the hotspot
-            vec2 c = p - vec2(16.0);
             float s = sin(v_uv.y), co = cos(v_uv.y);
+            float push = 0.6 + 0.6 * sin(frame.sun.w * 5.0); // the chevron nudges toward the edge it points at
+            vec2 c = p - vec2(16.0) - vec2(s, -co) * push;
             vec2 q = vec2(c.x * co + c.y * s, -c.x * s + c.y * co);
             // Convex: the distance is the largest signed distance to its three half-planes, so it has no far tail.
             vec2 A = vec2(0.0, -6.5), B = vec2(5.5, 4.5), C = vec2(-5.5, 4.5), G = (A + B + C) / 3.0;
@@ -208,7 +212,14 @@ void main() {
             if (kind == 1) fill = srgb(ST_ui_sprout);
             else if (kind == 2) fill = srgb(ST_ui_bad);
             else if (kind == 3) fill = srgb(ST_ui_good);
-            else fill = mix(srgb(ST_ui_bark) * 0.9, srgb(ST_ui_bark_hi), fbm(a * 0.8));
+            // Carved wood: lighter toward the barb, grain from fbm, the kind's colour tinted in, and a moss leaf tied on the shaft.
+            float grain = fbm(a * 0.8);
+            vec3 wood = mix(srgb(ST_ui_bark), srgb(ST_ui_bark_hi), clamp(0.35 + 0.5 * grain - a.y * 0.02, 0.0, 1.0));
+            vec3 tint = kind == 1 ? srgb(ST_ui_sprout) : kind == 2 ? srgb(ST_ui_bad) : kind == 3 ? srgb(ST_ui_good) : wood;
+            fill = mix(wood, tint, kind == 0 ? 0.0 : 0.6);
+            vec2 lq = (a - vec2(4.6, 7.2)) * mat2(0.8, -0.6, 0.6, 0.8);
+            float leaf = length(lq / vec2(3.4, 1.5)) - 1.0;
+            fill = mix(fill, srgb(ST_ui_moss_hi) * mix(0.8, 1.1, grain), clamp(0.5 - leaf * 6.0, 0.0, 1.0));
         }
         if (kind == 4) {              // thin lines: the dark halo sits outside them, the red line on top
             float cover = clamp(0.5 - (d - 1.0) * unit, 0.0, 1.0);
@@ -218,7 +229,14 @@ void main() {
         // Body inside a dark rim one virtual px wide.
         float cover = clamp(0.5 - d * unit, 0.0, 1.0);
         float body = clamp(0.5 - (d + 1.1 * value) * unit, 0.0, 1.0);
-        o_color = vec4(mix(srgb(ST_ui_slot), fill, body), cover);
+        vec3 bodyc = mix(srgb(ST_ui_slot), fill, body);
+        // A breathing glow just outside the rim: sprout for the plain pointer, red for an enemy (quicker), green for an ally.
+        float rate = kind == 2 ? 6.0 : 2.2;
+        vec3 glow_col = kind == 2 ? srgb(ST_ui_bad) : kind == 3 ? srgb(ST_ui_good) : srgb(ST_ui_sprout);
+        float breath = 0.55 + 0.45 * sin(frame.sun.w * rate);
+        float halo = exp(-max(d, 0.0) * unit * 0.9) * breath * 0.5;
+        float a_out = max(cover, halo);
+        o_color = vec4(mix(glow_col, bodyc, cover / max(a_out, 1e-4)), a_out);
         return;
     }
     o_color = vec4(srgb(col.rgb), col.a * cover);

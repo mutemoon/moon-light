@@ -17,8 +17,10 @@ pub const Kind = enum(u8) {
     ripple = 6, // landing ring after a ground move
 };
 
-/// Cell size in virtual pixels. Every kind is drawn inside a 32x32 cell.
+/// Cell in virtual pixels that the shader's 32-unit drawing spans. Every kind is drawn inside it.
 pub const cell: f32 = 32;
+/// Drawn size as a share of `cell`: 0.7 puts the arrow at about 13 virtual px tall (about 17 logical px on a 1440x900 window).
+pub const draw_size: f32 = 0.7;
 /// Scale while a button is held: the pointer shrinks a little, then springs back on release.
 pub const press_scale: f32 = 0.86;
 /// How long a ground-move ripple lasts, in seconds.
@@ -91,10 +93,11 @@ pub fn draw(u: *ui_mod.Ui, s: *const State, kind: Kind, x: f32, y: f32, angle: f
 }
 
 fn drawCell(u: *ui_mod.Ui, x: f32, y: f32, kind: Kind, angle: f32, value: f32, centred: bool) void {
-    const half: f32 = if (centred or kind == .ripple) cell / 2 else 0;
+    const side = cell * draw_size;
+    const half: f32 = if (centred or kind == .ripple) side / 2 else 0;
     const kind_f: f32 = @floatFromInt(@intFromEnum(kind));
     u.quad(
-        .{ .x = x - half, .y = y - half, .w = cell, .h = cell },
+        .{ .x = x - half, .y = y - half, .w = side, .h = side },
         .{ kind_f, angle, kind_f, angle },
         @splat(1),
         @splat(0),
