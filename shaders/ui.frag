@@ -23,6 +23,28 @@ float leafDist(vec2 p, vec2 a, vec2 b, float w) {
     return side - w * sin(3.14159 * pow(t, 0.72));
 }
 
+// Signed distance to the outline of an n-gon (n <= 7) with its first vertex at P[0]; negative inside.
+float sdPolyN(vec2 a, vec2 P[7], int n) {
+    float dd = dot(a - P[0], a - P[0]);
+    float sg = 1.0;
+    for (int i = 0, j = n - 1; i < n; j = i, i++) {
+        vec2 ej = P[j] - P[i], w = a - P[i];
+        vec2 bq = w - ej * clamp(dot(w, ej) / dot(ej, ej), 0.0, 1.0);
+        dd = min(dd, dot(bq, bq));
+        bvec3 cnd = bvec3(a.y >= P[i].y, a.y < P[j].y, ej.x * w.y > ej.y * w.x);
+        if (all(cnd) || all(not(cnd))) sg = -sg;
+    }
+    return sg * sqrt(dd);
+}
+
+// Signed distance to the line through X and Y, positive on the side away from G (the triangle's centre).
+float halfPlane(vec2 q, vec2 X, vec2 Y, vec2 G) {
+    vec2 e = Y - X;
+    vec2 n = normalize(vec2(e.y, -e.x));
+    if (dot(n, G - X) > 0.0) n = -n;
+    return dot(q - X, n);
+}
+
 void main() {
     int mode = int(v_param.x + 0.5);
     if (mode == 1) {                       // glyph
@@ -134,6 +156,59 @@ void main() {
             a = max(a, m);
         }
         o_color = vec4(c, a);
+        return;
+    }
+    if (mode == 8) {
+        // The game's own pointer (pointer.zig). uv.x kind, uv.y tilt (edge chevron), value.w press scale or ripple progress.
+        // Kinds: 0 arrow, 1 click, 2 enemy, 3 ally, 4 attack-move crosshair, 5 edge chevron, 6 ripple.
+        int kind = int(v_uv.x + 0.5);
+        float unit = v_size.x / 32.0; // framebuffer px per virtual px
+        vec2 p = v_local / unit;      // virtual px inside the 32 cell
+        float value = v_param.w;
+        if (kind == 6) {              // landing ring: grows and fades
+            float r = mix(3.0, 15.0, pow(value, 0.6));
+            float ring = abs(length(p - vec2(16.0)) - r) - mix(1.8, 0.4, value);
+            o_color = vec4(srgb(ST_ui_sprout), clamp(0.5 - ring * unit, 0.0, 1.0) * (1.0 - value));
+            return;
+        }
+        float d;
+        vec3 fill;
+        if (kind == 4) {              // crosshair: ring, four ticks, a dot
+            vec2 c = p - vec2(16.0);
+            float ring = abs(length(c) - 7.5) - 0.9;
+            vec2 bh = abs(vec2(abs(c.x) - 12.3, c.y)) - vec2(2.2, 0.9);
+            vec2 bv = abs(vec2(c.x, abs(c.y) - 12.3)) - vec2(0.9, 2.2);
+            d = min(min(ring, length(max(bh, 0.0)) + min(max(bh.x, bh.y), 0.0)), min(length(max(bv, 0.0)) + min(max(bv.x, bv.y), 0.0), length(c) - 1.4));
+            fill = srgb(ST_ui_bad);
+        } else if (kind == 5) {       // edge chevron: a triangle turned toward the scroll, centred on the hotspot
+            vec2 c = p - vec2(16.0);
+            float s = sin(v_uv.y), co = cos(v_uv.y);
+            vec2 q = vec2(c.x * co + c.y * s, -c.x * s + c.y * co);
+            // Convex: the distance is the largest signed distance to its three half-planes, so it has no far tail.
+            vec2 A = vec2(0.0, -6.5), B = vec2(5.5, 4.5), C = vec2(-5.5, 4.5), G = (A + B + C) / 3.0;
+            d = max(max(halfPlane(q, A, B, G), halfPlane(q, B, C, G)), halfPlane(q, C, A, G));
+            fill = srgb(ST_ui_text);
+        } else {                      // arrow, tip at the origin, scaled about the tip by the press
+            vec2 a = p / value;
+            // Arrow outline, tip first, clockwise: shaft down, barb out, notch back in.
+            vec2 P[7] = vec2[7](vec2(0.0, 0.0), vec2(0.0, 16.5), vec2(4.0, 12.8), vec2(6.9, 19.2), vec2(9.6, 18.0), vec2(6.8, 11.8), vec2(12.0, 11.8));
+            float sd = sdPolyN(a, P, 7);
+            // A hand-cut edge: a little wobble along the outline.
+            d = (sd + (vnoise(a * 0.9) - 0.5) * 0.45) * value;
+            if (kind == 1) fill = srgb(ST_ui_sprout);
+            else if (kind == 2) fill = srgb(ST_ui_bad);
+            else if (kind == 3) fill = srgb(ST_ui_good);
+            else fill = mix(srgb(ST_ui_bark) * 0.9, srgb(ST_ui_bark_hi), fbm(a * 0.8));
+        }
+        if (kind == 4) {              // thin lines: the dark halo sits outside them, the red line on top
+            float cover = clamp(0.5 - (d - 1.0) * unit, 0.0, 1.0);
+            o_color = vec4(mix(srgb(ST_ui_slot), fill, clamp(0.5 - d * unit, 0.0, 1.0)), cover);
+            return;
+        }
+        // Body inside a dark rim one virtual px wide.
+        float cover = clamp(0.5 - d * unit, 0.0, 1.0);
+        float body = clamp(0.5 - (d + 1.1 * value) * unit, 0.0, 1.0);
+        o_color = vec4(mix(srgb(ST_ui_slot), fill, body), cover);
         return;
     }
     o_color = vec4(srgb(col.rgb), col.a * cover);

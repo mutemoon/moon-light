@@ -11,6 +11,7 @@ const approx = std.testing.expectApproxEqAbs;
 test {
     _ = @import("ecs.zig");
     _ = @import("keyinput.zig");
+    _ = @import("pointer.zig");
     _ = @import("bar.zig");
     _ = @import("view.zig");
     _ = @import("net/tests.zig");

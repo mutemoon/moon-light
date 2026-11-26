@@ -149,6 +149,7 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, topic: []const u8, validate: bool
     if (eq(u8, t, "fade")) return @import("look_fog.zig").fadeSheet(a, topic);
     if (eq(u8, t, "lan")) return online_sheets.lanSheet(a, topic);
     if (eq(u8, t, "ui")) return uiSheet(a, topic);
+    if (eq(u8, t, "pointer")) return @import("look_pointer.zig").pointerSheet(a, topic);
     if (eq(u8, t, "metrics")) {
         const i = @backingInt(kind);
         const h = a.r.heads[i * 2 + 1];
