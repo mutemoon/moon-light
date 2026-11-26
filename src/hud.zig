@@ -486,7 +486,7 @@ pub const Hud = struct {
             u.print(r.x + w - 12, r.y + 18, 12, .right, dim, "{d:.0} 法力 · {d:.1} 秒", .{ a.mana, a.cooldown(rank, st.*) });
             u.label(r.x + 12, r.y + 42, 13, .left, white, a.desc);
             const dmg = a.damage(rank, st.*);
-            if (dmg > 0 and a.kind != .self_buff) u.print(r.x + 12, r.y + 66, 13, .left, dmgColor(a.dtype), "当前伤害 {d:.0}{s}", .{ dmg, if (a.ticks > 1) "（每段）" else "" }) else u.label(r.x + 12, r.y + 66, 13, .left, dim, "按住按键预览，松开施放");
+            if (dmg > 0 and a.kind != .self_buff) u.print(r.x + 12, r.y + 66, 13, .left, dmgColor(a.dtype), "当前伤害 {d:.0}{s}", .{ dmg, if (a.ticks > 1) "（每段）" else "" }) else u.label(r.x + 12, r.y + 66, 13, .left, dim, "按下施放，Ctrl+键升级");
         } else if (item_tip) |id| itemTip(u, id, x + 360, y - 78);
     }
 

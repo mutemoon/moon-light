@@ -29,7 +29,7 @@ zig build run -Doptimize=fast
 | 右键 | 移动 / 攻击 |
 | A + 左键 | 攻击移动 |
 | S | 停止 |
-| Q W E R | 按住预览，松开施放 |
+| Q W E R | 按下施放（朝向光标）；Ctrl + 键升级 |
 | Ctrl/Cmd + QWER，或点 `+` | 加点 |
 | D / B | 相移 / 回城 |
 | P | 商店（泉水内或死亡时可买，右键物品栏出售） |

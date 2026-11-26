@@ -20,6 +20,7 @@ const online_mod = @import("online.zig");
 const update_mod = @import("update.zig");
 const Sound = @import("audio/sound.zig").Sound;
 const forge = @import("forge.zig");
+const keyinput = @import("keyinput.zig");
 const config = @import("config");
 const Vec2 = math.Vec2;
 const Game = game.Game;
@@ -49,9 +50,7 @@ fn playScript(script: []const u8, frame: u64, mouse: *?Vec2) !void {
 }
 
 const Input = struct {
-    keys: [512]bool = @splat(false),
-    pressed: [512]bool = @splat(false),
-    released: [512]bool = @splat(false),
+    keys: keyinput.Keys = .{},
     click: bool = false,
     rclick: bool = false,
     scroll: f32 = 0,
@@ -59,21 +58,20 @@ const Input = struct {
     chars_n: usize = 0,
 
     fn endFrame(in: *Input) void {
-        in.pressed = @splat(false);
-        in.released = @splat(false);
+        in.keys.endFrame();
         in.click = false;
         in.rclick = false;
         in.scroll = 0;
         in.chars_n = 0;
     }
     fn down(in: *const Input, k: c_int) bool {
-        return in.keys[@intCast(k)];
+        return in.keys.held[@intCast(k)];
     }
     fn hit(in: *const Input, k: c_int) bool {
-        return in.pressed[@intCast(k)];
+        return in.keys.pressed[@intCast(k)];
     }
     fn up(in: *const Input, k: c_int) bool {
-        return in.released[@intCast(k)];
+        return in.keys.released[@intCast(k)];
     }
 };
 
@@ -81,15 +79,13 @@ var input: Input = .{};
 var resized = false;
 
 fn onKey(_: ?*c.GLFWwindow, key: c_int, _: c_int, action: c_int, _: c_int) callconv(.c) void {
-    if (key < 0 or key >= 512) return;
-    const k: usize = @intCast(key);
-    if (action == c.GLFW_REPEAT and key == c.GLFW_KEY_BACKSPACE) input.pressed[k] = true;
+    const ctrl = input.down(c.GLFW_KEY_LEFT_CONTROL) or input.down(c.GLFW_KEY_LEFT_SUPER);
     if (action == c.GLFW_PRESS) {
-        input.keys[k] = true;
-        input.pressed[k] = true;
+        input.keys.event(key, .press, ctrl);
     } else if (action == c.GLFW_RELEASE) {
-        input.keys[k] = false;
-        input.released[k] = true;
+        input.keys.event(key, .release, ctrl);
+    } else if (action == c.GLFW_REPEAT and key == c.GLFW_KEY_BACKSPACE) {
+        input.keys.repeatHit(key);
     }
 }
 fn onChar(_: ?*c.GLFWwindow, cp: c_uint) callconv(.c) void {
@@ -484,7 +480,6 @@ pub const App = struct {
         cam.lift += (@max(view.gy(cam.at.mul(1.0 / game.map.unit_per_m)), game.map.terrain.water_level) - cam.lift) * (1 - @exp(-dt * 6));
         cam.update(ui.w / ui.h);
         const cursor = cam.pick(ui.mx, ui.my, ui.w, ui.h);
-        var aiming: ?usize = null;
         fx.consume(g);
         if (a.selecting) a.snd.lobby(dt) else a.snd.match(g, .{ .at = cam.at, .side = view.side }, dt);
         if (!a.selecting) hud.consume(g);
@@ -498,16 +493,17 @@ pub const App = struct {
             if (input.hit(c.GLFW_KEY_Y)) cam.locked = !cam.locked;
             if (input.hit('M')) hud.say("音量 {d:.0}%", .{a.snd.cycleVolume() * 100});
             hud.scoreboard = input.down(c.GLFW_KEY_TAB) or a.hold_board;
-            const ctrl = input.down(c.GLFW_KEY_LEFT_CONTROL) or input.down(c.GLFW_KEY_LEFT_SUPER);
+            // Skills fire on the press: Ctrl held at that press levels up, otherwise cast at the cursor.
             for (ability_keys, 0..) |k, i| {
                 const slot: u8 = @intCast(i);
-                if (ctrl) {
-                    if (input.hit(k)) g.command(p, .{ .level = slot });
-                    continue;
+                switch (keyinput.skillAction(&input.keys, k)) {
+                    .none => {},
+                    .level => g.command(p, .{ .level = slot }),
+                    .cast => {
+                        if (!game.abilities.ready(g.w.get(p, .hero).?, slot)) a.snd.ui(.ui_deny);
+                        g.command(p, .{ .cast = .{ .slot = slot, .at = cursor } });
+                    },
                 }
-                // Hold to preview, release to cast.
-                if (input.up(k) and !game.abilities.ready(g.w.get(p, .hero).?, slot)) a.snd.ui(.ui_deny);
-                if (input.up(k)) g.command(p, .{ .cast = .{ .slot = slot, .at = cursor } }) else if (input.down(k) and g.w.get(p, .hero).?.rank[i] > 0) aiming = i;
             }
             if (input.hit(c.GLFW_KEY_A)) a.attack_mode = true;
             if (input.hit(c.GLFW_KEY_S)) g.command(p, .stop);
@@ -567,13 +563,12 @@ pub const App = struct {
         if (!a.selecting) {
             const pp = g.w.get(g.player, .pos).?;
             const pos = pp.prev.lerp(pp.p, alpha);
-            if (aiming) |i| view.aim(b, pos, cursor, &game.data.hero(g.w.get(g.player, .hero).?.kind).abilities[i]);
             if (a.attack_mode) b.ring(pos, g.w.get(g.player, .stats).?.range + 0.65, 0.1, style.ui.physical, 0.7);
             const t = hoverTarget(g, cursor);
             if (!t.isNone()) b.ring(g.w.get(t, .pos).?.p.mul(1.0 / map.unit_per_m), g.w.get(t, .unit).?.radius / map.unit_per_m + 0.35, 0.12, style.ui.bad, 0.9);
             if (!a.hide_ui) {
                 hud.draw(ui, g, cam, alpha, dt);
-                if (a.training) |*tr| tr.panel(ui, g, &input.pressed);
+                if (a.training) |*tr| tr.panel(ui, g, &input.keys.pressed);
             }
         } else if (a.lobby_open and a.net == null) {
             const ctrl = input.down(c.GLFW_KEY_LEFT_CONTROL) or input.down(c.GLFW_KEY_LEFT_SUPER);
