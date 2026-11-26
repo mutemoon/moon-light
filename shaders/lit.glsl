@@ -28,9 +28,7 @@ vec3 sightVeil(vec3 c, vec3 pos) {
     vec2 p = vec2(pos.x, -pos.z); // metres, the frame of the grid
     vec2 w = p + (vec2(vnoise(p * 0.8), vnoise(p * 0.8 + 13.0)) - 0.5) * 1.6;
     float v = texture(fog_tex, clamp(w / 140.0, 0.0, 1.0)).r;
-    float dark = mix(0.92, 0.50, smoothstep(0.05, 0.30, v));
-    dark = mix(dark, 0.0, smoothstep(0.55, 0.85, v));
-    return mix(c, srgb(ST_veil) * (0.75 + 0.25 * vnoise(p * 3.0)), dark);
+    return mix(c, srgb(ST_veil) * (0.75 + 0.25 * vnoise(p * 3.0)), fogDark(v));
 }
 
 vec3 lit(Surface s) {

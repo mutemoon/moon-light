@@ -147,6 +147,7 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, topic: []const u8, validate: bool
     if (eq(u8, t, "bars") or eq(u8, t, "barflow")) return @import("look_bars.zig").barsSheet(a, topic);
     if (eq(u8, t, "fog")) return @import("look_fog.zig").fogSheet(a, topic);
     if (eq(u8, t, "fade")) return @import("look_fog.zig").fadeSheet(a, topic);
+    if (eq(u8, t, "minimap")) return @import("look_fog.zig").minimapSheet(a, topic);
     if (eq(u8, t, "lan")) return online_sheets.lanSheet(a, topic);
     if (eq(u8, t, "ui")) return uiSheet(a, topic);
     if (eq(u8, t, "metrics")) {

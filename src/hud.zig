@@ -55,6 +55,10 @@ pub const Hud = struct {
     fps: f32 = 0,
     store: bar.Store = .{},
     clock: f32 = 0,
+    /// Minimap memory per entity slot: eased visibility, and for enemy buildings whether we last saw them standing.
+    marks: [game.comp.World.capacity_n]Mark = @splat(.{}),
+
+    const Mark = struct { a: f32 = 0, known: bool = false, alive: bool = false };
 
     pub fn consume(h: *Hud, g: *Game) void {
         for (g.events.items) |ev| switch (ev) {
@@ -138,7 +142,7 @@ pub const Hud = struct {
         h.drawFloats(u, cam, dt);
         h.topBar(u, g);
         h.drawFeed(u, dt);
-        h.minimap(u, g, cam);
+        h.minimap(u, g, cam, dt);
         h.bottom(u, g);
         if (h.shop_open) h.shop(u, g);
         if (h.scoreboard) board(u, g, 130);
@@ -317,7 +321,7 @@ pub const Hud = struct {
         return if (view.side == 0) q else map.turned(q);
     }
 
-    fn minimap(_: *Hud, u: *Ui, g: *Game, cam: *view.Camera) void {
+    fn minimap(h: *Hud, u: *Ui, g: *Game, cam: *view.Camera, dt: f32) void {
         const r = mapRect(u);
         u.panel(.{ .x = r.x - 4, .y = r.y - 4, .w = r.w + 8, .h = r.h + 8 });
         const P = struct {
@@ -327,18 +331,31 @@ pub const Hud = struct {
             }
         };
         u.quad(r, @splat(0), @splat(1), .{ if (view.side == 0) 0 else 1, 0, 0, 0 }, .{ 5, 0, 0, 0 });
-        // Structures, minions, then heroes on top.
+        // Structures, minions, then heroes on top. Only what the side sees is drawn: each mark eases in and out,
+        // and an enemy structure we saw standing stays as a faint ghost until we look again.
+        const k_in = 1 - @exp(-dt / 0.10);
+        const k_out = 1 - @exp(-dt / 0.16);
         for (0..3) |layer| {
             var q = g.w.query(&.{ .unit, .pos });
             while (q.next()) |row| {
                 const un = row.get(.unit);
-                if (!un.alive or !g.seen(row.e, view.side)) continue;
                 const l: usize = switch (un.kind) {
                     .tower, .core, .barracks => 0,
                     .hero => 2,
                     else => 1,
                 };
                 if (l != layer) continue;
+                const seen = g.seen(row.e, view.side);
+                const mk = &h.marks[row.e.index];
+                if (seen) {
+                    mk.known = true;
+                    mk.alive = un.alive;
+                }
+                const ghost = l == 0 and mk.known and mk.alive;
+                const target: f32 = if (seen) @floatFromInt(@intFromBool(un.alive)) else if (ghost) 0.4 else 0;
+                mk.a += (target - mk.a) * (if (target > mk.a) k_in else k_out);
+                if (mk.a < 0.02) continue;
+                const a = mk.a;
                 const p = P.at(r, row.get(.pos).p);
                 const s: f32 = switch (un.kind) {
                     .core => 12,
@@ -346,11 +363,11 @@ pub const Hud = struct {
                     .hero => 13,
                     else => 4,
                 };
-                const c: ui.Color = ui.rgba(view.teamColor(un.team), 1);
+                const c: ui.Color = ui.rgba(view.teamColor(un.team), a);
                 const rc: Rect = .{ .x = p.x - s / 2, .y = p.y - s / 2, .w = s, .h = s };
-                if (g.w.get(row.e, .hero)) |h| {
-                    u.icon(.{ .x = p.x - 9, .y = p.y - 9, .w = 18, .h = 18 }, 9, icons.hero(h.kind), data.hero(h.kind).color, 1, if (row.e.eql(g.player)) white else c);
-                } else u.round(rc, if (un.kind == .tower) 1 else s / 2, c, ink, if (l == 0) 1 else 0);
+                if (g.w.get(row.e, .hero)) |hero| {
+                    u.icon(.{ .x = p.x - 9, .y = p.y - 9, .w = 18, .h = 18 }, 9, icons.hero(hero.kind), data.hero(hero.kind).color, 1, if (row.e.eql(g.player)) white else c);
+                } else u.round(rc, if (un.kind == .tower) 1 else s / 2, c, ui.rgba(style.ink, a), if (l == 0) 1 else 0);
             }
         }
         const p = P.at(r, cam.at);

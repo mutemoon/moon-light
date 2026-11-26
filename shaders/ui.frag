@@ -69,6 +69,10 @@ void main() {
         c = mix(c, srgb(ST_path_hi) * 1.5, smoothstep(0.4, 0.6, max(m.x, m.y)));
         c = mix(c, srgb(ST_ui_panel) * 0.8, smoothstep(0.4, -0.4, m.w));
         c = mix(c, srgb(ST_ui_moss) * 0.7, smoothstep(0.8, 0.0, abs(m.w + 0.3)) * 0.6);
+        // Fog: the ground's veil, from the same sight grid (metres over MAP), edge warped the same way.
+        vec2 fw = p + (vec2(vnoise(p * 0.8), vnoise(p * 0.8 + 13.0)) - 0.5) * 1.6;
+        float fv = texture(fog_tex, clamp(fw / MAP, 0.0, 1.0)).r;
+        c = mix(c, srgb(ST_veil) * (0.75 + 0.25 * vnoise(p * 3.0)), fogDark(fv));
         o_color = vec4(c, cover);
         return;
     }

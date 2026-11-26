@@ -41,3 +41,9 @@ vec3 tonemap(vec3 c) {
 }
 
 vec3 srgb(vec3 c) { return pow(c, vec3(2.2)); }
+
+// How much the fog veil covers a point, from its sight value (1 in sight, ~0.43 seen before, 0 never).
+float fogDark(float v) {
+    float dark = mix(0.92, 0.50, smoothstep(0.05, 0.30, v));
+    return mix(dark, 0.0, smoothstep(0.55, 0.85, v));
+}

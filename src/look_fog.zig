@@ -34,6 +34,22 @@ pub fn fogSheet(a: *App, topic: []const u8) !void {
     try s.finish(topic);
 }
 
+/// Minimap under fog: `zig build look -- minimap`. A live match after two minutes, our side's view, HUD on.
+pub fn minimapSheet(a: *App, topic: []const u8) !void {
+    var s: Sheet = .{ .app = a, .cols = 1, .tw = 1280, .th = 800 };
+    a.hide_ui = false;
+    a.selecting = false;
+    try a.newGame(.{ .seed = 7, .player = .warden, .autoplay = true, .side = 0 });
+    for (0..30 * 120) |_| {
+        a.g.tick();
+        a.g.events.clearRetainingCapacity();
+    }
+    a.cam.locked = false;
+    try warm(a, 0.5);
+    try s.add("minimap");
+    try s.finish(topic);
+}
+
 /// Fog edge over time: our hero walks into a spot that no friend of ours sees, then out again. Frames from the
 /// spot's own camera, so the veil and the ground fade read as they happen (0.1, 0.25, 0.5 and 1 s after each step).
 pub fn fadeSheet(a: *App, topic: []const u8) !void {
