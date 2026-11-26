@@ -180,16 +180,20 @@ pub const Hud = struct {
             if (g.w.get(r.e, .hero)) |h| {
                 const w: f32 = 84;
                 const x = sp.x - w / 2 + 8;
-                const y = sp.y - 8;
-                u.round(.{ .x = x - 22, .y = y - 1, .w = 20, .h = 17 }, 3, ink, col, 1);
-                u.print(x - 12, y + 7.5, 12, .center, white, "{d}", .{h.level});
+                const y = sp.y - 22;
+                // One wood tile holds the level badge and both meters: the same slab as the HUD panels.
+                u.round(.{ .x = x - 27, .y = y - 4, .w = w + 33, .h = 28 }, 4, ui.rgba(style.ui.panel, style.ui.panel_a), rim_lo, 1.5);
+                u.rect(.{ .x = x - 25, .y = y - 3, .w = w + 29, .h = 1 }, rim);
+                u.round(.{ .x = x - 22, .y = y - 1, .w = 18, .h = 17 }, 3, slot_bg, rim, 1.2);
+                u.rect(.{ .x = x - 20, .y = y + 13, .w = 14, .h = 2 }, col);
+                u.print(x - 13, y + 7.5, 12, .center, white, "{d}", .{h.level});
                 u.bar(.{ .x = x - 1, .y = y - 1, .w = w + 2, .h = 11 }, hp.hp / total, col);
                 if (hp.shield > 0) u.rect(.{ .x = x + w * hp.hp / total, .y = y, .w = w * hp.shield / total, .h = 9 }, ui.rgba(style.moon, 0.95));
                 // 250-hp ticks
                 var t: f32 = 250;
                 while (t < total) : (t += 250) u.rect(.{ .x = x + w * t / total, .y = y, .w = 1, .h = if (@mod(t, 1000) == 0) 9 else 5 }, shadeBg(0.7));
-                u.bar(.{ .x = x - 1, .y = y + 9, .w = w + 2, .h = 6 }, h.mp / @max(1, (if (g.w.get(r.e, .stats)) |s| s.mp else 1)), blue);
-                if (h.recall > 0) u.shadowed(sp.x, y - 12, 12, .center, ui.rgba(style.moon, 1), "回城 {d:.1}", .{game.recall_time - h.recall});
+                u.bar(.{ .x = x - 1, .y = y + 11, .w = w + 2, .h = 6 }, h.mp / @max(1, (if (g.w.get(r.e, .stats)) |s| s.mp else 1)), blue);
+                if (h.recall > 0) u.shadowed(sp.x, y - 14, 12, .center, ui.rgba(style.moon, 1), "回城 {d:.1}", .{game.recall_time - h.recall});
             } else {
                 const w: f32 = switch (un.kind) {
                     .tower, .core, .barracks => 110,
