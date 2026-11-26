@@ -41,7 +41,12 @@ const Bins = struct {
     gpa: std.mem.Allocator,
     l: [assets.chunks * assets.chunks]std.ArrayList(Item) = @splat(.empty),
     fn put(b: *Bins, a: assets.Asset, p: Vec2, y: f32, yaw: f32, k: f32, tall: f32) void {
-        b.add(.{ .asset = a, .p = p, .y = y, .yaw = yaw, .s = .init(k, k * tall, k) });
+        // Trees are sculpted slender; in the field they stand a fifth lower, keeping the tiers but not the height.
+        const squat: f32 = switch (a) {
+            .pine_a, .pine_b, .oak, .sapling => 0.80,
+            else => 1,
+        };
+        b.add(.{ .asset = a, .p = p, .y = y, .yaw = yaw, .s = .init(k, k * tall * squat, k) });
     }
     fn add(b: *Bins, it: Item) void {
         const c = chunkOf(it.p) orelse return;
