@@ -5,7 +5,6 @@ const R = @import("renderer.zig");
 const Renderer = R.Renderer;
 const sk = @import("../skeleton.zig");
 const check = R.check;
-const samples = R.samples;
 const hdr_format = R.hdr_format;
 const depth_format = R.depth_format;
 const Decal = R.Decal;
@@ -36,6 +35,7 @@ pub const PipelineDesc = struct {
     depth_test: bool = true,
     depth_write: bool = true,
     shadow: bool = false,
+    cull_back: bool = false,
 };
 
 pub fn pipeline(r: *Renderer, comptime vs: []const u8, comptime fs: ?[]const u8, d: PipelineDesc) !c.VkPipeline {
@@ -68,13 +68,14 @@ pub fn pipeline(r: *Renderer, comptime vs: []const u8, comptime fs: ?[]const u8,
     const rs: c.VkPipelineRasterizationStateCreateInfo = .{
         .sType = c.VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
         .polygonMode = c.VK_POLYGON_MODE_FILL,
-        .cullMode = c.VK_CULL_MODE_NONE,
+        .cullMode = if (d.cull_back) c.VK_CULL_MODE_BACK_BIT else c.VK_CULL_MODE_NONE,
+        .frontFace = c.VK_FRONT_FACE_COUNTER_CLOCKWISE,
         .lineWidth = 1,
         .depthBiasEnable = if (d.shadow) 1 else 0,
         .depthBiasConstantFactor = 1.5,
         .depthBiasSlopeFactor = 2.0,
     };
-    const ms: c.VkPipelineMultisampleStateCreateInfo = .{ .sType = c.VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO, .rasterizationSamples = if (d.shadow or d.post) c.VK_SAMPLE_COUNT_1_BIT else samples };
+    const ms: c.VkPipelineMultisampleStateCreateInfo = .{ .sType = c.VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO, .rasterizationSamples = if (d.shadow or d.post) c.VK_SAMPLE_COUNT_1_BIT else r.profile.samples };
     const ds: c.VkPipelineDepthStencilStateCreateInfo = .{
         .sType = c.VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO,
         .depthTestEnable = @intFromBool(d.depth_test and !d.post),
@@ -145,8 +146,8 @@ pub fn initPipelines(r: *Renderer) !void {
         .{ .location = 10, .binding = 1, .format = c.VK_FORMAT_R32_SFLOAT, .offset = 64 },
     };
     const sstr = [_]u32{ @sizeOf(sk.Vertex), @sizeOf(Skinned) };
-    r.p_skin = try pipeline(r, "skin.vert", "skin.frag", .{ .strides = &sstr, .per_vertex = true, .attrs = &skin_attrs, .strip = false });
-    r.p_skin_shadow = try pipeline(r, "skin_shadow.vert", null, .{ .strides = &sstr, .per_vertex = true, .attrs = skin_attrs[0..4], .strip = false, .shadow = true });
+    r.p_skin = try pipeline(r, "skin.vert", "skin.frag", .{ .strides = &sstr, .per_vertex = true, .attrs = &skin_attrs, .strip = false, .cull_back = r.profile.cull_back });
+    r.p_skin_shadow = try pipeline(r, "skin_shadow.vert", null, .{ .strides = &sstr, .per_vertex = true, .attrs = skin_attrs[0..4], .strip = false, .shadow = true, .cull_back = r.profile.cull_back });
     r.p_particle = try pipeline(r, "particle.vert", "particle.frag", .{ .strides = &.{@sizeOf(Particle)}, .per_vertex = false, .attrs = inst[0..4], .strip = true, .blend = .premul, .depth_write = false });
     r.p_ribbon = try pipeline(r, "ribbon.vert", "ribbon.frag", .{ .strides = &.{@sizeOf(Ribbon)}, .per_vertex = false, .attrs = &inst, .strip = true, .blend = .premul, .depth_write = false });
     const fs: PipelineDesc = .{ .strides = &.{}, .per_vertex = false, .attrs = &.{}, .strip = false, .post = true };

@@ -24,33 +24,13 @@ const keyinput = @import("keyinput.zig");
 const pointer = @import("pointer.zig");
 const cursor_win = @import("cursor.zig");
 const pointer_frame = @import("pointer_frame.zig");
+const plat_mod = @import("platform.zig");
+const touch_mod = @import("touch.zig");
 const config = @import("config");
+const Key = plat_mod.Key;
 const Vec2 = math.Vec2;
 const Game = game.Game;
 const map = game.map;
-
-/// Scripted input for smoke tests, fed through the normal callbacks.
-/// Space-separated `frame:action:...` where action is down/up/tap:KEY, click:X:Y, rclick:X:Y or hover:X:Y
-/// (X/Y on the virtual 720-high canvas).
-fn playScript(script: []const u8, frame: u64, mouse: *?Vec2) !void {
-    var it = std.mem.tokenizeScalar(u8, script, ' ');
-    while (it.next()) |tok| {
-        var f = std.mem.splitScalar(u8, tok, ':');
-        const at = try std.fmt.parseInt(u64, f.first(), 10);
-        const act = f.next() orelse return error.BadScript;
-        const a = f.next() orelse return error.BadScript;
-        const eq = std.mem.eql;
-        if (eq(u8, act, "tap") or eq(u8, act, "down") or eq(u8, act, "up")) {
-            const key: c_int = if (eq(u8, a, "ctrl")) c.GLFW_KEY_LEFT_CONTROL else a[0];
-            if (at == frame and !eq(u8, act, "up")) onKey(null, key, 0, c.GLFW_PRESS, 0);
-            if ((at == frame and eq(u8, act, "up")) or (at + 1 == frame and eq(u8, act, "tap"))) onKey(null, key, 0, c.GLFW_RELEASE, 0);
-        } else if (at == frame) {
-            mouse.* = .{ .x = try std.fmt.parseFloat(f32, a), .y = try std.fmt.parseFloat(f32, f.next() orelse return error.BadScript) };
-            if (eq(u8, act, "click")) onMouse(null, c.GLFW_MOUSE_BUTTON_LEFT, c.GLFW_PRESS, 0);
-            if (eq(u8, act, "rclick")) onMouse(null, c.GLFW_MOUSE_BUTTON_RIGHT, c.GLFW_PRESS, 0);
-        }
-    }
-}
 
 const Input = struct {
     keys: keyinput.Keys = .{},
@@ -60,64 +40,35 @@ const Input = struct {
     chars: [32]u21 = undefined,
     chars_n: usize = 0,
 
-    fn endFrame(in: *Input) void {
-        in.keys.endFrame();
-        in.click = false;
-        in.rclick = false;
-        in.scroll = 0;
-        in.chars_n = 0;
-    }
-    fn down(in: *const Input, k: c_int) bool {
-        return in.keys.held[@intCast(k)];
-    }
-    fn hit(in: *const Input, k: c_int) bool {
-        return in.keys.pressed[@intCast(k)];
-    }
-    fn up(in: *const Input, k: c_int) bool {
-        return in.keys.released[@intCast(k)];
-    }
+    fn endFrame(in: *Input) void { in.keys.endFrame(); in.click = false; in.rclick = false; in.scroll = 0; in.chars_n = 0; }
+    fn down(in: *const Input, k: c_int) bool { return in.keys.held[@intCast(k)]; }
+    fn hit(in: *const Input, k: c_int) bool { return in.keys.pressed[@intCast(k)]; }
 };
 
 var input: Input = .{};
 var resized = false;
 
-fn onKey(_: ?*c.GLFWwindow, key: c_int, _: c_int, action: c_int, _: c_int) callconv(.c) void {
-    const ctrl = input.down(c.GLFW_KEY_LEFT_CONTROL) or input.down(c.GLFW_KEY_LEFT_SUPER);
-    if (action == c.GLFW_PRESS) {
-        input.keys.event(key, .press, ctrl);
-    } else if (action == c.GLFW_RELEASE) {
-        input.keys.event(key, .release, ctrl);
-    } else if (action == c.GLFW_REPEAT and key == c.GLFW_KEY_BACKSPACE) {
-        input.keys.repeatHit(key);
-    }
+fn onKey(_: ?*anyopaque, key: c_int, _: c_int, action: c_int, _: c_int) callconv(.c) void {
+    const ctrl = input.down(Key.left_ctrl) or input.down(Key.left_super);
+    if (action == 1) input.keys.event(key, .press, ctrl) else if (action == 0) input.keys.event(key, .release, ctrl) else if (action == 2 and key == Key.backspace) input.keys.repeatHit(key);
 }
-fn onChar(_: ?*c.GLFWwindow, cp: c_uint) callconv(.c) void {
-    if (input.chars_n == input.chars.len or cp > 0x10FFFF) return;
-    input.chars[input.chars_n] = @intCast(cp);
-    input.chars_n += 1;
+fn onChar(_: ?*anyopaque, cp: c_uint) callconv(.c) void {
+    if (input.chars_n < input.chars.len and cp <= 0x10FFFF) { input.chars[input.chars_n] = @intCast(cp); input.chars_n += 1; }
 }
-fn onMouse(_: ?*c.GLFWwindow, button: c_int, action: c_int, _: c_int) callconv(.c) void {
-    if (action != c.GLFW_PRESS) return;
-    if (button == c.GLFW_MOUSE_BUTTON_LEFT) input.click = true;
-    if (button == c.GLFW_MOUSE_BUTTON_RIGHT) input.rclick = true;
+fn onMouse(_: ?*anyopaque, button: c_int, action: c_int, _: c_int) callconv(.c) void {
+    if (action == 1) { if (button == 0) input.click = true; if (button == 1) input.rclick = true; }
 }
-fn onScroll(_: ?*c.GLFWwindow, _: f64, y: f64) callconv(.c) void {
-    input.scroll += @floatCast(y);
-}
-fn onResize(_: ?*c.GLFWwindow, _: c_int, _: c_int) callconv(.c) void {
-    resized = true;
-}
-fn onError(code: c_int, msg: [*c]const u8) callconv(.c) void {
-    std.debug.print("glfw {d}: {s}\n", .{ code, std.mem.span(msg) });
-}
+fn onScroll(_: ?*anyopaque, _: f64, y: f64) callconv(.c) void { input.scroll += @floatCast(y); }
+fn onResize(_: ?*anyopaque, _: c_int, _: c_int) callconv(.c) void { resized = true; }
+fn onError(code: c_int, msg: [*c]const u8) callconv(.c) void { std.debug.print("glfw {d}: {s}\n", .{ code, std.mem.span(msg) }); }
 
-const ability_keys = [_]c_int{ c.GLFW_KEY_Q, c.GLFW_KEY_W, c.GLFW_KEY_E, c.GLFW_KEY_R };
-
+const ability_keys = [_]c_int{ Key.q, Key.w, Key.e, Key.r };
 
 pub const App = struct {
     gpa: std.mem.Allocator,
     io: std.Io,
-    window: *c.GLFWwindow,
+    plat: *plat_mod.Platform,
+    touch: touch_mod.Touch = .{},
     r: *rnd.Renderer,
     font: text.Font,
     scene: rnd.Scene = .{},
@@ -166,20 +117,26 @@ pub const App = struct {
     /// The arranged match we are in, so that its end brings us back.
     in_match: online_mod.Id = .{},
 
-    pub fn init(gpa: std.mem.Allocator, io: std.Io, opt: struct { validate: bool = false, hidden: bool = false, seed: u64 = 1, hero: ?game.data.HeroKind = null, autoplay: bool = false, env: ?*const std.process.Environ.Map = null }) !*App {
-        _ = c.glfwSetErrorCallback(onError);
-        if (c.glfwInit() == 0) return error.GlfwInit;
-        c.glfwWindowHint(c.GLFW_CLIENT_API, c.GLFW_NO_API);
-        if (opt.hidden) c.glfwWindowHint(c.GLFW_VISIBLE, c.GLFW_FALSE);
-        const window = c.glfwCreateWindow(1280, 720, "月境", null, null) orelse return error.Window;
-        _ = c.glfwSetKeyCallback(window, onKey);
-        _ = c.glfwSetCursorEnterCallback(window, cursor_win.onChange);
-        _ = c.glfwSetWindowFocusCallback(window, cursor_win.onChange);
-        cursor_win.sync(window);
-        _ = c.glfwSetCharCallback(window, onChar);
-        _ = c.glfwSetMouseButtonCallback(window, onMouse);
-        _ = c.glfwSetScrollCallback(window, onScroll);
-        _ = c.glfwSetFramebufferSizeCallback(window, onResize);
+    pub fn init(gpa: std.mem.Allocator, io: std.Io, opt: struct { validate: bool = false, hidden: bool = false, seed: u64 = 1, hero: ?game.data.HeroKind = null, autoplay: bool = false, env: ?*const std.process.Environ.Map = null, metal_layer: ?*anyopaque = null, fb_w: u32 = 1280, fb_h: u32 = 720, bundle_path: []const u8 = "", cache_path: []const u8 = "" }) !*App {
+        const plat = try gpa.create(plat_mod.Platform);
+        errdefer gpa.destroy(plat);
+        plat.* = .{ .handle = opt.metal_layer, .fb_w = opt.fb_w, .fb_h = opt.fb_h, .bundle_path = opt.bundle_path, .cache_path = opt.cache_path };
+        if (!plat_mod.is_ios) {
+            _ = c.glfwSetErrorCallback(onError);
+            if (c.glfwInit() == 0) return error.GlfwInit;
+            c.glfwWindowHint(c.GLFW_CLIENT_API, c.GLFW_NO_API);
+            if (opt.hidden) c.glfwWindowHint(c.GLFW_VISIBLE, c.GLFW_FALSE);
+            const window = c.glfwCreateWindow(1280, 720, "月境", null, null) orelse return error.Window;
+            plat.handle = window;
+            _ = c.glfwSetKeyCallback(window, @ptrCast(&onKey));
+            _ = c.glfwSetCursorEnterCallback(window, cursor_win.onChange);
+            _ = c.glfwSetWindowFocusCallback(window, cursor_win.onChange);
+            cursor_win.sync(window);
+            _ = c.glfwSetCharCallback(window, @ptrCast(&onChar));
+            _ = c.glfwSetMouseButtonCallback(window, @ptrCast(&onMouse));
+            _ = c.glfwSetScrollCallback(window, @ptrCast(&onScroll));
+            _ = c.glfwSetFramebufferSizeCallback(window, @ptrCast(&onResize));
+        }
         const ground = try view.groundMask(gpa);
         try scatter.build(gpa);
         defer gpa.free(ground);
@@ -187,8 +144,8 @@ pub const App = struct {
         a.* = .{
             .gpa = gpa,
             .io = io,
-            .window = window,
-            .r = try rnd.Renderer.init(gpa, io, window, ground, view.ground_w, view.ground_h, opt.validate),
+            .plat = plat,
+            .r = try rnd.Renderer.init(gpa, io, plat, ground, view.ground_w, view.ground_h, opt.validate),
             .font = try text.Font.init(gpa),
             .g = try Game.create(gpa, .{ .seed = opt.seed, .player = opt.hero orelse .warden, .autoplay = opt.autoplay or opt.hero == null }),
             .fx = try gpa.create(vfx.Vfx),
@@ -199,7 +156,7 @@ pub const App = struct {
         if (config.forge) {
             a.sculpting = try forge.Forge.start(gpa, io, opt.env orelse return error.NoEnvironment);
         } else {
-            const b = try forge.built(gpa, io);
+            const b = try forge.built(gpa, io, opt.bundle_path);
             defer b.free(gpa);
             try a.r.setMeshes(b.meshes, b.land);
         }
@@ -223,9 +180,13 @@ pub const App = struct {
         a.scene.deinit(a.gpa);
         a.font.deinit();
         a.r.deinit();
-        c.glfwDestroyWindow(a.window);
-        c.glfwSetInputMode(a.window, c.GLFW_CURSOR, c.GLFW_CURSOR_NORMAL); // never leave the system pointer hidden
-        c.glfwTerminate();
+        if (!plat_mod.is_ios) {
+            const w = a.plat.glfwWindow();
+            c.glfwDestroyWindow(w);
+            c.glfwSetInputMode(w, c.GLFW_CURSOR, c.GLFW_CURSOR_NORMAL);
+            c.glfwTerminate();
+        }
+        a.gpa.destroy(a.plat);
         a.gpa.destroy(a);
     }
 
@@ -300,10 +261,23 @@ pub const App = struct {
         a.notice = "正在确认版本，连上更新服务器后才能联机";
         return false;
     }
+    pub fn injectChar(cp: u21) void {
+        if (input.chars_n < input.chars.len and cp <= 0x10FFFF) {
+            input.chars[input.chars_n] = cp;
+            input.chars_n += 1;
+        }
+    }
+    pub fn injectBackspace() void {
+        input.keys.repeatHit(Key.backspace);
+    }
+    pub fn onTouch(a: *App, id: u64, phase: touch_mod.Phase, px: f32, py: f32) void {
+        const k = if (a.ui.k > 0) a.ui.k else 1;
+        a.touch.event(id, phase, px / k, py / k, &a.ui, !a.selecting and !a.pause.open);
+    }
     fn textInput(a: *App, on: bool) void {
-        if (@import("builtin").os.tag != .windows or on == a.typing) return;
+        if (on == a.typing) return;
         a.typing = on;
-        @import("win/window.zig").textInput(on);
+        a.plat.setTextInput(on);
     }
     /// Take the seat the control plane reserved.
     fn enterMatch(a: *App) void {
@@ -361,8 +335,7 @@ pub const App = struct {
         a.selecting = true;
     }
     fn copy(a: *App, words: []const u8) void {
-        var buf: [64]u8 = undefined;
-        c.glfwSetClipboardString(a.window, std.fmt.bufPrintSentinel(&buf, "{s}", .{words}, 0) catch return);
+        a.plat.clipboardSet(words);
     }
     fn matchKind(a: *const App) menu.Pause.Kind {
         if (a.training != null) return .training;
@@ -388,7 +361,7 @@ pub const App = struct {
         if (a.voting and !open and g.winner == null) a.hud.say("投降没有通过", .{});
         a.voting = open;
         if (menu.vote(ui, g, view.side)) |yes| g.command(g.player, .{ .surrender = yes });
-        if (g.winner != null and !a.pause.open and (menu.endButton(ui, a.in_match.len > 0) or input.hit(c.GLFW_KEY_ENTER))) return a.leave();
+        if (g.winner != null and !a.pause.open and (menu.endButton(ui, a.in_match.len > 0) or input.hit(Key.enter))) return a.leave();
         switch (a.pause.draw(ui, a.matchKind(), g, view.side)) {
             .none => {},
             .surrender => g.command(g.player, .{ .surrender = true }),
@@ -426,36 +399,45 @@ pub const App = struct {
         const cam = &a.cam;
         const fx = a.fx;
         const hud = &a.hud;
-        var fw: c_int = 0;
-        var fh: c_int = 0;
-        c.glfwGetFramebufferSize(a.window, &fw, &fh);
+        const fb = a.plat.framebufferSize();
+        const fw = fb.w;
+        const fh = fb.h;
         if (fw == 0 or fh == 0) {
             if (a.net) |n| n.pump(); // minimised: keep the connection
-            c.glfwWaitEvents();
+            a.plat.waitEvents();
             return;
         }
         if (resized) {
             r.needs_resize = true;
             resized = false;
         }
-        var ww: c_int = 0;
-        var wh: c_int = 0;
-        c.glfwGetWindowSize(a.window, &ww, &wh);
-        var mx: f64 = 0;
-        var my: f64 = 0;
-        c.glfwGetCursorPos(a.window, &mx, &my);
+        const ws = a.plat.windowSize();
+        const cp = a.plat.cursorPos();
         ui.k = @as(f32, @floatFromInt(fh)) / 720;
         ui.h = 720;
         ui.w = @as(f32, @floatFromInt(fw)) / ui.k;
-        ui.mx = @as(f32, @floatCast(mx)) / @as(f32, @floatFromInt(@max(ww, 1))) * ui.w;
-        ui.my = @as(f32, @floatCast(my)) / @as(f32, @floatFromInt(@max(wh, 1))) * ui.h;
-        if (a.script) |sc| try playScript(sc, a.frame_no, &a.fake_mouse);
-        if (a.fake_mouse) |m| {
-            ui.mx = m.x;
-            ui.my = m.y;
+        ui.safe_left = a.plat.safe_insets[1] / ui.k;
+        ui.safe_right = a.plat.safe_insets[3] / ui.k;
+        ui.safe_bottom = a.plat.safe_insets[2] / ui.k;
+        ui.mx = @as(f32, @floatCast(cp.x)) / @as(f32, @floatFromInt(ws.w)) * ui.w;
+        ui.my = @as(f32, @floatCast(cp.y)) / @as(f32, @floatFromInt(ws.h)) * ui.h;
+        if (plat_mod.is_ios) {
+            if (a.touch.pending_tap) |tp| {
+                ui.mx = tp.x;
+                ui.my = tp.y;
+                ui.clicked = true;
+                a.touch.pending_tap = null;
+            } else ui.clicked = false;
+            ui.rclicked = false;
+        } else {
+            if (a.script) |sc| try plat_mod.playScript(sc, a.frame_no, &a.fake_mouse, &onKey, &onMouse);
+            if (a.fake_mouse) |m| {
+                ui.mx = m.x;
+                ui.my = m.y;
+            }
+            ui.clicked = input.click;
+            ui.rclicked = input.rclick;
         }
-        ui.clicked = input.click;
-        ui.rclicked = input.rclick;
         // `captured` still holds last frame's answer here: panels are laid out after input.
         // A pending update takes every click: the old build may not be played.
         if (a.sculpting) |f| if (f.state.load(.acquire) == .done) {
@@ -493,16 +475,16 @@ pub const App = struct {
         fx.consume(g);
         if (a.selecting) a.snd.lobby(dt) else a.snd.match(g, .{ .at = cam.at, .side = view.side }, dt);
         if (!a.selecting) hud.consume(g);
-        if (!a.selecting and input.hit(c.GLFW_KEY_ESCAPE)) {
+        if (!a.selecting and input.hit(Key.escape)) {
             if (hud.shop_open) hud.shop_open = false else if (a.attack_mode) a.attack_mode = false else a.pause.toggle();
         }
         if (!a.selecting and !a.pause.open) {
             const p = g.player;
             const mini = hud_mod.Hud.mapPick(ui);
-            if (input.hit(c.GLFW_KEY_P)) hud.shop_open = !hud.shop_open;
-            if (input.hit(c.GLFW_KEY_Y)) cam.locked = !cam.locked;
+            if (input.hit(Key.p)) hud.shop_open = !hud.shop_open;
+            if (input.hit(Key.y)) cam.locked = !cam.locked;
             if (input.hit('M')) hud.say("音量 {d:.0}%", .{a.snd.cycleVolume() * 100});
-            hud.scoreboard = input.down(c.GLFW_KEY_TAB) or a.hold_board;
+            hud.scoreboard = input.down(Key.tab) or a.hold_board;
             for (ability_keys, 0..) |k, i| switch (keyinput.skillAction(&input.keys, k)) {
                 .none => {},
                 .level => g.command(p, .{ .level = @intCast(i) }),
@@ -511,39 +493,43 @@ pub const App = struct {
                     g.command(p, .{ .cast = .{ .slot = @intCast(i), .at = cursor } });
                 },
             };
-            if (input.hit(c.GLFW_KEY_A)) a.attack_mode = true;
-            if (input.hit(c.GLFW_KEY_S)) g.command(p, .stop);
-            if (input.hit(c.GLFW_KEY_D)) g.command(p, .{ .blink = cursor });
-            if (input.hit(c.GLFW_KEY_B)) g.command(p, .recall);
-            for (0..6) |i| if (input.hit(c.GLFW_KEY_1 + @as(c_int, @intCast(i)))) g.command(p, .{ .use_item = @intCast(i) });
-            if (input.click and mini == null and !over_ui and a.attack_mode) {
-                g.command(p, .{ .attack_move = cursor });
-                a.attack_mode = false;
-                g.fx(cursor, .{ .kind = .ring, .dur = 0.3, .radius = 80, .color = style.ui.bad });
-            } else if (input.click and mini == null and !over_ui and cursor.dist(view.merchantPos(view.side)) < 220) a.hud.shop_open = !a.hud.shop_open;
-            if (mini) |m| {
-                if (c.glfwGetMouseButton(a.window, c.GLFW_MOUSE_BUTTON_LEFT) == c.GLFW_PRESS) {
-                    cam.locked = false;
-                    cam.at = m;
-                }
-                if (input.rclick) g.command(p, .{ .move = m });
-            } else if (input.rclick and !over_ui) {
-                a.attack_mode = false;
-                const t = hoverTarget(g, cursor);
-                if (!t.isNone()) {
-                    g.command(p, .{ .attack = t });
-                } else {
-                    g.command(p, .{ .move = cursor });
-                    g.fx(cursor, .{ .kind = .ring, .dur = 0.3, .radius = 70, .color = style.ui.good });
-                    a.pointer.splash(ui.mx, ui.my);
+            if (input.hit(Key.a)) a.attack_mode = true;
+            if (input.hit(Key.s)) g.command(p, .stop);
+            if (input.hit(Key.d)) g.command(p, .{ .blink = cursor });
+            if (input.hit(Key.b)) g.command(p, .recall);
+            for (0..6) |i| if (input.hit(Key.key_1 + @as(c_int, @intCast(i)))) g.command(p, .{ .use_item = @intCast(i) });
+            if (plat_mod.is_ios) {
+                a.touch.applyMatch(g, cam, ui, dt);
+            } else {
+                if (input.click and mini == null and !over_ui and a.attack_mode) {
+                    g.command(p, .{ .attack_move = cursor });
+                    a.attack_mode = false;
+                    g.fx(cursor, .{ .kind = .ring, .dur = 0.3, .radius = 80, .color = style.ui.bad });
+                } else if (input.click and mini == null and !over_ui and cursor.dist(view.merchantPos(view.side)) < 220) a.hud.shop_open = !a.hud.shop_open;
+                if (mini) |m| {
+                    if (a.plat.mouseDownLeft()) {
+                        cam.locked = false;
+                        cam.at = m;
+                    }
+                    if (input.rclick) g.command(p, .{ .move = m });
+                } else if (input.rclick and !over_ui) {
+                    a.attack_mode = false;
+                    const t = hoverTarget(g, cursor);
+                    if (!t.isNone()) {
+                        g.command(p, .{ .attack = t });
+                    } else {
+                        g.command(p, .{ .move = cursor });
+                        g.fx(cursor, .{ .kind = .ring, .dur = 0.3, .radius = 70, .color = style.ui.good });
+                        a.pointer.splash(ui.mx, ui.my);
+                    }
                 }
             }
             if (input.scroll != 0) cam.zoom = std.math.clamp(cam.zoom - input.scroll * 1.2, view.Camera.zoom_min, view.Camera.zoom_max);
-            if (cam.locked or input.down(c.GLFW_KEY_SPACE)) {
+            if (cam.locked or input.down(Key.space)) {
                 const ps = g.w.get(g.player, .pos).?;
                 cam.at = cam.at.lerp(ps.prev.lerp(ps.p, alpha), 1 - @exp(-dt * 14));
                 if (cam.at.dist(ps.p) > 2000) cam.at = ps.p;
-            } else if (c.glfwGetWindowAttrib(a.window, c.GLFW_FOCUSED) != 0) {
+            } else if (!plat_mod.is_ios and a.plat.isFocused()) {
                 const sp = dt * cam.zoom * 1.3 * game.map.unit_per_m * view.turnSign();
                 if (ui.mx <= 3) cam.at.x -= sp;
                 if (ui.mx >= ui.w - 3) cam.at.x += sp;
@@ -576,14 +562,15 @@ pub const App = struct {
             if (!hover_t.isNone()) b.ring(g.w.get(hover_t, .pos).?.p.mul(1.0 / map.unit_per_m), g.w.get(hover_t, .unit).?.radius / map.unit_per_m + 0.35, 0.12, style.ui.bad, 0.9);
             if (!a.hide_ui) {
                 hud.draw(ui, g, cam, alpha, dt);
+                if (plat_mod.is_ios) a.touch.drawOverlay(ui, g, &hud.shop_open, cam);
                 if (a.training) |*tr| tr.panel(ui, g, &input.keys.pressed);
             }
         } else if (a.lobby_open and a.net == null) {
-            const ctrl = input.down(c.GLFW_KEY_LEFT_CONTROL) or input.down(c.GLFW_KEY_LEFT_SUPER);
-            var typing: lobby_mod.Typing = .{ .chars = input.chars, .n = input.chars_n, .backspace = input.hit(c.GLFW_KEY_BACKSPACE), .tab = input.hit(c.GLFW_KEY_TAB), .enter = input.hit(c.GLFW_KEY_ENTER) };
+            const ctrl = input.down(Key.left_ctrl) or input.down(Key.left_super);
+            var typing: lobby_mod.Typing = .{ .chars = input.chars, .n = input.chars_n, .backspace = input.hit(Key.backspace), .tab = input.hit(Key.tab), .enter = input.hit(Key.enter) };
             if (ctrl) typing.n = 0;
-            if (ctrl and input.hit(c.GLFW_KEY_V)) if (c.glfwGetClipboardString(a.window)) |p| {
-                typing.paste = std.mem.span(p);
+            if (ctrl and input.hit(Key.v)) if (a.plat.clipboardGet()) |p| {
+                typing.paste = p;
             };
             g.events.clearRetainingCapacity();
             switch (a.lobby.draw(ui, a.online.?, &typing, dt)) {
@@ -591,17 +578,17 @@ pub const App = struct {
                 .close => a.lobby_open = false,
                 .enter_match => a.enterMatch(),
                 .copy => a.copy(a.lobby.code.str()),
-                .paste => if (c.glfwGetClipboardString(a.window)) |p| {
-                    _ = a.lobby.pasteCode(a.online.?, std.mem.span(p));
+                .paste => if (a.plat.clipboardGet()) |p| {
+                    _ = a.lobby.pasteCode(a.online.?, p);
                 },
                 .website => online_mod.openSite(a.io, a.online.?.base),
             }
-            if (input.hit(c.GLFW_KEY_ESCAPE)) a.lobby_open = false;
+            if (input.hit(Key.escape)) a.lobby_open = false;
             a.textInput(a.lobby_open and a.lobby.focus != null);
         } else {
             var pick: ?game.data.HeroKind = null;
             if (a.stage == null) pick = hud_mod.heroSelect(ui, &a.hovered);
-            for (0..game.data.hero_count) |i| if (input.hit(c.GLFW_KEY_1 + @as(c_int, @intCast(i)))) {
+            for (0..game.data.hero_count) |i| if (input.hit(Key.key_1 + @as(c_int, @intCast(i)))) {
                 pick = @enumFromInt(i);
             };
             g.events.clearRetainingCapacity();
@@ -610,17 +597,17 @@ pub const App = struct {
                 g = a.g;
                 a.training = null;
                 a.enter();
-            } else if (a.stage == null and (menu.sideButton(ui, a.side) or input.hit(c.GLFW_KEY_TAB))) {
+            } else if (a.stage == null and (menu.sideButton(ui, a.side) or input.hit(Key.tab))) {
                 a.side ^= 1;
             } else if (a.net == null and a.stage == null) {
                 var want = menu.front(ui, a.online != null, if (a.online != null and a.lobby.v.state == .live) a.lobby.v.rooms_n else null, a.notice);
-                for ([_]c_int{ c.GLFW_KEY_O, c.GLFW_KEY_T, c.GLFW_KEY_L, c.GLFW_KEY_J }, [_]menu.Front{ .lobby, .train, .host, .join }) |k, w| if (input.hit(k)) {
+                for ([_]c_int{ Key.o, Key.t, Key.l, Key.j }, [_]menu.Front{ .lobby, .train, .host, .join }) |k, w| if (input.hit(k)) {
                     want = w;
                 };
                 if (want) |w| switch (w) {
                     .lobby => a.lobby_open = a.online != null,
                     .host => a.hostLan(),
-                    .join => a.join(if (c.glfwGetClipboardString(a.window)) |p| std.mem.span(p) else ""),
+                    .join => a.join(a.plat.clipboardGet() orelse ""),
                     .train => {
                         try a.startTraining(@enumFromInt(a.hovered orelse 0));
                         g = a.g;
@@ -653,8 +640,8 @@ pub const App = struct {
         const php = g.w.get(g.player, .health).?;
         const low = if (php.hp <= 0) 0 else std.math.clamp(0.3 - php.hp / php.max, 0, 0.3) * (1.6 + 0.6 * @sin(time * 5));
         const hurt = std.math.clamp(fx.hurt * 0.6 + low, 0, 0.85);
-        // The game's own pointer, drawn last so it sits over the HUD.
-        pointer_frame.run(a, cam, hover_t, cursor, dt, input.down(c.GLFW_KEY_SPACE));
+        // The game's own pointer, drawn last so it sits over the HUD (desktop only).
+        if (!plat_mod.is_ios) pointer_frame.run(a, cam, hover_t, cursor, dt, input.down(Key.space));
         scene.uniform = .{
             .view_proj = cam.vp,
             .light_proj = math.Mat4.ortho(extent, extent, 1, 120).mul(math.Mat4.lookAt(center.add(sun.mul(60)), center, .init(0, 1, 0))),

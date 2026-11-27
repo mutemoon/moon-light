@@ -1,17 +1,33 @@
 //! Vulkan instance, surface, physical device and logical device creation.
 const std = @import("std");
 const c = @import("c");
+const platform = @import("../platform.zig");
 const R = @import("renderer.zig");
 const Renderer = R.Renderer;
 const check = R.check;
 
+const MetalSurfaceCreateInfoEXT = extern struct {
+    sType: c.VkStructureType = 1000217000, // VK_STRUCTURE_TYPE_METAL_SURFACE_CREATE_INFO_EXT
+    pNext: ?*const anyopaque = null,
+    flags: u32 = 0,
+    pLayer: ?*const anyopaque,
+};
+const PfnCreateMetalSurfaceEXT = *const fn (c.VkInstance, *const MetalSurfaceCreateInfoEXT, ?*const c.VkAllocationCallbacks, *c.VkSurfaceKHR) callconv(.c) c.VkResult;
+
 pub fn initDevice(r: *Renderer, validate: bool) !void {
-    var n: u32 = 0;
-    const glfw_ext = c.glfwGetRequiredInstanceExtensions(&n);
-    if (glfw_ext == null) return error.VulkanUnavailable;
     var ext: [16][*c]const u8 = undefined;
     var ne: usize = 0;
-    while (ne < n) : (ne += 1) ext[ne] = glfw_ext[ne];
+    if (platform.is_ios) {
+        ext[ne] = "VK_KHR_surface";
+        ne += 1;
+        ext[ne] = "VK_EXT_metal_surface";
+        ne += 1;
+    } else {
+        var n: u32 = 0;
+        const glfw_ext = c.glfwGetRequiredInstanceExtensions(&n);
+        if (glfw_ext == null) return error.VulkanUnavailable;
+        while (ne < n) : (ne += 1) ext[ne] = glfw_ext[ne];
+    }
     // Required for MoltenVK to be enumerated; absent on native drivers.
     var flags: u32 = 0;
     if (instanceExt("VK_KHR_portability_enumeration")) {
@@ -45,7 +61,13 @@ pub fn initDevice(r: *Renderer, validate: bool) !void {
         const f: c.PFN_vkCreateDebugUtilsMessengerEXT = @ptrCast(c.vkGetInstanceProcAddr(r.instance, "vkCreateDebugUtilsMessengerEXT"));
         if (f) |create| _ = create(r.instance, &mi, null, &r.messenger);
     }
-    try check(c.glfwCreateWindowSurface(r.instance, r.window, null, &r.surface));
+    if (platform.is_ios) {
+        const create_metal: PfnCreateMetalSurfaceEXT = @ptrCast(c.vkGetInstanceProcAddr(r.instance, "vkCreateMetalSurfaceEXT") orelse return error.VulkanUnavailable);
+        const sci: MetalSurfaceCreateInfoEXT = .{ .pLayer = r.platform.handle };
+        try check(create_metal(r.instance, &sci, null, &r.surface));
+    } else {
+        try check(c.glfwCreateWindowSurface(r.instance, r.platform.glfwWindow(), null, &r.surface));
+    }
 
     var count: u32 = 0;
     try check(c.vkEnumeratePhysicalDevices(r.instance, &count, null));
@@ -100,6 +122,8 @@ pub fn initDevice(r: *Renderer, validate: bool) !void {
     _ = c.vkGetPhysicalDeviceSurfaceFormatsKHR(r.phys, r.surface, &nfmt, &fmts);
     r.format = for (fmts[0..nfmt]) |f| {
         if (f.format == c.VK_FORMAT_B8G8R8A8_SRGB and f.colorSpace == c.VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) break f;
+    } else for (fmts[0..nfmt]) |f| {
+        if (f.format == c.VK_FORMAT_R8G8B8A8_SRGB and f.colorSpace == c.VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) break f;
     } else return error.NoSrgbSurface;
 }
 

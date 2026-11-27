@@ -4,10 +4,9 @@ const c = @import("c");
 const R = @import("renderer.zig");
 const Renderer = R.Renderer;
 const check = R.check;
-const samples = R.samples;
 const hdr_format = R.hdr_format;
 const depth_format = R.depth_format;
-const bloom_levels = R.bloom_levels;
+const max_bloom_levels = R.bloom_levels;
 
 // ---------------------------------------------------------- swapchain
 
@@ -31,11 +30,9 @@ pub fn createSwapchain(r: *Renderer) !void {
     try check(c.vkGetPhysicalDeviceSurfaceCapabilitiesKHR(r.phys, r.surface, &caps));
     var ext = caps.currentExtent;
     if (ext.width == std.math.maxInt(u32)) {
-        var w: c_int = 0;
-        var h: c_int = 0;
-        c.glfwGetFramebufferSize(r.window, &w, &h);
-        ext.width = std.math.clamp(@as(u32, @intCast(w)), caps.minImageExtent.width, caps.maxImageExtent.width);
-        ext.height = std.math.clamp(@as(u32, @intCast(h)), caps.minImageExtent.height, caps.maxImageExtent.height);
+        const fb = r.platform.framebufferSize();
+        ext.width = std.math.clamp(fb.w, caps.minImageExtent.width, caps.maxImageExtent.width);
+        ext.height = std.math.clamp(fb.h, caps.minImageExtent.height, caps.maxImageExtent.height);
     }
     if (ext.width == 0 or ext.height == 0) return error.Minimized;
     var count = @max(caps.minImageCount + 1, 3);
@@ -62,6 +59,8 @@ pub fn createSwapchain(r: *Renderer) !void {
     if (old != null) c.vkDestroySwapchainKHR(r.dev, old, null);
     r.swapchain = sc;
     r.extent = ext;
+    r.scene_extent = r.profile.sceneExtent(ext);
+    const se = r.scene_extent;
     var n: u32 = 0;
     try check(c.vkGetSwapchainImagesKHR(r.dev, sc, &n, null));
     r.images = try r.gpa.alloc(c.VkImage, n);
@@ -73,21 +72,23 @@ pub fn createSwapchain(r: *Renderer) !void {
         s.* = try r.createSemaphore();
     }
     const rt = c.VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | c.VK_IMAGE_USAGE_SAMPLED_BIT;
-    r.hdr = try r.createImage(ext.width, ext.height, hdr_format, rt, 1, c.VK_IMAGE_ASPECT_COLOR_BIT);
-    for (&r.bloom, 0..) |*b, i| {
-        const e = bloomExtent(ext, i);
-        b.* = try r.createImage(e.width, e.height, hdr_format, rt, 1, c.VK_IMAGE_ASPECT_COLOR_BIT);
+    r.hdr = try r.createImage(se.width, se.height, hdr_format, rt, 1, c.VK_IMAGE_ASPECT_COLOR_BIT);
+    const bl = r.profile.bloom_levels;
+    for (0..max_bloom_levels) |i| {
+        const e = bloomExtent(se, @min(i, bl - 1));
+        r.bloom[i] = try r.createImage(e.width, e.height, hdr_format, rt, 1, c.VK_IMAGE_ASPECT_COLOR_BIT);
     }
     for (r.post_sets, 0..) |set, i| {
-        const a = if (i == 0 or i == bloom_levels + 1) r.hdr.view else r.bloom[i - 1].view;
-        const b = if (i == bloom_levels + 1) r.bloom[0].view else a;
+        const a = if (i == 0 or i == max_bloom_levels + 1) r.hdr.view else r.bloom[i - 1].view;
+        const b = if (i == max_bloom_levels + 1) r.bloom[0].view else a;
         const ro = c.VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
         const ii = [_]c.VkDescriptorImageInfo{ .{ .sampler = r.sampler, .imageView = a, .imageLayout = ro }, .{ .sampler = r.sampler, .imageView = b, .imageLayout = ro } };
         const ws: c.VkWriteDescriptorSet = .{ .sType = c.VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = set, .dstBinding = 0, .descriptorCount = 2, .descriptorType = c.VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &ii };
         c.vkUpdateDescriptorSets(r.dev, 1, &ws, 0, null);
     }
-    r.msaa = try r.createImage(ext.width, ext.height, hdr_format, c.VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, samples, c.VK_IMAGE_ASPECT_COLOR_BIT);
-    r.depth = try r.createImage(ext.width, ext.height, depth_format, c.VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, samples, c.VK_IMAGE_ASPECT_DEPTH_BIT);
+    const trans: c_int = if (r.profile.transient_msaa_depth) c.VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT else 0;
+    r.msaa = try r.createImage(se.width, se.height, hdr_format, @intCast(c.VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | trans), r.profile.samples, c.VK_IMAGE_ASPECT_COLOR_BIT);
+    r.depth = try r.createImage(se.width, se.height, depth_format, @intCast(c.VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | trans), r.profile.samples, c.VK_IMAGE_ASPECT_DEPTH_BIT);
     r.needs_resize = false;
 }
 

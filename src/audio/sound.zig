@@ -43,16 +43,26 @@ pub const Sound = struct {
 
     /// Load sounds.bin and open the device. Without either the game is silent.
     pub fn start(s: *Sound, gpa: std.mem.Allocator, io: std.Io) void {
-        s.open(gpa, io) catch |e| std.debug.print("sound off: {t}\n", .{e});
+        s.startAt(gpa, io, "");
     }
-    fn open(s: *Sound, gpa: std.mem.Allocator, io: std.Io) !void {
-        const dir = try std.process.executableDirPathAlloc(io, gpa);
-        defer gpa.free(dir);
-        const blob: []u8 = for ([_][]const u8{ "../sounds.bin", "sounds.bin" }) |name| {
-            const path = try std.fs.path.join(gpa, &.{ dir, name });
-            defer gpa.free(path);
-            break std.Io.Dir.cwd().readFileAlloc(io, path, gpa, .unlimited) catch continue;
-        } else try std.Io.Dir.cwd().readFileAlloc(io, "zig-out/sounds.bin", gpa, .unlimited);
+    pub fn startAt(s: *Sound, gpa: std.mem.Allocator, io: std.Io, bundle_dir: []const u8) void {
+        s.open(gpa, io, bundle_dir) catch |e| std.debug.print("sound off: {t}\n", .{e});
+    }
+    fn open(s: *Sound, gpa: std.mem.Allocator, io: std.Io, bundle_dir: []const u8) !void {
+        const blob: []u8 = blk: {
+            if (bundle_dir.len > 0) {
+                const p = try std.fs.path.join(gpa, &.{ bundle_dir, "sounds.bin" });
+                defer gpa.free(p);
+                if (std.Io.Dir.cwd().readFileAlloc(io, p, gpa, .unlimited)) |buf| break :blk buf else |_| {}
+            }
+            const dir = try std.process.executableDirPathAlloc(io, gpa);
+            defer gpa.free(dir);
+            for ([_][]const u8{ "../sounds.bin", "sounds.bin" }) |name| {
+                const path = try std.fs.path.join(gpa, &.{ dir, name });
+                defer gpa.free(path);
+                break :blk std.Io.Dir.cwd().readFileAlloc(io, path, gpa, .unlimited) catch continue;
+            } else break :blk try std.Io.Dir.cwd().readFileAlloc(io, "zig-out/sounds.bin", gpa, .unlimited);
+        };
         defer gpa.free(blob);
         s.blob = try gpa.alignedAlloc(u8, .@"4", blob.len);
         @memcpy(s.blob, blob);

@@ -85,7 +85,7 @@ pub const Training = struct {
         }
     }
 
-    const keys = [_]c_int{ c.GLFW_KEY_Z, c.GLFW_KEY_X, c.GLFW_KEY_C, c.GLFW_KEY_V };
+    const keys = [_]c_int{ 'Z', 'X', 'C', 'V' };
 
     /// Panel under the top-left corner. `pressed` is this frame's key edge table.
     pub fn panel(t: *Training, u: *ui_mod.Ui, g: *Game, pressed: []const bool) void {

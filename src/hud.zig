@@ -302,10 +302,11 @@ pub const Hud = struct {
             f.t += dt;
             if (f.t > 7) continue;
             const y = 14 + @as(f32, @floatFromInt(n)) * 28;
-            u.slab(.{ .x = u.w - 278, .y = y, .w = 268, .h = 25 }, 0);
-            u.print(u.w - 268, y + 12, 13, .left, ui.rgba(view.teamColor(f.team), 1), "{s}", .{f.killer[0..f.kl]});
-            u.print(u.w - 144, y + 12, 12, .center, dim, "击破", .{});
-            u.print(u.w - 20, y + 12, 13, .right, ui.rgba(view.teamColor(1 - f.team), 1), "{s}", .{f.victim[0..f.vl]});
+            const rx = u.w - u.safe_right;
+            u.slab(.{ .x = rx - 278, .y = y, .w = 268, .h = 25 }, 0);
+            u.print(rx - 268, y + 12, 13, .left, ui.rgba(view.teamColor(f.team), 1), "{s}", .{f.killer[0..f.kl]});
+            u.print(rx - 144, y + 12, 12, .center, dim, "击破", .{});
+            u.print(rx - 20, y + 12, 13, .right, ui.rgba(view.teamColor(1 - f.team), 1), "{s}", .{f.victim[0..f.vl]});
             h.feed[n] = f;
             n += 1;
         }
@@ -313,15 +314,20 @@ pub const Hud = struct {
     }
 
     pub fn mapRect(u: *const Ui) Rect {
-        return .{ .x = u.w - 258, .y = u.h - 258, .w = 250, .h = 250.0 };
+        return .{ .x = u.w - 258 - u.safe_right, .y = u.h - 258 - u.safe_bottom, .w = 250, .h = 250.0 };
+    }
+
+    /// World point under `pt` when it is over the minimap.
+    pub fn mapPickAt(u: *const Ui, pt: Vec2) ?Vec2 {
+        const r = mapRect(u);
+        if (!r.has(pt.x, pt.y)) return null;
+        const q: Vec2 = .{ .x = (pt.x - r.x) / r.w * map.wf, .y = (1 - (pt.y - r.y) / r.h) * map.hf };
+        return if (view.side == 0) q else map.turned(q);
     }
 
     /// World point under the pointer when it is over the minimap.
     pub fn mapPick(u: *const Ui) ?Vec2 {
-        const r = mapRect(u);
-        if (!r.has(u.mx, u.my)) return null;
-        const q: Vec2 = .{ .x = (u.mx - r.x) / r.w * map.wf, .y = (1 - (u.my - r.y) / r.h) * map.hf };
-        return if (view.side == 0) q else map.turned(q);
+        return mapPickAt(u, .{ .x = u.mx, .y = u.my });
     }
 
     fn minimap(h: *Hud, u: *Ui, g: *Game, cam: *view.Camera, dt: f32) void {

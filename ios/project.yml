@@ -1,0 +1,43 @@
+name: MoonMoba
+options:
+  bundleIdPrefix: cn.mutemoon
+targets:
+  MoonMoba:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: Sources
+    resources:
+      - path: ../zig-out/assets.bin
+      - path: ../zig-out/terrain.bin
+      - path: ../zig-out/sounds.bin
+    settings:
+      base:
+        SWIFT_OBJC_BRIDGING_HEADER: Sources/MoonBridge.h
+        INFOPLIST_KEY_UIRequiresFullScreen: YES
+        INFOPLIST_KEY_UIStatusBarHidden: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        LIBRARY_SEARCH_PATHS:
+          - "$(inherited)"
+          - "$(PROJECT_DIR)/../zig-out/lib"
+        OTHER_LDFLAGS:
+          - "-lmoba"
+          - "-lc++"
+          - "-framework"
+          - "Metal"
+          - "-framework"
+          - "QuartzCore"
+          - "-framework"
+          - "UIKit"
+          - "-framework"
+          - "CoreGraphics"
+          - "-framework"
+          - "CoreText"
+          - "-framework"
+          - "AudioToolbox"
+          - "-framework"
+          - "AVFAudio"
+    dependencies:
+      - framework: Frameworks/MoltenVK.xcframework
+        embed: false

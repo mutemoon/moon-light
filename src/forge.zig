@@ -20,13 +20,18 @@ const names = [_][]const u8{ "assets.bin", "terrain.bin" };
 const prefix = "meshes-";
 const magic = "MOONMESH";
 
-/// The files a build leaves beside itself.
-pub fn built(gpa: std.mem.Allocator, io: std.Io) !Blobs {
-    const meshes = try builtFile(gpa, io, names[0]);
+/// The files a build leaves beside itself, or inside an iOS app bundle.
+pub fn built(gpa: std.mem.Allocator, io: std.Io, bundle_dir: []const u8) !Blobs {
+    const meshes = try builtFile(gpa, io, bundle_dir, names[0]);
     errdefer gpa.free(meshes);
-    return .{ .meshes = meshes, .land = try builtFile(gpa, io, names[1]) };
+    return .{ .meshes = meshes, .land = try builtFile(gpa, io, bundle_dir, names[1]) };
 }
-fn builtFile(gpa: std.mem.Allocator, io: std.Io, comptime name: []const u8) ![]u8 {
+fn builtFile(gpa: std.mem.Allocator, io: std.Io, bundle_dir: []const u8, comptime name: []const u8) ![]u8 {
+    if (bundle_dir.len > 0) {
+        const p = try std.fs.path.join(gpa, &.{ bundle_dir, name });
+        defer gpa.free(p);
+        if (Dir.cwd().readFileAlloc(io, p, gpa, .unlimited)) |buf| return buf else |_| {}
+    }
     const dir = try std.process.executableDirPathAlloc(io, gpa);
     defer gpa.free(dir);
     for ([_][]const u8{ "", ".." }) |up| {
@@ -139,7 +144,7 @@ pub const Forge = struct {
     fn cacheFolder(gpa: std.mem.Allocator, env: *const std.process.Environ.Map) ?[]u8 {
         const parts: [2][]const u8 = switch (builtin.os.tag) {
             .windows => .{ env.get("LOCALAPPDATA") orelse return null, "moon-moba" },
-            .macos => .{ env.get("HOME") orelse return null, "Library/Caches/cn.mutemoon.moba" },
+            .macos, .ios => .{ env.get("HOME") orelse return null, "Library/Caches/cn.mutemoon.moba" },
             else => .{ env.get("HOME") orelse return null, ".cache/moon-moba" },
         };
         return std.fs.path.join(gpa, &parts) catch null;

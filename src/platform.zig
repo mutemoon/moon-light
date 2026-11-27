@@ -1,0 +1,140 @@
+//! Platform abstraction decoupling App and Renderer from GLFW on desktop vs CAMetalLayer on iOS.
+const std = @import("std");
+const builtin = @import("builtin");
+const c = @import("c");
+
+pub const is_ios = builtin.os.tag == .ios;
+pub const is_windows = builtin.os.tag == .windows;
+
+/// Key codes mapped cleanly so app.zig and touch/ios_entry share them without requiring GLFW on iOS.
+pub const Key = struct {
+    pub const escape: c_int = if (is_ios) 256 else c.GLFW_KEY_ESCAPE;
+    pub const enter: c_int = if (is_ios) 257 else c.GLFW_KEY_ENTER;
+    pub const tab: c_int = if (is_ios) 258 else c.GLFW_KEY_TAB;
+    pub const backspace: c_int = if (is_ios) 259 else c.GLFW_KEY_BACKSPACE;
+    pub const space: c_int = if (is_ios) 32 else c.GLFW_KEY_SPACE;
+    pub const left_ctrl: c_int = if (is_ios) 341 else c.GLFW_KEY_LEFT_CONTROL;
+    pub const left_super: c_int = if (is_ios) 343 else c.GLFW_KEY_LEFT_SUPER;
+    pub const q: c_int = if (is_ios) 'Q' else c.GLFW_KEY_Q;
+    pub const w: c_int = if (is_ios) 'W' else c.GLFW_KEY_W;
+    pub const e: c_int = if (is_ios) 'E' else c.GLFW_KEY_E;
+    pub const r: c_int = if (is_ios) 'R' else c.GLFW_KEY_R;
+    pub const a: c_int = if (is_ios) 'A' else c.GLFW_KEY_A;
+    pub const s: c_int = if (is_ios) 'S' else c.GLFW_KEY_S;
+    pub const d: c_int = if (is_ios) 'D' else c.GLFW_KEY_D;
+    pub const b: c_int = if (is_ios) 'B' else c.GLFW_KEY_B;
+    pub const p: c_int = if (is_ios) 'P' else c.GLFW_KEY_P;
+    pub const y: c_int = if (is_ios) 'Y' else c.GLFW_KEY_Y;
+    pub const o: c_int = if (is_ios) 'O' else c.GLFW_KEY_O;
+    pub const t: c_int = if (is_ios) 'T' else c.GLFW_KEY_T;
+    pub const l: c_int = if (is_ios) 'L' else c.GLFW_KEY_L;
+    pub const j: c_int = if (is_ios) 'J' else c.GLFW_KEY_J;
+    pub const v: c_int = if (is_ios) 'V' else c.GLFW_KEY_V;
+    pub const key_1: c_int = if (is_ios) '1' else c.GLFW_KEY_1;
+};
+
+pub const TextInputFn = *const fn (?*anyopaque, bool) callconv(.c) void;
+
+pub const Platform = struct {
+    handle: ?*anyopaque = null, // *c.GLFWwindow on desktop, *CAMetalLayer on iOS
+    fb_w: u32 = 1280,
+    fb_h: u32 = 720,
+    /// Physical pixel safe area insets: top, left, bottom, right.
+    safe_insets: [4]f32 = .{ 0, 0, 0, 0 },
+    focused: bool = true,
+    active: bool = true,
+    thermal: u8 = 0, // 0=nominal, 1=fair, 2=serious, 3=critical
+    bundle_path: []const u8 = "",
+    cache_path: []const u8 = "",
+    host_ctx: ?*anyopaque = null,
+    on_text_input: ?TextInputFn = null,
+
+    pub fn glfwWindow(p: *const Platform) *c.GLFWwindow {
+        return @ptrCast(@alignCast(p.handle.?));
+    }
+
+    pub fn framebufferSize(p: *const Platform) struct { w: u32, h: u32 } {
+        if (is_ios) return .{ .w = p.fb_w, .h = p.fb_h };
+        var w: c_int = 0;
+        var h: c_int = 0;
+        c.glfwGetFramebufferSize(p.glfwWindow(), &w, &h);
+        return .{ .w = @intCast(@max(w, 0)), .h = @intCast(@max(h, 0)) };
+    }
+
+    pub fn windowSize(p: *const Platform) struct { w: u32, h: u32 } {
+        if (is_ios) return .{ .w = p.fb_w, .h = p.fb_h };
+        var w: c_int = 0;
+        var h: c_int = 0;
+        c.glfwGetWindowSize(p.glfwWindow(), &w, &h);
+        return .{ .w = @intCast(@max(w, 1)), .h = @intCast(@max(h, 1)) };
+    }
+
+    pub fn cursorPos(p: *const Platform) struct { x: f64, y: f64 } {
+        if (is_ios) return .{ .x = 0, .y = 0 };
+        var mx: f64 = 0;
+        var my: f64 = 0;
+        c.glfwGetCursorPos(p.glfwWindow(), &mx, &my);
+        return .{ .x = mx, .y = my };
+    }
+
+    pub fn mouseDownLeft(p: *const Platform) bool {
+        if (is_ios) return false;
+        return c.glfwGetMouseButton(p.glfwWindow(), c.GLFW_MOUSE_BUTTON_LEFT) == c.GLFW_PRESS;
+    }
+
+    pub fn isFocused(p: *const Platform) bool {
+        if (is_ios) return p.active;
+        return c.glfwGetWindowAttrib(p.glfwWindow(), c.GLFW_FOCUSED) != 0;
+    }
+
+    pub fn waitEvents(_: *const Platform) void {
+        if (!is_ios) c.glfwWaitEvents();
+    }
+
+    pub fn clipboardGet(p: *const Platform) ?[]const u8 {
+        if (is_ios) return null;
+        if (c.glfwGetClipboardString(p.glfwWindow())) |s| return std.mem.span(s);
+        return null;
+    }
+
+    pub fn clipboardSet(p: *const Platform, words: []const u8) void {
+        if (is_ios) return;
+        var buf: [64]u8 = undefined;
+        c.glfwSetClipboardString(p.glfwWindow(), std.fmt.bufPrintSentinel(&buf, "{s}", .{words}, 0) catch return);
+    }
+
+    pub fn setTextInput(p: *const Platform, on: bool) void {
+        if (is_ios) {
+            if (p.on_text_input) |cb| cb(p.host_ctx, on);
+        } else if (is_windows) {
+            @import("win/window.zig").textInput(on);
+        }
+    }
+};
+
+pub fn playScript(
+    script: []const u8,
+    frame: u64,
+    mouse: *?@import("math.zig").Vec2,
+    on_key: *const fn (?*anyopaque, c_int, c_int, c_int, c_int) callconv(.c) void,
+    on_mouse: *const fn (?*anyopaque, c_int, c_int, c_int) callconv(.c) void,
+) !void {
+    if (is_ios) return;
+    var it = std.mem.tokenizeScalar(u8, script, ' ');
+    while (it.next()) |tok| {
+        var f = std.mem.splitScalar(u8, tok, ':');
+        const at = try std.fmt.parseInt(u64, f.first(), 10);
+        const act = f.next() orelse return error.BadScript;
+        const a = f.next() orelse return error.BadScript;
+        const eq = std.mem.eql;
+        if (eq(u8, act, "tap") or eq(u8, act, "down") or eq(u8, act, "up")) {
+            const key: c_int = if (eq(u8, a, "ctrl")) Key.left_ctrl else a[0];
+            if (at == frame and !eq(u8, act, "up")) on_key(null, key, 0, c.GLFW_PRESS, 0);
+            if ((at == frame and eq(u8, act, "up")) or (at + 1 == frame and eq(u8, act, "tap"))) on_key(null, key, 0, c.GLFW_RELEASE, 0);
+        } else if (at == frame) {
+            mouse.* = .{ .x = try std.fmt.parseFloat(f32, a), .y = try std.fmt.parseFloat(f32, f.next() orelse return error.BadScript) };
+            if (eq(u8, act, "click")) on_mouse(null, c.GLFW_MOUSE_BUTTON_LEFT, c.GLFW_PRESS, 0);
+            if (eq(u8, act, "rclick")) on_mouse(null, c.GLFW_MOUSE_BUTTON_RIGHT, c.GLFW_PRESS, 0);
+        }
+    }
+}

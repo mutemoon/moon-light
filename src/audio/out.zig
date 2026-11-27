@@ -9,7 +9,7 @@ const frames = 512;
 const bytes = frames * 4;
 
 pub const Out = switch (builtin.os.tag) {
-    .macos => Mac,
+    .macos, .ios => Mac,
     .windows => Win,
     else => None,
 };

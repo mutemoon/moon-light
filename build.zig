@@ -10,21 +10,23 @@ pub fn build(b: *std.Build) void {
     // Windows needs no libraries: src/win finds Vulkan at run time and speaks Win32 itself. Only the Vulkan headers come
     // from the host, staged so that the host's other headers stay out.
     const windows = target.result.os.tag == .windows;
+    const ios = target.result.os.tag == .ios;
 
     const c = b.addTranslateC(.{
         .root_source_file = b.path("src/c.h"),
         .target = target,
         .optimize = optimize,
     });
-    if (windows) {
+    if (ios) c.defineCMacro("MOON_IOS", "1");
+    if (windows or ios) {
         const headers = b.addWriteFiles();
         for ([_][]const u8{ "vulkan", "vk_video" }) |d| _ = headers.addCopyDirectory(inc.path(b, d), d, .{});
-        c.addIncludePath(b.path("src/win/include"));
+        if (windows) c.addIncludePath(b.path("src/win/include"));
         c.addIncludePath(headers.getDirectory());
     } else c.addIncludePath(inc);
 
     const mod = b.createModule(.{
-        .root_source_file = b.path("src/main.zig"),
+        .root_source_file = b.path(if (ios) "src/ios_entry.zig" else "src/main.zig"),
         .target = target,
         .optimize = optimize,
         .link_libc = true,
@@ -41,7 +43,7 @@ pub fn build(b: *std.Build) void {
     mod.addOptions("config", config);
     if (windows) {
         for ([_][]const u8{ "kernel32", "user32", "gdi32", "imm32", "ws2_32" }) |l| mod.linkSystemLibrary(l, .{ .use_pkg_config = .no });
-    } else {
+    } else if (!ios) {
         mod.addLibraryPath(lib);
         mod.addRPath(lib);
         mod.linkSystemLibrary("glfw", .{ .use_pkg_config = .no });
@@ -99,20 +101,26 @@ pub fn build(b: *std.Build) void {
     run_scene.step.dependOn(&run_sfx.step);
     b.step("sfx", "Every sound and a bot match as heard -> zig-out/sfx/*.wav; -- [seconds] [skip] [seed]").dependOn(&run_scene.step);
 
-    const exe = b.addExecutable(.{ .name = "moba", .root_module = mod });
-    if (windows) exe.subsystem = .windows; // no console window
-    b.installArtifact(exe);
-    b.step("client", "Only compile the client, without sculpting assets").dependOn(&exe.step);
-    const run = b.addRunArtifact(exe);
-    run.step.dependOn(b.getInstallStep());
-    run.addPassthruArgs();
-    b.step("run", "Play the game").dependOn(&run.step);
+    if (ios) {
+        const ios_lib = b.addLibrary(.{ .linkage = .static, .name = "moba", .root_module = mod });
+        b.installArtifact(ios_lib);
+        b.step("client", "Only compile the iOS static library, without sculpting assets").dependOn(&ios_lib.step);
+    } else {
+        const exe = b.addExecutable(.{ .name = "moba", .root_module = mod });
+        if (windows) exe.subsystem = .windows; // no console window
+        b.installArtifact(exe);
+        b.step("client", "Only compile the client, without sculpting assets").dependOn(&exe.step);
+        const run = b.addRunArtifact(exe);
+        run.step.dependOn(b.getInstallStep());
+        run.addPassthruArgs();
+        b.step("run", "Play the game").dependOn(&run.step);
 
-    const look = b.addRunArtifact(exe);
-    look.step.dependOn(b.getInstallStep());
-    look.addArg("--look");
-    look.addPassthruArgs();
-    b.step("look", "Render a contact sheet: -- smoke|map|props|ui|hero:K|anim:K|fx:K").dependOn(&look.step);
+        const look = b.addRunArtifact(exe);
+        look.step.dependOn(b.getInstallStep());
+        look.addArg("--look");
+        look.addPassthruArgs();
+        b.step("look", "Render a contact sheet: -- smoke|map|props|ui|hero:K|anim:K|fx:K").dependOn(&look.step);
+    }
 
     const sketch = b.addExecutable(.{ .name = "sketch", .root_module = b.createModule(.{ .root_source_file = b.path("src/sketch.zig"), .target = host, .optimize = .fast }) });
     b.step("sketch", "Silhouette proposals -> zig-out/look/sketch.png").dependOn(&b.addRunArtifact(sketch).step);

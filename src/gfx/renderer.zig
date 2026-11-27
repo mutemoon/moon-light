@@ -8,9 +8,11 @@ const assets = @import("../assets.zig");
 const sk = @import("../skeleton.zig");
 const device = @import("device.zig");
 const pipelines = @import("pipelines.zig");
+const profile_mod = @import("profile.zig");
 const scene = @import("scene.zig");
 const swapchain = @import("swapchain.zig");
 const sync = @import("sync.zig");
+const Platform = @import("../platform.zig").Platform;
 const Sync = sync.Sync;
 const barrier = sync.barrier;
 const undef = sync.undef;
@@ -38,11 +40,9 @@ const decal_verts = 12 * 12 * 6;
 const max_ui = 8192;
 const max_particles = 8192;
 const max_ribbons = 1024;
-pub const bloom_levels = 5;
+pub const bloom_levels = profile_mod.max_bloom_levels;
 pub const hdr_format = c.VK_FORMAT_R16G16B16A16_SFLOAT;
 pub const max_lights = scene.max_lights;
-const shadow_size = 2048;
-pub const samples = c.VK_SAMPLE_COUNT_4_BIT;
 pub const depth_format = c.VK_FORMAT_D32_SFLOAT;
 pub const atlas_size = 2048;
 
@@ -87,7 +87,8 @@ const Frame = struct {
 
 pub const Renderer = struct {
     gpa: std.mem.Allocator,
-    window: *c.GLFWwindow,
+    platform: *const Platform,
+    profile: profile_mod.Profile,
     instance: c.VkInstance,
     messenger: c.VkDebugUtilsMessengerEXT = null,
     surface: c.VkSurfaceKHR,
@@ -100,6 +101,8 @@ pub const Renderer = struct {
 
     swapchain: c.VkSwapchainKHR = null,
     extent: c.VkExtent2D = .{ .width = 0, .height = 0 },
+    scene_extent: c.VkExtent2D = .{ .width = 0, .height = 0 },
+    paused: bool = false,
     images: []c.VkImage = &.{},
     views: []c.VkImageView = &.{},
     present_sems: []c.VkSemaphore = &.{},
@@ -142,19 +145,21 @@ pub const Renderer = struct {
     capture: ?[]u8 = null,
     io: std.Io,
 
-    pub fn init(gpa: std.mem.Allocator, io: std.Io, window: *c.GLFWwindow, ground_px: []const u8, gw: u32, gh: u32, validate: bool) !*Renderer {
+    pub fn init(gpa: std.mem.Allocator, io: std.Io, plat: *const Platform, ground_px: []const u8, gw: u32, gh: u32, validate: bool) !*Renderer {
         const r = try gpa.create(Renderer);
         errdefer gpa.destroy(r);
         r.* = undefined;
         r.gpa = gpa;
         r.io = io;
-        r.window = window;
+        r.platform = plat;
+        r.profile = profile_mod.Profile.default();
         r.swapchain = null;
         r.images = &.{};
         r.views = &.{};
         r.present_sems = &.{};
         r.cur = 0;
         r.needs_resize = false;
+        r.paused = false;
         r.capture = null;
         r.messenger = null;
         try device.initDevice(r, validate);
@@ -200,25 +205,12 @@ pub const Renderer = struct {
 
     pub fn createImage(r: *Renderer, w: u32, h: u32, format: c.VkFormat, usage: u32, smp: u32, aspect: u32) !Image {
         var im: Image = undefined;
-        const ci: c.VkImageCreateInfo = .{
-            .sType = c.VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
-            .imageType = c.VK_IMAGE_TYPE_2D,
-            .format = format,
-            .extent = .{ .width = w, .height = h, .depth = 1 },
-            .mipLevels = 1,
-            .arrayLayers = 1,
-            .samples = @intCast(smp),
-            .tiling = c.VK_IMAGE_TILING_OPTIMAL,
-            .usage = usage,
-        };
+        const ci: c.VkImageCreateInfo = .{ .sType = c.VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .imageType = c.VK_IMAGE_TYPE_2D, .format = format, .extent = .{ .width = w, .height = h, .depth = 1 }, .mipLevels = 1, .arrayLayers = 1, .samples = @intCast(smp), .tiling = c.VK_IMAGE_TILING_OPTIMAL, .usage = usage };
         try check(c.vkCreateImage(r.dev, &ci, null, &im.img));
         var req: c.VkMemoryRequirements = undefined;
         c.vkGetImageMemoryRequirements(r.dev, im.img, &req);
-        const ai: c.VkMemoryAllocateInfo = .{
-            .sType = c.VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
-            .allocationSize = req.size,
-            .memoryTypeIndex = try r.memType(req.memoryTypeBits, c.VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT),
-        };
+        const mem_idx = if (usage & c.VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT != 0) r.memType(req.memoryTypeBits, c.VK_MEMORY_PROPERTY_LAZILY_ALLOCATED_BIT) catch try r.memType(req.memoryTypeBits, c.VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) else try r.memType(req.memoryTypeBits, c.VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+        const ai: c.VkMemoryAllocateInfo = .{ .sType = c.VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .allocationSize = req.size, .memoryTypeIndex = mem_idx };
         try check(c.vkAllocateMemory(r.dev, &ai, null, &im.mem));
         try check(c.vkBindImageMemory(r.dev, im.img, im.mem, 0));
         im.view = try r.createView(im.img, format, aspect);
@@ -226,13 +218,7 @@ pub const Renderer = struct {
     }
 
     pub fn createView(r: *Renderer, img: c.VkImage, format: c.VkFormat, aspect: u32) !c.VkImageView {
-        const vi: c.VkImageViewCreateInfo = .{
-            .sType = c.VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
-            .image = img,
-            .viewType = c.VK_IMAGE_VIEW_TYPE_2D,
-            .format = format,
-            .subresourceRange = .{ .aspectMask = aspect, .levelCount = 1, .layerCount = 1 },
-        };
+        const vi: c.VkImageViewCreateInfo = .{ .sType = c.VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, .image = img, .viewType = c.VK_IMAGE_VIEW_TYPE_2D, .format = format, .subresourceRange = .{ .aspectMask = aspect, .levelCount = 1, .layerCount = 1 } };
         var v: c.VkImageView = undefined;
         try check(c.vkCreateImageView(r.dev, &vi, null, &v));
         return v;
@@ -284,7 +270,7 @@ pub const Renderer = struct {
         r.heads = @splat(std.mem.zeroes(sk.Header));
         r.index_off = 0;
         r.geo = try r.createBuffer(64, c.VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | c.VK_BUFFER_USAGE_INDEX_BUFFER_BIT);
-        r.shadow = try r.createImage(shadow_size, shadow_size, depth_format, c.VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | c.VK_IMAGE_USAGE_SAMPLED_BIT, 1, c.VK_IMAGE_ASPECT_DEPTH_BIT);
+        r.shadow = try r.createImage(r.profile.shadow_size, r.profile.shadow_size, depth_format, c.VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | c.VK_IMAGE_USAGE_SAMPLED_BIT, 1, c.VK_IMAGE_ASPECT_DEPTH_BIT);
         r.ground = try r.createImage(gw, gh, c.VK_FORMAT_R8G8B8A8_UNORM, c.VK_IMAGE_USAGE_SAMPLED_BIT | c.VK_IMAGE_USAGE_TRANSFER_DST_BIT, 1, c.VK_IMAGE_ASPECT_COLOR_BIT);
         r.font = try r.createImage(atlas_size, atlas_size, c.VK_FORMAT_R8_UNORM, c.VK_IMAGE_USAGE_SAMPLED_BIT | c.VK_IMAGE_USAGE_TRANSFER_DST_BIT, 1, c.VK_IMAGE_ASPECT_COLOR_BIT);
         r.font_staging = try r.createBuffer(atlas_size * atlas_size, c.VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
@@ -450,6 +436,7 @@ pub const Renderer = struct {
     }
 
     pub fn draw(r: *Renderer, s: *Scene, atlas: AtlasSource) !void {
+        if (r.paused) return;
         if (r.needs_resize) swapchain.createSwapchain(r) catch |e| switch (e) {
             error.Minimized => return,
             else => return e,
@@ -522,31 +509,33 @@ pub const Renderer = struct {
             };
             const ri: c.VkRenderingInfo = .{
                 .sType = c.VK_STRUCTURE_TYPE_RENDERING_INFO,
-                .renderArea = .{ .extent = .{ .width = shadow_size, .height = shadow_size } },
+                .renderArea = .{ .extent = .{ .width = r.profile.shadow_size, .height = r.profile.shadow_size } },
                 .layerCount = 1,
                 .pDepthAttachment = &da,
             };
             c.vkCmdBeginRendering(cmd, &ri);
-            setViewport(cmd, shadow_size, shadow_size);
+            setViewport(cmd, r.profile.shadow_size, r.profile.shadow_size);
             r.drawSkinned(f, s, r.p_skin_shadow, true);
             c.vkCmdEndRendering(cmd);
         }
         barrier(cmd, r.shadow.img, c.VK_IMAGE_ASPECT_DEPTH_BIT, s_depth, s_frag);
 
-        // Main pass.
+        // Main pass (uses scene_extent for mobile fillrate scaling).
+        const se = r.scene_extent;
+        const use_msaa = r.profile.samples > 1;
         barrier(cmd, r.hdr.img, c.VK_IMAGE_ASPECT_COLOR_BIT, .{ .stage = s_frag.stage, .access = 0, .layout = c.VK_IMAGE_LAYOUT_UNDEFINED }, s_color);
-        barrier(cmd, r.msaa.img, c.VK_IMAGE_ASPECT_COLOR_BIT, undef(s_color), s_color);
+        if (use_msaa) barrier(cmd, r.msaa.img, c.VK_IMAGE_ASPECT_COLOR_BIT, undef(s_color), s_color);
         barrier(cmd, r.depth.img, c.VK_IMAGE_ASPECT_DEPTH_BIT, undef(s_depth), s_depth);
         {
             const ca: c.VkRenderingAttachmentInfo = .{
                 .sType = c.VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
-                .imageView = r.msaa.view,
+                .imageView = if (use_msaa) r.msaa.view else r.hdr.view,
                 .imageLayout = s_color.layout,
-                .resolveMode = c.VK_RESOLVE_MODE_AVERAGE_BIT,
-                .resolveImageView = r.hdr.view,
-                .resolveImageLayout = s_color.layout,
+                .resolveMode = if (use_msaa) c.VK_RESOLVE_MODE_AVERAGE_BIT else c.VK_RESOLVE_MODE_NONE,
+                .resolveImageView = if (use_msaa) r.hdr.view else null,
+                .resolveImageLayout = if (use_msaa) s_color.layout else c.VK_IMAGE_LAYOUT_UNDEFINED,
                 .loadOp = c.VK_ATTACHMENT_LOAD_OP_CLEAR,
-                .storeOp = c.VK_ATTACHMENT_STORE_OP_DONT_CARE,
+                .storeOp = if (use_msaa) c.VK_ATTACHMENT_STORE_OP_DONT_CARE else c.VK_ATTACHMENT_STORE_OP_STORE,
                 .clearValue = .{ .color = .{ .float32 = style.clear_col } },
             };
             const da: c.VkRenderingAttachmentInfo = .{
@@ -559,14 +548,14 @@ pub const Renderer = struct {
             };
             const ri: c.VkRenderingInfo = .{
                 .sType = c.VK_STRUCTURE_TYPE_RENDERING_INFO,
-                .renderArea = .{ .extent = r.extent },
+                .renderArea = .{ .extent = se },
                 .layerCount = 1,
                 .colorAttachmentCount = 1,
                 .pColorAttachments = &ca,
                 .pDepthAttachment = &da,
             };
             c.vkCmdBeginRendering(cmd, &ri);
-            setViewport(cmd, r.extent.width, r.extent.height);
+            setViewport(cmd, se.width, se.height);
             r.drawSkinned(f, s, r.p_skin, false);
             c.vkCmdBindPipeline(cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, r.p_ground);
             for (s.tiles.items) |i| c.vkCmdDraw(cmd, if (i < water_tile) tile_verts else 6, 1, 0, i);
@@ -591,17 +580,18 @@ pub const Renderer = struct {
 
         // Bloom: progressive downsample, then additive tent upsample.
         const col = c.VK_IMAGE_ASPECT_COLOR_BIT;
+        const bl = r.profile.bloom_levels;
         barrier(cmd, r.hdr.img, col, s_color, s_frag);
-        for (0..bloom_levels) |i| {
+        for (0..bl) |i| {
             barrier(cmd, r.bloom[i].img, col, .{ .stage = s_frag.stage, .access = 0, .layout = c.VK_IMAGE_LAYOUT_UNDEFINED }, s_color);
-            r.fullscreen(cmd, r.p_down, r.bloom[i].view, bloomExtent(r.extent, i), false, i, if (i == 0) 1 else 0);
+            r.fullscreen(cmd, r.p_down, r.bloom[i].view, bloomExtent(se, i), false, i, if (i == 0) 1 else 0);
             c.vkCmdEndRendering(cmd);
             barrier(cmd, r.bloom[i].img, col, s_color, s_frag);
         }
-        var lvl: usize = bloom_levels - 1;
+        var lvl: usize = bl - 1;
         while (lvl > 0) : (lvl -= 1) {
             barrier(cmd, r.bloom[lvl - 1].img, col, s_frag, s_blend);
-            r.fullscreen(cmd, r.p_up, r.bloom[lvl - 1].view, bloomExtent(r.extent, lvl - 1), true, lvl + 1, 0);
+            r.fullscreen(cmd, r.p_up, r.bloom[lvl - 1].view, bloomExtent(se, lvl - 1), true, lvl + 1, 0);
             c.vkCmdEndRendering(cmd);
             barrier(cmd, r.bloom[lvl - 1].img, col, s_blend, s_frag);
         }
