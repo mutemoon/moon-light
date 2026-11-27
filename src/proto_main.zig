@@ -11,7 +11,8 @@ const outputs = [_]struct { path: []const u8, write: *const fn (*std.Io.Writer) 
 
 pub fn main(init: std.process.Init) !void {
     const io = init.io;
-    var it = init.minimal.args.iterate();
+    var it = try init.minimal.args.iterateAllocator(init.gpa);
+    defer it.deinit();
     _ = it.next();
     const check = if (it.next()) |a| std.mem.eql(u8, a, "--check") else false;
     var stale = false;

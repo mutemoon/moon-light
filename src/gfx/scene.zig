@@ -8,7 +8,7 @@ const Mat4 = math.Mat4;
 pub const max_lights = 16;
 pub const mesh_kinds = assets.count * 2;
 /// Fog of war grid: one byte per metre, 255 in sight, 110 seen before, 0 never seen.
-pub const fog_side = 140;
+pub const fog_side = 148;
 pub const Fog = [fog_side * fog_side]u8;
 
 pub const Decal = extern struct { rect: [4]f32, color: [4]f32, shape: [4]f32, extra: [4]f32 };

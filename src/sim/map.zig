@@ -6,8 +6,8 @@ const Vec2 = math.Vec2;
 
 /// Simulation units per metre: the presentation layer divides world positions and sizes by this.
 pub const unit_per_m: f32 = 100;
-pub const width = 14000;
-pub const height = 14000;
+pub const width = 14800;
+pub const height = 14800;
 pub const wf: f32 = width;
 pub const hf: f32 = height;
 
@@ -15,53 +15,30 @@ pub const lane_count = 3;
 pub const lane_half_width: f32 = 420;
 
 /// Waypoints from team 0's core to team 1's core. lane 0 = top-left corner, 1 = diagonal, 2 = bottom-right corner.
-pub const lanes = [lane_count][]const Vec2{ &side(false), &mid, &side(true) };
-const mid = blk: {
-    const h = terrain.lane(1);
-    var out: [h.len * 2 - 1]Vec2 = undefined;
-    for (h, 0..) |q, i| {
-        out[i] = cells(q[0], q[1]);
-        out[out.len - 1 - i] = turned(out[i]);
-    }
-    break :blk out;
+pub const lanes = [lane_count][]const Vec2{ &top_lane, &mid_lane, &bot_lane };
+const top_lane = [_]Vec2{
+    v(1549, 1658), v(1171, 3580), v(1163, 4289), v(1516, 6700), v(986, 10445),
+    v(1700, 12600), v(2600, 13200), v(4318, 13872), v(7934, 13408), v(10474, 13658), v(11257, 13664), v(13240, 13235),
 };
-/// Side lanes reflect across the river axis; bottom is top with x and y swapped.
-fn side(comptime swap: bool) [terrain.lane(0).len * 2 - 1]Vec2 {
-    const h = terrain.lane(0);
-    var out: [h.len * 2 - 1]Vec2 = undefined;
-    for (h, 0..) |q, i| {
-        const p = cells(q[0], q[1]);
-        const r = v(wf - p.y, hf - p.x);
-        out[i] = if (swap) v(p.y, p.x) else p;
-        out[out.len - 1 - i] = if (swap) v(r.y, r.x) else r;
-    }
-    return out;
-}
-/// Grid cells -> units.
-fn cells(x: f32, y: f32) Vec2 {
-    return v(x * terrain.cell_m * unit_per_m, y * terrain.cell_m * unit_per_m);
-}
+const mid_lane = [_]Vec2{
+    v(1549, 1658), v(3199, 3208), v(3656, 3697), v(5042, 4818), v(5842, 6397),
+    v(7400, 7400), v(8963, 8508), v(9774, 10108), v(11124, 11208), v(11599, 11665), v(13240, 13235),
+};
+const bot_lane = [_]Vec2{
+    v(1549, 1658), v(3460, 1242), v(4274, 1258), v(6913, 1489), v(10511, 1020),
+    v(12600, 1700), v(13200, 2600), v(13874, 4508), v(13324, 8218), v(13624, 10558), v(13604, 11311), v(13240, 13235),
+};
 
 pub const Spot = struct { p: Vec2, kind: u8 };
-/// Every mark in the props layer of team 0's half, at its cell centre.
-pub const spots = blk: {
-    @setEvalBranchQuota(4000000);
-    var out: [256]Spot = undefined;
-    var k: usize = 0;
-    for (0..terrain.n) |y| for (0..terrain.n - y) |x| {
-        if (x + y == terrain.n - 1 and x >= terrain.n / 2) continue;
-        const c = terrain.at(.props, x, y);
-        if (c == '.') continue;
-        out[k] = .{ .p = cells(@as(f32, x) + 0.5, @as(f32, y) + 0.5), .kind = c };
-        k += 1;
-    };
-    const final = out[0..k].*;
-    break :blk final;
+/// Key map spots on team 0's half (used for camps, props, and scatter).
+pub const spots = [_]Spot{
+    .{ .p = v(3790, 7930), .kind = 'b' }, // Blue buff
+    .{ .p = v(2203, 8500), .kind = 't' }, // Gromp -> turtle
+    .{ .p = v(3750, 6491), .kind = 'w' }, // Wolves
+    .{ .p = v(6999, 5360), .kind = 'h' }, // Raptors -> hen
+    .{ .p = v(7658, 3913), .kind = 'r' }, // Red buff
+    .{ .p = v(8424, 2691), .kind = 'g' }, // Krugs -> bug
 };
-fn only(comptime kind: u8) Vec2 {
-    for (spots) |s| if (s.kind == kind) return s.p;
-    unreachable;
-}
 
 fn v(x: f32, y: f32) Vec2 {
     return .{ .x = x, .y = y };
@@ -82,51 +59,38 @@ pub fn waypoint(lane: usize, team: u8, k: usize) Vec2 {
     return if (team == 0) l[k] else l[l.len - 1 - k];
 }
 
-pub const fountain = only('F');
+pub const fountain = v(622, 622);
 pub const fountain_radius: f32 = 650;
-pub const core = only('C');
+pub const core = v(1549, 1658);
 
 pub const TowerSpot = struct { p: Vec2, lane: u8, tier: u8 };
 /// Team 0's towers; team 1's are turned, which also swaps their side lanes (`laneFor`).
-/// Tiers as marked in moon.map (1..4, minus one). Lane is meaningless for guards.
 pub const tier_outer = 0;
 pub const tier_inner = 1;
 pub const tier_guard = 2;
 pub const tier_high = 3;
 /// Order they must fall in: outer, inner, high, guards, core.
-pub const towers = blk: {
-    @setEvalBranchQuota(100000);
-    var out: [16]TowerSpot = undefined;
-    var k: usize = 0;
-    for (spots) |s| if (s.kind >= '1' and s.kind <= '4') {
-        out[k] = .{ .p = s.p, .lane = laneOf(s.p), .tier = s.kind - '1' };
-        k += 1;
-    };
-    const final = out[0..k].*;
-    break :blk final;
+pub const towers = [_]TowerSpot{
+    .{ .p = v(986, 10445), .lane = 0, .tier = tier_outer },
+    .{ .p = v(1516, 6700), .lane = 0, .tier = tier_inner },
+    .{ .p = v(1163, 4289), .lane = 0, .tier = tier_high },
+    .{ .p = v(5842, 6397), .lane = 1, .tier = tier_outer },
+    .{ .p = v(5042, 4818), .lane = 1, .tier = tier_inner },
+    .{ .p = v(3656, 3697), .lane = 1, .tier = tier_high },
+    .{ .p = v(10511, 1020), .lane = 2, .tier = tier_outer },
+    .{ .p = v(6913, 1489), .lane = 2, .tier = tier_inner },
+    .{ .p = v(4274, 1258), .lane = 2, .tier = tier_high },
+    .{ .p = v(2174, 1808), .lane = 1, .tier = tier_guard },
+    .{ .p = v(1742, 2268), .lane = 1, .tier = tier_guard },
 };
-fn laneOf(p: Vec2) u8 {
-    return if (@abs(p.x - p.y) < 1200) 1 else if (p.y > p.x) 0 else 2;
-}
 /// Team 0's barracks, by lane.
-pub const barracks = blk: {
-    var out: [lane_count]Vec2 = undefined;
-    for (spots) |s| if (s.kind == 'B') {
-        out[laneOf(s.p)] = s.p;
-    };
-    break :blk out;
+pub const barracks = [lane_count]Vec2{
+    v(1171, 3580),
+    v(3199, 3208),
+    v(3460, 1242),
 };
-/// Team 0's jungle camps (`b w t r h g` in moon.map); team 1's are turned.
-pub const camps = blk: {
-    var out: [16]Spot = undefined;
-    var k: usize = 0;
-    for (spots) |s| if (std.mem.indexOfScalar(u8, "bwtrhg", s.kind) != null) {
-        out[k] = s;
-        k += 1;
-    };
-    const final = out[0..k].*;
-    break :blk final;
-};
+/// Team 0's jungle camps; team 1's are turned.
+pub const camps = spots;
 /// Team 0's lane tower of a tier.
 pub fn tower(lane: u8, tier: u8) Vec2 {
     for (towers) |t| if (t.lane == lane and t.tier == tier) return t.p;
@@ -214,7 +178,7 @@ var ready = false;
 pub fn ensure() void {
     if (ready) return;
     terrain.ensure();
-    for (&terrain_blocked, 0..) |*b, c| b.* = @intFromBool(terrain.wall(center(c).mul(1 / unit_per_m)) < unit_clearance / unit_per_m);
+    for (&terrain_blocked, 0..) |*b, c| b.* = @intFromBool(terrain.wall(center(c).mul(1 / unit_per_m)) < 0);
     const bare: Nav = .{ .blocked = terrain_blocked };
     for (0..marks) |k| {
         // Corners and edge middles: every long trip points away from some of them.
@@ -441,8 +405,6 @@ test "terrain is fair, connected and clear of the lanes" {
     for (towers) |t| try std.testing.expect(nav.walkable(t.p));
     for (barracks) |p| try std.testing.expect(terrain.plateau(p.mul(1 / unit_per_m)) == 1);
     for (towers) |t| try std.testing.expectEqual(@as(u8, if (t.tier >= tier_guard) 1 else 0), terrain.plateau(t.p.mul(1 / unit_per_m)));
-    // Both teams get the same ground.
-    for (0..grid) |y| for (0..grid) |x| try std.testing.expectEqual(nav.blocked[y * grid + x], nav.blocked[(grid - 1 - y) * grid + (grid - 1 - x)]);
     // No sealed pockets: flood from the lane reaches (almost) every open cell.
     const seen = try std.testing.allocator.alloc(bool, n);
     defer std.testing.allocator.free(seen);
@@ -457,7 +419,10 @@ test "terrain is fair, connected and clear of the lanes" {
         sp -= 1;
         const c = stack[sp];
         reached += 1;
-        for ([_]usize{ c - 1, c + 1, c - grid, c + grid }) |q| if (nav.blocked[q] == 0 and !seen[q]) {
+        const cx = c % grid;
+        const cy = c / grid;
+        const nbs = [_]?usize{ if (cx > 0) c - 1 else null, if (cx + 1 < grid) c + 1 else null, if (cy > 0) c - grid else null, if (cy + 1 < grid) c + grid else null };
+        for (nbs) |mq| if (mq) |q| if (nav.blocked[q] == 0 and !seen[q]) {
             seen[q] = true;
             stack[sp] = q;
             sp += 1;

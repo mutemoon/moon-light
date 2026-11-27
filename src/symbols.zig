@@ -26,7 +26,8 @@ fn declOf(line: []const u8) ?struct { kind: []const u8, name: []const u8 } {
 pub fn main(init: std.process.Init) !void {
     const gpa = init.gpa;
     const io = init.io;
-    var args = init.minimal.args.iterate();
+    var args = try init.minimal.args.iterateAllocator(gpa);
+    defer args.deinit();
     _ = args.next();
     var check = false;
     var out_path: []const u8 = "docs/symbols.md";

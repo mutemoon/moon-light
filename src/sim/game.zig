@@ -493,7 +493,7 @@ pub const Game = struct {
             for (kinds, 0..) |k, i| {
                 if (i == 0 and g.lane_open[t][l]) continue; // a cold kiln fires one doll fewer
                 if (k == .siege and g.wave % 3 != 0 and !breached) continue;
-                const row: f32 = if (i < 3) -200 else if (i == 3) -100 else 0;
+                const row: f32 = if (i < 3) -420 else if (i == 3) -340 else -280;
                 const off: f32 = (@as(f32, @floatFromInt(i % 3)) - 1) * 110;
                 const p = start.add(back.mul(row)).add(side.mul(off));
                 _ = g.spawnMinion(k, team, lane, g.nav.snap(p), breached and k == .siege);

@@ -3,7 +3,8 @@ const std = @import("std");
 const style = @import("style.zig");
 
 pub fn main(init: std.process.Init) !void {
-    var it = init.minimal.args.iterate();
+    var it = try init.minimal.args.iterateAllocator(init.gpa);
+    defer it.deinit();
     _ = it.next();
     const file = try std.Io.Dir.cwd().createFile(init.io, it.next().?, .{});
     defer file.close(init.io);

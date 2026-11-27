@@ -1,5 +1,5 @@
 // Terrain fields baked from sim/terrain.zig. ground_tex: lower half lane, pave, ash, wall distance; upper half height hi/lo, water distance, brush.
-const float MAP = 140.0, RES = 560.0, WATER_Y = -0.32; // lint:ok mirrored from sim/terrain.zig
+const float MAP = 148.0, RES = 592.0, WATER_Y = -0.32; // lint:ok mirrored from sim/terrain.zig
 vec4 land(vec2 p) { // lane, pave, ash, wall distance (m)
     vec2 uv = clamp(p / MAP, 0.5 / RES, 1.0 - 0.5 / RES);
     vec4 t = textureLod(ground_tex, uv * vec2(1.0, 0.5), 0.0);

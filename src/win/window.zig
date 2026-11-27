@@ -265,6 +265,13 @@ export fn glfwSetFramebufferSizeCallback(_: ?*c.GLFWwindow, f: c.GLFWframebuffer
     on_size = f;
     return null;
 }
+export fn glfwSetCursorEnterCallback(_: ?*c.GLFWwindow, _: c.GLFWcursorenterfun) c.GLFWcursorenterfun {
+    return null;
+}
+export fn glfwSetWindowFocusCallback(_: ?*c.GLFWwindow, _: c.GLFWwindowfocusfun) c.GLFWwindowfocusfun {
+    return null;
+}
+export fn glfwSetInputMode(_: ?*c.GLFWwindow, _: c_int, _: c_int) void {}
 export fn glfwGetFramebufferSize(_: ?*c.GLFWwindow, x: *c_int, y: *c_int) void {
     const s = size();
     x.* = s.x;
