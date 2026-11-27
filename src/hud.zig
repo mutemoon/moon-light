@@ -16,6 +16,7 @@ const style = @import("style.zig");
 const icons = @import("icons.zig");
 const bar = @import("bar.zig");
 const shop_ui = @import("shop_ui.zig");
+const is_ios = @import("platform.zig").is_ios;
 const white = ui.rgba(style.ui.text, 1);
 const dim = ui.rgba(style.ui.dim, 1);
 const gold_c = ui.rgba(style.ui.honey, 1); // money only
@@ -153,7 +154,7 @@ pub const Hud = struct {
         if (!g.w.get(g.player, .unit).?.alive and g.winner == null) {
             u.rect(.{ .x = 0, .y = 0, .w = u.w, .h = u.h }, shadeBg(0.45));
             u.shadowed(u.w / 2, 200, 30, .center, white, "复活倒计时 {d:.0}", .{@ceil(hero.respawn)});
-            u.shadowed(u.w / 2, 235, 15, .center, dim, "死亡期间可以按 P 购买装备", .{});
+            u.shadowed(u.w / 2, 235, 15, .center, dim, if (is_ios) "死亡期间可点击「商店」购买装备" else "死亡期间可以按 P 购买装备", .{});
         }
         if (h.banner_t > 0) {
             h.banner_t -= dt;
@@ -284,24 +285,33 @@ pub const Hud = struct {
 
     fn topBar(h: *Hud, u: *Ui, g: *Game) void {
         const cx = u.w / 2;
-        u.panel(.{ .x = cx - 150, .y = 6, .w = 300, .h = 40 });
+        const ty = 6 + u.safe_top;
+        const bar_r: Rect = .{ .x = cx - 150, .y = ty, .w = 300, .h = 40 };
+        u.panel(bar_r);
+        if (is_ios and u.button(bar_r)) h.scoreboard = !h.scoreboard;
         const t: u32 = @intFromFloat(g.time);
-        u.print(cx, 26, 18, .center, white, "{d:0>2}:{d:0>2}", .{ t / 60, t % 60 });
-        u.print(cx - 60, 26, 22, .center, ui.rgba(view.ally, 1), "{d}", .{g.team_kills[view.side]});
-        u.print(cx + 60, 26, 22, .center, ui.rgba(view.enemy, 1), "{d}", .{g.team_kills[1 - view.side]});
-        u.print(cx - 140, 26, 13, .left, dim, "塔 {d}", .{g.towers_lost[1]});
-        u.print(cx + 140, 26, 13, .right, dim, "塔 {d}", .{g.towers_lost[0]});
-        u.shadowed(8, 12, 12, .left, dim, "{d:.0} FPS  {d} 实体", .{ h.fps, g.w.count });
-        if (g.time < game.first_wave and !g.sandbox) u.shadowed(cx, 66, 16, .center, white, "{d:.0} 秒后出兵 · 右键移动/攻击，P 打开商店，⌃+QWER 加点", .{@ceil(game.first_wave - g.time)});
+        u.print(cx, ty + 20, 18, .center, white, "{d:0>2}:{d:0>2}", .{ t / 60, t % 60 });
+        u.print(cx - 60, ty + 20, 22, .center, ui.rgba(view.ally, 1), "{d}", .{g.team_kills[view.side]});
+        u.print(cx + 60, ty + 20, 22, .center, ui.rgba(view.enemy, 1), "{d}", .{g.team_kills[1 - view.side]});
+        u.print(cx - 140, ty + 20, 13, .left, dim, "塔 {d}", .{g.towers_lost[1]});
+        u.print(cx + 140, ty + 20, 13, .right, dim, "塔 {d}", .{g.towers_lost[0]});
+        if (is_ios) {
+            u.shadowed(cx + 162, ty + 20, 11, .left, dim, "{d:.0} FPS", .{h.fps});
+            if (g.time < game.first_wave and !g.sandbox) u.shadowed(cx, ty + 60, 15, .center, white, "{d:.0} 秒后出兵 · 左手移动，右手施法/普攻", .{@ceil(game.first_wave - g.time)});
+        } else {
+            u.shadowed(8, 12, 12, .left, dim, "{d:.0} FPS  {d} 实体", .{ h.fps, g.w.count });
+            if (g.time < game.first_wave and !g.sandbox) u.shadowed(cx, 66, 16, .center, white, "{d:.0} 秒后出兵 · 右键移动/攻击，P 打开商店，⌃+QWER 加点", .{@ceil(game.first_wave - g.time)});
+        }
     }
 
     fn drawFeed(h: *Hud, u: *Ui, dt: f32) void {
         var n: usize = 0;
+        const y0: f32 = if (is_ios) 54 + u.safe_top else 14;
         for (0..h.nfeed) |i| {
             var f = h.feed[i];
             f.t += dt;
             if (f.t > 7) continue;
-            const y = 14 + @as(f32, @floatFromInt(n)) * 28;
+            const y = y0 + @as(f32, @floatFromInt(n)) * 28;
             const rx = u.w - u.safe_right;
             u.slab(.{ .x = rx - 278, .y = y, .w = 268, .h = 25 }, 0);
             u.print(rx - 268, y + 12, 13, .left, ui.rgba(view.teamColor(f.team), 1), "{s}", .{f.killer[0..f.kl]});
@@ -314,6 +324,7 @@ pub const Hud = struct {
     }
 
     pub fn mapRect(u: *const Ui) Rect {
+        if (is_ios) return .{ .x = 12 + u.safe_left, .y = 12 + u.safe_top, .w = 176, .h = 176 };
         return .{ .x = u.w - 258 - u.safe_right, .y = u.h - 258 - u.safe_bottom, .w = 250, .h = 250.0 };
     }
 
@@ -390,6 +401,7 @@ pub const Hud = struct {
     // ---------------------------------------------------------- bottom panel
 
     fn bottom(h: *Hud, u: *Ui, g: *Game) void {
+        if (is_ios) return;
         const e = g.player;
         const hero = g.w.get(e, .hero).?;
         const d = data.hero(hero.kind);
@@ -579,19 +591,22 @@ pub const Hud = struct {
     }
 };
 
+var ios_skill_tip: ?usize = null;
+
 /// Returns the chosen hero, if any was clicked. `hovered` receives the card under the pointer.
 pub fn heroSelect(u: *Ui, hovered: *?usize) ?data.HeroKind {
     hovered.* = null;
-    u.shadowed(u.w / 2, 46, 40, .center, white, "月 境", .{});
-    u.shadowed(u.w / 2, 84, 13, .center, dim, "择一器灵，入窑应战 · 点击或按数字键", .{});
+    u.shadowed(u.w / 2, 46 + u.safe_top, 40, .center, white, "月 境", .{});
+    u.shadowed(u.w / 2, 84 + u.safe_top, 13, .center, dim, if (is_ios) "点技能看详情 · 点卡片出战" else "择一器灵，入窑应战 · 点击或按数字键", .{});
     var picked: ?data.HeroKind = null;
+    const card_y = 522 - u.safe_bottom * 0.7;
     for (std.enums.values(data.HeroKind), 0..) |k, i| {
         const d = data.hero(k);
         const cx = u.w / 2 + view.slotOffset(i) * 388;
-        const hit: Rect = .{ .x = cx - 180, .y = 100, .w = 360, .h = 605 };
+        const hit: Rect = .{ .x = cx - 180, .y = 100 + u.safe_top, .w = 360, .h = (card_y + 188) - (100 + u.safe_top) };
         const hov = u.hover(hit);
         if (hov) hovered.* = i;
-        const r: Rect = .{ .x = cx - 176, .y = 522, .w = 352, .h = 188 };
+        const r: Rect = .{ .x = cx - 176, .y = card_y, .w = 352, .h = 188 };
         u.panel(r);
         if (hov) u.slab(r, 1);
         u.icon(.{ .x = r.x + 12, .y = r.y + 10, .w = 40, .h = 40 }, 20, icons.hero(k), d.color, 1, rim);
@@ -600,19 +615,27 @@ pub fn heroSelect(u: *Ui, hovered: *?usize) ?data.HeroKind {
         u.label(r.x + r.w - 14, r.y + 23, 12, .right, dim, d.role);
         u.print(r.x + 14, r.y + 70, 12, .left, leaf_c, "{s}", .{d.passive[0]});
         wrap(u, r.x + 48, r.y + 70, 12, r.w - 62, d.passive[1]);
+        var skill_tapped = false;
         for (d.abilities, 0..) |a, j| {
             const bx = r.x + 14 + @as(f32, @floatFromInt(j)) * 84;
             const b: Rect = .{ .x = bx, .y = r.y + 94, .w = 44, .h = 44 };
-            u.icon(b, 4, icons.ability(a.style), d.color, 1, rim_lo);
+            const sel_sk = is_ios and ios_skill_tip == j;
+            u.icon(b, 4, icons.ability(a.style), d.color, 1, if (sel_sk) leaf_c else rim_lo);
             u.print(bx + 50, r.y + 106, 12, .left, leaf_c, "{c}", .{"QWER"[j]});
             u.label(bx + 50, r.y + 124, 12, .left, white, a.name);
+            if (is_ios and u.button(.{ .x = bx, .y = r.y + 94, .w = 80, .h = 44 })) {
+                ios_skill_tip = if (ios_skill_tip == j) null else j;
+                skill_tapped = true;
+            }
         }
-        var tip: ?usize = null;
-        for (0..4) |j| if (u.hover(.{ .x = r.x + 14 + @as(f32, @floatFromInt(j)) * 84, .y = r.y + 94, .w = 80, .h = 44 })) {
-            tip = j;
-        };
+        var tip: ?usize = if (is_ios) ios_skill_tip else null;
+        if (!is_ios) {
+            for (0..4) |j| if (u.hover(.{ .x = r.x + 14 + @as(f32, @floatFromInt(j)) * 84, .y = r.y + 94, .w = 80, .h = 44 })) {
+                tip = j;
+            };
+        }
         wrap(u, r.x + 14, r.y + 158, 12, r.w - 28, if (tip) |j| d.abilities[j].desc else d.lore);
-        if (u.button(hit)) picked = k;
+        if (!skill_tapped and u.button(hit)) picked = k;
     }
     return picked;
 }

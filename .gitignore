@@ -8,3 +8,6 @@ web/site/dist/
 web/server/dist/
 web/server/.cloudflare/
 .dev.vars
+ios/Frameworks/
+ios/MoonMoba.xcodeproj/
+ios/build/

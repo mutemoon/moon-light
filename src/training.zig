@@ -5,6 +5,7 @@ const math = @import("math.zig");
 const game = @import("sim/game.zig");
 const style = @import("style.zig");
 const ui_mod = @import("ui.zig");
+const is_ios = @import("platform.zig").is_ios;
 const Vec2 = math.Vec2;
 /// Points written in the 106-unit layout frame (map centre 53,53) -> simulation units.
 fn layoutPoint(x: f32, y: f32) Vec2 {
@@ -90,7 +91,10 @@ pub const Training = struct {
     /// Panel under the top-left corner. `pressed` is this frame's key edge table.
     pub fn panel(t: *Training, u: *ui_mod.Ui, g: *Game, pressed: []const bool) void {
         const h = g.w.get(g.player, .hero).?;
-        const r: ui_mod.Rect = .{ .x = 10, .y = 28, .w = 182, .h = 134 };
+        const r: ui_mod.Rect = if (is_ios)
+            .{ .x = 12 + u.safe_left + 188, .y = 12 + u.safe_top, .w = 164, .h = 134 }
+        else
+            .{ .x = 10, .y = 28, .w = 182, .h = 134 };
         u.panel(r);
         u.label(r.x + 14, r.y + 18, 14, .left, ui_mod.rgba(style.ui.sprout, 1), "训练场");
         const rows = [_]struct { key: []const u8, name: []const u8, on: ?bool }{
@@ -102,8 +106,8 @@ pub const Training = struct {
         for (rows, 0..) |row, i| {
             const b: ui_mod.Rect = .{ .x = r.x + 10, .y = r.y + 32 + @as(f32, @floatFromInt(i)) * 24, .w = r.w - 20, .h = 21 };
             if (u.hover(b)) u.round(b, 4, ui_mod.rgba(style.ui.moss, 0.5), @splat(0), 0);
-            u.label(b.x + 8, b.y + 10.5, 12, .left, ui_mod.rgba(style.ui.sprout, 1), row.key);
-            u.label(b.x + 28, b.y + 10.5, 12, .left, ui_mod.rgba(style.ui.text, 1), row.name);
+            if (!is_ios) u.label(b.x + 8, b.y + 10.5, 12, .left, ui_mod.rgba(style.ui.sprout, 1), row.key);
+            u.label(b.x + (if (is_ios) @as(f32, 8) else 28), b.y + 10.5, 12, .left, ui_mod.rgba(style.ui.text, 1), row.name);
             if (row.on) |on| u.label(b.x + b.w - 8, b.y + 10.5, 12, .right, ui_mod.rgba(if (on) style.ui.good else style.ui.dim, 1), if (on) "开" else "关");
             if (!u.button(b) and !pressed[@intCast(keys[i])]) continue;
             switch (i) {

@@ -154,7 +154,8 @@ pub const App = struct {
             .autoplay = opt.autoplay,
         };
         if (config.forge) {
-            a.sculpting = try forge.Forge.start(gpa, io, opt.env orelse return error.NoEnvironment);
+            if (opt.env == null and opt.cache_path.len == 0) return error.NoEnvironment;
+            a.sculpting = try forge.Forge.start(gpa, io, opt.env, opt.cache_path);
         } else {
             const b = try forge.built(gpa, io, opt.bundle_path);
             defer b.free(gpa);
@@ -272,7 +273,8 @@ pub const App = struct {
     }
     pub fn onTouch(a: *App, id: u64, phase: touch_mod.Phase, px: f32, py: f32) void {
         const k = if (a.ui.k > 0) a.ui.k else 1;
-        a.touch.event(id, phase, px / k, py / k, &a.ui, !a.selecting and !a.pause.open);
+        const in_match = !a.selecting and !a.pause.open and !a.hud.shop_open and !a.hud.scoreboard and a.g.winner == null;
+        a.touch.event(id, phase, px / k, py / k, &a.ui, in_match);
     }
     fn textInput(a: *App, on: bool) void {
         if (on == a.typing) return;
@@ -416,6 +418,7 @@ pub const App = struct {
         ui.k = @as(f32, @floatFromInt(fh)) / 720;
         ui.h = 720;
         ui.w = @as(f32, @floatFromInt(fw)) / ui.k;
+        ui.safe_top = a.plat.safe_insets[0] / ui.k;
         ui.safe_left = a.plat.safe_insets[1] / ui.k;
         ui.safe_right = a.plat.safe_insets[3] / ui.k;
         ui.safe_bottom = a.plat.safe_insets[2] / ui.k;
@@ -499,7 +502,7 @@ pub const App = struct {
             if (input.hit(Key.b)) g.command(p, .recall);
             for (0..6) |i| if (input.hit(Key.key_1 + @as(c_int, @intCast(i)))) g.command(p, .{ .use_item = @intCast(i) });
             if (plat_mod.is_ios) {
-                a.touch.applyMatch(g, cam, ui, dt);
+                if (!hud.shop_open and !hud.scoreboard and g.winner == null and !a.pause.open) a.touch.applyMatch(g, cam, ui, dt);
             } else {
                 if (input.click and mini == null and !over_ui and a.attack_mode) {
                     g.command(p, .{ .attack_move = cursor });
@@ -562,7 +565,7 @@ pub const App = struct {
             if (!hover_t.isNone()) b.ring(g.w.get(hover_t, .pos).?.p.mul(1.0 / map.unit_per_m), g.w.get(hover_t, .unit).?.radius / map.unit_per_m + 0.35, 0.12, style.ui.bad, 0.9);
             if (!a.hide_ui) {
                 hud.draw(ui, g, cam, alpha, dt);
-                if (plat_mod.is_ios) a.touch.drawOverlay(ui, g, &hud.shop_open, cam);
+                if (plat_mod.is_ios and !hud.shop_open and !hud.scoreboard and g.winner == null and !a.pause.open) a.touch.drawOverlay(ui, g, &hud.shop_open, cam);
                 if (a.training) |*tr| tr.panel(ui, g, &input.keys.pressed);
             }
         } else if (a.lobby_open and a.net == null) {

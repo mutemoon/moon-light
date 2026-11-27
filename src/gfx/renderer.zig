@@ -430,7 +430,11 @@ pub const Renderer = struct {
             const h = r.heads[if (force_lod) i | 1 else i];
             // Indices are already absolute within the shared vertex buffer.
             const shade = !force_lod or i / 2 >= assets.named or !assets.small(@enumFromInt(i / 2));
-            if (n > 0 and shade) c.vkCmdDrawIndexed(f.cmd, h.index_count, n, h.first_index, 0, first);
+            if (n > 0 and shade) {
+                const inst_off: c.VkDeviceSize = @as(c.VkDeviceSize, first) * @sizeOf(Skinned);
+                c.vkCmdBindVertexBuffers(f.cmd, 1, 1, &f.skinned.buf, &inst_off);
+                c.vkCmdDrawIndexed(f.cmd, h.index_count, n, h.first_index, 0, 0);
+            }
             first += n;
         }
     }
@@ -558,7 +562,7 @@ pub const Renderer = struct {
             setViewport(cmd, se.width, se.height);
             r.drawSkinned(f, s, r.p_skin, false);
             c.vkCmdBindPipeline(cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, r.p_ground);
-            for (s.tiles.items) |i| c.vkCmdDraw(cmd, if (i < water_tile) tile_verts else 6, 1, 0, i);
+            for (s.tiles.items) |i| c.vkCmdDraw(cmd, if (i < water_tile) tile_verts else 6, 1, i * tile_verts, 0);
             const zero: c.VkDeviceSize = 0;
             if (nd > 0) {
                 c.vkCmdBindPipeline(cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, r.p_decal);

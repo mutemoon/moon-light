@@ -56,6 +56,13 @@ export fn moon_set_text_callback(h: ?*Handle, ctx: ?*anyopaque, cb: ?plat_mod.Te
     p.on_text_input = cb;
 }
 
+export fn moon_set_clipboard_callbacks(h: ?*Handle, ctx: ?*anyopaque, get_fn: ?plat_mod.ClipboardGetFn, set_fn: ?plat_mod.ClipboardSetFn) void {
+    const p = &(h orelse return).app.plat.*;
+    p.host_ctx = ctx;
+    p.on_clipboard_get = get_fn;
+    p.on_clipboard_set = set_fn;
+}
+
 export fn moon_frame(h: ?*Handle, dt: f32) void {
     const a = (h orelse return).app;
     if (!a.plat.active) return;

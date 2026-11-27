@@ -5,6 +5,7 @@ const ui = @import("ui.zig");
 const style = @import("style.zig");
 const game = @import("sim/game.zig");
 const update_mod = @import("update.zig");
+const is_ios = @import("platform.zig").is_ios;
 const Ui = ui.Ui;
 const Rect = ui.Rect;
 
@@ -25,20 +26,25 @@ const front_w: f32 = 236;
 pub const Front = enum { lobby, train, host, join };
 /// Everything that can be started besides picking a hero. `rooms`: open rooms known, null while signed out.
 pub fn front(u: *Ui, online: bool, rooms: ?usize, notice: []const u8) ?Front {
-    const x = u.w - 28 - front_w;
+    const x = u.w - 28 - u.safe_right - front_w;
+    const top = 24 + u.safe_top;
     var out: ?Front = null;
-    const big: Rect = .{ .x = x, .y = 24, .w = front_w, .h = 92 };
+    const big: Rect = .{ .x = x, .y = top, .w = front_w, .h = 92 };
     u.panel(big);
     if (online and u.hover(big)) u.slab(big, 1);
-    u.label(x + front_w / 2, big.y + 34, 22, .center, if (online) honey else dim, "联机大厅  O");
+    u.label(x + front_w / 2, big.y + 34, 22, .center, if (online) honey else dim, if (is_ios) "联机大厅" else "联机大厅  O");
     var buf: [64]u8 = undefined;
     const line = if (!online) "这个版本没有配置服务器" else if (rooms) |n| (if (n == 0) "房间列表 · 开房 · 好友 · 排位" else std.fmt.bufPrint(&buf, "{d} 个房间在等人", .{n}) catch "") else "登录后看房间、开房、加好友";
     u.label(x + front_w / 2, big.y + 66, 13, .center, dim, line);
     if (online and u.button(big)) out = .lobby;
-    for ([_]struct { Front, []const u8 }{ .{ .join, "粘贴邀请码加入  J" }, .{ .host, "开局域网房间  L" }, .{ .train, "训练场  T" } }, 0..) |e, i| {
-        if (button(u, .{ .x = x, .y = 128 + @as(f32, @floatFromInt(i)) * 46, .w = front_w, .h = 38 }, e[1], true)) out = e[0];
+    const labels = if (is_ios)
+        [_]struct { Front, []const u8 }{ .{ .join, "粘贴邀请码加入" }, .{ .host, "开局域网房间" }, .{ .train, "训练场" } }
+    else
+        [_]struct { Front, []const u8 }{ .{ .join, "粘贴邀请码加入  J" }, .{ .host, "开局域网房间  L" }, .{ .train, "训练场  T" } };
+    for (labels, 0..) |e, i| {
+        if (button(u, .{ .x = x, .y = top + 104 + @as(f32, @floatFromInt(i)) * 46, .w = front_w, .h = 38 }, e[1], true)) out = e[0];
     }
-    if (notice.len > 0) u.label(u.w - 28, 284, 13, .right, bad, notice);
+    if (notice.len > 0) u.label(u.w - 28 - u.safe_right, top + 260, 13, .right, bad, notice);
     return out;
 }
 
@@ -93,7 +99,7 @@ pub fn forgeGate(u: *Ui, done: f32, failed: bool) void {
 
 /// The `i`-th room found on the local network.
 pub fn roomButton(u: *Ui, i: usize, humans: u8, same_version: bool) bool {
-    const r: Rect = .{ .x = u.w - 28 - front_w, .y = 364 + @as(f32, @floatFromInt(i)) * 40, .w = front_w, .h = 34 };
+    const r: Rect = .{ .x = u.w - 28 - u.safe_right - front_w, .y = 364 + u.safe_top + @as(f32, @floatFromInt(i)) * 40, .w = front_w, .h = 34 };
     u.panel(r);
     if (same_version and u.hover(r)) u.slab(r, 1);
     var buf: [48]u8 = undefined;
@@ -104,21 +110,26 @@ pub fn roomButton(u: *Ui, i: usize, humans: u8, same_version: bool) bool {
 
 /// Picks the side to play; the far side's view is turned so it reads the same.
 pub fn sideButton(u: *Ui, side: u8) bool {
-    const r: Rect = .{ .x = 28, .y = 24, .w = 140, .h = 36 };
+    const r: Rect = .{ .x = 28 + u.safe_left, .y = 24 + u.safe_top, .w = 140, .h = 36 };
     u.panel(r);
     if (u.hover(r)) u.slab(r, 1);
-    u.label(r.x + r.w / 2, r.y + 18, 14, .center, leaf_c, if (side == 0) "蓝方出战  Tab" else "红方出战  Tab");
+    const label = if (is_ios) (if (side == 0) "蓝方出战" else "红方出战") else (if (side == 0) "蓝方出战  Tab" else "红方出战  Tab");
+    u.label(r.x + r.w / 2, r.y + 18, 14, .center, leaf_c, label);
     return u.button(r);
 }
 
 /// Line over a match that is waiting for something.
 pub fn status(u: *Ui, s: []const u8) void {
-    const p: Rect = .{ .x = u.w / 2 - 170, .y = 92, .w = 340, .h = 40 };
+    const p: Rect = .{ .x = u.w / 2 - 170, .y = 92 + u.safe_top, .w = 340, .h = 40 };
     u.panel(p);
     u.label(u.w / 2, p.y + 20, 15, .center, leaf_c, s);
 }
 pub fn latency(u: *Ui, rtt: f32) void {
-    u.print(94, 46, 12, .left, dim, "延迟 {d:.0} 毫秒", .{rtt});
+    if (is_ios) {
+        u.print(u.w - 110 - u.safe_right, 28 + u.safe_top, 12, .right, dim, "延迟 {d:.0}ms", .{rtt});
+    } else {
+        u.print(94, 46, 12, .left, dim, "延迟 {d:.0} 毫秒", .{rtt});
+    }
 }
 
 /// Opened with Esc during a match.
@@ -132,7 +143,11 @@ pub const Pause = struct {
 
     /// The button in the corner.
     pub fn corner(p: *Pause, u: *Ui) void {
-        if (button(u, .{ .x = 10, .y = 34, .w = 76, .h = 24 }, "菜单 Esc", true)) p.toggle();
+        const r: Rect = if (is_ios)
+            .{ .x = u.w - 14 - u.safe_right - 84, .y = 12 + u.safe_top, .w = 84, .h = 34 }
+        else
+            .{ .x = 10, .y = 34, .w = 76, .h = 24 };
+        if (button(u, r, if (is_ios) "菜单" else "菜单 Esc", true)) p.toggle();
     }
     pub fn toggle(p: *Pause) void {
         p.* = .{ .open = !p.open };
@@ -181,7 +196,7 @@ pub const Pause = struct {
 pub fn vote(u: *Ui, g: *game.Game, side: u8) ?bool {
     const v = &g.surrender[side];
     if (v.left <= 0 or g.winner != null) return null;
-    const r: Rect = .{ .x = 10, .y = 250, .w = 250, .h = 112 };
+    const r: Rect = .{ .x = 10 + u.safe_left, .y = if (is_ios) 244 + u.safe_top else 250, .w = 250, .h = 112 };
     u.panel(r);
     u.label(r.x + 16, r.y + 24, 15, .left, honey, "投降投票");
     u.print(r.x + r.w - 16, r.y + 24, 13, .right, dim, "{d:.0} 秒", .{@ceil(v.left)});
@@ -198,7 +213,8 @@ pub fn vote(u: *Ui, g: *game.Game, side: u8) ?bool {
 
 /// Under the final scoreboard.
 pub fn endButton(u: *Ui, lobby: bool) bool {
-    return button(u, .{ .x = u.w / 2 - 110, .y = u.h - 60, .w = 220, .h = 44 }, if (lobby) "回到大厅  Enter" else "回到主界面  Enter", true);
+    const label = if (is_ios) (if (lobby) "回到大厅" else "回到主界面") else (if (lobby) "回到大厅  Enter" else "回到主界面  Enter");
+    return button(u, .{ .x = u.w / 2 - 110, .y = u.h - 60 - u.safe_bottom, .w = 220, .h = 44 }, label, true);
 }
 
 pub const LanChoice = union(enum) { none, copy, start, bots: u16 };

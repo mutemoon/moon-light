@@ -32,6 +32,7 @@ pub const Ui = struct {
     k: f32 = 1, // virtual -> framebuffer pixels
     w: f32 = 1280,
     h: f32 = 720,
+    safe_top: f32 = 0,
     safe_left: f32 = 0,
     safe_right: f32 = 0,
     safe_bottom: f32 = 0,

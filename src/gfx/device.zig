@@ -102,9 +102,10 @@ pub fn initDevice(r: *Renderer, validate: bool) !void {
     const qci: c.VkDeviceQueueCreateInfo = .{ .sType = c.VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, .queueFamilyIndex = r.family, .queueCount = 1, .pQueuePriorities = &prio };
     var f13: c.VkPhysicalDeviceVulkan13Features = .{ .sType = c.VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES, .dynamicRendering = 1, .synchronization2 = 1, .shaderDemoteToHelperInvocation = 1 };
     // Portability drivers (MoltenVK) gate comparison samplers behind a feature bit.
+    const is_sim = @import("builtin").target.abi == .simulator;
     const portability = deviceExt(r, "VK_KHR_portability_subset");
     var psub: c.VkPhysicalDevicePortabilitySubsetFeaturesKHR = .{ .sType = c.VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PORTABILITY_SUBSET_FEATURES_KHR, .mutableComparisonSamplers = 1 };
-    if (portability) f13.pNext = &psub;
+    if (portability and !is_sim) f13.pNext = &psub;
     var dext: [2][*c]const u8 = .{ "VK_KHR_swapchain", "VK_KHR_portability_subset" };
     const dci: c.VkDeviceCreateInfo = .{
         .sType = c.VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,

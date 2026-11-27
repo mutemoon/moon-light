@@ -53,11 +53,17 @@ pub const Forge = struct {
     thread: ?std.Thread = null,
     pub const State = enum(u8) { working, done, failed };
 
-    /// Only for packages (`config.forge`). `env` finds the user's cache folder.
-    pub fn start(gpa: std.mem.Allocator, io: std.Io, env: *const std.process.Environ.Map) !*Forge {
+    /// Only for packages (`config.forge`). `cache_path` (if non-empty, e.g. iOS) or `env` finds the user's cache folder.
+    pub fn start(gpa: std.mem.Allocator, io: std.Io, env: ?*const std.process.Environ.Map, cache_path: []const u8) !*Forge {
         const f = try gpa.create(Forge);
         errdefer gpa.destroy(f);
-        f.* = .{ .gpa = gpa, .io = io, .folder = cacheFolder(gpa, env) };
+        const folder = if (cache_path.len > 0)
+            (std.fs.path.join(gpa, &.{ cache_path, "forge" }) catch null)
+        else if (env) |e|
+            cacheFolder(gpa, e)
+        else
+            null;
+        f.* = .{ .gpa = gpa, .io = io, .folder = folder };
         f.thread = try std.Thread.spawn(.{}, work, .{f});
         return f;
     }
@@ -164,7 +170,7 @@ pub fn dropShipped(io: std.Io, root: []const u8) void {
 
 /// Package scripts and CI: build, keep, and read back the meshes without a window.
 pub fn selfTest(gpa: std.mem.Allocator, io: std.Io, env: *const std.process.Environ.Map) !void {
-    const f = try Forge.start(gpa, io, env);
+    const f = try Forge.start(gpa, io, env, "");
     defer f.finish();
     f.thread.?.join();
     f.thread = null;

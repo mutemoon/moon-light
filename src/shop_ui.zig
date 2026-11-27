@@ -4,6 +4,7 @@ const game = @import("sim/game.zig");
 const ui = @import("ui.zig");
 const style = @import("style.zig");
 const icons = @import("icons.zig");
+const is_ios = @import("platform.zig").is_ios;
 const data = game.data;
 const Ui = ui.Ui;
 const Rect = ui.Rect;
@@ -236,19 +237,27 @@ pub fn draw(s: *State, open_flag: *bool, u: *Ui, g: *Game) void {
     const e = g.player;
     const hero = g.w.get(e, .hero).?;
     const build = data.hero(hero.kind).build;
-    const r: Rect = .{ .x = 16, .y = 66, .w = 476, .h = 468 };
+    const r: Rect = if (is_ios) blk: {
+        u.captured = true;
+        u.rect(.{ .x = 0, .y = 0, .w = u.w, .h = u.h }, ui.rgba(style.ink, 0.58));
+        const total_w: f32 = 476 + 12 + 280;
+        const sx = u.safe_left + (u.w - u.safe_left - u.safe_right - total_w) * 0.5;
+        const sy = 56 + u.safe_top + @max(0, (u.h - 56 - u.safe_top - u.safe_bottom - 524) * 0.5);
+        break :blk .{ .x = sx, .y = sy, .w = 476, .h = 524 };
+    } else .{ .x = 16, .y = 66, .w = 476, .h = 468 };
     u.panel(r);
     u.label(r.x + 18, r.y + 24, 20, .left, leaf_c, "装备商店");
     const open = game.shop.canShop(g, e);
     const can_undo = open and hero.undo_n > 0;
-    const undo_r: Rect = .{ .x = r.x + r.w - 86, .y = r.y + 12, .w = 44, .h = 24 };
+    const btn_h: f32 = if (is_ios) 34 else 24;
+    const undo_r: Rect = .{ .x = r.x + r.w - (if (is_ios) @as(f32, 118) else 86), .y = r.y + 10, .w = if (is_ios) 64 else 44, .h = btn_h };
     u.round(undo_r, 3, if (can_undo) ui.rgba(style.ui.moss, 0.7) else ui.rgba(style.ui.slot, 0.8), if (can_undo) leaf_c else rim_lo, 1);
-    u.label(undo_r.x + 22, undo_r.y + 12, 12, .center, if (can_undo) leaf_c else dim, "撤销");
+    u.label(undo_r.x + undo_r.w / 2, undo_r.y + btn_h / 2, 12, .center, if (can_undo) leaf_c else dim, "撤销");
     if (u.button(undo_r) and can_undo) g.command(e, .undo);
-    u.print(r.x + r.w - 96, r.y + 24, 15, .right, gold_c, "● {d:.0}", .{@floor(hero.gold)});
-    const close: Rect = .{ .x = r.x + r.w - 34, .y = r.y + 12, .w = 24, .h = 24 };
+    u.print(r.x + r.w - (if (is_ios) @as(f32, 128) else 96), r.y + 24, 15, .right, gold_c, "● {d:.0}", .{@floor(hero.gold)});
+    const close: Rect = .{ .x = r.x + r.w - (if (is_ios) @as(f32, 46) else 34), .y = r.y + 10, .w = if (is_ios) 36 else btn_h, .h = btn_h };
     u.slot(close);
-    u.label(close.x + 12, close.y + 12, 14, .center, white, "×");
+    u.label(close.x + close.w / 2, close.y + btn_h / 2, 16, .center, white, "×");
     if (u.button(close)) open_flag.* = false;
 
     if (s.msg_t > 0) {
@@ -266,7 +275,7 @@ pub fn draw(s: *State, open_flag: *bool, u: *Ui, g: *Game) void {
         .{ .t = .misc, .name = "移动/药" },
     };
     for (tabs, 0..) |tb, i| {
-        const tr: Rect = .{ .x = r.x + 18 + @as(f32, @floatFromInt(i)) * 74, .y = r.y + 62, .w = 68, .h = 22 };
+        const tr: Rect = .{ .x = r.x + 18 + @as(f32, @floatFromInt(i)) * 74, .y = r.y + 60, .w = 68, .h = if (is_ios) 28 else 22 };
         const sel = s.tab == tb.t;
         u.round(tr, 3, if (sel) ui.rgba(style.ui.moss, 0.75) else ui.rgba(style.ui.slot, 0.8), if (sel) leaf_c else rim_lo, if (sel) 1.2 else 1);
         u.label(tr.x + tr.w / 2, tr.y + tr.h / 2, 12, .center, if (sel) leaf_c else dim, tb.name);
@@ -337,7 +346,58 @@ pub fn draw(s: *State, open_flag: *bool, u: *Ui, g: *Game) void {
         }
     }
     s.hovered = tip orelse .none;
-    if (tip) |id| {
+    if (is_ios) {
+        // Owned inventory strip at the bottom of the shop panel so players can inspect or sell items.
+        const inv_y = r.y + r.h - 54;
+        u.label(r.x + 18, inv_y + 20, 12, .left, dim, "已装备");
+        for (hero.items, 0..) |id, i| {
+            const ir: Rect = .{ .x = r.x + 70 + @as(f32, @floatFromInt(i)) * 46, .y = inv_y + 2, .w = 40, .h = 38 };
+            icon(u, ir, id);
+            if (id != .none and s.selected == id) u.round(ir, 3, @splat(0), leaf_c, 2);
+            if (id != .none and u.button(ir)) s.selected = id;
+        }
+        const tip_r: Rect = .{ .x = r.x + r.w + 12, .y = r.y, .w = 280, .h = r.h };
+        if (s.selected != .none) {
+            itemTip(u, s.selected, hero.items, tip_r.x, tip_r.y, .shop, open, hero.gold, false);
+            var used: [6]bool = undefined;
+            const cost = game.shop.price(hero.items, s.selected, &used);
+            const can_buy = game.shop.canBuy(g, e, s.selected);
+            const has_owned = countInv(hero.items, s.selected) > 0;
+            const bw: f32 = if (has_owned) 134 else 280;
+            const buy_r: Rect = .{ .x = tip_r.x, .y = r.y + r.h - 46, .w = bw, .h = 42 };
+            u.panel(buy_r);
+            u.round(buy_r, 4, if (can_buy) ui.rgba(style.ui.moss, 0.85) else ui.rgba(style.ui.slot, 0.8), if (can_buy) leaf_c else rim_lo, 1.5);
+            u.print(buy_r.x + buy_r.w / 2, buy_r.y + 21, 14, .center, if (can_buy) leaf_c else dim, "购买 ● {d:.0}", .{cost});
+            if (u.button(buy_r)) {
+                if (can_buy) {
+                    g.command(e, .{ .buy = s.selected });
+                } else if (!open) {
+                    s.setMsg("不在泉水");
+                } else if (cost > hero.gold) {
+                    s.setMsg("金币不足");
+                } else {
+                    s.setMsg("物品栏已满");
+                }
+            }
+            if (has_owned) {
+                const sell_r: Rect = .{ .x = buy_r.x + bw + 12, .y = buy_r.y, .w = 134, .h = 42 };
+                u.panel(sell_r);
+                u.round(sell_r, 4, if (open) ui.rgba(style.ui.slot, 0.9) else ui.rgba(style.ui.slot, 0.5), if (open) gold_c else rim_lo, 1.2);
+                u.label(sell_r.x + sell_r.w / 2, sell_r.y + 21, 14, .center, if (open) gold_c else dim, "出售");
+                if (u.button(sell_r) and open) {
+                    for (hero.items, 0..) |it, idx| if (it == s.selected) {
+                        g.command(e, .{ .sell = @intCast(idx) });
+                        break;
+                    };
+                }
+            }
+        } else {
+            u.panel(tip_r);
+            u.label(tip_r.x + tip_r.w / 2, tip_r.y + tip_r.h / 2, 13, .center, dim, "点选左侧装备查看详情与购买");
+        }
+        // Tapping outside both the shop panel and detail panel closes the shop.
+        if (u.clicked and !r.has(u.mx, u.my) and !tip_r.has(u.mx, u.my)) open_flag.* = false;
+    } else if (tip) |id| {
         itemTip(u, id, hero.items, r.x + r.w + 10, tip_y, .shop, open, hero.gold, false);
     } else if (s.selected != .none) {
         itemTip(u, s.selected, hero.items, r.x + r.w + 10, r.y, .shop, open, hero.gold, false);

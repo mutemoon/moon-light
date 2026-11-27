@@ -41,6 +41,24 @@ final class GameViewController: UIViewController, UITextFieldDelegate {
                 if active { vc.hiddenField.becomeFirstResponder() } else { vc.hiddenField.resignFirstResponder() }
             }
         }
+        moon_set_clipboard_callbacks(
+            handle,
+            selfPtr,
+            { _, buf, cap in
+                guard let buf, cap > 0, let str = UIPasteboard.general.string else { return 0 }
+                let bytes = Array(str.utf8.prefix(cap))
+                bytes.withUnsafeBytes { raw in
+                    if let base = raw.baseAddress {
+                        memcpy(buf, base, bytes.count)
+                    }
+                }
+                return bytes.count
+            },
+            { _, cstr in
+                guard let cstr else { return }
+                UIPasteboard.general.string = String(cString: cstr)
+            }
+        )
         registerLifecycleObservers()
         applyThermalState()
         startDisplayLink()

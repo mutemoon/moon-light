@@ -16,7 +16,7 @@ const data = game.data;
 
 pub const Phase = enum(u8) { began = 0, moved = 1, ended = 2, cancelled = 3 };
 
-const Role = enum { ui, stick, skill, blink, minimap };
+const Role = enum { ui, stick, skill, blink, minimap, cam_pan };
 
 const Finger = struct {
     active: bool = false,
@@ -34,32 +34,34 @@ pub const Layout = struct {
     recall: Rect,
     shop_btn: Rect,
     lock_btn: Rect,
+    cancel_btn: Rect,
 
     pub fn compute(u: *const Ui) Layout {
         const sr = u.safe_right;
         const sb = u.safe_bottom;
         const rx = u.w - 30 - sr;
-        const by = u.h - 28 - sb;
-        const atk_r: Rect = .{ .x = rx - 94, .y = by - 94, .w = 94, .h = 94 };
-        // Arc around the attack button: Q, W, E, R.
+        const by = u.h - 26 - sb;
+        const atk_r: Rect = .{ .x = rx - 110, .y = by - 110, .w = 110, .h = 110 };
+        // Arc around the attack button: Q, W, E, R (generous spacing and hit targets).
         const offsets = [4][2]f32{
-            .{ -175, -64 },
-            .{ -152, -138 },
-            .{ -92, -186 },
-            .{ -18, -196 },
+            .{ -206, -74 },
+            .{ -178, -162 },
+            .{ -106, -220 },
+            .{ -20, -234 },
         };
         var sk: [4]Rect = undefined;
         for (0..4) |i| {
-            const s: f32 = if (i == 3) 68 else 60;
+            const s: f32 = if (i == 3) 82 else 72;
             sk[i] = .{ .x = rx + offsets[i][0] - s * 0.5, .y = by + offsets[i][1] - s * 0.5, .w = s, .h = s };
         }
         return .{
             .atk = atk_r,
             .skills = sk,
-            .blink = .{ .x = rx - 235, .y = by - 58, .w = 50, .h = 50 },
-            .recall = .{ .x = rx - 295, .y = by - 58, .w = 50, .h = 50 },
-            .shop_btn = .{ .x = 16 + u.safe_left, .y = 66, .w = 72, .h = 34 },
-            .lock_btn = .{ .x = rx - 72, .y = 66, .w = 72, .h = 34 },
+            .blink = .{ .x = rx - 294, .y = by - 60, .w = 56, .h = 56 },
+            .recall = .{ .x = rx - 364, .y = by - 60, .w = 56, .h = 56 },
+            .shop_btn = .{ .x = 12 + u.safe_left, .y = 12 + u.safe_top + 184, .w = 96, .h = 36 },
+            .lock_btn = .{ .x = 12 + u.safe_left + 104, .y = 12 + u.safe_top + 184, .w = 72, .h = 36 },
+            .cancel_btn = .{ .x = rx - 62, .y = by - 320, .w = 58, .h = 58 },
         };
     }
 };
@@ -75,7 +77,11 @@ pub const Touch = struct {
     was_moving: bool = false,
     aim_slot: ?u8 = null, // 0..3 for QWER, 4 for blink
     aim_dir: Vec2 = .{ .x = 1, .y = 0 },
+    aim_screen: Vec2 = .{},
     aim_dragging: bool = false,
+    aim_cancel: bool = false,
+    atk_down: bool = false,
+    pan_delta: Vec2 = .{},
     release_aim: ?struct { slot: u8, dir: Vec2, dragged: bool } = null,
 
     pub fn event(t: *Touch, id: u64, phase: Phase, vx: f32, vy: f32, u: *const Ui, in_match: bool) void {
@@ -95,25 +101,35 @@ pub const Touch = struct {
                     slot.role = .blink;
                     t.aim_slot = 4;
                     t.aim_dragging = false;
+                    t.aim_cancel = false;
+                    t.aim_screen = .{};
                 } else if (hitSkill(lay, p)) |si| {
                     slot.role = .skill;
                     slot.slot = si;
                     t.aim_slot = si;
                     t.aim_dragging = false;
-                } else if (hitCircle(lay.atk, p) or hitCircle(lay.recall, p) or lay.shop_btn.has(p.x, p.y) or lay.lock_btn.has(p.x, p.y)) {
+                    t.aim_cancel = false;
+                    t.aim_screen = .{};
+                } else if (hitCircle(lay.atk, p)) {
+                    t.atk_down = true;
                     t.pending_tap = p;
-                } else if (p.x < u.w * 0.45 and !u.captured) {
+                } else if (hitCircle(lay.recall, p) or lay.shop_btn.has(p.x, p.y) or lay.lock_btn.has(p.x, p.y)) {
+                    t.pending_tap = p;
+                } else if (p.x < u.w * 0.42 and !u.captured) {
                     slot.role = .stick;
                     t.stick_on = true;
                     t.stick_center = p;
                     t.stick_pos = p;
                     t.stick_dir = .{};
+                } else if (!u.captured) {
+                    slot.role = .cam_pan;
                 } else {
                     t.pending_tap = p;
                 }
             },
             .moved => {
                 const f = t.findFinger(id) orelse return;
+                const prev = f.cur;
                 f.cur = p;
                 if (f.role == .stick) {
                     const max_r: f32 = 58;
@@ -124,13 +140,20 @@ pub const Touch = struct {
                     } else t.stick_pos = p;
                     t.stick_dir = if (len > 8) d.mul(1.0 / len) else .{};
                 } else if (f.role == .skill or f.role == .blink) {
+                    const lay = Layout.compute(u);
+                    t.aim_cancel = hitCircle(lay.cancel_btn, p);
                     const d = p.sub(f.start);
-                    if (d.len() > 14) {
+                    const len = d.len();
+                    const clamp_r: f32 = 52;
+                    t.aim_screen = if (len > clamp_r) d.mul(clamp_r / len) else d;
+                    if (len > 14) {
                         t.aim_dragging = true;
                         // Screen +y is down, world +y is up (and flipped for side 1).
                         const world_d: Vec2 = .{ .x = d.x, .y = -d.y };
                         t.aim_dir = world_d.norm().mul(view.turnSign());
                     }
+                } else if (f.role == .cam_pan) {
+                    t.pan_delta = t.pan_delta.add(p.sub(prev));
                 }
             },
             .ended, .cancelled => {
@@ -139,9 +162,17 @@ pub const Touch = struct {
                     t.stick_on = false;
                     t.stick_dir = .{};
                 } else if (f.role == .skill or f.role == .blink) {
-                    if (phase == .ended) t.release_aim = .{ .slot = if (f.role == .blink) 4 else f.slot, .dir = t.aim_dir, .dragged = t.aim_dragging };
+                    if (phase == .ended and !t.aim_cancel) {
+                        t.release_aim = .{ .slot = if (f.role == .blink) 4 else f.slot, .dir = t.aim_dir, .dragged = t.aim_dragging };
+                    }
                     t.aim_slot = null;
                     t.aim_dragging = false;
+                    t.aim_cancel = false;
+                    t.aim_screen = .{};
+                } else if (f.role == .cam_pan) {
+                    if (phase == .ended and p.sub(f.start).len() < 10) t.pending_tap = p;
+                } else if (f.role == .ui) {
+                    t.atk_down = false;
                 }
                 f.active = false;
             },
@@ -160,6 +191,14 @@ pub const Touch = struct {
                 cam.at = mp;
             }
         };
+        // Right-side blank area drag pans camera.
+        if (t.pan_delta.len() > 0.5) {
+            cam.locked = false;
+            const s = view.turnSign() * 30.0;
+            cam.at.x = std.math.clamp(cam.at.x - t.pan_delta.x * s, 0, game.map.wf);
+            cam.at.y = std.math.clamp(cam.at.y + t.pan_delta.y * s, 0, game.map.hf);
+        }
+        t.pan_delta = .{};
 
         // Virtual joystick -> throttled move / stop commands.
         t.move_cd = @max(0, t.move_cd - dt);
@@ -206,14 +245,18 @@ pub const Touch = struct {
         const slot_bg = ui_mod.rgba(style.ui.slot, 0.85);
         const leaf = ui_mod.rgba(style.ui.sprout, 1);
 
-        // Quick top toggles for touch.
+        const hero = g.w.get(g.player, .hero).?;
+        const d = data.hero(hero.kind);
+
+        // Quick toggles under the top-left minimap.
         if (u.button(lay.shop_btn)) shop_open.* = !shop_open.*;
         u.slab(lay.shop_btn, if (shop_open.*) 1 else 0);
-        u.label(lay.shop_btn.x + lay.shop_btn.w / 2, lay.shop_btn.y + 17, 13, .center, ui_mod.rgba(style.ui.text, 1), "商店");
+        if (game.shop.canShop(g, g.player)) u.round(lay.shop_btn, 4, @splat(0), leaf, 1.2);
+        u.print(lay.shop_btn.x + lay.shop_btn.w / 2, lay.shop_btn.y + 18, 13, .center, ui_mod.rgba(style.ui.honey, 1), "商店 ●{d:.0}", .{@floor(hero.gold)});
 
         if (u.button(lay.lock_btn)) cam.locked = !cam.locked;
         u.slab(lay.lock_btn, if (cam.locked) 1 else 0);
-        u.label(lay.lock_btn.x + lay.lock_btn.w / 2, lay.lock_btn.y + 17, 13, .center, ui_mod.rgba(style.ui.text, 1), if (cam.locked) "锁定" else "自由");
+        u.label(lay.lock_btn.x + lay.lock_btn.w / 2, lay.lock_btn.y + 18, 13, .center, ui_mod.rgba(style.ui.text, 1), if (cam.locked) "锁定" else "自由");
 
         // Virtual joystick visual.
         if (t.stick_on) {
@@ -222,34 +265,51 @@ pub const Touch = struct {
         } else {
             const bx = 96 + u.safe_left;
             const by = u.h - 96 - u.safe_bottom;
-            u.round(.{ .x = bx - 48, .y = by - 48, .w = 96, .h = 96 }, 48, ui_mod.rgba(style.ui.slot, 0.35), ui_mod.rgba(style.ui.bark, 0.5), 1.5);
+            u.round(.{ .x = bx - 48, .y = by - 48, .w = 96, .h = 96 }, 48, ui_mod.rgba(style.ui.slot, 0.52), ui_mod.rgba(style.ui.bark_hi, 0.75), 1.8);
         }
 
         // Right-hand combat wheel.
-        const hero = g.w.get(g.player, .hero).?;
-        const d = data.hero(hero.kind);
-        u.round(lay.atk, lay.atk.w / 2, slot_bg, rim, 2);
+        u.round(lay.atk, lay.atk.w / 2, slot_bg, if (t.atk_down) leaf else rim, if (t.atk_down) 2.8 else 2);
         u.label(lay.atk.x + lay.atk.w / 2, lay.atk.y + lay.atk.h / 2, 20, .center, ui_mod.rgba(style.ui.text, 1), "攻");
         for (0..4) |i| {
             const r = lay.skills[i];
             const a = &d.abilities[i];
             const can = game.abilities.ready(hero, @intCast(i));
             const lit: f32 = if (hero.rank[i] == 0) 0.15 else if (can) 1 else 0.45;
-            u.icon(r, r.w / 2, icons.ability(a.style), a.color, lit, if (t.aim_slot == @as(u8, @intCast(i))) leaf else rim);
+            const active_aim = t.aim_slot == @as(u8, @intCast(i));
+            u.icon(r, r.w / 2, icons.ability(a.style), a.color, lit, if (active_aim) leaf else rim);
             if (hero.cd[i] > 0) {
                 u.sweep(r, r.w / 2, hero.cd[i] / hero.cd_max[i]);
                 u.shadowed(r.x + r.w / 2, r.y + r.h / 2, 16, .center, ui_mod.rgba(style.ui.text, 1), "{d:.0}", .{hero.cd[i]});
             }
+            if (active_aim and t.aim_dragging) {
+                const cx = r.x + r.w * 0.5;
+                const cy = r.y + r.h * 0.5;
+                const knob = Vec2{ .x = cx + t.aim_screen.x, .y = cy + t.aim_screen.y };
+                u.round(.{ .x = knob.x - 10, .y = knob.y - 10, .w = 20, .h = 20 }, 10, if (t.aim_cancel) ui_mod.rgba(style.ui.bad, 0.9) else leaf, rim, 1.5);
+            }
             if (game.abilities.canLevel(hero, @intCast(i))) {
-                const lb: Rect = .{ .x = r.x + r.w / 2 - 14, .y = r.y - 24, .w = 28, .h = 20 };
+                const lb: Rect = .{ .x = r.x - 12, .y = r.y - 12, .w = 30, .h = 26 };
                 u.round(lb, 4, leaf, ui_mod.rgba(style.ui.text, 1), 1);
-                u.label(lb.x + 14, lb.y + 10, 15, .center, ui_mod.rgba(style.ink, 1), "+");
+                u.label(lb.x + 15, lb.y + 13, 16, .center, ui_mod.rgba(style.ink, 1), "+");
                 if (u.button(lb)) g.command(g.player, .{ .level = @intCast(i) });
             }
         }
-        u.icon(lay.blink, lay.blink.w / 2, icons.blink, style.ui.sprout, if (hero.blink_cd > 0) 0.3 else 1, rim);
+        u.icon(lay.blink, lay.blink.w / 2, icons.blink, style.ui.sprout, if (hero.blink_cd > 0) 0.3 else 1, if (t.aim_slot == 4) leaf else rim);
+        if (hero.blink_cd > 0) {
+            u.sweep(lay.blink, lay.blink.w / 2, hero.blink_cd / 180);
+            u.shadowed(lay.blink.x + lay.blink.w / 2, lay.blink.y + lay.blink.h / 2, 14, .center, ui_mod.rgba(style.ui.text, 1), "{d:.0}", .{hero.blink_cd});
+        }
         u.round(lay.recall, lay.recall.w / 2, slot_bg, rim, 1.5);
         u.label(lay.recall.x + lay.recall.w / 2, lay.recall.y + lay.recall.h / 2, 14, .center, ui_mod.rgba(style.ui.text, 1), "回");
+
+        // Skill cancel zone when dragging any skill or blink.
+        if (t.aim_slot != null) {
+            const bad = ui_mod.rgba(style.ui.bad, 1);
+            const bg = ui_mod.rgba(style.ui.bad, if (t.aim_cancel) 0.65 else 0.25);
+            u.round(lay.cancel_btn, lay.cancel_btn.w / 2, bg, bad, if (t.aim_cancel) 2.5 else 1.5);
+            u.label(lay.cancel_btn.x + lay.cancel_btn.w / 2, lay.cancel_btn.y + lay.cancel_btn.h / 2, 13, .center, ui_mod.rgba(style.ui.text, 1), "取消");
+        }
     }
 
     fn allocFinger(t: *Touch) ?*Finger {

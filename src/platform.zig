@@ -34,6 +34,8 @@ pub const Key = struct {
 };
 
 pub const TextInputFn = *const fn (?*anyopaque, bool) callconv(.c) void;
+pub const ClipboardGetFn = *const fn (?*anyopaque, [*]u8, usize) callconv(.c) usize;
+pub const ClipboardSetFn = *const fn (?*anyopaque, [*:0]const u8) callconv(.c) void;
 
 pub const Platform = struct {
     handle: ?*anyopaque = null, // *c.GLFWwindow on desktop, *CAMetalLayer on iOS
@@ -48,6 +50,9 @@ pub const Platform = struct {
     cache_path: []const u8 = "",
     host_ctx: ?*anyopaque = null,
     on_text_input: ?TextInputFn = null,
+    on_clipboard_get: ?ClipboardGetFn = null,
+    on_clipboard_set: ?ClipboardSetFn = null,
+    clip_buf: [256]u8 = undefined,
 
     pub fn glfwWindow(p: *const Platform) *c.GLFWwindow {
         return @ptrCast(@alignCast(p.handle.?));
@@ -91,16 +96,24 @@ pub const Platform = struct {
         if (!is_ios) c.glfwWaitEvents();
     }
 
-    pub fn clipboardGet(p: *const Platform) ?[]const u8 {
-        if (is_ios) return null;
+    pub fn clipboardGet(p: *Platform) ?[]const u8 {
+        if (is_ios) {
+            const cb = p.on_clipboard_get orelse return null;
+            const n = cb(p.host_ctx, &p.clip_buf, p.clip_buf.len);
+            return if (n > 0) p.clip_buf[0..@min(n, p.clip_buf.len)] else null;
+        }
         if (c.glfwGetClipboardString(p.glfwWindow())) |s| return std.mem.span(s);
         return null;
     }
 
     pub fn clipboardSet(p: *const Platform, words: []const u8) void {
-        if (is_ios) return;
-        var buf: [64]u8 = undefined;
-        c.glfwSetClipboardString(p.glfwWindow(), std.fmt.bufPrintSentinel(&buf, "{s}", .{words}, 0) catch return);
+        var buf: [256]u8 = undefined;
+        const z = std.fmt.bufPrintSentinel(&buf, "{s}", .{words}, 0) catch return;
+        if (is_ios) {
+            if (p.on_clipboard_set) |cb| cb(p.host_ctx, z);
+            return;
+        }
+        c.glfwSetClipboardString(p.glfwWindow(), z);
     }
 
     pub fn setTextInput(p: *const Platform, on: bool) void {

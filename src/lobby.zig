@@ -132,8 +132,8 @@ pub const Screen = struct {
         s.typed(t);
         o.view(&s.v);
         u.rect(.{ .x = 0, .y = 0, .w = u.w, .h = u.h }, rgba(style.ink, 0.55));
-        u.shadowed(u.w / 2, 46, 34, .center, white, "大厅", .{});
-        if (button(u, .{ .x = 28, .y = 24, .w = 96, .h = 36 }, "返回", true)) return .close;
+        u.shadowed(u.w / 2, 46 + u.safe_top, 34, .center, white, "大厅", .{});
+        if (button(u, .{ .x = 28 + u.safe_left, .y = 24 + u.safe_top, .w = 96, .h = 36 }, "返回", true)) return .close;
         if (s.v.state == .signed_out) {
             s.signIn(u, o, t);
             return s.todo;
@@ -143,8 +143,15 @@ pub const Screen = struct {
             if (button(u, .{ .x = u.w / 2 - 60, .y = u.h / 2 + 30, .w = 120, .h = 34 }, "退出登录", true)) o.send("logout", .{});
             return .none;
         }
-        const left: Rect = .{ .x = u.w / 2 - 480, .y = 90, .w = 640, .h = 560 };
-        const right: Rect = .{ .x = left.x + left.w + 20, .y = 90, .w = 300, .h = 560 };
+        const pad = 20;
+        const avail = @max(620, u.w - u.safe_left - u.safe_right - 40);
+        const lw = @min(640, (avail - pad) * 640 / 940);
+        const rw = @min(300, avail - pad - lw);
+        const x0 = u.safe_left + (u.w - u.safe_left - u.safe_right - (lw + pad + rw)) * 0.5;
+        const top_y = 90 + u.safe_top;
+        const pan_h = @min(560, u.h - top_y - 30 - u.safe_bottom);
+        const left: Rect = .{ .x = x0, .y = top_y, .w = lw, .h = pan_h };
+        const right: Rect = .{ .x = left.x + left.w + pad, .y = top_y, .w = rw, .h = pan_h };
         u.panel(left);
         u.panel(right);
         s.friends(u, o, right, t);

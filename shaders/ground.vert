@@ -8,11 +8,12 @@ layout(location = 2) flat out uint v_water;
 const uint ROW = 14u, CELLS = 28u;
 
 void main() {
-    uint tile = gl_InstanceIndex;
+    uint tile = gl_VertexIndex / 4704u;
+    uint vid = gl_VertexIndex % 4704u;
     v_water = tile >= ROW * ROW ? 1u : 0u;
     tile -= v_water * ROW * ROW;
     uint n = v_water == 1u ? 1u : CELLS;
-    uint quad = gl_VertexIndex / 6u, k = gl_VertexIndex % 6u;
+    uint quad = vid / 6u, k = vid % 6u;
     vec2 c = vec2(quad % n, quad / n) + vec2[6](vec2(0, 0), vec2(1, 0), vec2(1, 1), vec2(0, 0), vec2(1, 1), vec2(0, 1))[k];
     vec2 p = (vec2(tile % ROW, tile / ROW) + c / float(n)) * 14.0 - 28.0;
     float h = v_water == 1u ? WATER_Y : floor_h(p);

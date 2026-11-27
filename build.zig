@@ -103,6 +103,7 @@ pub fn build(b: *std.Build) void {
 
     if (ios) {
         const ios_lib = b.addLibrary(.{ .linkage = .static, .name = "moba", .root_module = mod });
+        ios_lib.bundle_compiler_rt = true;
         b.installArtifact(ios_lib);
         b.step("client", "Only compile the iOS static library, without sculpting assets").dependOn(&ios_lib.step);
     } else {
