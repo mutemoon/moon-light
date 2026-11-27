@@ -31,6 +31,7 @@ jobs:
         with:
           node-version: 26
       - run: zig build check-core
+      - run: zig build test-slow
       - name: Record and replay two matches
         run: |
           for seed in 1 2; do

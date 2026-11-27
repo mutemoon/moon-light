@@ -10,7 +10,7 @@
 ## 命令
 ```
 zig build run -Doptimize=fast        # 玩；加 -- --train 直接进训练场
-zig build check                      # 编译+测试+lint，收工必过
+zig build check-ui / check -Doptimize=fast / test-slow   # 表现层 / sim+net / 全量重放模糊压测
 zig build look -- <主题>             # 出图 zig-out/look/<主题>.png 并打印指标
    主题: road lan net:IP:端口/房间码 lobby:网址|邮箱|密码（都需开着服务器） smoke map tower props glow ui train bench hero:K anim:K walk:K fx:K cast:K:A|Q|W|E|R hit:K metrics:K camps   K=warden
 zig build plan                       # 地图平面 → zig-out/look/plan.png（地图只改 src/sim/moon.map）
@@ -34,7 +34,7 @@ zig build proto                      # src/net/api.zig → web/proto/gen.ts
 9. 没看过图不算完成；指标超出 art.md 区间要修或说明。
 
 ## 收工
-`zig build check` 过 → 看 `smoke` + 受影响主题 → 更新 `docs/backlog.md`（划掉、补新发现）→ 有证据才改评分表 → 一句话结论。
+表现层过 `check-ui`；`sim`/`net` 过 `check -Doptimize=fast`（大改补 `test-slow`）→ 看 `smoke` + 受影响主题 → 更新 `docs/backlog.md` → 结论。
 
 ## 评分（2026-11-24）
 目标：**均衡**，任何时刻都像成熟产品。0 没有 · 2 原型 · 4 能玩 · 6 可上架 · 8 商业水准 · 10 标杆。

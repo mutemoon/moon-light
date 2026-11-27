@@ -1,4 +1,5 @@
 const std = @import("std");
+const test_cfg = @import("test_config");
 const rep = @import("rep.zig");
 const wire = @import("wire.zig");
 const soak = @import("soak.zig");
@@ -10,6 +11,7 @@ const expect = std.testing.expect;
 const here: std.Io.net.IpAddress = .{ .ip4 = .{ .bytes = .{ 127, 0, 0, 1 }, .port = 1 } };
 
 test "soak: frames match under loss, reordering, duplicates and an outage; same seed, same run" {
+    if (!test_cfg.slow) return;
     const p: soak.Profile = .{ .clients = 3, .seconds = 48, .loss = 0.08, .delay = 0.04, .jitter = 0.08, .dup = 0.05, .outage = true };
     const a = try soak.run(gpa, p);
     if (!a.ok) std.debug.print("soak: {s}\n", .{a.reason});
@@ -71,6 +73,7 @@ const Null = struct {
 };
 
 test "fuzz: a host shrugs off garbage and replies to none of it" {
+    if (!test_cfg.slow) return;
     var prng: std.Random.DefaultPrng = .init(3);
     const rng = prng.random();
     const h = try host_mod.Host.init(gpa, .{ .key = wire.roomKey("x") }, 1, rng);
@@ -88,6 +91,7 @@ test "fuzz: a host shrugs off garbage and replies to none of it" {
 }
 
 test "fuzz: decoding a damaged snapshot errors, never crashes" {
+    if (!test_cfg.slow) return;
     var prng: std.Random.DefaultPrng = .init(8);
     const rng = prng.random();
     const h = try host_mod.Host.init(gpa, .{ .key = wire.roomKey("x") }, 1, rng);
@@ -188,6 +192,7 @@ test "fog: a hero in brush is absent from the enemy's bytes and back when it act
 }
 
 test "mirror: what a client draws equals what the server has" {
+    if (!test_cfg.slow) return;
     var prng: std.Random.DefaultPrng = .init(8);
     const h = try host_mod.Host.init(gpa, .{ .key = wire.roomKey("x") }, 4, prng.random());
     defer h.deinit();

@@ -131,13 +131,29 @@ pub fn build(b: *std.Build) void {
     run_sim.addPassthruArgs();
     b.step("sim", "Run headless bot matches: -- [seeds] [max_minutes]").dependOn(&run_sim.step);
 
-    const tests = b.addTest(.{ .root_module = b.createModule(.{
+    const test_fast_cfg = b.addOptions();
+    test_fast_cfg.addOption(bool, "slow", false);
+    const test_mod = b.createModule(.{
         .root_source_file = b.path("src/tests.zig"),
         .target = target,
         .optimize = optimize,
-    }) });
+    });
+    test_mod.addOptions("test_config", test_fast_cfg);
+    const tests = b.addTest(.{ .root_module = test_mod });
     const run_tests = b.addRunArtifact(tests);
-    b.step("test", "Run unit tests").dependOn(&run_tests.step);
+    b.step("test", "Run fast unit tests").dependOn(&run_tests.step);
+
+    const test_slow_cfg = b.addOptions();
+    test_slow_cfg.addOption(bool, "slow", true);
+    const test_slow_mod = b.createModule(.{
+        .root_source_file = b.path("src/tests.zig"),
+        .target = target,
+        .optimize = .fast,
+    });
+    test_slow_mod.addOptions("test_config", test_slow_cfg);
+    const tests_slow = b.addTest(.{ .root_module = test_slow_mod });
+    const run_tests_slow = b.addRunArtifact(tests_slow);
+    b.step("test-slow", "Run heavy simulation, replay and fuzz tests (fast build)").dependOn(&run_tests_slow.step);
 
     const lint = b.addExecutable(.{ .name = "lint", .root_module = b.createModule(.{ .root_source_file = b.path("src/lint.zig"), .target = host }) });
     const run_lint = b.addRunArtifact(lint);
@@ -193,7 +209,12 @@ pub fn build(b: *std.Build) void {
     core.dependOn(&net.step);
     core.dependOn(&gamed.step);
 
-    const check = b.step("check", "Everything cheap: build + test + lint");
+    const check = b.step("check", "Everything cheap: build + fast test + lint");
     check.dependOn(b.getInstallStep());
     check.dependOn(core);
+
+    const check_ui = b.step("check-ui", "Client build + lint + symbols; skip sim/net tests");
+    check_ui.dependOn(b.getInstallStep());
+    check_ui.dependOn(&run_lint.step);
+    check_ui.dependOn(&run_symbols_check.step);
 }

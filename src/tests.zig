@@ -1,5 +1,6 @@
 const std = @import("std");
 const game = @import("sim/game.zig");
+const test_cfg = @import("test_config");
 const combat = @import("sim/combat.zig");
 const map = @import("sim/map.zig");
 const math = @import("math.zig");
@@ -399,6 +400,7 @@ test "player attack order walks into range and last-hits" {
 }
 
 test "simulation is deterministic for a seed and matches finish" {
+    if (!test_cfg.slow) return;
     var res: [2]struct { t: f32, w: ?u8, gold: f32 } = undefined;
     for (&res) |*r| {
         const g = try Game.create(std.testing.allocator, .{ .seed = 3, .autoplay = true });
@@ -526,6 +528,7 @@ test "an empty seat stays empty: no body, no respawn, no target" {
 }
 
 test "ten players clicking across the map every tick cannot stall the simulation, and still arrive" {
+    if (!test_cfg.slow) return;
     const g = try Game.create(std.testing.allocator, .{ .seed = 2, .roster = @splat(@splat(.{ .control = .human, .hero = .warden })) });
     defer g.destroy();
     var worst: i32 = map.tick_budget;

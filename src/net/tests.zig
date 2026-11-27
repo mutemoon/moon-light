@@ -1,4 +1,5 @@
 const std = @import("std");
+const test_cfg = @import("test_config");
 const bits = @import("bits.zig");
 const codec = @import("codec.zig");
 const replay = @import("replay.zig");
@@ -47,6 +48,7 @@ const golden_cast = [_]u8{ 0x24, 0x00, 0x32, 0x00, 0xC8, 0x00 };
 const golden_fingerprint: u64 = 8696621487894693956;
 
 test "fuzz: arbitrary bytes decode to an error or a command the simulation survives" {
+    if (!test_cfg.slow) return;
     const g = try game.Game.create(gpa, .{ .seed = 5, .roster = humans });
     defer g.destroy();
     var prng: std.Random.DefaultPrng = .init(77);
@@ -69,6 +71,7 @@ test "fuzz: arbitrary bytes decode to an error or a command the simulation survi
 }
 
 test "replay: six clumsy humans reproduce bit for bit, and a changed byte is noticed" {
+    if (!test_cfg.slow) return;
     const g = try game.Game.create(gpa, .{ .seed = 11, .roster = humans });
     defer g.destroy();
     var rec = try replay.Recorder.init(gpa, g, 11, humans);
