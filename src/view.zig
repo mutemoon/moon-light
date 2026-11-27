@@ -383,6 +383,10 @@ fn ghosts(g: *Game, b: Builder, cam: *const Camera, fx: *vfx.Vfx, dt: f32) void 
     }
 }
 
+pub fn merchantPos(team: u8) Vec2 {
+    return map.forTeam(map.fountain.add(.{ .x = -380, .y = 320 }), team);
+}
+
 pub fn build(g: *Game, b_in: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f32, time: f32, dt: f32) void {
     var b = b_in;
     if (g.fog) {
@@ -391,7 +395,17 @@ pub fn build(g: *Game, b_in: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f
     }
     var buf: [game.team_size]Ally = undefined;
     scenery(b, cam, time, allies(g, alpha, dt, &buf));
-    for (0..2) |t| b.ring(map.forTeam(map.fountain, @intCast(t)).mul(to_m), map.fountain_radius * to_m, 0.2, teamColor(@intCast(t)), 0.6);
+    for (0..2) |t| {
+        const tm: u8 = @intCast(t);
+        b.ring(map.forTeam(map.fountain, tm).mul(to_m), map.fountain_radius * to_m, 0.2, teamColor(tm), 0.6);
+        const mp = merchantPos(tm).mul(to_m);
+        if (near(cam, mp, 4)) {
+            const y = gy(mp);
+            const face = map.forTeam(map.fountain, tm).mul(to_m).sub(mp).angle();
+            b.prop(.merchant, Mat4.trs(.init(mp.x, y, -mp.y), face, 0, .init(1.15, 1.15, 1.15)), teamColor(tm));
+            b.light(.init(mp.x, y + 1.4, -mp.y), style.k(style.ember, 0.9 + 0.25 * breath(time, mp)), 5.0);
+        }
+    }
     var q = g.w.query(&.{ .unit, .pos });
     while (q.next()) |row| {
         const u = row.get(.unit);

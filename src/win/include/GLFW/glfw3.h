@@ -7,6 +7,8 @@ typedef void (*GLFWmousebuttonfun)(GLFWwindow *, int, int, int);
 typedef void (*GLFWscrollfun)(GLFWwindow *, double, double);
 typedef void (*GLFWcharfun)(GLFWwindow*, unsigned int);
 typedef void (*GLFWframebuffersizefun)(GLFWwindow *, int, int);
+typedef void (*GLFWcursorenterfun)(GLFWwindow *, int);
+typedef void (*GLFWwindowfocusfun)(GLFWwindow *, int);
 int glfwInit(void);
 void glfwTerminate(void);
 GLFWerrorfun glfwSetErrorCallback(GLFWerrorfun f);
@@ -21,6 +23,9 @@ GLFWmousebuttonfun glfwSetMouseButtonCallback(GLFWwindow *w, GLFWmousebuttonfun 
 GLFWscrollfun glfwSetScrollCallback(GLFWwindow *w, GLFWscrollfun f);
 GLFWcharfun glfwSetCharCallback(GLFWwindow*, GLFWcharfun);
 GLFWframebuffersizefun glfwSetFramebufferSizeCallback(GLFWwindow *w, GLFWframebuffersizefun f);
+GLFWcursorenterfun glfwSetCursorEnterCallback(GLFWwindow *w, GLFWcursorenterfun f);
+GLFWwindowfocusfun glfwSetWindowFocusCallback(GLFWwindow *w, GLFWwindowfocusfun f);
+void glfwSetInputMode(GLFWwindow *w, int mode, int value);
 void glfwGetFramebufferSize(GLFWwindow *w, int *x, int *y);
 void glfwGetWindowSize(GLFWwindow *w, int *x, int *y);
 void glfwGetCursorPos(GLFWwindow *w, double *x, double *y);
@@ -38,8 +43,12 @@ VkResult glfwCreateWindowSurface(VkInstance instance, GLFWwindow *w, const VkAll
 #define GLFW_MOUSE_BUTTON_RIGHT 1
 #define GLFW_FOCUSED 0x00020001
 #define GLFW_VISIBLE 0x00020004
+#define GLFW_HOVERED 0x0002000B
 #define GLFW_CLIENT_API 0x00022001
 #define GLFW_NO_API 0
+#define GLFW_CURSOR 0x00033001
+#define GLFW_CURSOR_NORMAL 0x00034001
+#define GLFW_CURSOR_HIDDEN 0x00034002
 #define GLFW_KEY_SPACE 32
 #define GLFW_KEY_1 49
 #define GLFW_KEY_A 65

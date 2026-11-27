@@ -47,7 +47,7 @@ pub const Predictor = struct {
             },
             .stop => p.len = 0,
             // Shopping and skilling do not move anyone.
-            .level, .buy, .sell, .use_item, .surrender => {},
+            .level, .buy, .sell, .undo, .use_item, .surrender => {},
             .attack, .attack_move, .cast, .blink, .recall => p.release(),
         }
     }

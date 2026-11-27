@@ -53,6 +53,7 @@ pub const Command = union(enum) {
     recall,
     buy: data.ItemId,
     sell: u8,
+    undo,
     use_item: u8,
     /// Propose giving up or agree to it, or refuse (surrender.zig).
     surrender: bool,

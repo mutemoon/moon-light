@@ -5,7 +5,7 @@ pub const Asset = enum(u8) {
     tower, core, barracks,
     pine_a, pine_b, rock_a, rock_b, lantern, pedestal,
     shard, rubble, // effects debris
-    bush, reed, saggar, jar, mouth, flue,
+    bush, reed, saggar, jar, mouth, flue, merchant,
     oak, sapling, snag, log, stump, grass, fern, bloom, vine, lily, rush, pebbles, roots, caps, trunk, // sculpt/flora.zig
     crag, boulder, ledge, cleft, // sculpt/stone.zig
     wolf, turtle, hen, chick, beetle, golem, furnace, // sculpt/wild.zig

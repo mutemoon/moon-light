@@ -36,9 +36,19 @@ pub fn canBuy(g: *Game, e: Entity, id: ItemId) bool {
     return false;
 }
 
+fn pushUndo(h: anytype) void {
+    if (h.undo_n == h.undo_buf.len) {
+        std.mem.copyForwards(@TypeOf(h.undo_buf[0]), h.undo_buf[0 .. h.undo_buf.len - 1], h.undo_buf[1..]);
+        h.undo_n -= 1;
+    }
+    h.undo_buf[h.undo_n] = .{ .items = h.items, .gold = h.gold };
+    h.undo_n += 1;
+}
+
 pub fn buy(g: *Game, e: Entity, id: ItemId) void {
     if (!canBuy(g, e, id)) return;
     const h = g.w.get(e, .hero).?;
+    pushUndo(h);
     var used: [6]bool = undefined;
     h.gold -= price(h.items, id, &used);
     for (&h.items, used) |*it, c| if (c) {
@@ -53,8 +63,18 @@ pub fn buy(g: *Game, e: Entity, id: ItemId) void {
 pub fn sell(g: *Game, e: Entity, i: u8) void {
     const h = g.w.get(e, .hero) orelse return;
     if (i >= 6 or h.items[i] == .none or !canShop(g, e)) return;
+    pushUndo(h);
     h.gold += @as(f32, @floatFromInt(data.item(h.items[i]).cost)) * 0.7;
     h.items[i] = .none;
+}
+
+pub fn undo(g: *Game, e: Entity) void {
+    const h = g.w.get(e, .hero) orelse return;
+    if (!canShop(g, e) or h.undo_n == 0) return;
+    h.undo_n -= 1;
+    const snap = h.undo_buf[h.undo_n];
+    h.items = snap.items;
+    h.gold = snap.gold;
 }
 
 pub fn use(g: *Game, e: Entity, i: u8) void {

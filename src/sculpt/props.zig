@@ -442,6 +442,35 @@ fn flue(p: V) S {
     d += 0.014 * s.smooth(0.10, 0.03, @abs(@mod(p.y, 0.26) - 0.13)) + s.noise(p, 5) * 0.03;
     return m(smax(d, -p.y - 0.1, 0.02), if (p.y > 1.5 + 0.3 * s.noise(p, 2)) c(.soot) else c(.grit));
 }
+/// A kiln merchant seated behind a low counter with a glazed jar and a warm lantern.
+fn merchant(p: V) S {
+    // Low wooden counter on two stone feet, shifted forward (+x).
+    var r = m(box(p, v(0.28, 0.44, 0), v(0.26, 0.05, 0.72), 0.025) + s.noise(p, 4) * 0.012, c(.wood));
+    r = u(r, m(box(p, v(0.28, 0.21, -0.52), v(0.18, 0.21, 0.09), 0.02), c(.stone)));
+    r = u(r, m(box(p, v(0.28, 0.21, 0.50), v(0.18, 0.21, 0.10), 0.02), c(.stone)));
+    // Glazed medicine jar and stacked coins on the counter.
+    r = u(r, m(ell(p, v(0.30, 0.66, -0.34), v(0.14, 0.17, 0.14)), c(.glaze)));
+    r = u(r, m(cyl(p, v(0.30, 0.83, -0.34), 0.07, 0.07, 0.04, 0.01), c(.clay)));
+    r = u(r, m(cyl(p, v(0.32, 0.53, 0.22), 0.08, 0.08, 0.04, 0.01), c(.gold)));
+    r = u(r, m(cyl(p, v(0.24, 0.52, 0.36), 0.06, 0.06, 0.03, 0.01), c(.gold)));
+    // Lantern pole and warm amber lamp at one corner.
+    r = u(r, m(cap(p, v(0.22, 0.44, 0.60), v(0.26, 1.52, 0.56), 0.035, 0.030), c(.wood)));
+    r = u(r, m(cap(p, v(0.26, 1.50, 0.56), v(0.48, 1.44, 0.46), 0.025, 0.020), c(.wood)));
+    r = u(r, m(sph(p, v(0.48, 1.32, 0.46), 0.11), c(.ms_amber)));
+    r = u(r, m(cyl(p, v(0.48, 1.44, 0.46), 0.12, 0.12, 0.02, 0.01), c(.soot)));
+
+    // Seated merchant behind the counter (-x).
+    r = u(r, m(ell(p, v(-0.42, 0.14, 0), v(0.34, 0.14, 0.40)), c(.clay)));
+    r = u(r, m(ell(p, v(-0.46, 0.56, 0), v(0.30, 0.36, 0.32)) + s.noise(p, 3.5) * 0.02, c(.hemp)));
+    r = u(r, m(ell(p, v(-0.28, 0.58, -0.24), v(0.18, 0.11, 0.11)), c(.hemp)));
+    r = u(r, m(ell(p, v(-0.28, 0.58, 0.24), v(0.18, 0.11, 0.11)), c(.hemp)));
+    r = u(r, m(sph(p, v(-0.40, 1.02, 0), 0.17), c(.porcelain)));
+    // Slightly tilted woven hat.
+    const hp = s.rz(p, v(-0.42, 1.18, 0), 0.12);
+    r = u(r, m(cyl(hp, v(-0.42, 1.18, 0), 0.48, 0.05, 0.24, 0.02) + 0.008 * @sin(rad(hp.sub(v(-0.42, 0, 0))) * 28), c(.hemp)));
+    return r;
+}
+const merchant_ = [_]Part{.{ .name = "merchant", .f = merchant, .lo = v(-0.95, -0.05, -0.85), .hi = v(0.75, 1.75, 0.85), .cell = 0.042, .chain = bone(0) }};
 const flue_ = [_]Part{.{ .name = "flue", .f = flue, .lo = v(-0.75, -0.15, -0.7), .hi = v(0.75, 2.5, 0.7), .cell = 0.052, .chain = bone(0) }};
 const reed_ = [_]Part{.{ .name = "reed", .f = reed, .lo = v(-0.5, -0.06, -0.5), .hi = v(0.9, 1.3, 0.6), .cell = 0.034, .chain = bone(0) }};
 const saggar_ = [_]Part{.{ .name = "saggar", .f = saggar, .lo = v(-1.2, -0.1, -1.1), .hi = v(1.3, 1.9, 1.0), .cell = 0.055, .chain = bone(0) }};
@@ -455,4 +484,4 @@ const shard_ = [_]Part{.{ .name = "shard", .f = shard, .lo = v(-0.6, -0.4, -0.65
 const rubble_ = [_]Part{.{ .name = "rubble", .f = rubble, .lo = v(-0.7, -0.6, -0.65), .hi = v(0.7, 0.6, 0.65), .cell = 0.09, .chain = bone(0) }};
 
 /// Assets after the heroes, in assets.zig order.
-pub const all = [_][]const Part{ &melee, &ranged, &siege, &tower, &core, &barracks, &flora.pine_a, &flora.pine_b, &rock_a, &rock_b, &lantern_, &pedestal_, &shard_, &rubble_, &flora.bush_, &reed_, &saggar_, &jar_, &mouth_, &flue_ };
+pub const all = [_][]const Part{ &melee, &ranged, &siege, &tower, &core, &barracks, &flora.pine_a, &flora.pine_b, &rock_a, &rock_b, &lantern_, &pedestal_, &shard_, &rubble_, &flora.bush_, &reed_, &saggar_, &jar_, &mouth_, &flue_, &merchant_ };

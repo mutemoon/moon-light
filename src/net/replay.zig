@@ -128,6 +128,7 @@ pub fn monkey(rng: std.Random) game.Command {
         .recall => .recall,
         .buy => .{ .buy = rng.enumValue(game.data.ItemId) },
         .sell => .{ .sell = rng.int(u8) },
+        .undo => .undo,
         .use_item => .{ .use_item = rng.int(u8) },
         .surrender => .{ .surrender = false }, // nobody gives up by accident
     };

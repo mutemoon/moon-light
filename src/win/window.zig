@@ -7,6 +7,7 @@ pub const HWND = *opaque {};
 const W = std.unicode.utf8ToUtf16LeStringLiteral;
 const Point = extern struct { x: i32 = 0, y: i32 = 0 };
 const Rect = extern struct { l: i32 = 0, t: i32 = 0, r: i32 = 0, b: i32 = 0 };
+const TrackMouse = extern struct { size: u32 = @sizeOf(TrackMouse), flags: u32, hwnd: HWND, hover_time: u32 = 0 };
 const Msg = extern struct { hwnd: ?HWND, message: u32, wp: usize, lp: isize, time: u32, pt: Point, private: u32 };
 const WndProc = *const fn (HWND, u32, usize, isize) callconv(.winapi) isize;
 const WndClass = extern struct {
@@ -37,6 +38,8 @@ extern "user32" fn SetProcessDpiAwarenessContext(isize) callconv(.winapi) i32;
 extern "user32" fn GetDpiForSystem() callconv(.winapi) u32;
 extern "user32" fn AdjustWindowRectExForDpi(*Rect, u32, i32, u32, u32) callconv(.winapi) i32;
 extern "user32" fn LoadCursorW(?*anyopaque, usize) callconv(.winapi) ?*anyopaque;
+extern "user32" fn SetCursor(?*anyopaque) callconv(.winapi) ?*anyopaque;
+extern "user32" fn TrackMouseEvent(*TrackMouse) callconv(.winapi) i32;
 extern "user32" fn RegisterClassExW(*const WndClass) callconv(.winapi) u16;
 extern "user32" fn CreateWindowExW(u32, [*:0]const u16, [*:0]const u16, u32, i32, i32, i32, i32, ?HWND, ?*anyopaque, ?*anyopaque, ?*anyopaque) callconv(.winapi) ?HWND;
 extern "user32" fn DestroyWindow(HWND) callconv(.winapi) i32;
@@ -73,6 +76,11 @@ var on_scroll: c.GLFWscrollfun = null;
 var on_char: c.GLFWcharfun = null;
 var high_half: u16 = 0; // first half of a character outside the basic plane
 var on_size: c.GLFWframebuffersizefun = null;
+var on_cursor_enter: c.GLFWcursorenterfun = null;
+var on_focus: c.GLFWwindowfocusfun = null;
+var hovered = false;
+var cursor_hidden = false;
+var default_cursor: ?*anyopaque = null;
 var clip: [1024]u8 = undefined;
 
 fn win() ?*c.GLFWwindow {
@@ -155,12 +163,21 @@ fn proc(h: HWND, msg: u32, wp: usize, lp: isize) callconv(.winapi) isize {
         0x0010 => closing = true, // close
         0x0014 => return 1, // erase background
         0x0005 => if (on_size) |f| f(win(), @intCast(lp & 0xffff), @intCast((lp >> 16) & 0xffff)),
+        0x0007 => if (on_focus) |f| f(win(), 1), // gained focus
         0x0008 => { // lost focus: nothing stays held
             for (&held, 0..) |*d, k| if (d.*) {
                 d.* = false;
                 if (on_key) |f| f(win(), @intCast(k), 0, c.GLFW_RELEASE, 0);
             };
             buttons = @splat(false);
+            if (on_focus) |f| f(win(), 0);
+        },
+        0x0020 => { // WM_SETCURSOR
+            if (cursor_hidden and (@as(u16, @truncate(@as(usize, @bitCast(lp)))) == 1)) {
+                _ = SetCursor(null);
+                return 1;
+            }
+            return DefWindowProcW(h, msg, wp, lp);
         },
         0x0024 => { // size limits: a window for contact sheets may exceed the screen
             if (visible) return DefWindowProcW(h, msg, wp, lp);
@@ -176,6 +193,18 @@ fn proc(h: HWND, msg: u32, wp: usize, lp: isize) callconv(.winapi) isize {
             return DefWindowProcW(h, msg, wp, lp);
         },
         0x0112 => return if (wp & 0xfff0 == 0xf100) 0 else DefWindowProcW(h, msg, wp, lp), // Alt must not open the menu
+        0x0200 => { // WM_MOUSEMOVE
+            if (!hovered) {
+                hovered = true;
+                var tm: TrackMouse = .{ .flags = 0x00000002, .hwnd = h }; // TME_LEAVE
+                _ = TrackMouseEvent(&tm);
+                if (on_cursor_enter) |f| f(win(), 1);
+            }
+        },
+        0x02A3 => { // WM_MOUSELEAVE
+            hovered = false;
+            if (on_cursor_enter) |f| f(win(), 0);
+        },
         0x0201, 0x0203 => mouse(h, 0, c.GLFW_PRESS),
         0x0202 => mouse(h, 0, c.GLFW_RELEASE),
         0x0204, 0x0206 => mouse(h, 1, c.GLFW_PRESS),
@@ -210,7 +239,8 @@ export fn glfwWindowHint(hint: c_int, value: c_int) void {
 }
 export fn glfwCreateWindow(w: c_int, h: c_int, title: [*:0]const u8, _: ?*anyopaque, _: ?*c.GLFWwindow) ?*c.GLFWwindow {
     const instance = GetModuleHandleW(null);
-    const cls: WndClass = .{ .style = 0x3, .proc = proc, .instance = instance, .cursor = LoadCursorW(null, 32512), .name = W("moon-moba") };
+    default_cursor = LoadCursorW(null, 32512);
+    const cls: WndClass = .{ .style = 0x3, .proc = proc, .instance = instance, .cursor = default_cursor, .name = W("moon-moba") };
     if (RegisterClassExW(&cls) == 0) return null;
     var name: [64:0]u16 = undefined;
     const n = std.unicode.utf8ToUtf16Le(&name, std.mem.span(title)) catch 0;
@@ -265,6 +295,19 @@ export fn glfwSetFramebufferSizeCallback(_: ?*c.GLFWwindow, f: c.GLFWframebuffer
     on_size = f;
     return null;
 }
+export fn glfwSetCursorEnterCallback(_: ?*c.GLFWwindow, f: c.GLFWcursorenterfun) c.GLFWcursorenterfun {
+    on_cursor_enter = f;
+    return null;
+}
+export fn glfwSetWindowFocusCallback(_: ?*c.GLFWwindow, f: c.GLFWwindowfocusfun) c.GLFWwindowfocusfun {
+    on_focus = f;
+    return null;
+}
+export fn glfwSetInputMode(_: ?*c.GLFWwindow, mode: c_int, value: c_int) void {
+    if (mode != c.GLFW_CURSOR) return;
+    cursor_hidden = value == c.GLFW_CURSOR_HIDDEN;
+    _ = SetCursor(if (cursor_hidden) null else default_cursor);
+}
 export fn glfwGetFramebufferSize(_: ?*c.GLFWwindow, x: *c_int, y: *c_int) void {
     const s = size();
     x.* = s.x;
@@ -283,8 +326,11 @@ export fn glfwGetCursorPos(_: ?*c.GLFWwindow, x: *f64, y: *f64) void {
 export fn glfwGetMouseButton(_: ?*c.GLFWwindow, b: c_int) c_int {
     return @intFromBool(buttons[@intCast(b)]);
 }
-export fn glfwGetWindowAttrib(_: ?*c.GLFWwindow, _: c_int) c_int {
-    return @intFromBool(GetForegroundWindow() == hwnd); // only GLFW_FOCUSED is ever asked
+export fn glfwGetWindowAttrib(_: ?*c.GLFWwindow, attrib: c_int) c_int {
+    return switch (attrib) {
+        c.GLFW_HOVERED => @intFromBool(hovered),
+        else => @intFromBool(GetForegroundWindow() == hwnd),
+    };
 }
 export fn glfwGetClipboardString(_: ?*c.GLFWwindow) ?[*:0]const u8 {
     if (OpenClipboard(hwnd) == 0) return null;

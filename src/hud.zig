@@ -15,6 +15,7 @@ const Entity = game.Entity;
 const style = @import("style.zig");
 const icons = @import("icons.zig");
 const bar = @import("bar.zig");
+const shop_ui = @import("shop_ui.zig");
 const white = ui.rgba(style.ui.text, 1);
 const dim = ui.rgba(style.ui.dim, 1);
 const gold_c = ui.rgba(style.ui.honey, 1); // money only
@@ -44,6 +45,7 @@ const Feed = struct { t: f32, killer: [32]u8, kl: u8, victim: [32]u8, vl: u8, te
 
 pub const Hud = struct {
     shop_open: bool = false,
+    shop_state: shop_ui.State = .{},
     scoreboard: bool = false,
     floats: [96]Float = undefined,
     nf: usize = 0,
@@ -138,13 +140,14 @@ pub const Hud = struct {
 
     pub fn draw(h: *Hud, u: *Ui, g: *Game, cam: *view.Camera, alpha: f32, dt: f32) void {
         h.clock += dt;
+        h.shop_state.tick(dt);
         h.bars(u, g, cam, alpha, dt);
         h.drawFloats(u, cam, dt);
         h.topBar(u, g);
         h.drawFeed(u, dt);
         h.minimap(u, g, cam, dt);
         h.bottom(u, g);
-        if (h.shop_open) h.shop(u, g);
+        if (h.shop_open) shop_ui.draw(&h.shop_state, &h.shop_open, u, g);
         if (h.scoreboard) board(u, g, 130);
         const hero = g.w.get(g.player, .hero).?;
         if (!g.w.get(g.player, .unit).?.alive and g.winner == null) {
@@ -477,13 +480,23 @@ pub const Hud = struct {
         u.shadowed(mb.x + mb.w / 2, mb.y + 7.5, 11, .center, white, "{d:.0} / {d:.0}", .{ hero.mp, st.mp });
 
         // Inventory + gold.
+        const buffs = g.w.get(e, .buffs).?;
         var item_tip: ?data.ItemId = null;
+        var item_tip_r: Rect = .{ .x = 0, .y = 0, .w = 0, .h = 0 };
         for (hero.items, 0..) |id, i| {
             const r: Rect = .{ .x = x + 496 + @as(f32, @floatFromInt(i % 3)) * 40, .y = y + 8 + @as(f32, @floatFromInt(i / 3)) * 38, .w = 36, .h = 34 };
-            icon(u, r, id);
-            u.shadowed(r.x + 2, r.y + 5, 8, .left, dim, "{d}", .{i + 1});
+            shop_ui.icon(u, r, id);
+            if (id == .aegis_charm and hero.lifeline_cd > 0) {
+                u.sweep(r, 3, hero.lifeline_cd / 60.0);
+                u.shadowed(r.x + r.w / 2, r.y + r.h / 2, 11, .center, white, "{d:.0}", .{@ceil(hero.lifeline_cd)});
+            }
+            if ((id == .echo_staff and buffs.has(.empower)) or (id == .potion and buffs.has(.regen))) {
+                u.round(r, 3, @splat(0), if (id == .echo_staff) gold_c else good, 1.5);
+            }
+            if (id == .potion) u.shadowed(r.x + 3, r.y + 6, 9, .left, leaf_c, "{d}", .{i + 1});
             if (id != .none and u.hover(r)) {
                 item_tip = id;
+                item_tip_r = r;
                 if (u.rclicked) {
                     if (game.shop.canShop(g, e)) g.command(e, .{ .sell = @intCast(i) });
                 } else if (u.clicked) g.command(e, .{ .use_item = @intCast(i) });
@@ -509,13 +522,7 @@ pub const Hud = struct {
             u.label(r.x + 12, r.y + 42, 13, .left, white, a.desc);
             const dmg = a.damage(rank, st.*);
             if (dmg > 0 and a.kind != .self_buff) u.print(r.x + 12, r.y + 66, 13, .left, dmgColor(a.dtype), "当前伤害 {d:.0}{s}", .{ dmg, if (a.ticks > 1) "（每段）" else "" }) else u.label(r.x + 12, r.y + 66, 13, .left, dim, "按下施放，Ctrl+键升级");
-        } else if (item_tip) |id| itemTip(u, id, x + 360, y - 78);
-    }
-
-    fn icon(u: *Ui, r: Rect, id: data.ItemId) void {
-        if (id == .none) return u.slot(r);
-        const it = data.item(id);
-        u.icon(r, 3, icons.item(id), it.color, 1, if (it.from.len > 0) rim else rim_lo);
+        } else if (item_tip) |id| shop_ui.itemTip(u, id, hero.items, item_tip_r.x - 100, y - 8, .inv, game.shop.canShop(g, e), hero.gold, true);
     }
 
     /// The signature resource, always in the hero's hue.
@@ -526,69 +533,13 @@ pub const Hud = struct {
         }
     }
 
-    fn itemTip(u: *Ui, id: data.ItemId, x: f32, y: f32) void {
-        const it = data.item(id);
-        const w = @max(220, u.textWidth(13, it.desc) + 24);
-        const r: Rect = .{ .x = @min(x, u.w - w - 8), .y = y, .w = w, .h = 64 };
-        u.slab(r, 0);
-        u.print(r.x + 12, r.y + 20, 15, .left, white, "{s}", .{it.name});
-        u.print(r.x + w - 12, r.y + 20, 14, .right, gold_c, "{d}", .{it.cost});
-        u.label(r.x + 12, r.y + 45, 13, .left, dim, it.desc);
-    }
-
-    // ------------------------------------------------------------------ shop
-
-    fn shop(h: *Hud, u: *Ui, g: *Game) void {
-        const e = g.player;
-        const hero = g.w.get(e, .hero).?;
-        const r: Rect = .{ .x = 24, .y = 90, .w = 470, .h = 428 };
-        u.panel(r);
-        u.label(r.x + 18, r.y + 24, 20, .left, leaf_c, "装备商店");
-        const open = game.shop.canShop(g, e);
-        u.print(r.x + r.w - 46, r.y + 24, 15, .right, gold_c, "● {d:.0}", .{@floor(hero.gold)});
-        const close: Rect = .{ .x = r.x + r.w - 34, .y = r.y + 12, .w = 24, .h = 24 };
-        u.slot(close);
-        u.label(close.x + 12, close.y + 12, 14, .center, white, "×");
-        if (u.button(close)) h.shop_open = false;
-        u.label(r.x + 18, r.y + 50, 12, .left, if (open) good else bad, if (open) "左键购买 · 右键点击物品栏出售（70%）" else "需要在泉水或死亡时才能购买");
-        var tip: ?data.ItemId = null;
-        var tip_y: f32 = 0;
-        const groups = [_]struct { n: []const u8, full: bool }{ .{ .n = "基础组件", .full = false }, .{ .n = "合成装备", .full = true } };
-        var y = r.y + 78;
-        for (groups) |grp| {
-            u.label(r.x + 18, y, 14, .left, white, grp.n);
-            y += 18;
-            var col: usize = 0;
-            for (std.enums.values(data.ItemId)) |id| {
-                if (id == .none or (data.item(id).from.len > 0) != grp.full) continue;
-                const cell: Rect = .{ .x = r.x + 18 + @as(f32, @floatFromInt(col)) * 74, .y = y, .w = 46, .h = 46 };
-                var used: [6]bool = undefined;
-                const cost = game.shop.price(hero.items, id, &used);
-                icon(u, cell, id);
-                const afford = cost <= hero.gold;
-                if (!afford or !open) u.round(cell, 3, ui.rgba(style.ui.slot, 0.55), @splat(0), 0);
-                u.print(cell.x + 23, cell.y + 56, 12, .center, if (afford) gold_c else dim, "{d:.0}", .{cost});
-                if (u.hover(cell)) {
-                    tip = id;
-                    tip_y = cell.y + 70;
-                }
-                if (u.button(cell)) g.command(e, .{ .buy = id });
-                col += 1;
-                if (col == 6) {
-                    col = 0;
-                    y += 72;
-                }
-            }
-            if (col > 0) y += 72;
-            y += 12;
-        }
-        if (tip) |id| itemTip(u, id, r.x + 18, tip_y);
-    }
-
     fn board(u: *Ui, g: *Game, top: f32) void {
         const w: f32 = 720;
         const x = u.w / 2 - w / 2;
         u.panel(.{ .x = x, .y = top, .w = w, .h = 524 });
+        var tip_id: data.ItemId = .none;
+        var tip_x: f32 = 0;
+        var tip_y: f32 = 0;
         for (0..2) |t| {
             const y0 = top + 16 + @as(f32, @floatFromInt(t ^ view.side)) * 252;
             u.label(x + 20, y0 + 8, 15, .left, ui.rgba(view.teamColor(@intCast(t)), 1), if (t == view.side) "我方" else "敌方");
@@ -607,9 +558,18 @@ pub const Hud = struct {
                 u.print(x + 250, y + 20, 14, .left, white, "{d} / {d} / {d}", .{ h.kills, h.deaths, h.assists });
                 u.print(x + 342, y + 20, 14, .left, white, "{d}", .{h.cs});
                 u.print(x + 405, y + 20, 14, .left, gold_c, "{d:.0}", .{h.total_gold});
-                for (h.items, 0..) |id, j| icon(u, .{ .x = x + 475 + @as(f32, @floatFromInt(j)) * 38, .y = y + 4, .w = 34, .h = 32 }, id);
+                for (h.items, 0..) |id, j| {
+                    const ir: Rect = .{ .x = x + 475 + @as(f32, @floatFromInt(j)) * 38, .y = y + 4, .w = 34, .h = 32 };
+                    shop_ui.icon(u, ir, id);
+                    if (id != .none and u.hover(ir)) {
+                        tip_id = id;
+                        tip_x = ir.x - 100;
+                        tip_y = ir.y - 6;
+                    }
+                }
             }
         }
+        if (tip_id != .none) shop_ui.itemTip(u, tip_id, @splat(.none), tip_x, tip_y, .board, false, 0, true);
     }
 };
 

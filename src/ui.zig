@@ -103,6 +103,12 @@ pub const Ui = struct {
         u.pressed = u.pressed or u.clicked;
         return u.clicked;
     }
+    pub fn rbutton(u: *Ui, r: Rect) bool {
+        if (!u.hover(r)) return false;
+        u.captured = true;
+        u.hot = r;
+        return u.rclicked;
+    }
 
     /// `y` is the vertical centre of the line.
     pub fn label(u: *Ui, x: f32, y: f32, size: f32, al: Align, col: Color, str: []const u8) void {
@@ -138,5 +144,30 @@ pub const Ui = struct {
     }
     pub fn textWidth(u: *Ui, size: f32, str: []const u8) f32 {
         return u.font.width(str, @intFromFloat(@max(6, @round(size * u.k)))) / u.k;
+    }
+    /// Draws `str` wrapped to `max_w` with `line_h` spacing and returns the number of lines drawn.
+    pub fn labelWrap(u: *Ui, x: f32, y: f32, size: f32, max_w: f32, line_h: f32, col: Color, str: []const u8, draw: bool) usize {
+        var lines: usize = 0;
+        var start: usize = 0;
+        var pos: usize = 0;
+        var it = (std.unicode.Utf8View.init(str) catch return 0).iterator();
+        while (it.nextCodepointSlice()) |cp| {
+            const next = pos + cp.len;
+            if (cp.len == 1 and cp[0] == '\n') {
+                if (draw) u.label(x, y + @as(f32, @floatFromInt(lines)) * line_h, size, .left, col, str[start..pos]);
+                lines += 1;
+                start = next;
+            } else if (pos > start and u.textWidth(size, str[start..next]) > max_w) {
+                if (draw) u.label(x, y + @as(f32, @floatFromInt(lines)) * line_h, size, .left, col, str[start..pos]);
+                lines += 1;
+                start = pos;
+            }
+            pos = next;
+        }
+        if (start < str.len or lines == 0) {
+            if (draw) u.label(x, y + @as(f32, @floatFromInt(lines)) * line_h, size, .left, col, str[start..]);
+            lines += 1;
+        }
+        return lines;
     }
 };

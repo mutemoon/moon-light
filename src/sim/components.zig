@@ -133,6 +133,8 @@ pub const Wild = struct {
 /// An ability between key press and hit.
 pub const Cast = struct { slot: u8 = 255, t: f32 = 0, at: Vec2 = .{} };
 
+pub const UndoSnap = struct { items: [6]data.ItemId, gold: f32 };
+
 pub const Hero = struct {
     pub const max_count = 16;
     kind: data.HeroKind,
@@ -148,6 +150,8 @@ pub const Hero = struct {
     cd_max: [4]f32 = @splat(1),
     blink_cd: f32 = 0,
     items: [6]data.ItemId = @splat(.none),
+    undo_buf: [8]UndoSnap = undefined,
+    undo_n: u8 = 0,
     lifeline_cd: f32 = 0,
     cast_lock: f32 = 0,
     cast: Cast = .{},

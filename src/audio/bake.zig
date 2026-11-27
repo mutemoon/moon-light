@@ -213,7 +213,7 @@ pub fn main(init: std.process.Init) !void {
     var arena: std.heap.ArenaAllocator = .init(init.gpa);
     defer arena.deinit();
     const gpa = arena.allocator();
-    var it = init.minimal.args.iterate();
+    var it = try init.minimal.args.iterateAllocator(init.arena.allocator());
     _ = it.next();
     const path = it.next() orelse return error.MissingOutput;
     const dir = it.next();

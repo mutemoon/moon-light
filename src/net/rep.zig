@@ -123,6 +123,7 @@ pub const Own = struct {
     purse: struct { gold: u17 = 0, xp: u14 = 0 } = .{},
     ranks: struct { points: u5 = 0, rank: [4]u3 = @splat(0) } = .{},
     cds: struct { cd: [4]u14 = @splat(0), max: [4]u14 = @splat(1), blink: u13 = 0 } = .{},
+    can_undo: bool = false,
     vote: struct { left: u11 = 0, cool: u12 = 0, yes: Mask = 0, no: Mask = 0, voters: Mask = 0 } = .{},
 };
 pub const Globals = struct {
@@ -223,7 +224,7 @@ pub const Tracker = struct {
                 .cs = @truncate(h.cs),
                 .total_gold = q(u12, 0.1, h.total_gold),
             } };
-            var own: Own = .{ .ms = q(u10, 1, g.w.get(e, .stats).?.ms), .purse = .{ .gold = q(u17, 1, @floor(h.gold)), .xp = q(u14, 1, h.xp) }, .ranks = .{ .points = @intCast(h.points) } };
+            var own: Own = .{ .ms = q(u10, 1, g.w.get(e, .stats).?.ms), .purse = .{ .gold = q(u17, 1, @floor(h.gold)), .xp = q(u14, 1, h.xp) }, .ranks = .{ .points = @intCast(h.points) }, .can_undo = h.undo_n > 0 };
             for (0..4) |k| {
                 own.ranks.rank[k] = @intCast(h.rank[k]);
                 own.cds.cd[k] = q(u14, hz, h.cd[k]);
@@ -557,6 +558,7 @@ pub const Mirror = struct {
             h.gold = uq(own.purse.gold, 1);
             h.xp = uq(own.purse.xp, 1);
             h.points = own.ranks.points;
+            h.undo_n = if (own.can_undo) 1 else 0;
             h.blink_cd = uq(own.cds.blink, hz);
             for (0..4) |k| {
                 h.rank[k] = own.ranks.rank[k];

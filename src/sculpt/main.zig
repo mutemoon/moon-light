@@ -266,7 +266,7 @@ fn worker(gpa: std.mem.Allocator, jobs: []Job, next: *std.atomic.Value(usize), m
 
 pub fn main(init: std.process.Init) !void {
     const gpa = init.gpa;
-    var it = init.minimal.args.iterate();
+    var it = try init.minimal.args.iterateAllocator(init.arena.allocator());
     _ = it.next();
     const path = it.next() orelse return error.MissingOutput;
     var meter: Meter = .{};

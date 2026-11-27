@@ -386,6 +386,7 @@ pub const Game = struct {
         switch (c) {
             .buy => |id| return shop.buy(g, e, id),
             .sell => |i| return shop.sell(g, e, i),
+            .undo => return shop.undo(g, e),
             .level => |s| return abilities.levelUp(h, s),
             .surrender => |agree| return surrender.command(g, e, agree),
             else => {},
@@ -433,7 +434,7 @@ pub const Game = struct {
                 movement.stop(g.w.get(e, .mover).?);
             },
             .use_item => |i| shop.use(g, e, i),
-            .buy, .sell, .level, .surrender => unreachable,
+            .buy, .sell, .undo, .level, .surrender => unreachable,
         }
     }
 
@@ -524,6 +525,7 @@ pub const Game = struct {
                 }
                 continue;
             }
+            if (!g.sandbox and !g.inFountain(r.e)) h.undo_n = 0;
             if (h.recall > 0) {
                 if (hp.last_hit > g.time - h.recall) {
                     h.recall = 0;

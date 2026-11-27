@@ -520,7 +520,7 @@ pub const App = struct {
                 g.command(p, .{ .attack_move = cursor });
                 a.attack_mode = false;
                 g.fx(cursor, .{ .kind = .ring, .dur = 0.3, .radius = 80, .color = style.ui.bad });
-            }
+            } else if (input.click and mini == null and !over_ui and cursor.dist(view.merchantPos(view.side)) < 220) a.hud.shop_open = !a.hud.shop_open;
             if (mini) |m| {
                 if (c.glfwGetMouseButton(a.window, c.GLFW_MOUSE_BUTTON_LEFT) == c.GLFW_PRESS) {
                     cam.locked = false;
