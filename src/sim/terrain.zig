@@ -178,15 +178,19 @@ fn signed(c_: *Field, out: *Field) void {
     blur(out, 1);
 }
 
+const CellField = [n * n]f32;
 var cov: Field = undefined;
+var cell_a: CellField = undefined;
+var cell_b: CellField = undefined;
+var cell_c: CellField = undefined;
 
 fn coverMask(out: *Field, bit: u8, r: usize) void {
-    var v: [n * n]f32 = undefined;
+    const v = &cell_a;
     for (0..n) |y| for (0..n) |x| {
         v[y * n + x] = if ((cellFlags(x, y) & bit) != 0) 1 else 0;
     };
     for (0..res) |j| for (0..res) |i| {
-        out[j * res + i] = cellSample(&v, center(i), center(j));
+        out[j * res + i] = cellSample(v, center(i), center(j));
     };
     if (r > 0) blur(out, r);
 }
@@ -222,9 +226,9 @@ pub fn ensure() void {
     coverMask(&f_lane, f_lane_bit, 3);
     coverMask(&f_pave, f_base_bit, 2);
 
-    var built_v: [n * n]f32 = undefined;
-    var ash_v: [n * n]f32 = undefined;
-    var rise_v: [n * n]f32 = undefined;
+    const built_v = &cell_a;
+    const ash_v = &cell_b;
+    const rise_v = &cell_c;
     for (0..n) |y| for (0..n) |x| {
         const f = cellFlags(x, y);
         const is_base = (f & f_base_bit) != 0;
@@ -254,9 +258,9 @@ pub fn ensure() void {
         const k = j * res + i;
         const x = center(i);
         const y = center(j);
-        f_built[k] = cellSample(&built_v, x, y);
-        f_ash[k] = cellSample(&ash_v, x, y);
-        f_rise[k] = cellSample(&rise_v, x, y);
+        f_built[k] = cellSample(built_v, x, y);
+        f_ash[k] = cellSample(ash_v, x, y);
+        f_rise[k] = cellSample(rise_v, x, y);
         f_ground[k] = sampleHeight(x, y);
     };
     blur(&f_built, 4);
