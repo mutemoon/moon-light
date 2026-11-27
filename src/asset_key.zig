@@ -3,7 +3,8 @@ const std = @import("std");
 
 pub fn main(init: std.process.Init) !void {
     const arena = init.arena.allocator();
-    var it = init.minimal.args.iterate();
+    var it = try init.minimal.args.iterateAllocator(arena);
+    defer it.deinit();
     _ = it.next();
     const out = it.next() orelse return error.Usage;
     var h: std.crypto.hash.sha2.Sha256 = .init(.{});

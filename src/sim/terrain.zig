@@ -1,76 +1,51 @@
-//! The one source of terrain: src/sim/moon.map (a 70x70 grid) -> smooth fields on a 0.25 m lattice. Metres.
+//! The one source of terrain: src/sim/navgrid.dat (295x296 grid from moon-lol, 0.5 m/cell) -> smooth fields on a 0.25 m lattice. Metres.
 //! Navigation, ground, wall meshes, vegetation and the minimap all sample these fields; nothing is placed by hand.
 const std = @import("std");
 const Vec2 = @import("../math.zig").Vec2;
 
-pub const size: f32 = 140;
-pub const n = 70;
+pub const size: f32 = 148;
+pub const n = 296;
 pub const cell_m: f32 = size / @as(f32, n);
-const text = @embedFile("moon.map");
+const nav_data = @embedFile("navgrid.dat");
 /// FNV64 of the map: peers and replays on another map must not match.
 pub const fingerprint: u64 = blk: {
     @setEvalBranchQuota(200000);
     var h: u64 = 0xcbf29ce484222325;
-    for (text) |c| h = (h ^ c) *% 0x100000001b3;
+    for (nav_data[0..@min(nav_data.len, 65536)]) |c| h = (h ^ c) *% 0x100000001b3;
+    h ^= nav_data.len;
     break :blk h;
 };
 
-pub const Layer = enum { terrain, height, props };
 pub const water_level: f32 = -0.32;
-const bed: f32 = -0.85;
+pub const seed: f32 = 7;
 
-/// Character at cell (x, y); y grows upward. The far half is the near half turned 180 degrees.
-pub fn at(comptime layer: Layer, x0: usize, y0: usize) u8 {
-    var x = x0;
-    var y = y0;
-    if (x + y > n - 1 or (x + y == n - 1 and x >= n / 2)) {
-        x = n - 1 - x;
-        y = n - 1 - y;
-    }
-    return raw(layer, x, y);
+fn readU16(off: usize) usize {
+    return std.mem.readInt(u16, nav_data[off..][0..2], .little);
 }
-fn raw(comptime layer: Layer, x: usize, y: usize) u8 {
-    return text[starts[@backingInt(layer)] + (n - 1 - y) * (n + 1) + x];
+fn readI16(off: usize) i16 {
+    return std.mem.readInt(i16, nav_data[off..][0..2], .little);
 }
-const starts = blk: {
-    @setEvalBranchQuota(2000000);
-    var out: [3]usize = undefined;
-    for (&out, [_][]const u8{ "[terrain]\n", "[height]\n", "[props]\n" }) |*o, tag| o.* = std.mem.indexOf(u8, text, tag).? + tag.len;
-    const final = out;
-    break :blk final;
-};
 
-pub const seed: f32 = blk: {
-    @setEvalBranchQuota(20000);
-    const i = std.mem.indexOf(u8, text, "\nseed ").? + 6;
-    const e = std.mem.indexOfScalarPos(u8, text, i, '\n').?;
-    break :blk std.fmt.parseFloat(f32, text[i..e]) catch unreachable;
-};
+const gx = readU16(0);
+const gy = readU16(2);
+const hx = readU16(4);
+const hy = readU16(6);
+const flags_off = 8;
+const heights_off = flags_off + gx * gy;
 
-/// `k`-th `lane` line: points in cells, from team 0's core to the river axis.
-pub fn lane(comptime k: usize) []const [2]f32 {
-    @setEvalBranchQuota(100000);
-    comptime var i: usize = 0;
-    comptime for (0..k + 1) |_| {
-        i = std.mem.indexOfPos(u8, text, i, "\nlane ").? + 6;
-    };
-    const line = comptime text[i..std.mem.indexOfScalarPos(u8, text, i, '\n').?];
-    const pts = comptime blk: {
-        var out: [std.mem.count(u8, line, ",")][2]f32 = undefined;
-        var it = std.mem.tokenizeScalar(u8, line, ' ');
-        for (&out) |*o| {
-            const tok = it.next().?;
-            const c = std.mem.indexOfScalar(u8, tok, ',').?;
-            o.* = .{ std.fmt.parseFloat(f32, tok[0..c]) catch unreachable, std.fmt.parseFloat(f32, tok[c + 1 ..]) catch unreachable };
-        }
-        const final = out;
-        break :blk final;
-    };
-    return &pts;
+const f_wall_bit: u8 = 1;
+const f_brush_bit: u8 = 2;
+const f_river_bit: u8 = 4;
+const f_lane_bit: u8 = 8;
+const f_base_bit: u8 = 16;
+
+fn cellFlags(x: usize, y: usize) u8 {
+    if (x >= gx or y >= gy) return f_wall_bit;
+    return nav_data[flags_off + y * gx + x];
 }
 
 // ------------------------------------------------------------------ fields
-const res = 560;
+const res = 592;
 const pitch: f32 = size / @as(f32, res);
 const total = res * res;
 pub const Field = [total]f32;
@@ -108,15 +83,6 @@ pub fn smooth(a: f32, b: f32, x: f32) f32 {
     const t = std.math.clamp((x - a) / (b - a), 0, 1);
     return t * t * (3 - 2 * t);
 }
-fn fbm(x: f32, y: f32) f32 {
-    return noise(x * 0.16, y * 0.16) * 1.5 + noise(x * 0.43 + 5, y * 0.43) * 0.8 + noise(x * 1.1, y * 1.1 + 8) * 0.28;
-}
-/// Edge wobble. Odd under the half turn, so both teams get the same shapes.
-fn warp(x: f32, y: f32) [2]f32 {
-    const rx = size - x;
-    const ry = size - y;
-    return .{ (fbm(x + 11, y) - fbm(rx + 11, ry)) * 0.75, (fbm(x, y + 47) - fbm(rx, ry + 47)) * 0.75 };
-}
 
 fn center(i: usize) f32 {
     return (@as(f32, @floatFromInt(i)) + 0.5) * pitch;
@@ -146,7 +112,6 @@ fn blur(f: *Field, r: usize) void {
                 const o = line * other;
                 var sum: f32 = f[o] * @as(f32, @floatFromInt(r + 1));
                 for (1..r) |i| sum += f[o + @min(i, res - 1) * stride];
-                // Window is [i - r, i + r], clamped at the ends.
                 for (0..res) |i| {
                     sum += f[o + @min(i + r, res - 1) * stride];
                     tmp[i] = sum * k;
@@ -207,114 +172,98 @@ fn edt(f: *Field) void {
 fn signed(c_: *Field, out: *Field) void {
     for (c_, out) |c, *o| o.* = if (c > 0.5) 0 else big;
     for (c_) |*c| c.* = if (c.* > 0.5) big else 0;
-    edt(out); // distance to inside
-    edt(c_); // distance to outside
+    edt(out);
+    edt(c_);
     for (out, c_) |*o, c| o.* = (@sqrt(o.*) - @sqrt(c)) * pitch;
     blur(out, 1);
-    turn(out);
-}
-
-/// Copies the near half onto the far half, turned 180 degrees.
-fn turn(f: *Field) void {
-    for (0..total / 2) |i| f[total - 1 - i] = f[i];
 }
 
 var cov: Field = undefined;
 
-/// Coverage of the cells matching `set`, with wobbling edges.
-fn cover(out: *Field, comptime set: []const u8, wob: f32, r: usize) void {
+fn coverMask(out: *Field, bit: u8, r: usize) void {
     var v: [n * n]f32 = undefined;
     for (0..n) |y| for (0..n) |x| {
-        v[y * n + x] = if (std.mem.indexOfScalar(u8, set, at(.terrain, x, y)) != null) 1 else 0;
+        v[y * n + x] = if ((cellFlags(x, y) & bit) != 0) 1 else 0;
     };
     for (0..res) |j| for (0..res) |i| {
-        const x = center(i);
-        const y = center(j);
-        const w = if (wob > 0) warp(x, y) else [2]f32{ 0, 0 };
-        out[j * res + i] = cellSample(&v, x + w[0] * wob, y + w[1] * wob);
+        out[j * res + i] = cellSample(&v, center(i), center(j));
     };
     if (r > 0) blur(out, r);
+}
+
+fn sampleHeight(x_m: f32, y_m: f32) f32 {
+    const w_m = @as(f32, @floatFromInt(gx)) * cell_m;
+    const h_m = @as(f32, @floatFromInt(gy)) * cell_m;
+    const rx = std.math.clamp(x_m / w_m, 0, 1) * @as(f32, @floatFromInt(hx - 1));
+    const ry = std.math.clamp(y_m / h_m, 0, 1) * @as(f32, @floatFromInt(hy - 1));
+    const i: usize = @min(hx - 2, @as(usize, @intFromFloat(rx)));
+    const j: usize = @min(hy - 2, @as(usize, @intFromFloat(ry)));
+    const fx = rx - @as(f32, @floatFromInt(i));
+    const fy = ry - @as(f32, @floatFromInt(j));
+    const h00: f32 = @floatFromInt(readI16(heights_off + (j * hx + i) * 2));
+    const h10: f32 = @floatFromInt(readI16(heights_off + (j * hx + i + 1) * 2));
+    const h01: f32 = @floatFromInt(readI16(heights_off + ((j + 1) * hx + i) * 2));
+    const h11: f32 = @floatFromInt(readI16(heights_off + ((j + 1) * hx + i + 1) * 2));
+    const a = h00 + (h10 - h00) * fx;
+    const b = h01 + (h11 - h01) * fx;
+    return (a + (b - a) * fy) / 1000.0;
 }
 
 /// Builds every field. Call once before sharing between threads.
 pub fn ensure() void {
     if (ready) return;
     @setRuntimeSafety(false);
-    // Walls: wild rock wanders, masonry stays cut.
-    cover(&f_built, "M", 0.10, 1);
-    cover(&cov, "#", 1.0, 2);
-    for (&cov, &f_built) |*c, b| c.* = @max(c.*, b);
+    coverMask(&cov, f_wall_bit, 1);
     signed(&cov, &f_wall);
-    blur(&f_built, 4);
-    for (&f_built) |*b| b.* = smooth(0.01, 0.10, b.*);
-    cover(&cov, "~", 0.9, 4);
+    coverMask(&cov, f_river_bit, 2);
     signed(&cov, &f_water);
-    cover(&cov, "\"", 0.6, 2);
+    coverMask(&cov, f_brush_bit, 1);
     signed(&cov, &f_brush);
-    cover(&f_lane, "=", 0.30, 5);
-    cover(&f_pave, "o", 0.0, 1);
-    cover(&f_ash, ":", 0.9, 8);
-    // Elevation: cell levels, relaxed into ramps; rivers cut a smooth bed.
-    var hv: [n * n]f32 = undefined;
-    var rv: [n * n]f32 = undefined;
-    var hw: [n * n]f32 = undefined;
+    coverMask(&f_lane, f_lane_bit, 3);
+    coverMask(&f_pave, f_base_bit, 2);
+
+    var built_v: [n * n]f32 = undefined;
+    var ash_v: [n * n]f32 = undefined;
+    var rise_v: [n * n]f32 = undefined;
     for (0..n) |y| for (0..n) |x| {
-        const t = at(.terrain, x, y);
-        const h = at(.height, x, y);
-        const solid = t == '#' or t == 'M';
-        const level: f32 = if (h == '.') 0 else @floatFromInt(h - '0');
-        hv[y * n + x] = if (solid) 0 else level * 0.3;
-        hw[y * n + x] = if (solid) 0 else 1;
-        rv[y * n + x] = if (!solid) 0 else if (h == '.') 2.2 else level * 0.4;
-    };
-    // Floor under walls takes the mean of the open cells around it.
-    for (0..6) |_| {
-        var nh = hv;
-        for (0..n) |y| for (0..n) |x| if (hw[y * n + x] == 0) {
-            var s: f32 = 0;
-            var c: f32 = 0;
-            for ([_]usize{ 0, 1, 2 }) |dy| for ([_]usize{ 0, 1, 2 }) |dx| {
-                const xx = @min(n - 1, (x + dx) -| 1);
-                const yy = @min(n - 1, (y + dy) -| 1);
-                if (hw[yy * n + xx] > 0) {
-                    s += hv[yy * n + xx];
-                    c += 1;
+        const f = cellFlags(x, y);
+        const is_base = (f & f_base_bit) != 0;
+        var near_base = is_base;
+        if (!near_base) {
+            const x0 = x -| 2;
+            const y0 = y -| 2;
+            const x1 = @min(n - 1, x + 2);
+            const y1 = @min(n - 1, y + 2);
+            var yy = y0;
+            while (yy <= y1) : (yy += 1) {
+                var xx = x0;
+                while (xx <= x1) : (xx += 1) {
+                    if ((cellFlags(xx, yy) & f_base_bit) != 0) {
+                        near_base = true;
+                        break;
+                    }
                 }
-            };
-            if (c > 0) nh[y * n + x] = s / c;
-        };
-        for (0..n * n) |i| if (hw[i] == 0 and nh[i] != 0) {
-            hw[i] = 1;
-        };
-        hv = nh;
-    }
-    for (0..res) |j| for (0..res) |i| {
-        const k = j * res + i;
-        f_ground[k] = cellSample(&hv, center(i), center(j));
-        f_rise[k] = cellSample(&rv, center(i), center(j));
+                if (near_base) break;
+            }
+        }
+        built_v[y * n + x] = if (near_base) 1 else 0;
+        ash_v[y * n + x] = if (x + y >= n - 1 and !is_base and (f & (f_lane_bit | f_river_bit | f_wall_bit)) == 0) 1 else 0;
+        rise_v[y * n + x] = if ((f & f_wall_bit) != 0) (if (near_base) 2.4 else 2.2) else 0;
     };
-    blur(&f_ground, 7);
-    blur(&f_rise, 3);
     for (0..res) |j| for (0..res) |i| {
         const k = j * res + i;
         const x = center(i);
         const y = center(j);
-        const firm = @max(f_lane[k], f_pave[k]);
-        const bump = (noise(x * 0.22, y * 0.22) + noise(size * 0.22 - x * 0.22, size * 0.22 - y * 0.22)) * 0.16;
-        f_ground[k] += bump * (1 - firm);
-        // Trodden lanes lie flat on the lowland floor, from base mouth to river; the bank below still climbs out of the water.
-        f_ground[k] += -f_ground[k] * smooth(0.1, 0.9, f_lane[k]) * (1 - f_pave[k]);
-        const d = f_water[k];
-        // River embankment: a long climb from the water to a crest, easing off behind it. Roads cut a longer, lower ramp through.
-        const road = smooth(0.1, 0.9, f_lane[k]);
-        const run = d - 4.5 * road;
-        const bank = -0.22 * smooth(9, 1, run) + 0.85 * smooth(2, 11, run) * smooth(23, 12, run);
-        f_ground[k] += bank * (1 - smooth(0.2, 0.9, f_ground[k])) * (1 - f_pave[k]) * smooth(1.2, 3.0, d + 1.2);
-        const cut = smooth(1.5, -2.6, d) * (1 - 0.72 * smooth(0.3, 0.7, f_lane[k]));
-        f_ground[k] += (bed - f_ground[k]) * cut;
+        f_built[k] = cellSample(&built_v, x, y);
+        f_ash[k] = cellSample(&ash_v, x, y);
+        f_rise[k] = cellSample(&rise_v, x, y);
+        f_ground[k] = sampleHeight(x, y);
     };
+    blur(&f_built, 4);
+    for (&f_built) |*b| b.* = smooth(0.01, 0.25, b.*);
+    blur(&f_ash, 8);
+    blur(&f_rise, 2);
     blur(&f_ground, 1);
-    for ([_]*Field{ &f_ground, &f_rise, &f_built, &f_lane, &f_pave, &f_ash }) |f| turn(f);
     flood();
     ready = true;
 }
@@ -375,14 +324,13 @@ pub fn brushAt(p: Vec2) u8 {
     if (p.x < 0 or p.y < 0 or p.x >= size or p.y >= size) return 0;
     return brush_id[@as(usize, @intFromFloat(p.y / pitch)) * res + @as(usize, @intFromFloat(p.x / pitch))];
 }
-/// Team (+1) whose high ground `p` stands on, 0 = none. Open cells of level 5 and up.
+/// Team (+1) whose high ground `p` stands on, 0 = none. Open cells in Base/Spawn.
 pub fn plateau(p: Vec2) u8 {
     if (p.x < 0 or p.y < 0 or p.x >= size or p.y >= size) return 0;
     const x: usize = @intFromFloat(p.x / cell_m);
     const y: usize = @intFromFloat(p.y / cell_m);
-    const t = at(.terrain, x, y);
-    const h = at(.height, x, y);
-    if (t == '#' or t == 'M' or h == '.' or h < '5') return 0;
+    const f = cellFlags(x, y);
+    if ((f & f_wall_bit) != 0 or (f & f_base_bit) == 0) return 0;
     return if (x + y < n - 1) 1 else 2;
 }
 pub fn ground(p: Vec2) f32 {

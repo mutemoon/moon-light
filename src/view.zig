@@ -115,8 +115,8 @@ pub const Camera = struct {
 };
 
 /// Terrain fields for the GPU (layout in shaders/terrain.glsl).
-pub const ground_w = 560;
-pub const ground_h = 1120;
+pub const ground_w = 592;
+pub const ground_h = 1184;
 pub fn groundMask(gpa: std.mem.Allocator) ![]u8 {
     terrain.ensure();
     const px = try gpa.alloc(u8, ground_w * ground_h * 4);
