@@ -16,7 +16,7 @@ pub const Flash = enum { blink, teleport, level, lifeline };
 
 /// One-way notifications for the presentation layer.
 pub const Event = union(enum) {
-    damage: struct { p: Vec2, amount: f32, dtype: data.DamageType, crit: bool, basic: bool, src: Entity, dst: Entity },
+    damage: struct { p: Vec2, amount: f32, dtype: data.DamageType, crit: bool, basic: bool, style: ?data.Style = null, src: Entity, dst: Entity },
     gold: struct { p: Vec2, amount: f32, hero: Entity },
     heal: struct { p: Vec2, amount: f32 },
     kill: struct { killer: Entity, victim: Entity, victim_kind: data.UnitKind, team: u8, p: Vec2, face: f32, hero: data.HeroKind, tier: u8 }, // team of the victim
@@ -39,6 +39,7 @@ pub const DamageEvent = struct {
     amount: f32,
     dtype: data.DamageType,
     flags: comp.DamageFlags = .{},
+    style: ?data.Style = null,
 };
 
 /// Everything a controller (human or bot) may ask a hero to do.

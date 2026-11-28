@@ -94,6 +94,7 @@ fn panelSnap(a: *App, s: *Sheet) !void {
 
 pub fn barsSheet(a: *App, topic: []const u8) !void {
     if (std.mem.eql(u8, topic, "barpanel")) return panelSheet(a, topic);
+    if (std.mem.eql(u8, topic, "floats")) return floatsSheet(a, topic);
     var s: Sheet = .{ .app = a, .cols = 4, .tw = 360, .th = 300 };
     try sandbox(a, .warden);
     const g = a.g;
@@ -188,5 +189,40 @@ pub fn hudSheet(a: *App, topic: []const u8) !void {
     _ = g.spawnMinion(.melee, 1, 1, mid.add(.{ .x = 420, .y = 140 }), false);
     try warm(a, 0.3);
     try s.add("hud");
+    try s.finish(topic);
+}
+
+/// Gold pickup (bold outlined, rising on the slain unit) vs damage numbers (pop up then fall): `zig build look -- floats`.
+pub fn floatsSheet(a: *App, topic: []const u8) !void {
+    var s: Sheet = .{ .app = a, .cols = 2, .tw = 520, .th = 320 };
+    try sandbox(a, .warden);
+    const g = a.g;
+    var tq = g.w.query(&.{ .tower, .attack });
+    while (tq.next()) |tw| tw.get(.attack).cd = 1e9;
+    for (g.heroes[1]) |e| g.teleport(e, u(110, 60));
+    const mid = u(look.arena + 2, 39);
+    const hero_dst = g.heroes[1][0];
+    g.teleport(hero_dst, mid.add(.{ .x = -60, .y = 0 }));
+    const minion_p = mid.add(.{ .x = 200, .y = 0 });
+    const minion = g.spawnMinion(.melee, 1, 1, minion_p, false);
+    g.w.get(minion, .stats).?.ms = 0;
+    g.teleport(g.player, mid.add(.{ .x = -260, .y = 0 }));
+    g.command(g.player, .stop);
+    g.w.get(g.player, .attack).?.cd = 1e9;
+    a.cam.zoom = 10.5;
+    a.cam.pitch = 0.85;
+    a.cam.up0 = 0.0;
+    a.cam.at = mid;
+    try warm(a, 1.0);
+    g.hit(.{ .src = g.player, .dst = hero_dst, .amount = 185, .dtype = .physical, .flags = .{ .basic = true } });
+    g.hit(.{ .src = g.player, .dst = hero_dst, .amount = 340, .dtype = .physical, .flags = .{ .basic = true, .crit = true } });
+    g.hit(.{ .src = g.player, .dst = minion, .amount = 9999, .dtype = .physical, .flags = .{ .basic = true } });
+    while (g.damage.items.len > 0) try a.frame(step, false);
+    var t: f32 = 0;
+    for ([_]f32{ 0.04, 0.24, 0.48, 0.70 }) |want| {
+        while (t + step * 0.5 < want) : (t += step) try a.frame(step, false);
+        try snap(a, &s, "floats", mid.add(.{ .x = 0, .y = -180 }), 480);
+        t += step;
+    }
     try s.finish(topic);
 }

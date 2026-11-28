@@ -339,7 +339,7 @@ fn autoAimDir(g: *Game, player: game.Entity, pos: Vec2) Vec2 {
     var best_dir: ?Vec2 = null;
     var q = g.w.query(&.{ .unit, .pos, .health });
     while (q.next()) |row| {
-        if (!g.aimable(row.e, view.side)) continue;
+        if (!g.aimable(row.e, @import("view_state.zig").side)) continue;
         const d = row.get(.pos).p.sub(pos);
         const l2 = d.dot(d);
         if (l2 > 1 and l2 < best_d) {

@@ -17,7 +17,8 @@ pub fn clips(k: data.HeroKind) *const rig.Set {
         .ash => &clips_ash.set,
     };
 }
-const view = @import("view.zig");
+const Builder = @import("gfx/builder.zig").Builder;
+const state = @import("view_state.zig");
 const data = game.data;
 const Vec2 = math.Vec2;
 const Vec3 = math.Vec3;
@@ -234,7 +235,7 @@ fn joint(m: Mat4, at: Vec3, rz: f32, rx: f32, ry: f32) Mat4 {
 fn root(p: Vec2, face: f32, lift: f32, k: f32, ps: Pose) Mat4 {
     const fall = ease(ps.dead);
     const sink: f32 = if (ps.dead > 2) (ps.dead - 2) * 0.5 else 0;
-    var m = Mat4.translate(p.x, view.gy(p) + lift - sink + fall * 0.22, -p.y).mul(Mat4.rotY(face)).mul(Mat4.rotX(ps.turn));
+    var m = Mat4.translate(p.x, state.gy(p) + lift - sink + fall * 0.22, -p.y).mul(Mat4.rotY(face)).mul(Mat4.rotX(ps.turn));
     m = m.mul(Mat4.rotX(-ps.lean[1])).mul(Mat4.rotZ(fall * 1.48 - ps.lean[0]));
     const s = k * (0.2 + 0.8 * ps.spawn);
     return m.mul(Mat4.scale(s, s, s));
@@ -328,7 +329,7 @@ fn blend(base: rig.Pose, c: *const rig.Clip, t: f32, p: Pose) rig.Pose {
 }
 
 /// Live hero: advances its clip, solves the rig, records attachment points.
-pub fn hero(b: view.Builder, kind: data.HeroKind, team: u8, pos: Vec2, face: f32, pose: Pose, st: *State, dt: f32, fade: f32) void {
+pub fn hero(b: Builder, kind: data.HeroKind, team: u8, pos: Vec2, face: f32, pose: Pose, st: *State, dt: f32, fade: f32) void {
     // Heroes keep their feet: the knock bends the torso, not the root.
     var p = pose;
     p.lean = .{ 0, 0 };
@@ -382,12 +383,12 @@ pub fn hero(b: view.Builder, kind: data.HeroKind, team: u8, pos: Vec2, face: f32
     const o = rig.solve(@backingInt(kind), m, q, loose(p, st, @min(dt, 0.033)));
     st.out = o;
     st.mark(o);
-    b.draw(@fromBackingInt(@intCast(@backingInt(kind))), &o.skin, .{ .team = view.teamColor(team), .hit = p.hit, .frozen = p.frozen, .glow = st.heat, .hue = data.hero(kind).color, .crack = if (st.set.burst != null and st.clip == st.set.burst.?) @max(p.crack, @min(1, st.clip_t / st.clip.?.hit)) else p.crack, .fade = fade });
+    b.draw(@fromBackingInt(@intCast(@backingInt(kind))), &o.skin, .{ .team = state.color(team), .hit = p.hit, .frozen = p.frozen, .glow = st.heat, .hue = data.hero(kind).color, .crack = if (st.set.burst != null and st.clip == st.set.burst.?) @max(p.crack, @min(1, st.clip_t / st.clip.?.hit)) else p.crack, .fade = fade });
 }
 pub const hero_scale: f32 = 1.36;
 
 /// Fixed pose at an arbitrary transform: select screen, dev sheets, corpses.
-pub fn heroPosed(b: view.Builder, kind: data.HeroKind, team: [3]f32, m: Mat4, q: rig.Pose, p: Pose, lod: u8) void {
+pub fn heroPosed(b: Builder, kind: data.HeroKind, team: [3]f32, m: Mat4, q: rig.Pose, p: Pose, lod: u8) void {
     const o = rig.solve(@backingInt(kind), m, q, loose(p, null, 0));
     b.draw(@fromBackingInt(@intCast(@backingInt(kind))), &o.skin, .{ .team = team, .flash = p.flash, .glow = q.fx[0], .hue = data.hero(kind).color, .crack = p.crack, .lod = lod });
 }
@@ -396,10 +397,10 @@ pub fn idlePose(kind: data.HeroKind, p: Pose) rig.Pose {
     q.set = clips(kind);
     return locomotion(q);
 }
-pub fn corpse(b: view.Builder, kind: data.HeroKind, team: u8, pos: Vec2, face: f32, t: f32) void {
+pub fn corpse(b: Builder, kind: data.HeroKind, team: u8, pos: Vec2, face: f32, t: f32) void {
     const sink = @max(0, t - 3.3) * 0.5;
-    const m = Mat4.translate(pos.x, view.gy(pos) - sink, -pos.y).mul(Mat4.rotY(face)).mul(Mat4.scale(hero_scale, hero_scale, hero_scale));
-    heroPosed(b, kind, view.teamColor(team), m, clips(kind).death.sample(t), .{ .time = t, .crack = @min(1, t * 3) * std.math.clamp(2.6 - t, 0.25, 1) }, 1);
+    const m = Mat4.translate(pos.x, state.gy(pos) - sink, -pos.y).mul(Mat4.rotY(face)).mul(Mat4.scale(hero_scale, hero_scale, hero_scale));
+    heroPosed(b, kind, state.color(team), m, clips(kind).death.sample(t), .{ .time = t, .crack = @min(1, t * 3) * std.math.clamp(2.6 - t, 0.25, 1) }, 1);
 }
 fn mix3(a: [3]f32, b: [3]f32, t: f32) [3]f32 {
     return .{ mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t) };
@@ -413,9 +414,9 @@ fn about(m: Mat4, x: f32, y: f32, z: f32, rz: f32, rx: f32, ry: f32) Mat4 {
     return xf(joint(m, .init(x, y, z), rz, rx, ry), -x, -y, -z);
 }
 
-pub fn minion(b: view.Builder, kind: data.UnitKind, team: u8, empowered: bool, pos: Vec2, face: f32, p: Pose) void {
+pub fn minion(b: Builder, kind: data.UnitKind, team: u8, empowered: bool, pos: Vec2, face: f32, p: Pose) void {
     const sw = p.swing();
-    const o: view.Builder.Look = .{ .team = view.teamColor(team), .hit = p.hit, .frozen = p.frozen, .glow = p.windup, .crack = std.math.clamp(p.dead, 0, 1) };
+    const o: Builder.Look = .{ .team = state.color(team), .hit = p.hit, .frozen = p.frozen, .glow = p.windup, .crack = std.math.clamp(p.dead, 0, 1) };
     if (kind == .siege) {
         const k: f32 = if (empowered) 1.4 else 1.1;
         const recoil = if (p.strike > 0) p.strike * p.strike else 0;
@@ -444,9 +445,9 @@ pub fn minion(b: view.Builder, kind: data.UnitKind, team: u8, empowered: bool, p
     b.draw(if (kind == .melee) .melee else .ranged, &bones, o);
 }
 
-pub fn tower(b: view.Builder, team: u8, tier: u8, pos: Vec2, time: f32, vulnerable: bool, hurt: f32, strike: f32, aim: f32, hit: [4]f32) void {
+pub fn tower(b: Builder, team: u8, tier: u8, pos: Vec2, time: f32, vulnerable: bool, hurt: f32, strike: f32, aim: f32, hit: [4]f32) void {
     const k: f32 = if (tier == 3) 1.14 else if (tier == 2) 0.9 else if (tier == 1) 1.05 else 1.0;
-    const m = Mat4.translate(pos.x, view.gy(pos), -pos.y).mul(Mat4.scale(k, k, k));
+    const m = Mat4.translate(pos.x, state.gy(pos), -pos.y).mul(Mat4.scale(k, k, k));
     const bob = @sin(time * 1.6 + pos.x) * 0.06;
     const s = 1 + strike * 0.25;
     const bones = [_]Mat4{
@@ -455,24 +456,24 @@ pub fn tower(b: view.Builder, team: u8, tier: u8, pos: Vec2, time: f32, vulnerab
         // The crescent turns to face its target and tips when it fires.
         xf(m, 0, 4.42 + bob, 0).mul(Mat4.rotY(if (strike > 0) aim else time * 0.5)).mul(Mat4.rotZ(strike * 0.4)),
     };
-    b.draw(.tower, &bones, .{ .team = view.teamColor(team), .hit = hit, .glow = if (vulnerable) strike * 1.2 else -0.3, .hue = style.gold, .crack = hurt * 0.9 });
+    b.draw(.tower, &bones, .{ .team = state.color(team), .hit = hit, .glow = if (vulnerable) strike * 1.2 else -0.3, .hue = style.gold, .crack = hurt * 0.9 });
 }
 
 /// The mouth faces the lane's gate; a cold kiln is cracked through and dark.
-pub fn barracks(b: view.Builder, team: u8, pos: Vec2, face: f32, lit: bool, hurt: f32, hit: [4]f32) void {
-    const m = Mat4.translate(pos.x, view.gy(pos), -pos.y).mul(Mat4.rotY(face));
-    b.draw(.barracks, &.{m}, .{ .team = if (lit) view.teamColor(team) else style.soot, .hit = hit, .hue = style.gold, .crack = if (lit) hurt else 1 });
+pub fn barracks(b: Builder, team: u8, pos: Vec2, face: f32, lit: bool, hurt: f32, hit: [4]f32) void {
+    const m = Mat4.translate(pos.x, state.gy(pos), -pos.y).mul(Mat4.rotY(face));
+    b.draw(.barracks, &.{m}, .{ .team = if (lit) state.color(team) else style.soot, .hit = hit, .hue = style.gold, .crack = if (lit) hurt else 1 });
 }
 
-pub fn core(b: view.Builder, team: u8, pos: Vec2, time: f32, hurt: f32, hit: [4]f32) void {
-    const m = Mat4.translate(pos.x, view.gy(pos), -pos.y);
+pub fn core(b: Builder, team: u8, pos: Vec2, time: f32, hurt: f32, hit: [4]f32) void {
+    const m = Mat4.translate(pos.x, state.gy(pos), -pos.y);
     const y = 2.75 + @sin(time * 0.9) * 0.10;
     const bones = [_]Mat4{
         m,
         xf(m, 0, y, 0).mul(Mat4.rotY(time * 0.25)),
         xf(m, 0, y, 0).mul(Mat4.rotY(-time * 0.5)).mul(Mat4.rotX(0.35)),
     };
-    b.draw(.core, &bones, .{ .team = view.teamColor(team), .hit = hit, .hue = style.gold, .crack = hurt });
+    b.draw(.core, &bones, .{ .team = state.color(team), .hit = hit, .hue = style.gold, .crack = hurt });
 }
 
 // ------------------------------------------------------------------ jungle
@@ -480,7 +481,7 @@ pub fn core(b: view.Builder, team: u8, pos: Vec2, time: f32, hurt: f32, hit: [4]
 fn wroot(p: Vec2, face: f32, lift: f32, k: f32, ps: Pose) Mat4 {
     const fall = ease(ps.dead);
     const sink: f32 = if (ps.dead > 2) (ps.dead - 2) * 0.5 else 0;
-    var m = Mat4.translate(p.x, view.gy(p) + lift - sink, -p.y).mul(Mat4.rotY(face)).mul(Mat4.rotX(ps.turn * 0.6));
+    var m = Mat4.translate(p.x, state.gy(p) + lift - sink, -p.y).mul(Mat4.rotY(face)).mul(Mat4.rotX(ps.turn * 0.6));
     m = m.mul(Mat4.rotX(fall * 1.35 - ps.lean[1] * 0.5)).mul(Mat4.rotZ(-ps.lean[0] * 0.5));
     const s = k * (0.2 + 0.8 * ps.spawn);
     return m.mul(Mat4.scale(s, s, s));
@@ -488,7 +489,7 @@ fn wroot(p: Vec2, face: f32, lift: f32, k: f32, ps: Pose) Mat4 {
 
 /// Four legs on a trot (diagonal pairs together); the body lunges and the head snaps on the blow.
 const Quad = struct { asset: assets.Asset, k: f32, fore: [2]f32, hind: [2]f32, z: f32, neck: [2]f32, stride: f32, bob: f32, bite: f32, lunge: f32 };
-fn quad(b: view.Builder, q: Quad, pos: Vec2, face: f32, p: Pose, o: view.Builder.Look) void {
+fn quad(b: Builder, q: Quad, pos: Vec2, face: f32, p: Pose, o: Builder.Look) void {
     const sw = p.swing();
     const ph = p.phase * 1.1;
     const lunge = if (sw > 0) sw * q.lunge else sw * q.lunge * 0.35;
@@ -506,7 +507,7 @@ fn quad(b: view.Builder, q: Quad, pos: Vec2, face: f32, p: Pose, o: view.Builder
     b.draw(q.asset, &bones, o);
 }
 
-pub fn wild(b: view.Builder, kind: data.UnitKind, pos: Vec2, face: f32, p: Pose) void {
+pub fn wild(b: Builder, kind: data.UnitKind, pos: Vec2, face: f32, p: Pose) void {
     const sw = p.swing();
     const fire: [3]f32 = switch (kind) {
         .blue_buff => style.team[0],
@@ -514,7 +515,7 @@ pub fn wild(b: view.Builder, kind: data.UnitKind, pos: Vec2, face: f32, p: Pose)
         else => style.wild,
     };
     const boss = kind == .blue_buff or kind == .red_buff;
-    const o: view.Builder.Look = .{ .team = fire, .hit = p.hit, .frozen = p.frozen, .glow = if (boss) p.windup * 0.8 else -0.4, .crack = std.math.clamp(p.dead, 0, 1) };
+    const o: Builder.Look = .{ .team = fire, .hit = p.hit, .frozen = p.frozen, .glow = if (boss) p.windup * 0.8 else -0.4, .crack = std.math.clamp(p.dead, 0, 1) };
     const ph = p.phase;
     switch (kind) {
         .wolf_big, .wolf => quad(b, .{ .asset = .wolf, .k = if (kind == .wolf) 0.8 else 1.15, .fore = .{ 0.27, 0.56 }, .hind = .{ -0.30, 0.56 }, .z = 0.13, .neck = .{ 0.48, 0.76 }, .stride = 0.75, .bob = 0.05, .bite = 0.45, .lunge = 0.22 }, pos, face, p, o),

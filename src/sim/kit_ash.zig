@@ -87,7 +87,7 @@ pub fn whirl(g: *Game, e: Entity, a: *const Ability) void {
         if (r.get(.pos).p.dist(p) > a.radius + u.radius) continue;
         hit_any = true;
         const s = combat.swing(g, e, bonus);
-        g.hit(.{ .src = e, .dst = r.e, .amount = s.dmg, .dtype = .physical, .flags = s.flags });
+        g.hit(.{ .src = e, .dst = r.e, .amount = s.dmg, .dtype = .physical, .flags = s.flags, .style = a.style });
     }
     if (hit_any and bonus > 0) _ = takeWhet(g, e);
 }

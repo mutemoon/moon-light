@@ -144,7 +144,7 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, topic: []const u8, validate: bool
     if (eq(u8, t, "glow")) return glowSheet(a, topic);
     if (eq(u8, t, "camps") or eq(u8, t, "wild")) return if (eq(u8, t, "wild")) @import("look_camps.zig").wildSheet(a, topic) else @import("look_camps.zig").campSheet(a, topic);
     if (eq(u8, t, "brush")) return @import("look_brush.zig").brushSheet(a, topic);
-    if (eq(u8, t, "bars") or eq(u8, t, "barflow") or eq(u8, t, "barpanel")) return @import("look_bars.zig").barsSheet(a, topic);
+    if (eq(u8, t, "bars") or eq(u8, t, "barflow") or eq(u8, t, "barpanel") or eq(u8, t, "floats")) return @import("look_bars.zig").barsSheet(a, topic);
     if (eq(u8, t, "fog")) return @import("look_fog.zig").fogSheet(a, topic);
     if (eq(u8, t, "fade")) return @import("look_fog.zig").fadeSheet(a, topic);
     if (eq(u8, t, "minimap")) return @import("look_fog.zig").minimapSheet(a, topic);
@@ -504,7 +504,7 @@ fn mapSheet(a: *App, topic: []const u8) !void {
     a.cam.zoom = 22;
     try warm(a, 0.2);
     try s.add("red side: mid");
-    view.side = 0;
+    @import("view_state.zig").side = 0;
     try s.finish(topic);
 }
 

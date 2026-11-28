@@ -2,11 +2,13 @@
 const std = @import("std");
 const c = @import("c");
 const R = @import("renderer.zig");
+const skin_pass = @import("skin_pass.zig");
 const Renderer = R.Renderer;
 const check = R.check;
 const hdr_format = R.hdr_format;
 const depth_format = R.depth_format;
 const max_bloom_levels = R.bloom_levels;
+pub const bloomExtent = skin_pass.bloomExtent;
 
 // ---------------------------------------------------------- swapchain
 
@@ -88,22 +90,9 @@ pub fn createSwapchain(r: *Renderer) !void {
         const e = bloomExtent(se, @min(i, bl - 1));
         r.bloom[i] = try r.createImage(e.width, e.height, hdr_format, rt, 1, c.VK_IMAGE_ASPECT_COLOR_BIT);
     }
-    for (r.post_sets, 0..) |set, i| {
-        const a = if (i == 0 or i == max_bloom_levels + 1) r.hdr.view else r.bloom[i - 1].view;
-        const b = if (i == max_bloom_levels + 1) r.bloom[0].view else a;
-        const ro = c.VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-        const ii = [_]c.VkDescriptorImageInfo{ .{ .sampler = r.sampler, .imageView = a, .imageLayout = ro }, .{ .sampler = r.sampler, .imageView = b, .imageLayout = ro } };
-        const ws: c.VkWriteDescriptorSet = .{ .sType = c.VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = set, .dstBinding = 0, .descriptorCount = 2, .descriptorType = c.VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &ii };
-        c.vkUpdateDescriptorSets(r.dev, 1, &ws, 0, null);
-    }
+    skin_pass.updatePostSets(r.dev, r.sampler, r.hdr, &r.bloom, &r.post_sets);
     const trans: c_int = if (r.profile.transient_msaa_depth) c.VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT else 0;
     r.msaa = try r.createImage(se.width, se.height, hdr_format, @intCast(c.VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | trans), r.profile.samples, c.VK_IMAGE_ASPECT_COLOR_BIT);
     r.depth = try r.createImage(se.width, se.height, depth_format, @intCast(c.VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | trans), r.profile.samples, c.VK_IMAGE_ASPECT_DEPTH_BIT);
     r.needs_resize = false;
-}
-
-
-pub fn bloomExtent(e: c.VkExtent2D, i: usize) c.VkExtent2D {
-    const s: u5 = @intCast(i + 1);
-    return .{ .width = @max(1, e.width >> s), .height = @max(1, e.height >> s) };
 }

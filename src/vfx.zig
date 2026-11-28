@@ -3,7 +3,9 @@
 const std = @import("std");
 const math = @import("math.zig");
 const game = @import("sim/game.zig");
-const view = @import("view.zig");
+const scene = @import("gfx/scene.zig");
+const Builder = @import("gfx/builder.zig").Builder;
+const state = @import("view_state.zig");
 const anim = @import("anim.zig");
 const recipes = @import("recipes.zig");
 const style = @import("style.zig");
@@ -18,7 +20,7 @@ const pi = std.math.pi;
 
 pub const PK = enum(u8) { glow, spark, smoke, star, ring, flame, sliver, cut };
 /// Must match decal.frag.
-pub const DK = enum(u8) { ring, disc, glow, cone, strip, shock, dial, seam, arc, swirl, scorch, ripple, trail, fissure };
+pub const DK = scene.DK;
 
 const Particle = struct {
     p: Vec3,
@@ -38,6 +40,7 @@ const Particle = struct {
     spin: f32,
     stretch: f32,
     seed: f32,
+    over: bool = false,
 };
 
 const Mark = struct {
@@ -99,11 +102,12 @@ const Emit = struct {
     add: f32 = 1,
     stretch: f32 = 0,
     spin: f32 = 0,
+    over: ?bool = null,
 };
 
 /// `h` metres above the floor (or the water) at `p`.
 pub fn at(p: Vec2, h: f32) Vec3 {
-    return .init(p.x, h + @max(view.gy(p), map.terrain.water_level), -p.y);
+    return .init(p.x, h + @max(state.gy(p), map.terrain.water_level), -p.y);
 }
 pub fn dir3(a: f32) Vec3 {
     return .init(@cos(a), 0, -@sin(a));
@@ -134,6 +138,8 @@ pub const Vfx = struct {
     time: f32 = 0,
     focus: Vec2 = .{},
     range: f32 = 40,
+    /// When true, newly emitted particles default to drawing above the model layer.
+    overlay: bool = false,
 
     pub fn reset(v: *Vfx) void {
         v.np = 0;
@@ -143,6 +149,7 @@ pub const Vfx = struct {
         v.nc = 0;
         v.shake = 0;
         v.hurt = 0;
+        v.overlay = false;
         v.anims = .{};
     }
 
@@ -188,6 +195,7 @@ pub const Vfx = struct {
                 .spin = (v.rnd() - 0.5) * 2 * e.spin,
                 .stretch = e.stretch,
                 .seed = v.rnd(),
+                .over = e.over orelse v.overlay,
             };
             v.np += 1;
         }
@@ -296,7 +304,7 @@ pub const Vfx = struct {
         }
     }
     /// 3D trail through the last frames of a moving weapon. `inner` 0..1 = how far toward the grip it reaches.
-    pub fn ribbon(v: *Vfx, b: view.Builder, pts: []const [2]Vec3, inner: f32, over: f32, col: [3]f32, a: f32) void {
+    pub fn ribbon(v: *Vfx, b: Builder, pts: []const [2]Vec3, inner: f32, over: f32, col: [3]f32, a: f32) void {
         _ = v;
         if (pts.len < 3) return;
         const sub = 4;
@@ -342,7 +350,7 @@ pub const Vfx = struct {
         v.emit(.{ .kind = .glow, .n = 1, .p = p, .life = .{ dur, dur }, .s0 = r, .s1 = r * 0.3, .col = k3(col, 1.6) });
     }
     /// Straight bright filament, drawn this frame only.
-    pub fn line(v: *Vfx, b: view.Builder, p0: Vec3, p1: Vec3, w: f32, col: [3]f32, a: f32) void {
+    pub fn line(v: *Vfx, b: Builder, p0: Vec3, p1: Vec3, w: f32, col: [3]f32, a: f32) void {
         _ = v;
         const c = p0.add(p1).mul(0.5);
         const h = p1.sub(p0).mul(0.5);
@@ -360,10 +368,10 @@ pub const Vfx = struct {
 
 
     /// Emission from live entities plus integration of everything in flight.
-    pub fn update(v: *Vfx, g: *Game, b: view.Builder, cam: *const view.Camera, alpha: f32, dt: f32) void {
+    pub fn update(v: *Vfx, g: *Game, b: Builder, focus_units: Vec2, zoom: f32, alpha: f32, dt: f32) void {
         v.time += dt;
-        v.focus = cam.at.mul(1.0 / map.unit_per_m);
-        v.range = cam.zoom * 1.35;
+        v.focus = focus_units.mul(1.0 / map.unit_per_m);
+        v.range = zoom * 1.35;
         v.shake = @max(0, v.shake - dt * 1.9);
         v.hurt = @max(0, v.hurt - dt * 1.4);
         recipes.frame(v, g, b, alpha, dt);
@@ -389,7 +397,7 @@ pub const Vfx = struct {
         v.emit(.{ .kind = .glow, .n = 1, .p = p, .life = .{ 0.001, 0.001 }, .s0 = s, .s1 = s, .col = col });
     }
 
-    fn integrate(v: *Vfx, b: view.Builder, dt: f32) void {
+    fn integrate(v: *Vfx, b: Builder, dt: f32) void {
         var i: usize = 0;
         while (i < v.np) {
             const p = &v.parts[i];
@@ -404,7 +412,7 @@ pub const Vfx = struct {
             p.v = p.v.mul(@exp(-p.drag * dt));
             p.v.y -= p.grav * dt;
             p.p = p.p.add(p.v.mul(dt));
-            const fl = if (p.grav > 0) view.gy(.{ .x = p.p.x, .y = -p.p.z }) + 0.03 else 0;
+            const fl = if (p.grav > 0) state.gy(.{ .x = p.p.x, .y = -p.p.z }) + 0.03 else 0;
             if (p.grav > 0 and p.p.y < fl) {
                 p.p.y = fl;
                 p.v = .init(p.v.x * 0.6, -p.v.y * 0.4, p.v.z * 0.6);
@@ -419,7 +427,8 @@ pub const Vfx = struct {
                 else => if (single) 1 else 1 - t * t,
             };
             const ax = p.v.mul(p.stretch);
-            b.s.particles.append(b.gpa, .{
+            const list = if (p.over) &b.s.particles_top else &b.s.particles;
+            list.append(b.gpa, .{
                 .pos_size = .{ p.p.x, p.p.y, p.p.z, @max(size, 0.004) },
                 .color = .{ col[0], col[1], col[2], p.alpha * fade },
                 .axis = .{ ax.x, ax.y, ax.z, p.rot },
@@ -474,7 +483,7 @@ pub const Vfx = struct {
             } else {
                 p.v.y -= 16 * dt;
                 p.p = p.p.add(p.v.mul(dt));
-                const rest = view.gy(.{ .x = p.p.x, .y = -p.p.z }) + p.s.y * 0.4;
+                const rest = state.gy(.{ .x = p.p.x, .y = -p.p.z }) + p.s.y * 0.4;
                 if (p.p.y < rest) {
                     p.p.y = rest;
                     p.v = .init(p.v.x * 0.5, -p.v.y * 0.35, p.v.z * 0.5);

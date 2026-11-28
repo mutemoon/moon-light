@@ -2,7 +2,8 @@
 const std = @import("std");
 const math = @import("math.zig");
 const game = @import("sim/game.zig");
-const view = @import("view.zig");
+const state = @import("view_state.zig");
+const Builder = @import("gfx/builder.zig").Builder;
 const vfx = @import("vfx.zig");
 const anim = @import("anim.zig");
 const style = @import("style.zig");
@@ -32,7 +33,7 @@ pub fn cast(v: *Vfx, c: anytype) void {
     v.anims.get(c.src).play(anim.clips(.ash).casts[c.slot]);
 }
 
-pub fn release(v: *Vfx, g: *game.Game, c: anytype) void {
+pub fn release(v: *Vfx, c: anytype) void {
     const cp = wm(c.p);
     switch (c.a.style) {
         .whet => { // the edge wakes: one long glint along the blade side, ash shaken off
@@ -40,14 +41,12 @@ pub fn release(v: *Vfx, g: *game.Game, c: anytype) void {
             v.splinter(at(cp.add(side), 1.05), dir3(c.dir + 0.25), 1.1, 0.07, k3(hue, 1.4), 0.22, .cut);
             v.flash(at(cp.add(side), 1.1), 0.7, hue, 0.14);
             v.emit(.{ .kind = .spark, .n = 9, .p = at(cp.add(side), 1.0), .jitter = 0.2, .dir = .init(0, -1, 0), .speed = .{ 0.3, 1.2 }, .spread = 0.5, .grav = 3, .drag = 1.5, .life = .{ 0.4, 0.8 }, .s0 = 0.035, .col = k3(style.ash, 1.2) });
-            _ = g;
         },
         else => {},
     }
 }
 
-pub fn area(v: *Vfx, g: *game.Game, e: anytype) void {
-    _ = g;
+pub fn area(v: *Vfx, e: anytype) void {
     const p = wm(e.p);
     const r = mm(e.radius);
     switch (e.a.style) {
@@ -67,7 +66,7 @@ pub fn area(v: *Vfx, g: *game.Game, e: anytype) void {
 }
 
 /// A snag that is only moonlight: dissolving, faintly lit from within. `life` 0..1 fades it in.
-fn trunk(v: *Vfx, b: view.Builder, p: Vec2, life: f32, dt: f32, seed: f32) void {
+fn trunk(v: *Vfx, b: Builder, p: Vec2, life: f32, dt: f32, seed: f32) void {
     // The great fallen trunk, stood back up on its torn roots; each one a little different in height and lean.
     const s = 0.40 + 0.05 * @sin(seed * 7.1);
     const yaw = seed * 2.3;
@@ -82,8 +81,8 @@ fn trunk(v: *Vfx, b: view.Builder, p: Vec2, life: f32, dt: f32, seed: f32) void 
 fn crumble(v: *Vfx, p: Vec2) void {
     for (0..5) |i| {
         const h = 0.2 + @as(f32, @floatFromInt(i)) * 0.45;
-        v.emit(.{ .kind = .smoke, .n = 2, .p = at(p, h), .jitter = 0.18, .up = 0.6 + 0.2 * h, .drag = 1.6, .life = .{ 0.5 + 0.12 * h, 0.9 + 0.12 * h }, .s0 = 0.25, .s1 = 0.7, .col = k3(style.ash, 0.9), .alpha = 0.35, .add = 0 });
-        v.emit(.{ .kind = .glow, .n = 4, .p = at(p, h), .jitter = 0.2, .up = 1.2, .drag = 1, .life = .{ 0.3, 0.7 }, .s0 = 0.05, .col = k3(moon, 1.6) });
+        v.emit(.{ .kind = .smoke, .n = 2, .p = at(p, h), .jitter = 0.18, .up = 0.6 + 0.2 * h, .drag = 1.6, .life = .{ 0.35 + 0.08 * h, 0.60 + 0.08 * h }, .s0 = 0.22, .s1 = 0.62, .col = k3(style.ash, 0.9), .alpha = 0.32, .add = 0 });
+        v.emit(.{ .kind = .glow, .n = 4, .p = at(p, h), .jitter = 0.2, .up = 1.2, .drag = 1, .life = .{ 0.22, 0.48 }, .s0 = 0.05, .col = k3(moon, 1.6) });
     }
 }
 
@@ -110,9 +109,9 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
             const dir = d.mul(1 / l);
             const seg: f32 = @floatFromInt(@min(k.seg, 2));
             const w = 0.09 + 0.05 * seg;
-            v.splinter(at(p, 1.0), dir3(dir.angle()), l, w, k3(moon, 1.3 + 0.3 * seg), 0.24 + 0.05 * seg, .cut);
-            v.splinter(at(p.add(dir.mul(0.2)), 1.15), dir3(dir.angle() + 0.015), l * 0.9, w * 0.55, k3(hue, 1.6 + 0.4 * seg), 0.30 + 0.06 * seg, .cut);
-            v.mark(.{ .p = p.add(dir.mul(l * 0.5)), .r = l * 0.5, .ry = mm(110) * (0.6 + 0.2 * seg), .dur = 0.55 + 0.15 * seg, .col = hue, .a = 0.8, .kind = .trail, .rot = dir.angle(), .add = 1 });
+            v.splinter(at(p, 1.0), dir3(dir.angle()), l, w, k3(moon, 1.3 + 0.3 * seg), 0.15 + 0.03 * seg, .cut);
+            v.splinter(at(p.add(dir.mul(0.2)), 1.15), dir3(dir.angle() + 0.015), l * 0.9, w * 0.55, k3(hue, 1.6 + 0.4 * seg), 0.18 + 0.04 * seg, .cut);
+            v.mark(.{ .p = p.add(dir.mul(l * 0.5)), .r = l * 0.5, .ry = mm(110) * (0.6 + 0.2 * seg), .dur = 0.24 + 0.06 * seg, .col = hue, .a = 0.8, .kind = .trail, .rot = dir.angle(), .add = 1 });
             const n: usize = @intFromFloat(@min(40, l * (3 + seg)));
             for (0..n) |_| {
                 const t = v.rnd();
@@ -148,10 +147,10 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
 }
 
 /// Per frame: drawn trunks and their legs, the vault telegraph, flight wakes, the whet glint.
-pub fn live(v: *Vfx, b: view.Builder, g: *game.Game, h: anytype, e: game.Entity, team: u8, st: *anim.State, p: Vec2, dash: ?f32, dt: f32) void {
+pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: anytype, e: game.Entity, team: u8, st: *anim.State, p: Vec2, dash: ?f32, dt: f32) void {
     _ = st;
     const k = &h.kit.ash;
-    const tc = view.teamColor(@intCast(team));
+    const tc = state.color(@intCast(team));
     const a3 = &data.hero(h.kind).abilities[3];
     switch (k.phase) {
         .none => {},

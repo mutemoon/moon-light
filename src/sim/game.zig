@@ -523,7 +523,7 @@ pub const Game = struct {
             h.blink_cd = @max(0, h.blink_cd - dt);
             h.lifeline_cd = @max(0, h.lifeline_cd - dt);
             h.cast_lock = @max(0, h.cast_lock - dt);
-            if (g.time > first_wave) g.giveGold(r.e, 1.9 * dt, false);
+            if (g.time > first_wave) g.giveGold(r.e, 1.9 * dt, null);
             if (!u.alive) {
                 if (g.absent[u.team][h.slot]) continue;
                 h.respawn -= dt;
@@ -604,11 +604,12 @@ pub const Game = struct {
 
     // -------------------------------------------------------------- economy
 
-    pub fn giveGold(g: *Game, e: Entity, amount: f32, show: bool) void {
+    /// Awards gold to `e`; when `at` is set, emits a pickup event at that world position (the slain unit).
+    pub fn giveGold(g: *Game, e: Entity, amount: f32, at: ?Vec2) void {
         const h = g.w.get(e, .hero) orelse return;
         h.gold += amount;
         h.total_gold += amount;
-        if (show) g.emit(.{ .gold = .{ .p = g.w.get(e, .pos).?.p, .amount = amount, .hero = e } });
+        if (at) |p| g.emit(.{ .gold = .{ .p = p, .amount = amount, .hero = e } });
     }
 
     pub fn giveXp(g: *Game, e: Entity, amount: f32) void {

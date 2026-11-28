@@ -124,8 +124,9 @@ fn findUnit(a: *App, ours: bool) ?game.Entity {
     while (q.next()) |row| {
         if (a.g.aliveUnit(row.e) == null) continue;
         const team = row.get(.unit).team;
-        if (ours and team != view.side) continue;
-        if (!ours and (team == view.side or !a.g.aimable(row.e, view.side))) continue;
+        const vs = @import("view_state.zig").side;
+        if (ours and team != vs) continue;
+        if (!ours and (team == vs or !a.g.aimable(row.e, vs))) continue;
         if (row.e == a.g.player) continue;
         return row.e;
     }

@@ -101,7 +101,7 @@ pub fn netSheet(a: *App, invite: []const u8) !void {
             if (orders <= 0 and !a.selecting) {
                 orders = 1;
                 a.g.command(a.g.player, .{ .level = 0 });
-                a.g.command(a.g.player, .{ .attack_move = game.map.forTeam(game.map.core, 1 - view.side) });
+                a.g.command(a.g.player, .{ .attack_move = game.map.forTeam(game.map.core, 1 - @import("view_state.zig").side) });
             }
             a.io.sleep(.fromMilliseconds(8), clock) catch {};
         }

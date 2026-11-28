@@ -110,9 +110,11 @@ void main() {
             a = (in_ + 0.20 * smoothstep(w * 2.6 + 0.04, 0.0, d0)) * run * smoothstep(1.0, 0.0, t + x * 0.25);
             hot = in_ * run * smoothstep(0.22, 0.0, t) * 0.6;
         }
-    } else {                  // energy trail along +x, head at x=1
+    } else {                  // energy trail along +x, head at x=1; timed trails (t>0) shrink from tail to tip
         float n = fbm(vec2(v_uv.x * 4.0 - time * 7.0, v_uv.y * 2.0 + seed));
-        a = pow(max(v_uv.x * 0.5 + 0.5, 0.0), 2.0) * smoothstep(1.0, 0.0, abs(v_uv.y) + (n - 0.5) * 0.5) * smoothstep(1.0, 0.9, v_uv.x);
+        float fade = (1.0 - t) * (1.0 - t);
+        float shrink = mix(1.0, smoothstep(-0.85 + t * 1.65, 0.95, v_uv.x), step(0.001, t));
+        a = pow(max(v_uv.x * 0.5 + 0.5, 0.0), 2.0) * smoothstep(1.0, 0.0, abs(v_uv.y) + (n - 0.5) * 0.5) * smoothstep(1.0, 0.9, v_uv.x) * fade * shrink;
         hot = a * smoothstep(0.4, 0.0, abs(v_uv.y));
     }
     vec3 base = srgb(v_color.rgb);

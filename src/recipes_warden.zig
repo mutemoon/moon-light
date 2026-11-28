@@ -2,7 +2,8 @@
 const std = @import("std");
 const math = @import("math.zig");
 const game = @import("sim/game.zig");
-const view = @import("view.zig");
+const state = @import("view_state.zig");
+const Builder = @import("gfx/builder.zig").Builder;
 const vfx = @import("vfx.zig");
 const anim = @import("anim.zig");
 const style = @import("style.zig");
@@ -30,12 +31,12 @@ fn mm(x: f32) f32 {
     return x * toM;
 }
 
-pub fn cast(v: *Vfx, _: *game.Game, c: anytype) void {
+pub fn cast(v: *Vfx, c: anytype) void {
     v.anims.get(c.src).play(clips.casts[c.slot]);
 }
 
 /// Windup finished: what leaves the body. Ground damage is drawn by `area`.
-pub fn release(v: *Vfx, _: *game.Game, c: anytype) void {
+pub fn release(v: *Vfx, c: anytype) void {
     const cp = wm(c.p);
     switch (c.a.style) {
         .mend => { // gold runs inward along the ground, then the seams shut
@@ -154,9 +155,9 @@ fn sherdPos(o: anytype, i: usize) Vec3 {
 }
 
 /// Per frame: breathing kiln, weapon trails, telegraphs, dash wake, the open shell.
-pub fn live(v: *Vfx, b: view.Builder, h: anytype, team: u8, st: *anim.State, p: Vec2, face: f32, dash: ?f32, dt: f32) void {
+pub fn live(v: *Vfx, b: Builder, h: anytype, team: u8, st: *anim.State, p: Vec2, face: f32, dash: ?f32, dt: f32) void {
     const o = st.out orelse return;
-    const tc = view.teamColor(@intCast(team));
+    const tc = state.color(@intCast(team));
     const def = data.hero(h.kind);
     const chest = @intFromEnum(sk.Bone.chest);
     const heat = st.heat + st.crack * 0.5 + (if (dash != null) @as(f32, 1.5) else 0);

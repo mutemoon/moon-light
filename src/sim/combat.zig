@@ -168,10 +168,7 @@ pub fn controlSystem(g: *Game) void {
         if (unstoppable) {
             target = at.target;
         } else switch (o.kind) {
-            .idle => {
-                if (hero != null) target = nearestEnemy(g, pos.p, u.team, st.range + u.radius, false);
-                if (target.isNone()) movement.stop(m);
-            },
+            .idle => movement.stop(m),
             .move => {
                 movement.moveTo(g, m, pos.p, o.point);
                 if (pos.p.dist(g.nav.snap(o.point)) < 15) {
@@ -244,9 +241,11 @@ pub fn launch(g: *Game, e: Entity, target: Entity) void {
     const u = g.w.get(e, .unit).?;
     const at = g.w.get(e, .attack).?;
     u.reveal = 1.2;
-    const sw = swing(g, e, if (u.kind == .hero) kits.ash.takeWhet(g, e) else 0);
+    const whet_bonus = if (u.kind == .hero) kits.ash.takeWhet(g, e) else 0;
+    const sw = swing(g, e, whet_bonus);
     var dmg = sw.dmg;
     const flags = sw.flags;
+    const hit_style: ?data.Style = if (whet_bonus > 0) .whet else null;
     const tu = g.w.get(target, .unit).?;
     if (u.kind == .tower) {
         dmg = towerShot(g, e, target);
@@ -254,7 +253,7 @@ pub fn launch(g: *Game, e: Entity, target: Entity) void {
         dmg *= 1.6;
     }
     if (at.proj_speed <= 0) {
-        g.hit(.{ .src = e, .dst = target, .amount = dmg, .dtype = .physical, .flags = flags });
+        g.hit(.{ .src = e, .dst = target, .amount = dmg, .dtype = .physical, .flags = flags, .style = hit_style });
         return;
     }
     const p = g.w.get(e, .pos).?.p;
@@ -506,7 +505,7 @@ fn apply(g: *Game, d: types.DamageEvent) void {
             shp.hp = @min(shp.max, shp.hp + dealt * vamp);
         }
     }
-    if (shown >= 1) g.emit(.{ .damage = .{ .p = g.w.get(d.dst, .pos).?.p, .amount = shown, .dtype = d.dtype, .crit = d.flags.crit, .basic = d.flags.basic, .src = d.src, .dst = d.dst } });
+    if (shown >= 1) g.emit(.{ .damage = .{ .p = g.w.get(d.dst, .pos).?.p, .amount = shown, .dtype = d.dtype, .crit = d.flags.crit, .basic = d.flags.basic, .style = d.style, .src = d.src, .dst = d.dst } });
     if (hp.hp <= 0) die(g, d.dst, d.src);
 }
 
@@ -545,7 +544,7 @@ fn die(g: *Game, e: Entity, killer_in: Entity) void {
         .melee, .ranged, .siege => {
             if (g.w.get(killer, .hero)) |h| {
                 h.cs += 1;
-                g.giveGold(killer, u.gold, true);
+                g.giveGold(killer, u.gold, pos);
             }
             shareXp(g, pos, enemy, u.xp);
             g.w.kill(e);
@@ -553,8 +552,8 @@ fn die(g: *Game, e: Entity, killer_in: Entity) void {
         .tower => {
             g.towers_lost[u.team] += 1;
             g.nav.circle(pos, map.tower_radius, false);
-            for (g.heroes[enemy]) |h| g.giveGold(h, 130, false);
-            g.giveGold(killer, u.gold, true);
+            for (g.heroes[enemy]) |h| g.giveGold(h, 130, null);
+            g.giveGold(killer, u.gold, pos);
             shareXp(g, pos, enemy, u.xp);
             g.w.kill(e);
         },
@@ -562,8 +561,8 @@ fn die(g: *Game, e: Entity, killer_in: Entity) void {
             const t = g.w.get(e, .tower).?;
             t.relight = data.relight_time;
             g.lane_open[u.team][t.lane] = true;
-            for (g.heroes[enemy]) |h| g.giveGold(h, 60, false);
-            g.giveGold(killer, u.gold, true);
+            for (g.heroes[enemy]) |h| g.giveGold(h, 60, null);
+            g.giveGold(killer, u.gold, pos);
             shareXp(g, pos, enemy, u.xp);
         },
         .core => {
@@ -603,13 +602,13 @@ fn heroDeath(g: *Game, e: Entity, killer: Entity) void {
     if (g.w.get(killer, .hero)) |kh| {
         kh.kills += 1;
         kh.streak +|= 1;
-        g.giveGold(killer, bounty, true);
+        g.giveGold(killer, bounty, pos);
     }
     for (hp.credits) |c| {
         if (c.hero.eql(killer) or g.time - c.time > 10) continue;
         if (g.w.get(c.hero, .hero)) |ah| {
             ah.assists += 1;
-            g.giveGold(c.hero, 110, true);
+            g.giveGold(c.hero, 110, pos);
         }
     }
     hp.credits = @splat(.{});
@@ -660,4 +659,20 @@ test "attack_move targets enemy closest to cursor within acquisition range" {
     // Attack-move far away at (6500, 5000) still ignores far_cursor (out of hero's 700 range) and engages near_cursor on the way.
     try std.testing.expect(!nearestEnemyTo(g, hpos.p, .{ .x = 6500, .y = 5000 }, 0, 700, true).eql(far_cursor));
     try std.testing.expect(nearestEnemyTo(g, hpos.p, .{ .x = 6500, .y = 5000 }, 0, 700, true).eql(near_cursor));
+}
+
+test "idle hero does not auto-attack enemies in range" {
+    const g = try Game.create(std.testing.allocator, .{ .sandbox = true });
+    defer g.destroy();
+
+    const p = g.player;
+    const foe = g.heroes[1][0];
+    const spot: Vec2 = .{ .x = 7000, .y = 7000 };
+    g.teleport(p, spot);
+    g.teleport(foe, spot.add(.{ .x = 120, .y = 0 }));
+    const hp0 = g.w.get(foe, .health).?.hp;
+    for (0..60) |_| g.tick();
+    try std.testing.expectEqual(hp0, g.w.get(foe, .health).?.hp);
+    try std.testing.expectEqual(@as(f32, 0), g.w.get(p, .attack).?.windup);
+    try std.testing.expect(g.w.get(p, .attack).?.cd <= 0);
 }

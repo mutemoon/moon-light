@@ -144,7 +144,7 @@ pub fn slain(g: *Game, e: Entity, killer: Entity, p: Vec2) void {
     const c = &g.camps[g.w.get(e, .wild).?.camp];
     if (g.w.get(killer, .hero)) |h| {
         h.cs += 1;
-        g.giveGold(killer, u.gold, true);
+        g.giveGold(killer, u.gold, p);
         combat.shareXp(g, p, g.w.get(killer, .unit).?.team, u.xp);
         const b = g.w.get(killer, .buffs).?;
         switch (u.kind) {

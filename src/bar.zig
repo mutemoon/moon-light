@@ -164,21 +164,24 @@ pub fn meter(u: *ui.Ui, r: Rect, g: *const Gauge, col: ui.Color, a: f32, pulse: 
     };
     const p: f32 = if (pulse) 1 else 0;
     const mode: f32 = if (kind == .head) 8 else 10;
-    u.quad(r, .{ p, kind_id, p, kind_id }, .{ col[0], col[1], col[2], a }, .{ t, g.jolt, k, phase(r) }, .{ mode, 0, 0, f });
+    // Overhead bars move across the screen every frame, so keep a fixed phase instead of hashing r.xy.
+    const ph: f32 = if (kind == .head) 0.25 else phase(r);
+    u.quad(r, .{ p, kind_id, p, kind_id }, .{ col[0], col[1], col[2], a }, .{ t, g.jolt, k, ph }, .{ mode, 0, 0, f });
     if (max_hp > 100 and r.w >= 30) {
-        const inner_h = @max(2.0, r.h - 2);
+        const px_s = 1.0 / u.k;
+        const inner_h = @max(2.0 * px_s, r.h - 2 * px_s);
         const px_per_100 = r.w * 100.0 / max_hp;
-        const minor_w: f32 = if (max_hp > 2000) 1.4 else 1.0;
-        const major_w: f32 = if (max_hp > 2000) 2.0 else 1.5;
+        const minor_w: f32 = if (max_hp > 2000) @max(px_s, u.snap(1.4)) else px_s;
+        const major_w: f32 = if (max_hp > 2000) u.snap(2.0) else @max(px_s, u.snap(1.5));
         var v: u32 = 100;
         while (@as(f32, @floatFromInt(v)) < max_hp) : (v += 100) {
             const major = (v % 1000 == 0);
             if (!major and px_per_100 < 2.5) continue;
-            const tx = r.x + r.w * (@as(f32, @floatFromInt(v)) / max_hp);
             const tw: f32 = if (major) major_w else minor_w;
-            const th: f32 = if (major) inner_h * 0.85 else inner_h * 0.45;
+            const rel_x = u.snap(r.w * (@as(f32, @floatFromInt(v)) / max_hp) - tw * 0.5);
+            const th: f32 = u.snap(if (major) inner_h * 0.85 else inner_h * 0.45);
             const ta: f32 = if (major) 0.82 * a else 0.52 * a;
-            u.rect(.{ .x = tx - tw * 0.5, .y = r.y + 1, .w = tw, .h = th }, ui.rgba(style.ink, ta));
+            u.rect(.{ .x = r.x + rel_x, .y = r.y + px_s, .w = tw, .h = th }, ui.rgba(style.ink, ta));
         }
     }
 }
@@ -190,7 +193,7 @@ pub fn shield(u: *ui.Ui, r: Rect, a: f32, panel: bool) void {
         u.quad(r, @splat(0), ui.rgba(style.moon, 0.6 * a), .{ 0, 0, 0, phase(r) }, .{ 11, 0, 0, 1 });
         return;
     }
-    u.quad(r, .{ 0, 2, 0, 2 }, ui.rgba(style.moon, 0.95 * a), .{ 0, 0, 0, phase(r) }, .{ 8, 0, 0, 1 });
+    u.quad(r, .{ 0, 2, 0, 2 }, ui.rgba(style.moon, 0.95 * a), .{ 0, 0, 0, 0.25 }, .{ 8, 0, 0, 1 });
 }
 
 /// A bar that has died: it shrinks into the middle of its last place and greys out.

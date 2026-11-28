@@ -2,7 +2,8 @@
 const std = @import("std");
 const math = @import("math.zig");
 const game = @import("sim/game.zig");
-const view = @import("view.zig");
+const state = @import("view_state.zig");
+const Builder = @import("gfx/builder.zig").Builder;
 const vfx = @import("vfx.zig");
 const style = @import("style.zig");
 const data = game.data;
@@ -15,7 +16,6 @@ const Vec3 = math.Vec3;
 const Mat4 = math.Mat4;
 const Game = game.Game;
 const Vfx = vfx.Vfx;
-const Builder = view.Builder;
 const at = vfx.at;
 const dir3 = vfx.dir3;
 const k3 = vfx.k3;
@@ -36,10 +36,10 @@ fn kindOf(g: *Game, e: game.Entity) data.HeroKind {
 pub fn event(v: *Vfx, g: *Game, ev: game.Event) void {
     switch (ev) {
         .damage => |d| hits.damage(v, g, d),
-        .cast => |c| if (kindOf(g, c.src) == .warden) warden.cast(v, g, c) else ash.cast(v, c),
-        .release => |c| if (kindOf(g, c.src) == .warden) warden.release(v, g, c) else ash.release(v, g, c),
+        .cast => |c| if (kindOf(g, c.src) == .warden) warden.cast(v, c) else ash.cast(v, c),
+        .release => |c| if (kindOf(g, c.src) == .warden) warden.release(v, c) else ash.release(v, c),
         .cancel => |c| v.anims.get(c.src).clip = null,
-        .area => |a| if (kindOf(g, a.src) == .warden) warden.area(v, g, a) else ash.area(v, g, a),
+        .area => |a| if (kindOf(g, a.src) == .warden) warden.area(v, g, a) else ash.area(v, a),
         .shot => |s| onShot(v, g, s),
         .kill => |k| onKill(v, k),
         .kit => |k| switch (k.tag) {
@@ -63,13 +63,13 @@ fn onShot(v: *Vfx, g: *Game, s: anytype) void {
     const d = dir3(s.dir);
     switch (u.kind) {
         .tower => {
-            const col = view.teamColor(@intCast(u.team));
+            const col = state.color(@intCast(u.team));
             v.flash(at(sp, 4.4), 1.8, col, 0.22);
             v.light(at(sp, 4.4), k3(col, 3), 8, 0.25);
         },
         .siege => {
             const p = at(sp, 1.1).add(d.mul(0.7));
-            v.flash(p, 0.8, view.teamColor(@intCast(u.team)), 0.15);
+            v.flash(p, 0.8, state.color(@intCast(u.team)), 0.15);
             v.mist(sp.add(Vec2.fromAngle(s.dir).mul(0.8)), 0.1, 4, 1.2);
         },
         .hero => {},
@@ -80,7 +80,7 @@ fn onShot(v: *Vfx, g: *Game, s: anytype) void {
 
 fn onKill(v: *Vfx, k: anytype) void {
     const kp = wm(k.p);
-    const tc = view.teamColor(@intCast(k.team));
+    const tc = state.color(@intCast(k.team));
     switch (k.victim_kind) {
         .tower, .core, .barracks => {
             const big: f32 = if (k.victim_kind == .core) 2 else 1;
@@ -146,20 +146,20 @@ fn projectiles(v: *Vfx, g: *Game, b: Builder, alpha: f32, dt: f32) void {
             b.decalX(p.sub(Vec2.fromAngle(face).mul(1.3)), 1.7, 0.6, col, 0.9, .trail, face, 0, h, 1, 0, 2);
             b.light(w, k3(col, 2), 5);
         } else if (is_tower) {
-            const tc = view.teamColor(@intCast(pr.team));
+            const tc = state.color(@intCast(pr.team));
             v.part1(w, 0.6, k3(moon, 1.6));
             v.part1(w, 1.3, k3(tc, 1.8));
             v.emit(.{ .kind = .glow, .n = v.rate(100, dt), .p = w, .jitter = 0.12, .life = .{ 0.2, 0.4 }, .s0 = 0.38, .col = k3(tc, 1.2) });
             b.light(w, k3(tc, 2), 5);
         } else if (u != null and u.?.kind == .siege) {
-            b.prop(.rubble, Mat4.trs(w, v.time * 5, 0, .init(0.4, 0.4, 0.4)), view.teamColor(@intCast(pr.team)));
-            v.part1(w, 0.5, k3(view.teamColor(@intCast(pr.team)), 1.4));
+            b.prop(.rubble, Mat4.trs(w, v.time * 5, 0, .init(0.4, 0.4, 0.4)), state.color(@intCast(pr.team)));
+            v.part1(w, 0.5, k3(state.color(@intCast(pr.team)), 1.4));
         } else if (g.w.get(pr.src, .hero) != null) {
             v.part1(w, 0.35, k3(moon, 1.8));
             v.part1(w, 0.7, k3(col, 1.6));
             if (pr.flags.crit) v.part1(w, 0.9, k3(gold, 1.6));
         } else {
-            v.part1(w, 0.36, k3(view.teamColor(@intCast(pr.team)), 1.6));
+            v.part1(w, 0.36, k3(state.color(@intCast(pr.team)), 1.6));
         }
     }
 }
@@ -173,7 +173,7 @@ fn zones(v: *Vfx, g: *Game, b: Builder) void {
         const r = a.radius * toM;
         if (!v.visible(p)) continue;
         const f = std.math.clamp(1 - z.delay / @max(z.total_delay, 0.01), 0, 1);
-        const tc = view.teamColor(@intCast(z.team));
+        const tc = state.color(@intCast(z.team));
         b.ring(p, r, 0.10, tc, 0.9);
         b.decalX(p, r, r, a.color, 0.5 + f * 0.5, .dial, 0, f, 0.07, 1, f, 1);
         b.light(at(p, 1), k3(a.color, f * 2), 7);
@@ -183,7 +183,7 @@ fn zones(v: *Vfx, g: *Game, b: Builder) void {
 fn units(v: *Vfx, g: *Game, b: Builder, alpha: f32, dt: f32) void {
     var q = g.w.query(&.{ .unit, .pos, .buffs });
     while (q.next()) |row| {
-        if (!row.get(.unit).alive or !g.seen(row.e, view.side)) continue;
+        if (!row.get(.unit).alive or !g.seen(row.e, state.side)) continue;
         const ps = row.get(.pos);
         const p = ps.prev.lerp(ps.p, alpha).mul(toM);
         const hero = g.w.get(row.e, .hero);
@@ -233,7 +233,7 @@ fn structures(v: *Vfx, g: *Game, b: Builder, dt: f32) void {
         const u = row.get(.unit);
         const p = wm(row.get(.pos).p);
         if (!u.alive or !v.visible(p)) continue;
-        const tc = view.teamColor(@intCast(u.team));
+        const tc = state.color(@intCast(u.team));
         const top: f32 = if (u.kind == .core) 3.2 else if (u.kind == .barracks) 1.0 else 4.4;
         if (row.get(.tower).vulnerable) v.motes(at(p, top), v.rate(5, dt), 0.6, tc, 0.5);
         if (u.kind == .core) b.light(at(p, 3), k3(tc, 1.3), 8) else b.light(at(p, top), k3(tc, 0.7), 6);
@@ -243,8 +243,8 @@ fn structures(v: *Vfx, g: *Game, b: Builder, dt: f32) void {
     for (0..2) |t| {
         const p = wm(map.forTeam(map.fountain, @intCast(t)));
         if (!v.visible(p)) continue;
-        b.decalX(p, map.fountain_radius * toM, map.fountain_radius * toM, view.teamColor(@intCast(t)), 0.45, .dial, 0, 1, 0.06, 1, 0, 1);
-        v.motes(at(p, 0.1), v.rate(10, dt), map.fountain_radius * toM, view.teamColor(@intCast(t)), 0.9);
+        b.decalX(p, map.fountain_radius * toM, map.fountain_radius * toM, state.color(@intCast(t)), 0.45, .dial, 0, 1, 0.06, 1, 0, 1);
+        v.motes(at(p, 0.1), v.rate(10, dt), map.fountain_radius * toM, state.color(@intCast(t)), 0.9);
     }
 }
 

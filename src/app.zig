@@ -3,7 +3,7 @@ const std = @import("std");
 const c = @import("c");
 const math = @import("math.zig");
 const game = @import("sim/game.zig");
-const view = @import("view.zig");
+const view = @import("view.zig"); const view_state = @import("view_state.zig");
 const scatter = @import("scatter.zig");
 const hud_mod = @import("hud.zig");
 const ui_mod = @import("ui.zig");
@@ -197,7 +197,7 @@ pub const App = struct {
     /// Replace the match (dev shots and rematches).
     pub fn newGame(a: *App, opt: game.Options) !void {
         const next = try Game.create(a.gpa, opt);
-        view.side = opt.side; @import("view_state.zig").side = opt.side;
+        view_state.side = opt.side;
         a.g.destroy();
         a.g = next;
         a.fx.reset();
@@ -362,12 +362,12 @@ pub const App = struct {
             .bots => |b| h.gate.bots.store(b, .monotonic),
             .start => h.gate.begin.store(true, .release),
         };
-        const open = g.surrender[view.side].left > 0;
+        const open = g.surrender[view_state.side].left > 0;
         if (a.voting and !open and g.winner == null) a.hud.say("投降没有通过", .{});
         a.voting = open;
-        if (menu.vote(ui, g, view.side)) |yes| g.command(g.player, .{ .surrender = yes });
+        if (menu.vote(ui, g, view_state.side)) |yes| g.command(g.player, .{ .surrender = yes });
         if (g.winner != null and !a.pause.open and (menu.endButton(ui, a.in_match.len > 0) or input.hit(Key.enter))) return a.leave();
-        switch (a.pause.draw(ui, a.matchKind(), g, view.side)) {
+        switch (a.pause.draw(ui, a.matchKind(), g, view_state.side)) {
             .none => {},
             .surrender => g.command(g.player, .{ .surrender = true }),
             .leave => return a.leave(),
@@ -475,11 +475,10 @@ pub const App = struct {
         var g = a.g;
 
         // ---------------------------------------------------------- input
-        cam.lift += (@max(view.gy(cam.at.mul(1.0 / game.map.unit_per_m)), game.map.terrain.water_level) - cam.lift) * (1 - @exp(-dt * 6));
         cam.update(ui.w / ui.h);
         const cursor = cam.pick(ui.mx, ui.my, ui.w, ui.h);
         fx.consume(g);
-        if (a.selecting) a.snd.lobby(dt) else a.snd.match(g, .{ .at = cam.at, .side = view.side }, dt);
+        if (a.selecting) a.snd.lobby(dt) else a.snd.match(g, .{ .at = cam.at, .side = view_state.side }, dt);
         if (!a.selecting) hud.consume(g);
         if (!a.selecting and input.hit(Key.escape)) {
             if (hud.shop_open) hud.shop_open = false else if (a.attack_mode) a.attack_mode = false else a.pause.toggle();
@@ -518,7 +517,7 @@ pub const App = struct {
                     const t = hoverTarget(g, cursor);
                     g.command(p, if (!t.isNone()) .{ .attack = t } else .{ .attack_move = cursor });
                     g.fx(cursor, .{ .kind = .ring, .dur = 0.3, .radius = 80, .color = style.ui.bad });
-                } else if (input.click and mini == null and !over_ui and cursor.dist(view.merchantPos(view.side)) < 220) a.hud.shop_open = !a.hud.shop_open;
+                } else if (input.click and mini == null and !over_ui and cursor.dist(view.merchantPos(view_state.side)) < 220) a.hud.shop_open = !a.hud.shop_open;
                 if (mini) |m| {
                     if (a.plat.mouseDownLeft()) {
                         cam.locked = false;
@@ -574,7 +573,7 @@ pub const App = struct {
             hover_t = hoverTarget(g, cursor);
             if (!hover_t.isNone()) b.ring(g.w.get(hover_t, .pos).?.p.mul(1.0 / map.unit_per_m), g.w.get(hover_t, .unit).?.radius / map.unit_per_m + 0.35, 0.12, style.ui.bad, 0.9);
             if (!a.hide_ui) {
-                hud.side = view.side;
+                hud.side = view_state.side;
                 hud.draw(ui, g, cam, alpha, dt);
                 if (plat_mod.is_ios and !hud.shop_open and !hud.scoreboard and g.winner == null and !a.pause.open) a.touch.drawOverlay(ui, g, &hud.shop_open, cam);
                 if (a.training) |*tr| if (tr.panel(ui, g, &input.keys.pressed)) |k| tr.switchTo(g, &a.fx.anims, &a.hud.store, k);
@@ -681,7 +680,7 @@ fn hoverTarget(g: *Game, p: Vec2) game.Entity {
     var bd: f32 = std.math.floatMax(f32);
     var q = g.w.query(&.{ .unit, .pos, .health });
     while (q.next()) |row| {
-        if (!g.aimable(row.e, view.side)) continue;
+        if (!g.aimable(row.e, view_state.side)) continue;
         const u = row.get(.unit);
         // Units stand up toward the camera, so the body covers ground slightly beyond its feet.
         const tall: f32 = switch (u.kind) {

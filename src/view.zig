@@ -27,17 +27,16 @@ pub const enemy = state.enemy;
 const scatter = @import("scatter.zig");
 const terrain = map.terrain;
 
-/// Which team the viewer plays. The far side sees the world turned 180 degrees: own base bottom-left, always blue.
-pub var side: u8 = 0;
+/// Which team the viewer plays lives in `view_state.side`. The far side sees the world turned 180 degrees.
 pub fn teamColor(t: u8) [3]f32 {
-    return state.teamColor(t, side);
+    return state.color(t);
 }
 pub fn turnSign() f32 {
-    return if (side == 0) 1 else -1;
+    return state.turnSign();
 }
 /// Floor height in metres under a point in metres.
 pub fn gy(p: Vec2) f32 {
-    return terrain.floor(p);
+    return state.gy(p);
 }
 
 /// Dev close-up of a single hero in a fixed pose.
@@ -132,42 +131,7 @@ fn u8f(x: f32) u8 {
     return @intFromFloat(255 * std.math.clamp(x, 0, 1));
 }
 
-pub const Builder = struct {
-    gpa: std.mem.Allocator,
-    s: *rnd.Scene,
-    /// Dissolve applied to every body drawn through this builder (sight fade-in and ghosts); 0 = solid.
-    fade: f32 = 0,
-
-    pub const Look = struct { team: [3]f32 = style.porcelain, flash: f32 = 0, hit: [4]f32 = .{ 0, 0, 0, 0 }, frozen: bool = false, glow: f32 = 0, hue: [3]f32 = style.gold, crack: f32 = 0, lod: u8 = 1, fade: f32 = 0 };
-    pub fn draw(b: Builder, a: Asset, bones: []const Mat4, o: Look) void {
-        const base = b.s.bones.items.len;
-        b.s.bones.appendSlice(b.gpa, bones) catch return;
-        b.s.skinned[@as(usize, @backingInt(a)) * 2 + o.lod].append(b.gpa, .{
-            .inst = .{ @floatFromInt(base), o.flash, if (o.frozen) 1 else 0, o.glow },
-            .team = .{ o.team[0], o.team[1], o.team[2], assets.seamFreq(a) },
-            .hue = .{ o.hue[0], o.hue[1], o.hue[2], o.crack },
-            .hit = o.hit,
-            .fade = @max(o.fade, b.fade),
-        }) catch {};
-    }
-    /// Static one-bone asset.
-    pub fn prop(b: Builder, a: Asset, m: Mat4, tint: [3]f32) void {
-        b.draw(a, &.{m}, .{ .team = tint });
-    }
-    pub fn decal(b: Builder, p: Vec2, hx: f32, hy: f32, col: [3]f32, a: f32, kind: f32, rot: f32, param: f32) void {
-        b.s.decals.append(b.gpa, .{ .rect = .{ p.x, p.y, hx, hy }, .color = .{ col[0], col[1], col[2], a }, .shape = .{ kind, rot, param, 0 }, .extra = .{ 0.06, 0, 0, 0 } }) catch {}; // lint:ok
-    }
-    /// Full-control decal: `add` 0 = alpha blended, 1 = additive; `t` is effect progress.
-    pub fn decalX(b: Builder, p: Vec2, hx: f32, hy: f32, col: [3]f32, a: f32, kind: vfx.DK, rot: f32, param: f32, h: f32, add_: f32, t: f32, seed: f32) void {
-        b.s.decals.append(b.gpa, .{ .rect = .{ p.x, p.y, hx, hy }, .color = .{ col[0], col[1], col[2], a }, .shape = .{ @floatFromInt(@backingInt(kind)), rot, param, 0 }, .extra = .{ h, add_, t, seed } }) catch {};
-    }
-    pub fn light(b: Builder, p: Vec3, col: [3]f32, r: f32) void {
-        b.s.lights.append(b.gpa, .{ .{ p.x, p.y, p.z, r }, .{ col[0], col[1], col[2], 0 } }) catch {};
-    }
-    pub fn ring(b: Builder, p: Vec2, r: f32, w: f32, col: [3]f32, a: f32) void {
-        b.decal(p, r, r, col, a, 0, 0, w);
-    }
-};
+pub const Builder = @import("gfx/builder.zig").Builder;
 
 fn hash(a: usize) f32 {
     var x: u64 = a *% 0x9E3779B97F4A7C15;
@@ -212,7 +176,7 @@ const Ally = struct { p: Vec2, patch: u8 };
 fn allies(g: *Game, alpha: f32, dt: f32, out: *[game.team_size]Ally) []Ally {
     var n: usize = 0;
     var want: [256]bool = @splat(false);
-    for (g.heroes[side]) |e| {
+    for (g.heroes[state.side]) |e| {
         const u = g.w.get(e, .unit) orelse continue;
         if (!u.alive or u.brush == 0) continue;
         const ps = g.w.get(e, .pos).?;
@@ -228,7 +192,7 @@ fn allies(g: *Game, alpha: f32, dt: f32, out: *[game.team_size]Ally) []Ally {
 /// Our heroes in brush turn translucent with their patch (same ease as the grass), never fully gone: the silhouette stays readable.
 /// Enemies get 0, so a foe inside brush stays hidden by the fog rule and is never shown by the fade.
 pub fn heroFade(team: u8, brush: u8) f32 {
-    return state.heroFade(team, side, brush);
+    return state.heroFade(team, state.side, brush);
 }
 
 /// Thinning of one brush item: the whole patch goes to glass, most of all within a few metres of the hero inside,
@@ -320,7 +284,7 @@ fn fogOfWar(g: *Game, dt: f32) void {
     const k_rise = 1 - @exp(-dt / fog_rise);
     const k_fall = 1 - @exp(-dt / fog_fall);
     for (&fog_vis, 0..) |*v, i| {
-        const s = g.sight[side][i];
+        const s = g.sight[state.side][i];
         if (s != 0) explored[i] = true;
         const target: f32 = if (s != 0) 1 else if (explored[i]) fog_seen else 0;
         v.* += (target - v.*) * (if (target > v.*) k_rise else k_fall);
@@ -410,8 +374,8 @@ pub fn build(g: *Game, b_in: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f
         if (!u.alive and u.kind != .barracks) continue;
         const ps = row.get(.pos);
         const p = ps.prev.lerp(ps.p, alpha).mul(to_m);
-        const seen = g.seen(row.e, side);
-        b.fade = if (u.team == side) 0 else sightStep(row.e, seen, p, ps.face, dt);
+        const seen = g.seen(row.e, state.side);
+        b.fade = if (u.team == state.side) 0 else sightStep(row.e, seen, p, ps.face, dt);
         if (!near(cam, p, 4) or !seen) continue;
         const pose, const face = fx.anims.pose(g, row.e, ps.face, dt, time);
         switch (u.kind) {
@@ -431,7 +395,7 @@ pub fn build(g: *Game, b_in: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f
                 const strike: f32 = if (t.target.isNone()) 0 else std.math.clamp(1 - since / 0.3, 0, 1);
                 anim.tower(b, u.team, t.tier, p, time, t.vulnerable, 1 - hp.hp / hp.max, strike, aim_at, pose.hit);
                 // Warn the player when in range of a hostile tower.
-                if (u.team != side) if (g.w.get(g.player, .pos)) |pp| {
+                if (u.team != state.side) if (g.w.get(g.player, .pos)) |pp| {
                     const rr = (row.w.get(row.e, .stats).?.range + g.w.get(g.player, .unit).?.radius) * to_m; // same test as towerSystem
                     const d = pp.p.mul(to_m).dist(p);
                     if (d < rr + 4) b.ring(p, rr, 0.14, enemy, if (t.target.eql(g.player)) 0.95 else 0.4 * std.math.clamp((rr + 4 - d) / 4, 0.2, 1));
@@ -474,7 +438,7 @@ pub fn build(g: *Game, b_in: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f
             },
         }
     }
-    fx.update(g, b, cam, alpha, dt);
+    fx.update(g, b, cam.at, cam.zoom, alpha, dt);
 }
 
 /// Hero-select stage: full-detail models on lit pedestals.

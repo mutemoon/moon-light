@@ -1,4 +1,4 @@
-//! Shared Vulkan memory, buffer and image helpers used by both the main renderer and standalone tools.
+//! Shared Vulkan memory, buffer, image and graphics pipeline helpers used by the main renderer and standalone tools.
 const std = @import("std");
 const c = @import("c");
 
@@ -69,4 +69,114 @@ pub fn destroyImage(dev: c.VkDevice, im: Image) void {
     c.vkDestroyImageView(dev, im.view, null);
     c.vkDestroyImage(dev, im.img, null);
     c.vkFreeMemory(dev, im.mem, null);
+}
+
+pub fn createShader(dev: c.VkDevice, comptime raw: []const u8) !c.VkShaderModule {
+    const code: [raw.len]u8 align(4) = raw.*;
+    const ci: c.VkShaderModuleCreateInfo = .{ .sType = c.VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, .codeSize = raw.len, .pCode = @ptrCast(&code) };
+    var m: c.VkShaderModule = undefined;
+    try check(c.vkCreateShaderModule(dev, &ci, null, &m));
+    return m;
+}
+
+pub const PipelineDesc = struct {
+    strides: []const u32 = &.{},
+    per_vertex: bool = false,
+    attrs: []const c.VkVertexInputAttributeDescription = &.{},
+    strip: bool = false,
+    blend: enum { none, alpha, premul, add } = .none,
+    samples: u32 = c.VK_SAMPLE_COUNT_1_BIT,
+    color_format: c.VkFormat = c.VK_FORMAT_R16G16B16A16_SFLOAT,
+    depth_format: c.VkFormat = c.VK_FORMAT_D32_SFLOAT,
+    depth_test: bool = true,
+    depth_write: bool = true,
+    shadow: bool = false,
+    cull_back: bool = false,
+};
+
+pub fn createPipeline(dev: c.VkDevice, layout: c.VkPipelineLayout, comptime vs_raw: []const u8, comptime fs_raw: ?[]const u8, d: PipelineDesc) !c.VkPipeline {
+    const vm = try createShader(dev, vs_raw);
+    defer c.vkDestroyShaderModule(dev, vm, null);
+    const fm: c.VkShaderModule = if (fs_raw) |f| try createShader(dev, f) else null;
+    defer if (fm != null) c.vkDestroyShaderModule(dev, fm, null);
+    const stages = [_]c.VkPipelineShaderStageCreateInfo{
+        .{ .sType = c.VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = c.VK_SHADER_STAGE_VERTEX_BIT, .module = vm, .pName = "main" },
+        .{ .sType = c.VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = c.VK_SHADER_STAGE_FRAGMENT_BIT, .module = fm, .pName = "main" },
+    };
+    var binds: [2]c.VkVertexInputBindingDescription = undefined;
+    for (d.strides, 0..) |s, i| binds[i] = .{
+        .binding = @intCast(i),
+        .stride = s,
+        .inputRate = if (i == 0 and d.per_vertex) c.VK_VERTEX_INPUT_RATE_VERTEX else c.VK_VERTEX_INPUT_RATE_INSTANCE,
+    };
+    const vi: c.VkPipelineVertexInputStateCreateInfo = .{
+        .sType = c.VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
+        .vertexBindingDescriptionCount = @intCast(d.strides.len),
+        .pVertexBindingDescriptions = &binds,
+        .vertexAttributeDescriptionCount = @intCast(d.attrs.len),
+        .pVertexAttributeDescriptions = d.attrs.ptr,
+    };
+    const ia: c.VkPipelineInputAssemblyStateCreateInfo = .{
+        .sType = c.VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,
+        .topology = if (d.strip) c.VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP else c.VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST,
+    };
+    const vp: c.VkPipelineViewportStateCreateInfo = .{ .sType = c.VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO, .viewportCount = 1, .scissorCount = 1 };
+    const rs: c.VkPipelineRasterizationStateCreateInfo = .{
+        .sType = c.VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
+        .polygonMode = c.VK_POLYGON_MODE_FILL,
+        .cullMode = if (d.cull_back) c.VK_CULL_MODE_BACK_BIT else c.VK_CULL_MODE_NONE,
+        .frontFace = c.VK_FRONT_FACE_COUNTER_CLOCKWISE,
+        .lineWidth = 1,
+        .depthBiasEnable = if (d.shadow) 1 else 0,
+        .depthBiasConstantFactor = 1.5,
+        .depthBiasSlopeFactor = 2.0,
+    };
+    const ms: c.VkPipelineMultisampleStateCreateInfo = .{
+        .sType = c.VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
+        .rasterizationSamples = if (d.shadow or d.depth_format == c.VK_FORMAT_UNDEFINED) c.VK_SAMPLE_COUNT_1_BIT else d.samples,
+    };
+    const ds: c.VkPipelineDepthStencilStateCreateInfo = .{
+        .sType = c.VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO,
+        .depthTestEnable = @intFromBool(d.depth_test and d.depth_format != c.VK_FORMAT_UNDEFINED),
+        .depthWriteEnable = @intFromBool(d.depth_write and d.depth_format != c.VK_FORMAT_UNDEFINED),
+        .depthCompareOp = c.VK_COMPARE_OP_LESS_OR_EQUAL,
+    };
+    const att: c.VkPipelineColorBlendAttachmentState = .{
+        .blendEnable = @intFromBool(d.blend != .none),
+        .srcColorBlendFactor = if (d.blend == .alpha) c.VK_BLEND_FACTOR_SRC_ALPHA else c.VK_BLEND_FACTOR_ONE,
+        .dstColorBlendFactor = if (d.blend == .add) c.VK_BLEND_FACTOR_ONE else c.VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA,
+        .colorBlendOp = c.VK_BLEND_OP_ADD,
+        .srcAlphaBlendFactor = c.VK_BLEND_FACTOR_ZERO,
+        .dstAlphaBlendFactor = c.VK_BLEND_FACTOR_ONE,
+        .alphaBlendOp = c.VK_BLEND_OP_ADD,
+        .colorWriteMask = 0xf,
+    };
+    const cb: c.VkPipelineColorBlendStateCreateInfo = .{ .sType = c.VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO, .attachmentCount = if (d.shadow) 0 else 1, .pAttachments = &att };
+    const dyn = [_]c.VkDynamicState{ c.VK_DYNAMIC_STATE_VIEWPORT, c.VK_DYNAMIC_STATE_SCISSOR };
+    const dy: c.VkPipelineDynamicStateCreateInfo = .{ .sType = c.VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO, .dynamicStateCount = dyn.len, .pDynamicStates = &dyn };
+    var fmt = d.color_format;
+    const ri: c.VkPipelineRenderingCreateInfo = .{
+        .sType = c.VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO,
+        .colorAttachmentCount = if (d.shadow) 0 else 1,
+        .pColorAttachmentFormats = &fmt,
+        .depthAttachmentFormat = d.depth_format,
+    };
+    const ci: c.VkGraphicsPipelineCreateInfo = .{
+        .sType = c.VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
+        .pNext = &ri,
+        .stageCount = if (fs_raw != null) 2 else 1,
+        .pStages = &stages,
+        .pVertexInputState = &vi,
+        .pInputAssemblyState = &ia,
+        .pViewportState = &vp,
+        .pRasterizationState = &rs,
+        .pMultisampleState = &ms,
+        .pDepthStencilState = &ds,
+        .pColorBlendState = &cb,
+        .pDynamicState = &dy,
+        .layout = layout,
+    };
+    var p: c.VkPipeline = undefined;
+    try check(c.vkCreateGraphicsPipelines(dev, null, 1, &ci, null, &p));
+    return p;
 }

@@ -11,6 +11,8 @@ const pipelines = @import("pipelines.zig");
 const profile_mod = @import("profile.zig");
 const scene = @import("scene.zig");
 const ui_pass = @import("ui_pass.zig");
+const vfx_pass = @import("vfx_pass.zig");
+const skin_pass = @import("skin_pass.zig");
 const swapchain = @import("swapchain.zig");
 const sync = @import("sync.zig");
 const vk = @import("vk.zig");
@@ -28,24 +30,22 @@ const s_copy_src = sync.s_copy_src;
 const s_color = sync.s_color;
 const s_blend = sync.s_blend;
 const s_depth = sync.s_depth;
-const bloomExtent = swapchain.bloomExtent;
 const Mat4 = math.Mat4;
 
 const frames = 2;
-const max_decals = 2048;
+const max_decals = vfx_pass.max_decals;
 const all_sight: scene.Fog = @splat(255);
 /// Mirrored in ground.vert and decal.vert.
 pub const tile_row = 14;
 pub const water_tile = tile_row * tile_row;
 const tile_verts = 28 * 28 * 6;
-const decal_verts = 12 * 12 * 6;
 const max_ui = ui_pass.max_ui;
-const max_particles = 8192;
-const max_ribbons = 1024;
-pub const bloom_levels = profile_mod.max_bloom_levels;
-pub const hdr_format = c.VK_FORMAT_R16G16B16A16_SFLOAT;
+const max_particles = vfx_pass.max_particles;
+const max_ribbons = vfx_pass.max_ribbons;
+pub const bloom_levels = skin_pass.bloom_levels;
+pub const hdr_format = skin_pass.hdr_format;
 pub const max_lights = scene.max_lights;
-pub const depth_format = c.VK_FORMAT_D32_SFLOAT;
+pub const depth_format = skin_pass.depth_format;
 pub const atlas_size = @import("text.zig").atlas_size;
 
 pub const Decal = scene.Decal;
@@ -60,8 +60,8 @@ pub const defaultStyle = scene.defaultStyle;
 pub const Scene = scene.Scene;
 pub const AtlasSource = scene.AtlasSource;
 const mesh_kinds = scene.mesh_kinds;
-const max_skinned = 4096;
-const max_bones = 16384;
+const max_skinned = skin_pass.max_skinned;
+const max_bones = skin_pass.max_bones;
 
 pub const check = vk.check;
 const Buffer = vk.Buffer;
@@ -124,19 +124,12 @@ pub const Renderer = struct {
     desc_pool: c.VkDescriptorPool,
     layout: c.VkPipelineLayout,
     p_ground: c.VkPipeline,
-    p_decal: c.VkPipeline,
     p_ui: c.VkPipeline,
-    p_particle: c.VkPipeline,
-    p_ribbon: c.VkPipeline,
-    p_down: c.VkPipeline,
-    p_up: c.VkPipeline,
-    p_composite: c.VkPipeline,
-
+    vfx: vfx_pass.Pipelines,
     geo: Buffer,
     heads: [mesh_kinds]sk.Header,
     index_off: u64,
-    p_skin: c.VkPipeline,
-    p_skin_shadow: c.VkPipeline,
+    skin: skin_pass.Pipelines,
     frame: [frames]Frame,
     cur: usize = 0,
     needs_resize: bool = false,
@@ -339,48 +332,9 @@ pub const Renderer = struct {
 
     // -------------------------------------------------------------- frame
 
-    /// Begin a single-attachment pass and draw one fullscreen triangle.
-    fn fullscreen(r: *Renderer, cmd: c.VkCommandBuffer, pipe: c.VkPipeline, view: c.VkImageView, ext: c.VkExtent2D, load: bool, set: usize, mode: f32) void {
-        const ca: c.VkRenderingAttachmentInfo = .{
-            .sType = c.VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
-            .imageView = view,
-            .imageLayout = s_color.layout,
-            .loadOp = if (load) c.VK_ATTACHMENT_LOAD_OP_LOAD else c.VK_ATTACHMENT_LOAD_OP_DONT_CARE,
-            .storeOp = c.VK_ATTACHMENT_STORE_OP_STORE,
-        };
-        const ri: c.VkRenderingInfo = .{ .sType = c.VK_STRUCTURE_TYPE_RENDERING_INFO, .renderArea = .{ .extent = ext }, .layerCount = 1, .colorAttachmentCount = 1, .pColorAttachments = &ca };
-        c.vkCmdBeginRendering(cmd, &ri);
-        setViewport(cmd, ext.width, ext.height);
-        c.vkCmdBindPipeline(cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
-        c.vkCmdBindDescriptorSets(cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, r.layout, 1, 1, &r.post_sets[set], 0, null);
-        c.vkCmdPushConstants(cmd, r.layout, c.VK_SHADER_STAGE_FRAGMENT_BIT, 0, 4, &mode);
-        c.vkCmdDraw(cmd, 3, 1, 0, 0);
-    }
-
     fn begin(cmd: c.VkCommandBuffer) !void {
         const bi: c.VkCommandBufferBeginInfo = .{ .sType = c.VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, .flags = c.VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT };
         try check(c.vkBeginCommandBuffer(cmd, &bi));
-    }
-
-    fn drawSkinned(r: *Renderer, f: *Frame, s: *const Scene, pipe: c.VkPipeline, force_lod: bool) void {
-        c.vkCmdBindPipeline(f.cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
-        const bufs = [_]c.VkBuffer{ r.geo.buf, f.skinned.buf };
-        const offs = [_]c.VkDeviceSize{ 0, 0 };
-        c.vkCmdBindVertexBuffers(f.cmd, 0, 2, &bufs, &offs);
-        c.vkCmdBindIndexBuffer(f.cmd, r.geo.buf, r.index_off, c.VK_INDEX_TYPE_UINT32);
-        var first: u32 = 0;
-        for (s.skinned, 0..) |list, i| {
-            const n: u32 = @intCast(list.items.len);
-            const h = r.heads[if (force_lod) i | 1 else i];
-            // Indices are already absolute within the shared vertex buffer.
-            const shade = !force_lod or i / 2 >= assets.named or !assets.small(@enumFromInt(i / 2));
-            if (n > 0 and shade) {
-                const inst_off: c.VkDeviceSize = @as(c.VkDeviceSize, first) * @sizeOf(Skinned);
-                c.vkCmdBindVertexBuffers(f.cmd, 1, 1, &f.skinned.buf, &inst_off);
-                c.vkCmdDrawIndexed(f.cmd, h.index_count, n, h.first_index, 0, 0);
-            }
-            first += n;
-        }
     }
 
     pub fn draw(r: *Renderer, s: *Scene, atlas: AtlasSource) !void {
@@ -415,9 +369,7 @@ pub const Renderer = struct {
         }
         const bn = std.mem.sliceAsBytes(s.bones.items[0..@min(s.bones.items.len, max_bones)]);
         @memcpy(f.bones.ptr[0..bn.len], bn);
-        const np = @min(s.particles.items.len, max_particles);
-        const pbytes = std.mem.sliceAsBytes(s.particles.items[0..np]);
-        @memcpy(f.particles.ptr[0..pbytes.len], pbytes);
+        const pn = vfx_pass.uploadParticles(f.particles.ptr, s);
         const nr = @min(s.ribbons.items.len, max_ribbons);
         const rb = std.mem.sliceAsBytes(s.ribbons.items[0..nr]);
         @memcpy(f.ribbons.ptr[0..rb.len], rb);
@@ -463,7 +415,7 @@ pub const Renderer = struct {
             };
             c.vkCmdBeginRendering(cmd, &ri);
             setViewport(cmd, r.profile.shadow_size, r.profile.shadow_size);
-            r.drawSkinned(f, s, r.p_skin_shadow, true);
+            skin_pass.drawSkinned(cmd, r.skin.shadow, r.geo.buf, r.index_off, f.skinned.buf, &r.heads, s, true);
             c.vkCmdEndRendering(cmd);
         }
         barrier(cmd, r.shadow.img, c.VK_IMAGE_ASPECT_DEPTH_BIT, s_depth, s_frag);
@@ -504,49 +456,20 @@ pub const Renderer = struct {
             };
             c.vkCmdBeginRendering(cmd, &ri);
             setViewport(cmd, se.width, se.height);
-            r.drawSkinned(f, s, r.p_skin, false);
+            skin_pass.drawSkinned(cmd, r.skin.skin, r.geo.buf, r.index_off, f.skinned.buf, &r.heads, s, false);
             c.vkCmdBindPipeline(cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, r.p_ground);
             for (s.tiles.items) |i| c.vkCmdDraw(cmd, if (i < water_tile) tile_verts else 6, 1, i * tile_verts, 0);
-            const zero: c.VkDeviceSize = 0;
-            if (nd > 0) {
-                c.vkCmdBindPipeline(cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, r.p_decal);
-                c.vkCmdBindVertexBuffers(cmd, 0, 1, &f.decals.buf, &zero);
-                c.vkCmdDraw(cmd, decal_verts, @intCast(nd), 0, 0);
-            }
-            if (nr > 0) {
-                c.vkCmdBindPipeline(cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, r.p_ribbon);
-                c.vkCmdBindVertexBuffers(cmd, 0, 1, &f.ribbons.buf, &zero);
-                c.vkCmdDraw(cmd, 4, @intCast(nr), 0, 0);
-            }
-            if (np > 0) {
-                c.vkCmdBindPipeline(cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, r.p_particle);
-                c.vkCmdBindVertexBuffers(cmd, 0, 1, &f.particles.buf, &zero);
-                c.vkCmdDraw(cmd, 4, @intCast(np), 0, 0);
-            }
+            vfx_pass.draw(cmd, r.vfx, f.decals.buf, nd, f.ribbons.buf, nr, f.particles.buf, pn.base, pn.top);
             c.vkCmdEndRendering(cmd);
         }
 
         // Bloom: progressive downsample, then additive tent upsample.
         const col = c.VK_IMAGE_ASPECT_COLOR_BIT;
-        const bl = r.profile.bloom_levels;
-        barrier(cmd, r.hdr.img, col, s_color, s_frag);
-        for (0..bl) |i| {
-            barrier(cmd, r.bloom[i].img, col, .{ .stage = s_frag.stage, .access = 0, .layout = c.VK_IMAGE_LAYOUT_UNDEFINED }, s_color);
-            r.fullscreen(cmd, r.p_down, r.bloom[i].view, bloomExtent(se, i), false, i, if (i == 0) 1 else 0);
-            c.vkCmdEndRendering(cmd);
-            barrier(cmd, r.bloom[i].img, col, s_color, s_frag);
-        }
-        var lvl: usize = bl - 1;
-        while (lvl > 0) : (lvl -= 1) {
-            barrier(cmd, r.bloom[lvl - 1].img, col, s_frag, s_blend);
-            r.fullscreen(cmd, r.p_up, r.bloom[lvl - 1].view, bloomExtent(se, lvl - 1), true, lvl + 1, 0);
-            c.vkCmdEndRendering(cmd);
-            barrier(cmd, r.bloom[lvl - 1].img, col, s_blend, s_frag);
-        }
+        skin_pass.drawBloom(cmd, r.skin, r.layout, &r.post_sets, r.hdr, &r.bloom, r.profile.bloom_levels, se);
 
         // Tonemap to the swapchain, then UI on top.
         barrier(cmd, r.images[idx], col, .{ .stage = s_color.stage, .access = 0, .layout = c.VK_IMAGE_LAYOUT_UNDEFINED }, s_blend);
-        r.fullscreen(cmd, r.p_composite, r.views[idx], r.extent, false, bloom_levels + 1, 0);
+        skin_pass.beginComposite(cmd, r.skin.composite, r.layout, r.post_sets[bloom_levels + 1], r.views[idx], r.extent);
         ui_pass.draw(cmd, r.p_ui, f.ui.buf, nu);
         c.vkCmdEndRendering(cmd);
 
@@ -607,7 +530,9 @@ pub const Renderer = struct {
             c.vkDestroySemaphore(r.dev, f.acquired, null);
             for ([_]Buffer{ f.uniform, f.decals, f.ui, f.particles, f.ribbons, f.skinned, f.bones, f.fog_staging }) |b| r.destroyBuffer(b); r.destroyImage(f.fog);
         }
-        for ([_]c.VkPipeline{ r.p_ground, r.p_decal, r.p_ui, r.p_particle, r.p_ribbon, r.p_down, r.p_up, r.p_composite, r.p_skin, r.p_skin_shadow }) |p| c.vkDestroyPipeline(r.dev, p, null);
+        for ([_]c.VkPipeline{ r.p_ground, r.p_ui }) |p| c.vkDestroyPipeline(r.dev, p, null);
+        r.vfx.deinit(r.dev);
+        r.skin.deinit(r.dev);
         c.vkDestroyPipelineLayout(r.dev, r.layout, null);
         c.vkDestroyDescriptorPool(r.dev, r.desc_pool, null);
         c.vkDestroyDescriptorPool(r.dev, r.post_pool, null);

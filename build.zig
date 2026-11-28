@@ -58,6 +58,8 @@ pub fn build(b: *std.Build) void {
     _ = run_gen.addOutputFileArg("style_ui.glsl");
     var ui_vert_spv: std.Build.LazyPath = undefined;
     var ui_frag_spv: std.Build.LazyPath = undefined;
+    const vfx_shader_names = [_][]const u8{ "skin.vert", "skin.frag", "skin_shadow.vert", "decal.vert", "decal.frag", "particle.vert", "particle.frag", "ribbon.vert", "ribbon.frag", "full.vert", "down.frag", "up.frag", "composite.frag" };
+    var vfx_spvs: [vfx_shader_names.len]std.Build.LazyPath = undefined;
     for ([_][]const u8{ "ground.vert", "ground.frag", "decal.vert", "decal.frag", "ui.vert", "ui.frag", "particle.vert", "particle.frag", "ribbon.vert", "ribbon.frag", "full.vert", "down.frag", "up.frag", "composite.frag", "skin.vert", "skin.frag", "skin_shadow.vert" }) |name| {
         const run = b.addSystemCommand(&.{ b.fmt("{s}/bin/glslc", .{prefix}), "--target-env=vulkan1.3", "-O", "-MD", "-MF" });
         _ = run.addDepFileOutputArg(b.fmt("{s}.d", .{name}));
@@ -68,6 +70,9 @@ pub fn build(b: *std.Build) void {
         mod.addAnonymousImport(name, .{ .root_source_file = spv });
         if (std.mem.eql(u8, name, "ui.vert")) ui_vert_spv = spv;
         if (std.mem.eql(u8, name, "ui.frag")) ui_frag_spv = spv;
+        for (vfx_shader_names, 0..) |vn, vi| if (std.mem.eql(u8, name, vn)) {
+            vfx_spvs[vi] = spv;
+        };
     }
 
     // Every mesh is sculpted from SDFs at build time, cached, and loaded at run time (so code edits never relink it).
@@ -153,6 +158,28 @@ pub fn build(b: *std.Build) void {
         run_look_ui.has_side_effects = true;
         run_look_ui.addPassthruArgs();
         b.step("look-ui", "Render pure UI offscreen (only ui.vert/frag, no 3D/assets) -> zig-out/look/ui_only.png").dependOn(&run_look_ui.step);
+
+        const look_vfx_mod = b.createModule(.{
+            .root_source_file = b.path("src/vfx_look_main.zig"),
+            .target = target,
+            .optimize = optimize,
+            .link_libc = true,
+        });
+        look_vfx_mod.addImport("c", c.createModule());
+        for (vfx_shader_names, vfx_spvs) |vn, spv| look_vfx_mod.addAnonymousImport(vn, .{ .root_source_file = spv });
+        if (windows) {
+            for ([_][]const u8{ "kernel32", "user32", "gdi32" }) |l| look_vfx_mod.linkSystemLibrary(l, .{ .use_pkg_config = .no });
+        } else if (!ios) {
+            look_vfx_mod.addLibraryPath(lib);
+            look_vfx_mod.addRPath(lib);
+            look_vfx_mod.linkSystemLibrary("vulkan", .{ .use_pkg_config = .no });
+        }
+        const look_vfx_exe = b.addExecutable(.{ .name = "look-vfx", .root_module = look_vfx_mod });
+        const run_look_vfx = b.addRunArtifact(look_vfx_exe);
+        run_look_vfx.has_side_effects = true;
+        run_look_vfx.step.dependOn(&install_assets.step);
+        run_look_vfx.addPassthruArgs();
+        b.step("look-vfx", "Render VFX offscreen on dark stage (no ground/ui/terrain/audio): -- <hero>:<A|Q|W|E|R|hit> [mp4|png]").dependOn(&run_look_vfx.step);
     }
 
     const sketch = b.addExecutable(.{ .name = "sketch", .root_module = b.createModule(.{ .root_source_file = b.path("src/sketch.zig"), .target = host, .optimize = .fast }) });

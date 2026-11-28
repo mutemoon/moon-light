@@ -183,7 +183,7 @@ pub fn dashImpact(g: *Game, e: Entity, slot: u8) void {
 
 /// Damage + crowd control to one target.
 pub fn strike(g: *Game, src: Entity, dst: Entity, a: *const Ability, dmg: f32) void {
-    g.hit(.{ .src = src, .dst = dst, .amount = dmg, .dtype = a.dtype, .flags = .{ .ability = true } });
+    g.hit(.{ .src = src, .dst = dst, .amount = dmg, .dtype = a.dtype, .flags = .{ .ability = true }, .style = a.style });
     const b = g.w.get(dst, .buffs) orelse return;
     switch (a.cc) {
         .none => {},

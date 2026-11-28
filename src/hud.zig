@@ -31,17 +31,15 @@ const ink = ui.rgba(style.ink, 1);
 const slot_bg = ui.rgba(style.ui.slot, 1);
 
 fn dmgColor(d: data.DamageType) ui.Color {
-    return ui.rgba(switch (d) {
-        .physical => style.ui.physical,
-        .magic => style.ui.magic,
-        .true_damage => style.ui.true_dmg,
-    }, 1);
+    return ui.rgba(switch (d) { .physical => style.ui.physical, .magic => style.ui.magic, .true_damage => style.ui.true_dmg }, 1);
 }
-fn shadeBg(a: f32) ui.Color {
-    return ui.rgba(style.ink, a);
-}
+fn shadeBg(a: f32) ui.Color { return ui.rgba(style.ink, a); }
 
-const Float = struct { p: Vec2, t: f32, txt: [16]u8, len: u8, col: ui.Color, size: f32, dx: f32 };
+const FloatKind = enum { dmg, crit, gold };
+const Float = struct { kind: FloatKind, p: Vec2, h0: f32, t: f32, txt: [16]u8, len: u8, col: ui.Color, size: f32, vx: f32 };
+fn unitTop(k: data.UnitKind) f32 {
+    return switch (k) { .hero => 2.75, .tower => 5.6, .core => 5.2, .barracks => 3.9, .blue_buff, .red_buff => 2.5, .siege, .turtle, .bug_big => 1.8, .wolf_big, .hen_big => 1.65, else => 1.5 };
+}
 const Feed = struct { t: f32, killer: [32]u8, kl: u8, victim: [32]u8, vl: u8, team: u8 }; // team that scored
 
 pub const Hud = struct {
@@ -65,36 +63,41 @@ pub const Hud = struct {
     const Mark = struct { a: f32 = 0, known: bool = false, alive: bool = false };
 
     pub fn consume(h: *Hud, g: *Game) void {
+        var kill_p: ?Vec2 = null;
+        var kill_kind: data.UnitKind = .melee;
         for (g.events.items) |ev| switch (ev) {
             .damage => |d| {
                 // Only numbers the player cares about.
                 if (!d.src.eql(g.player) and !d.dst.eql(g.player)) continue;
                 const col = if (d.dst.eql(g.player)) bad else dmgColor(d.dtype);
-                h.float(d.p, col, if (d.crit) 24 else 16, "{d:.0}{s}", .{ d.amount, if (d.crit) "!" else "" });
+                const h0: f32 = if (g.w.get(d.dst, .unit)) |u| unitTop(u.kind) * 0.62 else 1.45;
+                h.float(if (d.crit) .crit else .dmg, d.p, h0, col, if (d.crit) 24 else 16, "{d:.0}{s}", .{ d.amount, if (d.crit) "!" else "" });
             },
-            .gold => |x| if (x.hero.eql(g.player)) h.float(x.p.add(.{ .x = 0, .y = 120 }), gold_c, 15, "+{d:.0}", .{x.amount}),
-            .heal, .cast, .release, .cancel, .area, .shot, .kit => {},
-            .flash => {},
+            .gold => |x| if (x.hero.eql(g.player)) {
+                const top = if (kill_p) |kp| (if (kp.dist(x.p) < 1) unitTop(kill_kind) else 1.6) else 1.6;
+                h.float(.gold, x.p, top, gold_c, 18, "+{d:.0}", .{x.amount});
+            },
+            .heal, .cast, .release, .cancel, .area, .shot, .kit, .flash => {},
             .level_up => |x| if (x.hero.eql(g.player)) h.say("升级！按 ⌃+QWER 学习技能", .{}),
-            .kill => |k| switch (k.victim_kind) {
-                .hero => {
-                    h.push(name(g, k.killer), name(g, k.victim), 1 - k.team);
-                    if (k.victim.eql(g.player)) h.say("你被击杀了", .{}) else if (k.killer.eql(g.player)) h.say("你击杀了 {s}", .{name(g, k.victim)});
-                },
-                .tower => {
-                    const what = switch (k.tier) {
-                        map.tier_guard => "门牙塔",
-                        map.tier_high => "高地塔",
-                        else => "防御塔",
-                    };
-                    h.push(name(g, k.killer), what, 1 - k.team);
-                    h.say("{s}{s}被摧毁", .{ if (k.team == h.side) "我方" else "敌方", what });
-                },
-                .barracks => {
-                    h.push(name(g, k.killer), "坯窑", 1 - k.team);
-                    h.say("{s}坯窑熄火，{s}炮车强化", .{ if (k.team == h.side) "我方" else "敌方", if (k.team == h.side) "敌方" else "我方" });
-                },
-                else => {},
+            .kill => |k| {
+                kill_p = k.p;
+                kill_kind = k.victim_kind;
+                switch (k.victim_kind) {
+                    .hero => {
+                        h.push(name(g, k.killer), name(g, k.victim), 1 - k.team);
+                        if (k.victim.eql(g.player)) h.say("你被击杀了", .{}) else if (k.killer.eql(g.player)) h.say("你击杀了 {s}", .{name(g, k.victim)});
+                    },
+                    .tower => {
+                        const what = switch (k.tier) { map.tier_guard => "门牙塔", map.tier_high => "高地塔", else => "防御塔" };
+                        h.push(name(g, k.killer), what, 1 - k.team);
+                        h.say("{s}{s}被摧毁", .{ if (k.team == h.side) "我方" else "敌方", what });
+                    },
+                    .barracks => {
+                        h.push(name(g, k.killer), "坯窑", 1 - k.team);
+                        h.say("{s}坯窑熄火，{s}炮车强化", .{ if (k.team == h.side) "我方" else "敌方", if (k.team == h.side) "敌方" else "我方" });
+                    },
+                    else => {},
+                }
             },
         };
         g.events.clearRetainingCapacity();
@@ -106,19 +109,15 @@ pub const Hud = struct {
         return "小兵";
     }
 
-    fn float(h: *Hud, p: Vec2, col: ui.Color, size: f32, comptime fmt: []const u8, args: anytype) void {
+    fn float(h: *Hud, kind: FloatKind, p: Vec2, h0: f32, col: ui.Color, size: f32, comptime fmt: []const u8, args: anytype) void {
         if (h.nf == h.floats.len) {
             std.mem.copyForwards(Float, h.floats[0 .. h.nf - 1], h.floats[1..h.nf]);
             h.nf -= 1;
         }
         const f = &h.floats[h.nf];
         const s = std.fmt.bufPrint(&f.txt, fmt, args) catch return;
-        f.len = @intCast(s.len);
-        f.p = p;
-        f.t = 0;
-        f.col = col;
-        f.size = size;
-        f.dx = @as(f32, @floatFromInt(h.nf * 37 % 11)) * 4 - 20;
+        f.kind = kind; f.len = @intCast(s.len); f.p = p; f.h0 = h0; f.t = 0; f.col = col; f.size = size;
+        f.vx = (@as(f32, @floatFromInt(h.nf * 37 % 11)) - 5.0) / 5.0 * (if (kind == .gold) @as(f32, 10) else 34);
         h.nf += 1;
     }
 
@@ -220,36 +219,34 @@ pub const Hud = struct {
             // Our hero in brush turns translucent with its patch, the same ease as the grass.
             const fade: f32 = if (hero != null) view.heroFade(un.team, h.side, un.brush) else 0;
             const a = sl.vis * (1 - fade);
+            const px_s = 1.0 / u.k;
             if (hero) |hr| {
-                const w: f32 = 84;
-                const x = sp.x - w / 2 + 8 + bar.shake(&sl.hp, h.clock);
-                const y = sp.y - 22;
-                // Left level badge + right tightly-framed hp/mp bars (no nested boxes, no bottom gap).
-                u.round(.{ .x = x - 26, .y = y - 4, .w = 20, .h = 19 }, 3, ui.rgba(style.ui.panel, style.ui.panel_a * a), ui.rgba(style.ui.bark_hi, a), 1.2);
-                u.rect(.{ .x = x - 23, .y = y + 12.5, .w = 14, .h = 1.5 }, .{ col[0], col[1], col[2], a });
-                u.print(x - 16, y + 5.5, 11, .center, ui.rgba(style.ui.text, a), "{d}", .{hr.level});
-                u.round(.{ .x = x - 4, .y = y - 4, .w = w + 8, .h = 19 }, 3, ui.rgba(style.ui.panel, style.ui.panel_a * a), ui.rgba(style.ui.bark, a), 1.2);
-                u.rect(.{ .x = x - 2, .y = y - 3, .w = w + 4, .h = 1 }, ui.rgba(style.ui.bark_hi, 0.75 * a));
-                const hb: Rect = .{ .x = x - 1, .y = y - 1, .w = w + 2, .h = 8 };
+                const w = u.snap(84);
+                const x = u.snap(sp.x - w / 2 + 8 + bar.shake(&sl.hp, h.clock));
+                const y = u.snap(sp.y - 22);
+                const bw = @max(px_s, u.snap(1.2));
+                // Snap every bar edge and tick to framebuffer pixels so thin lines never shimmer while moving.
+                u.round(.{ .x = x - u.snap(26), .y = y - u.snap(4), .w = u.snap(20), .h = u.snap(19) }, 3, ui.rgba(style.ui.panel, style.ui.panel_a * a), ui.rgba(style.ui.bark_hi, a), bw);
+                u.rect(.{ .x = x - u.snap(23), .y = y + u.snap(12), .w = u.snap(14), .h = @max(px_s, u.snap(1.5)) }, .{ col[0], col[1], col[2], a });
+                u.print(x - u.snap(16), y + u.snap(5.5), 11, .center, ui.rgba(style.ui.text, a), "{d}", .{hr.level});
+                u.round(.{ .x = x - u.snap(4), .y = y - u.snap(4), .w = w + u.snap(8), .h = u.snap(19) }, 3, ui.rgba(style.ui.panel, style.ui.panel_a * a), ui.rgba(style.ui.bark, a), bw);
+                u.rect(.{ .x = x - u.snap(2), .y = y - u.snap(3), .w = w + u.snap(4), .h = px_s }, ui.rgba(style.ui.bark_hi, 0.75 * a));
+                const hb: Rect = .{ .x = x - px_s, .y = y - px_s, .w = w + 2 * px_s, .h = u.snap(8) };
                 bar.meter(u, hb, &sl.hp, col, a, hp.hp < 0.25 * total, .head, total);
                 sl.bar_r = hb;
                 // Shield: its own band on top of the hp fill, hatched.
                 if (sl.shield.cur > 0.001) {
-                    const sx = x + w * sl.hp.cur;
-                    const sw = w * sl.shield.cur;
-                    bar.shield(u, .{ .x = sx, .y = y, .w = sw, .h = 6 }, a, false);
+                    const sx = x + u.snap(w * sl.hp.cur);
+                    const sw = u.snap(w * sl.shield.cur);
+                    bar.shield(u, .{ .x = sx, .y = y, .w = sw, .h = u.snap(6) }, a, false);
                 }
-                bar.meter(u, .{ .x = x - 1, .y = y + 8, .w = w + 2, .h = 4 }, &sl.mp, blue, a, false, .head, 0);
-                if (hr.recall > 0) u.shadowed(sp.x, y - 14, 12, .center, ui.rgba(style.moon, a), "回城 {d:.1}", .{game.recall_time - hr.recall});
+                bar.meter(u, .{ .x = x - px_s, .y = y + u.snap(8), .w = w + 2 * px_s, .h = u.snap(4) }, &sl.mp, blue, a, false, .head, 0);
+                if (hr.recall > 0) u.shadowed(u.snap(sp.x), y - u.snap(14), 12, .center, ui.rgba(style.moon, a), "回城 {d:.1}", .{game.recall_time - hr.recall});
             } else {
-                const w: f32 = switch (un.kind) {
-                    .tower, .core, .barracks => 110,
-                    .siege => 52,
-                    else => 40,
-                };
-                const hh: f32 = if (w > 100) 9 else 5;
+                const w = u.snap(switch (un.kind) { .tower, .core, .barracks => 110, .siege => 52, else => 40 });
+                const hh = u.snap(if (w > 100) 9 else 5);
                 const dimmed = if (g.w.get(r.e, .tower)) |t| !t.vulnerable else false;
-                const br: Rect = .{ .x = sp.x - w / 2 + bar.shake(&sl.hp, h.clock), .y = sp.y, .w = w, .h = hh };
+                const br: Rect = .{ .x = u.snap(sp.x - w / 2 + bar.shake(&sl.hp, h.clock)), .y = u.snap(sp.y), .w = w, .h = hh };
                 bar.meter(u, br, &sl.hp, if (dimmed) ui.rgba(style.slate, a) else .{ col[0], col[1], col[2], a }, a, hp.hp < 0.25 * hp.max, .head, hp.max);
                 sl.bar_r = br;
             }
@@ -267,11 +264,19 @@ pub const Hud = struct {
         for (0..h.nf) |i| {
             var f = h.floats[i];
             f.t += dt;
-            if (f.t > 0.9) continue;
-            if (cam.project(f.p, 1.8, u.w, u.h)) |sp| {
+            const dur: f32 = switch (f.kind) { .gold => 1.05, .crit => 0.85, .dmg => 0.72 };
+            if (f.t > dur) continue;
+            if (cam.project(f.p, f.h0, u.w, u.h)) |sp| {
                 var col = f.col;
-                col[3] = @min(1, (0.9 - f.t) * 3);
-                u.shadowed(sp.x + f.dx, sp.y - 46 * f.t, f.size, .center, col, "{s}", .{f.txt[0..f.len]});
+                col[3] = @min(1, (dur - f.t) * 3.5);
+                if (f.kind == .gold) {
+                    const dy = -56 * (1 - std.math.pow(f32, 1 - f.t / dur, 2.2));
+                    u.outlinedSmooth(sp.x + f.vx, sp.y + dy, f.size, .center, col, ui.rgba(style.ink, col[3] * 0.96), true, "{s}", .{f.txt[0..f.len]});
+                } else {
+                    const vy0: f32 = if (f.kind == .crit) -155 else -125;
+                    const grav: f32 = if (f.kind == .crit) 480 else 460;
+                    u.shadowedSmooth(sp.x + f.vx * f.t, sp.y + vy0 * f.t + 0.5 * grav * f.t * f.t, f.size, .center, col, "{s}", .{f.txt[0..f.len]});
+                }
             }
             h.floats[n] = f;
             n += 1;
@@ -661,11 +666,9 @@ pub fn heroSelect(u: *Ui, hovered: *?usize) ?data.HeroKind {
             }
         }
         var tip: ?usize = if (is_ios) ios_skill_tip else null;
-        if (!is_ios) {
-            for (0..4) |j| if (u.hover(.{ .x = r.x + 14 + @as(f32, @floatFromInt(j)) * 84, .y = r.y + 94, .w = 80, .h = 44 })) {
-                tip = j;
-            };
-        }
+        if (!is_ios) for (0..4) |j| if (u.hover(.{ .x = r.x + 14 + @as(f32, @floatFromInt(j)) * 84, .y = r.y + 94, .w = 80, .h = 44 })) {
+            tip = j;
+        };
         wrap(u, r.x + 14, r.y + 158, 12, r.w - 28, if (tip) |j| d.abilities[j].desc else d.lore);
         if (!skill_tapped and u.button(hit)) picked = k;
     }

@@ -3,6 +3,7 @@ const std = @import("std");
 const c = @import("c");
 const math = @import("math.zig");
 const game = @import("sim/game.zig");
+const combat = @import("sim/combat.zig");
 const style = @import("style.zig");
 const ui_mod = @import("ui.zig");
 const is_ios = @import("platform.zig").is_ios;
@@ -76,6 +77,12 @@ pub const Training = struct {
                     d.* = 0;
                 }
                 continue;
+            }
+            const o = g.w.get(e, .order).?;
+            if (t.fight and g.aliveUnit(g.player) != null and g.w.get(e, .pos).?.p.dist(g.w.get(g.player, .pos).?.p) <= combat.reach(g, e, g.player)) {
+                if (o.kind != .attack) g.command(e, .{ .attack = g.player });
+            } else if (o.kind == .attack) {
+                g.command(e, .stop);
             }
             // Left alone, a dummy heals and walks back to its mark.
             if (g.time - hp.last_hit > 2.5) {

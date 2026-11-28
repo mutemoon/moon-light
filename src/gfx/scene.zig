@@ -49,6 +49,8 @@ pub const fog_side = 148;
 pub const Fog = [fog_side * fog_side]u8;
 
 pub const Decal = extern struct { rect: [4]f32, color: [4]f32, shape: [4]f32, extra: [4]f32 };
+/// Must match decal.frag.
+pub const DK = enum(u8) { ring, disc, glow, cone, strip, shock, dial, seam, arc, swirl, scorch, ripple, trail, fissure };
 pub const Particle = extern struct { pos_size: [4]f32, color: [4]f32, axis: [4]f32, param: [4]f32 };
 /// Trail quad: a,b newer edge, c,d older edge; w = age.
 pub const Ribbon = extern struct { a: [4]f32, b: [4]f32, c: [4]f32, d: [4]f32, color: [4]f32 };
@@ -64,6 +66,7 @@ pub const Scene = struct {
     decals: std.ArrayList(Decal) = .empty,
     ui: std.ArrayList(UiQuad) = .empty,
     particles: std.ArrayList(Particle) = .empty,
+    particles_top: std.ArrayList(Particle) = .empty,
     ribbons: std.ArrayList(Ribbon) = .empty,
     lights: std.ArrayList([2][4]f32) = .empty,
     /// Indexed by asset * 2 + lod.
@@ -79,6 +82,7 @@ pub const Scene = struct {
         s.decals.clearRetainingCapacity();
         s.ui.clearRetainingCapacity();
         s.particles.clearRetainingCapacity();
+        s.particles_top.clearRetainingCapacity();
         s.ribbons.clearRetainingCapacity();
         s.lights.clearRetainingCapacity();
         for (&s.skinned) |*k| k.clearRetainingCapacity();
@@ -90,6 +94,7 @@ pub const Scene = struct {
         s.tiles.deinit(gpa);
         s.ui.deinit(gpa);
         s.particles.deinit(gpa);
+        s.particles_top.deinit(gpa);
         s.ribbons.deinit(gpa);
         s.lights.deinit(gpa);
         for (&s.skinned) |*k| k.deinit(gpa);
