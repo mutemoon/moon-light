@@ -10,6 +10,7 @@ const combat = @import("combat.zig");
 const abilities = @import("abilities.zig");
 const shop = @import("shop.zig");
 const jungle = @import("jungle.zig");
+const kits = @import("kits.zig");
 const Vec2 = math.Vec2;
 const Game = game.Game;
 const Entity = types.Entity;
@@ -422,10 +423,21 @@ fn combo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, target: E
             },
             .self_buff => if (dist < st.range + 200 and (a.style != .mend or h.kit.cracks > hpMax(g, e) * 0.12)) return g.command(e, .{ .cast = .{ .slot = slot, .at = p } }),
             .special => switch (a.style) {
+                .vault => if (dist > st.range + 150 and dist < 900 and kits.ash.wallAhead(g, p, tpos.p, a.range) != null) {
+                    return g.command(e, .{ .cast = .{ .slot = slot, .at = tpos.p } });
+                },
+                .grove => if (dist < a.range * 1.5) return grove(g, e, p, tpos.p.add(vel.mul(0.5))),
                 else => if (dist < a.radius) return g.command(e, .{ .cast = .{ .slot = slot, .at = p } }),
             },
         }
     }
+}
+
+/// 隙's R: a zigzag through the target, the heavy last leg ending on it.
+fn grove(g: *Game, e: Entity, p: Vec2, t: Vec2) void {
+    const d = t.sub(p).norm();
+    const side = Vec2.init(-d.y, d.x);
+    for ([_]Vec2{ t.add(d.mul(180)).add(side.mul(220)), t.sub(side.mul(260)), t }) |at| g.command(e, .{ .cast = .{ .slot = 3, .at = at } });
 }
 
 fn hpMax(g: *Game, e: Entity) f32 {
@@ -447,6 +459,10 @@ fn defensive(g: *Game, e: Entity, h: *comp.Hero, p: Vec2, home: Vec2, s: Scan) v
             .dash => return g.command(e, .{ .cast = .{ .slot = slot, .at = p.add(home.sub(p).norm().mul(a.range)) } }),
             .nova => if (slot != 3 and s.hero_d < a.radius) return g.command(e, .{ .cast = .{ .slot = slot, .at = p } }),
             .self_buff => return g.command(e, .{ .cast = .{ .slot = slot, .at = p } }),
+            .special => if (a.style == .vault) {
+                const to = p.add(home.sub(p).norm().mul(a.range));
+                if (kits.ash.wallAhead(g, p, to, a.range) != null) return g.command(e, .{ .cast = .{ .slot = slot, .at = to } });
+            },
             else => {},
         }
     }

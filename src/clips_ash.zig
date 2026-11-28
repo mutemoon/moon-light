@@ -1,0 +1,82 @@
+//! 隙 key poses. Timing and intent: docs/heroes.md#ash. Seconds; `hit` must equal the ability's windup (checked below).
+//! Character in motion: crouch first, then spring, like a bird leaving a branch. Never two beats at the same tempo.
+const rig = @import("rig.zig");
+const data = @import("sim/data.zig");
+const Clip = rig.Clip;
+
+/// Reverse grip at rest: the blade lies back along the right forearm, tip past the hip; weight forward.
+const stance: rig.Pose = .{ .hip = .{ 0.02, -0.08, 0 }, .spine = .{ -0.06, 0, 0 }, .chest = .{ -0.05, 0, -0.06 }, .head = .{ 0.10, 0.04, -0.06 }, .hand_r = .{ 0.24, -0.38, 0.10 }, .weapon = .{ 2.35, 0.10, 0.05 }, .hand_l = .{ 0.06, -0.42, -0.14 } };
+
+/// Rising cut: blade dragged low behind, then up across the body from right hip to left shoulder.
+pub const attack_a: Clip = .{ .hit = 0.22, .blend_out = 0.16, .keys = &.{
+    .{ .t = 0, .p = stance },
+    .{ .t = 0.16, .e = .io, .p = .{ .hip = .{ -0.04, -0.14, 0.03 }, .hip_r = .{ 0, 0, -0.30 }, .spine = .{ -0.10, 0, -0.30 }, .chest = .{ -0.10, 0, -0.40 }, .head = .{ 0.10, 0, 0.55 }, .hand_r = .{ -0.18, -0.36, 0.30 }, .weapon = .{ 2.5, 0.5, 0 }, .hand_l = .{ 0.36, -0.20, 0.00 }, .foot_r = .{ -0.20, 0.10, 0.16 }, .foot_l = .{ 0.24, 0.10, -0.16 } } },
+    .{ .t = 0.22, .e = .in, .p = .{ .hip = .{ 0.08, -0.06, -0.02 }, .hip_r = .{ -0.06, 0, 0.30 }, .spine = .{ 0.02, 0, 0.30 }, .chest = .{ 0.08, 0, 0.42 }, .head = .{ 0.06, 0, -0.45 }, .hand_r = .{ 0.40, 0.10, -0.20 }, .weapon = .{ -0.6, 0.3, 0.6 }, .hand_l = .{ -0.04, -0.36, -0.22 }, .foot_r = .{ -0.18, 0.10, 0.16 }, .foot_l = .{ 0.28, 0.10, -0.16 }, .toe = .{ -0.3, 0, 0 } } },
+    .{ .t = 0.32, .e = .out, .p = .{ .hip = .{ 0.08, -0.05, -0.03 }, .hip_r = .{ -0.06, 0, 0.36 }, .spine = .{ 0.04, 0, 0.32 }, .chest = .{ 0.10, 0, 0.46 }, .head = .{ 0.04, 0, -0.55 }, .hand_r = .{ 0.24, 0.20, -0.34 }, .weapon = .{ -0.2, 0.3, 1.0 }, .hand_l = .{ -0.08, -0.36, -0.22 }, .foot_r = .{ -0.18, 0.10, 0.16 }, .foot_l = .{ 0.28, 0.10, -0.16 }, .toe = .{ -0.35, 0, 0 } } },
+    .{ .t = 0.62, .e = .io, .p = stance },
+} };
+/// Back-cut: the wrist turns over and the blade comes back the other way, low and flat.
+pub const attack_b: Clip = .{ .hit = 0.22, .blend_out = 0.2, .keys = &.{
+    .{ .t = 0, .p = stance },
+    .{ .t = 0.17, .e = .io, .p = .{ .hip = .{ -0.02, -0.10, -0.02 }, .hip_r = .{ 0, 0, 0.32 }, .spine = .{ -0.04, 0, 0.30 }, .chest = .{ -0.02, 0, 0.42 }, .head = .{ 0.10, 0, -0.40 }, .hand_r = .{ 0.10, -0.12, -0.30 }, .weapon = .{ -1.2, 0.2, 1.4 }, .hand_l = .{ 0.30, -0.30, -0.10 } } },
+    .{ .t = 0.22, .e = .in, .p = .{ .hip = .{ 0.10, -0.12, 0.02 }, .hip_r = .{ -0.08, 0, -0.34 }, .spine = .{ -0.14, 0, -0.30 }, .chest = .{ -0.12, 0, -0.42 }, .head = .{ 0.20, 0, 0.45 }, .hand_r = .{ 0.38, -0.26, 0.34 }, .weapon = .{ -1.5, 0.1, -0.9 }, .hand_l = .{ 0.10, -0.40, -0.24 }, .foot_r = .{ -0.22, 0.10, 0.17 }, .foot_l = .{ 0.30, 0.10, -0.15 }, .toe = .{ -0.3, 0, 0 } } },
+    .{ .t = 0.34, .e = .out, .p = .{ .hip = .{ 0.10, -0.12, 0.03 }, .hip_r = .{ -0.08, 0, -0.40 }, .spine = .{ -0.14, 0, -0.34 }, .chest = .{ -0.12, 0, -0.46 }, .head = .{ 0.20, 0, 0.55 }, .hand_r = .{ 0.22, -0.34, 0.40 }, .weapon = .{ -1.9, 0.1, -1.4 }, .hand_l = .{ 0.10, -0.40, -0.24 }, .foot_r = .{ -0.22, 0.10, 0.17 }, .foot_l = .{ 0.30, 0.10, -0.15 }, .toe = .{ -0.35, 0, 0 } } },
+    .{ .t = 0.70, .e = .io, .p = stance },
+} };
+
+/// Q 开刃: instant. The flat of the blade drawn across the left palm, then the edge snapped forward.
+pub const q: Clip = .{ .hit = 0, .blend_in = 0.03, .blend_out = 0.18, .keys = &.{
+    .{ .t = 0, .p = stance },
+    .{ .t = 0.10, .e = .out, .p = .{ .hip = .{ 0.0, -0.10, 0 }, .chest = .{ -0.10, 0, 0.20 }, .head = .{ 0.30, 0, 0.10 }, .hand_r = .{ 0.30, -0.10, -0.08 }, .weapon = .{ -1.4, 0.1, 0.8 }, .hand_l = .{ 0.34, -0.12, 0.02 } } },
+    .{ .t = 0.18, .e = .in, .p = .{ .hip = .{ 0.02, -0.08, 0 }, .chest = .{ -0.06, 0, -0.08 }, .head = .{ 0.12, 0, -0.10 }, .hand_r = .{ 0.40, -0.20, 0.18 }, .weapon = .{ -1.6, 0.0, -0.3 }, .hand_l = .{ 0.06, -0.40, -0.16 } } },
+    .{ .t = 0.45, .e = .io, .p = stance },
+} };
+
+/// W 回风: sink and coil the shoulders left, then unwind through one whole turn at the hit.
+pub const w: Clip = .{ .hit = 0.18, .blend_out = 0.2, .keys = &.{
+    .{ .t = 0, .p = stance },
+    .{ .t = 0.13, .e = .out, .p = .{ .hip = .{ -0.02, -0.20, 0 }, .hip_r = .{ 0, 0, 0.40 }, .spine = .{ -0.18, 0, 0.36 }, .chest = .{ -0.14, 0, 0.50 }, .head = .{ 0.24, 0, -0.50 }, .hand_r = .{ 0.10, -0.20, -0.36 }, .weapon = .{ -1.3, 0.2, 1.6 }, .hand_l = .{ 0.30, -0.30, 0.10 }, .foot_r = .{ -0.20, 0.10, 0.22 }, .foot_l = .{ 0.22, 0.10, -0.22 } } },
+    .{ .t = 0.18, .e = .in, .p = .{ .hip = .{ 0.0, -0.22, 0 }, .hip_r = .{ 0, 0, -0.55 }, .spine = .{ -0.20, 0, -0.40 }, .chest = .{ -0.14, 0, -0.60 }, .head = .{ 0.24, 0, 0.60 }, .hand_r = .{ 0.10, -0.26, 0.46 }, .weapon = .{ -1.6, 0.0, -1.6 }, .hand_l = .{ -0.10, -0.30, -0.30 }, .foot_r = .{ -0.20, 0.10, 0.22 }, .foot_l = .{ 0.22, 0.10, -0.22 }, .toe = .{ -0.4, -0.2, 0 } } },
+    .{ .t = 0.30, .e = .out, .p = .{ .hip = .{ 0.0, -0.18, 0 }, .hip_r = .{ 0, 0, -0.70 }, .spine = .{ -0.16, 0, -0.46 }, .chest = .{ -0.10, 0, -0.64 }, .head = .{ 0.20, 0, 0.66 }, .hand_r = .{ -0.10, -0.26, 0.40 }, .weapon = .{ -1.9, 0.0, -2.4 }, .hand_l = .{ -0.10, -0.34, -0.30 }, .foot_r = .{ -0.20, 0.10, 0.22 }, .foot_l = .{ 0.22, 0.10, -0.22 } } },
+    .{ .t = 0.62, .e = .io, .p = stance },
+} };
+
+/// E 借壁 and R 过林 start instantly; the perch below carries their windups.
+pub const e: Clip = .{ .hit = 0, .blend_in = 0.02, .blend_out = 0.1, .keys = &.{
+    .{ .t = 0, .p = stance },
+    .{ .t = 0.12, .e = .out, .p = perch },
+} };
+pub const r: Clip = .{ .hit = 0, .blend_in = 0.03, .blend_out = 0.12, .keys = &.{
+    .{ .t = 0, .p = stance },
+    .{ .t = 0.10, .e = .out, .p = .{ .hip = .{ 0, -0.12, 0 }, .chest = .{ -0.04, 0, 0.10 }, .head = .{ -0.10, 0, 0.0 }, .hand_r = .{ 0.10, -0.30, 0.20 }, .weapon = .{ 2.5, 0.2, 0 }, .hand_l = .{ 0.40, 0.10, -0.10 } } },
+    .{ .t = 0.30, .e = .io, .p = stance },
+} };
+
+/// Crouched on the side of a trunk or a wall, soles flat on it, the body nearly level, about to spring.
+/// The animator turns the whole figure so the soles face the surface behind him.
+pub const perch: rig.Pose = .{ .hip = .{ -0.10, -0.36, 0 }, .hip_r = .{ 0.10, 0, 0 }, .spine = .{ -0.30, 0, 0.06 }, .chest = .{ -0.26, 0, 0.10 }, .head = .{ 0.55, 0, -0.10 }, .hand_r = .{ 0.10, -0.20, 0.22 }, .weapon = .{ 1.6, 0.4, 0.2 }, .hand_l = .{ 0.30, -0.30, -0.10 }, .foot_r = .{ -0.24, 0.12, 0.13 }, .foot_l = .{ -0.04, 0.10, -0.14 }, .toe = .{ 0.4, 0.3, 0 } };
+/// Flight: stretched out, blade trailing low behind the right hand.
+pub const dash: rig.Pose = .{ .hip = .{ 0.06, -0.02, 0 }, .hip_r = .{ -0.30, 0, 0 }, .spine = .{ -0.40, 0, 0 }, .chest = .{ -0.30, 0, -0.10 }, .head = .{ 0.75, 0, 0.10 }, .hand_r = .{ -0.30, -0.24, 0.26 }, .weapon = .{ 1.9, 0.2, 0.2 }, .hand_l = .{ 0.10, -0.30, -0.24 }, .foot_r = .{ -0.40, 0.30, 0.12 }, .foot_l = .{ -0.20, 0.20, -0.12 }, .toe = .{ -0.9, -0.6, 0 } };
+
+/// Stood still too long: he cannot. Weight shifts, a glance back over the shoulder, a flick of the blade.
+pub const fidget: Clip = .{ .hit = 0, .blend_in = 0.25, .blend_out = 0.4, .keys = &.{
+    .{ .t = 0, .p = stance },
+    .{ .t = 0.4, .p = .{ .hip = .{ 0.0, -0.10, -0.03 }, .chest = .{ -0.04, 0, -0.30 }, .head = .{ 0.04, 0, -0.85 }, .hand_r = .{ 0.24, -0.38, 0.10 }, .weapon = .{ 2.35, 0.10, 0.05 }, .hand_l = .{ 0.06, -0.42, -0.14 } } },
+    .{ .t = 0.9, .p = .{ .hip = .{ 0.02, -0.07, 0.02 }, .chest = .{ -0.04, 0, 0.12 }, .head = .{ 0.12, 0, 0.30 }, .hand_r = .{ 0.30, -0.24, 0.06 }, .weapon = .{ -0.4, 0.2, 0.3 }, .hand_l = .{ 0.06, -0.42, -0.14 } } },
+    .{ .t = 1.3, .p = stance },
+} };
+/// Falls forward the way he always leaned, and stays there.
+pub const death: Clip = .{ .hit = 0, .blend_in = 0.04, .blend_out = 0.01, .keys = &.{
+    .{ .t = 0, .p = stance },
+    .{ .t = 0.14, .e = .out, .p = .{ .hip = .{ -0.06, 0.02, 0.0 }, .spine = .{ 0.30, 0, -0.10 }, .chest = .{ 0.30, 0, -0.10 }, .head = .{ -0.50, 0, 0.2 }, .hand_r = .{ -0.10, -0.10, 0.36 }, .weapon = .{ 1.2, 0.8, 0 }, .hand_l = .{ 0, -0.14, -0.36 } } },
+    .{ .t = 0.50, .e = .in, .p = .{ .hip = .{ 0.06, -0.48, 0.0 }, .hip_r = .{ -0.2, 0, 0 }, .spine = .{ -0.60, 0, 0 }, .chest = .{ -0.50, 0.1, 0 }, .head = .{ 0.60, 0.3, 0 }, .hand_r = .{ 0.30, -0.44, 0.12 }, .weapon = .{ -1.6, 0.3, 0 }, .hand_l = .{ 0.26, -0.48, -0.08 }, .foot_r = .{ -0.32, 0.10, 0.16 }, .foot_l = .{ 0.10, 0.10, -0.16 }, .toe = .{ -0.9, -0.5, 0 } } },
+    .{ .t = 9, .p = .{ .hip = .{ 0.06, -0.50, 0.0 }, .hip_r = .{ -0.2, 0, 0 }, .spine = .{ -0.62, 0, 0 }, .chest = .{ -0.52, 0.1, 0 }, .head = .{ 0.60, 0.32, 0 }, .hand_r = .{ 0.30, -0.46, 0.12 }, .weapon = .{ -1.6, 0.3, 0 }, .hand_l = .{ 0.26, -0.50, -0.08 }, .foot_r = .{ -0.32, 0.10, 0.16 }, .foot_l = .{ 0.10, 0.10, -0.16 }, .toe = .{ -0.9, -0.5, 0 } } },
+} };
+
+pub const casts = [4]*const Clip{ &q, &w, &e, &r };
+pub const set: rig.Set = .{ .attack_a = &attack_a, .attack_b = &attack_b, .casts = casts, .fidget = &fidget, .death = &death, .dash = dash, .perch = perch, .lean = 0.22 };
+
+comptime {
+    const def = data.hero(.ash);
+    for (casts, def.abilities) |cl, a| if (@abs(cl.hit - a.windup) > 0.001) @compileError("clip hit time differs from windup: " ++ a.name);
+}

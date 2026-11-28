@@ -175,6 +175,12 @@ var terrain_blocked: [n]u8 = undefined;
 var ready = false;
 
 /// Build the shared tables. Call once before any thread starts a match.
+/// Static terrain only (no structures), plus everything past the map edge: what 隙 can cling to.
+pub fn wall(p: Vec2) bool {
+    if (p.x < 0 or p.y < 0 or p.x >= wf or p.y >= hf) return true;
+    return terrain_blocked[cellOf(p)] != 0;
+}
+
 pub fn ensure() void {
     if (ready) return;
     terrain.ensure();

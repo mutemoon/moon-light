@@ -17,6 +17,7 @@ pub const stat_haste: u8 = 42;
 pub fn hero(k: data.HeroKind) u8 {
     return switch (k) {
         .warden => 13,
+        .ash => 14,
     };
 }
 pub fn item(i: data.ItemId) u8 {

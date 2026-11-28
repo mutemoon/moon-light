@@ -49,6 +49,7 @@ pub const Predictor = struct {
             // Shopping and skilling do not move anyone.
             .level, .buy, .sell, .undo, .use_item, .surrender => {},
             .attack, .attack_move, .cast, .blink, .recall => p.release(),
+            .aim => {},
         }
     }
 

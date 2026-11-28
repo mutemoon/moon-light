@@ -412,6 +412,7 @@ pub const Game = struct {
                 movement.stop(g.w.get(e, .mover).?);
             },
             .cast => |k| abilities.cast(g, e, k.slot, k.at),
+            .aim => |p| kits.ash.aim(g, e, p),
             .blink => |p| {
                 const b = g.w.get(e, .buffs).?;
                 if (h.blink_cd > 0 or b.has(.stun) or b.has(.root)) return;

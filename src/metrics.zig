@@ -80,7 +80,7 @@ fn line(name: []const u8, val: f32, lo: f32, hi: f32) void {
 }
 
 pub fn run(gpa: std.mem.Allocator, verts: []const sk.Vertex, idx: []const u32, hero: usize) !void {
-    const o = rig.solve(hero, Mat4.identity, anim.idlePose(.{ .time = 1 }), .{});
+    const o = rig.solve(hero, Mat4.identity, anim.idlePose(@fromBackingInt(@intCast(hero)), .{ .time = 1 }), .{});
     const pos = try gpa.alloc(Vec3, verts.len);
     defer gpa.free(pos);
     const nrm = try gpa.alloc(Vec3, verts.len);

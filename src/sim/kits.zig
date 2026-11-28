@@ -7,6 +7,7 @@ const game = @import("game.zig");
 const types = @import("types.zig");
 const abilities = @import("abilities.zig");
 const movement = @import("movement.zig");
+pub const ash = @import("kit_ash.zig");
 const Vec2 = math.Vec2;
 const Game = game.Game;
 const Entity = types.Entity;
@@ -19,6 +20,7 @@ pub const shell_time: f32 = 3;
 pub const State = struct {
     cracks: f32 = 0, // warden: damage stored as cracks, in hp
     shell: f32 = 0, // warden: seconds until the shattered shell flies back
+    ash: ash.State = .{},
 };
 
 /// Cracks a warden can hold.
@@ -38,7 +40,11 @@ pub fn tick(g: *Game) void {
         const hp = r.get(.health);
         const k = &h.kit;
         if (!r.get(.unit).alive) {
-            k.* = .{};
+            k.* = .{ .ash = .{ .stacks = k.ash.stacks } };
+            continue;
+        }
+        if (h.kind == .ash) {
+            ash.tick(g, r.e, h);
             continue;
         }
         if (g.time - hp.last_hit > 5) k.cracks = @max(0, k.cracks - hp.max * 0.06 * dt);
@@ -60,6 +66,34 @@ pub fn bonusDamage(h: *const comp.Hero, a: *const Ability) f32 {
         .sunder => h.kit.cracks * 0.6,
         else => 0,
     };
+}
+
+/// Handles a cast the generic path must not: R re-presses while drawing, anything while perched, E without a wall.
+/// True when the press was consumed (or refused) here.
+pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) bool {
+    if (h.kind != .ash) return false;
+    if (h.kit.ash.phase == .draw and slot == 3) {
+        ash.plant(g, e, cursor);
+        return true;
+    }
+    if (ash.busy(h)) return true;
+    if (slot == 2 and abilities.ready(h, 2)) {
+        const a = &data.hero(h.kind).abilities[2];
+        if (ash.wallAhead(g, g.w.get(e, .pos).?.p, cursor, a.range) == null) return true;
+    }
+    return false;
+}
+
+/// Kit-coded abilities, fired when the windup ends.
+pub fn special(g: *Game, e: Entity, a: *const Ability, dmg: f32, cursor: Vec2) void {
+    switch (a.style) {
+        .sunder => sunder(g, e, a, dmg),
+        .whet => ash.whet(g, e, a, dmg),
+        .whirl => ash.whirl(g, e, a),
+        .vault => ash.vaultBegin(g, e, cursor),
+        .grove => ash.groveBegin(g, e, cursor),
+        else => unreachable,
+    }
 }
 
 /// Shield granted on top of the base; spends all cracks.

@@ -125,6 +125,7 @@ pub fn monkey(rng: std.Random) game.Command {
         .cast => .{ .cast = .{ .slot = rng.int(u8), .at = p } },
         .level => .{ .level = rng.int(u8) },
         .blink => .{ .blink = p },
+        .aim => .{ .aim = p },
         .recall => .recall,
         .buy => .{ .buy = rng.enumValue(game.data.ItemId) },
         .sell => .{ .sell = rng.int(u8) },

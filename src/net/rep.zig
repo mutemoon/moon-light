@@ -7,6 +7,7 @@ const events = @import("events.zig");
 const math = @import("../math.zig");
 const game = @import("../sim/game.zig");
 const combat = @import("../sim/combat.zig");
+const kits = game.kits;
 const data = game.data;
 const comp = game.comp;
 const Vec2 = math.Vec2;
@@ -88,12 +89,14 @@ pub const Flag = enum { shield, stun, root, slow, burn, empower, regen, lunar, e
 const flag_count = std.enums.values(Flag).len;
 
 const Casting = struct { slot: u2, t: u8, at: Pos };
+/// 隙's kit: 落灰 always, the drawn trunks and perch only while a run or vault is on.
+const Ash = struct { stacks: u8 = 0, phase: kits.ash.Phase = .none, n: u3 = 0, seg: u2 = 0, t: u7 = 0, flying: bool = false, pts: [4]Pos = @splat(.{}), aim: Pos = .{}, normal: u9 = 0 };
 pub const Unit = struct {
     meta: struct { kind: data.UnitKind = .hero, team: u2 = 0, seat: Seat = seats, lane: u2 = 0, tier: u2 = 0, empowered: bool = false } = .{},
     place: struct { pos: Pos = .{}, vel: Vel = .{}, face: u9 = 0 } = .{},
     vital: struct { hp: u14 = 0, max: u14 = 0, shield: u14 = 0, mp: u13 = 0, alive: bool = true, vulnerable: bool = false } = .{},
     act: struct { cd: u10 = 0, windup: u8 = 0, anim: u5 = 0, target: NetId = .{}, as_pct: u9 = 0 } = .{},
-    state: struct { flags: [flag_count]bool = @splat(false), dash: ?struct { slot: u3, dir: u9 } = null, recall: u8 = 0, cast: ?Casting = null, cracks: u13 = 0, shell: u7 = 0 } = .{},
+    state: struct { flags: [flag_count]bool = @splat(false), dash: ?struct { slot: u3, dir: u9 } = null, recall: u8 = 0, cast: ?Casting = null, cracks: u13 = 0, shell: u7 = 0, ash: ?Ash = null } = .{},
 };
 pub const Proj = struct {
     shot: struct { src: NetId = .{}, team: u2 = 0, target: NetId = .{}, ability: ?AbilityRef = null, crit: bool = false, dir: u9 = 0, size: u8 = 0 } = .{},
@@ -282,6 +285,12 @@ pub const Tracker = struct {
             if (h.cast.slot < 4) out.state.cast = .{ .slot = @intCast(h.cast.slot), .t = q(u8, hz, h.cast.t), .at = .of(h.cast.at) };
             out.state.cracks = q(u13, 1, h.kit.cracks);
             out.state.shell = if (h.kit.shell > 0) @max(1, q(u7, hz, h.kit.shell)) else 0;
+            if (h.kind == .ash) {
+                const k = &h.kit.ash;
+                var o: Ash = .{ .stacks = k.stacks, .phase = k.phase, .n = @intCast(k.n), .seg = @intCast(@min(k.seg, 3)), .t = q(u7, hz, @max(k.t, 0)), .flying = k.t < 0, .aim = .of(k.aim), .normal = qang(k.normal.angle()) };
+                for (&o.pts, k.pts) |*d, s| d.* = .of(s);
+                out.state.ash = o;
+            }
         }
         return .{ .unit = out };
     }
@@ -711,6 +720,10 @@ pub const Mirror = struct {
                     h.recall = uq(u.state.recall, hz);
                     h.cast = if (u.state.cast) |c| .{ .slot = c.slot, .t = uq(c.t, hz), .at = c.at.vec() } else .{};
                     h.kit = .{ .cracks = uq(u.state.cracks, 1), .shell = uq(u.state.shell, hz) };
+                    if (u.state.ash) |a| {
+                        h.kit.ash = .{ .stacks = a.stacks, .phase = a.phase, .n = a.n, .seg = a.seg, .t = if (a.flying) -1 else uq(a.t, hz), .aim = a.aim.vec(), .normal = Vec2.fromAngle(uang(a.normal)) };
+                        for (&h.kit.ash.pts, a.pts) |*d, s| d.* = s.vec();
+                    }
                     w.get(e, .stats).?.* = combat.heroStats(h, w.get(e, .buffs).?);
                 }
                 if (w.get(e, .stats)) |st| st.as_pct = uq(u.act.as_pct, 100);

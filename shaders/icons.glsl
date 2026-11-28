@@ -39,6 +39,24 @@ vec2 icon(int id, vec2 p) {
     } else if (id == 3) {   // sunder: shards bursting from a core
         for (int k = 0; k < 7; k++) { vec2 q = i_rot(p, float(k) * 0.8976 + 0.2); a = min(a, i_blade(q, vec2(0.30, 0.0), vec2(0.86, 0.0), 0.13)); }
         g = i_circ(p, vec2(0.0), 0.20);
+    } else if (id == 4) {   // whet: a long single edge, the glint running along it
+        vec2 q = i_rot(p, -0.75);
+        a = max(i_box(q, vec2(0.0, 0.08), vec2(0.13, 0.80), 0.02), -(q.x - 0.10 + 0.12 * (q.y - 0.88)));
+        a = min(a, i_box(q, vec2(0.0, -0.84), vec2(0.07, 0.16), 0.03));
+        g = i_seg(q, vec2(0.08, -0.55), vec2(0.08, 0.62), 0.035, 0.012);
+    } else if (id == 5) {   // whirl: one turn of the blade that never closes
+        float an = atan(p.y, p.x);
+        a = max(i_ring(p, vec2(0.0), 0.62, 0.11 - 0.05 * (an + 3.1416) / 6.2832), -(abs(an + 1.95) - 0.55));
+        g = i_circ(p, vec2(0.0), 0.16);
+    } else if (id == 6) {   // vault: soles on a wall, the spring out of it
+        a = i_box(p, vec2(-0.80, 0.0), vec2(0.10, 0.85), 0.02);
+        a = min(a, i_seg(p, vec2(-0.45, -0.10), vec2(0.62, 0.36), 0.10, 0.04));
+        a = min(a, max(i_seg(p, vec2(0.30, 0.66), vec2(0.78, 0.40), 0.08, 0.08), -1.0));
+        g = min(i_seg(p, vec2(0.40, 0.70), vec2(0.82, 0.42), 0.07, 0.07), i_seg(p, vec2(0.82, 0.42), vec2(0.56, 0.02), 0.07, 0.07));
+    } else if (id == 7) {   // grove: three trunks of unequal height, one cut running through them
+        a = min(min(i_box(p, vec2(-0.62, -0.30), vec2(0.10, 0.48), 0.04), i_box(p, vec2(0.02, -0.10), vec2(0.12, 0.70), 0.04)), i_box(p, vec2(0.60, -0.42), vec2(0.09, 0.38), 0.04));
+        g = min(i_seg(p, vec2(-0.88, 0.32), vec2(-0.10, -0.40), 0.05, 0.03), min(i_seg(p, vec2(-0.10, -0.40), vec2(0.40, 0.58), 0.03, 0.05), i_seg(p, vec2(0.40, 0.58), vec2(0.88, -0.10), 0.05, 0.08)));
+        a = max(a, -(g - 0.05));
     } else if (id == 12) {  // blink
         a = i_dia(p, vec2(-0.34, -0.22), vec2(0.30, 0.46));
         g = i_dia(p, vec2(0.36, 0.22), vec2(0.36, 0.54));
@@ -53,6 +71,15 @@ vec2 icon(int id, vec2 p) {
         float flue = max(i_box(p, vec2(0.62, 0.40), vec2(0.13, 0.60), 0.02), -(hat - 0.06));
         a = min(min(max(face, -eye), hat), flue);
         g = min(eye + 0.02, i_box(p, vec2(0.62, 0.93), vec2(0.10, 0.04), 0.02));
+    } else if (id == 14) {  // ash: a long neck leaning forward, a half mask, the blade back along the arm
+        vec2 q = i_rot(p - vec2(0.12, 0.42), 0.25);
+        float head = i_circ(q, vec2(0.0), 0.30);
+        float mask = max(head + 0.02, q.x + 0.02 * sin(q.y * 30.0));
+        vec2 b = i_rot(p - vec2(-0.20, -0.40), 0.5);
+        float body = max(length(b * vec2(1.25, 0.85)) - 0.50, -p.y - 0.95);
+        a = min(max(head, -(mask - 0.0)), body);
+        a = min(a, i_seg(p, vec2(0.30, -0.30), vec2(-0.85, -0.70), 0.05, 0.02));
+        g = min(mask, i_circ(p, vec2(0.30, 0.48), 0.05));
     } else if (id == 16) {  // potion
         a = min(max(i_circ(p, vec2(0.0, -0.25), 0.50), -i_circ(p, vec2(0.0, -0.25), 0.38)), min(i_box(p, vec2(0.0, 0.40), vec2(0.15, 0.22), 0.03), i_box(p, vec2(0.0, 0.66), vec2(0.24, 0.07), 0.04)));
         g = max(i_circ(p, vec2(0.0, -0.25), 0.34), p.y + 0.18 + 0.05 * sin(p.x * 12.0));

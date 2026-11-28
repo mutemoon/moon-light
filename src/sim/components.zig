@@ -65,7 +65,7 @@ pub const Attack = struct {
     anim: f32 = 0, // 1 -> 0 after a swing, for rendering
 };
 
-pub const BuffKind = enum { none, slow, root, stun, ms, stats, shield, regen, burn, empower, lunar, ember };
+pub const BuffKind = enum { none, slow, root, stun, ms, stats, shield, regen, burn, empower, lunar, ember, whet };
 pub const Buff = struct {
     kind: BuffKind = .none,
     value: f32 = 0,

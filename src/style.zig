@@ -18,6 +18,8 @@ pub const night = hex(0x1A2433);
 pub const lacquer = hex(0x22222F);
 pub const slate = hex(0x4A5462);
 pub const mist = hex(0x93A6B6);
+/// Wood ash: 隙's glaze and what his trunks fall to.
+pub const ash = hex(0x8E8C86);
 pub const moon = hex(0xDDE8F2);
 pub const porcelain = hex(0xC0B8AC);
 pub const gold = hex(0xE0AC55);
@@ -36,7 +38,7 @@ pub const team = [2]RGB{ hex(0x2F7BF0), hex(0xE0402F) };
 /// Jungle monsters' eye slits: a dim lichen glow belonging to neither side.
 pub const wild = hex(0xA8B486);
 /// Each hero owns exactly one hue; every one of its effects is built from it plus `moon` and `gold`.
-pub const hue = [_]RGB{hex(0xFF9A2E)};
+pub const hue = [_]RGB{ hex(0xFF9A2E), hex(0xA98BFF) };
 
 // Walls and the grass that hides you.
 pub const cliff = hex(0x444A50);
@@ -127,6 +129,9 @@ pub const Mat = enum(u8) {
     silk_amber,
     glaze_amber,
     ms_amber,
+    silk_wisteria,
+    glaze_wisteria,
+    ms_wisteria,
 };
 pub const materials = blk: {
     var t: std.EnumArray(Mat, Material) = .initUndefined();
@@ -165,7 +170,7 @@ pub const materials = blk: {
     t.set(.lumen, .{ .col = lumen, .fam = .glow, .rough = 0.5, .glow = 0.6, .tier = .spark });
     t.set(.moss, .{ .col = hex(0x2F4234), .fam = .linen, .rough = 0.96 });
     t.set(.fungus, .{ .col = fungus, .fam = .clay, .rough = 0.8, .tier = .second });
-    const per_hero = [_][3]Mat{.{ .silk_amber, .glaze_amber, .ms_amber }};
+    const per_hero = [_][3]Mat{ .{ .silk_amber, .glaze_amber, .ms_amber }, .{ .silk_wisteria, .glaze_wisteria, .ms_wisteria } };
     for (per_hero, hue) |m, h| {
         t.set(m[0], .{ .col = mix(k(h, 0.62), night, 0.35), .fam = .silk, .rough = 0.78 });
         t.set(m[1], .{ .col = mix(k(h, 0.66), lacquer, 0.18), .fam = .porcelain, .rough = 0.2, .tier = .accent });

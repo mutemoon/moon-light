@@ -13,7 +13,7 @@ export type RoomMode = "custom" | "ranked";
 export type SeatKind = "open" | "closed" | "human" | "bot";
 export type Tier = "clay" | "biscuit" | "glaze" | "kiln" | "crackle" | "kintsugi" | "moon";
 export type ErrorCode = "bad_request" | "unauthorized" | "forbidden" | "not_found" | "conflict" | "rate_limited" | "version_mismatch" | "unavailable";
-export type HeroKind = "warden";
+export type HeroKind = "warden" | "ash";
 export type Empty = Record<string, never>;
 export type ApiError = { code: ErrorCode; request_id: Id; retry_after_ms: number | null };
 export type Account = { id: Id; name: Name; email_verified: boolean; created_at: number };
@@ -81,7 +81,7 @@ export const schemas: Record<string, Schema> = {
   SeatKind: ["enum", ["open", "closed", "human", "bot"]],
   Tier: ["enum", ["clay", "biscuit", "glaze", "kiln", "crackle", "kintsugi", "moon"]],
   ErrorCode: ["enum", ["bad_request", "unauthorized", "forbidden", "not_found", "conflict", "rate_limited", "version_mismatch", "unavailable"]],
-  HeroKind: ["enum", ["warden"]],
+  HeroKind: ["enum", ["warden", "ash"]],
   Empty: ["obj", {  }],
   ApiError: ["obj", { code: ["ref", "ErrorCode"], request_id: ["ref", "Id"], retry_after_ms: ["opt", ["int", 0, 4294967295]] }],
   Account: ["obj", { id: ["ref", "Id"], name: ["ref", "Name"], email_verified: ["bool"], created_at: ["int", 0, 9007199254740991] }],

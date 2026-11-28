@@ -18,7 +18,7 @@
 
 加视角就改 `look.zig`，不要写一次性脚本。指标只报警，最终以图为准。
 
-## 加英雄（磐通过 standard.md 之后）
+## 加英雄
 1. **人设**：heroes.md 按磐的格式写全：人设、造型表、技能节拍表。先过用户。
 2. **机制**：`HeroKind`+数值（含 windup/recover）→ `kits.zig` → `abilities.resolve` → `ai.combo` → 每机制一条测试。
 3. **造型**：`sculpt/sketch_<id>.zig` 三个方案 → 用户选 → `sculpt/<id>.zig` 大块 → 配色过 metrics → 细节；骨位写 `skeleton.pivots`（左右可不同）。

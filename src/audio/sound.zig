@@ -182,15 +182,16 @@ pub const Sound = struct {
             .heal => {},
             .kill => |k| s.kill(g, ear, k),
             .cast => |c| if (g.seen(c.src, ear.side)) s.at(ear, switch (c.a.style) {
-                .cleave => .q_cast,
-                .mend => .w_cast,
-                .charge => .e_cast,
-                .sunder => .r_cast,
+                // 隙 borrows 磐's clips until its own are cut (backlog).
+                .cleave, .whet => .q_cast,
+                .mend, .whirl => .w_cast,
+                .charge, .vault => .e_cast,
+                .sunder, .grove => .r_cast,
             }, c.p),
             .release => |c| if (g.seen(c.src, ear.side)) switch (c.a.style) {
                 .mend => s.at(ear, .w_hit, c.p),
                 .charge => s.at(ear, .e_dash, c.p),
-                .cleave, .sunder => {}, // their area speaks
+                .cleave, .sunder, .whet, .whirl, .vault, .grove => {}, // their area or kit moment speaks
             },
             .cancel => |c| if (g.seen(c.src, ear.side)) s.at(ear, .cancel, g.w.get(c.src, .pos).?.p),
             .area => |a| s.at(ear, switch (a.a.style) {
@@ -198,9 +199,15 @@ pub const Sound = struct {
                 .mend => .w_hit,
                 .charge => .e_hit,
                 .sunder => .r_burst,
+                .whet, .whirl => .q_hit,
+                .vault => .e_hit,
+                .grove => .r_burst,
             }, a.p),
             .kit => |k| switch (k.tag) {
                 .reassemble => s.at(ear, .r_return, k.p),
+                .vault, .launch => s.at(ear, .e_dash, k.p),
+                .slash => s.at(ear, .q_hit, k.to),
+                .plant, .perch, .ash_end => {},
             },
             .shot => |x| if (g.w.get(x.src, .unit)) |u| switch (u.kind) {
                 .tower => s.at(ear, .tower_shot, x.p),

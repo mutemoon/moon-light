@@ -28,6 +28,7 @@ test {
     _ = @import("audio/mixer.zig");
     _ = @import("audio/sound.zig");
     _ = @import("sim/data.zig");
+    _ = @import("tests_ash.zig");
     _ = @import("sim/map.zig");
     _ = @import("gait.zig");
 }

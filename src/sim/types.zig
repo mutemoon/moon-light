@@ -27,7 +27,7 @@ pub const Event = union(enum) {
     /// An ability resolved over an area (nova, cone, zone tick, explosion, dash landing).
     area: struct { p: Vec2, dir: f32, radius: f32, a: *const data.Ability, src: Entity = .none, push: f32 = 0, left: u8 = 0 },
     /// Signature-mechanic moments (kits.zig).
-    kit: struct { src: Entity, tag: enum { reassemble }, p: Vec2 = .{} },
+    kit: struct { src: Entity, tag: enum { reassemble, plant, perch, slash, vault, launch, ash_end }, p: Vec2 = .{}, to: Vec2 = .{}, seg: u8 = 0 },
     shot: struct { src: Entity, p: Vec2, dir: f32 },
     level_up: struct { hero: Entity },
     flash: struct { p: Vec2, src: Entity, kind: Flash },
@@ -50,6 +50,8 @@ pub const Command = union(enum) {
     cast: struct { slot: u8, at: Vec2 },
     level: u8,
     blink: Vec2,
+    /// Cursor while a perch waits for its launch direction (隙's E).
+    aim: Vec2,
     recall,
     buy: data.ItemId,
     sell: u8,

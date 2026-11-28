@@ -49,7 +49,7 @@ pub const AbilityKind = enum {
 };
 
 /// Purely cosmetic: which effect recipe the presentation layer plays.
-pub const Style = enum { cleave, mend, charge, sunder };
+pub const Style = enum { cleave, mend, charge, sunder, whet, whirl, vault, grove };
 
 pub const Cc = enum { none, slow, root, stun };
 
@@ -98,7 +98,7 @@ pub const Ability = struct {
     }
 };
 
-pub const HeroKind = enum(u8) { warden };
+pub const HeroKind = enum(u8) { warden, ash };
 
 pub const hero_count = std.enums.values(HeroKind).len;
 
@@ -149,6 +149,25 @@ const raw_heroes = [_]HeroDef{
         },
         .skill_order = .{ 0, 2, 1 },
         .build = &.{ .boots, .titan_belt, .war_hammer, .swift_boots, .thorn_mail, .aegis_charm, .blood_drinker },
+    },
+    .{
+        .name = "隙",
+        .title = "柴烧客",
+        .role = "近战 · 机动刺杀",
+        .lore = "烧他的是整片林子；他踩着那些树的魂，从不在一处站满一秒。",
+        .passive = .{ "落灰", "补刀小兵或野怪 +0.2 穿甲，上限 30；阵亡减半" },
+        .base = .{ .hp = 660, .mp = 300, .hp_regen = 1.9, .mp_regen = 1.6, .ad = 70, .armor = 36, .mr = 32, .attack_speed = 0.76, .ms = 340, .range = 150 },
+        .per = .{ .hp = 108, .mp = 38, .hp_regen = 0.16, .mp_regen = 0.12, .ad = 4.4, .armor = 4.4, .mr = 2.0, .as_pct = 0.03 },
+        .projectile_speed = 0,
+        .color = undefined,
+        .abilities = .{
+            .{ .style = .whet, .windup = 0, .recover = 0, .name = "开刃", .desc = "立即重置普攻；4 秒内下次普攻额外 +30% 攻击力，可暴击", .kind = .special, .cd = 6, .cd_per = 0.5, .mana = 25, .dmg = 40, .dmg_per = 30, .ad = 0.3, .radius = 260 },
+            .{ .style = .whirl, .windup = 0.18, .recover = 0.12, .name = "回风", .desc = "对身边每个敌人各打出一次普攻（含开刃与暴击）", .kind = .special, .cd = 7, .cd_per = 0.5, .mana = 35, .radius = 300 },
+            .{ .style = .vault, .windup = 0, .recover = 0.15, .name = "借壁", .desc = "瞬移到鼠标方向的墙上蓄力，再朝鼠标方向（墙面正前 ±35°）高速弹出", .kind = .special, .cd = 16, .cd_per = 1, .mana = 50, .range = 600 },
+            .{ .style = .grove, .windup = 0, .recover = 0.30, .name = "过林", .desc = "连按三次种下三棵虚树干，依次蹲踩弹射；刀光掠过沿线敌人，伤害逐段增加", .kind = .special, .cd = 100, .cd_per = 15, .mana = 100, .dmg = 150, .dmg_per = 90, .ad = 0.8, .range = 650, .radius = 110 },
+        },
+        .skill_order = .{ 0, 1, 2 },
+        .build = &.{ .boots, .war_hammer, .swift_boots, .blood_drinker, .sunder_blade, .aegis_charm },
     },
 };
 
@@ -323,6 +342,21 @@ pub fn towerStats(tier: u8) Stats {
 pub const core_stats: Stats = .{ .hp = 4500, .armor = 40, .mr = 40, .hp_regen = 6 };
 
 pub const max_level = 18;
+
+/// 隙's kit timings and tuning (docs/heroes.md#ash). Perches are the crouch on a trunk or wall before each launch.
+pub const ash = struct {
+    pub const stack_lethality: f32 = 0.2;
+    pub const stack_cap: u8 = 150;
+    pub const whet_time: f32 = 4;
+    pub const vault_perch: f32 = 0.38;
+    pub const vault_dist: f32 = 750;
+    pub const vault_speed: f32 = 2800;
+    pub const vault_cone: f32 = 35.0 * std.math.pi / 180.0;
+    pub const grove_draw: f32 = 2.5;
+    pub const grove_perch = [3]f32{ 0.22, 0.22, 0.45 };
+    pub const grove_mult = [3]f32{ 1.0, 1.4, 2.0 };
+    pub const grove_speed: f32 = 3200;
+};
 
 pub fn xpForNext(level: u8) f32 {
     return 190 + 95 * @as(f32, @floatFromInt(level));

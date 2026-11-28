@@ -3,7 +3,7 @@
 const std = @import("std");
 const s = @import("sculpt/sdf.zig");
 const png = @import("gfx/png.zig");
-const subject = @import("sculpt/sketch_warden.zig");
+const subject = @import("sculpt/sketch_ash.zig");
 const V = s.V;
 const v = s.v;
 

@@ -332,7 +332,7 @@ fn castSheet(a: *App, topic: []const u8, kind: Kind, key: u8) !void {
     a.cam.at = if (slot == 2) u(arena + 2.6, 39) else u(arena + 1.6, 39);
     primeKit(g, kind);
     try warm(a, 0.25);
-    if (slot < 4) g.command(g.player, .{ .cast = .{ .slot = slot, .at = u(arena + 5, 39) } }) else {
+    if (slot < 4 and kind == .ash) @import("look_ash.zig").cast(a, slot, u(arena + 5, 39)) else if (slot < 4) g.command(g.player, .{ .cast = .{ .slot = slot, .at = u(arena + 5, 39) } }) else {
         g.teleport(g.heroes[1][0], u(arena + 2, 39));
         g.command(g.player, .{ .attack = g.heroes[1][0] });
     }
@@ -449,11 +449,11 @@ fn fx(a: *App, topic: []const u8, kind: Kind) !void {
     try s.finish(topic);
 }
 
-/// Put the signature resource in an interesting state so payoffs show up in `fx`.
 fn primeKit(g: *game.Game, kind: Kind) void {
-    const kits = game.kits;
+    const k = &g.w.get(g.player, .hero).?.kit;
     switch (kind) {
-        .warden => g.w.get(g.player, .hero).?.kit.cracks = kits.crackCap(g.w.get(g.player, .health).?.max) * 0.8,
+        .warden => k.cracks = game.kits.crackCap(g.w.get(g.player, .health).?.max) * 0.8,
+        .ash => k.ash.stacks = 90,
     }
 }
 

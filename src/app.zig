@@ -64,6 +64,8 @@ fn onError(code: c_int, msg: [*c]const u8) callconv(.c) void { std.debug.print("
 
 const ability_keys = [_]c_int{ Key.q, Key.w, Key.e, Key.r };
 
+/// Last cursor sent while perched, so steering is not resent every frame.
+var aim_sent: math.Vec2 = .{};
 pub const App = struct {
     gpa: std.mem.Allocator,
     io: std.Io,
@@ -492,9 +494,15 @@ pub const App = struct {
                 .none => {},
                 .level => g.command(p, .{ .level = @intCast(i) }),
                 .cast => {
-                    if (!game.abilities.ready(g.w.get(p, .hero).?, @intCast(i))) a.snd.ui(.ui_deny);
+                    const h = g.w.get(p, .hero).?;
+                    if (!game.abilities.ready(h, @intCast(i)) and !game.kits.ash.busy(h)) a.snd.ui(.ui_deny);
                     g.command(p, .{ .cast = .{ .slot = @intCast(i), .at = cursor } });
                 },
+            };
+            // 隙 on a wall: the cursor steers the launch until he springs.
+            if (g.w.get(p, .hero)) |h| if (h.kind == .ash and h.kit.ash.phase == .vault and h.kit.ash.t > 0 and cursor.dist(aim_sent) > 30) {
+                aim_sent = cursor;
+                g.command(p, .{ .aim = cursor });
             };
             if (input.hit(Key.a)) a.attack_mode = true;
             if (input.hit(Key.s)) g.command(p, .stop);

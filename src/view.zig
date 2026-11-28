@@ -493,7 +493,7 @@ pub fn showcase(b: Builder, time: f32, hovered: ?usize) void {
         const yaw = -pi2 + 0.32 - f * 0.12 + @sin(time * 0.5 + f) * 0.14;
         const pose: anim.Pose = .{ .time = time + f * 2 };
         const k: f32 = 1.30;
-        anim.heroPosed(b, kind, ally, Mat4.translate(o.x, 0, o.z).mul(Mat4.rotY(yaw)).mul(Mat4.scale(k, k, k)), anim.idlePose(pose), pose, 0);
+        anim.heroPosed(b, kind, ally, Mat4.translate(o.x, 0, o.z).mul(Mat4.rotY(yaw)).mul(Mat4.scale(k, k, k)), anim.idlePose(kind, pose), pose, 0);
         b.light(o.add(.init(-1.6, 2.2, 1.8)), style.k(style.ember, 0.4), 4);
         b.light(o.add(.init(1.4, 2.4, -1.6)), .{ col[0] * 0.9, col[1] * 0.9, col[2] * 0.9 }, 4);
         for (0..8) |j| {
@@ -508,7 +508,7 @@ pub fn single(b: Builder, st: Stage, time: f32) void {
     const o = Camera.stage;
     tiles(b, .{ .x = o.x, .y = -o.z }, 60);
     b.prop(.pedestal, Mat4.trs(o, 0.4, 0, .init(1, 1, 1)), style.porcelain);
-    if (!st.hidden) anim.heroPosed(b, st.kind, ally, Mat4.translate(o.x, 0, o.z).mul(Mat4.rotY(st.spin)).mul(Mat4.scale(1.3, 1.3, 1.3)), st.rig orelse anim.idlePose(st.pose), st.pose, st.lod);
+    if (!st.hidden) anim.heroPosed(b, st.kind, ally, Mat4.translate(o.x, 0, o.z).mul(Mat4.rotY(st.spin)).mul(Mat4.scale(1.3, 1.3, 1.3)), st.rig orelse anim.idlePose(st.kind, st.pose), st.pose, st.lod);
     const col = data.hero(st.kind).color;
     b.light(o.add(.init(-1.6, 2.2, 1.8)), style.k(style.ember, 0.4), 4);
     b.light(o.add(.init(1.4, 2.4, -1.6)), .{ col[0] * 0.9, col[1] * 0.9, col[2] * 0.9 }, 4);

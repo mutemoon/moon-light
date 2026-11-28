@@ -31,6 +31,7 @@ pub fn heroStats(h: *const comp.Hero, b: *const comp.Buffs) data.Stats {
         else => {},
     };
     if (h.hasPassive(.ap_amp)) s.ap *= 1.25;
+    if (h.kind == .ash) s.lethality += kits.ash.lethality(&h.kit.ash);
     s.ms *= (1 + ms) * (1 - slow);
     s.crit = @min(s.crit, 1);
     return s;
@@ -206,18 +207,27 @@ pub fn controlSystem(g: *Game) void {
     }
 }
 
+pub const Swing = struct { dmg: f32, flags: comp.DamageFlags };
+
+/// One basic attack's damage; `bonus` (隙's 开刃) is added before the crit roll so a crit multiplies it too.
+pub fn swing(g: *Game, e: Entity, bonus: f32) Swing {
+    const st = g.w.get(e, .stats).?;
+    var s: Swing = .{ .dmg = st.ad + bonus, .flags = .{ .basic = true } };
+    if (st.crit > 0 and g.prng.random().float(f32) < st.crit) {
+        s.dmg *= 1.75 + st.crit_dmg;
+        s.flags.crit = true;
+    }
+    return s;
+}
+
 /// Fire a basic attack (instant for melee, homing projectile otherwise).
 pub fn launch(g: *Game, e: Entity, target: Entity) void {
-    const st = g.w.get(e, .stats).?;
     const u = g.w.get(e, .unit).?;
     const at = g.w.get(e, .attack).?;
     u.reveal = 1.2;
-    var dmg = st.ad;
-    var flags: comp.DamageFlags = .{ .basic = true };
-    if (st.crit > 0 and g.prng.random().float(f32) < st.crit) {
-        dmg *= 1.75 + st.crit_dmg;
-        flags.crit = true;
-    }
+    const sw = swing(g, e, if (u.kind == .hero) kits.ash.takeWhet(g, e) else 0);
+    var dmg = sw.dmg;
+    const flags = sw.flags;
     const tu = g.w.get(target, .unit).?;
     if (u.kind == .tower) {
         dmg = towerShot(g, e, target);
@@ -509,6 +519,7 @@ fn die(g: *Game, e: Entity, killer_in: Entity) void {
         };
     }
     g.emit(.{ .kill = .{ .killer = killer, .victim = e, .victim_kind = u.kind, .team = u.team, .p = pos, .face = g.w.get(e, .pos).?.face, .hero = if (g.w.get(e, .hero)) |h| h.kind else .warden, .tier = if (g.w.get(e, .tower)) |t| t.tier else 0 } });
+    if (g.w.get(killer, .hero)) |kh| kits.ash.onKill(kh, u.kind);
     if (u.kind.wild()) return jungle.slain(g, e, killer, pos);
     const enemy = 1 - u.team;
     switch (u.kind) {
@@ -565,6 +576,7 @@ fn heroDeath(g: *Game, e: Entity, killer: Entity) void {
     const enemy = 1 - u.team;
     h.deaths += 1;
     h.recall = 0;
+    kits.ash.onDeath(h);
     h.respawn = 5 + 2 * @as(f32, @floatFromInt(h.level)) + @min(15, g.time / 120);
     g.team_kills[enemy] += 1;
     const bounty = 260 + 60 * @as(f32, @floatFromInt(@min(h.streak, 6)));

@@ -44,6 +44,22 @@ fn curve(e: Ease, x: f32) f32 {
 
 /// `e` eases the segment that ends at this key.
 pub const Key = struct { t: f32, e: Ease = .io, p: Pose };
+/// One hero's clips, as the animator asks for them (clips_<id>.zig).
+pub const Set = struct {
+    attack_a: *const Clip,
+    attack_b: *const Clip,
+    casts: [4]*const Clip,
+    fidget: *const Clip,
+    death: *const Clip,
+    /// Held for the length of a dash.
+    dash: Pose,
+    /// Crouched on a trunk or a wall, about to spring (隙); null for heroes who never perch.
+    perch: ?Pose = null,
+    /// Forward pitch of the whole carriage at rest and on the move, radians.
+    lean: f32 = 0,
+    /// The cast whose windup cracks the body open (磐's R).
+    burst: ?*const Clip = null,
+};
 pub const Clip = struct {
     keys: []const Key,
     /// Time of the hit; must equal the ability's windup.

@@ -548,6 +548,7 @@ pub const Hud = struct {
         const on = ui.rgba(hue, 1);
         switch (h.kind) {
             .warden => u.bar(.{ .x = r.x, .y = r.y - 1, .w = r.w, .h = 6 }, game.kits.crackFraction(h, max_hp), on),
+            .ash => u.bar(.{ .x = r.x, .y = r.y - 1, .w = r.w, .h = 6 }, @as(f32, @floatFromInt(h.kit.ash.stacks)) / @as(f32, @floatFromInt(game.data.ash.stack_cap)), on),
         }
     }
 

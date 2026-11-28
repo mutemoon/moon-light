@@ -8,6 +8,7 @@ const style = @import("style.zig");
 const data = game.data;
 const map = game.map;
 const warden = @import("recipes_warden.zig");
+const ash = @import("recipes_ash.zig");
 const hits = @import("recipes_hit.zig");
 const Vec2 = math.Vec2;
 const Vec3 = math.Vec3;
@@ -28,16 +29,23 @@ fn wm(p: Vec2) Vec2 {
     return p.mul(toM);
 }
 
+fn kindOf(g: *Game, e: game.Entity) data.HeroKind {
+    return if (g.w.get(e, .hero)) |h| h.kind else .warden;
+}
+
 pub fn event(v: *Vfx, g: *Game, ev: game.Event) void {
     switch (ev) {
         .damage => |d| hits.damage(v, g, d),
-        .cast => |c| warden.cast(v, g, c),
-        .release => |c| warden.release(v, g, c),
+        .cast => |c| if (kindOf(g, c.src) == .warden) warden.cast(v, g, c) else ash.cast(v, c),
+        .release => |c| if (kindOf(g, c.src) == .warden) warden.release(v, g, c) else ash.release(v, g, c),
         .cancel => |c| v.anims.get(c.src).clip = null,
-        .area => |a| warden.area(v, g, a),
+        .area => |a| if (kindOf(g, a.src) == .warden) warden.area(v, g, a) else ash.area(v, g, a),
         .shot => |s| onShot(v, g, s),
         .kill => |k| onKill(v, k),
-        .kit => |k| warden.reassemble(v, k),
+        .kit => |k| switch (k.tag) {
+            .reassemble => warden.reassemble(v, k),
+            else => ash.kit(v, g, k),
+        },
         .flash => {},
         .level_up => |l| if (g.w.get(l.hero, .pos)) |p| {
             v.dial(wm(p.p), 2.2, 1.3, gold, 1);
@@ -184,7 +192,10 @@ fn units(v: *Vfx, g: *Game, b: Builder, alpha: f32, dt: f32) void {
         const tall: f32 = if (hero != null) 2.3 else 1.4;
         const m = g.w.get(row.e, .mover).?;
         if (hero) |h| {
-            warden.live(v, b, h, row.get(.unit).team, v.anims.get(row.e), p, ps.face, if (m.dash_t > 0 and m.dash_slot < 4) m.dash_vel.angle() else null, dt);
+            switch (h.kind) {
+                .warden => warden.live(v, b, h, row.get(.unit).team, v.anims.get(row.e), p, ps.face, if (m.dash_t > 0 and m.dash_slot < 4) m.dash_vel.angle() else null, dt),
+                .ash => ash.live(v, b, g, h, row.e, row.get(.unit).team, v.anims.get(row.e), p, if (m.dash_t > 0) m.dash_vel.angle() else null, dt),
+            }
             if (h.recall > 0) {
                 const f = h.recall / game.recall_time;
                 b.decalX(p, 2.2, 2.2, moon, 0.4 + f * 0.6, .dial, 0, f, 0.07, 1, f, 1);

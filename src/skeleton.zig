@@ -85,7 +85,7 @@ pub const parent = blk: {
 
 /// Bind positions. Limbs hang straight down so IK lengths are just height differences; sides need not match.
 pub fn pivots(hero: usize) [count][3]f32 {
-    _ = hero;
+    if (hero == 1) return ash;
     var r: [count][3]f32 = @splat(.{ 0, 1, 0 });
     const P = struct {
         fn f(a: *[count][3]f32, b: Bone, x: f32, y: f32, z: f32) void {
@@ -124,3 +124,38 @@ pub fn pivots(hero: usize) [count][3]f32 {
     P(&r, .shell_l, 0.10, 1.44, -0.66); // porcelain shoulder
     return r;
 }
+
+/// 隙: tall and thin, the vase pitched forward so neck and head sit ahead of the hips; long shins for perching.
+const ash = blk: {
+    var r: [count][3]f32 = @splat(.{ 0, 1.1, 0 });
+    const P = struct {
+        fn f(a: *[count][3]f32, b: Bone, x: f32, y: f32, z: f32) void {
+            a[@intFromEnum(b)] = .{ x, y, z };
+        }
+    }.f;
+    P(&r, .hips, 0, 0.86, 0);
+    P(&r, .spine, 0.01, 0.98, 0);
+    P(&r, .chest, 0.04, 1.14, 0);
+    P(&r, .neck, 0.30, 1.46, 0.01);
+    P(&r, .head, 0.33, 1.50, 0.01);
+    P(&r, .arm_r, 0.16, 1.36, 0.25);
+    P(&r, .fore_r, 0.16, 1.07, 0.26);
+    P(&r, .hand_r, 0.16, 0.80, 0.26);
+    P(&r, .arm_l, 0.13, 1.34, -0.22);
+    P(&r, .fore_l, 0.13, 1.06, -0.23);
+    P(&r, .hand_l, 0.13, 0.80, -0.23);
+    P(&r, .thigh_r, 0, 0.82, 0.10);
+    P(&r, .shin_r, 0.01, 0.46, 0.10);
+    P(&r, .foot_r, 0, 0.10, 0.10);
+    P(&r, .thigh_l, 0, 0.82, -0.09);
+    P(&r, .shin_l, 0.01, 0.47, -0.09);
+    P(&r, .foot_l, 0, 0.10, -0.09);
+    P(&r, .weapon, 0.16, 0.72, 0.26);
+    P(&r, .offhand, 0.13, 0.74, -0.23);
+    for (0..5) |i| r[@intFromEnum(Bone.cape0) + i] = .{ -0.17, 0.94 - 0.15 * @as(f32, @floatFromInt(i)), 0.03 };
+    P(&r, .skirt_f, 0.14, 0.86, 0.02);
+    P(&r, .skirt_b, -0.14, 0.86, 0);
+    P(&r, .skirt_l, 0, 0.86, -0.14);
+    P(&r, .skirt_r, 0, 0.86, 0.14);
+    break :blk r;
+};

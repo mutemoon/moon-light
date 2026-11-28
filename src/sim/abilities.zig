@@ -36,7 +36,9 @@ pub fn ready(h: *const comp.Hero, slot: u8) bool {
 /// Start an ability: pay, face, wind up. `resolve` fires when the windup ends.
 pub fn cast(g: *Game, e: Entity, slot: u8, cursor: Vec2) void {
     const h = g.w.get(e, .hero) orelse return;
-    if (slot > 3 or !ready(h, slot)) return;
+    if (slot > 3) return;
+    if (kits.intercept(g, e, h, slot, cursor)) return;
+    if (!ready(h, slot)) return;
     const b = g.w.get(e, .buffs).?;
     const m = g.w.get(e, .mover).?;
     if (h.cast_lock > 0 or m.dash_t > 0) {
@@ -103,10 +105,7 @@ fn resolve(g: *Game, e: Entity) void {
     const push = a.push;
     g.emit(.{ .release = .{ .src = e, .slot = slot, .p = pos.p, .dir = pos.face, .a = a } });
     switch (a.kind) {
-        .special => switch (a.style) {
-            .sunder => kits.sunder(g, e, a, dmg),
-            else => unreachable,
-        },
+        .special => kits.special(g, e, a, dmg, cursor),
         .bolt => {
             const start = pos.p.add(dir.mul(u.radius));
             _ = g.w.spawnWith(.{

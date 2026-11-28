@@ -1,6 +1,7 @@
 //! Every mesh in the game. Sculpted at build time (src/sculpt), drawn through one pipeline.
 pub const Asset = enum(u8) {
     warden, // heroes first, in data.HeroKind order
+    ash,
     melee, ranged, siege,
     tower, core, barracks,
     pine_a, pine_b, rock_a, rock_b, lantern, pedestal,
@@ -16,6 +17,7 @@ pub const Asset = enum(u8) {
 pub fn seamFreq(a: Asset) f32 {
     return switch (a) {
         .warden => 4.2,
+        .ash => 5.6,
         .tower => 1.5,
         .core => 1.1,
         .barracks => 1.3,
