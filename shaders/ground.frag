@@ -218,7 +218,7 @@ void main() {
     vec3 dpx = dFdx(v_pos), dpy = dFdy(v_pos);
     vec3 r1 = cross(dpy, gn), r2 = cross(gn, dpx);
     float det = dot(dpx, r1);
-    n = normalize(abs(det) * gn - sign(det) * (dFdx(relief) * r1 + dFdy(relief) * r2) * 0.10 * fine);
+    n = safe_normalize(abs(det) * gn - sign(det) * (dFdx(relief) * r1 + dFdy(relief) * r2) * 0.10 * fine, gn);
     // Slopes are gentle; push their light and dark the way a painter would.
     base *= clamp(1.0 + 3.2 * dot(gn.xz, normalize(frame.sun.xz)), 0.62, 1.30);
     float ao = 1.0;

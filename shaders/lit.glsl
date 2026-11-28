@@ -33,7 +33,7 @@ vec3 sightVeil(vec3 c, vec3 pos) {
 
 vec3 lit(Surface s) {
     vec3 l = normalize(frame.sun.xyz), v = normalize(frame.eye.xyz - s.pos), h = normalize(l + v);
-    float nv = max(dot(s.n, v), 1e-3), nh = max(dot(s.n, h), 0.0), lh = max(dot(l, h), 0.0);
+    float nv = clamp(dot(s.n, v), 1e-3, 1.0), nh = clamp(dot(s.n, h), 0.0, 1.0), lh = clamp(dot(l, h), 0.0, 1.0); // >1 by rounding would NaN the pows
     float ndl = dot(s.n, l);
     float sh = ndl > -0.25 ? shadow(s.pos + s.gn * 0.05) : 0.0;
     // Wrapped diffuse with a fairly crisp terminator: forms read as painted planes, not plastic.

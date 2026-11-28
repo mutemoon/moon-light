@@ -8,7 +8,9 @@ layout(location = 0) in vec2 v_uv;
 layout(location = 0) out vec4 o_color;
 
 vec3 tap(vec2 o, vec2 px) {
-    vec3 c = min(texture(src, v_uv + o * px).rgb, vec3(24.0));
+    vec3 c = texture(src, v_uv + o * px).rgb;
+    if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0); // one bad pixel would grow a block per bloom level
+    c = clamp(c, vec3(0.0), vec3(24.0));
     if (pc.mode > 0.5) {   // prefilter: soft threshold, luma-weighted against fireflies
         float l = max(c.r, max(c.g, c.b));
         c *= smoothstep(0.85, 1.9, l);

@@ -33,7 +33,7 @@ void main() {
         a = smoothstep(1.0, 0.7, abs(v_uv.y)) * smoothstep(1.0, 0.95, abs(v_uv.x));
         a *= 0.6 + 0.4 * sin(v_uv.x * v_half.x * 3.0 - time * 14.0);
     } else if (kind == 5) {   // shockwave: noisy expanding front, t = progress
-        float e = 1.0 - pow(1.0 - t, 3.0);
+        float e = 1.0 - pow(clamp(1.0 - t, 0.0, 1.0), 3.0);
         float n = fbm(vec2(ang * 3.0 + seed, r * 4.0 - t * 2.0));
         float d = r - e * 0.94 + (n - 0.5) * 0.10;
         a = smoothstep(0.02, -0.015, d) * exp(min(d, 0.0) * 9.0) * (1.0 - t) * edge;

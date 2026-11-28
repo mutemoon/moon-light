@@ -24,6 +24,12 @@ layout(set = 0, binding = 2) uniform sampler2DShadow shadow_tex;
 layout(set = 0, binding = 3) uniform sampler2D font_tex;
 layout(set = 0, binding = 5) uniform sampler2D fog_tex; // fog of war: 1 in sight, ~0.43 seen before, 0 never
 
+// normalize(0) is NaN on desktop GPUs; tiny or degenerate pixels fall back.
+vec3 safe_normalize(vec3 v, vec3 fallback) {
+    float l = dot(v, v);
+    return l > 1e-24 ? v * inversesqrt(l) : fallback;
+}
+
 float shadow(vec3 p) {
     vec4 s = frame.light_proj * vec4(p, 1.0);
     vec2 uv = s.xy * 0.5 + 0.5;
@@ -43,7 +49,7 @@ vec3 point_lights(vec3 p, vec3 n) {
         vec3 d = frame.light_pos[i].xyz - p;
         float r = frame.light_pos[i].w;
         float k = max(1.0 - dot(d, d) / (r * r), 0.0);
-        sum += frame.light_col[i].rgb * k * k * (0.35 + 0.65 * max(dot(n, normalize(d)), 0.0));
+        sum += frame.light_col[i].rgb * k * k * (0.35 + 0.65 * max(dot(n, safe_normalize(d, n)), 0.0));
     }
     return sum;
 }
@@ -52,7 +58,7 @@ vec3 tonemap(vec3 c) {
     return (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14);
 }
 
-vec3 srgb(vec3 c) { return pow(c, vec3(2.2)); }
+vec3 srgb(vec3 c) { return pow(max(c, vec3(0)), vec3(2.2)); }
 
 // How much the fog veil covers a point, from its sight value (1 in sight, ~0.43 seen before, 0 never).
 float fogDark(float v) {

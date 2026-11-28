@@ -89,7 +89,7 @@ void main() {
         float det = dot(dpx, r1);
         float world = length(dpx) / max(length(dFdx(v_bind)), 1e-6);
         vec3 grad = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2) * 0.012 * world;
-        n = normalize(abs(det) * gn - grad * fade);
+        n = safe_normalize(abs(det) * gn - grad * fade, gn);
     }
     float metal = v_mat.x, rough = clamp(v_mat.y, 0.08, 1.0), ao = v_mat.z;
     float edge = (v_mat.w - 0.5) * 2.0;
@@ -212,7 +212,7 @@ void main() {
             halo = smoothstep(wd * 3.0, 0.0, d) * side;
         }
         base = mix(base, srgb(ST_soot) * 0.5, cut);
-        float rim = pow(1.0 - max(dot(gn, normalize(frame.eye.xyz - v_pos)), 0.0), 2.5);
+        float rim = pow(1.0 - clamp(dot(gn, normalize(frame.eye.xyz - v_pos)), 0.0, 1.0), 2.5);
         sore = tint * (cut * smoothstep(0.25, 0.8, side) * 1.15 + halo * 0.10 + rim * side * 0.10);
     }
 
