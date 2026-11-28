@@ -38,10 +38,7 @@ float height(vec3 p, vec3 w) {
     return 0.0;
 }
 
-vec3 hash3(vec3 p) {
-    p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)));
-    return fract(sin(p) * 43758.5453);
-}
+vec3 hash3(vec3 p) { return h33(p); }
 // Distance to the nearest voronoi wall: the kintsugi seam network.
 float seams(vec3 p) {
     vec3 i = floor(p), f = fract(p);
