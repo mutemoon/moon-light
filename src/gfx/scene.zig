@@ -3,6 +3,43 @@
 const std = @import("std");
 const math = @import("../math.zig");
 const assets = @import("../assets.zig");
+const style = @import("../style.zig");
+
+fn v4(c: style.RGB) [4]f32 {
+    return .{ c[0], c[1], c[2], 1 };
+}
+
+pub const StyleUniform = extern struct {
+    sun_col: [4]f32,
+    sky_col: [4]f32,
+    bounce_col: [4]f32,
+    rim_col: [4]f32,
+    moss_lo: [4]f32,
+    moss_hi: [4]f32,
+    fern_lo: [4]f32,
+    litter: [4]f32,
+    road_hi: [4]f32,
+    road_mid: [4]f32,
+    road_lo: [4]f32,
+    mark: [4]f32,
+};
+
+pub fn defaultStyle() StyleUniform {
+    return .{
+        .sun_col = v4(style.sun_col),
+        .sky_col = v4(style.sky_col),
+        .bounce_col = v4(style.bounce_col),
+        .rim_col = v4(style.rim_col),
+        .moss_lo = v4(style.moss_lo),
+        .moss_hi = v4(style.moss_hi),
+        .fern_lo = v4(style.fern_lo),
+        .litter = v4(style.litter),
+        .road_hi = v4(style.road_hi),
+        .road_mid = v4(style.road_mid),
+        .road_lo = v4(style.road_lo),
+        .mark = v4(style.mark),
+    };
+}
 
 const Mat4 = math.Mat4;
 pub const max_lights = 16;
@@ -19,7 +56,7 @@ pub const UiQuad = extern struct { rect: [4]f32, uv: [4]f32, color: [4]f32, bord
 /// inst: bone base, all-white (outline checks), frozen, glow boost. team: rgb, crack frequency. hue: rgb, crack amount.
 /// hit: world direction toward the blow (x, z), strength, damage type. fade: share of samples dropped (brush around an ally).
 pub const Skinned = extern struct { inst: [4]f32, team: [4]f32, hue: [4]f32 = .{ 0, 0, 0, 0 }, hit: [4]f32 = .{ 0, 0, 0, 0 }, fade: f32 = 0 };
-pub const FrameUniform = extern struct { view_proj: Mat4, light_proj: Mat4, eye: [4]f32, sun: [4]f32, screen: [4]f32, light_pos: [max_lights][4]f32, light_col: [max_lights][4]f32 };
+pub const FrameUniform = extern struct { view_proj: Mat4, light_proj: Mat4, eye: [4]f32, sun: [4]f32, screen: [4]f32, light_pos: [max_lights][4]f32, light_col: [max_lights][4]f32, style: StyleUniform };
 
 /// CPU-side draw list, rebuilt every frame.
 pub const Scene = struct {

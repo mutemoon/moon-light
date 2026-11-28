@@ -164,3 +164,77 @@ test "ash: R plants three trunks, flies them in order, the last leg hits hardest
     try expect(h.kit.ash.phase == .none);
     try expect(g.w.get(g.player, .pos).?.p.dist(q0.add(.{ .x = 400, .y = 0 })) < 60);
 }
+
+test "ash: Q grants decaying speed on hit; E perches on structures, releases early on E or move, and deals damage" {
+    const g = try duel();
+    defer g.destroy();
+    const h = g.w.get(g.player, .hero).?;
+
+    // Q hit grants decaying movement speed boost.
+    const base_ms = g.w.get(g.player, .stats).?.ms;
+    const foe = put(g, 0, g.w.get(g.player, .pos).?.p.add(.{ .x = 120, .y = 0 }));
+    cast(g, 0, .{});
+    g.command(g.player, .{ .attack = foe });
+    run(g, 0.4);
+    const peak_ms = g.w.get(g.player, .stats).?.ms;
+    try expect(peak_ms > base_ms * 1.15);
+    run(g, 0.8);
+    const mid_ms = g.w.get(g.player, .stats).?.ms;
+    try expect(mid_ms > base_ms and mid_ms < peak_ms);
+    run(g, 1.0);
+    try expect(@abs(g.w.get(g.player, .stats).?.ms - base_ms) < 0.5);
+
+    // E perches on a structure and launches immediately on re-pressing E, dealing damage along the path.
+    var tower_p: Vec2 = .{};
+    var tq = g.w.query(&.{ .tower, .unit, .pos });
+    while (tq.next()) |r| if (r.get(.unit).kind == .tower) {
+        tower_p = r.get(.pos).p;
+        break;
+    };
+    const start_p = tower_p.add(.{ .x = -350, .y = 0 });
+    g.teleport(g.player, start_p);
+    g.tick();
+    cast(g, 2, tower_p);
+    g.tick();
+    try expect(h.kit.ash.phase == .vault and h.kit.ash.t > 0);
+    const perch = g.w.get(g.player, .pos).?.p;
+    const target = put(g, 1, perch.add(h.kit.ash.normal.mul(250)));
+    g.w.get(g.player, .attack).?.* = .{ .cd = 1e9 };
+    const hp0 = hp(g, target);
+    // Re-pressing E launches immediately instead of waiting out vault_perch.
+    cast(g, 2, perch.add(h.kit.ash.normal.mul(500)));
+    try expect(h.kit.ash.t < 0);
+    run(g, 0.5);
+    try expect(h.kit.ash.phase == .none);
+    try expect(hp(g, target) < hp0);
+
+    // Right-click (move) while perched also launches immediately.
+    h.cd[2] = 0;
+    h.mp = 1000;
+    g.teleport(g.player, start_p);
+    g.tick();
+    cast(g, 2, tower_p);
+    g.tick();
+    try expect(h.kit.ash.phase == .vault and h.kit.ash.t > 0);
+    g.command(g.player, .{ .move = g.w.get(g.player, .pos).?.p.add(h.kit.ash.normal.mul(500)) });
+    try expect(h.kit.ash.t < 0);
+}
+
+test "ash: empowered Q windup cannot be cancelled by move, stun, or target stepping back" {
+    const g = try duel();
+    defer g.destroy();
+    const p0 = g.w.get(g.player, .pos).?.p;
+    const foe = put(g, 0, p0.add(.{ .x = 120, .y = 0 }));
+    const hp0 = hp(g, foe);
+    cast(g, 0, .{});
+    g.command(g.player, .{ .attack = foe });
+    g.tick(); // starts windup
+    try expect(g.w.get(g.player, .attack).?.windup > 0);
+    // Cancel attempt: move away, stun self, and move target out of reach.
+    g.command(g.player, .{ .move = p0.add(.{ .x = -400, .y = 0 }) });
+    g.w.get(g.player, .buffs).?.add(.{ .kind = .stun, .time = 0.5 });
+    g.teleport(foe, p0.add(.{ .x = 400, .y = 0 }));
+    run(g, 0.4);
+    try expect(hp(g, foe) < hp0);
+    try expect(!g.w.get(g.player, .buffs).?.has(.whet));
+}

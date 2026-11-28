@@ -19,8 +19,8 @@ pub const Kind = enum(u8) {
 
 /// Cell in virtual pixels that the shader's 32-unit drawing spans. Every kind is drawn inside it.
 pub const cell: f32 = 32;
-/// Drawn size as a share of `cell`: 0.7 puts the arrow at about 13 virtual px tall (about 17 logical px on a 1440x900 window).
-pub const draw_size: f32 = 0.7;
+/// Drawn size as a share of `cell`: 1.15 puts the arrow at about 22 virtual px tall.
+pub const draw_size: f32 = 1.15;
 /// Scale while a button is held: the pointer shrinks a little, then springs back on release.
 pub const press_scale: f32 = 0.86;
 /// How long a ground-move ripple lasts, in seconds.

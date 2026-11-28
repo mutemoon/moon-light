@@ -57,51 +57,71 @@ pub fn whet(g: *Game, e: Entity, a: *const Ability, dmg: f32) void {
     g.w.get(e, .buffs).?.add(.{ .kind = .whet, .value = dmg, .time = tune.whet_time });
 }
 
-/// The 开刃 bonus riding on the next basic attack, consumed.
+/// The 开刃 bonus riding on the next basic attack, consumed; grants decaying speed on hit.
 pub fn takeWhet(g: *Game, e: Entity) f32 {
     const b = g.w.get(e, .buffs) orelse return 0;
     for (b.list) |x| if (x.kind == .whet) {
         b.remove(.whet);
+        b.add(.{ .kind = .ms, .value = tune.whet_ms, .time = tune.whet_ms_dur, .dur = tune.whet_ms_dur });
         return x.value;
     };
     return 0;
 }
 
-/// One basic attack on every enemy around; 开刃 empowers all of them and is spent once.
+/// One basic attack on every enemy around; 开刃 empowers all of them and is spent once on hit.
 pub fn whirl(g: *Game, e: Entity, a: *const Ability) void {
     const p = g.w.get(e, .pos).?.p;
     const team = g.w.get(e, .unit).?.team;
-    const bonus = takeWhet(g, e);
+    const b = g.w.get(e, .buffs);
+    var bonus: f32 = 0;
+    if (b) |bf| for (bf.list) |x| if (x.kind == .whet) {
+        bonus = x.value;
+        break;
+    };
     g.emit(.{ .area = .{ .p = p, .dir = g.w.get(e, .pos).?.face, .radius = a.radius, .a = a, .src = e } });
+    var hit_any = false;
     var q = g.w.query(&.{ .unit, .pos, .health });
     while (q.next()) |r| {
         const u = r.get(.unit);
         if (u.kind.structure() or !g.targetable(r.e, team)) continue;
         if (r.get(.pos).p.dist(p) > a.radius + u.radius) continue;
+        hit_any = true;
         const s = combat.swing(g, e, bonus);
         g.hit(.{ .src = e, .dst = r.e, .amount = s.dmg, .dtype = .physical, .flags = s.flags });
     }
+    if (hit_any and bonus > 0) _ = takeWhet(g, e);
 }
 
 // -------------------------------------------------------------- E 借壁
 
 pub const Wall = struct { p: Vec2, n: Vec2 };
 
-/// First wall along `from → to` within `reach`: where to cling and which way is out.
+fn obstacleAt(g: *const Game, pt: Vec2) bool {
+    if (map.wall(pt)) return true;
+    var q = @constCast(g).w.query(&.{ .tower, .unit, .pos });
+    while (q.next()) |r| {
+        const u = r.get(.unit);
+        if (!u.kind.structure()) continue;
+        if (pt.dist(r.get(.pos).p) <= u.radius) return true;
+    }
+    return false;
+}
+
+/// First wall or structure along `from → to` within `reach`: where to cling and which way is out.
 pub fn wallAhead(g: *const Game, from: Vec2, to: Vec2, reach: f32) ?Wall {
     const d = to.sub(from);
     if (d.len() < 1) return null;
     const dir = d.norm();
     var s: f32 = 20;
     while (s <= reach) : (s += 20) {
-        if (!map.wall(from.add(dir.mul(s)))) continue;
+        if (!obstacleAt(g, from.add(dir.mul(s)))) continue;
         var back = s - 20;
         while (back > 0 and !g.nav.walkable(from.add(dir.mul(back)))) back -= 20;
         const at = from.add(dir.mul(@max(back, 0)));
         var n: Vec2 = .{};
         for (0..16) |i| {
             const o = Vec2.fromAngle(@as(f32, @floatFromInt(i)) * std.math.tau / 16);
-            if (map.wall(at.add(o.mul(90)))) n = n.sub(o);
+            if (obstacleAt(g, at.add(o.mul(90)))) n = n.sub(o);
         }
         return .{ .p = at, .n = if (n.len() < 0.01) dir.mul(-1) else n.norm() };
     }
@@ -136,6 +156,46 @@ pub fn vaultDir(k: *const State, from: Vec2) Vec2 {
 pub fn aim(g: *Game, e: Entity, p: Vec2) void {
     const h = g.w.get(e, .hero) orelse return;
     if (h.kind == .ash and h.kit.ash.phase == .vault and h.kit.ash.t > 0) h.kit.ash.aim = p;
+}
+
+/// Launch off the wall/structure immediately toward `cursor` (clamped to the wall cone).
+pub fn vaultRelease(g: *Game, e: Entity, cursor: Vec2) void {
+    const h = g.w.get(e, .hero) orelse return;
+    const k = &h.kit.ash;
+    if (h.kind != .ash or k.phase != .vault or k.t <= 0) return;
+    k.aim = cursor;
+    vaultLaunch(g, e);
+}
+
+fn vaultLaunch(g: *Game, e: Entity) void {
+    const h = g.w.get(e, .hero).?;
+    const k = &h.kit.ash;
+    const pos = g.w.get(e, .pos).?;
+    const m = g.w.get(e, .mover).?;
+    const dir = vaultDir(k, pos.p);
+    pos.face = dir.angle();
+    var l: f32 = tune.vault_dist;
+    while (l > 50 and !g.nav.walkable(pos.p.add(dir.mul(l)))) l -= 25;
+    const to = pos.p.add(dir.mul(l));
+    k.pts[0] = pos.p;
+    k.pts[1] = to;
+    g.emit(.{ .kit = .{ .src = e, .tag = .launch, .p = pos.p, .to = to } });
+    movement.dashTo(m, pos.p, to, tune.vault_speed, 255);
+    k.t = -1;
+}
+
+fn vaultHit(g: *Game, e: Entity, k: *const State) void {
+    const h = g.w.get(e, .hero).?;
+    const a = &data.hero(h.kind).abilities[2];
+    const dmg = a.damage(h.rank[2], g.w.get(e, .stats).?.*);
+    const team = g.w.get(e, .unit).?.team;
+    var q = g.w.query(&.{ .unit, .pos, .health });
+    while (q.next()) |r| {
+        const u = r.get(.unit);
+        if (u.kind.structure() or !g.targetable(r.e, team)) continue;
+        if (segDist(r.get(.pos).p, k.pts[0], k.pts[1]) > a.radius + u.radius) continue;
+        abilities.strike(g, e, r.e, a, dmg);
+    }
 }
 
 // -------------------------------------------------------------- R 过林
@@ -241,13 +301,10 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             k.t -= dt;
             const dir = vaultDir(k, pos.p);
             pos.face = dir.angle();
-            if (k.t <= 0) {
-                var l: f32 = tune.vault_dist;
-                while (l > 50 and !g.nav.walkable(pos.p.add(dir.mul(l)))) l -= 25;
-                g.emit(.{ .kit = .{ .src = e, .tag = .launch, .p = pos.p, .to = pos.p.add(dir.mul(l)) } });
-                movement.dashTo(m, pos.p, pos.p.add(dir.mul(l)), tune.vault_speed, 255);
-                k.t = -1;
-            }
-        } else if (m.dash_t <= 0) finish(g, e, h, 2),
+            if (k.t <= 0) vaultLaunch(g, e);
+        } else if (m.dash_t <= 0) {
+            vaultHit(g, e, k);
+            finish(g, e, h, 2);
+        },
     }
 }

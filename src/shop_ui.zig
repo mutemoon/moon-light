@@ -244,7 +244,7 @@ pub fn draw(s: *State, open_flag: *bool, u: *Ui, g: *Game) void {
         const sx = u.safe_left + (u.w - u.safe_left - u.safe_right - total_w) * 0.5;
         const sy = 56 + u.safe_top + @max(0, (u.h - 56 - u.safe_top - u.safe_bottom - 524) * 0.5);
         break :blk .{ .x = sx, .y = sy, .w = 476, .h = 524 };
-    } else .{ .x = 16, .y = 66, .w = 476, .h = 468 };
+    } else .{ .x = (u.w - 476) * 0.5, .y = @max(24, (u.h - 112 - 468) * 0.5), .w = 476, .h = 468 };
     u.panel(r);
     u.label(r.x + 18, r.y + 24, 20, .left, leaf_c, "装备商店");
     const open = game.shop.canShop(g, e);

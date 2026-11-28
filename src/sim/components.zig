@@ -70,6 +70,7 @@ pub const Buff = struct {
     kind: BuffKind = .none,
     value: f32 = 0,
     time: f32 = 0,
+    dur: f32 = 0, // >0: linear decay (time / dur)
     stats: data.Stats = .{},
     src: Entity = .none,
 };

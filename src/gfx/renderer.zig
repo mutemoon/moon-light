@@ -10,8 +10,10 @@ const device = @import("device.zig");
 const pipelines = @import("pipelines.zig");
 const profile_mod = @import("profile.zig");
 const scene = @import("scene.zig");
+const ui_pass = @import("ui_pass.zig");
 const swapchain = @import("swapchain.zig");
 const sync = @import("sync.zig");
+const vk = @import("vk.zig");
 const Platform = @import("../platform.zig").Platform;
 const Sync = sync.Sync;
 const barrier = sync.barrier;
@@ -37,14 +39,14 @@ pub const tile_row = 14;
 pub const water_tile = tile_row * tile_row;
 const tile_verts = 28 * 28 * 6;
 const decal_verts = 12 * 12 * 6;
-const max_ui = 8192;
+const max_ui = ui_pass.max_ui;
 const max_particles = 8192;
 const max_ribbons = 1024;
 pub const bloom_levels = profile_mod.max_bloom_levels;
 pub const hdr_format = c.VK_FORMAT_R16G16B16A16_SFLOAT;
 pub const max_lights = scene.max_lights;
 pub const depth_format = c.VK_FORMAT_D32_SFLOAT;
-pub const atlas_size = 2048;
+pub const atlas_size = @import("text.zig").atlas_size;
 
 pub const Decal = scene.Decal;
 pub const Fog = scene.Fog;
@@ -53,20 +55,17 @@ pub const Ribbon = scene.Ribbon;
 pub const UiQuad = scene.UiQuad;
 pub const Skinned = scene.Skinned;
 pub const FrameUniform = scene.FrameUniform;
+pub const StyleUniform = scene.StyleUniform;
+pub const defaultStyle = scene.defaultStyle;
 pub const Scene = scene.Scene;
 pub const AtlasSource = scene.AtlasSource;
 const mesh_kinds = scene.mesh_kinds;
 const max_skinned = 4096;
 const max_bones = 16384;
 
-pub fn check(r: c.VkResult) !void {
-    if (r == c.VK_SUCCESS) return;
-    std.debug.print("vulkan error: {d}\n", .{r});
-    return error.Vulkan;
-}
-
-const Buffer = struct { buf: c.VkBuffer, mem: c.VkDeviceMemory, ptr: [*]u8 };
-const Image = struct { img: c.VkImage, mem: c.VkDeviceMemory, view: c.VkImageView };
+pub const check = vk.check;
+const Buffer = vk.Buffer;
+const Image = vk.Image;
 
 const Frame = struct {
     pool: c.VkCommandPool,
@@ -169,66 +168,11 @@ pub const Renderer = struct {
         return r;
     }
 
-    fn memType(r: *Renderer, bits: u32, want: u32) !u32 {
-        for (0..r.mem_props.memoryTypeCount) |i| {
-            if (bits & (@as(u32, 1) << @intCast(i)) != 0 and r.mem_props.memoryTypes[i].propertyFlags & want == want) return @intCast(i);
-        }
-        return error.NoMemoryType;
-    }
-
-    fn createBuffer(r: *Renderer, size: usize, usage: u32) !Buffer {
-        var b: Buffer = undefined;
-        const ci: c.VkBufferCreateInfo = .{ .sType = c.VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = size, .usage = usage };
-        try check(c.vkCreateBuffer(r.dev, &ci, null, &b.buf));
-        var req: c.VkMemoryRequirements = undefined;
-        c.vkGetBufferMemoryRequirements(r.dev, b.buf, &req);
-        const host = c.VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | c.VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-        var ai: c.VkMemoryAllocateInfo = .{ .sType = c.VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .allocationSize = req.size, .memoryTypeIndex = try r.memType(req.memoryTypeBits, host) };
-        // Meshes are read every frame: keep them in video memory when the CPU can write there too.
-        const plain = ai.memoryTypeIndex;
-        if (usage & c.VK_BUFFER_USAGE_INDEX_BUFFER_BIT != 0) ai.memoryTypeIndex = r.memType(req.memoryTypeBits, host | c.VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) catch plain;
-        if (c.vkAllocateMemory(r.dev, &ai, null, &b.mem) != c.VK_SUCCESS) {
-            ai.memoryTypeIndex = plain;
-            try check(c.vkAllocateMemory(r.dev, &ai, null, &b.mem));
-        }
-        try check(c.vkBindBufferMemory(r.dev, b.buf, b.mem, 0));
-        var p: ?*anyopaque = null;
-        try check(c.vkMapMemory(r.dev, b.mem, 0, size, 0, &p));
-        b.ptr = @ptrCast(p.?);
-        return b;
-    }
-
-    fn destroyBuffer(r: *Renderer, b: Buffer) void {
-        c.vkDestroyBuffer(r.dev, b.buf, null);
-        c.vkFreeMemory(r.dev, b.mem, null);
-    }
-
-    pub fn createImage(r: *Renderer, w: u32, h: u32, format: c.VkFormat, usage: u32, smp: u32, aspect: u32) !Image {
-        var im: Image = undefined;
-        const ci: c.VkImageCreateInfo = .{ .sType = c.VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .imageType = c.VK_IMAGE_TYPE_2D, .format = format, .extent = .{ .width = w, .height = h, .depth = 1 }, .mipLevels = 1, .arrayLayers = 1, .samples = @intCast(smp), .tiling = c.VK_IMAGE_TILING_OPTIMAL, .usage = usage };
-        try check(c.vkCreateImage(r.dev, &ci, null, &im.img));
-        var req: c.VkMemoryRequirements = undefined;
-        c.vkGetImageMemoryRequirements(r.dev, im.img, &req);
-        const mem_idx = if (usage & c.VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT != 0) r.memType(req.memoryTypeBits, c.VK_MEMORY_PROPERTY_LAZILY_ALLOCATED_BIT) catch try r.memType(req.memoryTypeBits, c.VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) else try r.memType(req.memoryTypeBits, c.VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-        const ai: c.VkMemoryAllocateInfo = .{ .sType = c.VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .allocationSize = req.size, .memoryTypeIndex = mem_idx };
-        try check(c.vkAllocateMemory(r.dev, &ai, null, &im.mem));
-        try check(c.vkBindImageMemory(r.dev, im.img, im.mem, 0));
-        im.view = try r.createView(im.img, format, aspect);
-        return im;
-    }
-
-    pub fn createView(r: *Renderer, img: c.VkImage, format: c.VkFormat, aspect: u32) !c.VkImageView {
-        const vi: c.VkImageViewCreateInfo = .{ .sType = c.VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, .image = img, .viewType = c.VK_IMAGE_VIEW_TYPE_2D, .format = format, .subresourceRange = .{ .aspectMask = aspect, .levelCount = 1, .layerCount = 1 } };
-        var v: c.VkImageView = undefined;
-        try check(c.vkCreateImageView(r.dev, &vi, null, &v));
-        return v;
-    }
-
-    pub fn destroyImage(r: *Renderer, im: Image) void {
-        c.vkDestroyImageView(r.dev, im.view, null);
-        c.vkDestroyImage(r.dev, im.img, null);
-        c.vkFreeMemory(r.dev, im.mem, null);
-    }
+    fn createBuffer(r: *Renderer, size: usize, usage: u32) !Buffer { return vk.createBuffer(r.dev, r.mem_props, size, usage); }
+    fn destroyBuffer(r: *Renderer, b: Buffer) void { vk.destroyBuffer(r.dev, b); }
+    pub fn createImage(r: *Renderer, w: u32, h: u32, format: c.VkFormat, usage: u32, smp: u32, aspect: u32) !Image { return vk.createImage(r.dev, r.mem_props, w, h, format, usage, smp, aspect); }
+    pub fn createView(r: *Renderer, img: c.VkImage, format: c.VkFormat, aspect: u32) !c.VkImageView { return vk.createView(r.dev, img, format, aspect); }
+    pub fn destroyImage(r: *Renderer, im: Image) void { vk.destroyImage(r.dev, im); }
 
     /// `blob` holds two LODs per named asset, `land` one mesh per wall chunk; they share one buffer.
     pub fn setMeshes(r: *Renderer, blob: []const u8, land: []const u8) !void {
@@ -603,12 +547,7 @@ pub const Renderer = struct {
         // Tonemap to the swapchain, then UI on top.
         barrier(cmd, r.images[idx], col, .{ .stage = s_color.stage, .access = 0, .layout = c.VK_IMAGE_LAYOUT_UNDEFINED }, s_blend);
         r.fullscreen(cmd, r.p_composite, r.views[idx], r.extent, false, bloom_levels + 1, 0);
-        if (nu > 0) {
-            const zero: c.VkDeviceSize = 0;
-            c.vkCmdBindPipeline(cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, r.p_ui);
-            c.vkCmdBindVertexBuffers(cmd, 0, 1, &f.ui.buf, &zero);
-            c.vkCmdDraw(cmd, 4, @intCast(nu), 0, 0);
-        }
+        ui_pass.draw(cmd, r.p_ui, f.ui.buf, nu);
         c.vkCmdEndRendering(cmd);
 
         var shot: ?Buffer = null;

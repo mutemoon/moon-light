@@ -167,3 +167,26 @@ pub fn barsSheet(a: *App, topic: []const u8) !void {
     }
     try s.finish(topic);
 }
+
+/// Fast HUD preview (sandbox, no 300s match): `zig build look -- hud`.
+pub fn hudSheet(a: *App, topic: []const u8) !void {
+    var s: Sheet = .{ .app = a, .cols = 1, .tw = 1280, .th = 720 };
+    a.hide_ui = false;
+    try sandbox(a, .warden);
+    const g = a.g;
+    look.levelTo(g, 8);
+    const hp = g.w.get(g.player, .health).?;
+    hp.hp = hp.max * 0.62;
+    hp.shield = 260;
+    const hr = g.w.get(g.player, .hero).?;
+    hr.gold = 1425;
+    hr.cs = 37;
+    hr.mp = 260;
+    hr.items[0] = .short_blade;
+    hr.items[1] = .boots;
+    const mid = g.w.get(g.player, .pos).?.p;
+    _ = g.spawnMinion(.melee, 1, 1, mid.add(.{ .x = 420, .y = 140 }), false);
+    try warm(a, 0.3);
+    try s.add("hud");
+    try s.finish(topic);
+}

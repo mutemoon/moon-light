@@ -76,6 +76,10 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
         ash.plant(g, e, cursor);
         return true;
     }
+    if (h.kit.ash.phase == .vault and h.kit.ash.t > 0 and slot == 2) {
+        ash.vaultRelease(g, e, cursor);
+        return true;
+    }
     if (ash.busy(h)) return true;
     if (slot == 2 and abilities.ready(h, 2)) {
         const a = &data.hero(h.kind).abilities[2];

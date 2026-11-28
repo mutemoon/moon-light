@@ -14,6 +14,10 @@ pub const stat_aspeed: u8 = 39;
 pub const stat_crit: u8 = 40;
 pub const stat_speed: u8 = 41;
 pub const stat_haste: u8 = 42;
+pub const hud_gold: u8 = 43;
+pub const hud_cs: u8 = 44;
+pub const hud_shop: u8 = 45;
+pub const hud_tower: u8 = 46;
 pub fn hero(k: data.HeroKind) u8 {
     return switch (k) {
         .warden => 13,

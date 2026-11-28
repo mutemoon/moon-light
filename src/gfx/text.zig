@@ -1,6 +1,6 @@
 //! Glyph atlas filled on demand. The system's own text engine draws each glyph, CJK included (raster_mac.zig, raster_win.zig).
 const std = @import("std");
-const atlas_size = @import("renderer.zig").atlas_size;
+pub const atlas_size = 2048;
 const native = if (@import("builtin").os.tag == .windows) @import("raster_win.zig") else @import("raster_mac.zig");
 
 /// A glyph's bitmap box in pixels around the pen, one clear pixel on every side; w = 0 is blank.

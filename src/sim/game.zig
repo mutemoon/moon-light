@@ -397,18 +397,28 @@ pub const Game = struct {
         if (c != .recall) h.recall = 0;
         switch (c) {
             .move => |p| {
+                if (h.kind == .ash and h.kit.ash.phase == .vault and h.kit.ash.t > 0) {
+                    kits.ash.vaultRelease(g, e, p);
+                    o.* = .{};
+                    return;
+                }
                 o.* = .{ .kind = .move, .point = p };
-                at.windup = 0;
+                if (!combat.unstoppableWindup(g, e)) at.windup = 0;
             },
             .attack => |t| {
                 if (!g.aimable(t, u.team)) return;
-                if (!at.target.eql(t)) at.windup = 0;
+                if (h.kind == .ash and h.kit.ash.phase == .vault and h.kit.ash.t > 0) {
+                    kits.ash.vaultRelease(g, e, g.w.get(t, .pos).?.p);
+                    o.* = .{};
+                    return;
+                }
+                if (!at.target.eql(t) and !combat.unstoppableWindup(g, e)) at.windup = 0;
                 o.* = .{ .kind = .attack, .target = t };
             },
             .attack_move => |p| o.* = .{ .kind = .attack_move, .point = p },
             .stop => {
                 o.* = .{};
-                at.windup = 0;
+                if (!combat.unstoppableWindup(g, e)) at.windup = 0;
                 movement.stop(g.w.get(e, .mover).?);
             },
             .cast => |k| abilities.cast(g, e, k.slot, k.at),
@@ -546,8 +556,41 @@ pub const Game = struct {
         pos.p = p;
         pos.prev = p;
         g.w.get(e, .order).?.* = .{};
-        movement.stop(g.w.get(e, .mover).?);
+        g.w.get(e, .mover).?.* = .{};
         g.flash(p, e, .teleport);
+    }
+
+    /// Hot-swaps a hero's kind inside sandbox/training while preserving level, gold, and items.
+    pub fn switchHero(g: *Game, e: Entity, kind: data.HeroKind) void {
+        if (!g.sandbox) return;
+        const h = g.w.get(e, .hero) orelse return;
+        const d = data.hero(kind);
+        h.kind = kind;
+        h.kit = .{};
+        h.cast = .{};
+        h.cast_lock = 0;
+        h.queued = null;
+        h.recall = 0;
+        h.respawn = 0;
+        h.cd = @splat(0);
+        h.cd_max = @splat(1);
+        h.blink_cd = 0;
+        g.w.get(e, .unit).?.alive = true;
+        const buffs = g.w.get(e, .buffs).?;
+        buffs.* = .{};
+        g.w.get(e, .order).?.* = .{};
+        g.w.get(e, .mover).?.* = .{};
+        g.w.get(e, .attack).?.* = .{ .proj_speed = d.projectile_speed };
+        var qp = g.w.query(&.{.proj});
+        while (qp.next()) |r| if (r.get(.proj).src.eql(e)) g.w.kill(r.e);
+        var qz = g.w.query(&.{.zone});
+        while (qz.next()) |r| if (r.get(.zone).src.eql(e)) g.w.kill(r.e);
+        g.w.flush();
+        const s = combat.heroStats(h, buffs);
+        g.w.get(e, .stats).?.* = s;
+        g.w.get(e, .health).?.* = .{ .hp = s.hp, .max = s.hp };
+        h.mp = s.mp;
+        g.flash(g.w.get(e, .pos).?.p, e, .teleport);
     }
 
     pub fn fxSystem(g: *Game) void {

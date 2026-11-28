@@ -2,6 +2,7 @@
 #extension GL_GOOGLE_include_directive : require
 #include "common.glsl"
 #include "style.glsl"
+#include "style_ui.glsl"
 #include "noise.glsl"
 #include "terrain.glsl"
 #include "icons.glsl"
@@ -115,7 +116,7 @@ void main() {
         // Slab of wood: four unequal cut corners in fixed pixels, whittled edge, bark rim, pine-green face.
         float k = v_param.z, lit = v_param.w;
         vec2 hc = v_local - v_size * 0.5, p = v_local / k;
-        float cut = hc.y < 0.0 ? (hc.x < 0.0 ? 20.0 : 4.0) : (hc.x < 0.0 ? 5.0 : 12.0);
+        float cut = v_param.y > 0.5 ? 4.0 : (hc.y < 0.0 ? (hc.x < 0.0 ? 20.0 : 4.0) : (hc.x < 0.0 ? 5.0 : 12.0));
         cut *= k * clamp(min(v_size.x, v_size.y) / (k * 110.0), 0.35, 1.0);
         float dc = (abs(hc.x) + abs(hc.y) - (v_size.x + v_size.y) * 0.5 + cut) * 0.70710678;
         vec2 e = abs(hc) - v_size * 0.5;

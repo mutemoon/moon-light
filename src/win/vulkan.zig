@@ -73,6 +73,7 @@ const names = [_][:0]const u8{
     "vkGetPhysicalDeviceQueueFamilyProperties",
     "vkGetPhysicalDeviceSurfaceCapabilitiesKHR",
     "vkGetPhysicalDeviceSurfaceFormatsKHR",
+    "vkGetPhysicalDeviceSurfacePresentModesKHR",
     "vkGetPhysicalDeviceSurfaceSupportKHR",
     "vkGetSwapchainImagesKHR",
     "vkMapMemory",

@@ -142,14 +142,14 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, topic: []const u8, validate: bool
     if (eq(u8, t, "road")) return roadSheet(a, topic);
     if (eq(u8, t, "props")) return props(a, topic);
     if (eq(u8, t, "glow")) return glowSheet(a, topic);
-    if (eq(u8, t, "camps")) return @import("look_camps.zig").campSheet(a, topic);
+    if (eq(u8, t, "camps") or eq(u8, t, "wild")) return if (eq(u8, t, "wild")) @import("look_camps.zig").wildSheet(a, topic) else @import("look_camps.zig").campSheet(a, topic);
     if (eq(u8, t, "brush")) return @import("look_brush.zig").brushSheet(a, topic);
     if (eq(u8, t, "bars") or eq(u8, t, "barflow") or eq(u8, t, "barpanel")) return @import("look_bars.zig").barsSheet(a, topic);
     if (eq(u8, t, "fog")) return @import("look_fog.zig").fogSheet(a, topic);
     if (eq(u8, t, "fade")) return @import("look_fog.zig").fadeSheet(a, topic);
     if (eq(u8, t, "minimap")) return @import("look_fog.zig").minimapSheet(a, topic);
     if (eq(u8, t, "lan")) return online_sheets.lanSheet(a, topic);
-    if (eq(u8, t, "ui")) return uiSheet(a, topic);
+    if (eq(u8, t, "ui") or eq(u8, t, "hud")) return if (eq(u8, t, "hud")) @import("look_bars.zig").hudSheet(a, topic) else uiSheet(a, topic);
     if (eq(u8, t, "pointer")) return @import("look_pointer.zig").pointerSheet(a, topic);
     if (eq(u8, t, "metrics")) {
         const i = @backingInt(kind);
@@ -174,9 +174,12 @@ pub fn warm(a: *App, secs: f32) !void {
     while (t < secs) : (t += step) try a.frame(step, false);
 }
 /// A live bot match around the player.
-pub fn match(a: *App, kind: Kind, secs: f32, at: ?Vec2) !void {
+pub fn match(a: *App, kind: Kind, secs: f32, at: ?Vec2) !void { return matchFog(a, kind, secs, at, true); }
+
+/// A live bot match with explicit fog-of-war toggle (e.g. `fog = false` for terrain/road inspection).
+pub fn matchFog(a: *App, kind: Kind, secs: f32, at: ?Vec2, fog: bool) !void {
     a.selecting = false;
-    try a.newGame(.{ .seed = 7, .player = kind, .autoplay = true });
+    try a.newGame(.{ .seed = 7, .player = kind, .autoplay = true, .fog = fog });
     // Stop at the time limit or when the match ends: a finished game no longer advances its clock.
     while (a.g.time < secs and a.g.winner == null) {
         a.g.tick();
@@ -461,7 +464,7 @@ fn primeKit(g: *game.Game, kind: Kind) void {
 fn roadSheet(a: *App, topic: []const u8) !void {
     var s: Sheet = .{ .app = a, .cols = 3, .tw = 800, .th = 450 };
     a.hide_ui = true;
-    try match(a, .warden, 3, null);
+    try matchFog(a, .warden, 3, null, false);
     a.cam.locked = false;
     a.cam.pitch = 0.98;
     a.cam.lift = 0;
@@ -477,7 +480,7 @@ fn roadSheet(a: *App, topic: []const u8) !void {
 fn mapSheet(a: *App, topic: []const u8) !void {
     var s: Sheet = .{ .app = a, .cols = 4, .tw = 640, .th = 360 };
     a.hide_ui = true;
-    try match(a, .warden, 45, null);
+    try matchFog(a, .warden, 45, null, false);
     a.cam.locked = false;
     const V = struct { n: []const u8, x: f32, y: f32, z: f32 };
     a.cam.pitch = 1.45;
@@ -490,11 +493,8 @@ fn mapSheet(a: *App, topic: []const u8) !void {
         try s.add(v.n);
     }
     // The far side must read exactly like the near one: own base bottom-left, own colour blue.
-    try a.newGame(.{ .seed = 7, .player = .warden, .autoplay = true, .side = 1 });
-    for (0..30 * 60) |_| {
-        a.g.tick();
-        a.g.events.clearRetainingCapacity();
-    }
+    try a.newGame(.{ .seed = 7, .player = .warden, .autoplay = true, .side = 1, .fog = false });
+    for (0..30 * 60) |_| { a.g.tick(); a.g.events.clearRetainingCapacity(); }
     a.cam.at = .{ .x = 11600, .y = 11600 };
     a.cam.zoom = 30;
     try warm(a, 0.2);

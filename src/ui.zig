@@ -1,6 +1,6 @@
 //! Immediate-mode 2D drawing. Coordinates are virtual pixels on a 720-high canvas.
 const std = @import("std");
-const rnd = @import("gfx/renderer.zig");
+const scene = @import("gfx/scene.zig");
 const text = @import("gfx/text.zig");
 const style = @import("style.zig");
 
@@ -27,7 +27,7 @@ pub const Rect = struct {
 
 pub const Ui = struct {
     gpa: std.mem.Allocator,
-    s: *rnd.Scene,
+    s: *scene.Scene,
     font: *text.Font,
     k: f32 = 1, // virtual -> framebuffer pixels
     w: f32 = 1280,
@@ -62,6 +62,11 @@ pub const Ui = struct {
     /// The one panel: a slab of pine-green wood with a bark rim (ui.frag mode 4).
     pub fn panel(u: *Ui, r: Rect) void {
         u.slab(r, 0);
+        if (u.hover(r)) u.captured = true;
+    }
+    /// Square-cornered wood frame for the minimap (no deep top-left bevel).
+    pub fn box(u: *Ui, r: Rect) void {
+        u.quad(r, @splat(0), rgba(style.ui.panel, style.ui.panel_a), @splat(0), .{ 4, 1, 1, 0 });
         if (u.hover(r)) u.captured = true;
     }
     /// Panel face without capturing the pointer. `lit` 0..1 warms the rim (hover, selected).

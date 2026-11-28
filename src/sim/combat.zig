@@ -26,7 +26,7 @@ pub fn heroStats(h: *const comp.Hero, b: *const comp.Buffs) data.Stats {
     var slow: f32 = 0;
     for (b.list) |x| switch (x.kind) {
         .stats, .lunar, .ember => s.addScaled(x.stats, 1),
-        .ms => ms = @max(ms, x.value),
+        .ms => ms = @max(ms, if (x.dur > 0) x.value * (x.time / x.dur) else x.value),
         .slow => slow = @max(slow, x.value),
         else => {},
     };
@@ -113,18 +113,33 @@ pub fn reach(g: *Game, e: Entity, t: Entity) f32 {
 
 /// Closest enemy within `range` (edge to edge); jungle monsters only when `wild`.
 pub fn nearestEnemy(g: *Game, p: Vec2, team: u8, range: f32, wild: bool) Entity {
+    return nearestEnemyTo(g, p, p, team, range, wild);
+}
+
+/// Enemy within `range` of `p` that is closest to `to` (edge to edge); jungle monsters only when `wild`.
+fn nearestEnemyTo(g: *Game, p: Vec2, to: Vec2, team: u8, range: f32, wild: bool) Entity {
     var best: Entity = .none;
     var bd: f32 = std.math.floatMax(f32);
     var q = g.w.query(&.{ .unit, .pos, .health });
     while (q.next()) |r| {
         if (!g.aimable(r.e, team) or (!wild and r.get(.unit).team == jungle.neutral)) continue;
-        const d = r.get(.pos).p.dist(p) - r.get(.unit).radius;
-        if (d <= range and d < bd) {
+        const ep = r.get(.pos).p;
+        const rad = r.get(.unit).radius;
+        if (ep.dist(p) - rad > range) continue;
+        const d = ep.dist(to) - rad;
+        if (d < bd) {
             bd = d;
             best = r.e;
         }
     }
     return best;
+}
+
+/// True while an empowered basic attack (开刃 / 魔力强化) is mid-swing and cannot be cancelled.
+pub fn unstoppableWindup(g: *const Game, e: Entity) bool {
+    const at = g.w.get(e, .attack) orelse return false;
+    const b = g.w.get(e, .buffs) orelse return false;
+    return at.windup > 0 and (b.has(.whet) or b.has(.empower));
 }
 
 /// Turn orders into movement and attacks.
@@ -139,16 +154,20 @@ pub fn controlSystem(g: *Game) void {
         const m = r.get(.mover);
         const pos = r.get(.pos);
         const st = r.get(.stats);
+        const b = r.get(.buffs);
         at.cd -= dt;
         const hero = g.w.get(r.e, .hero);
-        const locked = r.get(.buffs).has(.stun) or m.dash_t > 0 or (if (hero) |h| h.cast_lock > 0 or h.recall > 0 else false);
+        const unstoppable = at.windup > 0 and (b.has(.whet) or b.has(.empower)) and g.aimable(at.target, u.team);
+        const locked = !unstoppable and (b.has(.stun) or m.dash_t > 0 or (if (hero) |h| h.cast_lock > 0 or h.recall > 0 else false));
         if (locked) {
             at.windup = 0;
             movement.stop(m);
             continue;
         }
         var target: Entity = .none;
-        switch (o.kind) {
+        if (unstoppable) {
+            target = at.target;
+        } else switch (o.kind) {
             .idle => {
                 if (hero != null) target = nearestEnemy(g, pos.p, u.team, st.range + u.radius, false);
                 if (target.isNone()) movement.stop(m);
@@ -169,7 +188,7 @@ pub fn controlSystem(g: *Game) void {
                 }
             },
             .attack_move => {
-                target = nearestEnemy(g, pos.p, u.team, @max(st.range + u.radius, 700), true);
+                target = nearestEnemyTo(g, pos.p, o.point, u.team, @max(st.range + u.radius, 700), true);
                 if (target.isNone()) {
                     movement.moveTo(g, m, pos.p, o.point);
                     if (pos.p.dist(g.nav.snap(o.point)) < 40) o.* = .{};
@@ -183,7 +202,7 @@ pub fn controlSystem(g: *Game) void {
         const tp = g.w.get(target, .pos).?.p;
         const inside = pos.p.dist(tp) <= reach(g, r.e, target);
         // Once a swing starts it completes unless cancelled or the target escapes far away.
-        if (at.windup > 0 and at.target.eql(target) and pos.p.dist(tp) <= reach(g, r.e, target) + 150) {
+        if (at.windup > 0 and at.target.eql(target) and (unstoppable or pos.p.dist(tp) <= reach(g, r.e, target) + 150)) {
             movement.stop(m);
             pos.face = tp.sub(pos.p).angle();
             at.windup -= dt;
@@ -604,4 +623,41 @@ fn heroDeath(g: *Game, e: Entity, killer: Entity) void {
     m.dash_t = 0;
     m.dash_slot = 255;
     movement.stop(m);
+}
+
+test "attack_move targets enemy closest to cursor within acquisition range" {
+    const g = try Game.create(std.testing.allocator, .{ .sandbox = true });
+    defer g.destroy();
+
+    const p = g.player;
+    const hpos = g.w.get(p, .pos).?;
+    hpos.p = .{ .x = 5000, .y = 5000 };
+    hpos.prev = hpos.p;
+
+    const near_hero = g.w.spawnWith(.{
+        .pos = comp.Position{ .p = .{ .x = 5120, .y = 5000 }, .prev = .{ .x = 5120, .y = 5000 } },
+        .unit = comp.Unit{ .kind = .melee, .team = 1, .radius = 24 },
+        .health = comp.Health{ .hp = 500, .max = 500 },
+        .stats = data.Stats{ .hp = 500 },
+    });
+    const near_cursor = g.w.spawnWith(.{
+        .pos = comp.Position{ .p = .{ .x = 5480, .y = 5000 }, .prev = .{ .x = 5480, .y = 5000 } },
+        .unit = comp.Unit{ .kind = .melee, .team = 1, .radius = 24 },
+        .health = comp.Health{ .hp = 500, .max = 500 },
+        .stats = data.Stats{ .hp = 500 },
+    });
+    const far_cursor = g.w.spawnWith(.{
+        .pos = comp.Position{ .p = .{ .x = 6500, .y = 5000 }, .prev = .{ .x = 6500, .y = 5000 } },
+        .unit = comp.Unit{ .kind = .melee, .team = 1, .radius = 24 },
+        .health = comp.Health{ .hp = 500, .max = 500 },
+        .stats = data.Stats{ .hp = 500 },
+    });
+
+    // Idle picks the enemy closest to the hero.
+    try std.testing.expect(nearestEnemy(g, hpos.p, 0, 700, true).eql(near_hero));
+    // Attack-move to (5500, 5000) picks near_cursor (within 700 of hero, closest to cursor).
+    try std.testing.expect(nearestEnemyTo(g, hpos.p, .{ .x = 5500, .y = 5000 }, 0, 700, true).eql(near_cursor));
+    // Attack-move far away at (6500, 5000) still ignores far_cursor (out of hero's 700 range) and engages near_cursor on the way.
+    try std.testing.expect(!nearestEnemyTo(g, hpos.p, .{ .x = 6500, .y = 5000 }, 0, 700, true).eql(far_cursor));
+    try std.testing.expect(nearestEnemyTo(g, hpos.p, .{ .x = 6500, .y = 5000 }, 0, 700, true).eql(near_cursor));
 }

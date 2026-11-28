@@ -42,3 +42,25 @@ pub fn campSheet(a: *App, topic: []const u8) !void {
     try s.finish(topic);
 }
 
+/// Wild & road shadow sheet (single-column for side-by-side comparison): `zig build look -- wild`.
+pub fn wildSheet(a: *App, topic: []const u8) !void {
+    var s: Sheet = .{ .app = a, .cols = 1, .tw = 640, .th = 360 };
+    a.hide_ui = true;
+    try look.matchFog(a, .warden, 45, null, false);
+    a.cam.locked = false;
+    a.cam.pitch = 0.98;
+    a.cam.lift = 0;
+    const V = struct { n: []const u8, x: f32, y: f32, z: f32 };
+    for ([_]V{
+        .{ .n = "blue grove", .x = 30, .y = 52, .z = 18 },
+        .{ .n = "red grove", .x = 72, .y = 34, .z = 22 },
+        .{ .n = "top lane", .x = 15, .y = 68, .z = 24 },
+        .{ .n = "river & mid", .x = 56, .y = 84, .z = 24 },
+    }) |v| {
+        a.cam.at = .{ .x = v.x * 100, .y = v.y * 100 };
+        a.cam.zoom = v.z;
+        try s.add(v.n);
+    }
+    try s.finish(topic);
+}
+

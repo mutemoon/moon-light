@@ -599,3 +599,40 @@ test "jungle: the blue buff monster hands its boon to the killer, and it passes 
     g.tick();
     try expect(g.w.get(foe, .buffs).?.has(.lunar));
 }
+
+test "sandbox switchHero resets kit, attack, buffs, and projectiles" {
+    const g = try Game.create(std.testing.allocator, .{ .seed = 1, .player = .warden, .sandbox = true });
+    defer g.destroy();
+    const h = g.w.get(g.player, .hero).?;
+    g.giveXp(g.player, 5000);
+    h.items[0] = .boots;
+    h.kit.cracks = 120;
+    h.cast = .{ .slot = 0, .t = 0.2 };
+    h.cd[0] = 5;
+    g.w.get(g.player, .buffs).?.add(.{ .kind = .whet, .time = 4 });
+    g.w.get(g.player, .attack).?.windup = 0.15;
+    g.w.get(g.player, .mover).?.dash_t = 0.2;
+    const foe = g.heroes[1][0];
+    const my_proj = g.w.spawnWith(.{ .pos = game.comp.Position{ .p = .{}, .prev = .{} }, .proj = game.comp.Projectile{ .src = g.player, .team = 0, .speed = 1000, .dmg = 10, .dtype = .physical, .flags = .{}, .color = .{ 1, 1, 1 } } });
+    const foe_proj = g.w.spawnWith(.{ .pos = game.comp.Position{ .p = .{}, .prev = .{} }, .proj = game.comp.Projectile{ .src = foe, .team = 1, .speed = 1000, .dmg = 10, .dtype = .physical, .flags = .{}, .color = .{ 1, 1, 1 } } });
+    const saved_level = h.level;
+
+    g.switchHero(g.player, .ash);
+    try expect(h.kind == .ash);
+    try expect(h.level == saved_level);
+    try expect(h.items[0] == .boots);
+    try expect(h.kit.cracks == 0);
+    try expect(h.cast.slot == 255);
+    try expect(h.cd[0] == 0);
+    try expect(!g.w.get(g.player, .buffs).?.has(.whet));
+    try expect(g.w.get(g.player, .attack).?.windup == 0);
+    try expect(g.w.get(g.player, .attack).?.proj_speed == data.hero(.ash).projectile_speed);
+    try expect(g.w.get(g.player, .mover).?.dash_t == 0);
+    try expect(!g.w.valid(my_proj));
+    try expect(g.w.valid(foe_proj));
+    try expect(g.w.get(g.player, .health).?.hp == g.w.get(g.player, .health).?.max);
+
+    g.switchHero(g.player, .warden);
+    try expect(h.kind == .warden);
+    try expect(g.w.get(g.player, .attack).?.proj_speed == data.hero(.warden).projectile_speed);
+}

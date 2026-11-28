@@ -55,6 +55,9 @@ pub fn build(b: *std.Build) void {
     const gen = b.addExecutable(.{ .name = "style_glsl", .root_module = b.createModule(.{ .root_source_file = b.path("src/style_glsl.zig"), .target = host }) });
     const run_gen = b.addRunArtifact(gen);
     const style_glsl = run_gen.addOutputFileArg("style.glsl");
+    _ = run_gen.addOutputFileArg("style_ui.glsl");
+    var ui_vert_spv: std.Build.LazyPath = undefined;
+    var ui_frag_spv: std.Build.LazyPath = undefined;
     for ([_][]const u8{ "ground.vert", "ground.frag", "decal.vert", "decal.frag", "ui.vert", "ui.frag", "particle.vert", "particle.frag", "ribbon.vert", "ribbon.frag", "full.vert", "down.frag", "up.frag", "composite.frag", "skin.vert", "skin.frag", "skin_shadow.vert" }) |name| {
         const run = b.addSystemCommand(&.{ b.fmt("{s}/bin/glslc", .{prefix}), "--target-env=vulkan1.3", "-O", "-MD", "-MF" });
         _ = run.addDepFileOutputArg(b.fmt("{s}.d", .{name}));
@@ -63,6 +66,8 @@ pub fn build(b: *std.Build) void {
         run.addArg("-o");
         const spv = run.addOutputFileArg(b.fmt("{s}.spv", .{name}));
         mod.addAnonymousImport(name, .{ .root_source_file = spv });
+        if (std.mem.eql(u8, name, "ui.vert")) ui_vert_spv = spv;
+        if (std.mem.eql(u8, name, "ui.frag")) ui_frag_spv = spv;
     }
 
     // Every mesh is sculpted from SDFs at build time, cached, and loaded at run time (so code edits never relink it).
@@ -73,11 +78,13 @@ pub fn build(b: *std.Build) void {
     }) });
     const run_sculpt = b.addRunArtifact(sculpt);
     const blob = run_sculpt.addOutputFileArg("assets.bin");
-    b.getInstallStep().dependOn(&b.addInstallFile(blob, "assets.bin").step);
+    const install_assets = b.addInstallFile(blob, "assets.bin");
+    b.getInstallStep().dependOn(&install_assets.step);
     const land = b.addExecutable(.{ .name = "terrain", .root_module = b.createModule(.{ .root_source_file = b.path("src/terrain_main.zig"), .target = host, .optimize = .fast }) });
     const run_land = b.addRunArtifact(land);
     const land_blob = run_land.addOutputFileArg("terrain.bin");
-    b.getInstallStep().dependOn(&b.addInstallFile(land_blob, "terrain.bin").step);
+    const install_terrain = b.addInstallFile(land_blob, "terrain.bin");
+    b.getInstallStep().dependOn(&install_terrain.step);
     const keyer = b.addExecutable(.{ .name = "asset_key", .root_module = b.createModule(.{ .root_source_file = b.path("src/asset_key.zig"), .target = host }) });
     const run_keyer = b.addRunArtifact(keyer);
     const asset_key = run_keyer.addOutputFileArg("asset_key");
@@ -88,7 +95,8 @@ pub fn build(b: *std.Build) void {
     const bake = b.addExecutable(.{ .name = "bake", .root_module = b.createModule(.{ .root_source_file = b.path("src/audio/bake.zig"), .target = host, .optimize = .fast }) });
     const run_bake = b.addRunArtifact(bake);
     const sounds = run_bake.addOutputFileArg("sounds.bin");
-    b.getInstallStep().dependOn(&b.addInstallFile(sounds, "sounds.bin").step);
+    const install_sounds = b.addInstallFile(sounds, "sounds.bin");
+    b.getInstallStep().dependOn(&install_sounds.step);
     const run_sfx = b.addRunArtifact(bake);
     run_sfx.has_side_effects = true;
     _ = run_sfx.addOutputFileArg("sounds.bin");
@@ -117,10 +125,34 @@ pub fn build(b: *std.Build) void {
         b.step("run", "Play the game").dependOn(&run.step);
 
         const look = b.addRunArtifact(exe);
-        look.step.dependOn(b.getInstallStep());
+        look.step.dependOn(&install_assets.step);
+        look.step.dependOn(&install_terrain.step);
+        look.step.dependOn(&install_sounds.step);
         look.addArg("--look");
         look.addPassthruArgs();
         b.step("look", "Render a contact sheet: -- smoke|map|props|ui|hero:K|anim:K|fx:K").dependOn(&look.step);
+
+        const look_ui_mod = b.createModule(.{
+            .root_source_file = b.path("src/ui_look_main.zig"),
+            .target = target,
+            .optimize = optimize,
+            .link_libc = true,
+        });
+        look_ui_mod.addImport("c", c.createModule());
+        look_ui_mod.addAnonymousImport("ui.vert", .{ .root_source_file = ui_vert_spv });
+        look_ui_mod.addAnonymousImport("ui.frag", .{ .root_source_file = ui_frag_spv });
+        if (windows) {
+            for ([_][]const u8{ "kernel32", "user32", "gdi32" }) |l| look_ui_mod.linkSystemLibrary(l, .{ .use_pkg_config = .no });
+        } else if (!ios) {
+            look_ui_mod.addLibraryPath(lib);
+            look_ui_mod.addRPath(lib);
+            look_ui_mod.linkSystemLibrary("vulkan", .{ .use_pkg_config = .no });
+        }
+        const look_ui_exe = b.addExecutable(.{ .name = "look-ui", .root_module = look_ui_mod });
+        const run_look_ui = b.addRunArtifact(look_ui_exe);
+        run_look_ui.has_side_effects = true;
+        run_look_ui.addPassthruArgs();
+        b.step("look-ui", "Render pure UI offscreen (only ui.vert/frag, no 3D/assets) -> zig-out/look/ui_only.png").dependOn(&run_look_ui.step);
     }
 
     const sketch = b.addExecutable(.{ .name = "sketch", .root_module = b.createModule(.{ .root_source_file = b.path("src/sketch.zig"), .target = host, .optimize = .fast }) });

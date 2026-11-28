@@ -86,21 +86,29 @@ pub const Training = struct {
         }
     }
 
+    pub fn switchTo(t: *Training, g: *Game, anims: anytype, store: anytype, kind: game.data.HeroKind) void {
+        _ = t;
+        g.switchHero(g.player, kind);
+        anims.get(g.player).* = .{};
+        store.slot(g.player).* = .{};
+    }
+
     const keys = [_]c_int{ 'Z', 'X', 'C', 'V' };
 
     /// Panel under the top-left corner. `pressed` is this frame's key edge table.
-    pub fn panel(t: *Training, u: *ui_mod.Ui, g: *Game, pressed: []const bool) void {
+    /// Returns a hero kind if the player picked another hero to switch to.
+    pub fn panel(t: *Training, u: *ui_mod.Ui, g: *Game, pressed: []const bool) ?game.data.HeroKind {
         const h = g.w.get(g.player, .hero).?;
         const r: ui_mod.Rect = if (is_ios)
-            .{ .x = 12 + u.safe_left + 188, .y = 12 + u.safe_top, .w = 164, .h = 134 }
+            .{ .x = 12 + u.safe_left + 188, .y = 12 + u.safe_top, .w = 164, .h = 164 }
         else
-            .{ .x = 10, .y = 28, .w = 182, .h = 134 };
+            .{ .x = 10, .y = 28, .w = 182, .h = 164 };
         u.panel(r);
         u.label(r.x + 14, r.y + 18, 14, .left, ui_mod.rgba(style.ui.sprout, 1), "训练场");
         const rows = [_]struct { key: []const u8, name: []const u8, on: ?bool }{
             .{ .key = "Z", .name = "无冷却 · 无消耗", .on = t.free },
             .{ .key = "X", .name = "木桩还手", .on = t.fight },
-            .{ .key = "C", .name = "裂痕拉满", .on = null },
+            .{ .key = "C", .name = if (h.kind == .ash) "落灰拉满" else "裂痕拉满", .on = null },
             .{ .key = "V", .name = "重置场地", .on = null },
         };
         for (rows, 0..) |row, i| {
@@ -113,9 +121,26 @@ pub const Training = struct {
             switch (i) {
                 0 => t.free = !t.free,
                 1 => t.fight = !t.fight,
-                2 => h.kit.cracks = game.kits.crackCap(g.w.get(g.player, .health).?.max),
+                2 => switch (h.kind) {
+                    .warden => h.kit.cracks = game.kits.crackCap(g.w.get(g.player, .health).?.max),
+                    .ash => h.kit.ash.stacks = game.data.ash.stack_cap,
+                },
                 else => t.reset(g),
             }
         }
+        var picked: ?game.data.HeroKind = null;
+        const kinds = std.enums.values(game.data.HeroKind);
+        const gap: f32 = 6;
+        const bw = (r.w - 20 - gap * @as(f32, @floatFromInt(kinds.len - 1))) / @as(f32, @floatFromInt(kinds.len));
+        for (kinds, 0..) |k, i| {
+            const b: ui_mod.Rect = .{ .x = r.x + 10 + @as(f32, @floatFromInt(i)) * (bw + gap), .y = r.y + 132, .w = bw, .h = 22 };
+            const cur = h.kind == k;
+            const bg = ui_mod.rgba(if (cur) style.ui.moss else style.ui.slot, if (cur or u.hover(b)) 0.85 else 0.55);
+            const rim = ui_mod.rgba(if (cur) style.ui.sprout else style.ui.bark, 1);
+            u.round(b, 4, bg, rim, if (cur) 1.5 else 1);
+            u.label(b.x + b.w / 2, b.y + b.h / 2, 12, .center, ui_mod.rgba(style.ui.text, 1), game.data.hero(k).name);
+            if (!cur and u.button(b)) picked = k;
+        }
+        return picked;
     }
 };

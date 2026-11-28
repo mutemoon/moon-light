@@ -161,9 +161,9 @@ const raw_heroes = [_]HeroDef{
         .projectile_speed = 0,
         .color = undefined,
         .abilities = .{
-            .{ .style = .whet, .windup = 0, .recover = 0, .name = "开刃", .desc = "立即重置普攻；4 秒内下次普攻额外 +30% 攻击力，可暴击", .kind = .special, .cd = 6, .cd_per = 0.5, .mana = 25, .dmg = 40, .dmg_per = 30, .ad = 0.3, .radius = 260 },
+            .{ .style = .whet, .windup = 0, .recover = 0, .name = "开刃", .desc = "立即重置普攻；4 秒内下次普攻额外 +30% 攻击力，可暴击，命中后获得衰减移速加成", .kind = .special, .cd = 6, .cd_per = 0.5, .mana = 25, .dmg = 40, .dmg_per = 30, .ad = 0.3, .radius = 260 },
             .{ .style = .whirl, .windup = 0.18, .recover = 0.12, .name = "回风", .desc = "对身边每个敌人各打出一次普攻（含开刃与暴击）", .kind = .special, .cd = 7, .cd_per = 0.5, .mana = 35, .radius = 300 },
-            .{ .style = .vault, .windup = 0, .recover = 0.15, .name = "借壁", .desc = "瞬移到鼠标方向的墙上蓄力，再朝鼠标方向（墙面正前 ±35°）高速弹出", .kind = .special, .cd = 16, .cd_per = 1, .mana = 50, .range = 600 },
+            .{ .style = .vault, .windup = 0, .recover = 0.15, .name = "借壁", .desc = "瞬移到墙或建筑上蓄力（再按 E 或右键立即弹出），对沿途敌人造成伤害", .kind = .special, .cd = 16, .cd_per = 1, .mana = 50, .dmg = 65, .dmg_per = 35, .ad = 0.65, .range = 600, .radius = 120 },
             .{ .style = .grove, .windup = 0, .recover = 0.30, .name = "过林", .desc = "连按三次种下三棵虚树干，依次蹲踩弹射；刀光掠过沿线敌人，伤害逐段增加", .kind = .special, .cd = 100, .cd_per = 15, .mana = 100, .dmg = 150, .dmg_per = 90, .ad = 0.8, .range = 650, .radius = 110 },
         },
         .skill_order = .{ 0, 1, 2 },
@@ -348,6 +348,8 @@ pub const ash = struct {
     pub const stack_lethality: f32 = 0.2;
     pub const stack_cap: u8 = 150;
     pub const whet_time: f32 = 4;
+    pub const whet_ms: f32 = 0.35;
+    pub const whet_ms_dur: f32 = 1.5;
     pub const vault_perch: f32 = 0.38;
     pub const vault_dist: f32 = 750;
     pub const vault_speed: f32 = 2800;

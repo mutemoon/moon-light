@@ -72,6 +72,7 @@ pub const App = struct {
     plat: *plat_mod.Platform,
     touch: touch_mod.Touch = .{},
     r: *rnd.Renderer,
+    style: rnd.StyleUniform = rnd.defaultStyle(),
     font: text.Font,
     scene: rnd.Scene = .{},
     ui: ui_mod.Ui = undefined,
@@ -196,7 +197,7 @@ pub const App = struct {
     /// Replace the match (dev shots and rematches).
     pub fn newGame(a: *App, opt: game.Options) !void {
         const next = try Game.create(a.gpa, opt);
-        view.side = opt.side;
+        view.side = opt.side; @import("view_state.zig").side = opt.side;
         a.g.destroy();
         a.g = next;
         a.fx.reset();
@@ -513,8 +514,9 @@ pub const App = struct {
                 if (!hud.shop_open and !hud.scoreboard and g.winner == null and !a.pause.open) a.touch.applyMatch(g, cam, ui, dt);
             } else {
                 if (input.click and mini == null and !over_ui and a.attack_mode) {
-                    g.command(p, .{ .attack_move = cursor });
                     a.attack_mode = false;
+                    const t = hoverTarget(g, cursor);
+                    g.command(p, if (!t.isNone()) .{ .attack = t } else .{ .attack_move = cursor });
                     g.fx(cursor, .{ .kind = .ring, .dur = 0.3, .radius = 80, .color = style.ui.bad });
                 } else if (input.click and mini == null and !over_ui and cursor.dist(view.merchantPos(view.side)) < 220) a.hud.shop_open = !a.hud.shop_open;
                 if (mini) |m| {
@@ -572,9 +574,10 @@ pub const App = struct {
             hover_t = hoverTarget(g, cursor);
             if (!hover_t.isNone()) b.ring(g.w.get(hover_t, .pos).?.p.mul(1.0 / map.unit_per_m), g.w.get(hover_t, .unit).?.radius / map.unit_per_m + 0.35, 0.12, style.ui.bad, 0.9);
             if (!a.hide_ui) {
+                hud.side = view.side;
                 hud.draw(ui, g, cam, alpha, dt);
                 if (plat_mod.is_ios and !hud.shop_open and !hud.scoreboard and g.winner == null and !a.pause.open) a.touch.drawOverlay(ui, g, &hud.shop_open, cam);
-                if (a.training) |*tr| tr.panel(ui, g, &input.keys.pressed);
+                if (a.training) |*tr| if (tr.panel(ui, g, &input.keys.pressed)) |k| tr.switchTo(g, &a.fx.anims, &a.hud.store, k);
             }
         } else if (a.lobby_open and a.net == null) {
             const ctrl = input.down(Key.left_ctrl) or input.down(Key.left_super);
@@ -659,8 +662,7 @@ pub const App = struct {
             .eye = .{ cam.eye.x, cam.eye.y, cam.eye.z, 1 },
             .sun = .{ sun.x, sun.y, sun.z, time },
             .screen = .{ @floatFromInt(fw), @floatFromInt(fh), @floatFromInt(@min(scene.lights.items.len, rnd.max_lights)), if (a.selecting or a.hide_ui) 0 else hurt },
-            .light_pos = @splat(@splat(0)),
-            .light_col = @splat(@splat(0)),
+            .light_pos = @splat(@splat(0)), .light_col = @splat(@splat(0)), .style = a.style,
         };
         for (scene.lights.items, 0..) |l, i| {
             if (i == rnd.max_lights) break;

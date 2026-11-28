@@ -2,7 +2,7 @@
 const std = @import("std");
 const math = @import("math.zig");
 const game = @import("sim/game.zig");
-const view = @import("view.zig");
+const view = @import("view_state.zig");
 const ui = @import("ui.zig");
 const data = game.data;
 const map = game.map;
@@ -56,6 +56,7 @@ pub const Hud = struct {
     banner_len: usize = 0,
     banner_t: f32 = 0,
     fps: f32 = 0,
+    side: u8 = 0,
     store: bar.Store = .{},
     clock: f32 = 0,
     /// Minimap memory per entity slot: eased visibility, and for enemy buildings whether we last saw them standing.
@@ -87,11 +88,11 @@ pub const Hud = struct {
                         else => "防御塔",
                     };
                     h.push(name(g, k.killer), what, 1 - k.team);
-                    h.say("{s}{s}被摧毁", .{ if (k.team == view.side) "我方" else "敌方", what });
+                    h.say("{s}{s}被摧毁", .{ if (k.team == h.side) "我方" else "敌方", what });
                 },
                 .barracks => {
                     h.push(name(g, k.killer), "坯窑", 1 - k.team);
-                    h.say("{s}坯窑熄火，{s}炮车强化", .{ if (k.team == view.side) "我方" else "敌方", if (k.team == view.side) "敌方" else "我方" });
+                    h.say("{s}坯窑熄火，{s}炮车强化", .{ if (k.team == h.side) "我方" else "敌方", if (k.team == h.side) "敌方" else "我方" });
                 },
                 else => {},
             },
@@ -139,7 +140,7 @@ pub const Hud = struct {
         h.banner_t = 2.5;
     }
 
-    pub fn draw(h: *Hud, u: *Ui, g: *Game, cam: *view.Camera, alpha: f32, dt: f32) void {
+    pub fn draw(h: *Hud, u: *Ui, g: *Game, cam: anytype, alpha: f32, dt: f32) void {
         h.clock += dt;
         h.shop_state.tick(dt);
         h.bars(u, g, cam, alpha, dt);
@@ -149,7 +150,7 @@ pub const Hud = struct {
         h.minimap(u, g, cam, dt);
         h.bottom(u, g);
         if (h.shop_open) shop_ui.draw(&h.shop_state, &h.shop_open, u, g);
-        if (h.scoreboard) board(u, g, 130);
+        if (h.scoreboard) board(u, g, 130, h.side);
         const hero = g.w.get(g.player, .hero).?;
         if (!g.w.get(g.player, .unit).?.alive and g.winner == null) {
             u.rect(.{ .x = 0, .y = 0, .w = u.w, .h = u.h }, shadeBg(0.45));
@@ -162,14 +163,14 @@ pub const Hud = struct {
         }
         if (g.winner) |w| {
             u.rect(.{ .x = 0, .y = 0, .w = u.w, .h = u.h }, shadeBg(0.62));
-            u.shadowed(u.w / 2, 72, 50, .center, if (w == view.side) leaf_c else bad, "{s}", .{if (w == view.side) "胜 利" else "失 败"});
-            board(u, g, 120);
+            u.shadowed(u.w / 2, 72, 50, .center, if (w == h.side) leaf_c else bad, "{s}", .{if (w == h.side) "胜 利" else "失 败"});
+            board(u, g, 120, h.side);
         }
     }
 
     // ---------------------------------------------------------- world space
 
-    fn bars(h: *Hud, u: *Ui, g: *Game, cam: *view.Camera, alpha: f32, dt: f32) void {
+    fn bars(h: *Hud, u: *Ui, g: *Game, cam: anytype, alpha: f32, dt: f32) void {
         h.store.begin();
         var q = g.w.query(&.{ .unit, .health, .pos });
         while (q.next()) |r| {
@@ -187,7 +188,7 @@ pub const Hud = struct {
             const sp_opt = cam.project(ps.prev.lerp(ps.p, alpha), height, u.w, u.h);
             const on = if (sp_opt) |sp| sp.x >= -80 and sp.x <= u.w + 80 and sp.y >= -40 and sp.y <= u.h + 40 else false;
             const sl = h.store.slot(r.e);
-            sl.live(un.alive, un.alive and on and g.seen(r.e, view.side), dt);
+            sl.live(un.alive, un.alive and on and g.seen(r.e, h.side), dt);
             if (!un.alive) continue;
 
             // Gauges step every frame, on screen or not, so they are current when a unit comes back.
@@ -215,33 +216,30 @@ pub const Hud = struct {
             const sp = sp_opt orelse continue;
             if (sl.vis < 0.01) continue;
             const mine = r.e.eql(g.player);
-            const col: ui.Color = if (mine) green else ui.rgba(view.teamColor(un.team), 1);
+            const col: ui.Color = if (mine) green else ui.rgba(view.teamColor(un.team, h.side), 1);
             // Our hero in brush turns translucent with its patch, the same ease as the grass.
-            const fade: f32 = if (hero != null) view.heroFade(un.team, un.brush) else 0;
+            const fade: f32 = if (hero != null) view.heroFade(un.team, h.side, un.brush) else 0;
             const a = sl.vis * (1 - fade);
             if (hero) |hr| {
                 const w: f32 = 84;
                 const x = sp.x - w / 2 + 8 + bar.shake(&sl.hp, h.clock);
                 const y = sp.y - 22;
-                // One wood tile holds the level badge and both meters: the same slab as the HUD panels.
-                u.round(.{ .x = x - 27, .y = y - 4, .w = w + 33, .h = 28 }, 4, ui.rgba(style.ui.panel, style.ui.panel_a * a), ui.rgba(style.ui.bark, a), 1.5);
-                u.rect(.{ .x = x - 25, .y = y - 3, .w = w + 29, .h = 1 }, ui.rgba(style.ui.bark_hi, a));
-                u.round(.{ .x = x - 22, .y = y - 1, .w = 18, .h = 17 }, 3, ui.rgba(style.ui.slot, a), ui.rgba(style.ui.bark_hi, a), 1.2);
-                u.rect(.{ .x = x - 20, .y = y + 13, .w = 14, .h = 2 }, .{ col[0], col[1], col[2], a });
-                u.print(x - 13, y + 7.5, 12, .center, ui.rgba(style.ui.text, a), "{d}", .{hr.level});
-                const hb: Rect = .{ .x = x - 1, .y = y - 1, .w = w + 2, .h = 11 };
-                bar.meter(u, hb, &sl.hp, col, a, hp.hp < 0.25 * total, .head);
+                // Left level badge + right tightly-framed hp/mp bars (no nested boxes, no bottom gap).
+                u.round(.{ .x = x - 26, .y = y - 4, .w = 20, .h = 19 }, 3, ui.rgba(style.ui.panel, style.ui.panel_a * a), ui.rgba(style.ui.bark_hi, a), 1.2);
+                u.rect(.{ .x = x - 23, .y = y + 12.5, .w = 14, .h = 1.5 }, .{ col[0], col[1], col[2], a });
+                u.print(x - 16, y + 5.5, 11, .center, ui.rgba(style.ui.text, a), "{d}", .{hr.level});
+                u.round(.{ .x = x - 4, .y = y - 4, .w = w + 8, .h = 19 }, 3, ui.rgba(style.ui.panel, style.ui.panel_a * a), ui.rgba(style.ui.bark, a), 1.2);
+                u.rect(.{ .x = x - 2, .y = y - 3, .w = w + 4, .h = 1 }, ui.rgba(style.ui.bark_hi, 0.75 * a));
+                const hb: Rect = .{ .x = x - 1, .y = y - 1, .w = w + 2, .h = 8 };
+                bar.meter(u, hb, &sl.hp, col, a, hp.hp < 0.25 * total, .head, total);
                 sl.bar_r = hb;
                 // Shield: its own band on top of the hp fill, hatched.
                 if (sl.shield.cur > 0.001) {
                     const sx = x + w * sl.hp.cur;
                     const sw = w * sl.shield.cur;
-                    bar.shield(u, .{ .x = sx, .y = y, .w = sw, .h = 9 }, a, false);
+                    bar.shield(u, .{ .x = sx, .y = y, .w = sw, .h = 6 }, a, false);
                 }
-                // 250-hp ticks
-                var t: f32 = 250;
-                while (t < total) : (t += 250) u.rect(.{ .x = x + w * t / total, .y = y, .w = 1, .h = if (@mod(t, 1000) == 0) 9 else 5 }, ui.rgba(style.ink, 0.7 * a));
-                bar.meter(u, .{ .x = x - 1, .y = y + 11, .w = w + 2, .h = 6 }, &sl.mp, blue, a, false, .head);
+                bar.meter(u, .{ .x = x - 1, .y = y + 8, .w = w + 2, .h = 4 }, &sl.mp, blue, a, false, .head, 0);
                 if (hr.recall > 0) u.shadowed(sp.x, y - 14, 12, .center, ui.rgba(style.moon, a), "回城 {d:.1}", .{game.recall_time - hr.recall});
             } else {
                 const w: f32 = switch (un.kind) {
@@ -252,7 +250,7 @@ pub const Hud = struct {
                 const hh: f32 = if (w > 100) 9 else 5;
                 const dimmed = if (g.w.get(r.e, .tower)) |t| !t.vulnerable else false;
                 const br: Rect = .{ .x = sp.x - w / 2 + bar.shake(&sl.hp, h.clock), .y = sp.y, .w = w, .h = hh };
-                bar.meter(u, br, &sl.hp, if (dimmed) ui.rgba(style.slate, a) else .{ col[0], col[1], col[2], a }, a, hp.hp < 0.25 * hp.max, .head);
+                bar.meter(u, br, &sl.hp, if (dimmed) ui.rgba(style.slate, a) else .{ col[0], col[1], col[2], a }, a, hp.hp < 0.25 * hp.max, .head, hp.max);
                 sl.bar_r = br;
             }
         }
@@ -264,7 +262,7 @@ pub const Hud = struct {
         }
     }
 
-    fn drawFloats(h: *Hud, u: *Ui, cam: *view.Camera, dt: f32) void {
+    fn drawFloats(h: *Hud, u: *Ui, cam: anytype, dt: f32) void {
         var n: usize = 0;
         for (0..h.nf) |i| {
             var f = h.floats[i];
@@ -285,28 +283,37 @@ pub const Hud = struct {
 
     fn topBar(h: *Hud, u: *Ui, g: *Game) void {
         const cx = u.w / 2;
+        const bx = u.w - 156 - u.safe_right;
         const ty = 6 + u.safe_top;
-        const bar_r: Rect = .{ .x = cx - 150, .y = ty, .w = 300, .h = 40 };
+        const bar_r: Rect = .{ .x = bx - 150, .y = ty, .w = 300, .h = 40 };
         u.panel(bar_r);
         if (is_ios and u.button(bar_r)) h.scoreboard = !h.scoreboard;
         const t: u32 = @intFromFloat(g.time);
-        u.print(cx, ty + 20, 18, .center, white, "{d:0>2}:{d:0>2}", .{ t / 60, t % 60 });
-        u.print(cx - 60, ty + 20, 22, .center, ui.rgba(view.ally, 1), "{d}", .{g.team_kills[view.side]});
-        u.print(cx + 60, ty + 20, 22, .center, ui.rgba(view.enemy, 1), "{d}", .{g.team_kills[1 - view.side]});
-        u.print(cx - 140, ty + 20, 13, .left, dim, "塔 {d}", .{g.towers_lost[1]});
-        u.print(cx + 140, ty + 20, 13, .right, dim, "塔 {d}", .{g.towers_lost[0]});
+        u.print(bx, ty + 20, 18, .center, white, "{d:0>2}:{d:0>2}", .{ t / 60, t % 60 });
+        u.print(bx - 60, ty + 20, 22, .center, ui.rgba(view.ally, 1), "{d}", .{g.team_kills[h.side]});
+        u.print(bx + 60, ty + 20, 22, .center, ui.rgba(view.enemy, 1), "{d}", .{g.team_kills[1 - h.side]});
+        u.icon(.{ .x = bx - 142, .y = ty + 12, .w = 16, .h = 16 }, 3, icons.hud_tower, view.ally, 1, rim_lo);
+        u.print(bx - 121, ty + 20, 13, .left, dim, "{d}", .{g.towers_lost[1]});
+        u.icon(.{ .x = bx + 126, .y = ty + 12, .w = 16, .h = 16 }, 3, icons.hud_tower, view.enemy, 1, rim_lo);
+        u.print(bx + 121, ty + 20, 13, .right, dim, "{d}", .{g.towers_lost[0]});
+        if (g.w.get(g.player, .hero)) |hero| {
+            const cs_r: Rect = .{ .x = bar_r.x - 62, .y = ty, .w = 56, .h = 40 };
+            u.panel(cs_r);
+            u.icon(.{ .x = cs_r.x + 10, .y = ty + 13, .w = 14, .h = 14 }, 3, icons.hud_cs, style.ui.dim, 1, rim_lo);
+            u.print(cs_r.x + 28, ty + 20, 13, .left, dim, "{d}", .{hero.cs});
+        }
         if (is_ios) {
-            u.shadowed(cx + 162, ty + 20, 11, .left, dim, "{d:.0} FPS", .{h.fps});
+            u.shadowed(bar_r.x - 10, ty + 20, 11, .right, dim, "{d:.0} FPS", .{h.fps});
             if (g.time < game.first_wave and !g.sandbox) u.shadowed(cx, ty + 60, 15, .center, white, "{d:.0} 秒后出兵 · 左手移动，右手施法/普攻", .{@ceil(game.first_wave - g.time)});
         } else {
-            u.shadowed(8, 12, 12, .left, dim, "{d:.0} FPS  {d} 实体", .{ h.fps, g.w.count });
+            u.shadowed(8, 12, 12, .left, dim, "{d:.0} FPS", .{h.fps});
             if (g.time < game.first_wave and !g.sandbox) u.shadowed(cx, 66, 16, .center, white, "{d:.0} 秒后出兵 · 右键移动/攻击，P 打开商店，⌃+QWER 加点", .{@ceil(game.first_wave - g.time)});
         }
     }
 
     fn drawFeed(h: *Hud, u: *Ui, dt: f32) void {
         var n: usize = 0;
-        const y0: f32 = if (is_ios) 54 + u.safe_top else 14;
+        const y0: f32 = 54 + u.safe_top;
         for (0..h.nfeed) |i| {
             var f = h.feed[i];
             f.t += dt;
@@ -314,9 +321,9 @@ pub const Hud = struct {
             const y = y0 + @as(f32, @floatFromInt(n)) * 28;
             const rx = u.w - u.safe_right;
             u.slab(.{ .x = rx - 278, .y = y, .w = 268, .h = 25 }, 0);
-            u.print(rx - 268, y + 12, 13, .left, ui.rgba(view.teamColor(f.team), 1), "{s}", .{f.killer[0..f.kl]});
+            u.print(rx - 268, y + 12, 13, .left, ui.rgba(view.teamColor(f.team, h.side), 1), "{s}", .{f.killer[0..f.kl]});
             u.print(rx - 144, y + 12, 12, .center, dim, "击破", .{});
-            u.print(rx - 20, y + 12, 13, .right, ui.rgba(view.teamColor(1 - f.team), 1), "{s}", .{f.victim[0..f.vl]});
+            u.print(rx - 20, y + 12, 13, .right, ui.rgba(view.teamColor(1 - f.team, h.side), 1), "{s}", .{f.victim[0..f.vl]});
             h.feed[n] = f;
             n += 1;
         }
@@ -325,7 +332,7 @@ pub const Hud = struct {
 
     pub fn mapRect(u: *const Ui) Rect {
         if (is_ios) return .{ .x = 12 + u.safe_left, .y = 12 + u.safe_top, .w = 176, .h = 176 };
-        return .{ .x = u.w - 258 - u.safe_right, .y = u.h - 258 - u.safe_bottom, .w = 250, .h = 250.0 };
+        return .{ .x = u.w - 262 - u.safe_right, .y = u.h - 262 - u.safe_bottom, .w = 248, .h = 248.0 };
     }
 
     /// World point under `pt` when it is over the minimap.
@@ -341,16 +348,16 @@ pub const Hud = struct {
         return mapPickAt(u, .{ .x = u.mx, .y = u.my });
     }
 
-    fn minimap(h: *Hud, u: *Ui, g: *Game, cam: *view.Camera, dt: f32) void {
+    fn minimap(h: *Hud, u: *Ui, g: *Game, cam: anytype, dt: f32) void {
         const r = mapRect(u);
-        u.panel(.{ .x = r.x - 4, .y = r.y - 4, .w = r.w + 8, .h = r.h + 8 });
+        u.box(.{ .x = r.x - 6, .y = r.y - 6, .w = r.w + 12, .h = r.h + 12 });
         const P = struct {
             fn at(rc: Rect, p: Vec2) Vec2 {
                 const q = if (view.side == 0) p else map.turned(p);
                 return .{ .x = rc.x + q.x / map.wf * rc.w, .y = rc.y + (1 - q.y / map.hf) * rc.h };
             }
         };
-        u.quad(r, @splat(0), @splat(1), .{ if (view.side == 0) 0 else 1, 0, 0, 0 }, .{ 5, 0, 0, 0 });
+        u.quad(r, @splat(0), @splat(1), .{ if (h.side == 0) 0 else 1, 0, 0, 0 }, .{ 5, 0, 0, 0 });
         // Structures, minions, then heroes on top. Only what the side sees is drawn: each mark eases in and out,
         // and an enemy structure we saw standing stays as a faint ghost until we look again.
         const k_in = 1 - @exp(-dt / 0.10);
@@ -365,7 +372,7 @@ pub const Hud = struct {
                     else => 1,
                 };
                 if (l != layer) continue;
-                const seen = g.seen(row.e, view.side);
+                const seen = g.seen(row.e, h.side);
                 const mk = &h.marks[row.e.index];
                 if (seen) {
                     mk.known = true;
@@ -376,14 +383,19 @@ pub const Hud = struct {
                 mk.a += (target - mk.a) * (if (target > mk.a) k_in else k_out);
                 if (mk.a < 0.02) continue;
                 const a = mk.a;
-                const p = P.at(r, row.get(.pos).p);
+                const p0 = P.at(r, row.get(.pos).p);
                 const s: f32 = switch (un.kind) {
                     .core => 12,
                     .tower, .barracks => 8,
                     .hero => 13,
                     else => 4,
                 };
-                const c: ui.Color = ui.rgba(view.teamColor(un.team), a);
+                const pad: f32 = if (g.w.get(row.e, .hero) != null) 9 else s * 0.5;
+                const p: Vec2 = .{
+                    .x = std.math.clamp(p0.x, r.x + pad, r.x + r.w - pad),
+                    .y = std.math.clamp(p0.y, r.y + pad, r.y + r.h - pad),
+                };
+                const c: ui.Color = ui.rgba(view.teamColor(un.team, h.side), a);
                 const rc: Rect = .{ .x = p.x - s / 2, .y = p.y - s / 2, .w = s, .h = s };
                 if (g.w.get(row.e, .hero)) |hero| {
                     u.icon(.{ .x = p.x - 9, .y = p.y - 9, .w = 18, .h = 18 }, 9, icons.hero(hero.kind), data.hero(hero.kind).color, 1, if (row.e.eql(g.player)) white else c);
@@ -407,16 +419,16 @@ pub const Hud = struct {
         const d = data.hero(hero.kind);
         const hp = g.w.get(e, .health).?;
         const st = g.w.get(e, .stats).?;
-        const x = u.w / 2 - 330;
+        const x = u.w / 2 - 322;
         const y = u.h - 112;
-        u.panel(.{ .x = x, .y = y, .w = 660, .h = 108 });
+        u.panel(.{ .x = x, .y = y, .w = 644, .h = 108 });
         u.sprig(.{ .x = x - 4, .y = y - 30, .w = 190, .h = 46 });
 
         // Portrait + level + xp.
         u.icon(.{ .x = x + 10, .y = y + 10, .w = 74, .h = 74 }, 37, icons.hero(hero.kind), d.color, 1, rim);
         u.round(.{ .x = x + 62, .y = y + 62, .w = 26, .h = 22 }, 3, slot_bg, rim, 1.2);
         u.print(x + 75, y + 73, 14, .center, white, "{d}", .{hero.level});
-        bar.meter(u, .{ .x = x + 10, .y = y + 92, .w = 78, .h = 7 }, &h.store.slot(g.player).xp, ui.rgba(style.ui.xp, 1), 1, false, .xp);
+        bar.meter(u, .{ .x = x + 10, .y = y + 92, .w = 78, .h = 7 }, &h.store.slot(g.player).xp, ui.rgba(style.ui.xp, 1), 1, false, .xp, 0);
 
         // Stat column.
         // Each stat is an icon tile; the name shows while hovered.
@@ -433,7 +445,7 @@ pub const Hud = struct {
         for (rows, 0..) |row, i| {
             const cx = x + 98 + @as(f32, @floatFromInt(i % 2)) * 58;
             const cy = y + 19 + @as(f32, @floatFromInt(i / 2)) * 23;
-            const ir: Rect = .{ .x = cx, .y = cy - 2, .w = 18, .h = 18 };
+            const ir: Rect = .{ .x = cx, .y = cy - 9, .w = 18, .h = 18 };
             u.icon(ir, 3, row.ic, row.hue, 1, rim_lo);
             if (row.pct) u.print(cx + 25, cy, 12, .left, white, "{d:.0}%", .{row.v}) else if (row.v < 10) u.print(cx + 25, cy, 12, .left, white, "{d:.1}", .{row.v}) else u.print(cx + 25, cy, 12, .left, white, "{d:.0}", .{row.v});
             if (u.hover(ir)) {
@@ -443,13 +455,24 @@ pub const Hud = struct {
             }
         }
 
+        // Passive.
+        const pr: Rect = .{ .x = x + 220, .y = y + 25, .w = 36, .h = 36 };
+        const p_frac: f32 = switch (hero.kind) {
+            .warden => game.kits.crackFraction(hero, hp.max),
+            .ash => @as(f32, @floatFromInt(hero.kit.ash.stacks)) / @as(f32, @floatFromInt(data.ash.stack_cap)),
+        };
+        u.icon(pr, 4, icons.hero(hero.kind), d.color, if (p_frac > 0) 1 else 0.65, if (p_frac > 0) ui.rgba(d.color, 1) else rim_lo);
+        if (hero.kind == .warden) u.shadowed(pr.x + 18, pr.y + 18, 12, .center, white, "{d:.0}", .{hero.kit.cracks}) else u.shadowed(pr.x + 18, pr.y + 18, 12, .center, white, "{d}", .{hero.kit.ash.stacks});
+        u.bar(.{ .x = pr.x + 2, .y = pr.y + pr.h - 4, .w = pr.w - 4, .h = 3 }, p_frac, ui.rgba(d.color, 1));
+        const p_tip = u.hover(pr);
+
         // Abilities.
         const keys = [_][]const u8{ "Q", "W", "E", "R" };
         var tip: ?usize = null;
         for (0..4) |i| {
             const a = &d.abilities[i];
-            const s: f32 = if (i == 3) 54 else 46; // the ultimate is one size up
-            const r: Rect = .{ .x = x + 222 + @as(f32, @floatFromInt(i)) * 51 + @as(f32, if (i == 3) 5 else 0), .y = y + 61 - s, .w = s, .h = s };
+            const s: f32 = if (i == 3) 50 else 44; // the ultimate is one size up
+            const r: Rect = .{ .x = x + 262 + @as(f32, @floatFromInt(i)) * 48 + @as(f32, if (i == 3) 2 else 0), .y = y + 61 - s, .w = s, .h = s };
             const rank = hero.rank[i];
             const can = game.abilities.ready(hero, @intCast(i));
             const lv = game.abilities.canLevel(hero, @intCast(i));
@@ -471,7 +494,7 @@ pub const Hud = struct {
             }
             if (u.hover(r)) tip = i;
         }
-        const br: Rect = .{ .x = x + 449, .y = y + 25, .w = 36, .h = 36 };
+        const br: Rect = .{ .x = x + 464, .y = y + 25, .w = 36, .h = 36 };
         u.icon(br, 4, icons.blink, style.ui.sprout, if (hero.blink_cd > 0) 0.3 else 1, rim_lo);
         if (hero.blink_cd > 0) {
             u.sweep(br, 4, hero.blink_cd / 180);
@@ -479,12 +502,12 @@ pub const Hud = struct {
         }
         u.shadowed(br.x + 3, br.y + 5, 9, .left, white, "D", .{});
 
-        kitStrip(u, hero, hp.max, d.color, .{ .x = x + 498, .y = y + 84, .w = 114, .h = 4 });
+        kitStrip(u, hero, hp.max, d.color, .{ .x = x + 516, .y = y + 84, .w = 114, .h = 4 });
 
         // Health / mana.
-        const hb: Rect = .{ .x = x + 220, .y = y + 64, .w = 264, .h = 18 };
+        const hb: Rect = .{ .x = x + 220, .y = y + 64, .w = 280, .h = 18 };
         const hp_g = &h.store.slot(g.player).hp;
-        bar.meter(u, hb, hp_g, green, 1, hp.hp < 0.25 * hp.max, .hp);
+        bar.meter(u, hb, hp_g, green, 1, hp.hp < 0.25 * hp.max, .hp, hp.max);
         if (hp.shield > 0) {
             // Shield sits on the end of the hp fill, as much as the bar has room for.
             const sx = hb.x + hb.w * std.math.clamp(hp_g.cur, 0, 1);
@@ -493,8 +516,8 @@ pub const Hud = struct {
         }
         if (hp.shield > 0) u.print(hb.x + hb.w - 6, hb.y + 9, 11, .right, white, "+{d:.0}", .{hp.shield});
         u.shadowed(hb.x + hb.w / 2, hb.y + 9, 12, .center, white, "{d:.0} / {d:.0}", .{ hp.hp, hp.max });
-        const mb: Rect = .{ .x = x + 220, .y = y + 84, .w = 264, .h = 15 };
-        bar.meter(u, mb, &h.store.slot(g.player).mp, blue, 1, false, .mp);
+        const mb: Rect = .{ .x = x + 220, .y = y + 84, .w = 280, .h = 15 };
+        bar.meter(u, mb, &h.store.slot(g.player).mp, blue, 1, false, .mp, 0);
         u.shadowed(mb.x + mb.w / 2, mb.y + 7.5, 11, .center, white, "{d:.0} / {d:.0}", .{ hero.mp, st.mp });
 
         // Inventory + gold.
@@ -502,7 +525,7 @@ pub const Hud = struct {
         var item_tip: ?data.ItemId = null;
         var item_tip_r: Rect = .{ .x = 0, .y = 0, .w = 0, .h = 0 };
         for (hero.items, 0..) |id, i| {
-            const r: Rect = .{ .x = x + 496 + @as(f32, @floatFromInt(i % 3)) * 40, .y = y + 8 + @as(f32, @floatFromInt(i / 3)) * 38, .w = 36, .h = 34 };
+            const r: Rect = .{ .x = x + 514 + @as(f32, @floatFromInt(i % 3)) * 40, .y = y + 8 + @as(f32, @floatFromInt(i / 3)) * 38, .w = 36, .h = 34 };
             shop_ui.icon(u, r, id);
             if (id == .aegis_charm and hero.lifeline_cd > 0) {
                 u.sweep(r, 3, hero.lifeline_cd / 60.0);
@@ -520,14 +543,11 @@ pub const Hud = struct {
                 } else if (u.clicked) g.command(e, .{ .use_item = @intCast(i) });
             }
         }
-        u.print(x + 498, y + 95, 15, .left, gold_c, "● {d:.0}", .{@floor(hero.gold)});
-        u.print(x + 612, y + 95, 12, .right, dim, "补刀 {d}", .{hero.cs});
-        const sb: Rect = .{ .x = x + 620, .y = y + 8, .w = 32, .h = 72 };
-        u.slab(sb, if (u.hover(sb)) 1 else 0);
-        u.label(sb.x + 16, sb.y + 24, 13, .center, leaf_c, "商");
-        u.label(sb.x + 16, sb.y + 42, 13, .center, leaf_c, "店");
-        u.label(sb.x + 16, sb.y + 61, 10, .center, dim, "P");
-        if (u.button(sb)) h.shop_open = !h.shop_open;
+        const gb: Rect = .{ .x = x + 514, .y = y + 87, .w = 116, .h = 18 };
+        if (u.hover(gb)) u.round(gb, 3, ui.rgba(style.ui.panel, 0.5), ui.rgba(style.ui.honey, 0.8), 1);
+        u.icon(.{ .x = x + 544, .y = y + 89, .w = 14, .h = 14 }, 3, icons.hud_gold, style.ui.honey, 1, rim_lo);
+        u.print(x + 562, y + 96, 14, .left, gold_c, "{d:.0}", .{@floor(hero.gold)});
+        if (u.button(gb)) h.shop_open = !h.shop_open;
 
         if (tip) |i| {
             const a = &d.abilities[i];
@@ -540,6 +560,17 @@ pub const Hud = struct {
             u.label(r.x + 12, r.y + 42, 13, .left, white, a.desc);
             const dmg = a.damage(rank, st.*);
             if (dmg > 0 and a.kind != .self_buff) u.print(r.x + 12, r.y + 66, 13, .left, dmgColor(a.dtype), "当前伤害 {d:.0}{s}", .{ dmg, if (a.ticks > 1) "（每段）" else "" }) else u.label(r.x + 12, r.y + 66, 13, .left, dim, "按下施放，Ctrl+键升级");
+        } else if (p_tip) {
+            const w = @max(320, u.textWidth(13, d.passive[1]) + 24);
+            const r: Rect = .{ .x = u.w / 2 - w / 2, .y = y - 100, .w = w, .h = 88 };
+            u.panel(r);
+            u.print(r.x + 12, r.y + 18, 16, .left, ui.rgba(d.color, 1), "{s}", .{d.passive[0]});
+            u.label(r.x + w - 12, r.y + 18, 12, .right, dim, "被动");
+            u.label(r.x + 12, r.y + 42, 13, .left, white, d.passive[1]);
+            switch (hero.kind) {
+                .warden => u.print(r.x + 12, r.y + 66, 13, .left, ui.rgba(d.color, 1), "当前裂痕 {d:.0} / {d:.0}", .{ hero.kit.cracks, hp.max * 0.4 }),
+                .ash => u.print(r.x + 12, r.y + 66, 13, .left, ui.rgba(d.color, 1), "当前层数 {d} / {d}（+{d:.1} 穿甲）", .{ hero.kit.ash.stacks, data.ash.stack_cap, game.kits.ash.lethality(&hero.kit.ash) }),
+            }
         } else if (item_tip) |id| shop_ui.itemTip(u, id, hero.items, item_tip_r.x - 100, y - 8, .inv, game.shop.canShop(g, e), hero.gold, true);
     }
 
@@ -552,7 +583,7 @@ pub const Hud = struct {
         }
     }
 
-    fn board(u: *Ui, g: *Game, top: f32) void {
+    fn board(u: *Ui, g: *Game, top: f32, side: u8) void {
         const w: f32 = 720;
         const x = u.w / 2 - w / 2;
         u.panel(.{ .x = x, .y = top, .w = w, .h = 524 });
@@ -560,8 +591,8 @@ pub const Hud = struct {
         var tip_x: f32 = 0;
         var tip_y: f32 = 0;
         for (0..2) |t| {
-            const y0 = top + 16 + @as(f32, @floatFromInt(t ^ view.side)) * 252;
-            u.label(x + 20, y0 + 8, 15, .left, ui.rgba(view.teamColor(@intCast(t)), 1), if (t == view.side) "我方" else "敌方");
+            const y0 = top + 16 + @as(f32, @floatFromInt(t ^ side)) * 252;
+            u.label(x + 20, y0 + 8, 15, .left, ui.rgba(view.teamColor(@intCast(t), side), 1), if (t == side) "我方" else "敌方");
             for ([_][]const u8{ "等级", "K / D / A", "补刀", "总经济", "装备" }, [_]f32{ 180, 250, 340, 405, 475 }) |s, dx| u.label(x + dx, y0 + 8, 12, .left, dim, s);
             var row: f32 = 0;
             for (g.heroes[t], 0..) |e, i| {
@@ -571,7 +602,7 @@ pub const Hud = struct {
                 const d = data.hero(h.kind);
                 const y = y0 + 22 + row * 44;
                 u.round(.{ .x = x + 12, .y = y, .w = w - 24, .h = 40 }, 3, if (e.eql(g.player)) ui.rgba(style.ui.moss, 0.22) else ui.rgba(style.ui.slot, 0.45), @splat(0), 0);
-                u.icon(.{ .x = x + 17, .y = y + 4, .w = 32, .h = 32 }, 16, icons.hero(h.kind), d.color, 1, ui.rgba(view.teamColor(@intCast(t)), 1));
+                u.icon(.{ .x = x + 17, .y = y + 4, .w = 32, .h = 32 }, 16, icons.hero(h.kind), d.color, 1, ui.rgba(view.teamColor(@intCast(t), side), 1));
                 u.label(x + 58, y + 20, 14, .left, white, d.name);
                 u.print(x + 186, y + 20, 14, .left, white, "{d}", .{h.level});
                 u.print(x + 250, y + 20, 14, .left, white, "{d} / {d} / {d}", .{ h.kills, h.deaths, h.assists });

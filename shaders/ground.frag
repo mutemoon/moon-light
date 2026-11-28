@@ -68,8 +68,8 @@ void main() {
     hue = (t1.x * (t1.y - 0.5) * 0.45 + t2.x * (t2.y - 0.5) * 0.40) * wild;
     }
     float blot = smoothstep(0.40, 0.62, n1 * 0.65 + n2 * 0.35 + hue * 0.35);
-    vec3 moss = mix(srgb(ST_moss_lo), srgb(ST_moss_hi), 0.40 + 0.55 * blot);
-    moss = mix(moss, srgb(ST_fern_lo) * 1.15, smoothstep(0.50, 0.60, n0 + (n1 - 0.5) * 0.5 + hue * 0.2) * 0.75);
+    vec3 moss = mix(srgb(frame.moss_lo.rgb), srgb(frame.moss_hi.rgb), 0.40 + 0.55 * blot);
+    moss = mix(moss, srgb(frame.fern_lo.rgb) * 1.15, smoothstep(0.50, 0.60, n0 + (n1 - 0.5) * 0.5 + hue * 0.2) * 0.75);
     moss *= 1.0 + hue * 0.35;
     vec3 dirt = mix(srgb(ST_dirt_lo), srgb(ST_dirt_hi), 0.35 + 0.5 * smoothstep(0.40, 0.58, n2 * 0.7 + n1 * 0.3 + hue * 0.2)) * (1.0 + hue * 0.3);
     float q_ = open_ * 0.55 + n1 * 0.30 + n2 * 0.30 + (n0 - 0.5) * 0.6 + hue * 0.16;
@@ -105,14 +105,14 @@ void main() {
         vec3 bd = dabs(vec2(p.x * 0.70711 - p.y * 0.70711, run * 1.0), vec2(3.4, 0.75), 23.0, bk);
         float lev = mix(run, bk.y + (bd.y - 0.5) * 2.6, bd.x);
         vec3 clay = mix(srgb(ST_bank) * 0.85, srgb(ST_dirt_hi) * 1.12, smoothstep(0.8, 5.5, lev));
-        clay = mix(clay, srgb(ST_fern_lo) * 1.1, smoothstep(5.0, 6.6, lev));
+        clay = mix(clay, srgb(frame.fern_lo.rgb) * 1.1, smoothstep(5.0, 6.6, lev));
         clay = mix(clay, srgb(ST_path_hi) * 0.92, bd.x * smoothstep(0.55, 0.75, bd.y) * smoothstep(5.0, 3.6, lev) * smoothstep(1.2, 2.2, lev) * 0.30);
         base = mix(base, clay, slope * smoothstep(9.0, 7.5, lev) * 0.9);
         // Fallen kerb along two water lines: short runs of stones, long gaps.
         float along = (p.x - p.y) * 0.70711 * 0.8 + (n2 - 0.5) * 1.4, piece = h21(vec2(floor(along), 7.0));
         float course = min(abs(run - 6.9 + (piece - 0.5) * 0.5), abs(run - 3.1 + (piece - 0.5) * 0.7) + 0.10);
         float kerb = smoothstep(0.06, -0.02, course - 0.20 - 0.16 * piece) * smoothstep(0.03, 0.10, 0.5 - abs(fract(along) - 0.5)) * step(0.3, piece) * smoothstep(0.46, 0.50, vnoise(p * 0.16 + 31.0));
-        base = mix(base, srgb(ST_mark) * (0.45 + 0.3 * piece), kerb * slope * 0.8);
+        base = mix(base, srgb(frame.mark.rgb) * (0.45 + 0.3 * piece), kerb * slope * 0.8);
         base *= 1.0 - 0.30 * slope * smoothstep(8.0, 6.2, lev) * smoothstep(3.6, 5.2, lev); // the face under the lip
         base *= 1.0 + 0.35 * slope * smoothstep(7.6, 8.4, lev) * smoothstep(10.4, 9.0, lev) * smoothstep(0.35, 0.6, n1);
         base *= mix(0.80, 1.0, smoothstep(0.5, 6.0, lev));
@@ -130,8 +130,8 @@ void main() {
         v = mix(v, abs(db.y - 0.6) / wide + (sb.y - 0.5) * 0.36, sb.x * 0.75);
         v = mix(v, v + (sc.y - 0.5) * 0.30, sc.x * 0.8 * fine);
         v += max(0.0, 0.5 - m.x) * 0.35;
-        vec3 path = mix(srgb(ST_road_hi), srgb(ST_road_mid), smoothstep(0.08, 0.52, v));
-        path = mix(path, srgb(ST_road_lo), smoothstep(0.45, 0.92, v));
+        vec3 path = mix(srgb(frame.road_hi.rgb), srgb(frame.road_mid.rgb), smoothstep(0.08, 0.52, v));
+        path = mix(path, srgb(frame.road_lo.rgb), smoothstep(0.45, 0.92, v));
         path *= 0.97 + 0.06 * sb.z;
         // Down at the crossing the earth stays wet; the ramp dries out over ten paces.
         path *= mix(0.62, 1.0, smoothstep(1.0, 12.0, wb.x + (sb.y - 0.5) * 3.5 * sb.x + (sa.y - 0.5) * 2.5 * sa.x));
@@ -144,7 +144,7 @@ void main() {
         if (h2 > 0.18 && dot(l, l) < 14.0 && wb.x > 2.5) {
             vec3 g = broken(l * vec2(1.0, h > 0.5 ? 1.0 : -1.0), floor(fract(h * 7.3 + n * 0.37) * 4.0), n * 3.7 + rd.seed, 0.06 + 0.26 * h2) * lane * smoothstep(1.0, 0.55, v);
             path *= 1.0 - 0.22 * g.z;
-            path = mix(path, srgb(ST_mark) * (0.72 + 0.36 * g.y), g.x * 0.85);
+            path = mix(path, srgb(frame.mark.rgb) * (0.72 + 0.36 * g.y), g.x * 0.85);
             relief += g.x * 0.5;
         }
         base = mix(base, path, lane);
@@ -165,7 +165,7 @@ void main() {
         float v = r / 17.0 + (n1 - 0.5) * 0.25;
         v = mix(v, ra.y / 17.0 + (sa.y - 0.5) * 0.30, sa.x * 0.85);
         v = mix(v, v + (sb.y - 0.5) * 0.28, sb.x * 0.8);
-        vec3 court = mix(mix(srgb(ST_road_hi), srgb(ST_road_mid), smoothstep(0.15, 0.6, v)), srgb(ST_road_lo), smoothstep(0.65, 1.05, v) * 0.75);
+        vec3 court = mix(mix(srgb(frame.road_hi.rgb), srgb(frame.road_mid.rgb), smoothstep(0.15, 0.6, v)), srgb(frame.road_lo.rgb), smoothstep(0.65, 1.05, v) * 0.75);
         pave = smoothstep(0.30, 0.60, m.y + (n2 - 0.5) * 0.5 + (sb.y - 0.5) * 0.4 * sb.x);
         // Three arcs of unequal reach, worn through in places.
         float turnd = fract(an / 6.28318 + 0.125);
@@ -177,7 +177,7 @@ void main() {
         float sk = r > 12.2 ? 0.8 : r > 9.0 ? 1.7 : 1.1, along = an * 7.0 * sk * 0.5 + (vnoise(vec2(an * 1.7, sk * 9.0)) - 0.5) * 3.4 + (wav - r) * 2.0; // shards of unequal length, joints askew
         float piece = h21(vec2(floor(along), sk * 5.0)), chip = smoothstep(0.04, 0.10, 0.5 - abs(fract(along) - 0.5)) * step(0.24, piece) * (0.7 + 0.3 * piece);
         arc *= step(0.5, join);
-        court = mix(court, srgb(ST_mark) * (0.75 + 0.3 * br), arc * chip * 0.7);
+        court = mix(court, srgb(frame.mark.rgb) * (0.75 + 0.3 * br), arc * chip * 0.7);
         base = mix(base, court * 0.84, pave);
         base = mix(base, moss, pave * smoothstep(0.50, 0.62, n1 * 0.6 + n2 * 0.4 + (r - 13.0) * 0.022 + hue * 0.1) * 0.6);
         relief = mix(relief, arc * 0.3, pave);
@@ -188,9 +188,9 @@ void main() {
     float fall = (0.10 + 0.55 * smoothstep(2.2, 0.2, m.w) + 0.5 * smoothstep(0.52, 0.72, n1)) * (1.0 - 0.8 * lane * smoothstep(5.5, 3.0, abs(rd.a))) * (1.0 - 0.75 * pave) * (1.0 - 0.8 * smoothstep(0.2, 0.6, m.z));
     if (wild > 0.01 && fine > 0.01 && wb.x > 0.4 && fall > 0.02) {
         vec2 la = leaves(p * 1.1, fall * 0.35), lb = leaves(p * 1.6 + 19.0, fall * 0.30);
-        vec3 lc = mix(srgb(ST_litter), srgb(ST_fern_lo) * 1.5, step(0.62, la.y)) * (0.55 + 0.7 * la.y);
+        vec3 lc = mix(srgb(frame.litter.rgb), srgb(frame.fern_lo.rgb) * 1.5, step(0.62, la.y)) * (0.55 + 0.7 * la.y);
         base = mix(base, lc, la.x * fine * 0.85);
-        base = mix(base, srgb(ST_litter) * (0.45 + 0.6 * lb.y), lb.x * fine * 0.75);
+        base = mix(base, srgb(frame.litter.rgb) * (0.45 + 0.6 * lb.y), lb.x * fine * 0.75);
         relief += (la.x + lb.x) * 0.25;
     }
     // Rain still standing in the low places.
@@ -200,7 +200,7 @@ void main() {
     base = mix(base, srgb(ST_water_hi) * 0.8, pool * 0.45);
     relief = mix(relief, 0.0, pool);
     // Brush floor: dark, matted.
-    base = mix(base, srgb(ST_moss_lo) * 0.62, smoothstep(0.1, 0.6, wb.y));
+    base = mix(base, srgb(frame.moss_lo.rgb) * 0.62, smoothstep(0.1, 0.6, wb.y));
     // Wet margin, then the bed.
     float damp = smoothstep(1.8, 0.0, wb.x + (n2 - 0.5) * 1.6);
     vec3 bank = mix(srgb(ST_bank), srgb(ST_dirt_hi), n3 * 0.5) * (0.8 + 0.5 * smoothstep(0.5, 0.75, n3));
@@ -210,7 +210,7 @@ void main() {
     base = mix(base, mix(srgb(ST_bank), srgb(ST_path_hi), bs.z) * (0.55 + 0.6 * bs.y), bs.x * damp * 0.9);
     relief += bs.y * damp;
     // Wrack line: what the last high water left.
-    base = mix(base, srgb(ST_litter) * 0.5, smoothstep(0.22, 0.0, abs(wb.x - 0.75 + (n2 - 0.5) * 1.4)) * smoothstep(0.42, 0.6, n3) * 0.6 * (1.0 - lane));
+    base = mix(base, srgb(frame.litter.rgb) * 0.5, smoothstep(0.22, 0.0, abs(wb.x - 0.75 + (n2 - 0.5) * 1.4)) * smoothstep(0.42, 0.6, n3) * 0.6 * (1.0 - lane));
     // Contact shade at the foot of walls.
     base *= mix(0.42, 1.0, smoothstep(-0.3, 1.3, m.w + (n2 - 0.5) * 0.4));
 
@@ -238,7 +238,7 @@ void main() {
         // Moving light on the shallows, weed beds further out.
         float ca = smoothstep(0.10, 0.0, abs(ha - 0.70)) * smoothstep(0.30, 0.05, depth) * smoothstep(0.45, 0.65, n1);
         wc += srgb(ST_mist) * ca * 0.04;
-        wc = mix(wc, srgb(ST_moss_lo) * 0.8, smoothstep(0.50, 0.56, n2 + 0.04 * ha) * 0.55 * (1.0 - clear));
+        wc = mix(wc, srgb(frame.moss_lo.rgb) * 0.8, smoothstep(0.50, 0.56, n2 + 0.04 * ha) * 0.55 * (1.0 - clear));
         float line = abs(wb.x + 0.35 + (n2 - 0.5) * 1.2 + 0.10 * sin(t * 0.7 + n1 * 18.0));
         float shore = smoothstep(0.14, 0.0, line) * smoothstep(0.48, 0.70, fbm(p * 0.8 - t * 0.05));
         // Wavelets run in toward the bank and die there.

@@ -43,22 +43,22 @@ pub const hue = [_]RGB{ hex(0xFF9A2E), hex(0xA98BFF) };
 // Walls and the grass that hides you.
 pub const cliff = hex(0x444A50);
 pub const kiln = hex(0x473F39);
-pub const turf = hex(0x3A4E45);
-pub const reed = hex(0x53685A);
+pub const turf = hex(0x394542);
+pub const reed = hex(0x4D5A56);
 
 // Undergrowth. Same hue family as the crowns, drier toward the tips.
 pub const bough = hex(0x3B342C);
-pub const sward = hex(0x33503F);
-pub const blade = hex(0x4F6750);
+pub const sward = hex(0x33433E);
+pub const blade = hex(0x495752);
 pub const petal = hex(0xA9B7B4); // the only pale thing on the forest floor
 pub const fungus = hex(0x7A5A40);
 pub const lumen = hex(0x6FCFB4); // moon-cap glow: the only cold light on the floor
 
 // Ground. Kept dark and unsaturated so characters read: forest floor by moonlight, greener than blue.
-pub const moss_lo = hex(0x1C2A26);
-pub const moss_hi = hex(0x37493F);
-pub const fern_lo = hex(0x303C2C); // drier moss, in drifts
-pub const litter = hex(0x6B5136); // fallen leaves
+pub const moss_lo = hex(0x202828);
+pub const moss_hi = hex(0x35403E);
+pub const fern_lo = hex(0x303834); // drier moss, in drifts
+pub const litter = hex(0x52483E); // fallen leaves
 pub const path_lo = hex(0x40444A);
 pub const path_hi = hex(0x565B5F);
 /// Fog of war: unseen ground sinks into this cold moss-blue, seen-before ground only dims toward it.
@@ -69,15 +69,15 @@ pub const ash_lo = hex(0x2B2726);
 pub const ash_hi = hex(0x403935);
 pub const bank = hex(0x2C2E2B);
 // The trodden road, pale at the crown and dark at the verge; `mark` is the stone its broken signs are painted in.
-pub const road_hi = hex(0x5B5B4C);
-pub const road_mid = hex(0x44463B);
-pub const road_lo = hex(0x262F29);
-pub const mark = hex(0x747A75);
+pub const road_hi = hex(0x565B58);
+pub const road_mid = hex(0x404644);
+pub const road_lo = hex(0x28312F);
+pub const mark = hex(0x757C79);
 pub const water_lo = hex(0x101E25);
 pub const water_hi = hex(0x22383E);
-pub const leaf_lo = hex(0x1A302C);
-pub const leaf_hi = hex(0x2B4A40);
-pub const leaf_top = hex(0x485E36); // crown tops and moss crests: yellow-green, fading down into leaf_hi
+pub const leaf_lo = hex(0x1E2B2A);
+pub const leaf_hi = hex(0x2E3F3D);
+pub const leaf_top = hex(0x404E40); // crown tops and moss crests: yellow-green, fading down into leaf_hi
 
 // ---------------------------------------------------------------- materials
 /// Shader-side surface behaviour. Order is mirrored into GLSL as FAM_*.
@@ -181,11 +181,11 @@ pub const materials = blk: {
 
 // ---------------------------------------------------------------- light (linear)
 pub const sun_dir = [3]f32{ -0.50, 1.0, 0.42 };
-pub const sun_col = [3]f32{ 1.42, 1.46, 1.56 };
-pub const sky_col = [3]f32{ 0.24, 0.31, 0.46 };
+pub const sun_col = [3]f32{ 0.98, 1.02, 1.10 };
+pub const sky_col = [3]f32{ 0.92, 0.98, 1.08 };
 /// Swapchain clear behind the map; only visible past the edge of the world.
 pub const clear_col = [4]f32{ 0.01, 0.015, 0.02, 1 };
-pub const bounce_col = [3]f32{ 0.13, 0.11, 0.14 };
+pub const bounce_col = [3]f32{ 0.58, 0.62, 0.64 };
 pub const rim_col = [3]f32{ 0.50, 0.66, 0.95 };
 
 // ---------------------------------------------------------------- ui
@@ -205,9 +205,9 @@ pub const ui = struct {
     pub const good = hex(0x86CBA4);
     pub const bad = hex(0xEA6D5C);
     pub const wound = hex(0x6E2A24); // hit kick on a bar, darker than bad
-    pub const hp = hex(0x69AE80);
-    pub const mp = hex(0x4C8DB8);
-    pub const xp = hex(0xCDBB62); // 花粉
+    pub const hp = hex(0x3CD16A);
+    pub const mp = hex(0x3696E8);
+    pub const xp = hex(0xECC93C); // 花粉
     pub const physical = hex(0xF2A65A);
     pub const magic = hex(0x9AA8FF);
     pub const true_dmg = porcelain;

@@ -2,6 +2,7 @@
 const std = @import("std");
 const c = @import("c");
 const R = @import("renderer.zig");
+const ui_pass = @import("ui_pass.zig");
 const Renderer = R.Renderer;
 const sk = @import("../skeleton.zig");
 const check = R.check;
@@ -130,7 +131,7 @@ pub fn initPipelines(r: *Renderer) !void {
     var inst: [5]A = undefined;
     for (&inst, 0..) |*a, i| a.* = .{ .location = @intCast(i), .binding = 0, .format = v4, .offset = @intCast(i * 16) };
     r.p_decal = try pipeline(r, "decal.vert", "decal.frag", .{ .strides = &.{@sizeOf(Decal)}, .per_vertex = false, .attrs = inst[0..4], .strip = false, .blend = .premul, .depth_write = false });
-    r.p_ui = try pipeline(r, "ui.vert", "ui.frag", .{ .strides = &.{@sizeOf(UiQuad)}, .per_vertex = false, .attrs = &inst, .strip = true, .blend = .alpha, .post = true, .to_swapchain = true });
+    r.p_ui = try ui_pass.createPipeline(r.dev, r.layout, r.format.format, @embedFile("ui.vert"), @embedFile("ui.frag"));
     const un = c.VK_FORMAT_R8G8B8A8_UNORM;
     const skin_attrs = [_]A{
         .{ .location = 0, .binding = 0, .format = v3, .offset = 0 },

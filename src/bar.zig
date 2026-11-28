@@ -151,8 +151,8 @@ fn phase(r: Rect) f32 {
 }
 
 /// One bar face in a single quad: slot, lag trail, fill, heal band. Overhead bars are ui.frag mode 8; panel bars are mode 10.
-/// The tick marks go on top. `a` fades the whole bar; `pulse` is the low-hp state (red tint, turbid liquid).
-pub fn meter(u: *ui.Ui, r: Rect, g: *const Gauge, col: ui.Color, a: f32, pulse: bool, kind: Kind) void {
+/// When `max_hp > 0`, draws 100-HP half-height ticks and longer 1000-HP major ticks on top.
+pub fn meter(u: *ui.Ui, r: Rect, g: *const Gauge, col: ui.Color, a: f32, pulse: bool, kind: Kind, max_hp: f32) void {
     const f = std.math.clamp(g.cur, 0, 1);
     const t = std.math.clamp(g.trail, f, 1);
     const k: f32 = if (g.sweep > 0) g.sweep / sweep_s else 0;
@@ -165,9 +165,21 @@ pub fn meter(u: *ui.Ui, r: Rect, g: *const Gauge, col: ui.Color, a: f32, pulse: 
     const p: f32 = if (pulse) 1 else 0;
     const mode: f32 = if (kind == .head) 8 else 10;
     u.quad(r, .{ p, kind_id, p, kind_id }, .{ col[0], col[1], col[2], a }, .{ t, g.jolt, k, phase(r) }, .{ mode, 0, 0, f });
-    if (r.w >= 60) {
-        var t2: f32 = 0.1;
-        while (t2 < 1) : (t2 += 0.1) u.rect(.{ .x = r.x + r.w * t2 - 0.5, .y = r.y + 1, .w = 1, .h = r.h - 2 }, ui.rgba(style.ink, 0.55 * a));
+    if (max_hp > 100 and r.w >= 30) {
+        const inner_h = @max(2.0, r.h - 2);
+        const px_per_100 = r.w * 100.0 / max_hp;
+        const minor_w: f32 = if (max_hp > 2000) 1.4 else 1.0;
+        const major_w: f32 = if (max_hp > 2000) 2.0 else 1.5;
+        var v: u32 = 100;
+        while (@as(f32, @floatFromInt(v)) < max_hp) : (v += 100) {
+            const major = (v % 1000 == 0);
+            if (!major and px_per_100 < 2.5) continue;
+            const tx = r.x + r.w * (@as(f32, @floatFromInt(v)) / max_hp);
+            const tw: f32 = if (major) major_w else minor_w;
+            const th: f32 = if (major) inner_h * 0.85 else inner_h * 0.45;
+            const ta: f32 = if (major) 0.82 * a else 0.52 * a;
+            u.rect(.{ .x = tx - tw * 0.5, .y = r.y + 1, .w = tw, .h = th }, ui.rgba(style.ink, ta));
+        }
     }
 }
 

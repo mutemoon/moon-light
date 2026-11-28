@@ -185,6 +185,18 @@ vec2 icon(int id, vec2 p) {
         float bars = min(i_box(p, vec2(0.0, 0.84), vec2(0.60, 0.10), 0.03), i_box(p, vec2(0.0, -0.84), vec2(0.60, 0.10), 0.03));
         a = min(bars, min(max(tu, -(tu + 0.14)), max(tl, -(tl + 0.14))));
         g = tl + 0.24;
+    } else if (id == 43) {  // hud: coin with square hole
+        a = max(i_circ(p, vec2(0.0), 0.78), -i_box(p, vec2(0.0), vec2(0.22), 0.02));
+        g = i_ring(p, vec2(0.0), 0.56, 0.05);
+    } else if (id == 44) {  // hud: minion cs blade
+        a = i_blade(p, vec2(-0.56, -0.56), vec2(0.68, 0.68), 0.22);
+        g = i_seg(p, vec2(-0.62, -0.26), vec2(-0.26, -0.62), 0.07, 0.02);
+    } else if (id == 45) {  // hud: shop pouch
+        a = max(i_box(p, vec2(0.0, -0.20), vec2(0.56, 0.48), 0.22), -i_box(p, vec2(0.0, 0.24), vec2(0.60, 0.07), 0.01));
+        g = min(i_box(p, vec2(0.0, 0.48), vec2(0.32, 0.16), 0.08), i_circ(p, vec2(0.0, -0.22), 0.14));
+    } else if (id == 46) {  // hud: tower silhouette
+        a = min(i_box(p, vec2(0.0, -0.24), vec2(0.32, 0.54), 0.04), i_box(p, vec2(0.0, -0.74), vec2(0.54, 0.12), 0.03));
+        g = i_circ(p, vec2(0.0, 0.54), 0.22);
     }
     return vec2(i_fill(a), i_fill(g));
 }

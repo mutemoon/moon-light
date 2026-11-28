@@ -3,6 +3,7 @@
 #include "common.glsl"
 #include "noise.glsl"
 #include "lit.glsl"
+#include "style_ui.glsl"
 #include "terrain.glsl"
 #include "paint.glsl"
 layout(location = 0) in vec3 v_pos;

@@ -37,6 +37,16 @@ pub fn createSwapchain(r: *Renderer) !void {
     if (ext.width == 0 or ext.height == 0) return error.Minimized;
     var count = @max(caps.minImageCount + 1, 3);
     if (caps.maxImageCount > 0) count = @min(count, caps.maxImageCount);
+    var pm_count: u32 = 0;
+    _ = c.vkGetPhysicalDeviceSurfacePresentModesKHR(r.phys, r.surface, &pm_count, null);
+    var pms: [16]c.VkPresentModeKHR = undefined;
+    const pm_n = @min(pm_count, pms.len);
+    if (pm_n > 0) _ = c.vkGetPhysicalDeviceSurfacePresentModesKHR(r.phys, r.surface, &pm_count, &pms);
+    var present_mode: c.VkPresentModeKHR = c.VK_PRESENT_MODE_FIFO_KHR;
+    for (pms[0..pm_n]) |pm| if (pm == c.VK_PRESENT_MODE_MAILBOX_KHR) {
+        present_mode = c.VK_PRESENT_MODE_MAILBOX_KHR;
+        break;
+    };
     const old = r.swapchain;
     const ci: c.VkSwapchainCreateInfoKHR = .{
         .sType = c.VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
@@ -49,7 +59,7 @@ pub fn createSwapchain(r: *Renderer) !void {
         .imageUsage = c.VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | c.VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
         .preTransform = caps.currentTransform,
         .compositeAlpha = c.VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR,
-        .presentMode = c.VK_PRESENT_MODE_FIFO_KHR,
+        .presentMode = present_mode,
         .clipped = 1,
         .oldSwapchain = old,
     };

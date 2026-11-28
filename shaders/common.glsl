@@ -6,6 +6,18 @@ layout(set = 0, binding = 0) uniform Frame {
     vec4 screen;   // framebuffer size, light count, hurt vignette
     vec4 light_pos[16]; // xyz, radius
     vec4 light_col[16];
+    vec4 sun_col;
+    vec4 sky_col;
+    vec4 bounce_col;
+    vec4 rim_col;
+    vec4 moss_lo;
+    vec4 moss_hi;
+    vec4 fern_lo;
+    vec4 litter;
+    vec4 road_hi;
+    vec4 road_mid;
+    vec4 road_lo;
+    vec4 mark;
 } frame;
 layout(set = 0, binding = 1) uniform sampler2D ground_tex;
 layout(set = 0, binding = 2) uniform sampler2DShadow shadow_tex;

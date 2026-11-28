@@ -16,21 +16,21 @@ const Vec3 = math.Vec3;
 const Mat4 = math.Mat4;
 const Game = game.Game;
 const scene = @import("gfx/scene.zig");
+const state = @import("view_state.zig");
 
 comptime {
     std.debug.assert(Game.sight_n == scene.fog_side);
 }
 
-pub const ally = style.team[0];
-pub const enemy = style.team[1];
+pub const ally = state.ally;
+pub const enemy = state.enemy;
 const scatter = @import("scatter.zig");
 const terrain = map.terrain;
 
 /// Which team the viewer plays. The far side sees the world turned 180 degrees: own base bottom-left, always blue.
 pub var side: u8 = 0;
 pub fn teamColor(t: u8) [3]f32 {
-    if (t > 1) return style.wild;
-    return style.team[t ^ side];
+    return state.teamColor(t, side);
 }
 pub fn turnSign() f32 {
     return if (side == 0) 1 else -1;
@@ -205,7 +205,7 @@ fn breath(time: f32, p: Vec2) f32 {
 }
 
 /// How far each brush patch has thinned around our own heroes, 0..1, eased over about a quarter second.
-var thinned: [256]f32 = @splat(0);
+const thinned = &state.thinned;
 const Ally = struct { p: Vec2, patch: u8 };
 
 /// Our heroes standing in brush, and each patch eased toward thin (someone of ours inside) or full.
@@ -221,17 +221,15 @@ fn allies(g: *Game, alpha: f32, dt: f32, out: *[game.team_size]Ally) []Ally {
         n += 1;
     }
     const k = 1 - @exp(-dt * 9);
-    for (&thinned, want) |*t, w| t.* += ((if (w) @as(f32, 1) else 0) - t.*) * k;
+    for (thinned, want) |*t, w| t.* += ((if (w) @as(f32, 1) else 0) - t.*) * k;
     return out[0..n];
 }
 
 /// Our heroes in brush turn translucent with their patch (same ease as the grass), never fully gone: the silhouette stays readable.
 /// Enemies get 0, so a foe inside brush stays hidden by the fog rule and is never shown by the fade.
 pub fn heroFade(team: u8, brush: u8) f32 {
-    if (team != side or brush == 0) return 0;
-    return thinned[brush] * hero_fade_max;
+    return state.heroFade(team, side, brush);
 }
-const hero_fade_max: f32 = 0.55;
 
 /// Thinning of one brush item: the whole patch goes to glass, most of all within a few metres of the hero inside,
 /// the far rim keeping more of its body so the patch still reads as a place.
@@ -515,7 +513,7 @@ pub fn single(b: Builder, st: Stage, time: f32) void {
 }
 /// Horizontal slot of hero `i` on the select stage, centred.
 pub fn slotOffset(i: usize) f32 {
-    return @as(f32, @floatFromInt(i)) - @as(f32, @floatFromInt(data.hero_count - 1)) / 2;
+    return state.slotOffset(i);
 }
 const pi2: f32 = std.math.pi / 2.0;
 

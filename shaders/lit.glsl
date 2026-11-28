@@ -5,8 +5,8 @@ struct Surface { vec3 pos, n, gn, base; float metal, rough, ao; uint fam; float 
 // Night sky with one big moon, for reflections.
 vec3 env(vec3 d, float rough) {
     float k = mix(0.08, 0.7, rough);
-    vec3 c = mix(ST_sky_col * 1.25, ST_sky_col * 0.55, smoothstep(0.0, 0.6 + k, d.y));
-    c = mix(ST_bounce_col * 0.45, c, smoothstep(-k * 0.6, k * 0.6, d.y));
+    vec3 c = mix(frame.sky_col.rgb * 1.25, frame.sky_col.rgb * 0.55, smoothstep(0.0, 0.6 + k, d.y));
+    c = mix(frame.bounce_col.rgb * 0.45, c, smoothstep(-k * 0.6, k * 0.6, d.y));
     float m = max(dot(d, normalize(frame.sun.xyz)), 0.0);
     return c + ST_moon * smoothstep(0.90 - rough * 0.5, 0.995, m) * (1.0 - rough) * 1.5;
 }
@@ -55,16 +55,16 @@ vec3 lit(Surface s) {
     float G = 1.0 / ((nv * (1.0 - k) + k) * (nl * (1.0 - k) + k) * 4.0);
     vec3 F = f0 + (1.0 - f0) * pow(1.0 - lh, 5.0);
 
-    vec3 sun = ST_sun_col * dapple(s.pos);
+    vec3 sun = frame.sun_col.rgb * dapple(s.pos);
     vec3 c = diff * key * sun * s.tone + min(D * G, 8.0) * F * nl * sun * sh;
     float occ = s.ao * mix(1.0, s.ao, 0.5);
-    c += diff * mix(ST_bounce_col, ST_sky_col, s.n.y * 0.5 + 0.5) * occ;
+    c += diff * mix(frame.bounce_col.rgb, frame.sky_col.rgb, s.n.y * 0.5 + 0.5) * occ;
     vec3 Fr = f0 + (max(vec3(1.0 - s.rough), f0) - f0) * pow(1.0 - nv, 5.0);
     float so = clamp(pow(nv + s.ao, 2.0) - 1.0 + s.ao, 0.0, 1.0);
     if (s.fam != FAM_leaf && s.fam != FAM_rock) c += env(reflect(-v, s.n), s.rough) * Fr * so * 0.9;
     c += (diff + f0 * 0.6) * point_lights(s.pos, s.n) * occ;
     if (s.fam == FAM_silk || s.fam == FAM_linen) c += s.base * pow(1.0 - nv, 2.0) * (s.fam == FAM_linen ? 0.3 : 0.5) * occ;
     float rim = pow(1.0 - nv, 3.0) * smoothstep(-0.2, 0.8, s.n.y + 0.2);
-    c += ST_rim_col * rim * (s.fam == FAM_leaf ? 0.06 : 0.30) * s.ao;
+    c += frame.rim_col.rgb * rim * (s.fam == FAM_leaf ? 0.06 : 0.30) * s.ao;
     return sightVeil(c, s.pos);
 }
