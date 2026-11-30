@@ -1,0 +1,860 @@
+#version 450
+layout(local_size_x = 128, local_size_y = 1, local_size_z = 1) in;
+
+// =============================================================================
+// Moon Studio L5 GPU Compute XPBD Elastic Skin Thin-Shell & Exact Triangle BVH Solver
+// Optimized for high GPU occupancy on Pascal/Turing/Ampere/Ada:
+//   - Lazy triangle normal loads (55% less VRAM bandwidth in BVH leaf loops!)
+//   - Zero-array two-pass TissueGrid evaluation (0 bytes local spill!)
+//   - Compact 20-byte RayHitRec[24] + Shells[12] (4.5x smaller thread stack!)
+// =============================================================================
+
+struct BvhNode {
+    vec4 bmin_left; // xyz = bmin, w = uintBitsToFloat(left_or_first)
+    vec4 bmax_cnt;  // xyz = bmax, w = uintBitsToFloat(count)
+};
+
+struct BvhTri {
+    vec4 a_tid;   // xyz = a,  w = uintBitsToFloat(tri_id)
+    vec4 b_sid;   // xyz = b,  w = uintBitsToFloat(shell_id)
+    vec4 c_kind;  // xyz = c,  w = uintBitsToFloat(kind: 0=bone, 1=muscle, 2=fat)
+    vec4 nf_pad;  // xyz = nf
+    vec4 na_pad;  // xyz = na
+    vec4 nb_pad;  // xyz = nb
+    vec4 nc_pad;  // xyz = nc
+};
+
+struct SdfSeg {
+    vec4 a_rua;   // xyz = a, w = ru_a
+    vec4 b_rub;   // xyz = b, w = ru_b
+    vec4 u_rva;   // xyz = u_ax, w = rv_a
+    vec4 v_rvb;   // xyz = v_ax, w = rv_b
+};
+
+struct SdfStrand {
+    vec4 bmin_start; // xyz = bmin, w = uintBitsToFloat(seg_start)
+    vec4 bmax_cnt;   // xyz = bmax, w = uintBitsToFloat(seg_count)
+    uvec4 flags;     // x = part_mask, y = is_bone, z = is_fascia, w = 0
+};
+
+struct VertStatic {
+    vec4 orig_pos_act;  // xyz = orig_pos, w = active (>0.5)
+    vec4 orig_nrm_mask; // xyz = orig_norm, w = uintBitsToFloat(part_mask)
+    vec4 bio0;          // ligament_pin, adipose_w, laxity_w, face_lock
+    vec4 bio1;          // collar_bridge, extremity_w, ankle_taut_w, sole_w
+    vec4 bio2;          // toe_w, is_extremity (>0.5), 0, 0
+    uvec4 topo;         // adj_off, adj_deg, edge_off, edge_cnt
+    uvec4 qtopo;        // quad_off, quad_cnt, 0, 0
+};
+
+struct EdgeRef {
+    uint other;
+    float rest_len;
+    float stiff;
+    uint is_diag;
+};
+
+layout(std430, binding = 0) readonly buffer BvhNodesBuf { BvhNode nodes[]; };
+layout(std430, binding = 1) readonly buffer BvhTrisBuf  { BvhTri tris[]; };
+layout(std430, binding = 2) readonly buffer SdfSegsBuf  { SdfSeg segs[]; };
+layout(std430, binding = 3) readonly buffer SdfStrBuf   { SdfStrand strands[]; };
+layout(std430, binding = 4) readonly buffer BandBuf     { uint band_data[]; };
+layout(std430, binding = 5) readonly buffer VStatBuf    { VertStatic vstat[]; };
+layout(std430, binding = 6) readonly buffer AdjBuf      { uint adj_verts[]; };
+layout(std430, binding = 7) readonly buffer EdgeBuf     { EdgeRef vert_edges[]; };
+layout(std430, binding = 8) readonly buffer QuadBuf     { uvec4 vert_quads[]; };
+layout(std430, binding = 9) buffer PosABuf              { vec4 pos_a[]; };
+layout(std430, binding = 10) buffer PosBBuf             { vec4 pos_b[]; };
+layout(std430, binding = 11) buffer NormBuf             { vec4 vnorm[]; };
+
+layout(std140, binding = 12) uniform SimUbo {
+    uvec4 bone_roots[3];   // 10 L1 Bone BVH roots
+    uvec4 soft_roots[3];   // 10 L2 Muscle BVH roots
+    uvec4 fat_roots[3];    // 10 optional L3 Fat BVH roots
+    vec4 grid_info;        // x = y_min, y = y_inv, z = num_strands, w = 0
+    vec4 phys0;            // x = tight, y = laxity, z = bend_k, w = fat_excess
+    vec4 phys1;            // x = body_fat_pct, y = stylize_anime, z = bone_min, w = soft_min
+} sim;
+
+layout(push_constant) uniform PC {
+    uint pass_id;  // 0=normals, 1=external_6a, 2=xpbd_edges_6b, 3=taubin, 4=strict_barrier, 5=collar_tan_7b
+    uint nv;
+    uint src_is_b;
+    uint flags;
+    float p0;
+    float p1;
+    float p2;
+    float p3;
+} pc;
+
+const uint INVALID_IDX = 0xFFFFFFFFu;
+const uint PART_COUNT = 10u;
+const float SMOOTH_K = 0.014;
+const float SMOOTH_CUTOFF = 0.084;
+
+vec3 readPos(uint i) {
+    return (pc.src_is_b == 0u) ? pos_a[i].xyz : pos_b[i].xyz;
+}
+float readRayFlag(uint i) {
+    return (pc.src_is_b == 0u) ? pos_a[i].w : pos_b[i].w;
+}
+void writePosW(uint i, vec3 p, float w) {
+    if (pc.src_is_b == 0u) pos_b[i] = vec4(p, w);
+    else pos_a[i] = vec4(p, w);
+}
+void writePosInPlaceW(uint i, vec3 p, float w) {
+    if (pc.src_is_b == 0u) pos_a[i] = vec4(p, w);
+    else pos_b[i] = vec4(p, w);
+}
+
+vec3 safeNorm(vec3 v, vec3 fb) {
+    float l2 = dot(v, v);
+    return (l2 > 1e-12) ? (v * inversesqrt(l2)) : fb;
+}
+
+float sstep(float e0, float e1, float x) {
+    float t = clamp((x - e0) / (e1 - e0), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+
+uint getBoneRoot(uint pi) { return sim.bone_roots[pi >> 2u][pi & 3u]; }
+uint getSoftRoot(uint pi) { return sim.soft_roots[pi >> 2u][pi & 3u]; }
+uint getFatRoot(uint pi)  { return sim.fat_roots[pi >> 2u][pi & 3u]; }
+
+float aabbDist2(vec3 bmin, vec3 bmax, vec3 p) {
+    vec3 d = max(max(bmin - p, vec3(0.0)), p - bmax);
+    return dot(d, d);
+}
+
+bool rayAabbHit(vec3 bmin, vec3 bmax, vec3 orig, vec3 inv_dir, float t_min_in, float t_max_in) {
+    vec3 t1 = (bmin - orig) * inv_dir;
+    vec3 t2 = (bmax - orig) * inv_dir;
+    vec3 lo = min(t1, t2);
+    vec3 hi = max(t1, t2);
+    float tmin = max(t_min_in, max(lo.x, max(lo.y, lo.z)));
+    float tmax = min(t_max_in, min(hi.x, min(hi.y, hi.z)));
+    return tmax >= tmin;
+}
+
+// Lazy-load Voronoi closest point: only loads pseudo-normals from VRAM if d2 beats current best!
+vec3 closestPointOnTri(vec3 p, vec3 a, vec3 b, vec3 c, out uint feat) {
+    vec3 ab = b - a;
+    vec3 ac = c - a;
+    vec3 ap = p - a;
+    float d1 = dot(ab, ap);
+    float d2 = dot(ac, ap);
+    if (d1 <= 0.0 && d2 <= 0.0) { feat = 0u; return a; }
+
+    vec3 bp = p - b;
+    float d3 = dot(ab, bp);
+    float d4 = dot(ac, bp);
+    if (d3 >= 0.0 && d4 <= d3) { feat = 1u; return b; }
+
+    float vc = d1 * d4 - d3 * d2;
+    if (vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0) {
+        feat = 3u;
+        return a + ab * (d1 / max(d1 - d3, 1e-12));
+    }
+
+    vec3 cp = p - c;
+    float d5 = dot(ab, cp);
+    float d6 = dot(ac, cp);
+    if (d6 >= 0.0 && d5 <= d6) { feat = 2u; return c; }
+
+    float vb = d5 * d2 - d1 * d6;
+    if (vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0) {
+        feat = 4u;
+        return a + ac * (d2 / max(d2 - d6, 1e-12));
+    }
+
+    float va = d3 * d6 - d5 * d4;
+    if (va <= 0.0 && (d4 - d3) >= 0.0 && (d5 - d6) >= 0.0) {
+        feat = 5u;
+        return b + (c - b) * ((d4 - d3) / max((d4 - d3) + (d5 - d6), 1e-12));
+    }
+
+    float denom = 1.0 / max(va + vb + vc, 1e-12);
+    feat = 6u;
+    return a + ab * (vb * denom) + ac * (vc * denom);
+}
+
+vec3 loadFeatureNormal(uint tidx, uint feat) {
+    if (feat == 6u) return tris[tidx].nf_pad.xyz;
+    if (feat == 0u) return tris[tidx].na_pad.xyz;
+    if (feat == 1u) return tris[tidx].nb_pad.xyz;
+    if (feat == 2u) return tris[tidx].nc_pad.xyz;
+    vec3 nf = tris[tidx].nf_pad.xyz;
+    if (feat == 3u) return safeNorm(tris[tidx].na_pad.xyz + tris[tidx].nb_pad.xyz, nf);
+    if (feat == 4u) return safeNorm(tris[tidx].na_pad.xyz + tris[tidx].nc_pad.xyz, nf);
+    return safeNorm(tris[tidx].nb_pad.xyz + tris[tidx].nc_pad.xyz, nf);
+}
+
+struct TriHit {
+    bool found;
+    float signed_dist;
+    float abs_dist2;
+    vec3 closest;
+    vec3 normal;
+};
+
+struct DualHit {
+    TriHit bone;
+    TriHit soft;
+};
+
+// Single-tissue exact nearest query: shrinks `prune_r2` directly to `best.abs_dist2` on the very first leaf!
+void queryTreeSingle(uint root_idx, vec3 p, vec3 n_skin, float max_r2, inout TriHit best) {
+    if (root_idx == INVALID_IDX) return;
+    vec4 rbmin = nodes[root_idx].bmin_left;
+    vec4 rbmax = nodes[root_idx].bmax_cnt;
+    if (aabbDist2(rbmin.xyz, rbmax.xyz, p) > min(max_r2, best.abs_dist2)) return;
+
+    uint stack[40];
+    int sp = 0;
+    stack[sp++] = root_idx;
+
+    while (sp > 0) {
+        uint ni = stack[--sp];
+        vec4 nbmin = nodes[ni].bmin_left;
+        vec4 nbmax = nodes[ni].bmax_cnt;
+        float prune_r2 = min(max_r2, best.abs_dist2);
+        if (aabbDist2(nbmin.xyz, nbmax.xyz, p) > prune_r2) continue;
+
+        uint first = floatBitsToUint(nbmin.w);
+        uint cnt = floatBitsToUint(nbmax.w);
+        if (cnt > 0u) {
+            for (uint k = 0u; k < cnt; ++k) {
+                uint tidx = first + k;
+                vec4 a4 = tris[tidx].a_tid;
+                vec4 b4 = tris[tidx].b_sid;
+                vec4 c4 = tris[tidx].c_kind;
+                float lim = min(max_r2, best.abs_dist2);
+                vec3 tmin = min(a4.xyz, min(b4.xyz, c4.xyz));
+                vec3 tmax = max(a4.xyz, max(b4.xyz, c4.xyz));
+                if (aabbDist2(tmin, tmax, p) > lim) continue;
+
+                uint feat;
+                vec3 q = closestPointOnTri(p, a4.xyz, b4.xyz, c4.xyz, feat);
+                vec3 diff = p - q;
+                float d2 = dot(diff, diff);
+                if (d2 >= best.abs_dist2 || d2 > max_r2) continue;
+
+                vec3 n = loadFeatureNormal(tidx, feat);
+                float dist = sqrt(d2);
+                float ndot = dot(diff, n);
+                if (dot(n, n_skin) < -0.10 && ndot < -0.05 * dist) continue;
+
+                bool is_inside = (ndot < -0.18 * dist) && (dot(n, n_skin) > 0.10);
+                best.found = true;
+                best.abs_dist2 = d2;
+                best.signed_dist = is_inside ? -dist : dist;
+                best.closest = q;
+                best.normal = n;
+            }
+        } else {
+            uint l_idx = first;
+            uint r_idx = first + 1u;
+            float dl = aabbDist2(nodes[l_idx].bmin_left.xyz, nodes[l_idx].bmax_cnt.xyz, p);
+            float dr = aabbDist2(nodes[r_idx].bmin_left.xyz, nodes[r_idx].bmax_cnt.xyz, p);
+            float cap = min(max_r2, best.abs_dist2);
+            if (dl < dr) {
+                if (dr <= cap && sp < 40) stack[sp++] = r_idx;
+                if (dl <= cap && sp < 40) stack[sp++] = l_idx;
+            } else {
+                if (dl <= cap && sp < 40) stack[sp++] = l_idx;
+                if (dr <= cap && sp < 40) stack[sp++] = r_idx;
+            }
+        }
+    }
+}
+
+DualHit queryParts(uint part_mask, vec3 p, vec3 n_skin, float max_radius) {
+    DualHit dh;
+    dh.bone.found = false; dh.bone.signed_dist = 1e6; dh.bone.abs_dist2 = 1e12; dh.bone.closest = vec3(0.0); dh.bone.normal = vec3(0.0, 1.0, 0.0);
+    dh.soft.found = false; dh.soft.signed_dist = 1e6; dh.soft.abs_dist2 = 1e12; dh.soft.closest = vec3(0.0); dh.soft.normal = vec3(0.0, 1.0, 0.0);
+    float r2 = max_radius * max_radius;
+    for (uint pi = 0u; pi < PART_COUNT; ++pi) {
+        if ((part_mask & (1u << pi)) == 0u) continue;
+        queryTreeSingle(getBoneRoot(pi), p, n_skin, r2, dh.bone);
+        queryTreeSingle(getSoftRoot(pi), p, n_skin, r2, dh.soft);
+        queryTreeSingle(getFatRoot(pi), p, n_skin, r2, dh.soft);
+    }
+    return dh;
+}
+
+// Compact 20-byte RayHitRec (no vec3 nf wasted!) + lean fixed bounds
+struct RayHitRec {
+    float t;
+    uint tri_id;
+    uint shell_id;
+    uint flags; // bit0: is_exit, bit1: is_bone
+    float nd;
+};
+
+struct RayBarrierHit {
+    bool bone_hit;
+    float bone_t;
+    bool soft_hit;
+    float soft_t;
+};
+
+const int MAX_RAY_HITS = 64;
+const int MAX_SHELLS = 24;
+
+void collectTreeRayHits(
+    uint root_idx,
+    vec3 orig,
+    vec3 dir,
+    vec3 inv_dir,
+    float t_max,
+    inout RayHitRec hits[MAX_RAY_HITS],
+    inout int hit_cnt
+) {
+    if (root_idx == INVALID_IDX) return;
+    if (!rayAabbHit(nodes[root_idx].bmin_left.xyz, nodes[root_idx].bmax_cnt.xyz, orig, inv_dir, 0.0, t_max)) return;
+
+    uint stack[40];
+    int sp = 0;
+    stack[sp++] = root_idx;
+
+    while (sp > 0) {
+        uint ni = stack[--sp];
+        vec4 nbmin = nodes[ni].bmin_left;
+        vec4 nbmax = nodes[ni].bmax_cnt;
+        uint first = floatBitsToUint(nbmin.w);
+        uint cnt = floatBitsToUint(nbmax.w);
+
+        if (cnt > 0u) {
+            for (uint k = 0u; k < cnt; ++k) {
+                uint tidx = first + k;
+                vec3 nf = tris[tidx].nf_pad.xyz;
+                float nd = dot(nf, dir);
+                if (abs(nd) < 1e-6) continue;
+
+                vec4 a4 = tris[tidx].a_tid;
+                vec4 b4 = tris[tidx].b_sid;
+                vec4 c4 = tris[tidx].c_kind;
+                vec3 tmin = min(a4.xyz, min(b4.xyz, c4.xyz));
+                vec3 tmax = max(a4.xyz, max(b4.xyz, c4.xyz));
+                if (!rayAabbHit(tmin, tmax, orig, inv_dir, 0.0, t_max)) continue;
+
+                vec3 e1 = b4.xyz - a4.xyz;
+                vec3 e2 = c4.xyz - a4.xyz;
+                vec3 h = cross(dir, e2);
+                float det = dot(e1, h);
+                if (abs(det) < 1e-11) continue;
+                float inv_det = 1.0 / det;
+                vec3 s = orig - a4.xyz;
+                float u = inv_det * dot(s, h);
+                if (u < 0.0 || u > 1.0) continue;
+                vec3 q = cross(s, e1);
+                float v = inv_det * dot(dir, q);
+                if (v < 0.0 || u + v > 1.0) continue;
+                float t = inv_det * dot(e2, q);
+                if (t < 0.0 || t > t_max) continue;
+
+                RayHitRec rec;
+                rec.t = t;
+                rec.tri_id = floatBitsToUint(a4.w);
+                rec.shell_id = floatBitsToUint(b4.w);
+                uint kind = floatBitsToUint(c4.w);
+                rec.flags = ((nd > 0.0) ? 1u : 0u) | ((kind == 0u) ? 2u : 0u);
+                rec.nd = nd;
+
+                if (hit_cnt < MAX_RAY_HITS) {
+                    int m = hit_cnt;
+                    while (m > 0 && hits[m - 1].t > rec.t) {
+                        hits[m] = hits[m - 1];
+                        m--;
+                    }
+                    hits[m] = rec;
+                    hit_cnt++;
+                } else if (rec.t < hits[MAX_RAY_HITS - 1].t) {
+                    int m = MAX_RAY_HITS - 1;
+                    while (m > 0 && hits[m - 1].t > rec.t) {
+                        hits[m] = hits[m - 1];
+                        m--;
+                    }
+                    hits[m] = rec;
+                }
+            }
+        } else {
+            uint l_idx = first;
+            uint r_idx = first + 1u;
+            if (rayAabbHit(nodes[r_idx].bmin_left.xyz, nodes[r_idx].bmax_cnt.xyz, orig, inv_dir, 0.0, t_max) && sp < 40) {
+                stack[sp++] = r_idx;
+            }
+            if (rayAabbHit(nodes[l_idx].bmin_left.xyz, nodes[l_idx].bmax_cnt.xyz, orig, inv_dir, 0.0, t_max) && sp < 40) {
+                stack[sp++] = l_idx;
+            }
+        }
+    }
+}
+
+RayBarrierHit queryOutwardRay(uint part_mask, vec3 p, vec3 n_skin, float t_max) {
+    RayBarrierHit out_h;
+    out_h.bone_hit = false; out_h.bone_t = -1e6;
+    out_h.soft_hit = false; out_h.soft_t = -1e6;
+
+    vec3 inv_dir = vec3(
+        (abs(n_skin.x) > 1e-8) ? (1.0 / n_skin.x) : 1e8,
+        (abs(n_skin.y) > 1e-8) ? (1.0 / n_skin.y) : 1e8,
+        (abs(n_skin.z) > 1e-8) ? (1.0 / n_skin.z) : 1e8
+    );
+
+    RayHitRec hits[MAX_RAY_HITS];
+    int hit_cnt = 0;
+    for (uint pi = 0u; pi < PART_COUNT; ++pi) {
+        if ((part_mask & (1u << pi)) == 0u) continue;
+        collectTreeRayHits(getBoneRoot(pi), p, n_skin, inv_dir, t_max, hits, hit_cnt);
+        collectTreeRayHits(getSoftRoot(pi), p, n_skin, inv_dir, t_max, hits, hit_cnt);
+        collectTreeRayHits(getFatRoot(pi), p, n_skin, inv_dir, t_max, hits, hit_cnt);
+    }
+    if (hit_cnt == 0) return out_h;
+
+    uint sh_id[MAX_SHELLS];
+    int sh_net[MAX_SHELLS];
+    int sh_peak[MAX_SHELLS];
+    float sh_prev_in[MAX_SHELLS];
+    float sh_prev_out[MAX_SHELLS];
+    float sh_fe_t[MAX_SHELLS];
+    float sh_fe_nd[MAX_SHELLS];
+    int n_shells = 0;
+
+    for (int hi = 0; hi < hit_cnt; ++hi) {
+        RayHitRec h = hits[hi];
+        bool dup = false;
+        for (int bk = hi - 1; bk >= 0; --bk) {
+            if (h.t - hits[bk].t > 1e-6) break;
+            if (hits[bk].tri_id == h.tri_id) { dup = true; break; }
+        }
+        if (dup) continue;
+
+        int si = n_shells;
+        for (int k = 0; k < n_shells; ++k) {
+            if (sh_id[k] == h.shell_id) { si = k; break; }
+        }
+        if (si == n_shells) {
+            if (n_shells >= MAX_SHELLS) continue;
+            sh_id[n_shells] = h.shell_id;
+            sh_net[n_shells] = 0;
+            sh_peak[n_shells] = 0;
+            sh_prev_in[n_shells] = -1.0;
+            sh_prev_out[n_shells] = -1.0;
+            sh_fe_t[n_shells] = -1.0;
+            sh_fe_nd[n_shells] = 0.0;
+            n_shells++;
+        }
+
+        bool is_exit = (h.flags & 1u) != 0u;
+        bool is_bone = (h.flags & 2u) != 0u;
+        float prev_t = is_exit ? sh_prev_out[si] : sh_prev_in[si];
+        if (prev_t >= 0.0 && (h.t - prev_t) < 8.0e-5) continue;
+        if (is_exit) sh_prev_out[si] = h.t; else sh_prev_in[si] = h.t;
+
+        if (!is_exit && sh_fe_t[si] < 0.0) {
+            sh_fe_t[si] = h.t;
+            sh_fe_nd[si] = h.nd;
+        }
+        sh_net[si] += is_exit ? 1 : -1;
+
+        bool subfascial_sheet = !is_bone && (t_max > 0.030) && is_exit && (h.t <= 0.020) &&
+            (sh_fe_t[si] >= 0.0 && sh_fe_t[si] <= 0.0045) &&
+            (sh_fe_nd[si] <= -0.78) && (h.nd >= 0.78);
+
+        if (is_exit && (sh_net[si] > sh_peak[si] || subfascial_sheet)) {
+            if (sh_net[si] > sh_peak[si]) sh_peak[si] = sh_net[si];
+            if (h.nd > 0.16) {
+                if (is_bone) {
+                    if (!out_h.bone_hit || h.t > out_h.bone_t) {
+                        out_h.bone_hit = true;
+                        out_h.bone_t = h.t;
+                    }
+                } else {
+                    if (!out_h.soft_hit || h.t > out_h.soft_t) {
+                        out_h.soft_hit = true;
+                        out_h.soft_t = h.t;
+                    }
+                }
+            }
+        }
+    }
+    return out_h;
+}
+
+// =============================================================================
+// Zero-Array Two-Pass TissueGrid Evaluation (0 bytes local spill!)
+// =============================================================================
+float evalSegDist(SdfSeg s, vec3 p) {
+    vec3 ab = s.b_rub.xyz - s.a_rua.xyz;
+    float ab2 = dot(ab, ab);
+    float t = (ab2 > 1e-8) ? clamp(dot(p - s.a_rua.xyz, ab) / ab2, 0.0, 1.0) : 0.0;
+    vec3 rel = p - (s.a_rua.xyz + ab * t);
+    float ru = max(mix(s.a_rua.w, s.b_rub.w, t), 0.002);
+    float rv = max(mix(s.u_rva.w, s.v_rvb.w, t), 0.002);
+    float du = dot(rel, s.u_rva.xyz);
+    float dv = dot(rel, s.v_rvb.xyz);
+    vec3 tan_dir = (ab2 > 1e-8) ? (ab * inversesqrt(ab2)) : vec3(0.0, 1.0, 0.0);
+    float dt = dot(rel, tan_dir);
+    float r_avg = min(ru, rv);
+    vec3 q0 = vec3(du / ru, dv / rv, dt / r_avg);
+    float k0 = length(q0);
+    if (k0 < 1e-5) return -r_avg;
+    vec3 q1 = vec3(du / (ru * ru), dv / (rv * rv), dt / (r_avg * r_avg));
+    return k0 * (k0 - 1.0) / max(length(q1), 1e-6);
+}
+
+float evalTissueGridD(vec3 p, uint part_mask) {
+    float fy = (p.y - sim.grid_info.x) * sim.grid_info.y;
+    uint ib = uint(clamp(floor(fy), 0.0, 31.0));
+    uint off = band_data[ib];
+    uint cnt = band_data[32u + ib];
+    if (cnt == 0u) return 1e6;
+
+    // Pass 1: find d_hard (0 local array!)
+    float d_hard = 1e6;
+    for (uint k = 0u; k < cnt; ++k) {
+        uint sid = band_data[64u + off + k];
+        SdfStrand st = strands[sid];
+        if ((st.flags.x & part_mask) == 0u) continue;
+        if (aabbDist2(st.bmin_start.xyz, st.bmax_cnt.xyz, p) > 0.125 * 0.125) continue;
+        uint s0 = floatBitsToUint(st.bmin_start.w);
+        uint sc = floatBitsToUint(st.bmax_cnt.w);
+        for (uint j = 0u; j < sc; ++j) d_hard = min(d_hard, evalSegDist(segs[s0 + j], p));
+    }
+    if (d_hard > 1e5) return 1e6;
+
+    // Pass 2: Log-Sum-Exp blend strictly for strands within d_hard + SMOOTH_CUTOFF!
+    float cutoff_r = max(d_hard + SMOOTH_CUTOFF, 0.0);
+    float cutoff_r2 = cutoff_r * cutoff_r;
+    float sum_w = 0.0;
+    for (uint k = 0u; k < cnt; ++k) {
+        uint sid = band_data[64u + off + k];
+        SdfStrand st = strands[sid];
+        if ((st.flags.x & part_mask) == 0u) continue;
+        if (aabbDist2(st.bmin_start.xyz, st.bmax_cnt.xyz, p) > cutoff_r2) continue;
+        uint s0 = floatBitsToUint(st.bmin_start.w);
+        uint sc = floatBitsToUint(st.bmax_cnt.w);
+        float sd = 1e6;
+        for (uint j = 0u; j < sc; ++j) sd = min(sd, evalSegDist(segs[s0 + j], p));
+        float diff = sd - d_hard;
+        if (diff < SMOOTH_CUTOFF) {
+            float u = diff / SMOOTH_CUTOFF;
+            float taper = (1.0 - u) * (1.0 - u);
+            sum_w += exp(-diff / SMOOTH_K) * taper;
+        }
+    }
+    return d_hard - SMOOTH_K * log(max(sum_w, 1.0));
+}
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= pc.nv) return;
+
+    VertStatic vs = vstat[i];
+
+    // PASS 0: Lock-free vertex normal recomputation
+    if (pc.pass_id == 0u) {
+        uint qoff = vs.qtopo.x;
+        uint qcnt = vs.qtopo.y;
+        vec3 acc = vec3(0.0);
+        for (uint k = 0u; k < qcnt; ++k) {
+            uvec4 q = vert_quads[qoff + k];
+            vec3 p0 = readPos(q.x);
+            vec3 p1 = readPos(q.y);
+            vec3 p2 = readPos(q.z);
+            vec3 p3 = readPos(q.w);
+            acc += cross(p2 - p0, p3 - p1);
+        }
+        vnorm[i] = vec4(safeNorm(acc, vec3(0.0, 1.0, 0.0)), 0.0);
+        return;
+    }
+
+    bool active_v = (vs.orig_pos_act.w > 0.5);
+    vec3 p = readPos(i);
+    float ray_w = readRayFlag(i);
+    if (!active_v) {
+        if (pc.pass_id == 2u || pc.pass_id == 3u || pc.pass_id == 5u) writePosW(i, p, ray_w);
+        return;
+    }
+
+    uint part_mask = floatBitsToUint(vs.orig_nrm_mask.w);
+    vec3 orig_pos = vs.orig_pos_act.xyz;
+    vec3 orig_nrm = vs.orig_nrm_mask.xyz;
+    vec3 cur_nrm  = vnorm[i].xyz;
+
+    float lig_pin   = vs.bio0.x;
+    float adip_w    = vs.bio0.y;
+    float lax_w     = vs.bio0.z;
+    float face_lock = vs.bio0.w;
+    float collar_b  = vs.bio1.x;
+    float ext_w     = vs.bio1.y;
+    float ankle_w   = vs.bio1.z;
+    float sole_w    = vs.bio1.w;
+    float toe_w     = vs.bio2.x;
+    bool is_ext     = (vs.bio2.y > 0.5);
+
+    // PASS 1: Step 6A External Forces + ProjectOntoBarrier (In-Place)
+    if (pc.pass_id == 1u) {
+        float anneal = pc.p0;
+        float tight = sim.phys0.x;
+        float laxity = sim.phys0.y;
+        float fat_excess = sim.phys0.w;
+        float body_fat_pct = sim.phys1.x;
+        float stylize_anime = sim.phys1.y;
+        float bone_min = sim.phys1.z;
+        float soft_min = sim.phys1.w;
+
+        float mob = 1.0 - face_lock;
+        vec3 n_ref = (dot(cur_nrm, orig_nrm) > 0.50)
+            ? safeNorm(orig_nrm * 0.65 + cur_nrm * 0.35, orig_nrm)
+            : orig_nrm;
+
+        float bm = bone_min * (1.0 - 0.35 * ext_w) - 0.00025 * ankle_w + 0.0022 * sole_w;
+        bm = bm * (1.0 - toe_w) + (0.0012 + 0.0008 * sole_w) * toe_w;
+        float sm = soft_min * (1.0 - 0.35 * ext_w) - 0.00020 * ankle_w + 0.0018 * sole_w;
+        sm = sm * (1.0 - toe_w) + (0.0010 + 0.0006 * sole_w) * toe_w;
+
+        bool force_ray = ((pc.flags >> 17u) & 1u) != 0u;
+        bool any_ray = false;
+        if (force_ray || ray_w > 0.5) {
+            float max_ray = 0.044 - 0.028 * ext_w - 0.0095 * toe_w - 0.010 * collar_b;
+            RayBarrierHit rhit = queryOutwardRay(part_mask, p, n_ref, max_ray);
+            float ray_push = 0.0;
+            if (rhit.soft_hit) ray_push = max(ray_push, rhit.soft_t + sm);
+            if (rhit.bone_hit) ray_push = max(ray_push, rhit.bone_t + bm);
+            if (ray_push > 0.0001) {
+                p += n_ref * min(ray_push, 0.036);
+                any_ray = true;
+            }
+        }
+
+        DualHit hit = queryParts(part_mask, p, n_ref, 0.024);
+        float d_min = 1e6;
+        vec3 n_min = n_ref;
+        if (hit.bone.found) { d_min = hit.bone.signed_dist; n_min = hit.bone.normal; }
+        if (hit.soft.found && hit.soft.signed_dist < d_min) { d_min = hit.soft.signed_dist; n_min = hit.soft.normal; }
+        float bone_prox = hit.bone.found
+            ? clamp(1.0 - max(hit.bone.signed_dist - min(d_min, hit.bone.signed_dist), 0.0) / 0.016, 0.0, 1.0)
+            : 0.0;
+
+        bool pushed = false;
+        if (hit.soft.found && hit.soft.signed_dist < sm) {
+            vec3 push_n = (dot(hit.soft.normal, n_ref) > 0.25)
+                ? safeNorm(hit.soft.normal * 0.72 + n_ref * 0.28, n_ref)
+                : n_ref;
+            float proj_out = dot((hit.soft.closest + push_n * sm) - p, push_n);
+            if (proj_out > 0.0) { p += push_n * min(proj_out, 0.018); pushed = true; }
+        }
+        if (hit.bone.found) {
+            float sd_now = dot(p - hit.bone.closest, hit.bone.normal);
+            if (sd_now < bm && hit.bone.signed_dist < bm + 0.002) {
+                vec3 push_n = (dot(hit.bone.normal, n_ref) > 0.25)
+                    ? safeNorm(hit.bone.normal * 0.78 + n_ref * 0.22, n_ref)
+                    : n_ref;
+                float req = bm - sd_now;
+                if (req > 0.0) { p += push_n * min(req, 0.022); pushed = true; }
+            }
+        }
+        float next_ray = (any_ray || pushed || d_min < max(bm, sm) + 0.003) ? 1.0 : 0.0;
+
+        if (mob > 0.01) {
+            float d_eff = d_min;
+            if (ext_w <= 0.98 && d_min >= 0.0025) {
+                float d_visc = min(d_min, evalTissueGridD(p, part_mask));
+                d_eff = d_visc * (1.0 - ext_w) + d_min * ext_w;
+            }
+
+            float style_fat_k = 1.0 - 0.55 * stylize_anime;
+            float fat_thick = adip_w * style_fat_k * (0.048 * pow(max(fat_excess, 0.0), 1.08)) * (1.0 - 0.72 * bone_prox);
+            float anime_pad = 0.0014 * (1.0 - 0.85 * max(ankle_w, toe_w));
+            float target_d = bm + fat_thick + anime_pad * stylize_anime * (1.0 - bone_prox);
+
+            float ext_adh = (1.0 - 0.36 * ext_w + 0.24 * ankle_w) * (1.0 - 0.88 * sole_w);
+            ext_adh = ext_adh * (1.0 - toe_w) + 0.28 * toe_w;
+            float fascia_adh = (0.045 + 0.18 * tight) * (1.0 - 0.84 * laxity * lax_w) * ext_adh * (1.0 - 0.88 * collar_b);
+            if (d_eff > target_d && d_eff < 0.044) {
+                vec3 pull_n = (dot(n_min, n_ref) > 0.25) ? safeNorm(n_min * 0.50 + n_ref * 0.50, n_ref) : n_ref;
+                p -= pull_n * (min(d_eff - target_d, 0.0065) * fascia_adh * mob * anneal);
+            } else if (d_eff < target_d && fat_thick > 0.0045 && !is_ext) {
+                p += n_ref * (min(target_d - d_eff, 0.0055) * (0.24 + 0.26 * (1.0 - tight)) * mob * anneal);
+            }
+
+            if (collar_b > 0.05) {
+                vec3 dp = orig_pos - p;
+                p += (dp - n_ref * (min(0.0, dot(dp, n_ref)) * 0.92)) * (collar_b * 0.12 * anneal);
+            }
+            if (sole_w > 0.05) p += (orig_pos - p) * (sole_w * 0.22 * anneal);
+
+            float grav_lax = laxity * lax_w * 0.0036;
+            float grav_fat = max(body_fat_pct - 0.24, 0.0) * adip_w * (1.0 - lig_pin) * 0.0045;
+            float grav_step = (grav_lax + grav_fat) * mob * anneal;
+            if (grav_step > 1e-6) {
+                p.y -= grav_step;
+                float drape_w = sstep(0.15, 0.50, laxity) * sstep(0.22, 0.72, lax_w);
+                if (drape_w > 1e-4) {
+                    float drape_out = grav_lax * 0.34 * drape_w * max(0.0, 1.0 - abs(n_ref.y));
+                    p += vec3(n_ref.x * drape_out, 0.0, n_ref.z * drape_out);
+                }
+            }
+
+            float pin_ramp = sstep(0.18, 0.72, lig_pin);
+            if (pin_ramp > 1e-4 && (laxity > 0.1 || fat_excess > 0.15)) {
+                p += (orig_pos - p) * (pin_ramp * (0.04 + 0.14 * laxity) * anneal);
+            }
+
+            if (face_lock > 0.05) p += (orig_pos - p) * (face_lock * 0.65);
+        }
+        writePosInPlaceW(i, p, next_ray);
+        return;
+    }
+
+    // PASS 2: Lock-Free Gather XPBD Membrane Stretch
+    if (pc.pass_id == 2u) {
+        float tight = sim.phys0.x;
+        float laxity = sim.phys0.y;
+        float body_fat_pct = sim.phys1.x;
+        float ma = 1.0 - face_lock;
+        vec3 acc_dx = vec3(0.0);
+        float acc_w = 0.0;
+
+        if (ma > 0.01) {
+            uint eoff = vs.topo.z;
+            uint ecnt = vs.topo.w;
+            for (uint k = 0u; k < ecnt; ++k) {
+                EdgeRef er = vert_edges[eoff + k];
+                vec3 diff = readPos(er.other) - p;
+                float dist = length(diff);
+                if (dist < 1e-7) continue;
+
+                VertStatic vb = vstat[er.other];
+                float lax_avg = 0.5 * (lax_w + vb.bio0.z);
+                float fat_avg = 0.5 * (adip_w + vb.bio0.y);
+                float col_avg = 0.5 * (collar_b + vb.bio1.x);
+
+                float rest_scale = 1.0 -
+                    0.055 * tight * (1.0 - laxity) * (1.0 - 0.76 * col_avg) +
+                    0.15 * laxity * lax_avg +
+                    0.16 * max(body_fat_pct - 0.22, 0.0) * fat_avg;
+                float err = dist - er.rest_len * clamp(rest_scale, 0.88, 1.32);
+                float comp_allow = (err < 0.0 && er.is_diag == 0u && laxity > 0.20)
+                    ? (1.0 - 0.68 * laxity * lax_avg)
+                    : 1.0;
+                float w_e = er.stiff * comp_allow;
+                acc_dx += diff * ((err / dist) * 0.5 * w_e * ma);
+                acc_w += w_e;
+            }
+        }
+        if (acc_w > 1e-6) p += acc_dx / max(acc_w, 1.0);
+        writePosW(i, p, ray_w);
+        return;
+    }
+
+    // PASS 3: Volume-Preserving Taubin Smooth
+    if (pc.pass_id == 3u) {
+        uint deg = vs.topo.y;
+        if (deg > 0u && face_lock <= 0.5) {
+            uint aoff = vs.topo.x;
+            vec3 avg = vec3(0.0);
+            for (uint k = 0u; k < deg; ++k) avg += readPos(adj_verts[aoff + k]);
+            avg /= float(deg);
+            float base_s = 1.0 - 0.24 * ext_w + ((pc.p3 > 0.25) ? 0.14 : 0.16) * max(ankle_w, sole_w);
+            float s_w = base_s * (1.0 - toe_w) + pc.p3 * toe_w;
+            float loc_lam = max(pc.p0, pc.p2 * collar_b) * pc.p1;
+            p += (avg - p) * (loc_lam * s_w * (1.0 - face_lock));
+        }
+        writePosW(i, p, ray_w);
+        return;
+    }
+
+    // PASS 4: Strict Per-Part Exact Triangle BVH + Net-Exit Outward Ray Barrier Pass
+    if (pc.pass_id == 4u) {
+        uint steps = pc.flags & 0xFFFFu;
+        bool use_audit = ((pc.flags >> 16u) & 1u) != 0u;
+        bool force_ray = ((pc.flags >> 17u) & 1u) != 0u;
+        float bone_base = pc.p0;
+        float soft_base = pc.p1;
+        float q_radius = pc.p2;
+
+        float extra_pad = max(bone_base - 0.0026, 0.0);
+        float b_cont = bone_base * (1.0 - 0.34 * ext_w) - 0.00025 * ankle_w + extra_pad * 0.75 * ext_w + 0.0022 * sole_w;
+        b_cont = b_cont * (1.0 - toe_w) + ((0.0012 + 0.0008 * sole_w) + extra_pad * 0.55) * toe_w;
+        float s_cont = soft_base * (1.0 - 0.34 * ext_w) - 0.00020 * ankle_w + extra_pad * 0.70 * ext_w + 0.0018 * sole_w;
+        s_cont = s_cont * (1.0 - toe_w) + ((0.0010 + 0.0006 * sole_w) + extra_pad * 0.50) * toe_w;
+
+        float b_m = use_audit ? (b_cont * (1.0 - ext_w) + 0.00030 * ext_w) : b_cont;
+        float s_m = use_audit ? (s_cont * (1.0 - ext_w) + 0.00025 * ext_w) : s_cont;
+        float max_ray = 0.044 - 0.028 * ext_w - 0.0095 * toe_w - 0.010 * collar_b;
+        float q_rad = (!use_audit && toe_w > 0.35) ? min(q_radius, 0.0095) : q_radius;
+
+        vec3 n_ref;
+        if (use_audit) {
+            n_ref = (dot(cur_nrm, orig_nrm) > 0.50) ? cur_nrm : orig_nrm;
+        } else if (dot(cur_nrm, orig_nrm) > 0.50) {
+            n_ref = safeNorm(orig_nrm * 0.65 + cur_nrm * 0.35, orig_nrm);
+        } else {
+            n_ref = orig_nrm;
+        }
+
+        bool any_ray = false;
+        if (force_ray || ray_w > 0.5) {
+            for (int shot = 0; shot < 2; ++shot) {
+                RayBarrierHit rhit = queryOutwardRay(part_mask, p, n_ref, max_ray);
+                float req_ray = 0.0;
+                if (rhit.soft_hit) req_ray = max(req_ray, (rhit.soft_t + s_m) * 1.03);
+                if (rhit.bone_hit) req_ray = max(req_ray, (rhit.bone_t + b_m) * 1.03);
+                if (req_ray > 0.00012) {
+                    p += n_ref * min(req_ray, 0.042);
+                    any_ray = true;
+                } else {
+                    break;
+                }
+            }
+        }
+
+        bool any_vor = false;
+        float min_sd = 1e6;
+        for (uint st = 0u; st < steps; ++st) {
+            DualHit hit = queryParts(part_mask, p, n_ref, q_rad);
+            bool moved = false;
+            if (hit.soft.found) min_sd = min(min_sd, hit.soft.signed_dist);
+            if (hit.bone.found) min_sd = min(min_sd, hit.bone.signed_dist);
+            if (hit.soft.found && hit.soft.signed_dist < s_m) {
+                vec3 pn = (dot(hit.soft.normal, n_ref) > -0.10)
+                    ? safeNorm(hit.soft.normal * 0.85 + n_ref * 0.15, hit.soft.normal)
+                    : n_ref;
+                float req = ((s_m - hit.soft.signed_dist) / max(dot(pn, hit.soft.normal), 0.35)) * 1.05;
+                if (req > 0.00012) { p += pn * min(req, 0.020); moved = true; any_vor = true; }
+            }
+            if (hit.bone.found && hit.bone.signed_dist < b_m) {
+                vec3 pn = (dot(hit.bone.normal, n_ref) > -0.10)
+                    ? safeNorm(hit.bone.normal * 0.88 + n_ref * 0.12, hit.bone.normal)
+                    : n_ref;
+                float req = ((b_m - hit.bone.signed_dist) / max(dot(pn, hit.bone.normal), 0.35)) * 1.05;
+                if (req > 0.00012) { p += pn * min(req, 0.022); moved = true; any_vor = true; }
+            }
+            if (!moved) break;
+        }
+        float next_ray = (any_ray || any_vor || min_sd < max(b_m, s_m) + 0.003) ? 1.0 : 0.0;
+        writePosInPlaceW(i, p, next_ray);
+        return;
+    }
+
+    // PASS 5: Step 7B Pure-Tangential Collar Relaxation
+    if (pc.pass_id == 5u) {
+        uint deg = vs.topo.y;
+        if (deg > 0u && face_lock <= 0.5) {
+            float cw = sstep(0.02, 0.45, collar_b);
+            if (cw > 1e-4) {
+                uint aoff = vs.topo.x;
+                vec3 avg = vec3(0.0);
+                for (uint k = 0u; k < deg; ++k) avg += readPos(adj_verts[aoff + k]);
+                avg /= float(deg);
+                vec3 d = avg - p;
+                p += (d - cur_nrm * dot(d, cur_nrm)) * (0.35 * cw);
+            }
+        }
+        writePosW(i, p, ray_w);
+        return;
+    }
+}

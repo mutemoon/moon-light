@@ -3,7 +3,11 @@ const std = @import("std");
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
-    const prefix = b.option([]const u8, "deps-prefix", "Where GLFW and the Vulkan loader live") orelse "/opt/homebrew";
+    const default_prefix = if (b.graph.host.result.os.tag == .windows)
+        (b.graph.environ_map.get("VULKAN_SDK") orelse "C:/VulkanSDK/1.4.350.0")
+    else
+        "/opt/homebrew";
+    const prefix = b.option([]const u8, "deps-prefix", "Where GLFW and the Vulkan loader live") orelse default_prefix;
     const inc: std.Build.LazyPath = .{ .cwd_relative = b.fmt("{s}/include", .{prefix}) };
     const lib: std.Build.LazyPath = .{ .cwd_relative = b.fmt("{s}/lib", .{prefix}) };
 
@@ -180,6 +184,82 @@ pub fn build(b: *std.Build) void {
         run_look_vfx.step.dependOn(&install_assets.step);
         run_look_vfx.addPassthruArgs();
         b.step("look-vfx", "Render VFX offscreen on dark stage (no ground/ui/terrain/audio): -- <hero>:<A|Q|W|E|R|hit> [mp4|png]").dependOn(&run_look_vfx.step);
+
+        // Agent-native character anatomy & Genshin 3-render-2 studio (clean layered architecture under studio/).
+        const studio_shader_names = [_][]const u8{ "toon.vert", "toon.frag", "outline.vert", "outline.frag", "overlay3d.vert", "overlay3d.frag", "skin_wrap.comp" };
+        var studio_spvs: [studio_shader_names.len]std.Build.LazyPath = undefined;
+        for (studio_shader_names, 0..) |sname, si| {
+            const srun = b.addSystemCommand(&.{ b.fmt("{s}/bin/glslc", .{prefix}), "--target-env=vulkan1.3", "-O", "-MD", "-MF" });
+            _ = srun.addDepFileOutputArg(b.fmt("studio_{s}.d", .{sname}));
+            srun.addFileArg(b.path(b.fmt("studio/shaders/{s}", .{sname})));
+            srun.addArg("-o");
+            studio_spvs[si] = srun.addOutputFileArg(b.fmt("studio_{s}.spv", .{sname}));
+        }
+        const studio_c_mod = c.createModule();
+        const win_vk_mod = b.createModule(.{ .root_source_file = b.path("src/win/vulkan.zig"), .target = target, .optimize = optimize });
+        const ui_kit_mod = b.createModule(.{
+            .root_source_file = b.path("src/ui_kit.zig"),
+            .target = target,
+            .optimize = optimize,
+            .link_libc = true,
+        });
+        ui_kit_mod.addImport("c", studio_c_mod);
+
+        const studio_look_mod = b.createModule(.{
+            .root_source_file = b.path("studio/src/entry_look.zig"),
+            .target = target,
+            .optimize = optimize,
+            .link_libc = true,
+        });
+        studio_look_mod.addImport("c", studio_c_mod);
+        studio_look_mod.addImport("win_vk", win_vk_mod);
+        studio_look_mod.addImport("ui_kit", ui_kit_mod);
+        studio_look_mod.addAnonymousImport("ui.vert", .{ .root_source_file = ui_vert_spv });
+        studio_look_mod.addAnonymousImport("ui.frag", .{ .root_source_file = ui_frag_spv });
+        for (studio_shader_names, studio_spvs) |sname, spv| studio_look_mod.addAnonymousImport(sname, .{ .root_source_file = spv });
+        if (windows) {
+            for ([_][]const u8{ "kernel32", "user32", "gdi32" }) |l| studio_look_mod.linkSystemLibrary(l, .{ .use_pkg_config = .no });
+        } else if (!ios) {
+            studio_look_mod.addLibraryPath(lib);
+            studio_look_mod.addRPath(lib);
+            studio_look_mod.linkSystemLibrary("vulkan", .{ .use_pkg_config = .no });
+            for ([_][]const u8{ "CoreFoundation", "CoreGraphics", "CoreText" }) |f| studio_look_mod.linkFramework(f, .{});
+        }
+        const studio_look_exe = b.addExecutable(.{ .name = "studio-look", .root_module = studio_look_mod });
+        const run_studio_look = b.addRunArtifact(studio_look_exe);
+        run_studio_look.has_side_effects = true;
+        run_studio_look.addPassthruArgs();
+        b.step("studio-look", "Render character anatomy & 3-render-2 diagnostics -> zig-out/studio/*.png").dependOn(&run_studio_look.step);
+
+        const win_win_mod = b.createModule(.{ .root_source_file = b.path("src/win/window.zig"), .target = target, .optimize = optimize });
+        win_win_mod.addImport("c", studio_c_mod);
+        const studio_view_mod = b.createModule(.{
+            .root_source_file = b.path("studio/src/entry_view.zig"),
+            .target = target,
+            .optimize = optimize,
+            .link_libc = true,
+        });
+        studio_view_mod.addImport("c", studio_c_mod);
+        studio_view_mod.addImport("win_win", win_win_mod);
+        studio_view_mod.addImport("ui_kit", ui_kit_mod);
+        studio_view_mod.addAnonymousImport("ui.vert", .{ .root_source_file = ui_vert_spv });
+        studio_view_mod.addAnonymousImport("ui.frag", .{ .root_source_file = ui_frag_spv });
+        for (studio_shader_names, studio_spvs) |sname, spv| studio_view_mod.addAnonymousImport(sname, .{ .root_source_file = spv });
+        if (windows) {
+            for ([_][]const u8{ "kernel32", "user32", "gdi32", "imm32" }) |l| studio_view_mod.linkSystemLibrary(l, .{ .use_pkg_config = .no });
+        } else if (!ios) {
+            studio_view_mod.addLibraryPath(lib);
+            studio_view_mod.addRPath(lib);
+            studio_view_mod.linkSystemLibrary("glfw", .{ .use_pkg_config = .no });
+            studio_view_mod.linkSystemLibrary("vulkan", .{ .use_pkg_config = .no });
+            for ([_][]const u8{ "CoreFoundation", "CoreGraphics", "CoreText" }) |f| studio_view_mod.linkFramework(f, .{});
+        }
+        const studio_view_exe = b.addExecutable(.{ .name = "studio", .root_module = studio_view_mod });
+        b.step("studio-build", "Compile interactive director viewer without launching GUI").dependOn(&studio_view_exe.step);
+        const run_studio_view = b.addRunArtifact(studio_view_exe);
+        run_studio_view.has_side_effects = true;
+        run_studio_view.addPassthruArgs();
+        b.step("studio", "Open interactive Genshin 3-render-2 director viewer").dependOn(&run_studio_view.step);
     }
 
     const sketch = b.addExecutable(.{ .name = "sketch", .root_module = b.createModule(.{ .root_source_file = b.path("src/sketch.zig"), .target = host, .optimize = .fast }) });
