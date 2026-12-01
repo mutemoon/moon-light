@@ -42,6 +42,8 @@ pub const Mover = struct {
     goal: Vec2 = .{},
     repath: f32 = 0,
     stuck: f32 = 0,
+    /// where the last step started: progress is measured from here, after others' bodies have stopped it
+    from: Vec2 = .{},
     moving: bool = false,
     dash_t: f32 = 0,
     dash_vel: Vec2 = .{},

@@ -637,7 +637,7 @@ test "sandbox switchHero resets kit, attack, buffs, and projectiles" {
     try expect(g.w.get(g.player, .attack).?.proj_speed == data.hero(.warden).projectile_speed);
 }
 
-test "a hero walks around a body standing in its way instead of shouldering into it" {
+test "a hero walks around a body standing in its way, which never budges" {
     const comp = game.comp;
     const Trip = struct { seconds: f32, closest: f32 };
     const trip = struct {
@@ -667,6 +667,7 @@ test "a hero walks around a body standing in its way instead of shouldering into
                 g.tick();
                 closest = @min(closest, g.w.get(hero, .pos).?.p.dist(g.w.get(body, .pos).?.p));
             }
+            if (blocked) try expect(g.w.get(body, .pos).?.p.dist(spot) < 1); // never shoved aside
             return .{ .seconds = g.time - t0, .closest = closest };
         }
     }.go;
@@ -675,4 +676,18 @@ test "a hero walks around a body standing in its way instead of shouldering into
     // Barely slower than an empty lane, and never driven into the body.
     try expect(blocked.seconds < open.seconds * 1.1);
     try expect(blocked.closest > 65 + 40 - 10);
+}
+
+test "a minion walking its lane goes around a standing hero without moving it" {
+    const g = try Game.create(std.testing.allocator, .{ .seed = 7, .sandbox = true });
+    defer g.destroy();
+    const lane_from = map.waypoint(2, 0, 3);
+    const dir = map.waypoint(2, 0, 4).sub(lane_from).norm();
+    const a = lane_from.add(dir.mul(800));
+    const spot = a.add(dir.mul(400));
+    g.teleport(g.player, spot);
+    const minion = g.spawnMinion(.melee, 0, 2, a, false);
+    run(g, 4);
+    try expect(g.w.get(g.player, .pos).?.p.dist(spot) < 1);
+    try expect(g.w.get(minion, .pos).?.p.sub(a).dot(dir) > 900); // walked past
 }

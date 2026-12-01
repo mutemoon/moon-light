@@ -56,37 +56,87 @@ fn slide(g: *Game, p: Vec2, d: Vec2) Vec2 {
     return p;
 }
 
-/// Bodies heroes steer around: every living walker, where it stood when this pass began.
+/// Every living walker as flat lists, padded to whole vectors: where it stands and which way it walks (zero when it
+/// stands still). Nobody is ever moved by someone else, so a walker that bumps into a body must go around it or wait.
 const Bodies = struct {
-    const cap = comp.Mover.max_count;
-    p: [cap]Vec2 = undefined,
+    const cap = comp.Mover.max_count + 8;
+    x: [cap]f32 = undefined,
+    y: [cap]f32 = undefined,
     r: [cap]f32 = undefined,
+    /// heading, unit length or zero
+    hx: [cap]f32 = undefined,
+    hy: [cap]f32 = undefined,
     e: [cap]types.Entity = undefined,
+    pos: [cap]*comp.Position = undefined,
     n: usize = 0,
+    /// Bodies bucketed by square cells of `cell` units: `order[start[c]..start[c + 1]]` are cell c's.
+    start: [cells * cells + 1]u16 = undefined,
+    order: [cap]u16 = undefined,
 
-    fn of(g: *Game) Bodies {
-        var b: Bodies = .{};
+    const cell: f32 = 512;
+    const cells: usize = @intFromFloat(@ceil(map.width / cell));
+    /// Widest body there is, for how far around a cell to look.
+    const widest: f32 = 120;
+
+    fn cellOf(v: f32) usize {
+        return @intFromFloat(std.math.clamp(@floor(v / cell), 0, @as(f32, cells - 1)));
+    }
+
+    fn fill(b: *Bodies, g: *Game) void {
+        b.n = 0;
         var q = g.w.query(&.{ .mover, .pos, .unit });
         while (q.next()) |r| {
             const u = r.get(.unit);
-            if (!u.alive or r.get(.mover).dash_t > 0) continue;
-            b.p[b.n] = r.get(.pos).p;
+            const m = r.get(.mover);
+            if (!u.alive or m.dash_t > 0) continue;
+            const pos = r.get(.pos);
+            const h = heading(m, pos.p);
+            b.x[b.n] = pos.p.x;
+            b.y[b.n] = pos.p.y;
             b.r[b.n] = u.radius;
+            b.hx[b.n] = h.x;
+            b.hy[b.n] = h.y;
             b.e[b.n] = r.e;
+            b.pos[b.n] = pos;
             b.n += 1;
         }
-        return b;
+        // Counting sort into cells.
+        @memset(&b.start, 0);
+        for (0..b.n) |i| b.start[cellOf(b.y[i]) * cells + cellOf(b.x[i]) + 1] += 1;
+        for (1..b.start.len) |c| b.start[c] += b.start[c - 1];
+        var fill_at = b.start;
+        for (0..b.n) |i| {
+            const c = cellOf(b.y[i]) * cells + cellOf(b.x[i]);
+            b.order[fill_at[c]] = @intCast(i);
+            fill_at[c] += 1;
+        }
+        for (b.n..b.n + 8) |i| {
+            b.x[i] = std.math.inf(f32); // never near anyone
+            b.y[i] = 0;
+            b.r[i] = 0;
+            b.hx[i] = 0;
+            b.hy[i] = 0;
+        }
     }
 };
 
-/// How far ahead a hero looks for someone in its way, beyond the two radii.
+/// Direction a walker is heading along its path, or zero when it stands still.
+fn heading(m: *const comp.Mover, p: Vec2) Vec2 {
+    if (!m.moving or m.i >= m.len) return .{};
+    const d = m.path[m.i].sub(p);
+    const l = d.len();
+    return if (l < 1) .{} else d.mul(1 / l);
+}
+
+/// How far ahead a walker looks for someone in its way, beyond the two radii.
 pub const dodge_look: f32 = 220;
 /// Clearance kept when passing a body.
 const dodge_gap: f32 = 15;
 
-/// Where a hero walking from `p` towards `to` should head instead, when a body stands in its lane: beside the
-/// nearest blocker, on the side it is already off-centre to (else the side the path turns to next). Null when the
-/// way is clear, the blocker is what it is walking to, or neither side is walkable.
+/// Where a walker going from `p` towards `to` should head instead, when a body stands in its lane (or comes the
+/// other way): beside the nearest one, on the side it is already off-centre to (else the side the path turns to
+/// next). Someone walking the same way is followed, not passed. Null when the way is clear, the blocker is what it is
+/// walking to, or neither side is walkable.
 fn dodge(g: *Game, bodies: *const Bodies, self: types.Entity, radius: f32, p: Vec2, to: Vec2, next: ?Vec2) ?Vec2 {
     const d = to.sub(p);
     const l = d.len();
@@ -96,31 +146,46 @@ fn dodge(g: *Game, bodies: *const Bodies, self: types.Entity, radius: f32, p: Ve
     const target = if (g.w.get(self, .order)) |o| o.target else types.Entity.none;
     var best: ?usize = null;
     var best_t: f32 = std.math.floatMax(f32);
-    for (0..bodies.n) |i| {
-        const e = bodies.e[i];
-        if (e.eql(self) or e.eql(target)) continue;
-        const rel = bodies.p[i].sub(p);
-        const reach = radius + bodies.r[i];
-        const t = rel.dot(dir);
-        if (t <= 0 or t > @min(reach + dodge_look, l + bodies.r[i])) continue;
-        if (@abs(rel.dot(perp)) >= reach) continue;
-        // Walking to that very spot (a move order onto a unit): nothing to go around.
-        if (bodies.p[i].dist(to) < reach) continue;
-        if (t < best_t) {
-            best_t = t;
-            best = i;
+    // Only cells the look-ahead box can touch.
+    const reach_max = radius + Bodies.widest;
+    const ahead_max = @min(reach_max + dodge_look, l + Bodies.widest);
+    const tip = p.add(dir.mul(ahead_max));
+    const x0 = Bodies.cellOf(@min(p.x, tip.x) - reach_max);
+    const x1 = Bodies.cellOf(@max(p.x, tip.x) + reach_max);
+    const y0 = Bodies.cellOf(@min(p.y, tip.y) - reach_max);
+    const y1 = Bodies.cellOf(@max(p.y, tip.y) + reach_max);
+    for (y0..y1 + 1) |cy| for (x0..x1 + 1) |cx| {
+        const c = cy * Bodies.cells + cx;
+        for (bodies.order[bodies.start[c]..bodies.start[c + 1]]) |oi| {
+            const i: usize = oi;
+            const at = Vec2.init(bodies.x[i], bodies.y[i]);
+            const rel = at.sub(p);
+            const reach = radius + bodies.r[i];
+            const t = rel.dot(dir);
+            if (t <= 0 or t > @min(reach + dodge_look, l + bodies.r[i])) continue;
+            if (@abs(rel.dot(perp)) >= reach) continue;
+            // Someone walking the same way is followed, not passed.
+            if (bodies.hx[i] * dir.x + bodies.hy[i] * dir.y > 0) continue;
+            const e = bodies.e[i];
+            if (e.eql(self) or e.eql(target)) continue;
+            // Walking to that very spot (a move order onto a unit): nothing to go around.
+            if (at.dist(to) < reach) continue;
+            if (t < best_t) {
+                best_t = t;
+                best = i;
+            }
         }
-    }
+    };
     const i = best orelse return null;
-    const rel = bodies.p[i].sub(p);
-    const off = rel.dot(perp);
+    const at = Vec2.init(bodies.x[i], bodies.y[i]);
+    const off = at.sub(p).dot(perp);
     var side: f32 = if (off > 1) -1 else if (off < -1) 1 else blk: {
         const turn = if (next) |nx| nx.sub(to).dot(perp) else 0;
         break :blk if (turn < 0) -1 else 1;
     };
     const clear = radius + bodies.r[i] + dodge_gap;
     for (0..2) |_| {
-        const aim = bodies.p[i].add(perp.mul(side * clear));
+        const aim = at.add(perp.mul(side * clear));
         if (g.nav.walkable(aim) and g.nav.los(p, aim)) return aim;
         side = -side;
     }
@@ -128,7 +193,8 @@ fn dodge(g: *Game, bodies: *const Bodies, self: types.Entity, radius: f32, p: Ve
 }
 
 pub fn system(g: *Game) void {
-    const bodies = Bodies.of(g);
+    var bodies: Bodies = undefined;
+    bodies.fill(g);
     var q = g.w.query(&.{ .mover, .pos, .unit, .stats, .buffs });
     while (q.next()) |r| {
         const m = r.get(.mover);
@@ -155,8 +221,8 @@ pub fn system(g: *Game) void {
         if (b.has(.stun) or b.has(.root) or !m.moving) continue;
         const before = pos.p;
         var budget = r.get(.stats).ms * dt;
-        // Heroes step around whoever stands in their way instead of shouldering through.
-        if (u.kind == .hero and m.i < m.len) {
+        // Step around whoever stands in the way: shouldering through is not allowed.
+        if (m.i < m.len) {
             const next: ?Vec2 = if (m.i + 1 < m.len) m.path[m.i + 1] else null;
             if (dodge(g, &bodies, r.e, u.radius, pos.p, m.path[m.i], next)) |aim| {
                 const d = aim.sub(pos.p);
@@ -183,10 +249,13 @@ pub fn system(g: *Game) void {
             budget -= step;
             if (step == l) m.i += 1;
         }
+        // Progress since the last step began, so a body that stopped us (in `separate`) counts as being stuck.
+        const progress = before.dist(m.from);
+        m.from = before;
         if (m.i >= m.len) {
             m.moving = false;
             m.len = 0;
-        } else if (pos.p.dist(before) < r.get(.stats).ms * dt * 0.25) {
+        } else if (progress < r.get(.stats).ms * dt * 0.25) {
             m.stuck += dt;
             if (m.stuck > 0.5) {
                 // Force a full re-plan on the next moveTo.
@@ -198,73 +267,56 @@ pub fn system(g: *Game) void {
     separate(g);
 }
 
-/// Push overlapping mobile units apart. Moving units yield to standing ones.
-/// Pairs go in (i, j) order and each push moves its pair at once, as a plain double loop would; eight `j` are
-/// screened at a time, and the screen is redone after any push since it moved `i`.
+/// Undo overlaps without anyone being moved by someone else: a walker heading into a body steps back out of it
+/// (both halfway when they walk into each other); standing units, and walkers heading away, stay put.
 fn separate(g: *Game) void {
-    const cap = 1024;
+    var store: Bodies = undefined;
+    const b = &store;
+    b.fill(g);
     const V = @Vector(8, f32);
-    var pos: [cap]*comp.Position = undefined;
-    var xs: [cap + 8]f32 = undefined;
-    var ys: [cap + 8]f32 = undefined;
-    var rs: [cap + 8]f32 = undefined;
-    var ws: [cap]f32 = undefined;
-    var n: usize = 0;
-    var q = g.w.query(&.{ .mover, .pos, .unit });
-    while (q.next()) |r| {
-        const u = r.get(.unit);
-        const m = r.get(.mover);
-        if (!u.alive or m.dash_t > 0 or n == cap) continue;
-        pos[n] = r.get(.pos);
-        xs[n] = pos[n].p.x;
-        ys[n] = pos[n].p.y;
-        rs[n] = u.radius;
-        ws[n] = if (m.moving) 1.0 else 0.35;
-        n += 1;
-    }
-    for (n..n + 8) |k| {
-        xs[k] = std.math.inf(f32); // never overlaps
-        ys[k] = 0;
-        rs[k] = 0;
-    }
-    for (0..n) |i| {
+    for (0..b.n) |i| {
         var j0 = i + 1;
-        while (j0 < n) : (j0 += 8) {
-            var bits = overlaps(V, xs[i], ys[i], rs[i], xs[j0..][0..8], ys[j0..][0..8], rs[j0..][0..8]);
+        while (j0 < b.n) : (j0 += 8) {
+            var bits = overlaps(V, b.x[i], b.y[i], b.r[i], b.x[j0..][0..8], b.y[j0..][0..8], b.r[j0..][0..8]);
             while (bits != 0) {
                 const k = @ctz(bits);
                 bits &= bits - 1;
                 const j = j0 + k;
-                if (j >= n) break;
-                const a = pos[i];
-                const b = pos[j];
-                const d = b.p.sub(a.p);
-                const min = rs[i] + rs[j];
-                if (@abs(d.x) > min or @abs(d.y) > min) continue;
+                if (j >= b.n) break;
+                const pa = Vec2.init(b.x[i], b.y[i]);
+                const pb = Vec2.init(b.x[j], b.y[j]);
+                const d = pb.sub(pa);
+                const min = b.r[i] + b.r[j];
                 const l = d.len();
                 if (l >= min) continue;
                 const dir = if (l < 1e-3) Vec2.fromAngle(@floatFromInt(i * 7 + j)) else d.mul(1 / l);
-                const push = (min - l) * 0.4;
-                const t = ws[i] / (ws[i] + ws[j]);
-                a.p = slide(g, a.p, dir.mul(-push * t));
-                b.p = slide(g, b.p, dir.mul(push * (1 - t)));
-                xs[i] = a.p.x;
-                ys[i] = a.p.y;
-                xs[j] = b.p.x;
-                ys[j] = b.p.y;
-                // `i` moved: screen the rest of this group again.
-                const rest = overlaps(V, xs[i], ys[i], rs[i], xs[j0..][0..8], ys[j0..][0..8], rs[j0..][0..8]);
+                const a_in = Vec2.init(b.hx[i], b.hy[i]).dot(dir) > 0;
+                const b_in = Vec2.init(b.hx[j], b.hy[j]).dot(dir) < 0;
+                if (!a_in and !b_in) continue;
+                const share: f32 = if (a_in and b_in) 0.5 else 1;
+                const gap = min - l;
+                if (a_in) {
+                    b.pos[i].p = slide(g, pa, dir.mul(-gap * share));
+                    b.x[i] = b.pos[i].p.x;
+                    b.y[i] = b.pos[i].p.y;
+                }
+                if (b_in) {
+                    b.pos[j].p = slide(g, pb, dir.mul(gap * share));
+                    b.x[j] = b.pos[j].p.x;
+                    b.y[j] = b.pos[j].p.y;
+                }
+                // `i` may have moved: screen the rest of this group again.
+                const rest = overlaps(V, b.x[i], b.y[i], b.r[i], b.x[j0..][0..8], b.y[j0..][0..8], b.r[j0..][0..8]);
                 bits = rest & ~((@as(u8, 2) << @intCast(k)) -% 1);
             }
         }
     }
 }
 
-/// Lanes of the group that overlap body `i`, by the same tests the pair loop makes.
+/// Lanes of the group whose box touches body `i`'s: a superset of the overlaps (the pair loop tests each exactly).
 inline fn overlaps(comptime V: type, x: f32, y: f32, r: f32, gx: *const [8]f32, gy: *const [8]f32, gr: *const [8]f32) u8 {
     const dx = @as(V, gx.*) - @as(V, @splat(x));
     const dy = @as(V, gy.*) - @as(V, @splat(y));
     const min = @as(V, @splat(r)) + @as(V, gr.*);
-    const near = (@abs(dx) <= min) & (@abs(dy) <= min) & (@sqrt(dx * dx + dy * dy) < min);
-    return @bitCast(near);
+    return @bitCast((@abs(dx) <= min) & (@abs(dy) <= min));
 }
