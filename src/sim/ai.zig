@@ -346,14 +346,7 @@ fn scan(g: *Game, e: Entity, u: *comp.Unit, p: Vec2, st: *data.Stats, lane: u8) 
 }
 
 fn think(g: *Game, e: Entity, bot: *comp.Bot, h: *comp.Hero, u: *comp.Unit, p: Vec2, hp: *comp.Health, st: *data.Stats) void {
-    const d = data.hero(h.kind);
-    for (0..4) |_| {
-        if (abilities.canLevel(h, 3)) abilities.levelUp(h, 3);
-        // One point in each basic ability first, then max in order.
-        for (d.skill_order) |s| if (h.rank[s] == 0) abilities.levelUp(h, s);
-        for (d.skill_order) |s| abilities.levelUp(h, s);
-    }
-    if (shop.canShop(g, e)) buyNext(g, e, bot, h);
+    upkeep(g, e, bot, h);
     if (!u.alive) return;
 
     // Late game: group up mid to close the match out.
@@ -440,6 +433,18 @@ fn think(g: *Game, e: Entity, bot: *comp.Bot, h: *comp.Hero, u: *comp.Unit, p: V
         if (progress(u.team, f, lane) > progress(u.team, goal, lane) - 800) goal = f.add(back.mul(gap));
     }
     g.command(e, .{ .move = goal });
+}
+
+/// Skill points and the shop, the way bots spend them (also used for RL agents, src/rl).
+pub fn upkeep(g: *Game, e: Entity, bot: *comp.Bot, h: *comp.Hero) void {
+    const d = data.hero(h.kind);
+    for (0..4) |_| {
+        if (abilities.canLevel(h, 3)) abilities.levelUp(h, 3);
+        // One point in each basic ability first, then max in order.
+        for (d.skill_order) |s| if (h.rank[s] == 0) abilities.levelUp(h, s);
+        for (d.skill_order) |s| abilities.levelUp(h, s);
+    }
+    if (shop.canShop(g, e)) buyNext(g, e, bot, h);
 }
 
 fn power(hp: *const comp.Health, h: *const comp.Hero) f32 {
