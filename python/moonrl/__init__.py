@@ -89,8 +89,12 @@ class MoonEnv:
         swap_sides: bool = True,
         reward: dict | None = None,
         seed: int = 1,
+        record: int = 0,
+        record_dir: str | os.PathLike = "replays",
         lib: ctypes.CDLL | str | None = None,
     ):
+        """`record`: write the first `record` matches of every row as replays into `record_dir` (one
+        `r<row>-e<episode>-<win|loss|draw>.moonrep` each); watch them with `zig build run -- --replay <file or dir>`."""
         self.lib = lib if isinstance(lib, ctypes.CDLL) else load_library(lib)
         self.config = {
             "num_envs": num_envs,
@@ -102,6 +106,8 @@ class MoonEnv:
             "swap_sides": swap_sides,
             "seed": seed,
             "reward": reward or {},
+            "record": record,
+            "record_dir": str(record_dir),
         }
         cfg = json.dumps(self.config).encode()
         out = ctypes.create_string_buffer(1 << 14)

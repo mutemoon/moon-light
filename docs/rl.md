@@ -23,7 +23,7 @@ python/.venv/bin/python python/bench.py --envs 64 --steps 12000   # 端到端吞
 | 一步 | 应用动作 → 自动加点出装（`ai.upkeep`，同机器人）→ 推进 `frameskip` 帧（默认 4 = 133ms，7.5 次/秒） |
 | 结束 | 胜负 = terminal；超过 `max_minutes`（默认 30）= truncation；同一步内自动重开，该行即新局首个观测 |
 | 迷雾 | 默认开：只看得到 `g.seen` 为真的单位（与机器人同等信息）；`fog:false` 全开 |
-| 确定 | 结果只取决于种子与动作序列，与线程数无关；改 sim 后 `simbench -- 1 1 verify` 摘要须不变 |
+| 确定 | 结果只取决于种子与动作序列，与线程数无关；智能体的落点取 1/8 单位（回放精度）；改 sim 后 `simbench -- 1 1 verify` 摘要须不变 |
 
 ## 动作（MultiDiscrete [12, 16, 3, 25]）
 | 头 | 取值 |
@@ -71,7 +71,7 @@ python/.venv/bin/python python/bench.py --envs 64 --steps 12000   # 端到端吞
 | --- | --- |
 | 装 | `uv pip install -p python/.venv/bin/python -e 'python[train]'` |
 | 跑 | `lockf /tmp/moba-bench.lock python/.venv/bin/python python/train_ppo.py --minutes 12 --eval-every 3e6 --tag T`；`--resume 目录 --stop-at 步` 续训 |
-| 评测 | `moonrl.evaluate`：种子 1000003 的固定 200 局（1v1/5v5），平局记 0.5，与 rl-bench 基线同口径；训练时间不含评测 |
+| 评测 | `moonrl.evaluate`：种子 1000003 的固定 200 局（1v1/5v5），平局记 0.5，与 rl-bench 基线同口径；训练时间不含评测。`--record 目录` 每局存回放（约 60KB），训练结束的评测自动存到 `runs/<id>/replays`；`zig build run -Doptimize=fast -- --replay 目录` 看；`rl-bench -- replay` 校验录制逐位重放 |
 | 记录 | 每次一行 `python/experiments.jsonl`（配置、种子、步数、秒、止损原因、评测、里程碑）；曲线 `python/runs/<id>/curve.csv`；`plot.py [--tag T --metric cs\|win] [--table]` |
 | 淘汰 | `asha.py --grid '{"lr":[..]}' --seeds 2 --rungs 2e6,4e6,8e6 -- 共同参数`：每轮按种子均值砍半；NaN、价值爆炸、熵塌缩记 −∞ |
 | 网络 | 1352→256→256 共享躯干；类型与目标头带掩码，目标在类型之后采样（attack 不选空目标）；该类型不用的头不计 logp/熵 |

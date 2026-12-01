@@ -2,6 +2,7 @@
 
 Win rate counts a 30-minute draw as 0.5, as `zig build rl-bench -- baseline` does (bot 隙: 5v5 0.27, 1v1 0.07).
 Rows that finish early keep playing until every row has finished once; only the first episode of each row counts.
+`record_dir`: also save each counted match as a replay there (`zig build run -- --replay DIR` to watch).
 """
 
 from __future__ import annotations
@@ -16,9 +17,12 @@ from . import MoonEnv
 EVAL_SEED = 1_000_003  # never used for training
 
 
-def evaluate(policy, preset: str = "1v1", games: int = 200, seed: int = EVAL_SEED, greedy: bool = False, torch_seed: int = 0, **env_kw) -> dict:
+def evaluate(policy, preset: str = "1v1", games: int = 200, seed: int = EVAL_SEED, greedy: bool = False, torch_seed: int = 0,
+             record_dir=None, **env_kw) -> dict:
     torch.manual_seed(torch_seed)
     t0 = time.perf_counter()
+    if record_dir is not None:
+        env_kw.update(record=1, record_dir=str(record_dir))
     with MoonEnv(num_envs=games, preset=preset, seed=seed, **env_kw) as env:
         env.reset(seed=seed)
         n = env.num_agents
@@ -63,9 +67,13 @@ def main():
     ap.add_argument("--preset", default="1v1")
     ap.add_argument("--games", type=int, default=200)
     ap.add_argument("--greedy", action="store_true")
+    ap.add_argument("--frameskip", type=int, default=4)
+    ap.add_argument("--max-minutes", type=float, default=30)
+    ap.add_argument("--record", metavar="DIR", help="save every match as a replay in DIR")
     a = ap.parse_args()
     torch.set_num_threads(1)
-    print(json.dumps(evaluate(load(a.checkpoint), a.preset, a.games, greedy=a.greedy)))
+    print(json.dumps(evaluate(load(a.checkpoint), a.preset, a.games, greedy=a.greedy, record_dir=a.record,
+                              frameskip=a.frameskip, max_minutes=a.max_minutes)))
 
 
 if __name__ == "__main__":

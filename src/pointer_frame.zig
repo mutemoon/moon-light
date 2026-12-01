@@ -6,6 +6,10 @@ const view = @import("view.zig");
 const hud_mod = @import("hud.zig");
 const math = @import("math.zig");
 const c = @import("c");
+const std = @import("std");
+const view_state = @import("view_state.zig");
+const Vec2 = math.Vec2;
+const Game = game.Game;
 
 const App = app_mod.App;
 
@@ -29,4 +33,27 @@ pub fn run(a: *App, cam: *view.Camera, hover_t: game.Entity, cursor: math.Vec2, 
     a.pointer.update(dt, held);
     a.pointer_kind = pointer.choose(hv);
     pointer.draw(ui, &a.pointer, a.pointer_kind, ui.mx, ui.my, pointer.edgeAngle(hv.edge_x, hv.edge_y));
+}
+
+/// Enemy under the cursor, with generous hit areas.
+pub fn hoverTarget(g: *Game, p: Vec2) game.Entity {
+    var best: game.Entity = .none;
+    var bd: f32 = std.math.floatMax(f32);
+    var q = g.w.query(&.{ .unit, .pos, .health });
+    while (q.next()) |row| {
+        if (!g.aimable(row.e, view_state.side)) continue;
+        const u = row.get(.unit);
+        // Units stand up toward the camera, so the body covers ground slightly beyond its feet.
+        const tall: f32 = switch (u.kind) {
+            .tower, .core, .barracks => 160,
+            .hero => 70,
+            else => 40,
+        };
+        const d = Vec2.segDist(p, row.get(.pos).p, row.get(.pos).p.add(.{ .x = 0, .y = tall * view.turnSign() })) - u.radius;
+        if (d < 50 and d < bd) {
+            bd = d;
+            best = row.e;
+        }
+    }
+    return best;
 }

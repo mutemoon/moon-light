@@ -9,6 +9,8 @@ const map = game.map;
 const comp = game.comp;
 const types = game.types;
 const abilities = game.abilities;
+const replay = @import("../net/replay.zig");
+const codec = @import("../net/codec.zig");
 const Vec2 = math.Vec2;
 const Game = game.Game;
 const Entity = types.Entity;
@@ -42,6 +44,10 @@ pub const Config = struct {
     seed: u64 = 1,
     view: f32 = 2000, // entity list radius, units
     reward: Reward = .{},
+    /// Record the first `record` matches of every row as replays (`zig build run -- --replay F`); needs `fog`.
+    record: u32 = 0,
+    /// Where replays go, one file per match: `r<row>-e<episode>-<win|loss|draw>.moonrep`.
+    record_dir: []const u8 = "replays",
 };
 
 const default_seats = blk: {
@@ -108,6 +114,29 @@ const Env = struct {
     agents: [seats]Agent = undefined,
     structs: [2][struct_n]Entity = @splat(@splat(.none)),
     lost: [2]u8 = .{ 0, 0 },
+    tape: ?*Tape = null,
+};
+
+/// One match being recorded. Agents' orders reach the game outside `tick`, so they are written down as they are given
+/// (the game's `tap`); bots inside `tick` replay by themselves.
+const Tape = struct {
+    rec: replay.Recorder,
+    /// While upkeep runs: its purchases wait until the skill points it spent before them are written.
+    holding: bool = false,
+    held: [24]struct { seat: replay.Seat, cmd: game.Command } = undefined,
+    held_n: usize = 0,
+
+    fn see(ctx: *anyopaque, e: Entity, c: game.Command) void {
+        const t: *Tape = @ptrCast(@alignCast(ctx));
+        const g = t.rec.g;
+        const seat: replay.Seat = for (0..seats) |k| {
+            if (g.heroes[k / types.team_size][k % types.team_size].eql(e)) break @intCast(k);
+        } else return;
+        if (t.holding and t.held_n < t.held.len) {
+            t.held[t.held_n] = .{ .seat = seat, .cmd = c };
+            t.held_n += 1;
+        } else t.rec.note(seat, c) catch @panic("oom");
+    }
 };
 
 pub const Buffers = struct {
@@ -142,6 +171,8 @@ pub const Batch = struct {
     next: std.atomic.Value(u32) = .init(0),
     left: std.atomic.Value(u32) = .init(0),
     running: bool = false,
+    /// Only when recording: file output for the workers.
+    io: ?*std.Io.Threaded = null,
 
     pub fn agentsPerEnv(cfg: Config) u32 {
         var n: u32 = 0;
@@ -159,6 +190,15 @@ pub const Batch = struct {
         const want = if (cfg.threads == 0) std.Thread.getCpuCount() catch 4 else cfg.threads;
         const nt = @max(1, @min(want, cfg.num_envs));
         b.* = .{ .gpa = gpa, .cfg = cfg, .buf = buf, .envs = envs, .threads = try gpa.alloc(std.Thread, nt), .max_ticks = @intFromFloat(cfg.max_minutes * 60 / types.dt) };
+        b.cfg.record_dir = "";
+        if (cfg.record > 0) {
+            if (!cfg.fog) return error.RecordNeedsFog; // replays always rebuild the match with fog on
+            b.cfg.record_dir = try gpa.dupe(u8, cfg.record_dir);
+            const t = try gpa.create(std.Io.Threaded);
+            t.* = .init(gpa, .{});
+            b.io = t;
+            try std.Io.Dir.cwd().createDirPath(t.io(), b.cfg.record_dir);
+        }
         for (cfg.seats, 0..) |s, i| if (s.control == .agent) {
             b.agent_seats[b.na] = @intCast(i);
             b.na += 1;
@@ -174,7 +214,18 @@ pub const Batch = struct {
         _ = std.c.pthread_cond_broadcast(&b.go);
         _ = std.c.pthread_mutex_unlock(&b.mutex);
         for (b.threads) |t| t.join();
-        for (b.envs) |*e| if (e.g) |g| g.destroy();
+        for (b.envs) |*e| {
+            if (e.tape) |t| {
+                t.rec.deinit();
+                b.gpa.destroy(t);
+            }
+            if (e.g) |g| g.destroy();
+        }
+        if (b.io) |t| {
+            t.deinit();
+            b.gpa.destroy(t);
+        }
+        b.gpa.free(b.cfg.record_dir);
         b.gpa.free(b.threads);
         b.gpa.free(b.envs);
         b.gpa.destroy(b);
@@ -263,7 +314,13 @@ pub const Batch = struct {
 
     fn newMatch(b: *Batch, i: usize) void {
         const env = &b.envs[i];
+        if (env.tape) |t| {
+            t.rec.deinit();
+            b.gpa.destroy(t);
+            env.tape = null;
+        }
         if (env.g) |g| g.destroy();
+        const record = env.episode < b.cfg.record;
         const seed = b.seedOf(i, env.episode);
         env.episode += 1;
         env.swapped = b.cfg.swap_sides and (seed >> 40) & 1 == 1;
@@ -278,6 +335,11 @@ pub const Batch = struct {
         }
         const g = Game.create(b.gpa, .{ .seed = seed, .roster = roster, .fog = b.cfg.fog }) catch @panic("oom");
         env.g = g;
+        if (record) {
+            const t = b.gpa.create(Tape) catch @panic("oom");
+            t.* = .{ .rec = replay.Recorder.init(b.gpa, g, seed, roster) catch @panic("oom") };
+            env.tape = t;
+        }
         env.lost = .{ 0, 0 };
         for (0..b.na) |a| {
             const k = b.agent_seats[a];
@@ -302,6 +364,14 @@ pub const Batch = struct {
         }
     }
 
+    fn save(b: *Batch, t: *Tape, row: usize, episode: u64, outcome: []const u8) void {
+        const bytes = t.rec.finish() catch @panic("oom");
+        if (t.rec.inexact > 0) std.debug.print("replay r{d}: {d} orders off wire precision, it will drift\n", .{ row, t.rec.inexact });
+        var name: [256]u8 = undefined;
+        const path = std.fmt.bufPrint(&name, "{s}/r{d:0>3}-e{d}-{s}.moonrep", .{ b.cfg.record_dir, row, episode, outcome }) catch return;
+        std.Io.Dir.cwd().writeFile(b.io.?.io(), .{ .sub_path = path, .data = bytes }) catch |e| std.debug.print("replay {s}: {t}\n", .{ path, e });
+    }
+
     fn teamOf(swapped: bool, seat: usize) u8 {
         const t: u8 = @intCast(seat / types.team_size);
         return if (swapped) 1 - t else t;
@@ -313,15 +383,28 @@ pub const Batch = struct {
         const agents = env.agents[0..b.na];
         for (agents, 0..) |*ag, a| {
             const row = (i * b.na + a) * 4;
+            const h = g.w.get(ag.e, .hero).?;
+            if (env.tape) |t| g.tap = .{ .ctx = t, .see = Tape.see };
             act(g, ag, b.buf.actions[row..][0..4].*);
-            ai.upkeep(g, ag.e, &ag.up, g.w.get(ag.e, .hero).?);
+            const rank = h.rank;
+            if (env.tape) |t| t.holding = true;
+            ai.upkeep(g, ag.e, &ag.up, h);
+            if (env.tape) |t| {
+                // Upkeep spends skill points directly, before it shops: write them first, as orders.
+                const seat: replay.Seat = @intCast(ag.team * types.team_size + ag.seat % types.team_size);
+                for (0..4) |s| for (rank[s]..h.rank[s]) |_| t.rec.note(seat, .{ .level = @intCast(s) }) catch @panic("oom");
+                for (t.held[0..t.held_n]) |x| t.rec.note(x.seat, x.cmd) catch @panic("oom");
+                t.holding = false;
+                t.held_n = 0;
+                g.tap = null;
+            }
             ag.step_gold = 0;
             ag.step_dealt = 0;
             ag.step_taken = 0;
         }
         var f: u32 = 0;
         while (f < b.cfg.frameskip and g.winner == null) : (f += 1) {
-            g.tick();
+            if (env.tape) |t| t.rec.step() catch @panic("oom") else g.tick();
             for (g.events.items) |ev| switch (ev) {
                 .damage => |d| for (agents) |*ag| {
                     if (d.dst.eql(ag.e)) ag.step_taken += d.amount;
@@ -369,7 +452,10 @@ pub const Batch = struct {
             }
         }
         env.lost = g.towers_lost;
-        if (over or trunc) b.newMatch(i);
+        if (over or trunc) {
+            if (env.tape) |t| b.save(t, i, env.episode - 1, if (g.winner) |wt| (if (wt == agents[0].team) "win" else "loss") else "draw");
+            b.newMatch(i);
+        }
         b.observeEnv(i);
     }
 
@@ -406,10 +492,10 @@ fn act(g: *Game, ag: *Agent, a: [4]i32) void {
     if (kind == .noop) return;
     const p = g.w.get(ag.e, .pos).?.p;
     const dir = frameDir(ag.team, Vec2.fromAngle(@as(f32, @floatFromInt(@mod(a[1], dirs))) * std.math.tau / dirs));
-    const at = clampMap(p.add(dir.mul(dists[@intCast(@mod(a[2], @as(i32, dists.len)))])));
+    const at = onWire(clampMap(p.add(dir.mul(dists[@intCast(@mod(a[2], @as(i32, dists.len)))]))));
     const t: Entity = if (a[3] >= 1 and a[3] <= ent_k) ag.targets[@intCast(a[3] - 1)] else .none;
     const tgt: Entity = if (!t.isNone() and g.aimable(t, ag.team)) t else .none;
-    const aim = if (tgt.isNone()) at else g.w.get(tgt, .pos).?.p;
+    const aim = if (tgt.isNone()) at else onWire(g.w.get(tgt, .pos).?.p);
     switch (kind) {
         .noop => {},
         .move => g.command(ag.e, .{ .move = at }),
@@ -427,6 +513,11 @@ fn act(g: *Game, ag: *Agent, a: [4]i32) void {
             };
         },
     }
+}
+
+/// Points at the precision a replay stores (1/8 unit), so a recorded match and an unrecorded one play the same.
+fn onWire(p: Vec2) Vec2 {
+    return .{ .x = codec.unpackPos(codec.packPos(p.x)), .y = codec.unpackPos(codec.packPos(p.y)) };
 }
 
 fn clampMap(p: Vec2) Vec2 {

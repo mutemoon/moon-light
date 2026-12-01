@@ -9,10 +9,10 @@
 
 ## 命令
 ```
-zig build run -Doptimize=fast        # 玩；加 -- --train 直接进训练场
+zig build run -Doptimize=fast        # 玩；加 -- --train 进训练场，-- --replay 文件|目录 看回放（菜单 R 列出）
 zig build check-ui / check -Doptimize=fast / test-slow   # 表现层 / sim+net / 全量重放模糊压测
 zig build look -- <主题>             # 出图 zig-out/look/<主题>.png 并打印指标
-   主题: road lan net:IP:端口/房间码 lobby:网址|邮箱|密码（都需开着服务器） smoke map tower props glow ui train bench hero:K anim:K walk:K fx:K cast:K:A|Q|W|E|R hit:K metrics:K camps   K=warden
+   主题: replay:文件 road lan net:IP:端口/房间码 lobby:网址|邮箱|密码（都需开着服务器） smoke map tower props glow ui train bench hero:K anim:K walk:K fx:K cast:K:A|Q|W|E|R hit:K metrics:K camps   K=warden
 zig build plan                       # 地图平面 → zig-out/look/plan.png（地图只改 src/sim/moon.map）
 zig build sketch                     # 剪影方案 → zig-out/look/sketch.png
 zig build sim -- 40 60 warden        # 无头对局：平衡与崩溃；simbench -- 8 100000 测吞吐，-- 1 1 verify 出确定性摘要
@@ -39,7 +39,7 @@ zig build proto                      # src/net/api.zig → web/proto/gen.ts
 ## 评分（2026-11-24）
 目标：**均衡**，任何时刻都像成熟产品。0 没有 · 2 原型 · 4 能玩 · 6 可上架 · 8 商业水准 · 10 标杆。
 据：测=有数据 看=看过图 无=功能缺失。每次由用户选方向；推进后凭新证据改分，一次最多 +2（从 0 起最多到 3），退步要扣，没有新图或新数据不许加分；改分同时改均值。
-总均 **3.6**：画面 5.1 · 声音 0.7 · 玩法 3.5 · 界面与流程 2.7 · 内容与世界 2.4 · 联机与运营 2.4 · 工程 4.8
+总均 **3.6**：画面 5.1 · 声音 0.7 · 玩法 3.5 · 界面与流程 2.7 · 内容与世界 2.4 · 联机与运营 2.9 · 工程 4.8
 
 | 维度 | 分 | 据 | 现状与差距 |
 | --- | --- | --- | --- |
@@ -93,7 +93,7 @@ zig build proto                      # src/net/api.zig → web/proto/gen.ts
 | **联机与运营** | | | |
 | 联机 | 4 | 测 | 公网 Mac+Windows 对局过；预测、局域网、弱网与满载压测；单服务器 |
 | 账号匹配 | 3 | 测 | 房间列表、私有房、手动人机、复制邀请码；接口测试全过；匹配未经真人 |
-| 回放与观战 | 1.5 | 测 | 25 分钟 6 人局逐位重放；无界面、无观战 |
+| 回放与观战 | 3.5 | 测 | 游戏内回放：拖动跳转（最慢 9ms）、0.25–16 倍速、击杀推塔标记、跟随任一英雄、全图/一方视野；RL 评测局可录；无直播观战、无网页回放 |
 | 数据统计 | 1 | 测 | 只有无头 sim 文本输出 |
 | **工程** | | | |
 | 架构 | 6.5 | 看 | 模拟/表现分离、数据分层；英雄分发仍直连磐 |

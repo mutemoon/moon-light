@@ -314,7 +314,7 @@ def main(argv=None):
                 "scale": (scale.count, scale.mean, scale.var) if scale else None}, out / "state.pt")
     final = None
     if cfg.eval_games:
-        final = evaluate(policy, cfg.preset, cfg.eval_games, frameskip=cfg.frameskip)
+        final = evaluate(policy, cfg.preset, cfg.eval_games, frameskip=cfg.frameskip, record_dir=out / "replays")
         final.update(step=step, seconds=round(train_secs, 1))
         evals.append(final)
         mark(final)

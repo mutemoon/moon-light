@@ -12,6 +12,8 @@ const vfx = @import("vfx.zig");
 const text = @import("gfx/text.zig");
 const style = @import("style.zig");
 const Training = @import("training.zig").Training;
+const replay_view = @import("replay_view.zig");
+const app_replay = @import("app_replay.zig");
 const net_play = @import("net_play.zig");
 const lan_play = @import("lan_play.zig");
 const menu = @import("menu.zig");
@@ -100,6 +102,9 @@ pub const App = struct {
     stage: ?view.Stage = null,
     hide_ui: bool = false,
     training: ?Training = null,
+    /// Watching a recorded match instead of playing; `picking`: the front menu's replay list is open.
+    replay: ?*replay_view.Viewer = null,
+    picking: ?std.ArrayList(replay_view.Found) = null,
     net: ?*net_play.NetPlay = null,
     ident: u64 = 1,
     notice: []const u8 = "",
@@ -178,6 +183,8 @@ pub const App = struct {
         if (a.hosted) |h| h.finish();
         if (a.scan) |*s| s.deinit();
         if (a.net) |n| n.deinit();
+        app_replay.stop(a);
+        if (a.picking) |*l| replay_view.freeFound(l);
         a.g.destroy();
         a.gpa.destroy(a.fx);
         scatter.deinit(a.gpa);
@@ -205,6 +212,8 @@ pub const App = struct {
         a.hud = .{ .shop_open = false, .scoreboard = false };
         a.acc = 0;
     }
+
+    pub const watch = app_replay.watch;
 
     pub fn startTraining(a: *App, k: game.data.HeroKind) !void {
         try a.newGame(.{ .seed = a.seed, .player = k, .sandbox = true });
@@ -333,6 +342,7 @@ pub const App = struct {
     pub fn leave(a: *App) !void {
         a.pause = .{};
         a.training = null;
+        app_replay.stop(a);
         if (a.net != null) return a.leaveNet();
         a.seed +%= 1;
         // Attract mode until a hero is picked.
@@ -343,6 +353,7 @@ pub const App = struct {
         a.plat.clipboardSet(words);
     }
     fn matchKind(a: *const App) menu.Pause.Kind {
+        if (a.replay != null) return .replay;
         if (a.training != null) return .training;
         if (a.net == null) return .alone;
         if (a.hosted != null) return .lan_host;
@@ -365,7 +376,7 @@ pub const App = struct {
         const open = g.surrender[view_state.side].left > 0;
         if (a.voting and !open and g.winner == null) a.hud.say("投降没有通过", .{});
         a.voting = open;
-        if (menu.vote(ui, g, view_state.side)) |yes| g.command(g.player, .{ .surrender = yes });
+        if (a.replay == null) if (menu.vote(ui, g, view_state.side)) |yes| g.command(g.player, .{ .surrender = yes });
         if (g.winner != null and !a.pause.open and (menu.endButton(ui, a.in_match.len > 0) or input.hit(Key.enter))) return a.leave();
         switch (a.pause.draw(ui, a.matchKind(), g, view_state.side)) {
             .none => {},
@@ -468,7 +479,7 @@ pub const App = struct {
         if (a.training) |*t| if (!a.selecting and !a.pause.open) t.update(a.g, dt);
         a.acc += dt;
         if (a.net) |n| n.pump();
-        while (a.acc >= game.dt) : (a.acc -= game.dt) {
+        if (a.replay) |v| a.acc = v.advance(a.g, if (a.pause.open) 0 else dt) else while (a.acc >= game.dt) : (a.acc -= game.dt) {
             if (a.net) |n| try n.client.advance(a, mirrorGame) else if (!a.pause.open) a.g.tick();
         }
         const alpha = a.acc / game.dt;
@@ -483,14 +494,15 @@ pub const App = struct {
         if (!a.selecting and input.hit(Key.escape)) {
             if (hud.shop_open) hud.shop_open = false else if (a.attack_mode) a.attack_mode = false else a.pause.toggle();
         }
+        const watching = a.replay != null;
         if (!a.selecting and !a.pause.open) {
             const p = g.player;
             const mini = hud_mod.Hud.mapPick(ui);
-            if (input.hit(Key.p)) hud.shop_open = !hud.shop_open;
+            if (input.hit(Key.p) and !watching) hud.shop_open = !hud.shop_open;
             if (input.hit(Key.y)) cam.locked = !cam.locked;
             if (input.hit('M')) hud.say("音量 {d:.0}%", .{a.snd.cycleVolume() * 100});
             hud.scoreboard = input.down(Key.tab) or a.hold_board;
-            for (ability_keys, 0..) |k, i| switch (keyinput.skillAction(&input.keys, k)) {
+            if (a.replay) |v| app_replay.keys(a, v, &input.keys.pressed) else for (ability_keys, 0..) |k, i| switch (keyinput.skillAction(&input.keys, k)) {
                 .none => {},
                 .level => g.command(p, .{ .level = @intCast(i) }),
                 .cast => {
@@ -500,21 +512,27 @@ pub const App = struct {
                 },
             };
             // 隙 on a wall: the cursor steers the launch until he springs.
-            if (g.w.get(p, .hero)) |h| if (h.kind == .ash and h.kit.ash.phase == .vault and h.kit.ash.t > 0 and cursor.dist(aim_sent) > 30) {
+            if (!watching) if (g.w.get(p, .hero)) |h| if (h.kind == .ash and h.kit.ash.phase == .vault and h.kit.ash.t > 0 and cursor.dist(aim_sent) > 30) {
                 aim_sent = cursor;
                 g.command(p, .{ .aim = cursor });
             };
-            if (input.hit(Key.a)) a.attack_mode = true;
+            if (input.hit(Key.a)) a.attack_mode = !watching;
             if (input.hit(Key.s)) g.command(p, .stop);
             if (input.hit(Key.d)) g.command(p, .{ .blink = cursor });
             if (input.hit(Key.b)) g.command(p, .recall);
-            for (0..6) |i| if (input.hit(Key.key_1 + @as(c_int, @intCast(i)))) g.command(p, .{ .use_item = @intCast(i) });
-            if (plat_mod.is_ios) {
+            if (!watching) for (0..6) |i| if (input.hit(Key.key_1 + @as(c_int, @intCast(i)))) g.command(p, .{ .use_item = @intCast(i) });
+            if (watching) {
+                // Nothing is ordered; the minimap still moves the camera.
+                if (mini) |m| if (a.plat.mouseDownLeft()) {
+                    cam.locked = false;
+                    cam.at = m;
+                };
+            } else if (plat_mod.is_ios) {
                 if (!hud.shop_open and !hud.scoreboard and g.winner == null and !a.pause.open) a.touch.applyMatch(g, cam, ui, dt);
             } else {
                 if (input.click and mini == null and !over_ui and a.attack_mode) {
                     a.attack_mode = false;
-                    const t = hoverTarget(g, cursor);
+                    const t = pointer_frame.hoverTarget(g, cursor);
                     g.command(p, if (!t.isNone()) .{ .attack = t } else .{ .attack_move = cursor });
                     g.fx(cursor, .{ .kind = .ring, .dur = 0.3, .radius = 80, .color = style.ui.bad });
                 } else if (input.click and mini == null and !over_ui and cursor.dist(view.merchantPos(view_state.side)) < 220) a.hud.shop_open = !a.hud.shop_open;
@@ -526,7 +544,7 @@ pub const App = struct {
                     if (input.rclick) g.command(p, .{ .move = m });
                 } else if (input.rclick and !over_ui) {
                     a.attack_mode = false;
-                    const t = hoverTarget(g, cursor);
+                    const t = pointer_frame.hoverTarget(g, cursor);
                     if (!t.isNone()) {
                         g.command(p, .{ .attack = t });
                     } else {
@@ -537,7 +555,7 @@ pub const App = struct {
                 }
             }
             if (input.scroll != 0) cam.zoom = std.math.clamp(cam.zoom - input.scroll * 1.2, view.Camera.zoom_min, view.Camera.zoom_max);
-            if (cam.locked or input.down(Key.space)) {
+            if (cam.locked or (!watching and input.down(Key.space))) {
                 const ps = g.w.get(g.player, .pos).?;
                 cam.at = cam.at.lerp(ps.prev.lerp(ps.p, alpha), 1 - @exp(-dt * 14));
                 if (cam.at.dist(ps.p) > 2000) cam.at = ps.p;
@@ -570,13 +588,14 @@ pub const App = struct {
             const pp = g.w.get(g.player, .pos).?;
             const pos = pp.prev.lerp(pp.p, alpha);
             if (a.attack_mode) b.ring(pos, g.w.get(g.player, .stats).?.range + 0.65, 0.1, style.ui.physical, 0.7);
-            hover_t = hoverTarget(g, cursor);
+            hover_t = pointer_frame.hoverTarget(g, cursor);
             if (!hover_t.isNone()) b.ring(g.w.get(hover_t, .pos).?.p.mul(1.0 / map.unit_per_m), g.w.get(hover_t, .unit).?.radius / map.unit_per_m + 0.35, 0.12, style.ui.bad, 0.9);
             if (!a.hide_ui) {
                 hud.side = view_state.side;
                 hud.draw(ui, g, cam, alpha, dt);
                 if (plat_mod.is_ios and !hud.shop_open and !hud.scoreboard and g.winner == null and !a.pause.open) a.touch.drawOverlay(ui, g, &hud.shop_open, cam);
                 if (a.training) |*tr| if (tr.panel(ui, g, &input.keys.pressed)) |k| tr.switchTo(g, &a.fx.anims, &a.hud.store, k);
+                if (a.replay) |v| app_replay.panel(a, v);
             }
         } else if (a.lobby_open and a.net == null) {
             const ctrl = input.down(Key.left_ctrl) or input.down(Key.left_super);
@@ -598,6 +617,9 @@ pub const App = struct {
             }
             if (input.hit(Key.escape)) a.lobby_open = false;
             a.textInput(a.lobby_open and a.lobby.focus != null);
+        } else if (a.picking != null) {
+            try app_replay.list(a, b, time, input.hit(Key.escape));
+            g = a.g;
         } else {
             var pick: ?game.data.HeroKind = null;
             if (a.stage == null) pick = hud_mod.heroSelect(ui, &a.hovered);
@@ -614,7 +636,7 @@ pub const App = struct {
                 a.side ^= 1;
             } else if (a.net == null and a.stage == null) {
                 var want = menu.front(ui, a.online != null, if (a.online != null and a.lobby.v.state == .live) a.lobby.v.rooms_n else null, a.notice);
-                for ([_]c_int{ Key.o, Key.t, Key.l, Key.j }, [_]menu.Front{ .lobby, .train, .host, .join }) |k, w| if (input.hit(k)) {
+                for ([_]c_int{ Key.o, Key.t, Key.l, Key.j, Key.r }, [_]menu.Front{ .lobby, .train, .host, .join, .replay }) |k, w| if (input.hit(k)) {
                     want = w;
                 };
                 if (want) |w| switch (w) {
@@ -625,6 +647,7 @@ pub const App = struct {
                         try a.startTraining(@enumFromInt(a.hovered orelse 0));
                         g = a.g;
                     },
+                    .replay => app_replay.openList(a),
                 } else _ = a.lanMenu(ui);
             }
         }
@@ -673,26 +696,3 @@ pub const App = struct {
         a.frame_no += 1;
     }
 };
-
-/// Enemy under the cursor, with generous hit areas.
-fn hoverTarget(g: *Game, p: Vec2) game.Entity {
-    var best: game.Entity = .none;
-    var bd: f32 = std.math.floatMax(f32);
-    var q = g.w.query(&.{ .unit, .pos, .health });
-    while (q.next()) |row| {
-        if (!g.aimable(row.e, view_state.side)) continue;
-        const u = row.get(.unit);
-        // Units stand up toward the camera, so the body covers ground slightly beyond its feet.
-        const tall: f32 = switch (u.kind) {
-            .tower, .core, .barracks => 160,
-            .hero => 70,
-            else => 40,
-        };
-        const d = Vec2.segDist(p, row.get(.pos).p, row.get(.pos).p.add(.{ .x = 0, .y = tall * view.turnSign() })) - u.radius;
-        if (d < 50 and d < bd) {
-            bd = d;
-            best = row.e;
-        }
-    }
-    return best;
-}

@@ -44,6 +44,8 @@ const Feed = struct { t: f32, killer: [32]u8, kl: u8, victim: [32]u8, vl: u8, te
 
 pub const Hud = struct {
     shop_open: bool = false,
+    /// A replay: nothing can be bought or ordered.
+    watching: bool = false,
     shop_state: shop_ui.State = .{},
     scoreboard: bool = false,
     floats: [96]Float = undefined,
@@ -154,7 +156,7 @@ pub const Hud = struct {
         if (!g.w.get(g.player, .unit).?.alive and g.winner == null) {
             u.rect(.{ .x = 0, .y = 0, .w = u.w, .h = u.h }, shadeBg(0.45));
             u.shadowed(u.w / 2, 200, 30, .center, white, "复活倒计时 {d:.0}", .{@ceil(hero.respawn)});
-            u.shadowed(u.w / 2, 235, 15, .center, dim, if (is_ios) "死亡期间可点击「商店」购买装备" else "死亡期间可以按 P 购买装备", .{});
+            if (!h.watching) u.shadowed(u.w / 2, 235, 15, .center, dim, if (is_ios) "死亡期间可点击「商店」购买装备" else "死亡期间可以按 P 购买装备", .{});
         }
         if (h.banner_t > 0) {
             h.banner_t -= dt;
@@ -187,7 +189,7 @@ pub const Hud = struct {
             const sp_opt = cam.project(ps.prev.lerp(ps.p, alpha), height, u.w, u.h);
             const on = if (sp_opt) |sp| sp.x >= -80 and sp.x <= u.w + 80 and sp.y >= -40 and sp.y <= u.h + 40 else false;
             const sl = h.store.slot(r.e);
-            sl.live(un.alive, un.alive and on and g.seen(r.e, h.side), dt);
+            sl.live(un.alive, un.alive and on and (view.reveal or g.seen(r.e, h.side)), dt);
             if (!un.alive) continue;
 
             // Gauges step every frame, on screen or not, so they are current when a unit comes back.
@@ -377,7 +379,7 @@ pub const Hud = struct {
                     else => 1,
                 };
                 if (l != layer) continue;
-                const seen = g.seen(row.e, h.side);
+                const seen = view.reveal or g.seen(row.e, h.side);
                 const mk = &h.marks[row.e.index];
                 if (seen) {
                     mk.known = true;
