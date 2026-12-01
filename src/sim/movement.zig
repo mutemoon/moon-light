@@ -82,6 +82,20 @@ const Bodies = struct {
         return @intFromFloat(std.math.clamp(@floor(v / cell), 0, @as(f32, cells - 1)));
     }
 
+    /// A body (other than `self`) overlapping a circle of `radius` at `at`, if any.
+    fn near(b: *const Bodies, at: Vec2, radius: f32, self: types.Entity) ?usize {
+        const reach = radius + widest;
+        for (cellOf(at.y - reach)..cellOf(at.y + reach) + 1) |cy| for (cellOf(at.x - reach)..cellOf(at.x + reach) + 1) |cx| {
+            const c = cy * cells + cx;
+            for (b.order[b.start[c]..b.start[c + 1]]) |oi| {
+                const i: usize = oi;
+                if (b.e[i].eql(self)) continue;
+                if (Vec2.init(b.x[i], b.y[i]).dist(at) < radius + b.r[i]) return i;
+            }
+        };
+        return null;
+    }
+
     fn fill(b: *Bodies, g: *Game) void {
         b.n = 0;
         var q = g.w.query(&.{ .mover, .pos, .unit });
@@ -179,15 +193,35 @@ fn dodge(g: *Game, bodies: *const Bodies, self: types.Entity, radius: f32, p: Ve
     const i = best orelse return null;
     const at = Vec2.init(bodies.x[i], bodies.y[i]);
     const off = at.sub(p).dot(perp);
-    var side: f32 = if (off > 1) -1 else if (off < -1) 1 else blk: {
+    const lean: f32 = if (off > 1) -1 else if (off < -1) 1 else blk: {
         const turn = if (next) |nx| nx.sub(to).dot(perp) else 0;
         break :blk if (turn < 0) -1 else 1;
     };
-    const clear = radius + bodies.r[i] + dodge_gap;
-    for (0..2) |_| {
-        const aim = at.add(perp.mul(side * clear));
-        if (g.nav.walkable(aim) and g.nav.los(p, aim)) return aim;
-        side = -side;
+    // Try both sides; a side whose way out is narrower than us is no way at all, so walk out past every body
+    // there. Take the shorter detour (the side we lean to on a tie).
+    var pick: ?Vec2 = null;
+    var pick_off: f32 = std.math.floatMax(f32);
+    for ([_]f32{ lean, -lean }) |side| {
+        const lat = passLane(bodies, self, radius, p, dir, perp, best_t, off + side * (radius + bodies.r[i] + dodge_gap), side) orelse continue;
+        const aim = p.add(dir.mul(best_t)).add(perp.mul(lat));
+        if (@abs(lat) >= pick_off or !g.nav.walkable(aim) or !g.nav.los(p, aim)) continue;
+        pick = aim;
+        pick_off = @abs(lat);
+    }
+    return pick;
+}
+
+/// Sideways offset (from `p`, along `perp`) at distance `t` ahead where a body of `radius` fits, starting from
+/// `lat` and moving only towards `side`: each body in the way pushes it out past that body. Null when a crowd
+/// runs on past a few bodies.
+fn passLane(bodies: *const Bodies, self: types.Entity, radius: f32, p: Vec2, dir: Vec2, perp: Vec2, t: f32, start: f32, side: f32) ?f32 {
+    var lat = start;
+    for (0..6) |_| {
+        const spot = p.add(dir.mul(t)).add(perp.mul(lat));
+        const j = bodies.near(spot, radius + dodge_gap / 2, self) orelse return lat;
+        const out = Vec2.init(bodies.x[j], bodies.y[j]).sub(p).dot(perp) + side * (radius + bodies.r[j] + dodge_gap);
+        // Only ever further out on this side.
+        lat = if (side > 0) @max(lat + 1, out) else @min(lat - 1, out);
     }
     return null;
 }

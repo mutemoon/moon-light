@@ -691,3 +691,48 @@ test "a minion walking its lane goes around a standing hero without moving it" {
     try expect(g.w.get(g.player, .pos).?.p.dist(spot) < 1);
     try expect(g.w.get(minion, .pos).?.p.sub(a).dot(dir) > 900); // walked past
 }
+
+test "a hero does not squeeze into a gap narrower than itself: it goes around the pair" {
+    const comp = game.comp;
+    const Trip = struct { seconds: f32, budged: f32 };
+    const trip = struct {
+        fn go(blocked: bool, lean: f32) !Trip {
+            const g = try Game.create(std.testing.allocator, .{ .seed = 7, .sandbox = true });
+            defer g.destroy();
+            const lane_from = map.waypoint(2, 0, 3);
+            const dir = map.waypoint(2, 0, 4).sub(lane_from).norm();
+            const side = math.Vec2.init(-dir.y, dir.x);
+            const a = lane_from.add(dir.mul(800));
+            const b = a.add(dir.mul(1400));
+            const hero = g.player;
+            g.teleport(hero, a.add(side.mul(lean)));
+            // Two standing minions 80 apart edge to edge: the hero is 130 wide.
+            var pair: [2]game.Entity = undefined;
+            var spots: [2]math.Vec2 = undefined;
+            for (&pair, &spots, [_]f32{ -1, 1 }) |*e, *spot, s| {
+                spot.* = a.add(dir.mul(600)).add(side.mul(s * (40 + 36)));
+                e.* = g.w.spawnWith(.{
+                    .pos = comp.Position{ .p = spot.*, .prev = spot.* },
+                    .unit = comp.Unit{ .kind = .melee, .team = 0, .radius = 36, .alive = blocked },
+                    .health = comp.Health{ .hp = 500, .max = 500 },
+                    .stats = data.Stats{ .hp = 500 },
+                    .mover = comp.Mover{},
+                    .order = comp.Order{},
+                });
+            }
+            g.command(hero, .{ .move = b });
+            const t0 = g.time;
+            while (g.time - t0 < 10 and g.w.get(hero, .pos).?.p.dist(b) > 30) g.tick();
+            var budged: f32 = 0;
+            for (pair, spots) |e, spot| budged = @max(budged, g.w.get(e, .pos).?.p.dist(spot));
+            return .{ .seconds = g.time - t0, .budged = budged };
+        }
+    }.go;
+    const open = try trip(false, 0);
+    // Aimed straight at the gap, and a little off to either side of it.
+    for ([_]f32{ 0, 20, -20 }) |lean| {
+        const blocked = try trip(true, lean);
+        try expect(blocked.seconds < open.seconds * 1.15);
+        try expect(blocked.budged < 1);
+    }
+}
