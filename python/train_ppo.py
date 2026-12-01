@@ -60,6 +60,7 @@ def args_parser():
     a("--reward", default="{}", help='JSON reward weights over the env defaults, e.g. {"gold":0.01}')
     a("--max-minutes", type=float, default=30, help="training matches truncate here (evaluation always 30)")
     a("--foe-power", type=float, default=1.0, help="curriculum: share of enemy-hero damage the agent keeps (evaluation always 1)")
+    a("--agent-hero", default="ash", help="ash (隙) or warden (磐: the mirror match, a sanity check)")
     a("--init", default="", help="start from these weights (model.pt), fresh optimizer and counters")
     a("--torch-threads", type=int, default=1)
     a("--eval-games", type=int, default=50, help="final fixed-seed evaluation (0 = skip; 200 for a result, 50 to screen)")
@@ -125,7 +126,7 @@ def main(argv=None):
     state = torch.load(out / "state.pt", weights_only=False) if cfg.resume else None
 
     half = cfg.envs // 2
-    kw = dict(preset=cfg.preset, threads=cfg.threads, frameskip=cfg.frameskip, reward=json.loads(cfg.reward), max_minutes=cfg.max_minutes, foe_power=cfg.foe_power)
+    kw = dict(preset=cfg.preset, threads=cfg.threads, frameskip=cfg.frameskip, reward=json.loads(cfg.reward), max_minutes=cfg.max_minutes, foe_power=cfg.foe_power, agent_hero=cfg.agent_hero)
     envs = [MoonEnv(num_envs=half, seed=cfg.seed * 1000 + h, **kw) for h in (0, 1)]
     for e in envs:
         e.reset()
@@ -273,7 +274,7 @@ def main(argv=None):
 
         eval_win = ""
         if step >= next_eval:
-            ev = evaluate(policy, cfg.preset, cfg.eval_every_games, frameskip=cfg.frameskip)
+            ev = evaluate(policy, cfg.preset, cfg.eval_every_games, frameskip=cfg.frameskip, agent_hero=cfg.agent_hero)
             ev.update(step=step, seconds=round(train_secs, 1))
             evals.append(ev)
             eval_win = round(ev["win_rate"], 4)
@@ -319,7 +320,7 @@ def main(argv=None):
                 "scale": (scale.count, scale.mean, scale.var) if scale else None}, out / "state.pt")
     final = None
     if cfg.eval_games:
-        final = evaluate(policy, cfg.preset, cfg.eval_games, frameskip=cfg.frameskip, record_dir=out / "replays")
+        final = evaluate(policy, cfg.preset, cfg.eval_games, frameskip=cfg.frameskip, record_dir=out / "replays", agent_hero=cfg.agent_hero)
         final.update(step=step, seconds=round(train_secs, 1))
         evals.append(final)
         mark(final)
