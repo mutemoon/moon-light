@@ -43,7 +43,9 @@ pub fn main(init: std.process.Init) !void {
     defer walker.deinit();
     while (try walker.next(io)) |entry| {
         if (entry.kind != .file or !std.mem.endsWith(u8, entry.path, ".zig")) continue;
-        try files.append(gpa, try gpa.dupe(u8, entry.path));
+        const rel = try gpa.dupe(u8, entry.path);
+        std.mem.replaceScalar(u8, rel, '\\', '/');
+        try files.append(gpa, rel);
     }
     std.mem.sort([]const u8, files.items, {}, lessThan);
 

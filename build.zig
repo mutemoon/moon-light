@@ -388,6 +388,33 @@ pub fn build(b: *std.Build) void {
     run_sim.addPassthruArgs();
     b.step("sim", "Run headless bot matches: -- [seeds] [max_minutes]").dependOn(&run_sim.step);
 
+    const simbench = b.addExecutable(.{ .name = "moba-simbench", .root_module = b.createModule(.{
+        .root_source_file = b.path("src/simbench.zig"),
+        .target = target,
+        .optimize = .fast,
+    }) });
+    const run_simbench = b.addRunArtifact(simbench);
+    run_simbench.addPassthruArgs();
+    b.step("simbench", "Sim throughput: -- [threads] [ticks_per_thread] [verify]").dependOn(&run_simbench.step);
+
+    // RL environment: a shared library for python/moonrl (docs/rl.md) and its Zig-side benchmark.
+    const rl_lib = b.addLibrary(.{ .linkage = .dynamic, .name = "moonrl", .root_module = b.createModule(.{
+        .root_source_file = b.path("src/rl_capi.zig"),
+        .target = target,
+        .optimize = .fast,
+        .link_libc = true,
+    }) });
+    b.step("rl", "RL environment library -> zig-out/lib/libmoonrl.{dylib,so}").dependOn(&b.addInstallArtifact(rl_lib, .{}).step);
+    const rl_bench = b.addExecutable(.{ .name = "moba-rl-bench", .root_module = b.createModule(.{
+        .root_source_file = b.path("src/rl_bench.zig"),
+        .target = target,
+        .optimize = .fast,
+        .link_libc = true,
+    }) });
+    const run_rl_bench = b.addRunArtifact(rl_bench);
+    run_rl_bench.addPassthruArgs();
+    b.step("rl-bench", "RL batch throughput without Python: -- [envs] [threads] [steps] [frameskip] [5v5|1v1]; -- baseline [matches] [5v5|1v1]").dependOn(&run_rl_bench.step);
+
     const test_fast_cfg = b.addOptions();
     test_fast_cfg.addOption(bool, "slow", false);
     const test_mod = b.createModule(.{

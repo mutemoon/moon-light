@@ -1,3 +1,4 @@
+const std = @import("std");
 const math = @import("../math.zig");
 const ecs = @import("../ecs.zig");
 const data = @import("data.zig");
@@ -42,6 +43,16 @@ pub const Mover = struct {
     goal: Vec2 = .{},
     repath: f32 = 0,
     stuck: f32 = 0,
+    /// where the last step started: progress is measured from here, after others' bodies have stopped it
+    from: Vec2 = .{},
+    /// A planned way round bodies on the path (detour.zig): walk `detour[detour_i..detour_n]`, then resume the
+    /// path at `detour_rejoin`.
+    detour: [6]Vec2 = @splat(.{}),
+    detour_n: u8 = 0,
+    detour_i: u8 = 0,
+    detour_rejoin: usize = 0,
+    /// seconds until another detour may be planned
+    detour_wait: f32 = 0,
     moving: bool = false,
     dash_t: f32 = 0,
     dash_vel: Vec2 = .{},
@@ -77,10 +88,25 @@ pub const Buff = struct {
 pub const Buffs = struct {
     pub const max_count = 512;
     list: [10]Buff = @splat(.{}),
+    /// Bit k set while some entry has kind k, so `has` reads one word instead of the whole list. Derived from
+    /// `list`: kept by `add`, `remove` and `settle` (call it after changing kinds in place); hash.zig skips it.
+    kinds: u16 = 0,
 
+    fn bit(k: BuffKind) u16 {
+        return @as(u16, 1) << @intCast(@intFromEnum(k));
+    }
     pub fn has(b: *const Buffs, k: BuffKind) bool {
-        for (b.list) |x| if (x.kind == k) return true;
-        return false;
+        const yes = b.kinds & bit(k) != 0;
+        if (std.debug.runtime_safety) std.debug.assert(yes == for (b.list) |x| {
+            if (x.kind == k) break true;
+        } else false);
+        return yes;
+    }
+    /// Recounts `kinds` from the list.
+    pub fn settle(b: *Buffs) void {
+        var m: u16 = 0;
+        for (b.list) |x| m |= bit(x.kind);
+        b.kinds = m & ~bit(.none);
     }
     /// Same-kind effects refresh instead of stacking; shields stack.
     pub fn add(b: *Buffs, n: Buff) void {
@@ -97,12 +123,16 @@ pub const Buffs = struct {
             }
             if (x.kind == .none and free == null) free = x;
         }
-        if (free) |f| f.* = n;
+        if (free) |f| {
+            f.* = n;
+            b.kinds |= bit(n.kind) & ~bit(.none);
+        }
     }
     pub fn remove(b: *Buffs, k: BuffKind) void {
         for (&b.list) |*x| if (x.kind == k) {
             x.* = .{};
         };
+        b.kinds &= ~bit(k);
     }
 };
 

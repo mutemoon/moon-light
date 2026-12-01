@@ -124,6 +124,12 @@ pub fn World(comptime Spec: type, comptime capacity: u16) type {
             return if (i == absent) null else &s.data[i];
         }
 
+        /// Every stored value of one component, in storage order (the order queries driven by it visit).
+        pub fn items(w: *Self, comptime tag: Tag) []T(tag) {
+            const s = w.store(tag);
+            return s.data[0..s.len];
+        }
+
         pub fn has(w: *Self, e: Entity, comptime tag: Tag) bool {
             return w.get(e, tag) != null;
         }

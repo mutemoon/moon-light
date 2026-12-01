@@ -135,11 +135,16 @@ test "shields absorb before health, kills pay gold and respawn" {
     try expect(g.inFountain(b));
 }
 
-test "waves spawn on every lane and siege minions come every third wave" {
+test "waves leave in single file on every lane and siege minions come every third wave" {
     const g = try newGame();
     defer g.destroy();
     freeze(g);
     run(g, game.first_wave + 0.1);
+    var first: u32 = 0;
+    var q0 = g.w.query(&.{.lane});
+    while (q0.next()) |_| first += 1;
+    try expect(first == 2 * 3); // single file: one doll per lane and team at a time
+    run(g, 6 * Game.file_gap);
     var n: u32 = 0;
     var q = g.w.query(&.{.lane});
     while (q.next()) |_| n += 1;
@@ -208,6 +213,7 @@ test "broken barracks strengthen the enemy wave, then relight unless the high gr
     g.next_wave = 0;
     g.tick();
     g.next_wave = 1e9;
+    run(g, 6 * Game.file_gap); // the whole file is out
     var own: u32 = 0;
     var strong: u32 = 0;
     var mq = g.w.query(&.{ .lane, .unit });
@@ -635,4 +641,188 @@ test "sandbox switchHero resets kit, attack, buffs, and projectiles" {
     g.switchHero(g.player, .warden);
     try expect(h.kind == .warden);
     try expect(g.w.get(g.player, .attack).?.proj_speed == data.hero(.warden).projectile_speed);
+}
+
+test "a hero walks around a body standing in its way, which never budges" {
+    const comp = game.comp;
+    const Trip = struct { seconds: f32, closest: f32 };
+    const trip = struct {
+        fn go(blocked: bool) !Trip {
+            const g = try Game.create(std.testing.allocator, .{ .seed = 7, .sandbox = true });
+            defer g.destroy();
+            const lane_from = map.waypoint(2, 0, 3); // the long straight of the bottom lane
+            const dir = map.waypoint(2, 0, 4).sub(lane_from).norm();
+            const a = lane_from.add(dir.mul(800));
+            const b = a.add(dir.mul(1400));
+            try expect(g.nav.los(a, b));
+            const hero = g.player;
+            g.teleport(hero, a);
+            const spot = a.add(dir.mul(600));
+            const body = g.w.spawnWith(.{
+                .pos = comp.Position{ .p = spot, .prev = spot },
+                .unit = comp.Unit{ .kind = .melee, .team = 0, .radius = 40, .alive = blocked },
+                .health = comp.Health{ .hp = 500, .max = 500 },
+                .stats = data.Stats{ .hp = 500 },
+                .mover = comp.Mover{},
+                .order = comp.Order{},
+            });
+            g.command(hero, .{ .move = b });
+            var closest: f32 = 1e9;
+            const t0 = g.time;
+            while (g.time - t0 < 10 and g.w.get(hero, .pos).?.p.dist(b) > 30) {
+                g.tick();
+                closest = @min(closest, g.w.get(hero, .pos).?.p.dist(g.w.get(body, .pos).?.p));
+            }
+            if (blocked) try expect(g.w.get(body, .pos).?.p.dist(spot) < 1); // never shoved aside
+            return .{ .seconds = g.time - t0, .closest = closest };
+        }
+    }.go;
+    const open = try trip(false);
+    const blocked = try trip(true);
+    // Barely slower than an empty lane, and never driven into the body.
+    try expect(blocked.seconds < open.seconds * 1.1);
+    try expect(blocked.closest > 65 + 40 - 10);
+}
+
+test "a minion walking its lane goes around a standing hero without moving it" {
+    const g = try Game.create(std.testing.allocator, .{ .seed = 7, .sandbox = true });
+    defer g.destroy();
+    const lane_from = map.waypoint(2, 0, 3);
+    const dir = map.waypoint(2, 0, 4).sub(lane_from).norm();
+    const a = lane_from.add(dir.mul(800));
+    const spot = a.add(dir.mul(400));
+    g.teleport(g.player, spot);
+    const minion = g.spawnMinion(.melee, 0, 2, a, false);
+    run(g, 4);
+    try expect(g.w.get(g.player, .pos).?.p.dist(spot) < 1);
+    try expect(g.w.get(minion, .pos).?.p.sub(a).dot(dir) > 900); // walked past
+}
+
+test "a hero does not squeeze into a gap narrower than itself: it goes around the pair" {
+    const comp = game.comp;
+    const Trip = struct { seconds: f32, budged: f32 };
+    const trip = struct {
+        fn go(blocked: bool, lean: f32) !Trip {
+            const g = try Game.create(std.testing.allocator, .{ .seed = 7, .sandbox = true });
+            defer g.destroy();
+            const lane_from = map.waypoint(2, 0, 3);
+            const dir = map.waypoint(2, 0, 4).sub(lane_from).norm();
+            const side = math.Vec2.init(-dir.y, dir.x);
+            const a = lane_from.add(dir.mul(800));
+            const b = a.add(dir.mul(1400));
+            const hero = g.player;
+            g.teleport(hero, a.add(side.mul(lean)));
+            // Two standing minions 80 apart edge to edge: the hero is 130 wide.
+            var pair: [2]game.Entity = undefined;
+            var spots: [2]math.Vec2 = undefined;
+            for (&pair, &spots, [_]f32{ -1, 1 }) |*e, *spot, s| {
+                spot.* = a.add(dir.mul(600)).add(side.mul(s * (40 + 36)));
+                e.* = g.w.spawnWith(.{
+                    .pos = comp.Position{ .p = spot.*, .prev = spot.* },
+                    .unit = comp.Unit{ .kind = .melee, .team = 0, .radius = 36, .alive = blocked },
+                    .health = comp.Health{ .hp = 500, .max = 500 },
+                    .stats = data.Stats{ .hp = 500 },
+                    .mover = comp.Mover{},
+                    .order = comp.Order{},
+                });
+            }
+            g.command(hero, .{ .move = b });
+            const t0 = g.time;
+            while (g.time - t0 < 10 and g.w.get(hero, .pos).?.p.dist(b) > 30) g.tick();
+            var budged: f32 = 0;
+            for (pair, spots) |e, spot| budged = @max(budged, g.w.get(e, .pos).?.p.dist(spot));
+            return .{ .seconds = g.time - t0, .budged = budged };
+        }
+    }.go;
+    const open = try trip(false, 0);
+    // Aimed straight at the gap, and a little off to either side of it.
+    for ([_]f32{ 0, 20, -20 }) |lean| {
+        const blocked = try trip(true, lean);
+        try expect(blocked.seconds < open.seconds * 1.15);
+        try expect(blocked.budged < 1);
+    }
+}
+
+test "passing a hero, standing or coming the other way, never twitches back and forth" {
+    const Run = struct { seconds: f32, flips: u32 };
+    const pass = struct {
+        /// `oncoming`: the other hero walks the opposite way along a line `offset` to the side.
+        fn go(oncoming: bool, offset: f32) !Run {
+            const g = try Game.create(std.testing.allocator, .{ .seed = 7, .sandbox = true });
+            defer g.destroy();
+            const lane_from = map.waypoint(2, 0, 3);
+            const dir = map.waypoint(2, 0, 4).sub(lane_from).norm();
+            const side = math.Vec2.init(-dir.y, dir.x);
+            const a = lane_from.add(dir.mul(800));
+            const b = a.add(dir.mul(1400));
+            const me = g.player;
+            const foe = g.heroes[1][0];
+            g.teleport(me, a);
+            if (oncoming) {
+                g.teleport(foe, b.add(side.mul(offset)));
+                g.command(foe, .{ .move = a.add(side.mul(offset)) });
+            } else g.teleport(foe, a.add(dir.mul(700)).add(side.mul(offset)));
+            g.command(me, .{ .move = b });
+            var flips: u32 = 0;
+            var last = math.Vec2{};
+            const t0 = g.time;
+            while (g.time - t0 < 10 and g.w.get(me, .pos).?.p.dist(b) > 30) {
+                const before = g.w.get(me, .pos).?.p;
+                g.tick();
+                const step = g.w.get(me, .pos).?.p.sub(before);
+                if (step.len() > 1) {
+                    const s = step.norm();
+                    if (last.len() > 0 and s.dot(last) < 0.2) flips += 1; // turned more than ~80 degrees in one tick
+                    last = s;
+                }
+            }
+            return .{ .seconds = g.time - t0, .flips = flips };
+        }
+    }.go;
+    const open = try pass(false, 5000);
+    var bad: u32 = 0;
+    for ([_]bool{ false, true }) |oncoming| for ([_]f32{ 0, 15, 40, 70, 100, 125, -40, -100 }) |offset| {
+        const r = try pass(oncoming, offset);
+        if (r.flips > 2 or r.seconds > open.seconds * 1.3) std.debug.print("pass oncoming={} offset={d}: {d:.2}s (open {d:.2}s), {d} flips\n", .{ oncoming, offset, r.seconds, open.seconds, r.flips });
+        bad += @intFromBool(r.flips > 2 or r.seconds >= open.seconds * 1.3);
+    };
+    try expect(bad == 0);
+}
+
+test "a wall of standing bodies across the way: walk round its end, never into it" {
+    const comp = game.comp;
+    const g = try Game.create(std.testing.allocator, .{ .seed = 7, .sandbox = true });
+    defer g.destroy();
+    const lane_from = map.waypoint(2, 0, 3);
+    const dir = map.waypoint(2, 0, 4).sub(lane_from).norm();
+    const side = math.Vec2.init(-dir.y, dir.x);
+    const a = lane_from.add(dir.mul(800));
+    const b = a.add(dir.mul(1400));
+    const hero = g.player;
+    g.teleport(hero, a);
+    // Five minions shoulder to shoulder (gaps 30 wide), slightly off the hero's line.
+    var wall: [5]game.Entity = undefined;
+    var spots: [5]math.Vec2 = undefined;
+    for (&wall, &spots, 0..) |*e, *spot, k| {
+        spot.* = a.add(dir.mul(600)).add(side.mul((@as(f32, @floatFromInt(k)) - 1.6) * 102));
+        e.* = g.w.spawnWith(.{
+            .pos = comp.Position{ .p = spot.*, .prev = spot.* },
+            .unit = comp.Unit{ .kind = .melee, .team = 0, .radius = 36 },
+            .health = comp.Health{ .hp = 500, .max = 500 },
+            .stats = data.Stats{ .hp = 500 },
+            .mover = comp.Mover{},
+            .order = comp.Order{},
+        });
+    }
+    g.command(hero, .{ .move = b });
+    const t0 = g.time;
+    var closest: f32 = 1e9;
+    while (g.time - t0 < 10 and g.w.get(hero, .pos).?.p.dist(b) > 30) {
+        g.tick();
+        for (wall) |e| closest = @min(closest, g.w.get(e, .pos).?.p.dist(g.w.get(hero, .pos).?.p));
+    }
+    try expect(g.w.get(hero, .pos).?.p.dist(b) <= 30); // got there
+    try expect(g.time - t0 < 6.5);
+    try expect(closest > 65 + 36 - 5); // never pressed into anyone
+    for (wall, spots) |e, spot| try expect(g.w.get(e, .pos).?.p.dist(spot) < 1);
 }

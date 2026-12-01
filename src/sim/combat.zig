@@ -348,7 +348,9 @@ pub fn buffSystem(g: *Game) void {
     while (q.next()) |r| {
         const hp = r.get(.health);
         var shield: f32 = 0;
-        for (&r.get(.buffs).list) |*b| {
+        const bs = r.get(.buffs);
+        defer bs.settle(); // entries may have run out
+        for (&bs.list) |*b| {
             if (b.kind == .none) continue;
             b.time -= dt;
             if (b.time <= 0 or (b.kind == .shield and b.value <= 0)) {

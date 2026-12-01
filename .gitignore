@@ -11,3 +11,6 @@ web/server/.cloudflare/
 ios/Frameworks/
 ios/MoonMoba.xcodeproj/
 ios/build/
+python/.venv/
+__pycache__/
+*.egg-info/

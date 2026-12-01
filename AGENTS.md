@@ -15,7 +15,7 @@ zig build look -- <主题>             # 出图 zig-out/look/<主题>.png 并打
    主题: road lan net:IP:端口/房间码 lobby:网址|邮箱|密码（都需开着服务器） smoke map tower props glow ui train bench hero:K anim:K walk:K fx:K cast:K:A|Q|W|E|R hit:K metrics:K camps   K=warden
 zig build plan                       # 地图平面 → zig-out/look/plan.png（地图只改 src/sim/moon.map）
 zig build sketch                     # 剪影方案 → zig-out/look/sketch.png
-zig build sim -- 40 60 warden        # 无头对局：平衡与崩溃
+zig build sim -- 40 60 warden        # 无头对局：平衡与崩溃；simbench -- 8 100000 测吞吐，-- 1 1 verify 出确定性摘要
 zig build sfx -- 120 420             # 音效表 + 听到的一段对局 → zig-out/sfx/*.wav
 zig build net -- bench               # 协议工具：fingerprint|record|verify|bench|soak，末行 JSON
 zig build proto                      # src/net/api.zig → web/proto/gen.ts
@@ -39,7 +39,7 @@ zig build proto                      # src/net/api.zig → web/proto/gen.ts
 ## 评分（2026-11-24）
 目标：**均衡**，任何时刻都像成熟产品。0 没有 · 2 原型 · 4 能玩 · 6 可上架 · 8 商业水准 · 10 标杆。
 据：测=有数据 看=看过图 无=功能缺失。每次由用户选方向；推进后凭新证据改分，一次最多 +2（从 0 起最多到 3），退步要扣，没有新图或新数据不许加分；改分同时改均值。
-总均 **3.6**：画面 5.1 · 声音 0.7 · 玩法 3.4 · 界面与流程 2.7 · 内容与世界 2.4 · 联机与运营 2.4 · 工程 4.8
+总均 **3.6**：画面 5.1 · 声音 0.7 · 玩法 3.5 · 界面与流程 2.7 · 内容与世界 2.4 · 联机与运营 2.4 · 工程 4.8
 
 | 维度 | 分 | 据 | 现状与差距 |
 | --- | --- | --- | --- |
@@ -63,7 +63,7 @@ zig build proto                      # src/net/api.zig → web/proto/gen.ts
 | 英雄数量 | 2 | 测 | 磐、隙（隙为用户破例）；第三位按铁律 7 暂停 |
 | 英雄机制 | 5.5 | 看 | 裂痕资源成立、可反制；只验证过镜像对局 |
 | 打击感 | 5 | 看 | 受击面开裂、三种伤害三种形状、沿力道后仰；停顿手感未经人试 |
-| 操作手感 | 4.5 | 测 | 有缓冲与攻击移动；闪现 5 米可用；起步急停无过渡 |
+| 操作手感 | 5 | 测 | 有缓冲与攻击移动；闪现 5 米可用；单位互不推挤，走路者提前绕开（单个小兵多耗时 53%→2%）；起步急停无过渡 |
 | 地图布局 | 5.5 | 测 | 方图、宽路薄墙、河口两岸草丛；100 局 55:45、中位 23.1 分；无地标与战略点 |
 | 塔与推进 | 4.5 | 测 | 外、内、高地塔、坯窑、门牙塔逐级；坯窑可复燃；无目标连线、损毁阶段 |
 | 节奏与局长 | 4 | 测 | 5v5 后 60 局 18.9–30.0 分、中位 23.2；中期缺目标 |
@@ -97,7 +97,7 @@ zig build proto                      # src/net/api.zig → web/proto/gen.ts
 | 数据统计 | 1 | 测 | 只有无头 sim 文本输出 |
 | **工程** | | | |
 | 架构 | 6.5 | 看 | 模拟/表现分离、数据分层；英雄分发仍直连磐 |
-| 性能 | 5 | 测 | 最重 15.8ms（改地面前同机 14.8）、顶点 142 万（空闲机器；有负载时波动大）；tick 24µs（寻路偏贵） |
+| 性能 | 5.5 | 测 | 最重 15.8ms（改地面前同机 14.8）、顶点 142 万（空闲机器；有负载时波动大）；sim 单核 3.8 万 tick/s、8 线程 18 万（局部规划与 JPS 各约一成） |
 | 包体与加载 | 5 | 测 | 包 7.0/8.7MB，首次打开本机约 10 秒生成网格；未量化，弱机时间未测 |
 | 构建迭代 | 7 | 测 | 代码 3s、地图 9s、雕刻约 12s |
 | 自动化测试 | 4.5 | 测 | 18 条，含标尺回归（改回旧值即失败）；无画面回归 |
@@ -117,8 +117,8 @@ zig build proto                      # src/net/api.zig → web/proto/gen.ts
 | docs/heroes.md / jungle.md | 动英雄或玩法（只读对应一节）/ 动野区、野怪、buff |
 | docs/standard.md | 英雄验收条目与审阅流程 |
 | docs/arch.md | 动渲染/ECS/构建 |
-| docs/net-arch.md | 动 src/net、web、服务器、数据库、CI |
-| docs/web.md | 动 web/ 或控制面 |
+| docs/net-arch.md / web.md | 动 src/net、服务器、数据库、CI / 动 web/ 或控制面 |
+| docs/rl.md | 动 src/rl、python/、强化学习训练 |
 | docs/symbols.md | 找声明的文件与行号（`zig build symbols` 生成，`check` 校验不过期） |
 
 文档写法：祈使句、表格、不写历史和理由散文。行数预算由 lint 强制，超了就删旧的。
