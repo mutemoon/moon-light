@@ -62,6 +62,9 @@ pub const Game = struct {
     time: f32 = 0,
     next_wave: f32 = first_wave,
     wave: u32 = 0,
+    /// The current wave's next doll (`wave_kinds` index; past the end once all are out) and when it leaves.
+    file: u8 = wave_kinds.len,
+    file_at: f32 = 0,
     damage: std.ArrayList(DamageEvent) = .empty,
     events: std.ArrayList(Event) = .empty,
     player: Entity = .none,
@@ -488,28 +491,34 @@ pub const Game = struct {
         g.w.flush();
     }
 
+    /// Seconds between two dolls of a wave: each lane's wave leaves its kiln in single file.
+    pub const file_gap: f32 = 0.5;
+    const wave_kinds = [_]data.UnitKind{ .melee, .melee, .melee, .siege, .ranged, .ranged, .ranged };
+
     fn waveSystem(g: *Game) void {
-        if (g.time < g.next_wave) return;
-        g.next_wave += wave_interval;
-        g.wave += 1;
-        for (0..2) |ord| for (0..map.lane_count) |l| {
-            const t = (ord + g.wave) % 2; // neither side always acts first
-            const team: u8 = @intCast(t);
-            const lane: u8 = @intCast(l);
-            const start = map.waypoint(l, team, 0);
-            const back = map.waypoint(l, team, 0).sub(map.waypoint(l, team, 1)).norm();
-            const side = Vec2.init(-back.y, back.x);
-            const breached = g.lane_open[1 - t][l];
-            const kinds = [_]data.UnitKind{ .melee, .melee, .melee, .siege, .ranged, .ranged, .ranged };
-            for (kinds, 0..) |k, i| {
+        if (g.time >= g.next_wave) {
+            g.next_wave += wave_interval;
+            g.wave += 1;
+            g.file = 0;
+            g.file_at = g.time;
+        }
+        while (g.file < wave_kinds.len and g.time >= g.file_at) : ({
+            g.file += 1;
+            g.file_at += file_gap;
+        }) {
+            const i = g.file;
+            const k = wave_kinds[i];
+            for (0..2) |ord| for (0..map.lane_count) |l| {
+                const t = (ord + g.wave) % 2; // neither side always acts first
+                const team: u8 = @intCast(t);
+                const breached = g.lane_open[1 - t][l];
                 if (i == 0 and g.lane_open[t][l]) continue; // a cold kiln fires one doll fewer
                 if (k == .siege and g.wave % 3 != 0 and !breached) continue;
-                const row: f32 = if (i < 3) -420 else if (i == 3) -340 else -280;
-                const off: f32 = (@as(f32, @floatFromInt(i % 3)) - 1) * 110;
-                const p = start.add(back.mul(row)).add(side.mul(off));
-                _ = g.spawnMinion(k, team, lane, g.nav.snap(p), breached and k == .siege);
-            }
-        };
+                const start = map.waypoint(l, team, 0);
+                const back = start.sub(map.waypoint(l, team, 1)).norm();
+                _ = g.spawnMinion(k, team, @intCast(l), g.nav.snap(start.add(back.mul(-420))), breached and k == .siege);
+            };
+        }
     }
 
     fn heroSystem(g: *Game) void {

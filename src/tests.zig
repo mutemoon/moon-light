@@ -135,11 +135,16 @@ test "shields absorb before health, kills pay gold and respawn" {
     try expect(g.inFountain(b));
 }
 
-test "waves spawn on every lane and siege minions come every third wave" {
+test "waves leave in single file on every lane and siege minions come every third wave" {
     const g = try newGame();
     defer g.destroy();
     freeze(g);
     run(g, game.first_wave + 0.1);
+    var first: u32 = 0;
+    var q0 = g.w.query(&.{.lane});
+    while (q0.next()) |_| first += 1;
+    try expect(first == 2 * 3); // single file: one doll per lane and team at a time
+    run(g, 6 * Game.file_gap);
     var n: u32 = 0;
     var q = g.w.query(&.{.lane});
     while (q.next()) |_| n += 1;
@@ -208,6 +213,7 @@ test "broken barracks strengthen the enemy wave, then relight unless the high gr
     g.next_wave = 0;
     g.tick();
     g.next_wave = 1e9;
+    run(g, 6 * Game.file_gap); // the whole file is out
     var own: u32 = 0;
     var strong: u32 = 0;
     var mq = g.w.query(&.{ .lane, .unit });

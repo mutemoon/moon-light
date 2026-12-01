@@ -16,7 +16,7 @@ pub fn of(g: *Game) u64 {
         }
     }
     put(&h, g.prng.s);
-    inline for (.{ "time", "next_wave", "wave", "team_kills", "towers_lost", "lane_open", "winner", "surrender", "absent", "camps" }) |n| put(&h, @field(g, n));
+    inline for (.{ "time", "next_wave", "wave", "file", "file_at", "team_kills", "towers_lost", "lane_open", "winner", "surrender", "absent", "camps" }) |n| put(&h, @field(g, n));
     return h.final();
 }
 
@@ -37,6 +37,8 @@ fn put(h: *Hasher, v: anytype) void {
             // Path points past `len` are undefined.
             for (v.path[0..v.len]) |p| put(h, p);
             inline for (s.field_names) |n| if (!comptime std.mem.eql(u8, n, "path")) put(h, @field(v, n));
+        } else if (T == comp.Buffs) {
+            put(h, v.list); // `kinds` is derived from it
         } else if (T == comp.Hero) {
             // Undo slots past `undo_n` are undefined (reused memory: they made the digest differ run to run).
             for (v.undo_buf[0..v.undo_n]) |u| put(h, u);
