@@ -88,6 +88,9 @@ class MoonEnv:
         fog: bool = True,
         swap_sides: bool = True,
         reward: dict | None = None,
+        leash: float | None = None,
+        leash_grace: float = 5,
+        waves: int | None = None,
         seed: int = 1,
         record: int = 0,
         record_dir: str | os.PathLike = "replays",
@@ -106,6 +109,10 @@ class MoonEnv:
             "swap_sides": swap_sides,
             "seed": seed,
             "reward": reward or {},
+            # 1v1 means laning against the bot mid: 15 m from the mid lane's centre line, base excepted
+            "leash": (1500.0 if preset == "1v1" and seats is None else 0.0) if leash is None else float(leash),
+            "leash_grace": leash_grace,
+            "waves": (0b010 if preset == "1v1" and seats is None else 0b111) if waves is None else int(waves),  # 1v1: mid waves only
             "record": record,
             "record_dir": str(record_dir),
         }

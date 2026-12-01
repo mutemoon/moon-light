@@ -11,9 +11,10 @@ const replay = @import("net/replay.zig");
 
 pub fn preset(name: []const u8) env.Config {
     var c: env.Config = .{};
-    if (std.mem.eql(u8, name, "1v1")) for (c.seats[1..], 1..) |*s, i| {
-        s.control = if (i == 5) .bot else .none;
-    };
+    if (std.mem.eql(u8, name, "1v1")) {
+        for (c.seats[1..], 1..) |*s, i| s.control = if (i == 5) .bot else .none;
+        c.waves = 0b010;
+    }
     return c;
 }
 
@@ -29,7 +30,10 @@ pub fn main(init: std.process.Init) !void {
         var cfg = preset("5v5");
         cfg.num_envs = if (it.next()) |s| try std.fmt.parseInt(u32, s, 10) else 4;
         cfg.max_minutes = if (it.next()) |s| try std.fmt.parseFloat(f32, s) else 3;
-        if (it.next()) |s| cfg.seats = preset(s).seats;
+        if (it.next()) |s| {
+            cfg.seats = preset(s).seats;
+            cfg.waves = preset(s).waves;
+        }
         return recordCheck(init, cfg);
     }
     const envs = try std.fmt.parseInt(u32, first, 10);
@@ -37,7 +41,10 @@ pub fn main(init: std.process.Init) !void {
     const steps = if (it.next()) |s| try std.fmt.parseInt(u32, s, 10) else 2000;
     var cfg = preset("5v5");
     if (it.next()) |s| cfg.frameskip = try std.fmt.parseInt(u32, s, 10);
-    if (it.next()) |s| cfg.seats = preset(s).seats;
+    if (it.next()) |s| {
+        cfg.seats = preset(s).seats;
+        cfg.waves = preset(s).waves;
+    }
     cfg.num_envs = envs;
     cfg.threads = threads;
 
@@ -151,7 +158,7 @@ fn play(j: *Job) void {
                 .none => .none,
             } };
         }
-        const g = game.Game.create(std.heap.smp_allocator, .{ .seed = i + 1, .roster = roster }) catch @panic("oom");
+        const g = game.Game.create(std.heap.smp_allocator, .{ .seed = i + 1, .roster = roster, .lanes = j.cfg.waves }) catch @panic("oom");
         defer g.destroy();
         while (g.winner == null and g.time < j.cfg.max_minutes * 60) {
             g.tick();

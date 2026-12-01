@@ -31,6 +31,7 @@ pub const Reward = struct {
     xp: f32 = 0.0005,
     dealt: f32 = 0.001, // per point of damage to enemy heroes
     taken: f32 = -0.0005, // per point of damage taken
+    off_lane: f32 = -0.02, // per step outside the leash (`Config.leash`)
 };
 
 pub const Config = struct {
@@ -44,6 +45,12 @@ pub const Config = struct {
     seed: u64 = 1,
     view: f32 = 2000, // entity list radius, units
     reward: Reward = .{},
+    /// Lane leash, units from the mid lane's centre line (0 = off). Outside it (own base excepted) costs
+    /// `reward.off_lane` a step; staying out `leash_grace` seconds forfeits the match (a loss, −`reward.win`).
+    leash: f32 = 0,
+    /// Lanes that send waves (bit per lane, mid = 0b010); the 1v1 preset sends mid only.
+    waves: u8 = 0b111,
+    leash_grace: f32 = 5,
     /// Record the first `record` matches of every row as replays (`zig build run -- --replay F`); needs `fog`.
     record: u32 = 0,
     /// Where replays go, one file per match: `r<row>-e<episode>-<win|loss|draw>.moonrep`.
@@ -80,7 +87,7 @@ pub const dists = [_]f32{ 150, 400, 800 };
 pub const action_dims = [4]u32{ act_types, dirs, dists.len, 1 + ent_k };
 pub const mask_n = act_types + 1 + ent_k;
 
-pub const stat_names = [_][]const u8{ "return", "steps", "win", "kills", "deaths", "assists", "cs", "gold", "dealt", "taken", "minutes", "level" };
+pub const stat_names = [_][]const u8{ "return", "steps", "win", "kills", "deaths", "assists", "cs", "gold", "dealt", "taken", "minutes", "level", "off_lane", "forfeit" };
 pub const stat_n = stat_names.len;
 
 const wf: f32 = map.width;
@@ -101,6 +108,8 @@ const Agent = struct {
     steps: u32 = 0,
     dealt: f32 = 0,
     taken: f32 = 0,
+    off_steps: u32 = 0, // steps ended outside the leash
+    off_run: u32 = 0, // consecutive ones
     // this step's event sums
     step_gold: f32 = 0,
     step_dealt: f32 = 0,
@@ -333,7 +342,7 @@ pub const Batch = struct {
                 .none => .none,
             } };
         }
-        const g = Game.create(b.gpa, .{ .seed = seed, .roster = roster, .fog = b.cfg.fog }) catch @panic("oom");
+        const g = Game.create(b.gpa, .{ .seed = seed, .roster = roster, .fog = b.cfg.fog, .lanes = b.cfg.waves }) catch @panic("oom");
         env.g = g;
         if (record) {
             const t = b.gpa.create(Tape) catch @panic("oom");
@@ -370,6 +379,24 @@ pub const Batch = struct {
         var name: [256]u8 = undefined;
         const path = std.fmt.bufPrint(&name, "{s}/r{d:0>3}-e{d}-{s}.moonrep", .{ b.cfg.record_dir, row, episode, outcome }) catch return;
         std.Io.Dir.cwd().writeFile(b.io.?.io(), .{ .sub_path = path, .data = bytes }) catch |e| std.debug.print("replay {s}: {t}\n", .{ path, e });
+    }
+
+    /// Alive, outside its own base, and farther than `leash` from the mid lane's centre line.
+    fn offLane(g: *Game, ag: *const Agent, leash: f32) bool {
+        if (!g.w.get(ag.e, .unit).?.alive) return false;
+        const p = g.w.get(ag.e, .pos).?.p;
+        if (p.dist(map.forTeam(map.fountain, ag.team)) < base_radius) return false;
+        const lane = map.lanes[1];
+        var best: f32 = std.math.inf(f32);
+        for (lane[0 .. lane.len - 1], lane[1..]) |a, c| best = @min(best, segDist(p, a, c));
+        return best > leash;
+    }
+    const base_radius: f32 = 2500;
+
+    fn segDist(p: Vec2, a: Vec2, c: Vec2) f32 {
+        const ab = c.sub(a);
+        const t = std.math.clamp(p.sub(a).dot(ab) / @max(ab.dot(ab), 1e-6), 0, 1);
+        return p.dist(a.add(ab.mul(t)));
     }
 
     fn teamOf(swapped: bool, seat: usize) u8 {
@@ -420,19 +447,28 @@ pub const Batch = struct {
             g.events.clearRetainingCapacity();
         }
         const w = b.cfg.reward;
-        const over = g.winner != null;
+        var forfeit: ?u8 = null; // the team whose agent strayed off its lane too long
+        if (b.cfg.leash > 0 and g.winner == null) for (agents) |*ag| {
+            const off = offLane(g, ag, b.cfg.leash);
+            ag.off_run = if (off) ag.off_run + 1 else 0;
+            ag.off_steps += @intFromBool(off);
+            if (@as(f32, @floatFromInt(ag.off_run * b.cfg.frameskip)) * types.dt > b.cfg.leash_grace) forfeit = ag.team;
+        };
+        const winner: ?u8 = g.winner orelse if (forfeit) |t| 1 - t else null;
+        const over = winner != null;
         const trunc = !over and g.time >= @as(f32, @floatFromInt(b.max_ticks)) * types.dt;
         for (agents, 0..) |*ag, a| {
             const h = g.w.get(ag.e, .hero).?;
             const xp = totalXp(h);
             var r: f32 = 0;
+            if (b.cfg.leash > 0 and ag.off_run > 0) r += w.off_lane;
             r += w.kill * @as(f32, @floatFromInt(h.kills - ag.kills));
             r += w.death * @as(f32, @floatFromInt(h.deaths - ag.deaths));
             r += w.assist * @as(f32, @floatFromInt(h.assists - ag.assists));
             r += w.tower * @as(f32, @floatFromInt(g.towers_lost[1 - ag.team] - env.lost[1 - ag.team]));
             r += w.tower_lost * @as(f32, @floatFromInt(g.towers_lost[ag.team] - env.lost[ag.team]));
             r += w.gold * ag.step_gold + w.xp * (xp - ag.xp) + w.dealt * ag.step_dealt + w.taken * ag.step_taken;
-            if (g.winner) |win| r += if (win == ag.team) w.win else -w.win;
+            if (winner) |win| r += if (win == ag.team) w.win else -w.win;
             ag.kills = h.kills;
             ag.deaths = h.deaths;
             ag.assists = h.assists;
@@ -447,13 +483,15 @@ pub const Batch = struct {
             b.buf.truncations[row] = @intFromBool(trunc);
             if (over or trunc) {
                 const s = b.buf.stats[row * stat_n ..][0..stat_n];
-                const win: f32 = if (g.winner) |wt| @floatFromInt(@intFromBool(wt == ag.team)) else 0.5;
-                s.* = .{ ag.ret, @floatFromInt(ag.steps), win, @floatFromInt(h.kills), @floatFromInt(h.deaths), @floatFromInt(h.assists), @floatFromInt(h.cs), h.total_gold, ag.dealt, ag.taken, g.time / 60, @floatFromInt(h.level) };
+                const win: f32 = if (winner) |wt| @floatFromInt(@intFromBool(wt == ag.team)) else 0.5;
+                const off = @as(f32, @floatFromInt(ag.off_steps)) / @as(f32, @floatFromInt(@max(ag.steps, 1)));
+                const lost_lane: f32 = @floatFromInt(@intFromBool(forfeit == ag.team));
+                s.* = .{ ag.ret, @floatFromInt(ag.steps), win, @floatFromInt(h.kills), @floatFromInt(h.deaths), @floatFromInt(h.assists), @floatFromInt(h.cs), h.total_gold, ag.dealt, ag.taken, g.time / 60, @floatFromInt(h.level), off, lost_lane };
             }
         }
         env.lost = g.towers_lost;
         if (over or trunc) {
-            if (env.tape) |t| b.save(t, i, env.episode - 1, if (g.winner) |wt| (if (wt == agents[0].team) "win" else "loss") else "draw");
+            if (env.tape) |t| b.save(t, i, env.episode - 1, if (winner) |wt| (if (wt == agents[0].team) "win" else "loss") else "draw");
             b.newMatch(i);
         }
         b.observeEnv(i);

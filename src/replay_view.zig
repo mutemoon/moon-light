@@ -73,7 +73,7 @@ pub const Viewer = struct {
     }
 
     pub fn options(v: *const Viewer) game.Options {
-        return .{ .seed = v.tape.header.seed, .roster = v.tape.header.roster, .side = v.follow / game.team_size };
+        return .{ .seed = v.tape.header.seed, .roster = v.tape.header.roster, .lanes = v.tape.header.lanes, .side = v.follow / game.team_size };
     }
 
     pub fn close(v: *Viewer) void {

@@ -45,7 +45,7 @@ test "codec: the wire layout only changes on purpose" {
     try std.testing.expectEqual(golden_fingerprint, replay.fingerprint ^ game.map.terrain.fingerprint);
 }
 const golden_cast = [_]u8{ 0x24, 0x00, 0x32, 0x00, 0xC8, 0x00 };
-const golden_fingerprint: u64 = 17941382514250699001;
+const golden_fingerprint: u64 = 11133237654078345443;
 
 test "fuzz: arbitrary bytes decode to an error or a command the simulation survives" {
     if (!test_cfg.slow) return;

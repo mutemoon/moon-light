@@ -22,6 +22,7 @@ python/.venv/bin/python python/bench.py --envs 64 --steps 12000   # 端到端吞
 | 换边 | `swap_sides`：按种子随机换边；观测与动作都在己方坐标系（己方基地在左下），红方镜像 |
 | 一步 | 应用动作 → 自动加点出装（`ai.upkeep`，同机器人）→ 推进 `frameskip` 帧（默认 4 = 133ms，7.5 次/秒） |
 | 结束 | 胜负 = terminal；超过 `max_minutes`（默认 30）= truncation；同一步内自动重开，该行即新局首个观测 |
+| 1v1 | 只出中路兵（`waves` 位掩码，存入回放头）；绳 `leash` 1500（15 米）：离中路中线超出（己方基地除外）每步 `off_lane` −0.02，连续 5 秒（`leash_grace`）判负 |
 | 迷雾 | 默认开：只看得到 `g.seen` 为真的单位（与机器人同等信息）；`fog:false` 全开 |
 | 确定 | 结果只取决于种子与动作序列，与线程数无关；智能体的落点取 1/8 单位（回放精度）；改 sim 后 `simbench -- 1 1 verify` 摘要须不变 |
 
@@ -54,7 +55,7 @@ python/.venv/bin/python python/bench.py --envs 64 --steps 12000   # 端到端吞
 | 经验 | +0.0005 每点 |
 | 对敌方英雄伤害 / 承受伤害 | +0.001 / −0.0005 每点 |
 
-局末写 `stats`：return steps win kills deaths assists cs gold dealt taken minutes level（`info["episode"]` 为均值）。
+局末写 `stats`：return steps win kills deaths assists cs gold dealt taken minutes level off_lane forfeit（`info["episode"]` 为均值）。
 
 ## 吞吐（M2 4P+4E，64 局，整局平均，2026-12-01，负载 5–9）
 | 配置 | 智能体步/秒 | 帧/秒 |
@@ -64,7 +65,7 @@ python/.venv/bin/python python/bench.py --envs 64 --steps 12000   # 端到端吞
 | 1v1，仅调用 | 34,800 | 139,400 |
 | 同时 simbench 8 线程全机器人局 | — | 156,000 |
 
-单线程实测观测与动作每步约 5µs（一帧约 26µs）；瓶颈是 sim 本身。基线：机器人隙 5v5 胜率 0.27、1v1 胜率 0.07（各 400 局）。
+单线程实测观测与动作每步约 5µs（一帧约 26µs）；瓶颈是 sim 本身。基线：机器人隙 5v5 胜率 0.27、1v1 胜率 0.025（只出中路兵；三路出兵时 0.07）（各 400 局）。
 
 ## 训练（python/train_ppo.py，torch CPU 单线程）
 | 项 | 定 |
@@ -75,5 +76,4 @@ python/.venv/bin/python python/bench.py --envs 64 --steps 12000   # 端到端吞
 | 记录 | 每次一行 `python/experiments.jsonl`（配置、种子、步数、秒、止损原因、评测、里程碑）；曲线 `python/runs/<id>/curve.csv`；`plot.py [--tag T --metric cs\|win] [--table]` |
 | 淘汰 | `asha.py --grid '{"lr":[..]}' --seeds 2 --rungs 2e6,4e6,8e6 -- 共同参数`：每轮按种子均值砍半；NaN、价值爆炸、熵塌缩记 −∞ |
 | 网络 | 1352→256→256 共享躯干；类型与目标头带掩码，目标在类型之后采样（attack 不选空目标）；该类型不用的头不计 logp/熵 |
-| 现最好 | 1v1：`--max-minutes 10 --lr 1e-3 --ent 0.02 --reward '{"gold":0.01,"xp":0.002,"taken":-0.0002,"death":-0.5}'`，12 分钟 1300 万步，评测 0.11（基线 0.07）、补刀 84 |
-| 坑 | 默认奖励 + 30 分钟局：出线被打死后学会躲泉水（评测 0.035）；10 分钟截断当终局处理（未自举）；同批局同时截断，曲线成台阶 |
+| 坑 | 默认奖励 + 30 分钟局学会躲泉水；旧 1v1（三路出兵、无绳）绕去无人边路吃兵，评测 0.11 作废；10 分钟截断未自举；曲线成台阶 |

@@ -52,6 +52,8 @@ pub const Options = struct {
     fog: bool = true,
     /// Networked and recorded matches: overrides player/side/autoplay for control and hero picks.
     roster: ?types.Roster = null,
+    /// Lanes that send waves, one bit per lane (map.lanes order); 1v1 training sends mid only.
+    lanes: u8 = 0b111,
 };
 
 pub const Game = struct {
@@ -61,6 +63,7 @@ pub const Game = struct {
     prng: std.Random.DefaultPrng,
     time: f32 = 0,
     next_wave: f32 = first_wave,
+    lanes: u8 = 0b111,
     wave: u32 = 0,
     /// The current wave's next doll (`wave_kinds` index; past the end once all are out) and when it leaves.
     file: u8 = wave_kinds.len,
@@ -103,7 +106,7 @@ pub const Game = struct {
         errdefer w.deinit();
         const nav = try gpa.create(map.Nav);
         nav.reset();
-        g.* = .{ .gpa = gpa, .w = w, .nav = nav, .prng = .init(opt.seed) };
+        g.* = .{ .gpa = gpa, .w = w, .nav = nav, .prng = .init(opt.seed), .lanes = opt.lanes };
         for (0..2) |ord| {
             const t = (ord + opt.seed) % 2;
             const team: u8 = @intCast(t);
@@ -561,6 +564,7 @@ pub const Game = struct {
             const i = g.file;
             const k = wave_kinds[i];
             for (0..2) |ord| for (0..map.lane_count) |l| {
+                if ((g.lanes >> @intCast(l)) & 1 == 0) continue;
                 const t = (ord + g.wave) % 2; // neither side always acts first
                 const team: u8 = @intCast(t);
                 const breached = g.lane_open[1 - t][l];
