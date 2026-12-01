@@ -545,9 +545,7 @@ fn frame(team: u8, p: Vec2) Vec2 {
 fn teach(g: *Game, ag: *Agent, frameskip: u32) [4]i32 {
     const noop: [4]i32 = .{ 0, 0, 0, 0 };
     if (!g.w.get(ag.e, .unit).?.alive) return noop;
-    ag.up.think -= @as(f32, @floatFromInt(frameskip)) * types.dt;
-    if (ag.up.think > 0) return noop;
-    ag.up.think = 0.2;
+    _ = frameskip; // the brain decides every step (a bot thinks every 0.2 s): no unobservable timer in the labels
     const Grab = struct {
         cmd: ?game.Command = null,
         fn send(ctx: *anyopaque, c: game.Command) void {

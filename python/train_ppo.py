@@ -61,6 +61,7 @@ def args_parser():
     a("--max-minutes", type=float, default=30, help="training matches truncate here (evaluation always 30)")
     a("--foe-power", type=float, default=1.0, help="curriculum: share of enemy-hero damage the agent keeps (evaluation always 1)")
     a("--agent-hero", default="ash", help="ash (隙) or warden (磐: the mirror match, a sanity check)")
+    a("--vf-warmup", type=int, default=0, help="first N updates train only the value head (after --init)")
     a("--init", default="", help="start from these weights (model.pt), fresh optimizer and counters")
     a("--torch-threads", type=int, default=1)
     a("--eval-games", type=int, default=50, help="final fixed-seed evaluation (0 = skip; 200 for a result, 50 to screen)")
@@ -174,6 +175,7 @@ def main(argv=None):
     v_hist = []
     low_ent = 0
     high_v = 0
+    updates = 0
 
     next_eval = (step // cfg.eval_every + 1) * cfg.eval_every if cfg.eval_every > 0 else float("inf")  # after resume too
 
@@ -253,7 +255,7 @@ def main(argv=None):
                 ad = (ad - ad.mean()) / (ad.std() + 1e-8)
                 pg = torch.max(-ad * ratio, -ad * ratio.clamp(1 - cfg.clip, 1 + cfg.clip)).mean()
                 vl = 0.5 * (value - b_ret[idx]).square().mean()
-                loss = pg + cfg.vf * vl - cfg.ent * ent.mean()
+                loss = cfg.vf * vl if updates < cfg.vf_warmup else pg + cfg.vf * vl - cfg.ent * ent.mean()
                 opt.zero_grad()
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(policy.parameters(), cfg.max_grad)
@@ -263,6 +265,7 @@ def main(argv=None):
                     kl = ((ratio - 1) - lr_).mean()
                     cf = ((ratio - 1).abs() > cfg.clip).float().mean()
                 stats.append([pg.item(), vl.item(), ent.mean().item(), tent.mean().item(), kl.item(), cf.item()])
+        updates += 1
         train_secs += time.perf_counter() - t_start
         pg_l, v_l, ent_m, tent_m, kl_m, cf_m = np.mean(stats, 0)
 
