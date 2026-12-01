@@ -61,6 +61,8 @@ def args_parser():
     a("--max-minutes", type=float, default=30, help="training matches truncate here (evaluation always 30)")
     a("--foe-power", type=float, default=1.0, help="curriculum: share of enemy-hero damage the agent keeps (evaluation always 1)")
     a("--agent-hero", default="ash", help="ash (隙) or warden (磐: the mirror match, a sanity check)")
+    a("--ref", default="", help="reference policy for --kl-ref (default: --init)")
+    a("--kl-ref", type=float, default=0, help="KL penalty toward the --init policy (keeps what cloning taught)")
     a("--vf-warmup", type=int, default=0, help="first N updates train only the value head (after --init)")
     a("--init", default="", help="start from these weights (model.pt), fresh optimizer and counters")
     a("--torch-threads", type=int, default=1)
@@ -138,6 +140,10 @@ def main(argv=None):
     policy = Policy(obs_n, envs[0].action_dims, cfg.hidden, cfg.layers)
     if cfg.init:
         policy.load_state_dict(torch.load(cfg.init, weights_only=False)["state"])
+    ref = None
+    if cfg.init and cfg.kl_ref > 0:
+        from moonrl.policy import load as load_policy
+        ref = load_policy(cfg.ref or cfg.init)
     opt = torch.optim.Adam(policy.parameters(), lr=cfg.lr, eps=1e-5)
     scale = RewardScale(N, cfg.gamma) if cfg.norm_reward else None
 
@@ -256,6 +262,12 @@ def main(argv=None):
                 pg = torch.max(-ad * ratio, -ad * ratio.clamp(1 - cfg.clip, 1 + cfg.clip)).mean()
                 vl = 0.5 * (value - b_ret[idx]).square().mean()
                 loss = cfg.vf * vl if updates < cfg.vf_warmup else pg + cfg.vf * vl - cfg.ent * ent.mean()
+                if ref is not None:
+                    with torch.no_grad():
+                        lr_ref, _, _, _ = ref.evaluate(b_obs[idx], b_mask[idx], b_act[idx])
+                    lr_ref = lr_ref.clamp_min(-30)
+                    d = lr_ref - lp
+                    loss = loss + cfg.kl_ref * ((d.exp() - 1) - d).mean()  # k3 estimate of KL(pi || ref)
                 opt.zero_grad()
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(policy.parameters(), cfg.max_grad)
