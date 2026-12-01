@@ -151,7 +151,7 @@ const dodge_gap: f32 = 15;
 /// other way): beside the nearest one, on the side it is already off-centre to (else the side the path turns to
 /// next). Someone walking the same way is followed, not passed. Null when the way is clear, the blocker is what it is
 /// walking to, or neither side is walkable.
-fn dodge(g: *Game, bodies: *const Bodies, self: types.Entity, radius: f32, p: Vec2, to: Vec2, next: ?Vec2) ?Vec2 {
+fn dodge(g: *Game, bodies: *const Bodies, m: *comp.Mover, self: types.Entity, radius: f32, p: Vec2, to: Vec2, next: ?Vec2) ?Vec2 {
     const d = to.sub(p);
     const l = d.len();
     if (l < 1) return null;
@@ -193,22 +193,50 @@ fn dodge(g: *Game, bodies: *const Bodies, self: types.Entity, radius: f32, p: Ve
     const i = best orelse return null;
     const at = Vec2.init(bodies.x[i], bodies.y[i]);
     const off = at.sub(p).dot(perp);
-    const lean: f32 = if (off > 1) -1 else if (off < -1) 1 else blk: {
+    // Keep the side chosen while the pass goes on (blockers trade places as we move); else pass on the side it leaves open (left when dead ahead,
+    // unless the path turns right), so two walkers meeting head-on both keep left and slip past each other.
+    const locked = m.dodge_side != 0; // still stepping around the same knot of bodies as last tick
+    const lean: f32 = if (locked) m.dodge_side else if (off > 20) -1 else if (off < -20) 1 else blk: {
         const turn = if (next) |nx| nx.sub(to).dot(perp) else 0;
-        break :blk if (turn < 0) -1 else 1;
+        break :blk if (turn < -20) -1 else 1;
     };
-    // Try both sides; a side whose way out is narrower than us is no way at all, so walk out past every body
-    // there. Take the shorter detour (the side we lean to on a tie).
+    // A side whose way out is narrower than us is no way at all, so walk out past every body there. Switch from
+    // the leaning side only for a clearly shorter detour (never while locked), so the choice does not flicker.
     var pick: ?Vec2 = null;
     var pick_off: f32 = std.math.floatMax(f32);
-    for ([_]f32{ lean, -lean }) |side| {
+    var pick_side: f32 = 0;
+    for ([_]f32{ lean, -lean }, 0..) |side, k| {
+        if (k == 1 and locked and pick != null) break;
         const lat = passLane(bodies, self, radius, p, dir, perp, best_t, off + side * (radius + bodies.r[i] + dodge_gap), side) orelse continue;
         const aim = p.add(dir.mul(best_t)).add(perp.mul(lat));
-        if (@abs(lat) >= pick_off or !g.nav.walkable(aim) or !g.nav.los(p, aim)) continue;
+        const margin: f32 = if (k == 1) 40 else 0;
+        if (@abs(lat) + margin >= pick_off or !g.nav.walkable(aim) or !g.nav.los(p, aim)) continue;
         pick = aim;
         pick_off = @abs(lat);
+        pick_side = side;
+    }
+    if (pick != null) {
+        m.dodge_e = bodies.e[i];
+        m.dodge_side = pick_side;
     }
     return pick;
+}
+
+/// Moves from `p` by `d`, but slides along any body the step would run into instead of entering it (the inward
+/// part of the step is dropped), then along walls.
+fn glide(g: *Game, bodies: *const Bodies, self: types.Entity, radius: f32, p: Vec2, d: Vec2) Vec2 {
+    var step = d;
+    for (0..2) |_| {
+        const j = bodies.near(p.add(step), radius, self) orelse break;
+        const out = p.sub(Vec2.init(bodies.x[j], bodies.y[j]));
+        const ol = out.len();
+        if (ol < 1e-3) break;
+        const n = out.mul(1 / ol);
+        const inward = step.dot(n);
+        if (inward >= 0) break;
+        step = step.sub(n.mul(inward));
+    }
+    return slide(g, p, step);
 }
 
 /// Sideways offset (from `p`, along `perp`) at distance `t` ahead where a body of `radius` fits, starting from
@@ -258,13 +286,19 @@ pub fn system(g: *Game) void {
         // Step around whoever stands in the way: shouldering through is not allowed.
         if (m.i < m.len) {
             const next: ?Vec2 = if (m.i + 1 < m.len) m.path[m.i + 1] else null;
-            if (dodge(g, &bodies, r.e, u.radius, pos.p, m.path[m.i], next)) |aim| {
+            const aim_or = dodge(g, &bodies, m, r.e, u.radius, pos.p, m.path[m.i], next);
+            if (aim_or == null) {
+                m.dodge_e = .none;
+                m.dodge_side = 0;
+            }
+            if (aim_or) |aim| {
                 const d = aim.sub(pos.p);
                 const l = d.len();
                 if (l > 1) {
                     const step = @min(budget, l);
-                    pos.p = slide(g, pos.p, d.mul(step / l));
-                    pos.face = d.angle();
+                    const was = pos.p;
+                    pos.p = glide(g, &bodies, r.e, u.radius, pos.p, d.mul(step / l));
+                    if (pos.p.dist(was) > 0.5) pos.face = pos.p.sub(was).angle();
                     budget = 0;
                 }
             }
@@ -278,8 +312,9 @@ pub fn system(g: *Game) void {
                 continue;
             }
             const step = @min(budget, l);
-            pos.p = slide(g, pos.p, d.mul(step / l));
-            pos.face = d.angle();
+            const was = pos.p;
+            pos.p = glide(g, &bodies, r.e, u.radius, pos.p, d.mul(step / l));
+            pos.face = if (pos.p.dist(was) > 0.5) pos.p.sub(was).angle() else d.angle();
             budget -= step;
             if (step == l) m.i += 1;
         }

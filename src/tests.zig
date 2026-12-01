@@ -736,3 +736,49 @@ test "a hero does not squeeze into a gap narrower than itself: it goes around th
         try expect(blocked.budged < 1);
     }
 }
+
+test "passing a hero, standing or coming the other way, never twitches back and forth" {
+    const Run = struct { seconds: f32, flips: u32 };
+    const pass = struct {
+        /// `oncoming`: the other hero walks the opposite way along a line `offset` to the side.
+        fn go(oncoming: bool, offset: f32) !Run {
+            const g = try Game.create(std.testing.allocator, .{ .seed = 7, .sandbox = true });
+            defer g.destroy();
+            const lane_from = map.waypoint(2, 0, 3);
+            const dir = map.waypoint(2, 0, 4).sub(lane_from).norm();
+            const side = math.Vec2.init(-dir.y, dir.x);
+            const a = lane_from.add(dir.mul(800));
+            const b = a.add(dir.mul(1400));
+            const me = g.player;
+            const foe = g.heroes[1][0];
+            g.teleport(me, a);
+            if (oncoming) {
+                g.teleport(foe, b.add(side.mul(offset)));
+                g.command(foe, .{ .move = a.add(side.mul(offset)) });
+            } else g.teleport(foe, a.add(dir.mul(700)).add(side.mul(offset)));
+            g.command(me, .{ .move = b });
+            var flips: u32 = 0;
+            var last = math.Vec2{};
+            const t0 = g.time;
+            while (g.time - t0 < 10 and g.w.get(me, .pos).?.p.dist(b) > 30) {
+                const before = g.w.get(me, .pos).?.p;
+                g.tick();
+                const step = g.w.get(me, .pos).?.p.sub(before);
+                if (step.len() > 1) {
+                    const s = step.norm();
+                    if (last.len() > 0 and s.dot(last) < 0.2) flips += 1; // turned more than ~80 degrees in one tick
+                    last = s;
+                }
+            }
+            return .{ .seconds = g.time - t0, .flips = flips };
+        }
+    }.go;
+    const open = try pass(false, 5000);
+    var bad: u32 = 0;
+    for ([_]bool{ false, true }) |oncoming| for ([_]f32{ 0, 15, 40, 70, 100, 125, -40, -100 }) |offset| {
+        const r = try pass(oncoming, offset);
+        if (r.flips > 2 or r.seconds > open.seconds * 1.3) std.debug.print("pass oncoming={} offset={d}: {d:.2}s (open {d:.2}s), {d} flips\n", .{ oncoming, offset, r.seconds, open.seconds, r.flips });
+        bad += @intFromBool(r.flips > 2 or r.seconds >= open.seconds * 1.3);
+    };
+    try expect(bad == 0);
+}

@@ -44,6 +44,9 @@ pub const Mover = struct {
     stuck: f32 = 0,
     /// where the last step started: progress is measured from here, after others' bodies have stopped it
     from: Vec2 = .{},
+    /// the body last stepped around and on which side (+1 left of the heading), kept so a pass does not flip
+    dodge_e: Entity = .none,
+    dodge_side: f32 = 0,
     moving: bool = false,
     dash_t: f32 = 0,
     dash_vel: Vec2 = .{},
