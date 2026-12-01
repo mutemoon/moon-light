@@ -93,6 +93,7 @@ class MoonEnv:
         waves: int | None = None,
         foe_power: float = 1.0,
         agent_hero: str = "ash",
+        teacher: bool = False,
         seed: int = 1,
         record: int = 0,
         record_dir: str | os.PathLike = "replays",
@@ -115,6 +116,7 @@ class MoonEnv:
             "leash": (1500.0 if preset == "1v1" and seats is None else 0.0) if leash is None else float(leash),
             "leash_grace": leash_grace,
             "foe_power": foe_power,
+            "teacher": teacher,  # bot brain plays the agent seats; env.actions holds its encoded orders after each step
             "waves": (0b010 if preset == "1v1" and seats is None else 0b111) if waves is None else int(waves),  # 1v1: mid waves only
             "record": record,
             "record_dir": str(record_dir),

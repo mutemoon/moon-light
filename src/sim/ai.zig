@@ -240,6 +240,12 @@ pub fn botSystem(g: *Game) void {
     }
 }
 
+/// One bot decision for `e` now, whoever controls it (RL teacher: the env records what a bot would order).
+pub fn thinkFor(g: *Game, e: Entity, bot: *comp.Bot) void {
+    const w = g.w;
+    think(g, e, bot, w.get(e, .hero).?, w.get(e, .unit).?, w.get(e, .pos).?.p, w.get(e, .health).?, w.get(e, .stats).?);
+}
+
 /// Distance meaning "nothing found".
 const far: f32 = 1e9;
 

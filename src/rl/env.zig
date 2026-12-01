@@ -54,6 +54,9 @@ pub const Config = struct {
     /// Curriculum: agents keep only this share of the damage enemy heroes deal them (the rest is healed back at
     /// once). 1 = the real opponent; recorded matches are only faithful at 1.
     foe_power: f32 = 1,
+    /// Demonstrations: the bot brain plays each agent seat; the step's `actions` are ignored and overwritten with the
+    /// bot's order encoded in the action space (what was applied). Not with `record`.
+    teacher: bool = false,
     /// Record the first `record` matches of every row as replays (`zig build run -- --replay F`); needs `fog`.
     record: u32 = 0,
     /// Where replays go, one file per match: `r<row>-e<episode>-<win|loss|draw>.moonrep`.
@@ -155,7 +158,7 @@ const Tape = struct {
 pub const Buffers = struct {
     obs: [*]f32,
     mask: [*]u8,
-    actions: [*]const i32,
+    actions: [*]i32, // written back in teacher mode
     rewards: [*]f32,
     terminals: [*]u8,
     truncations: [*]u8,
@@ -416,6 +419,7 @@ pub const Batch = struct {
             const row = (i * b.na + a) * 4;
             const h = g.w.get(ag.e, .hero).?;
             if (env.tape) |t| g.tap = .{ .ctx = t, .see = Tape.see };
+            if (b.cfg.teacher) b.buf.actions[row..][0..4].* = teach(g, ag, b.cfg.frameskip);
             act(g, ag, b.buf.actions[row..][0..4].*);
             const rank = h.rank;
             if (env.tape) |t| t.holding = true;
@@ -536,6 +540,87 @@ fn totalXp(h: *const comp.Hero) f32 {
 fn frame(team: u8, p: Vec2) Vec2 {
     return if (team == 0) p else map.turned(p);
 }
+/// What the bot brain would order this step, as an action (noop when it does not think or only shops). The order is
+/// caught, not applied: `act` applies its encoding, so the demonstration is exactly what the action space can do.
+fn teach(g: *Game, ag: *Agent, frameskip: u32) [4]i32 {
+    const noop: [4]i32 = .{ 0, 0, 0, 0 };
+    if (!g.w.get(ag.e, .unit).?.alive) return noop;
+    ag.up.think -= @as(f32, @floatFromInt(frameskip)) * types.dt;
+    if (ag.up.think > 0) return noop;
+    ag.up.think = 0.2;
+    const Grab = struct {
+        cmd: ?game.Command = null,
+        fn send(ctx: *anyopaque, c: game.Command) void {
+            const s: *@This() = @ptrCast(@alignCast(ctx));
+            switch (c) {
+                .buy, .sell, .undo, .level, .surrender, .aim => {},
+                else => if (s.cmd == null) {
+                    s.cmd = c;
+                },
+            }
+        }
+    };
+    var grab: Grab = .{};
+    // Shop for real first: inside the brain, swallowed purchases would make its shopping loop retry forever.
+    ai.upkeep(g, ag.e, &ag.up, g.w.get(ag.e, .hero).?);
+    g.remote = .{ .ctx = &grab, .send = Grab.send };
+    ai.thinkFor(g, ag.e, &ag.up);
+    g.remote = null;
+    const c = grab.cmd orelse return noop;
+    const p = g.w.get(ag.e, .pos).?.p;
+    const Enc = struct {
+        fn place(team: u8, from: Vec2, to: Vec2) [2]i32 {
+            const d = frameDir(team, to.sub(from));
+            const ang = std.math.atan2(d.y, d.x);
+            const k: i32 = @intFromFloat(@round(ang / std.math.tau * dirs));
+            const len = d.len();
+            var best: usize = 0;
+            for (dists, 0..) |x, i| if (@abs(x - len) < @abs(dists[best] - len)) {
+                best = i;
+            };
+            return .{ @mod(k, dirs), @intCast(best) };
+        }
+        fn slot(a: *const Agent, e: Entity) i32 {
+            for (a.targets, 0..) |t, i| if (t.eql(e)) return @intCast(i + 1);
+            return 0;
+        }
+        fn near(g2: *Game, a: *const Agent, at: Vec2) i32 {
+            for (a.targets, 0..) |t, i| if (!t.isNone()) if (g2.w.get(t, .pos)) |tp| if (tp.p.dist(at) < 150) return @intCast(i + 1);
+            return 0;
+        }
+    };
+    const T = ActType;
+    return switch (c) {
+        .move => |to| blk: {
+            const pl = Enc.place(ag.team, p, to);
+            break :blk .{ @intFromEnum(T.move), pl[0], pl[1], 0 };
+        },
+        .attack_move => |to| blk: {
+            const pl = Enc.place(ag.team, p, to);
+            break :blk .{ @intFromEnum(T.attack_move), pl[0], pl[1], 0 };
+        },
+        .blink => |to| blk: {
+            const pl = Enc.place(ag.team, p, to);
+            break :blk .{ @intFromEnum(T.blink), pl[0], pl[1], 0 };
+        },
+        .attack => |e| blk: {
+            const k = Enc.slot(ag, e);
+            if (k > 0) break :blk .{ @intFromEnum(T.attack), 0, 0, k };
+            const tp = (g.w.get(e, .pos) orelse break :blk noop).p; // not in the list: walk at it, fighting
+            const pl = Enc.place(ag.team, p, tp);
+            break :blk .{ @intFromEnum(T.attack_move), pl[0], pl[1], 0 };
+        },
+        .cast => |cs| blk: {
+            const pl = Enc.place(ag.team, p, cs.at);
+            break :blk .{ @as(i32, @intFromEnum(T.q)) + cs.slot, pl[0], pl[1], Enc.near(g, ag, cs.at) };
+        },
+        .recall => .{ @intFromEnum(T.recall), 0, 0, 0 },
+        .stop => .{ @intFromEnum(T.stop), 0, 0, 0 },
+        .use_item => .{ @intFromEnum(T.potion), 0, 0, 0 },
+        else => noop,
+    };
+}
+
 fn frameDir(team: u8, d: Vec2) Vec2 {
     return if (team == 0) d else d.mul(-1);
 }
