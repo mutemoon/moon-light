@@ -58,6 +58,7 @@ pub fn main(init: std.process.Init) !void {
         std.debug.print("path: {d:.2} us per search (check {d})\n", .{ s / 10000 * 1e6, acc });
         return;
     }
+    if (std.mem.eql(u8, sys, "stats")) return stats(init, threads, ticks, it.next());
     if (std.mem.eql(u8, sys, "sight")) {
         const g = try game.Game.create(init.gpa, .{ .seed = 1, .autoplay = true });
         defer g.destroy();
@@ -158,4 +159,52 @@ fn checkSight(g: *game.Game) !void {
             if (g.inSight(@intCast(t), p) != (ref[t][i] != 0)) return error.InSightMismatch;
         }
     }
+}
+
+const Result = struct { winner: ?u8 = null, minutes: f32 = 0, kills: [2]u16 = .{ 0, 0 } };
+const StatsJob = struct { first: u64, step: u64, count: u64, hero: game.data.HeroKind, out: []Result };
+
+fn statsRun(j: *StatsJob) void {
+    var s = j.first;
+    while (s < j.count) : (s += j.step) {
+        const g = game.Game.create(std.heap.smp_allocator, .{ .seed = s + 1, .player = j.hero, .autoplay = true }) catch @panic("oom");
+        defer g.destroy();
+        while (g.winner == null and g.time < 60 * 60) {
+            g.tick();
+            g.events.clearRetainingCapacity();
+        }
+        j.out[s] = .{ .winner = g.winner, .minutes = g.time / 60, .kills = g.team_kills };
+    }
+}
+
+/// `simbench -- threads seeds - stats [hero]`: whole matches over many seeds; win split and match length.
+fn stats(init: std.process.Init, threads: usize, seeds: u64, hero_arg: ?[]const u8) !void {
+    const hero = if (hero_arg) |h| std.meta.stringToEnum(game.data.HeroKind, h) orelse return error.UnknownHero else .warden;
+    const out = try init.gpa.alloc(Result, seeds);
+    defer init.gpa.free(out);
+    const jobs = try init.gpa.alloc(StatsJob, threads);
+    defer init.gpa.free(jobs);
+    const hs = try init.gpa.alloc(std.Thread, threads);
+    defer init.gpa.free(hs);
+    for (jobs, hs, 0..) |*j, *h, i| {
+        j.* = .{ .first = i, .step = threads, .count = seeds, .hero = hero, .out = out };
+        h.* = try std.Thread.spawn(.{}, statsRun, .{j});
+    }
+    for (hs) |h| h.join();
+    var wins: [3]u32 = .{ 0, 0, 0 };
+    var mins = try init.gpa.alloc(f32, seeds);
+    defer init.gpa.free(mins);
+    var kills: f64 = 0;
+    for (out, 0..) |r, i| {
+        wins[r.winner orelse 2] += 1;
+        mins[i] = r.minutes;
+        kills += @floatFromInt(r.kills[0] + r.kills[1]);
+    }
+    std.mem.sort(f32, mins, {}, std.sort.asc(f32));
+    const at = struct {
+        fn q(v: []const f32, f: f32) f32 {
+            return v[@min(v.len - 1, @as(usize, @intFromFloat(f * @as(f32, @floatFromInt(v.len)))))];
+        }
+    }.q;
+    std.debug.print("{d} matches ({s} mid): blue {d} red {d} unfinished {d}; minutes median {d:.1} p10 {d:.1} p90 {d:.1} max {d:.1}; kills/match {d:.1}\n", .{ seeds, @tagName(hero), wins[0], wins[1], wins[2], at(mins, 0.5), at(mins, 0.1), at(mins, 0.9), mins[mins.len - 1], kills / @as(f64, @floatFromInt(seeds)) });
 }

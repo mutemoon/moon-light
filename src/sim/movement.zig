@@ -56,7 +56,79 @@ fn slide(g: *Game, p: Vec2, d: Vec2) Vec2 {
     return p;
 }
 
+/// Bodies heroes steer around: every living walker, where it stood when this pass began.
+const Bodies = struct {
+    const cap = comp.Mover.max_count;
+    p: [cap]Vec2 = undefined,
+    r: [cap]f32 = undefined,
+    e: [cap]types.Entity = undefined,
+    n: usize = 0,
+
+    fn of(g: *Game) Bodies {
+        var b: Bodies = .{};
+        var q = g.w.query(&.{ .mover, .pos, .unit });
+        while (q.next()) |r| {
+            const u = r.get(.unit);
+            if (!u.alive or r.get(.mover).dash_t > 0) continue;
+            b.p[b.n] = r.get(.pos).p;
+            b.r[b.n] = u.radius;
+            b.e[b.n] = r.e;
+            b.n += 1;
+        }
+        return b;
+    }
+};
+
+/// How far ahead a hero looks for someone in its way, beyond the two radii.
+pub const dodge_look: f32 = 220;
+/// Clearance kept when passing a body.
+const dodge_gap: f32 = 15;
+
+/// Where a hero walking from `p` towards `to` should head instead, when a body stands in its lane: beside the
+/// nearest blocker, on the side it is already off-centre to (else the side the path turns to next). Null when the
+/// way is clear, the blocker is what it is walking to, or neither side is walkable.
+fn dodge(g: *Game, bodies: *const Bodies, self: types.Entity, radius: f32, p: Vec2, to: Vec2, next: ?Vec2) ?Vec2 {
+    const d = to.sub(p);
+    const l = d.len();
+    if (l < 1) return null;
+    const dir = d.mul(1 / l);
+    const perp = Vec2.init(-dir.y, dir.x);
+    const target = if (g.w.get(self, .order)) |o| o.target else types.Entity.none;
+    var best: ?usize = null;
+    var best_t: f32 = std.math.floatMax(f32);
+    for (0..bodies.n) |i| {
+        const e = bodies.e[i];
+        if (e.eql(self) or e.eql(target)) continue;
+        const rel = bodies.p[i].sub(p);
+        const reach = radius + bodies.r[i];
+        const t = rel.dot(dir);
+        if (t <= 0 or t > @min(reach + dodge_look, l + bodies.r[i])) continue;
+        if (@abs(rel.dot(perp)) >= reach) continue;
+        // Walking to that very spot (a move order onto a unit): nothing to go around.
+        if (bodies.p[i].dist(to) < reach) continue;
+        if (t < best_t) {
+            best_t = t;
+            best = i;
+        }
+    }
+    const i = best orelse return null;
+    const rel = bodies.p[i].sub(p);
+    const off = rel.dot(perp);
+    var side: f32 = if (off > 1) -1 else if (off < -1) 1 else blk: {
+        const turn = if (next) |nx| nx.sub(to).dot(perp) else 0;
+        break :blk if (turn < 0) -1 else 1;
+    };
+    const clear = radius + bodies.r[i] + dodge_gap;
+    for (0..2) |_| {
+        const aim = bodies.p[i].add(perp.mul(side * clear));
+        if (g.nav.walkable(aim) and g.nav.los(p, aim)) return aim;
+        side = -side;
+    }
+    return null;
+}
+
 pub fn system(g: *Game) void {
+    const bodies = Bodies.of(g);
     var q = g.w.query(&.{ .mover, .pos, .unit, .stats, .buffs });
     while (q.next()) |r| {
         const m = r.get(.mover);
@@ -83,6 +155,20 @@ pub fn system(g: *Game) void {
         if (b.has(.stun) or b.has(.root) or !m.moving) continue;
         const before = pos.p;
         var budget = r.get(.stats).ms * dt;
+        // Heroes step around whoever stands in their way instead of shouldering through.
+        if (u.kind == .hero and m.i < m.len) {
+            const next: ?Vec2 = if (m.i + 1 < m.len) m.path[m.i + 1] else null;
+            if (dodge(g, &bodies, r.e, u.radius, pos.p, m.path[m.i], next)) |aim| {
+                const d = aim.sub(pos.p);
+                const l = d.len();
+                if (l > 1) {
+                    const step = @min(budget, l);
+                    pos.p = slide(g, pos.p, d.mul(step / l));
+                    pos.face = d.angle();
+                    budget = 0;
+                }
+            }
+        }
         while (budget > 0 and m.i < m.len) {
             const to = m.path[m.i];
             const d = to.sub(pos.p);

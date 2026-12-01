@@ -636,3 +636,43 @@ test "sandbox switchHero resets kit, attack, buffs, and projectiles" {
     try expect(h.kind == .warden);
     try expect(g.w.get(g.player, .attack).?.proj_speed == data.hero(.warden).projectile_speed);
 }
+
+test "a hero walks around a body standing in its way instead of shouldering into it" {
+    const comp = game.comp;
+    const Trip = struct { seconds: f32, closest: f32 };
+    const trip = struct {
+        fn go(blocked: bool) !Trip {
+            const g = try Game.create(std.testing.allocator, .{ .seed = 7, .sandbox = true });
+            defer g.destroy();
+            const lane_from = map.waypoint(2, 0, 3); // the long straight of the bottom lane
+            const dir = map.waypoint(2, 0, 4).sub(lane_from).norm();
+            const a = lane_from.add(dir.mul(800));
+            const b = a.add(dir.mul(1400));
+            try expect(g.nav.los(a, b));
+            const hero = g.player;
+            g.teleport(hero, a);
+            const spot = a.add(dir.mul(600));
+            const body = g.w.spawnWith(.{
+                .pos = comp.Position{ .p = spot, .prev = spot },
+                .unit = comp.Unit{ .kind = .melee, .team = 0, .radius = 40, .alive = blocked },
+                .health = comp.Health{ .hp = 500, .max = 500 },
+                .stats = data.Stats{ .hp = 500 },
+                .mover = comp.Mover{},
+                .order = comp.Order{},
+            });
+            g.command(hero, .{ .move = b });
+            var closest: f32 = 1e9;
+            const t0 = g.time;
+            while (g.time - t0 < 10 and g.w.get(hero, .pos).?.p.dist(b) > 30) {
+                g.tick();
+                closest = @min(closest, g.w.get(hero, .pos).?.p.dist(g.w.get(body, .pos).?.p));
+            }
+            return .{ .seconds = g.time - t0, .closest = closest };
+        }
+    }.go;
+    const open = try trip(false);
+    const blocked = try trip(true);
+    // Barely slower than an empty lane, and never driven into the body.
+    try expect(blocked.seconds < open.seconds * 1.1);
+    try expect(blocked.closest > 65 + 40 - 10);
+}
