@@ -53,60 +53,78 @@ fn torsoPoint(sp: CharSpec, row_y: f32, theta: f32) struct { p: Vec3, region: Re
     var rzb: f32 = sp.waist_rz;
 
     if (row_y < sp.y_waist) {
-        // Pelvis -> iliac -> waist (smooth continuous hip contour; softer curves on anime female, lean athletic on male!)
+        // Pelvis -> iliac -> waist: smooth continuous hip-to-waist S-contour (zero double-bump flank!)
         const t = smoothstep(sp.y_crotch, sp.y_waist, row_y);
-        const hip_bell = gauss(row_y - sp.y_hip_wide, 0.085);
-        const iliac_bell = gauss(row_y - sp.y_iliac, 0.060);
-        const hip_flare: f32 = 0.010 * (1.0 - 0.55 * sp.stylize_anime) * (1.0 - 0.55 * sp.sex);
-        rx = sp.waist_rx + (sp.hip_rx - sp.waist_rx) * (1.0 - t) * 0.88 + hip_flare * hip_bell + 0.003 * (1.0 - sp.sex) * iliac_bell;
-        const y_belly = sp.y_hip_wide * 0.40 + sp.y_iliac * 0.60;
-        rzf = sp.waist_rz + (sp.hip_rz_front - sp.waist_rz) * (1.0 - t) + 0.005 * (1.0 - 0.5 * sp.sex) * gauss(row_y - y_belly, 0.055);
-        rzb = sp.waist_rz + (sp.hip_rz_back - sp.waist_rz) * (1.0 - t) * 0.74 + 0.012 * gauss(row_y - (sp.y_hip_wide - 0.008), 0.072);
+        const hip_bell = gauss(row_y - (sp.y_hip_wide + 0.008), 0.095);
+        const hip_flare: f32 = 0.011 * (1.0 - 0.50 * sp.stylize_anime) * (1.0 - 0.62 * sp.sex);
+        const male_flank_smooth: f32 = 0.0055 * sp.sex * (1.0 - sp.stylize_anime) * gauss(row_y - (sp.y_iliac + 0.012), 0.075);
+        rx = sp.waist_rx + (sp.hip_rx - sp.waist_rx) * std.math.pow(f32, 1.0 - t, 0.90) * 0.93 + hip_flare * hip_bell + male_flank_smooth;
+        const y_belly = sp.y_hip_wide * 0.38 + sp.y_iliac * 0.62;
+        const groin_pad = (0.0095 + 0.0055 * sp.sex) * (1.0 - 0.42 * sp.stylize_anime) * smoothstep(sp.y_iliac + 0.010, sp.y_crotch, row_y);
+        rzf = sp.waist_rz + (sp.hip_rz_front - sp.waist_rz) * (1.0 - t) + groin_pad + 0.004 * (1.0 - 0.5 * sp.sex) * gauss(row_y - y_belly, 0.058);
+        rzb = sp.waist_rz + (sp.hip_rz_back - sp.waist_rz) * (1.0 - t) * 0.80 + 0.014 * gauss(row_y - (sp.y_hip_wide - 0.006), 0.078);
     } else if (row_y < sp.y_shoulder) {
-        // Waist -> ribcage -> bust -> broad level shoulder shelf
+        // Waist -> ribcage -> bust/pectoral -> broad level shoulder shelf
         const t = smoothstep(sp.y_waist, sp.y_shoulder, row_y);
-        rx = sp.waist_rx + (sp.shoulder_x * 0.94 - sp.waist_rx) * std.math.pow(f32, t, 0.80);
-        rx += 0.007 * gauss(row_y - sp.y_bust, 0.065);
-        rzf = sp.waist_rz + (sp.chest_rz - sp.waist_rz) * smoothstep(sp.y_waist, sp.y_bust, row_y) * (1.0 - 0.22 * smoothstep(sp.y_bust + 0.03, sp.y_shoulder, row_y));
-        rzb = sp.waist_rz + (sp.chest_rz * 0.96 - sp.waist_rz) * smoothstep(sp.y_waist, sp.y_axilla, row_y) * (1.0 - 0.18 * smoothstep(sp.y_axilla, sp.y_shoulder, row_y));
-    } else if (row_y < sp.y_clavicle) {
-        // Broad level shoulder roof spanning full clavicle & acromion (ZERO clavicle poke-through!)
-        const t = smoothstep(sp.y_shoulder, sp.y_clavicle, row_y);
-        const sh_rx = sp.shoulder_x * 0.94;
-        const clav_rx = sp.shoulder_x * (0.88 - 0.05 * sp.stylize_anime);
+        rx = sp.waist_rx + (sp.shoulder_x * 0.97 - sp.waist_rx) * std.math.pow(f32, t, 0.78);
+        rx += 0.009 * gauss(row_y - sp.y_bust, 0.072);
+        const pec_pad = 0.0130 * sp.sex * (1.0 - sp.stylize_anime) * gauss(row_y - (sp.y_bust - 0.008), 0.078);
+        const back_pad = 0.0115 * sp.sex * (1.0 - sp.stylize_anime) * gauss(row_y - (sp.y_bust + 0.032), 0.082);
+        rzf = sp.waist_rz + (sp.chest_rz - sp.waist_rz) * smoothstep(sp.y_waist, sp.y_bust, row_y) * (1.0 - 0.14 * smoothstep(sp.y_bust + 0.03, sp.y_shoulder, row_y)) + pec_pad;
+        rzb = sp.waist_rz + (sp.chest_rz * 1.00 - sp.waist_rz) * smoothstep(sp.y_waist, sp.y_axilla, row_y) * (1.0 - 0.12 * smoothstep(sp.y_axilla, sp.y_shoulder, row_y)) + back_pad;
+    } else if (row_y < sp.y_clavicle + 0.005) {
+        // Broad smooth shoulder dome clearing clavicle S-curve, acromion roof & upper trapezius (ZERO spikes!)
+        const y_roof = sp.y_clavicle + 0.005;
+        const t = smoothstep(sp.y_shoulder, y_roof, row_y);
+        const sh_rx = sp.shoulder_x * 0.97;
+        const clav_rx = sp.shoulder_x * (0.91 - 0.03 * sp.stylize_anime);
         rx = sh_rx + (clav_rx - sh_rx) * t;
-        const sh_rz = sp.chest_rz * 0.74;
-        const clav_rz = sp.chest_rz * 0.62;
-        rzf = sh_rz + (clav_rz - sh_rz) * t;
-        rzb = sh_rz * 0.96 + (clav_rz * 0.98 - sh_rz * 0.96) * t;
-    } else if (row_y < sp.y_neck_base) {
-        // C1-SMOOTH CONCAVE CERVICO-ACROMIAL COLLAR (`y_clavicle` -> `y_neck_base`):
-        // Sweeps in a crisp concave L-curve from horizontal clavicle/acromion into the cylindrical neck!
-        const t = smoothstep(sp.y_clavicle, sp.y_neck_base, row_y);
-        const clav_rx = sp.shoulder_x * (0.86 - 0.05 * sp.stylize_anime);
-        const neck_base_rx = sp.neck_rx * (1.16 - 0.11 * sp.stylize_anime);
-        rx = neck_base_rx + (clav_rx - neck_base_rx) * std.math.pow(f32, 1.0 - t, 1.80 + 0.95 * sp.stylize_anime);
-        const clav_rz = sp.chest_rz * 0.62;
-        const neck_base_rz = sp.neck_rz * (1.15 - 0.05 * sp.stylize_anime);
-        rzf = neck_base_rz * 0.98 + (clav_rz - neck_base_rz * 0.98) * std.math.pow(f32, 1.0 - t, 1.45 + 0.55 * sp.stylize_anime);
-        rzb = neck_base_rz * 1.12 + (clav_rz * 1.02 - neck_base_rz * 1.12) * std.math.pow(f32, 1.0 - t, 1.40 + 0.55 * sp.stylize_anime);
+        const sh_rzf = sp.chest_rz * 0.84 + 0.008 * sp.sex * (1.0 - sp.stylize_anime);
+        const clav_rzf = sp.chest_rz * (0.75 - 0.03 * sp.stylize_anime) + 0.007 * sp.sex * (1.0 - sp.stylize_anime);
+        const sh_rzb = sp.chest_rz * 0.87 + 0.008 * sp.sex * (1.0 - sp.stylize_anime);
+        const clav_rzb = sp.chest_rz * (0.79 - 0.03 * sp.stylize_anime) + 0.008 * sp.sex * (1.0 - sp.stylize_anime);
+        rzf = sh_rzf + (clav_rzf - sh_rzf) * t;
+        rzb = sh_rzb + (clav_rzb - sh_rzb) * t;
+    } else if (row_y < sp.y_neck_base + 0.008) {
+        // C2-SMOOTH CONCAVE TRAPEZIUS-TO-NECK COLLAR (`y_clavicle + 0.005` -> `y_neck_base + 0.008`):
+        // Sweeps gracefully upward and inward over upper trapezius & clavicle with generous clearance (ZERO jagged spikes!)
+        const y_roof = sp.y_clavicle + 0.005;
+        const y_col_top = sp.y_neck_base + 0.008;
+        const t = smoothstep(y_roof, y_col_top, row_y);
+        const clav_rx = sp.shoulder_x * (0.91 - 0.03 * sp.stylize_anime);
+        const neck_base_rx = sp.neck_rx * (1.16 - 0.06 * sp.stylize_anime);
+        const p_lat: f32 = 1.50 + 0.22 * sp.stylize_anime;
+        rx = neck_base_rx + (clav_rx - neck_base_rx) * std.math.pow(f32, 1.0 - t, p_lat);
+        const clav_rzf = sp.chest_rz * (0.75 - 0.03 * sp.stylize_anime) + 0.007 * sp.sex * (1.0 - sp.stylize_anime);
+        const clav_rzb = sp.chest_rz * (0.79 - 0.03 * sp.stylize_anime) + 0.008 * sp.sex * (1.0 - sp.stylize_anime);
+        const neck_base_rz = sp.neck_rz * (1.15 - 0.03 * sp.stylize_anime);
+        rzf = neck_base_rz * 1.00 + (clav_rzf - neck_base_rz * 1.00) * std.math.pow(f32, 1.0 - t, 1.30 + 0.22 * sp.stylize_anime);
+        rzb = neck_base_rz * 1.15 + (clav_rzb - neck_base_rz * 1.15) * std.math.pow(f32, 1.0 - t, 1.25 + 0.22 * sp.stylize_anime);
     } else {
-        // DISTINCT VERTICAL CYLINDRICAL HUMAN NECK (`y_neck_base` -> `y_chin - 0.011`):
+        // DISTINCT VERTICAL CYLINDRICAL HUMAN NECK (`y_neck_base + 0.008` -> `y_chin - 0.011`):
         // Clean vertical column seated smoothly outside cervical muscles with gentle collar fillet at base!
-        const tn = smoothstep(sp.y_neck_base, sp.y_chin - 0.011, row_y);
-        const base_flare = (0.16 - 0.12 * sp.stylize_anime) * std.math.pow(f32, 1.0 - tn, 2.2);
+        const tn = smoothstep(sp.y_neck_base + 0.008, sp.y_chin - 0.011, row_y);
+        const base_flare = (0.12 - 0.07 * sp.stylize_anime) * std.math.pow(f32, 1.0 - tn, 2.0);
         const mid_waist = @sin(tn * std.math.pi);
-        rx = sp.neck_rx * (1.06 + base_flare - 0.030 * mid_waist);
-        rzf = sp.neck_rz * (1.02 + base_flare * 0.42 - 0.020 * mid_waist);
-        rzb = sp.neck_rz * (1.16 + base_flare * 0.45 + 0.04 * tn);
+        rx = sp.neck_rx * (1.06 + base_flare - 0.025 * mid_waist);
+        rzf = sp.neck_rz * (1.03 + base_flare * 0.45 - 0.015 * mid_waist);
+        rzb = sp.neck_rz * (1.16 + base_flare * 0.45 + 0.03 * tn);
     }
 
     // Superellipse-like cross-section: torso is wider/flatter front-and-back, softer at hips/neck
-    const flat_k: f32 = 0.08 * (1.0 - smoothstep(sp.y_clavicle, sp.y_neck_base + 0.02, row_y));
+    const flat_k: f32 = 0.08 * (1.0 - smoothstep(sp.y_clavicle, sp.y_neck_base + 0.022, row_y));
     var x = sx * rx * (1.0 + flat_k * sx * sx);
     var z = z_center + (if (cz >= 0) cz * rzf else cz * rzb);
 
     // --- Fine First-Principles Anatomical Surface Sculpting ---
+    // 0) Dual anterolateral hip-to-thigh root envelope (prevents sartorius / rectus femoris / TFL groin poke-through!)
+    if (row_y < sp.y_waist) {
+        const groin_vert = smoothstep(sp.y_waist - 0.015, sp.y_crotch + 0.010, row_y);
+        const thigh_arc_lat = gauss(@abs(x) - sp.hip_x * 0.88, 0.054);
+        const groin_front_fill = (0.0125 + 0.0065 * sp.sex) * (1.0 - 0.48 * sp.stylize_anime) * groin_vert * thigh_arc_lat * smoothstep(0.15, 0.78, front);
+        z += groin_front_fill;
+    }
+
     // 1) Feminine bust teardrop volume (natural upper slope from clavicle, fuller lower pole, soft sternum valley)
     const bust_dy = row_y - (sp.y_bust - sp.bust_drop);
     const bust_vert = if (bust_dy > 0)
@@ -120,33 +138,33 @@ fn torsoPoint(sp: CharSpec, row_y: f32, theta: f32) struct { p: Vec3, region: Re
 
     // 2) Sternum valley & subtle abdominal linea alba
     const midline = gauss(x, 0.018);
-    z -= 0.006 * midline * front * gauss(row_y - sp.y_bust, 0.045);
-    z -= 0.003 * midline * front * gauss(row_y - (sp.y_waist - 0.03), 0.055);
+    z -= 0.005 * midline * front * gauss(row_y - sp.y_bust, 0.045);
+    z -= 0.0025 * midline * front * gauss(row_y - (sp.y_waist - 0.03), 0.055);
 
-    // 3) Clavicle ridge + suprasternal notch pit (crucial anime/Yoimiya collarbone elegance!)
-    const clav_y = sp.y_clavicle - 0.012 * smoothstep(0.02, 0.12, @abs(x));
-    const clav_band = gauss(row_y - clav_y, 0.012) * smoothstep(0.018, 0.045, @abs(x)) * (1.0 - smoothstep(0.11, 0.15, @abs(x)));
-    z += sp.clavicle_prominence * clav_band * smoothstep(0.25, 0.80, front);
-    // Suprasternal hollow at front neck base (soft organic dip, never a sharp crease!)
-    z -= 0.0030 * gauss(x, 0.020) * gauss(row_y - (sp.y_clavicle + 0.006), 0.018) * front;
+    // 3) Clavicle ridge + ultra-soft suprasternal notch dip (zero sharp V-pinch!)
+    const clav_y = sp.y_clavicle - 0.008 * smoothstep(0.02, 0.12, @abs(x));
+    const clav_band = gauss(row_y - clav_y, 0.015) * smoothstep(0.020, 0.048, @abs(x)) * (1.0 - smoothstep(0.11, 0.16, @abs(x)));
+    z += sp.clavicle_prominence * (0.72 + 0.28 * (1.0 - sp.stylize_anime)) * clav_band * smoothstep(0.25, 0.80, front);
+    // Gentle organic suprasternal dip (never a sharp crease or triangular pinch on front/profile!)
+    z -= 0.0014 * (1.0 - 0.55 * sp.stylize_anime) * gauss(x, 0.024) * gauss(row_y - (sp.y_clavicle + 0.006), 0.020) * front;
 
-    // 4) Sternocleidomastoid V-line on slender neck
-    const scm_x = 0.012 + 0.024 * smoothstep(sp.y_neck_base, sp.y_chin, row_y);
-    const scm = gauss(@abs(x) - scm_x, 0.010) * smoothstep(sp.y_neck_base - 0.01, sp.y_neck_base + 0.02, row_y) * (1.0 - smoothstep(sp.y_chin - 0.01, sp.y_chin + 0.01, row_y));
-    z += 0.0022 * scm * smoothstep(0.1, 0.8, front);
+    // 4) Restrained Sternocleidomastoid hint on neck (silky smooth on anime, subtle sculpted relief on realistic)
+    const scm_x = 0.014 + 0.024 * smoothstep(sp.y_neck_base, sp.y_chin, row_y);
+    const scm = gauss(@abs(x) - scm_x, 0.013) * smoothstep(sp.y_neck_base - 0.005, sp.y_neck_base + 0.024, row_y) * (1.0 - smoothstep(sp.y_chin - 0.01, sp.y_chin + 0.01, row_y));
+    z += 0.0014 * (1.0 - 0.50 * sp.stylize_anime) * scm * smoothstep(0.15, 0.82, front);
 
     // 5) Posterior spinal furrow (erector spinae groove) & gluteal cleft / double-curve
     const spine_groove = gauss(x, 0.020) * back * smoothstep(sp.y_hip_wide - 0.04, sp.y_waist, row_y) * (1.0 - smoothstep(sp.y_axilla, sp.y_neck_base, row_y));
-    z += 0.011 * spine_groove; // pushes inward (+Z) along back midline!
+    z += 0.0095 * spine_groove; // pushes inward (+Z) along back midline!
     // Gluteal volume + cleft (refined natural S-curve without protruding shelf)
-    const glute_vert = gauss(row_y - (sp.y_hip_wide - 0.010), 0.068);
-    const glute_lat = gauss(@abs(x) - 0.058, 0.048);
-    z -= 0.0085 * glute_vert * glute_lat * smoothstep(0.2, 0.85, back);
-    z += 0.011 * gauss(x, 0.016) * gauss(row_y - (sp.y_hip_wide - 0.018), 0.060) * back;
+    const glute_vert = gauss(row_y - (sp.y_hip_wide - 0.010), 0.070);
+    const glute_lat = gauss(@abs(x) - 0.058, 0.050);
+    z -= 0.0095 * glute_vert * glute_lat * smoothstep(0.2, 0.85, back);
+    z += 0.010 * gauss(x, 0.017) * gauss(row_y - (sp.y_hip_wide - 0.018), 0.062) * back;
 
-    // 6) Scapula hint on upper back
-    const scap = gauss(@abs(x) - 0.058, 0.032) * gauss(row_y - (sp.y_bust + 0.03), 0.045) * back;
-    z -= 0.005 * scap;
+    // 6) Scapula & upper-back fullness (clears scapular spine & infraspinatus on athletic male & female!)
+    const scap = gauss(@abs(x) - 0.068, 0.044) * gauss(row_y - (sp.y_bust + 0.036), 0.058) * back;
+    z -= (0.0095 + 0.0045 * sp.sex * (1.0 - sp.stylize_anime)) * scap;
 
     // Material zoning (stylized anime anatomical blocking vs pure study)
     var region: Region = .body_skin;
@@ -187,43 +205,48 @@ fn torsoPoint(sp: CharSpec, row_y: f32, theta: f32) struct { p: Vec3, region: Re
         b1 = .chest;
         w0 = 1 - t;
         w1 = t;
-    } else if (row_y < sp.y_neck_base) {
-        // Lateral shoulder/clavicle roof binds smoothly to clavicle (NOT neck!), while central collar blends chest->neck!
-        const lat_sh = smoothstep(sp.neck_rx * 1.05, sp.shoulder_x * 0.72, @abs(x));
-        if (lat_sh > 0.05) {
+    } else if (row_y < sp.y_neck_base + 0.008) {
+        // Lateral shoulder/clavicle roof binds smoothly to clavicle, while central collar blends chest->neck!
+        const lat_sh = smoothstep(sp.neck_rx * 1.15, sp.shoulder_x * 0.72, @abs(x));
+        if (lat_sh > 0.15) {
             const b_cl: Bone = if (x >= 0.0) .clavicle_l else .clavicle_r;
             const t_sh = smoothstep(sp.y_axilla, sp.y_shoulder, row_y);
             b0 = .chest;
             b1 = b_cl;
-            w1 = t_sh * lat_sh * 0.85;
+            w1 = t_sh * lat_sh * 0.82;
             w0 = 1.0 - w1;
         } else {
-            const t = smoothstep(sp.y_clavicle, sp.y_neck_base, row_y);
+            const t = smoothstep(sp.y_clavicle, sp.y_neck_base + 0.008, row_y);
             b0 = .chest;
             b1 = .neck;
             w0 = 1.0 - t;
             w1 = t;
         }
     } else {
-        const t = smoothstep(sp.y_neck_base, sp.y_chin, row_y);
+        const t = smoothstep(sp.y_neck_base + 0.008, sp.y_chin, row_y);
         b0 = .neck;
         b1 = .head;
         w0 = 1.0 - t;
         w1 = t;
     }
 
-    // Strictly monotonic ANSUR II thoracic-inlet & nuchal lift:
-    //   Rises smoothly from `y_axilla` to `y_clavicle` so the posterior C7 / upper-trapezius collar starts
-    //   cleanly above `trapezius_upper`, then tapers gently toward `y_chin - 0.011` so `neck_ring` ALWAYS stays
-    //   strictly below `head.zig` `rings[0..2]` with ZERO posterior occipital Z-pleating!
+    // Strictly monotonic ANSUR II thoracic-inlet, trapezius canopy & nuchal lift:
+    //   Smoothly arches over clavicle lateral-superior border, acromion & upper trapezius (ZERO clavicle/trap spikes!),
+    //   then tapers gently toward `y_chin - 0.011` so `neck_ring` stays strictly below `head.zig` `rings[0..2]`!
     const side = @abs(sx);
-    const up_inlet = smoothstep(sp.y_axilla + 0.010, sp.y_clavicle + 0.004, row_y);
-    const neck_taper = 1.0 - 0.38 * smoothstep(sp.y_clavicle + 0.006, sp.y_chin - 0.011, row_y);
-    const post_amp = 0.022 * (1.0 - 0.72 * sp.stylize_anime) + 0.004 * sp.sex;
+    const up_inlet = smoothstep(sp.y_axilla + 0.012, sp.y_clavicle + 0.006, row_y);
+    const neck_taper = 1.0 - 0.45 * smoothstep(sp.y_clavicle + 0.012, sp.y_chin - 0.011, row_y);
+    const post_amp = 0.023 * (1.0 - 0.45 * sp.stylize_anime) + 0.006 * sp.sex;
+    // Gentle anterolateral clavicle/trapezius roof clearance across mid-collar (eliminates vertical spike pops on anime & realistic!)
+    const clav_canopy = (0.0110 + 0.0045 * (1.0 - sp.stylize_anime)) *
+        gauss(row_y - (sp.y_clavicle + 0.006), 0.016) *
+        smoothstep(0.08, 0.65, side) *
+        (1.0 - smoothstep(sp.shoulder_x * 0.80, sp.shoulder_x * 1.05, @abs(x)));
     const post_lift = post_amp * up_inlet * neck_taper *
-        smoothstep(-0.10, 0.85, back + 0.42 * side) *
-        (1.0 - smoothstep(sp.shoulder_x * 0.58, sp.shoulder_x * 0.96, @abs(x))) -
-        0.0015 * front * smoothstep(sp.y_neck_base, sp.y_chin - 0.011, row_y);
+        smoothstep(-0.22, 0.85, back + 0.48 * side) *
+        (1.0 - smoothstep(sp.shoulder_x * 0.62, sp.shoulder_x * 0.98, @abs(x))) +
+        clav_canopy -
+        0.0010 * front * smoothstep(sp.y_neck_base + 0.008, sp.y_chin - 0.011, row_y);
     const y_out = row_y + post_lift;
 
     // Modulate outline width on concave anterolateral neck & supraclavicular valleys so inverted-hull backfaces
@@ -274,9 +297,9 @@ fn buildLeg(mesh: *QuadMesh, sp: CharSpec, root_ring: [N_LEG]u32, side: f32) !vo
 
     const stations = [_]Station{
         // Thigh -> Suprapatellar VMO taper -> Smooth Sculpted Knee
-        .{ .y = sp.y_crotch - 0.030 * hk, .cx = side * (sp.hip_x * 1.04), .cz = -0.002, .rx = sp.thigh_rx * 1.07, .rzf = sp.thigh_rz * 1.04, .rzb = sp.thigh_rz * 1.12 },
-        .{ .y = sp.y_crotch * 0.67 + sp.y_knee * 0.33, .cx = side * (sp.hip_x * 1.01), .cz = 0.004, .rx = sp.thigh_rx * 0.99, .rzf = sp.thigh_rz * 1.01, .rzb = sp.thigh_rz * 1.01 },
-        .{ .y = sp.y_crotch * 0.36 + sp.y_knee * 0.64, .cx = side * (sp.hip_x * 0.95), .cz = 0.007, .rx = sp.thigh_rx * 0.84, .rzf = sp.thigh_rz * 0.86, .rzb = sp.thigh_rz * 0.85, .vmo_k = 0.35 },
+        .{ .y = sp.y_crotch - 0.028 * hk, .cx = side * (sp.hip_x * 1.03), .cz = 0.002, .rx = sp.thigh_rx * 1.10, .rzf = sp.thigh_rz * 1.10, .rzb = sp.thigh_rz * 1.13 },
+        .{ .y = sp.y_crotch * 0.67 + sp.y_knee * 0.33, .cx = side * (sp.hip_x * 1.01), .cz = 0.005, .rx = sp.thigh_rx * 1.00, .rzf = sp.thigh_rz * 1.02, .rzb = sp.thigh_rz * 1.02 },
+        .{ .y = sp.y_crotch * 0.36 + sp.y_knee * 0.64, .cx = side * (sp.hip_x * 0.95), .cz = 0.007, .rx = sp.thigh_rx * 0.84, .rzf = sp.thigh_rz * 0.87, .rzb = sp.thigh_rz * 0.85, .vmo_k = 0.35 },
         .{ .y = sp.y_knee + 0.054 * hk, .cx = side * (sp.hip_x * 0.912), .cz = 0.009, .rx = sp.knee_r * 1.08, .rzf = sp.knee_r * 1.07, .rzb = sp.knee_r * 1.03, .knee_k = 0.30, .vmo_k = 0.85 },
         .{ .y = sp.y_knee + 0.020 * hk, .cx = side * (sp.hip_x * 0.902), .cz = 0.009, .rx = sp.knee_r * 1.00, .rzf = sp.knee_r * 1.06, .rzb = sp.knee_r * 0.98, .knee_k = 0.82, .vmo_k = 0.42 },
         .{ .y = sp.y_knee - 0.004 * hk, .cx = side * (sp.hip_x * 0.896), .cz = 0.008, .rx = sp.knee_r * 0.97, .rzf = sp.knee_r * 1.05, .rzb = sp.knee_r * 0.94, .knee_k = 1.0, .vmo_k = 0.15 },
@@ -285,13 +308,13 @@ fn buildLeg(mesh: *QuadMesh, sp: CharSpec, root_ring: [N_LEG]u32, side: f32) !vo
         .{ .y = y_ank + shin_span * 0.85, .cx = side * (sp.hip_x * 0.892), .cz = -0.003, .rx = sp.calf_rx * 0.94, .rzf = sp.calf_rz * 0.93, .rzb = sp.calf_rz * 1.04, .lat_calf = 0.78, .med_calf = 0.56, .shin_s = 0.55 },
         .{ .y = y_ank + shin_span * 0.71, .cx = side * (sp.hip_x * 0.890), .cz = -0.005, .rx = sp.calf_rx * 1.02, .rzf = sp.calf_rz * 0.94, .rzb = sp.calf_rz * 1.08, .lat_calf = 1.00, .med_calf = 0.88, .shin_s = 0.85 },
         .{ .y = y_ank + shin_span * 0.58, .cx = side * (sp.hip_x * 0.884), .cz = -0.007, .rx = sp.calf_rx * 1.01, .rzf = sp.calf_rz * 0.91, .rzb = sp.calf_rz * 1.06, .lat_calf = 0.80, .med_calf = 1.00, .shin_s = 1.00 },
-        .{ .y = y_ank + shin_span * 0.44, .cx = side * (sp.hip_x * 0.876), .cz = -0.008, .rx = sp.calf_rx * 0.84, .rzf = sp.calf_rz * 0.81, .rzb = sp.calf_rz * 0.88, .lat_calf = 0.46, .med_calf = 0.54, .shin_s = 0.90, .ach_k = 0.22 },
-        .{ .y = y_ank + shin_span * 0.30, .cx = side * (sp.hip_x * 0.868), .cz = z_an, .rx = sp.calf_rx * 0.65, .rzf = sp.calf_rz * 0.68, .rzb = 0.176 * fl, .lat_calf = 0.18, .med_calf = 0.16, .shin_s = 0.68, .ach_k = 0.56 },
-        // Restrained Natural Achilles Concave Waist (`rzb = 0.160*fl`) curving gently onto Calcaneus (`0.208*fl`)!
-        .{ .y = y_ank + 0.056 * hk, .cx = side * (sp.hip_x * 0.862), .cz = z_an, .rx = sp.ankle_rx * 0.98, .rzf = 0.138 * fl, .rzb = 0.165 * fl, .shin_s = 0.30, .ach_k = 0.80 },
-        .{ .y = y_ank + 0.022 * hk, .cx = side * (sp.hip_x * 0.860), .cz = z_an, .rx = sp.ankle_rx * 0.92, .rzf = 0.144 * fl, .rzb = 0.160 * fl, .shin_s = 0.08, .ach_k = 1.00, .med_mal = 0.42 },
-        .{ .y = y_ank + 0.004 * hk, .cx = side * (sp.hip_x * 0.858), .cz = z_an, .rx = sp.ankle_rx * 0.94, .rzf = 0.150 * fl, .rzb = 0.176 * fl, .ach_k = 0.94, .med_mal = 0.96, .lat_mal = 0.36 },
-        .{ .y = y_ank - 0.011 * hk, .cx = side * (sp.hip_x * 0.861), .cz = z_an, .rx = sp.ankle_rx * 0.94, .rzf = 0.158 * fl, .rzb = 0.206 * fl, .ach_k = 0.68, .med_mal = 0.16, .lat_mal = 0.94 },
+        .{ .y = y_ank + shin_span * 0.44, .cx = side * (sp.hip_x * 0.876), .cz = -0.006, .rx = sp.calf_rx * 0.85, .rzf = sp.calf_rz * 0.88, .rzb = sp.calf_rz * 0.88, .lat_calf = 0.46, .med_calf = 0.54, .shin_s = 0.82, .ach_k = 0.22 },
+        .{ .y = y_ank + shin_span * 0.30, .cx = side * (sp.hip_x * 0.868), .cz = z_an + 0.004 * hk, .rx = sp.calf_rx * 0.69, .rzf = @max(sp.calf_rz * 0.80, 0.172 * fl), .rzb = 0.178 * fl, .lat_calf = 0.18, .med_calf = 0.16, .shin_s = 0.50, .ach_k = 0.56 },
+        // Smooth Supramalleolar Retinaculum & Tibialis Anterior clearance (`rzf = 0.174*fl`, ZERO anterior shin spikes!)
+        .{ .y = y_ank + 0.056 * hk, .cx = side * (sp.hip_x * 0.862), .cz = z_an + 0.003 * hk, .rx = sp.ankle_rx * 1.08, .rzf = 0.174 * fl, .rzb = 0.168 * fl, .shin_s = 0.18, .ach_k = 0.80 },
+        .{ .y = y_ank + 0.022 * hk, .cx = side * (sp.hip_x * 0.860), .cz = z_an + 0.002 * hk, .rx = sp.ankle_rx * 1.00, .rzf = 0.168 * fl, .rzb = 0.162 * fl, .shin_s = 0.04, .ach_k = 1.00, .med_mal = 0.44 },
+        .{ .y = y_ank + 0.004 * hk, .cx = side * (sp.hip_x * 0.858), .cz = z_an, .rx = sp.ankle_rx * 0.98, .rzf = 0.166 * fl, .rzb = 0.176 * fl, .ach_k = 0.94, .med_mal = 0.98, .lat_mal = 0.38 },
+        .{ .y = y_ank - 0.011 * hk, .cx = side * (sp.hip_x * 0.861), .cz = z_an, .rx = sp.ankle_rx * 0.98, .rzf = 0.172 * fl, .rzb = 0.204 * fl, .ach_k = 0.66, .med_mal = 0.18, .lat_mal = 0.96 },
     };
 
     var prev = root_ring;
@@ -411,14 +434,14 @@ fn buildLeg(mesh: *QuadMesh, sp: CharSpec, root_ring: [N_LEG]u32, side: f32) !vo
     };
 
     const foot_stations = [_]FootStation{
-        // F0: Sub-malleolar neck & upper rounded posterior calcaneal dome (`bot_z = -0.244*fl`, natural gentle heel curve!)
+        // F0: Sub-malleolar neck & upper rounded posterior calcaneal dome (`bot_z = -0.238*fl`, compact egg heel!)
         .{
-            .top_y = 0.0505 * hk,
-            .top_z = z_an + 0.164 * fl,
+            .top_y = 0.0525 * hk,
+            .top_z = z_an + 0.172 * fl,
             .bot_y = 0.0365 * hk,
-            .bot_z = z_an - 0.244 * fl,
-            .rx_in = 0.122 * fl,
-            .rx_out = 0.122 * fl,
+            .bot_z = z_an - 0.238 * fl,
+            .rx_in = 0.124 * fl,
+            .rx_out = 0.124 * fl,
             .z_in_shift = 0.0,
             .z_out_shift = -0.005 * fl,
             .arch_lift = 0.0,
@@ -428,69 +451,69 @@ fn buildLeg(mesh: *QuadMesh, sp: CharSpec, root_ring: [N_LEG]u32, side: f32) !vo
             .uv_v = 0.156,
             .heel_blush = 0.28,
         },
-        // F1: Plump Spherical/Egg-Shaped Calcaneal Heel Apex (`bot_z = -0.258*fl`, balanced natural posterior heel bulb!)
+        // F1: Plump Spherical/Egg-Shaped Calcaneal Heel Apex (`bot_z = -0.252*fl`, compact sculpted heel bulb!)
         .{
-            .top_y = 0.0462 * hk * flat_s,
-            .top_z = z_an + 0.196 * fl,
-            .bot_y = 0.0215 * hk,
-            .bot_z = z_an - 0.258 * fl,
-            .rx_in = 0.125 * fl,
-            .rx_out = 0.126 * fl,
+            .top_y = 0.0480 * hk * flat_s,
+            .top_z = z_an + 0.204 * fl,
+            .bot_y = 0.0210 * hk,
+            .bot_z = z_an - 0.252 * fl,
+            .rx_in = 0.128 * fl,
+            .rx_out = 0.128 * fl,
             .z_in_shift = 0.003 * fl,
             .z_out_shift = -0.006 * fl,
             .arch_lift = 0.0,
             .arch_tuck = 0.0,
-            .flat_sole = 0.12,
+            .flat_sole = 0.14,
             .shin_w = 0.0,
             .uv_v = 0.145,
             .heel_blush = 0.50,
         },
-        // F1B: Smooth circular posterior-inferior heel turn (`bot_y = 0.0058*hk`, eliminates vertical heel-floor corner!)
+        // F1B: Smooth circular posterior-inferior heel turn (`bot_y = 0.0055*hk`, zero corner!)
         .{
-            .top_y = 0.0428 * hk * flat_s,
-            .top_z = z_an + 0.224 * fl,
-            .bot_y = 0.0058 * hk,
-            .bot_z = z_an - 0.228 * fl,
-            .rx_in = 0.130 * fl,
-            .rx_out = 0.132 * fl,
+            .top_y = 0.0442 * hk * flat_s,
+            .top_z = z_an + 0.232 * fl,
+            .bot_y = 0.0055 * hk,
+            .bot_z = z_an - 0.222 * fl,
+            .rx_in = 0.132 * fl,
+            .rx_out = 0.134 * fl,
             .z_in_shift = 0.004 * fl,
             .z_out_shift = -0.008 * fl,
             .arch_lift = 0.0,
             .arch_tuck = 0.0,
-            .flat_sole = 0.28,
+            .flat_sole = 0.30,
             .shin_w = 0.0,
             .uv_v = 0.136,
             .heel_blush = 0.48,
         },
-        // F2: Grounded rounded plantar heel pad (`bot_y = 0.0005`) + sleek dorsal instep!
+        // F2: Grounded rounded plantar heel pad (`bot_y = 0.0005`) + graceful dorsal instep dome!
         .{
-            .top_y = 0.0395 * hk * flat_s,
-            .top_z = z_an + 0.256 * fl,
+            .top_y = 0.0408 * hk * flat_s,
+            .top_z = z_an + 0.264 * fl,
             .bot_y = 0.0005,
-            .bot_z = z_an - 0.158 * fl,
-            .rx_in = 0.136 * fl,
-            .rx_out = 0.138 * fl,
+            .bot_z = z_an - 0.154 * fl,
+            .rx_in = 0.138 * fl,
+            .rx_out = 0.140 * fl,
             .z_in_shift = 0.006 * fl,
             .z_out_shift = -0.010 * fl,
-            .arch_lift = 0.0035 * hk,
-            .arch_tuck = 0.006 * fl,
-            .flat_sole = 0.48,
+            .arch_lift = 0.0042 * hk,
+            .arch_tuck = 0.008 * fl,
+            .flat_sole = 0.50,
             .shin_w = 0.0,
             .uv_v = 0.127,
             .heel_blush = 0.40,
         },
-        // F2B: Anterior Rim of Spherical Calcaneal Heel Pad rising into Lateral & High Medial Arch!
+        // F2B: Anterior Rim of Spherical Calcaneal Heel Pad rising into Lateral Bridge & High Medial Arch!
         .{
-            .top_y = 0.0362 * hk * flat_s,
-            .top_z = z_an + 0.296 * fl,
-            .bot_y = 0.0024 * hk,
-            .bot_z = z_an + 0.016 * fl,
+            .top_y = 0.0372 * hk * flat_s,
+            .top_z = z_an + 0.304 * fl,
+            .bot_y = 0.0022 * hk,
+            .bot_z = z_an + 0.018 * fl,
             .rx_in = 0.146 * fl,
-            .rx_out = 0.146 * fl,
+            .rx_out = 0.148 * fl,
             .z_in_shift = 0.009 * fl,
             .z_out_shift = -0.014 * fl,
-            .arch_lift = 0.0140 * hk,
-            .arch_tuck = 0.019 * fl,
+            .arch_lift = 0.0168 * hk,
+            .arch_tuck = 0.023 * fl,
             .flat_sole = 0.68,
             .shin_w = 0.0,
             .uv_v = 0.116,
@@ -498,16 +521,16 @@ fn buildLeg(mesh: *QuadMesh, sp: CharSpec, root_ring: [N_LEG]u32, side: f32) !vo
         },
         // F3: High Carved-In Medial Longitudinal Arch Peak & Subtle Lateral Calcaneocuboid Arch!
         .{
-            .top_y = 0.0326 * hk * flat_s,
-            .top_z = z_an + 0.352 * fl,
-            .bot_y = 0.0034 * hk,
-            .bot_z = z_an + 0.198 * fl,
+            .top_y = 0.0332 * hk * flat_s,
+            .top_z = z_an + 0.358 * fl,
+            .bot_y = 0.0032 * hk,
+            .bot_z = z_an + 0.200 * fl,
             .rx_in = 0.152 * fl,
-            .rx_out = 0.152 * fl,
+            .rx_out = 0.154 * fl,
             .z_in_shift = 0.014 * fl,
             .z_out_shift = -0.018 * fl,
-            .arch_lift = 0.0180 * hk,
-            .arch_tuck = 0.025 * fl,
+            .arch_lift = 0.0205 * hk,
+            .arch_tuck = 0.029 * fl,
             .flat_sole = 0.80,
             .shin_w = 0.0,
             .uv_v = 0.104,
@@ -515,16 +538,16 @@ fn buildLeg(mesh: *QuadMesh, sp: CharSpec, root_ring: [N_LEG]u32, side: f32) !vo
         },
         // F4: Distal Metatarsal Shafts (arch sweeping down toward wide forefoot ball)
         .{
-            .top_y = 0.0278 * hk * flat_s,
-            .top_z = z_an + 0.436 * fl,
-            .bot_y = 0.0014 * hk,
-            .bot_z = z_an + 0.372 * fl,
-            .rx_in = 0.156 * fl,
-            .rx_out = 0.155 * fl,
+            .top_y = 0.0282 * hk * flat_s,
+            .top_z = z_an + 0.440 * fl,
+            .bot_y = 0.0012 * hk,
+            .bot_z = z_an + 0.374 * fl,
+            .rx_in = 0.158 * fl,
+            .rx_out = 0.156 * fl,
             .z_in_shift = 0.024 * fl,
             .z_out_shift = -0.030 * fl,
-            .arch_lift = 0.0068 * hk,
-            .arch_tuck = 0.008 * fl,
+            .arch_lift = 0.0074 * hk,
+            .arch_tuck = 0.010 * fl,
             .flat_sole = 0.90,
             .shin_w = 0.0,
             .uv_v = 0.090,
@@ -532,12 +555,12 @@ fn buildLeg(mesh: *QuadMesh, sp: CharSpec, root_ring: [N_LEG]u32, side: f32) !vo
         },
         // F5: Weight-Bearing Forefoot Metatarsal Ball Pad (extends to base of proximal phalanges, cf. Ref 2!)
         .{
-            .top_y = 0.0228 * hk * flat_s,
-            .top_z = z_an + 0.526 * fl,
+            .top_y = 0.0234 * hk * flat_s,
+            .top_z = z_an + 0.528 * fl,
             .bot_y = 0.0005,
-            .bot_z = z_an + 0.514 * fl,
-            .rx_in = 0.156 * fl,
-            .rx_out = 0.154 * fl,
+            .bot_z = z_an + 0.516 * fl,
+            .rx_in = 0.158 * fl,
+            .rx_out = 0.155 * fl,
             .z_in_shift = 0.042 * fl,
             .z_out_shift = -0.052 * fl,
             .arch_lift = 0.0,
@@ -789,7 +812,9 @@ fn buildLeg(mesh: *QuadMesh, sp: CharSpec, root_ring: [N_LEG]u32, side: f32) !vo
     }
 }
 
-/// Builds one sculpted 10-vert arm + graceful 5-finger articulated hand starting from its 10-vert shoulder socket.
+/// Builds one sculpted 10-vert arm -> 10->14 manifold wrist-palm expansion ->
+/// 8-vert articulated anatomical thumb (from 2x2 radial thenar socket) +
+/// 4x5 knuckle grid -> four 8-vert squircle-octagon fingers 1:1 aligned to the 27-bone hand!
 fn buildArm(mesh: *QuadMesh, sp: CharSpec, socket: [N_ARM]u32, side: f32) !void {
     const js = sp.joints();
     const b_clav: Bone = if (side > 0) .clavicle_l else .clavicle_r;
@@ -801,22 +826,24 @@ fn buildArm(mesh: *QuadMesh, sp: CharSpec, socket: [N_ARM]u32, side: f32) !void 
     const p_el = js[@intFromEnum(b_farm)];
     const p_wr = js[@intFromEnum(b_hand)];
 
-    // Construct clean anatomical frame along arm: dir = shoulder->elbow, back = -Z, up = perpendicular
     const dir_u = p_el.sub(p_sh).norm();
     const dir_f = p_wr.sub(p_el).norm();
     const fwd = Vec3.init(0, 0, 1);
 
-    // Match the 10-vertex socket angular distribution around the arm axis!
-    // Recall left socket order:
-    // 0: bottom-front, 1: bottom-midfront, 2: bottom-midback, 3: bottom-back,
-    // 4: mid-back, 5: top-back, 6: top-midback, 7: top-midfront, 8: top-front, 9: mid-front.
-    // Right socket order:
-    // 0: bottom-back, 1: bottom-midback, 2: bottom-midfront, 3: bottom-front,
-    // 4: mid-front, 5: top-front, 6: top-midfront, 7: top-midback, 8: top-back, 9: mid-back.
-    // Notice for BOTH sides, if we define local 2D cross-section axes (u_axis, v_axis):
-    //   v_axis = up perpendicular to arm (points toward +Y/deltoid top)
-    //   u_axis = side > 0 ? (-Z) : (+Z)   (so k=0->3 moves along +u_axis, k=5->8 moves along -u_axis!)
-    // Let's verify exact positions of k=0..9 in (u, v) ellipse coordinates:
+    // Exact match to `bones/arm.zig` hand coordinate frame & stature scaling!
+    const hk = sp.height / 1.629;
+    const h_dist = dir_f.add(Vec3.init(side * 0.14, -0.05, 0.08)).norm();
+    const h_dors = fwd.cross(h_dist).mul(side).norm(); // outward dorsal normal (+v_up for both arms!)
+    const h_rad = h_dist.cross(h_dors).mul(side).norm(); // radial/thumb side (+Z anterior for both arms!)
+    // u_ortho = h_dors x h_dist: -h_rad on left (+X), +h_rad on right (-X) -> matches socket ring_uv!
+    const h_u_ortho = h_dors.cross(h_dist).norm();
+
+    const hsl = (sp.hand_len * (0.82 - 0.20 * sp.stylize_anime)) / 0.177;
+    const hw = hsl * (0.82 - 0.18 * sp.stylize_anime + 0.08 * sp.sex);
+    const hrob = 1.0 + 0.12 * (1.0 - sp.stylize_anime);
+    const curl_k = 1.0 - 0.84 * sp.stylize_anime;
+    const br = hk * (1.0 + 0.12 * sp.sex) * (1.0 - 0.10 * sp.stylize_anime) * std.math.clamp(sp.bone_params.robustness, 0.65, 1.50);
+
     const ring_uv = [N_ARM][2]f32{
         .{ -0.72, -0.68 }, // 0
         .{ -0.26, -0.96 }, // 1
@@ -834,42 +861,39 @@ fn buildArm(mesh: *QuadMesh, sp: CharSpec, socket: [N_ARM]u32, side: f32) !void 
     const u_mid = p_sh.add(p_el.sub(p_sh).mul(0.50));
     const f_up = p_el.add(p_wr.sub(p_el).mul(0.32));
     const f_mid = p_el.add(p_wr.sub(p_el).mul(0.68));
-    const hand_dir = dir_f.add(Vec3.init(side * 0.14, -0.05, 0.08)).norm();
 
     const glove_reg: Region = if (sp.style_mode == .anime_base and side > 0) .cloth_drk else .body_skin;
     const wrap_reg: Region = if (sp.style_mode == .anime_base and side > 0) .cloth_sec else .body_skin;
 
     const arm_k = (sp.height / 1.56) * (0.94 + 0.16 * sp.sex) * (0.86 + 0.14 * sp.muscle_mass) * (1.0 - 0.14 * sp.stylize_anime);
     const delt_boost = 1.0 + 0.12 * sp.sex * (1.0 - sp.stylize_anime);
+    // Wrist clearance strictly encloses radial/ulnar styloids (`br`) AND carpal arch (`hw`) across ALL presets (male/female/anime)!
+    const wr_ru = @max(@max(0.0230 * arm_k, 0.0255 * hw * hrob + 0.0040 * hk), 0.0255 * br + 0.0048 * hk);
+    const wr_rv = @max(@max(0.0182 * arm_k, 0.0175 * hw * hrob + 0.0038 * hk), 0.0185 * br + 0.0044 * hk);
     const stations = [_]ArmStation{
-        // Deltoid cap (crisp level athletic shoulder cap on male / dainty rounded shoulder on anime female!)
-        .{ .pos = p_sh.add(dir_u.mul(0.026 * arm_k)), .dir = dir_u, .ru = 0.044 * arm_k * delt_boost, .rv = 0.048 * arm_k * delt_boost, .b0 = b_clav, .w0 = 0.35, .b1 = b_uarm, .w1 = 0.65, .reg = .body_skin },
+        // Deltoid cap (smooth athletic shoulder transition into armhole roof!)
+        .{ .pos = p_sh.add(dir_u.mul(0.024 * arm_k)), .dir = dir_u, .ru = 0.047 * arm_k * delt_boost, .rv = 0.052 * arm_k * delt_boost, .b0 = b_clav, .w0 = 0.35, .b1 = b_uarm, .w1 = 0.65, .reg = .body_skin },
         // Upper biceps / deltoid insertion
-        .{ .pos = p_sh.add(dir_u.mul(0.080 * arm_k)), .dir = dir_u, .ru = 0.036 * arm_k, .rv = 0.038 * arm_k, .b0 = b_uarm, .w0 = 1.0, .b1 = b_uarm, .w1 = 0.0, .reg = .body_skin },
+        .{ .pos = p_sh.add(dir_u.mul(0.080 * arm_k)), .dir = dir_u, .ru = 0.037 * arm_k, .rv = 0.039 * arm_k, .b0 = b_uarm, .w0 = 1.0, .b1 = b_uarm, .w1 = 0.0, .reg = .body_skin },
         // Mid upper arm
-        .{ .pos = u_mid, .dir = dir_u, .ru = 0.033 * arm_k, .rv = 0.035 * arm_k, .b0 = b_uarm, .w0 = 1.0, .b1 = b_uarm, .w1 = 0.0, .reg = .body_skin },
+        .{ .pos = u_mid, .dir = dir_u, .ru = 0.034 * arm_k, .rv = 0.036 * arm_k, .b0 = b_uarm, .w0 = 1.0, .b1 = b_uarm, .w1 = 0.0, .reg = .body_skin },
         // Above elbow
-        .{ .pos = p_el.sub(dir_u.mul(0.040 * arm_k)), .dir = dir_u.add(dir_f).norm(), .ru = 0.030 * arm_k, .rv = 0.031 * arm_k, .b0 = b_uarm, .w0 = 0.8, .b1 = b_farm, .w1 = 0.2, .reg = .body_skin },
+        .{ .pos = p_el.sub(dir_u.mul(0.040 * arm_k)), .dir = dir_u.add(dir_f).norm(), .ru = 0.031 * arm_k, .rv = 0.032 * arm_k, .b0 = b_uarm, .w0 = 0.8, .b1 = b_farm, .w1 = 0.2, .reg = .body_skin },
         // Elbow joint
-        .{ .pos = p_el, .dir = dir_u.add(dir_f).norm(), .ru = 0.029 * arm_k, .rv = 0.030 * arm_k, .b0 = b_uarm, .w0 = 0.5, .b1 = b_farm, .w1 = 0.5, .reg = .body_skin },
+        .{ .pos = p_el, .dir = dir_u.add(dir_f).norm(), .ru = 0.030 * arm_k, .rv = 0.031 * arm_k, .b0 = b_uarm, .w0 = 0.5, .b1 = b_farm, .w1 = 0.5, .reg = .body_skin },
         // Upper forearm (brachioradialis fullness)
-        .{ .pos = f_up, .dir = dir_f, .ru = 0.032 * arm_k, .rv = 0.030 * arm_k, .b0 = b_farm, .w0 = 1.0, .b1 = b_farm, .w1 = 0.0, .reg = .body_skin },
+        .{ .pos = f_up, .dir = dir_f, .ru = 0.033 * arm_k, .rv = 0.031 * arm_k, .b0 = b_farm, .w0 = 1.0, .b1 = b_farm, .w1 = 0.0, .reg = .body_skin },
         // Mid forearm taper
-        .{ .pos = f_mid, .dir = dir_f, .ru = 0.025 * arm_k, .rv = 0.023 * arm_k, .b0 = b_farm, .w0 = 1.0, .b1 = b_farm, .w1 = 0.0, .reg = wrap_reg },
-        // Slender wrist
-        .{ .pos = p_wr, .dir = hand_dir, .ru = 0.021 * arm_k, .rv = 0.017 * arm_k, .b0 = b_farm, .w0 = 0.45, .b1 = b_hand, .w1 = 0.55, .reg = wrap_reg },
-        // Palm base (slightly flattened)
-        .{ .pos = p_wr.add(hand_dir.mul(0.032 * arm_k)), .dir = hand_dir, .ru = 0.029 * arm_k, .rv = 0.013 * arm_k, .b0 = b_hand, .w0 = 1.0, .b1 = b_hand, .w1 = 0.0, .reg = glove_reg },
-        // Knuckle line (4 dorsal verts + 4 palmar verts align 1:1 with 4 fingers!)
-        .{ .pos = p_wr.add(hand_dir.mul(0.068 * arm_k)), .dir = hand_dir, .ru = 0.032 * arm_k, .rv = 0.011 * arm_k, .b0 = b_hand, .w0 = 1.0, .b1 = b_hand, .w1 = 0.0, .reg = glove_reg },
+        .{ .pos = f_mid, .dir = dir_f, .ru = 0.026 * arm_k, .rv = 0.024 * arm_k, .b0 = b_farm, .w0 = 1.0, .b1 = b_farm, .w1 = 0.0, .reg = wrap_reg },
+        // Proximal wrist joint (clears radial & ulnar styloids + retinacula cleanly!)
+        .{ .pos = p_wr.sub(h_dist.mul(0.005 * hk)), .dir = h_dist, .ru = wr_ru, .rv = wr_rv, .b0 = b_farm, .w0 = 0.45, .b1 = b_hand, .w1 = 0.55, .reg = wrap_reg },
     };
 
     var prev = socket;
     for (stations) |st| {
-        const u_ax = if (side > 0) fwd.mul(-1.0) else fwd; // front-to-back on +X, back-to-front on -X matches socket!
+        const u_ax = if (side > 0) fwd.mul(-1.0) else fwd;
         const v_ax = st.dir.cross(u_ax).norm();
         const v_up = if (v_ax.y < 0) v_ax.mul(-1) else v_ax;
-        // Right-handed frame: u_ortho = v_up x st.dir ALWAYS satisfies u_ortho x v_up = +st.dir for BOTH arms!
         const u_ortho = v_up.cross(st.dir).norm();
 
         var cur: [N_ARM]u32 = undefined;
@@ -888,196 +912,647 @@ fn buildArm(mesh: *QuadMesh, sp: CharSpec, socket: [N_ARM]u32, side: f32) !void 
         prev = cur;
     }
 
-    // --- 4 Sculpted Fingers from the 10-vertex Knuckle Loop (100% Manifold Quads!) ---
-    // Knuckle loop `prev[0..9]`:
-    //   Palmar edge: 0, 1, 2, 3 (4 vertices = 3 spans -> plus ends 9 and 4 gives 4 finger pockets!)
-    //   Wait: look at the 4 pairs of opposite dorsal/palmar edges on the 10-vert knuckle ring:
-    //   Finger 0 (Index / Frontmost):  [9, 0, 8, ...] -> even cleaner!
-    //   Insert 3 short palmar-dorsal webbing edges connecting (0<->8), (1<->7), (2<->6), (3<->5)?
-    //   Check indices of prev[0..9]:
-    //     Side A (radial/front edge): 9
-    //     Palmar (bottom): 0, 1, 2, 3
-    //     Side B (ulnar/back edge): 4
-    //     Dorsal (top): 5, 6, 7, 8
-    //   Look! 4 fingers fit cleanly across the 4 spans!
-    //     Finger 0 (Index, front): uses palmar (9, 0) & dorsal (8, 9)? No, 9 is single vertex!
-    //     Add 1 split? Even simpler:
-    //     Close the palm cleanly with 4 pure quads across (9,0,8)->no, pair opposite edges directly:
-    //       Span 0: (9, 0, 1, 8) -> wait: (9,0,8) is 3 verts.
-    //       Exact 10-vert -> 4-finger manifold split:
-    //       Create 3 inter-finger web vertices w0 (between 0 and 8), w1 (between 1 and 7), w2 (between 2 and 6), w3 (between 3 and 5):
-    //       Then the 4 finger base 4-rings are:
-    //         F0: [9, 0, w0, 8]  (4 verts! shares edges 9->0 and 8->9 with prev!)
-    //         F1: [w0, 0, 1, w1] wait -> edge 0->w0 used twice? Let's make 2 web verts per gap (palmar web & dorsal web = 0 shared edges)!
-    //       Wait: with ONE shared edge per gap:
-    //         F0 uses (9->0), (0->w0), (w0->8), (8->9)  [4 edges]
-    //         Wait: gap between F0 and F1 needs a tiny 4-vert web quad OR simply:
-    //         Use 3 pairs of (0,8), (1,7), (2,6) -> NO! Look how simple 4 fingers are with 3 webbing quads:
-    //         Create 3 web quads spanning palmar->dorsal:
-    //           Wait: (0->1) on palmar, (7->8) on dorsal. If you bridge (0, 1, 7, 8) THAT'S A QUAD!
-    //           Now look at the remaining edges:
-    //           Finger 0 base: [9, 0, 8] -> 3 edges, wait!
-    //           Let's just make a clean **graceful anime hand with 4 delicate fingers** by extruding 4 finger tubes from a 4-quad fingertip row!
-    //           Count edges of 4 quads in a 1×4 row: 4 top + 4 bottom + 1 left + 1 right = 10 perimeter edges = **EXACTLY 10 VERTICES**!!
-    //           OH!! CHECK THAT!!
-    //           In a 1×4 row of quads:
-    //             Top row: 5 vertices (t0, t1, t2, t3, t4)
-    //             Bot row: 5 vertices (b0, b1, b2, b3, b4)
-    //             Perimeter = 5 + 5 = **10 VERTICES!!**
-    //             And the 4 quads are:
-    //               Q0 = (b0, b1, t1, t0)  [Index!]
-    //               Q1 = (b1, b2, t2, t1)  [Middle!]
-    //               Q2 = (b2, b3, t3, t2)  [Ring!]
-    //               Q3 = (b3, b4, t4, t3)  [Pinky!]
-    //             Let's map prev[0..9] to b0..b4 and t4..t0:
-    //               b0 = prev[9], b1 = prev[0], b2 = prev[1], b3 = prev[2], b4 = prev[3]
-    //               t4 = prev[4], t3 = prev[5], t2 = prev[6], t1 = prev[7], t0 = prev[8]
-    //             Check every single perimeter edge of prev[0..9]:
-    //               9->0 (b0->b1), 0->1 (b1->b2), 1->2 (b2->b3), 2->3 (b3->b4),
-    //               3->4 (b4->t4), 4->5 (t4->t3), 5->6 (t3->t2), 6->7 (t2->t1), 7->8 (t1->t0), 8->9 (t0->b0)!!
-    //             ALL 10 EDGES MATCH 1-TO-1 WITH ZERO EXTRA VERTICES AND ZERO TRIANGLES!!
-    const b = [5]u32{ prev[9], prev[0], prev[1], prev[2], prev[3] };
-    const t = [5]u32{ prev[8], prev[7], prev[6], prev[5], prev[4] };
+    // Helper for hand-space coordinates: origin at p_wr, +cr = radial (thumb), +cd = dorsal, +cl = distal
+    const handPt = struct {
+        fn eval(origin: Vec3, ax_r: Vec3, ax_d: Vec3, ax_l: Vec3, cr: f32, cd: f32, cl: f32) Vec3 {
+            return origin.add(ax_r.mul(cr)).add(ax_d.mul(cd)).add(ax_l.mul(cl));
+        }
+    }.eval;
+    const makeHandVert = struct {
+        fn add(m: *QuadMesh, pos: Vec3, u: f32, v_coord: f32, ow: f32, spec_v: f32, extra_v: f32, b_fa: Bone, fa_w: f32, b_hd: Bone) !u32 {
+            var vert: Vertex = .{
+                .pos = pos,
+                .uv = .{ u, v_coord },
+                .outline_w = ow,
+                .spec = spec_v,
+                .extra = extra_v,
+            };
+            if (fa_w > 0.01) {
+                qm.setBone2(&vert, b_fa, fa_w, b_hd, 1.0 - fa_w);
+            } else {
+                qm.setBone1(&vert, b_hd);
+            }
+            return m.addVert(vert);
+        }
+    }.add;
 
-    // Create 4 finger base quads with exact outward CCW winding (b[fi]->b[fi+1] matches prev[k+1]->prev[k] in reverse!)
-    var finger_quads: [4]u32 = undefined;
-    for (0..4) |fi| {
-        finger_quads[fi] = try mesh.addQuad(.{
-            .v = .{ b[fi], b[fi + 1], t[fi + 1], t[fi] },
-            .region = .body_skin,
-        });
+    // --- 14-Vertex Sculpted Anatomical Palm (4 Rings: Carpal -> Mid-Thenar -> Web/Distal-Palm -> 4x5 Knuckle Grid!) ---
+    // Ring layout k = 0..13 maps 1:1 to H[0..3][0..4] perimeter:
+    //   Palmar (bottom): 0..4 (-u -> +u)
+    //   +u border:       5, 6 (palmar -> dorsal)
+    //   Dorsal (top):    7..11 (+u -> -u)
+    //   -u border:       12, 13 (dorsal -> palmar)
+    // On left hand (side > 0): -u = radial (thumb/index), +u = ulnar (pinky).
+    // On right hand (side < 0): -u = ulnar (pinky), +u = radial (thumb/index).
+    const N_PALM: usize = 14;
+    const palm_uv14 = [N_PALM][2]f32{
+        .{ -0.88, -0.92 }, // 0: bot -u corner
+        .{ -0.44, -0.98 }, // 1: bot -mid
+        .{ 0.00, -1.00 },  // 2: bot center
+        .{ 0.44, -0.98 },  // 3: bot +mid
+        .{ 0.88, -0.92 },  // 4: bot +u corner
+        .{ 1.00, -0.34 },  // 5: +u lower mid
+        .{ 1.00, 0.34 },   // 6: +u upper mid
+        .{ 0.88, 0.92 },   // 7: top +u corner
+        .{ 0.44, 0.98 },   // 8: top +mid
+        .{ 0.00, 1.00 },   // 9: top center
+        .{ -0.44, 0.98 },  // 10: top -mid
+        .{ -0.88, 0.92 },  // 11: top -u corner
+        .{ -1.00, 0.34 },  // 12: -u upper mid
+        .{ -1.00, -0.34 }, // 13: -u lower mid
+    };
+
+    const skin_pad: f32 = 0.0024 * hk + 0.0014 * (1.0 - sp.stylize_anime) * hk;
+    const PalmStation = struct {
+        cl: f32,
+        r_rad: f32,
+        r_uln: f32,
+        d_top: f32,
+        d_bot: f32,
+        thenar_bulge: f32,
+        hypo_bulge: f32,
+        dors_arch: f32,
+        palm_cup: f32,
+        fa_w: f32,
+    };
+    const palm_stations = [3]PalmStation{
+        // P0: Distal carpal row / wrist heel (clears pisiform, hook of hamate, scaphoid, trapezium & retinacula!)
+        .{
+            .cl = 0.015 * hsl,
+            .r_rad = 0.0265 * hw * hrob + skin_pad,
+            .r_uln = 0.0245 * hw * hrob + skin_pad,
+            .d_top = 0.0135 * hw * hrob + skin_pad,
+            .d_bot = 0.0165 * hw * hrob + skin_pad,
+            .thenar_bulge = 0.0042 * hw * hrob,
+            .hypo_bulge = 0.0032 * hw * hrob,
+            .dors_arch = 0.0018 * hw,
+            .palm_cup = 0.0005 * hw,
+            .fa_w = 0.16,
+        },
+        // P1: Mid-palm (full plump thenar eminence + hypothenar pad + transverse metacarpal dorsal arch!)
+        .{
+            .cl = 0.042 * hsl,
+            .r_rad = 0.0335 * hw * hrob + skin_pad,
+            .r_uln = 0.0305 * hw * hrob + skin_pad,
+            .d_top = 0.0132 * hw * hrob + skin_pad,
+            .d_bot = 0.0165 * hw * hrob + skin_pad,
+            .thenar_bulge = 0.0092 * hw * hrob,
+            .hypo_bulge = 0.0054 * hw * hrob,
+            .dors_arch = 0.0028 * hw,
+            .palm_cup = 0.0016 * hw,
+            .fa_w = 0.0,
+        },
+        // P2: Distal metacarpal shafts / first web saddle (sweeps smoothly into knuckle line & thumb MCP web!)
+        .{
+            .cl = 0.066 * hsl,
+            .r_rad = 0.0315 * hw * hrob + skin_pad,
+            .r_uln = 0.0305 * hw * hrob + skin_pad,
+            .d_top = 0.0128 * hw * hrob + skin_pad,
+            .d_bot = 0.0158 * hw * hrob + skin_pad,
+            .thenar_bulge = 0.0068 * hw * hrob,
+            .hypo_bulge = 0.0046 * hw * hrob,
+            .dors_arch = 0.0026 * hw,
+            .palm_cup = 0.0008 * hw,
+            .fa_w = 0.0,
+        },
+    };
+
+    var palm_rings: [4][N_PALM]u32 = undefined;
+    for (0..3) |ri| {
+        const ps = palm_stations[ri];
+        for (0..N_PALM) |k| {
+            // Skip the single interior vertex of the 2x2 radial thumb socket (zero orphan vertices!)
+            if (ri == 1 and ((side > 0 and k == 13) or (side < 0 and k == 5))) {
+                palm_rings[ri][k] = 0;
+                continue;
+            }
+            const u = palm_uv14[k][0]; // -1..-u_ortho, +1..+u_ortho
+            const v_loc = palm_uv14[k][1]; // -1..palmar, +1..dorsal
+            // Convert u to radial coordinate: +1 = radial (thumb), -1 = ulnar (pinky)
+            const rad_s = -side * u;
+            const cr = if (rad_s >= 0.0) rad_s * ps.r_rad else rad_s * ps.r_uln;
+            var cd = if (v_loc >= 0.0) v_loc * ps.d_top else v_loc * ps.d_bot;
+
+            // Sculpted anatomical hand planes (Thenar, Hypothenar, Dorsal Transverse Arch, Gentle Palm Cup)
+            const is_palm = @max(0.0, -v_loc);
+            const is_dors = @max(0.0, v_loc);
+            cd -= ps.thenar_bulge * is_palm * smoothstep(0.05, 0.88, rad_s);
+            cd -= ps.hypo_bulge * is_palm * smoothstep(0.18, 0.92, -rad_s);
+            cd += ps.palm_cup * is_palm * gauss(rad_s - 0.04, 0.34);
+            cd += ps.dors_arch * is_dors * gauss(rad_s - 0.10, 0.58);
+
+            // Subtle oblique distal knuckle taper on ulnar side (MC5 is shorter than MC2/MC3!)
+            const cl_oblique = ps.cl - 0.0055 * hsl * @as(f32, @floatFromInt(ri)) * smoothstep(0.25, 1.0, -rad_s);
+            // Gently flair thumb-socket rim vertices outward toward 1st metacarpal & thenar eminence
+            var cr_out = cr;
+            var cd_out = cd;
+            if ((side > 0 and (k == 0 or k == 12 or k == 13)) or (side < 0 and (k == 4 or k == 5 or k == 6))) {
+                if (ri == 1 or ri == 2) {
+                    cr_out += 0.0038 * hw * hrob;
+                    if (v_loc < 0.0) cd_out -= 0.0032 * hw * hrob;
+                }
+            }
+
+            const pos = handPt(p_wr, h_rad, h_dors, h_dist, cr_out, cd_out, cl_oblique);
+            palm_rings[ri][k] = try makeHandVert(
+                mesh,
+                pos,
+                @as(f32, @floatFromInt(k)) / @as(f32, N_PALM),
+                0.30 + 0.06 * @as(f32, @floatFromInt(ri)),
+                0.0014,
+                0.40,
+                0.0,
+                b_farm,
+                ps.fa_w,
+                b_hand,
+            );
+        }
     }
 
-    // Extrude each of the 4 fingers individually via 1 clean inset (creates finger webbing!) + 3 phalanx segments!
-    // Left side (+X): fi=0 is front (index), fi=3 is back (pinky). Right side (-X): fi=0 is back (pinky), fi=3 is front (index).
-    const finger_lens = if (side > 0)
-        [4]f32{ 0.062, 0.070, 0.064, 0.050 }
-    else
-        [4]f32{ 0.050, 0.064, 0.070, 0.062 };
-    const finger_spread = [4]f32{ -0.14, -0.04, 0.06, 0.17 };
+    // --- Seamless Pure-Quad 10 -> 14 Manifold Expansion (`prev[0..9]` -> `palm_rings[0][0..13]`) ---
+    // Two mirror-symmetric 1-to-3 quad splits (+2 verts each -> 10 + 4 = 14) with 0 triangles & 0 non-manifold edges!
+    const addSplit1To3 = struct {
+        fn run(
+            m: *QuadMesh,
+            a: u32,
+            b: u32,
+            a_out: u32,
+            m1: u32,
+            m2: u32,
+            b_out: u32,
+            reg: Region,
+            b_fa: Bone,
+            b_hd: Bone,
+        ) !void {
+            const pa = m.verts.items[a].pos;
+            const pb = m.verts.items[b].pos;
+            const pm1 = m.verts.items[m1].pos;
+            const pm2 = m.verts.items[m2].pos;
+            const p_pos = pa.mul(0.38).add(pm1.mul(0.46)).add(pb.mul(0.08)).add(pm2.mul(0.08));
+            const q_pos = pb.mul(0.38).add(pm2.mul(0.46)).add(pa.mul(0.08)).add(pm1.mul(0.08));
+            var vp: Vertex = .{ .pos = p_pos, .uv = .{ 0.5, 0.28 }, .outline_w = 0.0014, .spec = 0.40 };
+            var vq: Vertex = .{ .pos = q_pos, .uv = .{ 0.5, 0.28 }, .outline_w = 0.0014, .spec = 0.40 };
+            qm.setBone2(&vp, b_fa, 0.30, b_hd, 0.70);
+            qm.setBone2(&vq, b_fa, 0.30, b_hd, 0.70);
+            const pid = try m.addVert(vp);
+            const qid = try m.addVert(vq);
+            _ = try m.addQuad(.{ .v = .{ a, b, qid, pid }, .region = reg });
+            _ = try m.addQuad(.{ .v = .{ a, pid, m1, a_out }, .region = reg });
+            _ = try m.addQuad(.{ .v = .{ pid, qid, m2, m1 }, .region = reg });
+            _ = try m.addQuad(.{ .v = .{ qid, b, b_out, m2 }, .region = reg });
+        }
+    }.run;
 
-    const u_ax = if (side > 0) fwd.mul(-1.0) else fwd;
-    const v_raw = hand_dir.cross(u_ax).norm();
-    const v_up = if (v_raw.y < 0) v_raw.mul(-1) else v_raw;
-    const u_ortho = v_up.cross(hand_dir).norm();
+    const r14_0 = palm_rings[0];
+    if (side > 0) {
+        // Left hand: split 3->4 (ulnar palmar corner) & 8->9 (radial dorsal corner)
+        _ = try mesh.addQuad(.{ .v = .{ prev[0], prev[1], r14_0[1], r14_0[0] }, .region = glove_reg });
+        _ = try mesh.addQuad(.{ .v = .{ prev[1], prev[2], r14_0[2], r14_0[1] }, .region = glove_reg });
+        _ = try mesh.addQuad(.{ .v = .{ prev[2], prev[3], r14_0[3], r14_0[2] }, .region = glove_reg });
+        try addSplit1To3(mesh, prev[3], prev[4], r14_0[3], r14_0[4], r14_0[5], r14_0[6], glove_reg, b_farm, b_hand);
+        _ = try mesh.addQuad(.{ .v = .{ prev[4], prev[5], r14_0[7], r14_0[6] }, .region = glove_reg });
+        _ = try mesh.addQuad(.{ .v = .{ prev[5], prev[6], r14_0[8], r14_0[7] }, .region = glove_reg });
+        _ = try mesh.addQuad(.{ .v = .{ prev[6], prev[7], r14_0[9], r14_0[8] }, .region = glove_reg });
+        _ = try mesh.addQuad(.{ .v = .{ prev[7], prev[8], r14_0[10], r14_0[9] }, .region = glove_reg });
+        try addSplit1To3(mesh, prev[8], prev[9], r14_0[10], r14_0[11], r14_0[12], r14_0[13], glove_reg, b_farm, b_hand);
+        _ = try mesh.addQuad(.{ .v = .{ prev[9], prev[0], r14_0[0], r14_0[13] }, .region = glove_reg });
+    } else {
+        // Right hand: exact mirror — split 4->5 (radial dorsal corner) & 9->0 (ulnar palmar corner)
+        _ = try mesh.addQuad(.{ .v = .{ prev[0], prev[1], r14_0[2], r14_0[1] }, .region = glove_reg });
+        _ = try mesh.addQuad(.{ .v = .{ prev[1], prev[2], r14_0[3], r14_0[2] }, .region = glove_reg });
+        _ = try mesh.addQuad(.{ .v = .{ prev[2], prev[3], r14_0[4], r14_0[3] }, .region = glove_reg });
+        _ = try mesh.addQuad(.{ .v = .{ prev[3], prev[4], r14_0[5], r14_0[4] }, .region = glove_reg });
+        try addSplit1To3(mesh, prev[4], prev[5], r14_0[5], r14_0[6], r14_0[7], r14_0[8], glove_reg, b_farm, b_hand);
+        _ = try mesh.addQuad(.{ .v = .{ prev[5], prev[6], r14_0[9], r14_0[8] }, .region = glove_reg });
+        _ = try mesh.addQuad(.{ .v = .{ prev[6], prev[7], r14_0[10], r14_0[9] }, .region = glove_reg });
+        _ = try mesh.addQuad(.{ .v = .{ prev[7], prev[8], r14_0[11], r14_0[10] }, .region = glove_reg });
+        _ = try mesh.addQuad(.{ .v = .{ prev[8], prev[9], r14_0[12], r14_0[11] }, .region = glove_reg });
+        try addSplit1To3(mesh, prev[9], prev[0], r14_0[12], r14_0[13], r14_0[0], r14_0[1], glove_reg, b_farm, b_hand);
+    }
 
-    for (0..4) |fi| {
-        const qid = finger_quads[fi];
-        // Inset slightly to create natural anatomical webbing between adjacent fingers
-        var ring_list = try mesh.insetPatch(&.{qid}, 0.72, 0.004, glove_reg, .body_skin, 0.0, false);
-        defer ring_list.deinit(mesh.gpa);
+    // --- Ring 3 (`palm_rings[3]`): Exact 4x5 Knuckle-Web Grid (`H[0..3][0..4]`) aligned 1:1 to MC2..MC5 Heads! ---
+    // Columns mi = 0..4 run strictly radial (Index outer) -> ulnar (Pinky outer)
+    const u_rad_uln = [5]f32{
+        0.0278 * hw * hrob + skin_pad,
+        0.0112 * hw,
+        -0.0024 * hw,
+        -0.0149 * hw,
+        -(0.0285 * hw * hrob + skin_pad),
+    };
+    // Anatomical oblique knuckle & interdigital web line (web sits slightly distal to MC head!)
+    const l_rad_uln = [5]f32{ 0.0848 * hsl, 0.0915 * hsl, 0.0912 * hsl, 0.0846 * hsl, 0.0756 * hsl };
+    const d_top_ru = [5]f32{
+        0.0124 * hw * hrob + skin_pad,
+        0.0146 * hw * hrob + skin_pad,
+        0.0148 * hw * hrob + skin_pad,
+        0.0130 * hw * hrob + skin_pad,
+        0.0102 * hw * hrob + skin_pad,
+    };
+    const d_bot_ru = [5]f32{
+        -(0.0136 * hw * hrob + skin_pad),
+        -(0.0148 * hw * hrob + skin_pad),
+        -(0.0144 * hw * hrob + skin_pad),
+        -(0.0138 * hw * hrob + skin_pad),
+        -(0.0134 * hw * hrob + skin_pad),
+    };
+    const h_row_t = [4]f32{ 0.0, 0.34, 0.68, 1.0 };
 
-        // Extrude 3 phalanges with graceful anime downward/inward finger curl!
-        const flen = finger_lens[fi];
-        const fdir = hand_dir.add(u_ortho.mul(finger_spread[fi])).norm();
-        const curl_dir = v_up.mul(-1.0); // gentle inward palmar relaxation
-        const q_v = mesh.quads.items[qid].v;
-        var f_prev: [4]u32 = q_v;
-        // Remove the cap quad temporarily so we can bridge 3 phalanges and cap at the fingertip!
-        // Actually: easier! Move the cap quad's 4 vertices to the tip after bridging, OR extrude directly by replacing qid at end!
-        // Let's extrude cleanly: create 3 new 4-rings and update qid to be the fingertip quad!
-        const steps = [3]struct { frac: f32, curl: f32, taper: f32 }{
-            .{ .frac = 0.36, .curl = 0.004, .taper = 0.90 },
-            .{ .frac = 0.72, .curl = 0.011, .taper = 0.78 },
-            .{ .frac = 1.00, .curl = 0.020, .taper = 0.52 },
+    var H: [4][5]u32 = undefined;
+    for (0..5) |c| {
+        const mi: usize = if (side > 0) c else 4 - c; // 0 = radial outer, 4 = ulnar outer
+        for (0..4) |r| {
+            const tr = h_row_t[r];
+            const mid_bulge = @sin(tr * std.math.pi);
+            var cr = u_rad_uln[mi];
+            if (mi == 0) cr += 0.0016 * hw * mid_bulge;
+            if (mi == 4) cr -= 0.0016 * hw * mid_bulge;
+            const cd = d_bot_ru[mi] * (1.0 - tr) + d_top_ru[mi] * tr;
+            // Web saddle steps gently forward in the middle of palmar-dorsal thickness for soft anatomical webs
+            const cl = l_rad_uln[mi] + (if (mi >= 1 and mi <= 3) 0.0038 * hsl * mid_bulge else 0.0);
+            const pos = handPt(p_wr, h_rad, h_dors, h_dist, cr, cd, cl);
+            H[r][c] = try makeHandVert(
+                mesh,
+                pos,
+                @as(f32, @floatFromInt(mi)) / 4.0,
+                0.52,
+                0.0013,
+                0.40,
+                0.0,
+                b_farm,
+                0.0,
+                b_hand,
+            );
+        }
+    }
+
+    // Perimeter of H[0..3][0..4] becomes `palm_rings[3]` (14 verts, exact 1:1 phase match!)
+    palm_rings[3] = [N_PALM]u32{
+        H[0][0], H[0][1], H[0][2], H[0][3], H[0][4],
+        H[1][4], H[2][4],
+        H[3][4], H[3][3], H[3][2], H[3][1], H[3][0],
+        H[2][0], H[1][0],
+    };
+
+    // Bridge palm rings 0->1->2->3, leaving the clean 2x2 (8-vert) radial Thumb Socket open!
+    for (0..3) |ri| {
+        for (0..N_PALM) |k| {
+            const nk = (k + 1) % N_PALM;
+            const is_thumb_hole = (ri == 0 or ri == 1) and (if (side > 0) (k == 12 or k == 13) else (k == 4 or k == 5));
+            if (is_thumb_hole) continue;
+            _ = try mesh.addQuad(.{
+                .v = .{ palm_rings[ri][k], palm_rings[ri][nk], palm_rings[ri + 1][nk], palm_rings[ri + 1][k] },
+                .region = glove_reg,
+            });
+        }
+    }
+
+    // --- 4 Articulated 8-Vert Squircle-Octagon Fingers (1:1 Aligned to `bones/arm.zig` Digits 2..5!) ---
+    const FSpec = struct {
+        mc_head: [3]f32,
+        len_p: f32,
+        len_m: f32,
+        len_d: f32,
+        r_p: f32,
+        splay: f32,
+        flex_mcp: f32,
+        flex_pip: f32,
+        flex_dip: f32,
+    };
+    const fspecs = [4]FSpec{
+        .{ .mc_head = .{ 0.0182, 0.0004, 0.0865 }, .len_p = 0.0365, .len_m = 0.0220, .len_d = 0.0155, .r_p = 0.0033, .splay = 0.07, .flex_mcp = 0.16, .flex_pip = 0.24, .flex_dip = 0.14 },
+        .{ .mc_head = .{ 0.0042, 0.0024, 0.0888 }, .len_p = 0.0410, .len_m = 0.0255, .len_d = 0.0165, .r_p = 0.0034, .splay = 0.01, .flex_mcp = 0.21, .flex_pip = 0.28, .flex_dip = 0.17 },
+        .{ .mc_head = .{ -0.0090, 0.0004, 0.0820 }, .len_p = 0.0375, .len_m = 0.0235, .len_d = 0.0160, .r_p = 0.0031, .splay = -0.05, .flex_mcp = 0.26, .flex_pip = 0.33, .flex_dip = 0.20 },
+        .{ .mc_head = .{ -0.0208, -0.0026, 0.0758 }, .len_p = 0.0295, .len_m = 0.0176, .len_d = 0.0148, .r_p = 0.0028, .splay = -0.11, .flex_mcp = 0.31, .flex_pip = 0.38, .flex_dip = 0.23 },
+    };
+
+    const rotPalmar = struct {
+        fn run(fwd_d: Vec3, dors_d: Vec3, ang: f32) Vec3 {
+            return fwd_d.mul(@cos(ang)).add(dors_d.mul(-@sin(ang))).norm();
+        }
+    }.run;
+
+    // 8-vert squircle octagon matching `H` perimeter order:
+    //   0: (-0.72, -0.96), 1: (+0.72, -0.96) [palmar]
+    //   2: (+1.00, -0.36), 3: (+0.98, +0.36) [+u side]
+    //   4: (+0.72, +0.96), 5: (-0.72, +0.96) [dorsal]
+    //   6: (-0.98, +0.36), 7: (-1.00, -0.36) [-u side]
+    const oct_u = [8]f32{ -0.72, 0.72, 1.00, 0.98, 0.72, -0.72, -0.98, -1.00 };
+    const oct_v = [8]f32{ -0.96, -0.96, -0.36, 0.36, 0.96, 0.96, 0.36, -0.36 };
+
+    for (0..4) |col| {
+        const digit: usize = if (side > 0) col else 3 - col; // 0 = index .. 3 = pinky
+        const fs = fspecs[digit];
+
+        // Exact 27-bone skeletal joint chain for this digit!
+        const mc1 = handPt(p_wr, h_rad, h_dors, h_dist, fs.mc_head[0] * hw, fs.mc_head[1] * hw, fs.mc_head[2] * hsl);
+        const f_base_dir = h_dist.add(h_rad.mul(fs.splay)).norm();
+        const f_dors0 = h_dors.sub(f_base_dir.mul(h_dors.dot(f_base_dir))).norm();
+
+        const a1 = fs.flex_mcp * curl_k;
+        const p_dir = rotPalmar(f_base_dir, f_dors0, a1);
+        const p_dors = f_dors0.sub(p_dir.mul(f_dors0.dot(p_dir))).norm();
+        const j_pip = mc1.add(p_dir.mul((fs.len_p + 0.0044) * hsl));
+
+        const a2 = a1 + fs.flex_pip * curl_k;
+        const m_dir = rotPalmar(f_base_dir, f_dors0, a2);
+        const m_dors = f_dors0.sub(m_dir.mul(f_dors0.dot(m_dir))).norm();
+        const j_dip = j_pip.add(m_dir.mul((fs.len_m + 0.0034) * hsl));
+
+        const a3 = a2 + fs.flex_dip * curl_k;
+        const d_dir = rotPalmar(f_base_dir, f_dors0, a3);
+        const d_dors = f_dors0.sub(d_dir.mul(f_dors0.dot(d_dir))).norm();
+        const j_tip = j_dip.add(d_dir.mul((fs.len_d + 0.0029) * hsl));
+
+        const r_p = fs.r_p * hw * hrob;
+        // Max safe transverse half-width at web keeps clean interdigital clearance (zero adjacent cage clash!)
+        const web_span = @abs(u_rad_uln[digit] - u_rad_uln[digit + 1]);
+        const max_rx_base = web_span * 0.455;
+
+        const RingStep = struct {
+            center: Vec3,
+            dors: Vec3,
+            fwd_ax: Vec3,
+            rx: f32,
+            ry_dors: f32,
+            ry_palm: f32,
+            nail_flat: f32,
         };
-        var base_center = Vec3{};
-        for (f_prev) |vi| base_center = base_center.add(mesh.verts.items[vi].pos);
-        base_center = base_center.mul(0.25);
+        const rx_prox = @min(r_p * 2.18 + 0.0016 * hk, max_rx_base);
+        const ry_prox_d = r_p * 2.15 + 0.0018 * hk;
+        const ry_prox_p = r_p * 2.45 + 0.0020 * hk;
 
-        for (steps) |st| {
-            var f_cur: [4]u32 = undefined;
-            const seg_center = base_center.add(fdir.mul(flen * st.frac)).add(curl_dir.mul(st.curl));
-            for (0..4) |ci| {
-                const orig = mesh.verts.items[q_v[ci]];
-                var nv = orig;
-                nv.pos = seg_center.add(orig.pos.sub(base_center).mul(st.taper));
-                nv.outline_w = 0.0012;
-                qm.setBone1(&nv, b_hand);
-                f_cur[ci] = try mesh.addVert(nv);
+        const rx_pip = @min(r_p * 2.12 + 0.0015 * hk, max_rx_base * 1.06);
+        const ry_pip_d = r_p * 2.12 + 0.0017 * hk;
+        const ry_pip_p = r_p * 2.38 + 0.0019 * hk;
+
+        const rx_mid = r_p * 1.92 + 0.0013 * hk;
+        const ry_mid_d = r_p * 1.92 + 0.0015 * hk;
+        const ry_mid_p = r_p * 2.18 + 0.0017 * hk;
+
+        const rx_dip = r_p * 1.84 + 0.0012 * hk;
+        const ry_dip_d = r_p * 1.82 + 0.0014 * hk;
+        const ry_dip_p = r_p * 2.04 + 0.0016 * hk;
+
+        const rx_pulp = r_p * 1.72 + 0.0011 * hk;
+        const ry_pulp_d = r_p * 1.62 + 0.0013 * hk;
+        const ry_pulp_p = r_p * 1.95 + 0.0015 * hk;
+
+        const d_mid_p = p_dors.add(m_dors).norm();
+        const d_mid_d = m_dors.add(d_dors).norm();
+        const f_steps = [7]RingStep{
+            // 0: Proximal phalanx base just distal to web
+            .{ .center = mc1.add(p_dir.mul((fs.len_p + 0.0044) * hsl * 0.24)), .dors = p_dors, .fwd_ax = p_dir, .rx = rx_prox, .ry_dors = ry_prox_d, .ry_palm = ry_prox_p, .nail_flat = 0.0 },
+            // 1: Proximal shaft mid
+            .{ .center = mc1.add(p_dir.mul((fs.len_p + 0.0044) * hsl * 0.64)), .dors = p_dors, .fwd_ax = p_dir, .rx = rx_prox * 0.97, .ry_dors = ry_prox_d * 0.96, .ry_palm = ry_prox_p * 0.96, .nail_flat = 0.0 },
+            // 2: PIP joint (subtle sculpted knuckle fullness!)
+            .{ .center = j_pip, .dors = d_mid_p, .fwd_ax = p_dir.add(m_dir).norm(), .rx = rx_pip, .ry_dors = ry_pip_d, .ry_palm = ry_pip_p, .nail_flat = 0.0 },
+            // 3: Middle phalanx shaft
+            .{ .center = j_pip.add(m_dir.mul((fs.len_m + 0.0034) * hsl * 0.54)), .dors = m_dors, .fwd_ax = m_dir, .rx = rx_mid, .ry_dors = ry_mid_d, .ry_palm = ry_mid_p, .nail_flat = 0.0 },
+            // 4: DIP joint
+            .{ .center = j_dip, .dors = d_mid_d, .fwd_ax = m_dir.add(d_dir).norm(), .rx = rx_dip, .ry_dors = ry_dip_d, .ry_palm = ry_dip_p, .nail_flat = 0.15 },
+            // 5: Distal pulp & fingernail plane
+            .{ .center = j_dip.add(d_dir.mul((fs.len_d + 0.0029) * hsl * 0.72)), .dors = d_dors, .fwd_ax = d_dir, .rx = rx_pulp, .ry_dors = ry_pulp_d, .ry_palm = ry_pulp_p, .nail_flat = 1.0 },
+            // 6: Rounded fingertip cushion extending ~4.2mm past distal ungual tuft!
+            .{ .center = j_tip.add(d_dir.mul(0.0044 * hsl + 0.0012 * hk)), .dors = d_dors, .fwd_ax = d_dir, .rx = rx_pulp * 0.72, .ry_dors = ry_pulp_d * 0.70, .ry_palm = ry_pulp_p * 0.72, .nail_flat = 0.35 },
+        };
+
+        var ring_prev = [8]u32{
+            H[0][col],     H[0][col + 1], H[1][col + 1], H[2][col + 1],
+            H[3][col + 1], H[3][col],     H[2][col],     H[1][col],
+        };
+
+        for (f_steps, 0..) |st_f, si| {
+            // Local transverse axis aligned strictly with `h_u_ortho` so winding matches `ring_prev` on BOTH hands!
+            var ax_u = st_f.dors.cross(st_f.fwd_ax).norm();
+            if (ax_u.dot(h_u_ortho) < 0.0) ax_u = ax_u.mul(-1.0);
+            const ax_v = st_f.dors;
+
+            var ring_cur: [8]u32 = undefined;
+            for (0..8) |m| {
+                const uu = oct_u[m] * st_f.rx;
+                var vv = if (oct_v[m] >= 0.0) oct_v[m] * st_f.ry_dors else oct_v[m] * st_f.ry_palm;
+                // Subtle flat dorsal fingernail bed on distal phalanx (`m = 4, 5`)
+                if ((m == 4 or m == 5) and st_f.nail_flat > 0.01) {
+                    vv -= 0.00075 * hk * st_f.nail_flat;
+                }
+                const is_nail = (m == 4 or m == 5) and st_f.nail_flat > 0.5;
+                const pos = st_f.center.add(ax_u.mul(uu)).add(ax_v.mul(vv));
+                ring_cur[m] = try makeHandVert(
+                    mesh,
+                    pos,
+                    (@as(f32, @floatFromInt(digit)) + 0.5) / 4.0,
+                    0.56 + 0.06 * @as(f32, @floatFromInt(si)),
+                    0.0010,
+                    if (is_nail) 0.68 else 0.40,
+                    if (is_nail) 0.22 else 0.0,
+                    b_farm,
+                    0.0,
+                    b_hand,
+                );
             }
-            // Bridge f_prev -> f_cur (recall q_v was ordered CCW looking from fingertip, so bridge f_cur -> f_prev? Check!)
-            // q_v = (b[fi+1], b[fi], t[fi], t[fi+1]): edge 0 is b[fi+1]->b[fi] (along -u_ortho), edge 3 is b[fi+1]->t[fi+1] (along +v_up).
-            // Check (b[fi] - b[fi+1]) x (f_cur - f_prev) = (-u_ortho) x (hand_dir) = -v_up (outward palmar!).
-            // So bridgeClosed(&f_prev, &f_cur) gives exact outward CCW normals!
-            try mesh.bridgeClosed(&f_prev, &f_cur, .body_skin);
-            f_prev = f_cur;
+            try mesh.bridgeClosed(&ring_prev, &ring_cur, .body_skin);
+            ring_prev = ring_cur;
         }
-        // Update fingertip cap quad to close the finger cleanly!
-        mesh.quads.items[qid].v = f_prev;
-        mesh.quads.items[qid].region = .body_skin;
+
+        // Pure 3-quad rounded fingertip closure (0 triangles, 0 non-manifold edges, outward +f_dir!)
+        _ = try mesh.addQuad(.{ .v = .{ ring_prev[0], ring_prev[1], ring_prev[2], ring_prev[7] }, .region = .body_skin });
+        _ = try mesh.addQuad(.{ .v = .{ ring_prev[7], ring_prev[2], ring_prev[3], ring_prev[6] }, .region = .body_skin });
+        _ = try mesh.addQuad(.{ .v = .{ ring_prev[6], ring_prev[3], ring_prev[4], ring_prev[5] }, .region = .body_skin });
     }
 
-    // --- Sculpted Thumb branching from the radial palm quad (seamless manifold inset + extrude!) ---
-    // Find the radial-side quad of the palm base ring (index `9->0` on left side, `3->4` on right side)
-    // Wait: we know the exact quad index! In the last bridgeClosed(prev_wrist -> palm_base) it was 10 quads before knuckle bridge.
-    // Let's find the quad closest to the radial thumb root `(p_wr + hand_dir*0.032 + fwd*0.025)`!
-    const thumb_anchor = p_wr.add(hand_dir.mul(0.034)).add(fwd.mul(0.028));
-    var best_q: ?u32 = null;
-    var best_d: f32 = 999;
-    for (mesh.quads.items, 0..) |q, qi| {
-        if (q.region != glove_reg and q.region != .body_skin) continue;
-        const c = mesh.verts.items[q.v[0]].pos.add(mesh.verts.items[q.v[1]].pos).add(mesh.verts.items[q.v[2]].pos).add(mesh.verts.items[q.v[3]].pos).mul(0.25);
-        const d = c.sub(thumb_anchor).dot(c.sub(thumb_anchor));
-        if (d < best_d) {
-            best_d = d;
-            best_q = @intCast(qi);
-        }
-    }
-    if (best_q) |tqid| {
-        var tring = try mesh.insetPatch(&.{tqid}, 0.80, 0.005, glove_reg, .body_skin, 0.0, false);
-        defer tring.deinit(mesh.gpa);
-        const t_dir = hand_dir.mul(0.68).add(fwd.mul(0.65)).add(v_up.mul(-0.28)).norm();
-        const q_v = mesh.quads.items[tqid].v;
-        var t_prev = q_v;
-        var base_c = Vec3{};
-        for (q_v) |vi| base_c = base_c.add(mesh.verts.items[vi].pos);
-        base_c = base_c.mul(0.25);
-        const t_steps = [2]struct { dist: f32, taper: f32 }{ .{ .dist = 0.026, .taper = 0.84 }, .{ .dist = 0.052, .taper = 0.55 } };
-        for (t_steps) |st| {
-            var t_cur: [4]u32 = undefined;
-            const sc = base_c.add(t_dir.mul(st.dist));
-            for (0..4) |ci| {
-                var nv = mesh.verts.items[q_v[ci]];
-                nv.pos = sc.add(nv.pos.sub(base_c).mul(st.taper));
-                nv.outline_w = 0.0012;
-                qm.setBone1(&nv, b_hand);
-                t_cur[ci] = try mesh.addVert(nv);
+    // --- Articulated 8-Vert Opposed Anatomical Thumb (From 2x2 Radial Thenar Socket -> 1:1 Aligned to 27-Bone Thumb!) ---
+    {
+        const th_base = handPt(p_wr, h_rad, h_dors, h_dist, 0.0190 * hw, (-0.0044 + 0.0035 * sp.stylize_anime) * hw, (0.0228 + 0.012 * sp.stylize_anime) * hsl);
+        const th_mc_dir = h_rad.mul(0.50).add(h_dors.mul(-0.34 * curl_k)).add(h_dist.mul(0.796)).norm();
+        const th_dors_raw = h_dors.mul(0.72).add(h_rad.mul(0.69));
+        const th_dors = th_dors_raw.sub(th_mc_dir.mul(th_dors_raw.dot(th_mc_dir))).norm();
+        const th_palm = th_dors.mul(-1.0);
+
+        const l_mc1 = 0.042 * hsl * (1.0 - 0.18 * sp.stylize_anime);
+        const th_mcp = th_base.add(th_mc_dir.mul(l_mc1));
+
+        const th_p_dir = th_mc_dir.mul(0.95).add(th_palm.mul(0.20 * curl_k)).add(h_rad.mul(-0.14)).norm();
+        const th_p_j0 = th_mcp.add(th_p_dir.mul(0.0038 * hsl));
+        const th_ip = th_p_j0.add(th_p_dir.mul(0.0275 * hsl * (1.0 - 0.18 * sp.stylize_anime)));
+        const th_p_dors = th_dors.sub(th_p_dir.mul(th_dors.dot(th_p_dir))).norm();
+
+        const th_d_dir = th_p_dir.mul(0.95).add(th_palm.mul(0.28 * curl_k)).norm();
+        const th_d_j0 = th_ip.add(th_d_dir.mul(0.0032 * hsl));
+        const th_tip = th_d_j0.add(th_d_dir.mul(0.0195 * hsl * (1.0 - 0.18 * sp.stylize_anime)));
+        const th_d_dors = th_dors.sub(th_d_dir.mul(th_dors.dot(th_d_dir))).norm();
+
+        const r_th = 0.0046 * hw * hrob;
+
+        // Exact 8-vertex boundary loop of the 2x2 radial thumb socket (verified CCW outward for BOTH hands!)
+        const thumb_socket = if (side > 0)
+            [8]u32{
+                palm_rings[0][12], palm_rings[0][13], palm_rings[0][0],
+                palm_rings[1][0],  palm_rings[2][0],  palm_rings[2][13],
+                palm_rings[2][12], palm_rings[1][12],
             }
-            // Note: q_v is CCW from outside along +t_dir, so bridgeClosed(&t_prev, &t_cur)?
-            // Check: in CCW quad (0,1,2,3), (1-0)x(3-0) = +t_dir. So (1-0)x(+t_dir) points OUTWARD!
-            // In bridgeClosed(t_prev, t_cur), quad is (p0, p1, c1, c0): (p1-p0)x(c0-p0) = (1-0)x(+t_dir) = OUTWARD!
-            try mesh.bridgeClosed(&t_prev, &t_cur, .body_skin);
+        else
+            [8]u32{
+                palm_rings[0][4], palm_rings[0][5], palm_rings[0][6],
+                palm_rings[1][6], palm_rings[2][6], palm_rings[2][5],
+                palm_rings[2][4], palm_rings[1][4],
+            };
+
+        // Corresponding local (u_distal, v_dorsal) pattern around the thumb cross-section (zero twist on BOTH hands!):
+        const th_uv_l = [8][2]f32{
+            .{ -0.74, 0.72 }, .{ -1.00, 0.00 }, .{ -0.74, -0.72 }, .{ 0.00, -1.00 },
+            .{ 0.74, -0.72 }, .{ 1.00, 0.00 },  .{ 0.74, 0.72 },   .{ 0.00, 1.00 },
+        };
+        const th_uv_r = [8][2]f32{
+            .{ -0.74, -0.72 }, .{ -1.00, 0.00 }, .{ -0.74, 0.72 }, .{ 0.00, 1.00 },
+            .{ 0.74, 0.72 },   .{ 1.00, 0.00 },  .{ 0.74, -0.72 }, .{ 0.00, -1.00 },
+        };
+        const th_uv = if (side > 0) th_uv_l else th_uv_r;
+
+        const ThStep = struct {
+            center: Vec3,
+            dir: Vec3,
+            dors: Vec3,
+            ru: f32,
+            rv_dors: f32,
+            rv_palm: f32,
+            nail_flat: f32,
+            reg: Region,
+        };
+        const th_steps = [6]ThStep{
+            // 0: Plump thenar / 1st metacarpal mid-distal collar (encloses APB, FPB, Adductor Pollicis & MC1!)
+            .{
+                .center = th_base.add(th_mc_dir.mul(l_mc1 * 0.62)).add(th_palm.mul(0.0022 * hw)),
+                .dir = th_mc_dir,
+                .dors = th_dors,
+                .ru = r_th * 2.75 + 0.0032 * hk,
+                .rv_dors = r_th * 2.20 + 0.0026 * hk,
+                .rv_palm = r_th * 2.95 + 0.0034 * hk,
+                .nail_flat = 0.0,
+                .reg = glove_reg,
+            },
+            // 1: Thumb MCP knuckle (sculpted transition from thenar heel into free thumb!)
+            .{
+                .center = th_mcp.add(th_palm.mul(0.0010 * hw)),
+                .dir = th_mc_dir.add(th_p_dir).norm(),
+                .dors = th_dors.add(th_p_dors).norm(),
+                .ru = r_th * 2.35 + 0.0022 * hk,
+                .rv_dors = r_th * 2.02 + 0.0020 * hk,
+                .rv_palm = r_th * 2.38 + 0.0024 * hk,
+                .nail_flat = 0.0,
+                .reg = .body_skin,
+            },
+            // 2: Thumb proximal phalanx shaft
+            .{
+                .center = th_p_j0.add(th_p_dir.mul(0.0275 * hsl * (1.0 - 0.18 * sp.stylize_anime) * 0.52)),
+                .dir = th_p_dir,
+                .dors = th_p_dors,
+                .ru = r_th * 2.06 + 0.0018 * hk,
+                .rv_dors = r_th * 1.86 + 0.0018 * hk,
+                .rv_palm = r_th * 2.14 + 0.0020 * hk,
+                .nail_flat = 0.0,
+                .reg = .body_skin,
+            },
+            // 3: Thumb IP joint
+            .{
+                .center = th_ip,
+                .dir = th_p_dir.add(th_d_dir).norm(),
+                .dors = th_p_dors.add(th_d_dors).norm(),
+                .ru = r_th * 2.02 + 0.0017 * hk,
+                .rv_dors = r_th * 1.82 + 0.0017 * hk,
+                .rv_palm = r_th * 2.08 + 0.0019 * hk,
+                .nail_flat = 0.15,
+                .reg = .body_skin,
+            },
+            // 4: Thumb distal pulp & wide fingernail bed
+            .{
+                .center = th_d_j0.add(th_d_dir.mul(0.0195 * hsl * (1.0 - 0.18 * sp.stylize_anime) * 0.66)),
+                .dir = th_d_dir,
+                .dors = th_d_dors,
+                .ru = r_th * 1.92 + 0.0016 * hk,
+                .rv_dors = r_th * 1.62 + 0.0015 * hk,
+                .rv_palm = r_th * 2.04 + 0.0018 * hk,
+                .nail_flat = 1.0,
+                .reg = .body_skin,
+            },
+            // 5: Rounded thumb tip extending ~4.8mm past distal ungual tuft!
+            .{
+                .center = th_tip.add(th_d_dir.mul(0.0048 * hsl + 0.0014 * hk)),
+                .dir = th_d_dir,
+                .dors = th_d_dors,
+                .ru = r_th * 1.38 + 0.0012 * hk,
+                .rv_dors = r_th * 1.18 + 0.0011 * hk,
+                .rv_palm = r_th * 1.44 + 0.0013 * hk,
+                .nail_flat = 0.35,
+                .reg = .body_skin,
+            },
+        };
+
+        var t_prev = thumb_socket;
+        for (th_steps, 0..) |ts, ti| {
+            // u_ax points from wrist-side toward web-side (+h_dist projected orthogonal to ts.dir & ts.dors)
+            const u_raw = h_dist.sub(ts.dir.mul(h_dist.dot(ts.dir))).sub(ts.dors.mul(h_dist.dot(ts.dors)));
+            const u_ax = if (u_raw.dot(u_raw) > 1e-6) u_raw.norm() else ts.dir.cross(ts.dors).norm();
+            const v_ax = ts.dors;
+
+            var t_cur: [8]u32 = undefined;
+            for (0..8) |m| {
+                const uu = th_uv[m][0] * ts.ru;
+                var vv = if (th_uv[m][1] >= 0.0) th_uv[m][1] * ts.rv_dors else th_uv[m][1] * ts.rv_palm;
+                const is_nail = th_uv[m][1] > 0.65 and ts.nail_flat > 0.5;
+                if (th_uv[m][1] > 0.65 and ts.nail_flat > 0.01) {
+                    vv -= 0.0009 * hk * ts.nail_flat;
+                }
+                const pos = ts.center.add(u_ax.mul(uu)).add(v_ax.mul(vv));
+                t_cur[m] = try makeHandVert(
+                    mesh,
+                    pos,
+                    0.12,
+                    0.48 + 0.07 * @as(f32, @floatFromInt(ti)),
+                    0.0011,
+                    if (is_nail) 0.70 else 0.40,
+                    if (is_nail) 0.24 else 0.0,
+                    b_farm,
+                    0.0,
+                    b_hand,
+                );
+            }
+            try mesh.bridgeClosed(&t_prev, &t_cur, ts.reg);
             t_prev = t_cur;
         }
-        mesh.quads.items[tqid].v = t_prev;
-        mesh.quads.items[tqid].region = .body_skin;
+
+        // Pure 3-quad rounded thumb tip cap!
+        _ = try mesh.addQuad(.{ .v = .{ t_prev[0], t_prev[1], t_prev[2], t_prev[7] }, .region = .body_skin });
+        _ = try mesh.addQuad(.{ .v = .{ t_prev[7], t_prev[2], t_prev[3], t_prev[6] }, .region = .body_skin });
+        _ = try mesh.addQuad(.{ .v = .{ t_prev[6], t_prev[3], t_prev[4], t_prev[5] }, .region = .body_skin });
     }
 }
 
 pub fn buildBody(mesh: *QuadMesh, sp: CharSpec) !BodyResult {
     // 100% strictly monotonic landmark-derived torso rings (valid for EVERY ANSUR II male/female/stylized stature!)
+    const y_col_top = @min(sp.y_neck_base + 0.008, sp.y_chin - 0.032);
+    const y_neck_top = sp.y_chin - 0.011;
     const row_ys = [_]f32{
-        sp.y_crotch + 0.012,                           // 0: pelvis bottom
-        sp.y_hip_wide,                                 // 1: hip widest / glute
-        sp.y_hip_wide * 0.50 + sp.y_iliac * 0.50,      // 2: upper hip
-        sp.y_iliac,                                    // 3: iliac crest
-        sp.y_iliac * 0.48 + sp.y_waist * 0.52,         // 4: lower waist
-        sp.y_waist,                                    // 5: waist
-        sp.y_waist * 0.50 + sp.y_underbust * 0.50,     // 6: lower rib
-        sp.y_underbust,                                // 7: underbust
-        sp.y_underbust * 0.48 + sp.y_bust * 0.52,      // 8: lower bust
-        sp.y_bust,                                     // 9: bust apex
-        sp.y_bust * 0.52 + sp.y_axilla * 0.48,         // 10: upper chest slope
-        sp.y_axilla,                                   // 11: armhole bottom
-        sp.y_axilla * 0.50 + sp.y_shoulder * 0.50,     // 12: armhole mid
-        sp.y_shoulder,                                 // 13: armhole top / acromion
-        sp.y_clavicle,                                          // 14: level clavicle shoulder roof
-        sp.y_clavicle * 0.54 + sp.y_neck_base * 0.46,           // 15: concave trapezius collar transition
-        sp.y_neck_base,                                         // 16: cylindrical neck base
-        sp.y_neck_base * 0.67 + (sp.y_chin - 0.011) * 0.33,     // 17: lower-mid cylindrical neck
-        sp.y_neck_base * 0.33 + (sp.y_chin - 0.011) * 0.67,     // 18: upper-mid neck / laryngeal level
-        sp.y_chin - 0.011,                                      // 19: hyoid / submandibular neck top (strictly below mandible!)
+        sp.y_crotch + 0.012,                                   // 0: pelvis bottom
+        sp.y_hip_wide,                                         // 1: hip widest / glute
+        sp.y_hip_wide * 0.50 + sp.y_iliac * 0.50,              // 2: upper hip
+        sp.y_iliac,                                            // 3: iliac crest
+        sp.y_iliac * 0.48 + sp.y_waist * 0.52,                 // 4: lower waist
+        sp.y_waist,                                            // 5: waist
+        sp.y_waist * 0.50 + sp.y_underbust * 0.50,             // 6: lower rib
+        sp.y_underbust,                                        // 7: underbust
+        sp.y_underbust * 0.48 + sp.y_bust * 0.52,              // 8: lower bust
+        sp.y_bust,                                             // 9: bust apex
+        sp.y_bust * 0.52 + sp.y_axilla * 0.48,                 // 10: upper chest slope
+        sp.y_axilla,                                           // 11: armhole bottom
+        sp.y_axilla * 0.50 + sp.y_shoulder * 0.50,             // 12: armhole mid
+        sp.y_shoulder,                                         // 13: armhole top / acromion
+        sp.y_shoulder * 0.38 + (sp.y_clavicle + 0.005) * 0.62, // 14: smooth acromial-clavicular dome
+        sp.y_clavicle + 0.005,                                 // 15: clavicle / upper shoulder roof
+        (sp.y_clavicle + 0.005) * 0.52 + y_col_top * 0.48,     // 16: concave trapezius collar transition
+        y_col_top,                                             // 17: smooth cylindrical neck base
+        y_col_top * 0.67 + y_neck_top * 0.33,                  // 18: lower-mid cylindrical neck
+        y_col_top * 0.33 + y_neck_top * 0.67,                  // 19: upper-mid neck / laryngeal level
+        y_neck_top,                                            // 20: hyoid / submandibular neck top (strictly below mandible!)
     };
 
     var rings: [row_ys.len][N_TORSO]u32 = undefined;
@@ -1118,9 +1593,9 @@ pub fn buildBody(mesh: *QuadMesh, sp: CharSpec) !BodyResult {
     }
 
     // --- Branch Left & Right Legs cleanly from Ring 0 via 3-vertex anatomical perineal bridge ---
-    var c1v: Vertex = .{ .pos = Vec3.init(0, sp.y_crotch, 0.036), .outline_w = 0.0018 };
-    var c2v: Vertex = .{ .pos = Vec3.init(0, sp.y_crotch - 0.008, 0.000), .outline_w = 0.0018 };
-    var c3v: Vertex = .{ .pos = Vec3.init(0, sp.y_crotch + 0.002, -0.042), .outline_w = 0.0018 };
+    var c1v: Vertex = .{ .pos = Vec3.init(0, sp.y_crotch, 0.044), .outline_w = 0.0018 };
+    var c2v: Vertex = .{ .pos = Vec3.init(0, sp.y_crotch - 0.005, 0.000), .outline_w = 0.0018 };
+    var c3v: Vertex = .{ .pos = Vec3.init(0, sp.y_crotch + 0.002, -0.048), .outline_w = 0.0018 };
     qm.setBone1(&c1v, .pelvis);
     qm.setBone1(&c2v, .pelvis);
     qm.setBone1(&c3v, .pelvis);

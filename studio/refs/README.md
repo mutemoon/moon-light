@@ -1,6 +1,6 @@
 # Moon Studio 参考图库（`studio/refs/`）
 
-按 Studio 第一性原理管线分层归档，共 **85 张**（全部目视质检、去重、无水印）：
+按 Studio 第一性原理管线分层归档，共 **108 张**（全部目视质检、去重、无水印）：
 **`01_skeleton`（L1 骨骼与年龄比例）→ `02_muscles`（L2 肌群与肌腱）→ `03_fat_body_types`（L3 脂肪垫与体型谱系）→ `04_veins_skin`（L4 表浅静脉与老化皮肤）→ `05_surface_realistic`（L5 写实体表）→ `06_surface_anime`（L5/L6 二次元素体与简化解剖）→ `07_character_style`（L7 写实 vs 二次元成品标杆）**。
 
 ## 维度覆盖速查
@@ -15,10 +15,33 @@
 
 ---
 
-## 1. `01_skeleton/` — L1 骨骼与全年龄比例（12 张）
+## 1. `01_skeleton/` — L1 骨骼、跨骨装配与全年龄比例（35 张）
 
 | 子目录 | 文件 | 校准重点 |
 | --- | --- | --- |
+| `full_body/` | [skeleton_full_body_4views_3d_study.jpg](01_skeleton/full_body/skeleton_full_body_4views_3d_study.jpg) | 全身 3D 骨骼正/侧/背四视图：头肩比、肋笼宽与肩宽、侧面铅垂线与手脚长度 |
+| `full_body/` | [skeleton_full_body_5views_dark.jpg](01_skeleton/full_body/skeleton_full_body_5views_dark.jpg) | 5 视角简化体块骨骼（头-胸-骨盆三大体块倾角与肩带关系） |
+| `full_body/` | [skeleton_full_body_5views_light.jpg](01_skeleton/full_body/skeleton_full_body_5views_light.jpg) | 5 视角白底写实 3D 全身骨骼三视图（含正/3/4/侧/后斜/背） |
+| `full_body/` | [skeleton_7section_proportion_grid.jpg](01_skeleton/full_body/skeleton_7section_proportion_grid.jpg) | 7 头身全身骨骼标准网格 + 颅颈侧面方框 + 锁骨斜度 + 骨盆/手/膝比例 |
+| `full_body/` | [skeleton_head_unit_proportions_chart.jpg](01_skeleton/full_body/skeleton_head_unit_proportions_chart.jpg) | 1 HU 头身单位量化外框图（颅 1×0.7 HU、胸廓 1.5 HU 后倾、骨盆 1×1.2 HU 前倾） |
+| `full_body/` | [skeleton_male_female_lateral_planes.jpg](01_skeleton/full_body/skeleton_male_female_lateral_planes.jpg) | 男女全身侧面骨骼-体表对比 + 三大体块侧面倾斜面 |
+| `full_body/` | [skeleton_female_transparent_body_3views.jpg](01_skeleton/full_body/skeleton_female_transparent_body_3views.jpg) | 二次元女性半透明体表叠加内部骨骼（侧/正/3/4：头颈肩胸盆在风格化体内的位置） |
+| `full_body/` | [skeleton_3layer_ecorche_progression.jpg](01_skeleton/full_body/skeleton_3layer_ecorche_progression.jpg) | Grassetti 三层解剖演进（浅肌 → 深肌 → 完整骨骼肩带与胸廓贴合） |
+| `full_body/` | [skeleton_half_ecorche_3d_sculpt.jpg](01_skeleton/full_body/skeleton_half_ecorche_3d_sculpt.jpg) | 经典半骨半肌 3D 雕塑正面对照（锁骨/肱骨头与三角肌/胸肌关系） |
+| `shoulder_thorax/` | [skull_cervical_clavicle_scapula_ribcage_3views.jpg](01_skeleton/shoulder_thorax/skull_cervical_clavicle_scapula_ribcage_3views.jpg) | 颅骨+颈椎+肩胛+锁骨+胸廓+骨盆三视角（背/后侧/前侧 3/4，C1 贴颅底与肩胛 30° 贴肋） |
+| `shoulder_thorax/` | [cervical_scapula_clavicle_ribcage_lateral.jpg](01_skeleton/shoulder_thorax/cervical_scapula_clavicle_ribcage_lateral.jpg) | 纯侧面颈椎-锁骨-肩胛-胸廓-腰椎-骨盆（第 1 肋斜降、盂窝贴肋、脊柱 S 曲与骨盆前倾） |
+| `shoulder_thorax/` | [cervical_clavicle_scapula_ribcage_front_3q.jpg](01_skeleton/shoulder_thorax/cervical_clavicle_scapula_ribcage_front_3q.jpg) | 前 3/4 颈椎-锁骨 S 弯-胸骨柄-肋弓-骨盆（锁骨无缝入切迹、上胸饱满卵筒与骶髂锁合） |
+| `shoulder_thorax/` | [skull_spine_ribcage_pelvis_front_back_3q.jpg](01_skeleton/shoulder_thorax/skull_spine_ribcage_pelvis_front_back_3q.jpg) | 颅骨+全脊柱+胸廓+骨盆正后 3/4 雕塑对照（胸椎后凸、肋软骨弓与骶髂背侧咬合） |
+| `spine_pelvis/` | [pelvis_sacrum_4views_3d_cgatlas.jpg](01_skeleton/spine_pelvis/pelvis_sacrum_4views_3d_cgatlas.jpg) | CGATLAS 骨盆与骶骨正/背/顶/底四视图（零缝隙骶髂关节楔形锁合） |
+| `spine_pelvis/` | [pelvis_lumbar_sacrum_11views.jpg](01_skeleton/spine_pelvis/pelvis_lumbar_sacrum_11views.jpg) | 腰椎+骶骨+骨盆+股骨近端 11 视角全向关节装配 |
+| `spine_pelvis/` | [lumbar_sacrum_pelvis_front_3q_3d.jpg](01_skeleton/spine_pelvis/lumbar_sacrum_pelvis_front_3q_3d.jpg) | 腰椎-椎间盘-骶骨-髂骨前 3/4 清晰 3D 衔接 |
+| `spine_pelvis/` | [pelvis_sacrum_femur_hip_joint_3d.jpg](01_skeleton/spine_pelvis/pelvis_sacrum_femur_hip_joint_3d.jpg) | 髋骨+骶髂关节+髋臼+股骨头/颈/大小转子标注图 |
+| `spine_pelvis/` | [hip_joint_ligaments_pelvis_femur_atlas.jpg](01_skeleton/spine_pelvis/hip_joint_ligaments_pelvis_femur_atlas.jpg) | 髋关节与骶髂韧带解剖图谱（月状面、股骨颈囊与大/小转子） |
+| `joints/` | [arm_scapula_humerus_elbow_hand_3views_zbrush.jpg](01_skeleton/joints/arm_scapula_humerus_elbow_hand_3views_zbrush.jpg) | ZBrush 上肢全骨三视图（肩胛-肱骨-肘关节-尺桡骨-手骨装配） |
+| `joints/` | [elbow_forearm_pronation_supination_hand_3d.jpg](01_skeleton/joints/elbow_forearm_pronation_supination_hand_3d.jpg) | 肘关节、尺桡骨旋后/旋前交叉与腕掌指骨详图 |
+| `joints/` | [lower_limb_pelvis_knee_foot_anterior_3d.jpg](01_skeleton/joints/lower_limb_pelvis_knee_foot_anterior_3d.jpg) | 下肢骨骼正/背两视角（骨盆-股骨 Q 角-膝-胫腓-足装配） |
+| `joints/` | [lower_limb_pelvis_knee_foot_front_lat3q.jpg](01_skeleton/joints/lower_limb_pelvis_knee_foot_front_lat3q.jpg) | 骨盆+双下肢正面 3D 雕塑（骶髂、股骨斜角、髌骨与踝穴） |
+| `joints/` | [tibia_fibula_knee_ankle_malleoli_cgatlas.jpg](01_skeleton/joints/tibia_fibula_knee_ankle_malleoli_cgatlas.jpg) | CGATLAS 胫腓骨正/背高清 3D 雕塑（胫骨平台、腓骨头与不对称内外踝） |
 | `sex_pelvis_body/` | [pelvis_femur_angle_male_female.png](01_skeleton/sex_pelvis_body/pelvis_femur_angle_male_female.png) | 男女骨盆宽窄、坐骨结节距、耻骨弓高度与股骨斜角对照 |
 | `sex_pelvis_body/` | [pelvis_subpubic_angle_90_vs_120.jpg](01_skeleton/sex_pelvis_body/pelvis_subpubic_angle_90_vs_120.jpg) | 3D 骨盆耻骨下角对比（男 ~90° vs 女 ~120°） |
 | `sex_pelvis_body/` | [skeleton_full_body_male_female_differences.jpg](01_skeleton/sex_pelvis_body/skeleton_full_body_male_female_differences.jpg) | 男女全身骨骼差异：胸廓、髂骨翼外展、重心位置与 Q 角 |

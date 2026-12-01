@@ -246,7 +246,7 @@ fn drawLeftInspector(su: *StudioUi, st: *StudioState) void {
     switch (st.active_tab) {
         .global => {
             rh.section("ANSUR II 体型预设", widgets.col_sprout);
-            const presets = [_]params_mod.PresetId{ .anime_teen, .real_female, .real_male, .high_fat, .elder_lax };
+            const presets = [_]params_mod.PresetId{ .anime_teen, .real_female, .real_male, .high_fat, .elder_lax, .real_child, .anime_male, .anime_petite };
             for (presets, 0..) |pr, pi| {
                 const col = pi % 2;
                 const btn_w = (cw - 6) * 0.5;
@@ -304,6 +304,7 @@ fn drawLeftInspector(su: *StudioUi, st: *StudioState) void {
             rh.slider("b_cw", "颅骨宽窄倍率", &st.params.bone.cranium_width, 0.80, 1.25, "{d:.2}x", 1.0, acc_bone);
             rh.slider("b_jw", "下颌角宽度", &st.params.bone.jaw_width, 0.70, 1.30, "{d:.2}x", 1.0, acc_bone);
             rh.slider("b_nl", "颈椎长度 (C1–C7)", &st.params.bone.neck_length, 0.72, 1.35, "{d:.2}x", 1.0, acc_bone);
+            rh.slider("b_ni", "颈椎前倾", &st.params.bone.neck_incline_deg, 0.0, 18.0, "{d:.1}°", 1.0, acc_bone);
             rh.slider("b_jf", "关节骨骺 / 髁踝膨大", &st.params.bone.joint_flare, 0.75, 1.40, "{d:.2}x", 1.0, acc_bone);
         },
         .muscle => {

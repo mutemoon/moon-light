@@ -16,6 +16,9 @@ pub const PresetId = enum(u8) {
     real_male = 2,
     high_fat = 3,
     elder_lax = 4,
+    real_child = 5,
+    anime_male = 6,
+    anime_petite = 7,
 
     pub fn label(self: PresetId) []const u8 {
         return switch (self) {
@@ -24,6 +27,9 @@ pub const PresetId = enum(u8) {
             .real_male => "健美男性",
             .high_fat => "高体脂体态",
             .elder_lax => "老年松弛",
+            .real_child => "写实儿童",
+            .anime_male => "二次元成男",
+            .anime_petite => "二次元萝莉",
         };
     }
 
@@ -34,7 +40,22 @@ pub const PresetId = enum(u8) {
             .real_male => "ansur2_male_real",
             .high_fat => "ansur2_high_fat",
             .elder_lax => "ansur2_elder_lax",
+            .real_child => "ansur2_child_real",
+            .anime_male => "anime_male_stylized",
+            .anime_petite => "anime_petite_stylized",
         };
+    }
+
+    pub fn parseCli(name: []const u8) ?PresetId {
+        if (std.mem.eql(u8, name, "anime") or std.mem.eql(u8, name, "anime_teen") or std.mem.eql(u8, name, "genshin")) return .anime_teen;
+        if (std.mem.eql(u8, name, "female") or std.mem.eql(u8, name, "real_female")) return .real_female;
+        if (std.mem.eql(u8, name, "male") or std.mem.eql(u8, name, "real_male")) return .real_male;
+        if (std.mem.eql(u8, name, "high_fat") or std.mem.eql(u8, name, "fat")) return .high_fat;
+        if (std.mem.eql(u8, name, "elder") or std.mem.eql(u8, name, "elder_lax")) return .elder_lax;
+        if (std.mem.eql(u8, name, "child") or std.mem.eql(u8, name, "real_child")) return .real_child;
+        if (std.mem.eql(u8, name, "anime_male")) return .anime_male;
+        if (std.mem.eql(u8, name, "anime_petite") or std.mem.eql(u8, name, "petite") or std.mem.eql(u8, name, "loli")) return .anime_petite;
+        return null;
     }
 };
 
@@ -88,6 +109,9 @@ pub const BoneParams = struct {
     jaw_width: f32 = 1.0,
     /// Cervical spine length multiplier (0.72..1.35)
     neck_length: f32 = 1.0,
+    /// Resting forward inclination of the cervical column about C7-T1 in degrees (0..18); the head
+    /// counter-rotates so the gaze stays level (ear ~1.5-2cm ahead of acromion at the default).
+    neck_incline_deg: f32 = 9.0,
     /// Articular epiphysis / condyle / malleolus / trochanter flare multiplier (0.75..1.40)
     joint_flare: f32 = 1.0,
 };
@@ -199,6 +223,30 @@ pub const AnatomyParams = struct {
                 .muscle = .{ .mass = 0.72, .definition = 0.42 },
                 .fat = .{ .body_fat_pct = 0.20, .gynoid_bias = 0.85 },
                 .skin = .{ .tightness = 0.10, .laxity = 0.92, .bend_stiffness = 0.16, .include_hair = false, .style_mode = .anatomy_pure },
+            },
+            .real_child => .{
+                .preset = .real_child,
+                .global = .{ .sex = 0.25, .stylize_anime = 0.0, .height_scale = 0.70, .head_scale = 1.28, .leg_ratio = 0.86 },
+                .bone = .{ .robustness = 0.78, .shoulder_width = 0.88, .pelvis_width = 0.86, .neck_length = 0.86 },
+                .muscle = .{ .mass = 0.62, .definition = 0.18 },
+                .fat = .{ .body_fat_pct = 0.23, .gynoid_bias = 0.20, .buccal = 1.35, .mammary = 0.0, .abdominal = 1.15, .gluteal = 0.90, .limb = 1.10 },
+                .skin = .{ .tightness = 0.48, .laxity = 0.0, .bend_stiffness = 0.80, .include_hair = false, .style_mode = .anatomy_pure },
+            },
+            .anime_male => .{
+                .preset = .anime_male,
+                .global = .{ .sex = 1.0, .stylize_anime = 1.0, .height_scale = 1.04, .leg_ratio = 1.05 },
+                .bone = .{ .shoulder_width = 1.04, .pelvis_width = 0.96, .jaw_width = 0.92 },
+                .muscle = .{ .mass = 0.96, .definition = 0.56 },
+                .fat = .{ .body_fat_pct = 0.12, .gynoid_bias = 0.0, .mammary = 0.0 },
+                .skin = .{ .tightness = 0.74, .laxity = 0.0, .bend_stiffness = 0.72, .include_hair = true, .style_mode = .anime_base },
+            },
+            .anime_petite => .{
+                .preset = .anime_petite,
+                .global = .{ .sex = 0.0, .stylize_anime = 1.0, .height_scale = 0.82, .head_scale = 1.22, .leg_ratio = 0.92 },
+                .bone = .{ .robustness = 0.80, .shoulder_width = 0.88, .pelvis_width = 0.90, .neck_length = 0.92 },
+                .muscle = .{ .mass = 0.60, .definition = 0.22 },
+                .fat = .{ .body_fat_pct = 0.22, .gynoid_bias = 0.45, .buccal = 1.25, .mammary = 0.25 },
+                .skin = .{ .tightness = 0.50, .laxity = 0.0, .bend_stiffness = 0.90, .include_hair = true, .style_mode = .anime_base },
             },
         };
     }

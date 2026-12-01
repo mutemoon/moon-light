@@ -207,7 +207,13 @@ fn solveLegIK(
     world_foot.* = Mat4.translate(ankle_final.x, ankle_final.y, ankle_final.z).mul(Mat4.rotY(foot_yaw));
 }
 
-pub fn solvePose(sp: CharSpec, pose: PoseAngles) PoseResult {
+pub fn solvePose(sp: CharSpec, pose_in: PoseAngles) PoseResult {
+    // Resting cervical carriage (bone param): flex the neck about C7-T1 and counter-extend the head so the
+    // whole cranium translates forward over the inclined column with a level gaze.
+    var pose = pose_in;
+    const incline = std.math.clamp(sp.bone_params.neck_incline_deg, 0.0, 18.0) * (std.math.pi / 180.0);
+    pose.rot[@intFromEnum(Bone.neck)][0] += incline;
+    pose.rot[@intFromEnum(Bone.head)][0] -= incline;
     const bind = sp.joints();
     const k = sp.height / 1.629;
     var world: [spec.bone_count]Mat4 = undefined;
@@ -323,7 +329,7 @@ pub fn solvePose(sp: CharSpec, pose: PoseAngles) PoseResult {
 pub fn applyPose(mesh: *QuadMesh, sp: CharSpec, kind: PoseKind) PoseResult {
     const pose = presetPose(kind);
     var res = solvePose(sp, pose);
-    if (kind == .a_pose) return res;
+    if (kind == .a_pose and sp.bone_params.neck_incline_deg <= 0.0) return res;
 
     var min_y: f32 = 999.0;
     for (mesh.verts.items) |*v| {

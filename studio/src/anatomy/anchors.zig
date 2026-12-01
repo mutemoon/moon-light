@@ -12,6 +12,7 @@ const math = @import("ui_kit").math;
 const spec = @import("../core/spec.zig");
 const ansur = @import("../core/ansur2.zig");
 const qm = @import("../core/quadmesh.zig");
+const bvh_host = @import("../core/bvh_host.zig");
 const bvh_mod = @import("bvh.zig");
 
 pub const Vec3 = math.Vec3;
@@ -390,6 +391,9 @@ pub const OsteoAnchors = struct {
 /// Fast Bone-Only Cortical Surface Snapper & Curve Wrapper built directly over L1 `bones_mesh` (~10ms).
 pub const BoneCortexSnapper = struct {
     bvh: bvh_mod.PartBarrierBvh,
+    /// Optional ReleaseFast Host BVH bridge (non-null ONLY inside Debug micro-DLL part plugins!).
+    host_api: ?*const bvh_host.HostBvhApi = null,
+    host_ctx: ?*anyopaque = null,
 
     pub fn init(gpa: std.mem.Allocator, bones_mesh: *const QuadMesh) !BoneCortexSnapper {
         var empty = QuadMesh.init(gpa);
@@ -399,13 +403,26 @@ pub const BoneCortexSnapper = struct {
         };
     }
 
+    pub fn initHost(gpa: std.mem.Allocator, api: *const bvh_host.HostBvhApi, ctx: ?*anyopaque) BoneCortexSnapper {
+        return .{
+            .bvh = .{ .gpa = gpa, .bone_parts = @splat(.{}), .soft_parts = @splat(.{}) },
+            .host_api = api,
+            .host_ctx = ctx,
+        };
+    }
+
     pub fn deinit(self: *BoneCortexSnapper) void {
+        if (self.host_api != null) return;
         self.bvh.deinit();
     }
 
     /// Snaps any anatomical origin or insertion point onto the true cortical bone surface
     /// offset outward along the surface pseudo-normal by `outward_mm` (typically 0.15–0.35 mm).
     pub fn snapToCortex(self: *const BoneCortexSnapper, p: Vec3, part_mask: u16, outward_mm: f32, hint_dir: ?Vec3) Vec3 {
+        if (self.host_api) |api| {
+            const hv = if (hint_dir) |h| bvh_host.AbiVec3.from(h) else bvh_host.AbiVec3{};
+            return api.bone_snap_to_cortex(self.host_ctx, bvh_host.AbiVec3.from(p), part_mask, outward_mm, if (hint_dir != null) 1 else 0, hv).to();
+        }
         const hit = self.bvh.queryBoneNearest(part_mask, p, hint_dir, 0.085);
         if (!hit.found) return p;
         return hit.closest.add(hit.normal.mul(outward_mm * 0.001));
@@ -413,6 +430,10 @@ pub const BoneCortexSnapper = struct {
 
     /// Pushes a point outside the bone cortex by at least `clearance_mm` if it penetrates or hugs too closely.
     pub fn pushOutsideBone(self: *const BoneCortexSnapper, p: Vec3, part_mask: u16, clearance_mm: f32, hint_dir: ?Vec3) Vec3 {
+        if (self.host_api) |api| {
+            const hv = if (hint_dir) |h| bvh_host.AbiVec3.from(h) else bvh_host.AbiVec3{};
+            return api.bone_push_outside(self.host_ctx, bvh_host.AbiVec3.from(p), part_mask, clearance_mm, if (hint_dir != null) 1 else 0, hv).to();
+        }
         const clr = clearance_mm * 0.001;
         const hit = self.bvh.queryBoneNearest(part_mask, p, hint_dir, 0.055);
         if (!hit.found) return p;
@@ -433,6 +454,16 @@ pub const BoneCortexSnapper = struct {
         iters: usize,
     ) void {
         if (pts.len < 3) return;
+        if (self.host_api) |api| {
+            var stack_buf: [64]bvh_host.AbiVec3 = undefined;
+            if (pts.len <= stack_buf.len) {
+                for (pts, 0..) |pt, i| stack_buf[i] = bvh_host.AbiVec3.from(pt);
+                const hv = if (hint_dir) |h| bvh_host.AbiVec3.from(h) else bvh_host.AbiVec3{};
+                api.bone_wrap_curve(self.host_ctx, &stack_buf, pts.len, part_mask, clearance_mm, if (hint_dir != null) 1 else 0, hv, iters);
+                for (pts, 0..) |*pt, i| pt.* = stack_buf[i].to();
+                return;
+            }
+        }
         const n = pts.len;
         const clr = clearance_mm * 0.001;
 
@@ -460,6 +491,9 @@ pub const BoneCortexSnapper = struct {
 
     /// Measures exact Euclidean distance in millimeters from `p` to the nearest cortical bone triangle in `part_mask`.
     pub fn measureGapMm(self: *const BoneCortexSnapper, p: Vec3, part_mask: u16) f32 {
+        if (self.host_api) |api| {
+            return api.bone_measure_gap_mm(self.host_ctx, bvh_host.AbiVec3.from(p), part_mask);
+        }
         const hit = self.bvh.queryBoneNearest(part_mask, p, null, 0.15);
         if (!hit.found) return 150.0;
         return @abs(hit.signed_dist) * 1000.0;
@@ -482,6 +516,8 @@ pub const SurfaceSnapResult = struct {
 /// whenever skeletal or muscular parameters are edited (zero sinking inside muscles, zero floating!).
 pub const TissueSurfaceSnapper = struct {
     bvh: bvh_mod.PartBarrierBvh,
+    host_api: ?*const bvh_host.HostBvhApi = null,
+    host_ctx: ?*anyopaque = null,
 
     pub fn init(gpa: std.mem.Allocator, bones_mesh: *const QuadMesh, muscles_mesh: *const QuadMesh) !TissueSurfaceSnapper {
         return .{
@@ -489,7 +525,16 @@ pub const TissueSurfaceSnapper = struct {
         };
     }
 
+    pub fn initHost(gpa: std.mem.Allocator, api: *const bvh_host.HostBvhApi, ctx: ?*anyopaque) TissueSurfaceSnapper {
+        return .{
+            .bvh = .{ .gpa = gpa, .bone_parts = @splat(.{}), .soft_parts = @splat(.{}) },
+            .host_api = api,
+            .host_ctx = ctx,
+        };
+    }
+
     pub fn deinit(self: *TissueSurfaceSnapper) void {
+        if (self.host_api != null) return;
         self.bvh.deinit();
     }
 
@@ -502,6 +547,18 @@ pub const TissueSurfaceSnapper = struct {
         lift_mm: f32,
         outward_hint: Vec3,
     ) SurfaceSnapResult {
+        if (self.host_api) |api| {
+            const r = api.surface_snap_outer(self.host_ctx, bvh_host.AbiVec3.from(p), part_mask, lift_mm, bvh_host.AbiVec3.from(outward_hint));
+            return .{
+                .found = (r.found != 0),
+                .surface_pos = r.surface_pos.to(),
+                .lifted_pos = r.lifted_pos.to(),
+                .normal = r.normal.to(),
+                .kind = r.kind,
+                .shift_mm = r.shift_mm,
+                .gap_mm = r.gap_mm,
+            };
+        }
         const hl2 = outward_hint.dot(outward_hint);
         const out_dir = if (hl2 > 1e-10) outward_hint.mul(1.0 / @sqrt(hl2)) else Vec3.init(0, 0, 1);
 

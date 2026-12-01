@@ -27,6 +27,7 @@ const ba = @import("../anatomy/anchors.zig");
 const trace_mod = @import("../anatomy/trace.zig");
 const skin_wrap = @import("../skin/wrap.zig");
 const compiler = @import("compiler.zig");
+const snap_cache = @import("snap_cache.zig");
 
 pub const BuiltCharacter = struct {
     compiled: compiler.CompiledMesh,
@@ -784,4 +785,123 @@ pub fn buildMusclesOnly(
         .muscle_verts = muscles_mesh.verts.items.len,
         .audit = mres.audit,
     };
+}
+
+/// Shared-skeleton muscle builder (reuses a single prebuilt `bones_mesh + anchors + BoneCortexSnapper` across
+/// Base / Atrophy / Hypertrophy morph renders — eliminates 200% redundant skeleton & BVH construction!).
+pub const BoneBaseCache = struct {
+    pose: pose_mod.PoseResult,
+    bones_mesh: qm.QuadMesh,
+    anchors: ba.OsteoAnchors,
+    snapper: ba.BoneCortexSnapper,
+
+    pub fn init(gpa: std.mem.Allocator, sp: spec.CharSpec, pose_kind: pose_mod.PoseKind) !BoneBaseCache {
+        var dummy = qm.QuadMesh.init(gpa);
+        defer dummy.deinit();
+        const pr = pose_mod.applyPose(&dummy, sp, pose_kind);
+        const atlas = ansur.LandmarkAtlas.init(sp, pr, 0.0);
+        var anat = anat_sys.AnatomyScene.init(gpa);
+        defer anat.deinit();
+        var bones_mesh = qm.QuadMesh.init(gpa);
+        errdefer bones_mesh.deinit();
+        var anchors: ba.OsteoAnchors = undefined;
+        try anat_bones.buildDetailedSkeleton(&bones_mesh, &anat, &atlas, .all, &anchors);
+        const snapper = try ba.BoneCortexSnapper.init(gpa, &bones_mesh);
+        return .{ .pose = pr, .bones_mesh = bones_mesh, .anchors = anchors, .snapper = snapper };
+    }
+
+    pub fn deinit(self: *BoneBaseCache) void {
+        self.bones_mesh.deinit();
+        self.snapper.deinit();
+    }
+};
+
+pub fn buildMusclesOnBase(
+    gpa: std.mem.Allocator,
+    base: *const BoneBaseCache,
+    sp: spec.CharSpec,
+    region: anat_muscles.MuscleRegion,
+) !struct {
+    compiled: compiler.CompiledMesh,
+    pose: pose_mod.PoseResult,
+    muscle_count: usize,
+    muscle_quads: usize,
+    muscle_verts: usize,
+    audit: ba.AttachmentAudit,
+} {
+    const atlas = ansur.LandmarkAtlas.init(sp, base.pose, 0.0);
+    var anat = anat_sys.AnatomyScene.init(gpa);
+    defer anat.deinit();
+    var muscles_mesh = qm.QuadMesh.init(gpa);
+    defer muscles_mesh.deinit();
+    const mres = try anat_muscles.buildDetailedMuscles(&muscles_mesh, &anat, &atlas, &base.anchors, &base.snapper, region);
+    var empty = qm.QuadMesh.init(gpa);
+    defer empty.deinit();
+    const comp = try compiler.compileLayered(gpa, &base.bones_mesh, &muscles_mesh, &empty, &empty, &empty, sp, base.pose, false);
+    return .{
+        .compiled = comp,
+        .pose = base.pose,
+        .muscle_count = mres.muscle_count,
+        .muscle_quads = muscles_mesh.quads.items.len,
+        .muscle_verts = muscles_mesh.verts.items.len,
+        .audit = mres.audit,
+    };
+}
+
+/// Dumps a complete L1 Bones + OsteoAnchors + prebuilt 20-tree Bone BVH binary snapshot to disk for instant micro-DLL reuse!
+pub fn dumpBonesSnapshot(gpa: std.mem.Allocator, io: std.Io, p: params_mod.AnatomyParams, pose_kind: pose_mod.PoseKind, out_path: []const u8) !void {
+    const sp = ansur.deriveFromParams(p);
+    var dummy = qm.QuadMesh.init(gpa);
+    defer dummy.deinit();
+    const pr = pose_mod.applyPose(&dummy, sp, pose_kind);
+    const atlas = ansur.LandmarkAtlas.init(sp, pr, 0.0);
+    var anat = anat_sys.AnatomyScene.init(gpa);
+    defer anat.deinit();
+    var bones_mesh = qm.QuadMesh.init(gpa);
+    defer bones_mesh.deinit();
+    var anchors: ba.OsteoAnchors = undefined;
+    try anat_bones.buildDetailedSkeleton(&bones_mesh, &anat, &atlas, .all, &anchors);
+    var snapper = try ba.BoneCortexSnapper.init(gpa, &bones_mesh);
+    defer snapper.deinit();
+    try snap_cache.saveBones(gpa, io, out_path, pr, &bones_mesh, anat.strands.items, &anchors, &snapper);
+}
+
+/// Dumps a complete L1 Bones + L2 Muscles + Posed Skin LOD1/LOD2 + prebuilt 20-tree Surface BVH snapshot to disk!
+pub fn dumpAnatomySnapshot(gpa: std.mem.Allocator, io: std.Io, p: params_mod.AnatomyParams, pose_kind: pose_mod.PoseKind, out_path: []const u8) !void {
+    const sp = ansur.deriveFromParams(p);
+    var base = qm.QuadMesh.init(gpa);
+    defer base.deinit();
+    const bres = try body.buildBody(&base, sp);
+    try head.buildHead(&base, sp, bres.neck_ring);
+
+    var lod1 = try subdiv.subdivide(gpa, &base, 1);
+    defer lod1.deinit();
+    var lod2 = try subdiv.subdivide(gpa, &lod1, 1);
+    defer lod2.deinit();
+    _ = pose_mod.applyPose(&lod1, sp, pose_kind);
+    const pr = pose_mod.applyPose(&lod2, sp, pose_kind);
+    const atlas = ansur.LandmarkAtlas.init(sp, pr, pr.y_shift);
+
+    var anat = anat_sys.AnatomyScene.init(gpa);
+    defer anat.deinit();
+    var bones_mesh = qm.QuadMesh.init(gpa);
+    defer bones_mesh.deinit();
+    var anchors: ba.OsteoAnchors = undefined;
+    try anat_bones.buildDetailedSkeleton(&bones_mesh, &anat, &atlas, .all, &anchors);
+
+    var bone_strands: std.ArrayList(anat_sys.AnatStrand) = .empty;
+    defer bone_strands.deinit(gpa);
+    try bone_strands.appendSlice(gpa, anat.strands.items);
+
+    var bone_snapper = try ba.BoneCortexSnapper.init(gpa, &bones_mesh);
+    defer bone_snapper.deinit();
+
+    var muscles_mesh = qm.QuadMesh.init(gpa);
+    defer muscles_mesh.deinit();
+    _ = try anat_muscles.buildDetailedMuscles(&muscles_mesh, &anat, &atlas, &anchors, &bone_snapper, .all);
+
+    var surf_snapper = try ba.TissueSurfaceSnapper.init(gpa, &bones_mesh, &muscles_mesh);
+    defer surf_snapper.deinit();
+
+    try snap_cache.saveAnatomy(gpa, io, out_path, pr, &bones_mesh, &muscles_mesh, &lod1, &lod2, bone_strands.items, &anchors, &surf_snapper);
 }

@@ -15,9 +15,18 @@
 
 - **极致并行与零卡顿异步架构**（[jobs.zig](file:///d:/Users/admin/workspace/moon-moba-zig/studio/src/core/jobs.zig)、[async_worker.zig](file:///d:/Users/admin/workspace/moon-moba-zig/studio/src/pipeline/async_worker.zig)、[gpu_wrap.zig](file:///d:/Users/admin/workspace/moon-moba-zig/studio/src/render/gpu_wrap.zig)）：常驻无锁工作窃取线程池（自动均衡大小核）、分离骨/软组织 20 树并行 BVH、6 槽零重排局部 GPU 上传、异步后台 Latest-Wins 雕刻线程（拖拽滑块时 60fps 零阻塞实时 LOD1 预览，松手自动精炼至 LOD2 零穿透），并支持在右侧 HUD 一键切换 **多核 CPU / Vulkan 1.3 GPU Compute** 求解后端。
 
+- **多 Agent 极致并行微 DLL 迭代引擎**（[plugin_abi.zig](file:///d:/Users/admin/workspace/moon-moba-zig/studio/src/pipeline/plugin_abi.zig)、[snap_cache.zig](file:///d:/Users/admin/workspace/moon-moba-zig/studio/src/pipeline/snap_cache.zig)、[runner_main.zig](file:///d:/Users/admin/workspace/moon-moba-zig/studio/src/app/runner_main.zig)、[ref_stitch.zig](file:///d:/Users/admin/workspace/moon-moba-zig/studio/src/render/ref_stitch.zig)）：`ReleaseFast` 常驻宿主 `studio-runner` 零部位源码依赖 + 单部位热加载微 DLL（零 Vulkan/c.h/UI 编译）+ 上游 L1/L2+BVH 原子二进制快照缓存（~22–60ms 热加载）+ `--ref=` 参考图自动左右并排拼图，将单轮改代码→编译→出图从 26–65s 压缩至 **2.3–3.2s**。
+
 ## 命令
 ```powershell
-# 1. 无头 Agent 诊断台
+# 1. 多 Agent 单部位极速热加载迭代（2.3–3.2s/轮，14 个解耦模块 × 16 部位 --focus 特写 × 8 种全年龄/双风格预设）
+zig build studio-host                                      # 首次构建一次 ReleaseFast 宿主
+zig build part -Dpart=muscle_arm -- male --focus=elbow --quick --fast-img --ref=studio/refs/02_muscles/arm_hand/arm_forearm_6views.jpg
+zig build part -Dpart=bone_skull -- male --fast-img --ref=studio/refs/01_skeleton/skull/skull_male_female_4views_details.jpg
+zig build part -Dpart=skin -- anime --focus=head --lod=1 --fast-img --ref=studio/refs/06_surface_anime/head_face/anime_head_clay_vs_planar_blockout_3views.jpg
+zig build part -Dpart=fat -- female --ref=studio/refs/03_fat_body_types/fat_pads/fat_pads_female_anatomy_front_back.jpg
+
+# 2. 无头 Agent 诊断台（全量终审）
 zig build studio-look -Doptimize=fast              # 默认二次元少女（全套诊断图 + metrics.json）
 zig build studio-look -Doptimize=fast -- female    # ANSUR II 真实女性（162.9cm）
 zig build studio-look -Doptimize=fast -- male      # ANSUR II 真实男性（180.0cm）
@@ -25,7 +34,7 @@ zig build studio-look -Doptimize=fast -- --process     # 8 步因果雕刻过程
 zig build studio-look -Doptimize=fast -- --ui-preview  # 离屏渲染完整导演台 UI 预览图
 zig build studio-look -Doptimize=fast -- --bench       # CPU 多线程 vs Vulkan GPU Compute 性能对比基准
 
-# 2. 60fps 实时 Vulkan 导演台（复用游戏原生 UI）
+# 3. 60fps 实时 Vulkan 导演台（复用游戏原生 UI）
 zig build studio -Doptimize=fast
 ```
 

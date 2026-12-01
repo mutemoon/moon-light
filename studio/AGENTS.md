@@ -13,20 +13,30 @@
 
 | 目录 | 现状 | 未建 |
 | --- | --- | --- |
-| `core/` | ANSUR II 人体基准、`AnatomyParams`（47 参）、脏阶段比对、四边面与细分基元、无锁工作窃取线程池 `jobs.zig` | 概念规范、三视图轮廓比对 |
-| `anatomy/` | L1 并行骨骼与皮质锚点、分离骨/软组织 20 树并行 BVH、L2 五区三层 BVH 贴服肌肉（244 块含头面表情肌与帽状腱膜）、L3 脂肪垫、L4 浅静脉、因果记录、贴地 IK | 全身 IK、FACS 动态表情与动作系统 |
-| `skin/` | 流形四边面低模笼、24 线程并行 XPBD 零穿透真皮包覆（含 `GpuWrapHook`）、基础头型/脸贴图/发片 | 2D 裁片布料、硬表面挂件、贴图烘焙 |
-| `pipeline/` | 分阶段缓存、五层独立增量编译（无重排打包）、异步后台雕刻工作线程 `async_worker.zig`（拖拽 LOD1→松手 LOD2）、3渲2 编译 | 写实/欧美卡通/Live2D 出口、资产导出 |
-| `render/` | 共用 Vulkan 舞台 `Stage3D`（6 槽局部上传）、可选 Vulkan 1.3 GPU Compute 皮肤求解器 `gpu_wrap.zig`、游戏原生 UI 叠加层 | — |
-| `ui/`、`app/` | 参数面板、剥皮与着色切换、8 步雕刻回放、24核 CPU / GPU Compute 切换、无头 `studio-look`（含 `--bench`） | 视口批注、时间轴 |
+| `core/` | ANSUR II 人体基准、`AnatomyParams`（47 参 / 8 预设含儿童与二次元男/萝莉）、脏阶段比对、四边面与细分、无锁线程池 `jobs.zig`、`bvh_host.zig` 零依赖插件转发 | 概念规范、三视图轮廓比对 |
+| `anatomy/` | L1 并行骨骼与皮质锚点、分离骨/软组织 20 树并行 BVH、L2 五区三层 BVH 贴服肌肉（244 块）、L3 脂肪垫 `tissues/fat.zig`、L4 浅静脉 `tissues/veins.zig`、因果记录、贴地 IK | 全身 IK、FACS 动态表情与动作系统 |
+| `skin/` | 流形四边面低模笼、24 线程并行 XPBD 零穿透真皮包覆（含 `GpuWrapHook`）、解耦头型/脸贴图/发片 | 2D 裁片布料、硬表面挂件、贴图烘焙 |
+| `pipeline/` | 分阶段缓存、五层独立增量编译、异步后台工作线程、`plugin_abi.zig` 微 DLL 契约、`snap_cache.zig` 上游 L1/L2+BVH 原子二进制快照缓存、3渲2 编译 | 写实/欧美卡通/Live2D 出口、资产导出 |
+| `render/` | 共用 Vulkan 舞台 `Stage3D`（6 槽局部上传）、可选 Vulkan 1.3 GPU Compute 皮肤求解器、`ref_stitch.zig` 参考图自动并排拼图与极速 PNG | — |
+| `ui/`、`app/` | 参数面板、8 步雕刻回放、24核 CPU/GPU 切换、无头 `studio-look`（含 `--dump-snap`）、**常驻宿主 `studio-runner` + 单部位微 DLL 热加载** | 视口批注、时间轴 |
 
 ## 命令
 ```powershell
+# A. 多 Agent 按部位极速并行迭代（单轮真改代码→编译→出图 2.3–3.2s，比全量快 9–20 倍！）
+zig build studio-host                                       # 首次/改引擎时编一次 ReleaseFast 宿主（runner + look）
+zig build part -Dpart=<部位> -- [预设] [--focus=特写] [--ref=参考图] [--quick] [--fast-img] [--lod=1|2] [--out=路径]
+#   部位(14): bone_{skull,thorax,pelvis,arm,leg} | muscle_{head_neck,torso_front,torso_back,arm,leg} | fat | veins | skin | hair
+#   特写(16): head|neck_shoulder|arm|elbow|wrist|hand|back|chest|abs|waist|pelvis|thigh|knee|calf|ankle|foot
+#   预设(8) : anime | female | male | high_fat | elder | child | anime_male | anime_petite
+#   示例    : zig build part -Dpart=skin -- anime --focus=head --lod=1 --fast-img --ref=studio/refs/06_surface_anime/head_face/anime_head_clay_vs_planar_blockout_3views.jpg
+
+# B. 全量回归与交互审阅
 zig build studio-look -Doptimize=fast                  # 默认二次元预设 → zig-out/studio/*.png + metrics.json
 zig build studio-look -Doptimize=fast -- female        # ANSUR II 女性（162.9cm）；可换 male（180.0cm）或叠加 apose
-zig build studio-look -Doptimize=fast -- --muscle=all  # 肌肉 6 格检查（head_neck|torso_front|torso_back|arm|leg|all）
+zig build studio-look -Doptimize=fast -- --muscle=all  # 肌肉 6 格检查（共享单份骨骼 BVH）
 zig build studio-look -Doptimize=fast -- --foot female # 下肢与足底 8 格检查（female|male|anime）
 zig build studio-look -Doptimize=fast -- --neck female # 颅颈颌下 8 格检查（female|male|anime）
+zig build studio-look -Doptimize=fast -- --landmarks --preset=female  # 颈肩骨标 + 颅骨测量 JSON；目标（女/男）：锁骨 14–15/15.5–17.5cm、后倾 22–30°、胸廓入口 7.6/8.4cm、颏前于胸骨切迹 2–4cm、SCM 正面角 70–76°；颅长 176/189、颅宽 137/145、颧宽 123/133、下颌角宽 90/100、眶 38×33.5/40×34、梨状孔 24×30/25×32 mm（骨 = ANSUR 皮肤尺寸 − 头皮）
 zig build studio-look -Doptimize=fast -- --process     # 8 步雕刻过程图（sculpt_process.png）+ 审计 JSON
 zig build studio-look -Doptimize=fast -- --ui-preview  # 离屏渲染界面帧（studio_ui*.png）与增量重建耗时
 zig build studio-look -Doptimize=fast -- --bench       # CPU 多线程 vs Vulkan GPU Compute 全管线基准对比
@@ -65,7 +75,7 @@ zig build studio -Doptimize=fast                       # 打开交互审阅窗�
 | **概念与蓝图** | | | |
 | 情绪板与构成校验 | 0.5 | 无 | 只有手写 `CharSpec` 和二次元色板；缺概念规范、明度/剪影校验与三视图比对 |
 | **解剖与造型** | | | |
-| 解剖真源（L1–L4） | 9.0 | 测 | 244 块三层 BVH 贴服肌肉（含头面表情肌/一体斜方肌/连续背阔胸腰筋膜/宽髂胫束/螺旋跟腱），真实肌纤维微法线与羽状走向；均差 0.242mm、腱漂移 5.12%；缺深层手足细分肌与表情联动 |
+| 解剖真源（L1–L4） | 9.0 | 测 | 244 块三层 BVH 贴服肌肉（含头面表情肌/一体斜方肌/连续背阔胸腰筋膜/宽髂胫束/螺旋跟腱），真实肌纤维微法线与羽状走向；胸廓入口、锁骨、乳突宽与颈椎前倾已按骨标审计校准；颅骨按颅测量审计校准（颅长宽、颧宽、下颌角宽、眶形、梨状孔）；颅底（枕骨大孔前缘）仍偏低约 15mm，抬高须先重配颈部皮肤与肌肉；颈部肌群仍是分离细索（SCM 窄、深层有缝），颅骨侧面穹顶偏平、网格细于 ~2mm 出现高光噪点；缺深层手足细分肌与表情联动 |
 | 皮肤包覆与拓扑（L5） | 7.0 | 测 | 纯流形四边面笼（含颏下环、颈肩衔接与 5 独立脚趾），全预设零穿透；缺低模烘焙与贴图导出 |
 | 五官与头发 | 3.0 | 看 | 二次元脸型、虹膜视差与透发眉初成；真实预设五官简略，发束均匀像香蕉瓣，缺分组与碎发 |
 | 服装与硬表面配饰 | 0.0 | 无 | 仅裸皮染色占位；无 2D 裁片布料与硬表面挂件 |

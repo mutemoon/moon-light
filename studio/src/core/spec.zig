@@ -215,6 +215,16 @@ pub const CharSpec = struct {
         return self.y_chin + self.head_h * self.mouth_y_frac;
     }
 
+    /// Single-source manubrium top / clavicle sternal-end Z: T1 body + thoracic inlet depth
+    /// (inlet AP ~5.0-5.8cm + T1 half-body + manubrium; notch sits ~7.6cm F / ~8.4cm M ahead of T1 body).
+    pub fn sternumTopZ(self: CharSpec) f32 {
+        const k = self.height / 1.629;
+        const z_t1 = (-0.027 + 0.007 * self.stylize_anime) * k; // mirrors thorax.zig `z_t1`
+        const depth_k = std.math.clamp(self.bone_params.ribcage_depth, 0.75, 1.35);
+        const inlet = (0.0710 + 0.0090 * self.sex) * k * (1.0 - 0.12 * self.stylize_anime) * depth_k;
+        return z_t1 + inlet;
+    }
+
     pub fn regionColor(self: CharSpec, r: Region) [3]f32 {
         return switch (r) {
             .body_skin => self.skin_color,
@@ -245,24 +255,26 @@ pub const CharSpec = struct {
         const sa = @sin(a);
         const ca = @cos(a);
 
+        const k_j = self.height / 1.629;
         j[@intFromEnum(Bone.pelvis)] = Vec3.init(0, self.y_hip_joint, 0.0);
-        j[@intFromEnum(Bone.spine_low)] = Vec3.init(0, self.y_waist, -0.012);
-        j[@intFromEnum(Bone.spine_mid)] = Vec3.init(0, self.y_underbust, -0.018);
-        j[@intFromEnum(Bone.chest)] = Vec3.init(0, self.y_axilla, -0.008);
-        j[@intFromEnum(Bone.neck)] = Vec3.init(0, self.y_neck_base, 0.002);
-        j[@intFromEnum(Bone.head)] = Vec3.init(0, self.y_chin + 0.025, 0.008);
+        j[@intFromEnum(Bone.spine_low)] = Vec3.init(0, self.y_waist, -0.012 * k_j);
+        j[@intFromEnum(Bone.spine_mid)] = Vec3.init(0, self.y_underbust, -0.018 * k_j);
+        j[@intFromEnum(Bone.chest)] = Vec3.init(0, self.y_axilla, -0.012 * k_j);
+        j[@intFromEnum(Bone.neck)] = Vec3.init(0, self.y_clavicle + 0.030 * k_j, -0.024 * k_j);
+        j[@intFromEnum(Bone.head)] = Vec3.init(0, self.y_chin + self.head_h * 0.225, -0.022 * k_j);
 
-        // Left (+X) and Right (-X) arms in graceful downward A-pose
+        // Left (+X) and Right (-X) arms in graceful downward A-pose (aligned on true lateral plumb line!)
         for ([2]f32{ 1.0, -1.0 }) |side| {
             const clav: usize = if (side > 0) @intFromEnum(Bone.clavicle_l) else @intFromEnum(Bone.clavicle_r);
             const uarm: usize = if (side > 0) @intFromEnum(Bone.upper_arm_l) else @intFromEnum(Bone.upper_arm_r);
             const farm: usize = if (side > 0) @intFromEnum(Bone.forearm_l) else @intFromEnum(Bone.forearm_r);
             const hand: usize = if (side > 0) @intFromEnum(Bone.hand_l) else @intFromEnum(Bone.hand_r);
 
-            const sh = Vec3.init(side * self.shoulder_x, self.y_shoulder, -0.008);
-            const el = Vec3.init(sh.x + side * sa * self.upper_arm_len, sh.y - ca * self.upper_arm_len, sh.z - 0.014);
-            const wr = Vec3.init(el.x + side * sa * self.forearm_len * 0.92, el.y - ca * self.forearm_len * 1.02, el.z + 0.028);
-            j[clav] = Vec3.init(side * 0.032, self.y_clavicle, 0.025);
+            const sh = Vec3.init(side * self.shoulder_x, self.y_shoulder, -0.020 * k_j);
+            const el = Vec3.init(sh.x + side * sa * self.upper_arm_len, sh.y - ca * self.upper_arm_len, sh.z - 0.012 * k_j);
+            const wr = Vec3.init(el.x + side * sa * self.forearm_len * 0.92, el.y - ca * self.forearm_len * 1.02, el.z + 0.026 * k_j);
+            // Anchor clavicle bone rotation strictly at the anatomical Sternoclavicular (SC) joint!
+            j[clav] = Vec3.init(side * (0.0175 + 0.0025 * self.sex) * k_j, self.y_clavicle - 0.001 * k_j, self.sternumTopZ());
             j[uarm] = sh;
             j[farm] = el;
             j[hand] = wr;

@@ -286,18 +286,21 @@ fn renderMuscleInspection(
         std.Io.Dir.cwd().createDirPath(io, out_path[0..slash]) catch {};
     }
 
-    // Build 3 states: (1) Base requested preset, (2) Atrophy 0.55, (3) Hypertrophy 1.55!
-    var m_base = try character.buildMusclesOnly(gpa, sp_in, .a_pose, region);
+    // Build ONE shared L1 Skeleton + Bone BVH, then reuse across Base / Atrophy 0.55 / Hypertrophy 1.55 (3x faster!)
+    var bone_base = try character.BoneBaseCache.init(gpa, sp_in, .a_pose);
+    defer bone_base.deinit();
+
+    var m_base = try character.buildMusclesOnBase(gpa, &bone_base, sp_in, region);
     defer m_base.compiled.deinit();
 
     var sp_atr = sp_in;
     sp_atr.muscle_mass = 0.55;
-    var m_atr = try character.buildMusclesOnly(gpa, sp_atr, .a_pose, region);
+    var m_atr = try character.buildMusclesOnBase(gpa, &bone_base, sp_atr, region);
     defer m_atr.compiled.deinit();
 
     var sp_hyp = sp_in;
     sp_hyp.muscle_mass = 1.55;
-    var m_hyp = try character.buildMusclesOnly(gpa, sp_hyp, .a_pose, region);
+    var m_hyp = try character.buildMusclesOnBase(gpa, &bone_base, sp_hyp, region);
     defer m_hyp.compiled.deinit();
 
     var stage = try vk_stage.OffscreenStage.init(gpa, &m_base.compiled, W, H);
@@ -627,6 +630,38 @@ fn renderFootSheet(
     );
 }
 
+/// Head-neck-girdle landmark audit (`--landmarks [preset]`): bind A-pose, +Z front, cm / degrees / head units.
+fn printNeckLandmarks(gpa: std.mem.Allocator, sp: spec.CharSpec) !void {
+    var base = try character.BoneBaseCache.init(gpa, sp, .a_pose);
+    defer base.deinit();
+    const a = &base.anchors;
+    const cm = struct {
+        fn f(v: f32) f32 {
+            return v * 100.0;
+        }
+    }.f;
+    const deg = 180.0 / std.math.pi;
+    const notch = a.sternum_line[0];
+    const med = a.clavicle_curve[0][0];
+    const ac = a.clavicle_curve[0][6];
+    const mast = a.mastoid[0];
+    const chin = a.chin_menton;
+    const lat = ac.x - med.x;
+    const clav_d = ac.sub(med);
+    const clav_len = @sqrt(clav_d.dot(clav_d));
+    const out = std.debug.print;
+    out("{{\"preset\":\"{s}\",\"head_h\":{d:.2},\"neck_len_hu\":{d:.3},\n", .{ sp.name, cm(sp.head_h), (chin.y - notch.y) / sp.head_h });
+    out(" \"clav_len\":{d:.2},\"clav_retro_deg\":{d:.1},\"clav_elev_deg\":{d:.1},\"clav_med_x\":{d:.2},\n", .{ cm(clav_len), std.math.atan2(med.z - ac.z, lat) * deg, std.math.atan2(ac.y - med.y, @sqrt(lat * lat + (med.z - ac.z) * (med.z - ac.z))) * deg, cm(med.x) });
+    out(" \"notch\":[{d:.2},{d:.2}],\"chin\":[{d:.2},{d:.2}],\"mastoid\":[{d:.2},{d:.2},{d:.2}],\"acromion\":[{d:.2},{d:.2},{d:.2}],\n", .{ cm(notch.y), cm(notch.z), cm(chin.y), cm(chin.z), cm(mast.x), cm(mast.y), cm(mast.z), cm(ac.x), cm(ac.y), cm(ac.z) });
+    out(" \"notch_ahead_chin\":{d:.2},\"clavmed_ahead_notch\":{d:.2},\"acromion_behind_mastoid\":{d:.2},\"scm_side_deg\":{d:.1},\"scm_front_deg\":{d:.1},\n", .{ cm(notch.z - chin.z), cm(med.z - notch.z), cm(mast.z - ac.z), std.math.atan2(mast.y - notch.y, notch.z - mast.z) * deg, std.math.atan2(mast.y - notch.y, mast.x) * deg });
+    out(" \"hyoid\":[{d:.2},{d:.2}],\"c7_spin\":[{d:.2},{d:.2}],\"inlet_depth\":{d:.2},\n", .{ cm(a.hyoid.y), cm(a.hyoid.z), cm(a.spinous[6].y), cm(a.spinous[6].z), cm(notch.z - a.vert_body[7].z) });
+    out(" \"cerv_body_z\":[", .{});
+    for (0..8) |i| out("{d:.2}{s}", .{ cm(a.vert_body[i].z), if (i < 7) "," else "" });
+    out("],\"cerv_body_y\":[", .{});
+    for (0..8) |i| out("{d:.2}{s}", .{ cm(a.vert_body[i].y), if (i < 7) "," else "" });
+    out("]}}\n", .{});
+}
+
 /// 8-Panel Reference-Matched Jaw, Neck & Clavicle/Trapezius Master Sheet (`neck_sheet.png` / `--neck`):
 ///   Top Row: 0. Front Bone+Muscle Écorché | 1. 90° Telephoto Lateral Écorché | 2. Posterior Nuchal+Trapezius Écorché | 3. 3/4 Submental & Neck Quad Wireframe
 ///   Bot Row: 4. Front Jaw-Neck-Clavicle Clay | 5. 90° Telephoto Lateral Clay | 6. Posterior Occiput-Neck-C7 Clay | 7. 3/4 Toon + Outline Close-Up
@@ -811,14 +846,24 @@ pub fn main(init: std.process.Init) !void {
 
     var pose_kind: pose_mod.PoseKind = .contrapposto;
     var preset_name: []const u8 = "anime";
+    var preset_override: ?params_mod.PresetId = null;
     var bone_only: ?anat_bones.BoneRegion = null;
     var muscle_only: ?anat_muscles.MuscleRegion = null;
     var foot_only: bool = false;
     var neck_only: bool = false;
+    var landmarks_only: bool = false;
     var process_only: bool = false;
     var ui_preview: bool = false;
     var bench_only: bool = false;
+    var dump_snap: ?[]const u8 = null;
+    var snap_out: ?[]const u8 = null;
     var mass_override: ?f32 = null;
+    var fat_override: ?f32 = null;
+    var sex_override: ?f32 = null;
+    var anime_override: ?f32 = null;
+    var height_override: ?f32 = null;
+    var head_override: ?f32 = null;
+    var lax_override: ?f32 = null;
     var out_override: ?[]const u8 = null;
 
     var args = try init.minimal.args.iterateAllocator(gpa);
@@ -826,19 +871,29 @@ pub fn main(init: std.process.Init) !void {
     _ = args.next();
     while (args.next()) |a| {
         if (std.mem.eql(u8, a, "apose")) pose_kind = .a_pose;
+        if (std.mem.eql(u8, a, "contrapposto")) pose_kind = .contrapposto;
         if (std.mem.eql(u8, a, "female")) preset_name = "female";
         if (std.mem.eql(u8, a, "male")) preset_name = "male";
         if (std.mem.eql(u8, a, "anime") or std.mem.eql(u8, a, "genshin")) preset_name = "anime";
+        if (params_mod.PresetId.parseCli(a)) |pid| preset_override = pid;
         if (std.mem.eql(u8, a, "--foot")) {
             foot_only = true;
         } else if (std.mem.eql(u8, a, "--neck")) {
             neck_only = true;
+        } else if (std.mem.eql(u8, a, "--landmarks")) {
+            landmarks_only = true;
         } else if (std.mem.eql(u8, a, "--process")) {
             process_only = true;
         } else if (std.mem.eql(u8, a, "--ui-preview")) {
             ui_preview = true;
         } else if (std.mem.eql(u8, a, "--bench")) {
             bench_only = true;
+        } else if (std.mem.startsWith(u8, a, "--dump-snap=")) {
+            dump_snap = a["--dump-snap=".len..];
+        } else if (std.mem.startsWith(u8, a, "--snap-out=")) {
+            snap_out = a["--snap-out=".len..];
+        } else if (std.mem.startsWith(u8, a, "--preset=")) {
+            preset_override = params_mod.PresetId.parseCli(a["--preset=".len..]);
         } else if (std.mem.startsWith(u8, a, "--bone=")) {
             const val = a["--bone=".len..];
             if (std.mem.eql(u8, val, "skull")) bone_only = .skull else if (std.mem.eql(u8, val, "thorax")) bone_only = .thorax else if (std.mem.eql(u8, val, "pelvis")) bone_only = .pelvis else if (std.mem.eql(u8, val, "arm")) bone_only = .arm else if (std.mem.eql(u8, val, "leg")) bone_only = .leg else bone_only = .all;
@@ -847,9 +902,39 @@ pub fn main(init: std.process.Init) !void {
             if (std.mem.eql(u8, val, "head_neck")) muscle_only = .head_neck else if (std.mem.eql(u8, val, "torso_front")) muscle_only = .torso_front else if (std.mem.eql(u8, val, "torso_back")) muscle_only = .torso_back else if (std.mem.eql(u8, val, "arm")) muscle_only = .arm else if (std.mem.eql(u8, val, "leg")) muscle_only = .leg else muscle_only = .all;
         } else if (std.mem.startsWith(u8, a, "--mass=")) {
             mass_override = std.fmt.parseFloat(f32, a["--mass=".len..]) catch null;
+        } else if (std.mem.startsWith(u8, a, "--fat=")) {
+            fat_override = std.fmt.parseFloat(f32, a["--fat=".len..]) catch null;
+        } else if (std.mem.startsWith(u8, a, "--sex=")) {
+            sex_override = std.fmt.parseFloat(f32, a["--sex=".len..]) catch null;
+        } else if (std.mem.startsWith(u8, a, "--anime=")) {
+            anime_override = std.fmt.parseFloat(f32, a["--anime=".len..]) catch null;
+        } else if (std.mem.startsWith(u8, a, "--height=")) {
+            height_override = std.fmt.parseFloat(f32, a["--height=".len..]) catch null;
+        } else if (std.mem.startsWith(u8, a, "--head=")) {
+            head_override = std.fmt.parseFloat(f32, a["--head=".len..]) catch null;
+        } else if (std.mem.startsWith(u8, a, "--laxity=")) {
+            lax_override = std.fmt.parseFloat(f32, a["--laxity=".len..]) catch null;
         } else if (std.mem.startsWith(u8, a, "--out=")) {
             out_override = a["--out=".len..];
         }
+    }
+
+    if (dump_snap) |skind| {
+        var sp_p = params_mod.AnatomyParams.fromPreset(preset_override orelse .real_male);
+        if (mass_override) |v| sp_p.muscle.mass = std.math.clamp(v, 0.45, 1.80);
+        if (fat_override) |v| sp_p.fat.body_fat_pct = std.math.clamp(v, 0.06, 0.45);
+        if (sex_override) |v| sp_p.global.sex = std.math.clamp(v, 0.0, 1.0);
+        if (anime_override) |v| sp_p.global.stylize_anime = std.math.clamp(v, 0.0, 1.0);
+        if (height_override) |v| sp_p.global.height_scale = std.math.clamp(v, 0.62, 1.25);
+        if (head_override) |v| sp_p.global.head_scale = std.math.clamp(v, 0.80, 1.45);
+        if (lax_override) |v| sp_p.skin.laxity = std.math.clamp(v, 0.0, 1.0);
+        const out_p = snap_out orelse return error.MissingSnapOut;
+        if (std.mem.eql(u8, skind, "bones")) {
+            try character.dumpBonesSnapshot(gpa, io, sp_p, pose_kind, out_p);
+        } else if (std.mem.eql(u8, skind, "anatomy")) {
+            try character.dumpAnatomySnapshot(gpa, io, sp_p, pose_kind, out_p);
+        } else return error.InvalidSnapKind;
+        return;
     }
 
     if (muscle_only) |mreg| {
@@ -913,6 +998,13 @@ pub fn main(init: std.process.Init) !void {
         var stage = try vk_stage.OffscreenStage.init(gpa, &dummy.compiled, 2400, 1440);
         defer stage.deinit();
         try renderNeckSheet(gpa, io, &stage, n_sp, out_p);
+        return;
+    }
+
+    if (landmarks_only) {
+        const l_sp = ansur.deriveFromParams(params_mod.AnatomyParams.fromPreset(preset_override orelse .anime_teen));
+        try printNeckLandmarks(gpa, l_sp);
+        anat_bones.bone_skull.printCraniometry(l_sp);
         return;
     }
 

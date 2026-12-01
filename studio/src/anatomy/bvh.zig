@@ -10,6 +10,7 @@ const math = @import("ui_kit").math;
 const spec = @import("../core/spec.zig");
 const qm = @import("../core/quadmesh.zig");
 const jobs = @import("../core/jobs.zig");
+const bvh_host = @import("../core/bvh_host.zig");
 const Vec3 = math.Vec3;
 const QuadMesh = qm.QuadMesh;
 const AnatPart = spec.AnatPart;
@@ -621,6 +622,34 @@ pub const PartBarrierBvh = struct {
     /// query prunes strictly against its OWN `abs_dist2` (15x-30x fewer triangle tests vs mixed trees!).
     bone_parts: [PART_COUNT]PartTree,
     soft_parts: [PART_COUNT]PartTree,
+    /// Optional ReleaseFast Host acceleration bridge (active ONLY inside Debug micro-DLL part plugins!).
+    host_api: ?*const bvh_host.HostBvhApi = null,
+    host_ctx: ?*anyopaque = null,
+    host_handle: ?*anyopaque = null,
+
+    pub fn buildSingleHost(
+        gpa: std.mem.Allocator,
+        mesh: *const QuadMesh,
+        kind: TissueKind,
+        api: *const bvh_host.HostBvhApi,
+        ctx: ?*anyopaque,
+    ) !PartBarrierBvh {
+        const av = try gpa.alloc(bvh_host.AbiVertex, mesh.verts.items.len);
+        defer gpa.free(av);
+        for (mesh.verts.items, 0..) |v, i| av[i] = bvh_host.AbiVertex.from(v);
+        const aq = try gpa.alloc(bvh_host.AbiQuad, mesh.quads.items.len);
+        defer gpa.free(aq);
+        for (mesh.quads.items, 0..) |q, i| aq[i] = bvh_host.AbiQuad.from(q);
+        const handle = api.layer_bvh_create(ctx, av.ptr, av.len, aq.ptr, aq.len, @intFromEnum(kind)) orelse return error.OutOfMemory;
+        return .{
+            .gpa = gpa,
+            .bone_parts = @splat(.{}),
+            .soft_parts = @splat(.{}),
+            .host_api = api,
+            .host_ctx = ctx,
+            .host_handle = handle,
+        };
+    }
 
     pub fn build(
         gpa: std.mem.Allocator,
@@ -700,6 +729,11 @@ pub const PartBarrierBvh = struct {
     }
 
     pub fn deinit(self: *PartBarrierBvh) void {
+        if (self.host_api) |api| {
+            if (self.host_handle) |h| api.layer_bvh_destroy(self.host_ctx, h);
+            self.host_handle = null;
+            return;
+        }
         for (&self.bone_parts) |*pt| pt.deinit(self.gpa);
         for (&self.soft_parts) |*pt| pt.deinit(self.gpa);
     }
@@ -823,6 +857,19 @@ pub const PartBarrierBvh = struct {
     /// Queries exact signed distance to ALL anatomical parts enabled in `part_mask` within `max_radius`,
     /// filtered by outward skin normal `n_skin` so thin bones (wrist, ribs, phalanges, foot) never snap backward.
     pub fn queryParts(self: *const PartBarrierBvh, part_mask: u16, p: Vec3, n_skin: Vec3, max_radius: f32) DualHit {
+        if (self.host_api) |api| {
+            const r = api.layer_bvh_query_parts_soft(self.host_ctx, self.host_handle, part_mask, bvh_host.AbiVec3.from(p), bvh_host.AbiVec3.from(n_skin), max_radius);
+            return .{
+                .soft = .{
+                    .found = (r.found != 0),
+                    .signed_dist = r.signed_dist,
+                    .abs_dist2 = r.abs_dist2,
+                    .closest = r.closest.to(),
+                    .normal = r.normal.to(),
+                    .kind = @enumFromInt(r.kind),
+                },
+            };
+        }
         return self.queryPartsWithExtra(null, part_mask, p, n_skin, max_radius);
     }
 
@@ -860,6 +907,14 @@ pub const PartBarrierBvh = struct {
         t_back: f32,
         t_fwd: f32,
     ) SurfaceHit {
+        if (self.host_api) |api| {
+            const r = api.layer_bvh_query_outermost(self.host_ctx, self.host_handle, part_mask, bvh_host.AbiVec3.from(p), bvh_host.AbiVec3.from(out_dir), t_back, t_fwd);
+            return .{
+                .found = (r.found != 0),
+                .signed_t = r.signed_t,
+                .normal = r.normal.to(),
+            };
+        }
         var out: SurfaceHit = .{};
         const orig = p.sub(out_dir.mul(t_back));
         const t_max = t_back + t_fwd;

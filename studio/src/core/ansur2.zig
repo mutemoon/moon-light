@@ -125,9 +125,9 @@ pub fn deriveSpec(name: []const u8, sex: f32, stylize_anime: f32, muscle_mass: f
     const target_h = lerp(male_hero_h, 1.58, st * (1.0 - 0.5 * s));
     const k = target_h / raw_h;
 
-    const head_h_real = lerp(female_mean.head_h * k, target_h / 7.80, s);
-    const head_w_real = lerp(female_mean.head_w, male_mean.head_w, s) * k * (1.0 - 0.03 * s);
-    const head_d_real = lerp(female_mean.head_len, male_mean.head_len, s) * k * (1.0 - 0.03 * s);
+    const head_h_real = lerp(female_mean.head_h * k, target_h / 7.55, s);
+    const head_w_real = lerp(female_mean.head_w, male_mean.head_w, s) * k;
+    const head_d_real = lerp(female_mean.head_len, male_mean.head_len, s) * k;
 
     // Stylization transform: real human ~7.5-7.8 heads -> stylized anime teen ~6.50 heads!
     const head_h = lerp(head_h_real, target_h / 6.50, st);
@@ -151,23 +151,21 @@ pub fn deriveSpec(name: []const u8, sex: f32, stylize_anime: f32, muscle_mass: f
     const y_crotch = y_crotch_real * leg_boost;
     const y_hip_joint = lerp(y_troch_real * leg_boost, y_crotch + 0.058 * k, 0.5);
 
-    // CRITICAL TRUE-HUMAN SHOULDER-NECK VERTICAL ANATOMY (eliminates pyramid/cobra neck on ALL styles!):
-    // Real humans have acromion nearly LEVEL with suprasternal notch (`y_acro ≈ y_supra`),
-    // followed by a compact 1.4-2.2cm trapezius collar and a distinct 5.4-7.0cm vertical cylindrical neck!
-    const y_shoulder_real = y_acro_real - 0.015 * k; // glenohumeral joint sits ~1.5cm below acromion roof
-    const y_shoulder_anime = y_chin - head_h * 0.308; // crisp horizontal collarbone/shoulder ~0.25 head below chin!
+    // CRITICAL TRUE-HUMAN SHOULDER-NECK VERTICAL ANATOMY (calibrated to ANSUR II + 3D osteology turnarounds!):
+    // Suprasternal notch (`y_clavicle`) sits ~8.1cm (F) / ~8.7cm (M) below chin; clavicle rises ~8-11 deg
+    // laterally & sweeps ~22-28 deg posteriorly to the acromion roof; glenohumeral joint (`y_shoulder`)
+    // sits ~2.2-2.5cm below the acromion hood (~0.5-0.8cm below suprasternal notch), right beside Ribs 2-3!
+    const y_clavicle = lerp(y_supra_real, y_chin - head_h * 0.285, st);
+    const y_shoulder_real = y_clavicle - lerp(0.008, 0.005, s) * k;
+    const y_shoulder_anime = y_clavicle - 0.010;
     const y_shoulder = lerp(y_shoulder_real, y_shoulder_anime, st);
-    const y_clavicle = lerp(
-        @max(y_supra_real - 0.004 * k, y_shoulder + 0.016 * k),
-        y_shoulder + 0.014,
-        st,
-    );
-    const y_neck_base = y_clavicle + lerp(lerp(0.022, 0.028, s) * k, 0.010, st);
+    const y_neck_base = y_clavicle + lerp(lerp(0.024, 0.030, s) * k, 0.012, st);
     const y_waist = lerp(y_waist_real, y_crotch + (y_shoulder - y_crotch) * 0.45, st);
     const y_iliac = lerp(y_iliac_real * 0.93, y_crotch + (y_waist - y_crotch) * 0.56, 0.6);
     const y_underbust = y_waist + (y_shoulder - y_waist) * 0.34;
     const y_bust = y_waist + (y_shoulder - y_waist) * 0.60;
     const y_axilla = y_shoulder - lerp(0.047 * k, 0.041, st);
+    _ = y_acro_real;
 
     const biacromial = lerp(female_mean.biacromial_w, male_mean.biacromial_w, s) * k;
     const hip_w_real = lerp(female_mean.hip_w, male_mean.hip_w, s) * k;
@@ -175,11 +173,12 @@ pub fn deriveSpec(name: []const u8, sex: f32, stylize_anime: f32, muscle_mass: f
     const chest_w_real = lerp(female_mean.chest_w, male_mean.chest_w, s) * k;
     const chest_d_real = lerp(female_mean.chest_d, male_mean.chest_d, s) * k;
 
-    // Heroic Male V-taper (broad level shoulders, tight lean waist & compact hips, cf. Yone!)
-    // vs Delicate Anime Female (graceful level shoulders ~2.0 head widths, slender waist & smooth hip curve!)
+    // TRUE GLENOHUMERAL JOINT CENTER (`shoulder_x` sits ~2.0-2.4cm MEDIAL to lateral acromion tip!):
+    // Ensures bony biacromial breadth matches ANSUR II (41.6-42.6cm M, 36.0-36.5cm F) with realistic
+    // ~15-16cm clavicles and humeral head hugging the outer ribcage (ZERO coat-hanger canyon!).
     const shoulder_x = lerp(
-        biacromial * lerp(0.495, 0.515, s),
-        biacromial * lerp(0.405, 0.460, s),
+        biacromial * lerp(0.436, 0.448, s),
+        biacromial * lerp(0.392, 0.430, s),
         st,
     );
     const hip_rx = lerp(
@@ -193,7 +192,7 @@ pub fn deriveSpec(name: []const u8, sex: f32, stylize_anime: f32, muscle_mass: f
         st,
     ) * (0.88 + 0.48 * body_fat_pct);
     const chest_rx = lerp(
-        chest_w_real * lerp(0.480, 0.505, s),
+        chest_w_real * lerp(0.488, 0.515, s),
         chest_w_real * 0.405,
         st,
     );
@@ -238,7 +237,7 @@ pub fn deriveSpec(name: []const u8, sex: f32, stylize_anime: f32, muscle_mass: f
         .neck_rz = lerp(lerp(0.0435, 0.0505, s) * k, 0.0350, st * (1.0 - 0.45 * s)),
         .shoulder_x = shoulder_x,
         .chest_rx = chest_rx,
-        .chest_rz = chest_d_real * lerp(0.42, 0.44, s) * (1.0 - 0.12 * st),
+        .chest_rz = chest_d_real * lerp(0.455, 0.475, s) * (1.0 - 0.12 * st),
         .waist_rx = waist_rx,
         .waist_rz = chest_d_real * lerp(0.34, 0.33, s) * (1.0 - 0.12 * st),
         .hip_rx = hip_rx,
@@ -326,8 +325,8 @@ pub fn deriveFromParams(p: params_mod.AnatomyParams) CharSpec {
         p.skin.include_hair,
     );
 
-    // 1. Global stature scaling
-    const hs = std.math.clamp(p.global.height_scale, 0.80, 1.25);
+    // 1. Global stature scaling (supports 0.62 child -> 1.25 tall adult!)
+    const hs = std.math.clamp(p.global.height_scale, 0.62, 1.25);
     if (@abs(hs - 1.0) > 1e-5) {
         sp.height *= hs;
         sp.head_h *= hs;
@@ -413,8 +412,8 @@ pub fn deriveFromParams(p: params_mod.AnatomyParams) CharSpec {
         sp.height = sp.y_chin + sp.head_h;
     }
 
-    // 4. Head & cranial breadth / jaw shape
-    const hds = std.math.clamp(p.global.head_scale, 0.80, 1.28);
+    // 4. Head & cranial breadth / jaw shape (supports child/petite up to 1.45x!)
+    const hds = std.math.clamp(p.global.head_scale, 0.80, 1.45);
     const cw = std.math.clamp(p.bone.cranium_width, 0.80, 1.25);
     sp.head_h *= hds;
     sp.head_w *= hds * cw;
@@ -526,6 +525,7 @@ pub const LandmarkAtlas = struct {
         const t_dir = kn.sub(hip).norm();
         const s_dir = an.sub(kn).norm();
         const cy = sp.headCenterY();
+        const k_lm = sp.height / 1.629;
 
         return switch (kind) {
             .skull_crown => .{ .b = .head, .p = Vec3.init(0, sp.yCrown() - 0.008, -0.002) },
@@ -534,18 +534,18 @@ pub const LandmarkAtlas = struct {
             .zygoma => .{ .b = .head, .p = Vec3.init(side * sp.head_w * 0.42, sp.yEye() - 0.014, sp.head_d * 0.28) },
             .gonion => .{ .b = .head, .p = Vec3.init(side * sp.head_w * 0.32, sp.y_chin + 0.028, 0.010) },
             .menton => .{ .b = .head, .p = Vec3.init(0, sp.y_chin + 0.007, sp.head_d * 0.36) },
-            .c7_spinous => .{ .b = .neck, .p = Vec3.init(0, sp.y_neck_base + 0.010, -sp.neck_rz * 0.92) },
-            .manubrium => .{ .b = .chest, .p = Vec3.init(0, sp.y_clavicle - 0.012, sp.chest_rz * 0.72) },
+            .c7_spinous => .{ .b = .neck, .p = Vec3.init(0, sp.y_clavicle + 0.036 * k_lm, -sp.chest_rz * 0.56) },
+            .manubrium => .{ .b = .chest, .p = Vec3.init(0, sp.y_clavicle - 0.008 * k_lm, sp.sternumTopZ() + 0.003 * k_lm) },
             .sternal_mid => .{ .b = .chest, .p = Vec3.init(0, sp.y_bust + 0.005, sp.chest_rz * 0.86) },
             .xiphoid => .{ .b = .spine_mid, .p = Vec3.init(0, sp.y_underbust + 0.008, sp.chest_rz * 0.82) },
-            .t6_spinous => .{ .b = .chest, .p = Vec3.init(0, sp.y_bust + 0.015, -sp.chest_rz * 0.84) },
+            .t6_spinous => .{ .b = .chest, .p = Vec3.init(0, sp.y_bust + 0.015, -sp.chest_rz * 0.86) },
             .t12_spinous => .{ .b = .spine_mid, .p = Vec3.init(0, sp.y_waist + 0.042, -sp.waist_rz * 0.85) },
             .l3_spinous => .{ .b = .spine_low, .p = Vec3.init(0, sp.y_waist - 0.010, -sp.waist_rz * 0.65) },
             .sacrum_mid => .{ .b = .pelvis, .p = Vec3.init(0, sp.y_hip_wide + 0.025, -sp.hip_rz_back * 0.56) },
-            .clavicle_med => .{ .b = .chest, .p = Vec3.init(side * 0.018, sp.y_clavicle - 0.004, sp.chest_rz * 0.74) },
-            .acromion => .{ .b = b_clav, .p = Vec3.init(side * (sp.shoulder_x + 0.006), sp.y_shoulder + 0.014, -0.004) },
-            .scapula_med_top => .{ .b = .chest, .p = Vec3.init(side * 0.036, sp.y_clavicle - 0.018, -sp.chest_rz * 0.76) },
-            .scapula_inf => .{ .b = .chest, .p = Vec3.init(side * 0.068, sp.y_underbust + 0.042, -sp.chest_rz * 0.82) },
+            .clavicle_med => .{ .b = .chest, .p = Vec3.init(side * (0.0175 + 0.0025 * sp.sex) * k_lm, sp.y_clavicle - 0.001 * k_lm, sp.sternumTopZ()) },
+            .acromion => .{ .b = b_clav, .p = Vec3.init(side * (sp.shoulder_x + (0.011 + 0.003 * sp.sex) * k_lm), sp.y_clavicle + lerp(0.009, 0.013, sp.sex) * k_lm * (1.0 - 0.45 * sp.stylize_anime), sh.z - 0.004 * k_lm) },
+            .scapula_med_top => .{ .b = .chest, .p = Vec3.init(side * (0.044 + 0.008 * sp.sex) * k_lm, sp.y_clavicle + 0.006 * k_lm, -sp.chest_rz * 0.68) },
+            .scapula_inf => .{ .b = .chest, .p = Vec3.init(side * (0.056 + 0.010 * sp.sex) * k_lm, sp.y_underbust + 0.036 * k_lm, -sp.chest_rz * 0.85) },
             .iliac_crest => .{ .b = .pelvis, .p = Vec3.init(side * sp.hip_rx * 0.74, sp.y_iliac, 0.000) },
             .asis => .{ .b = .pelvis, .p = Vec3.init(side * sp.hip_rx * 0.62, sp.y_iliac - 0.012, sp.hip_rz_front * 0.68) },
             .psis => .{ .b = .pelvis, .p = Vec3.init(side * 0.040, sp.y_iliac - 0.018, -sp.hip_rz_back * 0.60) },
@@ -563,7 +563,7 @@ pub const LandmarkAtlas = struct {
             .ulnar_styloid => .{ .b = b_farm, .p = wr.add(Vec3.init(side * 0.004, 0, -0.018)) },
             .femur_lat_condyle => .{ .b = b_thigh, .p = kn.add(Vec3.init(side * 0.030, 0.012, -0.004)) },
             .femur_med_condyle => .{ .b = b_thigh, .p = kn.add(Vec3.init(-side * 0.030, 0.012, -0.004)) },
-            .patella => .{ .b = b_shin, .p = kn.add(Vec3.init(0, 0.004, sp.knee_r * 0.72)) },
+            .patella => .{ .b = b_shin, .p = kn.add(Vec3.init(0, 0.004, sp.knee_r * 0.64)) },
             .tibial_tub => .{ .b = b_shin, .p = kn.add(s_dir.mul(0.042)).add(Vec3.init(0, 0, sp.knee_r * 0.64)) },
             .fibula_head => .{ .b = b_shin, .p = kn.add(s_dir.mul(0.036)).add(Vec3.init(side * 0.032, 0, -0.012)) },
             .med_malleolus => .{ .b = b_shin, .p = an.add(Vec3.init(-side * sp.ankle_rx * 0.85, 0.006, 0.004)) },

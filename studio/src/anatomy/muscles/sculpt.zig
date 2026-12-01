@@ -511,6 +511,9 @@ pub const MuscleBuilder = struct {
     /// and aponeuroses (Trapezius, Latissimus+TLF, IT Band, Sartorius, Triceps Horseshoe) drape directly onto
     /// the TRUE outer surface of deep bellies with ZERO magic offsets, ZERO breakthrough, and ZERO air gaps!
     pub fn captureLayerSurface(self: *const MuscleBuilder) !LayerSurface {
+        if (self.snapper.host_api) |api| {
+            return try LayerSurface.buildSingleHost(self.mesh.gpa, self.mesh, .muscle, api, self.snapper.host_ctx);
+        }
         return try LayerSurface.buildSingle(self.mesh.gpa, self.mesh, .muscle);
     }
 
@@ -836,7 +839,6 @@ pub const MuscleBuilder = struct {
         if (d.drape_surface) |dsurf| {
             drapeCurveOverSurface(dsurf, d.wrap_part, spine[0..n_st], d.drape_clearance_mm, out_hint, 3);
         }
-
         // Effective MTJ bounds shift slightly inward on atrophy (longer sharp pale tendons!)
         const t_mtj0 = std.math.clamp(d.t_mtj0 + bio.mtj_shrink, 0.03, 0.42);
         const t_mtj1 = std.math.clamp(d.t_mtj1 - bio.mtj_shrink, t_mtj0 + 0.16, 0.96);

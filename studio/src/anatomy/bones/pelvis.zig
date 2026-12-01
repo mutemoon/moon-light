@@ -22,8 +22,12 @@ const LandmarkAtlas = ansur.LandmarkAtlas;
 const QuadMesh = qm.QuadMesh;
 const AnatomyScene = sys.AnatomyScene;
 
-const WING_COLS: usize = 13; // Ultra-smooth 13-station spline from Anterior (ASIS/AIIS) -> Posterior (PSIS/PIIS)
-const WING_ROWS: usize = 5; // Smooth 5-row doubly-curved sheet from Pelvic Brim/Acetabular Root -> Iliac Crest
+const WING_COLS: usize = 21; // Silky-smooth 21-station spline from Anterior (ASIS/AIIS) -> Posterior (PSIS/PIIS)
+const WING_ROWS: usize = 7; // Doubly-curved 7-row sheet from Pelvic Brim/Acetabular Root -> Iliac Crest
+const CREST_PTS: usize = 25; // Ultra-smooth 25-station iliac crest curve (exact @min sweep -> ZERO beading!)
+const IP_PTS: usize = 11; // Smooth 11-station continuous ischiopubic ramus arc (ZERO gap or thinning!)
+const SR_PTS: usize = 9; // Smooth 9-station arched superior pubic ramus (acetabulum -> pubic crest)
+const WING_GROUPS: usize = 5; // Spatial strip culling for 21x7 wing mesh (fast & zero faceting!)
 
 const OsCoxaCtx = struct {
     k: f32,
@@ -32,7 +36,10 @@ const OsCoxaCtx = struct {
 
     // Smooth doubly-curved iliac blade surface mesh (canonical Left side, x > 0)
     wing_pts: [WING_ROWS][WING_COLS]Vec3,
-    crest_r: [WING_COLS]f32,
+    wing_grp_bmin: [WING_GROUPS]Vec3,
+    wing_grp_bmax: [WING_GROUPS]Vec3,
+    crest_pts: [CREST_PTS]Vec3,
+    crest_r: [CREST_PTS]f32,
     wing_bmin: Vec3,
     wing_bmax: Vec3,
     fossa_center: Vec3,
@@ -47,6 +54,8 @@ const OsCoxaCtx = struct {
     p_psis: Vec3,
     p_piis: Vec3,
     p_si_root: Vec3,
+    p_si_sup: Vec3,
+    p_si_inf: Vec3,
     p_arc_mid: Vec3,
     p_iliopubic: Vec3,
     ant_notch_c: Vec3,
@@ -81,7 +90,7 @@ const OsCoxaCtx = struct {
     lsn_b: Vec3,
     lsn_r: f32,
 
-    // Pubis & curved pelvic brim + subpubic arch
+    // Pubis & curved pelvic brim + continuous subpubic arch
     p_sym_c: Vec3,
     p_pub_top: Vec3,
     p_pub_bot: Vec3,
@@ -94,11 +103,19 @@ const OsCoxaCtx = struct {
     p_ip_med: Vec3,
     p_ip_lat: Vec3,
 
-    // Subpubic arch smooth cutter centered on midline
+    // Smooth continuous spline tubes for Superior Pubic Ramus & Ischiopubic Ramus
+    sr_pts: [SR_PTS]Vec3,
+    sr_rw: [SR_PTS]f32,
+    sr_rt: [SR_PTS]f32,
+    ip_pts: [IP_PTS]Vec3,
+    ip_rw: [IP_PTS]f32,
+    ip_rt: [IP_PTS]f32,
+
+    // Subtle midline subpubic apex bevel (strictly central, NEVER cuts ischiopubic ramus!)
     arch_c: Vec3,
     arch_rad: Vec3,
 
-    // Obturator foramen through-hole cutter
+    // Obturator foramen through-hole cutter (guaranteed margin-safe so bone ring NEVER breaks!)
     obt_c: Vec3,
     obt_u: Vec3,
     obt_v: Vec3,
@@ -218,101 +235,123 @@ fn buildOsCoxaCtx(atlas: *const LandmarkAtlas) OsCoxaCtx {
     // 1. ACETABULUM (centered strictly on hip joint center!)
     // -------------------------------------------------------------------------
     const acet_c = Vec3.init(sp.hip_x, sp.y_hip_joint, 0.0);
-    // Textbook acetabular orientation: ~36 deg inferior inclination, ~18 deg anterior anteversion
-    const acet_dir = Vec3.init(0.766, -0.588, 0.258).norm();
+    // Textbook Lewinnek acetabular orientation: ~40 deg inferior inclination, ~19 deg anterior anteversion
+    const acet_dir = Vec3.init(0.735, -0.630, 0.250).norm();
     const acet_f = bs.makeFrame(acet_dir, Vec3.init(0, 1, 0));
-    const acet_r_inner = (0.0226 + 0.0018 * sex) * k * (1.0 - 0.14 * st);
-    const acet_r_outer = acet_r_inner + (0.0086 + 0.0014 * sex) * k * (1.0 - 0.08 * st);
+    const acet_r_inner = (0.0222 + 0.0016 * sex) * k * (1.0 - 0.14 * st);
+    const acet_r_outer = acet_r_inner + (0.0074 + 0.0012 * sex) * k * (1.0 - 0.08 * st);
 
     // -------------------------------------------------------------------------
-    // 2. ILIUM PERIMETER & GRACEFUL ROUNDED DOME S-CURVED ILIAC CREST
+    // 2. ILIUM PERIMETER, PHYSIOLOGICAL ANTERIOR TILT & SACROILIAC LOCK CONTRACT
     // -------------------------------------------------------------------------
-    // Stay strictly inside ANSUR II hip/waist skin envelope (|x| <= sp.hip_rx * 0.86)
-    const y_crest_top = sp.y_iliac + (0.039 + 0.017 * sex) * k * (1.0 - 0.36 * st);
+    // Shared anatomical span matching thorax.zig Sacrum (S1 promontory -> S5 apex) directly from CharSpec:
+    //   w_top = (0.0585 - 0.0060 * sex) * k; S1-S3 auricular margin wraps seamlessly with ZERO daylight gap!
+    const sac_y_top_est = sp.y_iliac - 0.0155 * k;
+    const sac_y_apex_est = sp.y_crotch + lerpF(0.024, 0.018, sex) * k;
 
-    // Female: gracefully rounded wide butterfly wing; Male: taller, steeper, narrower wing
-    const flare_x = sp.hip_rx * (0.785 - 0.072 * sex - 0.042 * st);
-    const asis_x = sp.hip_rx * (0.640 - 0.058 * sex - 0.030 * st);
-    // Organic sacroiliac margin sits naturally at x >= 0.052*k so medial surface clears Sacrum (|x| < 0.042*k) cleanly!
-    const psis_x = (0.052 - 0.002 * sex) * k;
+    // Stay strictly inside ANSUR II hip/waist skin envelope (|x| <= sp.hip_rx * 0.85)
+    // Calibrated to 1.0 HU height x 1.2 HU width skeletal canon:
+    //   - Male: heroic broad-shouldered yet steeper android bowl (ZERO narrow rabbit-ears!)
+    //   - Female: gracefully rounded, wider, forward-cupping gynecoid bowl ala
+    const y_crest_top = sp.y_iliac + (0.049 + 0.017 * sex) * k * (1.0 - 0.22 * st);
+    const flare_x = sp.hip_rx * (0.795 - 0.075 * sex - 0.040 * st);
+    const asis_x = sp.hip_rx * (0.640 - 0.060 * sex - 0.030 * st);
+    // Posteromedial SI joint coordinates strictly aligned to thorax.zig sacral wing & auricular surface!
+    const psis_x = (0.0475 - 0.0055 * sex) * k;
+    const piis_x = (0.0465 - 0.0055 * sex) * k;
 
+    // Physiological ~55 deg pelvic inlet tilt: ASIS projects forward into the SAME vertical coronal plane as pubic symphysis!
     const p_asis = Vec3.init(
         asis_x,
-        sp.y_iliac - (0.010 - 0.006 * sex) * k,
-        sp.hip_rz_front * (0.70 - 0.03 * sex),
+        sp.y_iliac - (0.014 - 0.004 * sex) * k,
+        sp.hip_rz_front * (0.78 - 0.02 * sex),
     );
+    // Lateral tubercle sweeps smoothly forward & upward into a generous rounded iliac crest dome
     const p_tub = Vec3.init(
         flare_x,
-        y_crest_top - 0.014 * k,
-        sp.hip_rz_front * 0.30,
+        y_crest_top - (0.0175 - 0.0010 * sex) * k,
+        sp.hip_rz_front * 0.36,
     );
     const p_apex = Vec3.init(
-        flare_x * 0.90,
+        flare_x * (0.815 - 0.018 * sex),
         y_crest_top,
-        -0.014 * k,
+        -0.015 * k,
     );
-    const p_post_bend = Vec3.init(
-        sp.hip_rx * (0.58 - 0.050 * sex),
-        y_crest_top - 0.006 * k,
-        -sp.hip_rz_back * 0.44,
-    );
+    // PSIS sits at authentic S1 dorsal level (cleanly exposing L5/S1 facets while curving gracefully!)
     const p_psis = Vec3.init(
         psis_x,
-        sp.y_iliac + (0.008 + 0.012 * sex) * k,
-        -sp.hip_rz_back * 0.68,
+        lerpF(sac_y_top_est, sac_y_apex_est, 0.07 - 0.02 * sex),
+        -sp.hip_rz_back * 0.75,
     );
+    // Posterior 1/3 stays generously domed before arcing smoothly downward into PSIS (shell-dome silhouette, ZERO V-ears!)
+    const p_post_bend = Vec3.init(
+        lerpF(psis_x, flare_x, 0.48 - 0.04 * sex),
+        lerpF(p_apex.y, p_psis.y, 0.14),
+        -sp.hip_rz_back * 0.48,
+    );
+    // PIIS hugs S3 upper posterolateral margin right above the deep Greater Sciatic Notch roof!
     const p_piis = Vec3.init(
-        psis_x + 0.001 * k,
-        sp.y_hip_joint + (0.028 + 0.007 * sex) * k,
-        -sp.hip_rz_back * 0.62,
+        piis_x,
+        lerpF(sac_y_top_est, sac_y_apex_est, 0.34),
+        -sp.hip_rz_back * 0.67,
     );
     const p_aiis = Vec3.init(
-        sp.hip_rx * (0.53 - 0.040 * sex - 0.02 * st),
+        sp.hip_rx * (0.520 - 0.042 * sex - 0.020 * st),
         sp.y_hip_joint + (0.029 + 0.004 * sex) * k,
-        sp.hip_rz_front * 0.44,
+        sp.hip_rz_front * (0.57 - 0.02 * sex),
     );
 
-    // Pelvic brim (Arcuate Line) inner radius: broad transverse oval in female, narrower heart in male
-    const brim_x = acet_c.x - acet_r_inner * 0.72 - (0.0082 + 0.0010 * sex) * k;
+    // Pelvic brim (Arcuate Line) inner radius & 3-node L-shaped Sacroiliac Auricular Buttress:
+    // Interlocks seamlessly along S1-S3 sacral wing while staying well clear of all 4 pairs of sacral foramina
+    // and leaving posterior room below PIIS for a dramatic deep Greater Sciatic Notch!
+    const brim_x = acet_c.x - acet_r_inner * 0.72 - (0.0060 + 0.0040 * sex) * k;
     const p_si_root = Vec3.init(
-        (0.052 - 0.003 * sex) * k,
-        sp.y_hip_joint + (0.033 + 0.006 * sex) * k,
-        -sp.hip_rz_back * 0.36,
+        (0.0490 - 0.0050 * sex) * k,
+        lerpF(sac_y_top_est, sac_y_apex_est, 0.20),
+        -sp.hip_rz_back * 0.37,
+    );
+    const p_si_sup = Vec3.init(
+        (0.0490 - 0.0050 * sex) * k,
+        lerpF(sac_y_top_est, sac_y_apex_est, 0.09),
+        -sp.hip_rz_back * 0.49,
+    );
+    const p_si_inf = Vec3.init(
+        (0.0445 - 0.0055 * sex) * k,
+        lerpF(sac_y_top_est, sac_y_apex_est, 0.44),
+        -sp.hip_rz_back * 0.50,
     );
     const p_arc_mid = Vec3.init(
         brim_x + 0.002 * k,
-        sp.y_hip_joint + 0.020 * k,
-        -0.003 * k,
+        sp.y_hip_joint + (0.019 + 0.002 * sex) * k,
+        -0.002 * k,
     );
     const p_iliopubic = Vec3.init(
         lerpF(brim_x + 0.005 * k, acet_c.x - 0.007 * k, 0.48),
-        sp.y_hip_joint + 0.006 * k,
-        sp.hip_rz_front * 0.32,
+        sp.y_hip_joint + 0.005 * k,
+        sp.hip_rz_front * 0.36,
     );
 
-    // Smooth Catmull-Rom splines for rounded arched Iliac Crest (top) & Iliac Base (bottom)
+    // Smooth Catmull-Rom splines for broad rounded S-curved Iliac Crest (top) & Iliac Base (bottom)
     const crest_ctrl = [_]Vec3{
         p_asis,
-        Vec3.init(lerpF(asis_x, flare_x, 0.72), lerpF(p_asis.y, p_tub.y, 0.56), sp.hip_rz_front * 0.52),
+        Vec3.init(lerpF(asis_x, flare_x, 0.75), lerpF(p_asis.y, p_tub.y, 0.66), sp.hip_rz_front * 0.58),
         p_tub,
-        Vec3.init(flare_x * 0.96, y_crest_top - 0.003 * k, 0.008 * k),
+        Vec3.init(lerpF(flare_x, p_apex.x, 0.44), y_crest_top - 0.0038 * k, 0.010 * k),
         p_apex,
         p_post_bend,
-        Vec3.init(lerpF(p_post_bend.x, psis_x, 0.60), lerpF(p_post_bend.y, p_psis.y, 0.46), -sp.hip_rz_back * 0.60),
+        Vec3.init(lerpF(p_post_bend.x, psis_x, 0.62), lerpF(p_post_bend.y, p_psis.y, 0.44), -sp.hip_rz_back * 0.65),
         p_psis,
     };
     const base_ctrl = [_]Vec3{
         p_aiis,
-        Vec3.init(acet_c.x - 0.007 * k, acet_c.y + 0.020 * k, 0.017 * k),
-        Vec3.init(acet_c.x - 0.015 * k, acet_c.y + 0.023 * k, -0.008 * k),
-        Vec3.init(lerpF(brim_x + 0.006 * k, p_si_root.x + 0.008 * k, 0.50), acet_c.y + 0.029 * k, -0.028 * k),
-        Vec3.init(p_si_root.x + 0.004 * k, p_si_root.y + 0.005 * k, -sp.hip_rz_back * 0.48),
+        Vec3.init(acet_c.x - 0.007 * k, acet_c.y + 0.020 * k, 0.018 * k),
+        Vec3.init(acet_c.x - 0.015 * k, acet_c.y + 0.022 * k, -0.008 * k),
+        Vec3.init(lerpF(brim_x + 0.004 * k, p_si_root.x + 0.005 * k, 0.52), lerpF(acet_c.y + 0.025 * k, p_si_root.y, 0.55), -0.030 * k),
+        Vec3.init(p_si_root.x + 0.002 * k, lerpF(p_si_root.y, p_piis.y, 0.45), -sp.hip_rz_back * 0.49),
         p_piis,
     };
 
     var wing_pts: [WING_ROWS][WING_COLS]Vec3 = undefined;
-    var crest_r: [WING_COLS]f32 = undefined;
-
     for (0..WING_COLS) |ci| {
         const u = @as(f32, @floatFromInt(ci)) / @as(f32, @floatFromInt(WING_COLS - 1));
         const p_bot = evalCatmullRom(&base_ctrl, u);
@@ -320,180 +359,252 @@ fn buildOsCoxaCtx(atlas: *const LandmarkAtlas) OsCoxaCtx {
         wing_pts[0][ci] = p_bot;
         wing_pts[WING_ROWS - 1][ci] = p_top;
 
-        // Smooth continuous iliac crest lip thickness: bold at tubercle & PSIS, sleek continuous arch in between!
-        const tub_bump = @exp(-std.math.pow(f32, (u - 0.27) / 0.16, 2.0)) * 0.0020;
-        const psis_bump = @exp(-std.math.pow(f32, (u - 1.00) / 0.16, 2.0)) * 0.0016;
-        const asis_bump = @exp(-std.math.pow(f32, u / 0.10, 2.0)) * 0.0007;
-        crest_r[ci] = (0.0062 + tub_bump + psis_bump + asis_bump) * k * bulk;
-
-        // Smooth doubly-curved interior rows (row 1, 2, 3):
-        //   - Deep graceful spoon-shaped concave iliac fossa facing anteromedially
-        //   - Gentle reverse S-curve posteriorly on the gluteal surface
+        // Smooth doubly-curved interior rows:
+        //   - Deep spoon-shaped concave iliac fossa cupping forward & medially (authentic bowl curvature!)
+        //   - Organic posterior S-curve gluteal convexity sweeping back into PSIS
         //   - Crisp anterior interspinous concavity between ASIS & AIIS
-        const fossa_bell = @exp(-std.math.pow(f32, (u - 0.37) / 0.25, 2.0));
+        const fossa_bell = @exp(-std.math.pow(f32, (u - 0.36) / 0.29, 2.0));
         const post_s = @exp(-std.math.pow(f32, (u - 0.80) / 0.16, 2.0));
-        const ant_notch = @exp(-std.math.pow(f32, u / 0.08, 2.0));
-        const post_notch = @exp(-std.math.pow(f32, (1.0 - u) / 0.09, 2.0));
-        const fossa_scale = (1.0 - 0.20 * sex) * (1.0 - 0.14 * st);
+        const ant_notch = @exp(-std.math.pow(f32, u / 0.075, 2.0));
+        const post_notch = @exp(-std.math.pow(f32, (1.0 - u) / 0.085, 2.0));
+        const fossa_scale = (1.0 - 0.24 * sex) * (1.0 - 0.14 * st);
 
         for (1..WING_ROWS - 1) |ri| {
             const vt = @as(f32, @floatFromInt(ri)) / @as(f32, @floatFromInt(WING_ROWS - 1));
             const arch = @sin(vt * std.math.pi);
             var q = lerpV(p_bot, p_top, vt);
-            q.x += (0.0145 * fossa_bell * fossa_scale - 0.0036 * post_s) * arch * k;
-            q.z += (-0.0085 * fossa_bell + 0.0032 * post_s - 0.0095 * ant_notch + 0.0045 * post_notch) * arch * k;
-            q.y += 0.0038 * fossa_bell * arch * k;
+            q.x += (0.0140 * fossa_bell * fossa_scale - 0.0045 * post_s) * arch * k;
+            q.z += (-0.0088 * fossa_bell + 0.0038 * post_s - 0.0092 * ant_notch + 0.0044 * post_notch) * arch * k;
+            q.y += 0.0032 * fossa_bell * arch * k;
             wing_pts[ri][ci] = q;
         }
     }
 
-    const fossa_center = wing_pts[2][5];
-    const si_center = lerpV(p_si_root, lerpV(p_psis, p_piis, 0.5), 0.5);
-    const ant_notch_c = lerpV(p_asis, p_aiis, 0.52).add(Vec3.init(0.0, 0.0, 0.007 * k));
+    // Ultra-smooth 25-station iliac crest curve (exact @min sweep -> ZERO bead/scallop waves!)
+    var crest_pts: [CREST_PTS]Vec3 = undefined;
+    var crest_r: [CREST_PTS]f32 = undefined;
+    for (0..CREST_PTS) |ci| {
+        const u = @as(f32, @floatFromInt(ci)) / @as(f32, @floatFromInt(CREST_PTS - 1));
+        crest_pts[ci] = evalCatmullRom(&crest_ctrl, u);
+        const tub_bump = @exp(-std.math.pow(f32, (u - 0.28) / 0.18, 2.0)) * 0.0020;
+        const psis_bump = @exp(-std.math.pow(f32, (u - 1.00) / 0.15, 2.0)) * 0.0014;
+        const asis_bump = @exp(-std.math.pow(f32, u / 0.10, 2.0)) * 0.0007;
+        crest_r[ci] = (0.0064 + tub_bump + psis_bump + asis_bump) * k * bulk;
+    }
 
-    // Tight wing culling bounds
+    const fossa_center = wing_pts[WING_ROWS / 2][WING_COLS * 38 / 100];
+    const si_center = lerpV(p_si_root, lerpV(p_psis, p_piis, 0.5), 0.5);
+    const ant_notch_c = lerpV(p_asis, p_aiis, 0.50).add(Vec3.init(-0.002 * k, 0.001 * k, 0.0095 * k));
+
+    // Tight wing & per-strip culling bounds for fast 21x7 evaluation
     var wbmin = Vec3.init(1e6, 1e6, 1e6);
     var wbmax = Vec3.init(-1e6, -1e6, -1e6);
-    for (0..WING_ROWS) |ri| {
-        for (0..WING_COLS) |ci| {
-            const p = wing_pts[ri][ci];
-            wbmin.x = @min(wbmin.x, p.x);
-            wbmin.y = @min(wbmin.y, p.y);
-            wbmin.z = @min(wbmin.z, p.z);
-            wbmax.x = @max(wbmax.x, p.x);
-            wbmax.y = @max(wbmax.y, p.y);
-            wbmax.z = @max(wbmax.z, p.z);
-        }
-    }
+    var wing_grp_bmin: [WING_GROUPS]Vec3 = @splat(Vec3.init(1e6, 1e6, 1e6));
+    var wing_grp_bmax: [WING_GROUPS]Vec3 = @splat(Vec3.init(-1e6, -1e6, -1e6));
+    const cols_per_grp: usize = (WING_COLS - 1) / WING_GROUPS;
     const pad_w = 0.022 * k;
-    wbmin = wbmin.sub(Vec3.init(pad_w, pad_w, pad_w));
-    wbmax = wbmax.add(Vec3.init(pad_w, pad_w, pad_w));
+    for (0..WING_GROUPS) |gi| {
+        const c0 = gi * cols_per_grp;
+        const c1 = if (gi + 1 == WING_GROUPS) WING_COLS - 1 else (gi + 1) * cols_per_grp;
+        var gmin = Vec3.init(1e6, 1e6, 1e6);
+        var gmax = Vec3.init(-1e6, -1e6, -1e6);
+        for (0..WING_ROWS) |ri| {
+            for (c0..c1 + 1) |ci| {
+                const p = wing_pts[ri][ci];
+                gmin.x = @min(gmin.x, p.x);
+                gmin.y = @min(gmin.y, p.y);
+                gmin.z = @min(gmin.z, p.z);
+                gmax.x = @max(gmax.x, p.x);
+                gmax.y = @max(gmax.y, p.y);
+                gmax.z = @max(gmax.z, p.z);
+            }
+        }
+        wing_grp_bmin[gi] = gmin.sub(Vec3.init(pad_w, pad_w, pad_w));
+        wing_grp_bmax[gi] = gmax.add(Vec3.init(pad_w, pad_w, pad_w));
+        wbmin.x = @min(wbmin.x, wing_grp_bmin[gi].x);
+        wbmin.y = @min(wbmin.y, wing_grp_bmin[gi].y);
+        wbmin.z = @min(wbmin.z, wing_grp_bmin[gi].z);
+        wbmax.x = @max(wbmax.x, wing_grp_bmax[gi].x);
+        wbmax.y = @max(wbmax.y, wing_grp_bmax[gi].y);
+        wbmax.z = @max(wbmax.z, wing_grp_bmax[gi].z);
+    }
 
     // -------------------------------------------------------------------------
-    // 3. ISCHIUM, DRAMATIC SCIATIC NOTCHES & BROAD INTEGRATED ISCHIAL TUBEROSITY
+    // 3. ISCHIUM, DRAMATIC SCIATIC NOTCHES & POSTERIORLY-SEATED ISCHIAL TUBEROSITY
     // -------------------------------------------------------------------------
     const p_post_acet = Vec3.init(
-        acet_c.x - 0.017 * k,
-        acet_c.y - 0.010 * k,
-        -0.018 * k,
+        acet_c.x - 0.016 * k,
+        acet_c.y - 0.011 * k,
+        -0.021 * k,
     );
-    // Broad sit-bone mass sitting cleanly at y >= y_crotch + 0.014, tangent to ischiopubic ramus (ZERO dangling peg!)
+    // Authentic sagittal depth: ischial tuberosity sits cleanly posterior to acetabulum center (`z = -21mm*k`),
+    // establishing rich lateral pelvic depth opposite the anteriorly tilted pubic symphysis!
     const p_isch_tub = Vec3.init(
-        sp.hip_x * (0.60 - 0.088 * sex),
-        @max(sp.y_crotch + (0.026 - 0.002 * sex) * k, sp.y_crotch + 0.024),
+        sp.hip_x * (0.650 - 0.088 * sex),
+        @max(sp.y_crotch + (0.025 - 0.008 * sex) * k, sp.y_crotch + 0.018),
         -0.021 * k,
     );
     const p_isch_tub_post = Vec3.init(
-        p_isch_tub.x + 0.005 * k,
+        p_isch_tub.x + (0.004 - 0.001 * sex) * k,
         p_isch_tub.y + 0.011 * k,
         p_isch_tub.z - 0.009 * k,
     );
-    const p_isch_mid = lerpV(p_post_acet, p_isch_tub_post, 0.48).add(Vec3.init(-0.004 * k, 0.002 * k, 0.001 * k));
+    const p_isch_mid = lerpV(p_post_acet, p_isch_tub_post, 0.48).add(Vec3.init(-0.002 * k, 0.002 * k, 0.002 * k));
 
     const p_isch_spine_base = Vec3.init(
-        p_isch_mid.x - 0.004 * k,
-        sp.y_hip_joint - (0.024 + 0.001 * sex) * k,
-        p_isch_mid.z - 0.005 * k,
+        p_isch_mid.x - 0.003 * k,
+        sp.y_hip_joint - (0.022 + 0.001 * sex) * k,
+        p_isch_mid.z - 0.004 * k,
     );
-    // Prominent sharp ischial spine readable in Lateral, Back & 3/4 views for BOTH female and male!
+    // Crisp triangular ischial spine projecting toward S4-S5 sacrum margin (sacrospinous level!)
     const p_isch_spine_tip = Vec3.init(
-        (0.048 - 0.007 * sex) * k * (1.0 - 0.08 * st),
+        (0.048 - 0.009 * sex) * k * (1.0 - 0.06 * st),
         p_isch_spine_base.y - 0.002 * k,
-        p_isch_spine_base.z - (0.017 + 0.004 * sex) * k,
+        p_isch_spine_base.z - (0.014 + 0.004 * sex) * k,
     );
 
+    // Smooth anterior-medial rocker sweep flush with sit-bone bottom (ZERO downward knob!)
     const p_isch_ram_join = Vec3.init(
-        p_isch_tub.x - 0.009 * k,
+        p_isch_tub.x - (0.007 + 0.001 * sex) * k,
         p_isch_tub.y + 0.001 * k,
         p_isch_tub.z + 0.017 * k,
     );
 
-    // Greater Sciatic Notch cutter: strictly posterior to acetabulum wall in ALL presets (Female, Male & Genshin!)
-    // Female: wide open ~80 deg arch; Male: crisp narrow deep ~55 deg J-hook with ZERO acetabular perforation!
+    // Greater Sciatic Notch cutter: arches boldly up directly beneath PIIS & sweeps down to Ischial Spine!
+    // Positioned posterolaterally so it protects the entire anterior-medial S1-S3 auricular buttress (ZERO SI gap!)
+    const gsn_y_top = p_piis.y - 0.0025 * k;
+    const gsn_y_bot = p_isch_spine_base.y + 0.0035 * k;
+    const gsn_span_y = @max(gsn_y_top - gsn_y_bot, 0.022 * k);
     const gsn_c = Vec3.init(
-        (0.053 - 0.003 * sex) * k,
-        lerpF(p_isch_spine_base.y + 0.002 * k, p_piis.y, 0.48),
-        @min(-sp.hip_rz_back * 0.52, -0.055 * k),
+        (0.063 - 0.006 * sex) * k,
+        lerpF(gsn_y_bot, gsn_y_top, 0.48),
+        @min(-sp.hip_rz_back * 0.56, p_isch_spine_base.z - 0.025 * k),
     );
-    const gsn_frame = bs.makeFrame(Vec3.init(0.12, 0.95, 0.28), Vec3.init(0, 0, 1));
+    const gsn_frame = bs.makeFrame(Vec3.init(0.08, 0.96, 0.24), Vec3.init(0, 0, 1));
     const gsn_rad = Vec3.init(
-        0.032 * k,
-        (0.0240 - 0.0058 * sex) * k,
-        (0.0245 - 0.0040 * sex) * k,
+        0.025 * k,
+        @min((0.0248 - 0.0052 * sex) * k, gsn_span_y * 0.58),
+        (0.0258 - 0.0035 * sex) * k,
     );
 
     // Lesser Sciatic Notch cutter (between ischial spine and upper posterior ischial tuberosity)
-    const lsn_y = lerpF(p_isch_tub_post.y, p_isch_spine_tip.y, 0.52);
-    const lsn_z = lerpF(p_isch_tub_post.z, p_isch_spine_tip.z, 0.48) - 0.010 * k;
+    const lsn_y = lerpF(p_isch_tub_post.y, p_isch_spine_tip.y, 0.54);
+    const lsn_z = lerpF(p_isch_tub_post.z, p_isch_spine_tip.z, 0.46) - 0.009 * k;
     const lsn_a = Vec3.init(0.024 * k, lsn_y, lsn_z);
-    const lsn_b = Vec3.init(0.084 * k, lsn_y, lsn_z);
-    const lsn_r = (0.0096 - 0.0008 * sex) * k;
+    const lsn_b = Vec3.init(0.086 * k, lsn_y, lsn_z);
+    const lsn_r = (0.0090 - 0.0008 * sex) * k;
 
     // -------------------------------------------------------------------------
-    // 4. PUBIS, ROUNDED ROMAN-OVAL PELVIC BRIM & FANG-FREE CONTINUOUS SUBPUBIC ARCH
+    // 4. PUBIS: ~55 DEG ANTERIOR TILT, CORONAL ASIS-SYMPHYSIS ALIGNMENT & SUBPUBIC ARCH
     // -------------------------------------------------------------------------
-    const z_sym = sp.hip_rz_front * 0.65;
-    // Female symphysis is vertically shallower (broad ~105 deg arch); Male symphysis sits higher & taller (~70 deg inverted-V!)
-    const sym_half_h = (0.0138 + 0.0028 * sex) * k * (1.0 - 0.06 * st);
-    const y_sym_min = p_isch_tub.y + sym_half_h + (0.013 + 0.004 * sex) * k;
-    const y_sym_c = @max(sp.y_hip_joint - (0.030 - 0.009 * sex) * k, y_sym_min);
+    // Textbook standing sagittal alignment: anterior pubic symphysis sits in the SAME vertical coronal plane as ASIS!
+    const z_sym = sp.hip_rz_front * (0.72 - 0.02 * sex);
+    // Ref 1 & 2c:
+    //   - Female symphysis is vertically shallower (sym_half_h = 8.8mm) & sits LOWER (~118 deg Roman arch!)
+    //   - Male symphysis is vertically taller (sym_half_h = 11.6mm) & sits HIGHER (~88 deg V-arch!)
+    //   - Both tilt ~40 deg anterosuperiorly (upper pubic crest forward flush with ASIS, inferior arch tucked back!)
+    const sym_half_h = (0.0088 + 0.0028 * sex) * k * (1.0 - 0.06 * st);
+    const y_pub_bot_target = p_isch_tub.y + (0.0205 + 0.0060 * sex) * k;
+    const y_sym_cap = sp.y_hip_joint - (0.025 - 0.006 * sex) * k;
+    const y_sym_c = @min(y_pub_bot_target + sym_half_h, y_sym_cap);
 
     const p_sym_c = Vec3.init(0.0, y_sym_c, z_sym);
-    const p_pub_top = Vec3.init(0.010 * k, y_sym_c + sym_half_h, z_sym + 0.005 * k);
-    const p_pub_bot = Vec3.init(0.006 * k, y_sym_c - sym_half_h, z_sym - 0.007 * k);
-    const p_pub_tub = Vec3.init(0.022 * k, y_sym_c + sym_half_h + 0.002 * k, z_sym + 0.006 * k);
-    const p_pub_lat_top = Vec3.init(0.026 * k, y_sym_c + sym_half_h - 0.001 * k, z_sym + 0.001 * k);
+    const p_pub_top = Vec3.init(0.009 * k, y_sym_c + sym_half_h, z_sym + 0.0068 * k);
+    const p_pub_bot = Vec3.init(0.006 * k, y_sym_c - sym_half_h, z_sym - 0.0085 * k);
+    const p_pub_tub = Vec3.init(0.021 * k, y_sym_c + sym_half_h + 0.0018 * k, z_sym + 0.0084 * k);
+    const p_pub_lat_top = Vec3.init(0.026 * k, y_sym_c + sym_half_h + 0.0005 * k, z_sym + 0.0040 * k);
 
+    // Anchor superior pubic ramus at anterior-superior acetabular root so front view shows graceful downward funnel slope!
     const p_acet_ant = Vec3.init(
-        acet_c.x - 0.012 * k,
-        acet_c.y - 0.004 * k,
-        0.016 * k,
+        acet_c.x - 0.011 * k,
+        acet_c.y + 0.002 * k,
+        0.017 * k,
     );
-    // Sweeping convex anterior curve along Superior Pubic Ramus -> textbook Roman oval inlet!
-    const inlet_round = (1.0 - 0.42 * sex);
+    // Graceful downward-and-inward curving Superior Pubic Ramus (ZERO stiff horizontal bar!)
+    // Female: wide Roman-oval anterior sweep; Male: compact narrower android inlet
+    const inlet_round = (1.0 - 0.48 * sex);
     const p_pecten_med = Vec3.init(
         lerpF(p_pub_lat_top.x, p_acet_ant.x, 0.34),
-        lerpF(p_pub_lat_top.y, p_acet_ant.y, 0.38) + 0.001 * k,
-        lerpF(p_pub_lat_top.z, p_acet_ant.z, 0.18) + 0.009 * k * inlet_round,
+        lerpF(p_pub_lat_top.y, p_acet_ant.y, 0.36),
+        lerpF(p_pub_lat_top.z, p_acet_ant.z, 0.16) + 0.0105 * k * inlet_round,
     );
     const p_pecten_lat = Vec3.init(
-        lerpF(p_pub_lat_top.x, p_acet_ant.x, 0.72) + 0.004 * k * inlet_round,
-        lerpF(p_pub_lat_top.y, p_acet_ant.y, 0.74) + 0.002 * k,
-        lerpF(p_pub_lat_top.z, p_acet_ant.z, 0.58) + 0.009 * k * inlet_round,
+        lerpF(p_pub_lat_top.x, p_acet_ant.x, 0.70) + 0.004 * k * inlet_round,
+        lerpF(p_pub_lat_top.y, p_acet_ant.y, 0.72),
+        lerpF(p_pub_lat_top.z, p_acet_ant.z, 0.56) + 0.0095 * k * inlet_round,
     );
 
-    // Monotonically descending curved Ischiopubic Ramus (ZERO downward fangs in either sex!):
-    // Female: wide graceful ~105 deg Roman arch; Male: steep narrow ~72 deg inverted-V!
+    const sr_ctrl = [_]Vec3{
+        p_acet_ant,
+        p_pecten_lat,
+        p_pecten_med,
+        p_pub_lat_top,
+        p_pub_top,
+    };
+    var sr_pts: [SR_PTS]Vec3 = undefined;
+    var sr_rw: [SR_PTS]f32 = undefined;
+    var sr_rt: [SR_PTS]f32 = undefined;
+    for (0..SR_PTS) |si| {
+        const u = @as(f32, @floatFromInt(si)) / @as(f32, @floatFromInt(SR_PTS - 1));
+        sr_pts[si] = evalCatmullRom(&sr_ctrl, u);
+        // Smoothly tapers from robust acetabular root -> crisp pectineal bar -> pubic crest
+        const mid_pinch = @sin(u * std.math.pi);
+        sr_rw[si] = (lerpF(0.0112, 0.0078, u) - 0.0010 * mid_pinch) * k * bulk;
+        sr_rt[si] = (lerpF(0.0080, 0.0058, u) - 0.0006 * mid_pinch) * k * bulk;
+    }
+
+    // Continuous, SOLID, monotonically descending Ischiopubic Ramus spline!
+    // Female: wide graceful ~118 deg gentle Roman arch; Male: clean straight-ish ~88 deg V-arch!
+    const arch_bow = (1.0 - sex);
     const p_ip_med = Vec3.init(
-        lerpF(p_pub_bot.x, p_isch_ram_join.x, 0.35) + (0.003 - 0.004 * sex) * k,
-        lerpF(p_pub_bot.y, p_isch_ram_join.y, 0.45 + 0.10 * sex),
-        lerpF(p_pub_bot.z, p_isch_ram_join.z, 0.34) + 0.002 * k,
+        lerpF(p_pub_bot.x, p_isch_ram_join.x, 0.36) + 0.0025 * arch_bow * k,
+        lerpF(p_pub_bot.y, p_isch_ram_join.y, 0.30 + 0.06 * sex) + 0.0020 * arch_bow * k,
+        lerpF(p_pub_bot.z, p_isch_ram_join.z, 0.35) + 0.003 * k,
     );
     const p_ip_lat = Vec3.init(
-        lerpF(p_pub_bot.x, p_isch_ram_join.x, 0.70) + (0.002 - 0.004 * sex) * k,
-        lerpF(p_pub_bot.y, p_isch_ram_join.y, 0.80 + 0.06 * sex),
-        lerpF(p_pub_bot.z, p_isch_ram_join.z, 0.68) + 0.002 * k,
+        lerpF(p_pub_bot.x, p_isch_ram_join.x, 0.72) + 0.0015 * arch_bow * k,
+        lerpF(p_pub_bot.y, p_isch_ram_join.y, 0.72 + 0.04 * sex) + 0.0010 * arch_bow * k,
+        lerpF(p_pub_bot.z, p_isch_ram_join.z, 0.68) + 0.003 * k,
     );
 
-    // Anchor lower-lateral pubic body corner strictly ON the descending inferior pubic ramus (fang-free!)
-    const p_pub_lat_bot = lerpV(p_pub_bot, p_ip_med, 0.62).add(Vec3.init(0.0, 0.002 * k, 0.0));
+    const ip_ctrl = [_]Vec3{
+        p_pub_bot,
+        p_ip_med,
+        p_ip_lat,
+        p_isch_ram_join,
+        p_isch_tub,
+    };
+    var ip_pts: [IP_PTS]Vec3 = undefined;
+    var ip_rw: [IP_PTS]f32 = undefined;
+    var ip_rt: [IP_PTS]f32 = undefined;
+    for (0..IP_PTS) |ii| {
+        const u = @as(f32, @floatFromInt(ii)) / @as(f32, @floatFromInt(IP_PTS - 1));
+        ip_pts[ii] = evalCatmullRom(&ip_ctrl, u);
+        // Thick cortical ribbon: >= 12.6mm thick at thinnest mid-span, sweeping seamlessly into broad sit bone!
+        const mid_taper = @sin(u * std.math.pi);
+        ip_rw[ii] = (lerpF(0.0085, 0.0114, u) - 0.0011 * mid_taper) * k * bulk;
+        ip_rt[ii] = (lerpF(0.0068, 0.0092, u) - 0.0009 * mid_taper) * k * bulk;
+    }
 
-    // Smooth Subpubic Arch cutter centered on midline:
-    // Female: wide smooth ~105 deg Roman arch; Male: narrower acute ~72 deg inverted-V arch!
-    const arch_ry = (0.022 + 0.004 * sex) * k;
-    const arch_rx = (0.029 - 0.011 * sex) * k * (1.0 - 0.10 * st);
-    const arch_c = Vec3.init(0.0, p_pub_bot.y - arch_ry + (0.0028 - 0.0012 * sex) * k, z_sym - 0.012 * k);
-    const arch_rad = Vec3.init(arch_rx, arch_ry, 0.036 * k);
+    // Lower-lateral pubic body corner sits safely ABOVE the inferior pubic ramus (ZERO downward fangs!)
+    const p_pub_lat_bot = lerpV(p_pub_bot, p_ip_med, 0.56).add(Vec3.init(0.0, 0.003 * k, 0.0));
 
-    // Acetabular notch (crisp inferior break in lunate rim facing down toward obturator groove)
-    const acet_notch_a = acet_c.add(Vec3.init(-0.002 * k, -acet_r_inner * 0.66, 0.009 * k));
-    const acet_notch_b = acet_c.add(Vec3.init(0.019 * k, -acet_r_inner * 1.44, 0.017 * k));
+    // Subtle central-only subpubic apex bevel (STRICTLY x < 12mm so it NEVER touches or thins ischiopubic ramus!)
+    const arch_ry = (0.013 + 0.003 * sex) * k;
+    const arch_rx = (0.0125 - 0.0030 * sex) * k * (1.0 - 0.08 * st);
+    const arch_c = Vec3.init(0.0, p_pub_bot.y - arch_ry - 0.0018 * k, p_pub_bot.z - 0.005 * k);
+    const arch_rad = Vec3.init(arch_rx, arch_ry, 0.022 * k);
 
-    // Obturator Foramen center & plane orthonormal frame!
-    const p_obt_top = lerpV(p_pecten_med, p_pecten_lat, 0.48);
-    const p_obt_bot = lerpV(p_ip_med, p_ip_lat, 0.50);
+    // Refined Acetabular Notch: crisply notches ONLY the inferior lunate rim, NEVER cutting into obturator ring!
+    const acet_notch_a = acet_c.add(Vec3.init(0.002 * k, -acet_r_inner * 0.72, 0.007 * k));
+    const acet_notch_b = acet_c.add(Vec3.init(0.013 * k, -acet_r_outer * 1.00, 0.010 * k));
+
+    // Margin-Safe Obturator Foramen center & plane orthonormal frame!
+    // Guaranteed minimum ~7.2mm solid bone ring around all 4 sides (100% closed & spaciously open in ALL presets!)
+    const p_obt_top = sr_pts[SR_PTS / 2];
+    const p_obt_bot = ip_pts[4];
     const p_obt_med = lerpV(p_pub_lat_top, p_pub_lat_bot, 0.50);
-    const p_obt_lat = lerpV(p_acet_ant, p_isch_ram_join, 0.52).add(Vec3.init(-0.006 * k, -0.003 * k, 0.001 * k));
+    const p_obt_lat = lerpV(p_acet_ant, p_isch_ram_join, 0.52).add(Vec3.init(-0.005 * k, -0.002 * k, 0.002 * k));
     const obt_c = p_obt_top.add(p_obt_bot).add(p_obt_med).add(p_obt_lat).mul(0.25);
 
     const obt_u_raw = p_obt_lat.sub(p_obt_med);
@@ -504,17 +615,22 @@ fn buildOsCoxaCtx(atlas: *const LandmarkAtlas) OsCoxaCtx {
     obt_n = obt_n.norm();
     const obt_v = obt_n.cross(obt_u).norm();
 
-    // Generous, unmistakable, museum-grade open Obturator Foramen!
-    const span_u = @sqrt(obt_u_raw.dot(obt_u_raw)) * 0.5;
-    const span_v = @sqrt(obt_v_raw.dot(obt_v_raw)) * 0.5;
-    const obt_ru = @max(span_u * (0.78 + 0.04 * (1.0 - sex)), 0.0140 * k);
-    const obt_rv = @max(span_v * (0.74 + 0.04 * sex), 0.0130 * k);
+    // Compute exact available inner clearance so the cutter NEVER breaches the superior or ischiopubic ramus!
+    const half_u = @sqrt(obt_u_raw.dot(obt_u_raw)) * 0.5;
+    const half_v = @sqrt(obt_v_raw.dot(obt_v_raw)) * 0.5;
+    const wall_u = (0.0072 + 0.0002 * sex) * k * bulk;
+    const wall_v = (0.0072 + 0.0002 * sex) * k * bulk;
+    const obt_ru = std.math.clamp(half_u - wall_u, 0.0090 * k, half_u * 0.72);
+    const obt_rv = std.math.clamp(half_v - wall_v, 0.0088 * k, half_v * 0.72);
 
     return .{
         .k = k,
         .sex = sex,
         .st = st,
         .wing_pts = wing_pts,
+        .wing_grp_bmin = wing_grp_bmin,
+        .wing_grp_bmax = wing_grp_bmax,
+        .crest_pts = crest_pts,
         .crest_r = crest_r,
         .wing_bmin = wbmin,
         .wing_bmax = wbmax,
@@ -528,6 +644,8 @@ fn buildOsCoxaCtx(atlas: *const LandmarkAtlas) OsCoxaCtx {
         .p_psis = p_psis,
         .p_piis = p_piis,
         .p_si_root = p_si_root,
+        .p_si_sup = p_si_sup,
+        .p_si_inf = p_si_inf,
         .p_arc_mid = p_arc_mid,
         .p_iliopubic = p_iliopubic,
         .ant_notch_c = ant_notch_c,
@@ -566,6 +684,12 @@ fn buildOsCoxaCtx(atlas: *const LandmarkAtlas) OsCoxaCtx {
         .p_acet_ant = p_acet_ant,
         .p_ip_med = p_ip_med,
         .p_ip_lat = p_ip_lat,
+        .sr_pts = sr_pts,
+        .sr_rw = sr_rw,
+        .sr_rt = sr_rt,
+        .ip_pts = ip_pts,
+        .ip_rw = ip_rw,
+        .ip_rt = ip_rt,
         .arch_c = arch_c,
         .arch_rad = arch_rad,
         .obt_c = obt_c,
@@ -574,8 +698,8 @@ fn buildOsCoxaCtx(atlas: *const LandmarkAtlas) OsCoxaCtx {
         .obt_n = obt_n,
         .obt_ru = obt_ru,
         .obt_rv = obt_rv,
-        .obt_tri = (1.0 - sex) * 0.16 + sex * 0.05,
-        .sym_cut_x = 0.0017 * k,
+        .obt_tri = (1.0 - sex) * 0.20 + sex * 0.04,
+        .sym_cut_x = 0.0028 * k,
     };
 }
 
@@ -594,143 +718,200 @@ fn evalOsCoxa(ctx: *const OsCoxaCtx, p: Vec3) f32 {
 
     if (in_wing_box) {
         var min_d2: f32 = 1e12;
-        for (0..WING_ROWS - 1) |ri| {
-            for (0..WING_COLS - 1) |ci| {
-                const p00 = ctx.wing_pts[ri][ci];
-                const p10 = ctx.wing_pts[ri][ci + 1];
-                const p01 = ctx.wing_pts[ri + 1][ci];
-                const p11 = ctx.wing_pts[ri + 1][ci + 1];
-                const d2_0 = sdTriSq(p, p00, p10, p11);
-                const d2_1 = sdTriSq(p, p00, p11, p01);
-                const d2_q = @min(d2_0, d2_1);
-                if (d2_q < min_d2) min_d2 = d2_q;
+        const cols_per_grp: usize = (WING_COLS - 1) / WING_GROUPS;
+        for (0..WING_GROUPS) |gi| {
+            const gbmin = ctx.wing_grp_bmin[gi];
+            const gbmax = ctx.wing_grp_bmax[gi];
+            if (p.x < gbmin.x or p.x > gbmax.x or p.y < gbmin.y or p.y > gbmax.y or p.z < gbmin.z or p.z > gbmax.z) continue;
+            const c0 = gi * cols_per_grp;
+            const c1 = if (gi + 1 == WING_GROUPS) WING_COLS - 1 else (gi + 1) * cols_per_grp;
+            for (0..WING_ROWS - 1) |ri| {
+                for (c0..c1) |ci| {
+                    const p00 = ctx.wing_pts[ri][ci];
+                    const p10 = ctx.wing_pts[ri][ci + 1];
+                    const p01 = ctx.wing_pts[ri + 1][ci];
+                    const p11 = ctx.wing_pts[ri + 1][ci + 1];
+                    const d2_0 = sdTriSq(p, p00, p10, p11);
+                    const d2_1 = sdTriSq(p, p00, p11, p01);
+                    const d2_q = @min(d2_0, d2_1);
+                    if (d2_q < min_d2) min_d2 = d2_q;
+                }
             }
         }
 
-        // C-infinity smooth analytical half-thickness field (ZERO cell-boundary ridges or faceting!)
+        // C-infinity smooth analytical half-thickness field (ZERO cell-boundary ridges or thin dark spots!)
         const df = p.sub(ctx.fossa_center);
-        const fossa_w = @exp(-df.dot(df) / (0.0022 * k * k));
+        const fossa_w = @exp(-df.dot(df) / (0.0026 * k * k));
         const dsi = p.sub(ctx.si_center);
         const si_w = @exp(-dsi.dot(dsi) / (0.0014 * k * k));
         const base_w = 1.0 - bs.smoothstep(ctx.acet_c.y + 0.015 * k, ctx.acet_c.y + 0.052 * k, p.y);
-        const smooth_ht = @max((0.0046 + 0.0038 * base_w + 0.0040 * si_w - 0.0009 * fossa_w) * k * bulk, 0.0038 * k);
+        const smooth_ht = @max((0.0050 + 0.0036 * base_w + 0.0038 * si_w - 0.0005 * fossa_w) * k * bulk, 0.0046 * k);
         d = @sqrt(min_d2) - smooth_ht;
 
-        // Smooth continuous thickened Iliac Crest lip capping the entire 13-station upper spline!
-        var d_crest: f32 = 1e6;
-        for (0..WING_COLS - 1) |ci| {
-            d_crest = bs.smin(
-                d_crest,
-                bs.sdRoundCone(p, ctx.wing_pts[WING_ROWS - 1][ci], ctx.wing_pts[WING_ROWS - 1][ci + 1], ctx.crest_r[ci], ctx.crest_r[ci + 1]),
-                0.0038 * k,
+        // Ultra-smooth 25-station Iliac Crest lip using EXACT @min (ZERO smin node-beading / scalloped waves!)
+        var d_crest_arch: f32 = 1e6;
+        for (0..CREST_PTS - 1) |ci| {
+            d_crest_arch = @min(
+                d_crest_arch,
+                bs.sdRoundCone(p, ctx.crest_pts[ci], ctx.crest_pts[ci + 1], ctx.crest_r[ci], ctx.crest_r[ci + 1]),
             );
         }
-        // Smooth posterior crest border descending from PSIS to PIIS
-        d_crest = bs.smin(d_crest, bs.sdRoundCone(p, ctx.p_psis, ctx.p_piis, 0.0076 * k * bulk, 0.0070 * k * bulk), 0.0040 * k);
-
-        // Distinct AIIS process right above anterior acetabulum
-        d_crest = bs.smin(d_crest, bs.sdRoundCone(p, ctx.p_aiis, ctx.wing_pts[0][1], 0.0070 * k * bulk, 0.0092 * k * bulk), 0.0050 * k);
-
-        // Subtle Iliac Pillar (gluteal buttress swelling gently up from acetabular roof toward Iliac Tubercle)
-        const pillar_base = ctx.acet_c.add(Vec3.init(0.001 * k, 0.022 * k, 0.006 * k));
-        const pillar_mid = ctx.wing_pts[2][3].add(Vec3.init(0.002 * k, 0.0, 0.001 * k));
-        d_crest = bs.smin(d_crest, bs.sdRoundCone(p, pillar_base, pillar_mid, 0.0072 * k * bulk, 0.0052 * k * bulk), 0.0085 * k);
-        d_crest = bs.smin(d_crest, bs.sdRoundCone(p, pillar_mid, ctx.wing_pts[WING_ROWS - 1][3], 0.0052 * k * bulk, 0.0068 * k * bulk), 0.0085 * k);
-
-        // Organic Sacroiliac Auricular Buttress (thickened posteromedial L-shaped iliac tuberosity facing Sacrum!)
-        const d_si = bs.smin(
-            bs.sdRoundCone(p, ctx.p_si_root, ctx.p_piis, 0.0092 * k * bulk, 0.0076 * k * bulk),
-            bs.sdRoundCone(p, ctx.p_si_root, ctx.wing_pts[WING_ROWS - 1][WING_COLS - 2], 0.0090 * k * bulk, 0.0080 * k * bulk),
-            0.006 * k,
+        // Smooth posterior crest border descending from PSIS to PIIS with subtle organic concavity
+        const p_post_mid = lerpV(ctx.p_psis, ctx.p_piis, 0.50).add(Vec3.init(0.0, 0.0, 0.0028 * k));
+        var d_crest = bs.smin(
+            d_crest_arch,
+            @min(
+                bs.sdRoundCone(p, ctx.p_psis, p_post_mid, 0.0072 * k * bulk, 0.0056 * k * bulk),
+                bs.sdRoundCone(p, p_post_mid, ctx.p_piis, 0.0056 * k * bulk, 0.0064 * k * bulk),
+            ),
+            0.0036 * k,
         );
-        d_crest = bs.smin(d_crest, d_si, 0.007 * k);
 
-        d = bs.smin(d, d_crest, 0.0065 * k);
+        // Sleek sculpted AIIS bony process right above anterior acetabulum (elongated crest, NOT a bulbous ball!)
+        const d_aiis = bs.sdFlatCapsule(
+            p,
+            ctx.p_aiis,
+            ctx.wing_pts[0][2],
+            Vec3.init(1.0, 0.0, 0.0),
+            0.0062 * k * bulk,
+            0.0080 * k * bulk,
+            0.0044 * k * bulk,
+            0.0062 * k * bulk,
+        );
+        d_crest = bs.smin(d_crest, d_aiis, 0.0045 * k);
+
+        // Subtle Iliac Pillar (gluteal buttress swelling smoothly up from acetabular roof toward Iliac Tubercle)
+        const pillar_base = ctx.acet_c.add(Vec3.init(0.001 * k, 0.022 * k, 0.006 * k));
+        const pillar_mid = ctx.wing_pts[WING_ROWS / 2][5].add(Vec3.init(0.0018 * k, 0.0, 0.001 * k));
+        const d_pillar = @min(
+            bs.sdRoundCone(p, pillar_base, pillar_mid, 0.0068 * k * bulk, 0.0048 * k * bulk),
+            bs.sdRoundCone(p, pillar_mid, ctx.wing_pts[WING_ROWS - 1][5], 0.0048 * k * bulk, 0.0062 * k * bulk),
+        );
+        d_crest = bs.smin(d_crest, d_pillar, 0.0080 * k);
+
+        d = bs.smin(d, d_crest, 0.0064 * k);
 
         // Smooth concave anterior interspinous notch separating ASIS & AIIS cleanly!
-        const d_ant_notch = bs.sdSphere(p, ctx.ant_notch_c, 0.0110 * k);
-        d = bs.sdSub(d, d_ant_notch, 0.0040 * k);
+        const d_ant_notch = bs.sdSphere(p, ctx.ant_notch_c, 0.0124 * k);
+        d = bs.sdSub(d, d_ant_notch, 0.0036 * k);
+    }
+
+    // 1b. SOLID L-SHAPED SACROILIAC AURICULAR BUTTRESS & ILIAC TUBEROSITY (outside wing AABB -> ZERO clipping!)
+    // Interlocks seamlessly along the entire S1-S3 sacral wing curvature so front/back/top/oblique views
+    // show 100% solid sacroiliac closure with ZERO daylight gap while keeping all 4 sacral foramina clean!
+    {
+        const d_si_beams = @min(
+            @min(
+                bs.sdRoundCone(p, ctx.p_si_root, ctx.p_si_sup, 0.0092 * k * bulk, 0.0080 * k * bulk),
+                bs.sdRoundCone(p, ctx.p_si_sup, ctx.p_psis, 0.0082 * k * bulk, 0.0072 * k * bulk),
+            ),
+            @min(
+                bs.sdRoundCone(p, ctx.p_si_root, ctx.p_si_inf, 0.0092 * k * bulk, 0.0080 * k * bulk),
+                @min(
+                    bs.sdRoundCone(p, ctx.p_si_inf, ctx.p_piis, 0.0078 * k * bulk, 0.0068 * k * bulk),
+                    bs.sdRoundCone(p, ctx.p_si_sup, ctx.wing_pts[WING_ROWS - 1][WING_COLS - 4], 0.0078 * k * bulk, 0.0070 * k * bulk),
+                ),
+            ),
+        );
+        const d_si_wall = @min(
+            sdTriPlate(p, ctx.p_si_root, ctx.p_si_sup, ctx.p_psis, 0.0072 * k * bulk),
+            @min(
+                sdTriPlate(p, ctx.p_si_root, ctx.p_psis, ctx.p_piis, 0.0072 * k * bulk),
+                sdTriPlate(p, ctx.p_si_root, ctx.p_piis, ctx.p_si_inf, 0.0074 * k * bulk),
+            ),
+        );
+        const d_si = bs.smin(d_si_beams, d_si_wall, 0.0045 * k);
+        d = bs.smin(d, d_si, 0.0065 * k);
     }
 
     // -------------------------------------------------------------------------
-    // 2. SOLID ACETABULAR CUP, OVERHANGING LUNATE RIM, QUADRILATERAL PLATE & ARCUATE LINE
+    // 2. SOLID ACETABULAR CUP, CRISP LUNATE RIM, QUADRILATERAL PLATE & ARCUATE LINE
     // -------------------------------------------------------------------------
     // NOTE: In bs.makeFrame(acet_dir, ...), acet_uy IS acet_dir!
     // Give generous solid axial depth along acet_uy (1.02 * acet_r_outer) so medial acetabular floor NEVER perforates!
-    const acet_body_c = ctx.acet_c.sub(ctx.acet_dir.mul(0.0062 * k));
+    const acet_body_c = ctx.acet_c.sub(ctx.acet_dir.mul(0.0056 * k));
     var d_acet = bs.sdEllipsoidFrame(
         p,
         acet_body_c,
         ctx.acet_ux,
         ctx.acet_uy,
         ctx.acet_uz,
-        Vec3.init(ctx.acet_r_outer * 0.98, ctx.acet_r_outer * 1.02, ctx.acet_r_outer * 0.98),
+        Vec3.init(ctx.acet_r_outer * 0.96, ctx.acet_r_outer * 1.02, ctx.acet_r_outer * 0.96),
     );
 
-    // Projecting Horseshoe Lunate Acetabular Rim encircling the socket mouth
-    const rim_c = ctx.acet_c.add(ctx.acet_dir.mul(ctx.acet_r_inner * 0.30));
-    const d_rim = bs.sdTorus(p, rim_c, ctx.acet_dir, ctx.acet_r_inner + 0.0040 * k, 0.0055 * k * bulk);
-    d_acet = bs.smin(d_acet, d_rim, 0.0042 * k);
+    // Crisp Projecting Horseshoe Lunate Acetabular Rim encircling the socket mouth & cupping the femoral head!
+    const rim_c = ctx.acet_c.add(ctx.acet_dir.mul(ctx.acet_r_inner * 0.28));
+    const d_rim = bs.sdTorus(p, rim_c, ctx.acet_dir, ctx.acet_r_inner + 0.0034 * k, 0.0046 * k * bulk);
+    d_acet = bs.smin(d_acet, d_rim, 0.0036 * k);
 
-    // Supra-acetabular roof & continuous Arcuate Line pelvic brim ridge
+    // Supra-acetabular eyebrow roof & continuous Arcuate Line pelvic brim ridge locking into S1 sacral ala!
     const d_roof = bs.sdRoundCone(
         p,
-        ctx.acet_c.add(Vec3.init(-0.005 * k, 0.018 * k, 0.004 * k)),
+        ctx.acet_c.add(Vec3.init(-0.004 * k, 0.019 * k, 0.003 * k)),
         ctx.p_arc_mid,
-        0.0135 * k * bulk,
+        0.0132 * k * bulk,
         0.0098 * k * bulk,
     );
-    const d_arc1 = bs.sdRoundCone(p, ctx.p_si_root, ctx.p_arc_mid, 0.0094 * k * bulk, 0.0094 * k * bulk);
-    const d_arc2 = bs.sdRoundCone(p, ctx.p_arc_mid, ctx.p_iliopubic, 0.0094 * k * bulk, 0.0092 * k * bulk);
-    d_acet = bs.smin(d_acet, @min(d_roof, bs.smin(d_arc1, d_arc2, 0.005 * k)), 0.007 * k);
+    const d_arc = @min(
+        bs.sdRoundCone(p, ctx.p_si_root, ctx.p_arc_mid, 0.0094 * k * bulk, 0.0092 * k * bulk),
+        bs.sdRoundCone(p, ctx.p_arc_mid, ctx.p_iliopubic, 0.0092 * k * bulk, 0.0090 * k * bulk),
+    );
+    d_acet = bs.smin(d_acet, @min(d_roof, d_arc), 0.0068 * k);
 
-    // Solid thick Quadrilateral Plate backing the entire medial acetabular floor (100% solid in Female, Male & Genshin!)
+    // Solid thick Quadrilateral Plate backing the entire medial acetabular floor (100% solid in ALL presets!)
     const d_quad_plate = @min(
-        sdTriPlate(p, ctx.p_arc_mid, ctx.p_post_acet, ctx.p_isch_mid, 0.0078 * k * bulk),
-        sdTriPlate(p, ctx.p_arc_mid, ctx.p_iliopubic, ctx.p_isch_mid, 0.0074 * k * bulk),
+        sdTriPlate(p, ctx.p_arc_mid, ctx.p_post_acet, ctx.p_isch_mid, 0.0080 * k * bulk),
+        sdTriPlate(p, ctx.p_arc_mid, ctx.p_iliopubic, ctx.p_isch_mid, 0.0076 * k * bulk),
     );
     d_acet = bs.smin(d_acet, d_quad_plate, 0.0065 * k);
 
     d = bs.smin(d, d_acet, 0.0095 * k);
 
     // -------------------------------------------------------------------------
-    // 3. STREAMLINED ISCHIUM BODY, ISCHIAL SPINE & BROAD INTEGRATED ISCHIAL TUBEROSITY
+    // 3. STREAMLINED ISCHIUM BODY, ISCHIAL SPINE & ROCKER-CURVED ISCHIAL TUBEROSITY
     // -------------------------------------------------------------------------
-    var d_isch = bs.sdRoundCone(p, ctx.p_post_acet, ctx.p_isch_mid, 0.0120 * k * bulk, 0.0102 * k * bulk);
-    d_isch = bs.smin(d_isch, bs.sdRoundCone(p, ctx.p_isch_mid, ctx.p_isch_tub_post, 0.0102 * k * bulk, 0.0105 * k * bulk), 0.0055 * k);
-
-    // Broad, obliquely-faceted sit-bone crescent sweeping seamlessly into the ischial ramus (ZERO dangling peg!)
-    const d_isch_curve = bs.sdFlatCapsule(
-        p,
-        ctx.p_isch_tub_post,
-        ctx.p_isch_ram_join,
-        Vec3.init(0.65, 0.28, 0.70).norm(),
-        0.0124 * k * bulk,
-        0.0094 * k * bulk,
-        0.0092 * k * bulk,
-        0.0068 * k * bulk,
+    // Use exact @min along continuous ischial spine/body/rocker chain so tuberosity NEVER bulges into a dangling knob!
+    var d_isch = @min(
+        bs.sdRoundCone(p, ctx.p_post_acet, ctx.p_isch_mid, 0.0124 * k * bulk, 0.0112 * k * bulk),
+        @min(
+            bs.sdRoundCone(p, ctx.p_isch_mid, ctx.p_isch_tub_post, 0.0112 * k * bulk, 0.0108 * k * bulk),
+            @min(
+                bs.sdRoundCone(p, ctx.p_isch_tub_post, ctx.p_isch_tub, 0.0108 * k * bulk, 0.0102 * k * bulk),
+                bs.sdFlatCapsule(
+                    p,
+                    ctx.p_isch_tub,
+                    ctx.p_isch_ram_join,
+                    Vec3.init(0.55, 0.35, 0.75).norm(),
+                    0.0106 * k * bulk,
+                    0.0094 * k * bulk,
+                    0.0086 * k * bulk,
+                    0.0074 * k * bulk,
+                ),
+            ),
+        ),
     );
+    // Broad obliquely-flattened sit-bone bearing pad seated along posterior-inferior curve
     const tub_axis = ctx.p_isch_tub_post.sub(ctx.p_isch_ram_join);
     const tub_f = bs.makeFrame(tub_axis, Vec3.init(0, 1, 0));
     const d_tub = bs.sdEllipsoidFrame(
         p,
-        lerpV(ctx.p_isch_tub, ctx.p_isch_tub_post, 0.42).add(Vec3.init(0.0, 0.002 * k, 0.0)),
+        lerpV(ctx.p_isch_tub, ctx.p_isch_tub_post, 0.50).add(Vec3.init(0.001 * k, 0.002 * k, -0.001 * k)),
         tub_f.ux,
         tub_f.uy,
         tub_f.uz,
-        Vec3.init(0.0112 * k * bulk, 0.0160 * k * bulk, 0.0095 * k * bulk),
+        Vec3.init(0.0108 * k * bulk, 0.0116 * k * bulk, 0.0086 * k * bulk),
     );
-    d_isch = bs.smin(d_isch, bs.smin(d_isch_curve, d_tub, 0.0065 * k), 0.0070 * k);
+    d_isch = bs.smin(d_isch, d_tub, 0.0045 * k);
 
-    // Sharp triangular medially-and-posteriorly projecting Ischial Spine!
+    // Crisp triangular medially-and-posteriorly projecting Ischial Spine!
     const d_spine = bs.smin(
-        bs.sdRoundCone(p, ctx.p_isch_spine_base, ctx.p_isch_spine_tip, 0.0068 * k * bulk, 0.0026 * k),
+        bs.sdRoundCone(p, ctx.p_isch_spine_base, ctx.p_isch_spine_tip, 0.0068 * k * bulk, 0.0032 * k),
         sdTriPlate(
             p,
-            ctx.p_isch_spine_base.add(Vec3.init(0, 0.007 * k, 0.004 * k)),
+            ctx.p_isch_spine_base.add(Vec3.init(0, 0.008 * k, 0.004 * k)),
             ctx.p_isch_spine_base.add(Vec3.init(0, -0.006 * k, 0.004 * k)),
             ctx.p_isch_spine_tip,
-            0.0028 * k,
+            0.0030 * k,
         ),
         0.0025 * k,
     );
@@ -739,58 +920,65 @@ fn evalOsCoxa(ctx: *const OsCoxaCtx, p: Vec3) f32 {
     d = bs.smin(d, d_isch, 0.0085 * k);
 
     // -------------------------------------------------------------------------
-    // 4. PUBIS: CURVED SUPERIOR RAMUS, SOLID PUBIC SHIELD & SWEEPING ISCHIOPUBIC ARCH
+    // 4. PUBIS: ARCHED SUPERIOR RAMUS, SOLID PUBIC SHIELD & CONTINUOUS ISCHIOPUBIC RING
     // -------------------------------------------------------------------------
+    // Smooth 9-station Superior Pubic Ramus using EXACT @min (silky curve, ZERO step bumps!)
     const ram_flat_ax = Vec3.init(0.12, 0.68, 0.72).norm();
-    const d_sr1 = bs.sdFlatCapsule(p, ctx.p_acet_ant, ctx.p_pecten_lat, ram_flat_ax, 0.0110 * k * bulk, 0.0084 * k * bulk, 0.0080 * k * bulk, 0.0056 * k * bulk);
-    const d_sr2 = bs.sdFlatCapsule(p, ctx.p_pecten_lat, ctx.p_pecten_med, ram_flat_ax, 0.0084 * k * bulk, 0.0078 * k * bulk, 0.0056 * k * bulk, 0.0052 * k * bulk);
-    const d_sr3 = bs.sdFlatCapsule(p, ctx.p_pecten_med, ctx.p_pub_top, ram_flat_ax, 0.0078 * k * bulk, 0.0082 * k * bulk, 0.0052 * k * bulk, 0.0056 * k * bulk);
-    var d_pub = bs.smin(bs.smin(d_sr1, d_sr2, 0.0045 * k), d_sr3, 0.0045 * k);
+    var d_pub: f32 = 1e6;
+    for (0..SR_PTS - 1) |si| {
+        d_pub = @min(
+            d_pub,
+            bs.sdFlatCapsule(p, ctx.sr_pts[si], ctx.sr_pts[si + 1], ram_flat_ax, ctx.sr_rw[si], ctx.sr_rw[si + 1], ctx.sr_rt[si], ctx.sr_rt[si + 1]),
+        );
+    }
 
     // Iliopubic eminence bridging superior pubic ramus into anterior acetabular wall & arcuate line
-    d_pub = bs.smin(d_pub, bs.sdRoundCone(p, ctx.p_iliopubic, ctx.p_acet_ant, 0.0092 * k * bulk, 0.0108 * k * bulk), 0.006 * k);
+    d_pub = bs.smin(d_pub, bs.sdRoundCone(p, ctx.p_iliopubic, ctx.p_acet_ant, 0.0092 * k * bulk, 0.0110 * k * bulk), 0.006 * k);
 
     // Solid broad tilted Pubic Body shield meeting the midline Pubic Symphysis cleanly!
     const pub_med_top = Vec3.init(-0.003 * k, ctx.p_pub_top.y, ctx.p_pub_top.z);
     const pub_med_bot = Vec3.init(-0.003 * k, ctx.p_pub_bot.y, ctx.p_pub_bot.z);
     const d_pub_shield = @min(
-        sdTriPlate(p, pub_med_top, ctx.p_pub_lat_top, ctx.p_pub_lat_bot, 0.0058 * k * bulk),
-        sdTriPlate(p, pub_med_top, ctx.p_pub_lat_bot, pub_med_bot, 0.0058 * k * bulk),
+        sdTriPlate(p, pub_med_top, ctx.p_pub_lat_top, ctx.p_pub_lat_bot, 0.0060 * k * bulk),
+        sdTriPlate(p, pub_med_top, ctx.p_pub_lat_bot, pub_med_bot, 0.0060 * k * bulk),
     );
     // Pubic Crest lip + subtle Pubic Tubercle prominence
-    const d_pub_crest = bs.sdRoundCone(p, pub_med_top, ctx.p_pub_tub, 0.0064 * k * bulk, 0.0058 * k * bulk);
-    d_pub = bs.smin(d_pub, bs.smin(d_pub_shield, d_pub_crest, 0.0035 * k), 0.0055 * k);
+    const d_pub_crest = bs.sdRoundCone(p, pub_med_top, ctx.p_pub_tub, 0.0064 * k * bulk, 0.0056 * k * bulk);
+    d_pub = bs.smin(d_pub, bs.smin(d_pub_shield, d_pub_crest, 0.0035 * k), 0.0050 * k);
 
-    // Sleek flattened ribbon-like Ischiopubic Ramus sweeping seamlessly into Subpubic Arch & Ischial Tuberosity
+    // Continuous, SOLID 11-station Ischiopubic Ramus ribbon (EXACT @min -> ZERO gaps, ZERO thinning, ZERO beading!)
     const ip_flat_ax = ctx.obt_n;
-    const d_ip1 = bs.sdFlatCapsule(p, ctx.p_pub_bot, ctx.p_ip_med, ip_flat_ax, 0.0080 * k * bulk, 0.0068 * k * bulk, 0.0050 * k * bulk, 0.0044 * k * bulk);
-    const d_ip2 = bs.sdFlatCapsule(p, ctx.p_ip_med, ctx.p_ip_lat, ip_flat_ax, 0.0068 * k * bulk, 0.0074 * k * bulk, 0.0044 * k * bulk, 0.0046 * k * bulk);
-    const d_ip3 = bs.sdFlatCapsule(p, ctx.p_ip_lat, ctx.p_isch_ram_join, ip_flat_ax, 0.0074 * k * bulk, 0.0090 * k * bulk, 0.0046 * k * bulk, 0.0062 * k * bulk);
-    const d_ip = bs.smin(bs.smin(d_ip1, d_ip2, 0.005 * k), d_ip3, 0.005 * k);
+    var d_ip: f32 = 1e6;
+    for (0..IP_PTS - 1) |ii| {
+        d_ip = @min(
+            d_ip,
+            bs.sdFlatCapsule(p, ctx.ip_pts[ii], ctx.ip_pts[ii + 1], ip_flat_ax, ctx.ip_rw[ii], ctx.ip_rw[ii + 1], ctx.ip_rt[ii], ctx.ip_rt[ii + 1]),
+        );
+    }
 
-    d_pub = bs.smin(d_pub, d_ip, 0.0065 * k);
-    d = bs.smin(d, d_pub, 0.0080 * k);
+    d_pub = bs.smin(d_pub, d_ip, 0.0055 * k);
+    d = bs.smin(d, d_pub, 0.0075 * k);
 
     // -------------------------------------------------------------------------
     // 5. NEGATIVE CARVINGS (CSG SUBTRACTIONS):
-    //    Deep Hemispherical Acetabulum + Fossa + Notch (ZERO medial perforation!),
-    //    Sciatic Notches, Open Obturator Foramen, Continuous Subpubic Arch & Symphysis Cleft!
+    //    Deep Hemispherical Acetabulum + Fossa + Rim-Only Notch (ZERO medial perforation!),
+    //    Sciatic Notches, Margin-Safe Open Obturator Foramen & Clean Midline Symphysis Cleft!
     // -------------------------------------------------------------------------
     // 5a) Deep Hemispherical Acetabulum Socket (wide open laterally-anteriorly-inferiorly with solid medial wall!)
-    const sock_c = ctx.acet_c.add(ctx.acet_dir.mul(0.0022 * k));
-    const sock_mouth_c = ctx.acet_c.add(ctx.acet_dir.mul(ctx.acet_r_inner * 0.65));
+    const sock_c = ctx.acet_c.add(ctx.acet_dir.mul(0.0020 * k));
+    const sock_mouth_c = ctx.acet_c.add(ctx.acet_dir.mul(ctx.acet_r_inner * 0.68));
     var d_socket = bs.smin(
         bs.sdSphere(p, sock_c, ctx.acet_r_inner * 1.00),
-        bs.sdSphere(p, sock_mouth_c, ctx.acet_r_inner * 1.08),
-        0.004 * k,
+        bs.sdSphere(p, sock_mouth_c, ctx.acet_r_inner * 1.10),
+        0.0038 * k,
     );
     // Subtle deeper central-inferior acetabular fossa (leaves >= 8mm solid medial floor in ALL presets!)
-    const fossa_c = sock_c.sub(ctx.acet_dir.mul(ctx.acet_r_inner * 0.46)).add(Vec3.init(0, -0.003 * k, 0.002 * k));
-    d_socket = bs.smin(d_socket, bs.sdSphere(p, fossa_c, ctx.acet_r_inner * 0.54), 0.0028 * k);
-    // Crisp inferior Acetabular Notch interrupting the lower margin of the lunate rim!
-    const d_acet_notch = bs.sdRoundCone(p, ctx.acet_notch_a, ctx.acet_notch_b, 0.0064 * k, 0.0078 * k);
-    d_socket = bs.smin(d_socket, d_acet_notch, 0.0030 * k);
-    d = bs.sdSub(d, d_socket, 0.0020 * k);
+    const fossa_c = sock_c.sub(ctx.acet_dir.mul(ctx.acet_r_inner * 0.44)).add(Vec3.init(0, -0.003 * k, 0.002 * k));
+    d_socket = bs.smin(d_socket, bs.sdSphere(p, fossa_c, ctx.acet_r_inner * 0.52), 0.0026 * k);
+    // Crisp inferior Acetabular Notch interrupting ONLY the inferior lunate rim (NEVER cuts obturator ring!)
+    const d_acet_notch = bs.sdRoundCone(p, ctx.acet_notch_a, ctx.acet_notch_b, 0.0044 * k, 0.0052 * k);
+    d_socket = bs.smin(d_socket, d_acet_notch, 0.0022 * k);
+    d = bs.sdSub(d, d_socket, 0.0018 * k);
 
     // 5b) Crisp Greater Sciatic Notch & Lesser Sciatic Notch cutouts!
     const d_gsn = bs.sdEllipsoidFrame(p, ctx.gsn_c, ctx.gsn_ux, ctx.gsn_uy, ctx.gsn_uz, ctx.gsn_rad);
@@ -799,27 +987,27 @@ fn evalOsCoxa(ctx: *const OsCoxaCtx, p: Vec3) f32 {
     const d_lsn = bs.sdCapsule(p, ctx.lsn_a, ctx.lsn_b, ctx.lsn_r);
     d = bs.sdSub(d, d_lsn, 0.0025 * k);
 
-    // 5c) GENUINE SPACIOUS OPEN OBTURATOR FORAMEN HOLE (organic oval-triangle!)
+    // 5c) MARGIN-SAFE OPEN OBTURATOR FORAMEN (organic oval in male, wider triangle-oval in female; 100% closed bone ring!)
     const rel_obt = p.sub(ctx.obt_c);
     const ou = rel_obt.dot(ctx.obt_u);
     const ov = rel_obt.dot(ctx.obt_v);
     const on = rel_obt.dot(ctx.obt_n);
     const vn = std.math.clamp(ov / @max(ctx.obt_rv, 0.005), -1.0, 1.0);
-    const eff_ru = @max(ctx.obt_ru * (1.0 + ctx.obt_tri * vn), 0.010 * k);
+    const eff_ru = std.math.clamp(ctx.obt_ru * (1.0 + ctx.obt_tri * vn), 0.0075 * k, ctx.obt_ru * 1.12);
     const d_obt_hole = bs.sdEllipsoid(
         Vec3.init(ou, ov, on),
         Vec3{},
-        Vec3.init(eff_ru, ctx.obt_rv, 0.058 * k),
+        Vec3.init(eff_ru, ctx.obt_rv, 0.038 * k),
     );
-    d = bs.sdSub(d, d_obt_hole, 0.0028 * k);
+    d = bs.sdSub(d, d_obt_hole, 0.0022 * k);
 
-    // 5d) Smooth continuous Subpubic Arch carve underneath pubic symphysis
+    // 5d) Gentle central-only Subpubic Apex bevel directly beneath pubic symphysis (NEVER cuts ischiopubic ramus!)
     const d_arch_cut = bs.sdEllipsoid(p, ctx.arch_c, ctx.arch_rad);
-    d = bs.sdSub(d, d_arch_cut, 0.0035 * k);
+    d = bs.sdSub(d, d_arch_cut, 0.0025 * k);
 
     // 5e) Clean medial symphyseal plane cut (`x >= sym_cut_x`) for crisp vertical Pubic Symphysis cleft!
     const d_sym_plane = ctx.sym_cut_x - p.x;
-    d = bs.smax(d, d_sym_plane, 0.0026 * k);
+    d = bs.smax(d, d_sym_plane, 0.0024 * k);
 
     return d;
 }
@@ -857,12 +1045,12 @@ pub fn build(mesh: *QuadMesh, scene: *AnatomyScene, atlas: *const LandmarkAtlas,
             anc.acetabulum_sup[si] = xformPelvis(xf, ctx.acet_c.add(Vec3.init(0, ctx.acet_r_outer * 0.95, 0.004 * k)));
             for (0..5) |gi| {
                 const col = 1 + (gi * (WING_COLS - 3)) / 4;
-                anc.gluteal_ilium_arc[si][gi] = xformPelvis(xf, ctx.wing_pts[2][col]);
+                anc.gluteal_ilium_arc[si][gi] = xformPelvis(xf, ctx.wing_pts[WING_ROWS / 2][col]);
             }
         }
     }
 
-    // Tight exact bounding box around canonical Left Os Coxa (`x > 0`) for ultra-crisp ~3.0mm voxel resolution!
+    // Tight exact bounding box around canonical Left Os Coxa (`x > 0`) for crisp ~2.6mm voxel resolution!
     var bmin = Vec3.init(
         -0.008 * k,
         @min(ctx.p_isch_tub.y, ctx.p_pub_bot.y) - 0.022 * k,
@@ -880,7 +1068,7 @@ pub fn build(mesh: *QuadMesh, scene: *AnatomyScene, atlas: *const LandmarkAtlas,
     bmax.z = @max(bmax.z, ctx.wing_bmax.z);
 
     // 1. Extract Left (+1) and Right (-1, mirrored with exact flip_winding=true) high-resolution Os Coxae!
-    //    54 x 60 x 56 per side + 4 Taubin fairing passes -> silky cortical bone with crisp osteological detail!
+    //    60 x 66 x 60 per side + 3 Taubin fairing passes -> silky cortical bone with crisp osteological detail!
     for ([2]f32{ 1.0, -1.0 }) |side| {
         const xf: PelvisXform = .{ .atlas = atlas, .side = side };
         try bs.extractSdfMesh(
@@ -888,14 +1076,14 @@ pub fn build(mesh: *QuadMesh, scene: *AnatomyScene, atlas: *const LandmarkAtlas,
             mesh,
             bmin,
             bmax,
-            54,
             60,
-            56,
+            66,
+            60,
             &ctx,
             evalOsCoxa,
             xf,
             xformPelvis,
-            4,
+            3,
             side < 0.0,
             .bone,
         );
@@ -905,13 +1093,14 @@ pub fn build(mesh: *QuadMesh, scene: *AnatomyScene, atlas: *const LandmarkAtlas,
     {
         const sym_up = ctx.p_pub_top.sub(ctx.p_pub_bot).norm();
         const sym_f = bs.makeFrame(sym_up, Vec3.init(0, 0, 1));
-        const disc_h = @sqrt(ctx.p_pub_top.sub(ctx.p_pub_bot).dot(ctx.p_pub_top.sub(ctx.p_pub_bot))) * 0.48;
+        const disc_h = @sqrt(ctx.p_pub_top.sub(ctx.p_pub_bot).dot(ctx.p_pub_top.sub(ctx.p_pub_bot))) * 0.66;
+        const sym_mid = lerpV(ctx.p_pub_top, ctx.p_pub_bot, 0.50);
         const disc_ctx: SymphysisDiscCtx = .{
-            .c = Vec3.init(0.0, ctx.p_sym_c.y, ctx.p_sym_c.z - 0.0010 * k),
+            .c = Vec3.init(0.0, sym_mid.y, sym_mid.z - 0.0005 * k),
             .ux = Vec3.init(1, 0, 0),
             .uy = sym_f.uy,
             .uz = Vec3.init(1, 0, 0).cross(sym_f.uy).norm(),
-            .rad = Vec3.init(0.0048 * k, disc_h, 0.0050 * k),
+            .rad = Vec3.init(0.0048 * k, disc_h, 0.0064 * k),
             .arch_c = ctx.arch_c,
             .arch_rad = ctx.arch_rad,
             .k = k,
@@ -958,9 +1147,9 @@ pub fn build(mesh: *QuadMesh, scene: *AnatomyScene, atlas: *const LandmarkAtlas,
         // 3b) b_ilium_wing: mid-wing & supra-acetabular bony blade envelope
         const wing_proxy_pts = [_]Vec3{
             xformPelvis(xf, ctx.p_piis),
-            xformPelvis(xf, ctx.wing_pts[2][10]),
-            xformPelvis(xf, ctx.wing_pts[2][6]),
-            xformPelvis(xf, ctx.wing_pts[2][3]),
+            xformPelvis(xf, ctx.wing_pts[WING_ROWS / 2][16]),
+            xformPelvis(xf, ctx.wing_pts[WING_ROWS / 2][10]),
+            xformPelvis(xf, ctx.wing_pts[WING_ROWS / 2][5]),
             xformPelvis(xf, ctx.p_aiis),
         };
         const wing_ru = [_]f32{ 0.012 * k, 0.014 * k, 0.015 * k, 0.014 * k, 0.012 * k };

@@ -260,6 +260,115 @@ pub fn build(b: *std.Build) void {
         run_studio_view.has_side_effects = true;
         run_studio_view.addPassthruArgs();
         b.step("studio", "Open interactive Genshin 3-render-2 director viewer").dependOn(&run_studio_view.step);
+
+        // =====================================================================
+        // Extreme-Performance Multi-Agent Micro-DLL Workbench:
+        //   1) `zig build studio-host`: Builds ReleaseFast `studio-runner` + `studio-look` ONCE -> `zig-out/bin/`
+        //   2) `zig build part -Dpart=<name> [-- preset --ref=... --quick --fast-img]`:
+        //      Compiles ONLY 1 tiny single-part Debug DLL (zero Vulkan/c.h/shaders/UI/other parts -> ~1s!)
+        //      and executes it inside the pre-built ReleaseFast `studio-runner` with cached L1/L2 BVH snapshots!
+        // =====================================================================
+        const host_opt: std.builtin.OptimizeMode = .fast;
+        const host_win_vk_mod = b.createModule(.{ .root_source_file = b.path("src/win/vulkan.zig"), .target = target, .optimize = host_opt });
+        const host_ui_kit_mod = b.createModule(.{
+            .root_source_file = b.path("src/ui_kit.zig"),
+            .target = target,
+            .optimize = host_opt,
+            .link_libc = true,
+        });
+        host_ui_kit_mod.addImport("c", studio_c_mod);
+
+        const studio_runner_mod = b.createModule(.{
+            .root_source_file = b.path("studio/src/entry_runner.zig"),
+            .target = target,
+            .optimize = host_opt,
+            .link_libc = true,
+        });
+        studio_runner_mod.addImport("c", studio_c_mod);
+        studio_runner_mod.addImport("win_vk", host_win_vk_mod);
+        studio_runner_mod.addImport("ui_kit", host_ui_kit_mod);
+        studio_runner_mod.addAnonymousImport("ui.vert", .{ .root_source_file = ui_vert_spv });
+        studio_runner_mod.addAnonymousImport("ui.frag", .{ .root_source_file = ui_frag_spv });
+        for (studio_shader_names, studio_spvs) |sname, spv| studio_runner_mod.addAnonymousImport(sname, .{ .root_source_file = spv });
+        if (windows) {
+            for ([_][]const u8{ "kernel32", "user32", "gdi32" }) |l| studio_runner_mod.linkSystemLibrary(l, .{ .use_pkg_config = .no });
+        } else if (!ios) {
+            studio_runner_mod.addLibraryPath(lib);
+            studio_runner_mod.addRPath(lib);
+            studio_runner_mod.linkSystemLibrary("vulkan", .{ .use_pkg_config = .no });
+            for ([_][]const u8{ "CoreFoundation", "CoreGraphics", "CoreText" }) |f| studio_runner_mod.linkFramework(f, .{});
+        }
+        const studio_runner_exe = b.addExecutable(.{ .name = "studio-runner", .root_module = studio_runner_mod });
+        const install_studio_runner = b.addInstallArtifact(studio_runner_exe, .{});
+
+        // Also install ReleaseFast `studio-look` so `studio-runner` can auto-generate missing binary snapshots!
+        const host_look_mod = b.createModule(.{
+            .root_source_file = b.path("studio/src/entry_look.zig"),
+            .target = target,
+            .optimize = host_opt,
+            .link_libc = true,
+        });
+        host_look_mod.addImport("c", studio_c_mod);
+        host_look_mod.addImport("win_vk", host_win_vk_mod);
+        host_look_mod.addImport("ui_kit", host_ui_kit_mod);
+        host_look_mod.addAnonymousImport("ui.vert", .{ .root_source_file = ui_vert_spv });
+        host_look_mod.addAnonymousImport("ui.frag", .{ .root_source_file = ui_frag_spv });
+        for (studio_shader_names, studio_spvs) |sname, spv| host_look_mod.addAnonymousImport(sname, .{ .root_source_file = spv });
+        if (windows) {
+            for ([_][]const u8{ "kernel32", "user32", "gdi32" }) |l| host_look_mod.linkSystemLibrary(l, .{ .use_pkg_config = .no });
+        } else if (!ios) {
+            host_look_mod.addLibraryPath(lib);
+            host_look_mod.addRPath(lib);
+            host_look_mod.linkSystemLibrary("vulkan", .{ .use_pkg_config = .no });
+            for ([_][]const u8{ "CoreFoundation", "CoreGraphics", "CoreText" }) |f| host_look_mod.linkFramework(f, .{});
+        }
+        const host_look_exe = b.addExecutable(.{ .name = "studio-look", .root_module = host_look_mod });
+        const install_host_look = b.addInstallArtifact(host_look_exe, .{});
+
+        const studio_host_step = b.step("studio-host", "Build & install ReleaseFast studio-runner + studio-look host binaries ONCE");
+        studio_host_step.dependOn(&install_studio_runner.step);
+        studio_host_step.dependOn(&install_host_look.step);
+
+        // Single-Part Hot-Reload Micro-DLL (`zig build part -Dpart=muscle_arm -- male --ref=...`)
+        const part_name = b.option([]const u8, "part", "Single anatomy/skin part for micro-DLL fast iteration") orelse "bone_skull";
+        const default_part_opt: std.builtin.OptimizeMode = if (std.mem.startsWith(u8, part_name, "bone_") or std.mem.eql(u8, part_name, "skeleton")) .fast else .debug;
+        const part_opt = b.option(std.builtin.OptimizeMode, "part-opt", "Optimize mode for micro-DLL (auto: fast for bone_* voxel SDF, debug for others)") orelse default_part_opt;
+        const part_opts = b.addOptions();
+        part_opts.addOption([]const u8, "part", part_name);
+
+        const math_only_src = b.createModule(.{ .root_source_file = b.path("src/math.zig"), .target = target, .optimize = part_opt });
+        const math_only_kit = b.createModule(.{ .root_source_file = b.path("studio/src/core/math_only_kit.zig"), .target = target, .optimize = part_opt });
+        math_only_kit.addImport("math", math_only_src);
+
+        const part_dll_mod = b.createModule(.{
+            .root_source_file = b.path("studio/src/entry_part_dll.zig"),
+            .target = target,
+            .optimize = part_opt,
+            .link_libc = true,
+        });
+        part_dll_mod.addImport("ui_kit", math_only_kit);
+        part_dll_mod.addOptions("part_options", part_opts);
+
+        const part_dll = b.addLibrary(.{
+            .linkage = .dynamic,
+            .name = b.fmt("part_{s}", .{part_name}),
+            .root_module = part_dll_mod,
+        });
+
+        const host_exe_rel = if (windows) "zig-out/bin/studio-runner.exe" else "zig-out/bin/studio-runner";
+        const look_exe_rel = if (windows) "zig-out/bin/studio-look.exe" else "zig-out/bin/studio-look";
+        const run_part = b.addSystemCommand(&.{host_exe_rel});
+        run_part.has_side_effects = true;
+        run_part.addPrefixedFileArg("--dll=", part_dll.getEmittedBin());
+        run_part.addArg(b.fmt("--part={s}", .{part_name}));
+        run_part.addPassthruArgs();
+        // Short-circuit: once `studio-runner` + `studio-look` are installed, `zig build part` NEVER touches c.h, shaders, or host!
+        const host_exists = (if (std.Io.Dir.cwd().statFile(b.graph.io, host_exe_rel, .{})) |_| true else |_| false) and
+            (if (std.Io.Dir.cwd().statFile(b.graph.io, look_exe_rel, .{})) |_| true else |_| false);
+        if (!host_exists) {
+            run_part.step.dependOn(studio_host_step);
+        }
+        b.step("part", "Ultra-fast single-part DLL build & inspect (zero Vulkan/host recompile): -Dpart=<name> -- [preset] [--ref=...]").dependOn(&run_part.step);
     }
 
     const sketch = b.addExecutable(.{ .name = "sketch", .root_module = b.createModule(.{ .root_source_file = b.path("src/sketch.zig"), .target = host, .optimize = .fast }) });
