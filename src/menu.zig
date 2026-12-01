@@ -23,7 +23,7 @@ pub fn button(u: *Ui, r: Rect, label: []const u8, enabled: bool) bool {
 }
 
 const front_w: f32 = 236;
-pub const Front = enum { lobby, train, host, join };
+pub const Front = enum { lobby, train, host, join, replay };
 /// Everything that can be started besides picking a hero. `rooms`: open rooms known, null while signed out.
 pub fn front(u: *Ui, online: bool, rooms: ?usize, notice: []const u8) ?Front {
     const x = u.w - 28 - u.safe_right - front_w;
@@ -40,11 +40,11 @@ pub fn front(u: *Ui, online: bool, rooms: ?usize, notice: []const u8) ?Front {
     const labels = if (is_ios)
         [_]struct { Front, []const u8 }{ .{ .join, "粘贴邀请码加入" }, .{ .host, "开局域网房间" }, .{ .train, "训练场" } }
     else
-        [_]struct { Front, []const u8 }{ .{ .join, "粘贴邀请码加入  J" }, .{ .host, "开局域网房间  L" }, .{ .train, "训练场  T" } };
+        [_]struct { Front, []const u8 }{ .{ .join, "粘贴邀请码加入  J" }, .{ .host, "开局域网房间  L" }, .{ .train, "训练场  T" }, .{ .replay, "看回放  R" } };
     for (labels, 0..) |e, i| {
         if (button(u, .{ .x = x, .y = top + 104 + @as(f32, @floatFromInt(i)) * 46, .w = front_w, .h = 38 }, e[1], true)) out = e[0];
     }
-    if (notice.len > 0) u.label(u.w - 28 - u.safe_right, top + 260, 13, .right, bad, notice);
+    if (notice.len > 0) u.label(u.w - 28 - u.safe_right, top + 104 + @as(f32, @floatFromInt(labels.len)) * 46 + 12, 13, .right, bad, notice);
     return out;
 }
 
@@ -139,7 +139,7 @@ pub const Pause = struct {
     const Ask = enum { surrender, leave };
     pub const Choice = enum { none, surrender, leave };
     /// How the match is being played, which decides what leaving means.
-    pub const Kind = enum { alone, training, lan_host, guest, arranged };
+    pub const Kind = enum { alone, training, lan_host, guest, arranged, replay };
 
     /// The button in the corner.
     pub fn corner(p: *Pause, u: *Ui) void {
@@ -167,27 +167,27 @@ pub const Pause = struct {
                 .surrender => if (kind == .alone) "这局会立刻判负" else "发起投票：队友都同意才算，10 分钟后七成就够",
                 .leave => switch (kind) {
                     .alone => "这局不会保留",
-                    .training => "回到主界面",
+                    .training, .replay => "回到主界面",
                     .lan_host => "房间会关掉，里面的人都会断开",
                     .guest => "机器人会接替你，再用邀请码可以回来",
                     .arranged => "机器人会接替你，可以从大厅回来或放弃",
                 },
             });
-            if (button(u, .{ .x = r.x + 60, .y = r.y + 160, .w = 260, .h = 44 }, if (a == .surrender) "投降" else "退出对局", true)) {
+            if (button(u, .{ .x = r.x + 60, .y = r.y + 160, .w = 260, .h = 44 }, if (a == .surrender) "投降" else if (kind == .replay) "退出回放" else "退出对局", true)) {
                 p.* = .{};
                 return if (a == .surrender) .surrender else .leave;
             }
             if (button(u, .{ .x = r.x + 60, .y = r.y + 216, .w = 260, .h = 44 }, "算了", true)) p.ask = null;
             return .none;
         }
-        u.label(x, r.y + 46, 20, .center, white, if (kind == .alone or kind == .training) "已暂停" else "菜单");
+        u.label(x, r.y + 46, 20, .center, white, if (kind == .alone or kind == .training) "已暂停" else if (kind == .replay) "回放" else "菜单");
         if (button(u, wide, "继续", true)) p.open = false;
         const v = &g.surrender[side];
         var buf: [64]u8 = undefined;
         const can = kind != .training and g.winner == null and v.left <= 0 and v.cool <= 0;
         const label = if (v.cool > 0) std.fmt.bufPrint(&buf, "投降（{d:.0} 秒后）", .{@ceil(v.cool)}) catch "投降" else if (v.left > 0) "正在投票" else "投降";
-        if (button(u, .{ .x = wide.x, .y = wide.y + 58, .w = wide.w, .h = wide.h }, label, can)) p.ask = .surrender;
-        if (button(u, .{ .x = wide.x, .y = wide.y + 116, .w = wide.w, .h = wide.h }, "退出对局", true)) p.ask = .leave;
+        if (kind != .replay and button(u, .{ .x = wide.x, .y = wide.y + 58, .w = wide.w, .h = wide.h }, label, can)) p.ask = .surrender;
+        if (button(u, .{ .x = wide.x, .y = wide.y + 116, .w = wide.w, .h = wide.h }, if (kind == .replay) "退出回放" else "退出对局", true)) p.ask = .leave;
         return .none;
     }
 };

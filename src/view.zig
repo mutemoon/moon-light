@@ -351,7 +351,7 @@ pub fn merchantPos(team: u8) Vec2 {
 
 pub fn build(g: *Game, b_in: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f32, time: f32, dt: f32) void {
     var b = b_in;
-    if (g.fog) {
+    if (g.fog and !state.reveal) {
         fogOfWar(g, dt);
         b.s.fog = &fog_cells;
     }
@@ -374,7 +374,7 @@ pub fn build(g: *Game, b_in: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f
         if (!u.alive and u.kind != .barracks) continue;
         const ps = row.get(.pos);
         const p = ps.prev.lerp(ps.p, alpha).mul(to_m);
-        const seen = g.seen(row.e, state.side);
+        const seen = state.reveal or g.seen(row.e, state.side);
         b.fade = if (u.team == state.side) 0 else sightStep(row.e, seen, p, ps.face, dt);
         if (!near(cam, p, 4) or !seen) continue;
         const pose, const face = fx.anims.pose(g, row.e, ps.face, dt, time);

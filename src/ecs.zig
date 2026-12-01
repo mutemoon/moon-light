@@ -164,6 +164,48 @@ pub fn World(comptime Spec: type, comptime capacity: u16) type {
             s.sparse[idx] = absent;
         }
 
+        /// Appends the whole world as bytes (only filled rows of each store). Between ticks: nothing awaits `flush`.
+        pub fn save(w: *Self, gpa: std.mem.Allocator, out: *std.ArrayList(u8)) !void {
+            std.debug.assert(w.dead.items.len == 0);
+            try out.appendSlice(gpa, std.mem.asBytes(&w.gens));
+            try out.appendSlice(gpa, std.mem.asBytes(&w.alive));
+            try out.appendSlice(gpa, std.mem.asBytes(&w.free_len));
+            try out.appendSlice(gpa, std.mem.sliceAsBytes(w.free[0..w.free_len]));
+            try out.appendSlice(gpa, std.mem.asBytes(&w.count));
+            inline for (comptime std.enums.values(Tag)) |tag| {
+                const s = w.store(tag);
+                try out.appendSlice(gpa, std.mem.asBytes(&s.len));
+                try out.appendSlice(gpa, std.mem.asBytes(&s.sparse));
+                try out.appendSlice(gpa, std.mem.sliceAsBytes(s.dense[0..s.len]));
+                try out.appendSlice(gpa, std.mem.sliceAsBytes(s.data[0..s.len]));
+            }
+        }
+
+        /// Puts back what `save` wrote; returns the bytes it used.
+        pub fn load(w: *Self, bytes: []const u8) usize {
+            var at: usize = 0;
+            const take = struct {
+                fn f(dst: []u8, src: []const u8, pos: *usize) void {
+                    @memcpy(dst, src[pos.*..][0..dst.len]);
+                    pos.* += dst.len;
+                }
+            }.f;
+            w.dead.clearRetainingCapacity();
+            take(std.mem.asBytes(&w.gens), bytes, &at);
+            take(std.mem.asBytes(&w.alive), bytes, &at);
+            take(std.mem.asBytes(&w.free_len), bytes, &at);
+            take(std.mem.sliceAsBytes(w.free[0..w.free_len]), bytes, &at);
+            take(std.mem.asBytes(&w.count), bytes, &at);
+            inline for (comptime std.enums.values(Tag)) |tag| {
+                const s = w.store(tag);
+                take(std.mem.asBytes(&s.len), bytes, &at);
+                take(std.mem.asBytes(&s.sparse), bytes, &at);
+                take(std.mem.sliceAsBytes(s.dense[0..s.len]), bytes, &at);
+                take(std.mem.sliceAsBytes(s.data[0..s.len]), bytes, &at);
+            }
+            return at;
+        }
+
         /// Iterate entities holding every listed component, driven by the smallest set.
         pub fn query(w: *Self, comptime tags: []const Tag) Query(tags) {
             var best: u16 = absent;

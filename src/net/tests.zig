@@ -93,6 +93,52 @@ test "replay: six clumsy humans reproduce bit for bit, and a changed byte is not
     try expect(broken.diverged_at != null);
 }
 
+test "replay: a snapshot played on from another game lands on the recorded digest" {
+    var ro: game.Roster = @splat(@splat(.{ .control = .bot, .hero = .warden }));
+    ro[0][0] = .{ .control = .human, .hero = .ash };
+    ro[1][2].control = .none;
+    const g = try game.Game.create(gpa, .{ .seed = 5, .roster = ro });
+    defer g.destroy();
+    var rec = try replay.Recorder.init(gpa, g, 5, ro);
+    defer rec.deinit();
+    var prng: std.Random.DefaultPrng = .init(9);
+    const n = if (test_cfg.slow) 3000 else 600;
+    for (0..n) |t| {
+        if (t % 5 == 0) try rec.command(0, replay.monkey(prng.random()));
+        try rec.step();
+        g.events.clearRetainingCapacity();
+    }
+    var tape = try replay.Tape.parse(gpa, try rec.finish());
+    defer tape.deinit(gpa);
+    try expect(tape.end == n and tape.checks[tape.checks.len - 1].hash == state_hash.of(g));
+
+    const a = try tape.create(gpa);
+    defer a.destroy();
+    var ca: replay.Cursor = .{};
+    var snap: std.ArrayList(u8) = .empty;
+    defer snap.deinit(gpa);
+    const at = n * 3 / 4;
+    while (ca.tick < tape.end) {
+        if (ca.tick == at) try a.save(gpa, &snap);
+        ca.step(&tape, a);
+        a.events.clearRetainingCapacity();
+    }
+    try expect(state_hash.of(a) == state_hash.of(g));
+
+    // A game far ahead of the snapshot goes back to it.
+    const b = try tape.create(gpa);
+    defer b.destroy();
+    for (0..n / 2) |_| b.tick();
+    b.load(snap.items);
+    var cb: replay.Cursor = .{};
+    cb.jump(&tape, at);
+    while (cb.tick < tape.end) {
+        cb.step(&tape, b);
+        b.events.clearRetainingCapacity();
+    }
+    try expect(state_hash.of(b) == state_hash.of(g));
+}
+
 test "replay: truncation at every byte of the head is an error, never a crash" {
     const g = try game.Game.create(gpa, .{ .seed = 2, .roster = humans });
     defer g.destroy();

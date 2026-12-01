@@ -89,6 +89,12 @@ pub const Game = struct {
     fog: bool = true,
     /// Set on a mirrored match: orders go to the server instead of into this state.
     remote: ?struct { ctx: *anyopaque, send: *const fn (ctx: *anyopaque, c: Command) void } = null,
+    /// Recording: sees every order given while set, before it is applied (rl/env.zig sets it around its own orders).
+    tap: ?struct { ctx: *anyopaque, see: *const fn (ctx: *anyopaque, e: Entity, c: Command) void } = null,
+    /// Watching a replay: orders from outside the simulation are dropped (`replay.Cursor` lifts it for the recorded ones;
+    /// bots inside `tick` are unaffected).
+    sealed: bool = false,
+    ticking: bool = false,
 
     pub fn create(gpa: std.mem.Allocator, opt: Options) !*Game {
         const g = try gpa.create(Game);
@@ -169,6 +175,49 @@ pub const Game = struct {
     }
 
     /// Hero of a flat seat index: team 0's slots first, then team 1's.
+    /// Fields a snapshot leaves out: handles, transient output, the sight cache (repainted from `eyes` on demand), and
+    /// `player`, which only says whose eyes the screen uses.
+    const unsaved = [_][]const u8{ "gpa", "w", "nav", "damage", "events", "remote", "tap", "sealed", "ticking", "sight_cells", "sight_painted", "player" };
+
+    /// Appends the whole match state as bytes, between ticks. `load` on any Game puts it back exactly.
+    pub fn save(g: *Game, gpa: std.mem.Allocator, out: *std.ArrayList(u8)) !void {
+        inline for (comptime std.meta.fieldNames(Game)) |name| {
+            if (comptime isUnsaved(name)) continue;
+            try out.appendSlice(gpa, std.mem.asBytes(&@field(g, name)));
+        }
+        try out.appendSlice(gpa, std.mem.asBytes(g.nav));
+        const n: u32 = @intCast(g.damage.items.len);
+        try out.appendSlice(gpa, std.mem.asBytes(&n));
+        try out.appendSlice(gpa, std.mem.sliceAsBytes(g.damage.items));
+        try g.w.save(gpa, out);
+    }
+
+    pub fn load(g: *Game, bytes: []const u8) void {
+        var at: usize = 0;
+        inline for (comptime std.meta.fieldNames(Game)) |name| {
+            if (comptime isUnsaved(name)) continue;
+            const dst = std.mem.asBytes(&@field(g, name));
+            @memcpy(dst, bytes[at..][0..dst.len]);
+            at += dst.len;
+        }
+        @memcpy(std.mem.asBytes(g.nav), bytes[at..][0..@sizeOf(map.Nav)]);
+        at += @sizeOf(map.Nav);
+        const n = std.mem.bytesToValue(u32, bytes[at..][0..4]);
+        at += 4;
+        g.damage.resize(g.gpa, n) catch @panic("oom");
+        @memcpy(std.mem.sliceAsBytes(g.damage.items), bytes[at..][0 .. n * @sizeOf(DamageEvent)]);
+        at += n * @sizeOf(DamageEvent);
+        at += g.w.load(bytes[at..]);
+        std.debug.assert(at == bytes.len);
+        g.events.clearRetainingCapacity();
+        g.sight_painted = false;
+    }
+
+    fn isUnsaved(comptime name: []const u8) bool {
+        for (unsaved) |u| if (std.mem.eql(u8, u, name)) return true;
+        return false;
+    }
+
     pub fn seatHero(g: *const Game, seat: u8) Entity {
         return g.heroes[seat / team_size][seat % team_size];
     }
@@ -382,7 +431,8 @@ pub const Game = struct {
     pub fn command(g: *Game, e: Entity, c: Command) void {
         const h = g.w.get(e, .hero) orelse return;
         const u = g.w.get(e, .unit).?;
-        if (g.winner != null) return;
+        if (g.winner != null or (g.sealed and !g.ticking)) return;
+        if (g.tap) |t| t.see(t.ctx, e, c);
         if (g.remote) |r| return r.send(r.ctx, c);
         // Shopping and skilling work while dead.
         switch (c) {
@@ -454,6 +504,8 @@ pub const Game = struct {
     // ------------------------------------------------------------- schedule
 
     pub fn tick(g: *Game) void {
+        g.ticking = true;
+        defer g.ticking = false;
         var q = g.w.query(&.{.pos});
         while (q.next()) |r| {
             const p = r.get(.pos);
