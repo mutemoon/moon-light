@@ -28,6 +28,22 @@ pub const Bodies = struct {
     /// Bodies bucketed by square cells of `cell` units: `order[start[c]..start[c + 1]]` are cell c's.
     start: [cells * cells + 1]u16 = undefined,
     order: [cap]u16 = undefined,
+    /// Position and radius in cell order (`order`), padded, for screening a cell's bodies eight at a time.
+    sx: [cap + 8]f32 = undefined,
+    sy: [cap + 8]f32 = undefined,
+    sr: [cap + 8]f32 = undefined,
+
+    const V = @Vector(8, f32);
+    const lane: @Vector(8, u32) = std.simd.iota(u32, 8);
+
+    /// Lanes of `order[k..k + 8]` (those before `end`) whose box comes within `reach` (plus their radius) of `at`.
+    inline fn boxed(b: *const Bodies, k: usize, end: usize, at: Vec2, reach: f32) u8 {
+        const dx = @abs(@as(V, b.sx[k..][0..8].*) - @as(V, @splat(at.x)));
+        const dy = @abs(@as(V, b.sy[k..][0..8].*) - @as(V, @splat(at.y)));
+        const lim = @as(V, b.sr[k..][0..8].*) + @as(V, @splat(reach));
+        const live = @as(@Vector(8, u32), @splat(@intCast(k))) + lane < @as(@Vector(8, u32), @splat(@intCast(end)));
+        return @bitCast(live & (dx < lim) & (dy < lim));
+    }
 
     pub const cell: f32 = 512;
     pub const cells: usize = @intFromFloat(@ceil(map.width / cell));
@@ -43,10 +59,17 @@ pub const Bodies = struct {
         const reach = radius + widest;
         for (cellOf(at.y - reach)..cellOf(at.y + reach) + 1) |cy| for (cellOf(at.x - reach)..cellOf(at.x + reach) + 1) |cx| {
             const c = cy * cells + cx;
-            for (b.order[b.start[c]..b.start[c + 1]]) |oi| {
-                const i: usize = oi;
-                if (b.e[i].eql(self) or pack(team, b.team[i])) continue;
-                if (Vec2.init(b.x[i], b.y[i]).dist(at) < radius + b.r[i]) return i;
+            const end = b.start[c + 1];
+            var k: usize = b.start[c];
+            while (k < end) : (k += 8) {
+                // Screen by box, then the exact test, in the same order as one by one.
+                var bits = b.boxed(k, end, at, radius);
+                while (bits != 0) {
+                    const i: usize = b.order[k + @ctz(bits)];
+                    bits &= bits - 1;
+                    if (b.e[i].eql(self) or pack(team, b.team[i])) continue;
+                    if (Vec2.init(b.x[i], b.y[i]).dist(at) < radius + b.r[i]) return i;
+                }
             }
         };
         return null;
@@ -92,7 +115,15 @@ pub const Bodies = struct {
         for (0..b.n) |i| {
             const c = cellOf(b.y[i]) * cells + cellOf(b.x[i]);
             b.order[fill_at[c]] = @intCast(i);
+            b.sx[fill_at[c]] = b.x[i];
+            b.sy[fill_at[c]] = b.y[i];
+            b.sr[fill_at[c]] = b.r[i];
             fill_at[c] += 1;
+        }
+        for (b.n..b.n + 8) |k| {
+            b.sx[k] = std.math.inf(f32);
+            b.sy[k] = 0;
+            b.sr[k] = 0;
         }
         for (b.n..b.n + 8) |i| {
             b.x[i] = std.math.inf(f32); // never near anyone
@@ -111,7 +142,6 @@ pub fn heading(m: *const comp.Mover, p: Vec2) Vec2 {
     const l = d.len();
     return if (l < 1) .{} else d.mul(1 / l);
 }
-
 
 /// Monsters of the jungle move as packs and never block one another (a camp walking home goes through itself).
 pub fn pack(team_a: u8, team_b: u8) bool {
@@ -152,15 +182,29 @@ pub fn blocked(b: *const Bodies, self: types.Entity, team: u8, target: types.Ent
     const pad = radius + Bodies.widest;
     for (Bodies.cellOf(@min(p.y, tip.y) - pad)..Bodies.cellOf(@max(p.y, tip.y) + pad) + 1) |cy| for (Bodies.cellOf(@min(p.x, tip.x) - pad)..Bodies.cellOf(@max(p.x, tip.x) + pad) + 1) |cx| {
         const c = cy * Bodies.cells + cx;
-        for (b.order[b.start[c]..b.start[c + 1]]) |oi| {
-            const i: usize = oi;
-            const rel = Vec2.init(b.x[i], b.y[i]).sub(p);
-            const t = rel.dot(dir);
-            if (t <= 0 or t > run + b.r[i]) continue;
-            if (b.e[i].eql(self) or b.e[i].eql(target) or pack(team, b.team[i]) or !obstacle(b, i, dir)) continue;
-            if (end) |e| if (Vec2.init(b.x[i], b.y[i]).dist(e) < radius + b.r[i] + gap) continue;
-            // A little slack below what plans keep (`gap` plus a cell), so a fresh detour is not judged blocked.
-            if (rel.sub(dir.mul(@min(t, run))).len() < radius + b.r[i] - slack) return true;
+        const cend = b.start[c + 1];
+        var k: usize = b.start[c];
+        while (k < cend) : (k += 8) {
+            // Screen: ahead within the run, and sideways within reach (the exact test below needs both).
+            const V = Bodies.V;
+            const rx = @as(V, b.sx[k..][0..8].*) - @as(V, @splat(p.x));
+            const ry = @as(V, b.sy[k..][0..8].*) - @as(V, @splat(p.y));
+            const br: V = b.sr[k..][0..8].*;
+            const tv = rx * @as(V, @splat(dir.x)) + ry * @as(V, @splat(dir.y));
+            const lat = @abs(ry * @as(V, @splat(dir.x)) - rx * @as(V, @splat(dir.y)));
+            const live = @as(@Vector(8, u32), @splat(@intCast(k))) + Bodies.lane < @as(@Vector(8, u32), @splat(@intCast(cend)));
+            var bits: u8 = @bitCast(live & (tv > @as(V, @splat(0))) & (tv <= @as(V, @splat(run)) + br) & (lat < br + @as(V, @splat(radius))));
+            while (bits != 0) {
+                const i: usize = b.order[k + @ctz(bits)];
+                bits &= bits - 1;
+                const rel = Vec2.init(b.x[i], b.y[i]).sub(p);
+                const t = rel.dot(dir);
+                if (t <= 0 or t > run + b.r[i]) continue;
+                if (b.e[i].eql(self) or b.e[i].eql(target) or pack(team, b.team[i]) or !obstacle(b, i, dir)) continue;
+                if (end) |e| if (Vec2.init(b.x[i], b.y[i]).dist(e) < radius + b.r[i] + gap) continue;
+                // A little slack below what plans keep (`gap` plus a cell), so a fresh detour is not judged blocked.
+                if (rel.sub(dir.mul(@min(t, run))).len() < radius + b.r[i] - slack) return true;
+            }
         }
     };
     return false;
@@ -394,10 +438,32 @@ fn isFree(free: *const [win * win]bool, origin: Vec2, p: Vec2) bool {
     const c = winCell2(origin, p) orelse return false;
     return free[c];
 }
+/// Every sample along a→b (each 0.4 cell) on a free cell; eight samples at a time, each lane the scalar step.
 fn clearLine(free: *const [win * win]bool, origin: Vec2, a: Vec2, b: Vec2) bool {
     const steps: usize = @intFromFloat(a.dist(b) / (win_cell * 0.4) + 1);
-    for (0..steps + 1) |k| {
-        if (!isFree(free, origin, a.lerp(b, @as(f32, @floatFromInt(k)) / @as(f32, @floatFromInt(steps))))) return false;
+    const V = @Vector(8, f32);
+    const U = @Vector(8, u32);
+    const sf: V = @splat(@floatFromInt(steps));
+    const ex: V = @splat(b.x - a.x);
+    const ey: V = @splat(b.y - a.y);
+    var base: usize = 0;
+    while (base <= steps) : (base += 8) {
+        const idx = @as(U, @splat(@intCast(base))) + std.simd.iota(u32, 8);
+        const t = @as(V, @floatFromInt(idx)) / sf;
+        // a.lerp(b, t) - origin, as the scalar path computes it
+        const x = (@as(V, @splat(a.x)) + ex * t) - @as(V, @splat(origin.x));
+        const y = (@as(V, @splat(a.y)) + ey * t) - @as(V, @splat(origin.y));
+        inline for (0..8) |k| {
+            if (idx[k] <= steps) {
+                const c = winCell2Raw(x[k], y[k]) orelse return false;
+                if (!free[c]) return false;
+            }
+        }
     }
     return true;
+}
+fn winCell2Raw(x: f32, y: f32) ?usize {
+    const cx = winCell(x) orelse return null;
+    const cy = winCell(y) orelse return null;
+    return cy * win + cx;
 }

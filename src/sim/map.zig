@@ -110,6 +110,7 @@ pub const max_path = 24;
 /// Navigation cell size in units; the grid is width/cell_size cells on a side.
 pub const cell_size: f32 = 50;
 const grid = width / 50;
+const words = (grid + 63) / 64;
 const n = grid * grid;
 
 const Node = struct { f: f32, c: u32 };
@@ -338,8 +339,65 @@ const Jumper = struct {
         return k;
     }
 
-    /// Walks a straight line from (x, y) until the goal, a forced turn (a jump point) or a wall.
+    /// Walks a straight line from (x, y) until the goal, a forced turn (a jump point) or a wall: `straightSlow`
+    /// a word (64 cells) at a time on the open-cell bitsets.
     fn straight(j: Jumper, x0: i32, y0: i32, dx: i32, dy: i32) ?usize {
+        if (x0 < 0 or y0 < 0 or x0 >= grid or y0 >= grid) return null;
+        const zero: [words]u64 = @splat(0);
+        const along_x = dx != 0;
+        const line: usize = @intCast(if (along_x) y0 else x0);
+        const pos: usize = @intCast(if (along_x) x0 else y0);
+        const d = if (along_x) dx else dy;
+        const set = if (along_x) &j.nav.orow else &j.nav.ocol;
+        const o = &set[line];
+        const u = if (line > 0) &set[line - 1] else &zero;
+        const w = if (line + 1 < grid) &set[line + 1] else &zero;
+        const gl = if (along_x) j.goal / grid else j.goal % grid;
+        const gp = if (along_x) j.goal % grid else j.goal / grid;
+        const at = struct {
+            fn cell(ax: bool, ln: usize, i: usize) usize {
+                return if (ax) ln * grid + i else i * grid + ln;
+            }
+        }.cell;
+        if (d > 0) {
+            var wi = pos >> 6;
+            var mask = ~@as(u64, 0) << @intCast(pos & 63);
+            while (wi < words) : (wi += 1) {
+                const up = (u[wi] << 1) | (if (wi > 0) u[wi - 1] >> 63 else 0); // bit i: cell i - 1
+                const dn = (w[wi] << 1) | (if (wi > 0) w[wi - 1] >> 63 else 0);
+                var ev = ~o[wi] | (u[wi] & ~up) | (w[wi] & ~dn);
+                if (gl == line and gp >> 6 == wi) ev |= @as(u64, 1) << @intCast(gp & 63);
+                ev &= mask;
+                mask = ~@as(u64, 0);
+                if (ev != 0) {
+                    const i = wi * 64 + @ctz(ev);
+                    if (i >= grid or (o[wi] >> @intCast(i & 63)) & 1 == 0) return null;
+                    return at(along_x, line, i);
+                }
+            }
+            return null;
+        }
+        var wi: usize = pos >> 6;
+        var mask = ~@as(u64, 0) >> @intCast(63 - (pos & 63));
+        while (true) {
+            const up = (u[wi] >> 1) | (if (wi + 1 < words) u[wi + 1] << 63 else 0); // bit i: cell i + 1
+            const dn = (w[wi] >> 1) | (if (wi + 1 < words) w[wi + 1] << 63 else 0);
+            var ev = ~o[wi] | (u[wi] & ~up) | (w[wi] & ~dn);
+            if (gl == line and gp >> 6 == wi) ev |= @as(u64, 1) << @intCast(gp & 63);
+            ev &= mask;
+            mask = ~@as(u64, 0);
+            if (ev != 0) {
+                const i = wi * 64 + 63 - @clz(ev);
+                if ((o[wi] >> @intCast(i & 63)) & 1 == 0) return null;
+                return at(along_x, line, i);
+            }
+            if (wi == 0) return null;
+            wi -= 1;
+        }
+    }
+
+    /// The plain cell-by-cell walk `straight` must match (kept for the test).
+    fn straightSlow(j: Jumper, x0: i32, y0: i32, dx: i32, dy: i32) ?usize {
         var x = x0;
         var y = y0;
         while (true) {
@@ -393,6 +451,9 @@ pub const Nav = struct {
 
     /// Recent `snap` answers for unwalkable points (orders aim at buildings every tick). Cleared whenever `blocked` changes.
     snaps: [snap_slots]SnapMemo = @splat(.{}),
+    /// `blocked` as open-cell bitsets by row and by column, for jump point search to scan whole runs at once.
+    orow: [grid][words]u64 = undefined,
+    ocol: [grid][words]u64 = undefined,
 
     const snap_slots = 64;
     const SnapMemo = struct { key: u64 = 0, used: bool = false, at: Vec2 = .{ .x = 0, .y = 0 } };
@@ -400,6 +461,23 @@ pub const Nav = struct {
     pub fn reset(nav: *Nav) void {
         ensure();
         nav.* = .{ .blocked = terrain_blocked };
+        nav.refreshBits(0, 0, grid - 1, grid - 1);
+    }
+
+    /// Rebuilds the bitsets of rows y0..y1 and columns x0..x1 from `blocked`.
+    fn refreshBits(nav: *Nav, x0: usize, y0: usize, x1: usize, y1: usize) void {
+        for (y0..y1 + 1) |y| {
+            nav.orow[y] = @splat(0);
+            for (0..grid) |x| if (nav.blocked[y * grid + x] == 0) {
+                nav.orow[y][x >> 6] |= @as(u64, 1) << @intCast(x & 63);
+            };
+        }
+        for (x0..x1 + 1) |x| {
+            nav.ocol[x] = @splat(0);
+            for (0..grid) |y| if (nav.blocked[y * grid + x] == 0) {
+                nav.ocol[x][y >> 6] |= @as(u64, 1) << @intCast(y & 63);
+            };
+        }
     }
 
     /// Adds or removes the cells whose centres lie within `r + unit_clearance` of `p`.
@@ -415,6 +493,7 @@ pub const Nav = struct {
             const b = &nav.blocked[y * grid + x];
             if (add) b.* += 1 else b.* -|= 1;
         };
+        nav.refreshBits(x0, y0, x1, y1);
     }
 
     /// Whether nav cell (x, y) is open; off the map is not.
@@ -606,6 +685,25 @@ pub const Nav = struct {
         return count;
     }
 };
+
+test "jump search: the bitset straight scan matches the cell-by-cell walk" {
+    const nav = try std.testing.allocator.create(Nav);
+    defer std.testing.allocator.destroy(nav);
+    nav.reset();
+    nav.circle(v(5000, 5000), 300, true); // a structure added and one taken away, so the bitsets follow `blocked`
+    nav.circle(towers[0].p, tower_radius, false);
+    for ([_]usize{ 0, 4321, 77777, n - 1 }) |goal| {
+        const j: Jumper = .{ .nav = nav, .goal = goal };
+        var c: usize = 0;
+        while (c < n) : (c += 7) {
+            const x: i32 = @intCast(c % grid);
+            const y: i32 = @intCast(c / grid);
+            for ([_][2]i32{ .{ 1, 0 }, .{ -1, 0 }, .{ 0, 1 }, .{ 0, -1 } }) |d| {
+                try std.testing.expectEqual(j.straightSlow(x, y, d[0], d[1]), j.straight(x, y, d[0], d[1]));
+            }
+        }
+    }
+}
 
 test "terrain is fair, connected and clear of the lanes" {
     const nav = try std.testing.allocator.create(Nav);

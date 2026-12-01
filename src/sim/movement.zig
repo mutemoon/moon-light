@@ -133,6 +133,11 @@ pub fn system(g: *Game) void {
                 if (m.detour_n == 0) budget = 0; // no way round yet: wait (an old detour is kept until the next plan)
             }
         }
+        // Only the last step's heading shows, so take its angle once.
+        var face_to: ?Vec2 = null;
+        defer if (face_to) |v| {
+            pos.face = v.angle();
+        };
         while (budget > 0 and m.detour_n > 0) {
             const to = m.detour[m.detour_i];
             const d = to.sub(pos.p);
@@ -148,7 +153,7 @@ pub fn system(g: *Game) void {
             const step = @min(budget, l);
             const was = pos.p;
             pos.p = glide(g, &bodies, r.e, u.team, u.radius, pos.p, d.mul(step / l));
-            pos.face = if (pos.p.dist(was) > 0.5) pos.p.sub(was).angle() else d.angle();
+            face_to = if (pos.p.dist(was) > 0.5) pos.p.sub(was) else d;
             budget -= step;
             if (step < l) break;
         }
@@ -163,7 +168,7 @@ pub fn system(g: *Game) void {
             const step = @min(budget, l);
             const was = pos.p;
             pos.p = glide(g, &bodies, r.e, u.team, u.radius, pos.p, d.mul(step / l));
-            pos.face = if (pos.p.dist(was) > 0.5) pos.p.sub(was).angle() else d.angle();
+            face_to = if (pos.p.dist(was) > 0.5) pos.p.sub(was) else d;
             budget -= step;
             if (step == l) m.i += 1;
         }

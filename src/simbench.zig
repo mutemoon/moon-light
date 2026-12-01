@@ -1,7 +1,8 @@
 //! Simulation throughput: `zig build simbench -- [threads] [ticks_per_thread] [verify|-] [sight|path]`
 //! Each thread plays back-to-back bot matches (new seed on each end) with no rendering and reports ticks per second.
 //! `verify` instead plays fixed seeds and prints a digest of state hashes (it must not change when optimising), and
-//! checks the painted sight cells and `inSight` against the plain per-cell loop. `sight` / `path` time one piece alone.
+//! checks the painted sight cells and `inSight` against the plain per-cell loop. `sight` / `path` time one piece alone;
+//! `fixed` times the verify matches without the checks (identical work every run: compare builds with it).
 const std = @import("std");
 const game = @import("sim/game.zig");
 const hash = @import("sim/hash.zig");
@@ -59,6 +60,22 @@ pub fn main(init: std.process.Init) !void {
         return;
     }
     if (std.mem.eql(u8, sys, "stats")) return stats(init, threads, ticks, it.next());
+    if (std.mem.eql(u8, sys, "fixed")) {
+        // The verify matches without hashing: identical work run to run, for timing small changes.
+        var total: u64 = 0;
+        const t0 = std.Io.Clock.awake.now(init.io);
+        for ([_]u64{ 1, 2, 3 }) |seed| for ([_]game.data.HeroKind{ .warden, .ash }) |hero| {
+            const g = try game.Game.create(init.gpa, .{ .seed = seed, .player = hero, .autoplay = true });
+            defer g.destroy();
+            while (g.winner == null and g.time < 40 * 60) : (total += 1) {
+                g.tick();
+                g.events.clearRetainingCapacity();
+            }
+        };
+        const s = @as(f64, @floatFromInt(t0.durationTo(std.Io.Clock.awake.now(init.io)).nanoseconds)) / 1e9;
+        std.debug.print("fixed: {d} ticks in {d:.3} s = {d:.0} ticks/s\n", .{ total, s, @as(f64, @floatFromInt(total)) / s });
+        return;
+    }
     if (std.mem.eql(u8, sys, "sight")) {
         const g = try game.Game.create(init.gpa, .{ .seed = 1, .autoplay = true });
         defer g.destroy();
