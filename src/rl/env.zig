@@ -114,6 +114,8 @@ const Agent = struct {
     steps: u32 = 0,
     dealt: f32 = 0,
     taken: f32 = 0,
+    queue: [3]game.Command = undefined, // teacher: the rest of a multi-order decision (隙's three R casts), one a step
+    queue_n: u8 = 0,
     off_steps: u32 = 0, // steps ended outside the leash
     off_run: u32 = 0, // consecutive ones
     // this step's event sums
@@ -546,14 +548,22 @@ fn teach(g: *Game, ag: *Agent, frameskip: u32) [4]i32 {
     const noop: [4]i32 = .{ 0, 0, 0, 0 };
     if (!g.w.get(ag.e, .unit).?.alive) return noop;
     _ = frameskip; // the brain decides every step (a bot thinks every 0.2 s): no unobservable timer in the labels
+    if (ag.queue_n > 0) {
+        const c = ag.queue[0];
+        std.mem.copyForwards(game.Command, ag.queue[0 .. ag.queue_n - 1], ag.queue[1..ag.queue_n]);
+        ag.queue_n -= 1;
+        return encode(g, ag, c);
+    }
     const Grab = struct {
-        cmd: ?game.Command = null,
+        cmds: [4]game.Command = undefined,
+        n: usize = 0,
         fn send(ctx: *anyopaque, c: game.Command) void {
             const s: *@This() = @ptrCast(@alignCast(ctx));
             switch (c) {
                 .buy, .sell, .undo, .level, .surrender, .aim => {},
-                else => if (s.cmd == null) {
-                    s.cmd = c;
+                else => if (s.n < s.cmds.len) {
+                    s.cmds[s.n] = c;
+                    s.n += 1;
                 },
             }
         }
@@ -564,7 +574,18 @@ fn teach(g: *Game, ag: *Agent, frameskip: u32) [4]i32 {
     g.remote = .{ .ctx = &grab, .send = Grab.send };
     ai.thinkFor(g, ag.e, &ag.up);
     g.remote = null;
-    const c = grab.cmd orelse return noop;
+    if (grab.n == 0) return noop;
+    // Several orders in one decision: casts of one ability are a sequence (R's trees); anything else, the first wins.
+    var seq = true;
+    for (grab.cmds[1..grab.n]) |c| seq = seq and c == .cast and grab.cmds[0] == .cast and c.cast.slot == grab.cmds[0].cast.slot;
+    if (!seq) return encode(g, ag, grab.cmds[0]);
+    ag.queue_n = @intCast(@min(grab.n - 1, ag.queue.len));
+    @memcpy(ag.queue[0..ag.queue_n], grab.cmds[1..][0..ag.queue_n]);
+    return encode(g, ag, grab.cmds[0]);
+}
+
+fn encode(g: *Game, ag: *Agent, c: game.Command) [4]i32 {
+    const noop: [4]i32 = .{ 0, 0, 0, 0 };
     const p = g.w.get(ag.e, .pos).?.p;
     const Enc = struct {
         fn place(team: u8, from: Vec2, to: Vec2) [2]i32 {
