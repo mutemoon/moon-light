@@ -1,7 +1,7 @@
 //! Measures a hero the way an art director would: what share of the picture is loud, how lopsided, how uneven.
 //! Rasterises the posed gameplay LOD on the CPU. Targets live here and are explained in docs/art.md.
 const std = @import("std");
-const math = @import("math.zig");
+const math = @import("math");
 const sk = @import("skeleton.zig");
 const rig = @import("rig.zig");
 const anim = @import("anim.zig");
@@ -68,7 +68,7 @@ fn group(b: u8, mat: u8) Group {
         .thigh_l, .shin_l, .foot_l, .thigh_r, .shin_r, .foot_r, .hips => .legs,
         .weapon, .offhand => .weapon,
         .cape0, .cape1, .cape2, .cape3, .cape4, .skirt_f, .skirt_b, .skirt_l, .skirt_r => .cloth,
-        else => if (m == .dye or m == .silk_team) .cloth else .body,
+        else => if (m == .dye or m == .silk_team or m == .anime_cloth or m == .anime_cloth_team) .cloth else .body,
     };
 }
 

@@ -1,0 +1,382 @@
+//! 弦 (Cord): 应釉适应盾、Q 双切真伤转化、W 弧扫外圈最大生命吸血、E 悬索蹬壁突刺、R 月牢禁区。
+const std = @import("std");
+const math = @import("math");
+const data = @import("data.zig");
+const comp = @import("components.zig");
+const game = @import("game.zig");
+const types = @import("types.zig");
+const abilities = @import("abilities.zig");
+const movement = @import("movement.zig");
+const kits = @import("kits.zig");
+
+const Game = game.Game;
+const Entity = types.Entity;
+const Vec2 = math.Vec2;
+const Ability = data.Ability;
+const dt = types.dt;
+const tune = data.cord;
+
+pub const State = struct {
+    shield_cd: f32 = 0,
+    q_stage: u8 = 0, // 0=idle, 1=Q1 armed, 2=Q2 window/armed
+    q_ready: bool = false,
+    q_win: f32 = 0,
+    q_elapsed: f32 = 0,
+    q_full_cd: f32 = 0,
+    e_wall_t: f32 = 0,
+    e_aim: Vec2 = .{},
+    e_dash_t: f32 = 0,
+    e_dash_dir: Vec2 = .{},
+    e_rank: u8 = 1,
+    r_leap_t: f32 = 0,
+    r_target: Entity = .none,
+    r_center: Vec2 = .{},
+    r_arena_t: f32 = 0,
+    r_rank: u8 = 1,
+};
+
+pub fn extraRange(h: *const comp.Hero) f32 {
+    return if (h.kind == .cord and h.kit.cord.q_ready) 50.0 else 0;
+}
+
+pub fn manaCost(h: *const comp.Hero, slot: u8) f32 {
+    if (slot == 0 and h.kit.cord.q_stage == 2) return 0;
+    if (slot == 1) return 50.0 + 5.0 * @as(f32, @floatFromInt(h.rank[1] -| 1));
+    if (slot == 2 and (h.kit.cord.e_wall_t > 0 or h.kit.cord.e_dash_t > 0)) return 0;
+    return data.hero(.cord).abilities[slot].mana;
+}
+
+pub fn untargetable(h: *const comp.Hero) bool {
+    return h.kind == .cord and h.kit.cord.r_leap_t > 0;
+}
+
+pub fn clampPos(g: *Game, e: Entity, p: Vec2) Vec2 {
+    var q = g.w.query(&.{ .hero, .unit });
+    while (q.next()) |r| {
+        const ch = r.get(.hero);
+        if (ch.kind != .cord or !r.get(.unit).alive) continue;
+        const ck = &ch.kit.cord;
+        if (ck.r_arena_t > 0 and ck.r_target.eql(e)) {
+            const d = p.sub(ck.r_center);
+            if (d.len() > tune.r_arena_r) {
+                return g.nav.snap(ck.r_center.add(d.norm().mul(tune.r_arena_r - 15.0)));
+            }
+        }
+    }
+    return p;
+}
+
+pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
+    const k = &h.kit.cord;
+    if (k.shield_cd > 0) k.shield_cd = @max(0, k.shield_cd - dt);
+
+    if (k.q_win > 0) {
+        k.q_win -= dt;
+        if (k.q_stage == 2) k.q_elapsed += dt;
+        if (k.q_win <= 0) {
+            k.q_win = 0;
+            k.q_stage = 0;
+            k.q_ready = false;
+            h.cd[0] = k.q_full_cd;
+            h.cd_max[0] = k.q_full_cd;
+        }
+    }
+
+    if (k.e_wall_t > 0) {
+        k.e_wall_t -= dt;
+        h.cast_lock = k.e_wall_t;
+        if (k.e_wall_t <= 0) launchE2(g, e, h, k.e_aim);
+    }
+
+    if (k.e_dash_t > 0) {
+        k.e_dash_t -= dt;
+        const pos = g.w.get(e, .pos).?.p;
+        const u = g.w.get(e, .unit).?;
+        const m = g.w.get(e, .mover).?;
+        const a = &data.hero(.cord).abilities[2];
+        for (g.heroes[1 - u.team]) |fe| {
+            if (!g.targetable(fe, u.team)) continue;
+            const fp = g.w.get(fe, .pos).?.p;
+            const fr = g.w.get(fe, .unit).?.radius;
+            if (fp.dist(pos) <= a.radius + fr) {
+                k.e_dash_t = 0;
+                m.dash_t = 0;
+                movement.stop(m);
+                const st = g.w.get(e, .stats).?.*;
+                const ri = std.math.clamp(k.e_rank, 1, 5) - 1;
+                abilities.strike(g, e, fe, a, a.damage(k.e_rank, st));
+                g.w.get(e, .buffs).?.add(.{ .kind = .stats, .stats = .{ .as_pct = tune.e_as[ri] }, .time = tune.e_as_dur });
+                g.emit(.{ .kit = .{ .src = e, .tag = .cord_hook, .p = pos, .seg = 2 } });
+                break;
+            }
+        }
+        if (k.e_dash_t <= 0) k.e_dash_t = 0;
+    }
+
+    if (k.r_leap_t > 0) {
+        k.r_leap_t -= dt;
+        if (k.r_leap_t <= 0) {
+            k.r_leap_t = 0;
+            landR(g, e, h);
+        }
+    }
+
+    if (k.r_arena_t > 0) {
+        k.r_arena_t -= dt;
+        if (g.aliveUnit(k.r_target) == null or k.r_arena_t <= 0) {
+            k.r_arena_t = 0;
+            k.r_target = .none;
+        } else {
+            const tp = g.w.get(k.r_target, .pos).?;
+            if (tp.p.dist(k.r_center) > tune.r_arena_r) {
+                tp.p = clampPos(g, k.r_target, tp.p);
+                movement.stop(g.w.get(k.r_target, .mover).?);
+            }
+        }
+    }
+}
+
+pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) kits.BasicAttackMod {
+    const k = &h.kit.cord;
+    const st = g.w.get(e, .stats).?.*;
+    var m: kits.BasicAttackMod = .{};
+
+    if (k.r_arena_t > 0 and k.r_target.eql(target)) {
+        if (g.w.get(target, .health)) |thp| {
+            const ri = std.math.clamp(k.r_rank, 1, 3) - 1;
+            m.magic_bonus = thp.hp * tune.r_onhit[ri];
+        }
+    }
+
+    if (k.q_ready) {
+        k.q_ready = false;
+        m.hit_style = .cord_q;
+        if (k.q_stage == 1) {
+            m.bonus = data.hero(.cord).abilities[0].damage(h.rank[0], st);
+            g.w.get(e, .buffs).?.add(.{ .kind = .ms, .value = tune.q_ms, .time = tune.q_ms_dur });
+            k.q_stage = 2;
+            k.q_win = tune.q_win;
+            k.q_elapsed = 0;
+            h.cd[0] = 0;
+            h.cd_max[0] = 1;
+        } else {
+            const rk = std.math.clamp(h.rank[0], 1, 5) - 1;
+            const empowered = k.q_elapsed >= tune.q_true_delay;
+            m.bonus = if (empowered) (tune.q2_base[rk] + 0.90 * st.ad) else data.hero(.cord).abilities[0].damage(h.rank[0], st);
+            if (empowered) m.true_frac = tune.q_true_frac;
+            k.q_stage = 0;
+            k.q_win = 0;
+            k.q_elapsed = 0;
+            h.cd[0] = k.q_full_cd;
+            h.cd_max[0] = k.q_full_cd;
+        }
+    }
+    return m;
+}
+
+pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
+    const h = g.w.get(e, .hero) orelse return;
+    if (h.kind != .cord) return;
+    const tu = g.w.get(target, .unit) orelse return;
+    if (tu.kind == .hero and h.kit.cord.shield_cd <= 0) {
+        h.kit.cord.shield_cd = tune.shield_cd;
+        const hp = g.w.get(e, .health).?;
+        g.w.get(e, .buffs).?.add(.{ .kind = .shield, .value = hp.max * tune.shield_pct, .time = tune.shield_dur });
+    }
+}
+
+pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) bool {
+    const k = &h.kit.cord;
+    if (slot == 0) {
+        if (k.q_stage == 2 and !k.q_ready) {
+            k.q_ready = true;
+            g.w.get(e, .attack).?.cd = 0;
+            g.w.get(e, .buffs).?.add(.{ .kind = .ms, .value = tune.q_ms, .time = tune.q_ms_dur });
+            return true;
+        }
+        if (k.q_stage == 0 and abilities.ready(h, 0)) {
+            k.q_full_cd = data.hero(.cord).abilities[0].cooldown(h.rank[0], g.w.get(e, .stats).?.*);
+        }
+    }
+    if (slot == 2 and k.e_wall_t > 0) {
+        launchE2(g, e, h, cursor);
+        return true;
+    }
+    return false;
+}
+
+pub fn aim(g: *Game, e: Entity, p: Vec2) void {
+    const h = g.w.get(e, .hero) orelse return;
+    if (h.kind == .cord and h.kit.cord.e_wall_t > 0) h.kit.cord.e_aim = p;
+}
+
+pub fn onMoveOrder(g: *Game, e: Entity, p: Vec2) bool {
+    const h = g.w.get(e, .hero) orelse return false;
+    if (h.kind == .cord and h.kit.cord.e_wall_t > 0) {
+        launchE2(g, e, h, p);
+        return true;
+    }
+    return false;
+}
+
+pub fn special(g: *Game, e: Entity, a: *const Ability, dmg: f32, cursor: Vec2) void {
+    switch (a.style) {
+        .cord_q => {
+            const h = g.w.get(e, .hero).?;
+            h.kit.cord.q_stage = 1;
+            h.kit.cord.q_ready = true;
+            h.kit.cord.q_win = 3.0;
+            h.cd[0] = 0.25;
+            h.cd_max[0] = 0.25;
+            g.w.get(e, .attack).?.cd = 0;
+        },
+        .cord_w => castW(g, e, a, dmg, cursor),
+        .cord_e => castE1(g, e, a, cursor),
+        .cord_r => castR(g, e, a, cursor),
+        else => {},
+    }
+}
+
+fn castW(g: *Game, e: Entity, a: *const Ability, dmg: f32, cursor: Vec2) void {
+    const h = g.w.get(e, .hero).?;
+    const pos = g.w.get(e, .pos).?;
+    const u = g.w.get(e, .unit).?;
+    const dir = cursor.sub(pos.p).norm();
+    pos.face = dir.angle();
+    const rk = std.math.clamp(h.rank[1], 1, 5) - 1;
+    const pct = tune.w_outer_pct[rk];
+
+    var hero_dmg_total: f32 = 0;
+    var q = g.w.query(&.{ .unit, .pos, .health });
+    while (q.next()) |r| {
+        const tu = r.get(.unit);
+        if (tu.kind.structure() or !g.targetable(r.e, u.team)) continue;
+        const d = r.get(.pos).p.sub(pos.p);
+        const dist = d.len();
+        if (dist > a.range + tu.radius) continue;
+        if (dist > 80 and @abs(math.lerpAngle(0, d.angle() - pos.face, 1)) > a.radius) continue;
+
+        if (dist <= tune.w_inner_r) {
+            g.hit(.{ .src = e, .dst = r.e, .amount = dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .cord_w });
+        } else {
+            const thp = r.get(.health);
+            const total = dmg + thp.max * pct;
+            g.hit(.{ .src = e, .dst = r.e, .amount = total, .dtype = .physical, .flags = .{ .ability = true }, .style = .cord_w });
+            if (g.w.get(r.e, .buffs)) |tb| tb.add(.{ .kind = .slow, .value = tune.w_slow, .time = tune.w_slow_dur });
+            if (tu.kind == .hero) hero_dmg_total += total * 0.7; // post-mitigation approx heal
+        }
+    }
+    if (hero_dmg_total > 0) {
+        const heal_v = hero_dmg_total * tune.w_heal_ratio;
+        const hp = g.w.get(e, .health).?;
+        hp.hp = @min(hp.max, hp.hp + heal_v);
+        g.emit(.{ .heal = .{ .p = pos.p, .amount = heal_v } });
+    }
+    g.emit(.{ .area = .{ .p = pos.p, .dir = pos.face, .radius = a.range, .a = a, .src = e } });
+}
+
+fn castE1(g: *Game, e: Entity, a: *const Ability, cursor: Vec2) void {
+    const h = g.w.get(e, .hero).?;
+    const k = &h.kit.cord;
+    const pos = g.w.get(e, .pos).?;
+    const w = kits.ash.wallAhead(g, pos.p, cursor, a.range) orelse {
+        h.cd[2] = 0;
+        h.mp += manaCost(h, 2);
+        return;
+    };
+    k.e_rank = std.math.clamp(h.rank[2], 1, 5);
+    k.e_wall_t = tune.e_wall_hold;
+    k.e_aim = cursor;
+    pos.p = w.p;
+    pos.face = w.n.angle();
+    movement.stop(g.w.get(e, .mover).?);
+    h.cd[2] = 0.15;
+    h.cd_max[2] = 0.15;
+    h.cast_lock = tune.e_wall_hold;
+    g.emit(.{ .kit = .{ .src = e, .tag = .cord_hook, .p = pos.p, .to = w.p, .seg = 0 } });
+}
+
+fn launchE2(g: *Game, e: Entity, h: *comp.Hero, cursor: Vec2) void {
+    const k = &h.kit.cord;
+    if (k.e_wall_t <= 0 and h.cast_lock > 0) return;
+    k.e_wall_t = 0;
+    const pos = g.w.get(e, .pos).?;
+    const u = g.w.get(e, .unit).?;
+    const st = g.w.get(e, .stats).?.*;
+    const a = &data.hero(.cord).abilities[2];
+    h.cast_lock = a.recover;
+    h.cd[2] = a.cooldown(k.e_rank, st);
+    h.cd_max[2] = h.cd[2];
+
+    const dir = cursor.sub(pos.p).norm();
+    pos.face = dir.angle();
+    var max_dist = a.range;
+    for (g.heroes[1 - u.team]) |fe| {
+        if (!g.aimable(fe, u.team)) continue;
+        const fp = g.w.get(fe, .pos).?.p;
+        if (fp.dist(pos.p) <= tune.e_hero_range and fp.sub(pos.p).norm().dot(dir) > 0.65) {
+            max_dist = tune.e_hero_range;
+            break;
+        }
+    }
+    var l = max_dist;
+    while (l > 50 and !g.nav.walkable(pos.p.add(dir.mul(l)))) l -= 25;
+    const end = pos.p.add(dir.mul(l));
+    movement.dashTo(g.w.get(e, .mover).?, pos.p, end, 2200, 255);
+    k.e_dash_t = @max(l / 2200.0, dt);
+    k.e_dash_dir = dir;
+    g.emit(.{ .kit = .{ .src = e, .tag = .cord_hook, .p = pos.p, .to = end, .seg = 1 } });
+}
+
+fn castR(g: *Game, e: Entity, a: *const Ability, cursor: Vec2) void {
+    const h = g.w.get(e, .hero).?;
+    const k = &h.kit.cord;
+    const pos = g.w.get(e, .pos).?;
+    const u = g.w.get(e, .unit).?;
+    var best: Entity = .none;
+    var bd: f32 = 1e9;
+    for (g.heroes[1 - u.team]) |fe| {
+        if (!g.targetable(fe, u.team)) continue;
+        const fp = g.w.get(fe, .pos).?.p;
+        if (fp.dist(pos.p) > a.range + 100) continue;
+        const d = fp.dist(cursor);
+        if (d < bd) {
+            bd = d;
+            best = fe;
+        }
+    }
+    if (best.isNone()) {
+        h.cd[3] = 0;
+        h.mp += a.mana;
+        return;
+    }
+    const tp = g.w.get(best, .pos).?.p;
+    k.r_target = best;
+    k.r_rank = std.math.clamp(h.rank[3], 1, 3);
+    k.r_leap_t = tune.r_leap_dur;
+    movement.dashTo(g.w.get(e, .mover).?, pos.p, g.nav.snap(tp), @max(tp.dist(pos.p) / tune.r_leap_dur, 400), 255);
+}
+
+fn landR(g: *Game, e: Entity, h: *comp.Hero) void {
+    const k = &h.kit.cord;
+    if (g.aliveUnit(k.r_target) == null) {
+        k.r_target = .none;
+        return;
+    }
+    const tp = g.w.get(k.r_target, .pos).?.p;
+    const u = g.w.get(e, .unit).?;
+    k.r_center = tp;
+    k.r_arena_t = tune.r_arena_dur;
+    // Interrupt target cast/windup and knock away other enemies.
+    if (g.w.get(k.r_target, .hero)) |th| th.cast = .{};
+    if (g.w.get(k.r_target, .attack)) |tat| tat.windup = 0;
+    var q = g.w.query(&.{ .unit, .pos });
+    while (q.next()) |r| {
+        if (r.e.eql(k.r_target)) continue;
+        const tu = r.get(.unit);
+        if (tu.kind.structure() or !g.targetable(r.e, u.team)) continue;
+        const d = r.get(.pos).p.dist(tp);
+        if (d < tune.r_arena_r) kits.displace(g, r.e, tp, tune.r_arena_r - d + 40.0);
+    }
+    g.emit(.{ .kit = .{ .src = e, .tag = .cord_cage, .p = tp } });
+}

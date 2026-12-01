@@ -56,6 +56,25 @@ pub fn build(b: *std.Build) void {
     }
 
     const host = b.graph.host;
+    const math_tgt = b.createModule(.{ .root_source_file = b.path("src/math.zig"), .target = target, .optimize = optimize });
+    const math_tgt_fast = b.createModule(.{ .root_source_file = b.path("src/math.zig"), .target = target, .optimize = .fast });
+    const math_tgt_safe = b.createModule(.{ .root_source_file = b.path("src/math.zig"), .target = target, .optimize = .safe });
+    const math_host_fast = b.createModule(.{ .root_source_file = b.path("src/math.zig"), .target = host, .optimize = .fast });
+    const math_host_dbg = b.createModule(.{ .root_source_file = b.path("src/math.zig"), .target = host });
+    const mkBake = struct {
+        fn make(bb: *std.Build, tgt: std.Build.ResolvedTarget, opt: std.builtin.OptimizeMode, math_mod: *std.Build.Module) *std.Build.Module {
+            const kit = bb.createModule(.{ .root_source_file = bb.path("studio/src/core/math_only_kit.zig"), .target = tgt, .optimize = opt });
+            kit.addImport("math", math_mod);
+            const bk = bb.createModule(.{ .root_source_file = bb.path("studio/src/mod_bake.zig"), .target = tgt, .optimize = opt });
+            bk.addImport("ui_kit", kit);
+            return bk;
+        }
+    };
+    const bake_tgt = mkBake.make(b, target, optimize, math_tgt);
+    const bake_tgt_fast = mkBake.make(b, target, .fast, math_tgt_fast);
+    const bake_host_fast = mkBake.make(b, host, .fast, math_host_fast);
+    mod.addImport("math", math_tgt);
+    mod.addImport("studio_bake", bake_tgt);
     const gen = b.addExecutable(.{ .name = "style_glsl", .root_module = b.createModule(.{ .root_source_file = b.path("src/style_glsl.zig"), .target = host }) });
     const run_gen = b.addRunArtifact(gen);
     const style_glsl = run_gen.addOutputFileArg("style.glsl");
@@ -79,17 +98,23 @@ pub fn build(b: *std.Build) void {
         };
     }
 
-    // Every mesh is sculpted from SDFs at build time, cached, and loaded at run time (so code edits never relink it).
-    const sculpt = b.addExecutable(.{ .name = "sculpt", .root_module = b.createModule(.{
+    // Every hero is baked from Moon Studio high-res -> low-poly; props/flora/stone/wild are sculpted from SDFs.
+    const sculpt_mod = b.createModule(.{
         .root_source_file = b.path("src/sculpt_main.zig"),
         .target = host,
         .optimize = .fast,
-    }) });
+    });
+    sculpt_mod.addImport("math", math_host_fast);
+    sculpt_mod.addImport("studio_bake", bake_host_fast);
+    const sculpt = b.addExecutable(.{ .name = "sculpt", .root_module = sculpt_mod });
     const run_sculpt = b.addRunArtifact(sculpt);
     const blob = run_sculpt.addOutputFileArg("assets.bin");
     const install_assets = b.addInstallFile(blob, "assets.bin");
     b.getInstallStep().dependOn(&install_assets.step);
-    const land = b.addExecutable(.{ .name = "terrain", .root_module = b.createModule(.{ .root_source_file = b.path("src/terrain_main.zig"), .target = host, .optimize = .fast }) });
+    const land_mod = b.createModule(.{ .root_source_file = b.path("src/terrain_main.zig"), .target = host, .optimize = .fast });
+    land_mod.addImport("math", math_host_fast);
+    land_mod.addImport("studio_bake", bake_host_fast);
+    const land = b.addExecutable(.{ .name = "terrain", .root_module = land_mod });
     const run_land = b.addRunArtifact(land);
     const land_blob = run_land.addOutputFileArg("terrain.bin");
     const install_terrain = b.addInstallFile(land_blob, "terrain.bin");
@@ -110,7 +135,9 @@ pub fn build(b: *std.Build) void {
     run_sfx.has_side_effects = true;
     _ = run_sfx.addOutputFileArg("sounds.bin");
     run_sfx.addArg("zig-out/sfx");
-    const scene = b.addExecutable(.{ .name = "sfx-scene", .root_module = b.createModule(.{ .root_source_file = b.path("src/sfx_main.zig"), .target = host, .optimize = .fast }) });
+    const scene_mod = b.createModule(.{ .root_source_file = b.path("src/sfx_main.zig"), .target = host, .optimize = .fast });
+    scene_mod.addImport("math", math_host_fast);
+    const scene = b.addExecutable(.{ .name = "sfx-scene", .root_module = scene_mod });
     const run_scene = b.addRunArtifact(scene);
     run_scene.has_side_effects = true;
     run_scene.addFileArg(sounds);
@@ -148,6 +175,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
         });
         look_ui_mod.addImport("c", c.createModule());
+        look_ui_mod.addImport("math", math_tgt);
         look_ui_mod.addAnonymousImport("ui.vert", .{ .root_source_file = ui_vert_spv });
         look_ui_mod.addAnonymousImport("ui.frag", .{ .root_source_file = ui_frag_spv });
         if (windows) {
@@ -170,6 +198,8 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
         });
         look_vfx_mod.addImport("c", c.createModule());
+        look_vfx_mod.addImport("math", math_tgt);
+        look_vfx_mod.addImport("studio_bake", bake_tgt);
         for (vfx_shader_names, vfx_spvs) |vn, spv| look_vfx_mod.addAnonymousImport(vn, .{ .root_source_file = spv });
         if (windows) {
             for ([_][]const u8{ "kernel32", "user32", "gdi32" }) |l| look_vfx_mod.linkSystemLibrary(l, .{ .use_pkg_config = .no });
@@ -204,6 +234,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
         });
         ui_kit_mod.addImport("c", studio_c_mod);
+        ui_kit_mod.addImport("math", math_tgt);
 
         const studio_look_mod = b.createModule(.{
             .root_source_file = b.path("studio/src/entry_look.zig"),
@@ -277,6 +308,7 @@ pub fn build(b: *std.Build) void {
             .link_libc = true,
         });
         host_ui_kit_mod.addImport("c", studio_c_mod);
+        host_ui_kit_mod.addImport("math", math_tgt_fast);
 
         const studio_runner_mod = b.createModule(.{
             .root_source_file = b.path("studio/src/entry_runner.zig"),
@@ -371,46 +403,58 @@ pub fn build(b: *std.Build) void {
         b.step("part", "Ultra-fast single-part DLL build & inspect (zero Vulkan/host recompile): -Dpart=<name> -- [preset] [--ref=...]").dependOn(&run_part.step);
     }
 
-    const sketch = b.addExecutable(.{ .name = "sketch", .root_module = b.createModule(.{ .root_source_file = b.path("src/sketch.zig"), .target = host, .optimize = .fast }) });
+    const sketch_mod = b.createModule(.{ .root_source_file = b.path("src/sketch.zig"), .target = host, .optimize = .fast });
+    sketch_mod.addImport("math", math_host_fast);
+    const sketch = b.addExecutable(.{ .name = "sketch", .root_module = sketch_mod });
     b.step("sketch", "Silhouette proposals -> zig-out/look/sketch.png").dependOn(&b.addRunArtifact(sketch).step);
 
-    const plan = b.addExecutable(.{ .name = "plan", .root_module = b.createModule(.{ .root_source_file = b.path("src/plan.zig"), .target = host, .optimize = .fast }) });
+    const plan_mod = b.createModule(.{ .root_source_file = b.path("src/plan.zig"), .target = host, .optimize = .fast });
+    plan_mod.addImport("math", math_host_fast);
+    const plan = b.addExecutable(.{ .name = "plan", .root_module = plan_mod });
     const run_plan = b.addRunArtifact(plan);
     run_plan.has_side_effects = true;
     b.step("plan", "Map plan in flat values -> zig-out/look/plan.png").dependOn(&run_plan.step);
 
-    const sim = b.addExecutable(.{ .name = "moba-sim", .root_module = b.createModule(.{
+    const sim_mod = b.createModule(.{
         .root_source_file = b.path("src/headless.zig"),
         .target = target,
         .optimize = .fast,
-    }) });
+    });
+    sim_mod.addImport("math", math_tgt_fast);
+    const sim = b.addExecutable(.{ .name = "moba-sim", .root_module = sim_mod });
     const run_sim = b.addRunArtifact(sim);
     run_sim.addPassthruArgs();
     b.step("sim", "Run headless bot matches: -- [seeds] [max_minutes]").dependOn(&run_sim.step);
 
-    const simbench = b.addExecutable(.{ .name = "moba-simbench", .root_module = b.createModule(.{
+    const simbench_mod = b.createModule(.{
         .root_source_file = b.path("src/simbench.zig"),
         .target = target,
         .optimize = .fast,
-    }) });
+    });
+    simbench_mod.addImport("math", math_tgt_fast);
+    const simbench = b.addExecutable(.{ .name = "moba-simbench", .root_module = simbench_mod });
     const run_simbench = b.addRunArtifact(simbench);
     run_simbench.addPassthruArgs();
     b.step("simbench", "Sim throughput: -- [threads] [ticks_per_thread] [verify]").dependOn(&run_simbench.step);
 
     // RL environment: a shared library for python/moonrl (docs/rl.md) and its Zig-side benchmark.
-    const rl_lib = b.addLibrary(.{ .linkage = .dynamic, .name = "moonrl", .root_module = b.createModule(.{
+    const rl_lib_mod = b.createModule(.{
         .root_source_file = b.path("src/rl_capi.zig"),
         .target = target,
         .optimize = .fast,
         .link_libc = true,
-    }) });
+    });
+    rl_lib_mod.addImport("math", math_tgt_fast);
+    const rl_lib = b.addLibrary(.{ .linkage = .dynamic, .name = "moonrl", .root_module = rl_lib_mod });
     b.step("rl", "RL environment library -> zig-out/lib/libmoonrl.{dylib,so}").dependOn(&b.addInstallArtifact(rl_lib, .{}).step);
-    const rl_bench = b.addExecutable(.{ .name = "moba-rl-bench", .root_module = b.createModule(.{
+    const rl_bench_mod = b.createModule(.{
         .root_source_file = b.path("src/rl_bench.zig"),
         .target = target,
         .optimize = .fast,
         .link_libc = true,
-    }) });
+    });
+    rl_bench_mod.addImport("math", math_tgt_fast);
+    const rl_bench = b.addExecutable(.{ .name = "moba-rl-bench", .root_module = rl_bench_mod });
     const run_rl_bench = b.addRunArtifact(rl_bench);
     run_rl_bench.addPassthruArgs();
     b.step("rl-bench", "RL batch throughput without Python: -- [envs] [threads] [steps] [frameskip] [5v5|1v1]; -- baseline [matches] [5v5|1v1]").dependOn(&run_rl_bench.step);
@@ -423,6 +467,8 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     test_mod.addOptions("test_config", test_fast_cfg);
+    test_mod.addImport("math", math_tgt);
+    test_mod.addImport("studio_bake", bake_tgt);
     const tests = b.addTest(.{ .root_module = test_mod });
     const run_tests = b.addRunArtifact(tests);
     b.step("test", "Run fast unit tests").dependOn(&run_tests.step);
@@ -435,6 +481,8 @@ pub fn build(b: *std.Build) void {
         .optimize = .fast,
     });
     test_slow_mod.addOptions("test_config", test_slow_cfg);
+    test_slow_mod.addImport("math", math_tgt_fast);
+    test_slow_mod.addImport("studio_bake", bake_tgt_fast);
     const tests_slow = b.addTest(.{ .root_module = test_slow_mod });
     const run_tests_slow = b.addRunArtifact(tests_slow);
     b.step("test-slow", "Run heavy simulation, replay and fuzz tests (fast build)").dependOn(&run_tests_slow.step);
@@ -452,7 +500,9 @@ pub fn build(b: *std.Build) void {
     run_symbols_check.has_side_effects = true;
     run_symbols_check.addArgs(&.{ "--check", "docs/symbols.md" });
 
-    const net = b.addExecutable(.{ .name = "moba-net", .root_module = b.createModule(.{ .root_source_file = b.path("src/net_main.zig"), .target = target, .optimize = .safe }) });
+    const net_mod = b.createModule(.{ .root_source_file = b.path("src/net_main.zig"), .target = target, .optimize = .safe });
+    net_mod.addImport("math", math_tgt_safe);
+    const net = b.addExecutable(.{ .name = "moba-net", .root_module = net_mod });
     const run_net = b.addRunArtifact(net);
     run_net.addPassthruArgs();
     b.step("net", "Protocol tools, JSON on stdout: -- fingerprint|record|verify|bench").dependOn(&run_net.step);
@@ -462,12 +512,16 @@ pub fn build(b: *std.Build) void {
     run_release.addPassthruArgs();
     b.step("release", "Signing key and update packages: -- keygen|pack").dependOn(&run_release.step);
 
-    const gamed = b.addExecutable(.{ .name = "moba-gamed", .root_module = b.createModule(.{ .root_source_file = b.path("src/gamed_main.zig"), .target = target, .optimize = .safe }) });
+    const gamed_mod = b.createModule(.{ .root_source_file = b.path("src/gamed_main.zig"), .target = target, .optimize = .safe });
+    gamed_mod.addImport("math", math_tgt_safe);
+    const gamed = b.addExecutable(.{ .name = "moba-gamed", .root_module = gamed_mod });
     const install_gamed = b.addInstallArtifact(gamed, .{});
     b.step("gamed", "Build the dedicated game server (add -Dtarget=x86_64-linux-musl for the VPS)").dependOn(&install_gamed.step);
     b.step("net-tools", "Install moba-net for scripts that run it directly").dependOn(&b.addInstallArtifact(net, .{}).step);
 
-    const proto = b.addExecutable(.{ .name = "proto", .root_module = b.createModule(.{ .root_source_file = b.path("src/proto_main.zig"), .target = host }) });
+    const proto_mod = b.createModule(.{ .root_source_file = b.path("src/proto_main.zig"), .target = host });
+    proto_mod.addImport("math", math_host_dbg);
+    const proto = b.addExecutable(.{ .name = "proto", .root_module = proto_mod });
     const run_proto = b.addRunArtifact(proto);
     run_proto.has_side_effects = true;
     const argon2 = b.addExecutable(.{ .name = "argon2", .root_module = b.createModule(.{ .root_source_file = b.path("src/argon2_wasm.zig"), .target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .freestanding }), .optimize = .small }) });

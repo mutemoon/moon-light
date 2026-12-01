@@ -3,7 +3,7 @@ const std = @import("std");
 const map = @import("sim/map.zig");
 const png = @import("gfx/png.zig");
 const T = map.terrain;
-const Vec2 = @import("math.zig").Vec2;
+const Vec2 = @import("math").Vec2;
 
 const W = 840;
 var img: [W * W * 3]u8 = undefined;

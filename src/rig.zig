@@ -1,7 +1,7 @@
 //! Character rig: authored poses are hand/foot targets plus torso angles; IK and held-item orientation do the rest.
 //! Space: +x forward, +y up, +z right, character two units tall. Positive rz leans back, positive ry turns left.
 const std = @import("std");
-const math = @import("math.zig");
+const math = @import("math");
 const sk = @import("skeleton.zig");
 const Vec3 = math.Vec3;
 const Mat4 = math.Mat4;
@@ -46,6 +46,7 @@ fn curve(e: Ease, x: f32) f32 {
 pub const Key = struct { t: f32, e: Ease = .io, p: Pose };
 /// One hero's clips, as the animator asks for them (clips_<id>.zig).
 pub const Set = struct {
+    stance: Pose = .{},
     attack_a: *const Clip,
     attack_b: *const Clip,
     casts: [4]*const Clip,

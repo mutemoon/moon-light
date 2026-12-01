@@ -1,7 +1,7 @@
 //! Standalone pure-UI offscreen renderer: no 3D world, no assets.bin, only ui.vert + ui.frag.
 const std = @import("std");
 const c = @import("c");
-const math = @import("math.zig");
+const math = @import("math");
 const style = @import("style.zig");
 const game = @import("sim/game.zig");
 const scene = @import("gfx/scene.zig");

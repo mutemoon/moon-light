@@ -38,7 +38,22 @@ pub const team = [2]RGB{ hex(0x2F7BF0), hex(0xE0402F) };
 /// Jungle monsters' eye slits: a dim lichen glow belonging to neither side.
 pub const wild = hex(0xA8B486);
 /// Each hero owns exactly one hue; every one of its effects is built from it plus `moon` and `gold`.
-pub const hue = [_]RGB{ hex(0xFF9A2E), hex(0xA98BFF) };
+pub const hue = [_]RGB{
+    hex(0xFF9A2E), // warden 磐
+    hex(0xA98BFF), // ash 隙
+    hex(0xE83E36), // pyre 炽
+    hex(0x4BE3B4), // shard 缺
+    hex(0xF2CE5E), // glint 甄
+    hex(0xEC6EB4), // plume 翎
+    hex(0x8EB8FA), // cord 弦
+    hex(0xB83B2E), // grit 砺
+    hex(0x6B48CC), // soot 玄
+    hex(0x28C4FF), // storm 霆
+    hex(0xFF5E2B), // brawl 魁
+};
+pub const sss_warm = hex(0xE87A62);
+pub const anime_rim = hex(0xF5E6D8);
+pub const anime_shadow = hex(0x6E647C);
 
 // Walls and the grass that hides you.
 pub const cliff = hex(0x444A50);
@@ -81,7 +96,10 @@ pub const leaf_top = hex(0x404E40); // crown tops and moss crests: yellow-green,
 
 // ---------------------------------------------------------------- materials
 /// Shader-side surface behaviour. Order is mirrored into GLSL as FAM_*.
-pub const Family = enum(u8) { porcelain, lacquer, gold, silk, stone, glow, leaf, clay, linen, wood, rock };
+pub const Family = enum(u8) {
+    porcelain, lacquer, gold, silk, stone, glow, leaf, clay, linen, wood, rock,
+    anime_skin, anime_hair, anime_cloth, anime_metal, anime_eye,
+};
 /// Contrast budget, loudest last. Targets per hero in docs/art.md, measured by `look -- metrics:K`.
 pub const Tier = enum(u8) { base, second, accent, spark, team };
 
@@ -132,6 +150,17 @@ pub const Mat = enum(u8) {
     silk_wisteria,
     glaze_wisteria,
     ms_wisteria,
+    silk_crimson,
+    glaze_crimson,
+    ms_crimson,
+    // Guofeng anime baked hero materials
+    anime_skin,
+    anime_hair,
+    anime_cloth,
+    anime_cloth_team,
+    anime_metal,
+    anime_eye,
+    anime_glow,
 };
 pub const materials = blk: {
     var t: std.EnumArray(Mat, Material) = .initUndefined();
@@ -170,12 +199,23 @@ pub const materials = blk: {
     t.set(.lumen, .{ .col = lumen, .fam = .glow, .rough = 0.5, .glow = 0.6, .tier = .spark });
     t.set(.moss, .{ .col = hex(0x2F4234), .fam = .linen, .rough = 0.96 });
     t.set(.fungus, .{ .col = fungus, .fam = .clay, .rough = 0.8, .tier = .second });
-    const per_hero = [_][3]Mat{ .{ .silk_amber, .glaze_amber, .ms_amber }, .{ .silk_wisteria, .glaze_wisteria, .ms_wisteria } };
-    for (per_hero, hue) |m, h| {
+    const per_hero = [_][3]Mat{
+        .{ .silk_amber, .glaze_amber, .ms_amber },
+        .{ .silk_wisteria, .glaze_wisteria, .ms_wisteria },
+        .{ .silk_crimson, .glaze_crimson, .ms_crimson },
+    };
+    for (per_hero, hue[0..per_hero.len]) |m, h| {
         t.set(m[0], .{ .col = mix(k(h, 0.62), night, 0.35), .fam = .silk, .rough = 0.78 });
         t.set(m[1], .{ .col = mix(k(h, 0.66), lacquer, 0.18), .fam = .porcelain, .rough = 0.2, .tier = .accent });
         t.set(m[2], .{ .col = h, .fam = .glow, .rough = 0.12, .glow = 0.75, .tier = .spark });
     }
+    t.set(.anime_skin, .{ .col = hex(0xF4CEB6), .fam = .anime_skin, .rough = 0.45, .tier = .accent });
+    t.set(.anime_hair, .{ .col = hex(0x242230), .fam = .anime_hair, .rough = 0.40, .tier = .second });
+    t.set(.anime_cloth, .{ .col = hex(0x3A332E), .fam = .anime_cloth, .rough = 0.65, .tier = .base });
+    t.set(.anime_cloth_team, .{ .col = porcelain, .fam = .anime_cloth, .rough = 0.58, .team = true, .tier = .team });
+    t.set(.anime_metal, .{ .col = hex(0x2D313B), .fam = .anime_metal, .metal = 0.85, .rough = 0.30, .tier = .second });
+    t.set(.anime_eye, .{ .col = gold, .fam = .anime_eye, .rough = 0.15, .glow = 0.18, .tier = .spark });
+    t.set(.anime_glow, .{ .col = gold, .fam = .glow, .rough = 0.15, .glow = 0.75, .tier = .spark });
     break :blk t;
 };
 

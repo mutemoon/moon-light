@@ -1,6 +1,6 @@
 //! Stats, attack orders, projectiles, buffs, and the damage pipeline.
 const std = @import("std");
-const math = @import("../math.zig");
+const math = @import("math");
 const data = @import("data.zig");
 const style = @import("../style.zig");
 const comp = @import("components.zig");
@@ -31,7 +31,7 @@ pub fn heroStats(h: *const comp.Hero, b: *const comp.Buffs) data.Stats {
         else => {},
     };
     if (h.hasPassive(.ap_amp)) s.ap *= 1.25;
-    if (h.kind == .ash) s.lethality += kits.ash.lethality(&h.kit.ash);
+    kits.stats(h, &s);
     s.ms *= (1 + ms) * (1 - slow);
     s.crit = @min(s.crit, 1);
     return s;
@@ -108,7 +108,7 @@ pub fn relightSystem(g: *Game) void {
 }
 
 pub fn reach(g: *Game, e: Entity, t: Entity) f32 {
-    return g.w.get(e, .stats).?.range + g.w.get(e, .unit).?.radius + g.w.get(t, .unit).?.radius;
+    return g.w.get(e, .stats).?.range + g.w.get(e, .unit).?.radius + g.w.get(t, .unit).?.radius + kits.extraRange(g.w.get(e, .hero));
 }
 
 /// Closest enemy within `range` (edge to edge); jungle monsters only when `wild`.
@@ -135,11 +135,11 @@ fn nearestEnemyTo(g: *Game, p: Vec2, to: Vec2, team: u8, range: f32, wild: bool)
     return best;
 }
 
-/// True while an empowered basic attack (开刃 / 魔力强化) is mid-swing and cannot be cancelled.
+/// True while an empowered basic attack (开刃 / 魔力强化 / 技能强化普攻) is mid-swing and cannot be cancelled.
 pub fn unstoppableWindup(g: *const Game, e: Entity) bool {
     const at = g.w.get(e, .attack) orelse return false;
     const b = g.w.get(e, .buffs) orelse return false;
-    return at.windup > 0 and (b.has(.whet) or b.has(.empower));
+    return at.windup > 0 and (b.has(.whet) or b.has(.empower) or kits.empoweredAttack(g, e));
 }
 
 /// Turn orders into movement and attacks.
@@ -157,7 +157,7 @@ pub fn controlSystem(g: *Game) void {
         const b = r.get(.buffs);
         at.cd -= dt;
         const hero = g.w.get(r.e, .hero);
-        const unstoppable = at.windup > 0 and (b.has(.whet) or b.has(.empower)) and g.aimable(at.target, u.team);
+        const unstoppable = at.windup > 0 and (b.has(.whet) or b.has(.empower) or kits.empoweredAttack(g, r.e)) and g.aimable(at.target, u.team);
         const locked = !unstoppable and (b.has(.stun) or m.dash_t > 0 or (if (hero) |h| h.cast_lock > 0 or h.recall > 0 else false));
         if (locked) {
             at.windup = 0;
@@ -227,9 +227,16 @@ pub const Swing = struct { dmg: f32, flags: comp.DamageFlags };
 
 /// One basic attack's damage; `bonus` (隙's 开刃) is added before the crit roll so a crit multiplies it too.
 pub fn swing(g: *Game, e: Entity, bonus: f32) Swing {
+    return swingMod(g, e, bonus, false, 0);
+}
+
+pub fn swingMod(g: *Game, e: Entity, bonus: f32, force_crit: bool, crit_mult: f32) Swing {
     const st = g.w.get(e, .stats).?;
     var s: Swing = .{ .dmg = st.ad + bonus, .flags = .{ .basic = true } };
-    if (st.crit > 0 and g.prng.random().float(f32) < st.crit) {
+    if (force_crit) {
+        s.dmg *= if (crit_mult > 0) crit_mult else (1.75 + st.crit_dmg);
+        s.flags.crit = true;
+    } else if (st.crit > 0 and g.prng.random().float(f32) < st.crit) {
         s.dmg *= 1.75 + st.crit_dmg;
         s.flags.crit = true;
     }
@@ -241,11 +248,11 @@ pub fn launch(g: *Game, e: Entity, target: Entity) void {
     const u = g.w.get(e, .unit).?;
     const at = g.w.get(e, .attack).?;
     u.reveal = 1.2;
-    const whet_bonus = if (u.kind == .hero) kits.ash.takeWhet(g, e) else 0;
-    const sw = swing(g, e, whet_bonus);
+    const mod = if (u.kind == .hero) kits.modifyBasicAttack(g, e, target) else kits.BasicAttackMod{};
+    const sw = swingMod(g, e, mod.bonus, mod.force_crit, mod.crit_mult);
     var dmg = sw.dmg;
     const flags = sw.flags;
-    const hit_style: ?data.Style = if (whet_bonus > 0) .whet else null;
+    const hit_style: ?data.Style = mod.hit_style;
     const tu = g.w.get(target, .unit).?;
     if (u.kind == .tower) {
         dmg = towerShot(g, e, target);
@@ -253,7 +260,15 @@ pub fn launch(g: *Game, e: Entity, target: Entity) void {
         dmg *= 1.6;
     }
     if (at.proj_speed <= 0) {
-        g.hit(.{ .src = e, .dst = target, .amount = dmg, .dtype = .physical, .flags = flags, .style = hit_style });
+        if (mod.true_frac > 0 and !tu.kind.structure()) {
+            g.hit(.{ .src = e, .dst = target, .amount = dmg * (1 - mod.true_frac), .dtype = .physical, .flags = flags, .style = hit_style });
+            g.hit(.{ .src = e, .dst = target, .amount = dmg * mod.true_frac, .dtype = .true_damage, .flags = .{ .basic = true, .proc = true }, .style = hit_style });
+        } else {
+            g.hit(.{ .src = e, .dst = target, .amount = dmg, .dtype = .physical, .flags = flags, .style = hit_style });
+        }
+        if (mod.extra_phys > 0) g.hit(.{ .src = e, .dst = target, .amount = mod.extra_phys, .dtype = .physical, .flags = .{ .proc = true }, .style = hit_style });
+        if (mod.magic_bonus > 0 and !tu.kind.structure()) g.hit(.{ .src = e, .dst = target, .amount = mod.magic_bonus, .dtype = .magic, .flags = .{ .proc = true }, .style = hit_style });
+        if (u.kind == .hero) kits.onBasicAttack(g, e, target);
         return;
     }
     const p = g.w.get(e, .pos).?.p;
@@ -426,6 +441,7 @@ pub fn damageSystem(g: *Game) void {
 
 fn apply(g: *Game, d: types.DamageEvent) void {
     const u = g.aliveUnit(d.dst) orelse return;
+    if (kits.untargetable(g, d.dst) or kits.blocksDamage(g, d.dst, d.src) or kits.realmIsolated(g, d.src, d.dst)) return;
     if (g.w.get(d.dst, .tower)) |t| if (!t.vulnerable) return;
     const wild = g.w.get(d.dst, .wild);
     if (wild) |w| if (w.back) return; // a monster walking home shrugs everything off
@@ -460,7 +476,7 @@ fn apply(g: *Game, d: types.DamageEvent) void {
         raw *= 0.8;
     };
 
-    var amt = mitigate(raw, d.dtype, ss, g.w.get(d.dst, .stats).?.*);
+    var amt = mitigate(raw, d.dtype, ss, g.w.get(d.dst, .stats).?.*) * kits.damageMult(g, d.dst, d.dtype);
     const shown = amt;
 
     if (g.w.get(d.dst, .buffs)) |b| {
@@ -492,7 +508,7 @@ fn apply(g: *Game, d: types.DamageEvent) void {
     hp.hp -= amt;
     hp.last_hit = g.time;
     hp.last_src = d.src;
-    if (g.w.get(d.dst, .hero)) |h| kits.onHurt(h, hp.max, dealt);
+    if (g.w.get(d.dst, .hero)) |h| kits.onHurt(g, d.dst, h, hp.max, dealt, d.dtype);
     if (wild) |w| jungle.provoke(g, w, d.src);
 
     if (sh) |h| {
@@ -501,10 +517,11 @@ fn apply(g: *Game, d: types.DamageEvent) void {
             h.aggro_until = g.time + 2.5;
             credit(hp, d.src, g.time);
         }
+        kits.onDamageDealt(g, d.src, d.dst, h, u, dealt, d.flags);
         const vamp = if (d.flags.basic) ss.lifesteal else if (d.flags.ability) ss.omnivamp else 0;
         if (vamp > 0 and su.?.alive) {
             const shp = g.w.get(d.src, .health).?;
-            shp.hp = @min(shp.max, shp.hp + dealt * vamp);
+            shp.hp = @min(shp.max, shp.hp + dealt * vamp * kits.healAmp(h));
         }
     }
     if (shown >= 1) g.emit(.{ .damage = .{ .p = g.w.get(d.dst, .pos).?.p, .amount = shown, .dtype = d.dtype, .crit = d.flags.crit, .basic = d.flags.basic, .style = d.style, .src = d.src, .dst = d.dst } });
@@ -539,7 +556,7 @@ fn die(g: *Game, e: Entity, killer_in: Entity) void {
         };
     }
     g.emit(.{ .kill = .{ .killer = killer, .victim = e, .victim_kind = u.kind, .team = u.team, .p = pos, .face = g.w.get(e, .pos).?.face, .hero = if (g.w.get(e, .hero)) |h| h.kind else .warden, .tier = if (g.w.get(e, .tower)) |t| t.tier else 0 } });
-    if (g.w.get(killer, .hero)) |kh| kits.ash.onKill(kh, u.kind);
+    if (g.w.get(killer, .hero)) |kh| kits.onKill(g, killer, kh, e, u.kind);
     if (u.kind.wild()) return jungle.slain(g, e, killer, pos);
     const enemy = 1 - u.team;
     switch (u.kind) {
@@ -596,7 +613,7 @@ fn heroDeath(g: *Game, e: Entity, killer: Entity) void {
     const enemy = 1 - u.team;
     h.deaths += 1;
     h.recall = 0;
-    kits.ash.onDeath(h);
+    kits.onDeath(g, e, h);
     h.respawn = 5 + 2 * @as(f32, @floatFromInt(h.level)) + @min(15, g.time / 120);
     g.team_kills[enemy] += 1;
     const bounty = 260 + 60 * @as(f32, @floatFromInt(@min(h.streak, 6)));
@@ -605,12 +622,14 @@ fn heroDeath(g: *Game, e: Entity, killer: Entity) void {
         kh.kills += 1;
         kh.streak +|= 1;
         g.giveGold(killer, bounty, pos);
+        kits.onHeroTakedown(g, killer, e);
     }
     for (hp.credits) |c| {
         if (c.hero.eql(killer) or g.time - c.time > 10) continue;
         if (g.w.get(c.hero, .hero)) |ah| {
             ah.assists += 1;
             g.giveGold(c.hero, 110, pos);
+            kits.onHeroTakedown(g, c.hero, e);
         }
     }
     hp.credits = @splat(.{});

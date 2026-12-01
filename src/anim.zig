@@ -1,7 +1,7 @@
 //! Per-entity animation state. Heroes: clips (clips_*.zig) over procedural locomotion, solved by rig.zig. Dolls and structures: joint matrices.
 //! Local space: +x forward, +y up, +z right. Positive rotZ swings a hanging limb forward.
 const std = @import("std");
-const math = @import("math.zig");
+const math = @import("math");
 const game = @import("sim/game.zig");
 const map = game.map;
 const style = @import("style.zig");
@@ -10,11 +10,37 @@ const rig = @import("rig.zig");
 const gait = @import("gait.zig");
 const clips_warden = @import("clips_warden.zig");
 const clips_ash = @import("clips_ash.zig");
+const clips_pyre = @import("clips_pyre.zig");
+const clips_shard = @import("clips_shard.zig");
+const clips_glint = @import("clips_glint.zig");
+const clips_plume = @import("clips_plume.zig");
+const clips_cord = @import("clips_cord.zig");
+const clips_grit = @import("clips_grit.zig");
+const clips_soot = @import("clips_soot.zig");
+const clips_storm = @import("clips_storm.zig");
+const clips_brawl = @import("clips_brawl.zig");
+
+pub fn heroRig(k: data.HeroKind) usize {
+    return @intFromEnum(k);
+}
+
+pub fn heroAsset(k: data.HeroKind) assets.Asset {
+    return @enumFromInt(@intFromEnum(k));
+}
 
 pub fn clips(k: data.HeroKind) *const rig.Set {
     return switch (k) {
         .warden => &clips_warden.set,
         .ash => &clips_ash.set,
+        .pyre => &clips_pyre.set,
+        .shard => &clips_shard.set,
+        .glint => &clips_glint.set,
+        .plume => &clips_plume.set,
+        .cord => &clips_cord.set,
+        .grit => &clips_grit.set,
+        .soot => &clips_soot.set,
+        .storm => &clips_storm.set,
+        .brawl => &clips_brawl.set,
     };
 }
 const Builder = @import("gfx/builder.zig").Builder;
@@ -136,6 +162,7 @@ pub const Pose = struct {
     spawn: f32 = 1,
     shield: bool = false,
     crack: f32 = 0, // 0..1 damage seams
+    scale: f32 = 1,
 
     /// -1 fully drawn back, +1 fully extended, 0 at rest.
     fn swing(p: Pose) f32 {
@@ -183,10 +210,14 @@ pub const Anim = struct {
             s.set = clips(h.kind);
             p.set = s.set;
             const k = &h.kit.ash;
-            const perched = h.kind == .ash and (k.phase == .run or k.phase == .vault) and k.t > 0;
+            const perched = (h.kind == .ash and (k.phase == .run or k.phase == .vault) and k.t > 0) or (h.kind == .cord and h.kit.cord.e_wall_t > 0);
             s.perch += ((if (perched) @as(f32, 1) else 0) - s.perch) * (1 - @exp(-dt * (if (perched) @as(f32, 30) else 14)));
             p.perch = s.perch;
-            p.perch_lift = if (k.phase == .vault) 0.55 else 0.85;
+            p.perch_lift = if (h.kind == .ash and k.phase == .vault) 0.55 else 0.85;
+            if ((h.kind == .pyre and h.kit.pyre.ult_t > 0) or (h.kind == .shard and h.kit.shard.ult_t > 0)) p.scale = 1.05;
+            if (h.kind == .grit and h.kit.grit.wrath_t > 0) p.scale = 1.04;
+            if (h.kind == .soot and h.kit.soot.realm_t > 0) p.scale = 1.07;
+            if (h.kind == .storm and h.kit.storm.r_t > 0) p.scale = 1.12;
         }
         s.run += (std.math.clamp(speed / 4.5, 0, 1.15) - s.run) * (1 - @exp(-dt * 12));
         if (g.w.has(e, .hero)) {
@@ -216,7 +247,8 @@ pub const Anim = struct {
             p.recall = h.recall > 0;
             s.crack += (game.kits.crackFraction(h, g.w.get(e, .health).?.max) - s.crack) * (1 - @exp(-dt * 6));
             p.crack = s.crack;
-            s.open += ((if (h.kit.shell > 0.12) @as(f32, 1) else 0) - s.open) * (1 - @exp(-dt * (if (h.kit.shell > 0.12) @as(f32, 9) else 16)));
+            const want_open: f32 = if (h.kind == .plume) @min(1.0, @as(f32, @floatFromInt(h.kit.plume.stacks)) * 0.14 + (if (h.kit.plume.w_t > 0) @as(f32, 0.35) else 0)) else if (h.kit.shell > 0.12) 1 else 0;
+            s.open += (want_open - s.open) * (1 - @exp(-dt * (if (want_open > s.open) @as(f32, 9) else 16)));
             s.orbit += dt * (1.4 + 2.2 * s.open);
         }
         p.phase = s.phase;
@@ -243,7 +275,7 @@ fn root(p: Vec2, face: f32, lift: f32, k: f32, ps: Pose) Mat4 {
 
 /// Feet cycle on the ground, hips ride the stride, hammer trails: everything the clips are layered over.
 fn locomotion(p: Pose) rig.Pose {
-    var q: rig.Pose = .{};
+    var q: rig.Pose = p.set.stance;
     const idle = 1 - @min(p.run, 1);
     const r = @min(p.run, 1);
     const br = @sin(p.time * 1.7);
@@ -261,7 +293,8 @@ fn locomotion(p: Pose) rig.Pose {
         run.chest = .{ -0.06, -0.3 * run.hip_r[1], -0.04 - 0.13 * ld };
         run.head = .{ 0.20, -0.3 * run.hip_r[1], -0.10 + 0.07 * ld };
         run.hand_r = .{ 0.10 - 0.05 * ld, -0.34 + 0.02 * c2, 0.20 };
-        run.weapon = .{ 2.00 + 0.05 * c2, 0.25 - 0.05 * ld, -0.1 };
+        run.weapon = if (p.set.stance.weapon[0] < 0) .{ -1.45 + 0.05 * c2, p.set.stance.weapon[1] + 0.1 * ld, p.set.stance.weapon[2] } else .{ 2.00 + 0.05 * c2, 0.25 - 0.05 * ld, -0.1 };
+        run.shield = p.set.stance.shield;
         run.hand_l = .{ 0.16 + 0.14 * ld, -0.42 + 0.03 * ld * ld, -0.08 };
         // The upper body eases into the run; the feet commit at once, or they skate.
         const legs = ease(r / 0.2);
@@ -348,7 +381,7 @@ pub fn hero(b: Builder, kind: data.HeroKind, team: u8, pos: Vec2, face: f32, pos
             const n: usize = if (@abs(st.clip_t - c.hit) < 0.2 and st.clip_t > t0) 4 else 1;
             for (1..n) |k| {
                 const tk = t0 + (st.clip_t - t0) * @as(f32, @floatFromInt(k)) / @as(f32, @floatFromInt(n));
-                const o = rig.solve(@backingInt(kind), m0, blend(base, c, tk, p), .{});
+                const o = rig.solve(heroRig(kind), m0, blend(base, c, tk, p), .{});
                 st.mark(o);
             }
             q = blend(base, c, st.clip_t, p);
@@ -379,18 +412,18 @@ pub fn hero(b: Builder, kind: data.HeroKind, team: u8, pos: Vec2, face: f32, pos
     q.fx[2] = st.open;
     q.fx[1] = st.orbit;
     const bob = if (st.open > 0.01) st.open * (0.10 + 0.03 * @sin(p.time * 3)) else 0;
-    const m = root(pos, face, bob, hero_scale, p).mul(perch_m);
-    const o = rig.solve(@backingInt(kind), m, q, loose(p, st, @min(dt, 0.033)));
+    const m = root(pos, face, bob, hero_scale * p.scale, p).mul(perch_m);
+    const o = rig.solve(heroRig(kind), m, q, loose(p, st, @min(dt, 0.033)));
     st.out = o;
     st.mark(o);
-    b.draw(@fromBackingInt(@intCast(@backingInt(kind))), &o.skin, .{ .team = state.color(team), .hit = p.hit, .frozen = p.frozen, .glow = st.heat, .hue = data.hero(kind).color, .crack = if (st.set.burst != null and st.clip == st.set.burst.?) @max(p.crack, @min(1, st.clip_t / st.clip.?.hit)) else p.crack, .fade = fade });
+    b.draw(heroAsset(kind), &o.skin, .{ .team = state.color(team), .hit = p.hit, .frozen = p.frozen, .glow = st.heat, .hue = data.hero(kind).color, .crack = if (st.set.burst != null and st.clip == st.set.burst.?) @max(p.crack, @min(1, st.clip_t / st.clip.?.hit)) else p.crack, .fade = fade });
 }
 pub const hero_scale: f32 = 1.36;
 
 /// Fixed pose at an arbitrary transform: select screen, dev sheets, corpses.
 pub fn heroPosed(b: Builder, kind: data.HeroKind, team: [3]f32, m: Mat4, q: rig.Pose, p: Pose, lod: u8) void {
-    const o = rig.solve(@backingInt(kind), m, q, loose(p, null, 0));
-    b.draw(@fromBackingInt(@intCast(@backingInt(kind))), &o.skin, .{ .team = team, .flash = p.flash, .glow = q.fx[0], .hue = data.hero(kind).color, .crack = p.crack, .lod = lod });
+    const o = rig.solve(heroRig(kind), m, q, loose(p, null, 0));
+    b.draw(heroAsset(kind), &o.skin, .{ .team = team, .flash = p.flash, .glow = q.fx[0], .hue = data.hero(kind).color, .crack = p.crack, .lod = lod });
 }
 pub fn idlePose(kind: data.HeroKind, p: Pose) rig.Pose {
     var q = p;

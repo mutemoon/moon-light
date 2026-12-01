@@ -6,7 +6,7 @@ const codec = @import("codec.zig");
 const rep = @import("rep.zig");
 const game = @import("../sim/game.zig");
 const data = game.data;
-const Vec2 = @import("../math.zig").Vec2;
+const Vec2 = @import("math").Vec2;
 const Event = game.Event;
 
 fn put(w: *bits.Writer, t: *const rep.Tracker, v: anytype) bits.Error!void {

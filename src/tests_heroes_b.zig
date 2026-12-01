@@ -1,0 +1,234 @@
+//! Unit tests for Milestone 2 heroes: grit (砺), soot (玄), storm (霆), brawl (魁).
+const std = @import("std");
+const game = @import("sim/game.zig");
+const combat = @import("sim/combat.zig");
+const map = @import("sim/map.zig");
+const math = @import("math");
+const data = game.data;
+const Game = game.Game;
+const Vec2 = math.Vec2;
+const expect = std.testing.expect;
+
+fn at(x: f32, y: f32) Vec2 {
+    return .{ .x = 7000 + (x - 53) * 100, .y = 7000 + (y - 53) * 100 };
+}
+fn run(g: *Game, seconds: f32) void {
+    const end = g.time + seconds;
+    while (g.time < end and g.winner == null) g.tick();
+}
+fn duel(kind: data.HeroKind) !*Game {
+    const g = try Game.create(std.testing.allocator, .{ .player = kind, .sandbox = true });
+    while (g.w.get(g.player, .hero).?.level < 18) g.giveXp(g.player, 1000);
+    for (0..5) |_| for (0..4) |i| g.command(g.player, .{ .level = @intCast(3 - i) });
+    g.teleport(g.player, at(47, 53));
+    var tq = g.w.query(&.{ .tower, .stats });
+    while (tq.next()) |r| r.get(.stats).range = 0;
+    g.tick();
+    return g;
+}
+fn put(g: *Game, i: usize, p: Vec2) game.Entity {
+    const e = g.heroes[1][i];
+    g.teleport(e, p);
+    g.w.get(e, .attack).?.cd = 1e9;
+    g.w.get(e, .buffs).?.add(.{ .kind = .stats, .stats = .{ .hp = 1e5 }, .time = 99 });
+    g.tick();
+    return e;
+}
+
+// ------------------------------------------------------------------- grit 砺
+
+test "grit: 5 bleed stacks trigger wrath +50% AD, Q outer heals, W refunds on kill, R resets at rank 3" {
+    const g = try duel(.grit);
+    defer g.destroy();
+    const h = g.w.get(g.player, .hero).?;
+    const foe = put(g, 0, at(49, 53));
+    const fp = g.w.get(foe, .pos).?.p;
+    const ad_base = g.w.get(g.player, .stats).?.ad;
+
+    for (0..5) |_| {
+        combat.launch(g, g.player, foe);
+        run(g, 0.05);
+    }
+    try expect(h.kit.grit.wrath_t > 3.0);
+    try expect(g.w.get(g.player, .stats).?.ad > ad_base * 1.35);
+
+    // Q outer ring heals missing HP.
+    g.w.get(g.player, .health).?.hp = 500;
+    g.teleport(g.player, fp.add(.{ .x = -320, .y = 0 }));
+    g.tick();
+    g.command(g.player, .{ .cast = .{ .slot = 0, .at = fp } });
+    run(g, 0.65);
+    try expect(g.w.get(g.player, .health).?.hp > 500);
+
+    // W kill minion refunds half CD.
+    const minion = g.spawnMinion(.melee, 1, 1, fp.add(.{ .x = -120, .y = 0 }), false);
+    g.w.get(minion, .health).?.hp = 50;
+    g.teleport(g.player, fp.add(.{ .x = -200, .y = 0 }));
+    g.tick();
+    g.command(g.player, .{ .cast = .{ .slot = 1, .at = g.w.get(minion, .pos).?.p } });
+    combat.launch(g, g.player, minion);
+    run(g, 0.15);
+    try expect(h.cd[1] <= 2.6);
+
+    // R kill at rank 3 completely resets R cooldown.
+    g.w.get(foe, .buffs).?.* = .{};
+    g.w.get(foe, .health).?.hp = 100;
+    g.w.get(foe, .health).?.max = 1000;
+    g.teleport(g.player, fp.add(.{ .x = -200, .y = 0 }));
+    g.tick();
+    g.command(g.player, .{ .cast = .{ .slot = 3, .at = fp } });
+    run(g, 0.45);
+    try expect(!g.w.get(foe, .unit).?.alive);
+    try expect(h.cd[3] == 0);
+}
+
+// ------------------------------------------------------------------- soot 玄
+
+test "soot: 3 hits ignite aura, Q isolated bonus, W shield->heal, R isolates realm & steals stats" {
+    const g = try duel(.soot);
+    defer g.destroy();
+    const h = g.w.get(g.player, .hero).?;
+    const foe = put(g, 0, at(49, 53));
+    const fp = g.w.get(foe, .pos).?.p;
+
+    for (0..3) |_| {
+        combat.launch(g, g.player, foe);
+        run(g, 0.05);
+    }
+    try expect(h.kit.soot.aura_t > 2.0);
+
+    // Q isolated > multi-target.
+    const hp_iso0 = g.w.get(foe, .health).?.hp;
+    g.command(g.player, .{ .cast = .{ .slot = 0, .at = fp } });
+    run(g, 0.55);
+    const dmg_iso = hp_iso0 - g.w.get(foe, .health).?.hp;
+
+    h.cd[0] = 0;
+    _ = put(g, 1, fp.add(.{ .x = 40, .y = 0 }));
+    const hp_m0 = g.w.get(foe, .health).?.hp;
+    g.command(g.player, .{ .cast = .{ .slot = 0, .at = fp } });
+    run(g, 0.55);
+    const dmg_multi = hp_m0 - g.w.get(foe, .health).?.hp;
+    try expect(dmg_iso > dmg_multi * 1.1);
+
+    // W stores pool & heals on recast.
+    g.hit(.{ .src = foe, .dst = g.player, .amount = 800, .dtype = .physical });
+    run(g, 0.05);
+    try expect(h.kit.soot.pool > 20);
+    g.w.get(g.player, .health).?.hp = 400;
+    g.command(g.player, .{ .cast = .{ .slot = 1, .at = fp } });
+    run(g, 0.30);
+    g.command(g.player, .{ .cast = .{ .slot = 1, .at = fp } });
+    run(g, 0.10);
+    try expect(g.w.get(g.player, .health).?.hp > 400);
+
+    // R isolates outside attackers and steals stats on kill.
+    const outsider = g.heroes[1][1];
+    g.command(g.player, .{ .cast = .{ .slot = 3, .at = fp } });
+    run(g, 0.45);
+    try expect(h.kit.soot.realm_t > 4.0);
+    const my_hp_r = g.w.get(g.player, .health).?.hp;
+    g.hit(.{ .src = outsider, .dst = g.player, .amount = 500, .dtype = .true_damage });
+    run(g, 0.05);
+    try expect(g.w.get(g.player, .health).?.hp >= my_hp_r - 1.0);
+
+    g.w.get(foe, .buffs).?.* = .{};
+    g.w.get(foe, .health).?.hp = 50;
+    g.hit(.{ .src = g.player, .dst = foe, .amount = 500, .dtype = .true_damage });
+    run(g, 0.10);
+    try expect(h.kit.soot.steal_stats.hp > 0);
+    try expect(h.kit.soot.echo_t > 3.0);
+}
+
+// ------------------------------------------------------------------ storm 霆
+
+test "storm: W mark 2nd bite heals, E shield inside circle, R disables nearby enemy tower" {
+    const g = try duel(.storm);
+    defer g.destroy();
+    const h = g.w.get(g.player, .hero).?;
+    const foe = put(g, 0, at(49, 53));
+    const fp = g.w.get(foe, .pos).?.p;
+
+    // Q stuns on next basic.
+    g.command(g.player, .{ .cast = .{ .slot = 0, .at = fp } });
+    combat.launch(g, g.player, foe);
+    run(g, 0.05);
+    try expect(g.w.get(foe, .buffs).?.has(.stun));
+
+    // W mark -> W2 double dmg & heal.
+    g.w.get(g.player, .health).?.hp = 500;
+    g.command(g.player, .{ .cast = .{ .slot = 1, .at = fp } });
+    run(g, 0.25);
+    try expect(h.kit.storm.w_mark_dst.eql(foe));
+    h.cd[1] = 0;
+    g.command(g.player, .{ .cast = .{ .slot = 1, .at = fp } });
+    run(g, 0.25);
+    try expect(g.w.get(g.player, .health).?.hp > 520);
+
+    // E grants shield when storm stands inside at detonation.
+    g.command(g.player, .{ .cast = .{ .slot = 2, .at = g.w.get(g.player, .pos).?.p } });
+    run(g, 1.45);
+    try expect(g.w.get(g.player, .buffs).?.has(.shield));
+
+    // R disables nearby enemy tower.
+    var tq = g.w.query(&.{ .tower, .unit, .pos });
+    var enemy_tower: game.Entity = .none;
+    var tw_p: Vec2 = .{};
+    while (tq.next()) |r| if (r.get(.unit).kind == .tower and r.get(.unit).team == 1) {
+        enemy_tower = r.e;
+        tw_p = r.get(.pos).p;
+        break;
+    };
+    g.teleport(g.player, tw_p.add(.{ .x = -250, .y = 0 }));
+    g.tick();
+    g.command(g.player, .{ .cast = .{ .slot = 3, .at = tw_p } });
+    run(g, 0.60);
+    try expect(g.w.get(enemy_tower, .tower).?.disabled > 3.0);
+}
+
+// ------------------------------------------------------------------ brawl 魁
+
+test "brawl: passive stores grit, W converts to shield + center true dmg, E stuns both sides, R carries & slams" {
+    const g = try duel(.brawl);
+    defer g.destroy();
+    const h = g.w.get(g.player, .hero).?;
+    const f0 = put(g, 0, at(49, 53));
+    const f1 = put(g, 1, at(45, 53));
+
+    // Passive stores physical dmg taken as grit.
+    g.hit(.{ .src = f0, .dst = g.player, .amount = 800, .dtype = .physical });
+    run(g, 0.05);
+    try expect(h.kit.brawl.grit > 200);
+
+    // E between two foes stuns both.
+    g.teleport(g.player, at(47, 53));
+    g.tick();
+    g.command(g.player, .{ .cast = .{ .slot = 2, .at = at(49, 53) } });
+    run(g, 0.30);
+    try expect(g.w.get(f0, .buffs).?.has(.stun));
+    try expect(g.w.get(f1, .buffs).?.has(.stun));
+
+    // W empties grit into shield and deals true dmg on center line.
+    g.hit(.{ .src = f0, .dst = g.player, .amount = 800, .dtype = .physical });
+    run(g, 0.05);
+    const f0p = g.w.get(f0, .pos).?.p;
+    g.teleport(g.player, f0p.add(.{ .x = -200, .y = 0 }));
+    g.tick();
+    g.events.clearRetainingCapacity();
+    g.command(g.player, .{ .cast = .{ .slot = 1, .at = f0p } });
+    run(g, 0.35);
+    try expect(h.kit.brawl.grit == 0);
+    try expect(g.w.get(g.player, .buffs).?.has(.shield));
+    var saw_true = false;
+    for (g.events.items) |ev| if (ev == .damage and ev.damage.dtype == .true_damage) {
+        saw_true = true;
+    };
+    try expect(saw_true);
+
+    // R grabs enemy hero and slams into area slow.
+    g.teleport(g.player, f0p.add(.{ .x = -120, .y = 0 }));
+    g.tick();
+    g.command(g.player, .{ .cast = .{ .slot = 3, .at = f0p.add(.{ .x = 200, .y = 0 }) } });
+    run(g, 0.80);
+    try expect(g.w.get(f0, .buffs).?.has(.slow));
+}

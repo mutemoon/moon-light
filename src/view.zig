@@ -1,6 +1,6 @@
 //! Turns simulation state into a draw list: world meshes, decals and camera maths.
 const std = @import("std");
-const math = @import("math.zig");
+const math = @import("math");
 const game = @import("sim/game.zig");
 const rnd = @import("gfx/renderer.zig");
 const style = @import("style.zig");
@@ -442,14 +442,16 @@ pub fn build(g: *Game, b_in: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f
 }
 
 /// Hero-select stage: full-detail models on lit pedestals.
-pub fn showcase(b: Builder, time: f32, hovered: ?usize) void {
+pub fn showcase(b: Builder, time: f32, hovered: ?usize, offset: usize) void {
     tiles(b, .{ .x = Camera.stage.x, .y = -Camera.stage.z }, 60);
-    for (0..data.hero_count) |i| {
+    const off = @min(offset, data.hero_count - 3);
+    for (0..3) |i| {
+        const idx = off + i;
         const f = slotOffset(i);
         const o = Camera.stage.add(.init(f * 3.7, 0, 0));
-        const kind: data.HeroKind = @fromBackingInt(@intCast(i));
+        const kind: data.HeroKind = @fromBackingInt(@intCast(idx));
         const col = data.hero(kind).color;
-        const hot: f32 = if (hovered == i) 1 else 0;
+        const hot: f32 = if (hovered == idx) 1 else 0;
         b.prop(.pedestal, Mat4.trs(o, pi2 / 4, 0, .init(0.95, 1, 0.95)), col);
         b.decalX(.{ .x = o.x, .y = -o.z }, 1.2, 1.2, col, 0.4 + hot * 0.5, .dial, 0, 1 - f * 0.45 - 0.4, 0.07, 1, 0, f);
         const yaw = -pi2 + 0.32 - f * 0.12 + @sin(time * 0.5 + f) * 0.14;

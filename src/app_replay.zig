@@ -77,7 +77,7 @@ pub fn openList(a: *App) void {
 /// The front menu's replay list, drawn over the line-up. Esc or a pick closes it.
 pub fn list(a: *App, b: view.Builder, time: f32, escape: bool) !void {
     const found = &a.picking.?;
-    view.showcase(b, time, null);
+    view.showcase(b, time, null, 0);
     a.g.events.clearRetainingCapacity();
     const choice = replay_view.picker(&a.ui, found.items);
     if (choice == .open) try watch(a, found.items[choice.open].path);

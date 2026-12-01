@@ -6,7 +6,7 @@
 const std = @import("std");
 const game = @import("sim/game.zig");
 const hash = @import("sim/hash.zig");
-const math = @import("math.zig");
+const math = @import("math");
 
 const Job = struct {
     id: u64,

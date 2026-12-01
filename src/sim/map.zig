@@ -1,6 +1,6 @@
 //! Lanes, structures and spots read from moon.map (via terrain.zig), and the navigation grid.
 const std = @import("std");
-const math = @import("../math.zig");
+const math = @import("math");
 pub const terrain = @import("terrain.zig");
 const Vec2 = math.Vec2;
 

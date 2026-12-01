@@ -1,0 +1,272 @@
+//! 缺 (Shard): 聚芒三层充能、Q 折舞三段突斩与穿墙、W 震鸣眩晕、E 釉步无阻穿插、R 续刃/斩月。
+const std = @import("std");
+const math = @import("math");
+const data = @import("data.zig");
+const comp = @import("components.zig");
+const game = @import("game.zig");
+const types = @import("types.zig");
+const abilities = @import("abilities.zig");
+const movement = @import("movement.zig");
+const kits = @import("kits.zig");
+
+const Game = game.Game;
+const Entity = types.Entity;
+const Vec2 = math.Vec2;
+const Ability = data.Ability;
+const dt = types.dt;
+const tune = data.shard;
+
+pub const State = struct {
+    passive_stacks: u8 = 0,
+    passive_t: f32 = 0,
+    q_stage: u8 = 0,
+    q_win: f32 = 0,
+    q_full_cd: f32 = 0,
+    ult_t: f32 = 0,
+    ult_rank: u8 = 1,
+    r2_used: bool = false,
+    r_cd_left: f32 = 0,
+    r_full_cd: f32 = 0,
+};
+
+fn levelT(level: u8) f32 {
+    return @as(f32, @floatFromInt(level -| 1)) / @as(f32, data.max_level - 1);
+}
+
+pub fn extraRange(h: *const comp.Hero) f32 {
+    return if (h.kind == .shard and h.kit.shard.ult_t > 0) tune.r_range_bonus else 0;
+}
+
+pub fn stats(h: *const comp.Hero, s: *data.Stats) void {
+    if (h.kind != .shard or h.kit.shard.ult_t <= 0) return;
+    s.ad *= 1.0 + tune.r_ad_pct;
+}
+
+pub fn canCastDuringDash(h: *const comp.Hero, slot: u8) bool {
+    return h.kind == .shard and slot <= 3;
+}
+
+pub fn addStack(h: *comp.Hero) void {
+    if (h.kind != .shard) return;
+    const k = &h.kit.shard;
+    k.passive_stacks = @min(tune.stack_cap, k.passive_stacks + 1);
+    k.passive_t = tune.stack_dur;
+}
+
+pub fn takeBasicBonus(h: *comp.Hero, st: data.Stats, target: *const comp.Unit) f32 {
+    const k = &h.kit.shard;
+    if (k.passive_stacks == 0) return 0;
+    k.passive_stacks -= 1;
+    if (k.passive_stacks == 0) k.passive_t = 0;
+    const pct = tune.passive_ad_min + (tune.passive_ad_max - tune.passive_ad_min) * levelT(h.level);
+    var bonus = st.ad * pct;
+    if (target.kind.structure()) bonus *= 0.5 else if (target.kind.wild()) bonus += tune.passive_wild_bonus;
+    return bonus;
+}
+
+pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
+    _ = g;
+    _ = e;
+    const k = &h.kit.shard;
+    if (k.passive_t > 0) {
+        k.passive_t -= dt;
+        if (k.passive_t <= 0) {
+            k.passive_t = 0;
+            k.passive_stacks = 0;
+        }
+    }
+    if (k.q_win > 0 and h.cast.slot != 0) {
+        k.q_win -= dt;
+        if (k.q_win <= 0) {
+            k.q_win = 0;
+            k.q_stage = 0;
+            h.cd[0] = k.q_full_cd;
+            h.cd_max[0] = k.q_full_cd;
+        }
+    }
+    if (k.r_cd_left > 0) k.r_cd_left = @max(0, k.r_cd_left - dt);
+    if (k.ult_t > 0) {
+        k.ult_t -= dt;
+        if (k.ult_t <= 0) {
+            k.ult_t = 0;
+            if (!k.r2_used) {
+                h.cd[3] = k.r_cd_left;
+                h.cd_max[3] = k.r_full_cd;
+            }
+            k.r2_used = false;
+        }
+    }
+}
+
+pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) bool {
+    const k = &h.kit.shard;
+    if (slot == 0 and abilities.ready(h, 0) and k.q_stage == 0) {
+        k.q_full_cd = data.hero(.shard).abilities[0].cooldown(h.rank[0], g.w.get(e, .stats).?.*);
+        return false;
+    }
+    if (slot == 2) return castE(g, e, h, cursor);
+    return false;
+}
+
+fn castE(g: *Game, e: Entity, h: *comp.Hero, cursor: Vec2) bool {
+    if (!abilities.ready(h, 2)) return false;
+    const b = g.w.get(e, .buffs).?;
+    if (b.has(.stun) or b.has(.root)) return false;
+    const a = &data.hero(.shard).abilities[2];
+    const st = g.w.get(e, .stats).?.*;
+    const pos = g.w.get(e, .pos).?;
+    const m = g.w.get(e, .mover).?;
+    const dir = cursor.sub(pos.p).norm();
+    var dist = @min(cursor.sub(pos.p).len(), a.range);
+    if (dist < 100) dist = a.range;
+    // E cannot cross walls: clamp at first unwalkable step.
+    var l: f32 = 25;
+    var walk_l: f32 = 0;
+    while (l <= dist) : (l += 25) {
+        if (!g.nav.walkable(pos.p.add(dir.mul(l)))) break;
+        walk_l = l;
+    }
+    const end = pos.p.add(dir.mul(walk_l));
+    if (walk_l > 20) movement.dashTo(m, pos.p, end, 1500, 255);
+    const rk: f32 = @floatFromInt(h.rank[2] -| 1);
+    const bonus_ad = @max(0, st.ad - (data.hero(.shard).base.ad + data.hero(.shard).per.ad * @as(f32, @floatFromInt(h.level -| 1))));
+    const sh = a.shield + a.shield_per * rk + bonus_ad * 1.10;
+    b.add(.{ .kind = .shield, .value = sh, .time = 1.0 });
+    g.w.get(e, .unit).?.reveal = 1.2;
+    h.recall = 0;
+    h.cd[2] = a.cooldown(h.rank[2], st);
+    h.cd_max[2] = h.cd[2];
+    pos.face = dir.angle();
+    addStack(h);
+    g.emit(.{ .release = .{ .src = e, .slot = 2, .p = pos.p, .dir = pos.face, .a = a } });
+    return true;
+}
+
+pub fn special(g: *Game, e: Entity, a: *const Ability, dmg: f32, cursor: Vec2) void {
+    switch (a.style) {
+        .shard_q => castQ(g, e, a, cursor),
+        .shard_w => castW(g, e, a),
+        .shard_r => castR(g, e, a, cursor),
+        else => _ = dmg,
+    }
+}
+
+fn bonusAd(h: *const comp.Hero, st: data.Stats) f32 {
+    const d = data.hero(.shard);
+    const base_ad = d.base.ad + d.per.ad * @as(f32, @floatFromInt(h.level -| 1));
+    return @max(0, st.ad - base_ad);
+}
+
+fn castQ(g: *Game, e: Entity, a: *const Ability, cursor: Vec2) void {
+    const h = g.w.get(e, .hero).?;
+    const k = &h.kit.shard;
+    const pos = g.w.get(e, .pos).?;
+    const u = g.w.get(e, .unit).?;
+    const st = g.w.get(e, .stats).?.*;
+    const m = g.w.get(e, .mover).?;
+    const stage = k.q_stage;
+    const dir = cursor.sub(pos.p).norm();
+    pos.face = dir.angle();
+
+    var end = pos.p;
+    if (stage < 2) {
+        var l: f32 = 25;
+        while (l <= a.range) : (l += 25) {
+            if (!g.nav.walkable(pos.p.add(dir.mul(l)))) break;
+            end = pos.p.add(dir.mul(l));
+        }
+    } else {
+        // Q3 leaps forward and can cross thin walls if landing is walkable.
+        var l: f32 = a.range + 40;
+        while (l > 40 and !g.nav.walkable(pos.p.add(dir.mul(l)))) l -= 25;
+        end = pos.p.add(dir.mul(if (g.nav.walkable(pos.p.add(dir.mul(l)))) l else 0));
+    }
+    const start = pos.p;
+    if (end.dist(start) > 20) movement.dashTo(m, start, end, 1450, 255);
+    g.w.get(e, .attack).?.cd = 0; // Reset AA timer on every Q cast.
+
+    const rk: f32 = @floatFromInt(h.rank[0] -| 1);
+    const ratio = a.ad + 0.05 * rk;
+    const q_dmg = a.dmg + a.dmg_per * rk + bonusAd(h, st) * ratio;
+    const mult: f32 = if (k.ult_t > 0) 1.25 else 1.0;
+    const hit_r = (if (stage == 2) a.radius + 60.0 else a.radius) * mult;
+
+    var q = g.w.query(&.{ .unit, .pos, .health });
+    while (q.next()) |r| {
+        const tu = r.get(.unit);
+        if (tu.kind.structure() or !g.targetable(r.e, u.team)) continue;
+        if (Vec2.segDist(r.get(.pos).p, start, end) > hit_r + tu.radius) continue;
+        g.hit(.{ .src = e, .dst = r.e, .amount = q_dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .shard_q });
+        if (stage == 2) {
+            kits.displace(g, r.e, end, tune.q_knockback);
+            if (g.w.get(r.e, .buffs)) |tb| tb.add(.{ .kind = .stun, .time = a.cc_dur });
+        }
+    }
+    g.emit(.{ .kit = .{ .src = e, .tag = .shard_q, .p = start, .to = end, .seg = stage } });
+
+    if (stage < 2) {
+        k.q_stage = stage + 1;
+        k.q_win = tune.q_window;
+        h.cd[0] = tune.q_recast_lock;
+        h.cd_max[0] = tune.q_recast_lock;
+    } else {
+        k.q_stage = 0;
+        k.q_win = 0;
+        h.cd[0] = k.q_full_cd;
+        h.cd_max[0] = k.q_full_cd;
+    }
+}
+
+fn castW(g: *Game, e: Entity, a: *const Ability) void {
+    const h = g.w.get(e, .hero).?;
+    const pos = g.w.get(e, .pos).?;
+    const u = g.w.get(e, .unit).?;
+    const st = g.w.get(e, .stats).?.*;
+    const rk: f32 = @floatFromInt(h.rank[1] -| 1);
+    const dmg = a.dmg + a.dmg_per * rk + bonusAd(h, st) * a.ad;
+    const rad: f32 = if (h.kit.shard.ult_t > 0) 360.0 else a.radius;
+    g.emit(.{ .area = .{ .p = pos.p, .dir = pos.face, .radius = rad, .a = a, .src = e } });
+    abilities.circle(g, e, u.team, pos.p, rad, a, dmg, 0);
+}
+
+fn castR(g: *Game, e: Entity, a: *const Ability, cursor: Vec2) void {
+    const h = g.w.get(e, .hero).?;
+    const k = &h.kit.shard;
+    const pos = g.w.get(e, .pos).?;
+    const u = g.w.get(e, .unit).?;
+    const st = g.w.get(e, .stats).?.*;
+    if (k.ult_t <= 0) {
+        k.ult_rank = std.math.clamp(h.rank[3], 1, 3);
+        k.ult_t = tune.r_dur;
+        k.r2_used = false;
+        k.r_full_cd = a.cooldown(k.ult_rank, st);
+        k.r_cd_left = k.r_full_cd;
+        h.cd[3] = 0.5;
+        h.cd_max[3] = 0.5;
+        g.emit(.{ .kit = .{ .src = e, .tag = .shard_r, .p = pos.p, .seg = 0 } });
+        return;
+    }
+    // R2: Wind Slash cone execute.
+    k.r2_used = true;
+    k.ult_t = 0;
+    h.cd[3] = k.r_cd_left;
+    h.cd_max[3] = k.r_full_cd;
+    const dir = cursor.sub(pos.p).norm();
+    pos.face = dir.angle();
+    const rk: f32 = @floatFromInt(k.ult_rank -| 1);
+    const base_dmg = a.dmg + a.dmg_per * rk + bonusAd(h, st) * a.ad;
+
+    var q = g.w.query(&.{ .unit, .pos, .health });
+    while (q.next()) |r| {
+        const tu = r.get(.unit);
+        if (tu.kind.structure() or !g.targetable(r.e, u.team)) continue;
+        const d = r.get(.pos).p.sub(pos.p);
+        if (d.len() > a.range + tu.radius) continue;
+        if (d.len() > 80 and @abs(math.lerpAngle(0, d.angle() - pos.face, 1)) > tune.r_angle) continue;
+        const hp = r.get(.health);
+        const missing = std.math.clamp(1.0 - hp.hp / @max(hp.max, 1), 0, 1);
+        const total = base_dmg * (1.0 + 2.0 * missing);
+        g.hit(.{ .src = e, .dst = r.e, .amount = total, .dtype = .physical, .flags = .{ .ability = true }, .style = .shard_r });
+    }
+    g.emit(.{ .kit = .{ .src = e, .tag = .shard_r, .p = pos.p, .to = dir, .seg = 1 } });
+}

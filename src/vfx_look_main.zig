@@ -2,7 +2,7 @@
 //! `zig build look-vfx -- <hero>:<A|Q|W|E|R|hit> [mp4|png]` -> zig-out/look/vfx_<hero>_<skill>.<mp4|png>
 const std = @import("std");
 const c = @import("c");
-const math = @import("math.zig");
+const math = @import("math");
 const style = @import("style.zig");
 const assets = @import("assets.zig");
 const sk = @import("skeleton.zig");
@@ -408,6 +408,15 @@ fn setupSkill(g: *game.Game, kind: Kind, skill: Skill) Vec2 {
     switch (kind) {
         .warden => k.cracks = game.kits.crackCap(g.w.get(g.player, .health).?.max) * 0.8,
         .ash => k.ash.stacks = 90,
+        .pyre => k.pyre.passive_cd = 0,
+        .shard => k.shard.passive_stacks = 3,
+        .glint => k.glint.vital_t = 4,
+        .plume => k.plume.stacks = 4,
+        .cord => k.cord.shield_cd = 0,
+        .grit => k.grit.wrath_t = 5,
+        .soot => k.soot.aura_t = 4,
+        .storm => k.storm.passive_icd = 0,
+        .brawl => k.brawl.grit = 500,
     }
     const target = u(arena + 5, 39);
     switch (skill) {
@@ -570,18 +579,38 @@ pub fn main(init: std.process.Init) !void {
     var hit_idx: usize = 0;
     const hit_times = [_]f32{ 0.05, 0.55, 1.05, 1.55, 2.05 };
     const HitRow = struct { amt: f32, dtype: game.data.DamageType, flags: game.comp.DamageFlags, style: ?game.data.Style };
-    const hit_rows: [5]HitRow = if (spec.kind == .warden) .{
-        .{ .amt = 160, .dtype = .physical, .flags = .{ .basic = true }, .style = null },
-        .{ .amt = 380, .dtype = .physical, .flags = .{ .basic = true, .crit = true }, .style = null },
-        .{ .amt = 340, .dtype = .physical, .flags = .{ .ability = true }, .style = .cleave },
-        .{ .amt = 320, .dtype = .physical, .flags = .{ .ability = true }, .style = .charge },
-        .{ .amt = 520, .dtype = .physical, .flags = .{ .ability = true }, .style = .sunder },
-    } else .{
-        .{ .amt = 160, .dtype = .physical, .flags = .{ .basic = true }, .style = null },
-        .{ .amt = 340, .dtype = .physical, .flags = .{ .basic = true }, .style = .whet },
-        .{ .amt = 300, .dtype = .physical, .flags = .{ .basic = true }, .style = .whirl },
-        .{ .amt = 320, .dtype = .physical, .flags = .{ .ability = true }, .style = .vault },
-        .{ .amt = 520, .dtype = .physical, .flags = .{ .ability = true }, .style = .grove },
+    const hit_rows: [5]HitRow = switch (spec.kind) {
+        .warden => .{
+            .{ .amt = 160, .dtype = .physical, .flags = .{ .basic = true }, .style = null },
+            .{ .amt = 380, .dtype = .physical, .flags = .{ .basic = true, .crit = true }, .style = null },
+            .{ .amt = 340, .dtype = .physical, .flags = .{ .ability = true }, .style = .cleave },
+            .{ .amt = 320, .dtype = .physical, .flags = .{ .ability = true }, .style = .charge },
+            .{ .amt = 520, .dtype = .physical, .flags = .{ .ability = true }, .style = .sunder },
+        },
+        .ash => .{
+            .{ .amt = 160, .dtype = .physical, .flags = .{ .basic = true }, .style = null },
+            .{ .amt = 340, .dtype = .physical, .flags = .{ .basic = true }, .style = .whet },
+            .{ .amt = 300, .dtype = .physical, .flags = .{ .basic = true }, .style = .whirl },
+            .{ .amt = 320, .dtype = .physical, .flags = .{ .ability = true }, .style = .vault },
+            .{ .amt = 520, .dtype = .physical, .flags = .{ .ability = true }, .style = .grove },
+        },
+        .pyre => .{
+            .{ .amt = 160, .dtype = .physical, .flags = .{ .basic = true }, .style = null },
+            .{ .amt = 380, .dtype = .physical, .flags = .{ .basic = true, .crit = true }, .style = null },
+            .{ .amt = 340, .dtype = .physical, .flags = .{ .ability = true }, .style = .pyre_q },
+            .{ .amt = 240, .dtype = .physical, .flags = .{ .ability = true }, .style = .pyre_w },
+            .{ .amt = 480, .dtype = .physical, .flags = .{ .ability = true }, .style = .pyre_r },
+        },
+        else => blk: {
+            const ab = &game.data.hero(spec.kind).abilities;
+            break :blk .{
+                .{ .amt = 160, .dtype = .physical, .flags = .{ .basic = true }, .style = null },
+                .{ .amt = 360, .dtype = .physical, .flags = .{ .basic = true, .crit = true }, .style = null },
+                .{ .amt = 300, .dtype = ab[0].dtype, .flags = .{ .ability = true }, .style = ab[0].style },
+                .{ .amt = 260, .dtype = ab[1].dtype, .flags = .{ .ability = true }, .style = ab[1].style },
+                .{ .amt = 460, .dtype = ab[3].dtype, .flags = .{ .ability = true }, .style = ab[3].style },
+            };
+        },
     };
 
     var t_clip: f32 = 0;

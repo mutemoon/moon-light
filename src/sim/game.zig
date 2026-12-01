@@ -1,6 +1,6 @@
 //! Match state, fixed-step scheduler, spawning, orders and economy.
 const std = @import("std");
-const math = @import("../math.zig");
+const math = @import("math");
 const ecs = @import("../ecs.zig");
 pub const data = @import("data.zig");
 pub const map = @import("map.zig");
@@ -318,7 +318,7 @@ pub const Game = struct {
     /// A living enemy of `team` that is currently allowed to take damage.
     pub fn targetable(g: *Game, e: Entity, team: u8) bool {
         const u = g.aliveUnit(e) orelse return false;
-        if (u.team == team) return false;
+        if (u.team == team or kits.untargetable(g, e)) return false;
         if (g.w.get(e, .tower)) |t| return t.vulnerable;
         return true;
     }
@@ -449,8 +449,7 @@ pub const Game = struct {
         if (c != .recall) h.recall = 0;
         switch (c) {
             .move => |p| {
-                if (h.kind == .ash and h.kit.ash.phase == .vault and h.kit.ash.t > 0) {
-                    kits.ash.vaultRelease(g, e, p);
+                if (kits.onMoveOrder(g, e, p)) {
                     o.* = .{};
                     return;
                 }
@@ -459,8 +458,7 @@ pub const Game = struct {
             },
             .attack => |t| {
                 if (!g.aimable(t, u.team)) return;
-                if (h.kind == .ash and h.kit.ash.phase == .vault and h.kit.ash.t > 0) {
-                    kits.ash.vaultRelease(g, e, g.w.get(t, .pos).?.p);
+                if (kits.onMoveOrder(g, e, g.w.get(t, .pos).?.p)) {
                     o.* = .{};
                     return;
                 }
@@ -474,7 +472,7 @@ pub const Game = struct {
                 movement.stop(g.w.get(e, .mover).?);
             },
             .cast => |k| abilities.cast(g, e, k.slot, k.at),
-            .aim => |p| kits.ash.aim(g, e, p),
+            .aim => |p| kits.aim(g, e, p),
             .blink => |p| {
                 const b = g.w.get(e, .buffs).?;
                 if (h.blink_cd > 0 or b.has(.stun) or b.has(.root)) return;
@@ -482,7 +480,7 @@ pub const Game = struct {
                 const d = p.sub(pos.p);
                 const l = @min(d.len(), blink_range);
                 g.flash(pos.p, e, .blink);
-                pos.p = g.nav.snap(pos.p.add(d.norm().mul(l)));
+                pos.p = kits.clampPos(g, e, g.nav.snap(pos.p.add(d.norm().mul(l))));
                 pos.prev = pos.p;
                 g.flash(pos.p, e, .blink);
                 h.blink_cd = 180;

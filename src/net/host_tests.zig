@@ -157,7 +157,7 @@ test "fog: a hero in brush is absent from the enemy's bytes and back when it act
                 const deep = for ([_][2]f32{ .{ 1.5, 0 }, .{ -1.5, 0 }, .{ 0, 1.5 }, .{ 0, -1.5 } }) |o| {
                     if (T.brushAt(.{ .x = x + o[0], .y = y + o[1] }) != id) break false;
                 } else true;
-                if (deep) break :blk @import("../math.zig").Vec2{ .x = x * 100, .y = y * 100 };
+                if (deep) break :blk @import("math").Vec2{ .x = x * 100, .y = y * 100 };
             }
         }
         return error.NoBrush;
@@ -260,7 +260,7 @@ test "prediction: the hero starts walking on the next step despite 200 ms of lag
     defer Local.g.?.destroy();
     var dummy: u8 = 0;
     const out: host_mod.Out = .{ .ctx = &dummy, .send = Pipe.send };
-    var start: @import("../math.zig").Vec2 = .{};
+    var start: @import("math").Vec2 = .{};
     for (0..330) |i| {
         Pipe.now = @intCast(i);
         const t = @as(f64, @floatFromInt(i)) / 30.0;

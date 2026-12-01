@@ -1,6 +1,6 @@
 //! 隙: ghost trunks, blade sweeps, the wall vault. Every beat is telegraph -> hit -> settle; spec in docs/heroes.md#ash.
 const std = @import("std");
-const math = @import("math.zig");
+const math = @import("math");
 const game = @import("sim/game.zig");
 const state = @import("view_state.zig");
 const Builder = @import("gfx/builder.zig").Builder;
@@ -142,7 +142,7 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
             v.bump(p, 0.15);
         },
         .ash_end => crumble(v, p),
-        .reassemble => {},
+        else => {},
     }
 }
 

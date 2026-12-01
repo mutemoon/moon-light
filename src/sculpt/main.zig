@@ -1,4 +1,4 @@
-//! Build-time tool: polygonises SDF parts into skinned meshes with baked AO and edge masks.
+//! Build-time tool: bakes Studio Guofeng anime heroes and polygonises SDF props into skinned meshes.
 const std = @import("std");
 const sdf = @import("sdf.zig");
 const sk = @import("../skeleton.zig");
@@ -6,10 +6,27 @@ const heroes = @import("anatomy.zig");
 const props = @import("props.zig");
 const style = @import("../style.zig");
 const assets = @import("../assets.zig");
+const studio_bake = @import("studio_bake");
 
-const sculpts = [_][]const heroes.Part{ &@import("warden.zig").parts, &@import("ash.zig").parts } ++ props.all ++ @import("flora.zig").all ++ @import("stone.zig").all ++ @import("wild.zig").all;
+const hero_count = std.enums.values(studio_bake.HeroId).len;
+const sculpts = props.all ++ @import("flora.zig").all ++ @import("stone.zig").all ++ @import("wild.zig").all;
 comptime {
-    std.debug.assert(sculpts.len == assets.named);
+    std.debug.assert(hero_count + sculpts.len == assets.named);
+    std.debug.assert(@sizeOf(sk.Vertex) == @sizeOf(studio_bake.BakeVertex));
+    std.debug.assert(@offsetOf(sk.Vertex, "p") == @offsetOf(studio_bake.BakeVertex, "p"));
+    std.debug.assert(@offsetOf(sk.Vertex, "n") == @offsetOf(studio_bake.BakeVertex, "n"));
+    std.debug.assert(@offsetOf(sk.Vertex, "color") == @offsetOf(studio_bake.BakeVertex, "color"));
+    std.debug.assert(@offsetOf(sk.Vertex, "mat") == @offsetOf(studio_bake.BakeVertex, "mat"));
+    std.debug.assert(@offsetOf(sk.Vertex, "bones") == @offsetOf(studio_bake.BakeVertex, "bones"));
+    std.debug.assert(@offsetOf(sk.Vertex, "weights") == @offsetOf(studio_bake.BakeVertex, "weights"));
+    std.debug.assert(@intFromEnum(style.Family.anime_skin) == studio_bake.Fam.anime_skin);
+    std.debug.assert(@intFromEnum(style.Family.anime_hair) == studio_bake.Fam.anime_hair);
+    std.debug.assert(@intFromEnum(style.Family.anime_cloth) == studio_bake.Fam.anime_cloth);
+    std.debug.assert(@intFromEnum(style.Family.anime_metal) == studio_bake.Fam.anime_metal);
+    std.debug.assert(@intFromEnum(style.Family.anime_eye) == studio_bake.Fam.anime_eye);
+    std.debug.assert(@intFromEnum(style.Mat.anime_skin) == studio_bake.MatId.anime_skin);
+    std.debug.assert(@intFromEnum(style.Mat.anime_cloth_team) == studio_bake.MatId.anime_cloth_team);
+    std.debug.assert(@intFromEnum(style.Mat.anime_glow) == studio_bake.MatId.anime_glow);
 }
 fn material(i: u8) style.Material {
     return style.materials.get(@enumFromInt(i));
@@ -218,16 +235,16 @@ fn skin(part: *const heroes.Part, p: V, vt: *sk.Vertex) void {
     vt.weights[1] = 255 - vt.weights[0];
 }
 
-/// Cell multipliers: [full detail, gameplay]. Heroes are dense; props are already authored at gameplay scale.
+/// Cell multipliers: [full detail, gameplay]. Props are already authored at gameplay scale.
 fn cellScale(asset: usize, lod: usize) f32 {
-    return if (lod == 0) 0.8 else if (asset < hero_count) 2.25 else 1.45;
+    _ = asset;
+    return if (lod == 0) 0.8 else 1.45;
 }
 const lod_count = 2;
-const hero_count = 1;
 const Job = struct { asset: usize, lod: usize, part: usize, out: Out = .{} };
 
 fn build(gpa: std.mem.Allocator, j: *Job) !void {
-    const parts = sculpts[j.asset];
+    const parts = sculpts[j.asset - hero_count];
     const part = &parts[j.part];
     const out = &j.out;
     try polygonise(gpa, out, parts, j.part, cellScale(j.asset, j.lod));
@@ -270,17 +287,35 @@ pub fn main(init: std.process.Init) !void {
     _ = it.next();
     const path = it.next() orelse return error.MissingOutput;
     var meter: Meter = .{};
-    try std.Io.Dir.cwd().writeFile(init.io, .{ .sub_path = path, .data = try make(gpa, &meter) });
+    try std.Io.Dir.cwd().writeFile(init.io, .{ .sub_path = path, .data = try make(gpa, init.io, &meter) });
 }
 
 /// Every named mesh as one blob (skeleton.zig's Header). A stopped meter gives error.Stopped.
-pub fn make(gpa: std.mem.Allocator, meter: *Meter) ![]u8 {
+pub fn make(gpa: std.mem.Allocator, io: std.Io, meter: *Meter) ![]u8 {
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
+
+    // 1. Bake all Studio heroes sequentially (each hero uses the full Studio 24-thread pool internally!)
+    var baked: [hero_count][lod_count]studio_bake.BakedOutput = undefined;
+    var baked_ready: usize = 0;
+    defer for (0..baked_ready) |hi| for (0..lod_count) |li| {
+        gpa.free(baked[hi][li].verts);
+        gpa.free(baked[hi][li].indices);
+    };
+    _ = meter.total.fetchAdd(@intCast(hero_count), .monotonic);
+    studio_bake.initJobs(io);
+    defer studio_bake.deinitJobs();
+    for (0..hero_count) |hi| {
+        if (meter.stop.load(.acquire)) return error.Stopped;
+        baked[hi] = try studio_bake.bakeHeroPair(gpa, @enumFromInt(hi));
+        baked_ready += 1;
+        _ = meter.done.fetchAdd(1, .monotonic);
+    }
+
+    // 2. Polygonise SDF props/flora/stone/wild in parallel
     var list: std.ArrayList(Job) = .empty;
-    // Heroes first per LOD keeps the slowest jobs at the front of the queue.
-    for (0..lod_count) |l| for (sculpts, 0..) |parts, a| for (0..parts.len) |q| try list.append(arena, .{ .asset = a, .lod = l, .part = q });
+    for (0..lod_count) |l| for (sculpts, hero_count..) |parts, a| for (0..parts.len) |q| try list.append(arena, .{ .asset = a, .lod = l, .part = q });
     const jobs = list.items;
     defer for (jobs) |*j| {
         j.out.verts.deinit(gpa);
@@ -299,11 +334,19 @@ pub fn make(gpa: std.mem.Allocator, meter: *Meter) ![]u8 {
     for (0..assets.named) |a| for (0..lod_count) |l| {
         const v0 = verts.items.len;
         const first = idx.items.len;
-        for (jobs) |*j| {
-            if (j.asset != a or j.lod != l) continue;
+        if (a < hero_count) {
+            const b = baked[a][l];
             const base: u32 = @intCast(verts.items.len);
-            try verts.appendSlice(gpa, j.out.verts.items);
-            for (j.out.idx.items) |i| try idx.append(gpa, i + base);
+            const b_verts: []const sk.Vertex = @ptrCast(b.verts);
+            try verts.appendSlice(gpa, b_verts);
+            for (b.indices) |i| try idx.append(gpa, i + base);
+        } else {
+            for (jobs) |*j| {
+                if (j.asset != a or j.lod != l) continue;
+                const base: u32 = @intCast(verts.items.len);
+                try verts.appendSlice(gpa, j.out.verts.items);
+                for (j.out.idx.items) |i| try idx.append(gpa, i + base);
+            }
         }
         heads[a * 2 + l] = .{ .first_index = @intCast(first), .index_count = @intCast(idx.items.len - first), .first_vertex = @intCast(v0), .vertex_count = @intCast(verts.items.len - v0) };
     };

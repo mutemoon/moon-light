@@ -1,9 +1,17 @@
 //! What a blow does to whoever takes it: damage-type base plus each hero's attack/skill hit signature. Rules: docs/art.md 受击, docs/heroes.md.
 const std = @import("std");
-const math = @import("math.zig");
+const math = @import("math");
 const game = @import("sim/game.zig");
 const vfx = @import("vfx.zig");
 const style = @import("style.zig");
+const fx_shard = @import("recipes_shard.zig");
+const fx_glint = @import("recipes_glint.zig");
+const fx_plume = @import("recipes_plume.zig");
+const fx_cord = @import("recipes_cord.zig");
+const fx_grit = @import("recipes_grit.zig");
+const fx_soot = @import("recipes_soot.zig");
+const fx_storm = @import("recipes_storm.zig");
+const fx_brawl = @import("recipes_brawl.zig");
 const data = game.data;
 const map = game.map;
 const Vec2 = math.Vec2;
@@ -17,6 +25,7 @@ const pi = std.math.pi;
 const toM: f32 = 1.0 / map.unit_per_m;
 const warden_col = style.hue[@intFromEnum(data.HeroKind.warden)];
 const ash_col = style.hue[@intFromEnum(data.HeroKind.ash)];
+const pyre_col = style.hue[@intFromEnum(data.HeroKind.pyre)];
 
 /// Small blows closer together than this share one shape.
 const merge = 0.07;
@@ -89,6 +98,15 @@ pub fn damage(v: *Vfx, g: *game.Game, d: anytype) void {
         .physical => if (d.basic and by_hero) switch (sh.?.kind) {
             .warden => wardenBasic(v, hit, hit_p, fwd, push, size, power, d.crit, big),
             .ash => ashBasic(v, hit, hit_p, push, size, power, d.crit, big),
+            .pyre => pyreBasic(v, hit, hit_p, fwd, push, size, power, d.crit, big),
+            .shard => fx_shard.hit(v, .shard_q, hit, hit_p, fwd, push, size * 0.85, d.crit),
+            .glint => fx_glint.hit(v, .glint_q, hit, fwd, push, size * 0.85, d.crit),
+            .plume => fx_plume.hit(v, .plume_q, hit, fwd, push, size * 0.85),
+            .cord => fx_cord.hit(v, .cord_w, hit, fwd, push, size * 0.85),
+            .grit => fx_grit.hit(v, .grit_w, hit, hit_p, fwd, push, size * 0.90),
+            .soot => fx_soot.hit(v, .soot_w, hit, fwd, size * 0.85),
+            .storm => fx_storm.hit(v, .storm_q, hit, fwd, push, size * 0.85),
+            .brawl => fx_brawl.hit(v, .brawl_q, hit, hit_p, fwd, push, size * 0.90),
         } else physical(v, hit, hit_p, fwd, push, size, power, full, d.crit, big),
         .magic => {
             v.halo(hit, 0.95 * size, k3(style.ui.magic, 1.1), 0.22);
@@ -100,8 +118,9 @@ pub fn damage(v: *Vfx, g: *game.Game, d: anytype) void {
 
 fn targetSurface(g: *game.Game, dst: game.Entity, u: *const game.comp.Unit) f32 {
     if (g.w.get(dst, .hero)) |h| return switch (h.kind) {
-        .warden => 0.90,
-        .ash => 0.48,
+        .warden, .storm, .brawl => 0.90,
+        .ash, .shard, .glint, .plume, .cord => 0.48,
+        .pyre, .grit, .soot => 0.62,
     };
     return u.radius * toM;
 }
@@ -115,6 +134,16 @@ fn heroSkillHit(v: *Vfx, sh: *const game.comp.Hero, st: data.Style, hit: Vec3, p
         .whirl => ashW(v, hit, p, push, size, crit, big),
         .vault => ashE(v, hit, p, fwd, push, size),
         .grove => ashR(v, hit, p, push, size, sh.kit.ash.seg),
+        .pyre_q => pyreQ(v, hit, p, fwd, push, size, crit, big),
+        .pyre_w, .pyre_e, .pyre_r => pyreW(v, hit, p, fwd, push, size),
+        .shard_q, .shard_w, .shard_e, .shard_r => fx_shard.hit(v, st, hit, p, fwd, push, size, crit),
+        .glint_q, .glint_w, .glint_e, .glint_r => fx_glint.hit(v, st, hit, fwd, push, size, crit),
+        .plume_q, .plume_w, .plume_e, .plume_r => fx_plume.hit(v, st, hit, fwd, push, size),
+        .cord_q, .cord_w, .cord_e, .cord_r => fx_cord.hit(v, st, hit, fwd, push, size),
+        .grit_q, .grit_w, .grit_e, .grit_r => fx_grit.hit(v, st, hit, p, fwd, push, size),
+        .soot_q, .soot_w, .soot_e, .soot_r => fx_soot.hit(v, st, hit, fwd, size),
+        .storm_q, .storm_w, .storm_e, .storm_r => fx_storm.hit(v, st, hit, fwd, push, size),
+        .brawl_q, .brawl_w, .brawl_e, .brawl_r => fx_brawl.hit(v, st, hit, p, fwd, push, size),
         .mend => physical(v, hit, p, fwd, push, size, power, true, crit, big),
     }
 }
@@ -256,12 +285,36 @@ fn ashR(v: *Vfx, hit: Vec3, p: Vec2, push: f32, size: f32, seg: u8) void {
     v.emit(.{ .kind = .spark, .n = 7, .p = at(p, 0.9), .jitter = 0.3, .up = 0.4, .grav = 3.0, .drag = 1.6, .life = .{ 0.4, 0.8 }, .s0 = 0.04, .col = k3(style.ash, 1.25) });
 }
 
+fn pyreBasic(v: *Vfx, hit: Vec3, p: Vec2, fwd: Vec3, push: f32, size: f32, power: f32, crit: bool, big: bool) void {
+    const lean: f32 = if (v.rnd() < 0.5) -1 else 1;
+    slashCut(v, hit, push + lean * 0.9, 0.55, 1.9 * size, 0.22 * size, k3(pyre_col, 1.4), 0.20);
+    v.flecks(hit, fwd, 5 + @as(usize, @intFromFloat(power * 4)), pyre_col, 7);
+    if (big) chips(v, p, push, 2, style.slate, 0.12);
+    if (crit) critBurst(v, hit, p, push, lean, size);
+}
+
+fn pyreQ(v: *Vfx, hit: Vec3, p: Vec2, fwd: Vec3, push: f32, size: f32, crit: bool, big: bool) void {
+    slashCut(v, hit, push + 0.7, 0.85, 2.4 * size, 0.30 * size, k3(pyre_col, 1.7), 0.24);
+    slashCut(v, hit, push - 0.6, -0.45, 2.0 * size, 0.20 * size, k3(style.gold, 1.6), 0.22);
+    v.flash(hit, 1.15 * size, pyre_col, 0.18);
+    v.flecks(hit, fwd, 10, style.gold, 8.5);
+    if (big) chips(v, p, push, 3, style.slate, 0.14);
+    if (crit) critBurst(v, hit, p, push, 1, size * 1.15);
+}
+
+fn pyreW(v: *Vfx, hit: Vec3, p: Vec2, fwd: Vec3, push: f32, size: f32) void {
+    v.halo(hit, 1.05 * size, k3(pyre_col, 1.5), 0.22);
+    v.flash(hit, 0.95 * size, style.gold, 0.16);
+    v.flecks(hit, fwd, 8, pyre_col, 7);
+    chips(v, p, push, 2, style.slate, 0.12);
+}
+
 /// Ware knocked off in the direction of the blow.
 fn chips(v: *Vfx, p: Vec2, push: f32, n: usize, col: [3]f32, size: f32) void {
     for (0..n) |_| {
         const a = push + (v.rnd() - 0.5) * 1.5;
         const s = size * (0.45 + v.rnd());
         const sp = 1.6 + 2.6 * v.rnd();
-        v.prop(.{ .kind = .shard, .p = at(p, 0.9), .v = dir3(a).mul(sp).add(.init(0, 1.5 + 2 * v.rnd(), 0)), .s = .init(s, s, s), .col = col, .yaw = a, .roll = v.rnd() * 6, .spin = (v.rnd() - 0.5) * 16, .dur = 0.8 + v.rnd() * 0.4, .spike = false });
+        v.prop(.{ .kind = .sherd, .p = at(p, 0.9), .v = dir3(a).mul(sp).add(.init(0, 1.5 + 2 * v.rnd(), 0)), .s = .init(s, s, s), .col = col, .yaw = a, .roll = v.rnd() * 6, .spin = (v.rnd() - 0.5) * 16, .dur = 0.8 + v.rnd() * 0.4, .spike = false });
     }
 }

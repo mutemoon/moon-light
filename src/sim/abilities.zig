@@ -1,6 +1,6 @@
 //! Data-driven casting plus the shared effect primitives.
 const std = @import("std");
-const math = @import("../math.zig");
+const math = @import("math");
 const data = @import("data.zig");
 const comp = @import("components.zig");
 const game = @import("game.zig");
@@ -30,7 +30,7 @@ pub fn levelUp(h: *comp.Hero, slot: u8) void {
 }
 
 pub fn ready(h: *const comp.Hero, slot: u8) bool {
-    return h.rank[slot] > 0 and h.cd[slot] <= 0 and h.mp >= data.hero(h.kind).abilities[slot].mana;
+    return h.rank[slot] > 0 and h.cd[slot] <= 0 and h.mp >= kits.manaCost(h, slot);
 }
 
 /// Start an ability: pay, face, wind up. `resolve` fires when the windup ends.
@@ -41,7 +41,7 @@ pub fn cast(g: *Game, e: Entity, slot: u8, cursor: Vec2) void {
     if (!ready(h, slot)) return;
     const b = g.w.get(e, .buffs).?;
     const m = g.w.get(e, .mover).?;
-    if (h.cast_lock > 0 or m.dash_t > 0) {
+    if (h.cast_lock > 0 or (m.dash_t > 0 and !kits.canCastDuringDash(h, slot))) {
         h.queued = .{ .slot = slot, .at = cursor, .until = g.time + 0.35 };
         return;
     }
@@ -52,10 +52,11 @@ pub fn cast(g: *Game, e: Entity, slot: u8, cursor: Vec2) void {
     const st = g.w.get(e, .stats).?.*;
     h.queued = null;
     g.w.get(e, .unit).?.reveal = 1.2;
-    h.mp -= a.mana;
+    h.mp -= kits.manaCost(h, slot);
     h.cd[slot] = a.cooldown(h.rank[slot], st);
     h.cd_max[slot] = h.cd[slot];
     h.recall = 0;
+    kits.onAbilityCast(g, e, h, slot);
     if (h.hasPassive(.empower)) b.add(.{ .kind = .empower, .value = 30 + 0.4 * st.ap, .time = 6 });
     if (a.kind != .self_buff) pos.face = cursor.sub(pos.p).norm().angle();
     g.w.get(e, .attack).?.windup = 0;
@@ -183,7 +184,14 @@ pub fn dashImpact(g: *Game, e: Entity, slot: u8) void {
 
 /// Damage + crowd control to one target.
 pub fn strike(g: *Game, src: Entity, dst: Entity, a: *const Ability, dmg: f32) void {
-    g.hit(.{ .src = src, .dst = dst, .amount = dmg, .dtype = a.dtype, .flags = .{ .ability = true }, .style = a.style });
+    if (kits.realmIsolated(g, src, dst)) return;
+    if (a.style == .plume_r) {
+        kits.plume.onRStrike(g, src, dst, dmg);
+        return;
+    }
+    const final_dmg = if (a.style == .pyre_w) kits.pyre.onWStrike(g, src, dst, dmg) else dmg;
+    g.hit(.{ .src = src, .dst = dst, .amount = final_dmg, .dtype = a.dtype, .flags = .{ .ability = true }, .style = a.style });
+    if (a.style == .pyre_w or kits.onIncomingCc(g, dst, a.cc)) return;
     const b = g.w.get(dst, .buffs) orelse return;
     switch (a.cc) {
         .none => {},

@@ -133,7 +133,7 @@ pub const Platform = struct {
 pub fn playScript(
     script: []const u8,
     frame: u64,
-    mouse: *?@import("math.zig").Vec2,
+    mouse: *?@import("math").Vec2,
     on_key: *const fn (?*anyopaque, c_int, c_int, c_int, c_int) callconv(.c) void,
     on_mouse: *const fn (?*anyopaque, c_int, c_int, c_int) callconv(.c) void,
 ) !void {

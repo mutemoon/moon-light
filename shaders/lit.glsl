@@ -31,11 +31,43 @@ vec3 sightVeil(vec3 c, vec3 pos) {
     return mix(c, srgb(ST_veil) * (0.75 + 0.25 * vnoise(p * 3.0)), fogDark(v));
 }
 
+vec3 animeLit(Surface s, vec3 l, vec3 v, float ndl, float nv, float sh) {
+    vec3 h = normalize(l + v);
+    float nh = clamp(dot(s.n, h), 0.0, 1.0);
+    float shade_mix = clamp(ndl * 0.5 + 0.52, 0.0, 1.0) * mix(0.76, 1.0, s.ao) * mix(0.62, 1.0, sh);
+    float cel = smoothstep(0.32, 0.56, shade_mix);
+    float rim = pow(1.0 - nv, 3.0) * smoothstep(-0.25, 0.85, s.n.y + 0.25);
+    vec3 sh_tint = mix(srgb(ST_anime_shadow), vec3(1.0), 0.38);
+    vec3 sun = min(frame.sun_col.rgb * dapple(s.pos), vec3(1.05));
+    vec3 amb = mix(frame.bounce_col.rgb, frame.sky_col.rgb, s.n.y * 0.5 + 0.5) * 0.22 * s.ao;
+    vec3 pt = min(point_lights(s.pos, s.n), vec3(0.42)) * s.ao;
+    if (s.fam == FAM_anime_eye) {
+        return sightVeil(s.base * (0.72 + 0.16 * cel) + srgb(ST_anime_rim) * rim * 0.10 + s.base * pt * 0.20, s.pos);
+    }
+    vec3 col = mix(s.base * sh_tint * 0.72, s.base * 0.84 * sun, cel);
+    if (s.fam == FAM_anime_skin) {
+        float sss = exp(-pow((shade_mix - 0.44) * 7.0, 2.0));
+        col += s.base * srgb(ST_sss_warm) * sss * 0.18 + s.base * amb * 0.45 + srgb(ST_anime_rim) * rim * 0.14 * s.ao;
+    } else if (s.fam == FAM_anime_hair) {
+        float ring = smoothstep(0.86, 0.96, nh) * smoothstep(-0.15, 0.35, ndl);
+        col += srgb(ST_anime_rim) * (ring * 0.28 + rim * 0.22) * s.ao + s.base * amb * 0.42;
+    } else if (s.fam == FAM_anime_metal) {
+        float sp = smoothstep(0.78, 0.90, nh) * smoothstep(-0.1, 0.35, ndl);
+        col += mix(s.base, srgb(ST_gold), 0.30) * sp * 0.45 * sh + env(reflect(-v, s.n), s.rough) * 0.16 * s.ao + srgb(ST_anime_rim) * rim * 0.22 * s.ao + s.base * amb * 0.38;
+    } else { // FAM_anime_cloth
+        float sheen = pow(1.0 - nv, 2.2) * 0.22 * s.ao;
+        col += s.base * (sheen * 0.55 + amb * 0.45) + srgb(ST_anime_rim) * rim * 0.16 * s.ao;
+    }
+    col += s.base * pt * 0.65;
+    return sightVeil(col, s.pos);
+}
+
 vec3 lit(Surface s) {
     vec3 l = normalize(frame.sun.xyz), v = normalize(frame.eye.xyz - s.pos), h = normalize(l + v);
     float nv = clamp(dot(s.n, v), 1e-3, 1.0), nh = clamp(dot(s.n, h), 0.0, 1.0), lh = clamp(dot(l, h), 0.0, 1.0); // >1 by rounding would NaN the pows
     float ndl = dot(s.n, l);
     float sh = ndl > -0.25 ? shadow(s.pos + s.gn * 0.05) : 0.0;
+    if (s.fam >= FAM_anime_skin) return animeLit(s, l, v, ndl, nv, sh);
     // Wrapped diffuse with a fairly crisp terminator: forms read as painted planes, not plastic.
     float wrap = s.fam == FAM_porcelain ? 0.28 : s.fam == FAM_leaf ? 0.40 : 0.12;
     float d = clamp((ndl + wrap) / (1.0 + wrap), 0.0, 1.0);

@@ -3,7 +3,7 @@
 const std = @import("std");
 const rep = @import("rep.zig");
 const game = @import("../sim/game.zig");
-const Vec2 = @import("../math.zig").Vec2;
+const Vec2 = @import("math").Vec2;
 const map = game.map;
 const dt = game.dt;
 

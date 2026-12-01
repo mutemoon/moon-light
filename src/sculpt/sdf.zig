@@ -1,6 +1,6 @@
 //! Signed-distance toolkit for sculpting. `S` carries distance and a material index.
 const std = @import("std");
-pub const V = @import("../math.zig").Vec3;
+pub const V = @import("math").Vec3;
 
 pub const S = struct { d: f32, m: u8 };
 

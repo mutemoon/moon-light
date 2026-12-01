@@ -1,11 +1,12 @@
 //! Path following, dashes, crowd separation, terrain sliding.
 const std = @import("std");
-const math = @import("../math.zig");
+const math = @import("math");
 const comp = @import("components.zig");
 const map = @import("map.zig");
 const game = @import("game.zig");
 const types = @import("types.zig");
 const abilities = @import("abilities.zig");
+const kits = @import("kits.zig");
 const Vec2 = math.Vec2;
 const Game = game.Game;
 const dt = types.dt;
@@ -92,7 +93,8 @@ pub fn system(g: *Game) void {
         if (m.dash_t > 0) {
             const step = @min(dt, m.dash_t);
             pos.p = pos.p.add(m.dash_vel.mul(step));
-            pos.face = m.dash_vel.angle();
+            const casting = if (g.w.get(r.e, .hero)) |h| h.cast.slot < 4 else false;
+            if (!casting) pos.face = m.dash_vel.angle();
             m.dash_t -= dt;
             if (m.dash_t <= 0) {
                 m.dash_t = 0;
@@ -105,10 +107,11 @@ pub fn system(g: *Game) void {
         }
         const b = r.get(.buffs);
         if (b.has(.stun) or b.has(.root) or !m.moving) continue;
+        const ghost = if (g.w.get(r.e, .hero)) |h| kits.ghost(h) else false;
         const before = pos.p;
         var budget = r.get(.stats).ms * dt;
         // Bodies in the way: walk a planned detour round them, re-planned only when it is blocked in turn.
-        if (m.i < m.len) {
+        if (!ghost and m.i < m.len) {
             const target = if (g.w.get(r.e, .order)) |o| o.target else types.Entity.none;
             m.detour_wait -= dt;
             const reach = u.radius + detour.look;
@@ -152,7 +155,7 @@ pub fn system(g: *Game) void {
             }
             const step = @min(budget, l);
             const was = pos.p;
-            pos.p = glide(g, &bodies, r.e, u.team, u.radius, pos.p, d.mul(step / l));
+            pos.p = if (ghost) slide(g, pos.p, d.mul(step / l)) else glide(g, &bodies, r.e, u.team, u.radius, pos.p, d.mul(step / l));
             face_to = if (pos.p.dist(was) > 0.5) pos.p.sub(was) else d;
             budget -= step;
             if (step < l) break;
@@ -167,7 +170,7 @@ pub fn system(g: *Game) void {
             }
             const step = @min(budget, l);
             const was = pos.p;
-            pos.p = glide(g, &bodies, r.e, u.team, u.radius, pos.p, d.mul(step / l));
+            pos.p = if (ghost) slide(g, pos.p, d.mul(step / l)) else glide(g, &bodies, r.e, u.team, u.radius, pos.p, d.mul(step / l));
             face_to = if (pos.p.dist(was) > 0.5) pos.p.sub(was) else d;
             budget -= step;
             if (step == l) m.i += 1;

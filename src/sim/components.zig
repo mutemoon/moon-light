@@ -1,5 +1,5 @@
 const std = @import("std");
-const math = @import("../math.zig");
+const math = @import("math");
 const ecs = @import("../ecs.zig");
 const data = @import("data.zig");
 const map = @import("map.zig");
@@ -150,6 +150,7 @@ pub const Tower = struct {
     ramp: f32 = 0,
     vulnerable: bool = false,
     relight: f32 = 0, // seconds until broken barracks fire up again
+    disabled: f32 = 0, // seconds stunned/disabled (霆 R)
 };
 
 /// A jungle monster: where it stands guard, and whether it is walking back there.

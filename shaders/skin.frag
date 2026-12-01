@@ -75,7 +75,7 @@ void main() {
     vec3 w = abs(gn) / dot(abs(gn), vec3(1));
     float texel = length(fwidth(v_bind));
     float fade = v_fam == FAM_rock ? smoothstep(0.10, 0.02, texel) : smoothstep(0.012, 0.003, texel);
-    if (v_fam == FAM_leaf) fade = 0.0; // blades carry their own facets
+    if (v_fam == FAM_leaf || v_fam >= FAM_anime_skin) fade = 0.0; // blades & baked anime heroes carry clean normals
     vec3 n = gn;
     float var = -1.0; // rock reuses its relief as tone
     if (fade > 0.01) {
@@ -93,14 +93,17 @@ void main() {
     vec3 base = srgb(v_color.rgb);
     float tone_lit = 1.0;
 
-    // Shared hand-painted treatment: broad value variation, darker recesses, lighter edges.
-    if (var < 0.0) var = v_fam == FAM_rock ? n1(v_bind * 2.2, w) : v_fam == FAM_leaf ? 0.5 : n3(v_bind * 6.0, w);
-    float lift = smoothstep(0.05, 0.45, edge), cav = smoothstep(-0.05, -0.5, edge);
-    float tone = v_fam == FAM_porcelain ? 0.10 : v_fam == FAM_leaf || v_fam == FAM_rock ? 0.0 : 0.30;
-    base *= 1.0 - tone * 0.5 + tone * var;
-    if (v_fam != FAM_rock && v_fam != FAM_leaf) {
-        base *= 1.0 - 0.45 * cav;
-        base = mix(base, base * 1.35 + 0.02, lift * 0.45);
+    // Shared hand-painted treatment: broad value variation, darker recesses, lighter edges (skip noise on baked anime).
+    float cav = smoothstep(-0.05, -0.5, edge);
+    if (v_fam < FAM_anime_skin) {
+        if (var < 0.0) var = v_fam == FAM_rock ? n1(v_bind * 2.2, w) : v_fam == FAM_leaf ? 0.5 : n3(v_bind * 6.0, w);
+        float lift = smoothstep(0.05, 0.45, edge);
+        float tone = v_fam == FAM_porcelain ? 0.10 : v_fam == FAM_leaf || v_fam == FAM_rock ? 0.0 : 0.30;
+        base *= 1.0 - tone * 0.5 + tone * var;
+        if (v_fam != FAM_rock && v_fam != FAM_leaf) {
+            base *= 1.0 - 0.45 * cav;
+            base = mix(base, base * 1.35 + 0.02, lift * 0.45);
+        }
     }
     if (v_fam == FAM_porcelain) base = mix(base * vec3(0.74, 0.78, 0.92), base, smoothstep(0.25, 0.9, ao)); // lint:ok cool recess tint
     if (v_fam == FAM_clay) { // iron specks and ash blush from the firing

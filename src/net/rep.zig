@@ -4,7 +4,7 @@ const std = @import("std");
 const bits = @import("bits.zig");
 const codec = @import("codec.zig");
 const events = @import("events.zig");
-const math = @import("../math.zig");
+const math = @import("math");
 const game = @import("../sim/game.zig");
 const combat = @import("../sim/combat.zig");
 const kits = game.kits;
@@ -91,12 +91,23 @@ const flag_count = std.enums.values(Flag).len;
 const Casting = struct { slot: u2, t: u8, at: Pos };
 /// 隙's kit: 落灰 always, the drawn trunks and perch only while a run or vault is on.
 const Ash = struct { stacks: u8 = 0, phase: kits.ash.Phase = .none, n: u3 = 0, seg: u2 = 0, t: u7 = 0, flying: bool = false, pts: [4]Pos = @splat(.{}), aim: Pos = .{}, normal: u9 = 0 };
+const Pyre = struct { passive_cd: u8 = 0, q_stage: u2 = 0, q_win: u6 = 0, tether_t: u5 = 0, tether_p: Pos = .{}, ult_t: u8 = 0 };
+const KitExt = union(enum) {
+    shard: struct { stacks: u2 = 0, q_stage: u2 = 0, ult_t: u8 = 0, r2_used: bool = false },
+    glint: struct { vital_dst: NetId = .{}, vital_dir: u2 = 0, parry_t: u5 = 0, e_hits: u2 = 0, r_dst: NetId = .{}, r_mask: u4 = 0, zone_p: Pos = .{}, zone_t: u7 = 0 },
+    plume: struct { stacks: u3 = 0, w_t: u6 = 0, e1_t: u7 = 0, e1_p: Pos = .{}, cage_t: u7 = 0, cage_p: Pos = .{} },
+    cord: struct { shield_cd: u8 = 0, q_stage: u2 = 0, q_ready: bool = false, e_wall_t: u5 = 0, r_target: NetId = .{}, r_center: Pos = .{}, r_arena_t: u7 = 0 },
+    grit: struct { wrath_t: u7 = 0, w_ready: bool = false, r_win: u7 = 0 },
+    soot: struct { stacks: u2 = 0, aura_t: u7 = 0, pool: u14 = 0, w_shield_t: u7 = 0, realm_t: u7 = 0, realm_dst: NetId = .{}, realm_center: Pos = .{} },
+    storm: struct { q_t: u7 = 0, w_mark_dst: NetId = .{}, w_mark_t: u8 = 0, e_t: u5 = 0, e_p: Pos = .{}, r_t: u8 = 0 },
+    brawl: struct { grit: u14 = 0, q_hits: u2 = 0, r_t: u5 = 0 },
+};
 pub const Unit = struct {
     meta: struct { kind: data.UnitKind = .hero, team: u2 = 0, seat: Seat = seats, lane: u2 = 0, tier: u2 = 0, empowered: bool = false } = .{},
     place: struct { pos: Pos = .{}, vel: Vel = .{}, face: u9 = 0 } = .{},
     vital: struct { hp: u14 = 0, max: u14 = 0, shield: u14 = 0, mp: u13 = 0, alive: bool = true, vulnerable: bool = false } = .{},
     act: struct { cd: u10 = 0, windup: u8 = 0, anim: u5 = 0, target: NetId = .{}, as_pct: u9 = 0 } = .{},
-    state: struct { flags: [flag_count]bool = @splat(false), dash: ?struct { slot: u3, dir: u9 } = null, recall: u8 = 0, cast: ?Casting = null, cracks: u13 = 0, shell: u7 = 0, ash: ?Ash = null } = .{},
+    state: struct { flags: [flag_count]bool = @splat(false), dash: ?struct { slot: u3, dir: u9 } = null, recall: u8 = 0, cast: ?Casting = null, cracks: u13 = 0, shell: u7 = 0, ash: ?Ash = null, pyre: ?Pyre = null, kit_ext: ?KitExt = null } = .{},
 };
 pub const Proj = struct {
     shot: struct { src: NetId = .{}, team: u2 = 0, target: NetId = .{}, ability: ?AbilityRef = null, crit: bool = false, dir: u9 = 0, size: u8 = 0 } = .{},
@@ -291,6 +302,28 @@ pub const Tracker = struct {
                 for (&o.pts, k.pts) |*d, s| d.* = .of(s);
                 out.state.ash = o;
             }
+            if (h.kind == .pyre) {
+                const pk = &h.kit.pyre;
+                out.state.pyre = .{
+                    .passive_cd = q(u8, 4, pk.passive_cd),
+                    .q_stage = @intCast(@min(pk.q_stage, 2)),
+                    .q_win = q(u6, 8, pk.q_win),
+                    .tether_t = q(u5, 16, pk.tether_t),
+                    .tether_p = .of(pk.tether_p),
+                    .ult_t = q(u8, 16, pk.ult_t),
+                };
+            }
+            out.state.kit_ext = switch (h.kind) {
+                .shard => .{ .shard = .{ .stacks = @intCast(@min(h.kit.shard.passive_stacks, 3)), .q_stage = @intCast(@min(h.kit.shard.q_stage, 2)), .ult_t = q(u8, 16, h.kit.shard.ult_t), .r2_used = h.kit.shard.r2_used } },
+                .glint => .{ .glint = .{ .vital_dst = t.id(h.kit.glint.vital_dst), .vital_dir = @intCast(h.kit.glint.vital_dir & 3), .parry_t = q(u5, 16, h.kit.glint.parry_t), .e_hits = @intCast(@min(h.kit.glint.e_hits, 2)), .r_dst = t.id(h.kit.glint.r_dst), .r_mask = @intCast(h.kit.glint.r_mask & 15), .zone_p = .of(h.kit.glint.zone_p), .zone_t = q(u7, 16, h.kit.glint.zone_t) } },
+                .plume => .{ .plume = .{ .stacks = @intCast(@min(h.kit.plume.stacks, 4)), .w_t = q(u6, 16, h.kit.plume.w_t), .e1_t = q(u7, 16, h.kit.plume.e1_t), .e1_p = .of(h.kit.plume.e1_p), .cage_t = q(u7, 16, h.kit.plume.cage_t), .cage_p = .of(h.kit.plume.cage_p) } },
+                .cord => .{ .cord = .{ .shield_cd = q(u8, 4, h.kit.cord.shield_cd), .q_stage = @intCast(@min(h.kit.cord.q_stage, 2)), .q_ready = h.kit.cord.q_ready, .e_wall_t = q(u5, 16, h.kit.cord.e_wall_t), .r_target = t.id(h.kit.cord.r_target), .r_center = .of(h.kit.cord.r_center), .r_arena_t = q(u7, 16, h.kit.cord.r_arena_t) } },
+                .grit => .{ .grit = .{ .wrath_t = q(u7, 16, h.kit.grit.wrath_t), .w_ready = h.kit.grit.w_ready, .r_win = q(u7, 16, h.kit.grit.r_win) } },
+                .soot => .{ .soot = .{ .stacks = @intCast(@min(h.kit.soot.stacks, 3)), .aura_t = q(u7, 16, h.kit.soot.aura_t), .pool = q(u14, 1, h.kit.soot.pool), .w_shield_t = q(u7, 16, h.kit.soot.w_shield_t), .realm_t = q(u7, 16, h.kit.soot.realm_t), .realm_dst = t.id(h.kit.soot.realm_dst), .realm_center = .of(h.kit.soot.realm_center) } },
+                .storm => .{ .storm = .{ .q_t = q(u7, 16, h.kit.storm.q_t), .w_mark_dst = t.id(h.kit.storm.w_mark_dst), .w_mark_t = q(u8, 16, h.kit.storm.w_mark_t), .e_t = q(u5, 16, h.kit.storm.e_t), .e_p = .of(h.kit.storm.e_p), .r_t = q(u8, 16, h.kit.storm.r_t) } },
+                .brawl => .{ .brawl = .{ .grit = q(u14, 1, h.kit.brawl.grit), .q_hits = @intCast(@min(h.kit.brawl.q_hits, 2)), .r_t = q(u5, 16, h.kit.brawl.r_t) } },
+                else => null,
+            };
         }
         return .{ .unit = out };
     }
@@ -724,6 +757,77 @@ pub const Mirror = struct {
                         h.kit.ash = .{ .stacks = a.stacks, .phase = a.phase, .n = a.n, .seg = a.seg, .t = if (a.flying) -1 else uq(a.t, hz), .aim = a.aim.vec(), .normal = Vec2.fromAngle(uang(a.normal)) };
                         for (&h.kit.ash.pts, a.pts) |*d, s| d.* = s.vec();
                     }
+                    if (u.state.pyre) |py| {
+                        h.kit.pyre.passive_cd = uq(py.passive_cd, 4);
+                        h.kit.pyre.q_stage = py.q_stage;
+                        h.kit.pyre.q_win = uq(py.q_win, 8);
+                        h.kit.pyre.tether_t = uq(py.tether_t, 16);
+                        h.kit.pyre.tether_p = py.tether_p.vec();
+                        h.kit.pyre.ult_t = uq(py.ult_t, 16);
+                        h.kit.pyre.ult_ms_t = h.kit.pyre.ult_t;
+                    }
+                    if (u.state.kit_ext) |kx| switch (kx) {
+                        .shard => |x| {
+                            h.kit.shard.passive_stacks = x.stacks;
+                            h.kit.shard.q_stage = x.q_stage;
+                            h.kit.shard.ult_t = uq(x.ult_t, 16);
+                            h.kit.shard.r2_used = x.r2_used;
+                        },
+                        .glint => |x| {
+                            h.kit.glint.vital_dst = m.entity(x.vital_dst);
+                            h.kit.glint.vital_dir = x.vital_dir;
+                            h.kit.glint.parry_t = uq(x.parry_t, 16);
+                            h.kit.glint.e_hits = x.e_hits;
+                            h.kit.glint.r_dst = m.entity(x.r_dst);
+                            h.kit.glint.r_mask = x.r_mask;
+                            h.kit.glint.zone_p = x.zone_p.vec();
+                            h.kit.glint.zone_t = uq(x.zone_t, 16);
+                        },
+                        .plume => |x| {
+                            h.kit.plume.stacks = x.stacks;
+                            h.kit.plume.w_t = uq(x.w_t, 16);
+                            h.kit.plume.e1_t = uq(x.e1_t, 16);
+                            h.kit.plume.e1_p = x.e1_p.vec();
+                            h.kit.plume.cage_t = uq(x.cage_t, 16);
+                            h.kit.plume.cage_p = x.cage_p.vec();
+                        },
+                        .cord => |x| {
+                            h.kit.cord.shield_cd = uq(x.shield_cd, 4);
+                            h.kit.cord.q_stage = x.q_stage;
+                            h.kit.cord.q_ready = x.q_ready;
+                            h.kit.cord.e_wall_t = uq(x.e_wall_t, 16);
+                            h.kit.cord.r_target = m.entity(x.r_target);
+                            h.kit.cord.r_center = x.r_center.vec();
+                            h.kit.cord.r_arena_t = uq(x.r_arena_t, 16);
+                        },
+                        .grit => |x| {
+                            h.kit.grit.wrath_t = uq(x.wrath_t, 16);
+                            h.kit.grit.w_ready = x.w_ready;
+                            h.kit.grit.r_win = uq(x.r_win, 16);
+                        },
+                        .soot => |x| {
+                            h.kit.soot.stacks = x.stacks;
+                            h.kit.soot.aura_t = uq(x.aura_t, 16);
+                            h.kit.soot.pool = uq(x.pool, 1);
+                            h.kit.soot.w_shield_t = uq(x.w_shield_t, 16);
+                            h.kit.soot.realm_t = uq(x.realm_t, 16);
+                            h.kit.soot.realm_dst = m.entity(x.realm_dst);
+                            h.kit.soot.realm_center = x.realm_center.vec();
+                        },
+                        .storm => |x| {
+                            h.kit.storm.q_t = uq(x.q_t, 16);
+                            h.kit.storm.w_mark_dst = m.entity(x.w_mark_dst);
+                            h.kit.storm.w_mark_t = uq(x.w_mark_t, 16);
+                            h.kit.storm.e_t = uq(x.e_t, 16);
+                            h.kit.storm.e_p = x.e_p.vec();
+                            h.kit.storm.r_t = uq(x.r_t, 16);
+                        },
+                        .brawl => |x| {
+                            h.kit.brawl.grit = uq(x.grit, 1);
+                            h.kit.brawl.q_hits = x.q_hits;
+                            h.kit.brawl.r_t = uq(x.r_t, 16);
+                        },
+                    };
                     w.get(e, .stats).?.* = combat.heroStats(h, w.get(e, .buffs).?);
                 }
                 if (w.get(e, .stats)) |st| st.as_pct = uq(u.act.as_pct, 100);

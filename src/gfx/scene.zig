@@ -1,7 +1,7 @@
 //! CPU-side draw lists and the extern structs that mirror shader inputs.
 //! Renderer re-exports these, so callers keep using renderer.Scene and friends.
 const std = @import("std");
-const math = @import("../math.zig");
+const math = @import("math");
 const assets = @import("../assets.zig");
 const style = @import("../style.zig");
 

@@ -1,7 +1,7 @@
 //! 隙's casts for `look cast:ash:*`: R needs three presses, E needs a wall.
 const game = @import("sim/game.zig");
 const App = @import("app.zig").App;
-const Vec2 = @import("math.zig").Vec2;
+const Vec2 = @import("math").Vec2;
 const ash = game.kits.ash;
 
 /// Issue the cast for `slot` aimed at `at`, setting up what the kit needs. The camera follows E to its wall.

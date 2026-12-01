@@ -2,7 +2,19 @@
 const data = @import("sim/data.zig");
 
 pub fn ability(s: data.Style) u8 {
-    return @intFromEnum(s); // cleave .. sunder = 0 .. 3; 4-11 reserved
+    return switch (s) {
+        .cleave, .mend, .charge, .sunder, .whet, .whirl, .vault, .grove, .pyre_q, .pyre_w, .pyre_e, .pyre_r => @intFromEnum(s),
+        .shard_q, .glint_q, .cord_q, .grit_q => 8,
+        .shard_w, .grit_e, .soot_e, .brawl_e => 9,
+        .shard_e, .plume_q, .cord_e => 10,
+        .shard_r, .glint_w, .plume_w => 1,
+        .glint_e, .storm_w, .brawl_q => 4,
+        .glint_r, .plume_r, .cord_r, .soot_r => 3,
+        .plume_e, .cord_w, .grit_w, .soot_q, .storm_e, .brawl_w => 0,
+        .soot_w => 1,
+        .storm_q => 2,
+        .storm_r, .brawl_r, .grit_r => 11,
+    };
 }
 pub const blink: u8 = 12;
 // Hero stat rows in the bottom panel (hud.zig); drawn in icons.glsl 35-42.
@@ -22,6 +34,15 @@ pub fn hero(k: data.HeroKind) u8 {
     return switch (k) {
         .warden => 13,
         .ash => 14,
+        .pyre => 15,
+        .shard => 47,
+        .glint => 48,
+        .plume => 49,
+        .cord => 50,
+        .grit => 51,
+        .soot => 52,
+        .storm => 53,
+        .brawl => 54,
     };
 }
 pub fn item(i: data.ItemId) u8 {

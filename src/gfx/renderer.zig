@@ -2,7 +2,7 @@
 //! one skinned-mesh pipeline for every asset, ground decals, particles and an SDF/glyph UI batch.
 const std = @import("std");
 const c = @import("c");
-const math = @import("../math.zig");
+const math = @import("math");
 const style = @import("../style.zig");
 const assets = @import("../assets.zig");
 const sk = @import("../skeleton.zig");

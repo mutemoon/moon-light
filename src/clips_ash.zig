@@ -74,7 +74,7 @@ pub const death: Clip = .{ .hit = 0, .blend_in = 0.04, .blend_out = 0.01, .keys 
 } };
 
 pub const casts = [4]*const Clip{ &q, &w, &e, &r };
-pub const set: rig.Set = .{ .attack_a = &attack_a, .attack_b = &attack_b, .casts = casts, .fidget = &fidget, .death = &death, .dash = dash, .perch = perch, .lean = 0.22 };
+pub const set: rig.Set = .{ .stance = stance, .attack_a = &attack_a, .attack_b = &attack_b, .casts = casts, .fidget = &fidget, .death = &death, .dash = dash, .perch = perch, .lean = 0.22 };
 
 comptime {
     const def = data.hero(.ash);

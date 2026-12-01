@@ -1,6 +1,6 @@
 //! 隙 (ash): 落灰 stacks, 开刃, 回风, 借壁 wall perch, 过林 three-trunk run. Spec: docs/heroes.md#ash.
 const std = @import("std");
-const math = @import("../math.zig");
+const math = @import("math");
 const data = @import("data.zig");
 const comp = @import("components.zig");
 const game = @import("game.zig");

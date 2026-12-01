@@ -1,6 +1,6 @@
 //! CPU-side draw-list builder: appends skinned meshes, decals, and point lights to a Scene.
 const std = @import("std");
-const math = @import("../math.zig");
+const math = @import("math");
 const style = @import("../style.zig");
 const assets = @import("../assets.zig");
 const scene = @import("scene.zig");

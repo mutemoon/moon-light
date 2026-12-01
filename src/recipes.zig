@@ -1,6 +1,6 @@
 //! What every event looks like, written only with the vfx.zig vocabulary. One hue per hero + moon + gold. Rules: docs/art.md.
 const std = @import("std");
-const math = @import("math.zig");
+const math = @import("math");
 const game = @import("sim/game.zig");
 const state = @import("view_state.zig");
 const Builder = @import("gfx/builder.zig").Builder;
@@ -10,6 +10,15 @@ const data = game.data;
 const map = game.map;
 const warden = @import("recipes_warden.zig");
 const ash = @import("recipes_ash.zig");
+const pyre = @import("recipes_pyre.zig");
+const fx_shard = @import("recipes_shard.zig");
+const fx_glint = @import("recipes_glint.zig");
+const fx_plume = @import("recipes_plume.zig");
+const fx_cord = @import("recipes_cord.zig");
+const fx_grit = @import("recipes_grit.zig");
+const fx_soot = @import("recipes_soot.zig");
+const fx_storm = @import("recipes_storm.zig");
+const fx_brawl = @import("recipes_brawl.zig");
 const hits = @import("recipes_hit.zig");
 const Vec2 = math.Vec2;
 const Vec3 = math.Vec3;
@@ -36,15 +45,57 @@ fn kindOf(g: *Game, e: game.Entity) data.HeroKind {
 pub fn event(v: *Vfx, g: *Game, ev: game.Event) void {
     switch (ev) {
         .damage => |d| hits.damage(v, g, d),
-        .cast => |c| if (kindOf(g, c.src) == .warden) warden.cast(v, c) else ash.cast(v, c),
-        .release => |c| if (kindOf(g, c.src) == .warden) warden.release(v, c) else ash.release(v, c),
+        .cast => |c| switch (kindOf(g, c.src)) {
+            .warden => warden.cast(v, c),
+            .ash => ash.cast(v, c),
+            .pyre => pyre.cast(v, g, c),
+            .shard => fx_shard.cast(v, c),
+            .glint => fx_glint.cast(v, c),
+            .plume => fx_plume.cast(v, c),
+            .cord => fx_cord.cast(v, c),
+            .grit => fx_grit.cast(v, c),
+            .soot => fx_soot.cast(v, c),
+            .storm => fx_storm.cast(v, c),
+            .brawl => fx_brawl.cast(v, c),
+        },
+        .release => |c| switch (kindOf(g, c.src)) {
+            .warden => warden.release(v, c),
+            .ash => ash.release(v, c),
+            .pyre => pyre.release(v, c),
+            .shard => fx_shard.release(v, c),
+            .glint => fx_glint.release(v, c),
+            .plume => fx_plume.release(v, c),
+            .cord => fx_cord.release(v, c),
+            .grit => fx_grit.release(v, c),
+            .soot => fx_soot.release(v, c),
+            .storm => fx_storm.release(v, c),
+            .brawl => fx_brawl.release(v, c),
+        },
         .cancel => |c| v.anims.get(c.src).clip = null,
-        .area => |a| if (kindOf(g, a.src) == .warden) warden.area(v, g, a) else ash.area(v, a),
+        .area => |a| switch (kindOf(g, a.src)) {
+            .warden => warden.area(v, g, a),
+            .ash => ash.area(v, a),
+            .pyre => pyre.area(v, a),
+            else => {
+                const p = wm(a.p);
+                v.shock(p, a.radius * toM, 0.35, a.a.color);
+                v.light(at(p, 1.0), k3(a.a.color, 2.0), a.radius * toM + 2.0, 0.3);
+            },
+        },
         .shot => |s| onShot(v, g, s),
         .kill => |k| onKill(v, k),
         .kit => |k| switch (k.tag) {
             .reassemble => warden.reassemble(v, k),
-            else => ash.kit(v, g, k),
+            .plant, .perch, .slash, .vault, .launch, .ash_end => ash.kit(v, g, k),
+            .pyre_q, .pyre_tether, .pyre_pull, .pyre_ult => pyre.kit(v, g, k),
+            .shard_q, .shard_r => fx_shard.kit(v, k),
+            .glint_vital, .glint_parry, .glint_zone => fx_glint.kit(v, k),
+            .plume_e, .plume_cage => fx_plume.kit(v, k),
+            .cord_hook, .cord_cage => fx_cord.kit(v, k),
+            .grit_q, .grit_r => fx_grit.kit(v, k),
+            .soot_aura, .soot_realm => fx_soot.kit(v, k),
+            .storm_e, .storm_r => fx_storm.kit(v, k),
+            .brawl_w, .brawl_e, .brawl_r => fx_brawl.kit(v, k),
         },
         .flash => {},
         .level_up => |l| if (g.w.get(l.hero, .pos)) |p| {
@@ -195,6 +246,15 @@ fn units(v: *Vfx, g: *Game, b: Builder, alpha: f32, dt: f32) void {
             switch (h.kind) {
                 .warden => warden.live(v, b, h, row.get(.unit).team, v.anims.get(row.e), p, ps.face, if (m.dash_t > 0 and m.dash_slot < 4) m.dash_vel.angle() else null, dt),
                 .ash => ash.live(v, b, g, h, row.e, row.get(.unit).team, v.anims.get(row.e), p, if (m.dash_t > 0) m.dash_vel.angle() else null, dt),
+                .pyre => pyre.live(v, b, g, h, row.e, row.get(.unit).team, v.anims.get(row.e), p, if (m.dash_t > 0) m.dash_vel.angle() else null, dt),
+                .shard => fx_shard.live(v, b, h, v.anims.get(row.e), p, dt),
+                .glint => fx_glint.live(v, b, g, h, p, dt),
+                .plume => fx_plume.live(v, b, h, p, dt),
+                .cord => fx_cord.live(v, b, h, p, dt),
+                .grit => fx_grit.live(v, b, h, p, dt),
+                .soot => fx_soot.live(v, b, h, p, dt),
+                .storm => fx_storm.live(v, b, g, h, p, dt),
+                .brawl => fx_brawl.live(v, b, g, h, row.e, p, dt),
             }
             if (h.recall > 0) {
                 const f = h.recall / game.recall_time;
@@ -208,7 +268,7 @@ fn units(v: *Vfx, g: *Game, b: Builder, alpha: f32, dt: f32) void {
             const plates = [_][3]f32{ .{ 0, 0.66, 1.05 }, .{ 2.2, 0.30, 1.30 }, .{ 3.4, 0.22, 0.85 } };
             for (plates) |pl| {
                 const an = v.time * 1.4 + pl[0];
-                b.prop(.shard, Mat4.trs(at(p.add(Vec2.fromAngle(an).mul(1.15)), pl[2] + @sin(an * 2) * 0.10), an, -1.45, .init(pl[1], pl[1], pl[1])), gold);
+                b.prop(.sherd, Mat4.trs(at(p.add(Vec2.fromAngle(an).mul(1.15)), pl[2] + @sin(an * 2) * 0.10), an, -1.45, .init(pl[1], pl[1], pl[1])), gold);
             }
             b.decalX(p, 1.35, 1.35, gold, 0.30, .ring, 0, 0.08, 0.07, 1, 0, 0);
         }
@@ -218,7 +278,7 @@ fn units(v: *Vfx, g: *Game, b: Builder, alpha: f32, dt: f32) void {
         };
         if (bf.has(.root)) for (0..5) |i| {
             const an = @as(f32, @floatFromInt(i)) * 1.257;
-            b.prop(.shard, Mat4.trs(at(p.add(Vec2.fromAngle(an).mul(0.62)), 0.22), an, 1.2, .init(0.42, 0.42, 0.42)), moon);
+            b.prop(.sherd, Mat4.trs(at(p.add(Vec2.fromAngle(an).mul(0.62)), 0.22), an, 1.2, .init(0.42, 0.42, 0.42)), moon);
         };
         if (bf.has(.slow)) b.decalX(p, 0.95, 0.95, style.mist, 0.5, .swirl, 0, 0, 0.07, 1, 0, 1);
         if (bf.has(.burn)) v.motes(at(p, 0.5), v.rate(22, dt), 0.4, style.ember, 1.8);

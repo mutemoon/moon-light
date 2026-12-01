@@ -1,6 +1,7 @@
-//! Hero skeleton shared by the sculpting tool (bind pose) and the animator.
-//! Bind pose: facing +x, +y up, +z right, limbs hanging straight down, 2 units tall.
+//! Hero skeleton shared by the Studio baker (bind pose) and the animator.
+//! Bind pose: facing +x, +y up, +z right, limbs hanging straight down, ~2 units tall.
 const std = @import("std");
+const hs = @import("studio_bake").hero_spec;
 
 pub const Bone = enum(u8) {
     hips, spine, chest, neck, head,
@@ -9,10 +10,14 @@ pub const Bone = enum(u8) {
     weapon, offhand,
     cape0, cape1, cape2, cape3, cape4,
     skirt_f, skirt_b, skirt_l, skirt_r,
-    shell0, shell1, shell2, shell3, shell4, shell5, // breakable body sherds, sector i of 6 from +x toward +z
+    shell0, shell1, shell2, shell3, shell4, shell5, // breakable body sherds / guard shields
     shell_r, shell_l, // breakable shoulders
 };
 pub const count = std.enums.values(Bone).len;
+
+comptime {
+    std.debug.assert(count == hs.game_bone_count);
+}
 
 pub const Vertex = extern struct {
     p: [3]f32,
@@ -83,79 +88,15 @@ pub const parent = blk: {
     break :blk p;
 };
 
-/// Bind positions. Limbs hang straight down so IK lengths are just height differences; sides need not match.
-pub fn pivots(hero: usize) [count][3]f32 {
-    if (hero == 1) return ash;
-    var r: [count][3]f32 = @splat(.{ 0, 1, 0 });
-    const P = struct {
-        fn f(a: *[count][3]f32, b: Bone, x: f32, y: f32, z: f32) void {
-            a[@intFromEnum(b)] = .{ x, y, z };
-        }
-    }.f;
-    P(&r, .hips, 0, 0.74, 0);
-    P(&r, .spine, 0, 0.82, 0);
-    P(&r, .chest, 0, 0.94, 0);
-    P(&r, .neck, 0.36, 1.26, 0.26);
-    P(&r, .head, 0.41, 1.30, 0.27);
-    P(&r, .arm_r, 0.06, 1.24, 0.46);
-    P(&r, .fore_r, 0.06, 0.95, 0.46);
-    P(&r, .hand_r, 0.06, 0.68, 0.46);
-    P(&r, .arm_l, 0.14, 1.26, -0.70);
-    P(&r, .fore_l, 0.14, 0.98, -0.70);
-    P(&r, .hand_l, 0.14, 0.72, -0.70);
-    P(&r, .thigh_r, 0, 0.68, 0.15);
-    P(&r, .shin_r, 0.01, 0.40, 0.15);
-    P(&r, .foot_r, 0, 0.10, 0.15);
-    P(&r, .thigh_l, 0, 0.68, -0.15);
-    P(&r, .shin_l, 0.01, 0.40, -0.15);
-    P(&r, .foot_l, 0, 0.10, -0.15);
-    P(&r, .weapon, 0.06, 0.59, 0.46);
-    P(&r, .offhand, 0.14, 0.63, -0.70);
-    for (0..5) |i| r[@intFromEnum(Bone.cape0) + i] = .{ -0.40, 0.98 - 0.17 * @as(f32, @floatFromInt(i)), 0.02 };
-    P(&r, .skirt_f, 0.20, 0.76, 0.06);
-    P(&r, .skirt_b, -0.20, 0.76, 0);
-    P(&r, .skirt_l, 0, 0.76, -0.20);
-    P(&r, .skirt_r, 0, 0.76, 0.20);
-    for (0..6) |i| {
-        const a = vat.mid(i);
-        r[@intFromEnum(Bone.shell0) + i] = vat.place(.{ 0.38 * @cos(a), 0.16, 0.42 * @sin(a) });
-    }
-    P(&r, .shell_r, -0.42, 1.72, -0.34); // broken flue
-    P(&r, .shell_l, 0.10, 1.44, -0.66); // porcelain shoulder
-    return r;
-}
-
-/// 隙: tall and thin, the vase pitched forward so neck and head sit ahead of the hips; long shins for perching.
-const ash = blk: {
-    var r: [count][3]f32 = @splat(.{ 0, 1.1, 0 });
-    const P = struct {
-        fn f(a: *[count][3]f32, b: Bone, x: f32, y: f32, z: f32) void {
-            a[@intFromEnum(b)] = .{ x, y, z };
-        }
-    }.f;
-    P(&r, .hips, 0, 0.86, 0);
-    P(&r, .spine, 0.01, 0.98, 0);
-    P(&r, .chest, 0.04, 1.14, 0);
-    P(&r, .neck, 0.30, 1.46, 0.01);
-    P(&r, .head, 0.33, 1.50, 0.01);
-    P(&r, .arm_r, 0.16, 1.36, 0.25);
-    P(&r, .fore_r, 0.16, 1.07, 0.26);
-    P(&r, .hand_r, 0.16, 0.80, 0.26);
-    P(&r, .arm_l, 0.13, 1.34, -0.22);
-    P(&r, .fore_l, 0.13, 1.06, -0.23);
-    P(&r, .hand_l, 0.13, 0.80, -0.23);
-    P(&r, .thigh_r, 0, 0.82, 0.10);
-    P(&r, .shin_r, 0.01, 0.46, 0.10);
-    P(&r, .foot_r, 0, 0.10, 0.10);
-    P(&r, .thigh_l, 0, 0.82, -0.09);
-    P(&r, .shin_l, 0.01, 0.47, -0.09);
-    P(&r, .foot_l, 0, 0.10, -0.09);
-    P(&r, .weapon, 0.16, 0.72, 0.26);
-    P(&r, .offhand, 0.13, 0.74, -0.23);
-    for (0..5) |i| r[@intFromEnum(Bone.cape0) + i] = .{ -0.17, 0.94 - 0.15 * @as(f32, @floatFromInt(i)), 0.03 };
-    P(&r, .skirt_f, 0.14, 0.86, 0.02);
-    P(&r, .skirt_b, -0.14, 0.86, 0);
-    P(&r, .skirt_l, 0, 0.86, -0.14);
-    P(&r, .skirt_r, 0, 0.86, 0.14);
-    break :blk r;
+const hero_pivots = blk: {
+    @setEvalBranchQuota(250000);
+    const heroes = std.enums.values(hs.HeroId);
+    var t: [heroes.len][count][3]f32 = undefined;
+    for (heroes, 0..) |id, i| t[i] = hs.computeGamePivots(id);
+    break :blk t;
 };
+
+/// Bind positions derived directly from Moon Studio's ANSUR II CharSpec. Limbs hang straight down so IK lengths are exact height differences.
+pub fn pivots(hero: usize) [count][3]f32 {
+    return hero_pivots[if (hero < hero_pivots.len) hero else 0];
+}

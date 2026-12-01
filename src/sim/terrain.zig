@@ -1,7 +1,7 @@
 //! The one source of terrain: src/sim/navgrid.dat (295x296 grid from moon-lol, 0.5 m/cell) -> smooth fields on a 0.25 m lattice. Metres.
 //! Navigation, ground, wall meshes, vegetation and the minimap all sample these fields; nothing is placed by hand.
 const std = @import("std");
-const Vec2 = @import("../math.zig").Vec2;
+const Vec2 = @import("math").Vec2;
 
 pub const size: f32 = 148;
 pub const n = 296;

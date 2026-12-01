@@ -2,6 +2,7 @@
 const std = @import("std");
 const style = @import("../style.zig");
 const map = @import("map.zig");
+const hero_data = @import("data_heroes.zig");
 
 pub const DamageType = enum { physical, magic, true_damage };
 
@@ -49,7 +50,19 @@ pub const AbilityKind = enum {
 };
 
 /// Purely cosmetic: which effect recipe the presentation layer plays.
-pub const Style = enum { cleave, mend, charge, sunder, whet, whirl, vault, grove };
+pub const Style = enum {
+    cleave, mend, charge, sunder,
+    whet, whirl, vault, grove,
+    pyre_q, pyre_w, pyre_e, pyre_r,
+    shard_q, shard_w, shard_e, shard_r,
+    glint_q, glint_w, glint_e, glint_r,
+    plume_q, plume_w, plume_e, plume_r,
+    cord_q, cord_w, cord_e, cord_r,
+    grit_q, grit_w, grit_e, grit_r,
+    soot_q, soot_w, soot_e, soot_r,
+    storm_q, storm_w, storm_e, storm_r,
+    brawl_q, brawl_w, brawl_e, brawl_r,
+};
 
 pub const Cc = enum { none, slow, root, stun };
 
@@ -98,7 +111,7 @@ pub const Ability = struct {
     }
 };
 
-pub const HeroKind = enum(u8) { warden, ash };
+pub const HeroKind = enum(u8) { warden, ash, pyre, shard, glint, plume, cord, grit, soot, storm, brawl };
 
 pub const hero_count = std.enums.values(HeroKind).len;
 
@@ -122,53 +135,12 @@ pub fn hero(k: HeroKind) *const HeroDef {
 }
 
 const heroes = blk: {
-    var t = raw_heroes;
+    var t = hero_data.raw_heroes;
     for (&t, style.hue) |*h, hue| {
         h.color = hue;
         for (&h.abilities) |*a| a.color = hue;
     }
     break :blk t;
-};
-
-const raw_heroes = [_]HeroDef{
-    .{
-        .name = "磐",
-        .title = "守窑人",
-        .role = "近战 · 承伤反击",
-        .lore = "他守着最后一座活窑，每道裂痕都是一次没有倒下的证明。",
-        .passive = .{ "金缮", "所受伤害的 40% 化为身上的裂痕；裂痕是你的弹药" },
-        .base = .{ .hp = 660, .mp = 300, .hp_regen = 1.8, .mp_regen = 1.6, .ad = 64, .armor = 36, .mr = 32, .attack_speed = 0.68, .ms = 325, .range = 160 },
-        .per = .{ .hp = 108, .mp = 40, .hp_regen = 0.16, .mp_regen = 0.12, .ad = 4.2, .armor = 4.4, .mr = 2.0, .as_pct = 0.025 },
-        .projectile_speed = 0,
-        .color = undefined,
-        .abilities = .{
-            .{ .style = .cleave, .windup = 0.34, .recover = 0.30, .name = "开片", .desc = "扇形重击并减速 30%；附加裂痕 25% 的伤害", .kind = .cone, .cd = 7, .cd_per = 0.6, .mana = 35, .dmg = 65, .dmg_per = 36, .ad = 0.75, .range = 500, .radius = 0.65, .cc = .slow, .cc_amt = 0.3, .cc_dur = 1.5 },
-            .{ .style = .mend, .windup = 0.24, .recover = 0.16, .name = "弥合", .desc = "消耗全部裂痕，等量化为护盾并提升双抗 4 秒", .kind = .self_buff, .cd = 14, .cd_per = 1, .mana = 50, .shield = 70, .shield_per = 35, .buff = .{ .armor = 14, .mr = 14 }, .buff_per = .{ .armor = 4, .mr = 4 }, .buff_dur = 4 },
-            .{ .style = .charge, .windup = 0.24, .recover = 0.30, .name = "倾窑", .desc = "冲锋，落点范围伤害并眩晕 0.6 秒", .kind = .dash, .cd = 13, .cd_per = 0.8, .mana = 45, .dmg = 55, .dmg_per = 32, .ad = 0.5, .range = 750, .radius = 220, .speed = 2000, .cc = .stun, .cc_amt = 1, .cc_dur = 0.6 },
-            .{ .style = .sunder, .windup = 0.60, .recover = 0.30, .name = "碎身", .desc = "崩碎外壳重创周围（附加裂痕 60%）；3 秒后碎片归体，拉回敌人并治疗", .kind = .special, .cd = 90, .cd_per = 12, .mana = 100, .dmg = 160, .dmg_per = 95, .ad = 0.8, .radius = 520, .cc = .stun, .cc_amt = 1, .cc_dur = 0.75 },
-        },
-        .skill_order = .{ 0, 2, 1 },
-        .build = &.{ .boots, .titan_belt, .war_hammer, .swift_boots, .thorn_mail, .aegis_charm, .blood_drinker },
-    },
-    .{
-        .name = "隙",
-        .title = "柴烧客",
-        .role = "近战 · 机动刺杀",
-        .lore = "烧他的是整片林子；他踩着那些树的魂，从不在一处站满一秒。",
-        .passive = .{ "落灰", "补刀小兵或野怪 +0.2 穿甲，上限 30；阵亡减半" },
-        .base = .{ .hp = 660, .mp = 300, .hp_regen = 1.9, .mp_regen = 1.6, .ad = 70, .armor = 36, .mr = 32, .attack_speed = 0.76, .ms = 340, .range = 150 },
-        .per = .{ .hp = 108, .mp = 38, .hp_regen = 0.16, .mp_regen = 0.12, .ad = 4.4, .armor = 4.4, .mr = 2.0, .as_pct = 0.03 },
-        .projectile_speed = 0,
-        .color = undefined,
-        .abilities = .{
-            .{ .style = .whet, .windup = 0, .recover = 0, .name = "开刃", .desc = "立即重置普攻；4 秒内下次普攻额外 +30% 攻击力，可暴击，命中后获得衰减移速加成", .kind = .special, .cd = 6, .cd_per = 0.5, .mana = 25, .dmg = 40, .dmg_per = 30, .ad = 0.3, .radius = 260 },
-            .{ .style = .whirl, .windup = 0.18, .recover = 0.12, .name = "回风", .desc = "对身边每个敌人各打出一次普攻（含开刃与暴击）", .kind = .special, .cd = 7, .cd_per = 0.5, .mana = 35, .radius = 300 },
-            .{ .style = .vault, .windup = 0, .recover = 0.15, .name = "借壁", .desc = "瞬移到墙或建筑上蓄力（再按 E 或右键立即弹出），对沿途敌人造成伤害", .kind = .special, .cd = 16, .cd_per = 1, .mana = 50, .dmg = 65, .dmg_per = 35, .ad = 0.65, .range = 600, .radius = 120 },
-            .{ .style = .grove, .windup = 0, .recover = 0.30, .name = "过林", .desc = "连按三次种下三棵虚树干，依次蹲踩弹射；刀光掠过沿线敌人，伤害逐段增加", .kind = .special, .cd = 100, .cd_per = 15, .mana = 100, .dmg = 150, .dmg_per = 90, .ad = 0.8, .range = 650, .radius = 110 },
-        },
-        .skill_order = .{ 0, 1, 2 },
-        .build = &.{ .boots, .war_hammer, .swift_boots, .blood_drinker, .sunder_blade, .aegis_charm },
-    },
 };
 
 // -------------------------------------------------------------------- items
@@ -343,22 +315,16 @@ pub const core_stats: Stats = .{ .hp = 4500, .armor = 40, .mr = 40, .hp_regen = 
 
 pub const max_level = 18;
 
-/// 隙's kit timings and tuning (docs/heroes.md#ash). Perches are the crouch on a trunk or wall before each launch.
-pub const ash = struct {
-    pub const stack_lethality: f32 = 0.2;
-    pub const stack_cap: u8 = 150;
-    pub const whet_time: f32 = 4;
-    pub const whet_ms: f32 = 0.35;
-    pub const whet_ms_dur: f32 = 1.5;
-    pub const vault_perch: f32 = 0.38;
-    pub const vault_dist: f32 = 750;
-    pub const vault_speed: f32 = 2800;
-    pub const vault_cone: f32 = 35.0 * std.math.pi / 180.0;
-    pub const grove_draw: f32 = 2.5;
-    pub const grove_perch = [3]f32{ 0.22, 0.22, 0.45 };
-    pub const grove_mult = [3]f32{ 1.0, 1.4, 2.0 };
-    pub const grove_speed: f32 = 3200;
-};
+pub const ash = hero_data.ash;
+pub const pyre = hero_data.pyre;
+pub const shard = hero_data.shard;
+pub const glint = hero_data.glint;
+pub const plume = hero_data.plume;
+pub const cord = hero_data.cord;
+pub const grit = hero_data.grit;
+pub const soot = hero_data.soot;
+pub const storm = hero_data.storm;
+pub const brawl = hero_data.brawl;
 
 pub fn xpForNext(level: u8) f32 {
     return 190 + 95 * @as(f32, @floatFromInt(level));

@@ -1,7 +1,7 @@
 //! RL environment: a batch of matches stepped in parallel by a worker pool, read and driven through flat buffers the
 //! caller owns (python/moonrl wraps them as numpy arrays, zero copy). Layout and rules: docs/rl.md.
 const std = @import("std");
-const math = @import("../math.zig");
+const math = @import("math");
 const game = @import("../sim/game.zig");
 const ai = @import("../sim/ai.zig");
 const data = game.data;
@@ -59,10 +59,10 @@ const default_seats = blk: {
 // ---------------------------------------------------------------- layout
 
 pub const ent_k = 24; // nearest units listed; also the attack/aim targets
-pub const ent_f = 40;
+pub const ent_f = 48;
 pub const self_f = 96;
 pub const glob_f = 16;
-pub const hero_f = 16;
+pub const hero_f = 24;
 pub const struct_n = 15; // per team: 11 towers in map order, 3 barracks, core
 pub const struct_f = 4;
 pub const rays = 16;
@@ -554,6 +554,9 @@ fn slotReady(h: *const comp.Hero, s: u8) bool {
         if (s == 2 and k.phase == .vault and k.t > 0) return true;
         if (k.phase != .none) return false;
     }
+    if (h.kind == .plume and s == 1 and h.kit.plume.w_t > 0) return true;
+    if (h.kind == .cord and s == 2 and h.kit.cord.e_wall_t > 0) return true;
+    if (h.kind == .soot and s == 1 and h.kit.soot.w_shield_t > 0) return true;
     return abilities.ready(h, s);
 }
 

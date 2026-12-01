@@ -3,7 +3,7 @@
 const std = @import("std");
 const ui_mod = @import("ui.zig");
 const game = @import("sim/game.zig");
-const math = @import("math.zig");
+const math = @import("math");
 const Vec2 = math.Vec2;
 
 /// Shader kinds; the numbers are read by ui.frag as uv.x.

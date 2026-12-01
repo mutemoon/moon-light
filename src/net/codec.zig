@@ -2,7 +2,7 @@
 //! every number on the wire has a chosen range and precision.
 const std = @import("std");
 const bits = @import("bits.zig");
-const Vec2 = @import("../math.zig").Vec2;
+const Vec2 = @import("math").Vec2;
 
 pub const Error = bits.Error;
 

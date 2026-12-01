@@ -100,7 +100,7 @@ pub const Forge = struct {
         if (!config.forge) return error.NotAPackage;
         const land = try @import("sculpt/terrain.zig").make(f.gpa, &f.meter);
         errdefer f.gpa.free(land);
-        return .{ .land = land, .meshes = try @import("sculpt/main.zig").make(f.gpa, &f.meter) };
+        return .{ .land = land, .meshes = try @import("sculpt/main.zig").make(f.gpa, f.io, &f.meter) };
     }
 
     const file_name = prefix ++ asset_key ++ ".bin";

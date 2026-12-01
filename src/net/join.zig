@@ -21,7 +21,7 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, invite: []const u8, seconds: f32)
     var seat: Seat = .{ .gpa = gpa };
     defer if (seat.g) |g| g.destroy();
     var step: u32 = 0;
-    var from: ?@import("../math.zig").Vec2 = null;
+    var from: ?@import("math").Vec2 = null;
     while (n.now() < seconds) : (step += 1) {
         n.pump();
         try n.client.advance(&seat, fresh);

@@ -1,6 +1,11 @@
 # Backlog
 
-每条 = 一个 session。格式：目标 ｜ 读 ｜ 完成标准。完成即删，发现即加。英雄只有磐、隙；两人过 standard.md 前不开第三位。
+每条 = 一个 session。格式：目标 ｜ 读 ｜ 完成标准。完成即删，发现即加。国风二次元 Studio 烘焙管线与三渲二英雄推进按里程碑执行。
+
+## 英雄里程碑
+- [x] **里程碑 ①（样板闭环）**：`docs/art.md`、`docs/heroes.md` 转国风二次元 + `studio/src/bake/` 烘焙管线 + `shaders/lit.glsl` 三渲二 + 样板 `warden`、`ash`、`pyre` 全接 `sim/net/rl/ui/vfx/audio` 与 `look` 验收
+- [x] **里程碑 ②（其余 8 英雄模拟接入）**：实现 `shard`、`glint`、`plume`、`cord`、`grit`、`soot`、`storm`、`brawl` 技能机制、`ai.zig`、`net/rep.zig`、`tests_*.zig` 与 `sim` 验证
+- [x] **里程碑 ③（其余 8 英雄表现与资产）**：为剩余 8 位英雄制作 Studio 烘焙低模/武器/发型/服饰、动作剪辑、特效与选人卡片/图标
 
 ## 候选（顺序由用户按 AGENTS.md 评分选）
 0. **隙过 standard.md** ｜ sculpt/ash.zig、clips_ash.zig、recipes_ash.zig、standard.md ｜ 逐条勾：刀脊灰层随落灰层数加厚、釉滴珠；专属步态（现借磐的 locomotion + 前倾）；蹲踩姿势贴合树干/墙面；虚树干剪影更强、月光边；E 锥形预兆读得清；专属音效（现借磐）；`anim:ash`、`fx:ash` 出图

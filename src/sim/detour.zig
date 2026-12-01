@@ -2,7 +2,7 @@
 //! a short path around them on a small grid, bodies as obstacles grown by both radii, and rejoin the route.
 //! Nobody makes way for anyone: a walker goes around, or waits, and only re-plans when its way is blocked again.
 const std = @import("std");
-const math = @import("../math.zig");
+const math = @import("math");
 const comp = @import("components.zig");
 const map = @import("map.zig");
 const game = @import("game.zig");

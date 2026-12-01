@@ -1,0 +1,385 @@
+//! 甄 (Glint): 鉴瑕方位破绽、Q 点刺返冷却、W 卸势招架反晕、E 连刺减速必暴、R 四鉴回血阵。
+const std = @import("std");
+const math = @import("math");
+const data = @import("data.zig");
+const comp = @import("components.zig");
+const game = @import("game.zig");
+const types = @import("types.zig");
+const abilities = @import("abilities.zig");
+const movement = @import("movement.zig");
+const kits = @import("kits.zig");
+
+const Game = game.Game;
+const Entity = types.Entity;
+const Vec2 = math.Vec2;
+const Ability = data.Ability;
+const dt = types.dt;
+const tune = data.glint;
+
+pub const State = struct {
+    vital_dst: Entity = .none,
+    vital_dir: u8 = 0, // 0..3 compass side on target
+    vital_t: f32 = 0,
+    parry_t: f32 = 0,
+    parry_dir: f32 = 0,
+    parried_cc: bool = false,
+    e_hits: u8 = 0, // 2 -> slow hit, 1 -> crit hit
+    e_t: f32 = 0,
+    r_dst: Entity = .none,
+    r_mask: u8 = 0, // bits 0..3 remaining
+    r_t: f32 = 0,
+    r_popped: u8 = 0,
+    r_rank: u8 = 1,
+    zone_p: Vec2 = .{},
+    zone_t: f32 = 0,
+    zone_tick: f32 = 0,
+    zone_rank: u8 = 1,
+};
+
+fn sideAngle(idx: u8) f32 {
+    return @as(f32, @floatFromInt(idx % 4)) * (std.math.pi * 0.5);
+}
+
+pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
+    const k = &h.kit.glint;
+    const p = g.w.get(e, .pos).?.p;
+    const team = g.w.get(e, .unit).?.team;
+
+    // Passive vital management on nearest enemy hero.
+    if (k.vital_t > 0) k.vital_t -= dt;
+    if (g.aliveUnit(k.vital_dst) == null or g.w.get(k.vital_dst, .pos).?.p.dist(p) > 1200 or k.vital_t <= 0) {
+        var best: Entity = .none;
+        var bd: f32 = 1000.0;
+        for (g.heroes[1 - team]) |fe| {
+            if (g.aliveUnit(fe) == null) continue;
+            const d = g.w.get(fe, .pos).?.p.dist(p);
+            if (d < bd) {
+                bd = d;
+                best = fe;
+            }
+        }
+        k.vital_dst = best;
+        if (!best.isNone()) {
+            k.vital_dir = (k.vital_dir + 1) % 4;
+            k.vital_t = tune.vital_refresh;
+        }
+    }
+
+    // W Parry posture finish.
+    if (k.parry_t > 0) {
+        k.parry_t -= dt;
+        if (k.parry_t <= 0) {
+            k.parry_t = 0;
+            fireParryStrike(g, e, h);
+        }
+    }
+
+    if (k.e_t > 0) {
+        k.e_t -= dt;
+        if (k.e_t <= 0) {
+            k.e_t = 0;
+            k.e_hits = 0;
+        }
+    }
+
+    if (k.r_t > 0) {
+        if (g.aliveUnit(k.r_dst) == null) {
+            if (k.r_popped >= 1) spawnHealZone(g, e, k, g.w.get(k.r_dst, .pos).?.p);
+            k.r_t = 0;
+            k.r_dst = .none;
+            k.r_mask = 0;
+        } else {
+            k.r_t -= dt;
+            if (k.r_t <= 0) {
+                k.r_t = 0;
+                k.r_dst = .none;
+                k.r_mask = 0;
+            }
+        }
+    }
+
+    // Healing field tick.
+    if (k.zone_t > 0) {
+        k.zone_t -= dt;
+        k.zone_tick -= dt;
+        if (k.zone_tick <= 0) {
+            k.zone_tick += 0.5;
+            const st = g.w.get(e, .stats).?.*;
+            const r_idx = std.math.clamp(k.zone_rank, 1, 3) - 1;
+            const heal_amt = (tune.r_heal[r_idx] + 0.25 * st.ap) * 0.5;
+            for (g.heroes[team]) |ae| {
+                if (g.aliveUnit(ae) == null) continue;
+                const ap = g.w.get(ae, .pos).?.p;
+                if (ap.dist(k.zone_p) <= 500.0) {
+                    const ahp = g.w.get(ae, .health).?;
+                    ahp.hp = @min(ahp.max, ahp.hp + heal_amt);
+                    g.emit(.{ .heal = .{ .p = ap, .amount = heal_amt } });
+                }
+            }
+        }
+        if (k.zone_t <= 0) k.zone_t = 0;
+    }
+}
+
+fn spawnHealZone(g: *Game, e: Entity, k: *State, center: Vec2) void {
+    k.zone_p = center;
+    k.zone_t = tune.r_zone_dur;
+    k.zone_tick = 0.01;
+    k.zone_rank = std.math.clamp(k.r_rank, 1, 3);
+    g.emit(.{ .kit = .{ .src = e, .tag = .glint_zone, .p = center } });
+}
+
+fn triggerVital(g: *Game, e: Entity, h: *comp.Hero, dst: Entity, side: u8) void {
+    const k = &h.kit.glint;
+    const dhp = g.w.get(dst, .health) orelse return;
+    const hp = g.w.get(e, .health) orelse return;
+    const pos = g.w.get(e, .pos).?.p;
+    const dpos = g.w.get(dst, .pos).?.p;
+
+    const r_active = k.r_t > 0 and k.r_dst.eql(dst);
+    const r_idx = std.math.clamp(k.r_rank, 1, 3) - 1;
+    const pct = if (r_active) tune.r_vital_pct[r_idx] else tune.vital_dmg;
+    const true_dmg = dhp.max * pct;
+    g.hit(.{ .src = e, .dst = dst, .amount = true_dmg, .dtype = .true_damage, .flags = .{ .proc = true }, .style = .glint_q });
+
+    const heal_v = 40.0 + 4.0 * @as(f32, @floatFromInt(h.level));
+    hp.hp = @min(hp.max, hp.hp + heal_v);
+    g.emit(.{ .heal = .{ .p = pos, .amount = heal_v } });
+
+    const ms_amt = if (r_active) tune.vital_r_ms else tune.vital_ms;
+    g.w.get(e, .buffs).?.add(.{ .kind = .ms, .value = ms_amt, .time = tune.vital_ms_dur });
+    g.emit(.{ .kit = .{ .src = e, .tag = .glint_vital, .p = dpos, .seg = side } });
+
+    if (r_active) {
+        const bit: u8 = @as(u8, 1) << @intCast(side & 3);
+        if (k.r_mask & bit != 0) {
+            k.r_mask &= ~bit;
+            k.r_popped += 1;
+            // All 4 popped within 4 seconds of R cast (r_t >= r_dur - r_zone_win = 4.0)
+            if (k.r_mask == 0) {
+                if (k.r_t >= tune.r_dur - tune.r_zone_win) spawnHealZone(g, e, k, dpos);
+                k.r_t = 0;
+                k.r_dst = .none;
+            }
+        }
+    } else if (k.vital_dst.eql(dst)) {
+        k.vital_dir = (k.vital_dir + 1) % 4;
+        k.vital_t = tune.vital_refresh;
+    }
+}
+
+fn hitVitalCheck(g: *Game, e: Entity, h: *comp.Hero, dst: Entity, smart: bool) bool {
+    const k = &h.kit.glint;
+    const p = g.w.get(e, .pos).?.p;
+    const dp = g.w.get(dst, .pos).?.p;
+    const ang = p.sub(dp).angle();
+
+    if (k.r_t > 0 and k.r_dst.eql(dst) and k.r_mask != 0) {
+        var s: u8 = 0;
+        while (s < 4) : (s += 1) {
+            const bit = @as(u8, 1) << @intCast(s);
+            if (k.r_mask & bit == 0) continue;
+            if (smart or @abs(math.lerpAngle(0, ang - sideAngle(s), 1)) <= 1.25) {
+                triggerVital(g, e, h, dst, s);
+                return true;
+            }
+        }
+    }
+    if (k.vital_dst.eql(dst)) {
+        if (smart or @abs(math.lerpAngle(0, ang - sideAngle(k.vital_dir), 1)) <= 1.25) {
+            triggerVital(g, e, h, dst, k.vital_dir);
+            return true;
+        }
+    }
+    return false;
+}
+
+pub fn manaCost(h: *const comp.Hero, slot: u8) f32 {
+    if (slot == 0) return 20.0 + 5.0 * @as(f32, @floatFromInt(h.rank[0] -| 1));
+    if (slot == 1) return 50.0 + 5.0 * @as(f32, @floatFromInt(h.rank[1] -| 1));
+    return data.hero(.glint).abilities[slot].mana;
+}
+
+pub fn blocksDamage(h: *const comp.Hero, src: Entity) bool {
+    return h.kind == .glint and h.kit.glint.parry_t > 0 and !src.isNone();
+}
+
+pub fn onIncomingCc(h: *comp.Hero, cc: data.Cc) bool {
+    if (h.kind != .glint or h.kit.glint.parry_t <= 0) return false;
+    if (cc == .stun or cc == .root) h.kit.glint.parried_cc = true;
+    return true;
+}
+
+pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) kits.BasicAttackMod {
+    const k = &h.kit.glint;
+    if (k.e_hits == 0) return .{};
+    _ = target;
+    if (k.e_hits == 2) {
+        k.e_hits = 1;
+        return .{ .hit_style = .glint_e };
+    }
+    k.e_hits = 0;
+    k.e_t = 0;
+    const st = g.w.get(e, .stats).?.*;
+    // 150% AD crit + 30% AD bonus approximated as crit_mult=1.5 + scaled bonus
+    return .{ .bonus = st.ad * 0.20, .force_crit = true, .crit_mult = 1.50, .hit_style = .glint_e };
+}
+
+pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
+    const h = g.w.get(e, .hero) orelse return;
+    if (h.kind != .glint) return;
+    const tu = g.w.get(target, .unit) orelse return;
+    if (tu.kind == .hero) _ = hitVitalCheck(g, e, h, target, false);
+    // Apply E first-hit slow right when e_hits transitioned 2 -> 1 (it was decremented in modifyBasicAttack).
+    if (h.kit.glint.e_hits == 1 and !tu.kind.structure()) {
+        if (g.w.get(target, .buffs)) |tb| tb.add(.{ .kind = .slow, .value = tune.e_slow, .time = tune.e_slow_dur });
+    }
+}
+
+pub fn special(g: *Game, e: Entity, a: *const Ability, dmg: f32, cursor: Vec2) void {
+    switch (a.style) {
+        .glint_q => castQ(g, e, a, dmg, cursor),
+        .glint_w => castW(g, e, cursor),
+        .glint_e => castE(g, e),
+        .glint_r => castR(g, e, a, cursor),
+        else => {},
+    }
+}
+
+fn castQ(g: *Game, e: Entity, a: *const Ability, dmg: f32, cursor: Vec2) void {
+    const h = g.w.get(e, .hero).?;
+    const k = &h.kit.glint;
+    const pos = g.w.get(e, .pos).?;
+    const u = g.w.get(e, .unit).?;
+    const m = g.w.get(e, .mover).?;
+    const d = cursor.sub(pos.p);
+    const dir = d.norm();
+    var l = @min(d.len(), a.range);
+    if (l < 80) l = @min(a.range, 220);
+    while (l > 40 and !g.nav.walkable(pos.p.add(dir.mul(l)))) l -= 25;
+    const end = pos.p.add(dir.mul(l));
+    if (l > 20) movement.dashTo(m, pos.p, end, 1900, 255);
+
+    // Target selection priority: vital hero > low HP / nearest target within 260 of end.
+    var best: Entity = .none;
+    var best_score: f32 = -1e9;
+    var q = g.w.query(&.{ .unit, .pos, .health });
+    while (q.next()) |r| {
+        const tu = r.get(.unit);
+        if (!g.targetable(r.e, u.team)) continue;
+        const dist = r.get(.pos).p.dist(end) - tu.radius;
+        if (dist > a.radius) continue;
+        var score: f32 = -dist;
+        if (tu.kind == .hero) {
+            score += 400;
+            if (k.vital_dst.eql(r.e) or (k.r_t > 0 and k.r_dst.eql(r.e))) score += 800;
+        } else if (r.get(.health).hp <= dmg) {
+            score += 500;
+        }
+        if (score > best_score) {
+            best_score = score;
+            best = r.e;
+        }
+    }
+    if (!best.isNone()) {
+        var final_dmg = dmg;
+        if (g.w.get(best, .unit).?.kind == .hero) {
+            if (hitVitalCheck(g, e, h, best, true)) final_dmg *= 2.0;
+        }
+        g.hit(.{ .src = e, .dst = best, .amount = final_dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .glint_q });
+        h.cd[0] *= (1.0 - tune.q_refund);
+    }
+}
+
+fn castW(g: *Game, e: Entity, cursor: Vec2) void {
+    const h = g.w.get(e, .hero).?;
+    const k = &h.kit.glint;
+    const pos = g.w.get(e, .pos).?;
+    k.parry_dir = cursor.sub(pos.p).norm().angle();
+    pos.face = k.parry_dir;
+    k.parry_t = tune.parry_dur;
+    k.parried_cc = false;
+    h.cast_lock = tune.parry_dur;
+    movement.stop(g.w.get(e, .mover).?);
+    g.emit(.{ .kit = .{ .src = e, .tag = .glint_parry, .p = pos.p, .to = Vec2.fromAngle(k.parry_dir), .seg = 0 } });
+}
+
+fn fireParryStrike(g: *Game, e: Entity, h: *comp.Hero) void {
+    const k = &h.kit.glint;
+    const pos = g.w.get(e, .pos).?;
+    const u = g.w.get(e, .unit).?;
+    const st = g.w.get(e, .stats).?.*;
+    const a = &data.hero(.glint).abilities[1];
+    const dir = Vec2.fromAngle(k.parry_dir);
+    const start = pos.p;
+    const end = start.add(dir.mul(a.range));
+
+    var first: Entity = .none;
+    var best_d: f32 = 1e9;
+    for (g.heroes[1 - u.team]) |fe| {
+        if (!g.targetable(fe, u.team)) continue;
+        const fp = g.w.get(fe, .pos).?.p;
+        const fr = g.w.get(fe, .unit).?.radius;
+        if (Vec2.segDist(fp, start, end) <= 85 + fr) {
+            const d = fp.dist(start);
+            if (d < best_d) {
+                best_d = d;
+                first = fe;
+            }
+        }
+    }
+    if (!first.isNone()) {
+        const dmg = a.damage(h.rank[1], st);
+        g.hit(.{ .src = e, .dst = first, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .glint_w });
+        const cc_kind: data.Cc = if (k.parried_cc) .stun else .slow;
+        if (!kits.onIncomingCc(g, first, cc_kind)) {
+            if (g.w.get(first, .buffs)) |tb| {
+                if (k.parried_cc) {
+                    tb.add(.{ .kind = .stun, .time = tune.parry_cc_dur });
+                } else {
+                    tb.add(.{ .kind = .slow, .value = tune.parry_slow, .time = tune.parry_cc_dur });
+                }
+            }
+        }
+    }
+    g.emit(.{ .kit = .{ .src = e, .tag = .glint_parry, .p = start, .to = end, .seg = 1 } });
+}
+
+fn castE(g: *Game, e: Entity) void {
+    const h = g.w.get(e, .hero).?;
+    const k = &h.kit.glint;
+    const rk = std.math.clamp(h.rank[2], 1, 5) - 1;
+    g.w.get(e, .attack).?.cd = 0;
+    k.e_hits = 2;
+    k.e_t = 4.0;
+    g.w.get(e, .buffs).?.add(.{ .kind = .stats, .stats = .{ .as_pct = tune.e_as[rk] }, .time = 1.5 });
+}
+
+fn castR(g: *Game, e: Entity, a: *const Ability, cursor: Vec2) void {
+    const h = g.w.get(e, .hero).?;
+    const k = &h.kit.glint;
+    const p = g.w.get(e, .pos).?.p;
+    const u = g.w.get(e, .unit).?;
+    var best: Entity = .none;
+    var bd: f32 = 1e9;
+    for (g.heroes[1 - u.team]) |fe| {
+        if (!g.targetable(fe, u.team)) continue;
+        const fp = g.w.get(fe, .pos).?.p;
+        if (fp.dist(p) > a.range + 100) continue;
+        const d = fp.dist(cursor);
+        if (d < bd) {
+            bd = d;
+            best = fe;
+        }
+    }
+    if (best.isNone()) {
+        h.cd[3] = 0;
+        h.mp += a.mana;
+        return;
+    }
+    k.r_dst = best;
+    k.r_mask = 0b1111;
+    k.r_t = tune.r_dur;
+    k.r_popped = 0;
+    k.r_rank = std.math.clamp(h.rank[3], 1, 3);
+}

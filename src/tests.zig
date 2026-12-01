@@ -3,7 +3,7 @@ const game = @import("sim/game.zig");
 const test_cfg = @import("test_config");
 const combat = @import("sim/combat.zig");
 const map = @import("sim/map.zig");
-const math = @import("math.zig");
+const math = @import("math");
 const data = game.data;
 const Game = game.Game;
 const expect = std.testing.expect;
@@ -29,6 +29,9 @@ test {
     _ = @import("audio/sound.zig");
     _ = @import("sim/data.zig");
     _ = @import("tests_ash.zig");
+    _ = @import("tests_pyre.zig");
+    _ = @import("tests_heroes_a.zig");
+    _ = @import("tests_heroes_b.zig");
     _ = @import("sim/map.zig");
     _ = @import("gait.zig");
 }
@@ -64,9 +67,9 @@ test "brush hides a unit until an enemy steps in or it acts" {
     defer g.destroy();
     const T = game.map.terrain;
     // Any patch the map has.
-    var spot: ?@import("math.zig").Vec2 = null;
+    var spot: ?@import("math").Vec2 = null;
     for (0..140) |y| for (0..140) |x| {
-        const p: @import("math.zig").Vec2 = .{ .x = @as(f32, @floatFromInt(x)) * 100 + 50, .y = @as(f32, @floatFromInt(y)) * 100 + 50 };
+        const p: @import("math").Vec2 = .{ .x = @as(f32, @floatFromInt(x)) * 100 + 50, .y = @as(f32, @floatFromInt(y)) * 100 + 50 };
         if (T.brush(p.mul(0.01)) < -0.6 and g.nav.walkable(p)) spot = p;
     };
     const foe = g.heroes[1][0];
@@ -343,7 +346,7 @@ test "a stun during the windup eats the cast; a press during recovery is buffere
     try expect(g.w.get(g.player, .health).?.shield > 0);
 }
 
-const Vec2 = @import("math.zig").Vec2;
+const Vec2 = @import("math").Vec2;
 fn duel(kind: data.HeroKind) !*Game {
     const g = try Game.create(std.testing.allocator, .{ .player = kind, .sandbox = true });
     while (g.w.get(g.player, .hero).?.level < 18) g.giveXp(g.player, 1000);

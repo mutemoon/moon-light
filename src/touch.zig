@@ -1,6 +1,6 @@
 //! Multi-touch virtual joystick, skill wheel aiming, and safe-area layout helpers for iOS.
 const std = @import("std");
-const math = @import("math.zig");
+const math = @import("math");
 const game = @import("sim/game.zig");
 const view = @import("view.zig");
 const ui_mod = @import("ui.zig");

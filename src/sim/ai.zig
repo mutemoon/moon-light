@@ -1,6 +1,6 @@
 //! Minion lane logic, tower targeting and hero bots.
 const std = @import("std");
-const math = @import("../math.zig");
+const math = @import("math");
 const data = @import("data.zig");
 const comp = @import("components.zig");
 const map = @import("map.zig");
@@ -11,6 +11,7 @@ const abilities = @import("abilities.zig");
 const shop = @import("shop.zig");
 const jungle = @import("jungle.zig");
 const kits = @import("kits.zig");
+const ai_kits = @import("ai_kits.zig");
 const Vec2 = math.Vec2;
 const Game = game.Game;
 const Entity = types.Entity;
@@ -177,6 +178,12 @@ pub fn towerSystem(g: *Game) void {
         if (!u.alive) continue;
         const t = r.get(.tower);
         const at = r.get(.attack);
+        if (t.disabled > 0) {
+            t.disabled = @max(0, t.disabled - dt);
+            t.target = .none;
+            t.ramp = 0;
+            continue;
+        }
         const p = r.get(.pos).p;
         const range = r.get(.stats).range;
         at.cd -= dt;
@@ -191,7 +198,7 @@ pub fn towerSystem(g: *Game) void {
         var it = near.within(p, range);
         while (it.next()) |c| {
             const ce = near.e[c.i];
-            if (!g.aimable(ce, u.team)) continue;
+            if (!g.aimable(ce, u.team) or kits.realmIsolated(g, r.e, ce)) continue;
             var s = c.d;
             if (near.kind[c.i] == .hero) {
                 const h = g.w.get(ce, .hero).?;
@@ -501,22 +508,9 @@ fn combo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, target: E
                 return g.command(e, .{ .cast = .{ .slot = slot, .at = tpos.p } });
             },
             .self_buff => if (dist < st.range + 200 and (a.style != .mend or h.kit.cracks > hpMax(g, e) * 0.12)) return g.command(e, .{ .cast = .{ .slot = slot, .at = p } }),
-            .special => switch (a.style) {
-                .vault => if (dist > st.range + 150 and dist < 900 and kits.ash.wallAhead(g, p, tpos.p, a.range) != null) {
-                    return g.command(e, .{ .cast = .{ .slot = slot, .at = tpos.p } });
-                },
-                .grove => if (dist < a.range * 1.5) return grove(g, e, p, tpos.p.add(vel.mul(0.5))),
-                else => if (dist < a.radius) return g.command(e, .{ .cast = .{ .slot = slot, .at = p } }),
-            },
+            .special => if (ai_kits.combo(g, e, h, st, p, slot, a, tpos.p, vel, dist, ehp)) return,
         }
     }
-}
-
-/// 隙's R: a zigzag through the target, the heavy last leg ending on it.
-fn grove(g: *Game, e: Entity, p: Vec2, t: Vec2) void {
-    const d = t.sub(p).norm();
-    const side = Vec2.init(-d.y, d.x);
-    for ([_]Vec2{ t.add(d.mul(180)).add(side.mul(220)), t.sub(side.mul(260)), t }) |at| g.command(e, .{ .cast = .{ .slot = 3, .at = at } });
 }
 
 fn hpMax(g: *Game, e: Entity) f32 {
@@ -524,9 +518,7 @@ fn hpMax(g: *Game, e: Entity) f32 {
 }
 
 fn farmCast(g: *Game, e: Entity, h: *comp.Hero, p: Vec2, minion: Entity) void {
-    const a = &data.hero(h.kind).abilities[0];
-    const mp = g.w.get(minion, .pos).?.p;
-    if (h.rank[0] >= 2 and abilities.ready(h, 0) and mp.dist(p) < a.range) g.command(e, .{ .cast = .{ .slot = 0, .at = mp } });
+    ai_kits.farmCast(g, e, h, p, minion);
 }
 
 fn defensive(g: *Game, e: Entity, h: *comp.Hero, p: Vec2, home: Vec2, s: Scan) void {
@@ -538,10 +530,7 @@ fn defensive(g: *Game, e: Entity, h: *comp.Hero, p: Vec2, home: Vec2, s: Scan) v
             .dash => return g.command(e, .{ .cast = .{ .slot = slot, .at = p.add(home.sub(p).norm().mul(a.range)) } }),
             .nova => if (slot != 3 and s.hero_d < a.radius) return g.command(e, .{ .cast = .{ .slot = slot, .at = p } }),
             .self_buff => return g.command(e, .{ .cast = .{ .slot = slot, .at = p } }),
-            .special => if (a.style == .vault) {
-                const to = p.add(home.sub(p).norm().mul(a.range));
-                if (kits.ash.wallAhead(g, p, to, a.range) != null) return g.command(e, .{ .cast = .{ .slot = slot, .at = to } });
-            },
+            .special => if (ai_kits.defensive(g, e, h, p, home, s.hero_d, slot, &a)) return,
             else => {},
         }
     }

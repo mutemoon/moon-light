@@ -1,6 +1,6 @@
 //! Hears the match: turns simulation events and state changes into cues. Reads the game, never writes it.
 const std = @import("std");
-const math = @import("../math.zig");
+const math = @import("math");
 const game = @import("../sim/game.zig");
 const cues = @import("cues.zig");
 const mixer = @import("mixer.zig");
@@ -182,32 +182,32 @@ pub const Sound = struct {
             .heal => {},
             .kill => |k| s.kill(g, ear, k),
             .cast => |c| if (g.seen(c.src, ear.side)) s.at(ear, switch (c.a.style) {
-                // 隙 borrows 磐's clips until its own are cut (backlog).
-                .cleave, .whet => .q_cast,
-                .mend, .whirl => .w_cast,
-                .charge, .vault => .e_cast,
-                .sunder, .grove => .r_cast,
+                .cleave, .whet, .pyre_q, .shard_q, .glint_q, .plume_q, .cord_q, .grit_q, .soot_q, .storm_q, .brawl_q => .q_cast,
+                .mend, .whirl, .pyre_w, .shard_w, .glint_w, .plume_w, .cord_w, .grit_w, .soot_w, .storm_w, .brawl_w => .w_cast,
+                .charge, .vault, .pyre_e, .shard_e, .glint_e, .plume_e, .cord_e, .grit_e, .soot_e, .storm_e, .brawl_e => .e_cast,
+                .sunder, .grove, .pyre_r, .shard_r, .glint_r, .plume_r, .cord_r, .grit_r, .soot_r, .storm_r, .brawl_r => .r_cast,
             }, c.p),
             .release => |c| if (g.seen(c.src, ear.side)) switch (c.a.style) {
-                .mend => s.at(ear, .w_hit, c.p),
-                .charge => s.at(ear, .e_dash, c.p),
-                .cleave, .sunder, .whet, .whirl, .vault, .grove => {}, // their area or kit moment speaks
+                .mend, .soot_w, .plume_w => s.at(ear, .w_hit, c.p),
+                .charge, .pyre_e, .shard_e, .plume_q => s.at(ear, .e_dash, c.p),
+                .pyre_r, .shard_r, .storm_r, .brawl_r => s.at(ear, .r_burst, c.p),
+                else => {},
             },
             .cancel => |c| if (g.seen(c.src, ear.side)) s.at(ear, .cancel, g.w.get(c.src, .pos).?.p),
             .area => |a| s.at(ear, switch (a.a.style) {
-                .cleave => .q_hit,
-                .mend => .w_hit,
-                .charge => .e_hit,
-                .sunder => .r_burst,
-                .whet, .whirl => .q_hit,
-                .vault => .e_hit,
-                .grove => .r_burst,
+                .cleave, .pyre_q, .whet, .whirl, .shard_q, .glint_q, .plume_q, .cord_q, .grit_q, .soot_q, .storm_q, .brawl_q => .q_hit,
+                .mend, .pyre_w, .shard_w, .glint_w, .plume_w, .cord_w, .grit_w, .soot_w, .storm_w, .brawl_w => .w_hit,
+                .charge, .pyre_e, .vault, .shard_e, .glint_e, .plume_e, .cord_e, .grit_e, .soot_e, .storm_e, .brawl_e => .e_hit,
+                .sunder, .pyre_r, .grove, .shard_r, .glint_r, .plume_r, .cord_r, .grit_r, .soot_r, .storm_r, .brawl_r => .r_burst,
             }, a.p),
             .kit => |k| switch (k.tag) {
                 .reassemble => s.at(ear, .r_return, k.p),
-                .vault, .launch => s.at(ear, .e_dash, k.p),
-                .slash => s.at(ear, .q_hit, k.to),
-                .plant, .perch, .ash_end => {},
+                .vault, .launch, .cord_hook => s.at(ear, .e_dash, k.p),
+                .slash, .pyre_q, .shard_q, .glint_vital, .grit_q => s.at(ear, .q_hit, k.p),
+                .pyre_tether, .glint_parry, .plume_e, .brawl_w => s.at(ear, .w_hit, k.p),
+                .pyre_pull, .storm_e, .brawl_e => s.at(ear, .e_hit, k.p),
+                .pyre_ult, .shard_r, .glint_zone, .plume_cage, .cord_cage, .grit_r, .soot_realm, .storm_r, .brawl_r => s.at(ear, .r_burst, k.p),
+                .plant, .perch, .ash_end, .soot_aura => {},
             },
             .shot => |x| if (g.w.get(x.src, .unit)) |u| switch (u.kind) {
                 .tower => s.at(ear, .tower_shot, x.p),

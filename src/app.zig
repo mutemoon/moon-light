@@ -1,7 +1,7 @@
 //! The running game: window input, fixed-step simulation, presentation. Driven by main.zig (interactive) or look.zig (headless shots).
 const std = @import("std");
 const c = @import("c");
-const math = @import("math.zig");
+const math = @import("math");
 const game = @import("sim/game.zig");
 const view = @import("view.zig"); const view_state = @import("view_state.zig");
 const scatter = @import("scatter.zig");
@@ -96,6 +96,7 @@ pub const App = struct {
     pointer_kind: pointer.Kind = .arrow,
     fake_mouse: ?Vec2 = null,
     hovered: ?usize = null,
+    select_offset: usize = 0,
     script: ?[]const u8 = null,
     hold_board: bool = false,
     /// Dev: replaces the hero-select line-up with one subject.
@@ -582,7 +583,7 @@ pub const App = struct {
         var hover_t: game.Entity = .none;
         if (a.selecting) {
             cam.studio(ui.w / ui.h, a.stage);
-            if (a.stage) |st| view.single(b, st, time) else view.showcase(b, time, if (a.lobby_open) null else a.hovered);
+            if (a.stage) |st| view.single(b, st, time) else view.showcase(b, time, if (a.lobby_open) null else a.hovered, a.select_offset);
         } else view.build(g, b, cam, fx, alpha, time, dt);
         if (!a.selecting) {
             const pp = g.w.get(g.player, .pos).?;
@@ -621,35 +622,35 @@ pub const App = struct {
             try app_replay.list(a, b, time, input.hit(Key.escape));
             g = a.g;
         } else {
-            var pick: ?game.data.HeroKind = null;
-            if (a.stage == null) pick = hud_mod.heroSelect(ui, &a.hovered);
-            for (0..game.data.hero_count) |i| if (input.hit(Key.key_1 + @as(c_int, @intCast(i)))) {
-                pick = @enumFromInt(i);
-            };
-            g.events.clearRetainingCapacity();
-            if (pick) |k| {
-                try a.newGame(.{ .seed = a.seed, .player = k, .autoplay = a.autoplay, .side = a.side });
-                g = a.g;
-                a.training = null;
-                a.enter();
-            } else if (a.stage == null and (menu.sideButton(ui, a.side) or input.hit(Key.tab))) {
+            var acted = false;
+            if (a.stage == null and (menu.sideButton(ui, a.side) or input.hit(Key.tab))) {
                 a.side ^= 1;
+                acted = true;
             } else if (a.net == null and a.stage == null) {
                 var want = menu.front(ui, a.online != null, if (a.online != null and a.lobby.v.state == .live) a.lobby.v.rooms_n else null, a.notice);
                 for ([_]c_int{ Key.o, Key.t, Key.l, Key.j, Key.r }, [_]menu.Front{ .lobby, .train, .host, .join, .replay }) |k, w| if (input.hit(k)) {
                     want = w;
                 };
                 if (want) |w| switch (w) {
-                    .lobby => a.lobby_open = a.online != null,
-                    .host => a.hostLan(),
-                    .join => a.join(a.plat.clipboardGet() orelse ""),
-                    .train => {
-                        try a.startTraining(@enumFromInt(a.hovered orelse 0));
-                        g = a.g;
-                    },
-                    .replay => app_replay.openList(a),
-                } else _ = a.lanMenu(ui);
+                    .lobby => { a.lobby_open = a.online != null; acted = true; },
+                    .host => { a.hostLan(); acted = true; },
+                    .join => { a.join(a.plat.clipboardGet() orelse ""); acted = true; },
+                    .train => { try a.startTraining(@enumFromInt(a.hovered orelse a.select_offset)); g = a.g; acted = true; },
+                    .replay => { app_replay.openList(a); acted = true; },
+                } else acted = a.lanMenu(ui);
             }
+            var pick: ?game.data.HeroKind = null;
+            if (a.stage == null and a.selecting) pick = hud_mod.heroSelect(ui, &a.hovered, &a.select_offset);
+            for (0..@min(game.data.hero_count, 9)) |i| if (input.hit(Key.key_1 + @as(c_int, @intCast(i)))) {
+                pick = @enumFromInt(i);
+            };
+            g.events.clearRetainingCapacity();
+            if (!acted) if (pick) |k| {
+                try a.newGame(.{ .seed = a.seed, .player = k, .autoplay = a.autoplay, .side = a.side });
+                g = a.g;
+                a.training = null;
+                a.enter();
+            };
         }
         if (a.net) |n| if (n.client.state == .wrong_version) if (a.updater) |u| u.recheck();
         if (a.sculpting) |f| menu.forgeGate(ui, f.progress(), f.state.load(.acquire) == .failed);

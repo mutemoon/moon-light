@@ -1,7 +1,7 @@
 //! Effect engine: particles, ground marks, debris, lights, corpses, camera shake, and the shared vocabulary
 //! (arc seam shard mist mote dial ripple line). Recipes that combine the words live in recipes.zig. Rules: docs/art.md.
 const std = @import("std");
-const math = @import("math.zig");
+const math = @import("math");
 const game = @import("sim/game.zig");
 const scene = @import("gfx/scene.zig");
 const Builder = @import("gfx/builder.zig").Builder;
@@ -258,7 +258,7 @@ pub const Vfx = struct {
             const a = v.rnd() * std.math.tau;
             const d = v.rnd() * r;
             const s = size * (0.5 + v.rnd());
-            v.prop(.{ .kind = .shard, .p = at(p.add(Vec2.fromAngle(a).mul(d)), 0.3), .v = dir3(a).mul(speed * (0.3 + 0.7 * v.rnd())).add(.init(0, speed * (0.6 + v.rnd() * 0.8), 0)), .s = .init(s, s, s), .col = col, .yaw = a, .roll = v.rnd() * 6, .spin = (v.rnd() - 0.5) * 16, .dur = 1.0 + v.rnd() * 0.5, .spike = false });
+            v.prop(.{ .kind = .sherd, .p = at(p.add(Vec2.fromAngle(a).mul(d)), 0.3), .v = dir3(a).mul(speed * (0.3 + 0.7 * v.rnd())).add(.init(0, speed * (0.6 + v.rnd() * 0.8), 0)), .s = .init(s, s, s), .col = col, .yaw = a, .roll = v.rnd() * 6, .spin = (v.rnd() - 0.5) * 16, .dur = 1.0 + v.rnd() * 0.5, .spike = false });
         }
     }
     /// Chips that stand up out of the ground in a ring, then sink.
@@ -266,7 +266,7 @@ pub const Vfx = struct {
         for (0..n) |i| {
             const a = @as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(n)) * std.math.tau + v.rnd() * 0.2;
             const s = size * (0.7 + 0.6 * v.rnd());
-            v.prop(.{ .kind = .shard, .p = at(p.add(Vec2.fromAngle(a).mul(r * (0.9 + 0.2 * v.rnd()))), s * 0.4), .s = .init(s, s, s), .col = col, .yaw = a, .roll = 1.35 + lean, .dur = dur, .spike = true, .delay = v.rnd() * 0.06 });
+            v.prop(.{ .kind = .sherd, .p = at(p.add(Vec2.fromAngle(a).mul(r * (0.9 + 0.2 * v.rnd()))), s * 0.4), .s = .init(s, s, s), .col = col, .yaw = a, .roll = 1.35 + lean, .dur = dur, .spike = true, .delay = v.rnd() * 0.06 });
         }
     }
     /// Swept crescent; `param` is the half angle.
@@ -290,7 +290,7 @@ pub const Vfx = struct {
             const f = (@as(f32, @floatFromInt(i)) + 0.5) / @as(f32, @floatFromInt(n)) * 2 - 1;
             const a = dir + f * half + (v.rnd() - 0.5) * 0.10;
             const s = size * (0.7 + 0.6 * v.rnd());
-            v.prop(.{ .kind = .shard, .p = at(p.add(Vec2.fromAngle(a).mul(r * (0.94 + 0.12 * v.rnd()))), s * 0.35), .s = .init(s, s, s), .col = col, .yaw = a, .roll = 0.75 + 0.4 * v.rnd(), .dur = dur, .spike = true, .delay = delay + v.rnd() * 0.03 });
+            v.prop(.{ .kind = .sherd, .p = at(p.add(Vec2.fromAngle(a).mul(r * (0.94 + 0.12 * v.rnd()))), s * 0.35), .s = .init(s, s, s), .col = col, .yaw = a, .roll = 0.75 + 0.4 * v.rnd(), .dur = dur, .spike = true, .delay = delay + v.rnd() * 0.03 });
         }
     }
     /// Chips that fly from radius `r` back to the centre.
@@ -300,7 +300,7 @@ pub const Vfx = struct {
             const t = 0.30 + v.rnd() * 0.10;
             const d = r * (0.8 + 0.2 * v.rnd());
             const s = size * (0.5 + v.rnd());
-            v.prop(.{ .kind = .shard, .p = at(p.add(Vec2.fromAngle(a).mul(d)), 0.2), .v = dir3(a).mul(-d / t).add(.init(0, 16 * t * 0.5 + 1.0 / t, 0)), .s = .init(s, s, s), .col = col, .yaw = a, .roll = v.rnd() * 6, .spin = 12, .dur = t, .spike = false });
+            v.prop(.{ .kind = .sherd, .p = at(p.add(Vec2.fromAngle(a).mul(d)), 0.2), .v = dir3(a).mul(-d / t).add(.init(0, 16 * t * 0.5 + 1.0 / t, 0)), .s = .init(s, s, s), .col = col, .yaw = a, .roll = v.rnd() * 6, .spin = 12, .dur = t, .spike = false });
         }
     }
     /// 3D trail through the last frames of a moving weapon. `inner` 0..1 = how far toward the grip it reaches.

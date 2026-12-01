@@ -1,6 +1,6 @@
 //! In-match HUD, shop, scoreboard, hero select.
 const std = @import("std");
-const math = @import("math.zig");
+const math = @import("math");
 const game = @import("sim/game.zig");
 const view = @import("view_state.zig");
 const ui = @import("ui.zig");
@@ -16,6 +16,7 @@ const style = @import("style.zig");
 const icons = @import("icons.zig");
 const bar = @import("bar.zig");
 const shop_ui = @import("shop_ui.zig");
+const hud_kits = @import("hud_kits.zig");
 const is_ios = @import("platform.zig").is_ios;
 const white = ui.rgba(style.ui.text, 1);
 const dim = ui.rgba(style.ui.dim, 1);
@@ -464,12 +465,9 @@ pub const Hud = struct {
 
         // Passive.
         const pr: Rect = .{ .x = x + 220, .y = y + 25, .w = 36, .h = 36 };
-        const p_frac: f32 = switch (hero.kind) {
-            .warden => game.kits.crackFraction(hero, hp.max),
-            .ash => @as(f32, @floatFromInt(hero.kit.ash.stacks)) / @as(f32, @floatFromInt(data.ash.stack_cap)),
-        };
+        const p_frac = hud_kits.passiveFrac(hero, hp.max);
         u.icon(pr, 4, icons.hero(hero.kind), d.color, if (p_frac > 0) 1 else 0.65, if (p_frac > 0) ui.rgba(d.color, 1) else rim_lo);
-        if (hero.kind == .warden) u.shadowed(pr.x + 18, pr.y + 18, 12, .center, white, "{d:.0}", .{hero.kit.cracks}) else u.shadowed(pr.x + 18, pr.y + 18, 12, .center, white, "{d}", .{hero.kit.ash.stacks});
+        hud_kits.passiveBadge(u, hero, pr, white);
         u.bar(.{ .x = pr.x + 2, .y = pr.y + pr.h - 4, .w = pr.w - 4, .h = 3 }, p_frac, ui.rgba(d.color, 1));
         const p_tip = u.hover(pr);
 
@@ -525,7 +523,7 @@ pub const Hud = struct {
         u.shadowed(hb.x + hb.w / 2, hb.y + 9, 12, .center, white, "{d:.0} / {d:.0}", .{ hp.hp, hp.max });
         const mb: Rect = .{ .x = x + 220, .y = y + 84, .w = 280, .h = 15 };
         bar.meter(u, mb, &h.store.slot(g.player).mp, blue, 1, false, .mp, 0);
-        u.shadowed(mb.x + mb.w / 2, mb.y + 7.5, 11, .center, white, "{d:.0} / {d:.0}", .{ hero.mp, st.mp });
+        if (st.mp > 0) u.shadowed(mb.x + mb.w / 2, mb.y + 7.5, 11, .center, white, "{d:.0} / {d:.0}", .{ hero.mp, st.mp }) else u.shadowed(mb.x + mb.w / 2, mb.y + 7.5, 11, .center, white, "无消耗", .{});
 
         // Inventory + gold.
         const buffs = g.w.get(e, .buffs).?;
@@ -574,20 +572,13 @@ pub const Hud = struct {
             u.print(r.x + 12, r.y + 18, 16, .left, ui.rgba(d.color, 1), "{s}", .{d.passive[0]});
             u.label(r.x + w - 12, r.y + 18, 12, .right, dim, "被动");
             u.label(r.x + 12, r.y + 42, 13, .left, white, d.passive[1]);
-            switch (hero.kind) {
-                .warden => u.print(r.x + 12, r.y + 66, 13, .left, ui.rgba(d.color, 1), "当前裂痕 {d:.0} / {d:.0}", .{ hero.kit.cracks, hp.max * 0.4 }),
-                .ash => u.print(r.x + 12, r.y + 66, 13, .left, ui.rgba(d.color, 1), "当前层数 {d} / {d}（+{d:.1} 穿甲）", .{ hero.kit.ash.stacks, data.ash.stack_cap, game.kits.ash.lethality(&hero.kit.ash) }),
-            }
+            hud_kits.passiveTip(u, hero, hp.max, ui.rgba(d.color, 1), r.x + 12, r.y + 66);
         } else if (item_tip) |id| shop_ui.itemTip(u, id, hero.items, item_tip_r.x - 100, y - 8, .inv, game.shop.canShop(g, e), hero.gold, true);
     }
 
     /// The signature resource, always in the hero's hue.
     fn kitStrip(u: *Ui, h: anytype, max_hp: f32, hue: [3]f32, r: Rect) void {
-        const on = ui.rgba(hue, 1);
-        switch (h.kind) {
-            .warden => u.bar(.{ .x = r.x, .y = r.y - 1, .w = r.w, .h = 6 }, game.kits.crackFraction(h, max_hp), on),
-            .ash => u.bar(.{ .x = r.x, .y = r.y - 1, .w = r.w, .h = 6 }, @as(f32, @floatFromInt(h.kit.ash.stacks)) / @as(f32, @floatFromInt(game.data.ash.stack_cap)), on),
-        }
+        u.bar(.{ .x = r.x, .y = r.y - 1, .w = r.w, .h = 6 }, hud_kits.stripFrac(h, max_hp), ui.rgba(hue, 1));
     }
 
     fn board(u: *Ui, g: *Game, top: f32, side: u8) void {
@@ -633,18 +624,23 @@ pub const Hud = struct {
 var ios_skill_tip: ?usize = null;
 
 /// Returns the chosen hero, if any was clicked. `hovered` receives the card under the pointer.
-pub fn heroSelect(u: *Ui, hovered: *?usize) ?data.HeroKind {
+pub fn heroSelect(u: *Ui, hovered: *?usize, offset: *usize) ?data.HeroKind {
     hovered.* = null;
     u.shadowed(u.w / 2, 46 + u.safe_top, 40, .center, white, "月 境", .{});
-    u.shadowed(u.w / 2, 84 + u.safe_top, 13, .center, dim, if (is_ios) "点技能看详情 · 点卡片出战" else "择一器灵，入窑应战 · 点击或按数字键", .{});
+    u.shadowed(u.w / 2, 84 + u.safe_top, 13, .center, dim, if (is_ios) "点技能看详情 · 点卡片出战" else "择一侠客，踏月应战 · 滑过名片预览 · 点击出战", .{});
     var picked: ?data.HeroKind = null;
     const card_y = 522 - u.safe_bottom * 0.7;
-    for (std.enums.values(data.HeroKind), 0..) |k, i| {
+    const kinds = std.enums.values(data.HeroKind);
+    offset.* = @min(offset.*, kinds.len - 3);
+    if (hud_kits.heroSelectExtra(u, hovered, offset, card_y, white, leaf_c, rim)) |ek| picked = ek;
+    const blocked = u.captured;
+    for (kinds[offset.* .. offset.* + 3], 0..) |k, i| {
+        const hi = offset.* + i;
         const d = data.hero(k);
         const cx = u.w / 2 + view.slotOffset(i) * 388;
         const hit: Rect = .{ .x = cx - 180, .y = 100 + u.safe_top, .w = 360, .h = (card_y + 188) - (100 + u.safe_top) };
-        const hov = u.hover(hit);
-        if (hov) hovered.* = i;
+        const hov = !blocked and u.hover(hit);
+        if (hov) hovered.* = hi;
         const r: Rect = .{ .x = cx - 176, .y = card_y, .w = 352, .h = 188 };
         u.panel(r);
         if (hov) u.slab(r, 1);
@@ -672,7 +668,7 @@ pub fn heroSelect(u: *Ui, hovered: *?usize) ?data.HeroKind {
             tip = j;
         };
         wrap(u, r.x + 14, r.y + 158, 12, r.w - 28, if (tip) |j| d.abilities[j].desc else d.lore);
-        if (!skill_tapped and u.button(hit)) picked = k;
+        if (!skill_tapped and !blocked and u.button(hit)) picked = k;
     }
     return picked;
 }

@@ -1,6 +1,6 @@
 //! Leaf types shared by the sim systems: entity handle, time step, events, commands.
 //! Systems import this instead of game.zig when they only need these names.
-const math = @import("../math.zig");
+const math = @import("math");
 const ecs = @import("../ecs.zig");
 const data = @import("data.zig");
 const comp = @import("components.zig");
@@ -27,7 +27,19 @@ pub const Event = union(enum) {
     /// An ability resolved over an area (nova, cone, zone tick, explosion, dash landing).
     area: struct { p: Vec2, dir: f32, radius: f32, a: *const data.Ability, src: Entity = .none, push: f32 = 0, left: u8 = 0 },
     /// Signature-mechanic moments (kits.zig).
-    kit: struct { src: Entity, tag: enum { reassemble, plant, perch, slash, vault, launch, ash_end }, p: Vec2 = .{}, to: Vec2 = .{}, seg: u8 = 0 },
+    kit: struct {
+        src: Entity,
+        tag: enum {
+            reassemble, plant, perch, slash, vault, launch, ash_end,
+            pyre_q, pyre_tether, pyre_pull, pyre_ult,
+            shard_q, shard_r, glint_vital, glint_parry, glint_zone,
+            plume_e, plume_cage, cord_hook, cord_cage, grit_q, grit_r,
+            soot_aura, soot_realm, storm_e, storm_r, brawl_w, brawl_e, brawl_r,
+        },
+        p: Vec2 = .{},
+        to: Vec2 = .{},
+        seg: u8 = 0,
+    },
     shot: struct { src: Entity, p: Vec2, dir: f32 },
     level_up: struct { hero: Entity },
     flash: struct { p: Vec2, src: Entity, kind: Flash },

@@ -1,7 +1,7 @@
 //! Jungle camps (docs/jungle.md): monsters stand guard, all turn on whoever hurts one of them, walk home past the leash
 //! and come back a while after the camp is cleared. The killer takes gold and xp; the two buff monsters hand over a boon.
 const std = @import("std");
-const math = @import("../math.zig");
+const math = @import("math");
 const data = @import("data.zig");
 const comp = @import("components.zig");
 const map = @import("map.zig");

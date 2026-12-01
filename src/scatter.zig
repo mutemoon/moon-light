@@ -1,7 +1,7 @@
 //! Everything that stands still on the land, grown from moon.map with a fixed seed: groves on the walls, scrub at their
 //! feet, reeds in the brush, and the marked set pieces. Built once at start; drawn by view.zig.
 const std = @import("std");
-const math = @import("math.zig");
+const math = @import("math");
 const map = @import("sim/map.zig");
 const assets = @import("assets.zig");
 const walls = @import("sculpt/terrain.zig");

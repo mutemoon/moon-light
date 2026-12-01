@@ -5,7 +5,7 @@ const app_mod = @import("app.zig");
 const look = @import("look.zig");
 const pointer = @import("pointer.zig");
 const view = @import("view.zig");
-const math = @import("math.zig");
+const math = @import("math");
 const game = @import("sim/game.zig");
 
 const App = app_mod.App;

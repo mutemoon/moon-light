@@ -1,5 +1,5 @@
 //! Lightweight visual constants and helpers shared across 3D, VFX, animation and UI without pulling in world scenery.
-const math = @import("math.zig");
+const math = @import("math");
 const style = @import("style.zig");
 const data = @import("sim/data.zig");
 const terrain = @import("sim/terrain.zig");
@@ -36,5 +36,5 @@ pub fn heroFade(team: u8, viewer: u8, brush: u8) f32 {
 }
 
 pub fn slotOffset(i: usize) f32 {
-    return @as(f32, @floatFromInt(i)) - @as(f32, @floatFromInt(data.hero_count - 1)) / 2;
+    return @as(f32, @floatFromInt(i)) - 1.0;
 }

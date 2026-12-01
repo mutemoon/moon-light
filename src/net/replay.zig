@@ -217,7 +217,7 @@ pub fn verify(gpa: std.mem.Allocator, bytes: []const u8) !Result {
 
 /// Stand-in for a careless human: random but decodable commands, including nonsense a hostile client could send.
 pub fn monkey(rng: std.Random) game.Command {
-    const p: @import("../math.zig").Vec2 = .{ .x = rng.float(f32) * 16384, .y = rng.float(f32) * 16384 };
+    const p: @import("math").Vec2 = .{ .x = rng.float(f32) * 16384, .y = rng.float(f32) * 16384 };
     const e: game.Entity = @bitCast(if (rng.boolean()) rng.int(u32) else (rng.int(u32) & 0x000100ff));
     return switch (rng.enumValue(std.meta.Tag(game.Command))) {
         .move => .{ .move = p },

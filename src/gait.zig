@@ -78,7 +78,7 @@ pub fn lower(phase: f32, half: f32) Lower {
 
 test "planted feet keep pace with the ground and stay within reach" {
     const sk = @import("skeleton.zig");
-    const math = @import("math.zig");
+    const math = @import("math");
     const scale: f32 = 1.36;
     const piv = sk.pivots(0);
     for ([_]f32{ 1.2, 3.25, 4.4 }) |speed| {

@@ -50,6 +50,7 @@ VkResult glfwCreateWindowSurface(VkInstance instance, GLFWwindow *w, const VkAll
 #define GLFW_CURSOR_NORMAL 0x00034001
 #define GLFW_CURSOR_HIDDEN 0x00034002
 #define GLFW_KEY_SPACE 32
+#define GLFW_KEY_0 48
 #define GLFW_KEY_1 49
 #define GLFW_KEY_A 65
 #define GLFW_KEY_B 66
@@ -73,5 +74,9 @@ VkResult glfwCreateWindowSurface(VkInstance instance, GLFWwindow *w, const VkAll
 #define GLFW_KEY_ESCAPE 256
 #define GLFW_KEY_ENTER 257
 #define GLFW_KEY_TAB 258
+#define GLFW_KEY_RIGHT 262
+#define GLFW_KEY_LEFT 263
+#define GLFW_KEY_DOWN 264
+#define GLFW_KEY_UP 265
 #define GLFW_KEY_LEFT_CONTROL 341
 #define GLFW_KEY_LEFT_SUPER 343

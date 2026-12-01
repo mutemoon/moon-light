@@ -1,6 +1,6 @@
 //! 磐: effects keyed to his clips. Every beat is windup -> hit -> settle; spec in docs/heroes.md.
 const std = @import("std");
-const math = @import("math.zig");
+const math = @import("math");
 const game = @import("sim/game.zig");
 const state = @import("view_state.zig");
 const Builder = @import("gfx/builder.zig").Builder;
@@ -54,7 +54,7 @@ pub fn release(v: *Vfx, c: anytype) void {
             v.flecks(at(cp, 0.3), dir3(back), 14, hue, 8);
             v.bump(cp, 0.15);
         },
-        .cleave, .sunder, .whet, .whirl, .vault, .grove => {},
+        else => {},
     }
 }
 
@@ -120,7 +120,7 @@ pub fn area(v: *Vfx, g: *game.Game, e: anytype) void {
             v.light(at(p, 1.2), k3(hue, 6), 12, 0.7);
             v.bump(p, 0.9);
         },
-        .mend, .whet, .whirl, .vault, .grove => {},
+        else => {},
     }
 }
 
@@ -217,7 +217,7 @@ pub fn live(v: *Vfx, b: Builder, h: anytype, team: u8, st: *anim.State, p: Vec2,
                     v.emit(.{ .kind = .spark, .n = 1, .p = at(p.add(Vec2.fromAngle(an).mul(2.6)), 0.1 + v.rnd() * 0.6), .dir = dir3(an + pi), .speed = .{ 6, 9 }, .spread = 0.05, .up = 1.0, .drag = 0.4, .life = .{ 0.22, 0.34 }, .s0 = 0.05, .col = k3(hue, 2), .stretch = 0.05 });
                 }
             },
-            .whet, .whirl, .vault, .grove => {},
+            else => {},
         }
     }
 

@@ -2,10 +2,9 @@
 //! `zig build look -- <topic>` writes zig-out/look/<topic>.png. Topics: replay:FILE smoke map props glow brush bars ui hero:K anim:K walk:K fx:K cast:K:A|Q|W|E|R hit:K metrics:K train tower bench
 const std = @import("std");
 const gait = @import("gait.zig");
-const math = @import("math.zig");
+const math = @import("math");
 const game = @import("sim/game.zig");
 const view = @import("view.zig");
-const clips = @import("clips_warden.zig");
 const metrics = @import("metrics.zig");
 const sk = @import("skeleton.zig");
 const png = @import("gfx/png.zig");
@@ -152,7 +151,7 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, topic: []const u8, validate: bool
     if (eq(u8, t, "ui") or eq(u8, t, "hud")) return if (eq(u8, t, "hud")) @import("look_bars.zig").hudSheet(a, topic) else uiSheet(a, topic);
     if (eq(u8, t, "pointer")) return @import("look_pointer.zig").pointerSheet(a, topic);
     if (eq(u8, t, "metrics")) {
-        const i = @backingInt(kind);
+        const i = @import("anim.zig").heroRig(kind);
         const h = a.r.heads[i * 2 + 1];
         const all: [*]const sk.Vertex = @ptrCast(@alignCast(a.r.geo.ptr));
         const ix: [*]const u32 = @ptrCast(@alignCast(a.r.geo.ptr + a.r.index_off));
@@ -230,7 +229,7 @@ fn silhouettes(a: *App, s: *Sheet, kind: Kind) !void {
     for (0..4) |i| {
         var st: view.Stage = .{ .kind = kind, .spin = ([_]f32{ -1.0, -0.4, -0.9, 0.1 })[i], .fd = 6.8, .fy = 1.5, .lod = 1 };
         if (i == 1) st.pose = .{ .run = 1, .phase = 1.0, .time = 1 };
-        if (i == 2) st.rig = clips.r.sample(0.50);
+        if (i == 2) st.rig = @import("anim.zig").clips(kind).casts[3].sample(0.50);
         st.pose.flash = 6; // light everything: only the outline matters
         for (0..2) |k| {
             st.hidden = k == 0;
@@ -268,7 +267,8 @@ fn animSheet(a: *App, topic: []const u8, kind: Kind) !void {
                 g.command(g.player, .{ .attack = g.heroes[1][0] });
                 span = 0.8;
                 const st = a.fx.anims.get(g.player);
-                const c = if (row == 1) &clips.attack_a else &clips.attack_b;
+                const set = @import("anim.zig").clips(kind);
+                const c = if (row == 1) set.attack_a else set.attack_b;
                 var guard: usize = 0;
                 while ((st.clip != c or st.clip_t > 0.05) and guard < 400) : (guard += 1) try a.frame(step, false);
             },
@@ -454,10 +454,7 @@ fn fx(a: *App, topic: []const u8, kind: Kind) !void {
 
 fn primeKit(g: *game.Game, kind: Kind) void {
     const k = &g.w.get(g.player, .hero).?.kit;
-    switch (kind) {
-        .warden => k.cracks = game.kits.crackCap(g.w.get(g.player, .health).?.max) * 0.8,
-        .ash => k.ash.stacks = 90,
-    }
+    switch (kind) { .warden => k.cracks = game.kits.crackCap(g.w.get(g.player, .health).?.max) * 0.8, .ash => k.ash.stacks = 90, .pyre => k.pyre.passive_cd = 0, .shard => k.shard.passive_stacks = 3, .glint => k.glint.vital_t = 4, .plume => k.plume.stacks = 4, .cord => k.cord.shield_cd = 0, .grit => k.grit.wrath_t = 5, .soot => k.soot.aura_t = 4, .storm => k.storm.passive_icd = 0, .brawl => k.brawl.grit = 500 }
 }
 
 /// The ground alone: lanes, embankments, the ford, the court.

@@ -1,7 +1,7 @@
 //! Fog of war. `record` notes each side's eyes mid-tick; `inSight` tests a point against them directly and `paint`
 //! fills the per-metre cells the view draws. Both give exactly what testing every cell centre within reach would.
 const std = @import("std");
-const math = @import("../math.zig");
+const math = @import("math");
 const map = @import("map.zig");
 const comp = @import("components.zig");
 const data = @import("data.zig");
