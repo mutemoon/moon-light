@@ -166,10 +166,11 @@ def main(argv=None):
         if scale and state["scale"]:
             scale.count, scale.mean, scale.var = state["scale"]
     evals = json.loads((out / "eval.json").read_text()) if cfg.resume and (out / "eval.json").exists() else []
-    next_eval = cfg.eval_every if cfg.eval_every > 0 else float("inf")
     v_hist = []
     low_ent = 0
     high_v = 0
+
+    next_eval = (step // cfg.eval_every + 1) * cfg.eval_every if cfg.eval_every > 0 else float("inf")  # after resume too
 
     def mark(ev):  # milestones come from fixed-seed evaluations (training wins count 30-min draws as 0.5)
         for m in WIN_MILESTONES:

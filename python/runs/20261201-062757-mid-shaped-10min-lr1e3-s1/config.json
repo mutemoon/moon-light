@@ -1,20 +1,20 @@
 {
  "id": "20261201-062757-mid-shaped-10min-lr1e3-s1",
- "git": "f733269",
- "load": 10.6630859375,
+ "git": "c61be2a",
+ "load": 6.9228515625,
  "config": {
   "name": "mid-shaped-10min-lr1e3",
   "preset": "1v1",
   "seed": 1,
   "steps": 0,
-  "minutes": 12.0,
+  "minutes": 36.0,
   "envs": 64,
   "threads": 0,
   "rollout": 128,
   "minibatch": 2048,
   "epochs": 3,
-  "lr": 0.001,
-  "anneal": 1,
+  "lr": 0.0005,
+  "anneal": 0,
   "gamma": 0.995,
   "lam": 0.95,
   "clip": 0.2,
@@ -37,7 +37,7 @@
   "out": "/Users/admin/Documents/moon-moba-zig/.claude/worktrees/objective-golick-78b187/python/runs",
   "log": "/Users/admin/Documents/moon-moba-zig/.claude/worktrees/objective-golick-78b187/python/experiments.jsonl",
   "tag": "mid-1v1",
-  "resume": "",
+  "resume": "python/runs/20261201-062757-mid-shaped-10min-lr1e3-s1",
   "stop_at": 0
  }
 }
