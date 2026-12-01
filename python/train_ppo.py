@@ -63,6 +63,7 @@ def args_parser():
     a("--agent-hero", default="ash", help="ash (隙) or warden (磐: the mirror match, a sanity check)")
     a("--ref", default="", help="reference policy for --kl-ref (default: --init)")
     a("--kl-ref", type=float, default=0, help="KL penalty toward the --init policy (keeps what cloning taught)")
+    a("--save-every", type=float, default=2e6, help="checkpoint every N agent steps (0 = only at the end)")
     a("--vf-warmup", type=int, default=0, help="first N updates train only the value head (after --init)")
     a("--init", default="", help="start from these weights (model.pt), fresh optimizer and counters")
     a("--torch-threads", type=int, default=1)
@@ -183,12 +184,20 @@ def main(argv=None):
     high_v = 0
     updates = 0
 
+    next_save = step + cfg.save_every
     next_eval = (step // cfg.eval_every + 1) * cfg.eval_every if cfg.eval_every > 0 else float("inf")  # after resume too
 
     def mark(ev):  # milestones come from fixed-seed evaluations (training wins count 30-min draws as 0.5)
         for m in WIN_MILESTONES:
             if str(m) not in milestones and ev["win_rate"] >= m:
                 milestones[str(m)] = {"step": ev["step"], "seconds": ev["seconds"]}
+
+    def checkpoint():  # weights + everything --resume needs; also every --save-every steps, so a killed run keeps its work
+        save(policy, out / "model.pt", step=step)
+        torch.save({"policy": policy.state_dict(), "opt": opt.state_dict(), "step": step, "train_secs": train_secs, "episodes": episodes,
+                    "best_ret": best_ret, "best_ret_step": best_ret_step, "milestones": milestones, "window": list(window),
+                    "scale": (scale.count, scale.mean, scale.var) if scale else None}, out / "state.pt")
+        (out / "eval.json").write_text(json.dumps(evals, indent=1))
 
     def act_half(h, t):
         e = envs[h]
@@ -295,6 +304,9 @@ def main(argv=None):
             eval_win = round(ev["win_rate"], 4)
             mark(ev)
             next_eval += cfg.eval_every
+        if cfg.save_every and step >= next_save:
+            checkpoint()
+            next_save += cfg.save_every
 
         curve.writerow([step, round(train_secs, 2), round(step / train_secs), episodes, round(ws["return"], 3), round(ws["win"], 4),
                         round(ws["kills"], 3), round(ws["deaths"], 3), round(ws["cs"], 2), round(ws["gold"], 1), round(ws["minutes"], 2),
@@ -329,10 +341,7 @@ def main(argv=None):
     for e in envs:
         e.close()
     curve_f.close()
-    save(policy, out / "model.pt", step=step)
-    torch.save({"policy": policy.state_dict(), "opt": opt.state_dict(), "step": step, "train_secs": train_secs, "episodes": episodes,
-                "best_ret": best_ret, "best_ret_step": best_ret_step, "milestones": milestones, "window": list(window),
-                "scale": (scale.count, scale.mean, scale.var) if scale else None}, out / "state.pt")
+    checkpoint()
     final = None
     if cfg.eval_games:
         final = evaluate(policy, cfg.preset, cfg.eval_games, frameskip=cfg.frameskip, record_dir=out / "replays", agent_hero=cfg.agent_hero)
