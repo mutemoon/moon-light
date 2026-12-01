@@ -284,7 +284,7 @@ fn fogOfWar(g: *Game, dt: f32) void {
     const k_rise = 1 - @exp(-dt / fog_rise);
     const k_fall = 1 - @exp(-dt / fog_fall);
     for (&fog_vis, 0..) |*v, i| {
-        const s = g.sight[state.side][i];
+        const s = g.sightGrid()[state.side][i];
         if (s != 0) explored[i] = true;
         const target: f32 = if (s != 0) 1 else if (explored[i]) fog_seen else 0;
         v.* += (target - v.*) * (if (target > v.*) k_rise else k_fall);

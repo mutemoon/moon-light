@@ -113,30 +113,72 @@ pub fn system(g: *Game) void {
 }
 
 /// Push overlapping mobile units apart. Moving units yield to standing ones.
+/// Pairs go in (i, j) order and each push moves its pair at once, as a plain double loop would; eight `j` are
+/// screened at a time, and the screen is redone after any push since it moved `i`.
 fn separate(g: *Game) void {
-    const Body = struct { pos: *comp.Position, r: f32, w: f32 };
-    var buf: [1024]Body = undefined;
+    const cap = 1024;
+    const V = @Vector(8, f32);
+    var pos: [cap]*comp.Position = undefined;
+    var xs: [cap + 8]f32 = undefined;
+    var ys: [cap + 8]f32 = undefined;
+    var rs: [cap + 8]f32 = undefined;
+    var ws: [cap]f32 = undefined;
     var n: usize = 0;
     var q = g.w.query(&.{ .mover, .pos, .unit });
     while (q.next()) |r| {
         const u = r.get(.unit);
         const m = r.get(.mover);
-        if (!u.alive or m.dash_t > 0 or n == buf.len) continue;
-        buf[n] = .{ .pos = r.get(.pos), .r = u.radius, .w = if (m.moving) 1.0 else 0.35 };
+        if (!u.alive or m.dash_t > 0 or n == cap) continue;
+        pos[n] = r.get(.pos);
+        xs[n] = pos[n].p.x;
+        ys[n] = pos[n].p.y;
+        rs[n] = u.radius;
+        ws[n] = if (m.moving) 1.0 else 0.35;
         n += 1;
     }
-    for (0..n) |i| for (i + 1..n) |j| {
-        const a = buf[i];
-        const b = buf[j];
-        const d = b.pos.p.sub(a.pos.p);
-        const min = a.r + b.r;
-        if (@abs(d.x) > min or @abs(d.y) > min) continue;
-        const l = d.len();
-        if (l >= min) continue;
-        const dir = if (l < 1e-3) Vec2.fromAngle(@floatFromInt(i * 7 + j)) else d.mul(1 / l);
-        const push = (min - l) * 0.4;
-        const t = a.w / (a.w + b.w);
-        a.pos.p = slide(g, a.pos.p, dir.mul(-push * t));
-        b.pos.p = slide(g, b.pos.p, dir.mul(push * (1 - t)));
-    };
+    for (n..n + 8) |k| {
+        xs[k] = std.math.inf(f32); // never overlaps
+        ys[k] = 0;
+        rs[k] = 0;
+    }
+    for (0..n) |i| {
+        var j0 = i + 1;
+        while (j0 < n) : (j0 += 8) {
+            var bits = overlaps(V, xs[i], ys[i], rs[i], xs[j0..][0..8], ys[j0..][0..8], rs[j0..][0..8]);
+            while (bits != 0) {
+                const k = @ctz(bits);
+                bits &= bits - 1;
+                const j = j0 + k;
+                if (j >= n) break;
+                const a = pos[i];
+                const b = pos[j];
+                const d = b.p.sub(a.p);
+                const min = rs[i] + rs[j];
+                if (@abs(d.x) > min or @abs(d.y) > min) continue;
+                const l = d.len();
+                if (l >= min) continue;
+                const dir = if (l < 1e-3) Vec2.fromAngle(@floatFromInt(i * 7 + j)) else d.mul(1 / l);
+                const push = (min - l) * 0.4;
+                const t = ws[i] / (ws[i] + ws[j]);
+                a.p = slide(g, a.p, dir.mul(-push * t));
+                b.p = slide(g, b.p, dir.mul(push * (1 - t)));
+                xs[i] = a.p.x;
+                ys[i] = a.p.y;
+                xs[j] = b.p.x;
+                ys[j] = b.p.y;
+                // `i` moved: screen the rest of this group again.
+                const rest = overlaps(V, xs[i], ys[i], rs[i], xs[j0..][0..8], ys[j0..][0..8], rs[j0..][0..8]);
+                bits = rest & ~((@as(u8, 2) << @intCast(k)) -% 1);
+            }
+        }
+    }
+}
+
+/// Lanes of the group that overlap body `i`, by the same tests the pair loop makes.
+inline fn overlaps(comptime V: type, x: f32, y: f32, r: f32, gx: *const [8]f32, gy: *const [8]f32, gr: *const [8]f32) u8 {
+    const dx = @as(V, gx.*) - @as(V, @splat(x));
+    const dy = @as(V, gy.*) - @as(V, @splat(y));
+    const min = @as(V, @splat(r)) + @as(V, gr.*);
+    const near = (@abs(dx) <= min) & (@abs(dy) <= min) & (@sqrt(dx * dx + dy * dy) < min);
+    return @bitCast(near);
 }

@@ -19,6 +19,7 @@ const dt = types.dt;
 const minion_sight: f32 = 800;
 
 pub fn minionSystem(g: *Game) void {
+    var near: Near = .{};
     var q = g.w.query(&.{ .lane, .order, .pos, .unit });
     while (q.next()) |r| {
         const u = r.get(.unit);
@@ -32,7 +33,7 @@ pub fn minionSystem(g: *Game) void {
         // Re-evaluate on a staggered schedule, or whenever the target is lost.
         const slot = (@as(u32, @intFromFloat(g.time * 30)) + r.e.index) % 10 == 0;
         if (!keep or (slot and isHero(g, o.target))) {
-            const t = minionTarget(g, p, u.team, r.e);
+            const t = minionTarget(g, near.get(g), p, u.team, r.e);
             if (!t.isNone()) {
                 o.* = .{ .kind = .attack, .target = t };
                 continue;
@@ -70,34 +71,106 @@ pub fn nearestWaypoint(lane: usize, team: u8, p: Vec2) usize {
     return best;
 }
 
-fn minionTarget(g: *Game, p: Vec2, team: u8, self: Entity) Entity {
+/// Living lane-side units in the order `minionTarget` used to visit them. Nothing in `minionSystem` moves, spawns or kills,
+/// so one list serves the whole pass; built on first use.
+const Near = struct {
+    const cap = comp.Unit.max_count + 8;
+    const V = @Vector(8, f32);
+    x: [cap]f32 = undefined,
+    y: [cap]f32 = undefined,
+    radius: [cap]f32 = undefined,
+    e: [cap]Entity = undefined,
+    kind: [cap]data.UnitKind = undefined,
+    len: usize = 0,
+    built: bool = false,
+    /// only units that walk (towers skip buildings)
+    movers: bool = false,
+
+    fn get(n: *Near, g: *Game) *const Near {
+        if (!n.built) {
+            n.built = true;
+            if (n.movers) n.fill(g, &.{ .unit, .pos, .health, .mover }) else n.fill(g, &.{ .unit, .pos, .health });
+            for (n.len..n.len + 8) |i| {
+                n.x[i] = std.math.inf(f32); // never within reach
+                n.y[i] = 0;
+                n.radius[i] = 0;
+            }
+        }
+        return n;
+    }
+
+    fn fill(n: *Near, g: *Game, comptime tags: []const comp.World.Tag) void {
+        var q = g.w.query(tags);
+        while (q.next()) |r| {
+            const u = r.get(.unit);
+            if (u.team == jungle.neutral or !u.alive) continue; // never aimable
+            const p = r.get(.pos).p;
+            n.x[n.len] = p.x;
+            n.y[n.len] = p.y;
+            n.radius[n.len] = u.radius;
+            n.e[n.len] = r.e;
+            n.kind[n.len] = u.kind;
+            n.len += 1;
+        }
+    }
+
+    /// Visits, in list order, each candidate whose edge is within `reach` of `p`: `c.p.dist(p) - c.radius` per lane, as the scalar test.
+    const Within = struct {
+        n: *const Near,
+        px: V,
+        py: V,
+        reach: V,
+        i: usize = 0,
+        bits: u8 = 0,
+        d: [8]f32 = undefined,
+
+        fn next(w: *Within) ?struct { i: usize, d: f32 } {
+            while (w.bits == 0) {
+                if (w.i >= w.n.len) return null;
+                const dx = @as(V, w.n.x[w.i..][0..8].*) - w.px;
+                const dy = @as(V, w.n.y[w.i..][0..8].*) - w.py;
+                const d = @sqrt(dx * dx + dy * dy) - @as(V, w.n.radius[w.i..][0..8].*);
+                w.d = d;
+                w.bits = @bitCast(d <= w.reach);
+                w.i += 8;
+            }
+            const k = @ctz(w.bits);
+            w.bits &= w.bits - 1;
+            return .{ .i = w.i - 8 + k, .d = w.d[k] };
+        }
+    };
+    fn within(n: *const Near, p: Vec2, reach: f32) Within {
+        return .{ .n = n, .px = @splat(p.x), .py = @splat(p.y), .reach = @splat(reach) };
+    }
+};
+
+fn minionTarget(g: *Game, near: *const Near, p: Vec2, team: u8, self: Entity) Entity {
     var best: Entity = .none;
     var bs: f32 = std.math.floatMax(f32);
-    var q = g.w.query(&.{ .unit, .pos, .health });
-    while (q.next()) |r| {
-        const u = r.get(.unit);
-        if (u.team == jungle.neutral or !g.aimable(r.e, team)) continue;
-        const d = r.get(.pos).p.dist(p) - u.radius;
-        if (d > minion_sight) continue;
-        var score = d;
-        switch (u.kind) {
+    var it = near.within(p, minion_sight);
+    while (it.next()) |c| {
+        const e = near.e[c.i];
+        if (!g.aimable(e, team)) continue;
+        var score = c.d;
+        switch (near.kind[c.i]) {
             .hero => {
-                const h = g.w.get(r.e, .hero).?;
+                const h = g.w.get(e, .hero).?;
                 // Defend allied heroes: a recent aggressor outranks everything nearby.
                 score += if (h.aggro_until > g.time) -2000 else 1200;
             },
             .tower, .core, .barracks => score += 600,
-            else => score += @as(f32, @floatFromInt((r.e.index ^ self.index) % 4)) * 40, // spread focus
+            else => score += @as(f32, @floatFromInt((e.index ^ self.index) % 4)) * 40, // spread focus
         }
         if (score < bs) {
             bs = score;
-            best = r.e;
+            best = e;
         }
     }
     return best;
 }
 
 pub fn towerSystem(g: *Game) void {
+    var walkers: Near = .{ .movers = true }; // camps are not the towers' business
     var q = g.w.query(&.{ .tower, .attack, .pos, .unit, .stats });
     while (q.next()) |r| {
         const u = r.get(.unit);
@@ -114,21 +187,22 @@ pub fn towerSystem(g: *Game) void {
         // Dive protection: switch to a hero that just hurt an allied hero under this tower.
         var best: Entity = .none;
         var bs: f32 = std.math.floatMax(f32);
-        var uq = g.w.query(&.{ .unit, .pos, .health, .mover });
-        while (uq.next()) |ur| {
-            if (ur.get(.unit).team == jungle.neutral or !g.aimable(ur.e, u.team)) continue; // camps are not the towers' business
-            const ud = ur.get(.pos).p.dist(p) - ur.get(.unit).radius;
-            if (ud > range) continue;
-            var s = ud;
-            if (g.w.get(ur.e, .hero)) |h| {
+        const near = walkers.get(g);
+        var it = near.within(p, range);
+        while (it.next()) |c| {
+            const ce = near.e[c.i];
+            if (!g.aimable(ce, u.team)) continue;
+            var s = c.d;
+            if (near.kind[c.i] == .hero) {
+                const h = g.w.get(ce, .hero).?;
                 if (h.aggro_until > g.time and allyHeroNear(g, p, u.team, range)) {
-                    if (!isHero(g, t.target)) t.target = ur.e;
+                    if (!isHero(g, t.target)) t.target = ce;
                 }
                 s += 10000; // heroes last: a 100-metre penalty in the old scale
             }
             if (s < bs) {
                 bs = s;
-                best = ur.e;
+                best = ce;
             }
         }
         if (t.target.isNone()) t.target = best;

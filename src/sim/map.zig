@@ -113,13 +113,14 @@ const grid = width / 50;
 const n = grid * grid;
 
 const Node = struct { f: f32, c: u32 };
+const heap_cap = n * 8;
 
 /// Search memory, one per thread and shared by all its matches: a search leaves nothing behind that the next can see.
 const Scratch = struct {
     const Cell = struct { g: f32 = 0, stamp: u32 = 0, closed: u32 = 0, parent: u32 = 0 };
     cell: [n]Cell = @splat(.{}),
     gen: u32 = 0,
-    heap: [n * 8]Node = undefined,
+    heap: [heap_cap + 1]Node = undefined,
     heap_len: usize = 0,
 
     fn begin(s: *Scratch) u32 {
@@ -133,7 +134,7 @@ const Scratch = struct {
     }
 
     fn push(s: *Scratch, node: Node) void {
-        if (s.heap_len == s.heap.len) return;
+        if (s.heap_len == heap_cap) return;
         var i = s.heap_len;
         s.heap_len += 1;
         while (i > 0) {
@@ -155,7 +156,8 @@ const Scratch = struct {
         while (true) {
             var c = i * 2 + 1;
             if (c >= s.heap_len) break;
-            if (c + 1 < s.heap_len and s.heap[c + 1].f < s.heap[c].f) c += 1;
+            // Branch-free pick of the smaller child (the slot past the end is padding, never chosen).
+            c += @intFromBool(c + 1 < s.heap_len) & @intFromBool(s.heap[c + 1].f < s.heap[c].f);
             if (last.f <= s.heap[c].f) break;
             s.heap[i] = s.heap[c];
             i = c;
@@ -165,6 +167,10 @@ const Scratch = struct {
     }
 };
 threadlocal var scratch: Scratch = .{};
+/// Opaque to the optimiser (an empty asm), so a search looks its thread's scratch up once instead of in every loop turn.
+fn myScratch() *Scratch {
+    return asm ("" : [ret] "=r" (-> *Scratch) : [in] "0" (&scratch));
+}
 
 /// Walking distances from a few landmarks over bare terrain, in eighths of a cell. Structures only lengthen a trip,
 /// so the differences bound it from below and keep searches narrow. Read-only after `ensure`.
@@ -185,11 +191,11 @@ pub fn ensure() void {
     if (ready) return;
     terrain.ensure();
     for (&terrain_blocked, 0..) |*b, c| b.* = @intFromBool(terrain.wall(center(c).mul(1 / unit_per_m)) < 0);
-    const bare: Nav = .{ .blocked = terrain_blocked };
+    var bare: Nav = .{ .blocked = terrain_blocked };
     for (0..marks) |k| {
         // Corners and edge middles: every long trip points away from some of them.
         const at = ([marks][2]f32{ .{ 0.08, 0.08 }, .{ 0.92, 0.92 }, .{ 0.08, 0.92 }, .{ 0.92, 0.08 }, .{ 0.5, 0.08 }, .{ 0.5, 0.92 }, .{ 0.08, 0.5 }, .{ 0.92, 0.5 } })[k];
-        const sc = &scratch;
+        const sc = myScratch();
         const gen = sc.begin();
         const start = cellOf(bare.snap(v(at[0] * wf, at[1] * hf)));
         sc.cell[start] = .{ .stamp = gen };
@@ -256,6 +262,12 @@ pub const Nav = struct {
     /// Cells searches may still expand this tick; whoever comes after it runs out asks again next tick.
     budget: i32 = tick_budget,
 
+    /// Recent `snap` answers for unwalkable points (orders aim at buildings every tick). Cleared whenever `blocked` changes.
+    snaps: [snap_slots]SnapMemo = @splat(.{}),
+
+    const snap_slots = 64;
+    const SnapMemo = struct { key: u64 = 0, used: bool = false, at: Vec2 = .{ .x = 0, .y = 0 } };
+
     pub fn reset(nav: *Nav) void {
         ensure();
         nav.* = .{ .blocked = terrain_blocked };
@@ -268,6 +280,7 @@ pub const Nav = struct {
         const x1: usize = @intFromFloat(std.math.clamp(@floor((p.x + rr) / cell_size), 0, grid - 1));
         const y0: usize = @intFromFloat(std.math.clamp(@floor((p.y - rr) / cell_size), 0, grid - 1));
         const y1: usize = @intFromFloat(std.math.clamp(@floor((p.y + rr) / cell_size), 0, grid - 1));
+        nav.snaps = @splat(.{});
         for (y0..y1 + 1) |y| for (x0..x1 + 1) |x| {
             if (center(y * grid + x).dist(p) >= rr) continue;
             const b = &nav.blocked[y * grid + x];
@@ -281,8 +294,17 @@ pub const Nav = struct {
     }
 
     /// Nearest walkable point (the input itself when already walkable). Searches outward ring by ring.
-    pub fn snap(nav: *const Nav, p: Vec2) Vec2 {
+    pub fn snap(nav: *Nav, p: Vec2) Vec2 {
         if (nav.walkable(p)) return p;
+        const key = @as(u64, @as(u32, @bitCast(p.x))) << 32 | @as(u32, @bitCast(p.y));
+        const slot = &nav.snaps[@as(usize, @truncate((key *% 0x9e3779b97f4a7c15) >> 58))];
+        if (slot.used and slot.key == key) return slot.at;
+        const at = nav.ring(p);
+        slot.* = .{ .key = key, .used = true, .at = at };
+        return at;
+    }
+
+    fn ring(nav: *const Nav, p: Vec2) Vec2 {
         const c = cellOf(p);
         const cx: i32 = @intCast(c % grid);
         const cy: i32 = @intCast(c / grid);
@@ -312,12 +334,41 @@ pub const Nav = struct {
         return best;
     }
 
+    /// Samples the segment every 0.3 cells. Eight samples at a time; each lane computes exactly what one scalar step would.
     pub fn los(nav: *const Nav, a: Vec2, b: Vec2) bool {
+        return nav.losStride(a, b, 1);
+    }
+
+    /// `los`, visiting the samples with stride `stride` first and the rest after: the answer is the same, but a wall
+    /// across a long segment is found sooner (string pulling mostly asks about segments that are blocked).
+    noinline fn losStride(nav: *const Nav, a: Vec2, b: Vec2, comptime stride: usize) bool {
         const d = a.dist(b);
         const steps: usize = @intFromFloat(d / (cell_size * 0.3) + 1);
-        for (0..steps + 1) |i| {
-            const t = @as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(steps));
-            if (!nav.walkable(a.lerp(b, t))) return false;
+        const V = @Vector(8, f32);
+        const U = @Vector(8, u32);
+        const steps_f: V = @splat(@floatFromInt(steps));
+        const ax: V = @splat(a.x);
+        const ay: V = @splat(a.y);
+        const ex: V = @splat(b.x - a.x);
+        const ey: V = @splat(b.y - a.y);
+        const zero: V = @splat(0);
+        const cs: V = @splat(cell_size);
+        const top: V = @splat(grid - 1);
+        inline for (0..stride) |phase| {
+            var base: usize = phase;
+            while (base <= steps) : (base += 8 * stride) {
+                const idx = @as(U, @splat(@intCast(base))) + std.simd.iota(u32, 8) * @as(U, @splat(stride));
+                const t = @as(V, @floatFromInt(idx)) / steps_f;
+                const x = ax + ex * t;
+                const y = ay + ey * t;
+                const off = (x < zero) | (y < zero) | (x >= @as(V, @splat(wf))) | (y >= @as(V, @splat(hf)));
+                const gx: U = @intFromFloat(@max(zero, @min(@floor(x / cs), top)));
+                const gy: U = @intFromFloat(@max(zero, @min(@floor(y / cs), top)));
+                const cell = gy * @as(U, @splat(grid)) + gx;
+                inline for (0..8) |k| {
+                    if (idx[k] <= steps and (off[k] or nav.blocked[cell[k]] != 0)) return false;
+                }
+            }
         }
         return true;
     }
@@ -330,6 +381,22 @@ pub const Nav = struct {
         return @max(@max(dx, dy) + 0.41421 * @min(dx, dy), (far - 1) / 8);
     }
 
+    /// `hCells` with the goal's half worked out once per search.
+    const Goal = struct {
+        x: f32,
+        y: f32,
+        row: @Vector(marks, i16),
+        fn of(goal: usize) Goal {
+            return .{ .x = @floatFromInt(goal % grid), .y = @floatFromInt(goal / grid), .row = rows[goal] };
+        }
+        inline fn h(gl: Goal, cx: usize, cy: usize, c: usize) f32 {
+            const dx = @abs(@as(f32, @floatFromInt(cx)) - gl.x);
+            const dy = @abs(@as(f32, @floatFromInt(cy)) - gl.y);
+            const far: f32 = @floatFromInt(@reduce(.Max, @abs(@as(@Vector(marks, i16), rows[c]) - gl.row)));
+            return @max(@max(dx, dy) + 0.41421 * @min(dx, dy), (far - 1) / 8);
+        }
+    };
+
     /// Fills `out` with smoothed waypoints ending at the (snapped) goal.
     pub fn findPath(nav: *Nav, from_raw: Vec2, to_raw: Vec2, out: *[max_path]Vec2) usize {
         const from = nav.snap(from_raw);
@@ -340,33 +407,51 @@ pub const Nav = struct {
         }
         const start = cellOf(from);
         const goal = cellOf(to);
-        const sc = &scratch;
+        const sc = myScratch();
         const gen = sc.begin();
         sc.cell[start] = .{ .stamp = gen, .parent = @intCast(start) };
         sc.push(.{ .f = 0, .c = @intCast(start) });
         var best = start;
         var best_h: f32 = hCells(start, goal);
+        const goal_at: Goal = .of(goal);
         while (sc.pop()) |nd| {
             nav.budget -= 1;
             const c: usize = nd.c;
             const here = &sc.cell[c];
             if (here.closed == gen) continue;
             here.closed = gen;
-            const h0 = hCells(c, goal);
+            const cx = c % grid;
+            const cy = c / grid;
+            const h0 = goal_at.h(cx, cy, c);
             if (h0 < best_h) {
                 best_h = h0;
                 best = c;
             }
             if (c == goal) break;
-            var it: Steps = .{ .c = c };
-            while (it.next(nav)) |e| {
-                const next = &sc.cell[e.c];
-                const ng = here.g + e.cost;
-                if (next.closed == gen or (next.stamp == gen and next.g <= ng)) continue;
-                next.stamp = gen;
-                next.g = ng;
-                next.parent = @intCast(c);
-                sc.push(.{ .f = ng + hCells(e.c, goal), .c = @intCast(e.c) });
+            // The eight neighbours in `Steps` order; diagonals may not cut corners.
+            const hg = here.g;
+            inline for (Steps.dirs) |d| {
+                const dx, const dy = d;
+                const ok_x = if (dx < 0) cx > 0 else if (dx > 0) cx + 1 < grid else true;
+                const ok_y = if (dy < 0) cy > 0 else if (dy > 0) cy + 1 < grid else true;
+                if (ok_x and ok_y) {
+                    const nc: usize = @intCast(@as(isize, @intCast(c)) + dy * @as(isize, grid) + dx);
+                    const open = nav.blocked[nc] == 0 and (dx == 0 or dy == 0 or
+                        (nav.blocked[@intCast(@as(isize, @intCast(c)) + dx)] == 0 and nav.blocked[@intCast(@as(isize, @intCast(c)) + dy * @as(isize, grid))] == 0));
+                    if (open) {
+                        const cost: f32 = if (dx == 0 or dy == 0) 1 else 1.41421;
+                        const next = &sc.cell[nc];
+                        const ng = hg + cost;
+                        if (!(next.closed == gen or (next.stamp == gen and next.g <= ng))) {
+                            next.stamp = gen;
+                            next.g = ng;
+                            next.parent = @intCast(c);
+                            const nx: usize = @intCast(@as(isize, @intCast(cx)) + dx);
+                            const ny: usize = @intCast(@as(isize, @intCast(cy)) + dy);
+                            sc.push(.{ .f = ng + goal_at.h(nx, ny, nc), .c = @intCast(nc) });
+                        }
+                    }
+                }
             }
         }
         // Reconstruct, then string-pull from the start.
@@ -384,7 +469,7 @@ pub const Nav = struct {
         var count: usize = 0;
         while (i < rl and count < max_path) {
             var j = rl - 1;
-            while (j > i and !nav.los(cur, raw[j])) j -= 1;
+            while (j > i and !nav.losStride(cur, raw[j], 4)) j -= 1;
             out[count] = raw[j];
             cur = raw[j];
             count += 1;

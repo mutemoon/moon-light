@@ -14,6 +14,7 @@ const style = @import("../style.zig");
 pub const abilities = @import("abilities.zig");
 pub const shop = @import("shop.zig");
 pub const jungle = @import("jungle.zig");
+const sight = @import("sight.zig");
 const Vec2 = math.Vec2;
 const World = comp.World;
 
@@ -77,8 +78,11 @@ pub const Game = struct {
     /// training / review ground: no waves or bots, shop open everywhere
     sandbox: bool = false,
     camps: [jungle.count]jungle.Camp = @splat(.{}),
-    /// Fog of war: per side, one byte per metre cell (255 = in sight now). Rebuilt every tick by `sightSystem`.
-    sight: [2]Sight = std.mem.zeroes([2]Sight),
+    /// Fog of war: per side, the eyes `sightSystem` saw this tick. `inSight` asks them directly; `sightGrid` paints them.
+    eyes: [2]Eyes = @splat(.{}),
+    /// Per side, one byte per metre cell (255 = in sight now): `sightGrid`'s cache, painted at most once per tick.
+    sight_cells: [2]Sight = std.mem.zeroes([2]Sight),
+    sight_painted: bool = true,
     fog: bool = true,
     /// Set on a mirrored match: orders go to the server instead of into this state.
     remote: ?struct { ctx: *anyopaque, send: *const fn (ctx: *anyopaque, c: Command) void } = null,
@@ -273,45 +277,20 @@ pub const Game = struct {
         return g.absent[g.w.get(e, .unit).?.team][h.slot];
     }
 
-    /// Sight grid size: the map in metres, one cell each.
-    pub const sight_n = @as(usize, @intFromFloat(map.width / map.unit_per_m));
-    pub const Sight = [sight_n * sight_n]u8;
-
-    /// Sight radius in units. Heroes see furthest, buildings next, then minions; monsters see nothing.
-    pub fn sightRange(k: data.UnitKind) f32 {
-        return switch (k) {
-            .hero => 1400,
-            .tower, .core, .barracks => 900,
-            .melee, .ranged, .siege => 800,
-            else => 0,
-        };
+    pub const sight_n = sight.n;
+    pub const Sight = sight.Grid;
+    pub const Eyes = sight.Eyes;
+    pub const sightRange = sight.reachOf;
+    pub fn sightSystem(g: *Game) void {
+        sight.record(g);
     }
-    fn sightCell(v: f32) usize {
-        return @intFromFloat(std.math.clamp(@floor(v / map.unit_per_m), 0, @as(f32, sight_n - 1)));
+    /// Both sides' sight as cells (255 = in sight now), painted from this tick's eyes on first ask.
+    pub fn sightGrid(g: *Game) *const [2]Sight {
+        if (!g.sight_painted) sight.paint(g);
+        return &g.sight_cells;
     }
-    /// Rebuilds both sides' sight from their living heroes, minions and buildings.
-    fn sightSystem(g: *Game) void {
-        for (&g.sight) |*s| @memset(s, 0);
-        var q = g.w.query(&.{ .unit, .pos });
-        while (q.next()) |r| {
-            const u = r.get(.unit);
-            const range = sightRange(u.kind);
-            if (!u.alive or u.team >= 2 or range == 0) continue;
-            const p = r.get(.pos).p;
-            var y = sightCell(p.y - range);
-            while (y <= sightCell(p.y + range)) : (y += 1) {
-                var x = sightCell(p.x - range);
-                while (x <= sightCell(p.x + range)) : (x += 1) {
-                    const c = Vec2.init((@as(f32, @floatFromInt(x)) + 0.5) * map.unit_per_m, (@as(f32, @floatFromInt(y)) + 0.5) * map.unit_per_m);
-                    if (c.dist(p) <= range) g.sight[u.team][y * sight_n + x] = 255;
-                }
-            }
-        }
-    }
-    /// Whether `team` has sight of a point. Monsters, and matches without fog, see everything.
     pub fn inSight(g: *const Game, team: u8, p: Vec2) bool {
-        if (team >= 2 or !g.fog) return true;
-        return g.sight[team][sightCell(p.y) * sight_n + sightCell(p.x)] != 0;
+        return sight.inSight(g, team, p);
     }
 
     /// Whether `team` can see a unit. Outside its sight nothing shows, not even after an attack.
@@ -324,11 +303,7 @@ pub const Game = struct {
         if (u.team == jungle.neutral or u.reveal > 0) return true; // monsters never hide in brush
         if (u.sheltered) return false;
         if (u.brush == 0) return true;
-        var q = g.w.query(&.{.unit});
-        while (q.next()) |r| {
-            const o = r.get(.unit);
-            if (o.team == team and o.alive and o.brush == u.brush) return true;
-        }
+        for (g.w.items(.unit)) |o| if (o.brush == u.brush and o.team == team and o.alive) return true;
         return false;
     }
     /// Targetable and visible: what a player or bot may aim an attack at.
@@ -347,11 +322,31 @@ pub const Game = struct {
             u.sheltered = u.alive and on == u.team + 1;
             if (u.alive and on != 0 and on != u.team + 1) climbed[on - 1] = true;
         }
+        // Living walkers as flat lists for the ledge test (it reads nothing this pass writes).
+        const cap = comp.Mover.max_count + 8;
+        var wx: [cap]f32 = undefined;
+        var wy: [cap]f32 = undefined;
+        var wt: [cap]u8 = undefined;
+        var wn: usize = 0;
+        var lq = g.w.query(&.{ .unit, .pos, .mover });
+        while (lq.next()) |r| {
+            const u = r.get(.unit);
+            if (!u.alive) continue;
+            wx[wn] = r.get(.pos).p.x;
+            wy[wn] = r.get(.pos).p.y;
+            wt[wn] = u.team;
+            wn += 1;
+        }
+        for (wn..wn + 8) |i| {
+            wx[i] = std.math.inf(f32);
+            wy[i] = 0;
+            wt[i] = 255;
+        }
         var sq = g.w.query(&.{ .unit, .pos, .mover });
         while (sq.next()) |r| {
             const u = r.get(.unit);
             if (!u.sheltered) continue;
-            u.sheltered = !climbed[u.team] and !g.enemyWithin(r.get(.pos).p, u.team, ledge_sight);
+            u.sheltered = !climbed[u.team] and !enemyNear(wx[0 .. wn + 8], wy[0 .. wn + 8], wt[0 .. wn + 8], r.get(.pos).p, u.team, ledge_sight);
         }
         var q = g.w.query(&.{ .unit, .pos, .mover });
         while (q.next()) |r| {
@@ -361,11 +356,15 @@ pub const Game = struct {
         }
     }
 
-    fn enemyWithin(g: *Game, p: Vec2, team: u8, range: f32) bool {
-        var q = g.w.query(&.{ .unit, .pos, .mover });
-        while (q.next()) |r| {
-            const u = r.get(.unit);
-            if (u.alive and u.team != team and r.get(.pos).p.dist(p) < range) return true;
+    /// `enemyWithin` over flat lists padded to whole vectors.
+    fn enemyNear(xs: []const f32, ys: []const f32, ts: []const u8, p: Vec2, team: u8, range: f32) bool {
+        const V = @Vector(8, f32);
+        var i: usize = 0;
+        while (i + 8 <= xs.len) : (i += 8) {
+            const dx = @as(V, xs[i..][0..8].*) - @as(V, @splat(p.x));
+            const dy = @as(V, ys[i..][0..8].*) - @as(V, @splat(p.y));
+            const foe = @as(@Vector(8, u8), ts[i..][0..8].*) != @as(@Vector(8, u8), @splat(team));
+            if (@reduce(.Or, foe & (@sqrt(dx * dx + dy * dy) < @as(V, @splat(range))))) return true;
         }
         return false;
     }

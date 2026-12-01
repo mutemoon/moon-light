@@ -199,6 +199,15 @@ pub fn build(b: *std.Build) void {
     run_sim.addPassthruArgs();
     b.step("sim", "Run headless bot matches: -- [seeds] [max_minutes]").dependOn(&run_sim.step);
 
+    const simbench = b.addExecutable(.{ .name = "moba-simbench", .root_module = b.createModule(.{
+        .root_source_file = b.path("src/simbench.zig"),
+        .target = target,
+        .optimize = .fast,
+    }) });
+    const run_simbench = b.addRunArtifact(simbench);
+    run_simbench.addPassthruArgs();
+    b.step("simbench", "Sim throughput: -- [threads] [ticks_per_thread] [verify]").dependOn(&run_simbench.step);
+
     const test_fast_cfg = b.addOptions();
     test_fast_cfg.addOption(bool, "slow", false);
     const test_mod = b.createModule(.{

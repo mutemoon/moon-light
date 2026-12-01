@@ -15,7 +15,7 @@ zig build look -- <主题>             # 出图 zig-out/look/<主题>.png 并打
    主题: road lan net:IP:端口/房间码 lobby:网址|邮箱|密码（都需开着服务器） smoke map tower props glow ui train bench hero:K anim:K walk:K fx:K cast:K:A|Q|W|E|R hit:K metrics:K camps   K=warden
 zig build plan                       # 地图平面 → zig-out/look/plan.png（地图只改 src/sim/moon.map）
 zig build sketch                     # 剪影方案 → zig-out/look/sketch.png
-zig build sim -- 40 60 warden        # 无头对局：平衡与崩溃
+zig build sim -- 40 60 warden        # 无头对局：平衡与崩溃；simbench -- 8 100000 测吞吐，-- 1 1 verify 出确定性摘要
 zig build sfx -- 120 420             # 音效表 + 听到的一段对局 → zig-out/sfx/*.wav
 zig build net -- bench               # 协议工具：fingerprint|record|verify|bench|soak，末行 JSON
 zig build proto                      # src/net/api.zig → web/proto/gen.ts
@@ -97,7 +97,7 @@ zig build proto                      # src/net/api.zig → web/proto/gen.ts
 | 数据统计 | 1 | 测 | 只有无头 sim 文本输出 |
 | **工程** | | | |
 | 架构 | 6.5 | 看 | 模拟/表现分离、数据分层；英雄分发仍直连磐 |
-| 性能 | 5 | 测 | 最重 15.8ms（改地面前同机 14.8）、顶点 142 万（空闲机器；有负载时波动大）；tick 24µs（寻路偏贵） |
+| 性能 | 5.5 | 测 | 最重 15.8ms（改地面前同机 14.8）、顶点 142 万（空闲机器；有负载时波动大）；sim 单核 3.5 万 tick/s、8 线程 18 万（A* 占三成） |
 | 包体与加载 | 5 | 测 | 包 7.0/8.7MB，首次打开本机约 10 秒生成网格；未量化，弱机时间未测 |
 | 构建迭代 | 7 | 测 | 代码 3s、地图 9s、雕刻约 12s |
 | 自动化测试 | 4.5 | 测 | 18 条，含标尺回归（改回旧值即失败）；无画面回归 |

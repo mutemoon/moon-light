@@ -66,7 +66,7 @@ pub fn fadeSheet(a: *App, topic: []const u8) !void {
     const n = Game.sight_n;
     var spot = home;
     for (0..n * n) |i| {
-        if (a.g.sight[0][i] != 0) continue;
+        if (a.g.sightGrid()[0][i] != 0) continue;
         const c = Vec2.init((@as(f32, @floatFromInt(i % n)) + 0.5) * map.unit_per_m, (@as(f32, @floatFromInt(i / n)) + 0.5) * map.unit_per_m);
         if (c.dist(home) > 3000) {
             spot = c;
