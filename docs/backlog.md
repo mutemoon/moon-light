@@ -17,7 +17,7 @@
 10. **地图二期** ｜ moon.map、props.zig ｜ 桥、断瓷岸；窑口火光；河道大目标（中立 boss）
 11. **资产体积** ｜ sculpt/main.zig、renderer ｜ 顶点量化+减面，缓存 90MB → ≤40MB；首次生成弱机 ≤20 秒
 
-13. **训练隙 Agent** ｜ rl.md、python/moonrl ｜ PPO（PufferLib 或自写）在 5v5 预设对机器人磐胜率 > 0.8（基线机器人隙 0.27）；先 1v1 课程（基线 0.07）；Colab 多核用交叉编译的 .so
+13. **训练隙 Agent** ｜ rl.md、python/train_ppo.py、experiments.jsonl ｜ 1v1 PPO 已过基线（0.11）；下一步 ASHA 调便宜超参 → 截断自举 → 课程； PPO（PufferLib 或自写）在 5v5 预设对机器人磐胜率 > 0.8（基线机器人隙 0.27）；先 1v1 课程（基线 0.07）；Colab 多核用交叉编译的 .so
 12. **联机平台** ｜ net-arch.md、web.md ｜ 剩：部署控制面到 ocd（cloudflare.config.ts 未写、备份恢复演练）、HTTPS 与邮件、官网下载页与回放、联机选人（有第 2 位英雄后）、gamed 录制上传、断线进度
 
 ## 小修
