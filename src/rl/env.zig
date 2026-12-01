@@ -51,6 +51,9 @@ pub const Config = struct {
     /// Lanes that send waves (bit per lane, mid = 0b010); the 1v1 preset sends mid only.
     waves: u8 = 0b111,
     leash_grace: f32 = 5,
+    /// Curriculum: agents keep only this share of the damage enemy heroes deal them (the rest is healed back at
+    /// once). 1 = the real opponent; recorded matches are only faithful at 1.
+    foe_power: f32 = 1,
     /// Record the first `record` matches of every row as replays (`zig build run -- --replay F`); needs `fog`.
     record: u32 = 0,
     /// Where replays go, one file per match: `r<row>-e<episode>-<win|loss|draw>.moonrep`.
@@ -87,7 +90,7 @@ pub const dists = [_]f32{ 150, 400, 800 };
 pub const action_dims = [4]u32{ act_types, dirs, dists.len, 1 + ent_k };
 pub const mask_n = act_types + 1 + ent_k;
 
-pub const stat_names = [_][]const u8{ "return", "steps", "win", "kills", "deaths", "assists", "cs", "gold", "dealt", "taken", "minutes", "level", "off_lane", "forfeit" };
+pub const stat_names = [_][]const u8{ "return", "steps", "win", "kills", "deaths", "assists", "cs", "gold", "dealt", "taken", "minutes", "level", "off_lane", "forfeit", "taken_hero", "taken_tower", "taken_other" };
 pub const stat_n = stat_names.len;
 
 const wf: f32 = map.width;
@@ -114,6 +117,7 @@ const Agent = struct {
     step_gold: f32 = 0,
     step_dealt: f32 = 0,
     step_taken: f32 = 0,
+    taken_by: [3]f32 = @splat(0), // whole match: from heroes, structures, everything else
 };
 
 const Env = struct {
@@ -434,7 +438,20 @@ pub const Batch = struct {
             if (env.tape) |t| t.rec.step() catch @panic("oom") else g.tick();
             for (g.events.items) |ev| switch (ev) {
                 .damage => |d| for (agents) |*ag| {
-                    if (d.dst.eql(ag.e)) ag.step_taken += d.amount;
+                    if (d.dst.eql(ag.e) and b.cfg.foe_power < 1) if (g.w.get(d.src, .unit)) |su| if (su.kind == .hero and su.team != ag.team) {
+                        const u = g.w.get(ag.e, .unit).?;
+                        const hp = g.w.get(ag.e, .health).?;
+                        if (u.alive) hp.hp = @min(hp.max, hp.hp + d.amount * (1 - b.cfg.foe_power));
+                    };
+                    if (d.dst.eql(ag.e)) {
+                        ag.step_taken += d.amount;
+                        const k: usize = if (g.w.get(d.src, .unit)) |su| switch (su.kind) {
+                            .hero => 0,
+                            .tower, .core, .barracks => 1,
+                            else => 2,
+                        } else 2;
+                        ag.taken_by[k] += d.amount;
+                    }
                     if (d.src.eql(ag.e)) if (g.w.get(d.dst, .unit)) |u| if (u.kind == .hero and u.team != ag.team) {
                         ag.step_dealt += d.amount;
                     };
@@ -486,7 +503,7 @@ pub const Batch = struct {
                 const win: f32 = if (winner) |wt| @floatFromInt(@intFromBool(wt == ag.team)) else 0.5;
                 const off = @as(f32, @floatFromInt(ag.off_steps)) / @as(f32, @floatFromInt(@max(ag.steps, 1)));
                 const lost_lane: f32 = @floatFromInt(@intFromBool(forfeit == ag.team));
-                s.* = .{ ag.ret, @floatFromInt(ag.steps), win, @floatFromInt(h.kills), @floatFromInt(h.deaths), @floatFromInt(h.assists), @floatFromInt(h.cs), h.total_gold, ag.dealt, ag.taken, g.time / 60, @floatFromInt(h.level), off, lost_lane };
+                s.* = .{ ag.ret, @floatFromInt(ag.steps), win, @floatFromInt(h.kills), @floatFromInt(h.deaths), @floatFromInt(h.assists), @floatFromInt(h.cs), h.total_gold, ag.dealt, ag.taken, g.time / 60, @floatFromInt(h.level), off, lost_lane, ag.taken_by[0], ag.taken_by[1], ag.taken_by[2] };
             }
         }
         env.lost = g.towers_lost;

@@ -59,8 +59,10 @@ def args_parser():
     a("--frameskip", type=int, default=4)
     a("--reward", default="{}", help='JSON reward weights over the env defaults, e.g. {"gold":0.01}')
     a("--max-minutes", type=float, default=30, help="training matches truncate here (evaluation always 30)")
+    a("--foe-power", type=float, default=1.0, help="curriculum: share of enemy-hero damage the agent keeps (evaluation always 1)")
+    a("--init", default="", help="start from these weights (model.pt), fresh optimizer and counters")
     a("--torch-threads", type=int, default=1)
-    a("--eval-games", type=int, default=200, help="final fixed-seed evaluation (0 = skip)")
+    a("--eval-games", type=int, default=50, help="final fixed-seed evaluation (0 = skip; 200 for a result, 50 to screen)")
     a("--eval-every", type=float, default=0, help="also evaluate every N agent steps")
     a("--eval-every-games", type=int, default=64)
     a("--min-type-entropy", type=float, default=0.05)
@@ -123,7 +125,7 @@ def main(argv=None):
     state = torch.load(out / "state.pt", weights_only=False) if cfg.resume else None
 
     half = cfg.envs // 2
-    kw = dict(preset=cfg.preset, threads=cfg.threads, frameskip=cfg.frameskip, reward=json.loads(cfg.reward), max_minutes=cfg.max_minutes)
+    kw = dict(preset=cfg.preset, threads=cfg.threads, frameskip=cfg.frameskip, reward=json.loads(cfg.reward), max_minutes=cfg.max_minutes, foe_power=cfg.foe_power)
     envs = [MoonEnv(num_envs=half, seed=cfg.seed * 1000 + h, **kw) for h in (0, 1)]
     for e in envs:
         e.reset()
@@ -132,6 +134,8 @@ def main(argv=None):
     obs_n, mask_n = envs[0].obs_size, envs[0].action_masks.shape[1]
     stat_names = envs[0].stat_names
     policy = Policy(obs_n, envs[0].action_dims, cfg.hidden, cfg.layers)
+    if cfg.init:
+        policy.load_state_dict(torch.load(cfg.init, weights_only=False)["state"])
     opt = torch.optim.Adam(policy.parameters(), lr=cfg.lr, eps=1e-5)
     scale = RewardScale(N, cfg.gamma) if cfg.norm_reward else None
 
