@@ -11,6 +11,7 @@ const Game = game.Game;
 const dt = types.dt;
 
 pub fn stop(m: *comp.Mover) void {
+    m.detour_n = 0;
     m.len = 0;
     m.i = 0;
     m.moving = false;
@@ -31,6 +32,7 @@ pub fn moveTo(g: *Game, m: *comp.Mover, from: Vec2, goal: Vec2) void {
     }
     if (g.nav.budget <= 0) return;
     m.len = g.nav.findPath(from, goal, &m.path);
+    m.detour_n = 0;
     m.i = 0;
     m.goal = goal;
     m.repath = 0.35;
@@ -56,178 +58,15 @@ fn slide(g: *Game, p: Vec2, d: Vec2) Vec2 {
     return p;
 }
 
-/// Every living walker as flat lists, padded to whole vectors: where it stands and which way it walks (zero when it
-/// stands still). Nobody is ever moved by someone else, so a walker that bumps into a body must go around it or wait.
-const Bodies = struct {
-    const cap = comp.Mover.max_count + 8;
-    x: [cap]f32 = undefined,
-    y: [cap]f32 = undefined,
-    r: [cap]f32 = undefined,
-    /// heading, unit length or zero
-    hx: [cap]f32 = undefined,
-    hy: [cap]f32 = undefined,
-    e: [cap]types.Entity = undefined,
-    pos: [cap]*comp.Position = undefined,
-    n: usize = 0,
-    /// Bodies bucketed by square cells of `cell` units: `order[start[c]..start[c + 1]]` are cell c's.
-    start: [cells * cells + 1]u16 = undefined,
-    order: [cap]u16 = undefined,
-
-    const cell: f32 = 512;
-    const cells: usize = @intFromFloat(@ceil(map.width / cell));
-    /// Widest body there is, for how far around a cell to look.
-    const widest: f32 = 120;
-
-    fn cellOf(v: f32) usize {
-        return @intFromFloat(std.math.clamp(@floor(v / cell), 0, @as(f32, cells - 1)));
-    }
-
-    /// A body (other than `self`) overlapping a circle of `radius` at `at`, if any.
-    fn near(b: *const Bodies, at: Vec2, radius: f32, self: types.Entity) ?usize {
-        const reach = radius + widest;
-        for (cellOf(at.y - reach)..cellOf(at.y + reach) + 1) |cy| for (cellOf(at.x - reach)..cellOf(at.x + reach) + 1) |cx| {
-            const c = cy * cells + cx;
-            for (b.order[b.start[c]..b.start[c + 1]]) |oi| {
-                const i: usize = oi;
-                if (b.e[i].eql(self)) continue;
-                if (Vec2.init(b.x[i], b.y[i]).dist(at) < radius + b.r[i]) return i;
-            }
-        };
-        return null;
-    }
-
-    fn fill(b: *Bodies, g: *Game) void {
-        b.n = 0;
-        var q = g.w.query(&.{ .mover, .pos, .unit });
-        while (q.next()) |r| {
-            const u = r.get(.unit);
-            const m = r.get(.mover);
-            if (!u.alive or m.dash_t > 0) continue;
-            const pos = r.get(.pos);
-            const h = heading(m, pos.p);
-            b.x[b.n] = pos.p.x;
-            b.y[b.n] = pos.p.y;
-            b.r[b.n] = u.radius;
-            b.hx[b.n] = h.x;
-            b.hy[b.n] = h.y;
-            b.e[b.n] = r.e;
-            b.pos[b.n] = pos;
-            b.n += 1;
-        }
-        // Counting sort into cells.
-        @memset(&b.start, 0);
-        for (0..b.n) |i| b.start[cellOf(b.y[i]) * cells + cellOf(b.x[i]) + 1] += 1;
-        for (1..b.start.len) |c| b.start[c] += b.start[c - 1];
-        var fill_at = b.start;
-        for (0..b.n) |i| {
-            const c = cellOf(b.y[i]) * cells + cellOf(b.x[i]);
-            b.order[fill_at[c]] = @intCast(i);
-            fill_at[c] += 1;
-        }
-        for (b.n..b.n + 8) |i| {
-            b.x[i] = std.math.inf(f32); // never near anyone
-            b.y[i] = 0;
-            b.r[i] = 0;
-            b.hx[i] = 0;
-            b.hy[i] = 0;
-        }
-    }
-};
-
-/// Direction a walker is heading along its path, or zero when it stands still.
-fn heading(m: *const comp.Mover, p: Vec2) Vec2 {
-    if (!m.moving or m.i >= m.len) return .{};
-    const d = m.path[m.i].sub(p);
-    const l = d.len();
-    return if (l < 1) .{} else d.mul(1 / l);
-}
-
-/// How far ahead a walker looks for someone in its way, beyond the two radii.
-pub const dodge_look: f32 = 220;
-/// Clearance kept when passing a body.
-const dodge_gap: f32 = 15;
-
-/// Where a walker going from `p` towards `to` should head instead, when a body stands in its lane (or comes the
-/// other way): beside the nearest one, on the side it is already off-centre to (else the side the path turns to
-/// next). Someone walking the same way is followed, not passed. Null when the way is clear, the blocker is what it is
-/// walking to, or neither side is walkable.
-fn dodge(g: *Game, bodies: *const Bodies, m: *comp.Mover, self: types.Entity, radius: f32, p: Vec2, to: Vec2, next: ?Vec2) ?Vec2 {
-    const d = to.sub(p);
-    const l = d.len();
-    if (l < 1) return null;
-    const dir = d.mul(1 / l);
-    const perp = Vec2.init(-dir.y, dir.x);
-    const target = if (g.w.get(self, .order)) |o| o.target else types.Entity.none;
-    var best: ?usize = null;
-    var best_t: f32 = std.math.floatMax(f32);
-    // Only cells the look-ahead box can touch.
-    const reach_max = radius + Bodies.widest;
-    const ahead_max = @min(reach_max + dodge_look, l + Bodies.widest);
-    const tip = p.add(dir.mul(ahead_max));
-    const x0 = Bodies.cellOf(@min(p.x, tip.x) - reach_max);
-    const x1 = Bodies.cellOf(@max(p.x, tip.x) + reach_max);
-    const y0 = Bodies.cellOf(@min(p.y, tip.y) - reach_max);
-    const y1 = Bodies.cellOf(@max(p.y, tip.y) + reach_max);
-    for (y0..y1 + 1) |cy| for (x0..x1 + 1) |cx| {
-        const c = cy * Bodies.cells + cx;
-        for (bodies.order[bodies.start[c]..bodies.start[c + 1]]) |oi| {
-            const i: usize = oi;
-            const at = Vec2.init(bodies.x[i], bodies.y[i]);
-            const rel = at.sub(p);
-            const reach = radius + bodies.r[i];
-            const t = rel.dot(dir);
-            if (t <= 0 or t > @min(reach + dodge_look, l + bodies.r[i])) continue;
-            if (@abs(rel.dot(perp)) >= reach) continue;
-            // Someone walking the same way is followed, not passed.
-            if (bodies.hx[i] * dir.x + bodies.hy[i] * dir.y > 0) continue;
-            const e = bodies.e[i];
-            if (e.eql(self) or e.eql(target)) continue;
-            // Walking to that very spot (a move order onto a unit): nothing to go around.
-            if (at.dist(to) < reach) continue;
-            if (t < best_t) {
-                best_t = t;
-                best = i;
-            }
-        }
-    };
-    const i = best orelse return null;
-    const at = Vec2.init(bodies.x[i], bodies.y[i]);
-    const off = at.sub(p).dot(perp);
-    // Keep the side chosen while the pass goes on (blockers trade places as we move); else pass on the side it leaves open (left when dead ahead,
-    // unless the path turns right), so two walkers meeting head-on both keep left and slip past each other.
-    const locked = m.dodge_side != 0; // still stepping around the same knot of bodies as last tick
-    const lean: f32 = if (locked) m.dodge_side else if (off > 20) -1 else if (off < -20) 1 else blk: {
-        const turn = if (next) |nx| nx.sub(to).dot(perp) else 0;
-        break :blk if (turn < -20) -1 else 1;
-    };
-    // A side whose way out is narrower than us is no way at all, so walk out past every body there. Switch from
-    // the leaning side only for a clearly shorter detour (never while locked), so the choice does not flicker.
-    var pick: ?Vec2 = null;
-    var pick_off: f32 = std.math.floatMax(f32);
-    var pick_side: f32 = 0;
-    for ([_]f32{ lean, -lean }, 0..) |side, k| {
-        if (k == 1 and locked and pick != null) break;
-        const lat = passLane(bodies, self, radius, p, dir, perp, best_t, off + side * (radius + bodies.r[i] + dodge_gap), side) orelse continue;
-        const aim = p.add(dir.mul(best_t)).add(perp.mul(lat));
-        const margin: f32 = if (k == 1) 40 else 0;
-        if (@abs(lat) + margin >= pick_off or !g.nav.walkable(aim) or !g.nav.los(p, aim)) continue;
-        pick = aim;
-        pick_off = @abs(lat);
-        pick_side = side;
-    }
-    if (pick != null) {
-        m.dodge_e = bodies.e[i];
-        m.dodge_side = pick_side;
-    }
-    return pick;
-}
+const detour = @import("detour.zig");
+const Bodies = detour.Bodies;
 
 /// Moves from `p` by `d`, but slides along any body the step would run into instead of entering it (the inward
 /// part of the step is dropped), then along walls.
-fn glide(g: *Game, bodies: *const Bodies, self: types.Entity, radius: f32, p: Vec2, d: Vec2) Vec2 {
+fn glide(g: *Game, bodies: *const Bodies, self: types.Entity, team: u8, radius: f32, p: Vec2, d: Vec2) Vec2 {
     var step = d;
     for (0..2) |_| {
-        const j = bodies.near(p.add(step), radius, self) orelse break;
+        const j = bodies.near(p.add(step), radius, self, team) orelse break;
         const out = p.sub(Vec2.init(bodies.x[j], bodies.y[j]));
         const ol = out.len();
         if (ol < 1e-3) break;
@@ -237,21 +76,6 @@ fn glide(g: *Game, bodies: *const Bodies, self: types.Entity, radius: f32, p: Ve
         step = step.sub(n.mul(inward));
     }
     return slide(g, p, step);
-}
-
-/// Sideways offset (from `p`, along `perp`) at distance `t` ahead where a body of `radius` fits, starting from
-/// `lat` and moving only towards `side`: each body in the way pushes it out past that body. Null when a crowd
-/// runs on past a few bodies.
-fn passLane(bodies: *const Bodies, self: types.Entity, radius: f32, p: Vec2, dir: Vec2, perp: Vec2, t: f32, start: f32, side: f32) ?f32 {
-    var lat = start;
-    for (0..6) |_| {
-        const spot = p.add(dir.mul(t)).add(perp.mul(lat));
-        const j = bodies.near(spot, radius + dodge_gap / 2, self) orelse return lat;
-        const out = Vec2.init(bodies.x[j], bodies.y[j]).sub(p).dot(perp) + side * (radius + bodies.r[j] + dodge_gap);
-        // Only ever further out on this side.
-        lat = if (side > 0) @max(lat + 1, out) else @min(lat - 1, out);
-    }
-    return null;
 }
 
 pub fn system(g: *Game) void {
@@ -283,25 +107,50 @@ pub fn system(g: *Game) void {
         if (b.has(.stun) or b.has(.root) or !m.moving) continue;
         const before = pos.p;
         var budget = r.get(.stats).ms * dt;
-        // Step around whoever stands in the way: shouldering through is not allowed.
+        // Bodies in the way: walk a planned detour round them, re-planned only when it is blocked in turn.
         if (m.i < m.len) {
-            const next: ?Vec2 = if (m.i + 1 < m.len) m.path[m.i + 1] else null;
-            const aim_or = dodge(g, &bodies, m, r.e, u.radius, pos.p, m.path[m.i], next);
-            if (aim_or == null) {
-                m.dodge_e = .none;
-                m.dodge_side = 0;
-            }
-            if (aim_or) |aim| {
-                const d = aim.sub(pos.p);
-                const l = d.len();
-                if (l > 1) {
-                    const step = @min(budget, l);
-                    const was = pos.p;
-                    pos.p = glide(g, &bodies, r.e, u.radius, pos.p, d.mul(step / l));
-                    if (pos.p.dist(was) > 0.5) pos.face = pos.p.sub(was).angle();
-                    budget = 0;
+            const target = if (g.w.get(r.e, .order)) |o| o.target else types.Entity.none;
+            m.detour_wait -= dt;
+            const reach = u.radius + detour.look;
+            const end = m.path[m.len - 1];
+            const way_blocked = if (m.detour_n > 0)
+                detour.blocked(&bodies, r.e, u.team, target, u.radius, pos.p, m.detour[m.detour_i], reach, end)
+            else
+                detour.blocked(&bodies, r.e, u.team, target, u.radius, pos.p, m.path[m.i], reach, end) or
+                    (m.i + 1 < m.len and pos.p.dist(m.path[m.i]) < reach and detour.blocked(&bodies, r.e, u.team, target, u.radius, m.path[m.i], m.path[m.i + 1], reach - pos.p.dist(m.path[m.i]), end));
+            if (way_blocked) {
+                if (m.detour_wait <= 0) {
+                    m.detour_n = 0;
+                    m.detour_wait = 0.8; // after a failed plan wait a while; after a good one, re-plan sooner if blocked again
+                    if (detour.plan(g, &bodies, r.e, u.team, target, u.radius, pos.p, m.path[m.i..m.len])) |d| {
+                        m.detour = d.points;
+                        m.detour_n = d.n;
+                        m.detour_i = 0;
+                        m.detour_rejoin = @intCast(m.i + d.rejoin);
+                        m.detour_wait = 0.2;
+                    }
                 }
+                if (m.detour_n == 0) budget = 0; // no way round yet: wait (an old detour is kept until the next plan)
             }
+        }
+        while (budget > 0 and m.detour_n > 0) {
+            const to = m.detour[m.detour_i];
+            const d = to.sub(pos.p);
+            const l = d.len();
+            if (l < 3) {
+                m.detour_i += 1;
+                if (m.detour_i >= m.detour_n) {
+                    m.detour_n = 0;
+                    m.i = m.detour_rejoin;
+                }
+                continue;
+            }
+            const step = @min(budget, l);
+            const was = pos.p;
+            pos.p = glide(g, &bodies, r.e, u.team, u.radius, pos.p, d.mul(step / l));
+            pos.face = if (pos.p.dist(was) > 0.5) pos.p.sub(was).angle() else d.angle();
+            budget -= step;
+            if (step < l) break;
         }
         while (budget > 0 and m.i < m.len) {
             const to = m.path[m.i];
@@ -313,7 +162,7 @@ pub fn system(g: *Game) void {
             }
             const step = @min(budget, l);
             const was = pos.p;
-            pos.p = glide(g, &bodies, r.e, u.radius, pos.p, d.mul(step / l));
+            pos.p = glide(g, &bodies, r.e, u.team, u.radius, pos.p, d.mul(step / l));
             pos.face = if (pos.p.dist(was) > 0.5) pos.p.sub(was).angle() else d.angle();
             budget -= step;
             if (step == l) m.i += 1;
@@ -330,18 +179,17 @@ pub fn system(g: *Game) void {
                 // Force a full re-plan on the next moveTo.
                 m.stuck = 0;
                 m.len = 0;
+                m.detour_n = 0;
             }
         } else m.stuck = 0;
     }
-    separate(g);
+    separate(g, &bodies);
 }
 
 /// Undo overlaps without anyone being moved by someone else: a walker heading into a body steps back out of it
 /// (both halfway when they walk into each other); standing units, and walkers heading away, stay put.
-fn separate(g: *Game) void {
-    var store: Bodies = undefined;
-    const b = &store;
-    b.fill(g);
+fn separate(g: *Game, b: *Bodies) void {
+    b.refresh();
     const V = @Vector(8, f32);
     for (0..b.n) |i| {
         var j0 = i + 1;
@@ -352,6 +200,7 @@ fn separate(g: *Game) void {
                 bits &= bits - 1;
                 const j = j0 + k;
                 if (j >= b.n) break;
+                if (detour.pack(b.team[i], b.team[j])) continue;
                 const pa = Vec2.init(b.x[i], b.y[i]);
                 const pb = Vec2.init(b.x[j], b.y[j]);
                 const d = pb.sub(pa);

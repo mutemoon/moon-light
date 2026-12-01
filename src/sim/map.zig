@@ -244,6 +244,135 @@ const Steps = struct {
     }
 };
 
+/// Jump point search on the nav grid, diagonals only between two open sides (the `Steps` rule).
+const Jumper = struct {
+    nav: *const Nav,
+    goal: usize,
+
+    inline fn open(j: Jumper, x: i32, y: i32) bool {
+        if (x < 0 or y < 0 or x >= grid or y >= grid) return false;
+        return j.nav.blocked[@intCast(y * grid + x)] == 0;
+    }
+
+    /// Directions worth trying from cell `c` reached from `parent` (all eight at the start).
+    fn neighbours(j: Jumper, c: usize, parent: u32, out: *[8][2]i32) usize {
+        const x: i32 = @intCast(c % grid);
+        const y: i32 = @intCast(c / grid);
+        var k: usize = 0;
+        if (parent == c) {
+            var it: Steps = .{ .c = c };
+            while (it.next(j.nav)) |s| {
+                out[k] = .{ @as(i32, @intCast(s.c % grid)) - x, @as(i32, @intCast(s.c / grid)) - y };
+                k += 1;
+            }
+            return k;
+        }
+        const px: i32 = @intCast(parent % grid);
+        const py: i32 = @intCast(parent / grid);
+        const dx = std.math.sign(x - px);
+        const dy = std.math.sign(y - py);
+        if (dx != 0 and dy != 0) {
+            const vert = j.open(x, y + dy);
+            const horz = j.open(x + dx, y);
+            if (vert) {
+                out[k] = .{ 0, dy };
+                k += 1;
+            }
+            if (horz) {
+                out[k] = .{ dx, 0 };
+                k += 1;
+            }
+            if (vert and horz) {
+                out[k] = .{ dx, dy };
+                k += 1;
+            }
+        } else if (dx != 0) {
+            const ahead = j.open(x + dx, y);
+            const up = j.open(x, y + 1);
+            const down = j.open(x, y - 1);
+            if (ahead) {
+                out[k] = .{ dx, 0 };
+                k += 1;
+                if (up) {
+                    out[k] = .{ dx, 1 };
+                    k += 1;
+                }
+                if (down) {
+                    out[k] = .{ dx, -1 };
+                    k += 1;
+                }
+            }
+            if (up) {
+                out[k] = .{ 0, 1 };
+                k += 1;
+            }
+            if (down) {
+                out[k] = .{ 0, -1 };
+                k += 1;
+            }
+        } else {
+            const ahead = j.open(x, y + dy);
+            const right = j.open(x + 1, y);
+            const left = j.open(x - 1, y);
+            if (ahead) {
+                out[k] = .{ 0, dy };
+                k += 1;
+                if (right) {
+                    out[k] = .{ 1, dy };
+                    k += 1;
+                }
+                if (left) {
+                    out[k] = .{ -1, dy };
+                    k += 1;
+                }
+            }
+            if (right) {
+                out[k] = .{ 1, 0 };
+                k += 1;
+            }
+            if (left) {
+                out[k] = .{ -1, 0 };
+                k += 1;
+            }
+        }
+        return k;
+    }
+
+    /// Walks a straight line from (x, y) until the goal, a forced turn (a jump point) or a wall.
+    fn straight(j: Jumper, x0: i32, y0: i32, dx: i32, dy: i32) ?usize {
+        var x = x0;
+        var y = y0;
+        while (true) {
+            if (!j.open(x, y)) return null;
+            const c: usize = @intCast(y * grid + x);
+            if (c == j.goal) return c;
+            if (dx != 0) {
+                if ((j.open(x, y - 1) and !j.open(x - dx, y - 1)) or (j.open(x, y + 1) and !j.open(x - dx, y + 1))) return c;
+            } else {
+                if ((j.open(x - 1, y) and !j.open(x - 1, y - dy)) or (j.open(x + 1, y) and !j.open(x + 1, y - dy))) return c;
+            }
+            x += dx;
+            y += dy;
+        }
+    }
+
+    /// The next jump point from (x, y) moving along (dx, dy), or null.
+    fn jump(j: Jumper, x0: i32, y0: i32, dx: i32, dy: i32) ?usize {
+        if (dx == 0 or dy == 0) return j.straight(x0, y0, dx, dy);
+        var x = x0;
+        var y = y0;
+        while (true) {
+            if (!j.open(x, y)) return null;
+            const c: usize = @intCast(y * grid + x);
+            if (c == j.goal) return c;
+            if (j.straight(x + dx, y, dx, 0) != null or j.straight(x, y + dy, 0, dy) != null) return c;
+            if (!(j.open(x + dx, y) and j.open(x, y + dy))) return null;
+            x += dx;
+            y += dy;
+        }
+    }
+};
+
 fn cellOf(p: Vec2) usize {
     const x: usize = @intFromFloat(std.math.clamp(@floor(p.x / cell_size), 0, grid - 1));
     const y: usize = @intFromFloat(std.math.clamp(@floor(p.y / cell_size), 0, grid - 1));
@@ -286,6 +415,12 @@ pub const Nav = struct {
             const b = &nav.blocked[y * grid + x];
             if (add) b.* += 1 else b.* -|= 1;
         };
+    }
+
+    /// Whether nav cell (x, y) is open; off the map is not.
+    pub fn openCell(nav: *const Nav, x: i32, y: i32) bool {
+        if (x < 0 or y < 0 or x >= grid or y >= grid) return false;
+        return nav.blocked[@intCast(y * grid + x)] == 0;
     }
 
     pub fn walkable(nav: *const Nav, p: Vec2) bool {
@@ -414,44 +549,37 @@ pub const Nav = struct {
         var best = start;
         var best_h: f32 = hCells(start, goal);
         const goal_at: Goal = .of(goal);
+        const jumper: Jumper = .{ .nav = nav, .goal = goal };
+        // Jump point search: only cells where the way forks are queued; straight runs are skipped over.
         while (sc.pop()) |nd| {
             nav.budget -= 1;
             const c: usize = nd.c;
             const here = &sc.cell[c];
             if (here.closed == gen) continue;
             here.closed = gen;
-            const cx = c % grid;
-            const cy = c / grid;
-            const h0 = goal_at.h(cx, cy, c);
+            const cx: i32 = @intCast(c % grid);
+            const cy: i32 = @intCast(c / grid);
+            const h0 = goal_at.h(@intCast(cx), @intCast(cy), c);
             if (h0 < best_h) {
                 best_h = h0;
                 best = c;
             }
             if (c == goal) break;
-            // The eight neighbours in `Steps` order; diagonals may not cut corners.
-            const hg = here.g;
-            inline for (Steps.dirs) |d| {
-                const dx, const dy = d;
-                const ok_x = if (dx < 0) cx > 0 else if (dx > 0) cx + 1 < grid else true;
-                const ok_y = if (dy < 0) cy > 0 else if (dy > 0) cy + 1 < grid else true;
-                if (ok_x and ok_y) {
-                    const nc: usize = @intCast(@as(isize, @intCast(c)) + dy * @as(isize, grid) + dx);
-                    const open = nav.blocked[nc] == 0 and (dx == 0 or dy == 0 or
-                        (nav.blocked[@intCast(@as(isize, @intCast(c)) + dx)] == 0 and nav.blocked[@intCast(@as(isize, @intCast(c)) + dy * @as(isize, grid))] == 0));
-                    if (open) {
-                        const cost: f32 = if (dx == 0 or dy == 0) 1 else 1.41421;
-                        const next = &sc.cell[nc];
-                        const ng = hg + cost;
-                        if (!(next.closed == gen or (next.stamp == gen and next.g <= ng))) {
-                            next.stamp = gen;
-                            next.g = ng;
-                            next.parent = @intCast(c);
-                            const nx: usize = @intCast(@as(isize, @intCast(cx)) + dx);
-                            const ny: usize = @intCast(@as(isize, @intCast(cy)) + dy);
-                            sc.push(.{ .f = ng + goal_at.h(nx, ny, nc), .c = @intCast(nc) });
-                        }
-                    }
-                }
+            var dirs: [8][2]i32 = undefined;
+            const nd_n = jumper.neighbours(c, here.parent, &dirs);
+            for (dirs[0..nd_n]) |d| {
+                const jp = jumper.jump(cx + d[0], cy + d[1], d[0], d[1]) orelse continue;
+                const jx: i32 = @intCast(jp % grid);
+                const jy: i32 = @intCast(jp / grid);
+                const ax: f32 = @floatFromInt(@abs(jx - cx));
+                const ay: f32 = @floatFromInt(@abs(jy - cy));
+                const ng = here.g + @max(ax, ay) + 0.41421 * @min(ax, ay);
+                const next = &sc.cell[jp];
+                if (next.closed == gen or (next.stamp == gen and next.g <= ng)) continue;
+                next.stamp = gen;
+                next.g = ng;
+                next.parent = @intCast(c);
+                sc.push(.{ .f = ng + goal_at.h(@intCast(jx), @intCast(jy), jp), .c = @intCast(jp) });
             }
         }
         // Reconstruct, then string-pull from the start.

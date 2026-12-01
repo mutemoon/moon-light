@@ -54,7 +54,7 @@ app.zig = 一帧；main.zig = 交互入口；look.zig = 出图入口（固定步
 | 文件 | 从网格得到什么 |
 | --- | --- |
 | sim/terrain.zig | 0.25 米场：墙距、水距、草丛、地面高、墙高、窑/岩、路/铺地/灰权重。边缘抖动是奇函数，保证公平 |
-| sim/map.zig | 路点、塔、月心、泉（props 标记）、0.5 米导航格、寻路 |
+| sim/map.zig、detour.zig | 路点、塔、月心、泉、0.5 米导航格、JPS 寻路（只看地形与建筑）；被单位挡住才在 9 米窗口跑小 A* 接回路线 |
 | sculpt/terrain.zig → terrain.bin | 墙体网格，12×12 块；只在网格变时重建（约 3s） |
 | scatter.zig | 植被、草、物件（固定种子，启动时） |
 | ground.vert/frag、decal.vert、ui.frag(mode 5) | 起伏地面、水面、贴地特效、小地图，同读 `terrain.glsl` |

@@ -44,9 +44,14 @@ pub const Mover = struct {
     stuck: f32 = 0,
     /// where the last step started: progress is measured from here, after others' bodies have stopped it
     from: Vec2 = .{},
-    /// the body last stepped around and on which side (+1 left of the heading), kept so a pass does not flip
-    dodge_e: Entity = .none,
-    dodge_side: f32 = 0,
+    /// A planned way round bodies on the path (detour.zig): walk `detour[detour_i..detour_n]`, then resume the
+    /// path at `detour_rejoin`.
+    detour: [6]Vec2 = @splat(.{}),
+    detour_n: u8 = 0,
+    detour_i: u8 = 0,
+    detour_rejoin: usize = 0,
+    /// seconds until another detour may be planned
+    detour_wait: f32 = 0,
     moving: bool = false,
     dash_t: f32 = 0,
     dash_vel: Vec2 = .{},

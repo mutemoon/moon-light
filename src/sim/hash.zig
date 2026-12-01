@@ -37,6 +37,10 @@ fn put(h: *Hasher, v: anytype) void {
             // Path points past `len` are undefined.
             for (v.path[0..v.len]) |p| put(h, p);
             inline for (s.field_names) |n| if (!comptime std.mem.eql(u8, n, "path")) put(h, @field(v, n));
+        } else if (T == comp.Hero) {
+            // Undo slots past `undo_n` are undefined (reused memory: they made the digest differ run to run).
+            for (v.undo_buf[0..v.undo_n]) |u| put(h, u);
+            inline for (s.field_names) |n| if (!comptime std.mem.eql(u8, n, "undo_buf")) put(h, @field(v, n));
         } else inline for (s.field_names) |n| put(h, @field(v, n)),
         .pointer => {
             if (T != *const data.Ability) @compileError("pointer in match state: " ++ @typeName(T));

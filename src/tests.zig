@@ -782,3 +782,41 @@ test "passing a hero, standing or coming the other way, never twitches back and 
     };
     try expect(bad == 0);
 }
+
+test "a wall of standing bodies across the way: walk round its end, never into it" {
+    const comp = game.comp;
+    const g = try Game.create(std.testing.allocator, .{ .seed = 7, .sandbox = true });
+    defer g.destroy();
+    const lane_from = map.waypoint(2, 0, 3);
+    const dir = map.waypoint(2, 0, 4).sub(lane_from).norm();
+    const side = math.Vec2.init(-dir.y, dir.x);
+    const a = lane_from.add(dir.mul(800));
+    const b = a.add(dir.mul(1400));
+    const hero = g.player;
+    g.teleport(hero, a);
+    // Five minions shoulder to shoulder (gaps 30 wide), slightly off the hero's line.
+    var wall: [5]game.Entity = undefined;
+    var spots: [5]math.Vec2 = undefined;
+    for (&wall, &spots, 0..) |*e, *spot, k| {
+        spot.* = a.add(dir.mul(600)).add(side.mul((@as(f32, @floatFromInt(k)) - 1.6) * 102));
+        e.* = g.w.spawnWith(.{
+            .pos = comp.Position{ .p = spot.*, .prev = spot.* },
+            .unit = comp.Unit{ .kind = .melee, .team = 0, .radius = 36 },
+            .health = comp.Health{ .hp = 500, .max = 500 },
+            .stats = data.Stats{ .hp = 500 },
+            .mover = comp.Mover{},
+            .order = comp.Order{},
+        });
+    }
+    g.command(hero, .{ .move = b });
+    const t0 = g.time;
+    var closest: f32 = 1e9;
+    while (g.time - t0 < 10 and g.w.get(hero, .pos).?.p.dist(b) > 30) {
+        g.tick();
+        for (wall) |e| closest = @min(closest, g.w.get(e, .pos).?.p.dist(g.w.get(hero, .pos).?.p));
+    }
+    try expect(g.w.get(hero, .pos).?.p.dist(b) <= 30); // got there
+    try expect(g.time - t0 < 6.5);
+    try expect(closest > 65 + 36 - 5); // never pressed into anyone
+    for (wall, spots) |e, spot| try expect(g.w.get(e, .pos).?.p.dist(spot) < 1);
+}
