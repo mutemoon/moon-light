@@ -1,6 +1,6 @@
 # 强化学习环境
 
-一批对局由原生线程池并行推进；Python 只读写 numpy 缓冲（零拷贝）。代码：`src/rl/env.zig`（批量环境）、`src/rl_capi.zig`（C ABI）、`python/moonrl`（向量环境）。
+一批对局由原生线程池并行推进；Python 只读写 numpy 缓冲（零拷贝）。代码：`src/rl/env.zig`（批量环境）、`src/rl_capi.zig`（C ABI）、`python/moonrl`（向量环境）。 实验全记录：`docs/rl-experiments.md`。
 
 ## 命令
 ```
