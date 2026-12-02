@@ -492,6 +492,7 @@ pub const VertexBio = struct {
     ankle_taut_w: f32, // C1-smooth retinacular & dorsal-arch fascia weight across lower shin -> malleoli -> midfoot!
     sole_w: f32, // C1-smooth weight-bearing plantar fibro-adipose cushion weight (heel pad + lateral bridge + MTP ball!)
     toe_w: f32, // C1-smooth articulated 5-toe dermis & interdigital cleft preservation weight
+    fat_hold: f32, // gluteal subcutaneous fat compartment: skin keeps the cage's buttock volume instead of vacuum-sealing onto gluteus maximus
 };
 
 fn computeVertexBio(v: qm.Vertex, n0: Vec3, sp: CharSpec, is_face_vert: bool) VertexBio {
@@ -672,6 +673,17 @@ fn computeVertexBio(v: qm.Vertex, n0: Vec3, sp: CharSpec, is_face_vert: bool) Ve
     // Keep collar drape gentle even on elder laxity so neck base never folds into black self-intersecting creases
     lax *= (1.0 - 0.68 * collar_band);
 
+    // 6. Gluteal fat compartment (thickest subcutaneous depot, no retaining ligaments over the dome): the cage's
+    //    rounded lobes are the rest shape, so fascia adhesion must not flatten the lower pole onto the muscle fan.
+    const hk = sp.height / 1.629;
+    var fat_hold: f32 = 0.0;
+    if (!is_arm_any and b0 != .head and b0 != .neck and !is_extremity) {
+        const v_lo = smoothstep(sp.y_crotch - 0.050 * hk, sp.y_crotch - 0.018 * hk, p.y);
+        const v_hi = 1.0 - smoothstep(sp.y_hip_wide + 0.004 * hk, sp.y_iliac + 0.010 * hk, p.y);
+        const facing = smoothstep(0.40, 0.85, -n0.z); // posterior dome only: the hip side stays sealed onto the lateral gluteal pad
+        fat_hold = v_lo * v_hi * facing * (0.55 + 0.45 * fem);
+    }
+
     return .{
         .part_mask = mask,
         .ligament_pin = std.math.clamp(lig, 0.0, 1.0),
@@ -684,6 +696,7 @@ fn computeVertexBio(v: qm.Vertex, n0: Vec3, sp: CharSpec, is_face_vert: bool) Ve
         .ankle_taut_w = ankle_taut_w,
         .sole_w = sole_w,
         .toe_w = toe_w,
+        .fat_hold = fat_hold,
     };
 }
 
@@ -1284,7 +1297,7 @@ pub fn shrinkWrapToAnatomyEx(
                             var ext_adh: f32 = 1.0 - 0.36 * bi.extremity_w + 0.24 * bi.ankle_taut_w;
                             ext_adh = ext_adh * (1.0 - 0.88 * bi.sole_w);
                             ext_adh = ext_adh * (1.0 - bi.toe_w) + 0.28 * bi.toe_w;
-                            const fascia_adh = (0.045 + 0.18 * c.tight) * (1.0 - 0.84 * c.laxity * bi.laxity_w) * ext_adh * (1.0 - 0.88 * bi.collar_bridge);
+                            const fascia_adh = (0.045 + 0.18 * c.tight) * (1.0 - 0.84 * c.laxity * bi.laxity_w) * ext_adh * (1.0 - 0.88 * bi.collar_bridge) * (1.0 - 0.85 * bi.fat_hold);
                             if (d_eff > target_d and d_eff < 0.044) {
                                 const pull_n = if (surf_n.dot(n_ref) > 0.25)
                                     safeNorm(surf_n.mul(0.50).add(n_ref.mul(0.50)), n_ref)

@@ -729,7 +729,7 @@ pub const GpuSkinSolver = struct {
                 .orig_nrm_mask = .{ on.x, on.y, on.z, u32AsF32(bi.part_mask) },
                 .bio0 = .{ bi.ligament_pin, bi.adipose_w, bi.laxity_w, bi.face_lock },
                 .bio1 = .{ bi.collar_bridge, bi.extremity_w, bi.ankle_taut_w, bi.sole_w },
-                .bio2 = .{ bi.toe_w, if (bi.is_extremity) 1.0 else 0.0, 0.0, 0.0 },
+                .bio2 = .{ bi.toe_w, if (bi.is_extremity) 1.0 else 0.0, bi.fat_hold, 0.0 },
                 .topo = .{ s_adj_off[si], inp.deg[oi], edge_off[si], edge_cnt[si] },
                 .qtopo = .{ quad_off[si], quad_cnt[si], 0, 0 },
             };

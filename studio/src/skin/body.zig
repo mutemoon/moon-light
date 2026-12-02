@@ -31,6 +31,74 @@ fn gauss(x: f32, s: f32) f32 {
     return @exp(-0.5 * u * u);
 }
 
+/// Spinal S-curve center offset in Z shared by torso rings and the gluteal field.
+fn torsoZCenter(sp: CharSpec, row_y: f32) f32 {
+    const neck_t = smoothstep(sp.y_clavicle, sp.y_chin, row_y);
+    const neck_lordosis = (-0.004 * (1.0 - 0.45 * sp.stylize_anime)) * neck_t + 0.0045 * @sin(neck_t * std.math.pi);
+    return sp.lumbar_curve * gauss(row_y - sp.y_waist, 0.09) -
+        0.014 * gauss(row_y - sp.y_bust, 0.10) -
+        0.006 * gauss(row_y - sp.y_hip_wide, 0.07) +
+        neck_lordosis;
+}
+
+/// Buttocks as two rounded volumes, one per side, evaluated identically on torso rings AND upper-thigh rings,
+/// so the lower pole and the gluteal fold continue across the leg branch seam; the cleft is the gap between them.
+const Glute = struct {
+    hk: f32,
+    gx: f32,
+    cy: f32,
+    ry_lo: f32,
+    ry_hi: f32,
+    rx: f32,
+    rz: f32,
+    z_apex_k: f32,
+    blend: f32,
+
+    fn of(sp: CharSpec) Glute {
+        const hk = sp.height / 1.629;
+        const cy = sp.y_hip_wide - 0.016 * hk;
+        const y_fold = sp.y_crotch - 0.030 * hk;
+        return .{
+            .hk = hk,
+            .gx = sp.hip_x * 0.80,
+            .cy = cy,
+            .ry_lo = cy - y_fold,
+            .ry_hi = (sp.y_iliac + 0.006 * hk) - cy,
+            .rx = sp.hip_x * 1.00,
+            .rz = 0.052 * hk,
+            .z_apex_k = 1.04 + 0.04 * (1.0 - sp.sex),
+            .blend = 0.016 * hk,
+        };
+    }
+
+    /// Weight of the region whose back contour the lobes own (1 below the apex, 0 above the iliac crest).
+    fn window(g: Glute, sp: CharSpec, y: f32) f32 {
+        return 1.0 - smoothstep(g.cy, sp.y_iliac + 0.020 * g.hk, y);
+    }
+
+    /// Back-surface z of the nearer lobe at (x, y); outside the lobe it keeps receding so the field stays continuous.
+    fn lobeZ(g: Glute, sp: CharSpec, x: f32, y: f32) f32 {
+        const zc = torsoZCenter(sp, y) - sp.hip_rz_back * g.z_apex_k + g.rz;
+        const dy = y - g.cy;
+        const uy = dy / (if (dy < 0) g.ry_lo else g.ry_hi);
+        const ux = (@abs(x) - g.gx) / g.rx;
+        const uu = ux * ux + uy * uy;
+        if (uu >= 1.0) return zc + g.rz * (uu - 1.0);
+        return zc - g.rz * @sqrt(1.0 - uu);
+    }
+
+    /// Soft union of the body envelope with the lobes (only pushes backwards). Log-sum-exp is C-infinity, so the
+    /// fold and the lobe rim never leave a curvature step for cel shading to turn into a line.
+    fn apply(g: Glute, sp: CharSpec, x: f32, y: f32, z: f32) f32 {
+        const zl = g.lobeZ(sp, x, y);
+        const k = g.blend * 0.35;
+        const a = -z;
+        const b = -zl;
+        const m = @max(a, b);
+        return -(m + k * @log(@exp((a - m) / k) + @exp((b - m) / k)));
+    }
+};
+
 /// Evaluates anatomical torso cross-section point at height `y` and azimuth `theta` (0 = +Z front, pi/2 = +X left).
 fn torsoPoint(sp: CharSpec, row_y: f32, theta: f32) struct { p: Vec3, region: Region, b0: Bone, w0: f32, b1: Bone, w1: f32, outline: f32 } {
     const sx = @sin(theta);
@@ -40,12 +108,8 @@ fn torsoPoint(sp: CharSpec, row_y: f32, theta: f32) struct { p: Vec3, region: Re
 
     // Spinal S-curve center offset in Z (lumbar lordosis forward at waist, thoracic kyphosis back at upper chest,
     // physiological cervical lordosis centered around the true cervical column!)
-    const neck_t = smoothstep(sp.y_clavicle, sp.y_chin, row_y);
-    const neck_lordosis = (-0.004 * (1.0 - 0.45 * sp.stylize_anime)) * neck_t + 0.0045 * @sin(neck_t * std.math.pi);
-    const z_center = sp.lumbar_curve * gauss(row_y - sp.y_waist, 0.09) -
-        0.014 * gauss(row_y - sp.y_bust, 0.10) -
-        0.006 * gauss(row_y - sp.y_hip_wide, 0.07) +
-        neck_lordosis;
+    const z_center = torsoZCenter(sp, row_y);
+    const glute = Glute.of(sp);
 
     // Piecewise smooth anatomical radii (rx, rz_front, rz_back) across vertical landmarks
     var rx: f32 = sp.waist_rx;
@@ -62,7 +126,7 @@ fn torsoPoint(sp: CharSpec, row_y: f32, theta: f32) struct { p: Vec3, region: Re
         const y_belly = sp.y_hip_wide * 0.38 + sp.y_iliac * 0.62;
         const groin_pad = (0.0095 + 0.0055 * sp.sex) * (1.0 - 0.42 * sp.stylize_anime) * smoothstep(sp.y_iliac + 0.010, sp.y_crotch, row_y);
         rzf = sp.waist_rz + (sp.hip_rz_front - sp.waist_rz) * (1.0 - t) + groin_pad + 0.004 * (1.0 - 0.5 * sp.sex) * gauss(row_y - y_belly, 0.058);
-        rzb = sp.waist_rz + (sp.hip_rz_back - sp.waist_rz) * (1.0 - t) * 0.80 + 0.014 * gauss(row_y - (sp.y_hip_wide - 0.006), 0.078);
+        rzb = sp.waist_rz + (sp.hip_rz_back - sp.waist_rz) * (1.0 - t) * (0.80 - 0.24 * glute.window(sp, row_y) * gauss(sx, 0.30));
     } else if (row_y < sp.y_shoulder) {
         // Waist -> ribcage -> bust/pectoral -> broad level shoulder shelf
         const t = smoothstep(sp.y_waist, sp.y_shoulder, row_y);
@@ -156,11 +220,8 @@ fn torsoPoint(sp: CharSpec, row_y: f32, theta: f32) struct { p: Vec3, region: Re
     // 5) Posterior spinal furrow (erector spinae groove) & gluteal cleft / double-curve
     const spine_groove = gauss(x, 0.020) * back * smoothstep(sp.y_hip_wide - 0.04, sp.y_waist, row_y) * (1.0 - smoothstep(sp.y_axilla, sp.y_neck_base, row_y));
     z += 0.0095 * spine_groove; // pushes inward (+Z) along back midline!
-    // Gluteal volume + cleft (refined natural S-curve without protruding shelf)
-    const glute_vert = gauss(row_y - (sp.y_hip_wide - 0.010), 0.070);
-    const glute_lat = gauss(@abs(x) - 0.058, 0.050);
-    z -= 0.0095 * glute_vert * glute_lat * smoothstep(0.2, 0.85, back);
-    z += 0.010 * gauss(x, 0.017) * gauss(row_y - (sp.y_hip_wide - 0.018), 0.062) * back;
+    // Gluteal lobes (shared with the upper-thigh rings in `buildLeg`)
+    if (back > 0.0) z = glute.apply(sp, x, row_y, z);
 
     // 6) Scapula & upper-back fullness (clears scapular spine & infraspinatus on athletic male & female!)
     const scap = gauss(@abs(x) - 0.068, 0.044) * gauss(row_y - (sp.y_bust + 0.036), 0.058) * back;
@@ -277,6 +338,7 @@ fn buildLeg(mesh: *QuadMesh, sp: CharSpec, root_ring: [N_LEG]u32, side: f32) !vo
     const y_shin_top = sp.y_knee - 0.034 * hk;
     const y_ank = sp.y_ankle;
     const shin_span = @max(y_shin_top - y_ank, 0.18 * hk);
+    const glute = Glute.of(sp);
 
     const Station = struct {
         y: f32,
@@ -297,7 +359,10 @@ fn buildLeg(mesh: *QuadMesh, sp: CharSpec, root_ring: [N_LEG]u32, side: f32) !vo
 
     const stations = [_]Station{
         // Thigh -> Suprapatellar VMO taper -> Smooth Sculpted Knee
-        .{ .y = sp.y_crotch - 0.028 * hk, .cx = side * (sp.hip_x * 1.03), .cz = 0.002, .rx = sp.thigh_rx * 1.10, .rzf = sp.thigh_rz * 1.10, .rzb = sp.thigh_rz * 1.13 },
+        // Thigh root: lower glute pole -> gluteal fold (back contour comes from `Glute`, shared with the torso rings)
+        .{ .y = sp.y_crotch - 0.008 * hk, .cx = side * (sp.hip_x * 1.04), .cz = 0.001, .rx = sp.thigh_rx * 1.14, .rzf = sp.thigh_rz * 1.13, .rzb = sp.thigh_rz * 1.14 },
+        .{ .y = sp.y_crotch - 0.030 * hk, .cx = side * (sp.hip_x * 1.03), .cz = 0.002, .rx = sp.thigh_rx * 1.10, .rzf = sp.thigh_rz * 1.10, .rzb = sp.thigh_rz * 1.12 },
+        .{ .y = sp.y_crotch - 0.056 * hk, .cx = side * (sp.hip_x * 1.02), .cz = 0.003, .rx = sp.thigh_rx * 1.06, .rzf = sp.thigh_rz * 1.07, .rzb = sp.thigh_rz * 1.08 },
         .{ .y = sp.y_crotch * 0.67 + sp.y_knee * 0.33, .cx = side * (sp.hip_x * 1.01), .cz = 0.005, .rx = sp.thigh_rx * 1.00, .rzf = sp.thigh_rz * 1.02, .rzb = sp.thigh_rz * 1.02 },
         .{ .y = sp.y_crotch * 0.36 + sp.y_knee * 0.64, .cx = side * (sp.hip_x * 0.95), .cz = 0.007, .rx = sp.thigh_rx * 0.84, .rzf = sp.thigh_rz * 0.87, .rzb = sp.thigh_rz * 0.85, .vmo_k = 0.35 },
         .{ .y = sp.y_knee + 0.054 * hk, .cx = side * (sp.hip_x * 0.912), .cz = 0.009, .rx = sp.knee_r * 1.08, .rzf = sp.knee_r * 1.07, .rzb = sp.knee_r * 1.03, .knee_k = 0.30, .vmo_k = 0.85 },
@@ -380,6 +445,8 @@ fn buildLeg(mesh: *QuadMesh, sp: CharSpec, root_ring: [N_LEG]u32, side: f32) !vo
                 lx += side * (0.0060 * hk) * st.lat_mal * lm_w;
                 lz -= (0.0018 * hk) * st.lat_mal * lm_w;
             }
+
+            if (lz < 0.0) lz = glute.apply(sp, st.cx + lx, st.y, st.cz + lz) - st.cz;
 
             const uv_v = 0.17 + 0.83 * std.math.clamp((st.y - (y_ank - 0.012 * hk)) / @max(sp.y_crotch - y_ank, 0.3), 0.0, 1.0);
             const knee_blush = 0.34 * st.knee_k * gauss(sx, 0.42) * front;
@@ -1533,27 +1600,29 @@ pub fn buildBody(mesh: *QuadMesh, sp: CharSpec) !BodyResult {
     const y_neck_top = sp.y_chin - 0.011;
     const row_ys = [_]f32{
         sp.y_crotch + 0.012,                                   // 0: pelvis bottom
-        sp.y_hip_wide,                                         // 1: hip widest / glute
-        sp.y_hip_wide * 0.50 + sp.y_iliac * 0.50,              // 2: upper hip
-        sp.y_iliac,                                            // 3: iliac crest
-        sp.y_iliac * 0.48 + sp.y_waist * 0.52,                 // 4: lower waist
-        sp.y_waist,                                            // 5: waist
-        sp.y_waist * 0.50 + sp.y_underbust * 0.50,             // 6: lower rib
-        sp.y_underbust,                                        // 7: underbust
-        sp.y_underbust * 0.48 + sp.y_bust * 0.52,              // 8: lower bust
-        sp.y_bust,                                             // 9: bust apex
-        sp.y_bust * 0.52 + sp.y_axilla * 0.48,                 // 10: upper chest slope
-        sp.y_axilla,                                           // 11: armhole bottom
-        sp.y_axilla * 0.50 + sp.y_shoulder * 0.50,             // 12: armhole mid
-        sp.y_shoulder,                                         // 13: armhole top / acromion
-        sp.y_shoulder * 0.38 + (sp.y_clavicle + 0.005) * 0.62, // 14: smooth acromial-clavicular dome
-        sp.y_clavicle + 0.005,                                 // 15: clavicle / upper shoulder roof
-        (sp.y_clavicle + 0.005) * 0.52 + y_col_top * 0.48,     // 16: concave trapezius collar transition
-        y_col_top,                                             // 17: smooth cylindrical neck base
-        y_col_top * 0.67 + y_neck_top * 0.33,                  // 18: lower-mid cylindrical neck
-        y_col_top * 0.33 + y_neck_top * 0.67,                  // 19: upper-mid neck / laryngeal level
-        y_neck_top,                                            // 20: hyoid / submandibular neck top (strictly below mandible!)
+        (sp.y_crotch + 0.012) * 0.50 + sp.y_hip_wide * 0.50,   // 1: lower glute pole
+        sp.y_hip_wide,                                         // 2: hip widest / glute
+        sp.y_hip_wide * 0.50 + sp.y_iliac * 0.50,              // 3: upper hip
+        sp.y_iliac,                                            // 4: iliac crest
+        sp.y_iliac * 0.48 + sp.y_waist * 0.52,                 // 5: lower waist
+        sp.y_waist,                                            // 6: waist
+        sp.y_waist * 0.50 + sp.y_underbust * 0.50,             // 7: lower rib
+        sp.y_underbust,                                        // 8: underbust
+        sp.y_underbust * 0.48 + sp.y_bust * 0.52,              // 9: lower bust
+        sp.y_bust,                                             // 10: bust apex
+        sp.y_bust * 0.52 + sp.y_axilla * 0.48,                 // 11: upper chest slope
+        sp.y_axilla,                                           // 12: armhole bottom
+        sp.y_axilla * 0.50 + sp.y_shoulder * 0.50,             // 13: armhole mid
+        sp.y_shoulder,                                         // 14: armhole top / acromion
+        sp.y_shoulder * 0.38 + (sp.y_clavicle + 0.005) * 0.62, // 15: smooth acromial-clavicular dome
+        sp.y_clavicle + 0.005,                                 // 16: clavicle / upper shoulder roof
+        (sp.y_clavicle + 0.005) * 0.52 + y_col_top * 0.48,     // 17: concave trapezius collar transition
+        y_col_top,                                             // 18: smooth cylindrical neck base
+        y_col_top * 0.67 + y_neck_top * 0.33,                  // 19: lower-mid cylindrical neck
+        y_col_top * 0.33 + y_neck_top * 0.67,                  // 20: upper-mid neck / laryngeal level
+        y_neck_top,                                            // 21: hyoid / submandibular neck top (strictly below mandible!)
     };
+    const AH: usize = 12; // armhole bottom ring
 
     var rings: [row_ys.len][N_TORSO]u32 = undefined;
     var row_regs: [row_ys.len]Region = undefined;
@@ -1576,12 +1645,12 @@ pub fn buildBody(mesh: *QuadMesh, sp: CharSpec) !BodyResult {
         row_regs[ri] = rep_reg;
     }
 
-    // Bridge torso rings, leaving clean 2x3 shoulder armhole windows at rows 11..13, cols 4..6 (left) & 17..19 (right)!
+    // Bridge torso rings, leaving clean 2x3 shoulder armhole windows at rows AH..AH+2, cols 4..6 (left) & 17..19 (right)!
     for (0..row_ys.len - 1) |ri| {
         const reg = row_regs[ri];
         for (0..N_TORSO) |k| {
             const next_k = (k + 1) % N_TORSO;
-            const is_arm_row = (ri == 11 or ri == 12);
+            const is_arm_row = (ri == AH or ri == AH + 1);
             const is_left_hole = is_arm_row and (k >= 4 and k <= 6);
             const is_right_hole = is_arm_row and (k >= 17 and k <= 19);
             if (is_left_hole or is_right_hole) continue;
@@ -1621,16 +1690,16 @@ pub fn buildBody(mesh: *QuadMesh, sp: CharSpec) !BodyResult {
 
     // --- Branch Left & Right Arms cleanly from the 10-vertex shoulder sockets ---
     const left_socket = [N_ARM]u32{
-        rings[11][4], rings[11][5], rings[11][6], rings[11][7],
-        rings[12][7], rings[13][7],
-        rings[13][6], rings[13][5], rings[13][4],
-        rings[12][4],
+        rings[AH][4],     rings[AH][5],     rings[AH][6],     rings[AH][7],
+        rings[AH + 1][7], rings[AH + 2][7],
+        rings[AH + 2][6], rings[AH + 2][5], rings[AH + 2][4],
+        rings[AH + 1][4],
     };
     const right_socket = [N_ARM]u32{
-        rings[11][17], rings[11][18], rings[11][19], rings[11][20],
-        rings[12][20], rings[13][20],
-        rings[13][19], rings[13][18], rings[13][17],
-        rings[12][17],
+        rings[AH][17],     rings[AH][18],     rings[AH][19],     rings[AH][20],
+        rings[AH + 1][20], rings[AH + 2][20],
+        rings[AH + 2][19], rings[AH + 2][18], rings[AH + 2][17],
+        rings[AH + 1][17],
     };
     try buildArm(mesh, sp, left_socket, 1.0);
     try buildArm(mesh, sp, right_socket, -1.0);

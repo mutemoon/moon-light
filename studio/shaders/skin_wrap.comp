@@ -42,7 +42,7 @@ struct VertStatic {
     vec4 orig_nrm_mask; // xyz = orig_norm, w = uintBitsToFloat(part_mask)
     vec4 bio0;          // ligament_pin, adipose_w, laxity_w, face_lock
     vec4 bio1;          // collar_bridge, extremity_w, ankle_taut_w, sole_w
-    vec4 bio2;          // toe_w, is_extremity (>0.5), 0, 0
+    vec4 bio2;          // toe_w, is_extremity (>0.5), fat_hold, 0
     uvec4 topo;         // adj_off, adj_deg, edge_off, edge_cnt
     uvec4 qtopo;        // quad_off, quad_cnt, 0, 0
 };
@@ -593,6 +593,7 @@ void main() {
     float sole_w    = vs.bio1.w;
     float toe_w     = vs.bio2.x;
     bool is_ext     = (vs.bio2.y > 0.5);
+    float fat_hold  = vs.bio2.z;
 
     // PASS 1: Step 6A External Forces + ProjectOntoBarrier (In-Place)
     if (pc.pass_id == 1u) {
@@ -672,7 +673,7 @@ void main() {
 
             float ext_adh = (1.0 - 0.36 * ext_w + 0.24 * ankle_w) * (1.0 - 0.88 * sole_w);
             ext_adh = ext_adh * (1.0 - toe_w) + 0.28 * toe_w;
-            float fascia_adh = (0.045 + 0.18 * tight) * (1.0 - 0.84 * laxity * lax_w) * ext_adh * (1.0 - 0.88 * collar_b);
+            float fascia_adh = (0.045 + 0.18 * tight) * (1.0 - 0.84 * laxity * lax_w) * ext_adh * (1.0 - 0.88 * collar_b) * (1.0 - 0.85 * fat_hold);
             if (d_eff > target_d && d_eff < 0.044) {
                 vec3 pull_n = (dot(n_min, n_ref) > 0.25) ? safeNorm(n_min * 0.50 + n_ref * 0.50, n_ref) : n_ref;
                 p -= pull_n * (min(d_eff - target_d, 0.0065) * fascia_adh * mob * anneal);
