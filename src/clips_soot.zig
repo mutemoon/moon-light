@@ -111,7 +111,7 @@ pub const set: rig.Set = .{
     .recall = &recall,
     .lean = 0.08,
     .weapon_tip = .{ 0, 1.14, 0 },
-    .gait = .{ .torso_pitch = -0.05, .hand_r = .{ 0.12, -0.34, 0.24 }, .hand_l = .{ 0.14, -0.38, -0.20 }, .weapon = .{ 2.35, 0.12, -0.15 } },
+    .gait = .{ .stride_k = 1.20, .stance = 0.64, .width = 1.45, .lift = 0.7, .drop = 2.4, .sway = 1.6, .torso_pitch = -0.05, .torso_roll = 0.6, .hand_r = .{ 0.12, -0.34, 0.24 }, .hand_l = .{ 0.14, -0.38, -0.20 }, .weapon = .{ 2.35, 0.12, -0.15 } },
 };
 
 comptime {

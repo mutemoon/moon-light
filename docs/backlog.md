@@ -21,6 +21,7 @@
 8. **磐对局手感** ｜ data.zig、workflow.md#平衡 ｜ 镜像局均时 18–26 分钟（已达成：240 局中位 20.7，p10–p90 17.5–25.3，最长 37.7）；四技能都有使用理由（sim 打印施法次数与命中率）
 9. **场景二八** ｜ props.zig、view.scenery、hud ｜ 灯笼等距、月相盘八等分、金环等距、台座八角全部打散；塔/水晶/树各过一遍不平均
 10. **地图二期** ｜ moon.map、props.zig ｜ 桥、断瓷岸；窑口火光；河道大目标（中立 boss）
+10b. **服饰版型分家** ｜ studio/src/bake/garment*.zig、art.md 体型与步态 ｜ 体型与步态已分档（`look lineup`）；剩：重甲/短打/长裙/兽皮各自的下摆与飘带结构，不再共用一种长袍；涂黑剪影 11 人互不相同；巨躯档肩宽在俯视下再拉开
 11. **资产体积** ｜ sculpt/main.zig、renderer ｜ 顶点量化+减面，缓存 90MB → ≤40MB；首次生成弱机 ≤20 秒
 
 13. **训练隙 Agent** ｜ rl.md、python/train_ppo.py、experiments.jsonl ｜ 1v1 对磐已达 0.86（200 局）；剩：5v5 > 0.8（现 0.39，一个 Agent 只占十分之一，需更多步数或多席位共享策略）；Colab 用交叉编译的 .so

@@ -18,7 +18,12 @@ pub fn stride(speed: f32) f32 {
 
 /// Phase radians per metre walked, so a planted foot keeps pace with the ground.
 pub fn rate(half: f32, scale: f32) f32 {
-    return 2 * pi * stance / (2 * half * scale);
+    return rateStyled(half, scale, .{});
+}
+
+/// `rate` for a hero's gait: its step length and ground contact set the cadence.
+pub fn rateStyled(half: f32, scale: f32, g: rig.Gait) f32 {
+    return 2 * pi * g.stance / (2 * half * g.stride_k * scale);
 }
 
 pub const Lower = struct {
@@ -43,26 +48,27 @@ pub fn lowerStyled(phase: f32, half: f32, g: rig.Gait) Lower {
     var load: [2]f32 = .{ 0, 0 }; // weight on each foot, early stance heaviest
     const half_s = half * g.stride_k;
     const left_off = pi * (1.0 + g.asym);
-    const z_r: f32 = if (g.asym > 0) 0.17 else 0.16;
-    const z_l: f32 = if (g.asym > 0) -0.15 else -0.16;
+    const z_r: f32 = (if (g.asym > 0) @as(f32, 0.17) else 0.16) * g.width;
+    const z_l: f32 = (if (g.asym > 0) @as(f32, -0.15) else -0.16) * g.width;
+    const st = g.stance;
     for ([_]f32{ 0, left_off }, 0..) |off, i| {
         const ph = @mod(phase - off, 2 * pi) / (2 * pi);
         const right = i == 0;
         var f: [3]f32 = .{ 0, 0.10, if (right) z_r else z_l };
         var toe: f32 = 0;
         const c: f32 = -0.01; // planted range sits a touch behind the hip: the heel lift buys reach at the back
-        if (ph < stance) {
-            const t = ph / stance;
+        if (ph < st) {
+            const t = ph / st;
             f[0] = c + half_s * (1 - 2 * t);
             toe = if (t > 0.72) -(t - 0.72) * 2.4 else if (t < 0.14) (0.14 - t) * 2.6 else 0;
             f[1] += @max(0, t - 0.72) * 0.26;
             load[i] = bump(t / 0.62);
         } else {
-            const t = (ph - stance) / (1 - stance);
+            const t = (ph - st) / (1 - st);
             const e = t * t * (3 - 2 * t);
             f[0] = c + half_s * (-1 + 2 * e);
             // Lift scales with the stride: a shuffle barely clears the ground.
-            const lift = 0.06 + 0.42 * half_s;
+            const lift = (0.06 + 0.42 * half_s) * g.lift;
             f[1] += 0.073 * (1 - t) * (1 - t) + @sin(t * pi) * lift;
             f[2] += (if (right) @as(f32, 0.025) else -0.02) * @sin(t * pi); // swing foot clears the planted ankle
             toe = -0.6 * (1 - t) + 0.32 * t;
@@ -77,17 +83,19 @@ pub fn lowerStyled(phase: f32, half: f32, g: rig.Gait) Lower {
         }
     }
     const k = half_s / full;
-    const bounce = g.bounce * @abs(@sin(phase)) * k;
+    // The body rises as the loaded foot pushes off and stays up while neither carries weight.
+    const bounce = g.bounce * (1 - @min(1, load[0] + load[1])) * k;
     const lead = (x[0] - x[1]) / (2 * full);
+    const sw = g.sway;
     if (g.asym > 0) {
         // Lands heavy on the slumped left side, lighter on the right.
-        const drop = 0.018 * load[0] + 0.03 * load[1];
-        q.hip = .{ 0.03, -0.085 - drop * k + bounce, (0.028 * load[0] - 0.042 * load[1]) * k };
-        q.hip_r = .{ -0.10 - drop * k, (0.08 * load[0] - 0.11 * load[1]) * k, 0.06 + 0.11 * lead };
+        const drop = (0.018 * load[0] + 0.03 * load[1]) * g.drop;
+        q.hip = .{ 0.03, -0.085 - drop * k + bounce, (0.028 * load[0] - 0.042 * load[1]) * k * sw };
+        q.hip_r = .{ -0.10 - drop * k, (0.08 * load[0] - 0.11 * load[1]) * k * sw, 0.06 + 0.11 * lead * sw };
     } else {
-        const drop = 0.022 * (load[0] + load[1]);
-        q.hip = .{ 0.02, -0.075 - drop * k + bounce, 0.03 * (load[0] - load[1]) * k };
-        q.hip_r = .{ -0.08 - drop * k, 0.09 * (load[0] - load[1]) * k, 0.12 * lead };
+        const drop = 0.022 * (load[0] + load[1]) * g.drop;
+        q.hip = .{ 0.02, -0.075 - drop * k + bounce, 0.03 * (load[0] - load[1]) * k * sw };
+        q.hip_r = .{ -0.08 - drop * k, 0.09 * (load[0] - load[1]) * k * sw, 0.12 * lead * sw };
     }
     return .{ .pose = q, .lead = lead };
 }
@@ -181,13 +189,17 @@ pub fn locomotion(set: *const rig.Set, phase: f32, run_in: f32, stride_v: f32, t
 }
 
 test "planted feet keep pace with the ground and stay within reach" {
+    const anim = @import("anim.zig");
+    for (std.enums.values(@import("sim/game.zig").data.HeroKind)) |k| try plantedFeet(anim.heroRig(k), anim.heroScale(k), anim.clips(k).gait);
+}
+
+fn plantedFeet(hero: usize, scale: f32, g: rig.Gait) !void {
     const sk = @import("skeleton.zig");
     const math = @import("math");
-    const scale: f32 = 1.36;
-    const piv = sk.pivots(0);
+    const piv = sk.pivots(hero);
     for ([_]f32{ 1.2, 3.25, 4.4 }) |speed| {
         const half = stride(speed);
-        const per_m = rate(half, scale);
+        const per_m = rateStyled(half, scale, g);
         const steps = 400;
         const ds = 2 * pi / per_m / steps; // metres per sample over one cycle
         var prev: [2]?f32 = .{ null, null };
@@ -195,16 +207,16 @@ test "planted feet keep pace with the ground and stay within reach" {
         var walked: f32 = 0;
         for (0..steps * 2) |n| {
             const d = ds * @as(f32, @floatFromInt(n));
-            const lo = lower(d * per_m, half);
+            const lo = lowerStyled(d * per_m, half, g);
             const m = math.Mat4.translate(d, 0, 0).mul(math.Mat4.scale(scale, scale, scale));
-            const o = rig.solve(0, m, lo.pose, .{});
+            const o = rig.solve(hero, m, lo.pose, .{});
             for ([_]sk.Bone{ .foot_r, .foot_l }, 0..) |b, i| {
                 const ankle = o.skin[@intFromEnum(b)].apply(.init(piv[@intFromEnum(b)][0], piv[@intFromEnum(b)][1], piv[@intFromEnum(b)][2]));
                 const want = if (i == 0) lo.pose.foot_r else lo.pose.foot_l;
                 // IK must actually reach the target, or the foot skates.
                 try std.testing.expect(@abs(ankle[0] - (d + want[0] * scale)) < 0.01);
-                const ph = @mod(d * per_m - (if (i == 0) @as(f32, 0) else left_at), 2 * pi) / (2 * pi);
-                const planted = ph > 0.02 and ph < stance * 0.7; // before the heel lifts
+                const ph = @mod(d * per_m - (if (i == 0) @as(f32, 0) else pi * (1 + g.asym)), 2 * pi) / (2 * pi);
+                const planted = ph > 0.02 and ph < g.stance * 0.7; // before the heel lifts
                 if (planted) {
                     if (prev[i]) |p| {
                         worst = @max(worst, @abs(ankle[0] - p));

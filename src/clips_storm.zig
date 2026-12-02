@@ -123,7 +123,7 @@ pub const set: rig.Set = .{
     .weapon_tip = .{ 0.06, 0.35, 0 },
     .offhand_tip = .{ 0.06, 0.30, 0 },
     .dual_trail = true,
-    .gait = .{ .bounce = 0.04, .torso_pitch = -0.22, .hand_r = .{ 0.34, -0.28, 0.24 }, .hand_l = .{ 0.34, -0.28, -0.24 }, .weapon = .{ -1.55, 0.08, -0.18 }, .shield = .{ -1.55, -0.08, 0.18 } },
+    .gait = .{ .stride_k = 1.0, .stance = 0.50, .width = 1.4, .lift = 1.2, .drop = 1.4, .sway = 0.8, .bounce = 0.06, .swing_r = 0.18, .swing_l = 0.18, .torso_pitch = -0.34, .hand_r = .{ 0.38, -0.30, 0.26 }, .hand_l = .{ 0.38, -0.30, -0.26 }, .weapon = .{ -1.55, 0.08, -0.18 }, .shield = .{ -1.55, -0.08, 0.18 } },
 };
 
 comptime {

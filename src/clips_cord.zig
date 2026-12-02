@@ -134,7 +134,7 @@ pub const set: rig.Set = .{
     .weapon_tip = .{ 0.30, 0.42, 0 },
     .offhand_tip = .{ 0, 0.34, 0 },
     .kick_trail = true,
-    .gait = .{ .bounce = 0.03, .stride_k = 1.06, .torso_pitch = -0.14, .hand_r = .{ 0.10, -0.36, 0.24 }, .hand_l = .{ 0.10, -0.36, -0.24 }, .weapon = .{ 2.20, 0.15, 0.10 }, .shield = .{ 2.20, -0.15, -0.10 } },
+    .gait = .{ .stride_k = 1.25, .stance = 0.52, .width = 0.75, .lift = 0.55, .drop = 0.4, .sway = 0.5, .torso_pitch = -0.10, .hand_r = .{ 0.10, -0.36, 0.24 }, .hand_l = .{ 0.10, -0.36, -0.24 }, .weapon = .{ 2.20, 0.15, 0.10 }, .shield = .{ 2.20, -0.15, -0.10 } },
 };
 
 comptime {

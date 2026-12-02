@@ -119,7 +119,7 @@ pub const set: rig.Set = .{
     .burst = &r,
     .recall = &recall,
     .weapon_tip = .{ 0, 0.76, 0 },
-    .gait = .{ .asym = 0.08, .hand_r = .{ 0.10, -0.34, 0.20 }, .weapon = .{ 2.00, 0.25, -0.10 } },
+    .gait = .{ .asym = 0.08, .stride_k = 1.15, .stance = 0.60, .width = 1.25, .lift = 0.8, .drop = 2.2, .sway = 1.2, .hand_r = .{ 0.10, -0.34, 0.20 }, .weapon = .{ 2.00, 0.25, -0.10 } },
 };
 
 comptime {

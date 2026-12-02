@@ -8,6 +8,7 @@ const style = @import("style.zig");
 const assets = @import("assets.zig");
 const rig = @import("rig.zig");
 const gait = @import("gait.zig");
+const sk = @import("skeleton.zig");
 const clips_warden = @import("clips_warden.zig");
 const clips_ash = @import("clips_ash.zig");
 const clips_pyre = @import("clips_pyre.zig");
@@ -22,6 +23,16 @@ const clips_brawl = @import("clips_brawl.zig");
 
 pub fn heroRig(k: data.HeroKind) usize {
     return @intFromEnum(k);
+}
+
+/// World scale of a hero: the shared rig scale times its body size (docs/art.md 体型与步态).
+pub fn heroScale(k: data.HeroKind) f32 {
+    return hero_scale * sk.size(heroRig(k));
+}
+
+/// Top of the head above the ground, in metres.
+pub fn heroTop(k: data.HeroKind) f32 {
+    return hero_scale * sk.height(heroRig(k));
 }
 
 pub fn heroAsset(k: data.HeroKind) assets.Asset {
@@ -240,9 +251,9 @@ pub const Anim = struct {
         s.prev_speed = speed;
         p.accel = s.accel;
         s.run += (std.math.clamp(speed / 4.5, 0, 1.15) - s.run) * (1 - @exp(-dt * 12));
-        if (g.w.has(e, .hero)) {
+        if (g.w.get(e, .hero)) |h| {
             s.stride += (gait.stride(speed) - s.stride) * (1 - @exp(-dt * 8));
-            s.phase += dt * speed * gait.rate(s.stride, hero_scale);
+            s.phase += dt * speed * gait.rateStyled(s.stride, heroScale(h.kind), clips(h.kind).gait);
         } else s.phase += dt * speed * 1.9;
         s.stop = @max(0, s.stop - dt);
         s.hit.last += dt;
@@ -301,7 +312,7 @@ fn locomotion(p: Pose) rig.Pose {
 fn loose(p: Pose, st: ?*State, dt: f32) rig.Loose {
     var l: rig.Loose = .{};
     const gust = 0.5 + 0.5 * @sin(p.time * 0.8);
-    const s = gait.lower(p.phase, p.stride).lead;
+    const s = gait.lowerStyled(p.phase, p.stride, p.set.gait).lead;
     for (0..5) |i| {
         const f: f32 = @floatFromInt(i);
         const wave = @sin(p.time * (2.2 + p.run * 5) - f * 0.9) * (0.03 + 0.06 * p.run + 0.02 * gust);
@@ -343,7 +354,7 @@ pub fn hero(b: Builder, kind: data.HeroKind, team: u8, pos: Vec2, face: f32, pos
     p.lean = .{ 0, 0 };
     const base = locomotion(p);
     var q = base;
-    const m0 = root(pos, face, 0, hero_scale, p);
+    const m0 = root(pos, face, 0, heroScale(kind), p);
     if (st.clip) |c| {
         const swinging = c == st.set.attack_a or c == st.set.attack_b;
         const t0 = st.seen_t;
@@ -387,7 +398,7 @@ pub fn hero(b: Builder, kind: data.HeroKind, team: u8, pos: Vec2, face: f32, pos
     q.fx[2] = st.open;
     q.fx[1] = st.orbit;
     const bob = if (st.open > 0.01) st.open * (0.10 + 0.03 * @sin(p.time * 3)) else 0;
-    const m = root(pos, face, bob, hero_scale * p.scale, p).mul(perch_m);
+    const m = root(pos, face, bob, heroScale(kind) * p.scale, p).mul(perch_m);
     const o = rig.solveEx(heroRig(kind), m, q, loose(p, st, @min(dt, 0.033)), st.set.weapon_tip, st.set.offhand_tip);
     st.out = o;
     st.mark(o);
@@ -395,10 +406,11 @@ pub fn hero(b: Builder, kind: data.HeroKind, team: u8, pos: Vec2, face: f32, pos
 }
 pub const hero_scale: f32 = 1.36;
 
-/// Fixed pose at an arbitrary transform: select screen, dev sheets, corpses.
+/// Fixed pose at an arbitrary transform (body size applied here): select screen, dev sheets, corpses.
 pub fn heroPosed(b: Builder, kind: data.HeroKind, team: [3]f32, m: Mat4, q: rig.Pose, p: Pose, lod: u8) void {
     const s = clips(kind);
-    const o = rig.solveEx(heroRig(kind), m, q, loose(p, null, 0), s.weapon_tip, s.offhand_tip);
+    const k = sk.size(heroRig(kind));
+    const o = rig.solveEx(heroRig(kind), m.mul(Mat4.scale(k, k, k)), q, loose(p, null, 0), s.weapon_tip, s.offhand_tip);
     b.draw(heroAsset(kind), &o.skin, .{ .team = team, .flash = p.flash, .glow = q.fx[0], .hue = data.hero(kind).color, .crack = p.crack, .lod = lod });
 }
 pub fn idlePose(kind: data.HeroKind, p: Pose) rig.Pose {

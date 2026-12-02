@@ -100,3 +100,24 @@ const hero_pivots = blk: {
 pub fn pivots(hero: usize) [count][3]f32 {
     return hero_pivots[if (hero < hero_pivots.len) hero else 0];
 }
+
+const hero_sizes = blk: {
+    @setEvalBranchQuota(200000);
+    const heroes = std.enums.values(hs.HeroId);
+    var t: [heroes.len][2]f32 = undefined;
+    for (heroes, 0..) |id, i| {
+        const p = hs.profileOf(id);
+        t[i] = .{ p.height / p.rig_height, p.height };
+    }
+    break :blk t;
+};
+
+/// Whole-body scale over the rig (hero_spec `height / rig_height`): clips stay authored at rig size.
+pub fn size(hero: usize) f32 {
+    return hero_sizes[if (hero < hero_sizes.len) hero else 0][0];
+}
+
+/// Silhouette height in rig units, after `size`.
+pub fn height(hero: usize) f32 {
+    return hero_sizes[if (hero < hero_sizes.len) hero else 0][1];
+}

@@ -12,7 +12,7 @@
 zig build run -Doptimize=fast        # 玩；加 -- --train 进训练场，-- --replay 文件|目录 看回放（菜单 R 列出）
 zig build check-ui / check -Doptimize=fast / test-slow   # 表现层 / sim+net / 全量重放模糊压测
 zig build look -- <主题>             # 出图 zig-out/look/<主题>.png 并打印指标
-   主题: replay:文件 road lan net:IP:端口/房间码 lobby:网址|邮箱|密码（都需开着服务器） smoke map tower props glow ui train bench hero:K anim:K walk:K fx:K cast:K:A|Q|W|E|R hit:K metrics:K camps   K=warden
+   主题: replay:文件 road lan net:IP:端口/房间码 lobby:网址|邮箱|密码（都需开着服务器） smoke map tower props glow ui train bench hero:K anim:K walk:K lineup fx:K cast:K:A|Q|W|E|R hit:K metrics:K camps   K=warden
 zig build plan                       # 地图平面 → zig-out/look/plan.png（地图只改 src/sim/moon.map）
 zig build sketch                     # 剪影方案 → zig-out/look/sketch.png
 zig build sim -- 40 60 warden        # 无头对局：平衡与崩溃；simbench -- 8 100000 测吞吐，-- 1 1 verify 出确定性摘要
@@ -45,8 +45,8 @@ zig build proto                      # src/net/api.zig → web/proto/gen.ts
 | --- | --- | --- | --- |
 | **画面** | | | |
 | 美术统一性 | 6.5 | 看 | 单一管线与色板成立；塔釉、月心金环仍过艳、等距 |
-| 英雄模型 | 5.5 | 测 | metrics 12 项全过；近看帽编绳股机械、面具没年纪 |
-| 英雄动作 | 5 | 看 | 命中帧准；起步急停转向无过渡，重心未按新体型重编 |
+| 英雄模型 | 5.5 | 测 | 体型四档、身高 1.70–2.50（lineup）；metrics:warden 7 项超区间（改体型前同）；近看帽编绳股机械、面具没年纪 |
+| 英雄动作 | 5.5 | 看 | 命中帧准；步态按体型分型（步频、着地、脚距、颠簸、胯摆）；起步急停转向无过渡，重心未按新体型重编 |
 | 技能特效 | 6 | 看 | 三拍齐、判定一致；R 期间身体缺内壁与熔边 |
 | 小兵与建筑 | 4 | 看 | 3 种兵、1 种塔、7 种野怪（陶石苔整体明暗）；无损毁阶段 |
 | 地形与地表 | 7 | 看 | 笔触路面中浅边深、残破路纹、河堤长坡；两区墙都是自然弧线；基地窑墙仍直、边界岩带偏亮 |

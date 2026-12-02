@@ -44,10 +44,15 @@ fn curve(e: Ease, x: f32) f32 {
 
 /// `e` eases the segment that ends at this key.
 pub const Key = struct { t: f32, e: Ease = .io, p: Pose };
-/// Per-hero locomotion tuning: symmetry, stride scale, bounce, and running upper-body posture.
+/// Per-hero locomotion (docs/art.md 体型与步态): rhythm, foot path, pelvis, running upper-body posture.
 pub const Gait = struct {
     asym: f32 = 0, // 0 = symmetric; warden keeps 0.08 heavy left stride
-    stride_k: f32 = 1.0,
+    stride_k: f32 = 1.0, // step length; at a given speed shorter steps come faster
+    stance: f32 = 0.54, // share of a cycle a foot is down; below 0.5 both feet leave the ground
+    width: f32 = 1.0, // foot spacing
+    lift: f32 = 1.0, // swing-foot clearance
+    drop: f32 = 1.0, // pelvis sink as a foot takes the load
+    sway: f32 = 1.0, // pelvis side shift and roll
     bounce: f32 = 0.0,
     swing_r: f32 = 0.05,
     swing_l: f32 = 0.14,
