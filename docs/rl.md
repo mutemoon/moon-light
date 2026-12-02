@@ -75,5 +75,5 @@ python/.venv/bin/python python/bench.py --envs 64 --steps 12000   # 端到端吞
 | 评测 | `moonrl.evaluate`：种子 1000003 的固定 200 局（1v1/5v5），平局记 0.5，与 rl-bench 基线同口径；训练时间不含评测。`--record 目录` 每局存回放（约 60KB），训练结束的评测自动存到 `runs/<id>/replays`；`zig build run -Doptimize=fast -- --replay 目录` 看；`rl-bench -- replay` 校验录制逐位重放 |
 | 记录 | 每次一行 `python/experiments.jsonl`（配置、种子、步数、秒、止损原因、评测、里程碑）；曲线 `python/runs/<id>/curve.csv`；`plot.py [--tag T --metric cs\|win] [--table]`；`asha.py --grid JSON --seeds 2 --rungs 2e6,4e6 -- 参数` 逐轮砍半 |
 | 路线 | 先模仿再强化：`bc.py --agent-hero H`（`teacher` 模式下机器人大脑每步决策、转译成动作并执行，在线学，约 100 秒）→ `train_ppo.py --init 模型 --kl-ref 0.2 --vf-warmup 10 --lr 1e-4 --ent 0.003`（默认奖励，30 分钟局） |
-| 结果 | 磐镜像 1v1：模仿 0.15 → +PPO 900 万步 0.44（200 局）；纯 PPO 5000 万步 0。隙 1v1 全部 ≈0（机器人隙 0.025，数值大加也仅 0.094）；隙 5v5 模仿 0.30（基线 0.26），PPO 600 万步未再涨 |
+| 结果 | 隙 1v1 对机器人磐（基线 0.025）：模仿新机器人隙 → PPO+KL（ref=模仿）0.02 → 并行三轮，每轮 120 分钟、以上一轮最好者为初值与 KL 锚点（KL 0.05、lr 2e-4、ent 0.003）：0.45 → 0.80 → **0.86**（200 局 164 胜 15 平，累计约 2.4 亿步）；同法迁 5v5 0.39（基线 0.279）；磐镜像 1v1 0.44；lr 3e-4、KL≥0.1 都更差 |
 | 坑 | 纯 PPO：默认奖励学会躲泉水，重罚挨打/阵亡则只求不死；PPO 接模仿不加 KL 会忘掉所学（0.21→0.03）；示范模式里 R 三段只转译第一段 |
