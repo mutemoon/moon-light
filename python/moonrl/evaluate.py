@@ -29,10 +29,15 @@ def evaluate(policy, preset: str = "1v1", games: int = 200, seed: int = EVAL_SEE
         first = np.full((n, len(env.stat_names)), np.nan, np.float32)
         left = n
         steps = 0
+        dev = next(policy.parameters()).device
         while left:
             with torch.no_grad():
-                a, _, _ = policy.act(torch.from_numpy(env.observations), torch.from_numpy(env.action_masks), greedy=greedy)
-            _, _, _, _, info = env.step(a.numpy())
+                a, _, _ = policy.act(
+                    torch.from_numpy(env.observations).to(dev),
+                    torch.from_numpy(env.action_masks).to(dev),
+                    greedy=greedy,
+                )
+            _, _, _, _, info = env.step(a.cpu().numpy())
             steps += n
             if info:
                 rows = info["episode_rows"]

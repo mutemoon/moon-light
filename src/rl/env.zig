@@ -1,14 +1,17 @@
 //! RL environment: a batch of matches stepped in parallel by a worker pool, read and driven through flat buffers the
 //! caller owns (python/moonrl wraps them as numpy arrays, zero copy). Layout and rules: docs/rl.md.
 const std = @import("std");
+const builtin = @import("builtin");
 const math = @import("math");
 const game = @import("../sim/game.zig");
 const ai = @import("../sim/ai.zig");
+const combat = @import("../sim/combat.zig");
 const data = game.data;
 const map = game.map;
 const comp = game.comp;
 const types = game.types;
 const abilities = game.abilities;
+const kits = @import("../sim/kits.zig");
 const replay = @import("../net/replay.zig");
 const codec = @import("../net/codec.zig");
 const Vec2 = math.Vec2;
@@ -61,6 +64,17 @@ pub const Config = struct {
     record: u32 = 0,
     /// Where replays go, one file per match: `r<row>-e<episode>-<win|loss|draw>.moonrep`.
     record_dir: []const u8 = "replays",
+    /// SOLO match targets (0 = disabled). First team to reach kills / enemy towers lost / CS wins immediately.
+    solo_kills: u16 = 0,
+    solo_towers: u8 = 0,
+    solo_cs: u16 = 0,
+    /// When true, leash forfeit penalizes ONLY the offending agent (-reward.win, win=0) and opponent gets 0 reward (win=0.5).
+    leash_self_only: bool = false,
+    /// Curriculum initial state overrides (1 / 0 / 0 / 1.0 = standard match).
+    start_level: u8 = 1,
+    start_gold: f32 = 0,
+    spawn_mid: f32 = 0,
+    start_hp_min: f32 = 1.0,
 };
 
 const default_seats = blk: {
@@ -100,7 +114,7 @@ const wf: f32 = map.width;
 
 // ---------------------------------------------------------------- state
 
-const Agent = struct {
+pub const Agent = struct {
     seat: u8,
     e: Entity = .none,
     team: u8 = 0,
@@ -125,7 +139,7 @@ const Agent = struct {
     taken_by: [3]f32 = @splat(0), // whole match: from heroes, structures, everything else
 };
 
-const Env = struct {
+pub const Env = struct {
     g: ?*Game = null,
     episode: u64 = 0,
     swapped: bool = false,
@@ -169,6 +183,62 @@ pub const Buffers = struct {
 
 const Job = enum(u8) { step, reset };
 
+const Sync = if (builtin.os.tag == .windows) struct {
+    const win = std.os.windows;
+    const Mutex = win.SRWLOCK;
+    const Cond = win.CONDITION_VARIABLE;
+    extern "kernel32" fn AcquireSRWLockExclusive(SRWLock: *Mutex) callconv(.winapi) void;
+    extern "kernel32" fn ReleaseSRWLockExclusive(SRWLock: *Mutex) callconv(.winapi) void;
+    extern "kernel32" fn SleepConditionVariableSRW(ConditionVariable: *Cond, SRWLock: *Mutex, dwMilliseconds: win.DWORD, Flags: win.ULONG) callconv(.winapi) win.BOOL;
+    extern "kernel32" fn WakeAllConditionVariable(ConditionVariable: *Cond) callconv(.winapi) void;
+
+    mutex: Mutex = .{},
+    go: Cond = .{},
+    done_cv: Cond = .{},
+
+    fn lock(s: *Sync) void {
+        AcquireSRWLockExclusive(&s.mutex);
+    }
+    fn unlock(s: *Sync) void {
+        ReleaseSRWLockExclusive(&s.mutex);
+    }
+    fn waitGo(s: *Sync) void {
+        _ = SleepConditionVariableSRW(&s.go, &s.mutex, 0xFFFFFFFF, 0);
+    }
+    fn waitDone(s: *Sync) void {
+        _ = SleepConditionVariableSRW(&s.done_cv, &s.mutex, 0xFFFFFFFF, 0);
+    }
+    fn wakeGo(s: *Sync) void {
+        WakeAllConditionVariable(&s.go);
+    }
+    fn wakeDone(s: *Sync) void {
+        WakeAllConditionVariable(&s.done_cv);
+    }
+} else struct {
+    mutex: std.c.pthread_mutex_t = .{},
+    go: std.c.pthread_cond_t = .{},
+    done_cv: std.c.pthread_cond_t = .{},
+
+    fn lock(s: *Sync) void {
+        _ = std.c.pthread_mutex_lock(&s.mutex);
+    }
+    fn unlock(s: *Sync) void {
+        _ = std.c.pthread_mutex_unlock(&s.mutex);
+    }
+    fn waitGo(s: *Sync) void {
+        _ = std.c.pthread_cond_wait(&s.go, &s.mutex);
+    }
+    fn waitDone(s: *Sync) void {
+        _ = std.c.pthread_cond_wait(&s.done_cv, &s.mutex);
+    }
+    fn wakeGo(s: *Sync) void {
+        _ = std.c.pthread_cond_broadcast(&s.go);
+    }
+    fn wakeDone(s: *Sync) void {
+        _ = std.c.pthread_cond_broadcast(&s.done_cv);
+    }
+};
+
 pub const Batch = struct {
     gpa: std.mem.Allocator,
     cfg: Config,
@@ -179,9 +249,7 @@ pub const Batch = struct {
     max_ticks: u32,
     // worker pool
     threads: []std.Thread,
-    mutex: std.c.pthread_mutex_t = .{},
-    go: std.c.pthread_cond_t = .{},
-    done_cv: std.c.pthread_cond_t = .{},
+    sync: Sync = .{},
     gen: u32 = 0,
     done: u32 = 0,
     quit: bool = false,
@@ -227,10 +295,10 @@ pub const Batch = struct {
 
     pub fn destroy(b: *Batch) void {
         if (b.running) b.wait();
-        _ = std.c.pthread_mutex_lock(&b.mutex);
+        b.sync.lock();
         @atomicStore(bool, &b.quit, true, .release);
-        _ = std.c.pthread_cond_broadcast(&b.go);
-        _ = std.c.pthread_mutex_unlock(&b.mutex);
+        b.sync.wakeGo();
+        b.sync.unlock();
         for (b.threads) |t| t.join();
         for (b.envs) |*e| {
             if (e.tape) |t| {
@@ -269,10 +337,10 @@ pub const Batch = struct {
         b.next.store(0, .monotonic);
         b.left.store(@intCast(b.threads.len), .monotonic);
         b.running = true;
-        _ = std.c.pthread_mutex_lock(&b.mutex);
+        b.sync.lock();
         @atomicStore(u32, &b.gen, b.gen +% 1, .release);
-        _ = std.c.pthread_cond_broadcast(&b.go);
-        _ = std.c.pthread_mutex_unlock(&b.mutex);
+        b.sync.wakeGo();
+        b.sync.unlock();
     }
 
     pub fn wait(b: *Batch) void {
@@ -280,9 +348,9 @@ pub const Batch = struct {
         var spins: u32 = 0;
         while (@atomicLoad(u32, &b.done, .acquire) != want and spins < spin_n) : (spins += 1) std.atomic.spinLoopHint();
         if (@atomicLoad(u32, &b.done, .acquire) != want) {
-            _ = std.c.pthread_mutex_lock(&b.mutex);
-            while (@atomicLoad(u32, &b.done, .acquire) != want) _ = std.c.pthread_cond_wait(&b.done_cv, &b.mutex);
-            _ = std.c.pthread_mutex_unlock(&b.mutex);
+            b.sync.lock();
+            while (@atomicLoad(u32, &b.done, .acquire) != want) b.sync.waitDone();
+            b.sync.unlock();
         }
         b.running = false;
     }
@@ -295,9 +363,9 @@ pub const Batch = struct {
             var spins: u32 = 0;
             while (@atomicLoad(u32, &b.gen, .acquire) == seen and spins < spin_n) : (spins += 1) std.atomic.spinLoopHint();
             if (@atomicLoad(u32, &b.gen, .acquire) == seen) {
-                _ = std.c.pthread_mutex_lock(&b.mutex);
-                while (@atomicLoad(u32, &b.gen, .acquire) == seen and !@atomicLoad(bool, &b.quit, .acquire)) _ = std.c.pthread_cond_wait(&b.go, &b.mutex);
-                _ = std.c.pthread_mutex_unlock(&b.mutex);
+                b.sync.lock();
+                while (@atomicLoad(u32, &b.gen, .acquire) == seen and !@atomicLoad(bool, &b.quit, .acquire)) b.sync.waitGo();
+                b.sync.unlock();
             }
             if (@atomicLoad(bool, &b.quit, .acquire)) return;
             seen = @atomicLoad(u32, &b.gen, .acquire);
@@ -313,10 +381,10 @@ pub const Batch = struct {
                 }
             }
             if (b.left.fetchSub(1, .acq_rel) == 1) {
-                _ = std.c.pthread_mutex_lock(&b.mutex);
+                b.sync.lock();
                 @atomicStore(u32, &b.done, seen, .release);
-                _ = std.c.pthread_cond_broadcast(&b.done_cv);
-                _ = std.c.pthread_mutex_unlock(&b.mutex);
+                b.sync.wakeDone();
+                b.sync.unlock();
             }
         }
     }
@@ -353,16 +421,39 @@ pub const Batch = struct {
         }
         const g = Game.create(b.gpa, .{ .seed = seed, .roster = roster, .fog = b.cfg.fog, .lanes = b.cfg.waves }) catch @panic("oom");
         env.g = g;
-        if (record) {
-            const t = b.gpa.create(Tape) catch @panic("oom");
-            t.* = .{ .rec = replay.Recorder.init(b.gpa, g, seed, roster) catch @panic("oom") };
-            env.tape = t;
-        }
         env.lost = .{ 0, 0 };
         for (0..b.na) |a| {
             const k = b.agent_seats[a];
             const t = teamOf(env.swapped, k);
             env.agents[a] = .{ .seat = k, .team = t, .e = g.heroes[t][k % types.team_size] };
+        }
+        var setup: replay.Setup = .{};
+        if (b.cfg.start_level > 1 or b.cfg.start_gold > 0 or b.cfg.spawn_mid > 0 or b.cfg.start_hp_min < 1.0) {
+            setup.start_level = b.cfg.start_level;
+            setup.start_gold = @intFromFloat(std.math.clamp(@round(b.cfg.start_gold), 0, 65535));
+            setup.spawn_mid = @intFromFloat(std.math.clamp(@round(b.cfg.spawn_mid), 0, 65535));
+            for (env.agents[0..b.na], 0..) |*ag, a| {
+                const seat_idx: usize = @intCast(ag.team * types.team_size + ag.seat % types.team_size);
+                setup.seat_mask |= @as(u16, 1) << @intCast(seat_idx);
+                if (b.cfg.start_hp_min < 1.0) {
+                    const u_rng = @as(f32, @floatFromInt((b.seedOf(i, env.episode +% a) >> 16) & 0xFFFF)) / 65535.0;
+                    const f_hp = std.math.clamp(b.cfg.start_hp_min + (1.0 - b.cfg.start_hp_min) * u_rng, 0.05, 1.0);
+                    setup.hp_bp[seat_idx] = @intFromFloat(@round(f_hp * 10000.0));
+                } else {
+                    setup.hp_bp[seat_idx] = 10000;
+                }
+            }
+            const bots = replay.applySetup(g, setup);
+            for (env.agents[0..b.na]) |*ag| {
+                const seat_idx: usize = @intCast(ag.team * types.team_size + ag.seat % types.team_size);
+                ag.up = bots[seat_idx];
+                ag.xp = totalXp(g.w.get(ag.e, .hero).?);
+            }
+        }
+        if (record) {
+            const t = b.gpa.create(Tape) catch @panic("oom");
+            t.* = .{ .rec = replay.Recorder.initWithSetup(b.gpa, g, seed, roster, setup) catch @panic("oom") };
+            env.tape = t;
         }
         env.structs = @splat(@splat(.none));
         var q = g.w.query(&.{ .tower, .unit, .pos });
@@ -477,8 +568,29 @@ pub const Batch = struct {
             ag.off_steps += @intFromBool(off);
             if (@as(f32, @floatFromInt(ag.off_run * b.cfg.frameskip)) * types.dt > b.cfg.leash_grace) forfeit = ag.team;
         };
-        const winner: ?u8 = g.winner orelse if (forfeit) |t| 1 - t else null;
-        const over = winner != null;
+        var solo_winner: ?u8 = null;
+        var solo_tie = false;
+        if (g.winner == null and forfeit == null) {
+            var team_won = [2]bool{ false, false };
+            for (agents) |*ag| {
+                const h = g.w.get(ag.e, .hero).?;
+                if ((b.cfg.solo_kills > 0 and h.kills >= b.cfg.solo_kills) or
+                    (b.cfg.solo_towers > 0 and g.towers_lost[1 - ag.team] >= b.cfg.solo_towers) or
+                    (b.cfg.solo_cs > 0 and h.cs >= b.cfg.solo_cs))
+                {
+                    team_won[ag.team] = true;
+                }
+            }
+            if (team_won[0] and team_won[1]) {
+                solo_tie = true;
+            } else if (team_won[0]) {
+                solo_winner = 0;
+            } else if (team_won[1]) {
+                solo_winner = 1;
+            }
+        }
+        const winner: ?u8 = g.winner orelse solo_winner orelse if (forfeit != null and !b.cfg.leash_self_only) 1 - forfeit.? else null;
+        const over = winner != null or solo_tie or forfeit != null;
         const trunc = !over and g.time >= @as(f32, @floatFromInt(b.max_ticks)) * types.dt;
         for (agents, 0..) |*ag, a| {
             const h = g.w.get(ag.e, .hero).?;
@@ -491,7 +603,11 @@ pub const Batch = struct {
             r += w.tower * @as(f32, @floatFromInt(g.towers_lost[1 - ag.team] - env.lost[1 - ag.team]));
             r += w.tower_lost * @as(f32, @floatFromInt(g.towers_lost[ag.team] - env.lost[ag.team]));
             r += w.gold * ag.step_gold + w.xp * (xp - ag.xp) + w.dealt * ag.step_dealt + w.taken * ag.step_taken;
-            if (winner) |win| r += if (win == ag.team) w.win else -w.win;
+            if (forfeit != null and b.cfg.leash_self_only) {
+                if (forfeit.? == ag.team) r -= w.win;
+            } else if (winner) |win| {
+                r += if (win == ag.team) w.win else -w.win;
+            }
             ag.kills = h.kills;
             ag.deaths = h.deaths;
             ag.assists = h.assists;
@@ -506,7 +622,12 @@ pub const Batch = struct {
             b.buf.truncations[row] = @intFromBool(trunc);
             if (over or trunc) {
                 const s = b.buf.stats[row * stat_n ..][0..stat_n];
-                const win: f32 = if (winner) |wt| @floatFromInt(@intFromBool(wt == ag.team)) else 0.5;
+                const win: f32 = if (forfeit != null and b.cfg.leash_self_only)
+                    (if (forfeit.? == ag.team) 0.0 else 0.5)
+                else if (winner) |wt|
+                    @floatFromInt(@intFromBool(wt == ag.team))
+                else
+                    0.5;
                 const off = @as(f32, @floatFromInt(ag.off_steps)) / @as(f32, @floatFromInt(@max(ag.steps, 1)));
                 const lost_lane: f32 = @floatFromInt(@intFromBool(forfeit == ag.team));
                 s.* = .{ ag.ret, @floatFromInt(ag.steps), win, @floatFromInt(h.kills), @floatFromInt(h.deaths), @floatFromInt(h.assists), @floatFromInt(h.cs), h.total_gold, ag.dealt, ag.taken, g.time / 60, @floatFromInt(h.level), off, lost_lane, ag.taken_by[0], ag.taken_by[1], ag.taken_by[2] };
@@ -706,7 +827,7 @@ fn frac(a: f32, b: f32) f32 {
     return if (b > 0) std.math.clamp(a / b, 0, 1) else 0;
 }
 
-fn slotReady(h: *const comp.Hero, s: u8) bool {
+fn slotReady(g: *Game, e: Entity, h: *const comp.Hero, s: u8) bool {
     if (h.kind == .ash) {
         const k = h.kit.ash;
         if (s == 3 and k.phase == .draw) return true;
@@ -716,7 +837,7 @@ fn slotReady(h: *const comp.Hero, s: u8) bool {
     if (h.kind == .plume and s == 1 and h.kit.plume.w_t > 0) return true;
     if (h.kind == .cord and s == 2 and h.kit.cord.e_wall_t > 0) return true;
     if (h.kind == .soot and s == 1 and h.kit.soot.w_shield_t > 0) return true;
-    return abilities.ready(h, s);
+    return abilities.ready(h, s) and kits.canCast(g, e, h, s, null);
 }
 
 fn observe(b: *const Batch, env: *Env, ag: *Agent, obs: *[obs_n]f32, mask: *[mask_n]u8) void {
@@ -752,7 +873,7 @@ fn observe(b: *const Batch, env: *Env, ag: *Agent, obs: *[obs_n]f32, mask: *[mas
         const sl: u8 = @intCast(s);
         o.put(frac(h.cd[s], h.cd_max[s]));
         o.put(@min(h.cd[s], 120) / 120);
-        o.bit(slotReady(h, sl));
+        o.bit(slotReady(g, me, h, sl));
         o.put(@as(f32, @floatFromInt(h.rank[s])) / 5);
     }
     o.put(h.blink_cd / 180);
@@ -799,6 +920,21 @@ fn observe(b: *const Batch, env: *Env, ag: *Agent, obs: *[obs_n]f32, mask: *[mas
         while (s <= 800 and g.nav.walkable(p.add(d.mul(s)))) s += 50;
         o.put((s - 50) / 750);
     }
+    // shard (缺) & grit (砺) kit state + solo CS progress in remaining self_f padding [85..92]
+    o.bit(h.kind == .shard);
+    o.bit(h.kind == .grit);
+    o.put(if (h.kind == .shard) @as(f32, @floatFromInt(h.kit.shard.passive_stacks)) / 3.0 else if (h.kind == .grit) std.math.clamp(h.kit.grit.wrath_t / 5.0, 0, 1) else 0);
+    o.put(if (h.kind == .shard) @as(f32, @floatFromInt(h.kit.shard.q_stage)) / 3.0 else if (h.kind == .grit) @floatFromInt(@intFromBool(h.kit.grit.w_ready)) else 0);
+    o.put(if (h.kind == .shard) std.math.clamp(h.kit.shard.q_win / 4.0, 0, 1) else if (h.kind == .grit) std.math.clamp(h.kit.grit.r_win / 20.0, 0, 1) else 0);
+    o.put(if (h.kind == .shard) std.math.clamp(h.kit.shard.ult_t / 15.0, 0, 1) else if (h.kind == .grit) blk: {
+        var mb: u8 = 0;
+        for (h.kit.grit.bleeds) |bl| if (bl.t > 0 and !bl.dst.isNone()) if (g.w.get(bl.dst, .unit)) |bu| if (bu.kind == .hero and bu.team != team) {
+            mb = @max(mb, bl.stacks);
+        };
+        break :blk @as(f32, @floatFromInt(mb)) / 5.0;
+    } else 0);
+    o.put(if (h.kind == .shard) @floatFromInt(@intFromBool(h.kit.shard.ult_t > 0 and !h.kit.shard.r2_used)) else 0);
+    o.put(if (b.cfg.solo_cs > 0) std.math.clamp(@as(f32, @floatFromInt(h.cs)) / @as(f32, @floatFromInt(b.cfg.solo_cs)), 0, 1) else 0);
     o.pad(off_glob);
 
     // global
@@ -939,7 +1075,7 @@ fn observe(b: *const Batch, env: *Env, ag: *Agent, obs: *[obs_n]f32, mask: *[mas
         mask[@intFromEnum(ActType.move)] = 1;
         mask[@intFromEnum(ActType.attack_move)] = 1;
         mask[@intFromEnum(ActType.attack)] = @intFromBool(any_target);
-        for (0..4) |s| mask[@intFromEnum(ActType.q) + s] = @intFromBool(slotReady(h, @intCast(s)));
+        for (0..4) |s| mask[@intFromEnum(ActType.q) + s] = @intFromBool(slotReady(g, me, h, @intCast(s)));
         mask[@intFromEnum(ActType.blink)] = @intFromBool(h.blink_cd <= 0);
         mask[@intFromEnum(ActType.recall)] = @intFromBool(h.recall == 0);
         mask[@intFromEnum(ActType.stop)] = 1;

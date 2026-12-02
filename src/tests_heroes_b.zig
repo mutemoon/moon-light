@@ -1,6 +1,8 @@
 //! Unit tests for Milestone 2 heroes: grit (砺), soot (玄), storm (霆), brawl (魁).
 const std = @import("std");
 const game = @import("sim/game.zig");
+const abilities = @import("sim/abilities.zig");
+const kits = @import("sim/kits.zig");
 const combat = @import("sim/combat.zig");
 const map = @import("sim/map.zig");
 const math = @import("math");
@@ -231,4 +233,50 @@ test "brawl: passive stores grit, W converts to shield + center true dmg, E stun
     g.command(g.player, .{ .cast = .{ .slot = 3, .at = f0p.add(.{ .x = 200, .y = 0 }) } });
     run(g, 0.80);
     try expect(g.w.get(f0, .buffs).?.has(.slow));
+}
+
+test "targeted skills: no fake cast windup or free empower when no visible target is in range" {
+    const cases = [_]struct { kind: data.HeroKind, slot: u8 }{
+        .{ .kind = .grit, .slot = 3 },
+        .{ .kind = .brawl, .slot = 3 },
+        .{ .kind = .cord, .slot = 3 },
+        .{ .kind = .glint, .slot = 3 },
+        .{ .kind = .soot, .slot = 3 },
+        .{ .kind = .plume, .slot = 0 },
+        .{ .kind = .storm, .slot = 1 },
+    };
+    for (cases) |c| {
+        const g = try duel(c.kind);
+        defer g.destroy();
+        const h = g.w.get(g.player, .hero).?;
+        const foe = put(g, 0, at(95, 53)); // far out of any targeted skill range
+        _ = foe;
+        const fp_far = g.w.get(g.heroes[1][0], .pos).?.p;
+        const mp_before = h.mp;
+        g.events.clearRetainingCapacity();
+
+        try expect(!kits.canCast(g, g.player, h, c.slot, fp_far));
+        g.command(g.player, .{ .cast = .{ .slot = c.slot, .at = fp_far } });
+        try expect(h.cast.slot >= 4);
+        try expect(h.cast_lock == 0);
+        try expect(h.cd[c.slot] == 0);
+        try expect(h.mp == mp_before);
+        for (g.events.items) |ev| try expect(ev != .cast);
+    }
+
+    // Grit R succeeds normally once enemy is visible inside 460 range.
+    const g = try duel(.grit);
+    defer g.destroy();
+    const h = g.w.get(g.player, .hero).?;
+    const foe = put(g, 0, at(50, 53)); // 300 units from at(47, 53)
+    const fp = g.w.get(foe, .pos).?.p;
+    const hp_before = g.w.get(foe, .health).?.hp;
+    const mp_before = h.mp;
+    try expect(kits.canCast(g, g.player, h, 3, fp));
+    g.command(g.player, .{ .cast = .{ .slot = 3, .at = fp } });
+    try expect(h.cast.slot == 3);
+    try expect(h.mp < mp_before or data.hero(.grit).abilities[3].mana == 0 or h.rank[3] >= 3);
+    run(g, 0.50);
+    try expect(g.w.get(foe, .health).?.hp < hp_before);
+    try expect(h.cd[3] > 20);
 }

@@ -149,6 +149,44 @@ test "replay: truncation at every byte of the head is an error, never a crash" {
     for (0..bytes.len) |n| if (replay.verify(gpa, bytes[0..n])) |_| return error.TestUnexpectedResult else |_| {};
 }
 
+test "replay: curriculum setup reproduces bit for bit" {
+    var ro: game.Roster = @splat(@splat(.{ .hero = .warden, .control = .none }));
+    ro[0][0] = .{ .hero = .shard, .control = .human };
+    ro[1][0] = .{ .hero = .grit, .control = .human };
+    const g = try game.Game.create(gpa, .{ .seed = 9, .roster = ro, .lanes = 0b010 });
+    defer g.destroy();
+    var setup: replay.Setup = .{
+        .seat_mask = (1 << 0) | (1 << game.team_size),
+        .start_level = 6,
+        .start_gold = 1200,
+        .spawn_mid = 500,
+    };
+    setup.hp_bp[0] = 7000;
+    setup.hp_bp[game.team_size] = 7000;
+    _ = replay.applySetup(g, setup);
+    var rec = try replay.Recorder.initWithSetup(gpa, g, 9, ro, setup);
+    defer rec.deinit();
+    for (0..620) |t| {
+        if (t % 20 == 0) try rec.command(0, .{ .move = .{ .x = 7000, .y = 7000 } });
+        try rec.step();
+        g.events.clearRetainingCapacity();
+    }
+    const bytes = try rec.finish();
+    const res = try replay.verify(gpa, bytes);
+    try expect(res.diverged_at == null);
+    var tape = try replay.Tape.parse(gpa, bytes);
+    defer tape.deinit(gpa);
+    try expect(tape.setup != null);
+    const g2 = try tape.create(gpa);
+    defer g2.destroy();
+    var c: replay.Cursor = .{};
+    while (c.tick < tape.end) {
+        c.step(&tape, g2);
+        g2.events.clearRetainingCapacity();
+    }
+    try expect(state_hash.of(g2) == state_hash.of(g));
+}
+
 test "state hash: sensitive to one unit, blind to cosmetics" {
     const g = try game.Game.create(gpa, .{ .seed = 2, .roster = humans });
     defer g.destroy();

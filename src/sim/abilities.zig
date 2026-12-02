@@ -39,6 +39,7 @@ pub fn cast(g: *Game, e: Entity, slot: u8, cursor: Vec2) void {
     if (slot > 3) return;
     if (kits.intercept(g, e, h, slot, cursor)) return;
     if (!ready(h, slot)) return;
+    if (!kits.canCast(g, e, h, slot, cursor)) return;
     const b = g.w.get(e, .buffs).?;
     const m = g.w.get(e, .mover).?;
     if (h.cast_lock > 0 or (m.dash_t > 0 and !kits.canCastDuringDash(h, slot))) {
