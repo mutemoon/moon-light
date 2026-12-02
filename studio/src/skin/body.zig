@@ -56,17 +56,19 @@ const Glute = struct {
 
     fn of(sp: CharSpec) Glute {
         const hk = sp.height / 1.629;
-        const cy = sp.y_hip_wide - 0.016 * hk;
-        const y_fold = sp.y_crotch - 0.030 * hk;
+        // Apex sits low (under the hip joint, ~45% of crotch->hip-widest), long soft slope up into the lower back.
+        const cy = sp.y_crotch + 0.45 * (sp.y_hip_wide - sp.y_crotch);
+        const y_fold = sp.y_crotch - 0.034 * hk;
+        const fem = 1.0 - sp.sex;
         return .{
             .hk = hk,
             .gx = sp.hip_x * 0.80,
             .cy = cy,
             .ry_lo = cy - y_fold,
-            .ry_hi = (sp.y_iliac + 0.006 * hk) - cy,
-            .rx = sp.hip_x * 1.00,
-            .rz = 0.052 * hk,
-            .z_apex_k = 1.04 + 0.04 * (1.0 - sp.sex),
+            .ry_hi = (sp.y_iliac + 0.024 * hk) - cy,
+            .rx = sp.hip_x * 1.10,
+            .rz = 0.060 * hk,
+            .z_apex_k = 1.04 + 0.06 * fem + 0.06 * fem * sp.stylize_anime,
             .blend = 0.016 * hk,
         };
     }

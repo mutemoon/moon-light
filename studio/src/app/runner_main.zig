@@ -475,12 +475,13 @@ fn buildFocusCams(
             mk(Vec3.init(0, sp.y_waist, 0.0), 42, 6, 1.12 * k, 26, .wire_clay, skin_only, 0),
         },
         .pelvis => .{
-            mk(Vec3.init(0, sp.y_hip_joint + 0.02 * k, 0.0), 0, 6, 0.96 * k, 27, .toon, layers, outline),
-            mk(Vec3.init(0, sp.y_hip_joint + 0.02 * k, 0.0), 42, 10, 0.96 * k, 27, .toon, layers, outline),
-            mk(Vec3.init(0, sp.y_hip_joint + 0.02 * k, 0.0), 90, 4, 0.96 * k, 27, .toon, layers, outline),
-            mk(Vec3.init(0, sp.y_hip_joint + 0.02 * k, 0.0), 180, 6, 0.96 * k, 27, .toon, layers, outline),
-            mk(Vec3.init(0, sp.y_hip_joint + 0.02 * k, 0.0), 144, 10, 0.96 * k, 27, .clay, skin_only, 0),
-            mk(Vec3.init(0, sp.y_hip_joint + 0.02 * k, 0.0), 0, 56, 0.96 * k, 27, .wire_clay, skin_only, 0),
+            // Buttock check: back / profile / 3-4 back, toon on top, clay underneath (same cameras).
+            mk(Vec3.init(0, sp.y_hip_joint - 0.02 * k, 0.0), 0, 4, 1.10 * k, 27, .toon, layers, outline),
+            mk(Vec3.init(0, sp.y_hip_joint - 0.02 * k, 0.0), 90, 2, 1.10 * k, 27, .toon, layers, outline),
+            mk(Vec3.init(0, sp.y_hip_joint - 0.02 * k, 0.0), 144, 8, 1.10 * k, 27, .toon, layers, outline),
+            mk(Vec3.init(0, sp.y_hip_joint - 0.02 * k, 0.0), 0, 4, 1.10 * k, 27, .clay, skin_only, 0),
+            mk(Vec3.init(0, sp.y_hip_joint - 0.02 * k, 0.0), 90, 2, 1.10 * k, 27, .clay, skin_only, 0),
+            mk(Vec3.init(0, sp.y_hip_joint - 0.02 * k, 0.0), 144, 8, 1.10 * k, 27, .clay, skin_only, 0),
         },
         .thigh => .{
             mk(hip_l.mul(0.52).add(kn_l.mul(0.48)), 0, 3, 1.28 * k, 27, .toon, layers, outline),

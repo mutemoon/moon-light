@@ -36,6 +36,7 @@ zig build studio-look -Doptimize=fast -- female        # ANSUR II 女性（162.9
 zig build studio-look -Doptimize=fast -- --muscle=all  # 肌肉 6 格检查（共享单份骨骼 BVH）
 zig build studio-look -Doptimize=fast -- --foot female # 下肢与足底 8 格检查（female|male|anime）
 zig build studio-look -Doptimize=fast -- --neck female # 颅颈颌下 8 格检查（female|male|anime）
+zig build studio-look -Doptimize=fast -- --glute        # 臀胯 8 格检查：背/侧/3/4/仰视，卡通在上 clay 在下（female|male|anime）
 zig build studio-look -Doptimize=fast -- --landmarks --preset=female  # 颈肩骨标 + 颅骨测量 JSON；目标（女/男）：锁骨 14–15/15.5–17.5cm、后倾 22–30°、胸廓入口 7.6/8.4cm、颏前于胸骨切迹 2–4cm、SCM 正面角 70–76°；颅长 176/189、颅宽 137/145、颧宽 123/133、下颌角宽 90/100、眶 38×33.5/40×34、梨状孔 24×30/25×32 mm（骨 = ANSUR 皮肤尺寸 − 头皮）
 zig build studio-look -Doptimize=fast -- --process     # 8 步雕刻过程图（sculpt_process.png）+ 审计 JSON
 zig build studio-look -Doptimize=fast -- --ui-preview  # 离屏渲染界面帧（studio_ui*.png）与增量重建耗时
@@ -43,7 +44,7 @@ zig build studio-look -Doptimize=fast -- --bench       # CPU 多线程 vs Vulkan
 zig build studio-build -Doptimize=fast                 # 只编译交互窗口，不启动
 zig build studio -Doptimize=fast                       # 打开交互审阅窗口
 ```
-输出文件：`bone_atlas.png`、`anatomy_layers.png`、`anatomy_closeup.png`、`muscle_atlas.png`、`muscle_morph.png`、`containment_check.png`、`skin_physics.png`、`turnaround.png`、`face_sheet.png`、`real_vs_anime.png`、`foot_sheet.png`、`neck_sheet.png`、`sculpt_process.png`、`studio_ui*.png`、`metrics.json`。
+输出文件：`bone_atlas.png`、`anatomy_layers.png`、`anatomy_closeup.png`、`muscle_atlas.png`、`muscle_morph.png`、`containment_check.png`、`skin_physics.png`、`turnaround.png`、`face_sheet.png`、`real_vs_anime.png`、`foot_sheet.png`、`neck_sheet.png`、`glute_sheet.png`、`sculpt_process.png`、`studio_ui*.png`、`metrics.json`。
 
 ## 铁律
 1. 肉体必须走「解剖层 → 皮肤包覆」产出流形四边面；不靠无序 SDF 重拓扑，不导入外部网格。

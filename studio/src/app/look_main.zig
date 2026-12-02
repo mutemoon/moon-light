@@ -838,6 +838,72 @@ fn renderNeckSheet(
     );
 }
 
+/// 8-Panel Buttock & Hip Sheet (`glute_sheet.png` / `--glute`): same cameras on both rows.
+///   Top Row (toon + outline): back | 90° telephoto profile | 3/4 back | 3/4 back from below
+///   Bot Row (clay):           back | 90° telephoto profile | 3/4 back | 3/4 back from below
+fn renderGluteSheet(
+    gpa: std.mem.Allocator,
+    io: std.Io,
+    stage: *vk_stage.OffscreenStage,
+    sp_in: spec.CharSpec,
+    out_path: []const u8,
+) !void {
+    var sp = sp_in;
+    sp.include_hair = false;
+    var ch = try character.build(gpa, sp, .a_pose, 2, false);
+    defer ch.deinit();
+    stage.uploadMesh(&ch.compiled);
+
+    std.Io.Dir.cwd().createDirPath(io, "zig-out/studio") catch {};
+
+    const W: u32 = 2400;
+    const H: u32 = 1440;
+    const pw: u32 = W / 4;
+    const ph: u32 = H / 2;
+
+    const k = sp.height / 1.629;
+    const at = Vec3.init(0.0, sp.y_crotch + 0.030 * k + ch.pose.y_shift, -0.020 * k);
+    const Cam = struct { yaw: f32, pitch: f32, dist: f32, fov: f32, light: Vec3 };
+    const cams = [4]Cam{
+        .{ .yaw = 180.0, .pitch = 3.0, .dist = 1.25 * k, .fov = 25.0, .light = Vec3.init(0.42, 0.55, -0.72) },
+        .{ .yaw = 90.0, .pitch = 0.0, .dist = 2.30 * k, .fov = 13.5, .light = Vec3.init(0.74, 0.50, -0.45) },
+        .{ .yaw = 145.0, .pitch = 6.0, .dist = 1.20 * k, .fov = 25.0, .light = Vec3.init(0.50, 0.55, -0.66) },
+        .{ .yaw = 160.0, .pitch = -14.0, .dist = 1.15 * k, .fov = 25.0, .light = Vec3.init(0.40, 0.60, -0.70) },
+    };
+    var panels: [8]Panel = undefined;
+    for (0..8) |i| {
+        const cm = cams[i % 4];
+        const row: u32 = @intCast(i / 4);
+        const col: u32 = @intCast(i % 4);
+        panels[i] = .{
+            .x = pw * col,
+            .y = ph * row,
+            .w = if (col == 3) W - pw * 3 else pw,
+            .h = ph,
+            .eye = mkEye(at, cm.yaw, cm.pitch, cm.dist),
+            .at = at,
+            .fov_deg = cm.fov,
+            .light_dir = cm.light.norm(),
+            .mode = if (row == 0) .toon else .clay,
+            .layers = .{ .skin = .opaque_skin },
+            .outline_scale = if (row == 0) 0.90 else 0.0,
+            .draw_stage = false,
+        };
+    }
+
+    const bg = if (sp.stylize_anime > 0.5) [3]f32{ 0.14, 0.16, 0.20 } else [3]f32{ 0.09, 0.10, 0.13 };
+    const rgb = try stage.renderSheet(W, H, &panels, ch.pose.head_fwd, ch.pose.head_right, ch.pose.head_up, bg);
+    defer gpa.free(rgb);
+    for (1..4) |i| drawVLine(rgb, W, H, @intCast(i * pw), 0, H, .{ 68, 75, 88 });
+    drawHLine(rgb, W, H, 0, W, ph, .{ 68, 75, 88 });
+    try stage.saveRgbPng(io, out_path, rgb, W, H);
+
+    std.debug.print(
+        "{{\"glute_sheet\":\"{s}\",\"preset\":\"{s}\",\"cage_quads\":{d},\"non_manifold_edges\":{d},\"degenerate_quads\":{d},\"max_penetration_mm\":{d:.3},\"exposed_bone_verts\":{d},\"exposed_muscle_verts\":{d}}}\n",
+        .{ out_path, sp.name, ch.manifold.quads, ch.manifold.non_manifold_edges, ch.manifold.degenerate_quads, ch.wrap.max_penetration_mm, ch.wrap.exposed_bone_verts, ch.wrap.exposed_muscle_verts },
+    );
+}
+
 pub fn main(init: std.process.Init) !void {
     const gpa = init.gpa;
     const io = init.io;
@@ -851,6 +917,7 @@ pub fn main(init: std.process.Init) !void {
     var muscle_only: ?anat_muscles.MuscleRegion = null;
     var foot_only: bool = false;
     var neck_only: bool = false;
+    var glute_only: bool = false;
     var landmarks_only: bool = false;
     var process_only: bool = false;
     var ui_preview: bool = false;
@@ -880,6 +947,8 @@ pub fn main(init: std.process.Init) !void {
             foot_only = true;
         } else if (std.mem.eql(u8, a, "--neck")) {
             neck_only = true;
+        } else if (std.mem.eql(u8, a, "--glute")) {
+            glute_only = true;
         } else if (std.mem.eql(u8, a, "--landmarks")) {
             landmarks_only = true;
         } else if (std.mem.eql(u8, a, "--process")) {
@@ -981,6 +1050,22 @@ pub fn main(init: std.process.Init) !void {
         var stage = try vk_stage.OffscreenStage.init(gpa, &dummy.compiled, 2400, 1440);
         defer stage.deinit();
         try renderFootSheet(gpa, io, &stage, f_sp, out_p);
+        return;
+    }
+
+    if (glute_only) {
+        const g_sp = if (std.mem.eql(u8, preset_name, "male"))
+            ansur.presetRealMale()
+        else if (std.mem.eql(u8, preset_name, "female"))
+            ansur.presetRealFemale()
+        else
+            ansur.presetAnimeTeen();
+        const out_p = out_override orelse "zig-out/studio/glute_sheet.png";
+        var dummy = try character.buildBonesOnly(gpa, g_sp, .a_pose, .pelvis);
+        defer dummy.compiled.deinit();
+        var stage = try vk_stage.OffscreenStage.init(gpa, &dummy.compiled, 2400, 1440);
+        defer stage.deinit();
+        try renderGluteSheet(gpa, io, &stage, g_sp, out_p);
         return;
     }
 
@@ -1674,6 +1759,9 @@ pub fn main(init: std.process.Init) !void {
 
     // 8. neck_sheet.png (2400 x 1440): 8-Panel Reference-Matched Jaw, Neck & Clavicle/Trapezius Master Sheet!
     try renderNeckSheet(gpa, io, &stage, sp, "zig-out/studio/neck_sheet.png");
+
+    // 9. glute_sheet.png (2400 x 1440): 8-Panel Buttock & Hip Sheet (toon over clay, same cameras)
+    try renderGluteSheet(gpa, io, &stage, sp, "zig-out/studio/glute_sheet.png");
 
     // Print & save structured JSON telemetry (split into two bufPrints to respect Zig's 32-arg fmt limit)
     var json_buf: [2048]u8 = undefined;

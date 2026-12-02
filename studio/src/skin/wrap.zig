@@ -485,7 +485,7 @@ pub const VertexBio = struct {
     ligament_pin: f32,
     adipose_w: f32,
     laxity_w: f32,
-    face_lock: f32, // 1.0 = frozen anime eyes/lips/nose; 0.0 = fully free physics!
+    face_lock: f32, // held to rest shape: 1.0 = frozen anime eyes/lips/nose, 0.9 = anime pelvis envelope; 0.0 = fully free physics!
     collar_bridge: f32, // platysma & investing cervical fascia bridging supraclavicular fossa (prevents collar creases!)
     is_extremity: bool, // hands/ankles/feet flag
     extremity_w: f32, // C1-smooth dermal thinning weight (0 = torso/thigh -> 1 = hand/ankle/foot)
@@ -698,6 +698,104 @@ fn computeVertexBio(v: qm.Vertex, n0: Vec3, sp: CharSpec, is_face_vert: bool) Ve
         .toe_w = toe_w,
         .fat_hold = fat_hold,
     };
+}
+
+/// Anime body envelope region (pelvis, buttocks, hips, thighs): weight 1 inside, fading to 0 at waist and knee.
+fn animeEnvelopeWeight(v: qm.Vertex, sp: CharSpec, bi: VertexBio) f32 {
+    if (bi.extremity_w > 0.30 or bi.face_lock > 0.05 or bi.collar_bridge > 0.05) return 0.0;
+    const b0: Bone = @enumFromInt(v.bones[0]);
+    const ok = switch (b0) {
+        .pelvis, .spine_low, .thigh_l, .thigh_r => true,
+        else => false,
+    };
+    if (!ok) return 0.0;
+    const y = v.pos.y;
+    return smoothstep(sp.y_knee + 0.04, sp.y_knee + 0.14, y) * (1.0 - smoothstep(sp.y_waist - 0.02, sp.y_waist + 0.05, y));
+}
+
+/// Anime skin over the pelvis is a smooth envelope resting on the anatomy, not shrink-wrap over every muscle border.
+/// Required outward push `r` from a barrier probe, spread as a stretched membrane (`f = max(r, mean(f_nbr))`, region
+/// edges anchored at 0), applied along normals; the region is then held to that rest shape during the solve so the
+/// contact passes cannot ratchet the skin out over the gluteus medius rim into a shelf.
+fn inflateEnvelope(
+    gpa: std.mem.Allocator,
+    mesh: *QuadMesh,
+    active: []const bool,
+    bio: []VertexBio,
+    norm: []const Vec3,
+    bvh: *const PartBarrierBvh,
+    extra_bvh: ?*const PartBarrierBvh,
+    sp: CharSpec,
+) !void {
+    const nv = mesh.verts.items.len;
+    const hold = try gpa.alloc(f32, nv);
+    defer gpa.free(hold);
+    for (0..nv) |i| hold[i] = if (active[i]) animeEnvelopeWeight(mesh.verts.items[i], sp, bio[i]) else 0.0;
+
+    const req = try gpa.alloc(f32, nv);
+    defer gpa.free(req);
+    @memset(req, 0);
+
+    const Ctx = struct {
+        verts: []const qm.Vertex,
+        hold: []const f32,
+        bio: []const VertexBio,
+        norm: []const Vec3,
+        bvh: *const PartBarrierBvh,
+        extra_bvh: ?*const PartBarrierBvh,
+        req: []f32,
+    };
+    var ctx: Ctx = .{ .verts = mesh.verts.items, .hold = hold, .bio = bio, .norm = norm, .bvh = bvh, .extra_bvh = extra_bvh, .req = req };
+    const probe = struct {
+        fn run(c: *Ctx, s0: usize, e0: usize) void {
+            for (s0..e0) |i| {
+                if (c.hold[i] <= 0.0) continue;
+                const n = c.norm[i];
+                var p = c.verts[i].pos;
+                var bp: f32 = 0;
+                var sd: f32 = 0;
+                var sn: Vec3 = n;
+                var nr: bool = false;
+                for (0..2) |_| p = projectOntoBarrier(c.bvh, c.extra_bvh, p, n, c.bio[i], 0.0026, 0.0022, true, &bp, &sd, &sn, &nr);
+                c.req[i] = @max(0.0, p.sub(c.verts[i].pos).dot(n));
+            }
+        }
+    }.run;
+    jobs.parallelFor(nv, 256, Ctx, &ctx, probe);
+
+    const deg = try gpa.alloc(f32, nv);
+    defer gpa.free(deg);
+    @memset(deg, 0);
+    for (mesh.quads.items) |q| {
+        if (!ClosedSkinWinding.isClosedBodyRegion(q.region)) continue;
+        for (0..4) |e| deg[q.v[e]] += 2.0;
+    }
+    const f = try gpa.alloc(f32, nv);
+    defer gpa.free(f);
+    @memcpy(f, req);
+    const acc = try gpa.alloc(f32, nv);
+    defer gpa.free(acc);
+    for (0..420) |_| {
+        @memset(acc, 0);
+        for (mesh.quads.items) |q| {
+            if (!ClosedSkinWinding.isClosedBodyRegion(q.region)) continue;
+            for (0..4) |e| {
+                const a = q.v[e];
+                const b = q.v[(e + 1) % 4];
+                acc[a] += f[b];
+                acc[b] += f[a];
+            }
+        }
+        for (0..nv) |i| {
+            if (hold[i] <= 0.0 or deg[i] < 0.5) continue;
+            f[i] = @max(req[i], acc[i] / deg[i]);
+        }
+    }
+    for (0..nv) |i| {
+        if (hold[i] <= 0.0) continue;
+        mesh.verts.items[i].pos = mesh.verts.items[i].pos.add(norm[i].mul(f[i]));
+        bio[i].face_lock = @max(bio[i].face_lock, 0.90 * hold[i]);
+    }
 }
 
 /// Projects vertex `p` strictly outside ALL bone and multi-layer overlapping muscle triangles in `bio.part_mask`
@@ -1032,6 +1130,16 @@ pub fn shrinkWrapToAnatomyEx(
             }
         }.run;
         jobs.parallelFor(nv, 512, BioCtx, &bctx, bioWork);
+    }
+
+    // 3b. Stylized envelope: an anime body is a smooth envelope over the anatomy, not shrink-wrap over every muscle edge.
+    //     Where bone/muscle/fat sit outside the cage, spread the required outward push over the surface as a stretched
+    //     membrane (obstacle problem), so the skin bridges a muscle border instead of folding into a shelf over it.
+    if (sp.stylize_anime > 0.5) {
+        try inflateEnvelope(gpa, mesh, active, bio, orig_norm, bvh_ptr, extra_bvh, sp);
+        for (0..nv) |i| orig_pos[i] = mesh.verts.items[i].pos;
+        computeVertexNormals(mesh, orig_norm);
+        @memcpy(vnorm, orig_norm);
     }
 
     // 4. Build XPBD structural + shear edge list and 1-ring adjacency for bending/bridging
