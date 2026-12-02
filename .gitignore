@@ -20,3 +20,4 @@ python/runs/*.png
 replays/
 python/runs/**/replays/
 python/replays-latest/
+python/runs/**/replays-live/
