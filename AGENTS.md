@@ -119,6 +119,7 @@ zig build proto                      # src/net/api.zig → web/proto/gen.ts
 | docs/arch.md | 动渲染/ECS/构建 |
 | docs/net-arch.md / web.md | 动 src/net、服务器、数据库、CI / 动 web/ 或控制面 |
 | docs/rl.md | 动 src/rl、python/、强化学习训练 |
+| docs/gpu-sim.md | GPU 训练模拟器外包方案（1v1 中路自对弈） |
 | docs/symbols.md | 找声明的文件与行号（`zig build symbols` 生成，`check` 校验不过期） |
 
 文档写法：祈使句、表格、不写历史和理由散文。行数预算由 lint 强制，超了就删旧的。
