@@ -11,6 +11,46 @@ pub fn check(r: c.VkResult) !void {
     return error.Vulkan;
 }
 
+pub fn hasInstanceExt(name: []const u8) bool {
+    var props: [256]c.VkExtensionProperties = undefined;
+    var n: u32 = props.len;
+    _ = c.vkEnumerateInstanceExtensionProperties(null, &n, &props);
+    for (props[0..n]) |*p| if (std.mem.eql(u8, std.mem.sliceTo(&p.extensionName, 0), name)) return true;
+    return false;
+}
+
+pub fn hasDeviceExt(phys: c.VkPhysicalDevice, name: []const u8) bool {
+    var props: [512]c.VkExtensionProperties = undefined;
+    var n: u32 = props.len;
+    _ = c.vkEnumerateDeviceExtensionProperties(phys, null, &n, &props);
+    for (props[0..n]) |*p| if (std.mem.eql(u8, std.mem.sliceTo(&p.extensionName, 0), name)) return true;
+    return false;
+}
+
+/// Vulkan 1.3 instance with `exts` plus portability enumeration when offered (MoltenVK is hidden without it).
+pub fn createInstance(app_name: [*c]const u8, exts: []const [*c]const u8) !c.VkInstance {
+    var ext: [16][*c]const u8 = undefined;
+    @memcpy(ext[0..exts.len], exts);
+    var ne = exts.len;
+    var flags: u32 = 0;
+    if (hasInstanceExt("VK_KHR_portability_enumeration")) {
+        ext[ne] = "VK_KHR_portability_enumeration";
+        ne += 1;
+        flags |= c.VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
+    }
+    const app: c.VkApplicationInfo = .{ .sType = c.VK_STRUCTURE_TYPE_APPLICATION_INFO, .pApplicationName = app_name, .apiVersion = (1 << 22) | (3 << 12) };
+    var inst: c.VkInstance = undefined;
+    try check(c.vkCreateInstance(&.{ .sType = c.VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO, .flags = flags, .pApplicationInfo = &app, .enabledExtensionCount = @intCast(ne), .ppEnabledExtensionNames = &ext }, null, &inst));
+    return inst;
+}
+
+/// Appends VK_KHR_portability_subset when the device exposes it (the spec requires enabling it). Returns the new count.
+pub fn addPortabilitySubset(phys: c.VkPhysicalDevice, ext: [][*c]const u8, n: u32) u32 {
+    if (!hasDeviceExt(phys, "VK_KHR_portability_subset")) return n;
+    ext[n] = "VK_KHR_portability_subset";
+    return n + 1;
+}
+
 pub fn memType(mp: c.VkPhysicalDeviceMemoryProperties, bits: u32, want: u32) !u32 {
     for (0..mp.memoryTypeCount) |i| {
         if (bits & (@as(u32, 1) << @intCast(i)) != 0 and mp.memoryTypes[i].propertyFlags & want == want) return @intCast(i);

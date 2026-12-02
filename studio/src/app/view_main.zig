@@ -186,8 +186,9 @@ const Swapchain = struct {
             .presentMode = c.VK_PRESENT_MODE_FIFO_KHR,
             .clipped = 1,
         }, null, &self.sc));
-        self.cnt = 8;
-        try vk.check(c.vkGetSwapchainImagesKHR(self.dev, self.sc, &self.cnt, &self.imgs));
+        self.cnt = self.imgs.len;
+        const ir = c.vkGetSwapchainImagesKHR(self.dev, self.sc, &self.cnt, &self.imgs);
+        if (ir != c.VK_INCOMPLETE) try vk.check(ir);
         for (0..self.cnt) |i| {
             self.views[i] = try vk.createView(self.dev, self.imgs[i], self.fmt.format, c.VK_IMAGE_ASPECT_COLOR_BIT);
         }
@@ -225,9 +226,8 @@ pub fn main(init: std.process.Init) !void {
     // 1. Vulkan 1.3 Instance, Surface, Physical & Logical Device
     var n_ext: u32 = 0;
     const ext = c.glfwGetRequiredInstanceExtensions(&n_ext);
-    const app: c.VkApplicationInfo = .{ .sType = c.VK_STRUCTURE_TYPE_APPLICATION_INFO, .pApplicationName = "moon-studio", .apiVersion = (1 << 22) | (3 << 12) };
-    var inst: c.VkInstance = undefined;
-    try vk.check(c.vkCreateInstance(&.{ .sType = c.VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO, .pApplicationInfo = &app, .enabledExtensionCount = n_ext, .ppEnabledExtensionNames = ext }, null, &inst));
+    if (ext == null) return error.VulkanUnavailable;
+    const inst = try vk.createInstance("moon-studio", ext[0..n_ext]);
     defer c.vkDestroyInstance(inst, null);
 
     var surf: c.VkSurfaceKHR = undefined;
@@ -266,9 +266,10 @@ pub fn main(init: std.process.Init) !void {
     const prio: f32 = 1;
     const qci: c.VkDeviceQueueCreateInfo = .{ .sType = c.VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, .queueFamilyIndex = qf, .queueCount = 1, .pQueuePriorities = &prio };
     var f13: c.VkPhysicalDeviceVulkan13Features = .{ .sType = c.VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES, .dynamicRendering = 1, .synchronization2 = 1 };
-    const dext = [_][*c]const u8{"VK_KHR_swapchain"};
+    var dext: [2][*c]const u8 = .{ "VK_KHR_swapchain", undefined };
+    const n_dext = vk.addPortabilitySubset(phys, &dext, 1);
     var dev: c.VkDevice = undefined;
-    try vk.check(c.vkCreateDevice(phys, &.{ .sType = c.VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, .pNext = &f13, .queueCreateInfoCount = 1, .pQueueCreateInfos = &qci, .enabledExtensionCount = 1, .ppEnabledExtensionNames = &dext }, null, &dev));
+    try vk.check(c.vkCreateDevice(phys, &.{ .sType = c.VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, .pNext = &f13, .queueCreateInfoCount = 1, .pQueueCreateInfos = &qci, .enabledExtensionCount = n_dext, .ppEnabledExtensionNames = &dext }, null, &dev));
     defer c.vkDestroyDevice(dev, null);
     var queue: c.VkQueue = undefined;
     c.vkGetDeviceQueue(dev, qf, 0, &queue);
@@ -288,9 +289,11 @@ pub fn main(init: std.process.Init) !void {
     try vk.check(c.vkCreateSemaphore(dev, &.{ .sType = c.VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO }, null, &sem_ren));
     defer c.vkDestroySemaphore(dev, sem_ren, null);
 
-    var nf: u32 = 32;
-    var fmts: [32]c.VkSurfaceFormatKHR = undefined;
-    try vk.check(c.vkGetPhysicalDeviceSurfaceFormatsKHR(phys, surf, &nf, &fmts));
+    var fmts: [128]c.VkSurfaceFormatKHR = undefined;
+    var nf: u32 = fmts.len;
+    // MoltenVK lists many HDR colour spaces; VK_INCOMPLETE still fills the array.
+    const fr = c.vkGetPhysicalDeviceSurfaceFormatsKHR(phys, surf, &nf, &fmts);
+    if (fr != c.VK_INCOMPLETE) try vk.check(fr);
     var sfmt = fmts[0];
     for (fmts[0..nf]) |f| if (f.format == c.VK_FORMAT_B8G8R8A8_UNORM) {
         sfmt = f;

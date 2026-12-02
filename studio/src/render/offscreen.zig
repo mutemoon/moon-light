@@ -69,9 +69,7 @@ pub const OffscreenStage = struct {
     pub fn init(gpa: std.mem.Allocator, comp: *const compiler.CompiledMesh, max_w: u32, max_h: u32) !OffscreenStage {
         if (builtin.os.tag == .windows and !win_vk.load()) return error.Vulkan;
 
-        const app: c.VkApplicationInfo = .{ .sType = c.VK_STRUCTURE_TYPE_APPLICATION_INFO, .pApplicationName = "moon-studio", .apiVersion = (1 << 22) | (3 << 12) };
-        var inst: c.VkInstance = undefined;
-        try check(c.vkCreateInstance(&.{ .sType = c.VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO, .pApplicationInfo = &app }, null, &inst));
+        const inst = try vk.createInstance("moon-studio", &.{});
 
         var cnt: u32 = 8;
         var devs: [8]c.VkPhysicalDevice = undefined;
@@ -101,8 +99,10 @@ pub const OffscreenStage = struct {
         const prio: f32 = 1;
         const qci: c.VkDeviceQueueCreateInfo = .{ .sType = c.VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, .queueFamilyIndex = qf, .queueCount = 1, .pQueuePriorities = &prio };
         var f13: c.VkPhysicalDeviceVulkan13Features = .{ .sType = c.VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES, .dynamicRendering = 1, .synchronization2 = 1 };
+        var dext: [1][*c]const u8 = undefined;
+        const n_dext = vk.addPortabilitySubset(phys, &dext, 0);
         var dev: c.VkDevice = undefined;
-        try check(c.vkCreateDevice(phys, &.{ .sType = c.VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, .pNext = &f13, .queueCreateInfoCount = 1, .pQueueCreateInfos = &qci }, null, &dev));
+        try check(c.vkCreateDevice(phys, &.{ .sType = c.VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, .pNext = &f13, .queueCreateInfoCount = 1, .pQueueCreateInfos = &qci, .enabledExtensionCount = n_dext, .ppEnabledExtensionNames = &dext }, null, &dev));
         var queue: c.VkQueue = undefined;
         c.vkGetDeviceQueue(dev, qf, 0, &queue);
 

@@ -314,16 +314,7 @@ pub const GpuSkinSolver = struct {
 
     /// Creates a self-contained headless Vulkan 1.3 Compute device (for `--bench` or headless tooling).
     pub fn initStandalone(gpa: std.mem.Allocator) !GpuSkinSolver {
-        const app: c.VkApplicationInfo = .{
-            .sType = c.VK_STRUCTURE_TYPE_APPLICATION_INFO,
-            .pApplicationName = "moon-studio-compute",
-            .apiVersion = (1 << 22) | (3 << 12),
-        };
-        var inst: c.VkInstance = undefined;
-        try vk.check(c.vkCreateInstance(&.{
-            .sType = c.VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
-            .pApplicationInfo = &app,
-        }, null, &inst));
+        const inst = try vk.createInstance("moon-studio-compute", &.{});
         errdefer c.vkDestroyInstance(inst, null);
 
         var cnt: u32 = 8;
@@ -364,12 +355,16 @@ pub const GpuSkinSolver = struct {
             .sType = c.VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES,
             .synchronization2 = 1,
         };
+        var dext: [1][*c]const u8 = undefined;
+        const n_dext = vk.addPortabilitySubset(phys, &dext, 0);
         var dev: c.VkDevice = undefined;
         try vk.check(c.vkCreateDevice(phys, &.{
             .sType = c.VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
             .pNext = &f13,
             .queueCreateInfoCount = 1,
             .pQueueCreateInfos = &qci,
+            .enabledExtensionCount = n_dext,
+            .ppEnabledExtensionNames = &dext,
         }, null, &dev));
         errdefer c.vkDestroyDevice(dev, null);
 
