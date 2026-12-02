@@ -1,0 +1,22 @@
+{
+ "id": "20261201-082610-bc-warden-s1",
+ "git": "8d7a9d5",
+ "load": 4.4365234375,
+ "config": {
+  "preset": "1v1",
+  "agent_hero": "warden",
+  "steps": 3000000.0,
+  "envs": 64,
+  "rollout": 128,
+  "minibatch": 2048,
+  "epochs": 2,
+  "lr": 0.001,
+  "hidden": 256,
+  "layers": 2,
+  "seed": 1,
+  "eval_games": 50,
+  "name": "bc",
+  "tag": "bc",
+  "algo": "bc"
+ }
+}

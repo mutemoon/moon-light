@@ -10,7 +10,7 @@ const Game = game.Game;
 pub const Seat = std.math.IntFittingRange(0, 2 * game.team_size - 1);
 const checkpoint_ticks = 300;
 
-pub const Header = struct { magic: u32 = 0x4d4f4f4e, proto: u64 = fingerprint, seed: u64, roster: game.Roster };
+pub const Header = struct { magic: u32 = 0x4d4f4f4e, proto: u64 = fingerprint, seed: u64, roster: game.Roster, lanes: u8 = 0b111 };
 
 pub const Record = union(enum) {
     command: struct { tick: u32, seat: Seat, cmd: game.Command },
@@ -18,7 +18,7 @@ pub const Record = union(enum) {
     end: struct { tick: u32, hash: u64 },
 };
 /// Excludes Header.proto itself, which would be circular.
-pub const fingerprint: u64 = codec.fingerprint(struct { roster: game.Roster, record: Record }) ^ game.map.terrain.fingerprint;
+pub const fingerprint: u64 = codec.fingerprint(struct { roster: game.Roster, record: Record, lanes: u8 }) ^ game.map.terrain.fingerprint;
 
 pub const Recorder = struct {
     gpa: std.mem.Allocator,
@@ -29,7 +29,7 @@ pub const Recorder = struct {
 
     pub fn init(gpa: std.mem.Allocator, g: *Game, seed: u64, roster: game.Roster) !Recorder {
         var r: Recorder = .{ .gpa = gpa, .g = g };
-        try r.put(Header{ .seed = seed, .roster = roster });
+        try r.put(Header{ .seed = seed, .roster = roster, .lanes = g.lanes });
         return r;
     }
     pub fn deinit(r: *Recorder) void {
@@ -124,7 +124,7 @@ pub const Tape = struct {
     }
 
     pub fn create(t: *const Tape, gpa: std.mem.Allocator) !*Game {
-        return Game.create(gpa, .{ .seed = t.header.seed, .roster = t.header.roster });
+        return Game.create(gpa, .{ .seed = t.header.seed, .roster = t.header.roster, .lanes = t.header.lanes });
     }
 
     /// Index of the first command at or after `tick`.
@@ -181,7 +181,7 @@ pub fn verify(gpa: std.mem.Allocator, bytes: []const u8) !Result {
     const h = try next(bytes, &at, Header);
     if (h.magic != (Header{ .seed = 0, .roster = h.roster }).magic) return error.NotAReplay;
     if (h.proto != fingerprint) return error.ProtocolMismatch;
-    const g = try Game.create(gpa, .{ .seed = h.seed, .roster = h.roster });
+    const g = try Game.create(gpa, .{ .seed = h.seed, .roster = h.roster, .lanes = h.lanes });
     defer g.destroy();
     var res: Result = .{ .ticks = 0 };
     while (true) {

@@ -1,0 +1,22 @@
+{
+ "id": "20261201-091623-bc5-ash-s1",
+ "git": "a061bdd",
+ "load": 6.05322265625,
+ "config": {
+  "preset": "5v5",
+  "agent_hero": "ash",
+  "steps": 3000000.0,
+  "envs": 64,
+  "rollout": 128,
+  "minibatch": 2048,
+  "epochs": 2,
+  "lr": 0.001,
+  "hidden": 256,
+  "layers": 2,
+  "seed": 1,
+  "eval_games": 50,
+  "name": "bc5",
+  "tag": "bc",
+  "algo": "bc"
+ }
+}

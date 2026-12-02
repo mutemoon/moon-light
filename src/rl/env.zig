@@ -31,6 +31,7 @@ pub const Reward = struct {
     xp: f32 = 0.0005,
     dealt: f32 = 0.001, // per point of damage to enemy heroes
     taken: f32 = -0.0005, // per point of damage taken
+    off_lane: f32 = -0.02, // per step outside the leash (`Config.leash`)
 };
 
 pub const Config = struct {
@@ -44,6 +45,18 @@ pub const Config = struct {
     seed: u64 = 1,
     view: f32 = 2000, // entity list radius, units
     reward: Reward = .{},
+    /// Lane leash, units from the mid lane's centre line (0 = off). Outside it (own base excepted) costs
+    /// `reward.off_lane` a step; staying out `leash_grace` seconds forfeits the match (a loss, −`reward.win`).
+    leash: f32 = 0,
+    /// Lanes that send waves (bit per lane, mid = 0b010); the 1v1 preset sends mid only.
+    waves: u8 = 0b111,
+    leash_grace: f32 = 5,
+    /// Curriculum: agents keep only this share of the damage enemy heroes deal them (the rest is healed back at
+    /// once). 1 = the real opponent; recorded matches are only faithful at 1.
+    foe_power: f32 = 1,
+    /// Demonstrations: the bot brain plays each agent seat; the step's `actions` are ignored and overwritten with the
+    /// bot's order encoded in the action space (what was applied). Not with `record`.
+    teacher: bool = false,
     /// Record the first `record` matches of every row as replays (`zig build run -- --replay F`); needs `fog`.
     record: u32 = 0,
     /// Where replays go, one file per match: `r<row>-e<episode>-<win|loss|draw>.moonrep`.
@@ -80,7 +93,7 @@ pub const dists = [_]f32{ 150, 400, 800 };
 pub const action_dims = [4]u32{ act_types, dirs, dists.len, 1 + ent_k };
 pub const mask_n = act_types + 1 + ent_k;
 
-pub const stat_names = [_][]const u8{ "return", "steps", "win", "kills", "deaths", "assists", "cs", "gold", "dealt", "taken", "minutes", "level" };
+pub const stat_names = [_][]const u8{ "return", "steps", "win", "kills", "deaths", "assists", "cs", "gold", "dealt", "taken", "minutes", "level", "off_lane", "forfeit", "taken_hero", "taken_tower", "taken_other" };
 pub const stat_n = stat_names.len;
 
 const wf: f32 = map.width;
@@ -101,10 +114,15 @@ const Agent = struct {
     steps: u32 = 0,
     dealt: f32 = 0,
     taken: f32 = 0,
+    queue: [3]game.Command = undefined, // teacher: the rest of a multi-order decision (隙's three R casts), one a step
+    queue_n: u8 = 0,
+    off_steps: u32 = 0, // steps ended outside the leash
+    off_run: u32 = 0, // consecutive ones
     // this step's event sums
     step_gold: f32 = 0,
     step_dealt: f32 = 0,
     step_taken: f32 = 0,
+    taken_by: [3]f32 = @splat(0), // whole match: from heroes, structures, everything else
 };
 
 const Env = struct {
@@ -142,7 +160,7 @@ const Tape = struct {
 pub const Buffers = struct {
     obs: [*]f32,
     mask: [*]u8,
-    actions: [*]const i32,
+    actions: [*]i32, // written back in teacher mode
     rewards: [*]f32,
     terminals: [*]u8,
     truncations: [*]u8,
@@ -333,7 +351,7 @@ pub const Batch = struct {
                 .none => .none,
             } };
         }
-        const g = Game.create(b.gpa, .{ .seed = seed, .roster = roster, .fog = b.cfg.fog }) catch @panic("oom");
+        const g = Game.create(b.gpa, .{ .seed = seed, .roster = roster, .fog = b.cfg.fog, .lanes = b.cfg.waves }) catch @panic("oom");
         env.g = g;
         if (record) {
             const t = b.gpa.create(Tape) catch @panic("oom");
@@ -372,6 +390,24 @@ pub const Batch = struct {
         std.Io.Dir.cwd().writeFile(b.io.?.io(), .{ .sub_path = path, .data = bytes }) catch |e| std.debug.print("replay {s}: {t}\n", .{ path, e });
     }
 
+    /// Alive, outside its own base, and farther than `leash` from the mid lane's centre line.
+    fn offLane(g: *Game, ag: *const Agent, leash: f32) bool {
+        if (!g.w.get(ag.e, .unit).?.alive) return false;
+        const p = g.w.get(ag.e, .pos).?.p;
+        if (p.dist(map.forTeam(map.fountain, ag.team)) < base_radius) return false;
+        const lane = map.lanes[1];
+        var best: f32 = std.math.inf(f32);
+        for (lane[0 .. lane.len - 1], lane[1..]) |a, c| best = @min(best, segDist(p, a, c));
+        return best > leash;
+    }
+    const base_radius: f32 = 2500;
+
+    fn segDist(p: Vec2, a: Vec2, c: Vec2) f32 {
+        const ab = c.sub(a);
+        const t = std.math.clamp(p.sub(a).dot(ab) / @max(ab.dot(ab), 1e-6), 0, 1);
+        return p.dist(a.add(ab.mul(t)));
+    }
+
     fn teamOf(swapped: bool, seat: usize) u8 {
         const t: u8 = @intCast(seat / types.team_size);
         return if (swapped) 1 - t else t;
@@ -385,6 +421,7 @@ pub const Batch = struct {
             const row = (i * b.na + a) * 4;
             const h = g.w.get(ag.e, .hero).?;
             if (env.tape) |t| g.tap = .{ .ctx = t, .see = Tape.see };
+            if (b.cfg.teacher) b.buf.actions[row..][0..4].* = teach(g, ag, b.cfg.frameskip);
             act(g, ag, b.buf.actions[row..][0..4].*);
             const rank = h.rank;
             if (env.tape) |t| t.holding = true;
@@ -407,7 +444,20 @@ pub const Batch = struct {
             if (env.tape) |t| t.rec.step() catch @panic("oom") else g.tick();
             for (g.events.items) |ev| switch (ev) {
                 .damage => |d| for (agents) |*ag| {
-                    if (d.dst.eql(ag.e)) ag.step_taken += d.amount;
+                    if (d.dst.eql(ag.e) and b.cfg.foe_power < 1) if (g.w.get(d.src, .unit)) |su| if (su.kind == .hero and su.team != ag.team) {
+                        const u = g.w.get(ag.e, .unit).?;
+                        const hp = g.w.get(ag.e, .health).?;
+                        if (u.alive) hp.hp = @min(hp.max, hp.hp + d.amount * (1 - b.cfg.foe_power));
+                    };
+                    if (d.dst.eql(ag.e)) {
+                        ag.step_taken += d.amount;
+                        const k: usize = if (g.w.get(d.src, .unit)) |su| switch (su.kind) {
+                            .hero => 0,
+                            .tower, .core, .barracks => 1,
+                            else => 2,
+                        } else 2;
+                        ag.taken_by[k] += d.amount;
+                    }
                     if (d.src.eql(ag.e)) if (g.w.get(d.dst, .unit)) |u| if (u.kind == .hero and u.team != ag.team) {
                         ag.step_dealt += d.amount;
                     };
@@ -420,19 +470,28 @@ pub const Batch = struct {
             g.events.clearRetainingCapacity();
         }
         const w = b.cfg.reward;
-        const over = g.winner != null;
+        var forfeit: ?u8 = null; // the team whose agent strayed off its lane too long
+        if (b.cfg.leash > 0 and g.winner == null) for (agents) |*ag| {
+            const off = offLane(g, ag, b.cfg.leash);
+            ag.off_run = if (off) ag.off_run + 1 else 0;
+            ag.off_steps += @intFromBool(off);
+            if (@as(f32, @floatFromInt(ag.off_run * b.cfg.frameskip)) * types.dt > b.cfg.leash_grace) forfeit = ag.team;
+        };
+        const winner: ?u8 = g.winner orelse if (forfeit) |t| 1 - t else null;
+        const over = winner != null;
         const trunc = !over and g.time >= @as(f32, @floatFromInt(b.max_ticks)) * types.dt;
         for (agents, 0..) |*ag, a| {
             const h = g.w.get(ag.e, .hero).?;
             const xp = totalXp(h);
             var r: f32 = 0;
+            if (b.cfg.leash > 0 and ag.off_run > 0) r += w.off_lane;
             r += w.kill * @as(f32, @floatFromInt(h.kills - ag.kills));
             r += w.death * @as(f32, @floatFromInt(h.deaths - ag.deaths));
             r += w.assist * @as(f32, @floatFromInt(h.assists - ag.assists));
             r += w.tower * @as(f32, @floatFromInt(g.towers_lost[1 - ag.team] - env.lost[1 - ag.team]));
             r += w.tower_lost * @as(f32, @floatFromInt(g.towers_lost[ag.team] - env.lost[ag.team]));
             r += w.gold * ag.step_gold + w.xp * (xp - ag.xp) + w.dealt * ag.step_dealt + w.taken * ag.step_taken;
-            if (g.winner) |win| r += if (win == ag.team) w.win else -w.win;
+            if (winner) |win| r += if (win == ag.team) w.win else -w.win;
             ag.kills = h.kills;
             ag.deaths = h.deaths;
             ag.assists = h.assists;
@@ -447,13 +506,15 @@ pub const Batch = struct {
             b.buf.truncations[row] = @intFromBool(trunc);
             if (over or trunc) {
                 const s = b.buf.stats[row * stat_n ..][0..stat_n];
-                const win: f32 = if (g.winner) |wt| @floatFromInt(@intFromBool(wt == ag.team)) else 0.5;
-                s.* = .{ ag.ret, @floatFromInt(ag.steps), win, @floatFromInt(h.kills), @floatFromInt(h.deaths), @floatFromInt(h.assists), @floatFromInt(h.cs), h.total_gold, ag.dealt, ag.taken, g.time / 60, @floatFromInt(h.level) };
+                const win: f32 = if (winner) |wt| @floatFromInt(@intFromBool(wt == ag.team)) else 0.5;
+                const off = @as(f32, @floatFromInt(ag.off_steps)) / @as(f32, @floatFromInt(@max(ag.steps, 1)));
+                const lost_lane: f32 = @floatFromInt(@intFromBool(forfeit == ag.team));
+                s.* = .{ ag.ret, @floatFromInt(ag.steps), win, @floatFromInt(h.kills), @floatFromInt(h.deaths), @floatFromInt(h.assists), @floatFromInt(h.cs), h.total_gold, ag.dealt, ag.taken, g.time / 60, @floatFromInt(h.level), off, lost_lane, ag.taken_by[0], ag.taken_by[1], ag.taken_by[2] };
             }
         }
         env.lost = g.towers_lost;
         if (over or trunc) {
-            if (env.tape) |t| b.save(t, i, env.episode - 1, if (g.winner) |wt| (if (wt == agents[0].team) "win" else "loss") else "draw");
+            if (env.tape) |t| b.save(t, i, env.episode - 1, if (winner) |wt| (if (wt == agents[0].team) "win" else "loss") else "draw");
             b.newMatch(i);
         }
         b.observeEnv(i);
@@ -481,6 +542,104 @@ fn totalXp(h: *const comp.Hero) f32 {
 fn frame(team: u8, p: Vec2) Vec2 {
     return if (team == 0) p else map.turned(p);
 }
+/// What the bot brain would order this step, as an action (noop when it does not think or only shops). The order is
+/// caught, not applied: `act` applies its encoding, so the demonstration is exactly what the action space can do.
+fn teach(g: *Game, ag: *Agent, frameskip: u32) [4]i32 {
+    const noop: [4]i32 = .{ 0, 0, 0, 0 };
+    if (!g.w.get(ag.e, .unit).?.alive) return noop;
+    _ = frameskip; // the brain decides every step (a bot thinks every 0.2 s): no unobservable timer in the labels
+    if (ag.queue_n > 0) {
+        const c = ag.queue[0];
+        std.mem.copyForwards(game.Command, ag.queue[0 .. ag.queue_n - 1], ag.queue[1..ag.queue_n]);
+        ag.queue_n -= 1;
+        return encode(g, ag, c);
+    }
+    const Grab = struct {
+        cmds: [4]game.Command = undefined,
+        n: usize = 0,
+        fn send(ctx: *anyopaque, c: game.Command) void {
+            const s: *@This() = @ptrCast(@alignCast(ctx));
+            switch (c) {
+                .buy, .sell, .undo, .level, .surrender, .aim => {},
+                else => if (s.n < s.cmds.len) {
+                    s.cmds[s.n] = c;
+                    s.n += 1;
+                },
+            }
+        }
+    };
+    var grab: Grab = .{};
+    // Shop for real first: inside the brain, swallowed purchases would make its shopping loop retry forever.
+    ai.upkeep(g, ag.e, &ag.up, g.w.get(ag.e, .hero).?);
+    g.remote = .{ .ctx = &grab, .send = Grab.send };
+    ai.thinkFor(g, ag.e, &ag.up);
+    g.remote = null;
+    if (grab.n == 0) return noop;
+    // Several orders in one decision: casts of one ability are a sequence (R's trees); anything else, the first wins.
+    var seq = true;
+    for (grab.cmds[1..grab.n]) |c| seq = seq and c == .cast and grab.cmds[0] == .cast and c.cast.slot == grab.cmds[0].cast.slot;
+    if (!seq) return encode(g, ag, grab.cmds[0]);
+    ag.queue_n = @intCast(@min(grab.n - 1, ag.queue.len));
+    @memcpy(ag.queue[0..ag.queue_n], grab.cmds[1..][0..ag.queue_n]);
+    return encode(g, ag, grab.cmds[0]);
+}
+
+fn encode(g: *Game, ag: *Agent, c: game.Command) [4]i32 {
+    const noop: [4]i32 = .{ 0, 0, 0, 0 };
+    const p = g.w.get(ag.e, .pos).?.p;
+    const Enc = struct {
+        fn place(team: u8, from: Vec2, to: Vec2) [2]i32 {
+            const d = frameDir(team, to.sub(from));
+            const ang = std.math.atan2(d.y, d.x);
+            const k: i32 = @intFromFloat(@round(ang / std.math.tau * dirs));
+            const len = d.len();
+            var best: usize = 0;
+            for (dists, 0..) |x, i| if (@abs(x - len) < @abs(dists[best] - len)) {
+                best = i;
+            };
+            return .{ @mod(k, dirs), @intCast(best) };
+        }
+        fn slot(a: *const Agent, e: Entity) i32 {
+            for (a.targets, 0..) |t, i| if (t.eql(e)) return @intCast(i + 1);
+            return 0;
+        }
+        fn near(g2: *Game, a: *const Agent, at: Vec2) i32 {
+            for (a.targets, 0..) |t, i| if (!t.isNone()) if (g2.w.get(t, .pos)) |tp| if (tp.p.dist(at) < 150) return @intCast(i + 1);
+            return 0;
+        }
+    };
+    const T = ActType;
+    return switch (c) {
+        .move => |to| blk: {
+            const pl = Enc.place(ag.team, p, to);
+            break :blk .{ @intFromEnum(T.move), pl[0], pl[1], 0 };
+        },
+        .attack_move => |to| blk: {
+            const pl = Enc.place(ag.team, p, to);
+            break :blk .{ @intFromEnum(T.attack_move), pl[0], pl[1], 0 };
+        },
+        .blink => |to| blk: {
+            const pl = Enc.place(ag.team, p, to);
+            break :blk .{ @intFromEnum(T.blink), pl[0], pl[1], 0 };
+        },
+        .attack => |e| blk: {
+            const k = Enc.slot(ag, e);
+            if (k > 0) break :blk .{ @intFromEnum(T.attack), 0, 0, k };
+            const tp = (g.w.get(e, .pos) orelse break :blk noop).p; // not in the list: walk at it, fighting
+            const pl = Enc.place(ag.team, p, tp);
+            break :blk .{ @intFromEnum(T.attack_move), pl[0], pl[1], 0 };
+        },
+        .cast => |cs| blk: {
+            const pl = Enc.place(ag.team, p, cs.at);
+            break :blk .{ @as(i32, @intFromEnum(T.q)) + cs.slot, pl[0], pl[1], Enc.near(g, ag, cs.at) };
+        },
+        .recall => .{ @intFromEnum(T.recall), 0, 0, 0 },
+        .stop => .{ @intFromEnum(T.stop), 0, 0, 0 },
+        .use_item => .{ @intFromEnum(T.potion), 0, 0, 0 },
+        else => noop,
+    };
+}
+
 fn frameDir(team: u8, d: Vec2) Vec2 {
     return if (team == 0) d else d.mul(-1);
 }

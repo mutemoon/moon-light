@@ -247,6 +247,12 @@ pub fn botSystem(g: *Game) void {
     }
 }
 
+/// One bot decision for `e` now, whoever controls it (RL teacher: the env records what a bot would order).
+pub fn thinkFor(g: *Game, e: Entity, bot: *comp.Bot) void {
+    const w = g.w;
+    think(g, e, bot, w.get(e, .hero).?, w.get(e, .unit).?, w.get(e, .pos).?.p, w.get(e, .health).?, w.get(e, .stats).?);
+}
+
 /// Distance meaning "nothing found".
 const far: f32 = 1e9;
 
@@ -366,7 +372,8 @@ fn think(g: *Game, e: Entity, bot: *comp.Bot, h: *comp.Hero, u: *comp.Unit, p: V
         if (frac < 0.95 or h.mp < st.mp * 0.8) return g.command(e, .{ .move = home });
         bot.retreat = false;
     }
-    if (frac < 0.28) bot.retreat = true;
+    // 隙 is thin-shelled: it leaves early, before a stun can pin it.
+    if (frac < @as(f32, if (h.kind == .ash) 0.45 else 0.28)) bot.retreat = true;
     if (bot.retreat and frac > 0.85) bot.retreat = false;
     for (h.items, 0..) |it, i| if (it == .potion and frac < 0.55) g.command(e, .{ .use_item = @intCast(i) });
 
@@ -392,7 +399,9 @@ fn think(g: *Game, e: Entity, bot: *comp.Bot, h: *comp.Hero, u: *comp.Unit, p: V
         const ehp = g.w.get(s.hero, .health).?;
         const eh = g.w.get(s.hero, .hero).?;
         const ep = g.w.get(s.hero, .pos).?.p;
-        const my = power(hp, h) * @as(f32, @floatFromInt(s.allies));
+        // 隙 loses even brawls (no sustain, no hard crowd control): it only commits when well ahead.
+        const nerve: f32 = if (h.kind == .ash) 0.7 else 1;
+        const my = power(hp, h) * @as(f32, @floatFromInt(s.allies)) * nerve;
         const their = power(ehp, eh) * @as(f32, @floatFromInt(@max(s.enemies, 1)));
         const killable = ehp.hp < ehp.max * 0.25;
         const target_under_tower = underTower(g, ep, u.team);

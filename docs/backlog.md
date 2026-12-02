@@ -10,7 +10,7 @@
 
 ## 候选（顺序由用户按 AGENTS.md 评分选）
 0. **隙过 standard.md** ｜ sculpt/ash.zig、clips_ash.zig、recipes_ash.zig、standard.md ｜ 逐条勾：刀脊灰层随落灰层数加厚、釉滴珠；专属步态（现借磐的 locomotion + 前倾）；蹲踩姿势贴合树干/墙面；虚树干剪影更强、月光边；E 锥形预兆读得清；专属音效（现借磐）；`anim:ash`、`fx:ash` 出图
-0b. **隙平衡与机器人** ｜ data.zig、ai.zig ｜ 混编 24 局（3 隙对 2 隙）9:15，隙 K/D 0.56、磐 2.0；机器人不会风筝、借墙只在撤退时用；目标 K/D 0.8–1.25 且混编 45–55%
+0b. **隙平衡与机器人** ｜ data.zig、ai.zig ｜ 机器人隙已改：45% 血撤退、只在明显占优时开打（隙中路 400 局 99:301→166:234；5v5 基线 0.263→0.279、阵亡 8.1→4.6）；1v1 对磐仍 0.025（不死也被推掉）；剩：风筝、借壁进攻、推塔守塔；目标混编 45–55%、K/D 0.8–1.25
 1. **表面手工感** ｜ sculpt/warden.zig ｜ 帽编断股、绳股磨损、陶面手印与落灰釉、面具皱纹；metrics 不退
 2. **动作过渡** ｜ anim.zig、gait.zig、clips_warden.zig ｜ 起步/急停/转向有过渡（停步时脚仍滑回站姿）；待机小动作 2 段；回城与胜利动作
 3. **打击感二期** ｜ recipes_hit.zig、anim.zig ｜ 真人试停顿长短与后仰幅度；建筑受击碎块与损毁阶段；死亡那一击的专属受击
@@ -23,7 +23,7 @@
 10. **地图二期** ｜ moon.map、props.zig ｜ 桥、断瓷岸；窑口火光；河道大目标（中立 boss）
 11. **资产体积** ｜ sculpt/main.zig、renderer ｜ 顶点量化+减面，缓存 90MB → ≤40MB；首次生成弱机 ≤20 秒
 
-13. **训练隙 Agent** ｜ rl.md、python/train_ppo.py、experiments.jsonl ｜ 1v1 PPO 已过基线（0.11）；下一步 ASHA 调便宜超参 → 截断自举 → 课程； PPO（PufferLib 或自写）在 5v5 预设对机器人磐胜率 > 0.8（基线机器人隙 0.27）；先 1v1 课程（基线 0.07）；Colab 多核用交叉编译的 .so
+13. **训练隙 Agent** ｜ rl.md、python/train_ppo.py、experiments.jsonl ｜ 路线 = 模仿机器人 → PPO+KL（磐镜像 0.44 已成）；隙 1v1 ≈0、5v5 0.30，卡在机器人隙打法（示范者）与隙本身；下一步：示范者 R 三段、更长 5v5 训练； PPO（PufferLib 或自写）在 5v5 预设对机器人磐胜率 > 0.8（基线机器人隙 0.27）；先 1v1 课程（基线 0.07）；Colab 多核用交叉编译的 .so
 12. **联机平台** ｜ net-arch.md、web.md ｜ 剩：部署控制面到 ocd（cloudflare.config.ts 未写、备份恢复演练）、HTTPS 与邮件、官网下载页与回放、联机选人（有第 2 位英雄后）、gamed 录制上传、断线进度
 
 ## 小修

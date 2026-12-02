@@ -14,7 +14,7 @@ import json
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-BASELINE = {"1v1": 0.07, "5v5": 0.27}
+BASELINE = {"1v1": 0.025, "5v5": 0.27}  # 1v1: mid waves only (0.07 with all lanes)
 
 
 def read_curve(d: Path):

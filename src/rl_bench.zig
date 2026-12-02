@@ -11,9 +11,10 @@ const replay = @import("net/replay.zig");
 
 pub fn preset(name: []const u8) env.Config {
     var c: env.Config = .{};
-    if (std.mem.eql(u8, name, "1v1")) for (c.seats[1..], 1..) |*s, i| {
-        s.control = if (i == 5) .bot else .none;
-    };
+    if (std.mem.eql(u8, name, "1v1")) {
+        for (c.seats[1..], 1..) |*s, i| s.control = if (i == 5) .bot else .none;
+        c.waves = 0b010;
+    }
     return c;
 }
 
@@ -29,7 +30,10 @@ pub fn main(init: std.process.Init) !void {
         var cfg = preset("5v5");
         cfg.num_envs = if (it.next()) |s| try std.fmt.parseInt(u32, s, 10) else 4;
         cfg.max_minutes = if (it.next()) |s| try std.fmt.parseFloat(f32, s) else 3;
-        if (it.next()) |s| cfg.seats = preset(s).seats;
+        if (it.next()) |s| {
+            cfg.seats = preset(s).seats;
+            cfg.waves = preset(s).waves;
+        }
         return recordCheck(init, cfg);
     }
     const envs = try std.fmt.parseInt(u32, first, 10);
@@ -37,7 +41,10 @@ pub fn main(init: std.process.Init) !void {
     const steps = if (it.next()) |s| try std.fmt.parseInt(u32, s, 10) else 2000;
     var cfg = preset("5v5");
     if (it.next()) |s| cfg.frameskip = try std.fmt.parseInt(u32, s, 10);
-    if (it.next()) |s| cfg.seats = preset(s).seats;
+    if (it.next()) |s| {
+        cfg.seats = preset(s).seats;
+        cfg.waves = preset(s).waves;
+    }
     cfg.num_envs = envs;
     cfg.threads = threads;
 
@@ -137,7 +144,7 @@ fn recordCheck(init: std.process.Init, cfg_in: env.Config) !void {
     if (bad > 0 or n == 0) return error.ReplayDiverged;
 }
 
-const Job = struct { cfg: env.Config, first: u32, step: u32, n: u32, wins: f32 = 0, minutes: f32 = 0 };
+const Job = struct { cfg: env.Config, first: u32, step: u32, n: u32, wins: f32 = 0, minutes: f32 = 0, kills: f32 = 0, deaths: f32 = 0, cs: f32 = 0 };
 
 fn play(j: *Job) void {
     var i = j.first;
@@ -151,7 +158,7 @@ fn play(j: *Job) void {
                 .none => .none,
             } };
         }
-        const g = game.Game.create(std.heap.smp_allocator, .{ .seed = i + 1, .roster = roster }) catch @panic("oom");
+        const g = game.Game.create(std.heap.smp_allocator, .{ .seed = i + 1, .roster = roster, .lanes = j.cfg.waves }) catch @panic("oom");
         defer g.destroy();
         while (g.winner == null and g.time < j.cfg.max_minutes * 60) {
             g.tick();
@@ -160,6 +167,10 @@ fn play(j: *Job) void {
         const mine: u8 = if (swapped) 1 else 0;
         j.wins += if (g.winner) |w| @floatFromInt(@intFromBool(w == mine)) else 0.5;
         j.minutes += g.time / 60;
+        const h = g.w.get(g.heroes[mine][0], .hero).?;
+        j.kills += @floatFromInt(h.kills);
+        j.deaths += @floatFromInt(h.deaths);
+        j.cs += @floatFromInt(h.cs);
     }
 }
 
@@ -174,11 +185,13 @@ fn baseline(init: std.process.Init, n: u32, cfg: env.Config) !void {
     }
     var wins: f32 = 0;
     var minutes: f32 = 0;
+    var kda: @Vector(3, f32) = @splat(0);
     for (0..nt) |i| {
         hs[i].join();
         wins += jobs[i].wins;
         minutes += jobs[i].minutes;
+        kda += .{ jobs[i].kills, jobs[i].deaths, jobs[i].cs };
     }
     _ = init;
-    std.debug.print("bot 隙 in the agent seat: {d} matches, win rate {d:.3} (draw = 0.5 at {d} min), mean {d:.1} min\n", .{ n, wins / @as(f32, @floatFromInt(n)), cfg.max_minutes, minutes / @as(f32, @floatFromInt(n)) });
+    std.debug.print("bot 隙 in the agent seat: {d} matches, win rate {d:.3} (draw = 0.5 at {d} min), mean {d:.1} min; its kills {d:.2} deaths {d:.2} cs {d:.1}\n", .{ n, wins / @as(f32, @floatFromInt(n)), cfg.max_minutes, minutes / @as(f32, @floatFromInt(n)), kda[0] / @as(f32, @floatFromInt(n)), kda[1] / @as(f32, @floatFromInt(n)), kda[2] / @as(f32, @floatFromInt(n)) });
 }

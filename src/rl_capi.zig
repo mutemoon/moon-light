@@ -24,7 +24,7 @@ export fn moon_describe(cfg_json: [*:0]const u8, out: [*]u8, cap: usize) i64 {
     return @intCast(w.end);
 }
 
-export fn moon_create(cfg_json: [*:0]const u8, obs: [*]f32, mask: [*]u8, actions: [*]const i32, rewards: [*]f32, terminals: [*]u8, truncations: [*]u8, stats: [*]f32) ?*env.Batch {
+export fn moon_create(cfg_json: [*:0]const u8, obs: [*]f32, mask: [*]u8, actions: [*]i32, rewards: [*]f32, terminals: [*]u8, truncations: [*]u8, stats: [*]f32) ?*env.Batch {
     const p = parse(cfg_json) catch return null;
     defer p.deinit();
     return env.Batch.create(gpa, p.value, .{ .obs = obs, .mask = mask, .actions = actions, .rewards = rewards, .terminals = terminals, .truncations = truncations, .stats = stats }) catch null;

@@ -59,8 +59,15 @@ def args_parser():
     a("--frameskip", type=int, default=4)
     a("--reward", default="{}", help='JSON reward weights over the env defaults, e.g. {"gold":0.01}')
     a("--max-minutes", type=float, default=30, help="training matches truncate here (evaluation always 30)")
+    a("--foe-power", type=float, default=1.0, help="curriculum: share of enemy-hero damage the agent keeps (evaluation always 1)")
+    a("--agent-hero", default="ash", help="ash (隙) or warden (磐: the mirror match, a sanity check)")
+    a("--ref", default="", help="reference policy for --kl-ref (default: --init)")
+    a("--kl-ref", type=float, default=0, help="KL penalty toward the --init policy (keeps what cloning taught)")
+    a("--save-every", type=float, default=2e6, help="checkpoint every N agent steps (0 = only at the end)")
+    a("--vf-warmup", type=int, default=0, help="first N updates train only the value head (after --init)")
+    a("--init", default="", help="start from these weights (model.pt), fresh optimizer and counters")
     a("--torch-threads", type=int, default=1)
-    a("--eval-games", type=int, default=200, help="final fixed-seed evaluation (0 = skip)")
+    a("--eval-games", type=int, default=50, help="final fixed-seed evaluation (0 = skip; 200 for a result, 50 to screen)")
     a("--eval-every", type=float, default=0, help="also evaluate every N agent steps")
     a("--eval-every-games", type=int, default=64)
     a("--min-type-entropy", type=float, default=0.05)
@@ -123,7 +130,7 @@ def main(argv=None):
     state = torch.load(out / "state.pt", weights_only=False) if cfg.resume else None
 
     half = cfg.envs // 2
-    kw = dict(preset=cfg.preset, threads=cfg.threads, frameskip=cfg.frameskip, reward=json.loads(cfg.reward), max_minutes=cfg.max_minutes)
+    kw = dict(preset=cfg.preset, threads=cfg.threads, frameskip=cfg.frameskip, reward=json.loads(cfg.reward), max_minutes=cfg.max_minutes, foe_power=cfg.foe_power, agent_hero=cfg.agent_hero)
     envs = [MoonEnv(num_envs=half, seed=cfg.seed * 1000 + h, **kw) for h in (0, 1)]
     for e in envs:
         e.reset()
@@ -132,6 +139,12 @@ def main(argv=None):
     obs_n, mask_n = envs[0].obs_size, envs[0].action_masks.shape[1]
     stat_names = envs[0].stat_names
     policy = Policy(obs_n, envs[0].action_dims, cfg.hidden, cfg.layers)
+    if cfg.init:
+        policy.load_state_dict(torch.load(cfg.init, weights_only=False)["state"])
+    ref = None
+    if cfg.init and cfg.kl_ref > 0:
+        from moonrl.policy import load as load_policy
+        ref = load_policy(cfg.ref or cfg.init)
     opt = torch.optim.Adam(policy.parameters(), lr=cfg.lr, eps=1e-5)
     scale = RewardScale(N, cfg.gamma) if cfg.norm_reward else None
 
@@ -166,15 +179,25 @@ def main(argv=None):
         if scale and state["scale"]:
             scale.count, scale.mean, scale.var = state["scale"]
     evals = json.loads((out / "eval.json").read_text()) if cfg.resume and (out / "eval.json").exists() else []
-    next_eval = cfg.eval_every if cfg.eval_every > 0 else float("inf")
     v_hist = []
     low_ent = 0
     high_v = 0
+    updates = 0
+
+    next_save = step + cfg.save_every
+    next_eval = (step // cfg.eval_every + 1) * cfg.eval_every if cfg.eval_every > 0 else float("inf")  # after resume too
 
     def mark(ev):  # milestones come from fixed-seed evaluations (training wins count 30-min draws as 0.5)
         for m in WIN_MILESTONES:
             if str(m) not in milestones and ev["win_rate"] >= m:
                 milestones[str(m)] = {"step": ev["step"], "seconds": ev["seconds"]}
+
+    def checkpoint():  # weights + everything --resume needs; also every --save-every steps, so a killed run keeps its work
+        save(policy, out / "model.pt", step=step)
+        torch.save({"policy": policy.state_dict(), "opt": opt.state_dict(), "step": step, "train_secs": train_secs, "episodes": episodes,
+                    "best_ret": best_ret, "best_ret_step": best_ret_step, "milestones": milestones, "window": list(window),
+                    "scale": (scale.count, scale.mean, scale.var) if scale else None}, out / "state.pt")
+        (out / "eval.json").write_text(json.dumps(evals, indent=1))
 
     def act_half(h, t):
         e = envs[h]
@@ -247,7 +270,13 @@ def main(argv=None):
                 ad = (ad - ad.mean()) / (ad.std() + 1e-8)
                 pg = torch.max(-ad * ratio, -ad * ratio.clamp(1 - cfg.clip, 1 + cfg.clip)).mean()
                 vl = 0.5 * (value - b_ret[idx]).square().mean()
-                loss = pg + cfg.vf * vl - cfg.ent * ent.mean()
+                loss = cfg.vf * vl if updates < cfg.vf_warmup else pg + cfg.vf * vl - cfg.ent * ent.mean()
+                if ref is not None:
+                    with torch.no_grad():
+                        lr_ref, _, _, _ = ref.evaluate(b_obs[idx], b_mask[idx], b_act[idx])
+                    lr_ref = lr_ref.clamp_min(-30)
+                    d = lr_ref - lp
+                    loss = loss + cfg.kl_ref * ((d.exp() - 1) - d).mean()  # k3 estimate of KL(pi || ref)
                 opt.zero_grad()
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(policy.parameters(), cfg.max_grad)
@@ -257,6 +286,7 @@ def main(argv=None):
                     kl = ((ratio - 1) - lr_).mean()
                     cf = ((ratio - 1).abs() > cfg.clip).float().mean()
                 stats.append([pg.item(), vl.item(), ent.mean().item(), tent.mean().item(), kl.item(), cf.item()])
+        updates += 1
         train_secs += time.perf_counter() - t_start
         pg_l, v_l, ent_m, tent_m, kl_m, cf_m = np.mean(stats, 0)
 
@@ -268,12 +298,15 @@ def main(argv=None):
 
         eval_win = ""
         if step >= next_eval:
-            ev = evaluate(policy, cfg.preset, cfg.eval_every_games, frameskip=cfg.frameskip)
+            ev = evaluate(policy, cfg.preset, cfg.eval_every_games, frameskip=cfg.frameskip, agent_hero=cfg.agent_hero)
             ev.update(step=step, seconds=round(train_secs, 1))
             evals.append(ev)
             eval_win = round(ev["win_rate"], 4)
             mark(ev)
             next_eval += cfg.eval_every
+        if cfg.save_every and step >= next_save:
+            checkpoint()
+            next_save += cfg.save_every
 
         curve.writerow([step, round(train_secs, 2), round(step / train_secs), episodes, round(ws["return"], 3), round(ws["win"], 4),
                         round(ws["kills"], 3), round(ws["deaths"], 3), round(ws["cs"], 2), round(ws["gold"], 1), round(ws["minutes"], 2),
@@ -308,13 +341,10 @@ def main(argv=None):
     for e in envs:
         e.close()
     curve_f.close()
-    save(policy, out / "model.pt", step=step)
-    torch.save({"policy": policy.state_dict(), "opt": opt.state_dict(), "step": step, "train_secs": train_secs, "episodes": episodes,
-                "best_ret": best_ret, "best_ret_step": best_ret_step, "milestones": milestones, "window": list(window),
-                "scale": (scale.count, scale.mean, scale.var) if scale else None}, out / "state.pt")
+    checkpoint()
     final = None
     if cfg.eval_games:
-        final = evaluate(policy, cfg.preset, cfg.eval_games, frameskip=cfg.frameskip, record_dir=out / "replays")
+        final = evaluate(policy, cfg.preset, cfg.eval_games, frameskip=cfg.frameskip, record_dir=out / "replays", agent_hero=cfg.agent_hero)
         final.update(step=step, seconds=round(train_secs, 1))
         evals.append(final)
         mark(final)

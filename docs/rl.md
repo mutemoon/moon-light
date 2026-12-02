@@ -22,6 +22,7 @@ python/.venv/bin/python python/bench.py --envs 64 --steps 12000   # 端到端吞
 | 换边 | `swap_sides`：按种子随机换边；观测与动作都在己方坐标系（己方基地在左下），红方镜像 |
 | 一步 | 应用动作 → 自动加点出装（`ai.upkeep`，同机器人）→ 推进 `frameskip` 帧（默认 4 = 133ms，7.5 次/秒） |
 | 结束 | 胜负 = terminal；超过 `max_minutes`（默认 30）= truncation；同一步内自动重开，该行即新局首个观测 |
+| 1v1 | 只出中路兵（`waves` 位掩码，存入回放头）；绳 `leash` 1500（15 米）：离中路中线超出（己方基地除外）每步 `off_lane` −0.02，连续 5 秒（`leash_grace`）判负 |
 | 迷雾 | 默认开：只看得到 `g.seen` 为真的单位（与机器人同等信息）；`fog:false` 全开 |
 | 确定 | 结果只取决于种子与动作序列，与线程数无关；智能体的落点取 1/8 单位（回放精度）；改 sim 后 `simbench -- 1 1 verify` 摘要须不变 |
 
@@ -54,7 +55,7 @@ python/.venv/bin/python python/bench.py --envs 64 --steps 12000   # 端到端吞
 | 经验 | +0.0005 每点 |
 | 对敌方英雄伤害 / 承受伤害 | +0.001 / −0.0005 每点 |
 
-局末写 `stats`：return steps win kills deaths assists cs gold dealt taken minutes level（`info["episode"]` 为均值）。
+局末写 `stats`：return steps win kills deaths assists cs gold dealt taken minutes level off_lane forfeit（`info["episode"]` 为均值）。
 
 ## 吞吐（M2 4P+4E，64 局，整局平均，2026-12-01，负载 5–9）
 | 配置 | 智能体步/秒 | 帧/秒 |
@@ -64,7 +65,7 @@ python/.venv/bin/python python/bench.py --envs 64 --steps 12000   # 端到端吞
 | 1v1，仅调用 | 34,800 | 139,400 |
 | 同时 simbench 8 线程全机器人局 | — | 156,000 |
 
-单线程实测观测与动作每步约 5µs（一帧约 26µs）；瓶颈是 sim 本身。基线：机器人隙 5v5 胜率 0.27、1v1 胜率 0.07（各 400 局）。
+单线程实测观测与动作每步约 5µs（一帧约 26µs）；瓶颈是 sim 本身。基线：机器人隙 5v5 胜率 0.27、1v1 胜率 0.025（只出中路兵；三路出兵时 0.07）（各 400 局）。
 
 ## 训练（python/train_ppo.py，torch CPU 单线程）
 | 项 | 定 |
@@ -72,8 +73,7 @@ python/.venv/bin/python python/bench.py --envs 64 --steps 12000   # 端到端吞
 | 装 | `uv pip install -p python/.venv/bin/python -e 'python[train]'` |
 | 跑 | `lockf /tmp/moba-bench.lock python/.venv/bin/python python/train_ppo.py --minutes 12 --eval-every 3e6 --tag T`；`--resume 目录 --stop-at 步` 续训 |
 | 评测 | `moonrl.evaluate`：种子 1000003 的固定 200 局（1v1/5v5），平局记 0.5，与 rl-bench 基线同口径；训练时间不含评测。`--record 目录` 每局存回放（约 60KB），训练结束的评测自动存到 `runs/<id>/replays`；`zig build run -Doptimize=fast -- --replay 目录` 看；`rl-bench -- replay` 校验录制逐位重放 |
-| 记录 | 每次一行 `python/experiments.jsonl`（配置、种子、步数、秒、止损原因、评测、里程碑）；曲线 `python/runs/<id>/curve.csv`；`plot.py [--tag T --metric cs\|win] [--table]` |
-| 淘汰 | `asha.py --grid '{"lr":[..]}' --seeds 2 --rungs 2e6,4e6,8e6 -- 共同参数`：每轮按种子均值砍半；NaN、价值爆炸、熵塌缩记 −∞ |
-| 网络 | 1352→256→256 共享躯干；类型与目标头带掩码，目标在类型之后采样（attack 不选空目标）；该类型不用的头不计 logp/熵 |
-| 现最好 | 1v1：`--max-minutes 10 --lr 1e-3 --ent 0.02 --reward '{"gold":0.01,"xp":0.002,"taken":-0.0002,"death":-0.5}'`，12 分钟 1300 万步，评测 0.11（基线 0.07）、补刀 84 |
-| 坑 | 默认奖励 + 30 分钟局：出线被打死后学会躲泉水（评测 0.035）；10 分钟截断当终局处理（未自举）；同批局同时截断，曲线成台阶 |
+| 记录 | 每次一行 `python/experiments.jsonl`（配置、种子、步数、秒、止损原因、评测、里程碑）；曲线 `python/runs/<id>/curve.csv`；`plot.py [--tag T --metric cs\|win] [--table]`；`asha.py --grid JSON --seeds 2 --rungs 2e6,4e6 -- 参数` 逐轮砍半 |
+| 路线 | 先模仿再强化：`bc.py --agent-hero H`（`teacher` 模式下机器人大脑每步决策、转译成动作并执行，在线学，约 100 秒）→ `train_ppo.py --init 模型 --kl-ref 0.2 --vf-warmup 10 --lr 1e-4 --ent 0.003`（默认奖励，30 分钟局） |
+| 结果 | 磐镜像 1v1：模仿 0.15 → +PPO 900 万步 0.44（200 局）；纯 PPO 5000 万步 0。隙 1v1 全部 ≈0（机器人隙 0.025，数值大加也仅 0.094）；隙 5v5 模仿 0.30（基线 0.26），PPO 600 万步未再涨 |
+| 坑 | 纯 PPO：默认奖励学会躲泉水，重罚挨打/阵亡则只求不死；PPO 接模仿不加 KL 会忘掉所学（0.21→0.03）；示范模式里 R 三段只转译第一段 |

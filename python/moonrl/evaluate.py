@@ -1,6 +1,6 @@
 """Fixed evaluation protocol: the same `games` matches (one per env row, seeds fixed by `seed`) against bot 磐.
 
-Win rate counts a 30-minute draw as 0.5, as `zig build rl-bench -- baseline` does (bot 隙: 5v5 0.27, 1v1 0.07).
+Win rate counts a 30-minute draw as 0.5, as `zig build rl-bench -- baseline` does (bot 隙: 5v5 0.27, 1v1 mid-only 0.025).
 Rows that finish early keep playing until every row has finished once; only the first episode of each row counts.
 `record_dir`: also save each counted match as a replay there (`zig build run -- --replay DIR` to watch).
 """
