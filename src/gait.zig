@@ -33,27 +33,36 @@ fn bump(t: f32) f32 {
 
 /// Feet, hips and pelvis for a phase. Stance feet move back at exactly ground speed.
 pub fn lower(phase: f32, half: f32) Lower {
+    return lowerStyled(phase, half, .{ .asym = 0.08 });
+}
+
+/// Hero-parameterized stride cycle: symmetric by default, asymmetric when `g.asym > 0`.
+pub fn lowerStyled(phase: f32, half: f32, g: rig.Gait) Lower {
     var q: rig.Pose = .{};
     var x: [2]f32 = undefined;
     var load: [2]f32 = .{ 0, 0 }; // weight on each foot, early stance heaviest
-    for ([_]f32{ 0, left_at }, 0..) |off, i| {
+    const half_s = half * g.stride_k;
+    const left_off = pi * (1.0 + g.asym);
+    const z_r: f32 = if (g.asym > 0) 0.17 else 0.16;
+    const z_l: f32 = if (g.asym > 0) -0.15 else -0.16;
+    for ([_]f32{ 0, left_off }, 0..) |off, i| {
         const ph = @mod(phase - off, 2 * pi) / (2 * pi);
         const right = i == 0;
-        var f: [3]f32 = .{ 0, 0.10, if (right) @as(f32, 0.17) else -0.15 };
+        var f: [3]f32 = .{ 0, 0.10, if (right) z_r else z_l };
         var toe: f32 = 0;
         const c: f32 = -0.01; // planted range sits a touch behind the hip: the heel lift buys reach at the back
         if (ph < stance) {
             const t = ph / stance;
-            f[0] = c + half * (1 - 2 * t);
+            f[0] = c + half_s * (1 - 2 * t);
             toe = if (t > 0.72) -(t - 0.72) * 2.4 else if (t < 0.14) (0.14 - t) * 2.6 else 0;
             f[1] += @max(0, t - 0.72) * 0.26;
             load[i] = bump(t / 0.62);
         } else {
             const t = (ph - stance) / (1 - stance);
             const e = t * t * (3 - 2 * t);
-            f[0] = c + half * (-1 + 2 * e);
+            f[0] = c + half_s * (-1 + 2 * e);
             // Lift scales with the stride: a shuffle barely clears the ground.
-            const lift = 0.06 + 0.42 * half;
+            const lift = 0.06 + 0.42 * half_s;
             f[1] += 0.073 * (1 - t) * (1 - t) + @sin(t * pi) * lift;
             f[2] += (if (right) @as(f32, 0.025) else -0.02) * @sin(t * pi); // swing foot clears the planted ankle
             toe = -0.6 * (1 - t) + 0.32 * t;
@@ -67,13 +76,108 @@ pub fn lower(phase: f32, half: f32) Lower {
             q.toe[1] = toe;
         }
     }
-    const k = half / full;
-    // Lands heavy on the slumped left side, lighter on the right.
-    const drop = 0.018 * load[0] + 0.03 * load[1];
+    const k = half_s / full;
+    const bounce = g.bounce * @abs(@sin(phase)) * k;
     const lead = (x[0] - x[1]) / (2 * full);
-    q.hip = .{ 0.03, -0.085 - drop * k, (0.028 * load[0] - 0.042 * load[1]) * k };
-    q.hip_r = .{ -0.10 - drop * k, (0.08 * load[0] - 0.11 * load[1]) * k, 0.06 + 0.11 * lead };
+    if (g.asym > 0) {
+        // Lands heavy on the slumped left side, lighter on the right.
+        const drop = 0.018 * load[0] + 0.03 * load[1];
+        q.hip = .{ 0.03, -0.085 - drop * k + bounce, (0.028 * load[0] - 0.042 * load[1]) * k };
+        q.hip_r = .{ -0.10 - drop * k, (0.08 * load[0] - 0.11 * load[1]) * k, 0.06 + 0.11 * lead };
+    } else {
+        const drop = 0.022 * (load[0] + load[1]);
+        q.hip = .{ 0.02, -0.075 - drop * k + bounce, 0.03 * (load[0] - load[1]) * k };
+        q.hip_r = .{ -0.08 - drop * k, 0.09 * (load[0] - load[1]) * k, 0.12 * lead };
+    }
     return .{ .pose = q, .lead = lead };
+}
+
+fn ease(x: f32) f32 {
+    const t = std.math.clamp(x, 0, 1);
+    return t * t * (3 - 2 * t);
+}
+
+fn mix(a: f32, b: f32, t: f32) f32 {
+    return a + (b - a) * t;
+}
+
+fn mix3(a: [3]f32, b: [3]f32, t: f32) [3]f32 {
+    return .{ mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t) };
+}
+
+/// Full-body procedural locomotion: hero-specific running posture, start/stop accel lean, turn banking, stun & recall.
+pub fn locomotion(set: *const rig.Set, phase: f32, run_in: f32, stride_v: f32, turn: f32, accel: f32, time: f32, dash: bool, stun: bool, recall: bool) rig.Pose {
+    var q: rig.Pose = set.stance;
+    const idle = 1 - @min(run_in, 1);
+    const r = @min(run_in, 1);
+    const br = @sin(time * 1.7);
+    q.chest[0] += br * 0.022 * idle;
+    q.hand_r[1] += br * 0.008 * idle;
+    q.hand_l[1] += br * 0.012 * idle;
+    q.head[1] += @sin(time * 0.9) * 0.03 * idle;
+    const g = set.gait;
+    if (r > 0.01) {
+        const lo = lowerStyled(phase, stride_v, g);
+        const ld = lo.lead;
+        const c2 = @cos(phase * 2);
+        var run_q = lo.pose;
+        run_q.spine = .{ g.torso_pitch, -g.torso_roll * run_q.hip_r[1], -0.07 * ld };
+        run_q.chest = .{ g.torso_pitch * 0.75, -0.3 * run_q.hip_r[1], -0.04 - 0.13 * ld };
+        run_q.head = .{ 0.18, -0.3 * run_q.hip_r[1], -0.06 + 0.07 * ld };
+        run_q.hand_r = .{ g.hand_r[0] - g.swing_r * ld, g.hand_r[1] + 0.02 * c2, g.hand_r[2] };
+        run_q.weapon = .{ g.weapon[0] + 0.05 * c2, g.weapon[1] + 0.10 * ld, g.weapon[2] };
+        run_q.shield = .{ g.shield[0] - 0.04 * c2, g.shield[1] - 0.08 * ld, g.shield[2] };
+        run_q.hand_l = .{ g.hand_l[0] + g.swing_l * ld, g.hand_l[1] + 0.03 * ld * ld, g.hand_l[2] };
+        const legs = ease(r / 0.25);
+        const body = ease(r);
+        const idle_q = q;
+        q = rig.lerp(idle_q, run_q, body);
+        inline for (.{ "foot_r", "foot_l", "toe", "hip" }) |n| @field(q, n) = mix3(@field(idle_q, n), @field(run_q, n), legs);
+    }
+    const accel_p = std.math.clamp(accel, -1, 1);
+    if (accel_p > 0.02) {
+        q.spine[0] -= accel_p * 0.14;
+        q.chest[0] -= accel_p * 0.10;
+        q.hip[0] += accel_p * 0.04;
+    } else if (accel_p < -0.02) {
+        const brk = -accel_p;
+        q.spine[0] += brk * 0.12;
+        q.chest[0] += brk * 0.08;
+        q.hip[1] -= brk * 0.04;
+        q.hip[0] -= brk * 0.03;
+    }
+    q.spine[0] -= set.lean;
+    q.chest[0] -= set.lean * 0.6;
+    q.head[0] += set.lean * 0.8;
+    q.hip[0] += set.lean * 0.15;
+    if (dash) {
+        q = set.dash;
+    } else if (recall and !stun) {
+        if (set.recall) |rc| {
+            q = rc.sample(@mod(time, rc.length()));
+        } else {
+            const breath = @sin(time * 2.6);
+            q.hip[1] -= 0.10;
+            q.spine[0] = 0.04;
+            q.chest[0] = 0.06;
+            q.head[0] = -0.14 + breath * 0.03;
+            q.hand_l = .{ 0.32, -0.06 + breath * 0.03, 0.04 };
+            q.hand_r = .{ 0.18, -0.34, 0.20 };
+            q.fx[0] = 0.65 + 0.35 * breath;
+        }
+    }
+    if (stun) {
+        const w = @sin(time * 7);
+        q.hip[1] -= 0.10;
+        q.spine[0] -= 0.16;
+        q.chest[1] += w * 0.12;
+        q.head = .{ 0.10, w * 0.25, @cos(time * 5) * 0.3 };
+        q.hand_l = .{ 0.10, -0.50, -0.16 };
+    }
+    q.hip_r[1] += turn * 0.4;
+    q.chest[1] += turn * 0.22;
+    q.head[2] += turn * 0.30;
+    return q;
 }
 
 test "planted feet keep pace with the ground and stay within reach" {

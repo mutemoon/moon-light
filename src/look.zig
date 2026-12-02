@@ -19,8 +19,10 @@ pub fn u(x: f32, y: f32) Vec2 {
 const Vec3 = math.Vec3;
 const Kind = game.data.HeroKind;
 const step: f32 = 1.0 / 60.0;
-/// Clear stretch of lane where heroes are reviewed.
+/// Clear stretch of lane where heroes are reviewed (open_x/open_y = open river mouth).
 pub const arena: f32 = 39;
+const open_x: f32 = 53;
+const open_y: f32 = 53;
 
 pub fn levelTo(g: *game.Game, lv: u8) void {
     const h = g.w.get(g.player, .hero).?;
@@ -257,12 +259,12 @@ fn animSheet(a: *App, topic: []const u8, kind: Kind) !void {
         try sandbox(a, kind);
         const g = a.g;
         const far = row == 1 or row == 2;
-        for (g.heroes[1], 0..) |e, i| g.teleport(e, if (far and i == 0) u(arena + 1.9, 38.0) else u(100, 60));
+        for (g.heroes[1], 0..) |e, i| g.teleport(e, if (far and i == 0) u(open_x + 1.9, open_y - 1.0) else u(100, 60));
         closeUp(a);
         try warm(a, 0.3);
         var span: f32 = 1.0;
         switch (row) {
-            0 => g.command(g.player, .{ .move = u(arena + 16, 30) }),
+            0 => g.command(g.player, .{ .move = u(open_x + 16, open_y - 9) }),
             1, 2 => {
                 g.command(g.player, .{ .attack = g.heroes[1][0] });
                 span = 0.8;
@@ -274,7 +276,7 @@ fn animSheet(a: *App, topic: []const u8, kind: Kind) !void {
             },
             else => {
                 span = if (row == 6) 1.1 else 0.9;
-                g.command(g.player, .{ .cast = .{ .slot = @intCast(row - 3), .at = u(arena + 6, 38) } });
+                g.command(g.player, .{ .cast = .{ .slot = @intCast(row - 3), .at = u(open_x + 6, open_y - 1.0) } });
             },
         }
         var t: f32 = 0;
@@ -332,11 +334,11 @@ fn castSheet(a: *App, topic: []const u8, kind: Kind, key: u8) !void {
     a.cam.zoom = if (slot == 3) 14 else 10.5;
     a.cam.pitch = 0.80;
     a.cam.up0 = 0.6;
-    a.cam.at = if (slot == 2) u(arena + 2.6, 39) else u(arena + 1.6, 39);
+    a.cam.at = if (slot == 2) u(open_x + 2.6, open_y) else u(open_x + 1.6, open_y);
     primeKit(g, kind);
     try warm(a, 0.25);
-    if (slot < 4 and kind == .ash) @import("look_ash.zig").cast(a, slot, u(arena + 5, 39)) else if (slot < 4) g.command(g.player, .{ .cast = .{ .slot = slot, .at = u(arena + 5, 39) } }) else {
-        g.teleport(g.heroes[1][0], u(arena + 2, 39));
+    if (slot < 4 and kind == .ash) @import("look_ash.zig").cast(a, slot, u(open_x + 5, open_y)) else if (slot < 4) g.command(g.player, .{ .cast = .{ .slot = slot, .at = u(open_x + 5, open_y) } }) else {
+        g.teleport(g.heroes[1][0], u(open_x + 2, open_y));
         g.command(g.player, .{ .attack = g.heroes[1][0] });
     }
     const times: [15]f32 = if (slot == 3)
@@ -371,7 +373,7 @@ fn hitSheet(a: *App, topic: []const u8, kind: Kind) !void {
         var tq = g.w.query(&.{ .tower, .attack });
         while (tq.next()) |tw| tw.get(.attack).cd = 1e9; // nobody else joins in
         for (g.heroes[1]) |e| g.teleport(e, u(110, 60));
-        const mid = u(arena + 2, 39);
+        const mid = u(open_x + 2, open_y);
         var dst = g.heroes[1][0];
         if (row.minion) {
             dst = g.spawnMinion(.melee, 1, 1, mid, false);
@@ -411,18 +413,18 @@ pub fn sandbox(a: *App, kind: Kind) !void {
     try a.newGame(.{ .seed = 7, .player = kind, .sandbox = true });
     const g = a.g;
     levelTo(g, 18);
-    g.teleport(g.player, u(arena, 39));
+    g.teleport(g.player, u(open_x, open_y));
     g.w.get(g.player, .pos).?.face = 0;
     for (g.heroes[1], 0..) |e, i| g.teleport(e, switch (i) {
-        0 => u(arena + 4.2, 40.6),
-        1 => u(arena + 4.6, 37.2),
+        0 => u(open_x + 4.2, open_y + 1.6),
+        1 => u(open_x + 4.6, open_y - 1.8),
         else => u(110, 60),
     });
     for (g.heroes[1]) |e| {
         g.w.get(e, .attack).?.cd = 1e9;
         g.w.get(e, .buffs).?.add(.{ .kind = .regen, .value = 3000, .time = 1e9 });
     }
-    a.cam = .{ .at = u(arena + 2, 39), .locked = false, .zoom = 17 };
+    a.cam = .{ .at = u(open_x + 2, open_y), .locked = false, .zoom = 17 };
     for (0..45) |_| {
         g.tick();
         g.events.clearRetainingCapacity();
@@ -440,7 +442,7 @@ fn fx(a: *App, topic: []const u8, kind: Kind) !void {
         // Row 0 is the basic attack.
         if (row == 0) g.command(g.player, .{ .attack = g.heroes[1][0] }) else {
             primeKit(g, kind);
-            g.command(g.player, .{ .cast = .{ .slot = @intCast(row - 1), .at = u(arena + 4.5, 39) } });
+            g.command(g.player, .{ .cast = .{ .slot = @intCast(row - 1), .at = u(open_x + 4.5, open_y) } });
         }
         var t: f32 = 0;
         for (times) |at| {

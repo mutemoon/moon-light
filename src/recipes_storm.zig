@@ -1,10 +1,12 @@
-//! 霆 (Storm): 奔雷电弧拖尾、重啮交叉雷爪、落霆延迟落雷柱、天倾震撼熄灭防御塔。
+//! 霆 (Storm): 双持 3D 雷爪丝带、奔雷电弧、重啮裂爪印记与狂噬回血、落霆垂直天雷柱、天倾震撼熄塔。
 const std = @import("std");
 const math = @import("math");
 const game = @import("sim/game.zig");
+const state = @import("view_state.zig");
 const Builder = @import("gfx/builder.zig").Builder;
 const vfx = @import("vfx.zig");
 const anim = @import("anim.zig");
+const clips = @import("clips_storm.zig");
 const style = @import("style.zig");
 const data = game.data;
 const Vec2 = math.Vec2;
@@ -14,84 +16,167 @@ const at = vfx.at;
 const dir3 = vfx.dir3;
 const k3 = vfx.k3;
 const m3 = vfx.m3;
+const pi = std.math.pi;
 const hue = style.hue[@intFromEnum(data.HeroKind.storm)];
+const gold = style.gold;
 const moon = style.moon;
 const toM: f32 = 1.0 / game.map.unit_per_m;
 
 fn wm(p: Vec2) Vec2 {
     return p.mul(toM);
 }
+fn mm(x: f32) f32 {
+    return x * toM;
+}
 
-pub fn cast(v: *Vfx, c: anytype) void {
-    v.anims.get(c.src).play(anim.clips(.storm).casts[c.slot]);
+pub fn cast(v: *Vfx, g: *game.Game, c: anytype) void {
+    _ = g;
+    v.anims.get(c.src).play(clips.casts[c.slot]);
     const p = wm(c.p);
     switch (c.a.style) {
         .storm_q => v.flash(at(p, 1.0), 0.9, hue, 0.16),
         .storm_w => v.flecks(at(p, 1.0), dir3(c.dir), 8, hue, 6.5),
         .storm_e => v.flash(at(p, 1.6), 1.1, hue, 0.20),
         .storm_r => {
-            v.shock(p, 3.0, 0.35, hue);
-            v.flash(at(p, 1.5), 1.5, m3(hue, moon, 0.4), 0.24);
+            v.shock(p, 2.4, 0.30, hue);
+            v.flash(at(p, 1.5), 1.1, m3(hue, moon, 0.35), 0.18);
         },
         else => {},
     }
 }
 
-pub fn release(v: *Vfx, c: anytype) void {
-    const p = wm(c.p);
-    if (c.a.style == .storm_w) {
-        v.splinter(at(p, 1.0), dir3(c.dir + 0.3), 2.4, 0.18, k3(hue, 1.6), 0.18, .cut);
-        v.splinter(at(p, 1.0), dir3(c.dir - 0.3), 2.4, 0.18, k3(moon, 1.4), 0.18, .cut);
-    }
+pub fn release(v: *Vfx, g: *game.Game, c: anytype) void {
+    _ = v;
+    _ = g;
+    _ = c;
 }
 
-pub fn kit(v: *Vfx, k: anytype) void {
+pub fn area(v: *Vfx, e: anytype) void {
+    _ = v;
+    _ = e;
+}
+
+pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
+    _ = g;
     const p = wm(k.p);
+    const to = wm(k.to);
+    const ang = if (p.sub(to).len() > 0.05) p.sub(to).angle() else 0;
     switch (k.tag) {
+        .storm_w => {
+            const enraged = k.seg >= 1;
+            if (enraged) v.anims.get(k.src).play(&clips.w_bite);
+            const w_col = if (enraged) gold else hue;
+            const len: f32 = if (enraged) 2.8 else 2.2;
+            const thick: f32 = if (enraged) 0.22 else 0.16;
+            v.splinter(at(p, 1.0), dir3(ang + 0.45), len, thick, k3(w_col, 1.6), 0.22, .cut);
+            v.splinter(at(p, 1.0), dir3(ang - 0.45), len, thick, k3(moon, 1.5), 0.22, .cut);
+            v.flecks(at(p, 1.0), dir3(ang), if (enraged) 14 else 8, w_col, 7.5);
+            if (enraged) {
+                v.shock(p, 2.2, 0.28, hue);
+                v.flash(at(p, 1.0), 1.3, gold, 0.20);
+                v.ripple(to, 1.6, 0.32, style.ui.good, -1);
+                v.bump(p, 0.22);
+            }
+        },
         .storm_e => {
-            const rr = data.hero(.storm).abilities[2].radius * toM;
-            v.shock(p, rr, 0.42, hue);
-            v.mark(.{ .p = p, .r = rr, .ry = 0, .dur = 0.50, .col = hue, .a = 0.78, .kind = .disc, .add = 1 });
-            v.flash(at(p, 1.6), 2.2, moon, 0.26);
-            v.light(at(p, 1.8), k3(hue, 2.8), rr + 3.0, 0.40);
+            if (k.seg == 0) {
+                v.motes(at(p, 0.4), 10, 1.2, hue, 2.8);
+                return;
+            }
+            const rr = mm(data.hero(.storm).abilities[2].radius);
+            v.mark(.{ .p = p, .r = rr * 0.96, .ry = 0, .dur = 1.0, .col = style.ink, .a = 0.50, .kind = .swirl, .add = 0 });
+            v.splinter(at(p, 0.0), .init(0, 1, 0), 9.5, 0.34, k3(moon, 1.8), 0.22, .cut);
+            v.splinter(at(p, 0.0), Vec3.init(0.06, 1, -0.04).norm(), 9.0, 0.22, k3(hue, 1.8), 0.26, .cut);
+            v.shock(p, rr, 0.40, hue);
+            for (0..6) |i| v.fissure(p, @as(f32, @floatFromInt(i)) * (pi / 3.0), rr * 0.90, 0.36, 1.2, if (i % 2 == 0) hue else moon);
+            v.flash(at(p, 1.4), 1.6, moon, 0.22);
+            v.light(at(p, 1.8), k3(hue, 2.5), rr + 3.0, 0.38);
             v.flecks(at(p, 0.8), .init(0, 1, 0), 18, hue, 9.0);
             v.bump(p, 0.26);
         },
         .storm_r => {
-            const rr = data.storm.r_tower_r * toM;
-            v.shock(p, rr, 0.60, hue);
-            v.dial(p, rr, 0.9, hue, 1);
-            v.fissure(p, 0, 3.6, 0.5, 1.2, hue);
-            v.fissure(p, 1.8, 3.6, 0.5, 1.2, moon);
-            v.flash(at(p, 1.6), 2.8, hue, 0.32);
-            v.light(at(p, 2.0), k3(hue, 3.0), rr + 3.0, 0.50);
+            const rr = mm(data.storm.r_tower_r);
+            v.mark(.{ .p = p, .r = rr * 0.95, .ry = 0, .dur = 1.2, .col = style.ink, .a = 0.56, .kind = .swirl, .add = 0 });
+            v.shock(p, rr, 0.50, hue);
+            for (0..6) |i| v.fissure(p, @as(f32, @floatFromInt(i)) * (pi / 3.0) + 0.2, 3.8, 0.45, 1.3, if (i % 2 == 0) hue else moon);
+            v.tiles(p, 2.2, 0, pi, 10, style.slate, 0.40, 0.9, 0.03);
+            v.flash(at(p, 1.5), 1.2, hue, 0.20);
+            v.light(at(p, 2.0), k3(hue, 1.7), rr + 2.5, 0.42);
             v.bump(p, 0.38);
         },
         else => {},
     }
 }
 
-pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, p: Vec2, dt: f32) void {
+pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: game.Entity, team: u8, st: *anim.State, p: Vec2, face: f32, dash: ?f32, dt: f32) void {
+    _ = e;
+    _ = face;
+    _ = dash;
     const sk_t = &h.kit.storm;
-    if (sk_t.q_t > 0) v.motes(at(p, 0.8), v.rate(14, dt), 0.7, hue, 2.2);
+    const tc = state.color(@intCast(team));
+    const o_opt = st.out;
+
+    // Dual 3D Lightning-Claw Ribbons on attacks, abilities & Q feral sprint.
+    if (st.clip) |c| {
+        const right_on = c == &clips.attack_a or c == &clips.w or c == &clips.w_bite or c == &clips.r;
+        const left_on = c == &clips.attack_b or c == &clips.w or c == &clips.w_bite or c == &clips.r;
+        const win = if (c.hit == 0) st.clip_t < 0.28 else (@abs(st.clip_t - c.hit) < 0.16);
+        const wide = c == &clips.w or c == &clips.w_bite or c == &clips.r;
+        if (win) {
+            if (right_on and st.nt >= 3) v.ribbon(b, st.trail[0..@min(st.nt, 22)], if (wide) 0.40 else 0.28, 0.24, hue, 1.35);
+            if (left_on and st.nt_l >= 3) v.ribbon(b, st.trail_l[0..@min(st.nt_l, 22)], if (wide) 0.40 else 0.28, 0.24, m3(hue, moon, 0.40), 1.35);
+        }
+    }
+
+    // Q feral sprint: crackling claws & trailing sparks.
+    if (sk_t.q_t > 0) {
+        if (o_opt) |o| {
+            v.line(b, o.grip, o.head, 0.036, hue, 0.90);
+            v.line(b, o.off_grip, o.off_head, 0.036, moon, 0.85);
+        }
+        if (st.nt >= 3) v.ribbon(b, st.trail[0..@min(st.nt, 16)], 0.24, 0.20, hue, 1.0);
+        if (st.nt_l >= 3) v.ribbon(b, st.trail_l[0..@min(st.nt_l, 16)], 0.24, 0.20, m3(hue, moon, 0.4), 1.0);
+        v.motes(at(p, 0.8), v.rate(14, dt), 0.7, hue, 2.2);
+    }
+
+    // W persistent claw mark on enemy.
+    if (sk_t.w_mark_t > 0 and g.aliveUnit(sk_t.w_mark_dst) != null) {
+        const tp = wm(g.w.get(sk_t.w_mark_dst, .pos).?.p);
+        if (v.visible(tp)) {
+            b.ring(tp, 1.05, 0.09, hue, 0.85);
+            v.part1(at(tp, 1.9), 0.26, k3(hue, 1.6));
+        }
+    }
+
+    // E pending lightning strike.
     if (sk_t.e_t > 0) {
         const ep = wm(sk_t.e_p);
-        const rr = data.hero(.storm).abilities[2].radius * toM;
+        const rr = mm(data.hero(.storm).abilities[2].radius);
         const frac = 1.0 - std.math.clamp(sk_t.e_t / data.storm.e_delay, 0, 1);
-        b.ring(ep, rr, 0.12, hue, 0.82);
+        b.ring(ep, rr, 0.10, tc, 0.80);
         b.decalX(ep, rr, rr, moon, 0.45 + 0.45 * frac, .dial, 0, frac, 0.07, 1, frac, 1);
+        v.line(b, at(ep, 6.5), at(ep, 0.2), 0.02 + 0.04 * frac, moon, 0.35 + 0.50 * frac);
     }
+
+    // R Storm God aura.
     if (sk_t.r_t > 0) {
         b.ring(p, 1.5, 0.11, hue, 0.75);
+        if (o_opt) |o| {
+            v.line(b, o.grip, o.head, 0.04, moon, 0.88);
+            v.line(b, o.off_grip, o.off_head, 0.04, moon, 0.88);
+        }
         v.motes(at(p, 1.2), v.rate(14, dt), 1.1, hue, 2.0);
     }
-    // Disabled towers crackle with storm lightning sparks!
+
+    // Disabled towers crackle with storm lightning arcs!
     var tq = g.w.query(&.{ .tower, .unit, .pos });
     while (tq.next()) |row| {
         if (row.get(.tower).disabled > 0) {
             const tp = wm(row.get(.pos).p);
             if (v.visible(tp)) {
                 b.ring(tp, 1.6, 0.10, hue, 0.75);
+                v.line(b, at(tp.add(.{ .x = 0.4, .y = 0 }), 0.2), at(tp.add(.{ .x = -0.3, .y = 0.3 }), 2.2), 0.032, hue, 0.85);
+                v.line(b, at(tp.add(.{ .x = -0.3, .y = 0.3 }), 2.2), at(tp.add(.{ .x = 0.2, .y = -0.3 }), 4.1), 0.032, moon, 0.88);
                 v.motes(at(tp, 3.2), v.rate(10, dt), 0.9, hue, 2.5);
             }
         }

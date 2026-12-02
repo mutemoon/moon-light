@@ -284,6 +284,7 @@ fn releaseW(g: *Game, e: Entity, h: *comp.Hero, frac: f32) void {
     }
     if (hit_any) addStack(h);
     g.emit(.{ .release = .{ .src = e, .slot = 1, .p = start, .dir = h.kit.plume.w_dir, .a = a } });
+    g.emit(.{ .kit = .{ .src = e, .tag = .plume_w, .p = start, .to = end, .seg = @intFromFloat(std.math.clamp(frac * 100.0, 0, 100)) } });
 }
 
 fn castE(g: *Game, e: Entity, a: *const Ability, cursor: Vec2) void {

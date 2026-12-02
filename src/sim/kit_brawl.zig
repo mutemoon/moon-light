@@ -146,7 +146,8 @@ fn castW(g: *Game, e: Entity, a: *const Ability, cursor: Vec2) void {
             g.hit(.{ .src = e, .dst = r.e, .amount = phys_dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .brawl_w });
         }
     }
-    g.emit(.{ .kit = .{ .src = e, .tag = .brawl_w, .p = pos.p, .to = dir } });
+    const grit_pct: u8 = @intFromFloat(std.math.clamp(spent / @max(g.w.get(e, .health).?.max * tune.grit_cap_pct, 1.0) * 100.0, 0, 100));
+    g.emit(.{ .kit = .{ .src = e, .tag = .brawl_w, .p = pos.p, .to = dir, .seg = grit_pct } });
 }
 
 fn castE(g: *Game, e: Entity, a: *const Ability, dmg: f32, cursor: Vec2) void {
@@ -185,7 +186,7 @@ fn castE(g: *Game, e: Entity, a: *const Ability, dmg: f32, cursor: Vec2) void {
             if (both) tb.add(.{ .kind = .stun, .time = stun_dur }) else tb.add(.{ .kind = .slow, .value = tune.e_slow, .time = tune.e_slow_dur });
         }
     }
-    g.emit(.{ .kit = .{ .src = e, .tag = .brawl_e, .p = pos.p, .to = dir } });
+    g.emit(.{ .kit = .{ .src = e, .tag = .brawl_e, .p = pos.p, .to = dir, .seg = if (both) 1 else 0 } });
 }
 
 fn castR(g: *Game, e: Entity, a: *const Ability, cursor: Vec2) void {

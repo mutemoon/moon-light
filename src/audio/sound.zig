@@ -203,10 +203,10 @@ pub const Sound = struct {
             .kit => |k| switch (k.tag) {
                 .reassemble => s.at(ear, .r_return, k.p),
                 .vault, .launch, .cord_hook => s.at(ear, .e_dash, k.p),
-                .slash, .pyre_q, .shard_q, .glint_vital, .grit_q => s.at(ear, .q_hit, k.p),
-                .pyre_tether, .glint_parry, .plume_e, .brawl_w => s.at(ear, .w_hit, k.p),
-                .pyre_pull, .storm_e, .brawl_e => s.at(ear, .e_hit, k.p),
-                .pyre_ult, .shard_r, .glint_zone, .plume_cage, .cord_cage, .grit_r, .soot_realm, .storm_r, .brawl_r => s.at(ear, .r_burst, k.p),
+                .slash, .pyre_q, .shard_q, .glint_vital, .cord_q, .grit_q, .soot_q => s.at(ear, .q_hit, k.p),
+                .pyre_tether, .glint_parry, .plume_w, .plume_e, .soot_w, .storm_w, .brawl_w => s.at(ear, .w_hit, k.p),
+                .pyre_pull, .grit_e, .soot_e, .storm_e, .brawl_e => s.at(ear, .e_hit, k.p),
+                .pyre_ult, .shard_r, .glint_r, .glint_zone, .plume_cage, .cord_cage, .grit_r, .soot_realm, .storm_r, .brawl_r => s.at(ear, .r_burst, k.p),
                 .plant, .perch, .ash_end, .soot_aura => {},
             },
             .shot => |x| if (g.w.get(x.src, .unit)) |u| switch (u.kind) {

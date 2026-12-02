@@ -31,12 +31,14 @@ fn mm(x: f32) f32 {
     return x * toM;
 }
 
-pub fn cast(v: *Vfx, c: anytype) void {
+pub fn cast(v: *Vfx, g: *game.Game, c: anytype) void {
+    _ = g;
     v.anims.get(c.src).play(clips.casts[c.slot]);
 }
 
 /// Windup finished: what leaves the body. Ground damage is drawn by `area`.
-pub fn release(v: *Vfx, c: anytype) void {
+pub fn release(v: *Vfx, g: *game.Game, c: anytype) void {
+    _ = g;
     const cp = wm(c.p);
     switch (c.a.style) {
         .mend => { // gold runs inward along the ground, then the seams shut
@@ -124,7 +126,8 @@ pub fn area(v: *Vfx, g: *game.Game, e: anytype) void {
     }
 }
 
-pub fn reassemble(v: *Vfx, k: anytype) void {
+pub fn reassemble(v: *Vfx, g: *game.Game, k: anytype) void {
+    _ = g;
     const p = wm(k.p);
     v.anims.get(k.src).play(&clips.reform);
     v.mark(.{ .p = p, .r = 5.2, .ry = 0, .dur = 0.45, .col = gold, .a = 0.6, .kind = .ripple, .param = -1 });
@@ -137,8 +140,9 @@ pub fn reassemble(v: *Vfx, k: anytype) void {
         v.emit(.{ .kind = .spark, .n = 1, .p = at(p.add(Vec2.fromAngle(a).mul(4.6)), 0.3 + v.rnd() * 1.4), .dir = dir3(a + pi), .speed = .{ 12, 17 }, .spread = 0.02, .drag = 0.3, .life = .{ 0.24, 0.33 }, .s0 = 0.06, .col = k3(gold, 2.2), .stretch = 0.05 });
     }
     v.dial(p, 2.0, 0.9, gold, 1);
-    v.flash(at(p, 1.2), 2.0, gold, 0.30);
-    v.light(at(p, 1.2), k3(gold, 3.5), 8, 0.5);
+    v.halo(at(p, 1.2), 1.6, k3(gold, 1.3), 0.24);
+    v.flash(at(p, 1.2), 1.8, gold, 0.26);
+    v.light(at(p, 1.2), k3(gold, 3.2), 8, 0.5);
     v.bump(p, 0.45);
 }
 
@@ -155,7 +159,9 @@ fn sherdPos(o: anytype, i: usize) Vec3 {
 }
 
 /// Per frame: breathing kiln, weapon trails, telegraphs, dash wake, the open shell.
-pub fn live(v: *Vfx, b: Builder, h: anytype, team: u8, st: *anim.State, p: Vec2, face: f32, dash: ?f32, dt: f32) void {
+pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: anytype, e: game.Entity, team: u8, st: *anim.State, p: Vec2, face: f32, dash: ?f32, dt: f32) void {
+    _ = g;
+    _ = e;
     const o = st.out orelse return;
     const tc = state.color(@intCast(team));
     const def = data.hero(h.kind);
@@ -234,17 +240,20 @@ pub fn live(v: *Vfx, b: Builder, h: anytype, team: u8, st: *anim.State, p: Vec2,
     if (h.kit.shell > 0) {
         const left = h.kit.shell / kits.shell_time;
         const r = mm(def.abilities[3].radius);
+        const pulse = 0.75 + 0.25 * @sin(v.time * 5.2);
+        const urg = std.math.clamp(1 - h.kit.shell / 0.55, 0, 1);
         b.ring(p, r, 0.06, tc, 0.55);
         b.decalX(p, 1.4 + (r - 1.4) * left, 1.4 + (r - 1.4) * left, hue, 0.7, .ring, 0, 0.07, 0.06, 1, 0, 0);
         // Kintsugi filaments keep every sherd on its leash.
         for (0..8) |i| {
             const q = sherdPos(o, i);
-            v.line(b, o.chest, q, 0.018, gold, 0.55);
+            v.line(b, o.chest, q, 0.018 + 0.008 * urg, gold, 0.55 + 0.30 * urg);
             v.part1(q, 0.10, k3(gold, 0.6));
         }
         v.motes(at(p, 0.6), v.rate(26, dt), 0.5, hue, 2.4);
-        v.part1(o.chest, 1.1, k3(hue, 0.35));
-        b.light(o.chest, k3(hue, 1.4), 5);
+        v.emit(.{ .kind = .spark, .n = v.rate(14, dt), .p = o.chest, .jitter = 0.22, .up = 1.6, .drag = 1.4, .life = .{ 0.25, 0.55 }, .s0 = 0.04, .col = k3(hue, 1.9), .col2 = gold });
+        v.part1(o.chest, 0.95 + 0.18 * pulse, k3(hue, 0.32 * pulse));
+        b.light(o.chest, k3(hue, 1.35 * pulse), 5.2);
         if (h.kit.shell < 0.45) {
             b.decalX(p, r, r, moon, 0.5, .ripple, 0, -1, 0.06, 1, 1 - h.kit.shell / 0.45, 0);
         }

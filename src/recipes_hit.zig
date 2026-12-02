@@ -61,7 +61,7 @@ pub fn damage(v: *Vfx, g: *game.Game, d: anytype) void {
     s.hit.take(if (built) 0.35 else power * 0.42, push, d.dtype);
 
     // Crits and heavy blows hang for a moment, on both sides if they are touching.
-    const heavy = by_hero and !built and (d.crit or ((!d.basic or d.style != null) and d.dtype == .physical and share > 0.06));
+    const heavy = by_hero and !built and (d.crit or ((!d.basic or d.style != null) and (share > 0.06 or d.dtype == .true_damage)));
     if (heavy) {
         const hang: f32 = if (d.crit) 0.045 else std.math.clamp(0.03 + share * 0.2, 0.04, 0.07);
         s.stop = @max(s.stop, hang);
@@ -88,6 +88,10 @@ pub fn damage(v: *Vfx, g: *game.Game, d: anytype) void {
 
     v.overlay = true;
     defer v.overlay = false;
+    if (built and by_hero) {
+        chips(v, hit_p, push, 2, style.slate, 0.14);
+        v.emit(.{ .kind = .smoke, .n = 2, .p = hit, .dir = fwd, .speed = .{ 0.6, 1.8 }, .spread = 0.55, .up = 0.45, .drag = 3.2, .life = .{ 0.25, 0.45 }, .s0 = 0.20 * size, .s1 = 0.52 * size, .col = k3(style.mist, 0.65), .alpha = 0.26, .add = 0, .over = false });
+    }
     if (d.style) |st| {
         if (by_hero) {
             heroSkillHit(v, sh.?, st, hit, hit_p, fwd, push, size, power, big, d.crit);
@@ -101,18 +105,40 @@ pub fn damage(v: *Vfx, g: *game.Game, d: anytype) void {
             .pyre => pyreBasic(v, hit, hit_p, fwd, push, size, power, d.crit, big),
             .shard => fx_shard.hit(v, .shard_q, hit, hit_p, fwd, push, size * 0.85, d.crit),
             .glint => fx_glint.hit(v, .glint_q, hit, fwd, push, size * 0.85, d.crit),
-            .plume => fx_plume.hit(v, .plume_q, hit, fwd, push, size * 0.85),
-            .cord => fx_cord.hit(v, .cord_w, hit, fwd, push, size * 0.85),
-            .grit => fx_grit.hit(v, .grit_w, hit, hit_p, fwd, push, size * 0.90),
-            .soot => fx_soot.hit(v, .soot_w, hit, fwd, size * 0.85),
-            .storm => fx_storm.hit(v, .storm_q, hit, fwd, push, size * 0.85),
-            .brawl => fx_brawl.hit(v, .brawl_q, hit, hit_p, fwd, push, size * 0.90),
+            .plume => {
+                fx_plume.hit(v, .plume_q, hit, fwd, push, size * 0.85);
+                if (d.crit) critBurst(v, hit, hit_p, push, if (v.rnd() < 0.5) -1 else 1, size);
+            },
+            .cord => {
+                fx_cord.hit(v, .cord_w, hit, fwd, push, size * 0.85);
+                if (d.crit) critBurst(v, hit, hit_p, push, if (v.rnd() < 0.5) -1 else 1, size);
+            },
+            .grit => {
+                fx_grit.hit(v, .grit_w, hit, hit_p, fwd, push, size * 0.90);
+                if (d.crit) critBurst(v, hit, hit_p, push, if (v.rnd() < 0.5) -1 else 1, size);
+            },
+            .soot => {
+                fx_soot.hit(v, .soot_w, hit, fwd, size * 0.85);
+                if (d.crit) critBurst(v, hit, hit_p, push, if (v.rnd() < 0.5) -1 else 1, size);
+            },
+            .storm => {
+                fx_storm.hit(v, .storm_q, hit, fwd, push, size * 0.85);
+                if (d.crit) critBurst(v, hit, hit_p, push, if (v.rnd() < 0.5) -1 else 1, size);
+            },
+            .brawl => {
+                fx_brawl.hit(v, .brawl_q, hit, hit_p, fwd, push, size * 0.90);
+                if (d.crit) critBurst(v, hit, hit_p, push, if (v.rnd() < 0.5) -1 else 1, size);
+            },
         } else physical(v, hit, hit_p, fwd, push, size, power, full, d.crit, big),
         .magic => {
             v.halo(hit, 0.95 * size, k3(style.ui.magic, 1.1), 0.22);
             if (full) v.emit(.{ .kind = .star, .n = 4, .p = hit, .jitter = 0.4 * size, .up = 1.3, .drag = 2, .life = .{ 0.25, 0.55 }, .s0 = 0.17 * size, .col = k3(style.moon, 1.3), .col2 = style.ui.magic });
         },
-        .true_damage => slashCut(v, hit, 0, 1, 1.9 * size, 0.26 * size, k3(style.moon, 1.15), 0.28),
+        .true_damage => {
+            slashCut(v, hit, push + 0.65, 0.72, 1.95 * size, 0.24 * size, k3(style.moon, 1.25), 0.26);
+            slashCut(v, hit, push - 0.85, -0.58, 1.45 * size, 0.14 * size, k3(style.gold, 1.35), 0.22);
+            v.flash(hit, 0.75 * size, k3(style.moon, 1.1), 0.14);
+        },
     }
 }
 
@@ -138,12 +164,30 @@ fn heroSkillHit(v: *Vfx, sh: *const game.comp.Hero, st: data.Style, hit: Vec3, p
         .pyre_w, .pyre_e, .pyre_r => pyreW(v, hit, p, fwd, push, size),
         .shard_q, .shard_w, .shard_e, .shard_r => fx_shard.hit(v, st, hit, p, fwd, push, size, crit),
         .glint_q, .glint_w, .glint_e, .glint_r => fx_glint.hit(v, st, hit, fwd, push, size, crit),
-        .plume_q, .plume_w, .plume_e, .plume_r => fx_plume.hit(v, st, hit, fwd, push, size),
-        .cord_q, .cord_w, .cord_e, .cord_r => fx_cord.hit(v, st, hit, fwd, push, size),
-        .grit_q, .grit_w, .grit_e, .grit_r => fx_grit.hit(v, st, hit, p, fwd, push, size),
-        .soot_q, .soot_w, .soot_e, .soot_r => fx_soot.hit(v, st, hit, fwd, size),
-        .storm_q, .storm_w, .storm_e, .storm_r => fx_storm.hit(v, st, hit, fwd, push, size),
-        .brawl_q, .brawl_w, .brawl_e, .brawl_r => fx_brawl.hit(v, st, hit, p, fwd, push, size),
+        .plume_q, .plume_w, .plume_e, .plume_r => {
+            fx_plume.hit(v, st, hit, fwd, push, size);
+            if (crit) critBurst(v, hit, p, push, if (v.rnd() < 0.5) -1 else 1, size);
+        },
+        .cord_q, .cord_w, .cord_e, .cord_r => {
+            fx_cord.hit(v, st, hit, fwd, push, size);
+            if (crit) critBurst(v, hit, p, push, if (v.rnd() < 0.5) -1 else 1, size);
+        },
+        .grit_q, .grit_w, .grit_e, .grit_r => {
+            fx_grit.hit(v, st, hit, p, fwd, push, size);
+            if (crit) critBurst(v, hit, p, push, if (v.rnd() < 0.5) -1 else 1, size);
+        },
+        .soot_q, .soot_w, .soot_e, .soot_r => {
+            fx_soot.hit(v, st, hit, fwd, size);
+            if (crit) critBurst(v, hit, p, push, if (v.rnd() < 0.5) -1 else 1, size);
+        },
+        .storm_q, .storm_w, .storm_e, .storm_r => {
+            fx_storm.hit(v, st, hit, fwd, push, size);
+            if (crit) critBurst(v, hit, p, push, if (v.rnd() < 0.5) -1 else 1, size);
+        },
+        .brawl_q, .brawl_w, .brawl_e, .brawl_r => {
+            fx_brawl.hit(v, st, hit, p, fwd, push, size);
+            if (crit) critBurst(v, hit, p, push, if (v.rnd() < 0.5) -1 else 1, size);
+        },
         .mend => physical(v, hit, p, fwd, push, size, power, true, crit, big),
     }
 }

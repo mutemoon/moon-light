@@ -50,7 +50,7 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *const comp.Hero) kits.BasicAtt
     return .{ .magic_bonus = 0.40 * st.ap };
 }
 
-fn addStack(h: *comp.Hero) void {
+fn addStack(g: *Game, e: Entity, h: *comp.Hero) void {
     const k = &h.kit.soot;
     if (k.aura_t > 0) {
         k.aura_t = tune.stack_dur;
@@ -63,6 +63,7 @@ fn addStack(h: *comp.Hero) void {
         k.stack_t = 0;
         k.aura_t = tune.stack_dur;
         k.aura_tick = 0.01;
+        g.emit(.{ .kit = .{ .src = e, .tag = .soot_aura, .p = g.w.get(e, .pos).?.p } });
     }
 }
 
@@ -70,7 +71,7 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
     const h = g.w.get(e, .hero) orelse return;
     if (h.kind != .soot) return;
     const tu = g.w.get(target, .unit) orelse return;
-    if (tu.kind == .hero or kits.pyre.isBigWild(tu.kind)) addStack(h);
+    if (tu.kind == .hero or kits.pyre.isBigWild(tu.kind)) addStack(g, e, h);
 }
 
 pub fn onHurt(h: *comp.Hero, max_hp: f32, dealt: f32, src: ?*const comp.Unit) void {
@@ -259,6 +260,7 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
         const a = &data.hero(.soot).abilities[1];
         h.cd[1] = a.cooldown(k.w_rank, g.w.get(e, .stats).?.*);
         h.cd_max[1] = h.cd[1];
+        g.emit(.{ .kit = .{ .src = e, .tag = .soot_w, .p = g.w.get(e, .pos).?.p, .seg = 1 } });
         return true;
     }
     return false;
@@ -302,7 +304,8 @@ fn castQ(g: *Game, e: Entity, a: *const Ability, dmg: f32, cursor: Vec2) void {
     for (hits[0..n]) |dst| {
         g.hit(.{ .src = e, .dst = dst, .amount = dmg * iso_mult, .dtype = .magic, .flags = .{ .ability = true }, .style = .soot_q });
     }
-    if (hero_or_big) addStack(h);
+    if (hero_or_big) addStack(g, e, h);
+    g.emit(.{ .kit = .{ .src = e, .tag = .soot_q, .p = start, .to = dir, .seg = if (n == 1) 1 else 0 } });
     g.emit(.{ .area = .{ .p = start.add(dir.mul(a.range * 0.5)), .dir = pos.face, .radius = a.range * 0.5, .a = a, .src = e } });
 }
 
@@ -318,6 +321,7 @@ fn castW1(g: *Game, e: Entity) void {
     h.cd[1] = 0.25;
     h.cd_max[1] = 0.25;
     g.w.get(e, .buffs).?.add(.{ .kind = .shield, .value = sh, .time = tune.w_shield_dur });
+    g.emit(.{ .kit = .{ .src = e, .tag = .soot_w, .p = g.w.get(e, .pos).?.p, .seg = 0 } });
 }
 
 fn castE(g: *Game, e: Entity, a: *const Ability, dmg: f32, cursor: Vec2) void {
@@ -340,7 +344,8 @@ fn castE(g: *Game, e: Entity, a: *const Ability, dmg: f32, cursor: Vec2) void {
             if (tu.kind == .hero or kits.pyre.isBigWild(tu.kind)) hero_or_big = true;
         }
     }
-    if (hero_or_big) addStack(h);
+    if (hero_or_big) addStack(g, e, h);
+    g.emit(.{ .kit = .{ .src = e, .tag = .soot_e, .p = start, .to = dir } });
 }
 
 fn castR(g: *Game, e: Entity, a: *const Ability, cursor: Vec2) void {

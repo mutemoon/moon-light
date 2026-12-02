@@ -159,6 +159,7 @@ pub fn onKill(g: *Game, e: Entity, h: *comp.Hero, victim: Entity) void {
             h.cd[3] = 0.25;
             h.cd_max[3] = 0.25;
         }
+        g.emit(.{ .kit = .{ .src = e, .tag = .grit_r, .p = g.w.get(e, .pos).?.p, .seg = 1 } });
     }
 }
 
@@ -235,6 +236,7 @@ fn castE(g: *Game, e: Entity, a: *const Ability, cursor: Vec2) void {
             tb.add(.{ .kind = .slow, .value = 0.40, .time = 1.0 });
         }
     }
+    g.emit(.{ .kit = .{ .src = e, .tag = .grit_e, .p = pos.p, .to = dir } });
     g.emit(.{ .area = .{ .p = pos.p, .dir = pos.face, .radius = a.range, .a = a, .src = e } });
 }
 

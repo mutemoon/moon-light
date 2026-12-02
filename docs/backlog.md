@@ -6,6 +6,7 @@
 - [x] **里程碑 ①（样板闭环）**：`docs/art.md`、`docs/heroes.md` 转国风二次元 + `studio/src/bake/` 烘焙管线 + `shaders/lit.glsl` 三渲二 + 样板 `warden`、`ash`、`pyre` 全接 `sim/net/rl/ui/vfx/audio` 与 `look` 验收
 - [x] **里程碑 ②（其余 8 英雄模拟接入）**：实现 `shard`、`glint`、`plume`、`cord`、`grit`、`soot`、`storm`、`brawl` 技能机制、`ai.zig`、`net/rep.zig`、`tests_*.zig` 与 `sim` 验证
 - [x] **里程碑 ③（其余 8 英雄表现与资产）**：为剩余 8 位英雄制作 Studio 烘焙低模/武器/发型/服饰、动作剪辑、特效与选人卡片/图标
+- [x] **里程碑 ④（全 11 英雄动作/特效/打击感深化）**：补齐全员 5 拍 3D 动作与武器朝向修复、专属步态起停/转向倾斜与回城动作、3D 单/双刃/踢腿拖尾丝带、队色动态真实判定预警、全技能瞄准预览（view_aim.zig）及全伤害类型打击停顿/暴击/建筑碎石反馈
 
 ## 候选（顺序由用户按 AGENTS.md 评分选）
 0. **隙过 standard.md** ｜ sculpt/ash.zig、clips_ash.zig、recipes_ash.zig、standard.md ｜ 逐条勾：刀脊灰层随落灰层数加厚、釉滴珠；专属步态（现借磐的 locomotion + 前倾）；蹲踩姿势贴合树干/墙面；虚树干剪影更强、月光边；E 锥形预兆读得清；专属音效（现借磐）；`anim:ash`、`fx:ash` 出图
@@ -31,7 +32,6 @@
 - 野区：近看（zoom 8）亮部树冠仍偏平，枝团层次只在侧面明显；倒伏树干的根盘近看仍像一团，可再改得更像撕起的根土
 - sim 循环依赖未拆净：`Game` 结构与 `tick` 仍在 game.zig，combat/ai/movement/abilities/kits/shop 仍 import game.zig（约 190 处 `g.method()` 调用）。彻底拆开需把 Game 状态移到 state.zig，系统改为自由函数
 - sim 吞吐：M2 单核约 4 万 tick/s、8 线程约 18 万；跑分前用 scratchpad 的 quiet.py 或同等做法拿 `/tmp/moba-bench.lock` 并等负载 < 2.5，否则 ±6% 内的结论不可信；同一行为比较用 `simbench -- 1 1 - fixed`，行为变了用长跑交替；改 sim 后 `simbench -- 1 1 verify` 摘要须不变
-- 审阅场地被墙挡：`anim:warden` 的 E 行冲进墙后、cast 取景被遮；需要一块空场或关掉墙
 - 路纹与堤石的裂缝边偏锐利；兵线折角处笔触呈放射状；塔、坯窑、月心仍是旧写实陶面，与手绘野区有差；草丛（reed）与小植物尚未按整体明暗处理
 - Windows 画面：亮点已修（NaN）；方块改整数哈希（浮点哈希被桌面编译器重排、格边断开），待真机确认
 - 最重画面 15.8ms：树可加远景 LOD，地表噪声可烘成贴图

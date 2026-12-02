@@ -342,7 +342,7 @@ fn fireParryStrike(g: *Game, e: Entity, h: *comp.Hero) void {
             }
         }
     }
-    g.emit(.{ .kit = .{ .src = e, .tag = .glint_parry, .p = start, .to = end, .seg = 1 } });
+    g.emit(.{ .kit = .{ .src = e, .tag = .glint_parry, .p = start, .to = end, .seg = if (k.parried_cc) 2 else 1 } });
 }
 
 fn castE(g: *Game, e: Entity) void {
@@ -382,4 +382,5 @@ fn castR(g: *Game, e: Entity, a: *const Ability, cursor: Vec2) void {
     k.r_t = tune.r_dur;
     k.r_popped = 0;
     k.r_rank = std.math.clamp(h.rank[3], 1, 3);
+    g.emit(.{ .kit = .{ .src = e, .tag = .glint_r, .p = g.w.get(best, .pos).?.p, .to = p } });
 }

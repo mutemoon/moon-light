@@ -1,10 +1,13 @@
-//! 缺 (Shard): 聚芒三层剑意、折舞三段突斩与击退、震鸣双环、釉步冲刺、续刃与斩月冲击波。
+//! 缺 (Shard): 聚芒三颗浮芒与刀光、折舞三段突斩与壁穿、震鸣碎石冲击、釉步冲刺、续刃幽灵长剑与斩月剑气。
 const std = @import("std");
 const math = @import("math");
 const game = @import("sim/game.zig");
+const state = @import("view_state.zig");
 const Builder = @import("gfx/builder.zig").Builder;
 const vfx = @import("vfx.zig");
 const anim = @import("anim.zig");
+const rig = @import("rig.zig");
+const clips = @import("clips_shard.zig");
 const style = @import("style.zig");
 const data = game.data;
 const Vec2 = math.Vec2;
@@ -23,42 +26,69 @@ const toM: f32 = 1.0 / game.map.unit_per_m;
 fn wm(p: Vec2) Vec2 {
     return p.mul(toM);
 }
+fn mm(x: f32) f32 {
+    return x * toM;
+}
 
-pub fn cast(v: *Vfx, c: anytype) void {
-    v.anims.get(c.src).play(anim.clips(.shard).casts[c.slot]);
+pub fn cast(v: *Vfx, g: *game.Game, c: anytype) void {
     const p = wm(c.p);
     switch (c.a.style) {
-        .shard_q => v.flash(at(p, 1.0), 0.7, hue, 0.14),
+        .shard_q => {
+            const h = g.w.get(c.src, .hero) orelse return;
+            const qc: *const rig.Clip = switch (h.kit.shard.q_stage) {
+                0 => &clips.q,
+                1 => &clips.q2,
+                else => &clips.q3,
+            };
+            v.anims.get(c.src).play(qc);
+            v.flash(at(p, 1.0), 0.65, hue, 0.14);
+            v.emit(.{ .kind = .spark, .n = 6, .p = at(p, 1.0), .jitter = 0.25, .dir = dir3(c.dir), .speed = .{ 2, 4 }, .life = .{ 0.16, 0.28 }, .s0 = 0.04, .col = k3(hue, 1.7), .col2 = moon });
+        },
         .shard_w => {
-            v.mark(.{ .p = p, .r = c.a.radius * toM, .ry = 0, .dur = 0.25, .col = hue, .a = 0.45, .kind = .ring, .add = 0 });
+            v.anims.get(c.src).play(&clips.w);
             v.motes(at(p, 0.5), 10, 0.8, hue, 2.5);
         },
-        .shard_r => v.halo(at(p, 1.3), 1.4, k3(hue, 1.8), 0.25),
-        else => {},
+        .shard_r => {
+            const ult_on = if (g.w.get(c.src, .hero)) |h| h.kit.shard.ult_t > 0 else false;
+            v.anims.get(c.src).play(if (ult_on) &clips.r2 else &clips.r);
+            v.halo(at(p, 1.3), 1.35, k3(hue, 1.6), 0.24);
+        },
+        else => v.anims.get(c.src).play(clips.casts[c.slot]),
     }
 }
 
-pub fn release(v: *Vfx, c: anytype) void {
+pub fn release(v: *Vfx, g: *game.Game, c: anytype) void {
     const p = wm(c.p);
     switch (c.a.style) {
         .shard_w => {
-            const r = c.a.radius * toM;
+            const ult_on = if (g.w.get(c.src, .hero)) |h| h.kit.shard.ult_t > 0 else false;
+            const r: f32 = if (ult_on) 3.6 else 3.0;
+            v.mark(.{ .p = p, .r = r * 0.96, .ry = 0, .dur = 0.9, .col = style.ink, .a = 0.48, .kind = .swirl, .add = 0 });
             v.shock(p, r, 0.35, hue);
-            v.mark(.{ .p = p, .r = r, .ry = 0, .dur = 0.42, .col = hue, .a = 0.72, .kind = .disc, .add = 1 });
-            v.flash(at(p, 0.9), 1.6, m3(hue, moon, 0.4), 0.22);
-            v.light(at(p, 1.2), k3(hue, 2.4), r + 2.5, 0.35);
+            v.shock(p, r * 0.65, 0.26, moon);
+            for (0..6) |i| v.fissure(p, @as(f32, @floatFromInt(i)) * (pi / 3.0), r * 0.85, 0.34, 1.2, hue);
+            v.tiles(p, r * 0.55, 0, pi, 8, style.slate, 0.36, 0.85, 0.02);
+            v.flash(at(p, 0.9), 1.3, m3(hue, moon, 0.4), 0.20);
+            v.light(at(p, 1.2), k3(hue, 2.1), r + 2.2, 0.32);
             v.bump(p, 0.22);
         },
         .shard_e => {
-            v.anims.get(c.src).play(anim.clips(.shard).casts[2]);
+            if (g.w.get(c.src, .hero)) |h| if (h.cast.slot >= 4) v.anims.get(c.src).play(&clips.e);
             v.mark(.{ .p = p.add(Vec2.fromAngle(c.dir).mul(1.2)), .r = 1.6, .ry = 0.55, .dur = 0.24, .col = hue, .a = 0.70, .kind = .trail, .rot = c.dir, .add = 1 });
+            v.halo(at(p, 1.0), 0.95, k3(hue, 1.3), 0.22);
             v.flecks(at(p, 0.9), dir3(c.dir + pi), 8, hue, 6.0);
         },
         else => {},
     }
 }
 
-pub fn kit(v: *Vfx, k: anytype) void {
+pub fn area(v: *Vfx, e: anytype) void {
+    _ = v;
+    _ = e;
+}
+
+pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
+    _ = g;
     const p = wm(k.p);
     const to = wm(k.to);
     const dir = to.sub(p);
@@ -67,34 +97,101 @@ pub fn kit(v: *Vfx, k: anytype) void {
         .shard_q => {
             const seg: f32 = @floatFromInt(@min(k.seg, 2));
             const rr: f32 = 1.9 + seg * 0.55;
-            v.arc(p, rr, ang, 1.25 + seg * 0.25, 0.24, k3(hue, 1.5), 0.75, 0.9);
-            v.splinter(at(p, 1.0), dir3(ang), rr * 1.1, 0.16, k3(moon, 1.4), 0.20, .cut);
+            v.arc(p, rr, ang, 1.25 + seg * 0.25, 0.24, k3(hue, 1.4), 0.75, 0.85);
+            v.splinter(at(p, 1.0), dir3(ang), rr * 1.1, 0.16, k3(moon, 1.3), 0.20, .cut);
+            v.emit(.{ .kind = .sliver, .n = 10, .p = at(p.lerp(to, 0.6), 0.9), .jitter = 0.35, .dir = dir3(ang), .speed = .{ 5, 8 }, .drag = 6, .life = .{ 0.14, 0.22 }, .s0 = 0.04, .col = k3(hue, 1.6), .stretch = 0.05 });
             if (k.seg >= 2) {
-                v.shock(to, 2.6, 0.32, hue);
-                v.fissure(p, ang, 2.8, 0.38, 0.7, hue);
-                v.bump(to, 0.20);
+                v.mark(.{ .p = to, .r = 2.6, .ry = 0, .dur = 0.95, .col = style.ink, .a = 0.50, .kind = .swirl, .add = 0 });
+                v.shock(to, 2.7, 0.34, hue);
+                for (0..5) |i| v.fissure(to, ang + (@as(f32, @floatFromInt(i)) - 2) * 0.62, 2.3, 0.34, 1.1, hue);
+                v.tiles(to, 1.2, ang, pi * 0.8, 7, style.clay, 0.34, 0.8, 0.02);
+                v.shards(to, 0.4, 8, hue, 5.5, 0.18);
+                v.bump(to, 0.26);
             }
         },
         .shard_r => {
-            v.shock(p, 4.2, 0.48, hue);
-            v.dial(p, 3.6, 0.9, m3(hue, gold, 0.3), 1);
-            v.flash(at(p, 1.3), 2.0, hue, 0.28);
-            v.light(at(p, 1.5), k3(hue, 2.6), 7.5, 0.42);
-            v.motes(at(p, 0.4), 22, 2.0, hue, 4.2);
-            v.bump(p, 0.28);
+            if (k.seg == 0) {
+                v.mark(.{ .p = p, .r = 3.2, .ry = 0, .dur = 0.85, .col = style.ink, .a = 0.42, .kind = .swirl, .add = 0 });
+                v.shock(p, 3.6, 0.42, hue);
+                v.dial(p, 3.2, 0.85, m3(hue, gold, 0.3), 1);
+                v.flash(at(p, 1.3), 1.5, hue, 0.22);
+                v.light(at(p, 1.5), k3(hue, 2.2), 6.5, 0.38);
+                v.motes(at(p, 0.4), 18, 1.8, hue, 4.0);
+                v.bump(p, 0.24);
+            } else {
+                const wave_ang = k.to.angle();
+                const d = Vec2.fromAngle(wave_ang);
+                v.mark(.{ .p = p, .r = 10.5, .ry = 10.5, .dur = 0.75, .col = style.ink, .a = 0.46, .kind = .cone, .rot = wave_ang, .param = data.shard.r_angle, .add = 0 });
+                for ([_]f32{ 4.2, 7.2, 10.4 }, 0..) |rr, idx| {
+                    v.arc(p, rr, wave_ang, data.shard.r_angle + 0.05, 0.26, if (idx % 2 == 0) hue else moon, 1.35, 0.90);
+                }
+                for ([_]f32{ -0.16, 0, 0.16 }) |da| {
+                    v.splinter(at(p, 1.0), dir3(wave_ang + da), 10.5, 0.22, k3(hue, 1.6), 0.26, .cut);
+                    v.fissure(p.add(d.mul(1.0)), wave_ang + da * 1.4, 8.5, 0.36, 1.1, hue);
+                }
+                v.flecks(at(p.add(d.mul(4.5)), 0.8), dir3(wave_ang), 18, moon, 9.0);
+                v.flash(at(p.add(d.mul(2.0)), 1.0), 1.6, hue, 0.22);
+                v.bump(p, 0.34);
+            }
         },
         else => {},
     }
 }
 
-pub fn live(v: *Vfx, b: Builder, h: *const game.comp.Hero, st: *anim.State, p: Vec2, dt: f32) void {
-    if (h.kit.shard.ult_t > 0) {
-        b.ring(p, 1.4, 0.09, hue, 0.75);
+pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: game.Entity, team: u8, st: *anim.State, p: Vec2, face: f32, dash: ?f32, dt: f32) void {
+    _ = g;
+    _ = e;
+    _ = face;
+    const sk = &h.kit.shard;
+    const tc = state.color(@intCast(team));
+    const o_opt = st.out;
+
+    // 3D jade weapon ribbon on swings & slashes.
+    if (st.clip) |c| {
+        const swing = c == &clips.attack_a or c == &clips.attack_b or c == &clips.q or c == &clips.q2 or c == &clips.q3 or c == &clips.r2;
+        const t = st.clip_t - c.hit;
+        if (swing and t > -0.11 and t < 0.18 and st.nt >= 3) {
+            const big = sk.ult_t > 0 or c == &clips.q3 or c == &clips.r2;
+            const env = std.math.clamp((0.18 - t) * 10, 0, 1) * std.math.clamp((t + 0.11) * 14, 0, 1);
+            const r_col = if (sk.ult_t > 0) m3(hue, gold, 0.25) else m3(hue, moon, 0.30);
+            v.ribbon(b, st.trail[0..@min(st.nt, 24)], if (big) 0.52 else 0.34, 0.24, r_col, env * (if (big) @as(f32, 1.5) else 1.1));
+        }
+    }
+
+    // Dynamic team-colored W telegraph.
+    if (h.cast.slot == 1) {
+        const f = std.math.clamp(1 - h.cast.t / @max(data.hero(.shard).abilities[1].windup, 0.01), 0, 1);
+        const wr: f32 = if (sk.ult_t > 0) 3.6 else 3.0;
+        b.ring(p, wr, 0.08, tc, 0.55 + 0.35 * f);
+        b.decalX(p, wr * f, wr * f, tc, 0.28, .ring, 0, 0.06, 0.05, 1, 0, 0);
+    }
+
+    // Passive 聚芒: orbiting jade blade motes (1..3) + glowing blade edge.
+    if (sk.passive_stacks > 0) {
+        for (0..@min(sk.passive_stacks, 3)) |i| {
+            const a = v.time * 3.5 + @as(f32, @floatFromInt(i)) * (pi * 2.0 / 3.0);
+            const mp = p.add(Vec2.fromAngle(a).mul(0.85));
+            v.part1(at(mp, 1.15), 0.18, k3(hue, 1.35));
+        }
+        if (o_opt) |o| v.line(b, o.grip, o.head, 0.032, hue, 0.78);
+    }
+
+    // R1 续刃: spectral extended jade blade + pulsing jade ring.
+    if (sk.ult_t > 0) {
+        const pulse = 0.5 + 0.5 * @sin(v.time * 5.0);
+        b.ring(p, 1.35, 0.07, hue, 0.50 + 0.20 * pulse);
+        if (o_opt) |o| {
+            const axis = o.head.sub(o.grip).norm();
+            const ext = o.head.add(axis.mul(0.85));
+            v.line(b, o.grip, ext, 0.056, hue, 0.88);
+            v.line(b, o.head, ext, 0.028, moon, 0.92);
+        }
         v.motes(at(p, 1.0), v.rate(10, dt), 0.9, hue, 1.6);
     }
-    if (h.kit.shard.passive_stacks > 0) {
-        const stacks: f32 = @floatFromInt(h.kit.shard.passive_stacks);
-        if (st.out) |o| v.part1(o.head, 0.14 + stacks * 0.06, k3(hue, 1.2 + stacks * 0.25));
+
+    if (dash) |d| {
+        b.decalX(p.sub(Vec2.fromAngle(d).mul(1.2)), 1.6, 0.45, hue, 0.70, .trail, d, 0, 0.5, 1, 0, 1);
+        v.emit(.{ .kind = .spark, .n = v.rate(26, dt), .p = at(p, 0.9), .jitter = 0.2, .dir = dir3(d + pi), .speed = .{ 2, 5 }, .life = .{ 0.14, 0.26 }, .s0 = 0.04, .col = k3(hue, 1.7), .col2 = moon });
     }
 }
 

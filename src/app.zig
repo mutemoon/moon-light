@@ -512,8 +512,8 @@ pub const App = struct {
                     g.command(p, .{ .cast = .{ .slot = @intCast(i), .at = cursor } });
                 },
             };
-            // 隙 on a wall: the cursor steers the launch until he springs.
-            if (!watching) if (g.w.get(p, .hero)) |h| if (h.kind == .ash and h.kit.ash.phase == .vault and h.kit.ash.t > 0 and cursor.dist(aim_sent) > 30) {
+            // 隙/弦 on a wall: the cursor steers the launch until they spring.
+            if (!watching) if (g.w.get(p, .hero)) |h| if (((h.kind == .ash and h.kit.ash.phase == .vault and h.kit.ash.t > 0) or (h.kind == .cord and h.kit.cord.e_wall_t > 0)) and cursor.dist(aim_sent) > 30) {
                 aim_sent = cursor;
                 g.command(p, .{ .aim = cursor });
             };

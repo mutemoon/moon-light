@@ -25,6 +25,7 @@ comptime {
 pub const ally = state.ally;
 pub const enemy = state.enemy;
 const scatter = @import("scatter.zig");
+const view_aim = @import("view_aim.zig");
 const terrain = map.terrain;
 
 /// Which team the viewer plays lives in `view_state.side`. The far side sees the world turned 180 degrees.
@@ -483,31 +484,14 @@ pub fn slotOffset(i: usize) f32 {
 }
 const pi2: f32 = std.math.pi / 2.0;
 
-/// Aim preview for a held ability key. `p` and `cursor` are in units; ability sizes are converted here.
-/// A cone's radius is an angle and stays as it is.
+/// Aim preview for a held ability key. `p` and `cursor` are in units; ability sizes are converted inside `view_aim`.
 pub fn aim(b: Builder, p0: Vec2, cursor0: Vec2, a: *const data.Ability) void {
-    const p = p0.mul(to_m);
-    const d = cursor0.sub(p0).mul(to_m);
-    const dir = d.norm();
-    const range = a.range * to_m;
-    const radius = a.radius * to_m;
-    const col = style.moon;
-    switch (a.kind) {
-        .bolt => b.decal(p.add(dir.mul(range / 2)), range / 2, radius, col, 0.45, 4, dir.angle(), 0),
-        .cone => b.decal(p, range, range, col, 0.45, 3, dir.angle(), a.radius),
-        .nova => b.decal(p, radius, radius, col, 0.35, 1, 0, 0),
-        .zone => {
-            b.ring(p, range, 0.1, col, 0.6);
-            b.decal(p.add(dir.mul(@min(d.len(), range))), radius, radius, col, 0.4, 1, 0, 0);
-        },
-        .dash => {
-            b.ring(p, range, 0.1, col, 0.6);
-            const r = @max(radius, 0.7);
-            b.decal(p.add(dir.mul(@min(d.len(), range))), r, r, col, 0.4, 1, 0, 0);
-        },
-        .self_buff => {},
-        .special => b.ring(p, radius, 0.1, col, 0.5),
-    }
+    view_aim.draw(b, p0, cursor0, a, null);
+}
+
+/// Hero-aware aim preview (reflects stateful combos such as Q stages, Plume E1-E2 link, Shard R2).
+pub fn aimHero(b: Builder, p0: Vec2, cursor0: Vec2, h: *const game.comp.Hero, slot: u8) void {
+    if (slot < 4) view_aim.draw(b, p0, cursor0, &data.hero(h.kind).abilities[slot], h);
 }
 
 test "sight fade: an enemy fades in on entering, leaves a ghost at its last seen spot, and never ghosts unseen" {

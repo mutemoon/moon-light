@@ -1,0 +1,156 @@
+//! Hero-accurate ability aim previews: matches each ability's true hitbox shape from kits & data.
+const std = @import("std");
+const math = @import("math");
+const game = @import("sim/game.zig");
+const style = @import("style.zig");
+const Builder = @import("gfx/builder.zig").Builder;
+
+const data = game.data;
+const map = game.map;
+const Vec2 = math.Vec2;
+const to_m: f32 = 1.0 / map.unit_per_m;
+const pi: f32 = std.math.pi;
+
+pub fn draw(b: Builder, p0: Vec2, cursor0: Vec2, a: *const data.Ability, hero_opt: ?*const game.comp.Hero) void {
+    const p = p0.mul(to_m);
+    const d = cursor0.sub(p0).mul(to_m);
+    const dir = d.norm();
+    const ang = dir.angle();
+    const range = a.range * to_m;
+    const radius = a.radius * to_m;
+    const col = style.moon;
+    const accent = a.color;
+
+    switch (a.kind) {
+        .bolt => b.decalX(p.add(dir.mul(range * 0.5)), range * 0.5, radius, col, 0.45, .strip, ang, 0, 0.06, 0, 0, 0),
+        .cone => b.decalX(p, range, range, col, 0.45, .cone, ang, a.radius, 0.06, 0, 0, 0),
+        .nova => b.decalX(p, radius, radius, col, 0.35, .disc, 0, 0, 0.06, 0, 0, 0),
+        .zone => {
+            b.ring(p, range, 0.10, col, 0.60);
+            b.decalX(p.add(dir.mul(@min(d.len(), range))), radius, radius, col, 0.40, .disc, 0, 0, 0.06, 0, 0, 0);
+        },
+        .dash => {
+            b.ring(p, range, 0.10, col, 0.60);
+            const r = @max(radius, 0.7);
+            b.decalX(p.add(dir.mul(@min(d.len(), range))), r, r, col, 0.40, .disc, 0, 0, 0.06, 0, 0, 0);
+        },
+        .self_buff => {},
+        .special => drawSpecial(b, p, d, dir, ang, range, radius, col, accent, a, hero_opt),
+    }
+}
+
+fn drawSpecial(
+    b: Builder,
+    p: Vec2,
+    d: Vec2,
+    dir: Vec2,
+    ang: f32,
+    range: f32,
+    radius: f32,
+    col: [3]f32,
+    accent: [3]f32,
+    a: *const data.Ability,
+    hero_opt: ?*const game.comp.Hero,
+) void {
+    const cl = @min(d.len(), range);
+    switch (a.style) {
+        .sunder, .whirl, .shard_w => b.ring(p, radius, 0.10, col, 0.55),
+        .whet, .glint_e, .cord_q, .grit_w, .soot_w, .storm_q, .brawl_q => {},
+        .vault => {
+            b.ring(p, range, 0.10, col, 0.50);
+            b.decalX(p.add(dir.mul(range * 0.5)), range * 0.5, radius, col, 0.35, .strip, ang, 0, 0.06, 0, 0, 0);
+        },
+        .grove => {
+            b.ring(p, range, 0.10, col, 0.50);
+            const tip = p.add(dir.mul(@max(1.2, cl)));
+            b.decalX(p.lerp(tip, 0.5), p.dist(tip) * 0.5, radius, col, 0.40, .strip, ang, 0, 0.06, 0, 0, 0);
+        },
+        .pyre_q => {
+            const stage: u8 = if (hero_opt) |h| (if (h.kind == .pyre) h.kit.pyre.q_stage else 0) else 0;
+            if (stage == 0) {
+                b.decalX(p.add(dir.mul(3.125)), 3.125, 0.90, col, 0.42, .strip, ang, 0, 0.06, 0, 0, 0);
+                b.decalX(p.add(dir.mul(5.25)), 1.00, 0.90, style.gold, 0.55, .strip, ang, 0, 0.06, 1, 0, 0);
+            } else if (stage == 1) {
+                b.decalX(p.add(dir.mul(0.20)), 4.80, 4.80, col, 0.42, .cone, ang, 0.52, 0.06, 0, 0, 0);
+                b.decalX(p.add(dir.mul(4.10)), 0.85, 2.40, style.gold, 0.55, .strip, ang, 0, 0.06, 1, 0, 0);
+            } else {
+                const c = p.add(dir.mul(2.0));
+                b.ring(c, 3.0, 0.10, col, 0.55);
+                b.ring(c, 1.4, 0.08, style.gold, 0.70);
+            }
+        },
+        .pyre_e, .shard_e => {
+            const l = if (d.len() < 1.0) range else cl;
+            b.decalX(p.add(dir.mul(l * 0.5)), l * 0.5, 0.55, col, 0.40, .strip, ang, 0, 0.06, 0, 0, 0);
+            b.ring(p.add(dir.mul(l)), 0.7, 0.08, col, 0.55);
+        },
+        .pyre_r => b.ring(p, radius, 0.10, accent, 0.55),
+        .shard_q => {
+            const stage: u8 = if (hero_opt) |h| (if (h.kind == .shard) h.kit.shard.q_stage else 0) else 0;
+            const r = radius + (if (stage == 2) @as(f32, 0.60) else 0);
+            const l = range + (if (stage == 2) @as(f32, 0.40) else 0);
+            b.decalX(p.add(dir.mul(l * 0.5)), l * 0.5, r, col, 0.42, .strip, ang, 0, 0.06, 0, 0, 0);
+        },
+        .shard_r => {
+            const ult = if (hero_opt) |h| (h.kind == .shard and h.kit.shard.ult_t > 0) else false;
+            if (ult) {
+                b.decalX(p, range, range, accent, 0.45, .cone, ang, data.shard.r_angle, 0.06, 1, 0, 0);
+            } else {
+                b.ring(p, 1.8, 0.10, accent, 0.60);
+            }
+        },
+        .glint_q => {
+            b.decalX(p.add(dir.mul(cl * 0.5)), cl * 0.5, 0.45, col, 0.35, .strip, ang, 0, 0.06, 0, 0, 0);
+            b.ring(p.add(dir.mul(cl)), radius, 0.10, col, 0.55);
+        },
+        .glint_w => b.decalX(p.add(dir.mul(range * 0.5)), range * 0.5, 0.85, col, 0.45, .strip, ang, 0, 0.06, 0, 0, 0),
+        .glint_r, .soot_r, .cord_r => b.ring(p, range, 0.10, accent, 0.55),
+        .plume_q, .storm_w => b.ring(p, range, 0.10, col, 0.50),
+        .plume_w => b.decalX(p.add(dir.mul(range * 0.5)), range * 0.5, 1.20, col, 0.42, .strip, ang, 0, 0.06, 0, 0, 0),
+        .plume_e => {
+            b.ring(p, range, 0.09, col, 0.45);
+            const pt = p.add(dir.mul(cl));
+            b.ring(pt, radius, 0.09, accent, 0.60);
+            if (hero_opt) |h| if (h.kind == .plume and h.kit.plume.e1_t > 0) {
+                const p1 = h.kit.plume.e1_p.mul(to_m);
+                const seg = pt.sub(p1);
+                if (seg.len() > 0.1) b.decalX(p1.lerp(pt, 0.5), seg.len() * 0.5, radius, accent, 0.48, .strip, seg.angle(), 0, 0.06, 1, 0, 0);
+            };
+        },
+        .cord_w => {
+            b.decalX(p, range, range, col, 0.42, .cone, ang, a.radius, 0.06, 0, 0, 0);
+            b.decalX(p, data.cord.w_inner_r * to_m, data.cord.w_inner_r * to_m, col, 0.25, .cone, ang, a.radius, 0.06, 0, 0, 0);
+        },
+        .cord_e => {
+            b.ring(p, range, 0.09, col, 0.45);
+            b.decalX(p.add(dir.mul(range * 0.5)), range * 0.5, radius, col, 0.38, .strip, ang, 0, 0.06, 0, 0, 0);
+        },
+        .grit_q => {
+            b.ring(p, radius, 0.10, col, 0.55);
+            b.ring(p, data.grit.q_inner_r * to_m, 0.08, style.gold, 0.45);
+        },
+        .grit_e => b.decalX(p, range, range, col, 0.45, .cone, ang, a.radius, 0.06, 0, 0, 0),
+        .soot_q, .soot_e => b.decalX(p.add(dir.mul(range * 0.5)), range * 0.5, radius * 0.5, col, 0.42, .strip, ang, 0, 0.06, 0, 0, 0),
+        .storm_e => {
+            b.ring(p, range, 0.09, col, 0.45);
+            b.decalX(p.add(dir.mul(cl)), radius, radius, col, 0.40, .disc, 0, 0, 0.06, 0, 0, 0);
+        },
+        .storm_r => {
+            b.ring(p, range, 0.09, col, 0.45);
+            b.ring(p.add(dir.mul(cl)), radius, 0.10, accent, 0.55);
+        },
+        .brawl_w => {
+            b.decalX(p.add(dir.mul(range * 0.5)), range * 0.5, radius, col, 0.40, .strip, ang, 0, 0.06, 0, 0, 0);
+            b.decalX(p.add(dir.mul(range * 0.5)), range * 0.5, data.brawl.w_center_w * to_m, style.gold, 0.55, .strip, ang, 0, 0.06, 1, 0, 0);
+        },
+        .brawl_e => {
+            b.decalX(p.add(dir.mul(range * 0.5)), range * 0.5, radius, col, 0.40, .strip, ang, 0, 0.06, 0, 0, 0);
+            b.decalX(p.sub(dir.mul(range * 0.5)), range * 0.5, radius, col, 0.40, .strip, ang + pi, 0, 0.06, 0, 0, 0);
+        },
+        .brawl_r => {
+            b.ring(p, range, 0.10, col, 0.50);
+            b.ring(p.add(dir.mul(cl)), radius, 0.10, accent, 0.55);
+        },
+        else => b.ring(p, radius, 0.10, col, 0.50),
+    }
+}

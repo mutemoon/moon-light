@@ -56,6 +56,8 @@ pub const State = struct {
     phase: f32 = 0,
     run: f32 = 0, // 0 idle .. 1 full stride
     stride: f32 = gait.stride(0),
+    prev_speed: f32 = 0,
+    accel: f32 = 0, // smoothed acceleration -1..1 for start/stop lean
     face: f32 = 0,
     turn: f32 = 0, // smoothed yaw rate, for banking
     hit: Hit = .{},
@@ -78,6 +80,8 @@ pub const State = struct {
     out: ?rig.Out = null,
     trail: [64][2]Vec3 = undefined, // weapon head, grip
     nt: usize = 0,
+    trail_l: [64][2]Vec3 = undefined, // offhand / kick trail
+    nt_l: usize = 0,
 
     /// Keep the swing clip in step with the simulated windup, whatever the attack speed.
     fn attackClip(s: *State, at: *const game.comp.Attack, windup: f32) void {
@@ -99,6 +103,17 @@ pub const State = struct {
         if (s.nt < s.trail.len) s.nt += 1;
         std.mem.copyBackwards([2]Vec3, s.trail[1..s.nt], s.trail[0 .. s.nt - 1]);
         s.trail[0] = .{ o.head, o.grip };
+        if (s.set.dual_trail or s.set.kick_trail) {
+            if (s.nt_l < s.trail_l.len) s.nt_l += 1;
+            std.mem.copyBackwards([2]Vec3, s.trail_l[1..s.nt_l], s.trail_l[0 .. s.nt_l - 1]);
+            if (s.set.kick_trail) {
+                const foot = if (o.foot_r.y >= o.foot_l.y) o.foot_r else o.foot_l;
+                const inner = foot.mul(0.62).add(o.chest.mul(0.38));
+                s.trail_l[0] = .{ foot, inner };
+            } else {
+                s.trail_l[0] = .{ o.off_head, o.off_grip };
+            }
+        }
     }
 
     pub fn play(s: *State, c: *const rig.Clip) void {
@@ -144,6 +159,7 @@ pub const Pose = struct {
     run: f32 = 0,
     stride: f32 = gait.stride(3.25), // half-stride, rig units
     turn: f32 = 0,
+    accel: f32 = 0,
     windup: f32 = 0, // 0..1 while preparing a swing
     strike: f32 = 0, // 1 -> 0 after release
     stun: bool = false,
@@ -219,6 +235,10 @@ pub const Anim = struct {
             if (h.kind == .soot and h.kit.soot.realm_t > 0) p.scale = 1.07;
             if (h.kind == .storm and h.kit.storm.r_t > 0) p.scale = 1.12;
         }
+        const raw_a = std.math.clamp((speed - s.prev_speed) / @max(dt, 1e-3) / 14.0, -1, 1);
+        s.accel += (raw_a - s.accel) * (1 - @exp(-dt * 12));
+        s.prev_speed = speed;
+        p.accel = s.accel;
         s.run += (std.math.clamp(speed / 4.5, 0, 1.15) - s.run) * (1 - @exp(-dt * 12));
         if (g.w.has(e, .hero)) {
             s.stride += (gait.stride(speed) - s.stride) * (1 - @exp(-dt * 8));
@@ -273,54 +293,9 @@ fn root(p: Vec2, face: f32, lift: f32, k: f32, ps: Pose) Mat4 {
     return m.mul(Mat4.scale(s, s, s));
 }
 
-/// Feet cycle on the ground, hips ride the stride, hammer trails: everything the clips are layered over.
+/// Feet cycle on the ground, hips ride the stride, weapon trails: delegates to `gait.locomotion`.
 fn locomotion(p: Pose) rig.Pose {
-    var q: rig.Pose = p.set.stance;
-    const idle = 1 - @min(p.run, 1);
-    const r = @min(p.run, 1);
-    const br = @sin(p.time * 1.7);
-    q.chest[0] += br * 0.022 * idle;
-    q.hand_r[1] += br * 0.008 * idle;
-    q.hand_l[1] += br * 0.012 * idle;
-    q.head[1] += @sin(p.time * 0.9) * 0.03 * idle;
-    if (r > 0.01) {
-        const lo = gait.lower(p.phase, p.stride);
-        const ld = lo.lead; // right foot ahead: left arm forward, shoulders turn against the hips
-        const c2 = @cos(p.phase * 2);
-        // A top-heavy load on short legs: it rolls, it does not bounce.
-        var run = lo.pose;
-        run.spine = .{ -0.08, -0.4 * run.hip_r[1], -0.07 * ld };
-        run.chest = .{ -0.06, -0.3 * run.hip_r[1], -0.04 - 0.13 * ld };
-        run.head = .{ 0.20, -0.3 * run.hip_r[1], -0.10 + 0.07 * ld };
-        run.hand_r = .{ 0.10 - 0.05 * ld, -0.34 + 0.02 * c2, 0.20 };
-        run.weapon = if (p.set.stance.weapon[0] < 0) .{ -1.45 + 0.05 * c2, p.set.stance.weapon[1] + 0.1 * ld, p.set.stance.weapon[2] } else .{ 2.00 + 0.05 * c2, 0.25 - 0.05 * ld, -0.1 };
-        run.shield = p.set.stance.shield;
-        run.hand_l = .{ 0.16 + 0.14 * ld, -0.42 + 0.03 * ld * ld, -0.08 };
-        // The upper body eases into the run; the feet commit at once, or they skate.
-        const legs = ease(r / 0.2);
-        const body = ease(r);
-        const idle_q = q;
-        q = rig.lerp(idle_q, run, body);
-        inline for (.{ "foot_r", "foot_l", "toe", "hip" }) |n| @field(q, n) = mix3(@field(idle_q, n), @field(run, n), legs);
-    }
-    q.spine[0] -= p.set.lean;
-    q.chest[0] -= p.set.lean * 0.6;
-    q.head[0] += p.set.lean * 0.8;
-    q.hip[0] += p.set.lean * 0.15; // the hips go back so the weight stays over the feet
-    if (p.dash) {
-        // Held airborne pose for the length of a charge.
-        q = p.set.dash;
-    }
-    if (p.stun) {
-        const w = @sin(p.time * 7);
-        q.hip[1] -= 0.10;
-        q.spine[0] -= 0.16;
-        q.chest[1] += w * 0.12;
-        q.head = .{ 0.10, w * 0.25, @cos(p.time * 5) * 0.3 };
-        q.hand_l = .{ 0.10, -0.50, -0.16 };
-    }
-    q.hip_r[1] += p.turn * 0.4;
-    return q;
+    return gait.locomotion(p.set, p.phase, p.run, p.stride, p.turn, p.accel, p.time, p.dash, p.stun, p.recall);
 }
 
 fn loose(p: Pose, st: ?*State, dt: f32) rig.Loose {
@@ -381,7 +356,7 @@ pub fn hero(b: Builder, kind: data.HeroKind, team: u8, pos: Vec2, face: f32, pos
             const n: usize = if (@abs(st.clip_t - c.hit) < 0.2 and st.clip_t > t0) 4 else 1;
             for (1..n) |k| {
                 const tk = t0 + (st.clip_t - t0) * @as(f32, @floatFromInt(k)) / @as(f32, @floatFromInt(n));
-                const o = rig.solve(heroRig(kind), m0, blend(base, c, tk, p), .{});
+                const o = rig.solveEx(heroRig(kind), m0, blend(base, c, tk, p), .{}, st.set.weapon_tip, st.set.offhand_tip);
                 st.mark(o);
             }
             q = blend(base, c, st.clip_t, p);
@@ -413,7 +388,7 @@ pub fn hero(b: Builder, kind: data.HeroKind, team: u8, pos: Vec2, face: f32, pos
     q.fx[1] = st.orbit;
     const bob = if (st.open > 0.01) st.open * (0.10 + 0.03 * @sin(p.time * 3)) else 0;
     const m = root(pos, face, bob, hero_scale * p.scale, p).mul(perch_m);
-    const o = rig.solve(heroRig(kind), m, q, loose(p, st, @min(dt, 0.033)));
+    const o = rig.solveEx(heroRig(kind), m, q, loose(p, st, @min(dt, 0.033)), st.set.weapon_tip, st.set.offhand_tip);
     st.out = o;
     st.mark(o);
     b.draw(heroAsset(kind), &o.skin, .{ .team = state.color(team), .hit = p.hit, .frozen = p.frozen, .glow = st.heat, .hue = data.hero(kind).color, .crack = if (st.set.burst != null and st.clip == st.set.burst.?) @max(p.crack, @min(1, st.clip_t / st.clip.?.hit)) else p.crack, .fade = fade });
@@ -422,7 +397,8 @@ pub const hero_scale: f32 = 1.36;
 
 /// Fixed pose at an arbitrary transform: select screen, dev sheets, corpses.
 pub fn heroPosed(b: Builder, kind: data.HeroKind, team: [3]f32, m: Mat4, q: rig.Pose, p: Pose, lod: u8) void {
-    const o = rig.solve(heroRig(kind), m, q, loose(p, null, 0));
+    const s = clips(kind);
+    const o = rig.solveEx(heroRig(kind), m, q, loose(p, null, 0), s.weapon_tip, s.offhand_tip);
     b.draw(heroAsset(kind), &o.skin, .{ .team = team, .flash = p.flash, .glow = q.fx[0], .hue = data.hero(kind).color, .crack = p.crack, .lod = lod });
 }
 pub fn idlePose(kind: data.HeroKind, p: Pose) rig.Pose {

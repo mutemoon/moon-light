@@ -38,9 +38,9 @@ pub const q: Clip = .{ .hit = 0.34, .keys = &.{
 /// W 弥合: plant the mill, pull the sherd shield over the heart, then breathe the seams shut.
 pub const w: Clip = .{ .hit = 0.24, .blend_out = 0.28, .keys = &.{
     .{ .t = 0, .p = stance },
-    .{ .t = 0.16, .e = .out, .p = .{ .hip = .{ -0.03, -0.16, 0.00 }, .spine = .{ -0.24, 0, 0 }, .chest = .{ -0.26, 0, 0.10 }, .head = .{ -0.22, 0, 0 }, .hand_r = .{ 0.28, -0.37, -0.04 }, .weapon = .{ 3.14, 0, 0 }, .hand_l = .{ 0.46, -0.16, 0.34 }, .fx = .{ 0.3, 0, 0 } } },
-    .{ .t = 0.24, .e = .io, .p = .{ .hip = .{ -0.03, -0.17, 0.00 }, .spine = .{ -0.26, 0, 0 }, .chest = .{ -0.28, 0, 0.10 }, .head = .{ -0.24, 0, 0 }, .hand_r = .{ 0.28, -0.39, -0.04 }, .weapon = .{ 3.14, 0, 0 }, .hand_l = .{ 0.46, -0.16, 0.36 }, .fx = .{ 0.6, 0, 0 } } },
-    .{ .t = 0.38, .e = .over, .p = .{ .hip = .{ 0.00, 0.00, 0.00 }, .spine = .{ 0.12, 0, 0 }, .chest = .{ 0.18, 0, 0 }, .head = .{ -0.10, 0, 0 }, .hand_r = .{ 0.22, -0.35, 0.13 }, .weapon = .{ 3.10, -0.1, 0 }, .hand_l = .{ 0.40, -0.08, -0.10 }, .fx = .{ 1.3, 0, 0 } } },
+    .{ .t = 0.16, .e = .out, .p = .{ .hip = .{ -0.03, -0.16, 0.00 }, .spine = .{ -0.24, 0, 0 }, .chest = .{ -0.26, 0, 0.10 }, .head = .{ -0.22, 0, 0 }, .hand_r = .{ 0.28, -0.37, -0.02 }, .weapon = .{ 3.14, 0, 0 }, .hand_l = .{ 0.44, -0.10, 0.28 }, .fx = .{ 0.3, 0.2, 0 } } },
+    .{ .t = 0.24, .e = .io, .p = .{ .hip = .{ -0.03, -0.17, 0.00 }, .spine = .{ -0.26, 0, 0 }, .chest = .{ -0.28, 0, 0.10 }, .head = .{ -0.24, 0, 0 }, .hand_r = .{ 0.28, -0.39, -0.02 }, .weapon = .{ 3.14, 0, 0 }, .hand_l = .{ 0.44, -0.10, 0.30 }, .fx = .{ 0.6, 0.4, 0 } } },
+    .{ .t = 0.38, .e = .over, .p = .{ .hip = .{ 0.00, 0.00, 0.00 }, .spine = .{ 0.12, 0, 0 }, .chest = .{ 0.20, 0, 0 }, .head = .{ -0.10, 0, 0 }, .hand_r = .{ 0.22, -0.35, 0.13 }, .weapon = .{ 3.10, -0.1, 0 }, .hand_l = .{ 0.38, -0.04, -0.14 }, .fx = .{ 1.4, 0.8, 0 } } },
     .{ .t = 0.80, .e = .io, .p = stance },
 } };
 
@@ -48,14 +48,14 @@ pub const w: Clip = .{ .hit = 0.24, .blend_out = 0.28, .keys = &.{
 pub const e: Clip = .{ .hit = 0.24, .blend_out = 0.25, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.18, .e = .out, .p = .{ .hip = .{ -0.16, -0.12, 0.00 }, .hip_r = .{ 0.10, 0, 0 }, .spine = .{ 0.16, 0, 0 }, .chest = .{ 0.16, 0, 0.10 }, .head = .{ -0.2, 0, 0 }, .hand_r = .{ -0.28, -0.26, 0.22 }, .weapon = .{ 1.7, 0.2, 0 }, .hand_l = .{ 0.36, -0.14, 0.10 }, .foot_r = .{ -0.24, 0.10, 0.19 }, .foot_l = .{ 0.16, 0.14, -0.16 }, .toe = .{ 0, 0.5, 0 }, .fx = .{ 0.8, 0, 0 } } },
-    .{ .t = 0.24, .e = .in, .p = .{ .hip = .{ 0.13, -0.13, 0.00 }, .hip_r = .{ -0.40, 0, 0 }, .spine = .{ -0.34, 0, 0.12 }, .chest = .{ -0.22, 0, 0.20 }, .head = .{ 0.7, 0, -0.3 }, .hand_r = .{ -0.28, -0.32, 0.24 }, .weapon = .{ 1.5, 0.15, 0 }, .hand_l = .{ 0.50, -0.02, 0.22 }, .foot_r = .{ -0.36, 0.22, 0.16 }, .foot_l = .{ 0.24, 0.12, -0.15 }, .toe = .{ -0.9, 0, 0 }, .fx = .{ 1.4, 0, 0 } } },
-    .{ .t = 0.60, .e = .linear, .p = .{ .hip = .{ 0.16, -0.14, 0.00 }, .hip_r = .{ -0.44, 0, 0 }, .spine = .{ -0.36, 0, 0.12 }, .chest = .{ -0.22, 0, 0.20 }, .head = .{ 0.75, 0, -0.3 }, .hand_r = .{ -0.31, -0.30, 0.26 }, .weapon = .{ 1.4, 0.15, 0 }, .hand_l = .{ 0.50, 0.0, 0.24 }, .foot_r = .{ -0.29, 0.30, 0.16 }, .foot_l = .{ 0.26, 0.12, -0.15 }, .toe = .{ -0.9, 0, 0 }, .fx = .{ 1.2, 0, 0 } } },
+    .{ .t = 0.24, .e = .in, .p = .{ .hip = .{ 0.13, -0.13, 0.00 }, .hip_r = .{ -0.42, 0, 0.14 }, .spine = .{ -0.34, 0, 0.16 }, .chest = .{ -0.24, 0, 0.28 }, .head = .{ 0.7, 0, -0.3 }, .hand_r = .{ -0.28, -0.32, 0.24 }, .weapon = .{ 1.5, 0.15, 0 }, .hand_l = .{ 0.52, -0.02, 0.24 }, .shield = .{ 0.15, -0.12, 0.25 }, .foot_r = .{ -0.36, 0.22, 0.16 }, .foot_l = .{ 0.24, 0.12, -0.15 }, .toe = .{ -0.9, 0, 0 }, .fx = .{ 1.4, 0, 0 } } },
+    .{ .t = 0.60, .e = .linear, .p = .{ .hip = .{ 0.16, -0.14, 0.00 }, .hip_r = .{ -0.42, 0, 0.14 }, .spine = .{ -0.36, 0, 0.16 }, .chest = .{ -0.24, 0, 0.28 }, .head = .{ 0.75, 0, -0.3 }, .hand_r = .{ -0.31, -0.30, 0.26 }, .weapon = .{ 1.4, 0.15, 0 }, .hand_l = .{ 0.52, -0.02, 0.24 }, .shield = .{ 0.15, -0.12, 0.25 }, .foot_r = .{ -0.29, 0.30, 0.16 }, .foot_l = .{ 0.26, 0.12, -0.15 }, .toe = .{ -0.9, 0, 0 }, .fx = .{ 1.2, 0, 0 } } },
     .{ .t = 0.90, .e = .io, .p = stance },
 } };
 /// Played from the landing of E.
 pub const bash: Clip = .{ .hit = 0, .blend_in = 0.02, .blend_out = 0.2, .keys = &.{
-    .{ .t = 0, .p = .{ .hip = .{ 0.19, -0.19, 0.00 }, .hip_r = .{ -0.36, 0, 0 }, .spine = .{ -0.30, 0, 0.3 }, .chest = .{ -0.22, 0, 0.35 }, .head = .{ 0.6, 0, -0.4 }, .hand_r = .{ -0.28, -0.26, 0.28 }, .weapon = .{ 1.5, 0.3, 0 }, .hand_l = .{ 0.52, 0.0, 0.16 }, .foot_l = .{ 0.33, 0.10, -0.18 }, .foot_r = .{ -0.29, 0.14, 0.19 }, .toe = .{ -0.6, 0, 0 }, .fx = .{ 1.6, 0, 0 } } },
-    .{ .t = 0.10, .e = .snap, .p = .{ .hip = .{ 0.08, -0.17, 0.00 }, .hip_r = .{ -0.10, 0, 0.35 }, .spine = .{ -0.14, 0, 0.5 }, .chest = .{ -0.10, 0, 0.55 }, .head = .{ 0.2, 0, -0.8 }, .hand_r = .{ -0.09, -0.32, 0.28 }, .weapon = .{ 2.2, 0.3, 0 }, .hand_l = .{ 0.46, 0.10, -0.16 }, .foot_l = .{ 0.29, 0.10, -0.19 }, .foot_r = .{ -0.24, 0.10, 0.19 }, .fx = .{ 1.0, 0, 0 } } },
+    .{ .t = 0, .p = .{ .hip = .{ 0.19, -0.19, 0.00 }, .hip_r = .{ -0.36, 0, 0 }, .spine = .{ -0.30, 0, 0.3 }, .chest = .{ -0.22, 0, 0.35 }, .head = .{ 0.6, 0, -0.4 }, .hand_r = .{ -0.28, -0.26, 0.28 }, .weapon = .{ 1.5, 0.3, 0 }, .hand_l = .{ 0.52, 0.0, 0.16 }, .shield = .{ 0.12, -0.10, 0.22 }, .foot_l = .{ 0.33, 0.10, -0.18 }, .foot_r = .{ -0.29, 0.14, 0.19 }, .toe = .{ -0.6, 0, 0 }, .fx = .{ 1.6, 0, 0 } } },
+    .{ .t = 0.10, .e = .snap, .p = .{ .hip = .{ 0.08, -0.17, 0.00 }, .hip_r = .{ -0.10, 0, 0.35 }, .spine = .{ -0.14, 0, 0.5 }, .chest = .{ -0.10, 0, 0.58 }, .head = .{ 0.2, 0, -0.8 }, .hand_r = .{ -0.09, -0.32, 0.28 }, .weapon = .{ 2.2, 0.3, 0 }, .hand_l = .{ 0.46, 0.12, -0.20 }, .foot_l = .{ 0.29, 0.10, -0.19 }, .foot_r = .{ -0.24, 0.10, 0.19 }, .fx = .{ 1.0, 0, 0 } } },
     .{ .t = 0.50, .e = .io, .p = stance },
 } };
 
@@ -76,13 +76,29 @@ pub const reform: Clip = .{ .hit = 0, .blend_in = 0.05, .blend_out = 0.25, .keys
     .{ .t = 0.60, .e = .io, .p = stance },
 } };
 
-/// A shrug of the shoulders and a look around; plays when he has stood still a while.
+/// A mill-heft weight check, shrug of the shoulders and a look around; plays when he has stood still a while.
 pub const fidget: Clip = .{ .hit = 0, .blend_in = 0.4, .blend_out = 0.6, .keys = &.{
     .{ .t = 0, .p = stance },
-    .{ .t = 0.7, .p = .{ .chest = .{ 0.04, 0, 0.30 }, .head = .{ 0.02, 0, 0.55 }, .hand_l = .{ 0.30, -0.34, -0.10 } } },
-    .{ .t = 1.5, .p = .{ .hip = .{ 0.00, -0.04, 0.04 }, .chest = .{ -0.02, 0.05, -0.2 }, .head = .{ -0.15, 0.08, -0.5 }, .fx = .{ 0.4, 0, 0 } } },
-    .{ .t = 2.2, .p = .{ .hip = .{ 0.00, -0.01, 0.00 }, .spine = .{ 0.06, 0, 0 }, .chest = .{ 0.10, 0, 0 }, .head = .{ -0.2, 0, 0 }, .fx = .{ 0.9, 0, 0 } } },
-    .{ .t = 3.0, .p = stance },
+    .{ .t = 0.75, .e = .io, .p = .{ .chest = .{ 0.04, 0, 0.28 }, .head = .{ 0.02, 0, 0.52 }, .hand_r = .{ 0.30, -0.20, 0.14 }, .weapon = .{ 2.85, 0.08, 0 }, .hand_l = .{ 0.30, -0.34, -0.10 } } },
+    .{ .t = 1.60, .e = .io, .p = .{ .hip = .{ 0.00, -0.04, 0.04 }, .chest = .{ -0.02, 0.05, -0.22 }, .head = .{ -0.15, 0.08, -0.5 }, .hand_r = .{ 0.32, -0.26, 0.12 }, .weapon = .{ 3.04, 0.04, 0 }, .fx = .{ 0.5, 0, 0 } } },
+    .{ .t = 2.40, .e = .io, .p = .{ .hip = .{ 0.00, -0.01, 0.00 }, .spine = .{ 0.06, 0, 0 }, .chest = .{ 0.10, 0, 0 }, .head = .{ -0.2, 0, 0 }, .fx = .{ 0.9, 0, 0 } } },
+    .{ .t = 3.20, .e = .io, .p = stance },
+} };
+/// Looping recall meditation: mill planted straight down, left shield tucked over the heart, slow golden kiln breath.
+const recall_base: rig.Pose = .{
+    .hip = .{ 0, -0.12, 0 },
+    .spine = .{ -0.04, 0, 0 },
+    .chest = .{ -0.04, 0, 0 },
+    .head = .{ 0.10, 0, 0 },
+    .hand_r = .{ 0.30, -0.36, 0.04 },
+    .weapon = .{ 3.14, 0, 0 },
+    .hand_l = .{ 0.36, -0.14, 0.20 },
+    .fx = .{ 0.3, 0.2, 0 },
+};
+pub const recall: Clip = .{ .hit = 0, .blend_in = 0.25, .blend_out = 0.25, .keys = &.{
+    .{ .t = 0, .p = recall_base },
+    .{ .t = 1.2, .e = .io, .p = .{ .hip = .{ 0, -0.10, 0 }, .spine = .{ 0.06, 0, 0 }, .chest = .{ 0.10, 0, 0 }, .head = .{ -0.10, 0, 0 }, .hand_r = .{ 0.30, -0.36, 0.04 }, .weapon = .{ 3.14, 0, 0 }, .hand_l = .{ 0.38, -0.10, 0.24 }, .fx = .{ 1.1, 0.5, 0 } } },
+    .{ .t = 2.4, .e = .io, .p = recall_base },
 } };
 /// Slump of the empty vessel.
 pub const death: Clip = .{ .hit = 0, .blend_in = 0.05, .blend_out = 0.01, .keys = &.{
@@ -93,7 +109,18 @@ pub const death: Clip = .{ .hit = 0, .blend_in = 0.05, .blend_out = 0.01, .keys 
 } };
 
 pub const casts = [4]*const Clip{ &q, &w, &e, &r };
-pub const set: rig.Set = .{ .attack_a = &attack_a, .attack_b = &attack_b, .casts = casts, .fidget = &fidget, .death = &death, .dash = e.sample(e.hit + 0.02), .burst = &r };
+pub const set: rig.Set = .{
+    .attack_a = &attack_a,
+    .attack_b = &attack_b,
+    .casts = casts,
+    .fidget = &fidget,
+    .death = &death,
+    .dash = e.sample(e.hit + 0.02),
+    .burst = &r,
+    .recall = &recall,
+    .weapon_tip = .{ 0, 0.76, 0 },
+    .gait = .{ .asym = 0.08, .hand_r = .{ 0.10, -0.34, 0.20 }, .weapon = .{ 2.00, 0.25, -0.10 } },
+};
 
 comptime {
     const def = data.hero(.warden);

@@ -148,6 +148,7 @@ fn castW(g: *Game, e: Entity, a: *const Ability, dmg: f32, cursor: Vec2) void {
     }
     g.w.get(e, .attack).?.cd = 0;
     const marked = k.w_mark_t > 0 and k.w_mark_dst.eql(best);
+    const bp = g.w.get(best, .pos).?.p;
     if (marked) {
         g.hit(.{ .src = e, .dst = best, .amount = dmg * 2.0, .dtype = .physical, .flags = .{ .ability = true }, .style = .storm_w });
         const hp = g.w.get(e, .health).?;
@@ -160,6 +161,7 @@ fn castW(g: *Game, e: Entity, a: *const Ability, dmg: f32, cursor: Vec2) void {
         k.w_mark_dst = best;
         k.w_mark_t = tune.w_mark_dur;
     }
+    g.emit(.{ .kit = .{ .src = e, .tag = .storm_w, .p = bp, .to = pos, .seg = if (marked) 1 else 0 } });
 }
 
 fn castE(g: *Game, e: Entity, a: *const Ability, cursor: Vec2) void {

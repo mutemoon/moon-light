@@ -44,6 +44,20 @@ fn curve(e: Ease, x: f32) f32 {
 
 /// `e` eases the segment that ends at this key.
 pub const Key = struct { t: f32, e: Ease = .io, p: Pose };
+/// Per-hero locomotion tuning: symmetry, stride scale, bounce, and running upper-body posture.
+pub const Gait = struct {
+    asym: f32 = 0, // 0 = symmetric; warden keeps 0.08 heavy left stride
+    stride_k: f32 = 1.0,
+    bounce: f32 = 0.0,
+    swing_r: f32 = 0.05,
+    swing_l: f32 = 0.14,
+    hand_r: V = .{ 0.10, -0.34, 0.20 },
+    hand_l: V = .{ 0.16, -0.42, -0.08 },
+    weapon: V = .{ 2.00, 0.25, -0.10 },
+    shield: V = .{ 0, 0, 0 },
+    torso_pitch: f32 = -0.08,
+    torso_roll: f32 = 0.4,
+};
 /// One hero's clips, as the animator asks for them (clips_<id>.zig).
 pub const Set = struct {
     stance: Pose = .{},
@@ -60,6 +74,13 @@ pub const Set = struct {
     lean: f32 = 0,
     /// The cast whose windup cracks the body open (磐's R).
     burst: ?*const Clip = null,
+    /// Weapon & offhand tips in bone-local space (used for 3D trails and particles).
+    weapon_tip: V = .{ 0, 0.76, 0 },
+    offhand_tip: V = .{ 0, 0.45, 0 },
+    dual_trail: bool = false,
+    kick_trail: bool = false,
+    gait: Gait = .{},
+    recall: ?*const Clip = null,
 };
 pub const Clip = struct {
     keys: []const Key,
@@ -154,6 +175,10 @@ pub const Out = struct {
     /// World-space points effects attach to.
     head: Vec3, // weapon head
     grip: Vec3,
+    off_head: Vec3,
+    off_grip: Vec3,
+    foot_r: Vec3,
+    foot_l: Vec3,
     shield: Vec3,
     chest: Vec3,
 };
@@ -195,6 +220,10 @@ fn limb(a: Vec3, target: Vec3, l1: f32, l2: f32, pole: Vec3, fwd: Vec3, k: f32) 
 }
 
 pub fn solve(hero: usize, root: Mat4, p: Pose, l: Loose) Out {
+    return solveEx(hero, root, p, l, .{ 0, 0.76, 0 }, .{ 0, 0.45, 0 });
+}
+
+pub fn solveEx(hero: usize, root: Mat4, p: Pose, l: Loose, tip_r: V, tip_l: V) Out {
     const piv = sk.pivots(hero);
     const k = @sqrt(root.m[0] * root.m[0] + root.m[1] * root.m[1] + root.m[2] * root.m[2]);
     var w: [sk.count]Mat4 = undefined;
@@ -262,21 +291,26 @@ pub fn solve(hero: usize, root: Mat4, p: Pose, l: Loose) Out {
         const o = p.fx[2];
         for (0..8) |i| {
             const b = B.i(.shell0) + i;
-            const f: f32 = @floatFromInt(i);
+            const fi: f32 = @floatFromInt(i);
+            const oi = std.math.clamp((o - fi * 0.025) / @max(1.0 - fi * 0.025, 0.25), 0, 1);
             const base = if (i < 6) sk.vat.mid(i) else (if (i == 6) @as(f32, -2.4) else -1.4);
             const a = base + p.fx[1] * 1.0;
-            const r = 0.38 + o * (0.62 + 0.16 * @sin(f * 2.4));
-            const y = 1.12 + o * (0.22 * @sin(f * 1.9 + p.fx[1] * 1.3) + (if (i >= 6) @as(f32, 0.35) else 0));
-            const spin = o * (0.5 * @sin(f * 3.1 + p.fx[1] * 0.8));
-            const c = Mat4.translate(p.hip[0], y - 0.0, p.hip[2]).mul(Mat4.rotY(-a)).mul(Mat4.translate(r, 0, 0)).mul(Mat4.rotZ(spin + o * 0.25)).mul(Mat4.rotX(spin * 1.4)).mul(Mat4.rotY(base));
+            const r = 0.38 + oi * (0.62 + 0.16 * @sin(fi * 2.4) + 0.035 * @sin(p.fx[1] * 2.4 + fi));
+            const y = 1.12 + oi * (0.22 * @sin(fi * 1.9 + p.fx[1] * 1.3) + (if (i >= 6) @as(f32, 0.35) else 0));
+            const spin = oi * (0.5 * @sin(fi * 3.1 + p.fx[1] * 0.8));
+            const c = Mat4.translate(p.hip[0], y - 0.0, p.hip[2]).mul(Mat4.rotY(-a)).mul(Mat4.translate(r, 0, 0)).mul(Mat4.rotZ(spin + oi * 0.25)).mul(Mat4.rotX(spin * 1.4)).mul(Mat4.rotY(base));
             const free = root.mul(c);
-            w[b] = mixM(w[b], free, @min(1, o * 3));
+            w[b] = mixM(w[b], free, @min(1, oi * 3));
         }
     }
     var out: Out = undefined;
     for (0..sk.count) |i| out.skin[i] = w[i].mul(Mat4.translate(-piv[i][0], -piv[i][1], -piv[i][2]));
-    out.head = pt(w[B.i(.weapon)], .init(0, 0.76, 0));
+    out.head = pt(w[B.i(.weapon)], v(tip_r));
     out.grip = pt(w[B.i(.weapon)], .{});
+    out.off_head = pt(w[B.i(.offhand)], v(tip_l));
+    out.off_grip = pt(w[B.i(.offhand)], .{});
+    out.foot_r = pt(w[B.i(.foot_r)], .init(0.18, -0.05, 0));
+    out.foot_l = pt(w[B.i(.foot_l)], .init(0.18, -0.05, 0));
     out.shield = pt(w[B.i(.shell_l)], .init(0.1, 0, -0.1));
     out.chest = pt(chest, .init(0.1, 0.02, 0));
     return out;

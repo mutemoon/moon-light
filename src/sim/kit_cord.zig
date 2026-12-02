@@ -151,6 +151,7 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) kit
     if (k.q_ready) {
         k.q_ready = false;
         m.hit_style = .cord_q;
+        const tp = if (g.w.get(target, .pos)) |p_| p_.p else g.w.get(e, .pos).?.p;
         if (k.q_stage == 1) {
             m.bonus = data.hero(.cord).abilities[0].damage(h.rank[0], st);
             g.w.get(e, .buffs).?.add(.{ .kind = .ms, .value = tune.q_ms, .time = tune.q_ms_dur });
@@ -159,6 +160,7 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) kit
             k.q_elapsed = 0;
             h.cd[0] = 0;
             h.cd_max[0] = 1;
+            g.emit(.{ .kit = .{ .src = e, .tag = .cord_q, .p = tp, .to = g.w.get(e, .pos).?.p, .seg = 1 } });
         } else {
             const rk = std.math.clamp(h.rank[0], 1, 5) - 1;
             const empowered = k.q_elapsed >= tune.q_true_delay;
@@ -169,6 +171,7 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) kit
             k.q_elapsed = 0;
             h.cd[0] = k.q_full_cd;
             h.cd_max[0] = k.q_full_cd;
+            g.emit(.{ .kit = .{ .src = e, .tag = .cord_q, .p = tp, .to = g.w.get(e, .pos).?.p, .seg = if (empowered) 3 else 2 } });
         }
     }
     return m;
