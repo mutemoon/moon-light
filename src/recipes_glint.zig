@@ -24,6 +24,12 @@ const gold = style.gold;
 const moon = style.moon;
 /// The parry dome: snaps up, stays thin and taut, brightens as the riposte window closes.
 const parry_hold: vfx.Ramp = .{ .keys = &.{ .{ .t = 0, .k = 1.35, .a = 0, .s = 0.6 }, .{ .t = 0.08, .k = 1.3, .s = 1 }, .{ .t = 0.3, .k = 0.9, .h = 0.2, .a = 0.75 }, .{ .t = 0.85, .k = 1.05, .h = 0.1, .a = 0.85 }, .{ .t = 1, .k = 1.3, .a = 0.4, .s = 1.04 } } };
+/// W 卸势 held: the raised blade sheds gold flecks and a slow tick of light runs up it, beat by beat.
+const parry_sys: vfx.sys.System = .{ .dur = 0.36, .loop = true, .beats = &.{
+    .{ .every = 0.045, .pt = .grip, .col = .b, .k = 1.5, .col2 = .a, .what = .{ .emit = .{ .kind = .spark, .n = 1, .p = .{}, .jitter = 0.18, .up = 0.9, .drag = 2.2, .life = .{ 0.18, 0.35 }, .s0 = 0.035, .col = gold } } },
+    .{ .pt = .head, .col = .b, .k = 1.2, .what = .{ .sprite = .{ .tex = vfx.tex(vfx.vt.shared, .star, .{}), .s0 = 0.15, .s1 = 0.5, .dur = 0.16, .a = 0.9, .spin = 2 } } },
+    .{ .at = 0.18, .pt = .grip, .col = .c, .k = 1.1, .what = .{ .sprite = .{ .tex = vfx.tex(vfx.vt.shared, .wisp, .{}), .s0 = 0.2, .s1 = 0.45, .dur = 0.18, .a = 0.6 } } },
+} };
 const toM: f32 = 1.0 / game.map.unit_per_m;
 
 fn wm(p: Vec2) Vec2 {
@@ -125,8 +131,6 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
 }
 
 pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: game.Entity, team: u8, st: *anim.State, p: Vec2, face: f32, dash: ?f32, dt: f32) void {
-    _ = e;
-    _ = face;
     const gk = &h.kit.glint;
     const tc = state.color(@intCast(team));
     const o_opt = st.out;
@@ -160,6 +164,7 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         b.decalX(p, 1.2, 1.2, gold, 0.50, .dial, v.time * 3, 1, 0.07, 1, 0, 1);
         v.shellNow(b, .{ .kind = .dome, .c = vfx.at(p, 0), .r = 1.3, .h = 2.2, .dur = 1, .col = gold, .col2 = hue, .a = 0.65, .tex = tx(T, .parry_dome, .{ .flow = 0.3 }).masked(tx(vfx.vt.shared, .pan_cloud, .{}), .{ .scroll = .{ 0.1, 0.35 }, .scale = 1.5 }), .ramp = &parry_hold, .spin = 0.12, .wrap = 3, .rim = 0.9 }, f);
         if (o_opt) |o| v.line(b, o.grip, o.head, 0.04, gold, 0.95);
+        v.hold(&parry_sys, vfx.sys.of(g, e, p, face, .{ hue, gold, moon, style.ink }));
     }
 
     if (gk.zone_t > 0) {
