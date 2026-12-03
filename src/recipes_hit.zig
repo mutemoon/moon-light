@@ -88,7 +88,7 @@ pub fn damage(v: *Vfx, g: *game.Game, d: anytype) void {
 
     v.overlay = true;
     defer v.overlay = false;
-    if (by_hero) signature(v, sh.?.kind, hit, size, d.crit);
+    if (by_hero) signature(v, sh.?.kind, hit, size, d.crit, d.basic and d.style == null);
     if (built and by_hero) {
         chips(v, hit_p, push, 2, style.slate, 0.14);
         v.emit(.{ .kind = .smoke, .n = 2, .p = hit, .dir = fwd, .speed = .{ 0.6, 1.8 }, .spread = 0.55, .up = 0.45, .drag = 3.2, .life = .{ 0.25, 0.45 }, .s0 = 0.20 * size, .s1 = 0.52 * size, .col = k3(style.mist, 0.65), .alpha = 0.26, .add = 0, .over = false });
@@ -136,9 +136,10 @@ pub fn damage(v: *Vfx, g: *game.Game, d: anytype) void {
             if (full) v.emit(.{ .kind = .star, .n = 4, .p = hit, .jitter = 0.4 * size, .up = 1.3, .drag = 2, .life = .{ 0.25, 0.55 }, .s0 = 0.17 * size, .col = k3(style.moon, 1.3), .col2 = style.ui.magic });
         },
         .true_damage => {
-            slashCut(v, hit, push + 0.65, 0.72, 1.95 * size, 0.24 * size, k3(style.moon, 1.25), 0.26);
-            slashCut(v, hit, push - 0.85, -0.58, 1.45 * size, 0.14 * size, k3(style.gold, 1.35), 0.22);
-            v.flash(hit, 0.75 * size, k3(style.moon, 1.1), 0.14);
+            // Moon cut tinted toward gold: true damage reads pale, never a white flash.
+            slashCut(v, hit, push + 0.65, 0.72, 1.95 * size, 0.24 * size, k3(m3(style.moon, style.gold, 0.7), 0.95), 0.26);
+            slashCut(v, hit, push - 0.85, -0.58, 1.45 * size, 0.14 * size, k3(style.gold, 1.25), 0.22);
+            v.flash(hit, 0.6 * size, k3(style.gold, 0.7), 0.14);
         },
     }
 }
@@ -149,9 +150,19 @@ const hit_tex = blk: {
     for (std.enums.values(data.HeroKind), 0..) |k, i| t[i] = vfx.tex(@field(vfx.vt, @tagName(k)), .hit, .{ .erode = 0.55 });
     break :blk t;
 };
-fn signature(v: *Vfx, k: data.HeroKind, hit: Vec3, size: f32, crit: bool) void {
+/// Each hero's basic-attack silhouette (crescent, claw, needle, fist...), flashed where the blow lands.
+const strike_tex = blk: {
+    var t: [data.hero_count]vfx.Tex = undefined;
+    for (std.enums.values(data.HeroKind), 0..) |k, i| {
+        const S = @field(vfx.vt, @tagName(k));
+        t[i] = if (@hasField(S.T, "strike")) vfx.tex(S, .strike, .{ .erode = 0.5 }) else vfx.tex(S, .slash, .{ .erode = 0.5 });
+    }
+    break :blk t;
+};
+fn signature(v: *Vfx, k: data.HeroKind, hit: Vec3, size: f32, crit: bool, basic: bool) void {
     const col = style.hue[@intFromEnum(k)];
     const big: f32 = if (crit) 1.4 else 1;
+    if (basic) v.sprite(hit, strike_tex[@intFromEnum(k)], 0.6 * size * big, 1.3 * size * big, 0.16, k3(col, 1.1), 0.85, (v.rnd() - 0.5) * 2);
     v.sprite(hit, hit_tex[@intFromEnum(k)], 0.45 * size * big, 1.15 * size * big, 0.17, k3(col, 1.15), 0.95, 0.3);
     // A crit shatters a skin of light around the point of impact.
     if (crit) v.shell(.{ .kind = .sphere, .c = hit, .r = 0.62 * size, .h = 0, .dur = 0.24, .col = k3(col, 1.1), .tex = vfx.tex(vfx.vt.shared, .veil, .{ .erode = 0.6, .flow = 1.2 }).masked(vfx.tex(vfx.vt.shared, .pan_grain, .{}), .{ .scroll = .{ 0.4, 0.8 } }), .ramp = &vfx.ramp.strike, .s0 = 0.3, .spin = 0.6, .wrap = 2, .rim = 1.4, .seed = v.rnd() });

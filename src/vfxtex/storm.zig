@@ -5,7 +5,7 @@ const E = root.Entry;
 
 pub const id = "storm";
 pub const title = "霆 · 撼塔兽";
-pub const T = enum { strike, bolt, bolt_fork, rush, rush_dust, bite, bite_mark, strike_zone, strike_ring, crash, crash_crack, cloud, surge, hit, arc_cage, arc_web };
+pub const T = enum { strike, bolt, bolt_fork, rush, rush_dust, bite, bite_mark, strike_zone, strike_ring, crash, crash_crack, cloud, surge, hit, arc_cage, arc_web, swing };
 pub const list = .{
     .strike = E{ .name = "普攻·爪击", .slot = .A, .gen = m.claw(.{ .n = 3, .curve = 0.25, .width = 0.09, .spacing = 0.3 }) },
     .bolt = E{ .name = "雷痕", .slot = .E, .gen = m.bolt(.{ .branches = 2, .jag = 0.3, .width = 0.03 }) },
@@ -23,4 +23,5 @@ pub const list = .{
     .hit = E{ .name = "受击·雷痕", .slot = .hit, .gen = m.bolt(.{ .branches = 3, .jag = 0.5, .width = 0.04, .glow = 0.2 }) },
     .arc_cage = E{ .name = "落霆·雷柱", .slot = .E, .tile_u = true, .gen = m.veil(.{ .cells = 9, .crack_w = 0.016, .streaks = 14, .base = 0.8, .film = 0.08, .jit = 1.0 }) },
     .arc_web = E{ .name = "电网流纹（遮罩）", .slot = .E, .tile = true, .gen = m.pan(.{ .kind = .web, .nx = 7, .ny = 4, .width = 0.022 }) },
+    .swing = E{ .name = "雷爪拖尾", .slot = .A, .gen = m.swing(.{ .fibres = 6, .edge = 0.1, .chips = 0.9, .ragged = 0.8 }) },
 };

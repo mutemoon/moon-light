@@ -5,7 +5,7 @@ const E = root.Entry;
 
 pub const id = "ash";
 pub const title = "隙 · 隐竹客";
-pub const T = enum { slash, whet_edge, whet_glint, whirl, whirl_cut, leaf, flake, wind, vault_dust, vault_burst, grove, grove_stalk, grove_cut, ash_trail, hit };
+pub const T = enum { slash, whet_edge, whet_glint, whirl, whirl_cut, leaf, flake, wind, vault_dust, vault_burst, grove, grove_stalk, grove_cut, ash_trail, hit, swing };
 pub const list = .{
     .slash = E{ .name = "普攻·细刃", .slot = .A, .gen = m.crescent(.{ .span = 1.0, .radius = 0.9, .thick = 0.16, .lead = 0.78, .fibres = 26, .hollow = 0.15, .curl = 0.4, .trail = 0.35 }) },
     .whet_edge = E{ .name = "开刃·刃光", .slot = .Q, .gen = m.streak(.{ .width = 0.12, .head = 0.08, .tail = 2.8, .fibres = 4, .ragged = 0.1 }) },
@@ -22,4 +22,5 @@ pub const list = .{
     .grove_cut = E{ .name = "过林·掠刃", .slot = .R, .gen = m.streak(.{ .width = 0.18, .head = 0.1, .tail = 1.9, .fibres = 22, .ragged = 0.25, .split = 0.8 }) },
     .ash_trail = E{ .name = "刀尾灰流", .slot = .A, .tile_u = true, .gen = m.cord(.{ .strands = 5, .twist = 2, .width = 0.1 }) },
     .hit = E{ .name = "受击·细痕", .slot = .hit, .gen = m.burst(.{ .spikes = 3, .long = 0.98, .short = 0.55, .width = 0.05, .core = 0.14, .jag = 0.1 }) },
+    .swing = E{ .name = "叶刃拖尾", .slot = .A, .gen = m.swing(.{ .fibres = 14, .edge = 0.06, .chips = 0.35, .ragged = 0.5 }) },
 };

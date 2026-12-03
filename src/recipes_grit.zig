@@ -20,6 +20,7 @@ const pi = std.math.pi;
 const hue = style.hue[@intFromEnum(data.HeroKind.grit)];
 const T = vfx.vt.grit;
 const tx = vfx.tex;
+const swing_tex = tx(T, .swing, .{});
 const gold = style.gold;
 const moon = style.moon;
 const toM: f32 = 1.0 / game.map.unit_per_m;
@@ -132,7 +133,7 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         if (swing and win and st.nt >= 3) {
             const big = c == &clips.q or c == &clips.r;
             const col = if (gk.wrath_t > 0) m3(hue, gold, 0.35) else hue;
-            v.ribbon(b, st.trail[0..@min(st.nt, 24)], if (big) 0.54 else 0.36, 0.26, col, 1.4);
+            v.ribbonT(b, swing_tex, st.trail[0..@min(st.nt, 24)], if (big) 0.54 else 0.36, 0.26, col, 1.4);
         }
     }
 

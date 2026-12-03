@@ -20,6 +20,7 @@ const pi = std.math.pi;
 const hue = style.hue[@intFromEnum(data.HeroKind.storm)];
 const T = vfx.vt.storm;
 const tx = vfx.tex;
+const swing_tex = tx(T, .swing, .{});
 const Ramp = vfx.Ramp;
 /// Lightning: strikes, gutters, restrikes twice weaker, then the charge bleeds off into deep blue.
 const flicker: Ramp = .{ .keys = &.{ .{ .t = 0, .k = 1.45, .s = 0.97 }, .{ .t = 0.05, .k = 0.45, .a = 0.6 }, .{ .t = 0.1, .k = 1.35, .a = 1, .s = 1 }, .{ .t = 0.17, .k = 0.55, .a = 0.7 }, .{ .t = 0.26, .k = 1.15, .a = 1 }, .{ .t = 0.5, .k = 0.75, .h = 0.4, .a = 0.8 }, .{ .t = 1, .k = 0.35, .h = 1, .a = 0, .s = 1.02 } } };
@@ -149,8 +150,8 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         const win = if (c.hit == 0) st.clip_t < 0.28 else (@abs(st.clip_t - c.hit) < 0.16);
         const wide = c == &clips.w or c == &clips.w_bite or c == &clips.r;
         if (win) {
-            if (right_on and st.nt >= 3) v.ribbon(b, st.trail[0..@min(st.nt, 22)], if (wide) 0.40 else 0.28, 0.24, hue, 1.35);
-            if (left_on and st.nt_l >= 3) v.ribbon(b, st.trail_l[0..@min(st.nt_l, 22)], if (wide) 0.40 else 0.28, 0.24, m3(hue, moon, 0.40), 1.35);
+            if (right_on and st.nt >= 3) v.ribbonT(b, swing_tex, st.trail[0..@min(st.nt, 22)], if (wide) 0.40 else 0.28, 0.24, hue, 1.35);
+            if (left_on and st.nt_l >= 3) v.ribbonT(b, swing_tex, st.trail_l[0..@min(st.nt_l, 22)], if (wide) 0.40 else 0.28, 0.24, m3(hue, moon, 0.40), 1.35);
         }
     }
 
@@ -160,8 +161,8 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
             v.line(b, o.grip, o.head, 0.036, hue, 0.90);
             v.line(b, o.off_grip, o.off_head, 0.036, moon, 0.85);
         }
-        if (st.nt >= 3) v.ribbon(b, st.trail[0..@min(st.nt, 16)], 0.24, 0.20, hue, 1.0);
-        if (st.nt_l >= 3) v.ribbon(b, st.trail_l[0..@min(st.nt_l, 16)], 0.24, 0.20, m3(hue, moon, 0.4), 1.0);
+        if (st.nt >= 3) v.ribbonT(b, swing_tex, st.trail[0..@min(st.nt, 16)], 0.24, 0.20, hue, 1.0);
+        if (st.nt_l >= 3) v.ribbonT(b, swing_tex, st.trail_l[0..@min(st.nt_l, 16)], 0.24, 0.20, m3(hue, moon, 0.4), 1.0);
         v.motes(at(p, 0.8), v.rate(14, dt), 0.7, hue, 2.2);
     }
 

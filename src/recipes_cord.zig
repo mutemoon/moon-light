@@ -20,6 +20,7 @@ const pi = std.math.pi;
 const hue = style.hue[@intFromEnum(data.HeroKind.cord)];
 const T = vfx.vt.cord;
 const tx = vfx.tex;
+const swing_tex = tx(T, .swing, .{});
 const gold = style.gold;
 const moon = style.moon;
 const toM: f32 = 1.0 / game.map.unit_per_m;
@@ -148,11 +149,11 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         if (kick and win and st.nt_l >= 3) {
             const big = c == &clips.w or c == &clips.q2 or c == &clips.e_dive;
             const r_col = if (emp_q) m3(moon, gold, 0.40) else m3(hue, moon, 0.40);
-            v.ribbon(b, st.trail_l[0..@min(st.nt_l, 22)], if (big) 0.38 else 0.26, 0.24, r_col, 1.3);
+            v.ribbonT(b, swing_tex, st.trail_l[0..@min(st.nt_l, 22)], if (big) 0.38 else 0.26, 0.24, r_col, 1.3);
         }
     }
     if (dash != null and st.nt_l >= 3) {
-        v.ribbon(b, st.trail_l[0..@min(st.nt_l, 18)], 0.30, 0.20, m3(hue, moon, 0.45), 1.2);
+        v.ribbonT(b, swing_tex, st.trail_l[0..@min(st.nt_l, 18)], 0.30, 0.20, m3(hue, moon, 0.45), 1.2);
     }
 
     // Dynamic team-colored W outer sweetspot telegraph.

@@ -24,6 +24,7 @@ const moon = style.moon;
 const hue = style.hue[@intFromEnum(data.HeroKind.ash)];
 const T = vfx.vt.ash;
 const tx = vfx.tex;
+const swing_tex = tx(T, .swing, .{});
 const toM: f32 = 1.0 / game.map.unit_per_m;
 fn wm(p: Vec2) Vec2 {
     return p.mul(toM);
@@ -193,13 +194,13 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: anytype, e: game.Entity, team
                 const big = is_w or whet_on;
                 const w_rib: f32 = if (big) 0.38 else 0.26;
                 const r_col = if (big) m3(hue, moon, 0.30) else m3(moon, hue, 0.45);
-                v.ribbon(b, st.trail[0..@min(st.nt, 22)], w_rib, 0.22, r_col, env * (if (big) @as(f32, 1.35) else 1.0));
+                v.ribbonT(b, swing_tex, st.trail[0..@min(st.nt, 22)], w_rib, 0.22, r_col, env * (if (big) @as(f32, 1.35) else 1.0));
                 if (big) if (o_opt) |o| v.emit(.{ .kind = .sliver, .n = v.rate(55, dt), .p = o.head, .dir = dir3(face + pi * 0.5), .speed = .{ 3, 6 }, .spread = 0.45, .drag = 5, .life = .{ 0.12, 0.22 }, .s0 = 0.035, .col = k3(r_col, 1.6), .stretch = 0.05 });
             }
         }
     }
     if (dash != null and st.nt >= 3) {
-        v.ribbon(b, st.trail[0..@min(st.nt, 18)], 0.24, 0.20, m3(moon, hue, 0.5), 1.1);
+        v.ribbonT(b, swing_tex, st.trail[0..@min(st.nt, 18)], 0.24, 0.20, m3(moon, hue, 0.5), 1.1);
     }
 
     // Passive 落灰: blade ash-motes and faint edge glint scaling with stacks.

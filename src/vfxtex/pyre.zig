@@ -5,7 +5,7 @@ const E = root.Entry;
 
 pub const id = "pyre";
 pub const title = "炽 · 焚炎君";
-pub const T = enum { strike, flame, flame_lean, ember, heat, cleave, cleave_sweet, chain, chain_glow, bind, dash, scorch, pyre_ring, pyre_sigil, hit };
+pub const T = enum { strike, flame, flame_lean, ember, heat, cleave, cleave_sweet, chain, chain_glow, bind, dash, scorch, pyre_ring, pyre_sigil, hit, swing };
 pub const list = .{
     .strike = E{ .name = "普攻·焦刃", .slot = .A, .gen = m.crescent(.{ .span = 0.95, .thick = 0.3, .lead = 0.7, .teeth = 0.3, .fibres = 12, .hollow = 0.3, .trail = 0.8 }) },
     .flame = E{ .name = "火舌序列", .slot = .P, .grid = 4, .gen = m.flame(.{ .tongues = 2.5, .height = 1.0 }) },
@@ -22,4 +22,5 @@ pub const list = .{
     .pyre_ring = E{ .name = "焚躯·焰环", .slot = .R, .gen = m.ring(.{ .r = 0.74, .w = 0.12, .breaks = 0.15, .brush = 0.9, .glow = 0.6 }) },
     .pyre_sigil = E{ .name = "焚躯·焚地纹", .slot = .R, .gen = m.sigil(.{ .rings = .{ 0.95, 0.66, 0.42 }, .spokes = 9, .motif = .flames, .motif_n = 9, .rough = 0.9 }) },
     .hit = E{ .name = "受击·灼痕", .slot = .hit, .gen = m.burst(.{ .spikes = 6, .long = 0.85, .short = 0.45, .width = 0.11, .core = 0.34, .jag = 0.9, .dots = 8 }) },
+    .swing = E{ .name = "焦刃拖尾", .slot = .A, .gen = m.swing(.{ .fibres = 10, .edge = 0.12, .chips = 0.7, .wisp = 0.8 }) },
 };

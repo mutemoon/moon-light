@@ -21,6 +21,7 @@ const pi = std.math.pi;
 const hue = style.hue[@intFromEnum(data.HeroKind.pyre)];
 const T = vfx.vt.pyre;
 const tx = vfx.tex;
+const swing_tex = tx(T, .swing, .{});
 const gold = style.gold;
 const moon = style.moon;
 const toM: f32 = 1.0 / game.map.unit_per_m;
@@ -208,7 +209,7 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: anytype, e: game.Entity, team
         if (swing and t > -0.13 and t < 0.18 and st.nt >= 3) {
             const env = std.math.clamp((0.18 - t) * 9, 0, 1) * std.math.clamp((t + 0.13) * 14, 0, 1);
             const col = if (is_q) (if (pk.ult_t > 0) m3(hue, gold, 0.35) else hue) else m3(hue, moon, 0.25);
-            v.ribbon(b, st.trail[0..@min(st.nt, 26)], if (is_q) 0.54 else 0.36, 0.26, col, env * (if (is_q) @as(f32, 1.65) else 1.15));
+            v.ribbonT(b, swing_tex, st.trail[0..@min(st.nt, 26)], if (is_q) 0.54 else 0.36, 0.26, col, env * (if (is_q) @as(f32, 1.65) else 1.15));
             if (is_q) if (o_opt) |o| v.flecks(o.head, .init(0, 0.5, 0), v.rate(75, dt), gold, 4.5);
         }
     }

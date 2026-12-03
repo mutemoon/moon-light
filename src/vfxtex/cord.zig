@@ -5,7 +5,7 @@ const E = root.Entry;
 
 pub const id = "cord";
 pub const title = "弦 · 悬丝影";
-pub const T = enum { strike, silk, snip, snip_true, sweep, sweep_outer, rope, rope_hook, bounce, cell, cell_wall, cell_threads, ward, hit };
+pub const T = enum { strike, silk, snip, snip_true, sweep, sweep_outer, rope, rope_hook, bounce, cell, cell_wall, cell_threads, ward, hit, swing };
 pub const list = .{
     .strike = E{ .name = "普攻·剪影", .slot = .A, .gen = m.crescent(.{ .span = 0.7, .thick = 0.14, .lead = 0.8, .fibres = 28, .hollow = 0.2 }) },
     .silk = E{ .name = "银丝", .slot = .P, .tile_u = true, .gen = m.cord(.{ .strands = 3, .twist = 1.5, .width = 0.035 }) },
@@ -21,4 +21,5 @@ pub const list = .{
     .cell_threads = E{ .name = "月牢·悬丝网", .slot = .R, .gen = m.crack(.{ .scale = 3, .radial = 8, .web = 0.4, .width = 0.008, .reach = 0.98 }) },
     .ward = E{ .name = "应釉·盾光", .slot = .P, .gen = m.glow(.{ .power = 1.0, .breakup = 0.5, .wisps = 9, .squash = 1.0 }) },
     .hit = E{ .name = "受击·丝痕", .slot = .hit, .gen = m.claw(.{ .n = 3, .curve = 0.2, .width = 0.035, .spacing = 0.2 }) },
+    .swing = E{ .name = "丝线拖尾", .slot = .A, .gen = m.swing(.{ .fibres = 26, .edge = 0.05, .hollow = 0.5, .ragged = 0.15 }) },
 };

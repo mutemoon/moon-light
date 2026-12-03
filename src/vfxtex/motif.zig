@@ -614,6 +614,54 @@ pub fn veil(comptime o: VeilO) Gen {
     }.f;
 }
 
+pub const SwingO = struct { fibres: u32 = 10, edge: f32 = 0.1, reach: f32 = 0.8, teeth: f32 = 0, chips: f32 = 0, wisp: f32 = 0, hollow: f32 = 0, ragged: f32 = 0.3 };
+/// Weapon trail laid along a swing: u = age (0 at the weapon, 1 oldest), v = across (0 outer edge, 1 toward the grip).
+/// Fibres of uneven length, a hot outer edge that cools fastest, optional saw teeth, chips flaking off, smoke curling off.
+pub fn swing(comptime o: SwingO) Gen {
+    return struct {
+        fn f(p: P) Px {
+            const u = p.u;
+            const v = p.v;
+            const nf: f32 = @floatFromInt(o.fibres);
+            // Fibres: fine streaks along the swing, each strand ending at its own age, warped by the stroke.
+            const wob = (F.fbm(u * 3, v * 2, p.seed +% 2, 2) - 0.5) * o.ragged;
+            const vv = v + wob * 0.25;
+            const strand = std.math.pow(f32, F.ridge(u * 1.3, vv * nf * 2.2, p.seed, 3), 1.8) * 1.6 + 0.25 * F.fbm(u * 2, vv * 6, p.seed +% 4, 3);
+            const len_ = o.reach * (0.35 + 0.75 * F.fbm(3.7, vv * nf * 0.6, p.seed +% 19, 2)) * (1 - 0.3 * v);
+            const fib = clamp01(strand) * sstep(len_, len_ * 0.35, u);
+            var cov = fib * sstep(0, 0.04, u) * std.math.pow(f32, clamp01(1 - u), 0.5);
+            // The body narrows toward the old end and thins toward the grip; a hollow opens a gap in the middle.
+            const vmax = 1 - 0.8 * u;
+            cov *= sstep(vmax, vmax - 0.35, v) * (1 - o.hollow * F.band(v, 0.5, 0.14, 0.1));
+            const edge = F.band(v, o.edge * 0.6, o.edge * 0.5, 0.05) * sstep(o.reach * 0.6, 0, u + wob * 0.2);
+            cov = @max(cov, edge);
+            var hot = edge * 0.95 + fib * sstep(0.35, 0, u) * 0.4;
+            if (o.teeth > 0) {
+                // Saw notches bite the outer edge at uneven spacing.
+                const tn = F.fract(u * 14 + F.noise(u * 5, 2, p.seed) * 1.5);
+                const tooth = sstep(0.18, 0.0, @abs(tn - 0.5) - (0.32 - v * 1.6)) * sstep(0.3, 0.0, v) * sstep(o.reach, 0.1, u);
+                cov = @max(cov, tooth * o.teeth);
+                hot = @max(hot, tooth * o.teeth * 0.6);
+            }
+            if (o.chips > 0) {
+                // Chips flaking off behind the tail: cells that survive only past the body's end.
+                const c = F.cells(u * 22, v * 7, p.seed +% 17, 0.9);
+                const r = F.rnd(c.id, p.seed);
+                const chip = sstep(0.16 + 0.12 * r, 0.05, c.f1) * @as(f32, if (r < o.chips) 1 else 0) * sstep(0.2, 0.55, u) * sstep(1.0, 0.75, u) * sstep(0.9, 0.3, v);
+                cov = @max(cov, chip * 0.85);
+                hot = @max(hot, chip * 0.5 * (1 - u));
+            }
+            if (o.wisp > 0) {
+                // Smoke lifting off the old end of the trail.
+                const n = F.fbm(u * 4 - v * 1.5, v * 3, p.seed +% 23, 4);
+                const w = sstep(0.45, 0.75, n) * sstep(0.25, 0.7, u) * sstep(1.0, 0.8, u) * sstep(1.0, 0.4, v);
+                cov = @max(cov, w * 0.45 * o.wisp);
+            }
+            return px4(cov, hot, clamp01(u * 0.8 + F.fbm(u * 6, v * 6, p.seed +% 5, 3) * 0.3), F.fbm(u * 8, v * 3, p.seed +% 9, 3));
+        }
+    }.f;
+}
+
 pub const Pan = enum { licks, web, cloud, grain };
 pub const PanO = struct { kind: Pan, nx: i32 = 8, ny: i32 = 3, sharp: f32 = 2.5, width: f32 = 0.05 };
 /// Mask that tiles both ways, meant to scroll through another texture: licks run along v, web is a cell crack net,

@@ -5,7 +5,7 @@ const E = root.Entry;
 
 pub const id = "soot";
 pub const title = "玄 · 封窑主";
-pub const T = enum { strike, smoke, smoke_aura, cinder, pestle, pestle_crack, shell, shell_crack, claw, claw_tendril, kiln, kiln_wall, ghost, hit };
+pub const T = enum { strike, smoke, smoke_aura, cinder, pestle, pestle_crack, shell, shell_crack, claw, claw_tendril, kiln, kiln_wall, ghost, hit, swing };
 pub const list = .{
     .strike = E{ .name = "普攻·杵影", .slot = .A, .gen = m.crescent(.{ .span = 0.6, .thick = 0.5, .lead = 0.6, .teeth = 0.2, .fibres = 6, .hollow = 0.05, .trail = 0.9 }) },
     .smoke = E{ .name = "黑烟序列", .slot = .P, .grid = 4, .gen = m.smoke(.{ .grow = 0.55, .warp = 0.8, .lumps = 2.6, .thin = 0.5, .rise = 0.3 }) },
@@ -21,4 +21,5 @@ pub const list = .{
     .kiln_wall = E{ .name = "封窑·窑壁", .slot = .R, .tile_u = true, .gen = m.cord(.{ .strands = 5, .twist = 1, .width = 0.25 }) },
     .ghost = E{ .name = "封窑·残影", .slot = .R, .gen = m.ink(.{ .drops = 0.3, .spread = 0.6, .rim = 1.0, .streaks = 3 }) },
     .hit = E{ .name = "受击·墨痕", .slot = .hit, .gen = m.ink(.{ .drops = 0.6, .spread = 0.3, .rim = 0.7, .streaks = 6 }) },
+    .swing = E{ .name = "杵烟拖尾", .slot = .A, .gen = m.swing(.{ .fibres = 6, .edge = 0.18, .wisp = 1.0, .chips = 0.3 }) },
 };

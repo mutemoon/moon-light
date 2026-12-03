@@ -20,6 +20,7 @@ const pi = std.math.pi;
 const hue = style.hue[@intFromEnum(data.HeroKind.plume)];
 const T = vfx.vt.plume;
 const tx = vfx.tex;
+const swing_tex = tx(T, .swing, .{});
 const gold = style.gold;
 const moon = style.moon;
 const toM: f32 = 1.0 / game.map.unit_per_m;
@@ -137,13 +138,13 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         const win = if (c.hit == 0) st.clip_t < 0.28 else (@abs(st.clip_t - c.hit) < 0.16);
         const wide = c == &clips.r or c == &clips.w_rel;
         if (win) {
-            if (right_on and st.nt >= 3) v.ribbon(b, st.trail[0..@min(st.nt, 22)], if (wide) 0.38 else 0.26, 0.24, hue, 1.25);
-            if (left_on and st.nt_l >= 3) v.ribbon(b, st.trail_l[0..@min(st.nt_l, 22)], if (wide) 0.38 else 0.26, 0.24, m3(hue, moon, 0.45), 1.25);
+            if (right_on and st.nt >= 3) v.ribbonT(b, swing_tex, st.trail[0..@min(st.nt, 22)], if (wide) 0.38 else 0.26, 0.24, hue, 1.25);
+            if (left_on and st.nt_l >= 3) v.ribbonT(b, swing_tex, st.trail_l[0..@min(st.nt_l, 22)], if (wide) 0.38 else 0.26, 0.24, m3(hue, moon, 0.45), 1.25);
         }
     }
     if (dash != null) {
-        if (st.nt >= 3) v.ribbon(b, st.trail[0..@min(st.nt, 18)], 0.26, 0.20, hue, 1.1);
-        if (st.nt_l >= 3) v.ribbon(b, st.trail_l[0..@min(st.nt_l, 18)], 0.26, 0.20, m3(hue, moon, 0.45), 1.1);
+        if (st.nt >= 3) v.ribbonT(b, swing_tex, st.trail[0..@min(st.nt, 18)], 0.26, 0.20, hue, 1.1);
+        if (st.nt_l >= 3) v.ribbonT(b, swing_tex, st.trail_l[0..@min(st.nt_l, 18)], 0.26, 0.20, m3(hue, moon, 0.45), 1.1);
     }
 
     // Passive 瓷鸣 (1..4 stacks): glowing twin dagger edges + full-stack gold petal shimmer.

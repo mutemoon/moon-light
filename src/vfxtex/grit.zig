@@ -5,7 +5,7 @@ const E = root.Entry;
 
 pub const id = "grit";
 pub const title = "砺 · 重斧卫";
-pub const T = enum { strike, chip, bleed, bleed_full, spin, spin_inner, chop, chop_slow, drag, drag_cone, execute, execute_slit, boil, hit };
+pub const T = enum { strike, chip, bleed, bleed_full, spin, spin_inner, chop, chop_slow, drag, drag_cone, execute, execute_slit, boil, hit, swing };
 pub const list = .{
     .strike = E{ .name = "普攻·斧影", .slot = .A, .gen = m.crescent(.{ .span = 0.85, .thick = 0.45, .lead = 0.8, .teeth = 1.0, .fibres = 8, .hollow = 0.15 }) },
     .chip = E{ .name = "铁屑", .slot = .P, .grid = 2, .variants = true, .gen = m.shard(.{ .sides = 3, .sharp = 0.7, .chip = 1.2, .long = 1.0 }) },
@@ -21,4 +21,5 @@ pub const list = .{
     .execute_slit = E{ .name = "断坯·坯裂", .slot = .R, .gen = m.streak(.{ .width = 0.3, .head = 0.4, .tail = 0.4, .fibres = 5, .ragged = 0.5, .split = 1 }) },
     .boil = E{ .name = "沸势气焰", .slot = .P, .grid = 4, .gen = m.flame(.{ .tongues = 4, .height = 0.8, .flicker = 1.6 }) },
     .hit = E{ .name = "受击·崩口", .slot = .hit, .gen = m.burst(.{ .spikes = 5, .long = 0.98, .short = 0.5, .width = 0.14, .core = 0.28, .jag = 1.0 }) },
+    .swing = E{ .name = "斧影拖尾", .slot = .A, .gen = m.swing(.{ .fibres = 8, .edge = 0.16, .teeth = 0.6, .chips = 0.6 }) },
 };
