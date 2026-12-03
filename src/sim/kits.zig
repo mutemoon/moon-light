@@ -284,6 +284,45 @@ pub fn bonusDamage(h: *const comp.Hero, a: *const Ability) f32 {
     };
 }
 
+fn hasEnemyHeroInRange(g: *Game, e: Entity, range: f32) bool {
+    const pos = g.w.get(e, .pos).?.p;
+    const u = g.w.get(e, .unit).?;
+    for (g.heroes[1 - u.team]) |fe| {
+        if (!g.aimable(fe, u.team) or realmIsolated(g, e, fe)) continue;
+        if (g.w.get(fe, .pos).?.p.dist(pos) <= range) return true;
+    }
+    return false;
+}
+
+fn hasEnemyUnitInRange(g: *Game, e: Entity, range: f32) bool {
+    const pos = g.w.get(e, .pos).?.p;
+    const u = g.w.get(e, .unit).?;
+    var q = g.w.query(&.{ .unit, .pos, .health });
+    while (q.next()) |r| {
+        const tu = r.get(.unit);
+        if (tu.kind.structure() or !g.aimable(r.e, u.team) or realmIsolated(g, e, r.e)) continue;
+        if (r.get(.pos).p.dist(pos) <= range + tu.radius) return true;
+    }
+    return false;
+}
+
+/// True when targeted abilities actually have a visible valid target in range (shared by abilities.cast and RL masks).
+pub fn canCast(g: *Game, e: Entity, h: *const comp.Hero, slot: u8, cursor: ?Vec2) bool {
+    if (slot >= 4) return false;
+    const a = &data.hero(h.kind).abilities[slot];
+    return switch (h.kind) {
+        .grit, .brawl, .cord, .glint, .soot => if (slot == 3)
+            hasEnemyHeroInRange(g, e, a.range)
+        else if (h.kind == .cord and slot == 2 and h.kit.cord.e_wall_t <= 0)
+            if (cursor) |c| ash.wallAhead(g, g.w.get(e, .pos).?.p, c, a.range) != null else true
+        else
+            true,
+        .plume => if (slot == 0) hasEnemyUnitInRange(g, e, a.range) else true,
+        .storm => if (slot == 1) hasEnemyUnitInRange(g, e, a.range) else true,
+        else => true,
+    };
+}
+
 /// Handles a cast the generic path must not: R re-presses while drawing, anything while perched, E without a wall.
 /// True when the press was consumed (or refused) here.
 pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) bool {

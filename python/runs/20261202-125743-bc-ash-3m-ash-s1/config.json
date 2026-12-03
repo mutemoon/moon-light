@@ -1,0 +1,24 @@
+{
+ "id": "20261202-125743-bc-ash-3m-ash-s1",
+ "git": "b1f7ae3",
+ "load": 0.0,
+ "device": "cuda",
+ "config": {
+  "preset": "1v1",
+  "agent_hero": "ash",
+  "steps": 3000000.0,
+  "envs": 64,
+  "rollout": 128,
+  "minibatch": 2048,
+  "epochs": 2,
+  "lr": 0.001,
+  "hidden": 256,
+  "layers": 2,
+  "seed": 1,
+  "eval_games": 50,
+  "name": "bc-ash-3m",
+  "tag": "league",
+  "device": "auto",
+  "algo": "bc"
+ }
+}

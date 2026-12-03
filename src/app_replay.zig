@@ -4,6 +4,7 @@ const game = @import("sim/game.zig");
 const view = @import("view.zig");
 const view_state = @import("view_state.zig");
 const replay_view = @import("replay_view.zig");
+const replay = @import("net/replay.zig");
 const ui_mod = @import("ui.zig");
 const Key = @import("platform.zig").Key;
 const App = @import("app.zig").App;
@@ -26,6 +27,7 @@ pub fn watch(a: *App, path_in: []const u8) !void {
     a.training = null;
     a.pause = .{};
     try a.newGame(v.options());
+    if (v.tape.setup) |s| _ = replay.applySetup(a.g, s);
     a.g.sealed = true;
     a.hud.watching = true;
     a.replay = v;

@@ -35,8 +35,13 @@ def load_library(path: str | os.PathLike | None = None) -> ctypes.CDLL:
     if path is None:
         path = os.environ.get("MOONRL_LIB")
     if path is None:
-        for name in ("libmoonrl.dylib", "libmoonrl.so", "moonrl.dll"):
-            p = _ROOT / "zig-out" / "lib" / name
+        for rel in (
+            ("lib", "libmoonrl.dylib"),
+            ("lib", "libmoonrl.so"),
+            ("lib", "moonrl.dll"),
+            ("bin", "moonrl.dll"),
+        ):
+            p = _ROOT / "zig-out" / rel[0] / rel[1]
             if p.exists():
                 path = p
                 break
@@ -52,6 +57,11 @@ def load_library(path: str | os.PathLike | None = None) -> ctypes.CDLL:
     for f in (lib.moon_step, lib.moon_step_async, lib.moon_step_wait, lib.moon_destroy):
         f.argtypes = [vp]
         f.restype = None
+    if hasattr(lib, "moon_state_size"):
+        lib.moon_state_size.argtypes = []
+        lib.moon_state_size.restype = ctypes.c_size_t
+        lib.moon_export_state.argtypes = [vp, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_size_t]
+        lib.moon_export_state.restype = ctypes.c_int64
     return lib
 
 
@@ -98,6 +108,14 @@ class MoonEnv:
         record: int = 0,
         record_dir: str | os.PathLike = "replays",
         lib: ctypes.CDLL | str | None = None,
+        solo_kills: int = 0,
+        solo_towers: int = 0,
+        solo_cs: int = 0,
+        leash_self_only: bool = False,
+        start_level: int = 1,
+        start_gold: float = 0.0,
+        spawn_mid: float = 0.0,
+        start_hp_min: float = 1.0,
     ):
         """`record`: write the first `record` matches of every row as replays into `record_dir` (one
         `r<row>-e<episode>-<win|loss|draw>.moonrep` each); watch them with `zig build run -- --replay <file or dir>`."""
@@ -120,6 +138,14 @@ class MoonEnv:
             "waves": (0b010 if preset == "1v1" and seats is None else 0b111) if waves is None else int(waves),  # 1v1: mid waves only
             "record": record,
             "record_dir": str(record_dir),
+            "solo_kills": int(solo_kills),
+            "solo_towers": int(solo_towers),
+            "solo_cs": int(solo_cs),
+            "leash_self_only": bool(leash_self_only),
+            "start_level": int(start_level),
+            "start_gold": float(start_gold),
+            "spawn_mid": float(spawn_mid),
+            "start_hp_min": float(start_hp_min),
         }
         cfg = json.dumps(self.config).encode()
         out = ctypes.create_string_buffer(1 << 14)
@@ -214,6 +240,16 @@ class MoonEnv:
         a[:, 2] = rng.integers(0, self.action_dims[2], n)
         a[:, 3] = np.argmax(rng.random((n, self.action_dims[3])) * m[:, t:], axis=1)
         return a
+
+    def export_state(self, env_idx: int) -> bytes:
+        """Exports the match state into the shared BridgeState byte layout (requires moon_export_state)."""
+        self._finish()
+        n = int(self.lib.moon_state_size())
+        buf = ctypes.create_string_buffer(n)
+        rc = self.lib.moon_export_state(self._h, int(env_idx), buf, n)
+        if rc < 0:
+            raise ValueError(f"moon_export_state failed for env_idx={env_idx}")
+        return buf.raw
 
     def close(self):
         if getattr(self, "_h", None):

@@ -42,18 +42,21 @@ def main():
     a("--eval-games", type=int, default=50)
     a("--name", default="bc")
     a("--tag", default="bc")
+    a("--device", default="auto", choices=("auto", "cpu", "cuda"))
     cfg = ap.parse_args()
+    dev = torch.device("cuda" if (cfg.device == "cuda" or (cfg.device == "auto" and torch.cuda.is_available())) else "cpu")
     torch.manual_seed(cfg.seed)
     torch.set_num_threads(1)
     run_id = time.strftime("%Y%m%d-%H%M%S") + f"-{cfg.name}-{cfg.agent_hero}-s{cfg.seed}"
     out = HERE / "runs" / run_id
     out.mkdir(parents=True)
-    (out / "config.json").write_text(json.dumps({"id": run_id, "git": git_rev(), "load": os.getloadavg()[0], "config": {**vars(cfg), "algo": "bc"}}, indent=1))
+    loadavg = os.getloadavg()[0] if hasattr(os, "getloadavg") else 0.0
+    (out / "config.json").write_text(json.dumps({"id": run_id, "git": git_rev(), "load": loadavg, "device": str(dev), "config": {**vars(cfg), "algo": "bc"}}, indent=1))
 
     env = MoonEnv(num_envs=cfg.envs, preset=cfg.preset, agent_hero=cfg.agent_hero, teacher=True, seed=cfg.seed * 7919)
     env.reset()
     N, T = env.num_agents, cfg.rollout
-    policy = Policy(env.obs_size, env.action_dims, cfg.hidden, cfg.layers)
+    policy = Policy(env.obs_size, env.action_dims, cfg.hidden, cfg.layers).to(dev)
     opt = torch.optim.Adam(policy.parameters(), lr=cfg.lr, eps=1e-5)
     obs = torch.zeros((T, N, env.obs_size))
     masks = torch.zeros((T, N, env.action_masks.shape[1]), dtype=torch.uint8)
@@ -70,12 +73,12 @@ def main():
             env.step(env.actions)  # teacher overwrites env.actions with what it did from obs[t]
             acts[t] = torch.from_numpy(env.actions)
         step += T * N
-        bo, bm, ba = obs.reshape(T * N, -1), masks.reshape(T * N, -1), acts.reshape(T * N, -1)
+        bo, bm, ba = obs.reshape(T * N, -1).to(dev), masks.reshape(T * N, -1).to(dev), acts.reshape(T * N, -1).to(dev)
         for g in opt.param_groups:
             g["lr"] = cfg.lr * (1 - step / cfg.steps)
         losses, accs, illegal = [], [], []
         for _ in range(cfg.epochs):
-            perm = torch.randperm(T * N)
+            perm = torch.randperm(T * N, device=dev)
             for i in range(0, T * N, cfg.minibatch):
                 idx = perm[i : i + cfg.minibatch]
                 lp, _, _, _ = policy.evaluate(bo[idx], bm[idx], ba[idx])
@@ -96,10 +99,11 @@ def main():
         print(f"{step:>9d} {secs:6.1f}s loss {np.mean(losses):.3f} type-acc {np.mean(accs):.3f} illegal {np.mean(illegal):.3f}", flush=True)
     env.close()
     curve_f.close()
-    save(policy, out / "model.pt", step=step)
+    cpu_policy = policy.cpu().eval()
+    save(cpu_policy, out / "model.pt", step=step)
     if not cfg.eval_games:
         return
-    ev = evaluate(policy, cfg.preset, cfg.eval_games, agent_hero=cfg.agent_hero)
+    ev = evaluate(cpu_policy, cfg.preset, cfg.eval_games, agent_hero=cfg.agent_hero)
     ev.update(step=step, seconds=round(secs, 1))
     (out / "eval.json").write_text(json.dumps([ev], indent=1))
     row = {"id": run_id, "git": git_rev(), "preset": cfg.preset, "seed": cfg.seed, "tag": cfg.tag, "config": {**vars(cfg), "algo": "bc"},
