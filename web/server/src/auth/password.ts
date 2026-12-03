@@ -1,4 +1,7 @@
-import argon2 from "./argon2.wasm";
+import { timingSafeEqual } from "node:crypto";
+import { readFileSync } from "node:fs";
+
+const argon2 = new WebAssembly.Module(readFileSync(new URL("./argon2.wasm", import.meta.url)));
 
 interface Argon2 {
   memory: WebAssembly.Memory;
@@ -27,8 +30,8 @@ function derive(password: string, salt: Uint8Array): Uint8Array {
   return new Uint8Array(exports.memory.buffer).slice(exports.outPtr(), exports.outPtr() + HASH_BYTES);
 }
 
-const encode = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
-const decode = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+const encode = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64");
+const decode = (text: string) => new Uint8Array(Buffer.from(text, "base64"));
 
 export function hashPassword(password: string): string {
   const salt = crypto.getRandomValues(new Uint8Array(SALT_BYTES));
@@ -38,7 +41,9 @@ export function hashPassword(password: string): string {
 export function verifyPassword(password: string, stored: string): boolean {
   const [scheme, salt, hash] = stored.split("$");
   if (scheme !== SCHEME || salt === undefined || hash === undefined) return false;
-  return crypto.subtle.timingSafeEqual(derive(password, decode(salt)), decode(hash));
+  const expected = decode(hash);
+  const actual = derive(password, decode(salt));
+  return actual.byteLength === expected.byteLength && timingSafeEqual(actual, expected);
 }
 
 export const DECOY_HASH = `${SCHEME}$${encode(new Uint8Array(SALT_BYTES))}$${encode(new Uint8Array(HASH_BYTES))}`;

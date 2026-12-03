@@ -1,6 +1,5 @@
 import type { RoomSummary } from "@moon/proto/gen";
 
-const PREFIX = "room:";
 const LIFETIME_MS = 31 * 60 * 1000;
 const PAGE = 50;
 
@@ -10,27 +9,22 @@ interface Entry {
 }
 
 export class RoomDirectory {
-  private readonly storage: DurableObjectStorage;
+  private readonly entries = new Map<string, Entry>();
 
-  constructor(storage: DurableObjectStorage) {
-    this.storage = storage;
+  put(summary: RoomSummary): void {
+    this.entries.set(summary.code, { summary, at: Date.now() });
   }
 
-  async put(summary: RoomSummary): Promise<void> {
-    await this.storage.put<Entry>(PREFIX + summary.code, { summary, at: Date.now() });
+  remove(code: string): void {
+    this.entries.delete(code);
   }
 
-  async remove(code: string): Promise<void> {
-    await this.storage.delete(PREFIX + code);
-  }
-
-  async list(): Promise<RoomSummary[]> {
-    const entries = await this.storage.list<Entry>({ prefix: PREFIX });
-    const stale = [...entries].filter(([, e]) => e.at + LIFETIME_MS < Date.now()).map(([key]) => key);
-    if (stale.length > 0) await this.storage.delete(stale.slice(0, 128));
-    return [...entries]
-      .filter(([key]) => !stale.includes(key))
-      .map(([, e]) => e)
+  list(): RoomSummary[] {
+    const now = Date.now();
+    for (const [code, entry] of this.entries) {
+      if (entry.at + LIFETIME_MS < now) this.entries.delete(code);
+    }
+    return [...this.entries.values()]
       .sort((a, b) => b.at - a.at)
       .slice(0, PAGE)
       .map((e) => e.summary);

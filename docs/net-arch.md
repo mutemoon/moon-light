@@ -14,7 +14,7 @@
 | 进程 | 语言 | 状态 | 重启影响 |
 | --- | --- | --- | --- |
 | web | TS：Vite + React + Tailwind（同 workspace）【定】 | 无 | 无 |
-| control | TS：Hono on ocd（workerd）【定】 | D1 + Durable Objects | WebSocket 休眠，客户端重连 |
+| control | TS：Hono on Node 22 + systemd【定】 | SQLite（WAL）+ 进程内实时态 | 客户端重连 |
 | gamed | Zig【定】 | 对局在内存 | 停止接新局，等对局结束再退；崩溃则该机对局作废不计分 |
 | client | Zig | 预测与插值 | 断线可回局 |
 
@@ -78,16 +78,15 @@
 - 发现：UDP 广播 + IPv6 组播，端口 27600，每秒一次 `{指纹, 房间, 人数, 端口}`；也可手输 IP。
 - 无账号：令牌由房间码派生的密钥签发；不计 rank，不上传战绩。
 
-## 6. 持久化与缓存（ocd）【定】
-ocd = open-compute，单机自托管的 Workers 兼容平台，底层 SQLite。本仓库只放代码，部署走 `ocd target`（同 workspace）。
-| 用途 | 产品 |
+## 6. 持久化与缓存（Node + SQLite）【定】
+单机原生 Node 22 + `better-sqlite3`（WAL 模式）+ `systemd`，部署走 `deploy/control.sh`。
+| 用途 | 实现 |
 | --- | --- |
-| 账号、好友、战绩、段位 | D1（Drizzle schema + 迁移） |
-| 缓存：公开档案、排行榜页、限速计数 | KV（只放可重算的；限速用 DO，KV 不保证即时） |
-| 房间、匹配队列、在线态与推送 | Durable Objects + WebSocket 休眠 + Alarm |
-| 回放、客户端安装包 | R2 |
-| 邮件、结算重算 | Queues |
-| 赛季切换、清理、备份核对 | Cron |
+| 账号、好友、战绩、段位 | SQLite（Drizzle schema + `migrations/*.sql`） |
+| 缓存：排行榜页、限速计数 | 进程内 TTL 缓存与令牌桶 |
+| 房间、匹配队列、在线态与推送 | 进程内 Actor + `ws` WebSocket + 定时器 |
+| 回放、客户端安装包 | 静态目录（Nginx） |
+| 邮件、过期清理 | Node TLS SMTP + 进程内定时器 |
 
 限制：单机无高可用；Hyperdrive 与 Rate Limiting 尚无；isolate 128MiB；D1 无交互事务，只有 `batch`；迁移里禁止 PRAGMA。SQLite 落盘强度与备份恢复流程官方页未读到【猜：WAL】，阶段 4 先做断电与恢复演练再上线。
 
@@ -160,7 +159,7 @@ ocd = open-compute，单机自托管的 Workers 兼容平台，底层 SQLite。�
 ## 11. 已定与待定
 | 项 | 结论 |
 | --- | --- |
-| 控制面 | 按 workspace 约定：Hono + Drizzle + Vite+，跑在 ocd【定】 |
+| 控制面 | Hono + Drizzle + Node 22 + SQLite（WAL）+ systemd【定】 |
 | 托管 | 国内 VPS 小范围测试，之后备案【定】。备案前用 IP 直连，不绑未备案域名 |
 | 规模 | 5v5【定】 |
 | 试玩方法 | `deploy/gamed.sh` 装服务器并打印邀请；`deploy/mac.sh` 打客户端包；玩家复制邀请后点「粘贴邀请联机」 |

@@ -14,12 +14,14 @@ const STATUS = {
 const PREFIX = "moon:";
 
 export class DomainError extends Error {
-  constructor(
-    readonly code: ErrorCode,
-    readonly retryAfterMs: number | null = null,
-  ) {
+  readonly code: ErrorCode;
+  readonly retryAfterMs: number | null;
+
+  constructor(code: ErrorCode, retryAfterMs: number | null = null) {
     super(`${PREFIX}${code}`);
     this.name = "DomainError";
+    this.code = code;
+    this.retryAfterMs = retryAfterMs;
   }
 
   get status() {

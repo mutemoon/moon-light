@@ -1,4 +1,4 @@
-import { connect } from "cloudflare:sockets";
+import { connect as tlsConnect, type TLSSocket } from "node:tls";
 import type { Env } from "../env.ts";
 
 export interface Mail {
@@ -16,7 +16,7 @@ const required = (value: string | undefined, name: string): string => {
   return value;
 };
 
-const base64 = (text: string) => btoa(String.fromCharCode(...new TextEncoder().encode(text)));
+const base64 = (text: string) => Buffer.from(text, "utf8").toString("base64");
 const wrapped = (text: string) => base64(text).replace(new RegExp(`.{${LINE}}`, "g"), `$&${CRLF}`);
 
 export function compose(from: string, mail: Mail, date: Date): string {
@@ -35,13 +35,32 @@ export function compose(from: string, mail: Mail, date: Date): string {
   ].join(CRLF);
 }
 
+function connectTls(host: string, port: number): Promise<TLSSocket> {
+  return new Promise((resolve, reject) => {
+    const socket = tlsConnect({ host, port, servername: host });
+    const onError = (error: Error) => reject(error);
+    socket.once("error", onError);
+    socket.once("secureConnect", () => {
+      socket.off("error", onError);
+      resolve(socket);
+    });
+  });
+}
+
+function writeAll(socket: TLSSocket, text: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    socket.write(text, "utf8", (error) => (error ? reject(error) : resolve()));
+  });
+}
+
 async function sendSmtp(env: Env, mail: Mail): Promise<void> {
   const from = required(env.MAIL_FROM, "MAIL_FROM");
-  const socket = connect({ hostname: required(env.MAIL_HOST, "MAIL_HOST"), port: 465 }, { secureTransport: "on", allowHalfOpen: false });
-  const reader = socket.readable.pipeThrough(new TextDecoderStream()).getReader();
-  const writer = socket.writable.getWriter();
-  const encoder = new TextEncoder();
+  const host = required(env.MAIL_HOST, "MAIL_HOST");
+  const socket = await connectTls(host, 465);
+  socket.setEncoding("utf8");
+  const iterator = socket[Symbol.asyncIterator]();
   let pending = "";
+
   const reply = async (): Promise<string> => {
     for (;;) {
       const done = /^(?:\d{3}-.*\r\n)*(\d{3}) .*\r\n/.exec(pending);
@@ -49,16 +68,18 @@ async function sendSmtp(env: Env, mail: Mail): Promise<void> {
         pending = pending.slice(done[0].length);
         return done[1];
       }
-      const chunk = await reader.read();
+      const chunk = await iterator.next();
       if (chunk.done) throw new Error("mail: connection closed");
-      pending += chunk.value;
+      pending += String(chunk.value);
     }
   };
+
   const step = async (line: string | null, expect: string, name: string) => {
-    if (line !== null) await writer.write(encoder.encode(line + CRLF));
+    if (line !== null) await writeAll(socket, line + CRLF);
     const code = await reply();
     if (code !== expect) throw new Error(`mail: ${name} answered ${code}`);
   };
+
   try {
     await step(null, "220", "greeting");
     await step(`EHLO ${CLIENT_NAME}`, "250", "EHLO");
@@ -69,9 +90,9 @@ async function sendSmtp(env: Env, mail: Mail): Promise<void> {
     await step(`RCPT TO:<${mail.to}>`, "250", "RCPT");
     await step("DATA", "354", "DATA");
     await step(`${compose(from, mail, new Date())}${CRLF}.`, "250", "body");
-    await writer.write(encoder.encode(`QUIT${CRLF}`));
+    await writeAll(socket, `QUIT${CRLF}`);
   } finally {
-    await socket.close();
+    socket.destroy();
   }
 }
 

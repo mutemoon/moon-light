@@ -1,4 +1,4 @@
-import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import { createHmac } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
@@ -9,9 +9,9 @@ import { routes, schemas } from "@moon/proto/gen";
 import { call, check } from "@moon/proto/runtime";
 
 const ROOT = join(import.meta.dirname, "..");
-const WRANGLER = join(ROOT, "node_modules/.bin/wrangler");
+const ENTRY = join(ROOT, "src/server.ts");
 const FLEET_KEY = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
-const START_TIMEOUT_MS = 60_000;
+const START_TIMEOUT_MS = 15_000;
 const WAIT_MS = 20_000;
 
 let ip = 0;
@@ -63,13 +63,23 @@ export class Server {
 
   static async start(vars: Record<string, string> = {}): Promise<Server> {
     const dir = mkdtempSync(join(tmpdir(), "moon-server-"));
-    const options = { cwd: ROOT, env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" } };
-    execFileSync(WRANGLER, ["d1", "migrations", "apply", "DB", "--local", "--persist-to", dir], { ...options, stdio: "pipe" });
     const port = await freePort();
-    const flags = Object.entries(vars).flatMap(([k, v]) => ["--var", `${k}:${v}`]);
-    const child = spawn(WRANGLER, ["dev", "--port", String(port), "--inspector-port", "0", "--persist-to", dir, "--show-interactive-dev-session=false", ...flags], { ...options, detached: true });
+    const env = {
+      ...process.env,
+      HOST: "127.0.0.1",
+      PORT: String(port),
+      DATABASE_PATH: join(dir, "moon.sqlite"),
+      MIGRATIONS_DIR: join(ROOT, "migrations"),
+      SITE_ORIGINS: "http://localhost:5391",
+      SITE_URL: "http://localhost:5391",
+      MAIL_MODE: "log",
+      RANKED_SIZE: "10",
+      FLEET_KEY,
+      ...vars,
+    };
+    const child = spawn(process.execPath, ["--experimental-strip-types", ENTRY], { cwd: ROOT, env, detached: true });
     const server = new Server(`http://127.0.0.1:${port}`, dir, child);
-    await until("wrangler dev", () => fetch(`${server.base}/health`).then((r) => r.ok).catch(() => false), START_TIMEOUT_MS).catch((e) => {
+    await until("moon-server", () => fetch(`${server.base}/health`).then((r) => r.ok).catch(() => false), START_TIMEOUT_MS).catch((e) => {
       throw new Error(`${e}\n${server.output}`);
     });
     return server;

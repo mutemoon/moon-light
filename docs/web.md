@@ -3,7 +3,7 @@
 | 目录 | 内容 |
 | --- | --- |
 | web/proto | 由 `zig build proto` 生成的契约 + 校验、调用、票据封装 |
-| web/server | 控制面：Hono on ocd；D1（Drizzle）、Durable Objects、KV |
+| web/server | 控制面：Hono on Node 22 + SQLite（Drizzle WAL）+ WebSocket（ws） |
 | web/site | 官网：首页、账号、排行、战绩（Vite + React）。大厅与开房在客户端 |
 
 约定跟随 `~/Documents/GitHub/workspace/AGENTS.md`：无注释、无 any/`!`、按领域分目录、迁移由 drizzle-kit 生成。
@@ -17,7 +17,7 @@
 | `pnpm -C server db:generate` | 改 schema 后生成迁移 |
 | `zig build gamed net-tools` | 真对局进程测试需要的两个程序；缺了该测试会跳过 |
 
-测试起真 workerd（wrangler dev）+ 临时 D1，不打桩；邮件从日志取链接。失败看日志：`MOON_LOG=1 node --test tests/flows.test.ts`。
+测试直接起真实 Node 控制面 + 临时 SQLite，不打桩；邮件从日志取链接。失败看日志：`MOON_LOG=1 node --test tests/flows.test.ts`。
 
 ## 分工
 官网只有首页、账号、排行、战绩。好友、开房、排队、进对局都在客户端大厅（`src/lobby.zig`）。
@@ -29,12 +29,12 @@
 | --- | --- |
 | Hub（每账号一个） | WebSocket 推送、在线态、唯一活动（房间/排队/对局三选一，原子占用） |
 | RoomObject（每房码一个） | 座位、密码、房主、开局；30 分钟无操作解散 |
-| QueueObject（单例） | 公开房间列表（ocd 0.4.0 上线后不能再加 DO 类）；每秒一轮配对；窗口 200 分起每秒宽 10 分；人数 `RANKED_SIZE` |
+| QueueObject（单例） | 公开房间列表；每秒一轮配对；窗口 200 分起每秒宽 10 分；人数 `RANKED_SIZE` |
 | Fleet（单例） | 对局服务器心跳；15 秒无心跳不派局，90 秒判失联并作废其对局 |
 | Limiter（每键一个） | 令牌桶限速 |
 
 - 加接口：改 `src/net/api.zig` → `zig build proto` → `server/src/index.ts` 里 `bind(app, 名字, …)`。请求与响应两头都校验。
-- 结算幂等：第一条语句抢 `settled_by`，其余语句都以它为条件，同一 batch 内原子。
+- 结算幂等：单 SQLite 事务内先抢 `settled_by`，`changes === 0` 即跳过。
 - 票据：AES-GCM 封装，布局由 Zig 生成；测试要求与 Zig 逐字节相同。
 - 段位：Elo（定级 5 局 K=48，之后 24），只有排位局计分，自定义不计。
 

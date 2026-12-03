@@ -1,17 +1,23 @@
-import type { Fleet } from "./fleet/object.ts";
-import type { Hub } from "./hub/object.ts";
-import type { QueueObject } from "./queue/object.ts";
-import type { RoomObject } from "./room/object.ts";
-import type { Limiter } from "./shared/limiter.ts";
+import type { Leaderboard } from "@moon/proto/gen";
+import type { DbClient } from "./db/client.ts";
+import { Fleet } from "./fleet/object.ts";
+import { Hub } from "./hub/object.ts";
+import { QueueObject } from "./queue/object.ts";
+import { RoomObject } from "./room/object.ts";
+import { Limiter } from "./shared/limiter.ts";
+
+export interface Runtime {
+  hubs: Map<string, Hub>;
+  rooms: Map<string, RoomObject>;
+  queue: QueueObject | null;
+  fleet: Fleet | null;
+  limiters: Map<string, Limiter>;
+  leaderboardCache: { board: Leaderboard; expiresAt: number } | null;
+}
 
 export interface Env {
-  DB: D1Database;
-  CACHE: KVNamespace;
-  HUB: DurableObjectNamespace<Hub>;
-  ROOM: DurableObjectNamespace<RoomObject>;
-  QUEUE: DurableObjectNamespace<QueueObject>;
-  FLEET: DurableObjectNamespace<Fleet>;
-  LIMITER: DurableObjectNamespace<Limiter>;
+  db: DbClient;
+  runtime: Runtime;
   SITE_ORIGINS: string;
   SITE_URL: string;
   MAIL_MODE: "log" | "smtp";
@@ -22,9 +28,56 @@ export interface Env {
   FLEET_KEY: string;
 }
 
-const SINGLETON = "main";
+export function createRuntime(): Runtime {
+  return {
+    hubs: new Map(),
+    rooms: new Map(),
+    queue: null,
+    fleet: null,
+    limiters: new Map(),
+    leaderboardCache: null,
+  };
+}
 
-export const hubOf = (env: Env, account: string) => env.HUB.get(env.HUB.idFromName(account));
-export const roomOf = (env: Env, code: string) => env.ROOM.get(env.ROOM.idFromName(code));
-export const queueOf = (env: Env) => env.QUEUE.get(env.QUEUE.idFromName(SINGLETON));
-export const fleetOf = (env: Env) => env.FLEET.get(env.FLEET.idFromName(SINGLETON));
+export function stopRuntime(runtime: Runtime): void {
+  runtime.queue?.stop();
+  runtime.fleet?.stop();
+  for (const room of runtime.rooms.values()) room.stop();
+}
+
+export function hubOf(env: Env, account: string): Hub {
+  let hub = env.runtime.hubs.get(account);
+  if (hub === undefined) {
+    hub = new Hub(env, account);
+    env.runtime.hubs.set(account, hub);
+  }
+  return hub;
+}
+
+export function roomOf(env: Env, code: string): RoomObject {
+  let room = env.runtime.rooms.get(code);
+  if (room === undefined) {
+    room = new RoomObject(env, code);
+    env.runtime.rooms.set(code, room);
+  }
+  return room;
+}
+
+export function queueOf(env: Env): QueueObject {
+  if (env.runtime.queue === null) env.runtime.queue = new QueueObject(env);
+  return env.runtime.queue;
+}
+
+export function fleetOf(env: Env): Fleet {
+  if (env.runtime.fleet === null) env.runtime.fleet = new Fleet(env);
+  return env.runtime.fleet;
+}
+
+export function limiterOf(env: Env, key: string): Limiter {
+  let limiter = env.runtime.limiters.get(key);
+  if (limiter === undefined) {
+    limiter = new Limiter();
+    env.runtime.limiters.set(key, limiter);
+  }
+  return limiter;
+}

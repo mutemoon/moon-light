@@ -1,5 +1,4 @@
-import { DurableObject } from "cloudflare:workers";
-import type { Env } from "../env.ts";
+import { type Env, limiterOf } from "../env.ts";
 import { DomainError } from "./errors.ts";
 
 export interface Limit {
@@ -7,7 +6,7 @@ export interface Limit {
   perMinute: number;
 }
 
-export class Limiter extends DurableObject<Env> {
+export class Limiter {
   private tokens: number | null = null;
   private at = 0;
 
@@ -20,7 +19,7 @@ export class Limiter extends DurableObject<Env> {
   }
 }
 
-export async function enforce(env: Env, key: string, limit: Limit): Promise<void> {
-  const wait = await env.LIMITER.get(env.LIMITER.idFromName(key)).take(limit, Date.now());
+export function enforce(env: Env, key: string, limit: Limit): void {
+  const wait = limiterOf(env, key).take(limit, Date.now());
   if (wait > 0) throw new DomainError("rate_limited", wait);
 }
