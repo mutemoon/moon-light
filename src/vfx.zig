@@ -12,6 +12,7 @@ const style = @import("style.zig");
 const Asset = @import("assets.zig").Asset;
 const mesh = @import("vfx_mesh.zig");
 pub const Shell = mesh.Shell;
+pub const sys = @import("vfx_sys.zig");
 pub const vt = @import("vfxtex/root.zig");
 const data = game.data;
 const map = game.map;
@@ -161,7 +162,7 @@ const Light = struct { p: Vec3, col: [3]f32, r: f32, t: f32 = 0, dur: f32 };
 
 pub const Corpse = struct { p: Vec2, face: f32, kind: data.UnitKind, hero: data.HeroKind, team: u8, t: f32 = 0 };
 
-const Emit = struct {
+pub const Emit = struct {
     kind: PK,
     n: usize,
     p: Vec3,
@@ -220,6 +221,8 @@ pub const Vfx = struct {
     nc: usize = 0,
     shells: [48]Shell = undefined,
     ns: usize = 0,
+    systems: [64]sys.Inst = undefined,
+    nsys: usize = 0,
     anims: anim.Anim = .{},
     rng: std.Random.DefaultPrng = .init(42),
     shake: f32 = 0,
@@ -237,6 +240,7 @@ pub const Vfx = struct {
         v.nl = 0;
         v.nc = 0;
         v.ns = 0;
+        v.nsys = 0;
         v.shake = 0;
         v.hurt = 0;
         v.overlay = false;
@@ -453,6 +457,15 @@ pub const Vfx = struct {
         v.shells[v.ns] = s;
         v.ns += 1;
     }
+    /// Plays an effect system (vfx_sys.zig): one-shot, or looping until its anchor's holder stops.
+    pub fn play(v: *Vfx, s: *const sys.System, an: sys.Anchor) void {
+        if (!v.visible(an.p)) return;
+        sys.start(v.systems[0..], &v.nsys, s, an, false);
+    }
+    /// Call every frame a state lasts; the system stops the frame after the calls stop.
+    pub fn hold(v: *Vfx, s: *const sys.System, an: sys.Anchor) void {
+        sys.hold(v.systems[0..], &v.nsys, s, an);
+    }
     /// A shell drawn this frame only, at life `t` (for states that last as long as a buff).
     pub fn shellNow(v: *Vfx, b: Builder, s: Shell, t: f32) void {
         mesh.draw(b, &s, t, v.time);
@@ -521,6 +534,7 @@ pub const Vfx = struct {
     }
 
     fn integrate(v: *Vfx, b: Builder, dt: f32) void {
+        v.nsys = sys.step(v, v.systems[0..], v.nsys, dt);
         v.ns = mesh.step(v.shells[0..], v.ns, b, dt, v.time);
         var i: usize = 0;
         while (i < v.np) {

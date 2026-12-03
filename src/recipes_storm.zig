@@ -25,6 +25,16 @@ const Ramp = vfx.Ramp;
 const flicker: Ramp = .{ .keys = &.{ .{ .t = 0, .k = 1.45, .s = 0.97 }, .{ .t = 0.05, .k = 0.45, .a = 0.6 }, .{ .t = 0.1, .k = 1.35, .a = 1, .s = 1 }, .{ .t = 0.17, .k = 0.55, .a = 0.7 }, .{ .t = 0.26, .k = 1.15, .a = 1 }, .{ .t = 0.5, .k = 0.75, .h = 0.4, .a = 0.8 }, .{ .t = 1, .k = 0.35, .h = 1, .a = 0, .s = 1.02 } } };
 /// A crater that keeps arcing: decays, then two late crackles run through it.
 const aftershock: Ramp = .{ .keys = &.{ .{ .t = 0, .k = 1.4, .a = 0, .s = 0.92 }, .{ .t = 0.05, .k = 1.4, .a = 1, .s = 1 }, .{ .t = 0.25, .k = 0.75, .h = 0.3 }, .{ .t = 0.34, .k = 1.15, .h = 0.15 }, .{ .t = 0.45, .k = 0.65, .h = 0.5 }, .{ .t = 0.6, .k = 0.95, .h = 0.4 }, .{ .t = 0.72, .k = 0.5, .h = 0.8, .a = 0.8 }, .{ .t = 1, .k = 0.3, .h = 1, .a = 0 } } };
+const e_r = data.hero(.storm).abilities[2].radius / game.map.unit_per_m;
+/// E 落霆 landing: the bolt, the cage and the crater arrive in that order; a weaker second bolt restrikes the scar.
+const strike_sys: vfx.sys.System = .{ .dur = 0.6, .beats = &.{
+    .{ .col = .a, .what = .{ .shell = .{ .kind = .pillar, .c = .{}, .r = e_r * 0.42, .h = 7.5, .dur = 0.7, .col = hue, .a = 0.9, .tex = tx(T, .arc_cage, .{ .erode = 0.45, .flow = 1.4 }).masked(tx(T, .arc_web, .{}), .{ .scroll = .{ 0.2, -1.4 } }), .ramp = &flicker, .s0 = 0.85, .spin = 0.7, .wrap = 2, .rim = 1.1 } } },
+    .{ .at = 0.02, .off = .{ .up = 1.4 }, .col = .c, .k = 1.1, .what = .{ .flash = .{ .r = 1.6, .dur = 0.22 } } },
+    .{ .at = 0.04, .off = .{ .up = 1.8 }, .what = .{ .light = .{ .r = 6.2, .dur = 0.38 } } },
+    .{ .at = 0.38, .col = .a, .k = 0.8, .what = .{ .shell = .{ .kind = .pillar, .c = .{}, .r = e_r * 0.25, .h = 6, .dur = 0.35, .col = hue, .a = 0.7, .tex = tx(T, .arc_cage, .{ .erode = 0.5, .flow = 2 }).masked(tx(T, .arc_web, .{}), .{ .scroll = .{ -0.3, -1.8 } }), .ramp = &flicker, .s0 = 0.9, .spin = -0.9, .wrap = 2, .rim = 0.9 } } },
+    .{ .at = 0.38, .col = .a, .what = .{ .shock = .{ .r = 2.2, .dur = 0.3 } } },
+    .{ .at = 0.4, .off = .{ .up = 1.0 }, .what = .{ .light = .{ .r = 4.5, .dur = 0.25, .k = 1.8 } } },
+} };
 const gold = style.gold;
 const moon = style.moon;
 const toM: f32 = 1.0 / game.map.unit_per_m;
@@ -97,14 +107,12 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
             v.splinter(at(p, 0.0), .init(0, 1, 0), 9.5, 0.34, k3(m3(moon, hue, 0.5), 1.6), 0.22, .cut);
             v.stampR(p, rr, rr, v.rnd() * 6, tx(T, .strike_zone, .{}).masked(tx(T, .arc_web, .{}), .{ .scroll = .{ 0.35, -0.25 }, .scale = 1.4 }), 1.2, hue, vfx.cool(hue), 0.85, 0.06, &flicker);
             v.stamp(p, rr * 1.02, rr * 1.02, 0, tx(T, .strike_ring, .{ .erode = -0.3 }), 0.5, k3(hue, 1.1), 0.9, -0.2);
-            v.shell(.{ .kind = .pillar, .c = at(p, 0), .r = rr * 0.42, .h = 7.5, .dur = 0.7, .col = hue, .col2 = vfx.cool(hue), .a = 0.9, .tex = tx(T, .arc_cage, .{ .erode = 0.45, .flow = 1.4 }).masked(tx(T, .arc_web, .{}), .{ .scroll = .{ 0.2, -1.4 } }), .ramp = &flicker, .s0 = 0.85, .spin = 0.7, .wrap = 2, .rim = 1.1, .seed = v.rnd() });
+            v.play(&strike_sys, .{ .p = p, .pal = .{ hue, gold, moon, style.ink } });
             for (0..3) |i| v.emit(.{ .kind = .spark, .n = 1, .p = at(p.add(Vec2.fromAngle(@as(f32, @floatFromInt(i)) * 2.1 + v.rnd()).mul(rr * 0.5)), 4.5), .dir = .init(0, -1, 0), .speed = .{ 30, 30 }, .spread = 0, .drag = 0, .life = .{ 0.16, 0.2 }, .s0 = 0.9, .s1 = 0.7, .col = k3(hue, 1.2), .col2 = vfx.cool(hue), .stretch = 0.15, .tex = tx(T, .bolt_fork, .{ .erode = 0.4 }), .ramp = &flicker });
             v.emit(.{ .kind = .smoke, .n = 6, .p = at(p, 5.0), .jitter = 1.5, .flat = true, .drag = 1, .life = .{ 0.8, 1.2 }, .s0 = 1.2, .s1 = 2.0, .col = k3(style.ink, 1.4), .alpha = 0.45, .add = 0, .spin = 0.5, .tex = tx(T, .cloud, .{ .flow = 0.1 }) });
             v.splinter(at(p, 0.0), Vec3.init(0.06, 1, -0.04).norm(), 9.0, 0.22, k3(hue, 1.8), 0.26, .cut);
             v.shock(p, rr, 0.40, hue);
             for (0..6) |i| v.fissure(p, @as(f32, @floatFromInt(i)) * (pi / 3.0), rr * 0.90, 0.36, 1.2, if (i % 2 == 0) hue else moon);
-            v.flash(at(p, 1.4), 1.6, m3(moon, hue, 0.55), 0.22);
-            v.light(at(p, 1.8), k3(hue, 2.5), rr + 3.0, 0.38);
             v.flecks(at(p, 0.8), .init(0, 1, 0), 18, hue, 9.0);
             v.bump(p, 0.26);
         },

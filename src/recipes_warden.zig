@@ -36,6 +36,23 @@ const burst2: Ramp = .{ .keys = &.{ .{ .t = 0, .k = 1.3, .a = 0, .s = 0 }, .{ .t
 /// The glazed shell: seals in hot, holds a breathing glow, flares once more before it bursts.
 const held: Ramp = .{ .keys = &.{ .{ .t = 0, .k = 1.4, .a = 0, .s = 0.75 }, .{ .t = 0.06, .k = 1.35, .s = 1 }, .{ .t = 0.3, .k = 0.95, .h = 0.25, .a = 0.8 }, .{ .t = 0.82, .k = 0.85, .h = 0.45, .a = 0.7 }, .{ .t = 0.95, .k = 1.35, .h = 0.1, .a = 1, .s = 0.96 }, .{ .t = 1, .k = 1.1, .a = 0, .s = 1.05 } } };
 const S = vfx.vt.shared;
+const Sys = vfx.sys.System;
+const pal = [4][3]f32{ hue, gold, moon, style.ink };
+/// W 合窑: gold runs inward, the ground glyph and dome close over him, embers climb off his chest after the seal.
+const mend_sys: Sys = .{ .dur = 0.9, .beats = &.{
+    .{ .what = .{ .ripple = .{ .r = 2.6, .dur = 0.45, .sign = -1 } }, .col = .b },
+    .{ .at = 0.03, .col = .b, .col2 = .a, .what = .{ .stamp = .{ .tex = tx(W, .mend, .{}).masked(tx(W, .kiln_web, .{}), .{ .scroll = .{ 0.12, 0.2 }, .scale = 1.3 }), .r = 2.4, .dur = 1.0, .a = 0.9, .spin = -0.12, .ramp = &kiln } } },
+    .{ .at = 0.06, .col = .b, .col2 = .a, .what = .{ .shell = .{ .kind = .dome, .c = .{}, .r = 2.1, .h = 2.3, .dur = 0.95, .col = gold, .a = 0.6, .tex = tx(S, .veil, .{ .erode = 0.45, .flow = 0.4 }), .ramp = &kiln, .s0 = 1.15, .spin = -0.08, .wrap = 3 } } },
+    .{ .at = 0.1, .col = .b, .k = 1.2, .what = .{ .stamp = .{ .tex = tx(W, .mend_ring, .{}), .r = 2.0, .dur = 0.55, .a = 0.8, .spin = 0.35 } } },
+    .{ .at = 0.12, .pt = .chest, .col = .b, .what = .{ .flash = .{ .r = 1.8, .dur = 0.22 } } },
+    .{ .at = 0.12, .pt = .chest, .col = .b, .what = .{ .light = .{ .r = 6, .dur = 0.45, .k = 2.6 } } },
+    .{ .at = 0.3, .every = 0.05, .until = 0.85, .pt = .chest, .col = .b, .k = 1.6, .col2 = .a, .what = .{ .emit = .{ .kind = .spark, .n = 2, .p = .{}, .jitter = 0.25, .up = 2.2, .drag = 1.6, .life = .{ 0.3, 0.6 }, .s0 = 0.05, .col = gold } } },
+} };
+/// R 碎身 held: sparks leak from the open chest, gold filaments flicker at the shoulder line.
+const shell_sys: Sys = .{ .dur = 0.6, .loop = true, .beats = &.{
+    .{ .every = 0.07, .pt = .chest, .k = 1.9, .col2 = .b, .what = .{ .emit = .{ .kind = .spark, .n = 1, .p = .{}, .jitter = 0.22, .up = 1.6, .drag = 1.4, .life = .{ 0.25, 0.55 }, .s0 = 0.04, .col = hue } } },
+    .{ .at = 0.2, .pt = .chest, .off = .{ .up = 0.35 }, .col = .b, .k = 1.1, .what = .{ .sprite = .{ .tex = tx(S, .wisp, .{}), .s0 = 0.3, .s1 = 0.9, .dur = 0.3, .a = 0.5, .spin = 1 } } },
+} };
 /// Sim positions and sizes are in units; everything here is drawn in metres.
 const toM: f32 = 1.0 / game.map.unit_per_m;
 fn wm(p: Vec2) Vec2 {
@@ -52,19 +69,13 @@ pub fn cast(v: *Vfx, g: *game.Game, c: anytype) void {
 
 /// Windup finished: what leaves the body. Ground damage is drawn by `area`.
 pub fn release(v: *Vfx, g: *game.Game, c: anytype) void {
-    _ = g;
     const cp = wm(c.p);
     switch (c.a.style) {
         .mend => { // gold runs inward along the ground, then the seams shut
-            v.ripple(cp, 2.6, 0.45, gold, -1);
-            v.stampR(cp, 2.4, 2.4, v.rnd() * 6, tx(W, .mend, .{}).masked(tx(W, .kiln_web, .{}), .{ .scroll = .{ 0.12, 0.2 }, .scale = 1.3 }), 1.0, gold, hue, 0.9, -0.12, &kiln);
-            v.stamp(cp, 2.0, 2.0, 0, tx(W, .mend_ring, .{}), 0.55, k3(gold, 1.2), 0.8, 0.35);
+            v.play(&mend_sys, vfx.sys.of(g, c.src, cp, c.dir, pal));
             v.dial(cp, 1.9, 0.9, gold, 1);
-            v.shell(.{ .kind = .dome, .c = at(cp, 0), .r = 2.1, .h = 2.3, .dur = 0.95, .col = gold, .col2 = hue, .a = 0.6, .tex = tx(S, .veil, .{ .erode = 0.45, .flow = 0.4 }), .ramp = &kiln, .s0 = 1.15, .spin = -0.08, .wrap = 3 });
-            v.flash(at(cp, 1.1), 1.8, gold, 0.22);
             v.motes(at(cp, 0.2), 18, 0.9, gold, 3.0);
             v.recall(cp, 1.8, 12, gold, 0.14);
-            v.light(at(cp, 1.1), k3(gold, 2.6), 6, 0.45);
         },
         .charge => {
             const back = c.dir + pi;
@@ -194,8 +205,6 @@ fn sherdPos(o: anytype, i: usize) Vec3 {
 
 /// Per frame: breathing kiln, weapon trails, telegraphs, dash wake, the open shell.
 pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: anytype, e: game.Entity, team: u8, st: *anim.State, p: Vec2, face: f32, dash: ?f32, dt: f32) void {
-    _ = g;
-    _ = e;
     const o = st.out orelse return;
     const tc = state.color(@intCast(team));
     const def = data.hero(h.kind);
@@ -287,7 +296,7 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: anytype, e: game.Entity, team
             v.part1(q, 0.10, k3(gold, 0.6));
         }
         v.motes(at(p, 0.6), v.rate(26, dt), 0.5, hue, 2.4);
-        v.emit(.{ .kind = .spark, .n = v.rate(14, dt), .p = o.chest, .jitter = 0.22, .up = 1.6, .drag = 1.4, .life = .{ 0.25, 0.55 }, .s0 = 0.04, .col = k3(hue, 1.9), .col2 = gold });
+        v.hold(&shell_sys, vfx.sys.of(g, e, p, face, pal));
         v.part1(o.chest, 0.95 + 0.18 * pulse, k3(hue, 0.32 * pulse));
         b.light(o.chest, k3(hue, 1.35 * pulse), 5.2);
         if (h.kit.shell < 0.45) {
