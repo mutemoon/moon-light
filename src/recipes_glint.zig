@@ -158,7 +158,7 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         b.decalX(p.add(pd.mul(3.75)), 3.75, 0.85, tc, 0.22 + 0.24 * f, .strip, gk.parry_dir, 0, 0.05, 0, f, 0);
         b.ring(p, 1.2, 0.10, gold, 0.92);
         b.decalX(p, 1.2, 1.2, gold, 0.50, .dial, v.time * 3, 1, 0.07, 1, 0, 1);
-        v.shellNow(b, .{ .kind = .dome, .c = vfx.at(p, 0), .r = 1.3, .h = 2.2, .dur = 1, .col = gold, .col2 = hue, .a = 0.5, .tex = tx(T, .parry_dome, .{ .flow = 0.3 }), .ramp = &parry_hold, .spin = 0.12, .wrap = 3, .rim = 0.9 }, f);
+        v.shellNow(b, .{ .kind = .dome, .c = vfx.at(p, 0), .r = 1.3, .h = 2.2, .dur = 1, .col = gold, .col2 = hue, .a = 0.65, .tex = tx(T, .parry_dome, .{ .flow = 0.3 }).masked(tx(vfx.vt.shared, .pan_cloud, .{}), .{ .scroll = .{ 0.1, 0.35 }, .scale = 1.5 }), .ramp = &parry_hold, .spin = 0.12, .wrap = 3, .rim = 0.9 }, f);
         if (o_opt) |o| v.line(b, o.grip, o.head, 0.04, gold, 0.95);
     }
 

@@ -20,6 +20,8 @@ pub const Entry = struct {
     variants: bool = false,
     /// Shape repeats along u (cords, chains): no edge fade in x.
     tile_u: bool = false,
+    /// Repeats on both axes (masks that scroll through another texture): no edge fade at all.
+    tile: bool = false,
 };
 
 pub const shared = @import("shared.zig");

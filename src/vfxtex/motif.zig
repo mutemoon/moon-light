@@ -614,6 +614,51 @@ pub fn veil(comptime o: VeilO) Gen {
     }.f;
 }
 
+pub const Pan = enum { licks, web, cloud, grain };
+pub const PanO = struct { kind: Pan, nx: i32 = 8, ny: i32 = 3, sharp: f32 = 2.5, width: f32 = 0.05 };
+/// Mask that tiles both ways, meant to scroll through another texture: licks run along v, web is a cell crack net,
+/// cloud is soft clumps, grain is scattered glints. Shape = what survives, core = where it is densest.
+pub fn pan(comptime o: PanO) Gen {
+    return struct {
+        fn f(p: P) Px {
+            const u = p.u;
+            const v = p.v;
+            const warp = (F.fbmTile(u, v, 4, p.seed +% 7, 2) - 0.5) * 0.18;
+            var s: f32 = 0;
+            var c: f32 = 0;
+            switch (o.kind) {
+                .licks => {
+                    const a = flowTile(u + warp, v, o.nx, o.ny, p.seed);
+                    const b = flowTile(u - warp * 0.5, v, o.nx * 2, o.ny, p.seed +% 31);
+                    s = std.math.pow(f32, clamp01(a * 0.7 + b * 0.45), o.sharp) * 2.2;
+                    c = std.math.pow(f32, clamp01(a), o.sharp * 2) * 2.5;
+                },
+                .web => {
+                    const n: f32 = @floatFromInt(o.nx);
+                    const m: f32 = @floatFromInt(o.ny);
+                    const k = F.cellsPP((u + warp) * n, (v + warp) * m, p.seed +% 3, 0.95, o.nx, o.ny);
+                    const r = F.rnd(k.id, p.seed);
+                    s = F.band(k.f2 - k.f1, 0, o.width * (0.6 + 0.8 * r), 0.04) + 0.12 * F.fbmTile(u, v, 6, p.seed, 2);
+                    c = F.band(k.f2 - k.f1, 0, o.width * 0.35, 0.02) * r;
+                },
+                .cloud => {
+                    const a = F.fbmTile(u + warp, v, o.nx, p.seed, 5);
+                    s = sstep(0.35, 0.35 + 0.6 / o.sharp, a);
+                    c = sstep(0.55, 0.8, a);
+                },
+                .grain => {
+                    const n: f32 = @floatFromInt(o.nx);
+                    const k = F.cellsPP(u * n, v * n, p.seed +% 5, 1.0, o.nx, o.nx);
+                    const r = F.rnd(k.id, p.seed +% 1);
+                    s = sstep(o.width * (0.4 + r), 0, k.f1) * @as(f32, if (r > 0.35) 1 else 0) + 0.1 * F.fbmTile(u, v, 4, p.seed, 2);
+                    c = sstep(o.width * 0.4, 0, k.f1);
+                },
+            }
+            return px4(s, c, F.fbmTile(u, v, 3, p.seed +% 9, 3), flowTile(u, v, 4, 4, p.seed +% 13));
+        }
+    }.f;
+}
+
 pub const Motif = enum { seams, moon_phases, kiln, bolts, feathers, bamboo, flames, threads, axes, fists, needles, snow, none };
 pub const SigilO = struct { rings: [3]f32 = .{ 0.92, 0.70, 0 }, spokes: u32 = 0, motif: Motif = .none, motif_n: u32 = 6, rough: f32 = 0.4 };
 /// Ground glyph: uneven concentric rings, irregular spokes, and a hero motif; erode = angular draw-in order.

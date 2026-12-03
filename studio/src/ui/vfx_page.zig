@@ -126,6 +126,10 @@ pub fn draw(su: *StudioUi, st: *state_mod.StudioState, time: f32) void {
         u.label(rx + 12, vy, 11, .left, widgets.col_dim, "沿 u 平铺（长索、链、丝）");
         vy += 16;
     }
+    if (e.tile) {
+        u.label(rx + 12, vy, 11, .left, widgets.col_dim, "双向平铺遮罩：二维滚动着乘在另一张贴图上");
+        vy += 16;
+    }
     _ = u.labelWrap(rx + 12, vy + 4, 11, rw - 24, 15, widgets.col_dim, view_hints[b.view], true);
 
     // Centre: thumbnail grid of the set, each with its four channels underneath.

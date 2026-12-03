@@ -117,6 +117,7 @@ pub fn draw(b: Builder, s: *const Shell, t: f32, time: f32) void {
                 .fx = s.tex.pack(),
                 .sh = .{ t, s.seed, va, vb },
                 .ctr = .{ ctr.x, ctr.y, ctr.z, s.rim },
+                .m = s.tex.pack2(),
             }) catch return;
         }
     }

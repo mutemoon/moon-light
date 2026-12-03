@@ -57,7 +57,7 @@ pub fn release(v: *Vfx, g: *game.Game, c: anytype) void {
     switch (c.a.style) {
         .mend => { // gold runs inward along the ground, then the seams shut
             v.ripple(cp, 2.6, 0.45, gold, -1);
-            v.stampR(cp, 2.4, 2.4, v.rnd() * 6, tx(W, .mend, .{}), 1.0, gold, hue, 0.9, -0.12, &kiln);
+            v.stampR(cp, 2.4, 2.4, v.rnd() * 6, tx(W, .mend, .{}).masked(tx(W, .kiln_web, .{}), .{ .scroll = .{ 0.12, 0.2 }, .scale = 1.3 }), 1.0, gold, hue, 0.9, -0.12, &kiln);
             v.stamp(cp, 2.0, 2.0, 0, tx(W, .mend_ring, .{}), 0.55, k3(gold, 1.2), 0.8, 0.35);
             v.dial(cp, 1.9, 0.9, gold, 1);
             v.shell(.{ .kind = .dome, .c = at(cp, 0), .r = 2.1, .h = 2.3, .dur = 0.95, .col = gold, .col2 = hue, .a = 0.6, .tex = tx(S, .veil, .{ .erode = 0.45, .flow = 0.4 }), .ramp = &kiln, .s0 = 1.15, .spin = -0.08, .wrap = 3 });
@@ -88,8 +88,8 @@ pub fn area(v: *Vfx, g: *game.Game, e: anytype) void {
             const dirv = Vec2.fromAngle(e.dir);
             const o = p.add(dirv.mul(0.9));
             v.stampR(p.add(dirv.mul(r * 0.25)), r * 0.62, r * 0.62, e.dir - pi * 0.5, tx(W, .cleave, .{}), 0.5, hue, vfx.cool(hue), 1.1, 0, &snap);
-            v.sweep(p.add(dirv.mul(r * 0.3)), r * 0.78, e.dir, tx(W, .cleave_wake, .{ .erode = 0.7 }), 0.6, m3(hue, moon, 0.35), 0.7);
-            v.shell(.{ .kind = .blade, .c = at(p, 0.85), .r = r * 0.82, .h = 0.5, .dir = e.dir, .half = half * 0.9, .tilt = -0.28, .dur = 0.32, .col = k3(hue, 1.15), .tex = tx(S, .blade, .{ .erode = 0.5, .flow = -2 }), .ramp = &snap, .s0 = 0.8, .rim = 0.6 });
+            v.sweep(p.add(dirv.mul(r * 0.3)), r * 0.78, e.dir, tx(W, .cleave_wake, .{ .erode = 0.7 }).masked(tx(S, .pan_licks, .{}), .{ .scroll = .{ 0, 1.6 }, .scale = 1.5 }), 0.6, m3(hue, moon, 0.35), 0.7);
+            v.shell(.{ .kind = .blade, .c = at(p, 0.85), .r = r * 0.82, .h = 0.5, .dir = e.dir, .half = half * 0.9, .tilt = -0.28, .dur = 0.32, .col = k3(hue, 1.15), .tex = tx(S, .blade, .{ .erode = 0.5, .flow = -2 }).masked(tx(S, .pan_cloud, .{}), .{ .scroll = .{ -2.5, 0 }, .scale = 1.2 }), .ramp = &snap, .s0 = 0.8, .rim = 0.6 });
             v.stampR(p.add(dirv.mul(r * 0.5)), r * 0.45, r * 0.45, e.dir, tx(W, .seam, .{}), 1.4, gold, hue, 0.8, 0, &kiln);
             for (0..3) |i| {
                 const f = @as(f32, @floatFromInt(i)) - 1;
@@ -279,7 +279,7 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: anytype, e: game.Entity, team
         const urg = std.math.clamp(1 - h.kit.shell / 0.55, 0, 1);
         b.ring(p, r, 0.06, tc, 0.55);
         b.decalX(p, 1.4 + (r - 1.4) * left, 1.4 + (r - 1.4) * left, hue, 0.7, .ring, 0, 0.07, 0.06, 1, 0, 0);
-        v.shellNow(b, .{ .kind = .dome, .c = at(p, 0), .r = 1.75, .h = 2.6, .dur = 1, .col = hue, .col2 = gold, .a = 0.75, .tex = tx(W, .glaze_shell, .{ .erode = 0.12, .flow = 0.15 }), .ramp = &held, .spin = 0.05, .wrap = 2, .rim = 1.2 }, 1 - left);
+        v.shellNow(b, .{ .kind = .dome, .c = at(p, 0), .r = 1.75, .h = 2.6, .dur = 1, .col = hue, .col2 = gold, .a = 0.75, .tex = tx(W, .glaze_shell, .{ .erode = 0.12, .flow = 0.15 }).masked(tx(S, .pan_licks, .{}), .{ .scroll = .{ 0.04, 0.45 } }), .ramp = &held, .spin = 0.05, .wrap = 2, .rim = 1.2 }, 1 - left);
         // Kintsugi filaments keep every sherd on its leash.
         for (0..8) |i| {
             const q = sherdPos(o, i);
