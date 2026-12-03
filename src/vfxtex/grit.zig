@@ -1,0 +1,24 @@
+//! 砺：玄铁开坯斧。重斧弧、崩口铁屑、渗裂血纹、旋斧环、拽斧爪痕、断坯竖斩。
+const root = @import("root.zig");
+const m = @import("motif.zig");
+const E = root.Entry;
+
+pub const id = "grit";
+pub const title = "砺 · 重斧卫";
+pub const T = enum { strike, chip, bleed, bleed_full, spin, spin_inner, chop, chop_slow, drag, drag_cone, execute, execute_slit, boil, hit };
+pub const list = .{
+    .strike = E{ .name = "普攻·斧影", .slot = .A, .gen = m.crescent(.{ .span = 0.85, .thick = 0.45, .lead = 0.8, .teeth = 1.0, .fibres = 8, .hollow = 0.15 }) },
+    .chip = E{ .name = "铁屑", .slot = .P, .grid = 2, .variants = true, .gen = m.shard(.{ .sides = 3, .sharp = 0.7, .chip = 1.2, .long = 1.0 }) },
+    .bleed = E{ .name = "渗裂·血纹", .slot = .P, .gen = m.ink(.{ .drops = 0.8, .spread = 0.35, .rim = 0.3, .streaks = 4 }) },
+    .bleed_full = E{ .name = "渗裂·沸势", .slot = .P, .gen = m.crack(.{ .scale = 5, .radial = 5, .web = 0.6, .width = 0.03, .reach = 0.8 }) },
+    .spin = E{ .name = "旋斧·外圈", .slot = .Q, .gen = m.swirl(.{ .arms = 2, .tight = 0.5, .width = 0.42, .hole = 0.55, .fibres = 12 }) },
+    .spin_inner = E{ .name = "旋斧·内圈", .slot = .Q, .gen = m.ring(.{ .r = 0.5, .w = 0.08, .breaks = 0.5, .brush = 0.9 }) },
+    .chop = E{ .name = "沉劈·重劈", .slot = .W, .gen = m.crescent(.{ .span = 0.7, .thick = 0.55, .lead = 0.85, .teeth = 0.8, .fibres = 6, .hollow = 0.1, .trail = 0.4 }) },
+    .chop_slow = E{ .name = "沉劈·减速纹", .slot = .W, .gen = m.crack(.{ .scale = 3, .radial = 4, .web = 0.2, .width = 0.05, .reach = 0.95 }) },
+    .drag = E{ .name = "拽斧·拖痕", .slot = .E, .gen = m.claw(.{ .n = 4, .curve = 0.3, .width = 0.08, .spacing = 0.3 }) },
+    .drag_cone = E{ .name = "拽斧·回钩", .slot = .E, .gen = m.crescent(.{ .span = 1.0, .thick = 0.25, .lead = 0.35, .teeth = 0.5, .fibres = 14, .curl = 1.0, .trail = 0.5 }) },
+    .execute = E{ .name = "断坯·跃斩", .slot = .R, .gen = m.streak(.{ .width = 0.5, .head = 0.12, .tail = 0.7, .fibres = 9, .ragged = 0.8 }) },
+    .execute_slit = E{ .name = "断坯·坯裂", .slot = .R, .gen = m.streak(.{ .width = 0.3, .head = 0.4, .tail = 0.4, .fibres = 5, .ragged = 0.5, .split = 1 }) },
+    .boil = E{ .name = "沸势气焰", .slot = .P, .grid = 4, .gen = m.flame(.{ .tongues = 4, .height = 0.8, .flicker = 1.6 }) },
+    .hit = E{ .name = "受击·崩口", .slot = .hit, .gen = m.burst(.{ .spikes = 5, .long = 0.98, .short = 0.5, .width = 0.14, .core = 0.28, .jag = 1.0 }) },
+};

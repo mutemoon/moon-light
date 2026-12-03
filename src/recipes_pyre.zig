@@ -19,6 +19,8 @@ const k3 = vfx.k3;
 const m3 = vfx.m3;
 const pi = std.math.pi;
 const hue = style.hue[@intFromEnum(data.HeroKind.pyre)];
+const T = vfx.vt.pyre;
+const tx = vfx.tex;
 const gold = style.gold;
 const moon = style.moon;
 const toM: f32 = 1.0 / game.map.unit_per_m;
@@ -61,12 +63,20 @@ pub fn release(v: *Vfx, g: *game.Game, c: anytype) void {
             v.splinter(at(p, 0.9), dir3(c.dir), 2.8, 0.22, k3(hue, 1.7), 0.22, .cut);
             v.mark(.{ .p = p.add(Vec2.fromAngle(c.dir).mul(1.2)), .r = 1.4, .ry = 0.55, .dur = 0.26, .col = hue, .a = 0.70, .kind = .trail, .rot = c.dir, .add = 1 });
             v.mist(p, 0.3, 6, 2.4);
+            v.stamp(p.add(Vec2.fromAngle(c.dir).mul(1.4)), 1.6, 0.6, c.dir, tx(T, .dash, .{}), 0.4, hue, 0.9, 0);
             v.emit(.{ .kind = .spark, .n = 14, .p = at(p, 0.7), .jitter = 0.35, .dir = dir3(c.dir + pi), .speed = .{ 2, 6 }, .spread = 0.4, .grav = 5, .life = .{ 0.2, 0.45 }, .s0 = 0.045, .col = k3(hue, 2.0), .col2 = gold });
         },
         .pyre_r => {
             v.anims.get(c.src).play(&clips.r);
             v.mark(.{ .p = p, .r = 3.2, .ry = 0, .dur = 1.6, .col = style.ink, .a = 0.55, .kind = .swirl, .add = 0 });
             v.shock(p, 5.8, 0.42, hue);
+            v.stamp(p, 4.0, 4.0, v.rnd() * 6, tx(T, .pyre_sigil, .{}), 1.5, hue, 0.85, 0.1);
+            v.stamp(p, 3.0, 3.0, 0, tx(T, .pyre_ring, .{ .erode = -0.3 }), 0.6, k3(m3(hue, gold, 0.3), 1.1), 0.9, -0.25);
+            for (0..10) |i| {
+                const a = @as(f32, @floatFromInt(i)) * 0.628 + v.rnd() * 0.3;
+                v.emit(.{ .kind = .glow, .n = 1, .p = at(p.add(Vec2.fromAngle(a).mul(2.2 + v.rnd() * 1.2)), 0.6), .up = 1.2, .drag = 2, .life = .{ 0.55, 0.85 }, .s0 = 0.9, .s1 = 1.4, .col = k3(hue, 1.1), .col2 = gold, .tex = tx(T, .flame_lean, .{ .flow = 0.6, .erode = 0.4 }) });
+            }
+            v.emit(.{ .kind = .glow, .n = 16, .p = at(p, 0.6), .jitter = 1.6, .up = 3, .speed = .{ 1, 3 }, .grav = 1.5, .drag = 1.4, .life = .{ 0.5, 1.0 }, .s0 = 0.2, .col = k3(hue, 1.4), .col2 = gold, .spin = 3, .tex = tx(T, .ember, .{ .erode = 0.4 }) });
             v.mark(.{ .p = p, .r = 4.2, .ry = 0, .dur = 0.38, .delay = 0.06, .col = gold, .a = 0.45, .kind = .shock });
             for (0..8) |i| {
                 const a = @as(f32, @floatFromInt(i)) * pi * 0.25 + 0.15;
@@ -138,6 +148,14 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
                 v.shards(sweet_p, 0.6, 8, hue, 7.2, 0.22);
                 v.mist(sweet_p, 0.6, 10, 4.0);
             }
+            switch (k.seg) {
+                0 => v.stamp(p.add(dir.mul(3.2)), 3.1, 0.75, ang, tx(T, .dash, .{}), 0.45, k3(hue, 1.05), 0.95, 0),
+                1 => v.sweep(p.add(dir.mul(1.2)), 4.0, ang, tx(T, .cleave, .{}), 0.45, k3(hue, 1.05), 1.0),
+                else => v.stamp(sweet_p, 2.9, 2.9, ang, tx(T, .cleave_sweet, .{ .erode = -0.3 }), 0.5, k3(m3(hue, gold, 0.4), 1.1), 0.9, 0.2),
+            }
+            v.stamp(sweet_p, 1.6 + 0.5 * seg, 1.6 + 0.5 * seg, v.rnd() * 6, tx(T, .scorch, .{}), 1.3, hue, 0.8, 0);
+            v.sprite(at(sweet_p, 0.9), tx(T, .strike, .{ .erode = 0.5 }), 0.8, 1.8 + 0.3 * seg, 0.18, k3(hue, 1.2), 1, 0);
+            v.emit(.{ .kind = .glow, .n = 6 + 3 * @as(usize, k.seg), .p = at(sweet_p, 0.6), .jitter = 0.5, .up = 2.5, .speed = .{ 1, 3 }, .grav = 1.5, .drag = 1.4, .life = .{ 0.5, 1.0 }, .s0 = 0.16, .col = k3(hue, 1.4), .col2 = gold, .spin = 3, .tex = tx(T, .ember, .{ .erode = 0.4 }) });
             v.flash(at(sweet_p, 0.7), 1.15 + 0.2 * seg, m3(hue, gold, 0.4), 0.20);
             v.light(at(sweet_p, 1.2), k3(hue, 2.0), 5.0 + seg, 0.30);
             v.flecks(at(sweet_p, 0.5), .init(0, 1, 0), 14 + 4 * @as(usize, k.seg), gold, 8);
@@ -147,6 +165,7 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
             const tr = mm(data.pyre.w_tether_r);
             v.shock(p, tr, 0.28, hue);
             v.dial(p, tr * 0.92, data.pyre.w_tether_t, hue, 1);
+            v.stamp(p, tr, tr, 0, tx(T, .bind, .{}), data.pyre.w_tether_t, hue, 0.7, 0.15);
             for (0..3) |i| v.fissure(p, @as(f32, @floatFromInt(i)) * (pi * 2.0 / 3.0), 1.5, 0.30, 1.0, hue);
             v.flash(at(p, 1.0), 1.0, hue, 0.18);
         },
@@ -158,6 +177,8 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
                 v.splinter(at(to, 1.0), dir3(dn.angle()), len, 0.14, k3(gold, 1.6), 0.22, .cut);
                 v.mark(.{ .p = to.add(dn.mul(len * 0.5)), .r = len * 0.5, .ry = 0.45, .dur = 0.30, .col = hue, .a = 0.80, .kind = .trail, .rot = dn.angle(), .add = 1 });
                 v.tiles(to, 0.6, dn.angle(), 0.4, 5, style.clay, 0.32, 0.75, 0);
+                v.stamp(to.add(dn.mul(len * 0.5)), len * 0.5, 0.35, dn.angle(), tx(T, .chain, .{}), 0.35, m3(hue, gold, 0.4), 1.0, 0);
+                v.stamp(to.add(dn.mul(len * 0.5)), len * 0.5, 0.6, dn.angle(), tx(T, .chain_glow, .{}), 0.3, hue, 0.8, 0);
             }
             v.flash(at(p, 1.0), 1.2, gold, 0.20);
             v.flecks(at(p, 0.9), .init(0, 1, 0), 12, hue, 7);
@@ -219,6 +240,7 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: anytype, e: game.Entity, team
         if (o_opt) |o| {
             v.line(b, o.grip, o.head, 0.036, m3(hue, gold, 0.5), 0.72);
             v.emit(.{ .kind = .glow, .n = v.rate(14, dt), .p = o.head, .jitter = 0.14, .up = 0.5, .drag = 1.5, .life = .{ 0.18, 0.34 }, .s0 = 0.06, .col = k3(gold, 1.6), .col2 = hue });
+            v.emit(.{ .kind = .glow, .n = v.rate(4, dt), .p = o.head, .jitter = 0.2, .up = 0.6, .drag = 1.5, .life = .{ 0.4, 0.7 }, .s0 = 0.12, .col = k3(hue, 1.3), .col2 = gold, .spin = 3, .tex = tx(T, .ember, .{ .erode = 0.4 }) });
         } else {
             v.emit(.{ .kind = .glow, .n = v.rate(14, dt), .p = at(p, 1.4), .jitter = 0.16, .up = 0.5, .drag = 1.5, .life = .{ 0.18, 0.34 }, .s0 = 0.06, .col = k3(gold, 1.6), .col2 = hue });
         }
@@ -239,6 +261,7 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: anytype, e: game.Entity, team
     // E 掠步 dash wake.
     if (dash) |d| {
         b.decalX(p.sub(Vec2.fromAngle(d).mul(1.2)), 1.6, 0.55, hue, 0.75, .trail, d, 0, 0.5, 1, 0, 1);
+        if (v.rate(9, dt) > 0) v.stamp(p.sub(Vec2.fromAngle(d).mul(1.0)), 1.2, 0.55, d, tx(T, .dash, .{}), 0.4, hue, 0.8, 0);
         v.emit(.{ .kind = .glow, .n = v.rate(45, dt), .p = at(p, 0.9), .jitter = 0.25, .dir = dir3(d + pi), .speed = .{ 1, 3 }, .life = .{ 0.15, 0.28 }, .s0 = 0.09, .col = k3(hue, 1.7) });
         v.emit(.{ .kind = .smoke, .n = v.rate(22, dt), .p = at(p, 0.2), .jitter = 0.2, .dir = dir3(d + pi), .speed = .{ 1, 2.5 }, .drag = 3, .life = .{ 0.3, 0.6 }, .s0 = 0.25, .s1 = 0.65, .col = k3(style.mist, 0.7), .alpha = 0.22, .add = 0 });
     }
@@ -250,6 +273,8 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: anytype, e: game.Entity, team
         if (o_opt) |o| v.line(b, o.grip, o.head, 0.042, hue, 0.85);
         v.emit(.{ .kind = .glow, .n = v.rate(26, dt), .p = at(p, 0.5), .jitter = 0.65, .flat = true, .up = 2.6, .drag = 1.0, .life = .{ 0.35, 0.75 }, .s0 = 0.08, .s1 = 0.01, .col = k3(hue, 1.8), .col2 = gold });
         v.emit(.{ .kind = .smoke, .n = v.rate(10, dt), .p = at(p, 0.4), .jitter = 0.45, .flat = true, .up = 1.2, .drag = 1.6, .life = .{ 0.5, 0.9 }, .s0 = 0.22, .s1 = 0.60, .col = k3(style.ink, 0.9), .alpha = 0.24, .add = 0 });
+        v.emit(.{ .kind = .glow, .n = v.rate(7, dt), .p = at(p, 0.5), .jitter = 0.7, .flat = true, .up = 0.8, .drag = 2, .life = .{ 0.5, 0.8 }, .s0 = 0.55, .s1 = 0.9, .col = k3(hue, 1.0), .col2 = gold, .tex = tx(T, .flame, .{ .flow = 0.5, .erode = 0.4 }) });
+        v.emit(.{ .kind = .smoke, .n = v.rate(3, dt), .p = at(p, 1.2), .jitter = 0.4, .up = 1.0, .drag = 1.6, .life = .{ 0.7, 1.1 }, .s0 = 0.4, .s1 = 1.1, .col = k3(style.ink, 0.9), .alpha = 0.3, .add = 0, .spin = 1, .tex = tx(T, .heat, .{ .flow = 0.1 }) });
         b.light(at(p, 1.5), k3(hue, 1.25), 4.5);
     }
 }

@@ -22,6 +22,7 @@
 9. **场景二八** ｜ props.zig、view.scenery、hud ｜ 灯笼等距、月相盘八等分、金环等距、台座八角全部打散；塔/水晶/树各过一遍不平均
 10. **地图二期** ｜ moon.map、props.zig ｜ 桥、断瓷岸；窑口火光；河道大目标（中立 boss）
 10b. **剪影二期** ｜ studio/src/bake/garment*.zig、art.md 体型与步态 ｜ 体型、步态、四种版型已分（`look lineup`）；剩：巨躯档肩宽俯视再拉开；霆毛披仍是平板，要碎边；短打束带队色俯视够不够读要进游戏看
+10c. **特效贴图二期** ｜ src/vfxtex/、recipes_<id>.zig ｜ 各英雄普攻也用 `.strike` 贴图；回旋/旋涡族更细；大地印（玄 R、霆 E）亮度与对局 luma 区间复核；每张贴图在 studio 里配实时预览动效
 11. **资产体积** ｜ sculpt/main.zig、renderer ｜ 顶点量化+减面，缓存 90MB → ≤40MB；首次生成弱机 ≤20 秒
 
 13. **训练隙 Agent** ｜ rl.md、python/train_ppo.py、experiments.jsonl ｜ 1v1 对磐已达 0.86（200 局）；剩：5v5 > 0.8（现 0.39，一个 Agent 只占十分之一，需更多步数或多席位共享策略）；Colab 用交叉编译的 .so

@@ -31,6 +31,7 @@ pub const UiOverlay = struct {
     dpool: c.VkDescriptorPool,
     dset: c.VkDescriptorSet,
     images_ready: bool = false,
+    vfxtex: ui_kit.vfxtex_gpu.Gpu,
 
     pub fn init(
         gpa: std.mem.Allocator,
@@ -47,7 +48,10 @@ pub const UiOverlay = struct {
             .{ .binding = 2, .descriptorType = c.VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1, .stageFlags = c.VK_SHADER_STAGE_FRAGMENT_BIT },
             .{ .binding = 3, .descriptorType = c.VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1, .stageFlags = c.VK_SHADER_STAGE_FRAGMENT_BIT },
             .{ .binding = 5, .descriptorType = c.VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1, .stageFlags = c.VK_SHADER_STAGE_FRAGMENT_BIT },
+            ui_kit.vfxtex_gpu.Gpu.layoutBinding(),
         };
+        var vfxtex = try ui_kit.vfxtex_gpu.Gpu.init(gpa, dev, mp);
+        errdefer vfxtex.deinit(dev);
         var dsl: c.VkDescriptorSetLayout = undefined;
         try vk.check(c.vkCreateDescriptorSetLayout(dev, &.{ .sType = c.VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, .bindingCount = bindings.len, .pBindings = &bindings }, null, &dsl));
         var layout: c.VkPipelineLayout = undefined;
@@ -70,7 +74,7 @@ pub const UiOverlay = struct {
 
         const ps = [_]c.VkDescriptorPoolSize{
             .{ .type = c.VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, .descriptorCount = 1 },
-            .{ .type = c.VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 4 },
+            .{ .type = c.VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 5 },
         };
         var dpool: c.VkDescriptorPool = undefined;
         try vk.check(c.vkCreateDescriptorPool(dev, &.{ .sType = c.VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, .maxSets = 1, .poolSizeCount = ps.len, .pPoolSizes = &ps }, null, &dpool));
@@ -80,7 +84,9 @@ pub const UiOverlay = struct {
         const bi: c.VkDescriptorBufferInfo = .{ .buffer = ubo.buf, .range = @sizeOf(scene_mod.FrameUniform) };
         const di: c.VkDescriptorImageInfo = .{ .sampler = smp, .imageView = dummy.view, .imageLayout = c.VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
         const fi: c.VkDescriptorImageInfo = .{ .sampler = smp, .imageView = font_im.view, .imageLayout = c.VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
+        const vti = vfxtex.info();
         const ws = [_]c.VkWriteDescriptorSet{
+            ui_kit.vfxtex_gpu.Gpu.write(dset, &vti),
             .{ .sType = c.VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = dset, .dstBinding = 0, .descriptorCount = 1, .descriptorType = c.VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, .pBufferInfo = &bi },
             .{ .sType = c.VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = dset, .dstBinding = 1, .descriptorCount = 1, .descriptorType = c.VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &di },
             .{ .sType = c.VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = dset, .dstBinding = 2, .descriptorCount = 1, .descriptorType = c.VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &di },
@@ -105,10 +111,12 @@ pub const UiOverlay = struct {
             .font_st = font_st,
             .dpool = dpool,
             .dset = dset,
+            .vfxtex = vfxtex,
         };
     }
 
     pub fn deinit(self: *UiOverlay) void {
+        self.vfxtex.deinit(self.dev);
         c.vkDestroyDescriptorPool(self.dev, self.dpool, null);
         vk.destroyBuffer(self.dev, self.font_st);
         vk.destroyBuffer(self.dev, self.dum_st);
@@ -175,6 +183,7 @@ pub const UiOverlay = struct {
             sync.toDst(cmd, self.font_im.img, c.VK_IMAGE_LAYOUT_UNDEFINED);
             sync.copyToImage(cmd, self.font_st.buf, self.font_im.img, text_mod.atlas_size, 0, text_mod.atlas_size);
             sync.toRead(cmd, self.font_im.img);
+            self.vfxtex.record(cmd);
             self.font.dirty_lo = text_mod.atlas_size;
             self.font.dirty_hi = 0;
             self.images_ready = true;

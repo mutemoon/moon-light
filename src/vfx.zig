@@ -10,6 +10,7 @@ const anim = @import("anim.zig");
 const recipes = @import("recipes.zig");
 const style = @import("style.zig");
 const Asset = @import("assets.zig").Asset;
+pub const vt = @import("vfxtex/root.zig");
 const data = game.data;
 const map = game.map;
 const Vec2 = math.Vec2;
@@ -41,7 +42,28 @@ const Particle = struct {
     stretch: f32,
     seed: f32,
     over: bool = false,
+    tex: [4]f32 = .{ -1, 0, 0, 0 },
 };
+
+/// A procedural texture for a particle or mark: `tex(vt.warden, .cleave, .{ .erode = 0.4 })`. Shaders: vfxtex.glsl.
+pub const Tex = struct {
+    layer: u16,
+    grid: u8 = 1,
+    variants: bool = false,
+    /// Detail scroll speed along the texture's x (uv per second).
+    flow: f32 = 0,
+    /// > 0 dissolves over the last `erode` of life; < 0 draws in over the first |erode|.
+    erode: f32 = 0,
+    fn pack(t: Tex) [4]f32 {
+        return .{ @floatFromInt(t.layer), @as(f32, @floatFromInt(t.grid)) + (if (t.variants) @as(f32, 16) else 0), t.flow, t.erode };
+    }
+};
+pub const TexOpt = struct { flow: f32 = 0, erode: f32 = 0 };
+pub fn tex(comptime S: type, comptime t: S.T, o: TexOpt) Tex {
+    const e = comptime @field(S.list, @tagName(t));
+    return .{ .layer = vt.id(S, t), .grid = e.grid, .variants = e.variants, .flow = o.flow, .erode = o.erode };
+}
+const sh = vt.shared;
 
 const Mark = struct {
     p: Vec2,
@@ -59,6 +81,8 @@ const Mark = struct {
     add: f32 = 1,
     seed: f32 = 0,
     grow: f32 = 0, // radius added over life
+    /// Procedural texture layer + 1 (0 = analytic `kind`); `param` then turns the mark over its life.
+    tex: u16 = 0,
 };
 
 const Prop = struct {
@@ -103,6 +127,7 @@ const Emit = struct {
     stretch: f32 = 0,
     spin: f32 = 0,
     over: ?bool = null,
+    tex: ?Tex = null,
 };
 
 /// `h` metres above the floor (or the water) at `p`.
@@ -196,6 +221,7 @@ pub const Vfx = struct {
                 .stretch = e.stretch,
                 .seed = v.rnd(),
                 .over = e.over orelse v.overlay,
+                .tex = if (e.tex) |t| t.pack() else .{ -1, 0, 0, 0 },
             };
             v.np += 1;
         }
@@ -239,7 +265,23 @@ pub const Vfx = struct {
     }
     /// Ring in the air that closes on the point.
     pub fn halo(v: *Vfx, p: Vec3, r: f32, col: [3]f32, dur: f32) void {
-        v.emit(.{ .kind = .ring, .n = 1, .p = p, .life = .{ dur, dur }, .s0 = r, .s1 = r * 0.25, .col = col });
+        v.emit(.{ .kind = .ring, .n = 1, .p = p, .life = .{ dur, dur }, .s0 = r, .s1 = r * 0.25, .col = col, .spin = 2, .tex = tex(sh, .moonring, .{ .erode = 0.5 }) });
+    }
+    /// Textured mark lying on the ground; draws in along its erosion order, then dissolves. `spin` = turns over its life.
+    pub fn stamp(v: *Vfx, p: Vec2, r: f32, ry: f32, rot: f32, t: Tex, dur: f32, col: [3]f32, a: f32, spin: f32) void {
+        v.mark(.{ .p = p, .r = r, .ry = ry, .dur = dur, .col = col, .a = a, .kind = .scorch, .rot = rot, .param = spin, .height = 0.09, .tex = t.layer + 1 });
+    }
+    /// Swept blade texture on the ground, bowing toward `dir`; sweeps in from its tail.
+    pub fn sweep(v: *Vfx, p: Vec2, r: f32, dir: f32, t: Tex, dur: f32, col: [3]f32, a: f32) void {
+        v.stamp(p, r, r, dir - pi * 0.5, t, dur, col, a, 0);
+    }
+    /// Textured camera-facing sprite; `stretch` > 0 lays it along `vel`.
+    pub fn sprite(v: *Vfx, p: Vec3, t: Tex, s0: f32, s1: f32, dur: f32, col: [3]f32, alpha: f32, spin: f32) void {
+        v.emit(.{ .kind = .glow, .n = 1, .p = p, .life = .{ dur, dur }, .s0 = s0, .s1 = s1, .col = col, .alpha = alpha, .spin = spin, .tex = t });
+    }
+    /// Textured streak flying along `dir` (texture x = travel, head first).
+    pub fn bolt(v: *Vfx, p: Vec3, dir: Vec3, speed: f32, len: f32, width: f32, t: Tex, dur: f32, col: [3]f32) void {
+        v.emit(.{ .kind = .spark, .n = 1, .p = p, .dir = dir, .speed = .{ speed, speed }, .spread = 0, .drag = 0.5, .life = .{ dur, dur }, .s0 = width, .s1 = width * 0.6, .col = col, .stretch = len / @max(speed, 0.01), .tex = t });
     }
     /// Slow rising motes.
     pub fn motes(v: *Vfx, p: Vec3, n: usize, r: f32, col: [3]f32, up: f32) void {
@@ -249,7 +291,7 @@ pub const Vfx = struct {
     pub fn mist(v: *Vfx, p: Vec2, r: f32, n: usize, speed: f32) void {
         for (0..n) |i| {
             const a = @as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(n)) * std.math.tau;
-            v.emit(.{ .kind = .smoke, .n = 1, .p = at(p.add(Vec2.fromAngle(a).mul(r)), 0.25), .jitter = 0.4, .dir = dir3(a), .speed = .{ speed * 0.6, speed }, .spread = 0.15, .up = 0.5, .drag = 3, .life = .{ 0.5, 1.1 }, .s0 = 0.45, .s1 = 1.2, .col = k3(style.mist, 0.75), .alpha = 0.32, .add = 0, .spin = 1 });
+            v.emit(.{ .kind = .smoke, .n = 1, .p = at(p.add(Vec2.fromAngle(a).mul(r)), 0.25), .jitter = 0.4, .dir = dir3(a), .speed = .{ speed * 0.6, speed }, .spread = 0.15, .up = 0.5, .drag = 3, .life = .{ 0.5, 1.1 }, .s0 = 0.5, .s1 = 1.35, .col = k3(style.mist, 0.75), .alpha = 0.4, .add = 0, .spin = 1, .tex = tex(sh, .mist, .{ .flow = 0.1 }) });
         }
     }
     /// Porcelain chips.
@@ -347,7 +389,7 @@ pub const Vfx = struct {
     }
     /// One-shot bloom.
     pub fn flash(v: *Vfx, p: Vec3, r: f32, col: [3]f32, dur: f32) void {
-        v.emit(.{ .kind = .glow, .n = 1, .p = p, .life = .{ dur, dur }, .s0 = r, .s1 = r * 0.3, .col = k3(col, 1.6) });
+        v.emit(.{ .kind = .glow, .n = 1, .p = p, .life = .{ dur, dur }, .s0 = r, .s1 = r * 0.3, .col = k3(col, 1.6), .spin = 1.5, .tex = tex(sh, .wisp, .{}) });
     }
     /// Straight bright filament, drawn this frame only.
     pub fn line(v: *Vfx, b: Builder, p0: Vec3, p1: Vec3, w: f32, col: [3]f32, a: f32) void {
@@ -433,6 +475,7 @@ pub const Vfx = struct {
                 .color = .{ col[0], col[1], col[2], p.alpha * fade },
                 .axis = .{ ax.x, ax.y, ax.z, p.rot },
                 .param = .{ @floatFromInt(@intFromEnum(p.kind)), p.seed, t, p.add },
+                .tex = p.tex,
             }) catch {};
             i += 1;
         }
@@ -458,7 +501,7 @@ pub const Vfx = struct {
                 else => 1,
             };
             const gr = 1 + m.grow * t;
-            b.decalX(m.p, m.r * gr, m.ry * gr, m.col, m.a * a, m.kind, m.rot, m.param, m.height, m.add, t, m.seed);
+            b.decalT(m.p, m.r * gr, m.ry * gr, m.col, m.a * a, m.kind, m.rot, m.param, m.height, m.add, t, m.seed, m.tex);
             i += 1;
         }
 

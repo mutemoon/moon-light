@@ -6,6 +6,7 @@
 #include "noise.glsl"
 #include "terrain.glsl"
 #include "icons.glsl"
+#include "vfxtex.glsl"
 layout(location = 0) in vec2 v_local;
 layout(location = 1) in vec2 v_uv;
 layout(location = 2) flat in vec4 v_color;
@@ -13,7 +14,7 @@ layout(location = 3) flat in vec4 v_border;
 layout(location = 4) flat in vec4 v_param;
 layout(location = 5) flat in vec2 v_size;
 // modes: 0 box, 1 glyph, 2 cooldown sweep, 3 icon (uv.x id, color rgb hue, a = lit), 4 wood panel, 5 minimap, 6 meter fill, 7 moss sprig,
-// 8 overhead bar, 9 pointer, 10 panel bar, 11 panel shield
+// 8 overhead bar, 9 pointer, 10 panel bar, 11 panel shield, 12 effect texture (uv rect in layer; border: layer, view, time)
 layout(location = 0) out vec4 o_color;
 #include "meter.glsl"
 
@@ -52,6 +53,19 @@ void main() {
     int mode = int(v_param.x + 0.5);
     if (mode == 1) {                       // glyph
         o_color = vec4(srgb(v_color.rgb), v_color.a * texture(font_tex, v_uv).r);
+        return;
+    }
+    if (mode == 12) {                      // effect texture: view 0 tinted, 1-4 one channel, 5 live (flow + erosion)
+        int view = int(v_border.y + 0.5);
+        vec4 tx = texture(vfx_tex, vec3(v_uv, v_border.x));
+        vec3 c;
+        float a = 1.0;
+        if (view == 0) c = vfxTint(v_color.rgb, tx.g) * tx.r * (0.8 + 0.4 * tx.a);
+        else if (view == 5) {
+            vec4 s = vfxSample(vec4(v_border.x, 1.0, 0.6, -0.3), v_uv, 0.37, v_border.z, frame.sun.w);
+            c = vfxTint(v_color.rgb, s.g) * s.r;
+        } else c = vec3(tx[view - 1]);
+        o_color = vec4(srgb(1.0 - exp(-c * 1.5)) * a, a);
         return;
     }
     vec2 q = abs(v_local - v_size * 0.5) - v_size * 0.5 + v_param.y;

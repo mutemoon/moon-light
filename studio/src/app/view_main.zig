@@ -23,6 +23,7 @@ const ui_overlay = @import("../render/ui_overlay.zig");
 const widgets = @import("../ui/widgets.zig");
 const state_mod = @import("../ui/state.zig");
 const panel = @import("../ui/panel.zig");
+const vfx_page = @import("../ui/vfx_page.zig");
 
 const win_win = if (builtin.os.tag == .windows) @import("win_win") else struct {};
 comptime {
@@ -46,6 +47,22 @@ var g_st: state_mod.StudioState = .{};
 var g_in: InputQueue = .{};
 
 fn keyCb(_: ?*c.GLFWwindow, key: c_int, _: c_int, action: c_int, _: c_int) callconv(.c) void {
+    if (action != c.GLFW_PRESS and action != c.GLFW_REPEAT) return;
+    if (key == 'V') {
+        g_st.page = if (g_st.page == .vfx) .anatomy else .vfx;
+        return;
+    }
+    if (g_st.page == .vfx) {
+        switch (key) {
+            c.GLFW_KEY_LEFT => vfx_page.key(&g_st, .left),
+            c.GLFW_KEY_RIGHT => vfx_page.key(&g_st, .right),
+            c.GLFW_KEY_UP => vfx_page.key(&g_st, .up),
+            c.GLFW_KEY_DOWN => vfx_page.key(&g_st, .down),
+            '1'...'6' => g_st.vfx.view = @intCast(key - '1'),
+            else => {},
+        }
+        return;
+    }
     if (action != c.GLFW_PRESS) return;
     switch (key) {
         '1' => g_st.mode = .toon,
@@ -566,7 +583,7 @@ pub fn main(init: std.process.Init) !void {
             .pDepthAttachment = &da,
         });
         sync.setViewport(cmd, swap.ext.width, swap.ext.height);
-        stage.recordPanel(cmd, 0, g_st.mode, g_st.layers, g_st.process, &main_trace, g_st.pitch >= -0.05);
+        if (g_st.page != .vfx) stage.recordPanel(cmd, 0, g_st.mode, g_st.layers, g_st.process, &main_trace, g_st.pitch >= -0.05);
         c.vkCmdEndRendering(cmd);
 
         // Reuse the main game's native 2D UI pass directly onto the resolved swapchain image!

@@ -2,6 +2,7 @@
 #extension GL_GOOGLE_include_directive : require
 #include "common.glsl"
 #include "noise.glsl"
+#include "vfxtex.glsl"
 layout(location = 0) in vec2 v_uv;
 layout(location = 1) in vec4 v_color;
 layout(location = 2) flat in vec4 v_shape;
@@ -20,7 +21,13 @@ void main() {
     float a = 0.0, hot = 0.0;
     int kind = int(v_shape.x + 0.5);
     float edge = smoothstep(1.0, 0.98, r);
-    if (kind == 0) {          // ring
+    if (v_shape.w > 0.5) {    // procedural texture layer w - 1; param = turns over life; draws in, then dissolves
+        float sp = v_shape.z * t * 6.2831853, cs = cos(sp), sn = sin(sp);
+        vec2 q = vec2(v_uv.x * cs - v_uv.y * sn, v_uv.x * sn + v_uv.y * cs);
+        vec4 s = vfxSample(vec4(v_shape.w - 1.0, 1.0, 0.0, -0.22), q * 0.5 + 0.5, seed * 0.1, t, time);
+        a = s.r * edge;
+        hot = s.g * s.r * 0.6;
+    } else if (kind == 0) {          // ring
         float w = v_shape.z / v_half.x;
         a = smoothstep(1.0, 1.0 - px * 1.5, r) * smoothstep(1.0 - w - px * 1.5, 1.0 - w, r);
     } else if (kind == 1) {   // disc with bright rim

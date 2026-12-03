@@ -18,6 +18,8 @@ const k3 = vfx.k3;
 const m3 = vfx.m3;
 const pi = std.math.pi;
 const hue = style.hue[@intFromEnum(data.HeroKind.soot)];
+const T = vfx.vt.soot;
+const tx = vfx.tex;
 const gold = style.gold;
 const moon = style.moon;
 const toM: f32 = 1.0 / game.map.unit_per_m;
@@ -69,6 +71,9 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
             }
             v.splinter(at(p, 0.8), dir3(ang), len, 0.30, k3(hue, 1.6), 0.25, .cut);
             v.tiles(p.add(dir.mul(len * 0.45)), 1.6, ang, 0.35, 7, style.slate, 0.36, 0.85, 0.02);
+            v.stamp(tip, if (iso) 2.4 else 1.8, if (iso) 2.4 else 1.8, ang, tx(T, .pestle, .{ .erode = 0.4 }), 0.4, k3(if (iso) gold else hue, 1.05), 1.0, 0);
+            v.stamp(p.add(dir.mul(len * 0.55)), len * 0.55, len * 0.55, ang, tx(T, .pestle_crack, .{}), 1.2, hue, 0.8, 0);
+            v.emit(.{ .kind = .smoke, .n = 5, .p = at(tip, 0.4), .jitter = 0.5, .up = 0.6, .speed = .{ 1, 2.5 }, .drag = 2.5, .life = .{ 0.6, 1.0 }, .s0 = 0.5, .s1 = 1.3, .col = k3(style.ink, 1.2), .alpha = 0.5, .add = 0, .spin = 1, .tex = tx(T, .smoke, .{ .flow = 0.15 }) });
             v.shock(tip, if (iso) 2.2 else 1.5, 0.32, if (iso) gold else hue);
             v.shards(tip, 0.4, if (iso) 8 else 4, hue, 5.2, 0.18);
             v.flash(at(p.add(dir.mul(len * 0.5)), 0.9), 1.5, if (iso) gold else hue, 0.22);
@@ -79,9 +84,11 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
             if (k.seg == 0) {
                 v.shock(p, 1.8, 0.30, hue);
                 v.halo(at(p, 1.0), 1.35, k3(hue, 1.5), 0.28);
+                v.stamp(p, 1.6, 1.6, v.rnd() * 6, tx(T, .shell, .{ .erode = -0.4 }), 0.8, m3(hue, moon, 0.25), 0.8, 0);
             } else {
                 v.ripple(p, 2.2, 0.36, style.ui.good, -1);
                 v.motes(at(p, 0.3), 16, 1.1, style.ui.good, 3.0);
+                v.emit(.{ .kind = .glow, .n = 8, .p = at(p, 1.0), .jitter = 0.5, .up = 2, .speed = .{ 2, 5 }, .grav = 8, .drag = 1.2, .life = .{ 0.5, 0.8 }, .s0 = 0.2, .col = k3(m3(hue, moon, 0.3), 1.1), .alpha = 1, .add = 0, .spin = 6, .tex = tx(T, .shell_crack, .{ .erode = 0.3 }) });
                 v.flash(at(p, 1.0), 1.1, style.ui.good, 0.18);
             }
         },
@@ -96,12 +103,15 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
                 v.splinter(at(tip.add(lat), 0.95), dir3(ang + pi), rr * 0.95, 0.14, k3(hue, 1.6), 0.24, .cut);
             }
             v.tiles(p.add(dir.mul(rr * 0.5)), 1.2, ang, 0.4, 6, style.clay, 0.34, 0.8, 0.02);
+            v.stamp(p.add(dir.mul(rr * 0.5)), rr * 0.5, 1.1, ang, tx(T, .claw_tendril, .{}), 0.6, hue, 0.8, 0);
+            v.sprite(at(tip, 1.0), tx(T, .claw, .{ .erode = 0.5 }), 0.7, 1.7, 0.22, k3(hue, 1.15), 1, 0);
             v.mist(tip, 0.5, 8, 3.0);
             v.flash(at(tip, 1.0), 1.2, m3(hue, moon, 0.35), 0.20);
         },
         .soot_aura => {
             v.mark(.{ .p = p, .r = mm(data.soot.aura_r) * 0.95, .ry = 0, .dur = 0.7, .col = style.ink, .a = 0.42, .kind = .swirl, .add = 0 });
             v.shock(p, mm(data.soot.aura_r), 0.42, hue);
+            v.stamp(p, mm(data.soot.aura_r), mm(data.soot.aura_r), 0, tx(T, .smoke_aura, .{}), 0.8, hue, 0.7, 0.3);
             v.halo(at(p, 0.9), 1.4, k3(hue, 1.5), 0.25);
         },
         .soot_realm => {
@@ -109,6 +119,11 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
             v.mark(.{ .p = p, .r = rr * 0.96, .ry = 0, .dur = 1.2, .col = style.ink, .a = 0.50, .kind = .swirl, .add = 0 });
             v.shock(p, rr, 0.55, hue);
             v.dial(p, rr, 1.0, hue, 1);
+            v.stamp(p, rr, rr, 0, tx(T, .kiln, .{}), 1.5, k3(hue, 0.8), 0.5, 0.05);
+            for (0..12) |i| {
+                const a = @as(f32, @floatFromInt(i)) * (pi / 6.0);
+                v.emit(.{ .kind = .smoke, .n = 1, .p = at(p.add(Vec2.fromAngle(a).mul(rr * 0.92)), 0.6), .jitter = 0.3, .up = 1.0, .drag = 1.5, .life = .{ 0.8, 1.3 }, .s0 = 0.6, .s1 = 1.4, .col = k3(style.ink, 1.2), .alpha = 0.5, .add = 0, .spin = 1, .tex = tx(T, .smoke, .{ .flow = 0.15 }) });
+            }
             v.flash(at(p, 1.5), 1.8, hue, 0.26);
             v.light(at(p, 1.8), k3(hue, 2.4), rr + 3.0, 0.50);
             v.bump(p, 0.32);
@@ -190,7 +205,7 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
 
 pub fn hit(v: *Vfx, st: data.Style, at_p: Vec3, fwd: Vec3, size: f32) void {
     const big: f32 = if (st == .soot_q) 1.35 else 1.0;
-    v.halo(at_p, 1.05 * size * big, k3(hue, 1.5), 0.22);
+    v.sprite(at_p, tx(T, .ghost, .{ .erode = 0.5 }), 0.5 * size * big, 1.2 * size * big, 0.22, k3(hue, 1.1), 1, 0.2);
     v.flash(at_p, 0.95 * size * big, hue, 0.18);
-    v.emit(.{ .kind = .smoke, .n = 3, .p = at_p, .dir = fwd, .speed = .{ 1, 2.5 }, .spread = 0.5, .up = 0.5, .drag = 3, .life = .{ 0.3, 0.55 }, .s0 = 0.25 * size, .s1 = 0.7 * size, .col = k3(hue, 0.8), .alpha = 0.35, .add = 0 });
+    v.emit(.{ .kind = .smoke, .n = 3, .p = at_p, .dir = fwd, .speed = .{ 1, 2.5 }, .spread = 0.5, .up = 0.5, .drag = 3, .life = .{ 0.3, 0.55 }, .s0 = 0.25 * size, .s1 = 0.7 * size, .col = k3(hue, 0.8), .alpha = 0.35, .add = 0, .spin = 1, .tex = tx(T, .smoke, .{ .flow = 0.15 }) });
 }

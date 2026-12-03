@@ -18,6 +18,8 @@ const k3 = vfx.k3;
 const m3 = vfx.m3;
 const pi = std.math.pi;
 const hue = style.hue[@intFromEnum(data.HeroKind.storm)];
+const T = vfx.vt.storm;
+const tx = vfx.tex;
 const gold = style.gold;
 const moon = style.moon;
 const toM: f32 = 1.0 / game.map.unit_per_m;
@@ -71,6 +73,8 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
             v.splinter(at(p, 1.0), dir3(ang + 0.45), len, thick, k3(w_col, 1.6), 0.22, .cut);
             v.splinter(at(p, 1.0), dir3(ang - 0.45), len, thick, k3(moon, 1.5), 0.22, .cut);
             v.flecks(at(p, 1.0), dir3(ang), if (enraged) 14 else 8, w_col, 7.5);
+            v.sweep(p.add(Vec2.fromAngle(ang).mul(0.4)), len * 0.75, ang, tx(T, .bite, .{}), 0.3, k3(w_col, 1.05), 1.0);
+            if (enraged) v.stamp(to, 1.4, 1.4, ang, tx(T, .bite_mark, .{}), 1.0, hue, 0.8, 0);
             if (enraged) {
                 v.shock(p, 2.2, 0.28, hue);
                 v.flash(at(p, 1.0), 1.3, gold, 0.20);
@@ -85,11 +89,15 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
             }
             const rr = mm(data.hero(.storm).abilities[2].radius);
             v.mark(.{ .p = p, .r = rr * 0.96, .ry = 0, .dur = 1.0, .col = style.ink, .a = 0.50, .kind = .swirl, .add = 0 });
-            v.splinter(at(p, 0.0), .init(0, 1, 0), 9.5, 0.34, k3(moon, 1.8), 0.22, .cut);
+            v.splinter(at(p, 0.0), .init(0, 1, 0), 9.5, 0.34, k3(m3(moon, hue, 0.5), 1.6), 0.22, .cut);
+            v.stamp(p, rr, rr, v.rnd() * 6, tx(T, .strike_zone, .{}), 1.1, hue, 0.85, 0.06);
+            v.stamp(p, rr * 1.02, rr * 1.02, 0, tx(T, .strike_ring, .{ .erode = -0.3 }), 0.5, k3(hue, 1.1), 0.9, -0.2);
+            for (0..3) |i| v.emit(.{ .kind = .spark, .n = 1, .p = at(p.add(Vec2.fromAngle(@as(f32, @floatFromInt(i)) * 2.1 + v.rnd()).mul(rr * 0.5)), 4.5), .dir = .init(0, -1, 0), .speed = .{ 30, 30 }, .spread = 0, .drag = 0, .life = .{ 0.16, 0.2 }, .s0 = 0.9, .s1 = 0.7, .col = k3(hue, 1.2), .stretch = 0.15, .tex = tx(T, .bolt_fork, .{ .erode = 0.4 }) });
+            v.emit(.{ .kind = .smoke, .n = 6, .p = at(p, 5.0), .jitter = 1.5, .flat = true, .drag = 1, .life = .{ 0.8, 1.2 }, .s0 = 1.2, .s1 = 2.0, .col = k3(style.ink, 1.4), .alpha = 0.45, .add = 0, .spin = 0.5, .tex = tx(T, .cloud, .{ .flow = 0.1 }) });
             v.splinter(at(p, 0.0), Vec3.init(0.06, 1, -0.04).norm(), 9.0, 0.22, k3(hue, 1.8), 0.26, .cut);
             v.shock(p, rr, 0.40, hue);
             for (0..6) |i| v.fissure(p, @as(f32, @floatFromInt(i)) * (pi / 3.0), rr * 0.90, 0.36, 1.2, if (i % 2 == 0) hue else moon);
-            v.flash(at(p, 1.4), 1.6, moon, 0.22);
+            v.flash(at(p, 1.4), 1.6, m3(moon, hue, 0.55), 0.22);
             v.light(at(p, 1.8), k3(hue, 2.5), rr + 3.0, 0.38);
             v.flecks(at(p, 0.8), .init(0, 1, 0), 18, hue, 9.0);
             v.bump(p, 0.26);
@@ -100,6 +108,9 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
             v.shock(p, rr, 0.50, hue);
             for (0..6) |i| v.fissure(p, @as(f32, @floatFromInt(i)) * (pi / 3.0) + 0.2, 3.8, 0.45, 1.3, if (i % 2 == 0) hue else moon);
             v.tiles(p, 2.2, 0, pi, 10, style.slate, 0.40, 0.9, 0.03);
+            v.stamp(p, rr * 1.05, rr * 1.05, v.rnd() * 6, tx(T, .crash_crack, .{}), 1.5, hue, 0.9, 0);
+            v.sprite(at(p, 1.3), tx(T, .crash, .{ .erode = 0.5 }), 1.4, 4.0, 0.32, k3(hue, 1.15), 1, 0.15);
+            v.emit(.{ .kind = .smoke, .n = 8, .p = at(p, 0.4), .jitter = 0.6, .dir = .init(1, 0, 0), .speed = .{ 3, 6 }, .spread = 1, .up = 0.3, .drag = 3, .life = .{ 0.6, 1.0 }, .s0 = 0.6, .s1 = 1.5, .col = k3(style.clay, 0.8), .alpha = 0.45, .add = 0, .spin = 1, .tex = tx(T, .rush_dust, .{ .flow = 0.1 }) });
             v.flash(at(p, 1.5), 1.2, hue, 0.20);
             v.light(at(p, 2.0), k3(hue, 1.7), rr + 2.5, 0.42);
             v.bump(p, 0.38);
@@ -184,8 +195,8 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
 }
 
 pub fn hit(v: *Vfx, st: data.Style, at_p: Vec3, fwd: Vec3, push: f32, size: f32) void {
-    const col = if (st == .storm_r) moon else hue;
+    const col = if (st == .storm_r) m3(moon, hue, 0.5) else hue;
     v.splinter(at_p, dir3(push + 0.3).add(.init(0, 0.5, 0)).norm(), 1.9 * size, 0.18 * size, k3(col, 1.7), 0.18, .cut);
-    v.halo(at_p, 1.1 * size, k3(hue, 1.5), 0.20);
+    v.sprite(at_p, if (st == .storm_q) tx(T, .strike, .{ .erode = 0.5 }) else tx(T, .hit, .{ .erode = 0.5 }), 0.5 * size, 1.3 * size, 0.2, k3(hue, 1.15), 1, 0);
     v.flecks(at_p, fwd, 7, hue, 7.5);
 }

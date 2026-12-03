@@ -18,6 +18,8 @@ const k3 = vfx.k3;
 const m3 = vfx.m3;
 const pi = std.math.pi;
 const hue = style.hue[@intFromEnum(data.HeroKind.brawl)];
+const T = vfx.vt.brawl;
+const tx = vfx.tex;
 const gold = style.gold;
 const moon = style.moon;
 const toM: f32 = 1.0 / game.map.unit_per_m;
@@ -62,8 +64,11 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
             v.mark(.{ .p = p.add(dir.mul(len * 0.5)), .r = len * 0.5, .ry = mm(data.brawl.w_center_w), .dur = 0.34, .col = gold, .a = 0.85, .kind = .trail, .rot = ang, .add = 1 });
             for ([_]f32{ -0.22, 0.22 }) |da| v.fissure(p.add(dir.mul(0.8)), ang + da, len * 0.85, 0.38, 1.2, hue);
             v.tiles(p.add(dir.mul(len * 0.45)), 1.5, ang, 0.5, 8, style.clay, 0.38, 0.85, 0.02);
+            v.stamp(p.add(dir.mul(len * 0.5)), len * 0.5, mm(data.hero(.brawl).abilities[1].radius) * 1.2, ang, tx(T, .blast, .{}), 0.45, k3(hue, 1.05), 1.0, 0);
+            v.stamp(p.add(dir.mul(len * 0.5)), len * 0.5, mm(data.brawl.w_center_w) * 1.4, ang, tx(T, .blast_axis, .{}), 0.4, k3(gold, 1.1), 1.0, 0);
             v.shock(p, 2.6 + 1.4 * gf, 0.36, m3(hue, gold, 0.4));
             v.flash(at(p.add(dir.mul(1.2)), 1.0), 1.5, hue, 0.20);
+            v.sprite(at(p.add(dir.mul(1.2)), 1.0), tx(T, .combo, .{ .erode = 0.5 }), 0.7, 2.0, 0.2, k3(hue, 1.15), 1, 0.2);
             v.light(at(p.add(dir.mul(len * 0.5)), 1.2), k3(hue, 2.2), 7.0, 0.35);
             v.flecks(at(p, 1.0), dir3(ang), 16, gold, 9.0);
             v.bump(p, 0.24 + 0.16 * gf);
@@ -73,12 +78,14 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
             const ang = k.to.angle();
             const dir = k.to.norm();
             const both = k.seg >= 1;
+            v.stamp(p, reach * 0.8, reach * 0.8, ang, tx(T, .clamp, .{}), 0.4, k3(hue, 1.05), 0.95, 0);
             v.splinter(at(p.add(dir.mul(reach)), 1.0), dir3(ang + pi), reach, 0.20, k3(if (both) gold else hue, 1.6), 0.22, .cut);
             v.splinter(at(p.sub(dir.mul(reach)), 1.0), dir3(ang), reach, 0.20, k3(if (both) gold else hue, 1.6), 0.22, .cut);
             if (both) {
                 v.shock(p, 2.8, 0.34, gold);
                 v.emit(.{ .kind = .star, .n = 8, .p = at(p, 1.05), .jitter = 0.35, .up = 1.4, .drag = 2.2, .life = .{ 0.25, 0.45 }, .s0 = 0.16, .col = k3(gold, 1.7), .col2 = moon });
                 v.fissure(p, ang + pi * 0.5, 2.4, 0.36, 1.0, gold);
+                v.sprite(at(p, 1.1), tx(T, .clamp_stun, .{ .erode = 0.5 }), 0.8, 2.2, 0.3, k3(gold, 1.15), 1, 0.3);
                 v.flash(at(p, 1.0), 1.5, gold, 0.20);
                 v.bump(p, 0.26);
             } else {
@@ -92,6 +99,9 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
             v.mark(.{ .p = p, .r = rr * 0.96, .ry = 0, .dur = 1.2, .col = style.ink, .a = 0.52, .kind = .swirl, .add = 0 });
             v.shock(p, rr, 0.50, hue);
             v.shock(p, rr * 0.55, 0.36, gold);
+            v.stamp(p, rr * 1.05, rr * 1.05, v.rnd() * 6, tx(T, .slam, .{}), 1.5, hue, 0.9, 0);
+            v.stamp(p, rr * 0.9, rr * 0.9, 0, tx(T, .slam_ring, .{ .erode = -0.3 }), 0.5, k3(m3(hue, gold, 0.35), 1.1), 0.9, 0.1);
+            v.emit(.{ .kind = .glow, .n = 12, .p = at(p, 0.8), .jitter = 0.6, .up = 3, .speed = .{ 3, 7 }, .grav = 9, .drag = 1, .life = .{ 0.6, 1.0 }, .s0 = 0.3, .col = k3(style.clay, 1.1), .alpha = 1, .add = 0, .spin = 6, .tex = tx(T, .clay, .{ .erode = 0.3 }) });
             for (0..7) |i| v.fissure(p, @as(f32, @floatFromInt(i)) * (pi * 2.0 / 7.0), rr * 1.15, 0.45, 1.4, if (i % 2 == 0) hue else gold);
             v.tiles(p, rr * 0.55, 0, pi, 10, style.slate, 0.40, 0.95, 0.02);
             v.tiles(p, rr * 0.85, 0, pi, 10, style.clay, 0.38, 0.95, 0.05);
@@ -170,5 +180,6 @@ pub fn hit(v: *Vfx, st: data.Style, at_p: Vec3, p: Vec2, fwd: Vec3, push: f32, s
     v.splinter(at_p, dir3(push).add(.init(0, 0.25, 0)).norm(), 1.9 * size, 0.26 * size, k3(col, 1.6), 0.20, .sliver);
     v.flash(at_p, 1.0 * size, col, 0.16);
     v.flecks(at_p, fwd, 7, gold, 7.5);
+    v.sprite(at_p, tx(T, .knuckle, .{ .erode = 0.5 }), 0.4 * size, 1.0 * size, 0.18, k3(hue, 1.1), 0.9, 0.3);
     v.shards(p, 0.3, 2, style.clay, 4.0, 0.12);
 }

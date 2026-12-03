@@ -18,6 +18,8 @@ const k3 = vfx.k3;
 const m3 = vfx.m3;
 const pi = std.math.pi;
 const hue = style.hue[@intFromEnum(data.HeroKind.glint)];
+const T = vfx.vt.glint;
+const tx = vfx.tex;
 const gold = style.gold;
 const moon = style.moon;
 const toM: f32 = 1.0 / game.map.unit_per_m;
@@ -50,6 +52,8 @@ pub fn release(v: *Vfx, g: *game.Game, c: anytype) void {
     const p = wm(c.p);
     if (c.a.style == .glint_q) {
         v.mark(.{ .p = p.add(Vec2.fromAngle(c.dir).mul(1.8)), .r = 2.0, .ry = 0.22, .dur = 0.22, .col = gold, .a = 0.85, .kind = .trail, .rot = c.dir, .add = 1 });
+        v.stamp(p.add(Vec2.fromAngle(c.dir).mul(1.9)), 2.1, 0.45, c.dir, tx(T, .thrust, .{}), 0.24, k3(gold, 1.05), 1.0, 0);
+        v.sprite(at(p.add(Vec2.fromAngle(c.dir).mul(3.6)), 1.05), tx(T, .thrust_tip, .{ .erode = 0.5 }), 0.4, 1.2, 0.16, k3(gold, 1.2), 1, 0.4);
     }
 }
 
@@ -66,6 +70,7 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
     switch (k.tag) {
         .glint_vital => {
             v.splinter(at(p, 1.05), dir3(ang), 2.4, 0.14, k3(gold, 1.6), 0.20, .cut);
+            v.sprite(at(p, 1.1), tx(T, .flaw_break, .{ .erode = 0.5 }), 0.6, 1.8, 0.24, k3(gold, 1.15), 1, 0.3);
             v.flash(at(p, 1.0), 1.15, gold, 0.18);
             v.emit(.{ .kind = .star, .n = 6, .p = at(p, 1.1), .jitter = 0.35, .up = 1.4, .drag = 2.5, .life = .{ 0.25, 0.5 }, .s0 = 0.16, .col = k3(gold, 1.5), .col2 = moon });
             v.flecks(at(p, 1.0), dir3(ang), 8, hue, 6.5);
@@ -73,6 +78,7 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
         .glint_parry => {
             if (k.seg == 0) {
                 v.halo(at(p, 1.0), 1.25, k3(gold, 1.4), 0.30);
+                v.stamp(p, 1.5, 1.5, 0, tx(T, .parry, .{ .erode = -0.3 }), 0.4, k3(gold, 1.05), 0.9, 0.3);
                 v.flash(at(p, 1.0), 0.9, moon, 0.16);
                 return;
             }
@@ -80,6 +86,8 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
             const cc = k.seg >= 2;
             const len = @max(to.sub(p).len(), 6.5);
             v.shock(p, if (cc) 3.0 else 1.8, if (cc) 0.36 else 0.25, gold);
+            v.stamp(p.add(Vec2.fromAngle(ang).mul(len * 0.5)), len * 0.5, if (cc) 0.7 else 0.5, ang, tx(T, .thrust, .{}), 0.3, k3(gold, 1.05), 1.0, 0);
+            v.sprite(at(p, 1.0), tx(T, .parry_flash, .{ .erode = 0.5 }), 0.6, if (cc) 2.2 else 1.5, 0.2, k3(gold, 1.15), 1, 0.5);
             v.splinter(at(p, 1.0), dir3(ang), len, if (cc) 0.22 else 0.14, k3(gold, if (cc) 1.8 else 1.5), 0.24, .cut);
             v.splinter(at(p, 1.0), dir3(ang), len, if (cc) 0.10 else 0.06, k3(moon, 1.6), 0.20, .cut);
             v.mark(.{ .p = p.add(Vec2.fromAngle(ang).mul(len * 0.5)), .r = len * 0.5, .ry = 0.24, .dur = 0.24, .col = gold, .a = 0.80, .kind = .trail, .rot = ang, .add = 1 });
@@ -98,11 +106,15 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
             const d = p.sub(to);
             if (d.len() > 0.1) v.splinter(at(to, 1.05), dir3(d.angle()), d.len(), 0.10, k3(gold, 1.5), 0.22, .cut);
             v.dial(p, 2.4, 0.8, gold, 1);
+            v.stamp(p, 2.6, 2.6, 0, tx(T, .verdict, .{}), 0.9, gold, 0.85, 0.125);
+            v.stamp(p, 2.0, 2.0, pi * 0.25, tx(T, .verdict_ring, .{ .erode = -0.3 }), 0.5, k3(gold, 1.1), 0.9, -0.25);
             v.flash(at(p, 1.1), 1.3, gold, 0.22);
         },
         .glint_zone => {
             v.shock(p, 5.0, 0.55, style.ui.good);
             v.dial(p, 5.0, 0.9, gold, 1);
+            v.stamp(p, 5.0, 5.0, v.rnd() * 6, tx(T, .mend_zone, .{}), 1.4, style.ui.good, 0.7, 0.06);
+            v.emit(.{ .kind = .smoke, .n = 10, .p = at(p, 0.4), .jitter = 3, .flat = true, .up = 1.0, .drag = 1.5, .life = .{ 0.7, 1.2 }, .s0 = 0.4, .s1 = 0.9, .col = k3(style.ui.good, 1.0), .alpha = 0.6, .spin = 1, .tex = tx(T, .mend_wisp, .{ .flow = 0.2 }) });
             for (0..4) |i| v.arc(p, 4.4, @as(f32, @floatFromInt(i)) * (pi * 0.5), 0.55, 0.26, style.ui.good, 0.75, 0.8);
             v.motes(at(p, 0.3), 24, 3.2, style.ui.good, 3.0);
         },
@@ -188,4 +200,5 @@ pub fn hit(v: *Vfx, st: data.Style, at_p: Vec3, fwd: Vec3, push: f32, size: f32,
     v.splinter(at_p, dir3(push), 2.1 * size, 0.12 * size, k3(col, 1.6), 0.18, .cut);
     v.flash(at_p, 0.9 * size, col, 0.16);
     v.flecks(at_p, fwd, 6, col, 7.5);
+    if (st == .glint_e) v.sprite(at_p, tx(T, .flurry, .{ .erode = 0.5 }), 0.5 * size, 1.3 * size, 0.18, k3(col, 1.15), 1, 0) else v.sprite(at_p, tx(T, .flurry_star, .{ .erode = 0.5 }), 0.4 * size, 1.1 * size, 0.16, k3(col, 1.15), 1, 0.4);
 }

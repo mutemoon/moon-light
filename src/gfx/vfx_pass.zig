@@ -44,7 +44,7 @@ pub fn createPipelines(dev: c.VkDevice, layout: c.VkPipelineLayout, color_format
     };
     const part_desc: vk.PipelineDesc = .{
         .strides = &.{@sizeOf(scene.Particle)},
-        .attrs = inst[0..4],
+        .attrs = inst[0..5],
         .strip = true,
         .blend = .premul,
         .samples = samples,

@@ -13,6 +13,7 @@ const ba = @import("../anatomy/anchors.zig");
 const character = @import("../pipeline/character.zig");
 const async_worker = @import("../pipeline/async_worker.zig");
 const stage3d = @import("../render/stage3d.zig");
+const vfx_page = @import("vfx_page.zig");
 const widgets = @import("widgets.zig");
 const state_mod = @import("state.zig");
 
@@ -79,6 +80,7 @@ pub fn draw(
     tel: *const TelemetryView,
 ) void {
     drawTopBar(su, st);
+    if (st.page == .vfx) return vfx_page.draw(su, st, su.u.s.uniform.sun[3]);
     if (st.left_open) drawLeftInspector(su, st);
     if (st.right_open) drawRightTelemetry(su, st, tel);
     if (st.process.active) drawProcessDock(su, st);
@@ -134,6 +136,10 @@ fn drawTopBar(su: *StudioUi, st: *StudioState) void {
             st.mode = it.m;
         }
         x += 47;
+    }
+
+    if (su.pillButton(.{ .x = x + 6, .y = bar.y + 7, .w = 72, .h = 24 }, "特效贴图", st.page == .vfx, widgets.col_honey, 11.0)) {
+        st.page = if (st.page == .vfx) .anatomy else .vfx;
     }
 
     // Right side: Master [Sculpt Process] switch + Right Audit HUD toggle

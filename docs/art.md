@@ -42,7 +42,9 @@
 - 单一月光 + 天光 + 冷轮廓光；暖光来自灯笼与营火。受击不许整身白闪。
 
 ## 特效文法
-词汇：`arc` `seam` `shards` `teeth` `tiles` `fissure` `recall` `ribbon` `mist` `motes` `dial` `ripple` `line` `shock` `flash` `splinter` `halo`。
+词汇：`arc` `seam` `shards` `teeth` `tiles` `fissure` `recall` `ribbon` `mist` `motes` `dial` `ripple` `line` `shock` `flash` `splinter` `halo` `stamp` `sweep` `sprite` `bolt`。
+- 贴图只由 `src/vfxtex/<英雄>.zig` 程序生成，不用图片；四通道 R 形状 · G 热核 · B 侵蚀序 · A 可平铺流动细节。每英雄 ≥14 张，每技能 ≥2 层（主形 + 地印/余韵），序列帧与随机变体并用。`zig build vfxtex` 出接触表，studio 按 V 逐张看。
+- 不白闪：核心沿英雄色提亮（×1.7），边缘压暗加饱和，绝不向白混。
 - 配色 = 英雄色 + 月白 + 金 + 墨影裂口。
 - 每技能三拍：**预兆**（形状 = 真实判定，用队色）→ **命中**（≤0.2s 最亮）→ **余韵**（由亮冷却到暗）。
 - 普攻 < 小技能 < 大招，峰值面积约 1:4:12。常驻机制必须在场上一眼可读。

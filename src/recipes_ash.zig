@@ -22,6 +22,8 @@ const m3 = vfx.m3;
 const pi = std.math.pi;
 const moon = style.moon;
 const hue = style.hue[@intFromEnum(data.HeroKind.ash)];
+const T = vfx.vt.ash;
+const tx = vfx.tex;
 const toM: f32 = 1.0 / game.map.unit_per_m;
 fn wm(p: Vec2) Vec2 {
     return p.mul(toM);
@@ -42,6 +44,8 @@ pub fn release(v: *Vfx, g: *game.Game, c: anytype) void {
         .whet => { // the edge wakes: one long glint along the blade side, ash shaken off
             const side = Vec2.fromAngle(c.dir - pi / 2.0).mul(0.35);
             v.halo(at(cp, 1.0), 0.75, k3(hue, 1.2), 0.18);
+            v.sprite(at(cp.add(side), 1.1), tx(T, .whet_glint, .{ .erode = 0.5 }), 0.4, 1.1, 0.2, k3(hue, 1.3), 1, 0.6);
+            v.bolt(at(cp.add(side), 1.05), dir3(c.dir + 0.25), 4, 1.3, 0.22, tx(T, .whet_edge, .{ .erode = 0.5, .flow = 2 }), 0.22, k3(m3(hue, moon, 0.4), 1.3));
             v.splinter(at(cp.add(side), 1.05), dir3(c.dir + 0.25), 1.1, 0.07, k3(hue, 1.4), 0.22, .cut);
             v.flash(at(cp.add(side), 1.1), 0.7, hue, 0.14);
             v.emit(.{ .kind = .spark, .n = 9, .p = at(cp.add(side), 1.0), .jitter = 0.2, .dir = .init(0, -1, 0), .speed = .{ 0.3, 1.2 }, .spread = 0.5, .grav = 3, .drag = 1.5, .life = .{ 0.4, 0.8 }, .s0 = 0.035, .col = k3(style.ash, 1.2) });
@@ -57,6 +61,8 @@ pub fn area(v: *Vfx, e: anytype) void {
         .whirl => { // one turn of the blade that never closes: the gap stays behind him
             v.mark(.{ .p = p, .r = r * 1.02, .ry = 0, .dur = 0.45, .col = style.ink, .a = 0.42, .kind = .swirl, .rot = e.dir, .add = 0 });
             v.arc(p, r * 0.98, e.dir, pi * 0.86, 0.26, moon, 1.0, 0.7);
+            v.stamp(p, r * 1.0, r * 1.0, e.dir, tx(T, .whirl, .{}), 0.45, m3(hue, moon, 0.3), 0.95, 0.35);
+            v.sweep(p, r * 1.05, e.dir + pi * 0.4, tx(T, .whirl_cut, .{}), 0.38, k3(hue, 1.1), 0.9);
             v.arc(p, r * 0.80, e.dir + 0.35, pi * 0.62, 0.20, hue, 1.3, 0.9);
             v.mark(.{ .p = p, .r = r * 1.05, .ry = 0, .dur = 0.5, .col = style.blade, .a = 0.5, .kind = .swirl, .rot = e.dir, .add = 0 });
             for (0..14) |i| {
@@ -89,6 +95,7 @@ fn crumble(v: *Vfx, p: Vec2) void {
         const h = 0.2 + @as(f32, @floatFromInt(i)) * 0.45;
         v.emit(.{ .kind = .smoke, .n = 2, .p = at(p, h), .jitter = 0.18, .up = 0.6 + 0.2 * h, .drag = 1.6, .life = .{ 0.35 + 0.08 * h, 0.60 + 0.08 * h }, .s0 = 0.22, .s1 = 0.62, .col = k3(style.ash, 0.9), .alpha = 0.32, .add = 0 });
         v.emit(.{ .kind = .glow, .n = 4, .p = at(p, h), .jitter = 0.2, .up = 1.2, .drag = 1, .life = .{ 0.22, 0.48 }, .s0 = 0.05, .col = k3(moon, 1.6) });
+        v.emit(.{ .kind = .glow, .n = 2, .p = at(p, h), .jitter = 0.25, .up = 0.5, .grav = 0.6, .drag = 1.2, .life = .{ 0.6, 1.1 }, .s0 = 0.16, .col = k3(style.ash, 1.1), .alpha = 1, .add = 0, .spin = 4, .tex = if (i % 2 == 0) tx(T, .flake, .{ .erode = 0.4 }) else tx(T, .leaf, .{ .erode = 0.4 }) });
     }
 }
 
@@ -99,6 +106,7 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
     switch (k.tag) {
         .plant => { // a trunk steps out of the mist where the cursor was
             v.mist(to, 0.6, 6, 1.5);
+            v.stamp(to, 1.6, 1.6, v.rnd() * 6, tx(T, .grove, .{}), 1.4, m3(moon, hue, 0.7), 0.6, 0.08);
             v.motes(at(to, 0.1), 14, 0.5, moon, 3.0);
             v.flash(at(to, 1.4), 1.1, moon, 0.18);
             v.ripple(to, 1.3, 0.35, moon, 1);
@@ -124,6 +132,8 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
                 const side = Vec2.init(-dir.y, dir.x).mul((v.rnd() - 0.5) * 1.6);
                 v.emit(.{ .kind = .sliver, .n = 1, .p = at(p.add(dir.mul(l * t)).add(side), 0.4 + 1.1 * v.rnd()), .dir = dir3(dir.angle() + (v.rnd() - 0.5) * 0.4), .speed = .{ 4, 9 }, .spread = 0.08, .drag = 7, .life = .{ 0.12, 0.22 }, .s0 = 0.035, .col = k3(m3(moon, hue, v.rnd()), 1.8), .stretch = 0.06 });
             }
+            v.stamp(p.add(dir.mul(l * 0.5)), l * 0.55, 0.5 + 0.15 * seg, dir.angle(), tx(T, .grove_cut, .{}), 0.3 + 0.06 * seg, k3(hue, 1.1), 0.9, 0);
+            v.sprite(at(to, 1.0), tx(T, .hit, .{ .erode = 0.5 }), 0.6, 1.4 + 0.4 * seg, 0.16, k3(hue, 1.2), 1, 0.5);
             v.flash(at(to, 1.0), 0.9 + 0.6 * seg, hue, 0.12 + 0.04 * seg);
             v.light(at(to, 1.2), k3(hue, 1.6 + seg), 5 + 2 * seg, 0.25);
             crumble(v, p);
@@ -138,11 +148,14 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
             v.mist(p, 0.4, 5, 1.2);
             const d = to.sub(p);
             v.splinter(at(p, 0.9), dir3(d.angle()), d.len(), 0.05, k3(moon, 1.1), 0.18, .cut);
+            v.stamp(p.add(d.mul(0.5)), d.len() * 0.5, 0.45, d.angle(), tx(T, .wind, .{}), 0.4, m3(moon, hue, 0.4), 0.7, 0);
+            v.emit(.{ .kind = .smoke, .n = 3, .p = at(to, 0.6), .jitter = 0.3, .up = 0.3, .drag = 2.5, .life = .{ 0.5, 0.8 }, .s0 = 0.35, .s1 = 0.9, .col = k3(style.ash, 0.9), .alpha = 0.4, .add = 0, .spin = 1, .tex = tx(T, .vault_dust, .{ .flow = 0.1 }) });
             v.emit(.{ .kind = .spark, .n = 12, .p = at(to, 0.5), .jitter = 0.3, .dir = .init(0, -1, 0), .speed = .{ 0.5, 2 }, .spread = 0.6, .grav = 6, .drag = 1, .life = .{ 0.3, 0.6 }, .s0 = 0.04, .col = k3(style.ash, 1.3) });
         },
         .launch => { // the wall cracks where his feet were
             const d = to.sub(p);
             v.fissure(p, d.angle() + pi, 1.2, 0.35, 1.4, hue);
+            v.sprite(at(p, 0.9), tx(T, .vault_burst, .{ .erode = 0.5 }), 0.5, 1.5, 0.2, k3(hue, 1.2), 1, 0.3);
             v.flash(at(p, 0.9), 1.0, hue, 0.12);
             v.mist(p, 0.5, 6, 2.5);
             v.bump(p, 0.15);

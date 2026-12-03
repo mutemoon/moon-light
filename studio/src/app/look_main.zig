@@ -921,6 +921,7 @@ pub fn main(init: std.process.Init) !void {
     var landmarks_only: bool = false;
     var process_only: bool = false;
     var ui_preview: bool = false;
+    var vfxtex_preview: bool = false;
     var bench_only: bool = false;
     var dump_snap: ?[]const u8 = null;
     var snap_out: ?[]const u8 = null;
@@ -955,6 +956,8 @@ pub fn main(init: std.process.Init) !void {
             process_only = true;
         } else if (std.mem.eql(u8, a, "--ui-preview")) {
             ui_preview = true;
+        } else if (std.mem.eql(u8, a, "--vfxtex")) {
+            vfxtex_preview = true;
         } else if (std.mem.eql(u8, a, "--bench")) {
             bench_only = true;
         } else if (std.mem.startsWith(u8, a, "--dump-snap=")) {
@@ -1100,6 +1103,10 @@ pub fn main(init: std.process.Init) !void {
 
     if (ui_preview) {
         try renderStudioUiPreview(gpa, io);
+        return;
+    }
+    if (vfxtex_preview) {
+        try renderVfxTexPages(gpa, io);
         return;
     }
 
@@ -1922,6 +1929,39 @@ fn renderSculptProcessSheet(gpa: std.mem.Allocator, io: std.Io, out_path: []cons
             ch.wrap.max_penetration_mm,
         },
     );
+}
+
+/// The effect-texture browser page for every set -> zig-out/studio/vfxtex_<set>.png (view cycles per set).
+fn renderVfxTexPages(gpa: std.mem.Allocator, io: std.Io) !void {
+    std.Io.Dir.cwd().createDirPath(io, "zig-out/studio") catch {};
+    var pipe = character.CharacterPipeline.init(gpa);
+    defer pipe.deinit();
+    var st: state_mod.StudioState = .{};
+    _ = try pipe.rebuild(io, st.params, st.pose, 1, false);
+    const ch = &pipe.built.?;
+    const W: u32 = 1440;
+    const H: u32 = 860;
+    var stage = try vk_stage.OffscreenStage.init(gpa, &ch.compiled, W, H);
+    defer stage.deinit();
+    const vt = @import("ui_kit").vfxtex;
+    st.page = .vfx;
+    for (vt.sets, 0..) |set, si| {
+        st.vfx.set = si;
+        st.vfx.sel = (si * 3) % set.entries.len;
+        st.vfx.view = @intCast(si % 5);
+        var base_ui = stage.ui_ov.beginFrame(W, H, 720.0, 1.0, 0, 0, false, false);
+        var ui_in: widgets.InputState = .{};
+        var su: widgets.StudioUi = .{ .u = &base_ui, .in = &ui_in };
+        const tel = panel_ui.TelemetryView.fromPipeline(&pipe);
+        panel_ui.draw(&su, &st, &tel);
+        const single = [_]Panel{.{ .x = 0, .y = 0, .w = W, .h = H, .eye = Vec3.init(0, 1, 4), .at = Vec3.init(0, 1, 0), .fov_deg = 28.0, .light_dir = Vec3.init(0.3, 0.8, 0.5).norm(), .mode = st.mode, .layers = st.layers, .process = st.process, .outline_scale = 0.5, .draw_stage = false }};
+        const rgb = try stage.renderSheetEx(W, H, &single, ch.pose.head_fwd, ch.pose.head_right, ch.pose.head_up, .{ 0.12, 0.14, 0.18 }, &pipe.trace, true);
+        defer gpa.free(rgb);
+        var buf: [96]u8 = undefined;
+        const path = try std.fmt.bufPrint(&buf, "zig-out/studio/vfxtex_{s}.png", .{set.id});
+        try stage.saveRgbPng(io, path, rgb, W, H);
+        std.debug.print("{s}\n", .{path});
+    }
 }
 
 /// Renders full interactive director UI frames offscreen (reusing main game UI!) for pixel-level visual verification.

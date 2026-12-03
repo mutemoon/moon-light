@@ -21,6 +21,7 @@ const Sync = sync.Sync;
 const barrier = sync.barrier;
 const undef = sync.undef;
 const toDst = sync.toDst;
+const VfxTex = @import("vfxtex_gpu.zig").Gpu;
 const toRead = sync.toRead;
 const copyToImage = sync.copyToImage;
 const setViewport = sync.setViewport;
@@ -117,6 +118,7 @@ pub const Renderer = struct {
     shadow: Image,
     ground: Image,
     font: Image,
+    vfxtex: VfxTex,
     font_staging: Buffer,
     sampler: c.VkSampler,
     shadow_sampler: c.VkSampler,
@@ -226,7 +228,8 @@ pub const Renderer = struct {
         si.compareOp = c.VK_COMPARE_OP_LESS_OR_EQUAL;
         try check(c.vkCreateSampler(r.dev, &si, null, &r.shadow_sampler));
 
-        var binds: [6]c.VkDescriptorSetLayoutBinding = undefined;
+        r.vfxtex = try VfxTex.init(r.gpa, r.dev, r.mem_props);
+        var binds: [7]c.VkDescriptorSetLayoutBinding = undefined;
         for (&binds, 0..) |*b, i| b.* = .{
             .binding = @intCast(i),
             .descriptorType = if (i == 0) c.VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER else if (i == 4) c.VK_DESCRIPTOR_TYPE_STORAGE_BUFFER else c.VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
@@ -253,7 +256,7 @@ pub const Renderer = struct {
 
         const sizes = [_]c.VkDescriptorPoolSize{
             .{ .type = c.VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, .descriptorCount = frames },
-            .{ .type = c.VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = frames * 4 },
+            .{ .type = c.VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = frames * 5 },
             .{ .type = c.VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, .descriptorCount = frames },
         };
         const dpi: c.VkDescriptorPoolCreateInfo = .{ .sType = c.VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, .maxSets = frames, .poolSizeCount = sizes.len, .pPoolSizes = &sizes };
@@ -286,8 +289,9 @@ pub const Renderer = struct {
                 .{ .sampler = r.shadow_sampler, .imageView = r.shadow.view, .imageLayout = ro },
                 .{ .sampler = r.sampler, .imageView = r.font.view, .imageLayout = ro },
                 .{ .sampler = r.sampler, .imageView = f.fog.view, .imageLayout = ro },
+                r.vfxtex.info(),
             };
-            var ws: [6]c.VkWriteDescriptorSet = undefined;
+            var ws: [7]c.VkWriteDescriptorSet = undefined;
             for (&ws, 0..) |*w, i| w.* = .{
                 .sType = c.VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
                 .dstSet = f.set,
@@ -295,9 +299,9 @@ pub const Renderer = struct {
                 .descriptorCount = 1,
                 .descriptorType = binds[i].descriptorType,
                 .pBufferInfo = if (i == 0) &bi else if (i == 4) &bb else null,
-                .pImageInfo = if (i > 0 and i < 4) &ii[i - 1] else if (i == 5) &ii[3] else null,
+                .pImageInfo = if (i > 0 and i < 4) &ii[i - 1] else if (i == 5) &ii[3] else if (i == 6) &ii[4] else null,
             };
-            c.vkUpdateDescriptorSets(r.dev, 6, &ws, 0, null);
+            c.vkUpdateDescriptorSets(r.dev, 7, &ws, 0, null);
         }
 
         // One-shot upload of the ground mask; clear the font atlas.
@@ -312,6 +316,7 @@ pub const Renderer = struct {
         toDst(cmd, r.font.img, c.VK_IMAGE_LAYOUT_UNDEFINED);
         copyToImage(cmd, r.font_staging.buf, r.font.img, atlas_size, 0, atlas_size);
         toRead(cmd, r.font.img);
+        r.vfxtex.record(cmd);
         for (&r.frame) |*f| { // start with no fog: every cell in sight
             @memset(f.fog_staging.ptr[0 .. scene.fog_side * scene.fog_side], 255);
             toDst(cmd, f.fog.img, c.VK_IMAGE_LAYOUT_UNDEFINED); copyToImage(cmd, f.fog_staging.buf, f.fog.img, scene.fog_side, 0, scene.fog_side); toRead(cmd, f.fog.img);
@@ -321,6 +326,7 @@ pub const Renderer = struct {
         const sub: c.VkSubmitInfo2 = .{ .sType = c.VK_STRUCTURE_TYPE_SUBMIT_INFO_2, .commandBufferInfoCount = 1, .pCommandBufferInfos = &ci };
         try check(c.vkQueueSubmit2(r.queue, 1, &sub, null));
         try check(c.vkQueueWaitIdle(r.queue));
+        r.vfxtex.dropStaging(r.dev);
     }
 
     pub fn createSemaphore(r: *Renderer) !c.VkSemaphore {
@@ -541,6 +547,7 @@ pub const Renderer = struct {
         c.vkDestroySampler(r.dev, r.sampler, null);
         c.vkDestroySampler(r.dev, r.shadow_sampler, null);
         for ([_]Image{ r.shadow, r.ground, r.font }) |im| r.destroyImage(im);
+        r.vfxtex.deinit(r.dev);
         r.destroyBuffer(r.geo);
         r.destroyBuffer(r.font_staging);
         c.vkDestroyDevice(r.dev, null);

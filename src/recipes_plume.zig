@@ -18,6 +18,8 @@ const k3 = vfx.k3;
 const m3 = vfx.m3;
 const pi = std.math.pi;
 const hue = style.hue[@intFromEnum(data.HeroKind.plume)];
+const T = vfx.vt.plume;
+const tx = vfx.tex;
 const gold = style.gold;
 const moon = style.moon;
 const toM: f32 = 1.0 / game.map.unit_per_m;
@@ -52,6 +54,7 @@ pub fn release(v: *Vfx, g: *game.Game, c: anytype) void {
     if (c.a.style == .plume_r) {
         for ([_]f32{ -0.22, 0, 0.22 }) |da| {
             v.splinter(at(p, 1.0), dir3(c.dir + da), 6.5, 0.18, k3(hue, 1.5), 0.24, .cut);
+            v.bolt(at(p, 1.0), dir3(c.dir + da), 22, 2.0, 0.55, tx(T, .dart, .{ .flow = 2, .erode = 0.4 }), 0.3, k3(hue, 1.2));
         }
     }
 }
@@ -76,14 +79,19 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
             v.splinter(at(p, 1.0), dir3(ang), len, 0.20 + 0.16 * charge, k3(hue, 1.5), 0.24, .cut);
             v.splinter(at(p, 1.05), dir3(ang), len * 0.92, 0.10 + 0.08 * charge, k3(moon, 1.4), 0.20, .cut);
             v.arc(p, 2.4 + 1.2 * charge, ang, 1.1, 0.26, hue, 1.1 + 0.4 * charge, 0.85);
+            v.sweep(p.add(Vec2.fromAngle(ang).mul(0.6)), 2.4 + 1.2 * charge, ang, tx(T, .screen_sweep, .{}), 0.4, k3(hue, 1.05), 1.0);
+            v.stamp(p, 1.6, 1.6, ang, tx(T, .screen, .{}), 0.6, m3(hue, moon, 0.3), 0.75, -0.2);
+            v.emit(.{ .kind = .glow, .n = 6 + @as(usize, @intFromFloat(charge * 6)), .p = at(p.add(Vec2.fromAngle(ang).mul(1.4)), 1.0), .jitter = 0.4, .dir = dir3(ang), .speed = .{ 3, 7 }, .spread = 0.35, .up = 0.6, .grav = 1.5, .drag = 2.5, .life = .{ 0.5, 0.9 }, .s0 = 0.2, .col = k3(hue, 1.1), .col2 = moon, .spin = 4, .tex = tx(T, .feather, .{ .erode = 0.4 }) });
             v.shards(p.add(Vec2.fromAngle(ang).mul(1.2)), 0.4, 6 + @as(usize, @intFromFloat(charge * 6)), style.porcelain, 5.5, 0.16);
-            v.flash(at(p.add(Vec2.fromAngle(ang).mul(1.0)), 1.0), 1.1 + 0.4 * charge, moon, 0.18);
+            v.flash(at(p.add(Vec2.fromAngle(ang).mul(1.0)), 1.0), 1.1 + 0.4 * charge, m3(moon, hue, 0.55), 0.18);
             v.bump(p, 0.14 + 0.12 * charge);
         },
         .plume_e => {
             if (k.seg == 0) {
                 v.shock(p, 1.1, 0.24, hue);
-                v.flash(at(p, 0.9), 0.9, moon, 0.18);
+                v.stamp(p, 1.1, 1.1, v.rnd() * 6, tx(T, .mark, .{}), 1.0, hue, 0.85, 0.05);
+                v.stamp(p, 1.3, 1.3, v.rnd() * 6, tx(T, .mark_crack, .{}), 1.2, m3(hue, moon, 0.3), 0.7, 0);
+                v.flash(at(p, 0.9), 0.9, m3(moon, hue, 0.55), 0.18);
                 v.emit(.{ .kind = .star, .n = 6, .p = at(p, 1.0), .jitter = 0.25, .up = 1.1, .drag = 2.5, .life = .{ 0.25, 0.45 }, .s0 = 0.14, .col = k3(hue, 1.5), .col2 = moon });
             } else if (d.len() > 0.05) {
                 v.anims.get(k.src).play(&clips.e2);
@@ -91,7 +99,9 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
                 v.splinter(at(p, 1.0), dir3(ang), d.len(), 0.20, k3(hue, 1.6), 0.28, .cut);
                 v.splinter(at(p, 1.0), dir3(ang), d.len(), 0.09, k3(moon, 1.6), 0.24, .cut);
                 v.mark(.{ .p = p.lerp(to, 0.5), .r = d.len() * 0.5, .ry = 0.45, .dur = 0.35, .col = hue, .a = 0.72, .kind = .trail, .rot = ang, .add = 1 });
-                v.flash(at(p.lerp(to, 0.5), 1.0), 1.3, moon, 0.20);
+                v.flash(at(p.lerp(to, 0.5), 1.0), 1.3, m3(moon, hue, 0.55), 0.20);
+                v.stamp(p.lerp(to, 0.5), d.len() * 0.5, 0.4, ang, tx(T, .link, .{}), 0.45, k3(hue, 1.05), 1.0, 0);
+                v.sprite(at(p.lerp(to, 0.5), 1.0), tx(T, .link_glow, .{ .erode = 0.5 }), 0.6, 1.8, 0.24, k3(hue, 1.15), 1, 0.3);
                 v.emit(.{ .kind = .star, .n = 6, .p = at(p, 1.0), .jitter = 0.25, .up = 1.2, .drag = 2, .life = .{ 0.25, 0.45 }, .s0 = 0.14, .col = k3(hue, 1.6), .col2 = moon });
                 v.emit(.{ .kind = .star, .n = 6, .p = at(to, 1.0), .jitter = 0.25, .up = 1.2, .drag = 2, .life = .{ 0.25, 0.45 }, .s0 = 0.14, .col = k3(hue, 1.6), .col2 = moon });
                 v.bump(p.lerp(to, 0.5), 0.22);
@@ -102,6 +112,8 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
             v.mark(.{ .p = p, .r = cr * 0.95, .ry = 0, .dur = 1.0, .col = style.ink, .a = 0.42, .kind = .swirl, .add = 0 });
             v.shock(p, cr, 0.50, hue);
             v.dial(p, cr, 0.9, hue, 1);
+            v.stamp(p, cr, cr, v.rnd() * 6, tx(T, .field, .{}), 1.2, hue, 0.8, 0.08);
+            v.stamp(p, cr * 0.85, cr * 0.85, 0, tx(T, .field_ring, .{ .erode = -0.3 }), 0.6, k3(m3(hue, moon, 0.3), 1.05), 0.85, -0.3);
             v.teeth(p, cr, 10, style.porcelain, 0.22, 0.95, 0.15);
             v.light(at(p, 1.4), k3(hue, 2.2), cr + 2.0, 0.40);
             v.bump(p, 0.25);
@@ -191,7 +203,8 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
 
 pub fn hit(v: *Vfx, st: data.Style, at_p: Vec3, fwd: Vec3, push: f32, size: f32) void {
     v.splinter(at_p, dir3(push + 0.4).add(.init(0, 0.4, 0)).norm(), 1.8 * size, 0.16 * size, k3(hue, 1.5), 0.18, .cut);
-    v.halo(at_p, if (st == .plume_r) 1.3 * size else 0.95 * size, k3(moon, 1.4), 0.20);
+    v.sprite(at_p, tx(T, .chime, .{ .erode = 0.5 }), (if (st == .plume_r) @as(f32, 1.3) else 0.95) * size, 0.4 * size, 0.2, k3(hue, 1.2), 1, 0.5);
+    v.emit(.{ .kind = .glow, .n = 2, .p = at_p, .jitter = 0.15, .up = 0.8, .grav = 1.5, .drag = 2.5, .life = .{ 0.4, 0.7 }, .s0 = 0.16 * size, .col = k3(hue, 1.1), .spin = 4, .tex = tx(T, .quill, .{ .erode = 0.35 }) });
     v.emit(.{ .kind = .star, .n = 4, .p = at_p, .jitter = 0.25, .up = 1.0, .drag = 2.5, .life = .{ 0.20, 0.42 }, .s0 = 0.14 * size, .col = k3(hue, 1.5), .col2 = moon });
     _ = fwd;
 }

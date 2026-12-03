@@ -14,7 +14,7 @@ zig build check-ui / check -Doptimize=fast / test-slow   # 表现层 / sim+net /
 zig build look -- <主题>             # 出图 zig-out/look/<主题>.png 并打印指标
    主题: replay:文件 road lan net:IP:端口/房间码 lobby:网址|邮箱|密码（都需开着服务器） smoke map tower props glow ui train bench hero:K anim:K walk:K lineup fx:K cast:K:A|Q|W|E|R hit:K metrics:K camps   K=warden
 zig build plan                       # 地图平面 → zig-out/look/plan.png（地图只改 src/sim/moon.map）
-zig build sketch                     # 剪影方案 → zig-out/look/sketch.png
+zig build sketch | vfxtex -- [英雄]   # 剪影方案 sketch.png | 程序特效贴图接触表 vfxtex_<英雄>.png（studio 按 V 浏览）
 zig build sim -- 40 60 warden        # 无头对局：平衡与崩溃；simbench -- 8 100000 测吞吐，-- 1 1 verify 出确定性摘要
 zig build sfx -- 120 420             # 音效表 + 听到的一段对局 → zig-out/sfx/*.wav
 zig build net -- bench               # 协议工具：fingerprint|record|verify|bench|soak，末行 JSON
@@ -39,7 +39,7 @@ zig build proto                      # src/net/api.zig → web/proto/gen.ts
 ## 评分（2026-11-24）
 目标：**均衡**，任何时刻都像成熟产品。0 没有 · 2 原型 · 4 能玩 · 6 可上架 · 8 商业水准 · 10 标杆。
 据：测=有数据 看=看过图 无=功能缺失。每次由用户选方向；推进后凭新证据改分，一次最多 +2（从 0 起最多到 3），退步要扣，没有新图或新数据不许加分；改分同时改均值。
-总均 **3.6**：画面 5.1 · 声音 0.7 · 玩法 3.5 · 界面与流程 2.7 · 内容与世界 2.4 · 联机与运营 2.9 · 工程 4.8
+总均 **3.6**：画面 5.2 · 声音 0.7 · 玩法 3.5 · 界面与流程 2.7 · 内容与世界 2.4 · 联机与运营 2.9 · 工程 4.8
 
 | 维度 | 分 | 据 | 现状与差距 |
 | --- | --- | --- | --- |
@@ -47,7 +47,7 @@ zig build proto                      # src/net/api.zig → web/proto/gen.ts
 | 美术统一性 | 6.5 | 看 | 单一管线与色板成立；塔釉、月心金环仍过艳、等距 |
 | 英雄模型 | 5.5 | 测 | 体型四档、身高 1.70–2.50（lineup）；metrics:warden 6 项超区间（重甲版型后由 7 降到 6）；近看帽编绳股机械、面具没年纪 |
 | 英雄动作 | 5.5 | 看 | 命中帧准；步态按体型分型（步频、着地、脚距、颠簸、胯摆）；起步急停转向无过渡，重心未按新体型重编 |
-| 技能特效 | 6 | 看 | 三拍齐、判定一致；R 期间身体缺内壁与熔边 |
+| 技能特效 | 7 | 看 | 三拍齐、判定一致；173 张程序贴图（四通道、序列帧、变体）接入全员技能与受击，studio 可逐张看；R 期间身体缺内壁与熔边，地印仍偏亮 |
 | 小兵与建筑 | 4 | 看 | 3 种兵、1 种塔、7 种野怪（陶石苔整体明暗）；无损毁阶段 |
 | 地形与地表 | 7 | 看 | 笔触路面中浅边深、残破路纹、河堤长坡；两区墙都是自然弧线；基地窑墙仍直、边界岩带偏亮 |
 | 植被与场景物件 | 7.5 | 看 | 高瘦枝团树（层拉高、不露干）、层数疏密不一、顶黄绿渐变带笔触；散石半露、墙沿倒伏粗树干；营地微光裂缝；无大地标 |

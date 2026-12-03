@@ -25,6 +25,16 @@ pub const ParamTab = enum(u8) {
     }
 };
 
+pub const Page = enum(u8) { anatomy, vfx };
+/// Effect-texture browser: which set (0 shared, then heroes), which texture, which channel view.
+pub const VfxBrowse = struct {
+    set: usize = 1,
+    sel: usize = 0,
+    /// 0 tinted, 1-4 R/G/B/A, 5 live (flipbook frames, flow and erosion).
+    view: u8 = 0,
+    scroll: f32 = 0,
+};
+
 pub const ComputeBackend = enum(u8) {
     cpu24 = 0,
     gpu_compute = 1,
@@ -64,6 +74,10 @@ pub const StudioState = struct {
     },
     process_playing: bool = false,
     process_speed: f32 = 0.55, // stage progress per second
+
+    // Page: anatomy sculpting, or the procedural effect-texture browser (V)
+    page: Page = .anatomy,
+    vfx: VfxBrowse = .{},
 
     // UI layout state
     active_tab: ParamTab = .bone,

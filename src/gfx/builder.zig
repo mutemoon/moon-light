@@ -41,7 +41,11 @@ pub const Builder = struct {
 
     /// Full-control decal: `add` 0 = alpha blended, 1 = additive; `t` is effect progress.
     pub fn decalX(b: Builder, p: Vec2, hx: f32, hy: f32, col: [3]f32, a: f32, kind: scene.DK, rot: f32, param: f32, h: f32, add_: f32, t: f32, seed: f32) void {
-        b.s.decals.append(b.gpa, .{ .rect = .{ p.x, p.y, hx, hy }, .color = .{ col[0], col[1], col[2], a }, .shape = .{ @floatFromInt(@backingInt(kind)), rot, param, 0 }, .extra = .{ h, add_, t, seed } }) catch {};
+        b.decalT(p, hx, hy, col, a, kind, rot, param, h, add_, t, seed, 0);
+    }
+    /// `tex` = procedural texture layer + 1 (0 = analytic `kind`).
+    pub fn decalT(b: Builder, p: Vec2, hx: f32, hy: f32, col: [3]f32, a: f32, kind: scene.DK, rot: f32, param: f32, h: f32, add_: f32, t: f32, seed: f32, tex: u16) void {
+        b.s.decals.append(b.gpa, .{ .rect = .{ p.x, p.y, hx, hy }, .color = .{ col[0], col[1], col[2], a }, .shape = .{ @floatFromInt(@backingInt(kind)), rot, param, @floatFromInt(tex) }, .extra = .{ h, add_, t, seed } }) catch {};
     }
 
     pub fn light(b: Builder, p: Vec3, col: [3]f32, r: f32) void {

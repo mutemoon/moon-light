@@ -51,7 +51,8 @@ pub const Fog = [fog_side * fog_side]u8;
 pub const Decal = extern struct { rect: [4]f32, color: [4]f32, shape: [4]f32, extra: [4]f32 };
 /// Must match decal.frag.
 pub const DK = enum(u8) { ring, disc, glow, cone, strip, shock, dial, seam, arc, swirl, scorch, ripple, trail, fissure };
-pub const Particle = extern struct { pos_size: [4]f32, color: [4]f32, axis: [4]f32, param: [4]f32 };
+/// tex: procedural texture layer (-1 = analytic `kind`), grid (+16 variants), flow speed, erosion; see shaders/vfxtex.glsl.
+pub const Particle = extern struct { pos_size: [4]f32, color: [4]f32, axis: [4]f32, param: [4]f32, tex: [4]f32 = .{ -1, 0, 0, 0 } };
 /// Trail quad: a,b newer edge, c,d older edge; w = age.
 pub const Ribbon = extern struct { a: [4]f32, b: [4]f32, c: [4]f32, d: [4]f32, color: [4]f32 };
 pub const UiQuad = extern struct { rect: [4]f32, uv: [4]f32, color: [4]f32, border: [4]f32, param: [4]f32 };

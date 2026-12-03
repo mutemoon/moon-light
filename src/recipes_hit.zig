@@ -88,6 +88,7 @@ pub fn damage(v: *Vfx, g: *game.Game, d: anytype) void {
 
     v.overlay = true;
     defer v.overlay = false;
+    if (by_hero) signature(v, sh.?.kind, hit, size, d.crit);
     if (built and by_hero) {
         chips(v, hit_p, push, 2, style.slate, 0.14);
         v.emit(.{ .kind = .smoke, .n = 2, .p = hit, .dir = fwd, .speed = .{ 0.6, 1.8 }, .spread = 0.55, .up = 0.45, .drag = 3.2, .life = .{ 0.25, 0.45 }, .s0 = 0.20 * size, .s1 = 0.52 * size, .col = k3(style.mist, 0.65), .alpha = 0.26, .add = 0, .over = false });
@@ -140,6 +141,19 @@ pub fn damage(v: *Vfx, g: *game.Game, d: anytype) void {
             v.flash(hit, 0.75 * size, k3(style.moon, 1.1), 0.14);
         },
     }
+}
+
+/// Every hero's blow leaves its own textured mark on the target (src/vfxtex/<hero>.zig `.hit`).
+const hit_tex = blk: {
+    var t: [data.hero_count]vfx.Tex = undefined;
+    for (std.enums.values(data.HeroKind), 0..) |k, i| t[i] = vfx.tex(@field(vfx.vt, @tagName(k)), .hit, .{ .erode = 0.55 });
+    break :blk t;
+};
+fn signature(v: *Vfx, k: data.HeroKind, hit: Vec3, size: f32, crit: bool) void {
+    const col = style.hue[@intFromEnum(k)];
+    const big: f32 = if (crit) 1.4 else 1;
+    v.sprite(hit, hit_tex[@intFromEnum(k)], 0.45 * size * big, 1.15 * size * big, 0.17, k3(col, 1.15), 0.95, 0.3);
+    v.emit(.{ .kind = .smoke, .n = 1, .p = hit, .up = 0.3, .drag = 3, .life = .{ 0.3, 0.45 }, .s0 = 0.25 * size, .s1 = 0.7 * size, .col = k3(style.mist, 0.7), .alpha = 0.3, .add = 0, .spin = 1, .over = false, .tex = vfx.tex(vfx.vt.shared, .dust, .{ .erode = 0.6 }) });
 }
 
 fn targetSurface(g: *game.Game, dst: game.Entity, u: *const game.comp.Unit) f32 {

@@ -408,6 +408,12 @@ pub fn build(b: *std.Build) void {
     const sketch = b.addExecutable(.{ .name = "sketch", .root_module = sketch_mod });
     b.step("sketch", "Silhouette proposals -> zig-out/look/sketch.png").dependOn(&b.addRunArtifact(sketch).step);
 
+    const vfxtex_mod = b.createModule(.{ .root_source_file = b.path("src/vfxtex_main.zig"), .target = host, .optimize = .fast });
+    const vfxtex_exe = b.addExecutable(.{ .name = "vfxtex", .root_module = vfxtex_mod });
+    const run_vfxtex = b.addRunArtifact(vfxtex_exe);
+    run_vfxtex.addPassthruArgs();
+    b.step("vfxtex", "Procedural VFX textures -> zig-out/look/vfxtex_<set>.png: -- [set|all]").dependOn(&run_vfxtex.step);
+
     const plan_mod = b.createModule(.{ .root_source_file = b.path("src/plan.zig"), .target = host, .optimize = .fast });
     plan_mod.addImport("math", math_host_fast);
     const plan = b.addExecutable(.{ .name = "plan", .root_module = plan_mod });

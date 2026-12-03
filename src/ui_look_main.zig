@@ -9,6 +9,7 @@ const sync = @import("gfx/sync.zig");
 const vk = @import("gfx/vk.zig");
 const offscreen = @import("gfx/offscreen.zig");
 const ui_pass = @import("gfx/ui_pass.zig");
+const VfxTex = @import("gfx/vfxtex_gpu.zig").Gpu;
 const text = @import("gfx/text.zig");
 const ui_mod = @import("ui.zig");
 const hud_mod = @import("hud.zig");
@@ -81,7 +82,10 @@ pub fn main(init: std.process.Init) !void {
         .{ .binding = 2, .descriptorType = c.VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1, .stageFlags = c.VK_SHADER_STAGE_FRAGMENT_BIT },
         .{ .binding = 3, .descriptorType = c.VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1, .stageFlags = c.VK_SHADER_STAGE_FRAGMENT_BIT },
         .{ .binding = 5, .descriptorType = c.VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 1, .stageFlags = c.VK_SHADER_STAGE_FRAGMENT_BIT },
+        VfxTex.layoutBinding(),
     };
+    var vfxtex = try VfxTex.init(gpa, off.dev, off.mp);
+    defer vfxtex.deinit(off.dev);
     var dsl: c.VkDescriptorSetLayout = undefined;
     try vk.check(c.vkCreateDescriptorSetLayout(off.dev, &.{ .sType = c.VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, .bindingCount = bindings.len, .pBindings = &bindings }, null, &dsl));
     defer c.vkDestroyDescriptorSetLayout(off.dev, dsl, null);
@@ -119,7 +123,7 @@ pub fn main(init: std.process.Init) !void {
 
     const ps = [_]c.VkDescriptorPoolSize{
         .{ .type = c.VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, .descriptorCount = 1 },
-        .{ .type = c.VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 4 },
+        .{ .type = c.VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = 5 },
     };
     var dpool: c.VkDescriptorPool = undefined;
     try vk.check(c.vkCreateDescriptorPool(off.dev, &.{ .sType = c.VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, .maxSets = 1, .poolSizeCount = ps.len, .pPoolSizes = &ps }, null, &dpool));
@@ -129,7 +133,9 @@ pub fn main(init: std.process.Init) !void {
     const bi: c.VkDescriptorBufferInfo = .{ .buffer = ubo.buf, .range = @sizeOf(scene.FrameUniform) };
     const di: c.VkDescriptorImageInfo = .{ .sampler = smp, .imageView = dummy.view, .imageLayout = c.VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
     const fi: c.VkDescriptorImageInfo = .{ .sampler = smp, .imageView = font_im.view, .imageLayout = c.VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
+    const vti = vfxtex.info();
     const ws = [_]c.VkWriteDescriptorSet{
+        VfxTex.write(dset, &vti),
         .{ .sType = c.VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = dset, .dstBinding = 0, .descriptorCount = 1, .descriptorType = c.VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, .pBufferInfo = &bi },
         .{ .sType = c.VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = dset, .dstBinding = 1, .descriptorCount = 1, .descriptorType = c.VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &di },
         .{ .sType = c.VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = dset, .dstBinding = 2, .descriptorCount = 1, .descriptorType = c.VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &di },
@@ -146,6 +152,7 @@ pub fn main(init: std.process.Init) !void {
     sync.toDst(cmd, font_im.img, c.VK_IMAGE_LAYOUT_UNDEFINED);
     sync.copyToImage(cmd, font_st.buf, font_im.img, text.atlas_size, 0, text.atlas_size);
     sync.toRead(cmd, font_im.img);
+    vfxtex.record(cmd);
 
     sync.barrier(cmd, off.target.img, col, sync.undef(sync.s_color), sync.s_blend);
     const ca: c.VkRenderingAttachmentInfo = .{

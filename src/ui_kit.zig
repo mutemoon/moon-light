@@ -8,3 +8,5 @@ pub const text = @import("gfx/text.zig");
 pub const vk = @import("gfx/vk.zig");
 pub const sync = @import("gfx/sync.zig");
 pub const ui_pass = @import("gfx/ui_pass.zig");
+pub const vfxtex = @import("vfxtex/root.zig");
+pub const vfxtex_gpu = @import("gfx/vfxtex_gpu.zig");
