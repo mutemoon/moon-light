@@ -22,6 +22,8 @@ const T = vfx.vt.glint;
 const tx = vfx.tex;
 const gold = style.gold;
 const moon = style.moon;
+/// The parry dome: snaps up, stays thin and taut, brightens as the riposte window closes.
+const parry_hold: vfx.Ramp = .{ .keys = &.{ .{ .t = 0, .k = 1.35, .a = 0, .s = 0.6 }, .{ .t = 0.08, .k = 1.3, .s = 1 }, .{ .t = 0.3, .k = 0.9, .h = 0.2, .a = 0.75 }, .{ .t = 0.85, .k = 1.05, .h = 0.1, .a = 0.85 }, .{ .t = 1, .k = 1.3, .a = 0.4, .s = 1.04 } } };
 const toM: f32 = 1.0 / game.map.unit_per_m;
 
 fn wm(p: Vec2) Vec2 {
@@ -156,6 +158,7 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         b.decalX(p.add(pd.mul(3.75)), 3.75, 0.85, tc, 0.22 + 0.24 * f, .strip, gk.parry_dir, 0, 0.05, 0, f, 0);
         b.ring(p, 1.2, 0.10, gold, 0.92);
         b.decalX(p, 1.2, 1.2, gold, 0.50, .dial, v.time * 3, 1, 0.07, 1, 0, 1);
+        v.shellNow(b, .{ .kind = .dome, .c = vfx.at(p, 0), .r = 1.3, .h = 2.2, .dur = 1, .col = gold, .col2 = hue, .a = 0.5, .tex = tx(T, .parry_dome, .{ .flow = 0.3 }), .ramp = &parry_hold, .spin = 0.12, .wrap = 3, .rim = 0.9 }, f);
         if (o_opt) |o| v.line(b, o.grip, o.head, 0.04, gold, 0.95);
     }
 

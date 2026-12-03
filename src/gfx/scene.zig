@@ -54,7 +54,8 @@ pub const DK = enum(u8) { ring, disc, glow, cone, strip, shock, dial, seam, arc,
 /// tex: procedural texture layer (-1 = analytic `kind`), grid (+16 variants), flow speed, erosion; see shaders/vfxtex.glsl.
 pub const Particle = extern struct { pos_size: [4]f32, color: [4]f32, axis: [4]f32, param: [4]f32, tex: [4]f32 = .{ -1, 0, 0, 0 } };
 /// Trail quad: a,b newer edge, c,d older edge; w = age.
-pub const Ribbon = extern struct { a: [4]f32, b: [4]f32, c: [4]f32, d: [4]f32, color: [4]f32 };
+/// A trail quad (fx.x < 0) or one cell of a textured 3D shell: fx = (layer, grid, flow, erode), sh = (life, seed, v0, v1), ctr = (centre, rim).
+pub const Ribbon = extern struct { a: [4]f32, b: [4]f32, c: [4]f32, d: [4]f32, color: [4]f32, fx: [4]f32 = .{ -1, 0, 0, 0 }, sh: [4]f32 = .{ 0, 0, 0, 1 }, ctr: [4]f32 = .{ 0, 0, 0, 0 } };
 pub const UiQuad = extern struct { rect: [4]f32, uv: [4]f32, color: [4]f32, border: [4]f32, param: [4]f32 };
 /// inst: bone base, all-white (outline checks), frozen, glow boost. team: rgb, crack frequency. hue: rgb, crack amount.
 /// hit: world direction toward the blow (x, z), strength, damage type. fade: share of samples dropped (brush around an ally).

@@ -10,6 +10,8 @@ const anim = @import("anim.zig");
 const recipes = @import("recipes.zig");
 const style = @import("style.zig");
 const Asset = @import("assets.zig").Asset;
+const mesh = @import("vfx_mesh.zig");
+pub const Shell = mesh.Shell;
 pub const vt = @import("vfxtex/root.zig");
 const data = game.data;
 const map = game.map;
@@ -55,7 +57,7 @@ pub const Tex = struct {
     flow: f32 = 0,
     /// > 0 dissolves over the last `erode` of life; < 0 draws in over the first |erode|.
     erode: f32 = 0,
-    fn pack(t: Tex) [4]f32 {
+    pub fn pack(t: Tex) [4]f32 {
         return .{ @floatFromInt(t.layer), @as(f32, @floatFromInt(t.grid)) + (if (t.variants) @as(f32, 16) else 0), t.flow, t.erode };
     }
 };
@@ -198,6 +200,8 @@ pub const Vfx = struct {
     nl: usize = 0,
     corpses: [96]Corpse = undefined,
     nc: usize = 0,
+    shells: [48]Shell = undefined,
+    ns: usize = 0,
     anims: anim.Anim = .{},
     rng: std.Random.DefaultPrng = .init(42),
     shake: f32 = 0,
@@ -214,6 +218,7 @@ pub const Vfx = struct {
         v.npr = 0;
         v.nl = 0;
         v.nc = 0;
+        v.ns = 0;
         v.shake = 0;
         v.hurt = 0;
         v.overlay = false;
@@ -423,6 +428,16 @@ pub const Vfx = struct {
         const t3 = t2 * t;
         return p0.mul(-0.5 * t + t2 - 0.5 * t3).add(p1.mul(1 - 2.5 * t2 + 1.5 * t3)).add(p2.mul(0.5 * t + 2 * t2 - 1.5 * t3)).add(p3.mul(-0.5 * t2 + 0.5 * t3));
     }
+    /// Textured 3D shell (dome, sphere, pillar, blade) that lives `dur` seconds; see vfx_mesh.zig.
+    pub fn shell(v: *Vfx, s: Shell) void {
+        if (v.ns == v.shells.len or !v.visible(.{ .x = s.c.x, .y = -s.c.z })) return;
+        v.shells[v.ns] = s;
+        v.ns += 1;
+    }
+    /// A shell drawn this frame only, at life `t` (for states that last as long as a buff).
+    pub fn shellNow(v: *Vfx, b: Builder, s: Shell, t: f32) void {
+        mesh.draw(b, &s, t, v.time);
+    }
     /// Moon-phase dial; `phase` 0 new .. 1 full.
     pub fn dial(v: *Vfx, p: Vec2, r: f32, dur: f32, col: [3]f32, phase: f32) void {
         v.mark(.{ .p = p, .r = r, .ry = 0, .dur = dur, .col = col, .kind = .dial, .param = phase });
@@ -487,6 +502,7 @@ pub const Vfx = struct {
     }
 
     fn integrate(v: *Vfx, b: Builder, dt: f32) void {
+        v.ns = mesh.step(v.shells[0..], v.ns, b, dt, v.time);
         var i: usize = 0;
         while (i < v.np) {
             const p = &v.parts[i];
