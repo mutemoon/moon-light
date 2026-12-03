@@ -10,11 +10,13 @@ layout(location = 4) in vec4 in_color;
 layout(location = 5) in vec4 in_fx;
 layout(location = 6) in vec4 in_sh;
 layout(location = 7) in vec4 in_ctr;
+layout(location = 8) in vec4 in_m;
 layout(location = 0) out vec2 v_uv;
 layout(location = 1) out vec4 v_color;
 layout(location = 2) out vec4 v_fx;
 layout(location = 3) out vec4 v_sh;
 layout(location = 4) out float v_rim;
+layout(location = 5) flat out vec4 v_m;
 
 void main() {
     vec4 q[4] = vec4[4](in_a, in_b, in_c, in_d);
@@ -24,6 +26,7 @@ void main() {
     v_color = in_color;
     v_fx = in_fx;
     v_sh = in_sh;
+    v_m = in_m;
     // Grazing angle against the shell's centre: the silhouette of a dome glows, its face stays clear.
     vec3 n = normalize(p.xyz - in_ctr.xyz + vec3(0.0, 1e-4, 0.0));
     vec3 e = normalize(frame.eye.xyz - p.xyz);

@@ -95,9 +95,9 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
             const rr = mm(data.hero(.storm).abilities[2].radius);
             v.mark(.{ .p = p, .r = rr * 0.96, .ry = 0, .dur = 1.0, .col = style.ink, .a = 0.50, .kind = .swirl, .add = 0 });
             v.splinter(at(p, 0.0), .init(0, 1, 0), 9.5, 0.34, k3(m3(moon, hue, 0.5), 1.6), 0.22, .cut);
-            v.stampR(p, rr, rr, v.rnd() * 6, tx(T, .strike_zone, .{}), 1.2, hue, vfx.cool(hue), 0.85, 0.06, &flicker);
+            v.stampR(p, rr, rr, v.rnd() * 6, tx(T, .strike_zone, .{}).masked(tx(T, .arc_web, .{}), .{ .scroll = .{ 0.35, -0.25 }, .scale = 1.4 }), 1.2, hue, vfx.cool(hue), 0.85, 0.06, &flicker);
             v.stamp(p, rr * 1.02, rr * 1.02, 0, tx(T, .strike_ring, .{ .erode = -0.3 }), 0.5, k3(hue, 1.1), 0.9, -0.2);
-            v.shell(.{ .kind = .pillar, .c = at(p, 0), .r = rr * 0.42, .h = 7.5, .dur = 0.7, .col = hue, .col2 = vfx.cool(hue), .a = 0.9, .tex = tx(T, .arc_cage, .{ .erode = 0.45, .flow = 1.4 }), .ramp = &flicker, .s0 = 0.85, .spin = 0.7, .wrap = 2, .rim = 1.1, .seed = v.rnd() });
+            v.shell(.{ .kind = .pillar, .c = at(p, 0), .r = rr * 0.42, .h = 7.5, .dur = 0.7, .col = hue, .col2 = vfx.cool(hue), .a = 0.9, .tex = tx(T, .arc_cage, .{ .erode = 0.45, .flow = 1.4 }).masked(tx(T, .arc_web, .{}), .{ .scroll = .{ 0.2, -1.4 } }), .ramp = &flicker, .s0 = 0.85, .spin = 0.7, .wrap = 2, .rim = 1.1, .seed = v.rnd() });
             for (0..3) |i| v.emit(.{ .kind = .spark, .n = 1, .p = at(p.add(Vec2.fromAngle(@as(f32, @floatFromInt(i)) * 2.1 + v.rnd()).mul(rr * 0.5)), 4.5), .dir = .init(0, -1, 0), .speed = .{ 30, 30 }, .spread = 0, .drag = 0, .life = .{ 0.16, 0.2 }, .s0 = 0.9, .s1 = 0.7, .col = k3(hue, 1.2), .col2 = vfx.cool(hue), .stretch = 0.15, .tex = tx(T, .bolt_fork, .{ .erode = 0.4 }), .ramp = &flicker });
             v.emit(.{ .kind = .smoke, .n = 6, .p = at(p, 5.0), .jitter = 1.5, .flat = true, .drag = 1, .life = .{ 0.8, 1.2 }, .s0 = 1.2, .s1 = 2.0, .col = k3(style.ink, 1.4), .alpha = 0.45, .add = 0, .spin = 0.5, .tex = tx(T, .cloud, .{ .flow = 0.1 }) });
             v.splinter(at(p, 0.0), Vec3.init(0.06, 1, -0.04).norm(), 9.0, 0.22, k3(hue, 1.8), 0.26, .cut);
@@ -114,7 +114,7 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
             v.shock(p, rr, 0.50, hue);
             for (0..6) |i| v.fissure(p, @as(f32, @floatFromInt(i)) * (pi / 3.0) + 0.2, 3.8, 0.45, 1.3, if (i % 2 == 0) hue else moon);
             v.tiles(p, 2.2, 0, pi, 10, style.slate, 0.40, 0.9, 0.03);
-            v.stampR(p, rr * 1.05, rr * 1.05, v.rnd() * 6, tx(T, .crash_crack, .{}), 1.7, hue, vfx.cool(hue), 0.9, 0, &aftershock);
+            v.stampR(p, rr * 1.05, rr * 1.05, v.rnd() * 6, tx(T, .crash_crack, .{}).masked(tx(T, .arc_web, .{}), .{ .scroll = .{ -0.3, 0.3 }, .scale = 1.6 }), 1.7, hue, vfx.cool(hue), 0.9, 0, &aftershock);
             v.sprite(at(p, 1.3), tx(T, .crash, .{ .erode = 0.5 }), 1.4, 4.0, 0.32, k3(hue, 1.15), 1, 0.15);
             v.shell(.{ .kind = .dome, .c = at(p, 0), .r = rr * 0.9, .h = rr * 0.5, .dur = 0.75, .col = hue, .col2 = vfx.cool(hue), .a = 0.8, .tex = tx(T, .arc_cage, .{ .erode = 0.6, .flow = -1 }), .ramp = &aftershock, .s0 = 0.25, .spin = -0.3, .wrap = 3, .rim = 1.3, .seed = v.rnd() });
             v.emit(.{ .kind = .smoke, .n = 8, .p = at(p, 0.4), .jitter = 0.6, .dir = .init(1, 0, 0), .speed = .{ 3, 6 }, .spread = 1, .up = 0.3, .drag = 3, .life = .{ 0.6, 1.0 }, .s0 = 0.6, .s1 = 1.5, .col = k3(style.clay, 0.8), .alpha = 0.45, .add = 0, .spin = 1, .tex = tx(T, .rush_dust, .{ .flow = 0.1 }) });

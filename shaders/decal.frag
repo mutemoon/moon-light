@@ -8,6 +8,7 @@ layout(location = 1) in vec4 v_color;
 layout(location = 2) flat in vec4 v_shape;
 layout(location = 3) flat in vec2 v_half;
 layout(location = 4) flat in vec4 v_extra;
+layout(location = 5) flat in vec4 v_tex2;
 layout(location = 0) out vec4 o_color;
 const float TAU = 6.2831853;
 
@@ -24,7 +25,7 @@ void main() {
     if (v_shape.w > 0.5) {    // procedural texture layer w - 1; param = turns over life; draws in, then dissolves
         float sp = v_shape.z * t * 6.2831853, cs = cos(sp), sn = sin(sp);
         vec2 q = vec2(v_uv.x * cs - v_uv.y * sn, v_uv.x * sn + v_uv.y * cs);
-        vec4 s = vfxSample(vec4(v_shape.w - 1.0, 1.0, 0.0, -0.22), q * 0.5 + 0.5, seed * 0.1, t, time);
+        vec4 s = vfxMask(vfxSample(vec4(v_shape.w - 1.0, 1.0, 0.0, -0.22), q * 0.5 + 0.5, seed * 0.1, t, time), v_tex2, v_uv * 0.5 + 0.5, seed * 0.1, time);
         a = s.r * edge;
         hot = s.g * s.r * 0.6;
     } else if (kind == 0) {          // ring

@@ -30,6 +30,16 @@ vec4 vfxSample(vec4 tex, vec2 uv, float seed, float t, float time) {
     }
     return s;
 }
+// Second texture (m: x layer or -1, yz uv scroll per second, w tiling): its shape, sliding through the first, cuts it
+// into moving licks and lifts the core where they cross. The first texture keeps the silhouette; the mask must tile.
+vec4 vfxMask(vec4 s, vec4 m, vec2 uv, float seed, float time) {
+    if (m.x < 0.0) return s;
+    vec2 q = uv * m.w + m.yz * time + vec2(seed * 5.3, seed * 2.9);
+    float k = texture(vfx_tex, vec3(q, m.x)).r;
+    s.r *= clamp(k * 1.7, 0.0, 1.25);
+    s.g = clamp(s.g * (0.6 + 0.7 * k), 0.0, 1.0);
+    return s;
+}
 // Tint split shared with src/vfxtex_main.zig: edges saturate and dim, the core brightens along the same hue (never white).
 vec3 vfxTint(vec3 col, float core) {
     float peak = max(max(col.r, max(col.g, col.b)), 1e-3);

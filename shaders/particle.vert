@@ -6,10 +6,12 @@ layout(location = 1) in vec4 in_color;  // hdr rgb, alpha
 layout(location = 2) in vec4 in_axis;   // xyz stretch vector (0 = camera facing), w rotation
 layout(location = 3) in vec4 in_param;  // kind, seed, age 0..1, additive
 layout(location = 4) in vec4 in_tex;    // texture layer (-1 none), grid, flow, erosion: shaders/vfxtex.glsl
+layout(location = 5) in vec4 in_tex2;   // mask layer (-1 none), uv scroll, tiling: vfxMask
 layout(location = 0) out vec2 v_uv;
 layout(location = 1) out vec4 v_color;
 layout(location = 2) flat out vec4 v_param;
 layout(location = 3) flat out vec4 v_tex;
+layout(location = 4) flat out vec4 v_tex2;
 
 void main() {
     vec2 c = vec2(gl_VertexIndex & 1, (gl_VertexIndex >> 1) & 1) * 2.0 - 1.0;
@@ -31,5 +33,6 @@ void main() {
     v_color = in_color;
     v_param = in_param;
     v_tex = in_tex;
+    v_tex2 = in_tex2;
     gl_Position = frame.view_proj * vec4(p, 1.0);
 }

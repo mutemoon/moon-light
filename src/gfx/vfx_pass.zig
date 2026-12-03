@@ -35,7 +35,7 @@ pub const Pipelines = struct {
 };
 
 pub fn createPipelines(dev: c.VkDevice, layout: c.VkPipelineLayout, color_format: c.VkFormat, depth_format: c.VkFormat, samples: u32, comptime sh: Shaders) !Pipelines {
-    var inst: [8]c.VkVertexInputAttributeDescription = undefined;
+    var inst: [9]c.VkVertexInputAttributeDescription = undefined;
     for (&inst, 0..) |*a, i| a.* = .{
         .location = @intCast(i),
         .binding = 0,
@@ -44,7 +44,7 @@ pub fn createPipelines(dev: c.VkDevice, layout: c.VkPipelineLayout, color_format
     };
     const part_desc: vk.PipelineDesc = .{
         .strides = &.{@sizeOf(scene.Particle)},
-        .attrs = inst[0..5],
+        .attrs = inst[0..6],
         .strip = true,
         .blend = .premul,
         .samples = samples,
@@ -57,7 +57,7 @@ pub fn createPipelines(dev: c.VkDevice, layout: c.VkPipelineLayout, color_format
     return .{
         .decal = try vk.createPipeline(dev, layout, sh.decal_vs, sh.decal_fs, .{
             .strides = &.{@sizeOf(scene.Decal)},
-            .attrs = inst[0..4],
+            .attrs = inst[0..5],
             .blend = .premul,
             .samples = samples,
             .color_format = color_format,

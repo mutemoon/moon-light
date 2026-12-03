@@ -5,7 +5,7 @@ const E = root.Entry;
 
 pub const id = "warden";
 pub const title = "磐 · 镇岳卫";
-pub const T = enum { strike, cleave, cleave_wake, vent, seam, chip, tile, mend, mend_ring, charge_dust, charge_trail, stun, sunder, sunder_web, reform, hit, glaze_shell };
+pub const T = enum { strike, cleave, cleave_wake, vent, seam, chip, tile, mend, mend_ring, charge_dust, charge_trail, stun, sunder, sunder_web, reform, hit, glaze_shell, kiln_web };
 pub const list = .{
     .strike = E{ .name = "普攻·锤影", .slot = .A, .gen = m.crescent(.{ .span = 0.8, .thick = 0.42, .lead = 0.7, .teeth = 0.4, .fibres = 9, .hollow = 0.2 }) },
     .cleave = E{ .name = "开片·重刃", .slot = .Q, .gen = m.crescent(.{ .span = 1.25, .thick = 0.36, .lead = 0.66, .teeth = 0.7, .fibres = 16, .hollow = 0.45, .trail = 0.7 }) },
@@ -24,4 +24,5 @@ pub const list = .{
     .reform = E{ .name = "碎身·归体旋", .slot = .R, .gen = m.swirl(.{ .arms = 5, .tight = 1.6, .width = 0.35, .hole = 0.12 }) },
     .hit = E{ .name = "受击·锤痕", .slot = .hit, .gen = m.burst(.{ .spikes = 5, .long = 0.95, .short = 0.4, .width = 0.12, .core = 0.3, .jag = 0.6 }) },
     .glaze_shell = E{ .name = "碎身·金缮壳", .slot = .R, .tile_u = true, .gen = m.veil(.{ .cells = 7, .crack_w = 0.03, .streaks = 6, .base = 0.32, .film = 0.035 }) },
+    .kiln_web = E{ .name = "窑裂流纹（遮罩）", .slot = .R, .tile = true, .gen = m.pan(.{ .kind = .web, .nx = 5, .ny = 5, .width = 0.05 }) },
 };

@@ -45,6 +45,7 @@ const Particle = struct {
     seed: f32,
     over: bool = false,
     tex: [4]f32 = .{ -1, 0, 0, 0 },
+    tex2: [4]f32 = .{ -1, 0, 0, 1 },
     ramp: ?*const Ramp = null,
 };
 
@@ -57,10 +58,26 @@ pub const Tex = struct {
     flow: f32 = 0,
     /// > 0 dissolves over the last `erode` of life; < 0 draws in over the first |erode|.
     erode: f32 = 0,
+    /// Second texture (layer, -1 none): its shape, scrolled by `scroll` uv/s and tiled `mscale` times, multiplies this one.
+    mask: f32 = -1,
+    scroll: [2]f32 = .{ 0, 0 },
+    mscale: f32 = 1,
     pub fn pack(t: Tex) [4]f32 {
         return .{ @floatFromInt(t.layer), @as(f32, @floatFromInt(t.grid)) + (if (t.variants) @as(f32, 16) else 0), t.flow, t.erode };
     }
+    pub fn pack2(t: Tex) [4]f32 {
+        return .{ t.mask, t.scroll[0], t.scroll[1], t.mscale };
+    }
+    /// `tex(W, .cleave, .{}).masked(tex(sh, .pan_flow, .{}), .{ .scroll = .{ 1.5, 0 }, .scale = 2 })`; the mask must tile.
+    pub fn masked(t: Tex, m: Tex, o: MaskOpt) Tex {
+        var r = t;
+        r.mask = @floatFromInt(m.layer);
+        r.scroll = o.scroll;
+        r.mscale = o.scale;
+        return r;
+    }
 };
+pub const MaskOpt = struct { scroll: [2]f32 = .{ 0, 0 }, scale: f32 = 1 };
 pub const TexOpt = struct { flow: f32 = 0, erode: f32 = 0 };
 pub fn tex(comptime S: type, comptime t: S.T, o: TexOpt) Tex {
     const e = comptime @field(S.list, @tagName(t));
@@ -118,6 +135,7 @@ const Mark = struct {
     grow: f32 = 0, // radius added over life
     /// Procedural texture layer + 1 (0 = analytic `kind`); `param` then turns the mark over its life.
     tex: u16 = 0,
+    tex2: [4]f32 = .{ -1, 0, 0, 1 },
     ramp: ?*const Ramp = null,
     /// What the ramp's `h` cools toward; default `cool(col)`.
     col2: ?[3]f32 = null,
@@ -269,6 +287,7 @@ pub const Vfx = struct {
                 .seed = v.rnd(),
                 .over = e.over orelse v.overlay,
                 .tex = if (e.tex) |t| t.pack() else .{ -1, 0, 0, 0 },
+                .tex2 = if (e.tex) |t| t.pack2() else .{ -1, 0, 0, 1 },
                 .ramp = e.ramp orelse if (e.tex == null) null else if (e.kind == .smoke) &ramp.smoke else &ramp.ember,
             };
             v.np += 1;
@@ -317,11 +336,11 @@ pub const Vfx = struct {
     }
     /// Textured mark lying on the ground; draws in along its erosion order, then dissolves. `spin` = turns over its life.
     pub fn stamp(v: *Vfx, p: Vec2, r: f32, ry: f32, rot: f32, t: Tex, dur: f32, col: [3]f32, a: f32, spin: f32) void {
-        v.mark(.{ .p = p, .r = r, .ry = ry, .dur = dur, .col = col, .a = a, .kind = .scorch, .rot = rot, .param = spin, .height = 0.09, .tex = t.layer + 1, .ramp = &ramp.mark });
+        v.mark(.{ .p = p, .r = r, .ry = ry, .dur = dur, .col = col, .a = a, .kind = .scorch, .rot = rot, .param = spin, .height = 0.09, .tex = t.layer + 1, .tex2 = t.pack2(), .ramp = &ramp.mark });
     }
     /// `stamp` with its own life curve and cooled colour.
     pub fn stampR(v: *Vfx, p: Vec2, r: f32, ry: f32, rot: f32, t: Tex, dur: f32, col: [3]f32, col2: [3]f32, a: f32, spin: f32, rp: *const Ramp) void {
-        v.mark(.{ .p = p, .r = r, .ry = ry, .dur = dur, .col = col, .col2 = col2, .a = a, .kind = .scorch, .rot = rot, .param = spin, .height = 0.09, .tex = t.layer + 1, .ramp = rp });
+        v.mark(.{ .p = p, .r = r, .ry = ry, .dur = dur, .col = col, .col2 = col2, .a = a, .kind = .scorch, .rot = rot, .param = spin, .height = 0.09, .tex = t.layer + 1, .tex2 = t.pack2(), .ramp = rp });
     }
     /// Swept blade texture on the ground, bowing toward `dir`; sweeps in from its tail.
     pub fn sweep(v: *Vfx, p: Vec2, r: f32, dir: f32, t: Tex, dur: f32, col: [3]f32, a: f32) void {
@@ -545,6 +564,7 @@ pub const Vfx = struct {
                 .axis = .{ ax.x, ax.y, ax.z, p.rot },
                 .param = .{ @floatFromInt(@intFromEnum(p.kind)), p.seed, t, p.add },
                 .tex = p.tex,
+                .tex2 = p.tex2,
             }) catch {};
             i += 1;
         }
@@ -578,7 +598,7 @@ pub const Vfx = struct {
                 col = k3(m3(col, m.col2 orelse cool(col), kk.h), kk.k);
                 ma = m.a * kk.a;
             }
-            b.decalT(m.p, m.r * gr, m.ry * gr, col, ma, m.kind, m.rot, m.param, m.height, m.add, t, m.seed, m.tex);
+            b.decalT(m.p, m.r * gr, m.ry * gr, col, ma, m.kind, m.rot, m.param, m.height, m.add, t, m.seed, m.tex, m.tex2);
             i += 1;
         }
 

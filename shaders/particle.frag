@@ -7,6 +7,7 @@ layout(location = 0) in vec2 v_uv;
 layout(location = 1) in vec4 v_color;
 layout(location = 2) flat in vec4 v_param;
 layout(location = 3) flat in vec4 v_tex;
+layout(location = 4) flat in vec4 v_tex2;
 layout(location = 0) out vec4 o_color;
 
 void main() {
@@ -17,7 +18,7 @@ void main() {
     if (v_param.w < 0.5) col = v_color.rgb;
     int kind = int(v_param.x + 0.5);
     if (v_tex.x >= 0.0) {     // procedural texture layer
-        vec4 s = vfxSample(v_tex, v_uv * 0.5 + 0.5, v_param.y, v_param.z, frame.sun.w);
+        vec4 s = vfxMask(vfxSample(v_tex, v_uv * 0.5 + 0.5, v_param.y, v_param.z, frame.sun.w), v_tex2, v_uv * 0.5 + 0.5, v_param.y, frame.sun.w);
         a = s.r;
         col = v_param.w < 0.5 ? v_color.rgb * (0.45 + 0.85 * s.g) : vfxTint(col, s.g) * (0.85 + 0.3 * s.a);
     } else if (kind == 0) {            // glow

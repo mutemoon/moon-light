@@ -58,7 +58,7 @@ pub fn paint(l: u32, out: []u8) void {
         });
         // Keep cell borders clear so linear filtering and mips never bleed between frames.
         const ex = if (en.tile_u) 0 else @abs(x);
-        v[0] *= F.sstep(1.0, 0.93, @max(ex, @abs(y)));
+        if (!en.tile) v[0] *= F.sstep(1.0, 0.93, @max(ex, @abs(y)));
         const o = (j * n + i) * 4;
         for (0..4) |k| out[o + k] = @intFromFloat(F.clamp01(v[k]) * 255 + 0.5);
     };

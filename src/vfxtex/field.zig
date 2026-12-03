@@ -118,6 +118,10 @@ pub fn cells(x: f32, y: f32, seed: u32, jit: f32) Cell {
 }
 /// `cells` that repeats every `px` cells along x (0 = no wrap), for textures that wrap around a shell.
 pub fn cellsP(x: f32, y: f32, seed: u32, jit: f32, px: i32) Cell {
+    return cellsPP(x, y, seed, jit, px, 0);
+}
+/// `cells` that repeats every `px` cells along x and `py` along y (0 = no wrap).
+pub fn cellsPP(x: f32, y: f32, seed: u32, jit: f32, px: i32, py: i32) Cell {
     const ix: i32 = @intFromFloat(@floor(x));
     const iy: i32 = @intFromFloat(@floor(y));
     var r: Cell = .{ .f1 = 9, .f2 = 9, .id = 0, .cx = 0, .cy = 0 };
@@ -128,15 +132,16 @@ pub fn cellsP(x: f32, y: f32, seed: u32, jit: f32, px: i32) Cell {
             const cx = ix + dx;
             const cy = iy + dy;
             const hx = if (px > 0) @mod(cx, px) else cx;
-            const fpx = @as(f32, @floatFromInt(cx)) + 0.5 + (hash(hx, cy, seed) - 0.5) * jit;
-            const py = @as(f32, @floatFromInt(cy)) + 0.5 + (hash(hx, cy, seed +% 17) - 0.5) * jit;
-            const d = len(x - fpx, y - py);
+            const hy = if (py > 0) @mod(cy, py) else cy;
+            const fpx = @as(f32, @floatFromInt(cx)) + 0.5 + (hash(hx, hy, seed) - 0.5) * jit;
+            const fpy = @as(f32, @floatFromInt(cy)) + 0.5 + (hash(hx, hy, seed +% 17) - 0.5) * jit;
+            const d = len(x - fpx, y - fpy);
             if (d < r.f1) {
                 r.f2 = r.f1;
                 r.f1 = d;
-                r.id = hashu(@bitCast(hx), @bitCast(cy), seed);
+                r.id = hashu(@bitCast(hx), @bitCast(hy), seed);
                 r.cx = fpx;
-                r.cy = py;
+                r.cy = fpy;
             } else if (d < r.f2) r.f2 = d;
         }
     }
