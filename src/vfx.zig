@@ -43,6 +43,7 @@ const Particle = struct {
     seed: f32,
     over: bool = false,
     tex: [4]f32 = .{ -1, 0, 0, 0 },
+    ramp: ?*const Ramp = null,
 };
 
 /// A procedural texture for a particle or mark: `tex(vt.warden, .cleave, .{ .erode = 0.4 })`. Shaders: vfxtex.glsl.
@@ -65,6 +66,38 @@ pub fn tex(comptime S: type, comptime t: S.T, o: TexOpt) Tex {
 }
 const sh = vt.shared;
 
+/// One key of a life curve: at life `t`, brightness `k` (along the hue, never toward white), `h` toward the second colour,
+/// alpha `a`, size `s` (0 = s0, 1 = s1; overshoot allowed). Keys ease into each other.
+pub const Key = struct { t: f32, k: f32 = 1, h: f32 = 0, a: f32 = 1, s: f32 = 1 };
+pub const Ramp = struct {
+    keys: []const Key,
+    pub fn at(r: *const Ramp, t: f32) Key {
+        const ks = r.keys;
+        if (t <= ks[0].t) return ks[0];
+        for (ks[1..], 1..) |b, i| {
+            if (t > b.t) continue;
+            const a = ks[i - 1];
+            const u = std.math.clamp((t - a.t) / @max(b.t - a.t, 1e-4), 0, 1);
+            const e = u * u * (3 - 2 * u);
+            return .{ .t = t, .k = a.k + (b.k - a.k) * e, .h = a.h + (b.h - a.h) * e, .a = a.a + (b.a - a.a) * e, .s = a.s + (b.s - a.s) * e };
+        }
+        return ks[ks.len - 1];
+    }
+};
+/// Shared life curves: every beat flares, settles into its hue, then cools darker toward its second colour.
+pub const ramp = struct {
+    /// Blade and streak: snaps in hot, holds, cools and thins.
+    pub const strike: Ramp = .{ .keys = &.{ .{ .t = 0, .k = 1.35, .a = 0, .s = 0.55 }, .{ .t = 0.07, .k = 1.35, .s = 0.92 }, .{ .t = 0.3, .k = 1.0, .h = 0.15, .a = 0.9 }, .{ .t = 0.7, .k = 0.75, .h = 0.55, .a = 0.5, .s = 1.04 }, .{ .t = 1, .k = 0.45, .h = 1, .a = 0, .s = 1.08 } } };
+    /// Burst sprite: pops past its size, settles, fades while still growing.
+    pub const bloom: Ramp = .{ .keys = &.{ .{ .t = 0, .k = 1.3, .a = 0, .s = 0 }, .{ .t = 0.06, .k = 1.3, .s = 0.75 }, .{ .t = 0.22, .k = 1.05, .h = 0.1, .s = 0.98 }, .{ .t = 0.6, .k = 0.75, .h = 0.5, .a = 0.55, .s = 1.05 }, .{ .t = 1, .k = 0.4, .h = 1, .a = 0, .s = 1.12 } } };
+    /// Ground mark: flashes in, glows, cools to a dark hue-tinted scar.
+    pub const mark: Ramp = .{ .keys = &.{ .{ .t = 0, .k = 1.3, .s = 0.94 }, .{ .t = 0.1, .k = 1.25, .s = 1 }, .{ .t = 0.35, .k = 0.9, .h = 0.3 }, .{ .t = 0.75, .k = 0.6, .h = 0.75, .a = 0.85 }, .{ .t = 1, .k = 0.4, .h = 1, .a = 0.7, .s = 1.02 } } };
+    /// Smoke and dust: thickens late, spreads, thins out.
+    pub const smoke: Ramp = .{ .keys = &.{ .{ .t = 0, .k = 1.1, .a = 0, .s = 0.15 }, .{ .t = 0.15, .a = 0.9, .s = 0.45 }, .{ .t = 0.5, .k = 0.85, .h = 0.4, .a = 0.6, .s = 0.8 }, .{ .t = 1, .k = 0.6, .h = 1, .a = 0, .s = 1 } } };
+    /// Embers, chips, flashes: bright, then cooling to the second colour; size follows life (s0 -> s1).
+    pub const ember: Ramp = .{ .keys = &.{ .{ .t = 0, .k = 1.2, .s = 0 }, .{ .t = 0.35, .k = 1.0, .h = 0.3, .s = 0.35 }, .{ .t = 0.8, .k = 0.6, .h = 0.85, .a = 0.7, .s = 0.8 }, .{ .t = 1, .k = 0.4, .h = 1, .a = 0 } } };
+};
+
 const Mark = struct {
     p: Vec2,
     r: f32,
@@ -83,6 +116,9 @@ const Mark = struct {
     grow: f32 = 0, // radius added over life
     /// Procedural texture layer + 1 (0 = analytic `kind`); `param` then turns the mark over its life.
     tex: u16 = 0,
+    ramp: ?*const Ramp = null,
+    /// What the ramp's `h` cools toward; default `cool(col)`.
+    col2: ?[3]f32 = null,
 };
 
 const Prop = struct {
@@ -128,6 +164,8 @@ const Emit = struct {
     spin: f32 = 0,
     over: ?bool = null,
     tex: ?Tex = null,
+    /// Life curve; textured particles default to `ramp.smoke` (smoke) or `ramp.ember`.
+    ramp: ?*const Ramp = null,
 };
 
 /// `h` metres above the floor (or the water) at `p`.
@@ -143,7 +181,11 @@ pub fn k3(c: [3]f32, k: f32) [3]f32 {
 pub fn m3(a: [3]f32, b: [3]f32, t: f32) [3]f32 {
     return .{ a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t };
 }
-
+/// The colour a hot hue cools to: deeper, more saturated, darker (squares each channel against the peak).
+pub fn cool(c: [3]f32) [3]f32 {
+    const pk = @max(c[0], @max(c[1], @max(c[2], 1e-4)));
+    return .{ c[0] * c[0] / pk * 0.8, c[1] * c[1] / pk * 0.8, c[2] * c[2] / pk * 0.8 };
+}
 
 pub const Vfx = struct {
     parts: [7000]Particle = undefined,
@@ -222,6 +264,7 @@ pub const Vfx = struct {
                 .seed = v.rnd(),
                 .over = e.over orelse v.overlay,
                 .tex = if (e.tex) |t| t.pack() else .{ -1, 0, 0, 0 },
+                .ramp = e.ramp orelse if (e.tex == null) null else if (e.kind == .smoke) &ramp.smoke else &ramp.ember,
             };
             v.np += 1;
         }
@@ -269,7 +312,11 @@ pub const Vfx = struct {
     }
     /// Textured mark lying on the ground; draws in along its erosion order, then dissolves. `spin` = turns over its life.
     pub fn stamp(v: *Vfx, p: Vec2, r: f32, ry: f32, rot: f32, t: Tex, dur: f32, col: [3]f32, a: f32, spin: f32) void {
-        v.mark(.{ .p = p, .r = r, .ry = ry, .dur = dur, .col = col, .a = a, .kind = .scorch, .rot = rot, .param = spin, .height = 0.09, .tex = t.layer + 1 });
+        v.mark(.{ .p = p, .r = r, .ry = ry, .dur = dur, .col = col, .a = a, .kind = .scorch, .rot = rot, .param = spin, .height = 0.09, .tex = t.layer + 1, .ramp = &ramp.mark });
+    }
+    /// `stamp` with its own life curve and cooled colour.
+    pub fn stampR(v: *Vfx, p: Vec2, r: f32, ry: f32, rot: f32, t: Tex, dur: f32, col: [3]f32, col2: [3]f32, a: f32, spin: f32, rp: *const Ramp) void {
+        v.mark(.{ .p = p, .r = r, .ry = ry, .dur = dur, .col = col, .col2 = col2, .a = a, .kind = .scorch, .rot = rot, .param = spin, .height = 0.09, .tex = t.layer + 1, .ramp = rp });
     }
     /// Swept blade texture on the ground, bowing toward `dir`; sweeps in from its tail.
     pub fn sweep(v: *Vfx, p: Vec2, r: f32, dir: f32, t: Tex, dur: f32, col: [3]f32, a: f32) void {
@@ -277,11 +324,11 @@ pub const Vfx = struct {
     }
     /// Textured camera-facing sprite; `stretch` > 0 lays it along `vel`.
     pub fn sprite(v: *Vfx, p: Vec3, t: Tex, s0: f32, s1: f32, dur: f32, col: [3]f32, alpha: f32, spin: f32) void {
-        v.emit(.{ .kind = .glow, .n = 1, .p = p, .life = .{ dur, dur }, .s0 = s0, .s1 = s1, .col = col, .alpha = alpha, .spin = spin, .tex = t });
+        v.emit(.{ .kind = .glow, .n = 1, .p = p, .life = .{ dur, dur }, .s0 = s0, .s1 = s1, .col = col, .col2 = cool(col), .alpha = alpha, .spin = spin, .tex = t, .ramp = &ramp.bloom });
     }
     /// Textured streak flying along `dir` (texture x = travel, head first).
     pub fn bolt(v: *Vfx, p: Vec3, dir: Vec3, speed: f32, len: f32, width: f32, t: Tex, dur: f32, col: [3]f32) void {
-        v.emit(.{ .kind = .spark, .n = 1, .p = p, .dir = dir, .speed = .{ speed, speed }, .spread = 0, .drag = 0.5, .life = .{ dur, dur }, .s0 = width, .s1 = width * 0.6, .col = col, .stretch = len / @max(speed, 0.01), .tex = t });
+        v.emit(.{ .kind = .spark, .n = 1, .p = p, .dir = dir, .speed = .{ speed, speed }, .spread = 0, .drag = 0.5, .life = .{ dur, dur }, .s0 = width, .s1 = width * 0.6, .col = col, .col2 = cool(col), .stretch = len / @max(speed, 0.01), .tex = t, .ramp = &ramp.strike });
     }
     /// Slow rising motes.
     pub fn motes(v: *Vfx, p: Vec3, n: usize, r: f32, col: [3]f32, up: f32) void {
@@ -462,12 +509,18 @@ pub const Vfx = struct {
             const single = p.life <= 0.002;
             const t = if (single) 0 else std.math.clamp(p.age / p.life, 0, 1);
             p.rot += p.spin * dt;
-            const size = p.s0 + (p.s1 - p.s0) * t;
-            const col = m3(p.c0, p.c1, t);
-            const fade: f32 = switch (p.kind) {
+            var size = p.s0 + (p.s1 - p.s0) * t;
+            var col = m3(p.c0, p.c1, t);
+            var fade: f32 = switch (p.kind) {
                 .smoke => @min(t * 6, 1) * (1 - t),
                 else => if (single) 1 else 1 - t * t,
             };
+            if (p.ramp) |r| {
+                const kk = r.at(t);
+                size = p.s0 + (p.s1 - p.s0) * kk.s;
+                col = k3(m3(p.c0, p.c1, kk.h), kk.k);
+                fade = kk.a;
+            }
             const ax = p.v.mul(p.stretch);
             const list = if (p.over) &b.s.particles_top else &b.s.particles;
             list.append(b.gpa, .{
@@ -500,8 +553,16 @@ pub const Vfx = struct {
                 .dial, .swirl, .glow, .ring, .disc => @min(1, t * 6) * (1 - t) * 1.2,
                 else => 1,
             };
-            const gr = 1 + m.grow * t;
-            b.decalT(m.p, m.r * gr, m.ry * gr, m.col, m.a * a, m.kind, m.rot, m.param, m.height, m.add, t, m.seed, m.tex);
+            var gr = 1 + m.grow * t;
+            var col = m.col;
+            var ma = m.a * a;
+            if (m.ramp) |r| {
+                const kk = r.at(t);
+                gr *= kk.s;
+                col = k3(m3(col, m.col2 orelse cool(col), kk.h), kk.k);
+                ma = m.a * kk.a;
+            }
+            b.decalT(m.p, m.r * gr, m.ry * gr, col, ma, m.kind, m.rot, m.param, m.height, m.add, t, m.seed, m.tex);
             i += 1;
         }
 

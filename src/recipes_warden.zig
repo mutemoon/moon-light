@@ -24,6 +24,15 @@ const gold = style.gold;
 const hue = style.hue[@intFromEnum(data.HeroKind.warden)];
 const W = vfx.vt.warden;
 const tx = vfx.tex;
+const Ramp = vfx.Ramp;
+/// Kiln gold: flares, holds its heat, cools through the hero's ember hue to a dark seam.
+const kiln: Ramp = .{ .keys = &.{ .{ .t = 0, .k = 1.45, .a = 0, .s = 0.9 }, .{ .t = 0.06, .k = 1.45, .s = 1 }, .{ .t = 0.25, .k = 1.1, .h = 0.1 }, .{ .t = 0.55, .k = 0.8, .h = 0.5 }, .{ .t = 0.85, .k = 0.5, .h = 0.9, .a = 0.8 }, .{ .t = 1, .k = 0.35, .h = 1, .a = 0 } } };
+/// A blade that snaps in white-hot hue, then drags its glow behind it.
+const snap: Ramp = .{ .keys = &.{ .{ .t = 0, .k = 1.4, .a = 0, .s = 0.82 }, .{ .t = 0.04, .k = 1.4, .s = 0.95 }, .{ .t = 0.18, .k = 1.0, .h = 0.3 }, .{ .t = 0.5, .k = 0.65, .h = 0.8, .a = 0.55, .s = 1.03 }, .{ .t = 1, .k = 0.4, .h = 1, .a = 0, .s = 1.06 } } };
+/// Sherds gather (dim, wide), tighten and flare as they lock in place.
+const gather: Ramp = .{ .keys = &.{ .{ .t = 0, .k = 0.6, .a = 0, .s = 1.15 }, .{ .t = 0.45, .k = 0.9, .a = 0.8, .s = 1.0 }, .{ .t = 0.82, .k = 1.4, .s = 0.9 }, .{ .t = 1, .k = 1.1, .h = 0.4, .a = 0, .s = 0.84 } } };
+/// The body bursting: a pop, a dip, a second heavier pulse, then a long cooling bloom.
+const burst2: Ramp = .{ .keys = &.{ .{ .t = 0, .k = 1.3, .a = 0, .s = 0 }, .{ .t = 0.05, .k = 1.35, .s = 0.6 }, .{ .t = 0.13, .k = 0.85, .s = 0.72 }, .{ .t = 0.22, .k = 1.3, .s = 0.95 }, .{ .t = 0.5, .k = 0.75, .h = 0.5, .a = 0.6, .s = 1.02 }, .{ .t = 1, .k = 0.4, .h = 1, .a = 0, .s = 1.1 } } };
 /// Sim positions and sizes are in units; everything here is drawn in metres.
 const toM: f32 = 1.0 / game.map.unit_per_m;
 fn wm(p: Vec2) Vec2 {
@@ -45,7 +54,7 @@ pub fn release(v: *Vfx, g: *game.Game, c: anytype) void {
     switch (c.a.style) {
         .mend => { // gold runs inward along the ground, then the seams shut
             v.ripple(cp, 2.6, 0.45, gold, -1);
-            v.stamp(cp, 2.4, 2.4, v.rnd() * 6, tx(W, .mend, .{}), 0.9, gold, 0.9, -0.12);
+            v.stampR(cp, 2.4, 2.4, v.rnd() * 6, tx(W, .mend, .{}), 1.0, gold, hue, 0.9, -0.12, &kiln);
             v.stamp(cp, 2.0, 2.0, 0, tx(W, .mend_ring, .{}), 0.55, k3(gold, 1.2), 0.8, 0.35);
             v.dial(cp, 1.9, 0.9, gold, 1);
             v.flash(at(cp, 1.1), 1.8, gold, 0.22);
@@ -74,9 +83,9 @@ pub fn area(v: *Vfx, g: *game.Game, e: anytype) void {
             const cracked: f32 = if (g.w.get(e.src, .hero)) |h| kits.crackFraction(h, g.w.get(e.src, .health).?.max) else 0;
             const dirv = Vec2.fromAngle(e.dir);
             const o = p.add(dirv.mul(0.9));
-            v.sweep(p.add(dirv.mul(r * 0.25)), r * 0.62, e.dir, tx(W, .cleave, .{ .erode = 0.55 }), 0.42, hue, 1.1);
+            v.stampR(p.add(dirv.mul(r * 0.25)), r * 0.62, r * 0.62, e.dir - pi * 0.5, tx(W, .cleave, .{}), 0.5, hue, vfx.cool(hue), 1.1, 0, &snap);
             v.sweep(p.add(dirv.mul(r * 0.3)), r * 0.78, e.dir, tx(W, .cleave_wake, .{ .erode = 0.7 }), 0.6, m3(hue, moon, 0.35), 0.7);
-            v.stamp(p.add(dirv.mul(r * 0.5)), r * 0.45, r * 0.45, e.dir, tx(W, .seam, .{}), 1.2, gold, 0.75, 0);
+            v.stampR(p.add(dirv.mul(r * 0.5)), r * 0.45, r * 0.45, e.dir, tx(W, .seam, .{}), 1.4, gold, hue, 0.8, 0, &kiln);
             for (0..3) |i| {
                 const f = @as(f32, @floatFromInt(i)) - 1;
                 v.bolt(at(o, 0.3), dir3(e.dir + f * half * 0.6).add(.init(0, 0.15, 0)).norm(), 9, 1.6, 0.5, tx(W, .vent, .{ .erode = 0.5, .flow = 1.5 }), 0.28, k3(hue, 1.3));
@@ -109,7 +118,7 @@ pub fn area(v: *Vfx, g: *game.Game, e: anytype) void {
             const f = if (g.w.get(e.src, .pos)) |ps| ps.face else 0;
             v.shock(p, r * 1.35, 0.38, hue);
             v.sprite(at(p, 1.0), tx(W, .stun, .{ .erode = 0.5 }), 0.8, 2.0, 0.3, k3(hue, 1.2), 1.0, 0.4);
-            v.stamp(p, r * 1.1, r * 1.1, f, tx(W, .seam, .{}), 1.0, gold, 0.7, 0);
+            v.stampR(p, r * 1.1, r * 1.1, f, tx(W, .seam, .{}), 1.2, gold, hue, 0.75, 0, &kiln);
             for (0..6) |_| v.emit(.{ .kind = .smoke, .n = 1, .p = at(p, 0.3), .jitter = 0.4, .dir = dir3(v.rnd() * 6.3), .speed = .{ 2, 4.5 }, .spread = 0.2, .up = 0.5, .drag = 3, .life = .{ 0.5, 0.9 }, .s0 = 0.4, .s1 = 1.2, .col = k3(style.clay, 0.8), .alpha = 0.45, .add = 0, .spin = 1, .tex = tx(W, .charge_dust, .{ .erode = 0.5 }) });
             v.arc(p, r * 1.15, f, 1.3, 0.35, moon, 0.8, 0.7);
             v.tiles(p, 1.2, f, 1.5, 8, style.slate, 0.46, 0.9, 0);
@@ -123,10 +132,10 @@ pub fn area(v: *Vfx, g: *game.Game, e: anytype) void {
         },
         .sunder => {
             v.mark(.{ .p = p, .r = r * 1.15, .ry = 0, .dur = 0.55, .col = hue, .a = 0.75, .kind = .shock });
-            v.stamp(p, r * 1.05, r * 1.05, v.rnd() * 6, tx(W, .sunder_web, .{}), 1.6, hue, 1.0, 0);
-            v.sprite(at(p, 1.2), tx(W, .sunder, .{ .erode = 0.55 }), 1.4, 4.2, 0.34, k3(hue, 1.2), 1.0, 0.15);
+            v.stampR(p, r * 1.05, r * 1.05, v.rnd() * 6, tx(W, .sunder_web, .{}), 1.8, k3(m3(hue, gold, 0.4), 1.05), hue, 1.0, 0, &kiln);
+            v.emit(.{ .kind = .glow, .n = 1, .p = at(p, 1.2), .life = .{ 0.42, 0.42 }, .s0 = 1.4, .s1 = 4.4, .col = k3(hue, 1.15), .col2 = m3(hue, vfx.cool(hue), 0.5), .spin = 0.15, .tex = tx(W, .sunder, .{ .erode = 0.5 }), .ramp = &burst2 });
             v.emit(.{ .kind = .glow, .n = 10, .p = at(p, 1.0), .jitter = 0.5, .up = 2.5, .speed = .{ 3, 7 }, .spread = 1, .grav = 9, .drag = 1.2, .life = .{ 0.6, 1.0 }, .s0 = 0.28, .col = k3(style.clay, 1.1), .alpha = 1, .add = 0, .spin = 6, .tex = tx(W, .chip, .{ .erode = 0.3 }) });
-            v.mark(.{ .p = p, .r = r * 0.8, .ry = 0, .dur = 0.5, .delay = 0.07, .col = moon, .a = 0.5, .kind = .shock });
+            v.mark(.{ .p = p, .r = r * 0.8, .ry = 0, .dur = 0.5, .delay = 0.07, .col = m3(moon, hue, 0.55), .a = 0.5, .kind = .shock });
             for (0..9) |i| v.fissure(p, @as(f32, @floatFromInt(i)) * 0.698 + 0.2, r * (0.85 + 0.2 * v.rnd()), 0.55, 3.0, if (i % 3 == 0) gold else hue);
             for (0..4) |i| {
                 const f: f32 = @floatFromInt(i);
@@ -150,7 +159,7 @@ pub fn reassemble(v: *Vfx, g: *game.Game, k: anytype) void {
     const p = wm(k.p);
     v.anims.get(k.src).play(&clips.reform);
     v.mark(.{ .p = p, .r = 5.2, .ry = 0, .dur = 0.45, .col = gold, .a = 0.6, .kind = .ripple, .param = -1 });
-    v.stamp(p, 4.4, 4.4, 0, tx(W, .reform, .{ .erode = -0.5 }), 0.55, k3(gold, 1.1), 0.9, -0.6);
+    v.stampR(p, 4.4, 4.4, 0, tx(W, .reform, .{}), 0.6, gold, hue, 0.9, -0.6, &gather);
     v.recall(p, 4.6, 36, style.clay, 0.26);
     v.recall(p, 4.2, 5, style.porcelain, 0.20);
     v.recall(p, 4.0, 12, hue, 0.20);
