@@ -26,20 +26,20 @@ const W = vfx.vt.warden;
 const tx = vfx.tex;
 const swing_tex = tx(W, .swing, .{});
 const Ramp = vfx.Ramp;
-/// Kiln gold: flares, holds its heat, cools through the hero's ember hue to a dark seam.
+/// Amber gold: flares, holds its heat, cools through the hero's amber hue into dark obsidian.
 const kiln: Ramp = .{ .keys = &.{ .{ .t = 0, .k = 1.45, .a = 0, .s = 0.9 }, .{ .t = 0.06, .k = 1.45, .s = 1 }, .{ .t = 0.25, .k = 1.1, .h = 0.1 }, .{ .t = 0.55, .k = 0.8, .h = 0.5 }, .{ .t = 0.85, .k = 0.5, .h = 0.9, .a = 0.8 }, .{ .t = 1, .k = 0.35, .h = 1, .a = 0 } } };
-/// A blade that snaps in white-hot hue, then drags its glow behind it.
+/// A blade that snaps in bright amber hue, then drags its glow behind it.
 const snap: Ramp = .{ .keys = &.{ .{ .t = 0, .k = 1.4, .a = 0, .s = 0.82 }, .{ .t = 0.04, .k = 1.4, .s = 0.95 }, .{ .t = 0.18, .k = 1.0, .h = 0.3 }, .{ .t = 0.5, .k = 0.65, .h = 0.8, .a = 0.55, .s = 1.03 }, .{ .t = 1, .k = 0.4, .h = 1, .a = 0, .s = 1.06 } } };
-/// Sherds gather (dim, wide), tighten and flare as they lock in place.
+/// Six diamond shields gather (dim, wide), tighten and flare as they lock in place.
 const gather: Ramp = .{ .keys = &.{ .{ .t = 0, .k = 0.6, .a = 0, .s = 1.15 }, .{ .t = 0.45, .k = 0.9, .a = 0.8, .s = 1.0 }, .{ .t = 0.82, .k = 1.4, .s = 0.9 }, .{ .t = 1, .k = 1.1, .h = 0.4, .a = 0, .s = 0.84 } } };
-/// The body bursting: a pop, a dip, a second heavier pulse, then a long cooling bloom.
+/// Fortress array expansion: a snap, a dip, a second heavier pulse, then a cooling bloom.
 const burst2: Ramp = .{ .keys = &.{ .{ .t = 0, .k = 1.3, .a = 0, .s = 0 }, .{ .t = 0.05, .k = 1.35, .s = 0.6 }, .{ .t = 0.13, .k = 0.85, .s = 0.72 }, .{ .t = 0.22, .k = 1.3, .s = 0.95 }, .{ .t = 0.5, .k = 0.75, .h = 0.5, .a = 0.6, .s = 1.02 }, .{ .t = 1, .k = 0.4, .h = 1, .a = 0, .s = 1.1 } } };
-/// The glazed shell: seals in hot, holds a breathing glow, flares once more before it bursts.
+/// Fortress veil: seals in hot, holds a breathing amber curtain, flares once more before converging.
 const held: Ramp = .{ .keys = &.{ .{ .t = 0, .k = 1.4, .a = 0, .s = 0.75 }, .{ .t = 0.06, .k = 1.35, .s = 1 }, .{ .t = 0.3, .k = 0.95, .h = 0.25, .a = 0.8 }, .{ .t = 0.82, .k = 0.85, .h = 0.45, .a = 0.7 }, .{ .t = 0.95, .k = 1.35, .h = 0.1, .a = 1, .s = 0.96 }, .{ .t = 1, .k = 1.1, .a = 0, .s = 1.05 } } };
 const S = vfx.vt.shared;
 const Sys = vfx.sys.System;
 const pal = [4][3]f32{ hue, gold, moon, style.ink };
-/// W 合窑: gold runs inward, the ground glyph and dome close over him, embers climb off his chest after the seal.
+/// W 磐壁: golden leyline runs inward, the six-diamond ground seal and fortress dome lock over him.
 const mend_sys: Sys = .{ .dur = 0.9, .beats = &.{
     .{ .what = .{ .ripple = .{ .r = 2.6, .dur = 0.45, .sign = -1 } }, .col = .b },
     .{ .at = 0.03, .col = .b, .col2 = .a, .what = .{ .stamp = .{ .tex = tx(W, .mend, .{}).masked(tx(W, .kiln_web, .{}), .{ .scroll = .{ 0.12, 0.2 }, .scale = 1.3 }), .r = 2.4, .dur = 1.0, .a = 0.9, .spin = -0.12, .ramp = &kiln } } },
@@ -49,7 +49,7 @@ const mend_sys: Sys = .{ .dur = 0.9, .beats = &.{
     .{ .at = 0.12, .pt = .chest, .col = .b, .what = .{ .light = .{ .r = 6, .dur = 0.45, .k = 2.6 } } },
     .{ .at = 0.3, .every = 0.05, .until = 0.85, .pt = .chest, .col = .b, .k = 1.6, .col2 = .a, .what = .{ .emit = .{ .kind = .spark, .n = 2, .p = .{}, .jitter = 0.25, .up = 2.2, .drag = 1.6, .life = .{ 0.3, 0.6 }, .s0 = 0.05, .col = gold } } },
 } };
-/// R 碎身 held: sparks leak from the open chest, gold filaments flicker at the shoulder line.
+/// R 镇岳阵 held: amber crystal motes rise from the collar core while the six shields orbit.
 const shell_sys: Sys = .{ .dur = 0.6, .loop = true, .beats = &.{
     .{ .every = 0.07, .pt = .chest, .k = 1.9, .col2 = .b, .what = .{ .emit = .{ .kind = .spark, .n = 1, .p = .{}, .jitter = 0.22, .up = 1.6, .drag = 1.4, .life = .{ 0.25, 0.55 }, .s0 = 0.04, .col = hue } } },
     .{ .at = 0.2, .pt = .chest, .off = .{ .up = 0.35 }, .col = .b, .k = 1.1, .what = .{ .sprite = .{ .tex = tx(S, .wisp, .{}), .s0 = 0.3, .s1 = 0.9, .dur = 0.3, .a = 0.5, .spin = 1 } } },
@@ -81,7 +81,7 @@ pub fn release(v: *Vfx, g: *game.Game, c: anytype) void {
         .charge => {
             const back = c.dir + pi;
             v.mist(cp, 0.3, 8, 3.2);
-            for (0..4) |_| v.emit(.{ .kind = .smoke, .n = 1, .p = at(cp, 0.3), .jitter = 0.3, .dir = dir3(back + (v.rnd() - 0.5) * 1.2), .speed = .{ 1.5, 3.5 }, .spread = 0.2, .up = 0.4, .drag = 3, .life = .{ 0.45, 0.8 }, .s0 = 0.35, .s1 = 1.0, .col = k3(style.clay, 0.8), .alpha = 0.45, .add = 0, .spin = 1, .tex = tx(W, .charge_dust, .{ .erode = 0.5 }) });
+            for (0..4) |_| v.emit(.{ .kind = .smoke, .n = 1, .p = at(cp, 0.3), .jitter = 0.3, .dir = dir3(back + (v.rnd() - 0.5) * 1.2), .speed = .{ 1.5, 3.5 }, .spread = 0.2, .up = 0.4, .drag = 3, .life = .{ 0.45, 0.8 }, .s0 = 0.35, .s1 = 1.0, .col = k3(style.slate, 0.85), .alpha = 0.40, .add = 0, .spin = 1, .tex = tx(W, .charge_dust, .{ .erode = 0.5 }) });
             v.tiles(cp, 0.7, back, 0.9, 5, style.slate, 0.34, 0.7, 0);
             v.flecks(at(cp, 0.3), dir3(back), 14, hue, 8);
             v.bump(cp, 0.15);
@@ -114,7 +114,7 @@ pub fn area(v: *Vfx, g: *game.Game, e: anytype) void {
             }
             for (0..4) |i| {
                 const f: f32 = @floatFromInt(i);
-                v.tiles(p, 1.7 + f * 0.95, e.dir, half * 0.95, 4 + i * 2, if (i % 2 == 0) style.slate else style.clay, 0.34 + 0.05 * f, 0.75, 0.02 + f * 0.035);
+                v.tiles(p, 1.7 + f * 0.95, e.dir, half * 0.95, 4 + i * 2, if (i % 2 == 0) style.slate else style.soot, 0.34 + 0.05 * f, 0.75, 0.02 + f * 0.035);
             }
             for (0..9) |i| {
                 const f = @as(f32, @floatFromInt(i)) / 4 - 1;
@@ -125,8 +125,8 @@ pub fn area(v: *Vfx, g: *game.Game, e: anytype) void {
             const hit = p.add(dirv.mul(1.5));
             v.sprite(at(hit, 0.6), tx(W, .strike, .{ .erode = 0.5 }), 0.9, 1.6, 0.18, k3(hue, 1.2), 0.9, 0);
             v.flash(at(hit, 0.4), 1.1 + cracked, hue, 0.16);
-            v.shards(hit, 0.5, 5 + @as(usize, @intFromFloat(cracked * 14)), if (cracked > 0.3) hue else style.clay, 4.5 + 2 * cracked, 0.18);
-            if (cracked > 0.25) for (0..3) |i| v.arc(p, r * (0.5 + 0.24 * @as(f32, @floatFromInt(i))), e.dir, half * 1.15, 0.30 + 0.06 * @as(f32, @floatFromInt(i)), hue, 0.5 + 0.4 * cracked, 0.35); // stored cracks vent forward
+            v.shards(hit, 0.5, 5 + @as(usize, @intFromFloat(cracked * 14)), if (cracked > 0.3) hue else style.slate, 4.5 + 2 * cracked, 0.18);
+            if (cracked > 0.25) for (0..3) |i| v.arc(p, r * (0.5 + 0.24 * @as(f32, @floatFromInt(i))), e.dir, half * 1.15, 0.30 + 0.06 * @as(f32, @floatFromInt(i)), hue, 0.5 + 0.4 * cracked, 0.35); // stored岳势 vents forward
             v.light(at(hit, 0.8), k3(hue, 2.2 + 2.5 * cracked), 6, 0.35);
             v.bump(p, 0.22 + 0.2 * cracked);
         },
@@ -136,31 +136,31 @@ pub fn area(v: *Vfx, g: *game.Game, e: anytype) void {
             v.shock(p, r * 1.35, 0.38, hue);
             v.sprite(at(p, 1.0), tx(W, .stun, .{ .erode = 0.5 }), 0.8, 2.0, 0.3, k3(hue, 1.2), 1.0, 0.4);
             v.stampR(p, r * 1.1, r * 1.1, f, tx(W, .seam, .{}), 1.2, gold, hue, 0.75, 0, &kiln);
-            for (0..6) |_| v.emit(.{ .kind = .smoke, .n = 1, .p = at(p, 0.3), .jitter = 0.4, .dir = dir3(v.rnd() * 6.3), .speed = .{ 2, 4.5 }, .spread = 0.2, .up = 0.5, .drag = 3, .life = .{ 0.5, 0.9 }, .s0 = 0.4, .s1 = 1.2, .col = k3(style.clay, 0.8), .alpha = 0.45, .add = 0, .spin = 1, .tex = tx(W, .charge_dust, .{ .erode = 0.5 }) });
+            for (0..6) |_| v.emit(.{ .kind = .smoke, .n = 1, .p = at(p, 0.3), .jitter = 0.4, .dir = dir3(v.rnd() * 6.3), .speed = .{ 2, 4.5 }, .spread = 0.2, .up = 0.5, .drag = 3, .life = .{ 0.5, 0.9 }, .s0 = 0.4, .s1 = 1.2, .col = k3(style.slate, 0.85), .alpha = 0.40, .add = 0, .spin = 1, .tex = tx(W, .charge_dust, .{ .erode = 0.5 }) });
             v.arc(p, r * 1.15, f, 1.3, 0.35, moon, 0.8, 0.7);
             v.tiles(p, 1.2, f, 1.5, 8, style.slate, 0.46, 0.9, 0);
-            v.tiles(p, r, f, 1.2, 10, style.clay, 0.40, 0.9, 0.05);
+            v.tiles(p, r, f, 1.2, 10, style.soot, 0.40, 0.9, 0.05);
             for (0..5) |i| v.fissure(p, f + (@as(f32, @floatFromInt(i)) - 2) * 0.55, r * 1.1, 0.35, 1.4, gold);
             v.mist(p, 0.5, 14, 4.5);
-            v.shards(p.add(Vec2.fromAngle(f).mul(0.7)), 0.4, 4, style.porcelain, 4, 0.16);
+            v.shards(p.add(Vec2.fromAngle(f).mul(0.7)), 0.4, 5, gold, 4.5, 0.16);
             v.flecks(at(p, 0.6), dir3(f).add(.init(0, 0.8, 0)), 18, hue, 9);
             v.light(at(p, 0.8), k3(hue, 3), 6, 0.35);
             v.bump(p, 0.42);
         },
         .sunder => {
             v.mark(.{ .p = p, .r = r * 1.15, .ry = 0, .dur = 0.55, .col = hue, .a = 0.75, .kind = .shock });
-            v.stampR(p, r * 1.05, r * 1.05, v.rnd() * 6, tx(W, .sunder_web, .{}), 1.8, k3(m3(hue, gold, 0.4), 1.05), hue, 1.0, 0, &kiln);
+            v.stampR(p, r * 1.05, r * 1.05, 0, tx(W, .sunder_web, .{}), 1.8, k3(m3(hue, gold, 0.45), 0.86), hue, 0.78, 0.06, &kiln);
             v.emit(.{ .kind = .glow, .n = 1, .p = at(p, 1.2), .life = .{ 0.42, 0.42 }, .s0 = 1.4, .s1 = 4.4, .col = k3(hue, 1.15), .col2 = m3(hue, vfx.cool(hue), 0.5), .spin = 0.15, .tex = tx(W, .sunder, .{ .erode = 0.5 }), .ramp = &burst2 });
-            v.emit(.{ .kind = .glow, .n = 10, .p = at(p, 1.0), .jitter = 0.5, .up = 2.5, .speed = .{ 3, 7 }, .spread = 1, .grav = 9, .drag = 1.2, .life = .{ 0.6, 1.0 }, .s0 = 0.28, .col = k3(style.clay, 1.1), .alpha = 1, .add = 0, .spin = 6, .tex = tx(W, .chip, .{ .erode = 0.3 }) });
+            v.emit(.{ .kind = .glow, .n = 12, .p = at(p, 1.0), .jitter = 0.5, .up = 2.6, .speed = .{ 3, 7 }, .spread = 1, .grav = 8, .drag = 1.2, .life = .{ 0.55, 0.95 }, .s0 = 0.24, .col = k3(gold, 1.25), .alpha = 0.95, .add = 1, .spin = 5, .tex = tx(W, .chip, .{ .erode = 0.3 }) });
             v.mark(.{ .p = p, .r = r * 0.8, .ry = 0, .dur = 0.5, .delay = 0.07, .col = m3(moon, hue, 0.55), .a = 0.5, .kind = .shock });
-            for (0..9) |i| v.fissure(p, @as(f32, @floatFromInt(i)) * 0.698 + 0.2, r * (0.85 + 0.2 * v.rnd()), 0.55, 3.0, if (i % 3 == 0) gold else hue);
+            for (0..6) |i| v.fissure(p, @as(f32, @floatFromInt(i)) * (std.math.tau / 6.0) + 0.15, r * 0.95, 0.52, 2.8, if (i % 2 == 0) gold else hue);
             for (0..4) |i| {
                 const f: f32 = @floatFromInt(i);
-                v.tiles(p, 1.3 + f * 1.15, 0, pi, 9 + i * 5, if (i % 2 == 0) style.slate else style.clay, 0.48 - 0.03 * f, 1.0 + 0.15 * f, f * 0.045);
+                v.tiles(p, 1.3 + f * 1.15, 0, pi, 8 + i * 4, if (i % 2 == 0) style.slate else style.soot, 0.46 - 0.03 * f, 1.0 + 0.15 * f, f * 0.045);
             }
-            v.shards(p, 0.6, 32, style.clay, 8.5, 0.34);
-            v.shards(p, 0.6, 5, style.porcelain, 7.5, 0.22);
-            v.shards(p, 0.6, 12, hue, 7, 0.22);
+            v.shards(p, 0.6, 22, style.soot, 8.0, 0.30);
+            v.shards(p, 0.6, 8, gold, 7.5, 0.20);
+            v.shards(p, 0.6, 14, hue, 7.0, 0.22);
             v.mist(p, r * 0.35, 22, 6);
             v.flecks(at(p, 0.8), .init(0, 1, 0), 26, hue, 13);
             v.flash(at(p, 1.2), 1.7, hue, 0.22);
@@ -177,9 +177,9 @@ pub fn reassemble(v: *Vfx, g: *game.Game, k: anytype) void {
     v.anims.get(k.src).play(&clips.reform);
     v.mark(.{ .p = p, .r = 5.2, .ry = 0, .dur = 0.45, .col = gold, .a = 0.6, .kind = .ripple, .param = -1 });
     v.stampR(p, 4.4, 4.4, 0, tx(W, .reform, .{}), 0.6, gold, hue, 0.9, -0.6, &gather);
-    v.recall(p, 4.6, 36, style.clay, 0.26);
-    v.recall(p, 4.2, 5, style.porcelain, 0.20);
-    v.recall(p, 4.0, 12, hue, 0.20);
+    v.recall(p, 4.6, 28, style.soot, 0.24);
+    v.recall(p, 4.2, 10, gold, 0.20);
+    v.recall(p, 4.0, 14, hue, 0.20);
     v.mist(p, 4.4, 20, -5);
     for (0..40) |_| {
         const a = v.rnd() * std.math.tau;
@@ -192,34 +192,32 @@ pub fn reassemble(v: *Vfx, g: *game.Game, k: anytype) void {
     v.bump(p, 0.45);
 }
 
-/// Chimney mouths in bind space.
-const flues = [_]Vec3{ .{ .x = -0.30, .y = 2.42, .z = 0.34 }, .{ .x = -0.46, .y = 1.86, .z = -0.40 } };
-
 fn apply(m: math.Mat4, p: Vec3) Vec3 {
     const r = m.apply(p);
     return .init(r[0], r[1], r[2]);
 }
-fn sherdPos(o: anytype, i: usize) Vec3 {
+fn shieldPos(o: anytype, i: usize) Vec3 {
     const piv = sk.pivots(0)[@intFromEnum(sk.Bone.shell0) + i];
     return apply(o.skin[@intFromEnum(sk.Bone.shell0) + i], .init(piv[0], piv[1], piv[2]));
 }
 
-/// Per frame: breathing kiln, weapon trails, telegraphs, dash wake, the open shell.
+/// Per frame: stored岳势 shield shimmer, weapon trails, telegraphs, dash wake, active 镇岳阵 shield ring.
 pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: anytype, e: game.Entity, team: u8, st: *anim.State, p: Vec2, face: f32, dash: ?f32, dt: f32) void {
     const o = st.out orelse return;
     const tc = state.color(@intCast(team));
     const def = data.hero(h.kind);
-    const chest = @intFromEnum(sk.Bone.chest);
-    const heat = st.heat + st.crack * 0.5 + (if (dash != null) @as(f32, 1.5) else 0);
+    const heat = st.heat + st.crack * 0.65 + (if (dash != null) @as(f32, 1.2) else 0);
 
-    // The kiln breathes: thin vapour at rest, jets when the fire is up.
-    for (flues, 0..) |f, fi| {
-        const w = apply(o.skin[chest], f);
-        const heat_ = if (fi == 0) heat else heat * 0.25; // the stump only leaks
-        v.emit(.{ .kind = .smoke, .n = v.rate(if (fi == 0) 2.5 + 10 * heat_ else 0.6 + 2 * heat_, dt), .p = w, .jitter = 0.05, .up = 0.7 + heat * 0.9, .dir = dir3(if (dash) |d| d + pi else face + pi), .speed = .{ 0.1, 0.3 + heat }, .spread = 0.3, .drag = 1.2, .life = .{ 0.5, 1.0 }, .s0 = 0.10, .s1 = 0.34 + 0.12 * heat, .col = k3(style.mist, 0.8), .alpha = 0.16 + 0.08 * @min(heat, 2), .add = 0, .spin = 1 });
-        v.emit(.{ .kind = .glow, .n = v.rate(1.0 + 22 * heat_, dt), .p = w, .jitter = 0.06, .up = 1.4 + heat, .drag = 0.8, .life = .{ 0.3, 0.8 }, .s0 = 0.06, .col = k3(hue, 2) });
+    // Subtle rising amber crystal motes off the six diamond shields when岳势 or skill heat builds (zero kiln smoke at rest).
+    if (heat > 0.12) {
+        const rate_per = 1.2 + 5.5 * heat;
+        for (0..6) |si| {
+            const sp = shieldPos(o, si);
+            const n = v.rate(rate_per, dt);
+            if (n > 0) v.emit(.{ .kind = .glow, .n = n, .p = sp, .jitter = 0.08, .up = 0.9 + 0.7 * heat, .drag = 1.2, .life = .{ 0.28, 0.62 }, .s0 = 0.045, .col = k3(hue, 1.9) });
+        }
+        b.light(o.chest, k3(hue, 0.65 * heat), 3.4);
     }
-    if (heat > 0.2) b.light(o.chest, k3(hue, 0.7 * heat), 3.5);
 
     // Weapon trail around every hit.
     if (st.clip) |c| {
@@ -271,7 +269,7 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: anytype, e: game.Entity, team
         }
     }
 
-    if (dash) |d| { // a vat rolling downhill
+    if (dash) |d| { // vanguard fortress charge
         const fwd = Vec2.fromAngle(d);
         const nose = p.add(fwd.mul(0.9));
         b.decalX(nose.sub(fwd.mul(0.9)), 1.7, 1.7, moon, 0.8, .arc, d, 1.15, 0.9, 1, 0.34, 0);
@@ -289,12 +287,16 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: anytype, e: game.Entity, team
         const urg = std.math.clamp(1 - h.kit.shell / 0.55, 0, 1);
         b.ring(p, r, 0.06, tc, 0.55);
         b.decalX(p, 1.4 + (r - 1.4) * left, 1.4 + (r - 1.4) * left, hue, 0.7, .ring, 0, 0.07, 0.06, 1, 0, 0);
-        v.shellNow(b, .{ .kind = .dome, .c = at(p, 0), .r = 1.75, .h = 2.6, .dur = 1, .col = hue, .col2 = gold, .a = 0.75, .tex = tx(W, .glaze_shell, .{ .erode = 0.12, .flow = 0.15 }).masked(tx(S, .pan_licks, .{}), .{ .scroll = .{ 0.04, 0.45 } }), .ramp = &held, .spin = 0.05, .wrap = 2, .rim = 1.2 }, 1 - left);
-        // Kintsugi filaments keep every sherd on its leash.
-        for (0..8) |i| {
-            const q = sherdPos(o, i);
-            v.line(b, o.chest, q, 0.018 + 0.008 * urg, gold, 0.55 + 0.30 * urg);
-            v.part1(q, 0.10, k3(gold, 0.6));
+        v.shellNow(b, .{ .kind = .dome, .c = at(p, 0), .r = 1.75, .h = 2.6, .dur = 1, .col = hue, .col2 = gold, .a = 0.65, .tex = tx(W, .glaze_shell, .{ .erode = 0.12, .flow = 0.15 }).masked(tx(S, .pan_licks, .{}), .{ .scroll = .{ 0.04, 0.45 } }), .ramp = &held, .spin = 0.05, .wrap = 2, .rim = 1.2 }, 1 - left);
+        // Luminous golden-amber geometric array filaments link the 6 orbiting diamond shields into a fortress ring.
+        var spts: [6]Vec3 = undefined;
+        for (0..6) |i| spts[i] = shieldPos(o, i);
+        for (0..6) |i| {
+            const q = spts[i];
+            const qn = spts[(i + 1) % 6];
+            v.line(b, q, qn, 0.022 + 0.008 * urg, hue, 0.62 + 0.30 * urg);
+            v.line(b, o.chest, q, 0.014 + 0.008 * urg, gold, 0.40 + 0.35 * urg);
+            v.part1(q, 0.12, k3(gold, 0.75));
         }
         v.motes(at(p, 0.6), v.rate(26, dt), 0.5, hue, 2.4);
         v.hold(&shell_sys, vfx.sys.of(g, e, p, face, pal));

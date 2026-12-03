@@ -24,6 +24,7 @@ comptime {
     std.debug.assert(@intFromEnum(style.Family.anime_cloth) == studio_bake.Fam.anime_cloth);
     std.debug.assert(@intFromEnum(style.Family.anime_metal) == studio_bake.Fam.anime_metal);
     std.debug.assert(@intFromEnum(style.Family.anime_eye) == studio_bake.Fam.anime_eye);
+    std.debug.assert(@intFromEnum(style.Mat.glaze_amber) == studio_bake.MatId.anime_accent);
     std.debug.assert(@intFromEnum(style.Mat.anime_skin) == studio_bake.MatId.anime_skin);
     std.debug.assert(@intFromEnum(style.Mat.anime_cloth_team) == studio_bake.MatId.anime_cloth_team);
     std.debug.assert(@intFromEnum(style.Mat.anime_glow) == studio_bake.MatId.anime_glow);

@@ -29,6 +29,10 @@ pub const BakeMesh = struct {
     pub fn addQuad(self: *BakeMesh, a: u32, b: u32, c: u32, d: u32) !void {
         try self.indices.appendSlice(self.gpa, &.{ a, b, c, a, c, d });
     }
+
+    pub fn addTri(self: *BakeMesh, a: u32, b: u32, c: u32) !void {
+        try self.indices.appendSlice(self.gpa, &.{ a, b, c });
+    }
 };
 
 pub fn u8f(x: f32) u8 {
@@ -256,4 +260,249 @@ pub fn addOctPrism(
         .{ .center = p1, .rx = r1[0], .rz = r1[1], .st = st, .b0 = b },
     };
     try addLoftedTube(out, &rings, segs, true, true);
+}
+
+/// Emits a tapered polygonal prism oriented along an arbitrary axis `p0 -> p1`.
+pub fn addOrientedPrism(
+    out: *BakeMesh,
+    p0: Vec3,
+    p1: Vec3,
+    ref_dir: Vec3,
+    r0: [2]f32,
+    r1: [2]f32,
+    segs: usize,
+    st: PartStyle,
+    b: GameBone,
+) !void {
+    if (segs < 3) return;
+    const diff = p1.sub(p0);
+    if (diff.dot(diff) < 1e-10) return;
+    const axis = diff.norm();
+    const u_raw = ref_dir.sub(axis.mul(ref_dir.dot(axis)));
+    const u = if (u_raw.dot(u_raw) > 1e-8) u_raw.norm() else blk: {
+        const fb = if (@abs(axis.y) < 0.9) Vec3.init(0, 1, 0) else Vec3.init(1, 0, 0);
+        break :blk fb.sub(axis.mul(fb.dot(axis))).norm();
+    };
+    const v = axis.cross(u).norm();
+
+    const base_v: u32 = @intCast(out.verts.items.len);
+    const stride: u32 = @intCast(segs);
+    const centers = [2]Vec3{ p0, p1 };
+    const radii = [2][2]f32{ r0, r1 };
+    for (0..2) |ri| {
+        for (0..segs) |si| {
+            const ang = (@as(f32, @floatFromInt(si)) + 0.5) * std.math.tau / @as(f32, @floatFromInt(segs));
+            const ca = @cos(ang);
+            const sa = @sin(ang);
+            const p = centers[ri].add(u.mul(ca * radii[ri][0])).add(v.mul(sa * radii[ri][1]));
+            const n = u.mul(ca / @max(radii[ri][0], 0.005)).add(v.mul(sa / @max(radii[ri][1], 0.005))).norm();
+            _ = try out.addVert(makeVertex(p, n, st, b, 1.0, b));
+        }
+    }
+    for (0..segs) |si| {
+        const s0: u32 = @intCast(si);
+        const sn: u32 = @intCast((si + 1) % segs);
+        try out.addQuad(base_v + s0, base_v + sn, base_v + stride + sn, base_v + stride + s0);
+    }
+    // Crisp flat-normal end caps
+    const c0 = try out.addVert(makeVertex(p0, axis.mul(-1), st, b, 1.0, b));
+    const cap0_base: u32 = @intCast(out.verts.items.len);
+    for (0..segs) |si| {
+        const ang = (@as(f32, @floatFromInt(si)) + 0.5) * std.math.tau / @as(f32, @floatFromInt(segs));
+        const p = p0.add(u.mul(@cos(ang) * r0[0])).add(v.mul(@sin(ang) * r0[1]));
+        _ = try out.addVert(makeVertex(p, axis.mul(-1), st, b, 1.0, b));
+    }
+    for (0..segs) |si| {
+        const s0: u32 = @intCast(si);
+        const sn: u32 = @intCast((si + 1) % segs);
+        try out.addTri(c0, cap0_base + sn, cap0_base + s0);
+    }
+    const c1 = try out.addVert(makeVertex(p1, axis, st, b, 1.0, b));
+    const cap1_base: u32 = @intCast(out.verts.items.len);
+    for (0..segs) |si| {
+        const ang = (@as(f32, @floatFromInt(si)) + 0.5) * std.math.tau / @as(f32, @floatFromInt(segs));
+        const p = p1.add(u.mul(@cos(ang) * r1[0])).add(v.mul(@sin(ang) * r1[1]));
+        _ = try out.addVert(makeVertex(p, axis, st, b, 1.0, b));
+    }
+    for (0..segs) |si| {
+        const s0: u32 = @intCast(si);
+        const sn: u32 = @intCast((si + 1) % segs);
+        try out.addTri(c1, cap1_base + s0, cap1_base + sn);
+    }
+}
+
+/// Two-sided ribbon with crisp split materials for outer (`+n`) and inner (`-n`) surfaces (zero color bleed).
+pub const TwoFaceNode = struct {
+    p: Vec3,
+    right: Vec3,
+    half_w: f32,
+    thick: f32,
+    st_front: PartStyle,
+    st_back: PartStyle,
+    st_edge: PartStyle,
+    b0: GameBone,
+    w0: f32 = 1.0,
+    b1: GameBone = .chest,
+    /// Optional center outward arch (+n) for curved flowing mantles.
+    arch: f32 = 0.0,
+};
+
+pub fn addTwoFaceRibbon(out: *BakeMesh, nodes: []const TwoFaceNode) !void {
+    if (nodes.len < 2) return;
+    // 3 columns across width (left, mid, right) so arched cloaks read smoothly without flat creases.
+    const cols: usize = 3;
+    const base_f: u32 = @intCast(out.verts.items.len);
+    for (nodes, 0..) |nd, i| {
+        const tang = if (i + 1 < nodes.len) nodes[i + 1].p.sub(nd.p).norm() else nd.p.sub(nodes[i - 1].p).norm();
+        const r = nd.right.norm();
+        const n = tang.cross(r).norm();
+        const ts = [3]f32{ -1.0, 0.0, 1.0 };
+        for (ts) |t| {
+            const lift = nd.arch * (1.0 - t * t);
+            const p = nd.p.add(r.mul(t * nd.half_w)).add(n.mul(nd.thick * 0.5 + lift));
+            const nn = n.add(r.mul(t * 0.22)).norm();
+            _ = try out.addVert(makeVertex(p, nn, nd.st_front, nd.b0, nd.w0, nd.b1));
+        }
+    }
+    const base_b: u32 = @intCast(out.verts.items.len);
+    for (nodes, 0..) |nd, i| {
+        const tang = if (i + 1 < nodes.len) nodes[i + 1].p.sub(nd.p).norm() else nd.p.sub(nodes[i - 1].p).norm();
+        const r = nd.right.norm();
+        const n = tang.cross(r).norm();
+        const ts = [3]f32{ -1.0, 0.0, 1.0 };
+        for (ts) |t| {
+            const lift = nd.arch * (1.0 - t * t);
+            const p = nd.p.add(r.mul(t * nd.half_w)).add(n.mul(-nd.thick * 0.5 + lift));
+            const nn = n.mul(-1).add(r.mul(t * 0.22)).norm();
+            _ = try out.addVert(makeVertex(p, nn, nd.st_back, nd.b0, nd.w0, nd.b1));
+        }
+    }
+    const base_e: u32 = @intCast(out.verts.items.len);
+    for (nodes, 0..) |nd, i| {
+        const tang = if (i + 1 < nodes.len) nodes[i + 1].p.sub(nd.p).norm() else nd.p.sub(nodes[i - 1].p).norm();
+        const r = nd.right.norm();
+        const n = tang.cross(r).norm();
+        const fl = nd.p.sub(r.mul(nd.half_w)).add(n.mul(nd.thick * 0.5));
+        const bl = nd.p.sub(r.mul(nd.half_w)).sub(n.mul(nd.thick * 0.5));
+        const fr = nd.p.add(r.mul(nd.half_w)).add(n.mul(nd.thick * 0.5));
+        const br = nd.p.add(r.mul(nd.half_w)).sub(n.mul(nd.thick * 0.5));
+        _ = try out.addVert(makeVertex(fl, r.mul(-1), nd.st_edge, nd.b0, nd.w0, nd.b1));
+        _ = try out.addVert(makeVertex(bl, r.mul(-1), nd.st_edge, nd.b0, nd.w0, nd.b1));
+        _ = try out.addVert(makeVertex(fr, r, nd.st_edge, nd.b0, nd.w0, nd.b1));
+        _ = try out.addVert(makeVertex(br, r, nd.st_edge, nd.b0, nd.w0, nd.b1));
+    }
+
+    const c32: u32 = @intCast(cols);
+    for (0..nodes.len - 1) |i| {
+        const f0 = base_f + @as(u32, @intCast(i)) * c32;
+        const f1 = f0 + c32;
+        const b0 = base_b + @as(u32, @intCast(i)) * c32;
+        const b1 = b0 + c32;
+        for (0..cols - 1) |ci| {
+            const c = @as(u32, @intCast(ci));
+            try out.addQuad(f0 + c, f1 + c, f1 + c + 1, f0 + c + 1);
+            try out.addQuad(b0 + c, b0 + c + 1, b1 + c + 1, b1 + c);
+        }
+        const e0 = base_e + @as(u32, @intCast(i)) * 4;
+        const e1 = e0 + 4;
+        try out.addQuad(e0 + 0, e0 + 1, e1 + 1, e1 + 0); // left rim (-r)
+        try out.addQuad(e0 + 2, e1 + 2, e1 + 3, e0 + 3); // right rim (+r)
+    }
+    // Bottom edge strip closing the hem cleanly
+    const last: u32 = @intCast(nodes.len - 1);
+    const fl_b = base_f + last * c32;
+    const bl_b = base_b + last * c32;
+    for (0..cols - 1) |ci| {
+        const c = @as(u32, @intCast(ci));
+        try out.addQuad(fl_b + c, bl_b + c, bl_b + c + 1, fl_b + c + 1);
+    }
+}
+
+/// Emits a sharp 4-faceted 3D diamond crystal protruding along `+out_n`.
+pub fn addFacetedGem(
+    out: *BakeMesh,
+    center: Vec3,
+    out_n: Vec3,
+    up: Vec3,
+    half_w: f32,
+    half_h: f32,
+    depth: f32,
+    st: PartStyle,
+    b: GameBone,
+) !void {
+    const n = out_n.norm();
+    const u_raw = up.sub(n.mul(up.dot(n)));
+    const u = if (u_raw.dot(u_raw) > 1e-8) u_raw.norm() else Vec3.init(0, 1, 0);
+    const r = u.cross(n).norm();
+    const pts = [4]Vec3{
+        center.add(u.mul(half_h)),
+        center.sub(r.mul(half_w)),
+        center.sub(u.mul(half_h)),
+        center.add(r.mul(half_w)),
+    };
+    const apex = center.add(n.mul(depth));
+    for (0..4) |i| {
+        const p1 = pts[i];
+        const p2 = pts[(i + 1) % 4];
+        const fnrm = p1.sub(apex).cross(p2.sub(apex)).norm();
+        const v0 = try out.addVert(makeVertex(apex, fnrm, st, b, 1.0, b));
+        const v1 = try out.addVert(makeVertex(p1, fnrm, st, b, 1.0, b));
+        const v2 = try out.addVert(makeVertex(p2, fnrm, st, b, 1.0, b));
+        try out.addTri(v0, v1, v2);
+    }
+}
+
+/// Emits a double-beveled elongated diamond shield monolith with bronze outer border, dark inner facets, and glowing amber diamond core.
+pub fn addDiamondShield(
+    out: *BakeMesh,
+    center: Vec3,
+    out_n: Vec3,
+    up: Vec3,
+    half_w: f32,
+    half_h: f32,
+    half_t: f32,
+    st_body: PartStyle,
+    st_frame: PartStyle,
+    st_core: PartStyle,
+    b: GameBone,
+) !void {
+    const n = out_n.norm();
+    const u_raw = up.sub(n.mul(up.dot(n)));
+    const u = if (u_raw.dot(u_raw) > 1e-8) u_raw.norm() else Vec3.init(0, 1, 0);
+    const r = u.cross(n).norm();
+    const dirs = [4]Vec3{
+        u.mul(half_h),
+        r.mul(-half_w),
+        u.mul(-half_h),
+        r.mul(half_w),
+    };
+    const inner_k: f32 = 0.72;
+    const frame_t = half_t * 0.55;
+    // Outer beveled bronze perimeter frame (front + back bevels meeting at sharp diamond edge)
+    for ([2]f32{ 1.0, -1.0 }) |side| {
+        const sn = n.mul(side);
+        for (0..4) |i| {
+            const j = (i + 1) % 4;
+            const o0 = center.add(dirs[i]);
+            const o1 = center.add(dirs[j]);
+            const in0 = center.add(dirs[i].mul(inner_k)).add(sn.mul(frame_t));
+            const in1 = center.add(dirs[j].mul(inner_k)).add(sn.mul(frame_t));
+            const fnrm = if (side > 0) o1.sub(o0).cross(in0.sub(o0)).norm() else in0.sub(o0).cross(o1.sub(o0)).norm();
+            const v0 = try out.addVert(makeVertex(o0, fnrm, st_frame, b, 1.0, b));
+            const v1 = try out.addVert(makeVertex(o1, fnrm, st_frame, b, 1.0, b));
+            const v2 = try out.addVert(makeVertex(in1, fnrm, st_frame, b, 1.0, b));
+            const v3 = try out.addVert(makeVertex(in0, fnrm, st_frame, b, 1.0, b));
+            if (side > 0) try out.addQuad(v0, v1, v2, v3) else try out.addQuad(v0, v3, v2, v1);
+
+            // Inner dark obsidian diamond sloping smoothly to raised center ridge
+            const apex = center.add(sn.mul(half_t));
+            const bnrm = if (side > 0) in0.sub(apex).cross(in1.sub(apex)).norm() else in1.sub(apex).cross(in0.sub(apex)).norm();
+            const bv0 = try out.addVert(makeVertex(apex, bnrm, st_body, b, 1.0, b));
+            const bv1 = try out.addVert(makeVertex(in0, bnrm, st_body, b, 1.0, b));
+            const bv2 = try out.addVert(makeVertex(in1, bnrm, st_body, b, 1.0, b));
+            if (side > 0) try out.addTri(bv0, bv1, bv2) else try out.addTri(bv0, bv2, bv1);
+        }
+        // Faceted glowing amber diamond core protruding cleanly on both sides
+        try addFacetedGem(out, center.add(sn.mul(half_t * 0.72)), sn, u, half_w * 0.34, half_h * 0.32, half_t * 0.85, st_core, b);
+    }
 }

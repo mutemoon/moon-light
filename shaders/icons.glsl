@@ -21,24 +21,30 @@ float i_blade(vec2 p, vec2 a, vec2 b, float w) {
 vec2 icon(int id, vec2 p) {
     float a = 9.0, g = 9.0;
     vec2 m = vec2(abs(p.x), p.y);
-    if (id == 0) {          // cleave: crescent sweep over a crack
-        a = i_moon(i_rot(p, 0.5), vec2(0.0, 0.05), 0.72, vec2(-0.30, 0.12));
-        g = min(i_seg(p, vec2(-0.55, -0.10), vec2(-0.15, -0.30), 0.05, 0.05), min(i_seg(p, vec2(-0.15, -0.30), vec2(-0.28, -0.52), 0.05, 0.04), i_seg(p, vec2(-0.28, -0.52), vec2(0.05, -0.78), 0.04, 0.02)));
-    } else if (id == 1) {   // mend: bowl closed by a gold seam
-        a = max(i_circ(p, vec2(0.0, 0.28), 0.80), p.y - 0.25);
-        a = min(a, i_box(p, vec2(0.0, -0.58), vec2(0.28, 0.08), 0.03));
-        g = min(i_seg(p, vec2(-0.12, 0.30), vec2(0.10, 0.02), 0.055, 0.055), min(i_seg(p, vec2(0.10, 0.02), vec2(-0.10, -0.18), 0.055, 0.05), i_seg(p, vec2(-0.10, -0.18), vec2(0.08, -0.50), 0.05, 0.03)));
-        a = max(a, -(g - 0.06));
-        g = min(g, i_dia(p, vec2(0.0, 0.62), vec2(0.14, 0.20)));
-    } else if (id == 2) {   // charge: three chevrons
+    if (id == 0) {          // cleave (Q 裂岳): heavy warhammer sweep arc over mountain-fissure shock rays
+        a = i_moon(i_rot(p, 0.45), vec2(0.0, 0.14), 0.76, vec2(-0.30, 0.16));
+        g = i_dia(p, vec2(-0.18, -0.34), vec2(0.18, 0.24));
+        g = min(g, min(i_seg(p, vec2(-0.18, -0.34), vec2(-0.70, -0.78), 0.05, 0.015),
+                       min(i_seg(p, vec2(-0.18, -0.34), vec2(0.08, -0.84), 0.05, 0.015),
+                           i_seg(p, vec2(-0.18, -0.34), vec2(0.46, -0.66), 0.045, 0.015))));
+    } else if (id == 1) {   // mend (W 磐壁): elongated diamond shield with glowing amber core inside fortress arcs
+        float sh = max(i_dia(p, vec2(0.0), vec2(0.48, 0.76)), -i_dia(p, vec2(0.0), vec2(0.24, 0.38)));
+        float arcs = max(i_ring(p, vec2(0.0), 0.78, 0.06), 0.36 - abs(p.x));
+        a = min(sh, arcs);
+        g = min(i_dia(p, vec2(0.0), vec2(0.18, 0.28)), i_seg(m, vec2(0.32, 0.0), vec2(0.68, 0.0), 0.035, 0.02));
+    } else if (id == 2) {   // charge (E 破关): three vanguard charge chevrons with amber spearhead
         for (int k = 0; k < 3; k++) {
-            float x = float(k) * 0.42 - 0.50;
+            float x = float(k) * 0.42 - 0.54;
             float d = min(i_seg(p, vec2(x, 0.55), vec2(x + 0.34, 0.0), 0.085, 0.085), i_seg(p, vec2(x, -0.55), vec2(x + 0.34, 0.0), 0.085, 0.085));
             if (k == 2) g = d; else a = min(a, d);
         }
-    } else if (id == 3) {   // sunder: shards bursting from a core
-        for (int k = 0; k < 7; k++) { vec2 q = i_rot(p, float(k) * 0.8976 + 0.2); a = min(a, i_blade(q, vec2(0.30, 0.0), vec2(0.86, 0.0), 0.13)); }
-        g = i_circ(p, vec2(0.0), 0.20);
+        g = min(g, i_dia(p, vec2(0.72, 0.0), vec2(0.14, 0.14)));
+    } else if (id == 3) {   // sunder (R 镇岳阵): six diamond mountain-seal shields arrayed around an amber core
+        for (int k = 0; k < 6; k++) {
+            vec2 q = i_rot(p, float(k) * 1.0472);
+            a = min(a, i_dia(q, vec2(0.64, 0.0), vec2(0.25, 0.13)));
+        }
+        g = min(i_dia(p, vec2(0.0), vec2(0.20, 0.28)), max(i_ring(p, vec2(0.0), 0.62, 0.035), -(a - 0.04)));
     } else if (id == 4) {   // whet: a long single edge, the glint running along it
         vec2 q = i_rot(p, -0.75);
         a = max(i_box(q, vec2(0.0, 0.08), vec2(0.13, 0.80), 0.02), -(q.x - 0.10 + 0.12 * (q.y - 0.88)));
@@ -73,17 +79,18 @@ vec2 icon(int id, vec2 p) {
     } else if (id == 12) {  // blink
         a = i_dia(p, vec2(-0.34, -0.22), vec2(0.30, 0.46));
         g = i_dia(p, vec2(0.36, 0.22), vec2(0.36, 0.54));
-    } else if (id == 13) {  // warden: tilted hat, mask, one flue
-        vec2 q = p - vec2(-0.10, -0.30);
-        float face = max(length(q * vec2(1.35, q.y < 0.0 ? 0.95 : 1.2)) - 0.48, p.y + 0.02);
-        vec2 e = vec2(abs(q.x) - 0.19, q.y - 0.02 + 0.10 * (abs(q.x) - 0.19));
-        float eye = length(e * vec2(1.0, 2.6)) - 0.11;
-        vec2 h = i_rot(p - vec2(-0.06, 0.06), -0.28);
-        float hat = max(abs(h.x) * 0.40 + h.y - 0.40, max(-h.y, abs(h.x) - 0.82));
-        hat = max(hat, -i_circ(h, vec2(0.66, 0.0), 0.20));
-        float flue = max(i_box(p, vec2(0.62, 0.40), vec2(0.13, 0.60), 0.02), -(hat - 0.06));
-        a = min(min(max(face, -eye), hat), flue);
-        g = min(eye + 0.02, i_box(p, vec2(0.62, 0.93), vec2(0.10, 0.04), 0.02));
+    } else if (id == 13) {  // warden (V3 镇岳卫): high topknot + hairpin, windswept hair, asymmetric mountain pauldron, amber eyes & collar gem
+        vec2 q = p - vec2(-0.04, 0.04);
+        float face = length(q * vec2(1.42, q.y < 0.0 ? 1.02 : 1.32)) - 0.42;
+        float bun = i_circ(p, vec2(-0.04, 0.64), 0.17);
+        float hair = min(i_blade(p, vec2(-0.22, 0.28), vec2(-0.90, 0.00), 0.15), i_blade(p, vec2(-0.22, 0.06), vec2(-0.84, -0.34), 0.13));
+        float collar = i_box(p, vec2(-0.04, -0.68), vec2(0.42, 0.28), 0.08);
+        float pauldron = min(i_blade(p, vec2(0.34, -0.80), vec2(0.86, -0.02), 0.20), i_blade(p, vec2(0.44, -0.84), vec2(0.92, -0.34), 0.16));
+        float eyes = i_box(vec2(abs(q.x) - 0.14, q.y - 0.02), vec2(0.0), vec2(0.075, 0.028), 0.01);
+        float gem = i_dia(p, vec2(-0.04, -0.58), vec2(0.11, 0.16));
+        float pin = min(i_seg(p, vec2(-0.46, 0.56), vec2(0.38, 0.56), 0.030, 0.030), i_dia(p, vec2(-0.04, 0.54), vec2(0.14, 0.09)));
+        a = min(min(min(max(face, -(eyes - 0.02)), bun), hair), min(max(collar, -(gem - 0.03)), pauldron));
+        g = min(min(eyes, gem), pin);
     } else if (id == 14) {  // ash: a long neck leaning forward, a half mask, the blade back along the arm
         vec2 q = i_rot(p - vec2(0.12, 0.42), 0.25);
         float head = i_circ(q, vec2(0.0), 0.30);

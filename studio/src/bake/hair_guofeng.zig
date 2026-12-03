@@ -73,18 +73,73 @@ pub fn buildHair(out: *BakeMesh, prof: hs.HeroProfile, sp: spec.CharSpec, hr: hs
     // 3. Silhouette-defining hero hair & headgear
     switch (prof.hair) {
         .martial_topknot => {
-            // High martial topknot + golden battle crown + short back plume
-            const crown_base = head_c.add(Vec3.init(-rx * 0.14, ry * 0.94, 0));
+            // V3 Korean-anime half-tied obsidian topknot + antique champagne-bronze crown & hairpin
+            // + lush sweeping obsidian-to-moonlight-silver flowing hair fanning asymmetrically right-back (+Z).
+            const crown_base = head_c.add(Vec3.init(-rx * 0.22, ry * 0.90, 0));
             const crown_rings = [_]mu.RingSpec{
-                .{ .center = crown_base, .rx = 0.052, .rz = 0.052, .st = trim_st, .b0 = .head },
-                .{ .center = crown_base.add(Vec3.init(-0.005, 0.055, 0)), .rx = 0.062, .rz = 0.058, .st = trim_st, .b0 = .head },
-                .{ .center = crown_base.add(Vec3.init(-0.010, 0.075, 0)), .rx = 0.044, .rz = 0.044, .st = trim_st, .b0 = .head },
+                .{ .center = crown_base, .rx = 0.044, .rz = 0.044, .st = trim_st, .b0 = .head },
+                .{ .center = crown_base.add(Vec3.init(-0.006, 0.038, 0)), .rx = 0.050, .rz = 0.046, .st = trim_st, .b0 = .head },
+                .{ .center = crown_base.add(Vec3.init(-0.010, 0.052, 0)), .rx = 0.036, .rz = 0.036, .st = trim_st, .b0 = .head },
             };
             try mu.addLoftedTube(out, &crown_rings, 10, true, false);
+            // Sculpted topknot bun nestled in the bronze crown + horizontal bronze hairpin
+            const bun_rings = [_]mu.RingSpec{
+                .{ .center = crown_base.add(Vec3.init(-0.008, 0.025, 0)), .rx = 0.038, .rz = 0.038, .st = hair_root_st, .b0 = .head },
+                .{ .center = crown_base.add(Vec3.init(-0.012, 0.072, 0)), .rx = 0.046, .rz = 0.044, .st = hair_root_st, .b0 = .head },
+                .{ .center = crown_base.add(Vec3.init(-0.014, 0.100, 0)), .rx = 0.022, .rz = 0.022, .st = hair_root_st, .b0 = .head },
+            };
+            try mu.addLoftedTube(out, &bun_rings, 10, true, false);
+            try mu.addOrientedPrism(out, crown_base.add(Vec3.init(-0.010, 0.052, -0.105)), crown_base.add(Vec3.init(-0.010, 0.058, 0.110)), Vec3.init(1, 0, 0), .{ 0.006, 0.006 }, .{ 0.004, 0.004 }, 6, trim_st, .head);
 
-            // Topknot hair tuft rising out of crown + trailing back tail
-            try addTailStrands(out, crown_base.add(Vec3.init(-0.01, 0.06, 0)), 3, 0.24, 0.036, hair_root_st, hair_tip_st, -0.35);
-            try addTailStrands(out, head_c.add(Vec3.init(-rx * 0.92, -ry * 0.20, 0)), 4, 0.26, 0.042, hair_root_st, hair_tip_st, -0.15);
+            // Mid-tone obsidian-slate transition style for smooth painterly hair gradient
+            const hair_mid_st: mu.PartStyle = .{
+                .col = mu.mix3(pal.hair, pal.hair_tip, 0.42),
+                .rough = 0.39,
+                .ao = 0.92,
+                .edge = 0.58,
+                .mat_id = hs.MatId.anime_hair,
+                .fam_id = hs.Fam.anime_hair,
+            };
+
+            // Back cascading obsidian -> silver-ice-blue veil (6 cohesive overlapping strands draped smoothly down the cloak)
+            const back_root = head_c.add(Vec3.init(-rx * 0.88, ry * 0.14, 0));
+            const back_count: usize = 6;
+            for (0..back_count) |si| {
+                const f = @as(f32, @floatFromInt(si)) / @as(f32, @floatFromInt(back_count - 1)) * 2.0 - 1.0; // -1..+1
+                const arch = 1.0 - f * f;
+                const drop = 0.48 + 0.22 * arch + 0.04 * @sin(@as(f32, @floatFromInt(si)) * 2.1);
+                const z0 = f * 0.068;
+                const sweep_z = 0.06 + f * 0.10;
+                const r = Vec3.init(-f * 0.22, 0, 1).norm();
+                const hw: f32 = 0.044 + 0.012 * arch;
+                const nodes = [_]mu.RibbonNode{
+                    .{ .p = back_root.add(Vec3.init(0.01, 0.03 * arch, z0)), .right = r, .half_w = hw, .thick = 0.020, .st = hair_root_st, .b0 = .head, .w0 = 0.9, .b1 = .chest },
+                    .{ .p = back_root.add(Vec3.init(-0.07 - 0.02 * arch, -drop * 0.34, z0 + sweep_z * 0.35)), .right = r, .half_w = hw * 0.96, .thick = 0.016, .st = hair_root_st, .b0 = .chest, .w0 = 0.65, .b1 = .head },
+                    .{ .p = back_root.add(Vec3.init(-0.11 - 0.03 * arch, -drop * 0.70, z0 + sweep_z * 0.74)), .right = r, .half_w = hw * 0.72, .thick = 0.011, .st = hair_mid_st, .b0 = .chest, .w0 = 0.85, .b1 = .spine },
+                    .{ .p = back_root.add(Vec3.init(-0.14 - 0.02 * arch, -drop, z0 + sweep_z)), .right = r, .half_w = hw * 0.14, .thick = 0.004, .st = hair_tip_st, .b0 = .chest, .w0 = 0.85, .b1 = .spine },
+                };
+                try mu.addThickRibbon(out, &nodes);
+            }
+
+            // Cohesive windswept asymmetric silk-hair veil fanning gracefully in a unified S-curve past his RIGHT shoulder (+Z)
+            const wind_root = head_c.add(Vec3.init(-rx * 0.76, -ry * 0.14, rz * 0.56));
+            const wind_specs = [_]struct { dz: f32, dy: f32, dx: f32, w: f32, y_off: f32 }{
+                .{ .dz = 0.44, .dy = -0.22, .dx = -0.10, .w = 0.048, .y_off = 0.02 },
+                .{ .dz = 0.56, .dy = -0.32, .dx = -0.12, .w = 0.054, .y_off = 0.00 },
+                .{ .dz = 0.48, .dy = -0.40, .dx = -0.13, .w = 0.050, .y_off = -0.02 },
+                .{ .dz = 0.36, .dy = -0.46, .dx = -0.12, .w = 0.042, .y_off = -0.04 },
+            };
+            for (wind_specs) |ws| {
+                const start = wind_root.add(Vec3.init(0, ws.y_off, 0));
+                const r = Vec3.init(0.18, 0.95, -0.22).norm();
+                const nodes = [_]mu.RibbonNode{
+                    .{ .p = start, .right = r, .half_w = ws.w * 0.84, .thick = 0.016, .st = hair_root_st, .b0 = .head, .w0 = 0.85, .b1 = .chest },
+                    .{ .p = start.add(Vec3.init(ws.dx * 0.45, ws.dy * 0.24 + 0.01, ws.dz * 0.46)), .right = r, .half_w = ws.w * 0.96, .thick = 0.014, .st = hair_root_st, .b0 = .chest, .w0 = 0.75, .b1 = .head },
+                    .{ .p = start.add(Vec3.init(ws.dx * 0.78, ws.dy * 0.64, ws.dz * 0.80)), .right = r, .half_w = ws.w * 0.72, .thick = 0.010, .st = hair_mid_st, .b0 = .chest, .w0 = 0.85, .b1 = .head },
+                    .{ .p = start.add(Vec3.init(ws.dx, ws.dy, ws.dz)), .right = r, .half_w = ws.w * 0.14, .thick = 0.004, .st = hair_tip_st, .b0 = .chest, .w0 = 0.85, .b1 = .head },
+                };
+                try mu.addThickRibbon(out, &nodes);
+            }
         },
         .swordsman_ponytail => {
             // Asymmetric off-center high swordsman ponytail + forehead headband & fluttering ribbon

@@ -21,16 +21,47 @@ pub fn buildWeapon(out: *BakeMesh, prof: hs.HeroProfile, pivots: [hs.game_bone_c
 
     switch (prof.weapon) {
         .great_hammer => {
-            // Long shaft (-0.28 .. +0.76 along Y) + octagonal Xuan-iron hammer head + amber spirit inlay
-            try mu.addOctPrism(out, origin.add(Vec3.init(0, -0.32, 0)), origin.add(Vec3.init(0, 0.78, 0)), .{ 0.024, 0.024 }, .{ 0.028, 0.028 }, 8, st_shaft, .weapon);
-            try mu.addOctPrism(out, origin.add(Vec3.init(0, -0.38, 0)), origin.add(Vec3.init(0, -0.30, 0)), .{ 0.018, 0.018 }, .{ 0.036, 0.036 }, 8, st_trim, .weapon);
-            try mu.addOctPrism(out, origin.add(Vec3.init(0, 0.48, 0)), origin.add(Vec3.init(0, 0.56, 0)), .{ 0.040, 0.040 }, .{ 0.045, 0.045 }, 8, st_trim, .weapon);
+            // V3 Sculptural Mountain-Quelling Warhammer (warden_v3_sheet.jpg):
+            // Octagonal chamfered obsidian head + flared champagne-bronze mountain-crest wings + faceted diamond amber core + spear pommel.
+            const st_obs: mu.PartStyle = .{ .col = pal.metal, .metal = 0.48, .rough = 0.42, .ao = 0.90, .edge = 0.70, .mat_id = hs.MatId.anime_cloth, .fam_id = hs.Fam.anime_metal };
+            const st_acc_bronze: mu.PartStyle = .{ .col = pal.trim, .metal = 0.88, .rough = 0.26, .ao = 0.96, .edge = 0.78, .mat_id = hs.MatId.anime_accent, .fam_id = hs.Fam.anime_metal };
 
-            const hc = origin.add(Vec3.init(0, 0.76, 0));
-            try mu.addBox(out, hc, Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.27, 0.16, 0.15 }, st_metal, .weapon);
-            try mu.addBox(out, hc.add(Vec3.init(0.27, 0, 0)), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.032, 0.17, 0.16 }, st_trim, .weapon);
-            try mu.addBox(out, hc.add(Vec3.init(-0.27, 0, 0)), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.032, 0.17, 0.16 }, st_trim, .weapon);
-            try mu.addBox(out, hc, Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.038, 0.11, 0.165 }, st_glow, .weapon);
+            // Long octagonal obsidian shaft (-0.34 .. +0.76) + stepped bronze collars + faceted spear pommel (-0.46)
+            try mu.addOctPrism(out, origin.add(Vec3.init(0, -0.34, 0)), origin.add(Vec3.init(0, 0.74, 0)), .{ 0.022, 0.022 }, .{ 0.026, 0.026 }, 8, st_shaft, .weapon);
+            try mu.addOctPrism(out, origin.add(Vec3.init(0, -0.36, 0)), origin.add(Vec3.init(0, -0.31, 0)), .{ 0.032, 0.032 }, .{ 0.028, 0.028 }, 8, st_trim, .weapon);
+            try mu.addOctPrism(out, origin.add(Vec3.init(0, -0.47, 0)), origin.add(Vec3.init(0, -0.36, 0)), .{ 0.004, 0.004 }, .{ 0.034, 0.034 }, 4, st_trim, .weapon);
+            try mu.addOctPrism(out, origin.add(Vec3.init(0, 0.50, 0)), origin.add(Vec3.init(0, 0.57, 0)), .{ 0.036, 0.036 }, .{ 0.046, 0.046 }, 8, st_trim, .weapon);
+
+            const hc = origin.add(Vec3.init(0, 0.77, 0));
+            // Chamfered horizontal octagonal dark-obsidian hammer block along X (-0.31 .. +0.31)
+            try mu.addOrientedPrism(out, hc.add(Vec3.init(-0.26, 0, 0)), hc.add(Vec3.init(0.26, 0, 0)), Vec3.init(0, 1, 0), .{ 0.168, 0.142 }, .{ 0.168, 0.142 }, 8, st_obs, .weapon);
+            for ([2]f32{ -1.0, 1.0 }) |sx| {
+                try mu.addOrientedPrism(out, hc.add(Vec3.init(sx * 0.26, 0, 0)), hc.add(Vec3.init(sx * 0.305, 0, 0)), Vec3.init(0, 1, 0), .{ 0.168, 0.142 }, .{ 0.130, 0.108 }, 8, st_obs, .weapon);
+            }
+            // Sculpted bronze center collar band wrapping the middle of the hammerhead
+            try mu.addOrientedPrism(out, hc.add(Vec3.init(-0.112, 0, 0)), hc.add(Vec3.init(0.112, 0, 0)), Vec3.init(0, 1, 0), .{ 0.176, 0.150 }, .{ 0.176, 0.150 }, 8, st_trim, .weapon);
+            // Four swept Gothic-Eastern champagne-bronze mountain-crest wing blades flaring cleanly at (+/-X, +/-Y)
+            for ([2]f32{ -1.0, 1.0 }) |sx| {
+                for ([2]f32{ -1.0, 1.0 }) |sy| {
+                    const p0 = hc.add(Vec3.init(sx * 0.07, sy * 0.05, 0));
+                    const p1 = hc.add(Vec3.init(sx * 0.22, sy * 0.245, 0));
+                    try mu.addOrientedPrism(out, p0, p1, Vec3.init(0, 0, 1), .{ 0.095, 0.052 }, .{ 0.012, 0.008 }, 4, st_acc_bronze, .weapon);
+                    // Secondary outer ridge fang framing the striking block
+                    const q0 = hc.add(Vec3.init(sx * 0.11, sy * 0.02, 0));
+                    const q1 = hc.add(Vec3.init(sx * 0.255, sy * 0.135, 0));
+                    try mu.addOrientedPrism(out, q0, q1, Vec3.init(0, 0, 1), .{ 0.078, 0.036 }, .{ 0.010, 0.008 }, 4, st_trim, .weapon);
+                }
+            }
+            // Crowning bronze peak ridge on top (+Y) & under-bracket (-Y) of the hammerhead
+            try mu.addOctPrism(out, hc.add(Vec3.init(0, 0.15, 0)), hc.add(Vec3.init(0, 0.25, 0)), .{ 0.058, 0.042 }, .{ 0.008, 0.008 }, 4, st_acc_bronze, .weapon);
+            try mu.addOctPrism(out, hc.add(Vec3.init(0, -0.22, 0)), hc.add(Vec3.init(0, -0.14, 0)), .{ 0.032, 0.032 }, .{ 0.068, 0.052 }, 4, st_trim, .weapon);
+
+            // Double-sided sculpted bronze diamond bezel + glowing faceted amber diamond spirit core on +/-Z faces
+            for ([2]f32{ -1.0, 1.0 }) |sz| {
+                const n = Vec3.init(0, 0, sz);
+                try mu.addFacetedGem(out, hc.add(n.mul(0.132)), n, Vec3.init(0, 1, 0), 0.095, 0.118, 0.022, st_acc_bronze, .weapon);
+                try mu.addFacetedGem(out, hc.add(n.mul(0.144)), n, Vec3.init(0, 1, 0), 0.062, 0.082, 0.032, st_glow, .weapon);
+            }
         },
         .tang_blade => {
             // Long straight Tang Hengdao: bamboo hilt + gold tsuba + cold-steel razor blade + wisteria fuller

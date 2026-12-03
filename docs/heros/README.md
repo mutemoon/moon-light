@@ -17,7 +17,7 @@
 
 | 代号 | 英雄 | 称号 | 英雄色 | 定位 / 风格 | 招牌资源 | 文档入口 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `warden` | **磐** | 镇岳卫 | 琥珀 | 物理 · 承伤反击 | 裂痕 | [概览](warden/README.md) · [人设造型](warden/visual.md) · [技能](warden/skills.md) · [连招](warden/combos.md) · [细节](warden/mechanics.md) |
+| `warden` | **磐** | 镇岳卫 | 琥珀 | 物理 · 承伤反击 | 岳势 | [概览](warden/README.md) · [人设造型](warden/visual.md) · [技能](warden/skills.md) · [连招](warden/combos.md) · [细节](warden/mechanics.md) |
 | `ash` | **隙** | 隐竹客 | 藤紫 | 物理 · 机动刺杀 | 落灰 | [概览](ash/README.md) · [人设造型](ash/visual.md) · [技能](ash/skills.md) · [连招](ash/combos.md) · [细节](ash/mechanics.md) |
 | `pyre` | **炽** | 焚炎君 | 赤炎 | 物理 · 重装战士 | 焦刃 | [概览](pyre/README.md) · [人设造型](pyre/visual.md) · [技能](pyre/skills.md) · [连招](pyre/combos.md) · [细节](pyre/mechanics.md) |
 | `shard` | **缺** | 断剑客 | 青玉 | 物理 · 轻装刺杀 | 聚芒 | [概览](shard/README.md) · [人设造型](shard/visual.md) · [技能](shard/skills.md) · [连招](shard/combos.md) · [细节](shard/mechanics.md) |
@@ -33,7 +33,7 @@
 
 | 状态 | 英雄 | 被动 | Q | W | E | R |
 | --- | --- | --- | --- | --- | --- | --- |
-| 现役 | [**磐** · 镇岳卫](warden/README.md) | 金缮 | 开片 | 弥合 | 倾窑 | 碎身 |
+| 现役 | [**磐** · 镇岳卫](warden/README.md) | 负岳 | 裂岳 | 磐壁 | 破关 | 镇岳阵 |
 | 现役 | [**隙** · 隐竹客](ash/README.md) | 落灰 | 开刃 | 回风 | 借壁 | 过林 |
 | 现役 | [**炽** · 焚炎君](pyre/README.md) | 焦刃 | 裂斩 | 缚链 | 掠步 | 焚躯 |
 | 现役 | [**缺** · 断剑客](shard/README.md) | 聚芒 | 折舞 | 震鸣 | 釉步 | 续刃（二段：斩月） |

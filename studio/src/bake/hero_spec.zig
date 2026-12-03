@@ -39,6 +39,7 @@ pub const MatId = struct {
     pub const gold: u8 = 4;
     pub const silk_team: u8 = 5;
     pub const team_glow: u8 = 11;
+    pub const anime_accent: u8 = 36; // style.Mat.glaze_amber (tier .accent)
     pub const anime_skin: u8 = 44;
     pub const anime_hair: u8 = 45;
     pub const anime_cloth: u8 = 46;
@@ -180,18 +181,20 @@ fn srgb(hex: u24) [3]f32 {
 pub fn profileOf(id: HeroId) HeroProfile {
     return switch (id) {
         .warden => blk: {
+            // V3 Korean-anime towering aristocratic vanguard (8.5-9 heads, broad shoulders, cinched waist, long legs).
             var p = params.AnatomyParams.fromPreset(.anime_male);
-            p.global.height_scale = 1.07;
-            p.global.head_scale = 0.95;
-            p.bone.robustness = 1.30;
-            p.bone.shoulder_width = 1.26;
-            p.bone.ribcage_width = 1.22;
-            p.bone.ribcage_depth = 1.18;
-            p.bone.pelvis_width = 1.08;
-            p.bone.jaw_width = 1.02;
-            p.muscle.mass = 1.24;
-            p.muscle.definition = 0.62;
-            p.fat.body_fat_pct = 0.14;
+            p.global.height_scale = 1.09;
+            p.global.head_scale = 0.88;
+            p.global.leg_ratio = 1.09;
+            p.bone.robustness = 1.02;
+            p.bone.shoulder_width = 1.18;
+            p.bone.ribcage_width = 1.04;
+            p.bone.ribcage_depth = 0.98;
+            p.bone.pelvis_width = 0.88;
+            p.bone.jaw_width = 0.84;
+            p.muscle.mass = 0.98;
+            p.muscle.definition = 0.58;
+            p.fat.body_fat_pct = 0.11;
             p.skin.include_hair = false;
             break :blk .{
                 .id = .warden,
@@ -202,17 +205,17 @@ pub fn profileOf(id: HeroId) HeroProfile {
                 .outfit = .heavy_warden,
                 .weapon = .great_hammer,
                 .pal = .{
-                    .skin = srgb(0xD8A484),
-                    .hair = srgb(0x22202A),
-                    .hair_tip = srgb(0x3D394A),
-                    .cloth_pri = srgb(0x3A332E),
-                    .cloth_sec = srgb(0xCEC7BC),
-                    .cloth_drk = srgb(0x1E212B),
-                    .metal = srgb(0x2D313B),
-                    .trim = srgb(0xE0AC55),
-                    .accent = srgb(0xFF9A2E),
-                    .eye_top = srgb(0x5A2E0E),
-                    .eye_bot = srgb(0xFFAA38),
+                    .skin = srgb(0xE5C2AE), // refined fair Korean-anime skin (no highlight blowout)
+                    .hair = srgb(0x20232E), // deep obsidian hair root
+                    .hair_tip = srgb(0x9BB5CC), // cool moonlight silver-ice-blue sweeping tips
+                    .cloth_pri = srgb(0x232632), // rich matte velvet obsidian-charcoal (clean cel shading, no crushed black)
+                    .cloth_sec = srgb(0x2D3140), // deep slate jacquard lining
+                    .cloth_drk = srgb(0x1C1F2A), // dark obsidian tailored trousers & matte armored boots
+                    .metal = srgb(0x313644), // dark forged obsidian-iron plates
+                    .trim = srgb(0xC8B388), // muted antique champagne-bronze sculpts
+                    .accent = srgb(0xFF9A2E), // vivid molten-amber crystal core
+                    .eye_top = srgb(0x6E3208),
+                    .eye_bot = srgb(0xFFB338),
                 },
             };
         },

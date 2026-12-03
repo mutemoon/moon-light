@@ -1,6 +1,6 @@
 # Moon Studio 参考图库（`studio/refs/`）
 
-按 Studio 第一性原理管线分层归档，共 **108 张**（全部目视质检、去重、无水印）：
+按 Studio 第一性原理管线分层归档，共 **110 张**（全部目视质检、去重、无水印）：
 **`01_skeleton`（L1 骨骼与年龄比例）→ `02_muscles`（L2 肌群与肌腱）→ `03_fat_body_types`（L3 脂肪垫与体型谱系）→ `04_veins_skin`（L4 表浅静脉与老化皮肤）→ `05_surface_realistic`（L5 写实体表）→ `06_surface_anime`（L5/L6 二次元素体与简化解剖）→ `07_character_style`（L7 写实 vs 二次元成品标杆）**。
 
 ## 维度覆盖速查
@@ -141,7 +141,7 @@
 | `hair/` | [anime_hair_3group_curve_blockout_guide.jpg](06_surface_anime/hair/anime_hair_3group_curve_blockout_guide.jpg) | 2K 二次元曲线发束大中小分组（前/侧/后 + 碎发与晶格贴合）流程 |
 | `hair/` | [anime_hair_ponytail_bangs_wireframe_3q.png](06_surface_anime/hair/anime_hair_ponytail_bangs_wireframe_3q.png) | 二次元刘海与马尾多层网格线框拓扑 3/4 视角 |
 
-## 7. `07_character_style/` — L7 写实 vs 二次元成品风格标杆（12 张）
+## 7. `07_character_style/` — L7 写实 vs 二次元成品风格标杆（14 张）
 
 | 风格 | 文件 | 校准重点 |
 | --- | --- | --- |
@@ -157,3 +157,5 @@
 | `anime/` | [anime_teen_boy_yanqing_4views_turnaround.jpg](07_character_style/anime/anime_teen_boy_yanqing_4views_turnaround.jpg) | 二次元少年体型（彦卿）四视图 3渲2 成品：少年肩宽与面部比例 |
 | `anime/` | [anime_tall_male_caelus_4views_turnaround.jpg](07_character_style/anime/anime_tall_male_caelus_4views_turnaround.jpg) | 二次元高挑青年男（穹）四视图 3渲2 成品：修长成男比例与赛璐璐明暗 |
 | `anime/` | [anime_muscular_male_3views_cel_turnaround.jpg](07_character_style/anime/anime_muscular_male_3views_cel_turnaround.jpg) | 二次元高肌肉量男性正/背/侧三视图：赛璐璐色块化的胸背腹腿肌与前臂青筋 |
+| `heroes/` | [warden_v3_concept.jpg](07_character_style/heroes/warden_v3_concept.jpg) | 磐（`warden` · 镇岳卫）V3 韩风高阶二次元主设定立绘：九头身哑光玄黑立领战袍、香槟古铜山岳肩甲、沧蓝内衬披风、冰银尾长发、六面菱形阵盾与雕塑方锤 |
+| `heroes/` | [warden_v3_sheet.jpg](07_character_style/heroes/warden_v3_sheet.jpg) | 磐（`warden` · 镇岳卫）V3 正背设定表与道具拆解：重锤正视图、菱形阵盾正/侧剖面、左肩三层重肩甲局部与色板 |

@@ -17,7 +17,7 @@ zig build run -Doptimize=fast
 ```
 
 训练场：选人界面右上角「训练场」或按 T；直接进入用 `zig build run -Doptimize=fast -- --train`。
-场内：Z 无冷却 / X 木桩还手 / C 裂痕拉满 / V 重置，左上面板也可点。
+场内：Z 无冷却 / X 木桩还手 / C 岳势拉满 / V 重置，左上面板也可点。
 
 参数：`--train --hero warden --seed N --autoplay --skip 秒 --level N --validate --script '...'`
 （`--validate` 需设 `VK_LAYER_PATH=/opt/homebrew/opt/vulkan-validationlayers/share/vulkan/explicit_layer.d`）

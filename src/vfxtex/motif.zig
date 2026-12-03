@@ -707,7 +707,7 @@ pub fn pan(comptime o: PanO) Gen {
     }.f;
 }
 
-pub const Motif = enum { seams, moon_phases, kiln, bolts, feathers, bamboo, flames, threads, axes, fists, needles, snow, none };
+pub const Motif = enum { seams, diamonds, moon_phases, kiln, bolts, feathers, bamboo, flames, threads, axes, fists, needles, snow, none };
 pub const SigilO = struct { rings: [3]f32 = .{ 0.92, 0.70, 0 }, spokes: u32 = 0, motif: Motif = .none, motif_n: u32 = 6, rough: f32 = 0.4 };
 /// Ground glyph: uneven concentric rings, irregular spokes, and a hero motif; erode = angular draw-in order.
 pub fn sigil(comptime o: SigilO) Gen {
@@ -806,6 +806,22 @@ pub fn sigil(comptime o: SigilO) Gen {
                     const cl = F.cells(p.x * 4 + 2, p.y * 4, p.seed +% 11, 0.9);
                     const c = fill(cl.f2 - cl.f1 - 0.05, 0.02) * sstep(0.7, 0.3, r);
                     best = .{ c, c };
+                },
+                .diamonds => {
+                    // Six crisp faceted diamond shield crests orbiting a central diamond seal (Warden V3 镇岳阵).
+                    const cd = @abs(p.x) / 0.16 + @abs(p.y) / 0.22 - 1.0;
+                    const core_c = fill(cd, 0.06);
+                    best = .{ core_c, core_c };
+                    for (0..n) |i| {
+                        const aa = @as(f32, @floatFromInt(i)) / k * tau;
+                        const q = F.rot(p.x, p.y, -aa);
+                        const rx = q[0] - 0.56;
+                        const ry = q[1];
+                        const d = @abs(rx) / 0.14 + @abs(ry) / 0.075 - 1.0;
+                        const rim = F.band(d, 0.0, 0.18, 0.08);
+                        const inner = fill(d + 0.52, 0.08);
+                        best = .{ @max(best[0], @max(rim, inner)), @max(best[1], inner + rim * 0.45) };
+                    }
                 },
                 .flames => for (0..n) |i| {
                     const iu: u32 = @intCast(i);

@@ -52,21 +52,39 @@ pub fn buildGarments(out: *BakeMesh, prof: hs.HeroProfile, sp: spec.CharSpec, hr
     };
     try mu.addLoftedTube(out, &tunic_rings, segs, false, false);
 
-    // Stand inner cross-collar (素白里衣立领)
+    // Stand inner cross-collar (素白里衣立领; Warden V3 wears matte-black Mandarin standing collar with bronze edge)
+    const collar_st = if (prof.outfit == .heavy_warden) st_pri else st_sec;
     const collar_rings = [_]mu.RingSpec{
-        .{ .center = Vec3.init(0.002, y_clav - 0.01, 0), .rx = sp.neck_rz * s + 0.024, .rz = sp.neck_rx * s + 0.024, .st = st_sec, .b0 = .chest, .w0 = 0.7, .b1 = .neck },
-        .{ .center = Vec3.init(-0.004, y_neck + 0.018, 0), .rx = sp.neck_rz * s + 0.018, .rz = sp.neck_rx * s + 0.018, .st = st_sec, .b0 = .neck, .w0 = 0.8, .b1 = .chest },
+        .{ .center = Vec3.init(0.002, y_clav - 0.01, 0), .rx = sp.neck_rz * s + 0.024, .rz = sp.neck_rx * s + 0.024, .st = collar_st, .b0 = .chest, .w0 = 0.7, .b1 = .neck },
+        .{ .center = Vec3.init(-0.004, y_neck + (if (prof.outfit == .heavy_warden) @as(f32, 0.030) else 0.018), 0), .rx = sp.neck_rz * s + 0.018, .rz = sp.neck_rx * s + 0.018, .st = collar_st, .b0 = .neck, .w0 = 0.8, .b1 = .chest },
     };
     try mu.addLoftedTube(out, &collar_rings, segs, false, false);
 
-    // Wide martial sash / belt (腰封 + 金属带扣)
-    const belt_rings = [_]mu.RingSpec{
-        .{ .center = Vec3.init(0.006, y_iliac - 0.01, 0), .rx = waist_rx * 1.12, .rz = waist_rz * 1.12, .st = st_drk, .b0 = .spine, .w0 = 0.6, .b1 = .hips },
-        .{ .center = Vec3.init(0.010, y_waist + 0.01, 0), .rx = waist_rx * 1.09, .rz = waist_rz * 1.09, .st = st_drk, .b0 = .spine, .w0 = 0.7, .b1 = .chest },
-        .{ .center = Vec3.init(0.010, y_waist + 0.032, 0), .rx = waist_rx * 1.10, .rz = waist_rz * 1.10, .st = st_trim, .b0 = .spine, .w0 = 0.7, .b1 = .chest },
-    };
-    try mu.addLoftedTube(out, &belt_rings, segs, false, false);
-    try mu.addBox(out, Vec3.init(waist_rx * 1.12, y_waist + 0.005, 0), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.018, 0.038, 0.042 }, st_trim, .spine);
+    // Wide martial sash / belt (腰封 + 金属带扣; Warden V3 uses sleek tailored obsidian belt with bronze diamond buckle)
+    if (prof.outfit == .heavy_warden) {
+        const st_acc_trim: mu.PartStyle = .{ .col = pal.trim, .metal = 0.86, .rough = 0.28, .ao = 0.95, .edge = 0.72, .mat_id = hs.MatId.anime_accent, .fam_id = hs.Fam.anime_metal };
+        const w_belt = [_]mu.RingSpec{
+            .{ .center = Vec3.init(0.008, y_waist - 0.022, 0), .rx = waist_rx * 1.07, .rz = waist_rz * 1.07, .st = st_drk, .b0 = .spine, .w0 = 0.7, .b1 = .hips },
+            .{ .center = Vec3.init(0.010, y_waist + 0.018, 0), .rx = waist_rx * 1.06, .rz = waist_rz * 1.06, .st = st_drk, .b0 = .spine, .w0 = 0.75, .b1 = .chest },
+        };
+        try mu.addLoftedTube(out, &w_belt, segs, false, false);
+        // Sculpted diamond bronze belt buckle + two side clasp bars
+        try mu.addFacetedGem(out, Vec3.init(waist_rx * 1.07, y_waist - 0.002, 0), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), 0.036, 0.028, 0.016, st_acc_trim, .spine);
+        try mu.addBox(out, Vec3.init(waist_rx * 1.02, y_waist - 0.002, -0.068), Vec3.init(0.92, 0, -0.38), Vec3.init(0, 1, 0), .{ 0.009, 0.012, 0.022 }, st_acc_trim, .spine);
+        try mu.addBox(out, Vec3.init(waist_rx * 1.02, y_waist - 0.002, 0.068), Vec3.init(0.92, 0, 0.38), Vec3.init(0, 1, 0), .{ 0.009, 0.012, 0.022 }, st_acc_trim, .spine);
+        // Asymmetric left-hip bronze chain & black silk tassel (matching V3 concept!)
+        const hip_l_pt = Vec3.init(waist_rx * 0.72, y_waist - 0.018, -waist_rz * 0.92);
+        try mu.addOrientedPrism(out, hip_l_pt, hip_l_pt.add(Vec3.init(-0.04, -0.11, -0.05)), Vec3.init(1, 0, 0), .{ 0.006, 0.006 }, .{ 0.005, 0.005 }, 6, st_acc_trim, .hips);
+        try mu.addOrientedPrism(out, hip_l_pt.add(Vec3.init(0.01, -0.01, 0.02)), hip_l_pt.add(Vec3.init(0.01, -0.20, 0.00)), Vec3.init(1, 0, 0), .{ 0.008, 0.008 }, .{ 0.018, 0.014 }, 6, st_drk, .hips);
+    } else {
+        const belt_rings = [_]mu.RingSpec{
+            .{ .center = Vec3.init(0.006, y_iliac - 0.01, 0), .rx = waist_rx * 1.12, .rz = waist_rz * 1.12, .st = st_drk, .b0 = .spine, .w0 = 0.6, .b1 = .hips },
+            .{ .center = Vec3.init(0.010, y_waist + 0.01, 0), .rx = waist_rx * 1.09, .rz = waist_rz * 1.09, .st = st_drk, .b0 = .spine, .w0 = 0.7, .b1 = .chest },
+            .{ .center = Vec3.init(0.010, y_waist + 0.032, 0), .rx = waist_rx * 1.10, .rz = waist_rz * 1.10, .st = st_trim, .b0 = .spine, .w0 = 0.7, .b1 = .chest },
+        };
+        try mu.addLoftedTube(out, &belt_rings, segs, false, false);
+        try mu.addBox(out, Vec3.init(waist_rx * 1.12, y_waist + 0.005, 0), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.018, 0.038, 0.042 }, st_trim, .spine);
+    }
 
     // 2. Sleeves & Bracers (left & right arms)
     const sh_l = hr.toGame(hr.game_joints[@intFromEnum(spec.Bone.upper_arm_l)]);
@@ -87,40 +105,94 @@ pub fn buildGarments(out: *BakeMesh, prof: hs.HeroProfile, sp: spec.CharSpec, hr
     const kn_r = hr.toGame(hr.game_joints[@intFromEnum(spec.Bone.shin_r)]);
     const ak_r = hr.toGame(hr.game_joints[@intFromEnum(spec.Bone.foot_r)]);
 
-    try addTrouserAndBoot(out, hp_l, kn_l, ak_l, .thigh_l, .shin_l, .foot_l, sp, s, st_drk, st_armor, st_trim, limb_segs);
-    try addTrouserAndBoot(out, hp_r, kn_r, ak_r, .thigh_r, .shin_r, .foot_r, sp, s, st_drk, st_armor, st_trim, limb_segs);
+    try addTrouserAndBoot(out, hp_l, kn_l, ak_l, .thigh_l, .shin_l, .foot_l, prof.outfit, sp, s, st_drk, st_armor, st_trim, limb_segs);
+    try addTrouserAndBoot(out, hp_r, kn_r, ak_r, .thigh_r, .shin_r, .foot_r, prof.outfit, sp, s, st_drk, st_armor, st_trim, limb_segs);
 
     // 4. Dynamic Skirts (skirt_f/b/l/r) & Team Cape / Sash (cape0..4)
     // Skirt plates stay matte and dark: the chest and weapon keep the highlights (art.md 细节集中).
     const st_plate: mu.PartStyle = .{ .col = mu.mix3(pal.metal, pal.cloth_drk, 0.4), .metal = 0.15, .rough = 0.62, .ao = 0.88, .edge = 0.55, .mat_id = hs.MatId.anime_cloth, .fam_id = hs.Fam.anime_cloth };
     try addBattleSkirts(out, prof.outfit, y_hip, hip_rx, hip_rz, st_pri, st_drk, st_sec, st_plate);
-    try addTeamCape(out, prof.outfit, y_clav, chest_rx, chest_rz, st_team, st_trim);
+    try addTeamCape(out, prof.outfit, y_clav, chest_rx, chest_rz, st_pri, st_team, st_trim);
 
     // 5. Outfit-specific hero armor / signature attachments
     switch (prof.outfit) {
         .heavy_warden => {
-            // Tapered armored chestplate + asymmetric large left pauldron (shell_l) + small right strap + 6 orbiting shields (shell0..5)
-            try mu.addOctPrism(out, Vec3.init(chest_rx * 0.72, y_under, 0), Vec3.init(chest_rx * 0.80, y_clav - 0.02, 0), .{ chest_rx * 0.24, chest_rz * 0.78 }, .{ chest_rx * 0.18, chest_rz * 0.64 }, 6, st_armor, .chest);
-            try mu.addBox(out, Vec3.init(chest_rx * 0.98, y_bust + 0.01, 0), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.016, 0.036, 0.036 }, st_accent, .chest);
+            // V3 Korean-anime tailored obsidian Mandarin coat details + champagne-bronze mountain pauldrons + 6 diamond shields
+            const st_dark_iron: mu.PartStyle = .{ .col = pal.metal, .metal = 0.40, .rough = 0.44, .ao = 0.90, .edge = 0.64, .mat_id = hs.MatId.anime_cloth, .fam_id = hs.Fam.anime_metal };
+            const st_acc_trim: mu.PartStyle = .{ .col = pal.trim, .metal = 0.86, .rough = 0.28, .ao = 0.95, .edge = 0.72, .mat_id = hs.MatId.anime_accent, .fam_id = hs.Fam.anime_metal };
+            const st_bronze_sec: mu.PartStyle = .{ .col = pal.trim, .metal = 0.84, .rough = 0.30, .ao = 0.94, .edge = 0.74, .mat_id = hs.MatId.anime_metal, .fam_id = hs.Fam.anime_metal };
 
-            // Asymmetric layered left pauldron (`shell_l`)
-            const p_shl = Vec3.init(sh_l.x, sh_l.y + 0.03, sh_l.z - 0.04);
-            try mu.addOctPrism(out, p_shl.add(Vec3.init(0, -0.02, 0.02)), p_shl.add(Vec3.init(0, 0.055, -0.04)), .{ 0.125, 0.135 }, .{ 0.085, 0.095 }, 6, st_armor, .shell_l);
-            try mu.addOctPrism(out, p_shl.add(Vec3.init(0, 0.05, -0.035)), p_shl.add(Vec3.init(0, 0.072, -0.048)), .{ 0.092, 0.102 }, .{ 0.068, 0.078 }, 6, st_trim, .shell_l);
-            // Minimal right shoulder strap (`shell_r`) for clear asymmetry
-            try mu.addBox(out, Vec3.init(sh_r.x, sh_r.y + 0.025, sh_r.z + 0.015), Vec3.init(1, 0, 0), Vec3.init(0, 0.96, 0.28), .{ 0.072, 0.022, 0.068 }, st_armor, .shell_r);
+            // 1) Crisp Mandarin collar top bronze rim + 4 refined horizontal antique champagne-bronze frog clasps on chest
+            const col_rim = [_]mu.RingSpec{
+                .{ .center = Vec3.init(-0.003, y_neck + 0.022, 0), .rx = sp.neck_rz * s + 0.021, .rz = sp.neck_rx * s + 0.021, .st = st_acc_trim, .b0 = .neck, .w0 = 0.8, .b1 = .chest },
+                .{ .center = Vec3.init(-0.004, y_neck + 0.032, 0), .rx = sp.neck_rz * s + 0.020, .rz = sp.neck_rx * s + 0.020, .st = st_acc_trim, .b0 = .neck, .w0 = 0.8, .b1 = .chest },
+            };
+            try mu.addLoftedTube(out, &col_rim, segs, false, false);
 
-            // 6 sleek beveled shields orbiting lower waist/flanks/back (`shell0..5`), open across front chest & face
-            const shell_angles = [6]f32{ 1.15, 2.02, 2.85, 3.68, 4.48, -1.15 };
-            const shell_sizes = [6][2]f32{ .{ 0.11, 0.18 }, .{ 0.09, 0.14 }, .{ 0.12, 0.20 }, .{ 0.09, 0.15 }, .{ 0.11, 0.17 }, .{ 0.08, 0.13 } };
-            for (shell_angles, shell_sizes, 0..) |ang, sz, si| {
-                const rr: f32 = 0.40;
-                const sc = Vec3.init(@cos(ang) * rr, y_waist + 0.02 + @sin(@as(f32, @floatFromInt(si)) * 1.9) * 0.05, @sin(ang) * rr);
-                const out_n = Vec3.init(@cos(ang), 0, @sin(ang));
+            for (0..4) |ci| {
+                const fc = @as(f32, @floatFromInt(ci)) / 3.0;
+                const cy = y_bust + 0.028 - fc * (y_bust - y_under + 0.048);
+                const cx = chest_rx * (0.97 - 0.04 * fc);
+                const half_z: f32 = 0.056 - 0.007 * fc;
+                try mu.addBox(out, Vec3.init(cx, cy, 0), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.007, 0.0055, half_z }, st_acc_trim, .chest);
+                try mu.addBox(out, Vec3.init(cx + 0.004, cy, -half_z), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.008, 0.009, 0.009 }, st_acc_trim, .chest);
+                try mu.addBox(out, Vec3.init(cx + 0.004, cy, half_z), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.008, 0.009, 0.009 }, st_acc_trim, .chest);
+            }
+            // Faceted glowing amber diamond brooch pinned at the Mandarin collar throat + sculpted shoulder lapel piping (focuses detail cleanly in upper fifth!)
+            const throat_p = Vec3.init(chest_rx * 0.90, y_clav - 0.004, 0);
+            try mu.addFacetedGem(out, throat_p, Vec3.init(1, 0.15, 0), Vec3.init(0, 1, 0), 0.026, 0.038, 0.014, st_acc_trim, .chest);
+            try mu.addFacetedGem(out, throat_p.add(Vec3.init(0.009, 0, 0)), Vec3.init(1, 0.15, 0), Vec3.init(0, 1, 0), 0.018, 0.028, 0.014, st_accent, .chest);
+            for ([2]f32{ -1.0, 1.0 }) |sd| {
+                const l0 = Vec3.init(chest_rx * 0.82, y_clav - 0.010, sd * 0.055);
+                const l1 = Vec3.init(chest_rx * 0.93, y_under + 0.020, sd * 0.095);
+                try mu.addOrientedPrism(out, l0, l1, Vec3.init(1, 0, 0), .{ 0.007, 0.008 }, .{ 0.006, 0.006 }, 4, st_bronze_sec, .chest);
+            }
+            // Left-cuff amber diamond accent on gauntlet (asymmetric flourish)
+            try mu.addFacetedGem(out, wr_l.add(Vec3.init(0.050, 0.045, -0.015)), Vec3.init(0.9, 0, -0.4), Vec3.init(0, 1, 0), 0.014, 0.022, 0.012, st_accent, .fore_l);
+
+            // 2) Dominant LEFT 3-tiered sculptural mountain-ridge champagne-bronze pauldron (`shell_l`, -Z side — bold asymmetric hero silhouette!)
+            const p_shl = Vec3.init(sh_l.x, sh_l.y + 0.052, sh_l.z - 0.068);
+            // Dark obsidian armored base under-cup
+            try mu.addOctPrism(out, p_shl.add(Vec3.init(0, -0.065, 0.018)), p_shl.add(Vec3.init(0, 0.048, -0.036)), .{ 0.145, 0.168 }, .{ 0.106, 0.120 }, 6, st_dark_iron, .shell_l);
+            // Three overlapping stepped bronze lames cascading down the upper left arm
+            const lames = [_]struct { dy: f32, dz: f32, rx: f32, rz: f32 }{
+                .{ .dy = 0.038, .dz = -0.028, .rx = 0.142, .rz = 0.155 },
+                .{ .dy = -0.020, .dz = -0.058, .rx = 0.132, .rz = 0.136 },
+                .{ .dy = -0.076, .dz = -0.078, .rx = 0.116, .rz = 0.114 },
+            };
+            for (lames) |lm| {
+                const lp = p_shl.add(Vec3.init(0, lm.dy, lm.dz));
+                try mu.addOrientedPrism(out, lp.add(Vec3.init(0, -0.026, 0.014)), lp.add(Vec3.init(0, 0.020, -0.022)), Vec3.init(1, 0, 0), .{ lm.rx, lm.rz }, .{ lm.rx * 0.84, lm.rz * 0.82 }, 6, st_bronze_sec, .shell_l);
+                try mu.addOrientedPrism(out, lp.add(Vec3.init(0, -0.038, 0.018)), lp.add(Vec3.init(0, -0.024, 0.012)), Vec3.init(1, 0, 0), .{ lm.rx * 0.90, lm.rz * 0.88 }, .{ lm.rx * 0.96, lm.rz * 0.94 }, 6, st_dark_iron, .shell_l);
+            }
+            // Towering swept mountain-peak bronze blade-crests + small amber boss gem crowning the left pauldron
+            try mu.addOrientedPrism(out, p_shl.add(Vec3.init(0.010, 0.044, 0.018)), p_shl.add(Vec3.init(-0.024, 0.225, -0.082)), Vec3.init(1, 0, 0), .{ 0.078, 0.028 }, .{ 0.008, 0.006 }, 4, st_acc_trim, .shell_l);
+            try mu.addOrientedPrism(out, p_shl.add(Vec3.init(-0.034, 0.032, -0.018)), p_shl.add(Vec3.init(-0.078, 0.172, -0.125)), Vec3.init(1, 0, 0), .{ 0.058, 0.022 }, .{ 0.006, 0.005 }, 4, st_bronze_sec, .shell_l);
+            try mu.addOrientedPrism(out, p_shl.add(Vec3.init(0.052, 0.026, -0.012)), p_shl.add(Vec3.init(0.072, 0.148, -0.112)), Vec3.init(1, 0, 0), .{ 0.048, 0.020 }, .{ 0.006, 0.005 }, 4, st_bronze_sec, .shell_l);
+            try mu.addFacetedGem(out, p_shl.add(Vec3.init(0.095, 0.025, -0.055)), Vec3.init(0.82, 0.22, -0.52), Vec3.init(0, 1, 0), 0.020, 0.028, 0.015, st_accent, .shell_l);
+
+            // 3) Sleeker compact RIGHT champagne-bronze pauldron (`shell_r`, +Z side — crisp contrast against towering shell_l)
+            const p_shr = Vec3.init(sh_r.x, sh_r.y + 0.028, sh_r.z + 0.022);
+            try mu.addOrientedPrism(out, p_shr.add(Vec3.init(0, -0.010, -0.006)), p_shr.add(Vec3.init(0, 0.028, 0.018)), Vec3.init(1, 0, 0), .{ 0.080, 0.082 }, .{ 0.058, 0.060 }, 6, st_bronze_sec, .shell_r);
+            try mu.addOrientedPrism(out, p_shr.add(Vec3.init(-0.006, 0.024, 0.002)), p_shr.add(Vec3.init(-0.020, 0.082, 0.038)), Vec3.init(1, 0, 0), .{ 0.034, 0.014 }, .{ 0.005, 0.004 }, 4, st_acc_trim, .shell_r);
+
+            // 4) Six sleek double-beveled diamond floating Mountain-Seal Shields (`shell0..5`):
+            // Strong asymmetric crescent: left flank (-Z) fans wider & higher, right flank (+Z) tucks closer behind hip so front mirror overlap <= 65%!
+            const shield_specs = [6]struct { ang: f32, r: f32, dy: f32, w: f32, h: f32 }{
+                // Left flank (-Z, 3 bold staggered diamonds sweeping wide behind the left pauldron & cloak)
+                .{ .ang = -1.48, .r = 0.72, .dy = 0.02, .w = 0.092, .h = 0.210 },
+                .{ .ang = -1.92, .r = 0.65, .dy = 0.24, .w = 0.084, .h = 0.188 },
+                .{ .ang = -2.24, .r = 0.66, .dy = -0.18, .w = 0.080, .h = 0.172 },
+                // Right flank (+Z, 3 sleeker diamonds tucked closer behind back-right flank)
+                .{ .ang = 2.18, .r = 0.48, .dy = 0.14, .w = 0.072, .h = 0.158 },
+                .{ .ang = 2.56, .r = 0.52, .dy = -0.04, .w = 0.076, .h = 0.168 },
+                .{ .ang = 2.86, .r = 0.50, .dy = -0.22, .w = 0.068, .h = 0.145 },
+            };
+            for (shield_specs, 0..) |sh, si| {
+                const sc = Vec3.init(@cos(sh.ang) * sh.r, y_waist + 0.08 + sh.dy, @sin(sh.ang) * sh.r);
+                const out_n = Vec3.init(@cos(sh.ang), 0.06, @sin(sh.ang)).norm();
                 const sb: GameBone = @enumFromInt(@intFromEnum(GameBone.shell0) + si);
-                try mu.addOctPrism(out, sc.add(Vec3.init(0, -sz[1] * 0.8, 0)), sc.add(Vec3.init(0, sz[1] * 0.8, 0)), .{ 0.018, sz[0] * 0.72 }, .{ 0.018, sz[0] * 0.88 }, 6, st_metal, sb);
-                try mu.addBox(out, sc.add(out_n.mul(0.015)), out_n, Vec3.init(0, 1, 0), .{ 0.008, sz[1] * 0.48, 0.018 }, st_trim, sb);
-                if (si == 2) try mu.addBox(out, sc.add(out_n.mul(0.019)), out_n, Vec3.init(0, 1, 0), .{ 0.008, 0.036, 0.032 }, st_accent, sb);
+                try mu.addDiamondShield(out, sc, out_n, Vec3.init(0, 1, 0), sh.w, sh.h, 0.022, st_dark_iron, st_acc_trim, st_accent, sb);
             }
         },
         .agile_ash => {
@@ -188,16 +260,43 @@ fn addSleeveAndBracer(
     segs: usize,
 ) !void {
     const r_sh: f32 = switch (outfit) {
-        .heavy_warden, .heavy_grit, .overlord_soot, .beast_storm, .brawler_coat => 0.096,
+        .heavy_warden => 0.082,
+        .heavy_grit, .overlord_soot, .beast_storm, .brawler_coat => 0.096,
         .agile_ash, .agile_shard, .duelist_glint, .dancer_plume, .wire_cord => 0.075,
         .warlord_pyre => 0.090,
     };
     const r_el: f32 = switch (outfit) {
-        .heavy_warden, .heavy_grit, .overlord_soot, .beast_storm, .brawler_coat => 0.078,
+        .heavy_warden => 0.068,
+        .heavy_grit, .overlord_soot, .beast_storm, .brawler_coat => 0.078,
         .agile_ash, .agile_shard, .duelist_glint, .dancer_plume, .wire_cord => 0.063,
         .warlord_pyre => 0.080,
     };
-    const r_wr: f32 = 0.054;
+    const r_wr: f32 = if (outfit == .heavy_warden) 0.048 else 0.054;
+
+    if (outfit == .heavy_warden) {
+        // Tailored matte-black sleeve + dark leather/obsidian gauntlet (low env reflection so it stays deep black, not grey!)
+        const cuff_p = el.add(wr.sub(el).mul(0.32));
+        const st_glove: mu.PartStyle = .{ .col = mu.mix3(st_pri.col, st_metal.col, 0.25), .metal = 0.14, .rough = 0.58, .ao = 0.88, .edge = 0.56, .mat_id = hs.MatId.anime_cloth, .fam_id = hs.Fam.anime_cloth };
+        const sleeve_rings = [_]mu.RingSpec{
+            .{ .center = sh.add(Vec3.init(0, 0.02, 0)), .rx = r_sh, .rz = r_sh, .st = st_pri, .b0 = b_arm },
+            .{ .center = el.add(Vec3.init(0, 0.02, 0)), .rx = r_el, .rz = r_el, .st = st_pri, .b0 = b_arm, .w0 = 0.5, .b1 = b_fore },
+            .{ .center = cuff_p, .rx = r_el * 0.86, .rz = r_el * 0.86, .st = st_pri, .b0 = b_fore },
+        };
+        try mu.addLoftedTube(out, &sleeve_rings, segs, false, false);
+        const bracer_rings = [_]mu.RingSpec{
+            .{ .center = cuff_p, .rx = r_el * 0.94, .rz = r_el * 0.94, .st = st_glove, .b0 = b_fore },
+            .{ .center = wr.add(Vec3.init(0, 0.005, 0)), .rx = r_wr, .rz = r_wr, .st = st_glove, .b0 = b_fore, .w0 = 0.88, .b1 = b_arm },
+        };
+        try mu.addLoftedTube(out, &bracer_rings, segs, false, false);
+        // Separate narrow bronze cuff band right at the top lip of the gauntlet
+        const trim_acc = mu.PartStyle{ .col = st_trim.col, .metal = 0.86, .rough = 0.28, .ao = 0.95, .edge = 0.72, .mat_id = hs.MatId.anime_accent, .fam_id = hs.Fam.anime_metal };
+        const cuff_band = [_]mu.RingSpec{
+            .{ .center = cuff_p.add(wr.sub(el).mul(-0.04)), .rx = r_el * 0.97, .rz = r_el * 0.97, .st = trim_acc, .b0 = b_fore },
+            .{ .center = cuff_p.add(wr.sub(el).mul(0.06)), .rx = r_el * 0.99, .rz = r_el * 0.99, .st = trim_acc, .b0 = b_fore },
+        };
+        try mu.addLoftedTube(out, &cuff_band, segs, false, false);
+        return;
+    }
 
     const sleeve_rings = [_]mu.RingSpec{
         .{ .center = sh.add(Vec3.init(0, 0.02, 0)), .rx = r_sh, .rz = r_sh, .st = st_pri, .b0 = b_arm },
@@ -223,6 +322,7 @@ fn addTrouserAndBoot(
     b_thigh: GameBone,
     b_shin: GameBone,
     b_foot: GameBone,
+    outfit: hs.OutfitStyle,
     sp: spec.CharSpec,
     s: f32,
     st_drk: mu.PartStyle,
@@ -230,10 +330,34 @@ fn addTrouserAndBoot(
     st_trim: mu.PartStyle,
     segs: usize,
 ) !void {
-    const r_th = @max(sp.thigh_rx, sp.thigh_rz) * s + 0.024;
-    const r_kn = sp.knee_r * s + 0.020;
-    const r_ca = @max(sp.calf_rx, sp.calf_rz) * s + 0.021;
-    const r_ak = @max(sp.ankle_rx, sp.ankle_rz) * s + 0.018;
+    const r_th = @max(sp.thigh_rx, sp.thigh_rz) * s + (if (outfit == .heavy_warden) @as(f32, 0.018) else 0.024);
+    const r_kn = sp.knee_r * s + (if (outfit == .heavy_warden) @as(f32, 0.014) else 0.020);
+    const r_ca = @max(sp.calf_rx, sp.calf_rz) * s + (if (outfit == .heavy_warden) @as(f32, 0.016) else 0.021);
+    const r_ak = @max(sp.ankle_rx, sp.ankle_rz) * s + (if (outfit == .heavy_warden) @as(f32, 0.014) else 0.018);
+
+    if (outfit == .heavy_warden) {
+        // V3 sleek tailored matte-black trousers + sculpted obsidian armored knee-boots (ZERO smeared yellow shin blob!)
+        const trouser_rings = [_]mu.RingSpec{
+            .{ .center = kn.add(Vec3.init(0, -0.02, 0)), .rx = r_kn * 0.96, .rz = r_kn * 0.96, .st = st_drk, .b0 = b_shin, .w0 = 0.4, .b1 = b_thigh },
+            .{ .center = hp.add(Vec3.init(0, -0.02, 0)), .rx = r_th, .rz = r_th, .st = st_drk, .b0 = b_thigh },
+        };
+        try mu.addLoftedTube(out, &trouser_rings, segs, false, false);
+
+        const st_boot: mu.PartStyle = .{ .col = mu.mix3(st_drk.col, st_metal.col, 0.30), .metal = 0.16, .rough = 0.56, .ao = 0.88, .edge = 0.56, .mat_id = hs.MatId.anime_cloth, .fam_id = hs.Fam.anime_cloth };
+        const boot_rings = [_]mu.RingSpec{
+            .{ .center = ak, .rx = r_ak * 1.06, .rz = r_ak * 1.04, .st = st_boot, .b0 = b_shin, .w0 = 0.85, .b1 = b_foot },
+            .{ .center = ak.add(kn.sub(ak).mul(0.58)), .rx = r_ca * 1.06, .rz = r_ca * 1.04, .st = st_boot, .b0 = b_shin },
+            .{ .center = kn.add(Vec3.init(0.008, 0.015, 0)), .rx = r_kn * 1.08, .rz = r_kn * 1.04, .st = st_boot, .b0 = b_shin, .w0 = 0.72, .b1 = b_thigh },
+        };
+        try mu.addLoftedTube(out, &boot_rings, segs, false, false);
+        // Sharp sculpted front knee-cop crest on the high-boot (matching warden_v3_concept, kept matte dark for clean legs)
+        try mu.addOrientedPrism(out, kn.add(Vec3.init(r_kn * 0.86, -0.07, 0)), kn.add(Vec3.init(r_kn * 1.02, 0.075, 0)), Vec3.init(1, 0, 0), .{ 0.018, 0.044 }, .{ 0.008, 0.014 }, 4, st_boot, b_shin);
+        // Contoured dark armored boot foot with tapered toe
+        const foot_b = Vec3.init(ak.x + 0.025, ak.y * 0.42, ak.z);
+        const foot_t = Vec3.init(ak.x + sp.foot_len * s * 0.88, ak.y * 0.28, ak.z);
+        try mu.addOrientedPrism(out, foot_b, foot_t, Vec3.init(0, 1, 0), .{ ak.y * 0.46, r_ak * 1.08 }, .{ ak.y * 0.22, r_ak * 0.72 }, 6, st_boot, b_foot);
+        return;
+    }
 
     const leg_rings = [_]mu.RingSpec{
         .{ .center = ak, .rx = r_ak * 1.08, .rz = r_ak * 1.08, .st = st_metal, .b0 = b_shin, .w0 = 0.85, .b1 = b_foot },
@@ -265,14 +389,13 @@ fn addBattleSkirts(
     const Tone = enum { pri, drk, trim, armor };
     const P = struct { a: f32, w: f32, l: f32, fl: f32 = 0.10, t: f32 = 0.014, y: f32 = 0, tone: Tone = .pri };
     const panels: []const P = switch (outfit) {
-        // 重甲: hard plates over a cloth layer, open in front, long behind.
+        // 重甲 (Warden V3): sleek tailored V-split matte-obsidian coat flaps hugging upper thighs so long dark boots read cleanly!
         .heavy_warden => &.{
-            .{ .a = 0.0, .w = 0.09, .l = 0.50, .fl = 0.06, .tone = .drk },
-            .{ .a = pi, .w = 0.20, .l = 0.54, .fl = 0.10, .tone = .drk },
-            .{ .a = -0.55, .w = 0.12, .l = 0.34, .fl = 0.14, .t = 0.030, .tone = .armor },
-            .{ .a = 0.62, .w = 0.11, .l = 0.30, .fl = 0.14, .t = 0.030, .tone = .armor },
-            .{ .a = -1.55, .w = 0.15, .l = 0.40, .fl = 0.18, .t = 0.030, .tone = .armor },
-            .{ .a = 1.50, .w = 0.13, .l = 0.36, .fl = 0.16, .t = 0.030, .tone = .armor },
+            .{ .a = -0.36, .w = 0.085, .l = 0.24, .fl = 0.03, .t = 0.012, .tone = .pri },
+            .{ .a = 0.36, .w = 0.085, .l = 0.24, .fl = 0.03, .t = 0.012, .tone = .pri },
+            .{ .a = -1.42, .w = 0.095, .l = 0.28, .fl = 0.05, .t = 0.012, .tone = .pri },
+            .{ .a = 1.42, .w = 0.095, .l = 0.28, .fl = 0.05, .t = 0.012, .tone = .pri },
+            .{ .a = pi, .w = 0.16, .l = 0.34, .fl = 0.05, .t = 0.012, .tone = .drk },
         },
         .heavy_grit => &.{
             .{ .a = pi, .w = 0.22, .l = 0.40, .fl = 0.12, .tone = .drk },
@@ -378,9 +501,106 @@ fn addTeamCape(
     y_clav: f32,
     chest_rx: f32,
     chest_rz: f32,
+    st_pri: mu.PartStyle,
     st_team: mu.PartStyle,
     st_trim: mu.PartStyle,
 ) !void {
+    if (outfit == .heavy_warden) {
+        // V3 asymmetric grand sweeping two-sided obsidian mantle:
+        // Matte velvet-black outside with deep team-dyed hem & left shoulder cowl + vivid imperial cobalt-sapphire team lining inside!
+        // Asymmetrically biased to the LEFT (-Z) under the towering mountain pauldron so front mirror overlap drops <= 65% and top-down team % hits 7-10%.
+        const st_team_hem: mu.PartStyle = .{ .col = st_pri.col, .rough = 0.58, .ao = 0.94, .mat_id = hs.MatId.anime_cloth_team, .fam_id = hs.Fam.anime_cloth, .team_frac = 0.86 };
+        const steps = 5;
+        var main_nodes: [steps]mu.TwoFaceNode = undefined;
+        const len_main: f32 = 1.16;
+        for (0..steps) |i| {
+            const f = @as(f32, @floatFromInt(i)) / @as(f32, steps - 1);
+            const drop = f * len_main;
+            const back = -chest_rx - 0.045 - 0.29 * f - 0.04 * @sin(f * std.math.pi);
+            const w = 0.19 + 0.19 * f;
+            const z_bias = -0.07 - 0.14 * f; // sweeps asymmetrically toward LEFT (-Z)
+            const b: GameBone = @enumFromInt(@intFromEnum(GameBone.cape0) + i);
+            const b_prev: GameBone = if (i == 0) .chest else @enumFromInt(@intFromEnum(GameBone.cape0) + i - 1);
+            // Keep center-back stately obsidian with a subtle cobalt hem fade; side wings carry the top-down team band (hits ~8% team, ~64% base).
+            const outer_st = if (i == steps - 1) st_team_hem else st_pri;
+            main_nodes[i] = .{
+                .p = Vec3.init(back, y_clav + 0.015 - drop, z_bias),
+                .right = Vec3.init(0, 0, 1),
+                .half_w = w,
+                .thick = 0.014,
+                .st_front = outer_st,
+                .st_back = st_team,
+                .st_edge = st_team_hem,
+                .b0 = b,
+                .w0 = if (i == 0) 0.72 else 0.80,
+                .b1 = b_prev,
+                .arch = 0.05 * f,
+            };
+        }
+        try mu.addTwoFaceRibbon(out, &main_nodes);
+
+        // Sweeping LEFT side-wing (-Z): broad & dramatic with open vivid cobalt-sapphire lining clearly visible from front & top-down!
+        {
+            var wnodes: [steps]mu.TwoFaceNode = undefined;
+            const len_l: f32 = 1.28;
+            for (0..steps) |i| {
+                const f = @as(f32, @floatFromInt(i)) / @as(f32, steps - 1);
+                const drop = f * len_l;
+                const back = -chest_rx - 0.01 - 0.15 * f;
+                const z_pos = -(chest_rz * 0.96 + 0.29 * f + 0.10 * f * f);
+                const w = 0.110 + 0.145 * f * (1.0 - 0.16 * f * f);
+                const b: GameBone = @enumFromInt(@intFromEnum(GameBone.cape0) + i);
+                const b_prev: GameBone = if (i == 0) .chest else @enumFromInt(@intFromEnum(GameBone.cape0) + i - 1);
+                const r_dir = Vec3.init(-(0.58 + 0.12 * f), 0, 0.80).norm();
+                wnodes[i] = .{
+                    .p = Vec3.init(back, y_clav + 0.010 - drop, z_pos),
+                    .right = r_dir,
+                    .half_w = w,
+                    .thick = 0.012,
+                    .st_front = if (i == 0 or i >= steps - 2) st_team_hem else st_pri,
+                    .st_back = st_team,
+                    .st_edge = st_team,
+                    .b0 = b,
+                    .w0 = if (i == 0) 0.72 else 0.80,
+                    .b1 = b_prev,
+                    .arch = 0.03 * f,
+                };
+            }
+            try mu.addTwoFaceRibbon(out, &wnodes);
+        }
+
+        // Compact RIGHT side-tail (+Z): tucked sleeker & shorter to keep strong asymmetry & clear space for warhammer!
+        {
+            var wnodes: [steps]mu.TwoFaceNode = undefined;
+            const len_r: f32 = 0.88;
+            for (0..steps) |i| {
+                const f = @as(f32, @floatFromInt(i)) / @as(f32, steps - 1);
+                const drop = f * len_r;
+                const back = -chest_rx - 0.03 - 0.12 * f;
+                const z_pos = chest_rz * 0.78 + 0.06 * f;
+                const w = 0.062 + 0.045 * f * (1.0 - 0.25 * f * f);
+                const b: GameBone = @enumFromInt(@intFromEnum(GameBone.cape0) + i);
+                const b_prev: GameBone = if (i == 0) .chest else @enumFromInt(@intFromEnum(GameBone.cape0) + i - 1);
+                const r_dir = Vec3.init(0.45, 0, 0.89).norm();
+                wnodes[i] = .{
+                    .p = Vec3.init(back, y_clav - 0.005 - drop, z_pos),
+                    .right = r_dir,
+                    .half_w = w,
+                    .thick = 0.011,
+                    .st_front = if (i >= steps - 2) st_team_hem else st_pri,
+                    .st_back = st_team,
+                    .st_edge = st_pri,
+                    .b0 = b,
+                    .w0 = if (i == 0) 0.72 else 0.80,
+                    .b1 = b_prev,
+                    .arch = 0.018 * f,
+                };
+            }
+            try mu.addTwoFaceRibbon(out, &wnodes);
+        }
+        return;
+    }
+
     const CapeCfg = struct { w0: f32, w1: f32, len: f32, z_off: f32 };
     const cfg: CapeCfg = switch (outfit) {
         // 重甲: broad capes.
@@ -421,5 +641,4 @@ fn addTeamCape(
         };
     }
     try mu.addThickRibbon(out, &nodes);
-    _ = chest_rz;
 }

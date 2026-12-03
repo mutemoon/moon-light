@@ -24,7 +24,7 @@ pub const attack_b: Clip = .{ .hit = 0.30, .blend_out = 0.18, .keys = &.{
     .{ .t = 0.80, .e = .io, .p = stance },
 } };
 
-/// Q 开片: wind the whole vat around, heave the mill from far right to far left along the ground.
+/// Q 裂岳: wind the torso around, heave the warhammer from far right to far left along the ground.
 pub const q: Clip = .{ .hit = 0.34, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.20, .e = .out, .p = .{ .hip = .{ -0.08, -0.13, 0.06 }, .hip_r = .{ 0, 0, -0.45 }, .spine = .{ -0.08, 0, -0.32 }, .chest = .{ -0.04, 0.10, -0.42 }, .head = .{ 0.06, 0, 0.9 }, .hand_r = .{ -0.28, -0.30, 0.35 }, .weapon = .{ 1.75, 0.35, 0 }, .hand_l = .{ 0.46, -0.10, 0.14 }, .foot_l = .{ 0.22, 0.10, -0.21 }, .foot_r = .{ -0.19, 0.10, 0.22 }, .fx = .{ 0.5, 0, 0 } } },
@@ -35,7 +35,7 @@ pub const q: Clip = .{ .hit = 0.34, .keys = &.{
     .{ .t = 0.92, .e = .io, .p = stance },
 } };
 
-/// W 弥合: plant the mill, pull the sherd shield over the heart, then breathe the seams shut.
+/// W 磐壁: plant the warhammer, draw the diamond shields inward over the heart, then lock the bastion guard.
 pub const w: Clip = .{ .hit = 0.24, .blend_out = 0.28, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.16, .e = .out, .p = .{ .hip = .{ -0.03, -0.16, 0.00 }, .spine = .{ -0.24, 0, 0 }, .chest = .{ -0.26, 0, 0.10 }, .head = .{ -0.22, 0, 0 }, .hand_r = .{ 0.28, -0.37, -0.02 }, .weapon = .{ 3.14, 0, 0 }, .hand_l = .{ 0.44, -0.10, 0.28 }, .fx = .{ 0.3, 0.2, 0 } } },
@@ -44,7 +44,7 @@ pub const w: Clip = .{ .hit = 0.24, .blend_out = 0.28, .keys = &.{
     .{ .t = 0.80, .e = .io, .p = stance },
 } };
 
-/// E 倾窑: rock back on the heel, chimneys vent, then topple forward behind the shield and stay there.
+/// E 破关: rock back on the heel, brace the left pauldron, then surge forward behind the shield and slam down.
 pub const e: Clip = .{ .hit = 0.24, .blend_out = 0.25, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.18, .e = .out, .p = .{ .hip = .{ -0.16, -0.12, 0.00 }, .hip_r = .{ 0.10, 0, 0 }, .spine = .{ 0.16, 0, 0 }, .chest = .{ 0.16, 0, 0.10 }, .head = .{ -0.2, 0, 0 }, .hand_r = .{ -0.28, -0.26, 0.22 }, .weapon = .{ 1.7, 0.2, 0 }, .hand_l = .{ 0.36, -0.14, 0.10 }, .foot_r = .{ -0.24, 0.10, 0.19 }, .foot_l = .{ 0.16, 0.14, -0.16 }, .toe = .{ 0, 0.5, 0 }, .fx = .{ 0.8, 0, 0 } } },
@@ -59,7 +59,7 @@ pub const bash: Clip = .{ .hit = 0, .blend_in = 0.02, .blend_out = 0.2, .keys = 
     .{ .t = 0.50, .e = .io, .p = stance },
 } };
 
-/// R 碎身: raise the mill, hold, bring it down on the ground between his own feet. The shell goes with it.
+/// R 镇岳阵: raise the warhammer, hold, slam it down between his feet as the six diamond shields expand outward.
 pub const r: Clip = .{ .hit = 0.60, .blend_out = 0.3, .keys = &.{
     .{ .t = 0, .p = stance },
     .{ .t = 0.14, .e = .out, .p = .{ .hip = .{ -0.02, -0.17, 0.00 }, .spine = .{ -0.2, 0, -0.2 }, .chest = .{ -0.2, 0, -0.2 }, .head = .{ -0.1, 0, 0.1 }, .hand_r = .{ 0.09, -0.40, 0.13 }, .weapon = .{ 2.8, 0.1, 0 }, .hand_l = .{ 0.30, -0.34, -0.14 }, .fx = .{ 0.4, 0, 0 } } },
