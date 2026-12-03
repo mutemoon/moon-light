@@ -114,6 +114,10 @@ pub fn fbmTile(u: f32, v: f32, ncell: i32, seed: u32, oct: u32) f32 {
 pub const Cell = struct { f1: f32, f2: f32, id: u32, cx: f32, cy: f32 };
 /// Cellular noise: distance to nearest and second-nearest jittered points; `jit` 0..1.
 pub fn cells(x: f32, y: f32, seed: u32, jit: f32) Cell {
+    return cellsP(x, y, seed, jit, 0);
+}
+/// `cells` that repeats every `px` cells along x (0 = no wrap), for textures that wrap around a shell.
+pub fn cellsP(x: f32, y: f32, seed: u32, jit: f32, px: i32) Cell {
     const ix: i32 = @intFromFloat(@floor(x));
     const iy: i32 = @intFromFloat(@floor(y));
     var r: Cell = .{ .f1 = 9, .f2 = 9, .id = 0, .cx = 0, .cy = 0 };
@@ -123,14 +127,15 @@ pub fn cells(x: f32, y: f32, seed: u32, jit: f32) Cell {
         while (dx <= 1) : (dx += 1) {
             const cx = ix + dx;
             const cy = iy + dy;
-            const px = @as(f32, @floatFromInt(cx)) + 0.5 + (hash(cx, cy, seed) - 0.5) * jit;
-            const py = @as(f32, @floatFromInt(cy)) + 0.5 + (hash(cx, cy, seed +% 17) - 0.5) * jit;
-            const d = len(x - px, y - py);
+            const hx = if (px > 0) @mod(cx, px) else cx;
+            const fpx = @as(f32, @floatFromInt(cx)) + 0.5 + (hash(hx, cy, seed) - 0.5) * jit;
+            const py = @as(f32, @floatFromInt(cy)) + 0.5 + (hash(hx, cy, seed +% 17) - 0.5) * jit;
+            const d = len(x - fpx, y - py);
             if (d < r.f1) {
                 r.f2 = r.f1;
                 r.f1 = d;
-                r.id = hashu(@bitCast(cx), @bitCast(cy), seed);
-                r.cx = px;
+                r.id = hashu(@bitCast(hx), @bitCast(cy), seed);
+                r.cx = fpx;
                 r.cy = py;
             } else if (d < r.f2) r.f2 = d;
         }

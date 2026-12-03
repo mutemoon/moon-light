@@ -6,7 +6,7 @@ const vk = @import("vk.zig");
 
 pub const max_decals: usize = 2048;
 pub const max_particles: usize = 8192;
-pub const max_ribbons: usize = 1024;
+pub const max_ribbons: usize = 8192;
 pub const decal_verts: u32 = 12 * 12 * 6;
 
 pub const ParticleCounts = struct { base: usize, top: usize };
@@ -35,7 +35,7 @@ pub const Pipelines = struct {
 };
 
 pub fn createPipelines(dev: c.VkDevice, layout: c.VkPipelineLayout, color_format: c.VkFormat, depth_format: c.VkFormat, samples: u32, comptime sh: Shaders) !Pipelines {
-    var inst: [5]c.VkVertexInputAttributeDescription = undefined;
+    var inst: [8]c.VkVertexInputAttributeDescription = undefined;
     for (&inst, 0..) |*a, i| a.* = .{
         .location = @intCast(i),
         .binding = 0,

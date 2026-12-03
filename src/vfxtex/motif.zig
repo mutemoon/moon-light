@@ -206,7 +206,7 @@ pub fn ring(comptime o: RingO) Gen {
             if (o.ticks > 0) {
                 const k: f32 = @floatFromInt(o.ticks);
                 const ss = s * k + (F.noise(s * k, 1, p.seed) - 0.5) * 0.8;
-                const id: u32 = @intFromFloat(@floor(ss));
+                const id: u32 = @intCast(@mod(@as(i32, @intFromFloat(@floor(ss))), @as(i32, @intCast(o.ticks))));
                 const keep = F.rnd(id, p.seed) > 0.2;
                 const l = o.tick_len * (0.5 + F.rnd(id + 99, p.seed));
                 const tw = 0.014 * k / (tau * @max(r, 0.1));
@@ -588,6 +588,31 @@ pub fn claw(comptime o: ClawO) Gen {
 }
 
 // ------------------------------------------------------------------ ground glyphs
+
+// ------------------------------------------------------------------ shell veils (wrap around u; v = 1 is the base)
+
+pub const VeilO = struct { cells: i32 = 0, crack_w: f32 = 0.035, streaks: i32 = 9, base: f32 = 0.6, film: f32 = 0.1, jit: f32 = 0.9 };
+/// A glowing skin for 3D shells: thin film, vertical flow streaks, optional crack web, a hot band at the base.
+pub fn veil(comptime o: VeilO) Gen {
+    return struct {
+        fn f(p: P) Px {
+            const u = p.u;
+            const v = p.v;
+            const film = o.film * (0.55 + 0.9 * F.fbmTile(u, v, 4, p.seed, 3));
+            const st = std.math.pow(f32, flowTile(u, v * 0.35, o.streaks, 2, p.seed +% 3), 3) * 1.4;
+            var web: f32 = 0;
+            if (o.cells > 0) {
+                const n: f32 = @floatFromInt(o.cells);
+                const c = F.cellsP(u * n, v * n * 0.55, p.seed +% 11, o.jit, o.cells);
+                web = F.band(c.f2 - c.f1, 0, o.crack_w, 0.03) * (0.6 + 0.4 * F.rnd(c.id, p.seed));
+            }
+            const base = sstep(0.72, 1.0, v) * o.base;
+            const top = sstep(0.0, 0.18, v);
+            const s = @max(film + st * 0.3 + base, web) * top;
+            return px4(s, web * 0.95 + base * 0.7 + st * 0.25, F.fbmTile(u, v, 3, p.seed +% 5, 4) * 0.8 + (1 - v) * 0.2, flowTile(u, v, 6, 3, p.seed +% 9));
+        }
+    }.f;
+}
 
 pub const Motif = enum { seams, moon_phases, kiln, bolts, feathers, bamboo, flames, threads, axes, fists, needles, snow, none };
 pub const SigilO = struct { rings: [3]f32 = .{ 0.92, 0.70, 0 }, spokes: u32 = 0, motif: Motif = .none, motif_n: u32 = 6, rough: f32 = 0.4 };
