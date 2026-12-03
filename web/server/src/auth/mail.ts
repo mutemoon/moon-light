@@ -9,7 +9,7 @@ export interface Mail {
 
 const CRLF = "\r\n";
 const LINE = 76;
-const CLIENT_NAME = "moon-server";
+const CLIENT_NAME = "moba-server";
 
 const required = (value: string | undefined, name: string): string => {
   if (value === undefined || value === "") throw new Error(`${name} is not set`);

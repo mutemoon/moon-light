@@ -62,13 +62,13 @@ export class Server {
   }
 
   static async start(vars: Record<string, string> = {}): Promise<Server> {
-    const dir = mkdtempSync(join(tmpdir(), "moon-server-"));
+    const dir = mkdtempSync(join(tmpdir(), "moba-server-"));
     const port = await freePort();
     const env = {
       ...process.env,
       HOST: "127.0.0.1",
       PORT: String(port),
-      DATABASE_PATH: join(dir, "moon.sqlite"),
+      DATABASE_PATH: join(dir, "moba.sqlite"),
       MIGRATIONS_DIR: join(ROOT, "migrations"),
       SITE_ORIGINS: "http://localhost:5391",
       SITE_URL: "http://localhost:5391",
@@ -79,7 +79,7 @@ export class Server {
     };
     const child = spawn(process.execPath, ["--experimental-strip-types", ENTRY], { cwd: ROOT, env, detached: true });
     const server = new Server(`http://127.0.0.1:${port}`, dir, child);
-    await until("moon-server", () => fetch(`${server.base}/health`).then((r) => r.ok).catch(() => false), START_TIMEOUT_MS).catch((e) => {
+    await until("moba-server", () => fetch(`${server.base}/health`).then((r) => r.ok).catch(() => false), START_TIMEOUT_MS).catch((e) => {
       throw new Error(`${e}\n${server.output}`);
     });
     return server;

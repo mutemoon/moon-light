@@ -37,7 +37,7 @@ pub fn build(b: *std.Build) void {
     });
     mod.addImport("c", c.createModule());
     const config = b.addOptions();
-    config.addOption([]const u8, "control", b.option([]const u8, "control", "Control plane address built into the client; empty = no lobby") orelse "https://117.72.214.5/moon");
+    config.addOption([]const u8, "control", b.option([]const u8, "control", "Control plane address built into the client; empty = no lobby") orelse "https://117.72.214.5/moba");
     config.addOption([]const u8, "update_url", b.option([]const u8, "update-url", "Where packaged clients look for updates; empty = never") orelse "");
     config.addOption([]const u8, "update_key", b.option([]const u8, "update-key", "Release public key, hex") orelse "");
     config.addOption(u32, "build", b.option(u32, "build", "Build number of a packaged client") orelse 0);

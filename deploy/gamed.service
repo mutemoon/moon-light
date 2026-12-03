@@ -1,11 +1,11 @@
-# systemd unit for the dedicated server. Rooms come from /etc/moon-gamed.env: ARGS="--port 27600 --wait 2 --code ..."
+# systemd unit for the dedicated server. Rooms come from /etc/moba-gamed.env: ARGS="--port 27600 --wait 2 --code ..."
 [Unit]
-Description=moon-moba game server
+Description=moba game server
 After=network-online.target
 
 [Service]
-EnvironmentFile=/etc/moon-gamed.env
-ExecStart=/opt/moon-gamed/moba-gamed $ARGS
+EnvironmentFile=/etc/moba-gamed.env
+ExecStart=/opt/moba-gamed/moba-gamed $ARGS
 DynamicUser=yes
 Restart=always
 RestartSec=2

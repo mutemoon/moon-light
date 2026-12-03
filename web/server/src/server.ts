@@ -16,13 +16,13 @@ const SWEEP_INTERVAL_MS = 6 * 3600 * 1000;
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 const port = Number.parseInt(process.env["PORT"] ?? String(DEFAULT_PORT), 10);
 const hostname = process.env["HOST"] ?? DEFAULT_HOST;
-const databasePath = process.env["DATABASE_PATH"] ?? path.resolve(currentDir, "../.data/moon.sqlite");
+const databasePath = process.env["DATABASE_PATH"] ?? path.resolve(currentDir, "../.data/moba.sqlite");
 const migrationsDir = process.env["MIGRATIONS_DIR"] ?? path.resolve(currentDir, "../migrations");
 
 const { sqlite, db } = openSqliteDatabase(databasePath);
 const migrationResult = runSqlMigrations(sqlite, migrationsDir);
 if (migrationResult.applied.length > 0) {
-  console.log(`[moon-server] Applied migrations: ${migrationResult.applied.join(", ")}`);
+  console.log(`[moba-server] Applied migrations: ${migrationResult.applied.join(", ")}`);
 }
 
 const mailMode = process.env["MAIL_MODE"] === "smtp" ? "smtp" : "log";
@@ -46,7 +46,7 @@ const rejectUpgrade = (socket: { write(chunk: string): boolean; destroy(): void 
 };
 
 const server = serve({ fetch: (request) => app.fetch(request, env), hostname, port }, (info) => {
-  console.log(`[moon-server] Listening on http://${info.address}:${info.port}`);
+  console.log(`[moba-server] Listening on http://${info.address}:${info.port}`);
 });
 
 server.on("upgrade", (req, socket, head) => {
