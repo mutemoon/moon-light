@@ -377,6 +377,14 @@ pub fn main(init: std.process.Init) !void {
         var mx: f64 = 0;
         var my: f64 = 0;
         c.glfwGetCursorPos(win, &mx, &my);
+        // GLFW reports the cursor in window points; UI, picking and the swapchain are in framebuffer pixels (2x on Retina).
+        var win_w: c_int = 1;
+        var win_h: c_int = 1;
+        c.glfwGetWindowSize(win, &win_w, &win_h);
+        const px_x: f64 = @as(f64, @floatFromInt(swap.ext.width)) / @as(f64, @floatFromInt(@max(win_w, 1)));
+        const px_y: f64 = @as(f64, @floatFromInt(swap.ext.height)) / @as(f64, @floatFromInt(@max(win_h, 1)));
+        mx *= px_x;
+        my *= px_y;
         g_st.cursor_x = mx;
         g_st.cursor_y = my;
 
@@ -409,8 +417,9 @@ pub fn main(init: std.process.Init) !void {
         if (!g_in.r_down) g_st.lighting = false;
 
         if (g_st.has_mouse) {
-            const dx: f32 = @floatCast(mx - g_st.last_x);
-            const dy: f32 = @floatCast(my - g_st.last_y);
+            // Orbit/light speed stays per window point, independent of display scale.
+            const dx: f32 = @floatCast((mx - g_st.last_x) / px_x);
+            const dy: f32 = @floatCast((my - g_st.last_y) / px_y);
             if (g_st.orbiting) {
                 g_st.yaw -= dx * 0.008;
                 g_st.pitch = std.math.clamp(g_st.pitch + dy * 0.008, -1.2, 1.2);
