@@ -20,6 +20,7 @@ const pi = std.math.pi;
 const hue = style.hue[@intFromEnum(data.HeroKind.glint)];
 const T = vfx.vt.glint;
 const tx = vfx.tex;
+const swing_tex = tx(T, .swing, .{});
 const gold = style.gold;
 const moon = style.moon;
 /// The parry dome: snaps up, stays thin and taut, brightens as the riposte window closes.
@@ -142,11 +143,11 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         if (swing and active and st.nt >= 3) {
             const col = if (gk.e_hits == 1 or c == &clips.w_rip) gold else m3(gold, moon, 0.40);
             const w_rib: f32 = if (c == &clips.w_rip or c == &clips.r) 0.30 else 0.22;
-            v.ribbon(b, st.trail[0..@min(st.nt, 20)], w_rib, 0.22, col, 1.25);
+            v.ribbonT(b, swing_tex, st.trail[0..@min(st.nt, 20)], w_rib, 0.22, col, 1.25);
         }
     }
     if (dash != null and st.nt >= 3) {
-        v.ribbon(b, st.trail[0..@min(st.nt, 16)], 0.22, 0.18, m3(gold, moon, 0.35), 1.15);
+        v.ribbonT(b, swing_tex, st.trail[0..@min(st.nt, 16)], 0.22, 0.18, m3(gold, moon, 0.35), 1.15);
     }
 
     // E 连刺 active blade edge highlight.

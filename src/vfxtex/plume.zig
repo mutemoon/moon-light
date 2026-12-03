@@ -5,7 +5,7 @@ const E = root.Entry;
 
 pub const id = "plume";
 pub const title = "翎 · 瓷羽伶";
-pub const T = enum { strike, feather, quill, dart, screen, screen_sweep, link, link_glow, mark, mark_crack, field, field_ring, chime, hit };
+pub const T = enum { strike, feather, quill, dart, screen, screen_sweep, link, link_glow, mark, mark_crack, field, field_ring, chime, hit, swing };
 pub const list = .{
     .strike = E{ .name = "普攻·翎刃", .slot = .A, .gen = m.leaf(.{ .width = 0.2, .curve = 0.1, .feather = true, .bulge = 0.55 }) },
     .feather = E{ .name = "瓷羽", .slot = .P, .grid = 2, .variants = true, .gen = m.leaf(.{ .width = 0.24, .curve = 0.35, .feather = true, .split = 1, .bulge = 0.6 }) },
@@ -21,4 +21,5 @@ pub const list = .{
     .field_ring = E{ .name = "千片阵·旋羽", .slot = .R, .gen = m.swirl(.{ .arms = 7, .tight = 1.2, .width = 0.3, .hole = 0.3 }) },
     .chime = E{ .name = "瓷鸣", .slot = .P, .gen = m.ring(.{ .r = 0.6, .w = 0.03, .breaks = 0.3, .ticks = 4, .tick_len = 0.22, .inner = 0.82 }) },
     .hit = E{ .name = "受击·瓷痕", .slot = .hit, .gen = m.burst(.{ .spikes = 5, .long = 0.9, .short = 0.45, .width = 0.08, .core = 0.22, .jag = 0.3 }) },
+    .swing = E{ .name = "翎羽拖尾", .slot = .A, .gen = m.swing(.{ .fibres = 18, .edge = 0.07, .teeth = 0.5, .ragged = 0.2 }) },
 };

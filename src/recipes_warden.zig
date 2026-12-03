@@ -24,6 +24,7 @@ const gold = style.gold;
 const hue = style.hue[@intFromEnum(data.HeroKind.warden)];
 const W = vfx.vt.warden;
 const tx = vfx.tex;
+const swing_tex = tx(W, .swing, .{});
 const Ramp = vfx.Ramp;
 /// Kiln gold: flares, holds its heat, cools through the hero's ember hue to a dark seam.
 const kiln: Ramp = .{ .keys = &.{ .{ .t = 0, .k = 1.45, .a = 0, .s = 0.9 }, .{ .t = 0.06, .k = 1.45, .s = 1 }, .{ .t = 0.25, .k = 1.1, .h = 0.1 }, .{ .t = 0.55, .k = 0.8, .h = 0.5 }, .{ .t = 0.85, .k = 0.5, .h = 0.9, .a = 0.8 }, .{ .t = 1, .k = 0.35, .h = 1, .a = 0 } } };
@@ -228,7 +229,7 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: anytype, e: game.Entity, team
             const big = c == &clips.q or c == &clips.r;
             const n = @min(st.nt, @as(usize, 26));
             const a: f32 = std.math.clamp((0.16 - t) * 10, 0, 1) * std.math.clamp((t + 0.13) * 14, 0, 1);
-            v.ribbon(b, st.trail[0..n], if (big) 0.55 else 0.40, 0.28, if (big) hue else m3(hue, moon, 0.45), a * (if (big) @as(f32, 1.9) else 1.2));
+            v.ribbonT(b, swing_tex, st.trail[0..n], if (big) 0.55 else 0.40, 0.28, if (big) hue else m3(hue, moon, 0.25), a * (if (big) @as(f32, 1.9) else 1.2));
             if (big) v.flecks(o.head, .init(0, 0.5, 0), v.rate(90, dt), hue, 4);
         }
     }

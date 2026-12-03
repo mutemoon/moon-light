@@ -422,8 +422,14 @@ pub const Vfx = struct {
     }
     /// 3D trail through the last frames of a moving weapon. `inner` 0..1 = how far toward the grip it reaches.
     pub fn ribbon(v: *Vfx, b: Builder, pts: []const [2]Vec3, inner: f32, over: f32, col: [3]f32, a: f32) void {
-        _ = v;
+        v.ribbonT(b, null, pts, inner, over, col, a);
+    }
+    /// `ribbon` painted with a swing texture (u = age, v = outer edge to grip), e.g. each hero's `.swing`.
+    pub fn ribbonT(v: *Vfx, b: Builder, tx_: ?Tex, pts: []const [2]Vec3, inner: f32, over: f32, col: [3]f32, a: f32) void {
         if (pts.len < 3) return;
+        const fx: [4]f32 = if (tx_) |t| t.pack() else .{ -1, 0, 0, 0 };
+        const m: [4]f32 = if (tx_) |t| t.pack2() else .{ -1, 0, 0, 1 };
+        const seed = @floor(v.time * 0.5) * 0.37;
         const sub = 4;
         var prev: [2]Vec3 = undefined;
         const total: f32 = @floatFromInt((pts.len - 1) * sub);
@@ -437,7 +443,7 @@ pub const Vfx = struct {
             if (k > 0) {
                 const ag0 = @as(f32, @floatFromInt(k - 1)) / total;
                 const ag = @as(f32, @floatFromInt(k)) / total;
-                b.s.ribbons.append(b.gpa, .{ .a = .{ prev[0].x, prev[0].y, prev[0].z, ag0 }, .b = .{ prev[1].x, prev[1].y, prev[1].z, ag0 }, .c = .{ e[0].x, e[0].y, e[0].z, ag }, .d = .{ e[1].x, e[1].y, e[1].z, ag }, .color = .{ col[0], col[1], col[2], a } }) catch {};
+                b.s.ribbons.append(b.gpa, .{ .a = .{ prev[0].x, prev[0].y, prev[0].z, ag0 }, .b = .{ prev[1].x, prev[1].y, prev[1].z, ag0 }, .c = .{ e[0].x, e[0].y, e[0].z, ag }, .d = .{ e[1].x, e[1].y, e[1].z, ag }, .color = .{ col[0], col[1], col[2], a }, .fx = fx, .sh = .{ 0, seed, 0, 1 }, .m = m }) catch {};
             }
             prev = e;
         }

@@ -5,7 +5,7 @@ const E = root.Entry;
 
 pub const id = "brawl";
 pub const title = "魁 · 陶拳豪";
-pub const T = enum { strike, knuckle, combo, combo_rush, fury, blast, blast_axis, blast_side, clamp, clamp_stun, slam, slam_ring, clay, hit };
+pub const T = enum { strike, knuckle, combo, combo_rush, fury, blast, blast_axis, blast_side, clamp, clamp_stun, slam, slam_ring, clay, hit, swing };
 pub const list = .{
     .strike = E{ .name = "普攻·拳风", .slot = .A, .gen = m.burst(.{ .spikes = 6, .long = 0.8, .short = 0.5, .width = 0.12, .core = 0.42, .ring = 0.6, .jag = 0.6 }) },
     .knuckle = E{ .name = "拳印", .slot = .P, .gen = m.sigil(.{ .rings = .{ 0.85, 0, 0 }, .motif = .fists, .motif_n = 4, .rough = 0.9 }) },
@@ -21,4 +21,5 @@ pub const list = .{
     .slam_ring = E{ .name = "抱砸·震环", .slot = .R, .gen = m.ring(.{ .r = 0.8, .w = 0.1, .breaks = 0.2, .brush = 0.85, .glow = 0.5, .inner = 0.55 }) },
     .clay = E{ .name = "陶块", .slot = .R, .grid = 2, .variants = true, .gen = m.shard(.{ .sides = 6, .sharp = 0.2, .chip = 1.0, .long = 1.0 }) },
     .hit = E{ .name = "受击·拳痕", .slot = .hit, .gen = m.burst(.{ .spikes = 5, .long = 0.8, .short = 0.5, .width = 0.15, .core = 0.4, .jag = 0.8 }) },
+    .swing = E{ .name = "拳风拖尾", .slot = .A, .gen = m.swing(.{ .fibres = 5, .edge = 0.2, .reach = 0.7, .wisp = 0.7 }) },
 };

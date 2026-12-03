@@ -20,6 +20,7 @@ const pi = std.math.pi;
 const hue = style.hue[@intFromEnum(data.HeroKind.brawl)];
 const T = vfx.vt.brawl;
 const tx = vfx.tex;
+const swing_tex = tx(T, .swing, .{});
 const gold = style.gold;
 const moon = style.moon;
 const toM: f32 = 1.0 / game.map.unit_per_m;
@@ -132,10 +133,10 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         if (win) {
             if (right_on and st.nt >= 3) {
                 const hay = c == &clips.w;
-                v.ribbon(b, st.trail[0..@min(st.nt, 22)], if (hay) 0.50 else 0.32, 0.24, if (hay) m3(gold, moon, 0.35) else hue, if (hay) 1.5 else 1.25);
+                v.ribbonT(b, swing_tex, st.trail[0..@min(st.nt, 22)], if (hay) 0.50 else 0.32, 0.24, if (hay) m3(gold, moon, 0.35) else hue, if (hay) 1.5 else 1.25);
             }
             if (left_on and st.nt_l >= 3) {
-                v.ribbon(b, st.trail_l[0..@min(st.nt_l, 22)], 0.32, 0.24, m3(hue, gold, 0.3), 1.25);
+                v.ribbonT(b, swing_tex, st.trail_l[0..@min(st.nt_l, 22)], 0.32, 0.24, m3(hue, gold, 0.3), 1.25);
             }
         }
     }

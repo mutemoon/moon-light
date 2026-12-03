@@ -5,7 +5,7 @@ const E = root.Entry;
 
 pub const id = "glint";
 pub const title = "甄 · 鉴锋手";
-pub const T = enum { strike, thrust, thrust_tip, flaw, flaw_break, parry, parry_flash, flurry, flurry_star, verdict, verdict_ring, mend_zone, mend_wisp, hit, parry_dome };
+pub const T = enum { strike, thrust, thrust_tip, flaw, flaw_break, parry, parry_flash, flurry, flurry_star, verdict, verdict_ring, mend_zone, mend_wisp, hit, parry_dome, swing };
 pub const list = .{
     .strike = E{ .name = "普攻·针影", .slot = .A, .gen = m.streak(.{ .width = 0.1, .head = 0.04, .tail = 3.0, .fibres = 3, .ragged = 0.05 }) },
     .thrust = E{ .name = "点刺·突刺", .slot = .Q, .gen = m.streak(.{ .width = 0.16, .head = 0.05, .tail = 2.2, .fibres = 10, .ragged = 0.2, .split = 0.6 }) },
@@ -22,4 +22,5 @@ pub const list = .{
     .mend_wisp = E{ .name = "回血絮", .slot = .R, .grid = 4, .gen = m.smoke(.{ .grow = 0.3, .warp = 0.9, .lumps = 5, .thin = 1.0, .rise = 0.6 }) },
     .hit = E{ .name = "受击·针孔", .slot = .hit, .gen = m.burst(.{ .spikes = 3, .long = 0.98, .short = 0.7, .width = 0.035, .core = 0.12, .jag = 0 }) },
     .parry_dome = E{ .name = "卸势·格挡穹", .slot = .W, .tile_u = true, .gen = m.veil(.{ .streaks = 16, .base = 0.3, .film = 0.05 }) },
+    .swing = E{ .name = "金线拖尾", .slot = .A, .gen = m.swing(.{ .fibres = 22, .edge = 0.05, .reach = 0.65, .ragged = 0.1 }) },
 };
