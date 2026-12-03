@@ -72,6 +72,8 @@ pub const SdfStrand = struct {
     bmax: Vec3,
     is_bone: bool,
     is_fascia: bool,
+    /// Visible fat pad (display anatomy); the skin envelope uses a continuous thickness field instead.
+    is_fat_pad: bool = false,
     part_mask: u16,
 };
 
@@ -161,6 +163,43 @@ pub const TissueGrid = struct {
         const dh = if (d_hard_solid < 1e5) d_hard_solid else d_hard;
         const bp = std.math.clamp(1.0 - (bone_min - dh) / 0.018, 0.0, 1.0);
         return .{ .d = d_smooth, .d_hard = dh, .bone_prox = bp };
+    }
+
+    /// Deep-tissue envelope for the skin: bones, muscles and deep fascia only (visible fat pads excluded), distinct
+    /// strands joined by a Log-Sum-Exp smooth union of radius `k` (thick subcutaneous fat bridges wider valleys).
+    /// `d` is the smoothed distance, `d_hard` the exact nearest distance (non-penetration).
+    pub fn evalEnvelope(g: *const TissueGrid, p: Vec3, part_mask: u16, k_in: f32) struct { d: f32, d_hard: f32 } {
+        const k = std.math.clamp(k_in, 0.004, 0.016);
+        const cutoff = k * 6.0;
+        const fy = (p.y - g.y_min) * g.y_inv;
+        const ib: usize = @intFromFloat(std.math.clamp(@floor(fy), 0, @as(f32, N_BANDS - 1)));
+        const items = if (g.band_counts[ib] == 0) null else g.band_items[g.band_offsets[ib] .. g.band_offsets[ib] + g.band_counts[ib]];
+        var near_sd: [256]f32 = undefined;
+        var near_n: usize = 0;
+        var d_hard: f32 = 1e6;
+        const n_all = if (items) |it| it.len else g.strands.items.len;
+        for (0..n_all) |ii| {
+            const sid = if (items) |it| it[ii] else @as(u32, @intCast(ii));
+            const st = &g.strands.items[sid];
+            if (st.is_fat_pad or (st.part_mask & part_mask) == 0) continue;
+            if (aabbDist(st.bmin, st.bmax, p) > 0.125) continue;
+            const sd = strandDist(g, st, p);
+            if (sd < d_hard) d_hard = sd;
+            if (near_n < near_sd.len) {
+                near_sd[near_n] = sd;
+                near_n += 1;
+            }
+        }
+        if (d_hard > 1e5) return .{ .d = d_hard, .d_hard = d_hard };
+        var sum_w: f32 = 0.0;
+        for (near_sd[0..near_n]) |sd| {
+            const diff = sd - d_hard;
+            if (diff < cutoff) {
+                const u = diff / cutoff;
+                sum_w += @exp(-diff / k) * (1.0 - u) * (1.0 - u);
+            }
+        }
+        return .{ .d = d_hard - k * @log(@max(sum_w, 1.0)), .d_hard = d_hard };
     }
 
     pub fn gradHard(g: *const TissueGrid, p: Vec3) Vec3 {
@@ -560,6 +599,7 @@ pub const AnatomyScene = struct {
                 .bmax = sbmax,
                 .is_bone = (st.layer == .bone),
                 .is_fascia = (st.layer == .fat and !st.visible),
+                .is_fat_pad = (st.layer == .fat and st.visible),
                 .part_mask = st.part_mask,
             });
         }

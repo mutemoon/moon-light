@@ -485,14 +485,18 @@ pub const VertexBio = struct {
     ligament_pin: f32,
     adipose_w: f32,
     laxity_w: f32,
-    face_lock: f32, // held to rest shape: 1.0 = frozen anime eyes/lips/nose, 0.9 = anime pelvis envelope; 0.0 = fully free physics!
+    face_lock: f32, // held to rest shape: 1.0 = frozen anime eyes/lips/nose, 0.9 = subcutaneous envelope; 0.0 = fully free physics!
     collar_bridge: f32, // platysma & investing cervical fascia bridging supraclavicular fossa (prevents collar creases!)
     is_extremity: bool, // hands/ankles/feet flag
     extremity_w: f32, // C1-smooth dermal thinning weight (0 = torso/thigh -> 1 = hand/ankle/foot)
     ankle_taut_w: f32, // C1-smooth retinacular & dorsal-arch fascia weight across lower shin -> malleoli -> midfoot!
     sole_w: f32, // C1-smooth weight-bearing plantar fibro-adipose cushion weight (heel pad + lateral bridge + MTP ball!)
     toe_w: f32, // C1-smooth articulated 5-toe dermis & interdigital cleft preservation weight
-    fat_hold: f32, // gluteal subcutaneous fat compartment: skin keeps the cage's buttock volume instead of vacuum-sealing onto gluteus maximus
+    /// Weight of the subcutaneous-envelope solve (pelvis, buttocks, hips, thighs): the skin rests on a level set of the
+    /// smoothed deep-tissue distance at depth `fat_t`, instead of per-vertex mesh contact plus fascia pull.
+    env_w: f32,
+    /// Continuous subcutaneous fat thickness (m) at this vertex: regional depots driven by body fat, sex and style.
+    fat_t: f32,
 };
 
 fn computeVertexBio(v: qm.Vertex, n0: Vec3, sp: CharSpec, is_face_vert: bool) VertexBio {
@@ -673,15 +677,23 @@ fn computeVertexBio(v: qm.Vertex, n0: Vec3, sp: CharSpec, is_face_vert: bool) Ve
     // Keep collar drape gentle even on elder laxity so neck base never folds into black self-intersecting creases
     lax *= (1.0 - 0.68 * collar_band);
 
-    // 6. Gluteal fat compartment (thickest subcutaneous depot, no retaining ligaments over the dome): the cage's
-    //    rounded lobes are the rest shape, so fascia adhesion must not flatten the lower pole onto the muscle fan.
+    // 6. Continuous subcutaneous fat layer over the pelvis and thighs (replaces the shape role of discrete fat pads):
+    //    one thickness field, thickest over the lower gluteal pole, then the trochanteric hip, upper buttock and thigh.
     const hk = sp.height / 1.629;
-    var fat_hold: f32 = 0.0;
-    if (!is_arm_any and b0 != .head and b0 != .neck and !is_extremity) {
-        const v_lo = smoothstep(sp.y_crotch - 0.050 * hk, sp.y_crotch - 0.018 * hk, p.y);
-        const v_hi = 1.0 - smoothstep(sp.y_hip_wide + 0.004 * hk, sp.y_iliac + 0.010 * hk, p.y);
-        const facing = smoothstep(0.40, 0.85, -n0.z); // posterior dome only: the hip side stays sealed onto the lateral gluteal pad
-        fat_hold = v_lo * v_hi * facing * (0.55 + 0.45 * fem);
+    var env_w: f32 = 0.0;
+    var fat_t: f32 = 0.0;
+    if (!is_arm_any and b0 != .head and b0 != .neck and !is_extremity and collar_bridge < 0.05 and face_lock < 0.05 and
+        (b0 == .pelvis or b0 == .spine_low or b0 == .spine_mid or b0 == .thigh_l or b0 == .thigh_r))
+    {
+        env_w = smoothstep(sp.y_knee + 0.04 * hk, sp.y_knee + 0.14 * hk, p.y) * (1.0 - smoothstep(sp.y_waist, sp.y_underbust - 0.01 * hk, p.y));
+        const back = smoothstep(0.05, 0.75, -n0.z);
+        const lat = smoothstep(0.35, 0.90, @abs(n0.x));
+        const g_low = gauss(p.y - (sp.y_crotch + 0.020 * hk), 0.050 * hk) * back;
+        const g_up = gauss(p.y - sp.y_hip_wide, 0.055 * hk) * back;
+        const troch = gauss(p.y - (sp.y_hip_joint - 0.025 * hk), 0.060 * hk) * lat;
+        const thigh = smoothstep(sp.y_knee + 0.06 * hk, sp.y_crotch - 0.04 * hk, p.y);
+        const depot = 0.012 + (0.030 + 0.020 * fem) * g_low + (0.012 + 0.010 * fem) * g_up + 0.016 * fem * troch + 0.008 * thigh;
+        fat_t = (0.0020 + sp.body_fat_pct * depot) * (1.0 + 0.25 * sp.stylize_anime);
     }
 
     return .{
@@ -696,73 +708,60 @@ fn computeVertexBio(v: qm.Vertex, n0: Vec3, sp: CharSpec, is_face_vert: bool) Ve
         .ankle_taut_w = ankle_taut_w,
         .sole_w = sole_w,
         .toe_w = toe_w,
-        .fat_hold = fat_hold,
+        .env_w = env_w,
+        .fat_t = fat_t,
     };
 }
 
-/// Anime body envelope region (pelvis, buttocks, hips, thighs): weight 1 inside, fading to 0 at waist and knee.
-fn animeEnvelopeWeight(v: qm.Vertex, sp: CharSpec, bi: VertexBio) f32 {
-    if (bi.extremity_w > 0.30 or bi.face_lock > 0.05 or bi.collar_bridge > 0.05) return 0.0;
-    const b0: Bone = @enumFromInt(v.bones[0]);
-    const ok = switch (b0) {
-        .pelvis, .spine_low, .thigh_l, .thigh_r => true,
-        else => false,
-    };
-    if (!ok) return 0.0;
-    const y = v.pos.y;
-    return smoothstep(sp.y_knee + 0.04, sp.y_knee + 0.14, y) * (1.0 - smoothstep(sp.y_waist - 0.02, sp.y_waist + 0.05, y));
-}
-
-/// Anime skin over the pelvis is a smooth envelope resting on the anatomy, not shrink-wrap over every muscle border.
-/// Required outward push `r` from a barrier probe, spread as a stretched membrane (`f = max(r, mean(f_nbr))`, region
-/// edges anchored at 0), applied along normals; the region is then held to that rest shape during the solve so the
-/// contact passes cannot ratchet the skin out over the gluteus medius rim into a shelf.
-fn inflateEnvelope(
-    gpa: std.mem.Allocator,
-    mesh: *QuadMesh,
-    active: []const bool,
-    bio: []VertexBio,
-    norm: []const Vec3,
-    bvh: *const PartBarrierBvh,
-    extra_bvh: ?*const PartBarrierBvh,
-    sp: CharSpec,
-) !void {
+/// Subcutaneous envelope over the pelvis and thighs, solved once before the shell dynamics as an obstacle problem on
+/// a normal offset `u` of the sculpted cage:
+///   minimise  sum (u - u*)^2 + smoothness(u)   subject to   u >= r,
+/// where `r` is how far the vertex must move so the smoothed deep-tissue distance reaches the fat thickness (from a field
+/// of closed primitives: no open-shell inside/outside ambiguity), and `u*` is the rest offset (0 keeps the sculpt,
+/// `r` hugs the anatomy; skin tightness on realistic bodies leans toward `r`). Projected Jacobi with two smoothing
+/// passes per sweep spreads any protrusion into a broad swell instead of a knob or a shelf. The region is then held to
+/// that rest shape during the solve, and only the final locks re-check mesh contact.
+fn solveEnvelope(gpa: std.mem.Allocator, mesh: *QuadMesh, active: []const bool, bio: []VertexBio, norm: []const Vec3, grid: *const TissueGrid, sp: CharSpec) !void {
     const nv = mesh.verts.items.len;
-    const hold = try gpa.alloc(f32, nv);
-    defer gpa.free(hold);
-    for (0..nv) |i| hold[i] = if (active[i]) animeEnvelopeWeight(mesh.verts.items[i], sp, bio[i]) else 0.0;
-
-    const req = try gpa.alloc(f32, nv);
-    defer gpa.free(req);
-    @memset(req, 0);
-
-    const Ctx = struct {
-        verts: []const qm.Vertex,
-        hold: []const f32,
-        bio: []const VertexBio,
-        norm: []const Vec3,
-        bvh: *const PartBarrierBvh,
-        extra_bvh: ?*const PartBarrierBvh,
-        req: []f32,
-    };
-    var ctx: Ctx = .{ .verts = mesh.verts.items, .hold = hold, .bio = bio, .norm = norm, .bvh = bvh, .extra_bvh = extra_bvh, .req = req };
+    const r = try gpa.alloc(f32, nv);
+    defer gpa.free(r);
+    @memset(r, 0);
+    const Ctx = struct { verts: []const qm.Vertex, active: []const bool, bio: []const VertexBio, norm: []const Vec3, grid: *const TissueGrid, r: []f32 };
+    var ctx: Ctx = .{ .verts = mesh.verts.items, .active = active, .bio = bio, .norm = norm, .grid = grid, .r = r };
     const probe = struct {
         fn run(c: *Ctx, s0: usize, e0: usize) void {
             for (s0..e0) |i| {
-                if (c.hold[i] <= 0.0) continue;
+                const bi = c.bio[i];
+                if (!c.active[i] or bi.env_w <= 0.0) continue;
+                const p = c.verts[i].pos;
                 const n = c.norm[i];
-                var p = c.verts[i].pos;
-                var bp: f32 = 0;
-                var sd: f32 = 0;
-                var sn: Vec3 = n;
-                var nr: bool = false;
-                for (0..2) |_| p = projectOntoBarrier(c.bvh, c.extra_bvh, p, n, c.bio[i], 0.0026, 0.0022, true, &bp, &sd, &sn, &nr);
-                c.req[i] = @max(0.0, p.sub(c.verts[i].pos).dot(n));
+                const t = bi.fat_t + 0.0012;
+                const k = 0.010 + 0.40 * bi.fat_t;
+                const mask: u16 = spec.partBit(.torso) |
+                    (if (p.x > 0.006) spec.partBit(.leg_l) else if (p.x < -0.006) spec.partBit(.leg_r) else spec.partBit(.leg_l) | spec.partBit(.leg_r));
+                // Two Newton steps along the normal onto the level set d_k = t (signed: negative = may sink in).
+                var u: f32 = 0;
+                for (0..3) |_| {
+                    const e = c.grid.evalEnvelope(p.add(n.mul(u)), mask, k);
+                    if (e.d > 1e5) break;
+                    u += std.math.clamp(t - e.d, -0.03, 0.03);
+                }
+                c.r[i] = std.math.clamp(u, -0.044, 0.05);
             }
         }
     }.run;
     jobs.parallelFor(nv, 256, Ctx, &ctx, probe);
 
+    const tight = std.math.clamp(sp.skin_tightness, 0.0, 1.0);
+    const hug = (1.0 - std.math.clamp(sp.stylize_anime, 0.0, 1.0)) * (0.25 + 0.55 * tight);
+    const u = try gpa.alloc(f32, nv);
+    defer gpa.free(u);
+    const tgt = try gpa.alloc(f32, nv);
+    defer gpa.free(tgt);
+    for (0..nv) |i| {
+        tgt[i] = hug * r[i] + (1.0 - hug) * @max(r[i], 0.0);
+        u[i] = @max(tgt[i], r[i]);
+    }
     const deg = try gpa.alloc(f32, nv);
     defer gpa.free(deg);
     @memset(deg, 0);
@@ -770,31 +769,36 @@ fn inflateEnvelope(
         if (!ClosedSkinWinding.isClosedBodyRegion(q.region)) continue;
         for (0..4) |e| deg[q.v[e]] += 2.0;
     }
-    const f = try gpa.alloc(f32, nv);
-    defer gpa.free(f);
-    @memcpy(f, req);
     const acc = try gpa.alloc(f32, nv);
     defer gpa.free(acc);
-    for (0..420) |_| {
-        @memset(acc, 0);
-        for (mesh.quads.items) |q| {
-            if (!ClosedSkinWinding.isClosedBodyRegion(q.region)) continue;
-            for (0..4) |e| {
-                const a = q.v[e];
-                const b = q.v[(e + 1) % 4];
-                acc[a] += f[b];
-                acc[b] += f[a];
+    for (0..360) |_| {
+        for (0..5) |_| {
+            @memset(acc, 0);
+            for (mesh.quads.items) |q| {
+                if (!ClosedSkinWinding.isClosedBodyRegion(q.region)) continue;
+                for (0..4) |e| {
+                    const a = q.v[e];
+                    const b = q.v[(e + 1) % 4];
+                    acc[a] += u[b];
+                    acc[b] += u[a];
+                }
+            }
+            for (0..nv) |i| {
+                if (bio[i].env_w <= 0.0 or deg[i] < 0.5) continue;
+                u[i] = acc[i] / deg[i];
             }
         }
         for (0..nv) |i| {
-            if (hold[i] <= 0.0 or deg[i] < 0.5) continue;
-            f[i] = @max(req[i], acc[i] / deg[i]);
+            if (bio[i].env_w <= 0.0) continue;
+            // Outside the region the offset is anchored at 0 (smooth fade through env_w).
+            const anchored = u[i] * bio[i].env_w;
+            u[i] = @max(r[i] * bio[i].env_w, anchored + 0.012 * (tgt[i] * bio[i].env_w - anchored));
         }
     }
     for (0..nv) |i| {
-        if (hold[i] <= 0.0) continue;
-        mesh.verts.items[i].pos = mesh.verts.items[i].pos.add(norm[i].mul(f[i]));
-        bio[i].face_lock = @max(bio[i].face_lock, 0.90 * hold[i]);
+        if (bio[i].env_w <= 0.0) continue;
+        mesh.verts.items[i].pos = mesh.verts.items[i].pos.add(norm[i].mul(u[i]));
+        bio[i].face_lock = @max(bio[i].face_lock, 0.90 * bio[i].env_w);
     }
 }
 
@@ -946,6 +950,8 @@ fn strictBarrierPass(
             for (s..e) |i| {
                 if (!c.active[i]) continue;
                 const bi = c.bio[i];
+                // The envelope solve owns contact there during the solve; only the final locks (audit normals) re-check it.
+                if (!c.use_audit_norm and bi.env_w > 0.5) continue;
                 var b_cont = c.bone_base * (1.0 - 0.34 * bi.extremity_w) - 0.00025 * bi.ankle_taut_w + extra_pad * 0.75 * bi.extremity_w;
                 b_cont += 0.0022 * bi.sole_w;
                 b_cont = b_cont * (1.0 - bi.toe_w) + ((0.0012 + 0.0008 * bi.sole_w) + extra_pad * 0.55) * bi.toe_w;
@@ -1132,15 +1138,11 @@ pub fn shrinkWrapToAnatomyEx(
         jobs.parallelFor(nv, 512, BioCtx, &bctx, bioWork);
     }
 
-    // 3b. Stylized envelope: an anime body is a smooth envelope over the anatomy, not shrink-wrap over every muscle edge.
-    //     Where bone/muscle/fat sit outside the cage, spread the required outward push over the surface as a stretched
-    //     membrane (obstacle problem), so the skin bridges a muscle border instead of folding into a shelf over it.
-    if (sp.stylize_anime > 0.5) {
-        try inflateEnvelope(gpa, mesh, active, bio, orig_norm, bvh_ptr, extra_bvh, sp);
-        for (0..nv) |i| orig_pos[i] = mesh.verts.items[i].pos;
-        computeVertexNormals(mesh, orig_norm);
-        @memcpy(vnorm, orig_norm);
-    }
+    // 3b. Subcutaneous envelope (pelvis, buttocks, hips, thighs): obstacle-constrained smooth offset of the cage.
+    try solveEnvelope(gpa, mesh, active, bio, orig_norm, grid, sp);
+    for (0..nv) |i| orig_pos[i] = mesh.verts.items[i].pos;
+    computeVertexNormals(mesh, orig_norm);
+    @memcpy(vnorm, orig_norm);
 
     // 4. Build XPBD structural + shear edge list and 1-ring adjacency for bending/bridging
     const deg = try gpa.alloc(u32, nv);
@@ -1229,7 +1231,15 @@ pub fn shrinkWrapToAnatomyEx(
     //    Use Vulkan 1.3 GPU Compute Shader when available (all 16 substeps + polish + final locks resident in VRAM!),
     //    otherwise fall back seamlessly to 24-thread CPU parallel solver!
     var solved_on_gpu = false;
-    if (opts.gpu_hook) |hook| {
+    // The subcutaneous envelope solve is CPU-only for now (not in `skin_wrap.comp`): any envelope vertex keeps it on CPU.
+    var any_env = false;
+    for (bio) |bi| {
+        if (bi.env_w > 0.0) {
+            any_env = true;
+            break;
+        }
+    }
+    if (if (any_env) null else opts.gpu_hook) |hook| {
         const gpu_in: GpuWrapInput = .{
             .mesh = mesh,
             .bvh = bvh_ptr,
@@ -1405,7 +1415,7 @@ pub fn shrinkWrapToAnatomyEx(
                             var ext_adh: f32 = 1.0 - 0.36 * bi.extremity_w + 0.24 * bi.ankle_taut_w;
                             ext_adh = ext_adh * (1.0 - 0.88 * bi.sole_w);
                             ext_adh = ext_adh * (1.0 - bi.toe_w) + 0.28 * bi.toe_w;
-                            const fascia_adh = (0.045 + 0.18 * c.tight) * (1.0 - 0.84 * c.laxity * bi.laxity_w) * ext_adh * (1.0 - 0.88 * bi.collar_bridge) * (1.0 - 0.85 * bi.fat_hold);
+                            const fascia_adh = (0.045 + 0.18 * c.tight) * (1.0 - 0.84 * c.laxity * bi.laxity_w) * ext_adh * (1.0 - 0.88 * bi.collar_bridge);
                             if (d_eff > target_d and d_eff < 0.044) {
                                 const pull_n = if (surf_n.dot(n_ref) > 0.25)
                                     safeNorm(surf_n.mul(0.50).add(n_ref.mul(0.50)), n_ref)
