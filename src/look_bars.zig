@@ -183,7 +183,7 @@ pub fn hudSheet(a: *App, topic: []const u8) !void {
     hr.gold = 1425;
     hr.cs = 37;
     hr.mp = 260;
-    hr.items[0] = .short_blade;
+    hr.items[0] = .dorans_blade;
     hr.items[1] = .boots;
     const mid = g.w.get(g.player, .pos).?.p;
     _ = g.spawnMinion(.melee, 1, 1, mid.add(.{ .x = 420, .y = 140 }), false);

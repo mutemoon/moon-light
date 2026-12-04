@@ -279,29 +279,131 @@ test "tower prefers minions, then punishes a hero who dives" {
     try expect(g.w.get(tower, .tower).?.target.eql(g.player));
 }
 
-test "shop: component discount, range check, sell" {
+test "shop: recursive component discount, boot limit, actives, passives, sell" {
     const g = try newGame();
     defer g.destroy();
     freeze(g);
     g.tick();
     const h = g.w.get(g.player, .hero).?;
-    h.gold = 5000;
+    h.gold = 10000;
+    // Basic + Boot upgrade: boots (300) + dagger (250) + dagger (250) -> berserkers (1100, combine 300)
     g.command(g.player, .{ .buy = .boots });
-    g.command(g.player, .{ .buy = .wind_dagger });
-    try approx(@as(f32, 4400), h.gold, 0.01);
-    g.command(g.player, .{ .buy = .swift_boots }); // 1000 - 300 - 300
-    try approx(@as(f32, 4000), h.gold, 0.01);
+    g.command(g.player, .{ .buy = .dagger });
+    try approx(@as(f32, 9450), h.gold, 0.01);
+    g.command(g.player, .{ .buy = .berserkers }); // 1100 - 300 - 250 = 550
+    try approx(@as(f32, 8900), h.gold, 0.01);
+    // Single-boot rule: cannot buy a second pair of boots.
+    g.command(g.player, .{ .buy = .steelcaps });
+    try approx(@as(f32, 8900), h.gold, 0.01);
     var n: u32 = 0;
     for (h.items) |i| n += @intFromBool(i != .none);
     try expect(n == 1);
     const ms = g.w.get(g.player, .stats).?.ms;
     g.tick();
-    try approx(ms + 80, g.w.get(g.player, .stats).?.ms, 0.01);
-    g.command(g.player, .{ .sell = 0 });
-    try approx(@as(f32, 4700), h.gold, 0.5);
+    try approx(ms + 45, g.w.get(g.player, .stats).?.ms, 0.01);
+
+    // 3-tier recursive recipe: 2x long_sword (700) -> ravenous_hydra (3300 - 700 = 2600)
+    g.command(g.player, .{ .buy = .long_sword });
+    g.command(g.player, .{ .buy = .long_sword });
+    try approx(@as(f32, 8200), h.gold, 0.01);
+    g.command(g.player, .{ .buy = .ravenous_hydra });
+    try approx(@as(f32, 5600), h.gold, 0.01);
+    try expect(h.items[1] == .ravenous_hydra and h.items[2] == .none);
+
+    // Active: Zhonya's stasis grants untargetable & sets 120s CD
+    g.command(g.player, .{ .buy = .zhonyas });
+    g.command(g.player, .{ .use_item = 2 });
+    try expect(g.w.get(g.player, .buffs).?.has(.stasis));
+    try expect(game.kits.untargetable(g, g.player));
+    try expect(h.item.stasis_cd > 119.0);
+
+    // Sell & range check
+    const before_sell = h.gold;
+    g.command(g.player, .{ .sell = 0 }); // berserkers 1100 * 0.7 = 770
+    try approx(before_sell + 770, h.gold, 0.5);
     g.teleport(g.player, at(53, 53));
+    const out_gold = h.gold;
     g.command(g.player, .{ .buy = .boots });
-    try approx(@as(f32, 4700), h.gold, 0.5);
+    try approx(out_gold, h.gold, 0.5);
+}
+
+test "items: Sundered Sky, Black Cleaver, Death's Dance, Stridebreaker, Heartsteel, Thornmail" {
+    const g = try newGame();
+    defer g.destroy();
+    freeze(g);
+    const p = g.player;
+    const foe = g.heroes[1][0];
+    const h = g.w.get(p, .hero).?;
+    const fh = g.w.get(foe, .hero).?;
+    h.gold = 30000;
+    fh.gold = 30000;
+    g.command(p, .{ .buy = .sundered_sky });
+    g.command(p, .{ .buy = .black_cleaver });
+    g.command(p, .{ .buy = .stridebreaker });
+    g.command(p, .{ .buy = .heartsteel });
+    g.command(foe, .{ .buy = .deaths_dance });
+    g.command(foe, .{ .buy = .thornmail });
+    g.teleport(p, at(50, 50));
+    g.teleport(foe, at(50, 50).add(.{ .x = 120, .y = 0 }));
+    g.tick();
+
+    // Charge Heartsteel over 3.1s within 700 units
+    for (0..96) |_| g.tick();
+    try expect(h.item.heartsteel_charge >= 3.0);
+
+    // Basic hit: triggers Sundered Sky (6s CD), Black Cleaver shred, Heartsteel perm HP, DD stagger, Thornmail grievous
+    g.w.get(p, .health).?.hp = 400;
+    const fhp0 = g.w.get(foe, .health).?.hp;
+    g.hit(.{ .src = p, .dst = foe, .amount = 100, .dtype = .physical, .flags = .{ .basic = true } });
+    g.tick();
+    try expect(h.item.sunder_cd > 5.0);
+    try expect(h.item.heartsteel_hp > 5.0);
+    try expect(fh.item.armor_shred >= 1);
+    try expect(fh.item.dd_pool > 10.0);
+    try expect(g.w.get(p, .buffs).?.has(.grievous));
+    try expect(g.w.get(foe, .health).?.hp < fhp0);
+
+    // Stridebreaker active: damages + slows enemy and grants MS
+    g.command(p, .{ .use_item = 2 });
+    g.tick();
+    try expect(h.item.tiamat_cd > 14.0);
+    try expect(g.w.get(foe, .buffs).?.has(.slow));
+    try expect(g.w.get(p, .buffs).?.has(.ms));
+}
+
+test "wards & river objectives: stealth ward reveals fog, Dragon & Baron grant team buffs" {
+    const g = try newGame();
+    defer g.destroy();
+    freeze(g);
+    g.fog = true;
+    const p = g.player;
+    const h = g.w.get(p, .hero).?;
+    try expect(h.ward_charges == 1);
+    const wp = at(50, 50);
+    g.teleport(p, wp);
+    g.command(p, .{ .place_ward = wp.add(.{ .x = 450, .y = 0 }) });
+    g.tick();
+    try expect(h.ward_charges == 0);
+    try expect(h.ward_cd > 80.0);
+    // Move hero far away; ward still provides sight at ward spot
+    g.teleport(p, at(10, 10));
+    g.tick();
+    try expect(g.inSight(0, wp.add(.{ .x = 450, .y = 0 })));
+
+    // River objectives: spawn Dragon & Baron, slay them and verify buffs
+    g.objectives.pits[0].back = 0;
+    g.objectives.pits[1].back = 0;
+    g.tick();
+    const dragon = g.objectives.pits[0].entity;
+    const baron = g.objectives.pits[1].entity;
+    try expect(!dragon.isNone() and !baron.isNone());
+    const ad0 = g.w.get(p, .stats).?.ad;
+    g.objectives.slain(g, dragon, p, g.objectives.pits[0].home);
+    g.objectives.slain(g, baron, p, g.objectives.pits[1].home);
+    g.tick();
+    try expect(g.objectives.dragon_stacks[0] == 1);
+    try expect(g.objectives.baron_t[0] > 170.0);
+    try expect(g.w.get(p, .stats).?.ad > ad0 + 35.0);
 }
 
 test "abilities: rank gates, mana, cooldown, crowd control" {

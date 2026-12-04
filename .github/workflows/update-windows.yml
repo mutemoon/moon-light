@@ -38,12 +38,12 @@ jobs:
         run: |
           curl.exe -fsSL --retry 3 -o net.exe $env:PROBE
           Copy-Item -Recurse moon-moba probe
-          & .\net.exe update probe https://117.72.214.5/moon/update 39ae62ea18f6edef7400b984c30fa869103d6a830fb5051240e39e0fd808ab85 1 windows-x86_64
+          & .\net.exe update probe https://117.72.214.5/moba/update 6528cecb71f7c11d8dbd79940172e51dc68513b0d477c282797d7e3efd42375e 1 windows-x86_64
           exit 0
       - name: Start it and wait for the new build
         run: |
           $env:MOON_QUIET = "1"
-          $list = curl.exe -fsSL --retry 3 https://117.72.214.5/moon/update/windows-x86_64.json | ConvertFrom-Json
+          $list = curl.exe -fsSL --retry 3 https://117.72.214.5/moba/update/windows-x86_64.json | ConvertFrom-Json
           $want = ($list.files | Where-Object path -eq "moba.exe").sha256
           $have = (Get-FileHash moon-moba\moba.exe -Algorithm SHA256).Hash.ToLower()
           if ($want -eq $have) { throw "the old package is already the newest" }

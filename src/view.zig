@@ -416,6 +416,16 @@ pub fn build(g: *Game, b_in: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f
     }
     b.fade = 0;
     ghosts(g, b, cam, fx, dt);
+    // Active stealth wards: glowing jade/gold lantern beacons.
+    for (g.wards.list) |w| {
+        if (!w.active) continue;
+        if (w.team != state.side and !g.inSight(state.side, w.p)) continue;
+        const wm = w.p.mul(to_m);
+        const wcol = if (w.team == state.side) style.ui.sprout else enemy;
+        b.ring(wm, 0.45, 0.08, wcol, 0.9);
+        b.ring(wm, game.wards.sight_radius * to_m, 0.06, wcol, 0.14);
+        b.light(.init(wm.x, gy(wm) + 1.1, -wm.y), style.k(wcol, 1.3), 4.5);
+    }
     // Small simulation-side markers: move pings, blinks, teleports, lifeline.
     var fq = g.w.query(&.{ .fx, .pos });
     while (fq.next()) |row| {

@@ -106,7 +106,7 @@ pub fn system(g: *Game) void {
             continue;
         }
         const b = r.get(.buffs);
-        if (b.has(.stun) or b.has(.root) or !m.moving) continue;
+        if (b.has(.stun) or b.has(.root) or b.has(.stasis) or !m.moving) continue;
         const ghost = if (g.w.get(r.e, .hero)) |h| kits.ghost(h) else false;
         const before = pos.p;
         var budget = r.get(.stats).ms * dt;

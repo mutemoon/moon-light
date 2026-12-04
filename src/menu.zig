@@ -137,7 +137,7 @@ pub const Pause = struct {
     open: bool = false,
     ask: ?Ask = null,
     const Ask = enum { surrender, leave };
-    pub const Choice = enum { none, surrender, leave };
+    pub const Choice = enum { none, settings, surrender, leave };
     /// How the match is being played, which decides what leaving means.
     pub const Kind = enum { alone, training, lan_host, guest, arranged, replay };
 
@@ -180,14 +180,15 @@ pub const Pause = struct {
             if (button(u, .{ .x = r.x + 60, .y = r.y + 216, .w = 260, .h = 44 }, "算了", true)) p.ask = null;
             return .none;
         }
-        u.label(x, r.y + 46, 20, .center, white, if (kind == .alone or kind == .training) "已暂停" else if (kind == .replay) "回放" else "菜单");
-        if (button(u, wide, "继续", true)) p.open = false;
+        u.label(x, r.y + 42, 20, .center, white, if (kind == .alone or kind == .training) "已暂停" else if (kind == .replay) "回放" else "菜单");
+        if (button(u, .{ .x = wide.x, .y = r.y + 72, .w = wide.w, .h = 40 }, "继续", true)) p.open = false;
+        if (button(u, .{ .x = wide.x, .y = r.y + 122, .w = wide.w, .h = 40 }, "设置与改键", true)) return .settings;
         const v = &g.surrender[side];
         var buf: [64]u8 = undefined;
         const can = kind != .training and g.winner == null and v.left <= 0 and v.cool <= 0;
         const label = if (v.cool > 0) std.fmt.bufPrint(&buf, "投降（{d:.0} 秒后）", .{@ceil(v.cool)}) catch "投降" else if (v.left > 0) "正在投票" else "投降";
-        if (kind != .replay and button(u, .{ .x = wide.x, .y = wide.y + 58, .w = wide.w, .h = wide.h }, label, can)) p.ask = .surrender;
-        if (button(u, .{ .x = wide.x, .y = wide.y + 116, .w = wide.w, .h = wide.h }, if (kind == .replay) "退出回放" else "退出对局", true)) p.ask = .leave;
+        if (kind != .replay and button(u, .{ .x = wide.x, .y = r.y + 172, .w = wide.w, .h = 40 }, label, can)) p.ask = .surrender;
+        if (button(u, .{ .x = wide.x, .y = r.y + 222, .w = wide.w, .h = 40 }, if (kind == .replay) "退出回放" else "退出对局", true)) p.ask = .leave;
         return .none;
     }
 };

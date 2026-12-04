@@ -1,25 +1,35 @@
+//! Shop transactions: recursive multi-tier recipe deduction, unique item/boot rules, and active dispatch.
 const std = @import("std");
 const data = @import("data.zig");
 const game = @import("game.zig");
 const types = @import("types.zig");
+const items = @import("items.zig");
 const Game = game.Game;
 const Entity = types.Entity;
 const ItemId = data.ItemId;
 
-/// Price after crediting owned components. `consumed[i]` marks slots that would be used up.
-pub fn price(inv: [6]ItemId, id: ItemId, consumed: *[6]bool) f32 {
-    consumed.* = @splat(false);
-    var cost: f32 = @floatFromInt(data.item(id).cost);
+fn creditComponents(inv: [6]ItemId, id: ItemId, consumed: *[6]bool) f32 {
+    var credit: f32 = 0;
     for (data.item(id).from) |c| {
-        for (inv, 0..) |have, i| {
+        // Direct component match first.
+        const matched = for (inv, 0..) |have, i| {
             if (have == c and !consumed[i]) {
                 consumed[i] = true;
-                cost -= @floatFromInt(data.item(c).cost);
-                break;
+                credit += @floatFromInt(data.item(c).cost);
+                break true;
             }
-        }
+        } else false;
+        // Otherwise recursively credit sub-components owned in inventory.
+        if (!matched) credit += creditComponents(inv, c, consumed);
     }
-    return cost;
+    return credit;
+}
+
+/// Price after recursively crediting owned components. `consumed[i]` marks slots that would be used up.
+pub fn price(inv: [6]ItemId, id: ItemId, consumed: *[6]bool) f32 {
+    consumed.* = @splat(false);
+    const base: f32 = @floatFromInt(data.item(id).cost);
+    return @max(0, base - creditComponents(inv, id, consumed));
 }
 
 pub fn canShop(g: *Game, e: Entity) bool {
@@ -30,9 +40,20 @@ pub fn canShop(g: *Game, e: Entity) bool {
 pub fn canBuy(g: *Game, e: Entity, id: ItemId) bool {
     const h = g.w.get(e, .hero) orelse return false;
     if (id == .none or !canShop(g, e)) return false;
+    const it = data.item(id);
     var used: [6]bool = undefined;
     if (price(h.items, id, &used) > h.gold) return false;
-    for (h.items, used) |it, c| if (it == .none or c) return true;
+    // Enforce single-boot rule (upgrading unconsumed boots is disallowed; consuming boots is allowed).
+    if (it.tier == .boots) {
+        for (h.items, used) |have, c| {
+            if (!c and have != .none and data.item(have).tier == .boots) return false;
+        }
+    }
+    // Prevent duplicate Legendary items.
+    if (it.tier == .legendary) {
+        for (h.items) |have| if (have == id) return false;
+    }
+    for (h.items, used) |have, c| if (have == .none or c) return true;
     return false;
 }
 
@@ -64,7 +85,8 @@ pub fn sell(g: *Game, e: Entity, i: u8) void {
     const h = g.w.get(e, .hero) orelse return;
     if (i >= 6 or h.items[i] == .none or !canShop(g, e)) return;
     pushUndo(h);
-    h.gold += @as(f32, @floatFromInt(data.item(h.items[i]).cost)) * 0.7;
+    const rate: f32 = if (data.item(h.items[i]).tier == .starter) 0.4 else 0.7;
+    h.gold += @as(f32, @floatFromInt(data.item(h.items[i]).cost)) * rate;
     h.items[i] = .none;
 }
 
@@ -78,10 +100,5 @@ pub fn undo(g: *Game, e: Entity) void {
 }
 
 pub fn use(g: *Game, e: Entity, i: u8) void {
-    const h = g.w.get(e, .hero) orelse return;
-    if (i >= 6 or h.items[i] != .potion) return;
-    const b = g.w.get(e, .buffs).?;
-    if (b.has(.regen)) return; // don't waste one while another is active
-    b.add(.{ .kind = .regen, .value = 130.0 / 8.0, .time = 8 });
-    h.items[i] = .none;
+    items.useActive(g, e, i);
 }

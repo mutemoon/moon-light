@@ -55,7 +55,7 @@ pub fn main(init: std.process.Init) !void {
     h.gold = 1425;
     h.cs = 37;
     h.mp = 260;
-    h.items[0] = .short_blade;
+    h.items[0] = .dorans_blade;
     h.items[1] = .boots;
     g.teleport(g.player, .{ .x = 1400, .y = 1950 });
     _ = g.spawnMinion(.melee, 1, 1, .{ .x = 1800, .y = 1950 }, false);

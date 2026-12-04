@@ -10,6 +10,7 @@ const types = @import("types.zig");
 const movement = @import("movement.zig");
 const abilities = @import("abilities.zig");
 const kits = @import("kits.zig");
+const items = @import("items.zig");
 const jungle = @import("jungle.zig");
 const Vec2 = math.Vec2;
 const Game = game.Game;
@@ -30,7 +31,7 @@ pub fn heroStats(h: *const comp.Hero, b: *const comp.Buffs) data.Stats {
         .slow => slow = @max(slow, x.value),
         else => {},
     };
-    if (h.hasPassive(.ap_amp)) s.ap *= 1.25;
+    items.stats(h, &s);
     kits.stats(h, &s);
     s.ms *= (1 + ms) * (1 - slow);
     s.crit = @min(s.crit, 1);
@@ -42,7 +43,8 @@ pub fn statsSystem(g: *Game) void {
     while (q.next()) |r| {
         const h = r.get(.hero);
         const hp = r.get(.health);
-        const s = heroStats(h, r.get(.buffs));
+        var s = heroStats(h, r.get(.buffs));
+        g.objectives.heroBonus(r.get(.unit).team, &s);
         r.get(.stats).* = s;
         // Max-hp gains also grant current hp.
         if (s.hp > hp.max and r.get(.unit).alive) hp.hp += s.hp - hp.max;
@@ -158,7 +160,7 @@ pub fn controlSystem(g: *Game) void {
         at.cd -= dt;
         const hero = g.w.get(r.e, .hero);
         const unstoppable = at.windup > 0 and (b.has(.whet) or b.has(.empower) or kits.empoweredAttack(g, r.e)) and g.aimable(at.target, u.team);
-        const locked = !unstoppable and (b.has(.stun) or m.dash_t > 0 or (if (hero) |h| h.cast_lock > 0 or h.recall > 0 else false));
+        const locked = b.has(.stasis) or (!unstoppable and (b.has(.stun) or m.dash_t > 0 or (if (hero) |h| h.cast_lock > 0 or h.recall > 0 else false)));
         if (locked) {
             at.windup = 0;
             movement.stop(m);
@@ -375,7 +377,8 @@ pub fn buffSystem(g: *Game) void {
             switch (b.kind) {
                 .shield => shield += b.value,
                 .regen => if (r.get(.unit).alive) {
-                    hp.hp = @min(hp.max, hp.hp + b.value * dt);
+                    const amp: f32 = if (g.w.get(r.e, .hero)) |h| items.healAmp(h, bs) else 1.0;
+                    hp.hp = @min(hp.max, hp.hp + b.value * amp * dt);
                 },
                 .burn => g.hit(.{ .src = b.src, .dst = r.e, .amount = b.value * dt, .dtype = .magic, .flags = .{ .proc = true } }),
                 else => {},
@@ -450,33 +453,29 @@ fn apply(g: *Game, d: types.DamageEvent) void {
     const su = g.w.get(d.src, .unit);
     const sh = g.w.get(d.src, .hero);
     var raw = d.amount;
+    var flags = d.flags;
     const sb = g.w.get(d.src, .buffs);
 
-    // On-hit empowerment is folded into the triggering attack as a separate magic hit.
-    if (d.flags.basic and sh != null) {
-        if (sh.?.hasPassive(.on_hit_magic))
-            g.hit(.{ .src = d.src, .dst = d.dst, .amount = 35, .dtype = .magic, .flags = .{ .proc = true } });
-        if (sb) |b| for (b.list) |x| if (x.kind == .empower) {
-            g.hit(.{ .src = d.src, .dst = d.dst, .amount = x.value, .dtype = .magic, .flags = .{ .proc = true } });
-            b.remove(.empower);
-            break;
-        };
-        // Casters may hit structures with part of their ability power.
-        if (u.kind.structure()) raw = @max(raw, ss.ad * 0.6 + ss.ap * 0.5);
+    if (sh) |h| {
+        if (flags.basic) {
+            items.onBasicBeforeMitigate(g, d.src, d.dst, h, &raw, &flags);
+            if (u.kind.structure()) raw = @max(raw, ss.ad * 0.6 + ss.ap * 0.5);
+        }
+        if (!flags.proc) raw *= items.damageAmp(h, flags.ability);
     }
-    if (d.flags.basic and sh != null and sb != null and sb.?.has(.ember)) if (g.w.get(d.dst, .buffs)) |b| {
+    if (flags.basic and sh != null and sb != null and sb.?.has(.ember)) if (g.w.get(d.dst, .buffs)) |b| {
         b.add(.{ .kind = .burn, .value = data.emberBurn(sh.?.level), .time = 3, .src = d.src });
         if (!u.kind.structure()) b.add(.{ .kind = .slow, .value = data.ember_slow, .time = 1.5 });
     };
-    if (d.flags.ability and sh != null and sh.?.hasPassive(.burn)) {
-        if (g.w.get(d.dst, .buffs)) |b| b.add(.{ .kind = .burn, .value = 12 + 0.06 * ss.ap, .time = 3, .src = d.src });
+    if (su) |s| {
+        if (u.kind == .hero and (s.kind == .melee or s.kind == .ranged)) raw *= 0.8;
+        if ((s.kind == .melee or s.kind == .ranged or s.kind == .siege) and g.objectives.baronMinionBoost(g, s.team, g.w.get(d.src, .pos).?.p)) raw *= 1.35;
     }
-    // Minions tickle heroes; that keeps trading meaningful.
-    if (su) |s| if (u.kind == .hero and (s.kind == .melee or s.kind == .ranged)) {
-        raw *= 0.8;
-    };
+    if ((u.kind == .melee or u.kind == .ranged or u.kind == .siege) and g.objectives.baronMinionBoost(g, u.team, g.w.get(d.dst, .pos).?.p)) raw *= 0.75;
 
-    var amt = mitigate(raw, d.dtype, ss, g.w.get(d.dst, .stats).?.*) * kits.damageMult(g, d.dst, d.dtype);
+    var dst_st = g.w.get(d.dst, .stats).?.*;
+    if (d.dtype == .magic) dst_st.mr = @max(0, dst_st.mr - items.flatMagicPen(sh));
+    var amt = mitigate(raw, d.dtype, ss, dst_st) * kits.damageMult(g, d.dst, d.dtype);
     const shown = amt;
 
     if (g.w.get(d.dst, .buffs)) |b| {
@@ -490,17 +489,7 @@ fn apply(g: *Game, d: types.DamageEvent) void {
     }
 
     if (g.w.get(d.dst, .hero)) |h| {
-        // Lifeline: would drop below 30% -> shield, once per minute.
-        if (h.hasPassive(.lifeline) and h.lifeline_cd <= 0 and hp.hp - amt < hp.max * 0.3) {
-            h.lifeline_cd = 60;
-            const sv = 150 + hp.max * 0.12;
-            const absorbed = @min(sv, amt);
-            amt -= absorbed;
-            if (sv > absorbed) g.w.get(d.dst, .buffs).?.add(.{ .kind = .shield, .value = sv - absorbed, .time = 4 });
-            g.flash(g.w.get(d.dst, .pos).?.p, d.dst, .lifeline);
-        }
-        if (h.hasPassive(.thorns) and d.flags.basic and su != null and su.?.kind != .tower)
-            g.hit(.{ .src = d.dst, .dst = d.src, .amount = 12 + 0.15 * g.w.get(d.dst, .stats).?.armor, .dtype = .magic, .flags = .{ .proc = true } });
+        items.onIncomingDamage(g, d.dst, d.src, h, hp, &amt, d.dtype, flags);
         h.recall = 0;
     }
 
@@ -508,7 +497,10 @@ fn apply(g: *Game, d: types.DamageEvent) void {
     hp.hp -= amt;
     hp.last_hit = g.time;
     hp.last_src = d.src;
-    if (g.w.get(d.dst, .hero)) |h| kits.onHurt(g, d.dst, h, hp.max, dealt, d.dtype);
+    if (g.w.get(d.dst, .hero)) |h| {
+        h.damage_taken += dealt;
+        kits.onHurt(g, d.dst, h, hp.max, dealt, d.dtype);
+    }
     if (wild) |w| jungle.provoke(g, w, d.src);
 
     if (sh) |h| {
@@ -517,14 +509,19 @@ fn apply(g: *Game, d: types.DamageEvent) void {
             h.aggro_until = g.time + 2.5;
             credit(hp, d.src, g.time);
         }
-        kits.onDamageDealt(g, d.src, d.dst, h, u, dealt, d.flags);
-        const vamp = if (d.flags.basic) ss.lifesteal else if (d.flags.ability) ss.omnivamp else 0;
+        items.onHit(g, d.src, d.dst, h, u, ss, d.dtype, flags);
+        kits.onDamageDealt(g, d.src, d.dst, h, u, dealt, flags);
+        const vamp = if (flags.basic) ss.lifesteal else if (flags.ability) ss.omnivamp else 0;
         if (vamp > 0 and su.?.alive) {
             const shp = g.w.get(d.src, .health).?;
-            shp.hp = @min(shp.max, shp.hp + dealt * vamp * kits.healAmp(h));
+            const heal = dealt * vamp * kits.healAmp(h) * items.healAmp(h, sb);
+            const overflow = shp.hp + heal - shp.max;
+            shp.hp = @min(shp.max, shp.hp + heal);
+            h.healing_done += heal;
+            if (flags.basic and overflow > 0) items.onLifestealOverflow(g, d.src, h, overflow);
         }
     }
-    if (shown >= 1) g.emit(.{ .damage = .{ .p = g.w.get(d.dst, .pos).?.p, .amount = shown, .dtype = d.dtype, .crit = d.flags.crit, .basic = d.flags.basic, .style = d.style, .src = d.src, .dst = d.dst } });
+    if (shown >= 1) g.emit(.{ .damage = .{ .p = g.w.get(d.dst, .pos).?.p, .amount = shown, .dtype = d.dtype, .crit = flags.crit, .basic = flags.basic, .style = d.style, .src = d.src, .dst = d.dst } });
     if (hp.hp <= 0) die(g, d.dst, d.src);
 }
 
@@ -588,7 +585,7 @@ fn die(g: *Game, e: Entity, killer_in: Entity) void {
             g.winner = enemy;
         },
         .hero => heroDeath(g, e, killer),
-        .blue_buff, .wolf_big, .wolf, .turtle, .red_buff, .hen_big, .hen, .bug_big, .bug => unreachable,
+        .blue_buff, .wolf_big, .wolf, .turtle, .red_buff, .hen_big, .hen, .bug_big, .bug, .dragon, .baron => unreachable,
     }
 }
 
@@ -614,6 +611,7 @@ fn heroDeath(g: *Game, e: Entity, killer: Entity) void {
     h.deaths += 1;
     h.recall = 0;
     kits.onDeath(g, e, h);
+    items.onDeath(h);
     h.respawn = 5 + 2 * @as(f32, @floatFromInt(h.level)) + @min(15, g.time / 120);
     g.team_kills[enemy] += 1;
     const bounty = 260 + 60 * @as(f32, @floatFromInt(@min(h.streak, 6)));
@@ -623,6 +621,7 @@ fn heroDeath(g: *Game, e: Entity, killer: Entity) void {
         kh.streak +|= 1;
         g.giveGold(killer, bounty, pos);
         kits.onHeroTakedown(g, killer, e);
+        items.onHeroTakedown(g, killer, kh);
     }
     for (hp.credits) |c| {
         if (c.hero.eql(killer) or g.time - c.time > 10) continue;
@@ -630,6 +629,7 @@ fn heroDeath(g: *Game, e: Entity, killer: Entity) void {
             ah.assists += 1;
             g.giveGold(c.hero, 110, pos);
             kits.onHeroTakedown(g, c.hero, e);
+            items.onHeroTakedown(g, c.hero, ah);
         }
     }
     hp.credits = @splat(.{});

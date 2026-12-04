@@ -16,7 +16,7 @@ pub fn of(g: *Game) u64 {
         }
     }
     put(&h, g.prng.s);
-    inline for (.{ "time", "next_wave", "wave", "file", "file_at", "team_kills", "towers_lost", "lane_open", "winner", "surrender", "absent", "camps" }) |n| put(&h, @field(g, n));
+    inline for (.{ "time", "next_wave", "wave", "file", "file_at", "team_kills", "towers_lost", "lane_open", "winner", "surrender", "absent", "camps", "wards", "objectives", "gold_hist", "gold_hist_n" }) |n| put(&h, @field(g, n));
     return h.final();
 }
 
@@ -25,7 +25,7 @@ fn put(h: *Hasher, v: anytype) void {
     switch (@typeInfo(T)) {
         .void => {},
         .bool => h.update(&.{@intFromBool(v)}),
-        .int => h.update(std.mem.asBytes(&@as(u64, v))),
+        .int => h.update(std.mem.asBytes(&v)),
         .float => put(h, @as(u32, @bitCast(v))),
         .@"enum" => put(h, @intFromEnum(v)),
         .optional => {

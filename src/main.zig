@@ -103,6 +103,7 @@ fn play(init: std.process.Init) !void {
     defer a.deinit();
     a.script = args.script;
     a.snd.start(init.gpa, init.io);
+    a.settings.cfg.applyAudio(&a.snd);
     a.ident = args.ident orelse try net_play.identity(init.io, init.environ_map.get("HOME") orelse init.environ_map.get("USERPROFILE"));
     const root: ?[]u8 = if (config.update_url.len > 0) try update.packageRoot(init.gpa, init.io) else null;
     defer if (root) |r| init.gpa.free(r);

@@ -7,6 +7,7 @@ const game = @import("game.zig");
 const types = @import("types.zig");
 const movement = @import("movement.zig");
 const kits = @import("kits.zig");
+const items = @import("items.zig");
 const Vec2 = math.Vec2;
 const Game = game.Game;
 const Entity = types.Entity;
@@ -37,10 +38,14 @@ pub fn ready(h: *const comp.Hero, slot: u8) bool {
 pub fn cast(g: *Game, e: Entity, slot: u8, cursor: Vec2) void {
     const h = g.w.get(e, .hero) orelse return;
     if (slot > 3) return;
-    if (kits.intercept(g, e, h, slot, cursor)) return;
+    const b = g.w.get(e, .buffs).?;
+    if (b.has(.stasis)) return;
+    if (kits.intercept(g, e, h, slot, cursor)) {
+        items.onCast(h, slot);
+        return;
+    }
     if (!ready(h, slot)) return;
     if (!kits.canCast(g, e, h, slot, cursor)) return;
-    const b = g.w.get(e, .buffs).?;
     const m = g.w.get(e, .mover).?;
     if (h.cast_lock > 0 or (m.dash_t > 0 and !kits.canCastDuringDash(h, slot))) {
         h.queued = .{ .slot = slot, .at = cursor, .until = g.time + 0.35 };
@@ -50,7 +55,8 @@ pub fn cast(g: *Game, e: Entity, slot: u8, cursor: Vec2) void {
     if (b.has(.stun)) return;
     if (a.kind == .dash and b.has(.root)) return;
     const pos = g.w.get(e, .pos).?;
-    const st = g.w.get(e, .stats).?.*;
+    var st = g.w.get(e, .stats).?.*;
+    st.haste += items.extraAbilityHaste(h, slot);
     h.queued = null;
     g.w.get(e, .unit).?.reveal = 1.2;
     h.mp -= kits.manaCost(h, slot);
@@ -58,7 +64,7 @@ pub fn cast(g: *Game, e: Entity, slot: u8, cursor: Vec2) void {
     h.cd_max[slot] = h.cd[slot];
     h.recall = 0;
     kits.onAbilityCast(g, e, h, slot);
-    if (h.hasPassive(.empower)) b.add(.{ .kind = .empower, .value = 30 + 0.4 * st.ap, .time = 6 });
+    items.onCast(h, slot);
     if (a.kind != .self_buff) pos.face = cursor.sub(pos.p).norm().angle();
     g.w.get(e, .attack).?.windup = 0;
     h.cast = .{ .slot = slot, .t = a.windup, .at = cursor };
@@ -72,8 +78,8 @@ pub fn castSystem(g: *Game) void {
     while (q.next()) |r| {
         const h = r.get(.hero);
         if (h.cast.slot < 4) {
-            // A stun or death during the windup eats the cast.
-            if (!r.get(.unit).alive or r.get(.buffs).has(.stun)) {
+            // A stun, stasis, or death during the windup eats the cast.
+            if (!r.get(.unit).alive or r.get(.buffs).has(.stun) or r.get(.buffs).has(.stasis)) {
                 h.cast = .{};
                 h.cast_lock = 0;
                 g.emit(.{ .cancel = .{ .src = r.e } });
@@ -194,11 +200,12 @@ pub fn strike(g: *Game, src: Entity, dst: Entity, a: *const Ability, dmg: f32) v
     g.hit(.{ .src = src, .dst = dst, .amount = final_dmg, .dtype = a.dtype, .flags = .{ .ability = true }, .style = a.style });
     if (a.style == .pyre_w or kits.onIncomingCc(g, dst, a.cc)) return;
     const b = g.w.get(dst, .buffs) orelse return;
+    const dur = a.cc_dur * (if (g.w.get(dst, .hero)) |dh| 1.0 - items.tenacity(dh) else 1.0);
     switch (a.cc) {
         .none => {},
-        .slow => b.add(.{ .kind = .slow, .value = a.cc_amt, .time = a.cc_dur }),
-        .root => b.add(.{ .kind = .root, .time = a.cc_dur }),
-        .stun => b.add(.{ .kind = .stun, .time = a.cc_dur }),
+        .slow => b.add(.{ .kind = .slow, .value = a.cc_amt, .time = dur }),
+        .root => b.add(.{ .kind = .root, .time = dur }),
+        .stun => b.add(.{ .kind = .stun, .time = dur }),
     }
 }
 

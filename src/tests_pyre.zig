@@ -116,6 +116,32 @@ test "pyre: E 掠步 dashes during Q windup without cancelling Q and resets AA" 
     try expect(g.w.get(foe, .health).?.hp < hp0);
 }
 
+test "pyre: E 掠步 keeps 300 dash distance with halved duration" {
+    const g = try duel();
+    defer g.destroy();
+    const h = g.w.get(g.player, .hero).?;
+    const pos = g.w.get(g.player, .pos).?;
+    const m = g.w.get(g.player, .mover).?;
+
+    // Normal E: 300 units in 300 / 1600 = 0.1875s.
+    const p0 = pos.p;
+    g.command(g.player, .{ .cast = .{ .slot = 2, .at = p0.add(.{ .x = 500, .y = 0 }) } });
+    try expect(@abs(m.dash_t - 300.0 / data.pyre.e_speed) < 0.001);
+    run(g, 0.20);
+    try expect(m.dash_t == 0);
+    try expect(@abs(pos.p.dist(p0) - 300.0) < 2.0);
+
+    // During R: 300 units in 300 / 2680 ≈ 0.112s.
+    h.cd[2] = 0;
+    const p1 = pos.p;
+    g.command(g.player, .{ .cast = .{ .slot = 3, .at = p1 } });
+    g.command(g.player, .{ .cast = .{ .slot = 2, .at = p1.add(.{ .x = -500, .y = 0 }) } });
+    try expect(@abs(m.dash_t - 300.0 / data.pyre.e_ult_speed) < 0.001);
+    run(g, 0.14);
+    try expect(m.dash_t == 0);
+    try expect(@abs(pos.p.dist(p1) - 300.0) < 2.0);
+}
+
 test "pyre: R 焚躯 boosts AD and MS and extends on takedown" {
     const g = try duel();
     defer g.destroy();

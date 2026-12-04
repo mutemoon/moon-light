@@ -4,7 +4,7 @@ set -eu
 host=$1
 cd "$(dirname "$0")/.."
 (cd web/site && SITE_BASE=/moba/ npx vite build)
-tar czf - -C web/site/dist . | ssh "$host" 'set -eu
+COPYFILE_DISABLE=1 tar czf - -C web/site/dist . | ssh "$host" 'set -eu
   mkdir -p /var/www/moba/update/f /var/www/moba/download /var/www/moba/site.new
   tar xzf - -C /var/www/moba/site.new && chmod -R a+rX /var/www/moba
   rm -rf /var/www/moba/site.old; [ ! -d /var/www/moba/site ] || mv /var/www/moba/site /var/www/moba/site.old

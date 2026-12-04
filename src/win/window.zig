@@ -125,6 +125,11 @@ fn key(vk: usize, action: c_int) void {
         0x08 => c.GLFW_KEY_BACKSPACE,
         0x09 => c.GLFW_KEY_TAB,
         0x11 => c.GLFW_KEY_LEFT_CONTROL,
+        0x12 => c.GLFW_KEY_LEFT_ALT,
+        0x25 => c.GLFW_KEY_LEFT,
+        0x26 => c.GLFW_KEY_UP,
+        0x27 => c.GLFW_KEY_RIGHT,
+        0x28 => c.GLFW_KEY_DOWN,
         else => return,
     };
     if (action == c.GLFW_RELEASE and !held[k]) return;

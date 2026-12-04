@@ -7,7 +7,7 @@ const map = game.map;
 const grid = 296;
 const brush_res = 592;
 const stats_f = 20;
-const items_n = 23;
+const items_n = data.items.len;
 const mid_wp = 11;
 
 pub const AbilityC = extern struct {

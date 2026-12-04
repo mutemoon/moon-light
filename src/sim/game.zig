@@ -13,6 +13,9 @@ pub const kits = @import("kits.zig");
 const style = @import("../style.zig");
 pub const abilities = @import("abilities.zig");
 pub const shop = @import("shop.zig");
+pub const items = @import("items.zig");
+pub const wards = @import("wards.zig");
+pub const objectives = @import("objectives.zig");
 pub const jungle = @import("jungle.zig");
 const sight = @import("sight.zig");
 const Vec2 = math.Vec2;
@@ -84,18 +87,17 @@ pub const Game = struct {
     /// training / review ground: no waves or bots, shop open everywhere
     sandbox: bool = false,
     camps: [jungle.count]jungle.Camp = @splat(.{}),
-    /// Fog of war: per side, the eyes `sightSystem` saw this tick. `inSight` asks them directly; `sightGrid` paints them.
+    wards: wards.Pool = .{},
+    objectives: objectives.State = .{},
+    gold_hist: [40]i16 = @splat(0),
+    gold_hist_n: u8 = 0,
+    next_gold_sample: f32 = 0,
     eyes: [2]Eyes = @splat(.{}),
-    /// Per side, one byte per metre cell (255 = in sight now): `sightGrid`'s cache, painted at most once per tick.
     sight_cells: [2]Sight = std.mem.zeroes([2]Sight),
     sight_painted: bool = true,
     fog: bool = true,
-    /// Set on a mirrored match: orders go to the server instead of into this state.
     remote: ?struct { ctx: *anyopaque, send: *const fn (ctx: *anyopaque, c: Command) void } = null,
-    /// Recording: sees every order given while set, before it is applied (rl/env.zig sets it around its own orders).
     tap: ?struct { ctx: *anyopaque, see: *const fn (ctx: *anyopaque, e: Entity, c: Command) void } = null,
-    /// Watching a replay: orders from outside the simulation are dropped (`replay.Cursor` lifts it for the recorded ones;
-    /// bots inside `tick` are unaffected).
     sealed: bool = false,
     ticking: bool = false,
 
@@ -166,6 +168,7 @@ pub const Game = struct {
         g.fog = opt.fog and !opt.sandbox;
         if (opt.sandbox) g.next_wave = 1e9;
         jungle.init(g, opt.sandbox);
+        g.objectives.init(g, opt.sandbox);
         return g;
     }
 
@@ -356,8 +359,9 @@ pub const Game = struct {
         if (u.team == team) return true;
         if (!g.inSight(team, g.w.get(e, .pos).?.p)) return false;
         if (u.team == jungle.neutral or u.reveal > 0) return true; // monsters never hide in brush
-        if (u.sheltered) return false;
+        if ((u.sheltered and !g.wards.seesPlateau(team, u.team + 1)) or wards.Pool.elevationBlocked(g, team, g.w.get(e, .pos).?.p)) return false;
         if (u.brush == 0) return true;
+        if (g.wards.inBrush(team, u.brush)) return true;
         for (g.w.items(.unit)) |o| if (o.brush == u.brush and o.team == team and o.alive) return true;
         return false;
     }
@@ -478,7 +482,7 @@ pub const Game = struct {
             .aim => |p| kits.aim(g, e, p),
             .blink => |p| {
                 const b = g.w.get(e, .buffs).?;
-                if (h.blink_cd > 0 or b.has(.stun) or b.has(.root)) return;
+                if (h.blink_cd > 0 or b.has(.stun) or b.has(.root) or b.has(.stasis)) return;
                 const pos = g.w.get(e, .pos).?;
                 const d = p.sub(pos.p);
                 const l = @min(d.len(), blink_range);
@@ -486,7 +490,7 @@ pub const Game = struct {
                 pos.p = kits.clampPos(g, e, g.nav.snap(pos.p.add(d.norm().mul(l))));
                 pos.prev = pos.p;
                 g.flash(pos.p, e, .blink);
-                h.blink_cd = 180;
+                h.blink_cd = 180.0 * 100.0 / (100.0 + items.blinkHaste(h));
                 o.* = .{};
                 movement.stop(g.w.get(e, .mover).?);
             },
@@ -498,6 +502,7 @@ pub const Game = struct {
                 movement.stop(g.w.get(e, .mover).?);
             },
             .use_item => |i| shop.use(g, e, i),
+            .place_ward => |p| _ = g.wards.place(g, e, p),
             .buy, .sell, .undo, .level, .surrender => unreachable,
         }
     }
@@ -539,6 +544,10 @@ pub const Game = struct {
         combat.fountainSystem(g);
         combat.damageSystem(g);
         kits.tick(g);
+        items.tick(g);
+        g.wards.tick(g);
+        g.objectives.tick(g);
+        objectives.State.sampleGold(g);
         g.heroSystem();
         surrender.tick(g);
         g.w.flush();

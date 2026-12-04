@@ -5,7 +5,7 @@ set -eu
 host=$1
 cd "$(dirname "$0")/../web/server"
 pnpm run build
-tar czf - dist/server.mjs dist/argon2.wasm migrations | ssh "$host" 'set -eu
+COPYFILE_DISABLE=1 tar czf - dist/server.mjs dist/argon2.wasm migrations | ssh "$host" 'set -eu
   mkdir -p /opt/moba-server/dist /opt/moba-server/migrations /var/lib/moba-server
   cd /opt/moba-server
   rm -rf dist/server.mjs dist/argon2.wasm migrations

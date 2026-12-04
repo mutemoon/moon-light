@@ -4,10 +4,11 @@ const cues = @import("cues.zig");
 const Cue = cues.Cue;
 
 pub const Cmd = struct {
-    op: enum { play, loop, master, clear },
+    op: enum { play, loop, master, bus, clear },
     cue: Cue = .ui_click,
+    bus: cues.Bus = .world,
     take: u8 = 0,
-    gain: f32 = 1, // linear; for `loop` the target, 0 stops; for `master` the volume
+    gain: f32 = 1, // linear; for `loop` the target, 0 stops; for `master`/`bus` the volume
     pan: f32 = 0, // -1 left .. 1 right
     pitch: f32 = 1,
     dull: f32 = 0, // 0 clear .. 1 distant
@@ -40,6 +41,7 @@ pub const Mixer = struct {
     tail: std.atomic.Value(u32) = .init(0), // written by the device
     voices: [max_voices]Voice = @splat(.{}),
     master: f32 = 1,
+    bus_gain: [5]f32 = @splat(1),
     volume: f32 = 1,
     squash: f32 = 1,
 
@@ -66,6 +68,7 @@ pub const Mixer = struct {
     fn obey(m: *Mixer, c: Cmd) void {
         switch (c.op) {
             .master => m.master = c.gain,
+            .bus => m.bus_gain[@intFromEnum(c.bus)] = c.gain,
             .clear => for (&m.voices) |*v| {
                 v.stop = true;
                 v.target = 0;
@@ -131,8 +134,9 @@ pub const Mixer = struct {
                 const b: f32 = @floatFromInt(v.pcm[k]);
                 v.lp += (a + (b - a) * f - v.lp) * v.coef;
                 v.gain += (v.target - v.gain) * 0.0004;
-                l += v.lp * v.gain * v.l;
-                r += v.lp * v.gain * v.r;
+                const bg = m.bus_gain[@intFromEnum(cues.sound(v.cue).bus)];
+                l += v.lp * v.gain * bg * v.l;
+                r += v.lp * v.gain * bg * v.r;
                 v.pos += v.pitch;
                 if (v.pos >= @as(f64, @floatFromInt(v.pcm.len))) {
                     if (v.loop) v.pos -= @floatFromInt(v.pcm.len) else v.on = false;

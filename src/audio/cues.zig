@@ -1,18 +1,33 @@
 //! Every sound in the game: which recorded clips it is cut from, how they are edited, and how it plays.
 //! Clips are CC0 recordings (clips/CREDITS.md); nothing here is synthesised. Rules: docs/art.md#声音.
 
+const hero_cues = @import("hero_cues.zig");
+
 pub const Cue = enum(u8) {
-    // interface
+    // interface & pings
     ui_hover, ui_click, ui_deny, shop_open, shop_close, buy, sell, learn, gold, potion,
-    // match, not placed in the world
+    ping_omw, ping_danger, ping_missing, ping_assist,
+    // match & announcer, not placed in the world
     match_start, level_up, kill_mine, kill_ours, kill_theirs, died, tower_ours, tower_theirs, win, lose, tower_warn, heartbeat,
+    first_blood, multi_kill, boss_spawn, boss_slain,
     // world
     step, step_water, blink, recall, recall_done, respawn, minion_hit, minion_die, ranged_shot, siege_shot, siege_hit, tower_shot, tower_hit, tower_fall, core_fall,
-    hero_die, swing, hit, crit, stone_hit, skill_hit, struck, cancel,
+    hero_die, swing, swing_blade, swing_heavy, swing_fist, hit, hit_blade, hit_fire, hit_thunder, crit, stone_hit, skill_hit, struck, cancel, ward_place,
     // 磐
     q_cast, q_hit, w_cast, w_hit, e_cast, e_dash, e_hit, r_cast, r_burst, r_return,
-    // beds
-    night, river,
+    // 10 other heroes (hero_cues.zig)
+    ash_q, ash_w, ash_e, ash_r,
+    pyre_q, pyre_w, pyre_e, pyre_r,
+    shard_q, shard_w, shard_e, shard_r,
+    glint_q, glint_w, glint_e, glint_r,
+    plume_q, plume_w, plume_e, plume_r,
+    cord_q, cord_w, cord_e, cord_r,
+    grit_q, grit_w, grit_e, grit_r,
+    soot_q, soot_w, soot_e, soot_r,
+    storm_q, storm_w, storm_e, storm_r,
+    brawl_q, brawl_w, brawl_e, brawl_r,
+    // beds & music
+    night, river, kiln_bed, forest_bed, music_bed,
 };
 
 /// One clip laid into a take. Seconds count from the clip's own onset and are measured after the pitch change.
@@ -30,7 +45,7 @@ pub const Layer = struct {
     rev: bool = false, // backwards, for breaths in
 };
 
-pub const Bus = enum(u8) { ui, world, bed };
+pub const Bus = enum(u8) { ui, world, bed, music, announce };
 
 pub const Sound = struct {
     takes: []const []const Layer,
@@ -50,7 +65,7 @@ fn ui(level: f32, takes: []const []const Layer) Sound {
 }
 /// Placed nowhere, heard everywhere, rare.
 fn news(level: f32, room: f32, takes: []const []const Layer) Sound {
-    return .{ .takes = takes, .level = level, .room = room, .bus = .ui, .jitter = 0, .gap = 0.5, .max = 2 };
+    return .{ .takes = takes, .level = level, .room = room, .bus = .announce, .jitter = 0, .gap = 0.5, .max = 2 };
 }
 fn big(level: f32, takes: []const []const Layer) Sound {
     return .{ .takes = takes, .level = level, .room = 0.22, .drive = 0.35, .far = 2600, .jitter = 0.04, .max = 3 };
@@ -60,7 +75,7 @@ pub fn sound(c: Cue) *const Sound {
     return &table[@intFromEnum(c)];
 }
 const table = blk: {
-    @setEvalBranchQuota(20000);
+    @setEvalBranchQuota(120000);
     var t: [count]Sound = undefined;
     for (&t, 0..) |*s, i| s.* = def(@enumFromInt(i));
     break :blk t;
@@ -78,9 +93,18 @@ fn def(c: Cue) Sound {
         .learn => ui(-25, &.{&.{ .{ .clip = "mw_wood_hit_07", .rate = 0.9, .db = -4 }, .{ .clip = "p1_glass_02", .at = 0.05, .rate = 0.9 }, .{ .clip = "p1_glass_02", .at = 0.13, .rate = 1.35, .db = -3 } }}),
         .gold => ui(-31, &.{ &.{.{ .clip = "rpg_item_coins_01", .rate = 1.2, .len = 0.16, .lp = 6500 }}, &.{.{ .clip = "rpg_item_coins_03", .rate = 1.25, .len = 0.16, .lp = 6500 }} }),
         .potion => ui(-28, &.{&.{ .{ .clip = "p1_plop_02" }, .{ .clip = "loop_water_boiling", .at = 0.08, .len = 0.45, .out = 0.2, .rate = 1.5, .db = -6 } }}),
+        .ping_omw => ui(-22, &.{&.{ .{ .clip = "p1_bell_02", .rate = 1.2 }, .{ .clip = "p1_bell_02", .rate = 1.6, .at = 0.11, .db = -1 } }}),
+        .ping_danger => ui(-20, &.{&.{ .{ .clip = "p1_bell_02", .rate = 0.72 }, .{ .clip = "p1_bell_02", .rate = 0.96, .at = 0.1, .db = -1 }, .{ .clip = "p1_bell_02", .rate = 0.72, .at = 0.2, .db = -2 } }}),
+        .ping_missing => ui(-22, &.{&.{ .{ .clip = "p1_glass_02", .rate = 1.05 }, .{ .clip = "p1_glass_02", .rate = 1.38, .at = 0.14, .db = -2 } }}),
+        .ping_assist => ui(-21, &.{&.{ .{ .clip = "p1_gong_01", .rate = 1.4 }, .{ .clip = "p1_bell_02", .rate = 1.35, .at = 0.09, .db = -3 } }}),
+        .ward_place => .{ .takes = &.{&.{ .{ .clip = "mw_wood_hit_07", .rate = 1.15 }, .{ .clip = "p1_glass_02", .rate = 1.25, .at = 0.04, .db = -4 } }}, .level = -24, .room = 0.18, .far = 1800, .max = 3 },
 
         // Struck bronze carries the news; its pitch tells good from bad.
         .match_start => news(-20, 0.3, &.{&.{ .{ .clip = "p1_gong_02", .rate = 0.55 }, .{ .clip = "p1_gong_01", .rate = 0.5, .at = 0.03, .db = -6, .lp = 2500 } }}),
+        .first_blood => news(-16, 0.34, &.{&.{ .{ .clip = "p1_gong_01", .rate = 0.65 }, .{ .clip = "p1_gong_01", .rate = 0.98, .at = 0.14 }, .{ .clip = "p1_gong_01", .rate = 1.3, .at = 0.28 }, .{ .clip = "bfh1_hit_02", .rate = 0.65, .db = -2 } }}),
+        .multi_kill => news(-16, 0.32, &.{&.{ .{ .clip = "p1_bell_02", .rate = 0.9 }, .{ .clip = "p1_bell_02", .rate = 1.2, .at = 0.1 }, .{ .clip = "p1_gong_01", .rate = 1.15, .at = 0.18, .db = -1 } }}),
+        .boss_spawn => news(-18, 0.38, &.{&.{ .{ .clip = "sfx100v2_thunder_01", .rate = 0.72, .len = 2.0, .out = 0.9, .db = -4 }, .{ .clip = "p1_gong_02", .rate = 0.42, .at = 0.12 }, .{ .clip = "p1_gong_01", .rate = 0.63, .at = 0.45, .db = -4 } }}),
+        .boss_slain => news(-15, 0.36, &.{&.{ .{ .clip = "p1_gong_01", .rate = 0.55 }, .{ .clip = "p1_gong_01", .rate = 0.82, .at = 0.18 }, .{ .clip = "p1_gong_01", .rate = 1.1, .at = 0.36 }, .{ .clip = "sfx100v2_thunder_01", .rate = 0.9, .len = 1.6, .out = 0.8, .db = -5 } }}),
         .level_up => news(-23, 0.25, &.{&.{ .{ .clip = "p1_gong_01", .rate = 0.8, .db = -6 }, .{ .clip = "p1_gong_01", .rate = 1.0, .at = 0.11, .db = -4 }, .{ .clip = "p1_gong_01", .rate = 1.2, .at = 0.22, .db = -2 }, .{ .clip = "p1_gong_01", .rate = 1.6, .at = 0.33 }, .{ .clip = "rpg_spell_fire_01", .db = -12, .hp = 500 } }}),
         .kill_mine => news(-18, 0.28, &.{&.{ .{ .clip = "p1_gong_01", .rate = 0.75 }, .{ .clip = "p1_gong_01", .rate = 1.125, .at = 0.12, .db = -1 }, .{ .clip = "p1_dishes_04", .rate = 0.75, .db = -5 }, .{ .clip = "bfh1_hit_02", .rate = 0.7, .db = -4 } }}),
         .kill_ours => news(-26, 0.28, &.{&.{ .{ .clip = "p1_gong_01", .rate = 0.9 }, .{ .clip = "p1_gong_01", .rate = 1.125, .at = 0.14, .db = -3 } }}),
@@ -135,6 +159,17 @@ fn def(c: Cue) Sound {
 
         .night => .{ .takes = &.{&.{ .{ .clip = "sfx100v2_air_01", .rate = 0.3, .lp = 420, .hp = 60 }, .{ .clip = "sfx100v2_air_01", .rate = 0.21, .lp = 900, .db = -9, .len = 8.6 } }}, .level = -42, .loop = 1.5, .bus = .bed, .jitter = 0 },
         .river => .{ .takes = &.{&.{.{ .clip = "sfx100v2_loop_water_02", .rate = 0.9, .lp = 3500 }}}, .level = -35, .loop = 1, .bus = .bed, .jitter = 0 },
+        .kiln_bed => .{ .takes = &.{&.{ .{ .clip = "loop_water_boiling", .rate = 0.42, .lp = 620, .hp = 80, .len = 6.0 }, .{ .clip = "rpg_spell_fire_05", .rate = 0.52, .lp = 1400, .db = -10, .len = 5.5 } }}, .level = -37, .loop = 1.2, .bus = .bed, .jitter = 0 },
+        .forest_bed => .{ .takes = &.{&.{ .{ .clip = "sfx100v2_air_02", .rate = 0.34, .lp = 1100, .hp = 180, .len = 6.0 }, .{ .clip = "sfx100v2_air_03", .rate = 0.28, .lp = 1600, .hp = 260, .at = 1.4, .db = -8, .len = 4.6 } }}, .level = -40, .loop = 1.4, .bus = .bed, .jitter = 0 },
+        .music_bed => .{ .takes = &.{&.{
+            .{ .clip = "p1_gong_01", .rate = 0.44, .at = 0.0, .len = 3.2, .in = 0.45, .out = 1.2, .lp = 1200, .db = -2 },
+            .{ .clip = "p1_glass_02", .rate = 0.66, .at = 1.4, .len = 2.2, .in = 0.2, .out = 0.9, .lp = 2400, .db = -8 },
+            .{ .clip = "p1_gong_01", .rate = 0.55, .at = 2.8, .len = 3.0, .in = 0.4, .out = 1.1, .lp = 1300, .db = -3 },
+            .{ .clip = "p1_bell_02", .rate = 0.50, .at = 4.2, .len = 2.2, .in = 0.25, .out = 0.9, .lp = 2000, .db = -7 },
+            .{ .clip = "p1_gong_02", .rate = 0.37, .at = 5.4, .len = 2.8, .in = 0.5, .out = 1.1, .lp = 950, .db = -4 },
+        }}, .level = -34, .room = 0.35, .loop = 1.5, .bus = .music, .jitter = 0 },
+
+        else => hero_cues.def(c),
     };
 }
 

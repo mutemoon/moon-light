@@ -16,6 +16,7 @@ const style = @import("style.zig");
 const icons = @import("icons.zig");
 const bar = @import("bar.zig");
 const shop_ui = @import("shop_ui.zig");
+const stats_ui = @import("stats_ui.zig");
 const hud_kits = @import("hud_kits.zig");
 const is_ios = @import("platform.zig").is_ios;
 const white = ui.rgba(style.ui.text, 1);
@@ -39,7 +40,7 @@ fn shadeBg(a: f32) ui.Color { return ui.rgba(style.ink, a); }
 const FloatKind = enum { dmg, crit, gold };
 const Float = struct { kind: FloatKind, p: Vec2, h0: f32, t: f32, txt: [16]u8, len: u8, col: ui.Color, size: f32, vx: f32 };
 fn unitTop(k: data.UnitKind) f32 {
-    return switch (k) { .hero => 2.75, .tower => 5.6, .core => 5.2, .barracks => 3.9, .blue_buff, .red_buff => 2.5, .siege, .turtle, .bug_big => 1.8, .wolf_big, .hen_big => 1.65, else => 1.5 };
+    return switch (k) { .hero => 2.75, .tower => 5.6, .core => 5.2, .barracks => 3.9, .baron => 4.2, .dragon => 3.4, .blue_buff, .red_buff => 2.5, .siege, .turtle, .bug_big => 1.8, .wolf_big, .hen_big => 1.65, else => 1.5 };
 }
 const Feed = struct { t: f32, killer: [32]u8, kl: u8, victim: [32]u8, vl: u8, team: u8 }; // team that scored
 
@@ -48,6 +49,7 @@ pub const Hud = struct {
     /// A replay: nothing can be bought or ordered.
     watching: bool = false,
     shop_state: shop_ui.State = .{},
+    stats: stats_ui.State = .{},
     scoreboard: bool = false,
     floats: [96]Float = undefined,
     nf: usize = 0,
@@ -80,7 +82,11 @@ pub const Hud = struct {
                 const top = if (kill_p) |kp| (if (kp.dist(x.p) < 1) unitTop(kill_kind) else 1.6) else 1.6;
                 h.float(.gold, x.p, top, gold_c, 18, "+{d:.0}", .{x.amount});
             },
-            .heal, .cast, .release, .cancel, .area, .shot, .kit, .flash => {},
+            .heal, .cast, .release, .cancel, .area, .shot, .kit, .flash, .ward => {},
+            .objective => |o| {
+                const nm = if (o.kind == .baron) "月渊巨像" else "潮汐灵龙";
+                if (o.spawn) h.say("{s}已降临河道！", .{nm}) else h.say("{s}击杀了{s}！", .{ if (o.team == h.side) "我方" else "敌方", nm });
+            },
             .level_up => |x| if (x.hero.eql(g.player)) h.say("升级！按 ⌃+QWER 学习技能", .{}),
             .kill => |k| {
                 kill_p = k.p;
@@ -163,11 +169,7 @@ pub const Hud = struct {
             h.banner_t -= dt;
             u.shadowed(u.w / 2, 120, 24, .center, ui.rgba(style.ui.sprout, @min(1, h.banner_t * 2)), "{s}", .{h.banner[0..h.banner_len]});
         }
-        if (g.winner) |w| {
-            u.rect(.{ .x = 0, .y = 0, .w = u.w, .h = u.h }, shadeBg(0.62));
-            u.shadowed(u.w / 2, 72, 50, .center, if (w == h.side) leaf_c else bad, "{s}", .{if (w == h.side) "胜 利" else "失 败"});
-            board(u, g, 120, h.side);
-        }
+        if (g.winner != null) stats_ui.draw(&h.stats, u, g, h.side);
     }
 
     // ---------------------------------------------------------- world space
@@ -304,6 +306,7 @@ pub const Hud = struct {
         u.print(bx - 121, ty + 20, 13, .left, dim, "{d}", .{g.towers_lost[1]});
         u.icon(.{ .x = bx + 126, .y = ty + 12, .w = 16, .h = 16 }, 3, icons.hud_tower, view.enemy, 1, rim_lo);
         u.print(bx + 121, ty + 20, 13, .right, dim, "{d}", .{g.towers_lost[0]});
+        stats_ui.drawTopObjectives(u, g, bar_r, h.side);
         if (g.w.get(g.player, .hero)) |hero| {
             const cs_r: Rect = .{ .x = bar_r.x - 62, .y = ty, .w = 56, .h = 40 };
             u.panel(cs_r);
@@ -410,6 +413,7 @@ pub const Hud = struct {
                 } else u.round(rc, if (un.kind == .tower) 1 else s / 2, c, ui.rgba(style.ink, a), if (l == 0) 1 else 0);
             }
         }
+        stats_ui.drawMinimapExtras(u, g, r, h.side);
         const p = P.at(r, cam.at);
         const vw = cam.zoom * 1.25 * map.unit_per_m / map.wf * r.w;
         const vh = cam.zoom * 0.9 * map.unit_per_m / map.hf * r.h;
@@ -506,6 +510,7 @@ pub const Hud = struct {
             u.shadowed(br.x + 18, br.y + 18, 14, .center, white, "{d:.0}", .{hero.blink_cd});
         }
         u.shadowed(br.x + 3, br.y + 5, 9, .left, white, "D", .{});
+        stats_ui.drawTrinket(u, hero, x, y);
 
         kitStrip(u, hero, hp.max, d.color, .{ .x = x + 516, .y = y + 84, .w = 114, .h = 4 });
 
@@ -532,20 +537,22 @@ pub const Hud = struct {
         for (hero.items, 0..) |id, i| {
             const r: Rect = .{ .x = x + 514 + @as(f32, @floatFromInt(i % 3)) * 40, .y = y + 8 + @as(f32, @floatFromInt(i / 3)) * 38, .w = 36, .h = 34 };
             shop_ui.icon(u, r, id);
-            if (id == .aegis_charm and hero.lifeline_cd > 0) {
-                u.sweep(r, 3, hero.lifeline_cd / 60.0);
-                u.shadowed(r.x + r.w / 2, r.y + r.h / 2, 11, .center, white, "{d:.0}", .{@ceil(hero.lifeline_cd)});
+            const icd = game.items.slotCooldown(hero, i);
+            if (icd.cd > 0) {
+                u.sweep(r, 3, icd.cd / icd.max);
+                u.shadowed(r.x + r.w / 2, r.y + r.h / 2, 11, .center, white, "{d:.0}", .{@ceil(icd.cd)});
             }
-            if ((id == .echo_staff and buffs.has(.empower)) or (id == .potion and buffs.has(.regen))) {
-                u.round(r, 3, @splat(0), if (id == .echo_staff) gold_c else good, 1.5);
-            }
-            if (id == .potion) u.shadowed(r.x + 3, r.y + 6, 9, .left, leaf_c, "{d}", .{i + 1});
+            const armed = ((id == .trinity_force or id == .sheen) and hero.item.spellblade_t > 0) or (id == .heartsteel and hero.item.heartsteel_charge >= 3.0);
+            if (armed or (id == .potion and buffs.has(.regen))) u.round(r, 3, @splat(0), if (armed) gold_c else good, 1.5);
+            if (data.item(id).active != .none) u.shadowed(r.x + 3, r.y + 6, 9, .left, leaf_c, "{d}", .{i + 1});
             if (id != .none and u.hover(r)) {
                 item_tip = id;
                 item_tip_r = r;
                 if (u.rclicked) {
                     if (game.shop.canShop(g, e)) g.command(e, .{ .sell = @intCast(i) });
-                } else if (u.clicked) g.command(e, .{ .use_item = @intCast(i) });
+                } else if (u.clicked) {
+                    if (h.shop_open) h.shop_state.select(id, true) else g.command(e, .{ .use_item = @intCast(i) });
+                }
             }
         }
         const gb: Rect = .{ .x = x + 514, .y = y + 87, .w = 116, .h = 18 };

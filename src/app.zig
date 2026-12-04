@@ -4,22 +4,13 @@ const c = @import("c");
 const math = @import("math");
 const game = @import("sim/game.zig");
 const view = @import("view.zig"); const view_state = @import("view_state.zig");
-const scatter = @import("scatter.zig");
-const hud_mod = @import("hud.zig");
-const ui_mod = @import("ui.zig");
-const rnd = @import("gfx/renderer.zig");
-const vfx = @import("vfx.zig");
-const text = @import("gfx/text.zig");
-const style = @import("style.zig");
-const Training = @import("training.zig").Training;
-const replay_view = @import("replay_view.zig");
-const app_replay = @import("app_replay.zig");
-const net_play = @import("net_play.zig");
-const lan_play = @import("lan_play.zig");
-const menu = @import("menu.zig");
-const lobby_mod = @import("lobby.zig");
-const online_mod = @import("online.zig");
-const update_mod = @import("update.zig");
+const scatter = @import("scatter.zig"); const hud_mod = @import("hud.zig"); const ui_mod = @import("ui.zig");
+const rnd = @import("gfx/renderer.zig"); const vfx = @import("vfx.zig"); const text = @import("gfx/text.zig");
+const style = @import("style.zig"); const Training = @import("training.zig").Training;
+const replay_view = @import("replay_view.zig"); const app_replay = @import("app_replay.zig");
+const net_play = @import("net_play.zig"); const lan_play = @import("lan_play.zig");
+const menu = @import("menu.zig"); const settings_mod = @import("settings.zig"); const ping_mod = @import("ping.zig");
+const lobby_mod = @import("lobby.zig"); const online_mod = @import("online.zig"); const update_mod = @import("update.zig");
 const Sound = @import("audio/sound.zig").Sound;
 const forge = @import("forge.zig");
 const keyinput = @import("keyinput.zig");
@@ -63,8 +54,6 @@ fn onMouse(_: ?*anyopaque, button: c_int, action: c_int, _: c_int) callconv(.c) 
 fn onScroll(_: ?*anyopaque, _: f64, y: f64) callconv(.c) void { input.scroll += @floatCast(y); }
 fn onResize(_: ?*anyopaque, _: c_int, _: c_int) callconv(.c) void { resized = true; }
 fn onError(code: c_int, msg: [*c]const u8) callconv(.c) void { std.debug.print("glfw {d}: {s}\n", .{ code, std.mem.span(msg) }); }
-
-const ability_keys = [_]c_int{ Key.q, Key.w, Key.e, Key.r };
 
 /// Last cursor sent while perched, so steering is not resent every frame.
 var aim_sent: math.Vec2 = .{};
@@ -120,10 +109,9 @@ pub const App = struct {
     /// Still sculpting the meshes; nothing else runs until it is done.
     sculpting: ?*forge.Forge = null,
     pause: menu.Pause = .{},
-    voting: bool = false,
-    copied: f32 = 0,
-    next_rooms: f32 = 0,
-    /// The arranged match we are in, so that its end brings us back.
+    settings: settings_mod.Panel = .{},
+    pings: ping_mod.System = .{},
+    voting: bool = false, copied: f32 = 0, next_rooms: f32 = 0,
     in_match: online_mod.Id = .{},
 
     pub fn init(gpa: std.mem.Allocator, io: std.Io, opt: struct { validate: bool = false, hidden: bool = false, seed: u64 = 1, hero: ?game.data.HeroKind = null, autoplay: bool = false, env: ?*const std.process.Environ.Map = null, metal_layer: ?*anyopaque = null, fb_w: u32 = 1280, fb_h: u32 = 720, bundle_path: []const u8 = "", cache_path: []const u8 = "" }) !*App {
@@ -171,6 +159,7 @@ pub const App = struct {
             try a.r.setMeshes(b.meshes, b.land);
         }
         a.fx.* = .{};
+        a.settings.cfg = settings_mod.Config.load(io, gpa);
         a.ui = .{ .gpa = gpa, .s = &a.scene, .font = &a.font };
         if (a.selecting) a.cam.at = .{ .x = 7000, .y = 7000 };
         return a;
@@ -211,6 +200,7 @@ pub const App = struct {
         a.fx.reset();
         a.snd.reset();
         a.hud = .{ .shop_open = false, .scoreboard = false };
+        a.pings.reset();
         a.acc = 0;
     }
 
@@ -381,9 +371,11 @@ pub const App = struct {
         if (g.winner != null and !a.pause.open and (menu.endButton(ui, a.in_match.len > 0) or input.hit(Key.enter))) return a.leave();
         switch (a.pause.draw(ui, a.matchKind(), g, view_state.side)) {
             .none => {},
+            .settings => { a.pause.open = false; a.settings.open = true; },
             .surrender => g.command(g.player, .{ .surrender = true }),
             .leave => return a.leave(),
         }
+        a.settings.draw(ui, a.io, &a.snd, &input.keys.pressed);
     }
     /// A match began on the server: start mirroring it.
     fn mirrorGame(a: *App) anyerror!*Game {
@@ -493,17 +485,19 @@ pub const App = struct {
         if (a.selecting) a.snd.lobby(dt) else a.snd.match(g, .{ .at = cam.at, .side = view_state.side }, dt);
         if (!a.selecting) hud.consume(g);
         if (!a.selecting and input.hit(Key.escape)) {
-            if (hud.shop_open) hud.shop_open = false else if (a.attack_mode) a.attack_mode = false else a.pause.toggle();
+            if (a.settings.open) { a.settings.open = false; a.settings.listening = null; } else if (a.pings.wheel_open) a.pings.wheel_open = false else if (hud.shop_open) hud.shop_open = false else if (a.attack_mode) a.attack_mode = false else a.pause.toggle();
         }
         const watching = a.replay != null;
-        if (!a.selecting and !a.pause.open) {
+        if (!a.selecting) a.pings.tick(dt);
+        if (!a.selecting and !a.pause.open and !a.settings.open) {
             const p = g.player;
+            const cfg = &a.settings.cfg;
             const mini = hud_mod.Hud.mapPick(ui);
-            if (input.hit(Key.p) and !watching) hud.shop_open = !hud.shop_open;
-            if (input.hit(Key.y)) cam.locked = !cam.locked;
+            if (input.hit(cfg.keyOf(.shop)) and !watching) hud.shop_open = !hud.shop_open;
+            if (input.hit(cfg.keyOf(.cam_lock))) cam.locked = !cam.locked;
             if (input.hit('M')) hud.say("音量 {d:.0}%", .{a.snd.cycleVolume() * 100});
             hud.scoreboard = input.down(Key.tab) or a.hold_board;
-            if (a.replay) |v| app_replay.keys(a, v, &input.keys.pressed) else for (ability_keys, 0..) |k, i| switch (keyinput.skillAction(&input.keys, k)) {
+            if (a.replay) |v| app_replay.keys(a, v, &input.keys.pressed) else for (cfg.keys[0..4], 0..) |k, i| switch (keyinput.skillAction(&input.keys, k)) {
                 .none => {},
                 .level => g.command(p, .{ .level = @intCast(i) }),
                 .cast => {
@@ -512,16 +506,17 @@ pub const App = struct {
                     g.command(p, .{ .cast = .{ .slot = @intCast(i), .at = cursor } });
                 },
             };
-            // 隙/弦 on a wall: the cursor steers the launch until they spring.
             if (!watching) if (g.w.get(p, .hero)) |h| if (((h.kind == .ash and h.kit.ash.phase == .vault and h.kit.ash.t > 0) or (h.kind == .cord and h.kit.cord.e_wall_t > 0)) and cursor.dist(aim_sent) > 30) {
                 aim_sent = cursor;
                 g.command(p, .{ .aim = cursor });
             };
-            if (input.hit(Key.a)) a.attack_mode = !watching;
-            if (input.hit(Key.s)) g.command(p, .stop);
-            if (input.hit(Key.d)) g.command(p, .{ .blink = cursor });
-            if (input.hit(Key.b)) g.command(p, .recall);
-            if (!watching) for (0..6) |i| if (input.hit(Key.key_1 + @as(c_int, @intCast(i)))) g.command(p, .{ .use_item = @intCast(i) });
+            if (input.hit(cfg.keyOf(.atk_move))) a.attack_mode = !watching;
+            if (input.hit(cfg.keyOf(.stop))) g.command(p, .stop);
+            if (input.hit(cfg.keyOf(.blink))) g.command(p, .{ .blink = cursor });
+            if (input.hit(cfg.keyOf(.ward)) and !watching) g.command(p, .{ .place_ward = cursor });
+            if (input.hit(cfg.keyOf(.recall))) g.command(p, .recall);
+            if (!watching and (input.hit(cfg.keyOf(.ping)) or (input.down(Key.left_alt) and input.click))) a.pings.openWheel(ui.mx, ui.my, mini orelse cursor);
+            if (!watching) for (cfg.item_keys, 0..) |ik, i| if (input.hit(ik)) g.command(p, .{ .use_item = @intCast(i) });
             if (watching) {
                 // Nothing is ordered; the minimap still moves the camera.
                 if (mini) |m| if (a.plat.mouseDownLeft()) {
@@ -561,7 +556,7 @@ pub const App = struct {
                 cam.at = cam.at.lerp(ps.prev.lerp(ps.p, alpha), 1 - @exp(-dt * 14));
                 if (cam.at.dist(ps.p) > 2000) cam.at = ps.p;
             } else if (!plat_mod.is_ios and a.plat.isFocused()) {
-                const sp = dt * cam.zoom * 1.3 * game.map.unit_per_m * view.turnSign();
+                const sp = dt * cam.zoom * 1.3 * a.settings.cfg.cam_speed * game.map.unit_per_m * view.turnSign();
                 if (ui.mx <= 3) cam.at.x -= sp;
                 if (ui.mx >= ui.w - 3) cam.at.x += sp;
                 if (ui.my <= 3) cam.at.y += sp;
@@ -593,7 +588,9 @@ pub const App = struct {
             if (!hover_t.isNone()) b.ring(g.w.get(hover_t, .pos).?.p.mul(1.0 / map.unit_per_m), g.w.get(hover_t, .unit).?.radius / map.unit_per_m + 0.35, 0.12, style.ui.bad, 0.9);
             if (!a.hide_ui) {
                 hud.side = view_state.side;
+                a.pings.drawWorld(b);
                 hud.draw(ui, g, cam, alpha, dt);
+                a.pings.drawUi(ui, cam, hud_mod.Hud.mapRect(ui), view_state.side, &a.snd);
                 if (plat_mod.is_ios and !hud.shop_open and !hud.scoreboard and g.winner == null and !a.pause.open) a.touch.drawOverlay(ui, g, &hud.shop_open, cam);
                 if (a.training) |*tr| if (tr.panel(ui, g, &input.keys.pressed)) |k| tr.switchTo(g, &a.fx.anims, &a.hud.store, k);
                 if (a.replay) |v| app_replay.panel(a, v);

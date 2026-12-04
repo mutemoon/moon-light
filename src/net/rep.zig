@@ -675,7 +675,7 @@ pub const Mirror = struct {
                     },
                     // A hero without a seat cannot come from our server; show it as nothing much.
                     .hero => return g.w.spawnWith(.{ .pos = pos }),
-                    .blue_buff, .wolf_big, .wolf, .turtle, .red_buff, .hen_big, .hen, .bug_big, .bug => return g.spawnMonster(u.meta.kind, at, pos.face, 0),
+                    .blue_buff, .wolf_big, .wolf, .turtle, .red_buff, .hen_big, .hen, .bug_big, .bug, .dragon, .baron => return g.spawnMonster(u.meta.kind, at, pos.face, 0),
                     else => {
                         const e = g.spawnMinion(u.meta.kind, team, 0, at, u.meta.empowered);
                         g.w.get(e, .pos).?.* = pos;

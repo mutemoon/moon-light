@@ -156,6 +156,7 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
 }
 
 pub fn untargetable(g: *const Game, e: Entity) bool {
+    if (g.w.get(e, .buffs)) |b| if (b.has(.stasis)) return true;
     const h = g.w.get(e, .hero) orelse return false;
     return cord.untargetable(h);
 }

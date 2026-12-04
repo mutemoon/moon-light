@@ -95,6 +95,7 @@ fn valid(g: *Game, c: *const Camp, foe: Entity) bool {
 
 /// Hurt: the whole camp turns on the attacker, unless it already has someone to fight.
 pub fn provoke(g: *Game, w: *const comp.Wild, src: Entity) void {
+    if (game.objectives.State.isObjective(w.camp)) return g.objectives.provoke(g, w.camp, src);
     const c = &g.camps[w.camp];
     const su = g.aliveUnit(src) orelse return;
     if (su.team == neutral or valid(g, c, c.foe)) return;
@@ -116,6 +117,7 @@ pub fn system(g: *Game) void {
     while (q.next()) |r| {
         if (!r.get(.unit).alive) continue;
         const w = r.get(.wild);
+        if (game.objectives.State.isObjective(w.camp)) continue;
         const pos = r.get(.pos);
         const o = r.get(.order);
         const hp = r.get(.health);
@@ -141,7 +143,9 @@ pub fn system(g: *Game) void {
 /// A monster fell: pay the killer, hand over a boon, start the camp's clock once it is empty.
 pub fn slain(g: *Game, e: Entity, killer: Entity, p: Vec2) void {
     const u = g.w.get(e, .unit).?;
-    const c = &g.camps[g.w.get(e, .wild).?.camp];
+    const camp = g.w.get(e, .wild).?.camp;
+    if (game.objectives.State.isObjective(camp)) return g.objectives.slain(g, e, killer, p);
+    const c = &g.camps[camp];
     if (g.w.get(killer, .hero)) |h| {
         h.cs += 1;
         g.giveGold(killer, u.gold, p);

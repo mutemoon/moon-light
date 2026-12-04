@@ -103,6 +103,7 @@ test "a hosted room is found on this machine and goes away when it stops" {
     h.finish();
     if (busy) return error.SkipZigTest;
     try std.testing.expect(found == 1 and same);
+    s.update(t); // drain any duplicate reply sent before h stopped
     s.update(t + 10);
     try std.testing.expect(s.n == 0);
 }

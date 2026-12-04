@@ -316,6 +316,7 @@ pub fn monkey(rng: std.Random) game.Command {
         .sell => .{ .sell = rng.int(u8) },
         .undo => .undo,
         .use_item => .{ .use_item = rng.int(u8) },
+        .place_ward => .{ .place_ward = p },
         .surrender => .{ .surrender = false }, // nobody gives up by accident
     };
 }

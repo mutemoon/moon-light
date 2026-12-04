@@ -3,6 +3,7 @@ const std = @import("std");
 const style = @import("../style.zig");
 const map = @import("map.zig");
 const hero_data = @import("data_heroes.zig");
+const item_data = @import("data_items.zig");
 
 pub const DamageType = enum { physical, magic, true_damage };
 
@@ -145,79 +146,16 @@ const heroes = blk: {
 
 // -------------------------------------------------------------------- items
 
-pub const ItemId = enum(u8) {
-    none,
-    potion,
-    short_blade,
-    novice_wand,
-    leather_vest,
-    ward_cloak,
-    red_crystal,
-    blue_crystal,
-    wind_dagger,
-    eagle_glove,
-    boots,
-    swift_boots,
-    sunder_blade,
-    blood_drinker,
-    thunder_blades,
-    war_hammer,
-    star_crown,
-    ember_tome,
-    void_scepter,
-    echo_staff,
-    thorn_mail,
-    aegis_charm,
-    titan_belt,
-};
-
-pub const Passive = enum { none, on_hit_magic, burn, thorns, lifeline, ap_amp, empower };
-
-pub const Item = struct {
-    name: []const u8,
-    short: []const u8, // two-glyph icon text
-    desc: []const u8,
-    cost: u16, // total price including components
-    from: []const ItemId = &.{},
-    stats: Stats = .{},
-    passive: Passive = .none,
-    color: [3]f32 = style.slate,
-};
+pub const Tier = item_data.Tier;
+pub const ItemId = item_data.ItemId;
+pub const Passive = item_data.Passive;
+pub const Active = item_data.Active;
+pub const Item = item_data.Item;
+pub const items = item_data.items;
 
 pub fn item(id: ItemId) *const Item {
     return &items[@backingInt(id)];
 }
-
-const phys = style.k(style.ui.physical, 0.8);
-const mag = style.k(style.ui.magic, 0.8);
-const def = style.k(style.ui.good, 0.7);
-const misc = style.k(style.gold, 0.8);
-
-pub const items = [_]Item{
-    .{ .name = "", .short = "", .desc = "", .cost = 0 },
-    .{ .name = "治疗药水", .short = "药", .desc = "使用：8 秒内回复 130 生命", .cost = 50, .color = style.ui.bad },
-    .{ .name = "精铁短刃", .short = "短刃", .desc = "+10 攻击力", .cost = 350, .stats = .{ .ad = 10 }, .color = phys },
-    .{ .name = "学徒法杖", .short = "法杖", .desc = "+20 法强", .cost = 400, .stats = .{ .ap = 20 }, .color = mag },
-    .{ .name = "硬皮甲", .short = "皮甲", .desc = "+16 护甲", .cost = 300, .stats = .{ .armor = 16 }, .color = def },
-    .{ .name = "御法披风", .short = "披风", .desc = "+20 魔抗", .cost = 400, .stats = .{ .mr = 20 }, .color = def },
-    .{ .name = "赤晶", .short = "赤晶", .desc = "+150 生命", .cost = 400, .stats = .{ .hp = 150 }, .color = def },
-    .{ .name = "蓝晶", .short = "蓝晶", .desc = "+240 法力", .cost = 300, .stats = .{ .mp = 240 }, .color = mag },
-    .{ .name = "风刃匕首", .short = "匕首", .desc = "+12% 攻速", .cost = 300, .stats = .{ .as_pct = 0.12 }, .color = phys },
-    .{ .name = "鹰眼手套", .short = "手套", .desc = "+15% 暴击", .cost = 600, .stats = .{ .crit = 0.15 }, .color = phys },
-    .{ .name = "轻便靴", .short = "轻靴", .desc = "+40 移速", .cost = 300, .stats = .{ .ms = 40 }, .color = misc },
-    .{ .name = "疾行之靴", .short = "疾行", .desc = "+80 移速 +15% 攻速 +10 急速", .cost = 1000, .from = &.{ .boots, .wind_dagger }, .stats = .{ .ms = 80, .as_pct = 0.15, .haste = 10 }, .color = misc },
-    .{ .name = "断界重剑", .short = "断界", .desc = "+60 攻击 +25% 暴击 +35% 暴伤", .cost = 3300, .from = &.{ .short_blade, .short_blade, .eagle_glove }, .stats = .{ .ad = 60, .crit = 0.25, .crit_dmg = 0.35 }, .color = phys },
-    .{ .name = "饮魂刃", .short = "饮魂", .desc = "+50 攻击 +18% 生命偷取", .cost = 3000, .from = &.{ .short_blade, .short_blade, .red_crystal }, .stats = .{ .ad = 50, .lifesteal = 0.18, .hp = 100 }, .color = phys },
-    .{ .name = "雷鸣双刃", .short = "雷鸣", .desc = "+40% 攻速 +20% 暴击；普攻附带 35 魔法伤害", .cost = 2600, .from = &.{ .wind_dagger, .wind_dagger, .eagle_glove }, .stats = .{ .as_pct = 0.40, .crit = 0.20 }, .passive = .on_hit_magic, .color = phys },
-    .{ .name = "破甲战锤", .short = "破甲", .desc = "+40 攻击 +30% 护甲穿透 +10 穿甲", .cost = 2900, .from = &.{ .short_blade, .short_blade }, .stats = .{ .ad = 40, .armor_pen = 0.30, .lethality = 10, .haste = 10 }, .color = phys },
-    .{ .name = "星界法冠", .short = "法冠", .desc = "+110 法强；总法强提升 25%", .cost = 3400, .from = &.{ .novice_wand, .novice_wand }, .stats = .{ .ap = 110 }, .passive = .ap_amp, .color = mag },
-    .{ .name = "余烬典籍", .short = "余烬", .desc = "+75 法强 +200 生命；技能灼烧 3 秒", .cost = 2900, .from = &.{ .novice_wand, .red_crystal }, .stats = .{ .ap = 75, .hp = 200, .haste = 10 }, .passive = .burn, .color = mag },
-    .{ .name = "虚空权杖", .short = "虚空", .desc = "+70 法强 +35% 法术穿透", .cost = 2800, .from = &.{ .novice_wand, .novice_wand }, .stats = .{ .ap = 70, .magic_pen = 0.35 }, .color = mag },
-    .{ .name = "回响之杖", .short = "回响", .desc = "+65 法强 +300 法力 +20 急速；施法后强化下次普攻", .cost = 2700, .from = &.{ .novice_wand, .blue_crystal }, .stats = .{ .ap = 65, .mp = 300, .haste = 20, .mp_regen = 1.5 }, .passive = .empower, .color = mag },
-    .{ .name = "荆棘战甲", .short = "荆棘", .desc = "+65 护甲 +250 生命；反弹普攻伤害", .cost = 2600, .from = &.{ .leather_vest, .leather_vest, .red_crystal }, .stats = .{ .armor = 65, .hp = 250 }, .passive = .thorns, .color = def },
-    .{ .name = "圣辉护符", .short = "圣辉", .desc = "+50 魔抗 +300 生命；濒死时获得护盾（60 秒）", .cost = 2700, .from = &.{ .ward_cloak, .red_crystal }, .stats = .{ .mr = 50, .hp = 300 }, .passive = .lifeline, .color = def },
-    .{ .name = "泰坦腰带", .short = "泰坦", .desc = "+450 生命 +20 急速 +25 攻击", .cost = 2800, .from = &.{ .red_crystal, .red_crystal, .short_blade }, .stats = .{ .hp = 450, .haste = 20, .ad = 25, .hp_regen = 2 }, .color = def },
-};
 
 // ------------------------------------------------------ minions & structures
 
@@ -239,6 +177,8 @@ pub const UnitKind = enum {
     hen,
     bug_big,
     bug,
+    dragon,
+    baron,
 
     pub fn structure(k: UnitKind) bool {
         return k == .tower or k == .core or k == .barracks;
@@ -278,6 +218,8 @@ pub fn wild(k: UnitKind) MinionDef {
         .hen => .{ .stats = .{ .hp = 170, .ad = 3, .attack_speed = 1.0, .ms = 370, .range = 100 }, .growth = .{ .hp = 9, .ad = 0.2 }, .radius = 34, .projectile_speed = 0, .gold = 10, .xp = 26 },
         .bug_big => .{ .stats = .{ .hp = 1050, .ad = 22, .armor = 30, .mr = 10, .attack_speed = 0.55, .ms = 240, .range = 130 }, .growth = .{ .hp = 52, .ad = 1.0, .armor = 0.7 }, .radius = 85, .projectile_speed = 0, .gold = 62, .xp = 160 },
         .bug => .{ .stats = .{ .hp = 430, .ad = 9, .armor = 20, .attack_speed = 0.6, .ms = 260, .range = 110 }, .growth = .{ .hp = 22, .ad = 0.4, .armor = 0.4 }, .radius = 55, .projectile_speed = 0, .gold = 20, .xp = 54 },
+        .dragon => .{ .stats = .{ .hp = 4600, .ad = 65, .armor = 28, .mr = 30, .attack_speed = 0.55, .ms = 260, .range = 240 }, .growth = .{ .hp = 240, .ad = 3.0, .armor = 1.2, .mr = 1.2 }, .radius = 135, .projectile_speed = 0, .gold = 150, .xp = 350 },
+        .baron => .{ .stats = .{ .hp = 9200, .ad = 115, .armor = 55, .mr = 45, .attack_speed = 0.65, .ms = 220, .range = 280 }, .growth = .{ .hp = 380, .ad = 4.5, .armor = 1.8, .mr = 1.5 }, .radius = 160, .projectile_speed = 0, .gold = 300, .xp = 600 },
         else => unreachable,
     };
 }

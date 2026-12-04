@@ -98,6 +98,8 @@ pub fn event(v: *Vfx, g: *Game, ev: game.Event) void {
             .brawl_w, .brawl_e, .brawl_r => fx_brawl.kit(v, g, k),
         },
         .flash => {},
+        .ward => |w| v.halo(at(wm(w.p), 0.7), 0.85, style.ui.sprout, 0.45),
+        .objective => |o| v.shock(wm(o.p), if (o.kind == .baron) 5.2 else 4.0, 0.55, if (o.kind == .baron) style.ui.magic else style.gold),
         .level_up => |l| if (g.w.get(l.hero, .pos)) |p| {
             v.dial(wm(p.p), 2.2, 1.3, gold, 1);
             v.motes(at(wm(p.p), 0.2), 22, 1.2, gold, 2.6);
@@ -125,7 +127,7 @@ fn onShot(v: *Vfx, g: *Game, s: anytype) void {
         },
         .hero => {},
         .melee => v.arc(sp, 1.2, s.dir, 0.8, 0.2, moon, 0.35, 0.6),
-        .ranged, .core, .barracks, .blue_buff, .wolf_big, .wolf, .turtle, .red_buff, .hen_big, .hen, .bug_big, .bug => {},
+        .ranged, .core, .barracks, .blue_buff, .wolf_big, .wolf, .turtle, .red_buff, .hen_big, .hen, .bug_big, .bug, .dragon, .baron => {},
     }
 }
 

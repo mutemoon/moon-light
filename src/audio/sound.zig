@@ -91,6 +91,14 @@ pub const Sound = struct {
         s.m.post(.{ .op = .clear });
         s.loops = @splat(0);
     }
+    pub fn setMaster(s: *Sound, v: f32) void {
+        if (!s.on) return;
+        s.m.post(.{ .op = .master, .gain = std.math.clamp(v, 0, 1) });
+    }
+    pub fn setBus(s: *Sound, bus: cues.Bus, v: f32) void {
+        if (!s.on) return;
+        s.m.post(.{ .op = .bus, .bus = bus, .gain = std.math.clamp(v, 0, 1) });
+    }
     pub fn cycleVolume(s: *Sound) f32 {
         s.volume = (s.volume + 1) % volumes.len;
         s.m.post(.{ .op = .master, .gain = volumes[s.volume] });
@@ -148,11 +156,12 @@ pub const Sound = struct {
         s.shop = shop;
     }
 
-    /// Hero select: only the night.
+    /// Hero select: night ambience + gentle music bed.
     pub fn lobby(s: *Sound, dt: f32) void {
         s.now += dt;
         s.loop(.night, 0.8);
-        for ([_]Cue{ .river, .heartbeat, .recall }) |c| s.loop(c, 0);
+        s.loop(.music_bed, 0.85);
+        for ([_]Cue{ .river, .kiln_bed, .forest_bed, .heartbeat, .recall }) |c| s.loop(c, 0);
     }
 
     /// Once per frame, before the events are drained.
@@ -166,12 +175,86 @@ pub const Sound = struct {
         for (0..2) |t| for (g.heroes[t], &s.heroes[t]) |e, *w| s.hero(g, ear, e, w);
         s.player(g, ear);
         s.loop(.night, 1);
+        s.loop(.music_bed, 0.72);
         const m = ear.at.mul(1 / game.map.unit_per_m);
         // Distance to water in metres, negative inside.
-        s.loop(.river, std.math.clamp(1 - terrain.water(m) / 10, 0, 1));
+        const riv = std.math.clamp(1 - terrain.water(m) / 10, 0, 1);
+        s.loop(.river, riv);
+        // Kiln hearth near either base; forest breeze away from bases & river.
+        const d_base = @min(ear.at.dist(game.map.core), ear.at.dist(game.map.forTeam(game.map.core, 1)));
+        const kiln = std.math.clamp(1 - d_base / 3200, 0, 1);
+        s.loop(.kiln_bed, kiln);
+        s.loop(.forest_bed, std.math.clamp(1 - @max(riv, kiln), 0.15, 0.85));
         if (g.winner) |w| if (!s.over) {
             s.over = true;
             s.ui(if (w == ear.side) .win else .lose);
+        };
+    }
+
+    fn styleCastCue(st: game.data.Style) Cue {
+        return switch (st) {
+            .cleave => .q_cast,
+            .mend => .w_cast,
+            .charge => .e_cast,
+            .sunder => .r_cast,
+            .whet => .ash_q,
+            .whirl => .ash_w,
+            .vault => .ash_e,
+            .grove => .ash_r,
+            .pyre_q => .pyre_q,
+            .pyre_w => .pyre_w,
+            .pyre_e => .pyre_e,
+            .pyre_r => .pyre_r,
+            .shard_q => .shard_q,
+            .shard_w => .shard_w,
+            .shard_e => .shard_e,
+            .shard_r => .shard_r,
+            .glint_q => .glint_q,
+            .glint_w => .glint_w,
+            .glint_e => .glint_e,
+            .glint_r => .glint_r,
+            .plume_q => .plume_q,
+            .plume_w => .plume_w,
+            .plume_e => .plume_e,
+            .plume_r => .plume_r,
+            .cord_q => .cord_q,
+            .cord_w => .cord_w,
+            .cord_e => .cord_e,
+            .cord_r => .cord_r,
+            .grit_q => .grit_q,
+            .grit_w => .grit_w,
+            .grit_e => .grit_e,
+            .grit_r => .grit_r,
+            .soot_q => .soot_q,
+            .soot_w => .soot_w,
+            .soot_e => .soot_e,
+            .soot_r => .soot_r,
+            .storm_q => .storm_q,
+            .storm_w => .storm_w,
+            .storm_e => .storm_e,
+            .storm_r => .storm_r,
+            .brawl_q => .brawl_q,
+            .brawl_w => .brawl_w,
+            .brawl_e => .brawl_e,
+            .brawl_r => .brawl_r,
+        };
+    }
+
+    fn heroSwingCue(k: game.data.HeroKind) Cue {
+        return switch (k) {
+            .warden => .swing,
+            .ash, .shard, .glint, .plume, .cord => .swing_blade,
+            .pyre, .grit, .soot => .swing_heavy,
+            .storm, .brawl => .swing_fist,
+        };
+    }
+
+    fn heroHitCue(k: game.data.HeroKind) Cue {
+        return switch (k) {
+            .warden => .hit,
+            .ash, .shard, .glint, .plume, .cord => .hit_blade,
+            .pyre, .grit, .soot => .hit_fire,
+            .storm, .brawl => .hit_thunder,
         };
     }
 
@@ -181,32 +264,60 @@ pub const Sound = struct {
             .gold => |x| if (x.hero.eql(g.player)) s.ui(.gold),
             .heal => {},
             .kill => |k| s.kill(g, ear, k),
-            .cast => |c| if (g.seen(c.src, ear.side)) s.at(ear, switch (c.a.style) {
-                .cleave, .whet, .pyre_q, .shard_q, .glint_q, .plume_q, .cord_q, .grit_q, .soot_q, .storm_q, .brawl_q => .q_cast,
-                .mend, .whirl, .pyre_w, .shard_w, .glint_w, .plume_w, .cord_w, .grit_w, .soot_w, .storm_w, .brawl_w => .w_cast,
-                .charge, .vault, .pyre_e, .shard_e, .glint_e, .plume_e, .cord_e, .grit_e, .soot_e, .storm_e, .brawl_e => .e_cast,
-                .sunder, .grove, .pyre_r, .shard_r, .glint_r, .plume_r, .cord_r, .grit_r, .soot_r, .storm_r, .brawl_r => .r_cast,
-            }, c.p),
+            .cast => |c| if (g.seen(c.src, ear.side)) s.at(ear, styleCastCue(c.a.style), c.p),
             .release => |c| if (g.seen(c.src, ear.side)) switch (c.a.style) {
-                .mend, .soot_w, .plume_w => s.at(ear, .w_hit, c.p),
-                .charge, .pyre_e, .shard_e, .plume_q => s.at(ear, .e_dash, c.p),
-                .pyre_r, .shard_r, .storm_r, .brawl_r => s.at(ear, .r_burst, c.p),
+                .mend => s.at(ear, .w_hit, c.p),
+                .charge => s.at(ear, .e_dash, c.p),
+                .pyre_e => s.at(ear, .pyre_e, c.p),
+                .pyre_r => s.at(ear, .pyre_r, c.p),
+                .shard_e => s.at(ear, .shard_e, c.p),
+                .shard_r => s.at(ear, .shard_r, c.p),
+                .plume_q => s.at(ear, .plume_q, c.p),
+                .plume_w => s.at(ear, .plume_w, c.p),
+                .soot_w => s.at(ear, .soot_w, c.p),
+                .storm_r => s.at(ear, .storm_r, c.p),
+                .brawl_r => s.at(ear, .brawl_r, c.p),
                 else => {},
             },
             .cancel => |c| if (g.seen(c.src, ear.side)) s.at(ear, .cancel, g.w.get(c.src, .pos).?.p),
             .area => |a| s.at(ear, switch (a.a.style) {
-                .cleave, .pyre_q, .whet, .whirl, .shard_q, .glint_q, .plume_q, .cord_q, .grit_q, .soot_q, .storm_q, .brawl_q => .q_hit,
-                .mend, .pyre_w, .shard_w, .glint_w, .plume_w, .cord_w, .grit_w, .soot_w, .storm_w, .brawl_w => .w_hit,
-                .charge, .pyre_e, .vault, .shard_e, .glint_e, .plume_e, .cord_e, .grit_e, .soot_e, .storm_e, .brawl_e => .e_hit,
-                .sunder, .pyre_r, .grove, .shard_r, .glint_r, .plume_r, .cord_r, .grit_r, .soot_r, .storm_r, .brawl_r => .r_burst,
+                .cleave => .q_hit,
+                .mend => .w_hit,
+                .charge => .e_hit,
+                .sunder => .r_burst,
+                else => styleCastCue(a.a.style),
             }, a.p),
             .kit => |k| switch (k.tag) {
                 .reassemble => s.at(ear, .r_return, k.p),
-                .vault, .launch, .cord_hook => s.at(ear, .e_dash, k.p),
-                .slash, .pyre_q, .shard_q, .glint_vital, .cord_q, .grit_q, .soot_q => s.at(ear, .q_hit, k.p),
-                .pyre_tether, .glint_parry, .plume_w, .plume_e, .soot_w, .storm_w, .brawl_w => s.at(ear, .w_hit, k.p),
-                .pyre_pull, .grit_e, .soot_e, .storm_e, .brawl_e => s.at(ear, .e_hit, k.p),
-                .pyre_ult, .shard_r, .glint_r, .glint_zone, .plume_cage, .cord_cage, .grit_r, .soot_realm, .storm_r, .brawl_r => s.at(ear, .r_burst, k.p),
+                .vault, .launch => s.at(ear, .ash_e, k.p),
+                .slash => s.at(ear, .ash_q, k.p),
+                .pyre_q => s.at(ear, .pyre_q, k.p),
+                .pyre_tether, .pyre_pull => s.at(ear, .pyre_w, k.p),
+                .pyre_ult => s.at(ear, .pyre_r, k.p),
+                .shard_q => s.at(ear, .shard_q, k.p),
+                .shard_r => s.at(ear, .shard_r, k.p),
+                .glint_vital => s.at(ear, .glint_q, k.p),
+                .glint_parry => s.at(ear, .glint_w, k.p),
+                .glint_r, .glint_zone => s.at(ear, .glint_r, k.p),
+                .plume_w => s.at(ear, .plume_w, k.p),
+                .plume_e => s.at(ear, .plume_e, k.p),
+                .plume_cage => s.at(ear, .plume_r, k.p),
+                .cord_q => s.at(ear, .cord_q, k.p),
+                .cord_hook => s.at(ear, .cord_e, k.p),
+                .cord_cage => s.at(ear, .cord_r, k.p),
+                .grit_q => s.at(ear, .grit_q, k.p),
+                .grit_e => s.at(ear, .grit_e, k.p),
+                .grit_r => s.at(ear, .grit_r, k.p),
+                .soot_q => s.at(ear, .soot_q, k.p),
+                .soot_w => s.at(ear, .soot_w, k.p),
+                .soot_e => s.at(ear, .soot_e, k.p),
+                .soot_realm => s.at(ear, .soot_r, k.p),
+                .storm_w => s.at(ear, .storm_w, k.p),
+                .storm_e => s.at(ear, .storm_e, k.p),
+                .storm_r => s.at(ear, .storm_r, k.p),
+                .brawl_w => s.at(ear, .brawl_w, k.p),
+                .brawl_e => s.at(ear, .brawl_e, k.p),
+                .brawl_r => s.at(ear, .brawl_r, k.p),
                 .plant, .perch, .ash_end, .soot_aura => {},
             },
             .shot => |x| if (g.w.get(x.src, .unit)) |u| switch (u.kind) {
@@ -216,6 +327,8 @@ pub const Sound = struct {
                 else => {},
             },
             .flash => {},
+            .ward => |w| if (w.team == ear.side or g.inSight(ear.side, w.p)) s.at(ear, .ward_place, w.p),
+            .objective => |o| s.ui(if (o.spawn) .boss_spawn else .boss_slain),
             .level_up => |l| if (l.hero.eql(g.player)) s.ui(.level_up) else if (g.seen(l.hero, ear.side)) s.atGain(ear, .level_up, g.w.get(l.hero, .pos).?.p, 0.3),
         }
     }
@@ -237,7 +350,10 @@ pub const Sound = struct {
         } else false;
         const src = if (g.w.get(d.src, .unit)) |u| u.kind else .melee;
         switch (src) {
-            .hero => s.atGain(ear, if (d.crit) .crit else if (built) .stone_hit else .hit, d.p, k),
+            .hero => {
+                const hk = if (g.w.get(d.src, .hero)) |h| h.kind else .warden;
+                s.atGain(ear, if (d.crit) .crit else if (built) .stone_hit else heroHitCue(hk), d.p, k);
+            },
             .tower => s.at(ear, .tower_hit, d.p),
             .siege => s.at(ear, .siege_hit, d.p),
             else => s.at(ear, if (built) .stone_hit else .minion_hit, d.p),
@@ -249,7 +365,12 @@ pub const Sound = struct {
         switch (k.victim_kind) {
             .hero => {
                 s.at(ear, .hero_die, k.p);
-                s.ui(if (k.victim.eql(g.player)) .died else if (k.killer.eql(g.player)) .kill_mine else if (lost) .kill_theirs else .kill_ours);
+                const total_kills = g.team_kills[0] + g.team_kills[1];
+                if (total_kills == 1) {
+                    s.ui(.first_blood);
+                } else if (g.w.get(k.killer, .hero)) |kh| {
+                    if (kh.streak >= 3) s.ui(.multi_kill) else s.ui(if (k.victim.eql(g.player)) .died else if (k.killer.eql(g.player)) .kill_mine else if (lost) .kill_theirs else .kill_ours);
+                } else s.ui(if (k.victim.eql(g.player)) .died else if (lost) .kill_theirs else .kill_ours);
             },
             .melee, .ranged, .siege => s.at(ear, .minion_die, k.p),
             .core => s.at(ear, .core_fall, k.p),
@@ -273,7 +394,10 @@ pub const Sound = struct {
         if (!w.alive) return s.at(ear, .respawn, p);
         const moved = p.dist(w.p);
         if (moved > 250) return s.at(ear, if (g.inFountain(e)) .recall_done else .blink, p);
-        if (windup > 0 and w.windup <= 0) s.at(ear, .swing, p);
+        if (windup > 0 and w.windup <= 0) {
+            const hk = if (g.w.get(e, .hero)) |h| h.kind else .warden;
+            s.at(ear, heroSwingCue(hk), p);
+        }
         if (g.w.get(e, .mover).?.dash_t > 0) return;
         w.walked += moved;
         if (w.walked < 140) return;

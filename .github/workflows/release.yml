@@ -1,9 +1,15 @@
 name: release
-# Builds forge-enabled Windows, macOS, and unsigned iOS (.ipa for Sideloadly) clients on main pushes.
+# Builds forge-enabled Windows, macOS, iOS clients + Linux server bundle on main pushes,
+# and deploys to DEPLOY_HOST when configured (clients first so auto-update beats gamed restart).
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      deploy_server_only:
+        description: Only build and deploy server (moba-gamed + moba-server + site), skip client builds
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -13,7 +19,37 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  server:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.17.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - run: npm install -g pnpm@12.21.0
+      - run: pnpm install --frozen-lockfile
+        working-directory: web
+      - run: zig build gamed -Dtarget=x86_64-linux-musl --prefix zig-out/linux
+      - run: pnpm -C web/server run build
+      - run: SITE_BASE=/moba/ pnpm -C web/site run build
+      - run: |
+          mkdir -p zig-out/server-bundle/control zig-out/server-bundle/site
+          cp zig-out/linux/bin/moba-gamed deploy/gamed.service deploy/nginx-moba.conf zig-out/server-bundle/
+          cp web/server/dist/server.mjs web/server/dist/argon2.wasm zig-out/server-bundle/control/
+          cp -r web/server/migrations zig-out/server-bundle/control/migrations
+          cp -r web/site/dist/. zig-out/server-bundle/site/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: server-bundle
+          path: zig-out/server-bundle
+          retention-days: 14
+
   windows:
+    if: ${{ !inputs.deploy_server_only }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -26,7 +62,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y glslc libvulkan-dev zip
       - run: |
           build=$(git rev-list --count HEAD)
-          base="https://117.72.214.5/moon"
+          base="https://117.72.214.5/moba"
           pub=$(tr -d '\n' < deploy/release.pub)
           export ZIG_FLAGS="-Dcontrol=$base -Dupdate-url=$base/update -Dupdate-key=$pub -Dbuild=$build"
           PREFIX=/usr deploy/win.sh
@@ -38,8 +74,9 @@ jobs:
             zig-out/moon-moba
 
   macos:
-    runs-on: macos-26
-    timeout-minutes: 30
+    if: ${{ !inputs.deploy_server_only }}
+    runs-on: macos-15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -50,7 +87,7 @@ jobs:
       - run: brew install glfw vulkan-headers vulkan-loader molten-vk shaderc
       - run: |
           build=$(git rev-list --count HEAD)
-          base="https://117.72.214.5/moon"
+          base="https://117.72.214.5/moba"
           pub=$(tr -d '\n' < deploy/release.pub)
           export ZIG_FLAGS="-Dcontrol=$base -Dupdate-url=$base/update -Dupdate-key=$pub -Dbuild=$build"
           deploy/mac.sh
@@ -62,8 +99,9 @@ jobs:
             zig-out/月境.app
 
   ios:
-    runs-on: macos-26
-    timeout-minutes: 30
+    if: ${{ !inputs.deploy_server_only }}
+    runs-on: macos-15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -74,7 +112,7 @@ jobs:
       - run: brew install vulkan-headers shaderc xcodegen
       - run: |
           build=$(git rev-list --count HEAD)
-          base="https://117.72.214.5/moon"
+          base="https://117.72.214.5/moba"
           export ZIG_FLAGS="-Dcontrol=$base -Dbuild=$build"
           deploy/ios.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -84,7 +122,7 @@ jobs:
 
   publish:
     needs: [windows, macos, ios]
-    if: ${{ vars.DEPLOY_HOST != '' }}
+    if: ${{ !inputs.deploy_server_only && vars.DEPLOY_HOST != '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -97,29 +135,106 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: dl
-      - run: |
+      - env:
+          RELEASE_KEY: ${{ secrets.RELEASE_KEY }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER || 'root' }}
+        run: |
+          set -eu
           build=$(git rev-list --count HEAD)
           out=zig-out/update
           mkdir -p "$out"
-          echo "${{ secrets.RELEASE_KEY }}" > /tmp/release.key
-          zig build release -- pack dl/client-macos/月境.app macos-aarch64 "$build" /tmp/release.key "$out"
-          zig build release -- pack dl/client-windows/moon-moba windows-x86_64 "$build" /tmp/release.key "$out"
-          rm -f /tmp/release.key
 
           mkdir -p ~/.ssh
-          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_ed25519
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
-          ssh-keyscan -H "${{ vars.DEPLOY_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null || true
+          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+          host="${DEPLOY_USER}@${DEPLOY_HOST}"
 
-          host="${{ vars.DEPLOY_USER || 'root' }}@${{ vars.DEPLOY_HOST }}"
-          rsync -a --ignore-existing "$out/f/" "$host:/var/www/moon/update/f/"
-          rsync -a dl/client-macos/月境.zip "$host:/var/www/moon/download/moon-moba-mac.zip.new"
-          rsync -a dl/client-windows/moon-moba-windows.zip "$host:/var/www/moon/download/moon-moba-windows.zip.new"
-          rsync -a dl/client-ios/moon-moba-ios.ipa "$host:/var/www/moon/download/moon-moba-ios.ipa.new"
-          scp -q "$out/"*.json "$out/"*.json.sig "$host:/var/www/moon/"
-          ssh "$host" 'set -eu; cd /var/www/moon
+          if [ -n "$RELEASE_KEY" ]; then
+            printf '%s\n' "$RELEASE_KEY" > /tmp/release.key
+            zig build release -- pack dl/client-macos/月境.app macos-aarch64 "$build" /tmp/release.key "$out"
+            zig build release -- pack dl/client-windows/moon-moba windows-x86_64 "$build" /tmp/release.key "$out"
+            rm -f /tmp/release.key
+            rsync -a --ignore-existing "$out/f/" "$host:/var/www/moba/update/f/"
+            scp -q "$out/"*.json "$out/"*.json.sig "$host:/var/www/moba/"
+          else
+            echo "::warning::RELEASE_KEY secret is not set; skipping signed auto-update manifests"
+          fi
+
+          rsync -a dl/client-macos/月境.zip "$host:/var/www/moba/download/moon-moba-mac.zip.new"
+          rsync -a dl/client-windows/moon-moba-windows.zip "$host:/var/www/moba/download/moon-moba-windows.zip.new"
+          rsync -a dl/client-ios/moon-moba-ios.ipa "$host:/var/www/moba/download/moon-moba-ios.ipa.new"
+          ssh "$host" 'set -eu; cd /var/www/moba
             mv download/moon-moba-mac.zip.new download/moon-moba-mac.zip
             mv download/moon-moba-windows.zip.new download/moon-moba-windows.zip
             mv download/moon-moba-ios.ipa.new download/moon-moba-ios.ipa
-            mv macos-aarch64.json macos-aarch64.json.sig windows-x86_64.json windows-x86_64.json.sig update/
+            if [ -f macos-aarch64.json ]; then
+              mv macos-aarch64.json macos-aarch64.json.sig windows-x86_64.json windows-x86_64.json.sig update/
+            fi
             chmod -R a+rX .'
+
+  deploy-server:
+    needs: [server, publish]
+    if: ${{ always() && needs.server.result == 'success' && vars.DEPLOY_HOST != '' && (inputs.deploy_server_only || needs.publish.result == 'success') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: server-bundle
+          path: bundle
+      - env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER || 'root' }}
+        run: |
+          set -eu
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+          host="${DEPLOY_USER}@${DEPLOY_HOST}"
+
+          # 1. Deploy control plane (moba-server)
+          tar czf - -C bundle/control server.mjs argon2.wasm migrations | ssh "$host" 'set -eu
+            mkdir -p /opt/moba-server/dist /opt/moba-server/migrations /var/lib/moba-server
+            cd /opt/moba-server
+            rm -rf dist/server.mjs dist/argon2.wasm migrations
+            tar xzf -
+            mv server.mjs argon2.wasm dist/
+            chown -R root:root dist migrations
+            chmod -R a+rX dist migrations
+            systemctl restart moba-server
+            for i in 1 2 3 4 5 6 7 8 9 10; do
+              curl -fsS --max-time 2 http://127.0.0.1:8786/health >/dev/null && exit 0
+              sleep 1
+            done
+            journalctl -u moba-server -n 30 --no-pager
+            exit 1'
+
+          # 2. Deploy website + nginx snippet
+          tar czf - -C bundle/site . | ssh "$host" 'set -eu
+            mkdir -p /var/www/moba/update/f /var/www/moba/download /var/www/moba/site.new
+            tar xzf - -C /var/www/moba/site.new && chmod -R a+rX /var/www/moba
+            rm -rf /var/www/moba/site.old; [ ! -d /var/www/moba/site ] || mv /var/www/moba/site /var/www/moba/site.old
+            mv /var/www/moba/site.new /var/www/moba/site'
+          scp -q bundle/nginx-moba.conf "$host:/etc/nginx/moba.inc.new"
+          ssh "$host" 'set -eu
+            [ ! -f /etc/nginx/moba.inc ] || cp -p /etc/nginx/moba.inc /root/moba.inc.before
+            mv /etc/nginx/moba.inc.new /etc/nginx/moba.inc
+            if nginx -t 2>/tmp/nginx-test; then systemctl reload nginx; else
+              cat /tmp/nginx-test; cp -p /root/moba.inc.before /etc/nginx/moba.inc; exit 1; fi'
+
+          # 3. Deploy dedicated game server (moba-gamed)
+          scp -q bundle/moba-gamed bundle/gamed.service "$host:/tmp/"
+          ssh "$host" 'set -eu
+            install -m 755 /tmp/moba-gamed /opt/moba-gamed/moba-gamed.new
+            mv /opt/moba-gamed/moba-gamed.new /opt/moba-gamed/moba-gamed
+            install -m 644 /tmp/gamed.service /etc/systemd/system/moba-gamed.service
+            rm -f /tmp/moba-gamed /tmp/gamed.service
+            systemctl daemon-reload
+            systemctl restart moba-gamed
+            sleep 2
+            systemctl is-active --quiet moba-gamed || { journalctl -u moba-gamed -n 30 --no-pager; exit 1; }'

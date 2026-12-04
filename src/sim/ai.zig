@@ -375,7 +375,12 @@ fn think(g: *Game, e: Entity, bot: *comp.Bot, h: *comp.Hero, u: *comp.Unit, p: V
     // 隙 is thin-shelled: it leaves early, before a stun can pin it.
     if (frac < @as(f32, if (h.kind == .ash) 0.45 else 0.28)) bot.retreat = true;
     if (bot.retreat and frac > 0.85) bot.retreat = false;
-    for (h.items, 0..) |it, i| if (it == .potion and frac < 0.55) g.command(e, .{ .use_item = @intCast(i) });
+    for (h.items, 0..) |it, i| switch (data.item(it).active) {
+        .potion => if (frac < 0.55) g.command(e, .{ .use_item = @intCast(i) }),
+        .tiamat, .ravenous, .stridebreaker => if (!s.hero.isNone() and s.hero_d < 420) g.command(e, .{ .use_item = @intCast(i) }),
+        .stasis => if (frac < 0.25 and s.enemies > 0 and s.hero_d < 550) g.command(e, .{ .use_item = @intCast(i) }),
+        .none => {},
+    };
 
     if (bot.retreat) {
         if (h.recall > 0) return;
@@ -427,6 +432,13 @@ fn think(g: *Game, e: Entity, bot: *comp.Bot, h: *comp.Hero, u: *comp.Unit, p: V
         return g.command(e, .{ .move = jungle.nextPost(g, u.team) });
     }
 
+    // Objectives: contest nearby Dragon / Baron when healthy and no enemy champion is closer.
+    if (frac > 0.65 and s.hero_d > 1100 and tower_safe) for (g.objectives.pits) |pit| {
+        if (!pit.entity.isNone() and g.targetable(pit.entity, u.team) and pit.home.dist(p) < 1300) {
+            if (h.mp > st.mp * 0.4) farmCast(g, e, h, p, pit.entity);
+            return g.command(e, .{ .attack = pit.entity });
+        }
+    };
     // Objectives: hit a tower once minions absorb the shots.
     if (!s.tower.isNone() and g.targetable(s.tower, u.team) and s.tower_d < 1300 and tower_safe and s.tanking >= 2 and s.last_hit.isNone())
         return g.command(e, .{ .attack = s.tower });
@@ -552,45 +564,53 @@ fn wantsShop(bot: *comp.Bot, h: *comp.Hero) bool {
     return h.gold >= shop.price(h.items, build[bot.next_item], &used);
 }
 
+fn buyMissingComponent(g: *Game, e: Entity, have: *[6]data.ItemId, target: data.ItemId) bool {
+    for (data.item(target).from) |c| {
+        const owned = for (have) |*x| {
+            if (x.* == c) {
+                x.* = .none;
+                break true;
+            }
+        } else false;
+        if (owned) continue;
+        if (shop.canBuy(g, e, c)) {
+            g.command(e, .{ .buy = c });
+            return true;
+        }
+        if (buyMissingComponent(g, e, have, c)) return true;
+    }
+    return false;
+}
+
 fn buyNext(g: *Game, e: Entity, bot: *comp.Bot, h: *comp.Hero) void {
     const build = data.hero(h.kind).build;
     while (bot.next_item < build.len) {
         const want = build[bot.next_item];
+        // Make room for late-game items by selling potion or starter Doran's item when slots fill.
+        if (bot.next_item >= 4) {
+            var used: [6]bool = undefined;
+            _ = shop.price(h.items, want, &used);
+            const has_room = for (h.items, used) |it, c| {
+                if (it == .none or c) break true;
+            } else false;
+            if (!has_room) {
+                for (h.items, 0..) |it, i| if (it == .potion or data.item(it).tier == .starter) {
+                    g.command(e, .{ .sell = @intCast(i) });
+                    break;
+                };
+            }
+        }
         if (shop.canBuy(g, e, want)) {
             g.command(e, .{ .buy = want });
             bot.next_item += 1;
             continue;
         }
-        // Can't afford it yet: pick up a missing component.
-        var used: [6]bool = undefined;
-        _ = shop.price(h.items, want, &used);
-        var need: [4]data.ItemId = @splat(.none);
-        var n: usize = 0;
         var have = h.items;
-        for (data.item(want).from) |c| {
-            const owned = for (&have) |*x| {
-                if (x.* == c) {
-                    x.* = .none;
-                    break true;
-                }
-            } else false;
-            if (!owned) {
-                need[n] = c;
-                n += 1;
-            }
-        }
-        var bought = false;
-        for (need[0..n]) |c| if (shop.canBuy(g, e, c)) {
-            g.command(e, .{ .buy = c });
-            bought = true;
-            break;
-        };
-        if (!bought) break;
+        if (!buyMissingComponent(g, e, &have, want)) break;
     }
     if (g.time < 60) {
         while (h.items[2] == .none and shop.canBuy(g, e, .potion)) g.command(e, .{ .buy = .potion });
     } else if (bot.next_item >= 3) {
-        // Free the slot a forgotten potion occupies once the build fills up.
         for (h.items, 0..) |it, i| if (it == .potion) g.command(e, .{ .sell = @intCast(i) });
     }
 }

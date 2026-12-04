@@ -533,15 +533,17 @@ pub fn wild(b: Builder, kind: data.UnitKind, pos: Vec2, face: f32, p: Pose) void
     const fire: [3]f32 = switch (kind) {
         .blue_buff => style.team[0],
         .red_buff => style.team[1],
+        .dragon => style.gold,
+        .baron => style.ui.magic,
         else => style.wild,
     };
-    const boss = kind == .blue_buff or kind == .red_buff;
+    const boss = kind == .blue_buff or kind == .red_buff or kind == .dragon or kind == .baron;
     const o: Builder.Look = .{ .team = fire, .hit = p.hit, .frozen = p.frozen, .glow = if (boss) p.windup * 0.8 else -0.4, .crack = std.math.clamp(p.dead, 0, 1) };
     const ph = p.phase;
     switch (kind) {
         .wolf_big, .wolf => quad(b, .{ .asset = .wolf, .k = if (kind == .wolf) 0.8 else 1.15, .fore = .{ 0.27, 0.56 }, .hind = .{ -0.30, 0.56 }, .z = 0.13, .neck = .{ 0.48, 0.76 }, .stride = 0.75, .bob = 0.05, .bite = 0.45, .lunge = 0.22 }, pos, face, p, o),
         .turtle => quad(b, .{ .asset = .turtle, .k = 1.05, .fore = .{ 0.44, 0.30 }, .hind = .{ -0.46, 0.30 }, .z = 0.42, .neck = .{ 0.62, 0.36 }, .stride = 0.45, .bob = 0.02, .bite = 0.35, .lunge = 0.10 }, pos, face, p, o),
-        .red_buff => quad(b, .{ .asset = .furnace, .k = 1.05, .fore = .{ 0.50, 0.66 }, .hind = .{ -0.52, 0.66 }, .z = 0.40, .neck = .{ 0.66, 0.84 }, .stride = 0.40, .bob = 0.04, .bite = 0.30, .lunge = 0.16 }, pos, face, p, o),
+        .red_buff, .dragon => quad(b, .{ .asset = .furnace, .k = if (kind == .dragon) 1.55 else 1.05, .fore = .{ 0.50, 0.66 }, .hind = .{ -0.52, 0.66 }, .z = 0.40, .neck = .{ 0.66, 0.84 }, .stride = 0.40, .bob = 0.04, .bite = 0.30, .lunge = 0.16 }, pos, face, p, o),
         .hen_big, .hen => {
             const small = kind == .hen;
             const k: f32 = if (small) 0.75 else 1.05;
@@ -564,8 +566,8 @@ pub fn wild(b: Builder, kind: data.UnitKind, pos: Vec2, face: f32, p: Pose) void
             const head = about(front, 0.52, 0.24, 0, -sw * 0.3 + @sin(p.time * 2.3) * 0.04, 0, @sin(p.time * 0.8) * 0.15);
             b.draw(.beetle, &.{ front, head, rear }, o);
         },
-        .blue_buff => {
-            const m = wroot(pos, face, @abs(@sin(ph * 0.8)) * 0.05 * p.run, 1.15, p);
+        .blue_buff, .baron => {
+            const m = wroot(pos, face, @abs(@sin(ph * 0.8)) * 0.05 * p.run, if (kind == .baron) 1.90 else 1.15, p);
             const sway = @sin(ph * 0.8) * p.run;
             const body = about(m, -0.1, 0.8, 0, -0.08 * p.run + sw * 0.10 + @sin(p.time * 1.1) * 0.02, sway * 0.06, sway * 0.10);
             const head = about(body, 0.45, 1.5, 0, sw * 0.15, 0, @sin(p.time * 0.4) * 0.12);

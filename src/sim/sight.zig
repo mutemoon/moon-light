@@ -6,6 +6,7 @@ const map = @import("map.zig");
 const comp = @import("components.zig");
 const data = @import("data.zig");
 const Game = @import("game.zig").Game;
+const wards = @import("wards.zig");
 const Vec2 = math.Vec2;
 
 /// Sight grid size: the map in metres, one cell each.
@@ -26,14 +27,14 @@ fn cell(v: f32) usize {
 }
 /// One side's sight sources: position and squared reach (see `rootLimit`), padded to whole vectors.
 pub const Eyes = struct {
-    const cap = comp.Unit.max_count + 8;
+    const cap = comp.Unit.max_count + 40;
     n: usize = 0,
     x: [cap]f32 = undefined,
     y: [cap]f32 = undefined,
     lim: [cap]f32 = undefined,
     range: [cap]f32 = undefined,
 };
-/// Records both sides' sight from their living heroes, minions and buildings.
+/// Records both sides' sight from their living heroes, minions, buildings, and active wards.
 pub fn record(g: *Game) void {
     for (&g.eyes) |*e| e.n = 0;
     var q = g.w.query(&.{ .unit, .pos });
@@ -47,6 +48,16 @@ pub fn record(g: *Game) void {
         e.y[e.n] = p.y;
         e.lim[e.n] = sqLimit(reach);
         e.range[e.n] = reach;
+        e.n += 1;
+    }
+    for (g.wards.list) |w| {
+        if (!w.active or w.team >= 2) continue;
+        const e = &g.eyes[w.team];
+        if (e.n + 8 >= Eyes.cap) continue;
+        e.x[e.n] = w.p.x;
+        e.y[e.n] = w.p.y;
+        e.lim[e.n] = sqLimit(wards.sight_radius);
+        e.range[e.n] = wards.sight_radius;
         e.n += 1;
     }
     for (&g.eyes) |*e| for (e.n..e.n + 8) |i| {

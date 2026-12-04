@@ -4,6 +4,7 @@ const ecs = @import("../ecs.zig");
 const data = @import("data.zig");
 const map = @import("map.zig");
 pub const kits = @import("kits.zig");
+pub const items = @import("items.zig");
 const Vec2 = math.Vec2;
 const Entity = ecs.Entity;
 
@@ -76,7 +77,7 @@ pub const Attack = struct {
     anim: f32 = 0, // 1 -> 0 after a swing, for rendering
 };
 
-pub const BuffKind = enum { none, slow, root, stun, ms, stats, shield, regen, burn, empower, lunar, ember, whet };
+pub const BuffKind = enum { none, slow, root, stun, ms, stats, shield, regen, burn, empower, lunar, ember, whet, grievous, stasis };
 pub const Buff = struct {
     kind: BuffKind = .none,
     value: f32 = 0,
@@ -197,7 +198,12 @@ pub const Hero = struct {
     streak: u8 = 0,
     aggro_until: f32 = 0, // towers & minions focus this hero until then
     damage_done: f32 = 0,
+    damage_taken: f32 = 0,
+    healing_done: f32 = 0,
+    ward_charges: u8 = 1,
+    ward_cd: f32 = 0,
     kit: kits.State = .{},
+    item: items.State = .{},
 
     pub fn hasPassive(h: *const Hero, p: data.Passive) bool {
         for (h.items) |it| if (data.item(it).passive == p) return true;

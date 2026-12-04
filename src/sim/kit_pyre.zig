@@ -37,7 +37,7 @@ fn levelT(level: u8) f32 {
 
 pub fn isBigWild(k: data.UnitKind) bool {
     return switch (k) {
-        .blue_buff, .red_buff, .wolf_big, .turtle, .hen_big, .bug_big => true,
+        .blue_buff, .red_buff, .wolf_big, .turtle, .hen_big, .bug_big, .dragon, .baron => true,
         else => false,
     };
 }
@@ -149,7 +149,7 @@ fn castE(g: *Game, e: Entity, h: *comp.Hero, cursor: Vec2) bool {
     const raw_d = std.math.clamp(to.len(), 75.0, a.range);
     var dist = raw_d;
     while (dist > 40 and !g.nav.walkable(pos.p.add(dir.mul(dist)))) dist -= 20;
-    const speed: f32 = if (h.kit.pyre.ult_t > 0) 1340 else 800;
+    const speed: f32 = if (h.kit.pyre.ult_t > 0) data.pyre.e_ult_speed else data.pyre.e_speed;
     const end = pos.p.add(dir.mul(dist));
     // Shift Q target cursor with the dash if E runs during Q windup.
     if (h.cast.slot == 0) h.cast.at = h.cast.at.add(end.sub(pos.p));

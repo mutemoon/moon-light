@@ -43,6 +43,8 @@ pub const Event = union(enum) {
     shot: struct { src: Entity, p: Vec2, dir: f32 },
     level_up: struct { hero: Entity },
     flash: struct { p: Vec2, src: Entity, kind: Flash },
+    ward: struct { src: Entity, team: u8, p: Vec2 },
+    objective: struct { kind: data.UnitKind, team: u8, p: Vec2, spawn: bool },
 };
 
 pub const DamageEvent = struct {
@@ -70,6 +72,7 @@ pub const Command = union(enum) {
     sell: u8,
     undo,
     use_item: u8,
+    place_ward: Vec2,
     /// Propose giving up or agree to it, or refuse (surrender.zig).
     surrender: bool,
 };

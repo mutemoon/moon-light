@@ -21,7 +21,7 @@ pub const raw_heroes = [_]HeroDef{
             .{ .style = .sunder, .windup = 0.60, .recover = 0.30, .name = "镇岳阵", .desc = "六盾外扩重创周围（附加岳势 60%）；3 秒后合围，拉回敌人并治疗", .kind = .special, .cd = 90, .cd_per = 12, .mana = 100, .dmg = 160, .dmg_per = 95, .ad = 0.8, .radius = 520, .cc = .stun, .cc_amt = 1, .cc_dur = 0.75 },
         },
         .skill_order = .{ 0, 2, 1 },
-        .build = &.{ .boots, .titan_belt, .war_hammer, .swift_boots, .thorn_mail, .aegis_charm, .blood_drinker },
+        .build = &.{ .dorans_shield, .boots, .sunfire_aegis, .steelcaps, .heartsteel, .jaksho, .spirit_visage, .thornmail },
     },
     .{
         .name = "隙",
@@ -40,7 +40,7 @@ pub const raw_heroes = [_]HeroDef{
             .{ .style = .grove, .windup = 0, .recover = 0.30, .name = "过林", .desc = "连按三次种下三棵灵竹木，依次蹲踩弹射；刀光掠过沿线敌人，伤害逐段增加", .kind = .special, .cd = 100, .cd_per = 15, .mana = 100, .dmg = 150, .dmg_per = 90, .ad = 0.8, .range = 650, .radius = 110 },
         },
         .skill_order = .{ 0, 1, 2 },
-        .build = &.{ .boots, .war_hammer, .swift_boots, .blood_drinker, .sunder_blade, .aegis_charm },
+        .build = &.{ .dorans_blade, .boots, .eclipse, .ionian_boots, .bastionbreaker, .sundered_sky, .deaths_dance, .steraks_gage },
     },
     .{
         .name = "炽",
@@ -55,11 +55,11 @@ pub const raw_heroes = [_]HeroDef{
         .abilities = .{
             .{ .style = .pyre_q, .windup = 0.35, .recover = 0.15, .name = "裂斩", .desc = "4 秒内三段巨刃重斩，每段伤害递增；甜区 +70% 伤害并击飞 0.25 秒", .kind = .special, .cd = 14, .cd_per = 2, .mana = 0, .dmg = 10, .dmg_per = 15, .ad = 0.60, .range = 625, .radius = 300, .cc = .stun, .cc_amt = 1, .cc_dur = 0.25 },
             .{ .style = .pyre_w, .windup = 0.22, .recover = 0.14, .name = "缚链", .desc = "掷出炽链减速目标；命中英雄/大野生成 1 秒束缚圈，未逃脱则拉回并造成二次伤害", .kind = .bolt, .cd = 20, .cd_per = 2, .mana = 0, .dmg = 30, .dmg_per = 10, .ad = 0.40, .range = 825, .radius = 80, .speed = 1800, .cc = .slow, .cc_amt = 0.25, .cc_dur = 1.0, .dtype = .physical },
-            .{ .style = .pyre_e, .windup = 0, .recover = 0.05, .name = "掠步", .desc = "被动对英雄伤害 16%+ 转化为治疗；主动短距突进重置普攻，可在其他技能期间施放", .kind = .special, .cd = 9, .cd_per = 1, .mana = 0, .range = 300, .speed = 1340 },
+            .{ .style = .pyre_e, .windup = 0, .recover = 0.05, .name = "掠步", .desc = "被动对英雄伤害 16%+ 转化为治疗；主动短距突进重置普攻，可在其他技能期间施放", .kind = .special, .cd = 9, .cd_per = 1, .mana = 0, .range = 300, .speed = 2680 },
             .{ .style = .pyre_r, .windup = 0, .recover = 0, .name = "焚躯", .desc = "恐惧小兵野怪 3 秒，获衰减高额移速、+20-40% 攻击力、+50-100% 自疗增幅，击杀延长", .kind = .special, .cd = 120, .cd_per = 20, .mana = 0, .radius = 600 },
         },
         .skill_order = .{ 0, 2, 1 },
-        .build = &.{ .boots, .titan_belt, .war_hammer, .swift_boots, .blood_drinker, .aegis_charm, .sunder_blade },
+        .build = &.{ .dorans_blade, .boots, .sundered_sky, .steelcaps, .eclipse, .black_cleaver, .deaths_dance, .steraks_gage },
     },
     .{
         .name = "缺",
@@ -78,7 +78,7 @@ pub const raw_heroes = [_]HeroDef{
             .{ .style = .shard_r, .windup = 0.25, .recover = 0.12, .name = "续刃", .desc = "一段重铸长剑增攻、射程与范围 15 秒；二段斩月按已损生命倍增斩杀", .kind = .special, .cd = 120, .cd_per = 30, .mana = 0, .dmg = 100, .dmg_per = 50, .ad = 0.60, .range = 1100, .radius = 200 },
         },
         .skill_order = .{ 0, 2, 1 },
-        .build = &.{ .boots, .war_hammer, .swift_boots, .blood_drinker, .sunder_blade, .aegis_charm },
+        .build = &.{ .dorans_blade, .boots, .eclipse, .ionian_boots, .sundered_sky, .black_cleaver, .deaths_dance, .ravenous_hydra },
     },
     .{
         .name = "甄",
@@ -97,7 +97,7 @@ pub const raw_heroes = [_]HeroDef{
             .{ .style = .glint_r, .windup = 0.12, .recover = 0.08, .name = "四鉴", .desc = "锁定显露四处破绽；4 秒内全破或击杀展开团队持续回血阵", .kind = .special, .cd = 110, .cd_per = 20, .mana = 100, .range = 500, .radius = 500 },
         },
         .skill_order = .{ 0, 2, 1 },
-        .build = &.{ .boots, .war_hammer, .swift_boots, .blood_drinker, .sunder_blade, .aegis_charm },
+        .build = &.{ .dorans_blade, .boots, .ravenous_hydra, .steelcaps, .trinity_force, .eclipse, .deaths_dance, .steraks_gage },
     },
     .{
         .name = "翎",
@@ -116,7 +116,7 @@ pub const raw_heroes = [_]HeroDef{
             .{ .style = .plume_r, .windup = 0.22, .recover = 0.12, .name = "千片阵", .desc = "齐射瓷刃标记「裂印」，命中首位敌方英雄展开减速伤害领域", .kind = .bolt, .cd = 125, .cd_per = 20, .mana = 100, .dmg = 100, .dmg_per = 100, .ap = 0.60, .dtype = .magic, .range = 950, .radius = 90, .speed = 1800, .pierce = true },
         },
         .skill_order = .{ 0, 2, 1 },
-        .build = &.{ .boots, .thunder_blades, .blood_drinker, .swift_boots, .aegis_charm, .sunder_blade },
+        .build = &.{ .dorans_blade, .boots, .botrk, .steelcaps, .trinity_force, .sundered_sky, .deaths_dance, .steraks_gage },
     },
     .{
         .name = "弦",
@@ -135,7 +135,7 @@ pub const raw_heroes = [_]HeroDef{
             .{ .style = .cord_r, .windup = 0, .recover = 0.10, .name = "月牢", .desc = "短暂不可选中跃向目标并震开余敌，4 秒禁区禁止脱离且附当前生命魔伤", .kind = .special, .cd = 140, .cd_per = 25, .mana = 100, .range = 475, .radius = 450 },
         },
         .skill_order = .{ 0, 2, 1 },
-        .build = &.{ .boots, .war_hammer, .swift_boots, .blood_drinker, .titan_belt, .aegis_charm },
+        .build = &.{ .dorans_blade, .boots, .trinity_force, .steelcaps, .ravenous_hydra, .spear_shojin, .deaths_dance, .steraks_gage },
     },
     .{
         .name = "砺",
@@ -154,7 +154,7 @@ pub const raw_heroes = [_]HeroDef{
             .{ .style = .grit_r, .windup = 0.35, .recover = 0.15, .name = "断坯", .desc = "跃斩真实伤害，目标每层渗裂+30%伤；斩杀后可再次施放", .kind = .special, .cd = 120, .cd_per = 20, .mana = 100, .dmg = 100, .dmg_per = 100, .ad = 1.20, .dtype = .true_damage, .range = 460 },
         },
         .skill_order = .{ 0, 2, 1 },
-        .build = &.{ .boots, .titan_belt, .swift_boots, .war_hammer, .thorn_mail, .aegis_charm },
+        .build = &.{ .dorans_blade, .boots, .stridebreaker, .steelcaps, .steraks_gage, .black_cleaver, .deaths_dance, .jaksho },
     },
     .{
         .name = "玄",
@@ -173,7 +173,7 @@ pub const raw_heroes = [_]HeroDef{
             .{ .style = .soot_r, .windup = 0.38, .recover = 0.15, .name = "封窑", .desc = "将目标拖入黑窑单挑 7 秒隔绝外界；击杀窃取 10% 属性并召残影", .kind = .special, .cd = 140, .cd_per = 20, .mana = 0, .dtype = .magic, .range = 650, .radius = 1200 },
         },
         .skill_order = .{ 0, 2, 1 },
-        .build = &.{ .boots, .ember_tome, .titan_belt, .swift_boots, .void_scepter, .aegis_charm },
+        .build = &.{ .dorans_ring, .boots, .rylais, .steelcaps, .riftmaker, .liandrys, .bloodletters_curse, .zhonyas },
     },
     .{
         .name = "霆",
@@ -192,7 +192,7 @@ pub const raw_heroes = [_]HeroDef{
             .{ .style = .storm_r, .windup = 0.15, .recover = 0.15, .name = "天倾", .desc = "跃砸范围减速、获额外生命，并震熄附近敌方防御塔 4–8 秒", .kind = .special, .cd = 160, .cd_per = 20, .mana = 100, .dmg = 150, .dmg_per = 125, .ad = 1.50, .range = 550, .radius = 350 },
         },
         .skill_order = .{ 1, 0, 2 },
-        .build = &.{ .boots, .titan_belt, .swift_boots, .thorn_mail, .aegis_charm, .war_hammer },
+        .build = &.{ .dorans_ring, .boots, .riftmaker, .merc_treads, .unending_despair, .spirit_visage, .jaksho, .steraks_gage },
     },
     .{
         .name = "魁",
@@ -211,7 +211,7 @@ pub const raw_heroes = [_]HeroDef{
             .{ .style = .brawl_r, .windup = 0.15, .recover = 0.15, .name = "抱砸", .desc = "抱起敌方英雄跃砸指定方向，落地范围高额物理伤并减速", .kind = .special, .cd = 120, .cd_per = 20, .mana = 0, .dmg = 200, .dmg_per = 100, .ad = 1.50, .range = 400, .radius = 320 },
         },
         .skill_order = .{ 1, 0, 2 },
-        .build = &.{ .boots, .titan_belt, .swift_boots, .blood_drinker, .thorn_mail, .aegis_charm },
+        .build = &.{ .dorans_blade, .boots, .stridebreaker, .steelcaps, .overlords_bloodmail, .steraks_gage, .black_cleaver, .heartsteel },
     },
 };
 
@@ -250,6 +250,8 @@ pub const pyre = struct {
     pub const q_wild_bonus: f32 = 25.0;
     pub const w_tether_t: f32 = 1.0;
     pub const w_tether_r: f32 = 260.0;
+    pub const e_speed: f32 = 1600.0;
+    pub const e_ult_speed: f32 = 2680.0;
     pub const e_vamp_base: f32 = 0.16;
     pub const e_vamp_per_100hp: f32 = 0.01;
     pub const r_dur: f32 = 10.0;
