@@ -25,7 +25,7 @@
 10c. **特效贴图二期** ｜ src/vfxtex/、recipes_<id>.zig ｜ 多关键帧曲线、立体壳（磐 R 金缮壳/W 穹/Q 刃、霆 E 柱/R 穹、甄 W 格挡穹、暴击球壳）、双贴图遮罩与二维滚动（5 张遮罩，磐 Q/W/R、霆 E/R、甄 W、暴击）已接；普攻拖尾贴图（11 位）与命中剪影已接；数据化特效系统 `vfx_sys.zig` 已接（磐 W/R、霆 E 二次落雷、甄 W 剑上循环）；剩：其余英雄的立体形与遮罩、其余技能改写成数据表；回旋/旋涡族更细；大地印（玄 R、霆 E）亮度与对局 luma 区间复核；每张贴图在 studio 里配实时预览动效
 11. **资产体积** ｜ sculpt/main.zig、renderer ｜ 顶点量化+减面，缓存 90MB → ≤40MB；首次生成弱机 ≤20 秒
 
-13. **训练隙 Agent** ｜ rl.md、python/train_ppo.py、experiments.jsonl ｜ 1v1 对磐已达 0.86（200 局）；剩：5v5 > 0.8（现 0.39，一个 Agent 只占十分之一，需更多步数或多席位共享策略）；Colab 用交叉编译的 .so
+13. **训练缺 vs 砺 SOLO Agent** ｜ rl.md、python/train_solo.py、python/record_solo.py、experiments.jsonl ｜ 仅保留 `shard` vs `grit` 纯稀疏胜负（`+1 / -1`）自博弈（`PolicyV2` + PFSP），已清除 5v5、对线人机、先验干预与自动审计；通过 `record_solo.py` 出 `.moonrep` 亲自看回放验证；Colab 用交叉编译的 `.so`
 12. **联机平台** ｜ net-arch.md、web.md ｜ 剩：部署控制面到 ocd（cloudflare.config.ts 未写、备份恢复演练）、HTTPS 与邮件、官网下载页与回放、联机选人（有第 2 位英雄后）、gamed 录制上传、断线进度
 
 ## 小修

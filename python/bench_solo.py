@@ -26,7 +26,7 @@ import numpy as np
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from moonrl import MoonEnv  # noqa: E402
+from moonrl import MoonEnv, solo_seats  # noqa: E402
 from moonrl.policy_v2 import PolicyV2  # noqa: E402
 
 SOLO_KW = dict(
@@ -46,32 +46,11 @@ SOLO_KW = dict(
     leash_self_only=True,
 )
 
-SPARSE_REWARD = {
-    "win": 1.0,
-    "kill": 0.0,
-    "death": 0.0,
-    "assist": 0.0,
-    "tower": 0.0,
-    "tower_lost": 0.0,
-    "gold": 0.0,
-    "xp": 0.0,
-    "dealt": 0.0,
-    "taken": 0.0,
-    "off_lane": 0.0,
-}
-
 MODEL_SIZES = {
     "S": (128, 48, 4),
     "M": (192, 64, 4),
     "L": (256, 64, 4),
 }
-
-
-def _seats_pair(h0: str, h1: str) -> list[dict]:
-    seats = [{"control": "none", "hero": "warden"} for _ in range(10)]
-    seats[0] = {"control": "agent", "hero": h0}
-    seats[5] = {"control": "agent", "hero": h1}
-    return seats
 
 
 def _cpu_model() -> str:
@@ -161,7 +140,7 @@ def _make_4pools(envs_tot: int, threads: int, mirror_frac: float = 0.67, seed: i
     for idx, (h0, h1, n_e) in enumerate(specs):
         nt = max(1, tot_t - used_t) if idx == len(specs) - 1 else max(1, round(tot_t * n_e / tot_e))
         used_t += nt
-        e = MoonEnv(num_envs=n_e, seats=_seats_pair(h0, h1), threads=nt, seed=seed + idx, reward=SPARSE_REWARD, **SOLO_KW)
+        e = MoonEnv(num_envs=n_e, seats=solo_seats(h0, h1), threads=nt, seed=seed + idx, **SOLO_KW)
         e.reset(seed=seed + idx)
         envs.append(e)
         meta.append((h0, h1, n_e, e.num_agents, nt))
@@ -173,10 +152,9 @@ def _bench_sim_one(pool_mode: str, n_envs: int, threads: int, steps: int, act_mo
     if pool_mode == "1pool":
         e = MoonEnv(
             num_envs=n_envs,
-            seats=_seats_pair("shard", "grit"),
+            seats=solo_seats("shard", "grit"),
             threads=threads,
             seed=11,
-            reward=SPARSE_REWARD,
             **SOLO_KW,
         )
         envs = [e]

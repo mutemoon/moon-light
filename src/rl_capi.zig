@@ -2,7 +2,6 @@
 //! handle; sizes come from `moon_describe` for the same config JSON.
 const std = @import("std");
 const env = @import("rl/env.zig");
-const bridge = @import("rl/bridge.zig");
 
 const gpa = std.heap.c_allocator;
 
@@ -50,16 +49,4 @@ export fn moon_step_wait(b: *env.Batch) void {
 
 export fn moon_destroy(b: *env.Batch) void {
     b.destroy();
-}
-
-export fn moon_state_size() usize {
-    return @sizeOf(bridge.BridgeState);
-}
-
-export fn moon_export_state(b: *const env.Batch, env_idx: u32, out: [*]u8, cap: usize) i64 {
-    if (env_idx >= b.envs.len or cap < @sizeOf(bridge.BridgeState)) return -1;
-    var tmp: bridge.BridgeState = undefined;
-    bridge.exportEnv(b, env_idx, &tmp);
-    @memcpy(out[0..@sizeOf(bridge.BridgeState)], std.mem.asBytes(&tmp));
-    return @intCast(@sizeOf(bridge.BridgeState));
 }

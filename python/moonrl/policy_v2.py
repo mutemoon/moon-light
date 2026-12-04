@@ -8,23 +8,6 @@ from torch import nn
 
 NOOP, MOVE, ATTACK_MOVE, ATTACK, Q, W, E, R, BLINK, RECALL, STOP, POTION = range(12)
 
-# Prior log-weights for pi_type initialization & KL-regularized exploration entropy:
-# prevent uniform entropy from forcing 180s-CD Flash / Recall / Potion / Idle spam at 7.5 Hz.
-_TYPE_PRIOR_LOGITS = (
-    -2.5,  # NOOP
-    0.0,   # MOVE
-    0.0,   # ATTACK_MOVE
-    0.0,   # ATTACK
-    -1.5,  # Q
-    -1.5,  # W
-    -1.5,  # E
-    -2.0,  # R
-    -5.5,  # BLINK  (t=0 ~0.17%/step，前15秒留闪率 >82%)
-    -5.0,  # RECALL (~0.28%/step)
-    -2.5,  # STOP
-    -4.0,  # POTION (~0.75%/step)
-)
-
 _USES = np.zeros((12, 3), np.float32)
 for _t in (MOVE, ATTACK_MOVE, BLINK):
     _USES[_t] = (1, 1, 0)
@@ -93,8 +76,6 @@ class PolicyV2(nn.Module):
         self.v_head = _layer(h_dim, 1, 1.0)
 
         self.register_buffer("uses", torch.from_numpy(_USES))
-        self.register_buffer("type_prior", torch.tensor(_TYPE_PRIOR_LOGITS, dtype=torch.float32), persistent=False)
-        self.pi_type.bias.data.copy_(self.type_prior)
         self.config = {
             "arch": "v2",
             "obs_n": self.obs_n,
@@ -150,14 +131,11 @@ class PolicyV2(nn.Module):
         return fused, e_ctx
 
     def _hero_uses(self, obs: torch.Tensor, kind: torch.Tensor) -> torch.Tensor:
-        """Zero out unused sub-heads for self/instant skills (`shard W`, `grit Q/W`, `ash Q/W`)."""
+        """Zero out unused sub-heads for self/instant skills (`shard W`, `grit Q/W`)."""
         u = self.uses[kind].clone()  # [B, 3]
         is_shard = obs[:, 85] > 0.5
-        is_grit = obs[:, 86] > 0.5
-        no_tgt_q = (~is_shard) & (kind == Q)  # grit Q & ash Q are instant around caster
-        no_tgt_w = (kind == W)  # shard W, grit W, ash W are all instant around caster
-        # Sanity: also handle any future hero neither shard nor grit cleanly (ash fallback matches no_tgt_q/w)
-        _ = is_grit
+        no_tgt_q = (~is_shard) & (kind == Q)  # grit Q is instant around caster
+        no_tgt_w = (kind == W)  # shard W and grit W are instant around caster
         zero_sub = no_tgt_q | no_tgt_w
         if zero_sub.any():
             u[zero_sub] = 0.0
@@ -182,7 +160,6 @@ class PolicyV2(nn.Module):
         obs: torch.Tensor,
         logits: tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor],
         a: torch.Tensor,
-        type_mask: torch.Tensor | None = None,
     ):
         u = self._hero_uses(obs, a[:, 0])
         logp = torch.zeros(a.shape[0], device=a.device, dtype=logits[0].dtype)
@@ -190,14 +167,7 @@ class PolicyV2(nn.Module):
         for i, lo in enumerate(logits):
             ls = torch.log_softmax(lo, dim=-1)
             lp = ls.gather(1, a[:, i : i + 1]).squeeze(1)
-            p = ls.exp()
-            if i == 0 and type_mask is not None:
-                neg = torch.finfo(lo.dtype).min
-                lo_prior = self.type_prior.to(lo.dtype).unsqueeze(0).masked_fill(type_mask == 0, neg)
-                log_q = torch.log_softmax(lo_prior, dim=-1)
-                e = (p * (log_q.clamp_min(-1e4) - ls.clamp_min(-1e4))).sum(dim=-1)
-            else:
-                e = -(p * ls.clamp_min(-1e4)).sum(dim=-1)
+            e = -(ls.exp() * ls.clamp_min(-1e4)).sum(dim=-1)
             w = 1.0 if i == 0 else u[:, i - 1]
             w_ent = 1.0 if i == 0 else 0.25 * u[:, i - 1]
             logp = logp + w * lp
@@ -229,7 +199,7 @@ class PolicyV2(nn.Module):
         kind = pick(lt)
         ld, lr, lg = self._sub_logits(h_gru, e_ctx, kind, tmask, neg)
         a = torch.stack([kind, pick(ld), pick(lr), pick(lg)], dim=1)
-        logp, _ = self._logp_ent(obs, (lt, ld, lr, lg), a, type_mask=mask[:, :nt])
+        logp, _ = self._logp_ent(obs, (lt, ld, lr, lg), a)
         return a, logp, value, h_out.to(h_in.dtype)
 
     def evaluate_seq(
@@ -294,7 +264,7 @@ class PolicyV2(nn.Module):
         tmask = flat_mask[:, nt:] != 0
 
         ld, lr, lg = self._sub_logits(h_gru, e_ctx, flat_act[:, 0], tmask, neg)
-        logp, ent = self._logp_ent(flat_obs, (lt, ld, lr, lg), flat_act, type_mask=flat_mask[:, :nt])
+        logp, ent = self._logp_ent(flat_obs, (lt, ld, lr, lg), flat_act)
         value = self.v_head(h_gru).squeeze(-1)
         ls_t = torch.log_softmax(lt, dim=-1)
         type_ent = -(ls_t.exp() * ls_t.clamp_min(-1e4)).sum(dim=-1)

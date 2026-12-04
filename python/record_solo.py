@@ -15,27 +15,13 @@ import numpy as np
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from moonrl import MoonEnv  # noqa: E402
-from moonrl.audit import (  # noqa: E402
-    EpisodeTracker,
-    aggregate_episodes,
-    format_audit_line,
-    format_episode_timeline,
-)
+from moonrl import MoonEnv, solo_seats  # noqa: E402
 from moonrl.policy_v2 import BLINK, E, Q, R, W, load_v2  # noqa: E402
-
-
-def _seats_pair(h0: str, h1: str) -> list[dict]:
-    seats = [{"control": "none", "hero": "warden"} for _ in range(10)]
-    seats[0] = {"control": "agent", "hero": h0}
-    seats[5] = {"control": "agent", "hero": h1}
-    return seats
 
 
 def record_one(
     pol_blue,
     pol_red,
-    matchup: str,
     h0: str,
     h1: str,
     seed: int,
@@ -44,14 +30,14 @@ def record_one(
     tmp_dir: Path,
     device: torch.device,
     solo_kw: dict,
-) -> tuple[Path, np.ndarray, list[int], dict]:
+) -> tuple[Path, np.ndarray, list[int]]:
     if tmp_dir.exists():
         shutil.rmtree(tmp_dir)
     tmp_dir.mkdir(parents=True, exist_ok=True)
 
     env = MoonEnv(
         num_envs=1,
-        seats=_seats_pair(h0, h1),
+        seats=solo_seats(h0, h1),
         threads=1,
         waves=0b010,
         fog=True,
@@ -66,26 +52,23 @@ def record_one(
     )
     track = (Q, W, E, R, BLINK)
     casts = [0] * len(track)
-    tracker = EpisodeTracker(matchup, h0, h1, record_events=True)
     try:
         env.reset(seed=seed)
         hb = pol_blue.init_hidden(1, device)
         hr = pol_red.init_hidden(1, device)
         st = None
         while True:
-            obs_np = env.observations
-            obs_t = torch.from_numpy(obs_np).to(device)
+            obs_t = torch.from_numpy(env.observations).to(device)
             mask_t = torch.from_numpy(env.action_masks).to(device)
             with torch.no_grad():
                 ab, _, _, hb = pol_blue.act(obs_t[0:1], mask_t[0:1], hb, greedy=greedy)
                 ar, _, _, hr = pol_red.act(obs_t[1:2], mask_t[1:2], hr, greedy=greedy)
             act_b = int(ab[0, 0].item())
-            tracker.step(obs_np[0], act_b)
             for i, tid in enumerate(track):
                 if act_b == tid:
                     casts[i] += 1
             a_np = np.vstack([ab.cpu().numpy(), ar.cpu().numpy()]).astype(np.int32)
-            _, _, term, trunc, info = env.step(a_np)
+            _, _, term, trunc, _ = env.step(a_np)
             if bool(term[0] or trunc[0]):
                 st = env.stats[0].copy()
                 break
@@ -95,7 +78,7 @@ def record_one(
     files = sorted(tmp_dir.glob("*.moonrep"))
     if not files:
         raise RuntimeError(f"No .moonrep written under {tmp_dir}")
-    return files[0], st, casts, tracker.finalize(st)
+    return files[0], st, casts
 
 
 def main():
@@ -149,7 +132,7 @@ def main():
     ]
 
     def _run_and_log(tag_idx: int, key: str, h0: str, h1: str, red_pol, sd: int, label_extra: str = ""):
-        raw_file, st, casts, ep = record_one(pol_b, red_pol, key, h0, h1, sd, args.max_minutes, args.greedy, tmp_dir, dev, solo_kw)
+        raw_file, st, casts = record_one(pol_b, red_pol, h0, h1, sd, args.max_minutes, args.greedy, tmp_dir, dev, solo_kw)
         # stats: 2=win, 3=kills, 4=deaths, 6=cs, 10=minutes, 13=forfeit
         win, kills, deaths, cs = float(st[2]), int(round(st[3])), int(round(st[4])), int(round(st[6]))
         secs = int(round(float(st[10]) * 60.0))
@@ -158,36 +141,27 @@ def main():
         dest = out_dir / f"{tag_idx:02d}_{key}_{outcome}_{secs}s_k{kills}d{deaths}.moonrep"
         shutil.move(str(raw_file), str(dest))
         cast_str = "/".join(str(x) for x in casts)
-        rep = aggregate_episodes([ep], solo_kw=solo_kw, max_timelines=1)
         print(
             f"[{tag_idx:02d}] {dest.name:36s} | {h0} vs {h1}{label_extra} | {outcome:4s} "
             f"k/d={kills}/{deaths} cs={cs} sec={secs:3d}s forf={forf} | blue(q/w/e/r/bk)={cast_str}",
             flush=True,
         )
-        print("  " + format_audit_line(rep, tag="AUDIT"), flush=True)
-        print(format_episode_timeline(ep, tag_idx), flush=True)
-        return ep
 
     idx = 0
-    all_eps = []
     for key, h0, h1 in matchups:
-        for g in range(args.games_per_matchup):
+        for _ in range(args.games_per_matchup):
             idx += 1
-            all_eps.append(_run_and_log(idx, key, h0, h1, pol_r, args.seed + idx * 17))
+            _run_and_log(idx, key, h0, h1, pol_r, args.seed + idx * 17)
 
     if args.mirror_self > 0:
         for key, h0, h1 in (("sh_self", "shard", "shard"), ("gr_self", "grit", "grit")):
-            for g in range(args.mirror_self):
+            for _ in range(args.mirror_self):
                 idx += 1
-                all_eps.append(_run_and_log(idx, key, h0, h1, pol_b, args.seed + idx * 17, " (self)"))
-
-    if all_eps:
-        tot_rep = aggregate_episodes(all_eps, solo_kw=solo_kw, max_timelines=0)
-        print("\n=== 录制汇总审计 ===", flush=True)
-        print(format_audit_line(tot_rep, tag="SUMMARY"), flush=True)
+                _run_and_log(idx, key, h0, h1, pol_b, args.seed + idx * 17, " (self)")
 
     if tmp_dir.exists():
         shutil.rmtree(tmp_dir)
+    print(f"\nReplay: zig build run -Doptimize=fast -- --replay {out_dir}", flush=True)
 
 
 if __name__ == "__main__":

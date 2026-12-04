@@ -1,9 +1,9 @@
-"""Vectorised 月境 environment: many matches stepped in parallel by native worker threads.
+"""Vectorised 月境 SOLO environment: many matches stepped in parallel by native worker threads.
 
 Every buffer below is a numpy array the native side writes into directly (no copies). Agents of all matches are
 flattened into one batch axis (PufferLib style): row = env * agents_per_env + agent. See docs/rl.md.
 
-    env = MoonEnv(num_envs=64)            # 隙 (agent) + 4 bot 磐 vs 5 bot 磐
+    env = MoonEnv(num_envs=64)            # 缺 (shard) vs 砺 (grit) SOLO mid-lane
     obs, info = env.reset(seed=1)
     obs, rew, term, trunc, info = env.step(actions)   # actions: int32 [num_agents, 4]
     env.action_masks                       # uint8 [num_agents, 12 + 1 + ent_k], refreshed every step
@@ -25,7 +25,7 @@ try:
 except ImportError:  # spaces are optional
     gym = None
 
-__all__ = ["MoonEnv", "preset_seats", "load_library"]
+__all__ = ["MoonEnv", "solo_seats", "load_library"]
 
 _ROOT = Path(__file__).resolve().parents[2]
 
@@ -57,30 +57,14 @@ def load_library(path: str | os.PathLike | None = None) -> ctypes.CDLL:
     for f in (lib.moon_step, lib.moon_step_async, lib.moon_step_wait, lib.moon_destroy):
         f.argtypes = [vp]
         f.restype = None
-    if hasattr(lib, "moon_state_size"):
-        lib.moon_state_size.argtypes = []
-        lib.moon_state_size.restype = ctypes.c_size_t
-        lib.moon_export_state.argtypes = [vp, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_size_t]
-        lib.moon_export_state.restype = ctypes.c_int64
     return lib
 
 
-def preset_seats(name: str = "5v5", agent_hero: str = "ash", foe_hero: str = "warden", ally_hero: str = "warden") -> list[dict]:
-    """Seats 0-4 are one team, 5-9 the other; seat 0 and seat 5 play mid.
-
-    5v5:      agent in seat 0, bots everywhere else.
-    1v1:      agent mid against one bot mid; other seats empty (waves still march in all lanes).
-    selfplay: an agent mid on each side, bots elsewhere.
-    """
-    seats = [{"control": "bot", "hero": ally_hero} for _ in range(5)] + [{"control": "bot", "hero": foe_hero} for _ in range(5)]
-    seats[0] = {"control": "agent", "hero": agent_hero}
-    if name == "1v1":
-        for i in (1, 2, 3, 4, 6, 7, 8, 9):
-            seats[i]["control"] = "none"
-    elif name == "selfplay":
-        seats[5] = {"control": "agent", "hero": foe_hero}
-    elif name != "5v5":
-        raise ValueError(f"unknown preset {name!r}")
+def solo_seats(h0: str = "shard", h1: str = "grit") -> list[dict]:
+    """Seats 0 and 5 play SOLO mid (`shard` vs `grit`); all other seats are empty."""
+    seats = [{"control": "none", "hero": "shard"} for _ in range(10)]
+    seats[0] = {"control": "agent", "hero": h0}
+    seats[5] = {"control": "agent", "hero": h1}
     return seats
 
 
@@ -92,18 +76,13 @@ class MoonEnv:
         num_envs: int = 64,
         threads: int = 0,
         frameskip: int = 4,
-        preset: str = "5v5",
         seats: list[dict] | None = None,
-        max_minutes: float = 30,
+        max_minutes: float = 8.0,
         fog: bool = True,
         swap_sides: bool = True,
-        reward: dict | None = None,
-        leash: float | None = None,
-        leash_grace: float = 5,
-        waves: int | None = None,
-        foe_power: float = 1.0,
-        agent_hero: str = "ash",
-        teacher: bool = False,
+        leash: float = 1500.0,
+        leash_grace: float = 5.0,
+        waves: int = 0b010,
         seed: int = 1,
         record: int = 0,
         record_dir: str | os.PathLike = "replays",
@@ -111,7 +90,7 @@ class MoonEnv:
         solo_kills: int = 0,
         solo_towers: int = 0,
         solo_cs: int = 0,
-        leash_self_only: bool = False,
+        leash_self_only: bool = True,
         start_level: int = 1,
         start_gold: float = 0.0,
         spawn_mid: float = 0.0,
@@ -125,17 +104,13 @@ class MoonEnv:
             "threads": threads,
             "frameskip": frameskip,
             "max_minutes": max_minutes,
-            "seats": seats if seats is not None else preset_seats(preset, agent_hero=agent_hero),
+            "seats": seats if seats is not None else solo_seats(),
             "fog": fog,
             "swap_sides": swap_sides,
             "seed": seed,
-            "reward": reward or {},
-            # 1v1 means laning against the bot mid: 15 m from the mid lane's centre line, base excepted
-            "leash": (1500.0 if preset == "1v1" and seats is None else 0.0) if leash is None else float(leash),
-            "leash_grace": leash_grace,
-            "foe_power": foe_power,
-            "teacher": teacher,  # bot brain plays the agent seats; env.actions holds its encoded orders after each step
-            "waves": (0b010 if preset == "1v1" and seats is None else 0b111) if waves is None else int(waves),  # 1v1: mid waves only
+            "leash": float(leash),
+            "leash_grace": float(leash_grace),
+            "waves": int(waves),
             "record": record,
             "record_dir": str(record_dir),
             "solo_kills": int(solo_kills),
@@ -240,16 +215,6 @@ class MoonEnv:
         a[:, 2] = rng.integers(0, self.action_dims[2], n)
         a[:, 3] = np.argmax(rng.random((n, self.action_dims[3])) * m[:, t:], axis=1)
         return a
-
-    def export_state(self, env_idx: int) -> bytes:
-        """Exports the match state into the shared BridgeState byte layout (requires moon_export_state)."""
-        self._finish()
-        n = int(self.lib.moon_state_size())
-        buf = ctypes.create_string_buffer(n)
-        rc = self.lib.moon_export_state(self._h, int(env_idx), buf, n)
-        if rc < 0:
-            raise ValueError(f"moon_export_state failed for env_idx={env_idx}")
-        return buf.raw
 
     def close(self):
         if getattr(self, "_h", None):

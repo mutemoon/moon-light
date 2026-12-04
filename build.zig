@@ -463,18 +463,7 @@ pub fn build(b: *std.Build) void {
     const rl_bench = b.addExecutable(.{ .name = "moba-rl-bench", .root_module = rl_bench_mod });
     const run_rl_bench = b.addRunArtifact(rl_bench);
     run_rl_bench.addPassthruArgs();
-    b.step("rl-bench", "RL batch throughput without Python: -- [envs] [threads] [steps] [frameskip] [5v5|1v1]; -- baseline [matches] [5v5|1v1]").dependOn(&run_rl_bench.step);
-
-    const rl_export_mod = b.createModule(.{
-        .root_source_file = b.path("src/rl_export.zig"),
-        .target = host,
-        .optimize = .fast,
-    });
-    rl_export_mod.addImport("math", math_host_fast);
-    const rl_export = b.addExecutable(.{ .name = "moba-rl-export", .root_module = rl_export_mod });
-    const run_rl_export = b.addRunArtifact(rl_export);
-    run_rl_export.has_side_effects = true;
-    b.step("rl-export", "Export static RL map and tuning data -> zig-out/rl/static.bin").dependOn(&run_rl_export.step);
+    b.step("rl-bench", "RL SOLO (shard vs grit) throughput & replay check: -- [envs] [threads] [steps] [frameskip]; -- replay [envs] [minutes]").dependOn(&run_rl_bench.step);
 
     const test_fast_cfg = b.addOptions();
     test_fast_cfg.addOption(bool, "slow", false);

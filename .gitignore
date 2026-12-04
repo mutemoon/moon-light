@@ -21,7 +21,3 @@ replays/
 python/runs/**/replays/
 python/replays-latest/
 python/runs/**/replays-live/
-gpu/*.dll
-gpu/*.lib
-gpu/*.exp
-gpu/*.so
