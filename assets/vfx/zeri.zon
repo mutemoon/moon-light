@@ -1,0 +1,77 @@
+.{
+    .accent = .storm,
+    .textures = .{
+        .{ .name = "spark_bolt", .toon = true, .layers = .{
+            .{ .prim = .{ .bolt_zig = .{ .jags = 6, .amp = 0.24, .width = 0.055, .forks = 3 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.18, .head = 0.15, .tail = 1.6, .fibres = 12, .kink = 0.25 } }, .op = .add, .weight = 0.50 },
+        } },
+        .{ .name = "ultrashock_beam", .toon = true, .layers = .{
+            .{ .prim = .{ .bolt_zig = .{ .jags = 7, .amp = 0.18, .width = 0.07, .forks = 4 } } },
+            .{ .prim = .{ .crosshair = .{ .ring_r = 0.64, .gap = 0.20, .ticks = 8, .thick = 0.032 } }, .op = .add, .scale = 0.78, .weight = 0.55 },
+        } },
+        .{ .name = "surge_arc", .toon = true, .layers = .{
+            .{ .prim = .{ .swing = .{ .fibres = 14, .edge = 0.14, .reach = 0.88, .ragged = 0.40 } } },
+            .{ .prim = .{ .bolt_zig = .{ .jags = 5, .amp = 0.28, .width = 0.05, .forks = 2 } }, .op = .add, .weight = 0.65 },
+        } },
+        .{ .name = "overload_veil", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.035, .streaks = 16, .base = 0.50, .film = 0.14 } } },
+            .{ .prim = .{ .bolt_zig = .{ .jags = 6, .amp = 0.22, .width = 0.04, .forks = 3 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "static_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .web, .nx = 10, .ny = 4, .width = 0.04 } } },
+        } },
+        .{ .name = "zeri_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .bolt_zig = .{ .jags = 5, .amp = 0.25, .width = 0.06, .forks = 3 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.96, .short = 0.36, .jag = 0.42 } }, .op = .add, .weight = 0.55 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .grip, .tex = "spark_bolt", .count = 2, .orbit_r = 0.35, .up = 0.08, .speed = 3.8, .size = 0.24, .spin = 3.0, .col = .b, .toon = true },
+        .{ .pt = .chest, .tex = "overload_veil", .shell_kind = .ring_band, .orbit_r = 0.92, .up = 0.16, .size = 0.28, .speed = 3.2, .spin = 2.4, .min_stacks = 1, .ink = true, .toon = true, .col = .b },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.38, .dur = 0.10, .col = .b, .a = 0.58, .k = 1.0 },
+            },
+            .release = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.46, .dur = 0.14, .tex = "zeri_hit", .col = .a, .col2 = .b, .a = 0.72, .k = 1.0, .toon = true },
+            },
+            .proj = .{ .tex = "spark_bolt", .mask = "static_mask", .shell_kind = null, .r = 0.34, .spin = 1.5, .toon = true, .distort = true, .col = .a, .trail_w = 0.32, .trail_l = 1.3 },
+        },
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.54, .dur = 0.22, .tex = "ultrashock_beam", .col = .b, .col2 = .a, .a = 0.76, .k = 1.0, .toon = true },
+            },
+            .proj = .{ .tex = "ultrashock_beam", .mask = "static_mask", .shell_kind = .beam, .r = 0.40, .h = 1.8, .spin = 2.0, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.42, .trail_l = 1.6 },
+            .area = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.55, .h = 1.2, .h_mul = 0.85, .dur = 0.34, .tex = "ultrashock_beam", .mask = "static_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.82, .k = 1.05, .ramp = .strike },
+                .{ .what = .fissure, .r = 2.4, .h = 1.4, .dur = 0.55, .col = .b, .a = 0.74, .k = 1.0 },
+                .{ .what = .shock, .r = 2.8, .dur = 0.32, .col = .b, .a = 0.70, .k = 1.0, .shake = 0.24 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 3, .dur = 0.34, .col = .b, .a = 0.76, .k = 1.0 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.46, .h = 2.0, .dur = 0.26, .tex = "surge_arc", .mask = "static_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.80, .k = 1.05, .ramp = .strike },
+                .{ .what = .emit, .pk = .spark, .count = 10, .pt = .chest, .jitter = 0.45, .speed = .{ 2.5, 6.0 }, .s0 = 0.20, .s1 = 0.08, .tex = "spark_bolt", .col = .b, .col2 = .a, .a = 0.72, .k = 1.0 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.9, .h = 0.55, .tilt = -0.22, .dur = 0.38, .tex = "overload_veil", .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.78, .k = 1.0, .spin = 3.2 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .dome, .r = 2.0, .r_mul = 0.70, .h = 2.5, .dur = 0.42, .tex = "overload_veil", .mask = "static_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.78, .k = 1.05 },
+                .{ .what = .shock, .r = 3.8, .dur = 0.36, .col = .b, .a = 0.72, .k = 1.0, .shake = 0.34 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.5, .r_mul = 0.85, .dur = 0.65, .tex = "ultrashock_beam", .col = .b, .col2 = .a, .a = 0.74, .k = 1.0, .toon = true },
+                .{ .what = .emit, .pk = .spark, .count = 14, .r = 1.4, .jitter = 0.50, .speed = .{ 3.0, 6.5 }, .s0 = 0.26, .s1 = 0.12, .tex = "zeri_hit", .col = .b, .col2 = .a, .a = 0.72, .k = 1.05 },
+            },
+        },
+    },
+    .hit = .{ .tex = "zeri_hit", .slash_tex = "surge_arc", .scale = 1.10, .toon = true, .col = .b },
+}

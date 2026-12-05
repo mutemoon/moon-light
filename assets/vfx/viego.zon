@@ -1,0 +1,61 @@
+.{
+    .accent = .ice,
+    .textures = .{
+        .{ .name = "ruin_crown", .toon = true, .layers = .{
+            .{ .prim = .{ .crown = .{ .peaks = 3, .width = 0.76, .jag = 0.38, .gem = true } }, .warp = 0.03 },
+        } },
+        .{ .name = "mist_blade", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.28, .head = 0.14, .tail = 1.4, .fibres = 14, .split = 0.55 } } },
+            .{ .prim = .{ .crown = .{ .peaks = 3, .width = 0.45 } }, .op = .add, .weight = 0.35 },
+        } },
+        .{ .name = "harrow_veil", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.04, .streaks = 12, .base = 0.65, .film = 0.22 } } },
+        } },
+        .{ .name = "mist_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 4, .ny = 3, .sharp = 2.2 } } },
+        } },
+        .{ .name = "mist_sigil", .toon = true, .layers = .{
+            .{ .prim = .{ .crown = .{ .peaks = 5, .width = 0.8 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.9, .w = 0.05, .breaks = 0.3, .inner = 0.52 } }, .op = .max },
+        } },
+        .{ .name = "ruin_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .crown = .{ .peaks = 3, .width = 0.72 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.0, .thick = 0.26 } }, .op = .add, .weight = 0.55 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .head, .tex = "ruin_crown", .count = 1, .orbit_r = 0.08, .up = 0.48, .speed = 1.0, .size = 0.44, .spin = 0.4, .col = .b, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{ .{ .what = .flash, .pt = .grip, .r = 0.6, .dur = 0.18, .col = .b } },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.45, .h = 0.8, .h_mul = 0.85, .dur = 0.26, .tex = "mist_blade", .mask = "mist_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .ramp = .strike },
+            },
+        },
+        .{
+            .cast = .{ .{ .what = .afterimage, .after_count = 2, .dur = 0.32, .col = .b } },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.5, .h = 1.2, .h_mul = 0.5, .dur = 0.28, .tex = "mist_blade", .ink = true, .toon = true, .col = .b },
+            },
+            .proj = .{ .tex = "ruin_crown", .mask = "mist_mask", .shell_kind = null, .r = 0.65, .spin = 2.0, .ink = true, .toon = true, .distort = true, .col = .b },
+        },
+        .{
+            .release = .{
+                .{ .what = .stamp, .r = 2.4, .dur = 0.65, .tex = "mist_sigil", .col = .b, .toon = true },
+            },
+            .field = .{ .tex = "harrow_veil", .mask = "mist_mask", .shell_kind = .curtain, .ground_tex = "mist_sigil", .h = 2.6, .spin = 0.4, .scroll = .{ 0.9, 0.3 }, .mscale = 1.5, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .d },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 2, .dur = 0.38, .col = .b },
+                .{ .what = .stamp, .r = 1.2, .r_mul = 0.8, .fwd = 2.2, .dur = 0.35, .tex = "mist_sigil", .col = .t },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .pillar, .r = 1.2, .r_mul = 0.6, .h = 3.8, .dur = 0.42, .tex = "harrow_veil", .mask = "mist_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d },
+                .{ .what = .stamp, .r = 1.4, .r_mul = 0.85, .dur = 0.85, .tex = "mist_sigil", .col = .b, .toon = true, .shake = 0.36 },
+            },
+        },
+    },
+    .hit = .{ .tex = "ruin_hit", .slash_tex = "mist_blade", .scale = 1.15, .toon = true, .col = .b },
+}

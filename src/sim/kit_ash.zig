@@ -9,6 +9,7 @@ const map = @import("map.zig");
 const movement = @import("movement.zig");
 const combat = @import("combat.zig");
 const abilities = @import("abilities.zig");
+const kit_api = @import("kit_api.zig");
 const Vec2 = math.Vec2;
 const Game = game.Game;
 const Entity = types.Entity;
@@ -30,6 +31,51 @@ pub const State = struct {
     aim: Vec2 = .{}, // vault: latest cursor
     normal: Vec2 = .{}, // vault: out of the wall
 };
+
+pub fn stats(h: *const comp.Hero, s: *data.Stats) void {
+    s.lethality += lethality(&h.kit.ash);
+}
+
+pub fn modifyBasicAttack(g: *Game, e: Entity, _: *comp.Hero) kit_api.BasicAttackMod {
+    const b = takeWhet(g, e);
+    return .{ .bonus = b, .hit_style = if (b > 0) .whet else null };
+}
+
+pub fn onMoveOrder(g: *Game, e: Entity, p: Vec2) bool {
+    const h = g.w.get(e, .hero) orelse return false;
+    if (h.kit.ash.phase == .vault and h.kit.ash.t > 0) {
+        vaultRelease(g, e, p);
+        return true;
+    }
+    return false;
+}
+
+pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) bool {
+    if (h.kit.ash.phase == .draw and slot == 3) {
+        plant(g, e, cursor);
+        return true;
+    }
+    if (h.kit.ash.phase == .vault and h.kit.ash.t > 0 and slot == 2) {
+        vaultRelease(g, e, cursor);
+        return true;
+    }
+    if (busy(h)) return true;
+    if (slot == 2 and abilities.ready(h, 2)) {
+        const a = &data.hero(.ash).abilities[2];
+        if (wallAhead(g, g.w.get(e, .pos).?.p, cursor, a.range) == null) return true;
+    }
+    return false;
+}
+
+pub fn special(ctx: kit_api.CastCtx) void {
+    switch (ctx.spell.def.style) {
+        .whet => whet(ctx.g, ctx.e, ctx.spell.def, ctx.dmg),
+        .whirl => whirl(ctx.g, ctx.e, ctx.spell.def),
+        .vault => vaultBegin(ctx.g, ctx.e, ctx.cursor),
+        .grove => groveBegin(ctx.g, ctx.e, ctx.cursor),
+        else => {},
+    }
+}
 
 pub fn lethality(k: *const State) f32 {
     return @as(f32, @floatFromInt(k.stacks)) * tune.stack_lethality;
@@ -131,7 +177,7 @@ pub fn wallAhead(g: *const Game, from: Vec2, to: Vec2, reach: f32) ?Wall {
 pub fn vaultBegin(g: *Game, e: Entity, cursor: Vec2) void {
     const pos = g.w.get(e, .pos).?;
     const h = g.w.get(e, .hero).?;
-    const a = &data.hero(h.kind).abilities[2];
+    const a = &data.hero(.ash).abilities[2];
     const w = wallAhead(g, pos.p, cursor, a.range) orelse return;
     g.emit(.{ .kit = .{ .src = e, .tag = .vault, .p = pos.p, .to = w.p } });
     pos.p = w.p;
@@ -186,8 +232,8 @@ fn vaultLaunch(g: *Game, e: Entity) void {
 
 fn vaultHit(g: *Game, e: Entity, k: *const State) void {
     const h = g.w.get(e, .hero).?;
-    const a = &data.hero(h.kind).abilities[2];
-    const dmg = a.damage(h.rank[2], g.w.get(e, .stats).?.*);
+    const a = &data.hero(.ash).abilities[2];
+    const dmg = a.damage(@max(1, h.rank[2]), g.w.get(e, .stats).?.*);
     const team = g.w.get(e, .unit).?.team;
     var q = g.w.query(&.{ .unit, .pos, .health });
     while (q.next()) |r| {
@@ -214,7 +260,7 @@ pub fn plant(g: *Game, e: Entity, cursor: Vec2) void {
     const h = g.w.get(e, .hero).?;
     const k = &h.kit.ash;
     if (k.phase != .draw or k.n >= 4) return;
-    const a = &data.hero(h.kind).abilities[3];
+    const a = &data.hero(.ash).abilities[3];
     const prev = k.pts[k.n - 1];
     const d = cursor.sub(prev);
     const dir = if (d.len() < 1) Vec2.fromAngle(g.w.get(e, .pos).?.face) else d.norm();
@@ -230,10 +276,10 @@ pub fn plant(g: *Game, e: Entity, cursor: Vec2) void {
 /// Damage along one flown segment, scaled by its place in the run.
 fn slash(g: *Game, e: Entity, k: *const State) void {
     const h = g.w.get(e, .hero).?;
-    const a = &data.hero(h.kind).abilities[3];
+    const a = &data.hero(.ash).abilities[3];
     const from = k.pts[k.seg];
     const to = k.pts[k.seg + 1];
-    const dmg = a.damage(h.rank[3], g.w.get(e, .stats).?.*) * tune.grove_mult[@min(k.seg, 2)];
+    const dmg = a.damage(@max(1, h.rank[3]), g.w.get(e, .stats).?.*) * tune.grove_mult[@min(k.seg, 2)];
     const team = g.w.get(e, .unit).?.team;
     g.emit(.{ .kit = .{ .src = e, .tag = .slash, .p = from, .to = to, .seg = k.seg } });
     var q = g.w.query(&.{ .unit, .pos, .health });
@@ -260,7 +306,7 @@ fn cancel(g: *Game, e: Entity, h: *comp.Hero) void {
 
 fn finish(g: *Game, e: Entity, h: *comp.Hero, slot: u8) void {
     cancel(g, e, h);
-    h.cast_lock = data.hero(h.kind).abilities[slot].recover;
+    h.cast_lock = data.hero(.ash).abilities[slot].recover;
 }
 
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {

@@ -1,0 +1,80 @@
+.{
+    .accent = .gold,
+    .textures = .{
+        .{ .name = "spiked_shell", .toon = true, .layers = .{
+            .{ .prim = .{ .shuriken = .{ .blades = 6, .spin_blur = 0.42, .bore = 0.22, .span = 0.90 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 10, .long = 0.94, .short = 0.52, .width = 0.075, .jag = 0.22 } }, .op = .max, .rot = 0.26, .weight = 0.86 },
+        } },
+        .{ .name = "powerball_spin", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 6, .tight = 3.0, .width = 0.52, .hole = 0.14, .fibres = 20 } } },
+            .{ .prim = .{ .shuriken = .{ .blades = 5, .spin_blur = 0.55, .bore = 0.18, .span = 0.86 } }, .op = .add, .weight = 0.54 },
+        } },
+        .{ .name = "thorn_carapace", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 7, .crack_w = 0.046, .streaks = 8, .base = 0.82, .film = 0.34 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.88, .short = 0.44, .width = 0.08 } }, .op = .add, .scale = 0.86, .weight = 0.48 },
+        } },
+        .{ .name = "quake_crest", .toon = true, .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 5.4, .radial = 8, .web = 0.66, .width = 0.028, .reach = 0.96 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.055, .breaks = 0.20, .ticks = 12, .inner = 0.44 } }, .op = .max, .weight = 0.90 },
+        } },
+        .{ .name = "sand_dust_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .grain, .nx = 9, .ny = 6, .sharp = 2.1, .width = 0.13 } } },
+        } },
+        .{ .name = "spike_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 9, .long = 0.95, .short = 0.46, .width = 0.09, .jag = 0.32 } } },
+            .{ .prim = .{ .shuriken = .{ .blades = 4, .spin_blur = 0.28, .bore = 0.18, .span = 0.78 } }, .op = .add, .rot = 0.35, .weight = 0.50 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "spiked_shell", .count = 3, .orbit_r = 0.78, .up = 0.18, .speed = 2.6, .size = 0.28, .spin = 3.2, .col = .b, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 2, .dur = 0.30, .col = .b, .k = 1.0, .a = 0.74 },
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.05, .h = 0.7, .dur = 0.45, .tex = "powerball_spin", .mask = "sand_dust_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.02, .a = 0.78, .ink = true, .toon = true, .spin = 4.2 },
+            },
+            .release = .{
+                .{ .what = .shock, .r = 2.8, .dur = 0.34, .col = .b, .k = 1.02, .a = 0.76 },
+                .{ .what = .emit, .pk = .sliver, .count = 12, .r = 1.1, .speed = .{ 2.8, 6.0 }, .jitter = 0.48, .s0 = 0.24, .s1 = 0.08, .tex = "spiked_shell", .col = .b, .col2 = .a, .k = 1.0, .a = 0.76 },
+            },
+            .field = .{ .tex = "powerball_spin", .mask = "sand_dust_mask", .shell_kind = .sphere, .ground_tex = "quake_crest", .h = 1.6, .spin = 4.0, .scroll = .{ 2.0, 0.6 }, .mscale = 1.7, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
+            .area = .{
+                .{ .what = .stamp, .r = 1.0, .r_mul = 0.88, .dur = 0.60, .tex = "quake_crest", .col = .b, .k = 0.98, .a = 0.72, .toon = true, .ramp = .mark },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .dome, .pt = .chest, .r = 1.35, .h = 1.8, .dur = 0.55, .tex = "thorn_carapace", .mask = "sand_dust_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.0, .a = 0.78, .ink = true, .toon = true, .spin = 0.8 },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .ring, .pt = .chest, .count = 8, .r = 1.0, .speed = .{ 1.8, 3.8 }, .jitter = 0.42, .s0 = 0.28, .s1 = 0.14, .tex = "spiked_shell", .col = .b, .col2 = .a, .k = 1.0, .a = 0.74 },
+            },
+            .field = .{ .tex = "thorn_carapace", .mask = "sand_dust_mask", .shell_kind = .dome, .ground_tex = "spiked_shell", .h = 1.8, .spin = 0.7, .scroll = .{ 0.9, 0.3 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
+        },
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .chest, .r = 1.0, .dur = 0.22, .tex = "spiked_shell", .col = .b, .col2 = .a, .k = 1.0, .a = 0.78, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .r = 1.4, .h = 0.55, .dur = 0.34, .tex = "spiked_shell", .col = .b, .col2 = .a, .k = 1.02, .a = 0.80, .ink = true, .toon = true },
+                .{ .what = .emit, .pk = .spark, .count = 8, .fwd = 1.2, .speed = .{ 2.5, 5.2 }, .jitter = 0.40, .s0 = 0.22, .s1 = 0.08, .tex = "spike_hit", .col = .b, .col2 = .a, .k = 1.02, .a = 0.76 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 3, .dur = 0.42, .col = .b, .k = 1.02, .a = 0.76 },
+            },
+            .release = .{
+                .{ .what = .fissure, .r = 3.2, .dur = 0.90, .col = .b, .k = 1.04, .a = 0.78 },
+                .{ .what = .shock, .r = 4.2, .dur = 0.42, .col = .b, .k = 1.06, .a = 0.80, .shake = 0.38 },
+                .{ .what = .shell, .shell_kind = .pillar, .r = 1.5, .h = 3.0, .dur = 0.45, .tex = "powerball_spin", .mask = "sand_dust_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.02, .a = 0.78, .ink = true, .toon = true },
+                .{ .what = .emit, .pk = .sliver, .count = 16, .r = 1.4, .speed = .{ 3.0, 6.8 }, .jitter = 0.56, .s0 = 0.26, .s1 = 0.10, .tex = "spiked_shell", .col = .b, .col2 = .a, .k = 1.02, .a = 0.76 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.1, .r_mul = 0.92, .dur = 0.90, .tex = "quake_crest", .col = .b, .k = 0.98, .a = 0.74, .toon = true, .ramp = .mark },
+            },
+        },
+    },
+    .hit = .{ .tex = "spike_hit", .slash_tex = "spiked_shell", .scale = 1.12, .toon = true, .col = .b },
+}

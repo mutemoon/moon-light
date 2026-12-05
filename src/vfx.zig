@@ -55,6 +55,7 @@ pub const Tex = struct {
     layer: u16,
     grid: u8 = 1,
     variants: bool = false,
+    toon: bool = false,
     /// Detail scroll speed along the texture's x (uv per second).
     flow: f32 = 0,
     /// > 0 dissolves over the last `erode` of life; < 0 draws in over the first |erode|.
@@ -63,11 +64,13 @@ pub const Tex = struct {
     mask: f32 = -1,
     scroll: [2]f32 = .{ 0, 0 },
     mscale: f32 = 1,
+    distort: bool = false,
     pub fn pack(t: Tex) [4]f32 {
-        return .{ @floatFromInt(t.layer), @as(f32, @floatFromInt(t.grid)) + (if (t.variants) @as(f32, 16) else 0), t.flow, t.erode };
+        const y = @as(f32, @floatFromInt(t.grid)) + (if (t.variants) @as(f32, 16) else 0) + (if (t.toon) @as(f32, 32) else 0);
+        return .{ @floatFromInt(t.layer), y, t.flow, t.erode };
     }
     pub fn pack2(t: Tex) [4]f32 {
-        return .{ t.mask, t.scroll[0], t.scroll[1], t.mscale };
+        return .{ t.mask, t.scroll[0], t.scroll[1], if (t.distort) -@abs(t.mscale) else t.mscale };
     }
     /// `tex(W, .cleave, .{}).masked(tex(sh, .pan_flow, .{}), .{ .scroll = .{ 1.5, 0 }, .scale = 2 })`; the mask must tile.
     pub fn masked(t: Tex, m: Tex, o: MaskOpt) Tex {
@@ -75,10 +78,11 @@ pub const Tex = struct {
         r.mask = @floatFromInt(m.layer);
         r.scroll = o.scroll;
         r.mscale = o.scale;
+        r.distort = o.distort;
         return r;
     }
 };
-pub const MaskOpt = struct { scroll: [2]f32 = .{ 0, 0 }, scale: f32 = 1 };
+pub const MaskOpt = struct { scroll: [2]f32 = .{ 0, 0 }, scale: f32 = 1, distort: bool = false };
 pub const TexOpt = struct { flow: f32 = 0, erode: f32 = 0 };
 pub fn tex(comptime S: type, comptime t: S.T, o: TexOpt) Tex {
     const e = comptime @field(S.list, @tagName(t));

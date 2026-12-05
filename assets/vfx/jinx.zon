@@ -1,0 +1,87 @@
+.{
+    .accent = .void_c,
+    .textures = .{
+        .{ .name = "pow_spark", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 9, .long = 0.96, .short = 0.38, .width = 0.09, .core = 0.28, .jag = 0.48 } } },
+            .{ .prim = .{ .bolt_zig = .{ .jags = 4, .amp = 0.24, .width = 0.06, .forks = 2 } }, .op = .add, .weight = 0.55 },
+        } },
+        .{ .name = "zap_bolt", .toon = true, .layers = .{
+            .{ .prim = .{ .bolt_zig = .{ .jags = 6, .amp = 0.26, .width = 0.065, .forks = 3 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.26, .head = 0.20, .tail = 1.7, .fibres = 10, .kink = 0.35, .ragged = 0.40 } }, .op = .add, .weight = 0.60 },
+        } },
+        .{ .name = "chomper_jaw", .toon = true, .layers = .{
+            .{ .prim = .{ .claw_slash = .{ .claws = 4, .curve = 0.32, .gap = 0.18, .len = 0.86 } } },
+            .{ .prim = .{ .gear_cog = .{ .teeth = 9, .outer = 0.80, .inner = 0.45, .bore = 0.22 } }, .op = .add, .weight = 0.50, .warp = 0.04 },
+        } },
+        .{ .name = "shark_rocket", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.10, .radius = 0.84, .thick = 0.36, .teeth = 0.32, .fibres = 14 } } },
+            .{ .prim = .{ .smoke = .{ .grow = 0.55, .warp = 0.65, .lumps = 4, .thin = 0.65 } }, .op = .add, .weight = 0.55 },
+        } },
+        .{ .name = "graffiti_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .grain, .nx = 7, .ny = 5, .sharp = 2.6, .width = 0.14 } } },
+        } },
+        .{ .name = "boom_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 11, .long = 0.98, .short = 0.42, .width = 0.10, .core = 0.34, .jag = 0.55 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 5, .inner = 0.26, .outer = 0.88, .halo = 0.50 } }, .op = .add, .rot = 0.35, .weight = 0.55 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "pow_spark", .count = 2, .orbit_r = 0.72, .up = 0.22, .speed = 3.6, .size = 0.28, .spin = 4.2, .col = .b, .toon = true },
+        .{ .pt = .off_head, .tex = "shark_rocket", .count = 1, .orbit_r = 0.55, .up = 0.45, .speed = 2.4, .size = 0.26, .col = .a, .min_stacks = 1, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.52, .dur = 0.18, .tex = "pow_spark", .col = .b, .a = 0.76, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.1, .h = 0.42, .dur = 0.28, .tex = "pow_spark", .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.78, .spin = 3.2 },
+                .{ .what = .emit, .pk = .spark, .count = 10, .pt = .grip, .jitter = 0.50, .speed = .{ 2.5, 6 }, .s0 = 0.16, .a = 0.74, .tex = "pow_spark", .col = .b },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.25, .r_mul = 0.8, .dur = 0.35, .tex = "boom_hit", .col = .b, .a = 0.78, .toon = true },
+                .{ .what = .emit, .pk = .flame, .count = 9, .jitter = 0.48, .speed = .{ 2, 5 }, .s0 = 0.22, .a = 0.72, .tex = "boom_hit", .col = .a, .col2 = .b },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.50, .dur = 0.16, .col = .b, .a = 0.68, .k = 1.0 },
+                .{ .what = .emit, .pk = .spark, .count = 8, .pt = .grip, .jitter = 0.42, .speed = .{ 2, 5 }, .s0 = 0.15, .a = 0.70, .tex = "zap_bolt", .col = .b },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.44, .h = 2.0, .dur = 0.24, .tex = "zap_bolt", .mask = "graffiti_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.84, .k = 1.05, .ramp = .strike },
+            },
+            .proj = .{ .tex = "zap_bolt", .mask = "graffiti_mask", .shell_kind = .beam, .r = 0.44, .h = 1.8, .spin = 3.0, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.40, .trail_l = 1.8 },
+        },
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 1.1, .dur = 0.35, .tex = "chomper_jaw", .col = .b, .a = 0.76, .toon = true },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .cut, .count = 9, .jitter = 0.55, .speed = .{ 2, 4.5 }, .s0 = 0.20, .a = 0.72, .tex = "chomper_jaw", .col = .b, .col2 = .a },
+            },
+            .field = .{ .tex = "chomper_jaw", .mask = "graffiti_mask", .shell_kind = .ring_band, .ground_tex = "chomper_jaw", .h = 0.90, .spin = 1.6, .scroll = .{ 1.1, 0.3 }, .mscale = 1.7, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
+            .area = .{
+                .{ .what = .stamp, .r = 1.3, .r_mul = 0.85, .dur = 0.50, .tex = "boom_hit", .col = .b, .a = 0.80, .toon = true },
+                .{ .what = .shell, .shell_kind = .dome, .r = 1.2, .r_mul = 0.7, .h = 1.5, .dur = 0.32, .tex = "boom_hit", .mask = "graffiti_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.78 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.78, .dur = 0.38, .tex = "shark_rocket", .col = .b, .a = 0.82, .toon = true },
+                .{ .what = .emit, .pk = .smoke, .count = 8, .pt = .grip, .jitter = 0.50, .speed = .{ 1.5, 4 }, .s0 = 0.28, .s1 = 0.7, .add = 0, .a = 0.66, .tex = "shark_rocket", .col = .a },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.85, .h = 9.5, .dur = 0.48, .tex = "shark_rocket", .mask = "graffiti_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .b, .a = 0.85, .k = 1.05, .ramp = .strike, .shake = 0.26 },
+                .{ .what = .emit, .pk = .flame, .count = 12, .pt = .chest, .fwd = 2.5, .jitter = 0.45, .speed = .{ 6, 12 }, .s0 = 0.34, .a = 0.80, .tex = "boom_hit", .col = .b, .col2 = .a },
+            },
+            .proj = .{ .tex = "shark_rocket", .mask = "graffiti_mask", .shell_kind = .tornado, .r = 0.78, .h = 2.2, .spin = 3.8, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.65, .trail_l = 2.4 },
+            .area = .{
+                .{ .what = .shell, .shell_kind = .dome, .r = 1.8, .r_mul = 0.85, .h = 2.5, .dur = 0.42, .tex = "boom_hit", .mask = "graffiti_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.84, .k = 1.08 },
+                .{ .what = .fissure, .r = 2.6, .h = 1.5, .dur = 0.85, .col = .b, .a = 0.76, .shake = 0.36 },
+                .{ .what = .shock, .r = 3.8, .dur = 0.36, .col = .a, .a = 0.74 },
+            },
+        },
+    },
+    .hit = .{ .tex = "boom_hit", .slash_tex = "pow_spark", .scale = 1.15, .toon = true, .col = .b },
+}

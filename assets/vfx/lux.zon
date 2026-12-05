@@ -1,0 +1,79 @@
+.{
+    .accent = .ice,
+    .textures = .{
+        .{ .name = "prism_star", .toon = true, .layers = .{
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.18, .outer = 0.94, .halo = 0.62 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.76, .w = 0.035, .breaks = 0.15, .ticks = 8, .tick_len = 0.10 } }, .op = .max },
+        } },
+        .{ .name = "prism_dome", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 0, .crack_w = 0.03, .streaks = 12, .base = 0.60, .film = 0.20 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 6, .inner = 0.24, .outer = 0.85, .halo = 0.45 } }, .op = .add, .weight = 0.38 },
+        } },
+        .{ .name = "final_spark", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.34, .head = 0.12, .tail = 1.9, .fibres = 16, .ragged = 0.15, .split = 0.25 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.16, .outer = 0.82, .halo = 0.50 } }, .op = .add, .scale = 0.70, .weight = 0.50 },
+        } },
+        .{ .name = "lucent_sigil", .toon = true, .layers = .{
+            .{ .prim = .{ .star_glyph = .{ .points = 8, .inner = 0.28, .outer = 0.92, .halo = 0.70 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.04, .breaks = 0.10, .ticks = 12, .inner = 0.52 } }, .op = .max },
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.86, .short = 0.46, .width = 0.06 } }, .op = .add, .weight = 0.42 },
+        } },
+        .{ .name = "prism_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .grain, .nx = 9, .ny = 9, .width = 0.10 } } },
+        } },
+        .{ .name = "lumen_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.15, .outer = 0.90, .halo = 0.48 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.88, .short = 0.40, .width = 0.07 } }, .op = .add, .weight = 0.50 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .grip, .tex = "prism_star", .count = 2, .orbit_r = 0.46, .up = 0.14, .speed = 1.6, .size = 0.30, .spin = 1.5, .col = .c, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.50, .dur = 0.22, .tex = "prism_star", .col = .a, .col2 = .b, .a = 0.75, .toon = true },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .star, .count = 8, .pt = .grip, .jitter = 0.40, .speed = .{ 2, 4.5 }, .s0 = 0.22, .a = 0.72, .tex = "prism_star", .col = .a, .col2 = .c },
+            },
+            .proj = .{ .tex = "prism_star", .mask = "prism_mask", .shell_kind = .sphere, .r = 0.48, .spin = 2.8, .ink = true, .toon = true, .distort = true, .col = .a, .trail_w = 0.44, .trail_l = 1.8 },
+            .on_hit = .{
+                .{ .what = .stamp, .r = 1.0, .dur = 0.50, .tex = "lucent_sigil", .col = .a, .col2 = .b, .a = 0.65, .toon = true },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.2, .h = 0.45, .dur = 0.32, .tex = "prism_dome", .mask = "prism_mask", .distort = true, .toon = true, .col = .b, .col2 = .c, .a = 0.68 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .dome, .pt = .chest, .r = 1.25, .h = 1.8, .dur = 0.55, .tex = "prism_dome", .mask = "prism_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.66 },
+            },
+            .proj = .{ .tex = "prism_dome", .mask = "prism_mask", .shell_kind = .ring_band, .r = 0.58, .h = 0.35, .spin = 4.0, .toon = true, .col = .b, .trail_w = 0.52, .trail_l = 1.5 },
+        },
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 1.1, .r_mul = 0.85, .dur = 0.35, .tex = "lucent_sigil", .col = .a, .a = 0.60, .toon = true },
+            },
+            .field = .{ .tex = "prism_dome", .mask = "prism_mask", .shell_kind = .dome, .ground_tex = "lucent_sigil", .h = 1.8, .spin = 1.1, .scroll = .{ 0.9, 0.4 }, .mscale = 1.7, .toon = true, .distort = true, .col = .a, .col2 = .b },
+            .area = .{
+                .{ .what = .stamp, .r = 1.1, .r_mul = 0.92, .dur = 0.65, .tex = "lucent_sigil", .col = .a, .col2 = .b, .a = 0.75, .toon = true, .spin = 0.8 },
+                .{ .what = .emit, .pk = .star, .count = 12, .jitter = 0.50, .speed = .{ 2.5, 5.5 }, .s0 = 0.28, .a = 0.72, .tex = "prism_star", .col = .c, .col2 = .a },
+                .{ .what = .shock, .r = 3.0, .dur = 0.32, .col = .a, .a = 0.65 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.6, .h = 0.50, .tilt = 0.22, .dur = 0.42, .tex = "lucent_sigil", .col = .a, .col2 = .c, .a = 0.72, .toon = true, .spin = 2.0 },
+                .{ .what = .stamp, .r = 1.2, .fwd = 3.0, .dur = 0.42, .tex = "lucent_sigil", .col = .c, .a = 0.65, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.72, .h = 12.0, .h_mul = 0, .dur = 0.42, .tex = "final_spark", .mask = "prism_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.76, .k = 0.98, .ramp = .strike, .shake = 0.28 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 2.2, .r_mul = 0, .dur = 0.60, .tex = "lucent_sigil", .col = .b, .col2 = .c, .a = 0.65, .toon = true },
+            },
+        },
+    },
+    .hit = .{ .tex = "lumen_hit", .slash_tex = "prism_star", .scale = 1.10, .toon = true, .col = .a },
+}

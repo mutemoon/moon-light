@@ -1,0 +1,70 @@
+.{
+    .accent = .flame,
+    .textures = .{
+        .{ .name = "scorcher_fire", .toon = true, .layers = .{
+            .{ .prim = .{ .glow = .{ .power = 1.9, .breakup = 0.45, .wisps = 6, .squash = 1.15 } } },
+            .{ .prim = .{ .crown = .{ .peaks = 3, .width = 0.72, .jag = 0.40, .gem = true } }, .op = .add, .scale = 0.75, .weight = 0.6 },
+        } },
+        .{ .name = "sneeze_glob", .toon = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.6, .warp = 0.65, .lumps = 4, .thin = 0.65, .rise = 0.25 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 7, .long = 0.90, .short = 0.42, .jag = 0.35 } }, .op = .add, .weight = 0.55 },
+        } },
+        .{ .name = "wing_flap", .toon = true, .layers = .{
+            .{ .prim = .{ .feather_fan = .{ .plumes = 4, .spread = 1.1, .len = 0.84, .width = 0.14 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.15, .thick = 0.30 } }, .op = .add, .rot = 0.4, .weight = 0.5 },
+        } },
+        .{ .name = "dragon_seal", .toon = true, .layers = .{
+            .{ .prim = .{ .crown = .{ .peaks = 5, .width = 0.84, .jag = 0.32, .gem = true } } },
+            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.05, .breaks = 0.25, .ticks = 10 } }, .op = .max },
+        } },
+        .{ .name = "cinder_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 7, .ny = 4, .sharp = 2.1, .width = 0.055 } } },
+        } },
+        .{ .name = "ember_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.92, .short = 0.44, .jag = 0.38 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.1, .breakup = 0.4, .wisps = 5 } }, .op = .add, .weight = 0.5 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .head, .tex = "dragon_seal", .count = 1, .orbit_r = 0.45, .up = 0.42, .speed = 1.2, .size = 0.30, .spin = 0.8, .col = .b, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .head, .r = 0.52, .dur = 0.16, .col = .b, .a = 0.65, .k = 1.0 },
+            },
+            .proj = .{ .tex = "scorcher_fire", .mask = "cinder_mask", .shell_kind = .sphere, .r = 0.54, .spin = 3.2, .ink = true, .toon = true, .distort = true, .col = .b },
+            .area = .{
+                .{ .what = .stamp, .r = 1.3, .dur = 0.42, .tex = "sneeze_glob", .col = .b, .toon = true, .a = 0.72, .k = 1.0 },
+            },
+        },
+        .{
+            .proj = .{ .tex = "sneeze_glob", .mask = "cinder_mask", .shell_kind = .beam, .r = 0.62, .h = 1.7, .spin = 2.0, .ink = true, .toon = true, .distort = true, .col = .b },
+            .area = .{
+                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 1.45, .h = 1.8, .dur = 0.38, .tex = "sneeze_glob", .mask = "cinder_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.72, .k = 1.0 },
+                .{ .what = .emit, .pk = .flame, .count = 12, .r = 1.3, .speed = .{ 2, 6 }, .jitter = 0.50, .s0 = 0.24, .tex = "scorcher_fire", .col = .b, .a = 0.74, .k = 1.0 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 2, .dur = 0.35, .col = .b, .a = 0.70, .k = 1.0 },
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.4, .h = 0.48, .dur = 0.36, .tex = "wing_flap", .toon = true, .col = .b, .a = 0.70, .k = 1.0 },
+            },
+            .proj = .{ .tex = "scorcher_fire", .mask = "cinder_mask", .shell_kind = null, .r = 0.35, .spin = 4.0, .toon = true, .col = .b },
+        },
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 2.2, .fwd = 2.0, .dur = 0.45, .tex = "dragon_seal", .col = .b, .toon = true, .a = 0.68, .k = 1.0 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .curtain, .pt = .ground, .r = 2.6, .h = 3.2, .fwd = 2.4, .dur = 0.55, .tex = "scorcher_fire", .mask = "cinder_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.78, .k = 1.05 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 2.2, .dur = 0.65, .tex = "dragon_seal", .col = .b, .toon = true, .a = 0.74, .k = 1.0 },
+                .{ .what = .fissure, .r = 2.0, .dur = 0.60, .col = .b, .a = 0.72, .k = 1.0 },
+                .{ .what = .shock, .r = 3.8, .dur = 0.40, .col = .b, .a = 0.74, .k = 1.05, .shake = 0.34 },
+            },
+        },
+    },
+    .hit = .{ .tex = "ember_hit", .slash_tex = "scorcher_fire", .scale = 1.1, .toon = true, .col = .b },
+}

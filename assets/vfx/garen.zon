@@ -1,0 +1,93 @@
+.{
+    .accent = .gold,
+    .textures = .{
+        .{ .name = "demacian_crest", .toon = true, .layers = .{
+            .{ .prim = .{ .crown = .{ .peaks = 3, .width = 0.76, .jag = 0.38, .gem = true } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.05, .breaks = 0.18, .ticks = 8, .inner = 0.58 } }, .op = .max, .weight = 0.85 },
+        } },
+        .{ .name = "sunsteel_arc", .toon = true, .layers = .{
+            .{ .prim = .{ .swing = .{ .fibres = 12, .edge = 0.14, .reach = 0.88, .hollow = 0.22, .ragged = 0.24 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.18, .radius = 0.85, .thick = 0.26, .lead = 0.64, .fibres = 14 } }, .op = .add, .rot = 0.35, .weight = 0.48 },
+        } },
+        .{ .name = "petricite_ward", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.045, .streaks = 10, .base = 0.72, .film = 0.22 } } },
+            .{ .prim = .{ .crown = .{ .peaks = 3, .width = 0.72, .jag = 0.34, .gem = true } }, .op = .add, .scale = 0.72, .weight = 0.45 },
+        } },
+        .{ .name = "judgment_whirl", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.35, .radius = 0.88, .thick = 0.32, .lead = 0.68, .teeth = 0.12, .hollow = 0.32 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.82, .w = 0.06, .breaks = 0.25, .brush = 0.55 } }, .op = .add, .rot = 0.8, .weight = 0.50 },
+        } },
+        .{ .name = "justice_sigil", .toon = true, .layers = .{
+            .{ .prim = .{ .crosshair = .{ .ring_r = 0.78, .gap = 0.14, .ticks = 4, .thick = 0.045 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 4, .long = 0.96, .short = 0.38, .width = 0.10, .jag = 0.22 } }, .op = .add, .rot = 0.78, .scale = 0.82, .weight = 0.55 },
+        } },
+        .{ .name = "marble_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .grain, .nx = 6, .ny = 6, .sharp = 2.4, .width = 0.08 } } },
+        } },
+        .{ .name = "justice_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.92, .short = 0.42, .width = 0.09, .jag = 0.26 } } },
+            .{ .prim = .{ .crown = .{ .peaks = 3, .width = 0.68, .jag = 0.32, .gem = true } }, .op = .add, .scale = 0.70, .weight = 0.50 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "demacian_crest", .count = 1, .orbit_r = 0.78, .up = 0.35, .speed = 1.2, .size = 0.32, .spin = 0.9, .col = .b, .toon = true },
+        .{ .pt = .ground, .tex = "judgment_whirl", .shell_kind = .ring_band, .orbit_r = 0.0, .up = 0.06, .speed = 1.1, .size = 0.46, .spin = 1.4, .col = .b, .ink = true, .toon = true },
+    },
+    .skills = .{
+        // Q - Decisive Strike
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.15, .h = 0.45, .dur = 0.22, .tex = "demacian_crest", .col = .b, .col2 = .c, .k = 1.0, .a = 0.78, .ink = true, .toon = true, .spin = 2.2 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.55, .h = 0.45, .tilt = 0.65, .dur = 0.26, .tex = "sunsteel_arc", .mask = "marble_mask", .distort = true, .col = .b, .col2 = .c, .k = 1.05, .a = 0.84, .ink = true, .toon = true, .ramp = .strike },
+                .{ .what = .stamp, .r = 1.25, .fwd = 1.4, .dur = 0.55, .tex = "demacian_crest", .col = .b, .k = 0.95, .a = 0.70, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .pk = .spark, .pt = .grip, .count = 10, .fwd = 1.2, .speed = .{ 2.8, 6.2 }, .jitter = 0.42, .s0 = 0.20, .tex = "justice_sigil", .col = .b, .col2 = .c, .k = 1.02, .a = 0.76 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 1.15, .dur = 0.26, .tex = "justice_hit", .col = .b, .col2 = .c, .k = 1.05, .a = 0.82, .toon = true },
+            },
+        },
+        // W - Courage
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .dome, .pt = .chest, .r = 1.40, .h = 2.0, .dur = 0.55, .tex = "petricite_ward", .mask = "marble_mask", .distort = true, .col = .b, .col2 = .c, .k = 0.98, .a = 0.76, .ink = true, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.35, .h = 0.58, .dur = 0.42, .tex = "demacian_crest", .col = .b, .col2 = .c, .k = 0.96, .a = 0.74, .ink = true, .toon = true, .spin = 2.0 },
+                .{ .what = .emit, .pk = .star, .pt = .chest, .count = 8, .r = 0.9, .speed = .{ 1.8, 4.2 }, .jitter = 0.40, .s0 = 0.22, .tex = "demacian_crest", .col = .b, .col2 = .c, .k = 0.95, .a = 0.72 },
+            },
+            .field = .{ .tex = "petricite_ward", .mask = "marble_mask", .shell_kind = .dome, .ground_tex = "demacian_crest", .h = 2.0, .spin = 0.9, .scroll = .{ 0.8, 0.25 }, .mscale = 1.7, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .c },
+        },
+        // E - Judgment
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .tornado, .pt = .ground, .r = 1.65, .h = 1.9, .dur = 0.50, .tex = "judgment_whirl", .mask = "marble_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.0, .a = 0.74, .ink = true, .toon = true, .spin = 4.2 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.95, .h = 0.42, .dur = 0.34, .tex = "sunsteel_arc", .mask = "marble_mask", .distort = true, .col = .b, .col2 = .c, .k = 1.04, .a = 0.80, .ink = true, .toon = true, .spin = 5.0, .ramp = .strike },
+                .{ .what = .emit, .pk = .sliver, .pt = .chest, .count = 12, .r = 1.3, .speed = .{ 3.0, 6.5 }, .jitter = 0.46, .s0 = 0.18, .tex = "sunsteel_arc", .col = .b, .col2 = .c, .k = 1.0, .a = 0.74 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.75, .dur = 0.55, .tex = "judgment_whirl", .spin = 3.2, .col = .b, .k = 0.92, .a = 0.64, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .pk = .spark, .count = 8, .r = 1.4, .speed = .{ 2.0, 4.8 }, .jitter = 0.42, .s0 = 0.16, .tex = "justice_sigil", .col = .b, .k = 0.98, .a = 0.70 },
+            },
+        },
+        // R - Demacian Justice
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 1.85, .fwd = 1.6, .dur = 0.35, .tex = "justice_sigil", .col = .b, .k = 1.0, .a = 0.76, .toon = true, .ramp = .mark },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .pillar, .r = 1.15, .h = 4.6, .fwd = 1.6, .dur = 0.48, .tex = "justice_sigil", .mask = "marble_mask", .distort = true, .col = .b, .col2 = .c, .k = 1.10, .a = 0.85, .ink = true, .toon = true, .shake = 0.38 },
+                .{ .what = .shell, .shell_kind = .beam, .pt = .head, .r = 0.72, .h = 3.4, .fwd = 1.6, .dur = 0.38, .tex = "sunsteel_arc", .mask = "marble_mask", .distort = true, .col = .c, .col2 = .b, .k = 1.08, .a = 0.82, .ink = true, .toon = true, .ramp = .strike },
+                .{ .what = .fissure, .r = 2.1, .fwd = 1.6, .dur = 0.85, .col = .b, .k = 1.02, .a = 0.78 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 2.0, .dur = 0.90, .tex = "justice_sigil", .col = .b, .k = 0.96, .a = 0.72, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .pk = .star, .count = 14, .r = 1.6, .speed = .{ 3.0, 7.2 }, .jitter = 0.48, .s0 = 0.24, .tex = "demacian_crest", .col = .b, .col2 = .c, .k = 1.05, .a = 0.78 },
+            },
+        },
+    },
+    .hit = .{ .tex = "justice_hit", .slash_tex = "sunsteel_arc", .scale = 1.12, .toon = true, .col = .b },
+}

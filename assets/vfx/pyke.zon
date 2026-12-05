@@ -1,0 +1,75 @@
+.{
+    .accent = .mist,
+    .textures = .{
+        .{ .name = "bone_harpoon", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.26, .head = 0.18, .tail = 1.70, .fibres = 12, .kink = 0.25, .split = 0.35 } } },
+            .{ .prim = .{ .shard = .{ .sides = 3, .sharp = 0.95, .chip = 0.22, .long = 1.30 } }, .op = .add, .scale = 0.85, .weight = 0.55 },
+        } },
+        .{ .name = "undertow_wave", .toon = true, .layers = .{
+            .{ .prim = .{ .wave_crest = .{ .curls = 3, .foam = 0.42, .arch = 0.78, .thick = 0.14 } } },
+            .{ .prim = .{ .smoke = .{ .grow = 0.45, .warp = 0.55, .lumps = 3, .thin = 0.65, .rise = 0.15 } }, .op = .add, .weight = 0.48 },
+        } },
+        .{ .name = "ledger_cross", .toon = true, .layers = .{
+            .{ .prim = .{ .claw_slash = .{ .claws = 2, .curve = 0.05, .gap = 0.42, .len = 0.95 } } },
+            .{ .prim = .{ .claw_slash = .{ .claws = 2, .curve = 0.05, .gap = 0.42, .len = 0.95 } }, .op = .max, .rot = 1.5708 },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.04, .breaks = 0.35 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "abyss_veil", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.045, .streaks = 12, .base = 0.62, .film = 0.22 } } },
+            .{ .prim = .{ .wave_crest = .{ .curls = 2, .foam = 0.30, .arch = 0.65, .thick = 0.12 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "tide_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 6, .ny = 4, .sharp = 2.1 } } },
+        } },
+        .{ .name = "pyke_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .wave_crest = .{ .curls = 2, .foam = 0.32, .arch = 0.70, .thick = 0.15 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.92, .short = 0.38, .width = 0.08, .jag = 0.35 } }, .op = .add, .weight = 0.55 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .ground, .tex = "undertow_wave", .shell_kind = .ring_band, .orbit_r = 0.92, .up = 0.14, .speed = 1.6, .size = 0.34, .spin = 1.4, .col = .b, .ink = true, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.56, .dur = 0.20, .tex = "bone_harpoon", .col = .b, .a = 0.76, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.48, .h = 1.6, .dur = 0.24, .tex = "bone_harpoon", .mask = "tide_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .a = 0.80, .ramp = .strike },
+            },
+            .proj = .{ .tex = "bone_harpoon", .mask = "tide_mask", .shell_kind = .beam, .r = 0.48, .h = 1.6, .spin = 1.5, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.50, .trail_l = 1.8 },
+        },
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 1.7, .dur = 0.55, .tex = "undertow_wave", .col = .b, .a = 0.68, .toon = true },
+                .{ .what = .emit, .pk = .smoke, .count = 10, .jitter = 0.45, .s0 = 0.40, .s1 = 0.95, .add = 0, .a = 0.68, .tex = "abyss_veil", .col = .d, .col2 = .b },
+            },
+            .field = .{ .tex = "abyss_veil", .mask = "tide_mask", .shell_kind = .curtain, .ground_tex = "undertow_wave", .h = 1.9, .spin = 1.0, .scroll = .{ 1.1, 0.3 }, .mscale = 1.6, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .d },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 3, .dur = 0.44, .col = .b, .a = 0.78 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.7, .h = 0.45, .dur = 0.28, .tex = "undertow_wave", .mask = "tide_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .a = 0.78, .ramp = .strike },
+                .{ .what = .stamp, .r = 1.5, .dur = 0.60, .tex = "undertow_wave", .col = .b, .a = 0.70, .toon = true },
+                .{ .what = .emit, .pk = .spark, .count = 9, .jitter = 0.45, .speed = .{ 2, 5 }, .s0 = 0.20, .a = 0.70, .tex = "pyke_hit", .col = .b, .col2 = .c },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 2, .dur = 0.36, .col = .b, .a = 0.78 },
+                .{ .what = .stamp, .r = 2.0, .fwd = 2.2, .dur = 0.45, .tex = "ledger_cross", .col = .t, .a = 0.74, .toon = true, .ramp = .mark },
+            },
+            .release = .{
+                .{ .what = .stamp, .r = 2.2, .dur = 0.95, .tex = "ledger_cross", .col = .b, .a = 0.80, .toon = true, .shake = 0.36, .ramp = .mark },
+                .{ .what = .shell, .shell_kind = .pillar, .r = 1.4, .h = 3.8, .dur = 0.42, .tex = "abyss_veil", .mask = "tide_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .a = 0.78 },
+                .{ .what = .shock, .r = 3.8, .dur = 0.36, .col = .b, .a = 0.76 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 2.0, .dur = 0.75, .tex = "ledger_cross", .col = .b, .a = 0.76, .toon = true },
+            },
+        },
+    },
+    .hit = .{ .tex = "pyke_hit", .slash_tex = "bone_harpoon", .scale = 1.15, .toon = true, .col = .b },
+}

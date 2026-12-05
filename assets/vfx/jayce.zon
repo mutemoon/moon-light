@@ -1,0 +1,54 @@
+.{
+    .accent = .storm,
+    .textures = .{
+        .{ .name = "hex_crest", .toon = true, .layers = .{
+            .{ .prim = .{ .mirror_hex = .{ .facets = 6, .size = 0.80, .rays = 12, .bevel = 0.07 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.04, .ticks = 12 } }, .op = .max },
+        } },
+        .{ .name = "plasma_veil", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.035, .streaks = 16, .base = 0.55 } } },
+        } },
+        .{ .name = "gate_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 10, .ny = 3, .sharp = 2.4 } } },
+        } },
+        .{ .name = "hammer_arc", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.2, .thick = 0.34, .fibres = 14 } } },
+            .{ .prim = .{ .mirror_hex = .{ .facets = 6, .size = 0.55, .rays = 6 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "hex_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.94, .short = 0.45, .jag = 0.4 } } },
+            .{ .prim = .{ .mirror_hex = .{ .facets = 6, .size = 0.65, .rays = 6 } }, .op = .add, .weight = 0.5 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .grip, .tex = "hex_crest", .count = 1, .orbit_r = 0.25, .up = 0.05, .speed = 2.0, .size = 0.32, .spin = 1.4, .col = .b, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{ .{ .what = .afterimage, .after_count = 1, .dur = 0.25, .col = .a } },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .dome, .r = 1.4, .r_mul = 0.65, .h = 1.9, .dur = 0.35, .tex = "plasma_veil", .mask = "gate_mask", .distort = true, .toon = true, .col = .a, .col2 = .b },
+                .{ .what = .fissure, .r = 2.2, .h = 1.5, .dur = 1.0, .col = .b, .shake = 0.28 },
+            },
+            .proj = .{ .tex = "hex_crest", .mask = "gate_mask", .shell_kind = .sphere, .r = 0.62, .spin = 3.0, .toon = true, .distort = true, .col = .b },
+        },
+        .{
+            .release = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.8, .r_mul = 0.5, .h = 0.6, .tilt = 0.12, .dur = 0.65, .tex = "plasma_veil", .mask = "gate_mask", .distort = true, .col = .b, .col2 = .a, .spin = 2.8 },
+            },
+        },
+        .{
+            .release = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.6, .h = 2.8, .dur = 0.3, .tex = "hammer_arc", .toon = true, .col = .b, .shake = 0.25 },
+            },
+            .field = .{ .tex = "plasma_veil", .mask = "gate_mask", .shell_kind = .curtain, .ground_tex = "hex_crest", .h = 2.5, .spin = 1.2, .scroll = .{ 1.8, 0.2 }, .mscale = 2.0, .toon = true, .distort = true, .col = .b, .col2 = .a },
+        },
+        .{
+            .release = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.5, .h = 0.5, .tilt = 0.35, .dur = 0.4, .tex = "hex_crest", .col = .b, .toon = true },
+                .{ .what = .flash, .pt = .grip, .r = 0.9, .dur = 0.2, .col = .b },
+            },
+        },
+    },
+    .hit = .{ .tex = "hex_hit", .slash_tex = "hammer_arc", .scale = 1.15, .toon = true, .col = .b },
+}

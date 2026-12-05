@@ -1,0 +1,84 @@
+.{
+    .accent = .ice,
+    .textures = .{
+        .{ .name = "ixtal_shard", .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 6, .sharp = 0.86, .chip = 0.28, .long = 1.30 } } },
+            .{ .prim = .{ .crack = .{ .scale = 4.8, .radial = 6, .web = 0.52, .width = 0.025 } }, .op = .add, .rot = 0.22, .weight = 0.48 },
+        } },
+        .{ .name = "pincer_cleave", .toon = true, .layers = .{
+            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.42, .gap = 0.24, .len = 0.88 } } },
+            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.80, .chip = 0.25, .long = 1.1 } }, .op = .add, .scale = 0.78, .weight = 0.46 },
+        } },
+        .{ .name = "seismic_dome", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 7, .crack_w = 0.048, .streaks = 8, .base = 0.84, .film = 0.34 } } },
+            .{ .prim = .{ .shard = .{ .sides = 6, .sharp = 0.72, .chip = 0.30, .long = 1.05 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "impale_tether", .toon = true, .layers = .{
+            .{ .prim = .{ .chain_rune = .{ .links = 5, .thick = 0.068, .ring = 0.82, .runes = 6 } } },
+            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.32, .gap = 0.20, .len = 0.80 } }, .op = .add, .rot = 0.35, .weight = 0.55 },
+        } },
+        .{ .name = "quarz_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .grain, .nx = 8, .ny = 5, .sharp = 2.4, .width = 0.11 } } },
+        } },
+        .{ .name = "scorpion_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.36, .gap = 0.22, .len = 0.86 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 7, .long = 0.92, .short = 0.46, .width = 0.085, .jag = 0.30 } }, .op = .add, .weight = 0.54 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "ixtal_shard", .count = 3, .orbit_r = 0.88, .up = 0.28, .speed = 1.75, .size = 0.30, .spin = 1.5, .col = .b, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .fissure, .r = 2.0, .fwd = 1.0, .dur = 0.45, .col = .b, .k = 1.0, .a = 0.74 },
+                .{ .what = .emit, .pk = .sliver, .count = 10, .r = 0.9, .speed = .{ 2.4, 5.2 }, .jitter = 0.44, .s0 = 0.24, .s1 = 0.08, .tex = "ixtal_shard", .col = .b, .col2 = .a, .k = 1.0, .a = 0.76 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.6, .h = 0.6, .dur = 0.32, .tex = "pincer_cleave", .mask = "quarz_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.04, .a = 0.82, .ink = true, .toon = true, .ramp = .strike },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.0, .r_mul = 0.85, .dur = 0.60, .tex = "ixtal_shard", .col = .b, .k = 0.98, .a = 0.72, .toon = true, .ramp = .mark },
+                .{ .what = .shock, .r = 2.8, .dur = 0.32, .col = .b, .k = 1.02, .a = 0.76 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .dome, .pt = .chest, .r = 1.45, .h = 1.95, .dur = 0.50, .tex = "seismic_dome", .mask = "quarz_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.0, .a = 0.78, .ink = true, .toon = true },
+            },
+            .field = .{ .tex = "seismic_dome", .mask = "quarz_mask", .shell_kind = .dome, .ground_tex = "ixtal_shard", .h = 2.0, .spin = 0.5, .scroll = .{ 0.7, 0.3 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
+            .area = .{
+                .{ .what = .shock, .r = 3.2, .dur = 0.34, .col = .b, .k = 1.04, .a = 0.78 },
+                .{ .what = .stamp, .r = 1.0, .r_mul = 0.90, .dur = 0.65, .tex = "ixtal_shard", .col = .b, .k = 0.98, .a = 0.72, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .pk = .sliver, .count = 12, .r = 1.1, .speed = .{ 2.6, 5.6 }, .jitter = 0.50, .s0 = 0.24, .s1 = 0.10, .tex = "ixtal_shard", .col = .b, .col2 = .a, .k = 1.0, .a = 0.76 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 3, .dur = 0.40, .col = .b, .k = 1.02, .a = 0.76 },
+                .{ .what = .fissure, .r = 2.2, .fwd = 1.2, .dur = 0.55, .col = .b, .k = 1.0, .a = 0.74 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.72, .h = 1.9, .dur = 0.35, .tex = "pincer_cleave", .mask = "quarz_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.04, .a = 0.80, .ink = true, .toon = true, .ramp = .strike },
+            },
+            .area = .{
+                .{ .what = .shock, .r = 3.4, .dur = 0.38, .col = .b, .k = 1.05, .a = 0.80, .shake = 0.34 },
+                .{ .what = .stamp, .r = 1.1, .r_mul = 0.88, .dur = 0.75, .tex = "impale_tether", .col = .b, .k = 1.0, .a = 0.74, .toon = true, .ramp = .mark },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 2.0, .h = 0.75, .fwd = 1.6, .dur = 0.36, .tex = "impale_tether", .mask = "quarz_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.04, .a = 0.80, .ink = true, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.8, .h = 2.6, .dur = 0.45, .tex = "impale_tether", .col = .b, .col2 = .a, .k = 1.04, .a = 0.82, .ink = true, .toon = true },
+                .{ .what = .emit, .pk = .sliver, .count = 14, .fwd = 1.8, .speed = .{ 2.8, 6.0 }, .jitter = 0.48, .s0 = 0.26, .s1 = 0.10, .tex = "scorpion_hit", .col = .b, .col2 = .a, .k = 1.02, .a = 0.76 },
+            },
+            .on_hit = .{
+                .{ .what = .stamp, .r = 1.1, .dur = 0.80, .tex = "impale_tether", .col = .b, .k = 1.0, .a = 0.74, .toon = true, .ramp = .mark },
+                .{ .what = .shell, .shell_kind = .ring_band, .r = 1.0, .h = 0.65, .dur = 0.55, .tex = "impale_tether", .col = .b, .col2 = .a, .k = 1.02, .a = 0.78, .ink = true, .toon = true },
+            },
+        },
+    },
+    .hit = .{ .tex = "scorpion_hit", .slash_tex = "pincer_cleave", .scale = 1.15, .toon = true, .col = .b },
+}

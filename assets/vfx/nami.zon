@@ -1,0 +1,87 @@
+.{
+    .accent = .ice,
+    .textures = .{
+        .{ .name = "tide_crest", .toon = true, .layers = .{
+            .{ .prim = .{ .wave_crest = .{ .curls = 4, .foam = 0.44, .arch = 0.80, .thick = 0.14 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.15, .radius = 0.82, .thick = 0.24, .fibres = 12 } }, .op = .add, .rot = 0.6, .weight = 0.45 },
+        } },
+        .{ .name = "aqua_bubble", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.030, .streaks = 10, .base = 0.54, .film = 0.24 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.04, .breaks = 0.12, .inner = 0.62 } }, .op = .max },
+        } },
+        .{ .name = "ebb_swirl", .toon = true, .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.3, .width = 0.46, .hole = 0.20, .fibres = 16 } } },
+            .{ .prim = .{ .wave_crest = .{ .curls = 3, .foam = 0.36, .arch = 0.72, .thick = 0.12 } }, .op = .add, .scale = 0.76, .weight = 0.48 },
+        } },
+        .{ .name = "tidal_wall", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .wave_crest = .{ .curls = 5, .foam = 0.48, .arch = 0.84, .thick = 0.15 } } },
+            .{ .prim = .{ .veil = .{ .streaks = 14, .base = 0.60, .film = 0.20 } }, .op = .add, .weight = 0.50 },
+        } },
+        .{ .name = "tide_mandala", .toon = true, .layers = .{
+            .{ .prim = .{ .lotus = .{ .petals = 6, .open = 0.76, .width = 0.22, .core = 0.20 } } },
+            .{ .prim = .{ .wave_crest = .{ .curls = 3, .foam = 0.38, .arch = 0.74, .thick = 0.13 } }, .op = .add, .rot = 1.05, .weight = 0.52 },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.042, .breaks = 0.20, .ticks = 6 } }, .op = .max },
+        } },
+        .{ .name = "ocean_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 6, .ny = 4, .sharp = 1.7, .width = 0.08 } } },
+        } },
+        .{ .name = "tide_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .wave_crest = .{ .curls = 3, .foam = 0.46, .arch = 0.78, .thick = 0.15 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.0, .width = 0.44, .hole = 0.18 } }, .op = .add, .weight = 0.45 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "aqua_bubble", .count = 3, .orbit_r = 0.74, .up = 0.20, .speed = 1.9, .size = 0.26, .spin = 1.1, .col = .b, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 1.0, .r_mul = 0.85, .dur = 0.40, .tex = "tide_mandala", .col = .b, .a = 0.62, .toon = true },
+            },
+            .field = .{ .tex = "aqua_bubble", .mask = "ocean_mask", .shell_kind = .dome, .ground_tex = "tide_mandala", .h = 2.0, .spin = 1.2, .scroll = .{ 0.9, 0.4 }, .mscale = 1.7, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .c },
+            .area = .{
+                .{ .what = .shell, .shell_kind = .dome, .r = 1.15, .r_mul = 0.85, .h = 1.8, .dur = 0.50, .tex = "aqua_bubble", .mask = "ocean_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.68 },
+                .{ .what = .shock, .r = 2.5, .dur = 0.30, .col = .b, .a = 0.68 },
+                .{ .what = .emit, .pk = .ring, .count = 10, .jitter = 0.45, .speed = .{ 1.8, 4.2 }, .s0 = 0.22, .a = 0.70, .tex = "aqua_bubble", .col = .c, .col2 = .b },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.46, .dur = 0.18, .tex = "ebb_swirl", .col = .b, .col2 = .c, .a = 0.72, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.35, .h = 0.48, .dur = 0.45, .tex = "ebb_swirl", .col = .b, .col2 = .c, .a = 0.68, .toon = true, .spin = 2.2 },
+                .{ .what = .emit, .pk = .glow, .count = 10, .jitter = 0.40, .speed = .{ 1.8, 4.0 }, .s0 = 0.22, .a = 0.68, .tex = "aqua_bubble", .col = .c, .col2 = .b },
+            },
+            .on_hit = .{
+                .{ .what = .stamp, .r = 0.95, .dur = 0.42, .tex = "tide_mandala", .col = .b, .a = 0.64, .toon = true },
+                .{ .what = .emit, .pk = .ring, .count = 8, .jitter = 0.38, .speed = .{ 1.5, 3.8 }, .s0 = 0.18, .a = 0.68, .tex = "aqua_bubble", .col = .c },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.44, .dur = 0.18, .tex = "aqua_bubble", .col = .b, .a = 0.70, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.25, .h = 0.42, .dur = 0.48, .tex = "aqua_bubble", .col = .b, .col2 = .c, .a = 0.68, .toon = true, .spin = 1.8 },
+                .{ .what = .stamp, .r = 1.15, .dur = 0.48, .tex = "tide_mandala", .col = .b, .a = 0.58, .toon = true },
+                .{ .what = .emit, .pk = .star, .count = 9, .jitter = 0.40, .speed = .{ 1.6, 3.8 }, .s0 = 0.20, .a = 0.68, .tex = "aqua_bubble", .col = .c },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 1.8, .fwd = 1.8, .dur = 0.45, .tex = "tide_mandala", .col = .b, .a = 0.62, .toon = true },
+            },
+            .proj = .{ .tex = "tidal_wall", .mask = "ocean_mask", .shell_kind = .curtain, .r = 2.2, .h = 2.6, .spin = 0.4, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 1.8, .trail_l = 2.2 },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .curtain, .r = 2.2, .h = 2.6, .fwd = 1.6, .dur = 0.45, .tex = "tidal_wall", .mask = "ocean_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.72, .shake = 0.28 },
+                .{ .what = .emit, .pk = .ring, .count = 14, .fwd = 1.5, .jitter = 0.50, .speed = .{ 2.5, 5.5 }, .s0 = 0.26, .a = 0.72, .tex = "tide_crest", .col = .c, .col2 = .b },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.5, .r_mul = 0.70, .dur = 0.60, .tex = "tide_mandala", .col = .b, .a = 0.62, .toon = true },
+                .{ .what = .shock, .r = 2.8, .dur = 0.30, .col = .c, .a = 0.64 },
+            },
+        },
+    },
+    .hit = .{ .tex = "tide_hit", .slash_tex = "tide_crest", .scale = 1.08, .toon = true, .col = .b },
+}

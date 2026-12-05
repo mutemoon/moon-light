@@ -14,7 +14,12 @@ test {
     _ = @import("keyinput.zig");
     _ = @import("pointer.zig");
     _ = @import("bar.zig");
+    _ = @import("hero_select.zig");
+    _ = @import("client_draft.zig");
     _ = @import("view.zig");
+    _ = @import("vfx_mesh.zig");
+    _ = @import("vfxtex/runtime.zig");
+    _ = @import("vfx_zon.zig");
     _ = @import("net/tests.zig");
     _ = @import("net/host_tests.zig");
     _ = @import("net_play.zig");
@@ -32,6 +37,10 @@ test {
     _ = @import("tests_pyre.zig");
     _ = @import("tests_heroes_a.zig");
     _ = @import("tests_heroes_b.zig");
+    _ = @import("tests_matrix.zig");
+    _ = @import("tests_arch.zig");
+    _ = @import("sim/summon.zig");
+    _ = @import("sim/heroes/registry.zig");
     _ = @import("sim/map.zig");
     _ = @import("gait.zig");
 }

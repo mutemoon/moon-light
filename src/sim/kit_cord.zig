@@ -8,6 +8,8 @@ const types = @import("types.zig");
 const abilities = @import("abilities.zig");
 const movement = @import("movement.zig");
 const kits = @import("kits.zig");
+const effect = @import("effect.zig");
+const kit_api = @import("kit_api.zig");
 
 const Game = game.Game;
 const Entity = types.Entity;
@@ -34,6 +36,10 @@ pub const State = struct {
     r_arena_t: f32 = 0,
     r_rank: u8 = 1,
 };
+
+pub fn empoweredAttack(h: *const comp.Hero) bool {
+    return h.kit.cord.q_ready;
+}
 
 pub fn extraRange(h: *const comp.Hero) f32 {
     return if (h.kind == .cord and h.kit.cord.q_ready) 50.0 else 0;
@@ -222,20 +228,19 @@ pub fn onMoveOrder(g: *Game, e: Entity, p: Vec2) bool {
     return false;
 }
 
-pub fn special(g: *Game, e: Entity, a: *const Ability, dmg: f32, cursor: Vec2) void {
-    switch (a.style) {
+pub fn special(ctx: kit_api.CastCtx) void {
+    switch (ctx.spell.def.style) {
         .cord_q => {
-            const h = g.w.get(e, .hero).?;
-            h.kit.cord.q_stage = 1;
-            h.kit.cord.q_ready = true;
-            h.kit.cord.q_win = 3.0;
-            h.cd[0] = 0.25;
-            h.cd_max[0] = 0.25;
-            g.w.get(e, .attack).?.cd = 0;
+            ctx.h.kit.cord.q_stage = 1;
+            ctx.h.kit.cord.q_ready = true;
+            ctx.h.kit.cord.q_win = 3.0;
+            ctx.h.cd[0] = 0.25;
+            ctx.h.cd_max[0] = 0.25;
+            ctx.g.w.get(ctx.e, .attack).?.cd = 0;
         },
-        .cord_w => castW(g, e, a, dmg, cursor),
-        .cord_e => castE1(g, e, a, cursor),
-        .cord_r => castR(g, e, a, cursor),
+        .cord_w => castW(ctx.g, ctx.e, ctx.spell.def, ctx.dmg, ctx.cursor),
+        .cord_e => castE1(ctx.g, ctx.e, ctx.spell.def, ctx.cursor),
+        .cord_r => castR(ctx),
         else => {},
     }
 }
@@ -250,30 +255,22 @@ fn castW(g: *Game, e: Entity, a: *const Ability, dmg: f32, cursor: Vec2) void {
     const pct = tune.w_outer_pct[rk];
 
     var hero_dmg_total: f32 = 0;
-    var q = g.w.query(&.{ .unit, .pos, .health });
-    while (q.next()) |r| {
-        const tu = r.get(.unit);
-        if (tu.kind.structure() or !g.targetable(r.e, u.team)) continue;
-        const d = r.get(.pos).p.sub(pos.p);
-        const dist = d.len();
-        if (dist > a.range + tu.radius) continue;
-        if (dist > 80 and @abs(math.lerpAngle(0, d.angle() - pos.face, 1)) > a.radius) continue;
-
+    const targets = effect.queryCone(g, e, u.team, pos.p, pos.face, a.range, a.radius, .{});
+    for (targets.slice()) |te| {
+        const tu = g.w.get(te, .unit).?;
+        const dist = g.w.get(te, .pos).?.p.dist(pos.p);
         if (dist <= tune.w_inner_r) {
-            g.hit(.{ .src = e, .dst = r.e, .amount = dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .cord_w });
+            g.hit(.{ .src = e, .dst = te, .amount = dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .cord_w });
         } else {
-            const thp = r.get(.health);
+            const thp = g.w.get(te, .health).?;
             const total = dmg + thp.max * pct;
-            g.hit(.{ .src = e, .dst = r.e, .amount = total, .dtype = .physical, .flags = .{ .ability = true }, .style = .cord_w });
-            if (g.w.get(r.e, .buffs)) |tb| tb.add(.{ .kind = .slow, .value = tune.w_slow, .time = tune.w_slow_dur });
+            g.hit(.{ .src = e, .dst = te, .amount = total, .dtype = .physical, .flags = .{ .ability = true }, .style = .cord_w });
+            if (g.w.get(te, .buffs)) |tb| tb.add(.{ .kind = .slow, .value = tune.w_slow, .time = tune.w_slow_dur });
             if (tu.kind == .hero) hero_dmg_total += total * 0.7; // post-mitigation approx heal
         }
     }
     if (hero_dmg_total > 0) {
-        const heal_v = hero_dmg_total * tune.w_heal_ratio;
-        const hp = g.w.get(e, .health).?;
-        hp.hp = @min(hp.max, hp.hp + heal_v);
-        g.emit(.{ .heal = .{ .p = pos.p, .amount = heal_v } });
+        _ = effect.healUnit(g, e, e, hero_dmg_total * tune.w_heal_ratio);
     }
     g.emit(.{ .area = .{ .p = pos.p, .dir = pos.face, .radius = a.range, .a = a, .src = e } });
 }
@@ -331,15 +328,27 @@ fn launchE2(g: *Game, e: Entity, h: *comp.Hero, cursor: Vec2) void {
     g.emit(.{ .kit = .{ .src = e, .tag = .cord_hook, .p = pos.p, .to = end, .seg = 1 } });
 }
 
-fn castR(g: *Game, e: Entity, a: *const Ability, cursor: Vec2) void {
-    const h = g.w.get(e, .hero).?;
+fn knockAwayOthers(g: *Game, e: Entity, team: u8, target: Entity, center: Vec2) void {
+    const others = effect.queryCircle(g, e, team, center, tune.r_arena_r, .{ .exclude = target });
+    for (others.slice()) |oe| {
+        const d = g.w.get(oe, .pos).?.p.dist(center);
+        if (d < tune.r_arena_r) effect.displaceUnit(g, oe, center, tune.r_arena_r - d + 40.0);
+    }
+}
+
+fn castR(ctx: kit_api.CastCtx) void {
+    const g = ctx.g;
+    const e = ctx.e;
+    const h = ctx.h;
+    const a = ctx.spell.def;
+    const cursor = ctx.cursor;
     const k = &h.kit.cord;
     const pos = g.w.get(e, .pos).?;
     const u = g.w.get(e, .unit).?;
     var best: Entity = .none;
     var bd: f32 = 1e9;
     for (g.heroes[1 - u.team]) |fe| {
-        if (!g.targetable(fe, u.team)) continue;
+        if (!g.targetable(fe, u.team) or kits.realmIsolated(g, e, fe)) continue;
         const fp = g.w.get(fe, .pos).?.p;
         if (fp.dist(pos.p) > a.range + 100) continue;
         const d = fp.dist(cursor);
@@ -349,13 +358,29 @@ fn castR(g: *Game, e: Entity, a: *const Ability, cursor: Vec2) void {
         }
     }
     if (best.isNone()) {
-        h.cd[3] = 0;
-        h.mp += a.mana;
+        h.cd[ctx.slot] = 0;
+        h.mp += if (ctx.spell.is_override and ctx.spell.free_mana) 0 else a.mana;
         return;
     }
     const tp = g.w.get(best, .pos).?.p;
+    const rank = std.math.clamp(ctx.spell.rank, 1, 3);
+    if (ctx.spell.is_override) {
+        const dir = tp.sub(pos.p).norm();
+        pos.p = kits.clampPos(g, e, g.nav.snap(tp.sub(dir.mul(60.0))));
+        pos.prev = pos.p;
+        pos.face = dir.angle();
+        movement.stop(g.w.get(e, .mover).?);
+        if (g.w.get(best, .hero)) |th| th.cast = .{};
+        if (g.w.get(best, .attack)) |tat| tat.windup = 0;
+        knockAwayOthers(g, e, u.team, best, tp);
+        const r_dmg = ctx.dmg + (if (g.w.get(best, .health)) |thp| thp.hp * tune.r_onhit[rank - 1] else 0);
+        if (r_dmg > 0) g.hit(.{ .src = e, .dst = best, .amount = r_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .cord_r });
+        _ = g.fields.spawnArenaCage(e, best, u.team, tp, tune.r_arena_r, tune.r_arena_dur);
+        g.emit(.{ .kit = .{ .src = e, .tag = .cord_cage, .p = tp } });
+        return;
+    }
     k.r_target = best;
-    k.r_rank = std.math.clamp(h.rank[3], 1, 3);
+    k.r_rank = rank;
     k.r_leap_t = tune.r_leap_dur;
     movement.dashTo(g.w.get(e, .mover).?, pos.p, g.nav.snap(tp), @max(tp.dist(pos.p) / tune.r_leap_dur, 400), 255);
 }
@@ -373,13 +398,6 @@ fn landR(g: *Game, e: Entity, h: *comp.Hero) void {
     // Interrupt target cast/windup and knock away other enemies.
     if (g.w.get(k.r_target, .hero)) |th| th.cast = .{};
     if (g.w.get(k.r_target, .attack)) |tat| tat.windup = 0;
-    var q = g.w.query(&.{ .unit, .pos });
-    while (q.next()) |r| {
-        if (r.e.eql(k.r_target)) continue;
-        const tu = r.get(.unit);
-        if (tu.kind.structure() or !g.targetable(r.e, u.team)) continue;
-        const d = r.get(.pos).p.dist(tp);
-        if (d < tune.r_arena_r) kits.displace(g, r.e, tp, tune.r_arena_r - d + 40.0);
-    }
+    knockAwayOthers(g, e, u.team, k.r_target, tp);
     g.emit(.{ .kit = .{ .src = e, .tag = .cord_cage, .p = tp } });
 }

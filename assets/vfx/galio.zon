@@ -1,0 +1,83 @@
+.{
+    .accent = .gold,
+    .textures = .{
+        .{ .name = "wing_gust", .toon = true, .layers = .{
+            .{ .prim = .{ .feather_fan = .{ .plumes = 6, .spread = 1.32, .len = 0.88, .width = 0.11 } } },
+            .{ .prim = .{ .wind_spiral = .{ .arms = 3, .tight = 2.1, .blades = 3, .gap = 0.22 } }, .op = .add, .scale = 0.86, .weight = 0.50 },
+        } },
+        .{ .name = "petricite_bastion", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .mirror_hex = .{ .facets = 6, .size = 0.84, .rays = 6, .bevel = 0.07 } } },
+            .{ .prim = .{ .veil = .{ .cells = 6, .crack_w = 0.044, .streaks = 10, .base = 0.80, .film = 0.28 } }, .op = .add, .weight = 0.54 },
+        } },
+        .{ .name = "colossus_crest", .toon = true, .layers = .{
+            .{ .prim = .{ .crown = .{ .peaks = 3, .width = 0.76, .jag = 0.30, .gem = true } } },
+            .{ .prim = .{ .feather_fan = .{ .plumes = 5, .spread = 1.1, .len = 0.76, .width = 0.10 } }, .op = .max, .rot = 0.12, .scale = 0.88 },
+            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.045, .breaks = 0.20, .ticks = 8, .inner = 0.42 } }, .op = .max, .weight = 0.82 },
+        } },
+        .{ .name = "gale_vortex", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .wind_spiral = .{ .arms = 5, .tight = 2.6, .blades = 4, .gap = 0.20 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.26, .head = 0.20, .tail = 1.5, .fibres = 12, .ragged = 0.24 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "wind_shear_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 7, .ny = 3, .sharp = 2.4, .width = 0.08 } } },
+        } },
+        .{ .name = "colossus_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .feather_fan = .{ .plumes = 4, .spread = 0.95, .len = 0.82, .width = 0.12 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.92, .short = 0.45, .width = 0.085, .jag = 0.28 } }, .op = .add, .weight = 0.56 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "colossus_crest", .count = 2, .orbit_r = 0.92, .up = 0.42, .speed = 1.25, .size = 0.36, .spin = 0.9, .col = .b, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.65, .dur = 0.22, .tex = "wing_gust", .col = .c, .col2 = .b, .k = 1.0, .a = 0.78, .toon = true },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .sliver, .pt = .grip, .count = 12, .fwd = 1.3, .speed = .{ 3, 6.2 }, .jitter = 0.45, .s0 = 0.24, .s1 = 0.08, .tex = "wing_gust", .col = .c, .col2 = .b, .k = 1.0, .a = 0.76 },
+            },
+            .proj = .{ .tex = "wing_gust", .mask = "wind_shear_mask", .shell_kind = .tornado, .r = 0.58, .h = 2.4, .spin = 3.0, .ink = true, .toon = true, .distort = true, .col = .c, .trail_w = 0.50, .trail_l = 1.5 },
+            .field = .{ .tex = "gale_vortex", .mask = "wind_shear_mask", .shell_kind = .tornado, .ground_tex = "colossus_crest", .h = 2.8, .spin = 2.4, .scroll = .{ 1.4, 0.5 }, .mscale = 1.7, .ink = true, .toon = true, .distort = true, .col = .c, .col2 = .b },
+            .area = .{
+                .{ .what = .stamp, .r = 1.0, .r_mul = 0.88, .dur = 0.65, .tex = "colossus_crest", .col = .b, .k = 0.98, .a = 0.72, .toon = true, .ramp = .mark },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 1.55, .h = 2.15, .dur = 0.60, .tex = "petricite_bastion", .mask = "wind_shear_mask", .distort = true, .col = .b, .col2 = .c, .k = 1.0, .a = 0.78, .ink = true, .toon = true, .spin = 0.7 },
+            },
+            .release = .{
+                .{ .what = .shock, .r = 3.2, .dur = 0.36, .col = .b, .k = 1.04, .a = 0.78, .shake = 0.24 },
+                .{ .what = .emit, .pk = .ring, .pt = .chest, .count = 10, .r = 1.0, .speed = .{ 2.0, 4.5 }, .jitter = 0.45, .s0 = 0.28, .s1 = 0.14, .tex = "colossus_crest", .col = .b, .col2 = .c, .k = 1.0, .a = 0.74 },
+            },
+            .field = .{ .tex = "petricite_bastion", .mask = "wind_shear_mask", .shell_kind = .dome, .ground_tex = "colossus_crest", .h = 2.2, .spin = 0.65, .scroll = .{ 0.8, 0.3 }, .mscale = 1.9, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .c },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 2, .dur = 0.32, .col = .b, .k = 1.0, .a = 0.74 },
+                .{ .what = .fissure, .r = 1.5, .fwd = 0.8, .dur = 0.40, .col = .b, .k = 0.96, .a = 0.70 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.5, .h = 0.65, .fwd = 1.2, .dur = 0.32, .tex = "wing_gust", .mask = "wind_shear_mask", .distort = true, .col = .b, .col2 = .c, .k = 1.04, .a = 0.82, .ink = true, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .pk = .spark, .count = 10, .fwd = 1.4, .speed = .{ 3, 6 }, .jitter = 0.44, .s0 = 0.24, .s1 = 0.08, .tex = "colossus_hit", .col = .b, .col2 = .c, .k = 1.02, .a = 0.78 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 1.8, .r_mul = 0.90, .dur = 0.85, .tex = "colossus_crest", .col = .b, .k = 1.0, .a = 0.74, .toon = true, .ramp = .mark },
+                .{ .what = .shell, .shell_kind = .pillar, .r = 1.6, .h = 4.2, .dur = 0.75, .tex = "petricite_bastion", .mask = "wind_shear_mask", .distort = true, .col = .b, .col2 = .c, .k = 1.04, .a = 0.78, .ink = true, .toon = true },
+            },
+            .release = .{
+                .{ .what = .fissure, .r = 3.0, .dur = 0.90, .col = .b, .k = 1.05, .a = 0.78 },
+                .{ .what = .shock, .r = 4.2, .dur = 0.42, .col = .b, .k = 1.06, .a = 0.80, .shake = 0.38 },
+                .{ .what = .shell, .shell_kind = .dome, .r = 2.4, .h = 2.6, .dur = 0.50, .tex = "wing_gust", .col = .b, .col2 = .c, .k = 1.02, .a = 0.78, .ink = true, .toon = true },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.0, .r_mul = 0.95, .dur = 0.90, .tex = "colossus_crest", .col = .b, .k = 0.98, .a = 0.72, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .pk = .star, .count = 14, .r = 1.4, .speed = .{ 2.8, 6.2 }, .jitter = 0.52, .s0 = 0.28, .s1 = 0.12, .tex = "colossus_crest", .col = .b, .col2 = .c, .k = 1.02, .a = 0.76 },
+            },
+        },
+    },
+    .hit = .{ .tex = "colossus_hit", .slash_tex = "wing_gust", .scale = 1.18, .toon = true, .col = .b },
+}

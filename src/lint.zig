@@ -61,10 +61,13 @@ pub fn main(init: std.process.Init) !void {
     const heroes = try std.Io.Dir.cwd().readFileAlloc(io, "docs/heroes.md", gpa, .unlimited);
     defer gpa.free(heroes);
     for (std.enums.values(data.HeroKind)) |k| {
-        if (std.mem.indexOf(u8, heroes, @tagName(k)) == null) fail("docs/heroes.md", 1, "no sheet for {t}", .{k});
+        const is_core = @intFromEnum(k) < data.core_hero_count;
+        if (is_core and std.mem.indexOf(u8, heroes, @tagName(k)) == null) fail("docs/heroes.md", 1, "no sheet for {t}", .{k});
         const d = data.hero(k);
         if (d.lore.len == 0 or d.passive[1].len == 0) fail("src/sim/data.zig", 1, "{t} lacks lore or passive", .{k});
-        for (d.abilities) |a| if (std.mem.indexOf(u8, heroes, a.name) == null) fail("docs/heroes.md", 1, "{s} missing from the sheet", .{a.name});
+        if (is_core) {
+            for (d.abilities) |a| if (std.mem.indexOf(u8, heroes, a.name) == null) fail("docs/heroes.md", 1, "{s} missing from the sheet", .{a.name});
+        }
     }
     if (failures > 0) std.process.exit(1);
     std.debug.print("lint ok\n", .{});

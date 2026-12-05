@@ -1,0 +1,83 @@
+.{
+    .accent = .mist,
+    .textures = .{
+        .{ .name = "last_rites", .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.72, .chip = 0.24, .long = 1.25 } } },
+            .{ .prim = .{ .crack = .{ .scale = 5, .radial = 6, .web = 0.62, .width = 0.028, .reach = 0.94 } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "dark_procession", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .chain_rune = .{ .links = 6, .thick = 0.072, .ring = 0.84, .runes = 8 } } },
+            .{ .prim = .{ .veil = .{ .cells = 6, .crack_w = 0.048, .streaks = 10, .base = 0.66, .film = 0.20 } }, .op = .add, .weight = 0.50 },
+        } },
+        .{ .name = "mourning_mist", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.64, .warp = 0.70, .lumps = 5, .thin = 0.62, .rise = 0.26 } } },
+            .{ .prim = .{ .void_eye = .{ .size = 0.56, .pupil_w = 0.08, .lashes = 8, .iris = 0.24 } }, .op = .add, .weight = 0.42 },
+        } },
+        .{ .name = "isle_eulogy", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .thorn_vine = .{ .vines = 4, .barbs = 7, .curl = 0.52, .thick = 0.052 } } },
+            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.040, .streaks = 12, .base = 0.60, .film = 0.16 } }, .op = .add, .weight = 0.48 },
+        } },
+        .{ .name = "grave_sigil", .toon = true, .layers = .{
+            .{ .prim = .{ .chain_rune = .{ .links = 4, .thick = 0.060, .ring = 0.80, .runes = 6 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.045, .breaks = 0.30, .ticks = 6, .tick_len = 0.16 } }, .op = .max },
+        } },
+        .{ .name = "mist_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .web, .nx = 5, .ny = 6, .sharp = 2.1, .width = 0.07 } } },
+        } },
+        .{ .name = "yorick_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 5, .sharp = 0.78, .chip = 0.30, .long = 1.05 } } },
+            .{ .prim = .{ .smoke = .{ .grow = 0.45, .warp = 0.52, .lumps = 3, .thin = 0.72 } }, .op = .add, .weight = 0.48 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "isle_eulogy", .shell_kind = .ring_band, .orbit_r = 0.96, .up = 0.22, .size = 0.30, .speed = 1.2, .spin = 0.9, .ink = true, .toon = true, .col = .b },
+        .{ .pt = .ground, .tex = "grave_sigil", .count = 2, .orbit_r = 0.85, .up = 0.10, .speed = 1.0, .size = 0.28, .spin = 0.7, .min_stacks = 1, .col = .d, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.42, .dur = 0.14, .col = .b, .a = 0.58, .k = 0.96 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.65, .h = 0.52, .tilt = 0.60, .dur = 0.26, .tex = "last_rites", .mask = "mist_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .a = 0.80, .k = 1.02, .ramp = .strike },
+            },
+            .area = .{
+                .{ .what = .fissure, .r = 1.4, .fwd = 0.9, .dur = 0.60, .col = .b, .a = 0.72, .k = 0.96 },
+                .{ .what = .stamp, .r = 1.15, .fwd = 0.9, .dur = 0.65, .tex = "grave_sigil", .col = .b, .col2 = .d, .a = 0.72, .k = 0.98, .toon = true, .ramp = .mark },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 1.55, .fwd = 2.2, .dur = 0.45, .tex = "grave_sigil", .col = .b, .col2 = .d, .a = 0.72, .k = 0.96, .toon = true },
+            },
+            .field = .{ .tex = "dark_procession", .mask = "mist_mask", .shell_kind = .curtain, .ground_tex = "grave_sigil", .h = 2.4, .spin = 0.4, .scroll = .{ 0.6, 0.3 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .d },
+            .area = .{
+                .{ .what = .shell, .shell_kind = .curtain, .pt = .ground, .r = 1.85, .h = 2.3, .dur = 0.55, .tex = "dark_procession", .mask = "mist_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .a = 0.76, .k = 0.98 },
+                .{ .what = .shock, .r = 2.8, .dur = 0.30, .col = .b, .a = 0.68, .k = 0.96, .shake = 0.20 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.48, .dur = 0.16, .tex = "mourning_mist", .col = .b, .col2 = .d, .a = 0.72, .k = 0.96, .toon = true },
+            },
+            .proj = .{ .tex = "mourning_mist", .mask = "mist_mask", .shell_kind = .sphere, .r = 0.46, .h = 0.7, .spin = 2.4, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.42, .trail_l = 1.4 },
+            .area = .{
+                .{ .what = .stamp, .r = 1.5, .r_mul = 0.85, .dur = 0.70, .tex = "mourning_mist", .col = .b, .col2 = .d, .a = 0.74, .k = 0.98, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .pk = .smoke, .count = 10, .r = 1.2, .jitter = 0.45, .speed = .{ 1.2, 3.4 }, .s0 = 0.34, .s1 = 0.70, .add = 0, .tex = "mourning_mist", .col = .d, .col2 = .b, .a = 0.68, .k = 0.90 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 1.8, .h = 3.2, .dur = 0.55, .tex = "isle_eulogy", .mask = "mist_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .a = 0.76, .k = 1.0, .spin = 1.0 },
+            },
+            .release = .{
+                .{ .what = .stamp, .r = 1.8, .dur = 0.85, .tex = "grave_sigil", .col = .b, .col2 = .d, .a = 0.74, .k = 0.98, .toon = true, .ramp = .mark },
+                .{ .what = .shock, .r = 3.4, .dur = 0.36, .col = .b, .a = 0.70, .k = 0.98, .shake = 0.26 },
+            },
+            .area = .{
+                .{ .what = .emit, .pk = .smoke, .count = 12, .r = 1.6, .jitter = 0.48, .speed = .{ 1.4, 3.8 }, .s0 = 0.36, .s1 = 0.75, .add = 0, .tex = "mourning_mist", .col = .d, .col2 = .b, .a = 0.68, .k = 0.90 },
+            },
+        },
+    },
+    .hit = .{ .tex = "yorick_hit", .slash_tex = "last_rites", .scale = 1.15, .toon = true, .col = .b },
+}

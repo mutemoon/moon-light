@@ -1,0 +1,90 @@
+.{
+    .accent = .storm,
+    .textures = .{
+        .{ .name = "zephyr_plume", .toon = true, .layers = .{
+            .{ .prim = .{ .feather_fan = .{ .plumes = 5, .spread = 1.15, .len = 0.88, .width = 0.11 } } },
+            .{ .prim = .{ .wind_spiral = .{ .arms = 3, .tight = 2.2, .blades = 2, .gap = 0.25 } }, .op = .add, .weight = 0.48, .warp = 0.03 },
+        } },
+        .{ .name = "gale_cyclone", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .streaks = 14, .base = 0.52, .film = 0.16 } } },
+            .{ .prim = .{ .wind_spiral = .{ .arms = 4, .tight = 2.8, .blades = 3, .gap = 0.24 } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "eye_barrier", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.032, .streaks = 10, .base = 0.62, .film = 0.20 } } },
+            .{ .prim = .{ .feather_fan = .{ .plumes = 4, .spread = 1.4, .len = 0.84, .width = 0.12 } }, .op = .add, .weight = 0.36 },
+        } },
+        .{ .name = "monsoon_seal", .toon = true, .layers = .{
+            .{ .prim = .{ .wind_spiral = .{ .arms = 5, .tight = 2.5, .blades = 4, .gap = 0.22 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.04, .breaks = 0.22, .ticks = 8, .tick_len = 0.14 } }, .op = .max },
+            .{ .prim = .{ .feather_fan = .{ .plumes = 5, .spread = 1.2, .len = 0.82, .width = 0.10 } }, .op = .add, .scale = 0.68, .rot = 0.45, .weight = 0.42 },
+        } },
+        .{ .name = "zephyr_bolt", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.24, .head = 0.18, .tail = 1.65, .fibres = 12, .ragged = 0.22 } } },
+            .{ .prim = .{ .feather_fan = .{ .plumes = 3, .spread = 0.85, .len = 0.80, .width = 0.12 } }, .op = .add, .scale = 0.72, .weight = 0.45 },
+        } },
+        .{ .name = "gale_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 5, .ny = 3, .sharp = 2.0, .width = 0.06 } } },
+        } },
+        .{ .name = "gale_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .feather_fan = .{ .plumes = 4, .spread = 1.1, .len = 0.84, .width = 0.13 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 5, .long = 0.88, .short = 0.40, .jag = 0.28 } }, .op = .add, .weight = 0.48 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "zephyr_plume", .count = 2, .orbit_r = 0.78, .up = 0.25, .speed = 2.0, .size = 0.32, .spin = 1.4, .col = .b, .toon = true },
+        .{ .pt = .ground, .tex = "monsoon_seal", .shell_kind = .ring_band, .orbit_r = 0.92, .up = 0.12, .speed = -1.4, .size = 0.24, .spin = 0.9, .col = .c, .ink = true, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .tornado, .r = 0.9, .h = 2.2, .dur = 0.45, .tex = "gale_cyclone", .mask = "gale_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.66, .k = 0.95, .spin = 2.4 },
+                .{ .what = .stamp, .r = 1.1, .dur = 0.40, .tex = "monsoon_seal", .col = .b, .a = 0.60, .k = 0.95, .toon = true },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .sliver, .count = 10, .fwd = 1.2, .jitter = 0.42, .speed = .{ 2.5, 5.5 }, .s0 = 0.18, .a = 0.70, .k = 1.0, .tex = "zephyr_plume", .col = .c, .col2 = .b },
+            },
+            .proj = .{ .tex = "gale_cyclone", .mask = "gale_mask", .shell_kind = .tornado, .r = 0.82, .h = 3.0, .spin = 3.0, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.65, .trail_l = 1.8 },
+            .field = .{ .tex = "gale_cyclone", .mask = "gale_mask", .shell_kind = .tornado, .ground_tex = "monsoon_seal", .h = 2.6, .spin = 2.2, .scroll = .{ 1.4, 0.35 }, .mscale = 1.7, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .c },
+            .area = .{
+                .{ .what = .shock, .r = 2.4, .dur = 0.30, .col = .c, .a = 0.65, .k = 1.0 },
+                .{ .what = .emit, .pk = .sliver, .count = 10, .jitter = 0.45, .speed = .{ 2.5, 5.0 }, .s0 = 0.20, .a = 0.72, .tex = "zephyr_plume", .col = .b, .col2 = .c },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.46, .dur = 0.20, .tex = "zephyr_plume", .col = .b, .col2 = .c, .a = 0.74, .k = 1.0, .toon = true },
+            },
+            .proj = .{ .tex = "zephyr_bolt", .mask = "gale_mask", .shell_kind = .blade, .r = 0.42, .h = 0.8, .spin = 3.2, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.42, .trail_l = 1.5 },
+            .on_hit = .{
+                .{ .what = .stamp, .r = 0.95, .dur = 0.40, .tex = "zephyr_plume", .col = .b, .col2 = .c, .a = 0.64, .toon = true },
+                .{ .what = .emit, .pk = .sliver, .count = 8, .jitter = 0.38, .speed = .{ 2.0, 4.5 }, .s0 = 0.16, .a = 0.70, .tex = "zephyr_plume", .col = .c },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.48, .dur = 0.18, .tex = "zephyr_plume", .col = .c, .a = 0.70, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .dome, .pt = .chest, .r = 1.35, .h = 1.85, .dur = 0.55, .tex = "eye_barrier", .mask = "gale_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.68, .k = 0.98, .spin = 1.1 },
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.45, .h = 0.42, .dur = 0.45, .tex = "monsoon_seal", .col = .c, .a = 0.66, .toon = true, .spin = 1.8 },
+                .{ .what = .stamp, .r = 1.3, .dur = 0.50, .tex = "monsoon_seal", .col = .b, .a = 0.58, .toon = true },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.8, .h = 0.60, .dur = 0.35, .tex = "monsoon_seal", .col = .c, .col2 = .b, .a = 0.72, .toon = true, .spin = 2.4 },
+            },
+            .release = .{
+                .{ .what = .shock, .r = 4.2, .dur = 0.38, .col = .c, .a = 0.72, .k = 1.05, .shake = 0.25 },
+                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 3.2, .h = 2.4, .dur = 0.85, .tex = "eye_barrier", .mask = "gale_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.60, .k = 0.92, .spin = 0.9 },
+                .{ .what = .stamp, .r = 2.6, .r_mul = 0.65, .dur = 0.90, .tex = "monsoon_seal", .col = .b, .col2 = .c, .a = 0.62, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .pk = .glow, .count = 14, .jitter = 0.45, .speed = .{ 1.8, 4.2 }, .s0 = 0.26, .a = 0.68, .tex = "zephyr_plume", .col = .c, .col2 = .b },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.4, .r_mul = 0.75, .dur = 0.65, .tex = "monsoon_seal", .col = .b, .a = 0.60, .toon = true },
+                .{ .what = .emit, .pk = .glow, .count = 10, .jitter = 0.48, .speed = .{ 1.5, 3.5 }, .s0 = 0.24, .a = 0.66, .tex = "zephyr_plume", .col = .c },
+            },
+        },
+    },
+    .hit = .{ .tex = "gale_hit", .slash_tex = "zephyr_plume", .scale = 1.05, .toon = true, .col = .b },
+}

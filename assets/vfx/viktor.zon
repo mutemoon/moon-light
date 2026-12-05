@@ -1,0 +1,80 @@
+.{
+    .accent = .void_c,
+    .textures = .{
+        .{ .name = "hexcore", .toon = true, .layers = .{
+            .{ .prim = .{ .mirror_hex = .{ .facets = 8, .size = 0.80, .rays = 8, .bevel = 0.06 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.20, .outer = 0.72, .halo = 0.60 } }, .op = .add, .rot = 0.39, .weight = 0.55 },
+        } },
+        .{ .name = "siphon_arc", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.26, .head = 0.16, .tail = 1.5, .fibres = 12, .ragged = 0.22 } } },
+            .{ .prim = .{ .mirror_hex = .{ .facets = 6, .size = 0.48, .rays = 6, .bevel = 0.07 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "gravity_veil", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 7, .crack_w = 0.04, .streaks = 10, .base = 0.62, .film = 0.16 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 6, .inner = 0.32, .outer = 0.86, .halo = 0.48 } }, .op = .add, .weight = 0.42 },
+        } },
+        .{ .name = "death_ray", .toon = true, .layers = .{
+            .{ .prim = .{ .void_eye = .{ .size = 0.68, .pupil_w = 0.08, .lashes = 10, .iris = 0.26 } } },
+            .{ .prim = .{ .bolt_zig = .{ .jags = 5, .amp = 0.20, .width = 0.05, .forks = 2 } }, .op = .add, .weight = 0.55 },
+        } },
+        .{ .name = "arcane_web", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .web, .nx = 7, .ny = 5, .sharp = 2.3, .width = 0.04 } } },
+        } },
+        .{ .name = "evolution_sigil", .toon = true, .layers = .{
+            .{ .prim = .{ .star_glyph = .{ .points = 8, .inner = 0.26, .outer = 0.88, .halo = 0.50 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.045, .breaks = 0.22, .ticks = 8, .inner = 0.52 } }, .op = .max, .weight = 0.85 },
+        } },
+        .{ .name = "hex_discharge", .toon = true, .layers = .{
+            .{ .prim = .{ .void_eye = .{ .size = 0.72, .pupil_w = 0.10, .lashes = 6, .iris = 0.28 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.92, .short = 0.44, .jag = 0.32 } }, .op = .add, .weight = 0.52 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .off_head, .tex = "hexcore", .count = 1, .orbit_r = 0.58, .up = 0.35, .speed = 1.5, .size = 0.36, .spin = 1.4, .col = .b, .toon = true },
+        .{ .pt = .chest, .tex = "gravity_veil", .shell_kind = .ring_band, .orbit_r = 0.88, .up = 0.15, .size = 0.32, .speed = 1.6, .spin = 1.2, .col = .a, .ink = true, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 2, .dur = 0.30, .col = .b, .a = 0.72, .k = 1.0 },
+                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 1.3, .h = 1.8, .dur = 0.45, .tex = "hexcore", .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.74, .k = 1.05 },
+            },
+            .proj = .{ .tex = "siphon_arc", .mask = "arcane_web", .shell_kind = .sphere, .r = 0.44, .h = 0.44, .spin = 3.2, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.45, .trail_l = 1.4 },
+            .on_hit = .{
+                .{ .what = .emit, .pk = .spark, .count = 10, .speed = .{ 2.2, 5.2 }, .jitter = 0.42, .s0 = 0.20, .s1 = 0.06, .tex = "siphon_arc", .col = .b, .a = 0.80, .k = 1.08 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 1.2, .r_mul = 0.85, .dur = 0.45, .tex = "evolution_sigil", .col = .b, .a = 0.74, .k = 1.0, .toon = true, .ramp = .mark },
+            },
+            .area = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .r = 1.1, .r_mul = 0.8, .h = 1.4, .dur = 0.40, .tex = "gravity_veil", .mask = "arcane_web", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.76, .k = 1.05 },
+                .{ .what = .emit, .pk = .star, .count = 10, .speed = .{ 1.5, 4.0 }, .jitter = 0.45, .s0 = 0.24, .s1 = 0.08, .tex = "hexcore", .col = .b, .a = 0.78, .k = 1.05 },
+            },
+            .field = .{ .tex = "gravity_veil", .mask = "arcane_web", .shell_kind = .curtain, .ground_tex = "evolution_sigil", .h = 2.4, .spin = 0.9, .scroll = .{ 1.0, 0.3 }, .mscale = 1.7, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .off_head, .r = 0.48, .h = 2.2, .h_mul = 0.55, .dur = 0.34, .tex = "death_ray", .mask = "arcane_web", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.84, .k = 1.12, .ramp = .strike },
+            },
+            .release = .{
+                .{ .what = .fissure, .r = 2.6, .h = 0.8, .fwd = 1.6, .dur = 0.55, .col = .b, .a = 0.78, .k = 1.05 },
+                .{ .what = .emit, .pk = .spark, .count = 12, .fwd = 1.6, .speed = .{ 2.5, 6.0 }, .jitter = 0.45, .s0 = 0.22, .s1 = 0.06, .tex = "death_ray", .col = .b, .a = 0.80, .k = 1.08 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .tornado, .r = 2.1, .h = 3.8, .spin = 3.2, .dur = 0.62, .tex = "gravity_veil", .mask = "arcane_web", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.80, .k = 1.08 },
+            },
+            .release = .{
+                .{ .what = .shock, .r = 3.6, .dur = 0.38, .col = .b, .a = 0.76, .k = 1.05, .shake = 0.32 },
+                .{ .what = .stamp, .r = 1.5, .r_mul = 0.8, .dur = 0.80, .tex = "evolution_sigil", .spin = 0.6, .col = .b, .a = 0.75, .k = 1.0, .toon = true, .ramp = .mark },
+            },
+            .area = .{
+                .{ .what = .emit, .pk = .star, .count = 12, .speed = .{ 2.0, 5.0 }, .jitter = 0.50, .s0 = 0.26, .s1 = 0.08, .tex = "hexcore", .col = .b, .a = 0.78, .k = 1.08 },
+            },
+        },
+    },
+    .hit = .{ .tex = "hex_discharge", .slash_tex = "siphon_arc", .scale = 1.15, .toon = true, .col = .b },
+}

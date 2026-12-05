@@ -3,6 +3,7 @@ const std = @import("std");
 const math = @import("math");
 const game = @import("sim/game.zig");
 const vfx = @import("vfx.zig");
+const zon_play = @import("vfx_zon_play.zig");
 const style = @import("style.zig");
 const fx_shard = @import("recipes_shard.zig");
 const fx_glint = @import("recipes_glint.zig");
@@ -88,7 +89,11 @@ pub fn damage(v: *Vfx, g: *game.Game, d: anytype) void {
 
     v.overlay = true;
     defer v.overlay = false;
-    if (by_hero) signature(v, sh.?.kind, hit, size, d.crit, d.basic and d.style == null);
+    if (by_hero) {
+        const hk = sh.?.kind;
+        const handled = @intFromEnum(hk) >= data.core_hero_count and zon_play.onHit(v, g, hk, d.src, hit, hit_p, push, size, d.crit, d.basic and d.style == null);
+        if (!handled) signature(v, hk, hit, size, d.crit, d.basic and d.style == null);
+    }
     if (built and by_hero) {
         chips(v, hit_p, push, 2, style.slate, 0.14);
         v.emit(.{ .kind = .smoke, .n = 2, .p = hit, .dir = fwd, .speed = .{ 0.6, 1.8 }, .spread = 0.55, .up = 0.45, .drag = 3.2, .life = .{ 0.25, 0.45 }, .s0 = 0.20 * size, .s1 = 0.52 * size, .col = k3(style.mist, 0.65), .alpha = 0.26, .add = 0, .over = false });
@@ -100,36 +105,37 @@ pub fn damage(v: *Vfx, g: *game.Game, d: anytype) void {
         }
     }
     switch (d.dtype) {
-        .physical => if (d.basic and by_hero) switch (sh.?.kind) {
-            .warden => wardenBasic(v, hit, hit_p, fwd, push, size, power, d.crit, big),
-            .ash => ashBasic(v, hit, hit_p, push, size, power, d.crit, big),
-            .pyre => pyreBasic(v, hit, hit_p, fwd, push, size, power, d.crit, big),
-            .shard => fx_shard.hit(v, .shard_q, hit, hit_p, fwd, push, size * 0.85, d.crit),
-            .glint => fx_glint.hit(v, .glint_q, hit, fwd, push, size * 0.85, d.crit),
-            .plume => {
+        .physical => if (d.basic and by_hero) switch (@intFromEnum(sh.?.kind)) {
+            0 => wardenBasic(v, hit, hit_p, fwd, push, size, power, d.crit, big),
+            1 => ashBasic(v, hit, hit_p, push, size, power, d.crit, big),
+            2 => pyreBasic(v, hit, hit_p, fwd, push, size, power, d.crit, big),
+            3 => fx_shard.hit(v, .shard_q, hit, hit_p, fwd, push, size * 0.85, d.crit),
+            4 => fx_glint.hit(v, .glint_q, hit, fwd, push, size * 0.85, d.crit),
+            5 => {
                 fx_plume.hit(v, .plume_q, hit, fwd, push, size * 0.85);
                 if (d.crit) critBurst(v, hit, hit_p, push, if (v.rnd() < 0.5) -1 else 1, size);
             },
-            .cord => {
+            6 => {
                 fx_cord.hit(v, .cord_w, hit, fwd, push, size * 0.85);
                 if (d.crit) critBurst(v, hit, hit_p, push, if (v.rnd() < 0.5) -1 else 1, size);
             },
-            .grit => {
+            7 => {
                 fx_grit.hit(v, .grit_w, hit, hit_p, fwd, push, size * 0.90);
                 if (d.crit) critBurst(v, hit, hit_p, push, if (v.rnd() < 0.5) -1 else 1, size);
             },
-            .soot => {
+            8 => {
                 fx_soot.hit(v, .soot_w, hit, fwd, size * 0.85);
                 if (d.crit) critBurst(v, hit, hit_p, push, if (v.rnd() < 0.5) -1 else 1, size);
             },
-            .storm => {
+            9 => {
                 fx_storm.hit(v, .storm_q, hit, fwd, push, size * 0.85);
                 if (d.crit) critBurst(v, hit, hit_p, push, if (v.rnd() < 0.5) -1 else 1, size);
             },
-            .brawl => {
+            10 => {
                 fx_brawl.hit(v, .brawl_q, hit, hit_p, fwd, push, size * 0.90);
                 if (d.crit) critBurst(v, hit, hit_p, push, if (v.rnd() < 0.5) -1 else 1, size);
             },
+            else => physical(v, hit, hit_p, fwd, push, size, power, full, d.crit, big),
         } else physical(v, hit, hit_p, fwd, push, size, power, full, d.crit, big),
         .magic => {
             v.halo(hit, 0.95 * size, k3(style.ui.magic, 1.1), 0.22);
@@ -146,34 +152,40 @@ pub fn damage(v: *Vfx, g: *game.Game, d: anytype) void {
 
 /// Every hero's blow leaves its own textured mark on the target (src/vfxtex/<hero>.zig `.hit`).
 const hit_tex = blk: {
-    var t: [data.hero_count]vfx.Tex = undefined;
-    for (std.enums.values(data.HeroKind), 0..) |k, i| t[i] = vfx.tex(@field(vfx.vt, @tagName(k)), .hit, .{ .erode = 0.55 });
+    var t: [data.core_hero_count]vfx.Tex = undefined;
+    for (0..data.core_hero_count) |i| {
+        const k: data.HeroKind = @enumFromInt(i);
+        t[i] = vfx.tex(@field(vfx.vt, @tagName(k)), .hit, .{ .erode = 0.55 });
+    }
     break :blk t;
 };
 /// Each hero's basic-attack silhouette (crescent, claw, needle, fist...), flashed where the blow lands.
 const strike_tex = blk: {
-    var t: [data.hero_count]vfx.Tex = undefined;
-    for (std.enums.values(data.HeroKind), 0..) |k, i| {
+    var t: [data.core_hero_count]vfx.Tex = undefined;
+    for (0..data.core_hero_count) |i| {
+        const k: data.HeroKind = @enumFromInt(i);
         const S = @field(vfx.vt, @tagName(k));
         t[i] = if (@hasField(S.T, "strike")) vfx.tex(S, .strike, .{ .erode = 0.5 }) else vfx.tex(S, .slash, .{ .erode = 0.5 });
     }
     break :blk t;
 };
 fn signature(v: *Vfx, k: data.HeroKind, hit: Vec3, size: f32, crit: bool, basic: bool) void {
-    const col = style.hue[@intFromEnum(k)];
+    const base = @intFromEnum(data.visualBase(k));
+    const col = data.hero(k).color;
     const big: f32 = if (crit) 1.4 else 1;
-    if (basic) v.sprite(hit, strike_tex[@intFromEnum(k)], 0.6 * size * big, 1.3 * size * big, 0.16, k3(col, 1.1), 0.85, (v.rnd() - 0.5) * 2);
-    v.sprite(hit, hit_tex[@intFromEnum(k)], 0.45 * size * big, 1.15 * size * big, 0.17, k3(col, 1.15), 0.95, 0.3);
+    if (basic) v.sprite(hit, strike_tex[base], 0.6 * size * big, 1.3 * size * big, 0.16, k3(col, 1.1), 0.85, (v.rnd() - 0.5) * 2);
+    v.sprite(hit, hit_tex[base], 0.45 * size * big, 1.15 * size * big, 0.17, k3(col, 1.15), 0.95, 0.3);
     // A crit shatters a skin of light around the point of impact.
     if (crit) v.shell(.{ .kind = .sphere, .c = hit, .r = 0.62 * size, .h = 0, .dur = 0.24, .col = k3(col, 1.1), .tex = vfx.tex(vfx.vt.shared, .veil, .{ .erode = 0.6, .flow = 1.2 }).masked(vfx.tex(vfx.vt.shared, .pan_grain, .{}), .{ .scroll = .{ 0.4, 0.8 } }), .ramp = &vfx.ramp.strike, .s0 = 0.3, .spin = 0.6, .wrap = 2, .rim = 1.4, .seed = v.rnd() });
     v.emit(.{ .kind = .smoke, .n = 1, .p = hit, .up = 0.3, .drag = 3, .life = .{ 0.3, 0.45 }, .s0 = 0.25 * size, .s1 = 0.7 * size, .col = k3(style.mist, 0.7), .alpha = 0.3, .add = 0, .spin = 1, .over = false, .tex = vfx.tex(vfx.vt.shared, .dust, .{ .erode = 0.6 }) });
 }
 
 fn targetSurface(g: *game.Game, dst: game.Entity, u: *const game.comp.Unit) f32 {
-    if (g.w.get(dst, .hero)) |h| return switch (h.kind) {
-        .warden, .storm, .brawl => 0.90,
-        .ash, .shard, .glint, .plume, .cord => 0.48,
-        .pyre, .grit, .soot => 0.62,
+    if (g.w.get(dst, .hero)) |h| return switch (@intFromEnum(h.kind)) {
+        0, 9, 10 => 0.90,
+        1, 3, 4, 5, 6 => 0.48,
+        2, 7, 8 => 0.62,
+        else => 0.58,
     };
     return u.radius * toM;
 }
@@ -216,6 +228,10 @@ fn heroSkillHit(v: *Vfx, sh: *const game.comp.Hero, st: data.Style, hit: Vec3, p
             if (crit) critBurst(v, hit, p, push, if (v.rnd() < 0.5) -1 else 1, size);
         },
         .mend => physical(v, hit, p, fwd, push, size, power, true, crit, big),
+        .arc_slash, .bolt_magic, .bolt_phys, .zone_magic, .zone_phys, .dash_strike, .buff_shield, .buff_haste, .wall_field, .summon_cast, .ult_burst, .ult_control => {
+            signature(v, sh.kind, hit, size, crit, false);
+            physical(v, hit, p, fwd, push, size, power, true, crit, big);
+        },
     }
 }
 

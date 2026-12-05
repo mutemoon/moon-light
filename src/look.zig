@@ -457,7 +457,7 @@ fn fx(a: *App, topic: []const u8, kind: Kind) !void {
 
 fn primeKit(g: *game.Game, kind: Kind) void {
     const k = &g.w.get(g.player, .hero).?.kit;
-    switch (kind) { .warden => k.cracks = game.kits.crackCap(g.w.get(g.player, .health).?.max) * 0.8, .ash => k.ash.stacks = 90, .pyre => k.pyre.passive_cd = 0, .shard => k.shard.passive_stacks = 3, .glint => k.glint.vital_t = 4, .plume => k.plume.stacks = 4, .cord => k.cord.shield_cd = 0, .grit => k.grit.wrath_t = 5, .soot => k.soot.aura_t = 4, .storm => k.storm.passive_icd = 0, .brawl => k.brawl.grit = 500 }
+    switch (@intFromEnum(kind)) { 0 => k.cracks = game.kits.crackCap(g.w.get(g.player, .health).?.max) * 0.8, 1 => k.ash.stacks = 90, 2 => k.pyre.passive_cd = 0, 3 => k.shard.passive_stacks = 3, 4 => k.glint.vital_t = 4, 5 => k.plume.stacks = 4, 6 => k.cord.shield_cd = 0, 7 => k.grit.wrath_t = 5, 8 => k.soot.aura_t = 4, 9 => k.storm.passive_icd = 0, 10 => k.brawl.grit = 500, else => k.dyn.stacks.count = 3 }
 }
 
 /// The ground alone: lanes, embankments, the ford, the court.
@@ -554,7 +554,13 @@ fn glowSheet(a: *App, topic: []const u8) !void {
 fn uiSheet(a: *App, topic: []const u8) !void {
     var s: Sheet = .{ .app = a, .cols = 2, .tw = 960, .th = 540 };
     try warm(a, 0.5);
-    try s.add("select");
+    try s.add("home");
+    a.client.page = .draft;
+    try warm(a, 0.2);
+    try s.add("draft");
+    a.client.page = .heroes;
+    try warm(a, 0.2);
+    try s.add("heroes");
     try match(a, .warden, 300, null);
     try s.add("hud");
     a.hud.shop_open = true;
@@ -618,8 +624,6 @@ fn train(a: *App, topic: []const u8) !void {
     try s.finish(topic);
 }
 
-/// The one sheet to check before calling anything done.
-/// The widest view the scroll wheel can reach: `zoom:Z` frames the field at camera distance Z.
 fn zoomSheet(a: *App, topic: []const u8, z: f32) !void {
     var s: Sheet = .{ .app = a, .cols = 1, .tw = 1200, .th = 675 };
     try match(a, .warden, 3, null);
@@ -644,13 +648,12 @@ fn smoke(a: *App, topic: []const u8) !void {
     try s.finish(topic);
 }
 
-/// A dive: standing at the range ring, the shot in flight, the hit, then blinking out.
 fn tower(a: *App, topic: []const u8) !void {
     var s: Sheet = .{ .app = a, .cols = 2, .tw = 800, .th = 450 };
     try sandbox(a, .warden);
     a.hide_ui = false;
     const g = a.g;
-    const spot = game.map.turned(game.map.tower(1, 0)); // enemy mid outer
+    const spot = game.map.turned(game.map.tower(1, 0));
     const reach = game.data.tower_stats.range + 65;
     const dir = Vec2.init(-1, -1).norm();
     g.teleport(g.player, spot.add(dir.mul(reach + 60)));
@@ -675,7 +678,6 @@ fn tower(a: *App, topic: []const u8) !void {
     try s.finish(topic);
 }
 
-/// Frame cost of the worst case we ship: late game, everyone mid. Present is vsynced, so ~16.7 ms means "fits".
 fn bench(a: *App) !void {
     try match(a, .warden, 780, u(53, 53));
     const V = struct { n: []const u8, x: f32, y: f32 };
@@ -689,10 +691,7 @@ fn bench(a: *App) !void {
         const ms = @as(f64, @floatFromInt(t0.durationTo(clock.now(a.io)).nanoseconds)) / 1e6 / n;
         var inst: usize = 0;
         var verts: usize = 0;
-        for (a.scene.skinned, 0..) |l, i| {
-            inst += l.items.len;
-            verts += l.items.len * a.r.heads[i].vertex_count;
-        }
+        for (a.scene.skinned, 0..) |l, i| { inst += l.items.len; verts += l.items.len * a.r.heads[i].vertex_count; }
         std.debug.print("bench {s:<10} {d:.2} ms/frame, {d} instances, {d}k vertices, {d} particles, {d} decals\n", .{ v.n, ms, inst, verts / 1000, a.scene.particles.items.len, a.scene.decals.items.len });
     }
 }

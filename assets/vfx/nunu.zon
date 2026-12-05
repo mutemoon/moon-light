@@ -1,0 +1,94 @@
+.{
+    .accent = .mist,
+    .textures = .{
+        .{ .name = "snow_wisp", .toon = true, .layers = .{
+            .{ .prim = .{ .wind_spiral = .{ .arms = 3, .tight = 2.2, .blades = 3, .gap = 0.28 } }, .warp = 0.04 },
+            .{ .prim = .{ .snowflake = .{ .branches = 6, .spread = 0.68, .thick = 0.042, .crystal = 0.30 } }, .op = .add, .scale = 0.72, .rot = 0.45, .weight = 0.52 },
+        } },
+        .{ .name = "big_snowball", .toon = true, .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.6, .width = 0.54, .hole = 0.14, .fibres = 16 } } },
+            .{ .prim = .{ .smoke = .{ .grow = 0.58, .warp = 0.55, .lumps = 4, .thin = 0.65, .rise = 0.18 } }, .op = .add, .weight = 0.62 },
+            .{ .prim = .{ .snowflake = .{ .branches = 6, .spread = 0.80, .thick = 0.045, .crystal = 0.34 } }, .op = .max, .scale = 0.78, .rot = 0.3 },
+        } },
+        .{ .name = "snow_pellet", .toon = true, .layers = .{
+            .{ .prim = .{ .snowflake = .{ .branches = 6, .spread = 0.76, .thick = 0.046, .crystal = 0.35 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.0, .breakup = 0.32, .wisps = 5 } }, .op = .add, .scale = 0.88, .weight = 0.45 },
+        } },
+        .{ .name = "zero_storm", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 0, .crack_w = 0.032, .streaks = 12, .base = 0.62, .film = 0.20 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 5, .tight = 2.8, .width = 0.46, .hole = 0.20, .fibres = 18 } }, .op = .add, .weight = 0.58 },
+            .{ .prim = .{ .snowflake = .{ .branches = 8, .spread = 0.86, .thick = 0.038, .crystal = 0.32 } }, .op = .add, .scale = 0.82, .weight = 0.42 },
+        } },
+        .{ .name = "blizzard_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 8, .ny = 5, .sharp = 2.1, .width = 0.07 } } },
+        } },
+        .{ .name = "yeti_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .snowflake = .{ .branches = 6, .spread = 0.78, .thick = 0.045, .crystal = 0.32 } } },
+            .{ .prim = .{ .smoke = .{ .grow = 0.52, .warp = 0.5, .lumps = 3, .thin = 0.68 } }, .op = .add, .weight = 0.45 },
+            .{ .prim = .{ .burst = .{ .spikes = 7, .long = 0.88, .short = 0.42, .width = 0.085 } }, .op = .add, .rot = 0.22, .weight = 0.5 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "snow_wisp", .count = 2, .orbit_r = 0.88, .up = 0.30, .speed = 2.4, .size = 0.34, .spin = 1.5, .col = .b, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.15, .h = 0.48, .dur = 0.26, .tex = "yeti_hit", .col = .b, .col2 = .c, .k = 1.0, .a = 0.78, .ink = true, .toon = true, .ramp = .strike },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .glow, .pt = .chest, .count = 10, .r = 0.75, .speed = .{ 1.8, 4.2 }, .jitter = 0.45, .s0 = 0.28, .tex = "snow_wisp", .col = .b, .col2 = .c, .k = 1.0, .a = 0.74 },
+                .{ .what = .sprite, .pt = .chest, .r = 0.95, .dur = 0.32, .tex = "snow_pellet", .col = .b, .col2 = .c, .k = 1.0, .a = 0.74, .toon = true },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 1.05, .dur = 0.28, .tex = "yeti_hit", .col = .b, .col2 = .c, .k = 1.0, .a = 0.78, .toon = true },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .sphere, .pt = .ground, .fwd = 1.0, .r = 0.72, .h = 0.85, .dur = 0.35, .tex = "big_snowball", .mask = "blizzard_mask", .distort = true, .col = .b, .col2 = .c, .k = 1.0, .a = 0.78, .ink = true, .toon = true, .spin = 3.0 },
+                .{ .what = .stamp, .r = 1.1, .fwd = 1.0, .dur = 0.45, .tex = "snow_wisp", .col = .c, .k = 0.92, .a = 0.62, .toon = true },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .smoke, .count = 12, .fwd = 1.2, .r = 1.0, .speed = .{ 2, 5 }, .jitter = 0.55, .s0 = 0.36, .tex = "big_snowball", .col = .c, .col2 = .b, .k = 0.95, .a = 0.66, .shake = 0.25 },
+            },
+            .proj = .{ .tex = "big_snowball", .mask = "blizzard_mask", .shell_kind = .sphere, .r = 0.92, .h = 1.2, .spin = 3.2, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.76, .trail_l = 2.2 },
+            .area = .{
+                .{ .what = .shell, .shell_kind = .dome, .r = 2.2, .h = 2.0, .dur = 0.48, .tex = "big_snowball", .mask = "blizzard_mask", .distort = true, .col = .b, .col2 = .c, .k = 1.05, .a = 0.78, .ink = true, .toon = true },
+                .{ .what = .stamp, .r = 2.1, .dur = 0.80, .tex = "snow_pellet", .col = .b, .k = 0.95, .a = 0.65, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .pk = .smoke, .count = 14, .r = 1.4, .speed = .{ 2.2, 5.5 }, .jitter = 0.58, .s0 = 0.38, .tex = "big_snowball", .col = .c, .col2 = .b, .k = 0.95, .a = 0.68 },
+                .{ .what = .shock, .r = 3.2, .dur = 0.36, .col = .c, .k = 1.0, .a = 0.72, .shake = 0.32 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.50, .dur = 0.18, .tex = "snow_pellet", .col = .b, .col2 = .c, .k = 1.0, .a = 0.74, .toon = true },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .sliver, .pt = .grip, .count = 9, .fwd = 1.0, .speed = .{ 3.5, 6.5 }, .jitter = 0.46, .s0 = 0.20, .tex = "snow_pellet", .col = .b, .col2 = .c, .k = 1.0, .a = 0.72 },
+            },
+            .proj = .{ .tex = "snow_pellet", .mask = "blizzard_mask", .shell_kind = .sphere, .r = 0.36, .h = 0.6, .spin = 4.0, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.34, .trail_l = 1.3 },
+            .area = .{
+                .{ .what = .stamp, .r = 1.4, .dur = 0.65, .tex = "snow_pellet", .col = .b, .k = 0.95, .a = 0.66, .toon = true, .ramp = .mark },
+                .{ .what = .shell, .shell_kind = .ring_band, .r = 1.3, .h = 0.65, .dur = 0.42, .tex = "snow_wisp", .col = .b, .col2 = .c, .k = 1.0, .a = 0.76, .ink = true, .toon = true, .spin = 2.0 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .dome, .pt = .chest, .r = 1.45, .h = 2.1, .dur = 0.55, .tex = "zero_storm", .mask = "blizzard_mask", .distort = true, .col = .b, .col2 = .c, .k = 1.0, .a = 0.78, .ink = true, .toon = true },
+                .{ .what = .stamp, .r = 2.6, .dur = 0.75, .tex = "snow_pellet", .col = .b, .k = 0.92, .a = 0.62, .toon = true, .ramp = .mark },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .tornado, .r = 2.6, .h = 3.0, .dur = 0.65, .tex = "zero_storm", .mask = "blizzard_mask", .distort = true, .col = .b, .col2 = .c, .k = 1.08, .a = 0.82, .ink = true, .toon = true, .spin = 2.6 },
+                .{ .what = .shock, .r = 4.0, .dur = 0.42, .col = .c, .k = 1.05, .a = 0.78, .shake = 0.38 },
+                .{ .what = .emit, .pk = .smoke, .count = 16, .r = 2.0, .speed = .{ 2.5, 6 }, .jitter = 0.60, .s0 = 0.45, .tex = "big_snowball", .col = .c, .col2 = .b, .k = 1.0, .a = 0.68 },
+            },
+            .field = .{ .tex = "zero_storm", .mask = "blizzard_mask", .shell_kind = .tornado, .ground_tex = "big_snowball", .h = 3.0, .spin = 1.8, .scroll = .{ 1.5, 0.5 }, .mscale = 2.0, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .c },
+            .area = .{
+                .{ .what = .stamp, .r = 2.7, .dur = 0.95, .tex = "big_snowball", .col = .b, .k = 0.95, .a = 0.66, .toon = true, .spin = 0.7, .ramp = .mark },
+                .{ .what = .shell, .shell_kind = .dome, .r = 2.7, .h = 2.4, .dur = 0.50, .tex = "zero_storm", .mask = "blizzard_mask", .distort = true, .col = .c, .col2 = .b, .k = 1.05, .a = 0.76, .ink = true, .toon = true },
+            },
+        },
+    },
+    .hit = .{ .tex = "yeti_hit", .slash_tex = "snow_wisp", .scale = 1.10, .toon = true, .col = .b },
+}

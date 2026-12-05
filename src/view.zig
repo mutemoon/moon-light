@@ -90,6 +90,23 @@ pub const Camera = struct {
         c.vp = Mat4.perspective(0.62, asp, 0.1, 80).mul(Mat4.lookAt(c.eye, at, .init(0, 1, 0)));
     }
 
+    /// Scenic drifting vista over the live Moon Canyon for the Home screen.
+    pub fn homeVista(c: *Camera, aspect: f32, time: f32) void {
+        c.at = .{ .x = 1650 + @sin(time * 0.09) * 180, .y = 1650 + @cos(time * 0.07) * 180 };
+        c.zoom = 17.5;
+        c.pitch = 0.74;
+        c.up0 = 0.7;
+        c.lift = gy(c.at.mul(to_m));
+        c.update(aspect);
+    }
+
+    /// Full-aspect studio framing for Draft and Hero Library showcases.
+    pub fn studioFramed(c: *Camera, aspect: f32, pan: f32, fy: f32, fd: f32) void {
+        const at = stage.add(.init(pan, fy, 0));
+        c.eye = at.add(.init(0, fd * 0.06, fd));
+        c.vp = Mat4.perspective(0.62, aspect, 0.1, 80).mul(Mat4.lookAt(c.eye, at, .init(0, 1, 0)));
+    }
+
     /// Screen pixel -> point on the ground plane.
     pub fn pick(c: *const Camera, mx: f32, my: f32, w: f32, h: f32) Vec2 {
         const t = @tan(fov / 2);
@@ -369,6 +386,7 @@ pub fn build(g: *Game, b_in: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f
             b.light(.init(mp.x, y + 1.4, -mp.y), style.k(style.ember, 0.9 + 0.25 * breath(time, mp)), 5.0);
         }
     }
+    if (g.arena_radius > 0) b.ring(Vec2.init(map.wf * 0.5, map.hf * 0.5).mul(to_m), g.arena_radius * to_m, 0.25, style.gold, 0.75);
     var q = g.w.query(&.{ .unit, .pos });
     while (q.next()) |row| {
         const u = row.get(.unit);
@@ -396,7 +414,7 @@ pub fn build(g: *Game, b_in: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f
                 const strike: f32 = if (t.target.isNone()) 0 else std.math.clamp(1 - since / 0.3, 0, 1);
                 anim.tower(b, u.team, t.tier, p, time, t.vulnerable, 1 - hp.hp / hp.max, strike, aim_at, pose.hit);
                 // Warn the player when in range of a hostile tower.
-                if (u.team != state.side) if (g.w.get(g.player, .pos)) |pp| {
+                if (!g.no_tower_attack and u.team != state.side) if (g.w.get(g.player, .pos)) |pp| {
                     const rr = (row.w.get(row.e, .stats).?.range + g.w.get(g.player, .unit).?.radius) * to_m; // same test as towerSystem
                     const d = pp.p.mul(to_m).dist(p);
                     if (d < rr + 4) b.ring(p, rr, 0.14, enemy, if (t.target.eql(g.player)) 0.95 else 0.4 * std.math.clamp((rr + 4 - d) / 4, 0.2, 1));
@@ -410,6 +428,22 @@ pub fn build(g: *Game, b_in: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f
                 const hp = g.w.get(row.e, .health).?;
                 const gate = map.waypoint(g.w.get(row.e, .tower).?.lane, u.team, 1).mul(to_m);
                 anim.barracks(b, u.team, p, gate.sub(p).angle(), u.alive, 1 - hp.hp / hp.max, pose.hit);
+            },
+            .summon => {
+                if (g.w.get(row.e, .summon)) |sm| {
+                    b.ring(p, 0.52, 0.07, teamColor(u.team), 0.7);
+                    switch (sm.kind) {
+                        .clone => {
+                            const okind = if (g.w.get(sm.owner, .hero)) |oh| oh.kind else .ash;
+                            anim.hero(b, okind, u.team, p, face, pose, fx.anims.get(row.e), dt, 0.22);
+                        },
+                        .turret, .soldier => {
+                            anim.minion(b, .ranged, u.team, true, p, face, pose);
+                            b.light(.init(p.x, gy(p) + 0.9, -p.y), style.k(teamColor(u.team), 0.8), 3.0);
+                        },
+                        .pet => anim.minion(b, .melee, u.team, true, p, face, pose),
+                    }
+                } else anim.minion(b, .melee, u.team, false, p, face, pose);
             },
             else => if (u.kind.wild()) anim.wild(b, u.kind, p, face, pose) else anim.minion(b, u.kind, u.team, u.empowered, p, face, pose),
         }
@@ -435,17 +469,39 @@ pub fn build(g: *Game, b_in: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f
         const t = std.math.clamp((f.t + alpha * game.dt) / f.dur, 0, 1);
         switch (f.kind) {
             .ring => {
-                b.ring(p, R * (1 - t) + 0.1, 0.10, f.color, 1 - t);
-                b.decalX(p, R, R, f.color, (1 - t) * 0.5, .glow, 0, 0, 0.06, 1, t, 0);
+                const rr = @min(R, 9.0);
+                b.ring(p, rr * (1 - t) + 0.1, 0.10, f.color, 1 - t);
+                b.decalX(p, rr, rr, f.color, (1 - t) * 0.5, .glow, 0, 0, 0.06, 1, t, 0);
             },
-            else => {
-                b.decalX(p, R * 1.6, R * 1.6, f.color, 1, .shock, 0, 0, 0.07, 1, t, 0);
-                b.decalX(p, R, R, f.color, 1 - t, .dial, 0, 1, 0.07, 1, t, 2);
+            .burst => {
+                const br = @min(R, 7.5);
+                b.decalX(p, br * 1.15, br * 1.15, f.color, (1 - t) * 0.80, .shock, 0, 0, 0.07, 1, t, 0);
                 for (0..10) |i| { // vertical light streaks
                     const a = hash(i) * std.math.tau;
-                    const d = R * 0.8 * @sqrt(hash(i + 9));
+                    const d = br * 0.75 * @sqrt(hash(i + 9));
                     b.s.particles.append(b.gpa, .{ .pos_size = .{ p.x + @cos(a) * d, gy(p) + 0.6 + t * 2, -p.y + @sin(a) * d, 0.05 }, .color = .{ f.color[0] * 2, f.color[1] * 2, f.color[2] * 2, 1 - t }, .axis = .{ 0, 0.9 * (1 - t) + 0.1, 0, 0 }, .param = .{ 1, 0, t, 1 } }) catch {};
                 }
+            },
+            .cone => {
+                const cr = @min(@max(R, 0.8), 14.0);
+                const half_ang = if (f.width > 0.05 and f.width < std.math.pi)
+                    (if (f.width > 1.35) f.width * 0.5 else f.width)
+                else
+                    0.55;
+                b.decalX(p, cr, cr, f.color, (1 - t) * 0.55, .cone, f.dir, half_ang, 0.06, 1, t, 0);
+                b.decalX(p, cr, cr, f.color, (1 - t) * 0.82, .arc, f.dir, half_ang, 0.07, 1, t, 0);
+            },
+            .beam, .arrow => {
+                const p2 = f.to.mul(to_m);
+                const has_to = (f.to.x != 0 or f.to.y != 0) and p2.dist(p) > 0.15;
+                const ang = if (has_to) p2.sub(p).angle() else f.dir;
+                const len = @min(if (has_to) p2.dist(p) else @max(R, 0.8), 24.0);
+                const mid = p.add(Vec2.fromAngle(ang).mul(len * 0.5));
+                const raw_w = if (f.width > 1.0 and f.width < 350.0) f.width * to_m * 0.65 else if (has_to) R else @min(R * 0.35, 1.5);
+                const hw = std.math.clamp(raw_w, 0.22, 2.2);
+                const alpha_scale: f32 = if (f.kind == .beam) 0.75 else 0.65;
+                b.decalX(mid, len * 0.5, hw, f.color, (1 - t) * alpha_scale, .strip, ang, 0, 0.12, 1, t, 0);
+                b.decalX(mid, len * 0.5, hw * 0.36, style.moon, (1 - t) * alpha_scale * 0.72, .strip, ang, 0, 0.15, 1, t, 0);
             },
         }
     }
@@ -454,13 +510,21 @@ pub fn build(g: *Game, b_in: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f
 
 /// Hero-select stage: full-detail models on lit pedestals.
 pub fn showcase(b: Builder, time: f32, hovered: ?usize, offset: usize) void {
-    tiles(b, .{ .x = Camera.stage.x, .y = -Camera.stage.z }, 60);
     const off = @min(offset, data.hero_count - 3);
-    for (0..3) |i| {
-        const idx = off + i;
+    showcaseKinds(b, time, hovered, .{
+        @fromBackingInt(@intCast(off)),
+        @fromBackingInt(@intCast(off + 1)),
+        @fromBackingInt(@intCast(off + 2)),
+    });
+}
+
+/// Renders three specified heroes on the hero-select pedestals.
+pub fn showcaseKinds(b: Builder, time: f32, hovered: ?usize, kinds: [3]data.HeroKind) void {
+    tiles(b, .{ .x = Camera.stage.x, .y = -Camera.stage.z }, 60);
+    for (kinds, 0..) |kind, i| {
+        const idx = @intFromEnum(kind);
         const f = slotOffset(i);
         const o = Camera.stage.add(.init(f * 3.7, 0, 0));
-        const kind: data.HeroKind = @fromBackingInt(@intCast(idx));
         const col = data.hero(kind).color;
         const hot: f32 = if (hovered == idx) 1 else 0;
         b.prop(.pedestal, Mat4.trs(o, pi2 / 4, 0, .init(0.95, 1, 0.95)), col);
@@ -488,6 +552,32 @@ pub fn single(b: Builder, st: Stage, time: f32) void {
     b.light(o.add(.init(-1.6, 2.2, 1.8)), style.k(style.ember, 0.4), 4);
     b.light(o.add(.init(1.4, 2.4, -1.6)), .{ col[0] * 0.9, col[1] * 0.9, col[2] * 0.9 }, 4);
 }
+
+/// Interactive single-hero turntable stage for 5v5 Draft and Hero Library.
+pub fn stageHero(b: Builder, kind: data.HeroKind, time: f32, yaw: f32, clip_slot: ?u8, clip_t: f32, side: u8) void {
+    const o = Camera.stage;
+    tiles(b, .{ .x = o.x, .y = -o.z }, 60);
+    const col = data.hero(kind).color;
+    b.prop(.pedestal, Mat4.trs(o, 0.4 + yaw * 0.2, 0, .init(1.05, 1, 1.05)), style.lacquer);
+    b.decalX(.{ .x = o.x, .y = -o.z }, 1.5, 1.5, col, 0.65, .dial, 0, 1, 0.07, 1, 0, 0);
+    const pose: anim.Pose = .{ .time = time };
+    var rp = anim.idlePose(kind, pose);
+    if (clip_slot) |slot| if (slot < 4) {
+        const clip = anim.clips(kind).casts[slot];
+        if (clip_t >= 0 and clip_t < clip.length()) {
+            rp = rig.lerp(rp, clip.sample(clip_t), clip.weight(clip_t));
+        }
+    };
+    const ang = -pi2 + 0.35 + yaw;
+    anim.heroPosed(b, kind, state.color(side), Mat4.translate(o.x, 0, o.z).mul(Mat4.rotY(ang)).mul(Mat4.scale(1.32, 1.32, 1.32)), rp, pose, 0);
+    b.light(o.add(.init(-1.8, 2.4, 2.0)), style.k(style.ember, 0.45), 4.5);
+    b.light(o.add(.init(1.6, 2.6, -1.5)), .{ col[0] * 0.95, col[1] * 0.95, col[2] * 0.95 }, 4.5);
+    for (0..10) |j| {
+        const a = hash(j * 17) * std.math.tau + time * 0.25;
+        const t = @mod(time * 0.16 + hash(j * 11), 1);
+        b.s.particles.append(b.gpa, .{ .pos_size = .{ o.x + @cos(a) * 1.4, t * 3.2, o.z + @sin(a) * 1.4, 0.03 }, .color = .{ col[0] * 1.5, col[1] * 1.5, col[2] * 1.5, @sin(t * std.math.pi) }, .axis = .{ 0, 0, 0, 0 }, .param = .{ 0, 0, t, 1 } }) catch {};
+    }
+}
 /// Horizontal slot of hero `i` on the select stage, centred.
 pub fn slotOffset(i: usize) f32 {
     return state.slotOffset(i);
@@ -499,9 +589,12 @@ pub fn aim(b: Builder, p0: Vec2, cursor0: Vec2, a: *const data.Ability) void {
     view_aim.draw(b, p0, cursor0, a, null);
 }
 
-/// Hero-aware aim preview (reflects stateful combos such as Q stages, Plume E1-E2 link, Shard R2).
+/// Hero-aware aim preview (reflects stateful combos, alternate forms, and stolen ultimates).
 pub fn aimHero(b: Builder, p0: Vec2, cursor0: Vec2, h: *const game.comp.Hero, slot: u8) void {
-    if (slot < 4) view_aim.draw(b, p0, cursor0, &data.hero(h.kind).abilities[slot], h);
+    if (slot < 4) {
+        const sp = game.spellbook.resolveSlot(h, slot);
+        view_aim.draw(b, p0, cursor0, sp.def, h);
+    }
 }
 
 test "sight fade: an enemy fades in on entering, leaves a ghost at its last seen spot, and never ghosts unseen" {

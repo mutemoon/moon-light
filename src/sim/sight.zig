@@ -6,8 +6,11 @@ const map = @import("map.zig");
 const comp = @import("components.zig");
 const data = @import("data.zig");
 const Game = @import("game.zig").Game;
+const types = @import("types.zig");
+const jungle = @import("jungle.zig");
 const wards = @import("wards.zig");
 const Vec2 = math.Vec2;
+const dt = types.dt;
 
 /// Sight grid size: the map in metres, one cell each.
 pub const n = @as(usize, @intFromFloat(map.width / map.unit_per_m));
@@ -19,6 +22,7 @@ pub fn reachOf(k: data.UnitKind) f32 {
         .hero => 1400,
         .tower, .core, .barracks => 900,
         .melee, .ranged, .siege => 800,
+        .summon => 600,
         else => 0,
     };
 }
@@ -170,6 +174,66 @@ pub fn inSight(g: *const Game, team: u8, p: Vec2) bool {
         const dx = cx - @as(V, e.x[i..][0..8].*);
         const dy = cy - @as(V, e.y[i..][0..8].*);
         if (@reduce(.Or, dx * dx + dy * dy <= @as(V, e.lim[i..][0..8].*))) return true;
+    }
+    return false;
+}
+
+/// Seen from below only when an enemy is this close (centre to centre).
+pub const ledge_sight: f32 = 350;
+
+pub fn coverSystem(g: *Game) void {
+    var climbed: [2]bool = @splat(false); // an enemy stands on [team]'s high ground
+    var cq = g.w.query(&.{ .unit, .pos, .mover });
+    while (cq.next()) |r| {
+        const on = map.terrain.plateau(r.get(.pos).p.mul(1 / map.unit_per_m));
+        const u = r.get(.unit);
+        if (u.team == jungle.neutral) continue;
+        u.sheltered = u.alive and on == u.team + 1;
+        if (u.alive and on != 0 and on != u.team + 1) climbed[on - 1] = true;
+    }
+    // Living walkers as flat lists for the ledge test (it reads nothing this pass writes).
+    const cap = comp.Mover.max_count + 8;
+    var wx: [cap]f32 = undefined;
+    var wy: [cap]f32 = undefined;
+    var wt: [cap]u8 = undefined;
+    var wn: usize = 0;
+    var lq = g.w.query(&.{ .unit, .pos, .mover });
+    while (lq.next()) |r| {
+        const u = r.get(.unit);
+        if (!u.alive) continue;
+        wx[wn] = r.get(.pos).p.x;
+        wy[wn] = r.get(.pos).p.y;
+        wt[wn] = u.team;
+        wn += 1;
+    }
+    for (wn..wn + 8) |i| {
+        wx[i] = std.math.inf(f32);
+        wy[i] = 0;
+        wt[i] = 255;
+    }
+    var sq = g.w.query(&.{ .unit, .pos, .mover });
+    while (sq.next()) |r| {
+        const u = r.get(.unit);
+        if (!u.sheltered) continue;
+        u.sheltered = !climbed[u.team] and !enemyNear(wx[0 .. wn + 8], wy[0 .. wn + 8], wt[0 .. wn + 8], r.get(.pos).p, u.team, ledge_sight);
+    }
+    var q = g.w.query(&.{ .unit, .pos, .mover });
+    while (q.next()) |r| {
+        const u = r.get(.unit);
+        u.brush = map.terrain.brushAt(r.get(.pos).p.mul(1 / map.unit_per_m));
+        u.reveal = @max(0, u.reveal - dt);
+    }
+}
+
+/// `enemyWithin` over flat lists padded to whole vectors.
+fn enemyNear(xs: []const f32, ys: []const f32, ts: []const u8, p: Vec2, team: u8, range: f32) bool {
+    const V = @Vector(8, f32);
+    var i: usize = 0;
+    while (i + 8 <= xs.len) : (i += 8) {
+        const dx = @as(V, xs[i..][0..8].*) - @as(V, @splat(p.x));
+        const dy = @as(V, ys[i..][0..8].*) - @as(V, @splat(p.y));
+        const foe = @as(@Vector(8, u8), ts[i..][0..8].*) != @as(@Vector(8, u8), @splat(team));
+        if (@reduce(.Or, foe & (@sqrt(dx * dx + dy * dy) < @as(V, @splat(range))))) return true;
     }
     return false;
 }

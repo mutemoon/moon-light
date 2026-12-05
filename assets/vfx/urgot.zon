@@ -1,0 +1,82 @@
+.{
+    .accent = .flame,
+    .textures = .{
+        .{ .name = "corrosive_shell", .toon = true, .layers = .{
+            .{ .prim = .{ .gear_cog = .{ .teeth = 8, .outer = 0.82, .inner = 0.46, .bore = 0.20 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.90, .short = 0.45, .width = 0.09, .jag = 0.26 } }, .op = .add, .rot = 0.20, .weight = 0.54 },
+        } },
+        .{ .name = "purge_lock", .toon = true, .layers = .{
+            .{ .prim = .{ .crosshair = .{ .ring_r = 0.78, .gap = 0.14, .ticks = 8, .thick = 0.04 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.52, .w = 0.05, .breaks = 0.20, .ticks = 4 } }, .op = .max },
+        } },
+        .{ .name = "chain_drill", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .chain_rune = .{ .links = 5, .thick = 0.08, .ring = 0.82, .runes = 6 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.34, .head = 0.22, .tail = 1.70, .fibres = 12, .split = 0.25 } }, .op = .add, .weight = 0.55 },
+        } },
+        .{ .name = "dread_shield", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 6, .crack_w = 0.04, .streaks = 12, .base = 0.80, .film = 0.24 } } },
+            .{ .prim = .{ .gear_cog = .{ .teeth = 6, .outer = 0.74, .inner = 0.40, .bore = 0.18 } }, .op = .add, .rot = 0.15, .weight = 0.45 },
+        } },
+        .{ .name = "grinder_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .grain, .nx = 7, .ny = 5, .sharp = 2.7, .width = 0.09 } } },
+        } },
+        .{ .name = "grind_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 5, .sharp = 0.68, .chip = 0.35, .long = 0.94 } } },
+            .{ .prim = .{ .gear_cog = .{ .teeth = 6, .outer = 0.76, .inner = 0.42 } }, .op = .add, .rot = 0.30, .weight = 0.50 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "purge_lock", .count = 1, .orbit_r = 0.85, .up = 0.35, .speed = 1.7, .size = 0.32, .spin = 1.4, .col = .b, .toon = true },
+        .{ .pt = .ground, .tex = "corrosive_shell", .shell_kind = .ring_band, .orbit_r = 0.0, .up = 0.06, .speed = 1.2, .size = 0.46, .spin = 1.8, .col = .a, .ink = true, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.52, .dur = 0.18, .tex = "corrosive_shell", .col = .b, .k = 1.0, .a = 0.76, .toon = true },
+            },
+            .proj = .{ .tex = "corrosive_shell", .mask = "grinder_mask", .shell_kind = .sphere, .r = 0.48, .h = 0.60, .spin = 4.2, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.40, .trail_l = 1.4 },
+            .area = .{
+                .{ .what = .stamp, .r = 1.65, .dur = 0.75, .tex = "purge_lock", .col = .b, .col2 = .a, .k = 1.0, .a = 0.72, .toon = true, .ramp = .mark },
+                .{ .what = .shock, .r = 2.5, .dur = 0.32, .col = .b, .k = 1.04, .a = 0.76, .shake = 0.22 },
+                .{ .what = .fissure, .r = 1.6, .dur = 0.70, .col = .b, .k = 0.96, .a = 0.68 },
+                .{ .what = .emit, .pk = .spark, .count = 10, .r = 1.0, .speed = .{ 2.5, 6.0 }, .jitter = 0.46, .s0 = 0.20, .tex = "grind_hit", .col = .b, .col2 = .a, .k = 1.0, .a = 0.72 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 1.35, .dur = 0.28, .tex = "purge_lock", .col = .b, .k = 0.98, .a = 0.70, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.55, .h = 0.55, .dur = 0.36, .tex = "purge_lock", .col = .b, .col2 = .a, .k = 1.02, .a = 0.78, .ink = true, .toon = true, .spin = 3.2 },
+                .{ .what = .emit, .pk = .spark, .pt = .chest, .count = 12, .r = 1.1, .speed = .{ 3.0, 7.2 }, .jitter = 0.45, .s0 = 0.18, .tex = "grind_hit", .col = .b, .col2 = .c, .k = 1.02, .a = 0.74 },
+            },
+            .field = .{ .tex = "purge_lock", .mask = "grinder_mask", .shell_kind = .ring_band, .ground_tex = "corrosive_shell", .h = 1.5, .spin = 2.2, .scroll = .{ 1.4, 0.3 }, .mscale = 1.9, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 2, .dur = 0.30, .col = .b },
+                .{ .what = .shell, .shell_kind = .dome, .pt = .chest, .r = 1.30, .h = 1.85, .dur = 0.45, .tex = "dread_shield", .mask = "grinder_mask", .distort = true, .col = .a, .col2 = .b, .k = 1.02, .a = 0.76, .ink = true, .toon = true },
+            },
+            .field = .{ .tex = "dread_shield", .mask = "grinder_mask", .shell_kind = .dome, .ground_tex = "corrosive_shell", .h = 1.9, .spin = 1.0, .scroll = .{ 0.8, 0.4 }, .mscale = 1.7, .ink = true, .toon = true, .distort = true, .col = .a, .col2 = .b },
+            .area = .{
+                .{ .what = .shock, .r = 2.4, .dur = 0.30, .col = .b, .k = 1.04, .a = 0.76, .shake = 0.25 },
+                .{ .what = .fissure, .r = 1.5, .dur = 0.65, .col = .b, .k = 0.96, .a = 0.70 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.65, .dur = 0.28, .tex = "chain_drill", .col = .b, .col2 = .a, .k = 1.06, .a = 0.80, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.48, .h = 1.5, .h_mul = 0.75, .dur = 0.30, .tex = "chain_drill", .mask = "grinder_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.08, .a = 0.82, .ink = true, .toon = true, .ramp = .strike },
+            },
+            .proj = .{ .tex = "chain_drill", .mask = "grinder_mask", .shell_kind = .beam, .r = 0.50, .h = 1.8, .spin = 5.5, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.48, .trail_l = 1.8 },
+            .area = .{
+                .{ .what = .shell, .shell_kind = .pillar, .r = 1.25, .h = 3.6, .dur = 0.45, .tex = "chain_drill", .mask = "grinder_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.08, .a = 0.82, .ink = true, .toon = true },
+                .{ .what = .shock, .r = 3.4, .dur = 0.38, .col = .b, .k = 1.06, .a = 0.78, .shake = 0.34 },
+                .{ .what = .fissure, .r = 2.0, .dur = 0.85, .col = .b, .k = 1.0, .a = 0.74 },
+            },
+        },
+    },
+    .hit = .{ .tex = "grind_hit", .slash_tex = "corrosive_shell", .scale = 1.15, .toon = true, .col = .b },
+}

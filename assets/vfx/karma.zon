@@ -1,0 +1,79 @@
+.{
+    .accent = .sprout,
+    .textures = .{
+        .{ .name = "spirit_lotus", .toon = true, .layers = .{
+            .{ .prim = .{ .lotus = .{ .petals = 8, .open = 0.82, .width = 0.20, .core = 0.22 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.86, .w = 0.038, .breaks = 0.18, .ticks = 8 } }, .op = .max },
+        } },
+        .{ .name = "mantra_fan", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.28, .radius = 0.84, .thick = 0.28, .fibres = 14, .hollow = 0.40 } } },
+            .{ .prim = .{ .lotus = .{ .petals = 6, .open = 0.72, .width = 0.22, .core = 0.18 } }, .op = .add, .scale = 0.65, .weight = 0.50 },
+        } },
+        .{ .name = "soulflare_dome", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.04, .streaks = 10, .base = 0.62, .film = 0.18 } } },
+            .{ .prim = .{ .chain_rune = .{ .links = 4, .thick = 0.06, .ring = 0.82, .runes = 6 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "karma_mandala", .toon = true, .layers = .{
+            .{ .prim = .{ .lotus = .{ .petals = 8, .open = 0.88, .width = 0.18, .core = 0.18 } } },
+            .{ .prim = .{ .chain_rune = .{ .links = 6, .thick = 0.055, .ring = 0.88, .runes = 8 } }, .op = .max },
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.84, .short = 0.42 } }, .op = .add, .weight = 0.38 },
+        } },
+        .{ .name = "inner_flame", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.28, .head = 0.20, .tail = 1.5, .fibres = 12, .split = 0.20 } } },
+            .{ .prim = .{ .fox_flame = .{ .tails = 3, .curl = 0.48, .spread = 0.68, .core = 0.32 } }, .op = .add, .scale = 0.68, .weight = 0.46 },
+        } },
+        .{ .name = "spirit_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 7, .ny = 4, .sharp = 2.3, .width = 0.055 } } },
+        } },
+        .{ .name = "karma_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .lotus = .{ .petals = 6, .open = 0.78, .width = 0.22 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.90, .short = 0.44 } }, .op = .add, .weight = 0.52 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "mantra_fan", .count = 2, .orbit_r = 0.70, .up = 0.30, .speed = 1.7, .size = 0.32, .spin = 1.2, .col = .b, .toon = true },
+        .{ .pt = .off_head, .tex = "spirit_lotus", .count = 1, .orbit_r = 0.45, .up = 0.45, .speed = -1.2, .size = 0.28, .spin = 0.9, .col = .c, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.48, .dur = 0.20, .tex = "spirit_lotus", .col = .b, .col2 = .a, .a = 0.74, .k = 1.0, .toon = true },
+            },
+            .proj = .{ .tex = "inner_flame", .mask = "spirit_mask", .shell_kind = .sphere, .r = 0.48, .spin = 3.5, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.48, .trail_l = 1.6 },
+            .area = .{
+                .{ .what = .stamp, .r = 1.2, .r_mul = 0.88, .dur = 0.65, .tex = "karma_mandala", .col = .b, .col2 = .a, .a = 0.72, .toon = true, .spin = 0.6 },
+                .{ .what = .shell, .shell_kind = .dome, .r = 1.1, .r_mul = 0.80, .h = 1.6, .dur = 0.55, .tex = "soulflare_dome", .mask = "spirit_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.65 },
+                .{ .what = .shock, .r = 2.6, .dur = 0.30, .col = .b, .a = 0.68 },
+                .{ .what = .emit, .pk = .flame, .count = 10, .jitter = 0.42, .speed = .{ 2.0, 4.8 }, .s0 = 0.24, .a = 0.72, .tex = "spirit_lotus", .col = .b, .col2 = .c },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.44, .dur = 0.20, .tex = "mantra_fan", .col = .b, .a = 0.72, .toon = true },
+            },
+            .field = .{ .tex = "soulflare_dome", .mask = "spirit_mask", .shell_kind = .ring_band, .ground_tex = "karma_mandala", .h = 1.6, .spin = 1.4, .scroll = .{ 1.0, 0.35 }, .mscale = 1.7, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.25, .h = 0.45, .dur = 0.45, .tex = "spirit_lotus", .col = .b, .col2 = .c, .a = 0.70, .toon = true, .spin = 1.6 },
+                .{ .what = .emit, .pk = .glow, .count = 8, .jitter = 0.38, .speed = .{ 1.5, 3.5 }, .s0 = 0.22, .a = 0.66, .tex = "spirit_lotus", .col = .b },
+            },
+        },
+        .{
+            .release = .{
+                .{ .what = .shell, .shell_kind = .dome, .pt = .chest, .r = 1.30, .h = 1.85, .dur = 0.50, .tex = "soulflare_dome", .mask = "spirit_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.68, .k = 0.98 },
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.65, .h = 0.50, .dur = 0.45, .tex = "karma_mandala", .col = .b, .a = 0.66, .toon = true, .spin = 1.5 },
+                .{ .what = .stamp, .r = 1.35, .dur = 0.50, .tex = "karma_mandala", .col = .b, .a = 0.60, .toon = true },
+                .{ .what = .emit, .pk = .star, .count = 10, .jitter = 0.42, .speed = .{ 2.0, 4.5 }, .s0 = 0.22, .a = 0.70, .tex = "spirit_lotus", .col = .c, .col2 = .b },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .head, .r = 1.55, .h = 0.55, .tilt = 0.35, .dur = 0.45, .tex = "karma_mandala", .col = .b, .col2 = .c, .a = 0.76, .k = 1.05, .toon = true, .spin = 2.0 },
+            },
+            .release = .{
+                .{ .what = .stamp, .r = 1.45, .dur = 0.55, .tex = "karma_mandala", .col = .b, .a = 0.64, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .pk = .flame, .count = 12, .jitter = 0.45, .speed = .{ 2.0, 4.6 }, .s0 = 0.25, .a = 0.72, .tex = "spirit_lotus", .col = .b, .col2 = .c },
+            },
+        },
+    },
+    .hit = .{ .tex = "karma_hit", .slash_tex = "mantra_fan", .scale = 1.08, .toon = true, .col = .b },
+}

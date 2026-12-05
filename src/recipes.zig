@@ -4,7 +4,9 @@ const math = @import("math");
 const game = @import("sim/game.zig");
 const state = @import("view_state.zig");
 const Builder = @import("gfx/builder.zig").Builder;
+const anim = @import("anim.zig");
 const vfx = @import("vfx.zig");
+const zon_play = @import("vfx_zon_play.zig");
 const style = @import("style.zig");
 const data = game.data;
 const map = game.map;
@@ -45,38 +47,44 @@ fn kindOf(g: *Game, e: game.Entity) data.HeroKind {
 pub fn event(v: *Vfx, g: *Game, ev: game.Event) void {
     switch (ev) {
         .damage => |d| hits.damage(v, g, d),
-        .cast => |c| switch (kindOf(g, c.src)) {
-            .warden => warden.cast(v, g, c),
-            .ash => ash.cast(v, g, c),
-            .pyre => pyre.cast(v, g, c),
-            .shard => fx_shard.cast(v, g, c),
-            .glint => fx_glint.cast(v, g, c),
-            .plume => fx_plume.cast(v, g, c),
-            .cord => fx_cord.cast(v, g, c),
-            .grit => fx_grit.cast(v, g, c),
-            .soot => fx_soot.cast(v, g, c),
-            .storm => fx_storm.cast(v, g, c),
-            .brawl => fx_brawl.cast(v, g, c),
+        .cast => |c| switch (@intFromEnum(kindOf(g, c.src))) {
+            0 => warden.cast(v, g, c),
+            1 => ash.cast(v, g, c),
+            2 => pyre.cast(v, g, c),
+            3 => fx_shard.cast(v, g, c),
+            4 => fx_glint.cast(v, g, c),
+            5 => fx_plume.cast(v, g, c),
+            6 => fx_cord.cast(v, g, c),
+            7 => fx_grit.cast(v, g, c),
+            8 => fx_soot.cast(v, g, c),
+            9 => fx_storm.cast(v, g, c),
+            10 => fx_brawl.cast(v, g, c),
+            else => if (!zon_play.cast(v, g, kindOf(g, c.src), c)) v.anims.get(c.src).play(anim.clips(kindOf(g, c.src)).casts[c.slot]),
         },
-        .release => |c| switch (kindOf(g, c.src)) {
-            .warden => warden.release(v, g, c),
-            .ash => ash.release(v, g, c),
-            .pyre => pyre.release(v, g, c),
-            .shard => fx_shard.release(v, g, c),
-            .glint => fx_glint.release(v, g, c),
-            .plume => fx_plume.release(v, g, c),
-            .cord => fx_cord.release(v, g, c),
-            .grit => fx_grit.release(v, g, c),
-            .soot => fx_soot.release(v, g, c),
-            .storm => fx_storm.release(v, g, c),
-            .brawl => fx_brawl.release(v, g, c),
+        .release => |c| switch (@intFromEnum(kindOf(g, c.src))) {
+            0 => warden.release(v, g, c),
+            1 => ash.release(v, g, c),
+            2 => pyre.release(v, g, c),
+            3 => fx_shard.release(v, g, c),
+            4 => fx_glint.release(v, g, c),
+            5 => fx_plume.release(v, g, c),
+            6 => fx_cord.release(v, g, c),
+            7 => fx_grit.release(v, g, c),
+            8 => fx_soot.release(v, g, c),
+            9 => fx_storm.release(v, g, c),
+            10 => fx_brawl.release(v, g, c),
+            else => if (!zon_play.release(v, g, kindOf(g, c.src), c)) {
+                const cp = wm(c.p);
+                v.flash(at(cp, 0.9), 0.7, c.a.color, 0.16);
+                v.halo(at(cp, 0.7), @max(c.a.radius * toM, 0.9), c.a.color, 0.25);
+            },
         },
         .cancel => |c| v.anims.get(c.src).clip = null,
         .area => |a| switch (kindOf(g, a.src)) {
             .warden => warden.area(v, g, a),
             .ash => ash.area(v, a),
             .pyre => pyre.area(v, a),
-            else => {
+            else => if (!zon_play.area(v, g, kindOf(g, a.src), a)) {
                 const p = wm(a.p);
                 v.shock(p, a.radius * toM, 0.35, a.a.color);
                 v.light(at(p, 1.0), k3(a.a.color, 2.0), a.radius * toM + 2.0, 0.3);
@@ -107,6 +115,37 @@ pub fn event(v: *Vfx, g: *Game, ev: game.Event) void {
         },
         .gold => |x| if (x.hero.eql(g.player)) v.motes(at(wm(x.p), 0.8), 5, 0.4, gold, 1.8),
         .heal => {},
+        .proj_interact => |ev_pi| {
+            const ip = at(wm(ev_pi.p), 1.0);
+            switch (ev_pi.kind) {
+                .block => {
+                    v.halo(ip, 0.9, moon, 0.35);
+                    v.shards(wm(ev_pi.p), 0.25, 6, moon, 3.0, 0.15);
+                },
+                .intercept => {
+                    v.flash(ip, 1.1, moon, 0.2);
+                    v.halo(ip, 0.95, style.ui.sprout, 0.35);
+                },
+                .reflect => {
+                    v.shock(wm(ev_pi.p), 2.2, 0.35, gold);
+                    v.motes(ip, 12, 0.7, gold, 2.2);
+                    v.light(ip, k3(gold, 2.5), 5, 0.4);
+                },
+            }
+        },
+        .form_swap => |fs| if (g.w.get(fs.src, .pos)) |p| {
+            const col = data.hero(kindOf(g, fs.src)).color;
+            const wp = wm(p.p);
+            v.dial(wp, 1.8, 0.7, col, 0.9);
+            v.motes(at(wp, 0.6), 14, 0.8, col, 2.0);
+        },
+        .morph => |mp| if (g.w.get(mp.src, .pos)) |p| {
+            const wp = wm(p.p);
+            const col = if (mp.start) style.lumen else gold;
+            v.dial(wp, 2.1, 0.8, col, 1);
+            v.mist(wp, 0.6, 8, 2.2);
+            v.motes(at(wp, 0.5), 16, 0.9, col, 2.4);
+        },
     }
 }
 
@@ -127,7 +166,7 @@ fn onShot(v: *Vfx, g: *Game, s: anytype) void {
         },
         .hero => {},
         .melee => v.arc(sp, 1.2, s.dir, 0.8, 0.2, moon, 0.35, 0.6),
-        .ranged, .core, .barracks, .blue_buff, .wolf_big, .wolf, .turtle, .red_buff, .hen_big, .hen, .bug_big, .bug, .dragon, .baron => {},
+        .ranged, .summon, .core, .barracks, .blue_buff, .wolf_big, .wolf, .turtle, .red_buff, .hen_big, .hen, .bug_big, .bug, .dragon, .baron => {},
     }
 }
 
@@ -170,9 +209,99 @@ fn onKill(v: *Vfx, k: anytype) void {
 pub fn frame(v: *Vfx, g: *Game, b: Builder, alpha: f32, dt: f32) void {
     projectiles(v, g, b, alpha, dt);
     zones(v, g, b);
+    fields(v, g, b);
     units(v, g, b, alpha, dt);
+    zon_play.stepAfterimages(b, dt);
     structures(v, g, b, dt);
     ambient(v, dt);
+}
+
+fn fields(v: *Vfx, g: *Game, b: Builder) void {
+    for (g.fields.list) |f| {
+        if (f.kind == .none) continue;
+        if (zon_play.field(v, b, g, &f)) continue;
+        const p = wm(f.p);
+        const col = state.color(@intCast(f.team & 1));
+        switch (f.kind) {
+            .block_proj => {
+                const seg = wm(f.p2).sub(p);
+                const mid = p.lerp(wm(f.p2), 0.5);
+                const half = @max(seg.len() * 0.5, 0.5);
+                b.decalX(mid, half, @max(f.half_width * toM, 0.50), moon, 0.80, .strip, seg.angle(), 0, 0.9, 1, 0, 1);
+                b.decalX(mid, half, @max(f.half_width * toM * 0.45, 0.25), style.ui.sprout, 0.65, .strip, seg.angle(), 0, 1.3, 1, 0, 1);
+                v.light(at(mid, 1.1), k3(moon, 1.6), 4.5, 0.05);
+            },
+            .intercept_first_proj => {
+                const seg = wm(f.p2).sub(p);
+                const mid = p.lerp(wm(f.p2), 0.5);
+                const half = @max(seg.len() * 0.5, 0.5);
+                b.decalX(mid, half, @max(f.half_width * toM, 0.48), col, 0.80, .strip, seg.angle(), 0, 0.85, 1, 0, 1);
+            },
+            .reflect_proj => {
+                const r = @max(f.radius * toM, 1.2);
+                b.decalX(p, r, r, gold, 0.35, .dial, 0, 1, 0.12, 1, g.time, 0);
+                b.ring(p, r, 0.14, gold, 0.85);
+            },
+            .ground_zone => {
+                const r = @max(f.radius * toM, 1.0);
+                b.decalX(p, r, r, col, 0.24, .disc, 0, 0, 0.05, 0, 0, 0);
+                b.ring(p, r, 0.09, col, 0.60);
+            },
+            .arena_cage, .realm_isolate => {
+                const r = @max(f.radius * toM, 1.8);
+                const rim_col = if (f.kind == .realm_isolate) gold else col;
+                b.ring(p, r, 0.16, rim_col, 0.85);
+                for (0..6) |i| {
+                    const ang = @as(f32, @floatFromInt(i)) * (std.math.tau / 6.0);
+                    const pp = p.add(Vec2.fromAngle(ang).mul(r));
+                    b.decalX(pp, 0.45, 0.45, rim_col, 0.65, .glow, 0, 0, 0.2, 1, 0, 0);
+                }
+            },
+            .tether => {
+                const op = if (g.w.get(f.owner, .pos)) |po| wm(po.p) else p;
+                const tp = if (g.w.get(f.target, .pos)) |pt| wm(pt.p) else wm(f.p2);
+                const seg = tp.sub(op);
+                if (seg.len() > 0.1) {
+                    b.decalX(op.lerp(tp, 0.5), seg.len() * 0.5, 0.18, col, 0.85, .strip, seg.angle(), 0, 0.85, 1, 0, 1);
+                }
+            },
+            .trap => {
+                if (f.team != state.side and !state.reveal and !g.inSight(state.side, f.p)) continue;
+                const r = @max(f.radius * toM, 0.6);
+                b.ring(p, r, 0.09, col, 0.70);
+                b.decalX(p, r * 0.45, r * 0.45, col, 0.55, .glow, 0, 0, 0.1, 1, 0, 0);
+            },
+            .barrel => {
+                const r = @max(f.radius * toM, 0.8);
+                b.ring(p, r, 0.10, style.ember, 0.72);
+                b.decalX(p, 0.55, 0.55, style.ember, 0.65, .glow, 0, 0, 0.2, 1, 0, 0);
+            },
+            .pickup => {
+                const r = @max(f.radius * toM, 0.65);
+                b.ring(p, r, 0.10, gold, 0.80);
+                b.decalX(p, r * 0.6, r * 0.6, style.lumen, 0.60, .glow, 0, 0, 0.2, 1, 0, 0);
+            },
+            .terrain_wall => {
+                if (f.shape == .segment) {
+                    const seg = wm(f.p2).sub(p);
+                    const half = @max(seg.len() * 0.5, 0.5);
+                    b.decalX(p.lerp(wm(f.p2), 0.5), half, @max(f.half_width * toM, 0.55), col, 0.82, .strip, seg.angle(), 0, 0.9, 0, 0, 1);
+                } else {
+                    const r = @max(f.radius * toM, 0.7);
+                    const s = std.math.clamp(r * 0.85, 0.55, 1.5);
+                    b.decalX(p, r, r, col, 0.45, .disc, 0, 0, 0.05, 0, 0, 0);
+                    b.ring(p, r, 0.12, col, 0.82);
+                    b.prop(.boulder, Mat4.trs(at(p, 0), f.p.x, 0, .init(s, s * 1.35, s)), col);
+                }
+            },
+            .corpse => {
+                b.ring(p, 0.95, 0.11, style.lumen, 0.85);
+                b.decalX(p, 0.65, 0.65, style.lumen, 0.65, .glow, 0, 0, 0.25, 1, 0, 0);
+                v.light(at(p, 0.9), k3(style.lumen, 1.5), 4.0, 0.05);
+            },
+            .none => {},
+        }
+    }
 }
 
 fn projectiles(v: *Vfx, g: *Game, b: Builder, alpha: f32, dt: f32) void {
@@ -195,9 +324,11 @@ fn projectiles(v: *Vfx, g: *Game, b: Builder, alpha: f32, dt: f32) void {
         const w = at(p, h);
         const col = pr.color;
         if (pr.ability != null) {
-            v.part1(w, 1.3, k3(col, 1.2));
-            b.decalX(p.sub(Vec2.fromAngle(face).mul(1.3)), 1.7, 0.6, col, 0.9, .trail, face, 0, h, 1, 0, 2);
-            b.light(w, k3(col, 2), 5);
+            if (!zon_play.projectile(v, b, g, pr, w, p, face, h)) {
+                v.part1(w, 1.3, k3(col, 1.2));
+                b.decalX(p.sub(Vec2.fromAngle(face).mul(1.3)), 1.7, 0.6, col, 0.9, .trail, face, 0, h, 1, 0, 2);
+                b.light(w, k3(col, 2), 5);
+            }
         } else if (is_tower) {
             const tc = state.color(@intCast(pr.team));
             v.part1(w, 0.6, k3(moon, 1.6));
@@ -248,18 +379,19 @@ fn units(v: *Vfx, g: *Game, b: Builder, alpha: f32, dt: f32) void {
             const team = row.get(.unit).team;
             const st = v.anims.get(row.e);
             const dash: ?f32 = if (m.dash_t > 0 and (h.kind != .warden or m.dash_slot < 4)) m.dash_vel.angle() else null;
-            switch (h.kind) {
-                .warden => warden.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
-                .ash => ash.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
-                .pyre => pyre.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
-                .shard => fx_shard.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
-                .glint => fx_glint.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
-                .plume => fx_plume.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
-                .cord => fx_cord.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
-                .grit => fx_grit.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
-                .soot => fx_soot.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
-                .storm => fx_storm.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
-                .brawl => fx_brawl.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
+            switch (@intFromEnum(h.kind)) {
+                0 => warden.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
+                1 => ash.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
+                2 => pyre.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
+                3 => fx_shard.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
+                4 => fx_glint.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
+                5 => fx_plume.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
+                6 => fx_cord.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
+                7 => fx_grit.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
+                8 => fx_soot.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
+                9 => fx_storm.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
+                10 => fx_brawl.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
+                else => _ = zon_play.live(v, b, g, h, row.e, team, p, ps.face, dash, dt),
             }
             if (h.recall > 0) {
                 const f = h.recall / game.recall_time;

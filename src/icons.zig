@@ -4,16 +4,16 @@ const data = @import("sim/data.zig");
 pub fn ability(s: data.Style) u8 {
     return switch (s) {
         .cleave, .mend, .charge, .sunder, .whet, .whirl, .vault, .grove, .pyre_q, .pyre_w, .pyre_e, .pyre_r => @intFromEnum(s),
-        .shard_q, .glint_q, .cord_q, .grit_q => 8,
-        .shard_w, .grit_e, .soot_e, .brawl_e => 9,
-        .shard_e, .plume_q, .cord_e => 10,
+        .shard_q, .glint_q, .cord_q, .grit_q, .arc_slash, .dash_strike, .bolt_phys => 8,
+        .shard_w, .grit_e, .soot_e, .brawl_e, .zone_magic, .zone_phys, .wall_field => 9,
+        .shard_e, .plume_q, .cord_e, .bolt_magic, .summon_cast => 10,
         .shard_r, .glint_w, .plume_w => 1,
-        .glint_e, .storm_w, .brawl_q => 4,
-        .glint_r, .plume_r, .cord_r, .soot_r => 3,
+        .glint_e, .storm_w, .brawl_q, .buff_haste, .buff_shield => 4,
+        .glint_r, .plume_r, .cord_r, .soot_r, .ult_burst => 3,
         .plume_e, .cord_w, .grit_w, .soot_q, .storm_e, .brawl_w => 0,
         .soot_w => 1,
         .storm_q => 2,
-        .storm_r, .brawl_r, .grit_r => 11,
+        .storm_r, .brawl_r, .grit_r, .ult_control => 11,
     };
 }
 pub const blink: u8 = 12;
@@ -31,18 +31,19 @@ pub const hud_cs: u8 = 44;
 pub const hud_shop: u8 = 45;
 pub const hud_tower: u8 = 46;
 pub fn hero(k: data.HeroKind) u8 {
-    return switch (k) {
-        .warden => 13,
-        .ash => 14,
-        .pyre => 15,
-        .shard => 47,
-        .glint => 48,
-        .plume => 49,
-        .cord => 50,
-        .grit => 51,
-        .soot => 52,
-        .storm => 53,
-        .brawl => 54,
+    return switch (@intFromEnum(data.visualBase(k))) {
+        0 => 13,
+        1 => 14,
+        2 => 15,
+        3 => 47,
+        4 => 48,
+        5 => 49,
+        6 => 50,
+        7 => 51,
+        8 => 52,
+        9 => 53,
+        10 => 54,
+        else => 13,
     };
 }
 pub fn item(i: data.ItemId) u8 {

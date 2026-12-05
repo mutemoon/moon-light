@@ -6,12 +6,15 @@ const game = @import("game.zig");
 const types = @import("types.zig");
 const abilities = @import("abilities.zig");
 const kits = @import("kits.zig");
+const common = @import("heroes/common.zig");
 
 const Vec2 = math.Vec2;
 const Game = game.Game;
 const Entity = types.Entity;
 
 pub fn combo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
+    if (kits.aiCombo(g, e, h, st, p, slot, a, tp, vel, dist, ehp)) |handled| return handled;
+    if (@intFromEnum(h.kind) >= data.core_hero_count) return common.standardAiCombo(g, e, h, st, p, slot, a, tp, vel, dist, ehp);
     const my_hp = g.w.get(e, .health).?;
     switch (a.style) {
         .vault => if (dist > st.range + 150 and dist < 900 and kits.ash.wallAhead(g, p, tp, a.range) != null) {

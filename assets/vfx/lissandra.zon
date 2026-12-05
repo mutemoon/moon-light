@@ -1,0 +1,97 @@
+.{
+    .accent = .void_c,
+    .textures = .{
+        .{ .name = "witch_crown", .toon = true, .layers = .{
+            .{ .prim = .{ .crown = .{ .peaks = 5, .width = 0.78, .jag = 0.42, .gem = true } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.042, .breaks = 0.25, .ticks = 10, .inner = 0.48 } }, .op = .max, .rot = 0.15 },
+        } },
+        .{ .name = "dark_shard", .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 5, .sharp = 0.86, .chip = 0.28, .long = 1.38 } } },
+            .{ .prim = .{ .crack = .{ .scale = 5.5, .radial = 5, .web = 0.55, .width = 0.026, .reach = 0.92 } }, .op = .add, .weight = 0.55 },
+            .{ .prim = .{ .glow = .{ .power = 2.3, .breakup = 0.38, .wisps = 4 } }, .op = .add, .scale = 0.85, .weight = 0.35 },
+        } },
+        .{ .name = "glacial_claw", .toon = true, .layers = .{
+            .{ .prim = .{ .claw_slash = .{ .claws = 4, .curve = 0.40, .gap = 0.20, .len = 0.88 } }, .warp = 0.03 },
+            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.75, .chip = 0.22, .long = 1.15 } }, .op = .add, .scale = 0.72, .rot = 0.4, .weight = 0.48 },
+        } },
+        .{ .name = "tomb_veil", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 6, .crack_w = 0.048, .streaks = 10, .base = 0.76, .film = 0.30 } } },
+            .{ .prim = .{ .crack = .{ .scale = 6.0, .radial = 7, .web = 0.68, .width = 0.03, .reach = 0.95 } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "dark_ice_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .web, .nx = 7, .ny = 4, .sharp = 2.4, .width = 0.055 } } },
+        } },
+        .{ .name = "thrall_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 6, .sharp = 0.82, .chip = 0.3, .long = 1.15 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.90, .short = 0.42, .jag = 0.38 } }, .op = .add, .rot = 0.28, .weight = 0.58 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .head, .tex = "witch_crown", .count = 1, .orbit_r = 0.15, .up = 0.35, .speed = 1.1, .size = 0.40, .spin = 0.9, .col = .b, .toon = true },
+        .{ .pt = .chest, .tex = "dark_shard", .count = 2, .orbit_r = 0.85, .up = 0.18, .speed = 1.8, .size = 0.30, .spin = 1.6, .col = .d, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.58, .dur = 0.22, .tex = "dark_shard", .col = .b, .col2 = .d, .k = 1.0, .a = 0.76, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.42, .h = 1.3, .dur = 0.25, .tex = "dark_shard", .mask = "dark_ice_mask", .distort = true, .col = .b, .col2 = .c, .k = 1.05, .a = 0.80, .ink = true, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .pk = .sliver, .pt = .grip, .count = 10, .fwd = 1.1, .speed = .{ 3, 6 }, .jitter = 0.45, .s0 = 0.20, .tex = "dark_shard", .col = .b, .col2 = .d, .k = 1.0, .a = 0.72 },
+            },
+            .proj = .{ .tex = "dark_shard", .mask = "dark_ice_mask", .shell_kind = .beam, .r = 0.44, .h = 1.5, .spin = 2.8, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.46, .trail_l = 1.6 },
+            .area = .{
+                .{ .what = .shell, .shell_kind = .blade, .r = 1.6, .h = 0.42, .dur = 0.28, .tex = "dark_shard", .mask = "dark_ice_mask", .distort = true, .col = .b, .col2 = .c, .k = 1.0, .a = 0.76, .ink = true, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .pk = .sliver, .count = 11, .r = 1.0, .speed = .{ 3, 6.5 }, .jitter = 0.50, .s0 = 0.22, .tex = "thrall_hit", .col = .b, .col2 = .c, .k = 1.0, .a = 0.74 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 1.0, .dur = 0.26, .tex = "thrall_hit", .col = .b, .col2 = .d, .k = 1.0, .a = 0.78, .toon = true },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 1.85, .dur = 0.35, .tex = "witch_crown", .col = .b, .k = 1.0, .a = 0.72, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .r = 1.9, .h = 0.75, .dur = 0.42, .tex = "tomb_veil", .mask = "dark_ice_mask", .distort = true, .col = .b, .col2 = .c, .k = 1.05, .a = 0.80, .ink = true, .toon = true, .spin = 2.0 },
+                .{ .what = .fissure, .r = 2.0, .dur = 0.65, .col = .b, .k = 0.95, .a = 0.72 },
+                .{ .what = .shock, .r = 2.6, .dur = 0.32, .col = .b, .k = 1.0, .a = 0.70, .shake = 0.24 },
+            },
+            .area = .{
+                .{ .what = .shell, .shell_kind = .pillar, .r = 0.9, .h = 2.2, .dur = 0.45, .tex = "dark_shard", .mask = "dark_ice_mask", .distort = true, .col = .b, .col2 = .d, .k = 1.0, .a = 0.74, .ink = true, .toon = true },
+                .{ .what = .emit, .pk = .sliver, .count = 12, .r = 1.5, .speed = .{ 2.5, 5.5 }, .jitter = 0.52, .s0 = 0.24, .tex = "dark_shard", .col = .b, .col2 = .c, .k = 1.0, .a = 0.74 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 2, .dur = 0.34, .col = .b, .k = 1.0, .a = 0.74 },
+                .{ .what = .stamp, .r = 1.15, .fwd = 1.2, .dur = 0.40, .tex = "glacial_claw", .col = .b, .k = 0.95, .a = 0.66, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.5, .h = 0.48, .dur = 0.30, .tex = "glacial_claw", .mask = "dark_ice_mask", .distort = true, .col = .b, .col2 = .d, .k = 1.0, .a = 0.78, .ink = true, .toon = true, .ramp = .strike },
+            },
+            .proj = .{ .tex = "glacial_claw", .mask = "dark_ice_mask", .shell_kind = .blade, .r = 0.65, .h = 1.1, .spin = 1.4, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.62, .trail_l = 1.9 },
+            .area = .{
+                .{ .what = .stamp, .r = 1.35, .dur = 0.55, .tex = "glacial_claw", .col = .b, .k = 0.95, .a = 0.66, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .pk = .smoke, .count = 10, .r = 0.9, .speed = .{ 1.8, 4 }, .jitter = 0.55, .s0 = 0.32, .tex = "tomb_veil", .col = .b, .col2 = .d, .k = 0.92, .a = 0.62 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .pillar, .r = 1.2, .h = 3.2, .dur = 0.45, .tex = "dark_shard", .mask = "dark_ice_mask", .distort = true, .col = .b, .col2 = .c, .k = 1.05, .a = 0.80, .ink = true, .toon = true },
+                .{ .what = .fissure, .r = 2.4, .dur = 0.75, .col = .b, .k = 1.0, .a = 0.74 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .dome, .r = 2.1, .h = 2.8, .dur = 0.65, .tex = "tomb_veil", .mask = "dark_ice_mask", .distort = true, .col = .b, .col2 = .c, .k = 1.05, .a = 0.82, .ink = true, .toon = true },
+                .{ .what = .shock, .r = 3.5, .dur = 0.38, .col = .b, .k = 1.0, .a = 0.74, .shake = 0.34 },
+                .{ .what = .stamp, .r = 2.4, .dur = 0.95, .tex = "witch_crown", .col = .b, .k = 0.95, .a = 0.68, .toon = true, .ramp = .mark },
+            },
+            .field = .{ .tex = "tomb_veil", .mask = "dark_ice_mask", .shell_kind = .dome, .ground_tex = "witch_crown", .h = 2.9, .spin = 0.7, .scroll = .{ 0.9, 0.35 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .c },
+            .area = .{
+                .{ .what = .stamp, .r = 2.5, .dur = 0.90, .tex = "witch_crown", .col = .b, .k = 0.92, .a = 0.64, .toon = true, .spin = 0.4, .ramp = .mark },
+                .{ .what = .emit, .pk = .sliver, .count = 14, .r = 1.8, .speed = .{ 2.5, 6 }, .jitter = 0.56, .s0 = 0.26, .tex = "dark_shard", .col = .b, .col2 = .c, .k = 1.0, .a = 0.72 },
+            },
+        },
+    },
+    .hit = .{ .tex = "thrall_hit", .slash_tex = "glacial_claw", .scale = 1.12, .toon = true, .col = .b },
+}

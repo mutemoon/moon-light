@@ -1,0 +1,77 @@
+.{
+    .accent = .storm,
+    .textures = .{
+        .{ .name = "grimoire_seal", .toon = true, .layers = .{
+            .{ .prim = .{ .chain_rune = .{ .links = 4, .thick = 0.065, .ring = 0.82, .runes = 6 } } },
+            .{ .prim = .{ .heart_charm = .{ .size = 0.58, .hollow = 0.20, .rim = 0.08, .pulse = 0.28 } }, .op = .add, .weight = 0.55 },
+        } },
+        .{ .name = "prowl_missile", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.24, .head = 0.16, .tail = 1.6, .fibres = 10, .kink = 0.14 } } },
+            .{ .prim = .{ .heart_charm = .{ .size = 0.54, .hollow = 0.18, .rim = 0.08 } }, .op = .add, .scale = 0.70, .weight = 0.50 },
+        } },
+        .{ .name = "zoomies_dome", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.032, .streaks = 8, .base = 0.56, .film = 0.22 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.2, .width = 0.44, .hole = 0.18 } }, .op = .add, .weight = 0.42 },
+        } },
+        .{ .name = "chapter_wave", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .wave_crest = .{ .curls = 4, .foam = 0.34, .arch = 0.72, .thick = 0.12 } } },
+            .{ .prim = .{ .chain_rune = .{ .links = 4, .thick = 0.06, .ring = 0.78, .runes = 8 } }, .op = .add, .weight = 0.48 },
+        } },
+        .{ .name = "bandle_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .grain, .nx = 7, .ny = 7, .sharp = 2.1, .width = 0.10 } } },
+        } },
+        .{ .name = "yuumi_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .heart_charm = .{ .size = 0.62, .hollow = 0.16, .rim = 0.09 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.22, .outer = 0.82, .halo = 0.46 } }, .op = .add, .weight = 0.46 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "grimoire_seal", .count = 1, .orbit_r = 0.64, .up = 0.22, .speed = 1.7, .size = 0.34, .spin = 1.2, .col = .b, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.46, .dur = 0.18, .tex = "grimoire_seal", .col = .b, .col2 = .c, .a = 0.72, .toon = true },
+            },
+            .proj = .{ .tex = "prowl_missile", .mask = "bandle_mask", .shell_kind = .sphere, .r = 0.44, .spin = 3.6, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.45, .trail_l = 1.5 },
+            .release = .{
+                .{ .what = .emit, .pk = .star, .count = 8, .pt = .grip, .jitter = 0.38, .speed = .{ 2.0, 4.4 }, .s0 = 0.20, .a = 0.70, .tex = "grimoire_seal", .col = .c, .col2 = .b },
+            },
+            .on_hit = .{
+                .{ .what = .stamp, .r = 0.90, .dur = 0.42, .tex = "grimoire_seal", .col = .b, .a = 0.64, .toon = true },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 2, .dur = 0.28, .col = .b, .a = 0.74 },
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.15, .h = 0.42, .dur = 0.38, .tex = "grimoire_seal", .col = .b, .col2 = .c, .a = 0.68, .toon = true, .spin = 2.0 },
+            },
+            .release = .{
+                .{ .what = .stamp, .r = 1.05, .dur = 0.42, .tex = "grimoire_seal", .col = .b, .a = 0.60, .toon = true },
+                .{ .what = .emit, .pk = .star, .count = 8, .jitter = 0.40, .speed = .{ 1.8, 3.8 }, .s0 = 0.20, .a = 0.68, .tex = "grimoire_seal", .col = .c },
+            },
+        },
+        .{
+            .release = .{
+                .{ .what = .shell, .shell_kind = .dome, .pt = .chest, .r = 1.28, .h = 1.75, .dur = 0.50, .tex = "zoomies_dome", .mask = "bandle_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.66 },
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.40, .h = 0.42, .dur = 0.45, .tex = "grimoire_seal", .col = .c, .a = 0.64, .toon = true, .spin = 1.8 },
+                .{ .what = .emit, .pk = .glow, .count = 10, .jitter = 0.42, .speed = .{ 1.6, 3.8 }, .s0 = 0.22, .a = 0.68, .tex = "grimoire_seal", .col = .c, .col2 = .b },
+            },
+        },
+        .{
+            .field = .{ .tex = "chapter_wave", .mask = "bandle_mask", .shell_kind = .curtain, .ground_tex = "grimoire_seal", .h = 2.1, .spin = 0.6, .scroll = .{ 1.2, 0.35 }, .mscale = 1.7, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .c },
+            .cast = .{
+                .{ .what = .stamp, .r = 1.4, .fwd = 1.6, .dur = 0.45, .tex = "grimoire_seal", .col = .b, .a = 0.62, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.90, .h = 2.0, .h_mul = 0.35, .dur = 0.40, .tex = "chapter_wave", .mask = "bandle_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.74, .ramp = .strike },
+                .{ .what = .emit, .pk = .star, .count = 12, .fwd = 1.4, .jitter = 0.48, .speed = .{ 2.2, 5.0 }, .s0 = 0.24, .a = 0.72, .tex = "grimoire_seal", .col = .c, .col2 = .b },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.4, .r_mul = 0.70, .dur = 0.55, .tex = "grimoire_seal", .col = .b, .a = 0.62, .toon = true },
+                .{ .what = .shock, .r = 2.6, .dur = 0.30, .col = .b, .a = 0.66 },
+            },
+        },
+    },
+    .hit = .{ .tex = "yuumi_hit", .slash_tex = "prowl_missile", .scale = 1.05, .toon = true, .col = .b },
+}

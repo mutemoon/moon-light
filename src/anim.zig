@@ -22,7 +22,7 @@ const clips_storm = @import("clips_storm.zig");
 const clips_brawl = @import("clips_brawl.zig");
 
 pub fn heroRig(k: data.HeroKind) usize {
-    return @intFromEnum(k);
+    return @intFromEnum(data.visualBase(k));
 }
 
 /// World scale of a hero: the shared rig scale times its body size (docs/art.md 体型与步态).
@@ -36,22 +36,23 @@ pub fn heroTop(k: data.HeroKind) f32 {
 }
 
 pub fn heroAsset(k: data.HeroKind) assets.Asset {
-    return @enumFromInt(@intFromEnum(k));
+    return @enumFromInt(@intFromEnum(data.visualBase(k)));
 }
 
 pub fn clips(k: data.HeroKind) *const rig.Set {
-    return switch (k) {
-        .warden => &clips_warden.set,
-        .ash => &clips_ash.set,
-        .pyre => &clips_pyre.set,
-        .shard => &clips_shard.set,
-        .glint => &clips_glint.set,
-        .plume => &clips_plume.set,
-        .cord => &clips_cord.set,
-        .grit => &clips_grit.set,
-        .soot => &clips_soot.set,
-        .storm => &clips_storm.set,
-        .brawl => &clips_brawl.set,
+    return switch (@intFromEnum(data.visualBase(k))) {
+        0 => &clips_warden.set,
+        1 => &clips_ash.set,
+        2 => &clips_pyre.set,
+        3 => &clips_shard.set,
+        4 => &clips_glint.set,
+        5 => &clips_plume.set,
+        6 => &clips_cord.set,
+        7 => &clips_grit.set,
+        8 => &clips_soot.set,
+        9 => &clips_storm.set,
+        10 => &clips_brawl.set,
+        else => &clips_warden.set,
     };
 }
 const Builder = @import("gfx/builder.zig").Builder;

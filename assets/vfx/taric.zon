@@ -1,0 +1,81 @@
+.{
+    .accent = .ice,
+    .textures = .{
+        .{ .name = "star_gem", .toon = true, .layers = .{
+            .{ .prim = .{ .mirror_hex = .{ .facets = 6, .size = 0.84, .rays = 6, .bevel = 0.10 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.26, .outer = 0.92, .halo = 0.50 } }, .op = .add, .rot = 0.26, .weight = 0.54 },
+        } },
+        .{ .name = "bastion_crystal", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 8, .crack_w = 0.04, .streaks = 8, .base = 0.72, .film = 0.20 } } },
+            .{ .prim = .{ .mirror_hex = .{ .facets = 6, .size = 0.80, .rays = 8, .bevel = 0.08 } }, .op = .add, .weight = 0.48 },
+        } },
+        .{ .name = "dazzle_prism", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.26, .head = 0.18, .tail = 1.75, .fibres = 12, .ragged = 0.20 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 6, .inner = 0.24, .outer = 0.82, .halo = 0.45 } }, .op = .add, .scale = 0.75, .weight = 0.50 },
+        } },
+        .{ .name = "cosmic_halo", .toon = true, .layers = .{
+            .{ .prim = .{ .crown = .{ .peaks = 5, .width = 0.78, .jag = 0.32, .gem = true } } },
+            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.045, .ticks = 12, .inner = 0.55 } }, .op = .max },
+        } },
+        .{ .name = "prism_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .grain, .nx = 8, .ny = 8, .sharp = 2.4, .width = 0.10 } } },
+        } },
+        .{ .name = "gem_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .mirror_hex = .{ .facets = 6, .size = 0.76, .rays = 6, .bevel = 0.09 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.90, .short = 0.45, .width = 0.08, .jag = 0.24 } }, .op = .add, .rot = 0.20, .weight = 0.52 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "star_gem", .count = 2, .orbit_r = 0.78, .up = 0.36, .speed = 1.5, .size = 0.30, .spin = 1.2, .col = .b, .toon = true },
+        .{ .pt = .head, .tex = "cosmic_halo", .count = 1, .orbit_r = 0.50, .up = 0.45, .speed = 1.1, .size = 0.28, .spin = 0.8, .col = .c, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.70, .dur = 0.18, .tex = "star_gem", .col = .c, .col2 = .b, .k = 1.0, .a = 0.74, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.80, .h = 0.55, .dur = 0.36, .tex = "cosmic_halo", .mask = "prism_mask", .distort = true, .col = .c, .col2 = .b, .k = 1.02, .a = 0.76, .ink = true, .toon = true, .spin = 1.6 },
+                .{ .what = .emit, .pk = .star, .pt = .chest, .count = 12, .r = 1.4, .speed = .{ 1.8, 4.4 }, .jitter = 0.46, .s0 = 0.22, .tex = "star_gem", .col = .c, .col2 = .b, .k = 1.0, .a = 0.72 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.85, .dur = 0.65, .tex = "cosmic_halo", .col = .c, .col2 = .b, .k = 0.98, .a = 0.68, .toon = true, .ramp = .mark },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .dome, .pt = .chest, .r = 1.45, .h = 2.0, .dur = 0.50, .tex = "bastion_crystal", .mask = "prism_mask", .distort = true, .col = .b, .col2 = .c, .k = 1.02, .a = 0.76, .ink = true, .toon = true, .spin = 1.1 },
+            },
+            .field = .{ .tex = "bastion_crystal", .mask = "prism_mask", .shell_kind = .dome, .ground_tex = "star_gem", .h = 2.1, .spin = 0.9, .scroll = .{ 0.8, 0.4 }, .mscale = 1.9, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .c },
+            .release = .{
+                .{ .what = .stamp, .r = 1.5, .dur = 0.60, .tex = "star_gem", .col = .b, .k = 0.98, .a = 0.68, .toon = true },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .ground, .r = 0.68, .h = 2.2, .fwd = 1.6, .dur = 0.45, .tex = "dazzle_prism", .mask = "prism_mask", .distort = true, .col = .b, .col2 = .c, .k = 0.98, .a = 0.70, .ink = true, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.88, .h = 2.5, .fwd = 1.8, .dur = 0.30, .tex = "dazzle_prism", .mask = "prism_mask", .distort = true, .col = .c, .col2 = .b, .k = 1.06, .a = 0.82, .ink = true, .toon = true, .ramp = .strike },
+            },
+            .area = .{
+                .{ .what = .shock, .r = 2.5, .dur = 0.32, .col = .c, .k = 1.04, .a = 0.76, .shake = 0.24 },
+                .{ .what = .stamp, .r = 1.5, .dur = 0.70, .tex = "star_gem", .col = .c, .col2 = .b, .k = 1.0, .a = 0.70, .toon = true, .ramp = .mark },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 1.45, .h = 3.8, .dur = 0.75, .tex = "bastion_crystal", .mask = "prism_mask", .distort = true, .col = .c, .col2 = .b, .k = 1.04, .a = 0.76, .ink = true, .toon = true },
+            },
+            .field = .{ .tex = "bastion_crystal", .mask = "prism_mask", .shell_kind = .pillar, .ground_tex = "cosmic_halo", .h = 3.6, .spin = 1.1, .scroll = .{ 0.9, 0.5 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .c, .col2 = .b },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 2.1, .h = 2.6, .dur = 0.65, .tex = "bastion_crystal", .mask = "prism_mask", .distort = true, .col = .c, .col2 = .b, .k = 1.06, .a = 0.80, .ink = true, .toon = true },
+                .{ .what = .shock, .r = 3.6, .dur = 0.38, .col = .c, .k = 1.06, .a = 0.78, .shake = 0.28 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 2.2, .dur = 0.95, .tex = "cosmic_halo", .col = .c, .col2 = .b, .k = 1.02, .a = 0.72, .toon = true, .ramp = .mark },
+            },
+        },
+    },
+    .hit = .{ .tex = "gem_hit", .slash_tex = "star_gem", .scale = 1.14, .toon = true, .col = .b },
+}

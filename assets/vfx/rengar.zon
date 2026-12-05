@@ -1,0 +1,75 @@
+.{
+    .accent = .gold,
+    .textures = .{
+        .{ .name = "ferocity_claw", .toon = true, .layers = .{
+            .{ .prim = .{ .claw_slash = .{ .claws = 4, .curve = 0.46, .gap = 0.16, .len = 0.94 } }, .warp = 0.05 },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.88, .short = 0.38, .jag = 0.34 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "roar_wave", .toon = true, .layers = .{
+            .{ .prim = .{ .sound_wave = .{ .arcs = 4, .span = 1.35, .freq = 6.5, .thick = 0.052 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.82, .w = 0.055, .breaks = 0.32, .ticks = 8, .tick_len = 0.15 } }, .op = .max },
+        } },
+        .{ .name = "bola_snare", .toon = true, .layers = .{
+            .{ .prim = .{ .chain_rune = .{ .links = 3, .thick = 0.07, .ring = 0.76, .runes = 4 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 2, .tight = 2.6, .width = 0.45, .hole = 0.22, .fibres = 12 } }, .op = .add, .weight = 0.55 },
+        } },
+        .{ .name = "hunt_eye", .toon = true, .layers = .{
+            .{ .prim = .{ .crosshair = .{ .ring_r = 0.74, .gap = 0.16, .ticks = 4, .thick = 0.04 } } },
+            .{ .prim = .{ .void_eye = .{ .size = 0.62, .pupil_w = 0.08, .lashes = 8, .iris = 0.26 } }, .op = .add, .weight = 0.55 },
+        } },
+        .{ .name = "hunter_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 6, .ny = 5, .sharp = 2.2, .width = 0.06 } } },
+        } },
+        .{ .name = "savagery_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.50, .gap = 0.18, .len = 0.95 } } },
+            .{ .prim = .{ .swing = .{ .fibres = 12, .edge = 0.12, .reach = 0.85, .teeth = 0.22, .ragged = 0.35 } }, .op = .add, .weight = 0.55 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .head, .tex = "hunt_eye", .count = 1, .orbit_r = 0.15, .up = 0.45, .speed = 0.8, .size = 0.28, .spin = 0.4, .col = .b, .toon = true },
+        .{ .pt = .chest, .tex = "ferocity_claw", .shell_kind = .ring_band, .orbit_r = 0.96, .up = 0.16, .size = 0.32, .speed = 2.6, .spin = 2.0, .min_stacks = 4, .ink = true, .toon = true, .col = .b },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.44, .dur = 0.14, .col = .b, .a = 0.60, .k = 1.0 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.8, .h = 0.45, .half = 1.4, .dur = 0.24, .tex = "ferocity_claw", .mask = "hunter_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.82, .k = 1.05, .ramp = .strike },
+                .{ .what = .emit, .pk = .sliver, .count = 8, .pt = .grip, .jitter = 0.40, .speed = .{ 2.0, 5.0 }, .s0 = 0.22, .s1 = 0.10, .tex = "savagery_hit", .col = .b, .col2 = .a, .a = 0.72, .k = 1.0 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.4, .h = 0.45, .dur = 0.32, .tex = "roar_wave", .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.74, .k = 1.0, .spin = 2.2 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .dome, .r = 1.6, .r_mul = 0.75, .h = 1.9, .dur = 0.38, .tex = "roar_wave", .mask = "hunter_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.76, .k = 1.0 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.4, .r_mul = 0.90, .dur = 0.52, .tex = "roar_wave", .col = .b, .col2 = .a, .a = 0.74, .k = 1.0, .toon = true },
+                .{ .what = .shock, .r = 3.2, .dur = 0.34, .col = .b, .a = 0.70, .k = 1.0, .shake = 0.24 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.48, .dur = 0.16, .tex = "bola_snare", .col = .b, .a = 0.72, .k = 0.98, .toon = true },
+            },
+            .proj = .{ .tex = "bola_snare", .mask = "hunter_mask", .shell_kind = null, .r = 0.48, .spin = 7.5, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.40, .trail_l = 1.4 },
+            .area = .{
+                .{ .what = .stamp, .r = 1.1, .dur = 0.60, .tex = "bola_snare", .col = .b, .col2 = .a, .a = 0.74, .k = 1.0, .toon = true, .ramp = .mark },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 3, .dur = 0.40, .col = .b, .a = 0.74, .k = 0.98 },
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.7, .h = 0.50, .tilt = 0.25, .dur = 0.48, .tex = "hunt_eye", .ink = true, .toon = true, .col = .b, .col2 = .d, .a = 0.76, .k = 1.0, .spin = 1.6 },
+            },
+            .release = .{
+                .{ .what = .stamp, .r = 1.5, .dur = 0.85, .tex = "hunt_eye", .col = .b, .col2 = .d, .a = 0.76, .k = 1.0, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .pk = .smoke, .count = 10, .r = 1.1, .jitter = 0.45, .speed = .{ 1.5, 4.0 }, .s0 = 0.34, .s1 = 0.70, .add = 0, .tex = "roar_wave", .col = .d, .col2 = .b, .a = 0.68, .k = 0.92 },
+            },
+        },
+    },
+    .hit = .{ .tex = "savagery_hit", .slash_tex = "ferocity_claw", .scale = 1.15, .toon = true, .col = .b },
+}

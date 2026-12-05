@@ -1,0 +1,75 @@
+.{
+    .accent = .sprout,
+    .textures = .{
+        .{ .name = "twin_fang", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.15, .radius = 0.85, .thick = 0.28, .teeth = 0.22, .fibres = 14 } } },
+            .{ .prim = .{ .thorn_vine = .{ .vines = 2, .barbs = 5, .curl = 0.55, .thick = 0.05 } }, .op = .add, .weight = 0.48 },
+        } },
+        .{ .name = "miasma_veil", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.04, .streaks = 11, .base = 0.62, .film = 0.22 } } },
+            .{ .prim = .{ .smoke = .{ .grow = 0.60, .warp = 0.70, .lumps = 4, .thin = 0.68, .rise = 0.25 } }, .op = .add, .weight = 0.48 },
+        } },
+        .{ .name = "gaze_cone", .toon = true, .layers = .{
+            .{ .prim = .{ .void_eye = .{ .size = 0.80, .pupil_w = 0.06, .lashes = 10, .iris = 0.26 } } },
+            .{ .prim = .{ .crack = .{ .scale = 5, .radial = 7, .web = 0.60, .width = 0.025 } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "noxious_sigil", .toon = true, .layers = .{
+            .{ .prim = .{ .thorn_vine = .{ .vines = 4, .barbs = 6, .curl = 0.60, .thick = 0.05 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.045, .breaks = 0.35, .ticks = 8, .inner = 0.48 } }, .op = .max, .weight = 0.85 },
+        } },
+        .{ .name = "venom_cloud", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 5, .ny = 4, .sharp = 1.9, .width = 0.07 } } },
+        } },
+        .{ .name = "serpent_coil", .toon = true, .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.6, .width = 0.45, .hole = 0.20, .fibres = 16 } } },
+            .{ .prim = .{ .thorn_vine = .{ .vines = 3, .barbs = 4, .curl = 0.42 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "fang_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 0.95, .thick = 0.26, .teeth = 0.30, .fibres = 12 } } },
+            .{ .prim = .{ .crack = .{ .scale = 4, .radial = 5, .web = 0.50 } }, .op = .add, .weight = 0.50 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .ground, .tex = "serpent_coil", .shell_kind = .ring_band, .orbit_r = 0.94, .up = 0.25, .size = 0.34, .speed = 1.8, .spin = 1.6, .col = .b, .ink = true, .toon = true },
+        .{ .pt = .chest, .tex = "twin_fang", .count = 2, .orbit_r = 0.72, .up = 0.25, .speed = 2.0, .size = 0.26, .spin = 1.8, .col = .b, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 0.80, .r_mul = 0.80, .fwd = 2.0, .dur = 0.38, .tex = "noxious_sigil", .col = .b, .a = 0.72, .k = 1.0, .toon = true, .ramp = .mark },
+            },
+            .area = .{
+                .{ .what = .shell, .shell_kind = .dome, .r = 0.95, .r_mul = 0.85, .h = 1.8, .dur = 0.42, .tex = "miasma_veil", .mask = "venom_cloud", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.78, .k = 1.05 },
+                .{ .what = .emit, .pk = .smoke, .count = 10, .speed = .{ 1.5, 3.8 }, .jitter = 0.50, .s0 = 0.26, .s1 = 0.42, .tex = "miasma_veil", .col = .b, .a = 0.72, .k = 0.98, .ramp = .smoke },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 1.2, .r_mul = 0.85, .dur = 0.50, .tex = "noxious_sigil", .col = .b, .a = 0.74, .k = 1.0, .toon = true },
+            },
+            .area = .{
+                .{ .what = .emit, .pk = .smoke, .count = 12, .speed = .{ 1.2, 3.5 }, .jitter = 0.55, .s0 = 0.28, .s1 = 0.46, .tex = "miasma_veil", .col = .b, .a = 0.70, .k = 0.96, .ramp = .smoke },
+            },
+            .field = .{ .tex = "miasma_veil", .mask = "venom_cloud", .shell_kind = .curtain, .ground_tex = "noxious_sigil", .h = 1.6, .spin = 0.65, .scroll = .{ 0.8, 0.3 }, .mscale = 1.7, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
+        },
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.42, .dur = 0.14, .col = .b, .a = 0.62, .k = 1.0 },
+            },
+            .proj = .{ .tex = "twin_fang", .mask = "venom_cloud", .shell_kind = .blade, .r = 0.44, .h = 0.40, .spin = 4.0, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.42, .trail_l = 1.3 },
+            .on_hit = .{
+                .{ .what = .emit, .pk = .sliver, .count = 8, .speed = .{ 2.0, 4.8 }, .jitter = 0.38, .s0 = 0.20, .s1 = 0.06, .tex = "twin_fang", .col = .b, .a = 0.80, .k = 1.06 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 3.0, .h = 0.90, .half = 0.72, .dur = 0.46, .tex = "gaze_cone", .mask = "venom_cloud", .distort = true, .ink = true, .toon = true, .col = .c, .col2 = .b, .a = 0.82, .k = 1.10, .ramp = .strike },
+            },
+            .release = .{
+                .{ .what = .stamp, .r = 1.6, .fwd = 2.0, .dur = 0.85, .tex = "gaze_cone", .col = .c, .a = 0.76, .k = 1.05, .toon = true, .ramp = .mark, .shake = 0.34 },
+                .{ .what = .fissure, .r = 2.4, .h = 0.9, .fwd = 1.8, .dur = 0.65, .col = .c, .a = 0.76, .k = 1.05 },
+            },
+        },
+    },
+    .hit = .{ .tex = "fang_hit", .slash_tex = "twin_fang", .scale = 1.15, .toon = true, .col = .b },
+}

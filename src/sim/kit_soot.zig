@@ -6,6 +6,8 @@ const comp = @import("components.zig");
 const game = @import("game.zig");
 const types = @import("types.zig");
 const abilities = @import("abilities.zig");
+const effect = @import("effect.zig");
+const kit_api = @import("kit_api.zig");
 const kits = @import("kits.zig");
 
 const Game = game.Game;
@@ -154,14 +156,9 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             const pos = g.w.get(e, .pos).?.p;
             const st = g.w.get(e, .stats).?.*;
             const dmg = (5.0 + 0.30 * st.ap) * 0.5;
-            var q = g.w.query(&.{ .unit, .pos, .health });
-            while (q.next()) |r| {
-                const tu = r.get(.unit);
-                if (tu.kind.structure() or !g.targetable(r.e, team)) continue;
-                if (realmIsolated(g, e, r.e)) continue;
-                if (r.get(.pos).p.dist(pos) <= tune.aura_r + tu.radius) {
-                    g.hit(.{ .src = e, .dst = r.e, .amount = dmg, .dtype = .magic, .flags = .{ .proc = true } });
-                }
+            const hits = effect.queryCircle(g, e, team, pos, tune.aura_r, .{});
+            for (hits.slice()) |dst| {
+                g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .proc = true } });
             }
         }
         if (k.aura_t <= 0) k.aura_t = 0;
@@ -218,18 +215,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             const team = g.w.get(e, .unit).?.team;
             const pos = g.w.get(e, .pos).?.p;
             const st = g.w.get(e, .stats).?.*;
-            var near: Entity = .none;
-            var bd: f32 = 500.0;
-            var q = g.w.query(&.{ .unit, .pos, .health });
-            while (q.next()) |r| {
-                const tu = r.get(.unit);
-                if (tu.kind.structure() or !g.targetable(r.e, team)) continue;
-                const d = r.get(.pos).p.dist(pos);
-                if (d < bd) {
-                    bd = d;
-                    near = r.e;
-                }
-            }
+            const near = effect.nearestTarget(g, e, team, pos, 500.0, .{});
             if (!near.isNone()) {
                 g.hit(.{ .src = e, .dst = near, .amount = 20.0 + 0.60 * st.ap, .dtype = .magic, .flags = .{ .proc = true }, .style = .soot_r });
             }
@@ -250,11 +236,7 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
         b.remove(.shield);
         const ri = std.math.clamp(k.w_rank, 1, 5) - 1;
         const heal_v = rem * tune.w_heal[ri];
-        if (heal_v > 0) {
-            const hp = g.w.get(e, .health).?;
-            hp.hp = @min(hp.max, hp.hp + heal_v);
-            g.emit(.{ .heal = .{ .p = g.w.get(e, .pos).?.p, .amount = heal_v } });
-        }
+        _ = effect.healUnit(g, e, e, heal_v);
         k.w_shield_t = 0;
         k.w_shield_val = 0;
         const a = &data.hero(.soot).abilities[1];
@@ -266,46 +248,40 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
     return false;
 }
 
-pub fn special(g: *Game, e: Entity, a: *const Ability, dmg: f32, cursor: Vec2) void {
-    switch (a.style) {
-        .soot_q => castQ(g, e, a, dmg, cursor),
-        .soot_w => castW1(g, e),
-        .soot_e => castE(g, e, a, dmg, cursor),
-        .soot_r => castR(g, e, a, cursor),
+pub fn special(ctx: kit_api.CastCtx) void {
+    switch (ctx.spell.def.style) {
+        .soot_q => castQ(ctx),
+        .soot_w => castW1(ctx.g, ctx.e),
+        .soot_e => castE(ctx),
+        .soot_r => castR(ctx),
         else => {},
     }
 }
 
-fn castQ(g: *Game, e: Entity, a: *const Ability, dmg: f32, cursor: Vec2) void {
-    const h = g.w.get(e, .hero).?;
+fn castQ(ctx: kit_api.CastCtx) void {
+    const g = ctx.g;
+    const e = ctx.e;
+    const h = ctx.h;
+    const a = ctx.spell.def;
     const pos = g.w.get(e, .pos).?;
     const u = g.w.get(e, .unit).?;
-    const dir = cursor.sub(pos.p).norm();
+    const dir = ctx.cursor.sub(pos.p).norm();
     pos.face = dir.angle();
     const start = pos.p;
-    const end = start.add(dir.mul(a.range));
 
-    var hits: [32]Entity = undefined;
-    var n: usize = 0;
+    const hits = effect.queryRect(g, e, u.team, start, pos.face, a.range, a.radius * 0.5, .{});
     var hero_or_big = false;
-    var q = g.w.query(&.{ .unit, .pos, .health });
-    while (q.next()) |r| {
-        const tu = r.get(.unit);
-        if (tu.kind.structure() or !g.targetable(r.e, u.team) or realmIsolated(g, e, r.e)) continue;
-        if (Vec2.segDist(r.get(.pos).p, start, end) <= a.radius * 0.5 + tu.radius) {
-            if (n < hits.len) {
-                hits[n] = r.e;
-                n += 1;
-            }
+    for (hits.slice()) |dst| {
+        if (g.w.get(dst, .unit)) |tu| {
             if (tu.kind == .hero or kits.pyre.isBigWild(tu.kind)) hero_or_big = true;
         }
     }
-    const iso_mult: f32 = if (n == 1) (1.25 + 0.05 * @as(f32, @floatFromInt(h.rank[0] -| 1))) else 1.0;
-    for (hits[0..n]) |dst| {
-        g.hit(.{ .src = e, .dst = dst, .amount = dmg * iso_mult, .dtype = .magic, .flags = .{ .ability = true }, .style = .soot_q });
+    const iso_mult: f32 = if (hits.len == 1) (1.25 + 0.05 * @as(f32, @floatFromInt(ctx.spell.rank -| 1))) else 1.0;
+    for (hits.slice()) |dst| {
+        g.hit(.{ .src = e, .dst = dst, .amount = ctx.dmg * iso_mult, .dtype = .magic, .flags = .{ .ability = true }, .style = .soot_q });
     }
     if (hero_or_big) addStack(g, e, h);
-    g.emit(.{ .kit = .{ .src = e, .tag = .soot_q, .p = start, .to = dir, .seg = if (n == 1) 1 else 0 } });
+    g.emit(.{ .kit = .{ .src = e, .tag = .soot_q, .p = start, .to = dir, .seg = if (hits.len == 1) 1 else 0 } });
     g.emit(.{ .area = .{ .p = start.add(dir.mul(a.range * 0.5)), .dir = pos.face, .radius = a.range * 0.5, .a = a, .src = e } });
 }
 
@@ -320,27 +296,27 @@ fn castW1(g: *Game, e: Entity) void {
     k.w_shield_t = tune.w_shield_dur;
     h.cd[1] = 0.25;
     h.cd_max[1] = 0.25;
-    g.w.get(e, .buffs).?.add(.{ .kind = .shield, .value = sh, .time = tune.w_shield_dur });
+    effect.shieldUnit(g, e, sh, tune.w_shield_dur);
     g.emit(.{ .kit = .{ .src = e, .tag = .soot_w, .p = g.w.get(e, .pos).?.p, .seg = 0 } });
 }
 
-fn castE(g: *Game, e: Entity, a: *const Ability, dmg: f32, cursor: Vec2) void {
-    const h = g.w.get(e, .hero).?;
+fn castE(ctx: kit_api.CastCtx) void {
+    const g = ctx.g;
+    const e = ctx.e;
+    const h = ctx.h;
+    const a = ctx.spell.def;
     const pos = g.w.get(e, .pos).?;
     const u = g.w.get(e, .unit).?;
-    const dir = cursor.sub(pos.p).norm();
+    const dir = ctx.cursor.sub(pos.p).norm();
     pos.face = dir.angle();
     const start = pos.p;
-    const end = start.add(dir.mul(a.range));
 
+    const hits = effect.queryRect(g, e, u.team, start, pos.face, a.range, a.radius * 0.5, .{});
     var hero_or_big = false;
-    var q = g.w.query(&.{ .unit, .pos, .health });
-    while (q.next()) |r| {
-        const tu = r.get(.unit);
-        if (tu.kind.structure() or !g.targetable(r.e, u.team) or realmIsolated(g, e, r.e)) continue;
-        if (Vec2.segDist(r.get(.pos).p, start, end) <= a.radius * 0.5 + tu.radius) {
-            g.hit(.{ .src = e, .dst = r.e, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .soot_e });
-            kits.displace(g, r.e, start, -tune.e_pull);
+    for (hits.slice()) |dst| {
+        g.hit(.{ .src = e, .dst = dst, .amount = ctx.dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .soot_e });
+        effect.displaceUnit(g, dst, start, -tune.e_pull);
+        if (g.w.get(dst, .unit)) |tu| {
             if (tu.kind == .hero or kits.pyre.isBigWild(tu.kind)) hero_or_big = true;
         }
     }
@@ -348,30 +324,38 @@ fn castE(g: *Game, e: Entity, a: *const Ability, dmg: f32, cursor: Vec2) void {
     g.emit(.{ .kit = .{ .src = e, .tag = .soot_e, .p = start, .to = dir } });
 }
 
-fn castR(g: *Game, e: Entity, a: *const Ability, cursor: Vec2) void {
-    const h = g.w.get(e, .hero).?;
-    const k = &h.kit.soot;
+fn castR(ctx: kit_api.CastCtx) void {
+    const g = ctx.g;
+    const e = ctx.e;
+    const h = ctx.h;
+    const a = ctx.spell.def;
     const pos = g.w.get(e, .pos).?.p;
     const u = g.w.get(e, .unit).?;
     var best: Entity = .none;
     var bd: f32 = 1e9;
     for (g.heroes[1 - u.team]) |fe| {
-        if (!g.targetable(fe, u.team)) continue;
+        if (!g.targetable(fe, u.team) or kits.realmIsolated(g, e, fe)) continue;
         const fp = g.w.get(fe, .pos).?.p;
         if (fp.dist(pos) > a.range + 100) continue;
-        const d = fp.dist(cursor);
+        const d = fp.dist(ctx.cursor);
         if (d < bd) {
             bd = d;
             best = fe;
         }
     }
     if (best.isNone()) {
-        h.cd[3] = 0;
+        if (!ctx.spell.is_override) h.cd[3] = 0;
         return;
     }
     const fp = g.w.get(best, .pos).?.p;
-    k.realm_dst = best;
-    k.realm_t = tune.r_dur;
-    k.realm_center = pos.add(fp).mul(0.5);
-    g.emit(.{ .kit = .{ .src = e, .tag = .soot_realm, .p = k.realm_center } });
+    const center = pos.add(fp).mul(0.5);
+    if (ctx.spell.is_override) {
+        _ = g.fields.spawnRealmIsolate(e, best, u.team, center, tune.r_r, tune.r_dur);
+    } else {
+        const k = &h.kit.soot;
+        k.realm_dst = best;
+        k.realm_t = tune.r_dur;
+        k.realm_center = center;
+    }
+    g.emit(.{ .kit = .{ .src = e, .tag = .soot_realm, .p = center } });
 }

@@ -1,0 +1,82 @@
+.{
+    .accent = .flame,
+    .textures = .{
+        .{ .name = "cannon_fuse", .toon = true, .layers = .{
+            .{ .prim = .{ .star_glyph = .{ .points = 6, .inner = 0.28, .outer = 0.88, .halo = 0.60 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.0, .width = 0.45, .hole = 0.20, .fibres = 14 } }, .op = .add, .weight = 0.50 },
+        } },
+        .{ .name = "rocket_plume", .toon = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.58, .warp = 0.55, .lumps = 4, .thin = 0.68, .rise = 0.32 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.90, .short = 0.48, .width = 0.11, .core = 0.36 } }, .op = .add, .weight = 0.60 },
+        } },
+        .{ .name = "charge_bomb", .toon = true, .layers = .{
+            .{ .prim = .{ .gear_cog = .{ .teeth = 8, .outer = 0.74, .inner = 0.42, .bore = 0.20 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.055, .breaks = 0.20, .ticks = 8, .tick_len = 0.14 } }, .op = .max },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.22, .outer = 0.68 } }, .op = .add, .weight = 0.55 },
+        } },
+        .{ .name = "buster_ball", .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 8, .sharp = 0.42, .chip = 0.22, .long = 0.96 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.4, .width = 0.42, .hole = 0.16 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "fuse_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 7, .ny = 4, .sharp = 2.3, .width = 0.07 } } },
+        } },
+        .{ .name = "cannon_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 9, .long = 0.95, .short = 0.44, .width = 0.10, .core = 0.34, .jag = 0.40 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.82, .w = 0.05, .breaks = 0.35 } }, .op = .max },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .grip, .tex = "cannon_fuse", .count = 1, .orbit_r = 0.34, .up = 0.16, .speed = 2.6, .size = 0.28, .spin = 3.0, .col = .b, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.15, .h = 0.42, .dur = 0.32, .tex = "cannon_fuse", .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.78, .spin = 3.4 },
+            },
+            .release = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.55, .dur = 0.24, .tex = "cannon_fuse", .col = .b, .a = 0.78, .toon = true },
+                .{ .what = .emit, .pk = .spark, .count = 10, .pt = .grip, .jitter = 0.45, .speed = .{ 2.5, 6 }, .s0 = 0.16, .a = 0.74, .tex = "cannon_fuse", .col = .b },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 2, .dur = 0.32, .col = .b, .a = 0.76 },
+                .{ .what = .shell, .shell_kind = .dome, .r = 1.25, .h = 1.6, .dur = 0.34, .tex = "rocket_plume", .mask = "fuse_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .a = 0.80 },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .smoke, .count = 12, .jitter = 0.55, .speed = .{ 2, 5 }, .s0 = 0.32, .s1 = 0.80, .add = 0, .a = 0.68, .tex = "rocket_plume", .col = .d, .col2 = .b },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.5, .r_mul = 0.85, .dur = 0.45, .tex = "rocket_plume", .col = .b, .a = 0.78, .toon = true },
+                .{ .what = .shock, .r = 2.6, .dur = 0.30, .col = .b, .a = 0.72, .shake = 0.24 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.52, .dur = 0.20, .tex = "charge_bomb", .col = .b, .a = 0.76, .toon = true },
+            },
+            .proj = .{ .tex = "charge_bomb", .mask = "fuse_mask", .shell_kind = .sphere, .r = 0.52, .spin = 4.0, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.42, .trail_l = 1.4 },
+            .area = .{
+                .{ .what = .shell, .shell_kind = .dome, .r = 1.45, .r_mul = 0.8, .h = 2.0, .dur = 0.38, .tex = "cannon_hit", .mask = "fuse_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.84, .k = 1.08 },
+                .{ .what = .stamp, .r = 1.6, .r_mul = 0.85, .dur = 0.55, .tex = "cannon_hit", .col = .b, .a = 0.80, .toon = true, .shake = 0.28 },
+                .{ .what = .emit, .pk = .flame, .count = 12, .jitter = 0.50, .speed = .{ 3, 7 }, .s0 = 0.20, .a = 0.76, .tex = "cannon_hit", .col = .b },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.52, .dur = 0.16, .col = .b, .a = 0.68 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.65, .h = 2.0, .dur = 0.28, .tex = "buster_ball", .mask = "fuse_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.84, .ramp = .ember, .shake = 0.30 },
+            },
+            .proj = .{ .tex = "buster_ball", .mask = "fuse_mask", .shell_kind = .sphere, .r = 0.74, .spin = 5.0, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.62, .trail_l = 2.0 },
+            .area = .{
+                .{ .what = .stamp, .r = 1.8, .r_mul = 0.85, .dur = 0.55, .tex = "cannon_hit", .col = .b, .a = 0.82, .toon = true, .shake = 0.35 },
+                .{ .what = .shell, .shell_kind = .ring_band, .r = 1.7, .r_mul = 0.8, .h = 0.65, .dur = 0.38, .tex = "cannon_hit", .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.82, .spin = 3.0 },
+                .{ .what = .emit, .pk = .spark, .count = 14, .jitter = 0.50, .speed = .{ 3, 8 }, .s0 = 0.18, .a = 0.78, .tex = "cannon_hit", .col = .b },
+            },
+        },
+    },
+    .hit = .{ .tex = "cannon_hit", .slash_tex = "cannon_fuse", .scale = 1.15, .toon = true, .col = .b },
+}

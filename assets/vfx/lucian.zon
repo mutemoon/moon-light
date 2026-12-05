@@ -1,0 +1,85 @@
+.{
+    .accent = .ice,
+    .textures = .{
+        .{ .name = "ardent_star", .toon = true, .layers = .{
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.16, .outer = 0.94, .halo = 0.58 } } },
+            .{ .prim = .{ .crosshair = .{ .ring_r = 0.56, .gap = 0.14, .ticks = 4, .thick = 0.032 } }, .op = .add, .rot = 0.785, .weight = 0.50 },
+        } },
+        .{ .name = "piercing_ray", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.24, .head = 0.16, .tail = 1.95, .fibres = 12, .ragged = 0.22, .split = 0.18 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.20, .outer = 0.72, .halo = 0.45 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "sentinel_wing", .toon = true, .layers = .{
+            .{ .prim = .{ .feather_fan = .{ .plumes = 4, .spread = 1.05, .len = 0.84, .width = 0.11 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.05, .radius = 0.82, .thick = 0.28, .lead = 0.68, .fibres = 12 } }, .op = .add, .weight = 0.50 },
+        } },
+        .{ .name = "culling_stream", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 0, .streaks = 16, .base = 0.58, .film = 0.14 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.28, .head = 0.20, .tail = 1.6, .fibres = 10 } }, .op = .add, .weight = 0.55 },
+        } },
+        .{ .name = "light_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 10, .ny = 3, .sharp = 2.5, .width = 0.05 } } },
+        } },
+        .{ .name = "purify_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.18, .outer = 0.90, .halo = 0.52 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.92, .short = 0.38, .width = 0.075, .core = 0.25 } }, .op = .add, .rot = 0.39, .weight = 0.50 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .grip, .tex = "ardent_star", .count = 2, .orbit_r = 0.44, .up = 0.14, .speed = 2.8, .size = 0.25, .spin = 2.2, .col = .b, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.52, .dur = 0.20, .tex = "ardent_star", .col = .b, .a = 0.76, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.46, .h = 2.6, .dur = 0.25, .tex = "piercing_ray", .mask = "light_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.84, .k = 1.05, .ramp = .strike },
+                .{ .what = .emit, .pk = .spark, .count = 10, .pt = .grip, .fwd = 1.2, .jitter = 0.45, .speed = .{ 3, 7 }, .s0 = 0.14, .a = 0.74, .tex = "purify_hit", .col = .b },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.2, .h = 2.2, .dur = 0.36, .tex = "piercing_ray", .col = .b, .a = 0.78, .toon = true },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 0.95, .fwd = 1.0, .dur = 0.25, .tex = "ardent_star", .col = .b, .a = 0.72, .toon = true },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .star, .count = 8, .pt = .grip, .jitter = 0.45, .speed = .{ 2, 5 }, .s0 = 0.20, .a = 0.72, .tex = "sentinel_wing", .col = .b, .col2 = .c },
+            },
+            .proj = .{ .tex = "ardent_star", .mask = "light_mask", .shell_kind = null, .r = 0.56, .spin = 3.2, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.44, .trail_l = 1.6 },
+            .area = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .r = 1.25, .h = 0.45, .dur = 0.35, .tex = "ardent_star", .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.80, .spin = 2.6 },
+                .{ .what = .stamp, .r = 1.35, .dur = 0.45, .tex = "ardent_star", .col = .b, .a = 0.76, .toon = true },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 2, .dur = 0.28, .col = .b, .a = 0.76 },
+                .{ .what = .stamp, .r = 1.0, .dur = 0.30, .tex = "sentinel_wing", .col = .b, .a = 0.70, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.3, .h = 0.50, .dur = 0.24, .tex = "sentinel_wing", .mask = "light_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.80 },
+                .{ .what = .emit, .pk = .spark, .count = 9, .jitter = 0.45, .speed = .{ 2, 5 }, .s0 = 0.14, .a = 0.72, .tex = "ardent_star", .col = .c },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.1, .dur = 0.32, .tex = "sentinel_wing", .col = .b, .a = 0.74, .toon = true },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.4, .h = 0.48, .tilt = 0.2, .dur = 0.40, .tex = "sentinel_wing", .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.80, .spin = 2.5 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.65, .h = 2.6, .dur = 0.38, .tex = "culling_stream", .mask = "light_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.84, .k = 1.05, .ramp = .strike },
+                .{ .what = .emit, .pk = .spark, .count = 14, .pt = .grip, .fwd = 1.2, .jitter = 0.45, .speed = .{ 4, 8.5 }, .s0 = 0.15, .a = 0.76, .tex = "purify_hit", .col = .b, .col2 = .c },
+            },
+            .proj = .{ .tex = "piercing_ray", .mask = "light_mask", .shell_kind = .beam, .r = 0.42, .h = 1.7, .spin = 3.8, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.42, .trail_l = 1.9 },
+            .area = .{
+                .{ .what = .stamp, .r = 1.2, .dur = 0.38, .tex = "purify_hit", .col = .b, .a = 0.78, .toon = true },
+            },
+        },
+    },
+    .hit = .{ .tex = "purify_hit", .slash_tex = "sentinel_wing", .scale = 1.12, .toon = true, .col = .b },
+}

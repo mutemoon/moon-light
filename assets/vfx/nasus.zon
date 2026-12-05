@@ -1,0 +1,90 @@
+.{
+    .accent = .void_c,
+    .textures = .{
+        .{ .name = "siphon_rune", .toon = true, .layers = .{
+            .{ .prim = .{ .star_glyph = .{ .points = 5, .inner = 0.25, .outer = 0.88, .halo = 0.50 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.86, .w = 0.05, .breaks = 0.22, .ticks = 10, .inner = 0.52 } }, .op = .max, .weight = 0.85 },
+        } },
+        .{ .name = "wither_shackle", .toon = true, .layers = .{
+            .{ .prim = .{ .chain_rune = .{ .links = 5, .thick = 0.072, .ring = 0.78, .runes = 8 } } },
+            .{ .prim = .{ .smoke = .{ .grow = 0.50, .warp = 0.62, .lumps = 3, .thin = 0.65, .rise = 0.20 } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "spirit_fire_zone", .toon = true, .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 6, .radial = 8, .web = 0.64, .width = 0.028, .reach = 0.94 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 6, .inner = 0.24, .outer = 0.86, .halo = 0.48 } }, .op = .add, .scale = 0.75, .weight = 0.58 },
+        } },
+        .{ .name = "ascended_sandstorm", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.04, .streaks = 14, .base = 0.66, .film = 0.28 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.2, .width = 0.48, .hole = 0.20, .fibres = 16 } }, .op = .add, .weight = 0.50 },
+        } },
+        .{ .name = "desert_haze", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 6, .ny = 4, .sharp = 2.4, .width = 0.065 } } },
+        } },
+        .{ .name = "reaper_cleave", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.18, .radius = 0.86, .thick = 0.30, .lead = 0.64, .hollow = 0.38, .trail = 0.55 } } },
+            .{ .prim = .{ .crack = .{ .scale = 4, .radial = 5, .web = 0.50, .width = 0.024, .reach = 0.85 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "soul_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.22, .outer = 0.88, .halo = 0.55 } } },
+            .{ .prim = .{ .smoke = .{ .grow = 0.45, .warp = 0.55, .lumps = 3, .thin = 0.68, .rise = 0.25 } }, .op = .add, .weight = 0.48 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "siphon_rune", .count = 1, .orbit_r = 0.80, .up = 0.36, .speed = 1.2, .size = 0.34, .spin = 0.9, .col = .b, .toon = true },
+        .{ .pt = .ground, .tex = "ascended_sandstorm", .shell_kind = .ring_band, .orbit_r = 0.0, .up = 0.07, .speed = 1.1, .size = 0.46, .spin = 1.3, .col = .b, .ink = true, .toon = true },
+    },
+    .skills = .{
+        // Q - Siphoning Strike
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.64, .dur = 0.18, .tex = "siphon_rune", .col = .b, .col2 = .c, .k = 1.02, .a = 0.78, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.55, .h = 0.44, .tilt = 0.58, .dur = 0.26, .tex = "reaper_cleave", .mask = "desert_haze", .distort = true, .col = .b, .col2 = .c, .k = 1.05, .a = 0.84, .ink = true, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .pk = .smoke, .pt = .grip, .count = 10, .fwd = 1.2, .speed = .{ 2.2, 5.0 }, .jitter = 0.42, .s0 = 0.24, .tex = "siphon_rune", .col = .b, .col2 = .c, .k = 0.98, .a = 0.74 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 1.18, .dur = 0.28, .tex = "soul_hit", .col = .b, .col2 = .c, .k = 1.05, .a = 0.82, .toon = true },
+            },
+        },
+        // W - Wither
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.15, .h = 0.55, .dur = 0.35, .tex = "wither_shackle", .col = .b, .col2 = .d, .k = 0.98, .a = 0.78, .ink = true, .toon = true, .spin = 1.8 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 0.85, .h = 2.6, .fwd = 1.6, .dur = 0.42, .tex = "wither_shackle", .mask = "desert_haze", .distort = true, .col = .b, .col2 = .d, .k = 0.96, .a = 0.78, .ink = true, .toon = true },
+                .{ .what = .emit, .pk = .smoke, .count = 10, .fwd = 1.6, .speed = .{ 1.8, 4.2 }, .jitter = 0.44, .s0 = 0.26, .tex = "wither_shackle", .col = .b, .col2 = .d, .k = 0.94, .a = 0.72 },
+            },
+        },
+        // E - Spirit Fire
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 2.1, .fwd = 1.8, .dur = 0.32, .tex = "spirit_fire_zone", .col = .b, .k = 0.98, .a = 0.74, .toon = true, .ramp = .mark },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .pillar, .r = 1.35, .h = 3.2, .fwd = 1.8, .dur = 0.38, .tex = "ascended_sandstorm", .mask = "desert_haze", .distort = true, .col = .b, .col2 = .c, .k = 1.04, .a = 0.80, .ink = true, .toon = true },
+            },
+            .field = .{ .tex = "ascended_sandstorm", .mask = "desert_haze", .shell_kind = .ring_band, .ground_tex = "spirit_fire_zone", .h = 1.8, .spin = 1.1, .scroll = .{ 0.9, 0.3 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .c },
+            .area = .{
+                .{ .what = .stamp, .r = 2.2, .dur = 0.90, .tex = "spirit_fire_zone", .col = .b, .k = 0.96, .a = 0.70, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .pk = .flame, .count = 12, .r = 1.9, .speed = .{ 2.2, 5.2 }, .jitter = 0.46, .s0 = 0.24, .tex = "siphon_rune", .col = .b, .col2 = .c, .k = 1.02, .a = 0.76 },
+            },
+        },
+        // R - Fury of the Sands
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .tornado, .pt = .ground, .r = 1.95, .h = 3.4, .dur = 0.58, .tex = "ascended_sandstorm", .mask = "desert_haze", .distort = true, .col = .b, .col2 = .c, .k = 1.06, .a = 0.80, .ink = true, .toon = true, .spin = 2.8 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 2.15, .h = 2.8, .dur = 0.55, .tex = "ascended_sandstorm", .mask = "desert_haze", .distort = true, .col = .b, .col2 = .c, .k = 1.02, .a = 0.76, .ink = true, .toon = true },
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 2.0, .h = 0.75, .dur = 0.48, .tex = "siphon_rune", .col = .b, .col2 = .c, .k = 1.04, .a = 0.78, .ink = true, .toon = true, .spin = 2.0 },
+                .{ .what = .shock, .r = 3.4, .dur = 0.36, .col = .b, .k = 1.05, .a = 0.76, .shake = 0.34 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 2.2, .dur = 0.95, .tex = "spirit_fire_zone", .col = .b, .k = 0.96, .a = 0.70, .toon = true, .ramp = .mark },
+            },
+        },
+    },
+    .hit = .{ .tex = "soul_hit", .slash_tex = "reaper_cleave", .scale = 1.12, .toon = true, .col = .b },
+}

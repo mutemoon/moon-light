@@ -1,0 +1,83 @@
+.{
+    .accent = .flame,
+    .textures = .{
+        .{ .name = "darkin_dagger", .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.90, .chip = 0.24, .long = 1.35 } } },
+            .{ .prim = .{ .crescent = .{ .span = 0.95, .radius = 0.78, .thick = 0.22, .teeth = 0.20, .fibres = 12 } }, .op = .add, .rot = 0.2, .weight = 0.55 },
+        } },
+        .{ .name = "pack_fang", .toon = true, .layers = .{
+            .{ .prim = .{ .claw_slash = .{ .claws = 4, .curve = 0.32, .gap = 0.16, .len = 0.88 } } },
+            .{ .prim = .{ .crack = .{ .scale = 4, .radial = 5, .web = 0.55, .width = 0.024, .reach = 0.90 } }, .op = .add, .weight = 0.50 },
+        } },
+        .{ .name = "hound_sigil", .toon = true, .layers = .{
+            .{ .prim = .{ .crosshair = .{ .ring_r = 0.78, .gap = 0.22, .ticks = 6, .thick = 0.04 } } },
+            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.44, .gap = 0.20, .len = 0.82 } }, .op = .add, .rot = 0.5, .weight = 0.70 },
+            .{ .prim = .{ .ring = .{ .r = 0.92, .w = 0.05, .breaks = 0.30, .ticks = 8 } }, .op = .max },
+        } },
+        .{ .name = "dune_veil", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.042, .streaks = 14, .base = 0.60, .film = 0.16 } } },
+            .{ .prim = .{ .smoke = .{ .grow = 0.45, .warp = 0.55, .lumps = 4, .thin = 0.65, .rise = 0.25 } }, .op = .add, .weight = 0.35 },
+        } },
+        .{ .name = "darkin_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 9, .ny = 3, .sharp = 2.8, .width = 0.045 } } },
+        } },
+        .{ .name = "naafiri_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .claw_slash = .{ .claws = 4, .curve = 0.28, .gap = 0.14, .len = 0.92 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 5, .long = 0.94, .short = 0.40, .jag = 0.38 } }, .op = .add, .weight = 0.55 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "darkin_dagger", .count = 2, .orbit_r = 0.74, .up = 0.10, .speed = 2.6, .size = 0.30, .spin = 2.2, .col = .b, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.48, .dur = 0.16, .tex = "darkin_dagger", .col = .b, .col2 = .a, .a = 0.74, .k = 1.0, .toon = true },
+            },
+            .proj = .{ .tex = "darkin_dagger", .mask = "darkin_mask", .shell_kind = null, .r = 0.50, .spin = 4.5, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.44, .trail_l = 1.5 },
+            .area = .{
+                .{ .what = .stamp, .r = 1.1, .r_mul = 0.85, .dur = 0.48, .tex = "pack_fang", .col = .b, .col2 = .a, .a = 0.74, .k = 1.0, .toon = true },
+                .{ .what = .fissure, .r = 1.9, .h = 1.3, .dur = 0.45, .col = .b, .a = 0.70, .k = 0.95 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 3, .dur = 0.38, .col = .b, .a = 0.76, .k = 1.0 },
+                .{ .what = .stamp, .r = 1.2, .fwd = 2.2, .dur = 0.45, .tex = "hound_sigil", .col = .b, .col2 = .a, .a = 0.72, .k = 1.0, .toon = true, .ramp = .mark },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.48, .h = 2.1, .dur = 0.28, .tex = "darkin_dagger", .mask = "darkin_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.80, .k = 1.05, .ramp = .strike },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.2, .r_mul = 0.85, .dur = 0.55, .tex = "pack_fang", .col = .b, .col2 = .a, .a = 0.74, .k = 1.0, .toon = true },
+                .{ .what = .shock, .r = 2.8, .dur = 0.34, .col = .b, .a = 0.70, .k = 1.0, .shake = 0.26 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 2, .dur = 0.30, .col = .a, .a = 0.76, .k = 1.0 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 2.0, .h = 0.48, .half = 2.8, .dur = 0.28, .tex = "pack_fang", .mask = "darkin_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.80, .k = 1.05, .ramp = .strike },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.3, .r_mul = 0.90, .dur = 0.50, .tex = "pack_fang", .col = .b, .col2 = .a, .a = 0.74, .k = 1.0, .toon = true },
+                .{ .what = .emit, .pk = .flame, .count = 10, .r = 1.1, .jitter = 0.45, .speed = .{ 2.0, 5.0 }, .s0 = 0.24, .s1 = 0.12, .tex = "naafiri_hit", .col = .b, .col2 = .a, .a = 0.70, .k = 1.0 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.8, .h = 0.55, .tilt = 0.20, .dur = 0.45, .tex = "hound_sigil", .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.76, .k = 1.0, .spin = 2.2 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .dome, .r = 1.6, .h = 2.2, .dur = 0.45, .tex = "dune_veil", .mask = "darkin_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.76, .k = 1.0 },
+                .{ .what = .shock, .r = 3.6, .dur = 0.38, .col = .b, .a = 0.72, .k = 1.0, .shake = 0.34 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.5, .r_mul = 0.90, .dur = 0.75, .tex = "hound_sigil", .col = .b, .col2 = .a, .a = 0.76, .k = 1.0, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .pk = .cut, .count = 12, .r = 1.3, .jitter = 0.50, .speed = .{ 2.5, 5.5 }, .s0 = 0.26, .s1 = 0.12, .tex = "naafiri_hit", .col = .b, .col2 = .a, .a = 0.72, .k = 1.05 },
+            },
+        },
+    },
+    .hit = .{ .tex = "naafiri_hit", .slash_tex = "darkin_dagger", .scale = 1.15, .toon = true, .col = .b },
+}

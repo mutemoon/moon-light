@@ -1,0 +1,91 @@
+.{
+    .accent = .flame,
+    .textures = .{
+        .{ .name = "forge_anvil", .toon = true, .layers = .{
+            .{ .prim = .{ .gear_cog = .{ .teeth = 8, .outer = 0.86, .inner = 0.46, .bore = 0.20 } } },
+            .{ .prim = .{ .crack = .{ .scale = 4.5, .radial = 6, .web = 0.50, .width = 0.026 } }, .op = .add, .rot = 0.20, .weight = 0.50 },
+        } },
+        .{ .name = "magma_pillar", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 6, .sharp = 0.82, .chip = 0.34, .long = 1.35 } } },
+            .{ .prim = .{ .crack = .{ .scale = 5.8, .radial = 7, .web = 0.68, .width = 0.030 } }, .op = .add, .weight = 0.56 },
+        } },
+        .{ .name = "bellows_flame", .toon = true, .layers = .{
+            .{ .prim = .{ .fox_flame = .{ .tails = 4, .curl = 0.48, .spread = 0.88, .core = 0.36 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.30, .head = 0.22, .tail = 1.5, .fibres = 11, .ragged = 0.32 } }, .op = .add, .scale = 0.88, .weight = 0.48 },
+        } },
+        .{ .name = "brittle_brand", .toon = true, .layers = .{
+            .{ .prim = .{ .gear_cog = .{ .teeth = 6, .outer = 0.82, .inner = 0.40, .bore = 0.16 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.92, .w = 0.055, .breaks = 0.24, .ticks = 6, .inner = 0.52 } }, .op = .max, .weight = 0.88 },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.86, .short = 0.42, .width = 0.08 } }, .op = .add, .weight = 0.42 },
+        } },
+        .{ .name = "ram_surge", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .fox_flame = .{ .tails = 5, .curl = 0.52, .spread = 0.95, .core = 0.40 } } },
+            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.048, .streaks = 12, .base = 0.82, .film = 0.32 } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "ember_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 8, .ny = 3, .sharp = 2.8, .width = 0.055 } } },
+        } },
+        .{ .name = "hammer_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 5, .sharp = 0.76, .chip = 0.32, .long = 1.1 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 7, .long = 0.94, .short = 0.46, .width = 0.09, .jag = 0.34 } }, .op = .add, .rot = 0.30, .weight = 0.58 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "forge_anvil", .count = 2, .orbit_r = 0.84, .up = 0.28, .speed = 1.15, .size = 0.34, .spin = 0.85, .col = .b, .toon = true },
+        .{ .pt = .ground, .tex = "forge_anvil", .shell_kind = .ring_band, .orbit_r = 0.92, .up = 0.06, .speed = 0.8, .size = 0.30, .spin = 0.5, .col = .b, .ink = true, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .fissure, .r = 2.4, .fwd = 1.4, .dur = 0.55, .col = .b, .k = 1.02, .a = 0.76 },
+            },
+            .release = .{
+                .{ .what = .stamp, .r = 1.1, .fwd = 2.2, .dur = 0.85, .tex = "brittle_brand", .col = .b, .k = 1.0, .a = 0.74, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .pk = .flame, .count = 10, .fwd = 1.8, .speed = .{ 2.2, 5.2 }, .jitter = 0.45, .s0 = 0.26, .s1 = 0.12, .tex = "bellows_flame", .col = .b, .col2 = .a, .k = 1.02, .a = 0.78, .ramp = .ember },
+            },
+            .field = .{ .tex = "magma_pillar", .mask = "ember_mask", .shell_kind = .pillar, .ground_tex = "brittle_brand", .h = 2.8, .spin = 0.4, .scroll = .{ 0.6, 0.4 }, .mscale = 1.6, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
+            .area = .{
+                .{ .what = .shell, .shell_kind = .pillar, .r = 0.9, .h = 2.5, .dur = 0.48, .tex = "magma_pillar", .mask = "ember_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.04, .a = 0.80, .ink = true, .toon = true },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.2, .h = 0.6, .dur = 0.28, .tex = "forge_anvil", .col = .b, .col2 = .a, .k = 1.0, .a = 0.74, .ink = true, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.75, .h = 1.8, .fwd = 1.0, .dur = 0.45, .tex = "bellows_flame", .mask = "ember_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.05, .a = 0.82, .ink = true, .toon = true, .ramp = .ember },
+                .{ .what = .emit, .pk = .flame, .count = 14, .fwd = 1.6, .spread = 0.95, .speed = .{ 3.0, 6.2 }, .jitter = 0.48, .s0 = 0.28, .s1 = 0.14, .tex = "bellows_flame", .col = .b, .col2 = .a, .k = 1.02, .a = 0.78, .ramp = .ember },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.0, .r_mul = 0.85, .dur = 0.65, .tex = "brittle_brand", .col = .b, .k = 0.98, .a = 0.72, .toon = true, .ramp = .mark },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 2, .dur = 0.34, .col = .b, .k = 1.0, .a = 0.74 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.5, .h = 0.7, .fwd = 1.0, .dur = 0.32, .tex = "ram_surge", .mask = "ember_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.04, .a = 0.80, .ink = true, .toon = true, .ramp = .ember },
+            },
+            .area = .{
+                .{ .what = .fissure, .r = 2.8, .dur = 0.75, .col = .b, .k = 1.04, .a = 0.78 },
+                .{ .what = .shock, .r = 3.6, .dur = 0.38, .col = .b, .k = 1.05, .a = 0.80, .shake = 0.34 },
+                .{ .what = .emit, .pk = .sliver, .count = 14, .r = 1.2, .speed = .{ 3, 6.5 }, .jitter = 0.52, .s0 = 0.26, .s1 = 0.10, .tex = "magma_pillar", .col = .b, .col2 = .a, .k = 1.02, .a = 0.76 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .ground, .r = 1.8, .h = 0.75, .dur = 0.45, .tex = "forge_anvil", .col = .b, .col2 = .a, .k = 1.0, .a = 0.76, .ink = true, .toon = true },
+            },
+            .proj = .{ .tex = "ram_surge", .mask = "ember_mask", .shell_kind = .curtain, .r = 0.95, .h = 2.4, .spin = 0.9, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.85, .trail_l = 2.2 },
+            .release = .{
+                .{ .what = .fissure, .r = 3.4, .fwd = 2.2, .dur = 0.95, .col = .b, .k = 1.05, .a = 0.80, .shake = 0.40 },
+                .{ .what = .emit, .pk = .flame, .count = 18, .fwd = 2.0, .r = 1.5, .speed = .{ 3.0, 6.8 }, .jitter = 0.55, .s0 = 0.30, .s1 = 0.12, .tex = "bellows_flame", .col = .b, .col2 = .a, .k = 1.04, .a = 0.78, .ramp = .ember },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.2, .r_mul = 0.90, .dur = 0.85, .tex = "brittle_brand", .col = .b, .k = 1.0, .a = 0.74, .toon = true, .ramp = .mark },
+            },
+        },
+    },
+    .hit = .{ .tex = "hammer_hit", .slash_tex = "forge_anvil", .scale = 1.20, .toon = true, .col = .b },
+}

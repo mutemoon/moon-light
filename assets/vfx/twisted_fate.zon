@@ -1,0 +1,82 @@
+.{
+    .accent = .void_c,
+    .textures = .{
+        .{ .name = "fate_card", .toon = true, .layers = .{
+            .{ .prim = .{ .mirror_hex = .{ .facets = 4, .size = 0.82, .rays = 4, .bevel = 0.05 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.24, .outer = 0.62, .halo = 0.50 } }, .op = .add, .weight = 0.55 },
+        } },
+        .{ .name = "wild_slice", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.05, .radius = 0.84, .thick = 0.26, .fibres = 12 } } },
+            .{ .prim = .{ .mirror_hex = .{ .facets = 4, .size = 0.52, .rays = 4, .bevel = 0.06 } }, .op = .add, .weight = 0.48 },
+        } },
+        .{ .name = "deck_veil", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.035, .streaks = 12, .base = 0.60, .film = 0.20 } } },
+            .{ .prim = .{ .wind_spiral = .{ .arms = 4, .tight = 2.0, .blades = 3 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "destiny_eye", .toon = true, .layers = .{
+            .{ .prim = .{ .void_eye = .{ .size = 0.82, .pupil_w = 0.11, .lashes = 12, .iris = 0.32 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.045, .breaks = 0.25, .ticks = 12, .inner = 0.60 } }, .op = .max, .weight = 0.85 },
+        } },
+        .{ .name = "shuffle_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .grain, .nx = 9, .ny = 6, .sharp = 2.3, .width = 0.08 } } },
+        } },
+        .{ .name = "gate_sigil", .toon = true, .layers = .{
+            .{ .prim = .{ .wind_spiral = .{ .arms = 6, .tight = 2.4, .blades = 3 } } },
+            .{ .prim = .{ .mirror_hex = .{ .facets = 4, .size = 0.72, .rays = 8, .bevel = 0.06 } }, .op = .add, .rot = 0.785, .weight = 0.55 },
+        } },
+        .{ .name = "card_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.20, .outer = 0.90, .halo = 0.52 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 4, .long = 0.90, .short = 0.42, .jag = 0.30 } }, .op = .add, .weight = 0.50 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "fate_card", .count = 3, .orbit_r = 0.86, .up = 0.30, .speed = 2.1, .size = 0.30, .spin = 2.2, .col = .b, .toon = true },
+        .{ .pt = .ground, .tex = "deck_veil", .shell_kind = .ring_band, .orbit_r = 0.82, .up = 0.12, .size = 0.26, .speed = 1.5, .spin = 1.2, .col = .c, .ink = true, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.45, .dur = 0.14, .col = .b, .a = 0.65, .k = 1.0 },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .star, .count = 10, .fwd = 1.2, .speed = .{ 3.0, 6.0 }, .jitter = 0.40, .s0 = 0.22, .s1 = 0.08, .tex = "fate_card", .col = .b, .a = 0.80, .k = 1.05 },
+            },
+            .proj = .{ .tex = "wild_slice", .mask = "shuffle_mask", .shell_kind = .blade, .r = 0.52, .h = 0.32, .spin = 7.0, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.46, .trail_l = 1.5 },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .head, .r = 0.65, .h = 0.40, .dur = 0.45, .tex = "fate_card", .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.80, .k = 1.08 },
+            },
+            .release = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.55, .s0 = 0.7, .s1 = 1.2, .dur = 0.26, .tex = "fate_card", .col = .b, .a = 0.82, .k = 1.08, .toon = true },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.0, .r_mul = 0.85, .dur = 0.48, .tex = "fate_card", .col = .b, .a = 0.75, .k = 1.0, .toon = true },
+                .{ .what = .emit, .pk = .star, .count = 10, .speed = .{ 2.0, 5.0 }, .jitter = 0.45, .s0 = 0.24, .s1 = 0.08, .tex = "fate_card", .col = .c, .a = 0.78, .k = 1.05 },
+            },
+            .on_hit = .{
+                .{ .what = .emit, .pk = .star, .count = 8, .speed = .{ 2.0, 4.5 }, .jitter = 0.40, .s0 = 0.22, .s1 = 0.08, .tex = "fate_card", .col = .b, .a = 0.80, .k = 1.05 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.05, .h = 0.45, .dur = 0.35, .tex = "deck_veil", .ink = true, .toon = true, .col = .c, .col2 = .b, .a = 0.74, .k = 1.0 },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .cut, .count = 10, .speed = .{ 2.2, 5.2 }, .jitter = 0.42, .s0 = 0.24, .s1 = 0.08, .tex = "wild_slice", .col = .c, .a = 0.78, .k = 1.05 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 3, .dur = 0.40, .col = .b, .a = 0.76, .k = 1.05 },
+                .{ .what = .shell, .shell_kind = .pillar, .r = 1.35, .h = 3.8, .dur = 0.60, .tex = "deck_veil", .mask = "shuffle_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.78, .k = 1.08 },
+                .{ .what = .stamp, .r = 1.5, .dur = 0.75, .tex = "destiny_eye", .col = .b, .a = 0.74, .k = 1.0, .toon = true, .ramp = .mark },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .dome, .r = 1.6, .h = 2.6, .dur = 0.45, .tex = "gate_sigil", .mask = "shuffle_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.78, .k = 1.08, .shake = 0.25 },
+            },
+            .field = .{ .tex = "deck_veil", .mask = "shuffle_mask", .shell_kind = .curtain, .ground_tex = "destiny_eye", .h = 2.8, .spin = 1.1, .scroll = .{ 1.1, 0.4 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .c },
+        },
+    },
+    .hit = .{ .tex = "card_hit", .slash_tex = "wild_slice", .scale = 1.15, .toon = true, .col = .b },
+}

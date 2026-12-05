@@ -1,0 +1,75 @@
+.{
+    .accent = .storm,
+    .textures = .{
+        .{ .name = "water_whip", .toon = true, .layers = .{
+            .{ .prim = .{ .wave_crest = .{ .curls = 3, .foam = 0.42, .arch = 0.78, .thick = 0.14 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.35, .thick = 0.28, .fibres = 16, .trail = 0.65 } }, .op = .add, .weight = 0.65 },
+        } },
+        .{ .name = "joy_lotus", .toon = true, .layers = .{
+            .{ .prim = .{ .lotus = .{ .petals = 8, .open = 0.82, .width = 0.22, .core = 0.20 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.04, .breaks = 0.22, .inner = 0.52 } }, .op = .max },
+        } },
+        .{ .name = "jubilant_mist", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.04, .streaks = 12, .base = 0.56, .film = 0.28 } } },
+            .{ .prim = .{ .wave_crest = .{ .curls = 4, .foam = 0.35, .arch = 0.65 } }, .op = .add, .weight = 0.5 },
+        } },
+        .{ .name = "whirlpool", .toon = true, .layers = .{
+            .{ .prim = .{ .wind_spiral = .{ .arms = 5, .tight = 2.2, .blades = 4, .gap = 0.22 } } },
+            .{ .prim = .{ .wave_crest = .{ .curls = 3, .foam = 0.45 } }, .op = .add, .rot = 0.6, .weight = 0.55 },
+        } },
+        .{ .name = "tide_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 7, .ny = 3, .sharp = 2.0, .width = 0.06 } } },
+        } },
+        .{ .name = "splash_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .wave_crest = .{ .curls = 2, .foam = 0.48, .arch = 0.72 } } },
+            .{ .prim = .{ .lotus = .{ .petals = 6, .open = 0.75 } }, .op = .add, .scale = 0.7, .weight = 0.55 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "joy_lotus", .count = 2, .orbit_r = 0.84, .up = 0.28, .speed = 1.5, .size = 0.34, .spin = 1.2, .col = .b, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.55, .dur = 0.16, .col = .b, .a = 0.64, .k = 1.0 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 2.0, .h = 0.48, .dur = 0.28, .tex = "water_whip", .mask = "tide_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.78, .k = 1.05, .ramp = .strike },
+                .{ .what = .stamp, .r = 1.15, .fwd = 1.8, .dur = 0.34, .tex = "water_whip", .col = .b, .toon = true, .a = 0.72, .k = 1.0 },
+            },
+            .area = .{
+                .{ .what = .emit, .pk = .spark, .count = 10, .fwd = 1.6, .speed = .{ 2, 6 }, .jitter = 0.45, .s0 = 0.20, .tex = "water_whip", .col = .b, .col2 = .c, .a = 0.72, .k = 1.0 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 1.6, .h = 2.2, .dur = 0.45, .tex = "jubilant_mist", .mask = "tide_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.68, .k = 1.0 },
+            },
+            .field = .{ .tex = "jubilant_mist", .mask = "tide_mask", .shell_kind = .dome, .ground_tex = "joy_lotus", .h = 2.2, .spin = 1.1, .scroll = .{ 1.0, 0.3 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .c },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 3, .dur = 0.30, .col = .b, .a = 0.72, .k = 1.0 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.35, .h = 0.45, .dur = 0.28, .tex = "water_whip", .mask = "tide_mask", .distort = true, .toon = true, .col = .b, .col2 = .c, .a = 0.74, .k = 1.0 },
+                .{ .what = .emit, .pk = .spark, .count = 9, .speed = .{ 2, 5 }, .jitter = 0.45, .s0 = 0.18, .tex = "water_whip", .col = .b, .a = 0.70, .k = 1.0 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .tornado, .pt = .ground, .r = 2.0, .h = 2.6, .spin = 3.4, .dur = 0.75, .tex = "whirlpool", .mask = "tide_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.72, .k = 1.0 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 2.4, .h = 2.5, .dur = 0.45, .tex = "joy_lotus", .mask = "tide_mask", .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.76, .k = 1.05 },
+                .{ .what = .stamp, .r = 2.2, .dur = 0.65, .tex = "joy_lotus", .col = .b, .toon = true, .a = 0.74, .k = 1.0 },
+                .{ .what = .shock, .r = 3.6, .dur = 0.38, .col = .b, .a = 0.72, .k = 1.0, .shake = 0.32 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 2.0, .dur = 0.60, .tex = "whirlpool", .col = .b, .toon = true, .a = 0.70, .k = 1.0 },
+                .{ .what = .emit, .pk = .star, .count = 14, .r = 1.8, .speed = .{ 2, 5 }, .jitter = 0.55, .s0 = 0.24, .tex = "joy_lotus", .col = .b, .col2 = .c, .a = 0.75, .k = 1.0 },
+            },
+        },
+    },
+    .hit = .{ .tex = "splash_hit", .slash_tex = "water_whip", .scale = 1.1, .toon = true, .col = .b },
+}

@@ -1,0 +1,84 @@
+.{
+    .accent = .mist,
+    .textures = .{
+        .{ .name = "river_lash", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.28, .head = 0.22, .tail = 1.85, .fibres = 12, .kink = 0.16, .ragged = 0.26 } } },
+            .{ .prim = .{ .wave_crest = .{ .curls = 3, .foam = 0.38, .arch = 0.72, .thick = 0.15 } }, .op = .add, .scale = 0.85, .weight = 0.48 },
+        } },
+        .{ .name = "abyssal_surge", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .wave_crest = .{ .curls = 5, .foam = 0.44, .arch = 0.82, .thick = 0.18 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.2, .width = 0.48, .hole = 0.22, .fibres = 16 } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "thick_skin_veil", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 6, .crack_w = 0.050, .streaks = 10, .base = 0.82, .film = 0.32 } } },
+            .{ .prim = .{ .crown = .{ .peaks = 3, .width = 0.74, .jag = 0.28, .gem = false } }, .op = .add, .scale = 0.82, .weight = 0.42 },
+        } },
+        .{ .name = "taste_crest", .toon = true, .layers = .{
+            .{ .prim = .{ .crown = .{ .peaks = 3, .width = 0.78, .jag = 0.36, .gem = true } } },
+            .{ .prim = .{ .wave_crest = .{ .curls = 3, .foam = 0.34, .arch = 0.70, .thick = 0.14 } }, .op = .add, .rot = 0.16, .weight = 0.54 },
+            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.048, .breaks = 0.24, .ticks = 6, .inner = 0.46 } }, .op = .max, .weight = 0.85 },
+        } },
+        .{ .name = "river_tide_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 6, .ny = 5, .sharp = 2.1, .width = 0.08 } } },
+        } },
+        .{ .name = "devour_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .wave_crest = .{ .curls = 4, .foam = 0.36, .arch = 0.76, .thick = 0.16 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 7, .long = 0.90, .short = 0.45, .width = 0.085, .jag = 0.32 } }, .op = .add, .weight = 0.50 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .ground, .tex = "taste_crest", .shell_kind = .ring_band, .orbit_r = 0.90, .up = 0.08, .speed = 0.95, .size = 0.30, .spin = 0.7, .col = .b, .ink = true, .toon = true },
+        .{ .pt = .chest, .tex = "taste_crest", .count = 2, .orbit_r = 0.76, .up = 0.32, .speed = 1.4, .size = 0.28, .spin = 1.1, .col = .b, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .head, .r = 0.58, .dur = 0.20, .tex = "river_lash", .col = .b, .col2 = .a, .k = 1.0, .a = 0.78, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.42, .h = 1.8, .dur = 0.26, .tex = "river_lash", .mask = "river_tide_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.04, .a = 0.82, .ink = true, .toon = true, .ramp = .strike },
+            },
+            .proj = .{ .tex = "river_lash", .mask = "river_tide_mask", .shell_kind = .beam, .r = 0.38, .h = 1.6, .spin = 1.5, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.36, .trail_l = 1.8 },
+            .on_hit = .{
+                .{ .what = .stamp, .r = 1.05, .dur = 0.60, .tex = "taste_crest", .col = .b, .k = 0.98, .a = 0.72, .toon = true, .ramp = .mark },
+                .{ .what = .sprite, .pt = .chest, .r = 0.95, .dur = 0.26, .tex = "devour_hit", .col = .b, .col2 = .a, .k = 1.04, .a = 0.80, .toon = true },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 2, .dur = 0.42, .col = .b, .k = 1.0, .a = 0.74 },
+                .{ .what = .stamp, .r = 1.5, .dur = 0.60, .tex = "taste_crest", .col = .b, .k = 0.98, .a = 0.72, .toon = true, .ramp = .mark },
+                .{ .what = .shell, .shell_kind = .ring_band, .r = 1.5, .h = 0.7, .dur = 0.45, .tex = "abyssal_surge", .mask = "river_tide_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.02, .a = 0.78, .ink = true, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .pillar, .r = 1.4, .h = 2.8, .dur = 0.45, .tex = "abyssal_surge", .mask = "river_tide_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.04, .a = 0.82, .ink = true, .toon = true },
+                .{ .what = .shock, .r = 3.4, .dur = 0.36, .col = .b, .k = 1.04, .a = 0.78, .shake = 0.30 },
+                .{ .what = .emit, .pk = .smoke, .count = 14, .r = 1.2, .speed = .{ 2.2, 5.2 }, .jitter = 0.52, .s0 = 0.28, .s1 = 0.44, .tex = "abyssal_surge", .col = .b, .col2 = .a, .k = 1.0, .a = 0.72, .ramp = .smoke },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.0, .r_mul = 0.90, .dur = 0.75, .tex = "taste_crest", .col = .b, .k = 0.98, .a = 0.72, .toon = true, .ramp = .mark },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .dome, .pt = .chest, .r = 1.45, .h = 1.95, .dur = 0.55, .tex = "thick_skin_veil", .mask = "river_tide_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.02, .a = 0.78, .ink = true, .toon = true },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .ring, .pt = .chest, .count = 8, .r = 1.0, .speed = .{ 1.6, 3.6 }, .jitter = 0.40, .s0 = 0.28, .s1 = 0.14, .tex = "taste_crest", .col = .b, .col2 = .a, .k = 1.0, .a = 0.74 },
+            },
+            .field = .{ .tex = "thick_skin_veil", .mask = "river_tide_mask", .shell_kind = .dome, .ground_tex = "taste_crest", .h = 2.0, .spin = 0.55, .scroll = .{ 0.8, 0.3 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .curtain, .pt = .chest, .r = 1.6, .h = 2.0, .dur = 0.50, .tex = "abyssal_surge", .mask = "river_tide_mask", .distort = true, .col = .b, .col2 = .d, .k = 1.02, .a = 0.80, .ink = true, .toon = true, .spin = 2.2 },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .sliver, .count = 12, .fwd = 1.4, .speed = .{ 2.6, 5.8 }, .jitter = 0.46, .s0 = 0.26, .s1 = 0.10, .tex = "devour_hit", .col = .b, .col2 = .a, .k = 1.02, .a = 0.76, .shake = 0.28 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.3, .dur = 0.75, .tex = "taste_crest", .col = .b, .k = 0.98, .a = 0.72, .toon = true, .ramp = .mark },
+            },
+        },
+    },
+    .hit = .{ .tex = "devour_hit", .slash_tex = "river_lash", .scale = 1.14, .toon = true, .col = .b },
+}

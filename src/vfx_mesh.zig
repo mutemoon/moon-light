@@ -16,6 +16,14 @@ pub const Kind = enum {
     pillar,
     /// Tilted conical slice around `c` facing `dir`: a solid sword arc.
     blade,
+    /// Upright curved barrier curtain centered on `c` facing `dir` (`r` half-width, `h` height).
+    curtain,
+    /// Helical flaring cyclone funnel over `c` (`r` top radius, `h` height).
+    tornado,
+    /// 3D beam cylinder from `c` along `dir` (`r` beam radius, `h` length).
+    beam,
+    /// Tilted 3D floating halo ribbon centered on `c` (`r` radius, `h` band width, `tilt` radians).
+    ring_band,
 };
 
 /// v = 0 is the shell's top or outer edge, v = 1 its base (the texture's hot band). u runs around (or across a blade).
@@ -45,6 +53,8 @@ pub const Shell = struct {
     wrap: f32 = 2,
     /// Grazing-angle glow strength.
     rim: f32 = 1,
+    /// Ink-underlaid cel outline blend on ribbon.frag (premultiplied ink edge + bright inner core).
+    ink: bool = false,
     seed: f32 = 0,
 };
 
@@ -76,6 +86,37 @@ fn point(s: *const Shell, u: f32, v: f32, k: f32) Vec3 {
             // Thicker at mid-arc, thin at both tips; the inner edge sags toward the ground.
             return s.c.add(vfx.dir3(a).mul(rr)).add(.init(0, s.tilt * off - 0.12 * v * s.r, 0));
         },
+        .curtain => {
+            const lat = (u - 0.5) * 2.0 * s.r * k;
+            const bow = @cos((u - 0.5) * std.math.pi) * s.r * k * 0.28;
+            const fwd = vfx.dir3(s.dir);
+            const right = vfx.dir3(s.dir - std.math.pi * 0.5);
+            return s.c.add(right.mul(lat)).add(fwd.mul(bow)).add(.init(0, s.h * (1 - v), 0));
+        },
+        .tornado => {
+            const th = u * tau + (1 - v) * 2.4;
+            const rr = s.r * k * (0.34 + 0.82 * (1 - v) * (1 - v));
+            return s.c.add(.init(@cos(th) * rr, s.h * (1 - v), @sin(th) * rr));
+        },
+        .beam => {
+            const th = u * tau;
+            const fwd = vfx.dir3(s.dir);
+            const right = vfx.dir3(s.dir - std.math.pi * 0.5);
+            const rr = s.r * (0.72 + 0.28 * @sin(v * std.math.pi));
+            const along = (1 - v) * s.h * k;
+            return s.c.add(fwd.mul(along)).add(right.mul(@cos(th) * rr)).add(.init(0, @sin(th) * rr, 0));
+        },
+        .ring_band => {
+            const th = u * tau;
+            const fwd = vfx.dir3(s.dir);
+            const right = vfx.dir3(s.dir - std.math.pi * 0.5);
+            const lx = @cos(th) * s.r * k;
+            const lz = @sin(th) * s.r * k;
+            const ly = (0.5 - v) * s.h * k;
+            const cs = @cos(s.tilt);
+            const sn = @sin(s.tilt);
+            return s.c.add(fwd.mul(lx)).add(right.mul(lz * cs - ly * sn)).add(.init(0, lz * sn + ly * cs, 0));
+        },
     }
 }
 
@@ -88,14 +129,16 @@ pub fn draw(b: Builder, s: *const Shell, t: f32, time: f32) void {
     const al = s.a * kk.a;
     if (al <= 0.004) return;
     const ctr: Vec3 = switch (s.kind) {
-        .pillar => s.c.add(.init(0, s.h * 0.5, 0)),
+        .pillar, .curtain, .tornado => s.c.add(.init(0, s.h * 0.5, 0)),
         .blade => s.c.add(.init(0, -s.r, 0)),
+        .beam => s.c.add(vfx.dir3(s.dir).mul(s.h * 0.5)),
         else => s.c,
     };
     const u_off = s.spin * time;
-    const nuf: f32 = if (s.kind == .blade) nu / 2 else nu;
+    const nuf: f32 = if (s.kind == .blade or s.kind == .curtain) nu / 2 else nu;
     const n: usize = @intFromFloat(nuf);
-    const span: f32 = if (s.kind == .blade) 1 else s.wrap;
+    const span: f32 = if (s.kind == .blade or s.kind == .curtain) 1 else s.wrap;
+    const rim_w: f32 = if (s.ink) -@max(s.rim, 0.01) else s.rim;
     for (0..nv) |j| {
         const va = @as(f32, @floatFromInt(j)) / nv;
         const vb = @as(f32, @floatFromInt(j + 1)) / nv;
@@ -116,7 +159,7 @@ pub fn draw(b: Builder, s: *const Shell, t: f32, time: f32) void {
                 .color = .{ col[0], col[1], col[2], al },
                 .fx = s.tex.pack(),
                 .sh = .{ t, s.seed, va, vb },
-                .ctr = .{ ctr.x, ctr.y, ctr.z, s.rim },
+                .ctr = .{ ctr.x, ctr.y, ctr.z, rim_w },
                 .m = s.tex.pack2(),
             }) catch return;
         }
@@ -144,4 +187,17 @@ pub fn step(list: []Shell, n: usize, b: Builder, dt: f32, time: f32) usize {
         i += 1;
     }
     return m;
+}
+
+test "vfx_mesh: all 8 shell kinds evaluate to finite points" {
+    const tex: vfx.Tex = .{ .layer = 0, .toon = true, .distort = true };
+    const p2 = tex.pack2();
+    try std.testing.expect(p2[3] < 0);
+    for (std.enums.values(Kind)) |kd| {
+        const sh: Shell = .{ .kind = kd, .c = .init(1, 2, -3), .r = 2.0, .h = 1.5, .dir = 0.5, .tilt = 0.4, .dur = 1.0, .col = .{ 1, 0.5, 0.2 }, .tex = tex, .ink = true };
+        for ([_]f32{ 0, 0.5, 1 }) |u| for ([_]f32{ 0, 0.5, 1 }) |v| {
+            const pt = point(&sh, u, v, 1.0);
+            try std.testing.expect(std.math.isFinite(pt.x) and std.math.isFinite(pt.y) and std.math.isFinite(pt.z));
+        };
+    }
 }

@@ -50,7 +50,16 @@ pub const Config = struct {
     start_level: u8 = 1,
     start_gold: f32 = 0,
     spawn_mid: f32 = 0,
+    spawn_mid_max: f32 = 0,
     start_hp_min: f32 = 1.0,
+    start_hp_max: f32 = 1.0,
+    foe_hp_min: f32 = 0.0,
+    foe_hp_max: f32 = 0.0,
+    no_tower_attack: bool = false,
+    arena_radius: f32 = 0.0,
+    arena_min: f32 = 0.0,
+    arena_rate: f32 = 0.0,
+    arena_delay: f32 = 0.0,
 };
 
 const default_seats = blk: {
@@ -393,16 +402,29 @@ pub const Batch = struct {
             env.agents[a] = .{ .seat = k, .team = t, .e = g.heroes[t][k % types.team_size] };
         }
         var setup: replay.Setup = .{};
-        if (b.cfg.start_level > 1 or b.cfg.start_gold > 0 or b.cfg.spawn_mid > 0 or b.cfg.start_hp_min < 1.0) {
+        const has_foe_hp = b.cfg.foe_hp_min > 0 or b.cfg.foe_hp_max > 0;
+        if (b.cfg.start_level > 1 or b.cfg.start_gold > 0 or b.cfg.spawn_mid > 0 or b.cfg.spawn_mid_max > 0 or b.cfg.start_hp_min < 1.0 or b.cfg.start_hp_max < 1.0 or has_foe_hp or b.cfg.no_tower_attack or b.cfg.arena_radius > 0) {
             setup.start_level = b.cfg.start_level;
             setup.start_gold = @intFromFloat(std.math.clamp(@round(b.cfg.start_gold), 0, 65535));
-            setup.spawn_mid = @intFromFloat(std.math.clamp(@round(b.cfg.spawn_mid), 0, 65535));
+            setup.no_tower_attack = b.cfg.no_tower_attack;
+            setup.arena_radius = @intFromFloat(std.math.clamp(@round(b.cfg.arena_radius), 0, 65535));
+            setup.arena_min = @intFromFloat(std.math.clamp(@round(b.cfg.arena_min), 0, 65535));
+            setup.arena_rate = @intFromFloat(std.math.clamp(@round(b.cfg.arena_rate), 0, 65535));
+            setup.arena_delay_ds = @intFromFloat(std.math.clamp(@round(b.cfg.arena_delay * 10.0), 0, 65535));
+            const sp_lo = b.cfg.spawn_mid;
+            const sp_hi = @max(sp_lo, b.cfg.spawn_mid_max);
+            const sp_u = @as(f32, @floatFromInt((b.seedOf(i, env.episode) >> 24) & 0xFFFF)) / 65535.0;
+            const sp_mid = if (sp_hi > sp_lo) sp_lo + (sp_hi - sp_lo) * sp_u else sp_lo;
+            setup.spawn_mid = @intFromFloat(std.math.clamp(@round(sp_mid), 0, 65535));
             for (env.agents[0..b.na], 0..) |*ag, a| {
                 const seat_idx: usize = @intCast(ag.team * types.team_size + ag.seat % types.team_size);
                 setup.seat_mask |= @as(u16, 1) << @intCast(seat_idx);
-                if (b.cfg.start_hp_min < 1.0) {
+                const use_foe = has_foe_hp and ag.seat >= types.team_size;
+                const hp_lo = if (use_foe) b.cfg.foe_hp_min else b.cfg.start_hp_min;
+                const hp_hi = @max(hp_lo, if (use_foe) b.cfg.foe_hp_max else b.cfg.start_hp_max);
+                if (hp_lo < 1.0 or hp_hi < 1.0) {
                     const u_rng = @as(f32, @floatFromInt((b.seedOf(i, env.episode +% a) >> 16) & 0xFFFF)) / 65535.0;
-                    const f_hp = std.math.clamp(b.cfg.start_hp_min + (1.0 - b.cfg.start_hp_min) * u_rng, 0.05, 1.0);
+                    const f_hp = std.math.clamp(hp_lo + (hp_hi - hp_lo) * u_rng, 0.05, 1.0);
                     setup.hp_bp[seat_idx] = @intFromFloat(@round(f_hp * 10000.0));
                 } else {
                     setup.hp_bp[seat_idx] = 10000;
@@ -745,11 +767,15 @@ fn observe(b: *const Batch, env: *Env, ag: *Agent, obs: *[obs_n]f32, mask: *[mas
     o.put(@as(f32, @floatFromInt(h.kills)) / 10);
     o.put(@as(f32, @floatFromInt(h.deaths)) / 10);
     o.put(@as(f32, @floatFromInt(h.cs)) / 200);
-    // free distance along each action direction (walls, structures): steering and 借壁
+    // free distance along each action direction (walls, structures, and live arena ring): steering and 借壁
+    const mid_c = Vec2.init(wf * 0.5, wf * 0.5);
     for (0..rays) |k| {
         const d = frameDir(team, Vec2.fromAngle(@as(f32, @floatFromInt(k)) * std.math.tau / rays));
         var s: f32 = 50;
-        while (s <= 800 and g.nav.walkable(p.add(d.mul(s)))) s += 50;
+        while (s <= 800) : (s += 50) {
+            const rp = p.add(d.mul(s));
+            if (!g.nav.walkable(rp) or (g.arena_radius > 0 and rp.dist(mid_c) > g.arena_radius)) break;
+        }
         o.put((s - 50) / 750);
     }
     // shard (缺) & grit (砺) kit state + solo CS progress in remaining self_f padding [85..92]
@@ -798,10 +824,10 @@ fn observe(b: *const Batch, env: *Env, ag: *Agent, obs: *[obs_n]f32, mask: *[mas
         o.put(if (vis) ep.y / wf else 0);
         o.put(if (vis) frac(ehp.hp, ehp.max) else 0);
         o.put(@as(f32, @floatFromInt(eh.level)) / data.max_level);
-        for (std.enums.values(data.HeroKind)) |k| o.bit(eh.kind == k);
+        for (0..data.core_hero_count) |hk_i| o.bit(data.visualBase(eh.kind) == @as(data.HeroKind, @enumFromInt(hk_i)));
         o.put(@min(eh.respawn, 60) / 60);
         o.put(eh.total_gold / 20000);
-        o.pad(o.i + hero_f - 10 - data.hero_count);
+        o.pad(o.i + hero_f - 10 - data.core_hero_count);
     };
 
     // structures (positions are fixed: alive, health, open to damage, aiming at me)
@@ -892,13 +918,13 @@ fn observe(b: *const Batch, env: *Env, ag: *Agent, obs: *[obs_n]f32, mask: *[mas
         } else o.pad(o.i + 2);
         if (g.w.get(e, .hero)) |eh| {
             o.put(@as(f32, @floatFromInt(eh.level)) / data.max_level);
-            for (std.enums.values(data.HeroKind)) |hk| o.bit(eh.kind == hk);
+            for (0..data.core_hero_count) |hk_i| o.bit(data.visualBase(eh.kind) == @as(data.HeroKind, @enumFromInt(hk_i)));
             o.bit(eh.cast.slot < 4);
             o.put(if (eh.cast.slot < 4) @as(f32, @floatFromInt(eh.cast.slot + 1)) / 4 else 0);
             o.put(@min(eh.cast.t, 1));
             o.bit(eh.recall > 0);
             o.bit(eh.kind == .ash and eh.kit.ash.phase != .none);
-        } else o.pad(o.i + 6 + data.hero_count);
+        } else o.pad(o.i + 6 + data.core_hero_count);
         o.pad(start + ent_f);
     }
     std.debug.assert(o.i == obs_n);
@@ -909,7 +935,7 @@ fn observe(b: *const Batch, env: *Env, ag: *Agent, obs: *[obs_n]f32, mask: *[mas
         mask[@intFromEnum(ActType.attack)] = @intFromBool(any_target);
         for (0..4) |s| mask[@intFromEnum(ActType.q) + s] = @intFromBool(slotReady(g, me, h, @intCast(s)));
         mask[@intFromEnum(ActType.blink)] = @intFromBool(h.blink_cd <= 0);
-        mask[@intFromEnum(ActType.recall)] = @intFromBool(h.recall == 0);
+        mask[@intFromEnum(ActType.recall)] = @intFromBool(g.arena_radius <= 0 and h.recall == 0);
         mask[@intFromEnum(ActType.stop)] = 1;
         var pot = false;
         for (h.items) |it| pot = pot or it == .potion;

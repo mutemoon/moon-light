@@ -1,0 +1,56 @@
+.{
+    .accent = .moon,
+    .textures = .{
+        .{ .name = "chain_cross", .toon = true, .layers = .{
+            .{ .prim = .{ .chain_rune = .{ .links = 4, .thick = 0.075, .ring = 0.82, .runes = 6 } } },
+        } },
+        .{ .name = "chain_lash", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.24, .head = 0.2, .tail = 1.1, .fibres = 12 } } },
+            .{ .prim = .{ .chain_rune = .{ .links = 6, .thick = 0.06, .ring = 0.4, .runes = 0 } }, .op = .add, .weight = 0.55 },
+        } },
+        .{ .name = "chain_veil", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.04, .streaks = 10, .base = 0.55 } } },
+            .{ .prim = .{ .chain_rune = .{ .links = 4, .thick = 0.05 } }, .op = .add, .weight = 0.35 },
+        } },
+        .{ .name = "arc_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .web, .nx = 6, .ny = 4, .width = 0.06 } } },
+        } },
+        .{ .name = "chain_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .chain_rune = .{ .links = 4, .thick = 0.08, .ring = 0.72 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.9, .short = 0.4 } }, .op = .add, .weight = 0.5 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .grip, .tex = "chain_cross", .count = 2, .orbit_r = 0.36, .up = 0.05, .speed = 1.8, .size = 0.28, .col = .c },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .grip, .r = 0.32, .h = 0.6, .h_mul = 0.8, .rot_rel = 0.32, .dur = 0.35, .tex = "chain_lash", .col = .a, .toon = true },
+                .{ .what = .shell, .shell_kind = .beam, .pt = .off_head, .r = 0.32, .h = 0.6, .h_mul = 0.8, .rot_rel = -0.32, .dur = 0.35, .tex = "chain_lash", .col = .a, .toon = true },
+            },
+            .release = .{
+                .{ .what = .stamp, .at = 0.45, .r = 1.1, .r_mul = 0.9, .fwd = 3.2, .dur = 0.55, .tex = "chain_cross", .mask = "arc_mask", .col = .a, .col2 = .c, .toon = true, .shake = 0.22 },
+            },
+        },
+        .{
+            .cast = .{ .{ .what = .afterimage, .after_count = 1, .dur = 0.28, .col = .a } },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .dome, .r = 1.5, .h = 1.9, .dur = 0.3, .tex = "chain_veil", .col = .a, .col2 = .c, .toon = true },
+                .{ .what = .stamp, .r = 1.6, .dur = 0.45, .tex = "chain_hit", .col = .c },
+            },
+        },
+        .{
+            .cast = .{ .{ .what = .afterimage, .after_count = 2, .dur = 0.3, .col = .c } },
+            .proj = .{ .tex = "chain_lash", .mask = "arc_mask", .shell_kind = .beam, .r = 0.36, .h = 1.8, .spin = 1.2, .toon = true, .col = .a },
+        },
+        .{
+            .release = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.8, .h = 0.55, .tilt = 0.4, .dur = 0.55, .tex = "chain_cross", .col = .a, .col2 = .b, .toon = true, .spin = 2.0 },
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.45, .h = 4.8, .dur = 0.42, .tex = "chain_lash", .mask = "arc_mask", .distort = true, .col = .a },
+                .{ .what = .stamp, .r = 2.0, .dur = 0.7, .tex = "chain_cross", .col = .a, .toon = true },
+            },
+        },
+    },
+    .hit = .{ .tex = "chain_hit", .slash_tex = "chain_cross", .scale = 1.15, .toon = true, .col = .a },
+}

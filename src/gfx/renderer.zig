@@ -137,7 +137,11 @@ pub const Renderer = struct {
     needs_resize: bool = false,
     /// When set, the next draw copies the BGRA frame here (extent.width * height * 4 bytes).
     capture: ?[]u8 = null,
+    /// When non-empty, uploads dirty dynamic 16-layer VFX texture slots safely before drawing.
+    pending_vfx: []const PendingVfx = &.{},
     io: std.Io,
+
+    pub const PendingVfx = struct { slot: u32, bytes: []const u8 };
 
     pub fn init(gpa: std.mem.Allocator, io: std.Io, plat: *const Platform, ground_px: []const u8, gw: u32, gh: u32, validate: bool) !*Renderer {
         const r = try gpa.create(Renderer);
@@ -155,6 +159,7 @@ pub const Renderer = struct {
         r.needs_resize = false;
         r.paused = false;
         r.capture = null;
+        r.pending_vfx = &.{};
         r.messenger = null;
         try device.initDevice(r, validate);
         try r.initResources(ground_px, gw, gh);
@@ -387,7 +392,12 @@ pub const Renderer = struct {
         @memcpy(f.fog_staging.ptr[0..fog.len], fog);
 
         const cmd = f.cmd;
+        if (r.pending_vfx.len > 0) try check(c.vkQueueWaitIdle(r.queue));
         try begin(cmd);
+        if (r.pending_vfx.len > 0) {
+            for (r.pending_vfx) |pv| r.vfxtex.recordSlotUpload(cmd, pv.slot, pv.bytes);
+            r.pending_vfx = &.{};
+        }
         if (atlas.dirty_lo.* < atlas.dirty_hi.*) {
             const lo = atlas.dirty_lo.*;
             const hi = atlas.dirty_hi.*;

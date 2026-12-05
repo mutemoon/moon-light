@@ -1,0 +1,90 @@
+.{
+    .accent = .sprout,
+    .textures = .{
+        .{ .name = "troll_totem", .toon = true, .layers = .{
+            .{ .prim = .{ .chain_rune = .{ .links = 5, .thick = 0.068, .ring = 0.78, .runes = 7 } } },
+            .{ .prim = .{ .shard = .{ .sides = 5, .sharp = 0.76, .chip = 0.34, .long = 1.18 } }, .op = .add, .scale = 0.76, .rot = 0.32, .weight = 0.55 },
+            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.05, .breaks = 0.30, .ticks = 6, .tick_len = 0.14 } }, .op = .max },
+        } },
+        .{ .name = "ice_club", .toon = true, .layers = .{
+            .{ .prim = .{ .swing = .{ .fibres = 10, .edge = 0.16, .reach = 0.88, .teeth = 0.25, .hollow = 0.12, .ragged = 0.34 } } },
+            .{ .prim = .{ .shard = .{ .sides = 6, .sharp = 0.82, .chip = 0.32, .long = 1.28 } }, .op = .add, .scale = 0.80, .rot = 0.5, .weight = 0.58 },
+        } },
+        .{ .name = "frozen_domain", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 4.6, .radial = 7, .web = 0.64, .width = 0.028, .reach = 0.95 } } },
+            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.04, .streaks = 8, .base = 0.68, .film = 0.24 } }, .op = .add, .weight = 0.6 },
+        } },
+        .{ .name = "ice_pillar_skin", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 5, .sharp = 0.88, .chip = 0.36, .long = 1.42 } } },
+            .{ .prim = .{ .crack = .{ .scale = 5.8, .radial = 5, .web = 0.58, .width = 0.032, .reach = 0.92 } }, .op = .add, .weight = 0.56 },
+        } },
+        .{ .name = "troll_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .web, .nx = 5, .ny = 5, .sharp = 2.3, .width = 0.068 } } },
+        } },
+        .{ .name = "chomp_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.84, .chip = 0.28, .long = 1.22 } } },
+            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.38, .gap = 0.22, .len = 0.86 } }, .op = .add, .rot = 0.42, .weight = 0.62 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .grip, .tex = "ice_club", .count = 1, .orbit_r = 0.42, .up = 0.14, .speed = 1.7, .size = 0.28, .spin = 1.2, .col = .b, .toon = true },
+        .{ .pt = .ground, .tex = "troll_totem", .shell_kind = .ring_band, .orbit_r = 0.0, .up = 0.06, .speed = 0.8, .size = 0.48, .spin = 0.5, .col = .a, .ink = true, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.55, .dur = 0.18, .col = .b, .k = 0.98, .a = 0.64 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.45, .h = 0.46, .dur = 0.26, .tex = "ice_club", .mask = "troll_mask", .distort = true, .col = .b, .col2 = .d, .k = 1.0, .a = 0.80, .ink = true, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .pk = .sliver, .pt = .grip, .count = 9, .fwd = 0.8, .speed = .{ 2.5, 5.5 }, .jitter = 0.48, .s0 = 0.22, .tex = "chomp_hit", .col = .b, .col2 = .a, .k = 1.0, .a = 0.72 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 1.08, .dur = 0.28, .tex = "chomp_hit", .col = .b, .col2 = .d, .k = 1.02, .a = 0.80, .toon = true },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 2.2, .dur = 0.45, .tex = "troll_totem", .col = .b, .k = 0.95, .a = 0.68, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .r = 2.2, .h = 0.95, .dur = 0.50, .tex = "frozen_domain", .mask = "troll_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.0, .a = 0.76, .ink = true, .toon = true, .spin = 0.9 },
+                .{ .what = .emit, .pk = .smoke, .count = 12, .r = 1.8, .speed = .{ 1.5, 3.8 }, .jitter = 0.56, .s0 = 0.38, .tex = "frozen_domain", .col = .b, .col2 = .a, .k = 0.92, .a = 0.60 },
+            },
+            .field = .{ .tex = "frozen_domain", .mask = "troll_mask", .shell_kind = .ring_band, .ground_tex = "troll_totem", .h = 1.2, .spin = 0.5, .scroll = .{ 0.9, 0.3 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
+            .area = .{
+                .{ .what = .stamp, .r = 2.3, .dur = 0.85, .tex = "troll_totem", .col = .b, .k = 0.92, .a = 0.62, .toon = true, .spin = 0.4, .ramp = .mark },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .fissure, .r = 1.4, .fwd = 2.0, .dur = 0.40, .col = .b, .k = 0.98, .a = 0.74 },
+                .{ .what = .stamp, .r = 1.3, .fwd = 2.0, .dur = 0.55, .tex = "troll_totem", .col = .b, .k = 0.95, .a = 0.66, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .pillar, .r = 1.25, .h = 3.6, .fwd = 2.0, .dur = 0.55, .tex = "ice_pillar_skin", .mask = "troll_mask", .distort = true, .col = .b, .col2 = .d, .k = 1.05, .a = 0.84, .ink = true, .toon = true },
+                .{ .what = .shock, .r = 2.6, .fwd = 2.0, .dur = 0.34, .col = .b, .k = 1.0, .a = 0.72, .shake = 0.28 },
+                .{ .what = .emit, .pk = .sliver, .count = 12, .fwd = 2.0, .r = 1.0, .speed = .{ 3, 6.5 }, .jitter = 0.52, .s0 = 0.26, .tex = "ice_pillar_skin", .col = .b, .col2 = .a, .k = 1.0, .a = 0.74 },
+            },
+            .field = .{ .tex = "ice_pillar_skin", .mask = "troll_mask", .shell_kind = .pillar, .ground_tex = "troll_totem", .h = 3.6, .spin = 0.2, .scroll = .{ 0.6, 0.25 }, .mscale = 1.6, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .d },
+            .area = .{
+                .{ .what = .stamp, .r = 1.6, .dur = 0.75, .tex = "troll_totem", .col = .b, .k = 0.95, .a = 0.64, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .pk = .sliver, .count = 10, .r = 1.2, .speed = .{ 2.5, 5.5 }, .jitter = 0.50, .s0 = 0.24, .tex = "ice_pillar_skin", .col = .b, .col2 = .a, .k = 0.98, .a = 0.72 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.52, .h = 1.8, .dur = 0.38, .tex = "troll_totem", .mask = "troll_mask", .distort = true, .col = .b, .col2 = .d, .k = 1.0, .a = 0.78, .ink = true, .toon = true },
+                .{ .what = .sprite, .pt = .chest, .r = 0.85, .dur = 0.30, .tex = "troll_totem", .col = .b, .k = 0.98, .a = 0.74, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .dome, .pt = .chest, .r = 1.4, .h = 2.0, .dur = 0.60, .tex = "frozen_domain", .mask = "troll_mask", .distort = true, .col = .b, .col2 = .d, .k = 1.02, .a = 0.78, .ink = true, .toon = true, .spin = 1.0 },
+                .{ .what = .emit, .pk = .glow, .pt = .chest, .count = 12, .r = 1.0, .speed = .{ 2, 4.5 }, .jitter = 0.50, .s0 = 0.28, .tex = "troll_totem", .col = .b, .col2 = .a, .k = 1.0, .a = 0.72 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 1.15, .dur = 0.32, .tex = "troll_totem", .col = .b, .col2 = .d, .k = 1.05, .a = 0.80, .toon = true },
+            },
+        },
+    },
+    .hit = .{ .tex = "chomp_hit", .slash_tex = "ice_club", .scale = 1.15, .toon = true, .col = .b },
+}

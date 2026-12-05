@@ -1,0 +1,89 @@
+.{
+    .accent = .ink,
+    .textures = .{
+        .{ .name = "gloom_shadow", .toon = true, .layers = .{
+            .{ .prim = .{ .claw_slash = .{ .claws = 4, .curve = 0.42, .gap = 0.18, .len = 0.86 } } },
+            .{ .prim = .{ .smoke = .{ .grow = 0.55, .warp = 0.65, .lumps = 4, .thin = 0.65, .rise = 0.25 } }, .op = .add, .weight = 0.52 },
+            .{ .prim = .{ .void_eye = .{ .size = 0.60, .pupil_w = 0.12, .lashes = 6, .iris = 0.26 } }, .op = .add, .weight = 0.46 },
+        } },
+        .{ .name = "mistral_bolt", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.30, .radius = 0.86, .thick = 0.32, .lead = 0.62, .fibres = 15, .hollow = 0.32 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.28, .head = 0.20, .tail = 1.65, .fibres = 12, .ragged = 0.36 } }, .op = .add, .weight = 0.52 },
+            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.35, .gap = 0.22, .len = 0.80 } }, .op = .add, .scale = 0.82, .weight = 0.42 },
+        } },
+        .{ .name = "personal_dome", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.04, .streaks = 10, .base = 0.66, .film = 0.22 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.3, .width = 0.44, .hole = 0.22 } }, .op = .add, .weight = 0.48 },
+            .{ .prim = .{ .ring = .{ .r = 0.86, .w = 0.05, .breaks = 0.28 } }, .op = .max, .weight = 0.84 },
+        } },
+        .{ .name = "looming_sigil", .toon = true, .layers = .{
+            .{ .prim = .{ .star_glyph = .{ .points = 5, .inner = 0.24, .outer = 0.86, .halo = 0.50 } } },
+            .{ .prim = .{ .smoke = .{ .grow = 0.50, .warp = 0.55, .lumps = 3, .thin = 0.72, .rise = 0.18 } }, .op = .add, .weight = 0.48 },
+            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.044, .breaks = 0.24, .ticks = 5, .inner = 0.40 } }, .op = .max, .weight = 0.82 },
+        } },
+        .{ .name = "gloom_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 6, .ny = 4, .sharp = 2.3, .width = 0.06 } } },
+        } },
+        .{ .name = "doom_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.40, .gap = 0.20, .len = 0.84 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.92, .short = 0.45, .jag = 0.34 } }, .op = .add, .weight = 0.52 },
+            .{ .prim = .{ .smoke = .{ .grow = 0.45, .warp = 0.55, .lumps = 3, .thin = 0.70, .rise = 0.20 } }, .op = .add, .weight = 0.38 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "gloom_shadow", .count = 1, .orbit_r = 0.78, .up = 0.28, .speed = 1.3, .size = 0.36, .spin = 1.1, .col = .b, .toon = true },
+        .{ .pt = .chest, .tex = "personal_dome", .shell_kind = .ring_band, .orbit_r = 0.94, .up = 0.12, .speed = 1.8, .size = 0.34, .spin = 1.3, .min_stacks = 1, .col = .b, .ink = true, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .grip, .r = 0.65, .h = 0.35, .dur = 0.22, .tex = "gloom_shadow", .col = .b, .a = 0.68, .k = 0.96, .toon = true },
+            },
+            .proj = .{ .tex = "mistral_bolt", .mask = "gloom_mask", .shell_kind = .blade, .r = 0.60, .h = 0.50, .spin = 2.6, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.52, .trail_l = 1.6 },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.5, .h = 0.50, .fwd = 1.4, .dur = 0.28, .tex = "mistral_bolt", .mask = "gloom_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .a = 0.76, .k = 1.02, .ramp = .strike },
+            },
+            .on_hit = .{
+                .{ .what = .stamp, .r = 0.90, .dur = 0.50, .tex = "looming_sigil", .col = .b, .a = 0.72, .k = 1.0, .toon = true },
+                .{ .what = .emit, .pk = .smoke, .count = 9, .jitter = 0.45, .speed = .{ 1.8, 4.0 }, .s0 = 0.24, .a = 0.72, .k = 0.98, .tex = "gloom_shadow", .col = .b, .ramp = .smoke },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.2, .h = 0.45, .dur = 0.22, .tex = "personal_dome", .col = .b, .a = 0.70, .k = 1.0, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 1.6, .h = 2.0, .dur = 0.42, .tex = "personal_dome", .mask = "gloom_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .a = 0.78, .k = 1.04 },
+                .{ .what = .shock, .r = 2.6, .dur = 0.32, .col = .b, .a = 0.70, .k = 1.02, .shake = 0.24 },
+            },
+            .field = .{ .tex = "personal_dome", .mask = "gloom_mask", .shell_kind = .dome, .ground_tex = "looming_sigil", .h = 2.0, .spin = 0.9, .scroll = .{ 0.9, 0.3 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .d },
+            .area = .{
+                .{ .what = .stamp, .r = 1.2, .r_mul = 0.85, .dur = 0.55, .tex = "looming_sigil", .col = .b, .a = 0.72, .k = 1.0, .toon = true },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 1.15, .r_mul = 0.85, .fwd = 2.4, .dur = 0.45, .tex = "looming_sigil", .col = .b, .a = 0.72, .k = 1.0, .toon = true, .ramp = .mark },
+            },
+            .area = .{
+                .{ .what = .shell, .shell_kind = .pillar, .r = 1.2, .r_mul = 0.85, .h = 2.5, .dur = 0.45, .tex = "gloom_shadow", .mask = "gloom_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .a = 0.76, .k = 1.02 },
+                .{ .what = .emit, .pk = .smoke, .count = 12, .jitter = 0.46, .speed = .{ 2.0, 4.5 }, .s0 = 0.26, .a = 0.74, .k = 1.0, .tex = "gloom_shadow", .col = .b, .ramp = .smoke },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 3, .dur = 0.36, .col = .b, .a = 0.72 },
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.3, .h = 0.50, .dur = 0.30, .tex = "gloom_shadow", .ink = true, .toon = true, .col = .b, .a = 0.74, .k = 1.02 },
+            },
+            .proj = .{ .tex = "gloom_shadow", .mask = "gloom_mask", .shell_kind = .sphere, .r = 0.58, .spin = 3.2, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.56, .trail_l = 1.8 },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 2.2, .h = 0.60, .dur = 0.34, .tex = "mistral_bolt", .mask = "gloom_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.80, .k = 1.06, .ramp = .strike },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.3, .r_mul = 0.85, .dur = 0.68, .tex = "looming_sigil", .col = .b, .col2 = .d, .a = 0.74, .k = 1.02, .toon = true },
+                .{ .what = .shock, .r = 3.4, .dur = 0.36, .col = .b, .a = 0.74, .k = 1.04, .shake = 0.30 },
+            },
+        },
+    },
+    .hit = .{ .tex = "doom_hit", .slash_tex = "mistral_bolt", .scale = 1.15, .toon = true, .col = .b },
+}

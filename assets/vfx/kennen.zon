@@ -1,0 +1,84 @@
+.{
+    .accent = .storm,
+    .textures = .{
+        .{ .name = "storm_star", .toon = true, .layers = .{
+            .{ .prim = .{ .shuriken = .{ .blades = 5, .spin_blur = 0.32, .bore = 0.14, .span = 0.90 } } },
+            .{ .prim = .{ .bolt_zig = .{ .jags = 6, .amp = 0.24, .width = 0.05, .forks = 3 } }, .op = .add, .scale = 0.82, .weight = 0.50 },
+        } },
+        .{ .name = "lightning_arc", .toon = true, .layers = .{
+            .{ .prim = .{ .bolt_zig = .{ .jags = 7, .amp = 0.28, .width = 0.06, .forks = 4 } }, .warp = 0.03 },
+            .{ .prim = .{ .streak = .{ .width = 0.22, .head = 0.14, .tail = 1.5, .fibres = 12, .split = 0.45 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "maelstrom_skin", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.035, .streaks = 14, .base = 0.58, .film = 0.16 } } },
+            .{ .prim = .{ .wind_spiral = .{ .arms = 6, .tight = 2.8, .blades = 4 } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "tempest_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 9, .ny = 4, .sharp = 2.6, .width = 0.06 } } },
+        } },
+        .{ .name = "storm_sigil", .toon = true, .layers = .{
+            .{ .prim = .{ .shuriken = .{ .blades = 3, .spin_blur = 0.15, .bore = 0.18, .span = 0.86 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.045, .breaks = 0.30, .ticks = 9, .inner = 0.44 } }, .op = .max, .weight = 0.85 },
+        } },
+        .{ .name = "rush_sphere", .toon = true, .layers = .{
+            .{ .prim = .{ .wind_spiral = .{ .arms = 4, .tight = 2.2, .blades = 4, .gap = 0.20 } } },
+            .{ .prim = .{ .bolt_zig = .{ .jags = 5, .amp = 0.22, .width = 0.055, .forks = 2 } }, .op = .add, .rot = 0.6, .weight = 0.60 },
+        } },
+        .{ .name = "volt_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .bolt_zig = .{ .jags = 4, .amp = 0.26, .width = 0.065, .forks = 2 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.90, .short = 0.42, .jag = 0.35 } }, .op = .add, .weight = 0.55 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .grip, .tex = "storm_star", .count = 2, .orbit_r = 0.46, .up = 0.15, .speed = 2.8, .size = 0.28, .spin = 3.0, .col = .b, .toon = true },
+        .{ .pt = .chest, .tex = "maelstrom_skin", .shell_kind = .ring_band, .orbit_r = 0.92, .up = 0.10, .size = 0.34, .speed = 2.6, .spin = 1.8, .col = .c, .ink = true, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.45, .dur = 0.16, .col = .b, .a = 0.65, .k = 1.0 },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .spark, .count = 10, .fwd = 1.2, .speed = .{ 3.0, 6.5 }, .jitter = 0.40, .s0 = 0.18, .s1 = 0.06, .tex = "lightning_arc", .col = .b, .a = 0.80, .k = 1.10 },
+            },
+            .proj = .{ .tex = "storm_star", .mask = "tempest_mask", .shell_kind = .blade, .r = 0.50, .h = 0.35, .spin = 8.0, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.48, .trail_l = 1.4 },
+        },
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 1.2, .r_mul = 0.75, .dur = 0.32, .tex = "storm_sigil", .col = .b, .a = 0.72, .k = 1.0, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.4, .r_mul = 0.65, .h = 0.65, .dur = 0.32, .tex = "lightning_arc", .mask = "tempest_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.82, .k = 1.10, .ramp = .strike },
+            },
+            .on_hit = .{
+                .{ .what = .shell, .shell_kind = .pillar, .r = 0.55, .h = 2.6, .dur = 0.28, .tex = "lightning_arc", .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.80, .k = 1.12 },
+                .{ .what = .emit, .pk = .spark, .count = 10, .speed = .{ 2.5, 5.5 }, .jitter = 0.45, .s0 = 0.20, .s1 = 0.06, .tex = "storm_star", .col = .c, .a = 0.78, .k = 1.05 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 3, .dur = 0.32, .col = .b, .a = 0.75, .k = 1.0 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .sphere, .pt = .chest, .r = 1.15, .h = 1.15, .spin = 4.2, .dur = 0.42, .tex = "rush_sphere", .mask = "tempest_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.78, .k = 1.08 },
+                .{ .what = .emit, .pk = .spark, .count = 10, .speed = .{ 2.0, 5.0 }, .jitter = 0.42, .s0 = 0.18, .s1 = 0.06, .tex = "lightning_arc", .col = .c, .a = 0.76, .k = 1.05 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .dome, .r = 1.8, .r_mul = 0.75, .h = 2.8, .dur = 0.50, .tex = "maelstrom_skin", .mask = "tempest_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.74, .k = 1.05 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .tornado, .r = 2.0, .r_mul = 0.8, .h = 3.6, .spin = 3.4, .dur = 0.65, .tex = "maelstrom_skin", .mask = "tempest_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.80, .k = 1.10 },
+                .{ .what = .stamp, .r = 1.5, .r_mul = 0.85, .dur = 0.80, .tex = "storm_sigil", .spin = 0.8, .col = .b, .a = 0.72, .k = 1.0, .toon = true, .ramp = .mark },
+                .{ .what = .shock, .r = 3.8, .dur = 0.38, .col = .b, .a = 0.76, .k = 1.05, .shake = 0.32 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.1, .r_mul = 0.85, .dur = 0.55, .tex = "storm_sigil", .col = .b, .a = 0.70, .k = 1.0, .toon = true },
+                .{ .what = .emit, .pk = .spark, .count = 12, .speed = .{ 3.0, 6.5 }, .jitter = 0.50, .s0 = 0.22, .s1 = 0.08, .tex = "lightning_arc", .col = .c, .a = 0.80, .k = 1.08 },
+            },
+            .field = .{ .tex = "maelstrom_skin", .mask = "tempest_mask", .shell_kind = .dome, .ground_tex = "storm_sigil", .h = 2.8, .spin = 1.8, .scroll = .{ 1.4, 0.5 }, .mscale = 1.9, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .c },
+        },
+    },
+    .hit = .{ .tex = "volt_hit", .slash_tex = "storm_star", .scale = 1.15, .toon = true, .col = .b },
+}

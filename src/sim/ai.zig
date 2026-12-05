@@ -171,6 +171,15 @@ fn minionTarget(g: *Game, near: *const Near, p: Vec2, team: u8, self: Entity) En
 }
 
 pub fn towerSystem(g: *Game) void {
+    if (g.no_tower_attack) {
+        var q0 = g.w.query(&.{.tower});
+        while (q0.next()) |r| {
+            const t = r.get(.tower);
+            t.target = .none;
+            t.ramp = 0;
+        }
+        return;
+    }
     var walkers: Near = .{ .movers = true }; // camps are not the towers' business
     var q = g.w.query(&.{ .tower, .attack, .pos, .unit, .stats });
     while (q.next()) |r| {

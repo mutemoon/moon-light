@@ -79,7 +79,52 @@ fn glide(g: *Game, bodies: *const Bodies, self: types.Entity, team: u8, radius: 
     return slide(g, p, step);
 }
 
+/// Clamps `p` inside the circular mid-lane 1v1 arena (walkable) when `g.arena_radius > 0`.
+pub fn clampArena(g: *const Game, p: Vec2) Vec2 {
+    if (g.arena_radius <= 0) return p;
+    const c = Vec2.init(map.wf * 0.5, map.hf * 0.5);
+    const d = p.sub(c);
+    const l = d.len();
+    if (l <= g.arena_radius) return p;
+    const dir = d.mul(1.0 / l);
+    var rad = g.arena_radius;
+    while (rad >= 0) : (rad -= 25.0) {
+        const q = c.add(dir.mul(rad));
+        if (g.nav.walkable(q)) return q;
+    }
+    return c;
+}
+
+pub fn clampArenaHeroes(g: *Game) void {
+    if (g.arena_radius <= 0) return;
+    var q = g.w.query(&.{ .hero, .unit, .pos });
+    while (q.next()) |r| if (r.get(.unit).alive) {
+        const pos = r.get(.pos);
+        pos.p = clampArena(g, pos.p);
+    };
+}
+
+fn boundHero(g: *Game, u: *const comp.Unit, e: types.Entity, p: Vec2) Vec2 {
+    const q = if (g.arena_radius > 0 and u.kind == .hero) clampArena(g, p) else p;
+    return g.fields.clampPos(g, e, q);
+}
+
+fn findForcedMove(g: *const Game, b: *const comp.Buffs, pos: Vec2) ?struct { dir: Vec2, scale: f32 } {
+    for (b.list) |x| {
+        if ((x.kind == .fear or x.kind == .charm) and !x.src.isNone()) {
+            const sp = (g.w.get(x.src, .pos) orelse continue).p;
+            const d = if (x.kind == .fear) pos.sub(sp) else sp.sub(pos);
+            if (d.len() < 1e-3) return null;
+            return .{ .dir = d.norm(), .scale = 0.6 };
+        }
+    }
+    return null;
+}
+
 pub fn system(g: *Game) void {
+    if (g.arena_radius > 0 and g.arena_rate > 0 and g.time >= g.arena_delay) {
+        g.arena_radius = @max(g.arena_min, g.arena_radius - g.arena_rate * dt);
+    }
     var bodies: Bodies = undefined;
     bodies.fill(g);
     var q = g.w.query(&.{ .mover, .pos, .unit, .stats, .buffs });
@@ -89,24 +134,40 @@ pub fn system(g: *Game) void {
         const u = r.get(.unit);
         m.repath -= dt;
         if (!u.alive) continue;
-        if (!g.nav.walkable(pos.p)) pos.p = g.nav.snap(pos.p);
+        if (m.dash_t <= 0 and !g.nav.walkable(pos.p)) pos.p = g.nav.snap(pos.p);
+        pos.p = boundHero(g, u, r.e, pos.p);
+        const b = r.get(.buffs);
         if (m.dash_t > 0) {
+            if (b.has(.stasis) or (m.dash_slot != 254 and (b.has(.knockup) or b.has(.suppress)))) {
+                m.dash_t = 0;
+                m.dash_slot = 255;
+                pos.p = boundHero(g, u, r.e, g.nav.snap(pos.p));
+                continue;
+            }
             const step = @min(dt, m.dash_t);
-            pos.p = pos.p.add(m.dash_vel.mul(step));
+            pos.p = boundHero(g, u, r.e, pos.p.add(m.dash_vel.mul(step)));
             const casting = if (g.w.get(r.e, .hero)) |h| h.cast.slot < 4 else false;
             if (!casting) pos.face = m.dash_vel.angle();
             m.dash_t -= dt;
             if (m.dash_t <= 0) {
                 m.dash_t = 0;
-                pos.p = g.nav.snap(pos.p);
+                pos.p = boundHero(g, u, r.e, g.nav.snap(pos.p));
                 const slot = m.dash_slot;
                 m.dash_slot = 255;
                 if (slot < 4) abilities.dashImpact(g, r.e, slot);
             }
             continue;
         }
-        const b = r.get(.buffs);
-        if (b.has(.stun) or b.has(.root) or b.has(.stasis) or !m.moving) continue;
+        if (b.has(.stun) or b.has(.root) or b.has(.knockup) or b.has(.suppress) or b.has(.stasis)) continue;
+        if (findForcedMove(g, b, pos.p)) |fm| {
+            const ghost = if (g.w.get(r.e, .hero)) |h| kits.ghost(h) else false;
+            const step = r.get(.stats).ms * fm.scale * dt;
+            const raw = if (ghost) slide(g, pos.p, fm.dir.mul(step)) else glide(g, &bodies, r.e, u.team, u.radius, pos.p, fm.dir.mul(step));
+            pos.p = boundHero(g, u, r.e, raw);
+            pos.face = fm.dir.angle();
+            continue;
+        }
+        if (!m.moving) continue;
         const ghost = if (g.w.get(r.e, .hero)) |h| kits.ghost(h) else false;
         const before = pos.p;
         var budget = r.get(.stats).ms * dt;
@@ -155,7 +216,8 @@ pub fn system(g: *Game) void {
             }
             const step = @min(budget, l);
             const was = pos.p;
-            pos.p = if (ghost) slide(g, pos.p, d.mul(step / l)) else glide(g, &bodies, r.e, u.team, u.radius, pos.p, d.mul(step / l));
+            const raw = if (ghost) slide(g, pos.p, d.mul(step / l)) else glide(g, &bodies, r.e, u.team, u.radius, pos.p, d.mul(step / l));
+            pos.p = boundHero(g, u, r.e, raw);
             face_to = if (pos.p.dist(was) > 0.5) pos.p.sub(was) else d;
             budget -= step;
             if (step < l) break;
@@ -170,7 +232,8 @@ pub fn system(g: *Game) void {
             }
             const step = @min(budget, l);
             const was = pos.p;
-            pos.p = if (ghost) slide(g, pos.p, d.mul(step / l)) else glide(g, &bodies, r.e, u.team, u.radius, pos.p, d.mul(step / l));
+            const raw = if (ghost) slide(g, pos.p, d.mul(step / l)) else glide(g, &bodies, r.e, u.team, u.radius, pos.p, d.mul(step / l));
+            pos.p = boundHero(g, u, r.e, raw);
             face_to = if (pos.p.dist(was) > 0.5) pos.p.sub(was) else d;
             budget -= step;
             if (step == l) m.i += 1;
@@ -192,6 +255,7 @@ pub fn system(g: *Game) void {
         } else m.stuck = 0;
     }
     separate(g, &bodies);
+    clampArenaHeroes(g);
 }
 
 /// Undo overlaps without anyone being moved by someone else: a walker heading into a body steps back out of it

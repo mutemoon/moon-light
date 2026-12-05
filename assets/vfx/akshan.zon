@@ -1,0 +1,74 @@
+.{
+    .accent = .gold,
+    .textures = .{
+        .{ .name = "avengerang", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.55, .radius = 0.84, .thick = 0.26, .lead = 0.75, .teeth = 0.14, .fibres = 14, .hollow = 0.42 } } },
+            .{ .prim = .{ .crosshair = .{ .ring_r = 0.62, .gap = 0.16, .ticks = 4, .thick = 0.035 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "absolver_shot", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.22, .head = 0.16, .tail = 1.75, .fibres = 12, .split = 0.28 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.18, .outer = 0.85, .halo = 0.50 } }, .op = .add, .scale = 0.72, .weight = 0.50 },
+        } },
+        .{ .name = "sentinel_seal", .toon = true, .layers = .{
+            .{ .prim = .{ .crosshair = .{ .ring_r = 0.78, .gap = 0.14, .ticks = 8, .thick = 0.04 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.92, .w = 0.045, .breaks = 0.22, .ticks = 6, .inner = 0.48 } }, .op = .max },
+        } },
+        .{ .name = "grapple_veil", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .chain_rune = .{ .links = 5, .thick = 0.065, .ring = 0.75, .runes = 4 } } },
+            .{ .prim = .{ .veil = .{ .cells = 3, .crack_w = 0.035, .streaks = 10, .base = 0.55 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "relic_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .grain, .nx = 7, .ny = 5, .sharp = 2.2, .width = 0.10 } } },
+        } },
+        .{ .name = "akshan_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .crosshair = .{ .ring_r = 0.68, .gap = 0.15, .ticks = 4, .thick = 0.04 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.94, .short = 0.44, .width = 0.07 } }, .op = .add, .weight = 0.58 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .grip, .tex = "sentinel_seal", .count = 1, .orbit_r = 0.38, .up = 0.12, .speed = 2.0, .size = 0.30, .spin = 1.8, .col = .b, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.52, .dur = 0.16, .tex = "avengerang", .col = .b, .a = 0.76, .toon = true },
+            },
+            .proj = .{ .tex = "avengerang", .mask = "relic_mask", .shell_kind = null, .r = 0.62, .spin = 8.5, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.52, .trail_l = 1.9 },
+            .on_hit = .{
+                .{ .what = .stamp, .r = 1.2, .dur = 0.40, .tex = "sentinel_seal", .col = .b, .a = 0.72, .toon = true },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .dome, .r = 1.3, .h = 1.8, .dur = 0.36, .tex = "grapple_veil", .col = .c, .col2 = .b, .a = 0.68, .toon = true },
+            },
+            .release = .{
+                .{ .what = .stamp, .r = 1.4, .dur = 0.55, .tex = "sentinel_seal", .col = .b, .a = 0.68, .toon = true },
+                .{ .what = .emit, .pk = .star, .count = 8, .jitter = 0.45, .speed = .{ 2, 4 }, .s0 = 0.22, .a = 0.68, .tex = "sentinel_seal", .col = .b, .col2 = .c },
+            },
+            .field = .{ .tex = "grapple_veil", .mask = "relic_mask", .shell_kind = .curtain, .ground_tex = "sentinel_seal", .h = 2.0, .spin = 0.7, .scroll = .{ 1.1, 0.25 }, .mscale = 1.6, .ink = true, .toon = true, .distort = true, .col = .c, .col2 = .b },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 3, .dur = 0.42, .col = .b, .a = 0.76 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.5, .h = 0.5, .dur = 0.36, .tex = "grapple_veil", .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.74, .spin = 2.8 },
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.42, .h = 1.8, .dur = 0.22, .tex = "absolver_shot", .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.78, .ramp = .strike },
+                .{ .what = .emit, .pk = .spark, .count = 10, .jitter = 0.45, .speed = .{ 3, 6 }, .s0 = 0.18, .a = 0.70, .tex = "absolver_shot", .col = .b, .col2 = .c },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 1.6, .fwd = 2.4, .dur = 0.55, .tex = "sentinel_seal", .col = .b, .a = 0.74, .toon = true, .ramp = .mark },
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.4, .h = 0.45, .dur = 0.45, .tex = "sentinel_seal", .col = .b, .a = 0.72, .toon = true, .spin = 2.2 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.55, .h = 3.6, .dur = 0.36, .tex = "absolver_shot", .mask = "relic_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.82, .ramp = .strike },
+                .{ .what = .emit, .pk = .sliver, .count = 10, .fwd = 1.6, .jitter = 0.40, .speed = .{ 4, 8 }, .s0 = 0.22, .a = 0.74, .tex = "absolver_shot", .col = .b, .col2 = .c },
+            },
+            .proj = .{ .tex = "absolver_shot", .mask = "relic_mask", .shell_kind = .beam, .r = 0.46, .h = 1.4, .spin = 2.5, .toon = true, .col = .b, .trail_w = 0.46, .trail_l = 1.8 },
+        },
+    },
+    .hit = .{ .tex = "akshan_hit", .slash_tex = "absolver_shot", .scale = 1.12, .toon = true, .col = .b },
+}

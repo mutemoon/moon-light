@@ -1,0 +1,76 @@
+.{
+    .accent = .blood,
+    .textures = .{
+        .{ .name = "razor_feather", .toon = true, .layers = .{
+            .{ .prim = .{ .feather_fan = .{ .plumes = 3, .spread = 0.72, .len = 0.92, .width = 0.14 } } },
+            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.88, .long = 1.3 } }, .op = .add, .weight = 0.6 },
+        } },
+        .{ .name = "feather_fan_arc", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.35, .radius = 0.84, .thick = 0.30, .lead = 0.66, .teeth = 0.16 } } },
+            .{ .prim = .{ .feather_fan = .{ .plumes = 5, .spread = 1.25 } }, .op = .add, .scale = 0.75, .weight = 0.55 },
+        } },
+        .{ .name = "plumage_aura", .toon = true, .layers = .{
+            .{ .prim = .{ .swing = .{ .fibres = 12, .edge = 0.12, .reach = 0.84, .teeth = 0.18, .hollow = 0.25 } } },
+            .{ .prim = .{ .feather_fan = .{ .plumes = 5, .spread = 1.1 } }, .op = .add, .scale = 0.7, .weight = 0.5 },
+        } },
+        .{ .name = "bladecall_sigil", .toon = true, .layers = .{
+            .{ .prim = .{ .feather_fan = .{ .plumes = 7, .spread = 1.45, .len = 0.86, .width = 0.11 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.045, .breaks = 0.25, .ticks = 7 } }, .op = .max },
+        } },
+        .{ .name = "quill_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 9, .ny = 4, .sharp = 2.5, .width = 0.045 } } },
+        } },
+        .{ .name = "quill_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .feather_fan = .{ .plumes = 3, .spread = 0.9, .len = 0.85 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 5, .long = 0.92, .short = 0.40 } }, .op = .add, .weight = 0.55 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "razor_feather", .count = 3, .orbit_r = 0.86, .up = 0.22, .speed = 2.1, .size = 0.32, .spin = 1.5, .col = .b, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.5, .dur = 0.16, .col = .b, .a = 0.68, .k = 1.0 },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .sliver, .count = 8, .fwd = 1.6, .speed = .{ 3, 6 }, .jitter = 0.45, .s0 = 0.20, .tex = "razor_feather", .col = .b, .a = 0.72, .k = 1.0 },
+            },
+            .proj = .{ .tex = "razor_feather", .mask = "quill_mask", .shell_kind = .blade, .r = 0.48, .h = 0.45, .spin = 3.0, .ink = true, .toon = true, .distort = true, .col = .b },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.35, .h = 0.48, .dur = 0.35, .tex = "plumage_aura", .toon = true, .col = .b, .a = 0.72, .k = 1.0 },
+            },
+            .field = .{ .tex = "plumage_aura", .mask = "quill_mask", .shell_kind = .ring_band, .ground_tex = "bladecall_sigil", .h = 1.5, .spin = 2.2, .scroll = .{ 1.2, 0.3 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.5, .h = 0.5, .dur = 0.30, .tex = "bladecall_sigil", .toon = true, .col = .b, .a = 0.74, .k = 1.0 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 2.1, .h = 0.5, .dur = 0.30, .tex = "feather_fan_arc", .mask = "quill_mask", .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.78, .k = 1.05, .ramp = .strike },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.6, .dur = 0.52, .tex = "bladecall_sigil", .col = .b, .toon = true, .a = 0.75, .k = 1.0 },
+                .{ .what = .emit, .pk = .cut, .count = 12, .speed = .{ 3, 6 }, .jitter = 0.50, .s0 = 0.22, .tex = "razor_feather", .col = .b, .a = 0.74, .k = 1.0 },
+                .{ .what = .shock, .r = 2.8, .dur = 0.35, .col = .b, .a = 0.68, .k = 1.0, .shake = 0.24 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 3, .dur = 0.36, .col = .b, .a = 0.72, .k = 1.0 },
+                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 1.6, .h = 2.2, .dur = 0.45, .tex = "plumage_aura", .mask = "quill_mask", .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.72, .k = 1.0 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 2.6, .h = 0.55, .dur = 0.38, .tex = "feather_fan_arc", .mask = "quill_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.78, .k = 1.05, .ramp = .strike },
+            },
+            .proj = .{ .tex = "razor_feather", .mask = "quill_mask", .shell_kind = .blade, .r = 0.54, .h = 0.5, .spin = 3.5, .ink = true, .toon = true, .col = .b },
+            .area = .{
+                .{ .what = .stamp, .r = 2.0, .dur = 0.60, .tex = "bladecall_sigil", .col = .b, .toon = true, .a = 0.74, .k = 1.0 },
+                .{ .what = .shock, .r = 3.4, .dur = 0.38, .col = .b, .a = 0.72, .k = 1.0, .shake = 0.28 },
+            },
+        },
+    },
+    .hit = .{ .tex = "quill_hit", .slash_tex = "razor_feather", .scale = 1.1, .toon = true, .col = .b },
+}

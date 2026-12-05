@@ -1,0 +1,90 @@
+.{
+    .accent = .storm,
+    .textures = .{
+        .{ .name = "lantern_ember", .toon = true, .layers = .{
+            .{ .prim = .{ .glow = .{ .power = 2.0, .breakup = 0.38, .wisps = 6, .squash = 0.95 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.24, .outer = 0.82, .halo = 0.48 } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "counter_whirl", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .wind_spiral = .{ .arms = 4, .tight = 2.3, .blades = 4, .gap = 0.22 } } },
+            .{ .prim = .{ .swing = .{ .fibres = 14, .edge = 0.12, .reach = 0.86, .hollow = 0.28, .ragged = 0.25 } }, .op = .add, .weight = 0.55 },
+        } },
+        .{ .name = "grandmaster_ring", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.84, .w = 0.065, .breaks = 0.28, .ticks = 8, .tick_len = 0.14, .inner = 0.48, .brush = 0.6 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.0, .width = 0.45, .hole = 0.20, .fibres = 14 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "empower_strike", .toon = true, .layers = .{
+            .{ .prim = .{ .swing = .{ .fibres = 12, .edge = 0.16, .reach = 0.90, .teeth = 0.10, .ragged = 0.28 } } },
+            .{ .prim = .{ .glow = .{ .power = 1.9, .breakup = 0.34, .wisps = 5, .squash = 1.0 } }, .op = .add, .scale = 0.72, .weight = 0.52 },
+        } },
+        .{ .name = "lamp_haze", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 5, .ny = 4, .sharp = 2.0, .width = 0.06 } } },
+        } },
+        .{ .name = "leap_slam", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.92, .short = 0.46, .width = 0.085, .core = 0.34, .jag = 0.32 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.86, .w = 0.05, .breaks = 0.20, .brush = 0.55 } }, .op = .max, .weight = 0.84 },
+        } },
+        .{ .name = "staff_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 5, .long = 0.90, .short = 0.42, .width = 0.095, .core = 0.30, .jag = 0.28 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.1, .breakup = 0.32, .wisps = 4, .squash = 1.0 } }, .op = .add, .scale = 0.75, .weight = 0.50 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .grip, .tex = "lantern_ember", .count = 1, .orbit_r = 0.40, .up = 0.14, .speed = 2.2, .size = 0.26, .spin = 1.6, .col = .b, .toon = true },
+        .{ .pt = .chest, .tex = "grandmaster_ring", .shell_kind = .ring_band, .orbit_r = 0.95, .up = 0.18, .speed = 1.8, .size = 0.38, .spin = 1.8, .min_stacks = 4, .col = .b, .ink = true, .toon = true },
+    },
+    .skills = .{
+        // Q - Leap Strike
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 2, .dur = 0.30, .col = .b, .a = 0.76 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.50, .h = 0.44, .tilt = 0.52, .dur = 0.26, .tex = "empower_strike", .mask = "lamp_haze", .distort = true, .col = .b, .col2 = .c, .k = 1.04, .a = 0.82, .ink = true, .toon = true, .ramp = .strike },
+            },
+            .area = .{
+                .{ .what = .shock, .r = 2.2, .dur = 0.30, .col = .b, .k = 1.04, .a = 0.74, .shake = 0.24 },
+                .{ .what = .stamp, .r = 1.45, .dur = 0.65, .tex = "leap_slam", .col = .b, .k = 0.95, .a = 0.68, .toon = true, .ramp = .mark },
+            },
+        },
+        // W - Empower
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.70, .dur = 0.22, .tex = "lantern_ember", .col = .b, .col2 = .c, .k = 1.06, .a = 0.82, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.55, .h = 0.40, .dur = 0.24, .tex = "empower_strike", .mask = "lamp_haze", .distort = true, .col = .b, .col2 = .c, .k = 1.05, .a = 0.84, .ink = true, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .pk = .spark, .pt = .grip, .count = 10, .fwd = 1.0, .speed = .{ 2.8, 6.2 }, .jitter = 0.42, .s0 = 0.20, .tex = "lantern_ember", .col = .b, .col2 = .c, .k = 1.02, .a = 0.76 },
+            },
+        },
+        // E - Counter Strike
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .tornado, .pt = .chest, .r = 1.75, .h = 1.8, .dur = 0.55, .tex = "counter_whirl", .mask = "lamp_haze", .distort = true, .col = .b, .col2 = .c, .k = 1.0, .a = 0.76, .ink = true, .toon = true, .spin = 4.6 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 2.0, .h = 0.65, .dur = 0.36, .tex = "counter_whirl", .col = .b, .col2 = .c, .k = 1.04, .a = 0.80, .ink = true, .toon = true, .spin = 3.8 },
+            },
+            .field = .{ .tex = "counter_whirl", .mask = "lamp_haze", .shell_kind = .ring_band, .ground_tex = "grandmaster_ring", .h = 1.75, .spin = 3.6, .scroll = .{ 1.4, 0.35 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .c },
+            .area = .{
+                .{ .what = .shock, .r = 2.8, .dur = 0.34, .col = .b, .k = 1.05, .a = 0.76, .shake = 0.30 },
+                .{ .what = .stamp, .r = 1.9, .dur = 0.70, .tex = "leap_slam", .col = .b, .k = 0.96, .a = 0.68, .toon = true, .ramp = .mark },
+            },
+        },
+        // R - Grandmaster-at-Arms
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.80, .h = 0.70, .dur = 0.38, .tex = "grandmaster_ring", .col = .b, .col2 = .c, .k = 1.06, .a = 0.82, .ink = true, .toon = true, .spin = 2.6 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 1.95, .h = 2.2, .dur = 0.45, .tex = "grandmaster_ring", .mask = "lamp_haze", .distort = true, .col = .b, .col2 = .c, .k = 1.04, .a = 0.78, .ink = true, .toon = true },
+            },
+            .area = .{
+                .{ .what = .shock, .r = 3.1, .dur = 0.36, .col = .b, .k = 1.06, .a = 0.78, .shake = 0.34 },
+                .{ .what = .stamp, .r = 2.0, .dur = 0.80, .tex = "grandmaster_ring", .col = .b, .k = 0.96, .a = 0.70, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .pk = .star, .count = 12, .r = 1.6, .speed = .{ 2.8, 6.4 }, .jitter = 0.46, .s0 = 0.22, .tex = "lantern_ember", .col = .b, .col2 = .c, .k = 1.04, .a = 0.76 },
+            },
+        },
+    },
+    .hit = .{ .tex = "staff_hit", .slash_tex = "empower_strike", .scale = 1.10, .toon = true, .col = .b },
+}

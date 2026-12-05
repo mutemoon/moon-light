@@ -1,0 +1,87 @@
+.{
+    .accent = .flame,
+    .textures = .{
+        .{ .name = "axe_spin", .toon = true, .layers = .{
+            .{ .prim = .{ .shuriken = .{ .blades = 2, .spin_blur = 0.42, .bore = 0.18, .span = 0.88 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.1, .radius = 0.84, .thick = 0.28, .lead = 0.6, .fibres = 12 } }, .op = .add, .rot = 0.6, .weight = 0.58 },
+        } },
+        .{ .name = "thunder_bolt", .toon = true, .layers = .{
+            .{ .prim = .{ .bolt_zig = .{ .jags = 6, .amp = 0.24, .width = 0.065, .forks = 3 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.88, .short = 0.40, .width = 0.09, .jag = 0.36 } }, .op = .add, .scale = 0.78, .rot = 0.3, .weight = 0.55 },
+        } },
+        .{ .name = "berserk_cleave", .toon = true, .layers = .{
+            .{ .prim = .{ .swing = .{ .fibres = 14, .edge = 0.14, .reach = 0.86, .teeth = 0.18, .hollow = 0.2, .ragged = 0.32 } } },
+            .{ .prim = .{ .bolt_zig = .{ .jags = 5, .amp = 0.20, .width = 0.055, .forks = 2 } }, .op = .add, .rot = 0.45, .weight = 0.55 },
+        } },
+        .{ .name = "ragnarok_aura", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.038, .streaks = 12, .base = 0.72, .film = 0.24 } } },
+            .{ .prim = .{ .bolt_zig = .{ .jags = 6, .amp = 0.22, .width = 0.06, .forks = 2 } }, .op = .add, .scale = 0.86, .weight = 0.58 },
+        } },
+        .{ .name = "rage_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 7, .ny = 4, .sharp = 2.6, .width = 0.055 } } },
+        } },
+        .{ .name = "axe_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .bolt_zig = .{ .jags = 5, .amp = 0.20, .width = 0.062, .forks = 2 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.05, .radius = 0.82, .thick = 0.28, .fibres = 12 } }, .op = .add, .rot = 0.5, .weight = 0.56 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "thunder_bolt", .count = 2, .orbit_r = 0.72, .up = 0.25, .speed = 2.5, .size = 0.30, .spin = 1.8, .col = .b, .toon = true },
+        .{ .pt = .ground, .tex = "axe_spin", .shell_kind = .ring_band, .orbit_r = 0.0, .up = 0.06, .speed = 1.4, .size = 0.44, .spin = 1.6, .col = .b, .ink = true, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.55, .dur = 0.18, .tex = "axe_spin", .col = .a, .col2 = .b, .k = 1.0, .a = 0.76, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.35, .h = 0.38, .dur = 0.22, .tex = "berserk_cleave", .mask = "rage_mask", .distort = true, .col = .a, .col2 = .b, .k = 1.0, .a = 0.78, .ink = true, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .pk = .spark, .pt = .grip, .count = 10, .fwd = 1.1, .speed = .{ 3, 6.5 }, .jitter = 0.46, .s0 = 0.20, .tex = "axe_spin", .col = .b, .col2 = .a, .k = 1.0, .a = 0.72 },
+            },
+            .proj = .{ .tex = "axe_spin", .mask = "rage_mask", .shell_kind = .blade, .r = 0.52, .h = 0.45, .spin = 5.5, .ink = true, .toon = true, .distort = true, .col = .a, .trail_w = 0.46, .trail_l = 1.6 },
+            .area = .{
+                .{ .what = .stamp, .r = 1.25, .dur = 0.75, .tex = "axe_spin", .col = .b, .k = 0.95, .a = 0.66, .toon = true, .ramp = .mark },
+                .{ .what = .fissure, .r = 1.25, .dur = 0.65, .col = .b, .k = 0.95, .a = 0.70 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .dome, .pt = .chest, .r = 1.35, .h = 1.9, .dur = 0.50, .tex = "ragnarok_aura", .mask = "rage_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.0, .a = 0.78, .ink = true, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.35, .h = 0.55, .dur = 0.42, .tex = "ragnarok_aura", .col = .b, .col2 = .a, .k = 1.0, .a = 0.76, .ink = true, .toon = true, .spin = 2.6 },
+                .{ .what = .emit, .pk = .spark, .pt = .chest, .count = 10, .r = 0.9, .speed = .{ 2.2, 5.2 }, .jitter = 0.48, .s0 = 0.22, .tex = "thunder_bolt", .col = .b, .col2 = .a, .k = 1.0, .a = 0.74 },
+            },
+            .field = .{ .tex = "ragnarok_aura", .mask = "rage_mask", .shell_kind = .dome, .ground_tex = "axe_spin", .h = 2.0, .spin = 1.2, .scroll = .{ 1.1, 0.35 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .pillar, .r = 0.85, .h = 3.2, .fwd = 1.2, .dur = 0.24, .tex = "thunder_bolt", .mask = "rage_mask", .distort = true, .col = .b, .col2 = .c, .k = 1.08, .a = 0.84, .ink = true, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.65, .h = 0.48, .tilt = 0.42, .dur = 0.28, .tex = "berserk_cleave", .mask = "rage_mask", .distort = true, .col = .b, .col2 = .c, .k = 1.05, .a = 0.82, .ink = true, .toon = true, .ramp = .strike, .shake = 0.28 },
+                .{ .what = .fissure, .r = 1.6, .fwd = 1.2, .dur = 0.65, .col = .b, .k = 1.0, .a = 0.74 },
+                .{ .what = .emit, .pk = .spark, .count = 12, .fwd = 1.2, .speed = .{ 3.5, 7 }, .jitter = 0.50, .s0 = 0.22, .tex = "thunder_bolt", .col = .b, .col2 = .c, .k = 1.05, .a = 0.76 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.45, .dur = 0.70, .tex = "thunder_bolt", .col = .b, .k = 0.95, .a = 0.66, .toon = true, .ramp = .mark },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 1.18, .dur = 0.28, .tex = "axe_hit", .col = .b, .col2 = .c, .k = 1.08, .a = 0.82, .toon = true },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shock, .r = 3.2, .dur = 0.35, .col = .b, .k = 1.05, .a = 0.78, .shake = 0.35 },
+                .{ .what = .shell, .shell_kind = .pillar, .pt = .chest, .r = 1.35, .h = 3.4, .dur = 0.42, .tex = "ragnarok_aura", .mask = "rage_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.08, .a = 0.82, .ink = true, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.75, .h = 0.72, .tilt = -0.22, .dur = 0.50, .tex = "ragnarok_aura", .mask = "rage_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.05, .a = 0.80, .ink = true, .toon = true, .spin = 2.8 },
+                .{ .what = .shell, .shell_kind = .tornado, .pt = .ground, .r = 1.7, .h = 2.6, .dur = 0.58, .tex = "ragnarok_aura", .mask = "rage_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.0, .a = 0.74, .ink = true, .toon = true, .spin = 2.4 },
+                .{ .what = .stamp, .r = 1.9, .dur = 0.85, .tex = "thunder_bolt", .col = .b, .k = 0.95, .a = 0.66, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .pk = .flame, .pt = .chest, .count = 14, .r = 1.2, .speed = .{ 2.5, 6 }, .jitter = 0.54, .s0 = 0.32, .tex = "thunder_bolt", .col = .b, .col2 = .a, .k = 1.0, .a = 0.74 },
+            },
+        },
+    },
+    .hit = .{ .tex = "axe_hit", .slash_tex = "berserk_cleave", .scale = 1.14, .toon = true, .col = .b },
+}

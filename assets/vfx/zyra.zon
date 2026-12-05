@@ -1,0 +1,77 @@
+.{
+    .accent = .blood,
+    .textures = .{
+        .{ .name = "briar_vine", .toon = true, .layers = .{
+            .{ .prim = .{ .thorn_vine = .{ .vines = 4, .barbs = 7, .curl = 0.52, .thick = 0.055 } } },
+            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.40, .gap = 0.20, .len = 0.84 } }, .op = .add, .weight = 0.46 },
+        } },
+        .{ .name = "deadly_lotus", .toon = true, .layers = .{
+            .{ .prim = .{ .lotus = .{ .petals = 7, .open = 0.82, .width = 0.25, .core = 0.20 } } },
+            .{ .prim = .{ .thorn_vine = .{ .vines = 3, .barbs = 4, .curl = 0.42 } }, .op = .add, .rot = 0.35, .weight = 0.44 },
+        } },
+        .{ .name = "strangle_veil", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.045, .streaks = 11, .base = 0.62, .film = 0.20 } } },
+            .{ .prim = .{ .thorn_vine = .{ .vines = 5, .barbs = 6, .curl = 0.50 } }, .op = .add, .weight = 0.50 },
+        } },
+        .{ .name = "vine_web", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .web, .nx = 8, .ny = 5, .sharp = 2.4, .width = 0.06 } } },
+        } },
+        .{ .name = "bloom_sigil", .toon = true, .layers = .{
+            .{ .prim = .{ .lotus = .{ .petals = 6, .open = 0.88, .width = 0.26, .core = 0.18 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.045, .breaks = 0.25, .ticks = 6, .inner = 0.48 } }, .op = .max, .weight = 0.85 },
+        } },
+        .{ .name = "root_fissure", .toon = true, .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 6, .radial = 8, .web = 0.65, .width = 0.028 } } },
+            .{ .prim = .{ .thorn_vine = .{ .vines = 3, .barbs = 5, .curl = 0.65 } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "thorn_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .thorn_vine = .{ .vines = 3, .barbs = 5, .curl = 0.48 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.90, .short = 0.42, .jag = 0.35 } }, .op = .add, .weight = 0.52 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .ground, .tex = "briar_vine", .shell_kind = .ring_band, .orbit_r = 0.92, .up = 0.22, .size = 0.34, .speed = 1.2, .spin = 1.1, .col = .b, .ink = true, .toon = true },
+        .{ .pt = .chest, .tex = "deadly_lotus", .count = 2, .orbit_r = 0.76, .up = 0.32, .speed = 1.6, .size = 0.28, .spin = 1.3, .col = .b, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 1.0, .r_mul = 0.80, .fwd = 2.0, .dur = 0.38, .tex = "bloom_sigil", .col = .b, .a = 0.74, .k = 1.0, .toon = true, .ramp = .mark },
+            },
+            .area = .{
+                .{ .what = .shell, .shell_kind = .dome, .r = 1.0, .r_mul = 0.85, .h = 1.9, .dur = 0.40, .tex = "deadly_lotus", .mask = "vine_web", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.78, .k = 1.06 },
+                .{ .what = .emit, .pk = .sliver, .count = 12, .speed = .{ 2.0, 4.8 }, .jitter = 0.45, .s0 = 0.22, .s1 = 0.08, .tex = "briar_vine", .col = .b, .a = 0.78, .k = 1.05 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 0.75, .fwd = 1.8, .dur = 0.35, .tex = "bloom_sigil", .col = .a, .a = 0.72, .k = 1.0, .toon = true },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .star, .count = 8, .fwd = 1.8, .speed = .{ 1.5, 3.8 }, .jitter = 0.40, .s0 = 0.22, .s1 = 0.08, .tex = "deadly_lotus", .col = .a, .a = 0.76, .k = 1.05 },
+            },
+        },
+        .{
+            .proj = .{ .tex = "briar_vine", .mask = "vine_web", .shell_kind = .blade, .r = 0.64, .h = 0.48, .spin = 2.5, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.52, .trail_l = 1.5 },
+            .release = .{
+                .{ .what = .fissure, .r = 2.4, .h = 0.8, .fwd = 1.6, .dur = 0.50, .col = .b, .a = 0.76, .k = 1.05 },
+                .{ .what = .emit, .pk = .sliver, .count = 10, .fwd = 1.4, .speed = .{ 2.5, 5.2 }, .jitter = 0.44, .s0 = 0.22, .s1 = 0.08, .tex = "briar_vine", .col = .b, .a = 0.78, .k = 1.05 },
+            },
+            .on_hit = .{
+                .{ .what = .stamp, .r = 0.90, .dur = 0.55, .tex = "root_fissure", .col = .b, .a = 0.76, .k = 1.0, .toon = true },
+                .{ .what = .emit, .pk = .sliver, .count = 8, .speed = .{ 2.0, 4.5 }, .jitter = 0.40, .s0 = 0.20, .s1 = 0.06, .tex = "briar_vine", .col = .b, .a = 0.78, .k = 1.05 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 1.2, .r_mul = 0.90, .dur = 0.75, .tex = "bloom_sigil", .col = .b, .a = 0.78, .k = 1.05, .toon = true, .ramp = .mark },
+            },
+            .area = .{
+                .{ .what = .shell, .shell_kind = .pillar, .r = 1.4, .r_mul = 0.85, .h = 3.2, .dur = 0.55, .tex = "strangle_veil", .mask = "vine_web", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.80, .k = 1.08 },
+                .{ .what = .shock, .r = 3.6, .dur = 0.38, .col = .b, .a = 0.76, .k = 1.05, .shake = 0.34 },
+            },
+            .field = .{ .tex = "strangle_veil", .mask = "vine_web", .shell_kind = .curtain, .ground_tex = "root_fissure", .h = 2.5, .spin = 0.7, .scroll = .{ 1.0, 0.3 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
+        },
+    },
+    .hit = .{ .tex = "thorn_hit", .slash_tex = "briar_vine", .scale = 1.15, .toon = true, .col = .b },
+}

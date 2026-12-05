@@ -7,6 +7,8 @@ const game = @import("game.zig");
 const types = @import("types.zig");
 const abilities = @import("abilities.zig");
 const kits = @import("kits.zig");
+const effect = @import("effect.zig");
+const kit_api = @import("kit_api.zig");
 
 const Game = game.Game;
 const Entity = types.Entity;
@@ -34,6 +36,10 @@ pub const State = struct {
     r_last_dst: Entity = .none,
     r_kill_t: f32 = 0,
 };
+
+pub fn empoweredAttack(h: *const comp.Hero) bool {
+    return h.kit.grit.w_ready;
+}
 
 pub fn extraRange(h: *const comp.Hero) f32 {
     return if (h.kind == .grit and h.kit.grit.w_ready) 125.0 else 0;
@@ -171,17 +177,16 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
     return false;
 }
 
-pub fn special(g: *Game, e: Entity, a: *const Ability, dmg: f32, cursor: Vec2) void {
-    switch (a.style) {
-        .grit_q => castQ(g, e, a, dmg),
+pub fn special(ctx: kit_api.CastCtx) void {
+    switch (ctx.spell.def.style) {
+        .grit_q => castQ(ctx.g, ctx.e, ctx.spell.def, ctx.dmg),
         .grit_w => {
-            const h = g.w.get(e, .hero).?;
-            h.kit.grit.w_ready = true;
-            h.kit.grit.w_t = 4.0;
-            g.w.get(e, .attack).?.cd = 0;
+            ctx.h.kit.grit.w_ready = true;
+            ctx.h.kit.grit.w_t = 4.0;
+            ctx.g.w.get(ctx.e, .attack).?.cd = 0;
         },
-        .grit_e => castE(g, e, a, cursor),
-        .grit_r => castR(g, e, a, dmg, cursor),
+        .grit_e => castE(ctx.g, ctx.e, ctx.spell.def, ctx.cursor),
+        .grit_r => castR(ctx),
         else => {},
     }
 }
@@ -191,26 +196,22 @@ fn castQ(g: *Game, e: Entity, a: *const Ability, dmg: f32) void {
     const pos = g.w.get(e, .pos).?.p;
     const u = g.w.get(e, .unit).?;
     var hero_hits: u8 = 0;
-    var q = g.w.query(&.{ .unit, .pos, .health });
-    while (q.next()) |r| {
-        const tu = r.get(.unit);
-        if (tu.kind.structure() or !g.targetable(r.e, u.team)) continue;
-        const d = r.get(.pos).p.dist(pos);
-        if (d > a.radius + tu.radius) continue;
+    const targets = effect.queryCircle(g, e, u.team, pos, a.radius, .{});
+    for (targets.slice()) |te| {
+        const tu = g.w.get(te, .unit).?;
+        const d = g.w.get(te, .pos).?.p.dist(pos);
         if (d <= tune.q_inner_r) {
-            g.hit(.{ .src = e, .dst = r.e, .amount = dmg * 0.5, .dtype = .physical, .flags = .{ .ability = true }, .style = .grit_q });
+            g.hit(.{ .src = e, .dst = te, .amount = dmg * 0.5, .dtype = .physical, .flags = .{ .ability = true }, .style = .grit_q });
         } else {
-            g.hit(.{ .src = e, .dst = r.e, .amount = dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .grit_q });
-            applyBleed(g, e, h, r.e);
+            g.hit(.{ .src = e, .dst = te, .amount = dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .grit_q });
+            applyBleed(g, e, h, te);
             if (tu.kind == .hero and hero_hits < 3) hero_hits += 1;
         }
     }
     if (hero_hits > 0) {
         const hp = g.w.get(e, .health).?;
         const missing = @max(0, hp.max - hp.hp);
-        const heal_v = missing * tune.q_heal_pct * @as(f32, @floatFromInt(hero_hits));
-        hp.hp = @min(hp.max, hp.hp + heal_v);
-        g.emit(.{ .heal = .{ .p = pos, .amount = heal_v } });
+        _ = effect.healUnit(g, e, e, missing * tune.q_heal_pct * @as(f32, @floatFromInt(hero_hits)));
     }
     g.emit(.{ .kit = .{ .src = e, .tag = .grit_q, .p = pos } });
 }
@@ -222,16 +223,11 @@ fn castE(g: *Game, e: Entity, a: *const Ability, cursor: Vec2) void {
     pos.face = dir.angle();
     const pull_spot = pos.p.add(dir.mul(105.0));
 
-    var q = g.w.query(&.{ .unit, .pos, .health });
-    while (q.next()) |r| {
-        const tu = r.get(.unit);
-        if (tu.kind.structure() or !g.targetable(r.e, u.team)) continue;
-        const d = r.get(.pos).p.sub(pos.p);
-        if (d.len() > a.range + tu.radius) continue;
-        if (d.len() > 80 and @abs(math.lerpAngle(0, d.angle() - pos.face, 1)) > a.radius) continue;
-        if (g.w.get(r.e, .hero)) |th| th.cast = .{};
-        kits.displace(g, r.e, pull_spot, -r.get(.pos).p.dist(pull_spot));
-        if (g.w.get(r.e, .buffs)) |tb| {
+    const targets = effect.queryCone(g, e, u.team, pos.p, pos.face, a.range, a.radius, .{});
+    for (targets.slice()) |te| {
+        if (g.w.get(te, .hero)) |th| th.cast = .{};
+        effect.displaceUnit(g, te, pull_spot, -g.w.get(te, .pos).?.p.dist(pull_spot));
+        if (g.w.get(te, .buffs)) |tb| {
             tb.add(.{ .kind = .stun, .time = a.cc_dur });
             tb.add(.{ .kind = .slow, .value = 0.40, .time = 1.0 });
         }
@@ -240,8 +236,13 @@ fn castE(g: *Game, e: Entity, a: *const Ability, cursor: Vec2) void {
     g.emit(.{ .area = .{ .p = pos.p, .dir = pos.face, .radius = a.range, .a = a, .src = e } });
 }
 
-fn castR(g: *Game, e: Entity, a: *const Ability, dmg: f32, cursor: Vec2) void {
-    const h = g.w.get(e, .hero).?;
+fn castR(ctx: kit_api.CastCtx) void {
+    const g = ctx.g;
+    const e = ctx.e;
+    const h = ctx.h;
+    const a = ctx.spell.def;
+    const dmg = ctx.dmg;
+    const cursor = ctx.cursor;
     const k = &h.kit.grit;
     const pos = g.w.get(e, .pos).?.p;
     const u = g.w.get(e, .unit).?;
@@ -249,7 +250,7 @@ fn castR(g: *Game, e: Entity, a: *const Ability, dmg: f32, cursor: Vec2) void {
     var best: Entity = .none;
     var bd: f32 = 1e9;
     for (g.heroes[1 - u.team]) |fe| {
-        if (!g.targetable(fe, u.team)) continue;
+        if (!g.targetable(fe, u.team) or kits.realmIsolated(g, e, fe)) continue;
         const fp = g.w.get(fe, .pos).?.p;
         if (fp.dist(pos) > a.range + 100) continue;
         const d = fp.dist(cursor);
@@ -259,7 +260,10 @@ fn castR(g: *Game, e: Entity, a: *const Ability, dmg: f32, cursor: Vec2) void {
         }
     }
     if (best.isNone()) {
-        if (k.r_win <= 0) {
+        if (ctx.spell.is_override) {
+            h.cd[ctx.slot] = 0;
+            h.mp += if (ctx.spell.free_mana) 0 else a.mana;
+        } else if (k.r_win <= 0) {
             h.cd[3] = 0;
             h.mp += manaCost(h, 3);
         }
@@ -268,12 +272,14 @@ fn castR(g: *Game, e: Entity, a: *const Ability, dmg: f32, cursor: Vec2) void {
     if (g.w.get(best, .hero)) |th| th.cast = .{};
     const stacks = bleedStacks(k, best);
     const total = dmg * (1.0 + tune.r_per_stack * @as(f32, @floatFromInt(stacks)));
-    k.r_last_dst = best;
-    k.r_kill_t = 0.25;
-    if (k.r_win > 0) {
-        k.r_win = 0;
-        h.cd[3] = k.r_full_cd;
-        h.cd_max[3] = k.r_full_cd;
+    if (!ctx.spell.is_override) {
+        k.r_last_dst = best;
+        k.r_kill_t = 0.25;
+        if (k.r_win > 0) {
+            k.r_win = 0;
+            h.cd[3] = k.r_full_cd;
+            h.cd_max[3] = k.r_full_cd;
+        }
     }
     g.hit(.{ .src = e, .dst = best, .amount = total, .dtype = .true_damage, .flags = .{ .ability = true }, .style = .grit_r });
     g.emit(.{ .kit = .{ .src = e, .tag = .grit_r, .p = pos, .to = g.w.get(best, .pos).?.p } });

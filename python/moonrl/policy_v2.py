@@ -88,13 +88,15 @@ class PolicyV2(nn.Module):
     def init_hidden(self, batch: int, device: torch.device | str = "cpu") -> torch.Tensor:
         return torch.zeros((1, batch, self.h_dim), dtype=torch.float32, device=device)
 
-    def _encode_obs(self, obs: torch.Tensor):
-        """Encode `[B, 1624]` into `(fused [B, h_dim], e_ctx [B, 24, d_ent])`."""
+    def _encode_obs(self, obs: torch.Tensor, k_ent: int | None = None, hero_idx: tuple[int, ...] | None = None):
+        """Encode `[B, 1624]` into `(fused [B, h_dim], e_ctx [B, k_ent, d_ent])`."""
         B = obs.shape[0]
         self_g = torch.cat([obs[:, 0:112], obs[:, 352:472]], dim=-1)
         self_h = self.self_enc(self_g)  # [B, 128]
 
         hero_x = obs[:, 112:352].view(B, 10, 24)
+        if hero_idx is not None:
+            hero_x = hero_x[:, hero_idx]
         hero_valid = hero_x[:, :, 0] > 0.5
         any_hero = hero_valid.any(dim=1, keepdim=True)
         hh = self.hero_mlp(hero_x) * hero_valid.unsqueeze(-1).to(obs.dtype)
@@ -104,16 +106,17 @@ class PolicyV2(nn.Module):
         h_max = torch.where(any_hero, h_max_vals, torch.zeros_like(h_max_vals))
         hero_h = self.hero_proj(torch.cat([h_mean, h_max], dim=-1))  # [B, 64]
 
-        ent_x = obs[:, 472:1624].view(B, 24, 48)
-        ent_valid = ent_x[:, :, 0] > 0.5  # [B, 24]
+        k = self.dims[3] - 1 if k_ent is None else max(1, min(self.dims[3] - 1, int(k_ent)))
+        ent_x = obs[:, 472:1624].view(B, 24, 48)[:, :k]
+        ent_valid = ent_x[:, :, 0] > 0.5  # [B, k]
         any_ent = ent_valid.any(dim=1, keepdim=True)  # [B, 1]
-        e0 = self.ent_enc(ent_x) * ent_valid.unsqueeze(-1).to(obs.dtype)  # [B, 24, d_ent]
+        e0 = self.ent_enc(ent_x) * ent_valid.unsqueeze(-1).to(obs.dtype)  # [B, k, d_ent]
 
-        # O(24) cross-attention query from self_h + masked max-pool + context mixing
+        # O(k) cross-attention query from self_h + masked max-pool + context mixing
         cq = self.cross_q(self_h)  # [B, d_ent]
-        ck = self.cross_k(e0)  # [B, 24, d_ent]
-        cv = self.cross_v(e0)  # [B, 24, d_ent]
-        cs = (cq.unsqueeze(1) * ck).sum(dim=-1) / float(np.sqrt(self.d_ent))  # [B, 24]
+        ck = self.cross_k(e0)  # [B, k, d_ent]
+        cv = self.cross_v(e0)  # [B, k, d_ent]
+        cs = (cq.unsqueeze(1) * ck).sum(dim=-1) / float(np.sqrt(self.d_ent))  # [B, k]
         c_mask = ent_valid.clone()
         c_mask[:, :1] = c_mask[:, :1] | (~any_ent)
         cs = cs.masked_fill(~c_mask, torch.finfo(cs.dtype).min)
@@ -124,8 +127,8 @@ class PolicyV2(nn.Module):
         e_max_vals = e_max_in.max(dim=1).values
         e_max = torch.where(any_ent, e_max_vals, torch.zeros_like(e_max_vals))
 
-        ctx_in = torch.cat([e0, e_attn.unsqueeze(1).expand(-1, 24, -1).to(e0.dtype)], dim=-1)
-        e_ctx = self.ent_mix(ctx_in) * ent_valid.unsqueeze(-1).to(obs.dtype)  # [B, 24, d_ent]
+        ctx_in = torch.cat([e0, e_attn.unsqueeze(1).expand(-1, k, -1).to(e0.dtype)], dim=-1)
+        e_ctx = self.ent_mix(ctx_in) * ent_valid.unsqueeze(-1).to(obs.dtype)  # [B, k, d_ent]
 
         fused = self.fuse(torch.cat([self_h, hero_h, e_attn, e_max], dim=-1))
         return fused, e_ctx
@@ -143,13 +146,19 @@ class PolicyV2(nn.Module):
 
     def _sub_logits(self, h_gru: torch.Tensor, e_ctx: torch.Tensor, kind: torch.Tensor, tmask: torch.Tensor, neg: float):
         B = h_gru.shape[0]
+        k_ent = e_ctx.shape[1]
         h_c = self.cond(torch.cat([h_gru, self.type_emb(kind)], dim=-1))
         ld = self.pi_dir(h_c)
         lr = self.pi_dist(h_c)
         q_t = self.q_tgt(h_c)
         k_t = self.k_tgt(e_ctx)
-        k_all = torch.cat([self.no_tgt_key.expand(B, 1, self.d_ent), k_t], dim=1)  # [B, 25, d_ent]
-        lg = (q_t.unsqueeze(1) * k_all).sum(dim=-1) / float(np.sqrt(self.d_ent))
+        k_all = torch.cat([self.no_tgt_key.expand(B, 1, self.d_ent), k_t], dim=1)  # [B, 1 + k_ent, d_ent]
+        lg_sub = (q_t.unsqueeze(1) * k_all).sum(dim=-1) / float(np.sqrt(self.d_ent))
+        if k_ent < self.dims[3] - 1:
+            lg = torch.full((B, self.dims[3]), neg, dtype=lg_sub.dtype, device=lg_sub.device)
+            lg[:, : 1 + k_ent] = lg_sub
+        else:
+            lg = lg_sub
         tm = tmask.clone()
         tm[:, 0] &= kind != ATTACK
         lg = lg.masked_fill(~tm, neg)
@@ -175,11 +184,19 @@ class PolicyV2(nn.Module):
         return logp, ent
 
     @torch.no_grad()
-    def act(self, obs: torch.Tensor, mask: torch.Tensor, h_in: torch.Tensor | None = None, greedy: bool = False):
+    def act(
+        self,
+        obs: torch.Tensor,
+        mask: torch.Tensor,
+        h_in: torch.Tensor | None = None,
+        greedy: bool = False,
+        k_ent: int | None = None,
+        hero_idx: tuple[int, ...] | None = None,
+    ):
         B = obs.shape[0]
         if h_in is None:
             h_in = self.init_hidden(B, obs.device)
-        fused, e_ctx = self._encode_obs(obs)
+        fused, e_ctx = self._encode_obs(obs, k_ent=k_ent, hero_idx=hero_idx)
         h_seq, h_out = self.gru(fused.unsqueeze(0), h_in)
         h_gru = h_seq.squeeze(0)
 
@@ -209,6 +226,8 @@ class PolicyV2(nn.Module):
         act_seq: torch.Tensor,
         h0: torch.Tensor,
         done_seq: torch.Tensor,
+        k_ent: int | None = None,
+        hero_idx: tuple[int, ...] | None = None,
     ):
         """Evaluate `[L, B, ...]` sequence chunks cleanly resetting GRU state on episode boundaries.
 
@@ -217,7 +236,7 @@ class PolicyV2(nn.Module):
         """
         L, B = obs_seq.shape[:2]
         flat_obs = obs_seq.reshape(L * B, self.obs_n)
-        fused, e_ctx = self._encode_obs(flat_obs)
+        fused, e_ctx = self._encode_obs(flat_obs, k_ent=k_ent, hero_idx=hero_idx)
         fused = fused.view(L, B, self.h_dim)
 
         if L == 1:
@@ -322,3 +341,32 @@ if __name__ == "__main__":
     lp_dirty, _, v_dirty, _ = pol.evaluate_seq(obs_s, mask_s, torch.stack(acts), h0, all_done)
     assert not torch.isnan(lp_clean).any() and not torch.isnan(lp_dirty).any()
     print(f"act vs evaluate_seq max_err: logp={lp_err:.2e} val={v_err:.2e} (NaN-free!)")
+
+    # Verify compact (k_ent=4, hero_idx=(0, 5)) matches full (24, 10) identically on SOLO-shaped obs
+    for dev_name in (["cpu", "mps"] if getattr(torch.backends, "mps", None) and torch.backends.mps.is_available() else ["cpu"]):
+        dev = torch.device(dev_name)
+        pol_d = PolicyV2(1624, (12, 16, 3, 25), h_dim=128, d_ent=48, n_heads=4).to(dev).eval()
+        obs_c = torch.randn(L, B, 1624, device=dev)
+        hx = obs_c[:, :, 112:352].view(L, B, 10, 24)
+        hx[:] = 0.0
+        hx[:, :, 0, 0] = 1.0
+        hx[:, :, 5, 0] = 1.0
+        ex = obs_c[:, :, 472:1624].view(L, B, 24, 48)
+        ex[:, :, 4:, :] = 0.0
+        ex[:, 1:, :4, 0] = 1.0
+        ex[:, 0, :, :] = 0.0
+        mask_c = torch.zeros(L, B, 37, dtype=torch.uint8, device=dev)
+        mask_c[:, :, :17] = 1
+        act_c = torch.zeros(L, B, 4, dtype=torch.int64, device=dev)
+        h0_c = pol_d.init_hidden(B, dev)
+        done_c = torch.zeros(L, B, dtype=torch.bool, device=dev)
+        done_c[2, 3] = True
+        lp_full, ent_full, v_full, _ = pol_d.evaluate_seq(obs_c, mask_c, act_c, h0_c, done_c)
+        lp_cmp, ent_cmp, v_cmp, _ = pol_d.evaluate_seq(obs_c, mask_c, act_c, h0_c, done_c, k_ent=4, hero_idx=(0, 5))
+        e_lp = (lp_full - lp_cmp).abs().max().item()
+        e_v = (v_full - v_cmp).abs().max().item()
+        assert e_lp < 1e-5 and e_v < 1e-5, (dev_name, e_lp, e_v)
+        a_f, lpa_f, va_f, _ = pol_d.act(obs_c[0], mask_c[0], h0_c, greedy=True)
+        a_c, lpa_c, va_c, _ = pol_d.act(obs_c[0], mask_c[0], h0_c, greedy=True, k_ent=4, hero_idx=(0, 5))
+        assert torch.equal(a_f, a_c) and (lpa_f - lpa_c).abs().max().item() < 1e-5 and (va_f - va_c).abs().max().item() < 1e-5
+        print(f"[{dev_name}] compact(k=4, hero=(0,5)) vs full max_err: lp={e_lp:.2e} val={e_v:.2e}")

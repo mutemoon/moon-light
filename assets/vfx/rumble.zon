@@ -1,0 +1,81 @@
+.{
+    .accent = .flame,
+    .textures = .{
+        .{ .name = "flamespit", .toon = true, .layers = .{
+            .{ .prim = .{ .swing = .{ .fibres = 14, .edge = 0.12, .reach = 0.90, .teeth = 0.35, .hollow = 0.12, .ragged = 0.45 } } },
+            .{ .prim = .{ .smoke = .{ .grow = 0.55, .warp = 0.5, .lumps = 4, .thin = 0.65, .rise = 0.40 } }, .op = .add, .weight = 0.48 },
+        } },
+        .{ .name = "scrap_cog", .toon = true, .layers = .{
+            .{ .prim = .{ .gear_cog = .{ .teeth = 6, .outer = 0.86, .inner = 0.44, .bore = 0.22 } }, .warp = 0.04 },
+            .{ .prim = .{ .crack = .{ .scale = 4, .radial = 5, .web = 0.55, .width = 0.028 } }, .op = .add, .weight = 0.42 },
+        } },
+        .{ .name = "harpoon_bolt", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.22, .head = 0.18, .tail = 1.6, .fibres = 10, .ragged = 0.25 } } },
+            .{ .prim = .{ .bolt_zig = .{ .jags = 4, .amp = 0.16, .width = 0.05, .forks = 2 } }, .op = .add, .scale = 0.80, .weight = 0.50 },
+        } },
+        .{ .name = "napalm_carpet", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.05, .streaks = 10, .base = 0.65, .film = 0.22 } } },
+            .{ .prim = .{ .smoke = .{ .grow = 0.65, .warp = 0.65, .lumps = 5, .thin = 0.72, .rise = 0.25 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "slag_licks", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 10, .ny = 3, .sharp = 2.8, .width = 0.05 } } },
+        } },
+        .{ .name = "equalizer_scorch", .toon = true, .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 6, .radial = 8, .web = 0.70, .width = 0.03, .reach = 0.94 } } },
+            .{ .prim = .{ .gear_cog = .{ .teeth = 10, .outer = 0.84, .inner = 0.56, .bore = 0.28 } }, .op = .max, .weight = 0.75 },
+        } },
+        .{ .name = "furnace_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.92, .short = 0.44, .jag = 0.45 } } },
+            .{ .prim = .{ .smoke = .{ .grow = 0.45, .lumps = 3, .thin = 0.68 } }, .op = .add, .weight = 0.45 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "scrap_cog", .count = 2, .orbit_r = 0.82, .up = 0.42, .speed = 1.8, .size = 0.32, .spin = 1.6, .col = .b, .toon = true },
+        .{ .pt = .ground, .tex = "napalm_carpet", .shell_kind = .ring_band, .orbit_r = 0.95, .up = 0.15, .size = 0.36, .speed = 1.4, .spin = 1.2, .col = .b, .ink = true, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 2.4, .h = 0.75, .half = 0.55, .dur = 0.42, .tex = "flamespit", .mask = "slag_licks", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.82, .k = 1.08, .ramp = .ember },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .flame, .count = 14, .fwd = 1.6, .speed = .{ 3.0, 6.5 }, .jitter = 0.50, .s0 = 0.26, .s1 = 0.10, .tex = "flamespit", .col = .b, .a = 0.80, .k = 1.05, .ramp = .ember },
+                .{ .what = .stamp, .r = 1.3, .fwd = 1.8, .dur = 0.45, .tex = "equalizer_scorch", .col = .b, .a = 0.66, .k = 0.95, .toon = true, .ramp = .mark },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 2, .dur = 0.28, .col = .b, .a = 0.70, .k = 1.0 },
+                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 1.35, .h = 1.9, .dur = 0.48, .tex = "scrap_cog", .ink = true, .toon = true, .col = .c, .col2 = .b, .a = 0.72, .k = 1.0 },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .spark, .count = 10, .speed = .{ 2.0, 4.5 }, .jitter = 0.45, .s0 = 0.20, .s1 = 0.06, .tex = "scrap_cog", .col = .b, .a = 0.76, .k = 1.05 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.44, .dur = 0.14, .col = .c, .a = 0.64, .k = 1.0 },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .spark, .count = 10, .fwd = 1.2, .speed = .{ 3.0, 6.0 }, .jitter = 0.40, .s0 = 0.18, .s1 = 0.06, .tex = "harpoon_bolt", .col = .c, .a = 0.78, .k = 1.08 },
+            },
+            .proj = .{ .tex = "harpoon_bolt", .mask = "slag_licks", .shell_kind = .beam, .r = 0.36, .h = 1.5, .spin = 3.2, .ink = true, .toon = true, .distort = true, .col = .c, .trail_w = 0.45, .trail_l = 1.5 },
+            .on_hit = .{
+                .{ .what = .stamp, .r = 0.85, .dur = 0.40, .tex = "scrap_cog", .col = .c, .a = 0.70, .k = 1.0, .toon = true },
+                .{ .what = .emit, .pk = .spark, .count = 8, .speed = .{ 2.0, 5.0 }, .jitter = 0.42, .s0 = 0.20, .s1 = 0.06, .tex = "harpoon_bolt", .col = .b, .a = 0.78, .k = 1.05 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .pillar, .r = 1.2, .h = 3.6, .fwd = 2.0, .dur = 0.45, .tex = "napalm_carpet", .mask = "slag_licks", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.80, .k = 1.08 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.3, .r_mul = 0.85, .dur = 0.85, .tex = "equalizer_scorch", .col = .b, .a = 0.76, .k = 1.0, .toon = true, .ramp = .ember },
+                .{ .what = .emit, .pk = .flame, .count = 14, .speed = .{ 2.0, 5.5 }, .jitter = 0.55, .s0 = 0.28, .s1 = 0.10, .tex = "flamespit", .col = .b, .a = 0.80, .k = 1.08, .ramp = .ember },
+                .{ .what = .shock, .r = 3.2, .dur = 0.36, .col = .b, .a = 0.74, .k = 1.05, .shake = 0.35 },
+            },
+            .field = .{ .tex = "napalm_carpet", .mask = "slag_licks", .shell_kind = .curtain, .ground_tex = "equalizer_scorch", .h = 2.0, .spin = 0.7, .scroll = .{ 1.3, 0.4 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
+        },
+    },
+    .hit = .{ .tex = "furnace_hit", .slash_tex = "flamespit", .scale = 1.15, .toon = true, .col = .b },
+}

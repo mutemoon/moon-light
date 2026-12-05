@@ -1,0 +1,84 @@
+.{
+    .accent = .sprout,
+    .textures = .{
+        .{ .name = "slime_blob", .toon = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.65, .warp = 0.72, .lumps = 5, .thin = 0.58, .rise = 0.15 } } },
+            .{ .prim = .{ .glow = .{ .power = 1.9, .breakup = 0.45, .wisps = 6, .squash = 1.15 } }, .op = .add, .scale = 0.84, .weight = 0.52 },
+        } },
+        .{ .name = "goo_splash", .toon = true, .layers = .{
+            .{ .prim = .{ .wave_crest = .{ .curls = 4, .foam = 0.42, .arch = 0.78, .thick = 0.18 } } },
+            .{ .prim = .{ .smoke = .{ .grow = 0.50, .warp = 0.58, .lumps = 4, .thin = 0.65, .rise = 0.25 } }, .op = .add, .rot = 0.22, .weight = 0.50 },
+        } },
+        .{ .name = "elastic_stretch", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.34, .head = 0.28, .tail = 1.7, .fibres = 8, .kink = 0.18, .ragged = 0.20 } } },
+            .{ .prim = .{ .wave_crest = .{ .curls = 3, .foam = 0.30, .arch = 0.68, .thick = 0.14 } }, .op = .add, .scale = 0.78, .weight = 0.45 },
+        } },
+        .{ .name = "cell_puddle", .toon = true, .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 1.8, .width = 0.56, .hole = 0.20, .fibres = 12 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.06, .breaks = 0.34, .ticks = 6, .inner = 0.38 } }, .op = .max, .weight = 0.84 },
+        } },
+        .{ .name = "viscous_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 5, .ny = 5, .sharp = 1.9, .width = 0.11 } } },
+        } },
+        .{ .name = "goo_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .wave_crest = .{ .curls = 3, .foam = 0.40, .arch = 0.74, .thick = 0.16 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.88, .short = 0.48, .width = 0.10, .jag = 0.28 } }, .op = .add, .weight = 0.52 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "slime_blob", .count = 3, .orbit_r = 0.74, .up = 0.24, .speed = 1.9, .size = 0.26, .spin = 1.5, .col = .b, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.55, .dur = 0.20, .tex = "elastic_stretch", .col = .b, .col2 = .a, .k = 1.0, .a = 0.76, .toon = true },
+            },
+            .proj = .{ .tex = "elastic_stretch", .mask = "viscous_mask", .shell_kind = .beam, .r = 0.38, .h = 1.7, .spin = 2.0, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.38, .trail_l = 1.9 },
+            .on_hit = .{
+                .{ .what = .stamp, .r = 1.0, .dur = 0.60, .tex = "cell_puddle", .col = .b, .k = 0.98, .a = 0.72, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .pk = .smoke, .count = 8, .speed = .{ 1.4, 3.2 }, .jitter = 0.45, .s0 = 0.28, .s1 = 0.42, .tex = "slime_blob", .col = .b, .col2 = .a, .k = 0.96, .a = 0.68, .ramp = .smoke },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .sphere, .pt = .chest, .r = 1.0, .h = 1.2, .dur = 0.24, .tex = "slime_blob", .mask = "viscous_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.0, .a = 0.78, .ink = true, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shock, .r = 3.0, .dur = 0.32, .col = .b, .k = 1.02, .a = 0.76 },
+                .{ .what = .emit, .pk = .smoke, .count = 14, .r = 1.0, .speed = .{ 2.2, 5.0 }, .jitter = 0.55, .s0 = 0.28, .s1 = 0.44, .tex = "goo_splash", .col = .b, .col2 = .a, .k = 1.0, .a = 0.72, .ramp = .smoke },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.0, .r_mul = 0.90, .dur = 0.65, .tex = "cell_puddle", .col = .b, .k = 0.98, .a = 0.70, .toon = true, .ramp = .mark },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 3, .dur = 0.45, .col = .b, .k = 1.02, .a = 0.76 },
+                .{ .what = .stamp, .r = 1.3, .dur = 0.65, .tex = "cell_puddle", .col = .b, .k = 0.96, .a = 0.70, .toon = true, .ramp = .mark },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .dome, .r = 2.0, .h = 2.2, .dur = 0.45, .tex = "goo_splash", .mask = "viscous_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.04, .a = 0.80, .ink = true, .toon = true },
+                .{ .what = .shock, .r = 3.6, .dur = 0.38, .col = .b, .k = 1.04, .a = 0.78, .shake = 0.32 },
+                .{ .what = .emit, .pk = .smoke, .count = 16, .r = 1.3, .speed = .{ 2.4, 5.6 }, .jitter = 0.58, .s0 = 0.30, .s1 = 0.46, .tex = "slime_blob", .col = .b, .col2 = .a, .k = 1.0, .a = 0.72, .ramp = .smoke },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.0, .r_mul = 0.92, .dur = 0.75, .tex = "cell_puddle", .col = .b, .k = 0.98, .a = 0.72, .toon = true, .ramp = .mark },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 3, .dur = 0.50, .col = .b, .k = 1.04, .a = 0.78 },
+                .{ .what = .shell, .shell_kind = .sphere, .pt = .chest, .r = 1.6, .h = 1.9, .dur = 0.55, .tex = "slime_blob", .mask = "viscous_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.04, .a = 0.80, .ink = true, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .r = 2.4, .h = 0.85, .dur = 0.48, .tex = "goo_splash", .mask = "viscous_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.05, .a = 0.82, .ink = true, .toon = true },
+                .{ .what = .shock, .r = 4.0, .dur = 0.42, .col = .b, .k = 1.05, .a = 0.80, .shake = 0.36 },
+                .{ .what = .emit, .pk = .smoke, .count = 18, .r = 1.4, .speed = .{ 2.6, 6.2 }, .jitter = 0.60, .s0 = 0.32, .s1 = 0.50, .tex = "goo_splash", .col = .b, .col2 = .a, .k = 1.02, .a = 0.74, .ramp = .smoke },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.2, .r_mul = 0.95, .dur = 0.85, .tex = "cell_puddle", .col = .b, .k = 1.0, .a = 0.74, .toon = true, .ramp = .mark },
+            },
+        },
+    },
+    .hit = .{ .tex = "goo_hit", .slash_tex = "goo_splash", .scale = 1.14, .toon = true, .col = .b },
+}

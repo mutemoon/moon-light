@@ -1,0 +1,91 @@
+.{
+    .accent = .storm,
+    .textures = .{
+        .{ .name = "steam_cog", .toon = true, .layers = .{
+            .{ .prim = .{ .gear_cog = .{ .teeth = 10, .outer = 0.86, .inner = 0.44, .bore = 0.20 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.64, .w = 0.045, .breaks = 0.22, .ticks = 8 } }, .op = .max, .rot = 0.31 },
+            .{ .prim = .{ .bolt_zig = .{ .jags = 4, .amp = 0.18, .width = 0.055, .forks = 2 } }, .op = .add, .scale = 0.74, .weight = 0.52 },
+        } },
+        .{ .name = "rocket_fist", .toon = true, .layers = .{
+            .{ .prim = .{ .bolt_zig = .{ .jags = 5, .amp = 0.24, .width = 0.075, .forks = 3 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.32, .head = 0.26, .tail = 1.75, .fibres = 10, .kink = 0.20 } }, .op = .add, .weight = 0.64 },
+            .{ .prim = .{ .gear_cog = .{ .teeth = 6, .outer = 0.62, .inner = 0.30, .bore = 0.14 } }, .op = .add, .scale = 0.70, .weight = 0.44 },
+        } },
+        .{ .name = "static_field", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.032, .streaks = 14, .base = 0.68, .film = 0.22 } } },
+            .{ .prim = .{ .bolt_zig = .{ .jags = 6, .amp = 0.26, .width = 0.05, .forks = 3 } }, .op = .add, .weight = 0.62, .warp = 0.05 },
+        } },
+        .{ .name = "overdrive_coil", .toon = true, .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.6, .width = 0.42, .hole = 0.22, .fibres = 14 } } },
+            .{ .prim = .{ .gear_cog = .{ .teeth = 8, .outer = 0.82, .inner = 0.48, .bore = 0.22 } }, .op = .max, .weight = 0.62 },
+        } },
+        .{ .name = "steam_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .web, .nx = 7, .ny = 4, .sharp = 2.6, .width = 0.06 } } },
+        } },
+        .{ .name = "arc_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .bolt_zig = .{ .jags = 4, .amp = 0.28, .width = 0.07, .forks = 2 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.92, .short = 0.38, .width = 0.075, .jag = 0.40 } }, .op = .add, .weight = 0.58 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "steam_cog", .count = 2, .orbit_r = 0.74, .up = 0.28, .speed = 1.85, .size = 0.30, .spin = 2.2, .col = .b, .toon = true },
+        .{ .pt = .ground, .tex = "static_field", .shell_kind = .ring_band, .orbit_r = 0.88, .up = 0.16, .speed = 1.25, .size = 0.34, .spin = 1.5, .col = .b, .ink = true, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.60, .dur = 0.20, .tex = "rocket_fist", .col = .b, .k = 1.02, .a = 0.78, .toon = true },
+                .{ .what = .stamp, .r = 0.95, .fwd = 0.6, .dur = 0.28, .tex = "steam_cog", .col = .a, .k = 0.95, .a = 0.68, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.48, .h = 1.65, .dur = 0.24, .tex = "rocket_fist", .mask = "steam_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .k = 1.05, .a = 0.82, .ramp = .strike },
+                .{ .what = .emit, .pk = .spark, .pt = .grip, .count = 10, .fwd = 1.2, .speed = .{ 3.5, 7 }, .jitter = 0.44, .s0 = 0.20, .tex = "arc_hit", .col = .b, .col2 = .c, .k = 1.02, .a = 0.76 },
+            },
+            .proj = .{ .tex = "rocket_fist", .mask = "steam_mask", .shell_kind = .beam, .r = 0.50, .h = 1.7, .spin = 3.0, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.48, .trail_l = 1.85 },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 1.05, .dur = 0.26, .tex = "arc_hit", .col = .b, .k = 1.05, .a = 0.80, .toon = true },
+                .{ .what = .shock, .r = 1.8, .dur = 0.24, .col = .b, .k = 1.0, .a = 0.72 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 1.25, .dur = 0.40, .tex = "overdrive_coil", .col = .b, .k = 1.0, .a = 0.72, .toon = true },
+                .{ .what = .afterimage, .after_count = 2, .dur = 0.30, .col = .b, .k = 1.0, .a = 0.74 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.35, .h = 0.65, .dur = 0.46, .tex = "overdrive_coil", .mask = "steam_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .k = 1.02, .a = 0.76, .spin = 2.0 },
+                .{ .what = .emit, .pk = .smoke, .count = 10, .r = 0.9, .speed = .{ 2, 4.5 }, .jitter = 0.50, .s0 = 0.30, .tex = "steam_cog", .col = .c, .col2 = .b, .k = 0.95, .a = 0.66 },
+            },
+            .field = .{ .tex = "overdrive_coil", .mask = "steam_mask", .shell_kind = .ring_band, .ground_tex = "steam_cog", .h = 0.95, .spin = 1.8, .scroll = .{ 1.4, 0.4 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
+        },
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.72, .dur = 0.22, .tex = "rocket_fist", .col = .a, .col2 = .b, .k = 1.04, .a = 0.80, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.4, .h = 0.55, .tilt = 0.45, .dur = 0.26, .tex = "rocket_fist", .ink = true, .toon = true, .col = .a, .col2 = .b, .k = 1.05, .a = 0.82, .ramp = .strike },
+                .{ .what = .fissure, .r = 1.5, .fwd = 0.9, .dur = 0.45, .col = .b, .k = 1.0, .a = 0.72 },
+                .{ .what = .emit, .pk = .spark, .count = 12, .fwd = 0.9, .speed = .{ 3, 6.5 }, .jitter = 0.48, .s0 = 0.22, .tex = "arc_hit", .col = .b, .col2 = .a, .k = 1.02, .a = 0.76 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.3, .dur = 0.50, .tex = "arc_hit", .col = .b, .k = 1.0, .a = 0.72, .toon = true, .ramp = .mark },
+                .{ .what = .shock, .r = 2.2, .dur = 0.30, .col = .b, .k = 1.0, .a = 0.74, .shake = 0.24 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .r = 1.8, .h = 0.65, .dur = 0.28, .tex = "static_field", .ink = true, .toon = true, .col = .b, .k = 1.0, .a = 0.76 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .dome, .r = 2.5, .h = 2.6, .dur = 0.48, .tex = "static_field", .mask = "steam_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .k = 1.06, .a = 0.78, .spin = 1.6 },
+                .{ .what = .shell, .shell_kind = .pillar, .r = 1.1, .h = 3.8, .dur = 0.40, .tex = "static_field", .mask = "steam_mask", .distort = true, .ink = true, .toon = true, .col = .b, .k = 1.04, .a = 0.74 },
+                .{ .what = .shock, .r = 3.8, .dur = 0.38, .col = .b, .k = 1.06, .a = 0.78, .shake = 0.34 },
+                .{ .what = .emit, .pk = .spark, .count = 16, .r = 1.6, .speed = .{ 3.5, 7.5 }, .jitter = 0.56, .s0 = 0.24, .tex = "arc_hit", .col = .b, .col2 = .c, .k = 1.05, .a = 0.76 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 2.2, .dur = 0.80, .tex = "static_field", .col = .b, .k = 0.98, .a = 0.70, .toon = true, .ramp = .mark },
+            },
+        },
+    },
+    .hit = .{ .tex = "arc_hit", .slash_tex = "rocket_fist", .scale = 1.14, .toon = true, .col = .b },
+}

@@ -45,6 +45,9 @@ pub const Event = union(enum) {
     flash: struct { p: Vec2, src: Entity, kind: Flash },
     ward: struct { src: Entity, team: u8, p: Vec2 },
     objective: struct { kind: data.UnitKind, team: u8, p: Vec2, spawn: bool },
+    proj_interact: struct { p: Vec2, src: Entity, dst: Entity, kind: enum(u8) { block, intercept, reflect } },
+    form_swap: struct { src: Entity, form: u8 },
+    morph: struct { src: Entity, kind: data.HeroKind, start: bool },
 };
 
 pub const DamageEvent = struct {

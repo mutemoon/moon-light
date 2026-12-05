@@ -91,8 +91,28 @@ def _resolve_lib_path() -> str:
     return "unresolved"
 
 
+def _has_mps() -> bool:
+    return getattr(torch.backends, "mps", None) is not None and torch.backends.mps.is_available()
+
+
+def _sync_device(device: torch.device) -> None:
+    if device.type == "cuda":
+        torch.cuda.synchronize()
+    elif device.type == "mps":
+        torch.mps.synchronize()
+
+
+def _vram_mb(device: torch.device) -> float:
+    if device.type == "cuda":
+        return round(torch.cuda.max_memory_allocated(device) / (1024**2), 1)
+    if device.type == "mps" and hasattr(torch.mps, "current_allocated_memory"):
+        return round(torch.mps.current_allocated_memory() / (1024**2), 1)
+    return 0.0
+
+
 def collect_sys_info() -> dict:
     has_cuda = torch.cuda.is_available()
+    has_mps = _has_mps()
     info = {
         "os": f"{platform.system()} {platform.release()}",
         "cpu": _cpu_model(),
@@ -100,9 +120,10 @@ def collect_sys_info() -> dict:
         "python": platform.python_version(),
         "torch": torch.__version__,
         "cuda": torch.version.cuda if has_cuda else None,
-        "gpu": torch.cuda.get_device_name(0) if has_cuda else "CPU only",
+        "mps": has_mps,
+        "gpu": torch.cuda.get_device_name(0) if has_cuda else ("Apple MPS" if has_mps else "CPU only"),
         "vram_gb": round(torch.cuda.get_device_properties(0).total_memory / (1024**3), 1) if has_cuda else 0.0,
-        "sm": ".".join(map(str, torch.cuda.get_device_capability(0))) if has_cuda else "-",
+        "sm": ".".join(map(str, torch.cuda.get_device_capability(0))) if has_cuda else ("mps" if has_mps else "-"),
         "bf16": bool(has_cuda and torch.cuda.is_bf16_supported()),
         "moonrl_lib": _resolve_lib_path(),
     }
@@ -113,6 +134,8 @@ def _cleanup_cuda():
     gc.collect()
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
+    if _has_mps():
+        torch.mps.empty_cache()
 
 
 def _is_oom(exc: BaseException) -> bool:
@@ -281,7 +304,7 @@ def _bench_model_one(
     cpu_threads = min(4, os.cpu_count() or 1)
     if device.type == "cpu":
         torch.set_num_threads(cpu_threads)
-    else:
+    elif device.type == "cuda":
         torch.cuda.reset_peak_memory_stats(device)
 
     try:
@@ -308,14 +331,12 @@ def _bench_model_one(
             for _ in range(n_warm_a):
                 with _autocast_ctx(device, prec):
                     _, _, _, h_a = fn_act(obs_a, mask_a, h_a)
-            if device.type == "cuda":
-                torch.cuda.synchronize()
+            _sync_device(device)
             t0 = time.perf_counter()
             for _ in range(n_it_a):
                 with _autocast_ctx(device, prec):
                     _, _, _, h_a = fn_act(obs_a, mask_a, h_a)
-            if device.type == "cuda":
-                torch.cuda.synchronize()
+            _sync_device(device)
             dt_act = time.perf_counter() - t0
 
         # Update benchmark (L=16, B=512, 10% boundary-reset sequences)
@@ -361,16 +382,14 @@ def _bench_model_one(
 
         for _ in range(n_warm_u):
             _upd_step()
-        if device.type == "cuda":
-            torch.cuda.synchronize()
+        _sync_device(device)
         t0 = time.perf_counter()
         for _ in range(n_it_u):
             _upd_step()
-        if device.type == "cuda":
-            torch.cuda.synchronize()
+        _sync_device(device)
         dt_upd = time.perf_counter() - t0
 
-        vram_mb = round(torch.cuda.max_memory_allocated(device) / (1024**2), 1) if device.type == "cuda" else 0.0
+        vram_mb = _vram_mb(device)
         ms_act = dt_act * 1000.0 / n_it_a
         act_sps = B_act * n_it_a / dt_act
         ms_mb = dt_upd * 1000.0 / n_it_u
@@ -411,6 +430,8 @@ def run_model_section(preset: str, sys_info: dict) -> list[dict]:
     backends: list[tuple[str, torch.device, str, bool]] = [
         (f"cpu-fp32({min(4, sys_info['cpu_cores'])}t)", torch.device("cpu"), "fp32", False),
     ]
+    if _has_mps():
+        backends.append(("mps-fp32", torch.device("mps"), "fp32", False))
     if has_cuda:
         cuda_dev = torch.device("cuda")
         backends.append(("cuda-fp32", cuda_dev, "fp32", False))
@@ -458,7 +479,7 @@ def _bench_e2e_one(cfg: dict, sys_info: dict, n_upds: int) -> dict:
     device = torch.device(dev_str)
     if device.type == "cpu":
         torch.set_num_threads(min(4, sys_info["cpu_cores"]))
-    else:
+    elif device.type == "cuda":
         torch.cuda.reset_peak_memory_stats(device)
 
     envs = []
@@ -663,16 +684,14 @@ def _bench_e2e_one(cfg: dict, sys_info: dict, n_upds: int) -> dict:
                         loss.backward()
                         torch.nn.utils.clip_grad_norm_(policy.parameters(), 0.5)
                         opt.step()
-            if device.type == "cuda":
-                torch.cuda.synchronize()
+            _sync_device(device)
             t_upd = time.perf_counter() - tu0
             lrn_steps = int(b_learn.sum().item())
             return t_sim, t_act, t_copy, t_upd, lrn_steps
 
         # 1 warmup update + n_upds timed updates
         _one_update(False)
-        if device.type == "cuda":
-            torch.cuda.synchronize()
+        _sync_device(device)
         sim_s = act_s = copy_s = upd_s = 0.0
         tot_lrn = 0
         t_all0 = time.perf_counter()
@@ -683,19 +702,18 @@ def _bench_e2e_one(cfg: dict, sys_info: dict, n_upds: int) -> dict:
             copy_s += tc
             upd_s += tu
             tot_lrn += ls
-        if device.type == "cuda":
-            torch.cuda.synchronize()
+        _sync_device(device)
         total_s = time.perf_counter() - t_all0
 
         agent_steps = N * rollout * n_upds
-        vram_mb = round(torch.cuda.max_memory_allocated(device) / (1024**2), 1) if device.type == "cuda" else 0.0
+        vram_mb = _vram_mb(device)
         return {
             "name": name,
             "envs": n_envs,
             "size": cfg["size"],
             "epochs": epochs,
             "mb": mb_chunks,
-            "prec": prec if dev_str == "cuda" else "cpu",
+            "prec": prec if dev_str == "cuda" else dev_str,
             "threads": threads if threads > 0 else sys_info["cpu_cores"],
             "hist": pool_hist,
             "agent_sps": round(agent_steps / total_s),
@@ -716,7 +734,7 @@ def _bench_e2e_one(cfg: dict, sys_info: dict, n_upds: int) -> dict:
                 "size": cfg["size"],
                 "epochs": epochs,
                 "mb": mb_chunks,
-                "prec": prec if dev_str == "cuda" else "cpu",
+                "prec": prec if dev_str == "cuda" else dev_str,
                 "threads": threads if threads > 0 else sys_info["cpu_cores"],
                 "hist": pool_hist,
                 "agent_sps": None,
@@ -739,18 +757,30 @@ def _bench_e2e_one(cfg: dict, sys_info: dict, n_upds: int) -> dict:
 def _build_e2e_matrix(preset: str, sys_info: dict) -> tuple[list[dict], int]:
     cpu_n = sys_info["cpu_cores"]
     has_cuda = torch.cuda.is_available()
+    has_mps = _has_mps()
     vram = sys_info["vram_gb"]
     bf16 = sys_info["bf16"]
 
     if preset == "quick":
-        dev = "cuda" if has_cuda else "cpu"
+        if has_cuda:
+            return [
+                dict(name="base_ep3", envs=192, size="M", epochs=3, mb=512, prec="fp32", dev="cuda", threads=cpu_n, hist=0.5),
+                dict(name="ep2_mb512", envs=192, size="M", epochs=2, mb=512, prec="fp32", dev="cuda", threads=cpu_n, hist=0.5),
+            ], 2
+        if has_mps:
+            return [
+                dict(name="cpu_ep3", envs=192, size="M", epochs=3, mb=512, prec="fp32", dev="cpu", threads=cpu_n, hist=0.5),
+                dict(name="mps_ep3", envs=192, size="M", epochs=3, mb=512, prec="fp32", dev="mps", threads=cpu_n, hist=0.5),
+                dict(name="mps_ep2", envs=192, size="M", epochs=2, mb=512, prec="fp32", dev="mps", threads=cpu_n, hist=0.5),
+                dict(name="mps_S_e128", envs=128, size="S", epochs=3, mb=256, prec="fp32", dev="mps", threads=cpu_n, hist=0.5),
+            ], 2
         return [
-            dict(name="base_ep3", envs=192, size="M", epochs=3, mb=512, prec="fp32", dev=dev, threads=cpu_n, hist=0.5),
-            dict(name="ep2_mb512", envs=192, size="M", epochs=2, mb=512, prec="fp32", dev=dev, threads=cpu_n, hist=0.5),
+            dict(name="base_ep3", envs=192, size="M", epochs=3, mb=512, prec="fp32", dev="cpu", threads=cpu_n, hist=0.5),
+            dict(name="ep2_mb512", envs=192, size="M", epochs=2, mb=512, prec="fp32", dev="cpu", threads=cpu_n, hist=0.5),
         ], 2
 
     if preset == "local":
-        dev = "cuda" if has_cuda else "cpu"
+        dev = "cuda" if has_cuda else ("mps" if has_mps else "cpu")
         cfgs = [
             dict(name="base_ep3", envs=192, size="M", epochs=3, mb=512, prec="fp32", dev=dev, threads=cpu_n, hist=0.5),
             dict(name="ep2_mb512", envs=192, size="M", epochs=2, mb=512, prec="fp32", dev=dev, threads=cpu_n, hist=0.5),

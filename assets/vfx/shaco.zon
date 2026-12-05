@@ -1,0 +1,77 @@
+.{
+    .accent = .void_c,
+    .textures = .{
+        .{ .name = "jester_shiv", .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.90, .chip = 0.35, .long = 1.2 } } },
+            .{ .prim = .{ .void_eye = .{ .size = 0.58, .pupil_w = 0.07, .lashes = 6, .iris = 0.24 } }, .op = .add, .scale = 0.78, .weight = 0.55 },
+        } },
+        .{ .name = "jack_box", .toon = true, .layers = .{
+            .{ .prim = .{ .mirror_hex = .{ .facets = 4, .size = 0.72, .rays = 4, .bevel = 0.10 } }, .rot = 0.785 },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.22, .outer = 0.92, .halo = 0.40 } }, .op = .add, .weight = 0.58 },
+        } },
+        .{ .name = "deceive_poof", .toon = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.75, .warp = 0.70, .lumps = 4, .thin = 0.60, .rise = 0.30 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.88, .short = 0.36, .width = 0.08, .jag = 0.42 } }, .op = .add, .weight = 0.48 },
+        } },
+        .{ .name = "fear_veil", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.045, .streaks = 10, .base = 0.55, .film = 0.25 } } },
+            .{ .prim = .{ .void_eye = .{ .size = 0.68, .pupil_w = 0.08, .lashes = 8, .iris = 0.22 } }, .op = .add, .weight = 0.42 },
+        } },
+        .{ .name = "jester_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 6, .ny = 4, .sharp = 2.5 } } },
+        } },
+        .{ .name = "shaco_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 5, .sharp = 0.82, .chip = 0.28, .long = 1.05 } } },
+            .{ .prim = .{ .claw_slash = .{ .claws = 2, .curve = 0.30, .gap = 0.28, .len = 0.85 } }, .op = .add, .rot = 0.50, .weight = 0.60 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "jester_shiv", .count = 2, .orbit_r = 0.74, .up = 0.25, .speed = 2.8, .size = 0.30, .spin = 3.5, .col = .b, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 2, .dur = 0.34, .col = .b, .a = 0.76 },
+                .{ .what = .emit, .pk = .smoke, .count = 10, .jitter = 0.55, .s0 = 0.42, .s1 = 0.95, .add = 0, .a = 0.74, .tex = "deceive_poof", .col = .b, .col2 = .d },
+            },
+            .release = .{
+                .{ .what = .stamp, .r = 1.3, .dur = 0.42, .tex = "deceive_poof", .col = .b, .a = 0.70, .toon = true },
+                .{ .what = .shell, .shell_kind = .dome, .r = 1.3, .h = 1.7, .dur = 0.32, .tex = "fear_veil", .mask = "jester_mask", .distort = true, .ink = true, .toon = true, .col = .d, .col2 = .b, .a = 0.72 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 1.2, .fwd = 1.4, .dur = 0.50, .tex = "jack_box", .col = .b, .a = 0.70, .toon = true },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.6, .dur = 0.80, .tex = "jack_box", .col = .b, .a = 0.74, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .pk = .spark, .count = 10, .jitter = 0.45, .speed = .{ 2, 5 }, .s0 = 0.22, .a = 0.72, .tex = "jack_box", .col = .b, .col2 = .c },
+            },
+            .field = .{ .tex = "fear_veil", .mask = "jester_mask", .shell_kind = .pillar, .ground_tex = "jack_box", .h = 1.8, .spin = 1.4, .scroll = .{ 1.0, 0.3 }, .mscale = 1.7, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .d },
+        },
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.52, .dur = 0.16, .tex = "jester_shiv", .col = .b, .a = 0.76, .toon = true },
+            },
+            .proj = .{ .tex = "jester_shiv", .mask = "jester_mask", .shell_kind = null, .r = 0.54, .spin = 6.5, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.45, .trail_l = 1.5 },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 1.1, .dur = 0.28, .tex = "shaco_hit", .col = .b, .a = 0.78, .toon = true },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 3, .dur = 0.42, .col = .b, .a = 0.76 },
+                .{ .what = .shell, .shell_kind = .dome, .r = 1.6, .h = 2.0, .dur = 0.36, .tex = "fear_veil", .mask = "jester_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .a = 0.74 },
+            },
+            .release = .{
+                .{ .what = .stamp, .r = 1.8, .dur = 0.65, .tex = "jack_box", .col = .b, .a = 0.72, .toon = true },
+                .{ .what = .emit, .pk = .smoke, .count = 12, .jitter = 0.55, .s0 = 0.42, .s1 = 1.0, .add = 0, .a = 0.72, .tex = "deceive_poof", .col = .b, .col2 = .d },
+            },
+            .area = .{
+                .{ .what = .shell, .shell_kind = .dome, .r = 2.2, .h = 2.4, .dur = 0.36, .tex = "deceive_poof", .mask = "jester_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .a = 0.78 },
+                .{ .what = .shock, .r = 3.5, .dur = 0.36, .col = .b, .a = 0.74, .shake = 0.32 },
+            },
+        },
+    },
+    .hit = .{ .tex = "shaco_hit", .slash_tex = "jester_shiv", .scale = 1.12, .toon = true, .col = .b },
+}

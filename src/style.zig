@@ -51,6 +51,27 @@ pub const hue = [_]RGB{
     hex(0x28C4FF), // storm 霆
     hex(0xFF5E2B), // brawl 魁
 };
+
+/// Deterministic distinct color for any hero index (`hue` for core 11, golden-angle HSL palette beyond).
+pub fn heroHue(idx: usize) RGB {
+    if (idx < hue.len) return hue[idx];
+    const h = @mod(@as(f32, @floatFromInt(idx - hue.len)) * 0.61803398875, 1.0);
+    const s: f32 = 0.72;
+    const l: f32 = 0.60;
+    const q = if (l < 0.5) l * (1.0 + s) else l + s - l * s;
+    const p = 2.0 * l - q;
+    return .{ hue2rgb(p, q, h + 1.0 / 3.0), hue2rgb(p, q, h), hue2rgb(p, q, h - 1.0 / 3.0) };
+}
+
+fn hue2rgb(p: f32, q: f32, t0: f32) f32 {
+    var t = t0;
+    if (t < 0) t += 1;
+    if (t > 1) t -= 1;
+    if (t < 1.0 / 6.0) return p + (q - p) * 6.0 * t;
+    if (t < 0.5) return q;
+    if (t < 2.0 / 3.0) return p + (q - p) * (2.0 / 3.0 - t) * 6.0;
+    return p;
+}
 pub const sss_warm = hex(0xE87A62);
 pub const anime_rim = hex(0xF5E6D8);
 pub const anime_shadow = hex(0x6E647C);
@@ -251,4 +272,13 @@ pub const ui = struct {
     pub const physical = hex(0xF2A65A);
     pub const magic = hex(0x9AA8FF);
     pub const true_dmg = porcelain;
+    // Obsidian Tactical Client UI (art.md UI：曜石终端).
+    pub const obs_bg = hex(0x0B1015);
+    pub const obs_hi = hex(0x131C24);
+    pub const obs_top = hex(0x1A2630);
+    pub const obs_rim = hex(0x283743);
+    pub const obs_rim_hi = hex(0x5B7B91);
+    pub const obs_accent = hex(0xC9A55A);
+    pub const obs_accent_hi = hex(0xE8CA82);
+    pub const obs_cta = hex(0x172824);
 };

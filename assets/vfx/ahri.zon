@@ -1,0 +1,75 @@
+.{
+    .accent = .flame,
+    .textures = .{
+        .{ .name = "fox_fire", .toon = true, .layers = .{
+            .{ .prim = .{ .fox_flame = .{ .tails = 3, .curl = 0.62, .spread = 0.78, .core = 0.34 } }, .warp = 0.04 },
+            .{ .prim = .{ .glow = .{ .power = 2.0 } }, .op = .add, .weight = 0.3 },
+        } },
+        .{ .name = "orb_core", .toon = true, .layers = .{
+            .{ .prim = .{ .glow = .{ .power = 1.8, .breakup = 0.4, .wisps = 6 } } },
+            .{ .prim = .{ .fox_flame = .{ .tails = 5, .curl = 0.45 } }, .op = .add, .scale = 0.85, .weight = 0.6 },
+            .{ .prim = .{ .ring = .{ .r = 0.78, .w = 0.04, .breaks = 0.2 } }, .op = .max },
+        } },
+        .{ .name = "charm_heart", .toon = true, .layers = .{
+            .{ .prim = .{ .heart_charm = .{ .size = 0.72, .hollow = 0.25, .rim = 0.09, .pulse = 0.45 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.03, .breaks = 0.35 } }, .op = .add, .weight = 0.5 },
+        } },
+        .{ .name = "fox_seal", .toon = true, .layers = .{
+            .{ .prim = .{ .fox_flame = .{ .tails = 9, .curl = 0.5, .spread = 1.1 } }, .scale = 0.85 },
+            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.05, .ticks = 9, .inner = 0.45 } }, .op = .max },
+        } },
+        .{ .name = "flame_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 8, .ny = 3, .sharp = 2.4 } } },
+        } },
+        .{ .name = "fox_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .fox_flame = .{ .tails = 3, .curl = 0.5 } }, .warp = 0.03 },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.9, .short = 0.45 } }, .op = .add, .weight = 0.55 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "fox_fire", .count = 3, .orbit_r = 0.82, .up = 0.18, .speed = 2.0, .size = 0.40, .spin = 0.6, .col = .a, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.58, .dur = 0.22, .tex = "orb_core", .col = .a, .col2 = .b, .a = 0.78, .toon = true },
+            },
+            .release = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.42, .dur = 0.14, .col = .a, .a = 0.65 },
+                .{ .what = .emit, .pk = .glow, .count = 7, .pt = .grip, .jitter = 0.55, .speed = .{ 2, 4.5 }, .s0 = 0.20, .a = 0.65, .tex = "fox_fire", .col = .a, .col2 = .b },
+            },
+            .proj = .{ .tex = "orb_core", .mask = "flame_mask", .shell_kind = null, .r = 0.58, .spin = 3.4, .toon = true, .distort = true, .col = .a, .trail_w = 0.55, .trail_l = 1.8 },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 1.1, .dur = 0.30, .tex = "fox_hit", .mask = "flame_mask", .distort = true, .toon = true, .col = .a, .col2 = .b },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.25, .h = 0.45, .tilt = 0.3, .dur = 0.45, .tex = "fox_fire", .mask = "flame_mask", .distort = true, .col = .b, .col2 = .a, .spin = 2.4 },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .glow, .count = 12, .pt = .chest, .r = 0.8, .speed = .{ 2, 4 }, .s0 = 0.38, .tex = "fox_fire", .col = .b, .col2 = .a },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.9, .dur = 0.24, .tex = "charm_heart", .col = .a, .toon = true },
+            },
+            .release = .{
+                .{ .what = .stamp, .r = 1.1, .fwd = 1.2, .dur = 0.4, .tex = "charm_heart", .col = .a, .toon = true },
+            },
+            .proj = .{ .tex = "charm_heart", .mask = "flame_mask", .shell_kind = null, .r = 0.62, .spin = 1.5, .toon = true, .distort = true, .col = .a },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 2, .dur = 0.35, .col = .a },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.8, .h = 0.6, .tilt = -0.35, .dur = 0.42, .tex = "fox_seal", .mask = "flame_mask", .distort = true, .col = .a, .col2 = .b, .spin = 3.0 },
+                .{ .what = .stamp, .r = 1.8, .dur = 0.65, .tex = "fox_seal", .col = .a, .toon = true, .spin = 0.8 },
+                .{ .what = .emit, .pk = .glow, .count = 14, .r = 1.2, .speed = .{ 2, 6 }, .s0 = 0.36, .tex = "fox_fire", .col = .a, .col2 = .b },
+            },
+        },
+    },
+    .hit = .{ .tex = "fox_hit", .slash_tex = "charm_heart", .scale = 1.1, .toon = true, .col = .a },
+}

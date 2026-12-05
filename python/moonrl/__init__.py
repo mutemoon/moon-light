@@ -94,7 +94,16 @@ class MoonEnv:
         start_level: int = 1,
         start_gold: float = 0.0,
         spawn_mid: float = 0.0,
+        spawn_mid_max: float = 0.0,
         start_hp_min: float = 1.0,
+        start_hp_max: float = 1.0,
+        foe_hp_min: float = 0.0,
+        foe_hp_max: float = 0.0,
+        no_tower_attack: bool = False,
+        arena_radius: float = 0.0,
+        arena_min: float = 0.0,
+        arena_rate: float = 0.0,
+        arena_delay: float = 0.0,
     ):
         """`record`: write the first `record` matches of every row as replays into `record_dir` (one
         `r<row>-e<episode>-<win|loss|draw>.moonrep` each); watch them with `zig build run -- --replay <file or dir>`."""
@@ -120,7 +129,16 @@ class MoonEnv:
             "start_level": int(start_level),
             "start_gold": float(start_gold),
             "spawn_mid": float(spawn_mid),
+            "spawn_mid_max": float(spawn_mid_max),
             "start_hp_min": float(start_hp_min),
+            "start_hp_max": float(start_hp_max),
+            "foe_hp_min": float(foe_hp_min),
+            "foe_hp_max": float(foe_hp_max),
+            "no_tower_attack": bool(no_tower_attack),
+            "arena_radius": float(arena_radius),
+            "arena_min": float(arena_min),
+            "arena_rate": float(arena_rate),
+            "arena_delay": float(arena_delay),
         }
         cfg = json.dumps(self.config).encode()
         out = ctypes.create_string_buffer(1 << 14)

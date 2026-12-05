@@ -1,0 +1,91 @@
+.{
+    .accent = .gold,
+    .textures = .{
+        .{ .name = "baron_crest", .toon = true, .layers = .{
+            .{ .prim = .{ .crown = .{ .peaks = 4, .width = 0.78, .jag = 0.44, .gem = true } } },
+            .{ .prim = .{ .mirror_hex = .{ .facets = 6, .size = 0.74, .rays = 6, .bevel = 0.10 } }, .op = .add, .scale = 0.80, .weight = 0.55 },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.042, .breaks = 0.22, .ticks = 6 } }, .op = .max },
+        } },
+        .{ .name = "chem_claw", .toon = true, .layers = .{
+            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.28, .gap = 0.20, .len = 0.90 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.28, .head = 0.20, .tail = 1.65, .fibres = 12, .kink = 0.16 } }, .op = .add, .weight = 0.60 },
+        } },
+        .{ .name = "bailout_serum", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.04, .streaks = 12, .base = 0.70, .film = 0.25 } } },
+            .{ .prim = .{ .lotus = .{ .petals = 5, .open = 0.72, .width = 0.22, .core = 0.24 } }, .op = .add, .scale = 0.82, .weight = 0.46 },
+        } },
+        .{ .name = "berserk_mist", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.62, .warp = 0.72, .lumps = 4, .thin = 0.58, .rise = 0.24 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.1, .width = 0.48, .hole = 0.18, .fibres = 14 } }, .op = .add, .weight = 0.56 },
+            .{ .prim = .{ .claw_slash = .{ .claws = 2, .curve = 0.35, .gap = 0.26, .len = 0.84 } }, .op = .add, .scale = 0.88, .weight = 0.42 },
+        } },
+        .{ .name = "chem_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 6, .ny = 5, .sharp = 2.1, .width = 0.08 } } },
+        } },
+        .{ .name = "leverage_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .crown = .{ .peaks = 3, .width = 0.70, .jag = 0.38, .gem = true } } },
+            .{ .prim = .{ .burst = .{ .spikes = 7, .long = 0.92, .short = 0.40, .width = 0.085, .jag = 0.30 } }, .op = .add, .weight = 0.58 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "baron_crest", .count = 2, .orbit_r = 0.74, .up = 0.36, .speed = 1.1, .size = 0.32, .spin = 0.9, .col = .b, .toon = true },
+        .{ .pt = .ground, .tex = "bailout_serum", .shell_kind = .ring_band, .orbit_r = 0.90, .up = 0.10, .speed = 0.95, .size = 0.34, .spin = 0.8, .col = .b, .ink = true, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.60, .dur = 0.22, .tex = "chem_claw", .col = .b, .k = 1.0, .a = 0.78, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.48, .h = 1.65, .dur = 0.24, .tex = "chem_claw", .mask = "chem_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .k = 1.04, .a = 0.80, .ramp = .strike },
+                .{ .what = .emit, .pk = .spark, .pt = .grip, .count = 10, .fwd = 1.1, .speed = .{ 2.5, 5.5 }, .jitter = 0.46, .s0 = 0.22, .tex = "leverage_hit", .col = .b, .col2 = .a, .k = 1.0, .a = 0.74 },
+            },
+            .proj = .{ .tex = "chem_claw", .mask = "chem_mask", .shell_kind = .beam, .r = 0.50, .h = 1.65, .spin = 2.0, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.48, .trail_l = 1.8 },
+            .on_hit = .{
+                .{ .what = .stamp, .r = 1.15, .dur = 0.65, .tex = "baron_crest", .col = .b, .k = 0.98, .a = 0.72, .toon = true, .ramp = .mark },
+                .{ .what = .sprite, .pt = .chest, .r = 1.05, .dur = 0.26, .tex = "leverage_hit", .col = .b, .k = 1.02, .a = 0.78, .toon = true },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 1.35, .dur = 0.42, .tex = "baron_crest", .col = .b, .k = 1.0, .a = 0.72, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .pillar, .pt = .chest, .r = 1.05, .h = 3.0, .dur = 0.45, .tex = "bailout_serum", .mask = "chem_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .k = 1.02, .a = 0.76 },
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.4, .h = 0.60, .dur = 0.42, .tex = "bailout_serum", .ink = true, .toon = true, .col = .b, .col2 = .a, .k = 1.0, .a = 0.74 },
+                .{ .what = .emit, .pk = .smoke, .count = 10, .r = 1.0, .speed = .{ 1.5, 3.8 }, .jitter = 0.48, .s0 = 0.28, .tex = "bailout_serum", .col = .a, .col2 = .b, .k = 0.96, .a = 0.66 },
+            },
+            .field = .{ .tex = "bailout_serum", .mask = "chem_mask", .shell_kind = .dome, .ground_tex = "baron_crest", .h = 2.2, .spin = 0.8, .scroll = .{ 1.0, 0.35 }, .mscale = 1.7, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
+        },
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.56, .dur = 0.20, .tex = "bailout_serum", .col = .b, .k = 1.0, .a = 0.76, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .dome, .r = 1.4, .h = 1.9, .dur = 0.42, .tex = "bailout_serum", .mask = "chem_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .k = 1.02, .a = 0.74 },
+                .{ .what = .emit, .pk = .smoke, .count = 10, .fwd = 1.0, .speed = .{ 2, 4.5 }, .jitter = 0.48, .s0 = 0.28, .tex = "berserk_mist", .col = .a, .col2 = .b, .k = 0.96, .a = 0.68 },
+            },
+            .proj = .{ .tex = "bailout_serum", .mask = "chem_mask", .shell_kind = .sphere, .r = 0.54, .h = 1.1, .spin = 2.2, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.50, .trail_l = 1.7 },
+            .area = .{
+                .{ .what = .stamp, .r = 1.5, .dur = 0.65, .tex = "baron_crest", .col = .b, .k = 0.98, .a = 0.72, .toon = true, .ramp = .mark },
+                .{ .what = .shock, .r = 2.4, .dur = 0.30, .col = .b, .k = 1.0, .a = 0.72 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .curtain, .r = 2.0, .h = 2.5, .fwd = 1.4, .dur = 0.40, .tex = "berserk_mist", .mask = "chem_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .k = 1.02, .a = 0.78 },
+                .{ .what = .stamp, .r = 1.8, .fwd = 1.6, .dur = 0.55, .tex = "baron_crest", .col = .b, .k = 0.98, .a = 0.70, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .curtain, .r = 2.6, .h = 2.8, .fwd = 2.2, .dur = 0.65, .tex = "berserk_mist", .mask = "chem_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .k = 1.04, .a = 0.80, .spin = 0.5, .shake = 0.32 },
+                .{ .what = .emit, .pk = .smoke, .count = 16, .fwd = 2.0, .r = 1.8, .speed = .{ 2, 5.5 }, .jitter = 0.56, .s0 = 0.36, .tex = "berserk_mist", .col = .a, .col2 = .b, .k = 0.96, .a = 0.68 },
+            },
+            .field = .{ .tex = "berserk_mist", .mask = "chem_mask", .shell_kind = .curtain, .ground_tex = "baron_crest", .h = 2.8, .spin = 0.5, .scroll = .{ 1.1, 0.3 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
+            .area = .{
+                .{ .what = .stamp, .r = 2.2, .dur = 0.85, .tex = "berserk_mist", .col = .b, .k = 1.0, .a = 0.72, .toon = true, .ramp = .mark },
+                .{ .what = .sprite, .pt = .chest, .r = 1.25, .dur = 0.32, .tex = "leverage_hit", .col = .b, .k = 1.02, .a = 0.76, .toon = true },
+            },
+        },
+    },
+    .hit = .{ .tex = "leverage_hit", .slash_tex = "chem_claw", .scale = 1.14, .toon = true, .col = .b },
+}

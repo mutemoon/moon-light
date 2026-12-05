@@ -1,0 +1,81 @@
+.{
+    .accent = .moon,
+    .textures = .{
+        .{ .name = "wind_blade", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.25, .thick = 0.34, .teeth = 0.16, .fibres = 18 } } },
+            .{ .prim = .{ .wind_spiral = .{ .arms = 3, .tight = 2.0, .blades = 2 } }, .op = .add, .weight = 0.45, .warp = 0.04 },
+        } },
+        .{ .name = "thrust", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.24, .head = 0.16, .tail = 1.8, .fibres = 16, .ragged = 0.25 } } },
+            .{ .prim = .{ .wind_spiral = .{ .arms = 4, .tight = 2.6, .blades = 2 } }, .op = .add, .scale = 0.65, .weight = 0.35 },
+        } },
+        .{ .name = "tornado_skin", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .streaks = 16, .base = 0.55, .film = 0.15 } } },
+            .{ .prim = .{ .wind_spiral = .{ .arms = 5, .tight = 2.4, .blades = 4 } }, .op = .add, .weight = 0.55 },
+        } },
+        .{ .name = "wall_veil", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.03, .streaks = 10, .base = 0.85, .film = 0.42 } } },
+            .{ .prim = .{ .wind_spiral = .{ .arms = 4, .tight = 1.8, .blades = 3 } }, .op = .add, .weight = 0.55 },
+        } },
+        .{ .name = "wind_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 6, .ny = 3, .sharp = 2.2 } } },
+        } },
+        .{ .name = "tempest_sigil", .toon = true, .layers = .{
+            .{ .prim = .{ .wind_spiral = .{ .arms = 5, .tight = 2.5, .blades = 5 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.045, .breaks = 0.25, .ticks = 12 } }, .op = .max },
+        } },
+        .{ .name = "slash_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.1, .thick = 0.3, .fibres = 16 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 5, .long = 0.92, .short = 0.42 } }, .op = .add, .weight = 0.6 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .grip, .tex = "wind_blade", .count = 2, .orbit_r = 0.42, .up = 0.1, .speed = 2.4, .size = 0.28, .col = .c },
+        .{ .pt = .chest, .tex = "tornado_skin", .shell_kind = .ring_band, .orbit_r = 1.15, .up = 0.15, .size = 0.42, .speed = 3.2, .spin = 1.6, .min_stacks = 2, .ink = true, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.55, .dur = 0.16, .col = .c },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.45, .h = 0.8, .h_mul = 0.85, .dur = 0.24, .tex = "thrust", .mask = "wind_mask", .distort = true, .ink = true, .toon = true, .col = .c, .col2 = .a, .a = 0.85, .ramp = .strike },
+                .{ .what = .stamp, .r = 0.9, .h = 0.45, .fwd = 2.0, .dur = 0.28, .tex = "thrust", .col = .c, .toon = true },
+                .{ .what = .emit, .pk = .spark, .count = 10, .fwd = 1.8, .speed = .{ 3, 7 }, .s0 = 0.12, .tex = "wind_blade", .col = .c },
+            },
+            .proj = .{ .tex = "tornado_skin", .mask = "wind_mask", .shell_kind = .tornado, .r = 0.72, .h = 3.2, .spin = 2.8, .ink = true, .toon = true, .distort = true, .col = .c },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .curtain, .r = 2.0, .h = 2.9, .fwd = 1.6, .dur = 0.35, .tex = "wall_veil", .mask = "wind_mask", .distort = true, .ink = true, .toon = true, .col = .c, .col2 = .a },
+            },
+            .release = .{
+                .{ .what = .stamp, .r = 1.2, .fwd = 2.0, .dur = 0.4, .tex = "tempest_sigil", .col = .c, .a = 0.55, .toon = true },
+            },
+            .field = .{ .tex = "wall_veil", .mask = "wind_mask", .shell_kind = .curtain, .h = 3.1, .spin = 0.6, .scroll = .{ 1.5, 0.4 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .c, .col2 = .a },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 2, .dur = 0.30, .col = .c },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.6, .h = 0.55, .dur = 0.26, .tex = "wind_blade", .mask = "wind_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .c, .ramp = .strike },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 3, .dur = 0.42, .col = .a },
+                .{ .what = .shell, .shell_kind = .tornado, .r = 2.2, .h = 4.2, .dur = 0.65, .tex = "tornado_skin", .mask = "wind_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .c, .spin = 3.0 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 2.8, .h = 0.45, .tilt = 0.55, .dur = 0.35, .tex = "wind_blade", .ink = true, .toon = true, .col = .a, .col2 = .c, .ramp = .strike, .shake = 0.35 },
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 2.6, .h = 0.45, .tilt = -0.65, .rot_rel = 1.6, .at = 0.08, .dur = 0.35, .tex = "wind_blade", .ink = true, .toon = true, .col = .c, .col2 = .a, .ramp = .strike },
+                .{ .what = .stamp, .r = 1.5, .r_mul = 0.7, .dur = 0.85, .tex = "tempest_sigil", .spin = 0.5, .col = .a, .toon = true, .ramp = .mark },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.2, .r_mul = 0.85, .dur = 0.7, .tex = "tempest_sigil", .col = .a, .toon = true },
+            },
+        },
+    },
+    .hit = .{ .tex = "slash_hit", .slash_tex = "wind_blade", .scale = 1.15, .toon = true, .col = .c },
+}

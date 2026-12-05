@@ -1,0 +1,76 @@
+.{
+    .accent = .blood,
+    .textures = .{
+        .{ .name = "agony_heart", .toon = true, .layers = .{
+            .{ .prim = .{ .heart_charm = .{ .size = 0.74, .hollow = 0.24, .rim = 0.08, .pulse = 0.38 } } },
+            .{ .prim = .{ .thorn_vine = .{ .vines = 3, .barbs = 5, .curl = 0.42, .thick = 0.045 } }, .op = .add, .scale = 0.92, .rot = 0.3, .weight = 0.50 },
+        } },
+        .{ .name = "hate_spike", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.24, .head = 0.14, .tail = 1.65, .fibres = 12, .kink = 0.18, .ragged = 0.30 } } },
+            .{ .prim = .{ .thorn_vine = .{ .vines = 2, .barbs = 6, .curl = 0.35, .thick = 0.04 } }, .op = .add, .weight = 0.55 },
+        } },
+        .{ .name = "demon_lash", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.38, .radius = 0.85, .thick = 0.26, .lead = 0.65, .teeth = 0.28, .fibres = 14 } }, .warp = 0.04 },
+            .{ .prim = .{ .claw_slash = .{ .claws = 2, .curve = 0.48, .gap = 0.20, .len = 0.88 } }, .op = .add, .weight = 0.60 },
+        } },
+        .{ .name = "shade_veil", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.032, .streaks = 13, .base = 0.55, .film = 0.16 } } },
+            .{ .prim = .{ .heart_charm = .{ .size = 0.52, .hollow = 0.30, .rim = 0.06, .pulse = 0.22 } }, .op = .add, .weight = 0.30 },
+        } },
+        .{ .name = "shade_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 7, .ny = 4, .sharp = 2.6, .width = 0.05 } } },
+        } },
+        .{ .name = "caress_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.42, .gap = 0.18, .len = 0.90 } } },
+            .{ .prim = .{ .heart_charm = .{ .size = 0.54, .hollow = 0.28, .rim = 0.07 } }, .op = .add, .rot = -0.35, .weight = 0.45 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "demon_lash", .count = 2, .orbit_r = 0.72, .up = 0.12, .speed = 1.9, .size = 0.30, .spin = 1.4, .col = .b, .toon = true },
+        .{ .pt = .head, .tex = "agony_heart", .count = 1, .orbit_r = 0.16, .up = 0.40, .speed = 1.2, .size = 0.24, .spin = 0.6, .col = .a, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.50, .dur = 0.18, .tex = "hate_spike", .col = .b, .col2 = .a, .a = 0.74, .k = 1.0, .toon = true },
+            },
+            .proj = .{ .tex = "hate_spike", .mask = "shade_mask", .shell_kind = null, .r = 0.46, .spin = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.38, .trail_l = 1.4 },
+            .area = .{
+                .{ .what = .stamp, .r = 1.0, .fwd = 1.4, .dur = 0.40, .tex = "hate_spike", .col = .b, .col2 = .a, .a = 0.72, .k = 1.0, .toon = true },
+                .{ .what = .fissure, .r = 1.8, .h = 1.2, .dur = 0.45, .col = .b, .a = 0.70, .k = 0.95 },
+                .{ .what = .emit, .pk = .sliver, .count = 8, .r = 0.8, .jitter = 0.45, .speed = .{ 2.0, 4.5 }, .s0 = 0.22, .s1 = 0.10, .tex = "hate_spike", .col = .b, .col2 = .d, .a = 0.70, .k = 1.0 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.1, .h = 0.40, .tilt = 0.2, .dur = 0.45, .tex = "agony_heart", .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.72, .k = 0.95, .spin = 1.5 },
+            },
+            .release = .{
+                .{ .what = .stamp, .r = 1.15, .fwd = 1.8, .dur = 1.6, .tex = "agony_heart", .col = .b, .col2 = .a, .a = 0.74, .k = 1.0, .toon = true, .ramp = .mark },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 2, .dur = 0.30, .col = .d, .a = 0.74, .k = 0.95 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.8, .h = 0.42, .tilt = 0.35, .dur = 0.26, .tex = "demon_lash", .mask = "shade_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .a = 0.80, .k = 1.05, .ramp = .strike },
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.8, .h = 0.42, .tilt = -0.35, .at = 0.06, .dur = 0.26, .tex = "demon_lash", .mask = "shade_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .b, .a = 0.76, .k = 1.0, .ramp = .strike },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 3, .dur = 0.40, .col = .d, .a = 0.76, .k = 0.95 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 2.8, .h = 0.55, .half = 2.2, .dur = 0.34, .tex = "demon_lash", .mask = "shade_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .a = 0.82, .k = 1.05, .ramp = .strike, .shake = 0.34 },
+                .{ .what = .shell, .shell_kind = .curtain, .r = 2.4, .h = 2.2, .dur = 0.38, .tex = "shade_veil", .mask = "shade_mask", .distort = true, .ink = true, .toon = true, .col = .d, .col2 = .b, .a = 0.72, .k = 0.95 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.4, .r_mul = 0.80, .dur = 0.65, .tex = "caress_hit", .col = .b, .col2 = .d, .a = 0.74, .k = 1.0, .toon = true },
+                .{ .what = .emit, .pk = .cut, .count = 10, .r = 1.2, .jitter = 0.45, .speed = .{ 2.0, 5.0 }, .s0 = 0.26, .s1 = 0.14, .tex = "demon_lash", .col = .b, .col2 = .d, .a = 0.72, .k = 1.0 },
+            },
+        },
+    },
+    .hit = .{ .tex = "caress_hit", .slash_tex = "demon_lash", .scale = 1.12, .toon = true, .col = .b },
+}

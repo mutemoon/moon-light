@@ -1,0 +1,86 @@
+.{
+    .accent = .void_c,
+    .textures = .{
+        .{ .name = "void_wing", .toon = true, .layers = .{
+            .{ .prim = .{ .feather_fan = .{ .plumes = 5, .spread = 1.35, .len = 0.90, .width = 0.14 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.20, .radius = 0.86, .thick = 0.28, .lead = 0.64, .fibres = 14 } }, .op = .add, .rot = 0.35, .weight = 0.52 },
+        } },
+        .{ .name = "empress_eye", .toon = true, .layers = .{
+            .{ .prim = .{ .void_eye = .{ .size = 0.82, .pupil_w = 0.08, .lashes = 10, .iris = 0.30 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.20, .outer = 0.92, .halo = 0.52 } }, .op = .add, .weight = 0.48 },
+        } },
+        .{ .name = "maelstrom_veil", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 5, .tight = 2.8, .width = 0.48, .hole = 0.18, .fibres = 20 } } },
+            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.032, .streaks = 14, .base = 0.68, .film = 0.20 } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "coral_bloom", .toon = true, .layers = .{
+            .{ .prim = .{ .lotus = .{ .petals = 7, .open = 0.84, .width = 0.22, .core = 0.20 } } },
+            .{ .prim = .{ .void_eye = .{ .size = 0.58, .pupil_w = 0.09, .lashes = 6, .iris = 0.25 } }, .op = .max },
+        } },
+        .{ .name = "void_surge", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.28, .head = 0.18, .tail = 1.85, .fibres = 14, .split = 0.22 } } },
+            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.82, .chip = 0.24, .long = 0.96 } }, .op = .add, .scale = 0.80, .weight = 0.48 },
+        } },
+        .{ .name = "lavender_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .web, .nx = 7, .ny = 4, .sharp = 2.4, .width = 0.05 } } },
+        } },
+        .{ .name = "empress_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .void_eye = .{ .size = 0.72, .pupil_w = 0.10, .lashes = 8, .iris = 0.26 } } },
+            .{ .prim = .{ .swing = .{ .fibres = 12, .edge = 0.12, .reach = 0.85, .ragged = 0.26 } }, .op = .add, .rot = 0.40, .weight = 0.55 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "void_wing", .count = 2, .orbit_r = 0.82, .up = 0.36, .speed = 2.1, .size = 0.34, .spin = 1.6, .col = .b, .toon = true },
+        .{ .pt = .head, .tex = "empress_eye", .count = 1, .orbit_r = 0.55, .up = 0.42, .speed = 1.3, .size = 0.28, .spin = 0.8, .col = .a, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 2, .dur = 0.28, .col = .b },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.55, .h = 0.44, .dur = 0.22, .tex = "void_surge", .mask = "lavender_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.04, .a = 0.80, .ink = true, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .pk = .sliver, .pt = .chest, .count = 9, .fwd = 1.0, .speed = .{ 3.0, 6.8 }, .jitter = 0.42, .s0 = 0.20, .tex = "void_wing", .col = .b, .col2 = .a, .k = 1.0, .a = 0.72 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 1.15, .fwd = 2.2, .dur = 0.30, .tex = "coral_bloom", .col = .b, .k = 0.96, .a = 0.68, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .ground, .r = 0.72, .h = 2.2, .fwd = 1.8, .dur = 0.30, .tex = "void_surge", .mask = "lavender_mask", .distort = true, .col = .b, .col2 = .c, .k = 1.06, .a = 0.82, .ink = true, .toon = true, .ramp = .strike },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.55, .dur = 0.75, .tex = "coral_bloom", .col = .b, .col2 = .a, .k = 0.98, .a = 0.72, .toon = true, .ramp = .mark },
+                .{ .what = .fissure, .r = 1.75, .dur = 0.70, .col = .b, .k = 1.0, .a = 0.72 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .dome, .pt = .chest, .r = 1.75, .h = 2.1, .dur = 0.65, .tex = "maelstrom_veil", .mask = "lavender_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.02, .a = 0.74, .ink = true, .toon = true, .spin = 2.5 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 2.10, .h = 0.45, .tilt = 0.42, .dur = 0.35, .tex = "void_wing", .col = .b, .col2 = .c, .k = 1.04, .a = 0.78, .ink = true, .toon = true, .spin = 4.0 },
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.95, .h = 0.45, .tilt = -0.45, .rot_rel = 1.5, .at = 0.08, .dur = 0.35, .tex = "void_wing", .col = .a, .col2 = .b, .k = 1.04, .a = 0.76, .ink = true, .toon = true, .spin = -4.0 },
+            },
+            .field = .{ .tex = "maelstrom_veil", .mask = "lavender_mask", .shell_kind = .curtain, .ground_tex = "coral_bloom", .h = 2.2, .spin = 2.2, .scroll = .{ 1.4, 0.5 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
+            .area = .{
+                .{ .what = .stamp, .r = 1.85, .dur = 0.70, .tex = "coral_bloom", .col = .b, .k = 0.98, .a = 0.68, .toon = true },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 1.25, .h = 3.5, .dur = 0.55, .tex = "coral_bloom", .mask = "lavender_mask", .distort = true, .col = .b, .col2 = .c, .k = 1.08, .a = 0.82, .ink = true, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .dome, .pt = .chest, .r = 1.95, .h = 2.6, .dur = 0.60, .tex = "maelstrom_veil", .mask = "lavender_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.06, .a = 0.80, .ink = true, .toon = true, .spin = 1.8 },
+                .{ .what = .shock, .r = 3.6, .dur = 0.38, .col = .b, .k = 1.08, .a = 0.80, .shake = 0.32 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 2.1, .dur = 0.90, .tex = "coral_bloom", .col = .b, .col2 = .c, .k = 1.04, .a = 0.74, .toon = true, .ramp = .mark },
+                .{ .what = .fissure, .r = 2.0, .dur = 0.80, .col = .b, .k = 1.0, .a = 0.74 },
+            },
+        },
+    },
+    .hit = .{ .tex = "empress_hit", .slash_tex = "void_wing", .scale = 1.15, .toon = true, .col = .b },
+}

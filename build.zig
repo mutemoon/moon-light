@@ -498,6 +498,16 @@ pub fn build(b: *std.Build) void {
     run_lint.has_side_effects = true;
     b.step("lint", "Style and docs consistency rules").dependOn(&run_lint.step);
 
+    const vfx_check_mod = b.createModule(.{ .root_source_file = b.path("src/vfx_check.zig"), .target = host });
+    vfx_check_mod.addImport("math", math_host_dbg);
+    const vfx_check = b.addExecutable(.{ .name = "vfx-check", .root_module = vfx_check_mod });
+    const install_vfx_check = b.addInstallArtifact(vfx_check, .{});
+    const run_vfx_check = b.addRunArtifact(vfx_check);
+    run_vfx_check.has_side_effects = true;
+    const check_vfx_step = b.step("check-vfx", "Validate all assets/vfx/*.zon recipes and motif uniqueness");
+    check_vfx_step.dependOn(&install_vfx_check.step);
+    check_vfx_step.dependOn(&run_vfx_check.step);
+
     const symbols = b.addExecutable(.{ .name = "symbols", .root_module = b.createModule(.{ .root_source_file = b.path("src/symbols.zig"), .target = host }) });
     const run_symbols = b.addRunArtifact(symbols);
     run_symbols.has_side_effects = true;
@@ -557,8 +567,9 @@ pub fn build(b: *std.Build) void {
     check.dependOn(b.getInstallStep());
     check.dependOn(core);
 
-    const check_ui = b.step("check-ui", "Client build + lint + symbols; skip sim/net tests");
+    const check_ui = b.step("check-ui", "Client build + lint + symbols + check-vfx; skip sim/net tests");
     check_ui.dependOn(b.getInstallStep());
     check_ui.dependOn(&run_lint.step);
+    check_ui.dependOn(&run_vfx_check.step);
     check_ui.dependOn(&run_symbols_check.step);
 }

@@ -25,7 +25,8 @@ void main() {
     if (v_shape.w > 0.5) {    // procedural texture layer w - 1; param = turns over life; draws in, then dissolves
         float sp = v_shape.z * t * 6.2831853, cs = cos(sp), sn = sin(sp);
         vec2 q = vec2(v_uv.x * cs - v_uv.y * sn, v_uv.x * sn + v_uv.y * cs);
-        vec4 s = vfxMask(vfxSample(vec4(v_shape.w - 1.0, 1.0, 0.0, -0.22), q * 0.5 + 0.5, seed * 0.1, t, time), v_tex2, v_uv * 0.5 + 0.5, seed * 0.1, time);
+        vec2 duv = vfxWarp(q * 0.5 + 0.5, v_tex2, seed * 0.1, time);
+        vec4 s = vfxMask(vfxSample(vec4(v_shape.w - 1.0, 1.0, 0.0, -0.22), duv, seed * 0.1, t, time), v_tex2, v_uv * 0.5 + 0.5, seed * 0.1, time);
         a = s.r * edge;
         hot = s.g * s.r * 0.6;
     } else if (kind == 0) {          // ring

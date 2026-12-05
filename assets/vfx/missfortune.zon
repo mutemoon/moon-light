@@ -1,0 +1,83 @@
+.{
+    .accent = .gold,
+    .textures = .{
+        .{ .name = "love_tap", .toon = true, .layers = .{
+            .{ .prim = .{ .heart_charm = .{ .size = 0.74, .hollow = 0.22, .rim = 0.09, .pulse = 0.38 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.045, .breaks = 0.25, .ticks = 8 } }, .op = .max },
+        } },
+        .{ .name = "double_shot", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.26, .head = 0.20, .tail = 1.75, .fibres = 10, .ragged = 0.32, .split = 0.22 } } },
+            .{ .prim = .{ .heart_charm = .{ .size = 0.48, .hollow = 0.16, .rim = 0.07 } }, .op = .add, .weight = 0.50 },
+        } },
+        .{ .name = "lead_rain", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 0, .streaks = 18, .base = 0.56, .film = 0.16 } } },
+            .{ .prim = .{ .wave_crest = .{ .curls = 3, .foam = 0.32, .arch = 0.68, .thick = 0.12 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "bounty_crest", .toon = true, .layers = .{
+            .{ .prim = .{ .crown = .{ .peaks = 3, .width = 0.74, .jag = 0.32, .gem = true } } },
+            .{ .prim = .{ .wave_crest = .{ .curls = 2, .foam = 0.38, .arch = 0.76, .thick = 0.14 } }, .op = .add, .oy = -0.15, .weight = 0.55 },
+            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.04, .ticks = 12 } }, .op = .max },
+        } },
+        .{ .name = "spray_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .grain, .nx = 9, .ny = 4, .sharp = 2.2, .width = 0.10 } } },
+        } },
+        .{ .name = "salvo_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 7, .long = 0.92, .short = 0.45, .width = 0.09, .core = 0.30, .jag = 0.36 } } },
+            .{ .prim = .{ .heart_charm = .{ .size = 0.58, .hollow = 0.24, .rim = 0.08 } }, .op = .add, .weight = 0.50 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "love_tap", .count = 2, .orbit_r = 0.76, .up = 0.20, .speed = 1.9, .size = 0.28, .spin = 1.5, .col = .b, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.50, .dur = 0.18, .tex = "double_shot", .col = .b, .a = 0.76, .toon = true },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .spark, .count = 9, .pt = .grip, .fwd = 0.8, .jitter = 0.45, .speed = .{ 3, 6.5 }, .s0 = 0.16, .a = 0.74, .tex = "love_tap", .col = .b },
+            },
+            .proj = .{ .tex = "double_shot", .mask = "spray_mask", .shell_kind = null, .r = 0.52, .spin = 3.5, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.44, .trail_l = 1.7 },
+            .on_hit = .{
+                .{ .what = .stamp, .r = 1.15, .dur = 0.40, .tex = "love_tap", .col = .b, .a = 0.78, .toon = true },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.25, .h = 0.45, .tilt = 0.18, .dur = 0.40, .tex = "bounty_crest", .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.78, .spin = 2.2 },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .star, .count = 10, .pt = .chest, .jitter = 0.50, .speed = .{ 2, 4.5 }, .s0 = 0.22, .a = 0.72, .tex = "love_tap", .col = .b, .col2 = .a },
+                .{ .what = .stamp, .r = 1.2, .dur = 0.45, .tex = "bounty_crest", .col = .b, .a = 0.74, .toon = true },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 1.3, .r_mul = 0.85, .dur = 0.40, .tex = "bounty_crest", .col = .b, .a = 0.74, .toon = true },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .sliver, .count = 14, .up = 1.8, .jitter = 0.65, .speed = .{ 2, 5 }, .s0 = 0.16, .a = 0.72, .tex = "lead_rain", .col = .b, .col2 = .a },
+            },
+            .field = .{ .tex = "lead_rain", .mask = "spray_mask", .shell_kind = .pillar, .ground_tex = "bounty_crest", .h = 2.8, .spin = 1.0, .scroll = .{ 0.8, 1.4 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
+            .area = .{
+                .{ .what = .stamp, .r = 1.4, .r_mul = 0.9, .dur = 0.55, .tex = "bounty_crest", .col = .b, .a = 0.76, .toon = true },
+                .{ .what = .shell, .shell_kind = .pillar, .r = 1.2, .r_mul = 0.8, .h = 2.6, .dur = 0.40, .tex = "lead_rain", .mask = "spray_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.78 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.5, .h = 0.55, .tilt = 0.22, .dur = 0.35, .tex = "bounty_crest", .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.82, .spin = 2.4 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 2.4, .h = 0.75, .half = 1.1, .dur = 0.45, .tex = "lead_rain", .mask = "spray_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.84, .shake = 0.30 },
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.75, .h = 2.6, .dur = 0.38, .tex = "double_shot", .mask = "spray_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.82, .ramp = .strike },
+                .{ .what = .emit, .pk = .spark, .count = 16, .pt = .grip, .fwd = 1.3, .jitter = 0.55, .speed = .{ 4, 9 }, .s0 = 0.16, .a = 0.76, .tex = "salvo_hit", .col = .b, .col2 = .a },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 2.0, .r_mul = 0.85, .dur = 0.50, .tex = "salvo_hit", .col = .b, .a = 0.78, .toon = true },
+                .{ .what = .shell, .shell_kind = .blade, .r = 2.2, .r_mul = 0.8, .h = 0.65, .dur = 0.35, .tex = "lead_rain", .mask = "spray_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.80 },
+            },
+        },
+    },
+    .hit = .{ .tex = "salvo_hit", .slash_tex = "double_shot", .scale = 1.12, .toon = true, .col = .b },
+}

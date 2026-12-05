@@ -1,0 +1,86 @@
+.{
+    .accent = .blood,
+    .textures = .{
+        .{ .name = "pillory_shackle", .toon = true, .layers = .{
+            .{ .prim = .{ .chain_rune = .{ .links = 4, .thick = 0.085, .ring = 0.78, .runes = 4 } } },
+            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.75, .chip = 0.25, .long = 0.90 } }, .op = .add, .rot = 0.78, .scale = 0.78, .weight = 0.50 },
+        } },
+        .{ .name = "blood_fangs", .toon = true, .layers = .{
+            .{ .prim = .{ .claw_slash = .{ .claws = 4, .curve = 0.48, .gap = 0.16, .len = 0.90 } } },
+            .{ .prim = .{ .heart_charm = .{ .size = 0.62, .hollow = 0.22, .rim = 0.09, .pulse = 0.34 } }, .op = .add, .weight = 0.44 },
+        } },
+        .{ .name = "hemolith_stone", .toon = true, .layers = .{
+            .{ .prim = .{ .heart_charm = .{ .size = 0.72, .hollow = 0.16, .rim = 0.10, .pulse = 0.38 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.92, .short = 0.48, .width = 0.09, .jag = 0.34 } }, .op = .add, .rot = 0.25, .weight = 0.52 },
+        } },
+        .{ .name = "scream_wave", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .sound_wave = .{ .arcs = 5, .span = 1.25, .freq = 7.0, .thick = 0.05 } } },
+            .{ .prim = .{ .veil = .{ .cells = 3, .crack_w = 0.035, .streaks = 12, .base = 0.70, .film = 0.20 } }, .op = .add, .weight = 0.48 },
+        } },
+        .{ .name = "crimson_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 8, .ny = 3, .sharp = 2.8, .width = 0.055 } } },
+        } },
+        .{ .name = "frenzy_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.40, .gap = 0.18, .len = 0.88 } } },
+            .{ .prim = .{ .heart_charm = .{ .size = 0.55, .hollow = 0.20, .rim = 0.08, .pulse = 0.28 } }, .op = .add, .rot = 0.18, .weight = 0.48 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "pillory_shackle", .count = 2, .orbit_r = 0.74, .up = 0.26, .speed = 2.2, .size = 0.32, .spin = 1.6, .col = .b, .toon = true },
+        .{ .pt = .head, .tex = "hemolith_stone", .count = 1, .orbit_r = 0.52, .up = 0.38, .speed = 1.4, .size = 0.26, .spin = 1.0, .col = .a, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 2, .dur = 0.28, .col = .b },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.45, .h = 0.45, .dur = 0.24, .tex = "pillory_shackle", .mask = "crimson_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.04, .a = 0.80, .ink = true, .toon = true, .ramp = .strike, .shake = 0.20 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.25, .dur = 0.60, .tex = "pillory_shackle", .col = .b, .k = 0.98, .a = 0.70, .toon = true },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 2, .dur = 0.30, .col = .b },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.55, .h = 0.60, .dur = 0.42, .tex = "blood_fangs", .mask = "crimson_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.04, .a = 0.80, .ink = true, .toon = true, .spin = 2.6 },
+                .{ .what = .emit, .pk = .spark, .pt = .chest, .count = 10, .r = 0.95, .speed = .{ 2.5, 6.2 }, .jitter = 0.46, .s0 = 0.20, .tex = "blood_fangs", .col = .b, .col2 = .a, .k = 1.02, .a = 0.74 },
+            },
+            .field = .{ .tex = "blood_fangs", .mask = "crimson_mask", .shell_kind = .ring_band, .ground_tex = "pillory_shackle", .h = 1.5, .spin = 2.0, .scroll = .{ 1.3, 0.35 }, .mscale = 1.9, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
+            .area = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.75, .h = 0.50, .dur = 0.24, .tex = "blood_fangs", .col = .b, .col2 = .c, .k = 1.06, .a = 0.82, .ink = true, .toon = true, .ramp = .strike },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .dome, .pt = .chest, .r = 1.40, .h = 1.95, .dur = 0.60, .tex = "scream_wave", .mask = "crimson_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.02, .a = 0.76, .ink = true, .toon = true },
+            },
+            .field = .{ .tex = "scream_wave", .mask = "crimson_mask", .shell_kind = .dome, .ground_tex = "hemolith_stone", .h = 2.0, .spin = 1.1, .scroll = .{ 1.0, 0.4 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 1.05, .h = 2.4, .fwd = 1.6, .dur = 0.34, .tex = "scream_wave", .mask = "crimson_mask", .distort = true, .col = .b, .col2 = .c, .k = 1.06, .a = 0.82, .ink = true, .toon = true, .ramp = .strike },
+            },
+            .area = .{
+                .{ .what = .shock, .r = 2.9, .dur = 0.34, .col = .b, .k = 1.04, .a = 0.78, .shake = 0.28 },
+                .{ .what = .fissure, .r = 1.8, .dur = 0.75, .col = .b, .k = 0.98, .a = 0.72 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.62, .dur = 0.24, .tex = "hemolith_stone", .col = .b, .col2 = .c, .k = 1.06, .a = 0.80, .toon = true },
+            },
+            .proj = .{ .tex = "hemolith_stone", .mask = "crimson_mask", .shell_kind = .blade, .r = 0.52, .h = 0.55, .spin = 4.8, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.46, .trail_l = 1.9 },
+            .release = .{
+                .{ .what = .afterimage, .after_count = 3, .dur = 0.42, .col = .b },
+            },
+            .area = .{
+                .{ .what = .shock, .r = 3.5, .dur = 0.38, .col = .b, .k = 1.08, .a = 0.82, .shake = 0.34 },
+                .{ .what = .stamp, .r = 2.0, .dur = 0.85, .tex = "hemolith_stone", .col = .b, .col2 = .a, .k = 1.02, .a = 0.74, .toon = true, .ramp = .mark },
+                .{ .what = .fissure, .r = 2.1, .dur = 0.80, .col = .b, .k = 1.0, .a = 0.74 },
+            },
+        },
+    },
+    .hit = .{ .tex = "frenzy_hit", .slash_tex = "blood_fangs", .scale = 1.15, .toon = true, .col = .b },
+}

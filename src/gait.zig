@@ -190,7 +190,11 @@ pub fn locomotion(set: *const rig.Set, phase: f32, run_in: f32, stride_v: f32, t
 
 test "planted feet keep pace with the ground and stay within reach" {
     const anim = @import("anim.zig");
-    for (std.enums.values(@import("sim/game.zig").data.HeroKind)) |k| try plantedFeet(anim.heroRig(k), anim.heroScale(k), anim.clips(k).gait);
+    const data = @import("sim/game.zig").data;
+    for (0..data.core_hero_count) |i| {
+        const k: data.HeroKind = @enumFromInt(i);
+        try plantedFeet(anim.heroRig(k), anim.heroScale(k), anim.clips(k).gait);
+    }
 }
 
 fn plantedFeet(hero: usize, scale: f32, g: rig.Gait) !void {

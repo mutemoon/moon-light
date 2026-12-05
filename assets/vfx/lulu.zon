@@ -1,0 +1,80 @@
+.{
+    .accent = .void_c,
+    .textures = .{
+        .{ .name = "pix_wing", .toon = true, .layers = .{
+            .{ .prim = .{ .feather_fan = .{ .plumes = 4, .spread = 1.35, .len = 0.78, .width = 0.16 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.20, .outer = 0.72, .halo = 0.45 } }, .op = .add, .weight = 0.55 },
+        } },
+        .{ .name = "glitter_lance", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.26, .head = 0.16, .tail = 1.75, .fibres = 10, .split = 0.30 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.18, .outer = 0.80, .halo = 0.50 } }, .op = .add, .scale = 0.70, .weight = 0.48 },
+        } },
+        .{ .name = "whimsy_charm", .toon = true, .layers = .{
+            .{ .prim = .{ .heart_charm = .{ .size = 0.66, .hollow = 0.22, .rim = 0.09, .pulse = 0.35 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.4, .width = 0.42, .hole = 0.18 } }, .op = .add, .weight = 0.46 },
+        } },
+        .{ .name = "fae_growth_dome", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.035, .streaks = 9, .base = 0.58, .film = 0.22 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 6, .inner = 0.25, .outer = 0.86, .halo = 0.52 } }, .op = .add, .weight = 0.40 },
+        } },
+        .{ .name = "fae_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 7, .ny = 5, .sharp = 1.8, .width = 0.07 } } },
+        } },
+        .{ .name = "fae_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .star_glyph = .{ .points = 5, .inner = 0.22, .outer = 0.88, .halo = 0.50 } } },
+            .{ .prim = .{ .heart_charm = .{ .size = 0.58, .hollow = 0.18, .rim = 0.08 } }, .op = .add, .rot = 0.4, .weight = 0.48 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .off_head, .tex = "pix_wing", .count = 1, .orbit_r = 0.52, .up = 0.28, .speed = 2.6, .size = 0.34, .spin = 2.2, .col = .b, .toon = true },
+        .{ .pt = .chest, .tex = "whimsy_charm", .count = 2, .orbit_r = 0.72, .up = 0.20, .speed = -1.6, .size = 0.20, .spin = 1.4, .col = .c, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.46, .dur = 0.18, .tex = "pix_wing", .col = .b, .col2 = .c, .a = 0.74, .k = 1.0, .toon = true },
+            },
+            .proj = .{ .tex = "glitter_lance", .mask = "fae_mask", .shell_kind = .blade, .r = 0.44, .h = 0.60, .spin = 3.0, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.44, .trail_l = 1.6 },
+            .release = .{
+                .{ .what = .emit, .pk = .star, .count = 9, .pt = .grip, .jitter = 0.38, .speed = .{ 2.2, 5.0 }, .s0 = 0.22, .a = 0.72, .tex = "pix_wing", .col = .b, .col2 = .c },
+            },
+            .on_hit = .{
+                .{ .what = .stamp, .r = 0.90, .dur = 0.42, .tex = "whimsy_charm", .col = .b, .col2 = .c, .a = 0.66, .toon = true },
+                .{ .what = .emit, .pk = .star, .count = 8, .jitter = 0.40, .speed = .{ 2.0, 4.2 }, .s0 = 0.20, .a = 0.70, .tex = "fae_hit", .col = .c },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.44, .dur = 0.18, .tex = "whimsy_charm", .col = .b, .a = 0.74, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.25, .h = 0.45, .dur = 0.45, .tex = "whimsy_charm", .col = .b, .col2 = .c, .a = 0.70, .toon = true, .spin = 2.0 },
+                .{ .what = .stamp, .r = 1.15, .dur = 0.48, .tex = "whimsy_charm", .col = .b, .a = 0.62, .toon = true },
+                .{ .what = .emit, .pk = .star, .count = 10, .jitter = 0.42, .speed = .{ 1.8, 4.2 }, .s0 = 0.22, .a = 0.70, .tex = "pix_wing", .col = .c, .col2 = .b },
+            },
+        },
+        .{
+            .release = .{
+                .{ .what = .shell, .shell_kind = .dome, .pt = .chest, .r = 1.25, .h = 1.75, .dur = 0.50, .tex = "fae_growth_dome", .mask = "fae_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.68, .k = 0.98 },
+                .{ .what = .emit, .pk = .star, .count = 8, .jitter = 0.40, .speed = .{ 1.8, 3.8 }, .s0 = 0.20, .a = 0.68, .tex = "pix_wing", .col = .c },
+            },
+            .on_hit = .{
+                .{ .what = .emit, .pk = .spark, .count = 8, .jitter = 0.36, .speed = .{ 2.0, 4.5 }, .s0 = 0.18, .a = 0.70, .tex = "pix_wing", .col = .b },
+            },
+        },
+        .{
+            .field = .{ .tex = "fae_growth_dome", .mask = "fae_mask", .shell_kind = .dome, .ground_tex = "whimsy_charm", .h = 2.4, .spin = 1.1, .scroll = .{ 0.9, 0.35 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .c },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 1.5, .h = 3.2, .dur = 0.50, .tex = "fae_growth_dome", .mask = "fae_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.68 },
+                .{ .what = .shock, .r = 3.2, .dur = 0.32, .col = .b, .a = 0.70, .shake = 0.22 },
+                .{ .what = .stamp, .r = 1.8, .r_mul = 0.75, .dur = 0.70, .tex = "whimsy_charm", .col = .b, .a = 0.62, .toon = true },
+                .{ .what = .emit, .pk = .star, .count = 14, .jitter = 0.48, .speed = .{ 2.2, 5.2 }, .s0 = 0.26, .a = 0.72, .tex = "pix_wing", .col = .c, .col2 = .b },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.4, .r_mul = 0.85, .dur = 0.55, .tex = "whimsy_charm", .col = .b, .a = 0.62, .toon = true },
+                .{ .what = .shock, .r = 2.8, .dur = 0.28, .col = .c, .a = 0.65 },
+            },
+        },
+    },
+    .hit = .{ .tex = "fae_hit", .slash_tex = "pix_wing", .scale = 1.05, .toon = true, .col = .b },
+}

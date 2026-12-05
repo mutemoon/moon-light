@@ -1,0 +1,81 @@
+.{
+    .accent = .sprout,
+    .textures = .{
+        .{ .name = "grove_vine", .toon = true, .layers = .{
+            .{ .prim = .{ .thorn_vine = .{ .vines = 3, .barbs = 5, .curl = 0.46, .thick = 0.055 } } },
+            .{ .prim = .{ .lotus = .{ .petals = 6, .open = 0.78, .width = 0.24, .core = 0.20 } }, .op = .add, .weight = 0.48 },
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.0, .width = 0.42, .hole = 0.22 } }, .op = .add, .weight = 0.38 },
+        } },
+        .{ .name = "brush_canopy", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.04, .streaks = 10, .base = 0.64, .film = 0.22 } } },
+            .{ .prim = .{ .thorn_vine = .{ .vines = 4, .barbs = 6, .curl = 0.48 } }, .op = .add, .weight = 0.50 },
+            .{ .prim = .{ .smoke = .{ .grow = 0.48, .warp = 0.56, .lumps = 3, .thin = 0.70, .rise = 0.22 } }, .op = .add, .weight = 0.40 },
+        } },
+        .{ .name = "trigger_seed", .toon = true, .layers = .{
+            .{ .prim = .{ .lotus = .{ .petals = 6, .open = 0.82, .width = 0.26, .core = 0.20 } } },
+            .{ .prim = .{ .heart_charm = .{ .size = 0.66, .hollow = 0.18, .rim = 0.08, .pulse = 0.30 } }, .op = .add, .weight = 0.48 },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.046, .breaks = 0.22, .ticks = 6, .inner = 0.44 } }, .op = .max, .weight = 0.84 },
+        } },
+        .{ .name = "daisy_crest", .toon = true, .layers = .{
+            .{ .prim = .{ .crown = .{ .peaks = 4, .width = 0.78, .jag = 0.32, .gem = true } } },
+            .{ .prim = .{ .crack = .{ .scale = 5, .radial = 6, .web = 0.54, .width = 0.024 } }, .op = .add, .weight = 0.46 },
+            .{ .prim = .{ .thorn_vine = .{ .vines = 3, .barbs = 5, .curl = 0.44 } }, .op = .add, .weight = 0.42 },
+        } },
+        .{ .name = "moss_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .web, .nx = 7, .ny = 5, .sharp = 2.3, .width = 0.06 } } },
+        } },
+        .{ .name = "forest_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .thorn_vine = .{ .vines = 3, .barbs = 5, .curl = 0.44 } } },
+            .{ .prim = .{ .lotus = .{ .petals = 5, .open = 0.80, .width = 0.24, .core = 0.18 } }, .op = .add, .weight = 0.48 },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.90, .short = 0.44, .jag = 0.28 } }, .op = .add, .weight = 0.44 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "trigger_seed", .count = 2, .orbit_r = 0.76, .up = 0.30, .speed = 1.4, .size = 0.28, .spin = 1.1, .col = .b, .toon = true },
+        .{ .pt = .ground, .tex = "grove_vine", .shell_kind = .ring_band, .orbit_r = 0.92, .up = 0.14, .speed = 1.2, .size = 0.34, .spin = 1.0, .col = .b, .ink = true, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .grip, .r = 0.68, .h = 0.35, .dur = 0.24, .tex = "grove_vine", .col = .b, .a = 0.70, .k = 1.0, .toon = true },
+            },
+            .proj = .{ .tex = "grove_vine", .mask = "moss_mask", .shell_kind = .blade, .r = 0.56, .h = 0.46, .spin = 2.4, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.48, .trail_l = 1.5 },
+            .on_hit = .{
+                .{ .what = .stamp, .r = 0.95, .dur = 0.60, .tex = "grove_vine", .col = .b, .a = 0.76, .k = 1.02, .toon = true },
+                .{ .what = .emit, .pk = .sliver, .count = 10, .jitter = 0.44, .speed = .{ 1.8, 4.2 }, .s0 = 0.22, .a = 0.74, .k = 1.02, .tex = "grove_vine", .col = .b },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 1.2, .r_mul = 0.85, .fwd = 2.0, .dur = 0.36, .tex = "grove_vine", .col = .b, .a = 0.72, .k = 1.0, .toon = true },
+            },
+            .field = .{ .tex = "brush_canopy", .mask = "moss_mask", .shell_kind = .curtain, .ground_tex = "brush_canopy", .h = 2.0, .spin = 0.6, .scroll = .{ 0.9, 0.25 }, .mscale = 1.7, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
+            .area = .{
+                .{ .what = .emit, .pk = .star, .count = 9, .jitter = 0.42, .speed = .{ 1.4, 3.4 }, .s0 = 0.20, .a = 0.70, .k = 1.0, .tex = "trigger_seed", .col = .b },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .dome, .pt = .chest, .r = 1.25, .h = 1.8, .dur = 0.42, .tex = "trigger_seed", .mask = "moss_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.74, .k = 1.02 },
+            },
+            .field = .{ .tex = "trigger_seed", .mask = "moss_mask", .shell_kind = .dome, .ground_tex = "trigger_seed", .h = 1.9, .spin = 1.0, .scroll = .{ 0.9, 0.3 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
+            .area = .{
+                .{ .what = .emit, .pk = .star, .count = 12, .jitter = 0.46, .speed = .{ 2.2, 5.0 }, .s0 = 0.24, .a = 0.76, .k = 1.04, .tex = "trigger_seed", .col = .b },
+                .{ .what = .shock, .r = 2.8, .dur = 0.34, .col = .b, .a = 0.72, .k = 1.02, .shake = 0.24 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 1.3, .r_mul = 0.85, .fwd = 1.8, .dur = 0.42, .tex = "daisy_crest", .col = .b, .a = 0.74, .k = 1.02, .toon = true, .ramp = .mark },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .pillar, .r = 1.3, .r_mul = 0.80, .h = 3.0, .fwd = 1.8, .dur = 0.48, .tex = "daisy_crest", .mask = "moss_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.78, .k = 1.06 },
+            },
+            .area = .{
+                .{ .what = .emit, .pk = .smoke, .count = 12, .jitter = 0.46, .speed = .{ 2.0, 4.6 }, .s0 = 0.26, .a = 0.72, .k = 1.0, .tex = "grove_vine", .col = .b, .ramp = .smoke },
+                .{ .what = .shock, .r = 3.2, .dur = 0.36, .col = .b, .a = 0.74, .k = 1.04, .shake = 0.28 },
+            },
+        },
+    },
+    .hit = .{ .tex = "forest_hit", .slash_tex = "grove_vine", .scale = 1.15, .toon = true, .col = .b },
+}

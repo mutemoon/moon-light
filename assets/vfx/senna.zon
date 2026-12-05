@@ -1,0 +1,88 @@
+.{
+    .accent = .ice,
+    .textures = .{
+        .{ .name = "absolver_beam", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.22, .head = 0.16, .tail = 1.95, .fibres = 16, .kink = 0.0, .ragged = 0.20 } } },
+            .{ .prim = .{ .crosshair = .{ .ring_r = 0.76, .gap = 0.16, .ticks = 4, .thick = 0.04 } }, .op = .add, .scale = 0.72, .weight = 0.55 },
+        } },
+        .{ .name = "mist_embrace", .toon = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.58, .warp = 0.62, .lumps = 4, .thin = 0.65, .rise = 0.20 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.30, .radius = 0.84, .thick = 0.28, .fibres = 14 } }, .op = .add, .weight = 0.52 },
+            .{ .prim = .{ .void_eye = .{ .size = 0.52, .pupil_w = 0.08, .lashes = 6, .iris = 0.22 } }, .op = .add, .scale = 0.75, .weight = 0.38 },
+        } },
+        .{ .name = "relic_seal", .toon = true, .layers = .{
+            .{ .prim = .{ .crosshair = .{ .ring_r = 0.82, .gap = 0.14, .ticks = 8, .thick = 0.042 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.18, .outer = 0.92, .halo = 0.54 } }, .op = .add, .scale = 0.84, .weight = 0.56 },
+            .{ .prim = .{ .ring = .{ .r = 0.92, .w = 0.038, .breaks = 0.20 } }, .op = .max },
+        } },
+        .{ .name = "shroud_veil", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.036, .streaks = 14, .base = 0.60, .film = 0.22 } } },
+            .{ .prim = .{ .smoke = .{ .grow = 0.50, .warp = 0.58, .lumps = 3, .thin = 0.68, .rise = 0.15 } }, .op = .add, .weight = 0.50 },
+        } },
+        .{ .name = "soul_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 7, .ny = 4, .sharp = 2.5, .width = 0.055 } } },
+        } },
+        .{ .name = "redeem_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .crosshair = .{ .ring_r = 0.68, .gap = 0.20, .ticks = 4, .thick = 0.04 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.94, .short = 0.38, .width = 0.075, .jag = 0.24 } }, .op = .add, .weight = 0.60 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "relic_seal", .count = 2, .orbit_r = 0.78, .up = 0.26, .speed = 1.45, .size = 0.30, .spin = 1.4, .col = .b, .toon = true },
+        .{ .pt = .ground, .tex = "shroud_veil", .shell_kind = .ring_band, .orbit_r = 0.92, .up = 0.10, .speed = 0.9, .size = 0.30, .spin = 0.7, .col = .d, .ink = true, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.64, .dur = 0.22, .tex = "relic_seal", .col = .b, .k = 1.02, .a = 0.78, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.55, .h = 3.2, .dur = 0.26, .tex = "absolver_beam", .mask = "soul_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .k = 1.06, .a = 0.82, .ramp = .strike },
+                .{ .what = .stamp, .r = 1.1, .fwd = 2.2, .dur = 0.45, .tex = "relic_seal", .col = .b, .k = 0.98, .a = 0.70, .toon = true },
+                .{ .what = .emit, .pk = .star, .pt = .grip, .count = 10, .fwd = 1.4, .speed = .{ 3, 6.5 }, .jitter = 0.44, .s0 = 0.22, .tex = "redeem_hit", .col = .b, .col2 = .c, .k = 1.02, .a = 0.76 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.2, .dur = 0.55, .tex = "relic_seal", .col = .b, .k = 0.98, .a = 0.70, .toon = true, .ramp = .mark },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.58, .dur = 0.20, .tex = "mist_embrace", .col = .d, .col2 = .b, .k = 0.98, .a = 0.76, .toon = true },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .smoke, .pt = .grip, .count = 10, .fwd = 1.0, .speed = .{ 2, 5 }, .jitter = 0.48, .s0 = 0.26, .tex = "mist_embrace", .col = .d, .col2 = .b, .k = 0.94, .a = 0.70 },
+            },
+            .proj = .{ .tex = "mist_embrace", .mask = "soul_mask", .shell_kind = .sphere, .r = 0.52, .h = 0.95, .spin = 2.4, .ink = true, .toon = true, .distort = true, .col = .d, .trail_w = 0.50, .trail_l = 1.8 },
+            .area = .{
+                .{ .what = .stamp, .r = 1.65, .dur = 0.85, .tex = "mist_embrace", .col = .b, .k = 1.0, .a = 0.74, .toon = true, .ramp = .mark },
+                .{ .what = .shell, .shell_kind = .ring_band, .r = 1.65, .h = 0.60, .dur = 0.45, .tex = "mist_embrace", .ink = true, .toon = true, .col = .d, .col2 = .b, .k = 1.0, .a = 0.74 },
+                .{ .what = .emit, .pk = .smoke, .count = 12, .r = 1.2, .speed = .{ 1.5, 4 }, .jitter = 0.50, .s0 = 0.30, .tex = "shroud_veil", .col = .d, .col2 = .b, .k = 0.94, .a = 0.66 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 1.8, .dur = 0.55, .tex = "mist_embrace", .col = .d, .k = 0.95, .a = 0.68, .toon = true },
+                .{ .what = .emit, .pk = .smoke, .count = 12, .r = 1.3, .speed = .{ 1.5, 3.8 }, .jitter = 0.52, .s0 = 0.34, .tex = "shroud_veil", .col = .d, .col2 = .b, .k = 0.92, .a = 0.64 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .curtain, .r = 1.9, .h = 2.2, .dur = 0.55, .tex = "shroud_veil", .mask = "soul_mask", .distort = true, .ink = true, .toon = true, .col = .d, .col2 = .b, .k = 0.98, .a = 0.72, .spin = 0.9 },
+            },
+            .field = .{ .tex = "shroud_veil", .mask = "soul_mask", .shell_kind = .curtain, .ground_tex = "mist_embrace", .h = 2.3, .spin = 0.75, .scroll = .{ 1.0, 0.3 }, .mscale = 1.7, .ink = true, .toon = true, .distort = true, .col = .d, .col2 = .b },
+        },
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 1.8, .dur = 0.55, .tex = "relic_seal", .col = .b, .k = 1.02, .a = 0.76, .toon = true },
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.7, .h = 0.65, .dur = 0.50, .tex = "relic_seal", .ink = true, .toon = true, .col = .b, .col2 = .c, .k = 1.04, .a = 0.76 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 1.2, .h = 4.5, .dur = 0.45, .tex = "absolver_beam", .mask = "soul_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .k = 1.08, .a = 0.84, .ramp = .strike, .shake = 0.34 },
+                .{ .what = .emit, .pk = .star, .count = 16, .fwd = 2.0, .r = 1.6, .speed = .{ 3, 7.5 }, .jitter = 0.54, .s0 = 0.28, .tex = "redeem_hit", .col = .b, .col2 = .c, .k = 1.04, .a = 0.76 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 2.0, .dur = 0.85, .tex = "relic_seal", .col = .b, .k = 1.02, .a = 0.74, .toon = true, .ramp = .mark },
+                .{ .what = .shell, .shell_kind = .pillar, .r = 1.2, .h = 3.8, .dur = 0.45, .tex = "absolver_beam", .mask = "soul_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .k = 1.04, .a = 0.76 },
+            },
+        },
+    },
+    .hit = .{ .tex = "redeem_hit", .slash_tex = "absolver_beam", .scale = 1.15, .toon = true, .col = .b },
+}

@@ -1,0 +1,69 @@
+.{
+    .accent = .gold,
+    .textures = .{
+        .{ .name = "chalicar_spin", .toon = true, .layers = .{
+            .{ .prim = .{ .shuriken = .{ .blades = 4, .spin_blur = 0.45, .bore = 0.22, .span = 0.92 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.2, .thick = 0.22 } }, .op = .add, .rot = 0.785, .weight = 0.45 },
+        } },
+        .{ .name = "ricochet_arc", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.3, .radius = 0.86, .thick = 0.26, .lead = 0.68, .teeth = 0.14 } } },
+            .{ .prim = .{ .shuriken = .{ .blades = 4, .spin_blur = 0.25 } }, .op = .add, .scale = 0.6, .weight = 0.5 },
+        } },
+        .{ .name = "spell_aegis", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 6, .crack_w = 0.045, .streaks = 10, .base = 0.60, .film = 0.24 } } },
+            .{ .prim = .{ .crown = .{ .peaks = 4, .width = 0.75, .jag = 0.35, .gem = true } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "hunt_standard", .toon = true, .layers = .{
+            .{ .prim = .{ .crown = .{ .peaks = 5, .width = 0.80, .jag = 0.38, .gem = true } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.05, .breaks = 0.20, .ticks = 8 } }, .op = .max },
+        } },
+        .{ .name = "desert_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .grain, .nx = 9, .ny = 5, .sharp = 2.4, .width = 0.08 } } },
+        } },
+        .{ .name = "blade_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .shuriken = .{ .blades = 4, .spin_blur = 0.18, .bore = 0.20, .span = 0.86 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 4, .long = 0.92, .short = 0.44 } }, .op = .add, .weight = 0.55 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "chalicar_spin", .count = 1, .orbit_r = 0.85, .up = 0.15, .speed = 1.6, .size = 0.36, .spin = 3.2, .col = .b, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 1.0, .fwd = 1.2, .dur = 0.25, .tex = "chalicar_spin", .col = .b, .toon = true, .a = 0.70, .k = 1.0 },
+            },
+            .proj = .{ .tex = "chalicar_spin", .mask = "desert_mask", .shell_kind = .blade, .r = 0.78, .h = 0.35, .spin = 8.5, .ink = true, .toon = true, .distort = true, .col = .b },
+            .on_hit = .{
+                .{ .what = .stamp, .r = 0.85, .dur = 0.28, .tex = "blade_hit", .col = .b, .toon = true, .a = 0.74, .k = 1.0 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.35, .h = 0.45, .dur = 0.30, .tex = "ricochet_arc", .toon = true, .col = .b, .a = 0.72, .k = 1.0 },
+            },
+            .proj = .{ .tex = "ricochet_arc", .mask = "desert_mask", .shell_kind = null, .r = 0.45, .spin = 7.0, .toon = true, .col = .b },
+            .on_hit = .{
+                .{ .what = .emit, .pk = .spark, .count = 8, .speed = .{ 2, 5 }, .jitter = 0.45, .s0 = 0.18, .tex = "ricochet_arc", .col = .b, .a = 0.72, .k = 1.0 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 1.5, .h = 2.2, .dur = 0.45, .tex = "spell_aegis", .mask = "desert_mask", .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .c, .a = 0.70, .k = 1.0 },
+            },
+            .field = .{ .tex = "spell_aegis", .mask = "desert_mask", .shell_kind = .dome, .ground_tex = "hunt_standard", .h = 2.3, .spin = 0.9, .scroll = .{ 0.9, 0.4 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .c },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 1.4, .h = 2.8, .dur = 0.45, .tex = "hunt_standard", .mask = "desert_mask", .ink = true, .toon = true, .col = .b, .a = 0.74, .k = 1.0 },
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 2.0, .h = 0.55, .dur = 0.45, .tex = "hunt_standard", .toon = true, .col = .b, .a = 0.70, .k = 1.0 },
+            },
+            .release = .{
+                .{ .what = .stamp, .r = 2.4, .dur = 0.65, .tex = "hunt_standard", .col = .b, .toon = true, .a = 0.68, .k = 1.0 },
+                .{ .what = .shock, .r = 3.4, .dur = 0.36, .col = .b, .a = 0.68, .k = 1.0, .shake = 0.22 },
+                .{ .what = .emit, .pk = .star, .count = 12, .r = 1.8, .speed = .{ 2, 6 }, .jitter = 0.50, .s0 = 0.22, .tex = "hunt_standard", .col = .b, .col2 = .c, .a = 0.74, .k = 1.0 },
+            },
+        },
+    },
+    .hit = .{ .tex = "blade_hit", .slash_tex = "ricochet_arc", .scale = 1.1, .toon = true, .col = .b },
+}

@@ -1,0 +1,93 @@
+.{
+    .accent = .gold,
+    .textures = .{
+        .{ .name = "brew_cask", .toon = true, .layers = .{
+            .{ .prim = .{ .wave_crest = .{ .curls = 4, .foam = 0.42, .arch = 0.76, .thick = 0.15 } } },
+            .{ .prim = .{ .smoke = .{ .grow = 0.54, .warp = 0.52, .lumps = 3, .thin = 0.68, .rise = 0.22 } }, .op = .add, .weight = 0.55 },
+            .{ .prim = .{ .ring = .{ .r = 0.84, .w = 0.055, .breaks = 0.22, .ticks = 6 } }, .op = .max, .rot = 0.25 },
+        } },
+        .{ .name = "foam_surge", .toon = true, .layers = .{
+            .{ .prim = .{ .wave_crest = .{ .curls = 3, .foam = 0.48, .arch = 0.70, .thick = 0.16 } }, .warp = 0.04 },
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.0, .width = 0.48, .hole = 0.20, .fibres = 14 } }, .op = .add, .scale = 0.85, .weight = 0.54 },
+        } },
+        .{ .name = "belly_slam", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.90, .short = 0.48, .width = 0.10, .core = 0.36 } } },
+            .{ .prim = .{ .swing = .{ .fibres = 10, .edge = 0.14, .reach = 0.82, .ragged = 0.30 } }, .op = .add, .rot = 0.48, .weight = 0.55 },
+        } },
+        .{ .name = "ferment_veil", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.036, .streaks = 9, .base = 0.66, .film = 0.22 } } },
+            .{ .prim = .{ .wave_crest = .{ .curls = 4, .foam = 0.38, .arch = 0.72, .thick = 0.14 } }, .op = .add, .weight = 0.58 },
+        } },
+        .{ .name = "brew_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 6, .ny = 4, .sharp = 2.0, .width = 0.08 } } },
+        } },
+        .{ .name = "cask_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .wave_crest = .{ .curls = 3, .foam = 0.46, .arch = 0.74, .thick = 0.15 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.92, .short = 0.46, .width = 0.09 } }, .op = .add, .rot = 0.32, .weight = 0.58 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .grip, .tex = "foam_surge", .count = 2, .orbit_r = 0.44, .up = 0.16, .speed = 1.9, .size = 0.28, .spin = 1.3, .col = .b, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.60, .dur = 0.22, .tex = "brew_cask", .col = .b, .col2 = .a, .k = 1.0, .a = 0.78, .toon = true },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .glow, .pt = .grip, .count = 9, .fwd = 1.0, .speed = .{ 2.5, 5 }, .jitter = 0.46, .s0 = 0.22, .tex = "foam_surge", .col = .b, .col2 = .a, .k = 1.0, .a = 0.72 },
+            },
+            .proj = .{ .tex = "brew_cask", .mask = "brew_mask", .shell_kind = .sphere, .r = 0.58, .h = 0.9, .spin = 4.2, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.50, .trail_l = 1.6 },
+            .field = .{ .tex = "ferment_veil", .mask = "brew_mask", .shell_kind = .ring_band, .ground_tex = "brew_cask", .h = 1.2, .spin = 0.9, .scroll = .{ 1.0, 0.35 }, .mscale = 1.7, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
+            .area = .{
+                .{ .what = .shell, .shell_kind = .dome, .r = 2.0, .h = 1.8, .dur = 0.45, .tex = "foam_surge", .mask = "brew_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.05, .a = 0.80, .ink = true, .toon = true },
+                .{ .what = .stamp, .r = 2.0, .dur = 0.85, .tex = "brew_cask", .col = .b, .k = 0.95, .a = 0.66, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .pk = .smoke, .count = 14, .r = 1.3, .speed = .{ 2.5, 6 }, .jitter = 0.56, .s0 = 0.34, .tex = "foam_surge", .col = .b, .col2 = .a, .k = 1.0, .a = 0.70 },
+                .{ .what = .shock, .r = 2.8, .dur = 0.34, .col = .b, .k = 1.0, .a = 0.72, .shake = 0.26 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .dome, .pt = .chest, .r = 1.35, .h = 1.9, .dur = 0.65, .tex = "ferment_veil", .mask = "brew_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.0, .a = 0.76, .ink = true, .toon = true, .spin = 1.2 },
+                .{ .what = .emit, .pk = .smoke, .pt = .grip, .count = 9, .r = 0.6, .speed = .{ 1.2, 2.8 }, .jitter = 0.48, .s0 = 0.28, .tex = "foam_surge", .col = .b, .k = 0.95, .a = 0.64 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.55, .h = 0.46, .dur = 0.28, .tex = "belly_slam", .mask = "brew_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.05, .a = 0.80, .ink = true, .toon = true, .ramp = .strike },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 1.15, .dur = 0.28, .tex = "cask_hit", .col = .b, .col2 = .a, .k = 1.05, .a = 0.80, .toon = true },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 2, .dur = 0.30, .col = .b, .k = 1.0, .a = 0.74 },
+                .{ .what = .fissure, .r = 1.3, .dur = 0.40, .col = .b, .k = 0.95, .a = 0.70 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .curtain, .pt = .chest, .r = 1.5, .h = 1.6, .fwd = 0.9, .dur = 0.30, .tex = "belly_slam", .mask = "brew_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.05, .a = 0.80, .ink = true, .toon = true, .shake = 0.32 },
+                .{ .what = .emit, .pk = .spark, .pt = .chest, .count = 10, .fwd = 1.0, .speed = .{ 3, 6 }, .jitter = 0.48, .s0 = 0.24, .tex = "cask_hit", .col = .b, .col2 = .a, .k = 1.0, .a = 0.74 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.65, .dur = 0.65, .tex = "belly_slam", .col = .b, .k = 0.95, .a = 0.66, .toon = true, .ramp = .mark },
+                .{ .what = .shell, .shell_kind = .ring_band, .r = 1.6, .h = 0.65, .dur = 0.38, .tex = "foam_surge", .col = .b, .col2 = .a, .k = 1.0, .a = 0.76, .ink = true, .toon = true },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.85, .dur = 0.26, .tex = "brew_cask", .col = .b, .col2 = .a, .k = 1.05, .a = 0.82, .toon = true },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .flame, .pt = .grip, .count = 12, .fwd = 1.3, .speed = .{ 3, 6.5 }, .jitter = 0.48, .s0 = 0.28, .tex = "foam_surge", .col = .b, .col2 = .a, .k = 1.05, .a = 0.76 },
+            },
+            .proj = .{ .tex = "brew_cask", .mask = "brew_mask", .shell_kind = .sphere, .r = 0.82, .h = 1.1, .spin = 3.0, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.70, .trail_l = 2.1 },
+            .area = .{
+                .{ .what = .shell, .shell_kind = .dome, .r = 2.8, .h = 2.5, .dur = 0.55, .tex = "foam_surge", .mask = "brew_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.08, .a = 0.84, .ink = true, .toon = true },
+                .{ .what = .fissure, .r = 2.8, .dur = 0.90, .col = .b, .k = 1.0, .a = 0.76 },
+                .{ .what = .shock, .r = 4.2, .dur = 0.42, .col = .b, .k = 1.08, .a = 0.78, .shake = 0.42 },
+                .{ .what = .stamp, .r = 2.7, .dur = 0.95, .tex = "brew_cask", .col = .b, .k = 0.96, .a = 0.68, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .pk = .smoke, .count = 16, .r = 1.8, .speed = .{ 3, 7 }, .jitter = 0.58, .s0 = 0.40, .tex = "foam_surge", .col = .b, .col2 = .a, .k = 1.0, .a = 0.72 },
+            },
+        },
+    },
+    .hit = .{ .tex = "cask_hit", .slash_tex = "belly_slam", .scale = 1.16, .toon = true, .col = .b },
+}

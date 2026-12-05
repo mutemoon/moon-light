@@ -13,6 +13,7 @@ import json
 import math
 import os
 import random
+import shutil
 import subprocess
 import sys
 import time
@@ -74,7 +75,17 @@ def args_parser():
     a("--start-level", type=int, default=1)
     a("--start-gold", type=float, default=0.0)
     a("--spawn-mid", type=float, default=0.0)
+    a("--spawn-mid-max", type=float, default=0.0)
     a("--start-hp-min", type=float, default=1.0)
+    a("--start-hp-max", type=float, default=1.0)
+    a("--foe-hp-min", type=float, default=0.0)
+    a("--foe-hp-max", type=float, default=0.0)
+    a("--no-tower-attack", action="store_true", help="disable all tower targeting and shots")
+    a("--arena-radius", type=float, default=0.0, help="clamp heroes inside circular 1v1 mid arena (0 = off)")
+    a("--arena-min", type=float, default=0.0, help="minimum radius when shrinking")
+    a("--arena-rate", type=float, default=0.0, help="shrink rate in units/sec (0 = static ring)")
+    a("--arena-delay", type=float, default=0.0, help="seconds before arena starts shrinking")
+    a("--matchups", default="all", help="all or comma-separated subset of sh_m,gr_m,sh_x,gr_x")
     a("--mix-duel-frac", type=float, default=0.0, help="fraction of envs running face-to-face duel curriculum")
     a("--mirror-frac", type=float, default=0.67, help="fraction of envs running mirror matchups (split evenly shard/grit)")
     a("--duel-spawn-mid", type=float, default=350.0)
@@ -99,7 +110,9 @@ def args_parser():
     a("--bench-ckpts", default="", help="comma-separated label=path or path list of frozen benchmarks")
     a("--window", type=int, default=200)
     a("--torch-threads", type=int, default=1)
-    a("--device", default="auto", choices=("auto", "cpu", "cuda"))
+    a("--device", default="auto", choices=("auto", "cpu", "cuda", "mps"))
+    a("--record-replays", type=int, default=10, help="replays to record after training into <replay-dir>/<run_id>/ (0 disables)")
+    a("--replay-dir", default=str(HERE.parent / "replays"), help="root directory for grouped training replays")
     a("--out", default=str(HERE / "runs"))
     a("--log", default=str(HERE / "experiments.jsonl"))
     return ap
@@ -129,15 +142,41 @@ def _make_solo_env(num_envs: int, h0: str, h1: str, threads: int, seed: int, sol
     )
 
 
+_ALL_MATCHUPS = (
+    ("sh_m", "shard", "shard"),
+    ("gr_m", "grit", "grit"),
+    ("sh_x", "shard", "grit"),
+    ("gr_x", "grit", "shard"),
+)
+SOLO_HERO_IDX = (0, 5)
+
+
+def _active_k_ent(obs_arr: np.ndarray) -> int:
+    nz = np.flatnonzero((obs_arr[:, 472::48] > 0.5).any(axis=0))
+    return int(nz[-1]) + 1 if nz.size else 1
+
+
+def _parse_matchups(spec: str) -> list[tuple[str, str, str]]:
+    if not spec or spec.strip().lower() == "all":
+        return list(_ALL_MATCHUPS)
+    wanted = {tok.strip() for tok in spec.split(",") if tok.strip()}
+    out = [m for m in _ALL_MATCHUPS if m[0] in wanted]
+    if not out:
+        raise ValueError(f"unknown --matchups {spec!r}")
+    return out
+
+
 def _summarize_group(rows: list[tuple[np.ndarray, np.ndarray]]) -> dict:
     if not rows:
-        return {"wr": 0.0, "kw": 0.0, "sec": 0.0, "cs": 0.0, "forf": 0.0, "casts": [0.0] * 5}
+        return {"wr": 0.0, "kw": 0.0, "sec": 0.0, "kill_sec": None, "cs": 0.0, "forf": 0.0, "casts": [0.0] * 5}
     st = np.stack([r[0] for r in rows])
     ca = np.stack([r[1] for r in rows])
+    kw_mask = (st[:, 2] > 0.75) & (st[:, 3] >= 1.0)
     return {
         "wr": float(st[:, 2].mean()),
-        "kw": float(((st[:, 2] > 0.75) & (st[:, 3] >= 1.0)).mean()),
+        "kw": float(kw_mask.mean()),
         "sec": float(st[:, 10].mean() * 60.0),
+        "kill_sec": float(st[kw_mask, 10].mean() * 60.0) if kw_mask.any() else None,
         "cs": float(st[:, 6].mean()),
         "forf": float(st[:, 13].mean()),
         "casts": [float(x) for x in ca.mean(axis=0)],
@@ -152,20 +191,22 @@ def eval_solo_vs_bench(
     solo_kw: dict,
     seed: int = 1_000_003,
     greedy: bool = False,
+    matchups: list[tuple[str, str, str]] | None = None,
 ) -> dict:
-    """Evaluate `policy` (seat 0) vs frozen `bench` (seat 5) over the 4 `shard`/`grit` matchups."""
-    q = max(1, games // 4)
+    """Evaluate `policy` (seat 0) vs frozen `bench` (seat 5) over selected `shard`/`grit` matchups."""
+    active_m = matchups or list(_ALL_MATCHUPS)
     dev = next(policy.parameters()).device
     opp_dev = bench.to(dev)
     policy.eval()
     opp_dev.eval()
     torch.manual_seed(0)
 
+    k_m = len(active_m)
+    base_n = max(1, games // k_m)
+    rem = max(0, games - base_n * k_m)
     specs = [
-        ("sh_m", "shard", "shard", q, seed),
-        ("gr_m", "grit", "grit", q, seed + 100),
-        ("sh_x", "shard", "grit", q, seed + 200),
-        ("gr_x", "grit", "shard", max(1, games - 3 * q), seed + 300),
+        (key, h0, h1, base_n + (1 if idx < rem else 0), seed + idx * 100)
+        for idx, (key, h0, h1) in enumerate(active_m)
     ]
     envs = [
         MoonEnv(
@@ -185,7 +226,7 @@ def eval_solo_vs_bench(
         env.reset(seed=sd)
 
     track = (Q, W, E, R, BLINK)
-    by_matchup: dict[str, list[tuple[np.ndarray, np.ndarray]]] = {m: [] for m, _, _, _, _ in specs}
+    by_matchup: dict[str, list[tuple[np.ndarray, np.ndarray]]] = {m[0]: [] for m in _ALL_MATCHUPS}
     by_hero: dict[str, list[tuple[np.ndarray, np.ndarray]]] = {"shard": [], "grit": []}
     all_rows: list[tuple[np.ndarray, np.ndarray]] = []
 
@@ -197,10 +238,12 @@ def eval_solo_vs_bench(
         casts = np.zeros((n_e, len(track)), dtype=np.float32)
         left = n_e
         while left > 0:
-            obs_t = torch.from_numpy(env.observations).to(dev)
+            obs_np = env.observations
+            k_step = _active_k_ent(obs_np)
+            obs_t = torch.from_numpy(obs_np).to(dev)
             mask_t = torch.from_numpy(env.action_masks).to(dev)
-            a_pol, _, _, h_pol = policy.act(obs_t[0::2], mask_t[0::2], h_pol, greedy=greedy)
-            a_opp, _, _, h_opp = opp_dev.act(obs_t[1::2], mask_t[1::2], h_opp, greedy=greedy)
+            a_pol, _, _, h_pol = policy.act(obs_t[0::2], mask_t[0::2], h_pol, greedy=greedy, k_ent=k_step, hero_idx=SOLO_HERO_IDX)
+            a_opp, _, _, h_opp = opp_dev.act(obs_t[1::2], mask_t[1::2], h_opp, greedy=greedy, k_ent=k_step, hero_idx=SOLO_HERO_IDX)
             a_p_np = a_pol.cpu().numpy()
             a_np = np.empty((N, 4), dtype=np.int32)
             a_np[0::2] = a_p_np
@@ -232,6 +275,7 @@ def eval_solo_vs_bench(
         "win_rate": tot["wr"],
         "kill_win": tot["kw"],
         "avg_sec": tot["sec"],
+        "kill_sec": tot["kill_sec"],
         "cs": tot["cs"],
         "forfeit": tot["forf"],
         "sh_m": _summarize_group(by_matchup["sh_m"]),
@@ -259,6 +303,77 @@ def _parse_benchmarks(spec: str, init_bench_path: Path) -> list[tuple[str, Path]
     return out
 
 
+def _resolve_device(spec: str) -> torch.device:
+    if spec == "auto":
+        if torch.cuda.is_available():
+            return torch.device("cuda")
+        if getattr(torch.backends, "mps", None) is not None and torch.backends.mps.is_available():
+            return torch.device("mps")
+        return torch.device("cpu")
+    return torch.device(spec)
+
+
+def _sync_device(device: torch.device) -> None:
+    if device.type == "cuda":
+        torch.cuda.synchronize()
+    elif device.type == "mps":
+        torch.mps.synchronize()
+
+
+def record_training_replays(
+    pol_cpu: PolicyV2,
+    benches: list[tuple[str, PolicyV2]],
+    active_matchups: list[tuple[str, str, str]],
+    main_solo_kw: dict,
+    max_minutes: float,
+    out_dir: Path,
+    count: int,
+    seed: int,
+) -> int:
+    if count <= 0:
+        return 0
+    from record_solo import record_one
+
+    rec_kw = {k: v for k, v in main_solo_kw.items() if k not in ("frameskip", "max_minutes", "leash", "leash_self_only")}
+    if out_dir.exists():
+        for p in out_dir.glob("*.moonrep"):
+            p.unlink()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    tmp_dir = out_dir / "_tmp"
+    dev_cpu = torch.device("cpu")
+    n_bench = (count // 2) if benches else 0
+    b_lbl, b_pol = benches[-1] if benches else ("", pol_cpu)
+    recorded = 0
+    try:
+        for idx in range(1, count + 1):
+            key, h0, h1 = active_matchups[(idx - 1) % len(active_matchups)]
+            is_bench = idx <= n_bench
+            red_pol = b_pol if is_bench else pol_cpu
+            mode = f"vs_{b_lbl}" if is_bench else "self"
+            greedy = is_bench
+            raw_file, st, casts = record_one(
+                pol_cpu, red_pol, h0, h1, seed * 10000 + idx * 17, max_minutes, greedy, tmp_dir, dev_cpu, rec_kw
+            )
+            win = float(st[2])
+            kills, deaths = int(round(st[3])), int(round(st[4]))
+            secs = int(round(float(st[10]) * 60.0))
+            outcome = "win" if win > 0.75 else ("loss" if win < 0.25 else "draw")
+            dest = out_dir / f"{idx:02d}_{mode}_{key}_{outcome}_{secs}s_k{kills}d{deaths}.moonrep"
+            shutil.move(str(raw_file), str(dest))
+            recorded += 1
+            cast_str = "/".join(str(x) for x in casts)
+            print(
+                f"[REC {idx:02d}/{count}] {dest.name} | {h0} vs {h1} ({mode}) | {outcome} "
+                f"k/d={kills}/{deaths} sec={secs}s | casts(q/w/e/r/bk)={cast_str}",
+                flush=True,
+            )
+    finally:
+        if tmp_dir.exists():
+            shutil.rmtree(tmp_dir)
+    print(f"Replay: zig build run -Doptimize=fast -- --replay {out_dir}", flush=True)
+    return recorded
+
+
 def main(argv=None):
     cfg = args_parser().parse_args(argv)
     assert cfg.rollout % cfg.seq_len == 0, "--rollout must be divisible by --seq-len"
@@ -266,15 +381,16 @@ def main(argv=None):
     np.random.seed(cfg.seed)
     random.seed(cfg.seed)
     torch.set_num_threads(cfg.torch_threads)
-    device = torch.device("cuda" if (cfg.device == "cuda" or (cfg.device == "auto" and torch.cuda.is_available())) else "cpu")
+    device = _resolve_device(cfg.device)
 
     run_id = time.strftime("%Y%m%d-%H%M%S") + f"-{cfg.name}-s{cfg.seed}"
     out = Path(cfg.out) / run_id
     out.mkdir(parents=True, exist_ok=True)
-    gpu_name = torch.cuda.get_device_name(0) if device.type == "cuda" else "cpu"
+    gpu_name = torch.cuda.get_device_name(0) if device.type == "cuda" else ("Apple MPS" if device.type == "mps" else "cpu")
     meta = {"id": run_id, "git": _git_rev(), "load": _loadavg(), "gpu": gpu_name, "config": vars(cfg)}
     (out / "config.json").write_text(json.dumps(meta, indent=1))
 
+    active_matchups = _parse_matchups(cfg.matchups)
     main_solo_kw = dict(
         frameskip=cfg.frameskip,
         max_minutes=cfg.max_minutes,
@@ -286,7 +402,16 @@ def main(argv=None):
         start_level=cfg.start_level,
         start_gold=cfg.start_gold,
         spawn_mid=cfg.spawn_mid,
+        spawn_mid_max=cfg.spawn_mid_max,
         start_hp_min=cfg.start_hp_min,
+        start_hp_max=cfg.start_hp_max,
+        foe_hp_min=cfg.foe_hp_min,
+        foe_hp_max=cfg.foe_hp_max,
+        no_tower_attack=bool(cfg.no_tower_attack),
+        arena_radius=float(cfg.arena_radius),
+        arena_min=float(cfg.arena_min),
+        arena_rate=float(cfg.arena_rate),
+        arena_delay=float(cfg.arena_delay),
     )
     duel_solo_kw = dict(
         frameskip=cfg.frameskip,
@@ -311,16 +436,22 @@ def main(argv=None):
     def _add_group_specs(specs_out: list, kind: str, count: int, kw: dict, base_seed: int):
         if count <= 0:
             return
-        n_mir = int(round(count * cfg.mirror_frac))
-        n_mir = min(max(0, n_mir), count)
-        if n_mir % 2 == 1:
-            n_mir = n_mir + 1 if n_mir < count else n_mir - 1
-        n_crs = count - n_mir
-        sh_m = n_mir // 2
-        gr_m = n_mir - sh_m
-        sh_x = n_crs // 2
-        gr_x = n_crs - sh_x
-        pairs = [("shard", "shard", sh_m), ("grit", "grit", gr_m), ("shard", "grit", sh_x), ("grit", "shard", gr_x)]
+        if len(active_matchups) == len(_ALL_MATCHUPS):
+            n_mir = int(round(count * cfg.mirror_frac))
+            n_mir = min(max(0, n_mir), count)
+            if n_mir % 2 == 1:
+                n_mir = n_mir + 1 if n_mir < count else n_mir - 1
+            n_crs = count - n_mir
+            sh_m = n_mir // 2
+            gr_m = n_mir - sh_m
+            sh_x = n_crs // 2
+            gr_x = n_crs - sh_x
+            pairs = [("shard", "shard", sh_m), ("grit", "grit", gr_m), ("shard", "grit", sh_x), ("grit", "shard", gr_x)]
+        else:
+            k_m = len(active_matchups)
+            base_n = count // k_m
+            rem = count % k_m
+            pairs = [(h0, h1, base_n + (1 if i < rem else 0)) for i, (_, h0, h1) in enumerate(active_matchups)]
         for i, (h0, h1, n_e) in enumerate(pairs):
             if n_e > 0:
                 specs_out.append((kind, h0, h1, n_e, kw, base_seed + i + 1))
@@ -371,57 +502,59 @@ def main(argv=None):
         p.requires_grad_(False)
     active_hist_idx = 0
 
-    opp_mode = torch.zeros(E_tot, dtype=torch.int64, device=device)  # 0=latest, 1=hist
+    tot_pool = cfg.pool_latest + (cfg.pool_hist if snapshots else 0.0)
+    hist_frac = (cfg.pool_hist / tot_pool) if (tot_pool > 0.0 and cfg.pool_hist > 0.0) else 0.0
 
-    def assign_opp_modes(env_mask: torch.Tensor, sl=slice(None)):
-        k = int(env_mask.sum().item())
-        if k == 0:
-            return
-        tot = cfg.pool_latest + (cfg.pool_hist if snapshots else 0.0)
-        if tot <= 0.0:
-            opp_mode[sl][env_mask] = 0
-            return
-        u = torch.rand(k, device=device) * tot
-        opp_mode[sl][env_mask] = (u >= cfg.pool_latest).to(torch.int64)
-
-    assign_opp_modes(torch.ones(E_tot, dtype=torch.bool, device=device))
-
-    b_obs = torch.zeros((T, N, obs_n), dtype=torch.float32, device=device)
-    b_mask = torch.zeros((T, N, mask_n), dtype=torch.uint8, device=device)
-    b_act = torch.zeros((T, N, 4), dtype=torch.int64, device=device)
-    b_logp = torch.zeros((T, N), dtype=torch.float32, device=device)
-    b_val = torch.zeros((T, N), dtype=torch.float32, device=device)
-    b_rew = torch.zeros((T, N), dtype=torch.float32, device=device)
-    b_done = torch.zeros((T, N), dtype=torch.bool, device=device)
-    b_learn = torch.zeros((T, N), dtype=torch.bool, device=device)
-    b_h0 = torch.zeros((C, N, cfg.h_dim), dtype=torch.float32, device=device)
-
-    obs_cur = torch.zeros((N, obs_n), dtype=torch.float32, device=device)
-    mask_cur = torch.zeros((N, mask_n), dtype=torch.uint8, device=device)
-    rew_cur = torch.zeros(N, dtype=torch.float32, device=device)
-    done_cur = torch.zeros(N, dtype=torch.bool, device=device)
-
-    h_latest = policy.init_hidden(N, device)
-    h_opp = hist_policy.init_hidden(N, device)
-
-    # Row-to-slice map + boolean masks for shard vs grit seat-0 tracking
+    # Static per-pool split: first `n_lat` envs run latest vs latest; remaining `n_his` run latest vs hist.
     row_slices = []
     seat0_is_shard = np.zeros(E_tot, dtype=bool)
     seat0_is_main = np.zeros(E_tot, dtype=bool)
+    env_is_hist = np.zeros(E_tot, dtype=bool)
+    learn_rows_list: list[int] = []
+    hist_rows_list: list[int] = []
     r_off, e_off = 0, 0
     for kind, h0, h1, n_e, na_e in env_meta:
         row_slices.append((r_off, r_off + na_e, e_off, e_off + n_e))
         seat0_is_shard[e_off : e_off + n_e] = (h0 == "shard")
         seat0_is_main[e_off : e_off + n_e] = (kind == "main")
+        n_his = int(round(n_e * hist_frac))
+        n_lat = n_e - n_his
+        env_is_hist[e_off + n_lat : e_off + n_e] = True
+        for e_local in range(n_e):
+            rg = r_off + 2 * e_local
+            learn_rows_list.append(rg)
+            if e_local < n_lat:
+                learn_rows_list.append(rg + 1)
+            else:
+                hist_rows_list.append(rg + 1)
         r_off += na_e
         e_off += n_e
+    learn_rows_np = np.asarray(learn_rows_list, dtype=np.int64)
+    hist_rows_np = np.asarray(hist_rows_list, dtype=np.int64)
+    N_lrn = int(learn_rows_np.size)
+    N_hst = int(hist_rows_np.size)
 
-    def _sync_obs():
-        for env_i, (r0, r1, _, _) in zip(envs, row_slices):
-            obs_cur[r0:r1].copy_(torch.from_numpy(env_i.observations), non_blocking=True)
-            mask_cur[r0:r1].copy_(torch.from_numpy(env_i.action_masks), non_blocking=True)
+    b_obs = torch.zeros((T, N_lrn, obs_n), dtype=torch.float32, device=device)
+    b_mask = torch.zeros((T, N_lrn, mask_n), dtype=torch.uint8, device=device)
+    b_act = torch.zeros((T, N_lrn, 4), dtype=torch.int64, device=device)
+    b_logp = torch.zeros((T, N_lrn), dtype=torch.float32, device=device)
+    b_val = torch.zeros((T, N_lrn), dtype=torch.float32, device=device)
+    b_rew = torch.zeros((T, N_lrn), dtype=torch.float32, device=device)
+    b_done = torch.zeros((T, N_lrn), dtype=torch.bool, device=device)
+    b_h0 = torch.zeros((C, N_lrn, cfg.h_dim), dtype=torch.float32, device=device)
 
-    _sync_obs()
+    obs_np = np.zeros((N, obs_n), dtype=np.float32)
+    mask_np = np.zeros((N, mask_n), dtype=np.uint8)
+    act_np = np.zeros((N, 4), dtype=np.int32)
+    rew_np = np.zeros(N, dtype=np.float32)
+    done_np = np.zeros(N, dtype=np.bool_)
+
+    h_latest = policy.init_hidden(N_lrn, device)
+    h_opp = hist_policy.init_hidden(N_hst, device) if N_hst > 0 else None
+
+    for env_i, (r0, r1, _, _) in zip(envs, row_slices):
+        obs_np[r0:r1] = env_i.observations
+        mask_np[r0:r1] = env_i.action_masks
 
     # Rolling windows for shard / grit main SOLO stats + live action casts per hero
     win_main = {"shard": deque(maxlen=cfg.window), "grit": deque(maxlen=cfg.window)}
@@ -474,49 +607,56 @@ def main(argv=None):
             hist_policy.load_state_dict(snapshots[active_hist_idx])
 
             policy.eval()
+            k_ent_rollout = 1
             with torch.no_grad():
                 for t in range(T):
-                    b_obs[t].copy_(obs_cur)
-                    b_mask[t].copy_(mask_cur)
+                    k_ent_step = _active_k_ent(obs_np)
+                    if k_ent_step > k_ent_rollout:
+                        k_ent_rollout = k_ent_step
 
-                    learn_now = torch.ones(N, dtype=torch.bool, device=device)
-                    learn_now[1::2] = (opp_mode == 0)
-                    b_learn[t].copy_(learn_now)
-
+                    obs_lrn_t = torch.from_numpy(obs_np[learn_rows_np]).to(device)
+                    mask_lrn_t = torch.from_numpy(mask_np[learn_rows_np]).to(device)
                     if t % L == 0:
                         b_h0[t // L].copy_(h_latest[0])
 
-                    a_all = torch.zeros((N, 4), dtype=torch.int64, device=device)
-                    lp_all = torch.zeros(N, dtype=torch.float32, device=device)
-                    v_all = torch.zeros(N, dtype=torch.float32, device=device)
+                    al, lpl, vl, hl_next = policy.act(
+                        obs_lrn_t, mask_lrn_t, h_latest, k_ent=k_ent_step, hero_idx=SOLO_HERO_IDX
+                    )
+                    if N_hst > 0:
+                        obs_hst_t = torch.from_numpy(obs_np[hist_rows_np]).to(device)
+                        mask_hst_t = torch.from_numpy(mask_np[hist_rows_np]).to(device)
+                        ah, _, _, ho_next = hist_policy.act(
+                            obs_hst_t, mask_hst_t, h_opp, k_ent=k_ent_step, hero_idx=SOLO_HERO_IDX
+                        )
+                        a_both_np = torch.cat([al, ah], dim=0).to(torch.int32).cpu().numpy()
+                        act_np[learn_rows_np] = a_both_np[:N_lrn]
+                        act_np[hist_rows_np] = a_both_np[N_lrn:]
+                    else:
+                        act_np[learn_rows_np] = al.to(torch.int32).cpu().numpy()
 
-                    if learn_now.any():
-                        al, lpl, vl, hl_next = policy.act(obs_cur[learn_now], mask_cur[learn_now], h_latest[:, learn_now])
-                        a_all[learn_now], lp_all[learn_now], v_all[learn_now] = al, lpl, vl
-                        h_latest[:, learn_now] = hl_next
-                    if (~learn_now).any():
-                        opp_idx = ~learn_now
-                        ah, _, _, ho_next = hist_policy.act(obs_cur[opp_idx], mask_cur[opp_idx], h_opp[:, opp_idx])
-                        a_all[opp_idx] = ah
-                        h_opp[:, opp_idx] = ho_next
-
-                    b_act[t].copy_(a_all)
-                    b_logp[t].copy_(lp_all)
-                    b_val[t].copy_(v_all)
-
-                    a_np = a_all.to(torch.int32).cpu().numpy()
-                    # Count casts for main-stage seat-0 heroes
-                    for ci, act_id in enumerate(track_acts):
-                        live_casts[0::2, ci] += (a_np[0::2, 0] == act_id).astype(np.int32)
-
+                    # Dispatch Zig worker threads immediately, then record rollout buffers in parallel
                     for env_i, (r0, r1, _, _) in zip(envs, row_slices):
-                        env_i.send(a_np[r0:r1])
+                        env_i.send(act_np[r0:r1])
 
-                    for env_i, (r0, r1, e0, e1) in zip(envs, row_slices):
+                    b_obs[t].copy_(obs_lrn_t)
+                    b_mask[t].copy_(mask_lrn_t)
+                    b_act[t].copy_(al)
+                    b_logp[t].copy_(lpl)
+                    b_val[t].copy_(vl)
+                    h_latest.copy_(hl_next)
+                    if N_hst > 0:
+                        h_opp.copy_(ho_next)
+
+                    for ci, act_id in enumerate(track_acts):
+                        live_casts[0::2, ci] += (act_np[0::2, 0] == act_id).astype(np.int32)
+
+                    for env_i, (r0, r1, e0, _) in zip(envs, row_slices):
                         _, r_i, term_i, trunc_i, info_i = env_i.recv()
                         d_i = term_i | trunc_i
-                        rew_cur[r0:r1].copy_(torch.from_numpy(r_i), non_blocking=True)
-                        done_cur[r0:r1].copy_(torch.from_numpy(d_i), non_blocking=True)
+                        rew_np[r0:r1] = r_i
+                        done_np[r0:r1] = d_i
+                        obs_np[r0:r1] = env_i.observations
+                        mask_np[r0:r1] = env_i.action_masks
                         if info_i:
                             er = info_i["episode_rows"]
                             even_er = er[(er % 2) == 0]
@@ -528,31 +668,33 @@ def main(argv=None):
                                 if seat0_is_main[env_g]:
                                     win_main[h_name].append(st)
                                     cast_win[h_name].append(live_casts[row_g].copy())
-                                if opp_mode[env_g].item() == 1:
+                                if env_is_hist[env_g]:
                                     snap_wr[active_hist_idx] = 0.9 * snap_wr[active_hist_idx] + 0.1 * float(st[2])
                                 live_casts[row_g] = 0
                             episodes += len(even_er)
-                            done_e = torch.from_numpy(d_i[0::2]).to(device)
-                            assign_opp_modes(done_e, slice(e0, e1))
 
-                    b_rew[t].copy_(rew_cur)
-                    b_done[t].copy_(done_cur)
-                    not_done = (~done_cur).to(h_latest.dtype).view(1, N, 1)
-                    h_latest.mul_(not_done)
-                    h_opp.mul_(not_done)
-                    # Keep h_latest clean zero for non-learning rows
-                    h_latest[:, ~learn_now] = 0.0
-                    _sync_obs()
+                    rew_lrn_t = torch.from_numpy(rew_np[learn_rows_np]).to(device)
+                    done_lrn_t = torch.from_numpy(done_np[learn_rows_np]).to(device)
+                    b_rew[t].copy_(rew_lrn_t)
+                    b_done[t].copy_(done_lrn_t)
+                    h_latest.mul_((~done_lrn_t).to(h_latest.dtype).view(1, N_lrn, 1))
+                    if N_hst > 0:
+                        done_hst_t = torch.from_numpy(done_np[hist_rows_np]).to(device)
+                        h_opp.mul_((~done_hst_t).to(h_opp.dtype).view(1, N_hst, 1))
 
-                _, _, nxt_v, _ = policy.act(obs_cur, mask_cur, h_latest)
+                obs_lrn_t = torch.from_numpy(obs_np[learn_rows_np]).to(device)
+                mask_lrn_t = torch.from_numpy(mask_np[learn_rows_np]).to(device)
+                _, _, nxt_v, _ = policy.act(
+                    obs_lrn_t, mask_lrn_t, h_latest, k_ent=_active_k_ent(obs_np), hero_idx=SOLO_HERO_IDX
+                )
+            _sync_device(device)
             t_roll = time.perf_counter() - t_start
 
-            learner_steps_now = int(b_learn.sum().item())
-            step += learner_steps_now
+            step += T * N_lrn
 
             # Pure sparse outcomes [-1, +1]: GAE directly without reward normalization
-            adv = torch.zeros((T, N), dtype=torch.float32, device=device)
-            last = torch.zeros(N, dtype=torch.float32, device=device)
+            adv = torch.zeros((T, N_lrn), dtype=torch.float32, device=device)
+            last = torch.zeros(N_lrn, dtype=torch.float32, device=device)
             for t in reversed(range(T)):
                 nv = nxt_v if t == T - 1 else b_val[t + 1]
                 nonterm = (~b_done[t]).to(torch.float32)
@@ -561,26 +703,23 @@ def main(argv=None):
                 adv[t] = last
             ret = adv + b_val
 
-            # Chunk `[T, N]` -> `[C, L, N]` then transpose `[C * N, L]` for recurrent PPO minibatches
-            c_obs = b_obs.view(C, L, N, obs_n).permute(0, 2, 1, 3).reshape(C * N, L, obs_n)
-            c_mask = b_mask.view(C, L, N, mask_n).permute(0, 2, 1, 3).reshape(C * N, L, mask_n)
-            c_act = b_act.view(C, L, N, 4).permute(0, 2, 1, 3).reshape(C * N, L, 4)
-            c_logp = b_logp.view(C, L, N).permute(0, 2, 1).reshape(C * N, L)
-            c_adv = adv.view(C, L, N).permute(0, 2, 1).reshape(C * N, L)
-            c_ret = ret.view(C, L, N).permute(0, 2, 1).reshape(C * N, L)
-            c_done = b_done.view(C, L, N).permute(0, 2, 1).reshape(C * N, L)
-            c_learn = b_learn.view(C, L, N).permute(0, 2, 1).reshape(C * N, L)
-            c_h0 = b_h0.reshape(C * N, cfg.h_dim)
-
-            # Filter chunks that contain at least one learning step
-            valid_chunks = torch.nonzero(c_learn.any(dim=1), as_tuple=False).squeeze(1)
-            n_chunks = valid_chunks.shape[0]
+            # Chunk `[T, N_lrn]` -> `[C * N_lrn, L]` for recurrent PPO minibatches
+            n_chunks = C * N_lrn
+            c_obs = b_obs.view(C, L, N_lrn, obs_n).permute(0, 2, 1, 3).reshape(n_chunks, L, obs_n)
+            c_mask = b_mask.view(C, L, N_lrn, mask_n).permute(0, 2, 1, 3).reshape(n_chunks, L, mask_n)
+            c_act = b_act.view(C, L, N_lrn, 4).permute(0, 2, 1, 3).reshape(n_chunks, L, 4)
+            c_logp = b_logp.view(C, L, N_lrn).permute(0, 2, 1).reshape(n_chunks, L)
+            c_adv = adv.view(C, L, N_lrn).permute(0, 2, 1).reshape(n_chunks, L)
+            c_ret = ret.view(C, L, N_lrn).permute(0, 2, 1).reshape(n_chunks, L)
+            c_done = b_done.view(C, L, N_lrn).permute(0, 2, 1).reshape(n_chunks, L)
+            c_h0 = b_h0.reshape(n_chunks, cfg.h_dim)
 
             policy.train()
-            stats_list = []
+            stat_acc = torch.zeros(4, dtype=torch.float32, device=device)
+            n_mb = 0
             t_upd0 = time.perf_counter()
             for _ in range(cfg.epochs):
-                perm = valid_chunks[torch.randperm(n_chunks, device=device)]
+                perm = torch.randperm(n_chunks, device=device)
                 for i in range(0, n_chunks, cfg.minibatch_chunks):
                     ci = perm[i : i + cfg.minibatch_chunks]
                     # Evaluate `[L, B, ...]`
@@ -589,36 +728,34 @@ def main(argv=None):
                     mb_act = c_act[ci].transpose(0, 1)
                     mb_done = c_done[ci].transpose(0, 1)
                     mb_h0 = c_h0[ci].unsqueeze(0)
-                    mb_lrn = c_learn[ci].transpose(0, 1).to(torch.float32)
                     mb_old_lp = c_logp[ci].transpose(0, 1)
                     mb_ret = c_ret[ci].transpose(0, 1)
                     mb_adv = c_adv[ci].transpose(0, 1)
 
-                    lrn_sum = mb_lrn.sum().clamp_min(1.0)
-                    lp, ent, val, tent = policy.evaluate_seq(mb_obs, mb_mask, mb_act, mb_h0, mb_done)
+                    lp, ent, val, tent = policy.evaluate_seq(
+                        mb_obs, mb_mask, mb_act, mb_h0, mb_done, k_ent=k_ent_rollout, hero_idx=SOLO_HERO_IDX
+                    )
 
-                    # Per-hero advantage normalization (obs[..., 85] == is_shard)
-                    is_shard = mb_obs[:, :, 85] > 0.5
-                    m_sh = mb_lrn * is_shard.to(mb_lrn.dtype)
-                    m_gr = mb_lrn * (~is_shard).to(mb_lrn.dtype)
-                    n_sh = m_sh.sum()
-                    n_gr = m_gr.sum()
-                    ad = torch.zeros_like(mb_adv)
-                    if n_sh >= 2.0:
-                        mu_s = (mb_adv * m_sh).sum() / n_sh
-                        var_s = ((mb_adv - mu_s).square() * m_sh).sum() / n_sh
-                        ad = torch.where(is_shard, (mb_adv - mu_s) / torch.sqrt(var_s + 1e-8), ad)
-                    if n_gr >= 2.0:
-                        mu_g = (mb_adv * m_gr).sum() / n_gr
-                        var_g = ((mb_adv - mu_g).square() * m_gr).sum() / n_gr
-                        ad = torch.where(~is_shard, (mb_adv - mu_g) / torch.sqrt(var_g + 1e-8), ad)
+                    # Branchless per-hero advantage normalization (obs[..., 85] == is_shard)
+                    m_sh = (mb_obs[:, :, 85] > 0.5).to(mb_adv.dtype)
+                    m_gr = 1.0 - m_sh
+                    n_sh = m_sh.sum().clamp_min(1.0)
+                    n_gr = m_gr.sum().clamp_min(1.0)
+                    mu_s = (mb_adv * m_sh).sum() / n_sh
+                    var_s = ((mb_adv - mu_s).square() * m_sh).sum() / n_sh
+                    mu_g = (mb_adv * m_gr).sum() / n_gr
+                    var_g = ((mb_adv - mu_g).square() * m_gr).sum() / n_gr
+                    ad = (
+                        m_sh * (mb_adv - mu_s) / torch.sqrt(var_s + 1e-8)
+                        + m_gr * (mb_adv - mu_g) / torch.sqrt(var_g + 1e-8)
+                    )
 
                     ratio = (lp - mb_old_lp).exp()
                     pg1 = -ad * ratio
                     pg2 = -ad * ratio.clamp(1.0 - cfg.clip, 1.0 + cfg.clip)
-                    pg_loss = (torch.max(pg1, pg2) * mb_lrn).sum() / lrn_sum
-                    v_loss = 0.5 * ((val - mb_ret).square() * mb_lrn).sum() / lrn_sum
-                    ent_m = (ent * mb_lrn).sum() / lrn_sum
+                    pg_loss = torch.max(pg1, pg2).mean()
+                    v_loss = 0.5 * (val - mb_ret).square().mean()
+                    ent_m = ent.mean()
                     loss = pg_loss + cfg.vf * v_loss - ent_coef * ent_m
 
                     opt.zero_grad()
@@ -627,9 +764,12 @@ def main(argv=None):
                     opt.step()
 
                     with torch.no_grad():
-                        ent_val = (ent * mb_lrn).sum() / lrn_sum
-                        tent_val = (tent * mb_lrn).sum() / lrn_sum
-                    stats_list.append([pg_loss.item(), v_loss.item(), ent_val.item(), tent_val.item()])
+                        stat_acc[0] += pg_loss
+                        stat_acc[1] += v_loss
+                        stat_acc[2] += ent_m
+                        stat_acc[3] += tent.mean()
+                    n_mb += 1
+            _sync_device(device)
             t_upd = time.perf_counter() - t_upd0
 
             updates += 1
@@ -641,7 +781,7 @@ def main(argv=None):
                 snap_wr.append(0.5)
 
             train_secs += time.perf_counter() - t_start
-            pg_l, v_l, ent_m, tent_m = np.mean(stats_list, axis=0)
+            pg_l, v_l, ent_m, tent_m = (stat_acc / max(1, n_mb)).cpu().tolist()
 
             def _win_summary(dq):
                 if not dq:
@@ -665,18 +805,19 @@ def main(argv=None):
             if step >= next_eval:
                 ev_all = []
                 for lbl, b_pol in benches:
-                    ev = eval_solo_vs_bench(policy, b_pol, cfg.eval_games, main_solo_kw, seed=1_000_003)
+                    ev = eval_solo_vs_bench(policy, b_pol, cfg.eval_games, main_solo_kw, seed=1_000_003, matchups=active_matchups)
                     ev["bench"] = lbl
                     ev["step"] = step
                     ev["seconds"] = round(train_secs, 1)
                     ev_all.append(ev)
                     sc_s = "/".join(f"{x:.1f}" for x in ev["shard"]["casts"])
                     sc_g = "/".join(f"{x:.1f}" for x in ev["grit"]["casts"])
+                    ksec = "-" if ev["kill_sec"] is None else f"{ev['kill_sec']:.2f}s"
                     print(
                         f"[BENCH {lbl}] step={step} wr={ev['win_rate']:.3f} "
                         f"(sh_m={ev['sh_m']['wr']:.3f} gr_m={ev['gr_m']['wr']:.3f} | "
                         f"sh_x={ev['sh_x']['wr']:.3f} gr_x={ev['gr_x']['wr']:.3f}) "
-                        f"kw={ev['kill_win']*100:.0f}% sec={ev['avg_sec']:.0f} cs={ev['cs']:.1f} forf={ev['forfeit']:.3f} | "
+                        f"kw={ev['kill_win']*100:.0f}% ksec={ksec} sec={ev['avg_sec']:.1f}s cs={ev['cs']:.1f} forf={ev['forfeit']:.3f} | "
                         f"sh(q/w/e/r/bk)={sc_s} | gr(q/w/e/r/bk)={sc_g}",
                         flush=True,
                     )
@@ -717,35 +858,44 @@ def main(argv=None):
     final_ev = []
     if cfg.eval_games > 0:
         for lbl, b_pol in benches:
-            ev = eval_solo_vs_bench(cpu_pol, b_pol, cfg.eval_games, main_solo_kw, seed=1_000_003)
+            ev = eval_solo_vs_bench(cpu_pol, b_pol, cfg.eval_games, main_solo_kw, seed=1_000_003, matchups=active_matchups)
             ev["bench"] = lbl
             ev["step"] = step
             ev["seconds"] = round(train_secs, 1)
             final_ev.append(ev)
             sc_s = "/".join(f"{x:.1f}" for x in ev["shard"]["casts"])
             sc_g = "/".join(f"{x:.1f}" for x in ev["grit"]["casts"])
+            ksec = "-" if ev["kill_sec"] is None else f"{ev['kill_sec']:.2f}s"
             print(
                 f"[FINAL {lbl}] step={step} wr={ev['win_rate']:.3f} "
                 f"(sh_m={ev['sh_m']['wr']:.3f} gr_m={ev['gr_m']['wr']:.3f} | "
                 f"sh_x={ev['sh_x']['wr']:.3f} gr_x={ev['gr_x']['wr']:.3f}) "
-                f"kw={ev['kill_win']*100:.0f}% sec={ev['avg_sec']:.0f} cs={ev['cs']:.1f} forf={ev['forfeit']:.3f} | "
+                f"kw={ev['kill_win']*100:.0f}% ksec={ksec} sec={ev['avg_sec']:.1f}s cs={ev['cs']:.1f} forf={ev['forfeit']:.3f} | "
                 f"sh(q/w/e/r/bk)={sc_s} | gr(q/w/e/r/bk)={sc_g}",
                 flush=True,
             )
         g_lbl, g_pol = benches[-1]
-        ev_g = eval_solo_vs_bench(cpu_pol, g_pol, min(32, cfg.eval_games), main_solo_kw, seed=1_000_003, greedy=True)
+        ev_g = eval_solo_vs_bench(cpu_pol, g_pol, min(32, cfg.eval_games), main_solo_kw, seed=1_000_003, greedy=True, matchups=active_matchups)
         sc_sg = "/".join(f"{x:.1f}" for x in ev_g["shard"]["casts"])
         sc_gg = "/".join(f"{x:.1f}" for x in ev_g["grit"]["casts"])
+        ksec_g = "-" if ev_g["kill_sec"] is None else f"{ev_g['kill_sec']:.2f}s"
         print(
             f"[FINAL-GREEDY {g_lbl}] step={step} wr={ev_g['win_rate']:.3f} "
             f"(sh_m={ev_g['sh_m']['wr']:.3f} gr_m={ev_g['gr_m']['wr']:.3f} | "
             f"sh_x={ev_g['sh_x']['wr']:.3f} gr_x={ev_g['gr_x']['wr']:.3f}) "
-            f"kw={ev_g['kill_win']*100:.0f}% sec={ev_g['avg_sec']:.0f} cs={ev_g['cs']:.1f} forf={ev_g['forfeit']:.3f} | "
+            f"kw={ev_g['kill_win']*100:.0f}% ksec={ksec_g} sec={ev_g['avg_sec']:.1f}s cs={ev_g['cs']:.1f} forf={ev_g['forfeit']:.3f} | "
             f"sh(q/w/e/r/bk)={sc_sg} | gr(q/w/e/r/bk)={sc_gg}",
             flush=True,
         )
         mark_best(final_ev)
     (out / "eval.json").write_text(json.dumps(evals + final_ev, indent=1))
+
+    best_path = out / "best.pt"
+    rec_pol = load_v2(best_path, "cpu") if best_path.exists() else cpu_pol
+    rep_dir = Path(cfg.replay_dir) / run_id
+    replays_recorded = record_training_replays(
+        rec_pol, benches, active_matchups, main_solo_kw, cfg.max_minutes, rep_dir, cfg.record_replays, cfg.seed
+    )
 
     primary_fin = final_ev[-1] if final_ev else None
     summary = {
@@ -753,7 +903,7 @@ def main(argv=None):
         "git": _git_rev(),
         "load": _loadavg(),
         "arch": "v2",
-        "sim": "moonenv-solo+cuda",
+        "sim": f"moonenv-solo+{device.type}",
         "gpu": gpu_name,
         "preset": f"solo-k{cfg.solo_kills}-t{cfg.solo_towers}-c{cfg.solo_cs}",
         "seed": cfg.seed,
@@ -765,6 +915,8 @@ def main(argv=None):
         "eval_win": round(primary_fin["win_rate"], 4) if primary_fin else None,
         "eval_games": cfg.eval_games if primary_fin else 0,
         "eval_bench": primary_fin,
+        "replay_dir": str(rep_dir) if replays_recorded > 0 else "",
+        "replays_recorded": replays_recorded,
     }
     with open(cfg.log, "a") as f:
         f.write(json.dumps(summary) + "\n")

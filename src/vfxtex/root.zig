@@ -5,6 +5,7 @@ const std = @import("std");
 pub const field = @import("field.zig");
 pub const motif = @import("motif.zig");
 pub const atlas = @import("atlas.zig");
+pub const runtime = @import("runtime.zig");
 
 pub const size: u32 = 256;
 pub const mips: u32 = 9;

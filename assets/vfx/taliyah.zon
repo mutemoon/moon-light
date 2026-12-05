@@ -1,0 +1,81 @@
+.{
+    .accent = .gold,
+    .textures = .{
+        .{ .name = "stone_shard", .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 5, .sharp = 0.72, .chip = 0.35, .long = 1.1 } } },
+            .{ .prim = .{ .crack = .{ .scale = 4, .radial = 5, .web = 0.45, .width = 0.025 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "worked_ground", .toon = true, .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.2, .width = 0.46, .hole = 0.22, .fibres = 14 } } },
+            .{ .prim = .{ .crack = .{ .scale = 6, .radial = 7, .web = 0.60, .width = 0.024 } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "weaver_wall", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .wave_crest = .{ .curls = 4, .foam = 0.30, .arch = 0.80, .thick = 0.16 } } },
+            .{ .prim = .{ .shard = .{ .sides = 6, .sharp = 0.65, .chip = 0.30, .long = 1.05 } }, .op = .add, .weight = 0.48 },
+        } },
+        .{ .name = "seismic_sigil", .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 6, .sharp = 0.60, .chip = 0.25, .long = 0.95 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.045, .breaks = 0.30, .ticks = 8, .inner = 0.50 } }, .op = .max, .weight = 0.85 },
+        } },
+        .{ .name = "sand_grain", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .grain, .nx = 10, .ny = 8, .sharp = 2.2, .width = 0.14 } } },
+        } },
+        .{ .name = "unraveled_mine", .toon = true, .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 7, .radial = 8, .web = 0.70, .width = 0.026 } } },
+            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.80, .chip = 0.32, .long = 1.0 } }, .op = .add, .rot = 0.4, .weight = 0.52 },
+        } },
+        .{ .name = "rock_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 5, .sharp = 0.75, .chip = 0.38 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 5, .long = 0.88, .short = 0.40, .jag = 0.40 } }, .op = .add, .weight = 0.52 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "stone_shard", .count = 3, .orbit_r = 0.88, .up = 0.35, .speed = 2.0, .size = 0.32, .spin = 1.8, .col = .b, .toon = true },
+        .{ .pt = .ground, .tex = "worked_ground", .shell_kind = .ring_band, .orbit_r = 0.82, .up = 0.10, .size = 0.26, .speed = 1.6, .spin = 1.3, .col = .a, .ink = true, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.42, .dur = 0.14, .col = .b, .a = 0.64, .k = 1.0 },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .sliver, .count = 10, .fwd = 1.3, .speed = .{ 2.8, 5.8 }, .jitter = 0.40, .s0 = 0.20, .s1 = 0.08, .tex = "stone_shard", .col = .b, .a = 0.80, .k = 1.05 },
+            },
+            .proj = .{ .tex = "stone_shard", .mask = "sand_grain", .shell_kind = .blade, .r = 0.44, .h = 0.40, .spin = 4.5, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.46, .trail_l = 1.4 },
+            .area = .{
+                .{ .what = .stamp, .r = 1.0, .r_mul = 0.88, .dur = 0.65, .tex = "worked_ground", .col = .b, .a = 0.76, .k = 1.0, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .pk = .smoke, .count = 8, .speed = .{ 1.2, 3.2 }, .jitter = 0.50, .s0 = 0.24, .s1 = 0.38, .tex = "worked_ground", .col = .b, .a = 0.66, .k = 0.95, .ramp = .smoke },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 1.0, .r_mul = 0.80, .fwd = 2.0, .dur = 0.45, .tex = "seismic_sigil", .col = .b, .a = 0.74, .k = 1.0, .toon = true, .ramp = .mark },
+            },
+            .area = .{
+                .{ .what = .shell, .shell_kind = .pillar, .r = 0.95, .r_mul = 0.75, .h = 2.8, .dur = 0.42, .tex = "stone_shard", .mask = "sand_grain", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.80, .k = 1.06 },
+                .{ .what = .emit, .pk = .sliver, .count = 12, .speed = .{ 2.5, 5.5 }, .jitter = 0.48, .s0 = 0.22, .s1 = 0.08, .tex = "stone_shard", .col = .b, .a = 0.80, .k = 1.05 },
+                .{ .what = .shock, .r = 2.8, .dur = 0.34, .col = .b, .a = 0.74, .k = 1.02, .shake = 0.28 },
+            },
+        },
+        .{
+            .release = .{
+                .{ .what = .fissure, .r = 2.2, .h = 0.8, .fwd = 1.6, .dur = 0.55, .col = .b, .a = 0.76, .k = 1.02 },
+                .{ .what = .emit, .pk = .sliver, .count = 12, .fwd = 1.8, .speed = .{ 2.2, 5.0 }, .jitter = 0.55, .s0 = 0.22, .s1 = 0.08, .tex = "unraveled_mine", .col = .b, .a = 0.78, .k = 1.05 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.0, .r_mul = 0.85, .dur = 0.55, .tex = "unraveled_mine", .col = .b, .a = 0.74, .k = 1.0, .toon = true },
+            },
+            .field = .{ .tex = "weaver_wall", .mask = "sand_grain", .shell_kind = .curtain, .ground_tex = "unraveled_mine", .h = 1.4, .spin = 0.55, .scroll = .{ 0.9, 0.3 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 3, .dur = 0.45, .col = .b, .a = 0.76, .k = 1.05 },
+                .{ .what = .shell, .shell_kind = .curtain, .r = 2.2, .h = 3.2, .fwd = 1.6, .dur = 0.55, .tex = "weaver_wall", .mask = "sand_grain", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.80, .k = 1.08 },
+            },
+            .release = .{
+                .{ .what = .fissure, .r = 3.2, .h = 1.0, .fwd = 2.0, .dur = 0.70, .col = .b, .a = 0.78, .k = 1.05, .shake = 0.36 },
+            },
+        },
+    },
+    .hit = .{ .tex = "rock_hit", .slash_tex = "stone_shard", .scale = 1.15, .toon = true, .col = .b },
+}

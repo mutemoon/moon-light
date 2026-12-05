@@ -1,0 +1,78 @@
+.{
+    .accent = .storm,
+    .textures = .{
+        .{ .name = "overload_bolt", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.25, .head = 0.15, .tail = 1.6, .fibres = 12, .kink = 0.08 } } },
+            .{ .prim = .{ .bolt_zig = .{ .jags = 4, .amp = 0.16, .width = 0.045, .forks = 2 } }, .op = .add, .scale = 0.85, .weight = 0.60 },
+        } },
+        .{ .name = "rune_prison", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .chain_rune = .{ .links = 3, .thick = 0.06, .ring = 0.84, .runes = 8 } } },
+            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.035, .streaks = 8, .base = 0.65, .film = 0.15 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "flux_sigil", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.86, .w = 0.05, .breaks = 0.18, .ticks = 16, .tick_len = 0.15, .inner = 0.56 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 6, .inner = 0.25, .outer = 0.68, .halo = 0.42 } }, .op = .add, .rot = 0.52, .weight = 0.55 },
+        } },
+        .{ .name = "realm_warp", .toon = true, .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 5, .tight = 2.8, .width = 0.42, .hole = 0.24, .fibres = 14 } } },
+            .{ .prim = .{ .chain_rune = .{ .links = 6, .thick = 0.045, .ring = 0.90, .runes = 12 } }, .op = .max, .weight = 0.85 },
+        } },
+        .{ .name = "arcane_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .web, .nx = 6, .ny = 6, .width = 0.045 } } },
+        } },
+        .{ .name = "rune_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .bolt_zig = .{ .jags = 5, .amp = 0.20, .width = 0.055, .forks = 3 } }, .rot = 0.40 },
+            .{ .prim = .{ .ring = .{ .r = 0.68, .w = 0.045, .ticks = 8 } }, .op = .add, .weight = 0.60 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "flux_sigil", .count = 2, .orbit_r = 0.76, .up = 0.22, .speed = 2.2, .size = 0.30, .spin = 1.6, .col = .b, .toon = true },
+        .{ .pt = .ground, .tex = "realm_warp", .shell_kind = .ring_band, .orbit_r = 1.0, .up = 0.12, .speed = 2.8, .size = 0.34, .spin = 2.4, .min_stacks = 2, .col = .c, .ink = true, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.48, .dur = 0.20, .tex = "overload_bolt", .col = .b, .col2 = .c, .a = 0.74, .toon = true },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .spark, .count = 8, .pt = .grip, .jitter = 0.40, .speed = .{ 3, 6.0 }, .s0 = 0.20, .a = 0.72, .tex = "overload_bolt", .col = .b, .col2 = .c },
+            },
+            .proj = .{ .tex = "overload_bolt", .mask = "arcane_mask", .shell_kind = .beam, .r = 0.42, .h = 1.35, .spin = 3.5, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.40, .trail_l = 1.9 },
+        },
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.45, .dur = 0.16, .col = .b, .a = 0.60 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .pillar, .r = 0.95, .h = 2.4, .dur = 0.55, .tex = "rune_prison", .mask = "arcane_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.76, .spin = 1.2 },
+            },
+            .field = .{ .tex = "rune_prison", .mask = "arcane_mask", .shell_kind = .pillar, .ground_tex = "flux_sigil", .h = 2.3, .spin = 1.2, .scroll = .{ 1.0, 0.3 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .c },
+        },
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.50, .dur = 0.20, .tex = "flux_sigil", .col = .b, .col2 = .a, .a = 0.70, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.5, .r_mul = 0.60, .h = 0.48, .dur = 0.34, .tex = "flux_sigil", .mask = "arcane_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.72, .spin = 2.2 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.0, .r_mul = 0.90, .dur = 0.65, .tex = "flux_sigil", .col = .b, .col2 = .c, .a = 0.74, .toon = true },
+                .{ .what = .emit, .pk = .star, .count = 10, .jitter = 0.45, .speed = .{ 2, 4.5 }, .s0 = 0.24, .a = 0.70, .tex = "flux_sigil", .col = .c, .col2 = .b },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 1.4, .r_mul = 0.95, .dur = 1.2, .tex = "realm_warp", .col = .b, .col2 = .c, .a = 0.75, .toon = true, .spin = 1.2 },
+                .{ .what = .shell, .shell_kind = .curtain, .r = 1.5, .r_mul = 0.90, .h = 2.6, .dur = 1.2, .tex = "rune_prison", .mask = "arcane_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.68 },
+            },
+            .release = .{
+                .{ .what = .afterimage, .after_count = 2, .dur = 0.35, .col = .b, .shake = 0.25 },
+                .{ .what = .shell, .shell_kind = .tornado, .r = 1.4, .r_mul = 0.80, .h = 3.2, .dur = 0.48, .tex = "realm_warp", .mask = "arcane_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.76, .spin = 3.0 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.4, .r_mul = 0.95, .dur = 0.85, .tex = "realm_warp", .col = .b, .col2 = .c, .a = 0.76, .toon = true },
+            },
+        },
+    },
+    .hit = .{ .tex = "rune_hit", .slash_tex = "overload_bolt", .scale = 1.12, .toon = true, .col = .b },
+}

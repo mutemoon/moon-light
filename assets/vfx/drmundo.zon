@@ -1,0 +1,83 @@
+.{
+    .accent = .sprout,
+    .textures = .{
+        .{ .name = "mundo_cleaver", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.22, .radius = 0.86, .thick = 0.34, .lead = 0.68, .teeth = 0.22, .fibres = 14 } } },
+            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.62, .chip = 0.28, .long = 0.94 } }, .op = .add, .scale = 0.72, .rot = 0.45, .weight = 0.58 },
+            .{ .prim = .{ .streak = .{ .width = 0.24, .head = 0.20, .tail = 1.40, .fibres = 10, .ragged = 0.32 } }, .op = .add, .weight = 0.42 },
+        } },
+        .{ .name = "chem_zap", .toon = true, .layers = .{
+            .{ .prim = .{ .bolt_zig = .{ .jags = 6, .amp = 0.24, .width = 0.06, .forks = 3 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.74, .w = 0.05, .breaks = 0.38, .ticks = 6, .tick_len = 0.14 } }, .op = .add, .rot = 0.22, .weight = 0.52 },
+        } },
+        .{ .name = "vial_serum", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.045, .streaks = 11, .base = 0.74, .film = 0.24 } } },
+            .{ .prim = .{ .smoke = .{ .grow = 0.55, .warp = 0.65, .lumps = 4, .thin = 0.68, .rise = 0.32 } }, .op = .add, .weight = 0.54, .warp = 0.04 },
+        } },
+        .{ .name = "bio_sigil", .toon = true, .layers = .{
+            .{ .prim = .{ .crosshair = .{ .ring_r = 0.76, .gap = 0.16, .ticks = 6, .thick = 0.04 } } },
+            .{ .prim = .{ .gear_cog = .{ .teeth = 6, .outer = 0.70, .inner = 0.38, .bore = 0.16 } }, .op = .add, .rot = 0.25, .weight = 0.48 },
+            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.045, .breaks = 0.25, .ticks = 8 } }, .op = .max },
+        } },
+        .{ .name = "chem_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 5, .ny = 4, .sharp = 2.1, .width = 0.06 } } },
+        } },
+        .{ .name = "cleaver_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.74, .chip = 0.32, .long = 0.96 } } },
+            .{ .prim = .{ .bolt_zig = .{ .jags = 4, .amp = 0.18, .width = 0.055, .forks = 2 } }, .op = .add, .rot = 0.35, .weight = 0.55 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "vial_serum", .count = 1, .orbit_r = 0.78, .up = 0.28, .speed = 1.6, .size = 0.34, .spin = 1.4, .col = .b, .toon = true },
+        .{ .pt = .ground, .tex = "bio_sigil", .shell_kind = .ring_band, .orbit_r = 0.0, .up = 0.08, .speed = 1.1, .size = 0.42, .spin = 1.2, .col = .b, .ink = true, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.52, .dur = 0.18, .tex = "mundo_cleaver", .col = .b, .col2 = .a, .k = 1.0, .a = 0.76, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.30, .h = 0.42, .dur = 0.22, .tex = "mundo_cleaver", .mask = "chem_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.02, .a = 0.80, .ink = true, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .pk = .spark, .pt = .grip, .count = 8, .fwd = 1.1, .speed = .{ 2.8, 6.2 }, .jitter = 0.44, .s0 = 0.20, .tex = "cleaver_hit", .col = .b, .col2 = .a, .k = 0.98, .a = 0.72 },
+            },
+            .proj = .{ .tex = "mundo_cleaver", .mask = "chem_mask", .shell_kind = .blade, .r = 0.54, .h = 0.48, .spin = 5.2, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.44, .trail_l = 1.5 },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.45, .h = 0.65, .dur = 0.42, .tex = "chem_zap", .mask = "chem_mask", .distort = true, .col = .b, .col2 = .c, .k = 1.05, .a = 0.78, .ink = true, .toon = true, .spin = 2.4 },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .spark, .pt = .chest, .count = 10, .r = 1.1, .speed = .{ 2.2, 5.4 }, .jitter = 0.48, .s0 = 0.22, .tex = "chem_zap", .col = .b, .col2 = .c, .k = 1.04, .a = 0.74 },
+            },
+            .field = .{ .tex = "chem_zap", .mask = "chem_mask", .shell_kind = .ring_band, .ground_tex = "bio_sigil", .h = 1.4, .spin = 1.8, .scroll = .{ 1.1, 0.4 }, .mscale = 1.9, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
+            .area = .{
+                .{ .what = .stamp, .r = 1.35, .dur = 0.55, .tex = "bio_sigil", .col = .b, .k = 0.96, .a = 0.68, .toon = true, .ramp = .mark },
+                .{ .what = .shock, .r = 2.2, .dur = 0.30, .col = .b, .k = 1.0, .a = 0.72, .shake = 0.18 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.70, .dur = 0.20, .tex = "bio_sigil", .col = .b, .k = 1.0, .a = 0.72, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.65, .h = 0.52, .dur = 0.26, .tex = "mundo_cleaver", .mask = "chem_mask", .distort = true, .col = .a, .col2 = .b, .k = 1.04, .a = 0.82, .ink = true, .toon = true, .ramp = .strike },
+            },
+            .area = .{
+                .{ .what = .shock, .r = 2.6, .dur = 0.32, .col = .b, .k = 1.02, .a = 0.74, .shake = 0.24 },
+                .{ .what = .fissure, .r = 1.6, .dur = 0.65, .col = .b, .k = 0.96, .a = 0.72 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 1.45, .h = 2.2, .dur = 0.52, .tex = "vial_serum", .mask = "chem_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.04, .a = 0.76, .ink = true, .toon = true, .spin = 1.2 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 1.15, .h = 3.2, .dur = 0.45, .tex = "vial_serum", .mask = "chem_mask", .distort = true, .col = .b, .col2 = .c, .k = 1.06, .a = 0.78, .ink = true, .toon = true },
+                .{ .what = .stamp, .r = 1.6, .dur = 0.85, .tex = "bio_sigil", .col = .b, .k = 0.98, .a = 0.66, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .pk = .smoke, .pt = .chest, .count = 12, .r = 1.0, .speed = .{ 1.8, 4.5 }, .jitter = 0.52, .s0 = 0.28, .tex = "vial_serum", .col = .b, .col2 = .a, .k = 0.96, .a = 0.68 },
+            },
+            .field = .{ .tex = "vial_serum", .mask = "chem_mask", .shell_kind = .dome, .ground_tex = "bio_sigil", .h = 2.3, .spin = 1.1, .scroll = .{ 0.9, 0.5 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
+        },
+    },
+    .hit = .{ .tex = "cleaver_hit", .slash_tex = "mundo_cleaver", .scale = 1.12, .toon = true, .col = .b },
+}

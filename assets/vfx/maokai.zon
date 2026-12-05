@@ -1,0 +1,85 @@
+.{
+    .accent = .sprout,
+    .textures = .{
+        .{ .name = "briar_vine", .toon = true, .layers = .{
+            .{ .prim = .{ .thorn_vine = .{ .vines = 4, .barbs = 7, .curl = 0.52, .thick = 0.055 } } },
+            .{ .prim = .{ .crack = .{ .scale = 4.8, .radial = 5, .web = 0.48, .width = 0.024 } }, .op = .add, .rot = 0.28, .weight = 0.45 },
+        } },
+        .{ .name = "sapling_bloom", .toon = true, .layers = .{
+            .{ .prim = .{ .lotus = .{ .petals = 5, .open = 0.82, .width = 0.26, .core = 0.22 } } },
+            .{ .prim = .{ .thorn_vine = .{ .vines = 3, .barbs = 5, .curl = 0.40, .thick = 0.042 } }, .op = .add, .scale = 0.82, .weight = 0.52 },
+        } },
+        .{ .name = "nature_wall", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .thorn_vine = .{ .vines = 5, .barbs = 8, .curl = 0.58, .thick = 0.06 } } },
+            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.042, .streaks = 12, .base = 0.78, .film = 0.30 } }, .op = .add, .weight = 0.50 },
+        } },
+        .{ .name = "grove_sigil", .toon = true, .layers = .{
+            .{ .prim = .{ .lotus = .{ .petals = 6, .open = 0.75, .width = 0.22, .core = 0.20 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.05, .breaks = 0.28, .ticks = 9, .inner = 0.48 } }, .op = .max, .weight = 0.88 },
+            .{ .prim = .{ .thorn_vine = .{ .vines = 3, .barbs = 6, .curl = 0.48, .thick = 0.045 } }, .op = .add, .scale = 0.85, .weight = 0.44 },
+        } },
+        .{ .name = "sap_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 6, .ny = 4, .sharp = 2.3, .width = 0.07 } } },
+        } },
+        .{ .name = "thorn_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .thorn_vine = .{ .vines = 3, .barbs = 6, .curl = 0.38, .thick = 0.055 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.90, .short = 0.42, .width = 0.08, .jag = 0.38 } }, .op = .add, .weight = 0.52 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "sapling_bloom", .count = 2, .orbit_r = 0.78, .up = 0.35, .speed = 1.4, .size = 0.30, .spin = 1.2, .col = .b, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.62, .dur = 0.20, .tex = "briar_vine", .col = .b, .col2 = .d, .k = 1.0, .a = 0.76, .toon = true },
+            },
+            .release = .{
+                .{ .what = .fissure, .r = 2.1, .fwd = 1.5, .dur = 0.55, .col = .b, .k = 1.0, .a = 0.76 },
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.8, .h = 0.65, .fwd = 1.2, .dur = 0.32, .tex = "briar_vine", .mask = "sap_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.04, .a = 0.82, .ink = true, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .pk = .sliver, .count = 12, .fwd = 1.4, .speed = .{ 2.8, 5.8 }, .jitter = 0.46, .s0 = 0.24, .s1 = 0.08, .tex = "briar_vine", .col = .b, .col2 = .a, .k = 1.0, .a = 0.76 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.0, .r_mul = 0.88, .dur = 0.60, .tex = "grove_sigil", .col = .b, .k = 0.96, .a = 0.70, .toon = true, .ramp = .mark },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 3, .dur = 0.38, .col = .b, .k = 1.0, .a = 0.76 },
+                .{ .what = .emit, .pk = .smoke, .count = 8, .speed = .{ 1.5, 3.4 }, .jitter = 0.50, .s0 = 0.28, .s1 = 0.42, .tex = "sapling_bloom", .col = .b, .col2 = .d, .k = 0.94, .a = 0.66, .ramp = .smoke },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .ground, .r = 1.1, .h = 0.8, .dur = 0.35, .tex = "briar_vine", .col = .b, .col2 = .a, .k = 1.02, .a = 0.78, .ink = true, .toon = true },
+            },
+            .on_hit = .{
+                .{ .what = .stamp, .r = 1.05, .dur = 0.65, .tex = "grove_sigil", .col = .b, .k = 0.98, .a = 0.72, .toon = true, .ramp = .mark },
+                .{ .what = .shell, .shell_kind = .pillar, .r = 0.85, .h = 1.8, .dur = 0.40, .tex = "briar_vine", .col = .b, .col2 = .d, .k = 1.0, .a = 0.78, .ink = true, .toon = true },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.55, .dur = 0.18, .tex = "sapling_bloom", .col = .b, .col2 = .a, .k = 1.0, .a = 0.76, .toon = true },
+            },
+            .proj = .{ .tex = "sapling_bloom", .mask = "sap_mask", .shell_kind = .sphere, .r = 0.46, .h = 0.85, .spin = 3.2, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.44, .trail_l = 1.3 },
+            .area = .{
+                .{ .what = .stamp, .r = 1.0, .r_mul = 0.90, .dur = 0.65, .tex = "grove_sigil", .col = .b, .k = 0.98, .a = 0.72, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .pk = .smoke, .count = 10, .speed = .{ 1.8, 4.0 }, .jitter = 0.52, .s0 = 0.28, .s1 = 0.44, .tex = "sapling_bloom", .col = .b, .col2 = .a, .k = 0.96, .a = 0.68, .ramp = .smoke },
+                .{ .what = .shock, .r = 2.4, .dur = 0.32, .col = .b, .k = 1.0, .a = 0.74 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .fissure, .r = 2.6, .fwd = 1.2, .dur = 0.60, .col = .b, .k = 0.98, .a = 0.74 },
+                .{ .what = .shell, .shell_kind = .curtain, .r = 2.6, .h = 2.2, .fwd = 1.6, .dur = 0.50, .tex = "nature_wall", .mask = "sap_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.02, .a = 0.80, .ink = true, .toon = true },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .sliver, .count = 16, .fwd = 1.8, .r = 1.4, .speed = .{ 2.8, 6.2 }, .jitter = 0.55, .s0 = 0.26, .s1 = 0.10, .tex = "briar_vine", .col = .b, .col2 = .a, .k = 1.02, .a = 0.76, .shake = 0.30 },
+            },
+            .field = .{ .tex = "nature_wall", .mask = "sap_mask", .shell_kind = .curtain, .ground_tex = "grove_sigil", .h = 2.4, .spin = 0.35, .scroll = .{ 1.1, 0.35 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
+            .area = .{
+                .{ .what = .stamp, .r = 1.0, .r_mul = 0.92, .dur = 0.80, .tex = "grove_sigil", .col = .b, .k = 0.98, .a = 0.72, .toon = true, .ramp = .mark },
+            },
+        },
+    },
+    .hit = .{ .tex = "thorn_hit", .slash_tex = "briar_vine", .scale = 1.15, .toon = true, .col = .b },
+}

@@ -1,0 +1,81 @@
+.{
+    .accent = .sprout,
+    .textures = .{
+        .{ .name = "wuju_slash", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.40, .radius = 0.90, .thick = 0.26, .lead = 0.78, .fibres = 20, .hollow = 0.42 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.18, .head = 0.14, .tail = 1.7, .fibres = 14, .ragged = 0.20 } }, .op = .add, .rot = 0.35, .weight = 0.55 },
+        } },
+        .{ .name = "alpha_blink", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.22, .head = 0.15, .tail = 1.9, .fibres = 18, .kink = 0.24, .ragged = 0.22, .split = 0.28 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.14, .outer = 0.88, .halo = 0.42 } }, .op = .add, .scale = 0.70, .weight = 0.50 },
+        } },
+        .{ .name = "meditate_lotus", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .lotus = .{ .petals = 7, .open = 0.88, .width = 0.20, .core = 0.22 } } },
+            .{ .prim = .{ .veil = .{ .cells = 6, .crack_w = 0.032, .streaks = 10, .base = 0.62, .film = 0.18 } }, .op = .add, .weight = 0.48 },
+        } },
+        .{ .name = "seven_lens", .toon = true, .layers = .{
+            .{ .prim = .{ .mirror_hex = .{ .facets = 7, .size = 0.76, .rays = 7, .bevel = 0.07 } } },
+            .{ .prim = .{ .crosshair = .{ .ring_r = 0.82, .gap = 0.14, .ticks = 7, .thick = 0.032 } }, .op = .max },
+        } },
+        .{ .name = "highlander_aura", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .wind_spiral = .{ .arms = 6, .tight = 2.8, .blades = 4, .gap = 0.20 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.20, .head = 0.20, .tail = 1.5, .fibres = 12 } }, .op = .add, .rot = 0.78, .weight = 0.45 },
+        } },
+        .{ .name = "wuju_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .grain, .nx = 9, .ny = 4, .sharp = 2.6, .width = 0.07 } } },
+        } },
+        .{ .name = "yi_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.15, .radius = 0.84, .thick = 0.24, .fibres = 16 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.94, .short = 0.36, .width = 0.07, .jag = 0.20 } }, .op = .add, .rot = 0.52, .weight = 0.55 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .grip, .tex = "wuju_slash", .count = 2, .orbit_r = 0.45, .up = 0.18, .speed = 3.1, .size = 0.28, .spin = 2.4, .col = .b, .toon = true },
+        .{ .pt = .head, .tex = "seven_lens", .count = 1, .orbit_r = 0.22, .up = 0.38, .speed = 1.1, .size = 0.24, .spin = 0.6, .col = .c, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 4, .dur = 0.42, .col = .b, .a = 0.78, .k = 1.05 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 2.2, .h = 0.42, .tilt = 0.45, .dur = 0.24, .tex = "alpha_blink", .mask = "wuju_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.82, .k = 1.08, .ramp = .strike },
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 2.0, .h = 0.40, .tilt = -0.55, .rot_rel = 1.8, .at = 0.08, .dur = 0.24, .tex = "wuju_slash", .ink = true, .toon = true, .col = .c, .col2 = .b, .a = 0.80, .k = 1.04, .ramp = .strike },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.5, .r_mul = 0.80, .dur = 0.48, .tex = "seven_lens", .col = .b, .col2 = .c, .a = 0.72, .k = 1.0, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .pk = .cut, .count = 12, .r = 1.6, .jitter = 0.45, .speed = .{ 3.0, 7.0 }, .s0 = 0.22, .s1 = 0.08, .tex = "alpha_blink", .col = .b, .col2 = .c, .a = 0.74, .k = 1.04 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 1.45, .h = 2.0, .dur = 0.65, .tex = "meditate_lotus", .mask = "wuju_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.72, .k = 0.96, .spin = 0.8 },
+            },
+            .release = .{
+                .{ .what = .stamp, .r = 1.35, .dur = 0.75, .tex = "meditate_lotus", .col = .b, .col2 = .c, .a = 0.68, .k = 0.95, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .pk = .star, .count = 8, .r = 0.8, .jitter = 0.40, .speed = .{ 0.8, 2.2 }, .s0 = 0.20, .s1 = 0.08, .tex = "seven_lens", .col = .b, .col2 = .c, .a = 0.68, .k = 0.96 },
+            },
+            .field = .{ .tex = "meditate_lotus", .mask = "wuju_mask", .shell_kind = .dome, .ground_tex = "seven_lens", .h = 2.0, .spin = 0.7, .scroll = .{ 0.5, 0.35 }, .mscale = 1.6, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .c },
+        },
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.42, .dur = 0.14, .col = .c, .a = 0.60, .k = 1.0 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .grip, .r = 0.85, .h = 0.38, .dur = 0.32, .tex = "wuju_slash", .ink = true, .toon = true, .col = .c, .col2 = .b, .a = 0.78, .k = 1.05, .spin = 2.8 },
+                .{ .what = .emit, .pk = .spark, .count = 8, .pt = .grip, .jitter = 0.38, .speed = .{ 1.5, 4.0 }, .s0 = 0.18, .s1 = 0.06, .tex = "alpha_blink", .col = .c, .col2 = .b, .a = 0.70, .k = 1.0 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 3, .dur = 0.40, .col = .b, .a = 0.76, .k = 1.0 },
+                .{ .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 1.3, .h = 2.9, .dur = 0.45, .tex = "highlander_aura", .mask = "wuju_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.74, .k = 1.02, .spin = 2.6 },
+            },
+            .release = .{
+                .{ .what = .stamp, .r = 1.45, .dur = 0.70, .tex = "seven_lens", .col = .b, .col2 = .c, .a = 0.70, .k = 1.0, .toon = true, .ramp = .mark },
+                .{ .what = .shock, .r = 3.0, .dur = 0.30, .col = .b, .a = 0.66, .k = 0.98, .shake = 0.18 },
+            },
+        },
+    },
+    .hit = .{ .tex = "yi_hit", .slash_tex = "wuju_slash", .scale = 1.15, .toon = true, .col = .b },
+}

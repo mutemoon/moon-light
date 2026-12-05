@@ -1,0 +1,81 @@
+.{
+    .accent = .flame,
+    .textures = .{
+        .{ .name = "fuemigo_wisp", .toon = true, .layers = .{
+            .{ .prim = .{ .fox_flame = .{ .tails = 3, .curl = 0.42, .spread = 0.65, .core = 0.40 } } },
+            .{ .prim = .{ .glow = .{ .power = 1.9, .breakup = 0.30, .wisps = 4, .squash = 1.0 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "fire_kick_ball", .toon = true, .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.0, .width = 0.48, .hole = 0.16, .fibres = 14 } } },
+            .{ .prim = .{ .fox_flame = .{ .tails = 4, .curl = 0.50, .spread = 0.75, .core = 0.34 } }, .op = .add, .scale = 0.78, .weight = 0.52 },
+        } },
+        .{ .name = "hearth_dome", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.036, .streaks = 8, .base = 0.56, .film = 0.24 } } },
+            .{ .prim = .{ .lotus = .{ .petals = 6, .open = 0.85, .width = 0.22, .core = 0.20 } }, .op = .add, .weight = 0.36 },
+        } },
+        .{ .name = "breath_sun", .toon = true, .layers = .{
+            .{ .prim = .{ .lotus = .{ .petals = 8, .open = 0.80, .width = 0.24, .core = 0.24 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.86, .w = 0.045, .breaks = 0.15, .ticks = 8, .inner = 0.48 } }, .op = .max },
+        } },
+        .{ .name = "hearth_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 5, .ny = 4, .sharp = 1.8, .width = 0.07 } } },
+        } },
+        .{ .name = "hearth_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .fox_flame = .{ .tails = 3, .curl = 0.45, .spread = 0.70, .core = 0.36 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.86, .short = 0.45, .jag = 0.22 } }, .op = .add, .weight = 0.48 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "fuemigo_wisp", .count = 2, .orbit_r = 0.72, .up = 0.26, .speed = 1.8, .size = 0.34, .spin = 1.2, .col = .b, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.48, .dur = 0.20, .tex = "fuemigo_wisp", .col = .b, .col2 = .c, .a = 0.72, .k = 0.96, .toon = true },
+            },
+            .proj = .{ .tex = "fire_kick_ball", .mask = "hearth_mask", .shell_kind = .sphere, .r = 0.58, .spin = 4.2, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.52, .trail_l = 1.6 },
+            .release = .{
+                .{ .what = .stamp, .r = 1.05, .fwd = 1.2, .dur = 0.35, .tex = "breath_sun", .col = .b, .a = 0.62, .k = 0.95, .toon = true },
+                .{ .what = .emit, .pk = .flame, .count = 10, .fwd = 1.0, .jitter = 0.40, .speed = .{ 2.5, 5.2 }, .s0 = 0.24, .a = 0.70, .k = 0.98, .tex = "fuemigo_wisp", .col = .b, .col2 = .c },
+            },
+            .area = .{
+                .{ .what = .shock, .r = 2.8, .dur = 0.32, .col = .b, .a = 0.68, .k = 0.98 },
+                .{ .what = .stamp, .r = 1.35, .r_mul = 0.85, .dur = 0.55, .tex = "breath_sun", .col = .b, .col2 = .c, .a = 0.66, .k = 0.95, .toon = true },
+                .{ .what = .emit, .pk = .flame, .count = 12, .jitter = 0.45, .speed = .{ 2.2, 5.0 }, .s0 = 0.26, .a = 0.70, .k = 0.98, .tex = "fuemigo_wisp", .col = .b, .col2 = .c },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.45, .dur = 0.18, .tex = "fuemigo_wisp", .col = .b, .a = 0.70, .k = 0.95, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .dome, .pt = .chest, .r = 1.30, .h = 1.80, .dur = 0.55, .tex = "hearth_dome", .mask = "hearth_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.64, .k = 0.95 },
+                .{ .what = .stamp, .r = 1.25, .dur = 0.50, .tex = "breath_sun", .col = .b, .a = 0.60, .k = 0.92, .toon = true },
+                .{ .what = .emit, .pk = .flame, .count = 8, .jitter = 0.40, .speed = .{ 1.5, 3.6 }, .s0 = 0.20, .a = 0.66, .k = 0.95, .tex = "fuemigo_wisp", .col = .b },
+            },
+        },
+        .{
+            .release = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.35, .h = 0.45, .dur = 0.48, .tex = "breath_sun", .col = .b, .col2 = .c, .a = 0.66, .k = 0.95, .toon = true, .spin = 1.6 },
+                .{ .what = .stamp, .r = 1.20, .dur = 0.48, .tex = "breath_sun", .col = .b, .a = 0.58, .k = 0.92, .toon = true },
+                .{ .what = .emit, .pk = .glow, .count = 10, .jitter = 0.45, .speed = .{ 1.5, 3.8 }, .s0 = 0.22, .a = 0.66, .k = 0.95, .tex = "fuemigo_wisp", .col = .c, .col2 = .b },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.75, .h = 0.55, .dur = 0.36, .tex = "breath_sun", .col = .b, .col2 = .c, .a = 0.68, .k = 0.96, .toon = true, .spin = 2.0 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 2.8, .h = 2.4, .dur = 0.70, .tex = "hearth_dome", .mask = "hearth_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.62, .k = 0.94 },
+                .{ .what = .shock, .r = 3.8, .dur = 0.36, .col = .b, .a = 0.66, .k = 0.96, .shake = 0.22 },
+                .{ .what = .stamp, .r = 2.4, .r_mul = 0.45, .dur = 0.75, .tex = "breath_sun", .col = .b, .col2 = .c, .a = 0.60, .k = 0.92, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .pk = .flame, .count = 14, .jitter = 0.50, .speed = .{ 2.0, 4.5 }, .s0 = 0.24, .a = 0.68, .k = 0.96, .tex = "fuemigo_wisp", .col = .c, .col2 = .b },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.6, .r_mul = 0.55, .dur = 0.60, .tex = "breath_sun", .col = .b, .a = 0.58, .k = 0.92, .toon = true },
+                .{ .what = .emit, .pk = .glow, .count = 10, .jitter = 0.48, .speed = .{ 1.5, 3.6 }, .s0 = 0.22, .a = 0.64, .k = 0.94, .tex = "fuemigo_wisp", .col = .c },
+            },
+        },
+    },
+    .hit = .{ .tex = "hearth_hit", .slash_tex = "fuemigo_wisp", .scale = 1.05, .toon = true, .col = .b },
+}

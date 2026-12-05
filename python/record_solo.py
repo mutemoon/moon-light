@@ -94,7 +94,17 @@ def main():
     ap.add_argument("--start-level", type=int, default=1)
     ap.add_argument("--start-gold", type=float, default=0.0)
     ap.add_argument("--spawn-mid", type=float, default=0.0)
+    ap.add_argument("--spawn-mid-max", type=float, default=0.0)
     ap.add_argument("--start-hp-min", type=float, default=1.0)
+    ap.add_argument("--start-hp-max", type=float, default=1.0)
+    ap.add_argument("--foe-hp-min", type=float, default=0.0)
+    ap.add_argument("--foe-hp-max", type=float, default=0.0)
+    ap.add_argument("--no-tower-attack", action="store_true")
+    ap.add_argument("--arena-radius", type=float, default=0.0)
+    ap.add_argument("--arena-min", type=float, default=0.0)
+    ap.add_argument("--arena-rate", type=float, default=0.0)
+    ap.add_argument("--arena-delay", type=float, default=0.0)
+    ap.add_argument("--matchups", default="all", help="all or comma-separated subset of sh_m,gr_m,sh_x,gr_x")
     ap.add_argument("--mirror-self", type=int, default=0, help="also record N sh_m + N gr_m self-play matches of --ckpt")
     ap.add_argument("--seed", type=int, default=20261202)
     ap.add_argument("--greedy", action="store_true")
@@ -107,10 +117,24 @@ def main():
         start_level=args.start_level,
         start_gold=args.start_gold,
         spawn_mid=args.spawn_mid,
+        spawn_mid_max=args.spawn_mid_max,
         start_hp_min=args.start_hp_min,
+        start_hp_max=args.start_hp_max,
+        foe_hp_min=args.foe_hp_min,
+        foe_hp_max=args.foe_hp_max,
+        no_tower_attack=bool(args.no_tower_attack),
+        arena_radius=float(args.arena_radius),
+        arena_min=float(args.arena_min),
+        arena_rate=float(args.arena_rate),
+        arena_delay=float(args.arena_delay),
     )
 
-    dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if torch.cuda.is_available():
+        dev = torch.device("cuda")
+    elif getattr(torch.backends, "mps", None) is not None and torch.backends.mps.is_available():
+        dev = torch.device("mps")
+    else:
+        dev = torch.device("cpu")
     pol_b = load_v2(args.ckpt, dev)
     pol_r = load_v2(args.opp or args.ckpt, dev)
     torch.manual_seed(0)
@@ -124,12 +148,19 @@ def main():
     out_dir.mkdir(parents=True, exist_ok=True)
     tmp_dir = out_dir / "_tmp"
 
-    matchups = [
+    all_matchups = [
         ("sh_m", "shard", "shard"),
         ("gr_m", "grit", "grit"),
         ("sh_x", "shard", "grit"),
         ("gr_x", "grit", "shard"),
     ]
+    if args.matchups.strip().lower() == "all":
+        matchups = all_matchups
+    else:
+        wanted = {tok.strip() for tok in args.matchups.split(",") if tok.strip()}
+        matchups = [m for m in all_matchups if m[0] in wanted]
+        if not matchups:
+            raise ValueError(f"unknown --matchups {args.matchups!r}")
 
     def _run_and_log(tag_idx: int, key: str, h0: str, h1: str, red_pol, sd: int, label_extra: str = ""):
         raw_file, st, casts = record_one(pol_b, red_pol, h0, h1, sd, args.max_minutes, args.greedy, tmp_dir, dev, solo_kw)

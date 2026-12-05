@@ -1,0 +1,94 @@
+.{
+    .accent = .sprout,
+    .textures = .{
+        .{ .name = "kraken_wave", .toon = true, .layers = .{
+            .{ .prim = .{ .wave_crest = .{ .curls = 4, .foam = 0.42, .arch = 0.78, .thick = 0.15 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 1.9, .width = 0.44, .hole = 0.20, .fibres = 14 } }, .op = .add, .rot = 0.4, .scale = 0.75, .weight = 0.48 },
+        } },
+        .{ .name = "idol_sigil", .toon = true, .layers = .{
+            .{ .prim = .{ .void_eye = .{ .size = 0.74, .pupil_w = 0.12, .lashes = 10, .iris = 0.34 } } },
+            .{ .prim = .{ .wave_crest = .{ .curls = 3, .foam = 0.35, .arch = 0.72, .thick = 0.14 } }, .op = .add, .rot = 0.65, .scale = 0.90, .weight = 0.52 },
+        } },
+        .{ .name = "spirit_tether", .toon = true, .layers = .{
+            .{ .prim = .{ .chain_rune = .{ .links = 5, .thick = 0.065, .ring = 0.78, .runes = 8 } } },
+            .{ .prim = .{ .thorn_vine = .{ .vines = 2, .barbs = 5, .curl = 0.55, .thick = 0.045 } }, .op = .add, .weight = 0.50 },
+        } },
+        .{ .name = "abyss_tentacle", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .thorn_vine = .{ .vines = 3, .barbs = 7, .curl = 0.62, .thick = 0.075 } } },
+            .{ .prim = .{ .wave_crest = .{ .curls = 3, .foam = 0.38, .arch = 0.82, .thick = 0.14 } }, .op = .add, .weight = 0.55 },
+        } },
+        .{ .name = "depths_sludge", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 6, .ny = 5, .sharp = 2.1, .width = 0.07 } } },
+        } },
+        .{ .name = "leap_crater", .toon = true, .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 6, .radial = 8, .web = 0.72, .width = 0.030, .reach = 0.95 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.85, .w = 0.055, .breaks = 0.30, .brush = 0.60 } }, .op = .max, .weight = 0.85 },
+        } },
+        .{ .name = "tentacle_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .wave_crest = .{ .curls = 3, .foam = 0.38, .arch = 0.70, .thick = 0.16 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.88, .short = 0.42, .width = 0.09, .jag = 0.34 } }, .op = .add, .weight = 0.48 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "idol_sigil", .count = 1, .orbit_r = 0.82, .up = 0.32, .speed = 1.3, .size = 0.34, .spin = 1.0, .col = .b, .toon = true },
+        .{ .pt = .ground, .tex = "kraken_wave", .shell_kind = .ring_band, .orbit_r = 0.0, .up = 0.08, .speed = 1.0, .size = 0.48, .spin = 1.2, .col = .b, .ink = true, .toon = true },
+    },
+    .skills = .{
+        // Q - Tentacle Smash
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .pillar, .r = 0.70, .h = 2.6, .fwd = 1.4, .dur = 0.28, .tex = "abyss_tentacle", .mask = "depths_sludge", .distort = true, .col = .b, .col2 = .a, .k = 1.0, .a = 0.78, .ink = true, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.62, .h = 2.4, .fwd = 1.6, .dur = 0.30, .tex = "abyss_tentacle", .mask = "depths_sludge", .distort = true, .col = .b, .col2 = .c, .k = 1.04, .a = 0.82, .ink = true, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .pk = .smoke, .count = 10, .fwd = 1.8, .speed = .{ 2.0, 4.8 }, .jitter = 0.45, .s0 = 0.28, .tex = "kraken_wave", .col = .b, .col2 = .a, .k = 0.94, .a = 0.70 },
+            },
+            .area = .{
+                .{ .what = .fissure, .r = 1.7, .fwd = 1.8, .dur = 0.75, .col = .b, .k = 0.98, .a = 0.74 },
+                .{ .what = .stamp, .r = 1.55, .fwd = 1.8, .dur = 0.75, .tex = "leap_crater", .col = .b, .k = 0.94, .a = 0.68, .toon = true, .ramp = .mark },
+            },
+        },
+        // W - Harsh Lesson
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 2, .dur = 0.26, .col = .b, .a = 0.74 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.55, .h = 0.46, .tilt = 0.48, .dur = 0.26, .tex = "kraken_wave", .mask = "depths_sludge", .distort = true, .col = .b, .col2 = .c, .k = 1.05, .a = 0.82, .ink = true, .toon = true, .ramp = .strike, .shake = 0.26 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 1.25, .dur = 0.30, .tex = "tentacle_hit", .col = .b, .col2 = .c, .k = 1.06, .a = 0.82, .toon = true },
+            },
+        },
+        // E - Test of Spirit
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.65, .dur = 0.22, .tex = "spirit_tether", .col = .b, .col2 = .c, .k = 1.0, .a = 0.78, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.42, .h = 1.6, .dur = 0.28, .tex = "spirit_tether", .mask = "depths_sludge", .distort = true, .col = .b, .col2 = .c, .k = 1.04, .a = 0.80, .ink = true, .toon = true, .ramp = .strike },
+            },
+            .proj = .{ .tex = "spirit_tether", .mask = "depths_sludge", .shell_kind = .beam, .r = 0.48, .h = 1.45, .spin = 2.6, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.48, .trail_l = 1.80 },
+            .on_hit = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.20, .h = 0.55, .dur = 0.45, .tex = "idol_sigil", .col = .b, .col2 = .c, .k = 1.04, .a = 0.80, .ink = true, .toon = true, .spin = 2.0 },
+                .{ .what = .emit, .pk = .spark, .pt = .chest, .count = 10, .speed = .{ 2.2, 5.2 }, .jitter = 0.44, .s0 = 0.22, .tex = "spirit_tether", .col = .b, .col2 = .c, .k = 1.0, .a = 0.75 },
+            },
+        },
+        // R - Leap of Faith
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .pillar, .pt = .chest, .r = 1.50, .h = 3.8, .dur = 0.42, .tex = "abyss_tentacle", .mask = "depths_sludge", .distort = true, .col = .b, .col2 = .c, .k = 1.06, .a = 0.82, .ink = true, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shock, .r = 3.8, .dur = 0.38, .col = .b, .k = 1.08, .a = 0.80, .shake = 0.38 },
+                .{ .what = .fissure, .r = 2.6, .dur = 0.90, .col = .b, .k = 1.02, .a = 0.76 },
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .ground, .r = 2.5, .h = 0.85, .dur = 0.52, .tex = "kraken_wave", .mask = "depths_sludge", .distort = true, .col = .b, .col2 = .a, .k = 1.04, .a = 0.80, .ink = true, .toon = true, .spin = 2.4 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 2.4, .dur = 0.95, .tex = "idol_sigil", .col = .b, .k = 0.96, .a = 0.72, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .pk = .sliver, .count = 14, .r = 2.0, .speed = .{ 3.0, 7.0 }, .jitter = 0.48, .s0 = 0.24, .tex = "abyss_tentacle", .col = .b, .col2 = .c, .k = 1.02, .a = 0.76 },
+            },
+        },
+    },
+    .hit = .{ .tex = "tentacle_hit", .slash_tex = "kraken_wave", .scale = 1.15, .toon = true, .col = .b },
+}

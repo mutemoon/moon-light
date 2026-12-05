@@ -1,0 +1,73 @@
+.{
+    .accent = .blood,
+    .textures = .{
+        .{ .name = "piercing_arrow", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.18, .head = 0.12, .tail = 2.0, .fibres = 15, .ragged = 0.22 } } },
+            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.90, .long = 1.3 } }, .op = .add, .weight = 0.65 },
+        } },
+        .{ .name = "blight_sigil", .toon = true, .layers = .{
+            .{ .prim = .{ .void_eye = .{ .size = 0.72, .pupil_w = 0.10, .lashes = 6, .iris = 0.28 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.045, .breaks = 0.25, .ticks = 6 } }, .op = .max },
+        } },
+        .{ .name = "hail_arrows", .toon = true, .layers = .{
+            .{ .prim = .{ .thorn_vine = .{ .vines = 4, .barbs = 7, .curl = 0.40, .thick = 0.05 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 7, .long = 0.92, .short = 0.45 } }, .op = .add, .weight = 0.5 },
+        } },
+        .{ .name = "corrupt_chain", .toon = true, .layers = .{
+            .{ .prim = .{ .chain_rune = .{ .links = 6, .thick = 0.075, .ring = 0.84, .runes = 8 } } },
+            .{ .prim = .{ .thorn_vine = .{ .vines = 3, .barbs = 6, .curl = 0.52 } }, .op = .add, .weight = 0.55 },
+        } },
+        .{ .name = "darkin_veil", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.04, .streaks = 12, .base = 0.60, .film = 0.20 } } },
+            .{ .prim = .{ .thorn_vine = .{ .vines = 3, .barbs = 5, .curl = 0.45 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "blight_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .web, .nx = 8, .ny = 3, .sharp = 2.6, .width = 0.05 } } },
+        } },
+        .{ .name = "arrow_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.92, .short = 0.42, .jag = 0.35 } } },
+            .{ .prim = .{ .chain_rune = .{ .links = 3, .ring = 0.65, .runes = 4 } }, .op = .add, .weight = 0.5 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "blight_sigil", .count = 3, .orbit_r = 0.85, .up = 0.25, .speed = 1.6, .size = 0.28, .spin = 1.4, .col = .b, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.3, .h = 0.45, .dur = 0.45, .tex = "piercing_arrow", .toon = true, .col = .b, .a = 0.68, .k = 1.0 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.48, .h = 2.4, .dur = 0.30, .tex = "piercing_arrow", .mask = "blight_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .a = 0.80, .k = 1.05, .ramp = .strike },
+            },
+            .proj = .{ .tex = "piercing_arrow", .mask = "blight_mask", .shell_kind = .beam, .r = 0.48, .h = 2.4, .spin = 2.0, .ink = true, .toon = true, .distort = true, .col = .b },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.2, .h = 0.45, .dur = 0.30, .tex = "blight_sigil", .toon = true, .col = .b, .a = 0.72, .k = 1.0 },
+            },
+            .on_hit = .{
+                .{ .what = .stamp, .r = 1.15, .dur = 0.42, .tex = "blight_sigil", .col = .b, .toon = true, .a = 0.74, .k = 1.0 },
+                .{ .what = .emit, .pk = .sliver, .count = 9, .speed = .{ 2, 5 }, .jitter = 0.45, .s0 = 0.20, .tex = "blight_sigil", .col = .b, .a = 0.72, .k = 1.0 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .emit, .pk = .sliver, .count = 10, .fwd = 1.4, .speed = .{ 3, 7 }, .jitter = 0.45, .s0 = 0.22, .tex = "hail_arrows", .col = .b, .a = 0.70, .k = 1.0 },
+            },
+            .field = .{ .tex = "darkin_veil", .mask = "blight_mask", .shell_kind = .ring_band, .ground_tex = "hail_arrows", .h = 1.6, .spin = 0.7, .scroll = .{ 0.8, 0.3 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .d },
+            .area = .{
+                .{ .what = .stamp, .r = 1.8, .dur = 0.65, .tex = "hail_arrows", .col = .b, .toon = true, .a = 0.72, .k = 1.0 },
+            },
+        },
+        .{
+            .proj = .{ .tex = "corrupt_chain", .mask = "blight_mask", .shell_kind = .tornado, .r = 0.68, .h = 2.2, .spin = 3.0, .ink = true, .toon = true, .distort = true, .col = .b },
+            .area = .{
+                .{ .what = .stamp, .r = 1.9, .dur = 0.65, .tex = "corrupt_chain", .col = .b, .toon = true, .a = 0.75, .k = 1.05 },
+                .{ .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 1.3, .h = 2.8, .dur = 0.50, .tex = "darkin_veil", .mask = "blight_mask", .ink = true, .toon = true, .col = .b, .col2 = .d, .a = 0.75, .k = 1.0 },
+                .{ .what = .shock, .r = 3.2, .dur = 0.38, .col = .b, .a = 0.70, .k = 1.0, .shake = 0.30 },
+            },
+        },
+    },
+    .hit = .{ .tex = "arrow_hit", .slash_tex = "piercing_arrow", .scale = 1.1, .toon = true, .col = .b },
+}

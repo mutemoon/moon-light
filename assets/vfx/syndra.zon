@@ -1,0 +1,85 @@
+.{
+    .accent = .void_c,
+    .textures = .{
+        .{ .name = "dark_sphere", .toon = true, .layers = .{
+            .{ .prim = .{ .glow = .{ .power = 1.9, .breakup = 0.30, .wisps = 6 } } },
+            .{ .prim = .{ .void_eye = .{ .size = 0.74, .pupil_w = 0.14, .lashes = 6, .iris = 0.34 } }, .op = .add, .weight = 0.65 },
+            .{ .prim = .{ .ring = .{ .r = 0.80, .w = 0.055, .breaks = 0.15 } }, .op = .max },
+        } },
+        .{ .name = "sovereign_crest", .toon = true, .layers = .{
+            .{ .prim = .{ .crown = .{ .peaks = 5, .width = 0.82, .jag = 0.30, .gem = true } } },
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.0, .width = 0.40, .hole = 0.28 } }, .op = .add, .scale = 0.90, .weight = 0.42 },
+        } },
+        .{ .name = "scatter_wave", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.35, .radius = 0.88, .thick = 0.32, .lead = 0.65, .fibres = 16, .hollow = 0.30 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 7, .long = 0.90, .short = 0.45, .width = 0.08 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "gravity_well", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.04, .streaks = 12, .base = 0.68, .film = 0.24 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.4, .width = 0.46, .hole = 0.22 } }, .op = .add, .weight = 0.50 },
+        } },
+        .{ .name = "void_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 5, .ny = 4, .sharp = 2.4 } } },
+        } },
+        .{ .name = "wrath_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .void_eye = .{ .size = 0.70, .pupil_w = 0.10, .lashes = 8 } } },
+            .{ .prim = .{ .shard = .{ .sides = 5, .sharp = 0.70, .chip = 0.35, .long = 0.95 } }, .op = .add, .weight = 0.55 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "dark_sphere", .count = 3, .orbit_r = 0.88, .up = 0.38, .speed = 1.7, .size = 0.36, .spin = 1.2, .col = .b, .toon = true },
+        .{ .pt = .head, .tex = "sovereign_crest", .shell_kind = .ring_band, .orbit_r = 0.72, .up = 0.22, .speed = 2.0, .size = 0.30, .spin = 1.0, .min_stacks = 40, .col = .a, .ink = true, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 0.9, .r_mul = 0.80, .dur = 0.30, .tex = "sovereign_crest", .col = .b, .a = 0.62, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .sphere, .r = 0.75, .h = 0.9, .dur = 0.45, .tex = "dark_sphere", .mask = "void_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .a = 0.80 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.0, .r_mul = 0.95, .dur = 0.70, .tex = "sovereign_crest", .col = .b, .col2 = .d, .a = 0.72, .toon = true },
+                .{ .what = .emit, .pk = .glow, .count = 9, .jitter = 0.45, .speed = .{ 1.5, 3.5 }, .s0 = 0.24, .a = 0.68, .tex = "dark_sphere", .col = .b, .col2 = .d },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .grip, .r = 0.85, .h = 0.40, .dur = 0.28, .tex = "gravity_well", .col = .b, .a = 0.68, .toon = true },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .smoke, .count = 9, .pt = .grip, .jitter = 0.45, .speed = .{ 2, 4.5 }, .s0 = 0.28, .a = 0.65, .tex = "gravity_well", .col = .d, .ramp = .smoke },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.0, .r_mul = 0.95, .dur = 0.70, .tex = "sovereign_crest", .col = .b, .col2 = .d, .a = 0.75, .toon = true },
+                .{ .what = .shell, .shell_kind = .dome, .r = 1.0, .r_mul = 0.85, .h = 1.5, .dur = 0.36, .tex = "gravity_well", .mask = "void_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .a = 0.72 },
+                .{ .what = .shock, .r = 2.6, .dur = 0.32, .col = .b, .a = 0.68, .shake = 0.22 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.2, .h = 0.40, .dur = 0.22, .tex = "scatter_wave", .col = .b, .a = 0.66, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 2.6, .h = 0.65, .fwd = 1.4, .dur = 0.30, .tex = "scatter_wave", .mask = "void_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .a = 0.80, .ramp = .strike },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.2, .r_mul = 0.80, .dur = 0.55, .tex = "scatter_wave", .col = .b, .col2 = .d, .a = 0.68, .toon = true },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.5, .h = 0.60, .dur = 0.36, .tex = "sovereign_crest", .mask = "void_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .a = 0.76, .spin = 2.4 },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .spark, .count = 14, .pt = .chest, .jitter = 0.45, .speed = .{ 3, 6.5 }, .s0 = 0.28, .a = 0.74, .tex = "dark_sphere", .col = .b, .col2 = .a },
+            },
+            .proj = .{ .tex = "dark_sphere", .mask = "void_mask", .shell_kind = .sphere, .r = 0.56, .spin = 3.6, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.52, .trail_l = 1.8 },
+            .area = .{
+                .{ .what = .stamp, .r = 1.3, .r_mul = 0.85, .dur = 0.75, .tex = "sovereign_crest", .col = .b, .col2 = .d, .a = 0.78, .toon = true },
+                .{ .what = .shock, .r = 3.2, .dur = 0.36, .col = .b, .a = 0.72, .shake = 0.30 },
+            },
+        },
+    },
+    .hit = .{ .tex = "wrath_hit", .slash_tex = "scatter_wave", .scale = 1.15, .toon = true, .col = .b },
+}

@@ -1,0 +1,91 @@
+.{
+    .accent = .flame,
+    .textures = .{
+        .{ .name = "javelin_spear", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.24, .head = 0.18, .tail = 1.80, .fibres = 14, .ragged = 0.24 } } },
+            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.78, .chip = 0.22, .long = 0.96 } }, .op = .add, .scale = 0.85, .weight = 0.52 },
+            .{ .prim = .{ .feather_fan = .{ .plumes = 4, .spread = 1.0, .len = 0.80, .width = 0.10 } }, .op = .add, .weight = 0.36 },
+        } },
+        .{ .name = "bushwhack_trap", .toon = true, .layers = .{
+            .{ .prim = .{ .claw_slash = .{ .claws = 4, .curve = 0.38, .gap = 0.18, .len = 0.84 } } },
+            .{ .prim = .{ .crosshair = .{ .ring_r = 0.74, .gap = 0.18, .ticks = 4, .thick = 0.04 } }, .op = .add, .weight = 0.50 },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.046, .breaks = 0.22, .ticks = 6 } }, .op = .max, .weight = 0.84 },
+        } },
+        .{ .name = "primal_surge", .toon = true, .layers = .{
+            .{ .prim = .{ .wave_crest = .{ .curls = 3, .foam = 0.36, .arch = 0.74, .thick = 0.13 } } },
+            .{ .prim = .{ .heart_charm = .{ .size = 0.64, .hollow = 0.18, .rim = 0.08, .pulse = 0.30 } }, .op = .add, .weight = 0.48 },
+            .{ .prim = .{ .glow = .{ .power = 1.9, .breakup = 0.32, .wisps = 5 } }, .op = .add, .weight = 0.40 },
+        } },
+        .{ .name = "cougar_swipe", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.30, .radius = 0.86, .thick = 0.32, .lead = 0.64, .fibres = 15, .hollow = 0.32 } } },
+            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.42, .gap = 0.20, .len = 0.86 } }, .op = .add, .weight = 0.56 },
+            .{ .prim = .{ .swing = .{ .fibres = 11, .edge = 0.11, .reach = 0.82, .ragged = 0.30 } }, .op = .add, .weight = 0.40 },
+        } },
+        .{ .name = "prowl_veil", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.038, .streaks = 10, .base = 0.62, .film = 0.20 } } },
+            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.36, .gap = 0.22, .len = 0.80 } }, .op = .add, .weight = 0.48 },
+            .{ .prim = .{ .streak = .{ .width = 0.26, .head = 0.18, .tail = 1.45, .fibres = 10, .ragged = 0.28 } }, .op = .add, .weight = 0.38 },
+        } },
+        .{ .name = "hunt_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 8, .ny = 4, .sharp = 2.5, .width = 0.055 } } },
+        } },
+        .{ .name = "takedown_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.42, .gap = 0.18, .len = 0.86 } } },
+            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.72, .chip = 0.26, .long = 0.92 } }, .op = .add, .weight = 0.48 },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.90, .short = 0.44, .jag = 0.32 } }, .op = .add, .weight = 0.46 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .grip, .tex = "javelin_spear", .count = 1, .orbit_r = 0.48, .up = 0.16, .speed = 1.6, .size = 0.28, .spin = 1.2, .col = .b, .toon = true },
+        .{ .pt = .chest, .tex = "prowl_veil", .shell_kind = .ring_band, .orbit_r = 0.86, .up = 0.14, .speed = 1.8, .size = 0.32, .spin = 1.3, .col = .b, .ink = true, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .grip, .r = 0.65, .h = 0.34, .dur = 0.20, .tex = "javelin_spear", .col = .b, .a = 0.70, .k = 1.0, .toon = true },
+            },
+            .proj = .{ .tex = "javelin_spear", .mask = "hunt_mask", .shell_kind = .beam, .r = 0.38, .h = 1.8, .spin = 2.4, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.44, .trail_l = 1.7 },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .grip, .r = 0.42, .h = 1.4, .dur = 0.22, .tex = "javelin_spear", .ink = true, .toon = true, .col = .b, .a = 0.76, .k = 1.04, .ramp = .strike },
+            },
+            .on_hit = .{
+                .{ .what = .stamp, .r = 0.90, .dur = 0.55, .tex = "bushwhack_trap", .col = .b, .a = 0.76, .k = 1.04, .toon = true },
+                .{ .what = .emit, .pk = .spark, .count = 10, .jitter = 0.44, .speed = .{ 2.4, 5.2 }, .s0 = 0.20, .a = 0.74, .k = 1.05, .tex = "takedown_hit", .col = .b },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 2, .dur = 0.32, .col = .b, .a = 0.70 },
+                .{ .what = .stamp, .r = 0.95, .fwd = 1.6, .dur = 0.38, .tex = "bushwhack_trap", .col = .b, .a = 0.72, .k = 1.0, .toon = true },
+            },
+            .field = .{ .tex = "bushwhack_trap", .mask = "hunt_mask", .shell_kind = .ring_band, .ground_tex = "bushwhack_trap", .h = 0.9, .spin = 1.0, .scroll = .{ 0.9, 0.25 }, .mscale = 1.7, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
+            .area = .{
+                .{ .what = .emit, .pk = .sliver, .count = 10, .jitter = 0.44, .speed = .{ 2.0, 4.6 }, .s0 = 0.22, .a = 0.74, .k = 1.04, .tex = "cougar_swipe", .col = .b },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .dome, .pt = .chest, .r = 1.0, .h = 1.4, .dur = 0.30, .tex = "primal_surge", .mask = "hunt_mask", .distort = true, .ink = true, .toon = true, .col = .b, .a = 0.74, .k = 1.02 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.9, .h = 0.55, .fwd = 1.2, .dur = 0.28, .tex = "cougar_swipe", .mask = "hunt_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.80, .k = 1.06, .ramp = .strike },
+            },
+            .area = .{
+                .{ .what = .shock, .r = 2.6, .dur = 0.30, .col = .b, .a = 0.70, .k = 1.02, .shake = 0.22 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 2, .dur = 0.34, .col = .b, .a = 0.72 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .tornado, .pt = .chest, .r = 1.4, .h = 2.4, .dur = 0.38, .tex = "prowl_veil", .mask = "hunt_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.78, .k = 1.05, .spin = 2.4 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.2, .dur = 0.50, .tex = "bushwhack_trap", .col = .b, .a = 0.72, .k = 1.02, .toon = true },
+                .{ .what = .shock, .r = 2.8, .dur = 0.32, .col = .b, .a = 0.72, .k = 1.04, .shake = 0.24 },
+            },
+        },
+    },
+    .hit = .{ .tex = "takedown_hit", .slash_tex = "cougar_swipe", .scale = 1.15, .toon = true, .col = .b },
+}

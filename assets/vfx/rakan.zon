@@ -1,0 +1,93 @@
+.{
+    .accent = .flame,
+    .textures = .{
+        .{ .name = "gleaming_quill", .toon = true, .layers = .{
+            .{ .prim = .{ .feather_fan = .{ .plumes = 5, .spread = 1.05, .len = 0.90, .width = 0.13 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.22, .head = 0.18, .tail = 1.7, .fibres = 12, .ragged = 0.22 } }, .op = .add, .weight = 0.55 },
+        } },
+        .{ .name = "grand_entrance", .toon = true, .layers = .{
+            .{ .prim = .{ .feather_fan = .{ .plumes = 7, .spread = 1.5, .len = 0.88, .width = 0.11 } } },
+            .{ .prim = .{ .wind_spiral = .{ .arms = 3, .tight = 2.0, .blades = 3, .gap = 0.28 } }, .op = .add, .scale = 0.86, .weight = 0.50 },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.045, .breaks = 0.25 } }, .op = .max },
+        } },
+        .{ .name = "battle_dance", .toon = true, .layers = .{
+            .{ .prim = .{ .heart_charm = .{ .size = 0.72, .hollow = 0.24, .rim = 0.09, .pulse = 0.35 } } },
+            .{ .prim = .{ .feather_fan = .{ .plumes = 6, .spread = 1.35, .len = 0.82, .width = 0.10 } }, .op = .add, .scale = 0.92, .weight = 0.48 },
+        } },
+        .{ .name = "cloak_veil", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.035, .streaks = 12, .base = 0.64, .film = 0.20 } } },
+            .{ .prim = .{ .feather_fan = .{ .plumes = 5, .spread = 1.25, .len = 0.84, .width = 0.12 } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "plume_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 7, .ny = 3, .sharp = 2.3, .width = 0.06 } } },
+        } },
+        .{ .name = "charm_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .heart_charm = .{ .size = 0.68, .hollow = 0.20, .rim = 0.08, .pulse = 0.38 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.88, .short = 0.44, .width = 0.075, .jag = 0.22 } }, .op = .add, .weight = 0.50 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "gleaming_quill", .count = 3, .orbit_r = 0.76, .up = 0.28, .speed = 2.2, .size = 0.28, .spin = 1.6, .col = .b, .toon = true },
+        .{ .pt = .ground, .tex = "battle_dance", .shell_kind = .ring_band, .orbit_r = 0.86, .up = 0.12, .speed = 1.6, .size = 0.32, .spin = 1.2, .col = .b, .ink = true, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.58, .dur = 0.20, .tex = "gleaming_quill", .col = .b, .k = 1.02, .a = 0.78, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.44, .h = 1.4, .dur = 0.22, .tex = "gleaming_quill", .mask = "plume_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .k = 1.04, .a = 0.80, .ramp = .strike },
+                .{ .what = .emit, .pk = .spark, .pt = .grip, .count = 10, .fwd = 1.0, .speed = .{ 2.5, 5.5 }, .jitter = 0.45, .s0 = 0.22, .tex = "gleaming_quill", .col = .b, .col2 = .c, .k = 1.0, .a = 0.74 },
+            },
+            .proj = .{ .tex = "gleaming_quill", .mask = "plume_mask", .shell_kind = .blade, .r = 0.48, .h = 1.4, .spin = 2.6, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.46, .trail_l = 1.75 },
+            .area = .{
+                .{ .what = .stamp, .r = 1.5, .dur = 0.75, .tex = "battle_dance", .col = .b, .k = 1.0, .a = 0.72, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .pk = .star, .count = 10, .r = 1.2, .speed = .{ 1.5, 3.8 }, .jitter = 0.48, .s0 = 0.24, .tex = "battle_dance", .col = .b, .col2 = .c, .k = 1.0, .a = 0.72 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 3, .dur = 0.36, .col = .b, .k = 1.02, .a = 0.78 },
+                .{ .what = .stamp, .r = 1.6, .fwd = 1.8, .dur = 0.45, .tex = "grand_entrance", .col = .t, .k = 1.0, .a = 0.70, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.6, .h = 0.48, .dur = 0.26, .tex = "grand_entrance", .mask = "plume_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .k = 1.04, .a = 0.78, .ramp = .strike },
+                .{ .what = .shell, .shell_kind = .ring_band, .r = 1.7, .h = 0.65, .dur = 0.40, .tex = "grand_entrance", .ink = true, .toon = true, .col = .b, .col2 = .c, .k = 1.02, .a = 0.74 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.8, .dur = 0.75, .tex = "grand_entrance", .col = .b, .k = 1.0, .a = 0.74, .toon = true, .ramp = .mark },
+                .{ .what = .shell, .shell_kind = .pillar, .r = 1.1, .h = 2.6, .dur = 0.38, .tex = "cloak_veil", .mask = "plume_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .k = 1.04, .a = 0.76 },
+                .{ .what = .shock, .r = 3.0, .dur = 0.34, .col = .b, .k = 1.02, .a = 0.74, .shake = 0.26 },
+                .{ .what = .emit, .pk = .sliver, .count = 12, .r = 1.2, .speed = .{ 2.5, 5.5 }, .jitter = 0.50, .s0 = 0.24, .tex = "gleaming_quill", .col = .b, .col2 = .c, .k = 1.02, .a = 0.74 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 2, .dur = 0.30, .col = .b, .k = 1.0, .a = 0.76 },
+                .{ .what = .sprite, .pt = .chest, .r = 0.70, .dur = 0.22, .tex = "battle_dance", .col = .b, .k = 1.02, .a = 0.76, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .dome, .pt = .chest, .r = 1.4, .h = 2.0, .dur = 0.48, .tex = "cloak_veil", .mask = "plume_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .k = 1.02, .a = 0.76, .spin = 1.1 },
+                .{ .what = .stamp, .r = 1.35, .dur = 0.55, .tex = "battle_dance", .col = .b, .k = 0.98, .a = 0.68, .toon = true },
+            },
+            .field = .{ .tex = "cloak_veil", .mask = "plume_mask", .shell_kind = .dome, .ground_tex = "battle_dance", .h = 2.1, .spin = 1.0, .scroll = .{ 1.1, 0.35 }, .mscale = 1.7, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .c },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 3, .dur = 0.42, .col = .b, .k = 1.04, .a = 0.80 },
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.5, .h = 0.60, .dur = 0.40, .tex = "cloak_veil", .ink = true, .toon = true, .col = .b, .col2 = .c, .k = 1.04, .a = 0.78 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .curtain, .r = 1.7, .h = 2.2, .dur = 0.55, .tex = "cloak_veil", .mask = "plume_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .k = 1.04, .a = 0.76, .spin = 1.6 },
+                .{ .what = .stamp, .r = 1.6, .dur = 0.65, .tex = "charm_hit", .col = .b, .k = 1.0, .a = 0.72, .toon = true },
+                .{ .what = .emit, .pk = .star, .count = 14, .r = 1.2, .speed = .{ 2, 5 }, .jitter = 0.52, .s0 = 0.26, .tex = "charm_hit", .col = .b, .col2 = .c, .k = 1.02, .a = 0.74 },
+            },
+            .field = .{ .tex = "cloak_veil", .mask = "plume_mask", .shell_kind = .curtain, .ground_tex = "grand_entrance", .h = 2.2, .spin = 1.4, .scroll = .{ 1.4, 0.4 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .c },
+            .area = .{
+                .{ .what = .stamp, .r = 1.5, .dur = 0.70, .tex = "charm_hit", .col = .b, .k = 1.02, .a = 0.74, .toon = true, .ramp = .mark },
+                .{ .what = .shock, .r = 2.8, .dur = 0.34, .col = .b, .k = 1.02, .a = 0.72 },
+            },
+        },
+    },
+    .hit = .{ .tex = "charm_hit", .slash_tex = "gleaming_quill", .scale = 1.12, .toon = true, .col = .b },
+}

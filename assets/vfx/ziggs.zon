@@ -1,0 +1,83 @@
+.{
+    .accent = .flame,
+    .textures = .{
+        .{ .name = "fuse_star", .toon = true, .layers = .{
+            .{ .prim = .{ .star_glyph = .{ .points = 5, .inner = 0.18, .outer = 0.92, .halo = 0.60 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 9, .long = 0.90, .short = 0.42, .jag = 0.45 } }, .op = .add, .rot = 0.2, .weight = 0.52 },
+        } },
+        .{ .name = "bomb_shell", .toon = true, .layers = .{
+            .{ .prim = .{ .crosshair = .{ .ring_r = 0.78, .gap = 0.16, .ticks = 6, .thick = 0.04 } } },
+            .{ .prim = .{ .smoke = .{ .grow = 0.5, .warp = 0.55, .lumps = 4, .thin = 0.60, .rise = 0.3 } }, .op = .add, .weight = 0.48 },
+        } },
+        .{ .name = "blast_crater", .toon = true, .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 7, .radial = 9, .web = 0.75, .width = 0.028, .reach = 0.95 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 7, .long = 0.88, .short = 0.40, .core = 0.38 } }, .op = .add, .weight = 0.50 },
+        } },
+        .{ .name = "mine_veil", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 6, .crack_w = 0.04, .streaks = 10, .base = 0.60, .film = 0.18 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.24, .outer = 0.80, .halo = 0.45 } }, .op = .add, .weight = 0.42 },
+        } },
+        .{ .name = "blast_smoke", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 6, .ny = 4, .sharp = 2.1, .width = 0.06 } } },
+        } },
+        .{ .name = "mega_sigil", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 12, .long = 0.96, .short = 0.48, .width = 0.08, .jag = 0.35 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.05, .breaks = 0.25, .ticks = 12, .inner = 0.50 } }, .op = .max, .weight = 0.85 },
+        } },
+        .{ .name = "kaboom_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.94, .short = 0.46, .jag = 0.50 } } },
+            .{ .prim = .{ .crack = .{ .scale = 5, .radial = 6, .web = 0.60 } }, .op = .add, .weight = 0.55 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .grip, .tex = "fuse_star", .count = 1, .orbit_r = 0.45, .up = 0.20, .speed = 2.6, .size = 0.30, .spin = 2.5, .col = .b, .toon = true },
+        .{ .pt = .chest, .tex = "mine_veil", .shell_kind = .ring_band, .orbit_r = 0.85, .up = 0.10, .size = 0.30, .speed = 1.9, .spin = 1.4, .col = .b, .ink = true, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.44, .dur = 0.15, .col = .b, .a = 0.64, .k = 1.0 },
+            },
+            .proj = .{ .tex = "bomb_shell", .mask = "blast_smoke", .shell_kind = .sphere, .r = 0.50, .h = 0.50, .spin = 6.0, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.48, .trail_l = 1.4 },
+            .area = .{
+                .{ .what = .stamp, .r = 1.0, .r_mul = 0.9, .dur = 0.60, .tex = "blast_crater", .col = .b, .a = 0.76, .k = 1.0, .toon = true, .ramp = .ember },
+                .{ .what = .emit, .pk = .flame, .count = 12, .speed = .{ 2.5, 5.5 }, .jitter = 0.50, .s0 = 0.24, .s1 = 0.08, .tex = "fuse_star", .col = .b, .a = 0.80, .k = 1.05, .ramp = .ember },
+                .{ .what = .emit, .pk = .smoke, .count = 8, .speed = .{ 1.2, 3.2 }, .jitter = 0.55, .s0 = 0.30, .s1 = 0.45, .tex = "bomb_shell", .col = .d, .a = 0.62, .k = 0.90, .ramp = .smoke },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 2, .dur = 0.30, .col = .b, .a = 0.72, .k = 1.0 },
+            },
+            .release = .{
+                .{ .what = .stamp, .r = 1.1, .r_mul = 0.7, .fwd = 1.5, .dur = 0.55, .tex = "bomb_shell", .col = .b, .a = 0.72, .k = 1.0, .toon = true },
+            },
+            .area = .{
+                .{ .what = .shell, .shell_kind = .dome, .r = 1.2, .r_mul = 0.85, .h = 2.4, .dur = 0.38, .tex = "mine_veil", .mask = "blast_smoke", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.78, .k = 1.08 },
+                .{ .what = .shock, .r = 3.2, .dur = 0.35, .col = .b, .a = 0.75, .k = 1.05, .shake = 0.30 },
+            },
+        },
+        .{
+            .release = .{
+                .{ .what = .emit, .pk = .spark, .count = 11, .fwd = 1.8, .speed = .{ 2.5, 5.5 }, .jitter = 0.65, .s0 = 0.22, .s1 = 0.08, .tex = "fuse_star", .col = .b, .a = 0.80, .k = 1.05 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 0.9, .r_mul = 0.8, .dur = 0.50, .tex = "blast_crater", .col = .b, .a = 0.74, .k = 1.0, .toon = true },
+                .{ .what = .emit, .pk = .flame, .count = 10, .speed = .{ 2.0, 4.8 }, .jitter = 0.52, .s0 = 0.22, .s1 = 0.08, .tex = "fuse_star", .col = .b, .a = 0.78, .k = 1.05, .ramp = .ember },
+            },
+            .field = .{ .tex = "mine_veil", .mask = "blast_smoke", .shell_kind = .ring_band, .ground_tex = "blast_crater", .h = 1.5, .spin = 0.9, .scroll = .{ 1.1, 0.4 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .pillar, .r = 1.1, .h = 3.5, .dur = 0.42, .tex = "fuse_star", .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.80, .k = 1.08 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.2, .r_mul = 0.95, .dur = 0.95, .tex = "mega_sigil", .col = .b, .a = 0.82, .k = 1.08, .toon = true, .ramp = .ember },
+                .{ .what = .shell, .shell_kind = .dome, .r = 1.6, .r_mul = 0.9, .h = 3.4, .dur = 0.50, .tex = "mine_veil", .mask = "blast_smoke", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.80, .k = 1.08 },
+                .{ .what = .emit, .pk = .smoke, .count = 14, .speed = .{ 2.2, 6.0 }, .jitter = 0.60, .s0 = 0.34, .s1 = 0.55, .tex = "bomb_shell", .col = .d, .a = 0.64, .k = 0.90, .ramp = .smoke },
+                .{ .what = .shock, .r = 4.6, .dur = 0.44, .col = .b, .a = 0.80, .k = 1.10, .shake = 0.42 },
+            },
+        },
+    },
+    .hit = .{ .tex = "kaboom_hit", .slash_tex = "fuse_star", .scale = 1.2, .toon = true, .col = .b },
+}

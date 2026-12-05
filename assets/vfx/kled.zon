@@ -1,0 +1,87 @@
+.{
+    .accent = .blood,
+    .textures = .{
+        .{ .name = "beartrap_jaw", .toon = true, .layers = .{
+            .{ .prim = .{ .chain_rune = .{ .links = 4, .thick = 0.08, .ring = 0.76, .runes = 6 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.90, .short = 0.42, .width = 0.11, .jag = 0.42 } }, .op = .add, .weight = 0.58 },
+        } },
+        .{ .name = "pocket_blast", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 7, .long = 0.95, .short = 0.40, .width = 0.10, .core = 0.35, .jag = 0.38 } } },
+            .{ .prim = .{ .smoke = .{ .grow = 0.55, .warp = 0.65, .lumps = 4, .thin = 0.68, .rise = 0.22 } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "feral_frenzy", .toon = true, .layers = .{
+            .{ .prim = .{ .claw_slash = .{ .claws = 4, .curve = 0.42, .gap = 0.18, .len = 0.88 } } },
+            .{ .prim = .{ .swing = .{ .fibres = 11, .edge = 0.15, .reach = 0.84, .teeth = 0.22, .ragged = 0.40 } }, .op = .add, .weight = 0.54 },
+        } },
+        .{ .name = "skaarl_charge", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.34, .head = 0.24, .tail = 1.7, .fibres = 15, .kink = 0.18, .ragged = 0.42 } } },
+            .{ .prim = .{ .smoke = .{ .grow = 0.60, .warp = 0.70, .lumps = 3, .thin = 0.65, .rise = 0.18 } }, .op = .add, .weight = 0.50 },
+        } },
+        .{ .name = "noxian_crest", .toon = true, .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 5, .radial = 6, .web = 0.55, .width = 0.032, .reach = 0.90 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.82, .w = 0.06, .breaks = 0.38, .ticks = 6, .brush = 0.55 } }, .op = .max, .weight = 0.84 },
+        } },
+        .{ .name = "dust_grit", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .grain, .nx = 7, .ny = 5, .sharp = 2.3, .width = 0.085 } } },
+        } },
+        .{ .name = "axe_chop_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.32, .gap = 0.20, .len = 0.86 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 5, .long = 0.88, .short = 0.40, .width = 0.095, .jag = 0.36 } }, .op = .add, .weight = 0.55 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .grip, .tex = "beartrap_jaw", .count = 1, .orbit_r = 0.42, .up = 0.12, .speed = 2.3, .size = 0.26, .spin = 1.7, .col = .b, .toon = true },
+        .{ .pt = .ground, .tex = "noxian_crest", .shell_kind = .ring_band, .orbit_r = 0.0, .up = 0.06, .speed = 1.4, .size = 0.44, .spin = 1.5, .col = .b, .ink = true, .toon = true },
+    },
+    .skills = .{
+        // Q - Bear Trap on a Rope / Pocket Pistol
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.58, .dur = 0.18, .tex = "beartrap_jaw", .col = .b, .col2 = .c, .k = 1.0, .a = 0.78, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.46, .h = 2.1, .dur = 0.25, .tex = "skaarl_charge", .mask = "dust_grit", .distort = true, .col = .b, .col2 = .c, .k = 1.04, .a = 0.80, .ink = true, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .pk = .spark, .pt = .grip, .count = 10, .fwd = 1.3, .speed = .{ 3.5, 7.0 }, .jitter = 0.46, .s0 = 0.20, .tex = "pocket_blast", .col = .b, .col2 = .c, .k = 1.02, .a = 0.76 },
+            },
+            .proj = .{ .tex = "beartrap_jaw", .mask = "dust_grit", .shell_kind = .blade, .r = 0.52, .h = 0.50, .spin = 5.0, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.44, .trail_l = 1.70 },
+            .area = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.15, .h = 0.48, .dur = 0.35, .tex = "beartrap_jaw", .col = .b, .col2 = .c, .k = 1.02, .a = 0.78, .ink = true, .toon = true, .spin = 2.4 },
+            },
+        },
+        // W - Violent Tendencies
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.62, .dur = 0.16, .tex = "feral_frenzy", .col = .b, .col2 = .c, .k = 1.04, .a = 0.80, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.48, .h = 0.40, .tilt = 0.40, .dur = 0.22, .tex = "feral_frenzy", .mask = "dust_grit", .distort = true, .col = .b, .col2 = .c, .k = 1.05, .a = 0.82, .ink = true, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .pk = .cut, .pt = .grip, .count = 10, .fwd = 1.0, .speed = .{ 3.0, 6.5 }, .jitter = 0.48, .s0 = 0.20, .tex = "axe_chop_hit", .col = .b, .col2 = .c, .k = 1.02, .a = 0.76 },
+            },
+        },
+        // E - Jousting
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 2, .dur = 0.28, .col = .b, .a = 0.78 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.55, .h = 0.42, .dur = 0.25, .tex = "feral_frenzy", .mask = "dust_grit", .distort = true, .col = .b, .col2 = .c, .k = 1.04, .a = 0.82, .ink = true, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .pk = .smoke, .pt = .ground, .count = 10, .speed = .{ 2.0, 4.8 }, .jitter = 0.48, .s0 = 0.26, .tex = "pocket_blast", .col = .b, .col2 = .a, .k = 0.94, .a = 0.70 },
+            },
+        },
+        // R - Chaaaaaaaarge!!!
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 3, .dur = 0.42, .col = .b, .a = 0.80 },
+                .{ .what = .shell, .shell_kind = .dome, .pt = .chest, .r = 1.45, .h = 2.0, .dur = 0.48, .tex = "skaarl_charge", .mask = "dust_grit", .distort = true, .col = .b, .col2 = .c, .k = 1.04, .a = 0.78, .ink = true, .toon = true },
+            },
+            .release = .{
+                .{ .what = .fissure, .r = 2.2, .dur = 0.85, .col = .b, .k = 1.02, .a = 0.76, .shake = 0.38 },
+            },
+            .field = .{ .tex = "skaarl_charge", .mask = "dust_grit", .shell_kind = .curtain, .ground_tex = "noxian_crest", .h = 2.2, .spin = 0.8, .scroll = .{ 1.8, 0.4 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .c },
+            .area = .{
+                .{ .what = .stamp, .r = 2.1, .dur = 0.85, .tex = "noxian_crest", .col = .b, .k = 0.95, .a = 0.70, .toon = true, .ramp = .mark },
+            },
+        },
+    },
+    .hit = .{ .tex = "axe_chop_hit", .slash_tex = "feral_frenzy", .scale = 1.12, .toon = true, .col = .b },
+}

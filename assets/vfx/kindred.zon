@@ -1,0 +1,82 @@
+.{
+    .accent = .moon,
+    .textures = .{
+        .{ .name = "lamb_arrow", .toon = true, .layers = .{
+            .{ .prim = .{ .feather_fan = .{ .plumes = 3, .spread = 0.85, .len = 0.92, .width = 0.11 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.20, .head = 0.14, .tail = 1.75, .fibres = 10, .ragged = 0.22 } }, .op = .add, .weight = 0.55 },
+        } },
+        .{ .name = "wolf_frenzy", .toon = true, .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.4, .width = 0.46, .hole = 0.20, .fibres = 18 } } },
+            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.42, .gap = 0.20, .len = 0.86 } }, .op = .add, .rot = 0.32, .weight = 0.52 },
+        } },
+        .{ .name = "respite_sanctuary", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .lotus = .{ .petals = 8, .open = 0.86, .width = 0.20, .core = 0.22 } } },
+            .{ .prim = .{ .veil = .{ .cells = 6, .crack_w = 0.036, .streaks = 10, .base = 0.65, .film = 0.22 } }, .op = .add, .weight = 0.48 },
+        } },
+        .{ .name = "kindred_mark", .toon = true, .layers = .{
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.24, .outer = 0.86, .halo = 0.60 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.045, .breaks = 0.20, .ticks = 8, .tick_len = 0.12 } }, .op = .max },
+        } },
+        .{ .name = "hunter_bow", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.30, .radius = 0.86, .thick = 0.26, .lead = 0.65, .hollow = 0.45, .fibres = 12 } } },
+            .{ .prim = .{ .feather_fan = .{ .plumes = 4, .spread = 1.10, .len = 0.84, .width = 0.11 } }, .op = .add, .scale = 0.72, .weight = 0.45 },
+        } },
+        .{ .name = "spirit_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 6, .ny = 3, .sharp = 2.0, .width = 0.06 } } },
+        } },
+        .{ .name = "arrow_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .feather_fan = .{ .plumes = 3, .spread = 0.90, .len = 0.82, .width = 0.12 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.22, .outer = 0.85, .halo = 0.48 } }, .op = .add, .rot = 0.24, .weight = 0.52 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "wolf_frenzy", .count = 1, .orbit_r = 0.80, .up = 0.30, .speed = 2.1, .size = 0.32, .spin = 1.8, .col = .d, .toon = true },
+        .{ .pt = .head, .tex = "kindred_mark", .count = 1, .orbit_r = 0.52, .up = 0.42, .speed = 1.2, .size = 0.26, .spin = 0.9, .col = .c, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 2, .dur = 0.28, .col = .c },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.35, .h = 0.38, .dur = 0.22, .tex = "hunter_bow", .mask = "spirit_mask", .distort = true, .col = .c, .col2 = .a, .k = 1.02, .a = 0.78, .ink = true, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .pk = .sliver, .pt = .grip, .count = 9, .fwd = 1.0, .speed = .{ 2.8, 6.4 }, .jitter = 0.44, .s0 = 0.18, .tex = "lamb_arrow", .col = .c, .col2 = .a, .k = 1.0, .a = 0.72 },
+            },
+            .proj = .{ .tex = "lamb_arrow", .mask = "spirit_mask", .shell_kind = .blade, .r = 0.42, .h = 0.85, .spin = 2.2, .ink = true, .toon = true, .distort = true, .col = .c, .trail_w = 0.36, .trail_l = 1.6 },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .ground, .r = 2.20, .h = 0.75, .dur = 0.42, .tex = "wolf_frenzy", .mask = "spirit_mask", .distort = true, .col = .d, .col2 = .c, .k = 1.0, .a = 0.74, .ink = true, .toon = true, .spin = 1.8 },
+            },
+            .field = .{ .tex = "wolf_frenzy", .mask = "spirit_mask", .shell_kind = .ring_band, .ground_tex = "kindred_mark", .h = 1.4, .spin = 1.5, .scroll = .{ 1.1, 0.3 }, .mscale = 1.9, .ink = true, .toon = true, .distort = true, .col = .d, .col2 = .c },
+            .area = .{
+                .{ .what = .stamp, .r = 2.0, .dur = 0.75, .tex = "kindred_mark", .col = .c, .col2 = .d, .k = 0.96, .a = 0.66, .toon = true, .ramp = .mark },
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.25, .h = 0.42, .dur = 0.24, .tex = "wolf_frenzy", .col = .d, .col2 = .c, .k = 1.02, .a = 0.76, .ink = true, .toon = true },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 1.10, .fwd = 2.0, .dur = 0.22, .tex = "kindred_mark", .col = .c, .k = 0.98, .a = 0.68, .toon = true },
+            },
+            .proj = .{ .tex = "lamb_arrow", .mask = "spirit_mask", .shell_kind = .beam, .r = 0.46, .h = 1.5, .spin = 2.4, .ink = true, .toon = true, .distort = true, .col = .c, .trail_w = 0.40, .trail_l = 1.7 },
+            .area = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.40, .h = 0.45, .dur = 0.28, .tex = "wolf_frenzy", .col = .d, .col2 = .c, .k = 1.04, .a = 0.80, .ink = true, .toon = true, .ramp = .strike },
+                .{ .what = .shock, .r = 2.2, .dur = 0.30, .col = .c, .k = 1.02, .a = 0.72, .shake = 0.20 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 1.45, .h = 3.2, .dur = 0.45, .tex = "respite_sanctuary", .mask = "spirit_mask", .distort = true, .col = .c, .col2 = .a, .k = 1.04, .a = 0.76, .ink = true, .toon = true },
+            },
+            .field = .{ .tex = "respite_sanctuary", .mask = "spirit_mask", .shell_kind = .dome, .ground_tex = "kindred_mark", .h = 2.5, .spin = 0.7, .scroll = .{ 0.7, 0.35 }, .mscale = 1.7, .ink = true, .toon = true, .distort = true, .col = .c, .col2 = .a },
+            .release = .{
+                .{ .what = .emit, .pk = .star, .pt = .ground, .count = 14, .r = 1.8, .speed = .{ 1.5, 3.8 }, .jitter = 0.48, .s0 = 0.22, .tex = "kindred_mark", .col = .c, .col2 = .a, .k = 1.0, .a = 0.72 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 2.3, .dur = 1.10, .tex = "respite_sanctuary", .col = .c, .col2 = .a, .k = 1.0, .a = 0.70, .toon = true, .ramp = .mark },
+                .{ .what = .shock, .r = 3.2, .dur = 0.36, .col = .c, .k = 1.02, .a = 0.74, .shake = 0.22 },
+            },
+        },
+    },
+    .hit = .{ .tex = "arrow_hit", .slash_tex = "lamb_arrow", .scale = 1.12, .toon = true, .col = .c },
+}

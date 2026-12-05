@@ -1,0 +1,99 @@
+.{
+    .accent = .sprout,
+    .textures = .{
+        .{ .name = "warden_chain", .toon = true, .layers = .{
+            .{ .prim = .{ .chain_rune = .{ .links = 6, .thick = 0.085, .ring = 0.84, .runes = 8 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.35, .radius = 0.76, .thick = 0.24, .teeth = 0.22, .fibres = 12 } }, .op = .add, .scale = 0.82, .weight = 0.58 },
+        } },
+        .{ .name = "soul_lantern", .toon = true, .layers = .{
+            .{ .prim = .{ .lotus = .{ .petals = 6, .open = 0.65, .width = 0.20, .core = 0.28 } } },
+            .{ .prim = .{ .chain_rune = .{ .links = 4, .thick = 0.06, .ring = 0.88, .runes = 6 } }, .op = .max, .rot = 0.52 },
+            .{ .prim = .{ .glow = .{ .power = 2.0, .breakup = 0.30, .wisps = 6 } }, .op = .add, .weight = 0.48 },
+        } },
+        .{ .name = "flay_scythe", .toon = true, .layers = .{
+            .{ .prim = .{ .swing = .{ .fibres = 14, .edge = 0.14, .reach = 0.88, .teeth = 0.20, .hollow = 0.28, .ragged = 0.35 } } },
+            .{ .prim = .{ .chain_rune = .{ .links = 4, .thick = 0.065, .ring = 0.82, .runes = 6 } }, .op = .add, .scale = 0.80, .weight = 0.48 },
+        } },
+        .{ .name = "box_wall", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.048, .streaks = 14, .base = 0.78, .film = 0.32 } } },
+            .{ .prim = .{ .chain_rune = .{ .links = 6, .thick = 0.075, .ring = 0.86, .runes = 10 } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "soul_wisp", .toon = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.45, .warp = 0.55, .lumps = 3, .thin = 0.72, .rise = 0.26 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.4, .breakup = 0.38, .wisps = 5 } }, .op = .add, .weight = 0.62 },
+        } },
+        .{ .name = "spectral_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 6, .ny = 4, .sharp = 2.3, .width = 0.06 } } },
+        } },
+        .{ .name = "warden_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .chain_rune = .{ .links = 4, .thick = 0.07, .ring = 0.78, .runes = 6 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.90, .short = 0.42, .width = 0.085, .jag = 0.34 } }, .op = .add, .weight = 0.55 },
+        } },
+    },
+    .signature = .{
+        .{ .pt = .chest, .tex = "soul_wisp", .count = 3, .orbit_r = 0.82, .up = 0.30, .speed = 1.65, .size = 0.28, .spin = 1.4, .col = .b, .toon = true },
+        .{ .pt = .ground, .tex = "warden_chain", .shell_kind = .ring_band, .orbit_r = 0.94, .up = 0.12, .speed = 0.95, .size = 0.34, .spin = 0.8, .col = .b, .ink = true, .toon = true },
+    },
+    .skills = .{
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 2, .dur = 0.30, .col = .b, .k = 1.0, .a = 0.74 },
+                .{ .what = .sprite, .pt = .grip, .r = 0.64, .dur = 0.24, .tex = "warden_chain", .col = .b, .k = 1.02, .a = 0.78, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.50, .h = 1.75, .dur = 0.26, .tex = "warden_chain", .mask = "spectral_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .k = 1.04, .a = 0.80, .ramp = .strike },
+                .{ .what = .emit, .pk = .spark, .pt = .grip, .count = 10, .fwd = 1.1, .speed = .{ 2.5, 5.5 }, .jitter = 0.46, .s0 = 0.22, .tex = "soul_wisp", .col = .b, .col2 = .c, .k = 1.0, .a = 0.74 },
+            },
+            .proj = .{ .tex = "warden_chain", .mask = "spectral_mask", .shell_kind = .beam, .r = 0.52, .h = 1.75, .spin = 2.4, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.50, .trail_l = 1.85 },
+            .on_hit = .{
+                .{ .what = .stamp, .r = 1.15, .dur = 0.65, .tex = "warden_chain", .col = .b, .k = 0.98, .a = 0.72, .toon = true, .ramp = .mark },
+                .{ .what = .sprite, .pt = .chest, .r = 1.05, .dur = 0.26, .tex = "warden_hit", .col = .b, .k = 1.02, .a = 0.78, .toon = true },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.58, .dur = 0.20, .tex = "soul_lantern", .col = .b, .k = 1.0, .a = 0.76, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .dome, .r = 1.4, .h = 2.0, .fwd = 2.0, .dur = 0.50, .tex = "soul_lantern", .mask = "spectral_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .k = 1.02, .a = 0.76, .spin = 0.8 },
+                .{ .what = .stamp, .r = 1.4, .fwd = 2.0, .dur = 0.65, .tex = "soul_lantern", .col = .b, .k = 0.98, .a = 0.72, .toon = true },
+                .{ .what = .emit, .pk = .glow, .fwd = 2.0, .count = 10, .r = 1.0, .speed = .{ 1.5, 3.5 }, .jitter = 0.45, .s0 = 0.24, .tex = "soul_wisp", .col = .b, .col2 = .c, .k = 1.0, .a = 0.72 },
+            },
+            .field = .{ .tex = "box_wall", .mask = "spectral_mask", .shell_kind = .dome, .ground_tex = "soul_lantern", .h = 2.1, .spin = 0.7, .scroll = .{ 0.9, 0.3 }, .mscale = 1.7, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
+            .area = .{
+                .{ .what = .stamp, .r = 1.35, .dur = 0.60, .tex = "soul_lantern", .col = .b, .k = 0.98, .a = 0.70, .toon = true },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 1.5, .fwd = 0.8, .dur = 0.28, .tex = "flay_scythe", .col = .b, .k = 0.98, .a = 0.70, .toon = true },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.8, .h = 0.50, .dur = 0.28, .tex = "flay_scythe", .mask = "spectral_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .k = 1.04, .a = 0.80, .ramp = .strike },
+                .{ .what = .fissure, .r = 1.9, .fwd = 0.8, .dur = 0.55, .col = .b, .k = 1.0, .a = 0.72 },
+                .{ .what = .emit, .pk = .sliver, .count = 12, .fwd = 0.9, .r = 1.1, .speed = .{ 2.5, 6 }, .jitter = 0.48, .s0 = 0.24, .tex = "warden_hit", .col = .b, .col2 = .d, .k = 1.0, .a = 0.74 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.6, .dur = 0.65, .tex = "flay_scythe", .col = .b, .k = 1.0, .a = 0.72, .toon = true, .ramp = .mark },
+                .{ .what = .shock, .r = 2.6, .dur = 0.30, .col = .b, .k = 1.02, .a = 0.72 },
+            },
+        },
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 2.2, .dur = 0.40, .tex = "warden_chain", .col = .b, .k = 1.0, .a = 0.74, .toon = true },
+                .{ .what = .shell, .shell_kind = .ring_band, .r = 2.2, .h = 0.75, .dur = 0.38, .tex = "warden_chain", .ink = true, .toon = true, .col = .b, .col2 = .d, .k = 1.02, .a = 0.76 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .curtain, .r = 2.4, .h = 3.0, .dur = 0.65, .tex = "box_wall", .mask = "spectral_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .k = 1.05, .a = 0.80, .spin = 0.35, .shake = 0.30 },
+                .{ .what = .shell, .shell_kind = .pillar, .r = 1.2, .h = 3.4, .dur = 0.42, .tex = "box_wall", .mask = "spectral_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .k = 1.02, .a = 0.74 },
+                .{ .what = .emit, .pk = .smoke, .count = 14, .r = 1.8, .speed = .{ 1.5, 4.5 }, .jitter = 0.54, .s0 = 0.30, .tex = "soul_wisp", .col = .b, .col2 = .d, .k = 0.98, .a = 0.70 },
+            },
+            .field = .{ .tex = "box_wall", .mask = "spectral_mask", .shell_kind = .curtain, .ground_tex = "warden_chain", .h = 3.0, .spin = 0.35, .scroll = .{ 1.0, 0.25 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .d },
+            .area = .{
+                .{ .what = .stamp, .r = 2.2, .dur = 0.85, .tex = "box_wall", .col = .b, .k = 1.0, .a = 0.74, .toon = true, .ramp = .mark },
+                .{ .what = .shock, .r = 3.0, .dur = 0.34, .col = .b, .k = 1.02, .a = 0.74 },
+            },
+        },
+    },
+    .hit = .{ .tex = "warden_hit", .slash_tex = "flay_scythe", .scale = 1.15, .toon = true, .col = .b },
+}

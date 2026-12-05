@@ -7,6 +7,8 @@ const game = @import("game.zig");
 const types = @import("types.zig");
 const abilities = @import("abilities.zig");
 const movement = @import("movement.zig");
+const effect = @import("effect.zig");
+const kit_api = @import("kit_api.zig");
 const kits = @import("kits.zig");
 
 const Game = game.Game;
@@ -153,15 +155,10 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             const st = g.w.get(e, .stats).?.*;
             const ri = std.math.clamp(k.cage_rank, 1, 3) - 1;
             const zone_dmg = (tune.cage_dmg[ri] + 0.50 * st.ap) * 0.5;
-            var q = g.w.query(&.{ .unit, .pos, .health });
-            while (q.next()) |r| {
-                const tu = r.get(.unit);
-                if (tu.kind.structure() or !g.targetable(r.e, team)) continue;
-                const dist = r.get(.pos).p.dist(k.cage_p);
-                if (dist <= tune.cage_r + tu.radius) {
-                    g.hit(.{ .src = e, .dst = r.e, .amount = zone_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .plume_r });
-                    if (g.w.get(r.e, .buffs)) |tb| tb.add(.{ .kind = .slow, .value = tune.cage_slow[ri], .time = tune.cage_slow_dur[ri] });
-                }
+            const hits = effect.queryCircle(g, e, team, k.cage_p, tune.cage_r, .{});
+            for (hits.slice()) |dst| {
+                g.hit(.{ .src = e, .dst = dst, .amount = zone_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .plume_r });
+                _ = effect.applyCc(g, e, dst, .slow, tune.cage_slow_dur[ri], tune.cage_slow[ri]);
             }
         }
         if (k.cage_t <= 0) k.cage_t = 0;
@@ -181,35 +178,34 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
     return false;
 }
 
-pub fn special(g: *Game, e: Entity, a: *const Ability, dmg: f32, cursor: Vec2) void {
-    switch (a.style) {
-        .plume_q => castQ(g, e, a, dmg, cursor),
-        .plume_w => beginW(g, e, cursor),
-        .plume_e => castE(g, e, a, cursor),
+pub fn special(ctx: kit_api.CastCtx) void {
+    switch (ctx.spell.def.style) {
+        .plume_q => castQ(ctx),
+        .plume_w => beginW(ctx),
+        .plume_e => castE(ctx),
         else => {},
     }
 }
 
-fn castQ(g: *Game, e: Entity, a: *const Ability, dmg: f32, cursor: Vec2) void {
-    const h = g.w.get(e, .hero).?;
+fn castQ(ctx: kit_api.CastCtx) void {
+    const g = ctx.g;
+    const e = ctx.e;
+    const h = ctx.h;
+    const a = ctx.spell.def;
     const k = &h.kit.plume;
     const pos = g.w.get(e, .pos).?;
     const u = g.w.get(e, .unit).?;
-    const st = g.w.get(e, .stats).?.*;
+    const st = ctx.stats;
     const m = g.w.get(e, .mover).?;
 
+    const candidates = effect.queryCircle(g, e, u.team, pos.p, a.range, .{});
     var best: Entity = .none;
     var bd: f32 = 1e9;
-    var q = g.w.query(&.{ .unit, .pos, .health });
-    while (q.next()) |r| {
-        const tu = r.get(.unit);
-        if (tu.kind.structure() or !g.targetable(r.e, u.team)) continue;
-        const tp = r.get(.pos).p;
-        if (tp.dist(pos.p) > a.range + tu.radius) continue;
-        const cd = tp.dist(cursor);
+    for (candidates.slice()) |cand| {
+        const cd = g.w.get(cand, .pos).?.p.dist(ctx.cursor);
         if (cd < bd) {
             bd = cd;
-            best = r.e;
+            best = cand;
         }
     }
     if (best.isNone()) {
@@ -223,7 +219,7 @@ fn castQ(g: *Game, e: Entity, a: *const Ability, dmg: f32, cursor: Vec2) void {
     if (end.dist(pos.p) > 20) movement.dashTo(m, pos.p, end, 1900, 255);
     pos.face = tp.sub(pos.p).norm().angle();
 
-    var final_dmg = dmg;
+    var final_dmg = ctx.dmg;
     if (tu.kind == .melee or tu.kind == .ranged or tu.kind == .siege) final_dmg *= 0.60;
     const thp = g.w.get(best, .health).?;
     const killed = thp.hp <= combatMitigateApprox(final_dmg, tu.kind, g.w.get(best, .stats).?.*, st);
@@ -231,10 +227,7 @@ fn castQ(g: *Game, e: Entity, a: *const Ability, dmg: f32, cursor: Vec2) void {
     g.hit(.{ .src = e, .dst = best, .amount = final_dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .plume_q });
     addStack(h);
 
-    const heal_v = 15.0 + 0.20 * st.ap;
-    const hp = g.w.get(e, .health).?;
-    hp.hp = @min(hp.max, hp.hp + heal_v);
-    g.emit(.{ .heal = .{ .p = end, .amount = heal_v } });
+    _ = effect.healUnit(g, e, e, 15.0 + 0.20 * st.ap);
 
     if (killed or marked) h.cd[0] = 0;
 }
@@ -245,14 +238,16 @@ fn combatMitigateApprox(amt: f32, uk: data.UnitKind, dst: data.Stats, src: data.
     return amt * 100.0 / (100.0 + arm);
 }
 
-fn beginW(g: *Game, e: Entity, cursor: Vec2) void {
-    const h = g.w.get(e, .hero).?;
+fn beginW(ctx: kit_api.CastCtx) void {
+    const g = ctx.g;
+    const e = ctx.e;
+    const h = ctx.h;
     const k = &h.kit.plume;
     const pos = g.w.get(e, .pos).?;
-    k.w_dir = cursor.sub(pos.p).norm().angle();
+    k.w_dir = ctx.cursor.sub(pos.p).norm().angle();
     pos.face = k.w_dir;
     k.w_t = tune.w_max_hold;
-    k.w_rank = std.math.clamp(h.rank[1], 1, 5);
+    k.w_rank = std.math.clamp(ctx.spell.rank, 1, 5);
     h.cd[1] = tune.w_min_hold;
     h.cd_max[1] = tune.w_min_hold;
     h.cast_lock = tune.w_max_hold;
@@ -272,34 +267,31 @@ fn releaseW(g: *Game, e: Entity, h: *comp.Hero, frac: f32) void {
     const start = pos.p;
     const end = start.add(dir.mul(a.range));
     const dmg = a.damage(h.kit.plume.w_rank, st) * (1.0 + frac);
-    var hit_any = false;
-    var q = g.w.query(&.{ .unit, .pos, .health });
-    while (q.next()) |r| {
-        const tu = r.get(.unit);
-        if (tu.kind.structure() or !g.targetable(r.e, u.team)) continue;
-        if (Vec2.segDist(r.get(.pos).p, start, end) <= 120.0 + tu.radius) {
-            hit_any = true;
-            g.hit(.{ .src = e, .dst = r.e, .amount = dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .plume_w });
-        }
+    const hits = effect.queryRect(g, e, u.team, start, h.kit.plume.w_dir, a.range, 120.0, .{});
+    for (hits.slice()) |dst| {
+        g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .plume_w });
     }
-    if (hit_any) addStack(h);
+    if (hits.len > 0) addStack(h);
     g.emit(.{ .release = .{ .src = e, .slot = 1, .p = start, .dir = h.kit.plume.w_dir, .a = a } });
     g.emit(.{ .kit = .{ .src = e, .tag = .plume_w, .p = start, .to = end, .seg = @intFromFloat(std.math.clamp(frac * 100.0, 0, 100)) } });
 }
 
-fn castE(g: *Game, e: Entity, a: *const Ability, cursor: Vec2) void {
-    const h = g.w.get(e, .hero).?;
+fn castE(ctx: kit_api.CastCtx) void {
+    const g = ctx.g;
+    const e = ctx.e;
+    const h = ctx.h;
+    const a = ctx.spell.def;
     const k = &h.kit.plume;
     const pos = g.w.get(e, .pos).?.p;
     const u = g.w.get(e, .unit).?;
-    const st = g.w.get(e, .stats).?.*;
-    const d = cursor.sub(pos);
-    const pt = if (d.len() > a.range) pos.add(d.norm().mul(a.range)) else cursor;
+    const st = ctx.stats;
+    const d = ctx.cursor.sub(pos);
+    const pt = if (d.len() > a.range) pos.add(d.norm().mul(a.range)) else ctx.cursor;
 
     if (k.e1_t <= 0) {
         k.e1_p = pt;
         k.e1_t = tune.e_win;
-        k.e1_rank = std.math.clamp(h.rank[2], 1, 5);
+        k.e1_rank = std.math.clamp(ctx.spell.rank, 1, 5);
         h.cd[2] = 0.15;
         h.cd_max[2] = 0.15;
         g.emit(.{ .kit = .{ .src = e, .tag = .plume_e, .p = pt, .seg = 0 } });
@@ -315,36 +307,58 @@ fn castE(g: *Game, e: Entity, a: *const Ability, cursor: Vec2) void {
     const dmg = a.damage(k.e1_rank, st);
     const stun_dur = tune.e_stun[ri];
 
-    var hit_any = false;
-    var q = g.w.query(&.{ .unit, .pos, .health });
-    while (q.next()) |r| {
-        const tu = r.get(.unit);
-        if (tu.kind.structure() or !g.targetable(r.e, u.team)) continue;
-        if (Vec2.segDist(r.get(.pos).p, p1, p2) <= a.radius + tu.radius) {
-            hit_any = true;
-            g.hit(.{ .src = e, .dst = r.e, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .plume_e });
-            if (g.w.get(r.e, .buffs)) |tb| tb.add(.{ .kind = .stun, .time = stun_dur });
-            if (tu.kind == .hero or kits.pyre.isBigWild(tu.kind)) markTarget(k, r.e);
+    const seg_d = p2.sub(p1);
+    const seg_len = seg_d.len();
+    const seg_ang = if (seg_len > 1e-5) seg_d.angle() else 0;
+    const hits = effect.queryRect(g, e, u.team, p1, seg_ang, seg_len, a.radius, .{});
+    for (hits.slice()) |dst| {
+        g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .plume_e });
+        _ = effect.applyCc(g, e, dst, .stun, stun_dur, 1);
+        if (g.w.get(dst, .unit)) |tu| {
+            if (tu.kind == .hero or kits.pyre.isBigWild(tu.kind)) markTarget(k, dst);
         }
     }
-    if (hit_any) addStack(h);
+    if (hits.len > 0) addStack(h);
     g.emit(.{ .kit = .{ .src = e, .tag = .plume_e, .p = p1, .to = p2, .seg = 1 } });
 }
 
 pub fn onRStrike(g: *Game, src: Entity, dst: Entity, dmg: f32) void {
     const h = g.w.get(src, .hero) orelse return;
-    if (h.kind != .plume) return;
-    const k = &h.kit.plume;
     const tu = g.w.get(dst, .unit) orelse return;
     g.hit(.{ .src = src, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .plume_r });
-    addStack(h);
-    if (tu.kind == .hero or kits.pyre.isBigWild(tu.kind)) markTarget(k, dst);
-    if (tu.kind == .hero and k.cage_t <= 0) {
-        const rk = std.math.clamp(h.rank[3], 1, 3);
-        k.cage_rank = rk;
-        k.cage_p = g.w.get(dst, .pos).?.p;
-        k.cage_t = tune.cage_dur[rk - 1];
-        k.cage_tick = 0.01;
-        g.emit(.{ .kit = .{ .src = src, .tag = .plume_cage, .p = k.cage_p } });
+    if (h.kind == .plume) {
+        const k = &h.kit.plume;
+        addStack(h);
+        if (tu.kind == .hero or kits.pyre.isBigWild(tu.kind)) markTarget(k, dst);
+        if (tu.kind == .hero and k.cage_t <= 0) {
+            const rk = std.math.clamp(h.rank[3], 1, 3);
+            k.cage_rank = rk;
+            k.cage_p = g.w.get(dst, .pos).?.p;
+            k.cage_t = tune.cage_dur[rk - 1];
+            k.cage_tick = 0.01;
+            g.emit(.{ .kit = .{ .src = src, .tag = .plume_cage, .p = k.cage_p } });
+        }
+    } else if (tu.kind == .hero) {
+        const has_zone = for (g.fields.list) |f| {
+            if (f.kind == .ground_zone and f.owner.eql(src) and f.left > 0) break true;
+        } else false;
+        if (!has_zone) {
+            const su = g.w.get(src, .unit) orelse return;
+            const st = g.w.get(src, .stats).?.*;
+            const ov_rank = if (h.spell.overrides[3].active and h.spell.overrides[3].origin_hero == .plume)
+                h.spell.overrides[3].rank
+            else
+                @max(1, h.rank[3]);
+            const rk = std.math.clamp(ov_rank, 1, 3);
+            const ri = rk - 1;
+            const zp = g.w.get(dst, .pos).?.p;
+            const zone_dmg = (tune.cage_dmg[ri] + 0.50 * st.ap) * 0.5;
+            _ = g.fields.spawnGroundZone(src, su.team, zp, tune.cage_r, tune.cage_dur[ri], 0.5, zone_dmg, .magic);
+            const hits = effect.queryCircle(g, src, su.team, zp, tune.cage_r, .{});
+            for (hits.slice()) |zdst| {
+                _ = effect.applyCc(g, src, zdst, .slow, tune.cage_slow_dur[ri], tune.cage_slow[ri]);
+            }
+            g.emit(.{ .kit = .{ .src = src, .tag = .plume_cage, .p = zp } });
+        }
     }
 }
