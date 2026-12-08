@@ -1,5 +1,6 @@
-//! Skarner (斯卡纳) — physical/melee juggernaut-tank kit. Spec: docs/wiki/skarner.md.
+//! Skarner (斯卡纳) — physical/melee juggernaut-tank kit. Spec: docs/wiki/skarner/<Q,W,E,R>.webm.
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 const std = c.std;
 const Vec2 = c.Vec2;
 const Game = c.Game;
@@ -13,21 +14,32 @@ const f_w_dmg: usize = 3;
 const f_e_timer: usize = 4;
 const f_e_dmg: usize = 5;
 const f_r_timer: usize = 6;
+const f_q_recast_lock: usize = 7;
+const f_q2_t: usize = 8;
+const f_q2_face: usize = 9;
 
 // DynState u8 slots
 const u_q_charges: usize = 0;
 const u_q_rank: usize = 1;
 const u_e_active: usize = 2; // 0 = idle, 1 = charging, 2 = carrying target
 const u_r_count: usize = 3;
+const u_cast_tele: usize = 4;
+const u_q2_proj: usize = 5;
 
 const q_dur: f32 = 5.0;
-const w_shield_dur: f32 = 1.5;
+const q2_range: f32 = 1000.0;
+const q2_speed: f32 = 1650.0;
+const q2_width: f32 = 110.0;
+const q2_explode_r: f32 = 275.0;
+const w_shield_dur: f32 = 1.8;
 const e_max_dur: f32 = 2.75;
 const e_carry_dur: f32 = 0.55;
 const e_speed: f32 = 520.0;
 const e_turn_rate: f32 = 1.8;
 const r_dur: f32 = 1.5;
-const r_drag_dist: f32 = 145.0;
+const r_drag_dist: f32 = 240.0;
+const r_drag_spread: f32 = 95.0;
+const r_pull_speed: f32 = 1500.0;
 
 pub const def: c.data.HeroDef = .{
     .name = "Skarner",
@@ -61,7 +73,7 @@ pub const def: c.data.HeroDef = .{
     .abilities = .{
         .{
             .name = "破碎大地",
-            .desc = "撕裂地面并强化接下来 3 次普攻：获得 20/25/30/35/40% 攻速，每次附带 10/20/30/40/50 (+90% 额外AD)(+3% 额外生命值) 物理伤害；第 3 次攻击额外造成目标 11% 最大生命值物理伤害。",
+            .desc = "撕裂大地举起巨岩并强化接下来 3 次普攻（或再次施放掷出巨岩引发范围震爆减速 40%）：获得 20/25/30/35/40% 攻速，每次附带 10/20/30/40/50 (+90% 额外AD)(+3% 额外生命值) 物理伤害；第 3 次攻击猛砸地面造成范围伤害与目标 11% 最大生命值物理伤害。",
             .kind = .special,
             .style = .arc_slash,
             .cd = 8.0,
@@ -72,13 +84,19 @@ pub const def: c.data.HeroDef = .{
             .ad = 0.90,
             .dtype = .physical,
             .range = 300,
-            .radius = 300,
-            .windup = 0.12,
+            .radius = q2_explode_r,
+            .speed = q2_speed,
+            .explode = q2_explode_r,
+            .cc = .slow,
+            .cc_amt = 0.40,
+            .cc_dur = 1.0,
+            .windup = 0.25,
             .recover = 0.08,
+            .color = style.vfx_pal.sand,
         },
         .{
             .name = "地震壁垒",
-            .desc = "获得 8% 最大生命值护盾（1.5 秒）；护盾结束或被击破时爆炸，对周围造成 50/70/90/110/130 (+80% AP) 魔法伤害并减速 20%（1 秒）。",
+            .desc = "重踏震击周围造成 50/70/90/110/130 (+80% AP) 魔法伤害并减速 20%（1 秒），同时获得 8% 最大生命值护盾（1.8 秒）。",
             .kind = .special,
             .style = .buff_shield,
             .cd = 10.0,
@@ -93,8 +111,9 @@ pub const def: c.data.HeroDef = .{
             .cc = .slow,
             .cc_amt = 0.20,
             .cc_dur = 1.0,
-            .windup = 0.10,
+            .windup = 0.25,
             .recover = 0.05,
+            .color = style.vfx_pal.sand,
         },
         .{
             .name = "伊克斯塔尔之怒",
@@ -112,12 +131,13 @@ pub const def: c.data.HeroDef = .{
             .radius = 120,
             .cc = .stun,
             .cc_dur = 1.1,
-            .windup = 0.12,
+            .windup = 0.22,
             .recover = 0.08,
+            .color = style.vfx_pal.sand,
         },
         .{
             .name = "穿刺",
-            .desc = "向前方 625 范围穿刺最多 3 名敌人，造成 150/250/350 (+100% AP) 魔法伤害并压制拖拽 1.5 秒。",
+            .desc = "蓄力后向前方 625 范围穿刺最多 3 名敌人，造成 150/250/350 (+100% AP) 魔法伤害并压制拖拽 1.5 秒。",
             .kind = .special,
             .style = .ult_control,
             .cd = 120.0,
@@ -128,11 +148,12 @@ pub const def: c.data.HeroDef = .{
             .ap = 1.0,
             .dtype = .magic,
             .range = 625,
-            .radius = 150,
+            .radius = 155,
             .cc = .suppress,
             .cc_dur = 1.5,
-            .windup = 0.30,
+            .windup = 0.65,
             .recover = 0.15,
+            .color = style.gold,
         },
     },
     .skill_order = .{ 0, 1, 2 },
@@ -196,6 +217,33 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *c.comp.Hero, target: Entity) c
         }
         d.u[u_q_charges] = 0;
         d.f[f_q_timer] = 0;
+        d.f[f_q_recast_lock] = 0;
+
+        // 3rd empowered strike slams boulder in an AOE shockwave
+        const tgt_p = c.posOf(g, target);
+        const my_p = c.posOf(g, e);
+        const face = c.dirTo(my_p, tgt_p).angle();
+        const hits = c.effect.queryCircle(g, e, c.teamOf(g, e), tgt_p, q2_explode_r, .{});
+        for (hits.slice()) |other| {
+            if (other.eql(target)) continue;
+            g.hit(.{
+                .src = e,
+                .dst = other,
+                .amount = extra,
+                .dtype = .physical,
+                .flags = .{ .ability = true },
+                .style = .zone_phys,
+            });
+            _ = c.effect.applyCc(g, e, other, .slow, 1.0, 0.40);
+        }
+        _ = c.effect.applyCc(g, e, target, .slow, 1.0, 0.40);
+        g.emit(.{ .area = .{
+            .p = tgt_p,
+            .dir = face,
+            .radius = q2_explode_r,
+            .a = &def.abilities[0],
+            .src = e,
+        } });
     } else {
         d.u[u_q_charges] -= 1;
     }
@@ -227,6 +275,68 @@ pub fn canCast(g: *Game, e: Entity, h: *const c.comp.Hero, slot: u8, cursor: ?Ve
     return true;
 }
 
+pub fn onAbilityCast(g: *Game, e: Entity, h: *c.comp.Hero, slot: u8) void {
+    _ = g;
+    _ = e;
+    c.dyn(h).u[u_cast_tele] = slot + 1;
+}
+
+pub fn intercept(g: *Game, e: Entity, h: *c.comp.Hero, slot: u8, cursor: Vec2) bool {
+    if (slot != 0) return false;
+    const d = c.dyn(h);
+    if (d.u[u_q_charges] == 0 or d.f[f_q_timer] <= 0 or d.f[f_q_recast_lock] > 0 or d.u[u_e_active] > 0) return false;
+    const pos = g.w.get(e, .pos) orelse return false;
+    const u = g.w.get(e, .unit) orelse return false;
+    const st = if (g.w.get(e, .stats)) |sp| sp.* else def.base;
+    const b = bonusStats(h, st);
+    const rk = c.rankIdx(d.u[u_q_rank], 5);
+    const q2_dmg = 10.0 + 10.0 * @as(f32, @floatFromInt(rk)) + 0.90 * b.ad + 0.03 * b.hp;
+
+    d.u[u_q_charges] = 0;
+    d.f[f_q_timer] = 0;
+    d.f[f_q_recast_lock] = 0;
+
+    const dir = c.dirTo(pos.p, cursor);
+    const ang = dir.angle();
+    pos.face = ang;
+    h.cast_lock = 0.20;
+
+    const start = pos.p.add(dir.mul(u.radius + 18.0));
+    g.emit(.{ .release = .{
+        .src = e,
+        .slot = 0,
+        .p = pos.p,
+        .dir = ang,
+        .a = &def.abilities[0],
+        .variant = 1,
+    } });
+    const proj_e = c.projectile.spawnLinear(g, .{
+        .src = e,
+        .team = u.team,
+        .start = start,
+        .dir = dir,
+        .speed = q2_speed,
+        .range = q2_range,
+        .width = q2_width,
+        .dmg = q2_dmg,
+        .dtype = .physical,
+        .pierce = false,
+        .explode = q2_explode_r,
+        .ability = &def.abilities[0],
+        .color = def.abilities[0].color,
+        .size = 64,
+        .vfx_slot = 0,
+    });
+    if (!proj_e.isNone()) {
+        d.ent[0] = proj_e;
+        d.u[u_q2_proj] = 1;
+        d.f[f_q2_t] = q2_range / q2_speed;
+        d.f[f_q2_face] = ang;
+        d.pt[2] = start;
+    }
+    return true;
+}
+
 pub fn aim(g: *Game, e: Entity, p: Vec2) void {
     const h = g.w.get(e, .hero) orelse return;
     c.dyn(h).pt[1] = p;
@@ -249,26 +359,28 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.slot) {
         0 => {
-            // Q: Shattered Earth — empower next 3 basic attacks + AS buff
+            // Q: Shattered Earth — rip boulder and empower next 3 basic attacks + AS buff
             d.u[u_q_charges] = 3;
             d.u[u_q_rank] = @max(1, ctx.spell.rank);
             d.f[f_q_timer] = q_dur;
+            d.f[f_q_recast_lock] = 0.25;
             if (ctx.g.w.get(ctx.e, .attack)) |at| at.cd = 0;
-            ctx.g.fx(my_pos, .{ .kind = .burst, .dur = 0.30, .radius = 300, .color = ctx.spell.def.color });
         },
         1 => {
-            // W: Seismic Bastion — 8% max HP shield, explodes on expiry/break
+            // W: Seismic Bastion — immediate ground slam shockwave + 8% max HP shield
             const shield_amt = ctx.stats.hp * 0.08;
             c.effect.shieldUnit(ctx.g, ctx.e, shield_amt, w_shield_dur);
             d.f[f_w_timer] = w_shield_dur;
-            d.f[f_w_dmg] = 50.0 + 20.0 * @as(f32, @floatFromInt(rk)) + 0.80 * ctx.stats.ap;
-            ctx.g.fx(my_pos, .{ .kind = .ring, .dur = 0.25, .radius = 220, .color = ctx.spell.def.color });
+            const w_dmg = 50.0 + 20.0 * @as(f32, @floatFromInt(rk)) + 0.80 * ctx.stats.ap;
+            d.f[f_w_dmg] = w_dmg;
+            detonateW(ctx.g, ctx.e, ctx.h, w_dmg);
         },
         2 => {
             // E: Ixtal's Impact — unstoppable charge through walls
             const b = bonusStats(ctx.h, ctx.stats);
             const e_dmg = 30.0 + 30.0 * @as(f32, @floatFromInt(rk)) + 1.20 * b.ad + 0.06 * ctx.stats.hp;
             const dir = c.dirTo(my_pos, ctx.cursor);
+            d.u[u_q2_proj] = 0;
             d.u[u_e_active] = 1;
             d.f[f_e_timer] = e_max_dur;
             d.f[f_e_dmg] = e_dmg;
@@ -281,14 +393,21 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             if (ctx.g.w.get(ctx.e, .order)) |o| o.* = .{};
             if (ctx.g.w.get(ctx.e, .mover)) |m| c.movement.stop(m);
             if (ctx.g.w.get(ctx.e, .pos)) |pos| pos.face = dir.angle();
-            ctx.g.fx(my_pos, .{ .kind = .arrow, .dur = 0.4, .radius = 280, .dir = dir.angle(), .color = ctx.spell.def.color });
         },
         3 => {
-            // R: Impale — suppress and drag up to 3 enemies
+            // R: Impale — suppress and drag up to 3 enemies with tethers
             const r_rk = c.rankIdx(ctx.spell.rank, 3);
             const r_dmg = 150.0 + 100.0 * @as(f32, @floatFromInt(r_rk)) + 1.0 * ctx.stats.ap;
             const dir = c.dirTo(my_pos, ctx.cursor);
-            const hits = c.effect.queryRect(ctx.g, ctx.e, c.teamOf(ctx.g, ctx.e), my_pos, dir.angle(), 625.0, 150.0, .{});
+            const hits = c.effect.queryRect(ctx.g, ctx.e, c.teamOf(ctx.g, ctx.e), my_pos, dir.angle(), ctx.spell.def.range, ctx.spell.def.radius, .{});
+
+            ctx.g.emit(.{ .area = .{
+                .p = my_pos,
+                .dir = dir.angle(),
+                .radius = ctx.spell.def.range,
+                .a = ctx.spell.def,
+                .src = ctx.e,
+            } });
 
             var picked: [3]Entity = @splat(.none);
             var n: u8 = 0;
@@ -312,8 +431,10 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 }
             }
 
+            ctx.g.fields.clearSlot(ctx.g, ctx.e, 3);
             d.u[u_r_count] = n;
             d.f[f_r_timer] = if (n > 0) r_dur else 0;
+            const my_team = c.teamOf(ctx.g, ctx.e);
             for (0..3) |i| {
                 if (i < n) {
                     const tgt = picked[i];
@@ -327,11 +448,16 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                         .style = ctx.spell.def.style,
                     });
                     _ = c.effect.applyCc(ctx.g, ctx.e, tgt, .suppress, r_dur, 0);
+                    if (ctx.g.fields.spawnTether(ctx.e, tgt, my_team, my_pos, 900.0, r_dur, 0, .magic)) |f_idx| {
+                        var tf = &ctx.g.fields.list[f_idx];
+                        tf.slot = 3;
+                        tf.follow_owner = true;
+                        tf.resolve_pull = false;
+                    }
                 } else {
                     d.ent[1 + i] = .none;
                 }
             }
-            ctx.g.fx(my_pos, .{ .kind = .cone, .dur = 0.4, .radius = 625, .dir = dir.angle(), .color = ctx.spell.def.color });
         },
         else => {},
     }
@@ -350,7 +476,13 @@ fn finishCharge(g: *Game, e: Entity, h: *c.comp.Hero, slam_target: Entity) void 
             .style = .dash_strike,
         });
         _ = c.effect.applyCc(g, e, slam_target, .stun, 1.1, 0);
-        g.fx(c.posOf(g, slam_target), .{ .kind = .burst, .dur = 0.35, .radius = 180, .color = def.abilities[2].color });
+        g.emit(.{ .area = .{
+            .p = c.posOf(g, slam_target),
+            .dir = d.pt[0].angle(),
+            .radius = 220.0,
+            .a = &def.abilities[2],
+            .src = e,
+        } });
     }
     pos.p = c.kits.clampPos(g, e, g.nav.snap(pos.p));
     if (g.w.get(e, .buffs)) |b| b.remove(.unstoppable);
@@ -359,22 +491,71 @@ fn finishCharge(g: *Game, e: Entity, h: *c.comp.Hero, slam_target: Entity) void 
     d.ent[0] = .none;
 }
 
-fn detonateW(g: *Game, e: Entity, h: *c.comp.Hero) void {
-    const d = c.dyn(h);
-    const dmg = d.f[f_w_dmg];
-    d.f[f_w_timer] = 0;
-    d.f[f_w_dmg] = 0;
+fn detonateW(g: *Game, e: Entity, h: *c.comp.Hero, dmg: f32) void {
     const a = &def.abilities[1];
     const my_pos = c.posOf(g, e);
+    const face = if (g.w.get(e, .pos)) |ps| ps.face else 0;
     _ = c.circleHit(g, e, my_pos, a.radius, a, dmg, .slow, 1.0, 0.20, .{});
-    g.fx(my_pos, .{ .kind = .ring, .dur = 0.35, .radius = a.radius, .color = a.color });
+    g.emit(.{ .area = .{
+        .p = my_pos,
+        .dir = face,
+        .radius = a.radius,
+        .a = a,
+        .src = e,
+    } });
+    c.dyn(h).f[f_w_dmg] = 0;
 }
 
 pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const d = c.dyn(h);
 
+    if (d.u[u_cast_tele] != 0) {
+        const slot = d.u[u_cast_tele] - 1;
+        d.u[u_cast_tele] = 0;
+        if (h.cast.slot == slot and h.cast.t > 0) {
+            const pos = c.posOf(g, e);
+            const team = c.teamOf(g, e);
+            const dir = c.dirTo(pos, h.cast.at);
+            const ang = dir.angle();
+            switch (slot) {
+                1 => g.fx(pos, .{
+                    .kind = .telegraph_ring,
+                    .dur = h.cast.t + c.dt,
+                    .radius = def.abilities[1].radius,
+                    .team = team,
+                    .color = def.abilities[1].color,
+                }),
+                2 => g.fx(pos, .{
+                    .kind = .telegraph_rect,
+                    .dur = h.cast.t + c.dt,
+                    .radius = 360.0,
+                    .width = def.abilities[2].radius,
+                    .dir = ang,
+                    .to = pos.add(dir.mul(360.0)),
+                    .team = team,
+                    .color = def.abilities[2].color,
+                }),
+                3 => g.fx(pos, .{
+                    .kind = .telegraph_rect,
+                    .dur = h.cast.t + c.dt,
+                    .radius = def.abilities[3].range,
+                    .width = def.abilities[3].radius,
+                    .dir = ang,
+                    .to = pos.add(dir.mul(def.abilities[3].range)),
+                    .team = team,
+                    .color = def.abilities[3].color,
+                }),
+                else => {},
+            }
+        }
+    }
+
     if (d.f[f_passive_ms_t] > 0) {
         d.f[f_passive_ms_t] = @max(0.0, d.f[f_passive_ms_t] - c.dt);
+    }
+
+    if (d.f[f_q_recast_lock] > 0) {
+        d.f[f_q_recast_lock] = @max(0.0, d.f[f_q_recast_lock] - c.dt);
     }
 
     if (d.f[f_q_timer] > 0) {
@@ -385,11 +566,39 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
+    if (d.u[u_q2_proj] == 1) {
+        if (d.u[u_e_active] > 0 or d.ent[0].isNone()) {
+            d.u[u_q2_proj] = 0;
+        } else if (g.w.get(d.ent[0], .pos)) |pp| {
+            d.pt[2] = pp.p;
+            d.f[f_q2_t] = @max(0.0, d.f[f_q2_t] - c.dt);
+        } else {
+            d.u[u_q2_proj] = 0;
+            d.ent[0] = .none;
+            // Explode at max range if projectile expired without hitting an enemy
+            if (d.f[f_q2_t] <= c.dt * 2.5) {
+                const a = &def.abilities[0];
+                const st = if (g.w.get(e, .stats)) |sp| sp.* else def.base;
+                const b = bonusStats(h, st);
+                const rk = c.rankIdx(d.u[u_q_rank], 5);
+                const q2_dmg = 10.0 + 10.0 * @as(f32, @floatFromInt(rk)) + 0.90 * b.ad + 0.03 * b.hp;
+                _ = c.circleHit(g, e, d.pt[2], q2_explode_r, a, q2_dmg, .slow, 1.0, 0.40, .{});
+                g.emit(.{ .area = .{
+                    .p = d.pt[2],
+                    .dir = d.f[f_q2_face],
+                    .radius = q2_explode_r,
+                    .a = a,
+                    .src = e,
+                } });
+            }
+        }
+    }
+
     if (d.f[f_w_timer] > 0) {
         d.f[f_w_timer] -= c.dt;
         const shield_broken = if (g.w.get(e, .health)) |hp| hp.shield <= 0.1 else false;
         if (d.f[f_w_timer] <= 0 or shield_broken) {
-            detonateW(g, e, h);
+            d.f[f_w_timer] = 0;
         }
     }
 
@@ -447,14 +656,26 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     if (d.f[f_r_timer] > 0) {
         d.f[f_r_timer] -= c.dt;
         if (g.w.get(e, .pos)) |pos| {
-            const drag_p = pos.p.add(Vec2.fromAngle(pos.face).mul(r_drag_dist));
-            for (0..d.u[u_r_count]) |i| {
+            const fwd = Vec2.fromAngle(pos.face);
+            const perp = Vec2.init(-fwd.y, fwd.x);
+            const n = d.u[u_r_count];
+            const mid: f32 = @as(f32, @floatFromInt(n -| 1)) * 0.5;
+            for (0..n) |i| {
                 const tgt = d.ent[1 + i];
                 if (g.aliveUnit(tgt) == null) continue;
                 const still_suppressed = if (g.w.get(tgt, .buffs)) |tb| tb.has(.suppress) else false;
                 if (!still_suppressed) continue;
+                const lat = (@as(f32, @floatFromInt(i)) - mid) * r_drag_spread;
+                const drag_p = pos.p.add(fwd.mul(r_drag_dist)).add(perp.mul(lat));
                 if (g.w.get(tgt, .pos)) |tp| {
-                    tp.p = c.kits.clampPos(g, tgt, g.nav.snap(drag_p));
+                    const target_p = c.kits.clampPos(g, tgt, g.nav.snap(drag_p));
+                    const delta = target_p.sub(tp.p);
+                    const dist = delta.len();
+                    const max_step = r_pull_speed * c.dt;
+                    tp.p = if (dist > max_step)
+                        c.kits.clampPos(g, tgt, g.nav.snap(tp.p.add(delta.mul(max_step / dist))))
+                    else
+                        target_p;
                 }
                 if (g.w.get(tgt, .mover)) |tm| c.movement.stop(tm);
             }
@@ -463,14 +684,15 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
             d.f[f_r_timer] = 0;
             d.u[u_r_count] = 0;
             for (1..4) |idx| d.ent[idx] = .none;
+            g.fields.clearSlot(g, e, 3);
         }
     }
 }
 
 pub fn aiCombo(g: *Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec2, slot: u8, a: *const c.data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const c.comp.Health) bool {
-    _ = h;
     _ = st;
     _ = ehp;
+    const d = c.dynConst(h);
     switch (slot) {
         3 => if (dist <= a.range * 0.9) {
             g.command(e, .{ .cast = .{ .slot = 3, .at = tp.add(vel.mul(0.15)) } });
@@ -480,7 +702,10 @@ pub fn aiCombo(g: *Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec2,
             g.command(e, .{ .cast = .{ .slot = 2, .at = tp.add(vel.mul(0.25)) } });
             return true;
         },
-        0 => if (dist <= a.range + 60) {
+        0 => if (d.u[u_q_charges] > 0 and d.f[f_q_recast_lock] <= 0 and dist > 260 and dist <= q2_range * 0.9) {
+            g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(vel.mul(0.20)) } });
+            return true;
+        } else if (d.u[u_q_charges] == 0 and dist <= a.range + 60) {
             g.command(e, .{ .cast = .{ .slot = 0, .at = p } });
             return true;
         },
@@ -522,7 +747,7 @@ test "skarner P/Q/W/E/R mechanics" {
     const dhp = g.w.get(dummy, .health).?;
     const d_before = dhp.hp;
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6520, .y = 7000 } } });
-    c.runSim(g, 0.25);
+    c.runSim(g, 0.30);
     try std.testing.expect(g.w.get(p, .stats).?.as_pct > base_as + 0.35);
     try std.testing.expect(c.kits.empoweredAttack(g, p));
 
@@ -535,36 +760,61 @@ test "skarner P/Q/W/E/R mechanics" {
     // Passive decays after 1.5s
     c.runSim(g, 1.6);
     try std.testing.expect(g.w.get(p, .stats).?.ms < base_ms + 5.0);
+
+    // Test Q2 recast boulder throw via intercept
+    h.cd[0] = 0;
+    h.mp = g.w.get(p, .stats).?.mp;
+    const d_before_q2 = dhp.hp;
+    g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6520, .y = 7000 } } });
+    c.runSim(g, 0.60);
+    g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6520, .y = 7000 } } });
+    c.runSim(g, 0.35);
+    try std.testing.expect(dhp.hp < d_before_q2);
+    try std.testing.expect(!c.kits.empoweredAttack(g, p));
+
     g.w.kill(dummy);
     g.tick();
 
-    // Test W: shield grants 8% max HP then explodes for magic damage + 20% slow
+    // Test W: windup telegraph_ring -> immediate slam damage + slow + 8% max HP shield
     h.mp = g.w.get(p, .stats).?.mp;
     const foe_hp = g.w.get(foe, .health).?;
     const foe_before_w = foe_hp.hp;
     g.teleport(foe, .{ .x = 6650, .y = 7000 });
     g.tick();
     g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6400, .y = 7000 } } });
-    c.runSim(g, 0.25);
+    c.runSim(g, 0.12);
+    var saw_w_ring = false;
+    var fq_w = g.w.query(&.{.fx});
+    while (fq_w.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring and fr.get(.fx).radius == def.abilities[1].radius) {
+        saw_w_ring = true;
+    };
+    try std.testing.expect(saw_w_ring);
+    c.runSim(g, 0.20);
     try std.testing.expect(g.w.get(p, .health).?.shield > 100.0);
-    // Wait for 1.5s shield expiry explosion
-    c.runSim(g, 1.5);
     try std.testing.expect(foe_hp.hp < foe_before_w);
+    try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
 
-    // Test E: unstoppable charge grabs & stuns foe for 1.1s
+    // Test E: windup telegraph_rect -> unstoppable charge grabs & stuns foe for 1.1s
     h.mp = g.w.get(p, .stats).?.mp;
     g.teleport(p, .{ .x = 6400, .y = 7000 });
     g.teleport(foe, .{ .x = 6680, .y = 7000 });
     g.tick();
     const foe_before_e = foe_hp.hp;
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6800, .y = 7000 } } });
-    c.runSim(g, 0.25);
+    c.runSim(g, 0.10);
+    var saw_e_rect = false;
+    var fq_e = g.w.query(&.{.fx});
+    while (fq_e.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect) {
+        saw_e_rect = true;
+    };
+    try std.testing.expect(saw_e_rect);
+    c.runSim(g, 0.20);
     try std.testing.expect(g.w.get(p, .buffs).?.has(.unstoppable));
     c.runSim(g, 1.35);
     try std.testing.expect(foe_hp.hp < foe_before_e);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
 
-    // Test R: impale suppresses foe and drags while moving
+    // Test R: 0.65s windup telegraph_rect -> impale suppresses foe, spawns tether, and drags while moving
     h.mp = g.w.get(p, .stats).?.mp;
     c.runSim(g, 1.2); // let E stun expire
     g.teleport(p, .{ .x = 6400, .y = 7000 });
@@ -572,9 +822,21 @@ test "skarner P/Q/W/E/R mechanics" {
     g.tick();
     const foe_before_r = foe_hp.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 6600, .y = 7000 } } });
-    c.runSim(g, 0.55);
+    c.runSim(g, 0.25);
+    var saw_r_rect = false;
+    var fq_r = g.w.query(&.{.fx});
+    while (fq_r.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect and fr.get(.fx).radius == def.abilities[3].range) {
+        saw_r_rect = true;
+    };
+    try std.testing.expect(saw_r_rect);
+    c.runSim(g, 0.50);
     try std.testing.expect(foe_hp.hp < foe_before_r);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.suppress));
+    var saw_r_tether = false;
+    for (g.fields.list) |fld| if (fld.kind == .tether and fld.slot == 3 and fld.target.eql(foe)) {
+        saw_r_tether = true;
+    };
+    try std.testing.expect(saw_r_tether);
     const foe_x_before_drag = c.posOf(g, foe).x;
     g.command(p, .{ .move = .{ .x = 6100, .y = 7000 } });
     c.runSim(g, 0.5);

@@ -1,4 +1,5 @@
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 
 const q_mana = [5]f32{ 40, 50, 60, 70, 80 };
 const q_dmg = [5]f32{ 60, 110, 160, 210, 260 };
@@ -14,16 +15,15 @@ const e_mana = [5]f32{ 60, 65, 70, 75, 80 };
 const e_shield = [5]f32{ 80, 130, 180, 230, 280 };
 const re_shield = [4]f32{ 45, 85, 125, 165 };
 
-const tag_rq_proj: u8 = 81;
 const tag_rq_field: u8 = 82;
 const tag_w_tether: u8 = 83;
+const tag_w_mark: f32 = 83.0;
 
 const rq_proj_size: f32 = 57.0;
-const rq_tracker_dur: f32 = 2.0;
-const rq_field_sentinel: f32 = 1.5;
-const rq_field_dur: f32 = 1.0;
+const rq_field_sentinel: f32 = 2.0;
+const rq_field_dur: f32 = 1.5;
 
-const w_tether_sentinel: f32 = 2.5;
+const w_tether_sentinel: f32 = 2.05;
 const w_tether_dur: f32 = 2.0;
 const w_tether_break: f32 = 825.0;
 const w_range: f32 = 675.0;
@@ -164,6 +164,16 @@ fn renewalHeal(g: *c.Game, e: c.Entity, ap: f32) void {
     _ = c.effect.healUnit(g, e, e, missing * pct);
 }
 
+fn applyKarmaShield(g: *c.Game, src: c.Entity, dst: c.Entity, amount: f32, dur: f32) void {
+    c.effect.shieldUnit(g, dst, amount, dur);
+    const b = g.w.get(dst, .buffs) orelse return;
+    for (&b.list) |*bx| {
+        if (bx.kind == .shield and bx.src.isNone() and bx.time > 0 and bx.value > 0) {
+            bx.src = src;
+        }
+    }
+}
+
 fn findWTarget(g: *c.Game, e: c.Entity, cursor: ?c.Vec2) c.Entity {
     const team = c.teamOf(g, e);
     const my_pos = c.posOf(g, e);
@@ -220,59 +230,64 @@ fn findAllyHeroNear(g: *c.Game, e: c.Entity, cursor: c.Vec2) c.Entity {
 fn spawnSoulflareZone(g: *c.Game, owner: c.Entity, team: u8, center: c.Vec2, burst_dmg: f32) void {
     if (g.fields.spawnGroundZone(owner, team, center, q_radius, rq_field_sentinel, 0, 0, .magic)) |idx| {
         g.fields.list[idx].tag = tag_rq_field;
+        g.fields.list[idx].slot = 0;
         g.fields.list[idx].heal = burst_dmg;
     }
-    g.fx(center, .{ .kind = .ring, .dur = rq_field_dur, .radius = q_radius, .color = def.abilities[0].color });
+    g.fx(center, .{ .kind = .telegraph_ring, .dur = rq_field_dur, .radius = q_radius, .team = team, .color = style.vfx_pal.spectral });
 }
 
-fn tickSoulflareProjectiles(g: *c.Game, e: c.Entity) void {
-    for (&g.fields.list) |*f| {
-        if (f.kind != .ground_zone or f.tag != tag_rq_proj or !f.owner.eql(e)) continue;
+fn tickSoulflareProjectiles(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
+    if (h.kit.dyn.u[0] == 0) return;
 
-        var found_pos: ?c.Vec2 = null;
-        var near_end = false;
-        var pq = g.w.query(&.{ .proj, .pos });
-        while (pq.next()) |pr| {
-            const p = pr.get(.proj);
-            if (p.src.eql(e) and p.size == rq_proj_size) {
-                found_pos = pr.get(.pos).p;
-                near_end = p.left <= p.speed * c.dt * 1.1;
-                break;
-            }
+    var found_pos: ?c.Vec2 = null;
+    var near_end = false;
+    var pq = g.w.query(&.{ .proj, .pos });
+    while (pq.next()) |pr| {
+        const p = pr.get(.proj);
+        if (p.src.eql(e) and p.size == rq_proj_size) {
+            found_pos = pr.get(.pos).p;
+            near_end = p.left <= p.speed * c.dt * 1.1;
+            break;
         }
+    }
 
-        if (found_pos) |fp| {
-            f.p = fp;
-            if (near_end) f.hp_ticks = 1;
-            continue;
-        }
+    if (found_pos) |fp| {
+        h.kit.dyn.pt[0] = fp;
+        if (near_end) h.kit.dyn.u[1] = 1;
+        return;
+    }
 
-        // Projectile finished this tick (hit enemy or reached max range)
-        var explode_p = if (f.hp_ticks == 1) f.p2 else f.p;
-        const hits = c.effect.queryCircle(g, e, f.team, explode_p, q_radius + 100.0, .{});
-        var any_hit_this_tick = false;
-        var best_hit_d: f32 = c.std.math.floatMax(f32);
-        for (hits.slice()) |dst| {
-            if (g.w.get(dst, .health)) |hp| {
-                if (hp.last_hit >= g.time - c.dt * 1.5) {
-                    any_hit_this_tick = true;
-                    const dp = c.posOf(g, dst);
-                    const d = dp.dist(explode_p);
-                    if (d < best_hit_d) {
-                        best_hit_d = d;
-                        explode_p = dp;
-                    }
+    // Projectile finished this tick (hit enemy or reached max range)
+    h.kit.dyn.u[0] = 0;
+    const reached_end = h.kit.dyn.u[1] != 0;
+    h.kit.dyn.u[1] = 0;
+
+    const team = c.teamOf(g, e);
+    var explode_p = if (reached_end) h.kit.dyn.pt[1] else h.kit.dyn.pt[0];
+    const hits = c.effect.queryCircle(g, e, team, explode_p, q_radius + 100.0, .{});
+    var any_hit_this_tick = false;
+    var best_hit_d: f32 = c.std.math.floatMax(f32);
+    for (hits.slice()) |dst| {
+        if (g.w.get(dst, .health)) |hp| {
+            if (hp.last_hit >= g.time - c.dt * 1.5) {
+                any_hit_this_tick = true;
+                const dp = c.posOf(g, dst);
+                const d = dp.dist(explode_p);
+                if (d < best_hit_d) {
+                    best_hit_d = d;
+                    explode_p = dp;
                 }
             }
         }
-        if (f.hp_ticks == 1 and !any_hit_this_tick) {
-            _ = c.circleHit(g, e, explode_p, q_radius, &def.abilities[0], f.half_width, .slow, 1.5, 0.40, .{});
-            g.fx(explode_p, .{ .kind = .burst, .dur = 0.35, .radius = q_radius, .color = def.abilities[0].color });
-            spawnSoulflareZone(g, e, f.team, explode_p, f.heal);
-        } else if (any_hit_this_tick or f.hp_ticks == 1) {
-            spawnSoulflareZone(g, e, f.team, explode_p, f.heal);
-        }
-        f.* = .{};
+    }
+    if (reached_end and !any_hit_this_tick) {
+        _ = c.circleHit(g, e, explode_p, q_radius, &def.abilities[0], h.kit.dyn.f[0], .slow, 1.5, 0.40, .{});
+        g.emit(.{ .area = .{ .p = explode_p, .dir = h.kit.dyn.f[2], .radius = q_radius, .a = &def.abilities[0], .src = e, .variant = 0 } });
+        g.emit(.{ .area = .{ .p = explode_p, .dir = h.kit.dyn.f[2], .radius = q_radius, .a = &def.abilities[0], .src = e, .variant = 1 } });
+        spawnSoulflareZone(g, e, team, explode_p, h.kit.dyn.f[1]);
+    } else if (any_hit_this_tick or reached_end) {
+        g.emit(.{ .area = .{ .p = explode_p, .dir = h.kit.dyn.f[2], .radius = q_radius, .a = &def.abilities[0], .src = e, .variant = 1 } });
+        spawnSoulflareZone(g, e, team, explode_p, h.kit.dyn.f[1]);
     }
 }
 
@@ -282,7 +297,7 @@ fn tickSoulflareZones(g: *c.Game, e: c.Entity) void {
         const elapsed = rq_field_sentinel - f.left;
         if (elapsed >= rq_field_dur) {
             _ = c.circleHit(g, e, f.p, q_radius, &def.abilities[0], f.heal, .none, 0, 0, .{});
-            g.fx(f.p, .{ .kind = .burst, .dur = 0.4, .radius = q_radius, .color = def.abilities[3].color });
+            g.emit(.{ .area = .{ .p = f.p, .dir = 0, .radius = q_radius, .a = &def.abilities[0], .src = e, .variant = 2 } });
             f.* = .{};
             continue;
         }
@@ -293,21 +308,40 @@ fn tickSoulflareZones(g: *c.Game, e: c.Entity) void {
     }
 }
 
+fn updateWMark(g: *c.Game, owner: c.Entity, target: c.Entity, new_time: ?f32) void {
+    const b = g.w.get(target, .buffs) orelse return;
+    var changed = false;
+    for (&b.list) |*bx| {
+        if (bx.kind == .stats and bx.src.eql(owner) and @abs(bx.dur - tag_w_mark) < 0.01) {
+            if (new_time) |nt| {
+                bx.time = nt;
+            } else {
+                bx.* = .{};
+                changed = true;
+            }
+        }
+    }
+    if (changed) b.settle();
+}
+
 fn tickWTethers(g: *c.Game, e: c.Entity, ap: f32) void {
     const my_pos = c.posOf(g, e);
     for (&g.fields.list) |*f| {
-        if (f.kind != .ground_zone or f.tag != tag_w_tether or !f.owner.eql(e)) continue;
+        if (f.kind != .tether or f.tag != tag_w_tether or !f.owner.eql(e)) continue;
         const tu = g.aliveUnit(f.target) orelse {
             if (f.hp_ticks > 0) renewalHeal(g, e, ap);
+            updateWMark(g, e, f.target, null);
             f.* = .{};
             continue;
         };
         if (c.kits.realmIsolated(g, e, f.target)) {
+            updateWMark(g, e, f.target, null);
             f.* = .{};
             continue;
         }
         const tpos = c.posOf(g, f.target);
         if (tpos.dist(my_pos) > w_tether_break) {
+            updateWMark(g, e, f.target, null);
             f.* = .{};
             continue;
         }
@@ -324,12 +358,13 @@ fn tickWTethers(g: *c.Game, e: c.Entity, ap: f32) void {
                 .style = def.abilities[1].style,
             });
             const bonus_root = if (f.hp_ticks > 0) rw_bonus_root[c.rankIdx(f.hp_ticks, 4)] else 0.0;
-            const root_t = f.radius + bonus_root;
+            const root_t = f.cc_dur + bonus_root;
             if (c.effect.applyCc(g, e, f.target, .root, root_t, 0)) {
                 tu.reveal = @max(tu.reveal, root_t);
             }
+            updateWMark(g, e, f.target, root_t);
             if (f.hp_ticks > 0) renewalHeal(g, e, ap);
-            g.fx(tpos, .{ .kind = .burst, .dur = 0.35, .radius = 85, .color = def.abilities[1].color });
+            g.emit(.{ .area = .{ .p = tpos, .dir = tpos.sub(my_pos).angle(), .radius = 120, .a = &def.abilities[1], .src = e } });
             f.* = .{};
         }
     }
@@ -341,7 +376,7 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     if (!u.alive) return;
 
     const ap = if (g.w.get(e, .stats)) |st| st.ap else 0.0;
-    tickSoulflareProjectiles(g, e);
+    tickSoulflareProjectiles(g, e, h);
     tickSoulflareZones(g, e);
     tickWTethers(g, e, ap);
 }
@@ -404,13 +439,15 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     .explode = q_radius,
                     .ability = &def.abilities[0],
                     .size = rq_proj_size,
+                    .vfx_variant = 1,
                 });
-                if (ctx.g.fields.spawnGroundZone(ctx.e, team, start, q_radius, rq_tracker_dur, 0, 0, .magic)) |idx| {
-                    ctx.g.fields.list[idx].tag = tag_rq_proj;
-                    ctx.g.fields.list[idx].p2 = start.add(dir.mul(q_range));
-                    ctx.g.fields.list[idx].half_width = init_dmg;
-                    ctx.g.fields.list[idx].heal = burst_dmg;
-                }
+                ctx.h.kit.dyn.u[0] = 1;
+                ctx.h.kit.dyn.u[1] = 0;
+                ctx.h.kit.dyn.pt[0] = start;
+                ctx.h.kit.dyn.pt[1] = start.add(dir.mul(q_range));
+                ctx.h.kit.dyn.f[0] = init_dmg;
+                ctx.h.kit.dyn.f[1] = burst_dmg;
+                ctx.h.kit.dyn.f[2] = dir.angle();
             } else {
                 _ = c.projectile.spawnLinear(ctx.g, .{
                     .src = ctx.e,
@@ -443,6 +480,9 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .style = ctx.spell.def.style,
             });
             if (ctx.g.w.get(tgt, .unit)) |tu| tu.reveal = @max(tu.reveal, 0.25);
+            if (ctx.g.w.get(tgt, .buffs)) |tb| {
+                tb.add(.{ .kind = .stats, .value = 2.0, .time = w_tether_dur + 0.15, .dur = tag_w_mark, .src = ctx.e });
+            }
 
             var m_rank: u8 = 0;
             if (consumeMantra(ctx.g, ctx.e, ctx.h)) |mr| {
@@ -450,9 +490,13 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 renewalHeal(ctx.g, ctx.e, ctx.stats.ap);
             }
 
-            if (ctx.g.fields.spawnGroundZone(ctx.e, team, my_pos, w_root_dur[wr], w_tether_sentinel, 0, 0, .magic)) |idx| {
+            if (ctx.g.fields.spawnTether(ctx.e, tgt, team, my_pos, w_tether_break, w_tether_sentinel, 0, .magic)) |idx| {
+                ctx.g.fields.list[idx].follow_owner = true;
+                ctx.g.fields.list[idx].dur = w_tether_dur;
+                ctx.g.fields.list[idx].resolve_pull = false;
+                ctx.g.fields.list[idx].slot = ctx.slot;
                 ctx.g.fields.list[idx].tag = tag_w_tether;
-                ctx.g.fields.list[idx].target = tgt;
+                ctx.g.fields.list[idx].cc_dur = w_root_dur[wr];
                 ctx.g.fields.list[idx].heal = half_dmg;
                 ctx.g.fields.list[idx].hp_ticks = m_rank;
             }
@@ -465,35 +509,39 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
             if (consumeMantra(ctx.g, ctx.e, ctx.h)) |mr| {
                 const extra = re_shield[c.rankIdx(mr, 4)] + 0.45 * ctx.stats.ap;
-                c.effect.shieldUnit(ctx.g, tgt, base_shield + extra, e_dur);
+                applyKarmaShield(ctx.g, ctx.e, tgt, base_shield + extra, e_dur);
                 if (ctx.g.w.get(tgt, .buffs)) |tb| {
                     tb.add(.{ .kind = .ms, .value = 0.40, .time = e_dur, .src = ctx.e });
                 }
+                ctx.g.emit(.{ .area = .{ .p = tgt_pos, .dir = tgt_pos.sub(my_pos).angle(), .radius = 140, .a = ctx.spell.def, .src = ctx.e, .variant = 1 } });
                 for (ctx.g.heroes[team]) |ally| {
                     if (ally.eql(tgt)) continue;
                     const au = ctx.g.aliveUnit(ally) orelse continue;
                     if (!ally.eql(ctx.e) and c.kits.realmIsolated(ctx.g, ctx.e, ally)) continue;
-                    if (c.posOf(ctx.g, ally).dist(tgt_pos) - au.radius <= e_spread_radius) {
-                        c.effect.shieldUnit(ctx.g, ally, extra, e_dur);
+                    const ap = c.posOf(ctx.g, ally);
+                    if (ap.dist(tgt_pos) - au.radius <= e_spread_radius) {
+                        applyKarmaShield(ctx.g, ctx.e, ally, extra, e_dur);
                         if (ctx.g.w.get(ally, .buffs)) |ab| {
                             ab.add(.{ .kind = .ms, .value = 0.15, .time = e_dur, .src = ctx.e });
                         }
+                        ctx.g.emit(.{ .area = .{ .p = ap, .dir = ap.sub(tgt_pos).angle(), .radius = 140, .a = ctx.spell.def, .src = ctx.e, .variant = 2 } });
                     }
                 }
-                ctx.g.fx(tgt_pos, .{ .kind = .ring, .dur = 0.4, .radius = e_spread_radius, .color = ctx.spell.def.color });
+                ctx.g.fx(tgt_pos, .{ .kind = .ring, .dur = 0.35, .radius = e_spread_radius, .color = style.vfx_pal.spectral });
             } else {
-                c.effect.shieldUnit(ctx.g, tgt, base_shield, e_dur);
+                applyKarmaShield(ctx.g, ctx.e, tgt, base_shield, e_dur);
                 if (ctx.g.w.get(tgt, .buffs)) |tb| {
                     tb.add(.{ .kind = .ms, .value = 0.40, .time = e_dur, .src = ctx.e });
                 }
-                ctx.g.fx(tgt_pos, .{ .kind = .ring, .dur = 0.35, .radius = 85, .color = ctx.spell.def.color });
+                ctx.g.emit(.{ .area = .{ .p = tgt_pos, .dir = tgt_pos.sub(my_pos).angle(), .radius = 140, .a = ctx.spell.def, .src = ctx.e } });
             }
         },
         3 => {
             if (ctx.g.w.get(ctx.e, .buffs)) |b| {
                 b.add(.{ .kind = .empower, .value = 1.0, .time = mantra_dur, .src = ctx.e });
             }
-            ctx.g.fx(my_pos, .{ .kind = .burst, .dur = 0.4, .radius = 120, .color = ctx.spell.def.color });
+            const face = if (ctx.g.w.get(ctx.e, .pos)) |ps| ps.face else 0;
+            ctx.g.emit(.{ .area = .{ .p = my_pos, .dir = face, .radius = 140, .a = ctx.spell.def, .src = ctx.e } });
         },
         else => {},
     }
@@ -558,8 +606,24 @@ test "karma starts with rank 1 mantra and passive reduces r cooldown on q hit" {
     try c.std.testing.expect(hp_after_init < hp_before);
     try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
 
-    // Wait past 1.0s Soulflare field detonation
-    c.runSim(g, 1.0);
+    var saw_rq_field = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.tag == tag_rq_field and f.slot == 0 and f.owner.eql(player)) {
+            saw_rq_field = true;
+            break;
+        }
+    }
+    try c.std.testing.expect(saw_rq_field);
+
+    var saw_telegraph = false;
+    var fq = g.w.query(&.{.fx});
+    while (fq.next()) |r| if (r.get(.fx).kind == .telegraph_ring) {
+        saw_telegraph = true;
+    };
+    try c.std.testing.expect(saw_telegraph);
+
+    // Wait past 1.5s Soulflare field detonation
+    c.runSim(g, 1.6);
     try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp_after_init);
     try c.std.testing.expect(h.cd[3] < r_cd_start - 7.0);
 }
@@ -588,6 +652,24 @@ test "karma w tethers, roots after 2s, and mantra renewal heals twice" {
     c.runSim(g, 0.4);
     const hp_after_first_heal = g.w.get(player, .health).?.hp;
     try c.std.testing.expect(hp_after_first_heal > hp_start + 50);
+
+    var saw_w_tether = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .tether and f.tag == tag_w_tether and f.slot == 1 and f.owner.eql(player)) {
+            saw_w_tether = true;
+            break;
+        }
+    }
+    try c.std.testing.expect(saw_w_tether);
+
+    var saw_w_mark = false;
+    for (g.w.get(foe, .buffs).?.list) |bx| {
+        if (bx.kind == .stats and bx.src.eql(player) and @abs(bx.dur - tag_w_mark) < 0.01 and @abs(bx.value - 2.0) < 0.02) {
+            saw_w_mark = true;
+            break;
+        }
+    }
+    try c.std.testing.expect(saw_w_mark);
 
     // Wait past 2.0s tether completion
     c.runSim(g, 2.0);
@@ -620,4 +702,13 @@ test "karma e and mantra defiance shield and speed nearby allies" {
     try c.std.testing.expect(g.w.get(player, .buffs).?.has(.ms));
     try c.std.testing.expect(g.w.get(ally, .health).?.shield > 100);
     try c.std.testing.expect(g.w.get(ally, .buffs).?.has(.ms));
+
+    var ally_has_karma_src = false;
+    for (g.w.get(ally, .buffs).?.list) |bx| {
+        if (bx.kind == .shield and bx.src.eql(player)) {
+            ally_has_karma_src = true;
+            break;
+        }
+    }
+    try c.std.testing.expect(ally_has_karma_src);
 }

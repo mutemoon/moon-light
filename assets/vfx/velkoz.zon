@@ -1,95 +1,177 @@
 .{
-    .accent = .storm,
+    .primary = .rose,
+    .accent = .shadow,
     .textures = .{
         .{ .name = "plasma_orb", .toon = true, .layers = .{
-            .{ .prim = .{ .void_eye = .{ .size = 0.76, .pupil_w = 0.12, .lashes = 6, .iris = 0.32 } } },
-            .{ .prim = .{ .crosshair = .{ .ring_r = 0.78, .gap = 0.16, .ticks = 4, .thick = 0.04 } }, .op = .add, .weight = 0.62 },
-            .{ .prim = .{ .star_glyph = .{ .points = 3, .inner = 0.20, .outer = 0.88, .halo = 0.45 } }, .op = .add, .rot = 0.52, .weight = 0.40 },
+            .{ .prim = .{ .glow = .{ .power = 2.0, .breakup = 0.24, .wisps = 5, .squash = 1.0 } } },
+            .{ .prim = .{ .void_eye = .{ .size = 0.78, .pupil_w = 0.12, .lashes = 6, .iris = 0.34 } }, .op = .max, .weight = 0.90 },
         } },
-        .{ .name = "fission_bolt", .toon = true, .layers = .{
-            .{ .prim = .{ .bolt_zig = .{ .jags = 6, .amp = 0.24, .width = 0.055, .forks = 2 } } },
-            .{ .prim = .{ .streak = .{ .width = 0.26, .head = 0.22, .tail = 1.6, .fibres = 12, .ragged = 0.22 } }, .op = .add, .weight = 0.58 },
-            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.78, .chip = 0.22, .long = 0.92 } }, .op = .add, .scale = 0.70, .weight = 0.38 },
+        .{ .name = "fission_bolt", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .bolt_zig = .{ .jags = 6, .amp = 0.22, .width = 0.055, .forks = 2 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.32, .head = 0.18, .tail = 1.85, .fibres = 16, .ragged = 0.18 } }, .op = .add, .weight = 0.64 },
         } },
         .{ .name = "void_rift_crack", .tile_u = true, .toon = true, .layers = .{
-            .{ .prim = .{ .crack = .{ .scale = 6, .radial = 7, .web = 0.58, .width = 0.026, .reach = 0.95 } } },
-            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.038, .streaks = 10, .base = 0.62, .film = 0.20 } }, .op = .add, .weight = 0.48 },
-            .{ .prim = .{ .crosshair = .{ .ring_r = 0.70, .gap = 0.20, .ticks = 6, .thick = 0.035 } }, .op = .add, .weight = 0.44 },
+            .{ .prim = .{ .crack = .{ .scale = 6.0, .radial = 7, .web = 0.58, .width = 0.036, .reach = 0.98 } } },
+            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.040, .streaks = 12, .base = 0.72, .film = 0.24 } }, .op = .add, .weight = 0.54 },
+        } },
+        .{ .name = "rift_fissure", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 5.4, .radial = 8, .web = 0.64, .width = 0.034, .reach = 0.96 } } },
+            .{ .prim = .{ .bolt_zig = .{ .jags = 7, .amp = 0.28, .width = 0.055, .forks = 3 } }, .op = .add, .weight = 0.60 },
         } },
         .{ .name = "tectonic_glyph", .toon = true, .layers = .{
-            .{ .prim = .{ .mirror_hex = .{ .facets = 6, .size = 0.80, .rays = 6, .bevel = 0.08 } } },
-            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.045, .breaks = 0.20, .ticks = 6, .inner = 0.46 } }, .op = .max, .weight = 0.86 },
-            .{ .prim = .{ .crack = .{ .scale = 5, .radial = 6, .web = 0.50, .width = 0.024 } }, .op = .add, .weight = 0.45 },
+            .{ .prim = .{ .crack = .{ .scale = 4.8, .radial = 7, .web = 0.68, .width = 0.036, .reach = 0.96 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 9, .long = 0.96, .short = 0.56, .width = 0.09, .core = 0.34, .jag = 0.38 } }, .op = .add, .weight = 0.68 },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.045, .breaks = 0.35, .ticks = 8, .inner = 0.42 } }, .op = .max, .weight = 0.72 },
         } },
         .{ .name = "disintegrate_ray", .tile_u = true, .toon = true, .layers = .{
-            .{ .prim = .{ .streak = .{ .width = 0.34, .head = 0.26, .tail = 1.85, .fibres = 16, .ragged = 0.18 } } },
-            .{ .prim = .{ .void_eye = .{ .size = 0.66, .pupil_w = 0.09, .lashes = 8, .iris = 0.26 } }, .op = .add, .scale = 0.82, .weight = 0.46 },
-            .{ .prim = .{ .bolt_zig = .{ .jags = 4, .amp = 0.16, .width = 0.048, .forks = 2 } }, .op = .add, .weight = 0.44 },
+            .{ .prim = .{ .streak = .{ .width = 0.58, .head = 0.14, .tail = 2.0, .fibres = 20, .ragged = 0.12 } } },
+            .{ .prim = .{ .veil = .{ .cells = 0, .crack_w = 0.030, .streaks = 18, .base = 0.72, .film = 0.24 } }, .op = .add, .weight = 0.52 },
+            .{ .prim = .{ .bolt_zig = .{ .jags = 6, .amp = 0.20, .width = 0.055, .forks = 2 } }, .op = .add, .weight = 0.50 },
+        } },
+        .{ .name = "deconstruct_mark", .toon = true, .layers = .{
+            .{ .prim = .{ .star_glyph = .{ .points = 3, .inner = 0.22, .outer = 0.90, .halo = 0.52 } } },
+            .{ .prim = .{ .void_eye = .{ .size = 0.64, .pupil_w = 0.10, .lashes = 6, .iris = 0.28 } }, .op = .add, .weight = 0.54 },
+        } },
+        .{ .name = "void_motes", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 3, .sharp = 0.86, .chip = 0.24, .long = 1.25 } } },
+        } },
+        .{ .name = "rift_smoke", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.62, .warp = 0.70, .lumps = 4, .thin = 0.64, .rise = 0.24 } } },
         } },
         .{ .name = "plasma_mask", .tile = true, .layers = .{
             .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 9, .ny = 4, .sharp = 2.6, .width = 0.055 } } },
         } },
+        .{ .name = "ray_flare", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 10, .long = 0.96, .short = 0.44, .width = 0.08, .core = 0.28, .jag = 0.30 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.05, .breaks = 0.18, .ticks = 8 } }, .op = .max, .weight = 0.86 },
+        } },
         .{ .name = "deconstruct_hit", .toon = true, .layers = .{
             .{ .prim = .{ .crosshair = .{ .ring_r = 0.74, .gap = 0.16, .ticks = 4, .thick = 0.04 } } },
-            .{ .prim = .{ .void_eye = .{ .size = 0.68, .pupil_w = 0.10, .lashes = 8, .iris = 0.28 } }, .op = .add, .weight = 0.56 },
-            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.94, .short = 0.42, .jag = 0.28 } }, .op = .add, .weight = 0.48 },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.94, .short = 0.42, .jag = 0.30 } }, .op = .add, .weight = 0.54 },
         } },
     },
-    .signature = .{
-        .{ .pt = .head, .tex = "plasma_orb", .count = 3, .orbit_r = 0.84, .up = 0.32, .speed = 1.5, .size = 0.30, .spin = 1.2, .col = .b, .toon = true },
-        .{ .pt = .chest, .tex = "tectonic_glyph", .shell_kind = .ring_band, .orbit_r = 0.96, .up = 0.16, .speed = 1.9, .size = 0.36, .spin = 1.4, .min_stacks = 3, .col = .b, .ink = true, .toon = true },
-    },
+    .signature = .{},
     .skills = .{
+        // Q: Plasma Fission — neon-magenta plasma bolt that splits perpendicularly
         .{
             .cast = .{
-                .{ .what = .shell, .shell_kind = .ring_band, .pt = .grip, .r = 0.70, .h = 0.35, .dur = 0.24, .tex = "plasma_orb", .col = .b, .a = 0.70, .k = 1.0, .toon = true },
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .fwd = 0.35, .r = 0.65, .h = 0.28, .dur = 0.24, .tex = "plasma_orb", .col = .a, .col2 = .b, .k = 1.25, .a = 0.84, .toon = true, .spin = 3.2 },
+                .{ .what = .sprite, .pt = .chest, .fwd = 0.35, .r = 0.55, .dur = 0.24, .tex = "plasma_orb", .col = .c, .col2 = .a, .k = 1.30, .a = 0.88, .toon = true },
+                .{ .what = .flash, .pt = .chest, .fwd = 0.35, .r = 0.45, .dur = 0.18, .col = .c, .k = 1.25 },
             },
-            .proj = .{ .tex = "fission_bolt", .mask = "plasma_mask", .shell_kind = .sphere, .r = 0.50, .spin = 3.0, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.48, .trail_l = 1.7 },
+            .release = .{
+                .{ .what = .flash, .pt = .chest, .fwd = 0.55, .r = 0.65, .dur = 0.16, .col = .c, .k = 1.35 },
+                .{ .what = .emit, .pk = .spark, .pt = .chest, .fwd = 0.55, .count = 8, .jitter = 0.20, .speed = .{ 3.5, 7.0 }, .s0 = 0.13, .s1 = 0.03, .tex = "void_motes", .col = .a, .col2 = .c, .k = 1.25, .a = 0.88 },
+            },
+            .proj = .{ .tex = "plasma_orb", .mask = "", .shell_kind = null, .r = 0.42, .spin = 3.6, .toon = true, .distort = false, .col = .c, .col2 = .a, .k = 1.45, .a = 0.96, .trail_w = 0.26, .trail_l = 1.5, .emit_pk = .spark, .emit_tex = "void_motes" },
+            .area = .{
+                .{ .what = .flash, .r = 1.15, .dur = 0.18, .col = .c, .k = 1.40 },
+                .{ .what = .sprite, .pt = .ground, .up = 0.9, .r = 1.25, .dur = 0.24, .tex = "ray_flare", .col = .c, .col2 = .a, .k = 1.35, .a = 0.92, .toon = true },
+                .{ .what = .stamp, .rot_rel = 1.5708, .r = 3.00, .h = 0.46, .dur = 0.30, .tex = "fission_bolt", .col = .c, .col2 = .a, .k = 1.40, .a = 0.95, .toon = true, .ramp = .strike },
+                .{ .what = .halo, .at = 0.01, .r = 0.95, .dur = 0.20, .col = .a, .k = 1.30 },
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .radial = true, .count = 12, .jitter = 0.24, .speed = .{ 3.4, 7.2 }, .s0 = 0.16, .s1 = 0.04, .tex = "void_motes", .col = .c, .col2 = .a, .k = 1.28, .a = 0.90 },
+            },
             .on_hit = .{
-                .{ .what = .stamp, .r = 0.95, .dur = 0.50, .tex = "tectonic_glyph", .col = .b, .a = 0.74, .k = 1.04, .toon = true },
-                .{ .what = .emit, .pk = .spark, .count = 10, .jitter = 0.42, .speed = .{ 2.5, 5.5 }, .s0 = 0.22, .a = 0.76, .k = 1.06, .tex = "fission_bolt", .col = .b, .col2 = .a },
-            },
-            .area = .{
-                .{ .what = .stamp, .r = 1.0, .dur = 0.55, .tex = "deconstruct_hit", .col = .b, .a = 0.72, .k = 1.02, .toon = true },
+                .{ .what = .sprite, .pt = .chest, .r = 0.90, .dur = 0.20, .tex = "deconstruct_hit", .col = .c, .col2 = .a, .k = 1.28, .a = 0.92, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 0.75, .dur = 0.14, .col = .c, .k = 1.30 },
+                .{ .what = .emit, .at = 0.02, .pt = .chest, .pk = .spark, .radial = true, .count = 8, .jitter = 0.22, .speed = .{ 2.8, 6.0 }, .s0 = 0.14, .s1 = 0.04, .tex = "void_motes", .col = .a, .col2 = .c, .k = 1.25, .a = 0.88 },
+                .{ .what = .flecks, .at = 0.03, .pt = .chest, .count = 6, .speed = .{ 3.0, 5.8 }, .col = .c, .k = 1.22 },
             },
         },
+        // W: Void Rift — tearing cosmic violet fissure line that erupts twice
         .{
             .cast = .{
-                .{ .what = .fissure, .r = 2.6, .h = 0.65, .fwd = 1.6, .dur = 0.42, .col = .b, .a = 0.74, .k = 1.02 },
+                .{ .what = .flash, .pt = .chest, .fwd = 0.45, .r = 0.62, .dur = 0.14, .col = .a, .k = 1.22 },
             },
             .release = .{
-                .{ .what = .shell, .shell_kind = .curtain, .r = 1.6, .h = 2.0, .fwd = 2.0, .dur = 0.48, .tex = "void_rift_crack", .mask = "plasma_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .a = 0.76, .k = 1.04 },
-            },
-            .field = .{ .tex = "void_rift_crack", .mask = "plasma_mask", .shell_kind = .curtain, .ground_tex = "void_rift_crack", .h = 2.1, .spin = 0.5, .scroll = .{ 1.4, 0.3 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
-            .area = .{
-                .{ .what = .stamp, .r = 1.3, .r_mul = 0.85, .dur = 0.68, .tex = "void_rift_crack", .col = .b, .col2 = .d, .a = 0.74, .k = 1.02, .toon = true },
-                .{ .what = .emit, .pk = .sliver, .count = 11, .jitter = 0.46, .speed = .{ 2.0, 4.8 }, .s0 = 0.20, .a = 0.74, .k = 1.04, .tex = "fission_bolt", .col = .b },
-            },
-        },
-        .{
-            .cast = .{
-                .{ .what = .stamp, .r = 1.05, .r_mul = 0.85, .fwd = 2.2, .dur = 0.45, .tex = "tectonic_glyph", .col = .b, .a = 0.72, .k = 1.0, .toon = true, .ramp = .mark },
+                .{ .what = .stamp, .dk = .strip, .r = 5.5, .h = 0.82, .fwd = 5.5, .dur = 0.80, .col = .d, .a = 0.78, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .r = 5.5, .h = 0.78, .fwd = 5.5, .dur = 0.80, .tex = "void_rift_crack", .col = .a, .col2 = .b, .k = 1.45, .a = 0.92, .toon = true, .ramp = .mark },
+                .{ .what = .fissure, .r = 10.8, .h = 3.8, .fwd = 0.2, .dur = 0.82, .col = .a, .k = 1.32, .a = 0.92 },
+                .{ .what = .shell, .shell_kind = .curtain, .r = 1.8, .h = 1.6, .fwd = 2.2, .dur = 0.78, .tex = "void_rift_crack", .mask = "plasma_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .b, .k = 1.40, .a = 0.82 },
+                .{ .what = .shell, .shell_kind = .curtain, .r = 1.8, .h = 1.6, .fwd = 5.5, .dur = 0.78, .tex = "void_rift_crack", .mask = "plasma_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .b, .k = 1.40, .a = 0.82 },
+                .{ .what = .shell, .shell_kind = .curtain, .r = 1.8, .h = 1.6, .fwd = 8.8, .dur = 0.78, .tex = "void_rift_crack", .mask = "plasma_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .b, .k = 1.40, .a = 0.82 },
+                .{ .what = .emit, .at = 0.05, .pk = .glow, .fwd = 2.4, .count = 8, .jitter = 0.9, .speed = .{ 0.4, 1.4 }, .up_vel = 1.8, .s0 = 0.24, .s1 = 0.08, .tex = "rift_smoke", .col = .b, .col2 = .a, .k = 1.65, .a = 0.78 },
+                .{ .what = .emit, .at = 0.05, .pk = .glow, .fwd = 5.5, .count = 8, .jitter = 0.9, .speed = .{ 0.4, 1.4 }, .up_vel = 1.8, .s0 = 0.24, .s1 = 0.08, .tex = "rift_smoke", .col = .b, .col2 = .a, .k = 1.65, .a = 0.78 },
+                .{ .what = .emit, .at = 0.05, .pk = .glow, .fwd = 8.6, .count = 8, .jitter = 0.9, .speed = .{ 0.4, 1.4 }, .up_vel = 1.8, .s0 = 0.24, .s1 = 0.08, .tex = "rift_smoke", .col = .b, .col2 = .a, .k = 1.65, .a = 0.78 },
             },
             .area = .{
-                .{ .what = .shell, .shell_kind = .pillar, .r = 1.1, .r_mul = 0.80, .h = 2.8, .dur = 0.40, .tex = "tectonic_glyph", .mask = "plasma_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.80, .k = 1.06 },
-                .{ .what = .fissure, .r = 2.2, .h = 0.8, .dur = 0.52, .col = .b, .a = 0.74, .k = 1.02 },
-                .{ .what = .shock, .r = 2.8, .dur = 0.34, .col = .b, .a = 0.72, .k = 1.04, .shake = 0.26 },
+                .{ .what = .stamp, .dk = .strip, .r = 5.5, .h = 0.96, .fwd = 5.5, .dur = 0.65, .col = .d, .a = 0.68, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .r = 5.5, .h = 0.92, .fwd = 5.5, .dur = 0.66, .tex = "rift_fissure", .col = .c, .col2 = .a, .k = 1.45, .a = 0.94, .toon = true, .ramp = .strike },
+                .{ .what = .fissure, .r = 11.0, .h = 4.8, .fwd = 0.1, .dur = 0.64, .col = .c, .k = 1.40, .a = 0.95 },
+                .{ .what = .shell, .shell_kind = .curtain, .r = 1.9, .h = 2.4, .fwd = 2.2, .dur = 0.44, .tex = "rift_fissure", .mask = "plasma_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .b, .k = 1.45, .a = 0.90, .ramp = .strike },
+                .{ .what = .shell, .shell_kind = .curtain, .at = 0.02, .r = 1.9, .h = 2.4, .fwd = 5.5, .dur = 0.44, .tex = "rift_fissure", .mask = "plasma_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .b, .k = 1.45, .a = 0.90, .ramp = .strike },
+                .{ .what = .shell, .shell_kind = .curtain, .at = 0.04, .r = 1.9, .h = 2.4, .fwd = 8.8, .dur = 0.44, .tex = "rift_fissure", .mask = "plasma_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .b, .k = 1.45, .a = 0.90, .ramp = .strike },
+                .{ .what = .shards, .fwd = 2.2, .r = 0.65, .count = 6, .speed = .{ 3.0, 6.2 }, .s0 = 0.16, .col = .a, .k = 1.28 },
+                .{ .what = .shards, .at = 0.02, .fwd = 5.5, .r = 0.65, .count = 6, .speed = .{ 3.2, 6.4 }, .s0 = 0.16, .col = .a, .k = 1.28 },
+                .{ .what = .shards, .at = 0.04, .fwd = 8.8, .r = 0.65, .count = 6, .speed = .{ 3.0, 6.2 }, .s0 = 0.16, .col = .a, .k = 1.28 },
+                .{ .what = .emit, .at = 0.01, .pk = .sliver, .radial = true, .fwd = 2.2, .count = 10, .jitter = 0.40, .speed = .{ 2.4, 5.6 }, .up_vel = 3.2, .s0 = 0.16, .s1 = 0.04, .tex = "void_motes", .col = .c, .col2 = .a, .k = 1.28, .a = 0.88 },
+                .{ .what = .emit, .at = 0.03, .pk = .sliver, .radial = true, .fwd = 5.5, .count = 10, .jitter = 0.40, .speed = .{ 2.4, 5.6 }, .up_vel = 3.2, .s0 = 0.16, .s1 = 0.04, .tex = "void_motes", .col = .c, .col2 = .a, .k = 1.28, .a = 0.88 },
+                .{ .what = .emit, .at = 0.05, .pk = .sliver, .radial = true, .fwd = 8.8, .count = 10, .jitter = 0.40, .speed = .{ 2.4, 5.6 }, .up_vel = 3.2, .s0 = 0.16, .s1 = 0.04, .tex = "void_motes", .col = .c, .col2 = .a, .k = 1.28, .a = 0.88 },
+                .{ .what = .flash, .fwd = 2.2, .r = 1.15, .dur = 0.22, .col = .c, .k = 1.35 },
+                .{ .what = .flash, .at = 0.02, .fwd = 5.5, .r = 1.25, .dur = 0.22, .col = .c, .k = 1.35 },
+                .{ .what = .flash, .at = 0.04, .fwd = 8.8, .r = 1.15, .dur = 0.22, .col = .c, .k = 1.35 },
+                .{ .what = .light, .pt = .ground, .fwd = 5.5, .up = 0.9, .r = 7.0, .dur = 0.36, .col = .a, .k = 1.28 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.85, .dur = 0.20, .tex = "ray_flare", .col = .a, .col2 = .c, .k = 1.28, .a = 0.88, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 0.70, .dur = 0.14, .col = .c, .k = 1.25 },
+                .{ .what = .emit, .at = 0.02, .pt = .chest, .pk = .spark, .radial = true, .count = 6, .jitter = 0.20, .speed = .{ 2.6, 5.4 }, .s0 = 0.14, .s1 = 0.04, .tex = "void_motes", .col = .a, .col2 = .c, .k = 1.25, .a = 0.86 },
             },
         },
+        // E: Tectonic Disruption — circular void telegraph -> crystal eruption knockup
         .{
             .cast = .{
-                .{ .what = .shell, .shell_kind = .ring_band, .pt = .head, .r = 1.4, .h = 0.55, .dur = 0.36, .tex = "plasma_orb", .mask = "plasma_mask", .distort = true, .ink = true, .toon = true, .col = .b, .a = 0.76, .k = 1.04, .spin = 2.4 },
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .fwd = 0.35, .r = 0.75, .h = 0.32, .dur = 0.20, .tex = "tectonic_glyph", .col = .a, .col2 = .b, .k = 1.30, .a = 0.82, .toon = true, .spin = 2.5 },
+                .{ .what = .flash, .pt = .chest, .fwd = 0.35, .r = 0.55, .dur = 0.16, .col = .c, .k = 1.25 },
             },
             .release = .{
-                .{ .what = .shell, .shell_kind = .beam, .pt = .head, .r = 0.75, .h = 3.4, .h_mul = 0.75, .dur = 0.75, .tex = "disintegrate_ray", .mask = "plasma_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.84, .k = 1.10, .ramp = .strike },
-                .{ .what = .emit, .pk = .spark, .count = 14, .pt = .head, .jitter = 0.45, .speed = .{ 3.2, 6.8 }, .s0 = 0.22, .a = 0.76, .k = 1.06, .tex = "fission_bolt", .col = .b, .col2 = .c },
+                .{ .what = .flash, .pt = .chest, .fwd = 0.65, .r = 0.65, .dur = 0.15, .col = .c, .k = 1.32 },
+                .{ .what = .emit, .pk = .spark, .pt = .chest, .fwd = 0.6, .count = 8, .jitter = 0.22, .speed = .{ 4.0, 8.0 }, .s0 = 0.14, .s1 = 0.04, .tex = "void_motes", .col = .a, .col2 = .c, .k = 1.24, .a = 0.86 },
             },
-            .field = .{ .tex = "disintegrate_ray", .mask = "plasma_mask", .shell_kind = .beam, .ground_tex = "tectonic_glyph", .h = 3.2, .spin = 1.6, .scroll = .{ 1.8, 0.2 }, .mscale = 2.0, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
             .area = .{
-                .{ .what = .stamp, .r = 1.3, .r_mul = 0.85, .dur = 0.75, .tex = "tectonic_glyph", .col = .b, .col2 = .d, .a = 0.74, .k = 1.02, .toon = true },
-                .{ .what = .shock, .r = 3.5, .dur = 0.38, .col = .b, .a = 0.74, .k = 1.05, .shake = 0.30 },
+                .{ .what = .stamp, .dk = .disc, .r = 0.15, .r_mul = 1.0, .dur = 0.50, .col = .d, .a = 0.68, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .r = 0.15, .r_mul = 0.98, .dur = 0.52, .tex = "tectonic_glyph", .col = .a, .col2 = .b, .k = 1.40, .a = 0.92, .toon = true, .ramp = .strike },
+                .{ .what = .shell, .shell_kind = .pillar, .r = 0.15, .r_mul = 0.75, .h = 2.8, .dur = 0.38, .tex = "rift_fissure", .mask = "plasma_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .b, .k = 1.45, .a = 0.90, .ramp = .strike, .shake = 0.30 },
+                .{ .what = .shell, .shell_kind = .dome, .r = 0.10, .r_mul = 0.88, .h = 1.6, .dur = 0.28, .tex = "ray_flare", .distort = true, .toon = true, .col = .c, .col2 = .a, .k = 1.42, .a = 0.88, .ramp = .strike },
+                .{ .what = .teeth, .at = 0.02, .r = 1.35, .count = 8, .s0 = 0.42, .dur = 0.40, .tilt = 0.35, .col = .a, .k = 1.35 },
+                .{ .what = .flash, .at = 0.02, .r = 1.45, .dur = 0.20, .col = .c, .k = 1.40 },
+                .{ .what = .fissure, .at = 0.02, .fwd = -1.3, .r = 2.6, .h = 2.5, .dur = 0.45, .col = .a, .k = 1.30, .a = 0.88 },
+                .{ .what = .shock, .at = 0.02, .r = 2.8, .dur = 0.30, .col = .a, .k = 1.28, .a = 0.86 },
+                .{ .what = .shards, .at = 0.03, .r = 1.4, .count = 10, .speed = .{ 3.4, 7.2 }, .s0 = 0.18, .col = .a, .k = 1.28 },
+                .{ .what = .emit, .at = 0.03, .pk = .spark, .radial = true, .count = 14, .jitter = 0.42, .speed = .{ 3.0, 6.8 }, .up_vel = 2.6, .s0 = 0.16, .s1 = 0.04, .tex = "void_motes", .col = .c, .col2 = .a, .k = 1.26, .a = 0.88 },
+                .{ .what = .light, .pt = .ground, .up = 0.9, .r = 5.5, .dur = 0.34, .col = .a, .k = 1.28 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.95, .dur = 0.22, .tex = "ray_flare", .col = .c, .col2 = .a, .k = 1.30, .a = 0.90, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 0.75, .dur = 0.14, .col = .c, .k = 1.28 },
+                .{ .what = .emit, .at = 0.02, .pt = .chest, .pk = .spark, .radial = true, .count = 8, .jitter = 0.22, .speed = .{ 2.8, 6.0 }, .s0 = 0.15, .s1 = 0.04, .tex = "void_motes", .col = .a, .col2 = .c, .k = 1.25, .a = 0.86 },
+            },
+        },
+        // R: Lifeform Disintegration Ray — telegraph laser -> continuous sweeping void disintegration ray
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .fwd = 0.40, .r = 0.85, .h = 0.34, .dur = 0.26, .tex = "plasma_orb", .col = .a, .col2 = .c, .k = 1.32, .a = 0.88, .toon = true, .spin = 3.6 },
+                .{ .what = .sprite, .pt = .chest, .fwd = 0.40, .r = 0.60, .dur = 0.26, .tex = "plasma_orb", .col = .c, .col2 = .a, .k = 1.35, .a = 0.92, .toon = true },
+                .{ .what = .halo, .at = 0.02, .pt = .chest, .fwd = 0.40, .r = 0.95, .dur = 0.24, .col = .c, .k = 1.30 },
+                .{ .what = .light, .pt = .chest, .r = 6.0, .dur = 0.26, .col = .a, .k = 1.30 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .fwd = 0.45, .r = 0.95, .h = 0.36, .tilt = 0.28, .dur = 0.30, .tex = "ray_flare", .ink = true, .toon = true, .col = .c, .col2 = .a, .k = 1.35, .a = 0.90, .spin = 3.2, .ramp = .strike },
+                .{ .what = .halo, .pt = .chest, .fwd = 0.45, .r = 1.05, .dur = 0.26, .col = .c, .k = 1.35 },
+                .{ .what = .flecks, .at = 0.02, .pt = .chest, .fwd = 1.2, .count = 12, .speed = .{ 5.0, 9.5 }, .col = .c, .k = 1.30 },
+            },
+            .area = .{
+                .{ .what = .beam_fx, .pt = .chest, .fwd = 0.35, .r = 1.15, .h = 0, .h_mul = 1.0, .dur = 0.28, .tex = "disintegrate_ray", .mask = "", .flow = 2.2, .scroll = .{ 2.6, 0.25 }, .mscale = 1.4, .distort = true, .toon = true, .col = .a, .col2 = .b, .k = 1.40, .count = 0, .shake = 0.14 },
+                .{ .what = .flash, .pt = .chest, .fwd = 0.45, .r = 0.95, .dur = 0.20, .col = .c, .k = 1.35 },
+                .{ .what = .emit, .pk = .spark, .pt = .chest, .fwd = 0.6, .count = 5, .jitter = 0.26, .speed = .{ 4.0, 8.2 }, .s0 = 0.14, .s1 = 0.04, .tex = "void_motes", .col = .c, .col2 = .a, .k = 1.28, .a = 0.85 },
+                .{ .what = .light, .pt = .chest, .fwd = 1.5, .r = 6.5, .dur = 0.22, .col = .a, .k = 1.30 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.95, .dur = 0.20, .tex = "ray_flare", .col = .c, .col2 = .a, .k = 1.30, .a = 0.92, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 0.72, .dur = 0.14, .col = .c, .k = 1.28 },
+                .{ .what = .emit, .at = 0.02, .pt = .chest, .pk = .spark, .radial = true, .count = 6, .jitter = 0.20, .speed = .{ 3.0, 6.2 }, .s0 = 0.14, .s1 = 0.04, .tex = "void_motes", .col = .c, .col2 = .a, .k = 1.26, .a = 0.88 },
             },
         },
     },
-    .hit = .{ .tex = "deconstruct_hit", .slash_tex = "fission_bolt", .scale = 1.15, .toon = true, .col = .b },
+    .hit = .{ .tex = "deconstruct_hit", .slash_tex = "fission_bolt", .scale = 1.18, .toon = true, .col = .a },
 }

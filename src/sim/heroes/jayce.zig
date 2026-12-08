@@ -6,10 +6,12 @@ const comp = c.comp;
 const Game = c.Game;
 const Entity = c.Entity;
 const Vec2 = c.Vec2;
+const style = @import("../../style.zig");
 
 const hammer_q_range: f32 = 600;
 const hammer_q_radius: f32 = 300;
 const hammer_q_speed: f32 = 1150;
+const hammer_q_arc_h: f32 = 2.5;
 const hammer_q_slow_dur: f32 = 2.0;
 
 const hammer_w_dur: f32 = 4.0;
@@ -235,7 +237,7 @@ fn resolveHammerSlam(g: *Game, e: Entity, h: *comp.Hero) void {
     const dmg = 60.0 + 50.0 * @as(f32, @floatFromInt(rank - 1)) + 1.35 * bonusAd(h, st);
     const slow_amt = 0.35 + 0.05 * @as(f32, @floatFromInt(rank - 1));
 
-    g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = hammer_q_radius, .a = a, .src = e } });
+    g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = hammer_q_radius, .a = a, .src = e, .variant = 0 } });
     const targets = c.effect.queryCircle(g, e, c.teamOf(g, e), pos, hammer_q_radius, .{});
     for (targets.slice()) |dst| {
         const tu = g.w.get(dst, .unit) orelse continue;
@@ -254,16 +256,58 @@ fn boostShockBlast(p: *comp.Projectile) void {
     p.max_range = cannon_q_boost_range;
     p.left = cannon_q_boost_range * ratio + (cannon_q_boost_range - cannon_q_range);
     p.size = 64;
+    p.vfx_variant = 2;
 }
 
 fn rayCrossesGate(from: Vec2, to: Vec2, g0: Vec2, g1: Vec2) bool {
     return c.field.segSegDist(from, to, g0, g1) <= cannon_q_width + 20.0;
 }
 
+pub fn castVariant(h: *const comp.Hero, slot: u8) u8 {
+    _ = slot;
+    return h.spell.form;
+}
+
+pub fn onAbilityCast(g: *Game, e: Entity, h: *comp.Hero, slot: u8) void {
+    const pos = c.posOf(g, e);
+    const team = c.teamOf(g, e);
+    const dir = c.dirTo(pos, h.cast.at);
+    if (h.spell.form == 0 and slot == 2) {
+        const a = &def.abilities[2];
+        g.fx(pos, .{
+            .kind = .telegraph_rect,
+            .dur = a.windup,
+            .radius = hammer_e_range,
+            .width = 95.0,
+            .dir = dir.angle(),
+            .to = pos.add(dir.mul(hammer_e_range)),
+            .team = team,
+            .color = a.color,
+        });
+    } else if (h.spell.form == 1 and slot == 0) {
+        const a = &def.alt_abilities.?[0];
+        const d = c.dynConst(h);
+        const end_normal = pos.add(dir.mul(cannon_q_range));
+        const boosted = d.f[4] > 0 and rayCrossesGate(pos, end_normal, d.pt[0], d.pt[1]);
+        const q_range = if (boosted) cannon_q_boost_range else cannon_q_range;
+        g.fx(pos, .{
+            .kind = .telegraph_rect,
+            .dur = a.windup,
+            .radius = q_range,
+            .width = cannon_q_width,
+            .dir = dir.angle(),
+            .to = pos.add(dir.mul(q_range)),
+            .team = team,
+            .color = a.color,
+        });
+    }
+}
+
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     // Jayce begins with Transform R available from level 1.
     if (h.rank[3] == 0) h.rank[3] = 1;
     const d = c.dyn(h);
+    d.u[7] = h.spell.form;
 
     if (d.f[0] > 0) d.f[0] = @max(0.0, d.f[0] - c.dt);
     if (d.f[3] > 0) {
@@ -273,6 +317,33 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     if (d.f[5] > 0) {
         d.f[5] = @max(0.0, d.f[5] - c.dt);
         if (d.f[5] <= 0) d.u[4] = 0;
+    }
+
+    // Track active Cannon Q Shock Blast so it detonates cleanly at max range if no unit was struck.
+    if (!d.ent[0].isNone()) {
+        if (g.w.get(d.ent[0], .proj)) |pr| {
+            d.pt[3] = c.posOf(g, d.ent[0]);
+            d.f[6] = pr.dmg;
+            d.f[7] = pr.explode;
+            d.f[8] = pr.dir.angle();
+            d.f[9] = @floatFromInt(pr.vfx_variant);
+            d.f[10] = pr.left;
+        } else {
+            const q_def = &def.alt_abilities.?[0];
+            var exploded = false;
+            for (g.events.items) |ev| {
+                if (ev == .area and ev.area.src.eql(e) and ev.area.a == q_def) {
+                    exploded = true;
+                    break;
+                }
+            }
+            if (!exploded and d.f[10] <= cannon_q_boost_speed * c.dt * 1.5 and d.f[7] > 0) {
+                const variant: u8 = if (d.f[9] >= 1.5) 2 else 1;
+                g.emit(.{ .area = .{ .p = d.pt[3], .dir = d.f[8], .radius = d.f[7], .a = q_def, .src = e, .variant = variant } });
+                _ = c.circleHit(g, e, d.pt[3], d.f[7], q_def, d.f[6], .none, 0, 0, .{});
+            }
+            d.ent[0] = .none;
+        }
     }
 
     // Hammer Q landing AoE slam once dash finishes.
@@ -295,7 +366,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             const dmg = 35.0 + 15.0 * @as(f32, @floatFromInt(rank - 1)) + 0.25 * st.ap;
             const pos = c.posOf(g, e);
             const a = &def.abilities[1];
-            g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = hammer_w_radius, .a = a, .src = e } });
+            g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = hammer_w_radius, .a = a, .src = e, .variant = 0 } });
             _ = c.circleHit(g, e, pos, hammer_w_radius, a, dmg, .none, 0, 0, .{});
         }
     }
@@ -322,7 +393,10 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             if (!p.src.eql(e) or cannon_q_def == null or p.ability != cannon_q_def.?) continue;
             const pp = pr.get(.pos).p;
             if (Vec2.segDist(pp, d.pt[0], d.pt[1]) <= p.width + 65.0) {
-                boostShockBlast(p);
+                if (p.vfx_variant != 2) {
+                    boostShockBlast(p);
+                    g.fx(pp, .{ .kind = .ring, .dur = 0.22, .radius = 105, .color = style.vfx_pal.violet });
+                }
             }
         }
     }
@@ -361,6 +435,8 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.k
         const mult = 0.70 + 0.08 * @as(f32, @floatFromInt(w_rank - 1));
         mod.bonus += st.ad * (mult - 1.0);
         mod.hit_style = .bolt_phys;
+        mod.vfx_slot = 1;
+        mod.vfx_variant = 1;
     }
 
     // Transform swap empowered attack.
@@ -377,6 +453,10 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.k
             // Cannon projectile will apply Armor/MR shred on impact in onDamageDealt.
             d.u[3] = 1;
             mod.hit_style = .bolt_magic;
+            if (mod.vfx_slot >= 4) {
+                mod.vfx_slot = 3;
+                mod.vfx_variant = 0;
+            }
         }
     }
 
@@ -442,9 +522,9 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             b.add(.{ .kind = .stats, .stats = .{ .ms = capacitor_ms }, .time = capacitor_dur });
         }
         d.f[0] = capacitor_dur;
-        d.u[2] = 1;
+        d.u[2] = if (h.spell.form == 0) 1 else 2;
+        d.u[7] = h.spell.form;
         d.f[3] = transform_empower_dur;
-        g.fx(pos, .{ .kind = .ring, .dur = 0.35, .radius = 120, .color = data.hero(h.kind).color });
         return;
     }
 
@@ -466,6 +546,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     .speed = hammer_q_speed,
                     .slot = 255,
                     .wall_mode = .cross_if_landable,
+                    .arc_h = hammer_q_arc_h,
                 })) {
                     resolveHammerSlam(g, e, h);
                 }
@@ -475,6 +556,11 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 d.u[0] = ctx.spell.rank;
                 d.f[1] = hammer_w_dur;
                 d.f[2] = 0; // immediate first tick on next tick()
+                g.fields.clearSlot(g, e, 1);
+                if (g.fields.spawnGroundZone(e, team, pos, hammer_w_radius, hammer_w_dur, 0, 0, .magic)) |fidx| {
+                    g.fields.list[fidx].follow_owner = true;
+                    g.fields.list[fidx].slot = 1;
+                }
             },
             2 => {
                 // E: Thundering Blow
@@ -500,7 +586,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 g.hit(.{ .src = e, .dst = tgt, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = ctx.spell.def.style });
                 _ = c.effect.applyCc(g, e, tgt, .knockup, 0.4, 0);
                 c.effect.displaceUnit(g, tgt, pos, hammer_e_knockback);
-                g.emit(.{ .area = .{ .p = c.posOf(g, tgt), .dir = c.dirTo(pos, c.posOf(g, tgt)).angle(), .radius = 160, .a = ctx.spell.def, .src = e, .push = hammer_e_knockback } });
+                g.emit(.{ .area = .{ .p = c.posOf(g, tgt), .dir = c.dirTo(pos, c.posOf(g, tgt)).angle(), .radius = 160, .a = ctx.spell.def, .src = e, .push = hammer_e_knockback, .variant = 0 } });
             },
             else => {},
         }
@@ -508,33 +594,37 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         // Form 1: Mercury Cannon
         switch (ctx.slot) {
             0 => {
-                // Q: Shock Blast
+                // Q: Shock Blast (spawns normal; boosts mid-flight when crossing Acceleration Gate)
                 const dir = c.dirTo(pos, ctx.cursor);
-                const end_normal = pos.add(dir.mul(cannon_q_range));
-                const boosted = d.f[4] > 0 and rayCrossesGate(pos, end_normal, d.pt[0], d.pt[1]);
                 const base_dmg = 55.0 + 55.0 * @as(f32, @floatFromInt(ctx.spell.rank - 1)) + 1.20 * bonusAd(h, ctx.stats);
-                const dmg = if (boosted) base_dmg * cannon_q_boost_mult else base_dmg;
-                const speed = if (boosted) cannon_q_boost_speed else cannon_q_speed;
-                const range = if (boosted) cannon_q_boost_range else cannon_q_range;
-                const explode = if (boosted) cannon_q_boost_explode else cannon_q_explode;
 
                 const u_rad = if (g.w.get(e, .unit)) |u| u.radius else 0;
-                _ = c.projectile.spawnLinear(g, .{
+                const start_p = pos.add(dir.mul(u_rad));
+                const q_e = c.projectile.spawnLinear(g, .{
                     .src = e,
                     .team = team,
-                    .start = pos.add(dir.mul(u_rad)),
+                    .start = start_p,
                     .dir = dir,
-                    .speed = speed,
-                    .range = range,
+                    .speed = cannon_q_speed,
+                    .range = cannon_q_range,
                     .width = cannon_q_width,
-                    .dmg = dmg,
+                    .dmg = base_dmg,
                     .dtype = .physical,
                     .pierce = false,
-                    .explode = explode,
+                    .explode = cannon_q_explode,
                     .ability = ctx.spell.def,
                     .color = ctx.spell.def.color,
-                    .size = if (boosted) 64 else 42,
+                    .size = 42,
+                    .vfx_slot = 0,
+                    .vfx_variant = 1,
                 });
+                d.ent[0] = q_e;
+                d.pt[3] = start_p;
+                d.f[6] = base_dmg;
+                d.f[7] = cannon_q_explode;
+                d.f[8] = dir.angle();
+                d.f[9] = 1.0;
+                d.f[10] = cannon_q_range;
             },
             1 => {
                 // W: Hyper Charge
@@ -542,7 +632,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 d.u[5] = ctx.spell.rank;
                 d.f[5] = cannon_w_dur;
                 if (g.w.get(e, .attack)) |at| at.cd = 0;
-                g.fx(pos, .{ .kind = .ring, .dur = 0.3, .radius = 110, .color = ctx.spell.def.color });
             },
             2 => {
                 // E: Acceleration Gate
@@ -556,8 +645,13 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 d.pt[2] = center;
                 d.f[4] = gate_dur;
                 d.u[6] = ctx.spell.rank;
-                _ = g.fields.spawnGroundZone(e, team, center, 220, gate_dur, 0, 0, .magic);
-                g.fx(center, .{ .kind = .beam, .dur = gate_dur, .radius = gate_half_width, .dir = perp.angle(), .width = 45, .to = d.pt[1], .color = ctx.spell.def.color });
+                g.fields.clearSlot(g, e, 2);
+                if (g.fields.spawnGroundZone(e, team, d.pt[0], gate_half_width, gate_dur, 0, 0, .magic)) |fidx| {
+                    g.fields.list[fidx].shape = .segment;
+                    g.fields.list[fidx].p2 = d.pt[1];
+                    g.fields.list[fidx].half_width = 75.0;
+                    g.fields.list[fidx].slot = 2;
+                }
             },
             else => {},
         }
@@ -632,41 +726,86 @@ test "jayce kit" {
 
     // Starts in Hammer form (melee range 125).
     try std.testing.expectEqual(@as(u8, 0), h.spell.form);
+    try std.testing.expectEqual(@as(u8, 0), castVariant(h, 0));
     try std.testing.expectEqual(@as(f32, 125), g.w.get(p, .stats).?.range);
 
-    // Swap to Cannon form via R -> range 500, proj_speed 1800, ghost active.
+    // Swap to Cannon form via R -> range 500, proj_speed 1800, ghost active, Cannon empower glow (u[2] == 2).
     g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, p) } });
     c.runSim(g, 0.2);
     try std.testing.expectEqual(@as(u8, 1), h.spell.form);
+    try std.testing.expectEqual(@as(u8, 1), castVariant(h, 0));
+    try std.testing.expectEqual(@as(u8, 2), h.kit.dyn.u[2]);
     try std.testing.expect(ghost(h));
     try std.testing.expectEqual(@as(f32, 500), g.w.get(p, .stats).?.range);
     try std.testing.expectEqual(@as(f32, 1800), g.w.get(p, .attack).?.proj_speed);
 
-    // Cannon E (Acceleration Gate) + Cannon Q (Shock Blast) through the gate at 1300 range (> normal 1050).
+    // Normal Cannon Q without Gate has vfx_variant == 1.
+    g.teleport(p, .{ .x = 6400, .y = 7000 });
+    g.teleport(foe, .{ .x = 7300, .y = 7000 });
+    g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 7300, .y = 7000 } } });
+    c.runSim(g, 0.25);
+    var saw_normal_q = false;
+    var pq0 = g.w.query(&.{.proj});
+    while (pq0.next()) |pr| {
+        const qp = pr.get(.proj);
+        if (qp.src.eql(p) and qp.vfx_slot == 0 and qp.vfx_variant == 1) saw_normal_q = true;
+    }
+    try std.testing.expect(saw_normal_q);
+    c.runSim(g, 0.7);
+    h.cd[0] = 0;
+
+    // Cannon E (Acceleration Gate) spawns .segment field in slot 2 + Cannon Q (Shock Blast) gets vfx_variant == 2 through gate.
     g.teleport(p, .{ .x = 6400, .y = 7000 });
     g.teleport(foe, .{ .x = 7700, .y = 7000 });
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6650, .y = 7000 } } });
     c.runSim(g, 0.1);
+    var saw_gate = false;
+    for (&g.fields.list) |*f| {
+        if (f.kind == .ground_zone and f.owner.eql(p) and f.slot == 2 and f.shape == .segment) saw_gate = true;
+    }
+    try std.testing.expect(saw_gate);
+
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 7700, .y = 7000 } } });
-    c.runSim(g, 1.0);
+    c.runSim(g, 0.25);
+    var saw_boosted_q = false;
+    var pq = g.w.query(&.{.proj});
+    while (pq.next()) |pr| {
+        const qp = pr.get(.proj);
+        if (qp.src.eql(p) and qp.vfx_slot == 0 and qp.vfx_variant == 2) saw_boosted_q = true;
+    }
+    try std.testing.expect(saw_boosted_q);
+    c.runSim(g, 0.8);
     try std.testing.expect(hp_foe.hp < start_hp);
 
-    // Cannon W (Hyper Charge) sets 3 empowered attacks.
+    // Cannon W (Hyper Charge) sets 3 empowered attacks with vfx_slot = 1, vfx_variant = 1.
     g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, p) } });
+    g.tick();
     try std.testing.expect(empoweredAttack(g, p, h));
     try std.testing.expectEqual(@as(u8, 3), h.kit.dyn.u[4]);
+    const w_mod = modifyBasicAttack(g, p, h, foe);
+    try std.testing.expectEqual(@as(u8, 1), w_mod.vfx_slot);
+    try std.testing.expectEqual(@as(u8, 1), w_mod.vfx_variant);
 
-    // Wait for R CD, swap back to Hammer, test Hammer Q + W + E knockback.
+    // Wait for R CD, swap back to Hammer (u[2] == 1), test Hammer Q arc_h + W follow_owner field + E knockback.
     c.runSim(g, 6.0);
     g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, p) } });
     c.runSim(g, 0.2);
     try std.testing.expectEqual(@as(u8, 0), h.spell.form);
+    try std.testing.expectEqual(@as(u8, 1), h.kit.dyn.u[2]);
 
     g.teleport(p, .{ .x = 6950, .y = 6950 });
     g.teleport(foe, .{ .x = 7100, .y = 7100 });
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 7100, .y = 7100 } } });
+    c.runSim(g, 0.1);
+    try std.testing.expect(g.w.get(p, .mover).?.dash_arc_h > 1.0);
     g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, p) } });
-    c.runSim(g, 0.8);
+    c.runSim(g, 0.25);
+    var saw_w_field = false;
+    for (&g.fields.list) |*f| {
+        if (f.kind == .ground_zone and f.owner.eql(p) and f.slot == 1 and f.follow_owner) saw_w_field = true;
+    }
+    try std.testing.expect(saw_w_field);
+    c.runSim(g, 0.55);
     const pre_e_dist = c.posOf(g, p).dist(c.posOf(g, foe));
     g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.65);

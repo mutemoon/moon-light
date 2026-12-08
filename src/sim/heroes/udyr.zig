@@ -1,5 +1,6 @@
 //! Udyr (乌迪尔 / The Spirit Walker) — clean-room hero kit from docs/wiki/udyr.md.
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 
 const Game = c.Game;
 const Entity = c.Entity;
@@ -56,9 +57,9 @@ pub const def: c.data.HeroDef = .{
     .per = .{ .hp = 106, .mp = 50, .hp_regen = 0.16, .mp_regen = 0.14, .ad = 4.0, .armor = 4.5, .mr = 2.0, .as_pct = 0.03 },
     .projectile_speed = 0,
     .abilities = .{
-        .{ .style = .buff_haste, .windup = 0.12, .recover = 0.08, .name = "野兽之爪", .desc = "进入爪姿态获得高额攻速，下 2 次普攻附带百分比最大生命物理伤；觉醒触发闪电链", .kind = .special, .cd = 6, .mana = 20, .range = 450, .dtype = .physical },
+        .{ .style = .arc_slash, .windup = 0.12, .recover = 0.08, .name = "野兽之爪", .desc = "进入爪姿态获得高额攻速，下 2 次普攻附带百分比最大生命物理伤；觉醒触发闪电链", .kind = .special, .cd = 6, .mana = 20, .range = 450, .dtype = .physical },
         .{ .style = .buff_shield, .windup = 0.10, .recover = 0.08, .name = "铁龟", .desc = "进入龟姿态获护盾，下 2 次普攻获生命偷取与治疗；觉醒叠加护盾并额外回复", .kind = .special, .cd = 6, .mana = 40, .dtype = .magic },
-        .{ .style = .buff_haste, .windup = 0.08, .recover = 0.06, .name = "烈焰之蹄", .desc = "进入火姿态获移速与无视碰撞，普攻眩晕目标 0.75 秒；觉醒期间免疫控制", .kind = .special, .cd = 6, .mana = 40, .dtype = .physical },
+        .{ .style = .dash_strike, .windup = 0.08, .recover = 0.06, .name = "烈焰之蹄", .desc = "进入火姿态获移速与无视碰撞，普攻眩晕目标 0.75 秒；觉醒期间免疫控制", .kind = .special, .cd = 6, .mana = 40, .dtype = .physical },
         .{ .style = .zone_magic, .windup = 0.12, .recover = 0.08, .name = "风之优雅", .desc = "进入风暴姿态环绕减速与魔伤；觉醒召唤追踪敌人的冰川风暴", .kind = .special, .cd = 6, .mana = 40, .range = 1300, .radius = 370, .ap = 0.175, .dtype = .magic },
     },
     .visual_base = .brawl,
@@ -107,7 +108,12 @@ pub fn onIncomingCc(h: *const c.comp.Hero, cc: c.data.Cc) bool {
 
 pub fn modifyBasicAttack(g: *Game, e: Entity, h: *c.comp.Hero, target: Entity) c.kit_api.BasicAttackMod {
     const d = c.dyn(h);
-    if (d.u[1] == 0 or d.f[1] <= 0) return .{};
+    if (d.u[1] == 0 or d.f[1] <= 0) {
+        if (d.u[0] == 3 and d.f[1] > 0) {
+            return .{ .hit_style = .dash_strike, .vfx_slot = 2, .vfx_variant = d.u[4] };
+        }
+        return .{};
+    }
     if (d.u[0] == 1) {
         const st = g.w.get(e, .stats) orelse return .{};
         const base = c.data.hero(h.kind).base;
@@ -121,7 +127,19 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *c.comp.Hero, target: Entity) c
         return .{
             .extra_phys = q_flat[qi] + 0.25 * bonus_ad + pct_dmg,
             .hit_style = .arc_slash,
+            .instant = true,
+            .vfx_slot = 0,
+            .vfx_variant = d.u[4],
         };
+    }
+    if (d.u[0] == 2) {
+        return .{ .hit_style = .buff_shield, .vfx_slot = 1, .vfx_variant = d.u[4] };
+    }
+    if (d.u[0] == 3) {
+        return .{ .hit_style = .dash_strike, .vfx_slot = 2, .vfx_variant = d.u[4] };
+    }
+    if (d.u[0] == 4) {
+        return .{ .hit_style = .zone_magic, .vfx_slot = 3, .vfx_variant = d.u[4] };
     }
     return .{};
 }
@@ -137,6 +155,16 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
         if (canStunTarget(d, target)) {
             if (c.effect.applyCc(g, e, target, .stun, e_stun_dur, 1)) {
                 recordStunTarget(d, target);
+                const epos = c.posOf(g, e);
+                const tpos = c.posOf(g, target);
+                g.emit(.{ .area = .{
+                    .p = tpos,
+                    .dir = tpos.sub(epos).angle(),
+                    .radius = 160.0,
+                    .a = &c.data.hero(h.kind).abilities[2],
+                    .src = e,
+                    .variant = d.u[4],
+                } });
             }
         }
     }
@@ -154,6 +182,16 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
         const mult: f32 = if (d.u[4] == 1) 2.0 else 1.0;
         const heal_amt = (10.0 + 5.0 * wr + 0.15 * st.ap + st.hp * 0.015) * mult;
         _ = c.effect.healUnit(g, e, e, heal_amt);
+        const pos = c.posOf(g, e);
+        const face = if (g.w.get(e, .pos)) |ps| ps.face else 0;
+        g.emit(.{ .area = .{
+            .p = pos,
+            .dir = face,
+            .radius = 130.0,
+            .a = &c.data.hero(h.kind).abilities[1],
+            .src = e,
+            .variant = if (d.u[4] == 1) @as(u8, 2) else 1,
+        } });
     }
 
     d.u[1] -= 1;
@@ -163,21 +201,33 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
 }
 
 fn fireLightningChain(g: *Game, e: Entity, h: *const c.comp.Hero, st: c.data.Stats, primary: Entity) void {
+    const epos = c.posOf(g, e);
     const tpos = c.posOf(g, primary);
     const rank: f32 = @floatFromInt(@max(@as(u8, 1), h.rank[0]));
     const hits = c.effect.queryCircle(g, e, c.teamOf(g, e), tpos, q_chain_range, .{});
     const isolated = hits.len <= 1;
     const base_chain = 30.0 + 15.0 * rank + 0.45 * st.ap;
+
+    g.fx(tpos, .{ .kind = .sky_bolt, .dur = 0.26, .radius = 75.0, .color = style.vfx_pal.ice });
+    if (tpos.dist(epos) > 220.0) {
+        g.fx(epos, .{ .kind = .arc_bolt, .radius = 12.0, .to = tpos, .dur = 0.22, .up = 1.2, .inner = 1.0, .color = style.vfx_pal.ice });
+    }
+
+    var prev_p = tpos;
     var count: u8 = 0;
     for (hits.slice()) |dst| {
         if (count >= 4) break;
         const dhp = g.w.get(dst, .health) orelse continue;
+        const dp = c.posOf(g, dst);
+        if (!dst.eql(primary) and dp.dist(prev_p) > 20.0) {
+            g.fx(prev_p, .{ .kind = .arc_bolt, .radius = 12.0, .to = dp, .dur = 0.25, .up = 1.05, .inner = 1.0, .color = style.vfx_pal.ice });
+            prev_p = dp;
+        }
         const pct = dhp.max * (0.03 + 0.008 * rank);
         const amt = (base_chain + pct) * (if (isolated) @as(f32, 1.45) else 1.0);
-        g.hit(.{ .src = e, .dst = dst, .amount = amt, .dtype = .magic, .flags = .{ .ability = true, .proc = true }, .style = .storm_q });
+        g.hit(.{ .src = e, .dst = dst, .amount = amt, .dtype = .magic, .flags = .{ .ability = true, .proc = true }, .style = .arc_slash, .variant = 1 });
         count += 1;
     }
-    g.fx(tpos, .{ .kind = .burst, .dur = 0.25, .radius = 180, .color = c.data.hero(h.kind).color });
 }
 
 fn canStunTarget(d: *const c.kits.DynState, target: Entity) bool {
@@ -207,6 +257,20 @@ fn recordStunTarget(d: *c.kits.DynState, target: Entity) void {
     }
     d.ent[slot] = target;
     d.f[6 + slot] = e_stun_icd;
+}
+
+fn shieldUnitWithSrc(g: *Game, src: Entity, dst: Entity, amount: f32, dur: f32) void {
+    if (amount <= 0 or dur <= 0 or g.aliveUnit(dst) == null) return;
+    const b = g.w.get(dst, .buffs) orelse return;
+    const amp: f32 = if (g.w.get(dst, .hero)) |dh| c.items.shieldAmp(dh) else 1.0;
+    b.add(.{ .kind = .shield, .value = amount * amp, .time = dur, .dur = dur, .src = src });
+    if (g.w.get(dst, .health)) |hp| {
+        var total: f32 = 0;
+        for (b.list) |x| if (x.kind == .shield and x.value > 0 and x.time > 0) {
+            total += x.value;
+        };
+        hp.shield = total;
+    }
 }
 
 fn applyGcd(h: *c.comp.Hero, used_slot: u8) void {
@@ -245,34 +309,36 @@ pub fn intercept(g: *Game, e: Entity, h: *c.comp.Hero, slot: u8, cursor: Vec2) b
     applyGcd(h, slot);
 
     switch (slot) {
-        0 => {
-            g.fx(pos, .{ .kind = .burst, .dur = 0.35, .radius = 220, .color = a.color });
-        },
+        0 => {},
         1 => {
             const rf: f32 = @floatFromInt(rank);
             const extra_shield = 75.0 + 25.0 * rf + 0.60 * st.ap + st.hp * 0.06;
             const heal_now = 35.0 + 15.0 * rf + 0.35 * st.ap + st.hp * 0.04;
-            c.effect.shieldUnit(g, e, extra_shield, 4.0);
+            shieldUnitWithSrc(g, e, e, extra_shield, 4.0);
             _ = c.effect.healUnit(g, e, e, heal_now);
             b.add(.{ .kind = .regen, .value = (40.0 + 15.0 * rf + 0.30 * st.ap) / 4.0, .time = 4.0 });
-            g.fx(pos, .{ .kind = .ring, .dur = 0.4, .radius = 180, .color = a.color });
         },
         2 => {
             const ei = c.rankIdx(rank, 5);
             b.add(.{ .kind = .unstoppable, .value = 1, .time = 1.5 });
             b.add(.{ .kind = .ms, .value = e_ms[ei] + 0.30, .time = 2.0, .dur = 2.0 });
-            g.fx(pos, .{ .kind = .burst, .dur = 0.35, .radius = 200, .color = a.color });
         },
         3 => {
             d.u[3] = @intCast(c.rankIdx(rank, 3) + 1);
+            d.f[2] = 0;
+            d.f[3] = 0;
             d.pt[0] = pos;
             d.f[4] = 4.0;
             d.f[5] = 0.0;
+            g.fields.clearSlot(g, e, 3);
+            if (g.fields.spawnGroundZone(e, c.teamOf(g, e), d.pt[0], r_aura_radius, 4.0, 0, 0, .magic)) |fi| {
+                g.fields.list[fi].slot = 3;
+            }
             pulseAwakenedStorm(g, e, h, st);
         },
         else => {},
     }
-    g.emit(.{ .release = .{ .src = e, .slot = slot, .p = pos, .dir = g.w.get(e, .pos).?.face, .a = a } });
+    g.emit(.{ .release = .{ .src = e, .slot = slot, .p = pos, .dir = g.w.get(e, .pos).?.face, .a = a, .variant = 1 } });
     return true;
 }
 
@@ -282,7 +348,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     const h = ctx.h;
     const slot = ctx.slot;
     const d = c.dyn(h);
-    const pos = c.posOf(g, e);
     const b = g.w.get(e, .buffs) orelse return;
     const rank = @max(@as(u8, 1), ctx.spell.rank);
 
@@ -295,19 +360,15 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     applyGcd(h, slot);
 
     switch (slot) {
-        0 => {
-            g.fx(pos, .{ .kind = .ring, .dur = 0.3, .radius = 160, .color = ctx.spell.def.color });
-        },
+        0 => {},
         1 => {
             const wi = c.rankIdx(rank, 5);
             const sh = w_shield[wi] + 0.40 * ctx.stats.ap;
-            c.effect.shieldUnit(g, e, sh, 4.0);
-            g.fx(pos, .{ .kind = .ring, .dur = 0.35, .radius = 170, .color = ctx.spell.def.color });
+            shieldUnitWithSrc(g, e, e, sh, 4.0);
         },
         2 => {
             const ei = c.rankIdx(rank, 5);
             b.add(.{ .kind = .ms, .value = e_ms[ei], .time = 4.0, .dur = 4.0 });
-            g.fx(pos, .{ .kind = .ring, .dur = 0.3, .radius = 160, .color = ctx.spell.def.color });
         },
         3 => {
             d.u[3] = @intCast(c.rankIdx(rank, 3) + 1);
@@ -327,7 +388,7 @@ fn pulseNormalStorm(g: *Game, e: Entity, h: *const c.comp.Hero, st: c.data.Stats
     const pos = c.posOf(g, e);
     const a = &c.data.hero(h.kind).abilities[3];
     _ = c.circleHit(g, e, pos, r_aura_radius, a, dmg, .slow, 0.6, slow, .{});
-    g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = r_aura_radius, .a = a, .src = e } });
+    g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = r_aura_radius, .a = a, .src = e, .variant = 0 } });
 }
 
 fn pulseAwakenedStorm(g: *Game, e: Entity, h: *const c.comp.Hero, st: c.data.Stats) void {
@@ -340,10 +401,10 @@ fn pulseAwakenedStorm(g: *Game, e: Entity, h: *const c.comp.Hero, st: c.data.Sta
     for (hits.slice()) |dst| {
         const dhp = g.w.get(dst, .health) orelse continue;
         const total = base_dmg + dhp.max * 0.02;
-        g.hit(.{ .src = e, .dst = dst, .amount = total, .dtype = .magic, .flags = .{ .ability = true }, .style = a.style });
+        g.hit(.{ .src = e, .dst = dst, .amount = total, .dtype = .magic, .flags = .{ .ability = true }, .style = a.style, .variant = 1 });
         _ = c.effect.applyCc(g, e, dst, .slow, 0.6, 0.30);
     }
-    g.emit(.{ .area = .{ .p = d.pt[0], .dir = 0, .radius = r_aura_radius, .a = a, .src = e } });
+    g.emit(.{ .area = .{ .p = d.pt[0], .dir = 0, .radius = r_aura_radius, .a = a, .src = e, .variant = 1 } });
 }
 
 pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
@@ -388,6 +449,11 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
                 d.pt[0] = d.pt[0].add(delta.norm().mul(r_storm_speed * dt));
             }
         }
+        for (&g.fields.list) |*fl| {
+            if (fl.kind == .ground_zone and fl.owner.eql(e) and fl.slot == 3 and fl.left > 0) {
+                fl.p = d.pt[0];
+            }
+        }
         d.f[5] += dt;
         if (d.f[5] >= 0.5) {
             d.f[5] -= 0.5;
@@ -396,6 +462,7 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         if (d.f[4] <= 0) {
             d.f[4] = 0;
             d.f[5] = 0;
+            g.fields.clearSlot(g, e, 3);
         }
     }
 }
@@ -480,11 +547,29 @@ test "udyr Q: attack speed, empowered bonus physical dmg, and awakened lightning
     // Awaken Q and basic attack foe
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6500, .y = 7000 } } });
     c.runSim(g, 0.25);
+    const q_mod = modifyBasicAttack(g, p, h, foe);
+    try testing.expect(q_mod.instant);
+    try testing.expectEqual(@as(u8, 0), q_mod.vfx_slot);
+    try testing.expectEqual(@as(u8, 1), q_mod.vfx_variant);
+
+    g.events.clearRetainingCapacity();
     const hp_before = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .attack = foe });
-    c.runSim(g, 0.6);
+    c.runSim(g, 0.35);
+    var saw_sky_bolt = false;
+    var fq_q = g.w.query(&.{ .fx });
+    while (fq_q.next()) |fr| {
+        if (fr.get(.fx).kind == .sky_bolt) saw_sky_bolt = true;
+    }
+    try testing.expect(saw_sky_bolt);
+    c.runSim(g, 0.25);
     g.command(p, .stop);
     try testing.expect(g.w.get(foe, .health).?.hp < hp_before - 100);
+    var saw_q_area = false;
+    for (g.events.items) |ev| {
+        if (ev == .area and ev.area.src.eql(p) and ev.area.a.style == .arc_slash and ev.area.variant == 1) saw_q_area = true;
+    }
+    try testing.expect(saw_q_area);
 }
 
 test "udyr W: shield, lifesteal, and awakened stacked shield + heal" {
@@ -532,11 +617,17 @@ test "udyr E: movement speed, basic stun, and awakened CC immunity" {
     c.runSim(g, 0.20);
     try testing.expect(g.w.get(p, .stats).?.ms > ms_base + 50);
 
-    // Basic attack stuns foe
+    // Basic attack stuns foe and emits E area burst
+    g.events.clearRetainingCapacity();
     g.command(p, .{ .attack = foe });
     c.runSim(g, 0.45);
     g.command(p, .stop);
     try testing.expect(g.w.get(foe, .buffs).?.has(.stun));
+    var saw_e_area = false;
+    for (g.events.items) |ev| {
+        if (ev == .area and ev.area.src.eql(p) and ev.area.a.style == .dash_strike) saw_e_area = true;
+    }
+    try testing.expect(saw_e_area);
 
     // Awaken E grants CC immunity
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6500, .y = 7000 } } });
@@ -565,7 +656,7 @@ test "udyr R: storm aura damage/slow and awakened chasing glacial storm" {
     try testing.expect(g.w.get(foe, .health).?.hp < hp0);
     try testing.expect(g.w.get(foe, .buffs).?.has(.slow));
 
-    // Awaken R and move foe farther away; glacial storm chases within 1300 range
+    // Awaken R and move foe farther away; glacial storm chases within 1300 range with slot-3 field
     const hp1 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 6600, .y = 7000 } } });
     c.runSim(g, 0.25);
@@ -574,4 +665,11 @@ test "udyr R: storm aura damage/slow and awakened chasing glacial storm" {
     c.runSim(g, 1.8);
     try testing.expect(g.w.get(foe, .health).?.hp < hp1);
     try testing.expect(h.kit.dyn.pt[0].x > 6450);
+    var saw_r_field = false;
+    for (g.fields.list) |fl| {
+        if (fl.kind == .ground_zone and fl.owner.eql(p) and fl.slot == 3 and fl.left > 0 and fl.p.dist(h.kit.dyn.pt[0]) < 1.0) {
+            saw_r_field = true;
+        }
+    }
+    try testing.expect(saw_r_field);
 }

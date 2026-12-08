@@ -1,79 +1,151 @@
 .{
-    .accent = .mist,
+    .primary = .aqua,
+    .accent = .rose,
+    .dash_afterimage = false,
     .textures = .{
-        .{ .name = "spirit_wisp", .toon = true, .layers = .{
-            .{ .prim = .{ .fox_flame = .{ .tails = 2, .curl = 0.65, .spread = 0.55, .core = 0.36 } }, .warp = 0.04 },
+        .{ .name = "spirit_wisp", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .fox_flame = .{ .tails = 2, .curl = 0.64, .spread = 0.58, .core = 0.36 } }, .warp = 0.04 },
             .{ .prim = .{ .feather_fan = .{ .plumes = 3, .spread = 0.85, .len = 0.76, .width = 0.10 } }, .op = .add, .scale = 0.85, .weight = 0.50 },
         } },
-        .{ .name = "spirit_veil", .tile_u = true, .toon = true, .layers = .{
-            .{ .prim = .{ .veil = .{ .cells = 0, .crack_w = 0.03, .streaks = 12, .base = 0.60, .film = 0.22 } } },
-            .{ .prim = .{ .feather_fan = .{ .plumes = 5, .spread = 1.4, .len = 0.88, .width = 0.11 } }, .op = .add, .weight = 0.42 },
+        .{ .name = "hex_bolt", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.22, .head = 0.16, .tail = 1.85, .fibres = 12, .ragged = 0.18 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.18, .outer = 0.78, .halo = 0.42 } }, .op = .add, .scale = 0.62, .weight = 0.50 },
+        } },
+        .{ .name = "hex_mark", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.036, .breaks = 0.28, .ticks = 4, .tick_len = 0.10 } } },
+        } },
+        .{ .name = "hex_crystal", .toon = true, .layers = .{
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.26, .outer = 0.92, .halo = 0.50 } } },
+            .{ .prim = .{ .mirror_hex = .{ .facets = 4, .size = 0.66, .rays = 4, .bevel = 0.08 } }, .op = .add, .scale = 0.85, .weight = 0.55 },
+        } },
+        .{ .name = "veil_portal", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.48, .radius = 0.88, .thick = 0.28, .lead = 0.68, .fibres = 14, .hollow = 0.34 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.1, .width = 0.42, .hole = 0.24, .fibres = 12 } }, .op = .add, .scale = 0.90, .weight = 0.46 },
+        } },
+        .{ .name = "veil_shimmer", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.034, .streaks = 12, .base = 0.68, .film = 0.26 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.0, .width = 0.44, .hole = 0.22, .fibres = 12 } }, .op = .add, .weight = 0.48 },
         } },
         .{ .name = "weirding_arc", .toon = true, .layers = .{
-            .{ .prim = .{ .crescent = .{ .span = 1.20, .radius = 0.84, .thick = 0.32, .lead = 0.58, .fibres = 14, .hollow = 0.25 } } },
-            .{ .prim = .{ .fox_flame = .{ .tails = 4, .curl = 0.50, .spread = 0.90, .core = 0.25 } }, .op = .add, .weight = 0.45 },
+            .{ .prim = .{ .streak = .{ .width = 0.30, .head = 0.20, .tail = 1.70, .fibres = 12, .ragged = 0.22, .split = 0.24 } } },
+            .{ .prim = .{ .snowflake = .{ .branches = 4, .spread = 0.72, .thick = 0.055, .crystal = 0.30 } }, .op = .add, .scale = 0.84, .weight = 0.52 },
+        } },
+        .{ .name = "weirding_rune", .toon = true, .layers = .{
+            .{ .prim = .{ .lotus = .{ .petals = 4, .open = 0.80, .width = 0.26, .core = 0.24 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.24, .outer = 0.88, .halo = 0.44 } }, .op = .add, .scale = 0.78, .weight = 0.56 },
         } },
         .{ .name = "realm_ring", .toon = true, .layers = .{
-            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.055, .breaks = 0.20, .ticks = 12, .tick_len = 0.14, .inner = 0.54 } } },
-            .{ .prim = .{ .lotus = .{ .petals = 6, .open = 0.76, .width = 0.20, .core = 0.22 } }, .op = .add, .weight = 0.50 },
+            .{ .prim = .{ .ring = .{ .r = 0.94, .w = 0.048, .breaks = 0.10, .ticks = 16, .tick_len = 0.11, .inner = 0.60 } } },
+            .{ .prim = .{ .lotus = .{ .petals = 8, .open = 0.82, .width = 0.20, .core = 0.24 } }, .op = .add, .scale = 0.88, .weight = 0.50 },
+        } },
+        .{ .name = "spirit_veil", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 8, .crack_w = 0.032, .streaks = 20, .base = 0.54, .film = 0.24 } } },
+            .{ .prim = .{ .feather_fan = .{ .plumes = 5, .spread = 1.4, .len = 0.72, .width = 0.09 } }, .op = .add, .weight = 0.38 },
+        } },
+        .{ .name = "spirit_smoke", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.60, .warp = 0.66, .lumps = 4, .thin = 0.64, .rise = 0.28 } } },
         } },
         .{ .name = "mist_mask", .tile = true, .layers = .{
-            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 4, .ny = 4, .sharp = 1.9 } } },
+            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 5, .ny = 4, .sharp = 2.1, .width = 0.06 } } },
         } },
         .{ .name = "spirit_hit", .toon = true, .layers = .{
-            .{ .prim = .{ .feather_fan = .{ .plumes = 4, .spread = 1.1, .len = 0.82, .width = 0.11 } } },
-            .{ .prim = .{ .burst = .{ .spikes = 5, .long = 0.88, .short = 0.42 } }, .op = .add, .weight = 0.50 },
+            .{ .prim = .{ .feather_fan = .{ .plumes = 4, .spread = 0.95, .len = 0.68, .width = 0.08 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 4, .long = 0.74, .short = 0.34, .width = 0.07 } }, .op = .add, .weight = 0.48 },
         } },
     },
-    .signature = .{
-        .{ .pt = .chest, .tex = "spirit_wisp", .count = 3, .orbit_r = 0.80, .up = 0.30, .speed = 1.7, .size = 0.34, .spin = 0.9, .col = .b, .toon = true },
-        .{ .pt = .ground, .tex = "realm_ring", .shell_kind = .ring_band, .orbit_r = 0.95, .up = 0.14, .speed = 2.4, .size = 0.35, .spin = 1.6, .min_stacks = 3, .col = .a, .ink = true, .toon = true },
+    .signature = .{},
+    .live_vfx = .{
+        // W: shimmering arc ribbon during Spirit-Realm hop
+        .{ .when_dashing = true, .when_buff = .stealth, .dash_arc_ribbon = true, .dash_arc_w = 0.22, .h = 1.45, .tex = "veil_shimmer", .col = .a, .col2 = .b, .pal = .aqua, .pal2 = .rose, .k = 1.18, .a = 0.82 },
+        // W: translucent spectral ice-blue stealth aura with rose-ice drifting spirit wisps
+        .{ .when_buff = .stealth, .pt = .chest, .r = 0.68, .body_tint_pal = .ice, .body_fade = 0.72, .emit_pk = .glow, .emit_rate = 14, .emit_size = 0.14, .emit_speed = 1.2, .emit_up = 0.8, .tex = "spirit_wisp", .col = .a, .col2 = .b, .pal = .ice, .pal2 = .rose, .k = 1.14, .a = 0.76 },
     },
     .skills = .{
+        // Q: 灵咒双生 (Twofold Hex) — aqua-ice hex bolt + rose-magenta trail + elevated curse crystal + Q2 return bolts
         .{
             .cast = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.48, .dur = 0.22, .tex = "spirit_wisp", .col = .b, .col2 = .a, .a = 0.74, .toon = true },
+                .{ .what = .sprite, .pt = .grip, .r = 0.48, .dur = 0.24, .tex = "veil_portal", .col = .a, .col2 = .b, .pal = .ice, .pal2 = .rose, .k = 1.16, .a = 0.86, .spin = 3.2, .toon = true },
             },
             .release = .{
-                .{ .what = .emit, .pk = .glow, .count = 8, .pt = .grip, .jitter = 0.45, .speed = .{ 2, 4.5 }, .s0 = 0.22, .a = 0.70, .tex = "spirit_wisp", .col = .b, .col2 = .a },
+                .{ .what = .flash, .at = 0.0, .pt = .grip, .r = 0.65, .dur = 0.14, .col = .a, .pal = .ice, .k = 1.22 },
+                .{ .what = .emit, .at = 0.01, .pk = .glow, .pt = .grip, .count = 8, .jitter = 0.30, .speed = .{ 2.0, 4.4 }, .s0 = 0.18, .s1 = 0.05, .tex = "spirit_wisp", .col = .a, .col2 = .b, .pal = .ice, .pal2 = .rose, .k = 1.16, .a = 0.84 },
             },
-            .proj = .{ .tex = "spirit_wisp", .mask = "mist_mask", .shell_kind = .sphere, .r = 0.50, .spin = 2.6, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.46, .trail_l = 1.7 },
+            .proj = .{ .tex = "hex_bolt", .mask = "mist_mask", .shell_kind = .flat_quad, .r = 0.72, .h = 0.28, .spin = 0.0, .ink = false, .toon = true, .distort = true, .col = .a, .col2 = .b, .pal = .ice, .pal2 = .rose, .k = 1.30, .a = 0.94, .trail_w = 0.22, .trail_l = 1.7, .trail_pal = .rose, .emit_pk = .glow, .emit_tex = "spirit_wisp" },
+            .proj_variants = .{
+                .{ .tex = "hex_bolt", .mask = "mist_mask", .shell_kind = .flat_quad, .r = 0.68, .h = 0.26, .spin = 0.0, .ink = false, .toon = true, .distort = true, .col = .a, .col2 = .b, .pal = .aqua, .pal2 = .magenta, .k = 1.32, .a = 0.95, .trail_w = 0.20, .trail_l = 1.9, .trail_pal = .rose, .emit_pk = .glow, .emit_tex = "spirit_wisp" },
+            },
+            .field = .{ .tex = "hex_crystal", .shell_kind = null, .respect_radius = true, .ground_tex = "hex_mark", .ground_a = 0.24, .ground_pal = .ice, .perimeter_ring = true, .ring_w = 0.045, .ring_a = 0.72, .ring_pal = .moon, .center_shell = .spire, .center_r = 0.28, .center_h = 0.64, .center_up = 2.45, .center_tex = "hex_crystal", .spin = 2.6, .ink = true, .toon = true, .col = .a, .col2 = .b, .pal = .ice, .pal2 = .rose, .emit_tex = "spirit_wisp", .emit_size = 0.14, .emit_pal = .ice },
+            .area = .{
+                .{ .what = .flash, .when_variant = 2, .pt = .chest, .r = 0.85, .dur = 0.18, .col = .b, .pal = .rose, .k = 1.24 },
+                .{ .what = .emit, .when_variant = 2, .pk = .glow, .pt = .chest, .count = 9, .jitter = 0.45, .speed = .{ 1.4, 3.2 }, .s0 = 0.18, .s1 = 0.05, .tex = "spirit_wisp", .col = .b, .col2 = .a, .pal = .rose, .pal2 = .ice, .k = 1.18, .a = 0.86 },
+                .{ .what = .flash, .when_variant = 1, .pt = .chest, .r = 0.95, .dur = 0.22, .col = .a, .pal = .ice, .k = 1.26 },
+                .{ .what = .emit, .when_variant = 1, .pk = .glow, .pt = .chest, .count = 10, .jitter = 0.50, .speed = .{ 1.4, 3.2 }, .s0 = 0.20, .s1 = 0.06, .tex = "spirit_wisp", .col = .a, .col2 = .b, .pal = .ice, .pal2 = .rose, .k = 1.18, .a = 0.86 },
+            },
             .on_hit = .{
-                .{ .what = .stamp, .r = 1.0, .dur = 0.50, .tex = "realm_ring", .col = .b, .col2 = .a, .a = 0.65, .toon = true },
+                .{ .what = .sprite, .pt = .chest, .r = 0.62, .dur = 0.22, .tex = "spirit_hit", .col = .b, .col2 = .a, .pal = .rose, .pal2 = .ice, .k = 1.18, .a = 0.84, .toon = true, .ramp = .bloom },
+                .{ .what = .emit, .pt = .chest, .pk = .spark, .count = 5, .jitter = 0.22, .speed = .{ 2.0, 4.2 }, .s0 = 0.14, .s1 = 0.04, .tex = "spirit_wisp", .col = .b, .col2 = .a, .pal = .rose, .pal2 = .ice, .k = 1.15, .a = 0.82 },
             },
         },
+        // W: 灵界跃步 (Across the Veil) — windup=0 arc hop through upright glowing spirit portal + stealth veil
         .{
             .cast = .{
-                .{ .what = .afterimage, .after_count = 3, .dur = 0.38, .col = .b },
+                .{ .what = .flash, .pt = .chest, .r = 0.75, .dur = 0.16, .col = .a, .pal = .violet, .k = 1.18 },
+                .{ .what = .shell, .pt = .ground, .up = 1.45, .fwd = 1.35, .rot_rel = 1.5708, .shell_kind = .ring_band, .r = 1.32, .h = 0.34, .tilt = 1.22, .dur = 0.56, .tex = "veil_portal", .mask = "mist_mask", .distort = true, .ink = false, .toon = true, .col = .a, .col2 = .b, .pal = .ice, .pal2 = .violet, .k = 1.24, .a = 0.92, .spin = 2.0 },
+                .{ .what = .shell, .at = 0.02, .pt = .ground, .up = 1.45, .fwd = 1.35, .rot_rel = 1.5708, .shell_kind = .ring_band, .r = 1.02, .h = 0.22, .tilt = 1.22, .dur = 0.52, .tex = "veil_portal", .toon = true, .col = .b, .col2 = .c, .pal = .rose, .pal2 = .moon, .k = 1.24, .a = 0.86, .spin = -2.4 },
+                .{ .what = .emit, .at = 0.02, .pk = .glow, .pt = .ground, .up = 1.15, .fwd = 1.25, .count = 12, .jitter = 0.60, .speed = .{ 1.2, 3.2 }, .s0 = 0.20, .s1 = 0.05, .tex = "spirit_wisp", .col = .a, .col2 = .b, .pal = .ice, .pal2 = .rose, .k = 1.16, .a = 0.84 },
+                .{ .what = .emit, .at = 0.03, .pk = .smoke, .count = 6, .jitter = 0.42, .speed = .{ 1.0, 2.2 }, .s0 = 0.28, .s1 = 0.52, .add = 0, .tex = "spirit_smoke", .col = .a, .col2 = .b, .pal = .violet, .pal2 = .aqua, .k = 0.95, .a = 0.38, .ramp = .smoke },
             },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 1.35, .h = 2.0, .dur = 0.45, .tex = "spirit_veil", .mask = "mist_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.68 },
-                .{ .what = .emit, .pk = .smoke, .count = 9, .jitter = 0.55, .speed = .{ 1.5, 3.0 }, .s0 = 0.32, .a = 0.62, .tex = "spirit_veil", .col = .b, .ramp = .smoke },
-            },
+            .release = .{},
         },
+        // E: 怪奇震荡 (The Weirding) — 0.35s parallel rail telegraph -> 8.25m converging ice-violet spirit blast + backhop
         .{
             .cast = .{
-                .{ .what = .afterimage, .after_count = 2, .dur = 0.32, .col = .a },
+                .{ .what = .shell, .pt = .chest, .shell_kind = .ring_band, .r = 0.96, .h = 0.34, .tilt = 0.38, .dur = 0.35, .tex = "veil_shimmer", .ink = false, .toon = true, .col = .a, .col2 = .c, .pal = .ice, .pal2 = .moon, .k = 1.16, .a = 0.84, .spin = 3.2 },
+                .{ .what = .shell, .pt = .ground, .fwd = 4.125, .right = 0.88, .rot_rel = 1.5708, .shell_kind = .wall, .r = 4.125, .h = 0.85, .s0 = 1.0, .dur = 0.35, .tex = "veil_shimmer", .ink = false, .toon = true, .col = .a, .col2 = .b, .pal = .ice, .pal2 = .violet, .k = 1.12, .a = 0.40, .ramp = .bloom },
+                .{ .what = .shell, .pt = .ground, .fwd = 4.125, .right = -0.88, .rot_rel = 1.5708, .shell_kind = .wall, .r = 4.125, .h = 0.85, .s0 = 1.0, .dur = 0.35, .tex = "veil_shimmer", .ink = false, .toon = true, .col = .a, .col2 = .b, .pal = .ice, .pal2 = .violet, .k = 1.12, .a = 0.40, .ramp = .bloom },
+                .{ .what = .sprite, .pt = .grip, .r = 0.52, .dur = 0.32, .tex = "weirding_rune", .col = .a, .col2 = .b, .pal = .ice, .pal2 = .violet, .k = 1.18, .a = 0.88, .toon = true },
             },
             .release = .{
-                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 2.4, .h = 0.58, .fwd = 1.3, .dur = 0.30, .tex = "weirding_arc", .mask = "mist_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.78, .ramp = .strike },
+                .{ .what = .flash, .pt = .chest, .r = 1.05, .dur = 0.18, .col = .a, .pal = .ice, .k = 1.22 },
             },
             .area = .{
-                .{ .what = .stamp, .r = 1.2, .r_mul = 0.75, .dur = 0.55, .tex = "weirding_arc", .col = .b, .col2 = .a, .a = 0.66, .toon = true },
+                .{ .what = .beam_fx, .pt = .chest, .r = 0.78, .h_mul = 1.0, .dur = 0.42, .count = 0, .no_white_core = true, .ground_strip = false, .ink = false, .tex = "weirding_arc", .mask = "mist_mask", .distort = true, .toon = true, .col = .a, .col2 = .b, .pal = .ice, .pal2 = .violet, .k = 1.20, .a = 0.88 },
+                .{ .what = .shell, .pt = .ground, .up = 0.14, .fwd = 4.125, .shell_kind = .flat_quad, .r = 4.125, .h = 1.02, .s0 = 1.0, .dur = 0.54, .tex = "veil_shimmer", .mask = "mist_mask", .distort = true, .ink = false, .toon = true, .col = .a, .col2 = .b, .pal = .ice, .pal2 = .violet, .k = 1.22, .a = 0.82, .ramp = .strike },
+                .{ .what = .shell, .pt = .ground, .fwd = 4.125, .right = 0.45, .rot_rel = 1.5708, .shell_kind = .wall, .r = 4.125, .h = 1.25, .s0 = 1.0, .dur = 0.38, .tex = "weirding_arc", .mask = "mist_mask", .distort = true, .ink = false, .toon = true, .col = .a, .col2 = .b, .pal = .ice, .pal2 = .rose, .k = 1.18, .a = 0.58, .ramp = .strike },
+                .{ .what = .shell, .pt = .ground, .fwd = 4.125, .right = -0.45, .rot_rel = 1.5708, .shell_kind = .wall, .r = 4.125, .h = 1.25, .s0 = 1.0, .dur = 0.38, .tex = "weirding_arc", .mask = "mist_mask", .distort = true, .ink = false, .toon = true, .col = .a, .col2 = .b, .pal = .ice, .pal2 = .rose, .k = 1.18, .a = 0.58, .ramp = .strike },
+                .{ .what = .emit, .at = 0.02, .pk = .glow, .fwd = 1.6, .r = 1.5, .flat = true, .count = 9, .jitter = 0.75, .up_vel = 1.4, .speed = .{ 0.6, 1.8 }, .life = .{ 0.45, 0.88 }, .s0 = 0.28, .s1 = 0.12, .tex = "weirding_rune", .col = .a, .col2 = .b, .pal = .ice, .pal2 = .rose, .k = 1.16, .a = 0.88 },
+                .{ .what = .emit, .at = 0.03, .pk = .glow, .fwd = 4.1, .r = 1.5, .flat = true, .count = 10, .jitter = 0.75, .up_vel = 1.4, .speed = .{ 0.6, 1.8 }, .life = .{ 0.45, 0.88 }, .s0 = 0.30, .s1 = 0.12, .tex = "weirding_rune", .col = .a, .col2 = .b, .pal = .ice, .pal2 = .violet, .k = 1.16, .a = 0.88 },
+                .{ .what = .emit, .at = 0.04, .pk = .glow, .fwd = 6.6, .r = 1.5, .flat = true, .count = 9, .jitter = 0.75, .up_vel = 1.4, .speed = .{ 0.6, 1.8 }, .life = .{ 0.45, 0.88 }, .s0 = 0.28, .s1 = 0.12, .tex = "weirding_rune", .col = .a, .col2 = .b, .pal = .ice, .pal2 = .rose, .k = 1.16, .a = 0.88 },
+                .{ .what = .emit, .at = 0.05, .pk = .smoke, .fwd = 2.4, .r = 1.5, .flat = true, .count = 6, .jitter = 0.85, .speed = .{ 0.6, 1.6 }, .s0 = 0.32, .s1 = 0.58, .add = 0, .tex = "spirit_smoke", .col = .a, .col2 = .b, .pal = .ice, .pal2 = .violet, .k = 0.95, .a = 0.32, .ramp = .smoke },
+                .{ .what = .emit, .at = 0.06, .pk = .smoke, .fwd = 5.6, .r = 1.5, .flat = true, .count = 6, .jitter = 0.85, .speed = .{ 0.6, 1.6 }, .s0 = 0.32, .s1 = 0.58, .add = 0, .tex = "spirit_smoke", .col = .a, .col2 = .b, .pal = .ice, .pal2 = .violet, .k = 0.95, .a = 0.32, .ramp = .smoke },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.72, .dur = 0.24, .tex = "weirding_rune", .col = .a, .col2 = .b, .pal = .ice, .pal2 = .violet, .k = 1.18, .a = 0.86, .toon = true, .ramp = .bloom },
             },
         },
+        // R: 双界合一 (Between Worlds) — 0.45s leap + rose/ice double shockwave + clean transparent 360° luminous ring_band barrier
         .{
             .cast = .{
-                .{ .what = .afterimage, .after_count = 3, .dur = 0.42, .col = .b },
+                .{ .what = .shell, .pt = .chest, .shell_kind = .ring_band, .r = 1.10, .h = 0.32, .tilt = 0.42, .dur = 0.45, .tex = "realm_ring", .ink = false, .toon = true, .col = .a, .col2 = .c, .pal = .aqua, .pal2 = .gold, .k = 1.20, .a = 0.88, .spin = 3.2 },
+                .{ .what = .emit, .pt = .chest, .pk = .glow, .count = 8, .jitter = 0.45, .speed = .{ 1.0, 2.5 }, .s0 = 0.20, .s1 = 0.06, .tex = "spirit_wisp", .col = .a, .col2 = .b, .pal = .aqua, .pal2 = .rose, .k = 1.16, .a = 0.82 },
+                .{ .what = .light, .pt = .chest, .r = 5.5, .dur = 0.45, .col = .a, .pal = .aqua, .k = 1.22 },
             },
             .release = .{
-                .{ .what = .shell, .shell_kind = .ring_band, .pt = .ground, .r = 1.6, .r_mul = 0.85, .h = 2.4, .dur = 0.65, .tex = "spirit_veil", .mask = "mist_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.78, .spin = 1.2, .shake = 0.28 },
+                .{ .what = .flash, .pt = .ground, .up = 0.8, .r = 2.2, .dur = 0.24, .col = .b, .pal = .rose, .k = 1.25 },
+                .{ .what = .light, .pt = .ground, .up = 1.4, .r = 9.0, .dur = 0.60, .col = .a, .pal = .ice, .k = 1.26 },
             },
-            .field = .{ .tex = "spirit_veil", .mask = "mist_mask", .shell_kind = .curtain, .ground_tex = "realm_ring", .h = 2.9, .spin = 0.8, .scroll = .{ 1.1, 0.3 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
+            .field = .{ .tex = "spirit_veil", .mask = "mist_mask", .shell_kind = .ring_band, .wall_a = 0.56, .h = 3.8, .spin = 0.75, .scroll = .{ 1.1, 0.25 }, .mscale = 1.8, .ink = false, .toon = true, .distort = true, .col = .a, .col2 = .b, .pal = .ice, .pal2 = .rose, .perimeter_ring = true, .ring_w = 0.24, .ring_a = 0.96, .ring_pal = .ice, .ground_tex = "veil_shimmer", .ground_a = 0.08, .ground_pal = .ice, .emit_tex = "spirit_wisp", .emit_size = 0.22, .emit_pal = .ice },
             .area = .{
-                .{ .what = .stamp, .r = 1.3, .r_mul = 0.95, .dur = 0.80, .tex = "realm_ring", .col = .b, .col2 = .a, .a = 0.74, .toon = true },
+                .{ .what = .shell, .pt = .ground, .shell_kind = .dome, .r = 0.0, .r_mul = 0.85, .h = 2.5, .s0 = 0.16, .dur = 0.48, .tex = "veil_shimmer", .mask = "mist_mask", .distort = true, .toon = true, .col = .b, .col2 = .a, .pal = .rose, .pal2 = .violet, .k = 1.18, .a = 0.68, .shake = 0.36 },
+                .{ .what = .shock, .at = 0.02, .r = 0.0, .r_mul = 1.0, .dur = 0.50, .col = .a, .pal = .ice, .k = 1.24, .a = 0.92 },
+                .{ .what = .shell, .at = 0.03, .pt = .ground, .up = 0.85, .shell_kind = .ring_band, .r = 0.0, .r_mul = 1.0, .h = 2.2, .s0 = 0.15, .dur = 0.56, .tex = "spirit_veil", .mask = "mist_mask", .distort = true, .ink = false, .toon = true, .col = .a, .col2 = .b, .pal = .ice, .pal2 = .rose, .k = 1.20, .a = 0.82, .spin = 1.6 },
+                .{ .what = .emit, .at = 0.04, .pk = .glow, .radial = true, .ring_r = 1.4, .count = 20, .speed = .{ 4.0, 8.2 }, .up_vel = 1.6, .grav = 1.8, .s0 = 0.24, .s1 = 0.08, .tex = "spirit_wisp", .col = .a, .col2 = .b, .pal = .ice, .pal2 = .rose, .k = 1.18, .a = 0.86 },
+                .{ .what = .emit, .at = 0.06, .pk = .glow, .pt = .ground, .up = 0.4, .flat = true, .count = 14, .jitter = 1.6, .up_vel = 2.2, .speed = .{ 0.6, 1.8 }, .s0 = 0.20, .s1 = 0.08, .tex = "spirit_wisp", .col = .a, .col2 = .c, .pal = .ice, .pal2 = .moon, .k = 1.18, .a = 0.82 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.76, .dur = 0.26, .tex = "spirit_hit", .col = .b, .col2 = .a, .pal = .rose, .pal2 = .ice, .k = 1.18, .a = 0.84, .toon = true, .ramp = .bloom },
             },
         },
     },
-    .hit = .{ .tex = "spirit_hit", .slash_tex = "weirding_arc", .scale = 1.10, .toon = true, .col = .b },
+    .hit = .{ .tex = "spirit_hit", .slash_tex = "weirding_arc", .scale = 1.0, .toon = true, .col = .a },
 }

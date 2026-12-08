@@ -46,11 +46,13 @@ pub fn boltZig(p: P, o: anytype) Px {
     const det = F.fbmTile(p.u, p.v, 5, sd, 3);
     const jn: usize = @max(o.jags, 2);
     var d_min: f32 = 9.0;
-    var ax: f32 = -0.88;
+    const x0: f32 = if (o.tile_x) -1.02 else -0.88;
+    const x_span: f32 = if (o.tile_x) 2.04 else 1.76;
+    var ax: f32 = x0;
     var ay: f32 = 0.0;
     for (0..jn) |i| {
         const t1 = @as(f32, @floatFromInt(i + 1)) / @as(f32, @floatFromInt(jn));
-        const bx: f32 = -0.88 + t1 * 1.76;
+        const bx: f32 = x0 + t1 * x_span;
         const sgn: f32 = if (i % 2 == 0) 1 else -1;
         const by: f32 = if (i + 1 == jn) 0 else sgn * o.amp * (0.65 + 0.7 * F.rnd(@intCast(i + 3), sd));
         const s = F.seg(p.x, p.y, ax, ay, bx, by);
@@ -241,4 +243,82 @@ pub fn gearCog(p: P, o: anytype) Px {
     const spoke = F.band(@sin(a * 4.0), 0, 0.08, 0.03) * sstep(o.bore, o.bore + 0.04, r) * sstep(o.inner + 0.02, o.inner - 0.02, r);
     const cov = @max(body * (1 - 0.5 * sstep(o.bore + 0.04, o.inner - 0.04, r)), @max(ring_mid, spoke));
     return px4(cov, @max(rim_hi, ring_mid), clamp01(1 - r / @max(o.outer, 0.2)), det);
+}
+
+pub fn crowSilhouette(p: P, o: anytype) Px {
+    const r = F.len(p.x, p.y);
+    const sd = p.seed +% p.frame *% 193;
+    const det = F.fbmTile(p.u, p.v, 5, sd, 3);
+    const ax = @abs(p.x);
+    const span = @max(o.wingspan, 0.25);
+    const wfrac = clamp01(ax / span);
+    const wing_y = 0.14 * ax - o.sweep * wfrac * wfrac + 0.05;
+    const wing_mask = sstep(span + 0.03, span - 0.03, ax);
+    const wing_thick = 0.11 * (1.0 - 0.72 * wfrac * wfrac) * wing_mask;
+    const wing = fill(@abs(p.y - wing_y) - wing_thick, 0.018) * wing_mask;
+    // Feathered wingtip notches
+    const tip_notch = sstep(0.65, 0.95, wfrac) * 0.25 * F.band(@mod(ax * 14.0, 1.0), 0.5, 0.2, 0.1);
+    const body_d = F.len(p.x / @max(o.body, 0.06), (p.y - 0.02) / 0.34) - 1.0;
+    const torso = fill(body_d * 0.18, 0.018);
+    // Beak & head pointing +y
+    const head_d = F.len(p.x / (@max(o.body, 0.06) * 0.65), (p.y - 0.36) / 0.14) - 1.0;
+    const head = fill(head_d * 0.10, 0.015);
+    // Flared tail pointing -y
+    const tail_in = sstep(-0.14, -0.22, p.y) * sstep(-0.18 - o.tail - 0.04, -0.18 - o.tail + 0.02, p.y);
+    const tail_w = (@max(-p.y - 0.14, 0) / @max(o.tail, 0.1)) * 0.18 + 0.04;
+    const tail = fill(@abs(p.x) - tail_w, 0.015) * tail_in;
+    const cov = clamp01(@max(@max(wing * (1.0 - tip_notch), torso), @max(head, tail)));
+    const edge = fill(@abs(@abs(p.y - wing_y) - wing_thick), 0.025) * sstep(span, 0.1, ax);
+    const hot = @max(torso * 0.65, edge * 0.85);
+    return px4(cov, hot, clamp01(1 - r * 0.75), det);
+}
+
+pub fn anchor(p: P, o: anytype) Px {
+    const r = F.len(p.x, p.y);
+    const sd = p.seed +% p.frame *% 193;
+    const det = F.fbmTile(p.u, p.v, 5, sd, 3);
+    const ay = @abs(p.y);
+    // Horizontal shank along +x from tail (-0.72) to crown (0.76)
+    const shank_d = F.seg(p.x, p.y, -0.68, 0, 0.76, 0)[0] - o.shank * 0.55;
+    const shank = fill(shank_d, 0.015);
+    // Top crossbar near tail
+    const cross_d = F.seg(p.x, p.y, -0.44, -0.34, -0.44, 0.34)[0] - o.shank * 0.42;
+    const crossbar = fill(cross_d, 0.015);
+    // Eye ring at -0.76
+    const ring_d = @abs(F.len(p.x + 0.74, p.y) - o.ring) - o.shank * 0.36;
+    const eye_ring = fill(ring_d, 0.015);
+    // Symmetric curved crescent arms from crown (0.76, 0) sweeping to (0.08, +-span)
+    const span = @max(o.span, 0.35);
+    const arm_r = span * 0.85;
+    const arm_c_x: f32 = 0.06;
+    const adist = F.len(p.x - arm_c_x, ay * 0.85);
+    const arm_band = F.band(adist, arm_r, o.shank * 0.58, 0.016) * sstep(-0.08, 0.08, p.x);
+    // Arrowhead flukes at tips (0.14, +-span)
+    const fluke_d = F.seg(p.x, ay, 0.02, span - 0.06, 0.32, span - o.fluke)[0] - o.shank * 0.68;
+    const fluke = fill(fluke_d, 0.018);
+    const cov = clamp01(@max(@max(shank, crossbar), @max(@max(eye_ring, arm_band), fluke)));
+    const hot = @max(F.band(shank_d, 0, 0.02, 0.01) * 0.8, @max(fluke * 0.85, eye_ring * 0.75));
+    return px4(cov, hot, clamp01(1 - r * 0.75), det);
+}
+
+pub fn nightmareFace(p: P, o: anytype) Px {
+    const r = F.len(p.x, p.y);
+    const sd = p.seed +% p.frame *% 193;
+    const det = F.fbmTile(p.u, p.v, 5, sd, 3);
+    const ax = @abs(p.x);
+    // Two jagged slanted eyes above midline (+y)
+    const ex = ax - 0.36;
+    const ey = p.y - 0.24;
+    const ew = @max(o.eye_w, 0.08);
+    const eh = @max(o.eye_h, 0.06);
+    const brow = (ex) * o.slant;
+    const eye_in = sstep(ew + 0.02, ew - 0.02, @abs(ex)) * sstep(-0.02, 0.02, ey + eh * 0.5 - brow * 0.35) * sstep(eh + 0.02, eh - 0.02, ey - brow * 0.45);
+    // Wide jagged toothed grin below midline (-y)
+    const mw = @max(o.mouth_w, 0.2);
+    const grin_y = -0.26 + 0.14 * (p.x * p.x) / (mw * mw);
+    const tn: f32 = @floatFromInt(@max(o.teeth, 2));
+    const zig = @abs(@mod((p.x / mw + 1.0) * tn * 0.5, 1.0) - 0.5) * 0.16;
+    const mouth_band = F.band(p.y, grin_y, 0.12 - zig * 0.45, 0.018) * sstep(mw + 0.03, mw - 0.03, ax);
+    const cov = clamp01(@max(eye_in, mouth_band));
+    return px4(cov, cov, clamp01(1 - r * 0.8), det);
 }

@@ -22,6 +22,8 @@ const w_trap_tag: u8 = 77;
 const w_turret_tag: u8 = 78;
 const r_trap_tag: u8 = 79;
 const r_clone_tag: u8 = 80;
+const r_turret_tag: u8 = 81;
+const r_tether_tag: u8 = 82;
 
 const e_hit_abilities = [5]data.Ability{
     makeEHit(0.20),
@@ -108,7 +110,7 @@ pub const def: data.HeroDef = .{
             .dtype = .magic,
             .range = w_range,
             .radius = w_trap_radius,
-            .windup = 0.1,
+            .windup = 0.25,
             .recover = 0.1,
         },
         .{
@@ -124,7 +126,7 @@ pub const def: data.HeroDef = .{
             .ap = 0.60,
             .dtype = .magic,
             .range = e_range,
-            .windup = 0.2,
+            .windup = 0.25,
             .recover = 0.1,
         },
         .{
@@ -181,13 +183,41 @@ fn findETarget(g: *Game, src: Entity, cursor: ?Vec2, range: f32) Entity {
     return best;
 }
 
-fn hasActiveTrapNear(g: *const Game, owner: Entity, p: Vec2) bool {
+fn hasActiveTrapNear(g: *const Game, owner: Entity, tag: u8, p: Vec2) bool {
     for (g.fields.list) |f| {
-        if (f.kind == .trap and f.left > 0 and f.tag == w_trap_tag and f.owner.eql(owner) and f.p.dist(p) < 20.0) {
+        if (f.kind == .trap and f.left > 0 and f.tag == tag and f.owner.eql(owner) and f.p.dist(p) < 20.0) {
             return true;
         }
     }
     return false;
+}
+
+fn countActiveTraps(g: *const Game, owner: Entity, tag: u8) u8 {
+    var n: u8 = 0;
+    for (g.fields.list) |f| {
+        if (f.kind == .trap and f.left > 0 and f.tag == tag and f.owner.eql(owner)) n += 1;
+    }
+    return n;
+}
+
+fn spawnBoxTurret(g: *Game, owner: Entity, team: u8, p: Vec2, hp: f32, dmg: f32, tag: u8) void {
+    _ = c.summon.spawn(g, .{
+        .owner = owner,
+        .team = team,
+        .kind = .turret,
+        .p = p,
+        .hp = hp,
+        .ad = dmg,
+        .armor = 20,
+        .mr = 20,
+        .ms = 0,
+        .range = 0,
+        .attack_speed = 2.0,
+        .radius = 30,
+        .ttl = w_turret_dur,
+        .leash = 0.01,
+        .tag = tag,
+    });
 }
 
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
@@ -218,40 +248,100 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
 
     if (d.f[2] > 0) {
         d.f[2] = @max(0.0, d.f[2] - c.dt);
+        if (d.f[2] <= 0 and d.u[6] == 1) {
+            d.u[6] = 0;
+            const pos = g.w.get(e, .pos).?;
+            const blink_p = Vec2.init(d.f[3], d.f[4]);
+            const clone_p = Vec2.init(d.f[5], d.f[6]);
+            pos.p = blink_p;
+            pos.prev = blink_p;
+            d.u[7] = 0;
+            d.f[8] = 0;
+            g.fields.clearSlot(g, e, 3);
+            c.summon.killOldest(g, e, r_clone_tag, 0);
+            const hp = g.w.get(e, .health).?;
+            const clone = c.summon.spawn(g, .{
+                .owner = e,
+                .team = u.team,
+                .kind = .clone,
+                .p = clone_p,
+                .hp = hp.max,
+                .ad = st.ad * 0.60,
+                .armor = st.armor,
+                .mr = st.mr,
+                .ms = st.ms,
+                .range = st.range,
+                .attack_speed = st.attack_speed * (1.0 + st.as_pct),
+                .radius = u.radius,
+                .ttl = r_clone_dur,
+                .leash = 1500.0,
+                .explode_dmg = d.f[7],
+                .explode_radius = r_explode_radius,
+                .explode_dtype = .magic,
+                .tag = r_clone_tag,
+            });
+            d.ent[0] = clone;
+            d.pt[3] = clone_p;
+            g.emit(.{ .area = .{ .p = blink_p, .dir = pos.face, .radius = 120, .a = &hd.abilities[3], .src = e, .variant = 2 } });
+            g.emit(.{ .area = .{ .p = clone_p, .dir = pos.face, .radius = 120, .a = &hd.abilities[3], .src = e, .variant = 2 } });
+        }
     }
 
-    // Check W boxes: when a tracked trap pops near an enemy, spawn the turret summon
+    // Check W boxes: when a tracked trap pops near an enemy, emit fear pop burst and spawn turret summon
     for (0..3) |i| {
         const bit: u8 = @as(u8, 1) << @intCast(i);
         if ((d.u[3] & bit) == 0) continue;
-        if (!hasActiveTrapNear(g, e, d.pt[i])) {
+        if (!hasActiveTrapNear(g, e, w_trap_tag, d.pt[i])) {
             d.u[3] &= ~bit;
             const near = c.effect.nearestTarget(g, e, u.team, d.pt[i], w_trap_radius + 40.0, .{});
             if (!near.isNone()) {
+                g.emit(.{ .area = .{ .p = d.pt[i], .dir = 0, .radius = w_trap_radius, .a = &hd.abilities[1], .src = e, .variant = 2 } });
                 const w_idx = c.rankIdx(@max(1, h.rank[1]), 5);
                 const bolt_dmg = 10.0 + 5.0 * @as(f32, @floatFromInt(w_idx)) + 0.12 * st.ap;
-                _ = c.summon.spawn(g, .{
-                    .owner = e,
-                    .team = u.team,
-                    .kind = .turret,
-                    .p = d.pt[i],
-                    .hp = 150.0 + 30.0 * @as(f32, @floatFromInt(h.level)),
-                    .ad = bolt_dmg,
-                    .armor = 20,
-                    .mr = 20,
-                    .ms = 0,
-                    .range = 0,
-                    .attack_speed = 2.0,
-                    .radius = 30,
-                    .ttl = w_turret_dur,
-                    .leash = 0.01,
-                    .tag = w_turret_tag,
-                });
+                const box_hp = 150.0 + 30.0 * @as(f32, @floatFromInt(h.level));
+                spawnBoxTurret(g, e, u.team, d.pt[i], box_hp, bolt_dmg, w_turret_tag);
             }
         }
     }
 
-    // Drive active Jack In The Box turrets to shoot rapid magic bolts
+    // Check R mini-boxes: when any mini-trap pops, trigger all 3 into turrets while keeping triangle tethers alive
+    if (d.u[7] == 1) {
+        d.f[8] = @max(0.0, d.f[8] - c.dt);
+        const n_r = countActiveTraps(g, e, r_trap_tag);
+        if (n_r < 3) {
+            const w_idx = c.rankIdx(@max(1, h.rank[1]), 5);
+            const bolt_dmg = 10.0 + 5.0 * @as(f32, @floatFromInt(w_idx)) + 0.12 * st.ap;
+            const box_hp = 120.0 + 25.0 * @as(f32, @floatFromInt(h.level));
+            for (&g.fields.list) |*f| {
+                if (f.owner.eql(e) and f.kind == .trap and f.tag == r_trap_tag) {
+                    f.* = .{};
+                } else if (f.owner.eql(e) and f.kind == .tether and f.tag == r_tether_tag) {
+                    f.left = w_turret_dur;
+                }
+            }
+            g.emit(.{ .area = .{ .p = d.pt[3], .dir = 0, .radius = 200.0, .a = &hd.abilities[1], .src = e, .variant = 2 } });
+            for (0..3) |ti| {
+                const ang = @as(f32, @floatFromInt(ti)) * (2.0 * c.std.math.pi / 3.0);
+                const tp = g.nav.snap(d.pt[3].add(Vec2.fromAngle(ang).mul(175.0)));
+                spawnBoxTurret(g, e, u.team, tp, box_hp, bolt_dmg, r_turret_tag);
+            }
+            d.u[7] = 2;
+            d.f[8] = w_turret_dur;
+        } else if (d.f[8] <= 0) {
+            g.fields.clearSlot(g, e, 3);
+            d.u[7] = 0;
+            d.f[8] = 0;
+        }
+    } else if (d.u[7] == 2) {
+        d.f[8] = @max(0.0, d.f[8] - c.dt);
+        if (d.f[8] <= 0) {
+            g.fields.clearSlot(g, e, 3);
+            d.u[7] = 0;
+            d.f[8] = 0;
+        }
+    }
+
+    // Drive active Jack In The Box turrets (W and R) to shoot rapid magic bolts
     const BoltShot = struct { p: Vec2, tgt: Entity, dmg: f32 };
     var shots: [8]BoltShot = undefined;
     var n_shots: usize = 0;
@@ -259,7 +349,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     while (tq.next()) |r| {
         const s = r.get(.summon);
         const su = r.get(.unit);
-        if (!su.alive or s.kind != .turret or !s.owner.eql(e) or s.tag != w_turret_tag) continue;
+        if (!su.alive or s.kind != .turret or !s.owner.eql(e) or (s.tag != w_turret_tag and s.tag != r_turret_tag)) continue;
         if (g.w.get(r.e, .attack)) |at| at.cd = 999.0;
         s.leash -= c.dt;
         if (s.leash <= 0) {
@@ -285,22 +375,41 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             .dmg = sh.dmg,
             .dtype = .magic,
             .flags = .{ .ability = true },
+            .ability = &hd.abilities[1],
+            .vfx_slot = 1,
             .color = hd.color,
             .size = 18,
         });
     }
 
-    // Track R clone; on death/expiry spawn 3 mini fear traps
+    // Track R clone; on death/expiry emit detonation burst and spawn 3 mini fear traps + triangle tethers
     if (!d.ent[0].isNone()) {
         if (g.aliveUnit(d.ent[0]) != null) {
             d.pt[3] = c.posOf(g, d.ent[0]);
         } else {
+            g.emit(.{ .area = .{ .p = d.pt[3], .dir = 0, .radius = r_explode_radius, .a = &hd.abilities[3], .src = e, .variant = 3 } });
+            g.fields.clearSlot(g, e, 3);
             const trap_dmg = 10.0 + 5.0 * @as(f32, @floatFromInt(c.rankIdx(@max(1, h.rank[1]), 5))) + 0.12 * st.ap;
+            var tps: [3]Vec2 = undefined;
             for (0..3) |ti| {
                 const ang = @as(f32, @floatFromInt(ti)) * (2.0 * c.std.math.pi / 3.0);
-                const tp = g.nav.snap(d.pt[3].add(Vec2.fromAngle(ang).mul(110.0)));
-                _ = g.fields.spawnTrap(e, u.team, tp, 200.0, 0.25, 5.0, trap_dmg, .magic, .fear, 1.0, 0, r_trap_tag);
+                tps[ti] = g.nav.snap(d.pt[3].add(Vec2.fromAngle(ang).mul(175.0)));
+                if (g.fields.spawnTrap(e, u.team, tps[ti], 200.0, 0.25, 5.0, trap_dmg, .magic, .fear, 1.0, 0, r_trap_tag)) |f_idx| {
+                    g.fields.list[f_idx].slot = 3;
+                }
             }
+            for (0..3) |ti| {
+                const next_ti = (ti + 1) % 3;
+                if (g.fields.spawnTether(e, .none, u.team, tps[ti], 0, 5.0, 0, .magic)) |t_idx| {
+                    g.fields.list[t_idx].p2 = tps[next_ti];
+                    g.fields.list[t_idx].slot = 3;
+                    g.fields.list[t_idx].static_target = true;
+                    g.fields.list[t_idx].resolve_pull = false;
+                    g.fields.list[t_idx].tag = r_tether_tag;
+                }
+            }
+            d.u[7] = 1;
+            d.f[8] = 5.0;
             d.ent[0] = .none;
         }
     }
@@ -352,7 +461,7 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.k
         const q_dmg = 25.0 + 10.0 * @as(f32, @floatFromInt(q_idx)) + 0.60 * bad;
         mod.bonus += q_dmg;
         mod.force_crit = true;
-        mod.hit_style = .dash_strike;
+        mod.hit_style = .buff_haste;
         if (behind) {
             mod.bonus += bs_dmg;
             mod.crit_mult = 1.60 + 0.10 * @as(f32, @floatFromInt(q_idx)) + st.crit_dmg;
@@ -365,7 +474,6 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.k
         d.f[0] = 0;
     } else if (behind) {
         mod.bonus += bs_dmg;
-        mod.hit_style = .arc_slash;
     }
     return mod;
 }
@@ -377,6 +485,7 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
     d.f[0] = 0;
     d.u[2] = 0;
     d.f[1] = 0;
+    if (g.w.get(e, .unit)) |u| u.stealth = .none;
 
     if (h.rank[2] > 0 and h.cd[2] <= 0) {
         const e_idx = c.rankIdx(h.rank[2], 5);
@@ -396,13 +505,15 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.slot) {
         0 => {
-            g.flash(pos.p, e, .blink);
+            const origin_p = pos.p;
+            const origin_face = pos.face;
             _ = c.effect.dashUnit(g, e, .{
                 .cursor = ctx.cursor,
                 .range = q_range,
                 .speed = 24000.0,
                 .wall_mode = .free,
             });
+            g.emit(.{ .area = .{ .p = origin_p, .dir = origin_face, .radius = 120.0, .a = ctx.spell.def, .src = e } });
             const q_idx = c.rankIdx(ctx.spell.rank, 5);
             const dur = 2.5 + 0.25 * @as(f32, @floatFromInt(q_idx));
             u.reveal = 0;
@@ -420,7 +531,10 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const place_p = c.kits.clampPos(g, e, g.nav.snap(raw_p));
             const w_idx = c.rankIdx(ctx.spell.rank, 5);
             const fear_dur = 0.50 + 0.25 * @as(f32, @floatFromInt(w_idx));
-            if (g.fields.spawnTrap(e, u.team, place_p, w_trap_radius, w_arm_time, w_trap_dur, 0, .magic, .fear, fear_dur, 0, w_trap_tag) != null) {
+            if (g.fields.spawnTrap(e, u.team, place_p, w_trap_radius, w_arm_time, w_trap_dur, 0, .magic, .fear, fear_dur, 0, w_trap_tag)) |f_idx| {
+                g.fields.list[f_idx].slot = 1;
+                g.fx(place_p, .{ .kind = .telegraph_ring, .dur = w_arm_time, .radius = w_trap_radius, .team = u.team, .color = hd.color });
+                g.emit(.{ .area = .{ .p = place_p, .dir = pos.face, .radius = 80.0, .a = ctx.spell.def, .src = e, .variant = 1 } });
                 const slot_i = d.u[5] % 3;
                 d.u[5] = (slot_i + 1) % 3;
                 d.pt[slot_i] = place_p;
@@ -449,47 +563,28 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .dtype = .magic,
                 .flags = .{ .ability = true },
                 .ability = &e_hit_abilities[e_idx],
+                .vfx_slot = 2,
+                .hit_style = .bolt_magic,
                 .color = hd.color,
                 .size = 24,
             });
         },
         3 => {
             d.f[2] = r_untargetable_dur;
+            const origin_p = pos.p;
             const dir = c.dirTo(pos.p, ctx.cursor);
             const blink_p = c.kits.clampPos(g, e, g.nav.snap(pos.p.add(dir.mul(150.0))));
             const clone_p = c.kits.clampPos(g, e, g.nav.snap(pos.p.sub(dir.mul(150.0))));
-            g.flash(pos.p, e, .blink);
-            pos.p = blink_p;
-            pos.prev = blink_p;
-            g.flash(blink_p, e, .blink);
-
-            c.summon.killOldest(g, e, r_clone_tag, 0);
             const r_idx = c.rankIdx(ctx.spell.rank, 3);
             const explode_dmg = 150.0 + 75.0 * @as(f32, @floatFromInt(r_idx)) + 0.70 * ctx.stats.ap;
-            const hp = g.w.get(e, .health).?;
-            const clone = c.summon.spawn(g, .{
-                .owner = e,
-                .team = u.team,
-                .kind = .clone,
-                .p = clone_p,
-                .hp = hp.max,
-                .ad = ctx.stats.ad * 0.60,
-                .armor = ctx.stats.armor,
-                .mr = ctx.stats.mr,
-                .ms = ctx.stats.ms,
-                .range = ctx.stats.range,
-                .attack_speed = ctx.stats.attack_speed * (1.0 + ctx.stats.as_pct),
-                .radius = u.radius,
-                .ttl = r_clone_dur,
-                .leash = 1500.0,
-                .explode_dmg = explode_dmg,
-                .explode_radius = r_explode_radius,
-                .explode_dtype = .magic,
-                .tag = r_clone_tag,
-            });
-            d.ent[0] = clone;
-            d.pt[3] = clone_p;
+            d.f[3] = blink_p.x;
+            d.f[4] = blink_p.y;
+            d.f[5] = clone_p.x;
+            d.f[6] = clone_p.y;
+            d.f[7] = explode_dmg;
+            d.u[6] = 1;
             d.u[4] = ctx.spell.rank;
+            g.emit(.{ .area = .{ .p = origin_p, .dir = pos.face, .radius = 140.0, .a = ctx.spell.def, .src = e, .variant = 1 } });
         },
         else => {},
     }
@@ -564,22 +659,44 @@ test "shaco kit" {
         c.runSim(g, 0.8);
         try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_e);
 
-        // W places Jack In The Box that arms, fears nearby enemy, and shoots magic bolts
+        // W places Jack In The Box with telegraph_ring, arms, fears nearby enemy, emits area burst, and shoots magic bolts
         const hp_before_w = g.w.get(foe, .health).?.hp;
         g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, foe) } });
+        c.runSim(g, 0.35);
+        var saw_w_ring = false;
+        var wfq = g.w.query(&.{.fx});
+        while (wfq.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring and fr.get(.fx).radius == w_trap_radius) {
+            saw_w_ring = true;
+        };
+        try c.std.testing.expect(saw_w_ring);
         c.runSim(g, 3.0);
         try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_w);
 
-        // R grants brief untargetable and spawns clone that explodes into 3 mini fear traps on death
+        // R grants 0.5s untargetable vanish, then spawns clone that explodes into 3 mini fear traps + triangle tethers on death
         g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });
         g.tick();
         try c.std.testing.expect(c.kits.untargetable(g, p));
+        c.runSim(g, r_untargetable_dur + 0.05);
+        try c.std.testing.expect(!c.kits.untargetable(g, p));
         const clone = g.w.get(p, .hero).?.kit.dyn.ent[0];
         try c.std.testing.expect(g.aliveUnit(clone) != null);
+        g.teleport(foe, g.nav.snap(c.posOf(g, clone).add(.{ .x = 40, .y = 0 })));
         const hp_before_r = g.w.get(foe, .health).?.hp;
         g.hit(.{ .src = foe, .dst = clone, .amount = 99999, .dtype = .true_damage });
-        c.runSim(g, 0.5);
+        c.runSim(g, 0.1);
+        var n_tethers: usize = 0;
+        for (g.fields.list) |f| {
+            if (f.kind == .tether and f.tag == r_tether_tag and f.left > 0) n_tethers += 1;
+        }
+        try c.std.testing.expectEqual(@as(usize, 3), n_tethers);
+        c.runSim(g, 0.6);
         try c.std.testing.expect(g.aliveUnit(clone) == null);
+        try c.std.testing.expectEqual(@as(u8, 3), c.summon.countOwned(g, p, r_turret_tag));
+        var n_tethers_post: usize = 0;
+        for (g.fields.list) |f| {
+            if (f.kind == .tether and f.tag == r_tether_tag and f.left > 0) n_tethers_post += 1;
+        }
+        try c.std.testing.expectEqual(@as(usize, 3), n_tethers_post);
         try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_r);
     }
 }

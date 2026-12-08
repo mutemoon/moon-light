@@ -5,6 +5,7 @@ const comp = c.comp;
 const Game = c.Game;
 const Entity = c.Entity;
 const Vec2 = c.Vec2;
+const style = @import("../../style.zig");
 
 const hunted_dur: f32 = 4.0;
 const brush_linger_dur: f32 = 2.0;
@@ -17,12 +18,15 @@ const trap_arm_t: f32 = 0.75;
 const trap_dur: f32 = 120.0;
 const trap_burn_dur: f32 = 3.0;
 const trap_tag: u8 = 1;
+const hunted_mark_val: f32 = 11.0;
+const surge_buff_val: f32 = 12.0;
 const takedown_window: f32 = 10.0;
 const takedown_range_bonus: f32 = 75.0;
 const takedown_hunted_mult: f32 = 1.40;
 const pounce_base_range: f32 = 375.0;
 const pounce_hunted_range: f32 = 700.0;
 const pounce_speed: f32 = 1100.0;
+const pounce_arc_h: f32 = 95.0;
 const pounce_radius: f32 = 185.0;
 const pounce_refund_frac: f32 = 0.60;
 const cougar_hunted_mult: f32 = 1.30;
@@ -163,7 +167,7 @@ pub const def: data.HeroDef = .{
             .dtype = .magic,
             .range = 300,
             .radius = 1.10,
-            .windup = 0.15,
+            .windup = 0.10,
             .recover = 0.05,
         },
         .{
@@ -187,12 +191,32 @@ fn isHunted(h: *const comp.Hero, target: Entity) bool {
     return d.f[0] > 0 and !target.isNone() and d.ent[0].eql(target);
 }
 
-fn markHunted(g: *Game, h: *comp.Hero, target: Entity) void {
+fn clearTaggedStatsBuff(g: *Game, src: Entity, target: Entity, val: f32) void {
+    if (target.isNone()) return;
+    const bf = g.w.get(target, .buffs) orelse return;
+    var removed = false;
+    for (&bf.list) |*bx| {
+        if (bx.kind == .stats and bx.src.eql(src) and @abs(bx.value - val) < 0.02) {
+            bx.* = .{};
+            removed = true;
+        }
+    }
+    if (removed) bf.settle();
+}
+
+fn markHunted(g: *Game, src: Entity, h: *comp.Hero, target: Entity) void {
     if (g.aliveUnit(target) == null) return;
     const d = c.dyn(h);
+    if (!d.ent[0].isNone() and !d.ent[0].eql(target)) {
+        clearTaggedStatsBuff(g, src, d.ent[0], hunted_mark_val);
+    }
     d.ent[0] = target;
     d.f[0] = hunted_dur;
     if (g.w.get(target, .unit)) |tu| tu.reveal = @max(tu.reveal, hunted_dur);
+    clearTaggedStatsBuff(g, src, target, hunted_mark_val);
+    if (g.w.get(target, .buffs)) |bf| {
+        bf.add(.{ .kind = .stats, .value = hunted_mark_val, .time = hunted_dur, .dur = hunted_dur, .src = src });
+    }
 }
 
 fn rTier(h: *const comp.Hero) f32 {
@@ -253,6 +277,29 @@ pub fn empoweredAttack(h: *const comp.Hero) bool {
     return cougarQPrimed(h);
 }
 
+/// Routes VFX variant by form: 0 = Human, 1 = Cougar.
+pub fn castVariant(h: *const comp.Hero, slot: u8) u8 {
+    _ = slot;
+    return h.spell.form;
+}
+
+/// Emits short cone telegraph during Cougar E (Swipe) windup.
+pub fn onAbilityCast(g: *Game, e: Entity, h: *comp.Hero, slot: u8) void {
+    if (h.spell.form != 1 or slot != 2) return;
+    const a = &def.alt_abilities.?[2];
+    const pos = c.posOf(g, e);
+    const dir = c.dirTo(pos, h.cast.at);
+    g.fx(pos, .{
+        .kind = .telegraph_cone,
+        .dur = a.windup,
+        .radius = a.range,
+        .width = a.radius,
+        .dir = dir.angle(),
+        .team = c.teamOf(g, e),
+        .color = style.vfx_pal.ember,
+    });
+}
+
 /// Allows transforming with R from level 1 even before ranking R at 6/11/16.
 pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) bool {
     _ = cursor;
@@ -266,15 +313,21 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
     g.w.get(e, .unit).?.reveal = 1.2;
     h.recall = 0;
     c.spellbook.toggleForm(g, e);
+    c.dyn(h).u[3] = h.spell.form;
+    const pos = c.posOf(g, e);
+    const face = g.w.get(e, .pos).?.face;
+    g.emit(.{ .area = .{ .p = pos, .dir = face, .radius = 160.0, .a = &def.abilities[3], .src = e, .variant = h.spell.form } });
     return true;
 }
 
-/// Updates Prowl timers/MS, Takedown window, trap count tracking, and spear distance damage scaling.
+/// Updates Prowl timers/MS, Takedown window, Cougar W pounce landing, trap count tracking, and spear distance damage scaling.
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const d = c.dyn(h);
+    d.u[3] = h.spell.form;
     if (d.f[0] > 0) {
         d.f[0] = @max(0, d.f[0] - c.dt);
         if (d.f[0] <= 0 or g.aliveUnit(d.ent[0]) == null) {
+            clearTaggedStatsBuff(g, e, d.ent[0], hunted_mark_val);
             d.f[0] = 0;
             d.ent[0] = .none;
         }
@@ -285,6 +338,33 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     if (d.f[2] > 0) {
         d.f[2] = @max(0, d.f[2] - c.dt);
         if (d.f[2] <= 0) d.u[0] = 0;
+    }
+
+    // Resolve Cougar W (Pounce) impact and VFX on landing instead of dash takeoff.
+    if (d.u[1] != 0) {
+        if (g.aliveUnit(e) == null) {
+            d.u[1] = 0;
+        } else if (g.w.get(e, .mover)) |m| {
+            if (m.dash_t <= 0) {
+                d.u[1] = 0;
+                d.f[5] = g.time;
+                const pos = c.posOf(g, e);
+                const face = g.w.get(e, .pos).?.face;
+                const team = c.teamOf(g, e);
+                const w_ab = &def.abilities[1];
+                g.emit(.{ .area = .{ .p = pos, .dir = face, .radius = pounce_radius, .a = w_ab, .src = e, .variant = 1 } });
+                const hits = c.effect.queryCircle(g, e, team, pos, pounce_radius, .{});
+                var hit_hunted = false;
+                for (hits.slice()) |dst| {
+                    const hunted = isHunted(h, dst);
+                    if (hunted) hit_hunted = true;
+                    g.hit(.{ .src = e, .dst = dst, .amount = if (hunted) d.f[4] * cougar_hunted_mult else d.f[4], .dtype = .magic, .flags = .{ .ability = true }, .style = w_ab.style, .variant = 1 });
+                }
+                if (hit_hunted) h.cd[1] *= (1.0 - pounce_refund_frac);
+            }
+        } else {
+            d.u[1] = 0;
+        }
     }
 
     if (g.w.get(e, .buffs)) |b| {
@@ -323,32 +403,41 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.k
     const tier = rTier(h);
     var dmg = (70.0 + 60.0 * tier + 0.75 * st.ad + 0.40 * st.ap) * (1.0 + missing_frac);
     if (isHunted(h, target)) dmg *= takedown_hunted_mult;
-    if (tu.kind.structure()) return .{ .bonus = dmg * 0.5, .hit_style = .arc_slash };
-    return .{ .bonus = -st.ad, .magic_bonus = dmg, .hit_style = .arc_slash };
+    if (tu.kind.structure()) return .{ .bonus = dmg * 0.5 };
+    return .{ .bonus = -st.ad, .magic_bonus = dmg };
 }
 
-/// Consumes Cougar Q empowerment on attack release.
+/// Consumes Cougar Q empowerment on attack release and emits Takedown bite burst at target.
 pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
-    _ = target;
     const h = g.w.get(e, .hero) orelse return;
     if (h.spell.form == 1 and h.kit.dyn.u[0] != 0) {
         h.kit.dyn.u[0] = 0;
         h.kit.dyn.f[2] = 0;
+        const tp = c.posOf(g, target);
+        const dir = c.dirTo(c.posOf(g, e), tp).angle();
+        g.emit(.{ .area = .{ .p = tp, .dir = dir, .radius = 140.0, .a = &def.abilities[0], .src = e, .variant = 1 } });
     }
 }
 
-/// Marks enemies hit by Human Q or Bushwhack traps as Hunted and applies trap burn DoT.
+/// Marks enemies hit by Human Q or Bushwhack traps as Hunted and applies trap burn DoT + snap VFX.
 pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *const comp.Unit, dealt: f32, flags: comp.DamageFlags) void {
     _ = dealt;
     if (!flags.ability or flags.proc or tu.kind.structure()) return;
     const d = c.dyn(h);
     const same_tick_cougar_aoe = g.time <= d.f[5] + 0.001;
-    const trap_triggered = countTraps(g, src) < d.u[2];
+    const cur_traps = countTraps(g, src);
+    const trap_dropped = cur_traps < d.u[2];
+    const trap_triggered = trap_dropped or (g.time <= d.f[6] + 0.001);
     const from_human_spell = h.spell.form == 0 or !same_tick_cougar_aoe or trap_triggered;
     if (!from_human_spell) return;
 
-    markHunted(g, h, dst);
+    markHunted(g, src, h, dst);
     if (trap_triggered) {
+        if (trap_dropped) {
+            d.f[6] = g.time;
+            d.u[2] = @intCast(@min(cur_traps, 255));
+            g.emit(.{ .area = .{ .p = c.posOf(g, dst), .dir = 0, .radius = def.abilities[1].radius, .a = &def.abilities[1], .src = src, .variant = 0 } });
+        }
         if (g.w.get(dst, .buffs)) |b| {
             const st = g.w.get(src, .stats).?.*;
             const w_rank: f32 = @floatFromInt(h.rank[1] -| 1);
@@ -373,6 +462,10 @@ pub fn onKill(g: *Game, killer: Entity, kh: *comp.Hero, victim: Entity, victim_k
 pub fn special(ctx: c.kit_api.CastCtx) void {
     if (ctx.slot == 3) {
         c.spellbook.toggleForm(ctx.g, ctx.e);
+        c.dyn(ctx.h).u[3] = ctx.h.spell.form;
+        const pos = c.posOf(ctx.g, ctx.e);
+        const face = ctx.g.w.get(ctx.e, .pos).?.face;
+        ctx.g.emit(.{ .area = .{ .p = pos, .dir = face, .radius = 160.0, .a = &def.abilities[3], .src = ctx.e, .variant = ctx.h.spell.form } });
         return;
     }
     if (ctx.h.spell.form == 0) {
@@ -395,23 +488,31 @@ fn castHuman(ctx: c.kit_api.CastCtx) void {
             const delta = ctx.cursor.sub(pos);
             const dist = @min(delta.len(), a.range);
             const dst = pos.add(c.dirTo(pos, ctx.cursor).mul(dist));
+            const team = c.teamOf(ctx.g, ctx.e);
             const cap = maxTraps(ctx.h.level);
             while (countTraps(ctx.g, ctx.e) >= cap) expireOldestTrap(ctx.g, ctx.e);
-            _ = ctx.g.fields.spawnTrap(ctx.e, c.teamOf(ctx.g, ctx.e), dst, a.radius, trap_arm_t, trap_dur, ctx.dmg, .magic, .none, 0, 0, trap_tag);
+            if (ctx.g.fields.spawnTrap(ctx.e, team, dst, a.radius, trap_arm_t, trap_dur, ctx.dmg, .magic, .none, 0, 0, trap_tag)) |idx| {
+                ctx.g.fields.list[idx].slot = 1;
+                ctx.g.fields.list[idx].charge_dur = trap_arm_t;
+            }
+            ctx.g.fx(dst, .{ .kind = .telegraph_ring, .dur = trap_arm_t, .radius = a.radius, .team = team, .color = style.vfx_pal.violet });
             d.u[2] = @intCast(@min(countTraps(ctx.g, ctx.e), 255));
         },
         2 => {
             const target = pickHealTarget(ctx);
+            const tpos = c.posOf(ctx.g, target);
             if (ctx.g.w.get(target, .health)) |thp| {
                 const r: f32 = @floatFromInt(ctx.spell.rank -| 1);
                 const base_heal = 50.0 + 25.0 * r + 0.35 * ctx.stats.ap;
                 const missing_frac = c.std.math.clamp((thp.max - thp.hp) / @max(1.0, thp.max), 0.0, 1.0);
                 const mult = 1.0 + @min(1.0, missing_frac / 0.80);
                 _ = c.effect.healUnit(ctx.g, ctx.e, target, base_heal * mult);
+                clearTaggedStatsBuff(ctx.g, ctx.e, target, surge_buff_val);
                 if (ctx.g.w.get(target, .buffs)) |b| {
-                    b.add(.{ .kind = .stats, .stats = .{ .as_pct = 0.30 + 0.10 * r }, .time = a.buff_dur });
+                    b.add(.{ .kind = .stats, .value = surge_buff_val, .stats = .{ .as_pct = 0.30 + 0.10 * r }, .time = a.buff_dur, .dur = a.buff_dur, .src = ctx.e });
                 }
             }
+            ctx.g.emit(.{ .area = .{ .p = tpos, .dir = 0, .radius = a.radius, .a = a, .src = ctx.e, .variant = 0 } });
         },
         else => {},
     }
@@ -448,7 +549,6 @@ fn castCougar(ctx: c.kit_api.CastCtx) void {
             if (ctx.g.w.get(ctx.e, .attack)) |at| at.cd = 0;
         },
         1 => {
-            d.f[5] = ctx.g.time;
             const pos = c.posOf(ctx.g, ctx.e);
             var range = pounce_base_range;
             var target_pt = ctx.cursor;
@@ -464,19 +564,9 @@ fn castCougar(ctx: c.kit_api.CastCtx) void {
             const base_ad = def.base.ad + def.per.ad * @as(f32, @floatFromInt(ctx.h.level -| 1));
             const bonus_ad = @max(0.0, ctx.stats.ad - base_ad);
             const pounce_dmg = 55.0 + 45.0 * tier + 0.50 * bonus_ad + 0.30 * ctx.stats.ap;
-            if (c.effect.dashUnit(ctx.g, ctx.e, .{ .cursor = target_pt, .range = range, .speed = pounce_speed, .wall_mode = .cross_if_landable })) {
-                const m = ctx.g.w.get(ctx.e, .mover).?;
-                const end = pos.add(m.dash_vel.mul(m.dash_t));
-                const team = c.teamOf(ctx.g, ctx.e);
-                ctx.g.emit(.{ .area = .{ .p = end, .dir = m.dash_vel.angle(), .radius = pounce_radius, .a = a, .src = ctx.e } });
-                const hits = c.effect.queryCircle(ctx.g, ctx.e, team, end, pounce_radius, .{});
-                var hit_hunted = false;
-                for (hits.slice()) |dst| {
-                    const hunted = isHunted(ctx.h, dst);
-                    if (hunted) hit_hunted = true;
-                    ctx.g.hit(.{ .src = ctx.e, .dst = dst, .amount = if (hunted) pounce_dmg * cougar_hunted_mult else pounce_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = a.style });
-                }
-                if (hit_hunted) ctx.h.cd[1] *= (1.0 - pounce_refund_frac);
+            if (c.effect.dashUnit(ctx.g, ctx.e, .{ .cursor = target_pt, .range = range, .min_dist = 60.0, .speed = pounce_speed, .arc_h = pounce_arc_h, .wall_mode = .cross_if_landable })) {
+                d.u[1] = 1;
+                d.f[4] = pounce_dmg;
             }
         },
         2 => {
@@ -485,11 +575,12 @@ fn castCougar(ctx: c.kit_api.CastCtx) void {
             const angle = c.dirTo(pos, ctx.cursor).angle();
             const team = c.teamOf(ctx.g, ctx.e);
             const swipe_dmg = 70.0 + 60.0 * tier + 0.40 * ctx.stats.ap;
-            ctx.g.emit(.{ .area = .{ .p = pos, .dir = angle, .radius = a.range, .a = a, .src = ctx.e } });
+            const e_ab = &def.abilities[2];
+            ctx.g.emit(.{ .area = .{ .p = pos, .dir = angle, .radius = a.range, .a = e_ab, .src = ctx.e, .variant = 1 } });
             const hits = c.effect.queryCone(ctx.g, ctx.e, team, pos, angle, a.range, a.radius, .{});
             for (hits.slice()) |dst| {
                 const dmg = if (isHunted(ctx.h, dst)) swipe_dmg * cougar_hunted_mult else swipe_dmg;
-                ctx.g.hit(.{ .src = ctx.e, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = a.style });
+                ctx.g.hit(.{ .src = ctx.e, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = e_ab.style, .variant = 1 });
             }
         },
         else => {},
@@ -562,22 +653,61 @@ test "nidalee kit" {
         const ehp = g.w.get(enemy, .health).?;
         const before = ehp.hp;
 
-        // Cast Human Q spear at 580 range: damages & marks enemy as Hunted.
+        // Cast Human Q spear at 580 range: damages & marks enemy as Hunted + adds marker buff.
         g.command(g.player, .{ .cast = .{ .slot = 0, .at = c.posOf(g, enemy) } });
         c.runSim(g, 1.1);
         try std.testing.expect(ehp.hp < before);
         const h = g.w.get(g.player, .hero).?;
         try std.testing.expect(isHunted(h, enemy));
+        try std.testing.expectEqual(@as(u8, 0), castVariant(h, 0));
 
-        // Swap to Cougar form and cast Pounce + Takedown.
+        // Swap to Cougar form and verify Cougar Pounce landing delay + Swipe cone telegraph + Takedown.
         g.command(g.player, .{ .cast = .{ .slot = 3, .at = p } });
         c.runSim(g, 0.1);
         try std.testing.expectEqual(@as(u8, 1), h.spell.form);
+        try std.testing.expectEqual(@as(u8, 1), castVariant(h, 1));
         try std.testing.expect(g.w.get(g.player, .stats).?.range < 200);
+        const hp_before_pounce = ehp.hp;
         g.command(g.player, .{ .cast = .{ .slot = 1, .at = c.posOf(g, enemy) } });
-        g.command(g.player, .{ .cast = .{ .slot = 0, .at = p } });
-        c.runSim(g, 0.6);
-        try std.testing.expect(cougarQPrimed(h) or ehp.hp < before - 100);
+        c.runSim(g, 0.15);
+        // Pounce does not detonate before landing (allow passive HP regen during flight).
+        try std.testing.expectEqual(@as(u8, 1), h.kit.dyn.u[1]);
+        try std.testing.expect(ehp.hp >= hp_before_pounce);
+        c.runSim(g, 0.65);
+        try std.testing.expect(ehp.hp < hp_before_pounce);
+
+        // Cougar E Swipe emits telegraph_cone during windup then hits.
+        const hp_before_e = ehp.hp;
+        g.command(g.player, .{ .cast = .{ .slot = 2, .at = c.posOf(g, enemy) } });
+        c.runSim(g, 0.05);
+        var saw_e_cone = false;
+        var fq_e = g.w.query(&.{.fx});
+        while (fq_e.next()) |fr| if (fr.get(.fx).kind == .telegraph_cone) {
+            saw_e_cone = true;
+        };
+        try std.testing.expect(saw_e_cone);
+        c.runSim(g, 0.25);
+        try std.testing.expect(ehp.hp < hp_before_e);
+
+        // Swap back to Human and test Bushwhack trap telegraph_ring, slot 1, and snap trigger.
+        c.runSim(g, 3.0);
+        g.command(g.player, .{ .cast = .{ .slot = 3, .at = p } });
+        c.runSim(g, 0.1);
+        try std.testing.expectEqual(@as(u8, 0), h.spell.form);
+        const trap_pos = c.posOf(g, enemy).add(.{ .x = 300, .y = 0 });
+        g.command(g.player, .{ .cast = .{ .slot = 1, .at = trap_pos } });
+        c.runSim(g, 0.25);
+        var saw_w_ring = false;
+        var fq_w = g.w.query(&.{.fx});
+        while (fq_w.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring) {
+            saw_w_ring = true;
+        };
+        try std.testing.expect(saw_w_ring);
+        var saw_w_slot = false;
+        for (g.fields.list) |fld| if (fld.kind == .trap and fld.owner.eql(g.player) and fld.slot == 1) {
+            saw_w_slot = true;
+        };
+        try std.testing.expect(saw_w_slot);
     } else {
         const g = try c.testDuel(.ash);
         defer g.destroy();
@@ -585,7 +715,7 @@ test "nidalee kit" {
         const enemy = g.heroes[1][0];
         const p = c.posOf(g, g.player);
         g.teleport(enemy, p.add(.{ .x = 800, .y = 0 }));
-        markHunted(g, h, enemy);
+        markHunted(g, g.player, h, enemy);
         try std.testing.expect(isHunted(h, enemy));
         h.spell.form = 1;
         h.kit.dyn.u[0] = 1;

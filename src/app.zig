@@ -672,7 +672,7 @@ pub const App = struct {
         const extent = if (studio_view) 7.5 else cam.zoom * 1.35;
         const php = g.w.get(g.player, .health).?;
         const low = if (php.hp <= 0) 0 else std.math.clamp(0.3 - php.hp / php.max, 0, 0.3) * (1.6 + 0.6 * @sin(time * 5));
-        const hurt = std.math.clamp(fx.hurt * 0.6 + low, 0, 0.85);
+        const hurt = zon_play.screenHurtW(g, fx.hurt * 0.6 + low);
         // The game's own pointer, drawn last so it sits over the HUD (desktop only).
         if (!plat_mod.is_ios) pointer_frame.run(a, cam, hover_t, cursor, dt, input.down(Key.space));
         scene.uniform = .{

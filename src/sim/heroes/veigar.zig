@@ -1,5 +1,6 @@
 //! Veigar (维迦) — The Tiny Master of Evil.
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 const std = c.std;
 const Vec2 = c.Vec2;
 const Game = c.Game;
@@ -259,9 +260,20 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             // W - Dark Matter: delayed meteor strike with stack-reduced cooldown.
             const target_p = clampCursor(pos, ctx.cursor, ctx.spell.def.range);
             const dmg = 85.0 + 55.0 * r + wApRatio(ctx.spell.rank) * ctx.stats.ap;
-            const dur = w_delay_sec + c.dt * 2.0;
-            _ = ctx.g.fields.spawnGroundZone(ctx.e, team, target_p, w_radius, dur, w_delay_sec, dmg, .magic);
-            ctx.g.fx(target_p, .{ .kind = .ring, .dur = w_delay_sec, .radius = w_radius, .color = ctx.spell.def.color });
+            const dur = w_delay_sec + c.dt * 3.0;
+            if (ctx.g.fields.spawnGroundZone(ctx.e, team, target_p, w_radius, dur, 0, dmg, .magic)) |idx| {
+                ctx.g.fields.list[idx].slot = 1;
+                ctx.g.fields.list[idx].no_vfx = true;
+                ctx.g.fields.list[idx].tag = 0;
+            }
+            ctx.g.fx(target_p, .{
+                .kind = .telegraph_ring,
+                .dur = w_delay_sec,
+                .radius = w_radius,
+                .team = team,
+                .color = style.vfx_pal.violet,
+            });
+            ctx.g.emit(.{ .area = .{ .p = target_p, .dir = 0, .radius = w_radius, .a = ctx.spell.def, .src = ctx.e, .variant = 1 } });
             const cd_val = wCooldown(ctx.h, ctx.stats);
             ctx.h.cd[1] = cd_val;
             ctx.h.cd_max[1] = @max(0.1, cd_val);
@@ -271,9 +283,20 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const center = clampCursor(pos, ctx.cursor, ctx.spell.def.range);
             const total_dur = e_arm_sec + e_active_sec;
             if (ctx.g.fields.spawnGroundZone(ctx.e, team, center, e_radius, total_dur, 0, 0, .magic)) |idx| {
+                ctx.g.fields.list[idx].slot = 2;
+                ctx.g.fields.list[idx].no_vfx = true;
                 ctx.g.fields.list[idx].cc_dur = eStunDur(ctx.spell.rank);
+                ctx.g.fields.list[idx].tag = 0;
             }
-            ctx.g.fx(center, .{ .kind = .ring, .dur = total_dur, .radius = e_radius, .color = ctx.spell.def.color });
+            ctx.g.fx(center, .{
+                .kind = .telegraph_ring,
+                .dur = e_arm_sec,
+                .radius = e_radius,
+                .inner = e_radius - e_wall_half * 2.0,
+                .team = team,
+                .color = style.vfx_pal.violet,
+            });
+            ctx.g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = e_radius, .a = ctx.spell.def, .src = ctx.e, .variant = 1 } });
         },
         3 => {
             // R - Primordial Burst: homing execute scaling up to 2x damage at <=33% HP.
@@ -303,9 +326,48 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 }
 
 pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
+    const d_dyn = c.dyn(h);
+    if (h.cast.slot == 0 and h.cast.t > 0) {
+        if (d_dyn.u[3] == 0) {
+            d_dyn.u[3] = 1;
+            const q_def = &def.abilities[0];
+            const pos = c.posOf(g, e);
+            const dir = c.dirTo(pos, h.cast.at);
+            g.fx(pos, .{
+                .kind = .telegraph_rect,
+                .dur = h.cast.t + c.dt,
+                .radius = q_def.range,
+                .width = q_def.radius,
+                .dir = dir.angle(),
+                .to = pos.add(dir.mul(q_def.range)),
+                .team = c.teamOf(g, e),
+                .color = style.vfx_pal.violet,
+            });
+        }
+    } else {
+        d_dyn.u[3] = 0;
+    }
+
     for (&g.fields.list) |*f| {
-        if (f.kind != .ground_zone or !f.owner.eql(e) or f.dmg != 0 or f.cc_dur <= 0) continue;
+        if (f.kind != .ground_zone or !f.owner.eql(e)) continue;
+        if (f.slot == 1 and f.dmg > 0 and f.tag == 0) {
+            if (f.dur - f.left >= w_delay_sec) {
+                f.tag = 2;
+                f.tick_acc = 0;
+                f.left = c.dt * 2.0;
+                const w_def = &def.abilities[1];
+                _ = c.circleHit(g, e, f.p, f.radius, w_def, f.dmg, .none, 0, 0, .{});
+                g.emit(.{ .area = .{ .p = f.p, .dir = 0, .radius = f.radius, .a = w_def, .src = e, .variant = 2 } });
+            }
+            continue;
+        }
+        if (f.dmg != 0 or f.cc_dur <= 0) continue;
         if (f.dur - f.left < e_arm_sec) continue;
+        if (f.tag == 0) {
+            f.tag = 1;
+            f.no_vfx = false;
+            g.emit(.{ .area = .{ .p = f.p, .dir = 0, .radius = f.radius, .a = &def.abilities[2], .src = e, .variant = 2 } });
+        }
 
         var q = g.w.query(&.{ .unit, .pos, .health, .buffs });
         while (q.next()) |r| {
@@ -313,8 +375,8 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
             if (u.kind.structure() or !g.targetable(r.e, f.team)) continue;
             if (c.kits.realmIsolated(g, e, r.e)) continue;
 
-            const d = r.get(.pos).p.dist(f.p);
-            if (d < f.radius - u.radius - e_wall_half or d > f.radius + u.radius + e_wall_half) continue;
+            const dist = r.get(.pos).p.dist(f.p);
+            if (dist < f.radius - u.radius - e_wall_half or dist > f.radius + u.radius + e_wall_half) continue;
 
             if (r.get(.buffs).has(.stun)) continue;
             var hero_bit: u16 = 0;
@@ -378,7 +440,14 @@ test "veigar passive stacks Q baleful strike and W dark matter" {
     const before_hp = foe_hp.hp;
 
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6700, .y = 7000 } } });
-    c.runSim(g, 0.7);
+    c.runSim(g, 0.12);
+    var saw_q_tele = false;
+    var fq_q = g.w.query(&.{.fx});
+    while (fq_q.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect) {
+        saw_q_tele = true;
+    };
+    try std.testing.expect(saw_q_tele);
+    c.runSim(g, 0.6);
     try std.testing.expect(foe_hp.hp < before_hp);
     try std.testing.expect(getStacks(h) >= 1);
 
@@ -387,6 +456,12 @@ test "veigar passive stacks Q baleful strike and W dark matter" {
     const hp_before_w = foe_hp.hp;
     g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6700, .y = 7000 } } });
     c.runSim(g, 0.8);
+    var saw_w_tele = false;
+    var fq_w = g.w.query(&.{.fx});
+    while (fq_w.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring and fr.get(.fx).radius == w_radius) {
+        saw_w_tele = true;
+    };
+    try std.testing.expect(saw_w_tele);
     try std.testing.expect(getStacks(h) == stacks_before_w);
     c.runSim(g, 0.9);
     try std.testing.expect(foe_hp.hp < hp_before_w);
@@ -413,7 +488,14 @@ test "veigar E event horizon stuns and R primordial burst executes" {
     h.mp = g.w.get(p, .stats).?.mp;
 
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6700, .y = 7000 } } });
-    c.runSim(g, 0.95);
+    c.runSim(g, 0.4);
+    var saw_e_tele = false;
+    var fq_e = g.w.query(&.{.fx});
+    while (fq_e.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring and fr.get(.fx).radius == e_radius) {
+        saw_e_tele = true;
+    };
+    try std.testing.expect(saw_e_tele);
+    c.runSim(g, 0.55);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
 
     // Move foe inside R range (650), drop foe HP low, and verify R deals damage.

@@ -256,9 +256,9 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         0 => {
             const delta = ctx.cursor.sub(pos);
             const dist = std.math.clamp(delta.len(), 150.0, 900.0);
-            const dir = delta.norm();
+            const dir = if (delta.len() > 0.01) delta.norm() else Vec2.fromAngle(g.w.get(e, .pos).?.face);
             const end = pos.add(dir.mul(dist));
-            const right = Vec2.init(-dir.y, dir.x);
+            const right = Vec2.init(dir.y, -dir.x);
             const mid = pos.lerp(end, 0.5).add(right.mul(dist * 0.30));
 
             h.kit.dyn.pt[0] = pos;
@@ -269,29 +269,73 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             h.kit.dyn.f[3] = ctx.dmg;
             h.kit.dyn.u[1] = 1;
             h.kit.dyn.u[2] = (h.kit.dyn.u[2] % 250) + 1;
+            h.kit.dyn.u[6] &= ~@as(u8, 0x01);
+            g.fx(pos, .{ .kind = .bezier_arc, .dur = 0.42, .radius = dist, .width = 24, .up = 0.72, .mid = mid, .to = end, .color = a.color });
+            if (!h.kit.dyn.ent[3].isNone()) {
+                g.w.kill(h.kit.dyn.ent[3]);
+                h.kit.dyn.ent[3] = .none;
+            }
+            const q_dir = mid.sub(pos).norm();
+            h.kit.dyn.ent[3] = g.w.spawnWith(.{
+                .pos = comp.Position{ .p = pos, .prev = pos, .face = q_dir.angle() },
+                .proj = comp.Projectile{
+                    .src = e,
+                    .team = u.team,
+                    .speed = 0,
+                    .dmg = ctx.dmg,
+                    .dtype = .magic,
+                    .flags = .{ .ability = true },
+                    .mode = .linear,
+                    .dir = q_dir,
+                    .left = 9999,
+                    .max_range = 9999,
+                    .width = 85,
+                    .pierce = true,
+                    .ability = a,
+                    .color = a.color,
+                    .size = 60,
+                    .no_collide = true,
+                    .origin_src = e,
+                },
+            });
         },
         1 => {
+            for (h.kit.dyn.ent[0..3]) |*oe| {
+                if (!oe.isNone()) {
+                    g.w.kill(oe.*);
+                    oe.* = .none;
+                }
+            }
             const sh = 45.0 + 15.0 * @as(f32, @floatFromInt(rank -| 1)) + 0.30 * ctx.stats.ap + 0.09 * bonusHp(h, ctx.stats);
             c.effect.shieldUnit(g, e, sh, 5.0);
             h.kit.dyn.f[4] = sh;
             h.kit.dyn.f[5] = 5.0;
+            h.kit.dyn.f[9] = 0.0;
             h.kit.dyn.u[3] = 0;
-            const orb_dmg = 20.0 + 12.0 * @as(f32, @floatFromInt(rank -| 1)) + 0.18 * ctx.stats.ap;
             for (0..3) |i| {
                 const ang = @as(f32, @floatFromInt(i)) * (2.0 * std.math.pi / 3.0);
-                h.kit.dyn.ent[i] = c.projectile.spawnOrbit(g, .{
-                    .src = e,
-                    .team = u.team,
-                    .angle = ang,
-                    .radius = 180,
-                    .orbit_speed = 3.2,
-                    .ttl = 5.2,
-                    .fly_speed = 1100,
-                    .dmg = orb_dmg,
-                    .dtype = .magic,
-                    .ability = a,
-                    .color = a.color,
-                    .size = 24,
+                const orb_p = pos.add(Vec2.fromAngle(ang).mul(165.0));
+                const face = ang + std.math.pi * 0.5;
+                h.kit.dyn.ent[i] = g.w.spawnWith(.{
+                    .pos = comp.Position{ .p = orb_p, .prev = orb_p, .face = face },
+                    .proj = comp.Projectile{
+                        .src = e,
+                        .team = u.team,
+                        .speed = 0,
+                        .dmg = 0,
+                        .dtype = .magic,
+                        .flags = .{ .ability = true },
+                        .mode = .linear,
+                        .dir = Vec2.fromAngle(face),
+                        .left = 9999,
+                        .max_range = 9999,
+                        .width = 32,
+                        .ability = a,
+                        .color = a.color,
+                        .size = 24,
+                        .no_collide = true,
+                        .origin_src = e,
+                    },
                 });
             }
         },
@@ -299,11 +343,14 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const tgt = nearestTargetToCursor(g, e, pos, ctx.cursor, 825.0);
             if (tgt.isNone()) return;
             const tp = c.posOf(g, tgt);
+            const delta = tp.sub(pos);
+            const dist = @min(825.0, delta.len());
+            const dir_ang = if (dist > 1.0) delta.angle() else g.w.get(e, .pos).?.face;
             var reset = false;
             if (g.w.get(tgt, .buffs)) |tb| {
                 if (findMoonlight(tb, e) != null) reset = true;
             }
-            const swept = c.effect.queryRect(g, e, u.team, pos, tp.sub(pos).angle(), @min(825.0, pos.dist(tp)), 95.0, .{});
+            const swept = c.effect.queryRect(g, e, u.team, pos, dir_ang, dist, 95.0, .{});
             for (swept.slice()) |se| {
                 if (g.w.get(se, .buffs)) |sb| {
                     if (findMoonlight(sb, e) != null) reset = true;
@@ -313,12 +360,23 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             if (hit_n == 0 and pos.dist(tp) <= 220.0) {
                 g.hit(.{ .src = e, .dst = tgt, .amount = ctx.dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .dash_strike });
             }
+            g.emit(.{ .area = .{ .p = pos, .dir = dir_ang, .radius = @max(dist, 160.0), .a = a, .src = e, .variant = 1 } });
+            const dash_t = if (g.w.get(e, .mover)) |m| m.dash_t else 0.0;
+            if (dash_t > 0.02) {
+                h.kit.dyn.f[7] = dash_t;
+                h.kit.dyn.f[8] = dir_ang;
+                h.kit.dyn.u[7] = 1;
+            } else {
+                h.kit.dyn.u[7] = 0;
+                g.emit(.{ .area = .{ .p = tp, .dir = dir_ang, .radius = 140.0, .a = a, .src = e, .variant = 2 } });
+            }
             if (reset) {
                 consumeAllMoonlight(g, e);
                 h.cd[2] = 0;
             }
         },
         3 => {
+            h.kit.dyn.u[6] &= ~@as(u8, 0x02);
             const slow_amt = 0.40 + 0.10 * @as(f32, @floatFromInt(rank -| 1));
             const targets = c.effect.queryCircle(g, e, u.team, pos, 475.0, .{});
             var pulled_heroes: u8 = 0;
@@ -330,11 +388,12 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     if (du.kind == .hero) pulled_heroes += 1;
                 }
             }
-            g.fx(pos, .{ .kind = .ring, .dur = 1.0, .radius = 475, .color = a.color });
+            g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = 475.0, .a = a, .src = e, .variant = 1 } });
             if (pulled_heroes > 0) {
+                g.fx(pos, .{ .kind = .telegraph_ring, .dur = 1.0, .radius = 475, .team = u.team, .color = a.color });
                 h.kit.dyn.f[6] = 1.0;
                 h.kit.dyn.u[4] = pulled_heroes;
-                h.kit.dyn.u[5] = rank;
+                h.kit.dyn.u[5] = 1;
             }
         },
         else => {},
@@ -345,6 +404,29 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const u = g.w.get(e, .unit) orelse return;
     if (!u.alive) return;
     const st = g.w.get(e, .stats).?.*;
+    const pos = c.posOf(g, e);
+    const abs = &data.hero(h.kind).abilities;
+
+    // Emit windup telegraphs for Q (curved Bezier arc + landing circle) and R (pull radius).
+    if (h.cast.slot == 0 and h.cast.t > 0) {
+        if ((h.kit.dyn.u[6] & 0x01) == 0) {
+            h.kit.dyn.u[6] |= 0x01;
+            const delta = h.cast.at.sub(pos);
+            const dist = std.math.clamp(delta.len(), 150.0, 900.0);
+            const dir = if (delta.len() > 0.01) delta.norm() else Vec2.fromAngle(g.w.get(e, .pos).?.face);
+            const end = pos.add(dir.mul(dist));
+            const right = Vec2.init(dir.y, -dir.x);
+            const mid = pos.lerp(end, 0.5).add(right.mul(dist * 0.30));
+            g.fx(pos, .{ .kind = .telegraph_bezier, .dur = 0.25, .radius = dist, .width = 85, .inner = 185, .mid = mid, .to = end, .team = u.team, .color = abs[0].color });
+        }
+    } else if (h.cast.slot == 3 and h.cast.t > 0) {
+        if ((h.kit.dyn.u[6] & 0x02) == 0) {
+            h.kit.dyn.u[6] |= 0x02;
+            g.fx(pos, .{ .kind = .telegraph_ring, .dur = 0.25, .radius = 475, .team = u.team, .color = abs[3].color });
+        }
+    } else if (h.kit.dyn.u[6] != 0) {
+        h.kit.dyn.u[6] = 0;
+    }
 
     // Passive cleave stack decay & burst AS decay.
     if (h.kit.dyn.f[0] > 0) {
@@ -358,7 +440,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
 
     // Q Crescent Strike curved arc flight.
     if (h.kit.dyn.u[1] == 1) {
-        const q_ab = &data.hero(h.kind).abilities[0];
+        const q_ab = &abs[0];
         const prev_p = h.kit.dyn.pt[3];
         const next_t = @min(1.0, h.kit.dyn.f[2] + c.dt / 0.35);
         const next_p = evalBezier(h.kit.dyn.pt[0], h.kit.dyn.pt[1], h.kit.dyn.pt[2], next_t);
@@ -366,6 +448,10 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         if (g.fields.checkProjectile(u.team, prev_p, next_p, 85.0)) |fhit| {
             if (fhit.kind == .block_proj or fhit.kind == .intercept_first_proj) {
                 h.kit.dyn.u[1] = 0;
+                if (!h.kit.dyn.ent[3].isNone()) {
+                    g.w.kill(h.kit.dyn.ent[3]);
+                    h.kit.dyn.ent[3] = .none;
+                }
             }
         }
 
@@ -373,7 +459,14 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             const cast_id = h.kit.dyn.u[2];
             const cast_id_f: f32 = @floatFromInt(cast_id);
             const seg = next_p.sub(prev_p);
-            const seg_hit = c.effect.queryRect(g, e, u.team, prev_p, seg.angle(), seg.len(), 85.0, .{});
+            const seg_ang = if (seg.len() > 0.01) seg.angle() else 0.0;
+            if (!h.kit.dyn.ent[3].isNone()) {
+                if (g.w.get(h.kit.dyn.ent[3], .pos)) |qp| {
+                    qp.p = next_p;
+                    qp.face = seg_ang;
+                }
+            }
+            const seg_hit = c.effect.queryRect(g, e, u.team, prev_p, seg_ang, seg.len(), 85.0, .{});
             for (seg_hit.slice()) |dst| {
                 const db = g.w.get(dst, .buffs) orelse continue;
                 if (findMoonlight(db, e)) |idx| {
@@ -383,7 +476,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                 if (g.w.get(dst, .unit)) |du| du.reveal = @max(du.reveal, 3.0);
                 g.hit(.{ .src = e, .dst = dst, .amount = h.kit.dyn.f[3], .dtype = .magic, .flags = .{ .ability = true }, .style = .arc_slash });
             }
-            g.fx(next_p, .{ .kind = .ring, .dur = 0.2, .radius = 85, .color = q_ab.color });
 
             if (next_t >= 1.0) {
                 const tip_hit = c.effect.queryCircle(g, e, u.team, h.kit.dyn.pt[2], 185.0, .{});
@@ -396,7 +488,11 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                     if (g.w.get(dst, .unit)) |du| du.reveal = @max(du.reveal, 3.0);
                     g.hit(.{ .src = e, .dst = dst, .amount = h.kit.dyn.f[3], .dtype = .magic, .flags = .{ .ability = true }, .style = .arc_slash });
                 }
-                g.emit(.{ .area = .{ .p = h.kit.dyn.pt[2], .dir = 0, .radius = 185, .a = q_ab, .src = e } });
+                g.emit(.{ .area = .{ .p = h.kit.dyn.pt[2], .dir = seg_ang, .radius = 185, .a = q_ab, .src = e } });
+                if (!h.kit.dyn.ent[3].isNone()) {
+                    g.w.kill(h.kit.dyn.ent[3]);
+                    h.kit.dyn.ent[3] = .none;
+                }
                 h.kit.dyn.u[1] = 0;
             } else {
                 h.kit.dyn.f[2] = next_t;
@@ -405,23 +501,61 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // W Pale Cascade orbiting spheres -> refresh shield when all 3 pop.
+    // W Pale Cascade orbiting spheres -> AoE pop on contact, refresh shield when all 3 pop.
     if (h.kit.dyn.f[5] > 0) {
         h.kit.dyn.f[5] -= c.dt;
-        if (h.kit.dyn.f[5] > 0.1) {
-            for (h.kit.dyn.ent[0..3]) |*oe| {
-                if (!oe.isNone() and g.w.get(oe.*, .proj) == null) {
+        if (h.kit.dyn.f[5] > 0.05) {
+            const w_ab = &abs[1];
+            const rank = @max(@as(u8, 1), h.rank[1]);
+            const orb_dmg = 20.0 + 12.0 * @as(f32, @floatFromInt(rank -| 1)) + 0.18 * st.ap;
+            h.kit.dyn.f[9] += 5.0 * c.dt;
+            for (h.kit.dyn.ent[0..3], 0..) |*oe, i| {
+                if (oe.isNone()) continue;
+                const ang = h.kit.dyn.f[9] + @as(f32, @floatFromInt(i)) * (2.0 * std.math.pi / 3.0);
+                const orb_p = pos.add(Vec2.fromAngle(ang).mul(165.0));
+                const prev_orb_p = if (g.w.get(oe.*, .pos)) |op| op.p else orb_p;
+                if (g.fields.checkProjectile(u.team, prev_orb_p, orb_p, 32.0) != null) {
+                    g.w.kill(oe.*);
                     oe.* = .none;
                     h.kit.dyn.u[3] += 1;
+                    continue;
+                }
+                const hit_check = c.effect.queryCircle(g, e, u.team, orb_p, 85.0, .{});
+                if (hit_check.slice().len > 0) {
+                    _ = c.circleHit(g, e, orb_p, 150.0, w_ab, orb_dmg, .none, 0, 0, .{});
+                    g.emit(.{ .area = .{ .p = orb_p, .dir = ang, .radius = 150.0, .a = w_ab, .src = e, .variant = 1 } });
+                    g.w.kill(oe.*);
+                    oe.* = .none;
+                    h.kit.dyn.u[3] += 1;
+                } else if (g.w.get(oe.*, .pos)) |op| {
+                    op.p = orb_p;
+                    op.face = ang + std.math.pi * 0.5;
                 }
             }
             if (h.kit.dyn.u[3] >= 3) {
                 c.effect.shieldUnit(g, e, h.kit.dyn.f[4], 5.0);
+                g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = 180.0, .a = w_ab, .src = e, .variant = 2 } });
                 h.kit.dyn.f[5] = 0;
             }
         } else {
             h.kit.dyn.f[5] = 0;
-            for (h.kit.dyn.ent[0..3]) |*oe| oe.* = .none;
+            for (h.kit.dyn.ent[0..3]) |*oe| {
+                if (!oe.isNone()) {
+                    g.w.kill(oe.*);
+                    oe.* = .none;
+                }
+            }
+        }
+    }
+
+    // E Lunar Rush dash arrival cleave.
+    if (h.kit.dyn.u[7] == 1) {
+        h.kit.dyn.f[7] -= c.dt;
+        const still_dashing = if (g.w.get(e, .mover)) |m| m.dash_t > 0.001 else false;
+        if (h.kit.dyn.f[7] <= 0 or !still_dashing) {
+            h.kit.dyn.u[7] = 0;
+            h.kit.dyn.f[7] = 0;
+            g.emit(.{ .area = .{ .p = pos, .dir = h.kit.dyn.f[8], .radius = 140.0, .a = &abs[2], .src = e, .variant = 2 } });
         }
     }
 
@@ -430,15 +564,15 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         h.kit.dyn.f[6] -= c.dt;
         if (h.kit.dyn.f[6] <= 0) {
             h.kit.dyn.f[6] = 0;
-            const rank = @max(@as(u8, 1), h.kit.dyn.u[5]);
+            h.kit.dyn.u[5] = 0;
+            const rank = @max(@as(u8, 1), h.rank[3]);
             const pulled = h.kit.dyn.u[4];
             const base_dmg = 200.0 + 100.0 * @as(f32, @floatFromInt(rank -| 1)) + 0.60 * st.ap;
             const extra_dmg = (35.0 + 25.0 * @as(f32, @floatFromInt(rank -| 1)) + 0.15 * st.ap) * @as(f32, @floatFromInt(pulled -| 1));
             const total_dmg = base_dmg + extra_dmg;
-            const center = c.posOf(g, e);
-            const r_ab = &data.hero(h.kind).abilities[3];
-            g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = 475, .a = r_ab, .src = e } });
-            _ = c.circleHit(g, e, center, 475.0, r_ab, total_dmg, .none, 0, 0, .{});
+            const r_ab = &abs[3];
+            g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = 475, .a = r_ab, .src = e, .variant = 2 } });
+            _ = c.circleHit(g, e, pos, 475.0, r_ab, total_dmg, .none, 0, 0, .{});
         }
     }
 }
@@ -455,8 +589,20 @@ test "diana Q applies Moonlight and E consumes mark to reset cooldown" {
 
     const hp0 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6850, .y = 7000 } } });
-    c.runSim(g, 0.7);
+    c.runSim(g, 0.10);
+    var saw_q_telegraph = false;
+    var fq_q = g.w.query(&.{.fx});
+    while (fq_q.next()) |r| if (r.get(.fx).kind == .telegraph_bezier and r.get(.fx).inner == 185) {
+        saw_q_telegraph = true;
+    };
+    try std.testing.expect(saw_q_telegraph);
+
+    c.runSim(g, 0.25);
+    try std.testing.expect(!g.w.get(p, .hero).?.kit.dyn.ent[3].isNone());
+
+    c.runSim(g, 0.40);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp0);
+    try std.testing.expect(g.w.get(p, .hero).?.kit.dyn.ent[3].isNone());
 
     const hp1 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6850, .y = 7000 } } });
@@ -480,13 +626,32 @@ test "diana W spawns 3 orbs, refreshes shield on all 3 popping, and R pulls then
     c.runSim(g, 0.9);
     try std.testing.expect(g.w.get(p, .health).?.shield > 0);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp0);
+    try std.testing.expectEqual(@as(u8, 3), g.w.get(p, .hero).?.kit.dyn.u[3]);
 
-    // R Moonfall pulls and crashes 1s later.
+    // R Moonfall pulls with telegraph_ring and crashes 1s later.
     g.teleport(foe, .{ .x = 6750, .y = 7000 });
     g.tick();
     const hp1 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 6750, .y = 7000 } } });
-    c.runSim(g, 1.5);
+    c.runSim(g, 0.10);
+    var saw_r_windup_telegraph = false;
+    var fq_rw = g.w.query(&.{.fx});
+    while (fq_rw.next()) |r| if (r.get(.fx).kind == .telegraph_ring and r.get(.fx).radius == 475) {
+        saw_r_windup_telegraph = true;
+    };
+    try std.testing.expect(saw_r_windup_telegraph);
+
+    c.runSim(g, 0.30);
+    try std.testing.expectEqual(@as(u8, 1), g.w.get(p, .hero).?.kit.dyn.u[5]);
+    var saw_r_crash_telegraph = false;
+    var fq_rc = g.w.query(&.{.fx});
+    while (fq_rc.next()) |r| if (r.get(.fx).kind == .telegraph_ring and r.get(.fx).radius == 475) {
+        saw_r_crash_telegraph = true;
+    };
+    try std.testing.expect(saw_r_crash_telegraph);
+
+    c.runSim(g, 1.15);
+    try std.testing.expectEqual(@as(u8, 0), g.w.get(p, .hero).?.kit.dyn.u[5]);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp1);
 }
 

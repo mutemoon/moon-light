@@ -7,12 +7,18 @@ pub const Video = struct {
     expected_bytes: usize,
 
     pub fn init(gpa: std.mem.Allocator, io: std.Io, out_path: []const u8, w: u32, h: u32) !Video {
+        return initFps(gpa, io, out_path, w, h, 60.0);
+    }
+
+    pub fn initFps(gpa: std.mem.Allocator, io: std.Io, out_path: []const u8, w: u32, h: u32, fps: f32) !Video {
         const size = try std.fmt.allocPrint(gpa, "{d}x{d}", .{ w, h });
         defer gpa.free(size);
+        const fps_str = try std.fmt.allocPrint(gpa, "{d:.3}", .{@max(fps, 1.0)});
+        defer gpa.free(fps_str);
         const child = try std.process.spawn(io, .{
             .argv = &.{
                 "ffmpeg", "-y", "-loglevel", "error",
-                "-f", "rawvideo", "-pix_fmt", "bgra", "-s", size, "-r", "60", "-i", "pipe:0",
+                "-f", "rawvideo", "-pix_fmt", "bgra", "-s", size, "-r", fps_str, "-i", "pipe:0",
                 "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", out_path,
             },
             .stdin = .pipe,

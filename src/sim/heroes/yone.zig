@@ -1,5 +1,6 @@
 //! Yone (永恩) — 封魔剑魂：双倍暴击与双刃混伤、Q 积风穿刺旋风击飞、W 锥形百分比混伤护盾、E 灵体标记真伤回归、R 封命拉回击飞。
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 const data = c.data;
 const comp = c.comp;
 const Game = c.Game;
@@ -24,6 +25,8 @@ const w_shield_dur: f32 = 1.5;
 const e_dash_range: f32 = 300.0;
 const e_dash_speed: f32 = 1200.0;
 const e_dur: f32 = 5.0;
+const e_mark_tag: f32 = 701.0;
+const e_mark_lethal_tag: f32 = 702.0;
 
 const r_range: f32 = 1000.0;
 const r_half_width: f32 = 112.5;
@@ -156,7 +159,39 @@ fn eMarkRatio(rank: u8) f32 {
     return 0.25 + 0.025 * @as(f32, @floatFromInt(rank -| 1));
 }
 
-fn storeEMark(h: *comp.Hero, target: Entity, raw_dealt: f32) void {
+fn isEMarkVal(val: f32) bool {
+    return @abs(val - e_mark_tag) < 0.02 or @abs(val - e_mark_lethal_tag) < 0.02;
+}
+
+fn setEMarkBuff(g: *Game, src: Entity, dst: Entity, stored: f32, rem: f32) void {
+    if (rem <= 0 or g.aliveUnit(dst) == null) return;
+    const bf = g.w.get(dst, .buffs) orelse return;
+    const dhp = g.w.get(dst, .health) orelse return;
+    const tag_val = if (stored >= dhp.hp) e_mark_lethal_tag else e_mark_tag;
+    for (&bf.list) |*bx| {
+        if (bx.kind == .stats and bx.src.eql(src) and isEMarkVal(bx.value)) {
+            bx.value = tag_val;
+            bx.time = rem;
+            bx.dur = e_dur;
+            return;
+        }
+    }
+    bf.add(.{ .kind = .stats, .value = tag_val, .time = rem, .dur = e_dur, .src = src });
+}
+
+fn clearEMarkBuff(g: *Game, src: Entity, dst: Entity) void {
+    const bf = g.w.get(dst, .buffs) orelse return;
+    var removed = false;
+    for (&bf.list) |*bx| {
+        if (bx.kind == .stats and bx.src.eql(src) and isEMarkVal(bx.value)) {
+            bx.* = .{};
+            removed = true;
+        }
+    }
+    if (removed) bf.settle();
+}
+
+fn storeEMark(g: *Game, src: Entity, h: *comp.Hero, target: Entity, raw_dealt: f32) void {
     const dyn = c.dyn(h);
     const rank = if (dyn.u[2] > 0) dyn.u[2] else @max(1, h.rank[2]);
     const add = raw_dealt * eMarkRatio(rank);
@@ -168,6 +203,7 @@ fn storeEMark(h: *comp.Hero, target: Entity, raw_dealt: f32) void {
     for (0..4) |i| {
         if (dyn.ent[i].eql(target)) {
             dyn.f[i] += add;
+            setEMarkBuff(g, src, target, dyn.f[i], dyn.recast.timer);
             return;
         }
         if (dyn.ent[i].isNone() and free_idx == null) free_idx = i;
@@ -177,8 +213,12 @@ fn storeEMark(h: *comp.Hero, target: Entity, raw_dealt: f32) void {
         }
     }
     const idx = free_idx orelse min_idx;
+    if (!dyn.ent[idx].isNone() and !dyn.ent[idx].eql(target)) {
+        clearEMarkBuff(g, src, dyn.ent[idx]);
+    }
     dyn.ent[idx] = target;
     dyn.f[idx] = add;
+    setEMarkBuff(g, src, target, add, dyn.recast.timer);
 }
 
 fn snapBackE(g: *Game, e: Entity, h: *comp.Hero, full_cd: f32) void {
@@ -195,23 +235,32 @@ fn snapBackE(g: *Game, e: Entity, h: *comp.Hero, full_cd: f32) void {
     }
     dyn.recast.reset();
     dyn.pt[0] = .{};
+    dyn.f[7] = 0;
+    g.fields.clearSlot(g, e, 2);
     h.cd[2] = full_cd;
     h.cd_max[2] = full_cd;
 
-    for (targets, marks) |dst, amt| {
-        if (amt >= 1.0 and g.aliveUnit(dst) != null and !c.kits.realmIsolated(g, e, dst)) {
-            g.hit(.{ .src = e, .dst = dst, .amount = amt, .dtype = .true_damage, .flags = .{ .proc = true }, .style = .ult_burst });
-        }
-    }
-
+    const e_ab = &def.abilities[2];
     if (g.w.get(e, .pos)) |pos| {
-        g.flash(pos.p, e, .blink);
+        const old_p = pos.p;
         const dest = c.kits.clampPos(g, e, g.nav.snap(anchor));
+        const back_dir = c.dirTo(old_p, dest).angle();
+        g.emit(.{ .area = .{ .p = old_p, .dir = back_dir, .radius = @max(old_p.dist(dest), 60.0), .a = e_ab, .src = e, .variant = 1 } });
         pos.p = dest;
         pos.prev = dest;
-        g.flash(dest, e, .blink);
+        g.emit(.{ .area = .{ .p = dest, .dir = back_dir, .radius = 120.0, .a = e_ab, .src = e, .variant = 3 } });
     }
     if (g.w.get(e, .mover)) |m| m.* = .{};
+
+    for (targets, marks) |dst, amt| {
+        if (!dst.isNone()) clearEMarkBuff(g, e, dst);
+        if (g.aliveUnit(dst) != null and !c.kits.realmIsolated(g, e, dst)) {
+            g.emit(.{ .area = .{ .p = c.posOf(g, dst), .dir = 0, .radius = 140.0, .a = e_ab, .src = e, .variant = 2 } });
+            if (amt >= 1.0) {
+                g.hit(.{ .src = e, .dst = dst, .amount = amt, .dtype = .true_damage, .flags = .{ .proc = true }, .style = .dash_strike, .variant = 2 });
+            }
+        }
+    }
 }
 
 pub fn stats(h: *const comp.Hero, s: *data.Stats) void {
@@ -248,6 +297,11 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
     const h = g.w.get(e, .hero) orelse return;
     const dyn = c.dyn(h);
     dyn.u[1] = if (dyn.u[1] == 0) 1 else 0;
+}
+
+pub fn castVariant(h: *const comp.Hero, slot: u8) u8 {
+    if (slot == 0 and c.dynConst(h).stacks.count >= 2) return 1;
+    return 0;
 }
 
 pub fn onAbilityCast(g: *Game, e: Entity, h: *comp.Hero, slot: u8) void {
@@ -287,6 +341,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         0 => {
             if (dyn.stacks.count >= 2) {
                 _ = dyn.stacks.consume(2);
+                dyn.u[3] = dyn.stacks.count;
                 dyn.f[4] = 0.78;
                 _ = c.effect.dashUnit(g, e, .{
                     .cursor = ctx.cursor,
@@ -307,13 +362,15 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     .dtype = .physical,
                     .pierce = true,
                     .ability = ctx.spell.def,
-                    .color = data.hero(h.kind).color,
+                    .vfx_slot = 0,
+                    .color = style.vfx_pal.ice,
                 });
-                g.emit(.{ .area = .{ .p = pos, .dir = dir.angle(), .radius = q3_range, .a = ctx.spell.def, .src = e } });
+                g.emit(.{ .area = .{ .p = pos, .dir = dir.angle(), .radius = q3_dash_range, .a = ctx.spell.def, .src = e, .variant = 1 } });
             } else {
                 const hits = c.rectHit(g, e, pos, dir.angle(), q_range, q_half_width, ctx.spell.def, ctx.dmg, .none, 0, 0);
                 if (hits > 0) _ = dyn.stacks.add(2, q_stack_dur);
-                g.emit(.{ .area = .{ .p = pos, .dir = dir.angle(), .radius = q_range, .a = ctx.spell.def, .src = e } });
+                dyn.u[3] = dyn.stacks.count;
+                g.emit(.{ .area = .{ .p = pos, .dir = dir.angle(), .radius = q_range, .a = ctx.spell.def, .src = e, .variant = 0 } });
             }
         },
         1 => {
@@ -329,8 +386,8 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 const tu = g.w.get(dst, .unit).?;
                 const dhp = g.w.get(dst, .health).?;
                 const total = flat + dhp.max * pct;
-                g.hit(.{ .src = e, .dst = dst, .amount = total * 0.5, .dtype = .physical, .flags = .{ .ability = true }, .style = .arc_slash });
-                g.hit(.{ .src = e, .dst = dst, .amount = total * 0.5, .dtype = .magic, .flags = .{ .ability = true }, .style = .arc_slash });
+                g.hit(.{ .src = e, .dst = dst, .amount = total * 0.5, .dtype = .physical, .flags = .{ .ability = true }, .style = .arc_slash, .variant = 1 });
+                g.hit(.{ .src = e, .dst = dst, .amount = total * 0.5, .dtype = .magic, .flags = .{ .ability = true }, .style = .arc_slash, .variant = 99 });
                 if (tu.kind == .hero) hero_hits += 1;
             }
             if (targets.len > 0) {
@@ -339,24 +396,36 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     shield *= 2.0 + 0.25 * @as(f32, @floatFromInt(hero_hits - 1));
                 }
                 c.effect.shieldUnit(g, e, shield, w_shield_dur);
+                dyn.f[6] = w_shield_dur;
             }
             g.emit(.{ .area = .{ .p = pos, .dir = dir.angle(), .radius = w_range, .a = ctx.spell.def, .src = e } });
         },
         2 => {
             dyn.pt[0] = pos;
             dyn.u[2] = ctx.spell.rank;
+            dyn.f[7] = e_dur;
             for (0..4) |i| {
                 dyn.ent[i] = .none;
                 dyn.f[i] = 0;
             }
             dyn.recast.arm(h.cd[2], e_dur, 2);
             h.cd[2] = 0;
+            g.fields.clearSlot(g, e, 2);
+            if (g.fields.spawnGroundZone(e, u.team, pos, 65.0, e_dur, 0, 0, .true_damage)) |fidx| {
+                g.fields.list[fidx].slot = 2;
+                g.fields.list[fidx].dir = dir.angle();
+            }
+            if (g.fields.spawnTether(e, e, u.team, pos, 0, e_dur, 0, .true_damage)) |tidx| {
+                g.fields.list[tidx].slot = 2;
+                g.fields.list[tidx].resolve_pull = false;
+            }
             _ = c.effect.dashUnit(g, e, .{
                 .cursor = ctx.cursor,
                 .range = e_dash_range,
                 .speed = e_dash_speed,
                 .wall_mode = .cross_if_landable,
             });
+            g.emit(.{ .area = .{ .p = pos, .dir = dir.angle(), .radius = e_dash_range, .a = ctx.spell.def, .src = e, .variant = 0 } });
         },
         3 => {
             dyn.f[5] = g.time;
@@ -375,21 +444,20 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
             for (targets.slice()) |dst| {
                 if (c.kits.realmIsolated(g, e, dst)) continue;
-                g.hit(.{ .src = e, .dst = dst, .amount = total * 0.5, .dtype = .physical, .flags = .{ .ability = true }, .style = .ult_control });
-                g.hit(.{ .src = e, .dst = dst, .amount = total * 0.5, .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_control });
+                g.hit(.{ .src = e, .dst = dst, .amount = total * 0.5, .dtype = .physical, .flags = .{ .ability = true }, .style = .ult_control, .variant = 0 });
+                g.hit(.{ .src = e, .dst = dst, .amount = total * 0.5, .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_control, .variant = 99 });
                 _ = c.effect.applyCc(g, e, dst, .knockup, r_knockup_dur, 0);
                 const pull_dist = c.posOf(g, dst).dist(pull_pt);
                 if (pull_dist > 60.0) c.effect.displaceUnit(g, dst, pull_pt, -@min(650.0, pull_dist));
             }
 
-            g.flash(pos, e, .blink);
             const m_pos = g.w.get(e, .pos).?;
             m_pos.p = blink_to;
             m_pos.prev = blink_to;
             m_pos.face = dir.angle();
             g.w.get(e, .mover).?.* = .{};
-            g.flash(blink_to, e, .blink);
-            g.emit(.{ .area = .{ .p = pos, .dir = dir.angle(), .radius = r_range, .a = ctx.spell.def, .src = e } });
+            g.emit(.{ .area = .{ .p = pos, .dir = dir.angle(), .radius = blink_d, .a = ctx.spell.def, .src = e, .variant = 1 } });
+            g.emit(.{ .area = .{ .p = pull_pt, .dir = dir.angle(), .radius = 260.0, .a = ctx.spell.def, .src = e, .variant = 2 } });
         },
         else => {},
     }
@@ -401,7 +469,7 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
         _ = c.effect.applyCc(g, src, dst, .knockup, q3_knockup_dur, 0);
     }
     if (dyn.recast.active() and !tu.kind.structure() and dealt > 0) {
-        storeEMark(h, dst, dealt);
+        storeEMark(g, src, h, dst, dealt);
     }
 }
 
@@ -420,14 +488,81 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
+    // Emit ground telegraphs during Q, W, and R windup once per cast
+    if (h.cast.slot < 4 and h.cast.t > 0) {
+        if (dyn.u[4] == 0) {
+            dyn.u[4] = 1;
+            const my_p = c.posOf(g, e);
+            const c_dir = c.dirTo(my_p, h.cast.at);
+            const dur = h.cast.t + c.dt;
+            const my_team = c.teamOf(g, e);
+            switch (h.cast.slot) {
+                0 => {
+                    const len = if (h.cast.cast_variant == 1) q3_range else q_range;
+                    const hw = if (h.cast.cast_variant == 1) q3_width else q_half_width;
+                    g.fx(my_p, .{
+                        .kind = .telegraph_rect,
+                        .dur = dur,
+                        .radius = len,
+                        .width = hw,
+                        .dir = c_dir.angle(),
+                        .to = my_p.add(c_dir.mul(len)),
+                        .team = my_team,
+                        .color = style.vfx_pal.ice,
+                    });
+                },
+                1 => g.fx(my_p, .{
+                    .kind = .telegraph_cone,
+                    .dur = dur,
+                    .radius = w_range,
+                    .width = w_half_angle,
+                    .dir = c_dir.angle(),
+                    .team = my_team,
+                    .color = style.vfx_pal.blood,
+                }),
+                3 => g.fx(my_p, .{
+                    .kind = .telegraph_rect,
+                    .dur = dur,
+                    .radius = r_range,
+                    .width = r_half_width,
+                    .dir = c_dir.angle(),
+                    .to = my_p.add(c_dir.mul(r_range)),
+                    .team = my_team,
+                    .color = style.vfx_pal.rose,
+                }),
+                else => {},
+            }
+        }
+        dyn.u[5] = if (h.cast.slot == 3) 1 else 0;
+    } else {
+        dyn.u[4] = 0;
+        dyn.u[5] = 0;
+    }
+
     dyn.stacks.tick(c.dt);
+    dyn.u[3] = dyn.stacks.count;
     dyn.f[4] = @max(0.0, dyn.f[4] - c.dt);
+    if (dyn.f[6] > 0) {
+        dyn.f[6] = @max(0.0, dyn.f[6] - c.dt);
+        if (g.w.get(e, .buffs)) |bf| {
+            if (!bf.has(.shield)) dyn.f[6] = 0;
+        }
+    }
 
     if (dyn.recast.tick(c.dt)) |full_cd| {
         // Restore active state briefly so snapBackE runs cleanly on expiry
         dyn.recast.stage = 1;
         dyn.recast.timer = c.dt;
         snapBackE(g, e, h, full_cd);
+    } else if (dyn.recast.active()) {
+        dyn.f[7] = dyn.recast.timer;
+        for (0..4) |i| {
+            if (!dyn.ent[i].isNone() and dyn.f[i] > 0) {
+                setEMarkBuff(g, e, dyn.ent[i], dyn.f[i], dyn.recast.timer);
+            }
+        }
+    } else {
+        dyn.f[7] = 0;
     }
 }
 
@@ -461,6 +596,13 @@ test "yone kit" {
     g.teleport(foe, spot.add(.{ .x = 220, .y = 0 }));
     g.tick();
     g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
+    g.tick();
+    var saw_q_telegraph = false;
+    var fq_q = g.w.query(&.{.fx});
+    while (fq_q.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect) {
+        saw_q_telegraph = true;
+    };
+    try std.testing.expect(saw_q_telegraph);
     c.runSim(g, 0.5);
     try std.testing.expectEqual(@as(u8, 1), c.dynConst(h).stacks.count);
 
@@ -468,6 +610,7 @@ test "yone kit" {
     g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.5);
     try std.testing.expectEqual(@as(u8, 2), c.dynConst(h).stacks.count);
+    try std.testing.expectEqual(@as(u8, 1), castVariant(h, 0));
 
     h.cd[0] = 0;
     g.teleport(foe, spot.add(.{ .x = 550, .y = 0 }));
@@ -477,36 +620,67 @@ test "yone kit" {
     try std.testing.expectEqual(@as(u8, 0), c.dynConst(h).stacks.count);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.knockup));
 
-    // 3. W Spirit Cleave: damages foe and grants doubled hero shield
+    // 3. W Spirit Cleave: telegraph_cone during windup, damages foe, and grants doubled hero shield
     g.teleport(p, spot);
     g.teleport(foe, spot.add(.{ .x = 250, .y = 0 }));
     g.tick();
     const hp_before_w = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, foe) } });
+    g.tick();
+    var saw_w_telegraph = false;
+    var fq_w = g.w.query(&.{.fx});
+    while (fq_w.next()) |fr| if (fr.get(.fx).kind == .telegraph_cone) {
+        saw_w_telegraph = true;
+    };
+    try std.testing.expect(saw_w_telegraph);
     c.runSim(g, 0.45);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_w);
     try std.testing.expect(g.w.get(p, .health).?.shield > 100.0);
+    try std.testing.expect(c.dynConst(h).f[6] > 0.0);
 
-    // 4. E Soul Unbound: dashes, stores damage dealt, recast snaps back & pops true dmg
+    // 4. E Soul Unbound: spawns anchor + tether, marks foe, recast snaps back & pops true dmg
     g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.35);
     try std.testing.expect(c.dynConst(h).recast.active());
+    var saw_e_zone = false;
+    var saw_e_tether = false;
+    for (g.fields.list) |fld| {
+        if (fld.owner.eql(p) and fld.slot == 2 and fld.left > 0) {
+            if (fld.kind == .ground_zone) saw_e_zone = true;
+            if (fld.kind == .tether) saw_e_tether = true;
+        }
+    }
+    try std.testing.expect(saw_e_zone and saw_e_tether);
     g.command(p, .{ .attack = foe });
     c.runSim(g, 0.8);
+    try std.testing.expect(g.w.get(foe, .buffs).?.has(.stats));
     const hp_before_e2 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 2, .at = spot } });
     c.runSim(g, 0.15);
     try std.testing.expect(!c.dynConst(h).recast.active());
     try std.testing.expect(c.posOf(g, p).dist(spot) < 80.0);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_e2);
+    for (g.fields.list) |fld| {
+        try std.testing.expect(!(fld.owner.eql(p) and fld.slot == 2 and fld.left > 0));
+    }
+    for (g.w.get(foe, .buffs).?.list) |bx| {
+        try std.testing.expect(!(bx.kind == .stats and bx.src.eql(p)));
+    }
 
-    // 5. R Fate Sealed: windup -> blinks along line pulling & knocking up enemy
+    // 5. R Fate Sealed: telegraph_rect during windup -> blinks along line pulling & knocking up enemy
     g.w.get(foe, .health).?.hp = g.w.get(foe, .health).?.max;
     g.teleport(p, spot);
     g.teleport(foe, spot.add(.{ .x = 400, .y = 0 }));
     g.tick();
     const hp_before_r = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = spot.add(.{ .x = 800, .y = 0 }) } });
+    g.tick();
+    var saw_r_telegraph = false;
+    var fq_r = g.w.query(&.{.fx});
+    while (fq_r.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect and fr.get(.fx).radius == r_range) {
+        saw_r_telegraph = true;
+    };
+    try std.testing.expect(saw_r_telegraph);
     c.runSim(g, 0.95);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_r);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.knockup));

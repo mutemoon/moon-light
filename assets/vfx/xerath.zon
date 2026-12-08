@@ -1,75 +1,170 @@
 .{
-    .accent = .moon,
+    .primary = .ice,
+    .accent = .storm,
     .textures = .{
-        .{ .name = "arcano_beam", .toon = true, .layers = .{
-            .{ .prim = .{ .streak = .{ .width = 0.30, .head = 0.14, .tail = 2.0, .fibres = 15, .split = 0.35 } } },
-            .{ .prim = .{ .bolt_zig = .{ .jags = 6, .amp = 0.20, .width = 0.05, .forks = 3 } }, .op = .add, .scale = 0.90, .weight = 0.65 },
+        .{ .name = "arcano_beam", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.28, .head = 0.14, .tail = 2.0, .fibres = 16, .split = 0.36 } } },
+            .{ .prim = .{ .bolt_zig = .{ .jags = 6, .amp = 0.22, .width = 0.05, .forks = 3 } }, .op = .add, .scale = 0.90, .weight = 0.64 },
+        } },
+        .{ .name = "sky_pillar", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 0, .streaks = 16, .base = 0.90, .film = 0.56 } } },
+            .{ .prim = .{ .bolt_zig = .{ .jags = 6, .amp = 0.22, .width = 0.06, .forks = 3 } }, .op = .add, .rot = 1.5708, .weight = 0.62 },
+        } },
+        .{ .name = "shock_orb_shell", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.56, .w = 0.15, .breaks = 0.08, .brush = 0.25 } } },
+            .{ .prim = .{ .bolt_zig = .{ .jags = 5, .amp = 0.24, .width = 0.05, .forks = 3 } }, .op = .add, .scale = 0.90, .weight = 0.56 },
         } },
         .{ .name = "eye_reticle", .toon = true, .layers = .{
-            .{ .prim = .{ .crosshair = .{ .ring_r = 0.80, .gap = 0.16, .ticks = 8, .thick = 0.042 } } },
-            .{ .prim = .{ .sound_wave = .{ .arcs = 4, .span = 3.1, .freq = 8.0, .thick = 0.04 } }, .op = .add, .weight = 0.50 },
+            .{ .prim = .{ .crosshair = .{ .ring_r = 0.80, .gap = 0.15, .ticks = 8, .thick = 0.044 } } },
+            .{ .prim = .{ .sound_wave = .{ .arcs = 4, .span = 3.1, .freq = 7.5, .thick = 0.042 } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "eye_zone_ring", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.052, .breaks = 0.18, .ticks = 12, .tick_len = 0.14, .inner = 0.58 } } },
+            .{ .prim = .{ .crosshair = .{ .ring_r = 0.72, .gap = 0.18, .ticks = 4, .thick = 0.036 } }, .op = .max, .weight = 0.80 },
         } },
         .{ .name = "shackle_shell", .tile_u = true, .toon = true, .layers = .{
-            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.04, .streaks = 14, .base = 0.62, .film = 0.18 } } },
-            .{ .prim = .{ .bolt_zig = .{ .jags = 5, .amp = 0.24, .width = 0.05, .forks = 2 } }, .op = .add, .weight = 0.55 },
+            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.04, .streaks = 14, .base = 0.62, .film = 0.20 } } },
+            .{ .prim = .{ .bolt_zig = .{ .jags = 5, .amp = 0.24, .width = 0.05, .forks = 2 } }, .op = .add, .weight = 0.54 },
+        } },
+        .{ .name = "stun_orb", .toon = true, .layers = .{
+            .{ .prim = .{ .glow = .{ .power = 2.3, .breakup = 0.32, .wisps = 6, .squash = 1.0 } } },
+            .{ .prim = .{ .bolt_zig = .{ .jags = 5, .amp = 0.22, .width = 0.05, .forks = 3 } }, .op = .add, .scale = 0.82, .weight = 0.58 },
         } },
         .{ .name = "ascended_seal", .toon = true, .layers = .{
             .{ .prim = .{ .crosshair = .{ .ring_r = 0.86, .gap = 0.12, .ticks = 12, .thick = 0.038 } } },
-            .{ .prim = .{ .chain_rune = .{ .links = 4, .thick = 0.05, .ring = 0.70, .runes = 8 } }, .op = .max, .rot = 0.39 },
+            .{ .prim = .{ .chain_rune = .{ .links = 5, .thick = 0.052, .ring = 0.72, .runes = 8 } }, .op = .max, .rot = 0.39 },
+        } },
+        .{ .name = "rite_crater", .toon = true, .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 5.8, .radial = 8, .web = 0.64, .width = 0.030, .reach = 0.96 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.86, .w = 0.052, .breaks = 0.28, .ticks = 10, .tick_len = 0.14 } }, .op = .max, .weight = 0.80 },
         } },
         .{ .name = "plasma_mask", .tile = true, .layers = .{
-            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 9, .ny = 4, .sharp = 2.8 } } },
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 9, .ny = 4, .sharp = 2.7, .width = 0.05 } } },
+        } },
+        .{ .name = "arcane_sparks", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.84, .chip = 0.26, .long = 1.28 } } },
+        } },
+        .{ .name = "arcane_smoke", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.56, .warp = 0.62, .lumps = 4, .thin = 0.66, .rise = 0.26 } } },
+        } },
+        .{ .name = "bolt_flicks", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.92, .short = 0.38, .width = 0.07, .jag = 0.36 } } },
         } },
         .{ .name = "rite_hit", .toon = true, .layers = .{
             .{ .prim = .{ .bolt_zig = .{ .jags = 5, .amp = 0.25, .width = 0.06, .forks = 4 } } },
             .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.94, .short = 0.38, .width = 0.08 } }, .op = .add, .weight = 0.60 },
         } },
     },
-    .signature = .{
-        .{ .pt = .chest, .tex = "shackle_shell", .shell_kind = .ring_band, .orbit_r = 0.82, .up = 0.28, .speed = 2.1, .size = 0.36, .spin = 1.8, .col = .b, .ink = true, .toon = true },
-        .{ .pt = .head, .tex = "eye_reticle", .count = 2, .orbit_r = 0.65, .up = 0.20, .speed = -1.6, .size = 0.26, .spin = 2.4, .col = .a, .toon = true },
-    },
+    .signature = .{},
     .skills = .{
+        // Q: 奥能脉冲 (Arcanopulse) — overhead plasma charge orb -> locked ground telegraph -> full-length thinning beam
         .{
             .cast = .{
-                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.3, .h = 0.50, .dur = 0.50, .tex = "eye_reticle", .mask = "plasma_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.68 },
-                .{ .what = .stamp, .r = 1.0, .fwd = 2.4, .dur = 0.45, .tex = "eye_reticle", .col = .b, .a = 0.60, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 0.55, .dur = 0.20, .col = .c, .a = 0.72, .k = 1.18 },
+                .{ .what = .halo, .pt = .chest, .r = 0.90, .dur = 0.22, .col = .a, .a = 0.76, .k = 1.12 },
+            },
+            .release = .{},
+            .area = .{
+                .{ .what = .beam_fx, .pt = .chest, .r = 0.72, .h = 0, .h_mul = 1.0, .dur = 0.42, .tex = "arcano_beam", .mask = "plasma_mask", .flow = 1.8, .scroll = .{ 1.8, 0.25 }, .mscale = 1.6, .distort = true, .toon = true, .col = .a, .col2 = .b, .count = 5, .shake = 0.24 },
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .fwd = 0.35, .r = 0.95, .h = 0.34, .dur = 0.26, .tex = "eye_reticle", .mask = "plasma_mask", .distort = true, .toon = true, .col = .c, .col2 = .a, .a = 0.88, .k = 1.24, .tilt = 0.28, .spin = 2.6, .ramp = .strike },
+                .{ .what = .halo, .pt = .chest, .fwd = 0.35, .r = 1.15, .dur = 0.22, .col = .c, .k = 1.24 },
+                .{ .what = .flash, .pt = .chest, .fwd = 0.45, .r = 1.25, .dur = 0.18, .col = .c, .k = 1.30 },
+                .{ .what = .light, .pt = .chest, .fwd = 0.5, .r = 6.5, .dur = 0.32, .col = .a, .k = 1.25 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 1.15, .dur = 0.24, .tex = "rite_hit", .col = .c, .col2 = .a, .a = 0.92, .k = 1.26, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 0.95, .dur = 0.16, .col = .c, .a = 0.84, .k = 1.25 },
+                .{ .what = .emit, .at = 0.02, .pt = .chest, .pk = .spark, .radial = true, .count = 10, .jitter = 0.2, .speed = .{ 2.8, 6.0 }, .up_vel = 1.2, .grav = 3.0, .s0 = 0.22, .s1 = 0.06, .tex = "bolt_flicks", .col = .c, .col2 = .a, .a = 0.88, .k = 1.20 },
+            },
+        },
+        // W: 毁灭之眼 (Eye of Destruction) — indigo-cyan target ring -> sky pillar blast
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.50, .dur = 0.18, .col = .c, .a = 0.78, .k = 1.18 },
+                .{ .what = .halo, .pt = .chest, .r = 0.85, .dur = 0.24, .col = .a, .a = 0.74, .k = 1.12 },
             },
             .release = .{
-                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.75, .h = 2.0, .h_mul = 0.65, .dur = 0.36, .tex = "arcano_beam", .mask = "plasma_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.84, .k = 1.08, .ramp = .strike },
-                .{ .what = .emit, .pk = .spark, .count = 10, .fwd = 1.8, .jitter = 0.45, .speed = .{ 3, 6.5 }, .s0 = 0.22, .a = 0.72, .tex = "rite_hit", .col = .b, .col2 = .a },
-            },
-        },
-        .{
-            .cast = .{
-                .{ .what = .stamp, .r = 1.0, .r_mul = 0.95, .dur = 0.65, .tex = "eye_reticle", .col = .b, .col2 = .a, .a = 0.65, .toon = true, .spin = 1.0 },
+                .{ .what = .flash, .pt = .grip, .up = 0.35, .r = 0.65, .dur = 0.16, .col = .c, .a = 0.82, .k = 1.24 },
+                .{ .what = .emit, .pt = .grip, .up = 0.35, .pk = .spark, .count = 8, .jitter = 0.25, .speed = .{ 2.0, 4.5 }, .up_vel = 2.6, .s0 = 0.18, .s1 = 0.05, .tex = "arcane_sparks", .col = .c, .col2 = .a, .a = 0.85, .k = 1.20 },
             },
             .area = .{
-                .{ .what = .shell, .shell_kind = .pillar, .r = 0.9, .r_mul = 0.85, .h = 4.0, .dur = 0.42, .tex = "shackle_shell", .mask = "plasma_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.82, .k = 1.08 },
-                .{ .what = .stamp, .r = 1.0, .r_mul = 0.95, .dur = 0.75, .tex = "ascended_seal", .col = .b, .col2 = .a, .a = 0.76, .toon = true },
-                .{ .what = .shock, .r = 3.2, .dur = 0.36, .col = .b, .a = 0.70, .shake = 0.28 },
+                .{ .what = .stamp, .dk = .disc, .r = 0.0, .r_mul = 0.96, .dur = 0.92, .col = .d, .a = 0.68, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .at = 0.04, .r = 0.0, .r_mul = 0.94, .dur = 0.95, .tex = "rite_crater", .col = .d, .col2 = .b, .a = 0.78, .k = 0.95, .add = 0, .toon = true, .ramp = .mark },
+                .{ .what = .shell, .shell_kind = .dome, .r = 0.16, .r_mul = 0.40, .h = 1.55, .dur = 0.24, .tex = "stun_orb", .mask = "plasma_mask", .distort = true, .ink = false, .toon = true, .col = .c, .col2 = .a, .a = 0.92, .k = 1.38, .ramp = .strike },
+                .{ .what = .shell, .shell_kind = .pillar, .r = 0.16, .r_mul = 0.08, .h = 13.5, .dur = 0.30, .tex = "sky_pillar", .ink = false, .toon = true, .col = .c, .col2 = .a, .a = 0.95, .k = 1.40, .ramp = .strike },
+                .{ .what = .shell, .at = 0.01, .shell_kind = .pillar, .r = 0.34, .r_mul = 0.16, .h = 11.8, .dur = 0.38, .tex = "sky_pillar", .mask = "plasma_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .b, .a = 0.88, .k = 1.28, .ramp = .strike },
+                .{ .what = .flash, .pt = .ground, .up = 0.35, .r = 1.45, .dur = 0.18, .col = .c, .a = 0.90, .k = 1.42 },
+                .{ .what = .halo, .pt = .ground, .up = 0.30, .r = 1.35, .dur = 0.24, .col = .a, .a = 0.82, .k = 1.28 },
+                .{ .what = .stamp, .at = 0.02, .r = 0.0, .r_mul = 0.96, .dur = 0.38, .tex = "eye_zone_ring", .col = .b, .col2 = .a, .a = 0.72, .k = 1.10, .toon = true, .spin = 0.9, .ramp = .strike },
+                .{ .what = .stamp, .at = 0.02, .r = 0.16, .r_mul = 0.42, .dur = 0.34, .tex = "eye_reticle", .col = .c, .col2 = .b, .a = 0.70, .k = 1.12, .toon = true, .ramp = .strike },
+                .{ .what = .shock, .at = 0.02, .r = 0.10, .r_mul = 1.00, .dur = 0.34, .col = .a, .a = 0.86, .k = 1.20, .shake = 0.32 },
+                .{ .what = .emit, .at = 0.03, .pk = .spark, .radial = true, .count = 14, .speed = .{ 3.0, 6.4 }, .up_vel = 2.0, .s0 = 0.24, .s1 = 0.08, .tex = "bolt_flicks", .col = .c, .col2 = .a, .a = 0.86, .k = 1.20 },
+                .{ .what = .emit, .at = 0.06, .pk = .smoke, .radial = true, .count = 8, .speed = .{ 1.4, 3.2 }, .up_vel = 0.8, .s0 = 0.30, .s1 = 0.56, .add = 0, .tex = "arcane_smoke", .col = .d, .col2 = .b, .a = 0.64, .k = 0.90, .ramp = .smoke },
+                .{ .what = .light, .pt = .ground, .up = 1.4, .r = 6.2, .dur = 0.36, .col = .a, .k = 1.26 },
             },
-        },
-        .{
-            .cast = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.52, .dur = 0.20, .tex = "rite_hit", .col = .b, .col2 = .a, .a = 0.74, .toon = true },
-            },
-            .proj = .{ .tex = "rite_hit", .mask = "plasma_mask", .shell_kind = .sphere, .r = 0.54, .spin = 3.8, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.48, .trail_l = 1.7 },
             .on_hit = .{
-                .{ .what = .stamp, .r = 1.1, .dur = 0.50, .tex = "eye_reticle", .col = .b, .col2 = .a, .a = 0.72, .toon = true },
+                .{ .what = .sprite, .pt = .chest, .r = 0.95, .dur = 0.22, .tex = "rite_hit", .col = .c, .col2 = .a, .a = 0.88, .k = 1.24, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 0.75, .dur = 0.14, .col = .c, .a = 0.80, .k = 1.24 },
             },
         },
+        // E: 冲击法球 (Shocking Orb) — dark-cored bright cyan plasma sphere + stun impact
         .{
             .cast = .{
-                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 1.6, .h = 2.4, .dur = 0.60, .tex = "shackle_shell", .mask = "plasma_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.74, .spin = 1.5 },
-                .{ .what = .stamp, .r = 1.6, .dur = 0.75, .tex = "ascended_seal", .col = .b, .a = 0.70, .toon = true },
+                .{ .what = .sprite, .pt = .grip, .r = 0.48, .dur = 0.20, .tex = "shock_orb_shell", .col = .a, .col2 = .c, .a = 0.88, .k = 1.18, .toon = true },
+                .{ .what = .flash, .pt = .grip, .r = 0.42, .dur = 0.14, .col = .c, .a = 0.78, .k = 1.18 },
             },
-            .proj = .{ .tex = "arcano_beam", .mask = "plasma_mask", .shell_kind = .beam, .r = 0.58, .h = 1.8, .spin = 2.6, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.56, .trail_l = 2.0 },
+            .proj = .{ .tex = "shock_orb_shell", .mask = "plasma_mask", .shell_kind = null, .r = 0.40, .spin = 4.8, .toon = true, .distort = true, .col = .a, .col2 = .c, .k = 1.26, .a = 0.95, .trail_w = 0.22, .trail_l = 1.45, .emit_pk = .spark, .emit_tex = "bolt_flicks" },
             .area = .{
-                .{ .what = .shell, .shell_kind = .pillar, .r = 1.1, .r_mul = 0.70, .h = 3.8, .dur = 0.45, .tex = "shackle_shell", .mask = "plasma_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.80 },
-                .{ .what = .shock, .r = 3.6, .dur = 0.38, .col = .b, .a = 0.74, .shake = 0.34 },
+                .{ .what = .flash, .pt = .ground, .up = 1.0, .r = 1.05, .dur = 0.16, .col = .c, .a = 0.90, .k = 1.38 },
+                .{ .what = .halo, .pt = .ground, .up = 1.0, .r = 1.20, .dur = 0.24, .col = .a, .a = 0.84, .k = 1.24 },
+                .{ .what = .sprite, .pt = .ground, .up = 1.0, .r = 1.15, .dur = 0.22, .tex = "shock_orb_shell", .col = .b, .col2 = .c, .a = 0.88, .k = 1.24, .toon = true, .ramp = .strike },
+                .{ .what = .shock, .pt = .ground, .r = 1.75, .dur = 0.28, .col = .b, .a = 0.86, .k = 1.22 },
+                .{ .what = .emit, .at = 0.02, .pt = .ground, .up = 1.0, .pk = .spark, .radial = true, .count = 12, .speed = .{ 2.8, 5.8 }, .up_vel = 1.0, .s0 = 0.22, .s1 = 0.06, .tex = "bolt_flicks", .col = .c, .col2 = .a, .a = 0.88, .k = 1.22 },
+                .{ .what = .light, .pt = .ground, .up = 1.0, .r = 5.4, .dur = 0.26, .col = .a, .k = 1.24 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 1.00, .dur = 0.26, .tex = "rite_hit", .col = .b, .col2 = .c, .a = 0.90, .k = 1.24, .toon = true },
+                .{ .what = .halo, .pt = .chest, .r = 0.85, .dur = 0.30, .col = .b, .a = 0.68, .k = 1.15 },
+                .{ .what = .flash, .pt = .chest, .r = 0.72, .dur = 0.14, .col = .c, .a = 0.82, .k = 1.25 },
+            },
+        },
+        // R: 远古仪式 (Rite of the Arcane) — violet-blue ascension aura -> colossal sky lightning barrages
+        .{
+            .cast = .{
+                .{ .what = .stamp, .dk = .disc, .r = 2.2, .dur = 0.82, .col = .d, .a = 0.62, .add = 0, .height = 0.05 },
+                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 1.9, .h = 2.6, .dur = 0.76, .tex = "shackle_shell", .mask = "plasma_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.76, .k = 1.10, .spin = 1.8 },
+                .{ .what = .shell, .at = 0.04, .shell_kind = .ring_band, .pt = .chest, .r = 2.2, .h = 0.54, .dur = 0.74, .tex = "ascended_seal", .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.80, .k = 1.14, .spin = -2.4 },
+                .{ .what = .stamp, .r = 2.10, .dur = 0.78, .tex = "ascended_seal", .col = .b, .col2 = .d, .a = 0.58, .k = 1.04, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .at = 0.04, .pt = .chest, .pk = .sliver, .count = 12, .jitter = 0.9, .speed = .{ 1.4, 3.2 }, .up_vel = 2.6, .s0 = 0.22, .s1 = 0.08, .tex = "arcane_sparks", .col = .c, .col2 = .a, .a = 0.86, .k = 1.22 },
+                .{ .what = .light, .pt = .chest, .r = 7.0, .dur = 0.78, .col = .a, .k = 1.26 },
+            },
+            .release = .{
+                .{ .what = .flash, .pt = .chest, .up = 0.55, .r = 0.95, .dur = 0.16, .col = .c, .a = 0.88, .k = 1.34 },
+                .{ .what = .shell, .shell_kind = .pillar, .pt = .chest, .up = 0.30, .r = 0.24, .h = 5.5, .dur = 0.22, .tex = "sky_pillar", .ink = false, .toon = true, .col = .c, .col2 = .a, .a = 0.88, .k = 1.32, .ramp = .strike },
+                .{ .what = .emit, .at = 0.02, .pt = .chest, .up = 0.45, .pk = .spark, .count = 10, .jitter = 0.35, .speed = .{ 2.5, 5.5 }, .up_vel = 5.8, .s0 = 0.22, .s1 = 0.07, .tex = "arcane_sparks", .col = .c, .col2 = .a, .a = 0.86, .k = 1.24 },
+                .{ .what = .light, .pt = .chest, .r = 5.6, .dur = 0.24, .col = .a, .k = 1.24 },
+            },
+            .proj = .{ .tex = "arcano_beam", .mask = "plasma_mask", .shell_kind = .beam, .r = 0.62, .h = 2.1, .spin = 3.2, .ink = true, .toon = true, .distort = true, .col = .a, .col2 = .c, .k = 1.25, .a = 0.92, .trail_w = 0.60, .trail_l = 2.2, .emit_pk = .spark, .emit_tex = "arcane_sparks" },
+            .area = .{
+                .{ .what = .stamp, .dk = .disc, .r = 0.0, .r_mul = 0.98, .dur = 0.94, .col = .d, .a = 0.68, .add = 0, .height = 0.05 },
+                .{ .what = .shell, .shell_kind = .dome, .r = 0.0, .r_mul = 0.94, .h = 2.2, .dur = 0.30, .tex = "stun_orb", .mask = "plasma_mask", .distort = true, .ink = false, .toon = true, .col = .c, .col2 = .a, .a = 0.92, .k = 1.40, .ramp = .strike },
+                .{ .what = .shell, .shell_kind = .pillar, .r = 0.18, .r_mul = 0.10, .h = 13.8, .dur = 0.36, .tex = "sky_pillar", .ink = false, .toon = true, .col = .c, .col2 = .a, .a = 0.94, .k = 1.40, .ramp = .strike },
+                .{ .what = .shell, .at = 0.02, .shell_kind = .pillar, .r = 0.36, .r_mul = 0.20, .h = 12.2, .dur = 0.46, .tex = "sky_pillar", .mask = "plasma_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .b, .a = 0.88, .k = 1.28, .ramp = .strike },
+                .{ .what = .flash, .pt = .ground, .up = 0.45, .r = 1.60, .dur = 0.20, .col = .c, .a = 0.92, .k = 1.44 },
+                .{ .what = .halo, .pt = .ground, .up = 0.35, .r = 1.50, .dur = 0.24, .col = .a, .a = 0.84, .k = 1.30 },
+                .{ .what = .stamp, .at = 0.03, .r = 0.0, .r_mul = 0.95, .dur = 0.96, .tex = "rite_crater", .col = .d, .col2 = .b, .a = 0.80, .k = 0.95, .add = 0, .toon = true, .ramp = .mark },
+                .{ .what = .stamp, .at = 0.02, .r = 0.0, .r_mul = 0.98, .dur = 0.34, .tex = "eye_zone_ring", .col = .b, .col2 = .a, .a = 0.72, .k = 1.12, .toon = true, .ramp = .strike },
+                .{ .what = .shock, .at = 0.03, .r = 0.65, .r_mul = 1.00, .dur = 0.36, .col = .b, .a = 0.88, .k = 1.22, .shake = 0.46 },
+                .{ .what = .emit, .at = 0.03, .pk = .sliver, .radial = true, .count = 16, .speed = .{ 3.8, 8.0 }, .up_vel = 2.6, .grav = 4.5, .s0 = 0.26, .s1 = 0.09, .tex = "arcane_sparks", .col = .c, .col2 = .a, .a = 0.86, .k = 1.22 },
+                .{ .what = .emit, .at = 0.06, .pk = .smoke, .radial = true, .count = 10, .speed = .{ 1.8, 4.2 }, .s0 = 0.32, .s1 = 0.64, .add = 0, .tex = "arcane_smoke", .col = .d, .col2 = .b, .a = 0.68, .k = 0.92, .ramp = .smoke },
+                .{ .what = .light, .pt = .ground, .up = 1.5, .r = 7.4, .dur = 0.44, .col = .a, .k = 1.30 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 1.10, .dur = 0.24, .tex = "rite_hit", .col = .c, .col2 = .a, .a = 0.90, .k = 1.26, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 0.85, .dur = 0.16, .col = .c, .a = 0.84, .k = 1.26 },
+                .{ .what = .emit, .at = 0.02, .pt = .chest, .pk = .spark, .radial = true, .count = 10, .jitter = 0.2, .speed = .{ 2.8, 5.8 }, .up_vel = 1.2, .grav = 3.0, .s0 = 0.22, .s1 = 0.06, .tex = "arcane_sparks", .col = .c, .col2 = .a, .a = 0.86, .k = 1.20 },
             },
         },
     },
-    .hit = .{ .tex = "rite_hit", .slash_tex = "arcano_beam", .scale = 1.15, .toon = true, .col = .b },
+    .hit = .{ .tex = "rite_hit", .slash_tex = "arcano_beam", .scale = 1.16, .toon = true, .col = .a },
 }

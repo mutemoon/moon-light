@@ -18,9 +18,12 @@ const e_base_range: f32 = 700;
 const e_evolve_range: f32 = 200;
 const e_speed: f32 = 1200;
 const e_radius: f32 = 225;
+const e_leap_arc_h: f32 = 2.4;
 const r_stealth_dur: f32 = 1.25;
 const r_ms_pct: f32 = 0.40;
 const r_recast_window: f32 = 10.0;
+const iso_mark_val: f32 = 3.0;
+const iso_mark_range: f32 = 1200;
 
 pub const def: data.HeroDef = .{
     .name = "Kha'Zix",
@@ -135,11 +138,12 @@ pub const def: data.HeroDef = .{
 // DynState mapping:
 // dyn.u[0]: Unseen Threat ready (1 = armed, 0 = consumed)
 // dyn.u[1]: W self-heal armed for current cast (1 = armed, 0 = consumed)
+// dyn.u[2]: E leap active (1 while airborne, cleared in tick after landing)
+// dyn.u[3]: R evolved state (1 when rank[3] >= 3)
 // dyn.f[0]: R invisibility remaining time
 // dyn.f[1]: W self-heal amount for current cast
 // dyn.f[2]: W projectile active tracking window
 // dyn.f[3]: g.time of last Q hit
-// dyn.f[4]: g.time of last E dashHit
 // dyn.ent[3]: target of last Q hit
 
 fn qEvolved(h: *const comp.Hero) bool {
@@ -203,15 +207,23 @@ fn findQTarget(g: *Game, e: Entity, h: *const comp.Hero, cursor: ?Vec2) Entity {
     return best;
 }
 
+fn emitStealthVfx(g: *Game, e: Entity, variant: u8) void {
+    const pos = c.posOf(g, e);
+    const face = if (g.w.get(e, .pos)) |ps| ps.face else 0;
+    g.emit(.{ .area = .{ .p = pos, .dir = face, .radius = 110, .a = &def.abilities[3], .src = e, .variant = variant } });
+}
+
 fn activateVoidAssault(g: *Game, e: Entity, h: *comp.Hero) void {
     const u = g.w.get(e, .unit) orelse return;
     u.reveal = 0;
     u.stealth = .invisible;
     h.kit.dyn.f[0] = r_stealth_dur;
     h.kit.dyn.u[0] = 1;
+    h.kit.dyn.u[3] = if (rEvolved(h)) 1 else 0;
     if (g.w.get(e, .buffs)) |b| {
         b.add(.{ .kind = .ms, .value = r_ms_pct, .time = r_stealth_dur });
     }
+    emitStealthVfx(g, e, if (rEvolved(h)) 1 else 0);
 }
 
 pub fn extraRange(h: *const comp.Hero) f32 {
@@ -248,6 +260,7 @@ pub fn onAbilityCast(g: *Game, e: Entity, h: *comp.Hero, slot: u8) void {
     if (slot != 3 and h.kit.dyn.f[0] > 0) {
         h.kit.dyn.f[0] = 0;
         if (g.w.get(e, .unit)) |u| u.stealth = .none;
+        emitStealthVfx(g, e, 2);
     }
 }
 
@@ -261,7 +274,6 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
     if (slot != 3 or !h.kit.dyn.recast.active()) return false;
     const b = g.w.get(e, .buffs) orelse return false;
     if (c.effect.blocksCast(b)) return false;
-    activateVoidAssault(g, e, h);
     const full_cd = h.kit.dyn.recast.full_cd;
     h.kit.dyn.recast.reset();
     h.cd[3] = full_cd;
@@ -270,7 +282,7 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
     const p = c.posOf(g, e);
     const face = g.w.get(e, .pos).?.face;
     g.emit(.{ .cast = .{ .src = e, .slot = 3, .p = p, .dir = face, .a = a } });
-    g.emit(.{ .release = .{ .src = e, .slot = 3, .p = p, .dir = face, .a = a } });
+    activateVoidAssault(g, e, h);
     return true;
 }
 
@@ -291,7 +303,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             h.kit.dyn.ent[3] = target;
             h.kit.dyn.f[3] = g.time;
             const tp = c.posOf(g, target);
-            g.emit(.{ .area = .{ .p = tp, .dir = c.dirTo(pos, tp).angle(), .radius = a.radius, .a = a, .src = e } });
+            g.emit(.{ .area = .{ .p = tp, .dir = c.dirTo(pos, tp).angle(), .radius = a.radius, .a = a, .src = e, .variant = if (isolated) 1 else 0 } });
             g.hit(.{ .src = e, .dst = target, .amount = final_dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = a.style });
             if (isolated and qEvolved(h)) {
                 h.cd[0] *= 0.55;
@@ -317,12 +329,17 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         2 => {
-            h.kit.dyn.f[4] = g.time;
             const rng = eRange(h);
-            _ = c.dashHit(g, e, ctx.cursor, rng, e_speed, e_radius, a, ctx.dmg, .none, 0, 0, .cross_if_landable);
-            const m = g.w.get(e, .mover).?;
-            const end_pos = if (m.dash_t > 0) pos.add(m.dash_vel.mul(m.dash_t)) else pos;
-            g.emit(.{ .area = .{ .p = end_pos, .dir = c.dirTo(pos, end_pos).angle(), .radius = e_radius, .a = a, .src = e } });
+            if (c.effect.dashUnit(g, e, .{
+                .cursor = ctx.cursor,
+                .range = rng,
+                .speed = e_speed,
+                .slot = 2,
+                .wall_mode = .cross_if_landable,
+                .arc_h = e_leap_arc_h,
+            })) {
+                h.kit.dyn.u[2] = 1;
+            }
         },
         3 => {
             const full_cd = h.cd[3];
@@ -339,7 +356,9 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
     if (!flags.ability or flags.proc) return;
     if (h.kit.dyn.f[2] <= 0) return;
     if (g.time == h.kit.dyn.f[3] and dst.eql(h.kit.dyn.ent[3])) return;
-    if (g.time == h.kit.dyn.f[4]) return;
+    if (h.kit.dyn.u[2] != 0) {
+        if (g.w.get(src, .mover)) |m| if (m.dash_t <= 0) return;
+    }
 
     if (wEvolved(h)) {
         _ = c.effect.applyCc(g, src, dst, .slow, 2.0, 0.60);
@@ -356,19 +375,55 @@ pub fn onHeroTakedown(g: *Game, killer: Entity, victim: Entity) void {
     if (eEvolved(h)) h.cd[2] = 0;
 }
 
+fn updateIsolationMarks(g: *Game, e: Entity, team: u8, pos: Vec2) void {
+    var q = g.w.query(&.{ .unit, .pos, .buffs });
+    while (q.next()) |r| {
+        const tu = r.get(.unit);
+        if (tu.kind != .hero or tu.team == team) continue;
+        const bf = r.get(.buffs);
+        const want = tu.alive and r.get(.pos).p.dist(pos) <= iso_mark_range and (!g.fog or g.seen(r.e, team)) and isIsolated(g, r.e);
+        var slot_ptr: ?*comp.Buff = null;
+        for (&bf.list) |*bx| {
+            if (bx.kind == .stats and bx.src.eql(e) and @abs(bx.value - iso_mark_val) < 0.02) {
+                slot_ptr = bx;
+                break;
+            }
+        }
+        if (want) {
+            if (slot_ptr) |sp| {
+                sp.time = 0.12;
+            } else {
+                bf.add(.{ .kind = .stats, .value = iso_mark_val, .time = 0.12, .src = e });
+            }
+        } else if (slot_ptr) |sp| {
+            sp.* = .{};
+            bf.settle();
+        }
+    }
+}
+
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const u = g.w.get(e, .unit) orelse return;
     if (!u.alive) return;
 
+    h.kit.dyn.u[3] = if (rEvolved(h)) 1 else 0;
+    if (h.kit.dyn.u[2] != 0) {
+        if (g.w.get(e, .mover)) |m| if (m.dash_t <= 0) {
+            h.kit.dyn.u[2] = 0;
+        };
+    }
+
     if (h.kit.dyn.f[0] > 0) {
         if (u.stealth != .invisible) {
             h.kit.dyn.f[0] = 0;
+            emitStealthVfx(g, e, 2);
         } else {
             u.reveal = 0;
             h.kit.dyn.f[0] -= c.dt;
             if (h.kit.dyn.f[0] <= 0) {
                 h.kit.dyn.f[0] = 0;
                 u.stealth = .none;
+                emitStealthVfx(g, e, 2);
             }
         }
     }
@@ -389,6 +444,8 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         h.cd[3] = expired_cd;
         h.cd_max[3] = expired_cd;
     }
+
+    updateIsolationMarks(g, e, u.team, c.posOf(g, e));
 }
 
 pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
@@ -512,4 +569,29 @@ test "khazix W heals when close and evolved E resets on takedown" {
     try c.std.testing.expect(g.w.get(p, .hero).?.cd[2] > 0);
     onHeroTakedown(g, p, enemy);
     try c.std.testing.expectEqual(@as(f32, 0), g.w.get(p, .hero).?.cd[2]);
+}
+
+test "khazix E leaps in arc and deals damage on landing" {
+    const g = try c.testDuel(.khazix);
+    defer g.destroy();
+    const p = g.player;
+    const enemy = g.heroes[1][0];
+    while (g.w.get(enemy, .hero).?.level < 18) g.giveXp(enemy, 1000);
+    g.tick();
+
+    g.teleport(p, .{ .x = 6400, .y = 7000 });
+    g.teleport(enemy, .{ .x = 6850, .y = 7000 });
+    g.tick();
+
+    const hp0 = g.w.get(enemy, .health).?.hp;
+    g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, enemy) } });
+    c.runSim(g, 0.15);
+    const m = g.w.get(p, .mover).?;
+    try c.std.testing.expect(m.dash_t > 0);
+    try c.std.testing.expect(m.dash_arc_h > 0);
+    try c.std.testing.expectEqual(hp0, g.w.get(enemy, .health).?.hp);
+
+    c.runSim(g, 0.45);
+    try c.std.testing.expect(g.w.get(p, .mover).?.dash_t <= 0);
+    try c.std.testing.expect(g.w.get(enemy, .health).?.hp < hp0);
 }

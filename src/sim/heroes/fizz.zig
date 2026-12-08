@@ -229,12 +229,14 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
     const pos = c.posOf(g, e);
     d.u[0] = 2;
     d.u[2] = 0; // no slow on Trickster E2
+    d.u[5] = 0; // dismount trident perch immediately
     _ = c.effect.dashUnit(g, e, .{
         .cursor = cursor,
         .range = e2_range,
         .speed = 1600,
         .min_dist = e2_min_range,
         .wall_mode = .cross_if_landable,
+        .arc_h = 0.95,
     });
     const m = g.w.get(e, .mover).?;
     d.f[3] = if (m.dash_t > 0) m.dash_t else c.dt;
@@ -276,7 +278,7 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.k
     } else if (d.f[2] > 0 and !tu.kind.structure()) {
         magic += wOnHitDmg(h, st) + (if (tu.kind.wild()) w_monster_bonus else 0);
     }
-    if (magic > 0) return .{ .magic_bonus = magic, .hit_style = .arc_slash };
+    if (magic > 0) return .{ .magic_bonus = magic, .hit_style = .buff_haste };
     return .{};
 }
 
@@ -290,7 +292,7 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
     if (d.f[0] > 0) {
         d.f[0] = 0;
         if (tu.kind.structure()) {
-            g.hit(.{ .src = e, .dst = target, .amount = wActiveDmg(h, st) * 0.5, .dtype = .magic, .flags = .{ .proc = true }, .style = .arc_slash });
+            g.hit(.{ .src = e, .dst = target, .amount = wActiveDmg(h, st) * 0.5, .dtype = .magic, .flags = .{ .proc = true }, .style = .buff_haste });
         } else {
             d.ent[0] = target;
             d.f[1] = c.dt * 1.5;
@@ -309,6 +311,32 @@ pub fn onKill(g: *Game, killer: Entity, kh: *comp.Hero, victim: Entity, victim_k
         d.f[2] = 0;
         d.ent[0] = .none;
     }
+}
+
+fn strikeQTarget(g: *Game, e: Entity, h: *comp.Hero, target: Entity) void {
+    const d = c.dyn(h);
+    d.u[4] = 0;
+    d.ent[2] = .none;
+    if (target.isNone() or g.aliveUnit(target) == null) return;
+    const tu = g.w.get(target, .unit) orelse return;
+    const st = g.w.get(e, .stats).?.*;
+    const a = abilityDef(h, 0);
+    const dmg = a.damage(@max(1, h.rank[0]), st);
+    g.hit(.{ .src = e, .dst = target, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .dash_strike });
+    g.hit(.{ .src = e, .dst = target, .amount = st.ad, .dtype = .physical, .flags = .{ .basic = true }, .style = .dash_strike });
+    if (!tu.kind.structure()) {
+        if (d.f[0] > 0) {
+            g.hit(.{ .src = e, .dst = target, .amount = wActiveDmg(h, st) + (if (tu.kind.wild()) w_monster_bonus else 0), .dtype = .magic, .flags = .{ .proc = true }, .style = .buff_haste });
+        } else if (d.f[2] > 0) {
+            g.hit(.{ .src = e, .dst = target, .amount = wOnHitDmg(h, st) + (if (tu.kind.wild()) w_monster_bonus else 0), .dtype = .magic, .flags = .{ .proc = true }, .style = .buff_haste });
+        }
+    }
+    onBasicAttack(g, e, target);
+}
+
+fn killRProj(g: *Game, d: *c.kits.DynState) void {
+    if (!d.ent[3].isNone() and g.w.get(d.ent[3], .proj) != null) g.w.kill(d.ent[3]);
+    d.ent[3] = .none;
 }
 
 pub fn special(ctx: c.kit_api.CastCtx) void {
@@ -330,18 +358,11 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .speed = q_dash_speed,
                 .min_dist = q_range,
                 .wall_mode = .cross_if_landable,
+                .arc_h = 0.15,
             });
-            g.hit(.{ .src = e, .dst = target, .amount = ctx.dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .dash_strike });
-            g.hit(.{ .src = e, .dst = target, .amount = ctx.stats.ad, .dtype = .physical, .flags = .{ .basic = true }, .style = .dash_strike });
-            const tu = g.w.get(target, .unit).?;
-            if (!tu.kind.structure()) {
-                if (d.f[0] > 0) {
-                    g.hit(.{ .src = e, .dst = target, .amount = wActiveDmg(h, ctx.stats) + (if (tu.kind.wild()) w_monster_bonus else 0), .dtype = .magic, .flags = .{ .proc = true }, .style = .arc_slash });
-                } else if (d.f[2] > 0) {
-                    g.hit(.{ .src = e, .dst = target, .amount = wOnHitDmg(h, ctx.stats) + (if (tu.kind.wild()) w_monster_bonus else 0), .dtype = .magic, .flags = .{ .proc = true }, .style = .arc_slash });
-                }
-            }
-            onBasicAttack(g, e, target);
+            d.u[3] = 1;
+            d.u[4] = 1;
+            d.ent[2] = target;
         },
         1 => {
             d.f[0] = w_emp_dur;
@@ -361,21 +382,46 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .speed = 1600,
                 .min_dist = e_min_range,
                 .wall_mode = .cross_if_landable,
+                .arc_h = 1.65,
             });
+            const dash_t = if (g.w.get(e, .mover)) |m| m.dash_t else 0;
+            d.u[5] = if (dash_t > 0) 1 else 2; // 1 = leaping to pole, 2 = perched on vertical trident
             if (g.w.get(e, .buffs)) |b| b.add(.{ .kind = .ms, .value = 0.50, .time = e_pole_dur });
         },
         3 => {
+            killRProj(g, d);
+            g.fields.clearSlot(g, e, 3);
             const delta = ctx.cursor.sub(pos);
             const len = @min(delta.len(), r_range);
             const dir = if (len < 1.0) Vec2.fromAngle(g.w.get(e, .pos).?.face) else delta.mul(1.0 / delta.len());
+            const throw_len = @max(100.0, len);
             d.u[1] = 1;
             d.pt[0] = pos;
             d.pt[1] = pos;
             d.pt[2] = dir;
-            d.f[5] = @max(100.0, len);
-            d.f[6] = d.f[5];
+            d.f[5] = throw_len;
+            d.f[6] = throw_len;
             d.f[7] = r_fuse_dur;
             d.ent[1] = .none;
+            const a = abilityDef(h, 3);
+            d.ent[3] = c.projectile.spawnLinear(g, .{
+                .src = e,
+                .team = c.teamOf(g, e),
+                .start = pos,
+                .dir = dir,
+                .speed = r_speed,
+                .range = throw_len,
+                .width = r_width,
+                .dmg = 0,
+                .ability = a,
+                .color = a.color,
+                .size = 36,
+                .blockable = true,
+                .reflectable = false,
+                .arc_h = 0.85,
+                .no_collide = true,
+                .vfx_slot = 3,
+            });
         },
         else => {},
     }
@@ -392,9 +438,10 @@ fn slamE(g: *Game, e: Entity, h: *comp.Hero) void {
     const slow_amt: f32 = if (is_wide) 0.40 + 0.05 * @as(f32, @floatFromInt(std.math.clamp(h.rank[2], 1, 5) - 1)) else 0;
 
     d.u[0] = 0;
+    d.u[5] = 0;
     d.f[3] = 0;
     d.f[4] = 0;
-    g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = rad, .a = a, .src = e } });
+    g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = rad, .a = a, .src = e, .variant = if (is_wide) 0 else 1 } });
     _ = c.circleHit(g, e, pos, rad, a, dmg, if (slow_amt > 0) .slow else .none, if (slow_amt > 0) e_slow_dur else 0, slow_amt, .{});
 }
 
@@ -408,15 +455,17 @@ fn eruptShark(g: *Game, e: Entity, h: *comp.Hero) void {
     const slow_amt = 0.40 + 0.40 * t;
     const knock_dist = 150.0 + 300.0 * t;
     const knockup_dur = 0.75 + 0.50 * t;
+    const shark_variant: u8 = if (t < 0.35) 0 else if (t < 0.75) 1 else 2;
 
     const a = abilityDef(h, 3);
     const st = g.w.get(e, .stats).?.*;
     const dmg = a.damage(@max(1, h.rank[3]), st) * dmg_mult;
     const my_team = c.teamOf(g, e);
 
+    g.fields.clearSlot(g, e, 3);
     d.u[1] = 0;
     d.ent[1] = .none;
-    g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = radius, .a = a, .src = e, .push = knock_dist } });
+    g.emit(.{ .area = .{ .p = center, .dir = d.pt[2].angle(), .radius = radius, .a = a, .src = e, .push = knock_dist, .variant = shark_variant } });
     const hits = c.effect.queryCircle(g, e, my_team, center, radius, .{});
     for (hits.slice()) |dst| {
         g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_control });
@@ -442,9 +491,32 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
+    if (d.u[3] != 0) {
+        const dash_t = if (g.w.get(e, .mover)) |m| m.dash_t else 0;
+        if (d.u[4] != 0) {
+            const tgt = d.ent[2];
+            const hit_now = if (tgt.isNone() or g.aliveUnit(tgt) == null) true else blk: {
+                const pos = c.posOf(g, e);
+                const tp = c.posOf(g, tgt);
+                const my_r = if (g.w.get(e, .unit)) |u| u.radius else 65;
+                const tr = if (g.w.get(tgt, .unit)) |tu| tu.radius else 65;
+                break :blk pos.dist(tp) <= my_r + tr + 55.0 or dash_t <= 0;
+            };
+            if (hit_now) strikeQTarget(g, e, h, tgt);
+        }
+        if (dash_t <= 0) {
+            if (d.u[4] != 0) strikeQTarget(g, e, h, d.ent[2]);
+            d.u[3] = 0;
+        }
+    }
+
     if (d.u[0] != 0) {
         d.f[4] += c.dt;
         d.f[3] -= c.dt;
+        if (d.u[0] == 1 and d.u[5] == 1) {
+            const dash_t = if (g.w.get(e, .mover)) |m| m.dash_t else 0;
+            if (dash_t <= 0) d.u[5] = 2;
+        }
         if (g.w.get(e, .attack)) |at| {
             at.windup = 0;
             at.cd = @max(at.cd, c.dt * 2);
@@ -462,6 +534,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
 
         if (g.fields.checkProjectile(my_team, from, next_p, r_width)) |hit| {
             if (hit.kind == .block_proj or hit.kind == .intercept_first_proj) {
+                killRProj(g, d);
                 d.u[1] = 0;
                 return;
             }
@@ -476,14 +549,25 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                 break;
             }
         }
-        if (!attached.isNone()) {
-            d.ent[1] = attached;
-            d.pt[1] = c.posOf(g, attached);
+        if (!attached.isNone() or d.f[5] <= 0) {
+            killRProj(g, d);
+            if (!attached.isNone()) {
+                d.ent[1] = attached;
+                d.pt[1] = c.posOf(g, attached);
+            }
             d.f[6] = d.pt[0].dist(d.pt[1]);
             d.u[1] = 2;
-        } else if (d.f[5] <= 0) {
-            d.f[6] = d.pt[0].dist(d.pt[1]);
-            d.u[1] = 2;
+            const t = std.math.clamp(d.f[6] / 910.0, 0.0, 1.0);
+            const radius = 200.0 + 150.0 * t;
+            g.fields.clearSlot(g, e, 3);
+            if (g.fields.spawnGroundZone(e, my_team, d.pt[1], radius, d.f[7], 0, 0, .magic)) |fi| {
+                var fld = &g.fields.list[fi];
+                fld.slot = 3;
+                fld.charge_dur = r_fuse_dur;
+            }
+            if (d.ent[1].isNone()) {
+                g.fx(d.pt[1], .{ .kind = .telegraph_ring, .dur = d.f[7], .radius = radius, .team = my_team, .color = abilityDef(h, 3).color });
+            }
         }
     } else if (d.u[1] == 2) {
         if (!d.ent[1].isNone()) {
@@ -491,6 +575,11 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                 d.pt[1] = c.posOf(g, d.ent[1]);
             } else {
                 d.ent[1] = .none;
+            }
+        }
+        for (&g.fields.list) |*fld| {
+            if (fld.kind == .ground_zone and fld.owner.eql(e) and fld.slot == 3) {
+                fld.p = d.pt[1];
             }
         }
         d.f[7] -= c.dt;
@@ -574,10 +663,19 @@ test "Fizz Q dash, E untargetable + slow, and R distance-scaled shark" {
     g.tick();
     const foe_hp0 = g.w.get(foe, .health).?.hp;
 
+    const h = g.w.get(p, .hero).?;
     g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.5);
     try std.testing.expect(c.posOf(g, p).x > start.x + 350);
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0);
+    try std.testing.expectEqual(@as(u8, 0), h.kit.dyn.u[3]);
+
+    // W empower sets hit_style = .buff_haste
+    g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, p) } });
+    g.tick();
+    const bmod = modifyBasicAttack(g, p, h, foe);
+    try std.testing.expectEqual(data.Style.buff_haste, bmod.hit_style.?);
+    h.kit.dyn.f[0] = 0;
 
     // E1 untargetable -> wait 0.75s -> AoE damage + slow
     g.teleport(foe, c.posOf(g, p).add(.{ .x = 200, .y = 0 }));
@@ -585,16 +683,38 @@ test "Fizz Q dash, E untargetable + slow, and R distance-scaled shark" {
     g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.35);
     try std.testing.expect(c.kits.untargetable(g, p));
+    try std.testing.expectEqual(@as(u8, 2), h.kit.dyn.u[5]);
     c.runSim(g, 0.55);
     try std.testing.expect(!c.kits.untargetable(g, p));
+    try std.testing.expectEqual(@as(u8, 0), h.kit.dyn.u[5]);
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp1);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
 
-    // R long-range vs close-range scaling
+    // R long-range proj flight -> slot 3 pool field -> distance-scaled shark eruption
     g.teleport(foe, c.posOf(g, p).add(.{ .x = 950, .y = 0 }));
     const foe_hp2 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });
-    c.runSim(g, 3.2);
+    c.runSim(g, 0.40);
+    var saw_r_proj = false;
+    var pq = g.w.query(&.{.proj});
+    while (pq.next()) |pr| if (pr.get(.proj).vfx_slot == 3) {
+        saw_r_proj = true;
+    };
+    try std.testing.expect(saw_r_proj);
+
+    c.runSim(g, 0.85);
+    var saw_r_field = false;
+    for (g.fields.list) |fld| if (fld.kind == .ground_zone and fld.slot == 3) {
+        saw_r_field = true;
+    };
+    try std.testing.expect(saw_r_field);
+
+    c.runSim(g, 2.1);
     const far_dmg = foe_hp2 - g.w.get(foe, .health).?.hp;
     try std.testing.expect(far_dmg > 200);
+    var has_r_field_after = false;
+    for (g.fields.list) |fld| if (fld.kind == .ground_zone and fld.slot == 3) {
+        has_r_field_after = true;
+    };
+    try std.testing.expect(!has_r_field_after);
 }

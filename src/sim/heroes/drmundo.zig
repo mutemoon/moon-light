@@ -1,5 +1,6 @@
 //! Dr. Mundo — The Madman of Zaun. Spec: docs/wiki/drmundo.md.
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 
 const Vec2 = c.Vec2;
 const Game = c.Game;
@@ -14,6 +15,7 @@ const Entity = c.Entity;
 // f[5]: E active empower timer (0 = inactive)
 // f[6]: R active timer (0 = inactive)
 // f[7]: R bonus max HP granted
+// f[8]: E swat-on-kill window for same-tick damage resolution
 // u[0]: passive pending canister spawn flag
 // u[1]: canister active flag
 // u[2]: Q bolt armed flag (awaiting onDamageDealt %HP proc)
@@ -21,6 +23,8 @@ const Entity = c.Entity;
 // u[4]: E cast rank
 // u[5]: R cast rank
 // pt[0]: canister world position
+// pt[1]: E attacker origin position for swat knockback direction
+// ent[0]: E empowered attack target
 const F_P_CD = 0;
 const F_CAN_T = 1;
 const F_W_T = 2;
@@ -29,6 +33,7 @@ const F_W_GREY = 4;
 const F_E_T = 5;
 const F_R_T = 6;
 const F_R_BONUS_HP = 7;
+const F_E_SWAT_T = 8;
 
 const U_P_PENDING = 0;
 const U_CAN_ACTIVE = 1;
@@ -38,6 +43,8 @@ const U_E_RANK = 4;
 const U_R_RANK = 5;
 
 const PT_CANISTER = 0;
+const PT_E_ORIGIN = 1;
+const ENT_E_TARGET = 0;
 const canister_tag: u8 = 77;
 const canister_dur: f32 = 7.0;
 const canister_radius: f32 = 65.0;
@@ -105,6 +112,7 @@ pub const def: c.data.HeroDef = .{
             .cc = .slow,
             .cc_amt = 0.40,
             .cc_dur = 2.0,
+            .color = style.vfx_pal.magenta,
         },
         .{
             .name = "心脏电击器",
@@ -116,6 +124,7 @@ pub const def: c.data.HeroDef = .{
             .mana = 0,
             .dtype = .magic,
             .radius = 325,
+            .color = style.vfx_pal.violet,
         },
         .{
             .name = "钝器创伤",
@@ -127,6 +136,8 @@ pub const def: c.data.HeroDef = .{
             .mana = 0,
             .dtype = .physical,
             .range = 650,
+            .radius = 65,
+            .color = style.vfx_pal.ember,
         },
         .{
             .name = "最大剂量",
@@ -135,6 +146,7 @@ pub const def: c.data.HeroDef = .{
             .style = .ult_burst,
             .cd = 120.0,
             .mana = 0,
+            .color = style.vfx_pal.venom,
         },
     },
     .skill_order = .{ 0, 2, 1 },
@@ -166,15 +178,18 @@ fn canisterExists(g: *const Game, owner: Entity) bool {
 fn detonateW(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const d = c.dyn(h);
     if (d.f[F_W_T] <= 0) return;
+    g.fields.clearSlot(g, e, 1);
     const u = g.w.get(e, .unit) orelse {
         d.f[F_W_T] = 0;
         d.f[F_W_GREY] = 0;
         return;
     };
     const pos = c.posOf(g, e);
+    const face = if (g.w.get(e, .pos)) |p| p.face else 0;
     const st = g.w.get(e, .stats).?.*;
     const idx = c.rankIdx(d.u[U_W_RANK], 5);
     const burst = w_burst_dmg[idx] + 0.07 * bonusHp(h, st.hp);
+    g.emit(.{ .area = .{ .p = pos, .dir = face, .radius = w_radius, .a = &def.abilities[1], .src = e } });
     const targets = c.effect.queryCircle(g, e, u.team, pos, w_radius, .{});
     var hit_hero = false;
     for (targets.slice()) |dst| {
@@ -182,6 +197,15 @@ fn detonateW(g: *Game, e: Entity, h: *c.comp.Hero) void {
             hit_hero = true;
         };
         g.hit(.{ .src = e, .dst = dst, .amount = burst, .dtype = .magic, .flags = .{ .ability = true, .proc = true }, .style = .zone_magic });
+        g.fx(pos, .{
+            .kind = .arc_bolt,
+            .radius = 12.0,
+            .to = c.posOf(g, dst),
+            .dur = 0.14,
+            .up = 1.15,
+            .inner = 0.90,
+            .color = style.vfx_pal.magenta,
+        });
     }
     const grey = d.f[F_W_GREY];
     if (grey > 0) {
@@ -218,14 +242,57 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *c.comp.Hero, target: Entity) c
     const st = g.w.get(e, .stats).?.*;
     const idx = c.rankIdx(d.u[U_E_RANK], 5);
     const extra = e_bonus_dmg[idx] + 0.05 * bonusHp(h, st.hp);
-    return .{ .bonus = extra, .hit_style = .cleave };
+    return .{ .bonus = extra, .hit_style = .cleave, .vfx_slot = 2 };
 }
 
 pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
-    _ = target;
     const h = g.w.get(e, .hero) orelse return;
     const d = c.dyn(h);
-    if (d.f[F_E_T] > 0) d.f[F_E_T] = 0;
+    if (d.f[F_E_T] > 0) {
+        d.f[F_E_T] = 0;
+        d.f[F_E_SWAT_T] = 0.05;
+        const mp = c.posOf(g, e);
+        const tp = c.posOf(g, target);
+        d.pt[PT_E_ORIGIN] = mp;
+        d.ent[ENT_E_TARGET] = target;
+        g.emit(.{ .area = .{ .p = tp, .dir = c.dirTo(mp, tp).angle(), .radius = 160.0, .a = &def.abilities[2], .src = e } });
+    }
+}
+
+pub fn onKill(g: *Game, killer: Entity, kh: *c.comp.Hero, victim: Entity, victim_kind: c.data.UnitKind) void {
+    if (victim_kind.structure()) return;
+    const d = c.dyn(kh);
+    if (d.f[F_E_SWAT_T] <= 0 or !victim.eql(d.ent[ENT_E_TARGET])) return;
+    d.f[F_E_SWAT_T] = 0;
+    d.ent[ENT_E_TARGET] = .none;
+    const vp = c.posOf(g, victim);
+    const dir = c.dirTo(d.pt[PT_E_ORIGIN], vp);
+    const st = if (g.w.get(killer, .stats)) |s| s.* else return;
+    const idx = c.rankIdx(d.u[U_E_RANK], 5);
+    const swat_dmg = st.ad + e_bonus_dmg[idx] + 0.05 * bonusHp(kh, st.hp);
+    const victim_team: u8 = if (g.w.get(victim, .unit)) |vu| vu.team else (1 - c.teamOf(g, killer));
+    const victim_hero: u8 = if (victim_kind == .hero) (if (g.w.get(victim, .hero)) |vh| @intFromEnum(vh.kind) else 255) else 255;
+    _ = c.projectile.spawnLinear(g, .{
+        .src = killer,
+        .team = c.teamOf(g, killer),
+        .start = vp,
+        .dir = dir,
+        .speed = 1600,
+        .range = def.abilities[2].range,
+        .width = def.abilities[2].radius,
+        .dmg = swat_dmg,
+        .dtype = .physical,
+        .pierce = true,
+        .ability = &def.abilities[2],
+        .color = style.vfx_pal.ember,
+        .vfx_slot = 2,
+        .hit_style = .cleave,
+        .victim_unit = victim,
+        .victim_team = victim_team,
+        .victim_hero = victim_hero,
+        .has_victim_mesh = true,
+    });
+    g.fx(vp, .{ .kind = .burst, .dur = 0.24, .radius = 120.0, .color = style.vfx_pal.ember });
 }
 
 pub fn onIncomingCc(g: *const Game, dst: Entity, h: *c.comp.Hero, cc: c.data.Cc) bool {
@@ -281,7 +348,8 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         0 => {
             spendHealth(g, e, q_cost[idx5]);
             d.u[U_Q_ARMED] = 1;
-            _ = c.fireBolt(g, e, ctx.cursor, ctx.spell.def, 0, ctx.spell.def.speed, ctx.spell.def.range, ctx.spell.def.radius, false);
+            const proj_e = c.fireBolt(g, e, ctx.cursor, ctx.spell.def, 0, ctx.spell.def.speed, ctx.spell.def.range, ctx.spell.def.radius, false);
+            if (g.w.get(proj_e, .proj)) |pr| pr.vfx_slot = 0;
         },
         1 => {
             spendHealth(g, e, hp.hp * 0.08);
@@ -289,6 +357,11 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.f[F_W_ACC] = w_interval;
             d.f[F_W_GREY] = 0;
             d.u[U_W_RANK] = ctx.spell.rank;
+            g.fields.clearSlot(g, e, 1);
+            if (g.fields.spawnGroundZone(e, c.teamOf(g, e), c.posOf(g, e), w_radius, w_dur, 0, 0, .magic)) |idx| {
+                g.fields.list[idx].follow_owner = true;
+                g.fields.list[idx].slot = 1;
+            }
         },
         2 => {
             spendHealth(g, e, e_cost[idx5]);
@@ -316,6 +389,11 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const hp = g.w.get(e, .health) orelse return;
     const pos = c.posOf(g, e);
 
+    if (d.f[F_E_SWAT_T] > 0) {
+        d.f[F_E_SWAT_T] = 0;
+        d.ent[ENT_E_TARGET] = .none;
+    }
+
     if (d.f[F_P_CD] > 0) d.f[F_P_CD] = @max(0.0, d.f[F_P_CD] - c.dt);
 
     if (d.u[U_P_PENDING] != 0) {
@@ -324,7 +402,9 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         const face = if (g.w.get(e, .pos)) |p| p.face else 0;
         const drop_dir = Vec2.fromAngle(face + 1.0);
         const drop_p = g.nav.snap(pos.add(drop_dir.mul(260)));
-        _ = g.fields.spawnPickup(e, u.team, drop_p, canister_radius, canister_dur, hp.max * 0.04, 255, 0, canister_tag);
+        if (g.fields.spawnPickup(e, u.team, drop_p, canister_radius, canister_dur, hp.max * 0.04, 255, 0, canister_tag)) |idx| {
+            g.fields.list[idx].slot = 0;
+        }
         d.pt[PT_CANISTER] = drop_p;
         d.f[F_CAN_T] = canister_dur;
         d.u[U_CAN_ACTIVE] = 1;
@@ -349,6 +429,15 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
             const targets = c.effect.queryCircle(g, e, u.team, pos, w_radius, .{});
             for (targets.slice()) |dst| {
                 g.hit(.{ .src = e, .dst = dst, .amount = w_tick_dmg[idx], .dtype = .magic, .flags = .{ .ability = true, .proc = true }, .style = .zone_magic });
+                g.fx(pos, .{
+                    .kind = .arc_bolt,
+                    .radius = 12.0,
+                    .to = c.posOf(g, dst),
+                    .dur = 0.11,
+                    .up = 1.15,
+                    .inner = 0.90,
+                    .color = style.vfx_pal.violet,
+                });
             }
         }
         d.f[F_W_T] = @max(0.0, d.f[F_W_T] - c.dt);
@@ -461,6 +550,12 @@ test "drmundo W stores grey health, ticks damage, and recasts for burst + heal" 
     g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6400, .y = 7000 } } });
     c.runSim(g, 0.35);
 
+    var saw_w_field = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.slot == 1 and f.owner.eql(p) and f.left > 0) saw_w_field = true;
+    }
+    try c.std.testing.expect(saw_w_field);
+
     g.hit(.{ .src = foe, .dst = p, .amount = 400.0, .dtype = .physical, .flags = .{ .ability = true } });
     c.runSim(g, 0.1);
     const grey = c.dyn(g.w.get(p, .hero).?).f[F_W_GREY];
@@ -473,9 +568,14 @@ test "drmundo W stores grey health, ticks damage, and recasts for burst + heal" 
     try c.std.testing.expect(g.w.get(foe, .health).?.hp < fhp_before);
     try c.std.testing.expect(g.w.get(p, .health).?.hp > hp_before_recast);
     try c.std.testing.expectEqual(@as(f32, 0), c.dyn(g.w.get(p, .hero).?).f[F_W_T]);
+    for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.slot == 1 and f.owner.eql(p)) {
+            try c.std.testing.expect(f.left <= 0);
+        }
+    }
 }
 
-test "drmundo E grants passive AD from max HP and empowers next basic attack" {
+test "drmundo E grants passive AD from max HP, empowers basic attack, and swats killed unit" {
     const g = try c.testDuel(.drmundo);
     defer g.destroy();
 
@@ -497,6 +597,32 @@ test "drmundo E grants passive AD from max HP and empowers next basic attack" {
     c.runSim(g, 0.6);
     g.command(p, .stop);
     try c.std.testing.expect(fhp.hp < hp_before);
+
+    // Lethal E kill on a unit swats a line projectile into a second enemy behind it.
+    const creep = g.spawnMinion(.melee, 1, 1, .{ .x = 6520, .y = 7000 }, false);
+    g.w.get(creep, .health).?.hp = 10.0;
+    const foe2 = g.heroes[1][1];
+    while (g.w.get(foe2, .hero).?.level < 18) g.giveXp(foe2, 1000);
+    g.teleport(foe2, .{ .x = 6850, .y = 7000 });
+    g.tick();
+    const foe2_before = g.w.get(foe2, .health).?.hp;
+
+    g.w.get(p, .hero).?.cd[2] = 0;
+    g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6520, .y = 7000 } } });
+    g.command(p, .{ .attack = creep });
+    var saw_victim_mesh = false;
+    for (0..36) |_| {
+        g.tick();
+        var pq = g.w.query(&.{.proj});
+        while (pq.next()) |pr_row| {
+            const pr = pr_row.get(.proj);
+            if (pr.src.eql(p) and pr.vfx_slot == 2 and pr.has_victim_mesh) saw_victim_mesh = true;
+        }
+    }
+    g.command(p, .stop);
+
+    try c.std.testing.expect(saw_victim_mesh);
+    try c.std.testing.expect(g.w.get(foe2, .health).?.hp < foe2_before);
 }
 
 test "drmundo R grants missing-HP bonus health, move speed, and sustained healing" {

@@ -32,6 +32,8 @@ const dyn_w_dr_t: usize = 4;
 const dyn_w_dr_val: usize = 5;
 const dyn_w_emp_t: usize = 6;
 const dyn_e_dmg: usize = 7;
+const dyn_r_timer: usize = 8;
+const dyn_r_dmg: usize = 9;
 
 const dyn_q_active: usize = 0;
 const dyn_q_rank: usize = 1;
@@ -39,6 +41,11 @@ const dyn_w_emp_ready: usize = 2;
 const dyn_w_rank: usize = 3;
 const dyn_e_dashing: usize = 4;
 const dyn_e_rank: usize = 5;
+const dyn_r_active: usize = 6;
+const dyn_q_flags: usize = 7;
+
+const q_flag_queued: u8 = 1;
+const q_flag_fermented: u8 = 2;
 
 pub const def: c.data.HeroDef = .{
     .name = "古拉加斯",
@@ -86,6 +93,7 @@ pub const def: c.data.HeroDef = .{
             .dtype = .magic,
             .range = 850,
             .radius = 250,
+            .speed = 1000,
             .windup = 0.15,
             .recover = 0.10,
             .cc = .slow,
@@ -162,6 +170,36 @@ pub const def: c.data.HeroDef = .{
     },
 };
 
+fn clearTelegraphRing(g: *c.Game, team: u8, at: c.Vec2, radius: f32) void {
+    var fq = g.w.query(&.{ .fx, .pos });
+    while (fq.next()) |fr| {
+        const fc = fr.get(.fx);
+        if (fc.kind == .telegraph_ring and fc.team == team and fc.radius == radius and fr.get(.pos).p.dist(at) < 5.0) {
+            g.w.kill(fr.e);
+        }
+    }
+}
+
+fn armBarrel(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
+    const d = c.dyn(h);
+    const pos = d.pt[0];
+    d.ent[0] = .none;
+    d.u[dyn_q_active] = 2;
+    d.f[dyn_q_life] = q_barrel_dur;
+    d.f[dyn_q_ferment] = 0;
+    if ((d.u[dyn_q_flags] & q_flag_queued) != 0) {
+        detonateBarrel(g, e, h);
+        return;
+    }
+    const a = &def.abilities[0];
+    const team = c.teamOf(g, e);
+    g.fields.clearSlot(g, e, 0);
+    if (g.fields.spawnGroundZone(e, team, pos, a.radius, q_barrel_dur, 0, 0, .magic)) |fidx| {
+        g.fields.list[fidx].slot = 0;
+    }
+    g.fx(pos, .{ .kind = .telegraph_ring, .dur = q_ferment_time, .radius = a.radius, .team = team, .color = a.color });
+}
+
 fn detonateBarrel(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     const d = c.dyn(h);
     if (d.u[dyn_q_active] == 0) return;
@@ -169,18 +207,53 @@ fn detonateBarrel(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     const base_dmg = d.f[dyn_q_dmg];
     const ferment = std.math.clamp(d.f[dyn_q_ferment] / q_ferment_time, 0.0, 1.0);
     const rank = d.u[dyn_q_rank];
+    if (!d.ent[0].isNone() and g.w.get(d.ent[0], .proj) != null) g.w.kill(d.ent[0]);
+    d.ent[0] = .none;
     d.u[dyn_q_active] = 0;
+    d.u[dyn_q_flags] = 0;
     d.f[dyn_q_life] = 0;
     d.f[dyn_q_ferment] = 0;
     d.f[dyn_q_dmg] = 0;
 
     const a = &def.abilities[0];
+    const team = c.teamOf(g, e);
+    g.fields.clearSlot(g, e, 0);
+    clearTelegraphRing(g, team, pos, a.radius);
     const r = c.rankIdx(rank, 5);
     const mult = 1.0 + 0.50 * ferment;
     const slow = @min(0.80, q_slow[r] * mult);
     _ = c.circleHit(g, e, pos, a.radius, a, base_dmg * mult, .slow, q_slow_dur, slow, .{});
-    g.fx(pos, .{ .kind = .burst, .dur = 0.35, .radius = a.radius, .color = a.color });
-    g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = a.radius, .a = a, .src = e } });
+    g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = a.radius, .a = a, .src = e, .variant = 0 } });
+}
+
+fn resolveR(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
+    const d = c.dyn(h);
+    const land = d.pt[1];
+    const dmg = d.f[dyn_r_dmg];
+    const a = &def.abilities[3];
+    const team = c.teamOf(g, e);
+    if (!d.ent[1].isNone() and g.w.get(d.ent[1], .proj) != null) g.w.kill(d.ent[1]);
+    d.ent[1] = .none;
+    d.u[dyn_r_active] = 0;
+    d.f[dyn_r_timer] = 0;
+    d.f[dyn_r_dmg] = 0;
+    clearTelegraphRing(g, team, land, a.radius);
+
+    const targets = c.effect.queryCircle(g, e, team, land, a.radius, .{});
+    for (targets.slice()) |dst| {
+        if (c.kits.realmIsolated(g, e, dst)) continue;
+        g.hit(.{
+            .src = e,
+            .dst = dst,
+            .amount = dmg,
+            .dtype = .magic,
+            .flags = .{ .ability = true },
+            .style = a.style,
+        });
+        c.kits.displace(g, dst, land, a.push);
+        _ = c.effect.applyCc(g, e, dst, .knockup, 0.45, 0);
+    }
+    g.emit(.{ .area = .{ .p = land, .dir = 0, .radius = a.radius, .a = a, .src = e, .push = a.push } });
 }
 
 pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
@@ -188,8 +261,25 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     if (d.f[dyn_passive_cd] > 0) d.f[dyn_passive_cd] = @max(0.0, d.f[dyn_passive_cd] - c.dt);
 
     if (d.u[dyn_q_active] == 1) {
+        const proj_alive = !d.ent[0].isNone() and g.w.get(d.ent[0], .proj) != null;
+        d.f[dyn_q_life] -= c.dt;
+        if (!proj_alive and d.f[dyn_q_life] > c.dt * 2.0) {
+            d.u[dyn_q_active] = 0;
+            d.u[dyn_q_flags] = 0;
+            d.f[dyn_q_life] = 0;
+            d.ent[0] = .none;
+        } else if (d.f[dyn_q_life] <= 0 or !proj_alive) {
+            if (proj_alive) g.w.kill(d.ent[0]);
+            armBarrel(g, e, h);
+        }
+    } else if (d.u[dyn_q_active] == 2) {
         d.f[dyn_q_life] -= c.dt;
         d.f[dyn_q_ferment] = @min(q_ferment_time, d.f[dyn_q_ferment] + c.dt);
+        if ((d.u[dyn_q_flags] & q_flag_fermented) == 0 and d.f[dyn_q_ferment] >= q_ferment_time) {
+            d.u[dyn_q_flags] |= q_flag_fermented;
+            const a = &def.abilities[0];
+            g.emit(.{ .area = .{ .p = d.pt[0], .dir = 0, .radius = a.radius, .a = a, .src = e, .variant = 1 } });
+        }
         if (d.f[dyn_q_life] <= 0) detonateBarrel(g, e, h);
     }
 
@@ -228,17 +318,32 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
                     .flags = .{ .ability = true },
                     .style = a.style,
                 });
-                _ = c.effect.applyCc(g, e, dst, .stun, a.cc_dur, 1.0);
                 c.kits.displace(g, dst, pos, e_knockback);
+                _ = c.effect.applyCc(g, e, dst, .stun, a.cc_dur, 1.0);
+                _ = c.effect.applyCc(g, e, dst, .knockup, 0.35, 0);
             }
             h.cd[2] = @max(0.0, h.cd[2] - e_hit_refund);
-            g.fx(pos, .{ .kind = .burst, .dur = 0.35, .radius = a.radius, .color = a.color });
-            g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = a.radius, .a = a, .src = e } });
+            const face = if (g.w.get(e, .pos)) |ps| ps.face else 0;
+            g.emit(.{ .area = .{ .p = pos, .dir = face, .radius = a.radius, .a = a, .src = e } });
             d.u[dyn_e_dashing] = 0;
         } else if (g.w.get(e, .mover)) |m| {
             if (m.dash_t <= 0) d.u[dyn_e_dashing] = 0;
         } else {
             d.u[dyn_e_dashing] = 0;
+        }
+    }
+
+    if (d.u[dyn_r_active] == 1) {
+        const proj_alive = !d.ent[1].isNone() and g.w.get(d.ent[1], .proj) != null;
+        d.f[dyn_r_timer] -= c.dt;
+        if (!d.ent[1].isNone() and !proj_alive and d.f[dyn_r_timer] > c.dt * 2.0) {
+            clearTelegraphRing(g, c.teamOf(g, e), d.pt[1], def.abilities[3].radius);
+            d.u[dyn_r_active] = 0;
+            d.f[dyn_r_timer] = 0;
+            d.f[dyn_r_dmg] = 0;
+            d.ent[1] = .none;
+        } else if (d.f[dyn_r_timer] <= 0) {
+            resolveR(g, e, h);
         }
     }
 }
@@ -253,15 +358,22 @@ pub fn onAbilityCast(g: *c.Game, e: c.Entity, h: *c.comp.Hero, slot: u8) void {
 }
 
 pub fn canCastDuringDash(h: *const c.comp.Hero, slot: u8) bool {
-    return slot == 0 and c.dynConst(h).u[dyn_q_active] == 1;
+    return slot == 0 and c.dynConst(h).u[dyn_q_active] != 0;
 }
 
 pub fn intercept(g: *c.Game, e: c.Entity, h: *c.comp.Hero, slot: u8, cursor: c.Vec2) bool {
     _ = cursor;
-    if (slot == 0 and c.dynConst(h).u[dyn_q_active] == 1) {
-        if (g.w.get(e, .buffs)) |b| if (c.effect.blocksCast(b)) return false;
-        detonateBarrel(g, e, h);
-        return true;
+    if (slot == 0) {
+        const active = c.dynConst(h).u[dyn_q_active];
+        if (active == 2) {
+            if (g.w.get(e, .buffs)) |b| if (c.effect.blocksCast(b)) return false;
+            detonateBarrel(g, e, h);
+            return true;
+        } else if (active == 1) {
+            if (g.w.get(e, .buffs)) |b| if (c.effect.blocksCast(b)) return false;
+            c.dyn(h).u[dyn_q_flags] |= q_flag_queued;
+            return true;
+        }
     }
     return false;
 }
@@ -269,18 +381,42 @@ pub fn intercept(g: *c.Game, e: c.Entity, h: *c.comp.Hero, slot: u8, cursor: c.V
 pub fn special(ctx: c.kit_api.CastCtx) void {
     const d = c.dyn(ctx.h);
     const p = c.posOf(ctx.g, ctx.e);
+    const team = c.teamOf(ctx.g, ctx.e);
     switch (ctx.spell.origin_slot) {
         0 => {
-            if (d.u[dyn_q_active] == 1) detonateBarrel(ctx.g, ctx.e, ctx.h);
+            if (d.u[dyn_q_active] != 0) detonateBarrel(ctx.g, ctx.e, ctx.h);
             const dist = @min(ctx.cursor.sub(p).len(), ctx.spell.def.range);
-            const pos = p.add(c.dirTo(p, ctx.cursor).mul(dist));
-            d.pt[0] = pos;
-            d.f[dyn_q_life] = q_barrel_dur;
-            d.f[dyn_q_ferment] = 0;
+            const dir = c.dirTo(p, ctx.cursor);
+            const land = p.add(dir.mul(dist));
+            d.pt[0] = land;
             d.f[dyn_q_dmg] = ctx.dmg;
-            d.u[dyn_q_active] = 1;
             d.u[dyn_q_rank] = ctx.spell.rank;
-            ctx.g.fx(pos, .{ .kind = .ring, .dur = 0.4, .radius = ctx.spell.def.radius, .color = ctx.spell.def.color });
+            d.u[dyn_q_flags] = 0;
+            if (dist > 10.0) {
+                const flight_t = dist / ctx.spell.def.speed;
+                d.ent[0] = c.projectile.spawnLinear(ctx.g, .{
+                    .src = ctx.e,
+                    .team = team,
+                    .start = p,
+                    .dir = dir,
+                    .speed = ctx.spell.def.speed,
+                    .range = dist,
+                    .width = 65.0,
+                    .dmg = 0,
+                    .dtype = .magic,
+                    .ability = ctx.spell.def,
+                    .color = ctx.spell.def.color,
+                    .size = 55,
+                    .blockable = true,
+                    .reflectable = false,
+                    .arc_h = 0.35,
+                    .no_collide = true,
+                });
+                d.u[dyn_q_active] = 1;
+                d.f[dyn_q_life] = flight_t;
+            } else {
+                armBarrel(ctx.g, ctx.e, ctx.h);
+            }
         },
         1 => {
             const r = c.rankIdx(ctx.spell.rank, 5);
@@ -304,35 +440,59 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         },
         3 => {
             const dist = @min(ctx.cursor.sub(p).len(), ctx.spell.def.range);
-            const land = p.add(c.dirTo(p, ctx.cursor).mul(dist));
-            const delay = @min(0.45, @max(0.10, dist / ctx.spell.def.speed));
-            _ = ctx.g.w.spawnWith(.{
-                .pos = c.comp.Position{ .p = land, .prev = land },
-                .zone = c.comp.Zone{
-                    .src = ctx.e,
-                    .team = c.teamOf(ctx.g, ctx.e),
-                    .ability = ctx.spell.def,
-                    .dmg = ctx.dmg,
-                    .delay = delay,
-                    .total_delay = delay,
-                    .ticks = 1,
-                    .push = ctx.spell.def.push,
-                },
+            const dir = c.dirTo(p, ctx.cursor);
+            const land = p.add(dir.mul(dist));
+            const flight_t = std.math.clamp(dist / 1200.0, 0.35, 0.55);
+            if (ctx.g.w.get(ctx.e, .pos)) |ps| ps.face = dir.angle();
+            if (!d.ent[1].isNone() and ctx.g.w.get(d.ent[1], .proj) != null) ctx.g.w.kill(d.ent[1]);
+            clearTelegraphRing(ctx.g, team, d.pt[1], ctx.spell.def.radius);
+            d.pt[1] = land;
+            d.f[dyn_r_timer] = flight_t;
+            d.f[dyn_r_dmg] = ctx.dmg;
+            d.u[dyn_r_active] = 1;
+            ctx.g.fx(land, .{
+                .kind = .telegraph_ring,
+                .dur = flight_t,
+                .radius = ctx.spell.def.radius,
+                .team = team,
+                .color = ctx.spell.def.color,
             });
+            if (dist >= 15.0) {
+                d.ent[1] = c.projectile.spawnLinear(ctx.g, .{
+                    .src = ctx.e,
+                    .team = team,
+                    .start = p,
+                    .dir = dir,
+                    .speed = dist / flight_t,
+                    .range = dist,
+                    .width = 80.0,
+                    .dmg = 0,
+                    .dtype = .magic,
+                    .ability = ctx.spell.def,
+                    .color = ctx.spell.def.color,
+                    .size = 75,
+                    .blockable = true,
+                    .reflectable = false,
+                    .arc_h = 3.8,
+                    .no_collide = true,
+                });
+            } else {
+                d.ent[1] = .none;
+            }
         },
         else => {},
     }
 }
 
 pub fn onChannelEnd(g: *c.Game, e: c.Entity, h: *c.comp.Hero, slot: u8, cursor: c.Vec2, target: c.Entity) void {
-    _ = g;
-    _ = e;
     _ = cursor;
     _ = target;
     if (slot == 1) {
         const d = c.dyn(h);
         d.u[dyn_w_emp_ready] = 1;
         d.f[dyn_w_emp_t] = w_empower_dur;
+        const face = if (g.w.get(e, .pos)) |ps| ps.face else 0;
+        g.emit(.{ .area = .{ .p = c.posOf(g, e), .dir = face, .radius = 120.0, .a = &def.abilities[1], .src = e, .variant = 1 } });
     }
 }
 
@@ -375,7 +535,9 @@ pub fn onBasicAttack(g: *c.Game, e: c.Entity, target: c.Entity) void {
     d.f[dyn_w_emp_t] = 0;
 
     const st = if (g.w.get(e, .stats)) |s| s.* else c.data.Stats{};
+    const my_pos = c.posOf(g, e);
     const tpos = c.posOf(g, target);
+    const dir = c.dirTo(my_pos, tpos).angle();
     const others = c.effect.queryCircle(g, e, c.teamOf(g, e), tpos, w_splash_radius, .{ .exclude = target });
     for (others.slice()) |o| {
         const ohp = g.w.get(o, .health) orelse continue;
@@ -389,6 +551,7 @@ pub fn onBasicAttack(g: *c.Game, e: c.Entity, target: c.Entity) void {
             .style = .buff_shield,
         });
     }
+    g.emit(.{ .area = .{ .p = tpos, .dir = dir, .radius = w_splash_radius, .a = &def.abilities[1], .src = e, .variant = 0 } });
 }
 
 pub fn aiCombo(
@@ -409,12 +572,14 @@ pub fn aiCombo(
     const my_hp = g.w.get(e, .health) orelse return false;
     switch (slot) {
         0 => {
-            if (d.u[dyn_q_active] == 1) {
+            if (d.u[dyn_q_active] == 2) {
                 const bd = tp.dist(d.pt[0]);
                 if (bd <= a.radius * 0.9 or (d.f[dyn_q_life] < 0.25 and bd <= a.radius + 60)) {
                     g.command(e, .{ .cast = .{ .slot = 0, .at = d.pt[0] } });
                     return true;
                 }
+                return false;
+            } else if (d.u[dyn_q_active] == 1) {
                 return false;
             }
             if (dist <= a.range * 0.9) {
@@ -480,7 +645,7 @@ test "gragas passive heals 5.5% max hp on cast and respects cooldown" {
     try std.testing.expect(hp.hp < reset_hp + hp.max * 0.02);
 }
 
-test "gragas Q places barrel, ferments, and detonates on recast with slow" {
+test "gragas Q rolls barrel, lands field + telegraph, ferments, and detonates on recast with slow" {
     const g = try c.testDuel(.gragas);
     defer g.destroy();
     const p = g.player;
@@ -491,11 +656,25 @@ test "gragas Q places barrel, ferments, and detonates on recast with slow" {
     const fhp = g.w.get(foe, .health).?;
     const hp0 = fhp.hp;
     g.command(p, .{ .cast = .{ .slot = 0, .at = foe_pos } });
-    c.runSim(g, 0.30); // past windup+recover
+    c.runSim(g, 0.30); // past windup -> barrel rolling in flight
     try std.testing.expectEqual(@as(u8, 1), c.dynConst(g.w.get(p, .hero).?).u[dyn_q_active]);
 
-    // Ferment for 1.5s then detonate via Q2 recast
-    c.runSim(g, 1.5);
+    c.runSim(g, 0.35); // lands -> ground_zone field + telegraph_ring
+    try std.testing.expectEqual(@as(u8, 2), c.dynConst(g.w.get(p, .hero).?).u[dyn_q_active]);
+    var saw_q_field = false;
+    for (g.fields.list) |fl| if (fl.kind == .ground_zone and fl.owner.eql(p) and fl.slot == 0) {
+        saw_q_field = true;
+    };
+    try std.testing.expect(saw_q_field);
+    var saw_q_tele = false;
+    var fq_q = g.w.query(&.{.fx});
+    while (fq_q.next()) |r| if (r.get(.fx).kind == .telegraph_ring and r.get(.fx).radius == def.abilities[0].radius) {
+        saw_q_tele = true;
+    };
+    try std.testing.expect(saw_q_tele);
+
+    // Ferment for 1.2s then detonate via Q2 recast
+    c.runSim(g, 1.2);
     g.command(p, .{ .cast = .{ .slot = 0, .at = foe_pos } });
     c.runSim(g, 0.05);
     try std.testing.expectEqual(@as(u8, 0), c.dynConst(g.w.get(p, .hero).?).u[dyn_q_active]);
@@ -530,7 +709,7 @@ test "gragas W reduces incoming damage during channel and empowers next basic at
     try std.testing.expect(fhp.hp < hp0 - 120.0);
 }
 
-test "gragas E Body Slam dashes, collides, deals damage, and stuns 1s" {
+test "gragas E Body Slam dashes, collides, deals damage, and stuns + knocks up" {
     const g = try c.testDuel(.gragas);
     defer g.destroy();
     const p = g.player;
@@ -544,9 +723,10 @@ test "gragas E Body Slam dashes, collides, deals damage, and stuns 1s" {
     c.runSim(g, 0.45);
     try std.testing.expect(fhp.hp < hp0 - 100.0);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
+    try std.testing.expect(g.w.get(foe, .buffs).?.has(.knockup));
 }
 
-test "gragas R Explosive Cask damages and knocks back enemy" {
+test "gragas R Explosive Cask arcs with telegraph, damages, and knocks back enemy" {
     const g = try c.testDuel(.gragas);
     defer g.destroy();
     const p = g.player;
@@ -559,7 +739,21 @@ test "gragas R Explosive Cask damages and knocks back enemy" {
     const hp0 = fhp.hp;
     // Cast slightly in front of foe so knockback pushes foe further away (+X)
     g.command(p, .{ .cast = .{ .slot = 3, .at = foe_pos.add(.{ .x = -60, .y = 0 }) } });
-    c.runSim(g, 1.1);
+    c.runSim(g, 0.35);
+    var saw_r_tele = false;
+    var fq_r = g.w.query(&.{.fx});
+    while (fq_r.next()) |r| if (r.get(.fx).kind == .telegraph_ring and r.get(.fx).radius == def.abilities[3].radius) {
+        saw_r_tele = true;
+    };
+    try std.testing.expect(saw_r_tele);
+    var saw_r_proj = false;
+    var pq_r = g.w.query(&.{.proj});
+    while (pq_r.next()) |r| if (r.get(.proj).src.eql(p) and r.get(.proj).arc_h > 2.0) {
+        saw_r_proj = true;
+    };
+    try std.testing.expect(saw_r_proj);
+
+    c.runSim(g, 0.75);
     try std.testing.expect(fhp.hp < hp0 - 150.0);
     try std.testing.expect(c.posOf(g, foe).dist(foe_pos) > 300.0);
 }

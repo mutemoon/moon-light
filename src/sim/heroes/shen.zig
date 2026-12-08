@@ -17,6 +17,18 @@ const u_q_charges: usize = 0;
 const u_q_dragged: usize = 1;
 const u_q_ticks: usize = 2;
 const u_w_refund_guard: usize = 3;
+const u_q_flying: usize = 4;
+const u_e_dashing: usize = 5;
+const u_e_refunded: usize = 6;
+const u_r_phase: usize = 7;
+
+// DynState.f indices
+const f_q_flight: usize = 0;
+const f_e_dmg: usize = 1;
+const f_r_charge: usize = 2;
+
+// DynState.pt indices
+const pt_e_prev: usize = 0;
 
 pub const def: data.HeroDef = .{
     .name = "慎",
@@ -63,7 +75,7 @@ pub const def: data.HeroDef = .{
             .dtype = .magic,
             .range = 25000,
             .radius = 75,
-            .windup = 0.15,
+            .windup = 0.10,
             .recover = 0.10,
         },
         .{
@@ -77,7 +89,7 @@ pub const def: data.HeroDef = .{
             .dtype = .magic,
             .range = 25000,
             .radius = 350,
-            .windup = 0.10,
+            .windup = 0.08,
             .recover = 0.10,
         },
         .{
@@ -94,7 +106,7 @@ pub const def: data.HeroDef = .{
             .range = 600,
             .radius = 85,
             .speed = 1400,
-            .windup = 0.10,
+            .windup = 0.05,
             .recover = 0.15,
             .cc = .taunt,
             .cc_dur = 1.5,
@@ -110,7 +122,7 @@ pub const def: data.HeroDef = .{
             .dtype = .magic,
             .range = 25000,
             .radius = 350,
-            .windup = 0.20,
+            .windup = 0.15,
             .recover = 0.10,
         },
     },
@@ -131,10 +143,24 @@ fn findField(g: *const Game, owner: Entity, tag: u8) ?usize {
 fn ensureBlade(g: *Game, e: Entity) ?usize {
     if (findField(g, e, tag_blade)) |idx| return idx;
     const p = c.posOf(g, e);
+    const face = if (g.w.get(e, .pos)) |ps| ps.face else 0.0;
+    const spawn_p = c.kits.clampPos(g, e, p.sub(Vec2.fromAngle(face).mul(180.0)));
     const team = c.teamOf(g, e);
-    const idx = g.fields.spawnGroundZone(e, team, p, 60.0, 9999.0, 0.0, 0.0, .magic) orelse return null;
+    const idx = g.fields.spawnGroundZone(e, team, spawn_p, 65.0, 9999.0, 0.0, 0.0, .magic) orelse return null;
     g.fields.list[idx].tag = tag_blade;
+    g.fields.list[idx].slot = 0;
     return idx;
+}
+
+fn applyStandUnitedShield(g: *Game, src: Entity, dst: Entity, amount: f32, dur: f32) void {
+    c.effect.shieldUnit(g, dst, amount, dur);
+    const b = g.w.get(dst, .buffs) orelse return;
+    for (&b.list) |*bx| {
+        if (bx.kind == .shield and bx.src.isNone() and bx.time > 0 and bx.value > 0) {
+            bx.src = src;
+            bx.dur = dur;
+        }
+    }
 }
 
 fn kiOnCooldown(g: *const Game, e: Entity) bool {
@@ -242,9 +268,12 @@ pub fn modifyBasicAttack(g: *Game, _: Entity, h: *comp.Hero, target: Entity) c.k
     };
 }
 
-pub fn onBasicAttack(g: *Game, e: Entity, _: Entity) void {
+pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
     const h = g.w.get(e, .hero) orelse return;
     if (h.kit.dyn.u[u_q_charges] == 0) return;
+    const p = c.posOf(g, e);
+    const dir = c.dirTo(p, c.posOf(g, target)).angle();
+    g.emit(.{ .release = .{ .src = e, .slot = 0, .p = p, .dir = dir, .a = &def.abilities[0], .variant = 2 } });
     h.kit.dyn.u[u_q_charges] -|= 1;
     if (h.kit.dyn.u[u_q_charges] == 0) {
         h.kit.dyn.u[u_q_dragged] = 0;
@@ -262,9 +291,94 @@ pub fn blocksDamage(g: *const Game, dst: Entity, _: *const comp.Hero, src: Entit
     return dp.dist(f.p) <= f.radius;
 }
 
+fn sweepEDash(g: *Game, e: Entity, h: *comp.Hero, pos: Vec2, team: u8) void {
+    const d = c.dyn(h);
+    const prev = d.pt[pt_e_prev];
+    const step = pos.sub(prev);
+    const step_len = step.len();
+    const hits = if (step_len > 0.5)
+        c.effect.queryRect(g, e, team, prev, step.angle(), step_len, 85.0, .{})
+    else
+        c.effect.queryCircle(g, e, team, pos, 85.0, .{});
+    const st_mp = if (g.w.get(e, .stats)) |st| st.mp else 200.0;
+    const per_hit: f32 = if (h.level >= 11) 50.0 else if (h.level >= 6) 40.0 else 30.0;
+    for (hits.slice()) |dst| {
+        if (c.kits.realmIsolated(g, e, dst)) continue;
+        var seen = false;
+        for (d.ent) |rec| {
+            if (rec.eql(dst)) {
+                seen = true;
+                break;
+            }
+        }
+        if (seen) continue;
+        var stored = false;
+        for (&d.ent) |*rec| {
+            if (rec.isNone()) {
+                rec.* = dst;
+                stored = true;
+                break;
+            }
+        }
+        if (!stored) {
+            const tu = g.w.get(dst, .unit);
+            const r_lim = 85.0 + (if (tu) |u| u.radius else 0.0);
+            if (c.posOf(g, dst).dist(prev) <= r_lim) continue;
+        }
+        g.hit(.{ .src = e, .dst = dst, .amount = d.f[f_e_dmg], .dtype = .physical, .flags = .{ .ability = true }, .style = .dash_strike });
+        _ = c.effect.applyCc(g, e, dst, .taunt, 1.5, 0);
+        const is_hero = if (g.w.get(dst, .unit)) |tu| tu.kind == .hero else false;
+        if (is_hero or d.u[u_e_refunded] == 0) {
+            h.mp = @min(st_mp, h.mp + per_hit);
+        }
+        if (d.u[u_e_refunded] == 0) {
+            d.u[u_e_refunded] = 1;
+            refundKiBarrier(g, e, h);
+        }
+    }
+    d.pt[pt_e_prev] = pos;
+}
+
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
-    if (ensureBlade(g, e)) |idx| {
+    const blade_idx = ensureBlade(g, e);
+    if (blade_idx) |idx| {
         g.fields.list[idx].left = 9999.0;
+        g.fields.list[idx].slot = 0;
+    }
+    if (h.kit.dyn.u[u_e_dashing] != 0) {
+        const pos = c.posOf(g, e);
+        const team = c.teamOf(g, e);
+        sweepEDash(g, e, h, pos, team);
+        const still_dashing = if (g.w.get(e, .mover)) |m| m.dash_t > 0 else false;
+        if (!still_dashing) h.kit.dyn.u[u_e_dashing] = 0;
+    }
+    if (h.kit.dyn.channel.active and h.kit.dyn.channel.slot == 3) {
+        const elapsed = @max(0.0, h.kit.dyn.channel.dur - h.kit.dyn.channel.t);
+        if (elapsed >= 1.25) {
+            h.kit.dyn.u[u_r_phase] = 2;
+            h.kit.dyn.f[f_r_charge] = elapsed - 1.25;
+        } else {
+            h.kit.dyn.u[u_r_phase] = 1;
+            h.kit.dyn.f[f_r_charge] = 0.0;
+        }
+    } else {
+        h.kit.dyn.u[u_r_phase] = 0;
+        h.kit.dyn.f[f_r_charge] = 0.0;
+    }
+    if (h.kit.dyn.u[u_q_flying] != 0) {
+        h.kit.dyn.f[f_q_flight] -= c.dt;
+        if (h.kit.dyn.f[f_q_flight] <= 0) {
+            h.kit.dyn.u[u_q_flying] = 0;
+            h.kit.dyn.f[f_q_flight] = 0;
+            const my_p = c.posOf(g, e);
+            const face = if (g.w.get(e, .pos)) |ps| ps.face else 0.0;
+            const arrive_p = c.kits.clampPos(g, e, my_p.sub(Vec2.fromAngle(face).mul(75.0)));
+            if (blade_idx) |idx| {
+                g.fields.list[idx].p = arrive_p;
+                g.fields.list[idx].no_vfx = false;
+            }
+            g.emit(.{ .area = .{ .src = e, .p = my_p, .dir = face, .radius = 125.0, .a = &def.abilities[0] } });
+        }
     }
     if (h.kit.dyn.u[u_w_refund_guard] > 0) h.kit.dyn.u[u_w_refund_guard] -|= 1;
     if (h.kit.dyn.u[u_q_charges] > 0) {
@@ -285,16 +399,18 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     const h = ctx.h;
     const my_p = c.posOf(g, e);
     const team = c.teamOf(g, e);
+    const face = if (g.w.get(e, .pos)) |ps| ps.face else 0.0;
 
     switch (ctx.slot) {
         0 => {
             // Q - Twilight Assault: recall Spirit Blade, slow enemies on path, empower next 3 attacks
             const r_idx = c.rankIdx(h.rank[0], 5);
             const slow_amt = 0.25 + 0.05 * @as(f32, @floatFromInt(r_idx));
-            var old_p = my_p;
-            if (ensureBlade(g, e)) |b_idx| {
+            const arrive_p = c.kits.clampPos(g, e, my_p.sub(Vec2.fromAngle(face).mul(75.0)));
+            var old_p = arrive_p;
+            const blade_idx = ensureBlade(g, e);
+            if (blade_idx) |b_idx| {
                 old_p = g.fields.list[b_idx].p;
-                g.fields.list[b_idx].p = my_p;
             }
             const delta = my_p.sub(old_p);
             const dist = delta.len();
@@ -306,14 +422,39 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             var hit_hero = false;
             for (hits.slice()) |dst| {
                 _ = c.effect.applyCc(g, e, dst, .slow, 2.0, slow_amt);
+                g.fx(c.posOf(g, dst), .{ .kind = .burst, .dur = 0.28, .radius = 85.0, .color = def.color });
                 if (g.w.get(dst, .unit)) |tu| {
                     if (tu.kind == .hero) hit_hero = true;
                 }
             }
-            if (dist > 5.0) {
-                g.fx(old_p, .{ .kind = .arrow, .dur = 0.25, .radius = 40, .color = def.color, .dir = delta.angle(), .to = my_p });
+            if (dist > 35.0) {
+                if (blade_idx) |b_idx| g.fields.list[b_idx].no_vfx = true;
+                const flight_dur: f32 = std.math.clamp(dist / 2200.0, 0.15, 0.22);
+                h.kit.dyn.u[u_q_flying] = 1;
+                h.kit.dyn.f[f_q_flight] = flight_dur;
+                _ = c.projectile.spawnHoming(g, .{
+                    .src = e,
+                    .team = team,
+                    .start = old_p,
+                    .target = e,
+                    .speed = @max(dist / flight_dur, 1200.0),
+                    .dmg = 0,
+                    .ability = &def.abilities[0],
+                    .color = def.color,
+                    .size = 45,
+                    .blockable = false,
+                    .reflectable = false,
+                    .no_collide = true,
+                    .vfx_slot = 0,
+                });
             } else {
-                g.fx(my_p, .{ .kind = .ring, .dur = 0.30, .radius = 110, .color = def.color });
+                h.kit.dyn.u[u_q_flying] = 0;
+                h.kit.dyn.f[f_q_flight] = 0;
+                if (blade_idx) |b_idx| {
+                    g.fields.list[b_idx].p = arrive_p;
+                    g.fields.list[b_idx].no_vfx = false;
+                }
+                g.emit(.{ .area = .{ .src = e, .p = my_p, .dir = face, .radius = 125.0, .a = &def.abilities[0] } });
             }
 
             h.kit.dyn.u[u_q_charges] = 3;
@@ -332,6 +473,12 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             // W - Spirit's Refuge: 350-radius sanctuary zone at Spirit Blade for 1.75s
             var zone_p = my_p;
             if (ensureBlade(g, e)) |b_idx| {
+                if (h.kit.dyn.u[u_q_flying] != 0) {
+                    h.kit.dyn.u[u_q_flying] = 0;
+                    h.kit.dyn.f[f_q_flight] = 0;
+                    g.fields.list[b_idx].p = c.kits.clampPos(g, e, my_p.sub(Vec2.fromAngle(face).mul(75.0)));
+                    g.fields.list[b_idx].no_vfx = false;
+                }
                 zone_p = g.fields.list[b_idx].p;
             }
             if (findField(g, e, tag_w_zone)) |old_w| {
@@ -339,37 +486,26 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
             if (g.fields.spawnGroundZone(e, team, zone_p, 350.0, 1.75, 0.0, 0.0, .magic)) |w_idx| {
                 g.fields.list[w_idx].tag = tag_w_zone;
+                g.fields.list[w_idx].slot = 1;
             }
-            g.fx(zone_p, .{ .kind = .ring, .dur = 1.75, .radius = 350.0, .color = def.color });
+            g.emit(.{ .area = .{ .src = e, .p = zone_p, .dir = face, .radius = 350.0, .a = &def.abilities[1] } });
             triggerKiBarrier(g, e, h, ctx.stats);
         },
         2 => {
             // E - Shadow Dash: dash up to 600 range, damage & taunt 1.5s, restore 30/40/50 energy
             const r_idx = c.rankIdx(h.rank[2], 5);
             const dmg = 60.0 + 25.0 * @as(f32, @floatFromInt(r_idx)) + 0.11 * bonusHp(h, ctx.stats);
-            const start = my_p;
             if (!c.effect.dashUnit(g, e, .{ .cursor = ctx.cursor, .range = 600.0, .speed = 1400.0, .wall_mode = .cross_if_landable })) return;
-            const m = g.w.get(e, .mover) orelse return;
-            const end = start.add(m.dash_vel.mul(m.dash_t));
-            const delta = end.sub(start);
-            const hits = c.effect.queryRect(g, e, team, start, delta.angle(), delta.len(), 85.0, .{});
-            var energy_gain: f32 = 0;
-            const per_hit: f32 = if (h.level >= 11) 50.0 else if (h.level >= 6) 40.0 else 30.0;
-            for (hits.slice()) |dst| {
-                if (c.kits.realmIsolated(g, e, dst)) continue;
-                g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .dash_strike });
-                _ = c.effect.applyCc(g, e, dst, .taunt, 1.5, 0);
-                if (g.w.get(dst, .unit)) |tu| {
-                    if (tu.kind == .hero or energy_gain == 0) energy_gain += per_hit;
-                }
-            }
-            if (energy_gain > 0) h.mp = @min(ctx.stats.mp, h.mp + energy_gain);
-            g.fx(start, .{ .kind = .arrow, .dur = 0.25, .radius = 85, .color = def.color, .dir = delta.angle(), .to = end });
+            h.kit.dyn.u[u_e_dashing] = 1;
+            h.kit.dyn.u[u_e_refunded] = 0;
+            h.kit.dyn.f[f_e_dmg] = dmg;
+            h.kit.dyn.pt[pt_e_prev] = my_p;
+            h.kit.dyn.ent = @splat(.none);
             triggerKiBarrier(g, e, h, ctx.stats);
-            if (hits.len > 0) refundKiBarrier(g, e, h);
+            sweepEDash(g, e, h, my_p, team);
         },
         3 => {
-            // R - Stand United: shield ally based on missing HP, channel 2.5s, teleport to ally
+            // R - Stand United: shield ally based on missing HP, channel 3.0s, teleport to ally
             const r_idx = c.rankIdx(h.rank[3], 3);
             const ally = nearestAllyHero(g, e, team, ctx.cursor);
             const shield_target = if (!ally.isNone()) ally else e;
@@ -377,28 +513,37 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const missing_frac = if (thp.max > 0) std.math.clamp((thp.max - thp.hp) / thp.max, 0.0, 1.0) else 0.0;
             const missing_mult = 1.0 + 0.60 * @min(1.0, missing_frac / 0.60);
             const base_shield = 120.0 + 100.0 * @as(f32, @floatFromInt(r_idx)) + 1.35 * ctx.stats.ap + 0.15 * bonusHp(h, ctx.stats);
-            c.effect.shieldUnit(g, shield_target, base_shield * missing_mult, 5.0);
-            g.fx(c.posOf(g, shield_target), .{ .kind = .ring, .dur = 0.6, .radius = 180, .color = def.color });
+            applyStandUnitedShield(g, e, shield_target, base_shield * missing_mult, 5.0);
+            g.emit(.{ .area = .{ .src = e, .p = c.posOf(g, shield_target), .dir = face, .radius = 180.0, .a = &def.abilities[3], .variant = 1 } });
             triggerKiBarrier(g, e, h, ctx.stats);
             if (!ally.isNone()) {
                 refundKiBarrier(g, e, h);
-                c.startChannel(h, 3, 2.5, ctx.cursor, ally, false);
+                c.startChannel(h, 3, 3.0, ctx.cursor, ally, false);
+                h.kit.dyn.u[u_r_phase] = 1;
+                h.kit.dyn.f[f_r_charge] = 0.0;
             }
         },
         else => {},
     }
 }
 
-pub fn onChannelEnd(g: *Game, e: Entity, _: *comp.Hero, slot: u8, _: Vec2, target: Entity) void {
+pub fn onChannelEnd(g: *Game, e: Entity, h: *comp.Hero, slot: u8, _: Vec2, target: Entity) void {
     if (slot != 3) return;
+    h.kit.dyn.u[u_r_phase] = 0;
+    h.kit.dyn.f[f_r_charge] = 0.0;
     if (g.aliveUnit(e) == null or g.aliveUnit(target) == null) return;
     const tp = c.posOf(g, target);
     const dir = c.dirTo(tp, c.posOf(g, e));
     const dest = c.kits.clampPos(g, e, g.nav.snap(tp.add(dir.mul(120.0))));
     g.teleport(e, dest);
+    h.kit.dyn.u[u_q_flying] = 0;
+    h.kit.dyn.f[f_q_flight] = 0;
     if (ensureBlade(g, e)) |b_idx| {
-        g.fields.list[b_idx].p = dest;
+        g.fields.list[b_idx].p = c.kits.clampPos(g, e, dest.sub(dir.mul(75.0)));
+        g.fields.list[b_idx].no_vfx = false;
+        g.fields.list[b_idx].slot = 0;
     }
+    g.emit(.{ .area = .{ .src = e, .p = dest, .dir = dir.angle(), .radius = 240.0, .a = &def.abilities[3], .variant = 2 } });
 }
 
 pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, _: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, _: *const comp.Health) bool {
@@ -488,10 +633,14 @@ test "shen E shadow dash taunts and restores energy, W blocks basic attacks" {
     // Pull Q back to Shen's new position and activate W sanctuary
     h.mp = g.w.get(e, .stats).?.mp;
     g.command(e, .{ .cast = .{ .slot = 0, .at = c.posOf(g, e) } });
-    c.runSim(g, 0.35);
+    c.runSim(g, 0.40);
     g.command(e, .{ .cast = .{ .slot = 1, .at = c.posOf(g, e) } });
     c.runSim(g, 0.25);
     try std.testing.expect(blocksDamage(g, e, h, foe));
+    const b_idx = findField(g, e, tag_blade).?;
+    try std.testing.expectEqual(@as(u8, 0), g.fields.list[b_idx].slot);
+    const w_idx = findField(g, e, tag_w_zone).?;
+    try std.testing.expectEqual(@as(u8, 1), g.fields.list[w_idx].slot);
 }
 
 test "shen R shields ally and teleports after channel" {
@@ -511,8 +660,13 @@ test "shen R shields ally and teleports after channel" {
     g.command(e, .{ .cast = .{ .slot = 3, .at = ally_target } });
     c.runSim(g, 0.35);
     try std.testing.expect(g.w.get(ally, .health).?.shield > 120.0);
+    var saw_src_shield = false;
+    for (g.w.get(ally, .buffs).?.list) |bx| {
+        if (bx.kind == .shield and bx.src.eql(e) and bx.time > 0) saw_src_shield = true;
+    }
+    try std.testing.expect(saw_src_shield);
 
-    // Wait for 2.5s channel to complete -> Shen teleports beside ally
-    c.runSim(g, 2.7);
+    // Wait for 3.0s channel to complete -> Shen teleports beside ally
+    c.runSim(g, 3.2);
     try std.testing.expect(c.posOf(g, e).dist(ally_target) < 250.0);
 }

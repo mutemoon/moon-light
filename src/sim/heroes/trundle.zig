@@ -1,6 +1,7 @@
 //! Trundle (特朗德尔): melee bruiser/juggernaut with death-sustain passive, AD-stealing bite,
 //! Frozen Domain buff zone, Pillar of Ice terrain knockback/slow, and Subjugate HP/resist drain.
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 
 const Vec2 = c.Vec2;
 const Game = c.Game;
@@ -213,6 +214,25 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         if (c.posOf(g, dead_e).dist(pos) <= passive_range) healFromTribute(g, e, h, dhp.max);
     }
 
+    // E windup telegraph.
+    if (h.cast.slot == 2) {
+        if (d.u[6] == 0) {
+            d.u[6] = 1;
+            const center = clampRange(pos, h.cast.at, e_range);
+            g.fx(center, .{
+                .kind = .telegraph_ring,
+                .dur = h.cast.t + c.dt,
+                .radius = e_slow_radius,
+                .inner = e_wall_radius,
+                .team = u.team,
+                .color = style.vfx_pal.ice,
+            });
+        }
+    } else {
+        d.u[6] = 0;
+    }
+    d.u[7] = if (h.cast.slot == 3) 1 else 0;
+
     // Q primed window and AD buff timers.
     if (d.f[0] > 0) d.f[0] = @max(0, d.f[0] - c.dt);
     if (d.f[1] > 0) d.f[1] = @max(0, d.f[1] - c.dt);
@@ -298,7 +318,7 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *c.comp.Hero, _: Entity) c.kit_
     const r = c.rankIdx(d.u[2], 5);
     const rf: f32 = @floatFromInt(r);
     const bonus = (10.0 + 20.0 * rf) + (0.15 + 0.10 * rf) * st.ad;
-    return .{ .extra_phys = bonus, .hit_style = .arc_slash };
+    return .{ .extra_phys = bonus, .hit_style = .arc_slash, .instant = true, .vfx_slot = 0 };
 }
 
 pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
@@ -337,12 +357,22 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.f[2] = w_duration;
             d.u[3] = ctx.spell.rank;
             d.u[4] = if (pos.dist(center) <= w_radius) 1 else 0;
-            _ = g.fields.spawnGroundZone(ctx.e, u.team, center, w_radius, w_duration, 0, 0, .physical);
+            g.fields.clearSlot(g, ctx.e, 1);
+            if (g.fields.spawnGroundZone(ctx.e, u.team, center, w_radius, w_duration, 0, 0, .physical)) |idx| {
+                g.fields.list[idx].slot = 1;
+            }
             g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = w_radius, .a = ctx.spell.def, .src = ctx.e } });
         },
         2 => {
             const center = clampRange(pos, ctx.cursor, e_range);
-            _ = g.fields.spawnTerrainWall(g, ctx.e, u.team, center, e_wall_radius, e_duration);
+            g.fields.clearSlot(g, ctx.e, 2);
+            if (g.fields.spawnTerrainWall(g, ctx.e, u.team, center, e_wall_radius, e_duration)) |w_idx| {
+                g.fields.list[w_idx].slot = 2;
+                g.fields.list[w_idx].no_vfx = true;
+            }
+            if (g.fields.spawnGroundZone(ctx.e, u.team, center, e_slow_radius, e_duration, 0, 0, .physical)) |z_idx| {
+                g.fields.list[z_idx].slot = 2;
+            }
             d.pt[1] = center;
             d.f[3] = e_duration;
             d.u[5] = ctx.spell.rank;
@@ -384,6 +414,39 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.f[8] = r_tick_interval;
             d.f[9] = total_dmg;
             d.ent[0] = tgt;
+
+            const tgt_pos = c.posOf(g, tgt);
+            g.fields.clearSlot(g, ctx.e, 3);
+            if (g.fields.spawnTether(ctx.e, tgt, u.team, pos, 0, r_dot_duration, 0, .magic)) |t_idx| {
+                g.fields.list[t_idx].slot = 3;
+                g.fields.list[t_idx].resolve_pull = false;
+            }
+            // Four symmetric arching icy drain tendrils + crimson core wisp from target to Trundle.
+            const delta = pos.sub(tgt_pos);
+            const dist = @max(delta.len(), 120.0);
+            const fwd = delta.norm();
+            const right = Vec2.init(-fwd.y, fwd.x);
+            const mid_base = tgt_pos.lerp(pos, 0.45);
+            const bows = [_]struct { lat: f32, w: f32, up: f32, dur: f32, col: [3]f32 }{
+                .{ .lat = -0.46, .w = 18.0, .up = 1.05, .dur = 0.44, .col = style.ui.mp },
+                .{ .lat = -0.20, .w = 16.0, .up = 1.32, .dur = 0.40, .col = style.vfx_pal.ice },
+                .{ .lat = 0.20, .w = 16.0, .up = 1.32, .dur = 0.40, .col = style.vfx_pal.ice },
+                .{ .lat = 0.46, .w = 18.0, .up = 1.05, .dur = 0.44, .col = style.ui.mp },
+                .{ .lat = 0.0, .w = 14.0, .up = 1.18, .dur = 0.46, .col = style.vfx_pal.blood },
+            };
+            for (bows) |bw| {
+                g.fx(tgt_pos, .{
+                    .kind = .bezier_arc,
+                    .dur = bw.dur,
+                    .radius = dist,
+                    .width = bw.w,
+                    .up = bw.up,
+                    .mid = mid_base.add(right.mul(dist * bw.lat)),
+                    .to = pos,
+                    .color = bw.col,
+                });
+            }
+            g.emit(.{ .area = .{ .p = tgt_pos, .dir = c.dirTo(tgt_pos, pos).angle(), .radius = r_range * 0.35, .a = ctx.spell.def, .src = ctx.e } });
         },
         else => {},
     }
@@ -477,6 +540,12 @@ test "trundle W grants AS, MS, and +25% heal amp inside domain" {
     g.command(p, .{ .cast = .{ .slot = 1, .at = spot } });
     c.runSim(g, 0.1);
 
+    var has_w_field = false;
+    for (g.fields.list) |f| if (f.kind == .ground_zone and f.slot == 1 and f.left > 0) {
+        has_w_field = true;
+        break;
+    };
+    try std.testing.expect(has_w_field);
     try std.testing.expectApproxEqAbs(as0 + 0.90, g.w.get(p, .stats).?.as_pct, 0.01);
     try std.testing.expectApproxEqAbs(ms0 * 1.52, g.w.get(p, .stats).?.ms, 1.0);
     try std.testing.expectApproxEqAbs(@as(f32, 1.25), c.kits.healAmp(g.w.get(p, .hero).?), 0.01);
@@ -487,7 +556,7 @@ test "trundle W grants AS, MS, and +25% heal amp inside domain" {
     try std.testing.expectApproxEqAbs(@as(f32, 1.0), c.kits.healAmp(g.w.get(p, .hero).?), 0.01);
 }
 
-test "trundle E spawns terrain pillar, knocks back, and slows" {
+test "trundle E emits windup telegraph, spawns slotted terrain pillar & slow zone, knocks back, and slows" {
     const g = try c.testDuel(.trundle);
     defer g.destroy();
 
@@ -501,19 +570,29 @@ test "trundle E spawns terrain pillar, knocks back, and slows" {
     c.runSim(g, 0.05);
 
     g.command(p, .{ .cast = .{ .slot = 2, .at = spot.add(.{ .x = 240, .y = 0 }) } });
-    c.runSim(g, 0.5);
+    c.runSim(g, 0.1);
+    var saw_e_telegraph = false;
+    var fq_e = g.w.query(&.{.fx});
+    while (fq_e.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring and fr.get(.fx).radius == e_slow_radius) {
+        saw_e_telegraph = true;
+    };
+    try std.testing.expect(saw_e_telegraph);
+
+    c.runSim(g, 0.4);
 
     try std.testing.expect(c.posOf(g, foe).x > foe_start.x + 80);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
     var has_wall = false;
-    for (g.fields.list) |f| if (f.kind == .terrain_wall and f.left > 0) {
-        has_wall = true;
-        break;
-    };
+    var has_zone = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .terrain_wall and f.slot == 2 and f.no_vfx and f.left > 0) has_wall = true;
+        if (f.kind == .ground_zone and f.slot == 2 and f.radius == e_slow_radius and f.left > 0) has_zone = true;
+    }
     try std.testing.expect(has_wall);
+    try std.testing.expect(has_zone);
 }
 
-test "trundle R drains enemy max HP, heals, and steals 40% armor and MR" {
+test "trundle R spawns drain tether & bezier arcs, heals, and steals 40% armor and MR" {
     const g = try c.testDuel(.trundle);
     defer g.destroy();
 
@@ -536,8 +615,21 @@ test "trundle R drains enemy max HP, heals, and steals 40% armor and MR" {
     const f_hp0 = g.w.get(foe, .health).?.hp;
 
     g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });
-    c.runSim(g, 0.4);
+    c.runSim(g, 0.35);
 
+    var bezier_count: usize = 0;
+    var fq_r = g.w.query(&.{.fx});
+    while (fq_r.next()) |fr| if (fr.get(.fx).kind == .bezier_arc) {
+        bezier_count += 1;
+    };
+    try std.testing.expectEqual(@as(usize, 5), bezier_count);
+
+    var has_tether = false;
+    for (g.fields.list) |f| if (f.kind == .tether and f.slot == 3 and !f.resolve_pull and f.left > 0) {
+        has_tether = true;
+        break;
+    };
+    try std.testing.expect(has_tether);
     try std.testing.expect(g.w.get(foe, .health).?.hp < f_hp0);
     try std.testing.expect(p_hp.hp > p_hp0);
     try std.testing.expectApproxEqAbs(p_ar0 + f_ar0 * 0.40, g.w.get(p, .stats).?.armor, 0.5);

@@ -14,8 +14,7 @@ const dt = c.dt;
 // - stacks: Flurry passive charges (0..2, 3.0s timer)
 // - ent[0]: active Q1 Sonic Wave projectile
 // - ent[1]: Q1 marked target
-// - ent[2]: E1 hit enemy #1
-// - ent[3]: E1 hit enemy #2
+// - ent[2]: R kicked target in flight (for bowling collision detection)
 // - f[0]: Q2 recast window remaining
 // - f[1]: Q1 saved remaining CD
 // - f[2]: Q2 window elapsed
@@ -27,10 +26,17 @@ const dt = c.dt;
 // - f[8]: E2 window elapsed
 // - f[9]: E1 cast timestamp
 // - f[10]: Q2 dash safety timer
+// - f[11]: W2 Iron Will active buff VFX timer
 // - u[0]: Q2 dash in-flight flag (1 = dashing to ent[1])
 // - u[1]: Q rank
 // - u[2]: W rank
 // - u[3]: E rank
+// - u[4]: R rank
+
+const mark_q_sonic: f32 = 101.0;
+const mark_e_tempest: f32 = 203.0;
+const mark_r_flight: f32 = 204.0;
+const mark_r_collided: f32 = 205.0;
 
 const flurry_dur: f32 = 3.0;
 const flurry_as: f32 = 0.40;
@@ -109,7 +115,7 @@ pub const def: c.data.HeroDef = .{
             .dtype = .physical,
             .range = 1100,
             .radius = 65,
-            .windup = 0.12,
+            .windup = 0.25,
             .recover = 0.08,
         },
         .{
@@ -140,7 +146,7 @@ pub const def: c.data.HeroDef = .{
             .dtype = .magic,
             .range = 425,
             .radius = 425,
-            .windup = 0.10,
+            .windup = 0.25,
             .recover = 0.08,
         },
         .{
@@ -157,7 +163,7 @@ pub const def: c.data.HeroDef = .{
             .dtype = .physical,
             .range = 375,
             .radius = 375,
-            .windup = 0.15,
+            .windup = 0.25,
             .recover = 0.12,
         },
     },
@@ -229,12 +235,84 @@ fn findWTarget(g: *Game, src: Entity, pos: Vec2, cursor: Vec2) WTarget {
     return out;
 }
 
+fn addMarkerBuff(g: *Game, src: Entity, dst: Entity, marker_val: f32, dur: f32) void {
+    const bf = g.w.get(dst, .buffs) orelse return;
+    for (&bf.list) |*x| {
+        if (x.kind == .stats and x.src.eql(src) and @abs(x.value - marker_val) < 0.02) {
+            x.time = dur;
+            x.dur = dur;
+            return;
+        }
+    }
+    bf.add(.{ .kind = .stats, .value = marker_val, .time = dur, .dur = dur, .src = src });
+}
+
+fn hasMarkerBuff(g: *Game, src: Entity, dst: Entity, marker_val: f32) bool {
+    const bf = g.w.get(dst, .buffs) orelse return false;
+    for (bf.list) |x| {
+        if (x.kind == .stats and x.src.eql(src) and @abs(x.value - marker_val) < 0.02) return true;
+    }
+    return false;
+}
+
+fn clearMarkerBuff(g: *Game, src: Entity, dst: Entity, marker_val: f32) void {
+    const bf = g.w.get(dst, .buffs) orelse return;
+    var changed = false;
+    for (&bf.list) |*x| {
+        if (x.kind == .stats and x.src.eql(src) and @abs(x.value - marker_val) < 0.02) {
+            x.* = .{};
+            changed = true;
+        }
+    }
+    if (changed) bf.settle();
+}
+
+fn applyLeeShield(g: *Game, src: Entity, dst: Entity, amount: f32, dur: f32) void {
+    c.effect.shieldUnit(g, dst, amount, dur);
+    const bf = g.w.get(dst, .buffs) orelse return;
+    for (&bf.list) |*x| {
+        if (x.kind == .shield and x.src.isNone() and @abs(x.time - dur) < 0.02) {
+            x.src = src;
+            x.dur = dur;
+            break;
+        }
+    }
+}
+
+fn resolveRKickCollisions(g: *Game, e: Entity, d: *c.kits.DynState) void {
+    const tgt = d.ent[2];
+    if (tgt.isNone()) return;
+    if (g.aliveUnit(tgt) == null) {
+        d.ent[2] = .none;
+        return;
+    }
+    const tp = c.posOf(g, tgt);
+    const team = c.teamOf(g, e);
+    const rank = @max(@as(u8, 1), d.u[4]);
+    const ad: f32 = if (g.w.get(e, .stats)) |st| st.ad else 0.0;
+    const coll_dmg = 100.0 * @as(f32, @floatFromInt(rank)) + 1.0 * ad;
+    const hits = c.effect.queryCircle(g, e, team, tp, r_collide_width, .{ .exclude = tgt });
+    for (hits.slice()) |other| {
+        if (hasMarkerBuff(g, e, other, mark_r_collided)) continue;
+        addMarkerBuff(g, e, other, mark_r_collided, 0.8);
+        g.hit(.{ .src = e, .dst = other, .amount = coll_dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = def.abilities[3].style, .variant = 2 });
+        _ = c.effect.applyCc(g, e, other, .knockup, r_knockup_dur, 1.0);
+        g.emit(.{ .area = .{ .p = c.posOf(g, other), .dir = c.dirTo(tp, c.posOf(g, other)).angle(), .radius = 140, .a = &def.abilities[3], .src = e, .variant = 2 } });
+    }
+    const m_opt = g.w.get(tgt, .mover);
+    if (m_opt == null or m_opt.?.dash_t <= 0) {
+        clearMarkerBuff(g, e, tgt, mark_r_flight);
+        d.ent[2] = .none;
+    }
+}
+
 fn triggerQ2Impact(g: *Game, e: Entity, h: *Hero, target: Entity) void {
     const d = &h.kit.dyn;
     d.u[0] = 0;
     d.f[10] = 0;
     d.ent[1] = .none;
     if (g.aliveUnit(target) == null) return;
+    clearMarkerBuff(g, e, target, mark_q_sonic);
     const st = g.w.get(e, .stats).?.*;
     const thp = g.w.get(target, .health) orelse return;
     const rank = @max(@as(u8, 1), d.u[1]);
@@ -242,8 +320,9 @@ fn triggerQ2Impact(g: *Game, e: Entity, h: *Hero, target: Entity) void {
     const missing_pct = 0.05 + 0.01 * @as(f32, @floatFromInt(rank));
     const base = 55.0 + 20.0 * @as(f32, @floatFromInt(rank -| 1)) + 0.40 * st.ad;
     const dmg = base + missing * missing_pct;
-    g.hit(.{ .src = e, .dst = target, .amount = dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .dash_strike });
-    g.fx(c.posOf(g, target), .{ .kind = .burst, .dur = 0.25, .radius = 90, .color = def.abilities[0].color });
+    const tpos = c.posOf(g, target);
+    g.hit(.{ .src = e, .dst = target, .amount = dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = def.abilities[0].style, .variant = 2 });
+    g.emit(.{ .area = .{ .p = tpos, .dir = c.dirTo(c.posOf(g, e), tpos).angle(), .radius = 130, .a = &def.abilities[0], .src = e, .variant = 2 } });
 }
 
 pub fn stats(h: *const Hero, s: *Stats) void {
@@ -256,6 +335,24 @@ pub fn manaCost(h: *const Hero, slot: u8) f32 {
     if (slot == 1 and d.f[3] > 0) return recast_energy;
     if (slot == 2 and d.f[6] > 0) return recast_energy;
     return c.spellbook.resolveSlot(h, slot).def.mana;
+}
+
+pub fn castWindup(h: *const Hero, slot: u8) ?f32 {
+    const d = &h.kit.dyn;
+    if (slot == 0 and d.f[0] > 0) return 0.0;
+    if (slot == 2 and d.f[6] > 0) return 0.10;
+    return null;
+}
+
+pub fn castVariant(h: *const Hero, slot: u8) u8 {
+    const d = &h.kit.dyn;
+    return switch (slot) {
+        0 => if (d.f[0] > 0) 2 else 1,
+        1 => if (d.f[3] > 0) 2 else 1,
+        2 => if (d.f[6] > 0) 2 else 1,
+        3 => 1,
+        else => 0,
+    };
 }
 
 pub fn canCastDuringDash(_: *const Hero, slot: u8) bool {
@@ -315,12 +412,13 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *Hero, tu: *const c.
         dst_u.stealth = .none;
         dst_u.reveal = @max(dst_u.reveal, q_reveal_dur);
     }
+    addMarkerBuff(g, src, dst, mark_q_sonic, q_reveal_dur);
+    g.emit(.{ .area = .{ .p = dpos.p, .dir = c.dirTo(c.posOf(g, src), dpos.p).angle(), .radius = 120, .a = &def.abilities[0], .src = src, .variant = 1 } });
     d.ent[1] = dst;
     d.f[1] = h.cd[0];
     d.f[2] = 0;
     d.f[0] = recast_win;
     h.cd[0] = 0;
-    _ = src;
 }
 
 pub fn special(ctx: c.kit_api.CastCtx) void {
@@ -365,8 +463,9 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     });
                 }
                 const shield_amt = 40.0 * @as(f32, @floatFromInt(ctx.spell.rank)) + 0.80 * ctx.stats.ad;
-                c.effect.shieldUnit(ctx.g, ctx.e, shield_amt, w_shield_dur);
-                if (!wt.ally_hero.isNone()) c.effect.shieldUnit(ctx.g, wt.ally_hero, shield_amt, w_shield_dur);
+                applyLeeShield(ctx.g, ctx.e, ctx.e, shield_amt, w_shield_dur);
+                if (!wt.ally_hero.isNone()) applyLeeShield(ctx.g, ctx.e, wt.ally_hero, shield_amt, w_shield_dur);
+                ctx.g.emit(.{ .area = .{ .p = wt.p, .dir = c.dirTo(pos, wt.p).angle(), .radius = 140, .a = ctx.spell.def, .src = ctx.e, .variant = 1 } });
 
                 d.f[4] = ctx.h.cd[1];
                 d.f[5] = 0;
@@ -377,32 +476,31 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 d.f[3] = 0;
                 d.f[4] = 0;
                 d.f[5] = 0;
+                d.f[11] = w2_dur;
                 const rk: f32 = @floatFromInt(ctx.spell.rank -| 1);
                 const ls = 0.10 + 0.04 * rk;
                 const ov = 0.05 + 0.02 * rk;
                 if (ctx.g.w.get(ctx.e, .buffs)) |b| {
                     b.add(.{ .kind = .stats, .stats = .{ .lifesteal = ls, .omnivamp = ov }, .time = w2_dur });
                 }
-                ctx.g.fx(pos, .{ .kind = .ring, .dur = 0.35, .radius = 90, .color = ctx.spell.def.color });
+                const face = if (ctx.g.w.get(ctx.e, .pos)) |ps| ps.face else 0;
+                ctx.g.emit(.{ .area = .{ .p = pos, .dir = face, .radius = 120, .a = ctx.spell.def, .src = ctx.e, .variant = 2 } });
             }
         },
         2 => {
             if (d.f[6] <= 0) { // E1: Tempest
                 const e_dmg = 70.0 + 45.0 * @as(f32, @floatFromInt(ctx.spell.rank -| 1)) + 1.0 * ctx.stats.ad;
                 const hits = c.effect.queryCircle(ctx.g, ctx.e, team, pos, e_radius, .{});
-                d.ent[2] = .none;
-                d.ent[3] = .none;
-                var idx: usize = 0;
                 for (hits.slice()) |dst| {
-                    ctx.g.hit(.{ .src = ctx.e, .dst = dst, .amount = e_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = ctx.spell.def.style });
+                    ctx.g.hit(.{ .src = ctx.e, .dst = dst, .amount = e_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = ctx.spell.def.style, .variant = 1 });
                     if (ctx.g.w.get(dst, .unit)) |tu| {
                         tu.stealth = .none;
                         tu.reveal = @max(tu.reveal, e_reveal_dur);
                     }
-                    if (idx == 0) d.ent[2] = dst else if (idx == 1) d.ent[3] = dst;
-                    idx += 1;
+                    addMarkerBuff(ctx.g, ctx.e, dst, mark_e_tempest, recast_win);
                 }
-                ctx.g.fx(pos, .{ .kind = .ring, .dur = 0.3, .radius = e_radius, .color = ctx.spell.def.color });
+                const face = if (ctx.g.w.get(ctx.e, .pos)) |ps| ps.face else 0;
+                ctx.g.emit(.{ .area = .{ .p = pos, .dir = face, .radius = e_radius, .a = ctx.spell.def, .src = ctx.e, .variant = 1 } });
                 if (hits.len > 0) {
                     d.f[9] = ctx.g.time;
                     d.f[7] = ctx.h.cd[2];
@@ -417,24 +515,16 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 d.f[7] = 0;
                 d.f[8] = 0;
                 const slow_amt = 0.20 + 0.10 * @as(f32, @floatFromInt(ctx.spell.rank -| 1));
-                if (!d.ent[2].isNone() and c.posOf(ctx.g, d.ent[2]).dist(pos) <= e_cripple_radius) {
-                    _ = c.effect.applyCc(ctx.g, ctx.e, d.ent[2], .slow, e_slow_dur, slow_amt);
-                }
-                if (!d.ent[3].isNone() and c.posOf(ctx.g, d.ent[3]).dist(pos) <= e_cripple_radius) {
-                    _ = c.effect.applyCc(ctx.g, ctx.e, d.ent[3], .slow, e_slow_dur, slow_amt);
-                }
                 const nearby = c.effect.queryCircle(ctx.g, ctx.e, team, pos, e_cripple_radius, .{});
                 for (nearby.slice()) |dst| {
-                    if (dst.eql(d.ent[2]) or dst.eql(d.ent[3])) continue;
-                    if (ctx.g.w.get(dst, .health)) |dhp| {
-                        if (dhp.last_src.eql(ctx.e) and dhp.last_hit >= e1_time - 0.05) {
-                            _ = c.effect.applyCc(ctx.g, ctx.e, dst, .slow, e_slow_dur, slow_amt);
-                        }
-                    }
+                    const marked = hasMarkerBuff(ctx.g, ctx.e, dst, mark_e_tempest);
+                    const hit_recently = if (ctx.g.w.get(dst, .health)) |dhp| dhp.last_src.eql(ctx.e) and dhp.last_hit >= e1_time - 0.05 else false;
+                    if (!marked and !hit_recently) continue;
+                    clearMarkerBuff(ctx.g, ctx.e, dst, mark_e_tempest);
+                    _ = c.effect.applyCc(ctx.g, ctx.e, dst, .slow, e_slow_dur, slow_amt);
+                    const dp = c.posOf(ctx.g, dst);
+                    ctx.g.emit(.{ .area = .{ .p = dp, .dir = c.dirTo(pos, dp).angle(), .radius = 140, .a = ctx.spell.def, .src = ctx.e, .variant = 2 } });
                 }
-                d.ent[2] = .none;
-                d.ent[3] = .none;
-                ctx.g.fx(pos, .{ .kind = .ring, .dur = 0.3, .radius = e_cripple_radius, .color = ctx.spell.def.color });
             }
         },
         3 => { // R: Dragon's Rage
@@ -443,18 +533,20 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const tpos = c.posOf(ctx.g, tgt);
             const kick_dir = c.dirTo(pos, tpos);
             const r_dmg = 200.0 * @as(f32, @floatFromInt(ctx.spell.rank)) + 2.0 * ctx.stats.ad;
-            const coll_dmg = 100.0 * @as(f32, @floatFromInt(ctx.spell.rank)) + 1.0 * ctx.stats.ad;
 
-            ctx.g.hit(.{ .src = ctx.e, .dst = tgt, .amount = r_dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = ctx.spell.def.style });
+            ctx.g.hit(.{ .src = ctx.e, .dst = tgt, .amount = r_dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = ctx.spell.def.style, .variant = 1 });
             _ = c.effect.applyCc(ctx.g, ctx.e, tgt, .stun, 0.25, 1.0);
             c.effect.displaceUnit(ctx.g, tgt, pos, r_kick_dist);
-
-            const bowled = c.effect.queryRect(ctx.g, ctx.e, team, tpos, kick_dir.angle(), r_kick_dist, r_collide_width, .{ .exclude = tgt });
-            for (bowled.slice()) |other| {
-                ctx.g.hit(.{ .src = ctx.e, .dst = other, .amount = coll_dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = ctx.spell.def.style });
-                _ = c.effect.applyCc(ctx.g, ctx.e, other, .knockup, r_knockup_dur, 1.0);
+            if (ctx.g.w.get(tgt, .mover)) |tm| {
+                if (tm.dash_t > 0) {
+                    tm.dash_arc_h = 1.5;
+                    addMarkerBuff(ctx.g, ctx.e, tgt, mark_r_flight, tm.dash_t);
+                }
             }
-            ctx.g.fx(tpos, .{ .kind = .beam, .dur = 0.35, .radius = r_collide_width, .color = ctx.spell.def.color, .to = tpos.add(kick_dir.mul(r_kick_dist)) });
+            ctx.g.emit(.{ .area = .{ .p = tpos, .dir = kick_dir.angle(), .radius = 180, .a = ctx.spell.def, .src = ctx.e, .variant = 1 } });
+            d.ent[2] = tgt;
+            d.u[4] = ctx.spell.rank;
+            resolveRKickCollisions(ctx.g, ctx.e, d);
         },
         else => {},
     }
@@ -463,8 +555,14 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 pub fn tick(g: *Game, e: Entity, h: *Hero) void {
     const d = &h.kit.dyn;
     d.stacks.tick(dt);
+    if (d.f[11] > 0) d.f[11] = @max(0.0, d.f[11] - dt);
 
     if (!d.ent[0].isNone() and g.w.get(d.ent[0], .proj) == null) d.ent[0] = .none;
+
+    // R knockback collision detection in flight
+    if (!d.ent[2].isNone()) {
+        resolveRKickCollisions(g, e, d);
+    }
 
     // Q2 arrival dash resolution
     if (d.u[0] == 1) {
@@ -482,6 +580,7 @@ pub fn tick(g: *Game, e: Entity, h: *Hero) void {
         d.f[0] -= dt;
         d.f[2] += dt;
         if (d.f[0] <= 0 or g.aliveUnit(d.ent[1]) == null) {
+            if (!d.ent[1].isNone()) clearMarkerBuff(g, e, d.ent[1], mark_q_sonic);
             d.f[0] = 0;
             h.cd[0] = @max(0.0, d.f[1] - d.f[2]);
             d.f[1] = 0;
@@ -511,8 +610,6 @@ pub fn tick(g: *Game, e: Entity, h: *Hero) void {
             h.cd[2] = @max(0.0, d.f[7] - d.f[8]);
             d.f[7] = 0;
             d.f[8] = 0;
-            d.ent[2] = .none;
-            d.ent[3] = .none;
         }
     }
 }
@@ -599,11 +696,12 @@ test "Lee Sin Q: Sonic Wave marks target and Resonating Strike dashes with missi
     const hp0 = fhp.hp;
 
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6950, .y = 7000 } } });
-    c.runSim(g, 0.55);
+    c.runSim(g, 0.65);
 
     try std.testing.expect(fhp.hp < hp0);
-    try std.testing.expect(h.kit.dyn.f[0] > 2.0);
+    try std.testing.expect(h.kit.dyn.f[0] > 1.8);
     try std.testing.expect(h.kit.dyn.ent[1].eql(foe));
+    try std.testing.expect(hasMarkerBuff(g, p, foe, mark_q_sonic));
     try std.testing.expectEqual(@as(f32, 0), h.cd[0]);
 
     const hp_before_q2 = fhp.hp;
@@ -612,6 +710,7 @@ test "Lee Sin Q: Sonic Wave marks target and Resonating Strike dashes with missi
 
     try std.testing.expect(g.w.get(p, .pos).?.p.dist(g.w.get(foe, .pos).?.p) < 200.0);
     try std.testing.expect(fhp.hp < hp_before_q2);
+    try std.testing.expect(!hasMarkerBuff(g, p, foe, mark_q_sonic));
     try std.testing.expect(h.cd[0] > 0);
 }
 
@@ -646,6 +745,7 @@ test "Lee Sin W: Safeguard ward-hops and shields, Iron Will grants lifesteal and
 
     try std.testing.expect(g.w.get(p, .stats).?.lifesteal >= 0.25);
     try std.testing.expect(g.w.get(p, .stats).?.omnivamp >= 0.12);
+    try std.testing.expect(h.kit.dyn.f[11] > 3.5);
     try std.testing.expect(h.cd[1] > 0);
 }
 
@@ -667,16 +767,18 @@ test "Lee Sin E: Tempest damages and reveals stealth, Cripple slows" {
     const hp0 = g.w.get(foe, .health).?.hp;
 
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6620, .y = 7000 } } });
-    c.runSim(g, 0.25);
+    c.runSim(g, 0.35);
 
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp0);
     try std.testing.expectEqual(c.comp.Stealth.none, g.w.get(foe, .unit).?.stealth);
+    try std.testing.expect(hasMarkerBuff(g, p, foe, mark_e_tempest));
     try std.testing.expect(h.kit.dyn.f[6] > 2.0);
 
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6620, .y = 7000 } } });
     c.runSim(g, 0.25);
 
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
+    try std.testing.expect(!hasMarkerBuff(g, p, foe, mark_e_tempest));
     try std.testing.expect(h.cd[2] > 0);
 }
 
@@ -701,7 +803,12 @@ test "Lee Sin R: Dragon's Rage kicks target, bowls collided enemy, and knocks up
     const hp2_0 = g.w.get(foe2, .health).?.hp;
 
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 6580, .y = 7000 } } });
-    c.runSim(g, 0.45);
+    c.runSim(g, 0.35);
+
+    try std.testing.expect(g.w.get(foe, .mover).?.dash_arc_h > 1.0);
+    try std.testing.expect(hasMarkerBuff(g, p, foe, mark_r_flight));
+
+    c.runSim(g, 0.40);
 
     try std.testing.expect(g.w.get(foe, .pos).?.p.x > 6900.0);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp1_0 - 250.0);

@@ -19,6 +19,7 @@ pub const Gpu = struct {
     ms: f32,
     offsets: [vt.mips]usize,
     dyn_offsets: [vt.mips]usize,
+    dyn_slot_bytes: usize,
 
     /// Paints every static texture and prepares staging buffers for static + dynamic 16-slot hero uploads.
     pub fn init(gpa: std.mem.Allocator, dev: c.VkDevice, mp: c.VkPhysicalDeviceMemoryProperties) !Gpu {
@@ -54,7 +55,8 @@ pub const Gpu = struct {
         g.staging = st;
         g.offsets = at.offsets;
         const dyn_len = rt.slotMipOffsets(&g.dyn_offsets);
-        g.dyn_staging = try vk.createBuffer(dev, mp, dyn_len, c.VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
+        g.dyn_slot_bytes = dyn_len;
+        g.dyn_staging = try vk.createBuffer(dev, mp, dyn_len * rt.dyn_slots, c.VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
         return g;
     }
     fn layoutRange(cmd: c.VkCommandBuffer, img: c.VkImage, base_layer: u32, layers: u32, old: u32, new: u32, src_stage: u64, dst_stage: u64, src_access: u64, dst_access: u64) void {
@@ -97,13 +99,14 @@ pub const Gpu = struct {
     /// Uploads one 16-layer hero slot (all mips) into `[dyn_base + slot*16 .. +16]`.
     pub fn recordSlotUpload(g: *const Gpu, cmd: c.VkCommandBuffer, slot_idx: u32, mips_bytes: []const u8) void {
         const base = g.static_layers + slot_idx * rt.max_per_hero;
-        @memcpy(g.dyn_staging.ptr[0..mips_bytes.len], mips_bytes);
+        const slot_off = @as(usize, slot_idx) * g.dyn_slot_bytes;
+        @memcpy(g.dyn_staging.ptr[slot_off .. slot_off + mips_bytes.len], mips_bytes);
         layoutRange(cmd, g.img, base, rt.max_per_hero, c.VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, c.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, c.VK_PIPELINE_STAGE_2_ALL_GRAPHICS_BIT, c.VK_PIPELINE_STAGE_2_TRANSFER_BIT, c.VK_ACCESS_2_SHADER_READ_BIT, c.VK_ACCESS_2_TRANSFER_WRITE_BIT);
         var regs: [vt.mips]c.VkBufferImageCopy = undefined;
         for (&regs, 0..) |*r, m| {
             const s = vt.size >> @intCast(m);
             r.* = .{
-                .bufferOffset = g.dyn_offsets[m],
+                .bufferOffset = slot_off + g.dyn_offsets[m],
                 .imageSubresource = .{ .aspectMask = c.VK_IMAGE_ASPECT_COLOR_BIT, .mipLevel = @intCast(m), .baseArrayLayer = base, .layerCount = rt.max_per_hero },
                 .imageExtent = .{ .width = s, .height = s, .depth = 1 },
             };

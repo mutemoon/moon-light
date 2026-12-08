@@ -9,19 +9,25 @@ const Entity = c.Entity;
 const dt = c.dt;
 const effect = c.effect;
 const projectile = c.projectile;
+const style = @import("../../style.zig");
 
 const tag_w: u8 = 1;
 const tag_e_after: u8 = 2;
 const tag_r: u8 = 3;
 
 const w_radius: f32 = 325;
-const w_dur: f32 = 4.0;
-const w_tick: f32 = 0.40;
+const w_arm_delay: f32 = 0.50;
+const w_dur: f32 = 4.50;
+const w_tick: f32 = 0.35;
 const e_length: f32 = 650;
 const e_half_w: f32 = 75;
+const e_speed: f32 = 1400;
+const e_after_speed: f32 = 2200;
+const e_after_delay: f32 = 1.10;
 const r_radius: f32 = 275;
 const r_dur: f32 = 6.5;
 const r_speed: f32 = 240;
+const r_tick_interval: f32 = 1.0;
 
 pub const def: data.HeroDef = .{
     .name = "维克托",
@@ -105,7 +111,7 @@ pub const def: data.HeroDef = .{
             .dtype = .magic,
             .range = 550,
             .radius = e_half_w,
-            .windup = 0.2,
+            .windup = 0.0,
             .recover = 0.1,
         },
         .{
@@ -198,7 +204,13 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.k
     const st = g.w.get(e, .stats) orelse return .{};
     const rank = @max(1, h.rank[0]);
     const bonus = 20.0 + 25.0 * @as(f32, @floatFromInt(rank - 1)) + 0.50 * st.ap;
-    return .{ .magic_bonus = bonus, .hit_style = .glint_q };
+    return .{
+        .magic_bonus = bonus,
+        .hit_style = .bolt_magic,
+        .instant = true,
+        .vfx_slot = 0,
+        .vfx_variant = 1,
+    };
 }
 
 pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
@@ -256,12 +268,25 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         h.kit.dyn.u[2] = 0;
     }
 
+    if (h.cast.slot == 3 and h.cast.t > def.abilities[3].windup - 1.5 * dt) {
+        const center = g.nav.snap(clampCastPos(c.posOf(g, e), h.cast.at, 700));
+        g.fx(center, .{ .kind = .telegraph_ring, .dur = def.abilities[3].windup, .radius = r_radius, .team = c.teamOf(g, e), .color = style.vfx_pal.ice });
+    }
+
     var w_active = false;
     for (&g.fields.list) |*f| {
         if (f.kind != .ground_zone or !f.owner.eql(e) or f.left <= 0) continue;
         switch (f.tag) {
             tag_w => {
                 w_active = true;
+                if (f.arm_t > 0) {
+                    f.arm_t = @max(0.0, f.arm_t - dt);
+                    if (f.arm_t <= 0) {
+                        f.no_vfx = false;
+                        g.emit(.{ .area = .{ .p = f.p, .dir = 0, .radius = f.radius, .a = &def.abilities[1], .src = e, .variant = 1 } });
+                    }
+                    continue;
+                }
                 f.tick_acc += dt;
                 if (f.tick_acc >= w_tick) {
                     f.tick_acc -= w_tick;
@@ -275,10 +300,12 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                                 if (h.kit.dyn.u[3 + dh.slot] >= 5) {
                                     h.kit.dyn.u[3 + dh.slot] = 255;
                                     _ = effect.applyCc(g, e, dst, .stun, 1.5, 0);
+                                    g.emit(.{ .area = .{ .p = c.posOf(g, dst), .dir = 0, .radius = 95, .a = &def.abilities[1], .src = e, .variant = 2 } });
                                 }
                             }
                         } else if (f.hp_ticks % 5 == 0) {
                             _ = effect.applyCc(g, e, dst, .stun, 1.5, 0);
+                            g.emit(.{ .area = .{ .p = c.posOf(g, dst), .dir = 0, .radius = 95, .a = &def.abilities[1], .src = e, .variant = 2 } });
                         }
                     }
                 }
@@ -286,8 +313,27 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             tag_e_after => {
                 if (f.left <= dt + 1e-4) {
                     const delta = f.p2.sub(f.p);
-                    _ = c.rectHit(g, e, f.p, delta.angle(), delta.len(), f.half_width, &def.abilities[2], f.dmg, .none, 0, 0);
-                    g.fx(f.p, .{ .kind = .beam, .dur = 0.35, .radius = f.half_width, .color = def.abilities[2].color, .to = f.p2 });
+                    const ang = delta.angle();
+                    const len = delta.len();
+                    _ = c.rectHit(g, e, f.p, ang, len, f.half_width, &def.abilities[2], f.dmg, .none, 0, 0);
+                    g.emit(.{ .area = .{ .p = f.p, .dir = ang, .radius = len, .a = &def.abilities[2], .src = e, .variant = 1 } });
+                    _ = projectile.spawnLinear(g, .{
+                        .src = e,
+                        .team = f.team,
+                        .start = f.p,
+                        .dir = delta.norm(),
+                        .speed = e_after_speed,
+                        .range = len,
+                        .width = f.half_width,
+                        .dmg = 0,
+                        .pierce = true,
+                        .blockable = false,
+                        .reflectable = false,
+                        .no_collide = true,
+                        .ability = &def.abilities[2],
+                        .color = def.abilities[2].color,
+                        .vfx_variant = 1,
+                    });
                     f.* = .{};
                 }
             },
@@ -306,6 +352,29 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                         const step = @min(dist, r_speed * dt);
                         f.p = f.p.add(d.mul(step / dist));
                     }
+                }
+                f.tick_acc += dt;
+                if (f.tick_acc >= r_tick_interval) {
+                    f.tick_acc -= r_tick_interval;
+                    var q = g.w.query(&.{ .unit, .pos, .health });
+                    while (q.next()) |r| {
+                        const ru = r.get(.unit);
+                        if (ru.kind.structure() or !g.targetable(r.e, f.team)) continue;
+                        if (c.kits.realmIsolated(g, e, r.e)) continue;
+                        const tp = r.get(.pos).p;
+                        if (tp.dist(f.p) > f.radius + ru.radius) continue;
+                        g.hit(.{ .src = e, .dst = r.e, .amount = f.dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = def.abilities[3].style });
+                        g.fx(f.p, .{
+                            .kind = .arc_bolt,
+                            .dur = 0.24,
+                            .radius = f.radius,
+                            .up = 2.35,
+                            .inner = 1.0,
+                            .to = tp,
+                            .color = style.vfx_pal.ice,
+                        });
+                    }
+                    g.emit(.{ .area = .{ .p = f.p, .dir = 0, .radius = f.radius, .a = &def.abilities[3], .src = e, .variant = 1 } });
                 }
             },
             else => {},
@@ -382,27 +451,62 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             for (3..8) |i| h.kit.dyn.u[i] = 0;
             if (g.fields.spawnGroundZone(e, team, center, w_radius, w_dur + dt, 0, 0, .magic)) |idx| {
                 const f = &g.fields.list[idx];
+                f.slot = 1;
                 f.tag = tag_w;
+                f.no_vfx = true;
+                f.arm_t = w_arm_delay;
                 f.cc_amt = 0.30 + 0.03 * @as(f32, @floatFromInt(ctx.spell.rank));
                 f.tick_acc = w_tick - 0.05;
             }
-            g.fx(center, .{ .kind = .ring, .dur = 0.45, .radius = w_radius, .color = ctx.spell.def.color });
+            g.fx(center, .{ .kind = .telegraph_ring, .dur = w_arm_delay, .radius = w_radius, .team = team, .color = style.vfx_pal.violet });
+            g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = w_radius, .a = ctx.spell.def, .src = e, .variant = 0 } });
         },
         2 => {
             const dir = c.dirTo(pos, ctx.cursor);
+            const ang = dir.angle();
             const start = pos.add(dir.mul(40));
             const end = start.add(dir.mul(e_length));
-            _ = c.rectHit(g, e, start, dir.angle(), e_length, e_half_w, ctx.spell.def, ctx.dmg, .none, 0, 0);
-            g.fx(start, .{ .kind = .beam, .dur = 0.35, .radius = e_half_w, .color = ctx.spell.def.color, .to = end });
+            _ = projectile.spawnLinear(g, .{
+                .src = e,
+                .team = team,
+                .start = start,
+                .dir = dir,
+                .speed = e_speed,
+                .range = e_length,
+                .width = e_half_w,
+                .dmg = ctx.dmg,
+                .dtype = .magic,
+                .flags = .{ .ability = true },
+                .pierce = true,
+                .blockable = false,
+                .reflectable = false,
+                .ability = ctx.spell.def,
+                .color = ctx.spell.def.color,
+                .vfx_variant = 0,
+            });
+            g.emit(.{ .area = .{ .p = start, .dir = ang, .radius = e_length, .a = ctx.spell.def, .src = e, .variant = 0 } });
             if (isEvolved(h, 2)) {
                 const rank_i: f32 = @floatFromInt(ctx.spell.rank -| 1);
                 const after_dmg = 20.0 + 40.0 * rank_i + 0.80 * ctx.stats.ap;
-                if (g.fields.spawnGroundZone(e, team, start, e_half_w, 1.0 + dt, 0, after_dmg, .magic)) |idx| {
+                if (g.fields.spawnGroundZone(e, team, start, e_half_w, e_after_delay + dt, 0, after_dmg, .magic)) |idx| {
                     const f = &g.fields.list[idx];
+                    f.slot = 2;
+                    f.shape = .segment;
                     f.tag = tag_e_after;
+                    f.no_vfx = true;
                     f.p2 = end;
                     f.half_width = e_half_w;
                 }
+                g.fx(start, .{
+                    .kind = .telegraph_rect,
+                    .dur = e_after_delay,
+                    .radius = e_length,
+                    .width = e_half_w,
+                    .dir = ang,
+                    .to = end,
+                    .team = team,
+                    .color = style.vfx_pal.ice,
+                });
             }
         },
         3 => {
@@ -410,12 +514,13 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             _ = c.circleHit(g, e, center, r_radius, ctx.spell.def, ctx.dmg, .none, 0, 0, .{});
             const rank_i: f32 = @floatFromInt(ctx.spell.rank -| 1);
             const tick_dmg = 65.0 + 40.0 * rank_i + 0.35 * ctx.stats.ap;
-            if (g.fields.spawnGroundZone(e, team, center, r_radius, r_dur, 1.0, tick_dmg, .magic)) |idx| {
+            if (g.fields.spawnGroundZone(e, team, center, r_radius, r_dur, 0, tick_dmg, .magic)) |idx| {
                 const f = &g.fields.list[idx];
+                f.slot = 3;
                 f.tag = tag_r;
                 f.p2 = center;
             }
-            g.fx(center, .{ .kind = .burst, .dur = 0.5, .radius = r_radius, .color = ctx.spell.def.color });
+            g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = r_radius, .a = ctx.spell.def, .src = e, .variant = 0 } });
         },
         else => {},
     }
@@ -474,10 +579,17 @@ test "viktor W stuns at 5 stacks and E/R deal damage" {
     g.tick();
 
     g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6800, .y = 7000 } } });
-    c.runSim(g, 0.5);
+    c.runSim(g, 0.35);
+    var saw_w_ring = false;
+    var fq_w = g.w.query(&.{.fx});
+    while (fq_w.next()) |r| if (r.get(.fx).kind == .telegraph_ring and r.get(.fx).radius == w_radius) {
+        saw_w_ring = true;
+    };
+    try std.testing.expect(saw_w_ring);
+    c.runSim(g, 0.50);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
 
-    c.runSim(g, 1.8);
+    c.runSim(g, 1.55);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
 
     const foe_hp = g.w.get(foe, .health).?;
@@ -488,6 +600,19 @@ test "viktor W stuns at 5 stacks and E/R deal damage" {
 
     const hp_before_r = foe_hp.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 6800, .y = 7000 } } });
-    c.runSim(g, 1.5);
+    c.runSim(g, 0.10);
+    var saw_r_ring = false;
+    var fq_r = g.w.query(&.{.fx});
+    while (fq_r.next()) |r| if (r.get(.fx).kind == .telegraph_ring and r.get(.fx).radius == r_radius) {
+        saw_r_ring = true;
+    };
+    try std.testing.expect(saw_r_ring);
+    c.runSim(g, 1.25);
     try std.testing.expect(foe_hp.hp < hp_before_r);
+    var saw_r_arc = false;
+    var fq_arc = g.w.query(&.{.fx});
+    while (fq_arc.next()) |r| if (r.get(.fx).kind == .arc_bolt) {
+        saw_r_arc = true;
+    };
+    try std.testing.expect(saw_r_arc);
 }

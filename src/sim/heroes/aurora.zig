@@ -1,5 +1,6 @@
 //! Aurora — The Witch Between Worlds.
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 const data = c.data;
 const comp = c.comp;
 const Game = c.Game;
@@ -16,19 +17,25 @@ const q_speed: f32 = 1600;
 const q_return_speed: f32 = 2000;
 const q_return_width: f32 = 45;
 const q_mark_dur: f32 = 3.0;
+const q_windup: f32 = 0.25;
 
 const w_range: f32 = 450;
 const w_dash_speed: f32 = 1100;
+const w_arc_h: f32 = 1.45;
 
 const e_range: f32 = 825;
-const e_half_angle: f32 = 0.30;
+const e_half_width: f32 = 100;
+const e_windup: f32 = 0.35;
 const e_hop_dist: f32 = 250;
 const e_hop_speed: f32 = 900;
+const e_hop_arc_h: f32 = 1.35;
 
 const r_range: f32 = 450;
 const r_radius: f32 = 700;
 const r_ring_dur: f32 = 3.0;
+const r_windup: f32 = 0.45;
 const r_dash_speed: f32 = 1400;
+const r_leap_arc_h: f32 = 2.40;
 
 pub const def: data.HeroDef = .{
     .name = "Aurora",
@@ -79,7 +86,7 @@ pub const def: data.HeroDef = .{
             .radius = q_width,
             .speed = q_speed,
             .pierce = true,
-            .windup = 0.25,
+            .windup = q_windup,
             .recover = 0.10,
         },
         .{
@@ -99,7 +106,7 @@ pub const def: data.HeroDef = .{
         },
         .{
             .name = "The Weirding",
-            .desc = "Unleashes a cone of spirit energy dealing magic damage and slowing by 80% for 1s while hopping backwards.",
+            .desc = "Unleashes a spirit blast in a line dealing magic damage and slowing by 80% for 1s while hopping backwards.",
             .kind = .special,
             .style = .arc_slash,
             .cd = 15,
@@ -110,11 +117,11 @@ pub const def: data.HeroDef = .{
             .ap = 0.70,
             .dtype = .magic,
             .range = e_range,
-            .radius = e_half_angle,
+            .radius = e_half_width,
             .cc = .slow,
             .cc_amt = 0.80,
             .cc_dur = 1.0,
-            .windup = 0.35,
+            .windup = e_windup,
             .recover = 0.10,
         },
         .{
@@ -134,7 +141,7 @@ pub const def: data.HeroDef = .{
             .cc = .slow,
             .cc_amt = 0.30,
             .cc_dur = 2.0,
-            .windup = 0,
+            .windup = r_windup,
             .recover = 0.10,
         },
     },
@@ -205,6 +212,7 @@ fn fireQ2(g: *Game, e: Entity, h: *comp.Hero) void {
         if (g.aliveUnit(tgt) == null or c.kits.realmIsolated(g, e, tgt)) continue;
         const tp = c.posOf(g, tgt);
         const dir = c.dirTo(tp, c.posOf(g, e));
+        g.emit(.{ .area = .{ .p = tp, .dir = dir.angle(), .radius = 90, .a = q_def, .src = e, .variant = 2 } });
         _ = g.w.spawnWith(.{
             .pos = comp.Position{ .p = tp, .prev = tp, .face = dir.angle() },
             .proj = comp.Projectile{
@@ -221,6 +229,8 @@ fn fireQ2(g: *Game, e: Entity, h: *comp.Hero) void {
                 .width = q_return_width,
                 .pierce = true,
                 .ability = q_def,
+                .vfx_slot = 0,
+                .vfx_variant = 1,
                 .color = q_def.color,
                 .size = 24,
                 .return_dmg = base_dmg,
@@ -233,7 +243,7 @@ fn fireQ2(g: *Game, e: Entity, h: *comp.Hero) void {
     d.f[5] = 0;
     d.ent[0] = .none;
     d.u[0] = 0;
-    if (spawned > 0) g.emit(.{ .release = .{ .src = e, .slot = 0, .p = c.posOf(g, e), .dir = g.w.get(e, .pos).?.face, .a = q_def } });
+    d.u[3] = if (spawned > 0) 1 else 0;
 }
 
 fn endRRing(g: *Game, e: Entity, h: *comp.Hero) void {
@@ -241,7 +251,7 @@ fn endRRing(g: *Game, e: Entity, h: *comp.Hero) void {
     d.f[7] = 0;
     d.f[8] = 0;
     for (&g.fields.list) |*f| {
-        if (f.kind == .arena_cage and f.owner.eql(e)) f.* = .{};
+        if ((f.kind == .arena_cage or (f.kind == .ground_zone and f.slot == 3)) and f.owner.eql(e)) f.* = .{};
     }
 }
 
@@ -296,9 +306,10 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const proj = c.fireBolt(g, e, ctx.cursor, ctx.spell.def, ctx.dmg, q_speed, q_range, q_width, true);
             d.ent[0] = proj;
             d.u[0] = 0;
+            d.u[3] = 0;
         },
         1 => {
-            _ = c.effect.dashUnit(g, e, .{ .cursor = ctx.cursor, .range = w_range, .speed = w_dash_speed, .wall_mode = .cross_if_landable });
+            _ = c.effect.dashUnit(g, e, .{ .cursor = ctx.cursor, .range = w_range, .speed = w_dash_speed, .slot = 1, .wall_mode = .cross_if_landable, .arc_h = w_arc_h });
             const invis_dur = 1.0 + 0.10 * @as(f32, @floatFromInt(ctx.spell.rank -| 1));
             d.f[6] = invis_dur;
             u.stealth = .invisible;
@@ -308,18 +319,19 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         2 => {
             const dir = c.dirTo(pos, ctx.cursor);
             const dir_angle = dir.angle();
-            g.emit(.{ .area = .{ .p = pos, .dir = dir_angle, .radius = e_range, .a = ctx.spell.def, .src = e } });
-            _ = c.coneHit(g, e, pos, dir_angle, e_range, e_half_angle, ctx.spell.def, ctx.dmg, .slow, 1.0, 0.80);
+            g.emit(.{ .area = .{ .p = pos, .dir = dir_angle, .radius = e_half_width, .a = ctx.spell.def, .src = e } });
+            _ = c.rectHit(g, e, pos, dir_angle, e_range, e_half_width, ctx.spell.def, ctx.dmg, .slow, 1.0, 0.80);
             const back_cursor = pos.sub(dir.mul(e_hop_dist));
-            _ = c.effect.dashUnit(g, e, .{ .cursor = back_cursor, .range = e_hop_dist, .speed = e_hop_speed, .wall_mode = .cross_if_landable });
+            _ = c.effect.dashUnit(g, e, .{ .cursor = back_cursor, .range = e_hop_dist, .speed = e_hop_speed, .slot = 2, .wall_mode = .cross_if_landable, .arc_h = e_hop_arc_h });
             if (g.w.get(e, .pos)) |p| p.face = dir_angle;
         },
         3 => {
-            const delta = ctx.cursor.sub(pos);
-            const dist = @min(delta.len(), r_range);
-            const raw_center = pos.add(delta.norm().mul(dist));
-            const center = g.nav.snap(raw_center);
-            _ = c.effect.dashUnit(g, e, .{ .cursor = center, .range = r_range, .speed = r_dash_speed, .wall_mode = .cross_if_landable });
+            const center = if (d.u[2] == 1) d.pt[0] else blk: {
+                const delta = ctx.cursor.sub(pos);
+                const dist = @min(delta.len(), r_range);
+                break :blk g.nav.snap(pos.add(delta.norm().mul(dist)));
+            };
+            d.u[2] = 0;
             d.f[10] = 0.20;
             grantRealmHopper(g, e, h);
 
@@ -329,13 +341,20 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const heroes_in = c.effect.queryCircle(g, e, u.team, center, r_radius, .{ .heroes_only = true });
             var cage_count: u8 = 0;
             for (heroes_in.slice()) |foe| {
-                _ = g.fields.spawnArenaCage(e, foe, u.team, center, r_radius, r_ring_dur);
+                if (g.fields.spawnArenaCage(e, foe, u.team, center, r_radius, r_ring_dur)) |idx| {
+                    g.fields.list[idx].slot = 3;
+                    g.fields.list[idx].no_vfx = cage_count > 0;
+                }
                 cage_count += 1;
             }
             if (cage_count == 0) {
                 const nearest_foe = c.nearestHero(g, e, center, r_radius + 300);
                 if (!nearest_foe.isNone()) {
-                    _ = g.fields.spawnArenaCage(e, nearest_foe, u.team, center, r_radius, r_ring_dur);
+                    if (g.fields.spawnArenaCage(e, nearest_foe, u.team, center, r_radius, r_ring_dur)) |idx| {
+                        g.fields.list[idx].slot = 3;
+                    }
+                } else if (g.fields.spawnGroundZone(e, u.team, center, r_radius, r_ring_dur, 0, 0, .magic)) |idx| {
+                    g.fields.list[idx].slot = 3;
                 }
             }
             d.pt[0] = center;
@@ -354,6 +373,62 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
 
     if (d.f[0] > 0) d.f[0] = @max(0.0, d.f[0] - c.dt);
     if (d.f[10] > 0) d.f[10] = @max(0.0, d.f[10] - c.dt);
+
+    // Windup telegraphs + R leap initiation
+    if (h.cast.slot < 4) {
+        if (d.u[1] != h.cast.slot + 1) {
+            d.u[1] = h.cast.slot + 1;
+            const pos = c.posOf(g, e);
+            const dir = c.dirTo(pos, h.cast.at);
+            const dur = @max(h.cast.t, 0.05);
+            switch (h.cast.slot) {
+                0 => g.fx(pos, .{
+                    .kind = .telegraph_rect,
+                    .dur = dur,
+                    .radius = q_range,
+                    .width = q_width,
+                    .dir = dir.angle(),
+                    .to = pos.add(dir.mul(q_range)),
+                    .team = u.team,
+                    .color = style.vfx_pal.ice,
+                }),
+                2 => g.fx(pos, .{
+                    .kind = .telegraph_rect,
+                    .dur = dur,
+                    .radius = e_range,
+                    .width = e_half_width,
+                    .dir = dir.angle(),
+                    .to = pos.add(dir.mul(e_range)),
+                    .team = u.team,
+                    .color = style.vfx_pal.ice,
+                }),
+                3 => {
+                    const delta = h.cast.at.sub(pos);
+                    const dist = @min(delta.len(), r_range);
+                    const center = g.nav.snap(pos.add(delta.norm().mul(dist)));
+                    d.pt[0] = center;
+                    d.u[2] = 1;
+                    g.fx(center, .{
+                        .kind = .telegraph_ring,
+                        .dur = dur,
+                        .radius = r_radius,
+                        .inner = 160,
+                        .team = u.team,
+                        .color = style.vfx_pal.ice,
+                    });
+                    const leap_dist = pos.dist(center);
+                    if (leap_dist >= 2.0) {
+                        const spd = @max(leap_dist / @max(dur, 0.15), 550.0);
+                        _ = c.effect.dashUnit(g, e, .{ .cursor = center, .range = r_range, .speed = spd, .slot = 3, .wall_mode = .cross_if_landable, .arc_h = r_leap_arc_h });
+                    }
+                    d.f[10] = dur + 0.15;
+                },
+                else => {},
+            }
+        }
+    } else {
+        d.u[1] = 0;
+    }
 
     // W invisibility sync
     if (d.f[6] > 0) {
@@ -387,9 +462,11 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                 if (findField(g, e, hit_e, tag_q_curse)) |idx| {
                     g.fields.list[idx].left = q_mark_dur;
                     g.fields.list[idx].dur = q_mark_dur;
-                } else if (g.fields.spawnGroundZone(e, u.team, c.posOf(g, hit_e), 0, q_mark_dur, 0, 0, .magic)) |idx| {
+                } else if (g.fields.spawnGroundZone(e, u.team, c.posOf(g, hit_e), 65, q_mark_dur, 0, 0, .magic)) |idx| {
                     g.fields.list[idx].target = hit_e;
                     g.fields.list[idx].tag = tag_q_curse;
+                    g.fields.list[idx].slot = 0;
+                    g.fields.list[idx].follow_target = true;
                 }
                 if (d.f[5] <= 0) d.f[5] = q_mark_dur;
             }
@@ -412,9 +489,10 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Process Q2 return missiles hitting enemies
+    // Process Q2 return missiles hitting enemies and arrival flash at Aurora
     const q_def = &data.hero(h.kind).abilities[0];
-    var pq = g.w.query(&.{.proj});
+    const my_q2_pos = c.posOf(g, e);
+    var pq = g.w.query(&.{ .proj, .pos });
     while (pq.next()) |pr| {
         const p = pr.get(.proj);
         if (!p.src.eql(e) or p.mode != .boomerang_back or p.return_dmg <= 0) continue;
@@ -429,6 +507,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             } else if (g.fields.spawnGroundZone(e, u.team, c.posOf(g, dst), 0, 0.8, 0, 0, .magic)) |idx| {
                 g.fields.list[idx].target = dst;
                 g.fields.list[idx].tag = tag_q2_hit;
+                g.fields.list[idx].no_vfx = true;
             }
             if (tu.kind == .melee or tu.kind == .ranged or tu.kind == .siege) {
                 dmg *= 0.40;
@@ -438,6 +517,10 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = q_def.style });
         }
         p.left = @floatFromInt(p.nhits);
+        if (d.u[3] != 0 and pr.get(.pos).p.dist(my_q2_pos) <= 40.0 + q_return_speed * c.dt) {
+            d.u[3] = 0;
+            g.emit(.{ .area = .{ .p = my_q2_pos, .dir = g.w.get(e, .pos).?.face, .radius = 110, .a = q_def, .src = e, .variant = 1 } });
+        }
     }
 
     // R dimensional ring edge slow + opposite boundary warp
@@ -451,11 +534,15 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         const dist = rel.len();
         if (d.f[9] <= 0 and dist >= ring_r - 55.0 and dist <= ring_r + 120.0) {
             const opp = g.nav.snap(center.sub(rel.norm().mul(ring_r - 75.0)));
+            g.fx(my_pos, .{ .kind = .ring, .dur = 0.35, .radius = 160, .color = style.vfx_pal.rose });
+            g.fx(my_pos, .{ .kind = .burst, .dur = 0.30, .radius = 180, .color = style.vfx_pal.rose });
             if (g.w.get(e, .pos)) |p| {
                 p.p = opp;
                 p.prev = opp;
             }
             g.flash(opp, e, .teleport);
+            g.fx(opp, .{ .kind = .ring, .dur = 0.40, .radius = 180, .color = style.vfx_pal.ice });
+            g.fx(opp, .{ .kind = .burst, .dur = 0.35, .radius = 200, .color = style.vfx_pal.ice });
             d.f[9] = 0.50;
             d.f[10] = 0.25;
         }
@@ -492,6 +579,7 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
         g.fields.list[idx].target = dst;
         g.fields.list[idx].tag = tag_passive_mark;
         g.fields.list[idx].hp_ticks = 1;
+        g.fields.list[idx].no_vfx = true;
     }
 
     if (stacks >= 3) {
@@ -545,7 +633,7 @@ test "aurora passive 3-hit exorcises spirit, deals % max hp magic damage, and he
     try c.std.testing.expect(ghost(g.w.get(p, .hero).?));
 }
 
-test "aurora Q1 marks and Q2 recast draws missiles back with execute damage" {
+test "aurora Q1 marks with telegraph_rect + slot 0 curse, and Q2 recast draws variant missiles back with execute damage" {
     const g = try c.testDuel(.aurora);
     defer g.destroy();
 
@@ -562,16 +650,29 @@ test "aurora Q1 marks and Q2 recast draws missiles back with execute damage" {
     const hp0 = fhp.hp;
 
     g.command(p, .{ .cast = .{ .slot = 0, .at = tp } });
-    c.runSim(g, 0.7);
+    c.runSim(g, 0.12);
+    var saw_q_tele = false;
+    var fq = g.w.query(&.{.fx});
+    while (fq.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect and fr.get(.fx).radius == q_range) {
+        saw_q_tele = true;
+    };
+    try c.std.testing.expect(saw_q_tele);
+
+    c.runSim(g, 0.6);
     const hp1 = fhp.hp;
     try c.std.testing.expect(hp1 < hp0);
+    var saw_q_curse = false;
+    for (g.fields.list) |f| if (f.kind == .ground_zone and f.left > 0 and f.tag == tag_q_curse and f.slot == 0 and f.follow_target) {
+        saw_q_curse = true;
+    };
+    try c.std.testing.expect(saw_q_curse);
 
     g.command(p, .{ .cast = .{ .slot = 0, .at = tp } });
     c.runSim(g, 0.7);
     try c.std.testing.expect(fhp.hp < hp1);
 }
 
-test "aurora W grants stealth, E hops back, and R spawns dimensional ring" {
+test "aurora W hops in arc with stealth, E telegraphs rect and hops back, and R leaps with telegraph_ring before spawning dimensional ring" {
     const g = try c.testDuel(.aurora);
     defer g.destroy();
 
@@ -584,7 +685,8 @@ test "aurora W grants stealth, E hops back, and R spawns dimensional ring" {
     g.tick();
 
     g.command(p, .{ .cast = .{ .slot = 1, .at = pos0.add(.{ .x = 0, .y = 200 }) } });
-    c.runSim(g, 0.15);
+    c.runSim(g, 0.10);
+    try c.std.testing.expect(g.w.get(p, .mover).?.dash_arc_h > 1.0);
     try c.std.testing.expectEqual(comp.Stealth.invisible, g.w.get(p, .unit).?.stealth);
     c.runSim(g, 1.6);
     try c.std.testing.expectEqual(comp.Stealth.none, g.w.get(p, .unit).?.stealth);
@@ -592,16 +694,33 @@ test "aurora W grants stealth, E hops back, and R spawns dimensional ring" {
     const pos_before_e = c.posOf(g, p);
     const hp_before_e = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, foe) } });
-    c.runSim(g, 0.7);
+    c.runSim(g, 0.15);
+    var saw_e_tele = false;
+    var fq_e = g.w.query(&.{.fx});
+    while (fq_e.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect and fr.get(.fx).radius == e_range) {
+        saw_e_tele = true;
+    };
+    try c.std.testing.expect(saw_e_tele);
+    c.runSim(g, 0.30);
+    try c.std.testing.expect(g.w.get(p, .mover).?.dash_arc_h > 1.0);
+    c.runSim(g, 0.35);
     try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_e);
     try c.std.testing.expect(c.posOf(g, p).dist(pos_before_e) > 100);
 
     const hp_before_r = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });
-    c.runSim(g, 0.4);
+    c.runSim(g, 0.15);
+    var saw_r_tele = false;
+    var fq_r = g.w.query(&.{.fx});
+    while (fq_r.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring and fr.get(.fx).radius == r_radius) {
+        saw_r_tele = true;
+    };
+    try c.std.testing.expect(saw_r_tele);
+    try c.std.testing.expect(g.w.get(p, .mover).?.dash_arc_h > 2.0);
+    c.runSim(g, 0.45);
     try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_r);
     var has_cage = false;
-    for (g.fields.list) |f| if (f.kind == .arena_cage and f.owner.eql(p)) {
+    for (g.fields.list) |f| if (f.kind == .arena_cage and f.owner.eql(p) and f.slot == 3) {
         has_cage = true;
         break;
     };

@@ -62,6 +62,10 @@ pub const Mover = struct {
     moving: bool = false,
     dash_t: f32 = 0,
     dash_vel: Vec2 = .{},
+    dash_dur: f32 = 0,
+    dash_arc_h: f32 = 0,
+    dash_hide_body: bool = false,
+    dash_surf_y: f32 = 0,
     dash_slot: u8 = 255, // ability resolved on landing
 };
 
@@ -111,6 +115,7 @@ pub const BuffKind = enum {
     spell_shield,
     unstoppable,
     stealth,
+    nearsight,
 };
 pub const Buff = struct {
     kind: BuffKind = .none,
@@ -208,6 +213,7 @@ pub const Cast = struct {
     is_override: bool = false,
     convert_ad_to_ap: bool = false,
     form: u8 = 0,
+    cast_variant: u8 = 0,
 };
 
 pub const UndoSnap = struct { items: [6]data.ItemId, gold: f32 };
@@ -306,6 +312,17 @@ pub const Projectile = struct {
     orbit_speed: f32 = 0,
     orbit_ttl: f32 = 0,
     origin_src: Entity = .none,
+    arc_h: f32 = 0,
+    no_collide: bool = false,
+    vfx_variant: u8 = 0,
+    vfx_slot: u8 = 255,
+    start_p: Vec2 = .{},
+    curve: f32 = 0,
+    hit_style: ?data.Style = null,
+    victim_unit: Entity = .none,
+    victim_team: u8 = 0,
+    victim_hero: u8 = 255,
+    has_victim_mesh: bool = false,
 };
 
 pub const Zone = struct {
@@ -320,7 +337,7 @@ pub const Zone = struct {
     push: f32 = 0,
 };
 
-pub const FxKind = enum { ring, burst, cone, beam, arrow };
+pub const FxKind = enum { ring, burst, cone, beam, arrow, telegraph_rect, telegraph_ring, telegraph_cone, telegraph_crescent, sky_bolt, telegraph_bezier, bezier_arc, arc_bolt, sky_drop, telegraph_laser, wall_contour };
 pub const Fx = struct {
     kind: FxKind,
     t: f32 = 0,
@@ -330,6 +347,10 @@ pub const Fx = struct {
     dir: f32 = 0,
     width: f32 = 0,
     to: Vec2 = .{},
+    team: u8 = 0,
+    inner: f32 = 0,
+    mid: Vec2 = .{},
+    up: f32 = 0,
 };
 
 pub const Spec = struct {

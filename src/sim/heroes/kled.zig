@@ -216,6 +216,18 @@ fn addCourage(g: *Game, e: Entity, h: *comp.Hero, amount: f32) void {
     if (d.f[0] >= courage_max) remount(g, e, h);
 }
 
+fn clearStatsMark(g: *Game, src: Entity, target: Entity, mark_val: f32) void {
+    if (target.isNone()) return;
+    if (g.w.get(target, .buffs)) |bf| {
+        for (&bf.list) |*bx| {
+            if (bx.kind == .stats and bx.src.eql(src) and @abs(bx.value - mark_val) < 0.02) {
+                bx.* = .{};
+            }
+        }
+        bf.settle();
+    }
+}
+
 fn dismount(g: *Game, e: Entity, h: *comp.Hero) void {
     if (!mounted(h)) return;
     const d = c.dyn(h);
@@ -231,12 +243,19 @@ fn dismount(g: *Game, e: Entity, h: *comp.Hero) void {
 
     // Cancel E2 recast / R charge cleanly when dismounting.
     if (d.recast.active()) {
+        clearStatsMark(g, e, d.ent[2], 1.0);
         h.cd[2] = d.recast.full_cd;
         h.cd_max[2] = d.recast.full_cd;
         d.recast.reset();
         d.ent[2] = .none;
     }
+    if (d.u[5] == 1) {
+        clearStatsMark(g, e, d.ent[3], 2.0);
+        d.ent[3] = .none;
+    }
     d.u[5] = 0;
+    d.f[8] = 0;
+    d.f[9] = 0;
     if (g.w.get(e, .buffs)) |b| b.remove(.unstoppable);
 
     if (g.w.get(e, .buffs)) |b| {
@@ -327,6 +346,10 @@ pub fn ghost(h: *const comp.Hero) bool {
     return c.dynConst(h).u[5] == 1;
 }
 
+pub fn castVariant(h: *const comp.Hero, slot: u8) u8 {
+    return if (!mounted(h) and slot == 0) 1 else 0;
+}
+
 pub fn canCastDuringDash(h: *const comp.Hero, slot: u8) bool {
     return mounted(h) and slot == 0;
 }
@@ -364,6 +387,7 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
         if (h.cast_lock > 0 or h.cd[2] > 0 or c.effect.blocksCast(b) or c.effect.blocksDash(b)) return false;
         const mark = d.ent[2];
         if (g.aliveUnit(mark) == null or c.posOf(g, e).dist(c.posOf(g, mark)) > e_recast_max_range) {
+            clearStatsMark(g, e, mark, 1.0);
             const full_cd = d.recast.full_cd;
             d.recast.reset();
             d.ent[2] = .none;
@@ -371,6 +395,7 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
             h.cd_max[2] = full_cd;
             return true;
         }
+        clearStatsMark(g, e, mark, 1.0);
         const pos = c.posOf(g, e);
         const mp = c.posOf(g, mark);
         const dir = c.dirTo(pos, mp);
@@ -382,13 +407,15 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
         const hits = dashAndCollect(g, e, dash_target, @min(e_recast_max_range, pos.dist(mp) + 140), e_dash_speed, a.radius);
         _ = c.strikeList(g, e, hits, a, dmg, .none, 0, 0);
         b.add(.{ .kind = .ms, .value = 0.50, .time = 0.5 });
+        d.f[9] = if (g.w.get(e, .mover)) |mv| mv.dash_t else 0.30;
 
         const full_cd = d.recast.full_cd;
         d.recast.reset();
         d.ent[2] = .none;
         h.cd[2] = full_cd;
         h.cd_max[2] = full_cd;
-        g.emit(.{ .release = .{ .src = e, .slot = 2, .p = pos, .dir = dir.angle(), .a = a } });
+        const area_p = if (hits.len > 0) c.posOf(g, hits.slice()[0]) else mp;
+        g.emit(.{ .area = .{ .p = area_p, .dir = dir.angle(), .radius = a.radius, .a = a, .src = e, .variant = 1 } });
         return true;
     }
 
@@ -422,6 +449,8 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .pierce = false,
                 .ability = ctx.spell.def,
                 .color = ctx.spell.def.color,
+                .vfx_slot = 0,
+                .vfx_variant = 0,
             });
             d.ent[0] = proj_e;
             d.u[0] = 1;
@@ -448,6 +477,8 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     .pierce = false,
                     .ability = ctx.spell.def,
                     .color = ctx.spell.def.color,
+                    .vfx_slot = 0,
+                    .vfx_variant = 1,
                 });
             }
             const back_pos = pos.sub(dir.mul(250));
@@ -459,15 +490,22 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         },
         2 => {
             if (!mounted(h)) return;
+            const dash_dir = dir.angle();
             const hits = dashAndCollect(g, e, ctx.cursor, ctx.spell.def.range, e_dash_speed, ctx.spell.def.radius);
             _ = c.strikeList(g, e, hits, ctx.spell.def, ctx.dmg, .none, 0, 0);
             if (g.w.get(e, .buffs)) |b| b.add(.{ .kind = .ms, .value = 0.50, .time = 0.5 });
+            d.f[9] = if (g.w.get(e, .mover)) |mv| mv.dash_t else 0.35;
             const mark = pickE2Target(g, hits);
+            const area_p = if (!mark.isNone()) c.posOf(g, mark) else pos.add(dir.mul(220));
+            g.emit(.{ .area = .{ .p = area_p, .dir = dash_dir, .radius = ctx.spell.def.radius, .a = ctx.spell.def, .src = e, .variant = 0 } });
             if (!mark.isNone()) {
                 d.ent[2] = mark;
                 d.u[4] = ctx.spell.rank;
                 d.recast.arm(h.cd[2], e_recast_window, 2);
                 h.cd[2] = 0.25;
+                if (g.w.get(mark, .buffs)) |mb| {
+                    mb.add(.{ .kind = .stats, .value = 1.0, .time = e_recast_window, .dur = e_recast_window, .src = e });
+                }
             }
         },
         3 => {
@@ -489,9 +527,17 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.u[6] = rank;
             d.f[5] = dur;
             d.f[6] = r_trail_dur;
-            d.f[7] = 0;
+            d.f[7] = 0.24;
+            d.f[8] = 1.0;
+            clearStatsMark(g, e, d.ent[3], 2.0);
+            d.ent[3] = .none;
             d.pt[1] = pos;
             d.pt[2] = dest;
+            d.pt[3] = pos;
+            if (g.fields.spawnGroundZone(e, team, pos, 105, r_trail_dur, 0, 0, .physical)) |fi| {
+                g.fields.list[fi].slot = 3;
+                g.fields.list[fi].dir = dir.angle();
+            }
             if (g.w.get(e, .order)) |o| o.* = .{ .kind = .move, .point = dest };
         },
         else => {},
@@ -509,15 +555,19 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.k
     if (h.rank[1] > 0 and d.u[2] == 0 and h.cd[1] <= 0) {
         activateW(g, e, h);
     }
-    if (d.u[2] == 1) {
-        if (g.w.get(target, .unit)) |tu| {
-            if (!tu.kind.structure()) {
-                if (g.w.get(target, .health)) |thp| {
-                    const pct = 0.03 + 0.005 * @as(f32, @floatFromInt(wRank(h) - 1));
-                    return .{ .extra_phys = thp.hp * pct, .hit_style = .sunder };
+    if (d.u[2] > 0) {
+        if (d.u[2] == 1) {
+            if (g.w.get(target, .unit)) |tu| {
+                if (!tu.kind.structure()) {
+                    if (g.w.get(target, .health)) |thp| {
+                        const pct = 0.03 + 0.005 * @as(f32, @floatFromInt(wRank(h) - 1));
+                        return .{ .extra_phys = thp.hp * pct, .hit_style = .whet, .instant = true, .vfx_slot = 1, .vfx_variant = 1 };
+                    }
                 }
             }
+            return .{ .instant = true, .vfx_slot = 1, .vfx_variant = 1 };
         }
+        return .{ .instant = true, .vfx_slot = 1, .vfx_variant = 0 };
     }
     return .{};
 }
@@ -569,6 +619,13 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
                 d.f[2] = q_tether_dur;
                 d.ent[0] = .none;
                 _ = c.effect.applyCc(g, src, dst, .slow, q_tether_dur, 0.40);
+                g.fields.clearSlot(g, src, 0);
+                if (g.fields.spawnTether(src, dst, c.teamOf(g, src), c.posOf(g, src), q_tether_break_dist, q_tether_dur + 0.1, 0, .physical)) |fi| {
+                    g.fields.list[fi].slot = 0;
+                    g.fields.list[fi].follow_owner = true;
+                    g.fields.list[fi].resolve_pull = false;
+                }
+                g.emit(.{ .area = .{ .p = dp, .dir = c.dirTo(dp, c.posOf(g, src)).angle(), .radius = 85, .a = &def.abilities[0], .src = src, .variant = 2 } });
                 return;
             }
         }
@@ -598,8 +655,18 @@ pub fn onHeroTakedown(g: *Game, killer: Entity, victim: Entity) void {
 }
 
 pub fn onDeath(g: *Game, e: Entity, h: *comp.Hero) void {
-    _ = g;
-    _ = e;
+    const d = c.dyn(h);
+    g.fields.clearSlot(g, e, 0);
+    clearStatsMark(g, e, d.ent[2], 1.0);
+    clearStatsMark(g, e, d.ent[3], 2.0);
+    d.u[0] = 0;
+    d.u[5] = 0;
+    d.f[8] = 0;
+    d.f[9] = 0;
+    d.ent[0] = .none;
+    d.ent[1] = .none;
+    d.ent[2] = .none;
+    d.ent[3] = .none;
     h.spell.form = 0;
     h.spell.charges[0] = .{};
 }
@@ -608,6 +675,37 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const d = c.dyn(h);
     const pos = c.posOf(g, e);
     const team = c.teamOf(g, e);
+
+    // Emit Q windup telegraph once on the first active cast tick.
+    if (h.cast.slot == 0) {
+        if (d.u[7] == 0) {
+            d.u[7] = 1;
+            const aim_dir = c.dirTo(pos, h.cast.at).angle();
+            if (mounted(h)) {
+                g.fx(pos, .{
+                    .kind = .telegraph_rect,
+                    .dur = h.cast.t + c.dt,
+                    .radius = def.abilities[0].range,
+                    .width = q_proj_width,
+                    .dir = aim_dir,
+                    .team = team,
+                    .color = def.abilities[0].color,
+                });
+            } else {
+                g.fx(pos, .{
+                    .kind = .telegraph_cone,
+                    .dur = h.cast.t + c.dt,
+                    .radius = def.alt_abilities.?[0].range,
+                    .width = 0.22,
+                    .dir = aim_dir,
+                    .team = team,
+                    .color = def.alt_abilities.?[0].color,
+                });
+            }
+        }
+    } else {
+        d.u[7] = 0;
+    }
 
     // Passive courage growth when dismounted.
     if (!mounted(h)) {
@@ -626,12 +724,14 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     } else if (d.u[0] == 2) {
         const tgt = d.ent[1];
         if (g.aliveUnit(tgt) == null) {
+            g.fields.clearSlot(g, e, 0);
             d.u[0] = 0;
             d.ent[1] = .none;
             d.f[2] = 0;
         } else {
             const tp = c.posOf(g, tgt);
             if (tp.dist(pos) > q_tether_break_dist) {
+                g.fields.clearSlot(g, e, 0);
                 d.u[0] = 0;
                 d.ent[1] = .none;
                 d.f[2] = 0;
@@ -639,12 +739,14 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                 d.f[2] -= c.dt;
                 if (d.f[2] <= 0) {
                     const dmg2 = d.f[1];
+                    g.fields.clearSlot(g, e, 0);
                     d.u[0] = 0;
                     d.ent[1] = .none;
                     d.f[2] = 0;
                     g.hit(.{ .src = e, .dst = tgt, .amount = dmg2, .dtype = .physical, .flags = .{ .ability = true }, .style = .arc_slash });
                     c.effect.displaceUnit(g, tgt, pos, -q_pull_dist);
                     _ = c.effect.applyCc(g, e, tgt, .stun, 0.25, 0);
+                    g.emit(.{ .area = .{ .p = tp, .dir = c.dirTo(tp, pos).angle(), .radius = 120, .a = &def.abilities[0], .src = e, .variant = 0 } });
                 }
             }
         }
@@ -664,41 +766,79 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
 
     // E2 recast window expiration.
     if (d.recast.tick(c.dt)) |cd_rem| {
+        clearStatsMark(g, e, d.ent[2], 1.0);
         h.cd[2] = cd_rem;
         h.cd_max[2] = cd_rem;
         d.ent[2] = .none;
     }
 
+    // E dash wake timer.
+    if (d.f[9] > 0) {
+        const dashing = if (g.w.get(e, .mover)) |mv| mv.dash_t > 0 else false;
+        if (!mounted(h) or !dashing) {
+            d.f[9] = 0;
+        } else {
+            d.f[9] = @max(0.0, d.f[9] - c.dt);
+        }
+    }
+
     // R charge & ally trail.
     if (d.u[5] == 1) {
         if (!mounted(h)) {
+            clearStatsMark(g, e, d.ent[3], 2.0);
+            d.ent[3] = .none;
             d.u[5] = 0;
+            d.f[8] = 0;
         } else {
             d.f[5] -= c.dt;
-            if (g.w.get(e, .order)) |o| {
+            const lock_foe = c.nearestHero(g, e, pos, 550);
+            if (!lock_foe.eql(d.ent[3])) {
+                clearStatsMark(g, e, d.ent[3], 2.0);
+                d.ent[3] = lock_foe;
+                if (!lock_foe.isNone()) {
+                    if (g.w.get(lock_foe, .buffs)) |lb| {
+                        lb.add(.{ .kind = .stats, .value = 2.0, .time = 3.0, .dur = 3.0, .src = e });
+                    }
+                }
+            }
+            if (!lock_foe.isNone()) {
+                const lp = c.posOf(g, lock_foe);
+                d.pt[2] = lp;
+                if (g.w.get(e, .order)) |o| o.* = .{ .kind = .move, .point = lp };
+            } else if (g.w.get(e, .order)) |o| {
                 if (o.kind != .move) o.* = .{ .kind = .move, .point = d.pt[2] };
             }
             d.f[7] -= c.dt;
-            if (d.f[7] <= 0) {
-                d.f[7] = 0.08;
-                const dir = c.dirTo(pos, d.pt[2]);
-                _ = g.fields.spawnWindWall(e, team, pos.add(dir.mul(45)), dir.angle(), 90, 0.10);
+            if (pos.dist(d.pt[3]) >= 225.0 or d.f[7] <= 0) {
+                const move_dir = if (pos.dist(d.pt[3]) > 5.0) pos.sub(d.pt[3]).angle() else c.dirTo(pos, d.pt[2]).angle();
+                d.f[7] = 0.24;
+                d.pt[3] = pos;
+                if (g.fields.spawnGroundZone(e, team, pos, 105, r_trail_dur, 0, 0, .physical)) |fi| {
+                    g.fields.list[fi].slot = 3;
+                    g.fields.list[fi].dir = move_dir;
+                }
             }
             const foe = c.nearestHero(g, e, pos, r_impact_range);
             if (!foe.isNone()) {
+                clearStatsMark(g, e, d.ent[3], 2.0);
+                d.ent[3] = .none;
                 d.u[5] = 0;
                 const rank = @max(1, d.u[6]);
                 const st = g.w.get(e, .stats).?.*;
                 const r_dmg = def.abilities[3].damage(rank, st);
+                const foe_pos = c.posOf(g, foe);
                 g.hit(.{ .src = e, .dst = foe, .amount = r_dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .charge });
                 _ = c.effect.applyCc(g, e, foe, .knockup, 0.75, 0);
                 c.effect.displaceUnit(g, foe, pos, 120);
+                g.emit(.{ .area = .{ .p = foe_pos, .dir = c.dirTo(pos, foe_pos).angle(), .radius = r_impact_range, .a = &def.abilities[3], .src = e } });
                 if (g.w.get(e, .buffs)) |b| {
                     b.remove(.unstoppable);
                     b.add(.{ .kind = .ms, .value = 0.50, .time = r_trail_dur });
                 }
                 if (g.w.get(e, .order)) |o| o.* = .{ .kind = .attack, .target = foe };
             } else if (d.f[5] <= 0 or pos.dist(d.pt[2]) < 50) {
+                clearStatsMark(g, e, d.ent[3], 2.0);
+                d.ent[3] = .none;
                 d.u[5] = 0;
                 if (g.w.get(e, .buffs)) |b| b.remove(.unstoppable);
             }
@@ -715,6 +855,12 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                     if (g.w.get(ally, .buffs)) |ab| ab.add(.{ .kind = .ms, .value = 0.50, .time = 0.5 });
                 }
             }
+        }
+    }
+    if (d.f[8] > 0) {
+        const has_shield = if (g.w.get(e, .health)) |hp| hp.shield > 0.5 else false;
+        if (!mounted(h) or (d.f[6] <= 0 and d.u[5] == 0) or !has_shield) {
+            d.f[8] = 0;
         }
     }
 }
@@ -810,15 +956,39 @@ test "kled Q: mounted bear trap tethers and yanks, blocked by minions" {
     const hp_before = foe_hp.hp;
 
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6900, .y = 7000 } } });
-    c.runSim(g, 0.7);
+    c.runSim(g, 0.05);
+    var saw_q_telegraph = false;
+    var fq = g.w.query(&.{.fx});
+    while (fq.next()) |r| if (r.get(.fx).kind == .telegraph_rect) {
+        saw_q_telegraph = true;
+    };
+    try std.testing.expect(saw_q_telegraph);
+
+    c.runSim(g, 0.65);
     const hp_after_hit = foe_hp.hp;
     try std.testing.expect(hp_after_hit < hp_before);
     try std.testing.expectEqual(@as(u8, 2), c.dynConst(g.w.get(p, .hero).?).u[0]);
+    var saw_tether_field = false;
+    for (g.fields.list) |f| if (f.kind == .tether and f.slot == 0 and f.owner.eql(p) and f.target.eql(foe)) {
+        saw_tether_field = true;
+    };
+    try std.testing.expect(saw_tether_field);
 
-    // Wait past 1.5s tether for yank & pull damage.
+    // Wait past 1.5s tether for yank & pull damage + area yank burst.
+    g.events.clearRetainingCapacity();
     c.runSim(g, 1.4);
     try std.testing.expect(foe_hp.hp < hp_after_hit);
     try std.testing.expect(c.posOf(g, foe).dist(c.posOf(g, p)) < 480);
+    var saw_yank_area = false;
+    for (g.events.items) |ev| if (ev == .area and ev.area.src.eql(p) and ev.area.variant == 0) {
+        saw_yank_area = true;
+    };
+    try std.testing.expect(saw_yank_area);
+    var tether_cleared = true;
+    for (g.fields.list) |f| if (f.kind == .tether and f.slot == 0 and f.owner.eql(p)) {
+        tether_cleared = false;
+    };
+    try std.testing.expect(tether_cleared);
 
     // Minion blocks Q before reaching hero behind it.
     g.w.get(p, .hero).?.cd[0] = 0;
@@ -845,8 +1015,23 @@ test "kled Q dismounted: pocket pistol knocks back and builds courage" {
     const start_x = c.posOf(g, p).x;
     const foe_hp0 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6700, .y = 7000 } } });
-    c.runSim(g, 0.6);
+    c.runSim(g, 0.05);
+    var saw_q2_telegraph = false;
+    var fq = g.w.query(&.{.fx});
+    while (fq.next()) |r| if (r.get(.fx).kind == .telegraph_cone) {
+        saw_q2_telegraph = true;
+    };
+    try std.testing.expect(saw_q2_telegraph);
 
+    c.runSim(g, 0.10);
+    var saw_pellet_variant = false;
+    var pq = g.w.query(&.{.proj});
+    while (pq.next()) |pr| if (pr.get(.proj).src.eql(p) and pr.get(.proj).vfx_slot == 0 and pr.get(.proj).vfx_variant == 1) {
+        saw_pellet_variant = true;
+    };
+    try std.testing.expect(saw_pellet_variant);
+
+    c.runSim(g, 0.49);
     try std.testing.expect(c.posOf(g, p).x < start_x - 100);
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0);
     try std.testing.expect(c.dynConst(h).f[0] > 0);
@@ -865,12 +1050,20 @@ test "kled W: 4 attacks with AS boost and 4th-hit percent current HP bonus" {
     c.runSim(g, 0.05);
     try std.testing.expect(g.w.get(p, .stats).?.as_pct > base_as + 0.5);
     try std.testing.expectEqual(@as(u8, 4), c.dynConst(h).u[2]);
+    const mod1 = modifyBasicAttack(g, p, h, foe);
+    try std.testing.expect(mod1.instant and mod1.vfx_slot == 1 and mod1.vfx_variant == 0);
 
+    g.events.clearRetainingCapacity();
     g.command(p, .{ .attack = foe });
     c.runSim(g, 3.0);
     g.command(p, .stop);
     try std.testing.expectEqual(@as(u8, 0), c.dynConst(h).u[2]);
     try std.testing.expect(h.cd[1] > 0);
+    var saw_w4_area = false;
+    for (g.events.items) |ev| if (ev == .area and ev.area.src.eql(p) and ev.area.variant == 1) {
+        saw_w4_area = true;
+    };
+    try std.testing.expect(saw_w4_area);
 }
 
 test "kled E: jousting dashes, damages, grants MS and recasts to marked target" {
@@ -883,21 +1076,38 @@ test "kled E: jousting dashes, damages, grants MS and recasts to marked target" 
     const foe_hp = g.w.get(foe, .health).?;
     const hp0 = foe_hp.hp;
 
+    g.events.clearRetainingCapacity();
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6900, .y = 7000 } } });
     c.runSim(g, 0.45);
     const hp1 = foe_hp.hp;
     try std.testing.expect(hp1 < hp0);
     try std.testing.expect(c.dynConst(h).recast.active());
+    var saw_e1_mark = false;
+    for (g.w.get(foe, .buffs).?.list) |bx| {
+        if (bx.kind == .stats and bx.src.eql(p) and @abs(bx.value - 1.0) < 0.02) saw_e1_mark = true;
+    }
+    try std.testing.expect(saw_e1_mark);
 
     // Move target slightly away, then recast E2 back onto marked target.
     g.teleport(foe, .{ .x = 7100, .y = 7000 });
     g.tick();
+    g.events.clearRetainingCapacity();
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6400, .y = 7000 } } });
     c.runSim(g, 0.5);
 
     try std.testing.expect(foe_hp.hp < hp1);
     try std.testing.expect(!c.dynConst(h).recast.active());
     try std.testing.expect(c.posOf(g, p).x > 6900);
+    var saw_e2_area = false;
+    for (g.events.items) |ev| if (ev == .area and ev.area.src.eql(p) and ev.area.variant == 1) {
+        saw_e2_area = true;
+    };
+    try std.testing.expect(saw_e2_area);
+    var mark_cleared = true;
+    for (g.w.get(foe, .buffs).?.list) |bx| {
+        if (bx.kind == .stats and bx.src.eql(p) and @abs(bx.value - 1.0) < 0.02) mark_cleared = false;
+    }
+    try std.testing.expect(mark_cleared);
 }
 
 test "kled R: charge grants shield, impacts first hero, and speeds allies on trail" {
@@ -912,12 +1122,26 @@ test "kled R: charge grants shield, impacts first hero, and speeds allies on tra
     const foe_hp0 = g.w.get(foe, .health).?.hp;
     const ally_ms0 = g.w.get(ally, .stats).?.ms;
 
+    g.events.clearRetainingCapacity();
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 8500, .y = 7000 } } });
     c.runSim(g, 0.1);
     try std.testing.expect(hp.shield > 300);
     try std.testing.expect(g.w.get(ally, .stats).?.ms > ally_ms0 * 1.2);
+    var saw_trail_zone = false;
+    var saw_wind_wall = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.slot == 3 and f.owner.eql(p)) saw_trail_zone = true;
+        if (f.kind == .block_proj and f.owner.eql(p)) saw_wind_wall = true;
+    }
+    try std.testing.expect(saw_trail_zone);
+    try std.testing.expect(!saw_wind_wall);
 
     c.runSim(g, 1.5);
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0);
     try std.testing.expect(c.posOf(g, p).x > 7100);
+    var saw_r_area = false;
+    for (g.events.items) |ev| if (ev == .area and ev.area.src.eql(p)) {
+        saw_r_area = true;
+    };
+    try std.testing.expect(saw_r_area);
 }

@@ -1,5 +1,6 @@
 //! Seraphine (萨勒芬妮): Stage Presence (Echo + Notes), Q High Note, W Surround Sound, E Beat Drop, R Encore.
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 const std = c.std;
 const Vec2 = c.Vec2;
 const Game = c.Game;
@@ -7,6 +8,7 @@ const Entity = c.Entity;
 
 const q_range: f32 = 900;
 const q_radius: f32 = 260;
+const q_speed: f32 = 1300;
 const w_radius: f32 = 800;
 const w_dur: f32 = 2.5;
 const e_range: f32 = 1300;
@@ -25,6 +27,7 @@ const tag_echo_w: u8 = 11;
 const tag_echo_e: u8 = 12;
 const tag_w_heal: u8 = 13;
 const tag_r_wave: u8 = 14;
+const tag_q_detonate: u8 = 15;
 
 pub const def: c.data.HeroDef = .{
     .name = "萨勒芬妮",
@@ -70,6 +73,7 @@ pub const def: c.data.HeroDef = .{
             .dtype = .magic,
             .range = q_range,
             .radius = q_radius,
+            .speed = q_speed,
             .windup = 0.25,
             .recover = 0.15,
         },
@@ -123,7 +127,7 @@ pub const def: c.data.HeroDef = .{
             .radius = r_width,
             .speed = r_speed,
             .pierce = true,
-            .windup = 0.40,
+            .windup = 0.50,
             .recover = 0.20,
         },
     },
@@ -184,6 +188,8 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             if (ctx.g.fields.spawnGroundZone(ctx.e, team, ctx.cursor, 10, echo_delay + 0.10, 0, 0, .magic)) |idx| {
                 ctx.g.fields.list[idx].tag = tag;
                 ctx.g.fields.list[idx].arm_t = @floatFromInt(rank);
+                ctx.g.fields.list[idx].no_vfx = true;
+                ctx.g.fields.list[idx].slot = slot;
             }
         } else {
             d.u[0] += 1;
@@ -193,7 +199,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (slot) {
         0 => fireQ(ctx.g, ctx.e, rank, ctx.cursor, ctx.stats),
-        1 => fireW(ctx.g, ctx.e, rank, ctx.stats),
+        1 => fireW(ctx.g, ctx.e, rank, ctx.stats, false),
         2 => fireE(ctx.g, ctx.e, rank, ctx.cursor, ctx.stats),
         3 => fireR(ctx.g, ctx.e, rank, ctx.cursor, ctx.stats),
         else => {},
@@ -217,6 +223,30 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         if (g.w.get(e, .buffs)) |b| {
             if (!b.has(.empower)) d.u[1] = 0;
         }
+    }
+
+    // Emit windup telegraphs for E (slot 2) and R (slot 3).
+    if (h.cast.slot == 2 or h.cast.slot == 3) {
+        const want: u8 = h.cast.slot + 1;
+        if (d.u[2] != want) {
+            d.u[2] = want;
+            const my_pos = c.posOf(g, e);
+            const cast_dir = c.dirTo(my_pos, h.cast.at);
+            const ab = &def.abilities[h.cast.slot];
+            const tel_col = if (h.cast.slot == 2) style.vfx_pal.ice else style.vfx_pal.aqua;
+            g.fx(my_pos, .{
+                .kind = .telegraph_rect,
+                .dur = h.cast.t + c.dt,
+                .radius = ab.range,
+                .width = ab.radius,
+                .dir = cast_dir.angle(),
+                .to = my_pos.add(cast_dir.mul(ab.range)),
+                .team = c.teamOf(g, e),
+                .color = tel_col,
+            });
+        }
+    } else {
+        d.u[2] = 0;
     }
 
     const st = if (g.w.get(e, .stats)) |s| s.* else c.data.Stats{};
@@ -255,12 +285,33 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
                     f.* = .{};
                     if (g.aliveUnit(e) == null) continue;
                     grantNearbyNotes(g, e, h);
+                    const my_p = c.posOf(g, e);
+                    const cast_ang = c.dirTo(my_p, target).angle();
                     switch (tag) {
-                        tag_echo_q => fireQ(g, e, rank, target, st),
-                        tag_echo_w => fireW(g, e, rank, st),
-                        tag_echo_e => fireE(g, e, rank, target, st),
+                        tag_echo_q => {
+                            g.emit(.{ .cast = .{ .src = e, .slot = 0, .p = my_p, .dir = cast_ang, .a = &def.abilities[0] } });
+                            fireQ(g, e, rank, target, st);
+                        },
+                        tag_echo_w => {
+                            g.emit(.{ .cast = .{ .src = e, .slot = 1, .p = my_p, .dir = cast_ang, .a = &def.abilities[1] } });
+                            fireW(g, e, rank, st, true);
+                        },
+                        tag_echo_e => {
+                            g.emit(.{ .cast = .{ .src = e, .slot = 2, .p = my_p, .dir = cast_ang, .a = &def.abilities[2] } });
+                            fireE(g, e, rank, target, st);
+                        },
                         else => {},
                     }
+                }
+            },
+            tag_q_detonate => {
+                if (f.left <= 0.10) {
+                    const rank: u8 = @max(@as(u8, 1), @as(u8, @intFromFloat(f.arm_t)));
+                    const center = f.p;
+                    const ang = f.p2.angle();
+                    f.* = .{};
+                    if (g.aliveUnit(e) == null) continue;
+                    detonateQ(g, e, rank, center, ang, st);
                 }
             },
             tag_w_heal => {
@@ -355,9 +406,49 @@ fn grantNearbyNotes(g: *Game, e: Entity, h: *c.comp.Hero) void {
     }
 }
 
-fn fireQ(g: *Game, e: Entity, rank: u8, cursor: Vec2, st: c.data.Stats) void {
+fn fireQ(g: *Game, e: Entity, rank: u8, cursor: Vec2, _: c.data.Stats) void {
     const p = c.posOf(g, e);
     const center = clampTarget(p, cursor, q_range);
+    const team = c.teamOf(g, e);
+    const dir = c.dirTo(p, center);
+    const dist = @max(10.0, p.dist(center));
+    const flight_t = @max(0.18, dist / q_speed);
+    _ = c.projectile.spawnLinear(g, .{
+        .src = e,
+        .team = team,
+        .start = p,
+        .dir = dir,
+        .speed = dist / flight_t,
+        .range = dist,
+        .width = 24,
+        .dmg = 0,
+        .no_collide = true,
+        .blockable = false,
+        .reflectable = false,
+        .arc_h = 1.35,
+        .ability = &def.abilities[0],
+        .vfx_slot = 0,
+        .color = style.vfx_pal.ice,
+    });
+    g.fx(center, .{
+        .kind = .telegraph_ring,
+        .dur = flight_t,
+        .radius = q_radius,
+        .inner = 0,
+        .team = team,
+        .color = style.vfx_pal.ice,
+    });
+    if (g.fields.spawnGroundZone(e, team, center, q_radius, flight_t + 0.10, 0, 0, .magic)) |idx| {
+        const f = &g.fields.list[idx];
+        f.tag = tag_q_detonate;
+        f.slot = 0;
+        f.no_vfx = true;
+        f.arm_t = @floatFromInt(rank);
+        f.p2 = dir;
+    }
+}
+
+fn detonateQ(g: *Game, e: Entity, rank: u8, center: Vec2, dir_angle: f32, st: c.data.Stats) void {
     const team = c.teamOf(g, e);
     const base_dmg = 60.0 + 25.0 * @as(f32, @floatFromInt(rank - 1)) + 0.50 * st.ap;
     const targets = c.effect.queryCircle(g, e, team, center, q_radius, .{});
@@ -376,24 +467,38 @@ fn fireQ(g: *Game, e: Entity, rank: u8, cursor: Vec2, st: c.data.Stats) void {
             .style = .zone_magic,
         });
     }
-    g.fx(center, .{ .kind = .burst, .dur = 0.35, .radius = q_radius, .color = def.abilities[0].color });
+    g.emit(.{ .area = .{ .p = center, .dir = dir_angle, .radius = q_radius, .a = &def.abilities[0], .src = e } });
 }
 
-fn fireW(g: *Game, e: Entity, rank: u8, st: c.data.Stats) void {
+fn shieldUnitWithSrc(g: *Game, src: Entity, dst: Entity, amount: f32, dur: f32) void {
+    if (amount <= 0 or dur <= 0 or g.aliveUnit(dst) == null) return;
+    const b = g.w.get(dst, .buffs) orelse return;
+    const amp: f32 = if (g.w.get(dst, .hero)) |dh| c.items.shieldAmp(dh) else 1.0;
+    b.add(.{ .kind = .shield, .value = amount * amp, .time = dur, .dur = dur, .src = src });
+    if (g.w.get(dst, .health)) |hp| {
+        var total: f32 = 0;
+        for (b.list) |x| if (x.kind == .shield and x.value > 0 and x.time > 0) {
+            total += x.value;
+        };
+        hp.shield = total;
+    }
+}
+
+fn fireW(g: *Game, e: Entity, rank: u8, st: c.data.Stats, echo_cast: bool) void {
     const p = c.posOf(g, e);
     const team = c.teamOf(g, e);
     const shield_val = 60.0 + 20.0 * @as(f32, @floatFromInt(rank - 1)) + 0.20 * st.ap;
     const self_ms = 0.20 + 0.02 * (st.ap / 100.0);
     const ally_ms = 0.08 + 0.008 * (st.ap / 100.0);
 
-    c.effect.shieldUnit(g, e, shield_val, w_dur);
+    shieldUnitWithSrc(g, e, e, shield_val, w_dur);
     if (g.w.get(e, .buffs)) |b| {
         b.add(.{ .kind = .ms, .value = self_ms, .time = w_dur, .src = e });
     }
     for (g.heroes[team]) |ally| {
         if (ally.eql(e) or g.aliveUnit(ally) == null) continue;
         if (c.posOf(g, ally).dist(p) <= w_radius) {
-            c.effect.shieldUnit(g, ally, shield_val, w_dur);
+            shieldUnitWithSrc(g, e, ally, shield_val, w_dur);
             if (g.w.get(ally, .buffs)) |ab| {
                 ab.add(.{ .kind = .ms, .value = ally_ms, .time = w_dur, .src = e });
             }
@@ -403,8 +508,10 @@ fn fireW(g: *Game, e: Entity, rank: u8, st: c.data.Stats) void {
     if (g.fields.spawnGroundZone(e, team, p, w_radius, w_dur + 0.10, 0, 0, .magic)) |idx| {
         g.fields.list[idx].tag = tag_w_heal;
         g.fields.list[idx].arm_t = @floatFromInt(rank);
+        g.fields.list[idx].slot = 1;
+        g.fields.list[idx].no_vfx = true;
     }
-    g.fx(p, .{ .kind = .ring, .dur = 0.45, .radius = w_radius, .color = def.abilities[1].color });
+    g.emit(.{ .area = .{ .p = p, .dir = 0, .radius = w_radius, .a = &def.abilities[1], .src = e, .variant = if (echo_cast) 1 else 0 } });
 }
 
 fn resolveWHeal(g: *Game, e: Entity, rank: u8, st: c.data.Stats) void {
@@ -413,12 +520,19 @@ fn resolveWHeal(g: *Game, e: Entity, rank: u8, st: c.data.Stats) void {
     const base_heal = 35.0 + 10.0 * @as(f32, @floatFromInt(rank - 1)) + 0.15 * st.ap;
     for (g.heroes[team]) |ally| {
         if (g.aliveUnit(ally) == null) continue;
-        if (c.posOf(g, ally).dist(p) > w_radius) continue;
+        const ap = c.posOf(g, ally);
+        if (ap.dist(p) > w_radius) continue;
         const hp = g.w.get(ally, .health) orelse continue;
         const missing = @max(0.0, hp.max - hp.hp);
         _ = c.effect.healUnit(g, e, ally, base_heal + missing * 0.06);
+        g.emit(.{ .area = .{ .p = ap, .dir = 0, .radius = 120, .a = &def.abilities[1], .src = e, .variant = 2 } });
+        if (!ally.eql(e)) {
+            if (g.fields.spawnTether(e, ally, team, p, 0, 0.42, 0, .magic)) |tidx| {
+                g.fields.list[tidx].slot = 1;
+                g.fields.list[tidx].resolve_pull = false;
+            }
+        }
     }
-    g.fx(p, .{ .kind = .ring, .dur = 0.4, .radius = w_radius, .color = def.abilities[1].color });
 }
 
 fn fireE(g: *Game, e: Entity, rank: u8, cursor: Vec2, st: c.data.Stats) void {
@@ -438,7 +552,8 @@ fn fireE(g: *Game, e: Entity, rank: u8, cursor: Vec2, st: c.data.Stats) void {
         .dtype = .magic,
         .pierce = true,
         .ability = &def.abilities[2],
-        .color = def.abilities[2].color,
+        .vfx_slot = 2,
+        .color = style.vfx_pal.ice,
     });
 }
 
@@ -450,14 +565,35 @@ fn fireR(g: *Game, e: Entity, rank: u8, cursor: Vec2, st: c.data.Stats) void {
     const charm_dur = 1.25 + 0.25 * @as(f32, @floatFromInt(rank - 1));
     const wave_dur = r_range / r_speed + 0.25;
 
+    const proj_ent = c.projectile.spawnLinear(g, .{
+        .src = e,
+        .team = team,
+        .start = p,
+        .dir = dir,
+        .speed = r_speed,
+        .range = r_range,
+        .width = r_width,
+        .dmg = 0,
+        .pierce = true,
+        .no_collide = true,
+        .blockable = false,
+        .reflectable = false,
+        .ability = &def.abilities[3],
+        .vfx_slot = 3,
+        .color = style.vfx_pal.rose,
+    });
+
     if (g.fields.spawnGroundZone(e, team, p, r_width, wave_dur, 0, dmg, .magic)) |idx| {
         const f = &g.fields.list[idx];
         f.tag = tag_r_wave;
+        f.slot = 3;
+        f.no_vfx = true;
+        f.anchor_ent = proj_ent;
         f.p2 = dir;
+        f.offset = .{ .x = r_range, .y = r_range * 3.0 };
         f.arm_t = -80.0;
         f.cc_dur = charm_dur;
     }
-    g.fx(p.add(dir.mul(r_range * 0.5)), .{ .kind = .arrow, .dur = 0.65, .radius = r_range, .dir = dir.angle(), .width = r_width, .color = def.abilities[3].color });
 }
 
 fn stepRWave(g: *Game, e: Entity, h: *c.comp.Hero, f: *c.field.Field) void {
@@ -465,11 +601,13 @@ fn stepRWave(g: *Game, e: Entity, h: *c.comp.Hero, f: *c.field.Field) void {
         f.* = .{};
         return;
     }
+    const max_d = f.offset.x;
     const prev_d = f.arm_t;
-    const next_d = @min(r_range, @max(0.0, prev_d) + r_speed * c.dt);
+    const next_d = @min(max_d, @max(0.0, prev_d) + r_speed * c.dt);
     const dir = f.p2;
     const perp = Vec2.init(-dir.y, dir.x);
     const team = f.team;
+    var extended = false;
 
     var q = g.w.query(&.{ .unit, .pos, .health });
     while (q.next()) |r| {
@@ -486,6 +624,8 @@ fn stepRWave(g: *Game, e: Entity, h: *c.comp.Hero, f: *c.field.Field) void {
                 const d = c.dyn(h);
                 d.u[1] = @min(max_notes, d.u[1] +| 4);
                 if (g.w.get(e, .buffs)) |sb| sb.add(.{ .kind = .empower, .value = 1, .time = note_dur, .src = e });
+                g.emit(.{ .area = .{ .p = up, .dir = dir.angle(), .radius = 120, .a = &def.abilities[3], .src = e, .variant = 2 } });
+                extended = true;
             }
             continue;
         }
@@ -510,10 +650,26 @@ fn stepRWave(g: *Game, e: Entity, h: *c.comp.Hero, f: *c.field.Field) void {
         });
         _ = c.effect.applyCc(g, e, r.e, .charm, f.cc_dur, 1.0);
         _ = c.effect.applyCc(g, e, r.e, .slow, f.cc_dur, 0.40);
+        g.emit(.{ .area = .{ .p = up, .dir = dir.angle(), .radius = 140, .a = &def.abilities[3], .src = e, .variant = 1 } });
+        if (u.kind == .hero) extended = true;
+    }
+
+    if (extended) {
+        const new_max = @min(f.offset.y, @max(f.offset.x, next_d + r_range));
+        if (new_max > f.offset.x) {
+            f.offset.x = new_max;
+            const rem = new_max - next_d;
+            f.left = @max(f.left, rem / r_speed + 0.25);
+            if (!f.anchor_ent.isNone()) {
+                if (g.w.get(f.anchor_ent, .proj)) |pr| {
+                    pr.left = @max(pr.left, rem);
+                }
+            }
+        }
     }
 
     f.arm_t = next_d;
-    if (next_d >= r_range) f.* = .{};
+    if (next_d >= f.offset.x) f.* = .{};
 }
 
 test "seraphine Q missing-hp amp and Echo double cast" {
@@ -528,9 +684,16 @@ test "seraphine Q missing-hp amp and Echo double cast" {
 
     const fhp = g.w.get(foe, .health).?;
     const full_before = fhp.hp;
-    // Cast Q (Echo 0 -> 1)
+    // Cast Q (Echo 0 -> 1); emits telegraph_ring during flight before detonation
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = .{ .x = 6900, .y = 7000 } } });
-    c.runSim(g, 0.6);
+    c.runSim(g, 0.35);
+    var saw_q_ring = false;
+    var fq = g.w.query(&.{.fx});
+    while (fq.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring and fr.get(.fx).radius == q_radius) {
+        saw_q_ring = true;
+    };
+    try std.testing.expect(saw_q_ring);
+    c.runSim(g, 0.50);
     const dmg_full = full_before - fhp.hp;
     try std.testing.expect(dmg_full > 50);
 
@@ -539,7 +702,7 @@ test "seraphine Q missing-hp amp and Echo double cast" {
     h.cd[0] = 0;
     const low_before = fhp.hp;
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = .{ .x = 6900, .y = 7000 } } });
-    c.runSim(g, 0.6);
+    c.runSim(g, 0.85);
     const dmg_low = low_before - fhp.hp;
     try std.testing.expect(dmg_low > dmg_full * 1.4);
     try std.testing.expectEqual(@as(u8, 2), c.dynConst(h).u[0]);
@@ -549,7 +712,7 @@ test "seraphine Q missing-hp amp and Echo double cast" {
     h.cd[0] = 0;
     const echo_before = fhp.hp;
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = .{ .x = 6900, .y = 7000 } } });
-    c.runSim(g, 0.9);
+    c.runSim(g, 1.15);
     try std.testing.expectEqual(@as(u8, 0), c.dynConst(h).u[0]);
     try std.testing.expect(echo_before - fhp.hp > dmg_full * 1.8);
 }
@@ -570,15 +733,22 @@ test "seraphine E slows then Echo E roots, W shields and heals, R charms and gra
     const my_hp = g.w.get(g.player, .health).?;
     my_hp.hp = my_hp.max * 0.6;
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = .{ .x = 6900, .y = 7000 } } });
-    c.runSim(g, 0.5);
+    c.runSim(g, 0.8);
     g.command(g.player, .{ .cast = .{ .slot = 1, .at = .{ .x = 6400, .y = 7000 } } });
     c.runSim(g, 0.4);
     try std.testing.expect(my_hp.shield > 0);
     try std.testing.expectEqual(@as(u8, 2), c.dynConst(h).u[0]);
 
-    // Echo E slows on first wave and roots on second wave
+    // Echo E emits telegraph_rect during windup, slows on first wave and roots on second wave
     g.command(g.player, .{ .cast = .{ .slot = 2, .at = .{ .x = 6900, .y = 7000 } } });
-    c.runSim(g, 1.2);
+    c.runSim(g, 0.12);
+    var saw_e_rect = false;
+    var fq_e = g.w.query(&.{.fx});
+    while (fq_e.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect and fr.get(.fx).radius == e_range) {
+        saw_e_rect = true;
+    };
+    try std.testing.expect(saw_e_rect);
+    c.runSim(g, 1.1);
     const fb = g.w.get(foe, .buffs).?;
     try std.testing.expect(fb.has(.root));
 
@@ -588,10 +758,17 @@ test "seraphine E slows then Echo E roots, W shields and heals, R charms and gra
     try std.testing.expect(my_hp.hp > hp_before_heal);
     try std.testing.expect(h.healing_done > 40);
 
-    // Cast R through ally and foe
+    // Cast R through ally and foe: emits telegraph_rect during windup, extends, charms & grants notes
     c.dyn(h).u[1] = 0;
     g.command(g.player, .{ .cast = .{ .slot = 3, .at = .{ .x = 6900, .y = 7000 } } });
-    c.runSim(g, 1.2);
+    c.runSim(g, 0.15);
+    var saw_r_rect = false;
+    var fq_r = g.w.query(&.{.fx});
+    while (fq_r.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect and fr.get(.fx).radius == r_range) {
+        saw_r_rect = true;
+    };
+    try std.testing.expect(saw_r_rect);
+    c.runSim(g, 1.15);
     try std.testing.expect(c.dynConst(h).u[1] >= 4);
     try std.testing.expect(fb.has(.charm));
 }

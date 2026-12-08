@@ -1,5 +1,6 @@
 //! Leona — The Radiant Dawn: tanky engage support with Sunlight marks, Q stun, W mitigation/explosion, E blade dash, and R Solar Flare.
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 const std = c.std;
 const Vec2 = c.Vec2;
 const Game = c.Game;
@@ -15,6 +16,12 @@ const idx_q_rank: usize = 1;
 const idx_w_active: usize = 2;
 const idx_w_rank: usize = 3;
 const idx_w_dr_pct: usize = 4;
+const idx_e_telegraph: usize = 5;
+
+const idx_e_timer: usize = 0;
+const idx_e_dash_fx: usize = 1;
+const idx_e_start: usize = 0;
+const idx_e_end: usize = 1;
 
 const sunlight_dur: f32 = 2.5;
 const q_buff_dur: f32 = 6.0;
@@ -38,8 +45,8 @@ const r_center_radius: f32 = 135.0;
 const r_cc_dur: f32 = 1.75;
 const r_slow_amt: f32 = 0.80;
 
-const tag_e_blade: u8 = 11;
 const tag_r_flare: u8 = 12;
+const tag_w_shield: u8 = 13;
 
 pub const def: c.data.HeroDef = .{
     .name = "蕾欧娜",
@@ -121,7 +128,7 @@ pub const def: c.data.HeroDef = .{
             .range = e_range,
             .radius = e_width,
             .speed = e_speed,
-            .windup = 0.2,
+            .windup = 0.25,
             .recover = 0.1,
         },
         .{
@@ -221,6 +228,9 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
         if (!tu.kind.structure()) {
             _ = c.effect.applyCc(g, e, target, .stun, q_stun_dur, 0);
             applySunlight(g, e, target);
+            const tp = c.posOf(g, target);
+            const dir_ang = c.dirTo(c.posOf(g, e), tp).angle();
+            g.emit(.{ .area = .{ .p = tp, .dir = dir_ang, .radius = 150, .a = &def.abilities[slot_q], .src = e } });
         }
     }
 }
@@ -257,33 +267,32 @@ pub fn onHurt(g: *Game, e: Entity, h: *c.comp.Hero, max_hp: f32, dealt: f32, dty
 }
 
 pub fn onDeath(g: *Game, e: Entity, h: *c.comp.Hero) void {
-    _ = g;
-    _ = e;
     h.kit.dyn.u[idx_q_active] = 0;
     h.kit.dyn.u[idx_w_active] = 0;
     h.kit.dyn.u[idx_w_dr_pct] = 0;
+    h.kit.dyn.u[idx_e_telegraph] = 0;
+    h.kit.dyn.f[idx_e_timer] = 0;
+    h.kit.dyn.f[idx_e_dash_fx] = 0;
+    g.fields.clearSlot(g, e, slot_w);
 }
 
 pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *c.comp.Hero, tu: *const c.comp.Unit, dealt: f32, flags: c.comp.DamageFlags) void {
-    _ = h;
     _ = dealt;
     if (!flags.ability or flags.proc or tu.kind.structure()) return;
     applySunlight(g, src, dst);
-    if (tu.kind != .hero) return;
+    if (tu.kind != .hero or h.kit.dyn.f[idx_e_timer] <= 0) return;
 
     const dst_pos = c.posOf(g, dst);
-    for (g.fields.list) |f| {
-        if (f.kind != .ground_zone or f.left <= 0 or !f.owner.eql(src) or f.tag != tag_e_blade) continue;
-        if (Vec2.segDist(dst_pos, f.p, f.p2) <= e_width + tu.radius + 30.0) {
-            _ = c.effect.applyCc(g, src, dst, .root, e_root_dur, 0);
-            _ = c.effect.dashUnit(g, src, .{
-                .cursor = dst_pos,
-                .range = e_range + 150.0,
-                .speed = e_dash_speed,
-                .wall_mode = .free,
-            });
-            break;
-        }
+    if (Vec2.segDist(dst_pos, h.kit.dyn.pt[idx_e_start], h.kit.dyn.pt[idx_e_end]) <= e_width + tu.radius + 30.0) {
+        _ = c.effect.applyCc(g, src, dst, .root, e_root_dur, 0);
+        _ = c.effect.dashUnit(g, src, .{
+            .cursor = dst_pos,
+            .range = e_range + 150.0,
+            .speed = e_dash_speed,
+            .wall_mode = .free,
+        });
+        const dir_ang = c.dirTo(c.posOf(g, src), dst_pos).angle();
+        g.emit(.{ .area = .{ .p = dst_pos, .dir = dir_ang, .radius = 135, .a = &def.abilities[slot_e], .src = src } });
     }
 }
 
@@ -312,7 +321,11 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     b.add(.{ .kind = .stats, .time = w_dur, .src = e });
                 }
             }
-            g.fx(p, .{ .kind = .ring, .dur = 0.4, .radius = w_radius, .color = ctx.spell.def.color });
+            g.fields.clearSlot(g, e, slot_w);
+            if (g.fields.spawnGroundZone(e, team, p, 145.0, w_dur + c.dt * 2.0, 0, 0, .magic)) |idx| {
+                g.fields.list[idx].tag = tag_w_shield;
+                g.fields.list[idx].slot = slot_w;
+            }
         },
         slot_e => {
             const dir = c.dirTo(p, ctx.cursor);
@@ -320,18 +333,25 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const start = p.add(dir.mul(rad));
             const end = start.add(dir.mul(e_range));
             _ = c.fireBolt(g, e, ctx.cursor, ctx.spell.def, ctx.dmg, e_speed, e_range, e_width, true);
-            if (g.fields.spawnGroundZone(e, team, start, e_width, e_range / e_speed + c.dt * 2.0, 0, 0, .magic)) |idx| {
-                g.fields.list[idx].p2 = end;
-                g.fields.list[idx].tag = tag_e_blade;
-            }
+            h.kit.dyn.pt[idx_e_start] = start;
+            h.kit.dyn.pt[idx_e_end] = end;
+            h.kit.dyn.f[idx_e_timer] = e_range / e_speed + c.dt * 2.0;
         },
         slot_r => {
             const delta = ctx.cursor.sub(p);
             const target = if (delta.len() > 1200.0) p.add(delta.norm().mul(1200.0)) else ctx.cursor;
-            if (g.fields.spawnGroundZone(e, team, target, r_outer_radius, r_delay + c.dt * 2.0, 0, ctx.dmg, .magic)) |idx| {
+            if (g.fields.spawnGroundZone(e, team, target, r_center_radius, r_delay + c.dt * 2.0, 0, ctx.dmg, .magic)) |idx| {
                 g.fields.list[idx].tag = tag_r_flare;
+                g.fields.list[idx].slot = slot_r;
             }
-            g.fx(target, .{ .kind = .ring, .dur = r_delay, .radius = r_outer_radius, .color = ctx.spell.def.color });
+            g.fx(target, .{
+                .kind = .telegraph_ring,
+                .dur = r_delay,
+                .radius = r_outer_radius,
+                .inner = r_center_radius,
+                .team = team,
+                .color = style.gold,
+            });
         },
         else => {},
     }
@@ -341,23 +361,59 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const team = c.teamOf(g, e);
     const p = c.posOf(g, e);
 
+    // Emit E linear telegraph during windup.
+    if (h.cast.slot == slot_e and h.cast.t > 0) {
+        if (h.kit.dyn.u[idx_e_telegraph] == 0) {
+            h.kit.dyn.u[idx_e_telegraph] = 1;
+            const dir = c.dirTo(p, h.cast.at);
+            const rad: f32 = if (g.w.get(e, .unit)) |u| u.radius else 0;
+            const start = p.add(dir.mul(rad));
+            g.fx(start, .{
+                .kind = .telegraph_rect,
+                .dur = h.cast.t + c.dt,
+                .radius = e_range,
+                .width = e_width,
+                .dir = dir.angle(),
+                .to = start.add(dir.mul(e_range)),
+                .team = team,
+                .color = style.gold,
+            });
+        }
+    } else {
+        h.kit.dyn.u[idx_e_telegraph] = 0;
+    }
+
+    if (h.kit.dyn.f[idx_e_timer] > 0) {
+        h.kit.dyn.f[idx_e_timer] = @max(0.0, h.kit.dyn.f[idx_e_timer] - c.dt);
+    }
+    h.kit.dyn.f[idx_e_dash_fx] = if (g.w.get(e, .mover)) |m| m.dash_t else 0;
+
     // Expire Q empower when buff runs out.
     if (h.kit.dyn.u[idx_q_active] != 0) {
         const b = g.w.get(e, .buffs);
         if (b == null or !b.?.has(.empower)) h.kit.dyn.u[idx_q_active] = 0;
     }
 
-    // Expire W shield and trigger Solar explosion at end of 3s duration.
-    if (h.kit.dyn.u[idx_w_active] != 0 and !hasSelfMarker(g, e)) {
-        h.kit.dyn.u[idx_w_active] = 0;
-        h.kit.dyn.u[idx_w_dr_pct] = 0;
-        const dmg = wExplosionDamage(g, e, h);
-        const targets = c.effect.queryCircle(g, e, team, p, w_radius, .{});
-        for (targets.slice()) |dst| {
-            g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .brawl_w });
-            applySunlight(g, e, dst);
+    // Keep W Eclipse dome centered on Leona; trigger Solar explosion at end of 3s duration.
+    if (h.kit.dyn.u[idx_w_active] != 0) {
+        if (hasSelfMarker(g, e)) {
+            for (&g.fields.list) |*f| {
+                if (f.kind == .ground_zone and f.owner.eql(e) and f.tag == tag_w_shield) {
+                    f.p = p;
+                }
+            }
+        } else {
+            h.kit.dyn.u[idx_w_active] = 0;
+            h.kit.dyn.u[idx_w_dr_pct] = 0;
+            g.fields.clearSlot(g, e, slot_w);
+            const dmg = wExplosionDamage(g, e, h);
+            const targets = c.effect.queryCircle(g, e, team, p, w_radius, .{});
+            for (targets.slice()) |dst| {
+                g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .brawl_w });
+                applySunlight(g, e, dst);
+            }
+            g.emit(.{ .area = .{ .p = p, .dir = 0, .radius = w_radius, .a = &def.abilities[slot_w], .src = e } });
         }
-        g.fx(p, .{ .kind = .burst, .dur = 0.4, .radius = w_radius, .color = def.abilities[slot_w].color });
     }
 
     // Detonate Solar Flare after 0.625s delay.
@@ -380,7 +436,7 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
                 _ = c.effect.applyCc(g, e, dst, .slow, r_cc_dur, r_slow_amt);
             }
         }
-        g.fx(center, .{ .kind = .burst, .dur = 0.55, .radius = r_outer_radius, .color = def.abilities[slot_r].color });
+        g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = r_outer_radius, .a = &def.abilities[slot_r], .src = e } });
     }
 
     // Trigger Sunlight marks when an ally damages a marked enemy.
@@ -399,7 +455,7 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         mark.* = .{};
         tb.settle();
         g.hit(.{ .src = e, .dst = r.e, .amount = proc_dmg, .dtype = .magic, .flags = .{ .proc = true }, .style = .brawl_r });
-        g.fx(r.get(.pos).p, .{ .kind = .burst, .dur = 0.25, .radius = 90, .color = def.color });
+        g.fx(r.get(.pos).p, .{ .kind = .burst, .dur = 0.25, .radius = 90, .color = style.gold });
     }
 }
 
@@ -481,6 +537,7 @@ test "leona Q grants +50 range, bonus magic damage, and 1s stun" {
     try std.testing.expectEqual(@as(f32, 50.0), extraRange(h));
 
     const hp_before = g.w.get(foe, .health).?.hp;
+    g.events.clearRetainingCapacity();
     g.command(g.player, .{ .attack = foe });
     c.runSim(g, 0.55);
     g.command(g.player, .stop);
@@ -488,6 +545,11 @@ test "leona Q grants +50 range, bonus magic damage, and 1s stun" {
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp_before);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
     try std.testing.expectEqual(@as(f32, 0.0), extraRange(h));
+    var saw_q_area = false;
+    for (g.events.items) |ev| {
+        if (ev == .area and ev.area.a.style == .brawl_q) saw_q_area = true;
+    }
+    try std.testing.expect(saw_q_area);
 }
 
 test "leona W grants bonus armor/mr, damage reduction up to 50%, and explodes after 3s" {
@@ -506,6 +568,12 @@ test "leona W grants bonus armor/mr, damage reduction up to 50%, and explodes af
     c.runSim(g, 0.3);
     g.tick();
 
+    var saw_w_field = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.owner.eql(g.player) and f.slot == slot_w) saw_w_field = true;
+    }
+    try std.testing.expect(saw_w_field);
+
     const w_armor = g.w.get(g.player, .stats).?.armor;
     const w_mr = g.w.get(g.player, .stats).?.mr;
     try std.testing.expect(w_armor >= base_armor + 50.0 - 0.1);
@@ -520,10 +588,16 @@ test "leona W grants bonus armor/mr, damage reduction up to 50%, and explodes af
     try std.testing.expect(damageMult(g, g.player, h, .magic) < 0.70);
 
     const foe_hp_before = g.w.get(foe, .health).?.hp;
+    g.events.clearRetainingCapacity();
     c.runSim(g, 3.0);
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp_before);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stats));
     try std.testing.expect(g.w.get(g.player, .stats).?.armor < w_armor);
+    var saw_w_area = false;
+    for (g.events.items) |ev| {
+        if (ev == .area and ev.area.a.style == .brawl_w) saw_w_area = true;
+    }
+    try std.testing.expect(saw_w_area);
 }
 
 test "leona E damages creeps and dashes + roots enemy hero" {
@@ -544,14 +618,28 @@ test "leona E damages creeps and dashes + roots enemy hero" {
     const foe_hp_before = g.w.get(foe, .health).?.hp;
     const creep_hp_before = g.w.get(creep, .health).?.hp;
 
+    g.events.clearRetainingCapacity();
     g.command(g.player, .{ .cast = .{ .slot = slot_e, .at = .{ .x = 7000, .y = 7000 } } });
-    c.runSim(g, 0.9);
+    c.runSim(g, 0.12);
+    var saw_e_telegraph = false;
+    var fq_e = g.w.query(&.{.fx});
+    while (fq_e.next()) |row| {
+        if (row.get(.fx).kind == .telegraph_rect) saw_e_telegraph = true;
+    }
+    try std.testing.expect(saw_e_telegraph);
+
+    c.runSim(g, 0.72);
     g.command(g.player, .stop);
 
     try std.testing.expect(g.w.get(creep, .health).?.hp < creep_hp_before);
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp_before);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.root));
     try std.testing.expect(c.posOf(g, g.player).dist(c.posOf(g, foe)) < 200.0);
+    var saw_e_area = false;
+    for (g.events.items) |ev| {
+        if (ev == .area and ev.area.a.style == .brawl_e) saw_e_area = true;
+    }
+    try std.testing.expect(saw_e_area);
 }
 
 test "leona R delays 0.625s, stuns center, and slows 80% outer" {
@@ -567,14 +655,32 @@ test "leona R delays 0.625s, stuns center, and slows 80% outer" {
     const c_before = g.w.get(foe_center, .health).?.hp;
     const o_before = g.w.get(foe_outer, .health).?.hp;
 
+    g.events.clearRetainingCapacity();
     g.command(g.player, .{ .cast = .{ .slot = slot_r, .at = .{ .x = 6900, .y = 7000 } } });
     c.runSim(g, 0.45);
     // Still delayed at 0.45s (0.25s windup + 0.625s delay = 0.875s total).
     try std.testing.expect(g.w.get(foe_center, .health).?.hp >= c_before - 1.0);
+    var saw_r_telegraph = false;
+    var fq_r = g.w.query(&.{.fx});
+    while (fq_r.next()) |row| {
+        const fx_r = row.get(.fx);
+        if (fx_r.kind == .telegraph_ring and fx_r.inner == r_center_radius) saw_r_telegraph = true;
+    }
+    try std.testing.expect(saw_r_telegraph);
+    var saw_r_field = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.owner.eql(g.player) and f.slot == slot_r) saw_r_field = true;
+    }
+    try std.testing.expect(saw_r_field);
 
     c.runSim(g, 0.65);
     try std.testing.expect(g.w.get(foe_center, .health).?.hp < c_before);
     try std.testing.expect(g.w.get(foe_outer, .health).?.hp < o_before);
     try std.testing.expect(g.w.get(foe_center, .buffs).?.has(.stun));
     try std.testing.expect(g.w.get(foe_outer, .buffs).?.has(.slow));
+    var saw_r_area = false;
+    for (g.events.items) |ev| {
+        if (ev == .area and ev.area.a.style == .brawl_r) saw_r_area = true;
+    }
+    try std.testing.expect(saw_r_area);
 }

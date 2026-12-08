@@ -33,7 +33,7 @@ pub const Kind = enum(u8) {
     terrain_wall,
 };
 
-pub const Shape = enum(u8) { circle, segment };
+pub const Shape = enum(u8) { circle, segment, wall_contour };
 
 pub const CorpseData = struct {
     kind: data.HeroKind = .warden,
@@ -55,6 +55,8 @@ pub const Field = struct {
     left: f32 = 0,
     dur: f32 = 0,
     follow_owner: bool = false,
+    follow_target: bool = false,
+    anchor_ent: Entity = .none,
     offset: Vec2 = .{},
     half_width: f32 = 0,
     reflect_mult: f32 = 1.0,
@@ -65,15 +67,55 @@ pub const Field = struct {
     tick_acc: f32 = 0,
     corpse: CorpseData = .{},
     arm_t: f32 = 0,
+    fuse_dur: f32 = 0,
+    fuse_t: f32 = 0,
     cc: data.Cc = .none,
     cc_dur: f32 = 0,
     cc_amt: f32 = 0,
     hp_ticks: u8 = 0,
     tag: u8 = 0,
+    slot: u8 = 255,
+    no_vfx: bool = false,
+    resolve_pull: bool = true,
+    static_target: bool = false,
     nav_added: bool = false,
     heal: f32 = 0,
     cd_refund_slot: u8 = 255,
     cd_refund_frac: f32 = 0,
+    dir: f32 = 0,
+    charge_dur: f32 = 0,
+    grid_rows: u8 = 0,
+    grid_cols: u8 = 0,
+    grid_mask: u32 = 0,
+    grid_wave_dur: f32 = 0,
+    chain_delay: f32 = 0,
+    chain_t: f32 = 0,
+    chain_from: Vec2 = .{},
+    chain_attacker: Entity = .none,
+    chain_dmg: f32 = 0,
+    chain_ability: ?*const data.Ability = null,
+    wall_id: u16 = 0,
+    spread_speed: f32 = 0,
+
+    /// Returns true if world position `p` lies inside this field's spatial footprint.
+    pub fn containsPoint(f: *const Field, p: Vec2) bool {
+        return switch (f.shape) {
+            .circle => p.dist(f.p) <= f.radius,
+            .segment => Vec2.segDist(p, f.p, f.p2) <= f.half_width,
+            .wall_contour => blk: {
+                const pm = p.mul(1.0 / game.map.unit_per_m);
+                const band_m = f.radius / game.map.unit_per_m;
+                const dw = game.map.terrain.wall(pm);
+                if (dw > band_m or dw < -1.5) break :blk false;
+                if (game.map.terrain.nearestWallId(pm, band_m + 0.6) != f.wall_id) break :blk false;
+                if (f.spread_speed > 0) {
+                    const reach = @max(0.0, f.dur - f.left) * f.spread_speed * 1.2 + f.radius;
+                    if (p.dist(f.p) > reach) break :blk false;
+                }
+                break :blk true;
+            },
+        };
+    }
 };
 
 pub const ProjHit = struct {
@@ -177,6 +219,22 @@ pub const Pool = struct {
         });
     }
 
+    /// Spawns a ground zone that wraps progressively around the connected terrain wall island hit at `impact_p`.
+    pub fn spawnWallContour(pool: *Pool, owner: Entity, team: u8, impact_p: Vec2, band_width: f32, dur: f32, spread_speed: f32, slot: u8) ?usize {
+        const wid = game.map.terrain.nearestWallId(impact_p.mul(1.0 / game.map.unit_per_m), 4.0);
+        if (wid == 0) {
+            return pool.put(.{
+                .kind = .ground_zone, .shape = .circle, .owner = owner, .team = team,
+                .p = impact_p, .radius = band_width, .left = dur, .dur = dur, .slot = slot,
+            });
+        }
+        return pool.put(.{
+            .kind = .ground_zone, .shape = .wall_contour, .owner = owner, .team = team,
+            .p = impact_p, .radius = band_width, .left = dur, .dur = dur,
+            .wall_id = wid, .spread_speed = spread_speed, .slot = slot,
+        });
+    }
+
     pub fn spawnTrap(pool: *Pool, owner: Entity, team: u8, p: Vec2, radius: f32, arm_t: f32, dur: f32, dmg: f32, dtype: data.DamageType, cc: data.Cc, cc_dur: f32, cc_amt: f32, tag: u8) ?usize {
         return pool.put(.{
             .kind = .trap, .shape = .circle, .owner = owner, .team = team,
@@ -196,6 +254,10 @@ pub const Pool = struct {
 
     /// Detonates the barrel at `idx`, damaging and slowing enemies and chain-detonating nearby friendly barrels.
     pub fn detonateBarrel(pool: *Pool, g: *Game, idx: usize, attacker: Entity, dmg_override: f32) void {
+        pool.detonateBarrelEx(g, idx, attacker, dmg_override, 0, null);
+    }
+
+    pub fn detonateBarrelEx(pool: *Pool, g: *Game, idx: usize, attacker: Entity, dmg_override: f32, chain_delay: f32, area_ability: ?*const data.Ability) void {
         if (idx >= pool.list.len or pool.list[idx].kind != .barrel) return;
         const b = pool.list[idx];
         pool.list[idx] = .{};
@@ -206,12 +268,24 @@ pub const Pool = struct {
             g.hit(.{ .src = attacker, .dst = dst, .amount = dmg, .dtype = .physical, .flags = .{ .ability = true } });
             _ = effect.applyCc(g, attacker, dst, .slow, 2.0, 0.40);
         }
+        if (area_ability) |ab| g.emit(.{ .area = .{ .p = b.p, .dir = 0, .radius = b.radius, .a = ab, .src = attacker } });
 
         const chain_r = b.radius * 1.9;
-        for (pool.list, 0..) |other, j| {
+        for (&pool.list, 0..) |*other, j| {
             if (other.kind != .barrel or other.left <= 0 or !other.owner.eql(b.owner)) continue;
             if (other.p.dist(b.p) <= chain_r) {
-                pool.detonateBarrel(g, j, attacker, dmg_override);
+                if (chain_delay > 0) {
+                    if (other.chain_t <= 0) {
+                        other.chain_delay = chain_delay;
+                        other.chain_t = chain_delay;
+                        other.chain_from = b.p;
+                        other.chain_attacker = attacker;
+                        other.chain_dmg = dmg;
+                        other.chain_ability = area_ability;
+                    }
+                } else {
+                    pool.detonateBarrelEx(g, j, attacker, dmg_override, 0, area_ability);
+                }
             }
         }
     }
@@ -226,12 +300,23 @@ pub const Pool = struct {
 
     pub fn spawnTerrainWall(pool: *Pool, g: *Game, owner: Entity, team: u8, p: Vec2, radius: f32, dur: f32) ?usize {
         const idx = pool.allocSlot() orelse return null;
-        const old = pool.list[idx];
-        if (old.kind == .terrain_wall and old.nav_added) g.nav.circle(old.p, old.radius, false);
+        clearField(&pool.list[idx], g);
         g.nav.circle(p, radius, true);
         pool.list[idx] = .{
             .kind = .terrain_wall, .shape = .circle, .owner = owner, .team = team,
             .p = p, .radius = radius, .left = dur, .dur = dur, .nav_added = true,
+        };
+        return idx;
+    }
+
+    pub fn spawnTerrainWallSegment(pool: *Pool, g: *Game, owner: Entity, team: u8, p: Vec2, p2: Vec2, half_width: f32, dur: f32) ?usize {
+        const idx = pool.allocSlot() orelse return null;
+        clearField(&pool.list[idx], g);
+        setSegmentWallNav(g, p, p2, half_width, true);
+        pool.list[idx] = .{
+            .kind = .terrain_wall, .shape = .segment, .owner = owner, .team = team,
+            .p = p, .p2 = p2, .half_width = half_width, .left = dur, .dur = dur,
+            .dir = p2.sub(p).angle(), .nav_added = true,
         };
         return idx;
     }
@@ -283,6 +368,7 @@ pub const Pool = struct {
                         @max(0.0, f.p.sub(from).dot(dir))
                     else
                         null,
+                    .wall_contour => null,
                 },
                 else => null,
             };
@@ -337,11 +423,19 @@ pub const Pool = struct {
     }
 
     pub fn tick(pool: *Pool, g: *Game) void {
-        for (&pool.list) |*f| {
+        for (&pool.list, 0..) |*f, idx| {
             if (f.kind == .none) continue;
             if (f.follow_owner and !syncOwnerPos(f, g)) {
                 clearField(f, g);
                 continue;
+            }
+            if (f.follow_target) {
+                if (g.aliveUnit(f.target) != null) {
+                    f.p = g.w.get(f.target, .pos).?.p.add(f.offset);
+                } else {
+                    clearField(f, g);
+                    continue;
+                }
             }
             const keep = switch (f.kind) {
                 .arena_cage => blk: {
@@ -355,17 +449,26 @@ pub const Pool = struct {
                     clampEntityInside(pool, g, f.target, f.p, f.radius);
                     break :blk true;
                 },
-                .tether => g.aliveUnit(f.owner) != null and g.aliveUnit(f.target) != null and
-                    g.w.get(f.target, .pos).?.p.dist(f.p) <= f.radius,
+                .tether => blk: {
+                    if (g.aliveUnit(f.owner) == null) break :blk false;
+                    if (!f.anchor_ent.isNone()) {
+                        if (g.aliveUnit(f.anchor_ent) == null) break :blk false;
+                        f.p = g.w.get(f.anchor_ent, .pos).?.p;
+                    }
+                    if (f.target.isNone()) {
+                        if (!f.static_target) break :blk false;
+                        const op = g.w.get(f.owner, .pos).?.p;
+                        break :blk f.radius <= 0 or op.dist(f.p2) <= f.radius;
+                    }
+                    if (g.aliveUnit(f.target) == null) break :blk false;
+                    break :blk f.radius <= 0 or g.w.get(f.target, .pos).?.p.dist(f.p) <= f.radius;
+                },
                 .ground_zone => blk: {
                     tickGroundZone(f, g);
                     break :blk true;
                 },
                 .trap => tickTrap(f, g),
-                .barrel => blk: {
-                    tickBarrel(f);
-                    break :blk true;
-                },
+                .barrel => tickBarrel(pool, f, g, idx),
                 .pickup => tickPickup(f, g),
                 .terrain_wall => true,
                 else => true,
@@ -376,7 +479,16 @@ pub const Pool = struct {
             }
             f.left -= dt;
             if (f.left <= 0) {
-                if (f.kind == .tether) resolveTether(f, g);
+                if (f.kind == .tether and f.resolve_pull and !f.target.isNone()) resolveTether(f, g);
+                clearField(f, g);
+            }
+        }
+    }
+
+    /// Removes all active fields owned by `owner` belonging to ability `slot`.
+    pub fn clearSlot(pool: *Pool, g: *Game, owner: Entity, slot: u8) void {
+        for (&pool.list) |*f| {
+            if (f.kind != .none and f.owner.eql(owner) and f.slot == slot) {
                 clearField(f, g);
             }
         }
@@ -408,8 +520,21 @@ fn clampEntityInside(pool: *const Pool, g: *Game, e: Entity, center: Vec2, radiu
     if (g.w.get(e, .mover)) |m| movement.stop(m);
 }
 
+fn setSegmentWallNav(g: *Game, p: Vec2, p2: Vec2, hw: f32, solid: bool) void {
+    const seg = p2.sub(p);
+    const len = seg.len();
+    const step_d = @max(hw * 0.9, 25.0);
+    const steps: usize = @max(1, @as(usize, @intFromFloat(@ceil(len / step_d))));
+    for (0..steps + 1) |i| {
+        const frac = @as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(steps));
+        g.nav.circle(p.lerp(p2, frac), hw, solid);
+    }
+}
+
 fn clearField(f: *Field, g: *Game) void {
-    if (f.kind == .terrain_wall and f.nav_added) g.nav.circle(f.p, f.radius, false);
+    if (f.kind == .terrain_wall and f.nav_added) {
+        if (f.shape == .segment) setSegmentWallNav(g, f.p, f.p2, f.half_width, false) else g.nav.circle(f.p, f.radius, false);
+    }
     f.* = .{};
 }
 
@@ -429,10 +554,24 @@ fn tickGroundZone(f: *Field, g: *Game) void {
 }
 
 fn tickTrap(f: *Field, g: *Game) bool {
+    if (f.fuse_t > 0) {
+        f.fuse_t = @max(0.0, f.fuse_t - dt);
+        if (f.fuse_t > 0) return true;
+        const hits = effect.queryCircle(g, f.owner, f.team, f.p, f.radius, .{});
+        for (hits.slice()) |tgt| {
+            if (f.dmg > 0) g.hit(.{ .src = f.owner, .dst = tgt, .amount = f.dmg, .dtype = f.dtype, .flags = .{ .ability = true } });
+            _ = effect.applyCc(g, f.owner, tgt, f.cc, f.cc_dur, f.cc_amt);
+        }
+        return false;
+    }
     if (f.arm_t > 0) f.arm_t = @max(0.0, f.arm_t - dt);
     if (f.arm_t > 0) return true;
     const hits = effect.queryCircle(g, f.owner, f.team, f.p, f.radius, .{});
     if (hits.len == 0) return true;
+    if (f.fuse_dur > 0.01) {
+        f.fuse_t = f.fuse_dur;
+        return true;
+    }
     for (hits.slice()) |tgt| {
         if (f.dmg > 0) g.hit(.{ .src = f.owner, .dst = tgt, .amount = f.dmg, .dtype = f.dtype, .flags = .{ .ability = true } });
         _ = effect.applyCc(g, f.owner, tgt, f.cc, f.cc_dur, f.cc_amt);
@@ -440,13 +579,22 @@ fn tickTrap(f: *Field, g: *Game) bool {
     return false;
 }
 
-fn tickBarrel(f: *Field) void {
-    if (f.tick_interval <= 0) return;
-    f.tick_acc += dt;
-    if (f.tick_acc >= f.tick_interval) {
-        f.tick_acc -= f.tick_interval;
-        if (f.hp_ticks > 1) f.hp_ticks -= 1;
+fn tickBarrel(pool: *Pool, f: *Field, g: *Game, idx: usize) bool {
+    if (f.chain_t > 0) {
+        f.chain_t -= dt;
+        if (f.chain_t <= 0) {
+            pool.detonateBarrelEx(g, idx, f.chain_attacker, f.chain_dmg, f.chain_delay, f.chain_ability);
+            return false;
+        }
     }
+    if (f.tick_interval > 0) {
+        f.tick_acc += dt;
+        if (f.tick_acc >= f.tick_interval) {
+            f.tick_acc -= f.tick_interval;
+            if (f.hp_ticks > 1) f.hp_ticks -= 1;
+        }
+    }
+    return true;
 }
 
 fn tickPickup(f: *Field, g: *Game) bool {

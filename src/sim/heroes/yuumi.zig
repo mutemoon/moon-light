@@ -15,11 +15,16 @@ const tag_r_channel: u8 = 81;
 
 const q_proj_size: f32 = 41.5;
 const q_proj_speed: f32 = 1100;
+const q_proj_empowered_speed: f32 = 1380;
+const q_proj_empower_dist: f32 = 340;
 const q_proj_width: f32 = 45;
 const q_slow_dur: f32 = 1.5;
 
 const p_cooldown_sec: f32 = 12.0;
 const w_attach_range: f32 = 700;
+const w_attach_dash_speed: f32 = 2000;
+const w_attach_offset: f32 = 82;
+const w_host_buff_val: f32 = 771.0;
 const w_detach_dash_range: f32 = 250;
 const w_detach_dash_speed: f32 = 1200;
 
@@ -27,8 +32,9 @@ const e_buff_dur: f32 = 3.0;
 
 const r_range: f32 = 1100;
 const r_half_width: f32 = 190;
-const r_wave_interval: f32 = 0.65;
-const r_dur: f32 = 2.85;
+const r_wave_speed: f32 = 2400;
+const r_wave_interval: f32 = 0.60;
+const r_dur: f32 = 2.65;
 const r_max_waves: u8 = 5;
 const r_slow_dur: f32 = 1.25;
 const r_hit_marker_base: f32 = 880.0;
@@ -271,45 +277,125 @@ fn setRHitCount(g: *Game, dst: Entity, owner: Entity, count: u8) void {
     b.add(.{ .kind = .stats, .value = r_hit_marker_base + @as(f32, @floatFromInt(count)), .time = 4.0, .src = owner, .stats = .{} });
 }
 
-fn fireRWave(g: *Game, e: Entity, h: *c.comp.Hero, team: u8, origin: Vec2, dir: Vec2, wave_dmg: f32, wave_heal: f32) void {
-    const ang = dir.angle();
-    const enemies = c.effect.queryRect(g, e, team, origin, ang, r_range, r_half_width, .{});
-    for (enemies.slice()) |dst| {
-        g.hit(.{ .src = e, .dst = dst, .amount = wave_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = def.abilities[3].style });
-        const hits = @min(@as(u8, 5), rHitCount(g, dst, e) + 1);
-        setRHitCount(g, dst, e, hits);
-        const slow_amt: f32 = @min(0.50, 0.10 * @as(f32, @floatFromInt(hits)));
-        _ = c.effect.applyCc(g, e, dst, .slow, r_slow_dur, slow_amt);
+fn clearHostBuff(g: *Game, host: Entity, owner: Entity) void {
+    if (host.isNone()) return;
+    const b = g.w.get(host, .buffs) orelse return;
+    var changed = false;
+    for (&b.list) |*x| {
+        if (x.kind == .stats and x.src.eql(owner) and @abs(x.value - w_host_buff_val) < 0.1) {
+            x.* = .{};
+            changed = true;
+        }
     }
+    if (changed) b.settle();
+}
 
+fn syncHostBuff(g: *Game, host: Entity, owner: Entity) void {
+    const b = g.w.get(host, .buffs) orelse return;
+    for (&b.list) |*x| {
+        if (x.kind == .stats and x.src.eql(owner) and @abs(x.value - w_host_buff_val) < 0.1) {
+            x.time = 0.25;
+            return;
+        }
+    }
+    b.add(.{ .kind = .stats, .value = w_host_buff_val, .time = 0.25, .src = owner, .stats = .{} });
+}
+
+fn attachOffsetPos(g: *Game, e: Entity, host: Entity) Vec2 {
+    const hp_pos = c.posOf(g, host);
+    const host_face = if (g.w.get(host, .pos)) |hps| hps.face else 0;
+    const raw = hp_pos.sub(Vec2.fromAngle(host_face).mul(w_attach_offset));
+    return c.kits.clampPos(g, e, raw);
+}
+
+fn spawnWTether(g: *Game, e: Entity, target: Entity, team: u8) void {
+    g.fields.clearSlot(g, e, 1);
+    if (g.fields.spawnTether(e, target, team, c.posOf(g, e), 0, 1.5, 0, .magic)) |ti| {
+        g.fields.list[ti].slot = 1;
+        g.fields.list[ti].resolve_pull = false;
+        g.fields.list[ti].anchor_ent = e;
+    }
+}
+
+fn startAttachDash(g: *Game, e: Entity, h: *c.comp.Hero, team: u8, ally: Entity) void {
+    const old_host = getAttachedHost(g, e, h);
+    if (!old_host.isNone()) clearHostBuff(g, old_host, e);
+    h.kit.dyn.u[u_attached_p1] = 0;
+    h.kit.dyn.ent[0] = ally;
+    h.kit.dyn.f[0] = 0.8;
+    const ap = c.posOf(g, ally);
+    if (g.w.get(e, .order)) |o| o.* = .{};
+    _ = c.effect.dashUnit(g, e, .{
+        .cursor = ap,
+        .range = w_attach_range + 150.0,
+        .speed = w_attach_dash_speed,
+        .slot = 1,
+        .wall_mode = .free,
+        .arc_h = 1.15,
+    });
+    spawnWTether(g, e, ally, team);
+}
+
+fn checkRWaveAllies(g: *Game, e: Entity, h: *c.comp.Hero, team: u8, pr: *c.comp.Projectile, wave_pos: Vec2) void {
+    const traveled = @max(0.0, pr.max_range - pr.left);
     const bf = h.kit.dyn.u[u_best_friend_p1];
-    const perp = Vec2.init(-dir.y, dir.x);
+    const perp = Vec2.init(-pr.dir.y, pr.dir.x);
     const host = getAttachedHost(g, e, h);
+    const wave_heal = pr.orbit_radius;
+    var mask: u8 = @intFromFloat(pr.curve);
 
     var hq = g.w.query(&.{ .hero, .unit, .pos, .health });
     while (hq.next()) |hr| {
         const hu = hr.get(.unit);
         if (!hu.alive or hu.team != team) continue;
-        const ap = hr.get(.pos).p;
-        const rel = ap.sub(origin);
-        const along = rel.dot(dir);
-        const in_wave = (along >= -hu.radius and along <= r_range + hu.radius and @abs(rel.dot(perp)) <= r_half_width + hu.radius) or hr.e.eql(e) or hr.e.eql(host);
-        if (!in_wave) continue;
         const ah = hr.get(.hero);
+        if (ah.slot >= c.game.team_size) continue;
+        const bit: u8 = @as(u8, 1) << @intCast(ah.slot);
+        if ((mask & bit) != 0) continue;
+
+        const ap = hr.get(.pos).p;
+        const rel = ap.sub(pr.start_p);
+        const along = rel.dot(pr.dir);
+        const in_wave = (along >= -hu.radius - 20.0 and along <= traveled + hu.radius + 20.0 and @abs(rel.dot(perp)) <= r_half_width + hu.radius) or (hr.e.eql(e) and wave_pos.dist(pr.start_p) < 120.0);
+        if (!in_wave) continue;
+
+        mask |= bit;
         const bf_mult: f32 = if (bf != 0 and ah.slot + 1 == bf) 1.30 else 1.0;
         const w_mult: f32 = if (hr.e.eql(host)) 1.0 + wHealBonusFrac(h) else 1.0;
         _ = c.effect.healUnit(g, e, hr.e, wave_heal * bf_mult * w_mult);
+        g.emit(.{ .area = .{ .p = ap, .dir = 0, .radius = hu.radius, .a = &def.abilities[3], .src = e, .variant = 1 } });
     }
+    pr.curve = @floatFromInt(mask);
+}
 
-    g.fx(origin, .{
-        .kind = .arrow,
-        .dur = 0.35,
-        .radius = r_range,
-        .dir = ang,
+fn fireRWave(g: *Game, e: Entity, h: *c.comp.Hero, team: u8, origin: Vec2, dir: Vec2, wave_dmg: f32, wave_heal: f32) void {
+    const ang = dir.angle();
+    const wp = c.projectile.spawnLinear(g, .{
+        .src = e,
+        .team = team,
+        .start = origin,
+        .dir = dir,
+        .speed = r_wave_speed,
+        .range = r_range,
         .width = r_half_width,
-        .to = origin.add(dir.mul(r_range)),
+        .dmg = wave_dmg,
+        .dtype = .magic,
+        .flags = .{ .ability = true },
+        .pierce = true,
+        .blockable = false,
+        .reflectable = false,
+        .ability = null,
+        .vfx_slot = 3,
+        .hit_style = def.abilities[3].style,
         .color = def.abilities[3].color,
     });
+    if (g.w.get(wp, .proj)) |pr| {
+        pr.orbit_ttl = 0;
+        pr.curve = 0;
+        pr.orbit_radius = wave_heal;
+        checkRWaveAllies(g, e, h, team, pr, origin);
+    }
+    g.emit(.{ .area = .{ .p = origin, .dir = ang, .radius = r_half_width, .a = &def.abilities[3], .src = e, .variant = 0 } });
 }
 
 pub fn healAmp(h: *const c.comp.Hero) f32 {
@@ -327,7 +413,7 @@ pub fn manaCost(h: *const c.comp.Hero, slot: u8) f32 {
 }
 
 pub fn untargetable(g: *const Game, e: Entity, h: *const c.comp.Hero) bool {
-    return !getAttachedHost(g, e, h).isNone();
+    return !getAttachedHost(g, e, h).isNone() or !h.kit.dyn.ent[0].isNone();
 }
 
 pub fn empoweredAttack(_: *const Game, _: Entity, h: *const c.comp.Hero) bool {
@@ -358,8 +444,12 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *c.comp.Hero, _: *co
 }
 
 pub fn onDeath(g: *Game, e: Entity, h: *c.comp.Hero) void {
+    const host = getAttachedHost(g, e, h);
+    if (!host.isNone()) clearHostBuff(g, host, e);
     h.kit.dyn.u[u_attached_p1] = 0;
+    h.kit.dyn.ent[0] = .none;
     h.kit.dyn.channel.active = false;
+    g.fields.clearSlot(g, e, 1);
     for (&g.fields.list) |*f| {
         if (f.kind == .ground_zone and f.owner.eql(e) and f.tag == tag_r_channel) f.* = .{};
     }
@@ -367,7 +457,7 @@ pub fn onDeath(g: *Game, e: Entity, h: *c.comp.Hero) void {
 
 pub fn onMoveOrder(g: *Game, e: Entity, _: Vec2) bool {
     const h = g.w.get(e, .hero) orelse return false;
-    return !getAttachedHost(g, e, h).isNone();
+    return !getAttachedHost(g, e, h).isNone() or !h.kit.dyn.ent[0].isNone();
 }
 
 pub fn aim(g: *Game, e: Entity, p: Vec2) void {
@@ -379,7 +469,7 @@ pub fn aim(g: *Game, e: Entity, p: Vec2) void {
     var pq = g.w.query(&.{ .proj, .pos });
     while (pq.next()) |pr| {
         const proj = pr.get(.proj);
-        if (!proj.src.eql(e) or @abs(proj.size - q_proj_size) > 0.1) continue;
+        if (!proj.src.eql(e) or (proj.vfx_slot != 0 and @abs(proj.size - q_proj_size) > 0.1)) continue;
         const ppos = pr.get(.pos);
         const want = c.dirTo(ppos.p, p);
         proj.dir = proj.dir.mul(0.80).add(want.mul(0.20)).norm();
@@ -396,9 +486,12 @@ pub fn aim(g: *Game, e: Entity, p: Vec2) void {
 }
 
 pub fn canCast(g: *Game, e: Entity, h: *const c.comp.Hero, slot: u8, _: ?Vec2) bool {
-    if (slot == 1 and getAttachedHost(g, e, h).isNone()) {
-        const u = g.w.get(e, .unit) orelse return false;
-        return !findAttachCandidate(g, e, u.team, c.posOf(g, e), c.posOf(g, e), .none).isNone();
+    if (slot == 1) {
+        if (!h.kit.dyn.ent[0].isNone()) return false;
+        if (getAttachedHost(g, e, h).isNone()) {
+            const u = g.w.get(e, .unit) orelse return false;
+            return !findAttachCandidate(g, e, u.team, c.posOf(g, e), c.posOf(g, e), .none).isNone();
+        }
     }
     return true;
 }
@@ -410,22 +503,17 @@ pub fn intercept(g: *Game, e: Entity, h: *c.comp.Hero, slot: u8, cursor: Vec2) b
     const u = g.w.get(e, .unit) orelse return false;
     const my_pos = c.posOf(g, e);
 
-    // 若光标附近有另一位可附身友军则直接换乘，否则脱离并朝光标短距跃出
+    // 若光标附近有另一位可附身友军则飞扑换乘，否则脱离并朝光标跃出
     const other = findAttachCandidate(g, e, u.team, my_pos, cursor, host);
     if (!other.isNone() and c.posOf(g, other).dist(cursor) <= 350) {
-        const oh = g.w.get(other, .hero) orelse return false;
-        h.kit.dyn.u[u_attached_p1] = oh.slot + 1;
-        const op = c.posOf(g, other);
-        if (g.w.get(e, .pos)) |pos| {
-            pos.p = op;
-            pos.prev = op;
-        }
-        addFriendship(h, oh.slot, 1);
-        g.fx(op, .{ .kind = .burst, .dur = 0.25, .radius = 80, .color = def.abilities[1].color });
+        startAttachDash(g, e, h, u.team, other);
         return true;
     }
 
+    clearHostBuff(g, host, e);
     h.kit.dyn.u[u_attached_p1] = 0;
+    h.kit.dyn.ent[0] = .none;
+    g.fields.clearSlot(g, e, 1);
     const cd_val = wDetachCd(h.level);
     h.cd[1] = cd_val;
     h.cd_max[1] = @max(1.0, cd_val);
@@ -433,9 +521,11 @@ pub fn intercept(g: *Game, e: Entity, h: *c.comp.Hero, slot: u8, cursor: Vec2) b
         .cursor = cursor,
         .range = w_detach_dash_range,
         .speed = w_detach_dash_speed,
+        .slot = 1,
         .wall_mode = .stop_at_wall,
+        .arc_h = 0.85,
     });
-    g.fx(my_pos, .{ .kind = .burst, .dur = 0.25, .radius = 80, .color = def.abilities[1].color });
+    g.emit(.{ .area = .{ .p = my_pos, .dir = 0, .radius = 100, .a = &def.abilities[1], .src = e, .variant = 1 } });
     return true;
 }
 
@@ -464,25 +554,17 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .dmg = dmg,
                 .dtype = .magic,
                 .ability = ctx.spell.def,
+                .vfx_slot = 0,
+                .hit_style = ctx.spell.def.style,
                 .color = ctx.spell.def.color,
                 .size = q_proj_size,
             });
         },
         1 => {
-            // W: 附身 700 码内友方英雄
+            // W: 冲刺并附身 700 码内友方英雄
             const ally = findAttachCandidate(g, e, u.team, my_pos, ctx.cursor, .none);
             if (ally.isNone()) return;
-            const ah = g.w.get(ally, .hero) orelse return;
-            h.kit.dyn.u[u_attached_p1] = ah.slot + 1;
-            const ap = c.posOf(g, ally);
-            if (g.w.get(e, .pos)) |pos| {
-                pos.p = ap;
-                pos.prev = ap;
-            }
-            if (g.w.get(e, .mover)) |m| c.movement.stop(m);
-            if (g.w.get(e, .order)) |o| o.* = .{};
-            addFriendship(h, ah.slot, 1);
-            g.fx(ap, .{ .kind = .burst, .dur = 0.25, .radius = 85, .color = ctx.spell.def.color });
+            startAttachDash(g, e, h, u.team, ally);
         },
         2 => {
             // E: 护盾 + 攻速/移速；附身时作用于宿主并额外提供治疗与法力回复
@@ -492,6 +574,12 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const as_bonus = 0.25 + 0.025 * @as(f32, @floatFromInt(r_idx));
             c.effect.shieldUnit(g, target, shield_amt, e_buff_dur);
             if (g.w.get(target, .buffs)) |tb| {
+                for (&tb.list) |*bx| {
+                    if (bx.kind == .shield and bx.src.isNone() and @abs(bx.time - e_buff_dur) < 0.05) {
+                        bx.src = e;
+                        break;
+                    }
+                }
                 tb.add(.{
                     .kind = .stats,
                     .value = as_bonus,
@@ -511,7 +599,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     addFriendship(h, hh.slot, 2);
                 }
             }
-            g.fx(c.posOf(g, target), .{ .kind = .ring, .dur = 0.4, .radius = 120, .color = ctx.spell.def.color });
+            g.emit(.{ .area = .{ .p = c.posOf(g, target), .dir = 0, .radius = 135, .a = ctx.spell.def, .src = e } });
         },
         3 => {
             // R: 5 波最终章节魔法波浪
@@ -526,11 +614,15 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             if (!host.isNone()) {
                 if (g.w.get(host, .hero)) |hh| addFriendship(h, hh.slot, 3);
             }
-            if (g.fields.spawnGroundZone(e, u.team, my_pos, ctx.dmg, r_dur, r_wave_interval, 0, .magic)) |idx| {
+            h.kit.dyn.f[1] = ctx.dmg;
+            h.kit.dyn.f[2] = 0;
+            if (g.fields.spawnGroundZone(e, u.team, my_pos, 0, r_dur, 0, 0, .magic)) |idx| {
                 g.fields.list[idx].p2 = dir;
                 g.fields.list[idx].heal = wave_heal;
                 g.fields.list[idx].hp_ticks = 1;
                 g.fields.list[idx].tag = tag_r_channel;
+                g.fields.list[idx].slot = 3;
+                g.fields.list[idx].no_vfx = true;
             }
             c.startChannel(h, 3, r_dur, ctx.cursor, .none, true);
         },
@@ -542,31 +634,93 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const u = g.aliveUnit(e) orelse return;
     tickPassiveCd(h);
 
+    // 0. W 附身冲刺跟踪与落地附着
+    if (!h.kit.dyn.ent[0].isNone()) {
+        const target_ally = h.kit.dyn.ent[0];
+        const tu = g.aliveUnit(target_ally);
+        const tah = g.w.get(target_ally, .hero);
+        if (tu == null or tah == null or tu.?.team != u.team) {
+            h.kit.dyn.ent[0] = .none;
+            g.fields.clearSlot(g, e, 1);
+        } else {
+            h.kit.dyn.f[0] -= c.dt;
+            const m = g.w.get(e, .mover);
+            const finished = (m == null or m.?.dash_t <= 0 or h.kit.dyn.f[0] <= 0);
+            if (finished) {
+                if (m) |mv| c.movement.stop(mv);
+                h.kit.dyn.u[u_attached_p1] = tah.?.slot + 1;
+                h.kit.dyn.ent[0] = .none;
+                const attach_p = attachOffsetPos(g, e, target_ally);
+                if (g.w.get(e, .pos)) |pos| {
+                    pos.p = attach_p;
+                    pos.prev = attach_p;
+                }
+                addFriendship(h, tah.?.slot, 1);
+                syncHostBuff(g, target_ally, e);
+                g.fields.clearSlot(g, e, 1);
+                g.emit(.{ .area = .{ .p = c.posOf(g, target_ally), .dir = 0, .radius = 120, .a = &def.abilities[1], .src = e, .variant = 0 } });
+            }
+        }
+    }
+
     // 1. 维护 W 附身状态与受硬控脱落惩罚
     if (h.kit.dyn.u[u_attached_p1] != 0) {
         const host = getAttachedHost(g, e, h);
         const b = g.w.get(e, .buffs);
         const broken_by_cc = if (b) |yb| hasHardCcOnYuumi(yb) else false;
         if (host.isNone() or broken_by_cc) {
+            if (!host.isNone()) clearHostBuff(g, host, e);
             h.kit.dyn.u[u_attached_p1] = 0;
+            g.fields.clearSlot(g, e, 1);
             if (broken_by_cc) {
                 const cd_val = wDetachCd(h.level);
                 h.cd[1] = cd_val;
                 h.cd_max[1] = @max(1.0, cd_val);
             }
         } else {
-            const hp_pos = c.posOf(g, host);
+            const ap = attachOffsetPos(g, e, host);
+            const host_face = if (g.w.get(host, .pos)) |hps| hps.face else 0;
             if (g.w.get(e, .pos)) |pos| {
-                pos.p = hp_pos;
-                pos.prev = hp_pos;
+                pos.p = ap;
+                pos.prev = ap;
+                if (h.cast.slot >= 4 and !h.kit.dyn.channel.active) pos.face = host_face;
             }
             if (g.w.get(e, .mover)) |m| c.movement.stop(m);
             if (g.w.get(e, .order)) |o| o.* = .{};
             if (g.w.get(e, .attack)) |at| at.windup = 0;
+            syncHostBuff(g, host, e);
         }
     }
 
-    // 2. 推进 R 最终章节后续 4 波魔法波浪
+    // 2. 推进 Q 飞弹中段强化 & R 波浪实时碰撞/减速/治疗
+    var pq = g.w.query(&.{ .proj, .pos });
+    while (pq.next()) |pr| {
+        const proj = pr.get(.proj);
+        if (!proj.src.eql(e)) continue;
+        const ppos = pr.get(.pos);
+        if (proj.vfx_slot == 0) {
+            if (proj.vfx_variant == 0 and (proj.max_range - proj.left) >= q_proj_empower_dist) {
+                proj.vfx_variant = 1;
+                proj.speed = q_proj_empowered_speed;
+                g.emit(.{ .area = .{ .p = ppos.p, .dir = ppos.face, .radius = 90, .a = &def.abilities[0], .src = e, .variant = 1 } });
+            }
+        } else if (proj.vfx_slot == 3) {
+            const prev_n: usize = @intFromFloat(proj.orbit_ttl);
+            if (proj.nhits > prev_n) {
+                for (proj.hits[prev_n..proj.nhits]) |dst| {
+                    if (g.aliveUnit(dst) == null) continue;
+                    const hits = @min(@as(u8, 5), rHitCount(g, dst, e) + 1);
+                    setRHitCount(g, dst, e, hits);
+                    const slow_amt: f32 = @min(0.50, 0.10 * @as(f32, @floatFromInt(hits)));
+                    _ = c.effect.applyCc(g, e, dst, .slow, r_slow_dur, slow_amt);
+                }
+                proj.orbit_ttl = @floatFromInt(proj.nhits);
+            }
+            checkRWaveAllies(g, e, h, u.team, proj, ppos.p);
+        }
+    }
+
+    // 3. 推进 R 最终章节后续 4 波魔法波浪
     const my_pos = c.posOf(g, e);
     for (&g.fields.list) |*f| {
         if (f.kind != .ground_zone or f.left <= 0 or !f.owner.eql(e) or f.tag != tag_r_channel) continue;
@@ -575,11 +729,11 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
             f.* = .{};
             continue;
         }
-        f.tick_acc += c.dt;
-        if (f.tick_acc >= f.tick_interval) {
-            f.tick_acc -= f.tick_interval;
+        h.kit.dyn.f[2] += c.dt;
+        if (h.kit.dyn.f[2] >= r_wave_interval) {
+            h.kit.dyn.f[2] -= r_wave_interval;
             f.hp_ticks += 1;
-            fireRWave(g, e, h, u.team, my_pos, f.p2, f.radius, f.heal);
+            fireRWave(g, e, h, u.team, my_pos, f.p2, h.kit.dyn.f[1], f.heal);
             if (f.hp_ticks >= r_max_waves) f.* = .{};
         }
     }
@@ -674,10 +828,10 @@ test "yuumi W attaches, grants heal amp and untargetability, E shields and heals
     h.mp = g.w.get(me, .stats).?.mp;
 
     g.command(me, .{ .cast = .{ .slot = 1, .at = .{ .x = 6500, .y = 7000 } } });
-    c.runSim(g, 0.10);
+    c.runSim(g, 0.25);
     try std.testing.expect(!g.targetable(me, 1));
     try std.testing.expect(healAmp(h) > 1.04);
-    try std.testing.expect(c.posOf(g, me).dist(c.posOf(g, ally)) < 5.0);
+    try std.testing.expect(c.posOf(g, me).dist(c.posOf(g, ally)) <= w_attach_offset + 5.0);
 
     // E 附身提供护盾、攻速、治疗与回蓝
     g.w.get(ally, .health).?.hp = g.w.get(ally, .health).?.max * 0.4;

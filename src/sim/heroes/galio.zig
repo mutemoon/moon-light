@@ -6,7 +6,8 @@ const passive_cd: f32 = 5.0;
 const passive_radius: f32 = 250.0;
 const passive_cdr_per_cast: f32 = 3.0;
 
-const q_flank_offset: f32 = 250.0;
+const q_flank_offset: f32 = 95.0;
+const q_curve: f32 = 225.0;
 const q_tornado_dur: f32 = 2.0;
 const q_tornado_tick: f32 = 0.5;
 const q_tornado_move_speed: f32 = 100.0;
@@ -19,12 +20,14 @@ const w_self_slow: f32 = 0.15;
 const w_min_radius: f32 = 175.0;
 const w_max_radius: f32 = 350.0;
 
-const e_backstep_dist: f32 = 150.0;
-const e_backstep_speed: f32 = 800.0;
+const e_backstep_dist: f32 = 180.0;
+const e_backstep_speed: f32 = 480.0;
 const e_hit_radius: f32 = 180.0;
 const e_knockup_dur: f32 = 0.75;
 
 const r_channel_dur: f32 = 2.75;
+const r_leap_delay: f32 = 0.85;
+const r_leap_arc_h: f32 = 5.5;
 const r_shield_dur: f32 = 5.0;
 const r_taunt_dur: f32 = 0.75;
 const r_push_dist: f32 = 180.0;
@@ -216,8 +219,10 @@ fn pushAwayNoWall(g: *c.Game, dst: c.Entity, origin: c.Vec2, amount: f32) void {
 fn releaseW(g: *c.Game, e: c.Entity, h: *c.comp.Hero, rem_t: f32) void {
     if (h.kit.dyn.u[0] == 0) return;
     h.kit.dyn.u[0] = 0;
+    h.kit.dyn.u[1] = 1;
     h.kit.dyn.channel = .{};
     h.spell.alt_cd[2] = w_post_dr_dur;
+    g.fields.clearSlot(g, e, 1);
     if (g.w.get(e, .buffs)) |b| b.remove(.slow);
 
     const st = if (g.w.get(e, .stats)) |s| s.* else def.base;
@@ -244,7 +249,7 @@ fn releaseW(g: *c.Game, e: c.Entity, h: *c.comp.Hero, rem_t: f32) void {
             _ = c.effect.applyCc(g, e, dst, .slow, taunt_dur + 0.5, 0.75);
         }
     }
-    g.fx(p, .{ .kind = .ring, .dur = 0.35, .radius = radius, .color = w_def.color });
+    g.emit(.{ .area = .{ .p = p, .dir = 0, .radius = radius, .a = w_def, .src = e } });
 
     const cd = w_def.cooldown(rank, st);
     h.cd[1] = cd;
@@ -408,12 +413,21 @@ pub fn onChannelEnd(g: *c.Game, e: c.Entity, h: *c.comp.Hero, slot: u8, cursor: 
         return;
     }
     if (slot == 3) {
+        h.kit.dyn.u[3] = 0;
+        g.fields.clearSlot(g, e, 3);
         const land_p = c.kits.clampPos(g, e, g.nav.snap(cursor));
+        if (g.w.get(e, .mover)) |m| {
+            m.dash_t = 0;
+            m.dash_dur = 0;
+            m.dash_arc_h = 0;
+            m.dash_surf_y = 0;
+            m.dash_slot = 255;
+            c.movement.stop(m);
+        }
         if (g.w.get(e, .pos)) |pos| {
             pos.p = land_p;
             pos.prev = land_p;
         }
-        if (g.w.get(e, .mover)) |m| c.movement.stop(m);
         if (g.w.get(e, .order)) |o| o.* = .{};
 
         const st = if (g.w.get(e, .stats)) |s| s.* else def.base;
@@ -426,9 +440,10 @@ pub fn onChannelEnd(g: *c.Game, e: c.Entity, h: *c.comp.Hero, slot: u8, cursor: 
             if (c.kits.realmIsolated(g, e, dst)) continue;
             g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = r_def.style });
             pushAwayNoWall(g, dst, land_p, r_push_dist);
+            _ = c.effect.applyCc(g, e, dst, .knockup, r_taunt_dur, 0);
             _ = c.effect.applyCc(g, e, dst, .taunt, r_taunt_dur, 0);
         }
-        g.fx(land_p, .{ .kind = .burst, .dur = 0.6, .radius = r_def.radius, .color = r_def.color });
+        g.emit(.{ .area = .{ .p = land_p, .dir = 0, .radius = r_def.radius, .a = r_def, .src = e } });
     }
 }
 
@@ -441,7 +456,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.slot) {
         0 => {
-            // Q - Winds of War: two converging windblasts + 2s moving tornado
+            // Q - Winds of War: two converging curved windblasts + 2s moving tornado
             const dir = c.dirTo(p, ctx.cursor);
             const perp = c.Vec2.init(-dir.y, dir.x);
             const dist = std.math.clamp(ctx.cursor.sub(p).len(), 120.0, ctx.spell.def.range);
@@ -468,6 +483,8 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .pierce = true,
                 .ability = ctx.spell.def,
                 .color = ctx.spell.def.color,
+                .curve = q_curve,
+                .vfx_slot = 0,
             });
             _ = c.projectile.spawnLinear(g, .{
                 .src = e,
@@ -482,13 +499,17 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .pierce = true,
                 .ability = ctx.spell.def,
                 .color = ctx.spell.def.color,
+                .curve = -q_curve,
+                .vfx_slot = 0,
             });
 
             const travel_t = path_len / speed;
             if (g.fields.spawnGroundZone(e, team, target, ctx.spell.def.radius, travel_t + q_tornado_dur + 0.05, 0, 0, .magic)) |idx| {
                 const f = &g.fields.list[idx];
+                f.slot = 0;
                 f.tag = q_tornado_tag;
                 f.arm_t = travel_t;
+                f.no_vfx = true;
                 f.p2 = dir;
                 f.cc_amt = 0.02 + 0.01 * (ctx.stats.ap / 100.0);
                 f.tick_acc = q_tornado_tick;
@@ -496,10 +517,17 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         1 => {
-            // W - Shield of Durand: start up to 2s channel with DR & self-slow
+            // W - Shield of Durand: start up to 2s channel with DR, self-slow & expanding taunt ring
             h.kit.dyn.u[0] = 1;
+            h.kit.dyn.u[1] = 0;
             h.cd[1] = 0;
             h.spell.alt_cd[2] = w_max_channel + 0.1;
+            g.fields.clearSlot(g, e, 1);
+            if (g.fields.spawnGroundZone(e, team, p, w_min_radius, w_max_channel + 0.10, 0, 0, .magic)) |idx| {
+                const f = &g.fields.list[idx];
+                f.slot = 1;
+                f.follow_owner = true;
+            }
             c.startChannel(h, 1, w_max_channel, ctx.cursor, .none, true);
         },
         2 => {
@@ -519,7 +547,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         3 => {
-            // R - Hero's Entrance: reset W shield, shield allies in zone, 2.75s channel to ally's cast-time position
+            // R - Hero's Entrance: reset W shield, shield allies in zone, 2.75s channel + sky leap to ally's cast-time position
             const max_r = rRange(ctx.spell.rank);
             const ally = findTargetAlly(g, e, ctx.cursor, max_r);
             if (ally.isNone()) return;
@@ -539,8 +567,16 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 }
             }
 
+            h.kit.dyn.u[3] = 1;
+            h.kit.dyn.pt[0] = land_p;
+            g.fields.clearSlot(g, e, 3);
+            if (g.fields.spawnGroundZone(e, team, land_p, ctx.spell.def.radius, r_channel_dur + 0.05, 0, 0, .magic)) |idx| {
+                const f = &g.fields.list[idx];
+                f.slot = 3;
+                f.charge_dur = r_channel_dur;
+            }
             c.startChannel(h, 3, r_channel_dur, land_p, ally, false);
-            g.fx(land_p, .{ .kind = .ring, .dur = r_channel_dur, .radius = ctx.spell.def.radius, .color = ctx.spell.def.color });
+            g.fx(land_p, .{ .kind = .telegraph_ring, .dur = r_channel_dur, .radius = ctx.spell.def.radius, .inner = 260.0, .team = team, .color = ctx.spell.def.color });
         },
         else => {},
     }
@@ -549,7 +585,11 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     const u = g.aliveUnit(e) orelse {
         h.kit.dyn.u[0] = 0;
+        h.kit.dyn.u[1] = 0;
+        h.kit.dyn.u[3] = 0;
         h.kit.dyn.u[4] = 0;
+        g.fields.clearSlot(g, e, 1);
+        g.fields.clearSlot(g, e, 3);
         return;
     };
 
@@ -566,12 +606,61 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // W active channel maintenance
+    h.kit.dyn.u[1] = if (h.spell.alt_cd[2] > 0 and h.kit.dyn.u[0] == 0) 1 else 0;
+
+    // W active channel maintenance & expanding ring footprint
     if (h.kit.dyn.u[0] == 1) {
         if (!h.kit.dyn.channel.active or h.kit.dyn.channel.slot != 1) {
             releaseW(g, e, h, h.kit.dyn.channel.t);
-        } else if (g.w.get(e, .buffs)) |b| {
-            b.add(.{ .kind = .slow, .value = w_self_slow, .time = 0.10, .src = e });
+        } else {
+            if (g.w.get(e, .buffs)) |b| {
+                b.add(.{ .kind = .slow, .value = w_self_slow, .time = 0.10, .src = e });
+            }
+            const elapsed = std.math.clamp(w_max_channel - h.kit.dyn.channel.t, 0.0, w_max_channel);
+            const frac = std.math.clamp(elapsed / w_ramp_time, 0.0, 1.0);
+            const cur_r = w_min_radius + (w_max_radius - w_min_radius) * frac;
+            const cur_p = c.posOf(g, e);
+            for (&g.fields.list) |*f| {
+                if (f.kind == .ground_zone and f.left > 0 and f.owner.eql(e) and f.slot == 1) {
+                    f.p = cur_p;
+                    f.radius = cur_r;
+                    break;
+                }
+            }
+        }
+    }
+
+    // R channel phase & skyward leap
+    if (h.kit.dyn.u[3] > 0) {
+        if (!h.kit.dyn.channel.active or h.kit.dyn.channel.slot != 3) {
+            h.kit.dyn.u[3] = 0;
+            g.fields.clearSlot(g, e, 3);
+            if (g.w.get(e, .mover)) |m| {
+                m.dash_t = 0;
+                m.dash_dur = 0;
+                m.dash_arc_h = 0;
+                m.dash_surf_y = 0;
+                m.dash_slot = 255;
+            }
+        } else if (h.kit.dyn.u[3] == 1) {
+            const elapsed = r_channel_dur - h.kit.dyn.channel.t;
+            if (elapsed >= r_leap_delay) {
+                h.kit.dyn.u[3] = 2;
+                const cur_p = c.posOf(g, e);
+                const land_p = h.kit.dyn.pt[0];
+                const dist = cur_p.dist(land_p);
+                const fly_dur = @max(0.25, h.kit.dyn.channel.t - 0.05);
+                if (dist >= 2.0) {
+                    _ = c.effect.dashUnit(g, e, .{
+                        .cursor = land_p,
+                        .range = dist + 20.0,
+                        .speed = dist / fly_dur,
+                        .wall_mode = .free,
+                        .arc_h = r_leap_arc_h,
+                        .slot = 255,
+                    });
+                }
+            }
         }
     }
 
@@ -586,7 +675,12 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         if (g.w.get(e, .mover)) |m| {
             const hit_hero = sweepJusticePunch(g, e, h);
             if (hit_hero or m.dash_t <= 0) {
-                if (hit_hero) c.movement.stop(m);
+                if (hit_hero) {
+                    m.dash_t = 0;
+                    m.dash_dur = 0;
+                    c.movement.stop(m);
+                }
+                g.emit(.{ .area = .{ .p = c.posOf(g, e), .dir = h.spell.alt_cd_max[0], .radius = e_hit_radius, .a = &def.abilities[2], .src = e } });
                 h.kit.dyn.u[4] = 0;
             }
         } else {
@@ -599,6 +693,10 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         if (f.kind != .ground_zone or f.left <= 0 or !f.owner.eql(e) or f.tag != q_tornado_tag) continue;
         if (f.arm_t > 0) {
             f.arm_t = @max(0.0, f.arm_t - c.dt);
+            if (f.arm_t == 0) {
+                f.no_vfx = false;
+                g.emit(.{ .area = .{ .p = f.p, .dir = f.p2.angle(), .radius = f.radius, .a = &def.abilities[0], .src = e } });
+            }
             continue;
         }
         f.p = f.p.add(f.p2.mul(q_tornado_move_speed * c.dt));
@@ -614,7 +712,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
                 if (du.kind.wild()) tdmg = @min(tdmg, q_monster_tick_cap);
                 g.hit(.{ .src = e, .dst = dst, .amount = tdmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .zone_magic });
             }
-            g.fx(f.p, .{ .kind = .ring, .dur = 0.25, .radius = f.radius, .color = def.abilities[0].color });
         }
     }
 }
@@ -728,15 +825,22 @@ test "galio Q converging winds and W charge taunt and DR" {
     hp.hp = hp.max;
     fhp.hp = fhp.max;
 
-    // Q cast deals initial windblast + 2s tornado ticks
+    // Q cast deals initial curved windblasts + 2s tornado ticks (slot 0 field hidden until convergence)
     g.command(hero, .{ .cast = .{ .slot = 0, .at = .{ .x = 6620, .y = 7000 } } });
-    c.runSim(g, 0.5);
+    c.runSim(g, 0.30);
+    var saw_q_curve = false;
+    var pq = g.w.query(&.{.proj});
+    while (pq.next()) |pr| {
+        if (pr.get(.proj).vfx_slot == 0 and @abs(pr.get(.proj).curve) >= 200.0) saw_q_curve = true;
+    }
+    try std.testing.expect(saw_q_curve);
+    c.runSim(g, 0.25);
     const after_blast = fhp.hp;
     try std.testing.expect(after_blast < fhp.max);
     c.runSim(g, 2.2);
     try std.testing.expect(fhp.hp < after_blast);
 
-    // W channel grants DR and releases taunt on recast
+    // W channel grants DR, spawns expanding slot 1 field, and releases taunt on recast
     g.teleport(foe, .{ .x = 6600, .y = 7000 });
     g.tick();
     fhp.hp = fhp.max;
@@ -747,6 +851,11 @@ test "galio Q converging winds and W charge taunt and DR" {
     c.runSim(g, 1.3);
     const mult_on = damageMult(g, hero, h, .magic);
     try std.testing.expect(mult_on < 0.70);
+    var saw_w_field = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.left > 0 and f.owner.eql(hero) and f.slot == 1 and f.radius >= w_max_radius - 5.0) saw_w_field = true;
+    }
+    try std.testing.expect(saw_w_field);
 
     g.command(hero, .{ .cast = .{ .slot = 1, .at = .{ .x = 6600, .y = 7000 } } });
     c.runSim(g, 0.1);
@@ -774,7 +883,7 @@ test "galio E justice punch knocks up and R hero entrance shields and taunts" {
 
     // E backstep + forward punch hits foe
     g.command(hero, .{ .cast = .{ .slot = 2, .at = .{ .x = 6850, .y = 7000 } } });
-    c.runSim(g, 0.6);
+    c.runSim(g, 0.8);
     try std.testing.expect(fhp.hp < fhp.max);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.knockup));
 
@@ -788,8 +897,15 @@ test "galio E justice punch knocks up and R hero entrance shields and taunts" {
     g.command(hero, .{ .cast = .{ .slot = 3, .at = .{ .x = 7400, .y = 7000 } } });
     c.runSim(g, 0.2);
     try std.testing.expect(g.w.get(ally, .health).?.shield > 0);
+    var saw_r_tele = false;
+    var fq_r = g.w.query(&.{.fx});
+    while (fq_r.next()) |fr| {
+        if (fr.get(.fx).kind == .telegraph_ring and fr.get(.fx).inner > 0) saw_r_tele = true;
+    }
+    try std.testing.expect(saw_r_tele);
     c.runSim(g, 2.7);
     try std.testing.expect(c.posOf(g, hero).dist(.{ .x = 7400, .y = 7000 }) < 100.0);
     try std.testing.expect(fhp.hp < fhp.max);
+    try std.testing.expect(g.w.get(foe, .buffs).?.has(.knockup));
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.taunt));
 }

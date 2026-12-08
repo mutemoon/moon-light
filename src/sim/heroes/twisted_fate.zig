@@ -9,10 +9,12 @@ const w_window_sec: f32 = 6.0;
 const w_cycle_sec: f32 = 0.5;
 const red_card_radius: f32 = 250.0;
 const red_card_slow_dur: f32 = 2.5;
-const q_spread_rad: f32 = 0.42;
+const q_spread_rad: f32 = 0.35;
 const q_proj_speed: f32 = 1000.0;
 const q_proj_width: f32 = 45.0;
 const r_channel_sec: f32 = 1.5;
+const r_gate_radius: f32 = 120.0;
+const destiny_mark_val: f32 = 742.0;
 
 const Card = enum(u8) { none = 0, blue = 1, red = 2, gold = 3 };
 
@@ -168,11 +170,44 @@ fn wCardStun(rank: u8) f32 {
     return 1.0 + 0.25 * @as(f32, @floatFromInt(@max(1, rank) - 1));
 }
 
-fn revealEnemyHeroes(g: *Game, team: u8, dur: f32) void {
+fn revealEnemyHeroes(g: *Game, caster: Entity, team: u8, dur: f32, emit_cast_eye: bool) void {
     const foe_team: u8 = 1 - team;
     for (g.heroes[foe_team]) |fe| {
         if (g.aliveUnit(fe)) |u| {
             u.reveal = @max(u.reveal, dur);
+            if (g.w.get(fe, .buffs)) |bf| {
+                var found = false;
+                for (&bf.list) |*bx| {
+                    if (bx.kind == .stats and bx.src.eql(caster) and @abs(bx.value - destiny_mark_val) < 0.02) {
+                        bx.time = @max(bx.time, dur);
+                        bx.dur = @max(bx.dur, dur);
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found) {
+                    bf.add(.{ .kind = .stats, .value = destiny_mark_val, .time = dur, .dur = dur, .src = caster });
+                }
+            }
+            if (emit_cast_eye) {
+                g.emit(.{ .area = .{ .p = c.posOf(g, fe), .dir = 0, .radius = 110, .a = &def.abilities[3], .src = caster, .variant = 1 } });
+            }
+        }
+    }
+}
+
+fn clearDestinyMarks(g: *Game, caster: Entity, team: u8) void {
+    const foe_team: u8 = 1 - team;
+    for (g.heroes[foe_team]) |fe| {
+        if (g.w.get(fe, .buffs)) |bf| {
+            var changed = false;
+            for (&bf.list) |*bx| {
+                if (bx.kind == .stats and bx.src.eql(caster) and @abs(bx.value - destiny_mark_val) < 0.02) {
+                    bx.* = .{};
+                    changed = true;
+                }
+            }
+            if (changed) bf.settle();
         }
     }
 }
@@ -215,12 +250,23 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *c.comp.Hero, target: Entity) c
     const st = if (g.w.get(e, .stats)) |s| s.* else c.data.Stats{};
     var mod: c.kit_api.BasicAttackMod = .{};
     if (wState(h) == 2) {
-        mod.magic_bonus += wCardMagicDmg(wCard(h), @max(1, h.rank[1]), st);
+        const card = wCard(h);
+        mod.magic_bonus += wCardMagicDmg(card, @max(1, h.rank[1]), st);
         mod.hit_style = .buff_shield;
+        mod.vfx_slot = 1;
+        mod.vfx_variant = @intFromEnum(card);
     }
     if (h.rank[2] > 0 and c.dynConst(h).u[4] >= 3) {
         const er = @as(f32, @floatFromInt(h.rank[2] - 1));
         mod.magic_bonus += (65.0 + 25.0 * er) + 0.20 * bonusAd(h, st) + 0.40 * st.ap;
+        if (mod.vfx_slot == 255) {
+            mod.vfx_slot = 2;
+            mod.hit_style = .buff_haste;
+        }
+    }
+    if (mod.vfx_slot == 255) {
+        mod.vfx_slot = 2;
+        mod.vfx_variant = 1;
     }
     return mod;
 }
@@ -240,6 +286,7 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
         switch (card) {
             .blue => {
                 h.mp = @min(st.mp, h.mp + wCardManaRestore(wr));
+                g.emit(.{ .area = .{ .p = c.posOf(g, e), .dir = 0, .radius = 90, .a = &def.abilities[1], .src = e, .variant = 1 } });
             },
             .red => {
                 const tp = c.posOf(g, target);
@@ -250,13 +297,14 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
                 for (targets.slice()) |dst| {
                     _ = c.effect.applyCc(g, e, dst, .slow, red_card_slow_dur, slow_amt);
                     if (!dst.eql(target)) {
-                        g.hit(.{ .src = e, .dst = dst, .amount = splash, .dtype = .magic, .flags = .{ .ability = true }, .style = .buff_shield });
+                        g.hit(.{ .src = e, .dst = dst, .amount = splash, .dtype = .magic, .flags = .{ .ability = true }, .style = .buff_shield, .variant = 2 });
                     }
                 }
-                g.fx(tp, .{ .kind = .ring, .dur = 0.35, .radius = red_card_radius, .color = def.abilities[1].color });
+                g.emit(.{ .area = .{ .p = tp, .dir = 0, .radius = red_card_radius, .a = &def.abilities[1], .src = e, .variant = 2 } });
             },
             .gold => {
                 _ = c.effect.applyCc(g, e, target, .stun, wCardStun(wr), 0);
+                g.emit(.{ .area = .{ .p = c.posOf(g, target), .dir = 0, .radius = 95, .a = &def.abilities[1], .src = e, .variant = 3 } });
             },
             .none => {},
         }
@@ -287,13 +335,14 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.slot) {
         0 => {
-            // Q - Wild Cards: 3 piercing cards in a fan.
+            // Q - Wild Cards: 3 piercing cards in a fan (1 blue + 2 red).
             const r = @as(f32, @floatFromInt(@max(1, ctx.spell.rank) - 1));
             const dmg = 60.0 + 45.0 * r + 0.50 * bonusAd(ctx.h, ctx.stats) + 0.85 * ctx.stats.ap;
             const base_angle = c.dirTo(pos, ctx.cursor).angle();
             const rad: f32 = if (ctx.g.w.get(ctx.e, .unit)) |u| u.radius else 0;
             const angles = [3]f32{ base_angle - q_spread_rad, base_angle, base_angle + q_spread_rad };
-            for (angles) |ang| {
+            const variants = [3]u8{ 1, 2, 2 };
+            for (angles, variants) |ang, v| {
                 const dir = Vec2.fromAngle(ang);
                 _ = c.projectile.spawnLinear(ctx.g, .{
                     .src = ctx.e,
@@ -309,8 +358,10 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     .pierce = true,
                     .ability = ctx.spell.def,
                     .color = ctx.spell.def.color,
+                    .vfx_variant = v,
                 });
             }
+            ctx.g.emit(.{ .area = .{ .p = pos, .dir = base_angle, .radius = 110, .a = ctx.spell.def, .src = ctx.e, .variant = 1 } });
         },
         1 => {
             // W - Pick a Card: 1st cast starts cycling, 2nd cast locks current card.
@@ -327,6 +378,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 const cd_val = ctx.spell.def.cooldown(ctx.spell.rank, ctx.stats);
                 ctx.h.cd[1] = cd_val;
                 ctx.h.cd_max[1] = @max(0.1, cd_val);
+                ctx.g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = 80, .a = ctx.spell.def, .src = ctx.e, .variant = @as(u8, 10) + @intFromEnum(locked) } });
             }
         },
         3 => {
@@ -335,14 +387,21 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 const dur = 6.0 + 2.0 * @as(f32, @floatFromInt(@max(1, ctx.spell.rank) - 1));
                 d.u[5] = 1;
                 setTimer(d, 6, 7, ticksFromSec(dur));
-                revealEnemyHeroes(ctx.g, team, dur);
+                revealEnemyHeroes(ctx.g, ctx.e, team, dur, true);
                 ctx.h.cd[3] = 0;
             } else if (d.u[5] == 1) {
                 d.u[5] = 2;
                 const cd_val = ctx.spell.def.cooldown(ctx.spell.rank, ctx.stats);
                 ctx.h.cd[3] = cd_val;
                 ctx.h.cd_max[3] = @max(0.1, cd_val);
-                c.startChannel(ctx.h, 3, r_channel_sec, ctx.cursor, .none, false);
+                const dst = ctx.g.nav.snap(ctx.cursor);
+                ctx.g.fields.clearSlot(ctx.g, ctx.e, 3);
+                if (ctx.g.fields.spawnGroundZone(ctx.e, team, dst, r_gate_radius, r_channel_sec, 0, 0, .magic)) |zi| {
+                    ctx.g.fields.list[zi].slot = 3;
+                    ctx.g.fields.list[zi].dir = c.dirTo(pos, dst).angle();
+                }
+                ctx.g.fx(dst, .{ .kind = .telegraph_ring, .dur = r_channel_sec, .radius = r_gate_radius, .team = team, .color = ctx.spell.def.color });
+                c.startChannel(ctx.h, 3, r_channel_sec, dst, .none, false);
             }
         },
         else => {},
@@ -354,13 +413,46 @@ pub fn onChannelEnd(g: *Game, e: Entity, h: *c.comp.Hero, slot: u8, cursor: Vec2
     if (slot != 3) return;
     const d = c.dyn(h);
     if (d.u[5] != 2) return;
+    g.fields.clearSlot(g, e, 3);
     d.u[5] = if (getTimer(d, 6, 7) > 0) 3 else 0;
+    const old_pos = c.posOf(g, e);
+    const face = if (g.w.get(e, .pos)) |p| p.face else 0;
     const dst = g.nav.snap(cursor);
+    g.emit(.{ .area = .{ .p = old_pos, .dir = face, .radius = r_gate_radius, .a = &def.abilities[3], .src = e, .variant = 2 } });
     g.teleport(e, dst);
+    g.emit(.{ .area = .{ .p = dst, .dir = face, .radius = r_gate_radius + 20, .a = &def.abilities[3], .src = e, .variant = 3 } });
 }
 
 pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const d = c.dyn(h);
+    const team = c.teamOf(g, e);
+
+    // Emit Q windup fan telegraphs once per cast.
+    if (h.cast.slot == 0 and h.cast.t > 0) {
+        if (d.f[0] == 0) {
+            d.f[0] = 1;
+            const pos = c.posOf(g, e);
+            const base_angle = c.dirTo(pos, h.cast.at).angle();
+            const q_range = def.abilities[0].range;
+            const angles = [3]f32{ base_angle - q_spread_rad, base_angle, base_angle + q_spread_rad };
+            for (angles) |ang| {
+                const dir = Vec2.fromAngle(ang);
+                g.fx(pos, .{
+                    .kind = .telegraph_rect,
+                    .dur = h.cast.t,
+                    .radius = q_range,
+                    .width = q_proj_width,
+                    .dir = ang,
+                    .to = pos.add(dir.mul(q_range)),
+                    .team = team,
+                    .color = def.abilities[0].color,
+                });
+            }
+        }
+    } else {
+        d.f[0] = 0;
+    }
+
     const ws = wState(h);
     if (ws != 0) {
         var wt = getTimer(d, 1, 2);
@@ -396,13 +488,14 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     if (d.u[5] != 0) {
         if (d.u[5] == 2 and !d.channel.active) {
             // Channel was interrupted before completion.
+            g.fields.clearSlot(g, e, 3);
             d.u[5] = if (getTimer(d, 6, 7) > 0) 3 else 0;
         }
         var rt = getTimer(d, 6, 7);
         if (rt > 0) {
             rt -= 1;
             setTimer(d, 6, 7, rt);
-            revealEnemyHeroes(g, c.teamOf(g, e), c.dt * 2.0);
+            revealEnemyHeroes(g, e, team, c.dt * 2.0, false);
         }
         if (rt == 0 and d.u[5] != 2) {
             if (d.u[5] == 1) {
@@ -411,6 +504,7 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
                 h.cd[3] = cd_val;
                 h.cd_max[3] = @max(0.1, cd_val);
             }
+            clearDestinyMarks(g, e, team);
             d.u[5] = 0;
         }
     }
@@ -468,6 +562,14 @@ test "twisted fate Q wild cards and E stacked deck" {
     const before_hp = foe_hp.hp;
 
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6700, .y = 7000 } } });
+    c.runSim(g, 0.05);
+    var saw_q_telegraph = false;
+    var fq_q = g.w.query(&.{.fx});
+    while (fq_q.next()) |r| if (r.get(.fx).kind == .telegraph_rect) {
+        saw_q_telegraph = true;
+    };
+    try std.testing.expect(saw_q_telegraph);
+
     c.runSim(g, 0.9);
     try std.testing.expect(foe_hp.hp < before_hp);
 
@@ -529,6 +631,28 @@ test "twisted fate W pick a card gold stun and blue mana restore" {
     g.command(p, .{ .attack = foe });
     c.runSim(g, 0.8);
     try std.testing.expect(h.mp > mp_after_lock + 80);
+
+    // Wait for W cooldown, lock Red card, and verify AoE slow + area explosion event.
+    g.command(p, .{ .move = c.posOf(g, p) });
+    c.runSim(g, 6.5);
+    foe_hp.hp = foe_hp.max;
+    g.events.clearRetainingCapacity();
+    g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6650, .y = 7000 } } });
+    steps = 0;
+    while (wCard(h) != .red and steps < 200) : (steps += 1) g.tick();
+    try std.testing.expectEqual(Card.red, wCard(h));
+    g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6650, .y = 7000 } } });
+    g.tick();
+    g.command(p, .{ .attack = foe });
+    c.runSim(g, 0.8);
+    try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
+    var saw_red_area = false;
+    for (g.events.items) |ev| {
+        if (ev == .area and ev.area.src.eql(p) and ev.area.variant == 2 and ev.area.radius == red_card_radius) {
+            saw_red_area = true;
+        }
+    }
+    try std.testing.expect(saw_red_area);
 }
 
 test "twisted fate P loaded dice and R destiny gate teleport" {
@@ -545,14 +669,39 @@ test "twisted fate P loaded dice and R destiny gate teleport" {
     onKill(g, p, h, foe, .melee);
     try std.testing.expect(h.gold >= gold_before + 1.0 and h.gold <= gold_before + 6.0);
 
-    // R1 Destiny reveals enemy heroes, R2 Gate teleports after 1.5s channel.
+    // R1 Destiny reveals enemy heroes with golden mark, R2 Gate spawns slot 3 field + telegraph and teleports after 1.5s channel.
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 7600, .y = 7200 } } });
     g.tick();
     try std.testing.expectEqual(@as(u8, 1), c.dynConst(h).u[5]);
     try std.testing.expect(g.w.get(foe, .unit).?.reveal > 0);
+    var saw_destiny_mark = false;
+    for (g.w.get(foe, .buffs).?.list) |bx| {
+        if (bx.kind == .stats and bx.src.eql(p) and @abs(bx.value - destiny_mark_val) < 0.02) {
+            saw_destiny_mark = true;
+        }
+    }
+    try std.testing.expect(saw_destiny_mark);
 
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 7600, .y = 7200 } } });
+    g.tick();
+    var saw_r_telegraph = false;
+    var fq_r = g.w.query(&.{.fx});
+    while (fq_r.next()) |r| if (r.get(.fx).kind == .telegraph_ring and r.get(.fx).radius == r_gate_radius) {
+        saw_r_telegraph = true;
+    };
+    try std.testing.expect(saw_r_telegraph);
+    var saw_gate_field = false;
+    for (&g.fields.list) |*fl| if (fl.kind == .ground_zone and fl.owner.eql(p) and fl.slot == 3 and fl.left > 0) {
+        saw_gate_field = true;
+    };
+    try std.testing.expect(saw_gate_field);
+
     c.runSim(g, 1.7);
     const new_pos = c.posOf(g, p);
     try std.testing.expect(new_pos.dist(.{ .x = 7600, .y = 7200 }) < 150);
+    var gate_cleared = true;
+    for (&g.fields.list) |*fl| if (fl.kind != .none and fl.owner.eql(p) and fl.slot == 3 and fl.left > 0) {
+        gate_cleared = false;
+    };
+    try std.testing.expect(gate_cleared);
 }

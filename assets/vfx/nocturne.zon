@@ -1,76 +1,177 @@
 .{
-    .accent = .void_c,
+    .primary = .shadow,
+    .accent = .blood,
+    .dash_afterimage = false,
     .textures = .{
         .{ .name = "dusk_blade", .toon = true, .layers = .{
-            .{ .prim = .{ .crescent = .{ .span = 1.28, .radius = 0.88, .thick = 0.30, .lead = 0.68, .teeth = 0.24, .fibres = 14, .trail = 0.65 } } },
-            .{ .prim = .{ .claw_slash = .{ .claws = 2, .curve = 0.38, .gap = 0.24, .len = 0.90 } }, .op = .add, .rot = 0.42, .weight = 0.55 },
+            .{ .prim = .{ .feather_fan = .{ .plumes = 5, .spread = 1.30, .len = 1.05, .width = 0.14 } }, .ox = 0.10 },
+            .{ .prim = .{ .glow = .{ .power = 2.6, .breakup = 0.28, .wisps = 4, .squash = 1.15 } }, .ox = -0.32, .scale = 0.65, .op = .add, .weight = 0.85 },
+            .{ .prim = .{ .streak = .{ .width = 0.30, .head = 0.22, .tail = 1.35, .fibres = 10, .ragged = 0.26 } }, .ox = -0.22, .op = .add, .weight = 0.65 },
         } },
-        .{ .name = "dusk_trail", .tile_u = true, .toon = true, .layers = .{
-            .{ .prim = .{ .smoke = .{ .grow = 0.55, .warp = 0.72, .lumps = 4, .thin = 0.65, .rise = 0.25 } } },
-            .{ .prim = .{ .streak = .{ .width = 0.34, .head = 0.22, .tail = 1.6, .fibres = 12, .ragged = 0.42 } }, .op = .add, .weight = 0.50 },
+        .{ .name = "dusk_trail", .tile_u = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.82, .warp = 0.72, .lumps = 6, .thin = 0.28, .rise = 0.0 } } },
+            .{ .prim = .{ .glow = .{ .power = 1.4, .breakup = 0.42, .wisps = 6, .squash = 1.0 } }, .op = .add, .weight = 0.60 },
         } },
-        .{ .name = "nightmare_shroud", .tile_u = true, .toon = true, .layers = .{
-            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.048, .streaks = 12, .base = 0.64, .film = 0.22 } } },
-            .{ .prim = .{ .void_eye = .{ .size = 0.66, .pupil_w = 0.07, .lashes = 8, .iris = 0.25 } }, .op = .add, .weight = 0.42 },
+        .{ .name = "dusk_mark_ring", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.065, .breaks = 0.18, .brush = 0.64 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 1.8, .width = 0.34, .hole = 0.44, .fibres = 14 } }, .op = .add, .weight = 0.48 },
         } },
-        .{ .name = "horror_tether", .toon = true, .layers = .{
-            .{ .prim = .{ .chain_rune = .{ .links = 5, .thick = 0.068, .ring = 0.82, .runes = 6 } } },
-            .{ .prim = .{ .void_eye = .{ .size = 0.52, .pupil_w = 0.08, .lashes = 10, .iris = 0.22 } }, .op = .add, .weight = 0.50 },
+        .{ .name = "umbra_cleave", .toon = true, .layers = .{
+            .{ .prim = .{ .swing = .{ .fibres = 14, .edge = 0.14, .reach = 0.90, .teeth = 0.20, .hollow = 0.22, .ragged = 0.32 } } },
+            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.42, .gap = 0.18, .len = 0.86 } }, .op = .add, .weight = 0.54 },
         } },
-        .{ .name = "paranoia_eye", .toon = true, .layers = .{
-            .{ .prim = .{ .void_eye = .{ .size = 0.86, .pupil_w = 0.06, .lashes = 12, .iris = 0.32 } } },
-            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.5, .width = 0.42, .hole = 0.20, .fibres = 16 } }, .op = .add, .weight = 0.45 },
+        .{ .name = "nightmare_shroud", .tile_u = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 0, .crack_w = 0.0, .streaks = 8, .base = 0.70, .film = 0.48 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 1.6, .width = 0.45, .hole = 0.10, .fibres = 12 } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "shroud_band", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.34, .head = 0.22, .tail = 1.45, .fibres = 8, .ragged = 0.14 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.075, .breaks = 0.15 } }, .op = .add, .weight = 0.60 },
+        } },
+        .{ .name = "shroud_pop", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.92, .short = 0.44, .width = 0.09, .core = 0.34, .jag = 0.32 } } },
+            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.38, .gap = 0.20, .len = 0.86 } }, .op = .add, .weight = 0.54 },
+        } },
+        .{ .name = "horror_tether", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.36, .head = 0.18, .tail = 1.65, .fibres = 12, .kink = 0.10, .ragged = 0.18 } } },
+            .{ .prim = .{ .bolt_zig = .{ .jags = 5, .amp = 0.10, .width = 0.055, .forks = 1, .tile_x = true } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "horror_vortex", .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.8, .width = 0.58, .hole = 0.12, .fibres = 18 } } },
+            .{ .prim = .{ .smoke = .{ .grow = 0.72, .warp = 0.74, .lumps = 5, .thin = 0.44, .rise = 0.10 } }, .op = .add, .weight = 0.55 },
+        } },
+        .{ .name = "nightmare_grin", .layers = .{
+            .{ .prim = .{ .nightmare_face = .{ .eye_w = 0.22, .eye_h = 0.13, .slant = 0.70, .mouth_w = 0.62, .teeth = 5 } } },
+        } },
+        .{ .name = "paranoia_brackets", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.05, .radius = 0.96, .thick = 0.22, .lead = 0.62, .teeth = 0.22, .hollow = 0.22 } }, .rot = 1.5708, .ox = 0.18 },
+            .{ .prim = .{ .crescent = .{ .span = 1.05, .radius = 0.96, .thick = 0.22, .lead = 0.62, .teeth = 0.22, .hollow = 0.22 } }, .op = .add, .rot = -1.5708, .ox = -0.18, .weight = 1.0 },
+        } },
+        .{ .name = "paranoia_rush", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.56, .head = 0.24, .tail = 1.55, .fibres = 14, .ragged = 0.30 } } },
+            .{ .prim = .{ .feather_fan = .{ .plumes = 3, .spread = 0.72, .len = 0.96, .width = 0.18 } }, .op = .add, .weight = 0.72 },
+        } },
+        .{ .name = "paranoia_impact", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 10, .long = 0.96, .short = 0.48, .width = 0.08, .core = 0.36, .jag = 0.28 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.72, .w = 0.055, .breaks = 0.24, .brush = 0.60 } }, .op = .add, .weight = 0.44 },
+        } },
+        .{ .name = "shadow_smoke", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.62, .warp = 0.74, .lumps = 4, .thin = 0.62, .rise = 0.24 } } },
+        } },
+        .{ .name = "nightmare_shard", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 5, .sharp = 0.82, .chip = 0.36, .long = 1.24 } } },
         } },
         .{ .name = "nightmare_mask", .tile = true, .layers = .{
-            .{ .prim = .{ .pan = .{ .kind = .web, .nx = 6, .ny = 5, .sharp = 2.3, .width = 0.065 } } },
-        } },
-        .{ .name = "umbra_hit", .toon = true, .layers = .{
-            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.44, .gap = 0.18, .len = 0.92 } } },
-            .{ .prim = .{ .smoke = .{ .grow = 0.45, .warp = 0.55, .lumps = 3, .thin = 0.75 } }, .op = .add, .weight = 0.45 },
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 4, .ny = 3, .sharp = 1.1, .width = 0.46 } } },
         } },
     },
-    .signature = .{
-        .{ .pt = .chest, .tex = "paranoia_eye", .shell_kind = .ring_band, .orbit_r = 0.94, .up = 0.20, .size = 0.32, .speed = 1.6, .spin = 1.4, .ink = true, .toon = true, .col = .d },
-        .{ .pt = .grip, .tex = "dusk_blade", .count = 2, .orbit_r = 0.44, .up = 0.08, .speed = 2.5, .size = 0.26, .spin = 2.0, .col = .b, .toon = true },
+    .signature = .{},
+    .live_vfx = .{
+        // Q Dusk Trail self buff: violet-indigo shadow aura under Nocturne + dark wisps
+        .{ .dyn_u_idx = 1, .dyn_u_val = 1, .pt = .ground, .decal_kind = .disc, .tex = "dusk_mark_ring", .r = 0.88, .spin = 1.6, .col = .a, .pal = .violet, .col2 = .d, .k = 1.05, .a = 0.42, .add = 0.75 },
+        .{ .dyn_u_idx = 1, .dyn_u_val = 1, .pt = .ground, .up = 0.25, .tex = "shadow_smoke", .r = 0.62, .col = .d, .pal2 = .violet, .k = 0.65, .a = 0.78, .add = 0.0, .emit_pk = .smoke, .emit_rate = 14, .emit_size = 0.32, .emit_speed = 0.9, .emit_up = 0.4 },
+        // Q Marked enemy: glowing violet-indigo shadow ring under hit enemy
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 777.0, .pt = .ground, .decal_kind = .disc, .tex = "dusk_mark_ring", .r = 1.04, .spin = 1.8, .col = .a, .pal = .violet, .pal2 = .storm, .k = 1.05, .a = 0.72, .add = 1.0, .toon = true },
+        // W Spell Shield (1.5s): dark translucent shadow sphere + electric-blue orbital rings
+        .{ .when_buff = .spell_shield, .pt = .chest, .shell_kind = .sphere, .r = 1.24, .h = 1.24, .tex = "nightmare_shroud", .col = .a, .pal = .shadow, .pal2 = .storm, .k = 1.15, .a = 0.72, .spin = 1.2, .ink = true },
+        .{ .when_buff = .spell_shield, .pt = .chest, .shell_kind = .ring_band, .r = 1.24, .h = 0.30, .tilt = 0.42, .tex = "shroud_band", .col = .a, .pal = .storm, .pal2 = .ice, .k = 1.38, .a = 0.90, .spin = 2.8, .toon = true },
+        .{ .when_buff = .spell_shield, .pt = .chest, .shell_kind = .ring_band, .r = 1.18, .h = 0.24, .tilt = -0.46, .tex = "shroud_band", .col = .a, .pal = .violet, .pal2 = .storm, .k = 1.28, .a = 0.84, .spin = -2.4, .toon = true },
+        // W Doubled AS buff (5.0s after shield pop): fiery crimson-red glow along both full arm blades
+        .{ .when_dyn_f_pos = 3, .pt = .weapon_tip, .r = 0.48, .tex = "shroud_pop", .col = .b, .pal = .blood, .pal2 = .flame, .k = 1.38, .a = 0.90, .spin = 4.0, .toon = true, .emit_pk = .flame, .emit_rate = 18, .emit_size = 0.24, .emit_speed = 1.4, .emit_up = 0.5, .body_glow = 0.75 },
+        .{ .when_dyn_f_pos = 3, .pt = .off_head, .r = 0.48, .tex = "shroud_pop", .col = .b, .pal = .blood, .pal2 = .flame, .k = 1.38, .a = 0.90, .spin = -4.0, .toon = true, .emit_pk = .flame, .emit_rate = 18, .emit_size = 0.24, .emit_speed = 1.4, .emit_up = 0.5 },
+        .{ .when_dyn_f_pos = 3, .pt = .grip, .r = 0.34, .tex = "shroud_pop", .col = .b, .pal = .blood, .pal2 = .flame, .k = 1.28, .a = 0.80, .spin = 3.2, .toon = true, .emit_pk = .spark, .emit_rate = 12, .emit_size = 0.16, .emit_speed = 1.0, .emit_up = 0.4 },
+        .{ .when_dyn_f_pos = 3, .pt = .off_grip, .r = 0.34, .tex = "shroud_pop", .col = .b, .pal = .blood, .pal2 = .flame, .k = 1.28, .a = 0.80, .spin = -3.2, .toon = true, .emit_pk = .spark, .emit_rate = 12, .emit_size = 0.16, .emit_speed = 1.0, .emit_up = 0.4 },
+        // E Tether Active (2.0s): glowing electric-blue tips on both arm blades
+        .{ .when_dyn_f_pos = 4, .pt = .weapon_tip, .r = 0.34, .tex = "shroud_pop", .col = .a, .pal = .ice, .pal2 = .storm, .k = 1.40, .a = 0.90, .spin = 3.5, .toon = true },
+        .{ .when_dyn_f_pos = 4, .pt = .off_head, .r = 0.34, .tex = "shroud_pop", .col = .a, .pal = .ice, .pal2 = .storm, .k = 1.40, .a = 0.90, .spin = -3.5, .toon = true },
+        // E Fear on enemy: dark swirling shadow cloud + upright glowing cyan nightmare face above head
+        .{ .on_marked_enemies = true, .when_buff = .fear, .pt = .head, .up = 0.55, .tex = "horror_vortex", .shell_kind = .sphere, .r = 0.62, .spin = 3.2, .col = .d, .col2 = .d, .k = 0.30, .a = 0.96, .ink = true, .emit_pk = .smoke, .emit_rate = 22, .emit_size = 0.38, .emit_speed = 0.5, .add = 0.0 },
+        .{ .on_marked_enemies = true, .when_buff = .fear, .pt = .head, .up = 0.58, .tex = "nightmare_grin", .r = 0.85, .col = .a, .pal = .aqua, .pal2 = .ice, .k = 1.45, .a = 0.98, .add = 1.0, .fixed_rot = 3.14159 },
+        // R1 Paranoia Global Darkness Vignette (6.0s): dark-violet full-screen paranoia vignette
+        .{ .when_dyn_f_pos = 7, .paranoia_vignette = 0.85 },
+        // R1 Target Lock-On Brackets: twin curved electric-blue shadow-blade brackets flanking nearsighted targets
+        .{ .on_marked_enemies = true, .when_buff = .nearsight, .pt = .ground, .up = 0.18, .shell_kind = .flat_quad, .r = 1.85, .h = 1.85, .tex = "paranoia_brackets", .col = .a, .pal = .storm, .pal2 = .ice, .k = 1.45, .a = 0.96, .spin = 0.0, .yaw_locked = true, .world_aligned = true, .toon = true },
+        // R2 Dash Flight: blazing crimson-magenta spearhead beam + wing silhouette + thick pitch-black ink smoke wake
+        .{ .when_dashing = true, .when_dyn_f_pos = 8, .pt = .chest, .fwd = -0.65, .shell_kind = .beam, .r = 0.68, .h = 2.4, .tex = "paranoia_rush", .col = .b, .pal = .rose, .pal2 = .blood, .k = 1.55, .a = 0.95, .spin = 5.5, .yaw_locked = true, .toon = true, .body_tint_pal = .shadow, .body_fade = 0.45, .body_glow = 0.95 },
+        .{ .when_dashing = true, .when_dyn_f_pos = 8, .pt = .chest, .fwd = 0.25, .shell_kind = .flat_quad, .r = 1.45, .h = 1.05, .tex = "paranoia_rush", .col = .b, .pal = .blood, .pal2 = .rose, .k = 1.60, .a = 0.96, .spin = 0.0, .yaw_locked = true, .toon = true },
+        .{ .when_dashing = true, .when_dyn_f_pos = 8, .pt = .chest, .tex = "shadow_smoke", .r = 0.85, .col = .d, .col2 = .d, .k = 0.35, .a = 0.96, .add = 0.0, .emit_pk = .smoke, .emit_rate = 64, .emit_size = 0.78, .emit_speed = 1.8, .emit_up = 0.15 },
     },
     .skills = .{
+        // Q: Duskbringer — icy-cyan clawed hand projectile -> unrolling pitch-black Dusk Trail + violet hit mark
         .{
             .cast = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.46, .dur = 0.16, .tex = "dusk_blade", .col = .b, .col2 = .d, .a = 0.74, .k = 0.96, .toon = true },
-            },
-            .proj = .{ .tex = "dusk_blade", .mask = "nightmare_mask", .shell_kind = .blade, .r = 0.60, .h = 0.45, .spin = 3.2, .ink = true, .toon = true, .distort = true, .col = .d, .trail_w = 0.65, .trail_l = 2.2 },
-            .field = .{ .tex = "dusk_trail", .mask = "nightmare_mask", .shell_kind = .curtain, .ground_tex = "dusk_trail", .h = 1.2, .spin = 0.3, .scroll = .{ 1.4, 0.2 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .d, .col2 = .b },
-            .on_hit = .{
-                .{ .what = .stamp, .r = 1.0, .dur = 0.55, .tex = "paranoia_eye", .col = .d, .col2 = .b, .a = 0.72, .k = 0.95, .toon = true },
-            },
-        },
-        .{
-            .cast = .{
-                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 1.45, .h = 2.0, .dur = 0.55, .tex = "nightmare_shroud", .mask = "nightmare_mask", .distort = true, .ink = true, .toon = true, .col = .d, .col2 = .b, .a = 0.74, .k = 0.96, .spin = 1.0 },
-            },
-            .field = .{ .tex = "nightmare_shroud", .mask = "nightmare_mask", .shell_kind = .dome, .ground_tex = "paranoia_eye", .h = 2.0, .spin = 0.9, .scroll = .{ 0.7, 0.4 }, .mscale = 1.6, .ink = true, .toon = true, .distort = true, .col = .d, .col2 = .b },
-        },
-        .{
-            .cast = .{
-                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.36, .h = 1.6, .dur = 0.40, .tex = "horror_tether", .mask = "nightmare_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .a = 0.78, .k = 1.0, .ramp = .strike },
-            },
-            .area = .{
-                .{ .what = .stamp, .r = 1.35, .dur = 0.70, .tex = "paranoia_eye", .col = .b, .col2 = .d, .a = 0.76, .k = 0.98, .toon = true, .ramp = .mark },
-                .{ .what = .emit, .pk = .smoke, .count = 10, .r = 1.0, .jitter = 0.45, .speed = .{ 1.5, 3.8 }, .s0 = 0.30, .s1 = 0.65, .add = 0, .tex = "nightmare_shroud", .col = .d, .col2 = .b, .a = 0.68, .k = 0.90 },
-            },
-        },
-        .{
-            .cast = .{
-                .{ .what = .afterimage, .after_count = 4, .dur = 0.48, .col = .d, .a = 0.76, .k = 0.96 },
-                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 2.6, .h = 2.8, .dur = 0.55, .tex = "nightmare_shroud", .mask = "nightmare_mask", .distort = true, .ink = true, .toon = true, .col = .d, .col2 = .b, .a = 0.72, .k = 0.92, .spin = 1.5 },
+                .{ .what = .flash, .pt = .grip, .r = 0.48, .dur = 0.20, .col = .a, .pal = .storm, .k = 1.24, .a = 0.78 },
+                .{ .what = .sprite, .pt = .grip, .r = 0.62, .dur = 0.22, .tex = "dusk_blade", .col = .a, .pal = .ice, .pal2 = .storm, .k = 1.28, .a = 0.90, .toon = true },
+                .{ .what = .flecks, .at = 0.04, .pt = .grip, .count = 8, .speed = .{ 2.2, 4.8 }, .col = .a, .pal = .ice, .k = 1.18 },
             },
             .release = .{
-                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 2.4, .h = 0.50, .dur = 0.32, .tex = "dusk_blade", .mask = "nightmare_mask", .distort = true, .ink = true, .toon = true, .col = .d, .col2 = .b, .a = 0.84, .k = 1.04, .ramp = .strike, .shake = 0.32 },
+                .{ .what = .flash, .pt = .grip, .r = 0.64, .dur = 0.16, .col = .a, .pal = .ice, .k = 1.32, .a = 0.88 },
             },
+            .proj = .{ .tex = "dusk_blade", .shell_kind = .flat_quad, .r = 1.25, .h = 1.08, .fly_h = 0.72, .spin = 0.0, .ink = false, .toon = true, .col = .a, .pal = .ice, .pal2 = .storm, .k = 1.38, .a = 0.96, .trail_w = 0.30, .trail_l = 1.6, .trail_strip = true, .trail_col = .a, .trail_pal = .storm, .curve_trail = false, .emit_pk = .spark, .emit_tex = "shroud_pop", .emit_size = 0.22 },
+            .field = .{ .tex = "dusk_trail", .shell_kind = null, .ground_tex = "dusk_trail", .ground_a = 0.94, .ground_add = 0, .ground_col = .d, .suppress_segment_ground = true, .spin = 0.15, .scroll = .{ 1.1, 0.15 }, .mscale = 1.5, .ink = true, .toon = false, .distort = false, .col = .d, .col2 = .a, .ink_ground = true, .emit_tex = "shadow_smoke", .emit_col = .d, .emit_add = 0, .emit_size = 0.72 },
+            .on_hit = .{
+                .{ .what = .flash, .pt = .chest, .r = 0.68, .dur = 0.16, .col = .a, .pal = .ice, .k = 1.24, .a = 0.85 },
+                .{ .what = .sprite, .pt = .chest, .r = 0.72, .dur = 0.18, .tex = "dusk_blade", .col = .a, .pal = .ice, .pal2 = .violet, .k = 1.20, .a = 0.84, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .at = 0.01, .pt = .chest, .pk = .spark, .radial = true, .count = 8, .speed = .{ 2.2, 4.6 }, .s0 = 0.18, .s1 = 0.05, .tex = "shroud_pop", .col = .a, .pal = .ice, .pal2 = .violet, .k = 1.20, .a = 0.82 },
+            },
+        },
+        // W: Shroud of Darkness — instant electric-blue activation flare -> 1.5s live sphere -> area shield pop burst
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .chest, .r = 1.38, .dur = 0.24, .col = .a, .pal = .storm, .k = 1.32, .a = 0.88 },
+                .{ .what = .halo, .pt = .chest, .r = 1.46, .dur = 0.26, .col = .a, .pal = .ice, .k = 1.24, .a = 0.78 },
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.28, .h = 0.34, .dur = 0.26, .tex = "shroud_band", .col = .a, .pal = .storm, .pal2 = .ice, .k = 1.26, .a = 0.84, .toon = true, .spin = 2.8 },
+            },
+            .release = .{},
             .area = .{
-                .{ .what = .stamp, .r = 1.8, .dur = 0.85, .tex = "paranoia_eye", .col = .d, .col2 = .b, .a = 0.76, .k = 0.96, .toon = true, .ramp = .mark },
+                .{ .what = .flash, .pt = .chest, .r = 1.55, .dur = 0.20, .col = .c, .k = 1.42, .a = 0.94 },
+                .{ .what = .shock, .pt = .ground, .r = 2.2, .dur = 0.32, .col = .b, .pal = .rose, .k = 1.30, .a = 0.90 },
+                .{ .what = .sprite, .pt = .chest, .r = 1.40, .dur = 0.24, .tex = "shroud_pop", .col = .b, .pal = .blood, .pal2 = .rose, .k = 1.34, .a = 0.92, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .at = 0.02, .pt = .chest, .pk = .sliver, .radial = true, .count = 14, .speed = .{ 3.6, 7.2 }, .s0 = 0.22, .s1 = 0.06, .tex = "nightmare_shard", .col = .b, .pal = .blood, .col2 = .d, .k = 1.24, .a = 0.88 },
+                .{ .what = .emit, .at = 0.03, .pt = .chest, .pk = .smoke, .radial = true, .count = 10, .speed = .{ 1.8, 4.2 }, .s0 = 0.28, .s1 = 0.56, .add = 0, .tex = "shadow_smoke", .col = .d, .pal2 = .blood, .k = 0.90, .a = 0.82, .ramp = .smoke },
+                .{ .what = .light, .pt = .chest, .r = 5.5, .dur = 0.35, .col = .b, .pal = .rose, .k = 1.30 },
+            },
+        },
+        // E: Unspeakable Horror — twin electric-blue->crimson tethers + dark swirling ground vortex + black void orb -> fear cloud & cyan face
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.40, .dur = 0.22, .col = .a, .pal = .storm, .k = 1.32, .a = 0.86 },
+                .{ .what = .flash, .pt = .off_grip, .r = 0.40, .dur = 0.22, .col = .a, .pal = .storm, .k = 1.32, .a = 0.86 },
+                .{ .what = .motes, .at = 0.03, .pt = .chest, .r = 0.8, .count = 8, .col = .a, .pal = .ice, .k = 1.18 },
+            },
+            .release = .{},
+            .tether = .{ .tex = "horror_tether", .col = .a, .pal = .storm, .col2 = .a, .pal2 = .violet, .col3 = .b, .pal3 = .blood, .k = 1.42, .r = 0.14, .dark_core = false, .core_k = 1.65, .endpoint_rings = true, .src_pt = .weapon_tip, .twin_src_pt = .off_head, .src_tip_pal = .ice, .progress_dyn_u_idx = 255, .scroll_speed = 5.5, .dst_y = 1.05, .scroll = .{ 2.8, 0.2 }, .mscale = 1.6, .toon = true, .distort = false, .emit_tex = "shadow_smoke" },
+            .field = .{ .tex = "horror_vortex", .shell_kind = null, .ground_tex = "horror_vortex", .ground_a = 0.92, .ground_add = 0.25, .ground_col = .a, .ground_pal = .shadow, .spin = 3.4, .scroll = .{ 1.4, 0.3 }, .mscale = 1.5, .ink = true, .toon = false, .distort = false, .col = .a, .pal = .storm, .col2 = .a, .pal2 = .violet, .ink_ground = true, .center_shell = .sphere, .center_r = 0.42, .center_h = 0.42, .center_up = 1.05, .center_dark_core = true, .center_tex = "horror_vortex", .emit_tex = "shadow_smoke", .emit_col = .d, .emit_add = 0, .emit_size = 0.46 },
+            .area = .{
+                .{ .what = .flash, .pt = .ground, .up = 1.10, .r = 1.45, .dur = 0.20, .col = .a, .pal = .ice, .k = 1.45, .a = 0.94 },
+                .{ .what = .shell, .shell_kind = .sphere, .pt = .ground, .up = 1.15, .r = 0.98, .h = 0.98, .dur = 0.38, .tex = "shadow_smoke", .col = .d, .col2 = .d, .k = 0.45, .a = 0.95, .ink = true, .spin = 3.4 },
+                .{ .what = .emit, .at = 0.02, .pt = .ground, .up = 1.10, .pk = .smoke, .radial = true, .count = 16, .r = 0.75, .jitter = 0.35, .speed = .{ 1.6, 3.8 }, .s0 = 0.36, .s1 = 0.72, .add = 0, .tex = "shadow_smoke", .col = .d, .pal2 = .storm, .k = 0.80, .a = 0.90, .ramp = .smoke },
+            },
+            .on_hit = .{},
+        },
+        // R: Paranoia — R1 dark shroud + vignette + blue lock-on brackets -> R2 crimson/black flight -> tall razor crimson slash beam
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 2.2, .h = 2.4, .dur = 0.55, .tex = "nightmare_shroud", .ink = true, .toon = true, .col = .d, .col2 = .a, .k = 0.95, .a = 0.82, .spin = 1.8 },
+                .{ .what = .flash, .pt = .chest, .r = 1.30, .dur = 0.26, .col = .a, .pal = .violet, .k = 1.24, .a = 0.84 },
+                .{ .what = .light, .pt = .chest, .r = 7.5, .dur = 0.55, .col = .a, .pal = .violet, .k = 1.2 },
+            },
+            .release = .{},
+            .area = .{
+                .{ .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 0.28, .h = 7.8, .dur = 0.34, .tex = "paranoia_rush", .toon = true, .col = .b, .pal = .flame, .pal2 = .blood, .k = 1.75, .a = 0.98, .ramp = .strike, .shake = 0.55 },
+                .{ .what = .stamp, .dk = .disc, .r = 1.5, .dur = 0.55, .col = .d, .a = 0.72, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .at = 0.01, .r = 1.25, .dur = 0.34, .tex = "paranoia_impact", .col = .b, .pal = .blood, .pal2 = .flame, .k = 1.35, .a = 0.82, .toon = true, .ramp = .strike },
+                .{ .what = .flash, .pt = .ground, .up = 1.0, .r = 1.7, .dur = 0.20, .col = .b, .pal = .blood, .k = 1.48, .a = 0.96 },
+                .{ .what = .shock, .at = 0.02, .r = 1.8, .dur = 0.28, .col = .b, .pal = .blood, .k = 1.24, .a = 0.65, .shake = 0.45 },
+                .{ .what = .emit, .at = 0.02, .pt = .ground, .up = 0.85, .pk = .sliver, .radial = true, .count = 16, .speed = .{ 4.0, 8.2 }, .up_vel = 2.4, .grav = 4.0, .s0 = 0.26, .s1 = 0.08, .tex = "nightmare_shard", .col = .b, .pal = .blood, .col2 = .d, .k = 1.28, .a = 0.90 },
+                .{ .what = .emit, .at = 0.03, .pt = .ground, .up = 0.65, .pk = .smoke, .radial = true, .count = 14, .r = 1.2, .speed = .{ 2.0, 4.8 }, .s0 = 0.42, .s1 = 0.76, .add = 0, .tex = "shadow_smoke", .col = .d, .pal2 = .blood, .k = 0.90, .a = 0.86, .ramp = .smoke },
+                .{ .what = .light, .pt = .ground, .up = 1.2, .r = 6.5, .dur = 0.42, .col = .b, .pal = .blood, .k = 1.45 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.95, .dur = 0.22, .tex = "shroud_pop", .col = .b, .pal = .blood, .pal2 = .flame, .k = 1.36, .a = 0.92, .toon = true, .ramp = .strike },
+                .{ .what = .flash, .pt = .chest, .r = 0.85, .dur = 0.16, .col = .b, .pal = .blood, .k = 1.36, .a = 0.90 },
             },
         },
     },
-    .hit = .{ .tex = "umbra_hit", .slash_tex = "dusk_blade", .scale = 1.15, .toon = true, .col = .b },
+    .hit = .{ .tex = "", .slash_tex = "umbra_cleave", .scale = 1.12, .toon = true, .col = .b },
 }

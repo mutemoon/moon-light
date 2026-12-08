@@ -133,7 +133,7 @@ pub fn event(v: *Vfx, g: *Game, ev: game.Event) void {
                 },
             }
         },
-        .form_swap => |fs| if (g.w.get(fs.src, .pos)) |p| {
+        .form_swap => |fs| if (!zon_play.suppressFormSwapDial(kindOf(g, fs.src))) if (g.w.get(fs.src, .pos)) |p| {
             const col = data.hero(kindOf(g, fs.src)).color;
             const wp = wm(p.p);
             v.dial(wp, 1.8, 0.7, col, 0.9);
@@ -211,14 +211,15 @@ pub fn frame(v: *Vfx, g: *Game, b: Builder, alpha: f32, dt: f32) void {
     zones(v, g, b);
     fields(v, g, b);
     units(v, g, b, alpha, dt);
-    zon_play.stepAfterimages(b, dt);
+    zon_play.stepAfterimages(v, g, b, dt);
+    zon_play.stepPending(v, g, dt);
     structures(v, g, b, dt);
     ambient(v, dt);
 }
 
 fn fields(v: *Vfx, g: *Game, b: Builder) void {
     for (g.fields.list) |f| {
-        if (f.kind == .none) continue;
+        if (f.kind == .none or f.no_vfx) continue;
         if (zon_play.field(v, b, g, &f)) continue;
         const p = wm(f.p);
         const col = state.color(@intCast(f.team & 1));
@@ -309,7 +310,8 @@ fn projectiles(v: *Vfx, g: *Game, b: Builder, alpha: f32, dt: f32) void {
     while (q.next()) |row| {
         const pr = row.get(.proj);
         const ps = row.get(.pos);
-        const p = ps.prev.lerp(ps.p, alpha).mul(toM);
+        const p_sim = ps.prev.lerp(ps.p, alpha);
+        const p = p_sim.mul(toM);
         if (!v.visible(p)) continue;
         const face = if (ps.p.dist(ps.prev) > 0.01) ps.p.sub(ps.prev).angle() else ps.face;
         const u = g.w.get(pr.src, .unit);
@@ -317,16 +319,43 @@ fn projectiles(v: *Vfx, g: *Game, b: Builder, alpha: f32, dt: f32) void {
         // Homing shots leave a tall muzzle and drop onto the target.
         var h: f32 = 1.05;
         if (!pr.target.isNone()) if (g.w.get(pr.target, .pos)) |tp| {
-            const left = p.dist(wm(tp.p));
+            const left = p.dist(wm(tp.prev.lerp(tp.p, alpha)));
             const th: f32 = if (g.w.get(pr.target, .unit)) |x| (if (x.kind.structure()) 1.8 else 0.9) else 0.9;
             h = th + (if (is_tower) std.math.clamp(left / 10, 0, 1) * 3.4 else @min(left * 0.05, 0.3));
         };
-        const w = at(p, h);
+        var prog: f32 = 0;
+        if (pr.max_range > 1.0) {
+            const left_vis: f32 = if (!pr.target.isNone()) blk: {
+                if (g.w.get(pr.target, .pos)) |tp| {
+                    break :blk p_sim.dist(tp.prev.lerp(tp.p, alpha));
+                }
+                break :blk pr.left;
+            } else @max(0.0, pr.left + ps.p.dist(ps.prev) * (1.0 - alpha));
+            prog = std.math.clamp(1.0 - left_vis / pr.max_range, 0, 1);
+        }
+        if (pr.arc_h > 0 and pr.max_range > 1.0) {
+            h += pr.arc_h * 4.0 * prog * (1.0 - prog);
+        }
+        var p_vis = p;
+        var face_vis = face;
+        if (pr.curve != 0 and pr.max_range > 1.0) {
+            const sp = wm(pr.start_p);
+            const ep = if (!pr.target.isNone()) (if (g.w.get(pr.target, .pos)) |tp| wm(tp.prev.lerp(tp.p, alpha)) else p) else wm(pr.start_p.add(pr.dir.mul(pr.max_range)));
+            const chord = ep.sub(sp);
+            const clen = chord.len();
+            if (clen > 0.1) {
+                const perp = Vec2.init(-chord.y / clen, chord.x / clen);
+                p_vis = p.add(perp.mul(pr.curve * toM * 4.0 * prog * (1.0 - prog)));
+                const tang = chord.add(perp.mul(pr.curve * toM * 4.0 * (1.0 - 2.0 * prog)));
+                if (tang.len() > 0.01) face_vis = tang.angle();
+            }
+        }
+        const w = at(p_vis, h);
         const col = pr.color;
-        if (pr.ability != null) {
-            if (!zon_play.projectile(v, b, g, pr, w, p, face, h)) {
+        if (pr.ability != null or pr.vfx_slot < 4) {
+            if (!zon_play.projectile(v, b, g, row.e, pr, w, p_vis, face_vis, h, prog)) {
                 v.part1(w, 1.3, k3(col, 1.2));
-                b.decalX(p.sub(Vec2.fromAngle(face).mul(1.3)), 1.7, 0.6, col, 0.9, .trail, face, 0, h, 1, 0, 2);
+                b.decalX(p_vis.sub(Vec2.fromAngle(face_vis).mul(1.3)), 1.7, 0.6, col, 0.9, .trail, face_vis, 0, h, 1, 0, 2);
                 b.light(w, k3(col, 2), 5);
             }
         } else if (is_tower) {
@@ -399,8 +428,13 @@ fn units(v: *Vfx, g: *Game, b: Builder, alpha: f32, dt: f32) void {
                 v.motes(at(p, 0.1), v.rate(18 + 40 * f, dt), 1.6, moon, 2 + f * 3);
                 b.light(at(p, 1), k3(moon, 0.5 + f * 1.8), 5);
             }
+        } else if (g.w.get(row.e, .summon)) |sm| {
+            zon_play.liveSummon(v, b, g, row.e, sm, p, ps.face, dt);
         }
-        if (bf.has(.shield)) { // plates of gilded ware orbit the bearer
+        if (m.dash_t > 0 and m.dash_slot == 254) {
+            v.emit(.{ .kind = .spark, .n = v.rate(64, dt), .p = at(p, 0.95), .dir = vfx.dir3(m.dash_vel.angle() + pi), .speed = .{ 1.5, 3.8 }, .stretch = 0.10, .life = .{ 0.14, 0.24 }, .s0 = 0.16, .s1 = 0.04, .col = k3(moon, 1.35) });
+        }
+        if (bf.has(.shield) and !zon_play.hasCustomShield(g, row.e)) { // plates of gilded ware orbit the bearer
             // One big sherd, two scraps: never an even ring.
             const plates = [_][3]f32{ .{ 0, 0.66, 1.05 }, .{ 2.2, 0.30, 1.30 }, .{ 3.4, 0.22, 0.85 } };
             for (plates) |pl| {
@@ -413,6 +447,24 @@ fn units(v: *Vfx, g: *Game, b: Builder, alpha: f32, dt: f32) void {
             const an = v.time * 4 + @as(f32, @floatFromInt(i)) * 2.1;
             v.part1(at(p.add(Vec2.fromAngle(an).mul(0.45)), tall + @sin(an) * 0.05), 0.22, k3(gold, 2));
         };
+        if (bf.has(.fear) and !zon_play.hasCustomFear(g, row.e)) {
+            const ft = tall + 0.25 + @sin(v.time * 5.0) * 0.06;
+            b.ring(p, 0.72, 0.08, style.ink, 0.75);
+            v.part1(at(p.add(.{ .x = -0.14, .y = 0 }), ft), 0.26, k3(style.ink, 0.8));
+            v.part1(at(p.add(.{ .x = 0.14, .y = 0 }), ft), 0.26, k3(style.ink, 0.8));
+            v.part1(at(p.add(.{ .x = -0.12, .y = 0.02 }), ft + 0.04), 0.11, k3(style.vfx_pal.ember, 2.2));
+            v.part1(at(p.add(.{ .x = 0.12, .y = 0.02 }), ft + 0.04), 0.11, k3(style.vfx_pal.ember, 2.2));
+        }
+        if (bf.has(.silence)) {
+            const pulse = 0.35 + 0.06 * @sin(v.time * 6.0);
+            b.decalX(p, 0.68, 0.68, style.ui.magic, 0.45, .ring, 0, 0.09, tall + 0.30, 1, 0, 0);
+            v.part1(at(p, tall + 0.30), pulse, k3(moon, 1.6));
+        }
+        if (bf.has(.charm)) v.part1(at(p, tall + 0.22), 0.30 + 0.06 * @sin(v.time * 6.0), k3(style.vfx_pal.rose, 2.0));
+        if (bf.has(.taunt)) for (0..2) |i| {
+            const an = v.time * 4.5 + @as(f32, @floatFromInt(i)) * pi;
+            v.part1(at(p.add(Vec2.fromAngle(an).mul(0.42)), tall + 0.20), 0.22, k3(style.vfx_pal.blood, 2.0));
+        };
         if (bf.has(.root)) for (0..5) |i| {
             const an = @as(f32, @floatFromInt(i)) * 1.257;
             b.prop(.sherd, Mat4.trs(at(p.add(Vec2.fromAngle(an).mul(0.62)), 0.22), an, 1.2, .init(0.42, 0.42, 0.42)), moon);
@@ -421,6 +473,15 @@ fn units(v: *Vfx, g: *Game, b: Builder, alpha: f32, dt: f32) void {
         if (bf.has(.burn)) v.motes(at(p, 0.5), v.rate(22, dt), 0.4, style.ember, 1.8);
         if (bf.has(.empower)) v.motes(at(p, 1.2), v.rate(8, dt), 0.5, moon, 0.5);
         if (bf.has(.regen)) v.motes(at(p, 0.3), v.rate(8, dt), 0.6, style.ui.good, 1.4);
+        if (bf.has(.stasis)) {
+            v.motes(at(p, tall * 0.5), v.rate(14, dt), 0.65, gold, 1.4);
+            b.light(at(p, tall * 0.5), k3(gold, 1.6), 4.0);
+            for (bf.list) |bx| if (bx.kind == .stasis and bx.time > 0 and bx.time < 0.08) {
+                v.shock(p, 1.8, 0.28, gold);
+                v.emit(.{ .kind = .spark, .n = 10, .p = at(p, tall * 0.5), .jitter = 0.35, .up = 1.6, .life = .{ 0.18, 0.35 }, .s0 = 0.20, .s1 = 0.05, .col = k3(gold, 1.5), .col2 = moon });
+                break;
+            };
+        }
     }
 }
 

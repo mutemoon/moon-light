@@ -101,14 +101,18 @@ pub const def: c.data.HeroDef = .{
 // f[7] = E empowered attack remaining time
 // f[8] = R flight remaining timer
 // f[9] = R stored slam damage
+// f[10] = Q stored dash damage
 // u[0] = Q charging flag (0/1)
 // u[1..3] = W stack counts for ent[0..2]
 // u[4] = W AS buff rank
 // u[5] = E empowered flag (0/1)
 // u[6] = R active rank (0 = inactive, 1..3 = active)
+// u[7] = Q active dash flag (0/1)
 // ent[0..2] = W tracked targets
 // ent[3] = R target
 // pt[0] = Q aimed cursor
+// pt[1] = Q dash previous sweep pos
+// pt[2] = Q dash origin pos
 
 const p_shield_pct: f32 = 0.15;
 const p_shield_dur: f32 = 3.0;
@@ -165,6 +169,32 @@ fn allocWSlot(d: *c.kits.DynState) usize {
     return min_i;
 }
 
+fn setWMarkBuff(g: *Game, src: Entity, dst: Entity, stacks: u8) void {
+    const bs = g.w.get(dst, .buffs) orelse return;
+    const val: f32 = @floatFromInt(stacks);
+    for (&bs.list) |*b| {
+        if (b.kind == .stats and b.src.eql(src) and b.stats.armor == 0 and b.value >= 0.5 and b.value <= 2.5) {
+            b.value = val;
+            b.time = w_stack_dur;
+            b.dur = w_stack_dur;
+            return;
+        }
+    }
+    bs.add(.{ .kind = .stats, .value = val, .time = w_stack_dur, .dur = w_stack_dur, .src = src });
+}
+
+fn clearWMarkBuff(g: *Game, src: Entity, dst: Entity) void {
+    const bs = g.w.get(dst, .buffs) orelse return;
+    var removed = false;
+    for (&bs.list) |*b| {
+        if (b.kind == .stats and b.src.eql(src) and b.stats.armor == 0 and b.value >= 0.5 and b.value <= 2.5) {
+            b.* = .{};
+            removed = true;
+        }
+    }
+    if (removed) bs.settle();
+}
+
 fn applyWShredBuff(g: *Game, src: Entity, dst: Entity, shred_pct: f32) void {
     const bs = g.w.get(dst, .buffs) orelse return;
     const st = g.w.get(dst, .stats) orelse return;
@@ -181,9 +211,11 @@ fn applyWShredBuff(g: *Game, src: Entity, dst: Entity, shred_pct: f32) void {
     const new_shred = -base_armor * shred_pct;
     if (existing) |ex| {
         ex.stats.armor = new_shred;
+        ex.value = 5.0;
         ex.time = w_buff_dur;
+        ex.dur = w_buff_dur;
     } else {
-        bs.add(.{ .kind = .stats, .stats = .{ .armor = new_shred }, .time = w_buff_dur, .src = src });
+        bs.add(.{ .kind = .stats, .value = 5.0, .stats = .{ .armor = new_shred }, .time = w_buff_dur, .dur = w_buff_dur, .src = src });
     }
 }
 
@@ -196,12 +228,16 @@ fn applyWStack(g: *Game, src: Entity, h: *c.comp.Hero, st: c.data.Stats, dst: En
     d.ent[idx] = dst;
     d.u[1 + idx] +|= 1;
     d.f[3 + idx] = w_stack_dur;
-    if (d.u[1 + idx] < 3) return;
+    if (d.u[1 + idx] < 3) {
+        setWMarkBuff(g, src, dst, d.u[1 + idx]);
+        return;
+    }
 
     // 3rd stack: pop Denting Blows.
     d.u[1 + idx] = 0;
     d.f[3 + idx] = 0;
     d.ent[idx] = .none;
+    clearWMarkBuff(g, src, dst);
 
     const r_idx = c.rankIdx(h.rank[1], 5);
     if (g.w.get(dst, .health)) |thp| {
@@ -210,9 +246,11 @@ fn applyWStack(g: *Game, src: Entity, h: *c.comp.Hero, st: c.data.Stats, dst: En
             g.hit(.{ .src = src, .dst = dst, .amount = bonus_dmg, .dtype = .physical, .flags = .{ .proc = true }, .style = .buff_haste });
         }
     }
+    g.emit(.{ .area = .{ .p = c.posOf(g, dst), .dir = c.dirTo(c.posOf(g, src), c.posOf(g, dst)).angle(), .radius = 120.0, .a = &def.abilities[1], .src = src } });
     applyWShredBuff(g, src, dst, w_shred_table[r_idx]);
     d.f[6] = w_buff_dur;
     d.u[4] = h.rank[1];
+    d.f[0] = @max(0.0, d.f[0] - 3.0);
     _ = st;
 }
 
@@ -236,6 +274,7 @@ fn releaseQ(g: *Game, e: Entity, h: *c.comp.Hero) void {
         .range = dash_range,
         .min_dist = dash_range,
         .speed = q_dash_speed,
+        .slot = 0,
         .wall_mode = .cross_if_landable,
     })) return;
 
@@ -244,17 +283,11 @@ fn releaseQ(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const delta = end.sub(start);
     const a = &def.abilities[0];
     const st = g.w.get(e, .stats).?.*;
-    const dmg = a.damage(@max(1, h.rank[0]), st);
-    const team = c.teamOf(g, e);
-    const targets = c.effect.queryRect(g, e, team, start, delta.angle(), delta.len(), q_width, .{});
-    g.emit(.{ .area = .{ .p = start.lerp(end, 0.5), .dir = delta.angle(), .radius = q_width, .a = a, .src = e } });
-    for (targets.slice()) |dst| {
-        if (c.kits.realmIsolated(g, e, dst)) continue;
-        g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .dash_strike });
-        _ = c.effect.applyCc(g, e, dst, .knockup, q_knockup_dur, 1.0);
-        c.kits.displace(g, dst, start, q_knockback);
-        applyWStack(g, e, h, st, dst);
-    }
+    d.u[7] = 1;
+    d.pt[1] = start;
+    d.pt[2] = start;
+    d.f[10] = a.damage(@max(1, h.rank[0]), st);
+    g.emit(.{ .area = .{ .p = start, .dir = delta.angle(), .radius = q_width, .a = a, .src = e } });
 }
 
 fn findRTarget(g: *Game, e: Entity, pos: Vec2, cursor: Vec2) Entity {
@@ -311,6 +344,7 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         if (d.f[3 + i] > 0) {
             d.f[3 + i] -= c.dt;
             if (d.f[3 + i] <= 0) {
+                if (!d.ent[i].isNone()) clearWMarkBuff(g, e, d.ent[i]);
                 d.f[3 + i] = 0;
                 d.u[1 + i] = 0;
                 d.ent[i] = .none;
@@ -333,10 +367,42 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         if (d.f[1] >= q_max_charge) releaseQ(g, e, h);
     }
 
+    // Q dash collision sweep along Vi's current flight segment.
+    if (d.u[7] == 1) {
+        const pos = g.w.get(e, .pos);
+        const m = g.w.get(e, .mover);
+        const still_dashing = m != null and m.?.dash_t > 0 and m.?.dash_slot == 0;
+        if (pos) |p_now| {
+            const seg_start = d.pt[1];
+            const seg_delta = p_now.p.sub(seg_start);
+            const seg_len = seg_delta.len();
+            if (seg_len >= 1.0) {
+                const team = c.teamOf(g, e);
+                const st = g.w.get(e, .stats).?.*;
+                const targets = c.effect.queryRect(g, e, team, seg_start, seg_delta.angle(), seg_len, q_width, .{});
+                for (targets.slice()) |dst| {
+                    if (c.kits.realmIsolated(g, e, dst)) continue;
+                    if (g.w.get(dst, .buffs)) |ob| if (ob.has(.knockup)) continue;
+                    triggerPassiveShield(g, e, h);
+                    g.hit(.{ .src = e, .dst = dst, .amount = d.f[10], .dtype = .physical, .flags = .{ .ability = true }, .style = .dash_strike });
+                    _ = c.effect.applyCc(g, e, dst, .knockup, q_knockup_dur, 1.0);
+                    c.kits.displace(g, dst, d.pt[2], q_knockback);
+                    applyWStack(g, e, h, st, dst);
+                }
+                d.pt[1] = p_now.p;
+            }
+        }
+        if (!still_dashing) {
+            d.u[7] = 0;
+            d.f[10] = 0;
+        }
+    }
+
     // R unstoppable dash flight toward locked target.
     if (d.u[6] > 0) {
         const tgt = d.ent[3];
         if (g.aliveUnit(tgt) == null) {
+            g.fields.clearSlot(g, e, 3);
             d.u[6] = 0;
             d.f[8] = 0;
             d.ent[3] = .none;
@@ -361,12 +427,15 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
                 if (!ob.has(.knockup)) {
                     _ = c.effect.applyCc(g, e, other, .knockup, 0.50, 1.0);
                     c.kits.displace(g, other, pos.p, 110.0);
+                    g.fx(c.posOf(g, other), .{ .kind = .burst, .dur = 0.22, .radius = 110.0, .color = def.abilities[3].color });
+                    triggerPassiveShield(g, e, h);
                 }
             }
         }
 
         d.f[8] -= c.dt;
         if (pos.p.dist(tpos) <= 95.0 or d.f[8] <= 0) {
+            g.fields.clearSlot(g, e, 3);
             const rank = d.u[6];
             const dmg = d.f[9];
             d.u[6] = 0;
@@ -378,6 +447,7 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
             g.emit(.{ .area = .{ .p = tpos, .dir = pos.face, .radius = 180.0, .a = &def.abilities[3], .src = e } });
             g.hit(.{ .src = e, .dst = tgt, .amount = dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .ult_control });
             _ = c.effect.applyCc(g, e, tgt, .knockup, ku_dur, 1.0);
+            triggerPassiveShield(g, e, h);
             if (g.w.get(e, .attack)) |at| at.cd = 0;
         }
     }
@@ -420,7 +490,10 @@ pub fn onHurt(g: *Game, e: Entity, h: *c.comp.Hero, max_hp: f32, dealt: f32, dty
 }
 
 pub fn onAbilityCast(g: *Game, e: Entity, h: *c.comp.Hero, slot: u8) void {
-    if (slot != 1) triggerPassiveShield(g, e, h);
+    _ = g;
+    _ = e;
+    _ = h;
+    _ = slot;
 }
 
 pub fn empoweredAttack(g: *const Game, e: Entity, h: *const c.comp.Hero) bool {
@@ -454,6 +527,7 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
         const total_dmg = st.ad + eBonusDamage(h, st);
         const cone_targets = c.effect.queryCone(g, e, c.teamOf(g, e), tpos, angle, e_cone_range, e_cone_half_angle, .{ .exclude = target });
         g.emit(.{ .area = .{ .p = tpos, .dir = angle, .radius = e_cone_range, .a = &def.abilities[2], .src = e } });
+        triggerPassiveShield(g, e, h);
         for (cone_targets.slice()) |dst| {
             if (c.kits.realmIsolated(g, e, dst)) continue;
             g.hit(.{ .src = e, .dst = dst, .amount = total_dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .arc_slash });
@@ -514,7 +588,8 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 ctx.h.cd[3] = 0;
                 return;
             }
-            const dist = pos.dist(c.posOf(ctx.g, tgt));
+            const tpos = c.posOf(ctx.g, tgt);
+            const dist = pos.dist(tpos);
             d.u[6] = @max(1, ctx.spell.rank);
             d.ent[3] = tgt;
             d.f[8] = @max(0.20, dist / r_speed + 0.10);
@@ -522,6 +597,18 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             if (ctx.g.w.get(ctx.e, .buffs)) |b| {
                 b.add(.{ .kind = .unstoppable, .value = 1, .time = d.f[8] + 0.15 });
             }
+            if (ctx.g.fields.spawnTether(ctx.e, tgt, c.teamOf(ctx.g, ctx.e), pos, 0, d.f[8] + 0.25, 0, .physical)) |ti| {
+                ctx.g.fields.list[ti].slot = 3;
+                ctx.g.fields.list[ti].resolve_pull = false;
+                ctx.g.fields.list[ti].follow_owner = true;
+            }
+            ctx.g.fx(tpos, .{
+                .kind = .telegraph_ring,
+                .dur = d.f[8],
+                .radius = 180.0,
+                .team = c.teamOf(ctx.g, ctx.e),
+                .color = ctx.spell.def.color,
+            });
         },
         else => {},
     }
@@ -607,6 +694,7 @@ test "vi Q vault breaker tap vs full charge, knockup, W stack, and flash redirec
     try std.testing.expect(dist_tap >= 75.0 and dist_tap <= 200.0);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp0);
     try std.testing.expectEqual(@as(u8, 1), c.dynConst(g.w.get(p, .hero).?).u[1]);
+    try std.testing.expect(g.w.get(p, .health).?.shield > 0);
 
     // Wait Q CD (4s at rank 5) and test full charge + flash redirect.
     c.runSim(g, 4.2);
@@ -641,7 +729,16 @@ test "vi W denting blows 3-hit procs %HP dmg, 40% armor shred, and 50% AS buff" 
     const as_before = g.w.get(p, .stats).?.as_pct;
 
     g.command(p, .{ .attack = foe });
-    c.runSim(g, 3.0); // 3+ basic attacks land
+    c.runSim(g, 0.5); // 1st attack lands -> W stack 1 marker buff active
+    var saw_w1_mark = false;
+    for (g.w.get(foe, .buffs).?.list) |bx| {
+        if (bx.kind == .stats and bx.src.eql(p) and bx.stats.armor == 0 and @abs(bx.value - 1.0) < 0.02) {
+            saw_w1_mark = true;
+        }
+    }
+    try std.testing.expect(saw_w1_mark);
+
+    c.runSim(g, 2.5); // 3+ basic attacks land
     g.command(p, .stop);
 
     const armor_after = g.w.get(foe, .stats).?.armor;
@@ -715,14 +812,30 @@ test "vi R cease and desist is untargetable in flight, knocks up path, and slams
 
     g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.15);
-    // Untargetable during R flight.
+    // Untargetable during R flight, with telegraph_ring & slot-3 tether active.
     try std.testing.expect(c.kits.untargetable(g, p));
+    var saw_r_ring = false;
+    var fq_r = g.w.query(&.{.fx});
+    while (fq_r.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring and fr.get(.fx).radius == 180.0) {
+        saw_r_ring = true;
+    };
+    try std.testing.expect(saw_r_ring);
+    var saw_r_tether = false;
+    for (g.fields.list) |fld| if (fld.kind == .tether and fld.owner.eql(p) and fld.slot == 3) {
+        saw_r_tether = true;
+    };
+    try std.testing.expect(saw_r_tether);
 
     c.runSim(g, 0.25);
     try std.testing.expect(g.w.get(mid_minion, .buffs).?.has(.knockup));
     c.runSim(g, 0.30);
     try std.testing.expect(!c.kits.untargetable(g, p));
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.knockup));
+    var tether_cleared = true;
+    for (g.fields.list) |fld| if (fld.kind == .tether and fld.owner.eql(p) and fld.slot == 3) {
+        tether_cleared = false;
+    };
+    try std.testing.expect(tether_cleared);
     const dealt = foe_hp0 - g.w.get(foe, .health).?.hp;
     try std.testing.expectApproxEqAbs(expected_dmg, dealt, 15.0);
 }

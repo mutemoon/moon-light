@@ -9,7 +9,6 @@ const Vec2 = c.Vec2;
 const tag_blaze: u8 = 110;
 const tag_blaze_ring: u8 = 111;
 const tag_blaze_cd: u8 = 112;
-const tag_w_pillar: u8 = 113;
 
 const blaze_dur: f32 = 4.0;
 const blaze_ring_delay: f32 = 2.0;
@@ -168,7 +167,6 @@ fn findTargetInRange(g: *Game, src: Entity, cursor: Vec2, max_range: f32) Entity
 }
 
 fn addAblazeStack(g: *Game, owner: Entity, dst: Entity, h: *comp.Hero) void {
-    _ = h;
     if (g.aliveUnit(dst) == null) return;
     if (findField(g, owner, dst, tag_blaze_cd) != null) return;
     const ou = g.w.get(owner, .unit) orelse return;
@@ -193,6 +191,13 @@ fn addAblazeStack(g: *Game, owner: Entity, dst: Entity, h: *comp.Hero) void {
             g.fields.list[idx].arm_t = blaze_ring_delay;
             g.fields.list[idx].dur = blaze_ring_delay;
         }
+        g.fx(dp, .{
+            .kind = .telegraph_ring,
+            .dur = blaze_ring_delay,
+            .radius = blaze_ring_radius,
+            .team = ou.team,
+            .color = data.hero(h.kind).color,
+        });
     }
 }
 
@@ -263,6 +268,32 @@ pub fn canCast(g: *Game, e: Entity, h: *const comp.Hero, slot: u8, cursor: ?Vec2
     };
 }
 
+fn stopPyroclasm(g: *Game, d: *c.kits.DynState) void {
+    d.u[3] = 0;
+    d.ent[1] = .none;
+    if (!d.ent[2].isNone()) {
+        if (g.w.get(d.ent[2], .proj) != null) g.w.kill(d.ent[2]);
+        d.ent[2] = .none;
+    }
+}
+
+fn detonateW(g: *Game, e: Entity, h: *comp.Hero) void {
+    const d = c.dyn(h);
+    if (d.u[4] == 0) return;
+    const u = g.w.get(e, .unit) orelse return;
+    const wp = d.pt[1];
+    const wdmg = d.f[3];
+    d.u[4] = 0;
+    d.f[2] = 0;
+    const w_def = &data.hero(h.kind).abilities[1];
+    g.emit(.{ .area = .{ .p = wp, .dir = 0, .radius = w_radius, .a = w_def, .src = e } });
+    const hits = c.effect.queryCircle(g, e, u.team, wp, w_radius, .{});
+    for (hits.slice()) |dst| {
+        const mult: f32 = if (isAblaze(g, e, dst)) 1.25 else 1.0;
+        g.hit(.{ .src = e, .dst = dst, .amount = wdmg * mult, .dtype = .magic, .flags = .{ .ability = true }, .style = w_def.style });
+    }
+}
+
 pub fn special(ctx: c.kit_api.CastCtx) void {
     const g = ctx.g;
     const e = ctx.e;
@@ -278,13 +309,20 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.u[0] = 1;
         },
         1 => {
+            if (d.u[4] == 1) detonateW(g, e, h);
             const delta = ctx.cursor.sub(pos);
             const target_p = pos.add(delta.norm().mul(@min(delta.len(), w_range)));
-            if (g.fields.spawnGroundZone(e, u.team, target_p, w_radius, w_delay + 1.0, 0, ctx.dmg, .magic)) |idx| {
-                g.fields.list[idx].tag = tag_w_pillar;
-                g.fields.list[idx].arm_t = w_delay;
-                g.fields.list[idx].dur = w_delay;
-            }
+            d.u[4] = 1;
+            d.pt[1] = target_p;
+            d.f[2] = w_delay;
+            d.f[3] = ctx.dmg;
+            g.fx(target_p, .{
+                .kind = .telegraph_ring,
+                .dur = w_delay,
+                .radius = w_radius,
+                .team = u.team,
+                .color = ctx.spell.def.color,
+            });
         },
         2 => {
             const tgt = findTargetInRange(g, e, ctx.cursor, e_range);
@@ -297,6 +335,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         3 => {
             const tgt = findTargetInRange(g, e, ctx.cursor, r_range);
             if (tgt.isNone()) return;
+            if (!d.ent[2].isNone() and g.w.get(d.ent[2], .proj) != null) g.w.kill(d.ent[2]);
             d.ent[1] = tgt;
             d.pt[0] = pos;
             d.u[1] = r_max_bounces;
@@ -304,6 +343,29 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.u[3] = 1;
             d.f[0] = ctx.dmg;
             d.f[1] = 0;
+            const tp0 = c.posOf(g, tgt);
+            const dir0 = tp0.sub(pos).norm();
+            d.ent[2] = g.w.spawnWith(.{
+                .pos = comp.Position{ .p = pos, .prev = pos, .face = dir0.angle() },
+                .proj = comp.Projectile{
+                    .src = e,
+                    .team = u.team,
+                    .speed = 0,
+                    .dmg = 0,
+                    .dtype = .magic,
+                    .flags = .{ .ability = true },
+                    .mode = .linear,
+                    .dir = dir0,
+                    .left = 99999,
+                    .max_range = 99999,
+                    .width = -1000,
+                    .ability = ctx.spell.def,
+                    .color = ctx.spell.def.color,
+                    .blockable = false,
+                    .reflectable = false,
+                    .origin_src = e,
+                },
+            });
         },
         else => {},
     }
@@ -322,6 +384,12 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
+    // Tick W delayed Pillar of Flame
+    if (d.u[4] == 1) {
+        d.f[2] -= c.dt;
+        if (d.f[2] <= 0) detonateW(g, e, h);
+    }
+
     // Tick R Pyroclasm bouncing fireball
     if (d.u[3] == 1) {
         if (d.f[1] > 0) {
@@ -329,8 +397,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             if (d.f[1] <= 0) {
                 const next_tgt = pickPyroclasmTarget(g, e, d.pt[0], d.ent[1]);
                 if (next_tgt.isNone() or d.u[1] == 0) {
-                    d.u[3] = 0;
-                    d.ent[1] = .none;
+                    stopPyroclasm(g, d);
                 } else {
                     d.ent[1] = next_tgt;
                     d.u[1] -= 1;
@@ -339,8 +406,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         } else {
             const tgt = d.ent[1];
             if (g.aliveUnit(tgt) == null or c.kits.realmIsolated(g, e, tgt)) {
-                d.u[3] = 0;
-                d.ent[1] = .none;
+                stopPyroclasm(g, d);
             } else {
                 const tp = c.posOf(g, tgt);
                 const prev_p = d.pt[0];
@@ -354,10 +420,15 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                     }
                 }
                 if (blocked) {
-                    d.u[3] = 0;
-                    d.ent[1] = .none;
+                    stopPyroclasm(g, d);
                 } else if (delta.len() <= step + 20.0) {
                     d.pt[0] = tp;
+                    if (!d.ent[2].isNone()) {
+                        if (g.w.get(d.ent[2], .pos)) |rp| {
+                            rp.p = tp;
+                            if (delta.len() > 1e-3) rp.face = delta.angle();
+                        }
+                    }
                     if (!tgt.eql(e)) {
                         if (isAblaze(g, e, tgt)) {
                             const slow_amt: f32 = switch (d.u[2]) {
@@ -369,21 +440,25 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                         }
                         g.hit(.{ .src = e, .dst = tgt, .amount = d.f[0], .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_burst });
                     }
-                    g.fx(tp, .{ .kind = .burst, .dur = 0.25, .radius = 90, .color = data.hero(h.kind).color });
                     if (d.u[1] == 0) {
-                        d.u[3] = 0;
-                        d.ent[1] = .none;
+                        stopPyroclasm(g, d);
                     } else {
                         d.f[1] = 0.15;
                     }
                 } else {
                     d.pt[0] = next_p;
+                    if (!d.ent[2].isNone()) {
+                        if (g.w.get(d.ent[2], .pos)) |rp| {
+                            rp.p = next_p;
+                            if (delta.len() > 1e-3) rp.face = delta.angle();
+                        }
+                    }
                 }
             }
         }
     }
 
-    // Tick Blaze DoT, 2s detonation rings, 4s cooldowns, and W delayed pillars
+    // Tick Blaze DoT, 2s detonation rings, and 4s cooldowns
     for (&g.fields.list) |*f| {
         if (f.kind != .ground_zone or !f.owner.eql(e)) continue;
         switch (f.tag) {
@@ -438,27 +513,11 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                         g.hit(.{ .src = e, .dst = hit_e, .amount = dmg, .dtype = .magic, .flags = .{ .proc = true }, .style = .ult_burst });
                         addAblazeStack(g, e, hit_e, h);
                     }
-                    g.emit(.{ .area = .{ .p = ring_p, .dir = 0, .radius = blaze_ring_radius, .a = &data.hero(h.kind).abilities[1], .src = e } });
+                    g.emit(.{ .area = .{ .p = ring_p, .dir = 0, .radius = blaze_ring_radius, .a = &data.hero(h.kind).abilities[3], .src = e } });
                 }
             },
             tag_blaze_cd => {
                 if (g.aliveUnit(f.target) == null) f.* = .{};
-            },
-            tag_w_pillar => {
-                f.arm_t -= c.dt;
-                if (f.arm_t <= 0) {
-                    const wp = f.p;
-                    const wr = f.radius;
-                    const wdmg = f.dmg;
-                    f.* = .{};
-                    const w_def = &data.hero(h.kind).abilities[1];
-                    g.emit(.{ .area = .{ .p = wp, .dir = 0, .radius = wr, .a = w_def, .src = e } });
-                    const hits = c.effect.queryCircle(g, e, u.team, wp, wr, .{});
-                    for (hits.slice()) |dst| {
-                        const mult: f32 = if (isAblaze(g, e, dst)) 1.25 else 1.0;
-                        g.hit(.{ .src = e, .dst = dst, .amount = wdmg * mult, .dtype = .magic, .flags = .{ .ability = true }, .style = w_def.style });
-                    }
-                }
             },
             else => {},
         }
@@ -533,6 +592,7 @@ test "brand passive 3-stack blaze burns, detonates ring, and refunds mana on kil
     try c.std.testing.expect(fhp.hp < hp0 - 500);
 
     // Mana refund on Blaze kill
+    c.runSim(g, 3.5);
     const bh = g.w.get(p, .hero).?;
     bh.mp = 200;
     const creep = g.w.spawnWith(.{
@@ -580,17 +640,44 @@ test "brand Q stuns ablaze target, E spreads doubled radius, and R bounces off B
     c.runSim(g, 0.35);
     try c.std.testing.expect(g.w.get(far_minion, .health).?.hp < far_hp0);
 
-    // Wait for Q CD, then cast Q on Ablaze foe to verify 1.5s stun
-    c.runSim(g, 6.0);
+    // Wait for Q and E CDs, then cast E -> Q on Ablaze foe to verify 1.5s stun
+    c.runSim(g, 9.5);
     g.command(p, .{ .cast = .{ .slot = 2, .at = tp } });
     c.runSim(g, 0.35);
     g.command(p, .{ .cast = .{ .slot = 0, .at = tp } });
     c.runSim(g, 0.55);
     try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
 
-    // Cast R and verify bounces (multiple hits) + slow
+    // Cast R and verify bounces (multiple hits) + slow + visual projectile cleanup
     const hp_before_r = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = tp } });
-    c.runSim(g, 2.2);
+    c.runSim(g, 0.35);
+    const bh = g.w.get(p, .hero).?;
+    try c.std.testing.expect(bh.kit.dyn.u[3] == 1);
+    try c.std.testing.expect(!bh.kit.dyn.ent[2].isNone());
+    c.runSim(g, 3.5);
     try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_r - 300);
+    try c.std.testing.expect(bh.kit.dyn.u[3] == 0);
+    try c.std.testing.expect(bh.kit.dyn.ent[2].isNone());
+}
+
+test "brand W delays detonation by 0.627s with telegraph and deals 25% bonus to ablaze" {
+    const g = try c.testDuel(.brand);
+    defer g.destroy();
+
+    const p = g.player;
+    const foe = g.heroes[1][0];
+    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
+    const pos = c.posOf(g, p);
+    const tp = pos.add(.{ .x = 400, .y = 0 });
+    g.teleport(foe, tp);
+    g.tick();
+
+    const fhp = g.w.get(foe, .health).?;
+    const hp0 = fhp.hp;
+    g.command(p, .{ .cast = .{ .slot = 1, .at = tp } });
+    c.runSim(g, 0.55);
+    try c.std.testing.expectApproxEqAbs(hp0, fhp.hp, 1.0);
+    c.runSim(g, 0.45);
+    try c.std.testing.expect(fhp.hp < hp0 - 100.0);
 }

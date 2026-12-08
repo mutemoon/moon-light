@@ -5,6 +5,7 @@ const comp = c.comp;
 const Game = c.Game;
 const Entity = c.Entity;
 const Vec2 = c.Vec2;
+const style = @import("../../style.zig");
 
 const std = c.std;
 const effect = c.effect;
@@ -15,6 +16,11 @@ const f_w_buff: usize = 1; // remaining W Jubilant Veil duration (2.25s)
 const f_r_t: usize = 2; // remaining R Apotheosis spin duration (1.0s)
 const f_r_tick: usize = 3; // accumulator for R 0.25s ticks
 const f_r_dmg: usize = 4; // damage dealt to champions during R for final heal scaling
+const f_e_dashing: usize = 5; // >0 while E Slipstream dash is active
+const f_e_dmg: usize = 6; // stored E dash damage applied as Nilah sweeps enemies
+
+const pt_e_start: usize = 0; // E dash start position
+const pt_e_prev: usize = 1; // E dash previous tick position
 
 const u_e_init: usize = 0; // 1 once E charge bank is initialized
 const u_e_rank: usize = 1; // last E rank applied to charge recharge
@@ -23,6 +29,7 @@ const u_w_rank: usize = 3; // rank of W when active veil started
 const u_r_rank: usize = 4; // rank of R when cast
 const u_r_ticks: usize = 5; // ticks completed in current R (0..4)
 const u_w_allies: usize = 6; // bitmask of allied hero slots already touched during W
+const u_cast_tele: usize = 7; // windup telegraph state (1=Q, 2=R)
 
 const q_buff_dur: f32 = 4.0;
 const q_extra_range: f32 = 125.0;
@@ -282,7 +289,7 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
             .style = .arc_slash,
         });
     }
-    g.emit(.{ .area = .{ .p = pos, .dir = angle, .radius = reach, .a = &data.hero(h.kind).abilities[0], .src = e } });
+    g.emit(.{ .area = .{ .p = pos, .dir = angle, .radius = reach, .a = &data.hero(h.kind).abilities[0], .src = e, .variant = 1 } });
 }
 
 /// Q passive heals from damage dealt (scaling with crit) and converts overhealing into a shield; R tracks champion damage dealt.
@@ -327,10 +334,70 @@ pub fn onKill(g: *Game, killer: Entity, kh: *comp.Hero, victim: Entity, victim_k
     g.giveXp(ally, bonus_xp);
 }
 
-/// Advances E charges, W ally-touch sharing, and R Apotheosis spinning ticks/pull/heal.
+/// Advances E charges, windup telegraphs, E dash end splash, W ally-touch sharing, and R Apotheosis spinning ticks/pull/heal.
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     ensureECharges(g, e, h);
     const d = c.dyn(h);
+    const pos = c.posOf(g, e);
+    const team = c.teamOf(g, e);
+
+    // Emit Q rect / R ring telegraph once during cast windup.
+    if (h.cast.slot == 0) {
+        if (d.u[u_cast_tele] != 1) {
+            d.u[u_cast_tele] = 1;
+            const q_dir = c.dirTo(pos, h.cast.at);
+            const q_def = &def.abilities[0];
+            g.fx(pos, .{
+                .kind = .telegraph_rect,
+                .dur = h.cast.t + c.dt,
+                .radius = q_def.range,
+                .width = q_def.radius,
+                .dir = q_dir.angle(),
+                .to = pos.add(q_dir.mul(q_def.range)),
+                .team = team,
+                .color = style.vfx_pal.ice,
+            });
+        }
+    } else if (h.cast.slot == 3) {
+        if (d.u[u_cast_tele] != 2) {
+            d.u[u_cast_tele] = 2;
+            const r_def = &def.abilities[3];
+            g.fx(pos, .{
+                .kind = .telegraph_ring,
+                .dur = h.cast.t + c.dt,
+                .radius = r_def.radius,
+                .team = team,
+                .color = style.vfx_pal.ice,
+            });
+        }
+    } else {
+        d.u[u_cast_tele] = 0;
+    }
+
+    if (d.f[f_e_dashing] > 0) {
+        sweepEDash(g, e, h, pos, team);
+        const still_dashing = if (g.w.get(e, .mover)) |m| m.dash_t > 0 else false;
+        if (!still_dashing) {
+            d.f[f_e_dashing] = 0;
+            const start_p = d.pt[pt_e_start];
+            const wake_delta = pos.sub(start_p);
+            const wake_len = wake_delta.len();
+            const wake_dir = if (wake_len > 1.0) wake_delta.angle() else (if (g.w.get(e, .pos)) |ps| ps.face else 0);
+            const e_def = &def.abilities[2];
+            g.emit(.{ .area = .{ .p = pos, .dir = wake_dir, .radius = e_def.radius, .a = e_def, .src = e, .variant = 1 } });
+            if (wake_len > 20.0) {
+                g.emit(.{ .area = .{
+                    .p = start_p.lerp(pos, 0.5),
+                    .dir = wake_dir,
+                    .radius = @max(wake_len * 0.5, 60.0),
+                    .a = e_def,
+                    .src = e,
+                    .variant = 2,
+                } });
+            }
+        }
+    }
+
     if (d.f[f_q_buff] > 0) d.f[f_q_buff] = @max(0.0, d.f[f_q_buff] - c.dt);
 
     if (d.f[f_w_buff] > 0) {
@@ -341,6 +408,47 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     if (d.f[f_r_t] > 0) {
         stepApotheosis(g, e, h);
     }
+}
+
+fn sweepEDash(g: *Game, e: Entity, h: *comp.Hero, pos: Vec2, team: u8) void {
+    const d = c.dyn(h);
+    const e_def = &def.abilities[2];
+    const prev = d.pt[pt_e_prev];
+    const step = pos.sub(prev);
+    const step_len = step.len();
+    const hits = if (step_len > 0.5)
+        effect.queryRect(g, e, team, prev, step.angle(), step_len, e_def.radius, .{})
+    else
+        effect.queryCircle(g, e, team, pos, e_def.radius, .{});
+    for (hits.slice()) |dst| {
+        if (c.kits.realmIsolated(g, e, dst)) continue;
+        var seen = false;
+        for (d.ent) |rec| {
+            if (rec.eql(dst)) {
+                seen = true;
+                break;
+            }
+        }
+        if (seen) continue;
+        var stored = false;
+        for (&d.ent) |*rec| {
+            if (rec.isNone()) {
+                rec.* = dst;
+                stored = true;
+                break;
+            }
+        }
+        if (!stored) {
+            // Fallback deduplication when >4 targets are swept: skip if already within prev radius.
+            const tu = g.w.get(dst, .unit);
+            const r_lim = e_def.radius + (if (tu) |u| u.radius else 0);
+            if (c.posOf(g, dst).dist(prev) <= r_lim) continue;
+        }
+        if (d.f[f_e_dmg] > 0) {
+            g.hit(.{ .src = e, .dst = dst, .amount = d.f[f_e_dmg], .dtype = e_def.dtype, .flags = .{ .ability = true }, .style = e_def.style });
+        }
+    }
+    d.pt[pt_e_prev] = pos;
 }
 
 fn shareWToTouchedAllies(g: *Game, e: Entity, h: *comp.Hero) void {
@@ -391,7 +499,7 @@ fn stepApotheosis(g: *Game, e: Entity, h: *comp.Hero) void {
                 if (c.kits.realmIsolated(g, e, dst)) continue;
                 effect.displaceUnit(g, dst, pos, -r_pull_dist);
             }
-            g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = r_def.radius, .a = r_def, .src = e, .push = -r_pull_dist } });
+            g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = r_def.radius, .a = r_def, .src = e, .push = -r_pull_dist, .variant = 1 } });
 
             if (hit_count > 0) {
                 const base_heal = 70.0 + 45.0 * rk + 0.35 * st.ad + d.f[f_r_dmg] * 0.20;
@@ -401,6 +509,7 @@ fn stepApotheosis(g: *Game, e: Entity, h: *comp.Hero) void {
                     if (ally.eql(e) or g.aliveUnit(ally) == null) continue;
                     if (c.posOf(g, ally).dist(pos) <= r_def.radius + 100.0) {
                         _ = effect.healUnit(g, e, ally, base_heal);
+                        g.fx(c.posOf(g, ally), .{ .kind = .ring, .dur = 0.45, .radius = 110, .color = style.vfx_pal.aqua });
                     }
                 };
             }
@@ -425,11 +534,12 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.f[f_q_buff] = q_buff_dur;
             d.u[u_q_rank] = ctx.spell.rank;
             g.emit(.{ .area = .{
-                .p = pos.add(dir.mul(ctx.spell.def.range * 0.5)),
+                .p = pos,
                 .dir = dir.angle(),
-                .radius = ctx.spell.def.range * 0.5,
+                .radius = ctx.spell.def.range,
                 .a = ctx.spell.def,
                 .src = e,
+                .variant = 0,
             } });
         },
         1 => {
@@ -437,7 +547,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.u[u_w_rank] = ctx.spell.rank;
             d.u[u_w_allies] = 0;
             shareWToTouchedAllies(g, e, h);
-            g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = w_touch_radius, .a = ctx.spell.def, .src = e } });
+            g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = w_touch_radius, .a = ctx.spell.def, .src = e, .variant = 0 } });
         },
         2 => {
             ensureECharges(g, e, h);
@@ -451,7 +561,27 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     dash_target = pos.add(c.dirTo(pos, dest).mul(@min(ctx.spell.def.range, dest.dist(pos))));
                 }
             }
-            _ = c.dashHit(g, e, dash_target, ctx.spell.def.range, ctx.spell.def.speed, ctx.spell.def.radius, ctx.spell.def, ctx.dmg, .none, 0, 0, .cross_if_landable);
+            if (effect.dashUnit(g, e, .{ .cursor = dash_target, .range = ctx.spell.def.range, .speed = ctx.spell.def.speed, .wall_mode = .cross_if_landable })) {
+                if (g.w.get(e, .mover)) |m| if (m.dash_t > 0) {
+                    const end_p = pos.add(m.dash_vel.mul(m.dash_t));
+                    const dash_delta = end_p.sub(pos);
+                    const dash_len = dash_delta.len();
+                    const dash_ang = if (dash_len > 1.0) dash_delta.angle() else dir.angle();
+                    d.f[f_e_dashing] = 1.0;
+                    d.f[f_e_dmg] = ctx.dmg;
+                    d.pt[pt_e_start] = pos;
+                    d.pt[pt_e_prev] = pos;
+                    d.ent = @splat(.none);
+                    g.emit(.{ .area = .{
+                        .p = pos,
+                        .dir = dash_ang,
+                        .radius = 120.0,
+                        .a = ctx.spell.def,
+                        .src = e,
+                        .variant = 0,
+                    } });
+                };
+            }
         },
         3 => {
             d.f[f_r_t] = r_dur;
@@ -459,7 +589,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.f[f_r_dmg] = 0;
             d.u[u_r_rank] = ctx.spell.rank;
             d.u[u_r_ticks] = 0;
-            g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = ctx.spell.def.radius, .a = ctx.spell.def, .src = e } });
+            g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = ctx.spell.def.radius, .a = ctx.spell.def, .src = e, .variant = 0 } });
         },
         else => {},
     }
@@ -484,10 +614,17 @@ test "nilah Q range+cone, W dodge+magic reduction, E 2 charges, and R pull+heal"
     // E has 2 charges initialized.
     try std.testing.expectEqual(@as(u8, 2), g.w.get(p, .hero).?.spell.charges[2].charges);
 
-    // Q increases range by +125 and deals thrust damage.
+    // Q emits telegraph_rect during windup, increases range by +125, and deals thrust damage.
     const foe_hp0 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 0, .at = foe_spot } });
-    c.runSim(g, 0.35);
+    c.runSim(g, 0.05);
+    var saw_q_tele = false;
+    var fq = g.w.query(&.{.fx});
+    while (fq.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect) {
+        saw_q_tele = true;
+    };
+    try std.testing.expect(saw_q_tele);
+    c.runSim(g, 0.30);
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0);
     try std.testing.expectEqual(@as(f32, 125.0), extraRange(g.w.get(p, .hero).?));
 
@@ -500,17 +637,25 @@ test "nilah Q range+cone, W dodge+magic reduction, E 2 charges, and R pull+heal"
     try std.testing.expectEqual(p_hp0, g.w.get(p, .health).?.hp);
     try std.testing.expectEqual(@as(f32, 0.75), damageMult(g, p, g.w.get(p, .hero).?, .magic));
 
-    // E consumes 1 charge and dashes.
+    // E consumes 1 charge and dashes cleanly.
     g.command(p, .{ .cast = .{ .slot = 2, .at = foe_spot } });
     c.runSim(g, 0.5);
     try std.testing.expectEqual(@as(u8, 1), g.w.get(p, .hero).?.spell.charges[2].charges);
+    try std.testing.expectEqual(@as(f32, 0.0), g.w.get(p, .hero).?.kit.dyn.f[f_e_dashing]);
 
-    // R pulls enemy inward and heals Nilah.
+    // R emits telegraph_ring during windup, pulls enemy inward, and heals Nilah.
     g.w.get(p, .health).?.hp = 400;
     g.teleport(p, spot);
     g.teleport(foe, .{ .x = 6750, .y = 7000 });
     g.command(p, .{ .cast = .{ .slot = 3, .at = spot } });
-    c.runSim(g, 1.4);
+    c.runSim(g, 0.05);
+    var saw_r_tele = false;
+    var fr_q = g.w.query(&.{.fx});
+    while (fr_q.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring) {
+        saw_r_tele = true;
+    };
+    try std.testing.expect(saw_r_tele);
+    c.runSim(g, 1.35);
     try std.testing.expect(g.w.get(p, .health).?.hp > 400);
     try std.testing.expect(c.posOf(g, foe).dist(spot) < 350.0);
 }

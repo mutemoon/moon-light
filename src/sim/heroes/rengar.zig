@@ -9,8 +9,10 @@ const max_ferocity: f32 = 4.0;
 const decay_time: f32 = 8.0;
 const leap_extra_range: f32 = 620.0;
 const leap_speed: f32 = 1800.0;
+const leap_arc_h: f32 = 1.5;
 const leap_linger: f32 = 0.25;
 const r_fade_time: f32 = 1.0;
+const r_hunt_mark_val: f32 = 41.0;
 const emp_e_root_dur: f32 = 1.75;
 const w_radius: f32 = 475.0;
 const e_range: f32 = 1000.0;
@@ -163,10 +165,41 @@ fn cleanseCc(b: *comp.Buffs) void {
     for (cc_kinds) |k| b.remove(k);
 }
 
+fn setMarkBuff(g: *Game, src: Entity, dst: Entity, val: f32, dur: f32) void {
+    if (dst.isNone()) return;
+    const bf = g.w.get(dst, .buffs) orelse return;
+    for (&bf.list) |*bx| {
+        if (bx.kind == .stats and bx.src.eql(src) and @abs(bx.value - val) < 0.02) {
+            bx.time = @max(bx.time, dur);
+            return;
+        }
+    }
+    bf.add(.{ .kind = .stats, .value = val, .time = dur, .src = src });
+}
+
+fn clearMarkBuff(g: *Game, src: Entity, dst: Entity, val: f32) void {
+    if (dst.isNone()) return;
+    const bf = g.w.get(dst, .buffs) orelse return;
+    var changed = false;
+    for (&bf.list) |*bx| {
+        if (bx.kind == .stats and bx.src.eql(src) and @abs(bx.value - val) < 0.02) {
+            bx.* = .{};
+            changed = true;
+        }
+    }
+    if (changed) bf.settle();
+}
+
+fn clearHuntMark(g: *Game, e: Entity, h: *comp.Hero) void {
+    clearMarkBuff(g, e, h.kit.dyn.ent[0], r_hunt_mark_val);
+    h.kit.dyn.ent[0] = .none;
+}
+
 fn revealNearestHero(g: *Game, e: Entity, h: *comp.Hero, pos: Vec2, team: u8) void {
     const r_idx = c.rankIdx(h.kit.dyn.u[4], 3);
     const ranges = [3]f32{ 2500, 3000, 3500 };
     const max_r = ranges[r_idx];
+    const old_best = h.kit.dyn.ent[0];
     var best: Entity = .none;
     var best_d: f32 = max_r;
     for (g.heroes[1 - team]) |fe| {
@@ -177,9 +210,13 @@ fn revealNearestHero(g: *Game, e: Entity, h: *comp.Hero, pos: Vec2, team: u8) vo
             best = fe;
         }
     }
+    if (!old_best.isNone() and !old_best.eql(best)) {
+        clearMarkBuff(g, e, old_best, r_hunt_mark_val);
+    }
     h.kit.dyn.ent[0] = best;
     if (!best.isNone()) {
         if (g.w.get(best, .unit)) |tu| tu.reveal = @max(tu.reveal, 0.25);
+        setMarkBuff(g, e, best, r_hunt_mark_val, 0.25);
     }
 }
 
@@ -223,6 +260,26 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const u = g.w.get(e, .unit).?;
     const pos = g.w.get(e, .pos).?;
 
+    // Emit E windup telegraph during cast
+    if (h.cast.slot == 2) {
+        if ((d.u[7] & 0x01) == 0) {
+            d.u[7] |= 0x01;
+            const e_dir = c.dirTo(pos.p, h.cast.at);
+            g.fx(pos.p, .{
+                .kind = .telegraph_rect,
+                .dur = h.cast.t + c.dt,
+                .radius = e_range,
+                .width = e_width,
+                .dir = e_dir.angle(),
+                .to = pos.p.add(e_dir.mul(e_range)),
+                .team = u.team,
+                .color = c.data.hero(h.kind).color,
+            });
+        }
+    } else {
+        d.u[7] &= ~@as(u8, 0x01);
+    }
+
     // R fade -> camouflage -> reveal nearest enemy
     if (d.u[3] == 1) {
         d.f[5] -= c.dt;
@@ -240,6 +297,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             d.u[3] = 0;
             d.f[5] = 0;
             u.stealth = .none;
+            clearHuntMark(g, e, h);
         } else {
             u.stealth = .camouflage;
             revealNearestHero(g, e, h, pos.p, u.team);
@@ -273,6 +331,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                     .range = st.range + leap_extra_range,
                     .speed = leap_speed,
                     .wall_mode = .cross_if_landable,
+                    .arc_h = leap_arc_h,
                 })) {
                     d.u[5] = if (d.u[3] == 2) 2 else 1;
                     at.windup = m.dash_t;
@@ -318,6 +377,7 @@ pub fn onAbilityCast(g: *Game, e: Entity, h: *comp.Hero, slot: u8) void {
             d.u[3] = 0;
             d.f[5] = 0;
             if (g.w.get(e, .unit)) |u| u.stealth = .none;
+            clearHuntMark(g, e, h);
         }
     }
 }
@@ -338,12 +398,18 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, _: Entity) c.kit_ap
         const extra_ratio = 0.05 * @as(f32, @floatFromInt(q_idx));
         mod.extra_phys += base_q + extra_ratio * st.ad;
         mod.hit_style = .arc_slash;
+        mod.instant = true;
+        mod.vfx_slot = 0;
+        mod.vfx_variant = 0;
     } else if (d.u[2] == 2) {
         const q_idx = c.rankIdx(h.rank[0], 5);
         const base_q = 40.0 + 40.0 * @as(f32, @floatFromInt(q_idx));
         const extra_ratio = 0.40 + 0.10 * @as(f32, @floatFromInt(q_idx));
         mod.extra_phys += base_q + extra_ratio * st.ad;
         mod.hit_style = .arc_slash;
+        mod.instant = true;
+        mod.vfx_slot = 0;
+        mod.vfx_variant = 1;
     }
 
     if (d.u[5] == 2 or d.u[3] == 2) {
@@ -373,6 +439,12 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
         if (g.w.get(target, .buffs)) |tb| {
             tb.add(.{ .kind = .stats, .stats = .{ .armor = -shreds[r_idx] }, .time = 4.0, .src = e });
         }
+        const hd = c.data.hero(h.kind);
+        const my_p = c.posOf(g, e);
+        const tgt_p = c.posOf(g, target);
+        g.emit(.{ .area = .{ .p = my_p, .dir = c.dirTo(my_p, tgt_p).angle(), .radius = 220.0, .a = &hd.abilities[3], .src = e } });
+        if (g.w.get(e, .unit)) |u| u.stealth = .none;
+        clearHuntMark(g, e, h);
         d.u[3] = 0;
         d.f[5] = 0;
     }
@@ -429,14 +501,15 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
             d.u[3] = 0;
             d.f[5] = 0;
             u.stealth = .none;
+            clearHuntMark(g, e, h);
         }
     } else {
         u.reveal = 0;
     }
     if (slot == 2) pos.face = cursor.sub(pos.p).norm().angle();
 
-    g.emit(.{ .cast = .{ .src = e, .slot = slot, .p = pos.p, .dir = pos.face, .a = a } });
-    g.emit(.{ .release = .{ .src = e, .slot = slot, .p = pos.p, .dir = pos.face, .a = a } });
+    g.emit(.{ .cast = .{ .src = e, .slot = slot, .p = pos.p, .dir = pos.face, .a = a, .variant = 1 } });
+    g.emit(.{ .release = .{ .src = e, .slot = slot, .p = pos.p, .dir = pos.face, .a = a, .variant = 1 } });
 
     switch (slot) {
         0 => {
@@ -451,7 +524,7 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
         1 => {
             cleanseCc(b);
             const emp_w_dmg = 50.0 + 10.0 * @as(f32, @floatFromInt(h.level)) + 0.80 * st.ap;
-            g.emit(.{ .area = .{ .p = pos.p, .dir = pos.face, .radius = w_radius, .a = a, .src = e } });
+            g.emit(.{ .area = .{ .p = pos.p, .dir = pos.face, .radius = w_radius, .a = a, .src = e, .variant = 1 } });
             _ = c.circleHit(g, e, pos.p, w_radius, a, emp_w_dmg, .none, 0, 0, .{});
             const heal_amt = recentDamage(h) * 0.50;
             if (heal_amt > 0) _ = c.effect.healUnit(g, e, e, heal_amt);
@@ -472,6 +545,8 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
                 .dtype = .physical,
                 .ability = &emp_e_ability,
                 .color = hd.color,
+                .vfx_slot = 2,
+                .vfx_variant = 1,
             });
         },
         else => unreachable,
@@ -507,7 +582,22 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             addFerocity(h, 1.0);
         },
         2 => {
-            _ = c.fireBolt(g, e, ctx.cursor, ctx.spell.def, ctx.dmg, e_speed, e_range, e_width, false);
+            const dir = c.dirTo(pos.p, ctx.cursor);
+            _ = c.projectile.spawnLinear(g, .{
+                .src = e,
+                .team = u.team,
+                .start = pos.p.add(dir.mul(u.radius)),
+                .dir = dir,
+                .speed = e_speed,
+                .range = e_range,
+                .width = e_width,
+                .dmg = ctx.dmg,
+                .dtype = ctx.spell.def.dtype,
+                .ability = ctx.spell.def,
+                .color = ctx.spell.def.color,
+                .vfx_slot = 2,
+                .vfx_variant = 0,
+            });
             addFerocity(h, 1.0);
         },
         3 => {
@@ -570,13 +660,20 @@ test "rengar kit" {
         const ph = g.w.get(p, .hero).?;
         try c.std.testing.expectEqual(@as(f32, 0), ph.mp);
 
-        // Q builds Ferocity and deals bonus damage on basic attack
+        // Q builds Ferocity, emits .area VFX on strike, and deals bonus damage on basic attack
         const hp0 = g.w.get(foe, .health).?.hp;
+        g.events.clearRetainingCapacity();
         g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
         g.command(p, .{ .attack = foe });
         c.runSim(g, 0.8);
         try c.std.testing.expect(ph.mp >= 1.0);
         try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp0);
+        var saw_q_area = false;
+        for (g.events.items) |ev| if (ev == .area and ev.area.a.style == .arc_slash and ev.area.variant == 0) {
+            saw_q_area = true;
+        };
+        try c.std.testing.expect(saw_q_area);
+        g.command(p, .{ .stop = {} });
 
         // W heals 50% of recent damage taken and builds Ferocity
         g.hit(.{ .src = foe, .dst = p, .amount = 400, .dtype = .true_damage });
@@ -586,29 +683,60 @@ test "rengar kit" {
         c.runSim(g, 0.4);
         try c.std.testing.expect(g.w.get(p, .health).?.hp > php_before_w);
 
-        // E slows and builds Ferocity
+        // E emits telegraph_rect during windup, spawns vfx_slot=2 projectile, slows and builds Ferocity
+        g.teleport(foe, .{ .x = 6850, .y = 7000 });
+        g.tick();
         const hp_before_e = g.w.get(foe, .health).?.hp;
         g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, foe) } });
-        c.runSim(g, 0.6);
+        c.runSim(g, 0.1);
+        var saw_e_tele = false;
+        var fq_e = g.w.query(&.{.fx});
+        while (fq_e.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect) {
+            saw_e_tele = true;
+        };
+        try c.std.testing.expect(saw_e_tele);
+        c.runSim(g, 0.17);
+        var saw_e_proj = false;
+        var pq_e = g.w.query(&.{.proj});
+        while (pq_e.next()) |pr| {
+            const proj = pr.get(.proj);
+            if (proj.src.eql(p) and proj.vfx_slot == 2 and proj.vfx_variant == 0) saw_e_proj = true;
+        }
+        try c.std.testing.expect(saw_e_proj);
+        c.runSim(g, 0.4);
         try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_e);
         try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
 
-        // 4 Ferocity Empowered W cleanses stun
+        // 4 Ferocity Empowered W cleanses stun and emits variant=1 area
         ph.mp = 4.0;
         _ = c.effect.applyCc(g, foe, p, .stun, 2.0, 1.0);
         try c.std.testing.expect(g.w.get(p, .buffs).?.has(.stun));
+        g.events.clearRetainingCapacity();
         g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, p) } });
-        c.runSim(g, 0.2);
+        c.runSim(g, 0.24);
         try c.std.testing.expect(!g.w.get(p, .buffs).?.has(.stun));
         try c.std.testing.expectEqual(@as(f32, 0), ph.mp);
+        var saw_emp_w_area = false;
+        for (g.events.items) |ev| if (ev == .area and ev.area.a.style == .zone_magic and ev.area.variant == 1) {
+            saw_emp_w_area = true;
+        };
+        try c.std.testing.expect(saw_emp_w_area);
 
-        // 4 Ferocity Empowered E roots 1.75s
+        // 4 Ferocity Empowered E spawns vfx_variant=1 projectile and roots 1.75s
         ph.mp = 4.0;
         g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, foe) } });
+        c.runSim(g, 0.05);
+        var saw_emp_e_proj = false;
+        var pq_ee = g.w.query(&.{.proj});
+        while (pq_ee.next()) |pr| {
+            const proj = pr.get(.proj);
+            if (proj.src.eql(p) and proj.vfx_slot == 2 and proj.vfx_variant == 1) saw_emp_e_proj = true;
+        }
+        try c.std.testing.expect(saw_emp_e_proj);
         c.runSim(g, 0.6);
         try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.root));
 
-        // R grants camouflage, MS, and leap shreds armor
+        // R grants camouflage, MS, marks nearest hero, leaps with arc_h, emits R area, and shreds armor
         g.command(p, .{ .move = c.posOf(g, p) });
         g.teleport(foe, .{ .x = 6950, .y = 7000 });
         g.tick();
@@ -618,9 +746,27 @@ test "rengar kit" {
         c.runSim(g, 1.3);
         try c.std.testing.expectEqual(comp.Stealth.camouflage, g.w.get(p, .unit).?.stealth);
         try c.std.testing.expect(g.w.get(p, .stats).?.ms > ms0);
+        var saw_hunt_mark = false;
+        for (g.w.get(foe, .buffs).?.list) |bx| {
+            if (bx.kind == .stats and bx.src.eql(p) and @abs(bx.value - r_hunt_mark_val) < 0.02 and bx.time > 0) saw_hunt_mark = true;
+        }
+        try c.std.testing.expect(saw_hunt_mark);
+        g.events.clearRetainingCapacity();
         g.command(p, .{ .attack = foe });
-        c.runSim(g, 1.0);
+        c.runSim(g, 0.12);
+        try c.std.testing.expect(g.w.get(p, .mover).?.dash_arc_h > 0);
+        c.runSim(g, 0.9);
         try c.std.testing.expect(g.w.get(foe, .stats).?.armor < armor0);
+        var saw_r_area = false;
+        for (g.events.items) |ev| if (ev == .area and ev.area.a.style == .ult_burst) {
+            saw_r_area = true;
+        };
+        try c.std.testing.expect(saw_r_area);
+        var hunt_mark_cleared = true;
+        for (g.w.get(foe, .buffs).?.list) |bx| {
+            if (bx.kind == .stats and bx.src.eql(p) and @abs(bx.value - r_hunt_mark_val) < 0.02 and bx.time > 0) hunt_mark_cleared = false;
+        }
+        try c.std.testing.expect(hunt_mark_cleared);
 
         // Bonetooth Necklace unique hero takedowns grant % AD
         const ad0 = g.w.get(p, .stats).?.ad;

@@ -58,8 +58,8 @@ pub const def: c.data.HeroDef = .{
             .range = q_range,
             .radius = aura_radius,
             .speed = q_speed,
-            .windup = 0.15,
-            .recover = 0.10,
+            .windup = 0,
+            .recover = 0,
         },
         .{
             .name = "坚毅",
@@ -73,8 +73,8 @@ pub const def: c.data.HeroDef = .{
             .shield = 25,
             .shield_per = 20,
             .buff_dur = 1.5,
-            .windup = 0.15,
-            .recover = 0.10,
+            .windup = 0,
+            .recover = 0,
         },
         .{
             .name = "加速",
@@ -86,8 +86,8 @@ pub const def: c.data.HeroDef = .{
             .range = aura_radius,
             .radius = aura_radius,
             .buff_dur = 7,
-            .windup = 0.15,
-            .recover = 0.10,
+            .windup = 0,
+            .recover = 0,
         },
         .{
             .name = "狂舞之乐",
@@ -216,6 +216,42 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
+    // Extend R golden carpet segment along the flying Crescendo wave.
+    if (!d.ent[1].isNone()) {
+        var proj_alive = false;
+        var cur_p: ?Vec2 = null;
+        if (g.w.get(d.ent[1], .pos)) |pp| {
+            if (g.w.get(d.ent[1], .proj) != null) {
+                proj_alive = true;
+                cur_p = pp.p;
+            }
+        }
+        for (&g.fields.list) |*fld| {
+            if (fld.kind == .ground_zone and fld.owner.eql(e) and fld.slot == 3) {
+                if (cur_p) |cp| {
+                    fld.p2 = cp;
+                } else if (fld.p2.dist(d.pt[0]) >= r_range - 60.0) {
+                    fld.p2 = d.pt[0].add(d.pt[1].mul(r_range));
+                }
+                break;
+            }
+        }
+        if (!proj_alive) d.ent[1] = .none;
+    }
+
+    // Trigger W healing bolt arrival VFX on the healed ally.
+    if (d.f[0] > 0) {
+        d.f[0] -= c.dt;
+        if (d.f[0] <= 0) {
+            d.f[0] = 0;
+            const healed_ally = d.ent[0];
+            d.ent[0] = .none;
+            if (g.aliveUnit(healed_ally) != null) {
+                g.emit(.{ .area = .{ .p = c.posOf(g, healed_ally), .dir = 0, .radius = 90, .a = &def.abilities[1], .src = e } });
+            }
+        }
+    }
+
     // Deliver Q melody on-hit bonus for empowered allies.
     const team = c.teamOf(g, e);
     for (g.heroes[team]) |ally| {
@@ -250,7 +286,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         0 => fireQ(ctx.g, ctx.e, ctx.h, rank, ctx.stats),
         1 => fireW(ctx.g, ctx.e, ctx.h, rank, ctx.stats),
         2 => fireE(ctx.g, ctx.e, rank, ctx.stats),
-        3 => fireR(ctx.g, ctx.e, ctx.dmg, ctx.cursor),
+        3 => fireR(ctx.g, ctx.e, ctx.h, ctx.dmg, ctx.cursor),
         else => {},
     }
 }
@@ -318,6 +354,26 @@ fn grantAccelerando(h: *c.comp.Hero) void {
     }
 }
 
+fn spawnAuraField(g: *Game, e: Entity, team: u8, p: Vec2, slot: u8) void {
+    g.fields.clearSlot(g, e, 0);
+    g.fields.clearSlot(g, e, 1);
+    g.fields.clearSlot(g, e, 2);
+    if (g.fields.spawnGroundZone(e, team, p, aura_radius, 3.0, 0, 0, .magic)) |fi| {
+        g.fields.list[fi].follow_owner = true;
+        g.fields.list[fi].slot = slot;
+    }
+}
+
+fn applySonaShield(g: *Game, src: Entity, dst: Entity, amount: f32, dur: f32) void {
+    c.effect.shieldUnit(g, dst, amount, dur);
+    const b = g.w.get(dst, .buffs) orelse return;
+    for (&b.list) |*bx| {
+        if (bx.kind == .shield and bx.src.isNone() and bx.time > 0 and bx.value > 0) {
+            bx.src = src;
+        }
+    }
+}
+
 fn fireQ(g: *Game, e: Entity, h: *c.comp.Hero, rank: u8, st: c.data.Stats) void {
     const p = c.posOf(g, e);
     const team = c.teamOf(g, e);
@@ -349,7 +405,7 @@ fn fireQ(g: *Game, e: Entity, h: *c.comp.Hero, rank: u8, st: c.data.Stats) void 
         }
     }
 
-    for (chosen) |tgt| {
+    for (chosen, 0..) |tgt, bi| {
         if (tgt.isNone()) continue;
         _ = c.projectile.spawnHoming(g, .{
             .src = e,
@@ -360,6 +416,9 @@ fn fireQ(g: *Game, e: Entity, h: *c.comp.Hero, rank: u8, st: c.data.Stats) void 
             .dmg = dmg,
             .dtype = .magic,
             .flags = .{ .ability = true, .proc = true },
+            .vfx_slot = 0,
+            .hit_style = def.abilities[0].style,
+            .curve = if (bi == 0) -140.0 else 140.0,
             .color = def.abilities[0].color,
         });
         if (g.w.get(tgt, .unit)) |tu| {
@@ -367,7 +426,7 @@ fn fireQ(g: *Game, e: Entity, h: *c.comp.Hero, rank: u8, st: c.data.Stats) void 
         }
     }
 
-    // Q Melody: empower own and nearby allies' next basic attack for 5s.
+    // Q Melody: empower own and nearby allies' next basic attack for 5s, plus 3s moving aura.
     const melody_bonus = 10.0 + 5.0 * @as(f32, @floatFromInt(rank - 1)) + 0.20 * st.ap;
     if (g.w.get(e, .buffs)) |b| b.add(.{ .kind = .whet, .value = melody_bonus, .time = 5.0, .src = e });
     for (g.heroes[team]) |ally| {
@@ -376,7 +435,7 @@ fn fireQ(g: *Game, e: Entity, h: *c.comp.Hero, rank: u8, st: c.data.Stats) void 
             if (g.w.get(ally, .buffs)) |ab| ab.add(.{ .kind = .empower, .value = melody_bonus, .time = 5.0, .src = e });
         }
     }
-    g.fx(p, .{ .kind = .ring, .dur = 0.35, .radius = aura_radius, .color = def.abilities[0].color });
+    spawnAuraField(g, e, team, p, 0);
 }
 
 fn insertNearest(best: *[2]Entity, best_d: *[2]f32, tgt: Entity, dist: f32) void {
@@ -415,18 +474,39 @@ fn fireW(g: *Game, e: Entity, h: *c.comp.Hero, rank: u8, st: c.data.Stats) void 
     var got_accel = false;
     if (!best_ally.isNone()) {
         if (c.effect.healUnit(g, e, best_ally, heal_amt) > 0) got_accel = true;
+        const heal_speed: f32 = 1350;
+        _ = c.projectile.spawnHoming(g, .{
+            .src = e,
+            .team = team,
+            .start = p,
+            .target = best_ally,
+            .speed = heal_speed,
+            .dmg = 0,
+            .dtype = .magic,
+            .flags = .{},
+            .blockable = false,
+            .reflectable = false,
+            .no_collide = true,
+            .vfx_slot = 1,
+            .curve = 140.0,
+            .color = def.abilities[1].color,
+        });
+        const dist = c.posOf(g, best_ally).dist(p);
+        const d = c.dyn(h);
+        d.ent[0] = best_ally;
+        d.f[0] = @max(c.dt, dist / heal_speed);
     }
 
-    c.effect.shieldUnit(g, e, shield_amt, 1.5);
+    applySonaShield(g, e, e, shield_amt, 1.5);
     for (g.heroes[team]) |ally| {
         if (ally.eql(e) or g.aliveUnit(ally) == null) continue;
         if (c.posOf(g, ally).dist(p) <= aura_radius) {
-            c.effect.shieldUnit(g, ally, shield_amt, 1.5);
+            applySonaShield(g, e, ally, shield_amt, 1.5);
             got_accel = true;
         }
     }
     if (got_accel) grantAccelerando(h);
-    g.fx(p, .{ .kind = .ring, .dur = 0.4, .radius = aura_radius, .color = def.abilities[1].color });
+    spawnAuraField(g, e, team, p, 1);
 }
 
 fn fireE(g: *Game, e: Entity, rank: u8, st: c.data.Stats) void {
@@ -444,19 +524,21 @@ fn fireE(g: *Game, e: Entity, rank: u8, st: c.data.Stats) void {
         if (ally.eql(e) or g.aliveUnit(ally) == null) continue;
         if (c.posOf(g, ally).dist(p) <= aura_radius) {
             if (g.w.get(ally, .buffs)) |ab| ab.add(.{ .kind = .ms, .value = ally_ms, .time = 3.0, .src = e });
+            g.emit(.{ .area = .{ .p = c.posOf(g, ally), .dir = 0, .radius = 90, .a = &def.abilities[2], .src = e } });
         }
     }
-    g.fx(p, .{ .kind = .ring, .dur = 0.4, .radius = aura_radius, .color = def.abilities[2].color });
+    spawnAuraField(g, e, team, p, 2);
 }
 
-fn fireR(g: *Game, e: Entity, dmg: f32, cursor: Vec2) void {
+fn fireR(g: *Game, e: Entity, h: *c.comp.Hero, dmg: f32, cursor: Vec2) void {
     const p = c.posOf(g, e);
     const u = g.w.get(e, .unit) orelse return;
     const dir = c.dirTo(p, cursor);
-    _ = c.projectile.spawnLinear(g, .{
+    const start = p.add(dir.mul(u.radius));
+    const r_proj = c.projectile.spawnLinear(g, .{
         .src = e,
         .team = u.team,
-        .start = p.add(dir.mul(u.radius)),
+        .start = start,
         .dir = dir,
         .speed = r_speed,
         .range = r_range,
@@ -465,8 +547,23 @@ fn fireR(g: *Game, e: Entity, dmg: f32, cursor: Vec2) void {
         .dtype = .magic,
         .pierce = true,
         .ability = &def.abilities[3],
+        .vfx_slot = 3,
+        .hit_style = def.abilities[3].style,
         .color = def.abilities[3].color,
     });
+    g.fields.clearSlot(g, e, 3);
+    if (g.fields.spawnGroundZone(e, u.team, start, r_width, 0.95, 0, 0, .magic)) |fi| {
+        g.fields.list[fi].shape = .segment;
+        g.fields.list[fi].p = start;
+        g.fields.list[fi].p2 = start.add(dir.mul(40.0));
+        g.fields.list[fi].half_width = r_width;
+        g.fields.list[fi].dir = dir.angle();
+        g.fields.list[fi].slot = 3;
+        const d = c.dyn(h);
+        d.ent[1] = r_proj;
+        d.pt[0] = start;
+        d.pt[1] = dir;
+    }
 }
 
 test "sona Q dual bolts, Accelerando haste, and Power Chord Staccato" {
@@ -492,9 +589,15 @@ test "sona Q dual bolts, Accelerando haste, and Power Chord Staccato" {
     const dummy_before = dhp.hp;
     const haste_before = g.w.get(g.player, .stats).?.haste;
 
-    // Q hits both foe and dummy, grants 1 Accelerando (for hero) and 1 Power Chord
+    // Q hits both foe and dummy, spawns slot-0 moving aura, grants 1 Accelerando and 1 Power Chord
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = .{ .x = 6850, .y = 7000 } } });
-    c.runSim(g, 0.7);
+    c.runSim(g, 0.2);
+    var saw_q_aura = false;
+    for (g.fields.list) |fld| {
+        if (fld.kind == .ground_zone and fld.owner.eql(g.player) and fld.slot == 0 and fld.follow_owner) saw_q_aura = true;
+    }
+    try std.testing.expect(saw_q_aura);
+    c.runSim(g, 0.5);
     try std.testing.expect(fhp.hp < foe_before);
     try std.testing.expect(dhp.hp < dummy_before);
     try std.testing.expectEqual(@as(u8, 1), c.dynConst(h).u[0]);
@@ -538,19 +641,36 @@ test "sona W heals most injured ally, E breaks on damage, R stuns and refunds wh
     c.runSim(g, 0.4);
     try std.testing.expect(ahp.hp > ally_before);
     try std.testing.expect(ahp.shield > 0);
+    const ally_shield_src_ok = for (g.w.get(ally, .buffs).?.list) |bx| {
+        if (bx.kind == .shield and bx.src.eql(g.player)) break true;
+    } else false;
+    try std.testing.expect(ally_shield_src_ok);
 
-    // E grants MS and ends when damaged
+    // E grants MS, replaces W aura with slot-2 aura, and ends when damaged
     g.command(g.player, .{ .cast = .{ .slot = 2, .at = .{ .x = 6400, .y = 7000 } } });
     c.runSim(g, 0.4);
     try std.testing.expect(g.w.get(g.player, .buffs).?.has(.ms));
+    var saw_e_aura = false;
+    var saw_w_aura = false;
+    for (g.fields.list) |fld| {
+        if (fld.kind == .ground_zone and fld.owner.eql(g.player)) {
+            if (fld.slot == 2) saw_e_aura = true;
+            if (fld.slot == 1) saw_w_aura = true;
+        }
+    }
+    try std.testing.expect(saw_e_aura and !saw_w_aura);
     g.hit(.{ .src = foe, .dst = g.player, .amount = 200, .dtype = .magic, .flags = .{ .ability = true } });
     c.runSim(g, 0.1);
     try std.testing.expect(!g.w.get(g.player, .buffs).?.has(.ms));
 
-    // Max Accelerando (60) reduces R cooldown by 1.5s per hit
+    // Max Accelerando (60) reduces R cooldown by 1.5s per hit and applies stun with src = player
     c.dyn(h).u[0] = 60;
     g.command(g.player, .{ .cast = .{ .slot = 3, .at = .{ .x = 6900, .y = 7000 } } });
     c.runSim(g, 0.8);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
+    const r_stun_src_ok = for (g.w.get(foe, .buffs).?.list) |bx| {
+        if (bx.kind == .stun and bx.src.eql(g.player)) break true;
+    } else false;
+    try std.testing.expect(r_stun_src_ok);
     try std.testing.expect(h.cd[3] < 99.0);
 }

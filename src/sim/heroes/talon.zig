@@ -1,5 +1,6 @@
 //! Talon (泰隆) — 刀锋之影：被动三层伤口流血、Q 突刺/近战必爆、W 三连往返飞刀、E 翻越地形、R 隐身刃阵聚拢。
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 const data = c.data;
 const comp = c.comp;
 const Game = c.Game;
@@ -13,19 +14,28 @@ const bleed_dur: f32 = 2.0;
 
 const q_melee_range: f32 = 175.0; // edge-to-edge threshold for melee point-blank crit
 const q_dash_speed: f32 = 1650.0;
+const q_dash_arc_h: f32 = 1.4;
 
-const w_speed: f32 = 1800.0;
+const w_speed: f32 = 2500.0;
+const w_ret_speed: f32 = 3200.0;
 const w_range: f32 = 900.0;
 const w_width: f32 = 40.0;
-const w_ret_dur: f32 = 1.46; // stacks.timer starts at 1.95 -> <= 1.46 after 0.50s outward flight
-const w_total_win: f32 = 1.95;
+const w_out_dur: f32 = w_range / w_speed;
+const w_hover_dur: f32 = 0.58;
+const w_ret_start: f32 = w_out_dur + w_hover_dur;
+const w_total_win: f32 = 2.40;
 
 const e_cast_range: f32 = 725.0;
 const e_vault_max: f32 = 825.0;
+const e_vault_speed: f32 = 1250.0;
+const e_vault_arc_h: f32 = 2.4;
 const e_wall_area_r: f32 = 350.0;
 
 const r_dur: f32 = 2.5;
 const r_radius: f32 = 550.0;
+const r_blade_count: usize = 12;
+const r_blade_out_speed: f32 = 3400.0;
+const r_blade_ret_speed: f32 = 4400.0;
 
 pub const def: data.HeroDef = .{
     .name = "泰隆",
@@ -246,7 +256,25 @@ fn findQTarget(g: *Game, e: Entity, pos: Vec2, cursor: ?Vec2, max_range: f32) En
     return c.nearestEnemy(g, e, pos, max_range);
 }
 
-fn addWound(h: *comp.Hero, target: Entity) void {
+fn syncWoundBuff(g: *Game, src: Entity, target: Entity, val: u8, dur: f32) void {
+    const bf = g.w.get(target, .buffs) orelse return;
+    for (&bf.list) |*bx| {
+        if (bx.kind == .stats and bx.src.eql(src)) {
+            if (val == 0) {
+                bx.kind = .none;
+                bf.settle();
+            } else {
+                bx.value = @floatFromInt(val);
+                bx.time = dur;
+                bx.dur = 0;
+            }
+            return;
+        }
+    }
+    if (val > 0) bf.add(.{ .kind = .stats, .value = @floatFromInt(val), .time = dur, .src = src });
+}
+
+fn addWound(g: *Game, src: Entity, h: *comp.Hero, target: Entity) void {
     const dyn = c.dyn(h);
     var free_idx: ?usize = null;
     var evict_idx: usize = 0;
@@ -256,6 +284,7 @@ fn addWound(h: *comp.Hero, target: Entity) void {
             if (dyn.u[i] == 4) return; // already bleeding
             dyn.u[i] = @min(wound_cap, dyn.u[i] + 1);
             dyn.f[i] = wound_dur;
+            syncWoundBuff(g, src, target, dyn.u[i], wound_dur);
             return;
         }
         if (dyn.u[i] == 0 and free_idx == null) free_idx = i;
@@ -266,10 +295,12 @@ fn addWound(h: *comp.Hero, target: Entity) void {
         }
     }
     const idx = free_idx orelse evict_idx;
+    if (!dyn.ent[idx].isNone() and dyn.u[idx] > 0) syncWoundBuff(g, src, dyn.ent[idx], 0, 0);
     dyn.ent[idx] = target;
     dyn.u[idx] = 1;
     dyn.f[idx] = wound_dur;
     dyn.f[3 + idx] = 0;
+    syncWoundBuff(g, src, target, 1, wound_dur);
 }
 
 fn findWoundSlot(h: *const comp.Hero, target: Entity) ?usize {
@@ -280,7 +311,7 @@ fn findWoundSlot(h: *const comp.Hero, target: Entity) ?usize {
     return null;
 }
 
-fn convergeR2(g: *Game, e: Entity, h: *comp.Hero, converge_pos: Vec2) void {
+fn convergeR2(g: *Game, e: Entity, h: *comp.Hero, converge_pos: Vec2, converge_target: Entity) void {
     const dyn = c.dyn(h);
     if (dyn.u[4] == 0) return;
     const rank = if (dyn.u[6] > 0) dyn.u[6] else @max(1, h.rank[3]);
@@ -308,13 +339,32 @@ fn convergeR2(g: *Game, e: Entity, h: *comp.Hero, converge_pos: Vec2) void {
             g.hit(.{ .src = e, .dst = r.e, .amount = dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .ult_burst });
         }
     }
-    g.emit(.{ .area = .{ .p = converge_pos, .dir = 0, .radius = 450, .a = a, .src = e } });
-    g.fx(converge_pos, .{ .kind = .ring, .dur = 0.35, .radius = 450, .color = data.hero(h.kind).color });
+
+    const track_target = !converge_target.isNone() and g.aliveUnit(converge_target) != null;
+    var pq = g.w.query(&.{ .proj, .pos });
+    while (pq.next()) |pr| {
+        const p = pr.get(.proj);
+        if (!p.src.eql(e) or p.vfx_slot != 3) continue;
+        p.no_collide = true;
+        p.speed = r_blade_ret_speed;
+        p.vfx_variant = 2;
+        if (track_target) {
+            p.mode = .homing;
+            p.target = converge_target;
+        } else {
+            p.mode = .boomerang_back;
+            p.target = .none;
+        }
+    }
+
+    g.emit(.{ .area = .{ .p = converge_pos, .dir = 0, .radius = 450, .a = a, .src = e, .variant = 2 } });
 }
 
 fn deliverQHit(g: *Game, e: Entity, h: *comp.Hero, target: Entity, dmg: f32, is_crit: bool) void {
     const dyn = c.dyn(h);
     if (g.aliveUnit(target) == null or c.kits.realmIsolated(g, e, target)) return;
+    const tp = c.posOf(g, target);
+    const dir = c.dirTo(c.posOf(g, e), tp).angle();
     dyn.f[10] = g.time;
     dyn.ent[3] = target;
     g.hit(.{
@@ -325,8 +375,9 @@ fn deliverQHit(g: *Game, e: Entity, h: *comp.Hero, target: Entity, dmg: f32, is_
         .flags = .{ .ability = true, .crit = is_crit },
         .style = if (is_crit) .arc_slash else .dash_strike,
     });
+    g.emit(.{ .area = .{ .p = tp, .dir = dir, .radius = 180, .a = &data.hero(h.kind).abilities[0], .src = e, .variant = if (is_crit) 2 else 1 } });
     if (g.w.get(e, .attack)) |at| at.cd = 0;
-    if (dyn.u[4] > 0) convergeR2(g, e, h, c.posOf(g, target));
+    if (dyn.u[4] > 0) convergeR2(g, e, h, tp, target);
 }
 
 pub fn manaCost(h: *const comp.Hero, slot: u8) f32 {
@@ -363,7 +414,7 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
     if (dyn.u[4] == 0) return false;
     if (g.w.get(e, .buffs)) |b| if (c.effect.blocksCast(b)) return false;
     _ = cursor;
-    convergeR2(g, e, h, c.posOf(g, e));
+    convergeR2(g, e, h, c.posOf(g, e), .none);
     return true;
 }
 
@@ -384,13 +435,16 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const tu = g.w.get(target, .unit).?;
             const edge_dist = pos.dist(tp) - u.radius - tu.radius;
             const dmg = qDamage(ctx.spell.rank, b_ad);
+            const stop_range = @min(ctx.spell.def.range, @max(pos.dist(tp) - u.radius - tu.radius * 0.55, 25.0));
             if (edge_dist <= q_melee_range) {
                 deliverQHit(g, e, h, target, dmg * 1.5, true);
             } else if (c.effect.dashUnit(g, e, .{
                 .cursor = tp,
-                .range = ctx.spell.def.range + tu.radius,
+                .range = stop_range,
                 .speed = q_dash_speed,
+                .slot = 0,
                 .wall_mode = .cross_if_landable,
+                .arc_h = q_dash_arc_h,
             })) {
                 dyn.u[3] = ctx.spell.rank;
                 dyn.ent[3] = target;
@@ -422,6 +476,8 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     .pierce = true,
                     .ability = ctx.spell.def,
                     .color = hue,
+                    .vfx_slot = 1,
+                    .vfx_variant = 0,
                 });
             }
             dyn.u[5] = ctx.spell.rank;
@@ -433,12 +489,18 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const v = findVault(g, pos, ctx.cursor) orelse return;
             if (isWallOnCd(h, v.wall)) return;
             const m = g.w.get(e, .mover).?;
-            c.movement.dashTo(m, pos, c.kits.clampPos(g, e, v.land), 30000.0, 255);
+            c.movement.dashTo(m, pos, c.kits.clampPos(g, e, v.land), e_vault_speed, 2);
+            m.dash_arc_h = e_vault_arc_h;
             g.w.get(e, .pos).?.face = v.land.sub(pos).angle();
-            recordWallCd(h, v.wall, eTerrainCd(ctx.spell.rank, ctx.stats.haste));
+            dyn.u[3] = 0;
+            dyn.stacks.count = 1;
+            const wall_cd = eTerrainCd(ctx.spell.rank, ctx.stats.haste);
+            recordWallCd(h, v.wall, wall_cd);
+            g.fx(v.wall, .{ .kind = .wall_contour, .dur = wall_cd, .radius = 880.0, .color = style.vfx_pal.blood });
         },
         3 => {
             const dmg = rDamage(ctx.spell.rank, b_ad);
+            const hue = data.hero(h.kind).color;
             dyn.u[4] = 1;
             dyn.u[6] = ctx.spell.rank;
             dyn.pt[0] = pos;
@@ -450,9 +512,33 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             if (g.w.get(e, .buffs)) |b| {
                 b.add(.{ .kind = .ms, .value = rMsBonus(ctx.spell.rank), .time = r_dur });
             }
+            for (0..r_blade_count) |bi| {
+                const ang = @as(f32, @floatFromInt(bi)) * (std.math.tau / @as(f32, @floatFromInt(r_blade_count)));
+                const dir = Vec2.fromAngle(ang);
+                const pe = c.projectile.spawnBoomerang(g, .{
+                    .src = e,
+                    .team = u.team,
+                    .start = pos.add(dir.mul(u.radius)),
+                    .dir = dir,
+                    .speed = r_blade_out_speed,
+                    .range = r_radius,
+                    .width = 36,
+                    .dmg = 0,
+                    .return_dmg = 0,
+                    .dtype = .physical,
+                    .return_dtype = .physical,
+                    .pierce = true,
+                    .blockable = false,
+                    .reflectable = false,
+                    .ability = ctx.spell.def,
+                    .color = hue,
+                    .vfx_slot = 3,
+                    .vfx_variant = 0,
+                });
+                if (g.w.get(pe, .proj)) |pr| pr.no_collide = true;
+            }
             _ = c.circleHit(g, e, pos, r_radius, ctx.spell.def, dmg, .none, 0, 0, .{});
-            g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = r_radius, .a = ctx.spell.def, .src = e } });
-            g.fx(pos, .{ .kind = .ring, .dur = 0.35, .radius = r_radius, .color = data.hero(h.kind).color });
+            g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = r_radius, .a = ctx.spell.def, .src = e, .variant = 1 } });
         },
         else => {},
     }
@@ -470,36 +556,42 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
                 dyn.u[idx] = 4;
                 dyn.f[idx] = bleed_dur;
                 dyn.f[3 + idx] = total / bleed_dur;
-                g.fx(c.posOf(g, target), .{ .kind = .burst, .dur = 0.35, .radius = 120, .color = data.hero(h.kind).color });
+                syncWoundBuff(g, e, target, 4, bleed_dur);
+                g.fx(c.posOf(g, target), .{ .kind = .burst, .dur = 0.35, .radius = 120, .color = style.vfx_pal.blood });
             } else if (dyn.u[idx] < 4) {
                 dyn.f[idx] = wound_dur;
+                syncWoundBuff(g, e, target, dyn.u[idx], wound_dur);
             }
         }
     }
-    if (dyn.u[4] > 0) convergeR2(g, e, h, c.posOf(g, target));
+    if (dyn.u[4] > 0) convergeR2(g, e, h, c.posOf(g, target), target);
 }
 
 pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *const comp.Unit, dealt: f32, flags: comp.DamageFlags) void {
     if (!flags.ability or flags.proc or tu.kind.structure() or dealt <= 0) return;
 
     const dyn = c.dyn(h);
-    const is_non_w = g.time == dyn.f[9] or g.time == dyn.f[10];
+    const is_r = dyn.f[9] > 0 and g.time - dyn.f[9] <= c.dt * 1.5;
+    const is_q = dyn.f[10] > 0 and g.time - dyn.f[10] <= c.dt * 1.5;
+    const is_non_w = is_r or is_q;
+    const w_elapsed = w_total_win - dyn.stacks.timer;
+    const w_is_return = w_elapsed >= w_ret_start - 0.02;
     if (!is_non_w and dyn.stacks.timer > 0 and dyn.u[5] > 0) {
-        const phase_shift: u3 = if (dyn.stacks.timer > w_ret_dur) 0 else 4;
+        const phase_shift: u3 = if (w_is_return) 4 else 0;
         if (findWoundSlot(h, dst)) |slot| {
             const bit = @as(u8, 1) << (phase_shift + @as(u3, @intCast(slot)));
             if ((dyn.u[7] & bit) != 0) return;
             dyn.u[7] |= bit;
         }
-        addWound(h, dst);
+        addWound(g, src, h, dst);
         if (findWoundSlot(h, dst)) |slot| {
             dyn.u[7] |= @as(u8, 1) << (phase_shift + @as(u3, @intCast(slot)));
         }
     } else {
-        addWound(h, dst);
+        addWound(g, src, h, dst);
     }
 
-    if (!is_non_w and dyn.stacks.timer > 0 and dyn.stacks.timer <= w_ret_dur and dyn.u[5] > 0) {
+    if (!is_non_w and dyn.stacks.timer > 0 and w_is_return and dyn.u[5] > 0) {
         _ = c.effect.applyCc(g, src, dst, .slow, 1.0, wSlowAmt(dyn.u[5]));
     }
 }
@@ -516,12 +608,48 @@ pub fn onKill(g: *Game, killer: Entity, kh: *comp.Hero, victim: Entity, victim_k
 
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const dyn = c.dyn(h);
+    const caster_pos = c.posOf(g, e);
 
-    // W return window countdown
+    // W return window countdown + apex hover pause before snap-back
     dyn.stacks.tick(c.dt);
+    if (dyn.stacks.timer > 0 and dyn.u[5] > 0) {
+        const w_elapsed = w_total_win - dyn.stacks.timer;
+        const spin_cue_fire = w_elapsed >= w_ret_start - 0.22 and w_elapsed < w_ret_start and (dyn.u[7] & 0x08) == 0;
+        var pq = g.w.query(&.{ .proj, .pos });
+        while (pq.next()) |pr| {
+            const p = pr.get(.proj);
+            if (!p.src.eql(e) or p.vfx_slot != 1 or p.mode != .boomerang_back) continue;
+            if (w_elapsed < w_ret_start) {
+                p.speed = 0.0;
+                p.no_collide = true;
+                const is_hover = w_elapsed < w_ret_start - 0.22;
+                p.vfx_variant = if (is_hover) 1 else 2;
+                pr.get(.pos).face = p.dir.angle() + std.math.pi;
+                if (spin_cue_fire) {
+                    g.emit(.{ .area = .{ .p = pr.get(.pos).p, .dir = pr.get(.pos).face, .radius = 56.0, .a = &data.hero(h.kind).abilities[1], .src = e, .variant = 2 } });
+                }
+            } else {
+                p.speed = w_ret_speed;
+                p.no_collide = false;
+                p.vfx_variant = 3;
+                if ((dyn.u[7] & 0x80) == 0 and pr.get(.pos).p.dist(caster_pos) <= 85.0) {
+                    dyn.u[7] |= 0x80;
+                    g.emit(.{ .area = .{ .p = caster_pos, .dir = pr.get(.pos).face, .radius = 120, .a = &data.hero(h.kind).abilities[1], .src = e, .variant = 1 } });
+                }
+            }
+        }
+        if (spin_cue_fire) dyn.u[7] |= 0x08;
+    }
 
-    // E per-wall terrain cooldowns
+    // E per-wall terrain cooldowns + landing puff
     for (dyn.f[6..9]) |*t| t.* = @max(0.0, t.* - c.dt);
+    if (dyn.stacks.count > 0) {
+        const m = g.w.get(e, .mover).?;
+        if (m.dash_t <= 0) {
+            dyn.stacks.count = 0;
+            g.emit(.{ .area = .{ .p = caster_pos, .dir = g.w.get(e, .pos).?.face, .radius = 120, .a = &data.hero(h.kind).abilities[2], .src = e, .variant = 1 } });
+        }
+    }
 
     // Q ranged leap landing
     if (dyn.u[3] > 0) {
@@ -552,6 +680,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
         dyn.f[i] -= c.dt;
         if (dyn.f[i] <= 0) {
+            syncWoundBuff(g, e, target, 0, 0);
             dyn.u[i] = 0;
             dyn.f[i] = 0;
             dyn.f[3 + i] = 0;
@@ -559,7 +688,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // R stealth & automatic R2 convergence on expiry
+    // R stealth, outer blade ring hover, & automatic R2 convergence on expiry
     if (dyn.u[4] == 1) {
         if (g.w.get(e, .unit)) |u| {
             u.stealth = .invisible;
@@ -567,8 +696,22 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
     if (dyn.u[4] > 0) {
-        if (dyn.recast.tick(c.dt) != null) {
-            convergeR2(g, e, h, c.posOf(g, e));
+        const prev_r_t = dyn.recast.timer;
+        const r_expired = dyn.recast.tick(c.dt) != null;
+        const r_spin_cue = prev_r_t > 0.55 and dyn.recast.timer <= 0.55 and !r_expired;
+        var rpq = g.w.query(&.{ .proj, .pos });
+        while (rpq.next()) |pr| {
+            const p = pr.get(.proj);
+            if (p.src.eql(e) and p.vfx_slot == 3 and p.mode == .boomerang_back) {
+                p.speed = 0.0;
+                p.vfx_variant = if (dyn.recast.timer > 0.55) 1 else 3;
+                if (r_spin_cue) {
+                    g.emit(.{ .area = .{ .p = pr.get(.pos).p, .dir = pr.get(.pos).face, .radius = 48.0, .a = &data.hero(h.kind).abilities[3], .src = e, .variant = 3 } });
+                }
+            }
+        }
+        if (r_expired) {
+            convergeR2(g, e, h, caster_pos, .none);
         }
     }
 }
@@ -583,15 +726,15 @@ test "talon kit" {
 
     const spot: Vec2 = .{ .x = 7000, .y = 7000 };
     g.teleport(p, spot);
-    g.teleport(foe, spot.add(.{ .x = 260, .y = 0 }));
+    g.teleport(foe, spot.add(.{ .x = 340, .y = 0 }));
     g.tick();
 
     const h = g.w.get(p, .hero).?;
     const foe_hp0 = g.w.get(foe, .health).?.hp;
 
-    // 1. W Rake: outward + return hits apply 2 Wound stacks and slow on return
+    // 1. W Rake: outward + apex hover pause + return hits apply 2 Wound stacks and slow on return
     g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, foe) } });
-    c.runSim(g, 1.15);
+    c.runSim(g, 1.65);
     const foe_hp_after_w = g.w.get(foe, .health).?.hp;
     try std.testing.expect(foe_hp_after_w < foe_hp0);
     const w_slot = findWoundSlot(h, foe).?;
@@ -648,12 +791,18 @@ test "talon kit" {
     g.teleport(p, found_from.?);
     g.tick();
     g.command(p, .{ .cast = .{ .slot = 2, .at = found_cur.? } });
-    c.runSim(g, 0.2);
+    c.runSim(g, 1.0);
     try std.testing.expect(c.posOf(g, p).dist(found_from.?) > 150.0);
+    var saw_wall_contour = false;
+    var fq = g.w.query(&.{.fx});
+    while (fq.next()) |fr| if (fr.get(.fx).kind == .wall_contour) {
+        saw_wall_contour = true;
+    };
+    try std.testing.expect(saw_wall_contour);
     // Immediate re-vault back across the same wall area is blocked by per-area terrain cooldown
     const after_vault = c.posOf(g, p);
     h.cd[2] = 0;
     g.command(p, .{ .cast = .{ .slot = 2, .at = found_from.? } });
-    c.runSim(g, 0.15);
+    c.runSim(g, 0.25);
     try std.testing.expect(c.posOf(g, p).dist(after_vault) < 10.0);
 }

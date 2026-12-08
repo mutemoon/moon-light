@@ -7,7 +7,7 @@ const Vec2 = c.Vec2;
 
 const q_half_span: f32 = 225.0;
 const q_half_width: f32 = 85.0;
-const q_delay: f32 = 0.25;
+const q_delay: f32 = 0.60;
 const e_dur: f32 = 4.0;
 const e_ticks: u8 = 16;
 const e_tick_step: f32 = 0.25;
@@ -18,6 +18,9 @@ const r_zone_radius: f32 = 250.0;
 const r_zone_tag: u8 = 77;
 const voidling_tag: u8 = 1;
 const linger_dur: f32 = 0.25;
+const e_mark_val: f32 = 41.0;
+const q_bolt_window: f32 = 0.22;
+const w_spawn_delay: f32 = 0.10;
 
 pub const def: data.HeroDef = .{
     .name = "Malzahar",
@@ -198,8 +201,32 @@ fn findUltTarget(g: *Game, e: Entity, cursor: Vec2, range: f32) Entity {
     return best;
 }
 
-fn applyVisions(g: *Game, h: *comp.Hero, dst: Entity, total_dmg: f32) void {
+fn setVisionsBuff(g: *Game, owner: Entity, dst: Entity) void {
+    if (dst.isNone()) return;
+    if (g.w.get(dst, .buffs)) |b| {
+        for (&b.list) |*x| {
+            if (x.kind == .stats and x.src.eql(owner) and x.value == e_mark_val) {
+                x.time = e_dur;
+                return;
+            }
+        }
+        b.add(.{ .kind = .stats, .value = e_mark_val, .time = e_dur, .src = owner });
+    }
+}
+
+fn clearVisionsBuff(g: *Game, owner: Entity, dst: Entity) void {
+    if (dst.isNone()) return;
+    if (g.w.get(dst, .buffs)) |b| {
+        for (&b.list) |*x| {
+            if (x.kind == .stats and x.src.eql(owner) and x.value == e_mark_val) x.* = .{};
+        }
+        b.settle();
+    }
+}
+
+fn applyVisions(g: *Game, owner: Entity, h: *comp.Hero, dst: Entity, total_dmg: f32) void {
     const pos = c.posOf(g, dst);
+    setVisionsBuff(g, owner, dst);
     for (0..2) |i| {
         if (h.kit.dyn.ent[i].eql(dst)) {
             h.kit.dyn.f[2 + i] = e_dur;
@@ -232,13 +259,20 @@ fn hasVisions(h: *const comp.Hero, dst: Entity) bool {
     return false;
 }
 
-fn refreshVisions(h: *comp.Hero, dst: Entity) void {
+fn refreshVisions(g: *Game, owner: Entity, h: *comp.Hero, dst: Entity) void {
     if (dst.isNone()) return;
     for (0..2) |i| {
         if (h.kit.dyn.ent[i].eql(dst) and h.kit.dyn.f[2 + i] > 0) {
             h.kit.dyn.f[2 + i] = e_dur;
             h.kit.dyn.u[3 + i] = e_ticks;
+            setVisionsBuff(g, owner, dst);
         }
+    }
+}
+
+fn clearUltTether(g: *Game, owner: Entity) void {
+    for (&g.fields.list) |*f| {
+        if (f.kind == .tether and f.owner.eql(owner) and f.slot == 3) f.* = .{};
     }
 }
 
@@ -256,7 +290,7 @@ fn fireBeamTick(g: *Game, e: Entity, h: *comp.Hero, tgt: Entity) void {
     if (!tu.alive or c.kits.realmIsolated(g, e, tgt)) return;
     const ra = &data.hero(h.kind).abilities[3];
     g.hit(.{ .src = e, .dst = tgt, .amount = h.kit.dyn.f[11], .dtype = .magic, .flags = .{ .ability = true }, .style = ra.style });
-    refreshVisions(h, tgt);
+    refreshVisions(g, e, h, tgt);
 }
 
 fn voidlingBaseDmg(h: *const comp.Hero, st: data.Stats) f32 {
@@ -303,8 +337,12 @@ pub fn onHurt(g: *Game, e: Entity, h: *comp.Hero, max_hp: f32, dealt: f32, dtype
 }
 
 pub fn onDeath(g: *Game, e: Entity, h: *comp.Hero) void {
+    g.fields.clearSlot(g, e, 0);
+    h.kit.dyn.f[8] = 0;
+    h.kit.dyn.f[10] = 0;
     if (h.kit.dyn.u[5] == 1) {
         clearSuppression(g, e, h.kit.dyn.ent[2]);
+        clearUltTether(g, e);
         h.kit.dyn.u[5] = 0;
         h.kit.dyn.ent[2] = .none;
     }
@@ -317,6 +355,7 @@ pub fn onChannelEnd(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2, 
             fireBeamTick(g, e, h, target);
         }
         clearSuppression(g, e, target);
+        clearUltTether(g, e);
         h.kit.dyn.u[5] = 0;
         h.kit.dyn.ent[2] = .none;
         h.cast_lock = 0;
@@ -340,49 +379,50 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             h.kit.dyn.pt[1] = dir;
             h.kit.dyn.f[6] = q_delay;
             h.kit.dyn.f[7] = ctx.dmg;
+            h.kit.dyn.u[7] = 0;
             const perp = Vec2.init(-dir.y, dir.x);
-            g.fx(center.sub(perp.mul(q_half_span)), .{ .kind = .burst, .dur = q_delay, .radius = 90, .color = a.color });
-            g.fx(center.add(perp.mul(q_half_span)), .{ .kind = .burst, .dur = q_delay, .radius = 90, .color = a.color });
+            const p_left = center.sub(perp.mul(q_half_span));
+            const p_right = center.add(perp.mul(q_half_span));
+            g.fields.clearSlot(g, e, 0);
+            for ([_]Vec2{ p_left, p_right }) |ep| {
+                if (g.fields.spawnTether(e, .none, my_team, pos, 0, q_delay, 0, .magic)) |tidx| {
+                    g.fields.list[tidx].slot = 0;
+                    g.fields.list[tidx].p2 = ep;
+                    g.fields.list[tidx].resolve_pull = false;
+                    g.fields.list[tidx].static_target = true;
+                }
+            }
+            g.fx(p_left, .{
+                .kind = .telegraph_rect,
+                .dur = q_delay,
+                .radius = q_half_span * 2.0,
+                .width = q_half_width,
+                .dir = perp.angle(),
+                .to = p_right,
+                .team = my_team,
+                .color = a.color,
+            });
+            g.emit(.{ .area = .{ .p = p_left, .dir = perp.angle(), .radius = 85, .a = a, .src = e, .variant = 1 } });
+            g.emit(.{ .area = .{ .p = p_right, .dir = perp.mul(-1.0).angle(), .radius = 85, .a = a, .src = e, .variant = 1 } });
         },
         1 => {
             const stacks = @min(@as(u8, 2), h.kit.dyn.u[2]);
             h.kit.dyn.u[2] = 0;
             const count: u8 = 1 + stacks;
             const dir = c.dirTo(pos, ctx.cursor);
-            const rank = @max(@as(u8, 1), ctx.spell.rank);
-            const ttl: f32 = 8.0 + 0.5 * @as(f32, @floatFromInt(rank - 1));
-            const vdmg = voidlingBaseDmg(h, ctx.stats);
-            const hp_val: f32 = 65.0 + 10.0 * @as(f32, @floatFromInt(h.level - 1));
             const base_ang = dir.angle();
-            const half_count: f32 = @as(f32, @floatFromInt(count - 1)) * 0.5;
-            for (0..count) |i| {
-                const off_ang = (@as(f32, @floatFromInt(i)) - half_count) * 0.45;
-                const sp_pos = pos.add(Vec2.fromAngle(base_ang + off_ang).mul(130.0));
-                _ = c.summon.spawn(g, .{
-                    .owner = e,
-                    .team = my_team,
-                    .kind = .pet,
-                    .p = sp_pos,
-                    .hp = hp_val,
-                    .ad = vdmg,
-                    .armor = 16,
-                    .mr = 16,
-                    .ms = 400,
-                    .range = 150,
-                    .attack_speed = 1.25,
-                    .radius = 32,
-                    .ttl = ttl,
-                    .leash = 1200,
-                    .tag = voidling_tag,
-                });
-            }
-            g.fx(pos.add(dir.mul(120)), .{ .kind = .burst, .dur = 0.3, .radius = 120, .color = a.color });
+            h.kit.dyn.f[8] = w_spawn_delay;
+            h.kit.dyn.f[9] = base_ang;
+            h.kit.dyn.f[10] = @floatFromInt(count);
+            const rift_p = pos.add(dir.mul(130.0));
+            g.emit(.{ .area = .{ .p = rift_p, .dir = base_ang, .radius = 120, .a = a, .src = e } });
         },
         2 => {
             const tgt = findVisionsTarget(g, e, ctx.cursor, a.range);
             if (tgt.isNone()) return;
-            applyVisions(g, h, tgt, ctx.dmg);
-            g.fx(c.posOf(g, tgt), .{ .kind = .ring, .dur = 0.4, .radius = 80, .color = a.color });
+            applyVisions(g, e, h, tgt, ctx.dmg);
+            const tp = c.posOf(g, tgt);
+            g.emit(.{ .area = .{ .p = tp, .dir = c.dirTo(pos, tp).angle(), .radius = 90, .a = a, .src = e } });
         },
         3 => {
             const tgt = findUltTarget(g, e, ctx.cursor, a.range);
@@ -395,17 +435,22 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             h.kit.dyn.u[6] = 0;
             h.kit.dyn.ent[2] = tgt;
             h.kit.dyn.f[11] = ctx.dmg / 10.0;
-            refreshVisions(h, tgt);
+            refreshVisions(g, e, h, tgt);
 
+            clearUltTether(g, e);
+            if (g.fields.spawnTether(e, tgt, my_team, pos, 1200.0, r_dur, 0, .magic)) |tidx| {
+                g.fields.list[tidx].slot = 3;
+                g.fields.list[tidx].resolve_pull = false;
+            }
             const rank = @max(@as(u8, 1), ctx.spell.rank);
             const pct_total: f32 = 0.10 + 0.05 * @as(f32, @floatFromInt(rank - 1));
             if (g.fields.spawnGroundZone(e, my_team, tp, r_zone_radius, r_zone_dur, 0, 0, .magic)) |idx| {
                 g.fields.list[idx].tag = r_zone_tag;
+                g.fields.list[idx].slot = 3;
                 g.fields.list[idx].cc_amt = pct_total;
                 g.fields.list[idx].cc_dur = 0.0;
             }
-            g.fx(tp, .{ .kind = .ring, .dur = 0.5, .radius = r_zone_radius, .color = a.color });
-            g.fx(pos, .{ .kind = .beam, .dur = 0.5, .radius = pos.dist(tp), .width = 40, .dir = c.dirTo(pos, tp).angle(), .to = tp, .color = a.color });
+            g.emit(.{ .area = .{ .p = tp, .dir = c.dirTo(pos, tp).angle(), .radius = r_zone_radius, .a = a, .src = e } });
         },
         else => {},
     }
@@ -441,22 +486,42 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // 2. Q twin curtain delayed snap
+    // 2. Q twin curtain delayed inward bolts & snap
     if (h.kit.dyn.f[6] > 0) {
         h.kit.dyn.f[6] -= c.dt;
+        const center = h.kit.dyn.pt[0];
+        const dir = h.kit.dyn.pt[1];
+        const perp = Vec2.init(-dir.y, dir.x);
+        const qa = &data.hero(h.kind).abilities[0];
+        const my_team = c.teamOf(g, e);
+        if (h.kit.dyn.u[7] == 0 and h.kit.dyn.f[6] <= q_bolt_window) {
+            h.kit.dyn.u[7] = 1;
+            const p_left = center.sub(perp.mul(q_half_span));
+            const p_right = center.add(perp.mul(q_half_span));
+            const bolt_speed = q_half_span / q_bolt_window;
+            for ([_]f32{ -26.0, 26.0 }) |lat| {
+                const off = dir.mul(lat);
+                _ = c.projectile.spawnLinear(g, .{
+                    .src = e, .team = my_team, .start = p_left.add(off), .dir = perp, .speed = bolt_speed, .range = q_half_span,
+                    .width = 22, .dmg = 0, .ability = qa, .color = qa.color, .blockable = false, .reflectable = false, .no_collide = true,
+                });
+                _ = c.projectile.spawnLinear(g, .{
+                    .src = e, .team = my_team, .start = p_right.add(off), .dir = perp.mul(-1.0), .speed = bolt_speed, .range = q_half_span,
+                    .width = 22, .dmg = 0, .ability = qa, .color = qa.color, .blockable = false, .reflectable = false, .no_collide = true,
+                });
+            }
+        }
         if (h.kit.dyn.f[6] <= 0) {
             h.kit.dyn.f[6] = 0;
-            const center = h.kit.dyn.pt[0];
-            const dir = h.kit.dyn.pt[1];
-            const perp = Vec2.init(-dir.y, dir.x);
+            h.kit.dyn.u[7] = 0;
+            g.fields.clearSlot(g, e, 0);
             const origin = center.sub(perp.mul(q_half_span));
-            const qa = &data.hero(h.kind).abilities[0];
             const rank = @max(@as(u8, 1), h.rank[0]);
             const sil_dur: f32 = 1.0 + 0.25 * @as(f32, @floatFromInt(rank - 1));
-            const hits = c.effect.queryRect(g, e, c.teamOf(g, e), origin, perp.angle(), q_half_span * 2.0, q_half_width, .{});
+            const hits = c.effect.queryRect(g, e, my_team, origin, perp.angle(), q_half_span * 2.0, q_half_width, .{});
             _ = c.strikeList(g, e, hits, qa, h.kit.dyn.f[7], .silence, sil_dur, 0);
-            for (hits.slice()) |dst| refreshVisions(h, dst);
-            g.fx(origin, .{ .kind = .beam, .dur = 0.25, .radius = q_half_span * 2.0, .width = q_half_width * 2.0, .dir = perp.angle(), .to = center.add(perp.mul(q_half_span)), .color = qa.color });
+            for (hits.slice()) |dst| refreshVisions(g, e, h, dst);
+            g.emit(.{ .area = .{ .p = center, .dir = perp.angle(), .radius = q_half_span, .a = qa, .src = e } });
         }
     }
 
@@ -468,12 +533,17 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         if (!alive) {
             const st = g.w.get(e, .stats).?;
             h.mp = @min(st.mp, h.mp + st.mp * 0.02);
-            const next = c.nearestEnemy(g, e, h.kit.dyn.pt[2 + i], e_jump_range);
+            const prev_p = h.kit.dyn.pt[2 + i];
+            const next = c.nearestEnemy(g, e, prev_p, e_jump_range);
             if (!next.isNone()) {
+                const next_p = c.posOf(g, next);
+                const ea = &data.hero(h.kind).abilities[2];
                 h.kit.dyn.ent[i] = next;
                 h.kit.dyn.f[2 + i] = e_dur;
                 h.kit.dyn.u[3 + i] = e_ticks;
-                h.kit.dyn.pt[2 + i] = c.posOf(g, next);
+                h.kit.dyn.pt[2 + i] = next_p;
+                setVisionsBuff(g, e, next);
+                g.emit(.{ .area = .{ .p = next_p, .dir = c.dirTo(prev_p, next_p).angle(), .radius = 90, .a = ea, .src = e } });
             } else {
                 h.kit.dyn.ent[i] = .none;
                 h.kit.dyn.f[2 + i] = 0;
@@ -494,12 +564,51 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             h.kit.dyn.f[2 + i] = 0;
             h.kit.dyn.f[4 + i] = 0;
             h.kit.dyn.u[3 + i] = 0;
+            if (!hasVisions(h, tgt)) clearVisionsBuff(g, e, tgt);
         }
     }
 
-    // 4. W Voidling bonus damage on Malefic Visions targets
+    // 4. W delayed Voidling emergence & bonus damage on Malefic Visions targets
     const st_now = g.w.get(e, .stats).?.*;
     const vbonus = voidlingBaseDmg(h, st_now);
+    if (h.kit.dyn.f[8] > 0) {
+        h.kit.dyn.f[8] -= c.dt;
+        if (h.kit.dyn.f[8] <= 0) {
+            h.kit.dyn.f[8] = 0;
+            const count: u8 = @intFromFloat(@max(@as(f32, 0.0), @round(h.kit.dyn.f[10])));
+            const base_ang = h.kit.dyn.f[9];
+            h.kit.dyn.f[10] = 0;
+            if (count > 0) {
+                const pos = c.posOf(g, e);
+                const my_team = c.teamOf(g, e);
+                const rank = @max(@as(u8, 1), h.rank[1]);
+                const ttl: f32 = 8.0 + 0.5 * @as(f32, @floatFromInt(rank - 1));
+                const hp_val: f32 = 65.0 + 10.0 * @as(f32, @floatFromInt(h.level - 1));
+                const half_count: f32 = @as(f32, @floatFromInt(count - 1)) * 0.5;
+                for (0..count) |i| {
+                    const off_ang = (@as(f32, @floatFromInt(i)) - half_count) * 0.45;
+                    const sp_pos = pos.add(Vec2.fromAngle(base_ang + off_ang).mul(130.0));
+                    _ = c.summon.spawn(g, .{
+                        .owner = e,
+                        .team = my_team,
+                        .kind = .pet,
+                        .p = sp_pos,
+                        .hp = hp_val,
+                        .ad = vbonus,
+                        .armor = 16,
+                        .mr = 16,
+                        .ms = 400,
+                        .range = 150,
+                        .attack_speed = 1.25,
+                        .radius = 32,
+                        .ttl = ttl,
+                        .leash = 1200,
+                        .tag = voidling_tag,
+                    });
+                }
+            }
+        }
+    }
     const wa = &data.hero(h.kind).abilities[1];
     var sq = g.w.query(&.{ .summon, .unit, .attack });
     while (sq.next()) |sr| {
@@ -523,6 +632,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         if (!ch.active or ch.slot != 3 or !tgt_alive or c.kits.realmIsolated(g, e, rtgt)) {
             if (ch.active) ch.* = .{};
             clearSuppression(g, e, rtgt);
+            clearUltTether(g, e);
             h.kit.dyn.u[5] = 0;
             h.kit.dyn.ent[2] = .none;
             h.cast_lock = 0;
@@ -548,7 +658,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                 const dhp = g.w.get(dst, .health) orelse continue;
                 const amt = dhp.max * (f.cc_amt / 10.0);
                 g.hit(.{ .src = e, .dst = dst, .amount = amt, .dtype = .magic, .flags = .{ .ability = true }, .style = ra.style });
-                refreshVisions(h, dst);
+                refreshVisions(g, e, h, dst);
             }
         }
     }
@@ -625,7 +735,16 @@ test "malzahar Q twin curtain silences and W spawns Voidlings from stacks" {
 
     const hp0 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6800, .y = 7000 } } });
-    c.runSim(g, 0.7);
+    c.runSim(g, 0.55);
+    var fq = g.w.query(&.{ .fx });
+    var saw_q_telegraph = false;
+    while (fq.next()) |r| if (r.get(.fx).kind == .telegraph_rect) {
+        saw_q_telegraph = true;
+    };
+    try c.std.testing.expect(saw_q_telegraph);
+    try c.std.testing.expectEqual(hp0, g.w.get(foe, .health).?.hp);
+
+    c.runSim(g, 0.45);
     try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp0);
     try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.silence));
 
@@ -678,8 +797,24 @@ test "malzahar R suppresses target hero and ticks max HP Void Zone" {
 
     try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.suppress));
     try c.std.testing.expect(g.w.get(p, .hero).?.kit.dyn.channel.active);
+    var has_tether = false;
+    var has_zone = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .tether and f.owner.eql(p) and f.slot == 3) has_tether = true;
+        if (f.kind == .ground_zone and f.owner.eql(p) and f.slot == 3 and f.tag == r_zone_tag) has_zone = true;
+    }
+    try c.std.testing.expect(has_tether);
+    try c.std.testing.expect(has_zone);
 
     c.runSim(g, 2.8);
     try c.std.testing.expect(!g.w.get(p, .hero).?.kit.dyn.channel.active);
+    var tether_alive = false;
+    var zone_alive = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .tether and f.owner.eql(p) and f.slot == 3) tether_alive = true;
+        if (f.kind == .ground_zone and f.owner.eql(p) and f.slot == 3 and f.tag == r_zone_tag) zone_alive = true;
+    }
+    try c.std.testing.expect(!tether_alive);
+    try c.std.testing.expect(zone_alive);
     try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp0 - 280.0);
 }

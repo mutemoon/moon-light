@@ -1,11 +1,13 @@
 //! Briar — The Restrained Hunger (clean-room kit implementation).
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 const std = c.std;
 const Vec2 = c.Vec2;
 const Game = c.Game;
 const Entity = c.Entity;
 
 // dyn.f[0]:  W (Blood Frenzy) remaining duration
+// dyn.f[1]:  Q cast rank (1..5)
 // dyn.f[2]:  E (Chilling Scream) remaining max charge time (1.0 -> 0.0)
 // dyn.f[3]:  E heal tick accumulator (0.25s intervals)
 // dyn.f[4]:  R (Hematomania) remaining duration
@@ -13,16 +15,21 @@ const Entity = c.Entity;
 // dyn.f[6]:  Passive cached missing HP fraction (0..1)
 // dyn.f[7]:  Passive cached bonus HP
 // dyn.f[8]:  R cast rank (1..3)
+// dyn.f[9]:  R windup telegraph emitted latch (0/1)
 // dyn.pt[0]: E scream aim target
 // dyn.pt[1]: R hemolith projectile position
 // dyn.pt[2]: R hemolith projectile unit direction
 // dyn.ent[0]: R marked prey target
+// dyn.ent[1]: Q dash target entity
+// dyn.ent[2]: R visual hemolith projectile entity
 // dyn.u[0]:  1 when W2 (Snack Attack) is available during Frenzy/Hematomania
 // dyn.u[1]:  1 when Q targeted a non-hero during Frenzy (prioritize non-heroes)
 // dyn.u[2]:  1 when next basic attack is empowered Snack Attack bite
 // dyn.u[3]:  1 during the tick Snack Attack lands (heals from damage dealt)
 // dyn.u[4]:  1 while E (Chilling Scream) is charging
 // dyn.u[5]:  1 while flying to R-marked prey (CC-immune)
+// dyn.u[6]:  1 while Q (Head Rush) leap dash is in flight
+// dyn.u[7]:  1 while W1 (Blood Frenzy) initial dash is in flight
 
 pub const def: c.data.HeroDef = .{
     .name = "Briar",
@@ -211,6 +218,8 @@ pub fn onAbilityCast(g: *Game, e: Entity, h: *c.comp.Hero, slot: u8) void {
         h.kit.dyn.f[0] = 0;
         h.kit.dyn.f[4] = 0;
         h.kit.dyn.u[0] = 0;
+        h.kit.dyn.u[2] = 0;
+        h.kit.dyn.u[7] = 0;
     }
 }
 
@@ -280,17 +289,23 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *c.comp.Hero, target: Entity) c
         const miss_pct = 0.09 + 0.0275 * (bonus_ad / 100.0);
         extra = flat + @min(400.0, miss_hp * miss_pct);
     }
-    return .{ .extra_phys = extra, .hit_style = .arc_slash };
+    return .{ .extra_phys = extra, .hit_style = .buff_haste };
 }
 
 pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
     const h = g.w.get(e, .hero) orelse return;
+    const my_pos = c.posOf(g, e);
+    const tp_hit = c.posOf(g, target);
+    const atk_dir = c.dirTo(my_pos, tp_hit).angle();
     if (h.kit.dyn.u[2] == 1) {
         h.kit.dyn.u[2] = 0;
         h.kit.dyn.u[3] = 1;
         if (g.w.get(e, .health)) |hp| {
             _ = c.effect.healUnit(g, e, e, hp.max * 0.05);
         }
+        g.emit(.{ .area = .{ .p = tp_hit, .dir = atk_dir, .radius = 220.0, .a = &def.abilities[1], .src = e, .variant = 1 } });
+    } else if (frenzyActive(h) and h.rank[1] > 0) {
+        g.emit(.{ .area = .{ .p = tp_hit, .dir = atk_dir, .radius = 275.0, .a = &def.abilities[1], .src = e, .variant = 2 } });
     }
 
     if (frenzyActive(h) and h.rank[1] > 0) {
@@ -307,7 +322,7 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
         }
         const splash = c.effect.queryCircle(g, e, u.team, tp, 275.0, .{ .exclude = target });
         for (splash.slice()) |dst| {
-            g.hit(.{ .src = e, .dst = dst, .amount = cleave_dmg, .dtype = .physical, .flags = flags, .style = .cleave });
+            g.hit(.{ .src = e, .dst = dst, .amount = cleave_dmg, .dtype = .physical, .flags = flags, .style = .buff_haste });
         }
     }
 }
@@ -365,10 +380,18 @@ pub fn onKill(g: *Game, killer: Entity, _: *c.comp.Hero, victim: Entity, _: c.da
 fn releaseScream(g: *Game, e: Entity, h: *c.comp.Hero) void {
     if (h.kit.dyn.u[4] != 1) return;
     h.kit.dyn.u[4] = 0;
+    g.fields.clearSlot(g, e, 2);
 
     const u = g.w.get(e, .unit) orelse return;
     const st = g.w.get(e, .stats) orelse return;
     const pos = c.posOf(g, e);
+    var fq = g.w.query(&.{ .fx, .pos });
+    while (fq.next()) |fr| {
+        const fx = fr.get(.fx);
+        if (fx.kind == .telegraph_rect and fx.team == u.team and fr.get(.pos).p.dist(pos) < 50.0) {
+            g.w.kill(fr.e);
+        }
+    }
     const r_idx = c.rankIdx(h.rank[2], 5);
     const charge_frac = std.math.clamp((1.0 - h.kit.dyn.f[2]) / 1.0, 0.0, 1.0);
     h.kit.dyn.f[2] = 0;
@@ -381,6 +404,8 @@ fn releaseScream(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const dir = c.dirTo(pos, h.kit.dyn.pt[0]);
     const full_charge = charge_frac >= 0.99;
 
+    g.emit(.{ .area = .{ .p = pos, .dir = dir.angle(), .radius = range, .a = &def.abilities[2], .src = e, .variant = if (full_charge) @as(u8, 1) else 0 } });
+
     const targets = c.effect.queryRect(g, e, u.team, pos, dir.angle(), range, 190.0, .{});
     const wall_bonus = e_wall_dmg[r_idx] + 2.40 * bonus_ad + 2.40 * st.ap;
     for (targets.slice()) |dst| {
@@ -391,21 +416,71 @@ fn releaseScream(g: *Game, e: Entity, h: *c.comp.Hero) void {
             const tp = c.posOf(g, dst);
             const push_dir = c.dirTo(pos, tp);
             var hit_wall = false;
+            var wall_hit_p = tp.add(push_dir.mul(575.0));
             var dist_step: f32 = 25.0;
             while (dist_step <= 575.0) : (dist_step += 25.0) {
-                if (!g.nav.walkable(tp.add(push_dir.mul(dist_step)))) {
+                const probe = tp.add(push_dir.mul(dist_step));
+                if (!g.nav.walkable(probe)) {
                     hit_wall = true;
+                    wall_hit_p = probe;
                     break;
                 }
             }
             c.kits.displace(g, dst, pos, 575.0);
             if (hit_wall) {
-                g.hit(.{ .src = e, .dst = dst, .amount = wall_bonus, .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_control });
+                g.hit(.{ .src = e, .dst = dst, .amount = wall_bonus, .dtype = .magic, .flags = .{ .ability = true }, .style = .zone_magic });
                 _ = c.effect.applyCc(g, e, dst, .knockup, 0.75, 0);
                 _ = c.effect.applyCc(g, e, dst, .stun, 1.0, 0);
+                g.emit(.{ .area = .{ .p = wall_hit_p, .dir = push_dir.angle(), .radius = 180.0, .a = &def.abilities[2], .src = e, .variant = 2 } });
             }
         }
     }
+}
+
+fn resolveHeadRush(g: *Game, e: Entity, h: *c.comp.Hero, target: Entity) void {
+    const pos = c.posOf(g, e);
+    if (target.isNone() or g.aliveUnit(target) == null) {
+        const face = if (g.w.get(e, .pos)) |ps| ps.face else 0;
+        g.emit(.{ .area = .{ .p = pos, .dir = face, .radius = 175.0, .a = &def.abilities[0], .src = e } });
+        return;
+    }
+    const st = g.w.get(e, .stats) orelse return;
+    const r_rank: u8 = @intFromFloat(@max(1.0, h.kit.dyn.f[1]));
+    const r_idx = c.rankIdx(r_rank, 5);
+    const bonus_ad = @max(0.0, st.ad - baseAdAtLevel(h.level));
+    const q_ab = &def.abilities[0];
+    const base_q = q_ab.dmg + q_ab.dmg_per * @as(f32, @floatFromInt(r_idx)) + q_ab.ap * st.ap;
+    const q_dmg = base_q + 0.80 * bonus_ad;
+    const tp = c.posOf(g, target);
+
+    g.hit(.{ .src = e, .dst = target, .amount = q_dmg, .dtype = .physical, .flags = .{ .basic = true, .ability = true }, .style = .dash_strike });
+    _ = c.effect.applyCc(g, e, target, .stun, 0.85, 0);
+
+    // Armor & MR shred for 5s
+    const shred = q_shred_table[r_idx];
+    if (g.w.get(target, .stats)) |tst| {
+        if (g.w.get(target, .buffs)) |tb| {
+            tb.add(.{
+                .kind = .stats,
+                .stats = .{ .armor = -tst.armor * shred, .mr = -tst.mr * shred },
+                .time = 5.0,
+            });
+        }
+    }
+
+    // If Q hits a non-hero during Blood Frenzy, shift target priority to non-heroes.
+    if (g.w.get(target, .unit)) |tu| {
+        if (tu.kind != .hero and frenzyActive(h)) {
+            h.kit.dyn.u[1] = 1;
+        }
+    }
+
+    if (g.w.get(e, .attack)) |at| {
+        at.cd = 0;
+        at.windup = 0;
+    }
+
+    g.emit(.{ .area = .{ .p = tp, .dir = c.dirTo(pos, tp).angle(), .radius = 175.0, .a = q_ab, .src = e } });
 }
 
 pub fn special(ctx: c.kit_api.CastCtx) void {
@@ -413,7 +488,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     const e = ctx.e;
     const h = ctx.h;
     const pos = c.posOf(g, e);
-    const st = ctx.stats;
 
     switch (ctx.slot) {
         0 => {
@@ -422,51 +496,30 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             if (target.isNone()) return;
             const tp = c.posOf(g, target);
             const dist = pos.dist(tp);
-            const speed = 600.0 + 300.0 * std.math.clamp(dist / 475.0, 0.0, 1.0);
-            _ = c.effect.dashUnit(g, e, .{
+            const speed = 850.0 + 350.0 * std.math.clamp(dist / 475.0, 0.0, 1.0);
+            h.kit.dyn.f[1] = @floatFromInt(ctx.spell.rank);
+            const dashed = c.effect.dashUnit(g, e, .{
                 .cursor = tp,
                 .range = 475.0,
                 .speed = speed,
                 .wall_mode = .cross_if_landable,
+                .arc_h = 1.65,
             });
-
-            const r_idx = c.rankIdx(ctx.spell.rank, 5);
-            const bonus_ad = @max(0.0, st.ad - baseAdAtLevel(h.level));
-            const q_dmg = ctx.dmg + 0.80 * bonus_ad;
-            g.hit(.{ .src = e, .dst = target, .amount = q_dmg, .dtype = .physical, .flags = .{ .basic = true, .ability = true }, .style = .dash_strike });
-            _ = c.effect.applyCc(g, e, target, .stun, 0.85, 0);
-
-            // Armor & MR shred for 5s
-            const shred = q_shred_table[r_idx];
-            if (g.w.get(target, .stats)) |tst| {
-                if (g.w.get(target, .buffs)) |tb| {
-                    tb.add(.{
-                        .kind = .stats,
-                        .stats = .{ .armor = -tst.armor * shred, .mr = -tst.mr * shred },
-                        .time = 5.0,
-                    });
-                }
-            }
-
-            // If Q hits a non-hero during Blood Frenzy, shift target priority to non-heroes.
-            if (g.w.get(target, .unit)) |tu| {
-                if (tu.kind != .hero and frenzyActive(h)) {
-                    h.kit.dyn.u[1] = 1;
-                }
-            }
-
-            if (g.w.get(e, .attack)) |at| {
-                at.cd = 0;
-                at.windup = 0;
+            if (dashed) {
+                h.kit.dyn.ent[1] = target;
+                h.kit.dyn.u[6] = 1;
+            } else {
+                resolveHeadRush(g, e, h, target);
             }
         },
         1 => {
             // W - Blood Frenzy
-            _ = c.effect.dashUnit(g, e, .{
+            const dashed = c.effect.dashUnit(g, e, .{
                 .cursor = ctx.cursor,
                 .range = 300.0,
                 .speed = 1100.0,
                 .wall_mode = .cross_if_landable,
+                .arc_h = 0.45,
             });
             const after_pos = c.posOf(g, e);
             if (!c.nearestEnemy(g, e, after_pos, 1000.0).isNone()) {
@@ -478,6 +531,11 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     at.windup = 0;
                 }
             }
+            if (dashed) {
+                h.kit.dyn.u[7] = 1;
+            } else {
+                g.emit(.{ .area = .{ .p = after_pos, .dir = c.dirTo(pos, ctx.cursor).angle(), .radius = 300.0, .a = &def.abilities[1], .src = e, .variant = 0 } });
+            }
         },
         2 => {
             // E - Chilling Scream (begin charge)
@@ -487,15 +545,63 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             h.kit.dyn.pt[0] = ctx.cursor;
             if (g.w.get(e, .mover)) |m| c.movement.stop(m);
             if (g.w.get(e, .order)) |o| o.* = .{};
+
+            const dir = c.dirTo(pos, ctx.cursor);
+            const end_p = pos.add(dir.mul(600.0));
+            const team = c.teamOf(g, e);
+            g.fx(pos, .{
+                .kind = .telegraph_rect,
+                .dur = 1.0,
+                .radius = 600.0,
+                .width = 190.0,
+                .dir = dir.angle(),
+                .to = end_p,
+                .team = team,
+                .color = style.vfx_pal.rose,
+            });
+            g.fields.clearSlot(g, e, 2);
+            if (g.fields.allocSlot()) |fi| {
+                g.fields.list[fi] = .{
+                    .kind = .ground_zone,
+                    .shape = .segment,
+                    .owner = e,
+                    .team = team,
+                    .p = pos,
+                    .p2 = end_p,
+                    .half_width = 190.0,
+                    .left = 1.0,
+                    .dur = 1.0,
+                    .dir = dir.angle(),
+                    .charge_dur = 1.0,
+                    .slot = 2,
+                };
+            }
         },
         3 => {
             // R - Certain Death (launch hemolith)
             const u = g.w.get(e, .unit) orelse return;
             const dir = c.dirTo(pos, ctx.cursor);
-            h.kit.dyn.pt[1] = pos.add(dir.mul(u.radius));
+            const start = pos.add(dir.mul(u.radius));
+            h.kit.dyn.pt[1] = start;
             h.kit.dyn.pt[2] = dir;
             h.kit.dyn.f[5] = 12000.0;
             h.kit.dyn.f[8] = @floatFromInt(ctx.spell.rank);
+            h.kit.dyn.ent[2] = c.projectile.spawnLinear(g, .{
+                .src = e,
+                .team = u.team,
+                .start = start,
+                .dir = dir,
+                .speed = 2000.0,
+                .range = 12000.0,
+                .width = 160.0,
+                .dmg = 0,
+                .no_collide = true,
+                .blockable = false,
+                .reflectable = false,
+                .ability = &def.abilities[3],
+                .vfx_slot = 3,
+                .color = style.vfx_pal.rose,
+            });
         },
         else => {},
     }
@@ -575,6 +681,58 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const u = g.w.get(e, .unit) orelse return;
     const pos_comp = g.w.get(e, .pos) orelse return;
 
+    // Emit R windup telegraph once when cast begins.
+    if (h.cast.slot == 3) {
+        if (h.kit.dyn.f[9] <= 0) {
+            h.kit.dyn.f[9] = 1.0;
+            const r_dir = c.dirTo(pos_comp.p, h.cast.at);
+            const r_end = pos_comp.p.add(r_dir.mul(2400.0));
+            g.fx(pos_comp.p, .{
+                .kind = .telegraph_rect,
+                .dur = h.cast.t + c.dt,
+                .radius = 2400.0,
+                .width = 160.0,
+                .dir = r_dir.angle(),
+                .to = r_end,
+                .team = u.team,
+                .color = style.vfx_pal.rose,
+            });
+            g.fx(pos_comp.p, .{
+                .kind = .telegraph_laser,
+                .dur = h.cast.t + c.dt,
+                .radius = 2400.0,
+                .width = 6.0,
+                .dir = r_dir.angle(),
+                .to = r_end,
+                .team = u.team,
+                .color = style.vfx_pal.rose,
+                .up = 0.95,
+            });
+        }
+    } else {
+        h.kit.dyn.f[9] = 0;
+    }
+
+    // Resolve Q dash impact on landing.
+    if (h.kit.dyn.u[6] == 1) {
+        const dash_done = if (g.w.get(e, .mover)) |m| m.dash_t <= 0 else true;
+        if (dash_done) {
+            h.kit.dyn.u[6] = 0;
+            const qtgt = h.kit.dyn.ent[1];
+            h.kit.dyn.ent[1] = .none;
+            resolveHeadRush(g, e, h, qtgt);
+        }
+    }
+
+    // Emit W1 landing wide blood shockwave when initial dash finishes.
+    if (h.kit.dyn.u[7] == 1) {
+        const dash_done = if (g.w.get(e, .mover)) |m| m.dash_t <= 0 else true;
+        if (dash_done) {
+            h.kit.dyn.u[7] = 0;
+            g.emit(.{ .area = .{ .p = pos_comp.p, .dir = pos_comp.face, .radius = 300.0, .a = &def.abilities[1], .src = e, .variant = 0 } });
+        }
+    }
+
     // Tick R hemolith flight.
     if (h.kit.dyn.f[5] > 0) {
         const from = h.kit.dyn.pt[1];
@@ -599,6 +757,10 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
         if (!hit_prey.isNone()) {
             h.kit.dyn.f[5] = 0;
+            if (!h.kit.dyn.ent[2].isNone()) {
+                g.w.kill(h.kit.dyn.ent[2]);
+                h.kit.dyn.ent[2] = .none;
+            }
             h.kit.dyn.ent[0] = hit_prey;
             h.kit.dyn.u[5] = 1;
             if (g.w.get(hit_prey, .hero)) |vh| vh.recall = 0;
@@ -606,6 +768,10 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
             if (g.w.get(e, .buffs)) |b| cleanseAllCc(b);
             if (g.w.get(e, .mover)) |m| c.movement.stop(m);
             if (g.w.get(e, .order)) |o| o.* = .{};
+            g.emit(.{ .area = .{ .p = c.posOf(g, hit_prey), .dir = h.kit.dyn.pt[2].angle(), .radius = 320.0, .a = &def.abilities[3], .src = e, .variant = 1 } });
+        } else if (h.kit.dyn.f[5] <= 0 and !h.kit.dyn.ent[2].isNone()) {
+            g.w.kill(h.kit.dyn.ent[2]);
+            h.kit.dyn.ent[2] = .none;
         }
     }
 
@@ -628,6 +794,7 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
                 const r_rank: u8 = @intFromFloat(@max(1.0, h.kit.dyn.f[8]));
                 const r_idx = c.rankIdx(r_rank, 3);
                 const exp_dmg = r_exp_dmg[r_idx] + 1.30 * my_st.ap;
+                g.emit(.{ .area = .{ .p = pos_comp.p, .dir = pos_comp.face, .radius = 575.0, .a = &def.abilities[3], .src = e, .variant = 0 } });
                 const blast = c.effect.queryCircle(g, e, u.team, pos_comp.p, 575.0, .{});
                 for (blast.slice()) |dst| {
                     g.hit(.{ .src = e, .dst = dst, .amount = exp_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_burst });
@@ -804,12 +971,18 @@ test "briar Q stuns, shreds armor/mr, and resets attack timer" {
     g.command(p, .stop);
 
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6480, .y = 7000 } } });
+    try std.testing.expect(g.w.get(p, .mover).?.dash_arc_h > 1.0);
     c.runSim(g, 0.2);
     try std.testing.expect(g.w.get(p, .health).?.hp < hp0);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
     try std.testing.expect(g.w.get(foe, .stats).?.armor < armor0);
     try std.testing.expect(g.w.get(foe, .stats).?.mr < mr0);
     try std.testing.expect(g.w.get(p, .attack).?.cd <= 0);
+    var saw_q_area = false;
+    for (g.events.items) |ev| {
+        if (ev == .area and ev.area.src.eql(p) and ev.area.a.style == .dash_strike) saw_q_area = true;
+    }
+    try std.testing.expect(saw_q_area);
 }
 
 test "briar W enters Blood Frenzy, blocks manual moves, and recasts W2 Snack Attack" {
@@ -843,6 +1016,16 @@ test "briar W enters Blood Frenzy, blocks manual moves, and recasts W2 Snack Att
     try std.testing.expect(h.kit.dyn.u[0] == 0);
     try std.testing.expect(g.w.get(p, .health).?.hp > hp_before);
     try std.testing.expect(h.healing_done > heal_before);
+    var saw_w1_area = false;
+    var saw_w2_area = false;
+    for (g.events.items) |ev| {
+        if (ev == .area and ev.area.src.eql(p) and ev.area.a.style == .buff_haste) {
+            if (ev.area.variant == 0) saw_w1_area = true;
+            if (ev.area.variant == 1) saw_w2_area = true;
+        }
+    }
+    try std.testing.expect(saw_w1_area);
+    try std.testing.expect(saw_w2_area);
 }
 
 test "briar E terminates Frenzy, heals during charge, and slams enemies into walls" {
@@ -877,12 +1060,23 @@ test "briar E terminates Frenzy, heals during charge, and slams enemies into wal
     try std.testing.expectEqual(@as(f32, 0), h.kit.dyn.f[0]);
     try std.testing.expectEqual(@as(u8, 1), h.kit.dyn.u[4]);
     try std.testing.expectEqual(@as(f32, 0.65), damageMult(g, p, h, .physical));
+    var saw_e_rect = false;
+    var fq_e = g.w.query(&.{.fx});
+    while (fq_e.next()) |fr| {
+        if (fr.get(.fx).kind == .telegraph_rect) saw_e_rect = true;
+    }
+    try std.testing.expect(saw_e_rect);
 
     c.runSim(g, 1.0);
     try std.testing.expectEqual(@as(u8, 0), h.kit.dyn.u[4]);
     try std.testing.expect(h.healing_done > heal0);
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0 - 150.0);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
+    var saw_e_area = false;
+    for (g.events.items) |ev| {
+        if (ev == .area and ev.area.src.eql(p) and ev.area.a.style == .zone_magic) saw_e_area = true;
+    }
+    try std.testing.expect(saw_e_area);
 }
 
 test "briar R launches hemolith, cleanses CC, flies unstoppable, fears nearby, enters Hematomania" {
@@ -906,7 +1100,25 @@ test "briar R launches hemolith, cleanses CC, flies unstoppable, fears nearby, e
 
     // Cast R toward foe (1.25s windup + 0.25s recover)
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 7400, .y = 7000 } } });
-    c.runSim(g, 1.35);
+    c.runSim(g, 0.15);
+    var saw_r_rect = false;
+    var saw_r_laser = false;
+    var fq_r = g.w.query(&.{.fx});
+    while (fq_r.next()) |fr| {
+        if (fr.get(.fx).kind == .telegraph_rect) saw_r_rect = true;
+        if (fr.get(.fx).kind == .telegraph_laser) saw_r_laser = true;
+    }
+    try std.testing.expect(saw_r_rect);
+    try std.testing.expect(saw_r_laser);
+
+    c.runSim(g, 1.20);
+    var saw_r_proj = false;
+    var pq_r = g.w.query(&.{.proj});
+    while (pq_r.next()) |pr| {
+        if (pr.get(.proj).src.eql(p) and pr.get(.proj).vfx_slot == 3) saw_r_proj = true;
+    }
+    try std.testing.expect(saw_r_proj);
+
     // Hemolith should be flying; apply a slow to Briar just before hit to verify cleanse
     _ = c.effect.applyCc(g, foe, p, .slow, 3.0, 0.50);
     c.runSim(g, 0.9);
@@ -916,4 +1128,9 @@ test "briar R launches hemolith, cleanses CC, flies unstoppable, fears nearby, e
     try std.testing.expect(g.w.get(p, .stats).?.armor > armor0);
     try std.testing.expect(g.w.get(foe2, .health).?.hp < foe2_hp0);
     try std.testing.expect(g.w.get(foe2, .buffs).?.has(.fear));
+    var saw_r_area = false;
+    for (g.events.items) |ev| {
+        if (ev == .area and ev.area.src.eql(p) and ev.area.a.style == .ult_burst and ev.area.variant == 0) saw_r_area = true;
+    }
+    try std.testing.expect(saw_r_area);
 }

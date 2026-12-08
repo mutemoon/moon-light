@@ -31,6 +31,12 @@ pub const Comp = struct {
     explode_dtype: data.DamageType = .magic,
     untargetable: bool = false,
     tag: u8 = 0,
+    attack_vfx_slot: u8 = 255,
+    attack_vfx_variant: u8 = 0,
+    attack_explode: f32 = 0,
+    attack_hit_style: ?data.Style = null,
+    attack_dtype: data.DamageType = .physical,
+    mimic_target: Entity = .none,
 };
 
 /// Parameters passed to `spawn` for creating any summon variant.
@@ -55,6 +61,12 @@ pub const SpawnOpts = struct {
     explode_dtype: data.DamageType = .magic,
     untargetable: bool = false,
     tag: u8 = 0,
+    attack_vfx_slot: u8 = 255,
+    attack_vfx_variant: u8 = 0,
+    attack_explode: f32 = 0,
+    attack_hit_style: ?data.Style = null,
+    attack_dtype: data.DamageType = .physical,
+    mimic_target: Entity = .none,
 };
 
 /// Spawns a summon unit configured by `o`, snapping placement unless `.soldier`.
@@ -80,6 +92,8 @@ pub fn spawn(g: *Game, o: SpawnOpts) Entity {
             .owner = o.owner, .kind = o.kind, .ttl = o.ttl, .leash = o.leash,
             .explode_dmg = o.explode_dmg, .explode_radius = o.explode_radius,
             .explode_dtype = o.explode_dtype, .untargetable = o.untargetable, .tag = o.tag,
+            .attack_vfx_slot = o.attack_vfx_slot, .attack_vfx_variant = o.attack_vfx_variant,
+            .attack_explode = o.attack_explode, .attack_hit_style = o.attack_hit_style, .attack_dtype = o.attack_dtype, .mimic_target = o.mimic_target,
         },
     });
 }

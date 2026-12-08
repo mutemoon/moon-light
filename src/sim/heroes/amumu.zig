@@ -1,11 +1,10 @@
-//! Amumu (阿木木) — tank/initiator with Cursed Touch (+10% pre-mitigation magic damage as true damage), 2-charge Q pull, W Despair aura, E Tantrum flat reduction & basic-hit CDR, and R AoE stun/knockup.
+//! Amumu (阿木木) — tank/initiator with Cursed Touch (+10% pre-mitigation magic damage as true damage), 2-charge Q pull, W Despair aura, E Tantrum flat reduction & basic-hit CDR, and R AoE stun.
 const std = @import("std");
 const c = @import("common.zig");
 const Vec2 = c.Vec2;
 const Entity = c.Entity;
 
 const curse_tag: u8 = 51;
-const q_track_tag: u8 = 52;
 const w_timer_tag: u8 = 53;
 
 const curse_dur: f32 = 3.0;
@@ -16,7 +15,7 @@ const w_radius: f32 = 350;
 const w_interval: f32 = 0.5;
 const w_mana_per_sec: f32 = 8.0;
 const e_radius: f32 = 350;
-const r_radius: f32 = 575;
+const r_radius: f32 = 550;
 
 pub const def: c.data.HeroDef = .{
     .name = "阿木木",
@@ -103,7 +102,7 @@ pub const def: c.data.HeroDef = .{
         },
         .{
             .name = "木乃伊之咒",
-            .desc = "诅咒并束缚周围敌人，造成 200/300/400 (+80% 法强) 魔法伤害、击飞并眩晕 1.5 秒。",
+            .desc = "诅咒并束缚周围敌人，造成 200/300/400 (+80% 法强) 魔法伤害并眩晕 1.5 秒。",
             .kind = .special,
             .style = .ult_control,
             .cd = 150.0,
@@ -145,6 +144,7 @@ fn applyCurse(g: *c.Game, src: Entity, dst: Entity, dur: f32) void {
     if (g.fields.spawnGroundZone(src, c.teamOf(g, src), c.posOf(g, dst), 40, dur, 0, 0, .magic)) |idx| {
         g.fields.list[idx].tag = curse_tag;
         g.fields.list[idx].target = dst;
+        g.fields.list[idx].no_vfx = true;
     }
 }
 
@@ -191,7 +191,8 @@ fn tickDespair(g: *c.Game, e: Entity, h: *const c.comp.Hero) void {
         const dmg = flat + dhp.max * pct;
         dealMagicWithCurse(g, e, dst, dmg, def.abilities[1].style, .{ .ability = true, .proc = true });
     }
-    g.fx(self_pos, .{ .kind = .ring, .dur = 0.3, .radius = w_radius, .color = def.color });
+    const face = if (g.w.get(e, .pos)) |ps| ps.face else 0;
+    g.emit(.{ .area = .{ .p = self_pos, .dir = face, .radius = w_radius, .a = &def.abilities[1], .src = e } });
 }
 
 pub fn manaCost(h: *const c.comp.Hero, slot: u8) f32 {
@@ -245,31 +246,38 @@ pub fn onHurt(g: *c.Game, e: Entity, h: *c.comp.Hero, _: f32, dealt: f32, dtype:
 
 pub fn onDamageDealt(g: *c.Game, src: Entity, dst: Entity, h: *c.comp.Hero, _: *const c.comp.Unit, _: f32, flags: c.comp.DamageFlags) void {
     if (!flags.ability or flags.proc) return;
-    if (c.dynConst(h).u[3] != 0) return;
+    const d = c.dyn(h);
+    if (d.u[3] != 0 or d.u[1] == 0) return;
 
-    for (&g.fields.list) |*f| {
-        if (f.kind != .ground_zone or !f.owner.eql(src) or f.tag != q_track_tag) continue;
-        applyCurse(g, src, dst, curse_dur);
-        if (f.dmg > 0) {
-            g.hit(.{
-                .src = src,
-                .dst = dst,
-                .amount = f.dmg * 0.10,
-                .dtype = .true_damage,
-                .flags = .{ .ability = true, .proc = true },
-                .style = def.abilities[0].style,
-            });
-        }
-        if (g.w.get(dst, .unit)) |du| du.reveal = @max(du.reveal, 2.0);
-        _ = c.effect.dashUnit(g, src, .{
-            .cursor = c.posOf(g, dst),
-            .range = q_range + 150.0,
-            .speed = 2200.0,
-            .wall_mode = .cross_if_landable,
+    applyCurse(g, src, dst, curse_dur);
+    if (d.f[0] > 0) {
+        g.hit(.{
+            .src = src,
+            .dst = dst,
+            .amount = d.f[0] * 0.10,
+            .dtype = .true_damage,
+            .flags = .{ .ability = true, .proc = true },
+            .style = def.abilities[0].style,
         });
-        f.* = .{};
-        return;
     }
+    if (g.w.get(dst, .unit)) |du| du.reveal = @max(du.reveal, 2.0);
+    if (c.effect.dashUnit(g, src, .{
+        .cursor = c.posOf(g, dst),
+        .range = q_range + 150.0,
+        .speed = 2200.0,
+        .wall_mode = .cross_if_landable,
+    })) {
+        if (g.w.get(src, .mover)) |m| if (m.dash_t > 0) {
+            g.fields.clearSlot(g, src, 0);
+            if (g.fields.spawnTether(src, dst, c.teamOf(g, src), c.posOf(g, src), q_range + 400.0, m.dash_t + 0.05, 0, .magic)) |idx| {
+                g.fields.list[idx].slot = 0;
+                g.fields.list[idx].resolve_pull = false;
+            }
+            d.u[4] = 1;
+        };
+    }
+    d.u[1] = 0;
+    d.f[0] = 0;
 }
 
 pub fn special(ctx: c.kit_api.CastCtx) void {
@@ -280,7 +288,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.slot) {
         0 => {
-            clearFieldsByTag(g, e, q_track_tag);
+            const d = c.dyn(ctx.h);
             const dir = c.dirTo(self_pos, ctx.cursor);
             const rad = if (g.w.get(e, .unit)) |u| u.radius else 0;
             const start = self_pos.add(dir.mul(rad));
@@ -296,12 +304,10 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .dtype = .magic,
                 .pierce = false,
                 .ability = &def.abilities[0],
-                .color = def.color,
+                .color = c.data.hero(.amumu).color,
             });
-            if (g.fields.spawnGroundZone(e, team, start, q_half_width, 1.0, 0, ctx.dmg, .magic)) |idx| {
-                g.fields.list[idx].tag = q_track_tag;
-                g.fields.list[idx].p2 = dir;
-            }
+            d.u[1] = 1;
+            d.f[0] = ctx.dmg;
         },
         1 => {
             const d = c.dyn(ctx.h);
@@ -310,6 +316,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 clearFieldsByTag(g, e, w_timer_tag);
                 if (g.fields.spawnGroundZone(e, team, self_pos, w_radius, w_interval, 0, 0, .magic)) |idx| {
                     g.fields.list[idx].tag = w_timer_tag;
+                    g.fields.list[idx].slot = 1;
                 }
                 tickDespair(g, e, ctx.h);
             } else {
@@ -323,7 +330,8 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             for (targets.slice()) |dst| {
                 dealMagicWithCurse(g, e, dst, ctx.dmg, def.abilities[2].style, .{ .ability = true });
             }
-            g.fx(self_pos, .{ .kind = .burst, .dur = 0.3, .radius = e_radius, .color = def.color });
+            const face = if (g.w.get(e, .pos)) |ps| ps.face else 0;
+            g.emit(.{ .area = .{ .p = self_pos, .dir = face, .radius = e_radius, .a = &def.abilities[2], .src = e } });
         },
         3 => {
             c.dyn(ctx.h).u[3] = 2;
@@ -331,10 +339,10 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             for (targets.slice()) |dst| {
                 applyCurse(g, e, dst, curse_dur);
                 dealMagicWithCurse(g, e, dst, ctx.dmg, def.abilities[3].style, .{ .ability = true });
-                _ = c.effect.applyCc(g, e, dst, .knockup, 0.25, 0);
                 _ = c.effect.applyCc(g, e, dst, .stun, 1.5, 0);
             }
-            g.fx(self_pos, .{ .kind = .burst, .dur = 0.5, .radius = r_radius, .color = def.color });
+            const face = if (g.w.get(e, .pos)) |ps| ps.face else 0;
+            g.emit(.{ .area = .{ .p = self_pos, .dir = face, .radius = r_radius, .a = &def.abilities[3], .src = e } });
         },
         else => {},
     }
@@ -343,6 +351,37 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 pub fn tick(g: *c.Game, e: Entity, h: *c.comp.Hero) void {
     const d = c.dyn(h);
     if (d.u[3] > 0) d.u[3] -= 1;
+
+    // Emit windup telegraphs on the first active windup tick for Q and R
+    if (h.cast.slot == 0 and h.cast.t > 0 and d.u[2] == 0) {
+        d.u[2] = 1;
+        const self_pos = c.posOf(g, e);
+        const dir = c.dirTo(self_pos, h.cast.at);
+        const rad = if (g.w.get(e, .unit)) |u| u.radius else 0;
+        const start = self_pos.add(dir.mul(rad));
+        g.fx(start, .{
+            .kind = .telegraph_rect,
+            .dur = h.cast.t + c.dt,
+            .radius = q_range,
+            .width = q_half_width,
+            .dir = dir.angle(),
+            .to = start.add(dir.mul(q_range)),
+            .team = c.teamOf(g, e),
+            .color = c.data.hero(.amumu).color,
+        });
+    } else if (h.cast.slot == 3 and h.cast.t > 0 and d.u[2] == 0) {
+        d.u[2] = 1;
+        g.fx(c.posOf(g, e), .{
+            .kind = .telegraph_ring,
+            .dur = h.cast.t + c.dt,
+            .radius = r_radius,
+            .inner = r_radius * 0.62,
+            .team = c.teamOf(g, e),
+            .color = c.data.hero(.amumu).color,
+        });
+    } else if (h.cast.slot >= 4) {
+        d.u[2] = 0;
+    }
 
     if (h.rank[0] > 0) {
         const haste = if (g.w.get(e, .stats)) |st| st.haste else 0;
@@ -355,22 +394,39 @@ pub fn tick(g: *c.Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Sync Q tracker field with active Q projectile if still in flight
-    var has_q_proj = false;
-    var qp = g.w.query(&.{ .proj, .pos });
-    while (qp.next()) |r| {
-        const p = r.get(.proj);
-        if (p.src.eql(e) and p.ability == &def.abilities[0]) {
-            has_q_proj = true;
-            for (&g.fields.list) |*f| {
-                if (f.kind == .ground_zone and f.owner.eql(e) and f.tag == q_track_tag) {
-                    f.p = r.get(.pos).p;
-                }
+    // Clear Q flight tracker once Q projectile expires without hitting
+    if (d.u[1] != 0) {
+        var has_q_proj = false;
+        var qp = g.w.query(&.{.proj});
+        while (qp.next()) |r| {
+            const p = r.get(.proj);
+            if (p.src.eql(e) and p.ability == &def.abilities[0]) {
+                has_q_proj = true;
+                break;
             }
-            break;
+        }
+        if (!has_q_proj) {
+            d.u[1] = 0;
+            d.f[0] = 0;
         }
     }
-    if (!has_q_proj) clearFieldsByTag(g, e, q_track_tag);
+
+    // Keep Q pull tether synced during dash and clear slot 0 on arrival
+    if (d.u[4] != 0) {
+        const dashing = if (g.w.get(e, .mover)) |m| m.dash_t > 0 else false;
+        if (!dashing) {
+            d.u[4] = 0;
+            g.fields.clearSlot(g, e, 0);
+        } else {
+            const cur_p = c.posOf(g, e);
+            for (&g.fields.list) |*f| {
+                if (f.kind == .tether and f.owner.eql(e) and f.slot == 0) {
+                    f.p = cur_p;
+                    break;
+                }
+            }
+        }
+    }
 
     // W Despair toggle drain and 0.5s pulse
     if (d.u[0] != 0) {
@@ -390,6 +446,7 @@ pub fn tick(g: *c.Game, e: Entity, h: *c.comp.Hero) void {
                     if (f.kind == .ground_zone and f.owner.eql(e) and f.tag == w_timer_tag) {
                         found = true;
                         f.p = c.posOf(g, e);
+                        f.slot = 1;
                         if (f.left <= c.dt * 1.5) {
                             f.left = w_interval;
                             f.dur = w_interval;
@@ -401,6 +458,7 @@ pub fn tick(g: *c.Game, e: Entity, h: *c.comp.Hero) void {
                 if (!found) {
                     if (g.fields.spawnGroundZone(e, c.teamOf(g, e), c.posOf(g, e), w_radius, w_interval, 0, 0, .magic)) |idx| {
                         g.fields.list[idx].tag = w_timer_tag;
+                        g.fields.list[idx].slot = 1;
                     }
                 }
             }
@@ -466,20 +524,44 @@ test "amumu Q two charges, pull + stun + reveal + curse, and W toggle mana shuto
 
     try std.testing.expectEqual(@as(u8, 2), h.spell.charges[0].charges);
 
-    // Q hits foe, stuns, applies Curse, reveals, and pulls Amumu toward foe
+    // Q emits telegraph_rect during windup, hits foe, stuns, applies Curse, reveals, and pulls Amumu toward foe
     const start_dist = c.posOf(g, g.player).dist(c.posOf(g, foe));
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = .{ .x = 6900, .y = 7000 } } });
-    c.runSim(g, 0.9);
+    g.tick();
+    var saw_q_telegraph = false;
+    var fq = g.w.query(&.{.fx});
+    while (fq.next()) |r| {
+        if (r.get(.fx).kind == .telegraph_rect) saw_q_telegraph = true;
+    }
+    try std.testing.expect(saw_q_telegraph);
+    c.runSim(g, 0.55);
+    var saw_q_tether = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .tether and f.owner.eql(g.player) and f.slot == 0 and !f.resolve_pull) saw_q_tether = true;
+    }
+    try std.testing.expect(saw_q_tether);
+    c.runSim(g, 0.45);
     try std.testing.expectEqual(@as(u8, 1), h.spell.charges[0].charges);
     try std.testing.expect(c.posOf(g, g.player).dist(c.posOf(g, foe)) < start_dist * 0.5);
     try std.testing.expect(isCursed(g, g.player, foe));
+    for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.owner.eql(g.player) and f.tag == curse_tag) {
+            try std.testing.expect(f.no_vfx);
+        }
+        try std.testing.expect(!(f.kind == .tether and f.owner.eql(g.player) and f.slot == 0));
+    }
     try std.testing.expect(foe_hp.hp < foe_hp.max);
 
-    // W toggles on, ticks damage, and auto-turns off when mana runs out
+    // W toggles on with slot 1 field, ticks damage, and auto-turns off when mana runs out
     h.mp = 12.0;
     g.command(g.player, .{ .cast = .{ .slot = 1, .at = .{ .x = 6400, .y = 7000 } } });
     c.runSim(g, 0.1);
     try std.testing.expect(c.dynConst(h).u[0] != 0);
+    var saw_w_slot = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.owner.eql(g.player) and f.tag == w_timer_tag and f.slot == 1) saw_w_slot = true;
+    }
+    try std.testing.expect(saw_w_slot);
     c.runSim(g, 1.5);
     try std.testing.expectEqual(@as(u8, 0), c.dynConst(h).u[0]);
 }
@@ -508,11 +590,19 @@ test "amumu E flat physical reduction, basic-attack CDR, and R AoE CC" {
     g.command(foe, .stop);
     try std.testing.expect(h.cd[2] < e_cd_before - 1.6);
 
-    // R stuns and damages enemies within 575 units
+    // R emits telegraph_ring during windup, stuns, and damages enemies within 550 units
     const hp_before_r = foe_hp.hp;
     g.command(g.player, .{ .cast = .{ .slot = 3, .at = .{ .x = 6400, .y = 7000 } } });
+    g.tick();
+    var saw_r_telegraph = false;
+    var r_fq = g.w.query(&.{.fx});
+    while (r_fq.next()) |r| {
+        if (r.get(.fx).kind == .telegraph_ring) saw_r_telegraph = true;
+    }
+    try std.testing.expect(saw_r_telegraph);
     c.runSim(g, 0.45);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
+    try std.testing.expect(!g.w.get(foe, .buffs).?.has(.knockup));
     try std.testing.expect(foe_hp.hp < hp_before_r);
 }
 

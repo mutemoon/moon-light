@@ -1,81 +1,151 @@
 .{
-    .accent = .blood,
+    .primary = .blood,
+    .accent = .gold,
+    .dash_afterimage = false,
     .textures = .{
-        .{ .name = "desert_rose", .toon = true, .layers = .{
-            .{ .prim = .{ .lotus = .{ .petals = 6, .open = 0.82, .width = 0.24, .core = 0.18 } } },
-            .{ .prim = .{ .crescent = .{ .span = 1.20, .radius = 0.86, .thick = 0.30, .teeth = 0.20, .fibres = 14 } }, .op = .add, .weight = 0.65 },
-        } },
         .{ .name = "flair_slash", .toon = true, .layers = .{
-            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.42, .gap = 0.20, .len = 0.88 } } },
-            .{ .prim = .{ .streak = .{ .width = 0.26, .head = 0.18, .tail = 1.7, .fibres = 10 } }, .op = .add, .weight = 0.50 },
+            .{ .prim = .{ .crescent = .{ .span = 1.15, .radius = 0.88, .thick = 0.36, .lead = 0.72, .teeth = 0.16, .fibres = 16, .trail = 0.55 } } },
+            .{ .prim = .{ .swing = .{ .fibres = 12, .edge = 0.12, .reach = 0.88, .ragged = 0.28 } }, .op = .add, .weight = 0.54 },
+        } },
+        .{ .name = "flair_shot", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.24, .head = 0.20, .tail = 1.65, .fibres = 10, .ragged = 0.24 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.90, .short = 0.36, .width = 0.08, .jag = 0.28 } }, .op = .add, .scale = 0.80, .weight = 0.58 },
+        } },
+        .{ .name = "r_bullet", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.18, .head = 0.14, .tail = 1.85, .fibres = 8, .ragged = 0.16 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.0, .breakup = 0.22, .wisps = 4, .squash = 1.6 } }, .op = .add, .scale = 0.72, .weight = 0.50 },
+        } },
+        .{ .name = "desert_rose", .toon = true, .layers = .{
+            .{ .prim = .{ .lotus = .{ .petals = 6, .open = 0.84, .width = 0.24, .core = 0.18 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.22, .radius = 0.86, .thick = 0.30, .teeth = 0.20, .fibres = 14 } }, .op = .add, .weight = 0.62 },
         } },
         .{ .name = "whirl_ring", .tile_u = true, .toon = true, .layers = .{
-            .{ .prim = .{ .crescent = .{ .span = 1.35, .radius = 0.88, .thick = 0.34, .lead = 0.68, .teeth = 0.24, .fibres = 16 } } },
-            .{ .prim = .{ .swirl = .{ .arms = 5, .tight = 2.6, .width = 0.48, .hole = 0.22, .fibres = 16 } }, .op = .add, .weight = 0.55 },
+            .{ .prim = .{ .swing = .{ .fibres = 16, .edge = 0.15, .reach = 0.96, .teeth = 0.10, .hollow = 0.15, .ragged = 0.18 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.42, .radius = 0.88, .thick = 0.26, .lead = 0.78, .teeth = 0.12, .fibres = 18, .hollow = 0.20, .trail = 0.55 } }, .op = .add, .weight = 0.58 },
+        } },
+        .{ .name = "whirl_floor", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.052, .breaks = 0.22, .ticks = 10, .tick_len = 0.12 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.28, .radius = 0.78, .thick = 0.22, .fibres = 12 } }, .op = .add, .weight = 0.46 },
+        } },
+        .{ .name = "wild_rush_trail", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.30, .head = 0.22, .tail = 1.80, .fibres = 14, .kink = 0.12, .ragged = 0.32 } } },
+            .{ .prim = .{ .swing = .{ .fibres = 10, .edge = 0.12, .reach = 0.86, .teeth = 0.18, .ragged = 0.28 } }, .op = .add, .weight = 0.48 },
         } },
         .{ .name = "inferno_seal", .toon = true, .layers = .{
             .{ .prim = .{ .star_glyph = .{ .points = 6, .inner = 0.22, .outer = 0.92, .halo = 0.54 } } },
-            .{ .prim = .{ .lotus = .{ .petals = 6, .open = 0.88, .width = 0.20, .core = 0.16 } }, .op = .add, .rot = 0.52, .weight = 0.55 },
-            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.045, .ticks = 6 } }, .op = .max },
+            .{ .prim = .{ .lotus = .{ .petals = 6, .open = 0.88, .width = 0.20, .core = 0.16 } }, .op = .add, .rot = 0.52, .weight = 0.56 },
+            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.048, .breaks = 0.18, .ticks = 8 } }, .op = .max, .weight = 0.86 },
+        } },
+        .{ .name = "inferno_whirl", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 6, .tight = 3.2, .width = 0.44, .hole = 0.16, .fibres = 20 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.40, .radius = 0.88, .thick = 0.30, .teeth = 0.22, .fibres = 16 } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "gun_smoke", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.62, .warp = 0.68, .lumps = 4, .thin = 0.64, .rise = 0.24 } } },
         } },
         .{ .name = "rose_mask", .tile = true, .layers = .{
-            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 8, .ny = 3, .sharp = 2.7, .width = 0.05 } } },
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 8, .ny = 3, .sharp = 2.7, .width = 0.052 } } },
         } },
         .{ .name = "style_hit", .toon = true, .layers = .{
-            .{ .prim = .{ .crescent = .{ .span = 1.15, .radius = 0.84, .thick = 0.30, .fibres = 14 } } },
-            .{ .prim = .{ .star_glyph = .{ .points = 5, .inner = 0.20, .outer = 0.88 } }, .op = .add, .weight = 0.55 },
+            .{ .prim = .{ .burst = .{ .spikes = 5, .long = 0.88, .short = 0.38, .width = 0.065, .core = 0.22, .jag = 0.22 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.05, .radius = 0.78, .thick = 0.16, .lead = 0.65, .fibres = 12 } }, .op = .add, .weight = 0.55 },
         } },
     },
-    .signature = .{
-        .{ .pt = .chest, .tex = "desert_rose", .count = 2, .orbit_r = 0.80, .up = 0.18, .speed = 2.6, .size = 0.30, .spin = 2.4, .col = .b, .toon = true },
-        .{ .pt = .chest, .tex = "whirl_ring", .shell_kind = .ring_band, .orbit_r = 1.10, .up = 0.22, .size = 0.38, .speed = 3.8, .spin = 2.2, .min_stacks = 3, .col = .b, .ink = true, .toon = true },
+    .signature = .{},
+    .live_vfx = .{
+        // S-Rank Style ready aura: rising crimson sparks
+        .{ .dyn_u_idx = 0, .dyn_u_val = 6, .dyn_u_ge = true, .pt = .chest, .r = 0.70, .emit_pk = .spark, .emit_rate = 14, .emit_speed = 1.4, .emit_spread = 0.4, .emit_up = 2.2, .emit_size = 0.10, .emit_life = .{ 0.25, 0.48 }, .tex = "desert_rose", .pal = .blood, .pal2 = .ember, .k = 1.18, .a = 0.82, .body_glow = 0.35 },
+        // E: Wild Rush active dash wake
+        .{ .when_dashing = true, .dash_arc_ribbon = true, .dash_arc_w = 0.46, .h = 0.0, .tex = "wild_rush_trail", .pal = .blood, .pal2 = .gold, .k = 1.24, .a = 0.90, .toon = true },
+        .{ .when_dashing = true, .pt = .chest, .r = 0.55, .emit_pk = .spark, .emit_rate = 30, .emit_speed = 4.6, .emit_spread = 0.55, .emit_size = 0.12, .emit_stretch = 0.05, .emit_life = .{ 0.14, 0.26 }, .tex = "flair_shot", .pal = .ember, .pal2 = .blood, .k = 1.24, .a = 0.88 },
+        // R: Inferno Trigger 6.0m pale cyan outer range indicator ring
+        .{ .when_channel = true, .pt = .ground, .decal_kind = .ring, .r = 6.0, .h = 0.048, .pal = .ice, .k = 1.05, .a = 0.56 },
+        // R: Inner dark crimson-black swirling vortex & rose seal under Samira
+        .{ .when_channel = true, .pt = .ground, .decal_kind = .disc, .tex = "inferno_whirl", .r = 2.05, .spin = 5.5, .col = .d, .pal2 = .blood, .k = 1.05, .a = 0.72, .add = 0 },
+        .{ .when_channel = true, .pt = .ground, .decal_kind = .disc, .tex = "inferno_seal", .r = 1.45, .spin = -4.0, .pal = .blood, .pal2 = .flame, .k = 1.12, .a = 0.44 },
+        // R: Spinning crimson-flame rose tempest ring around Samira
+        .{ .when_channel = true, .pt = .chest, .shell_kind = .ring_band, .tex = "inferno_whirl", .mask = "rose_mask", .distort = true, .r = 1.65, .h = 0.46, .tilt = 0.18, .spin = 7.5, .ink = true, .toon = true, .pal = .blood, .pal2 = .flame, .k = 1.20, .a = 0.78 },
+        // R: Rapid orbiting gun muzzle sparks
+        .{ .when_channel = true, .pt = .chest, .r = 0.75, .emit_pk = .spark, .emit_rate = 32, .emit_speed = 14.0, .emit_spread = 0.95, .emit_up = 0.1, .emit_size = 0.11, .emit_stretch = 0.06, .emit_life = .{ 0.12, 0.22 }, .tex = "r_bullet", .pal = .gold, .pal2 = .flame, .k = 1.30, .a = 0.92 },
     },
     .skills = .{
+        // Q: Flair — ranged blazing pistol shot (variant 0) or close-range wide scimitar cleave (variant 1)
         .{
             .cast = .{
-                .{ .what = .flash, .pt = .grip, .r = 0.45, .dur = 0.14, .col = .b, .a = 0.65 },
+                .{ .what = .flash, .pt = .grip, .r = 0.44, .dur = 0.22, .pal = .ember, .k = 1.15, .a = 0.72 },
+                .{ .what = .sprite, .pt = .grip, .r = 0.36, .dur = 0.22, .tex = "flair_shot", .pal = .flame, .pal2 = .gold, .k = 1.10, .a = 0.65, .toon = true },
             },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.6, .h = 0.45, .half = 1.1, .dur = 0.24, .tex = "flair_slash", .mask = "rose_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .a = 0.82, .ramp = .strike },
-                .{ .what = .stamp, .r = 1.3, .fwd = 1.2, .dur = 0.30, .tex = "flair_slash", .col = .b, .a = 0.74, .toon = true },
-            },
-            .proj = .{ .tex = "flair_slash", .mask = "rose_mask", .shell_kind = .blade, .r = 0.48, .h = 1.4, .spin = 3.2, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.44, .trail_l = 1.6 },
-        },
-        .{
-            .cast = .{
-                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.7, .h = 0.65, .dur = 0.38, .tex = "whirl_ring", .mask = "rose_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.82, .spin = 3.6 },
-            },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.9, .h = 0.55, .half = 2.8, .dur = 0.36, .tex = "whirl_ring", .ink = true, .toon = true, .col = .b, .col2 = .d, .a = 0.84, .spin = 4.2 },
-                .{ .what = .emit, .pk = .sliver, .count = 12, .jitter = 0.50, .speed = .{ 2.5, 6 }, .s0 = 0.16, .a = 0.74, .tex = "desert_rose", .col = .b },
-            },
-            .field = .{ .tex = "whirl_ring", .mask = "rose_mask", .shell_kind = .ring_band, .ground_tex = "inferno_seal", .h = 1.8, .spin = 3.2, .scroll = .{ 1.8, 0.4 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
-        },
-        .{
-            .cast = .{
-                .{ .what = .afterimage, .after_count = 2, .dur = 0.28, .col = .b, .a = 0.76 },
-                .{ .what = .stamp, .r = 1.1, .dur = 0.32, .tex = "flair_slash", .col = .b, .a = 0.72, .toon = true },
-            },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.4, .h = 0.50, .dur = 0.26, .tex = "flair_slash", .mask = "rose_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .a = 0.82 },
-                .{ .what = .emit, .pk = .spark, .count = 10, .jitter = 0.45, .speed = .{ 2, 5.5 }, .s0 = 0.15, .a = 0.74, .tex = "desert_rose", .col = .b },
-            },
-        },
-        .{
-            .cast = .{
-                .{ .what = .afterimage, .after_count = 2, .dur = 0.35, .col = .b, .a = 0.78 },
-                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.9, .h = 0.55, .tilt = 0.25, .dur = 0.38, .tex = "inferno_seal", .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.82, .spin = 3.0 },
-            },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .tornado, .pt = .ground, .r = 2.2, .h = 2.6, .dur = 0.65, .tex = "whirl_ring", .mask = "rose_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .a = 0.84, .spin = 4.4, .shake = 0.32 },
-                .{ .what = .stamp, .r = 2.2, .dur = 0.75, .tex = "inferno_seal", .col = .b, .a = 0.80, .toon = true, .spin = 1.4 },
-                .{ .what = .emit, .pk = .cut, .count = 16, .jitter = 0.60, .speed = .{ 3, 8 }, .s0 = 0.18, .a = 0.76, .tex = "desert_rose", .col = .b, .col2 = .a },
-            },
+            .release = .{},
             .area = .{
-                .{ .what = .stamp, .r = 1.8, .r_mul = 0.85, .dur = 0.50, .tex = "style_hit", .col = .b, .a = 0.78, .toon = true },
-                .{ .what = .shell, .shell_kind = .blade, .r = 2.0, .r_mul = 0.8, .h = 0.6, .dur = 0.32, .tex = "whirl_ring", .ink = true, .toon = true, .col = .b, .col2 = .d, .a = 0.80 },
+                // Variant 0: Ranged pistol muzzle flash & gun smoke
+                .{ .when_variant = 0, .what = .flash, .pt = .grip, .fwd = 0.45, .r = 0.72, .dur = 0.14, .pal = .ember, .k = 1.25, .a = 0.88 },
+                .{ .when_variant = 0, .what = .sprite, .pt = .grip, .fwd = 0.55, .r = 0.82, .dur = 0.16, .tex = "flair_shot", .pal = .flame, .pal2 = .gold, .k = 1.25, .a = 0.90, .toon = true },
+                .{ .when_variant = 0, .what = .flecks, .pt = .grip, .fwd = 0.55, .count = 8, .speed = .{ 4.0, 8.0 }, .pal = .ember, .k = 1.25 },
+                .{ .when_variant = 0, .what = .emit, .at = 0.01, .pk = .smoke, .pt = .grip, .fwd = 0.45, .count = 4, .speed = .{ 0.8, 2.0 }, .s0 = 0.20, .s1 = 0.44, .add = 0, .tex = "gun_smoke", .col = .d, .pal2 = .blood, .k = 0.95, .a = 0.55 },
+                // Variant 1: Close-range melee scimitar cone cleave (340u = 3.4m, half = 0.85 rad)
+                .{ .when_variant = 1, .what = .flash, .pt = .grip, .r = 0.85, .dur = 0.16, .pal = .flame, .k = 1.28, .a = 0.90 },
+                .{ .when_variant = 1, .what = .sprite, .pt = .grip, .fwd = 0.35, .r = 0.85, .dur = 0.16, .tex = "flair_shot", .pal = .ember, .pal2 = .blood, .k = 1.26, .a = 0.86, .toon = true },
+                .{ .when_variant = 1, .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 3.30, .h = 0.48, .half = 0.85, .dur = 0.25, .tex = "flair_slash", .ink = true, .toon = true, .pal = .blood, .pal2 = .flame, .k = 1.22, .a = 0.92, .ramp = .strike },
+                .{ .when_variant = 1, .what = .shell, .at = 0.01, .shell_kind = .blade, .pt = .chest, .r = 3.00, .h = 0.72, .half = 0.82, .dur = 0.28, .tex = "flair_slash", .ink = true, .dark_core = true, .col = .d, .pal2 = .blood, .k = 1.05, .a = 0.78 },
+                .{ .when_variant = 1, .what = .stamp, .r = 3.20, .fwd = 0.20, .dur = 0.32, .tex = "flair_slash", .pal = .blood, .col2 = .d, .k = 1.06, .a = 0.56, .add = 0, .toon = true, .ramp = .mark },
+                .{ .when_variant = 1, .what = .arc, .r = 3.30, .half = 0.85, .dur = 0.24, .pal = .flame, .pal2 = .blood, .k = 1.18, .a = 0.86, .height = 0.08 },
+                .{ .when_variant = 1, .what = .emit, .at = 0.02, .pk = .spark, .pt = .chest, .fwd = 1.2, .count = 10, .jitter = 0.55, .speed = .{ 4.5, 8.5 }, .stretch = 0.05, .s0 = 0.12, .tex = "flair_shot", .pal = .ember, .pal2 = .blood, .k = 1.20, .a = 0.86 },
+            },
+            .proj = .{ .tex = "flair_shot", .shell_kind = .beam, .r = 0.16, .h = 1.25, .spin = 3.0, .ink = true, .toon = true, .pal = .flame, .pal2 = .gold, .k = 1.28, .a = 0.95, .trail_w = 0.18, .trail_l = 1.55, .trail_pal = .ember, .emit_pk = .smoke, .emit_tex = "gun_smoke", .emit_size = 0.14, .emit_add = 0.0 },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.50, .dur = 0.16, .tex = "style_hit", .pal = .flame, .pal2 = .gold, .k = 1.22, .a = 0.86, .toon = true },
+                .{ .what = .flecks, .pt = .chest, .count = 4, .speed = .{ 3.0, 5.5 }, .pal = .ember, .k = 1.20 },
+            },
+        },
+        // W: Blade Whirl — twin 360° spinning scimitar whirlwind (2 hits: 0.0s & 0.75s)
+        .{
+            .cast = .{},
+            .release = .{},
+            .area = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 3.30, .h = 0.34, .half = 3.1416, .tilt = 0.14, .dur = 0.28, .tex = "whirl_ring", .ink = true, .toon = true, .pal = .blood, .pal2 = .flame, .k = 1.24, .a = 0.94, .spin = 7.5, .ramp = .strike },
+                .{ .what = .shell, .at = 0.01, .shell_kind = .blade, .pt = .chest, .r = 2.95, .h = 0.36, .half = 3.1416, .tilt = -0.14, .dur = 0.26, .tex = "whirl_ring", .ink = false, .toon = true, .col = .c, .pal2 = .steel, .k = 1.22, .a = 0.82, .spin = -6.5, .ramp = .strike },
+                .{ .what = .shell, .at = 0.02, .shell_kind = .blade, .pt = .chest, .r = 3.12, .h = 0.52, .half = 3.1416, .dur = 0.32, .tex = "whirl_ring", .ink = true, .dark_core = true, .col = .d, .pal2 = .blood, .a = 0.68, .spin = 5.0 },
+                .{ .what = .stamp, .dk = .ring, .r = 3.25, .dur = 0.24, .pal = .blood, .k = 1.12, .a = 0.55, .height = 0.06 },
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .radial = true, .count = 10, .ring_r = 2.6, .jitter = 0.25, .speed = .{ 3.5, 6.5 }, .stretch = 0.05, .s0 = 0.10, .tex = "r_bullet", .pal = .ember, .pal2 = .blood, .k = 1.18, .a = 0.80 },
+            },
+            .field = .{ .tex = "whirl_ring", .shell_kind = .ring_band, .ground_tex = "whirl_floor", .h = 1.45, .wall_a = 0.52, .spin = 5.5, .scroll = .{ 2.0, 0.2 }, .mscale = 1.4, .ink = true, .toon = true, .distort = false, .pal = .blood, .col2 = .c, .k = 1.18, .perimeter_ring = true, .ring_w = 0.048, .ring_a = 0.86, .ring_pal = .blood, .ground_a = 0.24, .ground_add = 0.25, .ground_pal = .blood, .ink_ground = false },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.52, .dur = 0.16, .tex = "style_hit", .pal = .blood, .pal2 = .ember, .k = 1.18, .a = 0.84, .toon = true },
+            },
+        },
+        // E: Wild Rush — rapid gold-crimson dash slash & smoky trail
+        .{
+            .cast = .{},
+            .release = .{},
+            .area = .{
+                .{ .what = .flash, .pt = .chest, .r = 0.95, .dur = 0.16, .pal = .gold, .k = 1.28, .a = 0.90 },
+                .{ .what = .sprite, .pt = .chest, .r = 1.30, .dur = 0.20, .tex = "flair_shot", .pal = .gold, .pal2 = .flame, .k = 1.30, .a = 0.90, .toon = true },
+                .{ .what = .beam_fx, .pt = .chest, .r = 0.36, .h = 0, .h_mul = 1.0, .dur = 0.34, .tex = "wild_rush_trail", .ink = true, .dark_core = true, .ground_strip = false, .pal = .blood, .pal2 = .ember, .k = 1.15, .count = 0 },
+                .{ .what = .shell, .at = 0.02, .shell_kind = .blade, .pt = .chest, .fwd = 1.35, .r = 1.50, .h = 0.42, .half = 1.15, .tilt = 0.22, .dur = 0.26, .tex = "flair_slash", .ink = true, .toon = true, .pal = .blood, .pal2 = .ember, .k = 1.20, .a = 0.90, .ramp = .strike },
+                .{ .what = .shell, .at = 0.05, .shell_kind = .blade, .pt = .chest, .fwd = 2.65, .r = 1.45, .h = 0.44, .half = 1.15, .tilt = -0.22, .dur = 0.26, .tex = "flair_slash", .ink = true, .dark_core = true, .col = .d, .pal2 = .blood, .k = 1.05, .a = 0.80 },
+                .{ .what = .flecks, .at = 0.02, .pt = .chest, .rot_rel = 3.14159, .count = 10, .speed = .{ 4.5, 9.0 }, .pal = .gold, .k = 1.28 },
+                .{ .what = .emit, .at = 0.03, .pk = .smoke, .count = 8, .fwd = 1.2, .speed = .{ 1.2, 3.0 }, .s0 = 0.26, .s1 = 0.54, .add = 0, .tex = "gun_smoke", .col = .d, .pal2 = .blood, .k = 0.96, .a = 0.65 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.52, .dur = 0.16, .tex = "style_hit", .pal = .gold, .pal2 = .blood, .k = 1.20, .a = 0.84, .toon = true },
+            },
+        },
+        // R: Inferno Trigger — relentless 360° crimson-gold bullet tempest + 6.0m cyan range ring
+        .{
+            .cast = .{},
+            .release = .{},
+            .area = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.75, .h = 0.36, .half = 2.4, .tilt = 0.16, .dur = 0.19, .tex = "whirl_ring", .ink = true, .toon = true, .pal = .blood, .pal2 = .flame, .k = 1.22, .a = 0.84, .spin = 7.5, .ramp = .strike },
+                .{ .what = .shell, .at = 0.02, .shell_kind = .blade, .pt = .chest, .r = 1.55, .h = 0.44, .half = 2.2, .tilt = -0.14, .dur = 0.20, .tex = "whirl_ring", .ink = true, .dark_core = true, .col = .d, .pal2 = .blood, .a = 0.65, .spin = -6.0 },
+                .{ .what = .emit, .pk = .spark, .pt = .chest, .radial = true, .count = 6, .ring_r = 0.55, .jitter = 0.15, .speed = .{ 16.0, 22.0 }, .spread = 0.15, .up_vel = 0.0, .stretch = 0.08, .life = .{ 0.15, 0.24 }, .s0 = 0.12, .s1 = 0.05, .tex = "r_bullet", .pal = .gold, .pal2 = .flame, .k = 1.35, .a = 0.94 },
+                .{ .what = .flash, .pt = .chest, .r = 0.72, .dur = 0.12, .pal = .ember, .k = 1.20, .a = 0.78 },
+                .{ .what = .flecks, .pt = .chest, .count = 6, .speed = .{ 5.5, 10.0 }, .pal = .ember, .k = 1.25 },
+            },
+            .proj = .{ .tex = "r_bullet", .shell_kind = .beam, .r = 0.14, .h = 1.1, .spin = 4.0, .toon = true, .pal = .gold, .pal2 = .flame, .k = 1.35, .a = 0.96, .trail_w = 0.18, .trail_l = 1.3, .trail_pal = .ember },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.40, .dur = 0.14, .tex = "style_hit", .pal = .flame, .pal2 = .gold, .k = 1.22, .a = 0.84, .toon = true },
             },
         },
     },
-    .hit = .{ .tex = "style_hit", .slash_tex = "flair_slash", .scale = 1.15, .toon = true, .col = .b },
+    .hit = .{ .tex = "style_hit", .slash_tex = "flair_slash", .scale = 0.52, .toon = true, .col = .a },
 }

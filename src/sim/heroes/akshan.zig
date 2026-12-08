@@ -214,7 +214,7 @@ fn scanSlainAllies(g: *Game, e: Entity, h: *comp.Hero) void {
                 const killer_e = g.heroes[1 - team][kslot];
                 if (g.w.get(killer_e, .unit)) |ku| {
                     if (ku.alive) {
-                        if (g.w.get(killer_e, .buffs)) |kb| setMark(kb, e, scoundrel_mark_tag, 1.0, 60.0);
+                        if (g.w.get(killer_e, .buffs)) |kb| setMark(kb, e, scoundrel_mark_tag, 10.0, 60.0);
                     }
                 }
             } else {
@@ -312,7 +312,7 @@ fn nearestHeroToCursor(g: *Game, e: Entity, pos: Vec2, cursor: Vec2, range: f32)
     return best;
 }
 
-fn fireComeuppanceBullet(g: *Game, e: Entity, h: *comp.Hero, target: Entity, rank: u8) void {
+fn fireComeuppanceBullet(g: *Game, e: Entity, h: *comp.Hero, target: Entity, rank: u8, variant: u8) void {
     const u = g.aliveUnit(e) orelse return;
     if (g.aliveUnit(target) == null) return;
     const from = c.posOf(g, e);
@@ -342,19 +342,56 @@ fn fireComeuppanceBullet(g: *Game, e: Entity, h: *comp.Hero, target: Entity, ran
         }
     }
 
-    g.fx(from, .{ .kind = .beam, .dur = 0.18, .radius = 28, .color = a.color, .dir = dir.angle(), .to = hit_pos });
-    if (hit_e.isNone() or !g.targetable(hit_e, u.team)) return;
-
-    const ehp = g.w.get(hit_e, .health) orelse return;
-    const missing_frac = std.math.clamp((ehp.max - ehp.hp) / @max(1.0, ehp.max), 0.0, 1.0);
-    const base_dmg = 25.0 + 10.0 * @as(f32, @floatFromInt(rank -| 1)) + 0.15 * st.ad;
-    const dmg = base_dmg * (1.0 + 3.0 * missing_frac);
-    g.hit(.{ .src = e, .dst = hit_e, .amount = dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .ult_burst });
+    const muzzle = from.add(dir.mul(u.radius));
+    g.emit(.{ .area = .{ .p = muzzle, .dir = dir.angle(), .radius = 120, .a = a, .src = e, .variant = variant } });
+    if (!hit_e.isNone() and g.targetable(hit_e, u.team)) {
+        const ehp = g.w.get(hit_e, .health) orelse return;
+        const missing_frac = std.math.clamp((ehp.max - ehp.hp) / @max(1.0, ehp.max), 0.0, 1.0);
+        const base_dmg = 25.0 + 10.0 * @as(f32, @floatFromInt(rank -| 1)) + 0.15 * st.ad;
+        const dmg = base_dmg * (1.0 + 3.0 * missing_frac);
+        _ = c.projectile.spawnHoming(g, .{
+            .src = e,
+            .team = u.team,
+            .start = muzzle,
+            .target = hit_e,
+            .speed = 4000,
+            .dmg = dmg,
+            .dtype = .physical,
+            .flags = .{ .ability = true },
+            .ability = a,
+            .color = a.color,
+            .size = 24,
+        });
+    } else {
+        const travel = @max(60.0, from.dist(hit_pos) - u.radius);
+        _ = c.projectile.spawnLinear(g, .{
+            .src = e,
+            .team = u.team,
+            .start = muzzle,
+            .dir = dir,
+            .speed = 4000,
+            .range = travel,
+            .width = 35,
+            .no_collide = true,
+            .dmg = 0,
+            .dtype = .physical,
+            .flags = .{ .ability = true },
+            .ability = a,
+            .color = a.color,
+            .size = 24,
+        });
+    }
 }
 
 fn endSwing(g: *Game, e: Entity, h: *comp.Hero) void {
     h.kit.dyn.u[2] = 0;
     h.kit.dyn.f[7] = 0;
+    if (h.kit.dyn.u[0] == 0) h.kit.dyn.ent[0] = .none;
+    if (!h.kit.dyn.ent[3].isNone()) {
+        if (g.w.get(h.kit.dyn.ent[3], .proj) != null) g.w.kill(h.kit.dyn.ent[3]);
+        h.kit.dyn.ent[3] = .none;
+    }
+    g.fields.clearSlot(g, e, 2);
     if (g.w.get(e, .pos)) |pos| {
         if (!g.nav.walkable(pos.p)) pos.p = c.kits.clampPos(g, e, g.nav.snap(pos.p));
     }
@@ -389,7 +426,7 @@ pub fn onAbilityCast(g: *Game, e: Entity, h: *comp.Hero, slot: u8) void {
         h.kit.dyn.f[3] = 0;
         if (g.w.get(e, .unit)) |u| u.stealth = .none;
     }
-    if (h.kit.dyn.u[0] == 1 and (slot == 0 or slot == 2)) {
+    if (h.kit.dyn.u[0] == 1 and (slot == 0 or slot == 2 or slot == 3)) {
         h.kit.dyn.u[0] = 0;
         h.kit.dyn.f[0] = 0;
         h.kit.dyn.ent[0] = .none;
@@ -458,6 +495,8 @@ pub fn onHeroTakedown(g: *Game, killer: Entity, victim: Entity) void {
     g.giveGold(killer, 100, c.posOf(g, victim));
 
     const team = ku.team;
+    const w_ab = &data.hero(kh.kind).abilities[1];
+    var revived_any = false;
     for (g.heroes[team], 0..) |ally, i| {
         if (ally.eql(killer) or g.hollow(ally)) continue;
         const kslot = getAllyKillerSlot(kh.kit.dyn.perm_u, i);
@@ -472,10 +511,16 @@ pub fn onHeroTakedown(g: *Game, killer: Entity, victim: Entity) void {
                 ahp.hp = ahp.max;
                 ah.mp = ast.mp;
                 ahp.last_hit = -100;
-                g.teleport(ally, Game.spawnPoint(team, ah.slot));
+                const spawn_pt = Game.spawnPoint(team, ah.slot);
+                g.teleport(ally, spawn_pt);
+                g.emit(.{ .area = .{ .p = spawn_pt, .dir = 0, .radius = 140, .a = w_ab, .src = killer } });
+                revived_any = true;
             }
             setAllyKillerSlot(&kh.kit.dyn.perm_u, i, 0);
         }
+    }
+    if (revived_any) {
+        g.emit(.{ .area = .{ .p = c.posOf(g, victim), .dir = 0, .radius = 160, .a = w_ab, .src = killer, .variant = 1 } });
     }
 }
 
@@ -490,7 +535,7 @@ pub fn canCast(g: *Game, e: Entity, h: *const comp.Hero, slot: u8, cursor: ?Vec2
 }
 
 pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) bool {
-    if (slot == 2 and h.kit.dyn.u[2] == 1) {
+    if (slot == 2 and (h.kit.dyn.u[2] == 1 or h.kit.dyn.u[2] == 2)) {
         endSwing(g, e, h);
         _ = c.effect.dashUnit(g, e, .{ .cursor = cursor, .range = 380, .speed = 1250, .wall_mode = .cross_if_landable });
         return true;
@@ -514,7 +559,7 @@ fn fireComeuppanceVolley(g: *Game, e: Entity, h: *comp.Hero, target: Entity, cha
     h.kit.dyn.u[4] = count;
     h.kit.dyn.u[5] = rank;
     h.kit.dyn.ent[2] = target;
-    fireComeuppanceBullet(g, e, h, target, rank);
+    fireComeuppanceBullet(g, e, h, target, rank, 1);
     h.kit.dyn.u[4] -|= 1;
     h.kit.dyn.f[10] = 0.08;
 }
@@ -557,6 +602,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             });
             h.kit.dyn.ent[1] = proj;
             h.kit.dyn.u[1] = 0;
+            h.kit.dyn.f[11] = 0;
         },
         1 => {
             if (h.kit.dyn.f[3] > 0) {
@@ -571,29 +617,44 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         },
         2 => {
             const anchor = findSwingAnchor(pos, ctx.cursor, 800.0);
-            const dist = std.math.clamp(pos.dist(anchor), 150.0, 560.0);
-            const from_anchor = pos.sub(anchor);
-            const base_angle = from_anchor.angle();
-            const to_cur = ctx.cursor.sub(pos);
-            const radial = from_anchor.norm();
-            const tang = Vec2.init(-radial.y, radial.x);
-            const sign: f32 = if (to_cur.dot(tang) >= 0) 1.0 else -1.0;
-
+            const hook_dir = c.dirTo(pos, anchor);
+            const hook_range = @max(60.0, pos.dist(anchor) - u.radius);
             h.kit.dyn.pt[0] = anchor;
-            h.kit.dyn.f[4] = base_angle;
-            h.kit.dyn.f[5] = dist;
-            h.kit.dyn.f[6] = sign;
-            h.kit.dyn.f[7] = 1.4;
-            h.kit.dyn.f[8] = 0;
-            h.kit.dyn.f[9] = 0.05;
-            h.kit.dyn.u[2] = 1;
+            h.kit.dyn.pt[1] = ctx.cursor;
+            h.kit.dyn.f[7] = 0.45;
+            h.kit.dyn.u[2] = 2;
             h.kit.dyn.u[3] = rank;
+            if (h.kit.dyn.u[0] == 0) h.kit.dyn.ent[0] = .none;
             c.movement.stop(g.w.get(e, .mover).?);
-            g.fx(anchor, .{ .kind = .beam, .dur = 0.4, .radius = 20, .color = a.color, .dir = base_angle, .to = pos });
+            g.fields.clearSlot(g, e, 2);
+            h.kit.dyn.ent[3] = c.projectile.spawnLinear(g, .{
+                .src = e,
+                .team = u.team,
+                .start = pos.add(hook_dir.mul(u.radius)),
+                .dir = hook_dir,
+                .speed = 2800,
+                .range = hook_range,
+                .width = 30,
+                .no_collide = true,
+                .blockable = false,
+                .reflectable = false,
+                .dmg = 0,
+                .dtype = .physical,
+                .flags = .{ .ability = true },
+                .ability = a,
+                .color = a.color,
+                .size = 24,
+                .vfx_variant = 1,
+            });
         },
         3 => {
             const tgt = nearestHeroToCursor(g, e, pos, ctx.cursor, 2500.0);
             if (tgt.isNone()) return;
+            h.kit.dyn.u[0] = 0;
+            h.kit.dyn.f[0] = 0;
+            h.kit.dyn.ent[0] = .none;
+            h.kit.dyn.u[7] = 1;
+            if (g.w.get(e, .pos)) |ep| ep.face = c.dirTo(pos, c.posOf(g, tgt)).angle();
             c.startChannel(h, 3, 2.5, ctx.cursor, tgt, true);
         },
         else => {},
@@ -650,7 +711,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Q Avengerang range extension per enemy hit.
+    // Q Avengerang range extension per enemy hit & turnaround apex pulse.
     if (!h.kit.dyn.ent[1].isNone()) {
         if (g.w.get(h.kit.dyn.ent[1], .proj)) |pr| {
             if (pr.mode == .boomerang_out and pr.src.eql(e) and pr.nhits > h.kit.dyn.u[1]) {
@@ -658,10 +719,16 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                 pr.left += 500.0 * @as(f32, @floatFromInt(added));
                 pr.max_range += 500.0 * @as(f32, @floatFromInt(added));
                 h.kit.dyn.u[1] = pr.nhits;
+            } else if (pr.mode == .boomerang_back and pr.src.eql(e) and h.kit.dyn.f[11] == 0) {
+                h.kit.dyn.f[11] = 1;
+                if (g.w.get(h.kit.dyn.ent[1], .pos)) |qp| {
+                    g.emit(.{ .area = .{ .p = qp.p, .dir = qp.face, .radius = 90, .a = &data.hero(h.kind).abilities[0], .src = e, .variant = 1 } });
+                }
             }
         } else {
             h.kit.dyn.ent[1] = .none;
             h.kit.dyn.u[1] = 0;
+            h.kit.dyn.f[11] = 0;
         }
     }
 
@@ -686,8 +753,45 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // E Heroic Swing movement & rapid fire.
-    if (h.kit.dyn.u[2] == 1) {
+    // E Heroic Swing grapple hook flight -> latch -> circular swing & rapid fire.
+    if (h.kit.dyn.u[2] == 2) {
+        const b = g.w.get(e, .buffs).?;
+        if (c.effect.blocksDash(b)) {
+            endSwing(g, e, h);
+        } else {
+            c.movement.stop(m);
+            h.kit.dyn.f[7] -= c.dt;
+            const hook_alive = !h.kit.dyn.ent[3].isNone() and g.w.get(h.kit.dyn.ent[3], .proj) != null;
+            if (!hook_alive or h.kit.dyn.f[7] <= 0) {
+                if (hook_alive) g.w.kill(h.kit.dyn.ent[3]);
+                h.kit.dyn.ent[3] = .none;
+                const anchor = h.kit.dyn.pt[0];
+                const dist = std.math.clamp(pos.p.dist(anchor), 150.0, 780.0);
+                const from_anchor = pos.p.sub(anchor);
+                const base_angle = from_anchor.angle();
+                const to_cur = h.kit.dyn.pt[1].sub(pos.p);
+                const radial = from_anchor.norm();
+                const tang = Vec2.init(-radial.y, radial.x);
+                const sign: f32 = if (to_cur.dot(tang) >= 0) 1.0 else -1.0;
+
+                h.kit.dyn.f[4] = base_angle;
+                h.kit.dyn.f[5] = dist;
+                h.kit.dyn.f[6] = sign;
+                h.kit.dyn.f[7] = 1.4;
+                h.kit.dyn.f[8] = 0;
+                h.kit.dyn.f[9] = 0.05;
+                h.kit.dyn.u[2] = 1;
+                const e_ab = &data.hero(h.kind).abilities[2];
+                if (g.fields.spawnTether(e, .none, u.team, anchor, 1200.0, 1.45, 0, .physical)) |idx| {
+                    g.fields.list[idx].p2 = anchor;
+                    g.fields.list[idx].slot = 2;
+                    g.fields.list[idx].static_target = true;
+                    g.fields.list[idx].resolve_pull = false;
+                }
+                g.emit(.{ .area = .{ .p = anchor, .dir = base_angle, .radius = 90, .a = e_ab, .src = e } });
+            }
+        }
+    } else if (h.kit.dyn.u[2] == 1) {
         const b = g.w.get(e, .buffs).?;
         if (c.effect.blocksDash(b) or h.kit.dyn.f[7] <= 0) {
             endSwing(g, e, h);
@@ -715,10 +819,11 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             }
 
             if (h.kit.dyn.u[2] == 1) {
+                const tgt = nearestSwingTarget(g, e, pos.p, 650.0);
+                if (!h.kit.dyn.channel.active and h.kit.dyn.u[0] == 0) h.kit.dyn.ent[0] = tgt;
                 h.kit.dyn.f[9] -= c.dt;
                 if (h.kit.dyn.f[9] <= 0) {
-                    h.kit.dyn.f[9] += 0.20;
-                    const tgt = nearestSwingTarget(g, e, pos.p, 650.0);
+                    h.kit.dyn.f[9] += 0.14;
                     if (!tgt.isNone()) {
                         const rank = @max(@as(u8, 1), h.kit.dyn.u[3]);
                         const shot_dmg = 8.0 + 8.0 * @as(f32, @floatFromInt(rank -| 1)) + 0.25 * st.ad;
@@ -742,12 +847,27 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // R Comeuppance bullet volley.
+    // R Comeuppance channel charge count & bullet volley.
+    if (h.kit.dyn.channel.active and h.kit.dyn.channel.slot == 3) {
+        const ch = h.kit.dyn.channel;
+        if (!m.moving and g.aliveUnit(ch.target) != null) {
+            pos.face = c.dirTo(pos.p, c.posOf(g, ch.target)).angle();
+        }
+        const elapsed = @max(0.0, ch.dur - ch.t);
+        const frac = std.math.clamp(elapsed / @max(ch.dur, 0.01), 0.15, 1.0);
+        const max_b: f32 = @floatFromInt(4 + @max(@as(u8, 1), h.rank[3]));
+        h.kit.dyn.u[7] = @max(@as(u8, 1), @as(u8, @intFromFloat(@ceil(max_b * frac))));
+    } else if (h.kit.dyn.u[4] > 0) {
+        h.kit.dyn.u[7] = h.kit.dyn.u[4];
+    } else {
+        h.kit.dyn.u[7] = 0;
+    }
+
     if (h.kit.dyn.u[4] > 0) {
         h.kit.dyn.f[10] -= c.dt;
         if (h.kit.dyn.f[10] <= 0) {
             h.kit.dyn.f[10] += 0.08;
-            fireComeuppanceBullet(g, e, h, h.kit.dyn.ent[2], h.kit.dyn.u[5]);
+            fireComeuppanceBullet(g, e, h, h.kit.dyn.ent[2], h.kit.dyn.u[5], 0);
             h.kit.dyn.u[4] -|= 1;
         }
     }
@@ -792,17 +912,34 @@ test "akshan E swing deals damage and resets on takedown; W marks scoundrel and 
     g.tick();
     try std.testing.expect(!g.w.get(ally, .unit).?.alive);
 
-    // Cast E near foe.
+    // Cast E near foe -> creates tether in slot 2 while swinging.
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6700, .y = 7000 } } });
     c.runSim(g, 0.6);
     try std.testing.expect(g.w.get(p, .hero).?.cd[2] > 0);
+    var has_swing_tether = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .tether and f.owner.eql(p) and f.slot == 2 and f.static_target and !f.resolve_pull) {
+            has_swing_tether = true;
+            break;
+        }
+    }
+    try std.testing.expect(has_swing_tether);
 
     // Akshan slays the Scoundrel -> E resets and ally revives.
+    g.events.clearRetainingCapacity();
     g.w.get(foe, .health).?.hp = 1;
     g.hit(.{ .src = p, .dst = foe, .amount = 500, .dtype = .true_damage });
     g.tick();
     try std.testing.expectEqual(@as(f32, 0), g.w.get(p, .hero).?.cd[2]);
     try std.testing.expect(g.w.get(ally, .unit).?.alive);
+    var revive_area_count: usize = 0;
+    for (g.events.items) |ev| switch (ev) {
+        .area => |ar| if (std.mem.eql(u8, ar.a.name, def.abilities[1].name)) {
+            revive_area_count += 1;
+        },
+        else => {},
+    };
+    try std.testing.expect(revive_area_count >= 2);
 }
 
 test "akshan R channels and fires executing bullets" {
@@ -818,7 +955,19 @@ test "akshan R channels and fires executing bullets" {
     const ehp = g.w.get(foe, .health).?;
     ehp.hp = ehp.max * 0.4;
     const hp0 = ehp.hp;
+    g.events.clearRetainingCapacity();
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 7600, .y = 7000 } } });
-    c.runSim(g, 3.6);
+    c.runSim(g, 1.5);
+    try std.testing.expect(g.w.get(p, .hero).?.kit.dyn.u[7] >= 3);
+    c.runSim(g, 2.2);
     try std.testing.expect(ehp.hp < hp0);
+    try std.testing.expectEqual(@as(u8, 0), g.w.get(p, .hero).?.kit.dyn.u[7]);
+    var r_area_count: usize = 0;
+    for (g.events.items) |ev| switch (ev) {
+        .area => |ar| if (std.mem.eql(u8, ar.a.name, def.abilities[3].name)) {
+            r_area_count += 1;
+        },
+        else => {},
+    };
+    try std.testing.expect(r_area_count >= 5);
 }

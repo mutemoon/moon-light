@@ -12,20 +12,47 @@ const f_shroud_t: usize = 3;
 const f_e_mark_t: usize = 4;
 const f_e_proj_t: usize = 5;
 const f_e_full_cd: usize = 6;
+const f_r1_vfx_t: usize = 7;
 
 const u_ring_active: usize = 0;
 const u_kama_ready: usize = 1;
 const u_e1_waiting: usize = 2;
 const u_e2_dashing: usize = 3;
+const u_e_marked_active: usize = 4;
+const u_r2_ready: usize = 5;
 
 const ent_e_marked: usize = 0;
 const ent_e2_target: usize = 2;
 
 const pt_ring_center: usize = 0;
 const pt_shroud_center: usize = 1;
+const pt_r1_hit: usize = 2;
 
 const passive_ring_radius: f32 = 500.0;
 const shroud_radius: f32 = 350.0;
+const shroud_init_radius: f32 = 65.0;
+const shroud_grow_dur: f32 = 0.32;
+const shroud_shrink_dur: f32 = 0.30;
+const e_mark_val: f32 = 21.0;
+
+fn setMarkBuff(g: *Game, src: Entity, dst: Entity, val: f32, dur: f32) void {
+    clearMarkBuff(g, src, dst, val);
+    const bf = g.w.get(dst, .buffs) orelse return;
+    bf.add(.{ .kind = .stats, .value = val, .time = dur, .src = src });
+}
+
+fn clearMarkBuff(g: *Game, src: Entity, dst: Entity, val: f32) void {
+    if (dst.isNone()) return;
+    const bf = g.w.get(dst, .buffs) orelse return;
+    var changed = false;
+    for (&bf.list) |*bx| {
+        if (bx.kind == .stats and bx.src.eql(src) and @abs(bx.value - val) < 0.02) {
+            bx.* = .{};
+            changed = true;
+        }
+    }
+    if (changed) bf.settle();
+}
 
 pub const def: data.HeroDef = .{
     .name = "Akali",
@@ -75,7 +102,7 @@ pub const def: data.HeroDef = .{
             .dtype = .magic,
             .range = 500,
             .radius = 0.35,
-            .windup = 0.15,
+            .windup = 0.22,
             .recover = 0.10,
         },
         .{
@@ -107,7 +134,7 @@ pub const def: data.HeroDef = .{
             .range = 825,
             .radius = 50,
             .speed = 1800,
-            .windup = 0.15,
+            .windup = 0.22,
             .recover = 0.05,
         },
         .{
@@ -228,12 +255,14 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         if (dyn.f[f_ring_t] <= 0) {
             dyn.u[u_ring_active] = 0;
             dyn.f[f_ring_t] = 0;
+            g.fields.clearSlot(g, e, 0);
         } else if (pos.dist(dyn.pt[pt_ring_center]) >= passive_ring_radius) {
             dyn.u[u_ring_active] = 0;
             dyn.f[f_ring_t] = 0;
             dyn.u[u_kama_ready] = 1;
             dyn.f[f_kama_t] = 4.0;
             dyn.f[f_kama_ms_t] = 2.0;
+            g.fields.clearSlot(g, e, 0);
         }
     }
     if (dyn.u[u_kama_ready] == 1) {
@@ -245,9 +274,21 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     }
     if (dyn.f[f_kama_ms_t] > 0) dyn.f[f_kama_ms_t] = @max(0.0, dyn.f[f_kama_ms_t] - c.dt);
 
-    // W Twilight Shroud stealth & expiry
+    // W Twilight Shroud stealth, expanding/shrinking smoke ring & expiry
     if (dyn.f[f_shroud_t] > 0) {
         dyn.f[f_shroud_t] = @max(0.0, dyn.f[f_shroud_t] - c.dt);
+        for (&g.fields.list) |*f| {
+            if (f.kind == .ground_zone and f.owner.eql(e) and f.slot == 1) {
+                const elapsed = @max(0.0, f.dur - f.left);
+                if (elapsed < shroud_grow_dur) {
+                    f.radius = shroud_init_radius + (shroud_radius - shroud_init_radius) * (elapsed / shroud_grow_dur);
+                } else if (f.left < shroud_shrink_dur) {
+                    f.radius = 120.0 + (shroud_radius - 120.0) * @max(0.0, f.left / shroud_shrink_dur);
+                } else {
+                    f.radius = shroud_radius;
+                }
+            }
+        }
         if (dyn.f[f_shroud_t] > 0 and pos.dist(dyn.pt[pt_shroud_center]) <= shroud_radius) {
             const at = g.w.get(e, .attack).?;
             if (u.reveal <= 0 and h.cast.slot >= 4 and at.windup <= 0) {
@@ -275,6 +316,8 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                         if (g.aliveUnit(de.dst) != null) {
                             dyn.ent[ent_e_marked] = de.dst;
                             dyn.f[f_e_mark_t] = 3.0;
+                            dyn.u[u_e_marked_active] = 1;
+                            setMarkBuff(g, e, de.dst, e_mark_val, 3.0);
                             h.cd[2] = 0;
                         }
                         dyn.u[u_e1_waiting] = 0;
@@ -294,8 +337,10 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     if (!dyn.ent[ent_e_marked].isNone()) {
         dyn.f[f_e_mark_t] -= c.dt;
         if (dyn.f[f_e_mark_t] <= 0 or g.aliveUnit(dyn.ent[ent_e_marked]) == null) {
+            clearMarkBuff(g, e, dyn.ent[ent_e_marked], e_mark_val);
             dyn.ent[ent_e_marked] = .none;
             dyn.f[f_e_mark_t] = 0;
+            dyn.u[u_e_marked_active] = 0;
             h.cd[2] = dyn.f[f_e_full_cd];
             h.cd_max[2] = dyn.f[f_e_full_cd];
         }
@@ -321,10 +366,21 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                 const e2_dmg = 49.0 + 49.0 * r_idx + 0.70 * st.ad + 0.77 * st.ap;
                 const a = c.spellbook.resolveSlot(h, 2).def;
                 g.hit(.{ .src = e, .dst = tgt, .amount = e2_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = a.style });
+                g.emit(.{ .area = .{ .p = tp, .dir = c.dirTo(pos, tp).angle(), .radius = 150.0, .a = a, .src = e, .variant = 4 } });
             } else {
                 m.dash_t = @max(d / 2200.0, c.dt);
                 m.dash_vel = tp.sub(pos).norm().mul(2200.0);
             }
+        }
+    }
+
+    // R1 delayed target-crossing impact flash
+    if (dyn.f[f_r1_vfx_t] > 0) {
+        dyn.f[f_r1_vfx_t] -= c.dt;
+        if (dyn.f[f_r1_vfx_t] <= 0) {
+            dyn.f[f_r1_vfx_t] = 0;
+            const a = c.spellbook.resolveSlot(h, 3).def;
+            g.emit(.{ .area = .{ .p = dyn.pt[pt_r1_hit], .dir = c.dirTo(pos, dyn.pt[pt_r1_hit]).angle(), .radius = 160.0, .a = a, .src = e, .variant = 1 } });
         }
     }
 
@@ -333,6 +389,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         h.cd[3] = cd;
         h.cd_max[3] = cd;
     }
+    dyn.u[u_r2_ready] = if (dyn.recast.active()) 1 else 0;
 }
 
 pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) bool {
@@ -346,23 +403,29 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
     if (slot == 2 and !dyn.ent[ent_e_marked].isNone() and dyn.f[f_e_mark_t] > 0) {
         const tgt = dyn.ent[ent_e_marked];
         if (g.aliveUnit(tgt) == null) {
+            clearMarkBuff(g, e, tgt, e_mark_val);
             dyn.ent[ent_e_marked] = .none;
             dyn.f[f_e_mark_t] = 0;
+            dyn.u[u_e_marked_active] = 0;
             return false;
         }
+        clearMarkBuff(g, e, tgt, e_mark_val);
         dyn.ent[ent_e_marked] = .none;
         dyn.f[f_e_mark_t] = 0;
+        dyn.u[u_e_marked_active] = 0;
         h.cd[2] = dyn.f[f_e_full_cd];
         h.cd_max[2] = dyn.f[f_e_full_cd];
 
         const p = c.posOf(g, e);
         const tp = c.posOf(g, tgt);
         const a = c.spellbook.resolveSlot(h, 2).def;
+        const dash_ang = c.dirTo(p, tp).angle();
         u.reveal = 1.2;
         u.stealth = .none;
-        g.w.get(e, .pos).?.face = c.dirTo(p, tp).angle();
-        g.emit(.{ .cast = .{ .src = e, .slot = 2, .p = p, .dir = c.dirTo(p, tp).angle(), .a = a } });
-        g.emit(.{ .release = .{ .src = e, .slot = 2, .p = p, .dir = c.dirTo(p, tp).angle(), .a = a } });
+        g.w.get(e, .pos).?.face = dash_ang;
+        g.emit(.{ .cast = .{ .src = e, .slot = 2, .p = p, .dir = dash_ang, .a = a } });
+        g.emit(.{ .area = .{ .p = tp, .dir = dash_ang, .radius = 150.0, .a = a, .src = e, .variant = 2 } });
+        g.emit(.{ .area = .{ .p = p, .dir = dash_ang, .radius = 150.0, .a = a, .src = e, .variant = 3 } });
 
         dyn.u[u_e2_dashing] = 1;
         dyn.ent[ent_e2_target] = tgt;
@@ -373,6 +436,7 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
     if (slot == 3 and dyn.recast.active()) {
         const full_cd = dyn.recast.full_cd;
         dyn.recast.reset();
+        dyn.u[u_r2_ready] = 0;
         h.cd[3] = full_cd;
         h.cd_max[3] = full_cd;
 
@@ -384,12 +448,13 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
         u.stealth = .none;
         g.w.get(e, .pos).?.face = dir.angle();
         g.emit(.{ .cast = .{ .src = e, .slot = 3, .p = start, .dir = dir.angle(), .a = a } });
-        g.emit(.{ .release = .{ .src = e, .slot = 3, .p = start, .dir = dir.angle(), .a = a } });
 
         _ = c.dashHit(g, e, end_cursor, 750.0, 2400.0, 0, a, 0, .none, 0, 0, .cross_if_landable);
         if (m.dash_t > 0) {
             const end_pos = start.add(m.dash_vel.mul(m.dash_t));
             const delta = end_pos.sub(start);
+            g.emit(.{ .area = .{ .p = start, .dir = delta.angle(), .radius = delta.len(), .a = a, .src = e, .variant = 2 } });
+            g.emit(.{ .area = .{ .p = end_pos, .dir = delta.angle(), .radius = 200.0, .a = a, .src = e, .variant = 3 } });
             const targets = c.effect.queryRect(g, e, u.team, start, delta.angle(), delta.len(), 130.0, .{});
             const st = g.w.get(e, .stats).?.*;
             const r2_base = 70.0 + 70.0 * @as(f32, @floatFromInt(h.rank[3] -| 1));
@@ -398,7 +463,7 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
                 const dhp = g.w.get(dst, .health) orelse continue;
                 const missing_frac = c.std.math.clamp((dhp.max - dhp.hp) / @max(1.0, dhp.max) / 0.70, 0.0, 1.0);
                 const r2_dmg = r2_base * (1.0 + 2.0 * missing_frac) + 0.30 * st.ap;
-                g.hit(.{ .src = e, .dst = dst, .amount = r2_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_burst });
+                g.hit(.{ .src = e, .dst = dst, .amount = r2_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = a.style, .variant = 2 });
             }
         }
         return true;
@@ -415,8 +480,31 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.slot) {
         0 => {
-            ctx.g.emit(.{ .area = .{ .p = p, .dir = dir.angle(), .radius = ctx.spell.def.range, .a = ctx.spell.def, .src = ctx.e } });
-            const targets = c.effect.queryCone(ctx.g, ctx.e, u.team, p, dir.angle(), ctx.spell.def.range, ctx.spell.def.radius, .{});
+            const base_ang = dir.angle();
+            ctx.g.emit(.{ .area = .{ .p = p, .dir = base_ang, .radius = ctx.spell.def.range, .a = ctx.spell.def, .src = ctx.e } });
+            const fan_step: f32 = 0.175;
+            for (0..5) |ki| {
+                const off = (@as(f32, @floatFromInt(ki)) - 2.0) * fan_step;
+                const k_dir = Vec2.fromAngle(base_ang + off);
+                _ = c.projectile.spawnLinear(ctx.g, .{
+                    .src = ctx.e,
+                    .team = u.team,
+                    .start = p.add(k_dir.mul(u.radius + 10.0)),
+                    .dir = k_dir,
+                    .speed = 3400.0,
+                    .range = ctx.spell.def.range - 20.0,
+                    .width = 24.0,
+                    .dmg = 0,
+                    .flags = .{},
+                    .pierce = true,
+                    .blockable = false,
+                    .reflectable = false,
+                    .no_collide = true,
+                    .ability = ctx.spell.def,
+                    .vfx_slot = 0,
+                });
+            }
+            const targets = c.effect.queryCone(ctx.g, ctx.e, u.team, p, base_ang, ctx.spell.def.range, ctx.spell.def.radius, .{});
             for (targets.slice()) |dst| {
                 if (c.kits.realmIsolated(ctx.g, ctx.e, dst)) continue;
                 ctx.g.hit(.{ .src = ctx.e, .dst = dst, .amount = ctx.dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = ctx.spell.def.style });
@@ -432,7 +520,11 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const center = p.add(dir.mul(throw_dist));
             const dur = 5.0 + 0.5 * @as(f32, @floatFromInt(ctx.spell.rank -| 1));
 
-            _ = ctx.g.fields.spawnGroundZone(ctx.e, u.team, center, shroud_radius, dur, 0, 0, .magic);
+            ctx.g.fields.clearSlot(ctx.g, ctx.e, 1);
+            if (ctx.g.fields.spawnGroundZone(ctx.e, u.team, center, shroud_init_radius, dur, 0, 0, .magic)) |f_idx| {
+                ctx.g.fields.list[f_idx].slot = 1;
+            }
+            ctx.g.emit(.{ .area = .{ .p = center, .dir = dir.angle(), .radius = shroud_radius, .a = ctx.spell.def, .src = ctx.e } });
             dyn.pt[pt_shroud_center] = center;
             dyn.f[f_shroud_t] = dur;
 
@@ -449,6 +541,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         2 => {
             dyn.f[f_e_full_cd] = ctx.h.cd[2];
             const back_cursor = p.sub(dir.mul(400.0));
+            ctx.g.emit(.{ .area = .{ .p = p, .dir = dir.angle(), .radius = 150.0, .a = ctx.spell.def, .src = ctx.e, .variant = 1 } });
             _ = c.effect.dashUnit(ctx.g, ctx.e, .{
                 .cursor = back_cursor,
                 .range = 350.0,
@@ -464,7 +557,8 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             if (tgt.isNone()) return;
             const tp = c.posOf(ctx.g, tgt);
             const r_dir = c.dirTo(p, tp);
-            const dash_dist = p.dist(tp) + 220.0;
+            const dist_to_tgt = p.dist(tp);
+            const dash_dist = dist_to_tgt + 220.0;
             const dash_end = p.add(r_dir.mul(dash_dist));
 
             const hd = data.hero(ctx.h.kind);
@@ -474,7 +568,16 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
             _ = c.dashHit(ctx.g, ctx.e, dash_end, dash_dist, ctx.spell.def.speed, 110.0, ctx.spell.def, r1_dmg, .none, 0, 0, .cross_if_landable);
 
+            const hit_t = dist_to_tgt / @max(ctx.spell.def.speed, 1.0);
+            if (hit_t <= c.dt) {
+                ctx.g.emit(.{ .area = .{ .p = tp, .dir = r_dir.angle(), .radius = 160.0, .a = ctx.spell.def, .src = ctx.e, .variant = 1 } });
+            } else {
+                dyn.pt[pt_r1_hit] = tp;
+                dyn.f[f_r1_vfx_t] = hit_t;
+            }
+
             dyn.recast.arm(ctx.h.cd[3], 2.5, 2);
+            dyn.u[u_r2_ready] = 1;
             ctx.h.cd[3] = 0;
         },
         else => {},
@@ -482,12 +585,16 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 }
 
 pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *const comp.Unit, dealt: f32, flags: comp.DamageFlags) void {
-    _ = src;
     if (!flags.ability or flags.proc or dealt <= 0 or tu.kind != .hero) return;
     const dyn = c.dyn(h);
+    const ring_p = c.posOf(g, dst);
     dyn.u[u_ring_active] = 1;
-    dyn.pt[pt_ring_center] = c.posOf(g, dst);
+    dyn.pt[pt_ring_center] = ring_p;
     dyn.f[f_ring_t] = 4.0;
+    g.fields.clearSlot(g, src, 0);
+    if (g.fields.spawnGroundZone(src, c.teamOf(g, src), ring_p, passive_ring_radius, 4.0, 0, 0, .magic)) |f_idx| {
+        g.fields.list[f_idx].slot = 0;
+    }
 }
 
 pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
@@ -547,13 +654,22 @@ test "akali passive mark, Q tip slow, W shroud stealth+energy, E1/E2 flip, and R
     try c.std.testing.expect(hp_comp.hp < pre_kama_hp);
     try c.std.testing.expectEqual(@as(u8, 0), c.dynConst(h).u[u_kama_ready]);
 
-    // 2. W Twilight Shroud: energy restore, expanded max energy, stealth
+    // 2. W Twilight Shroud: energy restore, expanded max energy, stealth, expanding smoke field
     h.mp = 50;
     g.command(g.player, .{ .cast = .{ .slot = 1, .at = c.posOf(g, g.player) } });
     g.tick();
     try c.std.testing.expect(h.mp >= 130.0);
     try c.std.testing.expect(g.w.get(g.player, .stats).?.mp >= 299.0);
     try c.std.testing.expectEqual(comp.Stealth.invisible, g.w.get(g.player, .unit).?.stealth);
+    c.runSim(g, 0.35);
+    var w_expanded = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.owner.eql(g.player) and f.slot == 1 and f.radius >= shroud_radius - 1.0) {
+            w_expanded = true;
+            break;
+        }
+    }
+    try c.std.testing.expect(w_expanded);
 
     // 3. E1 Shuriken Flip -> E2 global dash
     g.teleport(enemy, .{ .x = 7100, .y = 7000 });
@@ -561,10 +677,12 @@ test "akali passive mark, Q tip slow, W shroud stealth+energy, E1/E2 flip, and R
     g.command(g.player, .{ .cast = .{ .slot = 2, .at = c.posOf(g, enemy) } });
     c.runSim(g, 0.6);
     try c.std.testing.expect(!c.dynConst(h).ent[ent_e_marked].isNone());
+    try c.std.testing.expectEqual(@as(u8, 1), c.dynConst(h).u[u_e_marked_active]);
     const pre_e2_hp = hp_comp.hp;
     g.command(g.player, .{ .cast = .{ .slot = 2, .at = c.posOf(g, enemy) } });
     c.runSim(g, 0.6);
     try c.std.testing.expect(hp_comp.hp < pre_e2_hp);
+    try c.std.testing.expectEqual(@as(u8, 0), c.dynConst(h).u[u_e_marked_active]);
 
     // 4. R1 Perfect Execution -> 2.5s R2 piercing execute
     g.teleport(enemy, .{ .x = c.posOf(g, g.player).x + 300, .y = c.posOf(g, g.player).y });
@@ -574,10 +692,12 @@ test "akali passive mark, Q tip slow, W shroud stealth+energy, E1/E2 flip, and R
     c.runSim(g, 0.4);
     try c.std.testing.expect(hp_comp.hp < pre_r1_hp);
     try c.std.testing.expect(c.dynConst(h).recast.active());
+    try c.std.testing.expectEqual(@as(u8, 1), c.dynConst(h).u[u_r2_ready]);
 
     const pre_r2_hp = hp_comp.hp;
     g.command(g.player, .{ .cast = .{ .slot = 3, .at = c.posOf(g, enemy) } });
     c.runSim(g, 0.4);
     try c.std.testing.expect(hp_comp.hp < pre_r2_hp);
     try c.std.testing.expect(!c.dynConst(h).recast.active());
+    try c.std.testing.expectEqual(@as(u8, 0), c.dynConst(h).u[u_r2_ready]);
 }

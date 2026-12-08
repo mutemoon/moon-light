@@ -39,7 +39,13 @@ void main() {
     // Glow keeps full chroma; glaze sits a step darker; dyed linen is faded, never a pure primary.
     vec3 team = in_team.rgb * (in_color.a > 0.02 ? 1.0 : 0.74);
     if (in_bones.w == FAM_linen) team = mix(vec3(dot(team, vec3(0.3, 0.5, 0.2))), team, 0.62) * 0.82;
-    v_color.rgb = mix(v_color.rgb, team, in_weights.w);
+    if (in_inst.z > 9.5) {
+        v_color.rgb = mix(v_color.rgb, in_team.rgb, clamp(in_inst.z - 10.0, 0.0, 1.0));
+    } else if (in_inst.z > 3.5) {
+        v_color.rgb = in_team.rgb;
+    } else {
+        v_color.rgb = mix(v_color.rgb, team, in_weights.w);
+    }
     v_mat = in_mat;
     v_bind = in_pos;
     v_inst = in_inst;

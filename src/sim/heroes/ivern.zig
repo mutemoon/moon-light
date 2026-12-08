@@ -9,6 +9,7 @@ const Game = c.Game;
 const Entity = c.Entity;
 const Vec2 = c.Vec2;
 const dt = c.dt;
+const style = @import("../../style.zig");
 
 const grove_channel_sec: f32 = 2.0;
 const camp_interact_range: f32 = 300.0;
@@ -51,6 +52,9 @@ const tag_brush: u8 = 83;
 const tag_e_seed: u8 = 84;
 const tag_r_cd_tracker: u8 = 85;
 const tag_daisy_order: u8 = 86;
+const tag_brush_seed: u8 = 87;
+const tag_q_dash_tether: u8 = 88;
+const tag_daisy_wave: u8 = 89;
 
 // Summon tag
 const tag_daisy: u8 = 11;
@@ -108,7 +112,7 @@ pub const def: data.HeroDef = .{
             .dmg = 80,
             .dmg_per = 45,
             .ap = 0.70,
-            .range = 1200,
+            .range = q_range,
             .radius = q_half_width,
             .speed = q_speed,
             .dtype = .magic,
@@ -121,7 +125,7 @@ pub const def: data.HeroDef = .{
             .name = "灌丛制造者",
             .desc = "至多充能 3 层的草丛生成技能；在草丛中及离开后 3 秒内，普攻附带额外魔法伤害。",
             .kind = .special,
-            .style = .grove,
+            .style = .zone_magic,
             .cd = 0.5,
             .mana = 30,
             .range = w_range,
@@ -323,7 +327,17 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.k
     const st = g.w.get(e, .stats) orelse return .{};
     const ri = c.rankIdx(h.rank[1], 5);
     const bonus = 20.0 + 7.5 * @as(f32, @floatFromInt(ri)) + 0.20 * st.ap;
-    return .{ .magic_bonus = bonus, .hit_style = .grove };
+    return .{ .magic_bonus = bonus, .hit_style = .zone_magic, .vfx_slot = 1, .vfx_variant = 1 };
+}
+
+fn applyTriggerseedShield(g: *Game, src: Entity, dst: Entity, amount: f32, dur: f32) void {
+    c.effect.shieldUnit(g, dst, amount, dur);
+    const b = g.w.get(dst, .buffs) orelse return;
+    for (&b.list) |*bx| {
+        if (bx.kind == .shield and bx.src.isNone() and bx.time > 0 and bx.value > 0) {
+            bx.src = src;
+        }
+    }
 }
 
 pub fn onMoveOrder(g: *Game, e: Entity, p: Vec2) bool {
@@ -363,6 +377,7 @@ pub fn onChannelEnd(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2, 
     if (g.fields.spawnGroundZone(e, u.team, cursor, 160.0, mature_t + 0.15, 0, 0, .magic)) |idx| {
         g.fields.list[idx].tag = tag_grove_growing;
         g.fields.list[idx].arm_t = @floatFromInt(camp);
+        g.fields.list[idx].no_vfx = true;
     }
 }
 
@@ -386,6 +401,48 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
     }
 }
 
+pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, _: Vec2) bool {
+    if (slot != 0 or h.rank[0] == 0 or h.kit.dyn.u[4] == 0) return false;
+    if (g.w.get(e, .mover)) |mv| if (mv.dash_t > 0) return false;
+    const rooted = findQRootedTarget(g, e);
+    if (rooted.isNone()) return false;
+    const b = g.w.get(e, .buffs) orelse return false;
+    if (c.effect.blocksDash(b)) return false;
+    const st = g.w.get(e, .stats) orelse return false;
+    const pos = c.posOf(g, e);
+    const tp = c.posOf(g, rooted);
+    const dist = pos.dist(tp);
+    const stop_r = @max(60.0, st.range - 25.0);
+    if (g.w.get(e, .pos)) |ep| ep.face = tp.sub(pos).angle();
+    if (dist > stop_r) {
+        const dash_to = tp.add(pos.sub(tp).norm().mul(stop_r));
+        if (c.effect.dashUnit(g, e, .{
+            .cursor = dash_to,
+            .range = dist - stop_r,
+            .speed = 1600.0,
+            .wall_mode = .cross_if_landable,
+        })) {
+            const dash_dur = @max(0.12, (dist - stop_r) / 1600.0);
+            if (g.w.get(e, .unit)) |u| {
+                if (g.fields.spawnTether(e, rooted, u.team, pos, 1400.0, dash_dur, 0, .magic)) |t_idx| {
+                    g.fields.list[t_idx].follow_owner = true;
+                    g.fields.list[t_idx].resolve_pull = false;
+                    g.fields.list[t_idx].slot = 0;
+                    g.fields.list[t_idx].tag = tag_q_dash_tether;
+                    g.fields.list[t_idx].no_vfx = true;
+                }
+            }
+            g.emit(.{ .area = .{ .p = pos, .dir = tp.sub(pos).angle(), .radius = 90.0, .a = &def.abilities[0], .src = e, .variant = 1 } });
+        }
+    }
+    removeMarker(b, e, tag_q_recast);
+    const base_cd = def.abilities[0].cooldown(h.rank[0], st.*);
+    h.cd[0] = if (h.kit.dyn.u[4] == 2) base_cd * 0.5 else base_cd;
+    h.cd_max[0] = base_cd;
+    h.kit.dyn.u[4] = 0;
+    return true;
+}
+
 pub fn special(ctx: c.kit_api.CastCtx) void {
     const g = ctx.g;
     const e = ctx.e;
@@ -395,28 +452,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.slot) {
         0 => {
-            // Q: Rootcaller or Recast Dash
-            const rooted = findQRootedTarget(g, e);
-            if (!rooted.isNone() and h.kit.dyn.u[4] != 0) {
-                const tp = c.posOf(g, rooted);
-                const dist = pos.dist(tp);
-                const stop_r = @max(60.0, ctx.stats.range - 25.0);
-                if (dist > stop_r) {
-                    const dash_to = tp.add(pos.sub(tp).norm().mul(stop_r));
-                    _ = c.effect.dashUnit(g, e, .{
-                        .cursor = dash_to,
-                        .range = dist - stop_r,
-                        .speed = 1600.0,
-                        .wall_mode = .cross_if_landable,
-                    });
-                }
-                if (g.w.get(e, .buffs)) |sb| removeMarker(sb, e, tag_q_recast);
-                const base_cd = ctx.spell.def.cooldown(ctx.spell.rank, ctx.stats);
-                h.cd[0] = if (h.kit.dyn.u[4] == 2) base_cd * 0.5 else base_cd;
-                h.cd_max[0] = base_cd;
-                h.kit.dyn.u[4] = 0;
-                return;
-            }
+            // Q: Rootcaller
             _ = c.fireBolt(g, e, ctx.cursor, ctx.spell.def, ctx.dmg, q_speed, q_range, q_half_width, false);
         },
         1 => {
@@ -427,10 +463,34 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const delta = ctx.cursor.sub(pos);
             const len = @min(delta.len(), w_range);
             const dst = g.nav.snap(pos.add(delta.norm().mul(len)));
-            if (g.fields.spawnGroundZone(e, u.team, dst, w_radius, w_dur, 0, 0, .magic)) |idx| {
-                g.fields.list[idx].tag = tag_brush;
+            const dist = pos.dist(dst);
+            const flight_dur: f32 = if (dist > 40.0) 0.24 else 0.15;
+            const sprout_dur: f32 = if (dist > 40.0) 0.44 else 0.15;
+            if (dist > 40.0) {
+                _ = c.projectile.spawnLinear(g, .{
+                    .src = e,
+                    .team = u.team,
+                    .start = pos,
+                    .dir = dst.sub(pos).norm(),
+                    .speed = @max(dist / flight_dur, 600.0),
+                    .range = dist,
+                    .width = 24.0,
+                    .dmg = 0,
+                    .flags = .{},
+                    .ability = ctx.spell.def,
+                    .color = style.vfx_pal.venom,
+                    .blockable = false,
+                    .reflectable = false,
+                    .arc_h = 85.0,
+                    .no_collide = true,
+                    .vfx_slot = 1,
+                    .vfx_variant = 0,
+                });
             }
-            g.fx(dst, .{ .kind = .ring, .dur = 0.35, .radius = w_radius, .color = ctx.spell.def.color });
+            if (g.fields.spawnGroundZone(e, u.team, dst, w_radius, sprout_dur, 0, 0, .magic)) |idx| {
+                g.fields.list[idx].tag = tag_brush_seed;
+                g.fields.list[idx].no_vfx = true;
+            }
         },
         2 => {
             // E: Triggerseed
@@ -454,15 +514,18 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
             const ri = c.rankIdx(ctx.spell.rank, 5);
             const shield_amt = 75.0 + 40.0 * @as(f32, @floatFromInt(ri)) + 0.50 * ctx.stats.ap;
-            c.effect.shieldUnit(g, target, shield_amt, e_dur);
-            if (g.fields.spawnGroundZone(target, u.team, c.posOf(g, target), e_radius, e_dur + dt * 3.0, 0, ctx.dmg, .magic)) |idx| {
-                g.fields.list[idx].follow_owner = true;
+            const tp = c.posOf(g, target);
+            applyTriggerseedShield(g, e, target, shield_amt, e_dur + dt);
+            g.emit(.{ .area = .{ .p = tp, .dir = 0, .radius = 120.0, .a = ctx.spell.def, .src = e, .variant = 2 } });
+            if (g.fields.spawnGroundZone(e, u.team, tp, e_radius, e_dur + dt * 3.0, 0, ctx.dmg, .magic)) |idx| {
+                g.fields.list[idx].target = target;
+                g.fields.list[idx].follow_target = true;
+                g.fields.list[idx].slot = 2;
                 g.fields.list[idx].tag = tag_e_seed;
                 g.fields.list[idx].arm_t = shield_amt;
                 g.fields.list[idx].heal = @floatFromInt(ctx.spell.rank);
                 g.fields.list[idx].cd_refund_slot = u.team;
             }
-            g.fx(c.posOf(g, target), .{ .kind = .ring, .dur = 0.3, .radius = 120, .color = ctx.spell.def.color });
         },
         3 => {
             // R: Daisy!
@@ -476,7 +539,10 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     const dst = g.nav.snap(ctx.cursor);
                     if (g.fields.spawnGroundZone(e, u.team, dst, 60.0, r_dur, 0, 0, .magic)) |idx| {
                         g.fields.list[idx].tag = tag_daisy_order;
+                        g.fields.list[idx].slot = 3;
+                        g.fields.list[idx].no_vfx = true;
                     }
+                    g.emit(.{ .area = .{ .p = dst, .dir = 0, .radius = 80.0, .a = ctx.spell.def, .src = e, .variant = 4 } });
                     if (g.w.get(daisy, .order)) |do| do.* = .{ .kind = .move, .point = dst };
                 }
                 return;
@@ -514,12 +580,13 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const full_cd = ctx.spell.def.cooldown(ctx.spell.rank, ctx.stats);
             if (g.fields.spawnGroundZone(e, u.team, spawn_p, 10, full_cd, 0, 0, .magic)) |idx| {
                 g.fields.list[idx].tag = tag_r_cd_tracker;
+                g.fields.list[idx].no_vfx = true;
             }
             h.cd[3] = 0;
             h.kit.dyn.u[2] = 0;
             h.kit.dyn.u[3] = 0;
             h.kit.dyn.u[5] = 1;
-            g.fx(spawn_p, .{ .kind = .burst, .dur = 0.45, .radius = 180, .color = ctx.spell.def.color });
+            g.emit(.{ .area = .{ .p = spawn_p, .dir = dir.angle(), .radius = 180.0, .a = ctx.spell.def, .src = e, .variant = 0 } });
         },
         else => {},
     }
@@ -617,6 +684,21 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                     f.dur = 60.0;
                 }
             },
+            tag_brush_seed => if (f.owner.eql(e)) {
+                if (f.dur > 0.25 and f.left <= f.dur - 0.24 and f.tick_acc == 0) {
+                    f.tick_acc = 1.0;
+                    g.emit(.{ .area = .{ .p = f.p, .dir = 0, .radius = 45.0, .a = &def.abilities[1], .src = e, .variant = 1 } });
+                }
+                if (f.left <= dt * 2.5) {
+                    f.tag = tag_brush;
+                    f.slot = 1;
+                    f.no_vfx = false;
+                    f.tick_acc = 0;
+                    f.left = w_dur;
+                    f.dur = w_dur;
+                    g.emit(.{ .area = .{ .p = f.p, .dir = 0, .radius = w_radius, .a = &def.abilities[1], .src = e, .variant = 0 } });
+                }
+            },
             tag_brush => if (f.owner.eql(e)) {
                 if (g.fog and !g.inSight(f.team, f.p)) {
                     f.* = .{};
@@ -633,25 +715,41 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                     }
                 }
             },
-            tag_e_seed => if (f.cd_refund_slot == u.team and f.left <= dt * 3.5) {
-                const center = if (g.aliveUnit(f.owner) != null) c.posOf(g, f.owner) else f.p;
-                const rank: u8 = @intFromFloat(@round(f.heal));
-                const slow_amt = 0.40 + 0.05 * @as(f32, @floatFromInt(c.rankIdx(rank, 5)));
-                const targets = c.effect.queryCircle(g, e, u.team, center, e_radius, .{});
-                var hit_heroes: u8 = 0;
-                for (targets.slice()) |dst| {
-                    if (g.w.get(dst, .unit)) |tu| {
-                        if (tu.kind == .hero) hit_heroes += 1;
+            tag_e_seed => if (f.owner.eql(e)) {
+                const center = if (g.aliveUnit(f.target) != null) c.posOf(g, f.target) else f.p;
+                if (f.left <= 0.38 + dt * 3.5 and f.tick_acc == 0) {
+                    f.tick_acc = 1.0;
+                    g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = e_radius, .a = &def.abilities[2], .src = e, .variant = 1 } });
+                }
+                if (f.left <= dt * 3.5) {
+                    const rank: u8 = @intFromFloat(@round(f.heal));
+                    const slow_amt = 0.40 + 0.05 * @as(f32, @floatFromInt(c.rankIdx(rank, 5)));
+                    const targets = c.effect.queryCircle(g, e, u.team, center, e_radius, .{});
+                    var hit_heroes: u8 = 0;
+                    for (targets.slice()) |dst| {
+                        if (g.w.get(dst, .unit)) |tu| {
+                            if (tu.kind == .hero) hit_heroes += 1;
+                        }
+                        g.hit(.{ .src = e, .dst = dst, .amount = f.dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = def.abilities[2].style });
+                        _ = c.effect.applyCc(g, e, dst, .slow, e_dur, slow_amt);
                     }
-                    g.hit(.{ .src = e, .dst = dst, .amount = f.dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = def.abilities[2].style });
-                    _ = c.effect.applyCc(g, e, dst, .slow, e_dur, slow_amt);
+                    g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = e_radius, .a = &def.abilities[2], .src = e, .variant = 0 } });
+                    if (hit_heroes == 0 and g.aliveUnit(f.target) != null) {
+                        const has_shield = if (g.w.get(f.target, .buffs)) |tb| blk: {
+                            var found = false;
+                            for (&tb.list) |*bx| {
+                                if (bx.kind == .shield and bx.src.eql(e) and bx.time > 0 and bx.value > 0) {
+                                    bx.* = .{};
+                                    found = true;
+                                }
+                            }
+                            if (found) tb.settle();
+                            break :blk found;
+                        } else false;
+                        if (has_shield) applyTriggerseedShield(g, e, f.target, f.arm_t, e_dur);
+                    }
+                    f.* = .{};
                 }
-                g.fx(center, .{ .kind = .ring, .dur = 0.35, .radius = e_radius, .color = def.abilities[2].color });
-                if (hit_heroes == 0 and g.aliveUnit(f.owner) != null) {
-                    const has_shield = if (g.w.get(f.owner, .health)) |ohp| ohp.shield > 0 else false;
-                    if (has_shield) c.effect.shieldUnit(g, f.owner, f.arm_t, e_dur);
-                }
-                f.* = .{};
             },
             else => {},
         }
@@ -693,15 +791,28 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                     }
                     const db = g.w.get(daisy, .buffs);
                     const on_smash_cd = if (db) |dbb| findMarker(dbb, e, tag_smash_cd) != null else false;
+                    const d_pos = c.posOf(g, daisy);
+                    const d_dir = c.dirTo(d_pos, c.posOf(g, dat.target));
                     if (h.kit.dyn.u[2] >= 3 and !on_smash_cd) {
                         h.kit.dyn.u[2] = 0;
                         if (db) |dbb| addMarker(dbb, e, tag_smash_cd, r_smash_cd);
-                        const d_pos = c.posOf(g, daisy);
-                        const d_dir = c.dirTo(d_pos, c.posOf(g, dat.target));
                         const ri = c.rankIdx(h.rank[3], 3);
                         const smash_dmg = ([3]f32{ 90, 140, 190 })[ri] + 0.50 * st.ap;
                         _ = c.rectHit(g, e, d_pos, d_dir.angle(), r_smash_range, r_smash_half_width, &def.abilities[3], smash_dmg, .knockup, 1.0, 0);
-                        g.fx(d_pos, .{ .kind = .beam, .dur = 0.35, .radius = r_smash_half_width, .color = def.abilities[3].color, .to = d_pos.add(d_dir.mul(r_smash_range)) });
+                        g.emit(.{ .area = .{ .p = d_pos, .dir = d_dir.angle(), .radius = r_smash_half_width, .a = &def.abilities[3], .src = e, .variant = 1 } });
+                        if (g.fields.spawnGroundZone(e, u.team, d_pos, r_smash_range * 0.5, 1.15, 0, 0, .magic)) |widx| {
+                            g.fields.list[widx].shape = .segment;
+                            g.fields.list[widx].p = d_pos;
+                            g.fields.list[widx].p2 = d_pos.add(d_dir.mul(r_smash_range));
+                            g.fields.list[widx].half_width = r_smash_half_width;
+                            g.fields.list[widx].dir = d_dir.angle();
+                            g.fields.list[widx].tag = tag_daisy_wave;
+                            g.fields.list[widx].slot = 3;
+                        }
+                    } else if (!on_smash_cd and (h.kit.dyn.u[2] == 1 or h.kit.dyn.u[2] == 2)) {
+                        const tp = c.posOf(g, dat.target);
+                        const stack_p = tp.sub(d_dir.mul(@min(d_pos.dist(tp) * 0.25, 45.0)));
+                        g.emit(.{ .area = .{ .p = stack_p, .dir = d_dir.angle(), .radius = 90.0, .a = &def.abilities[3], .src = e, .variant = h.kit.dyn.u[2] + 1 } });
                     }
                 }
             } else if (dat.anim < 0.8) {
@@ -754,11 +865,22 @@ test "ivern: passive camp grove, Q root + recast dash, W brush + bonus AA, E shi
     g.tick();
     try std.testing.expectEqual(@as(u8, 3), h.spell.charges[1].charges);
     g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6400, .y = 7000 } } });
-    c.runSim(g, 0.5);
+    c.runSim(g, 0.55);
     try std.testing.expectEqual(@as(u8, 2), h.spell.charges[1].charges);
     try std.testing.expect(empoweredAttack(g, p, h));
     const mod = modifyBasicAttack(g, p, h, foe);
     try std.testing.expect(mod.magic_bonus >= 45.0);
+    try std.testing.expectEqual(@as(u8, 1), mod.vfx_slot);
+    try std.testing.expectEqual(@as(u8, 1), mod.vfx_variant);
+    const brush_idx = findFieldByTag(g, p, tag_brush).?;
+    try std.testing.expectEqual(@as(u8, 1), g.fields.list[brush_idx].slot);
+
+    // 1b. W ranged lob waits 0.44s (flight + ground seed pulse) before sprouting brush
+    g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6700, .y = 7000 } } });
+    c.runSim(g, 0.45);
+    try std.testing.expect(findFieldByTag(g, p, tag_brush_seed) != null);
+    c.runSim(g, 0.35);
+    try std.testing.expect(findFieldByTag(g, p, tag_brush_seed) == null);
 
     // 2. E Triggerseed on self with no enemy in 500 -> re-applies shield after 2s
     h.mp = g.w.get(p, .stats).?.mp;
@@ -767,8 +889,15 @@ test "ivern: passive camp grove, Q root + recast dash, W brush + bonus AA, E shi
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6400, .y = 7000 } } });
     c.runSim(g, 0.2);
     try std.testing.expect(g.w.get(p, .health).?.shield > 0);
+    const e_idx = findFieldByTag(g, p, tag_e_seed).?;
+    try std.testing.expectEqual(@as(u8, 2), g.fields.list[e_idx].slot);
     c.runSim(g, 2.2);
     try std.testing.expect(g.w.get(p, .health).?.shield > 0);
+    var has_src_shield = false;
+    for (g.w.get(p, .buffs).?.list) |bx| {
+        if (bx.kind == .shield and bx.src.eql(p) and bx.time > 0) has_src_shield = true;
+    }
+    try std.testing.expect(has_src_shield);
 
     // 3. E Triggerseed near enemy -> explodes for damage + slow
     g.teleport(foe, .{ .x = 6650, .y = 7000 });
@@ -803,6 +932,23 @@ test "ivern: passive camp grove, Q root + recast dash, W brush + bonus AA, E shi
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 6900, .y = 7200 } } });
     c.runSim(g, 0.3);
     try std.testing.expect(g.aliveUnit(daisy) != null);
+    const order_idx = findFieldByTag(g, p, tag_daisy_order).?;
+    try std.testing.expectEqual(@as(u8, 3), g.fields.list[order_idx].slot);
+
+    // Daisy 3rd-hit rock wave knocks up foe
+    g.teleport(foe, c.posOf(g, daisy).add(.{ .x = 120, .y = 0 }));
+    if (g.w.get(daisy, .order)) |do| do.* = .{ .kind = .attack, .target = foe };
+    g.fields.list[order_idx] = .{};
+    var saw_knockup = false;
+    const smash_end = g.time + 3.2;
+    while (g.time < smash_end) {
+        g.tick();
+        if (g.w.get(foe, .buffs).?.has(.knockup)) {
+            saw_knockup = true;
+            break;
+        }
+    }
+    try std.testing.expect(saw_knockup);
 
     // 6. Passive: plant grove on a non-epic monster camp and free it
     const monster_p = c.posOf(g, p).add(.{ .x = 120, .y = 0 });

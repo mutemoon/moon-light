@@ -60,7 +60,7 @@ pub const def: data.HeroDef = .{
             .name = "寒冰闪耀",
             .desc = "发射穿刺冰球减速并施加「冰冷」，再按 Q 引爆造成范围魔法伤害与眩晕",
             .kind = .special,
-            .style = .bolt_magic,
+            .style = .zone_magic,
             .cd = 11,
             .cd_per = 1,
             .mana = 80,
@@ -180,17 +180,15 @@ fn detonateQ(g: *Game, e: Entity, h: *comp.Hero, at: Vec2) void {
 
 fn stopStorm(g: *Game, e: Entity, h: *comp.Hero, bonus_tick: bool) void {
     if (h.kit.dyn.u[3] == 0) return;
-    const fidx: usize = h.kit.dyn.u[4];
     const storm_pos = h.kit.dyn.pt[0];
     const elapsed = h.kit.dyn.f[2];
+    const cur_r = r_min_r + (r_max_r - r_min_r) * @min(1.0, elapsed / r_grow_time);
     h.kit.dyn.u[3] = 0;
+    h.kit.dyn.u[6] = 0;
     h.kit.dyn.f[2] = 0;
     h.kit.dyn.f[3] = 0;
 
-    if (fidx < g.fields.list.len) {
-        const f = &g.fields.list[fidx];
-        if (f.kind == .ground_zone and f.owner.eql(e)) f.* = .{};
-    }
+    g.fields.clearSlot(g, e, 3);
 
     const r_rank = @max(@as(u8, 1), h.rank[3]);
     const st = g.w.get(e, .stats) orelse return;
@@ -198,6 +196,7 @@ fn stopStorm(g: *Game, e: Entity, h: *comp.Hero, bonus_tick: bool) void {
     if (bonus_tick and elapsed >= r_grow_time) {
         dealStormTick(g, e, h, st.*, ra, storm_pos, r_max_r, true);
     }
+    g.emit(.{ .area = .{ .p = storm_pos, .dir = 0, .radius = cur_r, .a = ra, .src = e, .variant = 3 } });
     h.cd[3] = ra.cooldown(r_rank, st.*);
     h.cd_max[3] = h.cd[3];
 }
@@ -210,7 +209,7 @@ fn dealStormTick(g: *Game, e: Entity, h: *const comp.Hero, st: data.Stats, ra: *
     const base_slow = 0.20 + 0.10 * @as(f32, @floatFromInt(r_rank - 1));
     const slow_amt = if (full) base_slow * 1.5 else base_slow;
 
-    g.emit(.{ .area = .{ .p = storm_pos, .dir = 0, .radius = radius, .a = ra, .src = e } });
+    g.emit(.{ .area = .{ .p = storm_pos, .dir = 0, .radius = radius, .a = ra, .src = e, .variant = if (full) @as(u8, 1) else 0 } });
     const hits = c.effect.queryCircle(g, e, u.team, storm_pos, radius, .{});
     for (hits.slice()) |dst| {
         g.hit(.{ .src = e, .dst = dst, .amount = tick_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = ra.style });
@@ -309,24 +308,22 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             h.kit.dyn.u[1] = 0;
             h.kit.dyn.u[2] = ctx.spell.rank;
             h.kit.dyn.f[1] = a.range + 1.0;
+            h.kit.dyn.pt[2] = my_pos;
         },
         1 => {
+            g.fields.clearSlot(g, e, 1);
             const to = ctx.cursor.sub(my_pos);
             const dir = c.dirTo(my_pos, ctx.cursor);
             const center = g.nav.snap(my_pos.add(dir.mul(@min(to.len(), a.range))));
             const perp = Vec2.init(-dir.y, dir.x);
             const r_idx = c.rankIdx(ctx.spell.rank, 5);
             const wall_width = 600.0 + 50.0 * @as(f32, @floatFromInt(r_idx));
-            const count: usize = 4 + r_idx;
-            const span = @max(0.0, wall_width - 2.0 * w_pillar_r);
+            const half_w = wall_width * 0.5;
+            const p_start = center.sub(perp.mul(half_w));
+            const p_end = center.add(perp.mul(half_w));
 
-            var pillars: [8]Vec2 = undefined;
-            for (0..count) |i| {
-                const frac: f32 = if (count <= 1) 0.5 else @as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(count - 1));
-                const offset = (frac - 0.5) * span;
-                const p_pos = center.add(perp.mul(offset));
-                pillars[i] = p_pos;
-                _ = g.fields.spawnTerrainWall(g, e, u.team, p_pos, w_pillar_r, w_dur);
+            if (g.fields.spawnTerrainWallSegment(g, e, u.team, p_start, p_end, w_pillar_r, w_dur)) |fidx| {
+                g.fields.list[fidx].slot = 1;
             }
 
             var uq = g.w.query(&.{ .unit, .pos, .health, .mover });
@@ -334,26 +331,27 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 const tu = ur.get(.unit);
                 if (!tu.alive or tu.kind.structure() or c.kits.realmIsolated(g, e, ur.e)) continue;
                 const up = ur.get(.pos).p;
-                var hit_wall = false;
-                for (pillars[0..count]) |pp| {
-                    if (up.dist(pp) <= w_pillar_r + tu.radius) {
-                        hit_wall = true;
-                        break;
-                    }
-                }
-                if (!hit_wall) continue;
+                if (Vec2.segDist(up, p_start, p_end) > w_pillar_r + tu.radius) continue;
                 const side: f32 = if (up.sub(center).dot(dir) >= 0) -1.0 else 1.0;
                 const push_origin = up.add(dir.mul(side * 60.0));
                 c.effect.displaceUnit(g, ur.e, push_origin, w_pillar_r + 25.0);
             }
-            g.emit(.{ .area = .{ .p = center, .dir = dir.angle(), .radius = wall_width * 0.5, .a = a, .src = e } });
+            h.kit.dyn.f[5] = w_dur;
+            h.kit.dyn.f[6] = perp.angle();
+            h.kit.dyn.f[7] = half_w;
+            h.kit.dyn.u[7] = 0;
+            h.kit.dyn.pt[1] = center;
+            for ([_]f32{ -0.78, -0.39, 0.0, 0.39, 0.78 }) |frac| {
+                g.emit(.{ .area = .{ .p = center.add(perp.mul(half_w * frac)), .dir = dir.angle(), .radius = w_pillar_r, .a = a, .src = e } });
+            }
         },
         2 => {
             var target = pickTargetNearCursor(g, e, my_pos, ctx.cursor, a.range + 60.0);
             if (target.isNone()) target = c.nearestEnemy(g, e, my_pos, a.range);
             if (target.isNone()) return;
-            const final_dmg = if (isChilled(g, e, target)) ctx.dmg * 2.0 else ctx.dmg;
-            _ = c.projectile.spawnHoming(g, .{
+            const chilled = isChilled(g, e, target);
+            const final_dmg = if (chilled) ctx.dmg * 2.0 else ctx.dmg;
+            const bolt = c.projectile.spawnHoming(g, .{
                 .src = e,
                 .team = u.team,
                 .start = my_pos,
@@ -361,11 +359,17 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .speed = a.speed,
                 .dmg = final_dmg,
                 .dtype = .magic,
-                .flags = .{ .ability = true },
+                .flags = .{ .ability = true, .crit = chilled },
                 .ability = a,
                 .color = a.color,
                 .size = 24,
             });
+            h.kit.dyn.ent[1] = bolt;
+            h.kit.dyn.ent[2] = target;
+            h.kit.dyn.u[5] = if (chilled) 1 else 0;
+            const t_pos = c.posOf(g, target);
+            h.kit.dyn.pt[3] = t_pos;
+            h.kit.dyn.f[4] = t_pos.dist(my_pos);
         },
         3 => {
             if (h.kit.dyn.u[3] == 1) stopStorm(g, e, h, false);
@@ -373,8 +377,10 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const dir = c.dirTo(my_pos, ctx.cursor);
             const storm_pos = my_pos.add(dir.mul(@min(to.len(), a.range)));
             const fidx = g.fields.spawnGroundZone(e, u.team, storm_pos, r_min_r, 60.0, r_tick_interval, 0.0, .magic) orelse return;
+            g.fields.list[fidx].slot = 3;
             h.kit.dyn.u[3] = 1;
             h.kit.dyn.u[4] = @intCast(fidx);
+            h.kit.dyn.u[6] = 0;
             h.kit.dyn.f[2] = 0;
             h.kit.dyn.f[3] = 0;
             h.kit.dyn.pt[0] = storm_pos;
@@ -431,6 +437,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     // Q pass-through chill/slow & auto-detonate at max range
     if (h.kit.dyn.u[0] == 1) {
         const orb = h.kit.dyn.ent[0];
+        const qa = &data.hero(h.kind).abilities[0];
         if (!orb.isNone()) {
             if (g.w.get(orb, .proj)) |p| {
                 const seen = h.kit.dyn.u[1];
@@ -443,8 +450,10 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                     }
                     h.kit.dyn.u[1] = nh;
                 }
+                const opos = c.posOf(g, orb);
+                h.kit.dyn.pt[2] = opos.add(p.dir.mul(@min(p.speed * c.dt, @max(0.0, p.left))));
                 if (p.left <= 0) {
-                    detonateQ(g, e, h, c.posOf(g, orb));
+                    detonateQ(g, e, h, opos);
                 } else if (p.left >= h.kit.dyn.f[1] - 0.001) {
                     h.kit.dyn.u[0] = 0;
                     h.kit.dyn.ent[0] = .none;
@@ -453,6 +462,8 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                 } else {
                     h.kit.dyn.f[1] = p.left;
                 }
+            } else if (h.kit.dyn.f[1] > 0 and h.kit.dyn.f[1] <= qa.speed * c.dt * 1.1) {
+                detonateQ(g, e, h, h.kit.dyn.pt[2]);
             } else {
                 h.kit.dyn.u[0] = 0;
                 h.kit.dyn.ent[0] = .none;
@@ -461,6 +472,47 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             }
         } else {
             h.kit.dyn.u[0] = 0;
+        }
+    }
+
+    // E impact burst (standard vs Chilled 2x crit starburst)
+    if (!h.kit.dyn.ent[1].isNone()) {
+        const e_bolt = h.kit.dyn.ent[1];
+        const tgt = h.kit.dyn.ent[2];
+        if (g.w.get(e_bolt, .pos)) |ep| {
+            if (!tgt.isNone()) if (g.w.get(tgt, .pos)) |tp| {
+                h.kit.dyn.pt[3] = tp.p;
+                h.kit.dyn.f[4] = ep.p.dist(tp.p);
+            };
+        } else {
+            if (!tgt.isNone() and h.kit.dyn.f[4] <= 180.0) {
+                const hit_p = if (g.w.get(tgt, .pos)) |tp| tp.p else h.kit.dyn.pt[3];
+                const ea = &data.hero(h.kind).abilities[2];
+                const dir_ang = c.dirTo(c.posOf(g, e), hit_p).angle();
+                g.emit(.{ .area = .{ .p = hit_p, .dir = dir_ang, .radius = 160.0, .a = ea, .src = e, .variant = h.kit.dyn.u[5] } });
+            }
+            h.kit.dyn.ent[1] = .none;
+            h.kit.dyn.ent[2] = .none;
+            h.kit.dyn.u[5] = 0;
+            h.kit.dyn.f[4] = 0;
+        }
+    }
+
+    // W Crystallize melt burst as crystals sink
+    if (h.kit.dyn.f[5] > 0) {
+        h.kit.dyn.f[5] -= c.dt;
+        if (h.kit.dyn.f[5] <= 0.22 and h.kit.dyn.u[7] == 0) {
+            h.kit.dyn.u[7] = 1;
+            const wa = &data.hero(h.kind).abilities[1];
+            const perp = Vec2.fromAngle(h.kit.dyn.f[6]);
+            const face_dir = h.kit.dyn.f[6] - std.math.pi * 0.5;
+            for ([_]f32{ -0.78, -0.39, 0.0, 0.39, 0.78 }) |frac| {
+                g.emit(.{ .area = .{ .p = h.kit.dyn.pt[1].add(perp.mul(h.kit.dyn.f[7] * frac)), .dir = face_dir, .radius = w_pillar_r, .a = wa, .src = e, .variant = 1 } });
+            }
+        }
+        if (h.kit.dyn.f[5] <= 0) {
+            h.kit.dyn.f[5] = 0;
+            h.kit.dyn.u[7] = 0;
         }
     }
 
@@ -488,6 +540,12 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         if (fidx < g.fields.list.len and g.fields.list[fidx].kind == .ground_zone and g.fields.list[fidx].owner.eql(e)) {
             g.fields.list[fidx].radius = cur_r;
             g.fields.list[fidx].left = 1.0;
+        }
+
+        if (full and h.kit.dyn.u[6] == 0) {
+            h.kit.dyn.u[6] = 1;
+            const ra = &data.hero(h.kind).abilities[3];
+            g.emit(.{ .area = .{ .p = storm_pos, .dir = 0, .radius = r_max_r, .a = ra, .src = e, .variant = 2 } });
         }
 
         h.kit.dyn.f[3] += c.dt;
@@ -562,6 +620,18 @@ test "anivia Q2 stuns and chills, E deals double damage to chilled target" {
     c.runSim(g, 0.7);
     const chilled_dmg = hp_before_e2 - g.w.get(foe, .health).?.hp;
     try std.testing.expect(chilled_dmg > unchilled_dmg * 1.8);
+
+    // Wait for Q CD, then verify Q auto-detonates at max range (1100 units)
+    c.runSim(g, 11.5);
+    const p_pos = c.posOf(g, p);
+    const far_pos = Vec2.init(p_pos.x + 1120.0, p_pos.y);
+    g.teleport(foe, far_pos);
+    g.tick();
+    const hp_before_far_q = g.w.get(foe, .health).?.hp;
+    g.command(p, .{ .cast = .{ .slot = 0, .at = far_pos } });
+    c.runSim(g, 1.55);
+    try std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_far_q - 80);
+    try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
 }
 
 test "anivia W spawns terrain wall and R grows to chill and slow" {
@@ -577,10 +647,22 @@ test "anivia W spawns terrain wall and R grows to chill and slow" {
     g.command(p, .{ .cast = .{ .slot = 1, .at = wall_pos } });
     c.runSim(g, 0.4);
     try std.testing.expect(!g.nav.walkable(wall_pos));
+    var w_slot_ok = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .terrain_wall and f.owner.eql(p)) {
+            try std.testing.expectEqual(@as(u8, 1), f.slot);
+            w_slot_ok = true;
+        }
+    }
+    try std.testing.expect(w_slot_ok);
 
     const hp0 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });
-    c.runSim(g, 2.1);
+    c.runSim(g, 0.3);
+    const r_fidx: usize = g.w.get(p, .hero).?.kit.dyn.u[4];
+    try std.testing.expectEqual(@as(u8, 3), g.fields.list[r_fidx].slot);
+    c.runSim(g, 1.8);
+    try std.testing.expectEqual(@as(u8, 1), g.w.get(p, .hero).?.kit.dyn.u[6]);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp0 - 80);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
 
@@ -588,6 +670,7 @@ test "anivia W spawns terrain wall and R grows to chill and slow" {
     g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });
     g.tick();
     try std.testing.expectEqual(@as(u8, 0), g.w.get(p, .hero).?.kit.dyn.u[3]);
+    try std.testing.expectEqual(@as(u8, 0), g.w.get(p, .hero).?.kit.dyn.u[6]);
     try std.testing.expect(g.w.get(p, .hero).?.cd[3] > 0.5);
 }
 

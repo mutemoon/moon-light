@@ -1,5 +1,6 @@
 //! Ziggs (吉格斯) — artillery demolitionist with Short Fuse bonus magic/structure autos, 2-bounce Q, knockback/self-blast W, 11-mine E, and long-range R.
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 const std = c.std;
 const Vec2 = c.Vec2;
 const Game = c.Game;
@@ -15,22 +16,29 @@ const q_total_max: f32 = 1400.0;
 const q_speed: f32 = 1700.0;
 const q_detect_radius: f32 = 75.0;
 const q_explode_radius: f32 = 150.0;
+const q_bounce1_arc: f32 = 2.2;
+const q_bounce2_arc: f32 = 1.1;
+const q_bounce3_arc: f32 = 0.55;
 
 const w_range: f32 = 1000.0;
 const w_radius: f32 = 275.0;
 const w_fuse_dur: f32 = 4.0;
+const w_throw_dur: f32 = 0.14;
 const w_knockback: f32 = 320.0;
 const w_self_dash: f32 = 480.0;
 
 const e_range: f32 = 900.0;
 const e_mine_radius: f32 = 70.0;
 const e_arm_time: f32 = 0.25;
+const e_throw_dur: f32 = 0.20;
 const e_duration: f32 = 10.0;
 const e_slow_dur: f32 = 1.5;
+const e_mine_tag: u8 = 2;
 
 const r_range: f32 = 5000.0;
 const r_outer_radius: f32 = 525.0;
 const r_inner_radius: f32 = 260.0;
+const r_arc_h: f32 = 9.0;
 
 pub const def: data.HeroDef = .{
     .name = "吉格斯",
@@ -146,12 +154,51 @@ fn clampToRange(origin: Vec2, cursor: Vec2, max_range: f32) Vec2 {
     return origin.add(d.mul(max_range / len));
 }
 
+fn spawnQSegment(g: *Game, e: Entity, team: u8, from: Vec2, dir: Vec2, seg_dist: f32, arc_h: f32) Entity {
+    const q_def = &def.abilities[0];
+    return c.projectile.spawnLinear(g, .{
+        .src = e,
+        .team = team,
+        .start = from,
+        .dir = dir,
+        .speed = q_speed,
+        .range = seg_dist,
+        .width = q_detect_radius,
+        .dmg = 0,
+        .dtype = .magic,
+        .ability = q_def,
+        .color = q_def.color,
+        .size = 38,
+        .blockable = true,
+        .reflectable = false,
+        .arc_h = arc_h,
+        .no_collide = true,
+    });
+}
+
 fn explodeQ(g: *Game, e: Entity, h: *comp.Hero, at: Vec2, dmg: f32) void {
     const q_def = &def.abilities[0];
     _ = c.circleHit(g, e, at, q_explode_radius, q_def, dmg, .none, 0, 0, .{});
-    g.fx(at, .{ .kind = .burst, .dur = 0.28, .radius = q_explode_radius, .color = q_def.color });
+    g.emit(.{ .area = .{ .p = at, .dir = 0, .radius = q_explode_radius, .a = q_def, .src = e, .variant = 0 } });
     h.kit.dyn.u[0] = 0;
+    h.kit.dyn.ent[0] = .none;
     h.spell.alt_cd[1] = 0;
+}
+
+fn armSatchelW(g: *Game, e: Entity, h: *comp.Hero, team: u8, w_pos: Vec2) void {
+    const w_def = &def.abilities[1];
+    g.fields.clearSlot(g, e, 1);
+    if (g.fields.spawnGroundZone(e, team, w_pos, w_radius, h.spell.alt_cd[2], 0, 0, .magic)) |idx| {
+        g.fields.list[idx].slot = 1;
+    }
+    g.fx(w_pos, .{
+        .kind = .telegraph_ring,
+        .dur = h.spell.alt_cd[2],
+        .radius = w_radius,
+        .team = team,
+        .color = style.vfx_pal.flame,
+    });
+    g.emit(.{ .area = .{ .p = w_pos, .dir = 0, .radius = w_radius, .a = w_def, .src = e, .variant = 1 } });
 }
 
 fn detonateW(g: *Game, e: Entity, h: *comp.Hero) void {
@@ -160,6 +207,16 @@ fn detonateW(g: *Game, e: Entity, h: *comp.Hero) void {
     const w_pos = Vec2.init(h.spell.charges[2].timer, h.spell.charges[2].recharge);
     const dmg = h.spell.charges[3].timer;
     const full_cd = h.spell.charges[3].recharge;
+
+    g.fields.clearSlot(g, e, 1);
+    if (!h.kit.dyn.ent[2].isNone() and g.w.get(h.kit.dyn.ent[2], .proj) != null) g.w.kill(h.kit.dyn.ent[2]);
+    var fq = g.w.query(&.{ .fx, .pos });
+    while (fq.next()) |fr| {
+        const fc = fr.get(.fx);
+        if (fc.kind == .telegraph_ring and fc.radius == w_radius and fr.get(.pos).p.dist(w_pos) < 5.0) {
+            g.w.kill(fr.e);
+        }
+    }
 
     const targets = c.effect.queryCircle(g, e, team, w_pos, w_radius, .{});
     for (targets.slice()) |dst| {
@@ -180,24 +237,41 @@ fn detonateW(g: *Game, e: Entity, h: *comp.Hero) void {
         });
     }
 
-    g.fx(w_pos, .{ .kind = .burst, .dur = 0.35, .radius = w_radius, .color = w_def.color });
+    g.emit(.{ .area = .{ .p = w_pos, .dir = 0, .radius = w_radius, .a = w_def, .src = e, .variant = 0 } });
     h.kit.dyn.u[1] = 0;
+    h.kit.dyn.u[4] = 0;
+    h.kit.dyn.f[0] = 0;
+    h.kit.dyn.ent[2] = .none;
     h.spell.alt_cd[2] = 0;
     h.cd[1] = full_cd;
     h.cd_max[1] = full_cd;
 }
 
-fn spawnMinefield(g: *Game, e: Entity, team: u8, center: Vec2, dmg: f32, slow_amt: f32, color: [3]f32) void {
-    _ = g.fields.spawnTrap(e, team, center, e_mine_radius, e_arm_time, e_duration, dmg, .magic, .slow, e_slow_dur, slow_amt, 1);
+fn minePos(center: Vec2, idx: usize) Vec2 {
+    if (idx == 0) return center;
     const tau = std.math.pi * 2.0;
-    for (0..5) |i| {
-        const fi: f32 = @floatFromInt(i);
-        const inner_p = center.add(Vec2.fromAngle(fi * tau / 5.0).mul(105.0));
-        _ = g.fields.spawnTrap(e, team, inner_p, e_mine_radius, e_arm_time, e_duration, dmg, .magic, .slow, e_slow_dur, slow_amt, 1);
-        const outer_p = center.add(Vec2.fromAngle((fi + 0.5) * tau / 5.0).mul(200.0));
-        _ = g.fields.spawnTrap(e, team, outer_p, e_mine_radius, e_arm_time, e_duration, dmg, .magic, .slow, e_slow_dur, slow_amt, 1);
+    if (idx <= 5) {
+        const fi: f32 = @floatFromInt(idx - 1);
+        return center.add(Vec2.fromAngle(fi * tau / 5.0).mul(105.0));
     }
-    g.fx(center, .{ .kind = .ring, .dur = e_duration, .radius = 250.0, .color = color });
+    const fi: f32 = @floatFromInt(idx - 6);
+    return center.add(Vec2.fromAngle((fi + 0.5) * tau / 5.0).mul(200.0));
+}
+
+fn spawnMinefield(g: *Game, e: Entity, h: *comp.Hero, team: u8, center: Vec2, dmg: f32, slow_amt: f32) void {
+    g.fields.clearSlot(g, e, 2);
+    for (0..11) |idx| {
+        const mp = minePos(center, idx);
+        // Pass dmg=0 so field.tickTrap applies slow/removal while ziggs.tick deals AoE damage with .zone_magic style.
+        if (g.fields.spawnTrap(e, team, mp, e_mine_radius, e_arm_time, e_duration, 0, .magic, .slow, e_slow_dur, slow_amt, e_mine_tag)) |fidx| {
+            g.fields.list[fidx].slot = 2;
+        }
+    }
+    h.kit.dyn.pt[0] = center;
+    h.kit.dyn.f[4] = dmg;
+    h.kit.dyn.f[5] = e_duration;
+    h.kit.dyn.perm_u = 0x07FF;
+    g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = 250.0, .a = &def.abilities[2], .src = e, .variant = 1 } });
 }
 
 fn resolveR(g: *Game, e: Entity, h: *comp.Hero) void {
@@ -205,6 +279,9 @@ fn resolveR(g: *Game, e: Entity, h: *comp.Hero) void {
     const r_def = &def.abilities[3];
     const center = h.kit.dyn.channel.cursor;
     const full_dmg = h.kit.dyn.channel.t;
+
+    if (!h.kit.dyn.ent[1].isNone() and g.w.get(h.kit.dyn.ent[1], .proj) != null) g.w.kill(h.kit.dyn.ent[1]);
+    h.kit.dyn.ent[1] = .none;
 
     const targets = c.effect.queryCircle(g, e, team, center, r_outer_radius, .{});
     for (targets.slice()) |dst| {
@@ -221,8 +298,7 @@ fn resolveR(g: *Game, e: Entity, h: *comp.Hero) void {
         });
     }
 
-    g.fx(center, .{ .kind = .burst, .dur = 0.45, .radius = r_outer_radius, .color = r_def.color });
-    g.fx(center, .{ .kind = .ring, .dur = 0.35, .radius = r_inner_radius, .color = r_def.color });
+    g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = r_outer_radius, .a = r_def, .src = e, .variant = 0 } });
     h.kit.dyn.u[2] = 0;
 }
 
@@ -275,7 +351,11 @@ pub fn onAbilityCast(g: *Game, e: Entity, h: *comp.Hero, slot: u8) void {
 pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) bool {
     _ = cursor;
     if (slot == 1 and h.kit.dyn.u[1] == 1) {
-        detonateW(g, e, h);
+        if (h.kit.dyn.u[4] == 1) {
+            h.kit.dyn.u[4] = 2;
+        } else {
+            detonateW(g, e, h);
+        }
         return true;
     }
     return false;
@@ -304,11 +384,13 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             h.spell.charges[0].recharge = p.y;
             h.spell.charges[1].timer = d0;
             h.spell.charges[1].recharge = 0;
-            g.fx(p, .{ .kind = .arrow, .dur = h.spell.alt_cd[1], .radius = d0, .dir = dir.angle(), .color = ctx.spell.def.color });
+            const arc1 = std.math.clamp(d0 / 360.0, 1.1, q_bounce1_arc);
+            h.kit.dyn.ent[0] = spawnQSegment(g, e, team, p, dir, d0, arc1);
         },
         1 => {
             const w_pos = clampToRange(p, ctx.cursor, w_range);
             const full_cd = ctx.spell.def.cooldown(rank, ctx.stats);
+            const dist = w_pos.dist(p);
             h.kit.dyn.u[1] = 1;
             h.spell.alt_cd[2] = w_fuse_dur;
             h.spell.charges[2].timer = w_pos.x;
@@ -316,22 +398,108 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             h.spell.charges[3].timer = ctx.dmg;
             h.spell.charges[3].recharge = full_cd;
             h.cd[1] = 0;
-            g.fx(w_pos, .{ .kind = .ring, .dur = w_fuse_dur, .radius = w_radius, .color = ctx.spell.def.color });
+            if (dist >= 20.0) {
+                const dir = c.dirTo(p, w_pos);
+                h.kit.dyn.u[4] = 1;
+                h.kit.dyn.f[0] = w_throw_dur;
+                h.kit.dyn.ent[2] = c.projectile.spawnLinear(g, .{
+                    .src = e,
+                    .team = team,
+                    .start = p,
+                    .dir = dir,
+                    .speed = dist / w_throw_dur,
+                    .range = dist,
+                    .width = 40.0,
+                    .dmg = 0,
+                    .dtype = .magic,
+                    .ability = ctx.spell.def,
+                    .color = ctx.spell.def.color,
+                    .size = 36,
+                    .blockable = true,
+                    .reflectable = false,
+                    .arc_h = 1.6,
+                    .no_collide = true,
+                });
+            } else {
+                h.kit.dyn.u[4] = 0;
+                h.kit.dyn.f[0] = 0;
+                h.kit.dyn.ent[2] = .none;
+                armSatchelW(g, e, h, team, w_pos);
+            }
         },
         2 => {
             const center = clampToRange(p, ctx.cursor, e_range);
             const e_dmg = ctx.dmg + 0.05 * @as(f32, @floatFromInt(c.rankIdx(rank, 5))) * ctx.stats.ap;
             const slow_amt = 0.10 * @as(f32, @floatFromInt(rank));
-            spawnMinefield(g, e, team, center, e_dmg, slow_amt, ctx.spell.def.color);
+            const dist = center.dist(p);
+            if (dist >= 20.0) {
+                const dir = c.dirTo(p, center);
+                h.kit.dyn.u[3] = 1;
+                h.kit.dyn.f[1] = e_throw_dur;
+                h.kit.dyn.f[2] = e_dmg;
+                h.kit.dyn.f[3] = slow_amt;
+                h.kit.dyn.pt[1] = center;
+                h.kit.dyn.ent[3] = c.projectile.spawnLinear(g, .{
+                    .src = e,
+                    .team = team,
+                    .start = p,
+                    .dir = dir,
+                    .speed = dist / e_throw_dur,
+                    .range = dist,
+                    .width = 45.0,
+                    .dmg = 0,
+                    .dtype = .magic,
+                    .ability = ctx.spell.def,
+                    .color = ctx.spell.def.color,
+                    .size = 40,
+                    .blockable = true,
+                    .reflectable = false,
+                    .arc_h = 2.0,
+                    .no_collide = true,
+                });
+            } else {
+                spawnMinefield(g, e, h, team, center, e_dmg, slow_amt);
+            }
         },
         3 => {
             const r_pos = clampToRange(p, ctx.cursor, r_range);
-            const flight_t = std.math.clamp(r_pos.dist(p) / 2500.0, 0.65, 1.80);
+            const dist = r_pos.dist(p);
+            const flight_t = std.math.clamp(dist / 1600.0, 0.85, 1.80);
             h.kit.dyn.u[2] = 1;
             h.spell.alt_cd[3] = flight_t;
             h.kit.dyn.channel.cursor = r_pos;
             h.kit.dyn.channel.t = ctx.dmg;
-            g.fx(r_pos, .{ .kind = .ring, .dur = flight_t, .radius = r_outer_radius, .color = ctx.spell.def.color });
+            g.fx(r_pos, .{
+                .kind = .telegraph_ring,
+                .dur = flight_t,
+                .radius = r_outer_radius,
+                .inner = r_inner_radius,
+                .team = team,
+                .color = style.vfx_pal.blood,
+            });
+            if (dist >= 15.0) {
+                const dir = c.dirTo(p, r_pos);
+                h.kit.dyn.ent[1] = c.projectile.spawnLinear(g, .{
+                    .src = e,
+                    .team = team,
+                    .start = p,
+                    .dir = dir,
+                    .speed = dist / flight_t,
+                    .range = dist,
+                    .width = 80.0,
+                    .dmg = 0,
+                    .dtype = .magic,
+                    .ability = ctx.spell.def,
+                    .color = ctx.spell.def.color,
+                    .size = 68,
+                    .blockable = false,
+                    .reflectable = false,
+                    .arc_h = r_arc_h,
+                    .no_collide = true,
+                });
+            } else {
+                h.kit.dyn.ent[1] = .none;
+            }
         },
         else => {},
     }
@@ -340,36 +508,113 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const team = c.teamOf(g, e);
 
-    if (h.kit.dyn.u[0] > 0 and h.spell.alt_cd[1] <= 0) {
-        const dir = Vec2.init(h.spell.alt_cd_max[0], h.spell.alt_cd_max[1]);
-        const seg_dist = h.spell.charges[1].timer;
-        const cur_p = Vec2.init(h.spell.charges[0].timer, h.spell.charges[0].recharge).add(dir.mul(seg_dist));
-        const traveled = h.spell.charges[1].recharge + seg_dist;
-        const dmg = h.spell.alt_cd_max[3];
+    if (h.kit.dyn.u[0] > 0) {
+        const proj_alive = !h.kit.dyn.ent[0].isNone() and g.w.get(h.kit.dyn.ent[0], .proj) != null;
+        if (!proj_alive and h.spell.alt_cd[1] > c.dt * 1.5) {
+            h.kit.dyn.u[0] = 0;
+            h.kit.dyn.ent[0] = .none;
+            h.spell.alt_cd[1] = 0;
+        } else if (h.spell.alt_cd[1] <= 0 or !proj_alive) {
+            if (proj_alive) g.w.kill(h.kit.dyn.ent[0]);
+            h.kit.dyn.ent[0] = .none;
 
-        h.spell.charges[0].timer = cur_p.x;
-        h.spell.charges[0].recharge = cur_p.y;
-        h.spell.charges[1].recharge = traveled;
+            const dir = Vec2.init(h.spell.alt_cd_max[0], h.spell.alt_cd_max[1]);
+            const seg_dist = h.spell.charges[1].timer;
+            const cur_p = Vec2.init(h.spell.charges[0].timer, h.spell.charges[0].recharge).add(dir.mul(seg_dist));
+            const traveled = h.spell.charges[1].recharge + seg_dist;
+            const dmg = h.spell.alt_cd_max[3];
 
-        const hits = c.effect.queryCircle(g, e, team, cur_p, q_detect_radius, .{});
-        if (hits.len > 0 or h.kit.dyn.u[0] == 1 or traveled >= q_total_max - 1.0) {
-            explodeQ(g, e, h, cur_p, dmg);
-        } else {
-            g.fx(cur_p, .{ .kind = .ring, .dur = 0.18, .radius = 65.0, .color = def.abilities[0].color });
-            h.kit.dyn.u[0] -= 1;
-            const d0 = h.spell.alt_cd_max[2];
-            const raw_next = if (h.kit.dyn.u[0] == 2) d0 * 0.45 else d0 * 0.25;
-            const next_seg = @max(60.0, @min(raw_next, q_total_max - traveled));
-            h.spell.charges[1].timer = next_seg;
-            h.spell.alt_cd[1] = next_seg / q_speed;
+            h.spell.charges[0].timer = cur_p.x;
+            h.spell.charges[0].recharge = cur_p.y;
+            h.spell.charges[1].recharge = traveled;
+
+            const hits = c.effect.queryCircle(g, e, team, cur_p, q_detect_radius, .{});
+            if (hits.len > 0 or h.kit.dyn.u[0] == 1 or traveled >= q_total_max - 1.0) {
+                explodeQ(g, e, h, cur_p, dmg);
+            } else {
+                g.emit(.{ .area = .{ .p = cur_p, .dir = dir.angle(), .radius = q_detect_radius, .a = &def.abilities[0], .src = e, .variant = 1 } });
+                h.kit.dyn.u[0] -= 1;
+                const d0 = h.spell.alt_cd_max[2];
+                const raw_next = if (h.kit.dyn.u[0] == 2) d0 * 0.45 else d0 * 0.25;
+                const next_seg = @max(60.0, @min(raw_next, q_total_max - traveled));
+                h.spell.charges[1].timer = next_seg;
+                h.spell.alt_cd[1] = next_seg / q_speed;
+                const next_arc = if (h.kit.dyn.u[0] == 2) q_bounce2_arc else q_bounce3_arc;
+                h.kit.dyn.ent[0] = spawnQSegment(g, e, team, cur_p, dir, next_seg, next_arc);
+            }
         }
     }
 
     if (h.kit.dyn.u[1] == 1) {
-        if (h.spell.alt_cd[2] <= 0) {
-            detonateW(g, e, h);
-        } else {
-            h.cd[1] = 0;
+        if (h.kit.dyn.u[4] > 0) {
+            h.kit.dyn.f[0] -= c.dt;
+            const w_proj_alive = !h.kit.dyn.ent[2].isNone() and g.w.get(h.kit.dyn.ent[2], .proj) != null;
+            if (!w_proj_alive and h.kit.dyn.f[0] > c.dt * 1.5) {
+                h.kit.dyn.u[1] = 0;
+                h.kit.dyn.u[4] = 0;
+                h.kit.dyn.f[0] = 0;
+                h.kit.dyn.ent[2] = .none;
+                h.spell.alt_cd[2] = 0;
+                const full_cd = h.spell.charges[3].recharge;
+                h.cd[1] = full_cd;
+                h.cd_max[1] = full_cd;
+            } else if (h.kit.dyn.f[0] <= 0 or !w_proj_alive) {
+                if (w_proj_alive) g.w.kill(h.kit.dyn.ent[2]);
+                h.kit.dyn.ent[2] = .none;
+                const queued_det = (h.kit.dyn.u[4] == 2);
+                h.kit.dyn.u[4] = 0;
+                h.kit.dyn.f[0] = 0;
+                const w_pos = Vec2.init(h.spell.charges[2].timer, h.spell.charges[2].recharge);
+                armSatchelW(g, e, h, team, w_pos);
+                if (queued_det) detonateW(g, e, h);
+            }
+        }
+        if (h.kit.dyn.u[1] == 1) {
+            if (h.spell.alt_cd[2] <= 0) {
+                detonateW(g, e, h);
+            } else {
+                h.cd[1] = 0;
+            }
+        }
+    }
+
+    if (h.kit.dyn.u[3] == 1) {
+        h.kit.dyn.f[1] -= c.dt;
+        const e_proj_alive = !h.kit.dyn.ent[3].isNone() and g.w.get(h.kit.dyn.ent[3], .proj) != null;
+        if (!e_proj_alive and h.kit.dyn.f[1] > c.dt * 1.5) {
+            h.kit.dyn.u[3] = 0;
+            h.kit.dyn.f[1] = 0;
+            h.kit.dyn.ent[3] = .none;
+        } else if (h.kit.dyn.f[1] <= 0 or !e_proj_alive) {
+            if (e_proj_alive) g.w.kill(h.kit.dyn.ent[3]);
+            h.kit.dyn.ent[3] = .none;
+            h.kit.dyn.u[3] = 0;
+            h.kit.dyn.f[1] = 0;
+            spawnMinefield(g, e, h, team, h.kit.dyn.pt[1], h.kit.dyn.f[2], h.kit.dyn.f[3]);
+        }
+    }
+
+    if (h.kit.dyn.perm_u != 0) {
+        h.kit.dyn.f[5] = @max(0.0, h.kit.dyn.f[5] - c.dt);
+        const center = h.kit.dyn.pt[0];
+        for (0..11) |idx| {
+            const bit: u16 = @as(u16, 1) << @intCast(idx);
+            if ((h.kit.dyn.perm_u & bit) == 0) continue;
+            const mp = minePos(center, idx);
+            var alive = false;
+            for (g.fields.list) |f| {
+                if (f.kind == .trap and f.left > 0 and f.owner.eql(e) and f.tag == e_mine_tag and f.p.dist(mp) < 2.0) {
+                    alive = true;
+                    break;
+                }
+            }
+            if (!alive) {
+                h.kit.dyn.perm_u &= ~bit;
+                if (h.kit.dyn.f[5] > 0.05) {
+                    _ = c.circleHit(g, e, mp, e_mine_radius, &def.abilities[2], h.kit.dyn.f[4], .none, 0, 0, .{});
+                }
+                g.emit(.{ .area = .{ .p = mp, .dir = 0, .radius = e_mine_radius, .a = &def.abilities[2], .src = e, .variant = 0 } });
+            }
         }
     }
 
@@ -450,9 +695,23 @@ test "ziggs Q bounces to hit distant target" {
 
     const hp_before = g.w.get(foe, .health).?.hp;
     g.command(me, .{ .cast = .{ .slot = 0, .at = .{ .x = 7150, .y = 7000 } } });
-    c.runSim(g, 1.1);
+    c.runSim(g, 0.35);
 
+    var saw_q_proj = false;
+    var pq = g.w.query(&.{.proj});
+    while (pq.next()) |pr| {
+        if (pr.get(.proj).src.eql(me) and pr.get(.proj).arc_h > 0) saw_q_proj = true;
+    }
+    try std.testing.expect(saw_q_proj);
+
+    c.runSim(g, 0.8);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp_before - 120);
+
+    var saw_q_area = false;
+    for (g.events.items) |ev| {
+        if (ev == .area and std.mem.eql(u8, ev.area.a.name, def.abilities[0].name)) saw_q_area = true;
+    }
+    try std.testing.expect(saw_q_area);
 }
 
 test "ziggs W knocks enemy back and displaces ziggs on recast" {
@@ -472,6 +731,19 @@ test "ziggs W knocks enemy back and displaces ziggs on recast" {
     g.command(me, .{ .cast = .{ .slot = 1, .at = .{ .x = 6480, .y = 7000 } } });
     c.runSim(g, 0.35);
     try std.testing.expectEqual(@as(u8, 1), h.kit.dyn.u[1]);
+
+    var saw_w_ring = false;
+    var fq = g.w.query(&.{.fx});
+    while (fq.next()) |fr| {
+        if (fr.get(.fx).kind == .telegraph_ring and fr.get(.fx).radius == w_radius) saw_w_ring = true;
+    }
+    try std.testing.expect(saw_w_ring);
+
+    var saw_w_field = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.owner.eql(me) and f.slot == 1) saw_w_field = true;
+    }
+    try std.testing.expect(saw_w_field);
 
     g.command(me, .{ .cast = .{ .slot = 1, .at = .{ .x = 6480, .y = 7000 } } });
     c.runSim(g, 0.45);
@@ -497,7 +769,15 @@ test "ziggs E spawns 11 slowing mines and R deals center vs outer damage" {
 
     const hp_before_e = g.w.get(foe, .health).?.hp;
     g.command(me, .{ .cast = .{ .slot = 2, .at = .{ .x = 6900, .y = 7000 } } });
-    c.runSim(g, 0.8);
+    c.runSim(g, 0.5);
+
+    var e_mine_count: usize = 0;
+    for (g.fields.list) |f| {
+        if (f.kind == .trap and f.owner.eql(me) and f.slot == 2) e_mine_count += 1;
+    }
+    try std.testing.expectEqual(@as(usize, 11), e_mine_count);
+
+    c.runSim(g, 0.3);
 
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_e - 80);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
@@ -511,11 +791,27 @@ test "ziggs E spawns 11 slowing mines and R deals center vs outer damage" {
     const hp1_before = g.w.get(foe, .health).?.hp;
     const hp2_before = g.w.get(foe2, .health).?.hp;
     g.command(me, .{ .cast = .{ .slot = 3, .at = .{ .x = 8000, .y = 7000 } } });
-    c.runSim(g, 1.5);
+    c.runSim(g, 0.45);
+
+    var saw_r_ring = false;
+    var r_fq = g.w.query(&.{.fx});
+    while (r_fq.next()) |fr| {
+        const fc = fr.get(.fx);
+        if (fc.kind == .telegraph_ring and fc.radius == r_outer_radius and fc.inner == r_inner_radius) saw_r_ring = true;
+    }
+    try std.testing.expect(saw_r_ring);
+
+    c.runSim(g, 1.15);
 
     const dmg1 = hp1_before - g.w.get(foe, .health).?.hp;
     const dmg2 = hp2_before - g.w.get(foe2, .health).?.hp;
     try std.testing.expect(dmg1 > 300);
     try std.testing.expect(dmg2 > 150);
     try std.testing.expect(dmg1 > dmg2);
+
+    var saw_r_area = false;
+    for (g.events.items) |ev| {
+        if (ev == .area and std.mem.eql(u8, ev.area.a.name, def.abilities[3].name)) saw_r_area = true;
+    }
+    try std.testing.expect(saw_r_area);
 }

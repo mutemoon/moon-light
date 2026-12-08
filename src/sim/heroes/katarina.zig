@@ -1,5 +1,6 @@
 //! Katarina (不祥之刃·卡特琳娜): Voracity & Sinister Steel, Bouncing Blade, Preparation, Shunpo, Death Lotus.
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 const data = c.data;
 const comp = c.comp;
 const Game = c.Game;
@@ -16,12 +17,15 @@ const q_range: f32 = 625;
 const q_bounce_r: f32 = 450;
 const q_speed: f32 = 1600;
 const q_drop_behind: f32 = 350;
+const q_drop_air_dur: f32 = 0.65;
+const q_dagger_ring_r: f32 = 140;
 const w_air_dur: f32 = 1.25;
 const e_range: f32 = 725;
 const e_dmg_r: f32 = 250;
 const r_range: f32 = 550;
 const r_dur: f32 = 2.5;
 const r_pulse_interval: f32 = 2.4 / 14.0;
+const r_dagger_speed: f32 = 2400;
 const r_grievous_dur: f32 = 3.0;
 const r_grievous_amt: f32 = 0.60;
 
@@ -105,7 +109,7 @@ pub const def: data.HeroDef = .{
             .dtype = .magic,
             .range = e_range,
             .radius = e_dmg_r,
-            .windup = 0.15,
+            .windup = 0.06,
             .recover = 0.05,
         },
         .{
@@ -178,6 +182,7 @@ fn spawnDagger(g: *Game, e: Entity, h: *comp.Hero, at: Vec2) void {
     const pos = g.nav.snap(at);
     const my_team = c.teamOf(g, e);
     const idx = g.fields.spawnPickup(e, my_team, pos, dagger_pickup_r, dagger_dur, 0, 2, eRefundFrac(h.level), dagger_tag) orelse return;
+    g.fields.list[idx].slot = 0;
 
     var slot: usize = d.u[7];
     for (0..3) |i| {
@@ -193,6 +198,26 @@ fn spawnDagger(g: *Game, e: Entity, h: *comp.Hero, at: Vec2) void {
     d.u[7] = @intCast((slot + 1) % 3);
 }
 
+fn spawnVisualDaggerBolt(g: *Game, e: Entity, team: u8, from: Vec2, target: Entity, speed: f32, vfx_slot: u8, a: *const data.Ability) void {
+    _ = c.projectile.spawnHoming(g, .{
+        .src = e,
+        .team = team,
+        .start = from,
+        .target = target,
+        .speed = speed,
+        .dmg = 0,
+        .flags = .{},
+        .ability = a,
+        .color = a.color,
+        .size = 22,
+        .blockable = false,
+        .reflectable = false,
+        .no_collide = true,
+        .vfx_slot = vfx_slot,
+        .vfx_variant = 0,
+    });
+}
+
 fn spinSinisterSteel(g: *Game, e: Entity, h: *comp.Hero, center: Vec2) void {
     const st = g.w.get(e, .stats).?.*;
     const ap_ratio: f32 = if (h.level >= 16) 1.0 else if (h.level >= 11) 0.9 else if (h.level >= 6) 0.8 else 0.7;
@@ -201,7 +226,7 @@ fn spinSinisterSteel(g: *Game, e: Entity, h: *comp.Hero, center: Vec2) void {
     const a = abilityDef(h, 0);
     const my_team = c.teamOf(g, e);
 
-    g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = sinister_steel_r, .a = a, .src = e } });
+    g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = sinister_steel_r, .a = a, .src = e, .variant = 2 } });
     const targets = c.effect.queryCircle(g, e, my_team, center, sinister_steel_r, .{});
     for (targets.slice()) |dst| {
         if (c.kits.realmIsolated(g, e, dst)) continue;
@@ -344,6 +369,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         0 => {
             const target = findQTarget(g, e, pos, ctx.cursor);
             if (target.isNone()) return;
+            const my_team = c.teamOf(g, e);
             d.u[0] = 1;
             d.u[1] = 0;
             d.u[2] = 1;
@@ -354,8 +380,10 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.ent[1] = .none;
             d.ent[2] = .none;
             d.ent[3] = target;
+            spawnVisualDaggerBolt(g, e, my_team, pos, target, q_speed, 0, ctx.spell.def);
         },
         1 => {
+            const my_team = c.teamOf(g, e);
             d.f[0] = w_air_dur;
             d.pt[2] = pos;
             const r = @as(f32, @floatFromInt(std.math.clamp(h.rank[1], 1, 5) - 1));
@@ -363,6 +391,33 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             if (g.w.get(e, .buffs)) |b| {
                 b.add(.{ .kind = .ms, .value = ms_pct, .time = w_air_dur, .dur = w_air_dur });
             }
+            g.fx(pos, .{
+                .kind = .telegraph_ring,
+                .dur = w_air_dur,
+                .radius = q_dagger_ring_r,
+                .team = my_team,
+                .color = style.vfx_pal.blood,
+            });
+            const toss_range: f32 = 8.0;
+            _ = c.projectile.spawnLinear(g, .{
+                .src = e,
+                .team = my_team,
+                .start = pos,
+                .dir = .{ .x = 1, .y = 0 },
+                .speed = toss_range / w_air_dur,
+                .range = toss_range,
+                .width = 16,
+                .dmg = 0,
+                .flags = .{},
+                .ability = ctx.spell.def,
+                .color = style.vfx_pal.blood,
+                .blockable = false,
+                .reflectable = false,
+                .arc_h = 3.2,
+                .no_collide = true,
+                .vfx_slot = 1,
+                .vfx_variant = 0,
+            });
         },
         2 => {
             const tgt = findShunpoTarget(g, e, pos, ctx.cursor);
@@ -375,6 +430,13 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             });
             const m = g.w.get(e, .mover).?;
             const land = if (m.dash_t > 0) pos.add(m.dash_vel.mul(m.dash_t)) else pos;
+            const delta = land.sub(pos);
+            const blink_dist = delta.len();
+            const blink_dir = if (blink_dist > 1.0) delta.angle() else g.w.get(e, .pos).?.face;
+            if (blink_dist > 200.0) {
+                g.emit(.{ .area = .{ .p = pos, .dir = blink_dir, .radius = blink_dist, .a = ctx.spell.def, .src = e, .variant = 1 } });
+            }
+            g.emit(.{ .area = .{ .p = land, .dir = blink_dir, .radius = e_dmg_r, .a = ctx.spell.def, .src = e, .variant = 0 } });
             if (g.w.get(e, .attack)) |at| {
                 at.cd = 0;
                 at.windup = 0;
@@ -474,6 +536,7 @@ fn fireDeathLotusPulse(g: *Game, e: Entity, h: *comp.Hero) void {
     g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = r_range, .a = a, .src = e } });
     for (chosen[0..count]) |pick| {
         const dst = pick.e;
+        spawnVisualDaggerBolt(g, e, my_team, pos, dst, r_dagger_speed, 3, a);
         g.hit(.{
             .src = e,
             .dst = dst,
@@ -509,6 +572,17 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         if (d.f[0] <= 0) {
             d.f[0] = 0;
             spawnDagger(g, e, h, d.pt[2]);
+            g.emit(.{ .area = .{ .p = d.pt[2], .dir = 0, .radius = q_dagger_ring_r, .a = abilityDef(h, 1), .src = e } });
+        }
+    }
+
+    // 1b. Q airborne dagger drop landing
+    if (d.perm_f > 0) {
+        d.perm_f -= c.dt;
+        if (d.perm_f <= 0) {
+            d.perm_f = 0;
+            spawnDagger(g, e, h, d.pt[3]);
+            g.emit(.{ .area = .{ .p = d.pt[3], .dir = 0, .radius = q_dagger_ring_r, .a = abilityDef(h, 0), .src = e, .variant = 1 } });
         }
     }
 
@@ -546,10 +620,40 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             if (d.u[0] != 0) {
                 d.pt[0] = next_p;
                 if (dist <= step) {
+                    const a0 = abilityDef(h, 0);
                     g.hit(.{ .src = e, .dst = tgt, .amount = d.f[2], .dtype = .magic, .flags = .{ .ability = true }, .style = .bolt_magic });
                     if (d.u[0] == 1) {
-                        const drop_p = tp.add(c.dirTo(d.pt[1], tp).mul(q_drop_behind));
-                        spawnDagger(g, e, h, drop_p);
+                        const drop_p = g.nav.snap(tp.add(c.dirTo(d.pt[1], tp).mul(q_drop_behind)));
+                        if (d.perm_f > 0) spawnDagger(g, e, h, d.pt[3]);
+                        d.pt[3] = drop_p;
+                        d.perm_f = q_drop_air_dur;
+                        g.fx(drop_p, .{
+                            .kind = .telegraph_ring,
+                            .dur = q_drop_air_dur,
+                            .radius = q_dagger_ring_r,
+                            .team = my_team,
+                            .color = style.vfx_pal.blood,
+                        });
+                        const drop_dist = @max(1.0, drop_p.dist(tp));
+                        _ = c.projectile.spawnLinear(g, .{
+                            .src = e,
+                            .team = my_team,
+                            .start = tp,
+                            .dir = c.dirTo(tp, drop_p),
+                            .speed = drop_dist / q_drop_air_dur,
+                            .range = drop_dist,
+                            .width = 20,
+                            .dmg = 0,
+                            .flags = .{},
+                            .ability = a0,
+                            .color = style.vfx_pal.blood,
+                            .blockable = false,
+                            .reflectable = false,
+                            .arc_h = 2.6,
+                            .no_collide = true,
+                            .vfx_slot = 0,
+                            .vfx_variant = 1,
+                        });
                     }
                     if (d.u[1] < 2 and d.u[2] < 3) {
                         const next = findNextQTarget(g, e, d, tp);
@@ -559,6 +663,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                             d.u[1] += 1;
                             d.u[0] = 2;
                             d.ent[3] = next;
+                            spawnVisualDaggerBolt(g, e, my_team, tp, next, q_speed, 0, a0);
                         } else {
                             d.u[0] = 0;
                         }
@@ -639,12 +744,25 @@ test "Katarina Q bounces, drops Dagger, and E Shunpo + Sinister Steel refunds E 
     const m2_hp0 = g.w.get(m2, .health).?.hp;
 
     g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
-    c.runSim(g, 0.8);
+    c.runSim(g, 0.55);
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0);
     try std.testing.expect(g.w.get(m2, .health).?.hp < m2_hp0);
 
+    var saw_q_ring = false;
+    var fq = g.w.query(&.{.fx});
+    while (fq.next()) |fr| {
+        if (fr.get(.fx).kind == .telegraph_ring and fr.get(.fx).radius == q_dagger_ring_r) {
+            saw_q_ring = true;
+            break;
+        }
+    }
+    try std.testing.expect(saw_q_ring);
+
+    c.runSim(g, 0.65);
+
     var dagger_pos: ?Vec2 = null;
     for (g.fields.list) |f| if (f.kind == .pickup and f.owner.eql(p)) {
+        try std.testing.expectEqual(@as(u8, 0), f.slot);
         dagger_pos = f.p;
         break;
     };

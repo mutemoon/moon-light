@@ -14,11 +14,14 @@ const kits = c.kits;
 const kit_api = c.kit_api;
 
 const trap_tag: u8 = 77;
-const trap_radius: f32 = 30;
+const trap_radius: f32 = 65;
 const trap_arm_t: f32 = 1.0;
 const trap_root_dur: f32 = 1.5;
 const trap_mark_dur: f32 = 3.0;
 const net_mark_dur: f32 = 2.0;
+const trap_mark_val: f32 = 77.0;
+const net_mark_val: f32 = 78.0;
+const r_lock_mark_val: f32 = 79.0;
 
 const q_range: f32 = 1300;
 const q_speed: f32 = 2200;
@@ -173,13 +176,43 @@ fn syncTrapCharges(h: *comp.Hero, st: data.Stats) void {
     }
 }
 
-fn hasActiveMark(g: *const Game, h: *const comp.Hero) bool {
-    if (h.kit.dyn.f[1] > 0 and !h.kit.dyn.ent[0].isNone()) {
-        if (g.w.get(h.kit.dyn.ent[0], .unit)) |u| if (u.alive) return true;
+fn setMarkBuff(g: *Game, src: Entity, dst: Entity, val: f32, dur: f32) void {
+    const bf = g.w.get(dst, .buffs) orelse return;
+    for (&bf.list) |*bx| {
+        if (bx.kind == .stats and bx.src.eql(src) and @abs(bx.value - val) < 0.02) {
+            bx.time = @max(bx.time, dur);
+            return;
+        }
     }
-    if (h.kit.dyn.f[2] > 0 and !h.kit.dyn.ent[1].isNone()) {
+    bf.add(.{ .kind = .stats, .value = val, .time = dur, .src = src });
+}
+
+fn clearMarkBuff(g: *Game, src: Entity, dst: Entity, val: f32) void {
+    if (dst.isNone()) return;
+    const bf = g.w.get(dst, .buffs) orelse return;
+    var changed = false;
+    for (&bf.list) |*bx| {
+        if (bx.kind == .stats and bx.src.eql(src) and @abs(bx.value - val) < 0.02) {
+            bx.* = .{};
+            changed = true;
+        }
+    }
+    if (changed) bf.settle();
+}
+
+fn hasMarkBuff(g: *const Game, src: Entity, dst: Entity, val: f32) bool {
+    const bf = g.w.get(dst, .buffs) orelse return false;
+    for (bf.list) |bx| {
+        if (bx.kind == .stats and bx.src.eql(src) and @abs(bx.value - val) < 0.02 and bx.time > 0) return true;
+    }
+    return false;
+}
+
+fn hasActiveMark(g: *const Game, h: *const comp.Hero) bool {
+    if (h.kit.dyn.f[1] > 0 and !h.kit.dyn.ent[1].isNone()) {
         if (g.w.get(h.kit.dyn.ent[1], .unit)) |u| if (u.alive) return true;
     }
+    if (h.kit.dyn.f[2] > 0) return true;
     return false;
 }
 
@@ -192,9 +225,7 @@ pub fn manaCost(h: *const comp.Hero, slot: u8) f32 {
 }
 
 pub fn extraRange(h: *const comp.Hero) f32 {
-    if ((h.kit.dyn.f[1] > 0 and !h.kit.dyn.ent[0].isNone()) or
-        (h.kit.dyn.f[2] > 0 and !h.kit.dyn.ent[1].isNone()))
-    {
+    if ((h.kit.dyn.f[1] > 0 and !h.kit.dyn.ent[1].isNone()) or h.kit.dyn.f[2] > 0) {
         return 650.0;
     }
     return 0;
@@ -238,40 +269,120 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const st = g.w.get(e, .stats).?.*;
     syncTrapCharges(h, st);
 
+    // Emit Q and E windup telegraphs and R windup target lock-on.
+    if (h.cast.slot == 0) {
+        if (h.kit.dyn.u[2] == 0) {
+            h.kit.dyn.u[2] = 1;
+            const my_pos = c.posOf(g, e);
+            const q_dir = c.dirTo(my_pos, h.cast.at);
+            g.fx(my_pos, .{
+                .kind = .telegraph_rect,
+                .dur = h.cast.t + dt,
+                .radius = q_range,
+                .width = q_narrow_hw,
+                .dir = q_dir.angle(),
+                .to = my_pos.add(q_dir.mul(q_range)),
+                .team = c.teamOf(g, e),
+                .color = def.abilities[0].color,
+            });
+        }
+    } else {
+        h.kit.dyn.u[2] = 0;
+    }
+
+    if (h.cast.slot == 2) {
+        if (h.kit.dyn.u[3] == 0) {
+            h.kit.dyn.u[3] = 1;
+            const my_pos = c.posOf(g, e);
+            const e_dir = c.dirTo(my_pos, h.cast.at);
+            const e_ab = &def.abilities[2];
+            g.fx(my_pos, .{
+                .kind = .telegraph_rect,
+                .dur = h.cast.t + dt,
+                .radius = e_ab.range,
+                .width = e_ab.radius,
+                .dir = e_dir.angle(),
+                .to = my_pos.add(e_dir.mul(e_ab.range)),
+                .team = c.teamOf(g, e),
+                .color = e_ab.color,
+            });
+        }
+    } else {
+        h.kit.dyn.u[3] = 0;
+    }
+
+    if (h.cast.slot == 3) {
+        if (h.kit.dyn.u[4] == 0) {
+            h.kit.dyn.u[4] = 1;
+            const my_pos = c.posOf(g, e);
+            const tgt = findUltTarget(g, e, c.teamOf(g, e), my_pos, h.cast.at);
+            h.kit.dyn.ent[0] = tgt;
+            if (!tgt.isNone()) {
+                if (g.w.get(tgt, .unit)) |tu| tu.reveal = @max(tu.reveal, def.abilities[3].windup + 0.25);
+                setMarkBuff(g, e, tgt, r_lock_mark_val, def.abilities[3].windup + r_channel_dur + 0.1);
+                g.fx(c.posOf(g, tgt), .{
+                    .kind = .telegraph_ring,
+                    .dur = def.abilities[3].windup + r_channel_dur,
+                    .radius = 115,
+                    .team = c.teamOf(g, e),
+                    .color = def.abilities[3].color,
+                });
+            }
+        }
+    } else if (h.kit.dyn.u[4] == 1) {
+        h.kit.dyn.u[4] = 0;
+        if (h.kit.dyn.u[6] == 0 and !h.kit.dyn.ent[0].isNone()) {
+            clearMarkBuff(g, e, h.kit.dyn.ent[0], r_lock_mark_val);
+            h.kit.dyn.ent[0] = .none;
+        }
+    }
+
     if (h.kit.dyn.f[1] > 0) {
         h.kit.dyn.f[1] = @max(0.0, h.kit.dyn.f[1] - dt);
-        if (h.kit.dyn.f[1] <= 0 or g.aliveUnit(h.kit.dyn.ent[0]) == null) {
+        if (h.kit.dyn.f[1] <= 0 or g.aliveUnit(h.kit.dyn.ent[1]) == null) {
+            clearMarkBuff(g, e, h.kit.dyn.ent[1], trap_mark_val);
             h.kit.dyn.f[1] = 0;
-            h.kit.dyn.ent[0] = .none;
+            h.kit.dyn.ent[1] = .none;
         }
     }
     if (h.kit.dyn.f[2] > 0) {
         h.kit.dyn.f[2] = @max(0.0, h.kit.dyn.f[2] - dt);
-        if (h.kit.dyn.f[2] <= 0 or g.aliveUnit(h.kit.dyn.ent[1]) == null) {
-            h.kit.dyn.f[2] = 0;
-            h.kit.dyn.ent[1] = .none;
-        }
     }
 
-    // Detect enemies rooted by Caitlyn's Yordle Snap Trap and grant Trap Headshot mark.
-    var bq = g.w.query(&.{ .buffs, .unit });
+    // Detect enemies rooted by Caitlyn's Yordle Snap Trap and check active net marks.
+    var has_net_mark = false;
+    var bq = g.w.query(&.{ .buffs, .unit, .pos });
     while (bq.next()) |r| {
         const tu = r.get(.unit);
         if (!tu.alive) continue;
-        for (&r.get(.buffs).list) |*x| {
+        const bf = r.get(.buffs);
+        var trap_snapped = false;
+        for (&bf.list) |*x| {
             if (x.kind == .root and x.src.eql(e) and x.dur == 0) {
                 x.dur = 1.0;
-                h.kit.dyn.ent[0] = r.e;
-                h.kit.dyn.f[1] = trap_mark_dur;
-                tu.reveal = @max(tu.reveal, trap_mark_dur);
+                trap_snapped = true;
+            } else if (x.kind == .stats and x.src.eql(e) and @abs(x.value - net_mark_val) < 0.02 and x.time > 0) {
+                has_net_mark = true;
             }
         }
+        if (trap_snapped) {
+            h.kit.dyn.ent[1] = r.e;
+            h.kit.dyn.f[1] = trap_mark_dur;
+            tu.reveal = @max(tu.reveal, trap_mark_dur);
+            setMarkBuff(g, e, r.e, trap_mark_val, trap_mark_dur);
+            g.emit(.{ .area = .{ .p = r.get(.pos).p, .dir = 0, .radius = trap_radius, .a = &def.abilities[1], .src = e } });
+        }
     }
+    if (!has_net_mark) h.kit.dyn.f[2] = 0;
 
     // Widen Piltover Peacemaker after its first hit and scale subsequent damage to 60%.
     if (!h.kit.dyn.ent[2].isNone()) {
         if (g.w.get(h.kit.dyn.ent[2], .proj)) |qp| {
             if (qp.nhits > 0) {
+                if (qp.vfx_variant == 0) {
+                    qp.vfx_variant = 1;
+                    g.emit(.{ .area = .{ .p = c.posOf(g, h.kit.dyn.ent[2]), .dir = qp.dir.angle(), .radius = q_wide_hw, .a = &def.abilities[0], .src = e } });
+                }
                 qp.width = q_wide_hw;
                 qp.dmg = h.kit.dyn.f[4] * 0.60;
             }
@@ -294,6 +405,8 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         const ch = &h.kit.dyn.channel;
         if (!ch.active) {
             h.kit.dyn.u[6] = 0;
+            clearMarkBuff(g, e, h.kit.dyn.ent[0], r_lock_mark_val);
+            h.kit.dyn.ent[0] = .none;
             h.cd[3] = @min(h.cd[3], r_cancel_cd);
             h.cast_lock = 0;
         } else if (ch.slot == 3) {
@@ -304,6 +417,8 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                     pos.face = c.posOf(g, ch.target).sub(pos.p).angle();
                 }
             } else {
+                clearMarkBuff(g, e, ch.target, r_lock_mark_val);
+                h.kit.dyn.ent[0] = .none;
                 ch.* = .{};
                 h.kit.dyn.u[6] = 0;
                 h.cd[3] = @min(h.cd[3], r_cancel_cd);
@@ -319,8 +434,8 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) kit
     const tu = g.w.get(target, .unit) orelse return .{};
     if (tu.kind.structure()) return .{};
 
-    const is_trapped = target.eql(h.kit.dyn.ent[0]) and h.kit.dyn.f[1] > 0;
-    const is_netted = target.eql(h.kit.dyn.ent[1]) and h.kit.dyn.f[2] > 0;
+    const is_trapped = target.eql(h.kit.dyn.ent[1]) and h.kit.dyn.f[1] > 0;
+    const is_netted = h.kit.dyn.f[2] > 0 and hasMarkBuff(g, e, target, net_mark_val);
     const is_stacked = h.kit.dyn.u[0] >= 5;
 
     if (!is_trapped and !is_netted and !is_stacked) {
@@ -331,15 +446,16 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) kit
 
     var trap_bonus: f32 = 0;
     if (is_trapped) {
+        clearMarkBuff(g, e, target, trap_mark_val);
         h.kit.dyn.f[1] = 0;
-        h.kit.dyn.ent[0] = .none;
+        h.kit.dyn.ent[1] = .none;
         if (h.rank[1] > 0) {
             const w_rank: f32 = @floatFromInt(h.rank[1] -| 1);
             trap_bonus = 35.0 + 45.0 * w_rank + 0.30 * bonusAd(h, st);
         }
     } else if (is_netted) {
+        clearMarkBuff(g, e, target, net_mark_val);
         h.kit.dyn.f[2] = 0;
-        h.kit.dyn.ent[1] = .none;
     } else {
         h.kit.dyn.u[0] = 0;
     }
@@ -358,6 +474,8 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) kit
     return .{
         .bonus = bonus,
         .hit_style = data.hero(h.kind).abilities[0].style,
+        .vfx_slot = 3,
+        .vfx_variant = 1,
     };
 }
 
@@ -371,8 +489,8 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
     if (!h.kit.dyn.ent[3].isNone()) {
         if (g.w.get(h.kit.dyn.ent[3], .proj)) |ep| {
             if (c.posOf(g, h.kit.dyn.ent[3]).dist(dst_pos) <= ep.width + tu.radius + 90.0) {
-                h.kit.dyn.ent[1] = dst;
                 h.kit.dyn.f[2] = net_mark_dur;
+                setMarkBuff(g, src, dst, net_mark_val, net_mark_dur);
                 h.kit.dyn.ent[3] = .none;
                 return;
             }
@@ -380,7 +498,7 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
     }
 
     // Trapped targets take full Piltover Peacemaker damage even after the bolt has widened.
-    if (dst.eql(h.kit.dyn.ent[0]) and h.kit.dyn.f[1] > 0 and !h.kit.dyn.ent[2].isNone()) {
+    if (dst.eql(h.kit.dyn.ent[1]) and h.kit.dyn.f[1] > 0 and !h.kit.dyn.ent[2].isNone()) {
         if (g.w.get(h.kit.dyn.ent[2], .proj)) |qp| {
             const hit_by_q = for (qp.hits[0..qp.nhits]) |he| {
                 if (he.eql(dst)) break true;
@@ -405,13 +523,18 @@ pub fn onChannelEnd(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2, 
     if (slot != 3) return;
     h.kit.dyn.u[6] = 0;
     h.cast_lock = 0;
+    clearMarkBuff(g, e, h.kit.dyn.ent[0], r_lock_mark_val);
+    clearMarkBuff(g, e, target, r_lock_mark_val);
+    h.kit.dyn.ent[0] = .none;
     if (g.aliveUnit(target) == null) {
         h.cd[3] = @min(h.cd[3], r_cancel_cd);
         return;
     }
     const u = g.w.get(e, .unit) orelse return;
     const r_ability = &data.hero(h.kind).abilities[3];
-    const start = c.posOf(g, e).add(c.dirTo(c.posOf(g, e), c.posOf(g, target)).mul(u.radius));
+    const my_pos = c.posOf(g, e);
+    const dir = c.dirTo(my_pos, c.posOf(g, target));
+    const start = my_pos.add(dir.mul(u.radius));
     _ = projectile.spawnHoming(g, .{
         .src = e,
         .team = u.team,
@@ -425,6 +548,7 @@ pub fn onChannelEnd(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2, 
         .color = r_ability.color,
         .size = 40,
     });
+    g.emit(.{ .area = .{ .p = start, .dir = dir.angle(), .radius = 40, .a = r_ability, .src = e, .variant = 1 } });
 }
 
 fn trimOldestTrap(g: *Game, owner: Entity, max_traps: u8) void {
@@ -487,8 +611,10 @@ pub fn special(ctx: kit_api.CastCtx) void {
             const max_traps = trapMaxForRank(rank);
             trimOldestTrap(g, e, max_traps);
             const trap_dur = 25.0 + 5.0 * @as(f32, @floatFromInt(rank));
-            _ = g.fields.spawnTrap(e, u.team, trap_pos, trap_radius, trap_arm_t, trap_dur, 0, .physical, .root, trap_root_dur, 1.0, trap_tag);
-            g.fx(trap_pos, .{ .kind = .ring, .dur = 0.35, .radius = trap_radius * 2.0, .color = data.hero(h.kind).color });
+            if (g.fields.spawnTrap(e, u.team, trap_pos, trap_radius, trap_arm_t, trap_dur, 0, .physical, .root, trap_root_dur, 1.0, trap_tag)) |idx| {
+                g.fields.list[idx].slot = 1;
+            }
+            g.fx(trap_pos, .{ .kind = .telegraph_ring, .dur = trap_arm_t, .radius = trap_radius, .team = u.team, .color = a.color });
         },
         2 => {
             const e_ability = &data.hero(h.kind).abilities[2];
@@ -519,16 +645,31 @@ pub fn special(ctx: kit_api.CastCtx) void {
         3 => {
             const target = findUltTarget(g, e, u.team, pos, ctx.cursor);
             if (target.isNone()) {
+                h.kit.dyn.u[4] = 0;
+                h.kit.dyn.ent[0] = .none;
                 h.cd[3] = @min(h.cd[3], r_cancel_cd);
                 return;
             }
             const r_f: f32 = @floatFromInt(rank -| 1);
             const crit_mult = 1.0 + ctx.stats.crit * (0.30 + 0.30 * ctx.stats.crit_dmg);
             h.kit.dyn.f[6] = (300.0 + 175.0 * r_f + bonusAd(h, ctx.stats)) * crit_mult;
+            const had_windup_fx = h.kit.dyn.u[4] == 1;
+            h.kit.dyn.u[4] = 0;
             h.kit.dyn.u[6] = 1;
+            h.kit.dyn.ent[0] = target;
             h.cast_lock = @max(h.cast_lock, r_channel_dur);
             u.reveal = @max(u.reveal, r_channel_dur + 0.25);
             if (g.w.get(target, .unit)) |tu| tu.reveal = @max(tu.reveal, r_channel_dur + 0.25);
+            setMarkBuff(g, e, target, r_lock_mark_val, r_channel_dur + 0.1);
+            if (!had_windup_fx) {
+                g.fx(c.posOf(g, target), .{
+                    .kind = .telegraph_ring,
+                    .dur = r_channel_dur,
+                    .radius = 115,
+                    .team = u.team,
+                    .color = a.color,
+                });
+            }
             c.startChannel(h, 3, r_channel_dur, ctx.cursor, target, false);
         },
         else => {},
@@ -573,11 +714,24 @@ test "caitlyn kit" {
 
         const cait_h = g.w.get(g.player, .hero).?;
 
-        // W trap arms after 1.0s, roots enemy for 1.5s, and grants 1300 Headshot range.
+        // W trap arms after 1.0s with telegraph_ring & slot 1, roots enemy for 1.5s, marks, and grants 1300 Headshot range.
         const epos = c.posOf(g, enemy);
         g.command(g.player, .{ .cast = .{ .slot = 1, .at = epos } });
+        g.tick();
+        var saw_w_telegraph = false;
+        var fq_w = g.w.query(&.{.fx});
+        while (fq_w.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring and fr.get(.fx).radius == trap_radius) {
+            saw_w_telegraph = true;
+        };
+        try std.testing.expect(saw_w_telegraph);
+        var saw_trap_slot = false;
+        for (g.fields.list) |fld| if (fld.kind == .trap and fld.owner.eql(g.player) and fld.slot == 1) {
+            saw_trap_slot = true;
+        };
+        try std.testing.expect(saw_trap_slot);
         c.runSim(g, 1.15);
         try std.testing.expect(g.w.get(enemy, .buffs).?.has(.root));
+        try std.testing.expect(hasMarkBuff(g, g.player, enemy, trap_mark_val));
         try std.testing.expect(extraRange(cait_h) >= 650.0);
 
         // Headshot from long range hits trapped enemy and consumes mark.
@@ -587,28 +741,52 @@ test "caitlyn kit" {
         g.command(g.player, .{ .attack = enemy });
         c.runSim(g, 0.9);
         try std.testing.expect(g.w.get(enemy, .health).?.hp < hp_before_hs);
+        try std.testing.expect(!hasMarkBuff(g, g.player, enemy, trap_mark_val));
 
-        // E 90 Caliber Net fires bolt and back-dashes Caitlyn.
+        // E 90 Caliber Net emits telegraph_rect during windup, fires bolt, back-dashes Caitlyn, slows & marks.
         g.teleport(g.player, .{ .x = 6750, .y = 6750 });
         g.tick();
         const x_before_e = c.posOf(g, g.player).x;
         g.command(g.player, .{ .cast = .{ .slot = 2, .at = c.posOf(g, enemy) } });
-        c.runSim(g, 0.7);
+        c.runSim(g, 0.08);
+        var saw_e_telegraph = false;
+        var fq_e = g.w.query(&.{.fx});
+        while (fq_e.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect) {
+            saw_e_telegraph = true;
+        };
+        try std.testing.expect(saw_e_telegraph);
+        c.runSim(g, 0.65);
         try std.testing.expect(c.posOf(g, g.player).x < x_before_e - 100.0);
         try std.testing.expect(g.w.get(enemy, .buffs).?.has(.slow));
+        try std.testing.expect(hasMarkBuff(g, g.player, enemy, net_mark_val));
 
-        // Q Piltover Peacemaker pierces and damages enemy.
+        // Q Piltover Peacemaker emits telegraph_rect during windup, pierces, widens (vfx_variant == 1), and damages enemy.
         const hp_before_q = g.w.get(enemy, .health).?.hp;
         g.command(g.player, .{ .cast = .{ .slot = 0, .at = c.posOf(g, enemy) } });
-        c.runSim(g, 1.2);
+        c.runSim(g, 0.25);
+        var saw_q_telegraph = false;
+        var fq_q = g.w.query(&.{.fx});
+        while (fq_q.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect and fr.get(.fx).width == q_narrow_hw) {
+            saw_q_telegraph = true;
+        };
+        try std.testing.expect(saw_q_telegraph);
+        c.runSim(g, 1.0);
         try std.testing.expect(g.w.get(enemy, .health).?.hp < hp_before_q);
 
-        // R Ace in the Hole channels 1.0s and snipes enemy hero up to 3500 units away.
+        // R Ace in the Hole locks on during 0.375s windup, channels 1.0s with ent[0] = enemy, then snipes up to 3500 units away.
         g.teleport(enemy, .{ .x = 8900, .y = 8900 });
         g.tick();
         const hp_before_r = g.w.get(enemy, .health).?.hp;
         g.command(g.player, .{ .cast = .{ .slot = 3, .at = c.posOf(g, enemy) } });
-        c.runSim(g, 2.5);
+        c.runSim(g, 0.20);
+        try std.testing.expect(cait_h.kit.dyn.ent[0].eql(enemy));
+        try std.testing.expect(hasMarkBuff(g, g.player, enemy, r_lock_mark_val));
+        c.runSim(g, 0.50);
+        try std.testing.expect(cait_h.kit.dyn.channel.active);
+        try std.testing.expect(cait_h.kit.dyn.ent[0].eql(enemy));
+        c.runSim(g, 1.8);
         try std.testing.expect(g.w.get(enemy, .health).?.hp < hp_before_r);
+        try std.testing.expect(cait_h.kit.dyn.ent[0].isNone());
+        try std.testing.expect(!hasMarkBuff(g, g.player, enemy, r_lock_mark_val));
     }
 }

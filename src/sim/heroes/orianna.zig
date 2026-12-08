@@ -1,5 +1,6 @@
 //! 奥莉安娜 — 发条魔灵（阵地法师）：发条上弦连击增伤、Q指令移动魔球、W脉冲加减速、E护盾加抗性、R延迟聚拢眩晕。
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 const data = c.data;
 const comp = c.comp;
 const Game = c.Game;
@@ -88,7 +89,7 @@ pub const def: data.HeroDef = .{
             .range = 825,
             .radius = 175,
             .speed = 1400,
-            .windup = 0.10,
+            .windup = 0.0,
             .recover = 0.05,
         },
         .{
@@ -104,7 +105,7 @@ pub const def: data.HeroDef = .{
             .dtype = .magic,
             .range = 1250,
             .radius = 225,
-            .windup = 0.05,
+            .windup = 0.0,
             .recover = 0.05,
         },
         .{
@@ -123,7 +124,7 @@ pub const def: data.HeroDef = .{
             .speed = 1850,
             .shield = 55,
             .shield_per = 35,
-            .windup = 0.05,
+            .windup = 0.0,
             .recover = 0.05,
         },
         .{
@@ -143,7 +144,7 @@ pub const def: data.HeroDef = .{
             .cc = .stun,
             .cc_dur = 0.75,
             .push = -325,
-            .windup = 0.10,
+            .windup = 0.0,
             .recover = 0.05,
         },
     },
@@ -219,6 +220,8 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         .uninit, .self => d.pt[0] = my_pos,
         .ground => {
             if (d.pt[0].dist(my_pos) > ball_leash_range) {
+                killFlightProj(g, d);
+                clearBallFields(g, e);
                 d.u[0] = @intFromEnum(BallMode.self);
                 d.pt[0] = my_pos;
             }
@@ -226,6 +229,8 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         .ally => {
             const ally = d.ent[0];
             if (g.aliveUnit(ally) == null or c.posOf(g, ally).dist(my_pos) > ball_leash_range) {
+                killFlightProj(g, d);
+                clearBallFields(g, e);
                 d.u[0] = @intFromEnum(BallMode.self);
                 d.ent[0] = .none;
                 d.pt[0] = my_pos;
@@ -271,6 +276,8 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.spell.origin_slot) {
         0 => {
+            killFlightProj(g, d);
+            clearBallFields(g, e);
             const start = ballPos(g, e, h);
             const delta = ctx.cursor.sub(my_pos);
             const cl_len = @min(delta.len(), a.range);
@@ -285,18 +292,39 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.u[1] = @intFromEnum(FlightPurpose.attack_q);
             d.u[2] = 0;
 
-            if (start.dist(dest) < 5.0) {
+            const dist = start.dist(dest);
+            if (dist < 5.0) {
                 d.u[0] = @intFromEnum(BallMode.ground);
                 d.pt[0] = dest;
+                syncBallField(g, e, .ground, dest, .none, u.team);
                 hitQCircle(g, e, h, u.team, dest, ctx.dmg);
                 g.emit(.{ .area = .{ .p = dest, .dir = 0, .radius = q_arrival_radius, .a = a, .src = e } });
             } else {
                 d.u[0] = @intFromEnum(BallMode.travel);
+                d.ent[2] = c.projectile.spawnLinear(g, .{
+                    .src = e,
+                    .team = u.team,
+                    .start = start,
+                    .dir = dest.sub(start).norm(),
+                    .speed = q_speed,
+                    .range = dist,
+                    .width = q_path_half_width,
+                    .dmg = 0,
+                    .ability = a,
+                    .color = a.color,
+                    .blockable = false,
+                    .reflectable = false,
+                    .no_collide = true,
+                });
             }
         },
         1 => {
             const bp = ballPos(g, e, h);
             const rank = ctx.spell.rank;
+            g.fields.clearSlot(g, e, 1);
+            if (g.fields.spawnGroundZone(e, u.team, bp, w_radius, w_field_dur, 0, 0, .magic)) |fi| {
+                g.fields.list[fi].slot = 1;
+            }
             g.emit(.{ .area = .{ .p = bp, .dir = 0, .radius = w_radius, .a = a, .src = e } });
             _ = c.circleHit(g, e, bp, w_radius, a, ctx.dmg, .none, 0, 0, .{});
             d.pt[3] = bp;
@@ -305,6 +333,8 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             applyDissonanceField(g, e, u.team, bp, rank);
         },
         2 => {
+            killFlightProj(g, d);
+            clearBallFields(g, e);
             const target = findProtectTarget(g, e, u.team, ctx.cursor, a.range);
             const shield_amt = a.shield + a.shield_per * @as(f32, @floatFromInt(ctx.spell.rank -| 1)) + 0.45 * ctx.stats.ap;
             const start = ballPos(g, e, h);
@@ -313,7 +343,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 d.u[0] = @intFromEnum(BallMode.self);
                 d.ent[0] = .none;
                 d.pt[0] = my_pos;
-                c.effect.shieldUnit(g, e, shield_amt, e_shield_dur);
+                grantProtectShield(g, e, e, shield_amt, e_shield_dur);
                 g.emit(.{ .area = .{ .p = my_pos, .dir = 0, .radius = 90, .a = a, .src = e } });
             } else {
                 const tpos = c.posOf(g, target);
@@ -328,13 +358,27 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 d.f[2] = shield_amt;
                 d.f[9] = -1000.0;
                 d.u[2] = 0;
+                d.ent[2] = c.projectile.spawnHoming(g, .{
+                    .src = e,
+                    .team = u.team,
+                    .start = start,
+                    .target = target,
+                    .speed = e_speed,
+                    .dmg = 0,
+                    .ability = a,
+                    .color = a.color,
+                    .blockable = false,
+                    .reflectable = false,
+                    .no_collide = true,
+                });
             }
         },
         3 => {
             const bp = ballPos(g, e, h);
             d.f[5] = r_delay;
             d.f[6] = ctx.dmg;
-            g.fx(bp, .{ .kind = .ring, .dur = r_delay, .radius = r_radius, .color = a.color });
+            g.fx(bp, .{ .kind = .telegraph_ring, .dur = r_delay, .radius = r_radius, .team = u.team, .color = style.moon });
+            g.emit(.{ .area = .{ .p = bp, .dir = 0, .radius = r_radius, .a = a, .src = e, .variant = 1 } });
         },
         else => {},
     }
@@ -373,6 +417,53 @@ fn clockworkBonusDmg(level: u8, ap: f32, stacks: u8) f32 {
     const per_stack = c.effect.levelLerp(level, 9.0, 11.5);
     const s_f: f32 = @floatFromInt(@min(stacks, 2));
     return base + s_f * per_stack + (0.15 + 0.03 * s_f) * ap;
+}
+
+fn killFlightProj(g: *Game, d: *c.kits.DynState) void {
+    if (!d.ent[2].isNone() and g.w.get(d.ent[2], .proj) != null) {
+        g.w.kill(d.ent[2]);
+    }
+    d.ent[2] = .none;
+}
+
+fn clearBallFields(g: *Game, e: Entity) void {
+    g.fields.clearSlot(g, e, 0);
+    g.fields.clearSlot(g, e, 2);
+}
+
+fn syncBallField(g: *Game, e: Entity, mode: BallMode, pos: Vec2, ally: Entity, team: u8) void {
+    clearBallFields(g, e);
+    switch (mode) {
+        .ground => {
+            if (g.fields.spawnGroundZone(e, team, pos, q_arrival_radius, 9999.0, 0, 0, .magic)) |fi| {
+                g.fields.list[fi].slot = 0;
+            }
+        },
+        .ally => {
+            if (!ally.isNone() and g.aliveUnit(ally) != null) {
+                if (g.fields.spawnGroundZone(e, team, c.posOf(g, ally), 90.0, 9999.0, 0, 0, .magic)) |fi| {
+                    g.fields.list[fi].slot = 2;
+                    g.fields.list[fi].target = ally;
+                    g.fields.list[fi].follow_target = true;
+                }
+            }
+        },
+        else => {},
+    }
+}
+
+fn grantProtectShield(g: *Game, src: Entity, dst: Entity, amount: f32, dur: f32) void {
+    if (amount <= 0 or dur <= 0 or g.aliveUnit(dst) == null) return;
+    const b = g.w.get(dst, .buffs) orelse return;
+    const amp: f32 = if (g.w.get(dst, .hero)) |dh| c.items.shieldAmp(dh) else 1.0;
+    b.add(.{ .kind = .shield, .value = amount * amp, .time = dur, .src = src });
+    if (g.w.get(dst, .health)) |hp| {
+        var total: f32 = 0;
+        for (b.list) |x| if (x.kind == .shield and x.value > 0 and x.time > 0) {
+            total += x.value;
+        };
+        hp.shield = total;
+    }
 }
 
 fn ballPos(g: *const Game, e: Entity, h: *const comp.Hero) Vec2 {
@@ -427,6 +518,7 @@ fn stepBallFlight(g: *Game, e: Entity, h: *comp.Hero, team: u8, my_pos: Vec2) vo
     const arrived = d_next >= total_len or d.pt[0].dist(dest) <= 10.0;
     if (!arrived) return;
 
+    killFlightProj(g, d);
     d.pt[0] = dest;
     d.u[1] = @intFromEnum(FlightPurpose.none);
 
@@ -448,21 +540,24 @@ fn stepBallFlight(g: *Game, e: Entity, h: *comp.Hero, team: u8, my_pos: Vec2) vo
                 }
             }
             d.u[0] = @intFromEnum(BallMode.ground);
+            syncBallField(g, e, .ground, dest, .none, team);
             g.emit(.{ .area = .{ .p = dest, .dir = 0, .radius = q_arrival_radius, .a = &def.abilities[0], .src = e } });
         },
         .protect_e => {
             const ally = d.ent[0];
-            c.effect.shieldUnit(g, ally, d.f[2], e_shield_dur);
+            grantProtectShield(g, e, ally, d.f[2], e_shield_dur);
             if (ally.eql(e)) {
                 d.u[0] = @intFromEnum(BallMode.self);
                 d.ent[0] = .none;
             } else {
                 d.u[0] = @intFromEnum(BallMode.ally);
+                syncBallField(g, e, .ally, dest, ally, team);
             }
             g.emit(.{ .area = .{ .p = dest, .dir = 0, .radius = 90, .a = &def.abilities[2], .src = e } });
         },
         .none => {
             d.u[0] = @intFromEnum(BallMode.ground);
+            syncBallField(g, e, .ground, dest, .none, team);
         },
     }
 }
@@ -496,7 +591,7 @@ fn applyDissonanceField(g: *Game, src: Entity, team: u8, center: Vec2, rank: u8)
         if (!u.alive or u.kind.structure() or c.kits.realmIsolated(g, src, r.e)) continue;
         if (r.get(.pos).p.dist(center) > w_radius + u.radius) continue;
         if (u.team == team) {
-            r.get(.buffs).add(.{ .kind = .ms, .value = ally_ms, .time = w_buff_dur, .dur = w_buff_dur });
+            r.get(.buffs).add(.{ .kind = .ms, .value = ally_ms, .time = w_buff_dur, .dur = w_buff_dur, .src = src });
         } else if (g.targetable(r.e, team)) {
             _ = c.effect.applyCc(g, src, r.e, .slow, w_buff_dur, enemy_slow);
         }
@@ -554,7 +649,7 @@ test "orianna P Q W E R exercise" {
     const foe = g.heroes[1][0];
     while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
     const h = g.w.get(p, .hero).?;
-    const foe_pos: Vec2 = .{ .x = 6750, .y = 7000 };
+    const foe_pos: Vec2 = .{ .x = 6650, .y = 7000 };
     g.teleport(foe, foe_pos);
     g.tick();
 
@@ -563,30 +658,66 @@ test "orianna P Q W E R exercise" {
     g.command(p, .{ .attack = foe });
     c.runSim(g, 1.5);
     try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp0);
+    g.command(p, .stop);
+    c.runSim(g, 0.2);
 
-    // Q: Command Attack moves Ball to foe and deals damage along path/destination
+    // Q: Command Attack moves Ball to foe, deals damage, and leaves slot-0 ground Ball field
     const hp1 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 0, .at = foe_pos } });
     c.runSim(g, 0.5);
     try c.std.testing.expect(c.dynConst(h).pt[0].dist(foe_pos) < 50.0);
     try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp1);
+    var saw_q_field = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.owner.eql(p) and f.slot == 0) saw_q_field = true;
+    }
+    try c.std.testing.expect(saw_q_field);
 
-    // W: Command Dissonance damages & slows foe around Ball + hastes Orianna
+    // W: Command Dissonance damages & slows foe around Ball + hastes Orianna (sourced) + spawns slot-1 field
     const hp2 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 1, .at = foe_pos } });
     c.runSim(g, 0.35);
     try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp2);
     try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
+    var saw_w_field = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.owner.eql(p) and f.slot == 1) saw_w_field = true;
+    }
+    try c.std.testing.expect(saw_w_field);
+    var saw_w_haste_src = false;
+    for (g.w.get(p, .buffs).?.list) |bx| {
+        if (bx.kind == .ms and bx.src.eql(p)) saw_w_haste_src = true;
+    }
+    try c.std.testing.expect(saw_w_haste_src);
 
-    // R: Command Shockwave delayed AoE around Ball pulls & stuns foe
+    // R: Command Shockwave emits telegraph_ring during 0.50s delay, then pulls & stuns foe
     const hp3 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = foe_pos } });
-    c.runSim(g, 0.85);
+    c.runSim(g, 0.25);
+    var saw_r_telegraph = false;
+    var fq = g.w.query(&.{.fx});
+    while (fq.next()) |r| if (r.get(.fx).kind == .telegraph_ring) {
+        saw_r_telegraph = true;
+    };
+    try c.std.testing.expect(saw_r_telegraph);
+    try c.std.testing.expect(g.w.get(foe, .health).?.hp >= hp3);
+    try c.std.testing.expect(!g.w.get(foe, .buffs).?.has(.stun));
+    c.runSim(g, 0.40);
     try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp3);
     try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
 
-    // E: Command Protect returns Ball to Orianna and grants shield
+    // E: Command Protect returns Ball via homing proj to Orianna and grants sourced shield + clears slot-0 field
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6400, .y = 7000 } } });
     c.runSim(g, 0.5);
     try c.std.testing.expect(g.w.get(p, .health).?.shield > 0);
+    var saw_e_shield_src = false;
+    for (g.w.get(p, .buffs).?.list) |bx| {
+        if (bx.kind == .shield and bx.src.eql(p)) saw_e_shield_src = true;
+    }
+    try c.std.testing.expect(saw_e_shield_src);
+    var has_q_field_after_e = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.owner.eql(p) and f.slot == 0) has_q_field_after_e = true;
+    }
+    try c.std.testing.expect(!has_q_field_after_e);
 }

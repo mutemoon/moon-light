@@ -8,6 +8,8 @@ const Vec2 = c.Vec2;
 const std = c.std;
 
 const q_radius: f32 = 250;
+const q_flight_dur: f32 = 0.35;
+const q_arc_h: f32 = 2.2;
 const q_bloom_interval: f32 = 0.65;
 const q_max_extra_blooms: u8 = 2;
 
@@ -21,6 +23,8 @@ const e_width_base: f32 = 65;
 const e_width_emp: f32 = 95;
 
 const r_channel_dur: f32 = 1.25;
+const r_leap_lead: f32 = 0.25;
+const r_hang_dur: f32 = 0.40;
 const r_radius: f32 = 600;
 const r_knockup_dur: f32 = 0.6;
 const r_stun_dur: f32 = 0.75;
@@ -173,17 +177,17 @@ fn qBloomDamage(rank: u8, st: data.Stats) f32 {
     return bases[r] + st.ap * 0.25;
 }
 
-fn triggerQBurst(g: *Game, e: Entity, h: *comp.Hero, p: Vec2, a: *const data.Ability, dmg: f32) void {
+fn triggerQBurst(g: *Game, e: Entity, h: *comp.Hero, p: Vec2, a: *const data.Ability, dmg: f32, variant: u8) void {
     const d = c.dyn(h);
     const hits = c.effect.queryCircle(g, e, c.teamOf(g, e), p, q_radius, .{});
-    g.emit(.{ .area = .{ .p = p, .dir = 0, .radius = q_radius, .a = a, .src = e } });
+    g.emit(.{ .area = .{ .p = p, .dir = 0, .radius = q_radius, .a = a, .src = e, .variant = variant } });
     var hit_hero = false;
     for (hits.slice()) |dst| {
         if (c.kits.realmIsolated(g, e, dst)) continue;
         if (g.w.get(dst, .unit)) |tu| {
             if (tu.kind == .hero) hit_hero = true;
         }
-        g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .zone_magic });
+        g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .zone_magic, .variant = variant });
     }
     d.u[5] = if (hit_hero) 1 else 0;
     d.u[6] = 1;
@@ -281,14 +285,39 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         0 => {
             const delta = ctx.cursor.sub(pos);
             const dist = @min(delta.len(), ctx.spell.def.range);
-            const target_p = g.nav.snap(pos.add(delta.norm().mul(dist)));
+            const dir = if (delta.len() > 1.0) delta.norm() else Vec2.fromAngle(g.w.get(e, .pos).?.face);
+            const target_p = g.nav.snap(pos.add(dir.mul(dist)));
+            const start_p = pos.add(dir.mul(@min(u.radius, dist * 0.25)));
+            const fly_dist = @max(1.0, target_p.dist(start_p));
             d.pt[0] = target_p;
             d.u[3] = 0;
             d.u[4] = @max(@as(u8, 1), ctx.spell.rank);
             d.u[5] = 0;
             d.u[6] = 0;
-            d.f[0] = 0;
-            triggerQBurst(g, e, h, target_p, ctx.spell.def, ctx.dmg);
+            d.f[0] = q_flight_dur;
+            d.f[10] = ctx.dmg;
+            _ = c.projectile.spawnLinear(g, .{
+                .src = e,
+                .team = u.team,
+                .start = start_p,
+                .dir = c.dirTo(start_p, target_p),
+                .speed = fly_dist / q_flight_dur,
+                .range = fly_dist,
+                .width = 40,
+                .dmg = 0,
+                .dtype = .magic,
+                .flags = .{},
+                .ability = ctx.spell.def,
+                .color = ctx.spell.def.color,
+                .size = 36,
+                .blockable = false,
+                .reflectable = false,
+                .arc_h = q_arc_h,
+                .no_collide = true,
+                .vfx_slot = 0,
+                .vfx_variant = 0,
+            });
+            g.fx(target_p, .{ .kind = .telegraph_ring, .dur = q_flight_dur, .radius = q_radius, .team = u.team, .color = ctx.spell.def.color });
         },
         1 => {
             const ms_val = wMsBonus(@max(@as(u8, 1), ctx.spell.rank));
@@ -307,14 +336,14 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const clone = c.summon.spawn(g, .{
                 .owner = e,
                 .team = u.team,
-                .kind = .clone,
+                .kind = .soldier,
                 .p = spawn_p,
                 .hp = my_hp.max,
-                .ad = ctx.stats.ad * 0.25,
+                .ad = 0,
                 .armor = ctx.stats.armor,
                 .mr = ctx.stats.mr,
-                .ms = ctx.stats.ms * (1.0 + ms_val),
-                .range = ctx.stats.range,
+                .ms = ctx.stats.ms,
+                .range = 0,
                 .attack_speed = ctx.stats.attack_speed,
                 .proj_speed = data.hero(h.kind).projectile_speed,
                 .ttl = w_clone_dur,
@@ -329,14 +358,24 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 cb.add(.{ .kind = .stealth, .time = w_invis_dur });
                 cb.add(.{ .kind = .ms, .value = ms_val, .time = w_clone_dur });
             }
+            if (g.w.get(clone, .order)) |co| {
+                co.* = .{ .kind = .move, .point = clone_goal };
+            }
+            if (g.w.get(clone, .mover)) |cm| {
+                c.movement.moveTo(g, cm, spawn_p, clone_goal);
+            }
             d.ent[1] = clone;
             d.pt[1] = clone_goal;
-            g.emit(.{ .area = .{ .p = pos, .dir = dir.angle(), .radius = 120, .a = ctx.spell.def, .src = e } });
+            d.pt[2] = spawn_p;
         },
         2 => {
             d.u[7] = 0;
             d.f[2] = @floatFromInt(@max(@as(u8, 1), ctx.spell.rank));
             d.ent[2] = c.fireBolt(g, e, ctx.cursor, ctx.spell.def, ctx.dmg, e_speed_base, ctx.spell.def.range, e_width_base, true);
+            if (g.w.get(d.ent[2], .proj)) |ep| {
+                ep.vfx_slot = 2;
+                ep.vfx_variant = 0;
+            }
         },
         3 => {
             const r_rank = ctx.spell.rank;
@@ -354,7 +393,14 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const total_sh = base_sh + per_foe * @as(f32, @floatFromInt(near_foes.len));
             c.effect.shieldUnit(g, e, total_sh, r_shield_dur);
             c.startChannel(h, 3, r_channel_dur, ctx.cursor, .none, true);
-            g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = r_radius, .a = ctx.spell.def, .src = e } });
+            d.f[4] = 0;
+            d.f[7] = 0;
+            g.fields.clearSlot(g, e, 3);
+            if (g.fields.spawnGroundZone(e, u.team, pos, r_radius, r_channel_dur, 0, 0, .magic)) |fidx| {
+                g.fields.list[fidx].follow_owner = true;
+                g.fields.list[fidx].slot = 3;
+                g.fields.list[fidx].charge_dur = r_channel_dur;
+            }
         },
         else => {},
     }
@@ -365,18 +411,22 @@ pub fn onChannelEnd(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2, 
     _ = target;
     if (slot != 3) return;
     if (g.aliveUnit(e) == null) return;
+    const d = c.dyn(h);
+    g.fields.clearSlot(g, e, 3);
+    d.f[7] = 0;
+    d.f[4] = r_hang_dur;
     const pos = c.posOf(g, e);
     const st = g.w.get(e, .stats).?.*;
     const a = &data.hero(h.kind).abilities[3];
     const rank = @max(@as(u8, 1), h.rank[3]);
     const dmg = a.damage(rank, st) + c.kits.bonusDamage(h, a);
     const targets = c.effect.queryCircle(g, e, c.teamOf(g, e), pos, r_radius, .{});
-    g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = r_radius, .a = a, .src = e } });
+    g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = r_radius, .a = a, .src = e, .variant = 0 } });
     for (targets.slice()) |dst| {
         if (c.kits.realmIsolated(g, e, dst)) continue;
-        g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_control });
         _ = c.effect.applyCc(g, e, dst, .knockup, r_knockup_dur, 0);
         _ = c.effect.applyCc(g, e, dst, .stun, r_stun_dur, 0);
+        g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_control });
     }
 }
 
@@ -407,27 +457,51 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Q Blooming Burst follow-up blooms.
-    if (d.u[6] == 1) {
-        d.u[6] = 0;
-        if (d.u[5] == 1 and d.u[3] < q_max_extra_blooms) {
-            d.u[3] += 1;
-            d.f[0] = q_bloom_interval;
-        } else {
-            d.u[3] = 0;
+    // E windup telegraph_rect.
+    if (h.cast.slot == 2) {
+        if (d.f[8] <= 0) {
+            d.f[8] = 1;
+            const e_dir = c.dirTo(pos, h.cast.at);
+            const e_ab = &data.hero(h.kind).abilities[2];
+            g.fx(pos, .{
+                .kind = .telegraph_rect,
+                .dur = h.cast.t + c.dt,
+                .radius = e_ab.range,
+                .width = e_width_base,
+                .dir = e_dir.angle(),
+                .to = pos.add(e_dir.mul(e_ab.range)),
+                .team = u.team,
+                .color = e_ab.color,
+            });
         }
-        d.u[5] = 0;
-    } else if (d.f[0] > 0) {
+    } else {
+        d.f[8] = 0;
+    }
+
+    // Q Blooming Burst landing & follow-up blooms.
+    if (d.f[0] > 0) {
         d.f[0] -= c.dt;
         if (d.f[0] <= 0) {
             d.f[0] = 0;
             const st = g.w.get(e, .stats).?.*;
             const a = &data.hero(h.kind).abilities[0];
-            triggerQBurst(g, e, h, d.pt[0], a, qBloomDamage(d.u[4], st));
+            const dmg = if (d.u[3] == 0) d.f[10] else qBloomDamage(d.u[4], st);
+            triggerQBurst(g, e, h, d.pt[0], a, dmg, d.u[3]);
         }
     }
+    if (d.u[6] == 1) {
+        d.u[6] = 0;
+        if (d.u[5] == 1 and d.u[3] < q_max_extra_blooms) {
+            d.u[3] += 1;
+            d.f[0] = q_bloom_interval;
+            g.fx(d.pt[0], .{ .kind = .telegraph_ring, .dur = q_bloom_interval, .radius = q_radius, .team = u.team, .color = data.hero(h.kind).abilities[0].color });
+        } else {
+            d.u[3] = 0;
+        }
+        d.u[5] = 0;
+    }
 
-    // W stealth & clone forward run.
+    // W stealth & clone forward run + expiration burst.
     if (d.f[1] > 0) {
         d.f[1] -= c.dt;
         if (d.f[1] <= 0) {
@@ -443,16 +517,14 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     if (!d.ent[1].isNone()) {
         if (g.aliveUnit(d.ent[1]) != null) {
             const cp = g.w.get(d.ent[1], .pos).?;
-            const cst = g.w.get(d.ent[1], .stats).?;
+            d.pt[2] = cp.p;
             const co = g.w.get(d.ent[1], .order).?;
             const cb = g.w.get(d.ent[1], .buffs).?;
-            if (co.kind != .attack and !c.effect.blocksMove(cb) and cp.p.dist(d.pt[1]) > 20) {
-                const cdir = c.dirTo(cp.p, d.pt[1]);
-                const next_p = cp.p.add(cdir.mul(cst.ms * c.dt));
-                if (g.nav.walkable(next_p)) cp.p = next_p;
-                cp.face = cdir.angle();
+            if (!c.effect.blocksMove(cb) and cp.p.dist(d.pt[1]) > 25) {
+                co.* = .{ .kind = .move, .point = d.pt[1] };
             }
         } else {
+            g.emit(.{ .area = .{ .p = d.pt[2], .dir = 0, .radius = 90, .a = &data.hero(h.kind).abilities[1], .src = e, .variant = 1 } });
             d.ent[1] = .none;
         }
     }
@@ -469,14 +541,24 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                 const emp_root = emp_roots[rank];
                 for (p.hits[seen..p.nhits]) |dst| {
                     if (dst.isNone()) continue;
-                    const dur = if (d.u[7] == 0) base_root else emp_root;
+                    const was_emp = d.u[7] >= 1;
+                    const dur = if (was_emp) emp_root else base_root;
                     _ = c.effect.applyCc(g, e, dst, .root, dur, 0);
+                    g.emit(.{ .area = .{
+                        .p = c.posOf(g, dst),
+                        .dir = 0,
+                        .radius = if (was_emp) 115 else 80,
+                        .a = &data.hero(h.kind).abilities[2],
+                        .src = e,
+                        .variant = if (was_emp) 1 else 0,
+                    } });
                     d.u[7] += 1;
                 }
                 if (d.u[7] >= 1) {
                     p.speed = e_speed_emp;
                     p.width = e_width_emp;
                     p.size = 64;
+                    p.vfx_variant = 1;
                 }
             }
         } else {
@@ -484,9 +566,26 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             d.u[7] = 0;
         }
     }
+
+    // R Pop Blossom channel prep dome & airborne leap + slam flash.
+    if (d.channel.active and d.channel.slot == 3) {
+        if (d.channel.t <= 0.65 and d.channel.t > r_leap_lead) d.f[7] = 1.0 else d.f[7] = 0;
+        if (d.channel.t <= r_leap_lead) {
+            d.f[4] = @max(d.f[4], r_hang_dur + d.channel.t);
+        }
+    } else if (d.f[4] > 0) {
+        d.f[7] = 0;
+        d.f[4] -= c.dt;
+        if (d.f[4] <= 0) {
+            d.f[4] = 0;
+            g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = r_radius, .a = &data.hero(h.kind).abilities[3], .src = e, .variant = 1 } });
+        }
+    } else {
+        d.f[7] = 0;
+    }
 }
 
-test "neeko Q blooms up to 3 times on hero hit" {
+test "neeko Q lobs seed with telegraph_ring and blooms up to 3 times on hero hit" {
     const g = try c.testDuel(.neeko);
     defer g.destroy();
     const p = g.player;
@@ -498,14 +597,28 @@ test "neeko Q blooms up to 3 times on hero hit" {
     const hp0 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6700, .y = 7000 } } });
     c.runSim(g, 0.4);
+    var saw_q_ring = false;
+    var fq = g.w.query(&.{.fx});
+    while (fq.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring) {
+        saw_q_ring = true;
+    };
+    try std.testing.expect(saw_q_ring);
+    var saw_q_arc = false;
+    var pq = g.w.query(&.{.proj});
+    while (pq.next()) |pr| if (pr.get(.proj).src.eql(p) and pr.get(.proj).arc_h > 0) {
+        saw_q_arc = true;
+    };
+    try std.testing.expect(saw_q_arc);
+
+    c.runSim(g, 0.35);
     const hp1 = g.w.get(foe, .health).?.hp;
     try std.testing.expect(hp1 < hp0);
 
-    c.runSim(g, 0.75);
+    c.runSim(g, 0.70);
     const hp2 = g.w.get(foe, .health).?.hp;
     try std.testing.expect(hp2 < hp1);
 
-    c.runSim(g, 0.75);
+    c.runSim(g, 0.70);
     const hp3 = g.w.get(foe, .health).?.hp;
     try std.testing.expect(hp3 < hp2);
 }
@@ -547,7 +660,14 @@ test "neeko E empowers after hitting first enemy and R channels shield into knoc
     g.tick();
 
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 7000, .y = 7000 } } });
-    c.runSim(g, 0.8);
+    c.runSim(g, 0.15);
+    var saw_e_rect = false;
+    var efq = g.w.query(&.{.fx});
+    while (efq.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect) {
+        saw_e_rect = true;
+    };
+    try std.testing.expect(saw_e_rect);
+    c.runSim(g, 0.70);
     try std.testing.expect(g.w.get(foe1, .buffs).?.has(.root));
     try std.testing.expect(g.w.get(foe2, .buffs).?.has(.root));
 
@@ -557,6 +677,11 @@ test "neeko E empowers after hitting first enemy and R channels shield into knoc
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 6550, .y = 7000 } } });
     c.runSim(g, 0.2);
     try std.testing.expect(g.w.get(p, .health).?.shield > 100);
+    var saw_r_field = false;
+    for (g.fields.list) |fld| if (fld.kind == .ground_zone and fld.owner.eql(p) and fld.slot == 3 and fld.left > 0) {
+        saw_r_field = true;
+    };
+    try std.testing.expect(saw_r_field);
     c.runSim(g, 1.2);
     try std.testing.expect(g.w.get(foe1, .health).?.hp < hp0);
     try std.testing.expect(g.w.get(foe1, .buffs).?.has(.knockup));

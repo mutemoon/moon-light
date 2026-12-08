@@ -11,6 +11,13 @@ const slot_e: u8 = 2;
 const slot_r: u8 = 3;
 
 const idx_pix_prev_anim: usize = 0;
+const idx_pix_away: usize = 1;
+const idx_e_shield_on: usize = 2;
+
+const idx_w_proj: usize = 0;
+const idx_w_tgt: usize = 1;
+const idx_w_poly_dur: usize = 0;
+const idx_w_last_dist: usize = 1;
 
 const pix_bolt_speed: f32 = 1600.0;
 const q_range: f32 = 950.0;
@@ -20,6 +27,7 @@ const q_slow_amt: f32 = 0.80;
 const q_slow_dur: f32 = 2.0;
 
 const w_range: f32 = 650.0;
+const w_proj_speed: f32 = 2250.0;
 const w_ally_base_dur: f32 = 3.0;
 const w_ally_ms_pct: f32 = 0.25;
 
@@ -36,6 +44,7 @@ const r_size_mult: f32 = 1.35;
 
 const tag_pix_host: u8 = 21;
 const tag_wild_growth: u8 = 22;
+const r_growth_mark_val: f32 = 77.0;
 
 pub const def: c.data.HeroDef = .{
     .name = "璐璐",
@@ -88,7 +97,7 @@ pub const def: c.data.HeroDef = .{
             .cc = .slow,
             .cc_amt = q_slow_amt,
             .cc_dur = q_slow_dur,
-            .windup = 0.2,
+            .windup = 0.25,
             .recover = 0.1,
         },
         .{
@@ -99,7 +108,7 @@ pub const def: c.data.HeroDef = .{
             .cd = 18,
             .mana = 65,
             .range = w_range,
-            .windup = 0.15,
+            .windup = 0.18,
             .recover = 0.1,
         },
         .{
@@ -115,7 +124,7 @@ pub const def: c.data.HeroDef = .{
             .ap = 0.50,
             .dtype = .magic,
             .range = e_range,
-            .windup = 0.15,
+            .windup = 0.10,
             .recover = 0.1,
         },
         .{
@@ -128,7 +137,7 @@ pub const def: c.data.HeroDef = .{
             .mana = 100,
             .range = r_range,
             .radius = r_aura_radius,
-            .windup = 0.15,
+            .windup = 0.10,
             .recover = 0.1,
         },
     },
@@ -194,7 +203,23 @@ fn firePixVolley(g: *Game, lulu: Entity, host: Entity, target: Entity) void {
             .flags = .{ .proc = true },
             .color = def.color,
             .size = 14,
+            .vfx_slot = slot_e,
+            .vfx_variant = 1,
         });
+    }
+}
+
+fn shieldAllyWithSrc(g: *Game, src: Entity, dst: Entity, amount: f32, dur: f32) void {
+    if (amount <= 0 or dur <= 0 or g.aliveUnit(dst) == null) return;
+    const b = g.w.get(dst, .buffs) orelse return;
+    const amp: f32 = if (g.w.get(dst, .hero)) |dh| c.items.shieldAmp(dh) else 1.0;
+    b.add(.{ .kind = .shield, .value = amount * amp, .time = dur, .dur = dur, .src = src });
+    if (g.w.get(dst, .health)) |hp| {
+        var total: f32 = 0;
+        for (b.list) |x| if (x.kind == .shield and x.value > 0 and x.time > 0) {
+            total += x.value;
+        };
+        hp.shield = total;
     }
 }
 
@@ -284,7 +309,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const host_pos = c.posOf(g, host);
             const dir_main = c.dirTo(my_pos, ctx.cursor);
             const pix_start = if (host.eql(e))
-                my_pos.add(Vec2.init(-dir_main.y, dir_main.x).mul(55.0))
+                my_pos.add(Vec2.init(-dir_main.y, dir_main.x).mul(65.0))
             else
                 host_pos;
             const pix_dir = c.dirTo(pix_start, ctx.cursor);
@@ -302,23 +327,43 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .pierce = true,
                 .ability = ctx.spell.def,
                 .color = ctx.spell.def.color,
+                .vfx_slot = slot_q,
             });
+            g.emit(.{ .area = .{ .p = pix_start, .dir = pix_dir.angle(), .radius = 55, .a = ctx.spell.def, .src = e, .variant = 2 } });
         },
         slot_w => {
             const pick = selectDualTarget(g, e, ctx.cursor, w_range);
             if (!pick.enemy.isNone()) {
                 const poly_dur = 1.2 + 0.2 * r_idx;
-                _ = c.effect.applyCc(g, e, pick.enemy, .polymorph, poly_dur, 0);
-                _ = c.effect.applyCc(g, e, pick.enemy, .slow, poly_dur, 0.25);
-                g.fx(c.posOf(g, pick.enemy), .{ .kind = .burst, .dur = 0.35, .radius = 120, .color = ctx.spell.def.color });
+                const enemy_pos = c.posOf(g, pick.enemy);
+                const w_dir = c.dirTo(my_pos, enemy_pos);
+                const start = my_pos.add(w_dir.mul(35.0));
+                const proj = c.projectile.spawnHoming(g, .{
+                    .src = e,
+                    .team = team,
+                    .start = start,
+                    .target = pick.enemy,
+                    .speed = w_proj_speed,
+                    .dmg = 0,
+                    .dtype = .magic,
+                    .flags = .{ .ability = true },
+                    .ability = ctx.spell.def,
+                    .color = ctx.spell.def.color,
+                    .size = 24,
+                    .vfx_slot = slot_w,
+                });
+                ctx.h.kit.dyn.ent[idx_w_proj] = proj;
+                ctx.h.kit.dyn.ent[idx_w_tgt] = pick.enemy;
+                ctx.h.kit.dyn.f[idx_w_poly_dur] = poly_dur;
+                ctx.h.kit.dyn.f[idx_w_last_dist] = start.dist(enemy_pos);
             } else if (!pick.ally.isNone()) {
                 const dur = w_ally_base_dur + 0.25 * r_idx;
                 const as_bonus = 0.20 + 0.025 * r_idx;
                 if (g.w.get(pick.ally, .buffs)) |ab| {
-                    ab.add(.{ .kind = .stats, .time = dur, .stats = .{ .as_pct = as_bonus }, .src = e });
-                    ab.add(.{ .kind = .ms, .value = w_ally_ms_pct, .time = dur, .src = e });
+                    ab.add(.{ .kind = .stats, .time = dur, .dur = dur, .stats = .{ .as_pct = as_bonus }, .src = e });
+                    ab.add(.{ .kind = .ms, .value = w_ally_ms_pct, .time = dur, .dur = dur, .src = e });
                 }
-                g.fx(c.posOf(g, pick.ally), .{ .kind = .ring, .dur = 0.4, .radius = 120, .color = ctx.spell.def.color });
+                g.emit(.{ .area = .{ .p = c.posOf(g, pick.ally), .dir = 0, .radius = 120, .a = ctx.spell.def, .src = e, .variant = 1 } });
             }
         },
         slot_e => {
@@ -327,22 +372,37 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             ctx.h.kit.dyn.u[idx_pix_prev_anim] = 0;
 
             if (!pick.enemy.isNone()) {
+                const enemy_pos = c.posOf(g, pick.enemy);
                 g.hit(.{ .src = e, .dst = pick.enemy, .amount = ctx.dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = ctx.spell.def.style });
-                if (g.fields.spawnGroundZone(e, team, c.posOf(g, pick.enemy), 50, e_pix_enemy_dur, 0, 0, .magic)) |idx| {
+                if (g.fields.spawnGroundZone(e, team, enemy_pos, 50, e_pix_enemy_dur, 0, 0, .magic)) |idx| {
+                    g.fields.list[idx].slot = slot_e;
                     g.fields.list[idx].target = pick.enemy;
                     g.fields.list[idx].tag = tag_pix_host;
                 }
-                g.fx(c.posOf(g, pick.enemy), .{ .kind = .burst, .dur = 0.3, .radius = 110, .color = ctx.spell.def.color });
+                ctx.h.kit.dyn.u[idx_pix_away] = 1;
+                const d2 = enemy_pos.sub(my_pos);
+                const mid_arc = my_pos.lerp(enemy_pos, 0.5).add(Vec2.init(-d2.y, d2.x).mul(0.18));
+                g.fx(my_pos, .{ .kind = .bezier_arc, .dur = 0.16, .radius = 40, .width = 28, .up = 1.15, .mid = mid_arc, .to = enemy_pos, .color = ctx.spell.def.color });
+                g.emit(.{ .area = .{ .p = enemy_pos, .dir = 0, .radius = 110, .a = ctx.spell.def, .src = e, .variant = 2 } });
             } else if (!pick.ally.isNone()) {
+                const ally_pos = c.posOf(g, pick.ally);
                 const shield_amt = 70.0 + 40.0 * r_idx + 0.50 * ctx.stats.ap;
-                c.effect.shieldUnit(g, pick.ally, shield_amt, e_shield_dur);
+                shieldAllyWithSrc(g, e, pick.ally, shield_amt, e_shield_dur);
+                ctx.h.kit.dyn.u[idx_e_shield_on] = 4;
                 if (!pick.ally.eql(e)) {
-                    if (g.fields.spawnGroundZone(e, team, c.posOf(g, pick.ally), 50, e_pix_ally_dur, 0, 0, .magic)) |idx| {
+                    if (g.fields.spawnGroundZone(e, team, ally_pos, 50, e_pix_ally_dur, 0, 0, .magic)) |idx| {
+                        g.fields.list[idx].slot = slot_e;
                         g.fields.list[idx].target = pick.ally;
                         g.fields.list[idx].tag = tag_pix_host;
                     }
+                    ctx.h.kit.dyn.u[idx_pix_away] = 1;
+                    const d2 = ally_pos.sub(my_pos);
+                    const mid_arc = my_pos.lerp(ally_pos, 0.5).add(Vec2.init(-d2.y, d2.x).mul(0.18));
+                    g.fx(my_pos, .{ .kind = .bezier_arc, .dur = 0.16, .radius = 40, .width = 28, .up = 1.15, .mid = mid_arc, .to = ally_pos, .color = ctx.spell.def.color });
+                } else {
+                    ctx.h.kit.dyn.u[idx_pix_away] = 0;
                 }
-                g.fx(c.posOf(g, pick.ally), .{ .kind = .ring, .dur = 0.35, .radius = 120, .color = ctx.spell.def.color });
+                g.emit(.{ .area = .{ .p = ally_pos, .dir = 0, .radius = 120, .a = ctx.spell.def, .src = e, .variant = 1 } });
             }
         },
         slot_r => {
@@ -351,7 +411,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const slow_amt = 0.30 + 0.15 * r_idx;
 
             if (g.w.get(ally, .buffs)) |ab| {
-                ab.add(.{ .kind = .stats, .time = r_dur, .stats = .{ .hp = bonus_hp }, .src = e });
+                ab.add(.{ .kind = .stats, .value = r_growth_mark_val, .time = r_dur, .dur = r_dur, .stats = .{ .hp = bonus_hp }, .src = e });
             }
             if (g.w.get(ally, .health)) |ahp| {
                 ahp.max += bonus_hp;
@@ -383,6 +443,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
             const ally_pos = c.posOf(g, ally);
             if (g.fields.spawnGroundZone(e, team, ally_pos, r_aura_radius, r_dur + c.dt * 2.0, 0, slow_amt, .magic)) |idx| {
+                g.fields.list[idx].slot = slot_r;
                 g.fields.list[idx].target = ally;
                 g.fields.list[idx].tag = tag_wild_growth;
                 g.fields.list[idx].half_width = orig_rad;
@@ -393,7 +454,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 _ = c.effect.applyCc(g, e, dst, .knockup, r_knockup_dur, 0);
                 _ = c.effect.applyCc(g, e, dst, .slow, 0.5, slow_amt);
             }
-            g.fx(ally_pos, .{ .kind = .burst, .dur = 0.55, .radius = r_aura_radius, .color = ctx.spell.def.color });
+            g.emit(.{ .area = .{ .p = ally_pos, .dir = 0, .radius = r_aura_radius, .a = ctx.spell.def, .src = e } });
         },
         else => {},
     }
@@ -402,10 +463,29 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const team = c.teamOf(g, e);
 
+    // Resolve Whimsy homing projectile arrival (polymorph + burst) if not intercepted far away.
+    const w_proj = h.kit.dyn.ent[idx_w_proj];
+    if (!w_proj.isNone()) {
+        const w_tgt = h.kit.dyn.ent[idx_w_tgt];
+        if (g.w.get(w_proj, .proj) != null and g.aliveUnit(w_tgt) != null) {
+            h.kit.dyn.f[idx_w_last_dist] = c.posOf(g, w_proj).dist(c.posOf(g, w_tgt));
+        } else {
+            h.kit.dyn.ent[idx_w_proj] = .none;
+            h.kit.dyn.ent[idx_w_tgt] = .none;
+            if (g.aliveUnit(w_tgt) != null and h.kit.dyn.f[idx_w_last_dist] <= w_proj_speed * c.dt * 2.5 + 45.0) {
+                const poly_dur = h.kit.dyn.f[idx_w_poly_dur];
+                _ = c.effect.applyCc(g, e, w_tgt, .polymorph, poly_dur, 0);
+                _ = c.effect.applyCc(g, e, w_tgt, .slow, poly_dur, 0.25);
+                g.emit(.{ .area = .{ .p = c.posOf(g, w_tgt), .dir = 0, .radius = 120, .a = &def.abilities[slot_w], .src = e, .variant = 2 } });
+            }
+        }
+    }
+
     // Sync Pix host position and assist shielded ally basic attacks.
     if (findPixField(g, e)) |pf| {
         if (g.aliveUnit(pf.target)) |tu| {
             pf.p = c.posOf(g, pf.target);
+            h.kit.dyn.u[idx_pix_away] = 1;
             if (tu.team == team and !pf.target.eql(e)) {
                 if (g.w.get(pf.target, .attack)) |at| {
                     const anim_pct: u8 = @intFromFloat(std.math.clamp(at.anim * 100.0, 0.0, 100.0));
@@ -419,9 +499,11 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         } else {
             pf.* = .{};
             h.kit.dyn.u[idx_pix_prev_anim] = 0;
+            h.kit.dyn.u[idx_pix_away] = 0;
         }
     } else {
         h.kit.dyn.u[idx_pix_prev_anim] = 0;
+        h.kit.dyn.u[idx_pix_away] = 0;
     }
 
     // Maintain Wild Growth slowing aura and restore ally radius on expiry.
@@ -563,10 +645,15 @@ test "lulu E shields ally and damages enemy with Pix tether" {
     g.w.get(g.player, .hero).?.mp = 1000;
     g.tick();
 
-    // Ally shield.
+    // Ally shield + src tag + slot_e Pix field.
     g.command(g.player, .{ .cast = .{ .slot = slot_e, .at = .{ .x = 6250, .y = 7000 } } });
     c.runSim(g, 0.45);
     try std.testing.expect(g.w.get(ally, .health).?.shield > 150.0);
+    const has_src_shield = for (g.w.get(ally, .buffs).?.list) |bx| {
+        if (bx.kind == .shield and bx.src.eql(g.player)) break true;
+    } else false;
+    try std.testing.expect(has_src_shield);
+    try std.testing.expectEqual(slot_e, findPixField(g, g.player).?.slot);
 
     // Enemy damage + Pix attachment.
     g.w.get(g.player, .hero).?.cd[slot_e] = 0;
@@ -575,6 +662,7 @@ test "lulu E shields ally and damages enemy with Pix tether" {
     c.runSim(g, 0.45);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp_before);
     try std.testing.expect(pixHost(g, g.player).eql(foe));
+    try std.testing.expectEqual(slot_e, findPixField(g, g.player).?.slot);
 }
 
 test "lulu R enlarges ally, grants bonus HP, and knocks up + slows enemies" {
@@ -597,4 +685,12 @@ test "lulu R enlarges ally, grants bonus HP, and knocks up + slows enemies" {
     try std.testing.expect(g.w.get(g.player, .unit).?.radius > rad_before);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.knockup));
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
+    const has_r_field = for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.tag == tag_wild_growth and f.slot == slot_r) break true;
+    } else false;
+    try std.testing.expect(has_r_field);
+    const has_r_mark = for (g.w.get(g.player, .buffs).?.list) |bx| {
+        if (bx.kind == .stats and bx.src.eql(g.player) and @abs(bx.value - r_growth_mark_val) < 0.02) break true;
+    } else false;
+    try std.testing.expect(has_r_mark);
 }

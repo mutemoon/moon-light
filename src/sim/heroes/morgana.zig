@@ -1,6 +1,7 @@
 //! Morgana (The Fallen) — clean-room hero kit implementation.
 const std = @import("std");
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 
 const q_speed: f32 = 1200;
 const q_range: f32 = 1300;
@@ -14,11 +15,14 @@ const w_zone_tag: u8 = 1;
 
 const e_range: f32 = 800;
 const e_dur: f32 = 5.0;
+const e_shield_radius: f32 = 135;
+const e_shield_tag: u8 = 3;
 
 const r_range: f32 = 625;
 const r_dur: f32 = 3.0;
 const r_field_ttl: f32 = 3.2;
 const r_resolve_left: f32 = r_field_ttl - r_dur;
+const r_detonate_radius: f32 = 220;
 const r_tether_tag: u8 = 2;
 
 const passive_vamp: f32 = 0.18;
@@ -87,7 +91,7 @@ pub const def: c.data.HeroDef = .{
             .radius = w_radius,
             .ticks = 10,
             .interval = w_interval,
-            .windup = 0.20,
+            .windup = 0.25,
             .recover = 0.10,
         },
         .{
@@ -201,15 +205,98 @@ fn findLowestAllyHero(g: *c.Game, src: c.Entity, range: f32) c.Entity {
     return best;
 }
 
+fn applyBlackShield(g: *c.Game, src: c.Entity, dst: c.Entity, amount: f32, dur: f32) void {
+    c.effect.shieldUnit(g, dst, amount, dur);
+    const b = g.w.get(dst, .buffs) orelse return;
+    for (&b.list) |*bx| {
+        if (bx.kind == .shield and bx.src.isNone() and bx.time > 0 and bx.value > 0) {
+            bx.src = src;
+        }
+    }
+}
+
 pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     const my_team = c.teamOf(g, e);
     const my_pos = c.posOf(g, e);
     const owner_alive = g.aliveUnit(e) != null;
 
-    for (&g.fields.list) |*f| {
-        if (f.kind != .ground_zone or !f.owner.eql(e) or f.left <= 0) continue;
+    // Emit windup telegraphs for Q (rect), W (ground ring), and R (tether range ring).
+    if (h.cast.slot == 0) {
+        if ((h.kit.dyn.u[7] & 0x01) == 0) {
+            h.kit.dyn.u[7] |= 0x01;
+            const q_dir = c.dirTo(my_pos, h.cast.at);
+            g.fx(my_pos, .{
+                .kind = .telegraph_rect,
+                .dur = h.cast.t + c.dt,
+                .radius = q_range,
+                .width = q_width,
+                .dir = q_dir.angle(),
+                .to = my_pos.add(q_dir.mul(q_range)),
+                .team = my_team,
+                .color = style.vfx_pal.violet,
+            });
+        }
+    } else {
+        h.kit.dyn.u[7] &= ~@as(u8, 0x01);
+    }
 
-        if (f.tag == w_zone_tag) {
+    if (h.cast.slot == 1) {
+        if ((h.kit.dyn.u[7] & 0x02) == 0) {
+            h.kit.dyn.u[7] |= 0x02;
+            const delta = h.cast.at.sub(my_pos);
+            const raw_p = if (delta.len() > w_range) my_pos.add(delta.norm().mul(w_range)) else h.cast.at;
+            const zone_p = g.nav.snap(raw_p);
+            g.fx(zone_p, .{
+                .kind = .telegraph_ring,
+                .dur = h.cast.t + c.dt,
+                .radius = w_radius,
+                .team = my_team,
+                .color = style.vfx_pal.violet,
+            });
+        }
+    } else {
+        h.kit.dyn.u[7] &= ~@as(u8, 0x02);
+    }
+
+    if (h.cast.slot == 3) {
+        if ((h.kit.dyn.u[7] & 0x04) == 0) {
+            h.kit.dyn.u[7] |= 0x04;
+            g.fx(my_pos, .{
+                .kind = .telegraph_ring,
+                .dur = h.cast.t + c.dt,
+                .radius = r_range,
+                .team = my_team,
+                .color = style.vfx_pal.violet,
+            });
+        }
+    } else {
+        h.kit.dyn.u[7] &= ~@as(u8, 0x04);
+    }
+
+    // Black Shield CC immunity persists only while the shield itself remains active.
+    var uq = g.w.query(&.{ .unit, .buffs, .health });
+    while (uq.next()) |r| {
+        if (r.get(.unit).team != my_team) continue;
+        const b = r.get(.buffs);
+        if (!b.has(.unstoppable)) continue;
+        const hp = r.get(.health);
+        if (!b.has(.shield) or hp.shield <= 0) {
+            var changed = false;
+            for (&b.list) |*x| {
+                if ((x.kind == .unstoppable or x.kind == .shield) and x.src.eql(e)) {
+                    x.* = .{};
+                    changed = true;
+                }
+            }
+            if (changed) b.settle();
+        }
+    }
+
+    var r_active = false;
+    for (&g.fields.list) |*f| {
+        if (f.kind == .none or !f.owner.eql(e) or f.left <= 0) continue;
+
+        if (f.kind == .ground_zone and f.tag == w_zone_tag) {
             f.tick_acc += c.dt;
             if (f.tick_acc >= w_interval) {
                 f.tick_acc -= w_interval;
@@ -227,7 +314,25 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
                     });
                 }
             }
-        } else if (f.tag == r_tether_tag) {
+        } else if (f.kind == .ground_zone and f.tag == e_shield_tag) {
+            if (g.aliveUnit(f.target) == null) {
+                f.* = .{};
+                continue;
+            }
+            const b = g.w.get(f.target, .buffs) orelse {
+                f.* = .{};
+                continue;
+            };
+            const hp = g.w.get(f.target, .health) orelse {
+                f.* = .{};
+                continue;
+            };
+            if (!b.has(.unstoppable) or !b.has(.shield) or hp.shield <= 0) {
+                f.* = .{};
+                continue;
+            }
+            f.p = c.posOf(g, f.target);
+        } else if (f.kind == .tether and f.tag == r_tether_tag) {
             if (!owner_alive) {
                 f.* = .{};
                 continue;
@@ -251,30 +356,21 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
                     .style = .ult_control,
                 });
                 _ = c.effect.applyCc(g, e, f.target, .stun, f.cc_dur, 0);
-                g.fx(tpos, .{ .kind = .burst, .dur = 0.45, .radius = 130, .color = c.data.hero(h.kind).color });
+                g.emit(.{ .area = .{
+                    .p = tpos,
+                    .dir = c.dirTo(my_pos, tpos).angle(),
+                    .radius = r_detonate_radius,
+                    .a = &def.abilities[3],
+                    .src = e,
+                } });
                 f.* = .{};
+            } else {
+                r_active = true;
             }
         }
     }
-
-    // Black Shield CC immunity persists only while the shield itself remains active.
-    var uq = g.w.query(&.{ .unit, .buffs, .health });
-    while (uq.next()) |r| {
-        if (r.get(.unit).team != my_team) continue;
-        const b = r.get(.buffs);
-        if (!b.has(.unstoppable)) continue;
-        const hp = r.get(.health);
-        if (!b.has(.shield) or hp.shield <= 0) {
-            var changed = false;
-            for (&b.list) |*x| {
-                if (x.kind == .unstoppable and x.src.eql(e)) {
-                    x.* = .{};
-                    changed = true;
-                }
-            }
-            if (changed) b.settle();
-        }
-    }
+    h.kit.dyn.stacks.count = if (r_active) 1 else 0;
+    h.kit.dyn.u[0] = if (r_active) 1 else 0;
 }
 
 pub fn onDamageDealt(
@@ -327,15 +423,23 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const zone_p = g.nav.snap(raw_p);
             const tick_dmg = 9.0 + 6.5 * @as(f32, @floatFromInt(r_idx)) + 0.10 * ctx.stats.ap;
             if (g.fields.spawnGroundZone(e, c.teamOf(g, e), zone_p, w_radius, w_dur, 0, tick_dmg, .magic)) |idx| {
-                g.fields.list[idx].tick_acc = w_interval + c.dt * 0.5;
-                g.fields.list[idx].tag = w_zone_tag;
+                const f = &g.fields.list[idx];
+                f.tick_acc = w_interval + c.dt * 0.5;
+                f.slot = 1;
+                f.tag = w_zone_tag;
             }
-            g.fx(zone_p, .{ .kind = .ring, .dur = 0.6, .radius = w_radius, .color = ctx.spell.def.color });
+            g.emit(.{ .area = .{
+                .p = zone_p,
+                .dir = c.dirTo(my_pos, zone_p).angle(),
+                .radius = w_radius,
+                .a = ctx.spell.def,
+                .src = e,
+            } });
         },
         2 => {
             const ally = findAllyHero(g, e, ctx.cursor, e_range);
             const shield_amt = 100.0 + 55.0 * @as(f32, @floatFromInt(r_idx)) + 0.70 * ctx.stats.ap;
-            c.effect.shieldUnit(g, ally, shield_amt, e_dur);
+            applyBlackShield(g, e, ally, shield_amt, e_dur);
             if (g.w.get(ally, .buffs)) |b| {
                 b.add(.{
                     .kind = .unstoppable,
@@ -344,7 +448,26 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     .src = e,
                 });
             }
-            g.fx(c.posOf(g, ally), .{ .kind = .ring, .dur = 0.5, .radius = 115, .color = ctx.spell.def.color });
+            for (&g.fields.list) |*f| {
+                if (f.kind == .ground_zone and f.owner.eql(e) and f.tag == e_shield_tag and f.target.eql(ally)) {
+                    f.* = .{};
+                }
+            }
+            const ally_pos = c.posOf(g, ally);
+            if (g.fields.spawnGroundZone(e, c.teamOf(g, e), ally_pos, e_shield_radius, e_dur, 0, 0, .magic)) |idx| {
+                const f = &g.fields.list[idx];
+                f.target = ally;
+                f.slot = 2;
+                f.tag = e_shield_tag;
+                f.no_vfx = true;
+            }
+            g.emit(.{ .area = .{
+                .p = ally_pos,
+                .dir = 0,
+                .radius = e_shield_radius,
+                .a = ctx.spell.def,
+                .src = e,
+            } });
         },
         3 => {
             const r_ult = c.rankIdx(ctx.spell.rank, 3);
@@ -364,6 +487,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const my_team = c.teamOf(g, e);
             const my_pos = c.posOf(g, e);
             const targets = c.effect.queryCircle(g, e, my_team, my_pos, r_range, .{ .heroes_only = true });
+            var linked = false;
             for (targets.slice()) |tgt| {
                 g.hit(.{
                     .src = e,
@@ -373,16 +497,18 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     .flags = .{ .ability = true },
                     .style = .ult_control,
                 });
-                if (g.fields.spawnGroundZone(e, my_team, my_pos, r_range, r_field_ttl, 0, r_dmg, .magic)) |idx| {
+                if (g.fields.spawnTether(e, tgt, my_team, my_pos, r_range, r_field_ttl, r_dmg, .magic)) |idx| {
                     const f = &g.fields.list[idx];
-                    f.target = tgt;
                     f.follow_owner = true;
                     f.cc = .stun;
                     f.cc_dur = stun_dur;
+                    f.slot = 3;
                     f.tag = r_tether_tag;
+                    linked = true;
                 }
             }
-            g.fx(my_pos, .{ .kind = .ring, .dur = 0.6, .radius = r_range, .color = ctx.spell.def.color });
+            ctx.h.kit.dyn.stacks.count = if (linked) 1 else 0;
+            ctx.h.kit.dyn.u[0] = if (linked) 1 else 0;
         },
         else => {},
     }
@@ -446,7 +572,15 @@ test "morgana Q deals magic damage and roots for 3s at rank 5" {
     const foe_hp_before = g.w.get(foe, .health).?.hp;
 
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = .{ .x = 6750, .y = 7000 } } });
-    c.runSim(g, 0.7);
+    c.runSim(g, 0.05);
+    var saw_q_telegraph = false;
+    var fq_q = g.w.query(&.{.fx});
+    while (fq_q.next()) |r| if (r.get(.fx).kind == .telegraph_rect) {
+        saw_q_telegraph = true;
+    };
+    try std.testing.expect(saw_q_telegraph);
+
+    c.runSim(g, 0.65);
     g.command(g.player, .stop);
 
     const foe_hp_after = g.w.get(foe, .health).?.hp;
@@ -473,7 +607,21 @@ test "morgana W deals 10 ticks and amplifies damage on missing HP" {
     const full_hp_before = hp.hp;
 
     g.command(g.player, .{ .cast = .{ .slot = 1, .at = .{ .x = 6800, .y = 7000 } } });
-    c.runSim(g, 5.1);
+    c.runSim(g, 0.05);
+    var saw_w_telegraph = false;
+    var fq_w = g.w.query(&.{.fx});
+    while (fq_w.next()) |r| if (r.get(.fx).kind == .telegraph_ring and r.get(.fx).radius == w_radius) {
+        saw_w_telegraph = true;
+    };
+    try std.testing.expect(saw_w_telegraph);
+
+    c.runSim(g, 0.30);
+    var saw_w_field = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.owner.eql(g.player) and f.tag == w_zone_tag and f.slot == 1) saw_w_field = true;
+    }
+    try std.testing.expect(saw_w_field);
+    c.runSim(g, 4.75);
     g.command(g.player, .stop);
     const dmg_full = full_hp_before - hp.hp;
     try std.testing.expect(dmg_full > 150);
@@ -505,13 +653,21 @@ test "morgana E blocks all CC while shield holds and loses immunity when broken"
     c.runSim(g, 0.3);
 
     try std.testing.expect(g.w.get(g.player, .health).?.shield > 250);
+    var saw_e_field = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.owner.eql(g.player) and f.tag == e_shield_tag and f.slot == 2) saw_e_field = true;
+    }
+    try std.testing.expect(saw_e_field);
     try std.testing.expect(!c.effect.applyCc(g, foe, g.player, .stun, 2.0, 0));
     try std.testing.expect(!c.effect.applyCc(g, foe, g.player, .slow, 2.0, 0.5));
     try std.testing.expect(!g.w.get(g.player, .buffs).?.has(.stun));
 
-    // Break the shield and verify CC immunity ends.
+    // Break the shield and verify CC immunity and shield dome field end.
     g.hit(.{ .src = foe, .dst = g.player, .amount = 450, .dtype = .true_damage, .flags = .{ .ability = true } });
     c.runSim(g, 0.05);
+    for (g.fields.list) |f| {
+        try std.testing.expect(!(f.kind == .ground_zone and f.owner.eql(g.player) and f.tag == e_shield_tag));
+    }
     try std.testing.expect(c.effect.applyCc(g, foe, g.player, .slow, 1.5, 0.4));
     try std.testing.expect(g.w.get(g.player, .buffs).?.has(.slow));
 }
@@ -531,16 +687,31 @@ test "morgana R damages, grants MS, and stuns after 3s if target stays in range"
     const foe_hp_before = g.w.get(foe, .health).?.hp;
 
     g.command(g.player, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });
-    c.runSim(g, 0.45);
+    c.runSim(g, 0.05);
+    var saw_r_telegraph = false;
+    var fq_r = g.w.query(&.{.fx});
+    while (fq_r.next()) |r| if (r.get(.fx).kind == .telegraph_ring and r.get(.fx).radius == r_range) {
+        saw_r_telegraph = true;
+    };
+    try std.testing.expect(saw_r_telegraph);
+
+    c.runSim(g, 0.40);
     const foe_hp_mid = g.w.get(foe, .health).?.hp;
     try std.testing.expect(foe_hp_mid < foe_hp_before);
     try std.testing.expect(g.w.get(g.player, .stats).?.ms > base_ms * 1.4);
     try std.testing.expect(!g.w.get(foe, .buffs).?.has(.stun));
+    try std.testing.expectEqual(@as(u16, 1), g.w.get(g.player, .hero).?.kit.dyn.stacks.count);
+    var saw_r_tether = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .tether and f.owner.eql(g.player) and f.tag == r_tether_tag and f.slot == 3) saw_r_tether = true;
+    }
+    try std.testing.expect(saw_r_tether);
 
     c.runSim(g, 3.1);
     const foe_hp_after = g.w.get(foe, .health).?.hp;
     try std.testing.expect(foe_hp_after < foe_hp_mid);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
+    try std.testing.expectEqual(@as(u16, 0), g.w.get(g.player, .hero).?.kit.dyn.stacks.count);
 }
 
 test "morgana R tether breaks if target leaves 625 range" {
@@ -555,7 +726,15 @@ test "morgana R tether breaks if target leaves 625 range" {
 
     g.w.get(g.player, .hero).?.mp = g.w.get(g.player, .stats).?.mp;
     g.command(g.player, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });
-    c.runSim(g, 0.45);
+    c.runSim(g, 0.05);
+    var saw_r_telegraph = false;
+    var fq_r = g.w.query(&.{.fx});
+    while (fq_r.next()) |r| if (r.get(.fx).kind == .telegraph_ring and r.get(.fx).radius == r_range) {
+        saw_r_telegraph = true;
+    };
+    try std.testing.expect(saw_r_telegraph);
+
+    c.runSim(g, 0.40);
     const foe_hp_mid = g.w.get(foe, .health).?.hp;
 
     // Move foe far outside tether range.
@@ -565,6 +744,7 @@ test "morgana R tether breaks if target leaves 625 range" {
 
     try std.testing.expect(!g.w.get(foe, .buffs).?.has(.stun));
     try std.testing.expect(g.w.get(foe, .health).?.hp >= foe_hp_mid - 1);
+    try std.testing.expectEqual(@as(u16, 0), g.w.get(g.player, .hero).?.kit.dyn.stacks.count);
 }
 
 test "morgana passive Soul Siphon heals on siege minion and monster but not melee minion" {

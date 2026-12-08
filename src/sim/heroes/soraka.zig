@@ -1,5 +1,6 @@
 //! Soraka (索拉卡): Salvation, Q Starcall (Rejuvenation), W Astral Infusion, E Equinox, R Wish.
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 const std = c.std;
 const Vec2 = c.Vec2;
 const Game = c.Game;
@@ -8,14 +9,18 @@ const Entity = c.Entity;
 const salvation_range: f32 = 2500;
 const q_range: f32 = 800;
 const q_radius: f32 = 235;
+const q_min_flight: f32 = 0.25;
+const q_max_flight: f32 = 0.60;
 const rejuv_dur: f32 = 2.5;
 const w_range: f32 = 550;
+const w_tether_dur: f32 = 0.36;
 const e_range: f32 = 925;
 const e_radius: f32 = 260;
 const e_delay: f32 = 1.5;
 
 const tag_rejuv: u8 = 20;
 const tag_equinox: u8 = 21;
+const tag_starcall: u8 = 22;
 
 pub const def: c.data.HeroDef = .{
     .name = "索拉卡",
@@ -94,6 +99,7 @@ pub const def: c.data.HeroDef = .{
             .dtype = .magic,
             .range = e_range,
             .radius = e_radius,
+            .delay = e_delay,
             .windup = 0.20,
             .recover = 0.15,
         },
@@ -152,6 +158,17 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
                 }
                 _ = c.effect.healUnit(g, e, f.target, (f.dmg / rejuv_dur) * c.dt);
             },
+            tag_starcall => {
+                if (f.left <= 0.10) {
+                    const center = f.p;
+                    const dmg = f.dmg;
+                    const rank: u8 = @intFromFloat(@max(1.0, f.arm_t));
+                    const ap = f.cc_amt;
+                    f.* = .{};
+                    if (g.aliveUnit(e) == null) continue;
+                    detonateQ(g, e, center, dmg, rank, ap);
+                }
+            },
             tag_equinox => {
                 if (f.left <= 0.10) {
                     const center = f.p;
@@ -160,7 +177,7 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
                     f.* = .{};
                     if (g.aliveUnit(e) == null) continue;
                     _ = c.circleHit(g, e, center, e_radius, &def.abilities[2], dmg, .root, root_dur, 1.0, .{});
-                    g.fx(center, .{ .kind = .burst, .dur = 0.4, .radius = e_radius, .color = def.abilities[2].color });
+                    g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = e_radius, .a = &def.abilities[2], .src = e } });
                 } else {
                     const team = c.teamOf(g, e);
                     const inside = c.effect.queryCircle(g, e, team, f.p, e_radius, .{});
@@ -326,6 +343,7 @@ fn grantRejuv(g: *Game, src: Entity, target: Entity, rank: u8, ap: f32) void {
         g.fields.list[idx].tag = tag_rejuv;
         g.fields.list[idx].target = target;
         g.fields.list[idx].arm_t = @floatFromInt(rank);
+        g.fields.list[idx].no_vfx = true;
     }
 }
 
@@ -334,7 +352,21 @@ fn fireQ(g: *Game, e: Entity, rank: u8, cursor: Vec2, st: c.data.Stats) void {
     const center = clampTarget(p, cursor, q_range);
     const team = c.teamOf(g, e);
     const dmg = 85.0 + 35.0 * @as(f32, @floatFromInt(rank - 1)) + 0.35 * st.ap;
+    const dist = center.dist(p);
+    const flight_t = std.math.clamp(q_min_flight + dist / 2400.0, q_min_flight, q_max_flight);
 
+    g.fx(center, .{ .kind = .telegraph_ring, .dur = flight_t, .radius = q_radius, .team = team, .color = style.gold });
+    g.fx(center, .{ .kind = .sky_drop, .dur = flight_t / 0.82, .radius = q_radius * 0.28, .to = p, .up = 6.8, .color = style.gold });
+    if (g.fields.spawnGroundZone(e, team, center, q_radius, flight_t + 0.10, 0, dmg, .magic)) |idx| {
+        g.fields.list[idx].tag = tag_starcall;
+        g.fields.list[idx].arm_t = @floatFromInt(rank);
+        g.fields.list[idx].cc_amt = st.ap;
+        g.fields.list[idx].no_vfx = true;
+    }
+}
+
+fn detonateQ(g: *Game, e: Entity, center: Vec2, dmg: f32, rank: u8, ap: f32) void {
+    const team = c.teamOf(g, e);
     const targets = c.effect.queryCircle(g, e, team, center, q_radius, .{});
     var hit_hero = false;
     for (targets.slice()) |dst| {
@@ -351,8 +383,27 @@ fn fireQ(g: *Game, e: Entity, rank: u8, cursor: Vec2, st: c.data.Stats) void {
             if (tu.kind == .hero) hit_hero = true;
         }
     }
-    if (hit_hero) grantRejuv(g, e, e, rank, st.ap);
-    g.fx(center, .{ .kind = .burst, .dur = 0.35, .radius = q_radius, .color = def.abilities[0].color });
+    const dir = c.dirTo(c.posOf(g, e), center).angle();
+    g.emit(.{ .area = .{ .p = center, .dir = dir, .radius = q_radius, .a = &def.abilities[0], .src = e } });
+    if (hit_hero) {
+        grantRejuv(g, e, e, rank, ap);
+        _ = c.projectile.spawnHoming(g, .{
+            .src = e,
+            .team = team,
+            .start = center,
+            .target = e,
+            .speed = 1150,
+            .dmg = 0,
+            .flags = .{},
+            .ability = &def.abilities[0],
+            .color = style.gold,
+            .size = 24,
+            .blockable = false,
+            .reflectable = false,
+            .no_collide = true,
+            .vfx_slot = 0,
+        });
+    }
 }
 
 fn fireW(g: *Game, e: Entity, h: *c.comp.Hero, rank: u8, cursor: Vec2, st: c.data.Stats) void {
@@ -370,7 +421,15 @@ fn fireW(g: *Game, e: Entity, h: *c.comp.Hero, rank: u8, cursor: Vec2, st: c.dat
         const q_rank = @max(@as(u8, 1), h.rank[0]);
         grantRejuv(g, e, ally, q_rank, st.ap);
     }
-    g.fx(c.posOf(g, ally), .{ .kind = .ring, .dur = 0.35, .radius = 120, .color = def.abilities[1].color });
+    const team = c.teamOf(g, e);
+    const ap = c.posOf(g, ally);
+    if (g.fields.spawnTether(e, ally, team, c.posOf(g, e), 0, w_tether_dur, 0, .magic)) |idx| {
+        g.fields.list[idx].slot = 1;
+        g.fields.list[idx].resolve_pull = false;
+        g.fields.list[idx].follow_owner = true;
+    }
+    const dir = c.dirTo(c.posOf(g, e), ap).angle();
+    g.emit(.{ .area = .{ .p = ap, .dir = dir, .radius = 135, .a = &def.abilities[1], .src = e } });
 }
 
 fn fireE(g: *Game, e: Entity, rank: u8, cursor: Vec2, st: c.data.Stats) void {
@@ -381,11 +440,13 @@ fn fireE(g: *Game, e: Entity, rank: u8, cursor: Vec2, st: c.data.Stats) void {
     const root_dur = 1.0 + 0.25 * @as(f32, @floatFromInt(rank - 1));
 
     _ = c.circleHit(g, e, center, e_radius, &def.abilities[2], dmg, .silence, 0.35, 1.0, .{});
+    g.fx(p, .{ .kind = .bezier_arc, .mid = p.lerp(center, 0.5), .to = center, .dur = 0.20, .radius = p.dist(center), .width = 10, .up = 1.15, .color = style.vfx_pal.violet });
+    g.fx(center, .{ .kind = .telegraph_ring, .dur = e_delay, .radius = e_radius, .team = team, .color = style.vfx_pal.violet });
     if (g.fields.spawnGroundZone(e, team, center, e_radius, e_delay + 0.10, 0, dmg, .magic)) |idx| {
         g.fields.list[idx].tag = tag_equinox;
+        g.fields.list[idx].slot = 2;
         g.fields.list[idx].cc_dur = root_dur;
     }
-    g.fx(center, .{ .kind = .ring, .dur = e_delay, .radius = e_radius, .color = def.abilities[2].color });
 }
 
 fn fireR(g: *Game, e: Entity, rank: u8, st: c.data.Stats) void {
@@ -397,7 +458,7 @@ fn fireR(g: *Game, e: Entity, rank: u8, st: c.data.Stats) void {
         const low = ahp.hp / @max(1.0, ahp.max) <= 0.40;
         const final_heal = if (low) base_heal * 1.5 else base_heal;
         _ = c.effect.healUnit(g, e, ally, final_heal);
-        g.fx(c.posOf(g, ally), .{ .kind = .ring, .dur = 0.5, .radius = 160, .color = def.abilities[3].color });
+        g.emit(.{ .area = .{ .p = c.posOf(g, ally), .dir = 0, .radius = 180, .a = &def.abilities[3], .src = e } });
     }
 }
 
@@ -421,29 +482,55 @@ test "soraka Salvation passive MS and Q Rejuvenation + W transfer and cost reduc
     c.runSim(g, 0.15);
     try std.testing.expect(g.w.get(g.player, .stats).?.ms > ms_base * 1.5);
 
-    // W without Rejuvenation costs 10% max HP
+    // W without Rejuvenation costs 10% max HP and spawns slot-1 healing tether
     const my_hp = g.w.get(g.player, .health).?;
     const hp_before_w = my_hp.hp;
     const ally_before_w = ahp.hp;
     g.command(g.player, .{ .cast = .{ .slot = 1, .at = .{ .x = 6700, .y = 7000 } } });
-    c.runSim(g, 0.4);
+    c.runSim(g, 0.28);
+    var saw_w_tether = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .tether and f.owner.eql(g.player) and f.slot == 1 and !f.resolve_pull) saw_w_tether = true;
+    }
+    try std.testing.expect(saw_w_tether);
+    c.runSim(g, 0.15);
     try std.testing.expect(ahp.hp > ally_before_w);
     try std.testing.expect(my_hp.hp < hp_before_w - my_hp.max * 0.05);
 
-    // Q hits foe -> grants Rejuvenation to Soraka
+    // Q emits telegraph_ring + sky_drop in flight, then hits foe -> grants Rejuvenation + return orb
     const fhp = g.w.get(foe, .health).?;
     const foe_before_q = fhp.hp;
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = .{ .x = 6850, .y = 7000 } } });
-    c.runSim(g, 0.5);
+    c.runSim(g, 0.35);
+    var saw_q_ring = false;
+    var saw_q_drop = false;
+    var fq = g.w.query(&.{.fx});
+    while (fq.next()) |fr| {
+        const fx = fr.get(.fx);
+        if (fx.kind == .telegraph_ring and fx.radius == q_radius) saw_q_ring = true;
+        if (fx.kind == .sky_drop) saw_q_drop = true;
+    }
+    try std.testing.expect(saw_q_ring);
+    try std.testing.expect(saw_q_drop);
+    try std.testing.expectEqual(foe_before_q, fhp.hp);
+
+    c.runSim(g, 0.45);
     try std.testing.expect(fhp.hp < foe_before_q);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
     try std.testing.expect(hasRejuv(g, g.player));
+    var saw_rejuv_orb = false;
+    var pq = g.w.query(&.{.proj});
+    while (pq.next()) |pr| {
+        const prj = pr.get(.proj);
+        if (prj.src.eql(g.player) and prj.target.eql(g.player) and prj.vfx_slot == 0) saw_rejuv_orb = true;
+    }
+    try std.testing.expect(saw_rejuv_orb);
 
     // W rank 5 during Rejuvenation has 100% HP cost reduction and transfers Rejuvenation to ally
     h.cd[1] = 0;
     const hp_during_rejuv = my_hp.hp;
     g.command(g.player, .{ .cast = .{ .slot = 1, .at = .{ .x = 6700, .y = 7000 } } });
-    c.runSim(g, 0.4);
+    c.runSim(g, 0.45);
     try std.testing.expect(my_hp.hp >= hp_during_rejuv);
     try std.testing.expect(g.w.get(ally, .buffs).?.has(.ms));
 }
@@ -471,6 +558,18 @@ test "soraka E silences then roots after 1.5s, R globally heals with low-hp bonu
     const hp_after_silence = fhp.hp;
     try std.testing.expect(hp_after_silence < hp_before_e);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.silence));
+    var saw_e_ring = false;
+    var efq = g.w.query(&.{.fx});
+    while (efq.next()) |fr| {
+        const fx = fr.get(.fx);
+        if (fx.kind == .telegraph_ring and fx.radius == e_radius) saw_e_ring = true;
+    }
+    try std.testing.expect(saw_e_ring);
+    var saw_e_field = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.owner.eql(g.player) and f.tag == tag_equinox and f.slot == 2) saw_e_field = true;
+    }
+    try std.testing.expect(saw_e_field);
 
     // Wait past 1.5s Equinox detonation -> second damage burst + root
     c.runSim(g, 1.4);

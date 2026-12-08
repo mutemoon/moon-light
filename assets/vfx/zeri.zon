@@ -1,77 +1,140 @@
 .{
-    .accent = .storm,
+    .primary = .venom,
+    .accent = .aqua,
+    .dash_afterimage = false,
     .textures = .{
         .{ .name = "spark_bolt", .toon = true, .layers = .{
-            .{ .prim = .{ .bolt_zig = .{ .jags = 6, .amp = 0.24, .width = 0.055, .forks = 3 } } },
-            .{ .prim = .{ .streak = .{ .width = 0.18, .head = 0.15, .tail = 1.6, .fibres = 12, .kink = 0.25 } }, .op = .add, .weight = 0.50 },
+            .{ .prim = .{ .streak = .{ .width = 0.22, .head = 0.14, .tail = 1.55, .fibres = 10, .kink = 0.14 } } },
+            .{ .prim = .{ .bolt_zig = .{ .jags = 5, .amp = 0.18, .width = 0.055, .forks = 2 } }, .op = .add, .weight = 0.68 },
         } },
-        .{ .name = "ultrashock_beam", .toon = true, .layers = .{
-            .{ .prim = .{ .bolt_zig = .{ .jags = 7, .amp = 0.18, .width = 0.07, .forks = 4 } } },
-            .{ .prim = .{ .crosshair = .{ .ring_r = 0.64, .gap = 0.20, .ticks = 8, .thick = 0.032 } }, .op = .add, .scale = 0.78, .weight = 0.55 },
+        .{ .name = "ultrashock_proj", .toon = true, .layers = .{
+            .{ .prim = .{ .bolt_zig = .{ .jags = 6, .amp = 0.22, .width = 0.068, .forks = 3 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.88, .short = 0.34, .width = 0.08, .jag = 0.36 } }, .op = .add, .scale = 0.72, .weight = 0.54 },
+        } },
+        .{ .name = "ultrashock_beam", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .bolt_zig = .{ .jags = 7, .amp = 0.18, .width = 0.075, .forks = 4, .tile_x = true } } },
+            .{ .prim = .{ .streak = .{ .width = 0.34, .head = 0.18, .tail = 1.0, .fibres = 14 } }, .op = .add, .weight = 0.62 },
         } },
         .{ .name = "surge_arc", .toon = true, .layers = .{
             .{ .prim = .{ .swing = .{ .fibres = 14, .edge = 0.14, .reach = 0.88, .ragged = 0.40 } } },
-            .{ .prim = .{ .bolt_zig = .{ .jags = 5, .amp = 0.28, .width = 0.05, .forks = 2 } }, .op = .add, .weight = 0.65 },
+            .{ .prim = .{ .bolt_zig = .{ .jags = 5, .amp = 0.28, .width = 0.052, .forks = 2 } }, .op = .add, .weight = 0.66 },
         } },
-        .{ .name = "overload_veil", .tile_u = true, .toon = true, .layers = .{
-            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.035, .streaks = 16, .base = 0.50, .film = 0.14 } } },
-            .{ .prim = .{ .bolt_zig = .{ .jags = 6, .amp = 0.22, .width = 0.04, .forks = 3 } }, .op = .add, .weight = 0.45 },
+        .{ .name = "nova_ring", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.92, .w = 0.022, .breaks = 0.14, .ticks = 0, .brush = 0.52 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.86, .w = 0.014, .breaks = 0.34, .ticks = 10, .tick_len = 0.08, .brush = 0.35 } }, .op = .add, .rot = 0.65, .weight = 0.72 },
         } },
-        .{ .name = "static_mask", .tile = true, .layers = .{
-            .{ .prim = .{ .pan = .{ .kind = .web, .nx = 10, .ny = 4, .width = 0.04 } } },
+        .{ .name = "nova_rays", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 12, .long = 0.98, .short = 0.32, .width = 0.065, .core = 0.34, .jag = 0.40 } } },
+            .{ .prim = .{ .bolt_zig = .{ .jags = 6, .amp = 0.24, .width = 0.05, .forks = 3 } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "laser_crater", .toon = true, .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 5.4, .radial = 8, .web = 0.58, .width = 0.028, .reach = 0.94 } } },
+            .{ .prim = .{ .bolt_zig = .{ .jags = 5, .amp = 0.20, .width = 0.05, .forks = 3 } }, .op = .add, .weight = 0.54 },
+        } },
+        .{ .name = "volt_sparks", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 7, .long = 0.94, .short = 0.36, .width = 0.07, .jag = 0.38 } } },
+        } },
+        .{ .name = "static_shards", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.86, .chip = 0.24, .long = 1.32 } } },
         } },
         .{ .name = "zeri_hit", .toon = true, .layers = .{
             .{ .prim = .{ .bolt_zig = .{ .jags = 5, .amp = 0.25, .width = 0.06, .forks = 3 } } },
-            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.96, .short = 0.36, .jag = 0.42 } }, .op = .add, .weight = 0.55 },
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.96, .short = 0.36, .jag = 0.42 } }, .op = .add, .weight = 0.56 },
         } },
     },
-    .signature = .{
-        .{ .pt = .grip, .tex = "spark_bolt", .count = 2, .orbit_r = 0.35, .up = 0.08, .speed = 3.8, .size = 0.24, .spin = 3.0, .col = .b, .toon = true },
-        .{ .pt = .chest, .tex = "overload_veil", .shell_kind = .ring_band, .orbit_r = 0.92, .up = 0.16, .size = 0.28, .speed = 3.2, .spin = 2.4, .min_stacks = 1, .ink = true, .toon = true, .col = .b },
+    .signature = .{},
+    .live_vfx = .{
+        // E dash / wall-vault curved 3D electric ribbon
+        .{ .when_dashing = true, .dash_arc_ribbon = true, .dash_arc_w = 0.34, .h = 0.45, .tex = "surge_arc", .col = .a, .col2 = .c, .pal = .venom, .pal2 = .moon, .a = 0.94, .k = 1.30, .toon = true },
+        // E-empowered 5s rifle electric sparks clustered at the grip/muzzle
+        .{ .when_dyn_f_pos = 1, .pt = .grip, .emit_pk = .spark, .tex = "volt_sparks", .col = .b, .col2 = .c, .pal = .ice, .pal2 = .moon, .emit_rate = 28, .emit_size = 0.16, .emit_speed = 1.5, .emit_life = .{ 0.10, 0.22 }, .r = 0.14, .a = 0.92, .k = 1.30, .toon = true },
+        // R Overcharge crackling neon-lime body glow & sparks
+        .{ .when_dyn_f_pos = 2, .pt = .chest, .body_glow = 0.55, .emit_pk = .spark, .tex = "volt_sparks", .col = .a, .col2 = .c, .pal = .venom, .pal2 = .gold, .emit_rate = 32, .emit_size = 0.17, .emit_speed = 3.2, .emit_up = 1.1, .emit_life = .{ 0.12, 0.24 }, .r = 0.65, .a = 0.90, .k = 1.28, .toon = true },
     },
     .skills = .{
+        // Q: 电光连射 (Burst Fire) — rapid staggered gold-lime darts; cyan piercing on E; golden-lime on R
         .{
             .cast = .{
-                .{ .what = .flash, .pt = .grip, .r = 0.38, .dur = 0.10, .col = .b, .a = 0.58, .k = 1.0 },
+                .{ .what = .flash, .pt = .grip, .r = 0.22, .dur = 0.06, .col = .a, .pal = .venom, .a = 0.72, .k = 1.12 },
             },
             .release = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.46, .dur = 0.14, .tex = "zeri_hit", .col = .a, .col2 = .b, .a = 0.72, .k = 1.0, .toon = true },
+                .{ .what = .sprite, .pt = .grip, .fwd = 0.25, .r = 0.28, .dur = 0.08, .tex = "zeri_hit", .col = .a, .col2 = .c, .pal = .venom, .pal2 = .gold, .a = 0.85, .k = 1.18, .toon = true },
+                .{ .what = .flecks, .pt = .grip, .fwd = 0.35, .count = 4, .speed = .{ 3.5, 6.5 }, .col = .c, .k = 1.15 },
             },
-            .proj = .{ .tex = "spark_bolt", .mask = "static_mask", .shell_kind = null, .r = 0.34, .spin = 1.5, .toon = true, .distort = true, .col = .a, .trail_w = 0.32, .trail_l = 1.3 },
+            .proj = .{ .tex = "spark_bolt", .shell_kind = .flat_quad, .r = 0.32, .h = 0.085, .spin = 0.0, .toon = true, .col = .a, .col2 = .c, .pal = .gold, .pal2 = .venom, .k = 1.22, .a = 0.96, .trail_strip = true, .trail_w = 0.065, .trail_l = 0.72, .trail_col = .a, .trail_pal = .venom, .emit_pk = .spark, .emit_tex = "volt_sparks", .emit_size = 0.065 },
+            .proj_variants = .{
+                // Variant 1: E-empowered piercing cyan-emerald bolts
+                .{ .tex = "spark_bolt", .shell_kind = .flat_quad, .r = 0.38, .h = 0.10, .spin = 0.0, .toon = true, .distort = true, .col = .b, .col2 = .c, .pal = .ice, .pal2 = .venom, .k = 1.26, .a = 0.96, .trail_strip = true, .trail_w = 0.08, .trail_l = 0.85, .trail_pal = .aqua, .emit_pk = .spark, .emit_tex = "volt_sparks", .emit_size = 0.08 },
+                // Variant 2: R-overcharged golden-lime crackling bolts
+                .{ .tex = "ultrashock_proj", .shell_kind = .flat_quad, .r = 0.42, .h = 0.11, .spin = 0.0, .toon = true, .distort = true, .col = .a, .col2 = .c, .pal = .gold, .pal2 = .venom, .k = 1.28, .a = 0.98, .trail_strip = true, .trail_w = 0.085, .trail_l = 0.92, .trail_pal = .venom, .emit_pk = .spark, .emit_tex = "volt_sparks", .emit_size = 0.09 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.42, .dur = 0.12, .tex = "zeri_hit", .col = .a, .col2 = .c, .pal = .venom, .pal2 = .gold, .a = 0.90, .k = 1.22, .toon = true },
+            },
         },
+        // W: 强穿激光 (Ultrashock Laser) — inward swirl windup -> muzzle burst -> wall starburst + crackling laser telegraph -> beam detonation
         .{
             .cast = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.54, .dur = 0.22, .tex = "ultrashock_beam", .col = .b, .col2 = .a, .a = 0.76, .k = 1.0, .toon = true },
+                .{ .what = .emit, .pt = .chest, .radial = true, .inward = true, .swirl_tan = 0.90, .count = 16, .ring_r = 1.45, .speed = .{ 3.2, 5.2 }, .life = .{ 0.24, 0.40 }, .s0 = 0.24, .s1 = 0.08, .tex = "volt_sparks", .col = .a, .col2 = .b, .pal = .venom, .pal2 = .aqua, .a = 0.90, .k = 1.32, .toon = true },
+                .{ .what = .sprite, .at = 0.28, .pt = .grip, .r = 0.45, .dur = 0.14, .tex = "nova_rays", .col = .a, .col2 = .c, .pal = .venom, .pal2 = .gold, .a = 0.85, .k = 1.25, .toon = true },
+                .{ .what = .halo, .pt = .grip, .r = 0.65, .dur = 0.36, .col = .a, .k = 1.18 },
+                .{ .what = .light, .pt = .grip, .r = 3.8, .dur = 0.40, .col = .a, .k = 1.18 },
             },
-            .proj = .{ .tex = "ultrashock_beam", .mask = "static_mask", .shell_kind = .beam, .r = 0.40, .h = 1.8, .spin = 2.0, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.42, .trail_l = 1.6 },
+            .release = .{
+                .{ .what = .sprite, .pt = .grip, .fwd = 0.30, .r = 0.55, .dur = 0.14, .tex = "nova_rays", .col = .a, .col2 = .c, .pal = .gold, .pal2 = .venom, .a = 0.92, .k = 1.30, .toon = true },
+                .{ .what = .flash, .pt = .grip, .fwd = 0.20, .r = 0.55, .dur = 0.12, .col = .c, .pal = .gold, .k = 1.28 },
+                .{ .what = .flecks, .pt = .grip, .fwd = 0.35, .count = 6, .speed = .{ 4.0, 7.5 }, .col = .a, .k = 1.22 },
+            },
+            .proj = .{ .tex = "ultrashock_proj", .shell_kind = .flat_quad, .r = 0.65, .h = 0.18, .spin = 0.0, .ink = false, .toon = true, .distort = true, .col = .a, .col2 = .c, .pal = .venom, .pal2 = .gold, .k = 1.32, .a = 0.96, .trail_strip = true, .trail_w = 0.16, .trail_l = 1.25, .trail_pal = .venom, .emit_pk = .spark, .emit_tex = "volt_sparks", .emit_size = 0.10 },
             .area = .{
-                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.55, .h = 1.2, .h_mul = 0.85, .dur = 0.34, .tex = "ultrashock_beam", .mask = "static_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.82, .k = 1.05, .ramp = .strike },
-                .{ .what = .fissure, .r = 2.4, .h = 1.4, .dur = 0.55, .col = .b, .a = 0.74, .k = 1.0 },
-                .{ .what = .shock, .r = 2.8, .dur = 0.32, .col = .b, .a = 0.70, .k = 1.0, .shake = 0.24 },
+                // Variant 1: Wall-entry starburst + ring + 0.68s crackling pre-blast laser filament during telegraph
+                .{ .when_variant = 1, .what = .sprite, .pt = .ground, .up = 1.0, .r = 1.35, .dur = 0.28, .tex = "nova_rays", .col = .c, .col2 = .a, .pal = .gold, .pal2 = .moon, .a = 0.95, .k = 1.38, .toon = true, .ramp = .bloom },
+                .{ .when_variant = 1, .what = .sprite, .pt = .ground, .up = 1.0, .r = 1.25, .dur = 0.32, .tex = "nova_ring", .col = .a, .col2 = .b, .pal = .venom, .pal2 = .aqua, .a = 0.92, .k = 1.30, .toon = true, .ramp = .strike },
+                .{ .when_variant = 1, .what = .sprite, .pt = .ground, .up = 1.0, .r = 0.75, .dur = 0.68, .tex = "nova_rays", .col = .c, .col2 = .a, .pal = .gold, .pal2 = .venom, .a = 0.88, .k = 1.32, .toon = true, .spin = 2.8 },
+                .{ .when_variant = 1, .what = .beam_fx, .pt = .ground, .up = 1.0, .r = 0.26, .h = 15.0, .h_mul = 0.0, .dur = 0.68, .count = 0, .tex = "ultrashock_beam", .ink = false, .distort = true, .toon = true, .col = .a, .col2 = .c, .pal = .venom, .pal2 = .gold, .a = 0.90, .k = 1.25, .ground_strip = false },
+                .{ .when_variant = 1, .what = .flash, .pt = .ground, .up = 1.0, .r = 1.05, .dur = 0.22, .col = .c, .pal = .gold, .k = 1.35 },
+                .{ .when_variant = 1, .what = .emit, .pt = .ground, .up = 1.0, .radial = true, .count = 12, .speed = .{ 2.5, 5.5 }, .life = .{ 0.24, 0.50 }, .s0 = 0.18, .s1 = 0.05, .tex = "volt_sparks", .col = .a, .col2 = .c, .pal = .venom, .pal2 = .gold, .a = 0.88, .k = 1.25 },
+                // Variant 0: Full 1500-unit Ultrashock Laser detonation after 0.70s wall charge
+                .{ .when_variant = 0, .what = .beam_fx, .pt = .ground, .up = 1.0, .r = 1.35, .h = 0.0, .h_mul = 1.0, .dur = 0.36, .count = 0, .tex = "ultrashock_beam", .distort = true, .ink = false, .toon = true, .col = .a, .col2 = .b, .pal = .venom, .pal2 = .aqua, .a = 0.98, .k = 1.42, .ground_strip = true, .shake = 0.32 },
+                .{ .when_variant = 0, .what = .sprite, .pt = .ground, .up = 1.0, .r = 1.55, .dur = 0.26, .tex = "nova_rays", .col = .c, .col2 = .a, .pal = .gold, .pal2 = .venom, .a = 0.96, .k = 1.42, .toon = true, .ramp = .strike },
+                .{ .when_variant = 0, .what = .stamp, .pt = .ground, .dk = .strip, .r = 7.5, .h = 1.15, .fwd = 7.5, .dur = 0.75, .col = .d, .a = 0.52, .add = 0, .height = 0.05 },
+                .{ .when_variant = 0, .what = .emit, .at = 0.02, .pt = .ground, .up = 1.0, .fwd = 2.0, .pk = .spark, .count = 18, .stretch = 1.8, .speed = .{ 12.0, 24.0 }, .spread = 0.22, .life = .{ 0.18, 0.34 }, .s0 = 0.20, .s1 = 0.06, .tex = "volt_sparks", .col = .c, .col2 = .a, .pal = .moon, .pal2 = .venom, .a = 0.92, .k = 1.38 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.65, .dur = 0.18, .tex = "zeri_hit", .col = .a, .col2 = .c, .pal = .gold, .pal2 = .venom, .a = 0.94, .k = 1.32, .toon = true },
             },
         },
+        // E: 稳健电涌 (Spark Surge) — windup = 0, burst flash + surge arc + live dash_arc_ribbon
         .{
             .cast = .{
-                .{ .what = .afterimage, .after_count = 3, .dur = 0.34, .col = .b, .a = 0.76, .k = 1.0 },
+                .{ .what = .flash, .pt = .chest, .r = 0.70, .dur = 0.14, .col = .a, .pal = .venom, .k = 1.25 },
+                .{ .what = .sprite, .pt = .chest, .r = 0.85, .dur = 0.22, .tex = "surge_arc", .col = .a, .col2 = .c, .pal = .venom, .pal2 = .moon, .a = 0.90, .k = 1.25, .toon = true },
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .radial = true, .count = 12, .pt = .chest, .jitter = 0.35, .speed = .{ 2.8, 6.2 }, .s0 = 0.18, .s1 = 0.05, .tex = "volt_sparks", .col = .a, .col2 = .b, .pal = .venom, .pal2 = .aqua, .a = 0.88, .k = 1.22 },
+                .{ .what = .flecks, .at = 0.02, .pt = .chest, .count = 10, .speed = .{ 3.2, 6.5 }, .col = .a, .k = 1.22 },
             },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.46, .h = 2.0, .dur = 0.26, .tex = "surge_arc", .mask = "static_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.80, .k = 1.05, .ramp = .strike },
-                .{ .what = .emit, .pk = .spark, .count = 10, .pt = .chest, .jitter = 0.45, .speed = .{ 2.5, 6.0 }, .s0 = 0.20, .s1 = 0.08, .tex = "spark_bolt", .col = .b, .col2 = .a, .a = 0.72, .k = 1.0 },
-            },
+            .release = .{},
         },
+        // R: 超限爆闪 (Lightning Crash) — radial starburst windup -> golden core + clean thin emerald outer ring & Overcharge
         .{
             .cast = .{
-                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.9, .h = 0.55, .tilt = -0.22, .dur = 0.38, .tex = "overload_veil", .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.78, .k = 1.0, .spin = 3.2 },
+                .{ .what = .stamp, .pt = .ground, .r = 2.4, .dur = 0.25, .tex = "nova_rays", .col = .c, .col2 = .a, .pal = .gold, .pal2 = .venom, .a = 0.88, .k = 1.35, .toon = true, .ramp = .strike, .spin = 0.4 },
+                .{ .what = .flash, .pt = .chest, .r = 0.75, .dur = 0.22, .col = .c, .pal = .gold, .k = 1.30 },
+                .{ .what = .light, .pt = .chest, .r = 4.5, .dur = 0.25, .col = .a, .k = 1.22 },
             },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .dome, .r = 2.0, .r_mul = 0.70, .h = 2.5, .dur = 0.42, .tex = "overload_veil", .mask = "static_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.78, .k = 1.05 },
-                .{ .what = .shock, .r = 3.8, .dur = 0.36, .col = .b, .a = 0.72, .k = 1.0, .shake = 0.34 },
-            },
+            .release = .{},
             .area = .{
-                .{ .what = .stamp, .r = 1.5, .r_mul = 0.85, .dur = 0.65, .tex = "ultrashock_beam", .col = .b, .col2 = .a, .a = 0.74, .k = 1.0, .toon = true },
-                .{ .what = .emit, .pk = .spark, .count = 14, .r = 1.4, .jitter = 0.50, .speed = .{ 3.0, 6.5 }, .s0 = 0.26, .s1 = 0.12, .tex = "zeri_hit", .col = .b, .col2 = .a, .a = 0.72, .k = 1.05 },
+                .{ .what = .stamp, .r = 1.65, .dur = 0.48, .tex = "laser_crater", .col = .d, .col2 = .d, .pal = .ink, .a = 0.68, .add = 0, .height = 0.05, .toon = true },
+                .{ .what = .stamp, .r = 0.0, .r_mul = 0.72, .dur = 0.32, .tex = "nova_rays", .col = .c, .col2 = .a, .pal = .gold, .pal2 = .venom, .a = 0.88, .k = 1.32, .toon = true, .ramp = .strike },
+                .{ .what = .stamp, .r = 0.0, .r_mul = 1.0, .dur = 0.36, .tex = "nova_ring", .col = .a, .col2 = .b, .pal = .venom, .pal2 = .spectral, .a = 0.94, .k = 1.32, .toon = true, .ramp = .strike, .spin = 0.25 },
+                .{ .what = .shock, .at = 0.01, .r = 0.0, .r_mul = 1.0, .dur = 0.30, .col = .a, .pal = .venom, .a = 0.86, .k = 1.25, .shake = 0.42 },
+                .{ .what = .emit, .at = 0.02, .pk = .sliver, .radial = true, .count = 18, .ring_r = 1.0, .speed = .{ 6.0, 14.0 }, .up_vel = 1.6, .s0 = 0.22, .s1 = 0.06, .tex = "static_shards", .col = .c, .col2 = .a, .pal = .gold, .pal2 = .venom, .a = 0.90, .k = 1.30 },
+                .{ .what = .emit, .at = 0.03, .pk = .spark, .radial = true, .count = 16, .ring_r = 1.4, .speed = .{ 5.0, 11.0 }, .s0 = 0.22, .s1 = 0.08, .tex = "volt_sparks", .col = .a, .col2 = .b, .a = 0.88, .k = 1.25 },
+                .{ .what = .light, .pt = .chest, .r = 7.5, .dur = 0.38, .col = .a, .k = 1.25 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.80, .dur = 0.20, .tex = "zeri_hit", .col = .c, .col2 = .a, .pal = .gold, .pal2 = .venom, .a = 0.94, .k = 1.32, .toon = true },
             },
         },
     },
-    .hit = .{ .tex = "zeri_hit", .slash_tex = "surge_arc", .scale = 1.10, .toon = true, .col = .b },
+    .hit = .{ .tex = "zeri_hit", .slash_tex = "surge_arc", .scale = 1.12, .toon = true, .col = .a },
 }

@@ -1,5 +1,6 @@
 //! Jax (Grandmaster at Arms) — clean-room hero kit from docs/wiki/jax.md.
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 const std = c.std;
 const Vec2 = c.Vec2;
 const Game = c.Game;
@@ -109,6 +110,7 @@ pub const def: c.data.HeroDef = .{
 
 const q_range: f32 = 700;
 const q_dash_speed: f32 = 1600;
+const q_arc_h: f32 = 2.2;
 const e_radius: f32 = 375;
 const e_dur: f32 = 2.0;
 const e_min_recast: f32 = 1.0;
@@ -203,6 +205,7 @@ fn findLeapTarget(g: *Game, e: Entity, cursor: ?Vec2) ?LeapTarget {
 fn deliverQImpact(g: *Game, e: Entity, h: *c.comp.Hero, tgt: Entity, q_dmg: f32) void {
     const d = c.dyn(h);
     const st = if (g.w.get(e, .stats)) |s| s.* else c.data.Stats{};
+    const was_w = d.u[0] == 1;
     g.hit(.{
         .src = e,
         .dst = tgt,
@@ -211,7 +214,7 @@ fn deliverQImpact(g: *Game, e: Entity, h: *c.comp.Hero, tgt: Entity, q_dmg: f32)
         .flags = .{ .ability = true },
         .style = .dash_strike,
     });
-    if (d.u[0] == 1) {
+    if (was_w) {
         g.hit(.{
             .src = e,
             .dst = tgt,
@@ -223,6 +226,9 @@ fn deliverQImpact(g: *Game, e: Entity, h: *c.comp.Hero, tgt: Entity, q_dmg: f32)
         d.u[0] = 0;
         d.f[0] = 0;
     }
+    const my_pos = c.posOf(g, e);
+    const t_pos = c.posOf(g, tgt);
+    g.emit(.{ .area = .{ .p = t_pos, .dir = t_pos.sub(my_pos).angle(), .radius = 160.0, .a = &def.abilities[0], .src = e, .variant = if (was_w) 1 else 0 } });
     if (g.w.get(e, .order)) |ord| {
         if (g.aimable(tgt, c.teamOf(g, e))) ord.* = .{ .kind = .attack, .target = tgt };
     }
@@ -262,6 +268,7 @@ fn fireCounterStrike(g: *Game, e: Entity, h: *c.comp.Hero) void {
     d.u[4] = 0;
     d.f[1] = 0;
     d.f[2] = 0;
+    g.fields.clearSlot(g, e, 2);
 
     const pos = c.posOf(g, e);
     const team = c.teamOf(g, e);
@@ -375,7 +382,11 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     }
 
     if (d.u[2] == 1) {
-        d.u[4] = @min(5, d.u[4] +| countDodgedAttacksThisTick(g, e));
+        const dodged_now = countDodgedAttacksThisTick(g, e);
+        if (dodged_now > 0) {
+            d.u[4] = @min(5, d.u[4] +| dodged_now);
+            g.fx(c.posOf(g, e), .{ .kind = .ring, .dur = 0.22, .radius = 125.0, .team = c.teamOf(g, e), .color = style.ui.mp });
+        }
         d.f[2] += c.dt;
         d.f[1] -= c.dt;
         if (d.f[1] <= 0) fireCounterStrike(g, e, h);
@@ -413,6 +424,20 @@ pub fn canCastDuringDash(_: *const c.comp.Hero, _: u8) bool {
     return true;
 }
 
+pub fn onAbilityCast(g: *Game, e: Entity, _: *c.comp.Hero, slot: u8) void {
+    if (slot == 3) {
+        const pos = c.posOf(g, e);
+        const team = c.teamOf(g, e);
+        g.fx(pos, .{
+            .kind = .telegraph_ring,
+            .dur = def.abilities[3].windup,
+            .radius = r_radius,
+            .team = team,
+            .color = style.gold,
+        });
+    }
+}
+
 pub fn empoweredAttack(_: *const Game, _: Entity, h: *const c.comp.Hero) bool {
     const d = c.dynConst(h);
     return d.u[0] == 1 or (h.rank[3] > 0 and d.u[5] >= rStackThreshold(d));
@@ -422,9 +447,15 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *c.comp.Hero, _: Entity) c.kit_
     const d = c.dynConst(h);
     const st = if (g.w.get(e, .stats)) |s| s.* else c.data.Stats{};
     var magic: f32 = 0;
-    if (d.u[0] == 1) magic += wBonusDmg(d.u[1], st);
-    if (h.rank[3] > 0 and d.u[5] >= rStackThreshold(d)) {
-        magic += rPassiveDmg(h.rank[3], st);
+    const w_ready = d.u[0] == 1;
+    const r_ready = h.rank[3] > 0 and d.u[5] >= rStackThreshold(d);
+    if (w_ready) magic += wBonusDmg(d.u[1], st);
+    if (r_ready) magic += rPassiveDmg(h.rank[3], st);
+    if (r_ready) {
+        return .{ .magic_bonus = magic, .hit_style = .ult_burst, .instant = true, .vfx_slot = 3, .vfx_variant = 1 };
+    }
+    if (w_ready) {
+        return .{ .magic_bonus = magic, .hit_style = .buff_haste, .instant = true, .vfx_slot = 1, .vfx_variant = 0 };
     }
     return .{ .magic_bonus = magic };
 }
@@ -437,7 +468,15 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
 
     _ = d.stacks.add(8, 2.0);
 
-    if (d.u[0] == 1) {
+    const w_ready = d.u[0] == 1;
+    const r_ready = h.rank[3] > 0 and d.u[5] >= rStackThreshold(d);
+    if (w_ready and r_ready) {
+        const mp = c.posOf(g, e);
+        const tp = c.posOf(g, target);
+        g.emit(.{ .area = .{ .p = mp, .dir = tp.sub(mp).angle(), .radius = tp.dist(mp), .a = &def.abilities[1], .src = e, .variant = 0 } });
+    }
+
+    if (w_ready) {
         if (is_struct) {
             g.hit(.{
                 .src = e,
@@ -528,7 +567,14 @@ pub fn damageMult(g: *const Game, dst: Entity, h: *const c.comp.Hero, _: c.data.
     return 1.0;
 }
 
-pub fn onDeath(g: *Game, e: Entity, _: *c.comp.Hero) void {
+pub fn onDeath(g: *Game, e: Entity, h: *c.comp.Hero) void {
+    const d = c.dyn(h);
+    d.u[2] = 0;
+    d.u[6] = 0;
+    d.f[4] = 0;
+    d.f[5] = 0;
+    d.f[6] = 0;
+    g.fields.clearSlot(g, e, 2);
     if (g.w.get(e, .unit)) |u| u.radius = base_hero_radius;
 }
 
@@ -567,7 +613,9 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .cursor = lt.pos,
                 .range = q_range,
                 .speed = q_dash_speed,
+                .slot = 0,
                 .wall_mode = .cross_if_landable,
+                .arc_h = q_arc_h,
             })) {
                 d.u[6] = 1;
                 d.ent[0] = if (lt.is_enemy) lt.ent else .none;
@@ -590,6 +638,13 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.u[4] = 0;
             d.f[1] = e_dur;
             d.f[2] = 0.0;
+            g.fields.clearSlot(g, e, 2);
+            const pos = c.posOf(g, e);
+            const team = c.teamOf(g, e);
+            if (g.fields.spawnGroundZone(e, team, pos, e_radius, e_dur, 0, 0, .magic)) |fi| {
+                g.fields.list[fi].follow_owner = true;
+                g.fields.list[fi].slot = 2;
+            }
         },
         3 => {
             const pos = c.posOf(g, e);
@@ -725,9 +780,18 @@ test "jax Q leaps to enemy or ward and deals physical damage" {
 
     const foe_hp0 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6900, .y = 7000 } } });
-    c.runSim(g, 0.45);
+    g.tick();
+    try std.testing.expect(g.w.get(p, .mover).?.dash_arc_h > 1.5);
+    var saw_q_area = false;
+    for (0..30) |_| {
+        g.tick();
+        for (g.events.items) |ev| {
+            if (ev == .area and ev.area.src.eql(p) and ev.area.a == &def.abilities[0]) saw_q_area = true;
+        }
+    }
     g.command(p, .stop);
 
+    try std.testing.expect(saw_q_area);
     try std.testing.expect(c.posOf(g, p).dist(c.posOf(g, foe)) < 160);
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0);
 
@@ -761,6 +825,10 @@ test "jax W grants +50 range, resets attack timer, and empowers Q or basic attac
     g.tick();
     try std.testing.expect(g.w.get(p, .attack).?.cd <= 0);
     try std.testing.expectEqual(@as(f32, 50), extraRange(g.w.get(p, .hero).?));
+    const w_mod = modifyBasicAttack(g, p, g.w.get(p, .hero).?, foe);
+    try std.testing.expect(w_mod.instant);
+    try std.testing.expectEqual(@as(u8, 1), w_mod.vfx_slot);
+    try std.testing.expectEqual(c.data.Style.buff_haste, w_mod.hit_style.?);
 
     const hp0 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .attack = foe });
@@ -799,6 +867,12 @@ test "jax E dodges basic attacks, reduces AoE damage, and stuns on recast" {
     const hp_before_e = g.w.get(p, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6400, .y = 7000 } } });
     g.command(foe, .{ .cast = .{ .slot = 0, .at = .{ .x = 6400, .y = 7000 } } });
+    g.tick();
+    var saw_e_field = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.slot == 2 and f.owner.eql(p) and f.follow_owner) saw_e_field = true;
+    }
+    try std.testing.expect(saw_e_field);
     c.runSim(g, 0.45);
     const dmg_with_e = hp_before_e - g.w.get(p, .health).?.hp;
     try std.testing.expect(dmg_with_e < dmg_no_e * 0.85);
@@ -816,6 +890,11 @@ test "jax E dodges basic attacks, reduces AoE damage, and stuns on recast" {
     const foe_hp0 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6400, .y = 7000 } } });
     c.runSim(g, 0.1);
+    for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.slot == 2 and f.owner.eql(p)) {
+            return error.UnexpectedEFieldAfterDetonation;
+        }
+    }
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0 - 100);
 }
@@ -839,6 +918,13 @@ test "jax R grants armor/MR on champion hit and passive triggers every 3rd or 2n
     const foe_hp0 = g.w.get(foe, .health).?.hp;
 
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 6400, .y = 7000 } } });
+    g.tick();
+    var saw_r_tele = false;
+    var fq_r = g.w.query(&.{ .fx });
+    while (fq_r.next()) |r| if (r.get(.fx).kind == .telegraph_ring and r.get(.fx).radius == r_radius) {
+        saw_r_tele = true;
+    };
+    try std.testing.expect(saw_r_tele);
     c.runSim(g, 0.45);
 
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0 - 100);
@@ -852,6 +938,10 @@ test "jax R grants armor/MR on champion hit and passive triggers every 3rd or 2n
     c.runSim(g, 0.5);
     g.command(p, .stop);
     try std.testing.expectEqual(@as(u8, 1), h.kit.dyn.u[5]);
+    const r_mod = modifyBasicAttack(g, p, h, foe);
+    try std.testing.expect(r_mod.instant);
+    try std.testing.expectEqual(@as(u8, 3), r_mod.vfx_slot);
+    try std.testing.expectEqual(@as(u8, 1), r_mod.vfx_variant);
 
     const hp_before_proc = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .attack = foe });

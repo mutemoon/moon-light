@@ -1,5 +1,6 @@
 //! Gwen — AP melee skirmisher with Thousand Cuts max-HP magic + hero heal, Q multi-snip cone with center true damage, W Hallowed Mist untargetability + resists, E dash + attack steroid, and R 3-cast Needlework.
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 
 const std = c.std;
 
@@ -11,7 +12,7 @@ const passive_wild_cap_ap: f32 = 0.15;
 
 const q_max_stacks: u8 = 4;
 const q_stack_dur: f32 = 6.0;
-const q_snip_interval: f32 = 0.06;
+const q_snip_interval: f32 = 0.065;
 const q_center_half_w: f32 = 65.0;
 const q_final_base = [5]f32{ 60, 85, 110, 135, 160 };
 
@@ -27,6 +28,7 @@ const e_onhit_ap: f32 = 0.20;
 const e_cd_refund: f32 = 0.50;
 
 const r_recast_window: f32 = 6.0;
+const r_windup: f32 = 0.20;
 const r_spread: f32 = 0.065;
 
 const dyn_w_t: usize = 0;
@@ -35,6 +37,12 @@ const dyn_q_t: usize = 2;
 const dyn_q_angle: usize = 3;
 const dyn_q_snip_dmg: usize = 4;
 const dyn_q_final_dmg: usize = 5;
+const dyn_r_windup: usize = 6;
+const dyn_r_dir: usize = 7;
+const dyn_r_dmg: usize = 8;
+const dyn_r_count: usize = 9;
+const dyn_tele_q: usize = 10;
+const dyn_tele_r: usize = 11;
 
 const dyn_w_active: usize = 0;
 const dyn_w_inside: usize = 1;
@@ -42,6 +50,8 @@ const dyn_w_rank: usize = 2;
 const dyn_e_rank: usize = 3;
 const dyn_e_refund: usize = 4;
 const dyn_q_left: usize = 5;
+const dyn_r_needles: usize = 6;
+const dyn_w_moved: usize = 7;
 
 pub const def: c.data.HeroDef = .{
     .name = "格温",
@@ -89,7 +99,7 @@ pub const def: c.data.HeroDef = .{
             .dtype = .magic,
             .range = 450,
             .radius = 0.55,
-            .windup = 0.15,
+            .windup = 0.45,
             .recover = 0.10,
         },
         .{
@@ -137,7 +147,7 @@ pub const def: c.data.HeroDef = .{
             .range = 1350,
             .radius = 70,
             .speed = 1800,
-            .windup = 0.15,
+            .windup = r_windup,
             .recover = 0.10,
             .cc = .slow,
             .cc_amt = 0.45,
@@ -189,6 +199,7 @@ fn deliverQSnip(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     const d = c.dyn(h);
     if (d.u[dyn_q_left] == 0) return;
     const is_final = d.u[dyn_q_left] == 1;
+    const snip_variant: u8 = if (is_final) 2 else @intCast(d.u[dyn_q_left] % 2);
     d.u[dyn_q_left] -= 1;
     d.f[dyn_q_t] = if (d.u[dyn_q_left] > 0) q_snip_interval else 0;
 
@@ -212,10 +223,10 @@ fn deliverQSnip(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
             g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = a.style });
         }
     }
-    g.emit(.{ .area = .{ .p = p, .dir = angle, .radius = a.range, .a = a, .src = e, .left = d.u[dyn_q_left] } });
+    g.emit(.{ .area = .{ .p = p, .dir = angle, .radius = a.range, .a = a, .src = e, .left = d.u[dyn_q_left], .variant = snip_variant } });
 }
 
-fn fireNeedles(g: *c.Game, src: c.Entity, cursor: c.Vec2, a: *const c.data.Ability, dmg: f32, count: u8) void {
+fn fireNeedles(g: *c.Game, src: c.Entity, cursor: c.Vec2, a: *const c.data.Ability, dmg: f32, count: u8, vfx_variant: u8) void {
     const p = c.posOf(g, src);
     const u = g.w.get(src, .unit) orelse return;
     const base_angle = c.dirTo(p, cursor).angle();
@@ -237,27 +248,119 @@ fn fireNeedles(g: *c.Game, src: c.Entity, cursor: c.Vec2, a: *const c.data.Abili
             .ability = a,
             .color = a.color,
             .size = 32,
+            .vfx_variant = vfx_variant,
+            .vfx_slot = 3,
         });
+    }
+}
+
+fn emitRTelegraph(g: *c.Game, e: c.Entity, pos: c.Vec2, dir_ang: f32, dur: f32) void {
+    const a = &def.abilities[3];
+    const team = c.teamOf(g, e);
+    g.fx(pos, .{
+        .kind = .telegraph_rect,
+        .dur = dur,
+        .radius = a.range,
+        .width = a.radius,
+        .dir = dir_ang,
+        .to = pos.add(c.Vec2.fromAngle(dir_ang).mul(a.range)),
+        .team = team,
+        .color = style.vfx_pal.ice,
+    });
+}
+
+fn moveMistField(g: *c.Game, e: c.Entity, to: c.Vec2) void {
+    for (&g.fields.list) |*f| {
+        if (f.kind == .ground_zone and f.slot == 1 and f.owner.eql(e) and f.left > 0) {
+            f.p = to;
+        }
     }
 }
 
 pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     const d = c.dyn(h);
+    const pos = c.posOf(g, e);
+    const team = c.teamOf(g, e);
     d.stacks.tick(c.dt);
-    if (d.recast.tick(c.dt)) |_| {}
+    if (d.recast.tick(c.dt)) |_| {
+        d.u[dyn_r_needles] = 0;
+    }
+
+    if (h.cast.slot == 0) {
+        if (d.f[dyn_tele_q] == 0) {
+            d.f[dyn_tele_q] = 1;
+            const a = &def.abilities[0];
+            const q_ang = c.dirTo(pos, h.cast.at).angle();
+            const dur = h.cast.t + c.dt;
+            g.fx(pos, .{ .kind = .telegraph_cone, .dur = dur, .radius = a.range, .width = a.radius, .dir = q_ang, .team = team, .color = style.vfx_pal.ice });
+            g.fx(pos, .{ .kind = .telegraph_rect, .dur = dur, .radius = a.range, .width = q_center_half_w, .dir = q_ang, .to = pos.add(c.Vec2.fromAngle(q_ang).mul(a.range)), .team = team, .color = style.moon });
+        }
+    } else {
+        d.f[dyn_tele_q] = 0;
+    }
+
+    if (h.cast.slot == 3) {
+        if (d.f[dyn_tele_r] == 0) {
+            d.f[dyn_tele_r] = 1;
+            emitRTelegraph(g, e, pos, c.dirTo(pos, h.cast.at).angle(), h.cast.t + c.dt);
+        }
+    } else {
+        d.f[dyn_tele_r] = 0;
+    }
+
+    if (d.f[dyn_r_windup] > 0) {
+        const alive = if (g.w.get(e, .unit)) |u| u.alive else false;
+        const blocked = if (g.w.get(e, .buffs)) |b| c.effect.blocksCast(b) else false;
+        if (!alive or blocked) {
+            d.f[dyn_r_windup] = 0;
+            d.f[dyn_r_count] = 0;
+        } else {
+            d.f[dyn_r_windup] -= c.dt;
+            if (d.f[dyn_r_windup] <= 0) {
+                d.f[dyn_r_windup] = 0;
+                const count: u8 = @intFromFloat(@round(d.f[dyn_r_count]));
+                const dir = d.f[dyn_r_dir];
+                const sp = c.spellbook.resolveSlot(h, 3);
+                const vfx_var: u8 = if (count == 3) 1 else 2;
+                g.emit(.{ .release = .{ .src = e, .slot = 3, .p = pos, .dir = dir, .a = sp.def, .variant = vfx_var } });
+                fireNeedles(g, e, pos.add(c.Vec2.fromAngle(dir).mul(500.0)), sp.def, d.f[dyn_r_dmg], count, vfx_var);
+                d.u[dyn_r_needles] = if (count == 3) 5 else 0;
+            }
+        }
+    }
 
     if (d.u[dyn_w_active] == 1) {
         d.f[dyn_w_t] -= c.dt;
         if (d.f[dyn_w_t] <= 0) {
             d.u[dyn_w_active] = 0;
             d.u[dyn_w_inside] = 0;
+            d.u[dyn_w_moved] = 0;
             d.f[dyn_w_t] = 0;
+            g.fields.clearSlot(g, e, 1);
+        } else if (pos.dist(d.pt[0]) > w_radius) {
+            if (d.u[dyn_w_moved] == 0) {
+                d.u[dyn_w_moved] = 1;
+                d.pt[0] = pos;
+                d.u[dyn_w_inside] = 1;
+                moveMistField(g, e, pos);
+                g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = w_radius, .a = &def.abilities[1], .src = e, .variant = 1 } });
+            } else {
+                d.u[dyn_w_inside] = 0;
+            }
         } else {
-            d.u[dyn_w_inside] = if (c.posOf(g, e).dist(d.pt[0]) <= w_radius) 1 else 0;
+            d.u[dyn_w_inside] = 1;
         }
     }
 
     if (d.f[dyn_e_t] > 0) {
+        if (d.u[dyn_e_refund] == 2) {
+            const dashing = if (g.w.get(e, .mover)) |mv| mv.dash_t > 0 else false;
+            if (!dashing) {
+                d.u[dyn_e_refund] = 1;
+                const face = if (g.w.get(e, .pos)) |ps| ps.face else 0;
+                g.emit(.{ .area = .{ .p = pos, .dir = face, .radius = 180.0, .a = &def.abilities[2], .src = e, .variant = 2 } });
+            }
+        }
         d.f[dyn_e_t] = @max(0.0, d.f[dyn_e_t] - c.dt);
         if (d.f[dyn_e_t] <= 0) d.u[dyn_e_refund] = 0;
     }
@@ -333,9 +436,14 @@ pub fn onBasicAttack(g: *c.Game, e: c.Entity, target: c.Entity) void {
     const h = g.w.get(e, .hero) orelse return;
     const d = c.dyn(h);
     _ = d.stacks.add(q_max_stacks, q_stack_dur);
-    if (d.f[dyn_e_t] > 0 and d.u[dyn_e_refund] == 1) {
-        d.u[dyn_e_refund] = 0;
-        h.cd[2] *= (1.0 - e_cd_refund);
+    if (d.f[dyn_e_t] > 0) {
+        if (d.u[dyn_e_refund] >= 1) {
+            d.u[dyn_e_refund] = 0;
+            h.cd[2] *= (1.0 - e_cd_refund);
+        }
+        const p = c.posOf(g, e);
+        const dir = c.dirTo(p, c.posOf(g, target)).angle();
+        g.emit(.{ .area = .{ .p = p, .dir = dir, .radius = 225.0, .a = &def.abilities[2], .src = e, .variant = 1 } });
     }
     const st = if (g.w.get(e, .stats)) |s| s.* else c.data.Stats{};
     applyThousandCuts(g, e, target, st);
@@ -358,11 +466,23 @@ pub fn onDamageDealt(
 }
 
 pub fn intercept(g: *c.Game, e: c.Entity, h: *c.comp.Hero, slot: u8, cursor: c.Vec2) bool {
-    if (slot != 3) return false;
     const d = c.dyn(h);
+    if (slot == 1) {
+        if (d.u[dyn_w_active] == 1 and d.u[dyn_w_moved] == 0) {
+            const p = c.posOf(g, e);
+            d.u[dyn_w_moved] = 1;
+            d.pt[0] = p;
+            d.u[dyn_w_inside] = 1;
+            moveMistField(g, e, p);
+            g.emit(.{ .area = .{ .p = p, .dir = 0, .radius = w_radius, .a = &def.abilities[1], .src = e, .variant = 1 } });
+            return true;
+        }
+        return false;
+    }
+    if (slot != 3) return false;
     if (!d.recast.active()) return false;
     if (g.w.get(e, .buffs)) |b| if (c.effect.blocksCast(b)) return false;
-    if (h.cast.slot < 4 or h.cast_lock > 0) {
+    if (h.cast.slot < 4 or h.cast_lock > 0 or d.f[dyn_r_windup] > 0) {
         h.queued = .{ .slot = slot, .at = cursor, .until = g.time + 0.35 };
         return true;
     }
@@ -371,9 +491,16 @@ pub fn intercept(g: *c.Game, e: c.Entity, h: *c.comp.Hero, slot: u8, cursor: c.V
     const sp = c.spellbook.resolveSlot(h, 3);
     const st = if (g.w.get(e, .stats)) |s| s.* else c.data.Stats{};
     const dmg = c.spellbook.computeDamage(sp, st);
-    if (g.w.get(e, .pos)) |pos| pos.face = c.dirTo(pos.p, cursor).angle();
-    h.cast_lock = 0.12;
-    fireNeedles(g, e, cursor, sp.def, dmg, count);
+    const pos = c.posOf(g, e);
+    const dir_ang = c.dirTo(pos, cursor).angle();
+    if (g.w.get(e, .pos)) |pcomp| pcomp.face = dir_ang;
+    h.cast_lock = r_windup + 0.10;
+    d.f[dyn_r_windup] = r_windup;
+    d.f[dyn_r_dir] = dir_ang;
+    d.f[dyn_r_dmg] = dmg;
+    d.f[dyn_r_count] = @floatFromInt(count);
+    g.emit(.{ .cast = .{ .src = e, .slot = 3, .p = pos, .dir = dir_ang, .a = sp.def, .variant = stage } });
+    emitRTelegraph(g, e, pos, dir_ang, r_windup + c.dt);
     return true;
 }
 
@@ -396,7 +523,11 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.u[dyn_w_active] = 1;
             d.u[dyn_w_inside] = 1;
             d.u[dyn_w_rank] = ctx.spell.rank;
-            ctx.g.fx(p, .{ .kind = .ring, .dur = w_dur, .radius = w_radius, .color = ctx.spell.def.color });
+            d.u[dyn_w_moved] = 0;
+            ctx.g.fields.clearSlot(ctx.g, ctx.e, 1);
+            if (ctx.g.fields.spawnGroundZone(ctx.e, c.teamOf(ctx.g, ctx.e), p, w_radius, w_dur, 0, 0, .magic)) |fi| {
+                ctx.g.fields.list[fi].slot = 1;
+            }
         },
         2 => {
             _ = c.effect.dashUnit(ctx.g, ctx.e, .{
@@ -408,12 +539,13 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             if (ctx.g.w.get(ctx.e, .attack)) |at| at.cd = 0;
             d.f[dyn_e_t] = e_buff_dur;
             d.u[dyn_e_rank] = ctx.spell.rank;
-            d.u[dyn_e_refund] = 1;
+            d.u[dyn_e_refund] = 2;
         },
         3 => {
-            fireNeedles(ctx.g, ctx.e, ctx.cursor, ctx.spell.def, ctx.dmg, 1);
+            fireNeedles(ctx.g, ctx.e, ctx.cursor, ctx.spell.def, ctx.dmg, 1, 0);
             const full_cd = ctx.spell.def.cooldown(ctx.spell.rank, ctx.stats);
             d.recast.arm(full_cd, r_recast_window, 3);
+            d.u[dyn_r_needles] = 3;
         },
         else => {},
     }
@@ -512,12 +644,24 @@ test "gwen Q Snip Snip consumes stacks and delivers multi-snip damage" {
     const fhp = g.w.get(foe, .health).?;
     const hp0 = fhp.hp;
     g.command(p, .{ .cast = .{ .slot = 0, .at = foe_pos } });
-    c.runSim(g, 0.70); // windup + all 6 snips
+    c.runSim(g, 0.10);
+    var saw_q_cone = false;
+    var saw_q_center = false;
+    var fq = g.w.query(&.{.fx});
+    while (fq.next()) |fr| {
+        const fx = fr.get(.fx);
+        if (fx.kind == .telegraph_cone) saw_q_cone = true;
+        if (fx.kind == .telegraph_rect and fx.width == q_center_half_w) saw_q_center = true;
+    }
+    try std.testing.expect(saw_q_cone);
+    try std.testing.expect(saw_q_center);
+
+    c.runSim(g, 0.85); // remaining windup + all 6 snips
     try std.testing.expectEqual(@as(u8, 0), c.dynConst(h).stacks.count);
     try std.testing.expect(fhp.hp < hp0 - 200.0);
 }
 
-test "gwen W Hallowed Mist grants resists and blocks outside attackers" {
+test "gwen W Hallowed Mist grants resists, spawns slot 1 field, repositions once, and blocks outside attackers" {
     const g = try c.testDuel(.gwen);
     defer g.destroy();
     const p = g.player;
@@ -536,11 +680,25 @@ test "gwen W Hallowed Mist grants resists and blocks outside attackers" {
     try std.testing.expect(untargetable(g, p, h));
     try std.testing.expect(blocksDamage(g, p, h, foe));
 
+    var saw_field = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.slot == 1 and f.owner.eql(p) and f.left > 0) saw_field = true;
+    }
+    try std.testing.expect(saw_field);
+
     // Enemy stepping inside mist can target and damage Gwen
     g.teleport(foe, p0.add(.{ .x = 150, .y = 0 }));
     g.tick();
     try std.testing.expect(!untargetable(g, p, h));
     try std.testing.expect(!blocksDamage(g, p, h, foe));
+
+    // Gwen stepping out of mist once pulls the mist to her new position
+    const p1 = p0.add(.{ .x = 500, .y = 500 });
+    g.teleport(p, p1);
+    g.tick();
+    try std.testing.expectEqual(@as(u8, 1), c.dynConst(h).u[dyn_w_moved]);
+    try std.testing.expect(c.dynConst(h).pt[0].dist(p1) < 1.0);
+    try std.testing.expect(untargetable(g, p, h));
 }
 
 test "gwen E Skip n Slash dashes, grants attack range and AS, and refunds cooldown on hit" {
@@ -580,22 +738,32 @@ test "gwen R Needlework fires 1, 3, and 5 needles across 3 activations" {
 
     // R1 (1 needle)
     g.command(p, .{ .cast = .{ .slot = 3, .at = foe_pos } });
-    c.runSim(g, 0.65);
+    c.runSim(g, 0.10);
+    var saw_r_tele = false;
+    var rfq = g.w.query(&.{.fx});
+    while (rfq.next()) |fr| {
+        if (fr.get(.fx).kind == .telegraph_rect) saw_r_tele = true;
+    }
+    try std.testing.expect(saw_r_tele);
+    c.runSim(g, 0.55);
     const hp_after_r1 = fhp.hp;
     try std.testing.expect(hp_after_r1 < hp0 - 40.0);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
     try std.testing.expect(c.dynConst(g.w.get(p, .hero).?).recast.active());
+    try std.testing.expectEqual(@as(u8, 3), c.dynConst(g.w.get(p, .hero).?).u[dyn_r_needles]);
 
     // R2 (3 needles)
     g.command(p, .{ .cast = .{ .slot = 3, .at = foe_pos } });
-    c.runSim(g, 0.55);
+    c.runSim(g, 0.65);
     const hp_after_r2 = fhp.hp;
     try std.testing.expect(hp_after_r2 < hp_after_r1 - 120.0);
     try std.testing.expect(c.dynConst(g.w.get(p, .hero).?).recast.active());
+    try std.testing.expectEqual(@as(u8, 5), c.dynConst(g.w.get(p, .hero).?).u[dyn_r_needles]);
 
     // R3 (5 needles)
     g.command(p, .{ .cast = .{ .slot = 3, .at = foe_pos } });
-    c.runSim(g, 0.60);
+    c.runSim(g, 0.65);
     try std.testing.expect(fhp.hp < hp_after_r2 - 200.0);
     try std.testing.expect(!c.dynConst(g.w.get(p, .hero).?).recast.active());
+    try std.testing.expectEqual(@as(u8, 0), c.dynConst(g.w.get(p, .hero).?).u[dyn_r_needles]);
 }

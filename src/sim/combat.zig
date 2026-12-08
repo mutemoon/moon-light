@@ -296,15 +296,20 @@ pub fn launch(g: *Game, e: Entity, target: Entity) void {
     } else if (u.kind == .siege and (tu.kind == .tower or tu.kind == .barracks)) {
         dmg *= 1.6;
     }
-    if (at.proj_speed <= 0) {
+    if (at.proj_speed <= 0 or mod.instant) {
         if (mod.true_frac > 0 and !tu.kind.structure()) {
-            g.hit(.{ .src = e, .dst = target, .amount = dmg * (1 - mod.true_frac), .dtype = .physical, .flags = flags, .style = hit_style });
-            g.hit(.{ .src = e, .dst = target, .amount = dmg * mod.true_frac, .dtype = .true_damage, .flags = .{ .basic = true, .proc = true }, .style = hit_style });
+            g.hit(.{ .src = e, .dst = target, .amount = dmg * (1 - mod.true_frac), .dtype = .physical, .flags = flags, .style = hit_style, .variant = mod.vfx_variant });
+            g.hit(.{ .src = e, .dst = target, .amount = dmg * mod.true_frac, .dtype = .true_damage, .flags = .{ .basic = true, .proc = true }, .style = hit_style, .variant = mod.vfx_variant });
         } else {
-            g.hit(.{ .src = e, .dst = target, .amount = dmg, .dtype = .physical, .flags = flags, .style = hit_style });
+            g.hit(.{ .src = e, .dst = target, .amount = dmg, .dtype = .physical, .flags = flags, .style = hit_style, .variant = mod.vfx_variant });
         }
-        if (mod.extra_phys > 0) g.hit(.{ .src = e, .dst = target, .amount = mod.extra_phys, .dtype = .physical, .flags = .{ .proc = true }, .style = hit_style });
-        if (mod.magic_bonus > 0 and !tu.kind.structure()) g.hit(.{ .src = e, .dst = target, .amount = mod.magic_bonus, .dtype = .magic, .flags = .{ .proc = true }, .style = hit_style });
+        if (mod.extra_phys > 0) g.hit(.{ .src = e, .dst = target, .amount = mod.extra_phys, .dtype = .physical, .flags = .{ .proc = true }, .style = hit_style, .variant = mod.vfx_variant });
+        if (mod.magic_bonus > 0 and !tu.kind.structure()) g.hit(.{ .src = e, .dst = target, .amount = mod.magic_bonus, .dtype = .magic, .flags = .{ .proc = true }, .style = hit_style, .variant = mod.vfx_variant });
+        if (mod.instant and mod.vfx_slot < 4) {
+            const mp = g.w.get(e, .pos).?.p;
+            const tp = g.w.get(target, .pos).?.p;
+            g.emit(.{ .area = .{ .p = mp, .dir = tp.sub(mp).angle(), .radius = tp.dist(mp), .a = &data.hero(g.w.get(e, .hero).?.kind).abilities[mod.vfx_slot], .src = e, .variant = mod.vfx_variant } });
+        }
         if (u.kind == .hero) kits.onBasicAttack(g, e, target);
         return;
     }
@@ -312,15 +317,17 @@ pub fn launch(g: *Game, e: Entity, target: Entity) void {
     g.emit(.{ .shot = .{ .src = e, .p = p, .dir = g.w.get(target, .pos).?.p.sub(p).angle() } });
     const color = if (g.w.get(e, .hero)) |h| data.hero(h.kind).color else if (u.team == jungle.neutral) style.moon else style.team[u.team];
     const proj_dmg = if (mod.true_frac > 0 and !tu.kind.structure()) dmg * (1 - mod.true_frac) else dmg;
+    if (u.kind == .summon) if (g.w.get(e, .summon)) |sm| if (sm.attack_vfx_slot < 4) { @import("projectile.zig").spawnSummonShot(g, e, u, sm, target, at.proj_speed, proj_dmg, flags); return; };
     _ = g.w.spawnWith(.{
         .pos = comp.Position{ .p = p, .prev = p },
-        .proj = comp.Projectile{ .src = e, .team = u.team, .speed = at.proj_speed, .dmg = proj_dmg, .dtype = .physical, .flags = flags, .target = target, .color = color, .size = if (u.kind == .tower) 45 else 20 },
+        .proj = comp.Projectile{ .src = e, .team = u.team, .speed = at.proj_speed, .dmg = proj_dmg, .dtype = .physical, .flags = flags, .target = target, .color = color, .size = if (u.kind == .tower) 45 else 20, .vfx_slot = mod.vfx_slot, .vfx_variant = mod.vfx_variant, .start_p = p, .hit_style = hit_style },
     });
+    if (mod.extra_visual_shots > 0) @import("projectile.zig").spawnBasicFlurry(g, e, u.team, p, target, at.proj_speed, color, mod.vfx_slot, mod.vfx_variant, mod.extra_visual_shots);
     if (mod.true_frac > 0 and !tu.kind.structure()) {
-        g.hit(.{ .src = e, .dst = target, .amount = dmg * mod.true_frac, .dtype = .true_damage, .flags = .{ .basic = true, .proc = true }, .style = hit_style });
+        g.hit(.{ .src = e, .dst = target, .amount = dmg * mod.true_frac, .dtype = .true_damage, .flags = .{ .basic = true, .proc = true }, .style = hit_style, .variant = mod.vfx_variant });
     }
-    if (mod.extra_phys > 0) g.hit(.{ .src = e, .dst = target, .amount = mod.extra_phys, .dtype = .physical, .flags = .{ .proc = true }, .style = hit_style });
-    if (mod.magic_bonus > 0 and !tu.kind.structure()) g.hit(.{ .src = e, .dst = target, .amount = mod.magic_bonus, .dtype = .magic, .flags = .{ .proc = true }, .style = hit_style });
+    if (mod.extra_phys > 0) g.hit(.{ .src = e, .dst = target, .amount = mod.extra_phys, .dtype = .physical, .flags = .{ .proc = true }, .style = hit_style, .variant = mod.vfx_variant });
+    if (mod.magic_bonus > 0 and !tu.kind.structure()) g.hit(.{ .src = e, .dst = target, .amount = mod.magic_bonus, .dtype = .magic, .flags = .{ .proc = true }, .style = hit_style, .variant = mod.vfx_variant });
     if (u.kind == .hero) kits.onBasicAttack(g, e, target);
 }
 
@@ -503,7 +510,7 @@ fn apply(g: *Game, d: types.DamageEvent) void {
             if (flags.basic and overflow > 0) items.onLifestealOverflow(g, d.src, h, overflow);
         }
     }
-    if (shown >= 1) g.emit(.{ .damage = .{ .p = g.w.get(d.dst, .pos).?.p, .amount = shown, .dtype = d.dtype, .crit = flags.crit, .basic = flags.basic, .style = d.style, .src = d.src, .dst = d.dst } });
+    if (shown >= 1) g.emit(.{ .damage = .{ .p = g.w.get(d.dst, .pos).?.p, .amount = shown, .dtype = d.dtype, .crit = flags.crit, .basic = flags.basic, .style = d.style, .variant = d.variant, .src = d.src, .dst = d.dst } });
     if (hp.hp <= 0) die(g, d.dst, d.src);
 }
 

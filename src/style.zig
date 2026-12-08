@@ -282,3 +282,20 @@ pub const ui = struct {
     pub const obs_accent_hi = hex(0xE8CA82);
     pub const obs_cta = hex(0x172824);
 };
+
+/// Curated extended palette for data-driven `.zon` hero VFX (`vfx_zon.PalColor`).
+pub const vfx_pal = struct {
+    pub const ice = hex(0x68DBFF);
+    pub const flame = hex(0xFF6224);
+    pub const blood = hex(0xD62E2E);
+    pub const rose = hex(0xFF4F9A);
+    pub const venom = hex(0x6BE038);
+    pub const aqua = hex(0x2DD4BF);
+    pub const sand = hex(0xD8A24A);
+    pub const shadow = hex(0x3A2558);
+    pub const ember = hex(0xFF9A2E);
+    pub const steel = hex(0x9EB4CC);
+    pub const spectral = hex(0x26D9A6);
+    pub const violet = hex(0x8E44FF);
+    pub const magenta = hex(0xC840FF);
+};

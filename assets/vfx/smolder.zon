@@ -1,70 +1,196 @@
 .{
-    .accent = .flame,
+    .primary = .ember,
+    .accent = .void_c,
     .textures = .{
         .{ .name = "scorcher_fire", .toon = true, .layers = .{
-            .{ .prim = .{ .glow = .{ .power = 1.9, .breakup = 0.45, .wisps = 6, .squash = 1.15 } } },
-            .{ .prim = .{ .crown = .{ .peaks = 3, .width = 0.72, .jag = 0.40, .gem = true } }, .op = .add, .scale = 0.75, .weight = 0.6 },
+            .{ .prim = .{ .fox_flame = .{ .tails = 4, .curl = 0.50, .spread = 0.85, .core = 0.36 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.0, .breakup = 0.42, .wisps = 6, .squash = 1.1 } }, .op = .add, .weight = 0.55 },
+        } },
+        .{ .name = "elder_q_bolt", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .fox_flame = .{ .tails = 5, .curl = 0.42, .spread = 0.88, .core = 0.40 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.36, .head = 0.16, .tail = 1.65, .fibres = 12, .kink = 0.10, .ragged = 0.24 } }, .op = .add, .weight = 0.62 },
+        } },
+        .{ .name = "scorcher_blast", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 9, .long = 0.94, .short = 0.46, .width = 0.08, .core = 0.30, .ring = 0.72, .jag = 0.38 } } },
+            .{ .prim = .{ .crack = .{ .scale = 5.2, .radial = 6, .web = 0.50, .width = 0.028, .reach = 0.92 } }, .op = .add, .weight = 0.48 },
+        } },
+        .{ .name = "elder_exec_burst", .toon = true, .layers = .{
+            .{ .prim = .{ .crown = .{ .peaks = 3, .width = 0.74, .jag = 0.38, .gem = true } } },
+            .{ .prim = .{ .burst = .{ .spikes = 10, .long = 0.96, .short = 0.44, .width = 0.075, .core = 0.32, .ring = 0.78, .jag = 0.30 } }, .op = .add, .weight = 0.68 },
         } },
         .{ .name = "sneeze_glob", .toon = true, .layers = .{
-            .{ .prim = .{ .smoke = .{ .grow = 0.6, .warp = 0.65, .lumps = 4, .thin = 0.65, .rise = 0.25 } } },
-            .{ .prim = .{ .burst = .{ .spikes = 7, .long = 0.90, .short = 0.42, .jag = 0.35 } }, .op = .add, .weight = 0.55 },
+            .{ .prim = .{ .glow = .{ .power = 1.8, .breakup = 0.50, .wisps = 7, .squash = 1.25 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.0, .width = 0.45, .hole = 0.14 } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "sneeze_ring", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 0, .streaks = 12, .base = 0.42, .film = 0.24 } } },
+            .{ .prim = .{ .fox_flame = .{ .tails = 5, .curl = 0.44, .spread = 0.90, .core = 0.30 } }, .op = .add, .weight = 0.52 },
         } },
         .{ .name = "wing_flap", .toon = true, .layers = .{
-            .{ .prim = .{ .feather_fan = .{ .plumes = 4, .spread = 1.1, .len = 0.84, .width = 0.14 } } },
-            .{ .prim = .{ .crescent = .{ .span = 1.15, .thick = 0.30 } }, .op = .add, .rot = 0.4, .weight = 0.5 },
+            .{ .prim = .{ .feather_fan = .{ .plumes = 5, .spread = 1.22, .len = 0.86, .width = 0.13 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.25, .radius = 0.84, .thick = 0.28, .fibres = 14 } }, .op = .add, .rot = 0.35, .weight = 0.48 },
         } },
-        .{ .name = "dragon_seal", .toon = true, .layers = .{
-            .{ .prim = .{ .crown = .{ .peaks = 5, .width = 0.84, .jag = 0.32, .gem = true } } },
-            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.05, .breaks = 0.25, .ticks = 10 } }, .op = .max },
+        .{ .name = "e_laser_bolt", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.26, .head = 0.12, .tail = 1.90, .fibres = 10, .kink = 0.06, .ragged = 0.18 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.4, .breakup = 0.22, .wisps = 4, .squash = 1.3 } }, .op = .add, .weight = 0.58 },
         } },
-        .{ .name = "cinder_mask", .tile = true, .layers = .{
-            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 7, .ny = 4, .sharp = 2.1, .width = 0.055 } } },
+        .{ .name = "mom_breath_beam", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.44, .head = 0.24, .tail = 1.45, .fibres = 14, .kink = 0.06, .ragged = 0.28 } } },
+            .{ .prim = .{ .fox_flame = .{ .tails = 5, .curl = 0.48, .spread = 0.72, .core = 0.38 } }, .op = .add, .rot = -1.5708, .ox = 0.15, .weight = 0.65 },
+        } },
+        .{ .name = "mom_wing_curtain", .toon = true, .layers = .{
+            .{ .prim = .{ .crow_silhouette = .{ .wingspan = 0.96, .sweep = 0.65, .body = 0.16, .tail = 0.28 } }, .rot = -1.5708, .warp = 0.05 },
+            .{ .prim = .{ .feather_fan = .{ .plumes = 7, .spread = 1.85, .len = 0.92, .width = 0.14 } }, .op = .add, .rot = 3.1416, .ox = -0.10, .weight = 0.62 },
+            .{ .prim = .{ .fox_flame = .{ .tails = 5, .curl = 0.45, .spread = 0.95, .core = 0.34 } }, .op = .add, .rot = -1.5708, .ox = -0.25, .weight = 0.50 },
+        } },
+        .{ .name = "r_ring_call", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.052, .breaks = 0.14, .ticks = 8, .tick_len = 0.12, .inner = 0.54 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.18, .outer = 0.82, .halo = 0.42 } }, .op = .add, .weight = 0.55 },
+        } },
+        .{ .name = "e_reticle", .toon = true, .layers = .{
+            .{ .prim = .{ .crosshair = .{ .ring_r = 0.76, .gap = 0.24, .ticks = 4, .thick = 0.055 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.052, .breaks = 0.16, .inner = 0.54 } }, .op = .add, .weight = 0.65 },
+        } },
+        .{ .name = "cinder_smoke", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.66, .warp = 0.70, .lumps = 4, .thin = 0.62, .rise = 0.28 } } },
+        } },
+        .{ .name = "flame_shards", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.78, .chip = 0.35, .long = 1.35 } } },
+        } },
+        .{ .name = "dragon_fire_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 7, .ny = 4, .sharp = 2.4, .width = 0.06 } } },
         } },
         .{ .name = "ember_hit", .toon = true, .layers = .{
-            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.92, .short = 0.44, .jag = 0.38 } } },
-            .{ .prim = .{ .glow = .{ .power = 2.1, .breakup = 0.4, .wisps = 5 } }, .op = .add, .weight = 0.5 },
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.92, .short = 0.42, .width = 0.08, .jag = 0.36 } } },
+            .{ .prim = .{ .fox_flame = .{ .tails = 3, .curl = 0.45, .spread = 0.72, .core = 0.32 } }, .op = .add, .weight = 0.50 },
         } },
     },
-    .signature = .{
-        .{ .pt = .head, .tex = "dragon_seal", .count = 1, .orbit_r = 0.45, .up = 0.42, .speed = 1.2, .size = 0.30, .spin = 0.8, .col = .b, .toon = true },
+    .signature = .{},
+    .live_vfx = .{
+        // E flight: airborne lift + subtle ground ring + outstretched soaring dragon wings + ember wake
+        .{ .when_dyn_f_pos = 8, .surf_y = 0.85, .pt = .ground, .decal_kind = .ring, .r = 0.75, .h = 0.06, .pal = .ember, .pal2 = .gold, .k = 1.15, .a = 0.55 },
+        .{ .when_dyn_f_pos = 8, .pt = .chest, .fwd = -0.22, .up = 0.35, .tex = "mom_wing_curtain", .shell_kind = .flat_quad, .r = 0.92, .h = 1.28, .spin = 0.0, .pal = .flame, .pal2 = .gold, .k = 1.28, .a = 0.86, .ink = false, .toon = true, .body_glow = 0.45 },
+        .{ .when_dyn_f_pos = 8, .pt = .chest, .fwd = -0.30, .up = 0.22, .r = 0.55, .tex = "scorcher_fire", .pal = .gold, .pal2 = .flame, .k = 1.22, .a = 0.80, .emit_pk = .flame, .emit_rate = 18, .emit_size = 0.22, .emit_speed = 1.6, .emit_up = 0.35 },
+        // E locked-on target reticle on lowest-HP enemy
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 46.0, .pt = .ground, .decal_kind = .disc, .r = 1.05, .spin = 2.2, .tex = "e_reticle", .pal = .flame, .pal2 = .gold, .k = 1.42, .a = 0.88 },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 46.0, .pt = .chest, .r = 0.82, .spin = 2.6, .tex = "e_reticle", .pal = .flame, .pal2 = .blood, .k = 1.48, .a = 0.92 },
+        // Q 225-stack true-damage burn DoT simmering on marked enemies
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 43.0, .pt = .chest, .r = 0.55, .tex = "scorcher_fire", .col = .a, .col2 = .b, .k = 1.22, .a = 0.84, .emit_pk = .flame, .emit_rate = 16, .emit_size = 0.22, .emit_speed = 1.1, .emit_up = 1.3, .body_glow = 0.45 },
     },
     .skills = .{
+        // Q: 超级灼热吐息 (Super Scorcher Breath) — blazing comet -> 25+ AoE splash -> 125+ split bolts -> 225+ violet burn & crimson execute ray
         .{
             .cast = .{
-                .{ .what = .flash, .pt = .head, .r = 0.52, .dur = 0.16, .col = .b, .a = 0.65, .k = 1.0 },
-            },
-            .proj = .{ .tex = "scorcher_fire", .mask = "cinder_mask", .shell_kind = .sphere, .r = 0.54, .spin = 3.2, .ink = true, .toon = true, .distort = true, .col = .b },
-            .area = .{
-                .{ .what = .stamp, .r = 1.3, .dur = 0.42, .tex = "sneeze_glob", .col = .b, .toon = true, .a = 0.72, .k = 1.0 },
-            },
-        },
-        .{
-            .proj = .{ .tex = "sneeze_glob", .mask = "cinder_mask", .shell_kind = .beam, .r = 0.62, .h = 1.7, .spin = 2.0, .ink = true, .toon = true, .distort = true, .col = .b },
-            .area = .{
-                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 1.45, .h = 1.8, .dur = 0.38, .tex = "sneeze_glob", .mask = "cinder_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.72, .k = 1.0 },
-                .{ .what = .emit, .pk = .flame, .count = 12, .r = 1.3, .speed = .{ 2, 6 }, .jitter = 0.50, .s0 = 0.24, .tex = "scorcher_fire", .col = .b, .a = 0.74, .k = 1.0 },
-            },
-        },
-        .{
-            .cast = .{
-                .{ .what = .afterimage, .after_count = 2, .dur = 0.35, .col = .b, .a = 0.70, .k = 1.0 },
-                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.4, .h = 0.48, .dur = 0.36, .tex = "wing_flap", .toon = true, .col = .b, .a = 0.70, .k = 1.0 },
-            },
-            .proj = .{ .tex = "scorcher_fire", .mask = "cinder_mask", .shell_kind = null, .r = 0.35, .spin = 4.0, .toon = true, .col = .b },
-        },
-        .{
-            .cast = .{
-                .{ .what = .stamp, .r = 2.2, .fwd = 2.0, .dur = 0.45, .tex = "dragon_seal", .col = .b, .toon = true, .a = 0.68, .k = 1.0 },
+                .{ .what = .flash, .pt = .head, .fwd = 0.28, .r = 0.45, .dur = 0.27, .pal = .gold, .k = 1.25, .a = 0.86 },
+                .{ .what = .sprite, .pt = .head, .fwd = 0.36, .r = 0.46, .dur = 0.27, .s0 = 0.32, .s1 = 0.82, .tex = "scorcher_fire", .pal = .gold, .pal2 = .flame, .k = 1.24, .a = 0.88, .toon = true },
             },
             .release = .{
-                .{ .what = .shell, .shell_kind = .curtain, .pt = .ground, .r = 2.6, .h = 3.2, .fwd = 2.4, .dur = 0.55, .tex = "scorcher_fire", .mask = "cinder_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.78, .k = 1.05 },
+                .{ .what = .flash, .pt = .head, .fwd = 0.42, .r = 0.62, .dur = 0.12, .pal = .gold, .k = 1.36, .a = 0.92 },
+                .{ .what = .emit, .pt = .head, .fwd = 0.42, .pk = .spark, .count = 5, .jitter = 0.12, .speed = .{ 2.8, 5.2 }, .s0 = 0.12, .s1 = 0.04, .tex = "flame_shards", .pal = .gold, .pal2 = .flame, .k = 1.24, .a = 0.88 },
+            },
+            .proj = .{ .tex = "scorcher_fire", .mask = "dragon_fire_mask", .shell_kind = .sphere, .fly_h = 0.95, .r = 0.44, .h = 0.80, .spin = 3.6, .ink = true, .toon = true, .distort = true, .pal = .gold, .pal2 = .ember, .k = 1.42, .a = 0.96, .trail_w = 0.38, .trail_l = 2.1, .trail_pal = .flame, .emit_pk = .smoke, .emit_tex = "cinder_smoke", .emit_size = 0.20, .emit_add = 0.0 },
+            .proj_variants = .{
+                .{ .tex = "elder_q_bolt", .mask = "dragon_fire_mask", .shell_kind = .sphere, .fly_h = 0.95, .r = 0.48, .h = 0.90, .spin = 4.2, .ink = true, .toon = true, .distort = true, .pal = .gold, .pal2 = .magenta, .k = 1.34, .a = 0.96, .trail_w = 0.48, .trail_l = 2.3, .trail_pal = .violet, .emit_pk = .flame, .emit_tex = "scorcher_fire", .emit_size = 0.26 },
+                .{ .tex = "elder_q_bolt", .mask = "dragon_fire_mask", .shell_kind = .sphere, .fly_h = 0.95, .r = 0.50, .h = 0.95, .spin = 4.5, .ink = true, .toon = true, .distort = true, .pal = .gold, .pal2 = .violet, .k = 1.38, .a = 0.96, .trail_w = 0.50, .trail_l = 2.5, .trail_pal = .storm, .emit_pk = .flame, .emit_tex = "scorcher_fire", .emit_size = 0.28 },
             },
             .area = .{
-                .{ .what = .stamp, .r = 2.2, .dur = 0.65, .tex = "dragon_seal", .col = .b, .toon = true, .a = 0.74, .k = 1.0 },
-                .{ .what = .fissure, .r = 2.0, .dur = 0.60, .col = .b, .a = 0.72, .k = 1.0 },
-                .{ .what = .shock, .r = 3.8, .dur = 0.40, .col = .b, .a = 0.74, .k = 1.05, .shake = 0.34 },
+                // Variant 1: 25-224 stacks AoE splash
+                .{ .when_variant = 1, .what = .stamp, .dk = .disc, .r = 0.0, .r_mul = 0.95, .dur = 0.72, .col = .d, .a = 0.58, .add = 0, .height = 0.05 },
+                .{ .when_variant = 1, .what = .stamp, .at = 0.01, .r = 0.0, .r_mul = 0.92, .dur = 0.68, .tex = "scorcher_blast", .pal = .gold, .pal2 = .flame, .k = 1.20, .a = 0.88, .toon = true, .ramp = .mark },
+                .{ .when_variant = 1, .what = .shock, .at = 0.02, .r = 0.0, .r_mul = 1.15, .dur = 0.30, .pal = .violet, .k = 1.24, .a = 0.84 },
+                .{ .when_variant = 1, .what = .emit, .at = 0.03, .pk = .flame, .radial = true, .count = 12, .jitter = 0.45, .speed = .{ 2.8, 5.8 }, .up_vel = 1.8, .grav = 3.0, .s0 = 0.26, .s1 = 0.10, .tex = "scorcher_fire", .pal = .flame, .pal2 = .violet, .k = 1.20, .a = 0.86, .ramp = .ember },
+                .{ .when_variant = 1, .what = .emit, .at = 0.04, .pk = .smoke, .radial = true, .count = 8, .jitter = 0.35, .speed = .{ 1.5, 3.2 }, .up_vel = 1.2, .s0 = 0.28, .s1 = 0.52, .add = 0, .tex = "cinder_smoke", .col = .d, .col2 = .d, .a = 0.75, .ramp = .smoke },
+                // Variant 2: 225+ stacks AoE splash with electric blue-violet ring
+                .{ .when_variant = 2, .what = .stamp, .dk = .disc, .r = 0.0, .r_mul = 0.98, .dur = 0.78, .col = .d, .a = 0.64, .add = 0, .height = 0.05 },
+                .{ .when_variant = 2, .what = .stamp, .at = 0.01, .r = 0.0, .r_mul = 0.94, .dur = 0.74, .tex = "scorcher_blast", .pal = .gold, .pal2 = .violet, .k = 1.24, .a = 0.90, .toon = true, .ramp = .mark },
+                .{ .when_variant = 2, .what = .shock, .at = 0.02, .r = 0.0, .r_mul = 1.22, .dur = 0.32, .pal = .ice, .pal2 = .violet, .k = 1.32, .a = 0.88 },
+                .{ .when_variant = 2, .what = .emit, .at = 0.03, .pk = .flame, .radial = true, .count = 14, .jitter = 0.48, .speed = .{ 3.0, 6.2 }, .up_vel = 2.0, .grav = 3.0, .s0 = 0.28, .s1 = 0.10, .tex = "scorcher_fire", .pal = .flame, .pal2 = .ice, .k = 1.24, .a = 0.88, .ramp = .ember },
+                .{ .when_variant = 2, .what = .emit, .at = 0.04, .pk = .smoke, .radial = true, .count = 8, .jitter = 0.38, .speed = .{ 1.5, 3.4 }, .up_vel = 1.3, .s0 = 0.30, .s1 = 0.56, .add = 0, .tex = "cinder_smoke", .col = .d, .col2 = .d, .a = 0.80, .ramp = .smoke },
+                // Variant 3: 225+ Elder Dragon Execute blast
+                .{ .when_variant = 3, .what = .stamp, .dk = .disc, .r = 1.85, .dur = 1.05, .col = .d, .a = 0.72, .add = 0, .height = 0.05 },
+                .{ .when_variant = 3, .what = .stamp, .at = 0.02, .r = 1.75, .dur = 0.95, .tex = "scorcher_blast", .pal = .blood, .pal2 = .ink, .k = 1.20, .a = 0.88, .toon = true, .ramp = .mark },
+                .{ .when_variant = 3, .what = .sprite, .at = 0.02, .pt = .ground, .up = 1.65, .r = 1.25, .dur = 0.38, .tex = "elder_exec_burst", .pal = .gold, .pal2 = .blood, .k = 1.38, .a = 0.96, .toon = true, .ramp = .strike },
+                .{ .when_variant = 3, .what = .flash, .pt = .ground, .up = 0.85, .r = 1.85, .dur = 0.24, .pal = .blood, .k = 1.40, .a = 0.94 },
+                .{ .when_variant = 3, .what = .shock, .at = 0.02, .r = 2.40, .dur = 0.34, .pal = .blood, .k = 1.30, .a = 0.88, .shake = 0.36 },
+                .{ .when_variant = 3, .what = .emit, .at = 0.04, .pk = .smoke, .radial = true, .count = 12, .jitter = 0.45, .speed = .{ 1.8, 4.0 }, .up_vel = 2.2, .s0 = 0.36, .s1 = 0.68, .add = 0, .tex = "cinder_smoke", .col = .d, .col2 = .d, .a = 0.88, .ramp = .smoke },
+                .{ .when_variant = 3, .what = .emit, .at = 0.04, .pk = .sliver, .radial = true, .count = 10, .speed = .{ 3.5, 7.2 }, .up_vel = 2.4, .grav = 4.5, .s0 = 0.22, .s1 = 0.06, .tex = "flame_shards", .pal = .blood, .pal2 = .gold, .k = 1.28, .a = 0.90 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.72, .dur = 0.20, .tex = "ember_hit", .pal = .gold, .pal2 = .flame, .k = 1.30, .a = 0.92, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 0.56, .dur = 0.14, .pal = .flame, .k = 1.26, .a = 0.84 },
+                .{ .what = .emit, .pt = .chest, .pk = .smoke, .count = 3, .jitter = 0.14, .speed = .{ 0.6, 1.4 }, .up_vel = 1.0, .s0 = 0.18, .s1 = 0.36, .add = 0, .tex = "cinder_smoke", .col = .d, .col2 = .d, .a = 0.64, .ramp = .smoke },
+            },
+        },
+        // W: 啊啾！ (Achooo!) — fiery molten sneeze glob + soot wake -> soft translucent fiery splash on hero impact (glob continues)
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .head, .fwd = 0.34, .r = 0.34, .dur = 0.27, .s0 = 0.30, .s1 = 0.72, .tex = "sneeze_glob", .pal = .gold, .pal2 = .flame, .k = 1.22, .a = 0.88, .toon = true },
+                .{ .what = .flash, .pt = .head, .fwd = 0.30, .r = 0.36, .dur = 0.26, .pal = .flame, .k = 1.18, .a = 0.82 },
+            },
+            .release = .{
+                .{ .what = .flash, .pt = .head, .fwd = 0.45, .r = 0.52, .dur = 0.14, .pal = .gold, .k = 1.30, .a = 0.90 },
+                .{ .what = .emit, .pt = .head, .fwd = 0.45, .pk = .smoke, .count = 3, .jitter = 0.16, .speed = .{ 1.2, 2.4 }, .s0 = 0.16, .s1 = 0.32, .add = 0, .tex = "cinder_smoke", .col = .d, .col2 = .d, .a = 0.68, .ramp = .smoke },
+            },
+            .proj = .{ .tex = "sneeze_glob", .mask = "dragon_fire_mask", .shell_kind = .sphere, .fly_h = 0.90, .r = 0.54, .h = 0.95, .spin = 2.8, .ink = true, .toon = true, .distort = true, .pal = .gold, .pal2 = .flame, .k = 1.42, .a = 0.96, .trail_w = 0.46, .trail_l = 1.8, .trail_pal = .ember, .emit_pk = .smoke, .emit_tex = "cinder_smoke", .emit_count = 3, .emit_size = 0.34, .emit_add = 0.0 },
+            .area = .{
+                .{ .what = .stamp, .at = 0.01, .r = 0.0, .r_mul = 0.78, .dur = 0.38, .tex = "sneeze_glob", .pal = .flame, .pal2 = .ember, .k = 1.15, .a = 0.45, .toon = true, .ramp = .mark },
+                .{ .what = .shell, .at = 0.02, .shell_kind = .dome, .pt = .ground, .r = 0.0, .r_mul = 0.92, .h = 1.45, .dur = 0.34, .tex = "sneeze_ring", .mask = "dragon_fire_mask", .distort = true, .ink = false, .toon = true, .pal = .flame, .pal2 = .ember, .k = 1.18, .a = 0.62 },
+                .{ .what = .shock, .at = 0.02, .r = 0.0, .r_mul = 0.95, .dur = 0.28, .pal = .flame, .k = 1.18, .a = 0.72 },
+                .{ .what = .emit, .at = 0.03, .pk = .flame, .radial = true, .count = 12, .jitter = 0.50, .speed = .{ 2.6, 5.4 }, .up_vel = 1.6, .grav = 3.0, .s0 = 0.28, .s1 = 0.12, .tex = "scorcher_fire", .pal = .gold, .pal2 = .flame, .k = 1.24, .a = 0.86, .ramp = .ember },
+                .{ .what = .emit, .at = 0.04, .pk = .smoke, .radial = true, .count = 8, .jitter = 0.40, .speed = .{ 1.4, 3.0 }, .up_vel = 1.2, .s0 = 0.28, .s1 = 0.54, .add = 0, .tex = "cinder_smoke", .col = .d, .col2 = .d, .a = 0.70, .ramp = .smoke },
+                .{ .what = .light, .pt = .ground, .up = 0.9, .r = 4.8, .dur = 0.28, .pal = .flame, .k = 1.18 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.74, .dur = 0.22, .tex = "ember_hit", .pal = .gold, .pal2 = .flame, .k = 1.22, .a = 0.88, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 0.56, .dur = 0.14, .pal = .flame, .k = 1.20, .a = 0.80 },
+            },
+        },
+        // E: 扑棱，扑棱，扑棱 (Flap, Flap, Flap) — airborne flight + target reticle + distinct rapid golden-orange fireballs
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .chest, .r = 0.78, .dur = 0.22, .pal = .gold, .k = 1.26, .a = 0.86 },
+                .{ .what = .sprite, .pt = .chest, .up = 0.35, .r = 0.95, .dur = 0.28, .tex = "wing_flap", .pal = .flame, .pal2 = .gold, .k = 1.24, .a = 0.86, .toon = true },
+                .{ .what = .emit, .at = 0.02, .pk = .flame, .radial = true, .count = 10, .speed = .{ 1.8, 3.8 }, .up_vel = 0.8, .s0 = 0.22, .s1 = 0.06, .tex = "scorcher_fire", .pal = .gold, .pal2 = .flame, .k = 1.22, .a = 0.84 },
+            },
+            .release = .{},
+            .proj = .{ .tex = "e_laser_bolt", .mask = "dragon_fire_mask", .shell_kind = .beam, .fly_h = 1.40, .r = 0.12, .h = 0.65, .spin = 2.0, .ink = false, .toon = true, .pal = .gold, .pal2 = .flame, .k = 1.55, .a = 0.98, .trail_w = 0.14, .trail_l = 0.65, .trail_pal = .flame },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.66, .dur = 0.18, .tex = "ember_hit", .pal = .gold, .pal2 = .flame, .k = 1.26, .a = 0.90, .toon = true },
+                .{ .what = .emit, .pt = .chest, .pk = .smoke, .count = 2, .jitter = 0.12, .speed = .{ 0.6, 1.2 }, .up_vel = 1.0, .s0 = 0.16, .s1 = 0.30, .add = 0, .tex = "cinder_smoke", .col = .d, .col2 = .d, .a = 0.62, .ramp = .smoke },
+            },
+        },
+        // R: 妈呀呀呀！ (MMOOOMMMM!) — 0.65s call ring + ember telegraph -> soaring Mom dragon wings + blue-violet breath + soot wake
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .ground, .up = 0.22, .r = 1.30, .h = 0.38, .dur = 0.65, .tex = "r_ring_call", .pal = .gold, .pal2 = .flame, .k = 1.26, .a = 0.90, .toon = true, .spin = 2.4 },
+                .{ .what = .sprite, .pt = .head, .r = 0.66, .dur = 0.65, .tex = "r_ring_call", .pal = .gold, .pal2 = .flame, .k = 1.28, .a = 0.88, .toon = true },
+                .{ .what = .halo, .pt = .chest, .r = 1.15, .dur = 0.65, .pal = .flame, .k = 1.22 },
+                .{ .what = .flash, .at = 0.38, .pt = .chest, .r = 1.15, .dur = 0.28, .pal = .gold, .k = 1.30, .a = 0.85 },
+                .{ .what = .light, .pt = .chest, .r = 6.5, .dur = 0.65, .pal = .gold, .k = 1.25 },
+            },
+            .release = .{
+                .{ .what = .flash, .pt = .chest, .r = 1.10, .dur = 0.20, .pal = .gold, .k = 1.28, .a = 0.86 },
+                .{ .what = .light, .pt = .chest, .r = 7.0, .dur = 0.35, .pal = .flame, .k = 1.25 },
+            },
+            .proj = .{ .tex = "mom_wing_curtain", .mask = "dragon_fire_mask", .shell_kind = .flat_quad, .fly_h = 1.32, .r = 2.65, .h = 3.35, .spin = 0.0, .ink = true, .toon = true, .distort = true, .pal = .flame, .pal2 = .blood, .k = 1.38, .a = 0.94, .trail_w = 2.5, .trail_l = 4.6, .trail_pal = .ink, .trail_add = 0.0, .emit_pk = .smoke, .emit_tex = "cinder_smoke", .emit_count = 6, .emit_span = 2.6, .emit_size = 0.65, .emit_add = 0.0 },
+            .proj_variants = .{
+                .{ .tex = "mom_breath_beam", .mask = "dragon_fire_mask", .shell_kind = .flat_quad, .fly_h = 1.48, .r = 2.85, .h = 1.15, .spin = 0.0, .ink = false, .toon = true, .distort = true, .pal = .ice, .pal2 = .violet, .k = 1.65, .a = 0.98, .trail_w = 1.18, .trail_l = 5.2, .trail_pal = .storm, .trail_add = 1.0, .emit_pk = .flame, .emit_tex = "scorcher_fire", .emit_count = 5, .emit_span = 0.55, .emit_size = 0.44, .emit_add = 1.0 },
+            },
+            .area = .{
+                // Variant 0: Smolder heal shimmer when Mom flies overhead
+                .{ .when_variant = 0, .what = .halo, .pt = .chest, .r = 1.35, .dur = 0.36, .pal = .sprout, .k = 1.26 },
+                .{ .when_variant = 0, .what = .motes, .pt = .ground, .count = 10, .r = 0.95, .up_vel = 2.4, .pal = .sprout, .k = 1.25 },
+                .{ .when_variant = 0, .what = .flash, .pt = .chest, .r = 1.15, .dur = 0.24, .pal = .gold, .k = 1.22, .a = 0.84 },
+                // Variant 1: Crisp fiery chest impact on enemy hero hit (no ground purple shockwave clutter)
+                .{ .when_variant = 1, .what = .sprite, .pt = .chest, .r = 1.15, .dur = 0.28, .tex = "ember_hit", .pal = .ice, .pal2 = .violet, .k = 1.45, .a = 0.94, .toon = true },
+                .{ .when_variant = 1, .what = .flash, .pt = .chest, .r = 1.05, .dur = 0.18, .pal = .flame, .k = 1.35, .a = 0.88, .shake = 0.28 },
+                .{ .when_variant = 1, .what = .emit, .at = 0.02, .pt = .chest, .pk = .sliver, .radial = true, .count = 10, .speed = .{ 3.2, 6.8 }, .up_vel = 2.0, .grav = 4.5, .s0 = 0.22, .s1 = 0.06, .tex = "flame_shards", .pal = .flame, .pal2 = .ice, .k = 1.30, .a = 0.90 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.90, .dur = 0.24, .tex = "ember_hit", .pal = .violet, .pal2 = .flame, .k = 1.26, .a = 0.90, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 0.72, .dur = 0.16, .pal = .ice, .k = 1.25, .a = 0.82 },
             },
         },
     },
-    .hit = .{ .tex = "ember_hit", .slash_tex = "scorcher_fire", .scale = 1.1, .toon = true, .col = .b },
+    .hit = .{ .tex = "ember_hit", .slash_tex = "scorcher_fire", .scale = 1.15, .toon = true, .col = .a },
 }

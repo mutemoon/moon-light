@@ -1,79 +1,145 @@
 .{
+    .primary = .gold,
     .accent = .ice,
     .textures = .{
-        .{ .name = "prism_star", .toon = true, .layers = .{
-            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.18, .outer = 0.94, .halo = 0.62 } } },
-            .{ .prim = .{ .ring = .{ .r = 0.76, .w = 0.035, .breaks = 0.15, .ticks = 8, .tick_len = 0.10 } }, .op = .max },
+        .{ .name = "lucent_orb", .toon = true, .layers = .{
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.16, .outer = 0.94, .halo = 0.60 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.74, .w = 0.038, .breaks = 0.14, .ticks = 8, .tick_len = 0.10 } }, .op = .max, .weight = 0.82 },
         } },
-        .{ .name = "prism_dome", .tile_u = true, .toon = true, .layers = .{
-            .{ .prim = .{ .veil = .{ .cells = 0, .crack_w = 0.03, .streaks = 12, .base = 0.60, .film = 0.20 } } },
-            .{ .prim = .{ .star_glyph = .{ .points = 6, .inner = 0.24, .outer = 0.85, .halo = 0.45 } }, .op = .add, .weight = 0.38 },
+        .{ .name = "binding_halo", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.045, .breaks = 0.10, .ticks = 12, .tick_len = 0.10, .inner = 0.66 } } },
+            .{ .prim = .{ .mirror_hex = .{ .facets = 6, .size = 0.76, .rays = 6, .bevel = 0.07 } }, .op = .add, .weight = 0.46 },
         } },
-        .{ .name = "final_spark", .toon = true, .layers = .{
-            .{ .prim = .{ .streak = .{ .width = 0.34, .head = 0.12, .tail = 1.9, .fibres = 16, .ragged = 0.15, .split = 0.25 } } },
-            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.16, .outer = 0.82, .halo = 0.50 } }, .op = .add, .scale = 0.70, .weight = 0.50 },
+        .{ .name = "prismatic_dome", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 0, .crack_w = 0.030, .streaks = 16, .base = 0.78, .film = 0.38 } } },
+            .{ .prim = .{ .mirror_hex = .{ .facets = 6, .size = 0.84, .rays = 6, .bevel = 0.07 } }, .op = .add, .weight = 0.56 },
         } },
-        .{ .name = "lucent_sigil", .toon = true, .layers = .{
-            .{ .prim = .{ .star_glyph = .{ .points = 8, .inner = 0.28, .outer = 0.92, .halo = 0.70 } } },
-            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.04, .breaks = 0.10, .ticks = 12, .inner = 0.52 } }, .op = .max },
-            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.86, .short = 0.46, .width = 0.06 } }, .op = .add, .weight = 0.42 },
+        .{ .name = "prismatic_disc", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.86, .w = 0.056, .breaks = 0.10, .ticks = 10, .inner = 0.56 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 6, .inner = 0.20, .outer = 0.80, .halo = 0.44 } }, .op = .add, .weight = 0.52 },
         } },
-        .{ .name = "prism_mask", .tile = true, .layers = .{
-            .{ .prim = .{ .pan = .{ .kind = .grain, .nx = 9, .ny = 9, .width = 0.10 } } },
+        .{ .name = "singularity_zone", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.94, .w = 0.048, .breaks = 0.04, .ticks = 12, .tick_len = 0.07, .inner = 0.44 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 5, .tight = 2.0, .width = 0.40, .hole = 0.14, .fibres = 14 } }, .op = .add, .weight = 0.52 },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.16, .outer = 0.38, .halo = 0.28 } }, .op = .add, .weight = 0.82 },
         } },
-        .{ .name = "lumen_hit", .toon = true, .layers = .{
-            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.15, .outer = 0.90, .halo = 0.48 } } },
-            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.88, .short = 0.40, .width = 0.07 } }, .op = .add, .weight = 0.50 },
+        .{ .name = "singularity_core", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 12, .long = 0.94, .short = 0.50, .width = 0.042, .core = 0.44, .ring = 0.72, .jag = 0.16 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.2, .breakup = 0.25, .wisps = 8, .squash = 1.0 } }, .op = .add, .weight = 0.75 },
+        } },
+        .{ .name = "final_spark_beam", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 2, .ny = 6, .sharp = 1.3, .width = 0.14 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.46, .head = 0.06, .tail = 0.14, .fibres = 16, .ragged = 0.08, .split = 0.16 } }, .op = .max, .weight = 0.95 },
+            .{ .prim = .{ .bolt_zig = .{ .jags = 4, .amp = 0.12, .width = 0.045, .forks = 2 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "spark_edge_veil", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 0, .crack_w = 0.028, .streaks = 18, .base = 0.65, .film = 0.20 } } },
+            .{ .prim = .{ .bolt_zig = .{ .jags = 4, .amp = 0.14, .width = 0.04, .forks = 2 } }, .op = .add, .weight = 0.40 },
+        } },
+        .{ .name = "prism_smoke", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.58, .warp = 0.52, .lumps = 4, .thin = 0.74, .rise = 0.20 } } },
+        } },
+        .{ .name = "prism_shard", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.84, .chip = 0.24, .long = 1.32 } } },
+        } },
+        .{ .name = "prism_flow", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 6, .ny = 4, .sharp = 1.6, .width = 0.08 } } },
+        } },
+        .{ .name = "illumination_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.11, .outer = 0.88, .halo = 0.42 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.86, .short = 0.36, .width = 0.055, .jag = 0.20 } }, .op = .add, .rot = 0.39, .weight = 0.52 },
         } },
     },
-    .signature = .{
-        .{ .pt = .grip, .tex = "prism_star", .count = 2, .orbit_r = 0.46, .up = 0.14, .speed = 1.6, .size = 0.30, .spin = 1.5, .col = .c, .toon = true },
-    },
+    .signature = .{},
     .skills = .{
+        // Q: 光之束缚 (Light Binding) — radiant star bolt -> double prismatic binding rings
         .{
             .cast = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.50, .dur = 0.22, .tex = "prism_star", .col = .a, .col2 = .b, .a = 0.75, .toon = true },
+                .{ .what = .sprite, .pt = .grip, .r = 0.48, .dur = 0.24, .tex = "lucent_orb", .col = .c, .col2 = .a, .k = 1.15, .a = 0.88, .toon = true },
+                .{ .what = .halo, .pt = .grip, .r = 0.78, .dur = 0.24, .col = .a, .k = 1.12 },
             },
+            .proj = .{ .tex = "lucent_orb", .mask = "prism_flow", .shell_kind = .sphere, .r = 0.52, .spin = 3.6, .ink = true, .toon = true, .distort = true, .col = .a, .col2 = .c, .k = 1.24, .a = 0.92, .trail_w = 0.46, .trail_l = 1.9, .emit_pk = .star, .emit_tex = "lucent_orb" },
             .release = .{
-                .{ .what = .emit, .pk = .star, .count = 8, .pt = .grip, .jitter = 0.40, .speed = .{ 2, 4.5 }, .s0 = 0.22, .a = 0.72, .tex = "prism_star", .col = .a, .col2 = .c },
+                .{ .what = .flash, .pt = .chest, .fwd = 0.45, .up = 0.25, .r = 0.55, .dur = 0.12, .col = .c, .k = 1.22, .a = 0.82 },
+                .{ .what = .emit, .pk = .star, .count = 6, .pt = .chest, .fwd = 0.45, .up = 0.20, .jitter = 0.20, .speed = .{ 2.8, 5.2 }, .s0 = 0.15, .s1 = 0.04, .tex = "lucent_orb", .col = .c, .col2 = .a, .k = 1.18, .a = 0.84 },
             },
-            .proj = .{ .tex = "prism_star", .mask = "prism_mask", .shell_kind = .sphere, .r = 0.48, .spin = 2.8, .ink = true, .toon = true, .distort = true, .col = .a, .trail_w = 0.44, .trail_l = 1.8 },
             .on_hit = .{
-                .{ .what = .stamp, .r = 1.0, .dur = 0.50, .tex = "lucent_sigil", .col = .a, .col2 = .b, .a = 0.65, .toon = true },
+                .{ .what = .sprite, .pt = .chest, .r = 0.85, .dur = 0.20, .tex = "illumination_hit", .col = .c, .col2 = .a, .k = 1.22, .a = 0.90, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 0.68, .dur = 0.14, .col = .c, .k = 1.22, .a = 0.84 },
+                .{ .what = .shell, .at = 0.02, .shell_kind = .ring_band, .pt = .chest, .r = 1.12, .h = 0.48, .tilt = 0.26, .dur = 1.95, .tex = "binding_halo", .ink = true, .toon = true, .col = .a, .col2 = .c, .k = 1.22, .a = 0.90, .spin = 2.6 },
+                .{ .what = .shell, .at = 0.03, .shell_kind = .ring_band, .pt = .chest, .r = 1.04, .h = 0.44, .tilt = -0.26, .dur = 1.95, .tex = "binding_halo", .ink = true, .toon = true, .col = .b, .col2 = .c, .k = 1.20, .a = 0.88, .spin = -2.6 },
+                .{ .what = .emit, .at = 0.03, .pk = .star, .pt = .chest, .radial = true, .count = 10, .jitter = 0.30, .speed = .{ 2.2, 4.4 }, .s0 = 0.20, .s1 = 0.05, .tex = "lucent_orb", .col = .c, .col2 = .b, .k = 1.18, .a = 0.84 },
             },
         },
+        // W: 曲光屏障 (Prismatic Barrier) — spinning prism disc wand & dome shield
         .{
             .cast = .{
-                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.2, .h = 0.45, .dur = 0.32, .tex = "prism_dome", .mask = "prism_mask", .distort = true, .toon = true, .col = .b, .col2 = .c, .a = 0.68 },
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.25, .h = 0.40, .dur = 0.26, .tex = "prismatic_disc", .ink = true, .toon = true, .col = .a, .col2 = .c, .k = 1.18, .a = 0.84, .spin = 2.8 },
+                .{ .what = .sprite, .pt = .grip, .r = 0.46, .dur = 0.24, .tex = "lucent_orb", .col = .a, .col2 = .c, .k = 1.18, .a = 0.86, .toon = true },
             },
             .release = .{
-                .{ .what = .shell, .shell_kind = .dome, .pt = .chest, .r = 1.25, .h = 1.8, .dur = 0.55, .tex = "prism_dome", .mask = "prism_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.66 },
+                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 1.48, .h = 2.25, .dur = 2.10, .tex = "prismatic_dome", .ink = true, .toon = true, .col = .a, .col2 = .b, .k = 1.24, .a = 0.84, .spin = 1.2 },
+                .{ .what = .shell, .at = 0.02, .shell_kind = .ring_band, .pt = .chest, .r = 1.42, .h = 0.36, .tilt = 0.20, .dur = 2.00, .tex = "prismatic_disc", .ink = true, .toon = true, .col = .a, .col2 = .c, .k = 1.18, .a = 0.80, .spin = -2.0 },
+                .{ .what = .motes, .at = 0.04, .pt = .chest, .count = 10, .speed = .{ 1.5, 3.4 }, .col = .a, .k = 1.18 },
+                .{ .what = .light, .pt = .chest, .r = 4.2, .dur = 0.32, .col = .a, .k = 1.14 },
             },
-            .proj = .{ .tex = "prism_dome", .mask = "prism_mask", .shell_kind = .ring_band, .r = 0.58, .h = 0.35, .spin = 4.0, .toon = true, .col = .b, .trail_w = 0.52, .trail_l = 1.5 },
-        },
-        .{
-            .cast = .{
-                .{ .what = .stamp, .r = 1.1, .r_mul = 0.85, .dur = 0.35, .tex = "lucent_sigil", .col = .a, .a = 0.60, .toon = true },
-            },
-            .field = .{ .tex = "prism_dome", .mask = "prism_mask", .shell_kind = .dome, .ground_tex = "lucent_sigil", .h = 1.8, .spin = 1.1, .scroll = .{ 0.9, 0.4 }, .mscale = 1.7, .toon = true, .distort = true, .col = .a, .col2 = .b },
+            .proj = .{ .tex = "prismatic_disc", .shell_kind = .ring_band, .r = 0.62, .h = 0.28, .spin = 8.5, .ink = true, .toon = true, .distort = false, .col = .a, .col2 = .b, .k = 1.26, .a = 0.94, .trail_w = 0.32, .trail_l = 1.35, .emit_pk = .spark, .emit_tex = "prism_shard" },
             .area = .{
-                .{ .what = .stamp, .r = 1.1, .r_mul = 0.92, .dur = 0.65, .tex = "lucent_sigil", .col = .a, .col2 = .b, .a = 0.75, .toon = true, .spin = 0.8 },
-                .{ .what = .emit, .pk = .star, .count = 12, .jitter = 0.50, .speed = .{ 2.5, 5.5 }, .s0 = 0.28, .a = 0.72, .tex = "prism_star", .col = .c, .col2 = .a },
-                .{ .what = .shock, .r = 3.0, .dur = 0.32, .col = .a, .a = 0.65 },
+                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 1.50, .h = 2.28, .dur = 2.00, .tex = "prismatic_dome", .ink = true, .toon = true, .col = .a, .col2 = .b, .k = 1.26, .a = 0.86, .spin = 1.4 },
+                .{ .what = .shell, .at = 0.02, .shell_kind = .ring_band, .pt = .chest, .r = 1.45, .h = 0.38, .tilt = -0.20, .dur = 1.90, .tex = "prismatic_disc", .ink = true, .toon = true, .col = .c, .col2 = .a, .k = 1.20, .a = 0.82, .spin = 2.2 },
+                .{ .what = .flash, .pt = .chest, .r = 1.25, .dur = 0.22, .col = .c, .k = 1.28, .a = 0.88 },
+                .{ .what = .motes, .at = 0.03, .pt = .chest, .count = 10, .speed = .{ 1.4, 3.2 }, .col = .a, .k = 1.18 },
             },
         },
+        // E: 透光奇点 (Lucent Singularity) — blue-edged luminous mist zone -> blinding white-gold detonation
         .{
             .cast = .{
-                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.6, .h = 0.50, .tilt = 0.22, .dur = 0.42, .tex = "lucent_sigil", .col = .a, .col2 = .c, .a = 0.72, .toon = true, .spin = 2.0 },
-                .{ .what = .stamp, .r = 1.2, .fwd = 3.0, .dur = 0.42, .tex = "lucent_sigil", .col = .c, .a = 0.65, .toon = true },
+                .{ .what = .sprite, .pt = .grip, .r = 0.50, .dur = 0.25, .tex = "lucent_orb", .col = .b, .col2 = .c, .k = 1.14, .a = 0.86, .toon = true },
+                .{ .what = .halo, .pt = .grip, .r = 0.75, .dur = 0.25, .col = .b, .k = 1.10 },
             },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.72, .h = 12.0, .h_mul = 0, .dur = 0.42, .tex = "final_spark", .mask = "prism_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.76, .k = 0.98, .ramp = .strike, .shake = 0.28 },
-            },
+            .field = .{ .tex = "prismatic_dome", .mask = "prism_flow", .shell_kind = .dome, .ground_tex = "singularity_zone", .h = 0.95, .spin = 1.0, .scroll = .{ 0.8, 0.35 }, .mscale = 1.4, .ink = false, .toon = true, .distort = true, .col = .b, .col2 = .a, .ink_ground = true, .emit_tex = "prism_smoke" },
             .area = .{
-                .{ .what = .stamp, .r = 2.2, .r_mul = 0, .dur = 0.60, .tex = "lucent_sigil", .col = .b, .col2 = .c, .a = 0.65, .toon = true },
+                .{ .what = .stamp, .dk = .disc, .r = 0.0, .r_mul = 0.98, .dur = 0.44, .col = .d, .a = 0.50, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .r = 0.0, .r_mul = 0.96, .dur = 0.36, .tex = "singularity_core", .col = .c, .col2 = .a, .k = 1.28, .a = 0.92, .toon = true, .ramp = .strike, .spin = 1.6 },
+                .{ .what = .shell, .at = 0.01, .shell_kind = .dome, .r = 0.0, .r_mul = 0.95, .h = 1.9, .dur = 0.28, .tex = "prismatic_dome", .ink = true, .toon = true, .col = .c, .col2 = .a, .k = 1.28, .a = 0.88 },
+                .{ .what = .flash, .pt = .ground, .up = 0.5, .r = 2.2, .dur = 0.20, .col = .c, .k = 1.35, .a = 0.92 },
+                .{ .what = .shock, .at = 0.02, .r = 0.0, .r_mul = 1.02, .dur = 0.32, .col = .a, .k = 1.22, .a = 0.86, .shake = 0.26 },
+                .{ .what = .emit, .at = 0.02, .pk = .star, .radial = true, .count = 16, .jitter = 0.45, .speed = .{ 3.0, 6.2 }, .drag = 2.2, .s0 = 0.24, .s1 = 0.07, .tex = "lucent_orb", .col = .c, .col2 = .a, .k = 1.22, .a = 0.88 },
+                .{ .what = .emit, .at = 0.05, .pk = .spark, .radial = true, .count = 12, .jitter = 0.42, .speed = .{ 3.2, 6.4 }, .s0 = 0.20, .s1 = 0.06, .tex = "prism_shard", .col = .b, .col2 = .a, .k = 1.18, .a = 0.84 },
+                .{ .what = .light, .pt = .ground, .up = 1.1, .r = 6.2, .dur = 0.34, .col = .c, .k = 1.28 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.88, .dur = 0.20, .tex = "illumination_hit", .col = .c, .col2 = .a, .k = 1.22, .a = 0.90, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 0.72, .dur = 0.14, .col = .c, .k = 1.25, .a = 0.82 },
+                .{ .what = .emit, .at = 0.02, .pk = .star, .pt = .chest, .radial = true, .count = 8, .jitter = 0.28, .speed = .{ 2.0, 4.2 }, .s0 = 0.18, .s1 = 0.05, .tex = "lucent_orb", .col = .c, .col2 = .a, .k = 1.16, .a = 0.82 },
+            },
+        },
+        // R: 最终闪光 (Final Spark) — aiming guide line -> colossal white-gold laser across the lane
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.52, .dur = 0.92, .tex = "lucent_orb", .col = .c, .col2 = .a, .k = 1.28, .a = 0.92, .toon = true },
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .fwd = 0.25, .r = 1.15, .h = 0.42, .tilt = 0.24, .dur = 0.92, .tex = "binding_halo", .ink = true, .toon = true, .col = .a, .col2 = .c, .k = 1.18, .a = 0.84, .spin = 3.0 },
+                .{ .what = .halo, .pt = .grip, .r = 1.05, .dur = 0.92, .col = .a, .k = 1.20 },
+                .{ .what = .motes, .at = 0.05, .pt = .grip, .count = 10, .speed = .{ 1.2, 2.8 }, .col = .c, .k = 1.22 },
+                .{ .what = .light, .pt = .chest, .r = 6.0, .dur = 0.92, .col = .a, .k = 1.25 },
+            },
+            .release = .{},
+            .area = .{
+                .{ .what = .beam_fx, .pt = .chest, .r = 1.10, .h = 0, .h_mul = 1.0, .dur = 0.44, .tex = "final_spark_beam", .mask = "prism_flow", .flow = 1.6, .scroll = .{ 2.4, 0.2 }, .mscale = 1.5, .distort = true, .toon = true, .col = .a, .col2 = .b, .count = 0, .shake = 0.42 },
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .fwd = 0.45, .r = 1.45, .h = 0.50, .tilt = 0.24, .dur = 0.30, .tex = "binding_halo", .ink = true, .toon = true, .col = .c, .col2 = .a, .k = 1.26, .a = 0.90, .spin = 3.2, .ramp = .strike },
+                .{ .what = .flash, .pt = .grip, .fwd = 0.35, .r = 1.65, .dur = 0.22, .col = .c, .k = 1.38, .a = 0.94 },
+                .{ .what = .halo, .pt = .chest, .fwd = 0.40, .r = 1.55, .dur = 0.28, .col = .a, .k = 1.25 },
+                .{ .what = .shock, .at = 0.02, .r = 3.2, .dur = 0.32, .col = .a, .k = 1.20, .a = 0.80 },
+                .{ .what = .emit, .at = 0.03, .pk = .spark, .count = 20, .pt = .chest, .fwd = 2.2, .jitter = 0.65, .speed = .{ 5.5, 11.5 }, .stretch = 0.85, .s0 = 0.24, .s1 = 0.06, .tex = "prism_shard", .col = .c, .col2 = .a, .k = 1.25, .a = 0.88 },
+                .{ .what = .flecks, .at = 0.05, .pt = .chest, .fwd = 3.0, .count = 18, .speed = .{ 5.0, 10.0 }, .col = .a, .k = 1.25 },
+                .{ .what = .light, .pt = .chest, .fwd = 3.5, .r = 9.0, .dur = 0.44, .col = .c, .k = 1.35 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.95, .dur = 0.22, .tex = "illumination_hit", .col = .c, .col2 = .a, .k = 1.28, .a = 0.92, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 0.85, .dur = 0.16, .col = .c, .k = 1.30, .a = 0.88 },
+                .{ .what = .emit, .at = 0.02, .pk = .star, .pt = .chest, .radial = true, .count = 12, .jitter = 0.28, .speed = .{ 2.8, 5.6 }, .up_vel = 1.0, .grav = 2.5, .s0 = 0.22, .s1 = 0.05, .tex = "lucent_orb", .col = .c, .col2 = .a, .k = 1.22, .a = 0.88 },
             },
         },
     },
-    .hit = .{ .tex = "lumen_hit", .slash_tex = "prism_star", .scale = 1.10, .toon = true, .col = .a },
+    .hit = .{ .tex = "illumination_hit", .slash_tex = "lucent_orb", .scale = 1.12, .toon = true, .col = .a },
 }

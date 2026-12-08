@@ -1,99 +1,194 @@
 .{
-    .accent = .ice,
+    .primary = .ice,
+    .accent = .storm,
+    .dash_afterimage = false,
     .textures = .{
-        .{ .name = "winter_flail", .toon = true, .layers = .{
-            .{ .prim = .{ .chain_rune = .{ .links = 5, .thick = 0.065, .ring = 0.80, .runes = 6 } } },
-            .{ .prim = .{ .snowflake = .{ .branches = 6, .spread = 0.70, .thick = 0.044, .crystal = 0.32 } }, .op = .add, .scale = 0.74, .rot = 0.35, .weight = 0.58 },
+        .{ .name = "frost_pool", .toon = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.72, .warp = 0.74, .lumps = 5, .thin = 0.58, .rise = 0.14 } } },
+            .{ .prim = .{ .crack = .{ .scale = 4.4, .radial = 7, .web = 0.38, .width = 0.022, .reach = 0.86 } }, .op = .add, .weight = 0.42 },
+            .{ .prim = .{ .ring = .{ .r = 0.86, .w = 0.052, .breaks = 0.52, .brush = 0.72 } }, .op = .max, .weight = 0.54 },
         } },
         .{ .name = "frost_armor", .tile_u = true, .toon = true, .layers = .{
-            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.045, .streaks = 8, .base = 0.74, .film = 0.26 } } },
-            .{ .prim = .{ .snowflake = .{ .branches = 6, .spread = 0.78, .thick = 0.04, .crystal = 0.28 } }, .op = .add, .scale = 0.85, .weight = 0.45 },
+            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.045, .streaks = 9, .base = 0.74, .film = 0.26 } } },
+            .{ .prim = .{ .snowflake = .{ .branches = 6, .spread = 0.78, .thick = 0.04, .crystal = 0.28 } }, .op = .add, .scale = 0.85, .weight = 0.46 },
+        } },
+        .{ .name = "ice_prism", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 6, .crack_w = 0.032, .streaks = 10, .base = 0.72, .film = 0.28 } } },
+            .{ .prim = .{ .crack = .{ .scale = 4.6, .radial = 5, .web = 0.42, .width = 0.024, .reach = 0.90 } }, .op = .add, .weight = 0.46 },
+        } },
+        .{ .name = "arctic_rush", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.28, .head = 0.22, .tail = 1.75, .fibres = 14, .kink = 0.10, .ragged = 0.30 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.20, .radius = 0.84, .thick = 0.28, .fibres = 12 } }, .op = .add, .weight = 0.48 },
         } },
         .{ .name = "flail_sweep", .toon = true, .layers = .{
-            .{ .prim = .{ .swing = .{ .fibres = 12, .edge = 0.14, .reach = 0.86, .teeth = 0.2, .hollow = 0.18, .ragged = 0.28 } } },
-            .{ .prim = .{ .crescent = .{ .span = 1.18, .radius = 0.84, .thick = 0.30, .lead = 0.65, .fibres = 14 } }, .op = .add, .weight = 0.6 },
-            .{ .prim = .{ .chain_rune = .{ .links = 4, .thick = 0.055, .ring = 0.76, .runes = 4 } }, .op = .max, .scale = 0.88, .rot = 0.4 },
+            .{ .prim = .{ .swing = .{ .fibres = 14, .edge = 0.12, .reach = 0.90, .teeth = 0.18, .hollow = 0.22, .ragged = 0.26 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.26, .radius = 0.86, .thick = 0.28, .lead = 0.68, .fibres = 16 } }, .op = .add, .weight = 0.62 },
+        } },
+        .{ .name = "flail_slam", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.34, .head = 0.24, .tail = 1.65, .fibres = 11, .kink = 0.08, .ragged = 0.28 } } },
+            .{ .prim = .{ .crack = .{ .scale = 5.4, .radial = 6, .web = 0.48, .width = 0.024, .reach = 0.92 } }, .op = .add, .weight = 0.56 },
+        } },
+        .{ .name = "permafrost_seal", .toon = true, .layers = .{
+            .{ .prim = .{ .snowflake = .{ .branches = 6, .spread = 0.84, .thick = 0.048, .crystal = 0.34 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.048, .breaks = 0.20, .ticks = 6 } }, .op = .max, .weight = 0.86 },
         } },
         .{ .name = "glacial_bola", .toon = true, .layers = .{
-            .{ .prim = .{ .chain_rune = .{ .links = 6, .thick = 0.072, .ring = 0.82, .runes = 8 } } },
-            .{ .prim = .{ .crack = .{ .scale = 4.8, .radial = 6, .web = 0.62, .width = 0.028, .reach = 0.90 } }, .op = .add, .weight = 0.5 },
-            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.05, .breaks = 0.22, .ticks = 8 } }, .op = .max },
+            .{ .prim = .{ .chain_rune = .{ .links = 6, .thick = 0.070, .ring = 0.84, .runes = 8 } } },
+            .{ .prim = .{ .crack = .{ .scale = 5.2, .radial = 7, .web = 0.64, .width = 0.030, .reach = 0.94 } }, .op = .add, .weight = 0.52 },
+            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.052, .breaks = 0.22, .ticks = 8 } }, .op = .max, .weight = 0.86 },
+        } },
+        .{ .name = "ice_shatter", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 5, .sharp = 0.88, .chip = 0.32, .long = 1.28 } } },
+        } },
+        .{ .name = "frost_mist", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.60, .warp = 0.66, .lumps = 4, .thin = 0.66, .rise = 0.22 } } },
+        } },
+        .{ .name = "frost_burst", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.92, .short = 0.44, .width = 0.085, .jag = 0.30 } } },
         } },
         .{ .name = "permafrost_mask", .tile = true, .layers = .{
-            .{ .prim = .{ .pan = .{ .kind = .web, .nx = 6, .ny = 5, .sharp = 2.5, .width = 0.06 } } },
+            .{ .prim = .{ .pan = .{ .kind = .web, .nx = 6, .ny = 5, .sharp = 2.5, .width = 0.058 } } },
         } },
         .{ .name = "bola_hit", .toon = true, .layers = .{
-            .{ .prim = .{ .snowflake = .{ .branches = 6, .spread = 0.82, .thick = 0.046, .crystal = 0.36 } } },
-            .{ .prim = .{ .crack = .{ .scale = 5.0, .radial = 5, .web = 0.5, .width = 0.026 } }, .op = .add, .weight = 0.52 },
-            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.90, .short = 0.45, .width = 0.09 } }, .op = .add, .rot = 0.3, .weight = 0.48 },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.94, .short = 0.42, .width = 0.082, .core = 0.36, .jag = 0.34 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.20, .outer = 0.88, .halo = 0.48 } }, .op = .add, .rot = 0.4, .weight = 0.54 },
+        } },
+        .{ .name = "frost_storm", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.6, .width = 0.54, .hole = 0.24, .fibres = 20 } } },
+            .{ .prim = .{ .smoke = .{ .grow = 0.64, .warp = 0.68, .lumps = 4, .thin = 0.62, .rise = 0.18 } }, .op = .add, .weight = 0.52 },
+            .{ .prim = .{ .ring = .{ .r = 0.92, .w = 0.044, .breaks = 0.44, .brush = 0.68 } }, .op = .max, .weight = 0.58 },
         } },
     },
-    .signature = .{
-        .{ .pt = .chest, .tex = "frost_armor", .shell_kind = .dome, .count = 1, .orbit_r = 0.0, .up = 0.1, .speed = 0.8, .size = 0.55, .spin = 0.6, .col = .b, .ink = true, .toon = true },
-        .{ .pt = .grip, .tex = "winter_flail", .count = 1, .orbit_r = 0.45, .up = 0.14, .speed = 2.2, .size = 0.30, .spin = 1.8, .col = .c, .toon = true },
+    .signature = .{},
+    .live_vfx = .{
+        // Passive: Frost Armor crystalline sheen & subtle ground ring
+        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .ground, .shell_kind = .dome, .r = 0.90, .h = 1.35, .tex = "frost_armor", .mask = "permafrost_mask", .pal = .ice, .col2 = .c, .k = 0.92, .a = 0.22, .spin = 0.6, .toon = true },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .ground, .decal_kind = .ring, .r = 0.95, .h = 0.06, .pal = .ice, .k = 0.96, .a = 0.42 },
+
+        // Q: Arctic Assault active dash prow wind-curtain & trailing frost/snow wake
+        .{ .when_dashing = true, .dyn_u_idx = 2, .dyn_u_val = 1, .pt = .ground, .fwd = 1.10, .shell_kind = .curtain, .r = 1.55, .h = 1.75, .tex = "arctic_rush", .mask = "permafrost_mask", .distort = true, .col = .a, .col2 = .c, .k = 1.18, .a = 0.90, .ink = false, .toon = true },
+        .{ .when_dashing = true, .dyn_u_idx = 2, .dyn_u_val = 1, .pt = .chest, .fwd = -0.5, .r = 0.85, .rot_rel = 3.14159, .emit_pk = .sliver, .emit_rate = 42, .emit_size = 0.20, .emit_speed = 4.4, .emit_spread = 0.48, .emit_stretch = 0.05, .emit_up = 0.6, .emit_grav = 3.5, .tex = "ice_shatter", .col = .a, .col2 = .c, .k = 1.14, .a = 0.86 },
+        .{ .when_dashing = true, .dyn_u_idx = 2, .dyn_u_val = 1, .pt = .ground, .fwd = -0.6, .r = 0.95, .rot_rel = 3.14159, .emit_pk = .smoke, .emit_rate = 26, .emit_size = 0.42, .emit_speed = 1.9, .emit_spread = 0.68, .emit_up = 0.35, .add = 0.35, .tex = "frost_mist", .col = .a, .col2 = .c, .k = 1.02, .a = 0.58 },
+
+        // Frost Stacks 1..4 on enemies (811..814)
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 811.0, .pt = .ground, .decal_kind = .arc_band, .r = 0.82, .half = 0.42, .pal = .ice, .k = 1.05, .a = 0.80 },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 812.0, .pt = .ground, .decal_kind = .arc_band, .r = 0.84, .half = 0.88, .pal = .ice, .k = 1.08, .a = 0.84 },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 813.0, .pt = .ground, .decal_kind = .arc_band, .r = 0.86, .half = 1.45, .col = .a, .k = 1.12, .a = 0.88 },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 814.0, .pt = .ground, .decal_kind = .ring, .r = 0.96, .h = 0.10, .col = .a, .k = 1.18, .a = 0.92, .owner_pointer = true, .pointer_from_target = true, .pointer_r = 0.95, .pointer_dist = 1.0 },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 814.0, .pt = .head, .up = 0.34, .r = 0.38, .spin = 1.8, .tex = "permafrost_seal", .col = .a, .col2 = .c, .k = 1.14, .a = 0.86, .toon = true },
+
+        // E: Permafrost Icebreaker crystal prism encasement (830)
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 830.0, .freeze_pose = true, .body_tint_pal = .ice, .body_glow = 0.38, .pt = .ground, .shell_kind = .spire, .r = 0.96, .h = 2.45, .tilt = 0.07, .spin = 0, .tex = "ice_prism", .mask = "permafrost_mask", .col = .c, .pal2 = .ice, .k = 1.18, .a = 0.78, .ink = true, .toon = true },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 830.0, .pt = .ground, .fwd = 0.22, .right = 0.26, .shell_kind = .spire, .r = 0.58, .h = 1.55, .tilt = 0.34, .rot_rel = 1.2, .spin = 0, .tex = "ice_prism", .pal = .ice, .col2 = .c, .k = 1.12, .a = 0.72, .ink = true, .toon = true },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 830.0, .pt = .ground, .fwd = -0.20, .right = -0.24, .shell_kind = .spire, .r = 0.50, .h = 1.35, .tilt = 0.38, .rot_rel = -1.7, .spin = 0, .tex = "ice_prism", .pal = .ice, .col2 = .c, .k = 1.10, .a = 0.68, .ink = true, .toon = true },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 830.0, .pt = .ground, .decal_kind = .ring, .r = 1.05, .h = 0.09, .col = .a, .k = 1.20, .a = 0.92 },
+
+        // R: Glacial Prison colossal crystal cluster with dark violet core & white-cyan facets (831)
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 831.0, .freeze_pose = true, .body_tint_pal = .ice, .body_glow = 0.45, .pt = .ground, .shell_kind = .spire, .r = 0.68, .h = 2.25, .tilt = 0.08, .spin = 0, .tex = "ice_prism", .pal = .violet, .pal2 = .shadow, .k = 1.06, .a = 0.88, .ink = true, .toon = true },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 831.0, .pt = .ground, .shell_kind = .spire, .r = 1.08, .h = 2.95, .tilt = 0.05, .spin = 0, .tex = "ice_prism", .mask = "permafrost_mask", .col = .c, .pal2 = .ice, .k = 1.22, .a = 0.72, .ink = true, .toon = true },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 831.0, .pt = .ground, .fwd = 0.24, .right = 0.26, .shell_kind = .spire, .r = 0.62, .h = 1.85, .tilt = 0.38, .rot_rel = 1.1, .spin = 0, .tex = "ice_prism", .pal = .ice, .col2 = .c, .k = 1.14, .a = 0.72, .ink = true, .toon = true },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 831.0, .pt = .ground, .fwd = -0.22, .right = -0.24, .shell_kind = .spire, .r = 0.56, .h = 1.65, .tilt = 0.40, .rot_rel = -1.6, .spin = 0, .tex = "ice_prism", .pal = .ice, .col2 = .c, .k = 1.14, .a = 0.70, .ink = true, .toon = true },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 831.0, .pt = .ground, .decal_kind = .ring, .r = 1.18, .h = 0.10, .col = .a, .k = 1.22, .a = 0.94 },
     },
     .skills = .{
+        // Q: Arctic Assault — instant boar charge (windup = 0) & impact frost burst
         .{
             .cast = .{
-                .{ .what = .afterimage, .after_count = 2, .dur = 0.32, .col = .b, .k = 1.0, .a = 0.76 },
-                .{ .what = .fissure, .r = 1.5, .dur = 0.45, .col = .b, .k = 0.95, .a = 0.72 },
+                .{ .what = .flash, .pt = .chest, .r = 0.75, .dur = 0.16, .col = .a, .k = 1.16, .a = 0.76 },
+                .{ .what = .emit, .pk = .smoke, .pt = .ground, .count = 6, .speed = .{ 1.4, 3.0 }, .s0 = 0.34, .s1 = 0.62, .add = 0.25, .tex = "frost_mist", .col = .a, .col2 = .c, .k = 0.98, .a = 0.56 },
             },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .curtain, .pt = .chest, .r = 1.4, .h = 1.6, .fwd = 0.8, .dur = 0.32, .tex = "frost_armor", .mask = "permafrost_mask", .distort = true, .col = .b, .col2 = .c, .k = 1.0, .a = 0.78, .ink = true, .toon = true, .shake = 0.25 },
-                .{ .what = .emit, .pk = .sliver, .pt = .chest, .count = 11, .speed = .{ 2.5, 6 }, .jitter = 0.50, .s0 = 0.24, .tex = "winter_flail", .col = .b, .col2 = .c, .k = 1.0, .a = 0.74 },
-            },
+            .release = .{},
             .area = .{
-                .{ .what = .shell, .shell_kind = .pillar, .r = 1.2, .h = 2.0, .dur = 0.36, .tex = "frost_armor", .mask = "permafrost_mask", .distort = true, .col = .b, .col2 = .c, .k = 1.0, .a = 0.74, .ink = true, .toon = true },
-                .{ .what = .stamp, .r = 1.5, .dur = 0.60, .tex = "winter_flail", .col = .b, .k = 0.95, .a = 0.65, .toon = true, .ramp = .mark },
+                .{ .what = .shock, .r = 2.1, .dur = 0.28, .col = .a, .k = 1.16, .a = 0.72, .shake = 0.28 },
+                .{ .what = .ripple, .r = 2.0, .dur = 0.38, .col = .a, .k = 1.12, .a = 0.72, .spin = 1.0 },
+                .{ .what = .flash, .pt = .chest, .r = 1.20, .dur = 0.20, .col = .a, .k = 1.24, .a = 0.88 },
+                .{ .what = .sprite, .pt = .chest, .r = 0.95, .dur = 0.22, .tex = "bola_hit", .col = .a, .col2 = .c, .k = 1.18, .a = 0.85, .toon = true },
+                .{ .what = .stamp, .dk = .disc, .r = 1.75, .dur = 0.56, .col = .d, .a = 0.38, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .r = 1.75, .dur = 0.62, .tex = "frost_pool", .col = .a, .col2 = .b, .k = 1.04, .a = 0.54, .add = 0.35, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .at = 0.02, .pk = .sliver, .radial = true, .count = 12, .r = 0.8, .speed = .{ 2.8, 5.8 }, .up_vel = 1.8, .grav = 4.6, .jitter = 0.40, .s0 = 0.22, .s1 = 0.10, .tex = "ice_shatter", .col = .a, .col2 = .c, .k = 1.14, .a = 0.84 },
+                .{ .what = .emit, .at = 0.03, .pk = .smoke, .radial = true, .count = 10, .r = 0.9, .speed = .{ 1.5, 3.4 }, .s0 = 0.36, .s1 = 0.72, .add = 0.25, .tex = "frost_mist", .col = .a, .col2 = .c, .k = 1.00, .a = 0.60 },
             },
         },
+        // W: Winter's Wrath — W1 (variant 0) wide sweeping flail arc, W2 (variant 1) narrow linear slam
         .{
             .cast = .{
-                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.85, .h = 0.42, .dur = 0.26, .tex = "flail_sweep", .mask = "permafrost_mask", .distort = true, .col = .b, .col2 = .c, .k = 1.0, .a = 0.78, .ink = true, .toon = true, .ramp = .strike },
+                .{ .what = .flash, .pt = .grip, .r = 0.50, .dur = 0.14, .col = .a, .k = 1.15, .a = 0.72 },
+                .{ .what = .flecks, .at = 0.04, .pt = .grip, .fwd = 0.8, .count = 8, .speed = .{ 2.8, 5.4 }, .col = .a, .k = 1.14 },
             },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .at = 0.22, .r = 1.75, .h = 0.48, .tilt = 0.35, .dur = 0.30, .tex = "flail_sweep", .mask = "permafrost_mask", .distort = true, .col = .c, .col2 = .b, .k = 1.05, .a = 0.82, .ink = true, .toon = true, .ramp = .strike },
-                .{ .what = .fissure, .at = 0.22, .r = 1.8, .fwd = 1.5, .dur = 0.65, .col = .b, .k = 0.95, .a = 0.74 },
-                .{ .what = .stamp, .at = 0.22, .r = 1.6, .fwd = 1.5, .dur = 0.65, .tex = "winter_flail", .col = .b, .k = 0.95, .a = 0.65, .toon = true, .ramp = .mark },
-                .{ .what = .emit, .pk = .spark, .at = 0.22, .count = 10, .fwd = 1.5, .speed = .{ 3, 6 }, .jitter = 0.46, .s0 = 0.22, .tex = "bola_hit", .col = .c, .col2 = .b, .k = 1.0, .a = 0.72 },
-            },
+            .release = .{},
             .area = .{
-                .{ .what = .stamp, .r = 1.6, .dur = 0.60, .tex = "winter_flail", .col = .b, .k = 0.92, .a = 0.62, .toon = true, .ramp = .mark },
+                // W1 wide sweeping crescent arc
+                .{ .what = .shell, .when_variant = 0, .shell_kind = .blade, .pt = .chest, .r = 4.6, .h = 0.34, .half = 0.88, .tilt = 0.12, .dur = 0.26, .tex = "flail_sweep", .mask = "permafrost_mask", .distort = true, .col = .a, .col2 = .b, .k = 1.18, .a = 0.90, .ink = false, .toon = true, .ramp = .strike },
+                .{ .what = .arc, .when_variant = 0, .r = 4.9, .half = 0.74, .dur = 0.24, .col = .a, .k = 1.14, .a = 0.72, .height = 0.08 },
+                .{ .what = .flecks, .when_variant = 0, .pt = .grip, .fwd = 1.8, .count = 12, .speed = .{ 3.6, 7.0 }, .col = .a, .k = 1.16 },
+                .{ .what = .emit, .when_variant = 0, .pk = .sliver, .pt = .chest, .fwd = 2.4, .count = 10, .speed = .{ 2.8, 5.8 }, .up_vel = 1.2, .grav = 4.2, .s0 = 0.20, .s1 = 0.08, .tex = "ice_shatter", .col = .a, .col2 = .c, .k = 1.12, .a = 0.82 },
+                // W2 straight line flail slam
+                .{ .what = .beam_fx, .when_variant = 1, .pt = .chest, .r = 0.36, .h = 6.0, .dur = 0.24, .tex = "flail_slam", .mask = "permafrost_mask", .distort = true, .col = .a, .col2 = .b, .k = 1.22, .ground_strip = true, .ink = false, .toon = true, .count = 0, .shake = 0.26 },
+                .{ .what = .stamp, .when_variant = 1, .dk = .strip, .r = 2.9, .h = 0.48, .fwd = 3.0, .dur = 0.56, .col = .d, .a = 0.42, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .when_variant = 1, .r = 2.9, .h = 0.52, .fwd = 3.0, .dur = 0.60, .tex = "flail_slam", .col = .a, .col2 = .b, .k = 1.06, .a = 0.62, .add = 0.45, .toon = true, .ramp = .mark },
+                .{ .what = .fissure, .when_variant = 1, .r = 5.6, .dur = 0.58, .col = .a, .k = 1.08, .a = 0.78 },
+                .{ .what = .stamp, .when_variant = 1, .r = 1.35, .fwd = 4.6, .dur = 0.54, .tex = "frost_pool", .col = .a, .col2 = .b, .k = 1.05, .a = 0.48, .add = 0.35, .toon = true, .ramp = .mark },
+                .{ .what = .flash, .when_variant = 1, .pt = .ground, .fwd = 4.6, .up = 0.65, .r = 1.15, .dur = 0.20, .col = .a, .k = 1.22, .a = 0.88 },
+                .{ .what = .emit, .when_variant = 1, .pk = .sliver, .fwd = 2.6, .count = 14, .speed = .{ 3.2, 6.4 }, .up_vel = 1.8, .grav = 4.8, .jitter = 0.65, .s0 = 0.22, .s1 = 0.09, .tex = "ice_shatter", .col = .a, .col2 = .c, .k = 1.14, .a = 0.84 },
+                .{ .what = .emit, .when_variant = 1, .pk = .smoke, .fwd = 3.0, .count = 9, .speed = .{ 1.2, 3.0 }, .jitter = 0.85, .s0 = 0.34, .s1 = 0.64, .add = 0.25, .tex = "frost_mist", .col = .a, .col2 = .c, .k = 0.98, .a = 0.58 },
             },
         },
+        // E: Permafrost — cast tether -> flash-freeze crystal burst (variant 0) & Icebreaker shatter (variant 1)
         .{
             .cast = .{
-                .{ .what = .sprite, .pt = .chest, .r = 0.80, .dur = 0.22, .tex = "winter_flail", .col = .c, .col2 = .b, .k = 1.0, .a = 0.76, .toon = true },
+                .{ .what = .sprite, .pt = .grip, .r = 0.45, .dur = 0.16, .tex = "frost_burst", .col = .a, .col2 = .c, .k = 1.16, .a = 0.84, .toon = true },
+                .{ .what = .flash, .pt = .grip, .r = 0.55, .dur = 0.14, .col = .a, .k = 1.18, .a = 0.80 },
             },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .pillar, .r = 1.15, .h = 2.4, .dur = 0.42, .tex = "frost_armor", .mask = "permafrost_mask", .distort = true, .col = .b, .col2 = .c, .k = 1.05, .a = 0.80, .ink = true, .toon = true },
-                .{ .what = .stamp, .r = 1.35, .dur = 0.65, .tex = "glacial_bola", .col = .b, .k = 0.95, .a = 0.68, .toon = true, .ramp = .mark },
-                .{ .what = .shock, .r = 2.2, .dur = 0.28, .col = .c, .k = 1.0, .a = 0.70, .shake = 0.22 },
-            },
+            .release = .{},
+            .tether = .{ .tex = "arctic_rush", .mask = "permafrost_mask", .src_pt = .grip, .dst_y = 1.05, .r = 0.28, .col = .a, .col2 = .c, .k = 1.24, .core_k = 1.6, .endpoint_rings = false, .extend_over_life = true, .toon = true, .emit_tex = "ice_shatter" },
             .area = .{
-                .{ .what = .shell, .shell_kind = .dome, .r = 1.3, .h = 1.6, .dur = 0.45, .tex = "frost_armor", .mask = "permafrost_mask", .distort = true, .col = .b, .col2 = .c, .k = 1.0, .a = 0.74, .ink = true, .toon = true },
-                .{ .what = .emit, .pk = .sliver, .count = 10, .r = 0.9, .speed = .{ 2.5, 5.5 }, .jitter = 0.48, .s0 = 0.22, .tex = "bola_hit", .col = .b, .col2 = .c, .k = 1.0, .a = 0.74 },
+                // Variant 0: Permafrost freeze impact
+                .{ .what = .shock, .when_variant = 0, .r = 1.9, .dur = 0.24, .col = .a, .k = 1.14, .a = 0.68, .shake = 0.24 },
+                .{ .what = .flash, .when_variant = 0, .pt = .chest, .r = 1.25, .dur = 0.20, .col = .a, .k = 1.26, .a = 0.92 },
+                .{ .what = .sprite, .when_variant = 0, .pt = .chest, .r = 0.95, .dur = 0.22, .tex = "bola_hit", .col = .a, .col2 = .c, .k = 1.18, .a = 0.86, .toon = true },
+                .{ .what = .stamp, .when_variant = 0, .dk = .disc, .r = 1.25, .dur = 0.62, .col = .d, .a = 0.36, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .when_variant = 0, .r = 1.25, .dur = 0.68, .tex = "frost_pool", .col = .a, .col2 = .b, .k = 1.02, .a = 0.42, .add = 0.30, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .when_variant = 0, .pk = .sliver, .radial = true, .count = 12, .r = 0.8, .speed = .{ 2.8, 5.8 }, .up_vel = 1.8, .grav = 4.6, .jitter = 0.42, .s0 = 0.22, .tex = "ice_shatter", .col = .a, .col2 = .c, .k = 1.12, .a = 0.82 },
+                // Variant 1: Icebreaker shatter explosion + tumbling 3D ice shards
+                .{ .what = .shock, .when_variant = 1, .r = 2.6, .dur = 0.28, .col = .a, .k = 1.18, .a = 0.72, .shake = 0.32 },
+                .{ .what = .shards, .when_variant = 1, .r = 1.1, .count = 12, .speed = .{ 3.6, 7.2 }, .s0 = 0.24, .pal = .ice, .k = 1.14 },
+                .{ .what = .sprite, .when_variant = 1, .pt = .chest, .r = 1.20, .dur = 0.24, .tex = "frost_burst", .col = .a, .col2 = .c, .k = 1.20, .a = 0.88, .toon = true },
+                .{ .what = .flash, .when_variant = 1, .pt = .chest, .r = 1.25, .dur = 0.18, .col = .a, .k = 1.24, .a = 0.88 },
+                .{ .what = .emit, .when_variant = 1, .pk = .sliver, .radial = true, .count = 16, .r = 0.9, .speed = .{ 3.4, 7.2 }, .up_vel = 2.2, .grav = 5.0, .jitter = 0.46, .s0 = 0.24, .s1 = 0.10, .tex = "ice_shatter", .col = .a, .col2 = .c, .k = 1.16, .a = 0.86 },
+                .{ .what = .emit, .when_variant = 1, .pk = .smoke, .radial = true, .count = 9, .r = 1.0, .speed = .{ 1.5, 3.6 }, .s0 = 0.34, .s1 = 0.68, .add = 0.25, .tex = "frost_mist", .col = .a, .col2 = .c, .k = 0.96, .a = 0.52 },
             },
             .on_hit = .{
-                .{ .what = .sprite, .pt = .chest, .r = 1.15, .dur = 0.30, .tex = "bola_hit", .col = .c, .col2 = .b, .k = 1.05, .a = 0.80, .toon = true },
+                .{ .what = .sprite, .pt = .chest, .r = 0.85, .dur = 0.20, .tex = "bola_hit", .col = .a, .col2 = .c, .k = 1.14, .a = 0.80, .toon = true },
             },
         },
+        // R: Glacial Prison — True Ice bola lance erupting into crystal spire & 2.0s frost storm zone
         .{
             .cast = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.75, .dur = 0.26, .tex = "glacial_bola", .col = .b, .col2 = .c, .k = 1.0, .a = 0.78, .toon = true },
+                .{ .what = .sprite, .pt = .grip, .r = 0.65, .dur = 0.20, .tex = "glacial_bola", .col = .a, .col2 = .c, .k = 1.12, .a = 0.84, .toon = true },
+                .{ .what = .flash, .pt = .grip, .r = 0.60, .dur = 0.16, .col = .a, .k = 1.16, .a = 0.78 },
+                .{ .what = .emit, .pk = .star, .pt = .grip, .count = 8, .fwd = 0.8, .speed = .{ 2.8, 5.6 }, .jitter = 0.40, .s0 = 0.18, .tex = "frost_burst", .col = .a, .col2 = .c, .k = 1.14, .a = 0.80 },
             },
-            .release = .{
-                .{ .what = .emit, .pk = .star, .pt = .grip, .count = 10, .fwd = 1.2, .speed = .{ 3, 6.5 }, .jitter = 0.45, .s0 = 0.24, .tex = "glacial_bola", .col = .b, .col2 = .c, .k = 1.0, .a = 0.74 },
-            },
-            .proj = .{ .tex = "glacial_bola", .mask = "permafrost_mask", .shell_kind = .sphere, .r = 0.55, .h = 0.9, .spin = 3.5, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.50, .trail_l = 1.9 },
-            .field = .{ .tex = "frost_armor", .mask = "permafrost_mask", .shell_kind = .ring_band, .ground_tex = "glacial_bola", .h = 1.8, .spin = 1.2, .scroll = .{ 1.1, 0.35 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .c },
+            .release = .{},
+            .proj = .{ .tex = "glacial_bola", .mask = "permafrost_mask", .shell_kind = .sphere, .r = 0.48, .h = 0.85, .spin = 4.5, .ink = true, .toon = true, .distort = true, .col = .a, .col2 = .c, .k = 1.20, .a = 0.94, .trail_w = 0.48, .trail_l = 2.4, .trail_col = .a, .emit_pk = .sliver, .emit_tex = "ice_shatter" },
+            .field = .{ .tex = "frost_storm", .mask = "permafrost_mask", .shell_kind = .ring_band, .ground_tex = "frost_storm", .ground_col = .a, .ground_a = 0.34, .ground_add = 0.28, .h = 0.52, .wall_a = 0.26, .spin = 1.2, .scroll = .{ 0.9, 0.3 }, .mscale = 1.6, .ink = false, .toon = true, .distort = true, .col = .b, .col2 = .a, .k = 0.95, .ink_ground = false, .perimeter_ring = true, .ring_w = 0.08, .ring_col = .a, .ring_a = 0.68, .emit_tex = "frost_mist", .emit_col = .a, .emit_add = 0.25, .orbit_emit = true, .orbit_count = 10, .orbit_speed = 1.8, .emit_size = 0.46 },
             .area = .{
-                .{ .what = .shell, .shell_kind = .dome, .r = 2.3, .h = 2.4, .dur = 0.55, .tex = "frost_armor", .mask = "permafrost_mask", .distort = true, .col = .b, .col2 = .c, .k = 1.05, .a = 0.80, .ink = true, .toon = true },
-                .{ .what = .fissure, .r = 2.5, .dur = 0.85, .col = .b, .k = 0.95, .a = 0.74 },
-                .{ .what = .shock, .r = 3.5, .dur = 0.38, .col = .c, .k = 1.0, .a = 0.74, .shake = 0.34 },
-                .{ .what = .stamp, .r = 2.4, .dur = 0.90, .tex = "glacial_bola", .col = .b, .k = 0.95, .a = 0.66, .toon = true, .ramp = .mark },
+                // Variant 0: R impact shockwave + frost zone eruption
+                .{ .what = .shock, .when_variant = 0, .r = 3.8, .dur = 0.34, .col = .a, .k = 1.18, .a = 0.78, .shake = 0.44 },
+                .{ .what = .ripple, .when_variant = 0, .r = 3.6, .dur = 0.48, .col = .a, .k = 1.16, .a = 0.84, .spin = 1.0 },
+                .{ .what = .stamp, .when_variant = 0, .dk = .disc, .r = 3.2, .dur = 0.75, .col = .d, .a = 0.34, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .when_variant = 0, .r = 3.2, .dur = 0.75, .tex = "frost_storm", .col = .a, .col2 = .b, .k = 1.06, .a = 0.45, .add = 0.30, .toon = true, .ramp = .mark },
+                .{ .what = .fissure, .when_variant = 0, .r = 2.4, .dur = 0.75, .col = .a, .k = 1.08, .a = 0.65 },
+                .{ .what = .fissure, .when_variant = 0, .r = 2.2, .rot_rel = 1.57, .dur = 0.70, .col = .a, .k = 1.06, .a = 0.60 },
+                .{ .what = .emit, .when_variant = 0, .at = 0.03, .pk = .sliver, .radial = true, .count = 20, .r = 1.8, .speed = .{ 3.8, 8.2 }, .up_vel = 2.6, .grav = 5.0, .s0 = 0.26, .s1 = 0.12, .tex = "ice_shatter", .col = .a, .col2 = .c, .k = 1.16, .a = 0.86 },
+                .{ .what = .emit, .when_variant = 0, .at = 0.05, .pk = .smoke, .radial = true, .count = 14, .r = 2.2, .speed = .{ 1.8, 4.4 }, .s0 = 0.38, .s1 = 0.74, .add = 0.25, .tex = "frost_mist", .col = .a, .col2 = .c, .k = 0.98, .a = 0.52 },
+                .{ .what = .light, .when_variant = 0, .pt = .ground, .up = 1.4, .r = 8.0, .dur = 0.48, .col = .a, .k = 1.20 },
+                // Variant 1: R 2.0s storm zone final shatter
+                .{ .what = .shock, .when_variant = 1, .r = 3.6, .dur = 0.32, .col = .a, .k = 1.14, .a = 0.72, .shake = 0.30 },
+                .{ .what = .shards, .when_variant = 1, .r = 2.6, .count = 16, .speed = .{ 3.5, 7.2 }, .s0 = 0.24, .pal = .ice, .k = 1.12 },
+                .{ .what = .emit, .when_variant = 1, .pk = .sliver, .radial = true, .count = 18, .r = 2.2, .speed = .{ 3.2, 6.8 }, .up_vel = 2.0, .grav = 4.8, .s0 = 0.24, .s1 = 0.10, .tex = "ice_shatter", .col = .a, .col2 = .c, .k = 1.14, .a = 0.84 },
+                .{ .what = .emit, .when_variant = 1, .pk = .smoke, .radial = true, .count = 12, .r = 2.0, .speed = .{ 1.6, 3.8 }, .s0 = 0.36, .s1 = 0.70, .add = 0.25, .tex = "frost_mist", .col = .a, .col2 = .c, .k = 0.96, .a = 0.48 },
             },
         },
     },
-    .hit = .{ .tex = "bola_hit", .slash_tex = "flail_sweep", .scale = 1.14, .toon = true, .col = .b },
+    .hit = .{ .tex = "bola_hit", .slash_tex = "flail_sweep", .scale = 1.16, .toon = true, .col = .a },
 }

@@ -251,6 +251,9 @@ pub const DashOpts = struct {
     slot: u8 = 255,
     min_dist: f32 = 0,
     wall_mode: WallMode = .cross_if_landable,
+    arc_h: f32 = 0,
+    hide_body: bool = false,
+    surf_y: f32 = 0,
 };
 
 /// Dashes `e` toward `opts.cursor` respecting `opts.wall_mode` and realm/arena clamps; returns true if dashed.
@@ -286,6 +289,9 @@ pub fn dashUnit(g: *Game, e: Entity, opts: DashOpts) bool {
     const to = kits.clampPos(g, e, from.add(dir.mul(dist)));
     if (to.dist(from) < 1.0) return false;
     movement.dashTo(m, from, to, opts.speed, opts.slot);
+    m.dash_arc_h = opts.arc_h;
+    m.dash_hide_body = opts.hide_body;
+    m.dash_surf_y = opts.surf_y;
     if (!(if (g.w.get(e, .hero)) |h| h.cast.slot < 4 else false)) pos.face = to.sub(from).angle();
     return true;
 }
@@ -330,7 +336,7 @@ pub fn applyCc(g: *Game, src: Entity, dst: Entity, cc: data.Cc, dur: f32, amt: f
         .blind => .blind, .stun => .stun, .knockup => .knockup, .fear => .fear, .charm => .charm,
         .taunt => .taunt, .suppress => .suppress, .stasis => .stasis, .polymorph => .polymorph,
     };
-    b.add(.{ .kind = kind, .value = amt, .time = final_dur, .src = src });
+    b.add(.{ .kind = kind, .value = amt, .time = final_dur, .dur = if (cc == .knockup) final_dur else 0, .src = src });
     return true;
 }
 

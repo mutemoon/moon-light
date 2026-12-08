@@ -11,11 +11,14 @@ const f_passive_ms_t: usize = 0;
 const f_w_t: usize = 1;
 const f_e_t: usize = 2;
 const f_r_t: usize = 3;
+const f_w_dmg: usize = 4;
 
 const u_w_rank: usize = 0;
 const u_e_armed: usize = 1;
 const u_e_rank: usize = 2;
 const u_r_rank: usize = 3;
+const u_w_bounces: usize = 4;
+const u_w_crit: usize = 5;
 
 const passive_dur: f32 = 1.5;
 const w_dur: f32 = 4.0;
@@ -141,9 +144,44 @@ fn popSpellShield(g: *Game, e: Entity, h: *comp.Hero) void {
     const heal_amt = 40.0 + ad_ratio * st.ad + 0.50 * st.ap;
     _ = c.effect.healUnit(g, e, e, heal_amt);
     d.f[f_passive_ms_t] = passive_dur;
+    g.emit(.{ .area = .{ .p = c.posOf(g, e), .dir = 0, .radius = 180, .a = &def.abilities[2], .src = e } });
 }
 
-fn applyHuntAura(g: *Game, e: Entity, h: *const comp.Hero) void {
+fn findNextRicochet(g: *Game, src: Entity, team: u8, from: Vec2, ex1: Entity, ex2: Entity, ex3: Entity) Entity {
+    var best: Entity = .none;
+    var best_d: f32 = std.math.floatMax(f32);
+    var q = g.w.query(&.{ .unit, .pos, .health });
+    while (q.next()) |r| {
+        const eu = r.get(.unit);
+        if (eu.kind.structure() or !g.targetable(r.e, team)) continue;
+        if (c.kits.realmIsolated(g, src, r.e)) continue;
+        if (r.e.eql(ex1) or r.e.eql(ex2) or r.e.eql(ex3)) continue;
+        const dist = r.get(.pos).p.dist(from) - eu.radius;
+        if (dist <= w_bounce_range and dist < best_d) {
+            best_d = dist;
+            best = r.e;
+        }
+    }
+    return best;
+}
+
+fn spawnRicochetHop(g: *Game, src: Entity, team: u8, from: Vec2, target: Entity, dmg: f32, is_crit: bool) Entity {
+    return c.projectile.spawnHoming(g, .{
+        .src = src,
+        .team = team,
+        .start = from,
+        .target = target,
+        .speed = 1600,
+        .dmg = dmg,
+        .dtype = .physical,
+        .flags = .{ .proc = true, .crit = is_crit },
+        .ability = &def.abilities[1],
+        .color = data.hero(.sivir).color,
+        .size = 36,
+    });
+}
+
+fn applyHuntAura(g: *Game, e: Entity, h: *const comp.Hero, emit_burst: bool) void {
     const u = g.w.get(e, .unit) orelse return;
     if (!u.alive) return;
     const p = c.posOf(g, e);
@@ -154,8 +192,12 @@ fn applyHuntAura(g: *Game, e: Entity, h: *const comp.Hero) void {
         const tu = r.get(.unit);
         if (!tu.alive or tu.team != u.team or tu.kind.structure()) continue;
         if (!r.e.eql(e) and c.kits.realmIsolated(g, e, r.e)) continue;
-        if (r.get(.pos).p.dist(p) <= r_aura_range + tu.radius) {
+        const tp = r.get(.pos).p;
+        if (tp.dist(p) <= r_aura_range + tu.radius) {
             r.get(.buffs).add(.{ .kind = .ms, .value = ms_pct, .time = 0.25, .src = e });
+            if (emit_burst and !r.e.eql(e) and tu.kind == .hero) {
+                g.emit(.{ .area = .{ .p = tp, .dir = 0, .radius = 160, .a = &def.abilities[3], .src = e } });
+            }
         }
     }
 }
@@ -173,6 +215,11 @@ pub fn stats(h: *const comp.Hero, s: *data.Stats) void {
 
 pub fn empoweredAttack(h: *const comp.Hero) bool {
     return c.dynConst(h).f[f_w_t] > 0;
+}
+
+pub fn modifyBasicAttack(_: *Game, _: Entity, h: *comp.Hero, _: Entity) c.kit_api.BasicAttackMod {
+    if (empoweredAttack(h)) return .{ .vfx_slot = 1 };
+    return .{};
 }
 
 pub fn damageMult(g: *const Game, dst: Entity, h: *const comp.Hero, dtype: data.DamageType) f32 {
@@ -217,7 +264,29 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
 
     if (d.f[f_r_t] > 0) {
         d.f[f_r_t] = @max(0, d.f[f_r_t] - c.dt);
-        applyHuntAura(g, e, h);
+        applyHuntAura(g, e, h, false);
+    }
+
+    if (!d.ent[1].isNone()) {
+        if (g.w.get(d.ent[1], .pos)) |tp| d.pt[0] = tp.p;
+    }
+    if (!d.ent[0].isNone() and g.w.get(d.ent[0], .proj) == null) {
+        d.ent[0] = .none;
+        if (d.u[u_w_bounces] > 0) {
+            const su = g.w.get(e, .unit) orelse return;
+            const next = findNextRicochet(g, e, su.team, d.pt[0], d.ent[1], d.ent[2], d.ent[3]);
+            if (!next.isNone()) {
+                const from_pos = d.pt[0];
+                d.ent[3] = d.ent[2];
+                d.ent[2] = d.ent[1];
+                d.ent[1] = next;
+                d.pt[0] = c.posOf(g, next);
+                d.u[u_w_bounces] -= 1;
+                d.ent[0] = spawnRicochetHop(g, e, su.team, from_pos, next, d.f[f_w_dmg], d.u[u_w_crit] != 0);
+            } else {
+                d.u[u_w_bounces] = 0;
+            }
+        }
     }
 }
 
@@ -268,7 +337,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         3 => {
             d.f[f_r_t] = r_dur;
             d.u[u_r_rank] = ctx.spell.rank;
-            applyHuntAura(g, e, h);
+            applyHuntAura(g, e, h, true);
         },
         else => {},
     }
@@ -292,46 +361,20 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
             var bounce_dmg = st.ad * (0.40 + 0.025 * @as(f32, @floatFromInt(rank -| 1)));
             if (flags.crit) bounce_dmg *= (1.75 + st.crit_dmg);
 
-            var seen: [w_max_bounces + 1]Entity = @splat(.none);
-            seen[0] = dst;
-            var n_seen: usize = 1;
-            var cur_pos = c.posOf(g, dst);
-
-            for (0..w_max_bounces) |_| {
-                var best: Entity = .none;
-                var best_d: f32 = std.math.floatMax(f32);
-                var q = g.w.query(&.{ .unit, .pos, .health });
-                while (q.next()) |r| {
-                    const eu = r.get(.unit);
-                    if (eu.kind.structure() or !g.targetable(r.e, su.team)) continue;
-                    if (c.kits.realmIsolated(g, src, r.e)) continue;
-                    const already = for (seen[0..n_seen]) |s| {
-                        if (s.eql(r.e)) break true;
-                    } else false;
-                    if (already) continue;
-                    const dist = r.get(.pos).p.dist(cur_pos) - eu.radius;
-                    if (dist <= w_bounce_range and dist < best_d) {
-                        best_d = dist;
-                        best = r.e;
-                    }
-                }
-                if (best.isNone()) break;
-                seen[n_seen] = best;
-                n_seen += 1;
-                const next_pos = c.posOf(g, best);
-                _ = c.projectile.spawnHoming(g, .{
-                    .src = src,
-                    .team = su.team,
-                    .start = cur_pos,
-                    .target = best,
-                    .speed = 1600,
-                    .dmg = bounce_dmg,
-                    .dtype = .physical,
-                    .flags = .{ .proc = true, .crit = flags.crit },
-                    .color = data.hero(h.kind).color,
-                    .size = 24,
-                });
-                cur_pos = next_pos;
+            const start_pos = c.posOf(g, dst);
+            const next = findNextRicochet(g, src, su.team, start_pos, dst, .none, .none);
+            if (!next.isNone()) {
+                d.f[f_w_dmg] = bounce_dmg;
+                d.u[u_w_bounces] = w_max_bounces - 1;
+                d.u[u_w_crit] = @intFromBool(flags.crit);
+                d.ent[3] = .none;
+                d.ent[2] = dst;
+                d.ent[1] = next;
+                d.pt[0] = c.posOf(g, next);
+                d.ent[0] = spawnRicochetHop(g, src, su.team, start_pos, next, bounce_dmg, flags.crit);
+            } else {
+                d.u[u_w_bounces] = 0;
+                d.ent[0] = .none;
             }
         }
     }
@@ -389,13 +432,19 @@ test "sivir boomerang Q, ricochet W, spell shield E, and hunt R" {
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0);
     try std.testing.expect(g.w.get(p, .stats).?.ms > base_ms);
 
-    // W Ricochet buffs AS and bounces to nearby minions
+    // W Ricochet buffs AS, routes primary basic attack through slot 1 VFX, and bounces sequentially
     const m = g.spawnMinion(.melee, 1, 1, .{ .x = 7050, .y = 7050 }, false);
+    const m2 = g.spawnMinion(.melee, 1, 1, .{ .x = 7200, .y = 7050 }, false);
     const m_hp0 = g.w.get(m, .health).?.hp;
+    const m2_hp0 = g.w.get(m2, .health).?.hp;
+    try std.testing.expectEqual(@as(u8, 255), modifyBasicAttack(g, p, g.w.get(p, .hero).?, foe).vfx_slot);
     g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6900, .y = 7000 } } });
+    g.tick();
+    try std.testing.expectEqual(@as(u8, 1), modifyBasicAttack(g, p, g.w.get(p, .hero).?, foe).vfx_slot);
     g.command(p, .{ .attack = foe });
     c.runSim(g, 1.2);
     try std.testing.expect(g.w.get(m, .health).?.hp < m_hp0);
+    try std.testing.expect(g.w.get(m2, .health).?.hp < m2_hp0);
 
     // E Spell Shield blocks hostile CC & ability damage and heals Sivir
     const ph = g.w.get(p, .health).?;

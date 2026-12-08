@@ -1,87 +1,204 @@
 .{
-    .accent = .gold,
+    .primary = .ember,
+    .accent = .storm,
+    .dash_afterimage = false,
     .textures = .{
         .{ .name = "hex_gear", .toon = true, .layers = .{
             .{ .prim = .{ .gear_cog = .{ .teeth = 10, .outer = 0.86, .inner = 0.46, .bore = 0.20 } } },
-            .{ .prim = .{ .ring = .{ .r = 0.92, .w = 0.04, .breaks = 0.20, .ticks = 10, .tick_len = 0.10 } }, .op = .max },
+            .{ .prim = .{ .ring = .{ .r = 0.92, .w = 0.044, .breaks = 0.20, .ticks = 10, .tick_len = 0.10 } }, .op = .max, .weight = 0.86 },
         } },
-        .{ .name = "vault_piston", .toon = true, .layers = .{
-            .{ .prim = .{ .streak = .{ .width = 0.36, .head = 0.26, .tail = 1.7, .fibres = 12, .ragged = 0.28 } } },
-            .{ .prim = .{ .gear_cog = .{ .teeth = 8, .outer = 0.64, .inner = 0.36, .bore = 0.16 } }, .op = .add, .ox = -0.15, .weight = 0.50 },
+        .{ .name = "vault_charge", .toon = true, .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.4, .width = 0.48, .hole = 0.12, .fibres = 16 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.4, .breakup = 0.28, .wisps = 6, .squash = 1.0 } }, .op = .add, .weight = 0.72 },
+        } },
+        .{ .name = "vault_piston", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.42, .head = 0.18, .tail = 1.65, .fibres = 18, .ragged = 0.24, .split = 0.16 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.20, .head = 0.14, .tail = 1.25, .fibres = 10, .ragged = 0.12 } }, .op = .add, .ox = 0.08, .weight = 0.65 },
+        } },
+        .{ .name = "vault_burst", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 14, .long = 0.98, .short = 0.68, .width = 0.060, .core = 0.28, .jag = 0.24 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.86, .short = 0.44, .width = 0.036, .core = 0.22, .jag = 0.16 } }, .op = .add, .rot = 0.35, .weight = 0.72 },
         } },
         .{ .name = "energy_barrier", .tile_u = true, .toon = true, .layers = .{
-            .{ .prim = .{ .veil = .{ .cells = 6, .crack_w = 0.038, .streaks = 8, .base = 0.60, .film = 0.16 } } },
-            .{ .prim = .{ .gear_cog = .{ .teeth = 8, .outer = 0.78, .inner = 0.42, .bore = 0.20 } }, .op = .add, .weight = 0.38 },
+            .{ .prim = .{ .veil = .{ .cells = 6, .crack_w = 0.036, .streaks = 8, .base = 0.55, .film = 0.20 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.86, .w = 0.038, .breaks = 0.14, .ticks = 6, .tick_len = 0.08 } }, .op = .add, .weight = 0.42 },
+        } },
+        .{ .name = "denting_shield", .toon = true, .layers = .{
+            .{ .prim = .{ .mirror_hex = .{ .facets = 6, .size = 0.80, .rays = 4, .bevel = 0.09 } } },
+            .{ .prim = .{ .crack = .{ .scale = 4.6, .radial = 5, .web = 0.58, .width = 0.042, .reach = 0.90 } }, .op = .add, .weight = 0.76 },
+        } },
+        .{ .name = "denting_x", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.24, .head = 0.65, .tail = 0.65, .fibres = 12, .kink = 0.0, .ragged = 0.10 } }, .rot = 0.7854 },
+            .{ .prim = .{ .streak = .{ .width = 0.24, .head = 0.65, .tail = 0.65, .fibres = 12, .kink = 0.0, .ragged = 0.10 } }, .op = .max, .rot = -0.7854, .weight = 1.0 },
+            .{ .prim = .{ .glow = .{ .power = 3.0, .breakup = 0.14, .wisps = 4, .squash = 1.0 } }, .op = .add, .scale = 0.24, .weight = 0.45 },
         } },
         .{ .name = "relentless_cone", .toon = true, .layers = .{
-            .{ .prim = .{ .burst = .{ .spikes = 9, .long = 0.96, .short = 0.48, .width = 0.09, .core = 0.30, .jag = 0.26 } } },
-            .{ .prim = .{ .streak = .{ .width = 0.40, .head = 0.22, .tail = 1.5, .fibres = 14, .split = 0.22 } }, .op = .add, .weight = 0.55 },
+            .{ .prim = .{ .sound_wave = .{ .arcs = 5, .span = 0.62, .freq = 4.5, .thick = 0.085 } } },
+            .{ .prim = .{ .feather_fan = .{ .plumes = 7, .spread = 1.08, .len = 1.12, .width = 0.11 } }, .op = .add, .ox = 0.12, .weight = 0.80 },
+        } },
+        .{ .name = "cease_lock", .toon = true, .layers = .{
+            .{ .prim = .{ .crosshair = .{ .ring_r = 0.84, .gap = 0.14, .ticks = 8, .thick = 0.048 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.58, .w = 0.048, .breaks = 0.18, .ticks = 4 } }, .op = .max, .weight = 0.86 },
+        } },
+        .{ .name = "cease_tether", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.28, .head = 0.45, .tail = 0.45, .fibres = 10, .ragged = 0.18 } } },
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 8, .ny = 2, .sharp = 2.4, .width = 0.05 } }, .op = .add, .weight = 0.44 },
         } },
         .{ .name = "cease_crater", .toon = true, .layers = .{
-            .{ .prim = .{ .crack = .{ .scale = 6, .radial = 8, .web = 0.64, .width = 0.032, .reach = 0.96 } } },
-            .{ .prim = .{ .gear_cog = .{ .teeth = 12, .outer = 0.82, .inner = 0.52, .bore = 0.24 } }, .op = .add, .weight = 0.42 },
+            .{ .prim = .{ .crack = .{ .scale = 6.4, .radial = 9, .web = 0.68, .width = 0.036, .reach = 0.96 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.78, .w = 0.045, .breaks = 0.30, .ticks = 9, .tick_len = 0.10 } }, .op = .add, .weight = 0.48 },
+        } },
+        .{ .name = "cease_corona", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 18, .long = 0.98, .short = 0.76, .width = 0.075, .core = 0.05, .ring = 0.66, .jag = 0.36 } } },
+            .{ .prim = .{ .glow = .{ .power = 0.85, .breakup = 0.30, .wisps = 10, .squash = 1.0 } }, .op = .sub, .scale = 0.62, .weight = 1.75 },
+        } },
+        .{ .name = "hex_sparks", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.82, .chip = 0.30, .long = 1.25 } } },
+        } },
+        .{ .name = "impact_dust", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.66, .warp = 0.74, .lumps = 4, .thin = 0.60, .rise = 0.28 } } },
         } },
         .{ .name = "steam_mask", .tile = true, .layers = .{
             .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 7, .ny = 5, .sharp = 2.3, .width = 0.06 } } },
         } },
         .{ .name = "vi_hit", .toon = true, .layers = .{
-            .{ .prim = .{ .burst = .{ .spikes = 7, .long = 0.92, .short = 0.42, .width = 0.09, .jag = 0.30 } } },
-            .{ .prim = .{ .crack = .{ .scale = 5, .radial = 5, .web = 0.50, .width = 0.025 } }, .op = .add, .weight = 0.50 },
+            .{ .prim = .{ .burst = .{ .spikes = 7, .long = 0.92, .short = 0.44, .width = 0.09, .jag = 0.30 } } },
+            .{ .prim = .{ .crack = .{ .scale = 5.0, .radial = 5, .web = 0.48, .width = 0.025 } }, .op = .add, .weight = 0.50 },
         } },
     },
-    .signature = .{
-        .{ .pt = .grip, .tex = "hex_gear", .count = 2, .orbit_r = 0.44, .up = 0.12, .speed = 2.0, .size = 0.28, .spin = 1.8, .col = .b, .toon = true },
-        .{ .pt = .chest, .tex = "energy_barrier", .shell_kind = .ring_band, .orbit_r = 0.90, .up = 0.18, .size = 0.28, .speed = 1.4, .spin = 1.0, .min_stacks = 1, .ink = true, .toon = true, .col = .b },
+    .signature = .{},
+    .live_vfx = .{
+        // Passive: Blast Shield cyan hextech dome + crisp rim ring while shielded
+        .{ .when_buff = .shield, .pt = .ground, .shell_kind = .dome, .r = 1.38, .h = 1.90, .tex = "energy_barrier", .mask = "steam_mask", .distort = true, .toon = true, .pal = .ice, .pal2 = .storm, .k = 1.15, .a = 0.78, .spin = 1.0 },
+        .{ .when_buff = .shield, .pt = .ground, .decal_kind = .ring, .r = 1.38, .h = 0.08, .pal = .ice, .k = 1.20, .a = 0.72 },
+        // Q Charging: growing cyan-cobalt energy sphere + subtle gear ring + inward sparks on right gauntlet
+        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .grip, .fwd = 0.25, .shell_kind = .sphere, .r = 0.20, .r_max = 0.44, .r_dyn_f_idx = 1, .r_dyn_f_max_t = 1.3, .tex = "vault_charge", .mask = "steam_mask", .distort = true, .toon = true, .pal = .ice, .pal2 = .storm, .k = 1.35, .a = 0.90, .spin = 3.2 },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .grip, .fwd = 0.25, .shell_kind = .sphere, .r = 0.10, .r_max = 0.24, .r_dyn_f_idx = 1, .r_dyn_f_max_t = 1.3, .tex = "vault_charge", .pal = .moon, .pal2 = .ice, .k = 1.50, .a = 0.92, .spin = -4.0 },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .grip, .fwd = 0.25, .shell_kind = .ring_band, .r = 0.26, .r_max = 0.48, .r_dyn_f_idx = 1, .r_dyn_f_max_t = 1.3, .h = 0.09, .tilt = 0.55, .tex = "hex_gear", .pal = .ice, .pal2 = .storm, .k = 1.10, .a = 0.44, .spin = 3.6 },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .grip, .fwd = 0.25, .r = 0.65, .emit_pk = .spark, .tex = "hex_sparks", .emit_rate = 28, .emit_size = 0.12, .emit_speed = 2.2, .emit_spread = 1.4, .pal = .ice, .pal2 = .moon, .k = 1.30, .a = 0.88 },
+        // Q Dash flight: cyan-white jetstream arc ribbon, trailing sparks, and dust wake (no afterimage clones)
+        .{ .when_dashing = true, .pt = .chest, .tex = "vault_piston", .pal = .ice, .pal2 = .moon, .k = 1.35, .a = 0.92, .h = 0.15, .dash_arc_ribbon = true, .dash_arc_w = 0.54, .dash_wake_dur = 0.28 },
+        .{ .when_dashing = true, .pt = .chest, .r = 0.55, .emit_pk = .spark, .tex = "hex_sparks", .emit_rate = 55, .emit_size = 0.16, .emit_speed = 3.8, .emit_spread = 0.55, .rot_rel = 3.14159, .pal = .ice, .pal2 = .moon, .k = 1.35, .a = 0.90 },
+        .{ .when_dashing = true, .pt = .ground, .r = 0.48, .emit_pk = .smoke, .tex = "impact_dust", .emit_rate = 24, .emit_size = 0.36, .emit_speed = 1.1, .emit_up = 0.8, .add = 0.0, .pal = .sand, .pal2 = .ice, .k = 0.90, .a = 0.52 },
+        // W Denting Blows 1-2 stacks: crisp 3-segment crimson ring on marked enemies
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val_max = 2.5, .pt = .ground, .shell_kind = null, .decal_kind = null, .emit_pk = null, .r = 1.18, .stack_ring_max = 3, .pal = .blood, .pal2 = .rose, .k = 1.30, .a = 0.94 },
+        // W Armor Shred debuff: swirling crimson mist & sparks on armor-shredded target
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 5.0, .pt = .ground, .up = 0.15, .shell_kind = .tornado, .r = 0.65, .h = 1.35, .tex = "vault_charge", .mask = "steam_mask", .distort = true, .pal = .blood, .pal2 = .shadow, .k = 1.20, .a = 0.55, .spin = 3.4 },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 5.0, .pt = .chest, .r = 0.65, .emit_pk = .spark, .tex = "hex_sparks", .emit_rate = 24, .emit_size = 0.15, .emit_speed = 1.6, .emit_spread = 1.2, .emit_up = 1.2, .pal = .blood, .pal2 = .rose, .k = 1.30, .a = 0.85 },
+        // W Attack Speed buff: fiery amber-orange gauntlet glow + sparks
+        .{ .when_dyn_f_pos = 6, .pt = .grip, .r = 0.34, .tex = "vi_hit", .pal = .ember, .pal2 = .flame, .k = 1.30, .a = 0.72, .spin = 3.5 },
+        .{ .when_dyn_f_pos = 6, .pt = .off_grip, .r = 0.34, .tex = "vi_hit", .pal = .ember, .pal2 = .flame, .k = 1.30, .a = 0.72, .spin = -3.5 },
+        .{ .when_dyn_f_pos = 6, .pt = .grip, .r = 0.36, .emit_pk = .spark, .tex = "hex_sparks", .emit_rate = 22, .emit_size = 0.12, .emit_speed = 1.6, .emit_spread = 1.2, .pal = .ember, .pal2 = .flame, .k = 1.30, .a = 0.85 },
+        .{ .when_dyn_f_pos = 6, .pt = .off_grip, .r = 0.36, .emit_pk = .spark, .tex = "hex_sparks", .emit_rate = 22, .emit_size = 0.12, .emit_speed = 1.6, .emit_spread = 1.2, .pal = .ember, .pal2 = .flame, .k = 1.30, .a = 0.85 },
+        // E Relentless Force primed: golden-amber gauntlet energy + visible venting steam puffs
+        .{ .dyn_u_idx = 5, .dyn_u_val = 1, .pt = .grip, .r = 0.38, .tex = "vault_charge", .pal = .gold, .pal2 = .ember, .k = 1.40, .a = 0.86, .spin = 3.4, .toon = true },
+        .{ .dyn_u_idx = 5, .dyn_u_val = 1, .pt = .off_grip, .r = 0.38, .tex = "vault_charge", .pal = .gold, .pal2 = .ember, .k = 1.40, .a = 0.86, .spin = -3.4, .toon = true },
+        .{ .dyn_u_idx = 5, .dyn_u_val = 1, .pt = .grip, .r = 0.40, .emit_pk = .spark, .tex = "hex_sparks", .emit_rate = 20, .emit_size = 0.12, .emit_speed = 1.6, .emit_spread = 1.1, .pal = .gold, .pal2 = .ember, .k = 1.35, .a = 0.88 },
+        .{ .dyn_u_idx = 5, .dyn_u_val = 1, .pt = .off_grip, .r = 0.40, .emit_pk = .spark, .tex = "hex_sparks", .emit_rate = 20, .emit_size = 0.12, .emit_speed = 1.6, .emit_spread = 1.1, .pal = .gold, .pal2 = .ember, .k = 1.35, .a = 0.88 },
+        .{ .dyn_u_idx = 5, .dyn_u_val = 1, .pt = .back_l, .r = 0.32, .emit_pk = .smoke, .tex = "impact_dust", .emit_rate = 16, .emit_size = 0.32, .emit_speed = 0.8, .emit_up = 1.6, .add = 0.0, .pal = .moon, .pal2 = .steel, .k = 1.15, .a = 0.72 },
+        .{ .dyn_u_idx = 5, .dyn_u_val = 1, .pt = .back_r, .r = 0.32, .emit_pk = .smoke, .tex = "impact_dust", .emit_rate = 14, .emit_size = 0.30, .emit_speed = 0.8, .emit_up = 1.6, .add = 0.0, .pal = .moon, .pal2 = .steel, .k = 1.15, .a = 0.68 },
+        // R Cease and Desist flight: aerodynamic wind-streak speed bursts and dust wake (no frosted sphere or afterimage clones)
+        .{ .dyn_u_idx = 6, .dyn_u_ge = true, .dyn_u_val = 1, .pt = .chest, .r = 0.65, .emit_pk = .spark, .tex = "vault_piston", .emit_rate = 68, .emit_size = 0.28, .emit_speed = 5.2, .emit_spread = 0.42, .emit_stretch = 0.08, .emit_up = 0.6, .pal = .moon, .pal2 = .ice, .k = 1.40, .a = 0.92, .body_glow = 0.65 },
+        .{ .dyn_u_idx = 6, .dyn_u_ge = true, .dyn_u_val = 1, .pt = .chest, .r = 0.55, .emit_pk = .spark, .tex = "hex_sparks", .emit_rate = 40, .emit_size = 0.16, .emit_speed = 3.8, .emit_spread = 0.65, .emit_up = 1.4, .pal = .moon, .pal2 = .ice, .k = 1.35, .a = 0.88 },
+        .{ .dyn_u_idx = 6, .dyn_u_ge = true, .dyn_u_val = 1, .pt = .ground, .r = 0.58, .emit_pk = .smoke, .tex = "impact_dust", .emit_rate = 30, .emit_size = 0.44, .emit_speed = 1.4, .emit_up = 1.1, .add = 0.0, .pal = .sand, .pal2 = .shadow, .k = 0.90, .a = 0.64 },
     },
     .skills = .{
+        // Q: Vault Breaker — cyan hextech gauntlet charge -> radial cyan-white sunburst & piston dash
         .{
             .cast = .{
-                .{ .what = .afterimage, .after_count = 3, .dur = 0.36, .col = .b, .a = 0.74, .k = 0.98 },
-                .{ .what = .shell, .shell_kind = .ring_band, .pt = .grip, .r = 1.1, .h = 0.45, .dur = 0.30, .tex = "hex_gear", .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.76, .k = 1.0, .spin = 2.8 },
+                .{ .what = .flash, .pt = .grip, .r = 0.52, .dur = 0.16, .pal = .ice, .k = 1.25, .a = 0.86 },
+                .{ .what = .halo, .pt = .grip, .r = 0.85, .dur = 0.22, .pal = .ice, .k = 1.18 },
             },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.75, .h = 1.8, .dur = 0.28, .tex = "vault_piston", .mask = "steam_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.82, .k = 1.06, .ramp = .strike },
-            },
+            .release = .{},
             .area = .{
-                .{ .what = .stamp, .r = 1.35, .fwd = 1.2, .dur = 0.55, .tex = "cease_crater", .col = .b, .col2 = .d, .a = 0.74, .k = 1.0, .toon = true },
-                .{ .what = .shock, .r = 2.8, .dur = 0.30, .col = .b, .a = 0.70, .k = 1.0, .shake = 0.24 },
+                .{ .what = .sprite, .pt = .ground, .up = 1.0, .r = 1.85, .dur = 0.22, .tex = "vault_burst", .pal = .moon, .pal2 = .ice, .k = 1.50, .a = 0.95, .ramp = .strike },
+                .{ .what = .shock, .at = 0.01, .r = 1.65, .dur = 0.18, .pal = .ice, .k = 1.15, .a = 0.55, .shake = 0.20 },
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.72, .h = 2.1, .dur = 0.24, .tex = "vault_piston", .mask = "steam_mask", .distort = true, .toon = true, .pal = .ice, .pal2 = .moon, .k = 1.35, .a = 0.88, .ramp = .strike },
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .radial = true, .count = 14, .speed = .{ 4.0, 8.0 }, .s0 = 0.22, .s1 = 0.06, .tex = "hex_sparks", .pal = .ice, .pal2 = .moon, .k = 1.35, .a = 0.90 },
+                .{ .what = .light, .pt = .ground, .up = 1.0, .r = 5.5, .dur = 0.26, .pal = .ice, .k = 1.28 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.98, .dur = 0.18, .tex = "vault_burst", .pal = .moon, .pal2 = .ice, .k = 1.40, .a = 0.90 },
+                .{ .what = .flash, .pt = .chest, .r = 0.65, .dur = 0.14, .pal = .ice, .k = 1.25, .a = 0.84 },
+                .{ .what = .emit, .at = 0.02, .pt = .chest, .pk = .spark, .radial = true, .count = 10, .speed = .{ 2.8, 5.8 }, .s0 = 0.16, .s1 = 0.05, .tex = "hex_sparks", .pal = .ice, .pal2 = .moon, .k = 1.25, .a = 0.86 },
             },
         },
+        // W: Denting Blows — 3-hit dark metallic shield shatter + bold crimson-magenta X slash
         .{
-            .cast = .{
-                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 1.35, .h = 1.85, .dur = 0.45, .tex = "energy_barrier", .mask = "steam_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.70, .k = 0.96, .spin = 1.0 },
-            },
-            .field = .{ .tex = "energy_barrier", .mask = "steam_mask", .shell_kind = .dome, .ground_tex = "hex_gear", .h = 1.85, .spin = 0.8, .scroll = .{ 0.7, 0.3 }, .mscale = 1.6, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .c },
+            .cast = .{},
+            .release = .{},
             .area = .{
-                .{ .what = .stamp, .r = 1.15, .dur = 0.50, .tex = "hex_gear", .col = .b, .col2 = .d, .a = 0.72, .k = 1.0, .toon = true, .ramp = .mark },
+                .{ .what = .stamp, .dk = .scorch, .r = 1.15, .dur = 0.45, .col = .d, .a = 0.60, .add = 0, .height = 0.05 },
+                .{ .what = .sprite, .pt = .ground, .up = 1.12, .r = 1.15, .dur = 0.42, .tex = "denting_shield", .toon = true, .add = 0, .pal = .steel, .pal2 = .shadow, .k = 0.75, .a = 0.92, .ramp = .strike },
+                .{ .what = .sprite, .at = 0.02, .pt = .ground, .up = 1.24, .r = 1.65, .dur = 0.36, .tex = "denting_x", .toon = true, .pal = .rose, .pal2 = .blood, .k = 1.65, .a = 1.0, .ramp = .strike, .shake = 0.22 },
+                .{ .what = .shards, .at = 0.02, .r = 1.05, .count = 10, .speed = .{ 3.5, 7.2 }, .s0 = 0.22, .pal = .steel },
+                .{ .what = .shock, .at = 0.02, .r = 1.35, .dur = 0.20, .pal = .blood, .k = 1.05, .a = 0.55 },
+                .{ .what = .emit, .at = 0.03, .pk = .spark, .radial = true, .count = 16, .speed = .{ 3.0, 6.8 }, .s0 = 0.20, .s1 = 0.06, .tex = "hex_sparks", .pal = .rose, .pal2 = .blood, .k = 1.40, .a = 0.90 },
+                .{ .what = .emit, .at = 0.04, .pk = .smoke, .radial = true, .count = 6, .speed = .{ 1.4, 3.0 }, .s0 = 0.30, .s1 = 0.56, .add = 0, .tex = "impact_dust", .pal = .blood, .pal2 = .shadow, .k = 0.85, .a = 0.58, .ramp = .smoke },
+            },
+            .on_hit = .{
+                .{ .what = .flash, .pt = .chest, .r = 0.60, .dur = 0.14, .pal = .rose, .k = 1.25, .a = 0.84 },
+                .{ .what = .emit, .at = 0.02, .pt = .chest, .pk = .spark, .radial = true, .count = 8, .speed = .{ 2.4, 5.2 }, .s0 = 0.14, .s1 = 0.04, .tex = "hex_sparks", .pal = .blood, .pal2 = .rose, .k = 1.25, .a = 0.84 },
             },
         },
+        // E: Relentless Force — backward piston jet exhaust + soft shock rings + true forward sonic blast cone
         .{
             .cast = .{
-                .{ .what = .flash, .pt = .grip, .r = 0.45, .dur = 0.14, .col = .b, .a = 0.60, .k = 0.98 },
+                .{ .what = .flash, .pt = .grip, .r = 0.52, .dur = 0.16, .pal = .gold, .k = 1.30, .a = 0.86 },
             },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 1.1, .h = 2.2, .fwd = 1.5, .dur = 0.26, .tex = "relentless_cone", .mask = "steam_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.82, .k = 1.05, .ramp = .strike },
-            },
+            .release = .{},
             .area = .{
-                .{ .what = .stamp, .r = 1.5, .fwd = 1.8, .dur = 0.50, .tex = "relentless_cone", .col = .b, .col2 = .c, .a = 0.72, .k = 1.0, .toon = true },
-                .{ .what = .emit, .pk = .spark, .count = 10, .fwd = 1.6, .jitter = 0.42, .speed = .{ 3.0, 6.5 }, .s0 = 0.20, .s1 = 0.08, .tex = "vi_hit", .col = .b, .col2 = .c, .a = 0.74, .k = 1.0 },
+                .{ .what = .bolt, .pt = .ground, .up = 1.20, .fwd = -1.15, .rot_rel = 3.14159, .r = 1.65, .h = 0.72, .speed = .{ 7.0, 10.5 }, .dur = 0.22, .tex = "vault_piston", .pal = .ember, .pal2 = .flame, .k = 1.50, .a = 0.94 },
+                .{ .what = .bolt, .pt = .ground, .up = 1.24, .fwd = -1.15, .rot_rel = 2.90, .r = 1.45, .h = 0.62, .speed = .{ 6.5, 9.5 }, .dur = 0.20, .tex = "vault_piston", .pal = .ember, .pal2 = .flame, .k = 1.40, .a = 0.88 },
+                .{ .what = .bolt, .pt = .ground, .up = 1.16, .fwd = -1.15, .rot_rel = 3.38, .r = 1.45, .h = 0.62, .speed = .{ 6.5, 9.5 }, .dur = 0.20, .tex = "vault_piston", .pal = .ember, .pal2 = .flame, .k = 1.40, .a = 0.88 },
+                .{ .what = .flecks, .pt = .ground, .up = 1.18, .fwd = -1.15, .rot_rel = 3.14159, .count = 12, .speed = .{ 4.5, 8.5 }, .pal = .ember, .k = 1.35 },
+                .{ .what = .emit, .pt = .ground, .up = 1.18, .fwd = -1.15, .rot_rel = 3.14159, .pk = .smoke, .count = 6, .speed = .{ 2.2, 4.8 }, .s0 = 0.26, .s1 = 0.50, .add = 0, .tex = "impact_dust", .pal = .shadow, .pal2 = .sand, .k = 0.85, .a = 0.62, .ramp = .smoke },
+                .{ .what = .stamp, .dk = .ring, .r = 1.15, .half = 0.16, .dur = 0.24, .pal = .flame, .pal2 = .ember, .k = 1.30, .a = 0.68, .grow = 0.65, .ramp = .strike },
+                .{ .what = .stamp, .at = 0.02, .dk = .ring, .r = 1.45, .half = 0.14, .dur = 0.26, .pal = .ember, .pal2 = .gold, .k = 1.25, .a = 0.60, .grow = 0.65, .ramp = .strike },
+                .{ .what = .stamp, .dk = .cone, .r = 2.75, .half = 0.58, .dur = 0.24, .pal = .moon, .pal2 = .gold, .k = 1.45, .a = 0.84, .height = 0.10, .ramp = .strike, .shake = 0.24 },
+                .{ .what = .stamp, .r = 2.95, .dur = 0.30, .tex = "relentless_cone", .toon = true, .pal = .gold, .pal2 = .ember, .k = 1.45, .a = 0.94, .height = 0.11, .grow = 0.35, .ramp = .strike },
+                .{ .what = .stamp, .at = 0.02, .r = 3.35, .dur = 0.34, .tex = "relentless_cone", .toon = true, .pal = .ice, .pal2 = .storm, .k = 1.20, .a = 0.72, .height = 0.09, .grow = 0.45, .ramp = .strike },
+                .{ .what = .flash, .pt = .ground, .up = 1.0, .fwd = 0.3, .r = 1.35, .dur = 0.16, .pal = .moon, .k = 1.45, .a = 0.90 },
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .count = 18, .fwd = 0.6, .jitter = 0.45, .speed = .{ 5.0, 9.8 }, .spread = 0.55, .s0 = 0.22, .s1 = 0.06, .tex = "hex_sparks", .pal = .gold, .pal2 = .ember, .k = 1.35, .a = 0.90 },
+                .{ .what = .emit, .at = 0.04, .pk = .smoke, .count = 8, .fwd = 1.2, .speed = .{ 2.0, 4.4 }, .spread = 0.55, .s0 = 0.30, .s1 = 0.56, .add = 0, .tex = "impact_dust", .pal = .sand, .pal2 = .shadow, .k = 0.90, .a = 0.64, .ramp = .smoke },
+                .{ .what = .light, .pt = .ground, .fwd = 1.2, .up = 1.0, .r = 6.0, .dur = 0.28, .pal = .gold, .k = 1.30 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.95, .dur = 0.18, .tex = "vi_hit", .pal = .gold, .pal2 = .ember, .k = 1.35, .a = 0.90 },
+                .{ .what = .flash, .pt = .chest, .r = 0.65, .dur = 0.12, .pal = .moon, .k = 1.30, .a = 0.86 },
             },
         },
+        // R: Cease and Desist — crisp red-orange target lock tether + wind-streaked flight -> dark-corona white-gold slam crater
         .{
+            .tether = .{ .tex = "cease_tether", .mask = "steam_mask", .pal = .blood, .pal2 = .flame, .pal3 = .ember, .k = 1.35, .core_k = 0.95, .r = 0.075, .src_pt = .grip, .dst_y = 1.05, .endpoint_rings = false, .toon = true, .distort = true, .emit_tex = "hex_sparks" },
             .cast = .{
-                .{ .what = .afterimage, .after_count = 4, .dur = 0.44, .col = .b, .a = 0.76, .k = 1.02 },
-                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.6, .h = 0.50, .dur = 0.40, .tex = "hex_gear", .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.76, .k = 1.02, .spin = 3.0 },
+                .{ .what = .flash, .pt = .grip, .r = 0.65, .dur = 0.14, .pal = .ember, .k = 1.30, .a = 0.86 },
+                .{ .what = .emit, .pt = .grip, .pk = .spark, .radial = true, .count = 8, .speed = .{ 2.0, 4.2 }, .s0 = 0.14, .s1 = 0.04, .tex = "hex_sparks", .pal = .ember, .pal2 = .flame, .k = 1.25, .a = 0.84 },
             },
             .release = .{
-                .{ .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 1.8, .h = 3.0, .dur = 0.42, .tex = "cease_crater", .mask = "steam_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.80, .k = 1.05 },
-                .{ .what = .shock, .r = 3.8, .dur = 0.38, .col = .b, .a = 0.74, .k = 1.02, .shake = 0.36 },
+                .{ .what = .shock, .r = 1.15, .dur = 0.16, .pal = .moon, .k = 1.10, .a = 0.48 },
+                .{ .what = .emit, .pt = .chest, .pk = .spark, .radial = true, .count = 12, .speed = .{ 3.0, 6.5 }, .s0 = 0.16, .s1 = 0.05, .tex = "hex_sparks", .pal = .moon, .pal2 = .ice, .k = 1.30, .a = 0.86 },
             },
             .area = .{
-                .{ .what = .fissure, .r = 2.2, .dur = 0.80, .col = .b, .a = 0.76, .k = 1.0 },
-                .{ .what = .stamp, .r = 1.75, .dur = 0.80, .tex = "cease_crater", .col = .b, .col2 = .d, .a = 0.76, .k = 1.0, .toon = true },
+                .{ .what = .stamp, .dk = .scorch, .r = 2.85, .dur = 0.72, .col = .d, .a = 0.78, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .r = 2.75, .dur = 0.34, .tex = "cease_corona", .col = .d, .k = 0.85, .a = 0.95, .add = 0, .height = 0.07, .grow = 0.25 },
+                .{ .what = .stamp, .r = 2.05, .dur = 0.24, .tex = "vault_burst", .pal = .moon, .pal2 = .gold, .k = 1.60, .a = 0.98, .height = 0.11, .ramp = .strike },
+                .{ .what = .flash, .pt = .ground, .up = 0.85, .r = 2.2, .dur = 0.16, .pal = .moon, .k = 1.50, .a = 0.95 },
+                .{ .what = .shock, .at = 0.02, .r = 2.85, .dur = 0.24, .pal = .gold, .k = 1.05, .a = 0.50, .shake = 0.50 },
+                .{ .what = .stamp, .at = 0.02, .r = 2.45, .dur = 1.05, .tex = "cease_crater", .toon = true, .pal = .flame, .pal2 = .ember, .k = 1.32, .a = 0.90, .height = 0.10, .ramp = .mark },
+                .{ .what = .fissure, .at = 0.03, .r = 3.0, .h = 1.4, .dur = 1.0, .pal = .flame, .k = 1.28, .a = 0.88 },
+                .{ .what = .seam, .at = 0.03, .r = 2.2, .dur = 1.05, .pal = .ember, .k = 1.25 },
+                .{ .what = .tiles, .at = 0.02, .r = 2.1, .half = 1.5, .count = 8, .s0 = 0.26, .dur = 0.72, .col = .d },
+                .{ .what = .shards, .at = 0.03, .r = 1.8, .count = 12, .speed = .{ 4.2, 8.8 }, .s0 = 0.24, .pal = .ember },
+                .{ .what = .emit, .at = 0.03, .pk = .spark, .radial = true, .count = 22, .speed = .{ 4.0, 9.0 }, .up_vel = 3.4, .grav = 5.8, .s0 = 0.26, .s1 = 0.08, .tex = "hex_sparks", .pal = .gold, .pal2 = .flame, .k = 1.40, .a = 0.94 },
+                .{ .what = .emit, .at = 0.05, .pk = .smoke, .radial = true, .count = 14, .speed = .{ 2.0, 4.8 }, .up_vel = 1.2, .s0 = 0.46, .s1 = 0.86, .add = 0, .tex = "impact_dust", .pal = .sand, .pal2 = .shadow, .k = 0.90, .a = 0.78, .ramp = .smoke },
+                .{ .what = .light, .pt = .ground, .up = 1.2, .r = 8.5, .dur = 0.45, .pal = .gold, .k = 1.35 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 1.25, .dur = 0.22, .tex = "vi_hit", .pal = .gold, .pal2 = .flame, .k = 1.45, .a = 0.94 },
+                .{ .what = .flash, .pt = .chest, .r = 0.85, .dur = 0.14, .pal = .moon, .k = 1.40, .a = 0.90 },
             },
         },
     },
-    .hit = .{ .tex = "vi_hit", .slash_tex = "vault_piston", .scale = 1.15, .toon = true, .col = .b },
+    .hit = .{ .tex = "vi_hit", .slash_tex = "vault_piston", .scale = 0.92, .toon = true, .col = .a },
 }

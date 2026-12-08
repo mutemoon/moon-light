@@ -12,8 +12,10 @@ const q_ms_dur: f32 = 1.5;
 const w_ms_boost: f32 = 0.40;
 const w_ms_dur: f32 = 2.0;
 const w_orbit_ttl: f32 = 2.5;
-const w_orbit_radius: f32 = 75.0;
+const w_orbit_arm: f32 = 0.25;
+const w_orbit_radius: f32 = 105.0;
 const w_orbit_speed: f32 = 4.5;
+const w_acquire_range: f32 = 725.0;
 const w_fly_speed: f32 = 1400.0;
 const e_amp_dur: f32 = 3.0;
 const e_amp_frac: f32 = 0.20;
@@ -22,6 +24,13 @@ const r_inter_dash_cd: f32 = 0.40;
 const r_dash_speed: f32 = 1500.0;
 const r_bolt_speed: f32 = 1600.0;
 const r_bolt_max_targets: usize = 3;
+const w_stagger_dt: f32 = 0.16;
+
+const q_return_ability: data.Ability = blk: {
+    var ret = def.abilities[0];
+    ret.dtype = .true_damage;
+    break :blk ret;
+};
 
 pub const def: data.HeroDef = .{
     .name = "阿狸",
@@ -82,7 +91,7 @@ pub const def: data.HeroDef = .{
             .name = "狐火",
             .desc = "获得2秒衰减40%移速并召唤三团环绕妖火，自动追踪附近敌人（优先魅惑目标与英雄）。",
             .kind = .special,
-            .style = .bolt_magic,
+            .style = .buff_haste,
             .cd = 9,
             .cd_per = 1,
             .mana = 30,
@@ -152,7 +161,7 @@ pub fn canCast(_: *Game, _: Entity, h: *const comp.Hero, slot: u8, _: ?Vec2) boo
     return true;
 }
 
-pub fn tick(g: *Game, _: Entity, h: *comp.Hero) void {
+pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const d = c.dyn(h);
     if (d.f[2] > 0) {
         d.f[2] -= c.dt;
@@ -161,11 +170,97 @@ pub fn tick(g: *Game, _: Entity, h: *comp.Hero) void {
             d.ent[0] = .none;
         }
     }
+
+    // Emit crisp linear skillshot telegraph during Q/E cast windup.
+    if (h.cast.slot == 0 or h.cast.slot == 2) {
+        if (d.u[3] == 0 and h.cast.t > 0) {
+            d.u[3] = 1;
+            const ab = &data.hero(h.kind).abilities[h.cast.slot];
+            const pos = c.posOf(g, e);
+            const dir = c.dirTo(pos, h.cast.at);
+            g.fx(pos, .{
+                .kind = .telegraph_rect,
+                .dur = h.cast.t + c.dt,
+                .radius = ab.range,
+                .width = ab.radius,
+                .dir = dir.angle(),
+                .to = pos.add(dir.mul(ab.range)),
+                .team = c.teamOf(g, e),
+                .color = ab.color,
+            });
+        }
+    } else {
+        d.u[3] = 0;
+    }
+
+    // Q turnaround + W delayed homing lock-on (so fox-fires visibly orbit before streaking out).
+    const q_name = def.abilities[0].name;
+    const w_name = def.abilities[1].name;
+    const my_pos = c.posOf(g, e);
+    const my_team = c.teamOf(g, e);
+    var pq = g.w.query(&.{ .proj, .pos });
+    while (pq.next()) |pr| {
+        const p = pr.get(.proj);
+        if (!p.src.eql(e)) continue;
+        const ab = p.ability orelse continue;
+        if (p.mode == .boomerang_back and ab.dtype == .magic and c.std.mem.eql(u8, ab.name, q_name)) {
+            p.ability = &q_return_ability;
+            g.emit(.{ .area = .{
+                .p = pr.get(.pos).p,
+                .dir = p.dir.angle(),
+                .radius = ab.radius,
+                .a = ab,
+                .src = e,
+            } });
+        } else if (p.mode == .orbit and p.orbit_ttl <= w_orbit_ttl - w_orbit_arm and c.std.mem.eql(u8, ab.name, w_name)) {
+            const tgt = findFoxFireTarget(g, e, my_team, my_pos, w_acquire_range);
+            if (!tgt.isNone()) {
+                p.target = tgt;
+                p.mode = .homing;
+            }
+        }
+    }
+
+    // W staggered Fox-Fire launches so orbs visibly orbit before streaking out.
+    if (d.u[1] > 0) {
+        d.f[3] -= c.dt;
+        if (d.f[3] <= 0) {
+            const idx: usize = 3 - d.u[1];
+            const angle = @as(f32, @floatFromInt(idx)) * (2.0 * c.std.math.pi / 3.0);
+            const w_def = &data.hero(.ahri).abilities[1];
+            _ = c.projectile.spawnOrbit(g, .{
+                .src = e,
+                .team = c.teamOf(g, e),
+                .angle = angle,
+                .radius = w_orbit_radius,
+                .orbit_speed = w_orbit_speed,
+                .ttl = w_orbit_ttl,
+                .fly_speed = w_fly_speed,
+                .dmg = d.f[4],
+                .dtype = .magic,
+                .flags = .{ .ability = true },
+                .ability = w_def,
+                .color = w_def.color,
+                .size = 24,
+            });
+            d.u[1] -= 1;
+            d.f[3] = if (d.u[1] > 0) w_stagger_dt else 0;
+        }
+    }
+
+    // R spirit bolts fire at dash landing (or immediately if dash was zero-length).
+    if (d.u[4] != 0) {
+        const m = g.w.get(e, .mover);
+        if (m == null or m.?.dash_t <= 0) {
+            d.u[4] = 0;
+            fireSpiritBolts(g, e, &data.hero(.ahri).abilities[3], d.f[5]);
+        }
+    }
+
     if (d.recast.tick(c.dt)) |cd| {
         h.cd[3] = cd;
         h.cd_max[3] = cd;
     }
-    _ = g;
 }
 
 pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) bool {
@@ -179,8 +274,13 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
     const st = g.w.get(e, .stats).?.*;
     const dmg = c.spellbook.computeDamage(sp, st);
     const saved_cd = if (d.recast.full_cd > 0) d.recast.full_cd else sp.def.cooldown(sp.rank, st);
+    const pos = c.posOf(g, e);
+    const face = c.dirTo(pos, cursor).angle();
+    if (g.w.get(e, .pos)) |pcomp| pcomp.face = face;
+    g.emit(.{ .cast = .{ .src = e, .slot = 3, .p = pos, .dir = face, .a = sp.def } });
+    g.emit(.{ .release = .{ .src = e, .slot = 3, .p = pos, .dir = face, .a = sp.def } });
 
-    performSpiritDash(g, e, sp.def, dmg, cursor);
+    performSpiritDash(g, e, h, sp.def, dmg, cursor);
     _ = d.recast.advance(r_recast_window);
     if (d.recast.active()) {
         h.cd[3] = r_inter_dash_cd;
@@ -205,7 +305,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     switch (ctx.spell.origin_slot) {
         0 => {
             const dir = c.dirTo(pos, ctx.cursor);
-            // Leave `ability = null` so boomerang return uses `return_dtype = .true_damage`.
             _ = c.projectile.spawnBoomerang(g, .{
                 .src = e,
                 .team = u.team,
@@ -219,52 +318,71 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .dtype = .magic,
                 .return_dtype = .true_damage,
                 .pierce = true,
-                .ability = null,
+                .ability = a,
                 .color = a.color,
                 .size = 44,
             });
             b.add(.{ .kind = .ms, .value = q_ms_boost, .time = q_ms_dur, .dur = q_ms_dur });
         },
         1 => {
-            b.add(.{ .kind = .ms, .value = w_ms_boost, .time = w_ms_dur, .dur = w_ms_dur });
-            // Prioritise charmed target if one is within Fox-Fire range; remaining flames orbit and seek.
-            const charmed = findCharmedEnemy(g, e, u.team, pos, a.range);
-            for (0..3) |i| {
-                const angle = @as(f32, @floatFromInt(i)) * (2.0 * c.std.math.pi / 3.0);
-                const bolt_dmg = if (i == 0) ctx.dmg else ctx.dmg * 0.40;
-                if (i == 0 and !charmed.isNone()) {
-                    const start = pos.add(Vec2.fromAngle(angle).mul(w_orbit_radius));
-                    _ = c.projectile.spawnHoming(g, .{
-                        .src = e,
-                        .team = u.team,
-                        .start = start,
-                        .target = charmed,
-                        .speed = w_fly_speed,
-                        .dmg = bolt_dmg,
-                        .dtype = .magic,
-                        .flags = .{ .ability = true },
-                        .ability = null,
-                        .color = a.color,
-                        .size = 24,
-                    });
-                } else {
-                    _ = c.projectile.spawnOrbit(g, .{
-                        .src = e,
-                        .team = u.team,
-                        .angle = angle,
-                        .radius = w_orbit_radius,
-                        .orbit_speed = w_orbit_speed,
-                        .ttl = w_orbit_ttl,
-                        .fly_speed = w_fly_speed,
-                        .dmg = bolt_dmg,
-                        .dtype = .magic,
-                        .flags = .{ .ability = true },
-                        .ability = null,
-                        .color = a.color,
-                        .size = 24,
-                    });
-                }
+            // Flush any lingering staggered flames before refreshing W.
+            while (d.u[1] > 0) : (d.u[1] -= 1) {
+                const idx: usize = 3 - d.u[1];
+                const angle = @as(f32, @floatFromInt(idx)) * (2.0 * c.std.math.pi / 3.0);
+                _ = c.projectile.spawnOrbit(g, .{
+                    .src = e,
+                    .team = u.team,
+                    .angle = angle,
+                    .radius = w_orbit_radius,
+                    .orbit_speed = w_orbit_speed,
+                    .ttl = w_orbit_ttl,
+                    .fly_speed = w_fly_speed,
+                    .dmg = d.f[4],
+                    .dtype = .magic,
+                    .flags = .{ .ability = true },
+                    .ability = a,
+                    .color = a.color,
+                    .size = 24,
+                });
             }
+            b.add(.{ .kind = .ms, .value = w_ms_boost, .time = w_ms_dur, .dur = w_ms_dur });
+            // Prioritise charmed target for primary flame; stagger remaining flames in orbit.
+            const charmed = findCharmedEnemy(g, e, u.team, pos, a.range);
+            if (!charmed.isNone()) {
+                const start = pos.add(Vec2.fromAngle(0).mul(w_orbit_radius));
+                _ = c.projectile.spawnHoming(g, .{
+                    .src = e,
+                    .team = u.team,
+                    .start = start,
+                    .target = charmed,
+                    .speed = w_fly_speed,
+                    .dmg = ctx.dmg,
+                    .dtype = .magic,
+                    .flags = .{ .ability = true },
+                    .ability = a,
+                    .color = a.color,
+                    .size = 24,
+                });
+            } else {
+                _ = c.projectile.spawnOrbit(g, .{
+                    .src = e,
+                    .team = u.team,
+                    .angle = 0,
+                    .radius = w_orbit_radius,
+                    .orbit_speed = w_orbit_speed,
+                    .ttl = w_orbit_ttl,
+                    .fly_speed = w_fly_speed,
+                    .dmg = ctx.dmg,
+                    .dtype = .magic,
+                    .flags = .{ .ability = true },
+                    .ability = a,
+                    .color = a.color,
+                    .size = 24,
+                });
+            }
+            d.u[1] = 2;
+            d.f[3] = w_stagger_dt;
+            d.f[4] = ctx.dmg * 0.40;
         },
         2 => {
             d.u[2] = ctx.spell.rank;
@@ -272,7 +390,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         },
         3 => {
             const full_cd = a.cooldown(ctx.spell.rank, ctx.stats);
-            performSpiritDash(g, e, a, ctx.dmg, ctx.cursor);
+            performSpiritDash(g, e, h, a, ctx.dmg, ctx.cursor);
             d.recast.arm(full_cd, r_recast_window, 3);
             h.cd[3] = r_inter_dash_cd;
             h.cd_max[3] = full_cd;
@@ -375,6 +493,32 @@ fn gainEssenceStack(g: *Game, e: Entity, h: *comp.Hero, count: u16) void {
     }
 }
 
+fn findFoxFireTarget(g: *Game, src: Entity, team: u8, center: Vec2, range: f32) Entity {
+    const charmed = findCharmedEnemy(g, src, team, center, range);
+    if (!charmed.isNone()) return charmed;
+    var best_hero: Entity = .none;
+    var hero_d: f32 = range;
+    var best_unit: Entity = .none;
+    var unit_d: f32 = range;
+    var q = g.w.query(&.{ .unit, .pos, .health });
+    while (q.next()) |r| {
+        const tu = r.get(.unit);
+        if (tu.kind.structure() or !g.aimable(r.e, team) or c.kits.realmIsolated(g, src, r.e)) continue;
+        const dist = r.get(.pos).p.dist(center);
+        if (dist > range) continue;
+        if (tu.kind == .hero) {
+            if (dist < hero_d) {
+                hero_d = dist;
+                best_hero = r.e;
+            }
+        } else if (dist < unit_d) {
+            unit_d = dist;
+            best_unit = r.e;
+        }
+    }
+    return if (!best_hero.isNone()) best_hero else best_unit;
+}
+
 fn findCharmedEnemy(g: *Game, src: Entity, team: u8, center: Vec2, range: f32) Entity {
     var best: Entity = .none;
     var best_d: f32 = range;
@@ -392,18 +536,29 @@ fn findCharmedEnemy(g: *Game, src: Entity, team: u8, center: Vec2, range: f32) E
     return best;
 }
 
-fn performSpiritDash(g: *Game, e: Entity, a: *const data.Ability, dmg: f32, cursor: Vec2) void {
-    const u = g.w.get(e, .unit) orelse return;
+fn performSpiritDash(g: *Game, e: Entity, h: *comp.Hero, a: *const data.Ability, dmg: f32, cursor: Vec2) void {
+    const d = c.dyn(h);
     _ = c.effect.dashUnit(g, e, .{
         .cursor = cursor,
         .range = a.range,
         .speed = r_dash_speed,
         .wall_mode = .cross_if_landable,
     });
-    const pos = c.posOf(g, e);
     const m = g.w.get(e, .mover);
-    const bolt_origin = if (m) |mv| pos.add(mv.dash_vel.mul(mv.dash_t)) else pos;
-    g.emit(.{ .area = .{ .p = pos, .dir = g.w.get(e, .pos).?.face, .radius = a.radius, .a = a, .src = e } });
+    if (m != null and m.?.dash_t > 0) {
+        d.u[4] = 1;
+        d.f[5] = dmg;
+    } else {
+        d.u[4] = 0;
+        fireSpiritBolts(g, e, a, dmg);
+    }
+}
+
+fn fireSpiritBolts(g: *Game, e: Entity, a: *const data.Ability, dmg: f32) void {
+    const u = g.w.get(e, .unit) orelse return;
+    const pos = c.posOf(g, e);
+    const face = if (g.w.get(e, .pos)) |pcomp| pcomp.face else 0;
+    g.emit(.{ .area = .{ .p = pos, .dir = face, .radius = 140, .a = a, .src = e } });
 
     var chosen: [r_bolt_max_targets]Entity = @splat(.none);
     var dists: [r_bolt_max_targets]f32 = @splat(c.std.math.floatMax(f32));
@@ -413,7 +568,7 @@ fn performSpiritDash(g: *Game, e: Entity, a: *const data.Ability, dmg: f32, curs
     while (q.next()) |r| {
         const tu = r.get(.unit);
         if (tu.kind.structure() or !g.aimable(r.e, u.team) or c.kits.realmIsolated(g, e, r.e)) continue;
-        const dist = r.get(.pos).p.dist(bolt_origin);
+        const dist = r.get(.pos).p.dist(pos);
         if (dist > a.radius + tu.radius) continue;
         const hero_flag = tu.kind == .hero;
 
@@ -447,7 +602,7 @@ fn performSpiritDash(g: *Game, e: Entity, a: *const data.Ability, dmg: f32, curs
             .dmg = dmg,
             .dtype = .magic,
             .flags = .{ .ability = true },
-            .ability = null,
+            .ability = a,
             .color = a.color,
             .size = 24,
         });
@@ -461,6 +616,7 @@ test "ahri P Q W E R exercise" {
     const p = g.player;
     const foe = g.heroes[1][0];
     const h = g.w.get(p, .hero).?;
+    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
     const foe_pos: Vec2 = .{ .x = 6700, .y = 7000 };
     g.teleport(foe, foe_pos);
     g.tick();
@@ -473,27 +629,29 @@ test "ahri P Q W E R exercise" {
     try c.std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0);
     try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.charm));
 
-    // Q: Orb of Deception (boomerang out magic + return true damage + MS buff)
+    // Q: Orb of Deception (boomerang out magic + turnaround + return true damage + MS buff)
     const foe_hp1 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 0, .at = foe_pos } });
     c.runSim(g, 1.8);
     try c.std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp1);
 
-    // W: Fox-Fire (homing bolts + MS burst)
+    // W: Fox-Fire (staggered homing bolts + MS burst)
     const foe_hp2 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 1, .at = foe_pos } });
     c.runSim(g, 0.8);
     try c.std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp2);
 
-    // R: Spirit Rush + recast + takedown extra charge
+    // R: Spirit Rush + dash-landing bolts + recast + takedown extra charge
     const foe_hp3 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 6600, .y = 7000 } } });
     c.runSim(g, 0.7);
     try c.std.testing.expect(c.dynConst(h).recast.active());
-    try c.std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp3);
+    const foe_hp_r1 = g.w.get(foe, .health).?.hp;
+    try c.std.testing.expect(foe_hp_r1 < foe_hp3);
 
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 6750, .y = 7000 } } });
-    c.runSim(g, 0.5);
+    c.runSim(g, 0.6);
+    try c.std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp_r1);
 
     // P: Essence Theft healing via stacks and hero takedown
     const my_hp = g.w.get(p, .health).?;

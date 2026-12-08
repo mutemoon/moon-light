@@ -13,6 +13,12 @@ const u_r_pulses: usize = 2;
 const u_r_pulse_cd: usize = 3;
 const u_r_rank: usize = 4;
 const u_emp_flags: usize = 5; // bit 0: w2_emp, bit 1: e_emp
+const u_cast_tele: usize = 6; // slot + 1 while windup telegraph emitted
+
+const f_w2_emp: usize = 0;
+const f_e_emp: usize = 1;
+const f_e_ms: usize = 2;
+const f_r_active: usize = 3;
 
 const tag_w2_emp: f32 = 401.0;
 const tag_e_emp: f32 = 402.0;
@@ -35,7 +41,7 @@ const q_ability: data.Ability = .{
     .radius = 75,
     .cc = .stun,
     .cc_dur = 0.65,
-    .windup = 0.35,
+    .windup = 0.40,
     .recover = 0.15,
 };
 
@@ -56,7 +62,7 @@ const w_crash_ability: data.Ability = .{
     .shield_per = 20,
     .cc = .knockup,
     .cc_dur = 0.4,
-    .windup = 0.15,
+    .windup = 0.10,
     .recover = 0.10,
 };
 
@@ -88,8 +94,8 @@ const e_ability: data.Ability = .{
     .radius = 180,
     .ms_pct = 0.15,
     .buff_dur = 3.0,
-    .windup = 0.05,
-    .recover = 0.05,
+    .windup = 0,
+    .recover = 0,
 };
 
 const r_ability: data.Ability = .{
@@ -255,7 +261,8 @@ fn toggleFormSync(g: *Game, e: Entity, h: *comp.Hero) void {
 }
 
 fn crashDownLand(g: *Game, e: Entity, h: *comp.Hero, w_rank: u8) void {
-    const p = c.posOf(g, e);
+    const pos = g.w.get(e, .pos) orelse return;
+    const p = pos.p;
     const st = g.w.get(e, .stats) orelse return;
     const dmg = w_crash_ability.damage(w_rank, st.*);
     const targets = c.effect.queryCircle(g, e, c.teamOf(g, e), p, w_crash_ability.radius, .{});
@@ -265,7 +272,7 @@ fn crashDownLand(g: *Game, e: Entity, h: *comp.Hero, w_rank: u8) void {
         _ = c.effect.applyCc(g, e, dst, .stun, 0.8, 0);
         applyMoldStack(g, e, h, dst);
     }
-    g.fx(p, .{ .kind = .ring, .dur = 0.4, .radius = w_crash_ability.radius, .color = w_crash_ability.color });
+    g.emit(.{ .area = .{ .p = p, .dir = pos.face, .radius = w_crash_ability.radius, .a = &w_crash_ability, .src = e, .variant = 0 } });
     if (h.spell.form == 0) toggleFormSync(g, e, h);
 }
 
@@ -280,7 +287,8 @@ fn triggerFullTiltExplosion(g: *Game, e: Entity, h: *const comp.Hero, center: Ve
         g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = e_ability.style });
         applyMoldStack(g, e, h, dst);
     }
-    g.fx(center, .{ .kind = .burst, .dur = 0.35, .radius = e_ability.radius, .color = e_ability.color });
+    const dir = c.dirTo(c.posOf(g, e), center).angle();
+    g.emit(.{ .area = .{ .p = center, .dir = dir, .radius = e_ability.radius, .a = &e_ability, .src = e, .variant = 0 } });
 }
 
 fn facingEnemyHero(g: *Game, e: Entity, p: Vec2, face: f32) bool {
@@ -304,6 +312,10 @@ pub fn stats(h: *const comp.Hero, s: *data.Stats) void {
     }
 }
 
+pub fn castVariant(h: *const comp.Hero, slot: u8) u8 {
+    return if (slot == 1) h.spell.form else 0;
+}
+
 pub fn canCastDuringDash(_: *const comp.Hero, slot: u8) bool {
     return slot == 3;
 }
@@ -321,6 +333,8 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.k
         return .{
             .magic_bonus = 10.0 + 15.0 * @as(f32, @floatFromInt(w_rank - 1)) + st.ap * 0.40,
             .hit_style = w_mount_ability.style,
+            .vfx_slot = 1,
+            .vfx_variant = 1,
         };
     }
     return .{};
@@ -334,12 +348,16 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
     if (findMarkerBuff(b, e, tag_w2_emp) != null) {
         removeMarkerBuff(b, e, tag_w2_emp);
         h.kit.dyn.u[u_emp_flags] &= ~@as(u8, 1);
+        h.kit.dyn.f[f_w2_emp] = 0;
+        const tp = c.posOf(g, target);
         c.effect.displaceUnit(g, target, c.posOf(g, e), -150);
         _ = c.effect.applyCc(g, e, target, .stun, 0.6, 0);
+        g.emit(.{ .area = .{ .p = tp, .dir = c.dirTo(c.posOf(g, e), tp).angle(), .radius = 160, .a = &w_mount_ability, .src = e, .variant = 2 } });
     }
     if (findMarkerBuff(b, e, tag_e_emp) != null) {
         removeMarkerBuff(b, e, tag_e_emp);
         h.kit.dyn.u[u_emp_flags] &= ~@as(u8, 2);
+        h.kit.dyn.f[f_e_emp] = 0;
         triggerFullTiltExplosion(g, e, h, c.posOf(g, target));
     }
 }
@@ -349,12 +367,52 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const m = g.w.get(e, .mover) orelse return;
     const pos = g.w.get(e, .pos) orelse return;
     const st = g.w.get(e, .stats) orelse return;
+    const team = c.teamOf(g, e);
 
-    // Sync empowered attack bitflags with buff timers
+    // Emit windup telegraphs for Q (rect) and R (ring)
+    if (h.cast.slot == 0) {
+        if (h.kit.dyn.u[u_cast_tele] != 1) {
+            h.kit.dyn.u[u_cast_tele] = 1;
+            const dir = c.dirTo(pos.p, h.cast.at);
+            const ang = dir.angle();
+            g.fx(pos.p, .{
+                .kind = .telegraph_rect,
+                .dur = h.cast.t + c.dt,
+                .radius = q_ability.range,
+                .width = q_ability.radius,
+                .dir = ang,
+                .to = pos.p.add(dir.mul(q_ability.range)),
+                .team = team,
+                .color = q_ability.color,
+            });
+        }
+    } else if (h.cast.slot == 3) {
+        if (h.kit.dyn.u[u_cast_tele] != 4) {
+            h.kit.dyn.u[u_cast_tele] = 4;
+            g.fx(pos.p, .{
+                .kind = .telegraph_ring,
+                .dur = h.cast.t + c.dt,
+                .radius = r_ability.radius,
+                .team = team,
+                .color = r_ability.color,
+            });
+        }
+    } else {
+        h.kit.dyn.u[u_cast_tele] = 0;
+    }
+
+    // Sync empowered attack bitflags and live_vfx gates with buff timers
     var flags: u8 = 0;
-    if (findMarkerBuff(b, e, tag_w2_emp) != null) flags |= 1;
-    if (findMarkerBuff(b, e, tag_e_emp) != null) flags |= 2;
+    const has_w2 = findMarkerBuff(b, e, tag_w2_emp) != null;
+    const has_e_emp = findMarkerBuff(b, e, tag_e_emp) != null;
+    const e_ms_buff = findMarkerBuff(b, e, tag_e_ms);
+    if (has_w2) flags |= 1;
+    if (has_e_emp) flags |= 2;
     h.kit.dyn.u[u_emp_flags] = flags;
+    h.kit.dyn.f[f_w2_emp] = if (has_w2) 1.0 else 0.0;
+    h.kit.dyn.f[f_e_emp] = if (has_e_emp) 1.0 else 0.0;
+    h.kit.dyn.f[f_e_ms] = if (e_ms_buff != null) 1.0 else 0.0;
+    h.kit.dyn.f[f_r_active] = if (h.kit.dyn.u[u_r_pulses] > 0) 1.0 else 0.0;
 
     // W1: Crash Down leap tracking + CC interrupt
     if (h.kit.dyn.u[u_w_airborne] == 1) {
@@ -369,16 +427,16 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     }
 
     // E: Full Tilt MS refresh (15% vs 30% facing enemies)
-    if (findMarkerBuff(b, e, tag_e_ms)) |eb| {
+    if (e_ms_buff) |eb| {
         const ms_val: f32 = if (facingEnemyHero(g, e, pos.p, pos.face)) 0.30 else 0.15;
-        b.add(.{ .kind = .ms, .value = ms_val, .time = eb.time });
+        b.add(.{ .kind = .ms, .value = ms_val, .time = eb.time, .dur = 3.0, .src = e });
     }
 
     // R: Magnet Storm pulses + continuous inward pull
     if (h.kit.dyn.u[u_r_pulses] > 0) {
         if (h.kit.dyn.u[u_r_pulse_cd] > 0) h.kit.dyn.u[u_r_pulse_cd] -= 1;
         if (h.kit.dyn.u[u_r_pulse_cd] % 5 == 0) {
-            const pull_targets = c.effect.queryCircle(g, e, c.teamOf(g, e), pos.p, r_ability.radius, .{});
+            const pull_targets = c.effect.queryCircle(g, e, team, pos.p, r_ability.radius, .{});
             for (pull_targets.slice()) |dst| {
                 if (c.posOf(g, dst).dist(pos.p) > 90.0) c.effect.displaceUnit(g, dst, pos.p, -50);
             }
@@ -390,12 +448,12 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             }
             const r_rank: u8 = @intCast(@max(1, h.kit.dyn.u[u_r_rank]));
             const tick_dmg = r_ability.damage(r_rank, st.*);
-            const targets = c.effect.queryCircle(g, e, c.teamOf(g, e), pos.p, r_ability.radius, .{});
+            const targets = c.effect.queryCircle(g, e, team, pos.p, r_ability.radius, .{});
             for (targets.slice()) |dst| {
                 g.hit(.{ .src = e, .dst = dst, .amount = tick_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = r_ability.style });
                 applyMoldStack(g, e, h, dst);
             }
-            g.fx(pos.p, .{ .kind = .ring, .dur = 0.35, .radius = r_ability.radius, .color = r_ability.color });
+            g.emit(.{ .area = .{ .p = pos.p, .dir = pos.face, .radius = r_ability.radius, .a = &r_ability, .src = e, .variant = 1 } });
         }
     }
 }
@@ -406,14 +464,16 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     const h = ctx.h;
     const b = g.w.get(e, .buffs) orelse return;
     const pos = g.w.get(e, .pos) orelse return;
+    const team = c.teamOf(g, e);
 
     switch (ctx.slot) {
         0 => {
             const angle = c.dirTo(pos.p, ctx.cursor).angle();
-            const targets = c.effect.queryRect(g, e, c.teamOf(g, e), pos.p, angle, 520, 75, .{});
+            const targets = c.effect.queryRect(g, e, team, pos.p, angle, 520, 75, .{});
             if (targets.len > 0 and findMarkerBuff(b, e, tag_e_emp) != null) {
                 removeMarkerBuff(b, e, tag_e_emp);
                 h.kit.dyn.u[u_emp_flags] &= ~@as(u8, 2);
+                h.kit.dyn.f[f_e_emp] = 0;
                 triggerFullTiltExplosion(g, e, h, c.posOf(g, targets.slice()[0]));
             }
             for (targets.slice()) |dst| {
@@ -423,7 +483,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 _ = c.effect.applyCc(g, e, dst, .stun, 0.65, 0);
                 applyMoldStack(g, e, h, dst);
             }
-            g.fx(pos.p, .{ .kind = .beam, .dur = 0.25, .radius = 75, .dir = angle, .width = 520, .to = pos.p.add(Vec2.fromAngle(angle).mul(520)), .color = q_ability.color });
+            g.emit(.{ .area = .{ .p = pos.p, .dir = angle, .radius = q_ability.range, .a = &q_ability, .src = e, .variant = 0 } });
         },
         1 => {
             if (h.spell.form == 0) {
@@ -435,42 +495,58 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 const dashed = c.effect.dashUnit(g, e, .{
                     .cursor = ctx.cursor,
                     .range = 400,
-                    .speed = 1000,
+                    .speed = 720,
                     .wall_mode = .cross_if_landable,
+                    .arc_h = 2.4,
                 });
                 if (dashed) {
                     h.kit.dyn.u[u_w_airborne] = 1;
+                    if (g.w.get(e, .mover)) |mv| {
+                        const land_p = pos.p.add(mv.dash_vel.mul(mv.dash_t));
+                        g.fx(land_p, .{
+                            .kind = .telegraph_ring,
+                            .dur = mv.dash_t,
+                            .radius = w_crash_ability.radius,
+                            .team = team,
+                            .color = w_crash_ability.color,
+                        });
+                    }
                 } else {
                     crashDownLand(g, e, h, ctx.spell.rank);
                 }
             } else {
                 // W2: Ferromancy: Mount Up
-                b.add(.{ .kind = .ms, .value = 0.30, .time = 3.5, .dur = 3.5 });
+                b.add(.{ .kind = .ms, .value = 0.30, .time = 3.5, .dur = 3.5, .src = e });
                 setMarkerBuff(b, e, tag_w2_emp, 3.5);
                 h.kit.dyn.u[u_w_rank] = ctx.spell.rank;
                 h.kit.dyn.u[u_emp_flags] |= 1;
+                h.kit.dyn.f[f_w2_emp] = 1.0;
                 toggleFormSync(g, e, h);
-                g.fx(pos.p, .{ .kind = .burst, .dur = 0.3, .radius = 120, .color = w_mount_ability.color });
+                g.emit(.{ .area = .{ .p = pos.p, .dir = pos.face, .radius = 160, .a = &w_mount_ability, .src = e, .variant = 1 } });
             }
         },
         2 => {
             // E: Full Tilt
             const ms_val: f32 = if (facingEnemyHero(g, e, pos.p, pos.face)) 0.30 else 0.15;
             setMarkerBuff(b, e, tag_e_ms, 3.0);
-            b.add(.{ .kind = .ms, .value = ms_val, .time = 3.0 });
+            b.add(.{ .kind = .ms, .value = ms_val, .time = 3.0, .dur = 3.0, .src = e });
             setMarkerBuff(b, e, tag_e_emp, 4.0);
             h.kit.dyn.u[u_emp_flags] |= 2;
+            h.kit.dyn.f[f_e_emp] = 1.0;
+            h.kit.dyn.f[f_e_ms] = 1.0;
 
-            const my_team = c.teamOf(g, e);
-            const ally = c.nearestAlly(g, e, my_team, pos.p, 1200, false);
+            const ally = c.nearestAlly(g, e, team, pos.p, 1200, false);
             if (!ally.isNone()) {
-                if (g.w.get(ally, .buffs)) |ab| ab.add(.{ .kind = .ms, .value = ms_val, .time = 3.0 });
+                if (g.w.get(ally, .buffs)) |ab| {
+                    ab.add(.{ .kind = .ms, .value = ms_val, .time = 3.0, .dur = 3.0, .src = e });
+                    setMarkerBuff(ab, e, tag_e_ms, 3.0);
+                }
+                g.emit(.{ .area = .{ .p = c.posOf(g, ally), .dir = 0, .radius = 150, .a = &e_ability, .src = e, .variant = 1 } });
             }
-            g.fx(pos.p, .{ .kind = .ring, .dur = 0.35, .radius = 160, .color = e_ability.color });
         },
         3 => {
             // R: Magnet Storm
-            const targets = c.effect.queryCircle(g, e, c.teamOf(g, e), pos.p, r_ability.radius, .{});
+            const targets = c.effect.queryCircle(g, e, team, pos.p, r_ability.radius, .{});
             for (targets.slice()) |dst| {
                 c.effect.displaceUnit(g, dst, pos.p, -180);
                 applyMoldStack(g, e, h, dst);
@@ -478,7 +554,14 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             h.kit.dyn.u[u_r_rank] = ctx.spell.rank;
             h.kit.dyn.u[u_r_pulses] = 4;
             h.kit.dyn.u[u_r_pulse_cd] = @intCast(@min(255, secToTicks(0.5)));
-            g.fx(pos.p, .{ .kind = .ring, .dur = 0.5, .radius = r_ability.radius, .color = r_ability.color });
+            h.kit.dyn.f[f_r_active] = 1.0;
+
+            g.fields.clearSlot(g, e, 3);
+            if (g.fields.spawnGroundZone(e, team, pos.p, r_ability.radius, 2.0, 0, 0, .magic)) |zi| {
+                g.fields.list[zi].slot = 3;
+                g.fields.list[zi].follow_owner = true;
+            }
+            g.emit(.{ .area = .{ .p = pos.p, .dir = pos.face, .radius = r_ability.radius, .a = &r_ability, .src = e, .variant = 0 } });
         },
         else => {},
     }
@@ -540,21 +623,28 @@ test "rell passive armor/mr steal, Q shield break + stun, W crash/mount forms, E
     g.teleport(foe, .{ .x = 6600, .y = 7000 });
     g.tick();
 
-    // Q: Shattering Strike destroys foe shield, stuns, damages, and steals Armor/MR (Passive)
+    // Q: Shattering Strike emits windup telegraph_rect, destroys foe shield, stuns, damages, and steals Armor/MR (Passive)
     const base_p_arm = pst.armor;
     const base_f_arm = fst.armor;
     c.effect.shieldUnit(g, foe, 500, 5.0);
     try std.testing.expect(fhp.shield >= 490.0);
     const foe_hp_before_q = fhp.hp;
     g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
-    c.runSim(g, 0.6);
+    c.runSim(g, 0.12);
+    var saw_q_tele = false;
+    var fq_q = g.w.query(&.{.fx});
+    while (fq_q.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect) {
+        saw_q_tele = true;
+    };
+    try std.testing.expect(saw_q_tele);
+    c.runSim(g, 0.48);
     try std.testing.expect(fhp.shield == 0);
     try std.testing.expect(fhp.hp < foe_hp_before_q);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
     try std.testing.expect(pst.armor > base_p_arm);
     try std.testing.expect(fst.armor < base_f_arm);
 
-    // W1: Crash Down grants shield, knocks up/stuns, and swaps to dismounted form (form == 1)
+    // W1: Crash Down leaps in arc with telegraph_ring, grants shield, knocks up/stuns, and swaps to dismounted form (form == 1)
     g.command(p, .{ .stop = {} });
     g.teleport(p, .{ .x = 6400, .y = 7000 });
     g.teleport(foe, .{ .x = 6650, .y = 7000 });
@@ -562,7 +652,15 @@ test "rell passive armor/mr steal, Q shield break + stun, W crash/mount forms, E
     const mounted_arm = pst.armor;
     const mounted_range = pst.range;
     g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, foe) } });
-    c.runSim(g, 0.7);
+    c.runSim(g, 0.18);
+    try std.testing.expect(g.w.get(p, .mover).?.dash_arc_h > 1.5);
+    var saw_w_tele = false;
+    var fq_w = g.w.query(&.{.fx});
+    while (fq_w.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring and fr.get(.fx).radius == w_crash_ability.radius) {
+        saw_w_tele = true;
+    };
+    try std.testing.expect(saw_w_tele);
+    c.runSim(g, 0.6);
     try std.testing.expectEqual(@as(u8, 1), ph.spell.form);
     try std.testing.expect(php.shield >= 200.0);
     try std.testing.expect(pst.armor > mounted_arm);
@@ -591,13 +689,26 @@ test "rell passive armor/mr steal, Q shield break + stun, W crash/mount forms, E
     g.command(p, .{ .stop = {} });
     try std.testing.expect(fhp.hp < foe_hp_before_e);
 
-    // R: Magnet Storm pulls and pulses damage over 2s
+    // R: Magnet Storm emits telegraph_ring, spawns slot 3 follow_owner Field, pulls and pulses damage over 2s
     g.teleport(p, .{ .x = 6400, .y = 7000 });
     g.teleport(foe, .{ .x = 6750, .y = 7000 });
     g.tick();
     const foe_hp_before_r = fhp.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, p) } });
-    c.runSim(g, 2.3);
+    c.runSim(g, 0.06);
+    var saw_r_tele = false;
+    var fq_r = g.w.query(&.{.fx});
+    while (fq_r.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring and fr.get(.fx).radius == r_ability.radius) {
+        saw_r_tele = true;
+    };
+    try std.testing.expect(saw_r_tele);
+    c.runSim(g, 0.20);
+    var saw_r_field = false;
+    for (g.fields.list) |fld| if (fld.kind == .ground_zone and fld.owner.eql(p) and fld.slot == 3 and fld.follow_owner) {
+        saw_r_field = true;
+    };
+    try std.testing.expect(saw_r_field);
+    c.runSim(g, 2.1);
     try std.testing.expect(fhp.hp < foe_hp_before_r);
     try std.testing.expect(c.posOf(g, foe).dist(c.posOf(g, p)) < 250.0);
 }

@@ -14,6 +14,7 @@ const kits = c.kits;
 const kit_api = c.kit_api;
 
 const hawk_tag: u8 = 42;
+const hawk_arrived_tag: u8 = 43;
 const hawk_speed: f32 = 2000;
 const hawk_reveal_radius: f32 = 1000;
 const hawk_linger_dur: f32 = 5.0;
@@ -226,9 +227,51 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     if (h.kit.dyn.f[3] > 0) {
         h.kit.dyn.f[3] = @max(0.0, h.kit.dyn.f[3] - dt);
         if (h.kit.dyn.f[3] <= 0) {
+            h.kit.dyn.f[2] = 0;
             h.kit.dyn.ent[1] = .none;
             h.kit.dyn.ent[2] = .none;
-            h.kit.dyn.ent[3] = .none;
+        }
+    }
+
+    if (h.kit.dyn.u[6] > 0) {
+        h.kit.dyn.f[1] -= dt;
+        while (h.kit.dyn.u[6] > 0 and h.kit.dyn.f[1] <= 0) {
+            const target = h.kit.dyn.ent[3];
+            if (g.aliveUnit(target) == null) {
+                h.kit.dyn.u[6] = 0;
+                break;
+            }
+            const u = g.w.get(e, .unit) orelse {
+                h.kit.dyn.u[6] = 0;
+                break;
+            };
+            const pos = c.posOf(g, e);
+            const tp = c.posOf(g, target);
+            const dir = c.dirTo(pos, tp);
+            const curves = [_]f32{ -26.0, 26.0, -52.0, 52.0 };
+            const idx = h.kit.dyn.u[7] & 3;
+            const q_ability = &data.hero(h.kind).abilities[0];
+            _ = projectile.spawnHoming(g, .{
+                .src = e,
+                .team = u.team,
+                .start = pos.add(dir.mul(u.radius + 8.0)),
+                .target = target,
+                .speed = def.projectile_speed,
+                .dmg = 0,
+                .dtype = .physical,
+                .flags = .{},
+                .ability = q_ability,
+                .color = q_ability.color,
+                .size = 20,
+                .blockable = false,
+                .reflectable = false,
+                .no_collide = true,
+                .vfx_variant = 0,
+                .curve = curves[idx],
+            });
+            h.kit.dyn.u[7] +%= 1;
+            h.kit.dyn.u[6] -= 1;
+            h.kit.dyn.f[1] += 0.018;
         }
     }
 
@@ -257,12 +300,12 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
 
 fn tickHawks(g: *Game, e: Entity, h: *const comp.Hero) void {
     const team = c.teamOf(g, e);
-    const hue = data.hero(h.kind).color;
+    const e_ability = &data.hero(h.kind).abilities[2];
     var q = g.w.query(&.{ .summon, .pos, .order, .unit });
     while (q.next()) |r| {
         const s = r.get(.summon);
         const u = r.get(.unit);
-        if (!u.alive or !s.owner.eql(e) or s.tag != hawk_tag) continue;
+        if (!u.alive or !s.owner.eql(e) or (s.tag != hawk_tag and s.tag != hawk_arrived_tag)) continue;
         const pos = r.get(.pos);
         const dest = r.get(.order).point;
         const delta = dest.sub(pos.p);
@@ -271,11 +314,12 @@ fn tickHawks(g: *Game, e: Entity, h: *const comp.Hero) void {
             const step = @min(dist, hawk_speed * dt);
             pos.p = pos.p.add(delta.norm().mul(step));
             pos.face = delta.angle();
-            if (@mod(s.ttl, 0.25) < dt) {
-                g.fx(pos.p, .{ .kind = .ring, .dur = 0.45, .radius = 400, .color = hue });
-            }
-        } else if (@mod(s.ttl, 0.8) < dt) {
-            g.fx(pos.p, .{ .kind = .ring, .dur = 0.6, .radius = hawk_reveal_radius * 0.6, .color = hue });
+        }
+        if (pos.p.dist(dest) <= 5.0 and s.leash > 0) {
+            pos.p = dest;
+            s.leash = 0;
+            s.tag = hawk_arrived_tag;
+            g.emit(.{ .area = .{ .p = dest, .dir = pos.face, .radius = hawk_reveal_radius, .a = e_ability, .src = e } });
         }
         var eq = g.w.query(&.{ .unit, .pos });
         while (eq.next()) |er| {
@@ -288,6 +332,29 @@ fn tickHawks(g: *Game, e: Entity, h: *const comp.Hero) void {
     }
 }
 
+fn killCrystalArrowProj(g: *Game, e: Entity, r_ability: *const data.Ability) void {
+    var pq = g.w.query(&.{ .proj });
+    while (pq.next()) |r| {
+        const p = r.get(.proj);
+        if (p.src.eql(e) and p.ability == r_ability) {
+            g.w.kill(r.e);
+        }
+    }
+}
+
+fn syncCrystalArrowProj(g: *Game, e: Entity, r_ability: *const data.Ability, p_pos: Vec2, dir_ang: f32) void {
+    var pq = g.w.query(&.{ .proj, .pos });
+    while (pq.next()) |r| {
+        const p = r.get(.proj);
+        if (p.src.eql(e) and p.ability == r_ability) {
+            const ps = r.get(.pos);
+            ps.p = p_pos;
+            ps.face = dir_ang;
+            return;
+        }
+    }
+}
+
 fn tickCrystalArrow(g: *Game, e: Entity, h: *comp.Hero) void {
     if (h.kit.dyn.u[3] == 0) return;
     const u = g.w.get(e, .unit) orelse {
@@ -295,7 +362,6 @@ fn tickCrystalArrow(g: *Game, e: Entity, h: *comp.Hero) void {
         return;
     };
     const r_ability = &data.hero(h.kind).abilities[3];
-    const hue = data.hero(h.kind).color;
 
     const speed = @min(r_max_speed, r_min_speed + h.kit.dyn.f[4] * 300.0);
     const step = speed * dt;
@@ -306,12 +372,13 @@ fn tickCrystalArrow(g: *Game, e: Entity, h: *comp.Hero) void {
     h.kit.dyn.f[5] += step;
     h.kit.dyn.pt[1] = next;
 
-    g.fx(from, .{ .kind = .arrow, .dur = dt * 2.0, .radius = r_half_width, .dir = dir.angle(), .width = r_half_width, .to = next, .color = hue });
+    syncCrystalArrowProj(g, e, r_ability, next, dir.angle());
 
     if (g.fields.checkProjectile(u.team, from, next, r_half_width)) |fhit| {
         if (fhit.kind == .block_proj or fhit.kind == .intercept_first_proj) {
             g.emit(.{ .proj_interact = .{ .p = from, .src = e, .dst = fhit.field_owner, .kind = if (fhit.kind == .block_proj) .block else .intercept } });
             h.kit.dyn.u[3] = 0;
+            killCrystalArrowProj(g, e, r_ability);
             return;
         }
     }
@@ -333,6 +400,7 @@ fn tickCrystalArrow(g: *Game, e: Entity, h: *comp.Hero) void {
 
     if (!hit_hero.isNone()) {
         h.kit.dyn.u[3] = 0;
+        killCrystalArrowProj(g, e, r_ability);
         const hit_pos = c.posOf(g, hit_hero);
         const travel = h.kit.dyn.pt[0].dist(hit_pos);
         const stun_dur = std.math.clamp(1.0 + travel / 1120.0, 1.0, 3.5);
@@ -350,13 +418,13 @@ fn tickCrystalArrow(g: *Game, e: Entity, h: *comp.Hero) void {
             applyFrost(g, e, sdst, h, false, 0);
         }
 
-        g.fx(hit_pos, .{ .kind = .burst, .dur = 0.45, .radius = r_splash_radius, .color = hue });
         g.emit(.{ .area = .{ .p = hit_pos, .dir = dir.angle(), .radius = r_splash_radius, .a = r_ability, .src = e } });
         return;
     }
 
     if (next.x < -400 or next.x > 15200 or next.y < -400 or next.y > 15200 or h.kit.dyn.f[5] > 22000) {
         h.kit.dyn.u[3] = 0;
+        killCrystalArrowProj(g, e, r_ability);
     }
 }
 
@@ -377,38 +445,39 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) kit
     if (h.kit.dyn.f[0] > 0) {
         const q_rank: f32 = @floatFromInt(@max(@as(u8, 1), h.kit.dyn.u[0]));
         const per_arrow = 0.205 + 0.015 * q_rank; // 22%..28% AD per arrow
-        if (is_struct) {
-            bonus = (5.0 * per_arrow - 1.0) * st.ad;
-        } else {
-            const arrow_dmg = per_arrow * frost_mult * st.ad;
-            bonus = arrow_dmg - st.ad;
-            const at = g.w.get(e, .attack).?;
-            const u = g.w.get(e, .unit).?;
-            const start = c.posOf(g, e);
-            const hue = data.hero(h.kind).color;
-            for (1..5) |i| {
-                const spd = at.proj_speed * (0.94 + 0.03 * @as(f32, @floatFromInt(i)));
-                _ = projectile.spawnHoming(g, .{
-                    .src = e,
-                    .team = u.team,
-                    .start = start,
-                    .target = target,
-                    .speed = spd,
-                    .dmg = arrow_dmg,
-                    .dtype = .physical,
-                    .flags = .{ .basic = true, .proc = true, .crit = st.crit > 0 },
-                    .color = hue,
-                    .size = 18,
-                });
-            }
-        }
+        const eff_frost: f32 = if (is_struct) 1.0 else frost_mult;
+        bonus = (5.0 * per_arrow * eff_frost - 1.0) * st.ad;
+        return .{
+            .bonus = bonus,
+            .force_crit = st.crit > 0,
+            .crit_mult = if (st.crit > 0) 1.0 else 0.0,
+            .hit_style = .buff_haste,
+            .vfx_slot = 0,
+            .vfx_variant = 0,
+        };
     }
 
     return .{
         .bonus = bonus,
         .force_crit = st.crit > 0,
         .crit_mult = if (st.crit > 0) 1.0 else 0.0,
+        .hit_style = .buff_haste,
+        .vfx_slot = 0,
+        .vfx_variant = 1,
     };
+}
+
+pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
+    const h = g.w.get(e, .hero) orelse return;
+    if (h.kit.dyn.f[0] > 0) {
+        h.kit.dyn.u[6] = 4;
+        h.kit.dyn.u[7] = 0;
+        h.kit.dyn.f[1] = 0.018;
+        h.kit.dyn.ent[3] = target;
+        const pos = c.posOf(g, e);
+        const dir = c.dirTo(pos, c.posOf(g, target));
+        g.emit(.{ .area = .{ .p = pos, .dir = dir.angle(), .radius = 120, .a = &data.hero(h.kind).abilities[0], .src = e } });
+    }
 }
 
 pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *const comp.Unit, dealt: f32, flags: comp.DamageFlags) void {
@@ -441,7 +510,7 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
 
 fn alreadyHitVolley(g: *const Game, src: Entity, dst: Entity, h: *const comp.Hero) bool {
     if (h.kit.dyn.f[3] > 0) {
-        for (h.kit.dyn.ent[1..4]) |he| if (he.eql(dst)) return true;
+        for (h.kit.dyn.ent[1..3]) |he| if (he.eql(dst)) return true;
     }
     if (g.w.get(dst, .buffs)) |b| {
         for (b.list) |x| {
@@ -454,7 +523,7 @@ fn alreadyHitVolley(g: *const Game, src: Entity, dst: Entity, h: *const comp.Her
 fn markVolleyHit(g: *Game, src: Entity, dst: Entity, h: *comp.Hero) void {
     _ = g;
     _ = src;
-    const idx = 1 + (h.kit.dyn.u[1] % 3);
+    const idx = 1 + (h.kit.dyn.u[1] % 2);
     h.kit.dyn.ent[idx] = dst;
     h.kit.dyn.u[1] +%= 1;
 }
@@ -475,19 +544,17 @@ pub fn special(ctx: kit_api.CastCtx) void {
             h.kit.dyn.f[0] = a.buff_dur;
             h.kit.dyn.u[0] = rank;
             if (g.w.get(e, .attack)) |at| at.cd = 0;
-            g.fx(pos, .{ .kind = .ring, .dur = 0.4, .radius = 120, .color = data.hero(h.kind).color });
         },
         1 => {
             const count: usize = 6 + @as(usize, rank);
             const spread = std.math.degreesToRadians(volleyWidthDeg(rank));
             const base_ang = dir.angle();
-            const start_off = u.radius + 10.0;
+            const start_off = u.radius + 44.0;
             const w_dmg = 60.0 + 35.0 * @as(f32, @floatFromInt(rank -| 1)) + bonusAd(h, ctx.stats);
             h.kit.dyn.f[2] = w_dmg;
             h.kit.dyn.f[3] = 0.70;
             h.kit.dyn.ent[1] = .none;
             h.kit.dyn.ent[2] = .none;
-            h.kit.dyn.ent[3] = .none;
             const w_ability = &data.hero(h.kind).abilities[1];
             for (0..count) |i| {
                 const frac = if (count > 1) @as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(count - 1)) - 0.5 else 0.0;
@@ -518,9 +585,11 @@ pub fn special(ctx: kit_api.CastCtx) void {
             const fly_t = pos.dist(dest) / hawk_speed;
             _ = g.w.spawnWith(.{
                 .pos = comp.Position{ .p = pos, .prev = pos, .face = dir.angle(), .prev_face = dir.angle() },
-                .unit = comp.Unit{ .kind = .summon, .team = u.team, .radius = 1, .stealth = .invisible },
+                .unit = comp.Unit{ .kind = .summon, .team = u.team, .radius = 1 },
                 .health = comp.Health{ .hp = 1, .max = 1 },
+                .mover = comp.Mover{ .dash_t = 1e6 },
                 .order = comp.Order{ .point = dest },
+                .buffs = comp.Buffs{},
                 .summon = c.summon.Comp{
                     .owner = e,
                     .kind = .soldier,
@@ -531,14 +600,36 @@ pub fn special(ctx: kit_api.CastCtx) void {
             });
         },
         3 => {
+            const start = pos.add(dir.mul(u.radius));
             h.kit.dyn.u[3] = 1;
             h.kit.dyn.u[4] = rank;
             h.kit.dyn.pt[0] = pos;
-            h.kit.dyn.pt[1] = pos.add(dir.mul(u.radius));
+            h.kit.dyn.pt[1] = start;
             h.kit.dyn.pt[2] = dir;
             h.kit.dyn.f[4] = 0;
             h.kit.dyn.f[5] = 0;
             h.kit.dyn.f[6] = ctx.dmg;
+            const r_ability = &data.hero(h.kind).abilities[3];
+            killCrystalArrowProj(g, e, r_ability);
+            _ = projectile.spawnLinear(g, .{
+                .src = e,
+                .team = u.team,
+                .start = start,
+                .dir = dir,
+                .speed = 0,
+                .range = 22000,
+                .width = r_half_width,
+                .dmg = 0,
+                .dtype = .magic,
+                .flags = .{ .ability = true },
+                .pierce = true,
+                .blockable = false,
+                .reflectable = false,
+                .no_collide = true,
+                .ability = r_ability,
+                .color = a.color,
+                .size = 64,
+            });
         },
         else => {},
     }
@@ -586,7 +677,7 @@ test "ashe kit" {
 
         // 4 basic attacks build 4 Focus stacks, then Q activates flurry.
         var attacks: usize = 0;
-        while (ashe_h.kit.dyn.stacks.count < 4 and attacks < 120) : (attacks += 1) {
+        while (ashe_h.kit.dyn.stacks.count < 4 and attacks < 360) : (attacks += 1) {
             g.command(g.player, .{ .attack = enemy });
             g.tick();
         }
@@ -594,18 +685,51 @@ test "ashe kit" {
         g.command(g.player, .{ .cast = .{ .slot = 0, .at = c.posOf(g, g.player) } });
         g.tick();
         try std.testing.expect(ashe_h.kit.dyn.f[0] > 0);
+        const q_mod = modifyBasicAttack(g, g.player, ashe_h, enemy);
+        try std.testing.expectEqual(@as(u8, 0), q_mod.vfx_slot);
+        try std.testing.expectEqual(@as(?data.Style, .buff_haste), q_mod.hit_style);
+        g.command(g.player, .{ .attack = enemy });
+        var q_flurry_projs: usize = 0;
+        var qt: usize = 0;
+        while (qt < 60) : (qt += 1) {
+            g.tick();
+            var pq = g.w.query(&.{ .proj });
+            var cur: usize = 0;
+            while (pq.next()) |pr| {
+                const p = pr.get(.proj);
+                if (p.src.eql(g.player) and p.ability == &data.hero(.ashe).abilities[0]) cur += 1;
+            }
+            q_flurry_projs = @max(q_flurry_projs, cur);
+            if (q_flurry_projs >= 4) break;
+        }
+        try std.testing.expect(q_flurry_projs >= 4);
 
-        // E Hawkshot reveals distant fog.
+        // E Hawkshot reveals distant fog and emits arrival flare.
+        g.command(g.player, .{ .stop = {} });
+        g.events.clearRetainingCapacity();
         const far_pt = Vec2.init(11000, 11000);
         g.command(g.player, .{ .cast = .{ .slot = 2, .at = far_pt } });
         c.runSim(g, 3.8);
         try std.testing.expect(g.inSight(0, far_pt));
+        const e_name = def.abilities[2].name;
+        var saw_e_area = false;
+        for (g.events.items) |ev| {
+            if (ev == .area and std.mem.eql(u8, ev.area.a.name, e_name)) saw_e_area = true;
+        }
+        try std.testing.expect(saw_e_area);
 
-        // R Enchanted Crystal Arrow stuns enemy hero from distance.
+        // R Enchanted Crystal Arrow spawns visual projectile, stuns enemy hero from distance, and emits area impact.
+        g.events.clearRetainingCapacity();
         g.teleport(enemy, .{ .x = 8400, .y = 7000 });
         g.tick();
         g.command(g.player, .{ .cast = .{ .slot = 3, .at = c.posOf(g, enemy) } });
         c.runSim(g, 1.8);
         try std.testing.expect(g.w.get(enemy, .buffs).?.has(.stun));
+        const r_name = def.abilities[3].name;
+        var saw_r_area = false;
+        for (g.events.items) |ev| {
+            if (ev == .area and std.mem.eql(u8, ev.area.a.name, r_name)) saw_r_area = true;
+        }
+        try std.testing.expect(saw_r_area);
     }
 }

@@ -1,80 +1,240 @@
 .{
-    .accent = .flame,
+    .primary = .blood,
+    .accent = .steel,
+    .dash_afterimage = false,
     .textures = .{
         .{ .name = "steel_crescent", .toon = true, .layers = .{
-            .{ .prim = .{ .crescent = .{ .span = 1.35, .radius = 0.88, .thick = 0.28, .lead = 0.72, .teeth = 0.1, .fibres = 18 } } },
-            .{ .prim = .{ .streak = .{ .width = 0.22, .head = 0.14, .tail = 1.6, .fibres = 12 } }, .op = .add, .rot = 0.18, .weight = 0.45 },
+            .{ .prim = .{ .crescent = .{ .span = 1.36, .radius = 0.88, .thick = 0.26, .lead = 0.74, .teeth = 0.10, .fibres = 18 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.20, .head = 0.14, .tail = 1.65, .fibres = 12 } }, .op = .add, .rot = 0.18, .weight = 0.44 },
         } },
         .{ .name = "azakana_cleave", .toon = true, .layers = .{
-            .{ .prim = .{ .crescent = .{ .span = 1.42, .radius = 0.86, .thick = 0.34, .lead = 0.68, .teeth = 0.24, .fibres = 16 } }, .warp = 0.05 },
-            .{ .prim = .{ .fox_flame = .{ .tails = 3, .curl = 0.48, .spread = 0.85, .core = 0.28 } }, .op = .add, .weight = 0.52 },
+            .{ .prim = .{ .crescent = .{ .span = 1.42, .radius = 0.88, .thick = 0.30, .lead = 0.72, .teeth = 0.22, .fibres = 16, .hollow = 0.20 } }, .warp = 0.04 },
+            .{ .prim = .{ .swing = .{ .fibres = 12, .edge = 0.14, .reach = 0.88, .teeth = 0.12, .ragged = 0.22 } }, .op = .add, .weight = 0.50 },
         } },
         .{ .name = "gale_thrust", .toon = true, .layers = .{
-            .{ .prim = .{ .streak = .{ .width = 0.26, .head = 0.16, .tail = 1.85, .fibres = 16, .ragged = 0.22 } } },
-            .{ .prim = .{ .wind_spiral = .{ .arms = 4, .tight = 2.2, .blades = 3, .gap = 0.28 } }, .op = .add, .scale = 0.72, .weight = 0.42 },
+            .{ .prim = .{ .streak = .{ .width = 0.34, .head = 0.16, .tail = 1.75, .fibres = 16, .ragged = 0.14 } } },
+            .{ .prim = .{ .wind_spiral = .{ .arms = 3, .tight = 2.0, .blades = 2, .gap = 0.24 } }, .op = .add, .scale = 0.78, .weight = 0.36 },
+        } },
+        .{ .name = "wind_vortex", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .wind_spiral = .{ .arms = 5, .tight = 2.6, .blades = 4, .gap = 0.22 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.4, .width = 0.45, .hole = 0.16, .fibres = 18 } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "cyclone_ribbons", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 0, .streaks = 10, .base = 0.26, .film = 0.16 } } },
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 5, .ny = 3, .sharp = 1.5, .width = 0.06 } }, .op = .add, .rot = 0.26, .weight = 0.62 },
         } },
         .{ .name = "spirit_tether", .tile_u = true, .toon = true, .layers = .{
-            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.04, .streaks = 12, .base = 0.58, .film = 0.20 } } },
-            .{ .prim = .{ .fox_flame = .{ .tails = 4, .curl = 0.52, .spread = 0.70 } }, .op = .add, .weight = 0.45 },
+            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.036, .streaks = 12, .base = 0.52, .film = 0.18 } } },
+            .{ .prim = .{ .fox_flame = .{ .tails = 3, .curl = 0.42, .spread = 0.64 } }, .op = .add, .weight = 0.44 },
+        } },
+        .{ .name = "fate_corridor", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.32, .head = 0.18, .tail = 1.90, .fibres = 14, .split = 0.38 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.05, .radius = 0.84, .thick = 0.18, .lead = 0.68, .fibres = 12 } }, .op = .add, .weight = 0.38 },
         } },
         .{ .name = "fate_seal", .toon = true, .layers = .{
-            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.16, .outer = 0.92, .halo = 0.50 } }, .rot = 0.785 },
-            .{ .prim = .{ .ring = .{ .r = 0.86, .w = 0.05, .breaks = 0.22, .ticks = 8, .tick_len = 0.15 } }, .op = .max },
+            .{ .prim = .{ .ring = .{ .r = 0.86, .w = 0.045, .breaks = 0.22, .ticks = 8, .tick_len = 0.12, .inner = 0.58 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.06, .outer = 0.80, .halo = 0.0 } }, .op = .max, .rot = 0.785, .weight = 0.90 },
+        } },
+        .{ .name = "azakana_mark", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.32, .radius = 0.80, .thick = 0.16, .lead = 0.50, .fibres = 10, .hollow = 0.0 } }, .rot = 3.1416 },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.16, .outer = 0.58, .halo = 0.0 } }, .op = .add, .weight = 0.92 },
+            .{ .prim = .{ .ring = .{ .r = 0.72, .w = 0.03, .breaks = 0.42 } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "azakana_cross", .toon = true, .layers = .{
+            .{ .prim = .{ .claw_slash = .{ .claws = 1, .curve = 0.0, .gap = 0.0, .len = 0.92 } }, .rot = 0.785 },
+            .{ .prim = .{ .claw_slash = .{ .claws = 1, .curve = 0.0, .gap = 0.0, .len = 0.92 } }, .op = .max, .rot = -0.785 },
+        } },
+        .{ .name = "spirit_shield", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 0, .streaks = 6, .base = 0.24, .film = 0.18 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.04, .breaks = 0.15, .brush = 0.20 } }, .op = .add, .weight = 0.45 },
         } },
         .{ .name = "spirit_mask", .tile = true, .layers = .{
-            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 7, .ny = 3, .sharp = 2.3 } } },
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 7, .ny = 3, .sharp = 2.4, .width = 0.05 } } },
+        } },
+        .{ .name = "demon_cinders", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.90, .short = 0.40, .width = 0.08, .jag = 0.32 } } },
+        } },
+        .{ .name = "spirit_mist", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.60, .warp = 0.66, .lumps = 4, .thin = 0.64, .rise = 0.24 } } },
+        } },
+        .{ .name = "blade_shards", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.86, .chip = 0.24, .long = 1.32 } } },
         } },
         .{ .name = "yone_hit", .toon = true, .layers = .{
-            .{ .prim = .{ .crescent = .{ .span = 1.1, .thick = 0.28, .fibres = 14 } } },
-            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.20, .outer = 0.88, .halo = 0.40 } }, .op = .add, .rot = 0.55, .weight = 0.58 },
+            .{ .prim = .{ .crescent = .{ .span = 1.15, .thick = 0.24, .fibres = 16 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.14, .outer = 0.86, .halo = 0.0 } }, .op = .add, .rot = 0.55, .weight = 0.58 },
         } },
     },
-    .signature = .{
-        .{ .pt = .grip, .tex = "steel_crescent", .count = 1, .orbit_r = 0.45, .up = 0.10, .speed = 2.2, .size = 0.30, .spin = 2.0, .col = .c, .toon = true },
-        .{ .pt = .off_head, .tex = "azakana_cleave", .count = 1, .orbit_r = 0.52, .up = -0.15, .speed = -2.2, .size = 0.30, .spin = -2.0, .col = .b, .toon = true },
+    .signature = .{},
+    .live_vfx = .{
+        // Q1 Gathering Storm: subtle wind ring at feet
+        .{ .dyn_u_idx = 3, .dyn_u_val = 1, .pt = .ground, .up = 0.28, .shell_kind = .ring_band, .r = 0.62, .h = 0.18, .tex = "wind_vortex", .pal = .ice, .pal2 = .moon, .k = 1.12, .a = 0.44, .spin = 3.2, .toon = true },
+        // Q2 Gathering Storm ready: airy swirling cyan wind cylinder + thin steel ribbon + rising sparks
+        .{ .dyn_u_idx = 3, .dyn_u_val = 2, .pt = .ground, .shell_kind = .tornado, .r = 0.68, .h = 1.55, .tex = "cyclone_ribbons", .distort = true, .toon = true, .pal = .ice, .pal2 = .moon, .k = 1.15, .a = 0.46, .spin = 4.6 },
+        .{ .dyn_u_idx = 3, .dyn_u_val = 2, .pt = .chest, .up = -0.15, .shell_kind = .ring_band, .r = 0.66, .h = 0.18, .tilt = 0.22, .tex = "steel_crescent", .toon = true, .pal = .moon, .pal2 = .ice, .k = 1.12, .a = 0.56, .spin = -5.5 },
+        .{ .dyn_u_idx = 3, .dyn_u_val = 2, .pt = .ground, .up = 0.35, .r = 0.65, .tex = "blade_shards", .pal = .ice, .pal2 = .moon, .k = 1.18, .a = 0.72, .emit_pk = .spark, .emit_rate = 12, .emit_size = 0.12, .emit_speed = 1.2, .emit_up = 1.8 },
+        // W Spirit Cleave: clean translucent crimson Azakana shield sphere while W shield active
+        .{ .when_buff = .shield, .when_dyn_f_pos = 6, .pt = .chest, .shell_kind = .sphere, .r = 0.96, .h = 0.96, .tex = "spirit_shield", .toon = true, .pal = .blood, .pal2 = .rose, .k = 1.12, .a = 0.32, .spin = 1.2 },
+        // E Soul Unbound: bold dark-ink spirit circle under Yone + crimson-shadow mist
+        .{ .when_dyn_f_pos = 7, .pt = .ground, .decal_kind = .ring, .r = 0.88, .h = 0.10, .col = .d, .k = 1.0, .a = 0.90, .add = 0 },
+        .{ .when_dyn_f_pos = 7, .pt = .chest, .r = 0.50, .body_glow = 0.40, .tex = "spirit_mist", .col = .d, .col2 = .a, .k = 0.90, .a = 0.58, .add = 0, .emit_pk = .smoke, .emit_rate = 12, .emit_size = 0.22, .emit_speed = 1.0, .emit_up = 0.7 },
+        // E Soul Unbound: Azakana demon-horn crest on damaged enemies (non-lethal, stationary)
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 701.0, .pt = .skull, .up = 0.54, .r = 0.64, .tex = "azakana_mark", .pal = .blood, .pal2 = .rose, .k = 1.24, .a = 0.94, .spin = 0, .toon = true },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 701.0, .pt = .ground, .decal_kind = .ring, .r = 0.86, .h = 0.08, .pal = .blood, .k = 1.05, .a = 0.70, .add = 0 },
+        // E Soul Unbound: lethal execute Azakana seal on enemies when stored true dmg >= HP
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 702.0, .pt = .skull, .up = 0.60, .r = 0.82, .tex = "fate_seal", .pal = .rose, .pal2 = .blood, .k = 1.42, .a = 0.98, .spin = 0, .toon = true },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 702.0, .pt = .ground, .decal_kind = .ring, .r = 0.98, .h = 0.10, .pal = .rose, .k = 1.20, .a = 0.88 },
+        // R Fate Sealed: crimson body glow & sparks during 0.75s windup
+        .{ .dyn_u_idx = 5, .dyn_u_val = 1, .pt = .chest, .r = 0.58, .body_glow = 0.68, .tex = "demon_cinders", .pal = .rose, .pal2 = .blood, .k = 1.28, .a = 0.78, .emit_pk = .spark, .emit_rate = 14, .emit_size = 0.13, .emit_speed = 1.4, .emit_up = 1.1 },
     },
     .skills = .{
+        // Q: 致命钢刺 (Mortal Steel) — Q1/Q2 crisp ice-cyan steel thrust; Q3 wind dash + helical tornado; shared .arc_slash on_hit routed via variant
         .{
             .cast = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.48, .dur = 0.16, .tex = "steel_crescent", .col = .c, .a = 0.74, .toon = true },
+                .{ .when_variant = 0, .what = .sprite, .pt = .grip, .r = 0.46, .dur = 0.14, .tex = "steel_crescent", .pal = .ice, .pal2 = .moon, .a = 0.85, .k = 1.20, .toon = true },
+                .{ .when_variant = 0, .what = .flash, .pt = .grip, .r = 0.40, .dur = 0.12, .pal = .ice, .a = 0.75, .k = 1.20 },
+                .{ .when_variant = 1, .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 0.88, .h = 0.26, .dur = 0.22, .tex = "wind_vortex", .pal = .ice, .pal2 = .moon, .a = 0.76, .k = 1.18, .spin = 5.5, .toon = true },
+                .{ .when_variant = 1, .what = .flash, .pt = .grip, .r = 0.54, .dur = 0.16, .pal = .ice, .a = 0.80, .k = 1.22 },
             },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.45, .h = 1.6, .h_mul = 0.7, .dur = 0.24, .tex = "gale_thrust", .mask = "spirit_mask", .distort = true, .ink = true, .toon = true, .col = .c, .col2 = .b, .a = 0.80, .ramp = .strike },
-                .{ .what = .emit, .pk = .spark, .count = 8, .fwd = 1.6, .jitter = 0.40, .speed = .{ 3, 6 }, .s0 = 0.16, .a = 0.70, .tex = "steel_crescent", .col = .c, .col2 = .b },
+            .release = .{},
+            .proj = .{ .tex = "cyclone_ribbons", .shell_kind = .tornado, .r = 0.94, .h = 2.30, .spin = 5.2, .ink = false, .toon = true, .distort = true, .pal = .ice, .pal2 = .moon, .k = 1.18, .a = 0.86, .trail_w = 0.72, .trail_l = 2.4, .emit_pk = .smoke, .emit_tex = "spirit_mist" },
+            .area = .{
+                // Q1/Q2 continuous steel-cyan thrust (no destructive spirit_mask)
+                .{ .when_variant = 0, .what = .beam_fx, .pt = .chest, .r = 0.36, .h = 0, .h_mul = 1.0, .dur = 0.18, .tex = "gale_thrust", .ink = true, .toon = true, .pal = .ice, .pal2 = .moon, .k = 1.26, .ground_strip = true, .count = 0 },
+                .{ .when_variant = 0, .what = .emit, .at = 0.01, .pk = .spark, .count = 8, .fwd = 1.8, .stretch = 1.5, .jitter = 0.30, .speed = .{ 4.0, 7.8 }, .s0 = 0.14, .tex = "blade_shards", .pal = .ice, .pal2 = .moon, .k = 1.20, .a = 0.84 },
+                .{ .when_variant = 0, .what = .flecks, .at = 0.02, .pt = .grip, .fwd = 1.6, .count = 8, .speed = .{ 3.8, 7.0 }, .pal = .ice, .k = 1.20 },
+                // Q3 wind-steel dash wake (sleek wind curtain + continuous beam, no heavy static clones)
+                .{ .when_variant = 1, .what = .afterimage, .to_dest = true, .after_count = 2, .dur = 0.16, .pal = .ice, .wake_tex = "gale_thrust", .a = 0.45 },
+                .{ .when_variant = 1, .what = .beam_fx, .pt = .ground, .up = 0.85, .r = 0.54, .h = 0, .h_mul = 1.0, .dur = 0.24, .tex = "gale_thrust", .ink = false, .toon = true, .pal = .ice, .pal2 = .moon, .k = 1.20, .ground_strip = true, .count = 0 },
+                .{ .when_variant = 1, .what = .shell, .shell_kind = .curtain, .pt = .ground, .r = 1.15, .h = 1.55, .fwd = 1.2, .dur = 0.24, .tex = "cyclone_ribbons", .toon = true, .pal = .ice, .pal2 = .moon, .k = 1.16, .a = 0.62, .spin = 3.2 },
+                .{ .when_variant = 1, .what = .emit, .at = 0.02, .pk = .smoke, .count = 8, .fwd = 1.6, .speed = .{ 1.8, 3.8 }, .s0 = 0.26, .s1 = 0.52, .add = 0, .tex = "spirit_mist", .pal = .sand, .col2 = .c, .a = 0.42, .ramp = .smoke },
+                .{ .when_variant = 1, .what = .emit, .at = 0.01, .pk = .sliver, .count = 10, .fwd = 1.5, .speed = .{ 3.5, 7.0 }, .s0 = 0.15, .tex = "blade_shards", .pal = .ice, .pal2 = .moon, .k = 1.20, .a = 0.85 },
             },
-            .proj = .{ .tex = "gale_thrust", .mask = "spirit_mask", .shell_kind = .tornado, .r = 0.65, .h = 2.6, .spin = 3.0, .ink = true, .toon = true, .distort = true, .col = .c, .trail_w = 0.52, .trail_l = 1.7 },
+            .on_hit = .{
+                // Q1/Q2/Q3 hit (variant 0): crisp ice-cyan X slash
+                .{ .when_variant = 0, .what = .sprite, .pt = .chest, .r = 0.88, .dur = 0.18, .tex = "azakana_cross", .pal = .ice, .pal2 = .moon, .k = 1.30, .a = 0.92, .toon = true },
+                .{ .when_variant = 0, .what = .emit, .pt = .chest, .pk = .spark, .count = 6, .speed = .{ 2.8, 5.6 }, .s0 = 0.14, .tex = "blade_shards", .pal = .ice, .pal2 = .moon, .k = 1.20, .a = 0.84 },
+                // W hit (variant 1): crimson Azakana cleave flash
+                .{ .when_variant = 1, .what = .sprite, .pt = .chest, .r = 0.86, .dur = 0.18, .tex = "azakana_cleave", .pal = .blood, .pal2 = .rose, .k = 1.28, .a = 0.90, .toon = true },
+                .{ .when_variant = 1, .what = .emit, .pt = .chest, .pk = .spark, .count = 6, .speed = .{ 2.6, 5.2 }, .s0 = 0.15, .tex = "demon_cinders", .pal = .blood, .pal2 = .rose, .k = 1.20, .a = 0.84 },
+            },
         },
+        // W: 灵魂斩裂 (Spirit Cleave) — sharp crimson Azakana cone cleave (no 360-deg disc) + 1.5s clean crimson shield via live_vfx
         .{
             .cast = .{
-                .{ .what = .sprite, .pt = .off_head, .r = 0.52, .dur = 0.18, .tex = "azakana_cleave", .col = .b, .a = 0.76, .toon = true },
+                .{ .what = .sprite, .pt = .off_grip, .r = 0.50, .dur = 0.18, .tex = "azakana_cleave", .pal = .blood, .pal2 = .rose, .a = 0.86, .k = 1.24, .toon = true },
+                .{ .what = .flash, .pt = .off_grip, .r = 0.42, .dur = 0.14, .pal = .rose, .a = 0.80, .k = 1.20 },
             },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 2.4, .h = 0.55, .dur = 0.28, .tex = "azakana_cleave", .mask = "spirit_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.82, .ramp = .strike },
-                .{ .what = .shell, .shell_kind = .dome, .pt = .chest, .r = 1.25, .h = 1.6, .dur = 0.50, .tex = "spirit_tether", .col = .c, .col2 = .b, .a = 0.62, .toon = true },
-                .{ .what = .stamp, .r = 1.7, .fwd = 1.6, .dur = 0.34, .tex = "azakana_cleave", .col = .b, .a = 0.70, .toon = true },
+            .release = .{},
+            .area = .{
+                .{ .what = .stamp, .dk = .cone, .r = 0, .r_mul = 0.98, .half = 0.70, .dur = 0.26, .col = .d, .a = 0.44, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .at = 0.01, .dk = .cone, .r = 0, .r_mul = 0.96, .half = 0.68, .dur = 0.22, .pal = .blood, .k = 1.15, .a = 0.36, .height = 0.055 },
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 0, .r_mul = 0.98, .h = 0.64, .half = 0.72, .tilt = 0.18, .dur = 0.24, .tex = "azakana_cleave", .ink = true, .toon = true, .pal = .blood, .pal2 = .rose, .k = 1.30, .a = 0.94, .ramp = .strike, .shake = 0.24 },
+                .{ .what = .arc, .at = 0.01, .r = 0, .r_mul = 0.98, .half = 0.70, .dur = 0.24, .pal = .rose, .pal2 = .blood, .k = 1.38, .a = 0.94 },
+                .{ .what = .emit, .at = 0.02, .pk = .smoke, .count = 8, .fwd = 2.4, .jitter = 1.0, .speed = .{ 1.6, 3.6 }, .s0 = 0.28, .s1 = 0.56, .add = 0, .tex = "spirit_mist", .col = .d, .col2 = .a, .a = 0.52, .k = 0.88, .ramp = .smoke },
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .radial = true, .count = 10, .ring_r_mul = 0.45, .speed = .{ 3.0, 5.8 }, .s0 = 0.16, .tex = "demon_cinders", .pal = .blood, .pal2 = .rose, .k = 1.22, .a = 0.86 },
             },
         },
+        // E: 灵魂游离 (Soul Unbound) — dark body anchor decoy + dark-crimson tether + single-streak snapback + sharp X-cross pop
         .{
             .cast = .{
-                .{ .what = .afterimage, .after_count = 3, .dur = 0.40, .col = .b, .a = 0.76 },
-                .{ .what = .stamp, .r = 1.4, .dur = 0.65, .tex = "fate_seal", .col = .b, .a = 0.70, .toon = true, .ramp = .mark },
+                .{ .what = .flash, .pt = .chest, .r = 0.46, .dur = 0.14, .pal = .blood, .k = 1.15 },
+                .{ .what = .emit, .pt = .ground, .pk = .sliver, .radial = true, .count = 10, .ring_r = 0.42, .up_vel = 4.6, .speed = .{ 0.4, 1.2 }, .s0 = 0.16, .s1 = 0.05, .stretch = 0.14, .tex = "blade_shards", .pal = .blood, .pal2 = .shadow, .k = 1.18, .a = 0.86 },
             },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.5, .h = 0.55, .dur = 0.42, .tex = "spirit_tether", .mask = "spirit_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .a = 0.76, .spin = 2.4 },
-                .{ .what = .emit, .pk = .spark, .count = 10, .jitter = 0.45, .speed = .{ 2, 5 }, .s0 = 0.20, .a = 0.70, .tex = "fate_seal", .col = .b, .col2 = .c },
+            .release = .{},
+            .field = .{
+                .tex = "fate_seal",
+                .mask = "spirit_mask",
+                .shell_kind = null,
+                .ground_tex = "fate_seal",
+                .ground_pal = .blood,
+                .ground_a = 0.65,
+                .ground_add = 0,
+                .spin = 1.0,
+                .toon = true,
+                .pal = .shadow,
+                .pal2 = .ink,
+                .ink_ground = true,
+                .perimeter_ring = true,
+                .ring_pal = .blood,
+                .ring_w = 0.08,
+                .ring_a = 0.88,
+                .hero_decoy = true,
+                .decoy_fade = 0.24,
+                .decoy_tint = true,
+                .emit_tex = "spirit_mist",
+                .emit_pal = .blood,
+                .emit_size = 0.22,
+                .respect_radius = true,
+            },
+            .tether = .{
+                .tex = "spirit_tether",
+                .mask = "spirit_mask",
+                .pal = .blood,
+                .col2 = .d,
+                .pal3 = .rose,
+                .k = 1.22,
+                .r = 0.20,
+                .dark_core = true,
+                .core_k = 1.1,
+                .endpoint_rings = true,
+                .use_field_origin = true,
+                .src_y = 0.95,
+                .dst_y = 0.95,
+                .scroll = .{ 1.6, 0.35 },
+                .mscale = 1.8,
+                .ink = true,
+                .toon = true,
+                .distort = true,
+                .emit_tex = "demon_cinders",
+            },
+            .area = .{
+                // variant 0: E1 dash departure wake
+                .{ .when_variant = 0, .what = .afterimage, .to_dest = true, .after_count = 1, .dur = 0.16, .dark_tint = true, .pal = .blood, .wake_tex = "spirit_tether", .a = 0.55 },
+                .{ .when_variant = 0, .what = .emit, .pk = .smoke, .radial = true, .count = 6, .speed = .{ 1.2, 2.8 }, .s0 = 0.22, .s1 = 0.44, .add = 0, .tex = "spirit_mist", .col = .d, .col2 = .a, .a = 0.56, .k = 0.90, .ramp = .smoke },
+                // variant 1: E2 fast spirit streak returning along tether from old_p -> dest
+                .{ .when_variant = 1, .what = .afterimage, .hold_dur = 0.005, .return_dur = 0.15, .return_only_wake = true, .dark_tint = true, .pal = .blood, .wake_tex = "spirit_tether", .hold_strip_a = 0.25 },
+                .{ .when_variant = 1, .what = .beam_fx, .pt = .ground, .up = 0.85, .r = 0.24, .h = 0, .h_mul = 1.0, .dur = 0.18, .tex = "spirit_tether", .dark_core = true, .no_white_core = true, .ink = true, .toon = true, .pal = .blood, .pal2 = .rose, .k = 1.22, .ground_strip = false, .count = 0 },
+                // variant 2: E2 crisp Azakana X-cross mark detonation on each marked target
+                .{ .when_variant = 2, .what = .sprite, .pt = .chest, .r = 1.45, .dur = 0.24, .tex = "azakana_cross", .pal = .rose, .pal2 = .blood, .k = 1.45, .a = 0.98, .toon = true, .shake = 0.24 },
+                .{ .when_variant = 2, .what = .flash, .pt = .chest, .r = 0.36, .dur = 0.12, .pal = .blood, .k = 1.18 },
+                .{ .when_variant = 2, .what = .emit, .pt = .chest, .pk = .sliver, .radial = true, .count = 10, .speed = .{ 3.0, 6.2 }, .s0 = 0.16, .s1 = 0.05, .tex = "blade_shards", .pal = .rose, .pal2 = .blood, .k = 1.26, .a = 0.90 },
+                // variant 3: E2 arrival at physical anchor
+                .{ .when_variant = 3, .what = .shock, .r = 1.40, .dur = 0.20, .pal = .blood, .a = 0.68, .k = 1.15 },
+                .{ .when_variant = 3, .what = .stamp, .r = 1.05, .dur = 0.24, .tex = "fate_seal", .pal = .blood, .pal2 = .ink, .a = 0.58, .k = 1.10, .toon = true, .ramp = .mark },
+            },
+            .on_hit = .{
+                .{ .when_variant = 2, .what = .sprite, .pt = .chest, .r = 0.95, .dur = 0.18, .tex = "azakana_cross", .pal = .rose, .pal2 = .blood, .k = 1.32, .a = 0.92, .toon = true },
             },
         },
+        // R: 命运之锁 (Fate Sealed) — 0.75s dark-crimson corridor windup -> full-length blink beam + destination Azakana X-slash detonation
         .{
             .cast = .{
-                .{ .what = .afterimage, .after_count = 3, .dur = 0.46, .col = .b, .a = 0.78 },
-                .{ .what = .stamp, .r = 2.0, .fwd = 2.8, .dur = 0.55, .tex = "fate_seal", .col = .b, .a = 0.72, .toon = true, .ramp = .mark },
+                .{ .what = .stamp, .dk = .strip, .r = 5.0, .h = 1.12, .fwd = 5.0, .dur = 0.75, .col = .d, .a = 0.48, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .at = 0.04, .r = 4.9, .h = 1.05, .fwd = 5.0, .dur = 0.71, .tex = "fate_corridor", .pal = .blood, .pal2 = .ink, .k = 1.12, .a = 0.54, .toon = true, .ramp = .mark },
+                .{ .what = .light, .pt = .chest, .fwd = 3.0, .r = 6.0, .dur = 0.65, .pal = .rose, .k = 1.15 },
             },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.85, .h = 4.5, .dur = 0.36, .tex = "gale_thrust", .mask = "spirit_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.82, .ramp = .strike, .shake = 0.36 },
-                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 2.7, .h = 0.5, .tilt = 0.55, .dur = 0.34, .tex = "steel_crescent", .ink = true, .toon = true, .col = .c, .col2 = .b, .a = 0.80, .ramp = .strike },
-                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 2.7, .h = 0.5, .tilt = -0.55, .rot_rel = 1.4, .at = 0.06, .dur = 0.34, .tex = "azakana_cleave", .ink = true, .toon = true, .col = .b, .col2 = .d, .a = 0.80, .ramp = .strike },
+            .release = .{},
+            .area = .{
+                // variant 1: full-length dark-cored corridor slash beam anchored at start pos (no white sprite blobs or static clones)
+                .{ .when_variant = 1, .what = .beam_fx, .pt = .ground, .up = 0.85, .r = 0.76, .h = 0, .h_mul = 1.0, .dur = 0.24, .tex = "fate_corridor", .dark_core = true, .no_white_core = true, .ink = true, .toon = true, .pal = .blood, .pal2 = .rose, .k = 1.32, .ground_strip = true, .count = 0 },
+                .{ .when_variant = 1, .what = .emit, .at = 0.02, .pk = .sliver, .fwd = 4.0, .jitter = 0.8, .count = 14, .stretch = 1.8, .speed = .{ 5.0, 9.5 }, .s0 = 0.18, .s1 = 0.05, .tex = "blade_shards", .pal = .rose, .pal2 = .blood, .k = 1.30, .a = 0.90 },
+                .{ .when_variant = 1, .what = .emit, .at = 0.04, .pk = .smoke, .fwd = 3.5, .jitter = 1.4, .count = 10, .speed = .{ 1.6, 3.8 }, .s0 = 0.34, .s1 = 0.72, .add = 0, .tex = "spirit_mist", .pal = .sand, .col2 = .d, .a = 0.50, .k = 0.86, .ramp = .smoke },
+                // variant 2: destination pull & Azakana X-cross slash explosion (anchored at pull_pt)
+                .{ .when_variant = 2, .what = .stamp, .dk = .disc, .r = 2.3, .dur = 0.36, .col = .d, .a = 0.50, .add = 0, .height = 0.05 },
+                .{ .when_variant = 2, .what = .stamp, .r = 2.2, .dur = 0.38, .tex = "fate_seal", .pal = .blood, .pal2 = .ink, .k = 1.24, .a = 0.82, .toon = true, .ramp = .mark },
+                .{ .when_variant = 2, .what = .shell, .at = 0.02, .shell_kind = .blade, .pt = .ground, .up = 0.85, .r = 2.5, .h = 0.38, .tilt = 0.45, .dur = 0.24, .tex = "steel_crescent", .ink = true, .toon = true, .pal = .ice, .pal2 = .moon, .k = 1.22, .a = 0.90, .ramp = .strike },
+                .{ .when_variant = 2, .what = .shell, .at = 0.04, .shell_kind = .blade, .pt = .ground, .up = 0.85, .r = 2.7, .h = 0.42, .tilt = -0.45, .rot_rel = 1.5, .dur = 0.26, .tex = "azakana_cleave", .ink = true, .toon = true, .pal = .rose, .pal2 = .blood, .k = 1.34, .a = 0.94, .ramp = .strike, .shake = 0.40 },
+                .{ .when_variant = 2, .what = .sprite, .at = 0.03, .pt = .ground, .up = 0.95, .r = 2.0, .dur = 0.26, .tex = "azakana_cross", .pal = .rose, .pal2 = .blood, .k = 1.44, .a = 0.96, .toon = true },
+                .{ .when_variant = 2, .what = .shock, .at = 0.05, .r = 3.8, .dur = 0.30, .pal = .rose, .a = 0.84, .k = 1.22, .shake = 0.36 },
+                .{ .when_variant = 2, .what = .emit, .at = 0.04, .pk = .sliver, .radial = true, .count = 16, .speed = .{ 3.8, 8.2 }, .stretch = 1.6, .s0 = 0.20, .s1 = 0.06, .tex = "blade_shards", .pal = .rose, .pal2 = .ice, .k = 1.24, .a = 0.88 },
+                .{ .when_variant = 2, .what = .emit, .at = 0.05, .pk = .smoke, .radial = true, .count = 8, .speed = .{ 1.8, 4.0 }, .s0 = 0.34, .s1 = 0.68, .add = 0, .tex = "spirit_mist", .col = .d, .col2 = .a, .a = 0.62, .k = 0.88, .ramp = .smoke },
+                .{ .when_variant = 2, .what = .light, .pt = .ground, .r = 6.5, .dur = 0.36, .pal = .rose, .k = 1.22 },
+            },
+            .on_hit = .{
+                .{ .when_variant = 0, .what = .sprite, .pt = .chest, .r = 1.05, .dur = 0.20, .tex = "azakana_cross", .pal = .rose, .pal2 = .blood, .k = 1.32, .a = 0.94, .toon = true },
             },
         },
     },
-    .hit = .{ .tex = "yone_hit", .slash_tex = "azakana_cleave", .scale = 1.15, .toon = true, .col = .b },
+    .hit = .{ .tex = "yone_hit", .slash_tex = "azakana_cleave", .scale = 1.16, .toon = true, .col = .a },
 }

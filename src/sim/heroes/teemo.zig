@@ -20,18 +20,20 @@ const e_max_stacks: f32 = 5.0;
 
 const r_trap_radius: f32 = 160;
 const r_arm_time: f32 = 1.0;
+const r_fuse_dur: f32 = 0.22;
 const r_trap_dur: f32 = 300.0;
 const r_slow_dur: f32 = 4.0;
 const r_bounce_trigger: f32 = 130.0;
+const r_trap_tag: u8 = 84;
 
 const q_hero_abilities = blk: {
     var arr: [5]c.data.Ability = undefined;
     for (&arr, 0..) |*a, i| {
         a.* = .{
-            .name = "致盲吹箭",
+            .name = "致盲",
             .desc = "致盲目标",
             .kind = .special,
-            .style = .plume_q,
+            .style = .bolt_magic,
             .cd = 7,
             .mana = 70,
             .dtype = .magic,
@@ -46,10 +48,10 @@ const q_minion_abilities = blk: {
     var arr: [5]c.data.Ability = undefined;
     for (&arr, 0..) |*a, i| {
         a.* = .{
-            .name = "致盲吹箭",
+            .name = "致盲",
             .desc = "致盲非英雄目标",
             .kind = .special,
-            .style = .plume_q,
+            .style = .bolt_magic,
             .cd = 7,
             .mana = 70,
             .dtype = .magic,
@@ -97,7 +99,7 @@ pub const def: c.data.HeroDef = .{
             .name = "致盲",
             .desc = "发射毒镖造成 80–260 (+70% AP) 魔法伤害并致盲敌人 2–3 秒（对小兵致盲时间翻倍）。",
             .kind = .special,
-            .style = .plume_q,
+            .style = .bolt_magic,
             .cd = 7,
             .mana = 70,
             .dmg = 80,
@@ -115,7 +117,7 @@ pub const def: c.data.HeroDef = .{
             .name = "移动速度",
             .desc = "被动提升 12–28% 移速；主动开启在 3 秒内提升至 24–56% 移速并免疫减速。",
             .kind = .special,
-            .style = .plume_w,
+            .style = .buff_haste,
             .cd = 14,
             .mana = 40,
             .ms_pct = 0.24,
@@ -127,7 +129,7 @@ pub const def: c.data.HeroDef = .{
             .name = "毒性射击",
             .desc = "被动：普攻附加可叠加毒素，每秒造成 6–30 (+10% AP) 魔法伤害，持续 4 秒（对野怪 160%）。",
             .kind = .special,
-            .style = .plume_e,
+            .style = .bolt_phys,
             .cd = 0,
             .mana = 0,
             .dmg = 6,
@@ -139,7 +141,7 @@ pub const def: c.data.HeroDef = .{
             .name = "毒陷阱",
             .desc = "消耗 1 充能投掷持续 5 分钟的毒蘑菇（落于已有蘑菇上可弹跳 350/450/550），触发后造成每跳 50–112.5 (+12.5% AP) 共 4 秒魔法伤害并减速 30–50%。",
             .kind = .special,
-            .style = .plume_r,
+            .style = .ult_control,
             .cd = 0.25,
             .mana = 75,
             .dmg = 50,
@@ -253,7 +255,55 @@ pub fn onHurt(_: *Game, _: Entity, h: *c.comp.Hero, _: f32, _: f32, _: c.data.Da
     if (h.kit.dyn.u[0] == 0) h.kit.dyn.f[0] = 0;
 }
 
+fn countTraps(g: *const Game, owner: Entity) u8 {
+    var n: u8 = 0;
+    for (g.fields.list) |f| {
+        if (f.kind == .trap and f.left > 0 and f.owner.eql(owner) and f.tag == r_trap_tag) n +|= 1;
+    }
+    return n;
+}
+
+fn hasTrapAt(g: *const Game, owner: Entity, p: Vec2) bool {
+    for (g.fields.list) |f| {
+        if (f.kind == .trap and f.left > 0 and f.owner.eql(owner) and f.tag == r_trap_tag and f.p.dist(p) < 1.0) return true;
+    }
+    return false;
+}
+
+fn landTrap(g: *Game, e: Entity, team: u8, d: *c.kits.DynState, slot_i: usize) void {
+    const land = g.nav.snap(d.pt[slot_i]);
+    if (g.fields.spawnTrap(e, team, land, r_trap_radius, r_arm_time, r_trap_dur, d.f[6 + slot_i], .magic, .slow, r_slow_dur, d.f[8 + slot_i], r_trap_tag)) |f_idx| {
+        g.fields.list[f_idx].slot = 3;
+        g.fields.list[f_idx].charge_dur = r_arm_time;
+        g.fields.list[f_idx].fuse_dur = r_fuse_dur;
+    }
+    g.fx(land, .{ .kind = .telegraph_ring, .dur = r_arm_time, .radius = r_trap_radius, .team = team, .color = c.data.hero(.teemo).abilities[3].color });
+    g.emit(.{ .area = .{ .p = land, .dir = d.f[10 + slot_i], .radius = r_trap_radius, .a = &def.abilities[3], .src = e, .variant = 1 } });
+    d.u[6] = countTraps(g, e);
+    d.u[2 + slot_i] = 0;
+}
+
+pub fn modifyBasicAttack(_: *Game, _: Entity, h: *c.comp.Hero, _: Entity) c.kit_api.BasicAttackMod {
+    if (h.rank[2] > 0) {
+        return .{ .hit_style = .bolt_phys, .vfx_slot = 2 };
+    }
+    return .{};
+}
+
 pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *c.comp.Hero, tu: *const c.comp.Unit, _: f32, flags: c.comp.DamageFlags) void {
+    const d = c.dyn(h);
+    if (flags.ability and !flags.proc and !tu.kind.structure()) {
+        const dst_pos = c.posOf(g, dst);
+        for (0..2) |k| {
+            if (d.u[4 + k] == 0) continue;
+            if (!hasTrapAt(g, src, d.pt[2 + k]) and d.pt[2 + k].dist(dst_pos) <= r_trap_radius + tu.radius + 1.0) {
+                d.u[4 + k] = 0;
+                d.perm_f = g.time;
+                g.emit(.{ .area = .{ .p = d.pt[2 + k], .dir = 0, .radius = r_trap_radius, .a = &def.abilities[3], .src = src, .variant = 0 } });
+                break;
+            }
+        }
+    }
     if (!flags.basic or flags.proc or tu.kind.structure() or h.rank[2] == 0) return;
     const b = g.w.get(dst, .buffs) orelse return;
     const st = g.w.get(src, .stats).?.*;
@@ -298,35 +348,54 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .ability = ab,
                 .color = ctx.spell.def.color,
                 .size = 24,
+                .vfx_slot = 0,
+                .vfx_variant = 1,
+                .hit_style = .bolt_magic,
             });
         },
         1 => {
             d.f[3] = w_active_dur;
             if (g.w.get(e, .buffs)) |b| b.remove(.slow);
-            g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = 120, .a = ctx.spell.def, .src = e } });
+            const face = if (g.w.get(e, .pos)) |ps| ps.face else 0;
+            g.emit(.{ .area = .{ .p = pos, .dir = face, .radius = 120, .a = ctx.spell.def, .src = e } });
         },
         3 => {
             syncRCharges(h);
             const r_idx = c.rankIdx(rank, 3);
             const max_r = 600.0 + 150.0 * @as(f32, @floatFromInt(r_idx));
-            const bounce_dist = 350.0 + 100.0 * @as(f32, @floatFromInt(r_idx));
             const delta = ctx.cursor.sub(pos);
             const dir = c.dirTo(pos, ctx.cursor);
-            var land = if (delta.len() > max_r) pos.add(dir.mul(max_r)) else ctx.cursor;
-            for (0..3) |_| {
-                const hit_trap = for (g.fields.list) |f| {
-                    if (f.kind == .trap and f.left > 0 and f.owner.eql(e) and f.p.dist(land) <= r_bounce_trigger) {
-                        break true;
-                    }
-                } else false;
-                if (!hit_trap) break;
-                land = land.add(dir.mul(bounce_dist));
-            }
-            land = g.nav.snap(land);
-            const slow_amt = 0.30 + 0.10 * @as(f32, @floatFromInt(r_idx));
-            const total_dmg = ctx.dmg * 4.0;
-            _ = g.fields.spawnTrap(e, team, land, r_trap_radius, r_arm_time, r_trap_dur, total_dmg, .magic, .slow, r_slow_dur, slow_amt, 0);
-            g.emit(.{ .area = .{ .p = land, .dir = dir.angle(), .radius = r_trap_radius, .a = ctx.spell.def, .src = e } });
+            const land0 = if (delta.len() > max_r) pos.add(dir.mul(max_r)) else ctx.cursor;
+            const dist0 = @max(1.0, pos.dist(land0));
+            const flight_t = std.math.clamp(dist0 / 1200.0, 0.18, 0.50);
+            const slot_i: usize = if (d.u[2] == 0) 0 else if (d.u[3] == 0) 1 else blk: {
+                landTrap(g, e, team, d, 0);
+                break :blk 0;
+            };
+            _ = c.projectile.spawnLinear(g, .{
+                .src = e,
+                .team = team,
+                .start = pos,
+                .dir = dir,
+                .speed = dist0 / flight_t,
+                .range = dist0,
+                .width = 24,
+                .dmg = 0,
+                .ability = ctx.spell.def,
+                .color = ctx.spell.def.color,
+                .size = 24,
+                .blockable = false,
+                .reflectable = false,
+                .no_collide = true,
+                .arc_h = 2.0,
+                .vfx_slot = 3,
+            });
+            d.u[2 + slot_i] = 1;
+            d.pt[slot_i] = land0;
+            d.f[4 + slot_i] = flight_t;
+            d.f[6 + slot_i] = ctx.dmg * 4.0;
+            d.f[8 + slot_i] = 0.30 + 0.10 * @as(f32, @floatFromInt(r_idx));
+            d.f[10 + slot_i] = dir.angle();
         },
         else => {},
     }
@@ -335,6 +404,73 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     syncRCharges(h);
     const d = c.dyn(h);
+
+    // Pending R mushroom throw flight & multi-hop bounces.
+    const team = c.teamOf(g, e);
+    for (0..2) |ti| {
+        if (d.u[2 + ti] == 0) continue;
+        d.f[4 + ti] -= c.dt;
+        if (d.f[4 + ti] > 0) continue;
+        const hit_trap = for (g.fields.list) |f| {
+            if (f.kind == .trap and f.left > 0 and f.owner.eql(e) and f.p.dist(d.pt[ti]) <= r_bounce_trigger) {
+                break true;
+            }
+        } else false;
+        if (hit_trap and d.u[2 + ti] <= 3) {
+            const bdir = Vec2.fromAngle(d.f[10 + ti]);
+            const r_idx = c.rankIdx(@max(@as(u8, 1), h.rank[3]), 3);
+            const bounce_dist = 350.0 + 100.0 * @as(f32, @floatFromInt(r_idx));
+            const next_p = d.pt[ti].add(bdir.mul(bounce_dist));
+            const bflight: f32 = 0.34;
+            _ = c.projectile.spawnLinear(g, .{
+                .src = e,
+                .team = team,
+                .start = d.pt[ti],
+                .dir = bdir,
+                .speed = bounce_dist / bflight,
+                .range = bounce_dist,
+                .width = 24,
+                .dmg = 0,
+                .ability = &def.abilities[3],
+                .color = def.abilities[3].color,
+                .size = 24,
+                .blockable = false,
+                .reflectable = false,
+                .no_collide = true,
+                .arc_h = 1.6,
+                .vfx_slot = 3,
+            });
+            d.pt[ti] = next_p;
+            d.f[4 + ti] = bflight;
+            d.u[2 + ti] += 1;
+        } else {
+            landTrap(g, e, team, d, ti);
+        }
+    }
+
+    // Emit detonation VFX when a tracked fusing trap clears in `fields.tick`, and track newly fusing traps.
+    for (0..2) |k| {
+        if (d.u[4 + k] != 0 and !hasTrapAt(g, e, d.pt[2 + k])) {
+            d.u[4 + k] = 0;
+            d.perm_f = g.time;
+            g.emit(.{ .area = .{ .p = d.pt[2 + k], .dir = 0, .radius = r_trap_radius, .a = &def.abilities[3], .src = e, .variant = 0 } });
+        }
+    }
+    for (g.fields.list) |f| {
+        if (f.kind != .trap or f.left <= 0 or !f.owner.eql(e) or f.tag != r_trap_tag or f.fuse_t <= 0) continue;
+        const tracked = (d.u[4] != 0 and d.pt[2].dist(f.p) < 1.0) or (d.u[5] != 0 and d.pt[3].dist(f.p) < 1.0);
+        if (tracked) continue;
+        for (0..2) |k| {
+            if (d.u[4 + k] == 0) {
+                d.u[4 + k] = 1;
+                d.pt[2 + k] = f.p;
+                break;
+            }
+        }
+    }
+
+    const cur_traps = countTraps(g, e);
+    if (cur_traps < d.u[6]) d.u[6] = cur_traps;
 
     // Element of Surprise AS buff decay.
     if (d.f[1] > 0) {
@@ -453,7 +589,8 @@ test "teemo w grants move speed and slow immunity while e stacks poison" {
     try std.testing.expect(ms_active > ms_passive * 1.15);
     try std.testing.expect(!c.effect.applyCc(g, foe, p, .slow, 2.0, 0.50));
 
-    // Two basic attacks stack E poison burn on foe.
+    // Two basic attacks stack E poison burn on foe and route through E VFX slot.
+    try std.testing.expectEqual(@as(u8, 2), modifyBasicAttack(g, p, g.w.get(p, .hero).?, foe).vfx_slot);
     g.command(p, .{ .attack = foe });
     c.runSim(g, 1.8);
     var burn_dps: f32 = 0;
@@ -463,7 +600,7 @@ test "teemo w grants move speed and slow immunity while e stacks poison" {
     try std.testing.expect(burn_dps >= 59.0);
 }
 
-test "teemo r bounces off existing trap and detonates with slow and damage" {
+test "teemo r launches arcing projectile, bounces off existing trap, telegraphs arming, and detonates with slow and damage" {
     const g = try c.testDuel(.teemo);
     defer g.destroy();
 
@@ -480,12 +617,33 @@ test "teemo r bounces off existing trap and detonates with slow and damage" {
     const h = g.w.get(p, .hero).?;
     h.mp = 500;
     g.command(p, .{ .cast = .{ .slot = 3, .at = first_spot } });
-    c.runSim(g, 0.4);
+    c.runSim(g, 0.35);
+    var saw_arc = false;
+    var pq = g.w.query(&.{.proj});
+    while (pq.next()) |pr| if (pr.get(.proj).src.eql(p) and pr.get(.proj).vfx_slot == 3 and pr.get(.proj).arc_h > 1.0) {
+        saw_arc = true;
+    };
+    try std.testing.expect(saw_arc);
+    c.runSim(g, 0.25);
 
-    // Throw second trap onto first_spot -> bounces +550 to expected_bounce.
+    var saw_telegraph = false;
+    var fq = g.w.query(&.{.fx});
+    while (fq.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring and fr.get(.fx).radius == r_trap_radius) {
+        saw_telegraph = true;
+    };
+    try std.testing.expect(saw_telegraph);
+
+    // Throw second trap onto first_spot -> bounces +550 to expected_bounce, arms, enters 0.22s fuse, and detonates.
     g.command(p, .{ .cast = .{ .slot = 3, .at = first_spot } });
-    c.runSim(g, 1.5);
+    c.runSim(g, 1.9);
+    var saw_fuse = false;
+    for (g.fields.list) |f| if (f.kind == .trap and f.left > 0 and f.owner.eql(p) and f.fuse_t > 0) {
+        saw_fuse = true;
+    };
+    try std.testing.expect(saw_fuse);
+    c.runSim(g, 0.35);
 
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp0 - 200.0);
+    try std.testing.expect(h.kit.dyn.perm_f > 0);
 }

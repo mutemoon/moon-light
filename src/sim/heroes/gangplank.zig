@@ -5,6 +5,7 @@ const comp = c.comp;
 const Game = c.Game;
 const Entity = c.Entity;
 const Vec2 = c.Vec2;
+const style = @import("../../style.zig");
 
 const passive_cd: f32 = 15.0;
 const passive_dur: f32 = 2.0;
@@ -24,11 +25,22 @@ const r_waves: f32 = 12.0;
 // f[2]    : Active Trial by Fire true-damage per second
 // f[3]    : Q kill-looting credit timer (Parrrley projectile)
 // f[4]    : Barrel kill-looting credit timer (Q-detonated Powder Keg)
+// f[5]    : R Cannon Barrage intro telegraph delay before wave 1 lands
+// f[6]    : R Cannon Barrage wave timer accumulator
+// f[7]    : R Cannon Barrage wave interval
+// f[8]    : R Cannon Barrage wave damage
+// f[9]    : Pending Q-to-barrel bullet flight timer
+// f[10]   : Pending Q-to-barrel damage
 // u[0]    : Charges initialized flag (0 -> 1)
 // u[1]    : Pending walk-to-barrel flag (1 = moving toward barrel at pt[0])
+// u[2]    : Trial by Fire ready visual flag (1 = blade aflame)
+// u[3]    : R Cannon Barrage remaining salvo waves
+// u[4]    : Pending Q-to-barrel active flag (1 = bullet in flight toward pt[2])
 // ent[0]  : Active Trial by Fire burn target
 // ent[1]  : Last Q homing target
 // pt[0]   : Target barrel position for pending melee barrel attack
+// pt[1]   : R Cannon Barrage target center
+// pt[2]   : Target barrel position for pending Q barrel shot
 // perm_u  : Silver Serpents count
 
 pub const def: data.HeroDef = .{
@@ -174,6 +186,21 @@ fn cleanseAndHeal(g: *Game, e: Entity, h: *const comp.Hero) void {
     const missing = @max(0.0, hp.max - hp.hp);
     const heal_amt = flat + 0.90 * st.ap + 0.13 * missing;
     _ = c.effect.healUnit(g, e, e, heal_amt);
+    g.emit(.{ .area = .{ .p = c.posOf(g, e), .dir = 0, .radius = 130, .a = &def.abilities[1], .src = e } });
+}
+
+fn spawnBarrageWave(g: *Game, e: Entity, center: Vec2, wave_idx: u8) void {
+    const a = &def.abilities[3];
+    const salvo_n: usize = if (wave_idx % 2 == 0) 3 else 2;
+    const base_ang = @as(f32, @floatFromInt(wave_idx)) * 2.3999632;
+    for (0..salvo_n) |si| {
+        const ang = base_ang + @as(f32, @floatFromInt(si)) * (c.std.math.tau / @as(f32, @floatFromInt(salvo_n)));
+        const frac: f32 = if (si == 0 and wave_idx % 2 == 0) 0.22 else 0.42 + 0.36 * @as(f32, @floatFromInt((si + wave_idx) % 3)) / 2.0;
+        const p = center.add(Vec2.fromAngle(ang).mul(r_radius * frac));
+        const sky_off = Vec2.fromAngle(base_ang + 2.3).mul(160.0);
+        g.fx(p, .{ .kind = .sky_drop, .dur = 0.24, .to = p.add(sky_off), .up = 10.5, .radius = 30, .color = style.vfx_pal.flame });
+        g.emit(.{ .area = .{ .p = p, .dir = ang, .radius = 165, .a = a, .src = e, .variant = 2 } });
+    }
 }
 
 fn armorIgnoreScale(src_st: data.Stats, dst_st: data.Stats) f32 {
@@ -190,9 +217,8 @@ fn detonateKeg(g: *Game, e: Entity, h: *comp.Hero, idx: usize, trigger_dmg: f32,
     const slow_amt: f32 = if (e_rank > 0) 0.40 + 0.10 * @as(f32, @floatFromInt(c.rankIdx(e_rank, 5))) else 0.40;
     const a = &def.abilities[2];
 
-    const bp = g.fields.list[idx].p;
     const start_len = g.damage.items.len;
-    g.fields.detonateBarrel(g, idx, e, trigger_dmg);
+    g.fields.detonateBarrelEx(g, idx, e, trigger_dmg, 0.25, a);
     for (g.damage.items[start_len..]) |*ev| {
         const tu = g.w.get(ev.dst, .unit) orelse continue;
         if (tu.kind == .hero) ev.amount += hero_bonus;
@@ -203,13 +229,11 @@ fn detonateKeg(g: *Game, e: Entity, h: *comp.Hero, idx: usize, trigger_dmg: f32,
         _ = c.effect.applyCc(g, e, ev.dst, .slow, 2.0, slow_amt);
     }
 
-    // Visual burst at detonation site.
-    g.emit(.{ .area = .{ .p = bp, .dir = 0, .radius = e_radius, .a = a, .src = e } });
-
     // Destroying a Powder Keg resets Trial by Fire cooldown and grants its MS burst.
     d.f[0] = 0;
+    d.u[2] = 1;
     grantTrialMs(g, e, h.level);
-    if (via_q) d.f[4] = 0.25;
+    if (via_q) d.f[4] = 0.65;
 }
 
 fn hitBarrel(g: *Game, e: Entity, h: *comp.Hero, idx: usize, trigger_dmg: f32, via_q: bool) void {
@@ -256,6 +280,7 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
     const st = g.w.get(e, .stats).?.*;
 
     d.f[0] = passive_cd;
+    d.u[2] = 0;
     grantTrialMs(g, e, h.level);
 
     const base_true = c.effect.levelLerp(h.level, 50.0, 273.53) + bonusAd(h, st);
@@ -310,8 +335,33 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     ensureCharges(h);
     const d = c.dyn(h);
     if (d.f[0] > 0) d.f[0] = @max(0.0, d.f[0] - c.dt);
+    d.u[2] = if (d.f[0] <= 0) 1 else 0;
     if (d.f[3] > 0) d.f[3] = @max(0.0, d.f[3] - c.dt);
     if (d.f[4] > 0) d.f[4] = @max(0.0, d.f[4] - c.dt);
+
+    // R Cannon Barrage intro telegraph -> active zone + salvo visual waves.
+    const u = g.w.get(e, .unit).?;
+    if (d.f[5] > 0) {
+        d.f[5] = @max(0.0, d.f[5] - c.dt);
+        if (d.f[5] <= 0 and d.u[3] > 0) {
+            g.fields.clearSlot(g, e, 3);
+            if (g.fields.spawnGroundZone(e, u.team, d.pt[1], r_radius, r_dur, d.f[7], d.f[8], .magic)) |idx| {
+                g.fields.list[idx].slot = 3;
+                g.fields.list[idx].tick_acc = d.f[7] - c.dt;
+            }
+            spawnBarrageWave(g, e, d.pt[1], d.u[3]);
+            d.u[3] -= 1;
+            d.f[6] = 0;
+        }
+    } else if (d.u[3] > 0) {
+        const salvo_dt = d.f[7] * 0.5;
+        d.f[6] += c.dt;
+        while (d.f[6] >= salvo_dt and d.u[3] > 0) {
+            d.f[6] -= salvo_dt;
+            spawnBarrageWave(g, e, d.pt[1], d.u[3]);
+            d.u[3] -= 1;
+        }
+    }
 
     // Trial by Fire true-damage DoT tick.
     if (d.f[1] > 0) {
@@ -327,6 +377,18 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                 d.f[1] = 0;
                 d.f[2] = 0;
                 d.ent[0] = .none;
+            }
+        }
+    }
+
+    // Pending Q projectile flight to Powder Keg.
+    if (d.u[4] == 1) {
+        d.f[9] -= c.dt;
+        if (d.f[9] <= 0) {
+            d.u[4] = 0;
+            d.f[9] = 0;
+            if (g.fields.findNearestBarrel(e, d.pt[2], 95.0)) |b_idx| {
+                hitBarrel(g, e, h, b_idx, d.f[10], true);
             }
         }
     }
@@ -348,7 +410,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     }
 
     // Cannon Barrage slow waves (+ Raise Morale ally MS if >= 500 Silver Serpents).
-    const u = g.w.get(e, .unit).?;
     for (g.fields.list) |f| {
         if (f.kind != .ground_zone or f.left <= 0 or !f.owner.eql(e)) continue;
         const enemies = c.effect.queryCircle(g, e, u.team, f.p, f.radius, .{});
@@ -414,8 +475,29 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                         h.item.spellblade_cd = 1.5;
                         barrel_dmg += base_ad * mult;
                     }
-                    g.emit(.{ .shot = .{ .src = e, .p = my_pos, .dir = bp.sub(my_pos).angle() } });
-                    hitBarrel(g, e, h, b_idx, barrel_dmg, true);
+                    const dist = @max(1.0, bp.dist(my_pos));
+                    _ = c.projectile.spawnLinear(g, .{
+                        .src = e,
+                        .team = u.team,
+                        .start = my_pos,
+                        .dir = bp.sub(my_pos),
+                        .speed = q_speed,
+                        .range = dist,
+                        .width = 20,
+                        .dmg = 0,
+                        .flags = .{},
+                        .ability = a,
+                        .vfx_slot = 0,
+                        .color = a.color,
+                        .size = 20,
+                        .blockable = false,
+                        .reflectable = false,
+                        .no_collide = true,
+                    });
+                    d.pt[2] = bp;
+                    d.f[9] = dist / q_speed;
+                    d.f[10] = barrel_dmg;
+                    d.u[4] = 1;
                     return;
                 }
             }
@@ -432,6 +514,8 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     .dmg = q_dmg,
                     .dtype = .physical,
                     .flags = .{ .basic = true, .ability = true, .crit = is_crit },
+                    .ability = a,
+                    .hit_style = a.style,
                     .color = a.color,
                     .size = 20,
                 });
@@ -451,15 +535,24 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const decay: f32 = if (h.level >= 13) 0.5 else if (h.level >= 7) 1.0 else 2.0;
             if (g.fields.spawnBarrel(e, u.team, place_p, e_radius, e_dur, ctx.stats.ad, hp_ticks)) |idx| {
                 g.fields.list[idx].tick_interval = decay;
+                g.fields.list[idx].slot = 2;
             }
         },
         3 => {
-            // R: Cannon Barrage (global 8s zone).
+            // R: Cannon Barrage (0.50s intro telegraph emblem -> global 8s bombardment zone).
             const r_idx = c.rankIdx(r, 3);
             const wave_dmg: f32 = 40.0 + 30.0 * @as(f32, @floatFromInt(r_idx)) + 0.10 * ctx.stats.ap;
-            const wave_count: f32 = if (d.perm_u >= 500) 18.0 else r_waves;
-            _ = g.fields.spawnGroundZone(e, u.team, ctx.cursor, r_radius, r_dur, r_dur / wave_count, wave_dmg, .magic);
-            g.emit(.{ .area = .{ .p = ctx.cursor, .dir = 0, .radius = r_radius, .a = a, .src = e } });
+            const wave_count: u8 = if (d.perm_u >= 500) 18 else @intFromFloat(r_waves);
+            const intro_delay: f32 = 0.50;
+            g.fields.clearSlot(g, e, 3);
+            d.pt[1] = ctx.cursor;
+            d.f[5] = intro_delay;
+            d.f[6] = 0;
+            d.f[7] = r_dur / @as(f32, @floatFromInt(wave_count));
+            d.f[8] = wave_dmg;
+            d.u[3] = wave_count * 2;
+            g.fx(ctx.cursor, .{ .kind = .telegraph_ring, .dur = intro_delay, .radius = r_radius, .team = u.team, .color = style.vfx_pal.flame });
+            g.emit(.{ .area = .{ .p = ctx.cursor, .dir = 0, .radius = r_radius, .a = a, .src = e, .variant = 1 } });
         },
         else => {},
     }
@@ -522,20 +615,43 @@ test "gangplank kit" {
 
     const h = g.w.get(p, .hero).?;
 
-    // E places a barrel with 3 charge bank initialized.
+    // E places a barrel with 3 charge bank initialized and slot 2 assigned.
     g.command(p, .{ .cast = .{ .slot = 2, .at = foe_pos } });
     c.runSim(g, 0.35);
-    try c.std.testing.expect(g.fields.findNearestBarrel(p, foe_pos, 100) != null);
+    const b_idx = g.fields.findNearestBarrel(p, foe_pos, 100) orelse return error.TestUnexpectedResult;
+    try c.std.testing.expectEqual(@as(u8, 2), g.fields.list[b_idx].slot);
     try c.std.testing.expectEqual(@as(u8, 2), h.spell.charges[2].charges);
 
-    // Q shoots the friendly barrel, detonating it and damaging/slowing foe + resetting passive CD.
+    // Q shoots the friendly barrel, flying to it and detonating it + resetting passive CD.
     h.kit.dyn.f[0] = 10.0;
     const hp_before_keg = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 0, .at = foe_pos } });
-    c.runSim(g, 0.35);
+    c.runSim(g, 0.45);
     try c.std.testing.expect(g.fields.findNearestBarrel(p, foe_pos, 100) == null);
     try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_keg);
     try c.std.testing.expectEqual(@as(f32, 0), h.kit.dyn.f[0]);
+
+    // Sequential barrel chain: 2 barrels 400 units apart explode with 0.25s fuse delay.
+    h.cd[0] = 0;
+    h.cd[2] = 0;
+    const keg1_p = start.add(.{ .x = 260, .y = 0 });
+    const keg2_p = start.add(.{ .x = 660, .y = 0 });
+    const chain_foe_p = keg2_p.add(.{ .x = 120, .y = 0 });
+    g.teleport(foe, chain_foe_p);
+    g.command(p, .{ .cast = .{ .slot = 2, .at = keg1_p } });
+    c.runSim(g, 0.35);
+    g.command(p, .{ .cast = .{ .slot = 2, .at = keg2_p } });
+    c.runSim(g, 0.35);
+    const hp_before_chain = g.w.get(foe, .health).?.hp;
+    g.command(p, .{ .cast = .{ .slot = 0, .at = keg1_p } });
+    c.runSim(g, 0.42);
+    // Keg 1 detonated; Keg 2 still racing its 0.25s fuse chain.
+    try c.std.testing.expect(g.fields.findNearestBarrel(p, keg1_p, 100) == null);
+    try c.std.testing.expect(g.fields.findNearestBarrel(p, keg2_p, 100) != null);
+    c.runSim(g, 0.35);
+    try c.std.testing.expect(g.fields.findNearestBarrel(p, keg2_p, 100) == null);
+    try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_chain);
+    g.teleport(foe, foe_pos);
 
     // W cleanses CC and heals.
     g.w.get(p, .health).?.hp = 400;
@@ -546,11 +662,25 @@ test "gangplank kit" {
     try c.std.testing.expect(!g.w.get(p, .buffs).?.has(.slow));
     try c.std.testing.expect(g.w.get(p, .health).?.hp > 400);
 
-    // R Cannon Barrage spawns global ground zone damaging foe across the map.
-    const far_pos = start.add(.{ .x = 2500, .y = 0 });
+    // R Cannon Barrage shows intro telegraph_ring, then spawns slot-3 ground zone damaging foe across the map.
+    const far_pos = start.add(.{ .x = 2000, .y = 1100 });
     g.teleport(foe, far_pos);
     const hp_before_r = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = far_pos } });
-    c.runSim(g, 1.5);
+    c.runSim(g, 0.35);
+    var saw_r_telegraph = false;
+    var fq_r = g.w.query(&.{.fx});
+    while (fq_r.next()) |fr| {
+        const fx = fr.get(.fx);
+        if (fx.kind == .telegraph_ring and fx.radius == r_radius) saw_r_telegraph = true;
+    }
+    try c.std.testing.expect(saw_r_telegraph);
+
+    c.runSim(g, 1.2);
+    var saw_r_zone = false;
+    for (g.fields.list) |fl| {
+        if (fl.kind == .ground_zone and fl.owner.eql(p) and fl.slot == 3) saw_r_zone = true;
+    }
+    try c.std.testing.expect(saw_r_zone);
     try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_r);
 }

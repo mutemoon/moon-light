@@ -1,86 +1,176 @@
 .{
-    .accent = .mist,
+    .primary = .blood,
+    .accent = .ember,
     .textures = .{
-        .{ .name = "scythe_reap", .toon = true, .layers = .{
-            .{ .prim = .{ .crescent = .{ .span = 1.40, .radius = 0.88, .thick = 0.30, .lead = 0.65, .fibres = 16, .hollow = 0.36 } } },
-            .{ .prim = .{ .swing = .{ .fibres = 12, .edge = 0.12, .reach = 0.84, .teeth = 0.14, .hollow = 0.20, .ragged = 0.32 } }, .op = .add, .weight = 0.50 },
-            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.42, .gap = 0.18, .len = 0.82 } }, .op = .add, .scale = 0.86, .weight = 0.38 },
+        .{ .name = "nightmare_grin", .layers = .{
+            .{ .prim = .{ .nightmare_face = .{ .eye_w = 0.14, .eye_h = 0.09, .slant = 0.68, .mouth_w = 0.48, .teeth = 4 } } },
         } },
-        .{ .name = "crow_flock", .toon = true, .layers = .{
-            .{ .prim = .{ .feather_fan = .{ .plumes = 6, .spread = 1.30, .len = 0.86, .width = 0.11 } } },
-            .{ .prim = .{ .smoke = .{ .grow = 0.52, .warp = 0.60, .lumps = 4, .thin = 0.68, .rise = 0.24 } }, .op = .add, .weight = 0.48 },
-            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.66, .chip = 0.26, .long = 0.90 } }, .op = .add, .rot = 0.45, .weight = 0.38 },
-        } },
-        .{ .name = "terror_effigy", .toon = true, .layers = .{
-            .{ .prim = .{ .void_eye = .{ .size = 0.72, .pupil_w = 0.12, .lashes = 8, .iris = 0.30 } } },
-            .{ .prim = .{ .crack = .{ .scale = 5, .radial = 6, .web = 0.54, .width = 0.024 } }, .op = .add, .weight = 0.48 },
-            .{ .prim = .{ .crown = .{ .peaks = 3, .width = 0.74, .jag = 0.38, .gem = false } }, .op = .add, .scale = 0.88, .weight = 0.40 },
+        .{ .name = "storm_shadow", .tile = true, .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.2, .width = 0.65, .hole = 0.04, .fibres = 12 } } },
+            .{ .prim = .{ .smoke = .{ .grow = 0.72, .warp = 0.78, .lumps = 5, .thin = 0.55, .rise = 0.10 } }, .op = .add, .weight = 0.62 },
         } },
         .{ .name = "harvest_drain", .tile_u = true, .toon = true, .layers = .{
-            .{ .prim = .{ .streak = .{ .width = 0.28, .head = 0.20, .tail = 1.65, .fibres = 12, .ragged = 0.34 } } },
-            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.3, .width = 0.44, .hole = 0.20 } }, .op = .add, .weight = 0.50 },
-            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.036, .streaks = 9, .base = 0.60, .film = 0.18 } }, .op = .add, .weight = 0.42 },
+            .{ .prim = .{ .streak = .{ .width = 0.42, .head = 0.20, .tail = 0.80, .fibres = 12, .kink = 0.16, .ragged = 0.24 } } },
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 5, .ny = 2, .sharp = 1.2 } }, .op = .mul, .weight = 0.65 },
+        } },
+        .{ .name = "harvest_pool", .toon = true, .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.4, .width = 0.46, .hole = 0.18, .fibres = 16 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.048, .breaks = 0.32, .ticks = 8, .tick_len = 0.10 } }, .op = .max, .weight = 0.78 },
+        } },
+        .{ .name = "harvest_fin", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 7, .long = 0.90, .short = 0.36, .width = 0.085, .core = 0.22, .jag = 0.28 } } },
+            .{ .prim = .{ .feather_fan = .{ .plumes = 6, .spread = 2.20, .len = 0.64, .width = 0.08 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "scythe_reap", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 0.88, .radius = 0.88, .thick = 0.20, .lead = 0.66, .fibres = 16, .hollow = 0.42, .trail = 0.06 } } },
+            .{ .prim = .{ .crescent = .{ .span = 0.84, .radius = 0.89, .thick = 0.10, .lead = 0.72, .fibres = 10, .hollow = 0.0, .trail = 0.04 } }, .op = .add, .weight = 0.55 },
+        } },
+        .{ .name = "reap_blade", .toon = true, .layers = .{
+            .{ .prim = .{ .swing = .{ .fibres = 12, .edge = 0.12, .reach = 0.88, .teeth = 0.35, .hollow = 0.25, .ragged = 0.28 } } },
+        } },
+        .{ .name = "reap_silencer", .toon = true, .layers = .{
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.10, .outer = 0.88, .halo = 0.0 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.10, .radius = 0.72, .thick = 0.18, .fibres = 10 } }, .op = .add, .weight = 0.42 },
+        } },
+        .{ .name = "crow_proj", .toon = true, .layers = .{
+            .{ .prim = .{ .crow_silhouette = .{ .wingspan = 0.86, .sweep = 0.44, .body = 0.15, .tail = 0.26 } }, .rot = -1.5708, .weight = 0.92 },
         } },
         .{ .name = "crowstorm_veil", .tile_u = true, .toon = true, .layers = .{
-            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.042, .streaks = 13, .base = 0.66, .film = 0.22 } } },
-            .{ .prim = .{ .feather_fan = .{ .plumes = 7, .spread = 1.38, .len = 0.85, .width = 0.10 } }, .op = .add, .weight = 0.52 },
-            .{ .prim = .{ .wind_spiral = .{ .arms = 4, .tight = 2.4, .blades = 3, .gap = 0.22 } }, .op = .add, .weight = 0.44 },
+            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.036, .streaks = 12, .base = 0.28, .film = 0.64 } } },
+            .{ .prim = .{ .crow_silhouette = .{ .wingspan = 0.84, .sweep = 0.36, .body = 0.15, .tail = 0.24 } }, .op = .add, .scale = 0.82, .weight = 0.48 },
+            .{ .prim = .{ .wind_spiral = .{ .arms = 4, .tight = 2.4, .blades = 3, .gap = 0.22 } }, .op = .add, .weight = 0.40 },
+        } },
+        .{ .name = "crowstorm_ring", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.94, .w = 0.016, .breaks = 0.22, .ticks = 10, .tick_len = 0.05, .inner = 0.0, .brush = 0.72 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.91, .w = 0.010, .breaks = 0.44, .ticks = 6, .tick_len = 0.06, .inner = 0.0, .brush = 0.80 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "dread_mist", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.64, .warp = 0.74, .lumps = 4, .thin = 0.64, .rise = 0.26 } } },
+        } },
+        .{ .name = "crow_feathers", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 3, .sharp = 0.95, .chip = 0.20, .long = 2.40 } } },
         } },
         .{ .name = "scare_mask", .tile = true, .layers = .{
-            .{ .prim = .{ .pan = .{ .kind = .grain, .nx = 8, .ny = 6, .sharp = 2.3, .width = 0.08 } } },
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 5, .ny = 3, .sharp = 1.6 } } },
         } },
         .{ .name = "dread_hit", .toon = true, .layers = .{
-            .{ .prim = .{ .crescent = .{ .span = 1.15, .radius = 0.84, .thick = 0.28, .fibres = 14 } } },
-            .{ .prim = .{ .feather_fan = .{ .plumes = 5, .spread = 1.20, .len = 0.82, .width = 0.11 } }, .op = .add, .weight = 0.50 },
-            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.90, .short = 0.42, .jag = 0.34 } }, .op = .add, .weight = 0.46 },
+            .{ .prim = .{ .crescent = .{ .span = 1.18, .radius = 0.84, .thick = 0.28, .fibres = 14 } } },
+            .{ .prim = .{ .feather_fan = .{ .plumes = 5, .spread = 1.20, .len = 0.82, .width = 0.11 } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "hit_spark", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 5, .long = 0.72, .short = 0.32, .width = 0.065, .core = 0.18, .jag = 0.25 } } },
         } },
     },
-    .signature = .{
-        .{ .pt = .chest, .tex = "crow_flock", .count = 3, .orbit_r = 0.94, .up = 0.42, .speed = 1.6, .size = 0.30, .spin = 1.3, .col = .b, .toon = true },
-        .{ .pt = .head, .tex = "terror_effigy", .count = 1, .orbit_r = 0.45, .up = 0.25, .speed = 1.1, .size = 0.26, .spin = 0.9, .col = .b, .toon = true },
+    .signature = .{},
+    .live_vfx = .{
+        // Q fear: compact dark ink swirling mist around head + crisp glowing cyan nightmare face
+        .{ .on_marked_enemies = true, .when_buff = .fear, .pt = .head, .up = 0.18, .tex = "storm_shadow", .shell_kind = .sphere, .r = 0.40, .spin = 3.8, .col = .d, .col2 = .d, .k = 0.48, .a = 0.86, .ink = true, .toon = false, .distort = true, .emit_pk = .smoke, .emit_rate = 10, .emit_size = 0.16, .emit_speed = 0.6, .add = 0.0 },
+        .{ .on_marked_enemies = true, .when_buff = .fear, .pt = .head, .up = 0.20, .tex = "nightmare_grin", .r = 0.34, .pal = .ice, .pal2 = .aqua, .k = 1.38, .a = 0.98, .add = 1.0, .fixed_rot = 0.0, .toon = false },
+        // W channel: pulsing dark-crimson soul siphon vortex at chest + warm amber soul wisps
+        .{ .dyn_u_idx = 5, .dyn_u_val = 1, .dyn_u_ge = true, .pt = .chest, .fwd = 0.22, .tex = "harvest_pool", .shell_kind = .sphere, .r = 0.56, .spin = 3.4, .col = .a, .col2 = .d, .k = 1.05, .a = 0.88, .ink = true, .toon = true, .emit_pk = .smoke, .emit_rate = 14, .emit_size = 0.22, .emit_speed = 1.4, .add = 0.0, .body_glow = 0.55 },
+        .{ .dyn_u_idx = 5, .dyn_u_val = 1, .dyn_u_ge = true, .pt = .chest, .fwd = 0.22, .r = 0.52, .pal = .ember, .col2 = .a, .k = 1.20, .a = 0.80, .add = 1.0, .emit_pk = .glow, .emit_rate = 12, .emit_size = 0.12, .emit_speed = 1.2, .emit_up = 1.1 },
+        // W channel: dark-crimson siphon haze on each tethered enemy
+        .{ .on_marked_enemies = true, .mark_val = 701.0, .pt = .chest, .tex = "dread_mist", .r = 0.44, .spin = 2.6, .col = .d, .col2 = .a, .k = 0.95, .a = 0.72, .toon = true, .emit_pk = .smoke, .emit_rate = 14, .emit_size = 0.20, .emit_speed = 1.2, .add = 0.0 },
+        // R 1.5s channel: dark-ink & crimson swirling vortex shroud + shadow base + body glow
+        .{ .dyn_u_idx = 7, .dyn_u_val = 1, .pt = .ground, .tex = "crowstorm_veil", .shell_kind = .tornado, .r = 0.95, .h = 2.25, .spin = 4.8, .col = .d, .col2 = .a, .k = 0.90, .a = 0.92, .ink = true, .toon = true, .emit_pk = .smoke, .emit_rate = 24, .emit_size = 0.30, .emit_speed = 2.2, .add = 0.0, .body_glow = 0.92 },
+        .{ .dyn_u_idx = 7, .dyn_u_val = 1, .pt = .ground, .tex = "storm_shadow", .decal_kind = .disc, .r = 1.55, .spin = 2.4, .col = .d, .k = 0.75, .a = 0.55, .add = 0.0 },
+        // R 5.0s storm: dark ink shadow floor + sleek thin crimson-ember perimeter ring
+        .{ .dyn_u_idx = 6, .dyn_u_val = 1, .dyn_u_ge = true, .pt = .ground, .tex = "storm_shadow", .decal_kind = .disc, .r = 5.95, .spin = 0.9, .col = .d, .k = 0.70, .a = 0.38, .add = 0.0 },
+        .{ .dyn_u_idx = 6, .dyn_u_val = 1, .dyn_u_ge = true, .pt = .ground, .decal_kind = .ring, .r = 6.0, .h = 0.11, .col = .a, .col2 = .b, .k = 1.05, .a = 0.72, .add = 1.0 },
+        // R 5.0s storm: inner drifting dark ink mist (non-additive) + subtle warm ember sparks
+        .{ .dyn_u_idx = 6, .dyn_u_val = 1, .dyn_u_ge = true, .pt = .ground, .up = 0.35, .tex = "dread_mist", .r = 4.6, .col = .d, .col2 = .a, .a = 0.52, .add = 0.0, .emit_pk = .smoke, .emit_rate = 22, .emit_size = 0.58, .emit_speed = 1.5 },
+        .{ .dyn_u_idx = 6, .dyn_u_val = 1, .dyn_u_ge = true, .pt = .ground, .up = 0.45, .r = 4.8, .col = .b, .col2 = .a, .k = 1.15, .a = 0.72, .add = 1.0, .emit_pk = .spark, .emit_rate = 14, .emit_size = 0.09, .emit_speed = 1.8 },
     },
     .skills = .{
+        // Q: 恐惧 (Terrify) — dark-ink/crimson crow silhouette + feather trail -> dark mist burst & upright cyan nightmare face
         .{
             .cast = .{
-                .{ .what = .stamp, .r = 0.95, .fwd = 1.6, .dur = 0.28, .tex = "terror_effigy", .col = .b, .a = 0.72, .k = 1.0, .toon = true },
+                .{ .what = .flash, .pt = .grip, .r = 0.24, .dur = 0.22, .col = .b, .col2 = .a, .k = 1.20, .a = 0.80 },
+                .{ .what = .emit, .pt = .grip, .pk = .smoke, .count = 4, .jitter = 0.16, .speed = .{ 0.8, 1.8 }, .s0 = 0.14, .s1 = 0.28, .add = 0, .tex = "dread_mist", .col = .d, .col2 = .a, .a = 0.78, .ramp = .smoke },
             },
-            .proj = .{ .tex = "terror_effigy", .mask = "scare_mask", .shell_kind = .sphere, .r = 0.48, .spin = 2.4, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.46, .trail_l = 1.5 },
+            .release = .{
+                .{ .what = .emit, .pt = .chest, .fwd = 0.30, .pk = .sliver, .count = 6, .jitter = 0.16, .speed = .{ 2.4, 4.8 }, .s0 = 0.15, .s1 = 0.05, .add = 0, .tex = "crow_feathers", .col = .d, .col2 = .a, .a = 0.88 },
+                .{ .what = .emit, .pt = .chest, .fwd = 0.30, .pk = .smoke, .count = 5, .jitter = 0.18, .speed = .{ 1.2, 2.6 }, .s0 = 0.20, .s1 = 0.40, .add = 0, .tex = "dread_mist", .col = .d, .col2 = .a, .a = 0.82, .ramp = .smoke },
+            },
+            .proj = .{ .tex = "crow_proj", .shell_kind = .flat_quad, .r = 1.15, .h = 1.35, .spin = 0.0, .ink = true, .toon = true, .col = .d, .col2 = .a, .k = 1.00, .a = 0.98, .trail_w = 0.22, .trail_l = 1.2, .trail_strip = false, .emit_pk = .sliver, .emit_tex = "crow_feathers" },
             .on_hit = .{
-                .{ .what = .emit, .pk = .smoke, .count = 10, .jitter = 0.46, .speed = .{ 2.0, 4.5 }, .s0 = 0.24, .a = 0.74, .k = 1.0, .tex = "crow_flock", .col = .b, .ramp = .smoke },
-                .{ .what = .stamp, .r = 0.90, .dur = 0.50, .tex = "terror_effigy", .col = .b, .a = 0.72, .k = 1.0, .toon = true },
+                .{ .what = .sprite, .pt = .chest, .r = 0.82, .dur = 0.22, .tex = "dread_hit", .col = .d, .col2 = .d, .a = 0.92, .add = 0, .toon = true, .ramp = .strike },
+                .{ .what = .sprite, .pt = .chest, .r = 0.62, .dur = 0.16, .tex = "dread_hit", .col = .a, .col2 = .d, .a = 0.68, .k = 0.95, .add = 0, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .at = 0.01, .pt = .chest, .pk = .spark, .radial = true, .count = 5, .speed = .{ 2.0, 3.8 }, .s0 = 0.10, .s1 = 0.03, .stretch = 0.05, .col = .a, .col2 = .d, .k = 1.25, .a = 0.82 },
+                .{ .what = .emit, .at = 0.02, .pt = .chest, .pk = .smoke, .count = 10, .jitter = 0.26, .speed = .{ 1.2, 2.6 }, .s0 = 0.24, .s1 = 0.48, .add = 0, .a = 0.90, .k = 0.85, .tex = "dread_mist", .col = .d, .col2 = .a, .ramp = .smoke },
+                .{ .what = .emit, .at = 0.02, .pt = .chest, .pk = .sliver, .radial = true, .count = 8, .speed = .{ 2.2, 4.2 }, .s0 = 0.16, .s1 = 0.05, .add = 0, .tex = "crow_feathers", .col = .d, .col2 = .a, .a = 0.88 },
             },
         },
+        // W: 丰收祝福 (Bountiful Harvest) — crimson radial surge -> thick black-cored crimson drain tethers -> radial spike final burst
         .{
             .cast = .{
-                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.3, .h = 0.45, .dur = 0.28, .tex = "harvest_drain", .col = .b, .a = 0.70, .k = 1.0, .toon = true },
+                .{ .what = .emit, .pt = .chest, .pk = .smoke, .count = 4, .jitter = 0.20, .speed = .{ 0.8, 2.0 }, .s0 = 0.14, .s1 = 0.28, .add = 0, .tex = "dread_mist", .col = .d, .col2 = .a, .a = 0.74, .ramp = .smoke },
             },
             .release = .{
-                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.54, .h = 2.4, .h_mul = 0.65, .dur = 0.55, .tex = "harvest_drain", .mask = "scare_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.78, .k = 1.04 },
+                .{ .what = .sprite, .pt = .chest, .r = 1.75, .dur = 0.28, .tex = "harvest_fin", .col = .d, .col2 = .d, .a = 0.92, .add = 0, .ramp = .strike },
+                .{ .what = .sprite, .pt = .chest, .r = 1.55, .dur = 0.24, .tex = "harvest_fin", .col = .a, .col2 = .d, .a = 0.92, .k = 1.35, .ramp = .strike },
+                .{ .what = .emit, .pt = .chest, .pk = .sliver, .radial = true, .count = 14, .speed = .{ 4.8, 8.8 }, .s0 = 0.20, .s1 = 0.06, .add = 0, .tex = "crow_feathers", .col = .d, .col2 = .a, .k = 1.10, .a = 0.90 },
+                .{ .what = .emit, .pt = .chest, .pk = .smoke, .radial = true, .count = 10, .speed = .{ 3.5, 7.0 }, .s0 = 0.22, .s1 = 0.44, .add = 0, .tex = "dread_mist", .col = .d, .col2 = .a, .a = 0.84, .ramp = .smoke },
+                .{ .what = .emit, .pt = .chest, .pk = .spark, .radial = true, .count = 10, .speed = .{ 4.2, 7.6 }, .s0 = 0.12, .s1 = 0.03, .stretch = 0.06, .col = .a, .col2 = .d, .k = 1.30, .a = 0.88 },
+                .{ .what = .light, .pt = .chest, .r = 4.0, .dur = 0.28, .col = .a, .k = 1.30 },
             },
-            .field = .{ .tex = "harvest_drain", .mask = "scare_mask", .shell_kind = .ring_band, .ground_tex = "terror_effigy", .h = 1.7, .spin = 1.3, .scroll = .{ 1.2, 0.3 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .d },
+            .tether = .{ .tex = "harvest_drain", .col = .a, .col2 = .a, .col3 = .b, .k = 1.15, .r = 0.25, .ink = true, .dark_core = true, .core_k = 1.0, .endpoint_rings = false, .src_pt = .chest, .dst_y = 1.0, .scroll = .{ 2.4, 0.2 }, .mscale = 1.2, .toon = true, .distort = true, .emit_tex = "dread_mist", .reverse_flow = true },
+            .area = .{
+                .{ .what = .stamp, .dk = .disc, .r = 1.20, .dur = 0.30, .col = .d, .a = 0.58, .add = 0, .height = 0.05 },
+                .{ .what = .sprite, .pt = .ground, .up = 0.95, .r = 1.55, .dur = 0.28, .erode = 0.35, .tex = "harvest_fin", .col = .d, .col2 = .d, .a = 0.94, .add = 0, .ramp = .strike },
+                .{ .what = .emit, .pt = .ground, .up = 0.95, .pk = .sliver, .radial = true, .count = 16, .speed = .{ 4.4, 8.4 }, .s0 = 0.24, .s1 = 0.07, .add = 0, .tex = "crow_feathers", .col = .d, .col2 = .a, .a = 0.92 },
+                .{ .what = .sprite, .at = 0.04, .pt = .ground, .up = 0.95, .r = 1.15, .dur = 0.26, .erode = 0.35, .tex = "harvest_fin", .col = .a, .col2 = .d, .a = 0.94, .k = 1.40, .ramp = .bloom },
+                .{ .what = .light, .at = 0.04, .pt = .ground, .up = 0.95, .r = 3.2, .dur = 0.22, .col = .a, .k = 1.30 },
+                .{ .what = .emit, .at = 0.04, .pt = .ground, .up = 0.95, .pk = .smoke, .count = 10, .jitter = 0.28, .speed = .{ 1.2, 2.8 }, .s0 = 0.30, .s1 = 0.62, .add = 0, .tex = "dread_mist", .col = .d, .col2 = .a, .a = 0.88, .ramp = .smoke },
+            },
+            .on_hit = .{
+                .{ .what = .emit, .pt = .chest, .pk = .smoke, .count = 2, .jitter = 0.16, .speed = .{ 0.4, 1.0 }, .s0 = 0.14, .s1 = 0.24, .add = 0, .tex = "dread_mist", .col = .a, .col2 = .d, .a = 0.52, .ramp = .smoke },
+            },
         },
+        // E: 收割 (Reap) — 0.40s pullback scythe glint -> crisp crescent blade + crimson-to-dark ground crescent scar aligned to telegraph
         .{
             .cast = .{
-                .{ .what = .stamp, .r = 1.1, .r_mul = 0.85, .fwd = 2.0, .dur = 0.24, .tex = "scythe_reap", .col = .b, .a = 0.68, .k = 0.98, .toon = true },
+                .{ .what = .sprite, .at = 0.04, .pt = .weapon_tip, .r = 0.36, .dur = 0.35, .tex = "reap_silencer", .col = .a, .col2 = .b, .a = 0.88, .k = 1.35, .toon = true },
+                .{ .what = .emit, .pt = .weapon_tip, .pk = .smoke, .count = 3, .jitter = 0.14, .speed = .{ 0.6, 1.6 }, .s0 = 0.12, .s1 = 0.24, .add = 0, .tex = "dread_mist", .col = .d, .col2 = .a, .a = 0.70, .ramp = .smoke },
             },
             .release = .{
-                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 2.0, .h = 0.55, .fwd = 1.8, .dur = 0.30, .tex = "scythe_reap", .mask = "scare_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .a = 0.80, .k = 1.05, .ramp = .strike },
+                .{ .what = .emit, .pt = .weapon_tip, .pk = .sliver, .count = 5, .speed = .{ 2.0, 4.2 }, .s0 = 0.14, .s1 = 0.05, .add = 0, .tex = "crow_feathers", .col = .d, .col2 = .a, .a = 0.82 },
             },
             .area = .{
-                .{ .what = .stamp, .r = 1.1, .r_mul = 0.85, .dur = 0.55, .tex = "terror_effigy", .col = .b, .a = 0.72, .k = 1.02, .toon = true },
+                .{ .what = .sweep, .pt = .ground, .fwd = -1.27, .r = 1.10, .r_mul = 1.00, .dur = 0.72, .tex = "scythe_reap", .col = .a, .col2 = .d, .k = 1.15, .a = 0.90, .add = 0, .ramp = .mark },
+                .{ .what = .shell, .shell_kind = .blade, .pt = .ground, .fwd = -2.60, .up = 0.08, .r = 0.80, .r_mul = 1.00, .h = 0.45, .half = 0.85, .tilt = 0.04, .dur = 0.44, .s0 = 0.95, .tex = "reap_blade", .ink = true, .toon = true, .col = .d, .col2 = .d, .a = 0.88, .k = 0.80, .ramp = .mark },
+                .{ .what = .shell, .shell_kind = .blade, .pt = .ground, .fwd = -2.60, .up = 0.16, .r = 0.80, .r_mul = 1.00, .h = 0.36, .half = 0.85, .tilt = 0.06, .dur = 0.24, .s0 = 0.95, .tex = "reap_blade", .mask = "scare_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .d, .a = 0.96, .k = 1.35, .ramp = .strike },
+                .{ .what = .sprite, .pt = .ground, .up = 0.18, .r = 0.92, .dur = 0.24, .tex = "reap_silencer", .col = .a, .col2 = .d, .a = 0.88, .k = 1.30, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .at = 0.03, .pk = .sliver, .count = 8, .jitter = 0.45, .speed = .{ 2.2, 4.6 }, .s0 = 0.18, .s1 = 0.06, .add = 0, .tex = "crow_feathers", .col = .d, .col2 = .a, .a = 0.86 },
+                .{ .what = .emit, .at = 0.04, .pk = .smoke, .count = 6, .jitter = 0.50, .flat = true, .speed = .{ 1.2, 2.8 }, .s0 = 0.24, .s1 = 0.48, .add = 0, .tex = "dread_mist", .col = .d, .col2 = .a, .a = 0.80, .ramp = .smoke },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.64, .dur = 0.18, .tex = "dread_hit", .col = .a, .col2 = .d, .a = 0.72, .k = 1.05, .add = 0, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .pt = .chest, .pk = .sliver, .count = 4, .jitter = 0.20, .speed = .{ 2.0, 4.0 }, .s0 = 0.14, .s1 = 0.05, .add = 0, .tex = "crow_feathers", .col = .d, .col2 = .a, .a = 0.80 },
             },
         },
+        // R: 乌鸦风暴 (Crowstorm) — 1.5s dark ink shroud + pre-blink flare -> blink burst -> 5s dark shadow floor + thin ember rim + orbiting ink crows
         .{
             .cast = .{
-                .{ .what = .afterimage, .after_count = 2, .dur = 0.36, .col = .b, .a = 0.70 },
-                .{ .what = .stamp, .r = 1.3, .r_mul = 0.90, .dur = 0.50, .tex = "terror_effigy", .col = .b, .a = 0.72, .k = 1.0, .toon = true },
+                .{ .what = .sprite, .at = 1.30, .pt = .chest, .r = 1.45, .dur = 0.22, .tex = "harvest_fin", .col = .a, .col2 = .b, .a = 0.88, .k = 1.15, .toon = true, .ramp = .strike },
+                .{ .what = .sprite, .at = 1.35, .pt = .chest, .r = 1.10, .dur = 0.16, .tex = "dread_hit", .col = .a, .col2 = .d, .a = 0.88, .k = 1.15, .add = 0, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .at = 1.36, .pt = .chest, .pk = .smoke, .count = 8, .jitter = 0.30, .speed = .{ 1.4, 3.2 }, .s0 = 0.24, .s1 = 0.50, .add = 0, .tex = "dread_mist", .col = .d, .col2 = .a, .a = 0.84, .ramp = .smoke },
+                .{ .what = .light, .at = 1.36, .pt = .chest, .r = 4.4, .dur = 0.20, .col = .a, .k = 1.25 },
+                .{ .what = .afterimage, .at = 1.38, .dur = 0.24, .col = .a, .after_count = 1 },
             },
-            .field = .{ .tex = "crowstorm_veil", .mask = "scare_mask", .shell_kind = .tornado, .ground_tex = "crowstorm_veil", .h = 3.4, .spin = 2.4, .scroll = .{ 1.6, 0.4 }, .mscale = 2.0, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .d },
+            .release = .{},
+            .field = .{ .tex = "crowstorm_veil", .mask = "scare_mask", .shell_kind = null, .ground_tex = "", .h = 0.75, .spin = 2.8, .scroll = .{ 2.2, 0.35 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .d, .col2 = .a, .k = 0.72, .ink_ground = true, .perimeter_ring = false, .orbit_emit = true, .orbit_flat = true, .emit_add = 0.0, .orbit_count = 16, .orbit_speed = 4.0, .emit_size = 0.62, .emit_tex = "crow_proj" },
             .area = .{
-                .{ .what = .emit, .pk = .sliver, .count = 16, .jitter = 0.50, .speed = .{ 2.8, 6.2 }, .s0 = 0.24, .a = 0.76, .k = 1.04, .tex = "crow_flock", .col = .b },
-                .{ .what = .shock, .r = 3.6, .dur = 0.38, .col = .b, .a = 0.74, .k = 1.04, .shake = 0.32 },
+                .{ .what = .stamp, .dk = .disc, .r = 0.0, .r_mul = 1.0, .dur = 0.45, .col = .d, .a = 0.48, .add = 0, .height = 0.04 },
+                .{ .what = .stamp, .r = 0.0, .r_mul = 1.0, .dur = 0.36, .tex = "crowstorm_ring", .col = .a, .col2 = .b, .a = 0.86, .k = 1.25, .shake = 0.35, .toon = true, .ramp = .strike },
+                .{ .what = .light, .pt = .chest, .r = 6.2, .dur = 0.40, .col = .a, .k = 1.25 },
+                .{ .what = .emit, .at = 0.02, .pk = .sliver, .radial = true, .count = 16, .jitter = 0.75, .speed = .{ 3.8, 7.6 }, .up_vel = 2.0, .s0 = 0.38, .s1 = 0.16, .add = 0, .a = 0.94, .k = 0.85, .tex = "crow_proj", .col = .d, .col2 = .a },
+                .{ .what = .emit, .at = 0.03, .pk = .smoke, .count = 20, .jitter = 2.40, .flat = true, .speed = .{ 1.8, 4.2 }, .up_vel = 0.9, .s0 = 0.48, .s1 = 0.90, .add = 0, .tex = "dread_mist", .col = .d, .col2 = .a, .a = 0.88, .ramp = .smoke },
+            },
+            .on_hit = .{
+                .{ .what = .emit, .pt = .chest, .pk = .sliver, .count = 3, .jitter = 0.20, .speed = .{ 1.8, 3.6 }, .s0 = 0.14, .s1 = 0.05, .add = 0, .tex = "crow_feathers", .col = .d, .col2 = .a, .a = 0.72 },
             },
         },
     },
-    .hit = .{ .tex = "dread_hit", .slash_tex = "scythe_reap", .scale = 1.15, .toon = true, .col = .b },
+    .hit = .{ .tex = "hit_spark", .slash_tex = "scythe_reap", .scale = 0.65, .toon = true, .col = .a, .k = 0.90 },
 }

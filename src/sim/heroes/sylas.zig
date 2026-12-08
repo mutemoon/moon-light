@@ -1,5 +1,6 @@
 //! Clean-room kit implementation for Sylas (the Unshackled).
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 const data = c.data;
 const comp = c.comp;
 const Game = c.Game;
@@ -14,12 +15,16 @@ const passive_cleave_radius: f32 = 325.0;
 
 const q_detonate_delay: f32 = 0.60;
 const q_detonate_radius: f32 = 180.0;
+const q_lash_offset: f32 = 65.0;
+const q_lash_half_w: f32 = 48.0;
 
 const w_heal_min_frac: f32 = 0.40;
 const w_cursor_snap_radius: f32 = 320.0;
+const w_dash_max_wait: f32 = 0.35;
 
 const e_recast_window: f32 = 3.5;
 const e_shield_dur: f32 = 2.5;
+const e2_windup: f32 = 0.12;
 const e2_range: f32 = 800.0;
 const e2_speed: f32 = 1600.0;
 const e2_width: f32 = 65.0;
@@ -28,23 +33,28 @@ const e2_pull_dist: f32 = 120.0;
 
 const r_steal_range: f32 = 950.0;
 const r_steal_dur: f32 = 90.0;
+const r_tether_speed: f32 = 2600.0;
 
-const q_detonate_def: data.Ability = .{
-    .name = "锁链交爆",
-    .desc = "锁链交汇处引爆造成高额魔法伤害",
-    .kind = .zone,
-    .style = .zone_magic,
-    .cd = 0,
-    .mana = 0,
-    .dtype = .magic,
-    .radius = q_detonate_radius,
-    .cc = .slow,
-    .cc_amt = 0.30,
-    .cc_dur = 1.0,
-};
+// DynState slot indices for Sylas kit.
+const u_q_detonate: usize = 0;
+const u_r_stolen: usize = 1;
+const u_w_pending: usize = 2;
+const u_q_telegraph: usize = 3;
+const u_e2_windup: usize = 4;
+const u_r_siphon: usize = 5;
+const u_e2_pull: usize = 6;
+
+const f_q_det_t: usize = 0;
+const f_r_cd: usize = 1;
+const f_q_det_dmg: usize = 2;
+const f_q_det_dir: usize = 3;
+const f_w_dmg: usize = 4;
+const f_w_wait: usize = 5;
+const f_e2_t: usize = 6;
+const f_r_siphon_t: usize = 7;
 
 const e2_chain_def: data.Ability = .{
-    .name = "强掳锁链",
+    .name = "潜逃 / 强掳",
     .desc = "锁链命中首位敌人将其拉近并眩晕",
     .kind = .bolt,
     .style = .bolt_magic,
@@ -127,14 +137,14 @@ pub const def: data.HeroDef = .{
             .range = 400,
             .radius = 150,
             .speed = 1500,
-            .windup = 0.12,
+            .windup = 0.10,
             .recover = 0.10,
         },
         .{
             .name = "潜逃 / 强掳",
             .desc = "一段短距冲刺并获得护盾；二段掷出锁链拉近自己与首位命中敌人并眩晕。",
             .kind = .special,
-            .style = .dash_strike,
+            .style = .bolt_magic,
             .cd = 13,
             .cd_per = 1.0,
             .mana = 40,
@@ -145,7 +155,7 @@ pub const def: data.HeroDef = .{
             .range = 400,
             .radius = e2_width,
             .speed = 1350,
-            .windup = 0.10,
+            .windup = 0.08,
             .recover = 0.08,
             .cc = .stun,
             .cc_dur = e2_stun_dur,
@@ -232,20 +242,145 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         h.cd_max[2] = full_cd;
     }
 
+    // Emit twin converging Q telegraph lines once during cast windup.
+    if (h.cast.slot == 0 and h.cast.t > 0 and !h.cast.is_override) {
+        if (d.u[u_q_telegraph] == 0) {
+            d.u[u_q_telegraph] = 1;
+            const pos = c.posOf(g, e);
+            const a = &def.abilities[0];
+            const dir = c.dirTo(pos, h.cast.at);
+            const perp = Vec2.init(-dir.y, dir.x);
+            const reach_len = @min(pos.dist(h.cast.at), a.range);
+            const target_pt = pos.add(dir.mul(reach_len));
+            const left_start = pos.add(perp.mul(q_lash_offset));
+            const right_start = pos.sub(perp.mul(q_lash_offset));
+            const l_delta = target_pt.sub(left_start);
+            const r_delta = target_pt.sub(right_start);
+            const team = c.teamOf(g, e);
+            const dur = h.cast.t;
+            g.fx(left_start, .{
+                .kind = .telegraph_rect,
+                .dur = dur,
+                .radius = l_delta.len(),
+                .width = 16.0,
+                .dir = l_delta.angle(),
+                .to = target_pt,
+                .team = team,
+                .color = style.gold,
+            });
+            g.fx(right_start, .{
+                .kind = .telegraph_rect,
+                .dur = dur,
+                .radius = r_delta.len(),
+                .width = 16.0,
+                .dir = r_delta.angle(),
+                .to = target_pt,
+                .team = team,
+                .color = style.gold,
+            });
+        }
+    } else {
+        d.u[u_q_telegraph] = 0;
+    }
+
+    // Resolve delayed Q intersection detonation.
+    if (d.u[u_q_detonate] != 0) {
+        d.f[f_q_det_t] -= c.dt;
+        if (d.f[f_q_det_t] <= 0) {
+            d.u[u_q_detonate] = 0;
+            resolveQDetonation(g, e, d);
+        }
+    }
+
+    // Resolve W Kingslayer strike & heal upon dash arrival.
+    if (d.u[u_w_pending] != 0) {
+        d.f[f_w_wait] -= c.dt;
+        const pos = c.posOf(g, e);
+        const u = g.w.get(e, .unit);
+        const m = g.w.get(e, .mover);
+        var arrived = (m == null or m.?.dash_t <= 0) or d.f[f_w_wait] <= 0;
+        if (!arrived and !d.ent[1].isNone()) {
+            if (g.aliveUnit(d.ent[1])) |tu| {
+                const my_r = if (u) |uu| uu.radius else 35.0;
+                if (pos.dist(c.posOf(g, d.ent[1])) <= my_r + tu.radius + 55.0) arrived = true;
+            } else {
+                arrived = true;
+            }
+        }
+        if (arrived) resolveWKingslayer(g, e, d);
+    }
+
+    // Fire E2 chain projectile after brief throw windup.
+    if (d.u[u_e2_windup] != 0) {
+        d.f[f_e2_t] -= c.dt;
+        if (d.f[f_e2_t] <= 0) {
+            d.u[u_e2_windup] = 0;
+            launchE2Chain(g, e, h, d);
+        }
+    }
+
     // Clear stale E2 projectile handle once it has despawned.
     if (!d.ent[0].isNone() and g.w.get(d.ent[0], .proj) == null) {
         d.ent[0] = .none;
     }
 
+    // Clear visual E2 pull tether and emit impact burst when Sylas arrives at target.
+    if (d.u[u_e2_pull] != 0) {
+        const m = g.w.get(e, .mover);
+        if (m == null or m.?.dash_t <= 0) {
+            d.u[u_e2_pull] = 0;
+            g.fields.clearSlot(g, e, 2);
+            const sp = c.posOf(g, e);
+            g.emit(.{ .area = .{
+                .p = d.pt[3],
+                .dir = sp.sub(d.pt[3]).angle(),
+                .radius = e2_width,
+                .a = &def.abilities[2],
+                .src = e,
+                .variant = 2,
+            } });
+        }
+    }
+
+    // Trigger R1 Hijack target impact & return siphon beam when visual tether reaches target.
+    if (d.u[u_r_siphon] != 0) {
+        d.f[f_r_siphon_t] -= c.dt;
+        if (d.ent[2].isNone() or g.w.get(d.ent[2], .proj) == null or d.f[f_r_siphon_t] <= 0) {
+            d.u[u_r_siphon] = 0;
+            d.ent[2] = .none;
+            if (g.aliveUnit(d.ent[3]) != null) {
+                const tp = c.posOf(g, d.ent[3]);
+                const sp = c.posOf(g, e);
+                const seg = sp.sub(tp);
+                g.emit(.{ .area = .{
+                    .p = tp,
+                    .dir = seg.angle(),
+                    .radius = @max(seg.len(), 155.0),
+                    .a = &def.abilities[3],
+                    .src = e,
+                    .variant = 1,
+                } });
+                g.emit(.{ .area = .{
+                    .p = sp,
+                    .dir = seg.angle() + std.math.pi,
+                    .radius = 120.0,
+                    .a = &def.abilities[3],
+                    .src = e,
+                    .variant = 2,
+                } });
+            }
+            d.ent[3] = .none;
+        }
+    }
+
     // Once stolen R is consumed or expires, apply Hijack cooldown.
-    if (d.u[1] != 0 and !h.spell.overrides[3].active) {
-        d.u[1] = 0;
-        const cd = @max(h.cd[3], d.f[1]);
+    if (d.u[u_r_stolen] != 0 and !h.spell.overrides[3].active) {
+        d.u[u_r_stolen] = 0;
+        const cd = @max(h.cd[3], d.f[f_r_cd]);
         h.cd[3] = cd;
         h.cd_max[3] = @max(1.0, cd);
-        d.f[1] = 0;
+        d.f[f_r_cd] = 0;
     }
-    _ = e;
 }
 
 pub fn stats(h: *const comp.Hero, s: *data.Stats) void {
@@ -296,7 +431,7 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
             .style = .cleave,
         });
     }
-    g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = passive_cleave_radius, .a = &def.abilities[0], .src = e } });
+    g.fx(pos, .{ .kind = .ring, .dur = 0.25, .radius = passive_cleave_radius, .color = def.abilities[0].color });
 }
 
 pub fn canCast(g: *Game, e: Entity, h: *const comp.Hero, slot: u8, cursor: ?Vec2) bool {
@@ -321,7 +456,9 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
     h.cd_max[2] = cd;
     h.queued = null;
     h.recall = 0;
+    h.cast_lock = e2_windup;
 
+    if (g.w.get(e, .mover)) |m| c.movement.stop(m);
     const pos = g.w.get(e, .pos).?;
     const u = g.w.get(e, .unit).?;
     u.reveal = 1.2;
@@ -329,7 +466,26 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
     pos.face = dir.angle();
     grantPassiveStack(h);
 
-    const dmg = a.damage(rank, st);
+    d.u[u_e2_windup] = 1;
+    d.f[f_e2_t] = e2_windup;
+    d.pt[2] = cursor;
+
+    g.emit(.{ .area = .{ .p = pos.p, .dir = pos.face, .radius = e2_width, .a = a, .src = e, .variant = 1 } });
+    return true;
+}
+
+fn launchE2Chain(g: *Game, e: Entity, h: *comp.Hero, d: *c.kits.DynState) void {
+    if (g.aliveUnit(e) == null) return;
+    if (g.w.get(e, .buffs)) |b| if (c.effect.blocksCast(b)) return;
+    const pos = g.w.get(e, .pos) orelse return;
+    const u = g.w.get(e, .unit) orelse return;
+    const st = g.w.get(e, .stats) orelse return;
+    const rank = @max(1, h.rank[2]);
+    const a = &def.abilities[2];
+    const dir = c.dirTo(pos.p, d.pt[2]);
+    pos.face = dir.angle();
+    g.emit(.{ .release = .{ .src = e, .slot = 2, .p = pos.p, .dir = pos.face, .a = a } });
+    const dmg = a.damage(rank, st.*);
     const start = pos.p.add(dir.mul(u.radius));
     d.ent[0] = c.projectile.spawnLinear(g, .{
         .src = e,
@@ -345,8 +501,6 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
         .ability = &e2_chain_def,
         .color = a.color,
     });
-    g.emit(.{ .release = .{ .src = e, .slot = 2, .p = pos.p, .dir = pos.face, .a = a } });
-    return true;
 }
 
 pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *const comp.Unit, dealt: f32, flags: comp.DamageFlags) void {
@@ -375,6 +529,15 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
         .speed = 1800.0,
         .wall_mode = .cross_if_landable,
     });
+    const pull_dur = if (g.w.get(src, .mover)) |m| @max(m.dash_t, 0.12) else 0.25;
+    g.fields.clearSlot(g, src, 2);
+    if (g.fields.spawnTether(src, dst, c.teamOf(g, src), sylas_pos, e2_range + 400.0, pull_dur + 0.05, 0, .magic)) |fidx| {
+        g.fields.list[fidx].slot = 2;
+        g.fields.list[fidx].resolve_pull = false;
+        g.fields.list[fidx].follow_owner = true;
+    }
+    d.u[u_e2_pull] = 1;
+    d.pt[3] = dst_pos;
     c.effect.displaceUnit(g, dst, sylas_pos, -e2_pull_dist);
     _ = c.effect.applyCc(g, src, dst, .stun, e2_stun_dur, 0);
 }
@@ -389,27 +552,27 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     const u = g.w.get(e, .unit) orelse return;
 
     switch (ctx.slot) {
-        0 => castQ(g, e, u.team, pos, ctx.cursor, a, rank, ctx.dmg, ctx.stats),
-        1 => castW(g, e, pos, ctx.cursor, a, rank, ctx.dmg, ctx.stats),
+        0 => castQ(g, e, h, u.team, pos, ctx.cursor, a, rank, ctx.dmg, ctx.stats),
+        1 => castW(g, e, h, pos, ctx.cursor, a, rank, ctx.dmg, ctx.stats),
         2 => castE1(g, e, h, pos, ctx.cursor, a, rank, ctx.stats),
         3 => castR(g, e, h, ctx.cursor, a, rank, ctx.stats),
         else => {},
     }
 }
 
-fn castQ(g: *Game, e: Entity, team: u8, pos: Vec2, cursor: Vec2, a: *const data.Ability, rank: u8, dmg: f32, st: data.Stats) void {
+fn castQ(g: *Game, e: Entity, h: *comp.Hero, team: u8, pos: Vec2, cursor: Vec2, a: *const data.Ability, rank: u8, dmg: f32, st: data.Stats) void {
     const dir = c.dirTo(pos, cursor);
     const perp = Vec2.init(-dir.y, dir.x);
     const reach_len = @min(pos.dist(cursor), a.range);
     const target_pt = pos.add(dir.mul(reach_len));
 
     // Dual angled lash lines converging at `target_pt`, deduplicated per enemy.
-    const left_start = pos.add(perp.mul(65.0));
-    const right_start = pos.sub(perp.mul(65.0));
+    const left_start = pos.add(perp.mul(q_lash_offset));
+    const right_start = pos.sub(perp.mul(q_lash_offset));
     const l_delta = target_pt.sub(left_start);
     const r_delta = target_pt.sub(right_start);
-    const hits_l = c.effect.queryRect(g, e, team, left_start, l_delta.angle(), l_delta.len() + 30.0, 48.0, .{});
-    const hits_r = c.effect.queryRect(g, e, team, right_start, r_delta.angle(), r_delta.len() + 30.0, 48.0, .{});
+    const hits_l = c.effect.queryRect(g, e, team, left_start, l_delta.angle(), l_delta.len() + 30.0, q_lash_half_w, .{});
+    const hits_r = c.effect.queryRect(g, e, team, right_start, r_delta.angle(), r_delta.len() + 30.0, q_lash_half_w, .{});
 
     var seen: [32]Entity = @splat(.none);
     var seen_n: usize = 0;
@@ -430,52 +593,87 @@ fn castQ(g: *Game, e: Entity, team: u8, pos: Vec2, cursor: Vec2, a: *const data.
             _ = c.effect.applyCc(g, e, dst, .slow, a.cc_dur, slow_amt);
         }
     }
-    g.emit(.{ .area = .{ .p = target_pt, .dir = dir.angle(), .radius = a.radius, .a = a, .src = e } });
 
-    const detonate_dmg = 70.0 + 30.0 * @as(f32, @floatFromInt(rank -| 1)) + st.ap * 0.75;
-    _ = g.w.spawnWith(.{
-        .pos = comp.Position{ .p = target_pt, .prev = target_pt },
-        .zone = comp.Zone{
-            .src = e,
-            .team = team,
-            .ability = &q_detonate_def,
-            .dmg = detonate_dmg,
-            .delay = q_detonate_delay,
-            .total_delay = q_detonate_delay,
-            .ticks = 1,
-        },
+    g.emit(.{ .area = .{ .p = left_start, .dir = l_delta.angle(), .radius = @max(l_delta.len(), 155.0), .a = a, .src = e, .variant = 3 } });
+    g.emit(.{ .area = .{ .p = right_start, .dir = r_delta.angle(), .radius = @max(r_delta.len(), 155.0), .a = a, .src = e, .variant = 3 } });
+    g.emit(.{ .area = .{ .p = target_pt, .dir = dir.angle(), .radius = q_detonate_radius, .a = a, .src = e, .variant = 1 } });
+    g.fx(target_pt, .{
+        .kind = .telegraph_ring,
+        .dur = q_detonate_delay,
+        .radius = q_detonate_radius,
+        .team = team,
+        .color = style.vfx_pal.shadow,
     });
+
+    const d = c.dyn(h);
+    d.u[u_q_detonate] = 1;
+    d.f[f_q_det_t] = q_detonate_delay;
+    d.f[f_q_det_dmg] = 70.0 + 30.0 * @as(f32, @floatFromInt(rank -| 1)) + st.ap * 0.75;
+    d.f[f_q_det_dir] = dir.angle();
+    d.pt[0] = target_pt;
 }
 
-fn castW(g: *Game, e: Entity, pos: Vec2, cursor: Vec2, a: *const data.Ability, rank: u8, dmg: f32, st: data.Stats) void {
-    const tgt = findKingslayerTarget(g, e, pos, cursor, a.range);
-    var hit_hero = false;
-    if (!tgt.isNone()) {
-        const tp = c.posOf(g, tgt);
-        _ = c.effect.dashUnit(g, e, .{
-            .cursor = tp,
-            .range = a.range,
-            .speed = a.speed,
-            .wall_mode = .cross_if_landable,
-        });
-        g.hit(.{ .src = e, .dst = tgt, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = a.style });
-        if (g.w.get(tgt, .unit)) |tu| hit_hero = tu.kind == .hero;
-    } else {
-        const n = c.dashHit(g, e, cursor, a.range, a.speed, 90.0, a, dmg, .none, 0, 0, .cross_if_landable);
-        if (n > 0) hit_hero = !c.nearestHero(g, e, c.posOf(g, e), 180.0).isNone();
+fn resolveQDetonation(g: *Game, e: Entity, d: *c.kits.DynState) void {
+    const team = c.teamOf(g, e);
+    const a = &def.abilities[0];
+    const target_pt = d.pt[0];
+    const hits = c.effect.queryCircle(g, e, team, target_pt, q_detonate_radius, .{});
+    for (hits.slice()) |dst| {
+        g.hit(.{ .src = e, .dst = dst, .amount = d.f[f_q_det_dmg], .dtype = .magic, .flags = .{ .ability = true }, .style = a.style });
+        _ = c.effect.applyCc(g, e, dst, .slow, 1.0, 0.30);
     }
+    g.emit(.{ .area = .{ .p = target_pt, .dir = d.f[f_q_det_dir], .radius = q_detonate_radius, .a = a, .src = e, .variant = 2 } });
+}
 
+fn castW(g: *Game, e: Entity, h: *comp.Hero, pos: Vec2, cursor: Vec2, a: *const data.Ability, rank: u8, dmg: f32, st: data.Stats) void {
+    const tgt = findKingslayerTarget(g, e, pos, cursor, a.range);
+    const dash_to = if (!tgt.isNone()) c.posOf(g, tgt) else cursor;
+    _ = c.effect.dashUnit(g, e, .{
+        .cursor = dash_to,
+        .range = a.range,
+        .speed = a.speed,
+        .wall_mode = .cross_if_landable,
+    });
+
+    const r_f: f32 = @floatFromInt(rank -| 1);
+    const d = c.dyn(h);
+    d.u[u_w_pending] = 1;
+    d.ent[1] = tgt;
+    d.f[f_w_dmg] = dmg;
+    d.f[f_w_wait] = w_dash_max_wait;
+    d.f[8] = 20.0 + 10.0 * r_f + st.ap * 0.20;
+    d.f[9] = 80.0 + 40.0 * r_f + st.ap * 0.60;
+    d.pt[1] = cursor;
+
+    if (g.w.get(e, .attack)) |at| at.cd = 0;
+}
+
+fn resolveWKingslayer(g: *Game, e: Entity, d: *c.kits.DynState) void {
+    d.u[u_w_pending] = 0;
+    const tgt_lock = d.ent[1];
+    d.ent[1] = .none;
+    if (g.aliveUnit(e) == null) return;
+
+    const pos = c.posOf(g, e);
+    const team = c.teamOf(g, e);
+    const a = &def.abilities[1];
+    const hit_tgt = if (!tgt_lock.isNone() and g.aimable(tgt_lock, team) and !c.kits.realmIsolated(g, e, tgt_lock))
+        tgt_lock
+    else
+        c.effect.nearestTarget(g, e, team, pos, 150.0, .{});
+
+    if (hit_tgt.isNone()) return;
+    g.hit(.{ .src = e, .dst = hit_tgt, .amount = d.f[f_w_dmg], .dtype = .magic, .flags = .{ .ability = true }, .style = a.style });
+    const hit_hero = if (g.w.get(hit_tgt, .unit)) |tu| tu.kind == .hero else false;
     if (hit_hero) {
         if (g.w.get(e, .health)) |hp| {
             const hp_frac = if (hp.max > 0) hp.hp / hp.max else 1.0;
             const missing_t = std.math.clamp((1.0 - hp_frac) / (1.0 - w_heal_min_frac), 0.0, 1.0);
-            const r_f: f32 = @floatFromInt(rank -| 1);
-            const min_h = 20.0 + 10.0 * r_f + st.ap * 0.20;
-            const max_h = 80.0 + 40.0 * r_f + st.ap * 0.60;
-            _ = c.effect.healUnit(g, e, e, min_h + (max_h - min_h) * missing_t);
+            _ = c.effect.healUnit(g, e, e, d.f[8] + (d.f[9] - d.f[8]) * missing_t);
+            const face = if (g.w.get(e, .pos)) |p| p.face else 0;
+            g.emit(.{ .area = .{ .p = pos, .dir = face, .radius = 120.0, .a = a, .src = e } });
         }
     }
-    if (g.w.get(e, .attack)) |at| at.cd = 0;
 }
 
 fn castE1(g: *Game, e: Entity, h: *comp.Hero, pos: Vec2, cursor: Vec2, a: *const data.Ability, rank: u8, st: data.Stats) void {
@@ -507,10 +705,31 @@ fn castR(g: *Game, e: Entity, h: *comp.Hero, cursor: Vec2, a: *const data.Abilit
     };
     c.spellbook.stealAbility(h, 3, th.kind, 3, @max(1, rank), r_steal_dur, true);
     const d = c.dyn(h);
-    d.f[1] = @max(10.0 - 2.0 * @as(f32, @floatFromInt(rank -| 1)), a.cooldown(rank, st));
-    d.u[1] = 1;
+    d.f[f_r_cd] = @max(10.0 - 2.0 * @as(f32, @floatFromInt(rank -| 1)), a.cooldown(rank, st));
+    d.u[u_r_stolen] = 1;
     h.cd[3] = 0;
     h.cd_max[3] = 1.0;
+
+    const pos = c.posOf(g, e);
+    const team = c.teamOf(g, e);
+    d.ent[2] = c.projectile.spawnHoming(g, .{
+        .src = e,
+        .team = team,
+        .start = pos,
+        .target = tgt,
+        .speed = r_tether_speed,
+        .dmg = 0,
+        .dtype = .magic,
+        .flags = .{ .ability = true, .proc = true },
+        .ability = a,
+        .color = a.color,
+        .size = 30.0,
+        .blockable = false,
+        .reflectable = false,
+    });
+    d.ent[3] = tgt;
+    d.u[u_r_siphon] = 1;
+    d.f[f_r_siphon_t] = 0.45;
 }
 
 test "sylas kit" {
@@ -546,18 +765,25 @@ test "sylas kit" {
     onBasicAttack(g, p, foe);
     try std.testing.expectEqual(@as(u8, 2), c.dynConst(h).stacks.count);
 
-    // Q: Dual lash + delayed detonation zone.
-    special(.{
-        .g = g,
-        .e = p,
-        .h = h,
-        .slot = 0,
-        .spell = .{ .def = &def.abilities[0], .owner_kind = kind, .origin_slot = 0, .rank = 5 },
-        .dmg = def.abilities[0].damage(5, st),
-        .cursor = c.posOf(g, foe),
-        .stats = st,
-    });
-    c.runSim(g, 0.8);
+    // Q: Windup telegraphs + dual lash + delayed detonation ring & AoE.
+    g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
+    g.tick();
+    var saw_q_rect = false;
+    var fq = g.w.query(&.{.fx});
+    while (fq.next()) |fr| {
+        if (fr.get(.fx).kind == .telegraph_rect) saw_q_rect = true;
+    }
+    try std.testing.expect(saw_q_rect);
+
+    c.runSim(g, 0.35);
+    var saw_q_ring = false;
+    var fq2 = g.w.query(&.{.fx});
+    while (fq2.next()) |fr| {
+        if (fr.get(.fx).kind == .telegraph_ring) saw_q_ring = true;
+    }
+    try std.testing.expect(saw_q_ring);
+
+    c.runSim(g, 0.70);
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0);
 
     // W: Lunge & heal when below max HP.
@@ -574,10 +800,10 @@ test "sylas kit" {
         .cursor = c.posOf(g, foe),
         .stats = st,
     });
-    c.runSim(g, 0.1);
+    c.runSim(g, 0.15);
     try std.testing.expect(hp.hp > hp_before_w);
 
-    // E1 -> E2 recast chain pull + stun.
+    // E1 -> E2 recast windup -> chain pull + stun.
     special(.{
         .g = g,
         .e = p,
@@ -592,8 +818,10 @@ test "sylas kit" {
     try std.testing.expect(canCastDuringDash(h, 2));
     try std.testing.expect(intercept(g, p, h, 2, c.posOf(g, foe)));
     try std.testing.expect(!c.dynConst(h).recast.active());
+    c.runSim(g, 0.45);
+    try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
 
-    // R: Hijack installs stolen R override, and intercept returns false when override active.
+    // R: Hijack installs stolen R override + launches tether, and intercept returns false when override active.
     try std.testing.expect(canCast(g, p, h, 3, c.posOf(g, foe)));
     special(.{
         .g = g,
@@ -608,4 +836,6 @@ test "sylas kit" {
     try std.testing.expect(h.spell.overrides[3].active);
     try std.testing.expectEqual(@as(u8, 3), h.spell.overrides[3].origin_slot);
     try std.testing.expect(!intercept(g, p, h, 3, c.posOf(g, foe)));
+    c.runSim(g, 0.35);
+    try std.testing.expect(h.spell.overrides[3].active);
 }

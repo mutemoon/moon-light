@@ -33,12 +33,14 @@ const r_dur: f32 = 7.0;
 
 // dyn.u layout:
 // u[0]: passive Triumph stacks (0..6)
-// u[1]: E Trample stacks (0..5) | 0x80 if 5-stack empower already triggered this cast
+// u[1]: E Trample stacks (0..5)
 // u[2]: E remaining 0.5s intervals (0..10); >0 means Trample aura & ghost active
 // u[3]: E tick countdown to next 0.5s pulse
 // u[4]: W state: low nibble = rank (1..5), 0x10 = dashing, 0x20 = Q queued for W+Q combo
 // u[5..6]: R remaining ticks (u16 big-endian)
 // u[7]: E rank (1..5)
+// f[0]: R remaining seconds
+// f[1]: E 5-stack empower already triggered this cast (0 or 1)
 
 pub const def: data.HeroDef = .{
     .name = "阿利斯塔",
@@ -186,8 +188,32 @@ fn addPassiveStack(g: *Game, e: Entity, h: *comp.Hero, n: u8) void {
     g.fx(my_pos, .{ .kind = .ring, .dur = 0.5, .radius = passive_heal_range, .color = def.abilities[0].color });
 }
 
+fn clearTrampleTether(g: *Game, e: Entity) void {
+    for (&g.fields.list) |*f| {
+        if (f.kind == .tether and f.owner.eql(e) and f.slot == 2) f.* = .{};
+    }
+}
+
+fn upsertTrampleTether(g: *Game, e: Entity, team: u8, pos: Vec2, target: Entity, dur: f32) void {
+    for (&g.fields.list) |*f| {
+        if (f.kind == .tether and f.owner.eql(e) and f.slot == 2) {
+            f.target = target;
+            f.p = pos;
+            f.left = dur;
+            f.dur = dur;
+            return;
+        }
+    }
+    if (g.fields.spawnTether(e, target, team, pos, e_radius * 1.6, dur, 0, .magic)) |ti| {
+        g.fields.list[ti].slot = 2;
+        g.fields.list[ti].anchor_ent = e;
+        g.fields.list[ti].resolve_pull = false;
+    }
+}
+
 fn fireQ(g: *Game, e: Entity, h: *comp.Hero, dmg: f32) void {
     const pos = c.posOf(g, e);
+    const face = if (g.w.get(e, .pos)) |p| p.face else 0;
     const team = c.teamOf(g, e);
     const targets = c.effect.queryCircle(g, e, team, pos, q_radius, .{});
     var cc_any = false;
@@ -201,29 +227,34 @@ fn fireQ(g: *Game, e: Entity, h: *comp.Hero, dmg: f32) void {
         }
     }
     if (cc_any) addPassiveStack(g, e, h, 1);
-    g.fx(pos, .{ .kind = .ring, .dur = 0.4, .radius = q_radius, .color = def.abilities[0].color });
+    g.emit(.{ .area = .{ .p = pos, .dir = face, .radius = q_radius, .a = &def.abilities[0], .src = e } });
 }
 
 fn tramplePulse(g: *Game, e: Entity, h: *comp.Hero) void {
     const pos = c.posOf(g, e);
+    const face = if (g.w.get(e, .pos)) |p| p.face else 0;
     const team = c.teamOf(g, e);
     const st = c.combat.heroStats(h, g.w.get(e, .buffs).?);
     const rank = @max(@as(u8, 1), @min(@as(u8, 5), h.kit.dyn.u[7]));
     const tick_dmg = def.abilities[2].damage(rank, st);
     _ = c.circleHit(g, e, pos, e_radius, &def.abilities[2], tick_dmg, .none, 0, 0, .{});
-    g.fx(pos, .{ .kind = .ring, .dur = 0.3, .radius = e_radius, .color = def.abilities[2].color });
+    g.emit(.{ .area = .{ .p = pos, .dir = face, .radius = e_radius, .a = &def.abilities[2], .src = e, .variant = 0 } });
 
-    if ((h.kit.dyn.u[1] & 0x80) == 0) {
+    if (h.kit.dyn.f[1] == 0) {
         const heroes = c.effect.queryCircle(g, e, team, pos, e_radius, .{ .heroes_only = true });
         if (heroes.len > 0) {
-            const stacks = (h.kit.dyn.u[1] & 0x7f) + 1;
+            const stacks = h.kit.dyn.u[1] + 1;
+            const tgt = heroes.slice()[0];
             if (stacks >= e_empower_stacks) {
-                h.kit.dyn.u[1] = 0x80 | e_empower_stacks;
+                h.kit.dyn.u[1] = e_empower_stacks;
+                h.kit.dyn.f[1] = 1;
                 if (g.w.get(e, .buffs)) |b| {
                     b.add(.{ .kind = .empower, .value = 1, .time = e_empower_dur, .src = e });
                 }
+                upsertTrampleTether(g, e, team, pos, tgt, e_empower_dur);
             } else {
                 h.kit.dyn.u[1] = stacks;
+                upsertTrampleTether(g, e, team, pos, tgt, 1.25);
             }
         }
     }
@@ -291,6 +322,10 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
     const tu = g.w.get(target, .unit) orelse return;
     if (tu.kind != .hero) return;
     b.remove(.empower);
+    h.kit.dyn.u[1] = 0;
+    clearTrampleTether(g, e);
+    const face = if (g.w.get(e, .pos)) |p| p.face else 0;
+    g.emit(.{ .area = .{ .p = c.posOf(g, target), .dir = face, .radius = 180, .a = &def.abilities[2], .src = e, .variant = 1 } });
     if (c.effect.applyCc(g, e, target, .stun, e_stun_dur, 0)) {
         addPassiveStack(g, e, h, 1);
     }
@@ -341,15 +376,25 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         },
         2 => {
             h.kit.dyn.u[1] = 0;
+            h.kit.dyn.f[1] = 0;
             h.kit.dyn.u[2] = e_intervals;
             h.kit.dyn.u[3] = ticksPerInterval();
             h.kit.dyn.u[7] = ctx.spell.rank;
+            g.fields.clearSlot(g, e, 2);
+            const my_pos = c.posOf(g, e);
+            if (g.fields.spawnGroundZone(e, c.teamOf(g, e), my_pos, e_radius, @as(f32, e_intervals) * e_interval_sec, 0, 0, .magic)) |zi| {
+                g.fields.list[zi].follow_owner = true;
+                g.fields.list[zi].slot = 2;
+            }
             tramplePulse(g, e, h);
         },
         3 => {
             cleanseAllCc(g, e);
             writeU16(h, 5, secToTicks(r_dur));
-            g.fx(c.posOf(g, e), .{ .kind = .burst, .dur = 0.5, .radius = 180, .color = def.abilities[3].color });
+            h.kit.dyn.f[0] = r_dur;
+            const pos = c.posOf(g, e);
+            const face = if (g.w.get(e, .pos)) |p| p.face else 0;
+            g.emit(.{ .area = .{ .p = pos, .dir = face, .radius = 320, .a = &def.abilities[3], .src = e } });
         },
         else => {},
     }
@@ -358,11 +403,20 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     // R damage reduction countdown
     const r_ticks = readU16(h, 5);
-    if (r_ticks > 0) writeU16(h, 5, r_ticks - 1);
+    if (r_ticks > 0) {
+        writeU16(h, 5, r_ticks - 1);
+        h.kit.dyn.f[0] = if (r_ticks > 1) @max(0.0, h.kit.dyn.f[0] - c.dt) else 0;
+    } else {
+        h.kit.dyn.f[0] = 0;
+    }
 
     if (g.aliveUnit(e) == null) {
+        h.kit.dyn.u[1] = 0;
         h.kit.dyn.u[2] = 0;
         h.kit.dyn.u[4] = 0;
+        h.kit.dyn.f[0] = 0;
+        h.kit.dyn.f[1] = 0;
+        g.fields.clearSlot(g, e, 2);
         return;
     }
 
@@ -388,14 +442,15 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             h.kit.dyn.u[4] = 0;
 
             const team = c.teamOf(g, e);
+            const face = if (g.w.get(e, .pos)) |p| p.face else 0;
             var tgt = c.effect.nearestTarget(g, e, team, my_pos, w_hit_radius, .{ .heroes_only = true });
             if (tgt.isNone()) tgt = c.nearestEnemy(g, e, my_pos, w_hit_radius);
+            const impact_p = if (!tgt.isNone()) c.posOf(g, tgt) else my_pos;
             if (!tgt.isNone()) {
                 const st = c.combat.heroStats(h, g.w.get(e, .buffs).?);
                 const w_dmg = def.abilities[1].damage(rank, st);
                 g.hit(.{ .src = e, .dst = tgt, .amount = w_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = def.abilities[1].style });
                 if (!wq_combo) {
-                    const face = if (g.w.get(e, .pos)) |p| p.face else 0;
                     const origin = my_pos.sub(Vec2.fromAngle(face).mul(80));
                     c.effect.displaceUnit(g, tgt, origin, w_knockback);
                 }
@@ -403,6 +458,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                     addPassiveStack(g, e, h, 1);
                 }
             }
+            g.emit(.{ .area = .{ .p = impact_p, .dir = face, .radius = w_hit_radius, .a = &def.abilities[1], .src = e, .variant = if (!tgt.isNone()) 1 else 0 } });
             if (wq_combo) {
                 const st = c.combat.heroStats(h, g.w.get(e, .buffs).?);
                 const q_rank = @max(@as(u8, 1), h.rank[0]);
@@ -421,8 +477,12 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                 tramplePulse(g, e, h);
             } else {
                 h.kit.dyn.u[1] = 0;
+                h.kit.dyn.f[1] = 0;
+                if (!empoweredAttack(g, e, h)) clearTrampleTether(g, e);
             }
         }
+    } else if (!empoweredAttack(g, e, h)) {
+        clearTrampleTether(g, e);
     }
 }
 
@@ -563,15 +623,28 @@ test "alistar E trample ghosts, stacks 5 hits, and empowers next hero basic atta
     g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, p) } });
     c.runSim(g, 0.05);
     try std.testing.expect(ghost(ph));
+    var has_e_zone = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.owner.eql(p) and f.slot == 2) has_e_zone = true;
+    }
+    try std.testing.expect(has_e_zone);
     c.runSim(g, 2.15); // 5 pulses (0.0, 0.5, 1.0, 1.5, 2.0)
 
     try std.testing.expect(empoweredAttack(g, p, ph));
+    var has_e_tether = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .tether and f.owner.eql(p) and f.slot == 2) has_e_tether = true;
+    }
+    try std.testing.expect(has_e_tether);
     const foe_hp_before = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .attack = foe });
     c.runSim(g, 1.2);
     g.command(p, .{ .move = c.posOf(g, p) });
 
     try std.testing.expect(!empoweredAttack(g, p, ph));
+    for (g.fields.list) |f| {
+        try std.testing.expect(!(f.kind == .tether and f.owner.eql(p) and f.slot == 2));
+    }
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp_before - 120);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
 }
@@ -598,6 +671,7 @@ test "alistar R cleanses CC and reduces incoming damage by 75%" {
     const pb = g.w.get(p, .buffs).?;
     try std.testing.expect(!pb.has(.root));
     try std.testing.expect(!pb.has(.slow));
+    try std.testing.expect(ph.kit.dyn.f[0] > 6.5);
     try std.testing.expectApproxEqAbs(@as(f32, 0.25), damageMult(g, p, ph, .magic), 0.001);
     try std.testing.expectApproxEqAbs(@as(f32, 1.0), damageMult(g, p, ph, .true_damage), 0.001);
 }

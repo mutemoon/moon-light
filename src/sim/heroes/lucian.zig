@@ -58,7 +58,7 @@ pub const def: data.HeroDef = .{
             .dtype = .physical,
             .range = 1000,
             .radius = 65,
-            .windup = 0.25,
+            .windup = 0.28,
             .recover = 0.05,
         },
         .{
@@ -94,7 +94,7 @@ pub const def: data.HeroDef = .{
         },
         .{
             .name = "圣枪洗礼",
-            .desc = "可移动引导3秒，沿初始方向快速射出22+发穿透弹幕，每发造成15/30/45（+25% AD）（+15% AP）物理伤害，对小兵造成双倍伤害。",
+            .desc = "可移动引导3秒，沿初始方向快速射出22+发弹幕，每发造成15/30/45（+25% AD）（+15% AP）物理伤害，对小兵造成双倍伤害。",
             .kind = .special,
             .style = .ult_burst,
             .cd = 110,
@@ -142,9 +142,12 @@ const r_width: f32 = 45;
 // f[7]: R volley accumulator
 // f[8]: R stored bullet damage
 // f[9]: R bullet interval
+// f[10]: W shot angle (for 45-degree rotated cross star alignment)
+// f[11]: W MS burst active timer (VFX aura gate)
 // u[1]: Vigilance charges (0..4)
 // u[2]: W rank (1..5)
 // u[3]: R remaining shots
+// u[4]: pending windup telegraph slot + 1
 // ent[0]: W flying projectile
 // ent[1..3]: up to 3 W-marked enemy entities
 // pt[0]: W projectile last known pos
@@ -171,7 +174,22 @@ pub fn empoweredAttack(g: *const Game, e: Entity, h: *const comp.Hero) bool {
 pub fn onAbilityCast(g: *Game, e: Entity, h: *comp.Hero, slot: u8) void {
     _ = g;
     _ = e;
-    if (slot < 4) h.kit.dyn.f[0] = lightslinger_window;
+    if (slot < 4) {
+        h.kit.dyn.f[0] = lightslinger_window;
+        h.kit.dyn.u[4] = slot + 1;
+    }
+}
+
+fn clearWMarkBuff(g: *Game, src: Entity, dst: Entity) void {
+    if (dst.isNone()) return;
+    if (g.w.get(dst, .buffs)) |eb| {
+        for (&eb.list) |*bx| {
+            if (bx.kind == .stats and bx.src.eql(src) and @abs(bx.value - 1.0) < 0.02) {
+                bx.* = .{};
+            }
+        }
+        eb.settle();
+    }
 }
 
 fn grantVigilance(h: *comp.Hero, amount: u8) void {
@@ -198,7 +216,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const q_dmg = ctx.dmg + addBonusAdQ(h, ctx.stats);
             _ = c.rectHit(g, e, pos, dir.angle(), q_range, q_half_width, a, q_dmg, .none, 0, 0);
             g.emit(.{ .area = .{ .p = pos, .dir = dir.angle(), .radius = q_range, .a = a, .src = e } });
-            g.fx(pos, .{ .kind = .beam, .dur = 0.25, .radius = q_range, .width = q_half_width, .dir = dir.angle(), .to = pos.add(dir.mul(q_range)), .color = a.color });
         },
         1 => {
             const dir = c.dirTo(pos, ctx.cursor);
@@ -216,17 +233,21 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .flags = .{ .proc = true },
                 .pierce = false,
                 .ability = null,
+                .vfx_slot = 1,
+                .hit_style = a.style,
                 .color = a.color,
             });
             h.kit.dyn.ent[0] = proj;
             h.kit.dyn.pt[0] = start;
             h.kit.dyn.f[5] = ctx.dmg;
+            h.kit.dyn.f[10] = dir.angle();
             h.kit.dyn.u[2] = ctx.spell.rank;
         },
         2 => {
+            const dir = c.dirTo(pos, ctx.cursor);
             if (c.effect.dashUnit(g, e, .{ .cursor = ctx.cursor, .range = e_range, .speed = e_speed, .slot = 2, .wall_mode = .cross_if_landable })) {
                 if (g.w.get(e, .attack)) |at| at.cd = 0;
-                g.emit(.{ .area = .{ .p = pos, .dir = c.dirTo(pos, ctx.cursor).angle(), .radius = 120, .a = a, .src = e } });
+                g.emit(.{ .area = .{ .p = pos, .dir = dir.angle(), .radius = e_range, .a = a, .src = e } });
             }
         },
         3 => {
@@ -297,11 +318,13 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
         for (h.kit.dyn.ent[1..4]) |*slot_e| {
             if (!slot_e.isNone() and slot_e.eql(dst)) {
                 slot_e.* = .none;
+                clearWMarkBuff(g, src, dst);
                 const rank = @max(1, h.kit.dyn.u[2]);
                 const ms_flat: f32 = 55.0 + 5.0 * @as(f32, @floatFromInt(rank));
                 if (g.w.get(src, .buffs)) |b| {
                     b.add(.{ .kind = .stats, .stats = .{ .ms = ms_flat }, .time = 1.0 });
                 }
+                h.kit.dyn.f[11] = 1.0;
                 grantVigilance(h, 1);
                 break;
             }
@@ -322,12 +345,17 @@ fn detonateArdentBlaze(g: *Game, e: Entity, h: *comp.Hero, center: Vec2) void {
     const dmg = h.kit.dyn.f[5];
 
     const half = w_arm_len * 0.5;
-    const arm_x = c.effect.queryRect(g, e, team, center.sub(.{ .x = half, .y = 0 }), 0, w_arm_len, w_arm_half_w, .{});
-    const arm_y = c.effect.queryRect(g, e, team, center.sub(.{ .x = 0, .y = half }), std.math.pi * 0.5, w_arm_len, w_arm_half_w, .{});
+    const base_ang = h.kit.dyn.f[10];
+    const ang_a = base_ang + std.math.pi * 0.25;
+    const ang_b = base_ang - std.math.pi * 0.25;
+    const dir_a = Vec2.fromAngle(ang_a);
+    const dir_b = Vec2.fromAngle(ang_b);
+    const arm_a = c.effect.queryRect(g, e, team, center.sub(dir_a.mul(half)), ang_a, w_arm_len, w_arm_half_w, .{});
+    const arm_b = c.effect.queryRect(g, e, team, center.sub(dir_b.mul(half)), ang_b, w_arm_len, w_arm_half_w, .{});
 
     var hits: [16]Entity = @splat(.none);
     var n: usize = 0;
-    for ([_]c.effect.TargetList{ arm_x, arm_y }) |list| {
+    for ([_]c.effect.TargetList{ arm_a, arm_b }) |list| {
         for (list.slice()) |dst| {
             const seen = for (hits[0..n]) |prev| {
                 if (prev.eql(dst)) break true;
@@ -339,6 +367,7 @@ fn detonateArdentBlaze(g: *Game, e: Entity, h: *comp.Hero, center: Vec2) void {
         }
     }
 
+    for (h.kit.dyn.ent[1..4]) |prev_e| clearWMarkBuff(g, e, prev_e);
     h.kit.dyn.ent[1] = .none;
     h.kit.dyn.ent[2] = .none;
     h.kit.dyn.ent[3] = .none;
@@ -365,10 +394,14 @@ fn detonateArdentBlaze(g: *Game, e: Entity, h: *comp.Hero, center: Vec2) void {
     if (mark_n > 0) {
         h.kit.dyn.f[4] = w_mark_dur;
         h.kit.dyn.u[0] = 1;
+        for (h.kit.dyn.ent[1..4]) |me| {
+            if (!me.isNone() and g.aliveUnit(me) != null) if (g.w.get(me, .buffs)) |eb| {
+                eb.add(.{ .kind = .stats, .value = 1.0, .time = w_mark_dur, .src = e });
+            };
+        }
     }
 
-    g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = half, .a = &def.abilities[1], .src = e } });
-    g.fx(center, .{ .kind = .burst, .dur = 0.35, .radius = half, .color = def.abilities[1].color });
+    g.emit(.{ .area = .{ .p = center, .dir = base_ang, .radius = half, .a = &def.abilities[1], .src = e } });
 }
 
 fn fireCullingShot(g: *Game, e: Entity, h: *comp.Hero) void {
@@ -376,7 +409,8 @@ fn fireCullingShot(g: *Game, e: Entity, h: *comp.Hero) void {
     const u = g.w.get(e, .unit) orelse return;
     const dir = h.kit.dyn.pt[1];
     const perp = Vec2.init(-dir.y, dir.x);
-    const side: f32 = if (h.kit.dyn.u[3] % 2 == 0) 14.0 else -14.0;
+    const even = (h.kit.dyn.u[3] % 2) == 0;
+    const side: f32 = if (even) 28.0 else -28.0;
     const start = pos.add(dir.mul(u.radius)).add(perp.mul(side));
     _ = c.projectile.spawnLinear(g, .{
         .src = e,
@@ -389,8 +423,11 @@ fn fireCullingShot(g: *Game, e: Entity, h: *comp.Hero) void {
         .dmg = h.kit.dyn.f[8],
         .dtype = .physical,
         .flags = .{ .ability = true },
-        .pierce = true,
+        .pierce = false,
         .ability = null,
+        .vfx_slot = 3,
+        .vfx_variant = if (even) 0 else 1,
+        .hit_style = def.abilities[3].style,
         .color = def.abilities[3].color,
         .size = 24,
     });
@@ -408,12 +445,35 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     if (h.kit.dyn.f[4] > 0) {
         h.kit.dyn.f[4] = @max(0.0, h.kit.dyn.f[4] - c.dt);
         if (h.kit.dyn.f[4] <= 0) {
+            for (h.kit.dyn.ent[1..4]) |prev_e| clearWMarkBuff(g, e, prev_e);
             h.kit.dyn.ent[1] = .none;
             h.kit.dyn.ent[2] = .none;
             h.kit.dyn.ent[3] = .none;
         }
     }
     if (h.kit.dyn.f[6] > 0) h.kit.dyn.f[6] = @max(0.0, h.kit.dyn.f[6] - c.dt);
+    if (h.kit.dyn.f[11] > 0) h.kit.dyn.f[11] = @max(0.0, h.kit.dyn.f[11] - c.dt);
+
+    // Emit Q windup telegraph_rect once when cast begins.
+    const pos = c.posOf(g, e);
+    const u = g.w.get(e, .unit).?;
+    if (h.kit.dyn.u[4] != 0) {
+        const slot = h.kit.dyn.u[4] - 1;
+        h.kit.dyn.u[4] = 0;
+        if (slot == 0 and h.cast.slot == 0 and h.cast.t > 0) {
+            const dir = c.dirTo(pos, h.cast.at);
+            g.fx(pos, .{
+                .kind = .telegraph_rect,
+                .dur = h.cast.t + c.dt,
+                .radius = q_range,
+                .width = q_half_width,
+                .dir = dir.angle(),
+                .to = pos.add(dir.mul(q_range)),
+                .team = u.team,
+                .color = def.abilities[0].color,
+            });
+        }
+    }
 
     // Track W projectile flight and detonate cross star when it hits or expires.
     if (!h.kit.dyn.ent[0].isNone()) {
@@ -426,8 +486,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     }
 
     // Vigilance triggers: ally heal/shield/buff or nearby CC'd enemy.
-    const pos = c.posOf(g, e);
-    const u = g.w.get(e, .unit).?;
     if (h.kit.dyn.f[3] <= 0) {
         const has_buff = if (g.w.get(e, .buffs)) |b|
             (b.has(.shield) or b.has(.regen) or b.has(.lunar) or b.has(.ember))
@@ -500,9 +558,22 @@ test "lucian Q piercing light and Lightslinger double shot reduce E cd" {
     const e_cd_before = g.w.get(p, .hero).?.cd[2];
     try std.testing.expect(e_cd_before > 5.0);
 
-    // Cast Q and attack foe to trigger Lightslinger second shot.
+    // Cast Q: emits telegraph_rect during windup, hits foe cleanly, and triggers Lightslinger second shot.
     g.command(p, .{ .cast = .{ .slot = 0, .at = foe_pos } });
+    g.tick();
+    var saw_q_telegraph = false;
+    var fq_q = g.w.query(&.{ .fx });
+    while (fq_q.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect and fr.get(.fx).width == q_half_width) {
+        saw_q_telegraph = true;
+    };
+    try std.testing.expect(saw_q_telegraph);
     c.runSim(g, 0.35);
+    var saw_old_beam = false;
+    var fq_after = g.w.query(&.{ .fx });
+    while (fq_after.next()) |fr| if (fr.get(.fx).kind == .beam) {
+        saw_old_beam = true;
+    };
+    try std.testing.expect(!saw_old_beam);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp0);
     try std.testing.expect(g.w.get(p, .hero).?.kit.dyn.f[0] > 0);
 
@@ -531,14 +602,23 @@ test "lucian W mark grants MS burst and R fires while moving" {
     const ms0 = g.w.get(p, .stats).?.ms;
     g.command(p, .{ .cast = .{ .slot = 1, .at = foe_pos } });
     c.runSim(g, 0.6);
+    try std.testing.expect(g.w.get(foe, .buffs).?.has(.stats));
     g.command(p, .{ .attack = foe });
     c.runSim(g, 0.5);
     try std.testing.expect(g.w.get(p, .stats).?.ms > ms0);
+    try std.testing.expect(!g.w.get(foe, .buffs).?.has(.stats));
 
-    // R movable channel
+    // R movable channel spawns non-piercing vfx_slot=3 bolts
     const hp_before_r = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = foe_pos } });
-    c.runSim(g, 0.25);
+    c.runSim(g, 0.22);
+    var saw_r_proj = false;
+    var pq_r = g.w.query(&.{ .proj });
+    while (pq_r.next()) |pr| {
+        const pj = pr.get(.proj);
+        if (pj.src.eql(p) and pj.vfx_slot == 3 and !pj.pierce) saw_r_proj = true;
+    }
+    try std.testing.expect(saw_r_proj);
     g.command(p, .{ .move = p0.add(.{ .x = 0, .y = 300 }) });
     c.runSim(g, 1.0);
     try std.testing.expect(c.posOf(g, p).y > p0.y + 50.0);

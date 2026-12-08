@@ -1,5 +1,6 @@
 //! Illaoi (俄洛伊) — Kraken Priestess: passive tentacles, Q slam + amp, W harsh lunge, E spirit/vessel, R leap.
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 const std = c.std;
 const Vec2 = c.Vec2;
 const Game = c.Game;
@@ -60,7 +61,7 @@ pub const def: c.data.HeroDef = .{
             .dtype = .physical,
             .range = 802.75,
             .radius = 95,
-            .windup = 0.50,
+            .windup = 0.75,
             .recover = 0.15,
         },
         .{
@@ -86,7 +87,7 @@ pub const def: c.data.HeroDef = .{
             .dtype = .physical,
             .range = 950,
             .radius = 50,
-            .windup = 0.20,
+            .windup = 0.25,
             .recover = 0.10,
         },
         .{
@@ -102,7 +103,7 @@ pub const def: c.data.HeroDef = .{
             .dtype = .physical,
             .range = 500,
             .radius = 500,
-            .windup = 0.40,
+            .windup = 0.50,
             .recover = 0.15,
         },
     },
@@ -183,17 +184,13 @@ fn findTerrainSpot(g: *Game, owner: Entity, around: Vec2, min_tent_sep: f32) ?Ve
     return null;
 }
 
-fn slamTentacle(g: *Game, owner: Entity, h: *const c.comp.Hero, st: c.data.Stats, tent: Entity, target_p: Vec2) bool {
-    const tu = g.aliveUnit(tent) orelse return false;
-    _ = tu;
-    const at = g.w.get(tent, .attack) orelse return false;
-    if (at.cd > 0) return false;
-    const tpos = g.w.get(tent, .pos) orelse return false;
+fn executeTentacleSlam(g: *Game, owner: Entity, h: *const c.comp.Hero, st: c.data.Stats, tent: Entity, target_p: Vec2) void {
+    const tpos = g.w.get(tent, .pos) orelse return;
+    const at = g.w.get(tent, .attack) orelse return;
     const dir = c.dirTo(tpos.p, target_p);
     const angle = dir.angle();
     tpos.face = angle;
     tpos.prev_face = angle;
-    at.cd = if (c.dynConst(h).f[9] > 0) 2.0 else 3.5;
     at.anim = 1.0;
 
     const team = c.teamOf(g, owner);
@@ -207,16 +204,39 @@ fn slamTentacle(g: *Game, owner: Entity, h: *const c.comp.Hero, st: c.data.Stats
         if (is_hero or (!spirit.isNone() and dst.eql(spirit))) healed_count +|= 1;
     }
     for (0..healed_count) |_| healMissingPct(g, owner, 0.05);
+    g.emit(.{ .area = .{ .p = tpos.p, .dir = angle, .radius = tentacle_reach, .a = &def.abilities[0], .src = owner, .variant = 1 } });
+}
 
-    g.fx(tpos.p, .{
-        .kind = .arrow,
-        .dur = 0.25,
-        .radius = tentacle_reach,
-        .color = c.data.hero(h.kind).color,
-        .dir = angle,
-        .width = tentacle_half_width,
-        .to = tpos.p.add(dir.mul(tentacle_reach)),
-    });
+fn slamTentacle(g: *Game, owner: Entity, h: *const c.comp.Hero, st: c.data.Stats, tent: Entity, target_p: Vec2) bool {
+    _ = st;
+    _ = g.aliveUnit(tent) orelse return false;
+    const at = g.w.get(tent, .attack) orelse return false;
+    const mv = g.w.get(tent, .mover) orelse return false;
+    const ord = g.w.get(tent, .order) orelse return false;
+    if (at.cd > 0 or mv.stuck > 0) return false;
+    const tpos = g.w.get(tent, .pos) orelse return false;
+    const dir = c.dirTo(tpos.p, target_p);
+    const angle = dir.angle();
+    tpos.face = angle;
+    tpos.prev_face = angle;
+    const is_ult = c.dynConst(h).f[9] > 0;
+    const slam_delay: f32 = if (is_ult) 0.25 else 0.50;
+    at.cd = if (is_ult) 2.0 else 3.5;
+    mv.stuck = slam_delay;
+    ord.point = target_p;
+
+    if (!is_ult) {
+        g.fx(tpos.p, .{
+            .kind = .telegraph_rect,
+            .dur = slam_delay,
+            .radius = tentacle_reach,
+            .width = tentacle_half_width,
+            .dir = angle,
+            .to = tpos.p.add(dir.mul(tentacle_reach)),
+            .team = c.teamOf(g, owner),
+            .color = style.vfx_pal.ember,
+        });
+    }
     return true;
 }
 
@@ -231,12 +251,13 @@ fn commandTentaclesSlam(g: *Game, owner: Entity, h: *const c.comp.Hero, st: c.da
     }
 }
 
-fn clearSpirit(g: *Game, h: *c.comp.Hero) void {
+fn clearSpirit(g: *Game, owner: Entity, h: *c.comp.Hero) void {
     const d = c.dyn(h);
     if (!d.ent[0].isNone()) {
         if (g.w.get(d.ent[0], .unit)) |su| su.alive = false;
         g.w.kill(d.ent[0]);
     }
+    g.fields.clearSlot(g, owner, 2);
     d.ent[0] = .none;
     d.ent[1] = .none;
     d.f[2] = 0;
@@ -249,14 +270,21 @@ fn triggerVessel(g: *Game, owner: Entity, h: *c.comp.Hero, host: Entity) void {
     d.f[4] = vessel_dur;
     d.f[5] = 0.25;
     _ = c.effect.applyCc(g, owner, host, .slow, 1.5, 0.80);
+    g.fields.clearSlot(g, owner, 1);
+    if (g.fields.spawnGroundZone(owner, c.teamOf(g, owner), c.posOf(g, host), 120.0, vessel_dur, 0, 0, .true_damage)) |zi| {
+        g.fields.list[zi].follow_target = true;
+        g.fields.list[zi].target = host;
+        g.fields.list[zi].slot = 1;
+    }
 }
 
 fn spawnSpirit(g: *Game, owner: Entity, h: *c.comp.Hero, target: Entity) void {
-    clearSpirit(g, h);
+    clearSpirit(g, owner, h);
     const d = c.dyn(h);
     const op = c.posOf(g, owner);
     const tp = c.posOf(g, target);
     const dir = c.dirTo(op, tp);
+    const pull_start = g.nav.snap(tp);
     const sp_pos = g.nav.snap(op.add(dir.mul(130.0)));
     const t_hp = g.w.get(target, .health) orelse return;
     const t_st = g.w.get(target, .stats) orelse return;
@@ -267,7 +295,7 @@ fn spawnSpirit(g: *Game, owner: Entity, h: *c.comp.Hero, target: Entity) void {
         .owner = owner,
         .team = t_u.team,
         .kind = .soldier,
-        .p = sp_pos,
+        .p = pull_start,
         .hp = s_hp,
         .armor = t_st.armor,
         .mr = t_st.mr,
@@ -277,12 +305,41 @@ fn spawnSpirit(g: *Game, owner: Entity, h: *c.comp.Hero, target: Entity) void {
         .ttl = spirit_dur + 0.5,
         .leash = 0,
         .tag = spirit_tag,
+        .mimic_target = target,
     });
+    if (g.w.get(spirit, .pos)) |spos| {
+        if (g.w.get(target, .pos)) |tpos| {
+            spos.face = tpos.face;
+            spos.prev_face = tpos.face;
+        }
+    }
     d.ent[0] = spirit;
     d.ent[1] = target;
     d.f[2] = spirit_dur;
     d.f[3] = s_hp;
     d.f[6] = 0;
+    d.pt[2] = pull_start;
+    d.pt[3] = sp_pos;
+
+    const my_team = c.teamOf(g, owner);
+    if (g.fields.spawnTether(owner, target, my_team, sp_pos, spirit_leash, spirit_dur, 0, .true_damage)) |ti| {
+        g.fields.list[ti].anchor_ent = spirit;
+        g.fields.list[ti].resolve_pull = false;
+        g.fields.list[ti].slot = 2;
+    }
+    if (g.fields.spawnGroundZone(owner, my_team, sp_pos, 125.0, spirit_dur, 0, 0, .true_damage)) |zi| {
+        g.fields.list[zi].follow_target = true;
+        g.fields.list[zi].target = spirit;
+        g.fields.list[zi].slot = 2;
+    }
+
+    g.emit(.{ .area = .{
+        .p = pull_start,
+        .dir = c.dirTo(pull_start, sp_pos).angle(),
+        .radius = @max(100.0, pull_start.dist(sp_pos)),
+        .a = &def.abilities[2],
+        .src = owner,
+    } });
 
     if (g.w.get(owner, .stats)) |st| {
         commandTentaclesSlam(g, owner, h, st.*, sp_pos);
@@ -332,15 +389,16 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
     const u = g.w.get(e, .unit) orelse return;
     const tu = g.w.get(target, .unit) orelse return;
     if (pos.dist(tp) > st.range + u.radius + tu.radius + 10.0) {
-        _ = c.effect.dashUnit(g, e, .{ .cursor = tp, .range = 250.0, .speed = 1400.0, .wall_mode = .cross_if_landable });
+        _ = c.effect.dashUnit(g, e, .{ .cursor = tp, .range = 250.0, .speed = 1400.0, .wall_mode = .cross_if_landable, .arc_h = 1.35 });
     }
+    g.emit(.{ .area = .{ .p = tp, .dir = c.dirTo(pos, tp).angle(), .radius = 180.0, .a = &def.abilities[1], .src = e } });
     commandTentaclesSlam(g, e, h, st.*, tp);
 }
 
 pub fn onAbilityCast(g: *Game, e: Entity, h: *c.comp.Hero, slot: u8) void {
     if (slot == 3) {
-        c.dyn(h).f[8] = 0.45;
-        if (g.w.get(e, .buffs)) |b| b.add(.{ .kind = .unstoppable, .time = 0.45 });
+        c.dyn(h).f[8] = 0.50;
+        if (g.w.get(e, .buffs)) |b| b.add(.{ .kind = .unstoppable, .time = 0.50 });
     }
 }
 
@@ -363,6 +421,13 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *c.comp.Hero, tu: *c
     }
 }
 
+fn killSpiritVisualProj(g: *Game, d: *c.kits.DynState) void {
+    if (!d.ent[3].isNone()) {
+        g.w.kill(d.ent[3]);
+        d.ent[3] = .none;
+    }
+}
+
 pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const d = c.dyn(h);
     const u = g.aliveUnit(e) orelse return;
@@ -372,6 +437,75 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     d.f[7] = @max(0.0, d.f[7] - c.dt);
     d.f[8] = @max(0.0, d.f[8] - c.dt);
     d.f[9] = @max(0.0, d.f[9] - c.dt);
+
+    // Windup telegraphs for Q (0), E (2), R (3).
+    if (h.cast.slot == 0 and h.cast.t > 0) {
+        if ((d.u[1] & 1) == 0) {
+            d.u[1] |= 1;
+            const dir = c.dirTo(pos, h.cast.at);
+            g.fx(pos, .{
+                .kind = .telegraph_rect,
+                .dur = h.cast.t + c.dt,
+                .radius = tentacle_reach,
+                .width = tentacle_half_width,
+                .dir = dir.angle(),
+                .to = pos.add(dir.mul(tentacle_reach)),
+                .team = u.team,
+                .color = style.vfx_pal.ember,
+            });
+        }
+    } else {
+        d.u[1] &= ~@as(u8, 1);
+    }
+
+    if (h.cast.slot == 2 and h.cast.t > 0) {
+        if ((d.u[1] & 2) == 0) {
+            d.u[1] |= 2;
+            const dir = c.dirTo(pos, h.cast.at);
+            g.fx(pos, .{
+                .kind = .telegraph_rect,
+                .dur = h.cast.t + c.dt,
+                .radius = spirit_range,
+                .width = 50.0,
+                .dir = dir.angle(),
+                .to = pos.add(dir.mul(spirit_range)),
+                .team = u.team,
+                .color = style.vfx_pal.aqua,
+            });
+        }
+    } else {
+        d.u[1] &= ~@as(u8, 2);
+    }
+
+    if (h.cast.slot == 3 and h.cast.t > 0) {
+        if ((d.u[1] & 4) == 0) {
+            d.u[1] |= 4;
+            g.fx(pos, .{
+                .kind = .telegraph_ring,
+                .dur = h.cast.t + c.dt,
+                .radius = 500.0,
+                .team = u.team,
+                .color = style.vfx_pal.aqua,
+            });
+        }
+    } else {
+        d.u[1] &= ~@as(u8, 4);
+    }
+
+    // Resolve pending tentacle slams after their telegraph windup.
+    var tq = g.w.query(&.{ .summon, .unit, .mover, .order });
+    while (tq.next()) |tr| {
+        const s = tr.get(.summon);
+        if (!tr.get(.unit).alive or !s.owner.eql(e) or s.tag != tentacle_tag) continue;
+        const mv = tr.get(.mover);
+        if (mv.stuck > 0) {
+            mv.stuck -= c.dt;
+            if (mv.stuck <= 0) {
+                mv.stuck = 0;
+                executeTentacleSlam(g, e, h, st.*, tr.e, tr.get(.order).point);
+            }
+        }
+    }
 
     // Passive: periodic tentacle spawn near terrain.
     d.f[0] = @max(0.0, d.f[0] - c.dt);
@@ -399,6 +533,7 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
 
         if (g.fields.checkProjectile(u.team, prev, next, 50.0) != null) {
             d.u[0] = 0;
+            killSpiritVisualProj(g, d);
         } else {
             var hit_ent: Entity = .none;
             var best_d: f32 = std.math.floatMax(f32);
@@ -416,20 +551,32 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
             }
             if (!hit_ent.isNone()) {
                 d.u[0] = 0;
+                killSpiritVisualProj(g, d);
                 if (g.w.get(hit_ent, .unit).?.kind == .hero) {
                     spawnSpirit(g, e, h, hit_ent);
                 }
             } else if (d.f[1] <= 0) {
                 d.u[0] = 0;
+                killSpiritVisualProj(g, d);
             }
         }
     }
 
-    // Active E Spirit tracking: ally damage echo, leash break, or Spirit kill -> Vessel.
+    // Active E Spirit tracking: pull-in glide, ally damage echo, leash break, or Spirit kill -> Vessel.
     if (!d.ent[0].isNone()) {
         const spirit = d.ent[0];
         const host = d.ent[1];
         d.f[2] -= c.dt;
+
+        if (d.f[2] > spirit_dur - 0.16) {
+            const pull_u = std.math.clamp((spirit_dur - d.f[2]) / 0.16, 0.0, 1.0);
+            const su = pull_u * pull_u * (3.0 - 2.0 * pull_u);
+            if (g.w.get(spirit, .pos)) |spos| {
+                const cur = d.pt[2].lerp(d.pt[3], su);
+                spos.p = cur;
+                spos.prev = cur;
+            }
+        }
 
         const spirit_hp_now: f32 = if (g.w.get(spirit, .health)) |shp| @max(0.0, shp.hp) else 0;
         const hp_lost = @max(0.0, d.f[3] - spirit_hp_now);
@@ -446,12 +593,12 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         const leash_broken = !host_dead and c.posOf(g, host).dist(c.posOf(g, spirit)) > spirit_leash;
 
         if (host_dead) {
-            clearSpirit(g, h);
+            clearSpirit(g, e, h);
         } else if (spirit_dead or leash_broken) {
-            clearSpirit(g, h);
+            clearSpirit(g, e, h);
             triggerVessel(g, e, h, host);
         } else if (d.f[2] <= 0) {
-            clearSpirit(g, h);
+            clearSpirit(g, e, h);
         }
     } else {
         d.f[6] = 0;
@@ -464,6 +611,7 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         if (d.f[4] <= 0 or g.aliveUnit(vessel) == null) {
             d.ent[2] = .none;
             d.f[4] = 0;
+            g.fields.clearSlot(g, e, 1);
         } else {
             d.f[5] -= c.dt;
             if (d.f[5] <= 0) {
@@ -502,15 +650,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 if (is_hero or (!d.ent[0].isNone() and dst.eql(d.ent[0]))) heal_hits +|= 1;
             }
             for (0..heal_hits) |_| healMissingPct(g, e, 0.05);
-            g.fx(pos, .{
-                .kind = .arrow,
-                .dur = 0.25,
-                .radius = tentacle_reach,
-                .color = ctx.spell.def.color,
-                .dir = angle,
-                .width = tentacle_half_width,
-                .to = pos.add(dir.mul(tentacle_reach)),
-            });
+            g.emit(.{ .area = .{ .p = pos, .dir = angle, .radius = tentacle_reach, .a = ctx.spell.def, .src = e, .variant = 0 } });
         },
         1 => {
             // W: Harsh Lesson
@@ -520,18 +660,27 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         },
         2 => {
             // E: Test of Spirit
+            killSpiritVisualProj(g, d);
             d.u[0] = 1;
             d.pt[0] = pos;
             d.pt[1] = c.dirTo(pos, ctx.cursor);
             d.f[1] = spirit_range;
-            g.fx(pos, .{
-                .kind = .arrow,
-                .dur = 0.35,
-                .radius = spirit_range,
+            d.ent[3] = c.projectile.spawnLinear(g, .{
+                .src = e,
+                .team = u.team,
+                .start = pos,
+                .dir = d.pt[1],
+                .speed = spirit_speed,
+                .range = spirit_range,
+                .width = 50.0,
+                .dmg = 0,
+                .dtype = .physical,
+                .blockable = false,
+                .reflectable = false,
+                .no_collide = true,
+                .ability = ctx.spell.def,
                 .color = ctx.spell.def.color,
-                .dir = d.pt[1].angle(),
-                .width = 45,
-                .to = pos.add(d.pt[1].mul(spirit_range)),
+                .vfx_slot = 2,
             });
         },
         3 => {
@@ -548,8 +697,9 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.f[9] = 8.0;
             if (tent_spawns > 0) {
                 const count = @min(max_ult_tentacles, tent_spawns);
+                const base_ang = (if (g.w.get(e, .pos)) |ep| ep.face else @as(f32, 0.0)) + 1.1;
                 for (0..count) |i| {
-                    const ang = @as(f32, @floatFromInt(i)) * (std.math.tau / @as(f32, @floatFromInt(count)));
+                    const ang = base_ang + @as(f32, @floatFromInt(i)) * (std.math.tau / @as(f32, @floatFromInt(count)));
                     _ = spawnTentacleAt(g, e, u.team, pos.add(Vec2.fromAngle(ang).mul(220.0)), max_ult_tentacles, true);
                 }
             }
@@ -560,8 +710,9 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     r.get(.attack).cd = 0;
                 }
             }
-            commandTentaclesSlam(g, e, h, ctx.stats, pos);
-            g.fx(pos, .{ .kind = .burst, .dur = 0.4, .radius = 500, .color = ctx.spell.def.color });
+            const slam_target = if (hits.len == 1) c.posOf(g, hits.slice()[0]) else pos;
+            commandTentaclesSlam(g, e, h, ctx.stats, slam_target);
+            g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = 500.0, .a = ctx.spell.def, .src = e } });
         },
         else => {},
     }
@@ -609,7 +760,7 @@ test "illaoi P spawns tentacle near terrain" {
     try std.testing.expect(c.summon.countOwned(g, p, tentacle_tag) >= 1);
 }
 
-test "illaoi Q slams forward, deals physical damage, and heals missing hp" {
+test "illaoi Q emits windup telegraph_rect, slams forward, deals physical damage, and heals missing hp" {
     const g = try c.testDuel(.illaoi);
     defer g.destroy();
     const p = g.player;
@@ -627,13 +778,22 @@ test "illaoi Q slams forward, deals physical damage, and heals missing hp" {
     const foe_hp0 = g.w.get(foe, .health).?.hp;
 
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6800, .y = 7000 } } });
-    c.runSim(g, 0.8);
+    c.runSim(g, 0.15);
+    var saw_q_telegraph = false;
+    var fq = g.w.query(&.{.fx});
+    while (fq.next()) |fr| {
+        if (fr.get(.fx).kind == .telegraph_rect) saw_q_telegraph = true;
+    }
+    try std.testing.expect(saw_q_telegraph);
+    try std.testing.expectApproxEqAbs(foe_hp0, g.w.get(foe, .health).?.hp, 1.0);
+
+    c.runSim(g, 0.75);
 
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0);
     try std.testing.expect(php.hp > hp_before);
 }
 
-test "illaoi W empowers attack range, bonus max-hp damage, and commands tentacle slam" {
+test "illaoi W empowers attack range, leaps with arc_h, and commands delayed tentacle slam" {
     const g = try c.testDuel(.illaoi);
     defer g.destroy();
     const p = g.player;
@@ -652,15 +812,26 @@ test "illaoi W empowers attack range, bonus max-hp damage, and commands tentacle
     try std.testing.expect(empoweredAttack(ph));
     try std.testing.expect(extraRange(ph) > 0);
     g.command(p, .{ .attack = foe });
-    c.runSim(g, 0.6);
+    c.runSim(g, 0.45);
     g.command(p, .stop);
 
     try std.testing.expect(!empoweredAttack(ph));
-    try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0 - 100.0);
+    const hp_after_w = g.w.get(foe, .health).?.hp;
+    try std.testing.expect(hp_after_w < foe_hp0 - 100.0);
     try std.testing.expect(g.w.get(tent, .attack).?.cd > 0);
+
+    var saw_tent_telegraph = false;
+    var fq = g.w.query(&.{.fx});
+    while (fq.next()) |fr| {
+        if (fr.get(.fx).kind == .telegraph_rect) saw_tent_telegraph = true;
+    }
+    try std.testing.expect(saw_tent_telegraph);
+
+    c.runSim(g, 0.65);
+    try std.testing.expect(g.w.get(foe, .health).?.hp < hp_after_w - 50.0);
 }
 
-test "illaoi E pulls spirit, echoes damage, and creates vessel on spirit death" {
+test "illaoi E pulls spirit with tether field, echoes damage, and creates vessel on spirit death" {
     const g = try c.testDuel(.illaoi);
     defer g.destroy();
     const p = g.player;
@@ -674,10 +845,25 @@ test "illaoi E pulls spirit, echoes damage, and creates vessel on spirit death" 
     ph.mp = g.w.get(p, .stats).?.mp;
 
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6750, .y = 7000 } } });
-    c.runSim(g, 0.6);
+    c.runSim(g, 0.15);
+    var saw_e_telegraph = false;
+    var fq = g.w.query(&.{.fx});
+    while (fq.next()) |fr| {
+        if (fr.get(.fx).kind == .telegraph_rect) saw_e_telegraph = true;
+    }
+    try std.testing.expect(saw_e_telegraph);
+
+    c.runSim(g, 0.50);
     const spirit = c.dynConst(ph).ent[0];
     try std.testing.expect(!spirit.isNone());
     try std.testing.expect(g.aliveUnit(spirit) != null);
+    try std.testing.expect(g.w.get(spirit, .summon).?.mimic_target.eql(foe));
+
+    var saw_tether = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .tether and f.slot == 2 and f.owner.eql(p)) saw_tether = true;
+    }
+    try std.testing.expect(saw_tether);
 
     // Damage the spirit directly and confirm echo damage hits host hero.
     const foe_hp_before = g.w.get(foe, .health).?.hp;
@@ -693,7 +879,7 @@ test "illaoi E pulls spirit, echoes damage, and creates vessel on spirit death" 
     try std.testing.expect(c.dynConst(ph).f[4] > 0);
 }
 
-test "illaoi R deals damage, spawns tentacles per hero, and halves W cooldown" {
+test "illaoi R emits telegraph_ring, deals damage, spawns tentacles per hero, and halves W cooldown" {
     const g = try c.testDuel(.illaoi);
     defer g.destroy();
     const p = g.player;
@@ -713,7 +899,15 @@ test "illaoi R deals damage, spawns tentacles per hero, and halves W cooldown" {
     const hp2 = g.w.get(foe2, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 6400, .y = 7000 } } });
     try std.testing.expect(onIncomingCc(ph, .knockup));
-    c.runSim(g, 0.65);
+    c.runSim(g, 0.15);
+    var saw_r_telegraph = false;
+    var fq = g.w.query(&.{.fx});
+    while (fq.next()) |fr| {
+        if (fr.get(.fx).kind == .telegraph_ring) saw_r_telegraph = true;
+    }
+    try std.testing.expect(saw_r_telegraph);
+
+    c.runSim(g, 0.55);
 
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp1 - 120.0);
     try std.testing.expect(g.w.get(foe2, .health).?.hp < hp2 - 120.0);

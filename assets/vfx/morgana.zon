@@ -1,92 +1,175 @@
 .{
-    .accent = .void_c,
+    .primary = .violet,
+    .accent = .magenta,
     .textures = .{
         .{ .name = "dark_sigil", .toon = true, .layers = .{
-            .{ .prim = .{ .void_eye = .{ .size = 0.76, .pupil_w = 0.11, .lashes = 10, .iris = 0.30 } } },
-            .{ .prim = .{ .chain_rune = .{ .links = 5, .thick = 0.065, .ring = 0.86, .runes = 8 } }, .op = .max, .rot = 0.31 },
-            .{ .prim = .{ .thorn_vine = .{ .vines = 3, .barbs = 5, .curl = 0.40, .thick = 0.045 } }, .op = .add, .scale = 0.82, .weight = 0.45 },
+            .{ .prim = .{ .ring = .{ .r = 0.86, .w = 0.042, .breaks = 0.22, .ticks = 0, .inner = 0.56, .brush = 0.74 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 1.6, .width = 0.26, .hole = 0.25, .fibres = 12 } }, .op = .max, .rot = 0.42, .weight = 0.68 },
         } },
         .{ .name = "dark_binding", .toon = true, .layers = .{
-            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.8, .width = 0.46, .hole = 0.16, .fibres = 16 } } },
-            .{ .prim = .{ .void_eye = .{ .size = 0.66, .pupil_w = 0.10, .lashes = 8, .iris = 0.28 } }, .op = .add, .weight = 0.58 },
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.6, .width = 0.44, .hole = 0.12, .fibres = 16 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.8, .breakup = 0.28, .wisps = 6, .squash = 1.0 } }, .op = .add, .weight = 0.65 },
         } },
-        .{ .name = "torment_pool", .tile_u = true, .toon = true, .layers = .{
-            .{ .prim = .{ .crack = .{ .scale = 4.8, .radial = 8, .web = 0.76, .width = 0.026, .reach = 0.94 } } },
-            .{ .prim = .{ .smoke = .{ .grow = 0.55, .warp = 0.65, .lumps = 4, .thin = 0.62, .rise = 0.18 } }, .op = .add, .weight = 0.52 },
-            .{ .prim = .{ .thorn_vine = .{ .vines = 4, .barbs = 6, .curl = 0.48, .thick = 0.04 } }, .op = .add, .scale = 0.92, .weight = 0.42 },
+        .{ .name = "binding_orb", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.68, .w = 0.14, .breaks = 0.14, .ticks = 0, .inner = 0.38, .brush = 0.65 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.8, .width = 0.40, .hole = 0.16, .fibres = 14 } }, .op = .add, .weight = 0.72 },
         } },
-        .{ .name = "black_shield", .tile_u = true, .toon = true, .layers = .{
-            .{ .prim = .{ .veil = .{ .cells = 6, .crack_w = 0.045, .streaks = 12, .base = 0.72, .film = 0.26 } } },
-            .{ .prim = .{ .chain_rune = .{ .links = 6, .thick = 0.055, .ring = 0.84, .runes = 10 } }, .op = .add, .weight = 0.50 },
+        .{ .name = "torment_pool", .toon = false, .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 5, .tight = 2.4, .width = 0.24, .hole = 0.16, .fibres = 18 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.4, .breakup = 0.42, .wisps = 6, .squash = 1.0 } }, .op = .add, .weight = 0.28 },
         } },
-        .{ .name = "soul_shackle", .toon = true, .layers = .{
-            .{ .prim = .{ .chain_rune = .{ .links = 6, .thick = 0.08, .ring = 0.78, .runes = 8 } } },
-            .{ .prim = .{ .streak = .{ .width = 0.24, .head = 0.20, .tail = 1.6, .fibres = 10, .kink = 0.18 } }, .op = .add, .weight = 0.55 },
+        .{ .name = "black_shield", .tile_u = true, .toon = false, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 0, .crack_w = 0.012, .streaks = 6, .base = 0.18, .film = 0.36 } } },
+            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 3, .ny = 3, .sharp = 1.4, .width = 0.08 } }, .op = .add, .weight = 0.16 },
         } },
-        .{ .name = "shadow_mask", .tile = true, .layers = .{
-            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 5, .ny = 4, .sharp = 2.0, .width = 0.09 } } },
+        .{ .name = "shield_swirl", .tile_u = true, .toon = false, .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 2, .tight = 1.6, .width = 0.12, .hole = 0.28, .fibres = 10 } } },
+            .{ .prim = .{ .veil = .{ .cells = 0, .streaks = 4, .base = 0.06, .film = 0.04 } }, .op = .add, .weight = 0.24 },
+        } },
+        .{ .name = "soul_shackle", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.13, .head = 0.03, .tail = 0.03, .fibres = 6, .ragged = 0.06, .split = 0.78 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.24, .w = 0.056, .breaks = 0.06, .brush = 0.22 } }, .op = .max, .ox = -0.62, .weight = 0.94 },
+            .{ .prim = .{ .ring = .{ .r = 0.24, .w = 0.056, .breaks = 0.06, .brush = 0.22 } }, .op = .max, .ox = 0.0, .weight = 0.94 },
+            .{ .prim = .{ .ring = .{ .r = 0.24, .w = 0.056, .breaks = 0.06, .brush = 0.22 } }, .op = .max, .ox = 0.62, .weight = 0.94 },
+        } },
+        .{ .name = "torment_beam", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 0, .streaks = 8, .base = 0.22, .film = 0.10 } } },
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 6, .ny = 2, .sharp = 2.4, .width = 0.08 } }, .op = .add, .weight = 0.50 },
+        } },
+        .{ .name = "fallen_wing", .toon = true, .layers = .{
+            .{ .prim = .{ .feather_fan = .{ .plumes = 7, .spread = 1.48, .len = 0.92, .width = 0.14 } } },
+            .{ .prim = .{ .feather_fan = .{ .plumes = 5, .spread = 1.12, .len = 0.76, .width = 0.09 } }, .op = .add, .weight = 0.55 },
+        } },
+        .{ .name = "binding_cage", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .chain_rune = .{ .links = 4, .thick = 0.048, .ring = 0.84, .runes = 6 } } },
+            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.022, .streaks = 6, .base = 0.14, .film = 0.04 } }, .op = .add, .weight = 0.32 },
+        } },
+        .{ .name = "torment_ring", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.032, .breaks = 0.24, .ticks = 0, .inner = 0.62, .brush = 0.78 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 1.8, .width = 0.22, .hole = 0.35, .fibres = 10 } }, .op = .add, .weight = 0.28 },
+        } },
+        .{ .name = "shadow_smoke", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.65, .warp = 0.72, .lumps = 4, .thin = 0.58, .rise = 0.22 } } },
+        } },
+        .{ .name = "curse_shard", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 5, .sharp = 0.80, .chip = 0.30, .long = 1.25 } } },
+        } },
+        .{ .name = "shadow_flow", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 5, .ny = 4, .sharp = 1.4, .width = 0.10 } } },
         } },
         .{ .name = "fallen_hit", .toon = true, .layers = .{
-            .{ .prim = .{ .void_eye = .{ .size = 0.70, .pupil_w = 0.09, .lashes = 8, .iris = 0.25 } } },
-            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.90, .short = 0.40, .width = 0.08, .jag = 0.34 } }, .op = .add, .weight = 0.55 },
+            .{ .prim = .{ .burst = .{ .spikes = 7, .long = 0.88, .short = 0.38, .width = 0.08, .core = 0.26, .jag = 0.32 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.4, .breakup = 0.38, .wisps = 6, .squash = 1.0 } }, .op = .add, .weight = 0.55 },
         } },
     },
-    .signature = .{
-        .{ .pt = .chest, .tex = "dark_sigil", .count = 2, .orbit_r = 0.82, .up = 0.35, .speed = 1.35, .size = 0.32, .spin = 0.9, .col = .b, .toon = true },
-        .{ .pt = .ground, .tex = "black_shield", .shell_kind = .ring_band, .orbit_r = 0.96, .up = 0.08, .speed = 0.9, .size = 0.32, .spin = -0.8, .col = .b, .ink = true, .toon = true },
+    .live_vfx = .{
+        // E Black Shield: dark translucent deep-violet sphere with delicate magenta swirls & dark ground ring
+        .{ .on_shielded_allies = true, .pt = .ground, .up = 1.02, .tex = "black_shield", .mask = "shadow_flow", .shell_kind = .sphere, .r = 1.15, .h = 1.15, .spin = 0.55, .pal = .shadow, .col2 = .a, .k = 0.85, .a = 0.26, .ink = false, .toon = false, .distort = true },
+        .{ .on_shielded_allies = true, .pt = .ground, .up = 1.02, .tex = "shield_swirl", .shell_kind = .sphere, .r = 1.12, .h = 1.12, .spin = -1.25, .col = .b, .col2 = .a, .k = 1.20, .a = 0.24, .ink = false, .toon = false },
+        .{ .on_shielded_allies = true, .pt = .ground, .decal_kind = .ring, .r = 1.05, .h = 0.06, .pal = .shadow, .k = 1.15, .a = 0.65, .add = 0 },
+        // Q Dark Binding: dark shadow puddle + crisp violet root ring + tight shackle bands + rising violet wisps
+        .{ .on_marked_enemies = true, .when_buff = .root, .pt = .ground, .decal_kind = .scorch, .r = 1.08, .pal = .shadow, .k = 0.90, .a = 0.85, .add = 0 },
+        .{ .on_marked_enemies = true, .when_buff = .root, .pt = .ground, .decal_kind = .ring, .r = 0.92, .h = 0.045, .col = .a, .k = 1.35, .a = 0.78 },
+        .{ .on_marked_enemies = true, .when_buff = .root, .pt = .ground, .decal_kind = .disc, .tex = "torment_ring", .r = 0.96, .spin = 1.2, .col = .a, .col2 = .b, .k = 1.10, .a = 0.45, .toon = true },
+        .{ .on_marked_enemies = true, .when_buff = .root, .pt = .ground, .up = 0.38, .tex = "soul_shackle", .shell_kind = .ring_band, .r = 0.56, .h = 0.18, .tilt = 0.26, .spin = 1.8, .col = .a, .col2 = .b, .k = 1.35, .a = 0.86, .ink = true, .toon = true },
+        .{ .on_marked_enemies = true, .when_buff = .root, .pt = .ground, .up = 0.82, .tex = "soul_shackle", .shell_kind = .ring_band, .r = 0.52, .h = 0.16, .tilt = -0.30, .spin = -1.5, .col = .b, .col2 = .a, .k = 1.30, .a = 0.82, .ink = true, .toon = true },
+        .{ .on_marked_enemies = true, .when_buff = .root, .pt = .ground, .up = 0.25, .tex = "shadow_smoke", .emit_pk = .smoke, .emit_rate = 18, .emit_size = 0.30, .emit_speed = 0.8, .emit_up = 2.0, .emit_life = .{ 0.35, 0.65 }, .r = 0.65, .col = .a, .col2 = .b, .k = 1.25, .a = 0.55, .add = 1.0 },
+        // R Soul Shackles: broad feathered shadow wings anchored to back while tether is active
+        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .chest, .fwd = -0.44, .right = -0.65, .up = -0.55, .tex = "fallen_wing", .shell_kind = .wall, .r = 1.25, .h = 1.85, .rot_rel = 3.5916, .spin = 0, .col = .a, .col2 = .b, .k = 1.30, .a = 0.92, .ink = true, .toon = true },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .chest, .fwd = -0.44, .right = 0.65, .up = -0.55, .tex = "fallen_wing", .shell_kind = .wall, .r = 1.25, .h = 1.85, .rot_rel = -0.45, .spin = 0, .col = .a, .col2 = .b, .k = 1.30, .a = 0.92, .ink = true, .toon = true },
     },
+    .signature = .{},
     .skills = .{
+        // Q: 暗影禁锢 (Dark Binding) — violet hand swirl -> comet orb + dark-violet wake -> shadow burst + tight root cage
         .{
             .cast = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.62, .dur = 0.24, .tex = "dark_binding", .col = .b, .k = 1.0, .a = 0.78, .toon = true },
+                .{ .what = .sprite, .pt = .grip, .r = 0.42, .dur = 0.24, .tex = "dark_binding", .col = .b, .col2 = .a, .k = 1.75, .a = 0.86, .toon = true },
+                .{ .what = .halo, .pt = .grip, .r = 0.55, .dur = 0.22, .col = .a, .k = 1.50 },
             },
             .release = .{
-                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.44, .h = 1.35, .dur = 0.22, .tex = "dark_binding", .mask = "shadow_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .k = 1.02, .a = 0.78, .ramp = .strike },
-                .{ .what = .emit, .pk = .smoke, .pt = .grip, .count = 10, .fwd = 1.0, .speed = .{ 2.5, 5.5 }, .jitter = 0.46, .s0 = 0.24, .tex = "dark_sigil", .col = .b, .col2 = .d, .k = 0.98, .a = 0.72 },
+                .{ .what = .flash, .pt = .grip, .fwd = 0.35, .r = 0.65, .dur = 0.14, .col = .b, .k = 1.65, .a = 0.78 },
+                .{ .what = .sprite, .pt = .grip, .fwd = 0.35, .r = 0.62, .dur = 0.16, .tex = "dark_binding", .col = .b, .col2 = .a, .k = 1.75, .a = 0.84, .toon = true },
+                .{ .what = .shock, .pt = .ground, .fwd = 0.40, .r = 0.95, .dur = 0.20, .col = .a, .k = 1.50, .a = 0.65 },
+                .{ .what = .emit, .at = 0.02, .pk = .smoke, .pt = .grip, .count = 10, .fwd = 0.55, .speed = .{ 1.8, 4.0 }, .jitter = 0.34, .s0 = 0.28, .s1 = 0.52, .add = 1.0, .tex = "shadow_smoke", .col = .a, .col2 = .d, .k = 1.15, .a = 0.60, .ramp = .smoke },
             },
-            .proj = .{ .tex = "dark_binding", .mask = "shadow_mask", .shell_kind = .sphere, .r = 0.58, .h = 1.0, .spin = 2.4, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.54, .trail_l = 1.85 },
+            .proj = .{ .tex = "binding_orb", .mask = "shadow_flow", .shell_kind = .sphere, .r = 0.66, .h = 1.0, .spin = 3.6, .ink = true, .toon = true, .distort = true, .pal = .violet, .pal2 = .storm, .k = 1.75, .a = 0.96, .trail_w = 0.85, .trail_l = 3.20, .emit_pk = .smoke, .emit_tex = "shadow_smoke" },
             .on_hit = .{
-                .{ .what = .stamp, .r = 1.15, .dur = 0.75, .tex = "dark_sigil", .col = .b, .k = 0.98, .a = 0.74, .toon = true, .ramp = .mark },
-                .{ .what = .sprite, .pt = .chest, .r = 1.05, .dur = 0.28, .tex = "fallen_hit", .col = .b, .k = 1.02, .a = 0.78, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 0.85, .dur = 0.16, .col = .b, .k = 1.60, .a = 0.78 },
+                .{ .what = .sprite, .pt = .chest, .r = 1.05, .dur = 0.24, .tex = "fallen_hit", .col = .b, .col2 = .a, .k = 1.75, .a = 0.86, .toon = true },
+                .{ .what = .shock, .at = 0.01, .pt = .ground, .r = 1.05, .dur = 0.24, .col = .a, .k = 1.45, .a = 0.65 },
+                .{ .what = .emit, .at = 0.02, .pk = .smoke, .pt = .chest, .radial = true, .count = 14, .jitter = 0.48, .speed = .{ 1.0, 2.5 }, .up_vel = 1.8, .s0 = 0.34, .s1 = 0.62, .add = 1.0, .tex = "shadow_smoke", .col = .a, .col2 = .d, .k = 1.20, .a = 0.68, .ramp = .smoke },
+                .{ .what = .motes, .at = 0.02, .pt = .ground, .count = 10, .speed = .{ 1.2, 2.8 }, .col = .b, .k = 1.65 },
             },
         },
+        // W: 折磨之影 (Tormented Shadow) — sharp vertical violet drop beam -> dark void pool with crisp magenta->storm veins
         .{
             .cast = .{
-                .{ .what = .stamp, .r = 1.7, .fwd = 2.4, .dur = 0.45, .tex = "dark_sigil", .col = .b, .k = 0.96, .a = 0.68, .toon = true },
+                .{ .what = .sprite, .pt = .grip, .r = 0.40, .dur = 0.24, .tex = "dark_sigil", .col = .b, .col2 = .a, .k = 1.65, .a = 0.82, .toon = true },
             },
-            .release = .{
-                .{ .what = .emit, .pk = .smoke, .count = 12, .fwd = 2.4, .r = 1.3, .speed = .{ 1.2, 3.2 }, .jitter = 0.52, .s0 = 0.36, .tex = "torment_pool", .col = .d, .col2 = .b, .k = 0.94, .a = 0.66 },
-            },
-            .field = .{ .tex = "torment_pool", .mask = "shadow_mask", .shell_kind = .ring_band, .ground_tex = "torment_pool", .h = 0.95, .spin = 0.45, .scroll = .{ 0.7, 0.3 }, .mscale = 1.6, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .d },
+            .release = .{},
+            .field = .{ .tex = "torment_pool", .mask = "shadow_flow", .shell_kind = null, .ground_tex = "", .ground_a = 0.0, .h = 0.20, .spin = 0.35, .scroll = .{ 0.6, 0.3 }, .mscale = 1.5, .ink = false, .toon = true, .distort = true, .col = .a, .col2 = .b, .k = 1.15, .ink_ground = true, .emit_tex = "shadow_smoke", .emit_add = 1, .emit_size = 0.30 },
             .area = .{
-                .{ .what = .stamp, .r = 1.8, .dur = 0.85, .tex = "torment_pool", .col = .b, .k = 0.96, .a = 0.70, .toon = true, .ramp = .mark },
+                .{ .what = .stamp, .dk = .scorch, .r = 0.0, .r_mul = 1.05, .dur = 5.05, .col = .d, .a = 0.96, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .r = 0.0, .r_mul = 0.96, .dur = 2.75, .tex = "torment_pool", .col = .b, .col2 = .a, .k = 1.22, .a = 0.72, .toon = true, .ramp = .mark, .spin = 0.35 },
+                .{ .what = .stamp, .at = 2.30, .r = 0.0, .r_mul = 0.94, .dur = 2.75, .tex = "torment_pool", .pal = .storm, .pal2 = .violet, .k = 1.22, .a = 0.70, .toon = true, .ramp = .mark, .spin = -0.35 },
+                .{ .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 0.22, .h = 7.2, .dur = 0.18, .tex = "torment_beam", .mask = "shadow_flow", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .k = 1.85, .a = 0.92, .ramp = .strike },
+                .{ .what = .shell, .at = 0.02, .shell_kind = .dome, .pt = .ground, .r = 0.0, .r_mul = 0.88, .h = 0.55, .dur = 0.26, .tex = "torment_ring", .col = .b, .col2 = .a, .k = 1.45, .a = 0.44, .spin = 1.8, .toon = true, .ramp = .strike },
+                .{ .what = .flash, .pt = .ground, .up = 0.30, .r = 1.25, .dur = 0.16, .col = .b, .k = 1.55, .a = 0.55 },
+                .{ .what = .shock, .at = 0.02, .r = 0.0, .r_mul = 0.98, .dur = 0.30, .col = .b, .k = 1.45, .a = 0.55 },
+                .{ .what = .stamp, .at = 0.02, .r = 0.0, .r_mul = 0.98, .dur = 0.44, .tex = "torment_ring", .col = .b, .col2 = .a, .k = 1.55, .a = 0.74, .toon = true, .ramp = .strike, .spin = 2.2 },
+                .{ .what = .emit, .at = 0.03, .pk = .smoke, .radial = true, .count = 14, .jitter = 1.35, .speed = .{ 1.0, 2.4 }, .s0 = 0.36, .s1 = 0.62, .add = 1.0, .tex = "shadow_smoke", .col = .a, .col2 = .d, .k = 1.15, .a = 0.62, .ramp = .smoke },
+                .{ .what = .motes, .at = 0.04, .pt = .ground, .count = 12, .speed = .{ 1.2, 2.6 }, .col = .b, .k = 1.50 },
+            },
+            .on_hit = .{
+                .{ .what = .emit, .pk = .glow, .pt = .chest, .radial = true, .count = 3, .speed = .{ 0.6, 1.6 }, .up_vel = 1.3, .s0 = 0.16, .s1 = 0.05, .tex = "fallen_hit", .col = .b, .col2 = .a, .k = 1.45, .a = 0.55 },
+                .{ .what = .emit, .pk = .smoke, .pt = .chest, .count = 2, .speed = .{ 0.4, 0.9 }, .up_vel = 1.2, .s0 = 0.20, .s1 = 0.34, .add = 1.0, .tex = "shadow_smoke", .col = .a, .col2 = .d, .k = 1.10, .a = 0.45, .ramp = .smoke },
             },
         },
+        // E: 黑暗护盾 (Black Shield) — dark translucent deep-violet spherical barrier with crisp magenta swirls via live_vfx
         .{
             .cast = .{
-                .{ .what = .shell, .shell_kind = .dome, .pt = .chest, .r = 1.45, .h = 2.1, .dur = 0.50, .tex = "black_shield", .mask = "shadow_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .k = 1.02, .a = 0.78, .spin = 0.8 },
+                .{ .what = .sprite, .pt = .grip, .r = 0.34, .dur = 0.14, .tex = "dark_binding", .col = .b, .col2 = .a, .k = 1.45, .a = 0.78, .toon = true },
             },
-            .release = .{
-                .{ .what = .stamp, .r = 1.4, .dur = 0.60, .tex = "dark_sigil", .col = .b, .k = 0.96, .a = 0.68, .toon = true },
-                .{ .what = .emit, .pk = .ring, .pt = .chest, .count = 8, .r = 0.9, .speed = .{ 1.5, 3.5 }, .jitter = 0.44, .s0 = 0.28, .tex = "black_shield", .col = .b, .col2 = .c, .k = 1.0, .a = 0.72 },
-            },
-            .field = .{ .tex = "black_shield", .mask = "shadow_mask", .shell_kind = .dome, .ground_tex = "dark_sigil", .h = 2.2, .spin = 0.6, .scroll = .{ 0.9, 0.25 }, .mscale = 1.7, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .d },
-        },
-        .{
-            .cast = .{
-                .{ .what = .shell, .shell_kind = .ring_band, .r = 2.1, .h = 0.65, .dur = 0.42, .tex = "soul_shackle", .ink = true, .toon = true, .col = .b, .col2 = .d, .k = 1.02, .a = 0.78 },
-                .{ .what = .stamp, .r = 2.1, .dur = 0.65, .tex = "dark_sigil", .col = .b, .k = 0.98, .a = 0.70, .toon = true },
-            },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .curtain, .r = 2.4, .h = 2.4, .dur = 0.55, .tex = "soul_shackle", .mask = "shadow_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .k = 1.04, .a = 0.76, .spin = 1.1, .shake = 0.30 },
-                .{ .what = .emit, .pk = .spark, .count = 14, .r = 1.5, .speed = .{ 2.5, 6 }, .jitter = 0.52, .s0 = 0.24, .tex = "soul_shackle", .col = .b, .col2 = .c, .k = 1.02, .a = 0.74 },
-            },
-            .field = .{ .tex = "soul_shackle", .mask = "shadow_mask", .shell_kind = .curtain, .ground_tex = "dark_sigil", .h = 2.4, .spin = 0.9, .scroll = .{ 1.1, 0.3 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .d },
+            .release = .{},
             .area = .{
-                .{ .what = .stamp, .r = 2.1, .dur = 0.85, .tex = "fallen_hit", .col = .b, .k = 1.0, .a = 0.74, .toon = true, .ramp = .mark },
-                .{ .what = .shell, .shell_kind = .pillar, .r = 1.2, .h = 3.4, .dur = 0.45, .tex = "soul_shackle", .mask = "shadow_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .k = 1.04, .a = 0.76 },
+                .{ .what = .flash, .pt = .ground, .up = 1.0, .r = 0.75, .dur = 0.14, .col = .a, .k = 1.20, .a = 0.32 },
+                .{ .what = .shell, .pt = .ground, .up = 1.02, .shell_kind = .sphere, .r = 1.18, .h = 1.18, .dur = 0.22, .tex = "shield_swirl", .mask = "shadow_flow", .distort = true, .ink = false, .toon = false, .col = .b, .col2 = .a, .k = 1.25, .a = 0.32, .spin = 1.6, .ramp = .strike },
+                .{ .what = .shock, .at = 0.02, .r = 1.25, .dur = 0.22, .col = .a, .k = 1.20, .a = 0.36 },
+                .{ .what = .motes, .at = 0.03, .pt = .ground, .count = 6, .speed = .{ 0.8, 1.8 }, .col = .b, .k = 1.35 },
+            },
+        },
+        // R: 灵魂枷锁 (Soul Shackles) — spiky dark burst + magenta chain ring -> interlocking chain tethers + feathered wings -> violet stun spire & rune
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.55, .dur = 0.24, .tex = "dark_binding", .col = .b, .col2 = .a, .k = 1.65, .a = 0.82, .toon = true },
+                .{ .what = .stamp, .dk = .scorch, .r = 1.55, .dur = 0.28, .col = .d, .a = 0.80, .add = 0, .height = 0.05 },
+                .{ .what = .light, .pt = .chest, .r = 5.0, .dur = 0.35, .col = .b, .k = 1.60 },
+            },
+            .release = .{
+                .{ .what = .stamp, .r = 2.65, .dur = 0.45, .tex = "fallen_hit", .pal = .shadow, .col2 = .d, .k = 1.15, .a = 0.94, .add = 0, .toon = true, .ramp = .strike },
+                .{ .what = .shell, .shell_kind = .sphere, .pt = .ground, .up = 1.05, .r = 2.0, .h = 2.0, .dur = 0.34, .tex = "binding_cage", .mask = "shadow_flow", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .k = 1.45, .a = 0.54, .spin = 1.4, .shake = 0.20 },
+                .{ .what = .shell, .at = 0.02, .shell_kind = .ring_band, .pt = .ground, .up = 1.05, .r = 2.15, .h = 0.45, .tilt = 0.30, .dur = 0.32, .tex = "soul_shackle", .ink = true, .toon = true, .col = .b, .col2 = .a, .k = 1.50, .a = 0.62, .spin = -2.2 },
+                .{ .what = .shock, .at = 0.02, .r = 2.45, .dur = 0.32, .col = .b, .k = 1.45, .a = 0.55 },
+                .{ .what = .stamp, .at = 0.02, .r = 2.25, .dur = 0.40, .tex = "torment_ring", .col = .b, .col2 = .a, .k = 1.45, .a = 0.58, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .at = 0.04, .pk = .smoke, .radial = true, .count = 14, .speed = .{ 1.4, 3.2 }, .s0 = 0.34, .s1 = 0.60, .add = 1.0, .tex = "shadow_smoke", .col = .a, .col2 = .d, .k = 1.15, .a = 0.65, .ramp = .smoke },
+                .{ .what = .motes, .at = 0.03, .pt = .ground, .count = 12, .speed = .{ 1.8, 3.8 }, .col = .b, .k = 1.65 },
+            },
+            .tether = .{ .tex = "soul_shackle", .mask = "", .pal = .magenta, .pal2 = .storm, .pal3 = .ice, .k = 1.18, .r = 0.20, .dark_core = true, .core_k = 0.95, .endpoint_rings = false, .src_pt = .chest, .dst_y = 1.05, .scroll = .{ 2.2, 0.0 }, .mscale = 1.0, .ink = true, .toon = true, .distort = false, .emit_tex = "" },
+            .area = .{
+                .{ .what = .flash, .pt = .ground, .up = 1.05, .r = 1.40, .dur = 0.20, .col = .b, .k = 1.75, .a = 0.68 },
+                .{ .what = .sprite, .pt = .ground, .up = 1.05, .r = 1.25, .dur = 0.26, .tex = "fallen_hit", .col = .b, .col2 = .c, .k = 1.75, .a = 0.85, .toon = true },
+                .{ .what = .shell, .at = 0.01, .shell_kind = .pillar, .pt = .ground, .r = 0.18, .h = 4.4, .dur = 0.36, .tex = "torment_beam", .mask = "shadow_flow", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .k = 1.75, .a = 0.90, .ramp = .strike },
+                .{ .what = .stamp, .dk = .scorch, .r = 1.15, .dur = 1.60, .col = .d, .a = 0.92, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .r = 1.08, .dur = 1.60, .tex = "dark_sigil", .col = .b, .col2 = .a, .k = 1.45, .a = 0.78, .toon = true, .ramp = .mark, .spin = 1.4 },
+                .{ .what = .shock, .at = 0.02, .r = 1.55, .dur = 0.28, .col = .b, .k = 1.45, .a = 0.58, .shake = 0.22 },
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .pt = .ground, .up = 1.05, .radial = true, .count = 10, .speed = .{ 2.4, 5.2 }, .s0 = 0.14, .s1 = 0.04, .tex = "curse_shard", .col = .b, .col2 = .c, .k = 1.55, .a = 0.85 },
+            },
+            .on_hit = .{
+                .{ .what = .flash, .pt = .chest, .r = 0.85, .dur = 0.16, .col = .b, .k = 1.55, .a = 0.65 },
+                .{ .what = .sprite, .pt = .chest, .r = 0.95, .dur = 0.22, .tex = "fallen_hit", .col = .b, .col2 = .a, .k = 1.65, .a = 0.80, .toon = true },
+                .{ .what = .emit, .at = 0.02, .pk = .smoke, .pt = .chest, .radial = true, .count = 10, .speed = .{ 1.1, 2.4 }, .s0 = 0.28, .s1 = 0.52, .add = 1.0, .tex = "shadow_smoke", .col = .a, .col2 = .d, .k = 1.15, .a = 0.65, .ramp = .smoke },
             },
         },
     },
-    .hit = .{ .tex = "fallen_hit", .slash_tex = "soul_shackle", .scale = 1.14, .toon = true, .col = .b },
+    .hit = .{ .tex = "fallen_hit", .slash_tex = "soul_shackle", .scale = 1.10, .k = 1.55, .toon = true, .col = .b },
 }

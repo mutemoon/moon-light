@@ -152,9 +152,44 @@ fn removeMarkerBuff(b: *comp.Buffs, src: Entity, tag: f32) void {
 fn setMarkerBuff(b: *comp.Buffs, src: Entity, tag: f32, dur: f32) void {
     if (findMarkerBuff(b, src, tag)) |x| {
         x.time = dur;
+        x.dur = dur;
         return;
     }
-    b.add(.{ .kind = .stats, .value = tag, .time = dur, .src = src });
+    b.add(.{ .kind = .stats, .value = tag, .time = dur, .dur = dur, .src = src });
+}
+
+fn applyEShield(g: *Game, src: Entity, dst: Entity, amount: f32, dur: f32) void {
+    c.effect.shieldUnit(g, dst, amount, dur);
+    const b = g.w.get(dst, .buffs) orelse return;
+    for (&b.list) |*x| {
+        if (x.kind == .shield and x.src.isNone() and x.time > 0 and x.value > 0) {
+            x.src = src;
+            x.dur = dur;
+        }
+    }
+}
+
+fn spawnQReturnVisual(g: *Game, src: Entity, from: Vec2, to_ent: Entity, speed: f32) void {
+    if (c.posOf(g, to_ent).dist(from) <= 10.0) return;
+    _ = c.projectile.spawnHoming(g, .{
+        .src = src,
+        .team = c.teamOf(g, src),
+        .start = from,
+        .target = to_ent,
+        .speed = speed,
+        .dmg = 0,
+        .dtype = .magic,
+        .flags = .{},
+        .ability = &def.abilities[0],
+        .color = def.abilities[0].color,
+        .size = 24,
+        .blockable = false,
+        .reflectable = false,
+        .no_collide = true,
+        .curve = 110.0,
+        .vfx_slot = 0,
+        .vfx_variant = 1,
+    });
 }
 
 fn findEAlly(g: *Game, e: Entity, cursor: Vec2) Entity {
@@ -195,23 +230,29 @@ fn detonateW(g: *Game, e: Entity, h: *comp.Hero, st: data.Stats, p: Vec2) void {
         _ = c.effect.applyCc(g, e, dst, .knockup, ab.cc_dur, 0);
         h.kit.dyn.u[u_wr_hits] +|= 1;
     }
-    g.fx(p, .{ .kind = .ring, .dur = 0.4, .radius = ab.radius, .color = ab.color });
+    const face = if (g.w.get(e, .pos)) |ps| ps.face else 0;
+    g.emit(.{ .area = .{ .p = p, .dir = face, .radius = ab.radius, .a = ab, .src = e } });
 }
 
 fn detonateQHeal(g: *Game, e: Entity, h: *comp.Hero, st: data.Stats, p: Vec2) void {
+    g.fields.clearSlot(g, e, 0);
     const my_team = c.teamOf(g, e);
     const heal_amt = c.effect.levelLerp(h.level, 40.0, 230.0) + st.ap * 0.55;
     _ = c.effect.healUnit(g, e, e, heal_amt);
+    const face = if (g.w.get(e, .pos)) |ps| ps.face else 0;
+    g.emit(.{ .area = .{ .p = p, .dir = face, .radius = 200.0, .a = &def.abilities[0], .src = e, .variant = 0 } });
     var q = g.w.query(&.{ .hero, .unit, .pos, .health });
     while (q.next()) |r| {
         const u = r.get(.unit);
         if (!u.alive or u.team != my_team or r.e.eql(e)) continue;
         if (c.kits.realmIsolated(g, e, r.e)) continue;
-        if (r.get(.pos).p.dist(p) <= 200.0 + u.radius) {
+        const ap = r.get(.pos).p;
+        if (ap.dist(p) <= 200.0 + u.radius) {
             _ = c.effect.healUnit(g, e, r.e, heal_amt);
+            spawnQReturnVisual(g, e, p, r.e, 2600);
+            g.emit(.{ .area = .{ .p = ap, .dir = ap.sub(p).angle(), .radius = 110.0, .a = &def.abilities[0], .src = e, .variant = 1 } });
         }
     }
-    g.fx(p, .{ .kind = .ring, .dur = 0.4, .radius = 200.0, .color = def.abilities[0].color });
 }
 
 pub fn manaCost(h: *const comp.Hero, slot: u8) f32 {
@@ -246,7 +287,6 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
 }
 
 pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *const comp.Unit, dealt: f32, flags: comp.DamageFlags) void {
-    _ = dst;
     if (dealt <= 0 or !flags.ability) return;
     const is_champ_or_epic = tu.kind == .hero or tu.kind == .dragon or tu.kind == .baron;
     if (tu.kind == .hero) reducePassiveCd(h, 1.0);
@@ -257,6 +297,14 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
     if (is_champ_or_epic and h.kit.dyn.u[u_q_fly] > 0) {
         h.kit.dyn.u[u_q_fly] = 0;
         if (g.w.get(src, .buffs)) |b| setMarkerBuff(b, src, tag_q_heal, 3.0);
+        g.fields.clearSlot(g, src, 0);
+        if (g.fields.spawnGroundZone(src, c.teamOf(g, src), c.posOf(g, src), 200.0, 3.0, 0, 0, .magic)) |idx| {
+            const f = &g.fields.list[idx];
+            f.slot = 0;
+            f.follow_owner = true;
+            f.charge_dur = 3.0;
+        }
+        spawnQReturnVisual(g, src, c.posOf(g, dst), src, 2400);
     }
 }
 
@@ -355,7 +403,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             _ = c.effect.applyCc(g, e, dst, .charm, charm_dur, 0);
             _ = c.effect.applyCc(g, e, dst, .slow, charm_dur, 0.75);
             h.kit.dyn.u[u_wr_hits] +|= 1;
-            g.fx(c.posOf(g, dst), .{ .kind = .burst, .dur = 0.3, .radius = 90, .color = r_ab.color });
+            g.emit(.{ .area = .{ .p = c.posOf(g, dst), .dir = pos.face, .radius = 120.0, .a = r_ab, .src = e } });
             if ((h.kit.dyn.u[u_meta] & 1) == 0) {
                 if (g.w.get(dst, .unit)) |tu| if (tu.kind == .hero) {
                     h.kit.dyn.u[u_meta] |= 1;
@@ -382,21 +430,35 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .range = 650,
                 .speed = 1450,
                 .wall_mode = .cross_if_landable,
+                .arc_h = 1.15,
+            });
+            const m = g.w.get(e, .mover).?;
+            const p = c.posOf(g, e);
+            const land_p = if (dashed) p.add(m.dash_vel.mul(m.dash_t)) else p;
+            const w_delay_sec: f32 = 0.35;
+            const total_tele_dur = (if (dashed) m.dash_t else 0) + w_delay_sec;
+            g.fx(land_p, .{
+                .kind = .telegraph_ring,
+                .dur = total_tele_dur,
+                .radius = ctx.spell.def.radius,
+                .team = c.teamOf(g, e),
+                .color = ctx.spell.def.color,
             });
             h.kit.dyn.u[u_meta] = (h.kit.dyn.u[u_meta] & (1 | e_recast_bit)) | ((ctx.spell.rank & 0x0f) << 1);
             h.kit.dyn.u[u_w_state] = if (dashed) 1 else 2;
-            h.kit.dyn.u[u_w_delay] = @intCast(@min(255, secToTicks(0.35)));
+            h.kit.dyn.u[u_w_delay] = @intCast(@min(255, secToTicks(w_delay_sec)));
         },
         2 => {
             const ally = findEAlly(g, e, ctx.cursor);
             if (ally.isNone()) return;
             const shield_amt = 50.0 + 25.0 * @as(f32, @floatFromInt(ctx.spell.rank -| 1)) + ctx.stats.ap * 0.70;
-            c.effect.shieldUnit(g, ally, shield_amt, 3.0);
+            applyEShield(g, e, ally, shield_amt, 3.0);
             _ = c.effect.dashUnit(g, e, .{
                 .cursor = c.posOf(g, ally),
                 .range = 1050,
                 .speed = 1800,
                 .wall_mode = .free,
+                .arc_h = 0.65,
             });
             if (findMarkerBuff(b, e, tag_e_recast) != null) {
                 removeMarkerBuff(b, e, tag_e_recast);
@@ -413,7 +475,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             h.kit.dyn.u[u_r_ticks] = @intCast(@min(255, secToTicks(4.0)));
             h.kit.dyn.u[u_meta] &= ~@as(u8, 1);
             b.add(.{ .kind = .ms, .value = 0.75, .time = 4.0 });
-            g.fx(c.posOf(g, e), .{ .kind = .ring, .dur = 0.5, .radius = 180, .color = ctx.spell.def.color });
         },
         else => {},
     }
@@ -486,27 +547,45 @@ test "rakan passive shield, Q heal, W knockup, E double-jump shield, and R charm
     g.teleport(ally, .{ .x = 6100, .y = 7000 });
     g.tick();
 
-    // Q: Gleaming Quill hits foe and triggers heal after 3s (or near ally)
+    // Q: Gleaming Quill hits foe, spawns slot 0 heal ring field, and triggers heal after 3s
     php.hp = php.max * 0.6;
     const hp_before_q = php.hp;
     const foe_hp_before_q = fhp.hp;
     g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.7);
     try std.testing.expect(fhp.hp < foe_hp_before_q);
+    var has_q_field = false;
+    for (g.fields.list) |f| if (f.kind == .ground_zone and f.owner.eql(p) and f.slot == 0 and f.left > 0) {
+        has_q_field = true;
+    };
+    try std.testing.expect(has_q_field);
     c.runSim(g, 2.8);
     try std.testing.expect(php.hp > hp_before_q);
+    var cleared_q_field = true;
+    for (g.fields.list) |f| if (f.kind == .ground_zone and f.owner.eql(p) and f.slot == 0 and f.left > 0) {
+        cleared_q_field = false;
+    };
+    try std.testing.expect(cleared_q_field);
 
-    // W: Grand Entrance dashes and knocks up foe after delay
+    // W: Grand Entrance emits telegraph_ring, dashes in arc, and knocks up foe after delay
     g.command(p, .{ .stop = {} });
     g.teleport(p, .{ .x = 6400, .y = 7000 });
     g.teleport(foe, .{ .x = 6750, .y = 7000 });
     g.tick();
     const foe_hp_before_w = fhp.hp;
     g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, foe) } });
-    c.runSim(g, 0.9);
+    c.runSim(g, 0.20);
+    var saw_w_tele = false;
+    var fq_w = g.w.query(&.{.fx});
+    while (fq_w.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring and fr.get(.fx).radius == def.abilities[1].radius) {
+        saw_w_tele = true;
+    };
+    try std.testing.expect(saw_w_tele);
+    try std.testing.expect(g.w.get(p, .mover).?.dash_arc_h > 0.5);
+    c.runSim(g, 0.70);
     try std.testing.expect(fhp.hp < foe_hp_before_w);
 
-    // E: Battle Dance shields ally, dashes, and allows 2nd cast within 5s
+    // E: Battle Dance shields ally (with src tag), dashes, and allows 2nd cast within 5s
     g.command(p, .{ .stop = {} });
     g.teleport(p, .{ .x = 6400, .y = 7000 });
     g.teleport(ally, .{ .x = 6750, .y = 7000 });
@@ -515,6 +594,10 @@ test "rakan passive shield, Q heal, W knockup, E double-jump shield, and R charm
     g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, ally) } });
     c.runSim(g, 0.35);
     try std.testing.expect(ahp.shield >= 120.0);
+    const has_e_shield_src = for (g.w.get(ally, .buffs).?.list) |bx| {
+        if (bx.kind == .shield and bx.src.eql(p)) break true;
+    } else false;
+    try std.testing.expect(has_e_shield_src);
     try std.testing.expect(ph.cd[2] == 0);
 
     // E2 recast
@@ -532,4 +615,8 @@ test "rakan passive shield, Q heal, W knockup, E double-jump shield, and R charm
     c.runSim(g, 0.45);
     try std.testing.expect(fhp.hp < foe_hp_before_r);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.charm));
+    const has_r_charm_src = for (g.w.get(foe, .buffs).?.list) |bx| {
+        if (bx.kind == .charm and bx.src.eql(p)) break true;
+    } else false;
+    try std.testing.expect(has_r_charm_src);
 }

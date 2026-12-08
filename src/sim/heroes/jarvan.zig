@@ -1,5 +1,6 @@
 //! Jarvan IV (嘉文四世) — Exemplar of Demacia: Martial Cadence, Q armor shred, EQ knockup, W shield/slow, E flag AS aura, R Cataclysm ring + recast.
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 const std = c.std;
 const Vec2 = c.Vec2;
 const Game = c.Game;
@@ -8,19 +9,37 @@ const Entity = c.Entity;
 const flag_tag: u8 = 1;
 const q_range: f32 = 785.0;
 const q_half_width: f32 = 90.0;
+const q_windup: f32 = 0.34;
 const eq_hit_radius: f32 = 180.0;
 const w_radius: f32 = 600.0;
+const w_shield_dur: f32 = 4.0;
 const e_range: f32 = 860.0;
 const e_dmg_radius: f32 = 200.0;
 const e_aura_radius: f32 = 1000.0;
 const e_flag_dur: f32 = 8.0;
+const e_flight_dur: f32 = 0.27;
+const e_arc_h: f32 = 3.6;
 const r_range: f32 = 650.0;
 const r_radius: f32 = 350.0;
 const r_ring_radius: f32 = 330.0;
-const r_wall_radius: f32 = 48.0;
+const r_wall_radius: f32 = 70.0;
 const r_wall_dur: f32 = 3.5;
 const r_leap_dur: f32 = 0.35;
+const r_leap_arc_h: f32 = 2.6;
 const r_recast_lock: f32 = 0.75;
+
+const idx_w_shield: usize = 0;
+const idx_q_telegraph: usize = 1;
+const idx_e_pending: usize = 2;
+const idx_r_active: usize = 3;
+
+const idx_r_leap_t: usize = 3;
+const idx_r_lock_t: usize = 5;
+const idx_e_aura_t: usize = 6;
+const idx_e_flight_t: usize = 7;
+const idx_e_dmg: usize = 8;
+const idx_w_shield_t: usize = 9;
+const idx_r_wall_t: usize = 10;
 
 pub const def: c.data.HeroDef = .{
     .name = "嘉文四世",
@@ -66,7 +85,7 @@ pub const def: c.data.HeroDef = .{
             .dtype = .physical,
             .range = 785,
             .radius = 90,
-            .windup = 0,
+            .windup = q_windup,
             .recover = 0.12,
         },
         .{
@@ -213,6 +232,37 @@ fn clearCataclysmWalls(g: *Game, owner: Entity) void {
             f.* = .{};
         }
     }
+    g.fields.clearSlot(g, owner, 3);
+}
+
+fn spawnDemacianFlag(g: *Game, e: Entity, h: *c.comp.Hero, drop_p: Vec2, dmg: f32) void {
+    const u = g.w.get(e, .unit) orelse return;
+    const d = c.dyn(h);
+    _ = c.circleHit(g, e, drop_p, e_dmg_radius, &def.abilities[2], dmg, .none, 0, 0, .{});
+
+    c.summon.killOldest(g, e, flag_tag, 0);
+    g.fields.clearSlot(g, e, 2);
+    const flag = c.summon.spawn(g, .{
+        .owner = e,
+        .team = u.team,
+        .kind = .soldier,
+        .p = drop_p,
+        .hp = 9999,
+        .ms = 0,
+        .range = 0,
+        .radius = 28,
+        .ttl = e_flag_dur,
+        .leash = 0,
+        .untargetable = true,
+        .tag = flag_tag,
+    });
+    if (g.fields.spawnGroundZone(e, u.team, drop_p, e_dmg_radius, e_flag_dur, 0, 0, .magic)) |fidx| {
+        g.fields.list[fidx].slot = 2;
+    }
+    d.ent[0] = flag;
+    d.f[idx_e_aura_t] = 0.15;
+    applyFlagAura(g, flag, drop_p, u.team, eAttackSpeed(h.rank[2]));
+    g.emit(.{ .area = .{ .p = drop_p, .dir = 0, .radius = e_dmg_radius, .a = &def.abilities[2], .src = e } });
 }
 
 fn cataclysmImpact(g: *Game, e: Entity, h: *c.comp.Hero, st: c.data.Stats) void {
@@ -237,13 +287,19 @@ fn cataclysmImpact(g: *Game, e: Entity, h: *c.comp.Hero, st: c.data.Stats) void 
     for (0..segments) |i| {
         const ang = @as(f32, @floatFromInt(i)) * (std.math.tau / @as(f32, @floatFromInt(segments)));
         const wp = center.add(Vec2.fromAngle(ang).mul(r_ring_radius));
-        _ = g.fields.spawnTerrainWall(g, e, u.team, wp, r_wall_radius, r_wall_dur);
+        if (g.fields.spawnTerrainWall(g, e, u.team, wp, r_wall_radius, r_wall_dur)) |fidx| {
+            g.fields.list[fidx].slot = 3;
+            g.fields.list[fidx].dir = ang + 0.55 * @sin(@as(f32, @floatFromInt(i)) * 2.17);
+        }
     }
 
     const d = c.dyn(h);
     d.recast.arm(h.cd_max[3], r_wall_dur, 2);
-    d.f[5] = r_recast_lock;
-    g.fx(center, .{ .kind = .ring, .dur = r_wall_dur, .radius = r_ring_radius, .color = c.data.hero(h.kind).color });
+    d.f[idx_r_lock_t] = r_recast_lock;
+    d.pt[2] = center;
+    d.f[idx_r_wall_t] = r_wall_dur;
+    d.u[idx_r_active] = 1;
+    g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = r_radius, .a = &def.abilities[3], .src = e, .variant = 0 } });
 }
 
 pub fn manaCost(h: *const c.comp.Hero, slot: u8) f32 {
@@ -291,9 +347,15 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
 
 pub fn intercept(g: *Game, e: Entity, h: *c.comp.Hero, slot: u8, cursor: Vec2) bool {
     _ = cursor;
-    if (slot == 3 and c.dynConst(h).recast.active() and c.dynConst(h).f[5] <= 0) {
+    const d = c.dyn(h);
+    if (slot == 3 and d.recast.active() and d.f[idx_r_lock_t] <= 0) {
         clearCataclysmWalls(g, e);
-        c.dyn(h).recast.reset();
+        d.recast.reset();
+        if (d.u[idx_r_active] != 0) {
+            d.u[idx_r_active] = 0;
+            d.f[idx_r_wall_t] = 0;
+            g.emit(.{ .area = .{ .p = d.pt[2], .dir = 0, .radius = r_radius, .a = &def.abilities[3], .src = e, .variant = 1 } });
+        }
         return true;
     }
     return false;
@@ -302,25 +364,78 @@ pub fn intercept(g: *Game, e: Entity, h: *c.comp.Hero, slot: u8, cursor: Vec2) b
 pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const d = c.dyn(h);
     const u = g.aliveUnit(e) orelse return;
+    const my_pos = c.posOf(g, e);
 
     for (0..3) |i| {
         d.f[i] = @max(0.0, d.f[i] - c.dt);
         if (d.f[i] <= 0) d.ent[1 + i] = .none;
     }
     d.f[4] = @max(0.0, d.f[4] - c.dt);
-    d.f[5] = @max(0.0, d.f[5] - c.dt);
+    d.f[idx_r_lock_t] = @max(0.0, d.f[idx_r_lock_t] - c.dt);
+
+    // Emit Q rect telegraph during windup.
+    if (h.cast.slot == 0 and h.cast.t > 0) {
+        if (d.u[idx_q_telegraph] == 0) {
+            d.u[idx_q_telegraph] = 1;
+            const q_dir = c.dirTo(my_pos, h.cast.at);
+            g.fx(my_pos, .{
+                .kind = .telegraph_rect,
+                .dur = h.cast.t + c.dt,
+                .radius = q_range,
+                .width = q_half_width,
+                .dir = q_dir.angle(),
+                .to = my_pos.add(q_dir.mul(q_range)),
+                .team = u.team,
+                .color = style.gold,
+            });
+        }
+    } else {
+        d.u[idx_q_telegraph] = 0;
+    }
+
+    // Track W Golden Aegis shield dome while shield remains active.
+    if (d.u[idx_w_shield] != 0) {
+        d.f[idx_w_shield_t] -= c.dt;
+        const has_sh = if (g.w.get(e, .health)) |hp| hp.shield > 0.5 else false;
+        const has_bf = if (g.w.get(e, .buffs)) |b| b.has(.shield) else false;
+        if (d.f[idx_w_shield_t] <= 0 or !has_sh or !has_bf) {
+            d.u[idx_w_shield] = 0;
+            d.f[idx_w_shield_t] = 0;
+        }
+    }
+
+    // E Demacian Standard arc flight arrival.
+    if (d.u[idx_e_pending] != 0) {
+        d.f[idx_e_flight_t] -= c.dt;
+        if (d.f[idx_e_flight_t] <= 0) {
+            d.u[idx_e_pending] = 0;
+            d.f[idx_e_flight_t] = 0;
+            spawnDemacianFlag(g, e, h, d.pt[1], d.f[idx_e_dmg]);
+        }
+    }
 
     if (d.recast.active()) {
         d.recast.timer -= c.dt;
         if (d.recast.timer <= 0) d.recast.reset();
     }
 
+    // R wall collapse dust burst on natural expiry.
+    if (d.u[idx_r_active] != 0) {
+        d.f[idx_r_wall_t] -= c.dt;
+        if (d.f[idx_r_wall_t] <= 0) {
+            d.u[idx_r_active] = 0;
+            d.f[idx_r_wall_t] = 0;
+            clearCataclysmWalls(g, e);
+            g.emit(.{ .area = .{ .p = d.pt[2], .dir = 0, .radius = r_radius, .a = &def.abilities[3], .src = e, .variant = 1 } });
+        }
+    }
+
     // R leap landing trigger.
-    if (d.f[3] > 0) {
-        d.f[3] -= c.dt;
+    if (d.f[idx_r_leap_t] > 0) {
+        d.f[idx_r_leap_t] -= c.dt;
         const m_done = if (g.w.get(e, .mover)) |m| m.dash_t <= 0 else true;
-        if (d.f[3] <= 0 or m_done) {
-            d.f[3] = 0;
+        if (d.f[idx_r_leap_t] <= 0 or m_done) {
+            d.f[idx_r_leap_t] = 0;
             if (g.w.get(e, .stats)) |st| cataclysmImpact(g, e, h, st.*);
         }
     }
@@ -328,13 +443,14 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     // E Demacian Standard aura refresh.
     if (!d.ent[0].isNone()) {
         if (g.aliveUnit(d.ent[0]) != null) {
-            d.f[6] -= c.dt;
-            if (d.f[6] <= 0) {
-                d.f[6] = 0.15;
+            d.f[idx_e_aura_t] -= c.dt;
+            if (d.f[idx_e_aura_t] <= 0) {
+                d.f[idx_e_aura_t] = 0.15;
                 applyFlagAura(g, d.ent[0], c.posOf(g, d.ent[0]), u.team, eAttackSpeed(h.rank[2]));
             }
         } else {
             d.ent[0] = .none;
+            g.fields.clearSlot(g, e, 2);
         }
     }
 }
@@ -363,6 +479,8 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 applyArmorShred(g, e, dst, shred_pct);
             }
 
+            g.emit(.{ .area = .{ .p = pos, .dir = angle, .radius = q_half_width, .a = ctx.spell.def, .src = e, .variant = 0 } });
+
             // Check EQ combo against active Demacian Standard.
             const flag = d.ent[0];
             if (!flag.isNone() and g.aliveUnit(flag) != null) {
@@ -378,18 +496,9 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     for (end_hits.slice()) |dst| {
                         _ = c.effect.applyCc(g, e, dst, .knockup, 0.75, 0);
                     }
+                    g.emit(.{ .area = .{ .p = fp, .dir = c.dirTo(pos, fp).angle(), .radius = eq_hit_radius, .a = ctx.spell.def, .src = e, .variant = 1 } });
                 }
             }
-
-            g.fx(pos, .{
-                .kind = .arrow,
-                .dur = 0.25,
-                .radius = q_range,
-                .color = ctx.spell.def.color,
-                .dir = angle,
-                .width = q_half_width,
-                .to = end_p,
-            });
         },
         1 => {
             // W: Golden Aegis
@@ -399,35 +508,47 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const bonus_ad = @max(0.0, ctx.stats.ad - baseAd(h));
             const base_sh = 60.0 + 20.0 * @as(f32, @floatFromInt(ctx.spell.rank -| 1)) + 0.70 * bonus_ad;
             const bonus_hp_sh = @as(f32, @floatFromInt(hero_hits.len)) * 0.01 * ctx.stats.hp;
-            c.effect.shieldUnit(g, e, base_sh + bonus_hp_sh, 4.0);
-            g.fx(pos, .{ .kind = .ring, .dur = 0.35, .radius = w_radius, .color = ctx.spell.def.color });
+            c.effect.shieldUnit(g, e, base_sh + bonus_hp_sh, w_shield_dur);
+            d.u[idx_w_shield] = 1;
+            d.f[idx_w_shield_t] = w_shield_dur;
+            g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = w_radius, .a = ctx.spell.def, .src = e } });
         },
         2 => {
-            // E: Demacian Standard
+            // E: Demacian Standard — parabolic arc throw -> landing ring telegraph -> impact & planted standard
             const to = ctx.cursor.sub(pos);
             const drop_p = g.nav.snap(pos.add(to.norm().mul(@min(to.len(), e_range))));
             const dmg = 80.0 + 40.0 * @as(f32, @floatFromInt(ctx.spell.rank -| 1)) + 0.80 * ctx.stats.ap;
-            _ = c.circleHit(g, e, drop_p, e_dmg_radius, ctx.spell.def, dmg, .none, 0, 0, .{});
+            const dist = @max(pos.dist(drop_p), 10.0);
+            const dir = c.dirTo(pos, drop_p);
 
-            c.summon.killOldest(g, e, flag_tag, 0);
-            const flag = c.summon.spawn(g, .{
-                .owner = e,
+            g.fx(drop_p, .{
+                .kind = .telegraph_ring,
+                .dur = e_flight_dur,
+                .radius = e_dmg_radius,
                 .team = u.team,
-                .kind = .soldier,
-                .p = drop_p,
-                .hp = 9999,
-                .ms = 0,
-                .range = 0,
-                .radius = 28,
-                .ttl = e_flag_dur,
-                .leash = 0,
-                .untargetable = true,
-                .tag = flag_tag,
+                .color = style.gold,
             });
-            d.ent[0] = flag;
-            d.f[6] = 0.15;
-            applyFlagAura(g, flag, drop_p, u.team, eAttackSpeed(h.rank[2]));
-            g.fx(drop_p, .{ .kind = .burst, .dur = 0.35, .radius = e_dmg_radius, .color = ctx.spell.def.color });
+            _ = c.projectile.spawnLinear(g, .{
+                .src = e,
+                .team = u.team,
+                .start = pos,
+                .dir = dir,
+                .speed = dist / e_flight_dur,
+                .range = dist,
+                .width = 40.0,
+                .dmg = 0,
+                .ability = ctx.spell.def,
+                .vfx_slot = 2,
+                .color = style.gold,
+                .blockable = false,
+                .reflectable = false,
+                .arc_h = e_arc_h,
+                .no_collide = true,
+            });
+            d.pt[1] = drop_p;
+            d.f[idx_e_flight_t] = e_flight_dur;
+            d.f[idx_e_dmg] = dmg;
+            d.u[idx_e_pending] = 1;
         },
         3 => {
             // R: Cataclysm
@@ -442,9 +563,17 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             if (g.w.get(e, .buffs)) |b| b.add(.{ .kind = .unstoppable, .time = r_leap_dur + 0.05 });
             const dist = pos.dist(landing);
             const speed = @max(600.0, dist / r_leap_dur);
-            if (c.effect.dashUnit(g, e, .{ .cursor = landing, .range = r_range + 100.0, .speed = speed, .wall_mode = .cross_if_landable })) {
+            if (c.effect.dashUnit(g, e, .{ .cursor = landing, .range = r_range + 100.0, .speed = speed, .wall_mode = .cross_if_landable, .arc_h = r_leap_arc_h })) {
                 d.pt[0] = landing;
-                d.f[3] = if (g.w.get(e, .mover)) |m| m.dash_t else r_leap_dur;
+                d.f[idx_r_leap_t] = if (g.w.get(e, .mover)) |m| m.dash_t else r_leap_dur;
+                g.fx(landing, .{
+                    .kind = .telegraph_ring,
+                    .dur = d.f[idx_r_leap_t] + c.dt,
+                    .radius = r_radius,
+                    .inner = r_ring_radius,
+                    .team = u.team,
+                    .color = style.gold,
+                });
             } else {
                 cataclysmImpact(g, e, h, ctx.stats);
             }
@@ -515,7 +644,7 @@ test "jarvan P Martial Cadence deals 8pct current HP bonus damage with per-targe
     try std.testing.expect(martialTargetReady(ph, foe));
 }
 
-test "jarvan Q deals physical damage and shreds armor" {
+test "jarvan Q emits telegraph_rect during windup, deals physical damage, shreds armor, and emits area" {
     const g = try c.testDuel(.jarvan);
     defer g.destroy();
     const p = g.player;
@@ -530,14 +659,29 @@ test "jarvan Q deals physical damage and shreds armor" {
 
     const armor0 = g.w.get(foe, .stats).?.armor;
     const hp0 = g.w.get(foe, .health).?.hp;
+    g.events.clearRetainingCapacity();
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6700, .y = 7000 } } });
-    c.runSim(g, 0.25);
+    c.runSim(g, 0.10);
 
+    var saw_rect = false;
+    var fq = g.w.query(&.{.fx});
+    while (fq.next()) |r| if (r.get(.fx).kind == .telegraph_rect) {
+        saw_rect = true;
+    };
+    try std.testing.expect(saw_rect);
+    try std.testing.expect(g.w.get(foe, .health).?.hp == hp0);
+
+    c.runSim(g, 0.35);
+    var saw_area = false;
+    for (g.events.items) |ev| if (ev == .area and ev.area.a.style == .dash_strike) {
+        saw_area = true;
+    };
+    try std.testing.expect(saw_area);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp0 - 80.0);
     try std.testing.expect(g.w.get(foe, .stats).?.armor < armor0 * 0.80);
 }
 
-test "jarvan W slows enemies and grants scaling shield" {
+test "jarvan W slows enemies, grants scaling shield, and emits area" {
     const g = try c.testDuel(.jarvan);
     defer g.destroy();
     const p = g.player;
@@ -550,14 +694,21 @@ test "jarvan W slows enemies and grants scaling shield" {
     const ph = g.w.get(p, .hero).?;
     ph.mp = g.w.get(p, .stats).?.mp;
 
+    g.events.clearRetainingCapacity();
     g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6400, .y = 7000 } } });
     c.runSim(g, 0.15);
 
+    var saw_area = false;
+    for (g.events.items) |ev| if (ev == .area and ev.area.a.style == .buff_shield) {
+        saw_area = true;
+    };
+    try std.testing.expect(saw_area);
+    try std.testing.expect(c.dynConst(ph).u[idx_w_shield] == 1);
     try std.testing.expect(g.w.get(p, .health).?.shield > 140.0);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
 }
 
-test "jarvan E flag + Q combo dashes and knocks up enemies" {
+test "jarvan E telegraphs landing, plants flag after flight, and EQ combo dashes and knocks up enemies" {
     const g = try c.testDuel(.jarvan);
     defer g.destroy();
     const p = g.player;
@@ -572,12 +723,28 @@ test "jarvan E flag + Q combo dashes and knocks up enemies" {
 
     const base_as = g.w.get(p, .stats).?.as_pct;
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6850, .y = 7000 } } });
+    c.runSim(g, 0.08);
+    var saw_ring = false;
+    var fq = g.w.query(&.{.fx});
+    while (fq.next()) |r| if (r.get(.fx).kind == .telegraph_ring) {
+        saw_ring = true;
+    };
+    try std.testing.expect(saw_ring);
+
+    var saw_arc_proj = false;
+    var pq = g.w.query(&.{.proj});
+    while (pq.next()) |r| {
+        const pr = r.get(.proj);
+        if (pr.src.eql(p) and pr.arc_h > 1.0 and pr.arc_h < 10.0) saw_arc_proj = true;
+    }
+    try std.testing.expect(saw_arc_proj);
+
     c.runSim(g, 0.25);
     try std.testing.expect(c.summon.countOwned(g, p, flag_tag) == 1);
     try std.testing.expect(g.w.get(p, .stats).?.as_pct > base_as + 0.15);
 
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6850, .y = 7000 } } });
-    c.runSim(g, 0.45);
+    c.runSim(g, 0.55);
     try std.testing.expect(c.posOf(g, p).x > 6700.0);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.knockup));
 }
@@ -596,18 +763,37 @@ test "jarvan R leaps unstoppable, creates impassable arena walls, and recasts to
     ph.mp = g.w.get(p, .stats).?.mp;
 
     const hp0 = g.w.get(foe, .health).?.hp;
+    g.events.clearRetainingCapacity();
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 6800, .y = 7000 } } });
     try std.testing.expect(g.w.get(p, .buffs).?.has(.unstoppable));
+    try std.testing.expect(g.w.get(p, .mover).?.dash_arc_h > 1.0);
     c.runSim(g, 0.50);
 
+    var saw_impact = false;
+    for (g.events.items) |ev| if (ev == .area and ev.area.a.style == .ult_burst and ev.area.variant == 0) {
+        saw_impact = true;
+    };
+    try std.testing.expect(saw_impact);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp0 - 200.0);
     try std.testing.expect(!g.nav.walkable(c.posOf(g, p).add(.{ .x = r_ring_radius, .y = 0 })));
     try std.testing.expect(c.dynConst(ph).recast.active());
 
+    var wall_count: usize = 0;
+    for (g.fields.list) |f| {
+        if (f.kind == .terrain_wall and f.owner.eql(p) and f.slot == 3) wall_count += 1;
+    }
+    try std.testing.expect(wall_count == 12);
+
     // Wait past 0.75s recast lock, then recast R to destroy the terrain ring.
     c.runSim(g, 0.85);
+    g.events.clearRetainingCapacity();
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 6800, .y = 7000 } } });
     c.runSim(g, 0.05);
+    var saw_collapse = false;
+    for (g.events.items) |ev| if (ev == .area and ev.area.a.style == .ult_burst and ev.area.variant == 1) {
+        saw_collapse = true;
+    };
+    try std.testing.expect(saw_collapse);
     try std.testing.expect(!c.dynConst(ph).recast.active());
     try std.testing.expect(g.nav.walkable(c.posOf(g, p).add(.{ .x = r_ring_radius, .y = 0 })));
 }

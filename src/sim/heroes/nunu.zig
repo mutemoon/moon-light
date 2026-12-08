@@ -1,6 +1,7 @@
 //! Nunu & Willump (努努和威朗普) — kit definition, mechanics, AI combo, and tests.
 const std = @import("std");
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 
 const Vec2 = c.Vec2;
 const Game = c.Game;
@@ -15,7 +16,9 @@ const w_max_dur: f32 = 6.0;
 const w_release_range: f32 = 550.0;
 const w_release_speed: f32 = 1100.0;
 
-const e_wave_interval: f32 = 0.15;
+const e_volley_interval: f32 = 0.65;
+const e_zone_dur: f32 = 2.20;
+const e_zone_radius: f32 = 420.0;
 const e_speed: f32 = 1600.0;
 const e_range: f32 = 700.0;
 const e_width: f32 = 40.0;
@@ -86,7 +89,7 @@ pub const def: c.data.HeroDef = .{
         },
         .{
             .name = "雪球弹幕",
-            .desc = "连续投掷三发雪球造成魔法伤害与减速，同一目标命中 3 发触发额外伤害与禁锢。",
+            .desc = "连续投掷三轮雪球造成魔法伤害与减速，范围霜环结束时对雪缚敌人造成额外伤害与禁锢。",
             .kind = .special,
             .style = .bolt_magic,
             .cd = 14,
@@ -96,6 +99,9 @@ pub const def: c.data.HeroDef = .{
             .dmg_per = 7.5,
             .ap = 0.12,
             .dtype = .magic,
+            .cc = .slow,
+            .cc_dur = 2.5,
+            .cc_amt = 0.30,
             .range = e_range,
             .radius = e_width,
             .speed = e_speed,
@@ -116,7 +122,7 @@ pub const def: c.data.HeroDef = .{
             .dtype = .magic,
             .range = r_radius,
             .radius = r_radius,
-            .windup = 0.10,
+            .windup = 0.0,
             .recover = 0.15,
         },
     },
@@ -134,10 +140,30 @@ fn wChargeFrac(elapsed: f32) f32 {
     return std.math.clamp(elapsed / w_full_charge, 0.0, 1.0);
 }
 
+fn wBallRadiusUnits(frac: f32) f32 {
+    return 42.0 + 106.0 * frac;
+}
+
+fn wBallOffset(frac: f32) f32 {
+    return 45.0 + wBallRadiusUnits(frac) * 0.95;
+}
+
+fn wBallHitRadius(frac: f32) f32 {
+    return 48.0 + 102.0 * frac;
+}
+
+fn killProj(g: *Game, ent: *Entity) void {
+    if (!ent.isNone()) {
+        if (g.w.get(ent.*, .proj) != null) g.w.kill(ent.*);
+        ent.* = .none;
+    }
+}
+
 fn detonateW(g: *Game, e: Entity, h: *c.comp.Hero, center: Vec2) void {
     const d = c.dyn(h);
     const rank = @max(@as(u8, 1), d.u[1]);
     const frac = wChargeFrac(d.f[1]);
+    killProj(g, &d.ent[0]);
     d.u[0] = 0;
     d.f[1] = 0;
     d.f[2] = 0;
@@ -156,7 +182,7 @@ fn detonateW(g: *Game, e: Entity, h: *c.comp.Hero, center: Vec2) void {
         _ = c.effect.applyCc(g, e, dst, .knockup, knockup_dur, 0);
         _ = c.effect.applyCc(g, e, dst, .stun, stun_dur, 0);
     }
-    g.fx(center, .{ .kind = .burst, .dur = 0.35, .radius = radius, .color = def.color });
+    g.emit(.{ .area = .{ .p = center, .dir = d.pt[0].angle(), .radius = radius, .a = &def.abilities[1], .src = e } });
 }
 
 fn releaseW(g: *Game, e: Entity, h: *c.comp.Hero, cursor: Vec2) void {
@@ -164,10 +190,31 @@ fn releaseW(g: *Game, e: Entity, h: *c.comp.Hero, cursor: Vec2) void {
     if (d.u[0] != 1) return;
     const pos = c.posOf(g, e);
     const dir = if (cursor.dist(pos) > 10.0) c.dirTo(pos, cursor) else d.pt[0];
+    const frac = wChargeFrac(d.f[1]);
+    const start = pos.add(dir.mul(wBallOffset(frac)));
     d.pt[0] = dir;
-    d.pt[1] = pos.add(dir.mul(75.0));
+    d.pt[1] = start;
     d.u[0] = 2;
     d.f[2] = w_release_range / w_release_speed;
+    killProj(g, &d.ent[0]);
+    d.ent[0] = c.projectile.spawnLinear(g, .{
+        .src = e,
+        .team = c.teamOf(g, e),
+        .start = start,
+        .dir = dir,
+        .speed = w_release_speed,
+        .range = w_release_range,
+        .width = wBallHitRadius(frac),
+        .dmg = 0,
+        .ability = &def.abilities[1],
+        .color = style.vfx_pal.ice,
+        .size = wBallRadiusUnits(frac),
+        .no_collide = true,
+        .blockable = false,
+        .reflectable = false,
+        .stop_on_wall = true,
+        .vfx_slot = 1,
+    });
 }
 
 fn stepW(g: *Game, e: Entity, h: *c.comp.Hero) void {
@@ -209,8 +256,8 @@ fn stepW(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
         pos_comp.p = next_p;
 
-        const ball_center = pos_comp.p.add(d.pt[0].mul(70.0 + 35.0 * frac));
-        const hit_r = 65.0 + 45.0 * frac;
+        const ball_center = pos_comp.p.add(d.pt[0].mul(wBallOffset(frac)));
+        const hit_r = wBallHitRadius(frac);
         const near_enemy = c.nearestEnemy(g, e, ball_center, hit_r);
         if (!near_enemy.isNone() or d.f[2] <= 0) {
             detonateW(g, e, h, ball_center);
@@ -222,8 +269,10 @@ fn stepW(g: *Game, e: Entity, h: *c.comp.Hero) void {
         d.pt[1] = next_p;
 
         const team = c.teamOf(g, e);
-        if (g.fields.checkProjectile(team, old_p, next_p, 60.0)) |hit| {
+        const hit_r = wBallHitRadius(wChargeFrac(d.f[1]));
+        if (g.fields.checkProjectile(team, old_p, next_p, hit_r * 0.75)) |hit| {
             if (hit.kind == .block_proj or hit.kind == .intercept_first_proj) {
+                killProj(g, &d.ent[0]);
                 d.u[0] = 0;
                 return;
             }
@@ -232,32 +281,17 @@ fn stepW(g: *Game, e: Entity, h: *c.comp.Hero) void {
             detonateW(g, e, h, old_p);
             return;
         }
-        const near_enemy = c.nearestEnemy(g, e, next_p, 80.0);
+        const near_enemy = c.nearestEnemy(g, e, next_p, hit_r);
         if (!near_enemy.isNone() or d.f[2] <= 0) {
             detonateW(g, e, h, next_p);
         }
     }
 }
 
-fn recordEHit(d: *c.kits.DynState, target: Entity) u8 {
-    for (0..3) |i| {
-        if (d.ent[i].eql(target)) {
-            d.u[5 + i] +|= 1;
-            return d.u[5 + i];
-        }
-        if (d.ent[i].isNone()) {
-            d.ent[i] = target;
-            d.u[5 + i] = 1;
-            return 1;
-        }
-    }
-    return 1;
-}
-
 fn stepE(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const d = c.dyn(h);
-    const active_mask: u8 = d.u[3] & 0x07;
-    if (d.u[2] == 0 and active_mask == 0) return;
+    const active = (d.u[3] & 0x0F) != 0;
+    if (d.u[2] == 0 and !active) return;
 
     const rank = @max(@as(u8, 1), d.u[3] >> 4);
     const team = c.teamOf(g, e);
@@ -272,72 +306,62 @@ fn stepE(g: *Game, e: Entity, h: *c.comp.Hero) void {
     if (d.u[2] > 0) {
         d.f[3] -= c.dt;
         if (d.f[3] <= 0) {
-            const idx: usize = 3 - d.u[2];
             d.u[2] -= 1;
-            d.f[3] = e_wave_interval;
-            d.u[3] |= (@as(u8, 1) << @intCast(idx));
-            const dir = c.dirTo(pos, d.pt[2]);
-            d.f[10] = dir.angle();
-            const start = pos.add(dir.mul(40.0));
-            d.f[4 + idx * 2] = start.x;
-            d.f[5 + idx * 2] = start.y;
-            g.emit(.{ .shot = .{ .src = e, .p = start, .dir = d.f[10] } });
+            d.f[3] = e_volley_interval;
+            const base_dir = c.dirTo(pos, d.pt[2]);
+            const base_ang = base_dir.angle();
+            const ball_dmg = def.abilities[2].damage(rank, st);
+            const shots = [_]struct { ang: f32, fwd: f32 }{
+                .{ .ang = -0.07, .fwd = 65.0 },
+                .{ .ang = 0.0, .fwd = 42.0 },
+                .{ .ang = 0.07, .fwd = 18.0 },
+            };
+            for (shots) |sh| {
+                const shot_dir = Vec2.fromAngle(base_ang + sh.ang);
+                const start = pos.add(shot_dir.mul(sh.fwd));
+                _ = c.projectile.spawnLinear(g, .{
+                    .src = e,
+                    .team = team,
+                    .start = start,
+                    .dir = shot_dir,
+                    .speed = e_speed,
+                    .range = e_range,
+                    .width = e_width,
+                    .dmg = ball_dmg,
+                    .dtype = .magic,
+                    .ability = &def.abilities[2],
+                    .color = style.vfx_pal.ice,
+                    .size = 20,
+                    .vfx_slot = 2,
+                });
+            }
+            g.emit(.{ .shot = .{ .src = e, .p = pos.add(base_dir.mul(45.0)), .dir = base_ang } });
         }
     }
 
-    const ball_dmg = def.abilities[2].damage(rank, st);
-    const slow_amt = 0.30 + 0.05 * @as(f32, @floatFromInt(rank - 1));
-    const root_dur = 0.75 + 0.125 * @as(f32, @floatFromInt(rank - 1));
-    const bonus_root_dmg = (40.0 + 30.0 * @as(f32, @floatFromInt(rank - 1))) + 0.40 * st.ap;
+    if (active) {
+        d.f[5] -= c.dt;
+        if (d.f[5] <= 0) {
+            d.u[3] = 0;
+            d.u[2] = 0;
+            d.f[5] = 0;
+            g.fields.clearSlot(g, e, 2);
 
-    for (0..3) |idx| {
-        const bit: u8 = @as(u8, 1) << @intCast(idx);
-        if ((d.u[3] & bit) == 0) continue;
-
-        const cur = Vec2.init(d.f[4 + idx * 2], d.f[5 + idx * 2]);
-        const dir = Vec2.fromAngle(d.f[10]);
-        const next_p = cur.add(dir.mul(e_speed * c.dt));
-
-        if (g.fields.checkProjectile(team, cur, next_p, e_width)) |hit| {
-            if (hit.kind == .block_proj or hit.kind == .intercept_first_proj) {
-                d.u[3] &= ~bit;
-                continue;
+            const root_dur = 0.75 + 0.125 * @as(f32, @floatFromInt(rank - 1));
+            const bonus_root_dmg = (20.0 + 15.0 * @as(f32, @floatFromInt(rank - 1))) + 0.80 * st.ap;
+            const targets = c.effect.queryCircle(g, e, team, pos, e_zone_radius, .{});
+            for (targets.slice()) |dst| {
+                if (c.kits.realmIsolated(g, e, dst)) continue;
+                const bf = g.w.get(dst, .buffs) orelse continue;
+                const snowbound = for (bf.list) |bx| {
+                    if (bx.kind == .slow and bx.src.eql(e)) break true;
+                } else false;
+                if (!snowbound) continue;
+                g.hit(.{ .src = e, .dst = dst, .amount = bonus_root_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .bolt_magic });
+                _ = c.effect.applyCc(g, e, dst, .root, root_dur, 0);
             }
+            g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = e_zone_radius, .a = &def.abilities[2], .src = e } });
         }
-
-        var first: Entity = .none;
-        var best_proj: f32 = std.math.floatMax(f32);
-        var uq = g.w.query(&.{ .unit, .pos, .health });
-        while (uq.next()) |ur| {
-            const u = ur.get(.unit);
-            if (u.kind.structure() or !g.targetable(ur.e, team)) continue;
-            if (c.kits.realmIsolated(g, e, ur.e)) continue;
-            const up = ur.get(.pos).p;
-            if (Vec2.segDist(up, cur, next_p) > e_width + u.radius) continue;
-            const along = up.sub(cur).dot(dir);
-            if (along < best_proj) {
-                best_proj = along;
-                first = ur.e;
-            }
-        }
-
-        if (!first.isNone()) {
-            d.u[3] &= ~bit;
-            g.hit(.{ .src = e, .dst = first, .amount = ball_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .bolt_magic });
-            _ = c.effect.applyCc(g, e, first, .slow, 1.0, slow_amt);
-            if (recordEHit(d, first) == 3) {
-                g.hit(.{ .src = e, .dst = first, .amount = bonus_root_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .bolt_magic });
-                _ = c.effect.applyCc(g, e, first, .root, root_dur, 0);
-            }
-            continue;
-        }
-
-        if (next_p.dist(d.pt[3]) >= e_range) {
-            d.u[3] &= ~bit;
-            continue;
-        }
-        d.f[4 + idx * 2] = next_p.x;
-        d.f[5 + idx * 2] = next_p.y;
     }
 }
 
@@ -349,8 +373,17 @@ fn detonateR(g: *Game, e: Entity, h: *c.comp.Hero) void {
     d.u[4] = 0;
     d.f[11] = 0;
     d.channel = .{};
+    g.fields.clearSlot(g, e, 3);
 
     const pos = c.posOf(g, e);
+    var fq = g.w.query(&.{ .fx, .pos });
+    while (fq.next()) |fr| {
+        const fc = fr.get(.fx);
+        if (fc.kind == .telegraph_ring and fc.radius == r_radius and fr.get(.pos).p.dist(pos) < 5.0) {
+            g.w.kill(fr.e);
+        }
+    }
+
     const st = if (g.w.get(e, .stats)) |s| s.* else def.base;
     const charge = std.math.clamp(elapsed / r_channel_dur, 0.0, 1.0);
     const dmg_mult = 0.20 + 0.80 * charge;
@@ -358,7 +391,7 @@ fn detonateR(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const slow_amt = 0.50 + 0.45 * charge;
 
     _ = c.circleHit(g, e, pos, r_radius, &def.abilities[3], total_dmg, .slow, 2.0, slow_amt, .{});
-    g.fx(pos, .{ .kind = .burst, .dur = 0.45, .radius = r_radius, .color = def.color });
+    g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = r_radius, .a = &def.abilities[3], .src = e } });
 }
 
 fn stepR(g: *Game, e: Entity, h: *c.comp.Hero) void {
@@ -387,6 +420,7 @@ fn stepR(g: *Game, e: Entity, h: *c.comp.Hero) void {
 pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const d = c.dyn(h);
     if (d.f[0] > 0) d.f[0] = @max(0.0, d.f[0] - c.dt);
+    if (d.f[4] > 0) d.f[4] = @max(0.0, d.f[4] - c.dt);
     stepW(g, e, h);
     stepE(g, e, h);
     stepR(g, e, h);
@@ -434,6 +468,7 @@ pub fn aim(g: *Game, e: Entity, p: Vec2) void {
     const h = g.w.get(e, .hero) orelse return;
     const d = c.dyn(h);
     if (d.u[0] == 1) d.pt[1] = p;
+    if ((d.u[3] & 0x0F) != 0) d.pt[2] = p;
 }
 
 pub fn onMoveOrder(g: *Game, e: Entity, p: Vec2) bool {
@@ -502,7 +537,9 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 if (hp.hp < hp.max * 0.5) heal *= 1.5;
             }
             _ = c.effect.healUnit(g, e, e, heal);
-            g.fx(c.posOf(g, target), .{ .kind = .burst, .dur = 0.25, .radius = 90, .color = def.color });
+            d.f[4] = 0.85;
+            const target_p = c.posOf(g, target);
+            g.emit(.{ .area = .{ .p = target_p, .dir = c.dirTo(pos, target_p).angle(), .radius = 95.0, .a = ctx.spell.def, .src = e } });
         },
         1 => {
             d.u[0] = 1;
@@ -513,29 +550,36 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.pt[1] = ctx.cursor;
         },
         2 => {
+            const team = c.teamOf(g, e);
             d.u[2] = 3;
-            d.u[3] = rank << 4;
+            d.u[3] = (rank << 4) | 1;
             d.f[3] = 0;
+            d.f[5] = e_zone_dur;
             d.pt[2] = ctx.cursor;
-            d.pt[3] = pos;
-            d.f[10] = c.dirTo(pos, ctx.cursor).angle();
-            d.ent[0] = .none;
-            d.ent[1] = .none;
-            d.ent[2] = .none;
-            d.u[5] = 0;
-            d.u[6] = 0;
-            d.u[7] = 0;
+            g.fields.clearSlot(g, e, 2);
+            if (g.fields.spawnGroundZone(e, team, pos, e_zone_radius, e_zone_dur, 0, 0, .magic)) |fidx| {
+                g.fields.list[fidx].follow_owner = true;
+                g.fields.list[fidx].slot = 2;
+                g.fields.list[fidx].charge_dur = e_zone_dur;
+            }
             stepE(g, e, h);
         },
         3 => {
+            const team = c.teamOf(g, e);
             const bhp = bonusHp(h, st);
             const shield_amt = (65.0 + 10.0 * @as(f32, @floatFromInt(rank -| 1))) + 1.50 * st.ap + (0.30 + 0.10 * @as(f32, @floatFromInt(rank -| 1))) * bhp;
             c.effect.shieldUnit(g, e, shield_amt, 6.0);
             d.u[4] = 1 | (rank << 4);
             d.f[11] = 0;
             c.startChannel(h, 3, r_channel_dur, ctx.cursor, .none, false);
+            g.fields.clearSlot(g, e, 3);
+            if (g.fields.spawnGroundZone(e, team, pos, r_radius, r_channel_dur, 0, 0, .magic)) |fidx| {
+                g.fields.list[fidx].follow_owner = true;
+                g.fields.list[fidx].slot = 3;
+                g.fields.list[fidx].charge_dur = r_channel_dur;
+            }
             _ = c.circleHit(g, e, pos, r_radius, &def.abilities[3], 0, .slow, 0.25, 0.50, .{});
-            g.fx(pos, .{ .kind = .ring, .dur = r_channel_dur, .radius = r_radius, .color = def.color });
+            g.fx(pos, .{ .kind = .telegraph_ring, .dur = r_channel_dur, .radius = r_radius, .team = team, .color = style.vfx_pal.ice });
         },
         else => {},
     }
@@ -672,7 +716,36 @@ test "nunu W snowballs into enemy with knockup and stun" {
     try std.testing.expect(fb.has(.stun) or fb.has(.knockup));
 }
 
-test "nunu E 3-hit roots and R shields and deals channeled AoE damage" {
+test "nunu W recast launches visual snowball projectile and cleans up on hit" {
+    const g = try c.testDuel(.nunu);
+    defer g.destroy();
+
+    const p = g.player;
+    const foe = g.heroes[1][0];
+    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
+    g.teleport(foe, .{ .x = 7100, .y = 7000 });
+    g.tick();
+    c.runSim(g, 0.05);
+
+    const h = g.w.get(p, .hero).?;
+    h.mp = g.w.get(p, .stats).?.mp;
+    const fhp = g.w.get(foe, .health).?;
+    fhp.hp = fhp.max;
+    const hp0 = fhp.hp;
+
+    g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 7100, .y = 7000 } } });
+    c.runSim(g, 0.45);
+    g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 7100, .y = 7000 } } });
+    c.runSim(g, 0.05);
+    try std.testing.expect(c.dynConst(h).u[0] == 2);
+    try std.testing.expect(!c.dynConst(h).ent[0].isNone());
+
+    c.runSim(g, 0.65);
+    try std.testing.expect(fhp.hp < hp0);
+    try std.testing.expect(c.dynConst(h).ent[0].isNone());
+}
+
+test "nunu E volleys slow and snowbound ring roots, R channels telegraph field and detonates" {
     const g = try c.testDuel(.nunu);
     defer g.destroy();
 
@@ -690,12 +763,20 @@ test "nunu E 3-hit roots and R shields and deals channeled AoE damage" {
     const hp0 = fhp.hp;
 
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6650, .y = 7000 } } });
-    c.runSim(g, 0.65);
+    c.runSim(g, 0.35);
 
     try std.testing.expect(fhp.hp < hp0);
+    try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
+    var saw_e_field = false;
+    for (g.fields.list) |fld| if (fld.kind == .ground_zone and fld.slot == 2 and fld.owner.eql(p) and fld.left > 0) {
+        saw_e_field = true;
+    };
+    try std.testing.expect(saw_e_field);
+
+    c.runSim(g, 2.25);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.root));
 
-    // Wait for root to expire and test R shield + channel damage.
+    // Wait for root to expire and test R shield + telegraph_ring + slot 3 field + channel damage.
     c.runSim(g, 1.2);
     const hp_before_r = fhp.hp;
     h.mp = g.w.get(p, .stats).?.mp;
@@ -703,6 +784,19 @@ test "nunu E 3-hit roots and R shields and deals channeled AoE damage" {
     c.runSim(g, 0.3);
     try std.testing.expect(g.w.get(p, .health).?.shield > 50.0);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
+
+    var saw_r_ring = false;
+    var fq_r = g.w.query(&.{.fx});
+    while (fq_r.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring and fr.get(.fx).radius == r_radius) {
+        saw_r_ring = true;
+    };
+    try std.testing.expect(saw_r_ring);
+
+    var saw_r_field = false;
+    for (g.fields.list) |fld| if (fld.kind == .ground_zone and fld.slot == 3 and fld.owner.eql(p) and fld.left > 0 and fld.charge_dur == r_channel_dur) {
+        saw_r_field = true;
+    };
+    try std.testing.expect(saw_r_field);
 
     c.runSim(g, 3.0);
     try std.testing.expect(fhp.hp < hp_before_r - 400.0);

@@ -1,85 +1,151 @@
 .{
+    .primary = .storm,
     .accent = .ice,
+    .dash_afterimage = false,
     .textures = .{
-        .{ .name = "ardent_star", .toon = true, .layers = .{
-            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.16, .outer = 0.94, .halo = 0.58 } } },
-            .{ .prim = .{ .crosshair = .{ .ring_r = 0.56, .gap = 0.14, .ticks = 4, .thick = 0.032 } }, .op = .add, .rot = 0.785, .weight = 0.50 },
+        .{ .name = "piercing_beam", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 3, .ny = 4, .sharp = 1.6, .width = 0.10 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.36, .head = 0.03, .tail = 0.08, .fibres = 12, .ragged = 0.08 } }, .op = .max, .weight = 0.95 },
         } },
-        .{ .name = "piercing_ray", .toon = true, .layers = .{
-            .{ .prim = .{ .streak = .{ .width = 0.24, .head = 0.16, .tail = 1.95, .fibres = 12, .ragged = 0.22, .split = 0.18 } } },
-            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.20, .outer = 0.72, .halo = 0.45 } }, .op = .add, .weight = 0.45 },
+        .{ .name = "ardent_cross", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.13, .head = 0.52, .tail = 2.00, .fibres = 8, .ragged = 0.05 } }, .op = .max, .ox = 0.16, .rot = 3.1416, .scale = 0.76 },
+            .{ .prim = .{ .streak = .{ .width = 0.13, .head = 0.52, .tail = 2.00, .fibres = 8, .ragged = 0.05 } }, .op = .max, .ox = -0.16, .rot = 0.0, .scale = 0.76 },
+            .{ .prim = .{ .streak = .{ .width = 0.13, .head = 0.52, .tail = 2.00, .fibres = 8, .ragged = 0.05 } }, .op = .max, .oy = 0.16, .rot = -1.5708, .scale = 0.76 },
+            .{ .prim = .{ .streak = .{ .width = 0.13, .head = 0.52, .tail = 2.00, .fibres = 8, .ragged = 0.05 } }, .op = .max, .oy = -0.16, .rot = 1.5708, .scale = 0.76 },
+            .{ .prim = .{ .glow = .{ .power = 2.4, .breakup = 0.16, .wisps = 4 } }, .op = .add, .scale = 0.30, .weight = 0.92 },
         } },
-        .{ .name = "sentinel_wing", .toon = true, .layers = .{
-            .{ .prim = .{ .feather_fan = .{ .plumes = 4, .spread = 1.05, .len = 0.84, .width = 0.11 } } },
-            .{ .prim = .{ .crescent = .{ .span = 1.05, .radius = 0.82, .thick = 0.28, .lead = 0.68, .fibres = 12 } }, .op = .add, .weight = 0.50 },
+        .{ .name = "ardent_bolt", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 4, .long = 0.86, .short = 0.42, .width = 0.075, .core = 0.32, .jag = 0.18 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.4, .breakup = 0.22, .wisps = 4 } }, .op = .add, .scale = 0.65, .weight = 0.65 },
         } },
-        .{ .name = "culling_stream", .tile_u = true, .toon = true, .layers = .{
-            .{ .prim = .{ .veil = .{ .cells = 0, .streaks = 16, .base = 0.58, .film = 0.14 } } },
-            .{ .prim = .{ .streak = .{ .width = 0.28, .head = 0.20, .tail = 1.6, .fibres = 10 } }, .op = .add, .weight = 0.55 },
+        .{ .name = "ardent_mark", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.12, .head = 0.48, .tail = 1.15, .fibres = 6, .ragged = 0.04 } }, .op = .max, .rot = 0.7854, .scale = 0.75 },
+            .{ .prim = .{ .streak = .{ .width = 0.12, .head = 0.48, .tail = 1.15, .fibres = 6, .ragged = 0.04 } }, .op = .max, .rot = 2.3562, .scale = 0.75 },
+            .{ .prim = .{ .glow = .{ .power = 2.6, .breakup = 0.12, .wisps = 4 } }, .op = .add, .scale = 0.42, .weight = 0.80 },
         } },
-        .{ .name = "light_mask", .tile = true, .layers = .{
-            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 10, .ny = 3, .sharp = 2.5, .width = 0.05 } } },
+        .{ .name = "pursuit_wing", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.15, .radius = 0.86, .thick = 0.26, .lead = 0.72, .fibres = 14, .hollow = 0.36 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.24, .head = 0.16, .tail = 1.65, .fibres = 10, .ragged = 0.20 } }, .op = .add, .rot = 0.25, .weight = 0.52 },
+        } },
+        .{ .name = "culling_bolt", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.38, .head = 0.18, .tail = 1.35, .fibres = 6, .ragged = 0.05 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.0, .breakup = 0.14, .wisps = 4 } }, .op = .add, .ox = 0.48, .scale = 0.44, .weight = 0.88 },
+        } },
+        .{ .name = "muzzle_flare", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.90, .short = 0.34, .width = 0.070, .core = 0.30, .jag = 0.24 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.4, .breakup = 0.20, .wisps = 5 } }, .op = .add, .scale = 0.55, .weight = 0.65 },
+        } },
+        .{ .name = "spark_shard", .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.12, .head = 0.20, .tail = 1.90, .fibres = 4, .ragged = 0.06 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.6, .breakup = 0.15, .wisps = 3 } }, .op = .add, .ox = 0.35, .scale = 0.35, .weight = 0.65 },
+        } },
+        .{ .name = "light_flow", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 11, .ny = 3, .sharp = 2.6, .width = 0.048 } } },
         } },
         .{ .name = "purify_hit", .toon = true, .layers = .{
-            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.18, .outer = 0.90, .halo = 0.52 } } },
-            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.92, .short = 0.38, .width = 0.075, .core = 0.25 } }, .op = .add, .rot = 0.39, .weight = 0.50 },
+            .{ .prim = .{ .streak = .{ .width = 0.14, .head = 0.50, .tail = 1.80, .fibres = 6, .ragged = 0.08 } }, .op = .max, .ox = 0.14, .rot = 3.1416, .scale = 0.72 },
+            .{ .prim = .{ .streak = .{ .width = 0.14, .head = 0.50, .tail = 1.80, .fibres = 6, .ragged = 0.08 } }, .op = .max, .ox = -0.14, .rot = 0.0, .scale = 0.72 },
+            .{ .prim = .{ .streak = .{ .width = 0.14, .head = 0.50, .tail = 1.80, .fibres = 6, .ragged = 0.08 } }, .op = .max, .oy = 0.14, .rot = -1.5708, .scale = 0.72 },
+            .{ .prim = .{ .streak = .{ .width = 0.14, .head = 0.50, .tail = 1.80, .fibres = 6, .ragged = 0.08 } }, .op = .max, .oy = -0.14, .rot = 1.5708, .scale = 0.72 },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.74, .short = 0.32, .width = 0.060, .core = 0.26, .jag = 0.20 } }, .op = .add, .rot = 0.39, .weight = 0.60 },
         } },
     },
-    .signature = .{
-        .{ .pt = .grip, .tex = "ardent_star", .count = 2, .orbit_r = 0.44, .up = 0.14, .speed = 2.8, .size = 0.25, .spin = 2.2, .col = .b, .toon = true },
+    .signature = .{},
+    .live_vfx = .{
+        // Lightslinger passive: both pistols glow cyan-blue while double-shot is primed
+        .{ .when_dyn_f_pos = 0, .pt = .grip, .r = 0.34, .tex = "muzzle_flare", .col = .b, .col2 = .c, .k = 1.18, .a = 0.78, .spin = 4.2, .toon = true },
+        .{ .when_dyn_f_pos = 0, .pt = .off_grip, .r = 0.34, .tex = "muzzle_flare", .col = .b, .col2 = .c, .k = 1.18, .a = 0.78, .spin = -4.2, .toon = true },
+        // W Ardent Blaze mark on marked enemies
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 1.0, .pt = .head, .up = 0.22, .r = 0.40, .tex = "ardent_mark", .col = .b, .col2 = .c, .k = 1.22, .a = 0.88, .spin = 1.8, .toon = true },
+        // W MS burst aura when mark is popped
+        .{ .when_dyn_f_pos = 11, .pt = .ground, .up = 0.25, .r = 0.85, .emit_pk = .spark, .emit_rate = 22, .emit_size = 0.11, .emit_speed = 1.8, .emit_up = 2.8, .emit_stretch = 0.08, .tex = "spark_shard", .col = .b, .col2 = .a, .k = 1.20, .a = 0.86 },
+        // E Relentless Pursuit sleek dash wake ribbon (no 3D clone afterimages)
+        .{ .when_dashing = true, .dash_arc_ribbon = true, .dash_arc_w = 0.52, .h = 0.0, .tex = "pursuit_wing", .col = .b, .col2 = .a, .k = 1.26, .a = 0.92, .toon = true },
+        // R The Culling continuous dual-muzzle flicker & forward sparks during channel
+        .{ .when_channel = true, .pt = .grip, .fwd = 0.18, .r = 0.42, .tex = "muzzle_flare", .col = .b, .col2 = .c, .k = 1.24, .a = 0.86, .spin = 9.0, .toon = true },
+        .{ .when_channel = true, .pt = .off_grip, .fwd = 0.18, .r = 0.42, .tex = "muzzle_flare", .col = .b, .pal = .gold, .col2 = .c, .k = 1.24, .a = 0.86, .spin = -9.0, .toon = true },
+        .{ .when_channel = true, .pt = .chest, .fwd = 0.55, .r = 0.35, .emit_pk = .spark, .emit_rate = 14, .emit_size = 0.08, .emit_speed = 8.5, .emit_spread = 0.30, .emit_up = 0.1, .emit_stretch = 0.12, .tex = "spark_shard", .col = .b, .col2 = .c, .k = 1.20, .a = 0.80 },
     },
     .skills = .{
+        // Q: 透光圣光 (Piercing Light) — telegraph line -> crisp piercing blue-white laser
         .{
             .cast = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.52, .dur = 0.20, .tex = "ardent_star", .col = .b, .a = 0.76, .toon = true },
+                .{ .what = .sprite, .pt = .grip, .r = 0.48, .dur = 0.28, .tex = "muzzle_flare", .col = .b, .col2 = .c, .k = 1.20, .a = 0.86, .toon = true },
+                .{ .what = .flash, .at = 0.14, .pt = .grip, .r = 0.62, .dur = 0.14, .col = .c, .k = 1.24, .a = 0.82 },
+                .{ .what = .light, .pt = .grip, .r = 3.8, .dur = 0.28, .col = .b, .k = 1.15 },
             },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.46, .h = 2.6, .dur = 0.25, .tex = "piercing_ray", .mask = "light_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.84, .k = 1.05, .ramp = .strike },
-                .{ .what = .emit, .pk = .spark, .count = 10, .pt = .grip, .fwd = 1.2, .jitter = 0.45, .speed = .{ 3, 7 }, .s0 = 0.14, .a = 0.74, .tex = "purify_hit", .col = .b },
-            },
+            .release = .{},
             .area = .{
-                .{ .what = .stamp, .r = 1.2, .h = 2.2, .dur = 0.36, .tex = "piercing_ray", .col = .b, .a = 0.78, .toon = true },
+                .{ .what = .beam_fx, .pt = .chest, .fwd = 0.45, .r = 0.64, .h = 0, .h_mul = 1.0, .dur = 0.22, .tex = "piercing_beam", .mask = "light_flow", .flow = 2.8, .scroll = .{ 3.0, 0.0 }, .mscale = 1.4, .distort = false, .toon = true, .col = .b, .col2 = .a, .count = 0, .ground_strip = true, .shake = 0.20 },
+                .{ .what = .sprite, .pt = .grip, .fwd = 0.25, .r = 0.72, .dur = 0.18, .tex = "muzzle_flare", .col = .c, .col2 = .b, .k = 1.28, .a = 0.92, .toon = true },
+                .{ .what = .flash, .pt = .grip, .fwd = 0.25, .r = 0.95, .dur = 0.16, .col = .c, .k = 1.28, .a = 0.88 },
+                .{ .what = .emit, .at = 0.01, .pk = .spark, .count = 10, .pt = .grip, .fwd = 1.2, .jitter = 0.30, .speed = .{ 5.0, 10.0 }, .drag = 2.2, .stretch = 0.75, .s0 = 0.10, .s1 = 0.03, .tex = "spark_shard", .col = .b, .col2 = .c, .k = 1.20, .a = 0.88 },
+                .{ .what = .light, .pt = .chest, .fwd = 2.0, .r = 5.2, .dur = 0.24, .col = .b, .k = 1.20 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.90, .dur = 0.18, .tex = "purify_hit", .col = .b, .pal = .gold, .col2 = .c, .k = 1.28, .a = 0.94, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 0.72, .dur = 0.14, .col = .c, .pal = .gold, .k = 1.25, .a = 0.86 },
+                .{ .what = .emit, .at = 0.01, .pt = .chest, .pk = .spark, .radial = true, .count = 8, .jitter = 0.18, .speed = .{ 3.0, 6.0 }, .drag = 2.2, .stretch = 0.65, .s0 = 0.11, .s1 = 0.03, .tex = "spark_shard", .col = .b, .pal = .ember, .col2 = .c, .k = 1.20, .a = 0.86 },
             },
         },
+        // W: 炽热魔弹 (Ardent Blaze) — blazing star bolt -> razor-sharp 4-point cross star detonation
         .{
             .cast = .{
-                .{ .what = .stamp, .r = 0.95, .fwd = 1.0, .dur = 0.25, .tex = "ardent_star", .col = .b, .a = 0.72, .toon = true },
+                .{ .what = .sprite, .pt = .grip, .r = 0.44, .dur = 0.18, .tex = "ardent_bolt", .col = .b, .col2 = .c, .k = 1.18, .a = 0.84, .toon = true },
+                .{ .what = .halo, .pt = .grip, .r = 0.68, .dur = 0.18, .col = .b, .k = 1.12 },
             },
+            .proj = .{ .tex = "ardent_bolt", .mask = "light_flow", .shell_kind = null, .r = 0.44, .spin = 7.5, .toon = true, .distort = false, .col = .b, .col2 = .c, .k = 1.28, .a = 0.95, .trail_w = 0.24, .trail_l = 1.75, .emit_pk = .spark, .emit_size = 0.09, .emit_tex = "spark_shard" },
             .release = .{
-                .{ .what = .emit, .pk = .star, .count = 8, .pt = .grip, .jitter = 0.45, .speed = .{ 2, 5 }, .s0 = 0.20, .a = 0.72, .tex = "sentinel_wing", .col = .b, .col2 = .c },
+                .{ .what = .flash, .pt = .grip, .r = 0.62, .dur = 0.12, .col = .c, .k = 1.20, .a = 0.80 },
+                .{ .what = .emit, .pk = .spark, .count = 6, .pt = .grip, .fwd = 0.5, .jitter = 0.22, .speed = .{ 2.8, 5.5 }, .drag = 2.0, .stretch = 0.65, .s0 = 0.10, .s1 = 0.03, .tex = "spark_shard", .col = .b, .col2 = .c, .k = 1.16, .a = 0.80 },
             },
-            .proj = .{ .tex = "ardent_star", .mask = "light_mask", .shell_kind = null, .r = 0.56, .spin = 3.2, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.44, .trail_l = 1.6 },
             .area = .{
-                .{ .what = .shell, .shell_kind = .ring_band, .r = 1.25, .h = 0.45, .dur = 0.35, .tex = "ardent_star", .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.80, .spin = 2.6 },
-                .{ .what = .stamp, .r = 1.35, .dur = 0.45, .tex = "ardent_star", .col = .b, .a = 0.76, .toon = true },
+                .{ .what = .stamp, .r = 2.75, .h = 2.75, .rot_rel = 0.7854, .dur = 0.36, .tex = "ardent_cross", .col = .b, .col2 = .a, .k = 1.24, .a = 0.94, .toon = true, .ramp = .strike },
+                .{ .what = .shell, .shell_kind = .flat_quad, .pt = .ground, .up = 0.42, .r = 2.75, .h = 2.75, .rot_rel = 0.7854, .dur = 0.28, .tex = "ardent_cross", .col = .c, .col2 = .b, .k = 1.32, .a = 0.96, .toon = true, .ramp = .strike },
+                .{ .what = .flash, .pt = .ground, .up = 0.48, .r = 1.35, .dur = 0.20, .col = .c, .k = 1.35, .a = 0.92 },
+                .{ .what = .emit, .at = 0.01, .pk = .spark, .radial = true, .count = 4, .rot_rel = 0.7854, .ring_r = 0.30, .speed = .{ 8.5, 9.5 }, .drag = 2.2, .stretch = 0.85, .s0 = 0.14, .s1 = 0.04, .tex = "spark_shard", .col = .c, .col2 = .b, .k = 1.28, .a = 0.92 },
+                .{ .what = .light, .pt = .ground, .up = 0.8, .r = 5.4, .dur = 0.28, .col = .b, .k = 1.22 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.86, .dur = 0.18, .tex = "purify_hit", .col = .b, .pal = .gold, .col2 = .c, .k = 1.28, .a = 0.94, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 0.70, .dur = 0.14, .col = .c, .pal = .gold, .k = 1.24, .a = 0.84 },
             },
         },
+        // E: 无情追击 (Relentless Pursuit) — crisp blue dash wake (no ground rings, no solid clones)
         .{
             .cast = .{
-                .{ .what = .afterimage, .after_count = 2, .dur = 0.28, .col = .b, .a = 0.76 },
-                .{ .what = .stamp, .r = 1.0, .dur = 0.30, .tex = "sentinel_wing", .col = .b, .a = 0.70, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 0.85, .dur = 0.15, .col = .b, .k = 1.22, .a = 0.82 },
+                .{ .what = .halo, .pt = .chest, .r = 0.72, .dur = 0.16, .col = .b, .k = 1.16 },
             },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.3, .h = 0.50, .dur = 0.24, .tex = "sentinel_wing", .mask = "light_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.80 },
-                .{ .what = .emit, .pk = .spark, .count = 9, .jitter = 0.45, .speed = .{ 2, 5 }, .s0 = 0.14, .a = 0.72, .tex = "ardent_star", .col = .c },
-            },
+            .release = .{},
             .area = .{
-                .{ .what = .stamp, .r = 1.1, .dur = 0.32, .tex = "sentinel_wing", .col = .b, .a = 0.74, .toon = true },
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.35, .h = 0.65, .half = 1.20, .dur = 0.22, .tex = "pursuit_wing", .mask = "light_flow", .distort = false, .toon = true, .col = .b, .col2 = .a, .k = 1.22, .a = 0.88, .ramp = .strike },
+                .{ .what = .emit, .at = 0.01, .pk = .spark, .count = 8, .pt = .chest, .jitter = 0.28, .speed = .{ 3.0, 6.5 }, .drag = 2.2, .stretch = 0.75, .s0 = 0.10, .s1 = 0.02, .tex = "spark_shard", .col = .b, .col2 = .c, .k = 1.18, .a = 0.82 },
             },
         },
+        // R: 圣枪洗礼 (The Culling) — dual-barrel alternating ice-blue & gold-tipped light bolt barrage
         .{
             .cast = .{
-                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.4, .h = 0.48, .tilt = 0.2, .dur = 0.40, .tex = "sentinel_wing", .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.80, .spin = 2.5 },
+                .{ .what = .flash, .pt = .grip, .r = 0.58, .dur = 0.16, .col = .c, .k = 1.24, .a = 0.86 },
+                .{ .what = .flash, .pt = .off_grip, .r = 0.58, .dur = 0.16, .col = .b, .pal = .gold, .k = 1.24, .a = 0.86 },
+                .{ .what = .light, .pt = .chest, .r = 4.5, .dur = 0.22, .col = .b, .k = 1.18 },
             },
             .release = .{
-                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.65, .h = 2.6, .dur = 0.38, .tex = "culling_stream", .mask = "light_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.84, .k = 1.05, .ramp = .strike },
-                .{ .what = .emit, .pk = .spark, .count = 14, .pt = .grip, .fwd = 1.2, .jitter = 0.45, .speed = .{ 4, 8.5 }, .s0 = 0.15, .a = 0.76, .tex = "purify_hit", .col = .b, .col2 = .c },
+                .{ .what = .sprite, .pt = .grip, .fwd = 0.22, .r = 0.62, .dur = 0.16, .tex = "muzzle_flare", .col = .c, .col2 = .b, .k = 1.24, .a = 0.88, .toon = true },
+                .{ .what = .sprite, .pt = .off_grip, .fwd = 0.22, .r = 0.62, .dur = 0.16, .tex = "muzzle_flare", .col = .b, .pal = .gold, .col2 = .c, .k = 1.24, .a = 0.88, .toon = true },
+                .{ .what = .emit, .pk = .spark, .count = 8, .pt = .chest, .fwd = 0.8, .jitter = 0.25, .speed = .{ 6.5, 11.5 }, .drag = 1.8, .stretch = 0.85, .s0 = 0.09, .s1 = 0.03, .tex = "spark_shard", .col = .b, .col2 = .c, .k = 1.20, .a = 0.84 },
             },
-            .proj = .{ .tex = "piercing_ray", .mask = "light_mask", .shell_kind = .beam, .r = 0.42, .h = 1.7, .spin = 3.8, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.42, .trail_l = 1.9 },
-            .area = .{
-                .{ .what = .stamp, .r = 1.2, .dur = 0.38, .tex = "purify_hit", .col = .b, .a = 0.78, .toon = true },
+            .proj = .{ .tex = "culling_bolt", .shell_kind = .flat_quad, .r = 1.15, .h = 0.28, .fly_h = 0.96, .spin = 0, .toon = true, .distort = false, .col = .b, .col2 = .c, .k = 1.32, .a = 0.96, .trail_w = 0.20, .trail_l = 1.85, .trail_col = .a },
+            .proj_variants = .{
+                .{ .tex = "culling_bolt", .shell_kind = .flat_quad, .r = 1.15, .h = 0.28, .fly_h = 0.96, .spin = 0, .toon = true, .distort = false, .col = .b, .pal = .gold, .col2 = .c, .k = 1.32, .a = 0.96, .trail_w = 0.20, .trail_l = 1.85, .trail_col = .b, .trail_pal = .ice },
+            },
+            .area = .{},
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.78, .dur = 0.15, .tex = "purify_hit", .col = .c, .col2 = .b, .k = 1.26, .a = 0.92, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 0.58, .dur = 0.11, .col = .c, .k = 1.22, .a = 0.84 },
+                .{ .what = .emit, .at = 0.01, .pt = .chest, .pk = .spark, .radial = true, .count = 6, .jitter = 0.16, .speed = .{ 2.5, 5.2 }, .drag = 2.0, .stretch = 0.65, .s0 = 0.09, .s1 = 0.02, .tex = "spark_shard", .col = .b, .col2 = .c, .k = 1.18, .a = 0.82 },
             },
         },
     },
-    .hit = .{ .tex = "purify_hit", .slash_tex = "sentinel_wing", .scale = 1.12, .toon = true, .col = .b },
+    .hit = .{ .tex = "purify_hit", .slash_tex = "pursuit_wing", .scale = 1.08, .toon = true, .col = .b },
 }

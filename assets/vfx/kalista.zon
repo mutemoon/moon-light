@@ -1,79 +1,176 @@
 .{
-    .accent = .mist,
+    .primary = .spectral,
+    .accent = .ice,
     .textures = .{
         .{ .name = "black_spear", .toon = true, .layers = .{
-            .{ .prim = .{ .streak = .{ .width = 0.20, .head = 0.14, .tail = 1.9, .fibres = 14, .kink = 0.05 } } },
-            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.88, .long = 1.35 } }, .op = .add, .weight = 0.65 },
+            .{ .prim = .{ .streak = .{ .width = 0.19, .head = 0.13, .tail = 1.88, .fibres = 15, .kink = 0.04, .ragged = 0.22 } } },
+            .{ .prim = .{ .crescent = .{ .span = 0.80, .radius = 0.84, .thick = 0.20, .lead = 0.70, .fibres = 11 } }, .op = .add, .rot = 1.57, .weight = 0.54 },
         } },
-        .{ .name = "oath_chain", .toon = true, .layers = .{
-            .{ .prim = .{ .chain_rune = .{ .links = 5, .thick = 0.065, .ring = 0.82, .runes = 8 } } },
-            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.04, .breaks = 0.22 } }, .op = .max },
+        .{ .name = "pierce_lance", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.18, .head = 0.14, .tail = 1.94, .fibres = 16, .kink = 0.03, .split = 0.10 } } },
+            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.94, .chip = 0.10, .long = 1.68 } }, .op = .add, .scale = 0.68, .ox = 0.24, .weight = 0.64 },
+        } },
+        .{ .name = "oath_chain", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .chain_rune = .{ .links = 5, .thick = 0.062, .ring = 0.80, .runes = 8 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.040, .breaks = 0.24, .ticks = 6, .tick_len = 0.11 } }, .op = .max, .weight = 0.80 },
+        } },
+        .{ .name = "sentinel_eye", .toon = true, .layers = .{
+            .{ .prim = .{ .void_eye = .{ .size = 0.90, .pupil_w = 0.15, .lashes = 4, .iris = 0.36 } }, .scale = 0.58, .ox = -0.26 },
+            .{ .prim = .{ .void_eye = .{ .size = 0.90, .pupil_w = 0.15, .lashes = 4, .iris = 0.36 } }, .op = .max, .scale = 0.58, .ox = 0.26 },
+        } },
+        .{ .name = "sentinel_frame", .toon = true, .layers = .{
+            .{ .prim = .{ .glow = .{ .power = 0.85, .breakup = 0.04, .wisps = 2, .squash = 1.85 } }, .scale = 0.94 },
+        } },
+        .{ .name = "soul_mark", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.84, .w = 0.065, .breaks = 0.20, .ticks = 8, .tick_len = 0.14 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.86, .short = 0.34, .width = 0.075, .jag = 0.30 } }, .op = .add, .weight = 0.52 },
         } },
         .{ .name = "rend_shatter", .toon = true, .layers = .{
-            .{ .prim = .{ .crack = .{ .scale = 6, .radial = 8, .web = 0.72, .width = 0.025, .reach = 0.95 } } },
-            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.94, .short = 0.38, .jag = 0.4 } }, .op = .add, .weight = 0.6 },
+            .{ .prim = .{ .crack = .{ .scale = 6.0, .radial = 8, .web = 0.68, .width = 0.026, .reach = 0.94 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.92, .short = 0.38, .width = 0.075, .jag = 0.36 } }, .op = .add, .weight = 0.56 },
+        } },
+        .{ .name = "rend_rip", .toon = true, .layers = .{
+            .{ .prim = .{ .claw_slash = .{ .claws = 4, .curve = 0.05, .gap = 0.14, .len = 0.94 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.20, .head = 0.14, .tail = 1.72, .fibres = 14, .kink = 0.07 } }, .op = .add, .weight = 0.56 },
         } },
         .{ .name = "soul_veil", .tile_u = true, .toon = true, .layers = .{
-            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.035, .streaks = 14, .base = 0.58, .film = 0.20 } } },
-            .{ .prim = .{ .chain_rune = .{ .links = 4, .ring = 0.75, .runes = 6 } }, .op = .add, .weight = 0.4 },
+            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.036, .streaks = 15, .base = 0.60, .film = 0.20 } } },
+            .{ .prim = .{ .chain_rune = .{ .links = 4, .ring = 0.74, .runes = 6 } }, .op = .add, .weight = 0.42 },
+        } },
+        .{ .name = "fate_crest", .toon = true, .layers = .{
+            .{ .prim = .{ .star_glyph = .{ .points = 6, .inner = 0.22, .outer = 0.88, .halo = 0.46 } } },
+            .{ .prim = .{ .chain_rune = .{ .links = 6, .thick = 0.056, .ring = 0.84, .runes = 8 } }, .op = .max, .weight = 0.84 },
+        } },
+        .{ .name = "spectral_mist", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.56, .warp = 0.68, .lumps = 4, .thin = 0.64, .rise = 0.22 } } },
+        } },
+        .{ .name = "spear_splinter", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.90, .chip = 0.20, .long = 1.42 } } },
         } },
         .{ .name = "mist_mask", .tile = true, .layers = .{
-            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 6, .ny = 4, .sharp = 2.4, .width = 0.05 } } },
+            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 6, .ny = 4, .sharp = 2.4, .width = 0.052 } } },
         } },
         .{ .name = "spear_hit", .toon = true, .layers = .{
-            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.20, .gap = 0.18, .len = 0.90 } } },
-            .{ .prim = .{ .crack = .{ .scale = 5, .radial = 5, .web = 0.5 } }, .op = .add, .weight = 0.55 },
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.92, .short = 0.28, .width = 0.068, .jag = 0.24 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.16, .outer = 0.84, .halo = 0.36 } }, .op = .add, .weight = 0.56 },
+        } },
+        .{ .name = "comet_shell", .toon = true, .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.6, .width = 0.44, .hole = 0.16, .fibres = 16 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.0, .breakup = 0.30, .wisps = 6 } }, .op = .add, .weight = 0.48 },
         } },
     },
-    .signature = .{
-        .{ .pt = .chest, .tex = "black_spear", .count = 3, .orbit_r = 0.88, .up = 0.35, .speed = 1.8, .size = 0.30, .spin = 0.8, .col = .b, .toon = true },
+    .signature = .{},
+    .live_vfx = .{
+        // Rend embedded 3D barbed spears protruding out of victim's torso (1..8 spears)
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val_max = 10.5, .stack_embed_prop = .spear, .stack_embed_scale = 1.25, .stack_ring_max = 8, .stack_orbit_up = 0.95, .col = .a, .k = 1.55 },
+        // W Passive Soul-Mark glowing sigil (value = 11.0)
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 11.0, .pt = .chest, .r = 0.56, .spin = 2.0, .tex = "soul_mark", .col = .b, .col2 = .a, .pal = .ice, .pal2 = .violet, .k = 1.30, .a = 0.84, .toon = true },
+        // W Sentinel spotted twin-eye indicator above enemy head (value = 21.0): dark oval backdrop + glowing amber eyes
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 21.0, .pt = .head, .up = 0.72, .r = 0.78, .tex = "sentinel_frame", .col = .d, .col2 = .d, .pal = .ink, .pal2 = .ink, .add = 0.0, .a = 0.92, .fixed_rot = 0.0, .toon = true },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 21.0, .pt = .head, .up = 0.72, .r = 0.68, .tex = "sentinel_eye", .col = .b, .col2 = .b, .pal = .ember, .pal2 = .gold, .k = 1.65, .a = 0.98, .fixed_rot = 0.0, .toon = true },
+        // R Hold spectral orb above Kalista's head & subtle range ring while Oathsworn ally is absorbed (d.u[7] == 2)
+        .{ .dyn_u_idx = 7, .dyn_u_val = 2, .pt = .head, .up = 0.38, .shell_kind = .sphere, .r = 0.44, .h = 0.44, .tex = "comet_shell", .mask = "mist_mask", .col = .a, .col2 = .c, .k = 1.40, .a = 0.94, .spin = 2.8, .toon = true, .emit_pk = .smoke, .emit_rate = 14, .emit_size = 0.22, .emit_up = 0.5 },
+        .{ .dyn_u_idx = 7, .dyn_u_val = 2, .pt = .ground, .decal_kind = .ring, .r = 1.95, .h = 0.06, .col = .a, .k = 0.95, .a = 0.24 },
+        // R1 Pull: spectral shroud + afterimages on Oathsworn ally (unstoppable value = 1.0)
+        .{ .on_buffed_allies = true, .when_buff = .unstoppable, .mark_val = 1.0, .pt = .chest, .shell_kind = .sphere, .r = 0.92, .h = 0.92, .tex = "soul_veil", .mask = "mist_mask", .col = .a, .col2 = .b, .k = 1.24, .a = 0.76, .spin = 3.0, .toon = true, .body_tint_pal = .spectral, .body_fade = 0.35, .afterimage_pal = .spectral },
+        // R2 Hold: ally absorbed inside Kalista (unstoppable value = 2.0)
+        .{ .on_buffed_allies = true, .when_buff = .unstoppable, .mark_val = 2.0, .hide_body = true, .pt = .chest, .r = 0.1, .a = 0.0 },
+        // R3 Launch: blazing emerald-cyan & violet comet sphere + trailing tail + spectral mist (use .pt = .ground, .up = 1.05 because hide_body freezes anims.out)
+        .{ .on_buffed_allies = true, .when_buff = .unstoppable, .mark_val = 3.0, .pt = .ground, .up = 1.05, .shell_kind = .beam, .r = 0.64, .h = 1.85, .rot_rel = 3.14159, .spin = 0.0, .tex = "pierce_lance", .mask = "mist_mask", .col = .a, .col2 = .b, .pal2 = .violet, .k = 1.42, .a = 0.92, .toon = true, .hide_body = true },
+        .{ .on_buffed_allies = true, .when_buff = .unstoppable, .mark_val = 3.0, .pt = .ground, .up = 1.05, .shell_kind = .sphere, .r = 0.96, .h = 0.96, .tex = "comet_shell", .col = .a, .col2 = .b, .pal2 = .violet, .k = 1.38, .a = 0.94, .spin = 3.6, .toon = true },
+        .{ .on_buffed_allies = true, .when_buff = .unstoppable, .mark_val = 3.0, .pt = .ground, .up = 1.05, .r = 0.45, .tex = "spectral_mist", .col = .a, .col2 = .b, .pal2 = .violet, .k = 1.18, .a = 0.76, .emit_pk = .smoke, .emit_rate = 26, .emit_size = 0.36, .emit_speed = 1.6, .emit_up = 0.2, .emit_life = .{ 0.16, 0.28 } },
+    },
+    .summons = .{
+        // W Sentinel ghost wisp + soft sage ground vision cone matching 4.5m / 0.72rad detection cone
+        .{ .tag = 1, .body = null, .up = 0.72, .shell_kind = .tornado, .r = 0.54, .h = 1.12, .spin = 2.4, .glow = 0.85, .tex = "comet_shell", .col = .a, .col2 = .b, .ink = true, .toon = true, .emit_pk = .smoke, .emit_tex = "spectral_mist", .emit_rate = 22, .emit_size = 0.34, .emit_col = .b, .emit_pal = .ice, .ring_r = 0.0, .vision_cone = true, .cone_r = 4.5, .cone_half = 0.72, .cone_col = .a, .cone_pal = .mist },
     },
     .skills = .{
+        // Q: Pierce — windup spear in hand -> blazing emerald-cyan linear spear + tapering core ribbon + kill pass-through burst
         .{
             .cast = .{
-                .{ .what = .afterimage, .after_count = 2, .dur = 0.22, .col = .b, .a = 0.70, .k = 1.0 },
+                .{ .what = .afterimage, .after_count = 1, .dur = 0.20, .col = .a, .k = 1.06, .a = 0.68 },
+                .{ .what = .sprite, .at = 0.02, .pt = .grip, .r = 0.56, .dur = 0.22, .tex = "black_spear", .col = .a, .col2 = .c, .k = 1.30, .a = 0.90, .toon = true },
+                .{ .what = .light, .pt = .grip, .r = 3.5, .dur = 0.24, .col = .a, .k = 1.20 },
             },
             .release = .{
-                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.46, .h = 1.8, .dur = 0.26, .tex = "black_spear", .mask = "mist_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .a = 0.78, .k = 1.0, .ramp = .strike },
-                .{ .what = .emit, .pk = .spark, .count = 9, .fwd = 1.5, .speed = .{ 3, 6 }, .jitter = 0.42, .s0 = 0.18, .tex = "black_spear", .col = .b, .a = 0.70, .k = 1.0 },
+                .{ .what = .flash, .pt = .grip, .r = 0.75, .dur = 0.12, .col = .c },
+                .{ .what = .sprite, .pt = .grip, .r = 0.68, .dur = 0.14, .tex = "spear_hit", .col = .a, .col2 = .c, .k = 1.30, .a = 0.88, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .at = 0.01, .pk = .sliver, .count = 7, .pt = .grip, .fwd = 0.8, .speed = .{ 3.5, 6.2 }, .spread = 0.35, .jitter = 0.25, .s0 = 0.16, .tex = "spear_splinter", .col = .a, .col2 = .c, .k = 1.22, .a = 0.86 },
             },
-            .proj = .{ .tex = "black_spear", .mask = "mist_mask", .shell_kind = .beam, .r = 0.44, .h = 2.0, .spin = 1.5, .ink = true, .toon = true, .distort = true, .col = .b },
+            .proj = .{ .tex = "pierce_lance", .mask = "mist_mask", .shell_kind = .beam, .r = 0.22, .h = 2.40, .spin = 2.4, .ink = true, .toon = true, .distort = true, .col = .a, .col2 = .b, .k = 1.34, .a = 0.95, .trail_w = 0.42, .trail_l = 3.0, .curve_trail = true, .trail_col = .a, .trail_col2 = .c, .emit_pk = .smoke, .emit_tex = "spectral_mist" },
+            .area = .{
+                .{ .what = .sprite, .pt = .chest, .r = 1.05, .dur = 0.20, .tex = "spear_hit", .col = .a, .col2 = .c, .k = 1.35, .a = 0.92, .toon = true, .ramp = .strike },
+                .{ .what = .shock, .r = 1.35, .dur = 0.22, .col = .a, .k = 1.25, .a = 0.82 },
+                .{ .what = .emit, .pk = .sliver, .pt = .chest, .radial = true, .count = 10, .speed = .{ 3.0, 5.6 }, .s0 = 0.18, .tex = "spear_splinter", .col = .a, .col2 = .c, .k = 1.22, .a = 0.88 },
+                .{ .what = .emit, .at = 0.01, .pk = .smoke, .pt = .chest, .count = 6, .speed = .{ 1.2, 2.4 }, .s0 = 0.24, .s1 = 0.44, .add = 0, .tex = "spectral_mist", .col = .a, .col2 = .b, .k = 1.0, .a = 0.72, .ramp = .smoke },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.95, .dur = 0.20, .tex = "spear_hit", .col = .a, .col2 = .c, .k = 1.32, .a = 0.92, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .at = 0.01, .pk = .sliver, .pt = .chest, .radial = true, .count = 9, .speed = .{ 2.8, 5.2 }, .s0 = 0.18, .tex = "spear_splinter", .col = .a, .col2 = .c, .k = 1.20, .a = 0.86 },
+                .{ .what = .emit, .at = 0.02, .pk = .smoke, .pt = .chest, .count = 5, .speed = .{ 1.0, 2.2 }, .s0 = 0.22, .s1 = 0.42, .add = 0, .tex = "spectral_mist", .col = .a, .col2 = .b, .k = 1.0, .a = 0.68, .ramp = .smoke },
+            },
         },
+        // W: Sentinel — swirling hand wisp summon + radial cyan spot shriek (.area) + black-ink/violet Soul-Mark proc (.on_hit)
         .{
             .cast = .{
-                .{ .what = .stamp, .r = 1.1, .fwd = 1.8, .dur = 0.35, .tex = "oath_chain", .col = .b, .toon = true, .a = 0.68, .k = 0.95 },
-            },
-            .proj = .{ .tex = "oath_chain", .mask = "mist_mask", .shell_kind = .sphere, .r = 0.48, .spin = 1.8, .toon = true, .col = .b },
-            .field = .{ .tex = "soul_veil", .mask = "mist_mask", .shell_kind = .pillar, .ground_tex = "oath_chain", .h = 2.2, .spin = 0.9, .scroll = .{ 0.9, 0.3 }, .mscale = 1.7, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .d },
-        },
-        .{
-            .cast = .{
-                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.4, .h = 0.5, .dur = 0.28, .tex = "oath_chain", .ink = true, .toon = true, .col = .b, .a = 0.72, .k = 1.0 },
+                .{ .what = .sprite, .pt = .grip, .r = 0.58, .dur = 0.24, .tex = "comet_shell", .col = .a, .col2 = .c, .k = 1.28, .a = 0.88, .toon = true },
+                .{ .what = .emit, .pt = .chest, .pk = .smoke, .count = 6, .speed = .{ 1.0, 2.2 }, .up_vel = 1.2, .s0 = 0.24, .s1 = 0.44, .add = 0, .tex = "spectral_mist", .col = .a, .col2 = .b, .k = 1.05, .a = 0.72, .ramp = .smoke },
+                .{ .what = .light, .pt = .grip, .r = 3.5, .dur = 0.25, .col = .a, .k = 1.15 },
             },
             .release = .{
-                .{ .what = .stamp, .r = 1.4, .dur = 0.45, .tex = "rend_shatter", .col = .b, .toon = true, .a = 0.74, .k = 1.05, .ramp = .mark },
-                .{ .what = .fissure, .r = 1.5, .dur = 0.50, .col = .b, .a = 0.74, .k = 1.0 },
-                .{ .what = .emit, .pk = .sliver, .count = 12, .speed = .{ 3, 7 }, .jitter = 0.50, .s0 = 0.22, .tex = "black_spear", .col = .b, .col2 = .d, .a = 0.76, .k = 1.0 },
+                .{ .what = .emit, .pt = .chest, .fwd = 0.8, .pk = .smoke, .count = 8, .speed = .{ 1.5, 3.2 }, .s0 = 0.28, .s1 = 0.52, .add = 0, .tex = "spectral_mist", .col = .a, .col2 = .b, .k = 1.0, .a = 0.72, .ramp = .smoke },
             },
             .area = .{
-                .{ .what = .stamp, .r = 1.35, .dur = 0.50, .tex = "rend_shatter", .col = .b, .toon = true, .a = 0.75, .k = 1.0 },
-                .{ .what = .shock, .r = 2.6, .dur = 0.34, .col = .b, .a = 0.70, .k = 1.0, .shake = 0.26 },
+                .{ .what = .sprite, .pt = .ground, .up = 0.85, .r = 1.05, .dur = 0.28, .tex = "spear_hit", .col = .b, .col2 = .c, .pal = .ice, .k = 1.45, .a = 0.94, .toon = true, .ramp = .strike },
+                .{ .what = .shock, .r = 1.15, .dur = 0.22, .col = .b, .pal = .ice, .k = 1.30, .a = 0.80 },
+                .{ .what = .emit, .pk = .spark, .pt = .ground, .up = 0.85, .radial = true, .count = 10, .speed = .{ 2.2, 4.4 }, .s0 = 0.20, .tex = "spear_splinter", .col = .b, .col2 = .c, .pal = .ice, .k = 1.30, .a = 0.90 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 1.40, .dur = 0.26, .tex = "rend_shatter", .col = .d, .col2 = .b, .add = 0, .k = 0.95, .a = 0.94, .toon = true, .ramp = .mark },
+                .{ .what = .sprite, .at = 0.01, .pt = .chest, .r = 1.15, .dur = 0.28, .tex = "soul_mark", .col = .b, .col2 = .a, .pal = .ice, .pal2 = .violet, .k = 1.35, .a = 0.92, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .at = 0.01, .pk = .smoke, .pt = .chest, .count = 8, .speed = .{ 1.5, 3.4 }, .s0 = 0.30, .s1 = 0.56, .add = 0, .tex = "spectral_mist", .col = .d, .col2 = .b, .pal2 = .violet, .k = 1.05, .a = 0.80, .ramp = .smoke },
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .pt = .chest, .radial = true, .count = 10, .speed = .{ 2.8, 5.2 }, .s0 = 0.18, .tex = "spear_splinter", .col = .b, .col2 = .c, .pal = .violet, .k = 1.25, .a = 0.88 },
             },
         },
+        // E: Rend — subtle hand snap -> bright cyan flash on victim + mid-air black-ink & cyan jagged spear rip streaks toward Kalista
         .{
             .cast = .{
-                .{ .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 1.3, .h = 2.8, .dur = 0.48, .tex = "oath_chain", .mask = "mist_mask", .ink = true, .toon = true, .col = .b, .col2 = .d, .a = 0.75, .k = 1.0 },
-                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 1.5, .h = 2.0, .dur = 0.48, .tex = "soul_veil", .mask = "mist_mask", .distort = true, .toon = true, .col = .b, .a = 0.68, .k = 0.95 },
+                .{ .what = .sprite, .pt = .grip, .r = 0.36, .dur = 0.14, .tex = "comet_shell", .col = .a, .col2 = .c, .k = 1.25, .a = 0.82, .toon = true },
+                .{ .what = .light, .pt = .grip, .r = 2.6, .dur = 0.16, .col = .a, .k = 1.12 },
             },
-            .release = .{
-                .{ .what = .afterimage, .after_count = 3, .dur = 0.40, .col = .b, .a = 0.74, .k = 1.0 },
-                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.9, .h = 0.6, .dur = 0.40, .tex = "oath_chain", .ink = true, .toon = true, .col = .b, .a = 0.76, .k = 1.05 },
-            },
+            .release = .{},
             .area = .{
-                .{ .what = .stamp, .r = 1.8, .dur = 0.65, .tex = "rend_shatter", .col = .b, .toon = true, .a = 0.75, .k = 1.0 },
-                .{ .what = .shock, .r = 3.5, .dur = 0.40, .col = .b, .a = 0.75, .k = 1.05, .shake = 0.35 },
+                .{ .what = .flash, .pt = .chest, .r = 1.45, .dur = 0.14, .col = .c },
+                .{ .what = .sprite, .pt = .chest, .r = 1.08, .dur = 0.16, .tex = "spear_hit", .col = .c, .col2 = .b, .k = 1.50, .a = 0.96, .toon = true, .ramp = .strike },
+                .{ .what = .shell, .shell_kind = .flat_quad, .pt = .chest, .fwd = 1.05, .r = 1.12, .h = 0.60, .dur = 0.42, .tex = "rend_rip", .mask = "mist_mask", .ink = true, .toon = true, .col = .d, .col2 = .a, .k = 1.15, .a = 0.94, .ramp = .mark },
+                .{ .what = .stamp, .at = 0.01, .pt = .ground, .fwd = 1.10, .r = 1.28, .h = 0.68, .dur = 0.48, .tex = "rend_rip", .add = 0, .col = .d, .col2 = .a, .k = 1.05, .a = 0.94, .ramp = .mark, .spin = 0 },
+                .{ .what = .emit, .at = 0.01, .pk = .sliver, .pt = .chest, .count = 10, .speed = .{ 2.8, 4.6 }, .drag = 4.5, .spread = 0.28, .up_vel = 0.6, .grav = 1.2, .jitter = 0.25, .s0 = 0.24, .s1 = 0.08, .life = .{ 0.18, 0.28 }, .tex = "spear_splinter", .col = .c, .col2 = .a, .k = 1.38, .a = 0.94 },
+                .{ .what = .emit, .at = 0.02, .pk = .sliver, .pt = .chest, .count = 12, .speed = .{ 2.0, 3.8 }, .drag = 5.0, .spread = 0.26, .up_vel = 0.5, .grav = 1.0, .jitter = 0.22, .s0 = 0.34, .s1 = 0.42, .life = .{ 0.35, 0.50 }, .add = 0, .tex = "rend_rip", .col = .d, .col2 = .d, .k = 1.0, .a = 0.92 },
+                .{ .what = .emit, .at = 0.03, .pk = .smoke, .pt = .chest, .fwd = 0.5, .count = 7, .speed = .{ 1.2, 2.6 }, .s0 = 0.30, .s1 = 0.54, .add = 0, .tex = "spectral_mist", .col = .d, .col2 = .a, .k = 0.95, .a = 0.76, .ramp = .smoke },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.92, .dur = 0.22, .tex = "rend_shatter", .col = .d, .col2 = .a, .k = 1.22, .a = 0.88, .toon = true, .ramp = .strike },
+            },
+        },
+        // R: Fate's Call — spectral tether pull (windup = 0 -> empty release) -> impact knockup shockwave
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .head, .up = 0.36, .r = 0.78, .dur = 0.38, .tex = "comet_shell", .col = .a, .col2 = .c, .k = 1.38, .a = 0.92, .toon = true, .ramp = .bloom },
+                .{ .what = .emit, .pt = .head, .up = 0.36, .pk = .smoke, .count = 8, .speed = .{ 0.8, 2.0 }, .up_vel = 1.2, .s0 = 0.24, .s1 = 0.44, .add = 0, .tex = "spectral_mist", .col = .a, .col2 = .c, .k = 1.15, .a = 0.76, .ramp = .smoke },
+                .{ .what = .light, .pt = .head, .up = 0.36, .r = 5.5, .dur = 0.42, .col = .a, .k = 1.28 },
+            },
+            .release = .{},
+            .tether = .{ .tex = "oath_chain", .mask = "mist_mask", .col = .a, .col2 = .c, .col3 = .a, .k = 1.42, .core_k = 1.6, .r = 0.34, .endpoint_rings = false, .src_pt = .chest, .dst_y = 1.05, .toon = true, .distort = true, .emit_tex = "spectral_mist", .reverse_flow = true },
+            .area = .{
+                .{ .what = .flash, .pt = .chest, .r = 2.0, .dur = 0.14, .col = .a },
+                .{ .what = .shock, .r = 2.65, .dur = 0.38, .col = .c, .k = 1.40, .a = 0.94, .shake = 0.36 },
+                .{ .what = .stamp, .at = 0.01, .r = 2.35, .dur = 0.48, .tex = "fate_crest", .col = .a, .col2 = .c, .k = 1.22, .a = 0.56, .toon = true, .ramp = .strike },
+                .{ .what = .shell, .at = 0.01, .shell_kind = .dome, .r = 2.3, .h = 2.2, .dur = 0.36, .tex = "soul_veil", .mask = "mist_mask", .distort = true, .toon = true, .col = .a, .col2 = .b, .k = 1.22, .a = 0.56 },
+                .{ .what = .emit, .at = 0.01, .pk = .smoke, .radial = true, .ring_r = 1.4, .count = 14, .speed = .{ 2.8, 5.2 }, .up_vel = 0.4, .s0 = 0.36, .s1 = 0.62, .add = 0, .tex = "spectral_mist", .col = .a, .col2 = .b, .k = 1.15, .a = 0.72, .ramp = .smoke },
+                .{ .what = .emit, .at = 0.02, .pk = .sliver, .radial = true, .count = 14, .jitter = 0.65, .speed = .{ 3.5, 7.2 }, .up_vel = 2.4, .grav = 4.5, .s0 = 0.24, .s1 = 0.08, .tex = "spear_splinter", .col = .a, .col2 = .c, .k = 1.22, .a = 0.86 },
+                .{ .what = .light, .pt = .ground, .up = 1.0, .r = 7.0, .dur = 0.40, .col = .a, .k = 1.30 },
             },
         },
     },
-    .hit = .{ .tex = "spear_hit", .slash_tex = "black_spear", .scale = 1.1, .toon = true, .col = .b },
+    .hit = .{ .tex = "spear_hit", .slash_tex = "black_spear", .scale = 1.12, .toon = true, .col = .a },
 }

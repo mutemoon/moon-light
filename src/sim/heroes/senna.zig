@@ -14,6 +14,8 @@ const q_half_w: f32 = 75;
 const w_range: f32 = 1300;
 const w_speed: f32 = 1200;
 const w_width: f32 = 65;
+const w_aoe_radius: f32 = 280;
+const w_detonate_delay: f32 = 1.0;
 const e_radius: f32 = 400;
 const r_range: f32 = 20000;
 const r_dmg_half_w: f32 = 140;
@@ -46,7 +48,7 @@ pub const def: data.HeroDef = .{
             .dtype = .physical,
             .range = q_range,
             .radius = q_half_w,
-            .windup = 0.25,
+            .windup = 0.35,
             .recover = 0.10,
             .cc = .slow,
             .cc_amt = 0.15,
@@ -54,7 +56,7 @@ pub const def: data.HeroDef = .{
         },
         .{
             .name = "最后拥抱",
-            .desc = "投掷黑雾对命中敌人造成物理伤害并禁锢 1.25–2.25 秒。",
+            .desc = "投掷黑雾对命中敌人造成物理伤害并在短暂延迟后爆发，禁锢目标及周围敌人 1.25–2.25 秒。",
             .kind = .special,
             .style = .bolt_magic,
             .cd = 11,
@@ -78,7 +80,7 @@ pub const def: data.HeroDef = .{
             .mana = 70,
             .range = e_radius,
             .radius = e_radius,
-            .windup = 0.10,
+            .windup = 0.25,
             .recover = 0.05,
         },
         .{
@@ -97,7 +99,7 @@ pub const def: data.HeroDef = .{
             .radius = r_dmg_half_w,
             .shield = 120,
             .shield_per = 40,
-            .windup = 0.50,
+            .windup = 0.80,
             .recover = 0.25,
         },
     },
@@ -146,6 +148,27 @@ pub fn manaCost(h: *const comp.Hero, slot: u8) f32 {
     return def.abilities[slot].mana;
 }
 
+pub fn onAbilityCast(_: *Game, _: Entity, h: *comp.Hero, slot: u8) void {
+    if (slot == 0 or slot == 3) {
+        h.kit.dyn.u[1] = slot + 1;
+    }
+}
+
+fn detonateW(g: *Game, e: Entity, h: *comp.Hero, burst_p: Vec2) void {
+    const root_dur = 1.25 + 0.25 * @as(f32, @floatFromInt(c.rankIdx(h.kit.dyn.u[4], 5)));
+    const my_team = c.teamOf(g, e);
+    const w_def = &data.hero(h.kind).abilities[1];
+    const targets = effect.queryCircle(g, e, my_team, burst_p, w_aoe_radius, .{});
+    for (targets.slice()) |tgt| {
+        if (c.kits.realmIsolated(g, e, tgt)) continue;
+        _ = effect.applyCc(g, e, tgt, .root, root_dur, 0);
+    }
+    g.emit(.{ .area = .{ .p = burst_p, .dir = 0, .radius = w_aoe_radius, .a = w_def, .src = e } });
+    h.kit.dyn.u[3] = 0;
+    h.kit.dyn.f[10] = 0;
+    h.kit.dyn.ent[2] = .none;
+}
+
 pub fn special(ctx: c.kit_api.CastCtx) void {
     const g = ctx.g;
     const e = ctx.e;
@@ -172,12 +195,11 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     _ = effect.healUnit(g, e, ally, q_heal);
                 }
             }
-            g.fx(p, .{ .kind = .beam, .dur = 0.25, .radius = q_range, .width = q_half_w, .dir = angle, .color = ctx.spell.def.color, .to = p.add(dir.mul(q_range)) });
+            g.emit(.{ .area = .{ .p = p, .dir = angle, .radius = q_range, .a = ctx.spell.def, .src = e } });
         },
         1 => {
             const r = c.rankIdx(ctx.spell.rank, 5);
             const w_dmg = 70.0 + 40.0 * @as(f32, @floatFromInt(r)) + 0.90 * bad;
-            const root_dur = 1.25 + 0.25 * @as(f32, @floatFromInt(r));
             const dir = c.dirTo(p, ctx.cursor);
             const u = g.w.get(e, .unit);
             const rad: f32 = if (u) |unit| unit.radius else 0;
@@ -192,18 +214,23 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .dmg = w_dmg,
                 .dtype = .physical,
                 .flags = .{ .ability = true },
+                .ability = ctx.spell.def,
                 .color = ctx.spell.def.color,
             });
             h.kit.dyn.ent[1] = proj;
             h.kit.dyn.pt[0] = c.posOf(g, proj);
-            h.kit.dyn.f[10] = root_dur;
+            h.kit.dyn.u[4] = ctx.spell.rank;
             h.kit.dyn.u[0] = 1;
         },
         2 => {
             const r = c.rankIdx(ctx.spell.rank, 5);
             const dur = 6.0 + 0.5 * @as(f32, @floatFromInt(r));
             h.kit.dyn.f[11] = dur;
-            g.fx(p, .{ .kind = .ring, .dur = 0.5, .radius = e_radius, .color = ctx.spell.def.color });
+            if (g.fields.spawnGroundZone(e, my_team, p, e_radius, dur, 0, 0, .magic)) |idx| {
+                g.fields.list[idx].follow_owner = true;
+                g.fields.list[idx].tag = 1;
+            }
+            g.emit(.{ .area = .{ .p = p, .dir = 0, .radius = e_radius, .a = ctx.spell.def, .src = e } });
             applyMistStealth(g, e, h, ctx.stats);
         },
         3 => {
@@ -232,7 +259,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     eu.reveal = @max(eu.reveal, r_reveal_dur);
                 }
             }
-            g.fx(p, .{ .kind = .beam, .dur = 0.5, .radius = r_range, .width = r_dmg_half_w, .dir = angle, .color = ctx.spell.def.color, .to = p.add(dir.mul(r_range)) });
+            g.emit(.{ .area = .{ .p = p, .dir = angle, .radius = r_range, .a = ctx.spell.def, .src = e } });
         },
         else => {},
     }
@@ -273,10 +300,10 @@ fn clearMistStealth(g: *Game, e: Entity, h: *comp.Hero) void {
 
 pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *const comp.Unit, dealt: f32, flags: comp.DamageFlags) void {
     _ = dealt;
-    if (!tu.alive or tu.kind.structure()) return;
+    if (tu.kind.structure()) return;
 
     // Passive: 2 hits on enemy hero extracts Mist
-    if (tu.kind == .hero and (flags.basic or flags.ability)) {
+    if (tu.alive and tu.kind == .hero and (flags.basic or flags.ability)) {
         if (g.w.get(dst, .hero)) |dh| {
             const slot: usize = @min(@as(usize, dh.slot), 4);
             if (h.kit.dyn.f[5 + slot] <= 0) {
@@ -292,12 +319,27 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
         }
     }
 
-    // W Last Embrace root on projectile hit
+    // W Last Embrace: latch on projectile hit and detonate AoE root after delay (or immediately if target died)
     if (flags.ability and h.kit.dyn.u[0] == 1) {
         if (c.posOf(g, dst).dist(h.kit.dyn.pt[0]) <= 220.0) {
             h.kit.dyn.u[0] = 0;
             h.kit.dyn.ent[1] = .none;
-            _ = effect.applyCc(g, src, dst, .root, h.kit.dyn.f[10], 0);
+            const hit_p = c.posOf(g, dst);
+            if (!tu.alive) {
+                detonateW(g, src, h, hit_p);
+            } else {
+                h.kit.dyn.u[3] = 1;
+                h.kit.dyn.ent[2] = dst;
+                h.kit.dyn.pt[1] = hit_p;
+                h.kit.dyn.f[10] = w_detonate_delay;
+                g.fx(hit_p, .{
+                    .kind = .telegraph_ring,
+                    .dur = w_detonate_delay,
+                    .radius = w_aoe_radius,
+                    .team = c.teamOf(g, src),
+                    .color = data.hero(h.kind).abilities[1].color,
+                });
+            }
         }
     }
 }
@@ -319,6 +361,51 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         if (h.kit.dyn.f[i] > 0) h.kit.dyn.f[i] = @max(0.0, h.kit.dyn.f[i] - dt);
     }
 
+    if (h.kit.dyn.u[1] != 0) {
+        const slot = h.kit.dyn.u[1] - 1;
+        h.kit.dyn.u[1] = 0;
+        if (h.cast.slot == slot and h.cast.t > 0) {
+            const p = c.posOf(g, e);
+            const dir = c.dirTo(p, h.cast.at);
+            const ang = dir.angle();
+            const team = c.teamOf(g, e);
+            const col = data.hero(h.kind).abilities[slot].color;
+            if (slot == 0) {
+                g.fx(p, .{
+                    .kind = .telegraph_rect,
+                    .dur = h.cast.t + dt,
+                    .radius = q_range,
+                    .width = q_half_w,
+                    .dir = ang,
+                    .to = p.add(dir.mul(q_range)),
+                    .team = team,
+                    .color = col,
+                });
+            } else if (slot == 3) {
+                g.fx(p, .{
+                    .kind = .telegraph_rect,
+                    .dur = h.cast.t + dt,
+                    .radius = r_range,
+                    .width = r_dmg_half_w,
+                    .dir = ang,
+                    .to = p.add(dir.mul(r_range)),
+                    .team = team,
+                    .color = col,
+                });
+                g.fx(p, .{
+                    .kind = .telegraph_rect,
+                    .dur = h.cast.t + dt,
+                    .radius = r_range,
+                    .width = r_shield_half_w,
+                    .dir = ang,
+                    .to = p.add(dir.mul(r_range)),
+                    .team = team,
+                    .color = col,
+                });
+            }
+        }
+    }
+
     if (h.kit.dyn.u[0] == 1) {
         const pe = h.kit.dyn.ent[1];
         if (!pe.isNone() and g.w.get(pe, .proj) != null) {
@@ -329,12 +416,26 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
+    if (h.kit.dyn.u[3] == 1) {
+        const tgt = h.kit.dyn.ent[2];
+        if (!tgt.isNone() and g.aliveUnit(tgt) != null) {
+            h.kit.dyn.pt[1] = c.posOf(g, tgt);
+            h.kit.dyn.f[10] -= dt;
+            if (h.kit.dyn.f[10] <= 0) {
+                detonateW(g, e, h, h.kit.dyn.pt[1]);
+            }
+        } else {
+            detonateW(g, e, h, h.kit.dyn.pt[1]);
+        }
+    }
+
     if (h.kit.dyn.f[11] > 0) {
         h.kit.dyn.f[11] = @max(0.0, h.kit.dyn.f[11] - dt);
-        if (h.kit.dyn.f[11] > 0) {
+        if (h.kit.dyn.f[11] > 0 and g.aliveUnit(e) != null) {
             const st = g.w.get(e, .stats).?.*;
             applyMistStealth(g, e, h, st);
         } else {
+            h.kit.dyn.f[11] = 0;
             clearMistStealth(g, e, h);
         }
     }
@@ -409,19 +510,23 @@ test "senna Q damages/slows enemy and heals ally in beam" {
     const before_foe = g.w.get(foe, .health).?.hp;
 
     g.command(e, .{ .cast = .{ .slot = 0, .at = .{ .x = 7000, .y = 7000 } } });
-    c.runSim(g, 0.5);
+    c.runSim(g, 0.2);
+    try std.testing.expectEqual(before_foe, g.w.get(foe, .health).?.hp);
+    c.runSim(g, 0.3);
     try std.testing.expect(ally_hp.hp > before_ally);
     try std.testing.expect(g.w.get(foe, .health).?.hp < before_foe);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
 }
 
-test "senna W roots enemy hit" {
+test "senna W damages on hit and roots AoE after delay" {
     const g = try c.testDuel(.senna);
     defer g.destroy();
     const e = g.player;
     const foe = g.heroes[1][0];
+    const foe2 = g.heroes[1][1];
     while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
     g.teleport(foe, .{ .x = 6850, .y = 7000 });
+    g.teleport(foe2, .{ .x = 6950, .y = 7100 });
     g.tick();
     c.runSim(g, 0.05);
     const h = g.w.get(e, .hero).?;
@@ -431,10 +536,14 @@ test "senna W roots enemy hit" {
     g.command(e, .{ .cast = .{ .slot = 1, .at = .{ .x = 6850, .y = 7000 } } });
     c.runSim(g, 0.7);
     try std.testing.expect(g.w.get(foe, .health).?.hp < before_hp);
+    try std.testing.expect(!g.w.get(foe, .buffs).?.has(.root));
+
+    c.runSim(g, 1.2);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.root));
+    try std.testing.expect(g.w.get(foe2, .buffs).?.has(.root));
 }
 
-test "senna E grants camouflage and MS to self and nearby ally" {
+test "senna E grants camouflage, MS, and spawns mist ground field" {
     const g = try c.testDuel(.senna);
     defer g.destroy();
     const e = g.player;
@@ -451,9 +560,17 @@ test "senna E grants camouflage and MS to self and nearby ally" {
     try std.testing.expectEqual(comp.Stealth.camouflage, g.w.get(e, .unit).?.stealth);
     try std.testing.expectEqual(comp.Stealth.camouflage, g.w.get(ally, .unit).?.stealth);
     try std.testing.expect(g.w.get(e, .stats).?.ms > base_ms);
+    var has_field = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.owner.eql(e) and f.left > 0) {
+            has_field = true;
+            break;
+        }
+    }
+    try std.testing.expect(has_field);
 }
 
-test "senna R global beam damages/reveals enemies and shields allies" {
+test "senna R global beam damages/reveals enemies and shields allies after windup" {
     const g = try c.testDuel(.senna);
     defer g.destroy();
     const e = g.player;
@@ -469,7 +586,9 @@ test "senna R global beam damages/reveals enemies and shields allies" {
 
     const before_foe = g.w.get(foe, .health).?.hp;
     g.command(e, .{ .cast = .{ .slot = 3, .at = .{ .x = 10000, .y = 7000 } } });
-    c.runSim(g, 0.9);
+    c.runSim(g, 0.5);
+    try std.testing.expectEqual(before_foe, g.w.get(foe, .health).?.hp);
+    c.runSim(g, 0.4);
     try std.testing.expect(g.w.get(ally, .health).?.shield > 0);
     try std.testing.expect(g.w.get(foe, .health).?.hp < before_foe);
     try std.testing.expect(g.w.get(foe, .unit).?.reveal > 0);

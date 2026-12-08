@@ -8,7 +8,9 @@ const Entity = c.Entity;
 const q_mana_by_rank = [5]f32{ 70, 80, 90, 100, 110 };
 const q_bounce_radius: f32 = 400;
 const q_max_targets: usize = 4;
-const q_vanish_dur: f32 = 0.45;
+const q_vanish_dur: f32 = 0.72;
+const q_bounce_step_dur: f32 = 0.18;
+const q_visual_bounces: u8 = 4;
 
 const w_heal_base = [5]f32{ 120, 180, 240, 300, 360 };
 const w_ap_ratio: f32 = 0.60;
@@ -35,10 +37,17 @@ const p_stack_decay: f32 = 4.0;
 // f[3] = E wuju style active duration
 // f[4] = R highlander active duration
 // f[5] = P double strike stack decay timer
+// f[6] = Q next bounce slash countdown
+// f[7] = Q snapshotted damage
 // u[0] = P attack counter (0..3; 3 = next attack is Double Strike)
 // u[1] = W rank snapshot
 // u[2] = E rank snapshot
-// ent[0] = Q primary target
+// u[3] = Q unique target count (1..4)
+// u[4] = Q completed visual bounce step (1..4)
+// ent[0..3] = Q bounce targets (ent[0] = primary)
+// pt[0] = Q last known primary target pos
+// pt[1] = Q cast origin pos
+// pt[2] = Q last bounce endpoint pos
 
 pub const def: c.data.HeroDef = .{
     .name = "易大师",
@@ -87,7 +96,7 @@ pub const def: c.data.HeroDef = .{
             .dtype = .physical,
             .range = 400,
             .radius = 400,
-            .windup = 0.05,
+            .windup = 0.08,
             .recover = 0.05,
         },
         .{
@@ -191,13 +200,34 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *c.comp.Hero, target: Entity) c
     _ = target;
     const d = c.dyn(h);
     const st = if (g.w.get(e, .stats)) |s| s.* else c.data.Stats{};
-    if (d.u[0] >= 3) {
+    const is_double = d.u[0] >= 3;
+    const is_wuju = d.f[3] > 0;
+    if (is_double and is_wuju) {
         return .{
             .extra_phys = st.ad * p_double_ratio,
             .hit_style = .whet,
+            .instant = true,
+            .vfx_slot = 2,
+            .vfx_variant = 2,
         };
     }
-    if (d.f[3] > 0) return .{ .hit_style = .whet };
+    if (is_double) {
+        return .{
+            .extra_phys = st.ad * p_double_ratio,
+            .hit_style = .whet,
+            .instant = true,
+            .vfx_slot = 2,
+            .vfx_variant = 1,
+        };
+    }
+    if (is_wuju) {
+        return .{
+            .hit_style = .whet,
+            .instant = true,
+            .vfx_slot = 2,
+            .vfx_variant = 0,
+        };
+    }
     return .{};
 }
 
@@ -243,6 +273,7 @@ pub fn onChannelEnd(g: *Game, e: Entity, h: *c.comp.Hero, slot: u8, cursor: Vec2
     if (slot == 1) {
         h.kit.dyn.f[1] = 0;
         h.kit.dyn.f[2] = 0;
+        g.fields.clearSlot(g, e, 1);
         if (g.w.get(e, .attack)) |at| at.cd = 0;
     }
 }
@@ -260,6 +291,12 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.f[2] = 0;
             d.u[1] = ctx.spell.rank;
             c.startChannel(h, ctx.slot, w_duration, ctx.cursor, Entity.none, false);
+            g.fields.clearSlot(g, e, 1);
+            if (g.fields.spawnGroundZone(e, c.teamOf(g, e), c.posOf(g, e), 150, w_duration, 0, 0, .physical)) |idx| {
+                const f = &g.fields.list[idx];
+                f.slot = 1;
+                f.follow_owner = true;
+            }
             if (g.w.get(e, .mover)) |m| c.movement.stop(m);
             if (g.w.get(e, .attack)) |at| at.windup = 0;
         },
@@ -270,6 +307,10 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         3 => {
             d.f[4] = r_base_dur;
             if (g.w.get(e, .buffs)) |b| b.remove(.slow);
+            g.fields.clearSlot(g, e, 3);
+            if (g.fields.spawnGroundZone(e, c.teamOf(g, e), c.posOf(g, e), 270, 1.4, 0, 0, .physical)) |idx| {
+                g.fields.list[idx].slot = 3;
+            }
         },
         else => {},
     }
@@ -280,17 +321,46 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
 
     if (d.f[0] > 0) {
         d.f[0] = @max(0, d.f[0] - c.dt);
-        if (d.f[0] <= 0 and !d.ent[0].isNone()) {
-            if (g.aliveUnit(d.ent[0]) != null) {
-                const tp = c.posOf(g, d.ent[0]);
-                const cur = c.posOf(g, e);
-                const land = c.kits.clampPos(g, e, g.nav.snap(tp.add(c.dirTo(tp, cur).mul(65))));
-                if (g.w.get(e, .pos)) |pos| {
-                    pos.p = land;
-                    pos.prev = land;
+        if (d.f[0] > 0 and d.u[3] > 0 and d.u[4] < q_visual_bounces) {
+            d.f[6] -= c.dt;
+            if (d.f[6] <= 0) {
+                d.f[6] += q_bounce_step_dur;
+                const step = d.u[4];
+                d.u[4] += 1;
+                const tgt = d.ent[step % d.u[3]];
+                const from_p = d.pt[2];
+                const to_p = if (g.aliveUnit(tgt) != null) c.posOf(g, tgt) else d.pt[0];
+                d.pt[2] = to_p;
+                if (tgt.eql(d.ent[0]) and g.aliveUnit(tgt) != null) d.pt[0] = to_p;
+                if (from_p.dist(to_p) > 10) {
+                    spawnAlphaStreak(g, e, from_p, to_p);
+                }
+                const ang = c.dirTo(from_p, to_p).angle() + @as(f32, @floatFromInt(step)) * 1.15;
+                g.emit(.{ .area = .{ .p = to_p, .dir = ang, .radius = 120, .a = &def.abilities[0], .src = e, .variant = 1 } });
+            }
+        }
+        if (d.f[0] <= 0) {
+            g.fields.clearSlot(g, e, 0);
+            const tp = if (!d.ent[0].isNone() and g.aliveUnit(d.ent[0]) != null) c.posOf(g, d.ent[0]) else d.pt[0];
+            const land = c.kits.clampPos(g, e, g.nav.snap(tp.add(c.dirTo(tp, d.pt[1]).mul(65))));
+            if (g.w.get(e, .pos)) |pos| {
+                pos.p = land;
+                pos.prev = land;
+                pos.face = c.dirTo(land, tp).angle();
+            }
+            if (g.w.get(e, .mover)) |m| c.movement.stop(m);
+            const n_tgt: usize = @min(d.u[3], q_max_targets);
+            for (d.ent[0..n_tgt]) |tgt| {
+                if (!tgt.isNone() and g.aliveUnit(tgt) != null) {
+                    g.hit(.{ .src = e, .dst = tgt, .amount = d.f[7], .dtype = .physical, .flags = .{ .ability = true }, .style = .dash_strike });
                 }
             }
-            d.ent[0] = .none;
+            g.emit(.{ .area = .{ .p = land, .dir = c.dirTo(d.pt[1], land).angle(), .radius = 180, .a = &def.abilities[0], .src = e, .variant = 2 } });
+            d.ent = @splat(.none);
+            d.u[3] = 0;
+            d.u[4] = 0;
+            d.f[6] = 0;
+            d.f[7] = 0;
         }
     }
 
@@ -309,6 +379,7 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     } else if (d.f[1] > 0) {
         d.f[1] = 0;
         d.f[2] = 0;
+        g.fields.clearSlot(g, e, 1);
     }
 
     if (d.f[3] > 0) d.f[3] = @max(0, d.f[3] - c.dt);
@@ -364,7 +435,18 @@ fn cancelMeditate(g: *Game, e: Entity, h: *c.comp.Hero) void {
     h.kit.dyn.channel = .{};
     h.kit.dyn.f[1] = 0;
     h.kit.dyn.f[2] = 0;
+    g.fields.clearSlot(g, e, 1);
     if (g.w.get(e, .attack)) |at| at.cd = 0;
+}
+
+fn spawnAlphaStreak(g: *Game, e: Entity, from_p: Vec2, to_p: Vec2) void {
+    if (g.fields.spawnGroundZone(e, c.teamOf(g, e), from_p, 24, 0.22, 0, 0, .physical)) |idx| {
+        const f = &g.fields.list[idx];
+        f.slot = 0;
+        f.shape = .segment;
+        f.p2 = to_p;
+        f.half_width = 16;
+    }
 }
 
 fn castAlphaStrike(ctx: c.kit_api.CastCtx) void {
@@ -422,19 +504,20 @@ fn castAlphaStrike(ctx: c.kit_api.CastCtx) void {
         count += 1;
     }
 
+    g.fields.clearSlot(g, e, 0);
     d.f[0] = q_vanish_dur;
-    d.ent[0] = primary;
-    g.emit(.{ .area = .{ .p = p_pos, .dir = c.dirTo(pos, p_pos).angle(), .radius = 220, .a = ctx.spell.def, .src = e } });
+    d.f[6] = q_bounce_step_dur;
+    d.f[7] = ctx.dmg;
+    d.u[3] = @intCast(count);
+    d.u[4] = 1;
+    d.ent = targets;
+    d.pt[0] = p_pos;
+    d.pt[1] = pos;
+    d.pt[2] = p_pos;
 
-    for (targets[0..count]) |tgt| {
-        g.hit(.{ .src = e, .dst = tgt, .amount = ctx.dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .dash_strike });
-    }
+    if (pos.dist(p_pos) > 10) spawnAlphaStreak(g, e, pos, p_pos);
+    g.emit(.{ .area = .{ .p = p_pos, .dir = c.dirTo(pos, p_pos).angle(), .radius = 120, .a = ctx.spell.def, .src = e, .variant = 1 } });
 
-    const land = c.kits.clampPos(g, e, g.nav.snap(p_pos.add(c.dirTo(p_pos, pos).mul(65))));
-    if (g.w.get(e, .pos)) |p_comp| {
-        p_comp.p = land;
-        p_comp.prev = land;
-    }
     if (g.w.get(e, .mover)) |m| c.movement.stop(m);
 }
 
@@ -512,18 +595,23 @@ test "masteryi: Q alpha strike hits multiple targets, grants untargetable, and r
     const ph = g.w.get(d.p, .hero).?;
 
     g.command(d.p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6600, .y = 7000 } } });
-    // Advance past Q windup (0.05s) + vanish check.
-    c.runSim(g, 0.1);
+    // Advance past Q windup (0.08s) + vanish check.
+    c.runSim(g, 0.14);
 
     try c.std.testing.expect(c.kits.untargetable(g, d.p));
+    var saw_q_streak = false;
+    for (g.fields.list) |f| {
+        if (f.kind != .none and f.owner.eql(d.p) and f.slot == 0 and f.shape == .segment) saw_q_streak = true;
+    }
+    try c.std.testing.expect(saw_q_streak);
+
+    // After vanish duration ends (0.72s), Yi reappears, deals damage, resets Q on kill, and becomes targetable.
+    c.runSim(g, 0.72);
+    try c.std.testing.expect(!c.kits.untargetable(g, d.p));
     try c.std.testing.expect(g.w.get(d.foe, .health).?.hp < foe_hp0);
     try c.std.testing.expect(g.aliveUnit(low_minion) == null);
     // Kill reset refreshes Q cooldown to 0.
     try c.std.testing.expectEqual(@as(f32, 0), ph.cd[0]);
-
-    // After vanish duration ends, Yi is targetable again.
-    c.runSim(g, 0.45);
-    try c.std.testing.expect(!c.kits.untargetable(g, d.p));
 }
 
 test "masteryi: W meditate heals and halves incoming damage" {
@@ -540,6 +628,11 @@ test "masteryi: W meditate heals and halves incoming damage" {
     const ph = g.w.get(d.p, .hero).?;
     try c.std.testing.expect(ph.kit.dyn.channel.active);
     try c.std.testing.expectEqual(@as(f32, 0.5), c.kits.damageMult(g, d.p, .physical));
+    var saw_w_field = false;
+    for (g.fields.list) |f| {
+        if (f.kind != .none and f.owner.eql(d.p) and f.slot == 1) saw_w_field = true;
+    }
+    try c.std.testing.expect(saw_w_field);
 
     // Incoming damage is halved while meditating.
     const hp_before_hit = my_hp.hp;
@@ -550,9 +643,14 @@ test "masteryi: W meditate heals and halves incoming damage" {
     try c.std.testing.expect(my_hp.hp > hp_before_hit - expected_unmitigated * 0.6);
     try c.std.testing.expect(my_hp.hp > hp_start - expected_unmitigated * 0.55);
 
-    // Move order cancels meditation.
+    // Move order cancels meditation and clears slot 1 field.
     g.command(d.p, .{ .move = .{ .x = 6500, .y = 7000 } });
     try c.std.testing.expect(!ph.kit.dyn.channel.active);
+    var has_w_field_after = false;
+    for (g.fields.list) |f| {
+        if (f.kind != .none and f.owner.eql(d.p) and f.slot == 1) has_w_field_after = true;
+    }
+    try c.std.testing.expect(!has_w_field_after);
 }
 
 test "masteryi: E wuju style adds bonus true damage on attacks for 5s" {
@@ -584,6 +682,9 @@ test "masteryi: E wuju style adds bonus true damage on attacks for 5s" {
     g.command(d.p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6500, .y = 7000 } } });
     g.tick();
     try c.std.testing.expect(ph.kit.dyn.f[3] > 4.5);
+    const wuju_mod = modifyBasicAttack(g, d.p, ph, armored);
+    try c.std.testing.expect(wuju_mod.instant);
+    try c.std.testing.expectEqual(@as(u8, 2), wuju_mod.vfx_slot);
 
     g.command(d.p, .{ .attack = armored });
     while (ph.kit.dyn.u[0] != 2) g.tick();
@@ -610,6 +711,11 @@ test "masteryi: R highlander boosts AS and MS, ignores slows, and extends on tak
     const st_after = g.w.get(d.p, .stats).?.*;
     try c.std.testing.expect(st_after.ms > st_before.ms * 1.40);
     try c.std.testing.expect(st_after.as_pct >= st_before.as_pct + 0.79);
+    var saw_r_field = false;
+    for (g.fields.list) |f| {
+        if (f.kind != .none and f.owner.eql(d.p) and f.slot == 3) saw_r_field = true;
+    }
+    try c.std.testing.expect(saw_r_field);
 
     // Slows are rejected while Highlander is active.
     const slow_applied = c.effect.applyCc(g, d.foe, d.p, .slow, 2.0, 0.5);

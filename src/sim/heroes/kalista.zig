@@ -78,8 +78,8 @@ pub const def: data.HeroDef = .{
             .mana = 20,
             .range = w_range,
             .radius = 450,
-            .windup = 0,
-            .recover = 0,
+            .windup = 0.25,
+            .recover = 0.08,
         },
         .{
             .name = "撕裂",
@@ -140,6 +140,46 @@ fn bootsTier(h: *const comp.Hero) u8 {
     return tier;
 }
 
+const rend_mark_max: f32 = 10.5;
+const w_soul_mark_val: f32 = 11.0;
+const w_spot_mark_val: f32 = 21.0;
+const q_windup_flag: u16 = 0x0100;
+
+fn clearStatsMark(g: *Game, src: Entity, target: Entity, min_val: f32, max_val: f32) void {
+    const bf = g.w.get(target, .buffs) orelse return;
+    var changed = false;
+    for (&bf.list) |*x| {
+        if (x.kind == .stats and x.src.eql(src) and x.value >= min_val and x.value <= max_val) {
+            x.* = .{};
+            changed = true;
+        }
+    }
+    if (changed) bf.settle();
+}
+
+fn hasStatsMark(g: *const Game, src: Entity, target: Entity, min_val: f32, max_val: f32) bool {
+    const bf = g.w.get(target, .buffs) orelse return false;
+    for (bf.list) |x| {
+        if (x.kind == .stats and x.src.eql(src) and x.value >= min_val and x.value <= max_val) return true;
+    }
+    return false;
+}
+
+fn setStatsMark(g: *Game, src: Entity, target: Entity, val: f32, dur: f32, min_val: f32, max_val: f32) void {
+    clearStatsMark(g, src, target, min_val, max_val);
+    if (g.w.get(target, .buffs)) |bf| {
+        bf.add(.{ .kind = .stats, .value = val, .time = dur, .src = src });
+    }
+}
+
+fn killSlotProj(g: *Game, src: Entity, slot: u8) void {
+    var pq = g.w.query(&.{ .proj });
+    while (pq.next()) |r| {
+        const pr = r.get(.proj);
+        if (pr.src.eql(src) and pr.vfx_slot == slot) g.w.kill(r.e);
+    }
+}
+
 fn findRendSlot(h: *const comp.Hero, target: Entity) ?usize {
     const d = c.dynConst(h);
     for (0..3) |i| {
@@ -148,7 +188,7 @@ fn findRendSlot(h: *const comp.Hero, target: Entity) ?usize {
     return null;
 }
 
-fn embedRend(g: *Game, h: *comp.Hero, target: Entity, tu: *const comp.Unit, stacks: u8) usize {
+fn embedRend(g: *Game, src: Entity, h: *comp.Hero, target: Entity, tu: *const comp.Unit, stacks: u8) usize {
     if (tu.kind.structure() or !tu.alive or stacks == 0) return 0;
     const d = c.dyn(h);
     var empty: ?usize = null;
@@ -158,6 +198,7 @@ fn embedRend(g: *Game, h: *comp.Hero, target: Entity, tu: *const comp.Unit, stac
         if (d.ent[i].eql(target)) {
             d.u[i] = @min(rend_cap, d.u[i] +| stacks);
             d.f[i] = rend_dur;
+            setStatsMark(g, src, target, @floatFromInt(@min(d.u[i], 10)), rend_dur, 0.5, rend_mark_max);
             return i;
         }
         if (d.ent[i].isNone() or d.u[i] == 0 or g.aliveUnit(d.ent[i]) == null) {
@@ -168,18 +209,24 @@ fn embedRend(g: *Game, h: *comp.Hero, target: Entity, tu: *const comp.Unit, stac
         }
     }
     const slot = empty orelse oldest_i;
+    if (!d.ent[slot].isNone() and d.u[slot] > 0) {
+        clearStatsMark(g, src, d.ent[slot], 0.5, rend_mark_max);
+        if (d.u[3] == slot + 1) clearStatsMark(g, src, d.ent[slot], w_soul_mark_val - 0.5, w_soul_mark_val + 0.5);
+    }
     d.ent[slot] = target;
     d.u[slot] = @min(rend_cap, stacks);
     d.f[slot] = rend_dur;
+    setStatsMark(g, src, target, @floatFromInt(@min(d.u[slot], 10)), rend_dur, 0.5, rend_mark_max);
     if (d.u[3] == slot + 1) d.u[3] = 0;
     return slot;
 }
 
-fn takeRendStacks(h: *comp.Hero, target: Entity) u8 {
+fn takeRendStacks(g: *Game, src: Entity, h: *comp.Hero, target: Entity) u8 {
     const d = c.dyn(h);
     for (0..3) |i| {
         if (d.ent[i].eql(target)) {
             const cnt = d.u[i];
+            clearStatsMark(g, src, target, 0.5, rend_mark_max);
             d.ent[i] = .none;
             d.u[i] = 0;
             d.f[i] = 0;
@@ -294,7 +341,7 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
     if (flags.proc or !flags.basic) return;
     if (tu.kind.structure() or !tu.alive) return;
 
-    const slot = embedRend(g, h, dst, tu, 1);
+    const slot = embedRend(g, src, h, dst, tu, 1);
 
     if (h.rank[1] > 0) {
         const d = c.dyn(h);
@@ -310,6 +357,7 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
         }
         const same_hero = tu.kind == .hero and d.u[3] == @as(u8, @intCast(slot + 1));
         if (d.f[7] <= 0 and (ally_near or same_hero)) {
+            clearStatsMark(g, src, dst, w_soul_mark_val - 0.5, w_soul_mark_val + 0.5);
             if (g.w.get(dst, .health)) |thp| {
                 const r_idx = @as(f32, @floatFromInt(h.rank[1] - 1));
                 var sm_dmg = thp.max * (0.10 + 0.02 * r_idx);
@@ -321,7 +369,7 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
                         .amount = sm_dmg,
                         .dtype = .magic,
                         .flags = .{ .proc = true },
-                        .style = .bolt_magic,
+                        .style = data.hero(h.kind).abilities[1].style,
                     });
                 }
                 d.f[7] = w_icd;
@@ -329,6 +377,7 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
             }
         } else if (tu.kind == .hero) {
             d.u[3] = @intCast(slot + 1);
+            setStatsMark(g, src, dst, w_soul_mark_val, rend_dur, w_soul_mark_val - 0.5, w_soul_mark_val + 0.5);
         }
     }
 }
@@ -346,7 +395,60 @@ pub fn onKill(g: *Game, killer: Entity, kh: *comp.Hero, victim: Entity, victim_k
     }
 }
 
-pub fn onDeath(_: *Game, _: Entity, h: *comp.Hero) void {
+fn rAllyEntity(g: *const Game, e: Entity, h: *const comp.Hero) ?Entity {
+    const u = g.w.get(e, .unit) orelse return null;
+    const slot_p1 = c.dynConst(h).perm_u & 0x00FF;
+    if (slot_p1 == 0 or slot_p1 - 1 >= c.types.team_size) return null;
+    return g.heroes[u.team][slot_p1 - 1];
+}
+
+fn clearOathUnstoppable(g: *Game, ally: Entity) void {
+    if (g.w.get(ally, .buffs)) |ab| ab.remove(.unstoppable);
+}
+
+fn launchOathAlly(g: *Game, e: Entity, h: *comp.Hero, cursor: Vec2) void {
+    const d = c.dyn(h);
+    d.pt[3] = cursor;
+    g.fields.clearSlot(g, e, 3);
+    const ally = rAllyEntity(g, e, h) orelse {
+        d.u[7] = 0;
+        d.perm_u &= 0xFF00;
+        d.f[10] = 0;
+        return;
+    };
+    if (g.aliveUnit(ally) == null) {
+        d.u[7] = 0;
+        d.perm_u &= 0xFF00;
+        d.f[10] = 0;
+        return;
+    }
+    const start = c.posOf(g, e);
+    if (g.w.get(ally, .pos)) |ap| {
+        ap.p = start;
+        ap.prev = start;
+    }
+    const dir = c.dirTo(start, cursor);
+    const dist = @min(r_launch_range, @max(220.0, start.dist(cursor)));
+    const dest = start.add(dir.mul(dist));
+    if (g.w.get(ally, .buffs)) |ab| {
+        ab.remove(.unstoppable);
+        ab.add(.{ .kind = .unstoppable, .value = 3.0, .time = 1.5, .src = e });
+    }
+    if (g.w.get(ally, .order)) |ao| ao.* = .{};
+    _ = c.effect.dashUnit(g, ally, .{
+        .cursor = dest,
+        .range = dist,
+        .speed = r_launch_speed,
+        .wall_mode = .cross_if_landable,
+    });
+    d.u[7] = 3;
+    d.f[10] = dist / r_launch_speed + 0.08;
+}
+
+pub fn onDeath(g: *Game, e: Entity, h: *comp.Hero) void {
+    if (rAllyEntity(g, e, h)) |ally| clearOathUnstoppable(g, ally);
+    g.fields.clearSlot(g, e, 3);
+    killSlotProj(g, e, 0);
     c.dyn(h).perm_u = 0;
     c.dyn(h).* = .{};
 }
@@ -354,12 +456,49 @@ pub fn onDeath(_: *Game, _: Entity, h: *comp.Hero) void {
 pub fn aim(g: *Game, e: Entity, p: Vec2) void {
     const h = g.w.get(e, .hero) orelse return;
     const d = c.dyn(h);
-    if (d.f[10] > 0) d.pt[3] = p;
+    if (d.u[7] == 1 or d.u[7] == 2) d.pt[3] = p;
+}
+
+pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) bool {
+    if (slot != 3) return false;
+    const d = c.dyn(h);
+    if (d.u[7] == 1) {
+        d.pt[3] = cursor;
+        return true;
+    }
+    if (d.u[7] == 2) {
+        launchOathAlly(g, e, h, cursor);
+        return true;
+    }
+    return false;
 }
 
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const d = c.dyn(h);
     const u = g.w.get(e, .unit) orelse return;
+
+    // Emit Q windup telegraph_rect once when cast begins.
+    if (h.cast.slot == 0 and h.cast.t > 0) {
+        if ((d.perm_u & q_windup_flag) == 0) {
+            d.perm_u |= q_windup_flag;
+            const p = c.posOf(g, e);
+            const dir = c.dirTo(p, h.cast.at);
+            const start = p.add(dir.mul(u.radius));
+            const qa = &data.hero(h.kind).abilities[0];
+            g.fx(start, .{
+                .kind = .telegraph_rect,
+                .dur = h.cast.t + c.dt,
+                .radius = q_range,
+                .width = q_width,
+                .dir = dir.angle(),
+                .to = start.add(dir.mul(q_range)),
+                .team = u.team,
+                .color = qa.color,
+            });
+        }
+    } else {
+        d.perm_u &= ~q_windup_flag;
+    }
 
     // Resolve E kill reset check after damageSystem if onKill didn't already trigger.
     if (d.u[5] == 1) {
@@ -383,10 +522,14 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         if (d.ent[i].isNone() or d.u[i] == 0) continue;
         d.f[i] -= c.dt;
         if (d.f[i] <= 0 or g.aliveUnit(d.ent[i]) == null) {
+            clearStatsMark(g, e, d.ent[i], 0.5, rend_mark_max);
+            if (d.u[3] == @as(u8, @intCast(i + 1))) {
+                clearStatsMark(g, e, d.ent[i], w_soul_mark_val - 0.5, w_soul_mark_val + 0.5);
+                d.u[3] = 0;
+            }
             d.ent[i] = .none;
             d.u[i] = 0;
             d.f[i] = 0;
-            if (d.u[3] == @as(u8, @intCast(i + 1))) d.u[3] = 0;
         }
     }
 
@@ -394,19 +537,59 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     if (d.f[5] > 0) d.f[5] = @max(0.0, d.f[5] - c.dt);
     if (d.f[7] > 0) d.f[7] = @max(0.0, d.f[7] - c.dt);
 
+    // Step W Sentinel patrol & enemy hero cone detection.
+    var sq = g.w.query(&.{ .summon, .unit, .pos, .order });
+    while (sq.next()) |sr| {
+        const sm = sr.get(.summon);
+        if (!sm.owner.eql(e) or sm.tag != 1 or !sr.get(.unit).alive) continue;
+        const smp = sr.get(.pos);
+        const smo = sr.get(.order);
+        var spotted: Entity = .none;
+        var spotted_p: Vec2 = .{};
+        for (g.heroes[1 - u.team]) |eh| {
+            const eu = g.aliveUnit(eh) orelse continue;
+            if (c.kits.realmIsolated(g, e, eh)) continue;
+            const ep = c.posOf(g, eh);
+            const dv = ep.sub(smp.p);
+            const dist = dv.len();
+            if (dist > 450.0 + eu.radius) continue;
+            if (dist <= 90.0 or @abs(c.math.lerpAngle(0, dv.angle() - smp.face, 1)) <= 0.72) {
+                const newly_spotted = !hasStatsMark(g, e, eh, w_spot_mark_val - 0.5, w_spot_mark_val + 0.5);
+                spotted = eh;
+                spotted_p = ep;
+                eu.reveal = @max(eu.reveal, 4.0);
+                setStatsMark(g, e, eh, w_spot_mark_val, 4.0, w_spot_mark_val - 0.5, w_spot_mark_val + 0.5);
+                if (newly_spotted) {
+                    const wa = &data.hero(h.kind).abilities[1];
+                    g.emit(.{ .area = .{ .p = smp.p, .dir = dv.angle(), .radius = 140.0, .a = wa, .src = e } });
+                }
+                break;
+            }
+        }
+        if (!spotted.isNone()) {
+            smo.* = .{ .kind = .move, .point = spotted_p };
+        } else if (smo.kind == .idle) {
+            const back_p = g.nav.snap(smp.p.sub(Vec2.fromAngle(smp.face).mul(650.0)));
+            if (back_p.dist(smp.p) > 40.0) smo.* = .{ .kind = .move, .point = back_p };
+        }
+    }
+
     // Step Q Pierce spear (checking lethal pass-through on pending hit).
     if (!d.ent[3].isNone()) {
         const hit_e = d.ent[3];
         d.ent[3] = .none;
         if (g.aliveUnit(hit_e) == null) {
-            const carried = takeRendStacks(h, hit_e);
+            const carried = takeRendStacks(g, e, h, hit_e);
             d.u[4] = @min(rend_cap, d.u[4] +| carried);
+            const qa = &data.hero(h.kind).abilities[0];
+            g.emit(.{ .area = .{ .p = d.pt[1], .dir = d.pt[2].angle(), .radius = 120.0, .a = qa, .src = e } });
         } else {
             if (g.w.get(hit_e, .unit)) |htu| {
-                _ = embedRend(g, h, hit_e, htu, 1 +| d.u[4]);
+                _ = embedRend(g, e, h, hit_e, htu, 1 +| d.u[4]);
             }
             d.f[6] = 0;
             d.u[4] = 0;
+            killSlotProj(g, e, 0);
         }
     }
 
@@ -418,6 +601,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             if (fhit.kind == .block_proj or fhit.kind == .intercept_first_proj) {
                 d.f[6] = 0;
                 d.u[4] = 0;
+                killSlotProj(g, e, 0);
             }
         }
         if (d.f[6] > 0) {
@@ -455,41 +639,109 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                 if (d.f[6] <= 0) {
                     d.f[6] = 0;
                     d.u[4] = 0;
+                    killSlotProj(g, e, 0);
                 }
             }
         }
     }
 
-    // Step R Fate's Call pull -> launch toward cursor.
-    if (d.f[10] > 0) {
-        d.f[10] -= c.dt;
-        if (d.f[10] <= 0) {
+    // Step R Fate's Call: 1 = pull ally -> 2 = hold inside Kalista -> 3 = launch & impact knockup.
+    if (d.u[7] == 1) {
+        const ally = rAllyEntity(g, e, h);
+        if (ally == null or g.aliveUnit(ally.?) == null) {
+            g.fields.clearSlot(g, e, 3);
+            d.u[7] = 0;
+            d.perm_u &= 0xFF00;
             d.f[10] = 0;
-            if (d.perm_u > 0 and d.perm_u - 1 < c.types.team_size) {
-                const ally = g.heroes[u.team][d.perm_u - 1];
-                d.perm_u = 0;
-                if (g.aliveUnit(ally) != null) {
-                    const start = c.posOf(g, ally);
-                    const target_pt = d.pt[3];
-                    const dir = c.dirTo(start, target_pt);
-                    const dist = @min(r_launch_range, @max(220.0, start.dist(target_pt)));
-                    const dest = start.add(dir.mul(dist));
-
-                    _ = c.effect.dashUnit(g, ally, .{
-                        .cursor = dest,
-                        .range = dist,
-                        .speed = r_launch_speed,
-                        .wall_mode = .cross_if_landable,
-                    });
-
-                    const st = g.w.get(e, .stats).?.*;
-                    const r_idx = @max(@as(f32, 0.0), d.f[11] - 1.0);
-                    const rdmg = 200.0 + 100.0 * r_idx + 2.0 * st.ad;
-                    const r_ab = &data.hero(h.kind).abilities[3];
-                    _ = c.rectHit(g, e, start, dir.angle(), dist, r_knockup_radius, r_ab, rdmg, .knockup, r_knockup_dur, 1.0);
+        } else {
+            const ae = ally.?;
+            const pos = c.posOf(g, e);
+            const ap = c.posOf(g, ae);
+            d.f[10] -= c.dt;
+            if (ap.dist(pos) <= 95.0 or d.f[10] <= 0) {
+                g.fields.clearSlot(g, e, 3);
+                if (g.w.get(ae, .pos)) |aps| {
+                    aps.p = pos;
+                    aps.prev = pos;
                 }
-            } else {
-                d.perm_u = 0;
+                if (g.w.get(ae, .mover)) |am| {
+                    am.dash_t = 0;
+                    c.movement.stop(am);
+                }
+                if (g.w.get(ae, .order)) |ao| ao.* = .{};
+                if (g.w.get(ae, .buffs)) |ab| {
+                    ab.remove(.unstoppable);
+                    ab.add(.{ .kind = .unstoppable, .value = 2.0, .time = 4.0, .src = e });
+                }
+                d.u[7] = 2;
+                d.f[10] = 1.4;
+            }
+        }
+    } else if (d.u[7] == 2) {
+        const ally = rAllyEntity(g, e, h);
+        if (ally == null or g.aliveUnit(ally.?) == null) {
+            d.u[7] = 0;
+            d.perm_u &= 0xFF00;
+            d.f[10] = 0;
+        } else {
+            const ae = ally.?;
+            const pos = c.posOf(g, e);
+            if (g.w.get(ae, .pos)) |aps| {
+                aps.p = pos;
+                aps.prev = pos;
+            }
+            if (g.w.get(ae, .order)) |ao| ao.* = .{};
+            d.f[10] -= c.dt;
+            if (d.f[10] <= 0) launchOathAlly(g, e, h, d.pt[3]);
+        }
+    } else if (d.u[7] == 3) {
+        const ally = rAllyEntity(g, e, h);
+        if (ally == null or g.aliveUnit(ally.?) == null) {
+            d.u[7] = 0;
+            d.perm_u &= 0xFF00;
+            d.f[10] = 0;
+        } else {
+            const ae = ally.?;
+            const ap = c.posOf(g, ae);
+            const am = g.w.get(ae, .mover);
+            const dashing = if (am) |m| m.dash_t > 0 else false;
+            d.f[10] -= c.dt;
+
+            var hit_hero: Entity = .none;
+            for (g.heroes[1 - u.team]) |eh| {
+                const eu = g.aliveUnit(eh) orelse continue;
+                if (!g.targetable(eh, u.team) or c.kits.realmIsolated(g, e, eh)) continue;
+                if (c.posOf(g, eh).dist(ap) <= 95.0 + eu.radius) {
+                    hit_hero = eh;
+                    break;
+                }
+            }
+
+            if (!hit_hero.isNone() or !dashing or d.f[10] <= 0) {
+                const launch_dir = c.dirTo(c.posOf(g, e), ap);
+                if (!hit_hero.isNone()) {
+                    if (am) |m| {
+                        m.dash_t = 0;
+                        c.movement.stop(m);
+                    }
+                    const bounce = ap.sub(launch_dir.mul(110.0));
+                    _ = c.effect.dashUnit(g, ae, .{
+                        .cursor = bounce,
+                        .range = 110.0,
+                        .speed = 900.0,
+                        .wall_mode = .stop_at_wall,
+                    });
+                }
+                clearOathUnstoppable(g, ae);
+                const st = g.w.get(e, .stats).?.*;
+                const r_idx = @max(@as(f32, 0.0), d.f[11] - 1.0);
+                const rdmg = 200.0 + 100.0 * r_idx + 2.0 * st.ad;
+                const r_ab = &data.hero(h.kind).abilities[3];
+                _ = c.circleHit(g, e, ap, r_knockup_radius, r_ab, rdmg, .knockup, r_knockup_dur, 1.0, .{});
+                g.emit(.{ .area = .{ .p = ap, .dir = launch_dir.angle(), .radius = r_knockup_radius, .a = r_ab, .src = e } });
+                d.u[7] = 0;
+                d.perm_u &= 0xFF00;
+                d.f[10] = 0;
             }
         }
     }
@@ -547,32 +799,46 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.f[8] = ctx.dmg;
             d.u[4] = 0;
             d.ent[3] = .none;
-            g.fx(start, .{
-                .kind = .arrow,
-                .dur = 0.30,
-                .radius = q_width,
+            killSlotProj(g, e, 0);
+            _ = c.projectile.spawnLinear(g, .{
+                .src = e,
+                .team = u.team,
+                .start = start,
+                .dir = dir,
+                .speed = q_speed,
+                .range = q_range,
+                .width = q_width,
+                .dmg = 0,
+                .ability = ctx.spell.def,
                 .color = ctx.spell.def.color,
-                .dir = dir.angle(),
-                .to = start.add(dir.mul(q_range)),
+                .no_collide = true,
+                .blockable = false,
+                .reflectable = false,
+                .vfx_slot = 0,
             });
             if (d.f[5] > 0) performPoiseHop(g, e, h, .none);
         },
         1 => {
             const dir = c.dirTo(pos, ctx.cursor);
-            const dist = @min(w_range, pos.dist(ctx.cursor));
-            const spot = pos.add(dir.mul(dist));
-            _ = c.summon.spawn(g, .{
+            const dist = @min(w_range, @max(260.0, pos.dist(ctx.cursor)));
+            const start_p = g.nav.snap(pos.add(dir.mul(70.0)));
+            const spot = g.nav.snap(pos.add(dir.mul(dist)));
+            c.summon.killOldest(g, e, 1, 1);
+            const sm_e = c.summon.spawn(g, .{
                 .owner = e,
                 .team = u.team,
                 .kind = .soldier,
-                .p = spot,
+                .p = start_p,
                 .hp = 150,
                 .ad = 0,
                 .ms = 350,
                 .range = 0,
                 .radius = 28,
                 .ttl = 12.0,
+                .tag = 1,
             });
+            if (g.w.get(sm_e, .order)) |smo| smo.* = .{ .kind = .move, .point = spot };
+            if (g.w.get(sm_e, .mover)) |smm| c.movement.moveTo(g, smm, start_p, spot);
         },
         2 => {
             const r_idx = @as(f32, @floatFromInt(ctx.spell.rank -| 1));
@@ -587,12 +853,14 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 const cnt = d.u[i];
                 if (tgt.isNone() or cnt == 0) continue;
                 const tu = g.aliveUnit(tgt) orelse {
+                    clearStatsMark(g, e, tgt, 0.5, rend_mark_max);
                     d.ent[i] = .none;
                     d.u[i] = 0;
                     d.f[i] = 0;
                     continue;
                 };
-                if (c.posOf(g, tgt).dist(pos) > rend_range + tu.radius) continue;
+                const tgt_pos = c.posOf(g, tgt);
+                if (tgt_pos.dist(pos) > rend_range + tu.radius) continue;
                 var total_dmg = base_dmg + per_stack * @as(f32, @floatFromInt(cnt - 1));
                 if (tu.kind == .dragon or tu.kind == .baron) total_dmg *= 0.50;
                 g.hit(.{
@@ -604,39 +872,46 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     .style = ctx.spell.def.style,
                 });
                 _ = c.effect.applyCc(g, e, tgt, .slow, 2.0, slow_amt);
+                clearStatsMark(g, e, tgt, 0.5, rend_mark_max);
+                const pull_dir = pos.sub(tgt_pos).norm().angle();
+                g.emit(.{ .area = .{ .p = tgt_pos, .dir = pull_dir, .radius = 220.0, .a = ctx.spell.def, .src = e } });
                 d.u[i] = 0;
                 d.f[i] = 0;
                 hit_any = true;
             }
-            if (hit_any) {
-                d.u[5] = 1;
-                g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = rend_range, .a = ctx.spell.def, .src = e } });
-            }
+            if (hit_any) d.u[5] = 1;
         },
         3 => {
             const ally = nearestOathAlly(g, e, u.team);
             if (ally.isNone()) return;
             const ah = g.w.get(ally, .hero) orelse return;
             if (g.w.get(ally, .buffs)) |ab| {
-                ab.add(.{ .kind = .unstoppable, .value = 1, .time = 2.0, .src = e });
+                ab.remove(.unstoppable);
+                ab.add(.{ .kind = .unstoppable, .value = 1.0, .time = 3.0, .src = e });
             }
             if (g.w.get(ally, .order)) |ao| ao.* = .{};
             _ = c.effect.dashUnit(g, ally, .{
                 .cursor = pos,
                 .range = r_range,
-                .speed = 3000.0,
+                .speed = 1800.0,
                 .wall_mode = .free,
             });
-            d.perm_u = ah.slot + 1;
+            g.fields.clearSlot(g, e, 3);
+            if (g.fields.spawnTether(e, ally, u.team, pos, r_range + 400.0, 0.55, 0, .magic)) |tidx| {
+                g.fields.list[tidx].slot = 3;
+                g.fields.list[tidx].resolve_pull = false;
+            }
+            d.perm_u = (d.perm_u & 0xFF00) | (ah.slot + 1);
             d.pt[3] = ctx.cursor;
-            d.f[10] = 0.25;
+            d.u[7] = 1;
+            d.f[10] = 0.52;
             d.f[11] = @floatFromInt(ctx.spell.rank);
         },
         else => {},
     }
 }
 
-test "kalista martial poise hop, rend stack reset, and fates call" {
+test "kalista martial poise hop, pierce, sentinel, rend, and fates call" {
     if (comptime !@hasField(data.HeroKind, "kalista")) return;
     const kind: data.HeroKind = @field(data.HeroKind, "kalista");
     const g = try c.testDuel(kind);
@@ -648,6 +923,7 @@ test "kalista martial poise hop, rend stack reset, and fates call" {
     g.teleport(foe, .{ .x = 6750, .y = 7000 });
     g.tick();
 
+    // P: Martial Poise hop + Rend stack embedding.
     const p0 = c.posOf(g, p);
     const hp0 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .attack = foe });
@@ -655,14 +931,36 @@ test "kalista martial poise hop, rend stack reset, and fates call" {
     try std.testing.expect(c.posOf(g, p).dist(p0) > 10.0);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp0);
 
-    // Rend damages & slows target; if fatal, resets CD.
+    // E: Rend damages & slows target.
     g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, foe) } });
-    c.runSim(g, 0.5);
+    c.runSim(g, 0.4);
+    try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
 
-    // Fate's Call pulls nearby ally and knocks up enemy.
+    // Q: Pierce emits telegraph_rect during windup and launches visual projectile.
+    g.command(p, .stop);
+    c.runSim(g, 0.25);
+    g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
+    c.runSim(g, 0.1);
+    var saw_q_tele = false;
+    var fq = g.w.query(&.{ .fx });
+    while (fq.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect) {
+        saw_q_tele = true;
+    };
+    try std.testing.expect(saw_q_tele);
+    c.runSim(g, 0.45);
+
+    // W: Sentinel patrols and spots enemy in cone.
+    g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, foe) } });
+    c.runSim(g, 0.8);
+    try std.testing.expect(c.summon.countOwned(g, p, 1) >= 1);
+    try std.testing.expect(hasStatsMark(g, p, foe, w_spot_mark_val - 0.5, w_spot_mark_val + 0.5));
+
+    // R: Fate's Call pulls nearby ally (slot 3 tether), holds, and recasts to knock up enemy.
     const ally = g.heroes[0][1];
     g.teleport(ally, .{ .x = 6100, .y = 7000 });
     g.tick();
+    g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });
+    c.runSim(g, 0.35);
     g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.6);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.knockup));

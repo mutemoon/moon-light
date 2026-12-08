@@ -4,6 +4,7 @@ const std = c.std;
 const Vec2 = c.Vec2;
 const Game = c.Game;
 const Entity = c.Entity;
+const style = @import("../../style.zig");
 
 const u_souls_lo: usize = 0;
 const u_souls_hi: usize = 1;
@@ -11,15 +12,20 @@ const u_e_ticks_lo: usize = 2;
 const u_e_ticks_hi: usize = 3;
 const u_q_state: usize = 4;
 const u_r_seq: usize = 5;
+const u_cast_fx: usize = 6;
+const u_w_flying: usize = 7;
 
 const q_idle: u8 = 0;
 const q_flying: u8 = 1;
 const q_tethered: u8 = 2;
+const q_leaping: u8 = 3;
 
 const tag_soul: u8 = 71;
 const tag_q_tether: u8 = 72;
 const tag_lantern: u8 = 73;
 const tag_box_wall: u8 = 74;
+const tag_q_leap_tether: u8 = 75;
+const tag_w_pull_tether: u8 = 76;
 
 const q_proj_size: f32 = 43.5;
 const q_proj_speed: f32 = 1900;
@@ -28,6 +34,7 @@ const q_stun_dur: f32 = 1.5;
 const q_knockup_dur: f32 = 0.4;
 const q_hit_cd_refund: f32 = 2.0;
 const q_leap_speed: f32 = 1800;
+const q_hook_marker: f32 = 72.0;
 
 const soul_dur: f32 = 8.0;
 const soul_collect_range: f32 = 250;
@@ -102,7 +109,7 @@ pub const def: c.data.HeroDef = .{
             .range = 1100,
             .radius = 70,
             .speed = 1900,
-            .windup = 0.45,
+            .windup = 0.50,
             .recover = 0.10,
             .cc = .stun,
             .cc_dur = 1.5,
@@ -157,7 +164,7 @@ pub const def: c.data.HeroDef = .{
             .dtype = .magic,
             .range = 460,
             .radius = 460,
-            .windup = 0.30,
+            .windup = 0.45,
             .recover = 0.10,
             .cc = .slow,
             .cc_amt = 0.99,
@@ -235,7 +242,7 @@ fn spawnSoul(g: *Game, owner: Entity, team: u8, victim: Entity, at: Vec2) void {
 
 fn findActiveFieldIdx(g: *const Game, owner: Entity, tag: u8) ?usize {
     for (g.fields.list, 0..) |f, i| {
-        if (f.kind == .ground_zone and f.left > 0 and f.owner.eql(owner) and f.tag == tag) return i;
+        if ((f.kind == .ground_zone or f.kind == .tether) and f.left > 0 and f.owner.eql(owner) and f.tag == tag) return i;
     }
     return null;
 }
@@ -258,12 +265,55 @@ fn findLanternAlly(g: *Game, thresh: Entity, team: u8, lantern_pos: Vec2) Entity
     return .none;
 }
 
+fn applyLanternShield(g: *Game, thresh: Entity, dst: Entity, amount: f32, dur: f32) void {
+    if (amount <= 0 or dur <= 0 or g.aliveUnit(dst) == null) return;
+    const b = g.w.get(dst, .buffs) orelse return;
+    const amp: f32 = if (g.w.get(dst, .hero)) |dh| c.items.shieldAmp(dh) else 1.0;
+    b.add(.{ .kind = .shield, .value = amount * amp, .time = dur, .src = thresh });
+    if (g.w.get(dst, .health)) |hp| {
+        var total: f32 = 0;
+        for (b.list) |x| if (x.kind == .shield and x.value > 0 and x.time > 0) {
+            total += x.value;
+        };
+        hp.shield = total;
+    }
+}
+
+fn landLantern(g: *Game, e: Entity, team: u8, dest: Vec2, shield_amt: f32) void {
+    g.fields.clearSlot(g, e, 1);
+    const my_pos = c.posOf(g, e);
+    if (g.fields.spawnGroundZone(e, team, dest, lantern_radius, lantern_dur, 0, 0, .magic)) |idx| {
+        g.fields.list[idx].slot = 1;
+        g.fields.list[idx].tag = tag_lantern;
+        g.fields.list[idx].heal = shield_amt;
+        const ally = findLanternAlly(g, e, team, dest);
+        if (!ally.isNone()) {
+            applyLanternShield(g, e, ally, shield_amt, lantern_shield_dur);
+            g.fields.list[idx].intercepted = 1;
+        }
+    }
+    g.emit(.{ .area = .{ .p = dest, .dir = c.dirTo(my_pos, dest).angle(), .radius = lantern_radius, .a = &def.abilities[1], .src = e } });
+}
+
 fn hasBoxMarker(g: *const Game, dst: Entity, owner: Entity, marker_val: f32) bool {
     const b = g.w.get(dst, .buffs) orelse return false;
     for (b.list) |x| {
         if (x.kind == .stats and x.time > 0 and x.src.eql(owner) and @abs(x.value - marker_val) < 0.25) return true;
     }
     return false;
+}
+
+fn clearHookMarker(g: *Game, owner: Entity, dst: Entity) void {
+    if (dst.isNone()) return;
+    const b = g.w.get(dst, .buffs) orelse return;
+    var changed = false;
+    for (&b.list) |*x| {
+        if (x.kind == .stats and x.src.eql(owner) and @abs(x.value - q_hook_marker) < 0.25) {
+            x.* = .{};
+            changed = true;
+        }
+    }
+    if (changed) b.settle();
 }
 
 pub fn stats(h: *const c.comp.Hero, s: *c.data.Stats) void {
@@ -310,12 +360,15 @@ pub fn onKill(g: *Game, killer: Entity, _: *c.comp.Hero, victim: Entity, victim_
 }
 
 pub fn onDeath(g: *Game, e: Entity, h: *c.comp.Hero) void {
+    clearHookMarker(g, e, h.kit.dyn.ent[0]);
     h.kit.dyn.u[u_q_state] = q_idle;
-    for (&g.fields.list) |*f| {
-        if (f.kind == .ground_zone and f.owner.eql(e) and (f.tag == tag_q_tether or f.tag == tag_lantern)) {
-            f.* = .{};
-        }
-    }
+    h.kit.dyn.u[u_cast_fx] = 0;
+    h.kit.dyn.u[u_w_flying] = 0;
+    h.kit.dyn.ent[0] = .none;
+    h.kit.dyn.ent[1] = .none;
+    g.fields.clearSlot(g, e, 0);
+    g.fields.clearSlot(g, e, 1);
+    g.fields.clearSlot(g, e, 3);
 }
 
 pub fn canCast(g: *Game, e: Entity, h: *const c.comp.Hero, slot: u8, _: ?Vec2) bool {
@@ -341,21 +394,71 @@ pub fn intercept(g: *Game, e: Entity, h: *c.comp.Hero, slot: u8, _: Vec2) bool {
     }
     const my_pos = c.posOf(g, e);
     const tpos = c.posOf(g, target);
+    const dash_range = tpos.dist(my_pos) + 40;
+    const dash_dur = @max(0.12, dash_range / q_leap_speed);
     _ = c.effect.dashUnit(g, e, .{
         .cursor = tpos,
-        .range = tpos.dist(my_pos) + 40,
+        .range = dash_range,
         .speed = q_leap_speed,
         .wall_mode = .free,
     });
     c.effect.displaceUnit(g, target, my_pos, -120);
 
     const elapsed = f.dur - f.left;
-    h.cd[0] = @max(0.0, f.radius - elapsed);
+    h.cd[0] = @max(0.0, f.heal - elapsed);
     h.cd_max[0] = @max(1.0, f.half_width);
-    g.fields.list[idx] = .{};
-    h.kit.dyn.u[u_q_state] = q_idle;
-    g.fx(my_pos, .{ .kind = .burst, .dur = 0.25, .radius = 110, .color = def.abilities[0].color });
+    g.fields.clearSlot(g, e, 0);
+    h.kit.dyn.u[u_q_state] = q_leaping;
+    h.kit.dyn.ent[0] = target;
+    if (g.w.get(e, .unit)) |u| {
+        if (g.fields.spawnTether(e, target, u.team, my_pos, 1600, dash_dur, 0, .magic)) |lt_idx| {
+            g.fields.list[lt_idx].follow_owner = true;
+            g.fields.list[lt_idx].resolve_pull = false;
+            g.fields.list[lt_idx].slot = 0;
+            g.fields.list[lt_idx].tag = tag_q_leap_tether;
+        }
+    }
+    g.emit(.{ .area = .{ .p = my_pos, .dir = tpos.sub(my_pos).angle(), .radius = 110, .a = &def.abilities[0], .src = e, .variant = 1 } });
     return true;
+}
+
+pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *c.comp.Hero, tu: *const c.comp.Unit, _: f32, flags: c.comp.DamageFlags) void {
+    if (!flags.ability or flags.proc or dst.eql(src) or tu.kind.structure()) return;
+    if (h.kit.dyn.u[u_q_state] != q_flying) return;
+    const q_ent = h.kit.dyn.ent[0];
+    if (q_ent.isNone()) return;
+    const q_killed = for (g.w.dead.items) |de| {
+        if (de.eql(q_ent)) break true;
+    } else false;
+    if (!q_killed) return;
+    const db = g.w.get(dst, .buffs) orelse return;
+    if (!db.has(.stun)) return;
+
+    const u = g.w.get(src, .unit) orelse return;
+    const my_pos = c.posOf(g, src);
+    _ = c.effect.applyCc(g, src, dst, .knockup, q_knockup_dur, 0);
+    c.effect.displaceUnit(g, dst, my_pos, -80);
+
+    const rem_cd = @max(0.0, h.cd[0] - q_hit_cd_refund);
+    const full_cd = h.cd_max[0];
+    h.kit.dyn.ent[0] = .none;
+    if (g.aliveUnit(dst) != null and g.w.get(dst, .health).?.hp > 0) {
+        if (g.fields.spawnTether(src, dst, u.team, my_pos, 1450, q_stun_dur + 0.1, 0, .magic)) |t_idx| {
+            g.fields.list[t_idx].follow_owner = true;
+            g.fields.list[t_idx].resolve_pull = false;
+            g.fields.list[t_idx].slot = 0;
+            g.fields.list[t_idx].tag = tag_q_tether;
+            g.fields.list[t_idx].heal = rem_cd;
+            g.fields.list[t_idx].half_width = full_cd;
+            db.add(.{ .kind = .stats, .value = q_hook_marker, .time = q_stun_dur + 0.1, .src = src, .stats = .{} });
+            h.kit.dyn.u[u_q_state] = q_tethered;
+            h.kit.dyn.ent[0] = dst;
+            h.cd[0] = 0;
+            return;
+        }
+    }
+    h.cd[0] = rem_cd;
+    h.kit.dyn.u[u_q_state] = q_idle;
 }
 
 pub fn special(ctx: c.kit_api.CastCtx) void {
@@ -370,7 +473,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             // Q1: 投出飞镰，首个命中的非建筑敌方单位触发眩晕与二段牵引
             const dir = c.dirTo(my_pos, ctx.cursor);
             h.kit.dyn.u[u_q_state] = q_flying;
-            _ = c.projectile.spawnLinear(g, .{
+            h.kit.dyn.ent[0] = c.projectile.spawnLinear(g, .{
                 .src = e,
                 .team = u.team,
                 .start = my_pos.add(dir.mul(u.radius)),
@@ -378,31 +481,52 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .speed = q_proj_speed,
                 .range = ctx.spell.def.range,
                 .width = q_proj_width,
-                .dmg = 0,
+                .dmg = ctx.dmg,
                 .dtype = .magic,
-                .pierce = true,
-                .ability = null,
+                .pierce = false,
+                .ability = &def.abilities[0],
                 .color = ctx.spell.def.color,
                 .size = q_proj_size,
             });
         },
         1 => {
-            // W: 投掷魂引之灯，至多 950 范围
-            if (findActiveFieldIdx(g, e, tag_lantern)) |old_idx| g.fields.list[old_idx] = .{};
+            // W: 抛物线投掷魂引之灯，至多 950 范围，落地生成 6 秒灯笼区域
+            if (h.kit.dyn.u[u_w_flying] == 1 and !h.kit.dyn.ent[1].isNone()) {
+                g.w.kill(h.kit.dyn.ent[1]);
+            }
+            h.kit.dyn.u[u_w_flying] = 0;
+            h.kit.dyn.ent[1] = .none;
+            g.fields.clearSlot(g, e, 1);
+
             const delta = ctx.cursor.sub(my_pos);
             const dist = @min(ctx.spell.def.range, delta.len());
             const dest = g.nav.snap(my_pos.add(c.dirTo(my_pos, ctx.cursor).mul(dist)));
             const shield_amt = 50.0 + 20.0 * @as(f32, @floatFromInt(c.rankIdx(ctx.spell.rank, 5))) + 2.0 * getSouls(h);
-            if (g.fields.spawnGroundZone(e, u.team, dest, lantern_radius, lantern_dur, 0, 0, .magic)) |idx| {
-                g.fields.list[idx].tag = tag_lantern;
-                g.fields.list[idx].heal = shield_amt;
-                const ally = findLanternAlly(g, e, u.team, dest);
-                if (!ally.isNone()) {
-                    c.effect.shieldUnit(g, ally, shield_amt, lantern_shield_dur);
-                    g.fields.list[idx].intercepted = 1;
-                }
+            const actual_dist = dest.dist(my_pos);
+            if (actual_dist >= 35.0) {
+                h.kit.dyn.u[u_w_flying] = 1;
+                h.kit.dyn.pt[0] = dest;
+                h.kit.dyn.f[0] = shield_amt;
+                h.kit.dyn.ent[1] = c.projectile.spawnLinear(g, .{
+                    .src = e,
+                    .team = u.team,
+                    .start = my_pos,
+                    .dir = c.dirTo(my_pos, dest),
+                    .speed = 1750,
+                    .range = actual_dist,
+                    .width = 40,
+                    .dmg = 0,
+                    .ability = ctx.spell.def,
+                    .color = ctx.spell.def.color,
+                    .size = 32,
+                    .blockable = false,
+                    .reflectable = false,
+                    .arc_h = 2.1,
+                    .no_collide = true,
+                });
+            } else {
+                landLantern(g, e, u.team, dest, shield_amt);
             }
-            g.fx(dest, .{ .kind = .ring, .dur = 0.6, .radius = lantern_radius, .color = ctx.spell.def.color });
         },
         2 => {
             // E: 厄运钟摆，沿施法方向将身前身后敌人击退、减速并打断引导
@@ -421,16 +545,35 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 const tp = c.posOf(g, dst);
                 c.effect.displaceUnit(g, dst, tp.sub(dir.mul(200)), 200);
             }
-            g.fx(my_pos.add(dir.mul(140)), .{ .kind = .cone, .dur = 0.30, .radius = 360, .dir = dir.angle(), .width = 0.9, .color = ctx.spell.def.color });
+            // 视觉扫荡镰刀波：无碰撞快速扫过全长矩形区域
+            _ = c.projectile.spawnLinear(g, .{
+                .src = e,
+                .team = u.team,
+                .start = start,
+                .dir = dir,
+                .speed = 2450,
+                .range = e_rect_len,
+                .width = e_rect_half_w,
+                .dmg = 0,
+                .ability = ctx.spell.def,
+                .color = ctx.spell.def.color,
+                .size = 64,
+                .blockable = false,
+                .reflectable = false,
+                .no_collide = true,
+            });
+            g.emit(.{ .area = .{ .p = start, .dir = dir.angle(), .radius = e_rect_half_w, .a = ctx.spell.def, .src = e } });
         },
         3 => {
             // R: 五边形幽魂监牢，持续 5 秒
+            g.fields.clearSlot(g, e, 3);
             const seq = if (h.kit.dyn.u[u_r_seq] >= 250) @as(u8, 1) else h.kit.dyn.u[u_r_seq] + 1;
             h.kit.dyn.u[u_r_seq] = seq;
             const marker_val = r_marker_base + @as(f32, @floatFromInt(seq));
+            const base_ang = (if (g.w.get(e, .pos)) |p| p.face else 0.0) - std.math.pi * 0.5;
             var verts: [5]Vec2 = undefined;
             for (0..5) |i| {
-                const ang = @as(f32, @floatFromInt(i)) * (2.0 * std.math.pi / 5.0) - std.math.pi * 0.5;
+                const ang = base_ang + @as(f32, @floatFromInt(i)) * (2.0 * std.math.pi / 5.0);
                 verts[i] = my_pos.add(Vec2.fromAngle(ang).mul(r_radius));
             }
             for (0..5) |i| {
@@ -438,6 +581,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 const b = verts[(i + 1) % 5];
                 const mid = a.add(b).mul(0.5);
                 if (g.fields.spawnGroundZone(e, u.team, mid, r_wall_half_w, r_dur, 0, 0, .magic)) |idx| {
+                    g.fields.list[idx].slot = 3;
                     g.fields.list[idx].shape = .segment;
                     g.fields.list[idx].p = a;
                     g.fields.list[idx].p2 = b;
@@ -447,7 +591,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     g.fields.list[idx].tag = tag_box_wall;
                 }
             }
-            g.fx(my_pos, .{ .kind = .ring, .dur = 0.5, .radius = r_radius, .color = ctx.spell.def.color });
         },
         else => {},
     }
@@ -457,6 +600,50 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const u = g.aliveUnit(e) orelse return;
     const my_pos = c.posOf(g, e);
     tickEPassive(h);
+
+    // 0. 前摇阶段发地面预警（Q 直线、E 双向矩形、R 五边形圆环）
+    if (h.cast.slot < 4 and h.cast.t > 0) {
+        if (h.kit.dyn.u[u_cast_fx] != h.cast.slot + 1) {
+            h.kit.dyn.u[u_cast_fx] = h.cast.slot + 1;
+            const dir = c.dirTo(my_pos, h.cast.at);
+            const ab = &c.data.hero(h.kind).abilities[h.cast.slot];
+            switch (h.cast.slot) {
+                0 => g.fx(my_pos, .{
+                    .kind = .telegraph_rect,
+                    .dur = h.cast.t,
+                    .radius = ab.range,
+                    .width = q_proj_width,
+                    .dir = dir.angle(),
+                    .to = my_pos.add(dir.mul(ab.range)),
+                    .team = u.team,
+                    .color = style.vfx_pal.spectral,
+                }),
+                2 => {
+                    const start = my_pos.sub(dir.mul(e_rect_back));
+                    g.fx(start, .{
+                        .kind = .telegraph_rect,
+                        .dur = h.cast.t,
+                        .radius = e_rect_len,
+                        .width = e_rect_half_w,
+                        .dir = dir.angle(),
+                        .to = start.add(dir.mul(e_rect_len)),
+                        .team = u.team,
+                        .color = style.vfx_pal.spectral,
+                    });
+                },
+                3 => g.fx(my_pos, .{
+                    .kind = .telegraph_ring,
+                    .dur = h.cast.t,
+                    .radius = r_radius,
+                    .team = u.team,
+                    .color = style.vfx_pal.spectral,
+                }),
+                else => {},
+            }
+        }
+    } else {
+        h.kit.dyn.u[u_cast_fx] = 0;
+    }
 
     // 1. 检查周围刚死亡的掉落灵魂单位（英雄/大型小兵/大型野怪）
     var uq = g.w.query(&.{ .unit, .pos, .health });
@@ -472,45 +659,32 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         spawnSoul(g, e, u.team, r.e, tp);
     }
 
-    // 2. 处理飞镰飞行命中与二段牵引
+    // 2. 飞镰未命中而消散时复位状态；灯笼飞行落地后生成地面灯笼场域
     if (h.kit.dyn.u[u_q_state] == q_flying) {
-        var found_proj = false;
-        var pq = g.w.query(&.{ .proj, .pos });
-        while (pq.next()) |pr| {
-            const p = pr.get(.proj);
-            if (!p.src.eql(e) or @abs(p.size - q_proj_size) > 0.1) continue;
-            found_proj = true;
-            if (p.nhits > 0) {
-                const target = p.hits[0];
-                g.w.kill(pr.e);
-                const st = if (g.w.get(e, .stats)) |s| s.* else c.data.Stats{};
-                const q_dmg = def.abilities[0].damage(h.rank[0], st);
-                g.hit(.{ .src = e, .dst = target, .amount = q_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = def.abilities[0].style });
-                _ = c.effect.applyCc(g, e, target, .stun, q_stun_dur, 0);
-                _ = c.effect.applyCc(g, e, target, .knockup, q_knockup_dur, 0);
-                c.effect.displaceUnit(g, target, my_pos, -80);
-
-                const rem_cd = @max(0.0, h.cd[0] - q_hit_cd_refund);
-                const full_cd = h.cd_max[0];
-                if (g.aliveUnit(target) != null) {
-                    if (g.fields.spawnGroundZone(e, u.team, my_pos, rem_cd, q_stun_dur, 0, 0, .magic)) |t_idx| {
-                        g.fields.list[t_idx].target = target;
-                        g.fields.list[t_idx].half_width = full_cd;
-                        g.fields.list[t_idx].tag = tag_q_tether;
-                        h.kit.dyn.u[u_q_state] = q_tethered;
-                        h.cd[0] = 0;
-                    } else {
-                        h.cd[0] = rem_cd;
-                        h.kit.dyn.u[u_q_state] = q_idle;
-                    }
-                } else {
-                    h.cd[0] = rem_cd;
-                    h.kit.dyn.u[u_q_state] = q_idle;
-                }
-            }
-            break;
+        const q_ent = h.kit.dyn.ent[0];
+        if (q_ent.isNone() or g.w.get(q_ent, .proj) == null) {
+            h.kit.dyn.u[u_q_state] = q_idle;
+            h.kit.dyn.ent[0] = .none;
         }
-        if (!found_proj) h.kit.dyn.u[u_q_state] = q_idle;
+    } else if (h.kit.dyn.u[u_q_state] == q_leaping) {
+        const mv = g.w.get(e, .mover);
+        const dashing = if (mv) |m| m.dash_t > 0 else false;
+        const tgt = h.kit.dyn.ent[0];
+        const close = !tgt.isNone() and g.aliveUnit(tgt) != null and c.posOf(g, tgt).dist(my_pos) <= 130.0;
+        if (!dashing or close or g.aliveUnit(tgt) == null) {
+            clearHookMarker(g, e, tgt);
+            g.fields.clearSlot(g, e, 0);
+            h.kit.dyn.u[u_q_state] = q_idle;
+            h.kit.dyn.ent[0] = .none;
+        }
+    }
+    if (h.kit.dyn.u[u_w_flying] == 1) {
+        const w_ent = h.kit.dyn.ent[1];
+        if (w_ent.isNone() or g.w.get(w_ent, .proj) == null) {
+            h.kit.dyn.u[u_w_flying] = 0;
+            h.kit.dyn.ent[1] = .none;
+            landLantern(g, e, u.team, h.kit.dyn.pt[0], h.kit.dyn.f[0]);
+        }
     }
 
     // 3. 灵魂自动收集、Q 牵引、W 灯笼、R 幽魂墙壁碰撞
@@ -518,25 +692,27 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const lantern_pos: ?Vec2 = if (lantern_idx) |li| g.fields.list[li].p else null;
 
     for (&g.fields.list) |*f| {
-        if (f.kind != .ground_zone or f.left <= 0 or !f.owner.eql(e)) continue;
+        if ((f.kind != .ground_zone and f.kind != .tether) or f.left <= 0 or !f.owner.eql(e)) continue;
         switch (f.tag) {
             tag_soul => {
                 const near_self = f.p.dist(my_pos) <= soul_collect_range;
                 const near_lantern = if (lantern_pos) |lp| f.p.dist(lp) <= lantern_radius else false;
                 if (near_self or near_lantern) {
                     addSoul(h);
-                    g.fx(f.p, .{ .kind = .burst, .dur = 0.25, .radius = 55, .color = def.abilities[1].color });
+                    g.fx(f.p, .{ .kind = .burst, .dur = 0.25, .radius = 55, .color = style.vfx_pal.spectral });
                     f.* = .{};
                 }
             },
             tag_q_tether => {
                 const target_alive = g.aliveUnit(f.target) != null;
                 const dist = if (target_alive) c.posOf(g, f.target).dist(my_pos) else 9999.0;
-                if (!target_alive or dist > 1450 or f.left <= c.dt * 1.5) {
+                if (!target_alive or dist > 1450 or f.left <= 0.1 + c.dt * 1.5) {
                     const elapsed = f.dur - f.left;
-                    h.cd[0] = @max(0.0, f.radius - elapsed);
+                    h.cd[0] = @max(0.0, f.heal - elapsed);
                     h.cd_max[0] = @max(1.0, f.half_width);
+                    clearHookMarker(g, e, f.target);
                     h.kit.dyn.u[u_q_state] = q_idle;
+                    h.kit.dyn.ent[0] = .none;
                     f.* = .{};
                 } else {
                     h.cd[0] = 0;
@@ -555,12 +731,12 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
                 if (f.intercepted == 0) {
                     const ally = findLanternAlly(g, e, u.team, f.p);
                     if (!ally.isNone()) {
-                        c.effect.shieldUnit(g, ally, f.heal, lantern_shield_dur);
+                        applyLanternShield(g, e, ally, f.heal, lantern_shield_dur);
                         f.intercepted = 1;
                     }
                 }
-                // 友军靠近灯笼中心且距离锤石足够远时触发位移
-                if (my_pos.dist(f.p) > 320) {
+                // 友军靠近灯笼中心且距离锤石足够远时触发位移（落地后留 0.22s 展示灯笼光环与锁链）
+                if (f.dur - f.left >= 0.22 and my_pos.dist(f.p) > 320) {
                     var hq = g.w.query(&.{ .hero, .unit, .pos, .health });
                     while (hq.next()) |hr| {
                         const hu = hr.get(.unit);
@@ -572,12 +748,23 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
                             const injured = a_hp.hp < a_hp.max * 0.65;
                             const cc_ed = if (ab) |b| c.effect.blocksMove(b) or b.has(.slow) else false;
                             if (injured or cc_ed or my_pos.dist(hp_pos) > 450) {
+                                const pull_dist = my_pos.dist(hp_pos);
+                                const pull_dur = @max(0.12, pull_dist / lantern_dash_speed);
                                 _ = c.effect.dashUnit(g, hr.e, .{
                                     .cursor = my_pos,
-                                    .range = my_pos.dist(hp_pos),
+                                    .range = pull_dist,
                                     .speed = lantern_dash_speed,
                                     .wall_mode = .free,
                                 });
+                                if (g.fields.spawnTether(e, hr.e, u.team, f.p, 1600, pull_dur, 0, .magic)) |wt_idx| {
+                                    g.fields.list[wt_idx].follow_owner = true;
+                                    g.fields.list[wt_idx].resolve_pull = false;
+                                    g.fields.list[wt_idx].slot = 1;
+                                    g.fields.list[wt_idx].tag = tag_w_pull_tether;
+                                }
+                                applyLanternShield(g, e, hr.e, f.heal, lantern_shield_dur);
+                                applyLanternShield(g, e, e, f.heal, lantern_shield_dur);
+                                g.emit(.{ .area = .{ .p = f.p, .dir = my_pos.sub(f.p).angle(), .radius = lantern_pull_radius, .a = &def.abilities[1], .src = e, .variant = 1 } });
                                 f.* = .{};
                                 break;
                             }
@@ -604,7 +791,7 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
                             eb.add(.{ .kind = .stats, .value = marker, .time = r_dur, .src = e, .stats = .{} });
                         }
                     }
-                    g.fx(ep, .{ .kind = .burst, .dur = 0.25, .radius = 80, .color = def.abilities[3].color });
+                    g.emit(.{ .area = .{ .p = ep, .dir = f.p2.sub(f.p).angle(), .radius = 120, .a = &def.abilities[3], .src = e } });
                     f.* = .{};
                     break;
                 }
@@ -704,15 +891,28 @@ test "thresh Q hooks, refunds cd, and recasts Deathly Leap" {
 
     const foe_hp_before = g.w.get(foe, .health).?.hp;
     g.command(me, .{ .cast = .{ .slot = 0, .at = .{ .x = 6900, .y = 7000 } } });
-    c.runSim(g, 0.85);
+    c.runSim(g, 0.10);
+    var saw_q_tele = false;
+    var fq = g.w.query(&.{.fx});
+    while (fq.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect) {
+        saw_q_tele = true;
+    };
+    try std.testing.expect(saw_q_tele);
+    c.runSim(g, 0.80);
 
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp_before);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
+    try std.testing.expect(hasBoxMarker(g, foe, me, q_hook_marker));
     try std.testing.expectEqual(q_tethered, h.kit.dyn.u[u_q_state]);
+    const t_idx = findActiveFieldIdx(g, me, tag_q_tether).?;
+    try std.testing.expectEqual(c.field.Kind.tether, g.fields.list[t_idx].kind);
+    try std.testing.expectEqual(@as(u8, 0), g.fields.list[t_idx].slot);
 
     g.command(me, .{ .cast = .{ .slot = 0, .at = .{ .x = 6900, .y = 7000 } } });
     c.runSim(g, 0.45);
     try std.testing.expect(c.posOf(g, me).dist(c.posOf(g, foe)) < 260);
+    try std.testing.expectEqual(q_idle, h.kit.dyn.u[u_q_state]);
+    try std.testing.expect(!hasBoxMarker(g, foe, me, q_hook_marker));
     try std.testing.expect(h.cd[0] > 0);
 }
 
@@ -730,11 +930,15 @@ test "thresh W shields ally and pulls injured ally, E flays, R walls deal first-
     const h = g.w.get(me, .hero).?;
     h.mp = g.w.get(me, .stats).?.mp;
 
-    // W 灯笼护盾与拉人
+    // W 灯笼抛物线飞行、护盾与拉人
     g.w.get(ally, .health).?.hp = g.w.get(ally, .health).?.max * 0.4;
     g.command(me, .{ .cast = .{ .slot = 1, .at = .{ .x = 6500, .y = 7000 } } });
-    c.runSim(g, 0.65);
-    try std.testing.expect(g.w.get(ally, .health).?.shield > 0 or c.posOf(g, ally).dist(c.posOf(g, me)) < 260);
+    c.runSim(g, 0.25);
+    try std.testing.expectEqual(@as(u8, 1), h.kit.dyn.u[u_w_flying]);
+    c.runSim(g, 0.70);
+    try std.testing.expectEqual(@as(u8, 0), h.kit.dyn.u[u_w_flying]);
+    try std.testing.expect(g.w.get(ally, .health).?.shield > 0);
+    try std.testing.expect(c.posOf(g, ally).dist(c.posOf(g, me)) < 260);
 
     // E 主动击退与减速
     g.command(me, .stop);
@@ -743,7 +947,14 @@ test "thresh W shields ally and pulls injured ally, E flays, R walls deal first-
     h.mp = g.w.get(me, .stats).?.mp;
     const foe_hp_e = g.w.get(foe, .health).?.hp;
     g.command(me, .{ .cast = .{ .slot = 2, .at = .{ .x = 6500, .y = 7000 } } });
-    c.runSim(g, 0.50);
+    c.runSim(g, 0.08);
+    var saw_e_tele = false;
+    var efq = g.w.query(&.{.fx});
+    while (efq.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect) {
+        saw_e_tele = true;
+    };
+    try std.testing.expect(saw_e_tele);
+    c.runSim(g, 0.42);
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp_e);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
 
@@ -754,7 +965,14 @@ test "thresh W shields ally and pulls injured ally, E flays, R walls deal first-
     g.tick();
     h.mp = g.w.get(me, .stats).?.mp;
     g.command(me, .{ .cast = .{ .slot = 3, .at = .{ .x = 6400, .y = 7000 } } });
-    c.runSim(g, 0.45);
+    c.runSim(g, 0.08);
+    var saw_r_tele = false;
+    var rfq = g.w.query(&.{.fx});
+    while (rfq.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring) {
+        saw_r_tele = true;
+    };
+    try std.testing.expect(saw_r_tele);
+    c.runSim(g, 0.50);
 
     const top_wall_y = 7000.0 - r_radius;
     g.teleport(foe, .{ .x = 6400, .y = top_wall_y });

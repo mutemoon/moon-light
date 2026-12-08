@@ -176,6 +176,35 @@ pub fn onAbilityCast(_: *Game, _: Entity, h: *comp.Hero, slot: u8) void {
     h.kit.dyn.u[1] = slot;
 }
 
+fn clearProj(g: *Game, ent: *Entity) void {
+    if (!ent.isNone()) {
+        if (g.w.get(ent.*, .proj) != null) g.w.kill(ent.*);
+        ent.* = .none;
+    }
+}
+
+fn clearVisualQ(g: *Game, h: *comp.Hero, dst_pos: Vec2) void {
+    const d = &h.kit.dyn;
+    var best_idx: ?usize = null;
+    var best_d: f32 = c.std.math.floatMax(f32);
+    for (2..4) |idx| {
+        if (d.ent[idx].isNone()) continue;
+        if (g.w.get(d.ent[idx], .proj) == null) {
+            d.ent[idx] = .none;
+            continue;
+        }
+        const dist = c.posOf(g, d.ent[idx]).dist(dst_pos);
+        if (dist < best_d) {
+            best_d = dist;
+            best_idx = idx;
+        }
+    }
+    if (best_idx) |idx| {
+        g.w.kill(d.ent[idx]);
+        d.ent[idx] = .none;
+    }
+}
+
 pub fn special(ctx: c.kit_api.CastCtx) void {
     const g = ctx.g;
     const e = ctx.e;
@@ -190,10 +219,11 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     switch (ctx.spell.origin_slot) {
         0 => {
             // Q: Mystic Shot — linear physical bolt applying on-hit effects (.basic + .ability).
+            const start = pos.add(dir.mul(u.radius));
             _ = c.projectile.spawnLinear(g, .{
                 .src = e,
                 .team = u.team,
-                .start = pos.add(dir.mul(u.radius)),
+                .start = start,
                 .dir = dir,
                 .speed = ctx.spell.def.speed,
                 .range = ctx.spell.def.range,
@@ -206,13 +236,56 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .color = ctx.spell.def.color,
                 .size = 34,
             });
+            // Paired visual-only projectile so .zon Q .proj renders while keeping flags.basic on hit.
+            const vis_q = c.projectile.spawnLinear(g, .{
+                .src = e,
+                .team = u.team,
+                .start = start,
+                .dir = dir,
+                .speed = ctx.spell.def.speed,
+                .range = ctx.spell.def.range,
+                .width = ctx.spell.def.radius,
+                .dmg = 0,
+                .dtype = .physical,
+                .flags = .{},
+                .pierce = true,
+                .no_collide = true,
+                .ability = ctx.spell.def,
+                .color = ctx.spell.def.color,
+                .size = 34,
+            });
+            if (h.kit.dyn.ent[2].isNone() or g.w.get(h.kit.dyn.ent[2], .proj) == null) {
+                h.kit.dyn.ent[2] = vis_q;
+            } else {
+                clearProj(g, &h.kit.dyn.ent[3]);
+                h.kit.dyn.ent[3] = vis_q;
+            }
         },
         1 => {
             // W: Essence Flux — orb passing through minions to mark heroes, monsters, or structures.
-            h.kit.dyn.pt[0] = pos.add(dir.mul(u.radius));
+            clearProj(g, &h.kit.dyn.ent[1]);
+            const start = pos.add(dir.mul(u.radius));
+            h.kit.dyn.pt[0] = start;
             h.kit.dyn.pt[1] = dir;
             h.kit.dyn.f[1] = w_range;
             h.kit.dyn.u[0] = rank;
+            h.kit.dyn.ent[1] = c.projectile.spawnLinear(g, .{
+                .src = e,
+                .team = u.team,
+                .start = start,
+                .dir = dir,
+                .speed = w_speed,
+                .range = w_range,
+                .width = w_width,
+                .dmg = 0,
+                .dtype = .magic,
+                .flags = .{},
+                .pierce = true,
+                .no_collide = true,
+                .ability = ctx.spell.def,
+                .color = ctx.spell.def.color,
+                .size = 38,
+            });
         },
         2 => {
             // E: Arcane Shift — blink across terrain + homing magic bolt onto W mark or nearest enemy.
@@ -227,6 +300,8 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .wall_mode = .free,
             });
             const origin = if (dest.dist(pos) >= 1.0) dest else pos;
+            const arrive_dir = if (dest.dist(pos) >= 1.0) dest.sub(pos).angle() else dir.angle();
+            g.emit(.{ .area = .{ .p = origin, .dir = arrive_dir, .radius = 120, .a = ctx.spell.def, .src = e } });
             const tgt = findShiftTarget(g, e, u.team, h, origin);
             if (!tgt.isNone()) {
                 const e_dmg = 80.0 + 50.0 * r_f + bad * 0.60 + ctx.stats.ap * 0.75;
@@ -239,6 +314,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     .dmg = e_dmg,
                     .dtype = .magic,
                     .flags = .{ .ability = true },
+                    .ability = ctx.spell.def,
                     .color = ctx.spell.def.color,
                     .size = 24,
                 });
@@ -247,10 +323,12 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         3 => {
             // R: Trueshot Barrage — global piercing magic wave.
             const r_dmg = 350.0 + 200.0 * r_f + bad * 1.00 + ctx.stats.ap * 0.90;
+            const start = pos.add(dir.mul(u.radius));
+            g.emit(.{ .area = .{ .p = start, .dir = dir.angle(), .radius = r_width, .a = ctx.spell.def, .src = e } });
             _ = c.projectile.spawnLinear(g, .{
                 .src = e,
                 .team = u.team,
-                .start = pos.add(dir.mul(u.radius)),
+                .start = start,
                 .dir = dir,
                 .speed = r_speed,
                 .range = r_range,
@@ -259,7 +337,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .dtype = .magic,
                 .flags = .{ .ability = true },
                 .pierce = true,
-                .ability = null,
+                .ability = ctx.spell.def,
                 .color = ctx.spell.def.color,
                 .size = 70,
             });
@@ -289,7 +367,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
 
     if (d.f[0] > 0) {
         d.f[0] -= c.dt;
-        if (d.f[0] <= 0) {
+        if (d.f[0] <= 0 or g.aliveUnit(d.ent[0]) == null) {
             d.f[0] = 0;
             d.ent[0] = .none;
         }
@@ -307,6 +385,7 @@ fn stepWOrb(g: *Game, e: Entity, h: *comp.Hero) void {
 
     if (g.fields.checkProjectile(u.team, from, to, w_width)) |hit| {
         if (hit.kind == .block_proj or hit.kind == .intercept_first_proj) {
+            clearProj(g, &d.ent[1]);
             d.f[1] = 0;
             return;
         }
@@ -330,17 +409,21 @@ fn stepWOrb(g: *Game, e: Entity, h: *comp.Hero) void {
     }
 
     if (!best.isNone()) {
+        clearProj(g, &d.ent[1]);
         d.ent[0] = best;
         d.f[0] = w_mark_dur;
         d.f[1] = 0;
         _ = d.stacks.add(passive_cap, passive_dur);
-        g.fx(c.posOf(g, best), .{ .kind = .ring, .dur = 0.35, .radius = 90, .color = data.hero(h.kind).color });
+        g.emit(.{ .area = .{ .p = c.posOf(g, best), .dir = d.pt[1].angle(), .radius = 95, .a = &def.abilities[1], .src = e, .variant = 1 } });
         return;
     }
 
     d.pt[0] = to;
     d.f[1] -= step;
-    if (d.f[1] <= 0) d.f[1] = 0;
+    if (d.f[1] <= 0) {
+        d.f[1] = 0;
+        clearProj(g, &d.ent[1]);
+    }
 }
 
 pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, _: *const comp.Unit, _: f32, flags: comp.DamageFlags) void {
@@ -351,6 +434,9 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, _: *cons
         // Mystic Shot hit: reduce all ability cooldowns by 1.5s and add Rising Spell Force stack.
         for (&h.cd) |*cd| cd.* = @max(0.0, cd.* - q_cd_refund);
         _ = d.stacks.add(passive_cap, passive_dur);
+        const dst_pos = c.posOf(g, dst);
+        clearVisualQ(g, h, dst_pos);
+        g.emit(.{ .area = .{ .p = dst_pos, .dir = c.dirTo(c.posOf(g, src), dst_pos).angle(), .radius = 85, .a = &def.abilities[0], .src = src } });
     } else if (flags.ability) {
         // E or R hit: add Rising Spell Force stack.
         _ = d.stacks.add(passive_cap, passive_dur);
@@ -362,6 +448,7 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, _: *cons
         d.f[0] = 0;
         const st = g.w.get(src, .stats).?.*;
         const w_dmg = wDetonationDamage(h, st, d.u[0]);
+        g.emit(.{ .area = .{ .p = c.posOf(g, dst), .dir = 0, .radius = 135, .a = &def.abilities[1], .src = src, .variant = 2 } });
         g.hit(.{
             .src = src,
             .dst = dst,
@@ -401,11 +488,21 @@ test "ezreal Q cooldown reduction, W mark pop, E blink+bolt, R wave, passive AS"
         const hp0 = g.w.get(foe, .health).?.hp;
         const stacks0 = h.kit.dyn.stacks.count;
 
-        // Cast W then Q toward foe.
+        // Cast W then Q toward foe; verify W stick area (variant 1) + Q impact + W pop (variant 2).
+        g.events.clearRetainingCapacity();
         g.command(p, .{ .cast = .{ .slot = 1, .at = foe_pos } });
         c.runSim(g, 0.5);
         try std.testing.expect(h.kit.dyn.ent[0].eql(foe));
+        try std.testing.expect(h.kit.dyn.ent[1].isNone());
+        var saw_w_stick = false;
+        for (g.events.items) |ev| {
+            if (ev == .area and ev.area.variant == 1 and std.mem.eql(u8, ev.area.a.name, "Essence Flux")) {
+                saw_w_stick = true;
+            }
+        }
+        try std.testing.expect(saw_w_stick);
 
+        g.events.clearRetainingCapacity();
         const mp_before_q = h.mp;
         g.command(p, .{ .cast = .{ .slot = 0, .at = foe_pos } });
         c.runSim(g, 0.6);
@@ -413,7 +510,51 @@ test "ezreal Q cooldown reduction, W mark pop, E blink+bolt, R wave, passive AS"
         try std.testing.expect(g.w.get(foe, .health).?.hp < hp0);
         try std.testing.expect(h.cd[2] < 8.5);
         try std.testing.expect(h.kit.dyn.ent[0].isNone());
+        try std.testing.expect(h.kit.dyn.ent[2].isNone());
         try std.testing.expect(h.mp > mp_before_q);
         try std.testing.expect(h.kit.dyn.stacks.count > stacks0);
+        var saw_q_hit = false;
+        var saw_w_pop = false;
+        for (g.events.items) |ev| {
+            if (ev == .area) {
+                if (std.mem.eql(u8, ev.area.a.name, "Mystic Shot")) saw_q_hit = true;
+                if (ev.area.variant == 2 and std.mem.eql(u8, ev.area.a.name, "Essence Flux")) saw_w_pop = true;
+            }
+        }
+        try std.testing.expect(saw_q_hit and saw_w_pop);
+
+        // Cast E blink + homing bolt and verify destination area + bolt hit.
+        h.cd[2] = 0;
+        h.cast_lock = 0;
+        g.events.clearRetainingCapacity();
+        const hp_before_e = g.w.get(foe, .health).?.hp;
+        g.command(p, .{ .cast = .{ .slot = 2, .at = spot.add(.{ .x = 200, .y = 0 }) } });
+        c.runSim(g, 0.6);
+        try std.testing.expect(c.posOf(g, p).x > spot.x + 100.0);
+        try std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_e);
+        var saw_e_area = false;
+        for (g.events.items) |ev| {
+            if (ev == .area and std.mem.eql(u8, ev.area.a.name, "Arcane Shift")) saw_e_area = true;
+        }
+        try std.testing.expect(saw_e_area);
+
+        // Cast R wave and verify 1.0s windup -> launch area + piercing damage.
+        h.cd[3] = 0;
+        h.cast_lock = 0;
+        g.events.clearRetainingCapacity();
+        const hp_before_r = g.w.get(foe, .health).?.hp;
+        g.command(p, .{ .cast = .{ .slot = 3, .at = foe_pos } });
+        c.runSim(g, 0.5);
+        try std.testing.expect(g.w.get(foe, .health).?.hp >= hp_before_r);
+        for (g.events.items) |ev| {
+            if (ev == .area) try std.testing.expect(!std.mem.eql(u8, ev.area.a.name, "Trueshot Barrage"));
+        }
+        c.runSim(g, 1.0);
+        try std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_r);
+        var saw_r_area = false;
+        for (g.events.items) |ev| {
+            if (ev == .area and std.mem.eql(u8, ev.area.a.name, "Trueshot Barrage")) saw_r_area = true;
+        }
+        try std.testing.expect(saw_r_area);
     }
 }

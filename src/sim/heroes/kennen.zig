@@ -1,4 +1,5 @@
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 const std = c.std;
 const data = c.data;
 const comp = c.comp;
@@ -231,10 +232,11 @@ fn pulseR(g: *Game, e: Entity, h: *comp.Hero) void {
             b.add(.{ .kind = .stats, .value = 0, .time = 3.2, .dur = packMeta(0, r_id, 1), .src = e });
         }
         const mult = 1.0 + 0.10 * @as(f32, @floatFromInt(@min(hits, 5)));
+        g.fx(c.posOf(g, dst), .{ .kind = .sky_bolt, .dur = 0.32, .radius = 115.0, .color = style.vfx_pal.ice });
         g.hit(.{ .src = e, .dst = dst, .amount = base_dmg * mult, .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_burst });
     }
     const a = &data.hero(h.kind).abilities[3];
-    g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = r_radius, .a = a, .src = e } });
+    g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = r_radius, .a = a, .src = e, .variant = 1 } });
 }
 
 pub fn manaCost(h: *const comp.Hero, slot: u8) f32 {
@@ -271,7 +273,7 @@ pub fn empoweredAttack(h: *const comp.Hero) bool {
 }
 
 pub fn modifyBasicAttack(_: *Game, _: Entity, h: *comp.Hero, _: Entity) c.kit_api.BasicAttackMod {
-    if (empoweredAttack(h)) return .{ .hit_style = .bolt_magic };
+    if (empoweredAttack(h)) return .{ .hit_style = .bolt_magic, .vfx_slot = 1, .vfx_variant = 1 };
     return .{};
 }
 
@@ -296,13 +298,18 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     switch (ctx.slot) {
         1 => {
             const u = g.aliveUnit(e) orelse return;
+            g.fields.clearSlot(g, e, 1);
             const targets = c.effect.queryCircle(g, e, u.team, pos, w_range, .{});
             for (targets.slice()) |dst| {
                 if (!hasStormMark(g, e, dst)) continue;
+                if (g.fields.spawnTether(e, dst, u.team, pos, 0, 0.45, 0, .magic)) |ti| {
+                    g.fields.list[ti].slot = 1;
+                    g.fields.list[ti].resolve_pull = false;
+                    g.fields.list[ti].follow_owner = true;
+                }
                 g.hit(.{ .src = e, .dst = dst, .amount = ctx.dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = ctx.spell.def.style });
             }
             g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = w_range, .a = ctx.spell.def, .src = e } });
-            g.fx(pos, .{ .kind = .ring, .dur = 0.25, .radius = w_range, .color = ctx.spell.def.color });
         },
         2 => {
             h.kit.dyn.u[2] = nextCastId(h.kit.dyn.u[2]);
@@ -313,17 +320,23 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 b.add(.{ .kind = .ms, .value = 1.0, .time = e_dur, .dur = e_dur });
             }
             sweepE(g, e, h);
-            g.fx(pos, .{ .kind = .burst, .dur = 0.35, .radius = 180, .color = ctx.spell.def.color });
+            g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = e_hit_radius, .a = ctx.spell.def, .src = e, .variant = 0 } });
         },
         3 => {
+            const u = g.aliveUnit(e) orelse return;
             h.kit.dyn.u[5] = nextCastId(h.kit.dyn.u[5]);
             h.kit.dyn.u[3] = ctx.spell.rank;
             h.kit.dyn.u[4] = 5;
             h.kit.dyn.f[3] = r_dur;
             h.kit.dyn.f[4] = r_interval;
             h.kit.dyn.f[5] = ctx.dmg;
+            g.fields.clearSlot(g, e, 3);
+            if (g.fields.spawnGroundZone(e, u.team, pos, r_radius, r_dur, 0, 0, .magic)) |zi| {
+                g.fields.list[zi].slot = 3;
+                g.fields.list[zi].follow_owner = true;
+            }
+            g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = r_radius, .a = ctx.spell.def, .src = e, .variant = 0 } });
             pulseR(g, e, h);
-            g.fx(pos, .{ .kind = .ring, .dur = 0.5, .radius = r_radius, .color = ctx.spell.def.color });
         },
         else => {},
     }
@@ -336,6 +349,8 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         if (h.kit.dyn.f[0] <= 0) {
             h.kit.dyn.f[0] = 0;
             h.kit.dyn.f[1] = e_as_dur;
+            const a = &data.hero(h.kind).abilities[2];
+            g.emit(.{ .area = .{ .p = c.posOf(g, e), .dir = 0, .radius = e_hit_radius, .a = a, .src = e, .variant = 1 } });
         }
     }
     if (h.kit.dyn.f[1] > 0) {
@@ -414,6 +429,13 @@ test "kennen mark of the storm stuns at 3 stacks and restores 25 energy" {
     g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, p) } });
     c.runSim(g, 0.35);
     try std.testing.expectEqual(@as(u8, 2), stormStacks(g, p, foe));
+    var saw_w_tether = false;
+    for (g.fields.list) |fld| {
+        if (fld.kind == .tether and fld.slot == 1 and fld.owner.eql(p) and fld.target.eql(foe) and !fld.resolve_pull and fld.left > 0) {
+            saw_w_tether = true;
+        }
+    }
+    try std.testing.expect(saw_w_tether);
 
     const mp_before_e = h.mp;
     g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, foe) } });
@@ -455,6 +477,19 @@ test "kennen W 5th basic attack, E ghost/AS exit, and R storm aura" {
     g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.4);
     try std.testing.expect(g.w.get(p, .stats).?.armor >= base_armor + 59.0);
+    var saw_r_field = false;
+    for (g.fields.list) |fld| {
+        if (fld.kind == .ground_zone and fld.slot == 3 and fld.owner.eql(p) and fld.follow_owner and fld.left > 0) {
+            saw_r_field = true;
+        }
+    }
+    try std.testing.expect(saw_r_field);
+    var saw_sky_bolt = false;
+    var fq = g.w.query(&.{ .fx });
+    while (fq.next()) |fr| {
+        if (fr.get(.fx).kind == .sky_bolt) saw_sky_bolt = true;
+    }
+    try std.testing.expect(saw_sky_bolt);
     c.runSim(g, 1.2);
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp_before_r);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));

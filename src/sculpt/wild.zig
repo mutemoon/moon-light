@@ -338,5 +338,54 @@ const furnace = [_]Part{
     .{ .name = "hind", .f = fHind, .lo = v(-0.76, -0.04, 0.18), .hi = v(-0.28, 0.86, 0.62), .cell = 0.026, .chain = bone(4), .mirror = true, .mbone = 5 },
 };
 
+// ------------------------------------------------------------------ dragon
+fn dBody(p: V) S {
+    var d = smin(ell(p, v(0.02, 0.78, 0), v(0.68, 0.34, 0.38)), ell(p, v(-0.46, 0.72, 0), v(0.32, 0.24, 0.28)), 0.08);
+    d = smin(d, cap(p, v(0.42, 0.88, 0), v(0.68, 1.02, 0), 0.22, 0.16), 0.06);
+    var r = m(d + 0.008 * s.noise(p, 7), c(.lacquer));
+    r = u(r, m(ell(p, v(0.18, 0.64, 0), v(0.32, 0.18, 0.22)), c(.lamp)));
+    r = u(r, m(smin(cap(p, v(-0.20, 1.06, 0), v(0.34, 1.06, 0), 0.06, 0.05), cap(p, v(0.05, 1.12, 0), v(0.28, 1.12, 0), 0.05, 0.04), 0.02), c(.team_glow)));
+    for ([_]f32{ 0.34, -0.34 }) |z| {
+        const leg = cap(p, v(0.36, 0.62, z * 0.85), v(0.46, 0.10, z), 0.13, 0.09);
+        const hleg = cap(p, v(-0.42, 0.62, z * 0.85), v(-0.48, 0.10, z), 0.14, 0.09);
+        r = u(r, m(@min(leg, hleg), c(.lacquer)));
+    }
+    return r;
+}
+fn dHead(p: V) S {
+    const mz = s.mirrorZ(p);
+    const d = smin(ell(p, v(0.76, 1.04, 0), v(0.28, 0.22, 0.20)), cap(p, v(0.84, 1.00, 0), v(1.14, 0.96, 0), 0.16, 0.08), 0.05);
+    var r = m(d + 0.006 * s.noise(p, 8), c(.lacquer));
+    r = u(r, m(cap(mz, v(0.68, 1.16, 0.10), v(0.36, 1.38, 0.26), 0.065, 0.02), c(.gold)));
+    r = u(r, m(sph(mz, v(0.92, 1.08, 0.11), 0.042), c(.lamp)));
+    r = u(r, m(cap(p, v(0.92, 0.94, 0), v(1.12, 0.94, 0), 0.075, 0.05), c(.team_glow)));
+    return r;
+}
+fn dWing(p: V) S {
+    const spar = smin(cap(p, v(0.14, 0.95, 0.22), v(0.34, 1.38, 0.96), 0.095, 0.068), cap(p, v(0.34, 1.38, 0.96), v(0.18, 1.24, 1.66), 0.068, 0.038), 0.03);
+    const r2 = cap(p, v(0.34, 1.38, 0.96), v(-0.34, 0.98, 1.44), 0.052, 0.032);
+    const r3 = cap(p, v(0.34, 1.38, 0.96), v(-0.44, 0.84, 0.96), 0.052, 0.032);
+    var r = m(@min(spar, @min(r2, r3)), c(.gold));
+    const web1 = ell(s.rx(p, v(-0.04, 1.04, 0.86), -0.26), v(-0.04, 1.04, 0.86), v(0.46, 0.090, 0.64));
+    const web2 = ell(s.rz(p, v(-0.22, 0.94, 0.56), 0.20), v(-0.22, 0.94, 0.56), v(0.36, 0.085, 0.44));
+    const web3 = ell(s.rx(p, v(-0.18, 0.92, 1.18), -0.30), v(-0.18, 0.92, 1.18), v(0.34, 0.085, 0.36));
+    r = u(r, m(@min(web1, @min(web2, web3)), c(.silk_team)));
+    r = u(r, m(cap(p, v(0.18, 1.24, 1.66), v(-0.42, 0.84, 1.38), 0.048, 0.034), c(.team_glow)));
+    return r;
+}
+fn dTail(p: V) S {
+    const t0 = cap(p, v(-0.62, 0.70, 0), v(-1.12, 0.56, 0), 0.14, 0.09);
+    const t1 = cap(p, v(-1.12, 0.56, 0), v(-1.58, 0.64, 0), 0.09, 0.032);
+    var r = m(smin(t0, t1, 0.04), c(.lacquer));
+    r = u(r, m(cap(p, v(-1.18, 0.64, 0), v(-1.54, 0.76, 0), 0.04, 0.018), c(.gold)));
+    return r;
+}
+const dragon = [_]Part{
+    .{ .name = "body", .f = dBody, .lo = v(-0.76, 0.02, -0.46), .hi = v(0.76, 1.24, 0.46), .cell = 0.034, .chain = bone(0) },
+    .{ .name = "head", .f = dHead, .lo = v(0.30, 0.80, -0.34), .hi = v(1.24, 1.46, 0.34), .cell = 0.026, .chain = bone(1) },
+    .{ .name = "wing", .f = dWing, .lo = v(-0.62, 0.64, 0.14), .hi = v(0.54, 1.56, 1.76), .cell = 0.032, .chain = bone(2), .mirror = true, .mbone = 3 },
+    .{ .name = "tail", .f = dTail, .lo = v(-1.68, 0.42, -0.22), .hi = v(-0.56, 0.88, 0.22), .cell = 0.028, .chain = bone(4) },
+};
+
 /// Same order as the tail of `assets.Asset`.
-pub const all = [_][]const Part{ &wolf, &turtle, &hen, &chick, &beetle, &golem, &furnace };
+pub const all = [_][]const Part{ &wolf, &turtle, &hen, &chick, &beetle, &golem, &furnace, &dragon };

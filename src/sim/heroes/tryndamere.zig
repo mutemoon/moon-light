@@ -12,11 +12,14 @@ const fury_decay_delay: f32 = 8.0;
 const fury_decay_rate: f32 = 5.0;
 const w_range: f32 = 850;
 const w_duration: f32 = 4.0;
+const w_rooster_dur: f32 = 1.8;
+const q_glow_ticks: u8 = 27;
 const e_range: f32 = 660;
 const e_speed: f32 = 1300;
 const e_width: f32 = 160;
 const r_duration: f32 = 5.0;
 const tag_w_debuff: f32 = 3.0;
+const tag_w_burst: f32 = 3.5;
 
 pub const def: c.data.HeroDef = .{
     .name = "泰达米尔",
@@ -82,7 +85,7 @@ pub const def: c.data.HeroDef = .{
             .dtype = .physical,
             .range = 850,
             .radius = 850,
-            .windup = 0.15,
+            .windup = 0.25,
             .recover = 0.1,
         },
         .{
@@ -148,6 +151,51 @@ fn setUniqueStatDebuff(b: *c.comp.Buffs, src: Entity, tag: f32, stat_delta: c.da
     b.add(.{ .kind = .stats, .value = tag, .time = dur, .stats = stat_delta, .src = src });
 }
 
+fn alreadyHitE(d: *const c.kits.DynState, dst: Entity) bool {
+    const cnt: usize = d.u[1];
+    const ent_n = @min(cnt, d.ent.len);
+    for (d.ent[0..ent_n]) |he| {
+        if (he.eql(dst)) return true;
+    }
+    if (cnt > d.ent.len) {
+        const f_n = @min(cnt - d.ent.len, 4);
+        const tag: f32 = @floatFromInt(dst.index + 1);
+        for (d.f[7..][0..f_n]) |fv| {
+            if (fv == tag) return true;
+        }
+    }
+    return false;
+}
+
+fn recordHitE(d: *c.kits.DynState, dst: Entity) void {
+    const cnt: usize = d.u[1];
+    if (cnt < d.ent.len) {
+        d.ent[cnt] = dst;
+        d.u[1] += 1;
+    } else if (cnt < d.ent.len + 4) {
+        d.f[7 + (cnt - d.ent.len)] = @floatFromInt(dst.index + 1);
+        d.u[1] += 1;
+    }
+}
+
+fn sweepE(g: *Game, e: Entity, h: *c.comp.Hero) void {
+    const d = c.dyn(h);
+    const u = g.w.get(e, .unit) orelse return;
+    const pos = c.posOf(g, e);
+    const dmg = d.f[6];
+    const targets = c.effect.queryCircle(g, e, u.team, pos, e_width, .{});
+    for (targets.slice()) |dst| {
+        if (c.kits.realmIsolated(g, e, dst)) continue;
+        if (alreadyHitE(d, dst)) continue;
+        recordHitE(d, dst);
+        g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = def.abilities[2].style });
+        if (g.w.get(dst, .unit)) |tu| {
+            addFury(h, if (tu.kind == .hero) 5.0 else 2.0);
+        }
+        d.f[1] = 0;
+    }
+}
+
 fn activateUndyingRage(g: *Game, e: Entity, h: *c.comp.Hero, rank: u8) void {
     const d = c.dyn(h);
     const r = c.rankIdx(rank, 3);
@@ -160,6 +208,7 @@ fn activateUndyingRage(g: *Game, e: Entity, h: *c.comp.Hero, rank: u8) void {
     if (g.w.get(e, .health)) |hp| {
         if (hp.hp < min_hp) hp.hp = min_hp;
     }
+    g.emit(.{ .area = .{ .p = c.posOf(g, e), .dir = 0, .radius = 220, .a = &def.abilities[3], .src = e } });
 }
 
 pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
@@ -176,6 +225,17 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         d.f[0] = @max(0, d.f[0] - fury_decay_rate * c.dt);
     }
     h.mp = d.f[0];
+
+    if (d.f[5] > 0) {
+        sweepE(g, e, h);
+        if (g.w.get(e, .mover)) |mv| {
+            d.f[5] = if (mv.dash_t > 0) @min(d.f[5] - c.dt, mv.dash_t) else 0;
+        } else {
+            d.f[5] = 0;
+        }
+    }
+    if (d.f[11] > 0) d.f[11] = @max(0, d.f[11] - c.dt);
+    if (d.u[2] > 0) d.u[2] -= 1;
 
     if (g.w.get(e, .health)) |hp| {
         d.f[2] = if (hp.max > 0) std.math.clamp((hp.max - hp.hp) / hp.max, 0, 1) else 0;
@@ -250,6 +310,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const base_heal = 30.0 + 10.0 * rf + 0.30 * ctx.stats.ap;
             const per_fury = 0.50 + 0.45 * rf + 0.012 * ctx.stats.ap;
             _ = c.effect.healUnit(g, ctx.e, ctx.e, base_heal + per_fury * fury);
+            d.u[2] = q_glow_ticks;
         },
         1 => {
             const r = c.rankIdx(ctx.spell.rank, 5);
@@ -260,9 +321,11 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             for (targets.slice()) |dst| {
                 if (g.w.get(dst, .buffs)) |tb| {
                     setUniqueStatDebuff(tb, ctx.e, tag_w_debuff, .{ .ad = -ad_cut }, w_duration);
+                    setUniqueStatDebuff(tb, ctx.e, tag_w_burst, .{}, 0.42);
                 }
                 _ = c.effect.applyCc(g, ctx.e, dst, .slow, w_duration, slow_amt);
             }
+            d.f[11] = w_rooster_dur;
             g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = w_range, .a = ctx.spell.def, .src = ctx.e } });
         },
         2 => {
@@ -271,20 +334,16 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const base_ad = def.base.ad + def.per.ad * @as(f32, @floatFromInt(ctx.h.level - 1));
             const bonus_ad = @max(0, ctx.stats.ad - base_ad);
             const dmg = 80.0 + 40.0 * rf + bonus_ad;
-            const start = pos;
             if (!c.effect.dashUnit(g, ctx.e, .{ .cursor = ctx.cursor, .range = e_range, .speed = e_speed, .wall_mode = .cross_if_landable })) return;
             const m = g.w.get(ctx.e, .mover) orelse return;
-            const end = start.add(m.dash_vel.mul(m.dash_t));
-            const delta = end.sub(start);
-            const targets = c.effect.queryRect(g, ctx.e, u.team, start, delta.angle(), delta.len(), e_width, .{});
-            for (targets.slice()) |dst| {
-                if (c.kits.realmIsolated(g, ctx.e, dst)) continue;
-                g.hit(.{ .src = ctx.e, .dst = dst, .amount = dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = ctx.spell.def.style });
-                if (g.w.get(dst, .unit)) |tu| {
-                    addFury(ctx.h, if (tu.kind == .hero) 5.0 else 2.0);
-                }
-            }
+            d.f[5] = @max(m.dash_t, c.dt);
+            d.f[6] = dmg;
+            d.u[1] = 0;
+            d.ent = @splat(.none);
+            for (7..11) |idx| d.f[idx] = 0;
             d.f[1] = 0;
+            sweepE(g, ctx.e, ctx.h);
+            if (m.dash_t <= 0) d.f[5] = 0;
         },
         3 => activateUndyingRage(g, ctx.e, ctx.h, ctx.spell.rank),
         else => {},
@@ -379,10 +438,13 @@ test "tryndamere W reduces nearby enemy AD and slows" {
 
     const f_ad0 = g.w.get(foe, .stats).?.ad;
     g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, foe) } });
-    c.runSim(g, 0.25);
+    c.runSim(g, 0.35);
 
     try std.testing.expectApproxEqAbs(f_ad0 - 80.0, g.w.get(foe, .stats).?.ad, 0.5);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
+    try std.testing.expect(c.dynConst(g.w.get(p, .hero).?).f[11] > 1.5);
+    c.runSim(g, 2.0);
+    try std.testing.expectApproxEqAbs(@as(f32, 0), c.dynConst(g.w.get(p, .hero).?).f[11], 0.01);
 }
 
 test "tryndamere E dashes, deals damage, gains fury, and reduces CD on crit" {
@@ -404,6 +466,8 @@ test "tryndamere E dashes, deals damage, gains fury, and reduces CD on crit" {
     try std.testing.expect(c.posOf(g, p).x > spot.x + 250);
     try std.testing.expect(g.w.get(foe, .health).?.hp < f_hp0);
     try std.testing.expectApproxEqAbs(@as(f32, 5), g.w.get(p, .hero).?.mp, 0.1);
+    c.runSim(g, 0.15);
+    try std.testing.expectApproxEqAbs(@as(f32, 0), c.dynConst(g.w.get(p, .hero).?).f[5], 0.01);
 
     // Crit CD reduction check: Infinity Edge + 5 Crit Cloaks -> 100% crit.
     const h = g.w.get(p, .hero).?;

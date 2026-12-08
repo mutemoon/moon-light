@@ -89,10 +89,11 @@ pub fn damage(v: *Vfx, g: *game.Game, d: anytype) void {
 
     v.overlay = true;
     defer v.overlay = false;
+    var zon_handled = false;
     if (by_hero) {
         const hk = sh.?.kind;
-        const handled = @intFromEnum(hk) >= data.core_hero_count and zon_play.onHit(v, g, hk, d.src, hit, hit_p, push, size, d.crit, d.basic and d.style == null);
-        if (!handled) signature(v, hk, hit, size, d.crit, d.basic and d.style == null);
+        zon_handled = @intFromEnum(hk) >= data.core_hero_count and zon_play.onHit(v, g, hk, d.dst, hit, hit_p, push, size, d.crit, d.basic and d.style == null, d.style, d.variant);
+        if (!zon_handled) signature(v, hk, hit, size, d.crit, d.basic and d.style == null);
     }
     if (built and by_hero) {
         chips(v, hit_p, push, 2, style.slate, 0.14);
@@ -100,7 +101,7 @@ pub fn damage(v: *Vfx, g: *game.Game, d: anytype) void {
     }
     if (d.style) |st| {
         if (by_hero) {
-            heroSkillHit(v, sh.?, st, hit, hit_p, fwd, push, size, power, big, d.crit);
+            heroSkillHit(v, sh.?, st, hit, hit_p, fwd, push, size, power, big, d.crit, zon_handled);
             return;
         }
     }
@@ -190,7 +191,7 @@ fn targetSurface(g: *game.Game, dst: game.Entity, u: *const game.comp.Unit) f32 
     return u.radius * toM;
 }
 
-fn heroSkillHit(v: *Vfx, sh: *const game.comp.Hero, st: data.Style, hit: Vec3, p: Vec2, fwd: Vec3, push: f32, size: f32, power: f32, big: bool, crit: bool) void {
+fn heroSkillHit(v: *Vfx, sh: *const game.comp.Hero, st: data.Style, hit: Vec3, p: Vec2, fwd: Vec3, push: f32, size: f32, power: f32, big: bool, crit: bool, zon_handled: bool) void {
     switch (st) {
         .cleave => wardenQ(v, hit, p, fwd, push, size, power, big),
         .charge => wardenE(v, hit, p, fwd, push, size),
@@ -229,8 +230,10 @@ fn heroSkillHit(v: *Vfx, sh: *const game.comp.Hero, st: data.Style, hit: Vec3, p
         },
         .mend => physical(v, hit, p, fwd, push, size, power, true, crit, big),
         .arc_slash, .bolt_magic, .bolt_phys, .zone_magic, .zone_phys, .dash_strike, .buff_shield, .buff_haste, .wall_field, .summon_cast, .ult_burst, .ult_control => {
-            signature(v, sh.kind, hit, size, crit, false);
-            physical(v, hit, p, fwd, push, size, power, true, crit, big);
+            if (!zon_handled) {
+                signature(v, sh.kind, hit, size, crit, false);
+                physical(v, hit, p, fwd, push, size, power, true, crit, big);
+            }
         },
     }
 }

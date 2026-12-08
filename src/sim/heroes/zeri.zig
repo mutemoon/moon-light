@@ -1,4 +1,5 @@
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 const data = c.data;
 const comp = c.comp;
 const Game = c.Game;
@@ -12,14 +13,28 @@ const f_shield_ms: usize = 3;
 const f_prev_x: usize = 4;
 const f_prev_y: usize = 5;
 const f_q_window: usize = 6;
+const f_q_dir: usize = 7;
+const f_q_bolt_dmg: usize = 8;
+const f_w_timer: usize = 9;
+const f_w_ang: usize = 10;
+const f_w_dmg: usize = 11;
 
 const u_pos_init: usize = 0;
 const u_q_proc_ready: usize = 1;
+const u_q_waves: usize = 2;
+const u_q_variant: usize = 3;
+const u_w_state: usize = 4;
+const u_w_rank: usize = 5;
 
 const as_cap: f32 = 1.50;
 const excess_as_to_ad: f32 = 70.0;
 const overload_dur: f32 = 6.0;
 const overload_cap: u8 = 20;
+const w_laser_delay: f32 = 0.70;
+const w_laser_len: f32 = 1500.0;
+const w_laser_half_w: f32 = 110.0;
+const w_bolt_probe_step: f32 = 20.0;
+const e_vault_probe_max: f32 = 1200.0;
 
 pub const def: data.HeroDef = .{
     .name = "Zeri",
@@ -90,7 +105,7 @@ pub const def: data.HeroDef = .{
             .cc = .slow,
             .cc_amt = 0.40,
             .cc_dur = 2.0,
-            .windup = 0.30,
+            .windup = 0.42,
             .recover = 0.15,
         },
         .{
@@ -119,7 +134,7 @@ pub const def: data.HeroDef = .{
             .ap = 1.10,
             .dtype = .magic,
             .radius = 825,
-            .windup = 0.20,
+            .windup = 0.25,
             .recover = 0.15,
         },
     },
@@ -177,6 +192,69 @@ pub fn onAbilityCast(g: *Game, e: Entity, h: *comp.Hero, slot: u8) void {
     }
 }
 
+fn startWallLaserTelegraph(g: *Game, e: Entity, h: *comp.Hero, dyn: *c.kits.DynState) void {
+    const wall_pt = dyn.pt[0];
+    const w_ang = dyn.f[f_w_ang];
+    const w_dir = Vec2.fromAngle(w_ang);
+    const team = c.teamOf(g, e);
+    const w_def = &data.hero(h.kind).abilities[1];
+    dyn.u[u_w_state] = 2;
+    dyn.f[f_w_timer] = w_laser_delay;
+    dyn.ent[0] = .none;
+    g.fx(wall_pt, .{
+        .kind = .telegraph_rect,
+        .dur = w_laser_delay,
+        .radius = w_laser_len,
+        .width = w_laser_half_w,
+        .dir = w_ang,
+        .to = wall_pt.add(w_dir.mul(w_laser_len)),
+        .team = team,
+        .color = style.vfx_pal.aqua,
+    });
+    g.fx(wall_pt, .{
+        .kind = .telegraph_laser,
+        .dur = w_laser_delay,
+        .radius = w_laser_len,
+        .width = 0,
+        .dir = w_ang,
+        .to = wall_pt.add(w_dir.mul(w_laser_len)),
+        .team = team,
+        .color = style.gold,
+        .up = 1.0,
+    });
+    g.emit(.{ .area = .{ .p = wall_pt, .dir = w_ang, .radius = 150.0, .a = w_def, .src = e, .variant = 1 } });
+}
+
+fn spawnQBolts(g: *Game, e: Entity, u: *const comp.Unit, q_def: *const data.Ability, dir: Vec2, count: usize, start_idx: usize, per_bolt: f32, pierce: bool, base_speed: f32, q_variant: u8) void {
+    const p = c.posOf(g, e);
+    const perp = Vec2.init(-dir.y, dir.x);
+    const lat_offs = [7]f32{ 0.0, -16.0, 16.0, -11.0, 11.0, -6.0, 6.0 };
+    for (0..count) |k| {
+        const idx = start_idx + k;
+        const spd = base_speed + @as(f32, @floatFromInt(idx)) * 110.0;
+        const lat = lat_offs[idx % lat_offs.len];
+        const start = p.add(dir.mul(u.radius)).add(perp.mul(lat));
+        _ = c.projectile.spawnLinear(g, .{
+            .src = e,
+            .team = u.team,
+            .start = start,
+            .dir = dir,
+            .speed = spd,
+            .range = q_def.range,
+            .width = q_def.radius,
+            .dmg = per_bolt,
+            .dtype = .physical,
+            .flags = .{ .ability = true },
+            .pierce = pierce,
+            .ability = q_def,
+            .color = q_def.color,
+            .stop_on_wall = !pierce,
+            .vfx_slot = 0,
+            .vfx_variant = q_variant,
+        });
+    }
+}
+
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const dyn = c.dyn(h);
     const pos = c.posOf(g, e);
@@ -206,6 +284,49 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         if (dyn.f[f_r_overload] <= 0) dyn.stacks = .{};
     }
 
+    if (dyn.u[u_q_waves] > 0) {
+        const u_opt = g.w.get(e, .unit);
+        const b_opt = g.w.get(e, .buffs);
+        if (u_opt != null and u_opt.?.alive and (b_opt == null or !c.effect.blocksCast(b_opt.?))) {
+            if (dyn.u[u_q_waves] == 3 or dyn.u[u_q_waves] == 1) {
+                const q_def = &data.hero(h.kind).abilities[0];
+                const pierce = dyn.f[f_e_emp] > 0;
+                const base_speed: f32 = if (dyn.f[f_r_overload] > 0) 2900.0 else 2400.0;
+                const start_idx: usize = if (dyn.u[u_q_waves] == 3) 3 else 5;
+                spawnQBolts(g, e, u_opt.?, q_def, Vec2.fromAngle(dyn.f[f_q_dir]), 2, start_idx, dyn.f[f_q_bolt_dmg], pierce, base_speed, dyn.u[u_q_variant]);
+            }
+            dyn.u[u_q_waves] -= 1;
+        } else {
+            dyn.u[u_q_waves] = 0;
+        }
+    }
+
+    if (dyn.u[u_w_state] == 1) {
+        if (g.w.get(dyn.ent[0], .pos)) |ppos| {
+            dyn.pt[1] = ppos.p;
+        } else {
+            const w_dir = Vec2.fromAngle(dyn.f[f_w_ang]);
+            const next_step = dyn.pt[1].add(w_dir.mul(data.hero(h.kind).abilities[1].speed * c.dt));
+            if (!g.nav.walkable(next_step) or dyn.pt[1].dist(dyn.pt[0]) <= 105.0) {
+                startWallLaserTelegraph(g, e, h, dyn);
+            } else {
+                dyn.u[u_w_state] = 0;
+                dyn.ent[0] = .none;
+            }
+        }
+    } else if (dyn.u[u_w_state] == 2) {
+        dyn.f[f_w_timer] -= c.dt;
+        if (dyn.f[f_w_timer] <= 0) {
+            dyn.u[u_w_state] = 0;
+            const wall_pt = dyn.pt[0];
+            const w_ang = dyn.f[f_w_ang];
+            const w_def = &data.hero(h.kind).abilities[1];
+            const slow_amt = 0.30 + 0.05 * @as(f32, @floatFromInt(dyn.u[u_w_rank] -| 1));
+            g.emit(.{ .area = .{ .p = wall_pt, .dir = w_ang, .radius = w_laser_len, .a = w_def, .src = e, .variant = 0 } });
+            _ = c.rectHit(g, e, wall_pt, w_ang, w_laser_len, w_laser_half_w, w_def, dyn.f[f_w_dmg], .slow, 2.0, slow_amt);
+        }
+    }
+
     const has_shield = if (g.w.get(e, .health)) |hp| hp.shield > 0 else false;
     if (has_shield) {
         dyn.f[f_shield_ms] = 2.0;
@@ -230,52 +351,58 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const per_bolt = total_dmg / 7.0;
             const pierce = dyn.f[f_e_emp] > 0;
             const base_speed: f32 = if (dyn.f[f_r_overload] > 0) 2900.0 else 2400.0;
-            const start = p.add(dir.mul(u.radius));
+            const q_variant: u8 = if (dyn.f[f_r_overload] > 0) 2 else if (pierce) 1 else 0;
 
             dyn.u[u_q_proc_ready] = 1;
             dyn.f[f_q_window] = 0.45;
+            dyn.f[f_q_dir] = dir.angle();
+            dyn.f[f_q_bolt_dmg] = per_bolt;
+            dyn.u[u_q_variant] = q_variant;
+            dyn.u[u_q_waves] = 4;
 
-            for (0..7) |i| {
-                const spd = base_speed + @as(f32, @floatFromInt(i)) * 110.0;
-                _ = c.projectile.spawnLinear(ctx.g, .{
-                    .src = ctx.e,
-                    .team = u.team,
-                    .start = start,
-                    .dir = dir,
-                    .speed = spd,
-                    .range = ctx.spell.def.range,
-                    .width = ctx.spell.def.radius,
-                    .dmg = per_bolt,
-                    .dtype = .physical,
-                    .flags = .{ .ability = true },
-                    .pierce = pierce,
-                    .ability = ctx.spell.def,
-                    .color = ctx.spell.def.color,
-                    .stop_on_wall = !pierce,
-                });
-            }
+            spawnQBolts(ctx.g, ctx.e, u, ctx.spell.def, dir, 3, 0, per_bolt, pierce, base_speed, q_variant);
         },
         1 => {
             const start = p.add(dir.mul(u.radius));
             const max_r = ctx.spell.def.range;
             var hit_wall: ?Vec2 = null;
             var d: f32 = 25.0;
-            while (d <= max_r) : (d += 25.0) {
+            while (d <= max_r) : (d += w_bolt_probe_step) {
                 const probe = p.add(dir.mul(d));
                 if (!ctx.g.nav.walkable(probe)) {
                     hit_wall = probe;
                     break;
                 }
             }
-            const slow_amt = 0.30 + 0.05 * @as(f32, @floatFromInt(ctx.spell.rank -| 1));
             if (hit_wall) |wall_pt| {
                 const pre_len = @max(0.0, wall_pt.dist(start));
-                if (pre_len > 0) {
-                    _ = c.rectHit(ctx.g, ctx.e, start, dir.angle(), pre_len, 45.0, ctx.spell.def, ctx.dmg, .slow, 2.0, slow_amt);
+                dyn.pt[0] = wall_pt;
+                dyn.f[f_w_ang] = dir.angle();
+                dyn.f[f_w_dmg] = ctx.dmg;
+                dyn.u[u_w_rank] = ctx.spell.rank;
+                if (pre_len < 60.0) {
+                    startWallLaserTelegraph(ctx.g, ctx.e, ctx.h, dyn);
+                } else {
+                    const bolt_e = c.projectile.spawnLinear(ctx.g, .{
+                        .src = ctx.e,
+                        .team = u.team,
+                        .start = start,
+                        .dir = dir,
+                        .speed = ctx.spell.def.speed,
+                        .range = pre_len + 25.0,
+                        .width = ctx.spell.def.radius,
+                        .dmg = ctx.dmg,
+                        .dtype = ctx.spell.def.dtype,
+                        .ability = ctx.spell.def,
+                        .color = ctx.spell.def.color,
+                        .stop_on_wall = true,
+                        .vfx_slot = 1,
+                        .vfx_variant = 0,
+                    });
+                    dyn.u[u_w_state] = 1;
+                    dyn.ent[0] = bolt_e;
+                    dyn.pt[1] = start;
                 }
-                const laser_len: f32 = 1500.0;
-                ctx.g.emit(.{ .area = .{ .p = wall_pt, .dir = dir.angle(), .radius = laser_len, .a = ctx.spell.def, .src = ctx.e } });
-                _ = c.rectHit(ctx.g, ctx.e, wall_pt, dir.angle(), laser_len, 110.0, ctx.spell.def, ctx.dmg, .slow, 2.0, slow_amt);
             } else {
                 _ = c.fireBolt(ctx.g, ctx.e, ctx.cursor, ctx.spell.def, ctx.dmg, ctx.spell.def.speed, max_r, ctx.spell.def.radius, false);
             }
@@ -283,14 +410,26 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         2 => {
             var dash_target = ctx.cursor;
             var dash_range = ctx.spell.def.range;
+            var is_wall_vault = false;
+            var wall_entry = p;
+            var check_d: f32 = 25.0;
+            while (check_d <= dash_range) : (check_d += 25.0) {
+                const pt = p.add(dir.mul(check_d));
+                if (!ctx.g.nav.walkable(pt)) {
+                    is_wall_vault = true;
+                    wall_entry = pt;
+                    break;
+                }
+            }
             const landing = p.add(dir.mul(dash_range));
             if (!ctx.g.nav.walkable(landing)) {
                 var probe_d = dash_range + 25.0;
-                while (probe_d <= 725.0) : (probe_d += 25.0) {
+                while (probe_d <= e_vault_probe_max) : (probe_d += 25.0) {
                     const exit_pt = p.add(dir.mul(probe_d));
                     if (ctx.g.nav.walkable(exit_pt)) {
                         dash_target = exit_pt;
                         dash_range = probe_d;
+                        is_wall_vault = true;
                         break;
                     }
                 }
@@ -300,7 +439,11 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .range = dash_range,
                 .speed = ctx.spell.def.speed,
                 .wall_mode = .cross_if_landable,
+                .arc_h = if (is_wall_vault) 2.1 else 0.25,
             });
+            if (is_wall_vault) {
+                ctx.g.fx(wall_entry, .{ .kind = .wall_contour, .dur = 0.55, .radius = 450.0, .color = style.vfx_pal.venom });
+            }
             dyn.f[f_e_emp] = 5.0;
         },
         3 => {
@@ -315,7 +458,18 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             var hero_hits: u8 = 0;
             for (targets.slice()) |dst| {
                 if (ctx.g.w.get(dst, .unit)) |du| {
-                    if (du.kind == .hero) hero_hits += 1;
+                    if (du.kind == .hero) {
+                        hero_hits += 1;
+                        ctx.g.fx(p, .{
+                            .kind = .arc_bolt,
+                            .dur = 0.22,
+                            .radius = 45.0,
+                            .up = 1.25,
+                            .inner = 1.10,
+                            .to = c.posOf(ctx.g, dst),
+                            .color = style.vfx_pal.venom,
+                        });
+                    }
                 }
             }
             if (hero_hits > 0) {
@@ -343,6 +497,15 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
             const pct_hp = c.effect.levelLerp(h.level, 0.01, 0.05) * max_hp;
             g.hit(.{ .src = src, .dst = dst, .amount = base_zap + pct_hp, .dtype = .magic, .flags = .{ .proc = true } });
             _ = c.effect.applyCc(g, src, dst, .slow, 1.0, 0.25);
+            g.fx(c.posOf(g, src), .{
+                .kind = .arc_bolt,
+                .dur = 0.18,
+                .radius = 40.0,
+                .up = 1.10,
+                .inner = 1.00,
+                .to = c.posOf(g, dst),
+                .color = style.vfx_pal.aqua,
+            });
         } else {
             const mini_zap = c.effect.levelLerp(h.level, 10.0, 27.0) + 0.03 * st.ap;
             g.hit(.{ .src = src, .dst = dst, .amount = mini_zap, .dtype = .magic, .flags = .{ .proc = true } });
@@ -361,11 +524,21 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
                 _ = dyn.stacks.add(overload_cap, overload_dur);
             }
             const chain_dmg = 0.25 * st.ad + 0.15 * st.ap;
-            const chain_targets = c.effect.queryCircle(g, src, c.teamOf(g, src), c.posOf(g, dst), 450.0, .{ .exclude = dst });
+            const dst_p = c.posOf(g, dst);
+            const chain_targets = c.effect.queryCircle(g, src, c.teamOf(g, src), dst_p, 450.0, .{ .exclude = dst });
             const slice = chain_targets.slice();
             const bounce_n = @min(slice.len, 3);
             for (slice[0..bounce_n]) |b_dst| {
                 g.hit(.{ .src = src, .dst = b_dst, .amount = chain_dmg, .dtype = .magic, .flags = .{ .proc = true } });
+                g.fx(dst_p, .{
+                    .kind = .arc_bolt,
+                    .dur = 0.20,
+                    .radius = 45.0,
+                    .up = 1.05,
+                    .inner = 1.05,
+                    .to = c.posOf(g, b_dst),
+                    .color = style.vfx_pal.venom,
+                });
             }
         }
     }
@@ -429,18 +602,87 @@ test "zeri living battery, Q excess AS->AD, W wall laser, E vault, and R overcha
     c.runSim(g, 0.6);
     try c.std.testing.expect(hp_comp.hp < pre_q_hp);
 
-    // 3. R Overcharge + chain lightning + excess AS conversion
+    // 3. R Overcharge + chain lightning + arc_bolt VFX
     const pre_r_hp = hp_comp.hp;
     g.teleport(enemy, .{ .x = c.posOf(g, g.player).x + 300, .y = c.posOf(g, g.player).y });
     g.tick();
     g.command(g.player, .{ .cast = .{ .slot = 3, .at = c.posOf(g, enemy) } });
-    c.runSim(g, 0.5);
+    c.runSim(g, 0.35);
     try c.std.testing.expect(hp_comp.hp < pre_r_hp);
     try c.std.testing.expect(c.dynConst(h).f[f_r_overload] > 0);
     try c.std.testing.expect(c.dynConst(h).stacks.count >= 3);
+    var saw_r_arc = false;
+    var fq_r = g.w.query(&.{.fx});
+    while (fq_r.next()) |fr| if (fr.get(.fx).kind == .arc_bolt) {
+        saw_r_arc = true;
+    };
+    try c.std.testing.expect(saw_r_arc);
 
-    // 4. E Spark Surge empowers Q & shaves CD on attack
+    // 4. E Spark Surge empowers Q (piercing variant) & shaves CD on attack
     g.command(g.player, .{ .cast = .{ .slot = 2, .at = c.posOf(g, enemy) } });
     c.runSim(g, 0.4);
     try c.std.testing.expect(c.dynConst(h).f[f_e_emp] > 0);
+    h.cd[0] = 0;
+    h.cast_lock = 0;
+    g.command(g.player, .{ .cast = .{ .slot = 0, .at = c.posOf(g, enemy) } });
+    g.tick();
+    g.tick();
+    var saw_q_var = false;
+    var pq = g.w.query(&.{.proj});
+    while (pq.next()) |pr| if (pr.get(.proj).src.eql(g.player) and pr.get(.proj).vfx_slot == 0 and pr.get(.proj).vfx_variant >= 1) {
+        saw_q_var = true;
+    };
+    try c.std.testing.expect(saw_q_var);
+
+    // 5. W Wall Laser: 0.42s windup -> bolt hits wall -> 0.70s telegraph_rect + telegraph_laser -> delayed beam hit
+    var wall_cast_from: ?Vec2 = null;
+    var wall_aim: ?Vec2 = null;
+    var wy: f32 = 4000;
+    search_w: while (wy < 10000) : (wy += 100) {
+        var wx: f32 = 4000;
+        while (wx < 10000) : (wx += 100) {
+            const cand = Vec2.init(wx, wy);
+            const mid_w = Vec2.init(wx + 250, wy);
+            const far = Vec2.init(wx + 750, wy);
+            if (g.nav.walkable(cand) and !g.nav.walkable(mid_w) and g.nav.walkable(far)) {
+                wall_cast_from = cand;
+                wall_aim = far;
+                break :search_w;
+            }
+        }
+    }
+    try c.std.testing.expect(wall_cast_from != null);
+    g.teleport(g.player, wall_cast_from.?);
+    g.teleport(enemy, wall_aim.?);
+    hp_comp.hp = hp_comp.max;
+    h.mp = 500;
+    h.cast_lock = 0;
+    g.tick();
+    const pre_w_hp = hp_comp.hp;
+    g.command(g.player, .{ .cast = .{ .slot = 1, .at = wall_aim.? } });
+    c.runSim(g, 0.75);
+    // During wall charge telegraph, enemy on far side is not hit yet, and both telegraphs are active
+    try c.std.testing.expectEqual(pre_w_hp, hp_comp.hp);
+    var saw_rect = false;
+    var saw_laser = false;
+    var fq_w = g.w.query(&.{.fx});
+    while (fq_w.next()) |fr| {
+        if (fr.get(.fx).kind == .telegraph_rect) saw_rect = true;
+        if (fr.get(.fx).kind == .telegraph_laser) saw_laser = true;
+    }
+    try c.std.testing.expect(saw_rect and saw_laser);
+    c.runSim(g, 0.80);
+    try c.std.testing.expect(hp_comp.hp < pre_w_hp);
+
+    // 6. E wall vault lifts Zeri over terrain with arc_h > 1.5 and wall_contour
+    h.cd[2] = 0;
+    h.mp = 500;
+    h.cast_lock = 0;
+    g.teleport(g.player, wall_cast_from.?);
+    g.tick();
+    g.command(g.player, .{ .cast = .{ .slot = 2, .at = wall_aim.? } });
+    g.tick();
+    try c.std.testing.expect(g.w.get(g.player, .mover).?.dash_arc_h > 1.5);
+    c.runSim(g, 0.80);
+    try c.std.testing.expect(c.posOf(g, g.player).dist(wall_cast_from.?) > 400.0);
 }

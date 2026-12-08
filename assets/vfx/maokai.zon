@@ -1,85 +1,190 @@
 .{
+    .primary = .spectral,
     .accent = .sprout,
+    .dash_afterimage = false,
     .textures = .{
-        .{ .name = "briar_vine", .toon = true, .layers = .{
+        .{ .name = "briar_vine", .tile_u = true, .toon = true, .layers = .{
             .{ .prim = .{ .thorn_vine = .{ .vines = 4, .barbs = 7, .curl = 0.52, .thick = 0.055 } } },
-            .{ .prim = .{ .crack = .{ .scale = 4.8, .radial = 5, .web = 0.48, .width = 0.024 } }, .op = .add, .rot = 0.28, .weight = 0.45 },
+            .{ .prim = .{ .crack = .{ .scale = 4.8, .radial = 5, .web = 0.48, .width = 0.024 } }, .op = .add, .rot = 0.28, .weight = 0.46 },
         } },
-        .{ .name = "sapling_bloom", .toon = true, .layers = .{
+        .{ .name = "sapling_lotus", .toon = true, .layers = .{
             .{ .prim = .{ .lotus = .{ .petals = 5, .open = 0.82, .width = 0.26, .core = 0.22 } } },
             .{ .prim = .{ .thorn_vine = .{ .vines = 3, .barbs = 5, .curl = 0.40, .thick = 0.042 } }, .op = .add, .scale = 0.82, .weight = 0.52 },
         } },
         .{ .name = "nature_wall", .tile_u = true, .toon = true, .layers = .{
             .{ .prim = .{ .thorn_vine = .{ .vines = 5, .barbs = 8, .curl = 0.58, .thick = 0.06 } } },
-            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.042, .streaks = 12, .base = 0.78, .film = 0.30 } }, .op = .add, .weight = 0.50 },
+            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.042, .streaks = 12, .base = 0.76, .film = 0.28 } }, .op = .add, .weight = 0.50 },
         } },
         .{ .name = "grove_sigil", .toon = true, .layers = .{
-            .{ .prim = .{ .lotus = .{ .petals = 6, .open = 0.75, .width = 0.22, .core = 0.20 } } },
-            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.05, .breaks = 0.28, .ticks = 9, .inner = 0.48 } }, .op = .max, .weight = 0.88 },
-            .{ .prim = .{ .thorn_vine = .{ .vines = 3, .barbs = 6, .curl = 0.48, .thick = 0.045 } }, .op = .add, .scale = 0.85, .weight = 0.44 },
+            .{ .prim = .{ .lotus = .{ .petals = 6, .open = 0.76, .width = 0.22, .core = 0.20 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.05, .breaks = 0.26, .ticks = 9, .inner = 0.48 } }, .op = .max, .weight = 0.86 },
         } },
-        .{ .name = "sap_mask", .tile = true, .layers = .{
+        .{ .name = "twisted_vortex", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.4, .width = 0.46, .hole = 0.18, .fibres = 14 } } },
+            .{ .prim = .{ .thorn_vine = .{ .vines = 4, .barbs = 6, .curl = 0.48, .thick = 0.045 } }, .op = .add, .weight = 0.50 },
+        } },
+        .{ .name = "bramble_slam", .toon = true, .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 5.4, .radial = 7, .web = 0.62, .width = 0.030, .reach = 0.94 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 7, .long = 0.92, .short = 0.44, .width = 0.085, .jag = 0.34 } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "sap_crescent", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.24, .radius = 0.86, .thick = 0.30, .lead = 0.68, .teeth = 0.22, .fibres = 14 } } },
+            .{ .prim = .{ .thorn_vine = .{ .vines = 3, .barbs = 5, .curl = 0.36, .thick = 0.044 } }, .op = .add, .weight = 0.48 },
+        } },
+        .{ .name = "root_wave", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .wave_crest = .{ .curls = 4, .foam = 0.38, .arch = 0.78, .thick = 0.15 } } },
+            .{ .prim = .{ .thorn_vine = .{ .vines = 4, .barbs = 7, .curl = 0.50, .thick = 0.052 } }, .op = .add, .weight = 0.56 },
+        } },
+        .{ .name = "forest_dust", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.60, .warp = 0.64, .lumps = 4, .thin = 0.66, .rise = 0.22 } } },
+        } },
+        .{ .name = "bark_splinter", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 5, .sharp = 0.76, .chip = 0.38, .long = 1.28 } } },
+        } },
+        .{ .name = "sap_flow", .tile = true, .layers = .{
             .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 6, .ny = 4, .sharp = 2.3, .width = 0.07 } } },
         } },
         .{ .name = "thorn_hit", .toon = true, .layers = .{
             .{ .prim = .{ .thorn_vine = .{ .vines = 3, .barbs = 6, .curl = 0.38, .thick = 0.055 } } },
-            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.90, .short = 0.42, .width = 0.08, .jag = 0.38 } }, .op = .add, .weight = 0.52 },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.90, .short = 0.42, .width = 0.08, .jag = 0.36 } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "sap_mote", .toon = true, .layers = .{
+            .{ .prim = .{ .glow = .{ .power = 1.9, .breakup = 0.30, .wisps = 5 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.20, .outer = 0.82, .halo = 0.45 } }, .op = .add, .weight = 0.44 },
+        } },
+        .{ .name = "root_snare", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.86, .w = 0.085, .breaks = 0.14, .ticks = 10, .tick_len = 0.14, .inner = 0.56 } } },
+            .{ .prim = .{ .thorn_vine = .{ .vines = 5, .barbs = 7, .curl = 0.60, .thick = 0.055 } }, .op = .add, .weight = 0.72 },
         } },
     },
-    .signature = .{
-        .{ .pt = .chest, .tex = "sapling_bloom", .count = 2, .orbit_r = 0.78, .up = 0.35, .speed = 1.4, .size = 0.30, .spin = 1.2, .col = .b, .toon = true },
+    .signature = .{},
+    .live_vfx = .{
+        // W Twisted Advance: hide hero body and replace with dark charcoal-emerald root mass + bright mint core + low ground wake
+        .{ .when_dashing = true, .dyn_u_idx = 1, .dyn_u_val = 1, .dyn_u_ge = true, .hide_body = true, .pt = .ground, .up = 0.44, .shell_kind = .sphere, .r = 0.72, .h = 0.76, .tex = "twisted_vortex", .mask = "sap_flow", .distort = true, .ink = true, .toon = true, .col = .d, .col2 = .a, .pal = .ink, .pal2 = .spectral, .k = 1.02, .a = 0.94, .spin = 5.4 },
+        .{ .when_dashing = true, .dyn_u_idx = 1, .dyn_u_val = 1, .dyn_u_ge = true, .pt = .ground, .up = 0.44, .shell_kind = .sphere, .r = 0.42, .h = 0.44, .tex = "sap_mote", .toon = true, .col = .c, .col2 = .a, .pal = .moon, .pal2 = .sprout, .k = 1.24, .a = 0.86, .spin = -4.2 },
+        .{ .when_dashing = true, .dyn_u_idx = 1, .dyn_u_val = 1, .dyn_u_ge = true, .pt = .ground, .up = 0.32, .r = 0.62, .tex = "forest_dust", .col = .d, .col2 = .a, .pal = .ink, .pal2 = .spectral, .k = 0.90, .a = 0.84, .add = 0, .emit_pk = .smoke, .emit_rate = 34, .emit_size = 0.42, .emit_speed = 1.6, .emit_up = 0.35, .emit_life = .{ 0.22, 0.38 } },
+        .{ .when_dashing = true, .dyn_u_idx = 1, .dyn_u_val = 1, .dyn_u_ge = true, .pt = .ground, .h = 0.0, .dash_arc_ribbon = true, .dash_arc_w = 0.32, .dash_wake_dur = 0.24, .tex = "briar_vine", .mask = "sap_flow", .distort = true, .toon = true, .col = .a, .col2 = .c, .pal = .spectral, .pal2 = .aqua, .k = 1.06, .a = 0.70 },
+        // W / R persistent root snare on enemies: tight dark-wood bramble cage + subtle aqua base ring
+        .{ .on_marked_enemies = true, .when_buff = .root, .pt = .ground, .decal_kind = .disc, .tex = "root_snare", .r = 0.92, .spin = 0.35, .col = .a, .col2 = .d, .pal = .spectral, .pal2 = .ink, .k = 0.94, .a = 0.72, .toon = true },
+        .{ .on_marked_enemies = true, .when_buff = .root, .pt = .ground, .decal_kind = .ring, .r = 0.88, .h = 0.06, .col = .a, .pal = .aqua, .k = 1.00, .a = 0.68 },
+        .{ .on_marked_enemies = true, .when_buff = .root, .pt = .ground, .shell_kind = .pillar, .r = 0.64, .h = 0.88, .tex = "briar_vine", .mask = "sap_flow", .ink = true, .toon = true, .col = .b, .col2 = .a, .pal = .sand, .pal2 = .aqua, .k = 0.58, .a = 0.92, .spin = 0.8 },
+        // E Sapling slow wisps
+        .{ .on_marked_enemies = true, .when_buff = .slow, .pt = .ground, .up = 0.22, .r = 0.55, .tex = "forest_dust", .col = .a, .col2 = .d, .pal = .venom, .pal2 = .ink, .k = 0.88, .a = 0.42, .add = 0, .emit_pk = .smoke, .emit_rate = 8, .emit_size = 0.22, .emit_speed = 0.8, .emit_up = 0.3, .emit_life = .{ 0.18, 0.32 } },
+    },
+    .summons = .{
+        // Tag 1: Normal sapling — compact earthy treant sprout with glowing emerald crest
+        .{ .tag = 1, .body = .golem, .scale = 0.50, .glow = 0.24, .col = .b, .pal = .sand, .ring_r = 0.36, .ring_col = .a, .ring_pal = .spectral, .shell_kind = .sphere, .tex = "sapling_lotus", .r = 0.22, .h = 0.20, .up = 0.58, .spin = 2.4, .ink = true, .toon = true, .col2 = .a, .pal2 = .venom, .emit_pk = .glow, .emit_tex = "sap_mote", .emit_rate = 8, .emit_size = 0.10, .emit_col = .a, .emit_pal = .venom },
+        // Tag 3: Brush-empowered sapling — brighter emerald/ember spirit sprout
+        .{ .tag = 3, .body = .golem, .scale = 0.56, .glow = 0.46, .col = .a, .pal = .venom, .ring_r = 0.42, .ring_col = .a, .ring_pal = .venom, .shell_kind = .sphere, .tex = "sapling_lotus", .r = 0.26, .h = 0.24, .up = 0.64, .spin = 3.2, .ink = true, .toon = true, .col2 = .c, .pal2 = .ember, .emit_pk = .spark, .emit_tex = "sap_mote", .emit_rate = 14, .emit_size = 0.13, .emit_col = .a, .emit_pal = .ember },
     },
     .skills = .{
+        // Q: 荆棘重击 (Bramble Smash) — 0.35s overhead slam windup -> seafoam-aqua close shockwave w/ 4 mist blooms + sleek advancing ground wave
         .{
             .cast = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.62, .dur = 0.20, .tex = "briar_vine", .col = .b, .col2 = .d, .k = 1.0, .a = 0.76, .toon = true },
+                .{ .what = .sprite, .pt = .grip, .r = 0.42, .dur = 0.34, .tex = "forest_dust", .col = .a, .col2 = .b, .pal = .spectral, .pal2 = .aqua, .k = 1.05, .a = 0.62, .toon = true },
+                .{ .what = .sprite, .pt = .off_grip, .r = 0.38, .dur = 0.34, .tex = "forest_dust", .col = .a, .col2 = .b, .pal = .spectral, .pal2 = .aqua, .k = 1.05, .a = 0.58, .toon = true },
             },
             .release = .{
-                .{ .what = .fissure, .r = 2.1, .fwd = 1.5, .dur = 0.55, .col = .b, .k = 1.0, .a = 0.76 },
-                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.8, .h = 0.65, .fwd = 1.2, .dur = 0.32, .tex = "briar_vine", .mask = "sap_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.04, .a = 0.82, .ink = true, .toon = true, .ramp = .strike },
-                .{ .what = .emit, .pk = .sliver, .count = 12, .fwd = 1.4, .speed = .{ 2.8, 5.8 }, .jitter = 0.46, .s0 = 0.24, .s1 = 0.08, .tex = "briar_vine", .col = .b, .col2 = .a, .k = 1.0, .a = 0.76 },
+                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 1.85, .h = 0.78, .dur = 0.22, .tex = "root_wave", .mask = "sap_flow", .distort = true, .ink = false, .toon = true, .col = .a, .col2 = .c, .pal = .sprout, .pal2 = .spectral, .k = 1.06, .a = 0.60, .ramp = .strike, .shake = 0.26 },
+                .{ .what = .fissure, .at = 0.02, .r = 2.6, .fwd = 1.4, .dur = 0.45, .col = .a, .pal = .aqua, .k = 1.05, .a = 0.72 },
+                .{ .what = .emit, .at = 0.02, .pk = .sliver, .count = 10, .fwd = 1.2, .r = 1.6, .speed = .{ 2.8, 5.8 }, .up_vel = 2.4, .grav = 6.5, .jitter = 0.55, .s0 = 0.20, .s1 = 0.07, .tex = "bark_splinter", .col = .d, .col2 = .b, .pal = .ink, .pal2 = .sand, .k = 0.62, .a = 0.88 },
+                .{ .what = .light, .pt = .ground, .fwd = 1.2, .up = 0.9, .r = 4.6, .dur = 0.26, .col = .a, .pal = .spectral, .k = 1.10 },
             },
+            .proj = .{ .tex = "root_wave", .mask = "sap_flow", .shell_kind = .wave_barrel, .fly_h = 0.0, .r = 0.85, .h = 0.68, .spin = 0.0, .ink = false, .toon = true, .distort = true, .col = .a, .col2 = .c, .pal = .aqua, .pal2 = .ice, .k = 1.20, .a = 0.88, .trail_w = 0.70, .trail_l = 1.3, .trail_pal = .aqua, .emit_pk = .smoke, .emit_tex = "forest_dust", .emit_count = 3, .emit_span = 0.55, .emit_size = 0.30, .emit_add = 0.0 },
             .area = .{
-                .{ .what = .stamp, .r = 1.0, .r_mul = 0.88, .dur = 0.60, .tex = "grove_sigil", .col = .b, .k = 0.96, .a = 0.70, .toon = true, .ramp = .mark },
-            },
-        },
-        .{
-            .cast = .{
-                .{ .what = .afterimage, .after_count = 3, .dur = 0.38, .col = .b, .k = 1.0, .a = 0.76 },
-                .{ .what = .emit, .pk = .smoke, .count = 8, .speed = .{ 1.5, 3.4 }, .jitter = 0.50, .s0 = 0.28, .s1 = 0.42, .tex = "sapling_bloom", .col = .b, .col2 = .d, .k = 0.94, .a = 0.66, .ramp = .smoke },
-            },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .ring_band, .pt = .ground, .r = 1.1, .h = 0.8, .dur = 0.35, .tex = "briar_vine", .col = .b, .col2 = .a, .k = 1.02, .a = 0.78, .ink = true, .toon = true },
+                .{ .what = .flash, .pt = .ground, .up = 0.45, .r = 1.25, .dur = 0.18, .col = .c, .pal = .moon, .k = 1.22, .a = 0.86 },
+                .{ .what = .stamp, .dk = .disc, .r = 0.0, .r_mul = 0.86, .dur = 0.50, .col = .d, .a = 0.46, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .r = 0.0, .r_mul = 0.82, .dur = 0.46, .tex = "bramble_slam", .col = .a, .col2 = .d, .pal = .spectral, .pal2 = .ink, .k = 0.92, .a = 0.60, .toon = true, .ramp = .mark },
+                .{ .what = .shock, .at = 0.02, .r = 2.2, .dur = 0.24, .col = .a, .pal = .sprout, .k = 1.06, .a = 0.68 },
+                .{ .what = .emit, .at = 0.01, .pk = .smoke, .radial = true, .ring_r_mul = 0.66, .count = 4, .rot_rel = 0.78, .speed = .{ 1.2, 2.0 }, .up_vel = 0.5, .s0 = 0.48, .s1 = 0.82, .add = 1.0, .tex = "forest_dust", .col = .a, .col2 = .c, .pal = .sprout, .pal2 = .aqua, .k = 1.12, .a = 0.78, .ramp = .bloom },
+                .{ .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .count = 10, .jitter = 0.50, .speed = .{ 1.6, 3.4 }, .s0 = 0.34, .s1 = 0.58, .add = 0, .tex = "forest_dust", .col = .d, .col2 = .a, .pal = .ink, .pal2 = .spectral, .k = 0.86, .a = 0.74, .ramp = .smoke },
+                .{ .what = .emit, .at = 0.03, .pk = .glow, .radial = true, .count = 8, .jitter = 0.35, .speed = .{ 1.8, 3.8 }, .up_vel = 1.8, .grav = 5.0, .s0 = 0.13, .s1 = 0.04, .tex = "sap_mote", .col = .a, .col2 = .c, .pal = .sprout, .pal2 = .moon, .k = 1.12, .a = 0.80 },
             },
             .on_hit = .{
-                .{ .what = .stamp, .r = 1.05, .dur = 0.65, .tex = "grove_sigil", .col = .b, .k = 0.98, .a = 0.72, .toon = true, .ramp = .mark },
-                .{ .what = .shell, .shell_kind = .pillar, .r = 0.85, .h = 1.8, .dur = 0.40, .tex = "briar_vine", .col = .b, .col2 = .d, .k = 1.0, .a = 0.78, .ink = true, .toon = true },
+                .{ .what = .sprite, .pt = .chest, .r = 0.64, .dur = 0.20, .tex = "thorn_hit", .col = .a, .col2 = .c, .pal = .aqua, .pal2 = .moon, .k = 1.12, .a = 0.82, .toon = true },
             },
         },
+        // W: 扭曲突刺 (Twisted Advance) — windup == 0 -> empty .release; root vortex dash handled by live_vfx -> tight emerge burst + root cage via live_vfx
         .{
             .cast = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.55, .dur = 0.18, .tex = "sapling_bloom", .col = .b, .col2 = .a, .k = 1.0, .a = 0.76, .toon = true },
+                .{ .what = .stamp, .dk = .disc, .r = 0.85, .dur = 0.28, .col = .d, .a = 0.48, .add = 0, .height = 0.05 },
+                .{ .what = .emit, .pk = .smoke, .radial = true, .count = 8, .jitter = 0.35, .speed = .{ 1.2, 2.8 }, .s0 = 0.32, .s1 = 0.52, .add = 0, .tex = "forest_dust", .col = .d, .col2 = .a, .pal = .ink, .pal2 = .spectral, .k = 0.86, .a = 0.76, .ramp = .smoke },
             },
-            .proj = .{ .tex = "sapling_bloom", .mask = "sap_mask", .shell_kind = .sphere, .r = 0.46, .h = 0.85, .spin = 3.2, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.44, .trail_l = 1.3 },
+            .release = .{},
             .area = .{
-                .{ .what = .stamp, .r = 1.0, .r_mul = 0.90, .dur = 0.65, .tex = "grove_sigil", .col = .b, .k = 0.98, .a = 0.72, .toon = true, .ramp = .mark },
-                .{ .what = .emit, .pk = .smoke, .count = 10, .speed = .{ 1.8, 4.0 }, .jitter = 0.52, .s0 = 0.28, .s1 = 0.44, .tex = "sapling_bloom", .col = .b, .col2 = .a, .k = 0.96, .a = 0.68, .ramp = .smoke },
-                .{ .what = .shock, .r = 2.4, .dur = 0.32, .col = .b, .k = 1.0, .a = 0.74 },
+                .{ .what = .flash, .pt = .ground, .up = 0.55, .r = 0.95, .dur = 0.18, .col = .a, .pal = .sprout, .k = 1.12, .a = 0.76 },
+                .{ .what = .stamp, .dk = .disc, .r = 0.95, .dur = 0.44, .col = .d, .a = 0.42, .add = 0, .height = 0.05 },
+                .{ .what = .shock, .at = 0.01, .r = 1.35, .dur = 0.22, .col = .a, .pal = .spectral, .k = 1.04, .a = 0.58 },
+                .{ .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .count = 8, .jitter = 0.35, .speed = .{ 1.2, 2.6 }, .s0 = 0.30, .s1 = 0.52, .add = 0, .tex = "forest_dust", .col = .d, .col2 = .a, .pal = .ink, .pal2 = .spectral, .k = 0.84, .a = 0.68, .ramp = .smoke },
+                .{ .what = .emit, .at = 0.02, .pk = .sliver, .radial = true, .count = 8, .speed = .{ 1.8, 4.0 }, .up_vel = 1.6, .grav = 5.0, .s0 = 0.16, .s1 = 0.05, .tex = "bark_splinter", .col = .b, .col2 = .d, .pal = .sand, .pal2 = .ink, .k = 0.58, .a = 0.84 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.58, .dur = 0.18, .tex = "thorn_hit", .col = .a, .col2 = .c, .pal = .spectral, .pal2 = .moon, .k = 1.08, .a = 0.78, .toon = true },
             },
         },
+        // E: 滚动荆棘 (Sapling Toss) — high-arcing earthy sapling w/ sleek teal arc -> landing dirt puff (var 1) -> volumetric emerald+soot burst (var 0/2)
         .{
             .cast = .{
-                .{ .what = .fissure, .r = 2.6, .fwd = 1.2, .dur = 0.60, .col = .b, .k = 0.98, .a = 0.74 },
-                .{ .what = .shell, .shell_kind = .curtain, .r = 2.6, .h = 2.2, .fwd = 1.6, .dur = 0.50, .tex = "nature_wall", .mask = "sap_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.02, .a = 0.80, .ink = true, .toon = true },
+                .{ .what = .sprite, .pt = .grip, .r = 0.44, .dur = 0.22, .tex = "sapling_lotus", .col = .b, .col2 = .a, .pal = .venom, .pal2 = .aqua, .k = 1.04, .a = 0.78, .toon = true },
+            },
+            .release = .{},
+            .proj = .{ .tex = "sapling_lotus", .mask = "sap_flow", .shell_kind = .sphere, .follow_arc = true, .fly_h = 0.55, .r = 0.28, .h = 0.28, .spin = 5.4, .ink = true, .toon = true, .distort = false, .col = .b, .col2 = .a, .pal = .sand, .pal2 = .venom, .k = 0.64, .a = 0.96, .trail_strip = false, .curve_trail = true, .trail_w = 0.16, .trail_pal = .aqua, .trail_pal2 = .ice, .emit_pk = .glow, .emit_tex = "sap_mote", .emit_count = 1, .emit_size = 0.12 },
+            .proj_variants = .{
+                .{ .tex = "sapling_lotus", .mask = "sap_flow", .shell_kind = .sphere, .follow_arc = true, .fly_h = 0.55, .r = 0.34, .h = 0.34, .spin = 6.2, .ink = true, .toon = true, .distort = false, .col = .a, .col2 = .c, .pal = .venom, .pal2 = .ember, .k = 0.92, .a = 0.96, .trail_strip = false, .curve_trail = true, .trail_w = 0.20, .trail_pal = .venom, .trail_pal2 = .aqua, .emit_pk = .spark, .emit_tex = "sap_mote", .emit_count = 2, .emit_size = 0.14 },
+            },
+            .area = .{
+                // Variant 1: Sapling landing dirt puff
+                .{ .when_variant = 1, .what = .stamp, .dk = .disc, .r = 0.78, .dur = 0.32, .col = .d, .a = 0.40, .add = 0, .height = 0.05 },
+                .{ .when_variant = 1, .what = .emit, .pk = .smoke, .radial = true, .count = 8, .jitter = 0.28, .speed = .{ 0.8, 2.0 }, .s0 = 0.26, .s1 = 0.44, .add = 0, .tex = "forest_dust", .col = .d, .col2 = .b, .pal = .ink, .pal2 = .sand, .k = 0.65, .a = 0.72, .ramp = .smoke },
+                .{ .when_variant = 1, .what = .ripple, .at = 0.01, .r = 0.82, .dur = 0.24, .col = .a, .pal = .spectral, .k = 0.96, .a = 0.54 },
+                // Variant 0: Normal sapling explosion (mint-white core flash + volumetric emerald/charcoal spore cloud + leaf flecks; no flat lotus mandala)
+                .{ .when_variant = 0, .what = .flash, .pt = .ground, .up = 0.55, .r = 1.45, .dur = 0.20, .col = .c, .pal = .moon, .k = 1.28, .a = 0.92 },
+                .{ .when_variant = 0, .what = .stamp, .dk = .disc, .r = 0.0, .r_mul = 0.74, .dur = 0.56, .col = .d, .a = 0.44, .add = 0, .height = 0.05 },
+                .{ .when_variant = 0, .what = .shock, .at = 0.02, .r = 2.0, .dur = 0.24, .col = .a, .pal = .venom, .k = 1.04, .a = 0.60 },
+                .{ .when_variant = 0, .what = .emit, .at = 0.01, .pk = .smoke, .radial = true, .count = 10, .jitter = 0.34, .speed = .{ 1.2, 2.8 }, .up_vel = 0.8, .s0 = 0.42, .s1 = 0.80, .add = 0, .tex = "forest_dust", .col = .a, .col2 = .d, .pal = .venom, .pal2 = .ink, .k = 0.96, .a = 0.84, .ramp = .smoke },
+                .{ .when_variant = 0, .what = .emit, .at = 0.03, .pk = .smoke, .radial = true, .count = 10, .jitter = 0.44, .speed = .{ 1.4, 3.4 }, .up_vel = 0.6, .s0 = 0.38, .s1 = 0.74, .add = 0, .tex = "forest_dust", .col = .d, .col2 = .a, .pal = .ink, .pal2 = .spectral, .k = 0.86, .a = 0.78, .ramp = .smoke },
+                .{ .when_variant = 0, .what = .emit, .at = 0.02, .pk = .sliver, .radial = true, .count = 12, .jitter = 0.32, .speed = .{ 2.4, 5.2 }, .up_vel = 2.4, .grav = 5.5, .s0 = 0.16, .s1 = 0.05, .tex = "bark_splinter", .col = .a, .col2 = .c, .pal = .venom, .pal2 = .sprout, .k = 1.08, .a = 0.88 },
+                // Variant 2: Brush-empowered sapling explosion (larger emerald-amber spore cloud + dense soot)
+                .{ .when_variant = 2, .what = .flash, .pt = .ground, .up = 0.65, .r = 1.75, .dur = 0.22, .col = .c, .pal = .moon, .k = 1.36, .a = 0.94 },
+                .{ .when_variant = 2, .what = .stamp, .dk = .disc, .r = 0.0, .r_mul = 0.84, .dur = 0.64, .col = .d, .a = 0.50, .add = 0, .height = 0.05 },
+                .{ .when_variant = 2, .what = .shock, .at = 0.02, .r = 2.4, .dur = 0.28, .col = .a, .pal = .venom, .k = 1.12, .a = 0.68 },
+                .{ .when_variant = 2, .what = .emit, .at = 0.01, .pk = .smoke, .radial = true, .count = 12, .jitter = 0.40, .speed = .{ 1.4, 3.2 }, .up_vel = 0.9, .s0 = 0.46, .s1 = 0.86, .add = 0, .tex = "forest_dust", .col = .a, .col2 = .d, .pal = .venom, .pal2 = .ink, .k = 1.02, .a = 0.86, .ramp = .smoke },
+                .{ .when_variant = 2, .what = .emit, .at = 0.03, .pk = .smoke, .radial = true, .count = 12, .jitter = 0.50, .speed = .{ 1.6, 3.8 }, .up_vel = 0.7, .s0 = 0.42, .s1 = 0.80, .add = 0, .tex = "forest_dust", .col = .d, .col2 = .a, .pal = .ink, .pal2 = .venom, .k = 0.88, .a = 0.82, .ramp = .smoke },
+                .{ .when_variant = 2, .what = .emit, .at = 0.02, .pk = .sliver, .radial = true, .count = 16, .jitter = 0.38, .speed = .{ 2.8, 5.8 }, .up_vel = 2.8, .grav = 5.5, .s0 = 0.18, .s1 = 0.05, .tex = "bark_splinter", .col = .a, .col2 = .c, .pal = .venom, .pal2 = .ember, .k = 1.16, .a = 0.90 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.64, .dur = 0.20, .tex = "thorn_hit", .col = .a, .col2 = .c, .pal = .venom, .pal2 = .moon, .k = 1.12, .a = 0.84, .toon = true },
+            },
+        },
+        // R: 自然之力 (Nature's Grasp) — 5 clearly separated dark-wood bramble arches (.wave_barrel) wrapped in soft aqua mist + tight root snare on hit
+        .{
+            .cast = .{
+                .{ .what = .stamp, .dk = .strip, .r = 3.0, .h = 1.2, .fwd = -0.4, .dur = 0.42, .col = .d, .a = 0.44, .add = 0, .height = 0.05 },
+                .{ .what = .fissure, .r = 2.4, .fwd = 0.4, .dur = 0.44, .col = .a, .pal = .spectral, .k = 0.96, .a = 0.68 },
+                .{ .what = .light, .pt = .ground, .fwd = 0.6, .up = 1.1, .r = 5.5, .dur = 0.42, .col = .a, .pal = .aqua, .k = 1.06 },
             },
             .release = .{
-                .{ .what = .emit, .pk = .sliver, .count = 16, .fwd = 1.8, .r = 1.4, .speed = .{ 2.8, 6.2 }, .jitter = 0.55, .s0 = 0.26, .s1 = 0.10, .tex = "briar_vine", .col = .b, .col2 = .a, .k = 1.02, .a = 0.76, .shake = 0.30 },
+                .{ .what = .emit, .at = 0.02, .pk = .sliver, .count = 14, .fwd = -0.4, .r = 2.2, .speed = .{ 2.2, 5.0 }, .up_vel = 2.0, .grav = 5.5, .jitter = 0.65, .s0 = 0.22, .s1 = 0.08, .tex = "bark_splinter", .col = .b, .col2 = .d, .pal = .sand, .pal2 = .ink, .k = 0.56, .a = 0.86 },
+                .{ .what = .emit, .at = 0.04, .pk = .smoke, .count = 10, .fwd = -0.4, .r = 2.4, .speed = .{ 1.2, 2.8 }, .s0 = 0.36, .s1 = 0.62, .add = 0, .tex = "forest_dust", .col = .d, .col2 = .a, .pal = .ink, .pal2 = .spectral, .k = 0.86, .a = 0.72, .ramp = .smoke },
             },
-            .field = .{ .tex = "nature_wall", .mask = "sap_mask", .shell_kind = .curtain, .ground_tex = "grove_sigil", .h = 2.4, .spin = 0.35, .scroll = .{ 1.1, 0.35 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
+            .proj = .{ .tex = "nature_wall", .mask = "sap_flow", .shell_kind = .wave_barrel, .fly_h = 0.0, .r = 0.38, .h = 1.18, .spin = 0.0, .ink = true, .dark_core = true, .toon = true, .distort = true, .col = .b, .col2 = .d, .pal = .sand, .pal2 = .ink, .k = 0.56, .a = 0.96, .trail_strip = false, .emit_pk = .smoke, .emit_tex = "forest_dust", .emit_count = 2, .emit_span = 0.24, .emit_size = 0.32, .emit_add = 0.0 },
+            .proj_variants = .{
+                .{ .tex = "root_wave", .mask = "sap_flow", .shell_kind = .wave_barrel, .fly_h = 0.0, .r = 0.45, .h = 1.30, .spin = 0.0, .ink = false, .toon = true, .distort = true, .col = .a, .col2 = .c, .pal = .aqua, .pal2 = .ice, .k = 1.02, .a = 0.42, .trail_w = 0.34, .trail_l = 1.15, .trail_pal = .aqua, .emit_pk = .glow, .emit_tex = "sap_mote", .emit_count = 2, .emit_span = 0.28, .emit_size = 0.16, .emit_add = 0.75 },
+            },
             .area = .{
-                .{ .what = .stamp, .r = 1.0, .r_mul = 0.92, .dur = 0.80, .tex = "grove_sigil", .col = .b, .k = 0.98, .a = 0.72, .toon = true, .ramp = .mark },
+                // Variant 1: Initial subtle ground surge behind Maokai
+                .{ .when_variant = 1, .what = .shock, .r = 2.4, .dur = 0.28, .col = .a, .pal = .spectral, .k = 0.98, .a = 0.44 },
+                .{ .when_variant = 1, .what = .stamp, .dk = .strip, .r = 1.1, .h = 3.2, .fwd = -1.2, .dur = 0.52, .col = .d, .a = 0.38, .add = 0, .height = 0.05 },
+                // Variant 0: Per-lane root impact when a wave strikes an enemy hero (live_vfx draws the persistent snare cage)
+                .{ .when_variant = 0, .what = .flash, .pt = .ground, .up = 0.65, .r = 1.05, .dur = 0.18, .col = .c, .pal = .moon, .k = 1.18, .a = 0.82 },
+                .{ .when_variant = 0, .what = .stamp, .dk = .disc, .r = 1.05, .dur = 0.56, .col = .d, .a = 0.44, .add = 0, .height = 0.05 },
+                .{ .when_variant = 0, .what = .shock, .at = 0.01, .r = 1.45, .dur = 0.22, .col = .a, .pal = .aqua, .k = 1.04, .a = 0.56 },
+                .{ .when_variant = 0, .what = .emit, .at = 0.02, .pk = .sliver, .radial = true, .count = 10, .speed = .{ 2.0, 4.4 }, .up_vel = 1.8, .grav = 5.0, .s0 = 0.18, .s1 = 0.06, .tex = "bark_splinter", .col = .b, .col2 = .d, .pal = .sand, .pal2 = .ink, .k = 0.58, .a = 0.86 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.64, .dur = 0.20, .tex = "thorn_hit", .col = .a, .col2 = .c, .pal = .aqua, .pal2 = .moon, .k = 1.10, .a = 0.82, .toon = true },
             },
         },
     },
-    .hit = .{ .tex = "thorn_hit", .slash_tex = "briar_vine", .scale = 1.15, .toon = true, .col = .b },
+    .hit = .{ .tex = "thorn_hit", .slash_tex = "sap_crescent", .scale = 1.15, .toon = true, .col = .a },
 }

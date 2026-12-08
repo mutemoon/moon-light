@@ -1,5 +1,6 @@
 //! Evelynn, Agony's Embrace — camouflaged AP assassin with Allure charm and Last Caress execute.
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 const data = c.data;
 const comp = c.comp;
 const Game = c.Game;
@@ -170,10 +171,105 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
     breakShade(g, e, h);
 }
 
+const q_spike_speed: f32 = 2600;
+const q_mark_val_min: f32 = 0.5;
+const q_mark_val_max: f32 = 3.5;
+const w_mark_val_min: f32 = 9.5;
+const w_mark_val_max: f32 = 20.5;
+const w_mark_cooking: f32 = 10.0;
+const w_mark_cooked: f32 = 20.0;
+const r_exec_val_min: f32 = 29.5;
+const r_exec_val_max: f32 = 30.5;
+const r_exec_val: f32 = 30.0;
+
+fn syncMarkerBuff(g: *Game, src: Entity, dst: Entity, val_min: f32, val_max: f32, new_val: f32, time_rem: f32, fill_dur: f32) void {
+    if (dst.isNone()) return;
+    const b = g.w.get(dst, .buffs) orelse return;
+    var updated = false;
+    var cleared = false;
+    for (&b.list) |*x| {
+        if (x.kind == .stats and x.src.eql(src) and x.value >= val_min and x.value <= val_max) {
+            if (new_val <= 0 or time_rem <= 0) {
+                x.* = .{};
+                cleared = true;
+            } else if (!updated) {
+                x.value = new_val;
+                x.time = time_rem;
+                x.dur = fill_dur;
+                updated = true;
+            } else {
+                x.* = .{};
+                cleared = true;
+            }
+        }
+    }
+    if (cleared) b.settle();
+    if (new_val > 0 and time_rem > 0 and !updated) {
+        b.add(.{ .kind = .stats, .value = new_val, .time = time_rem, .dur = fill_dur, .src = src });
+    }
+}
+
+fn computeBackBlinkDest(g: *Game, e: Entity, p: Vec2, dir: Vec2) Vec2 {
+    const back_dir = dir.mul(-1.0);
+    var dist = r_back_blink;
+    while (dist > 0 and !g.nav.walkable(p.add(back_dir.mul(dist)))) dist -= 25.0;
+    const raw = if (dist > 0) p.add(back_dir.mul(dist)) else p;
+    return c.kits.clampPos(g, e, g.nav.snap(raw));
+}
+
+fn resolveWhiplashImpact(g: *Game, e: Entity, h: *comp.Hero) void {
+    const d = c.dyn(h);
+    if (d.u[5] == 0) return;
+    const empowered = d.u[5] == 2;
+    const tgt = d.ent[1];
+    const rank = @max(1, d.u[6]);
+    d.u[5] = 0;
+    d.ent[1] = .none;
+    d.f[5] = 0;
+
+    const p = c.posOf(g, e);
+    const e_abi = &data.hero(h.kind).abilities[2];
+    const st = g.w.get(e, .stats).?.*;
+    const face = if (g.w.get(e, .pos)) |pos| pos.face else 0.0;
+    const alive_tgt = g.aliveUnit(tgt);
+    const hit_p = if (alive_tgt != null) c.posOf(g, tgt) else p.add(Vec2.fromAngle(face).mul(70.0));
+    const dir = if (alive_tgt != null and hit_p.dist(p) > 1.0) c.dirTo(p, hit_p) else Vec2.fromAngle(face);
+
+    const r_idx: f32 = @floatFromInt(rank -| 1);
+    const base = if (empowered) (85.0 + 35.0 * r_idx) else (60.0 + 30.0 * r_idx);
+    const pct = if (empowered)
+        (0.04 + 0.025 * (st.ap / 100.0))
+    else
+        (0.03 + 0.015 * (st.ap / 100.0));
+
+    g.emit(.{ .area = .{ .p = hit_p, .dir = dir.angle(), .radius = 160, .a = e_abi, .src = e, .variant = if (empowered) 2 else 1 } });
+
+    if (alive_tgt) |tu| {
+        if (!tu.kind.structure() and !c.kits.realmIsolated(g, e, tgt)) {
+            const thp = g.w.get(tgt, .health).?;
+            var hp_dmg = thp.max * pct;
+            if (tu.kind.wild()) hp_dmg = @min(hp_dmg, 450.0);
+            g.hit(.{ .src = e, .dst = tgt, .amount = base + hp_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = e_abi.style });
+        }
+    }
+    if (empowered) {
+        const swept = c.effect.queryRect(g, e, c.teamOf(g, e), p, dir.angle(), e_emp_range, 75.0, .{ .exclude = tgt });
+        for (swept.slice()) |dst| {
+            if (c.kits.realmIsolated(g, e, dst)) continue;
+            const dhp = g.w.get(dst, .health).?;
+            const du = g.w.get(dst, .unit).?;
+            var hp_dmg = dhp.max * pct;
+            if (du.kind.wild()) hp_dmg = @min(hp_dmg, 450.0);
+            g.hit(.{ .src = e, .dst = dst, .amount = base + hp_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = e_abi.style });
+        }
+    }
+}
+
 pub fn onDeath(g: *Game, e: Entity, h: *comp.Hero) void {
-    _ = g;
-    _ = e;
-    c.dyn(h).* = .{};
+    const d = c.dyn(h);
+    syncMarkerBuff(g, e, d.ent[0], q_mark_val_min, q_mark_val_max, 0, 0, 0);
+    syncMarkerBuff(g, e, d.ent[2], w_mark_val_min, w_mark_val_max, 0, 0, 0);
+    d.* = .{};
 }
 
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
@@ -181,6 +277,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const u = g.w.get(e, .unit).?;
     const hp = g.w.get(e, .health).?;
     const st = g.w.get(e, .stats).?.*;
+    const p = c.posOf(g, e);
 
     // Initialize out-of-combat timer once on spawn.
     if (d.u[7] == 0) {
@@ -188,14 +285,82 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         d.f[4] = shade_delay;
     }
 
-    // Decay post-R untargetable tail.
+    // Emit windup telegraphs on the first active windup tick for Q, E, and R.
+    if (h.cast.slot < 4 and h.cast.t > 0) {
+        if (d.u[4] != h.cast.slot + 1) {
+            d.u[4] = h.cast.slot + 1;
+            const dir = c.dirTo(p, h.cast.at);
+            const ang = dir.angle();
+            const dur = h.cast.t + c.dt;
+            switch (h.cast.slot) {
+                0 => {
+                    const q_abi = &def.abilities[0];
+                    const start = p.add(dir.mul(u.radius));
+                    g.fx(start, .{
+                        .kind = .telegraph_rect,
+                        .dur = dur,
+                        .radius = q_dart_range,
+                        .width = q_abi.radius,
+                        .dir = ang,
+                        .to = start.add(dir.mul(q_dart_range)),
+                        .team = u.team,
+                        .color = style.vfx_pal.rose,
+                    });
+                },
+                2 => {
+                    const reach_r: f32 = if (d.u[3] != 0) e_emp_range else e_range;
+                    const half_w: f32 = if (d.u[3] != 0) 75.0 else 50.0;
+                    g.fx(p, .{
+                        .kind = .telegraph_rect,
+                        .dur = dur,
+                        .radius = reach_r,
+                        .width = half_w,
+                        .dir = ang,
+                        .to = p.add(dir.mul(reach_r)),
+                        .team = u.team,
+                        .color = style.vfx_pal.shadow,
+                    });
+                },
+                3 => {
+                    g.fx(p, .{
+                        .kind = .telegraph_cone,
+                        .dur = dur,
+                        .radius = r_range,
+                        .width = r_half_angle,
+                        .dir = ang,
+                        .team = u.team,
+                        .color = style.vfx_pal.shadow,
+                    });
+                    const dest = computeBackBlinkDest(g, e, p, dir);
+                    g.emit(.{ .area = .{ .p = dest, .dir = ang, .radius = 85.0, .a = &def.abilities[3], .src = e, .variant = 3 } });
+                    d.f[6] = dur;
+                },
+                else => {},
+            }
+        }
+    } else {
+        d.u[4] = 0;
+    }
+
+    // Decay R shadow windup and post-R untargetable tail.
+    if (d.f[6] > 0) d.f[6] = @max(0.0, d.f[6] - c.dt);
     if (d.f[3] > 0) d.f[3] = @max(0.0, d.f[3] - c.dt);
+
+    // Resolve E Whiplash impact on dash arrival.
+    if (d.u[5] > 0) {
+        d.f[5] -= c.dt;
+        const mv = g.w.get(e, .mover).?;
+        if (mv.dash_t <= 0 or d.f[5] <= 0) {
+            resolveWhiplashImpact(g, e, h);
+        }
+    }
 
     // Tick Q recast window and mark timer.
     _ = d.recast.tick(c.dt);
     if (d.f[0] > 0) {
         d.f[0] -= c.dt;
         if (d.f[0] <= 0 or g.aliveUnit(d.ent[0]) == null) {
+            syncMarkerBuff(g, e, d.ent[0], q_mark_val_min, q_mark_val_max, 0, 0, 0);
             d.ent[0] = .none;
             d.u[0] = 0;
             d.f[0] = 0;
@@ -212,16 +377,38 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     // Tick W Allure curse timer.
     if (d.u[2] > 0) {
         if (g.aliveUnit(d.ent[2]) == null) {
+            syncMarkerBuff(g, e, d.ent[2], w_mark_val_min, w_mark_val_max, 0, 0, 0);
             d.ent[2] = .none;
             d.u[2] = 0;
             d.f[2] = 0;
         } else {
+            const prev_t = d.f[2];
             d.f[2] += c.dt;
+            if (prev_t < w_cook_time and d.f[2] >= w_cook_time) {
+                const rem = @max(0.1, w_total_dur - d.f[2]);
+                syncMarkerBuff(g, e, d.ent[2], w_mark_val_min, w_mark_val_max, w_mark_cooked, rem, 0);
+                const tp = c.posOf(g, d.ent[2]);
+                const w_abi = &data.hero(h.kind).abilities[1];
+                g.emit(.{ .area = .{ .p = tp, .dir = c.dirTo(tp, p).angle(), .radius = 95.0, .a = w_abi, .src = e, .variant = 1 } });
+            }
             if (d.f[2] >= w_total_dur) {
+                syncMarkerBuff(g, e, d.ent[2], w_mark_val_min, w_mark_val_max, 0, 0, 0);
                 d.ent[2] = .none;
                 d.u[2] = 0;
                 d.f[2] = 0;
             }
+        }
+    }
+
+    // R Last Caress execute indicator (<30% HP enemy heroes while R is learned and ready).
+    if (h.rank[3] > 0 and h.cd[3] <= 0) {
+        var eq = g.w.query(&.{ .unit, .pos, .health, .buffs });
+        while (eq.next()) |row| {
+            const eu = row.get(.unit);
+            if (!eu.alive or eu.kind != .hero or eu.team == u.team or c.kits.realmIsolated(g, e, row.e)) continue;
+            const ehp = row.get(.health);
+            const in_exec = ehp.hp < ehp.max * 0.30 and row.get(.pos).p.dist(p) <= r_range * 2.5;
+            syncMarkerBuff(g, e, row.e, r_exec_val_min, r_exec_val_max, if (in_exec) r_exec_val else 0, 0.25, 0);
         }
     }
 
@@ -271,8 +458,24 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
     const st = g.w.get(e, .stats).?.*;
     const q_abi = &data.hero(h.kind).abilities[0];
     const dmg = q_abi.damage(h.rank[0], st);
-    g.emit(.{ .area = .{ .p = p, .dir = dir.angle(), .radius = q_spike_range, .a = q_abi, .src = e } });
-    _ = c.rectHit(g, e, p, dir.angle(), q_spike_range, 55, q_abi, dmg, .none, 0, 0);
+    const rad: f32 = if (g.w.get(e, .unit)) |u| u.radius else 0;
+    g.emit(.{ .area = .{ .p = p, .dir = dir.angle(), .radius = q_spike_range, .a = q_abi, .src = e, .variant = 1 } });
+    _ = c.projectile.spawnLinear(g, .{
+        .src = e,
+        .team = c.teamOf(g, e),
+        .start = p.add(dir.mul(rad * 0.4)),
+        .dir = dir,
+        .speed = q_spike_speed,
+        .range = q_spike_range,
+        .width = 55.0,
+        .dmg = dmg,
+        .dtype = q_abi.dtype,
+        .pierce = true,
+        .ability = q_abi,
+        .color = style.vfx_pal.rose,
+        .vfx_slot = 0,
+        .vfx_variant = 1,
+    });
     return true;
 }
 
@@ -288,9 +491,12 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
     if (d.u[2] > 0 and d.ent[2].eql(dst)) {
         const cooked = d.f[2] >= w_cook_time;
         const w_rank = d.u[2];
+        syncMarkerBuff(g, src, dst, w_mark_val_min, w_mark_val_max, 0, 0, 0);
         d.ent[2] = .none;
         d.u[2] = 0;
         d.f[2] = 0;
+        const w_abi = &data.hero(h.kind).abilities[1];
+        g.emit(.{ .area = .{ .p = c.posOf(g, dst), .dir = 0, .radius = 120.0, .a = w_abi, .src = src, .variant = if (cooked) 2 else 3 } });
         if (cooked) {
             const charm_dur = 1.25 + 0.25 * @as(f32, @floatFromInt(w_rank -| 1));
             _ = c.effect.applyCc(g, src, dst, .charm, charm_dur, 0);
@@ -312,6 +518,7 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
     // Q Hate Spike mark proc or initial dart marking.
     if (d.u[0] > 0 and d.ent[0].eql(dst) and d.f[0] > 0) {
         d.u[0] -= 1;
+        syncMarkerBuff(g, src, dst, q_mark_val_min, q_mark_val_max, @floatFromInt(d.u[0]), d.f[0], 0);
         if (d.u[0] == 0) {
             d.ent[0] = .none;
             d.f[0] = 0;
@@ -324,6 +531,11 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
         d.ent[0] = dst;
         d.u[0] = 3;
         d.f[0] = q_mark_dur;
+        syncMarkerBuff(g, src, dst, q_mark_val_min, q_mark_val_max, 3.0, q_mark_dur, 0);
+        const q_abi = &data.hero(h.kind).abilities[0];
+        const sp = c.posOf(g, src);
+        const dp = c.posOf(g, dst);
+        g.emit(.{ .area = .{ .p = dp, .dir = c.dirTo(sp, dp).angle(), .radius = 95.0, .a = q_abi, .src = src, .variant = 2 } });
     }
 }
 
@@ -369,7 +581,24 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.u[1] = 1;
             d.f[1] = 0.6;
             d.recast.arm(0, q_recast_win, 4);
-            _ = c.fireBolt(g, e, ctx.cursor, a, ctx.dmg, q_dart_speed, q_dart_range, a.radius, false);
+            const dir = c.dirTo(p, ctx.cursor);
+            const rad: f32 = if (g.w.get(e, .unit)) |u| u.radius else 0;
+            _ = c.projectile.spawnLinear(g, .{
+                .src = e,
+                .team = c.teamOf(g, e),
+                .start = p.add(dir.mul(rad)),
+                .dir = dir,
+                .speed = q_dart_speed,
+                .range = q_dart_range,
+                .width = a.radius,
+                .dmg = ctx.dmg,
+                .dtype = a.dtype,
+                .pierce = false,
+                .ability = a,
+                .color = style.vfx_pal.rose,
+                .vfx_slot = 0,
+                .vfx_variant = 0,
+            });
         },
         1 => {
             const tgt = findAllureTarget(g, e, p, ctx.cursor);
@@ -378,10 +607,14 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 h.mp = @min(ctx.stats.mp, h.mp + manaCost(h, 1));
                 return;
             }
+            if (!d.ent[2].isNone() and !d.ent[2].eql(tgt)) {
+                syncMarkerBuff(g, e, d.ent[2], w_mark_val_min, w_mark_val_max, 0, 0, 0);
+            }
             d.ent[2] = tgt;
             d.f[2] = 0;
             d.u[2] = ctx.spell.rank;
-            g.fx(c.posOf(g, tgt), .{ .kind = .ring, .dur = w_cook_time, .radius = 90, .color = a.color });
+            syncMarkerBuff(g, e, tgt, w_mark_val_min, w_mark_val_max, w_mark_cooking, w_cook_time + 0.05, w_cook_time + 0.05);
+            g.fx(c.posOf(g, tgt), .{ .kind = .telegraph_ring, .dur = w_cook_time, .radius = 95, .team = c.teamOf(g, e), .color = style.vfx_pal.shadow });
         },
         2 => {
             const empowered = d.u[3] != 0;
@@ -390,55 +623,46 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             var tgt = c.nearestHero(g, e, p, reach_r);
             if (tgt.isNone()) tgt = c.nearestEnemy(g, e, p, reach_r);
             const dash_to = if (!tgt.isNone()) c.posOf(g, tgt) else ctx.cursor;
-            _ = c.effect.dashUnit(g, e, .{
+            const dashed = c.effect.dashUnit(g, e, .{
                 .cursor = dash_to,
                 .range = reach_r,
-                .speed = 1500,
+                .speed = 1600,
                 .wall_mode = .cross_if_landable,
             });
-            if (!tgt.isNone()) {
-                const thp = g.w.get(tgt, .health).?;
-                const tu = g.w.get(tgt, .unit).?;
-                const r_idx: f32 = @floatFromInt(ctx.spell.rank -| 1);
-                const base = if (empowered) (85.0 + 35.0 * r_idx) else (60.0 + 30.0 * r_idx);
-                const pct = if (empowered)
-                    (0.04 + 0.025 * (ctx.stats.ap / 100.0))
-                else
-                    (0.03 + 0.015 * (ctx.stats.ap / 100.0));
-                var hp_dmg = thp.max * pct;
-                if (tu.kind.wild()) hp_dmg = @min(hp_dmg, 450.0);
-                g.hit(.{ .src = e, .dst = tgt, .amount = base + hp_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = a.style });
-            }
             if (g.w.get(e, .buffs)) |b| {
                 const ms_amt = 0.30 + 0.05 * @as(f32, @floatFromInt(ctx.spell.rank -| 1));
                 b.add(.{ .kind = .ms, .value = ms_amt, .time = 2.0 });
             }
+            d.u[5] = if (empowered) 2 else 1;
+            d.ent[1] = tgt;
+            d.u[6] = ctx.spell.rank;
+            d.f[5] = 0.35;
+            if (!dashed) {
+                resolveWhiplashImpact(g, e, h);
+            }
         },
         3 => {
+            d.f[6] = 0;
             const dir = c.dirTo(p, ctx.cursor);
             const angle = dir.angle();
             const targets = c.effect.queryCone(g, e, c.teamOf(g, e), p, angle, r_range, r_half_angle, .{});
-            g.emit(.{ .area = .{ .p = p, .dir = angle, .radius = r_range, .a = a, .src = e } });
+            g.emit(.{ .area = .{ .p = p, .dir = angle, .radius = r_range, .a = a, .src = e, .variant = 1 } });
             for (targets.slice()) |dst| {
                 if (c.kits.realmIsolated(g, e, dst)) continue;
+                syncMarkerBuff(g, e, dst, r_exec_val_min, r_exec_val_max, 0, 0, 0);
                 const thp = g.w.get(dst, .health).?;
                 const mult: f32 = if (thp.hp < thp.max * 0.30) 2.4 else 1.0;
                 g.hit(.{ .src = e, .dst = dst, .amount = ctx.dmg * mult, .dtype = .magic, .flags = .{ .ability = true }, .style = a.style });
             }
 
             // Blink backward 400 units away from cast direction.
-            const back_dir = dir.mul(-1.0);
-            var dist = r_back_blink;
-            while (dist > 0 and !g.nav.walkable(p.add(back_dir.mul(dist)))) dist -= 25.0;
-            const raw = if (dist > 0) p.add(back_dir.mul(dist)) else p;
-            const dest = c.kits.clampPos(g, e, g.nav.snap(raw));
+            const dest = computeBackBlinkDest(g, e, p, dir);
             const pos = g.w.get(e, .pos).?;
-            g.flash(pos.p, e, .blink);
             pos.p = dest;
             pos.prev = dest;
             if (g.w.get(e, .mover)) |m| c.movement.stop(m);
-            g.flash(dest, e, .blink);
-            d.f[3] = 0.15;
+            g.emit(.{ .area = .{ .p = dest, .dir = angle, .radius = 120.0, .a = a, .src = e, .variant = 2 } });
+            d.f[3] = 0.22;
         },
         else => {},
     }
@@ -489,22 +713,44 @@ test "evelynn kit mechanics: Demon Shade camouflage/regen, Q dart+3 spikes, W ch
     try c.std.testing.expectEqual(comp.Stealth.camouflage, g.w.get(p, .unit).?.stealth);
     try c.std.testing.expect(php.hp > 200);
 
-    // Test W Allure: cook >= 2.5s then hit with Q dart + 3 spikes -> charm + MR shred!
+    // Test W Allure: cook >= 2.5s then hit with Q dart + 3 spikes -> charm + MR shred + telegraphs!
     const foe_hp = g.w.get(foe, .health).?;
     const foe_mr0 = g.w.get(foe, .stats).?.mr;
     const hp0 = foe_hp.hp;
     g.command(p, .{ .cast = .{ .slot = 1, .at = spot.add(.{ .x = 400, .y = 0 }) } });
-    c.runSim(g, 2.8);
+    c.runSim(g, 0.25);
+    var saw_w_ring = false;
+    var fq_w = g.w.query(&.{.fx});
+    while (fq_w.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring) {
+        saw_w_ring = true;
+    };
+    try c.std.testing.expect(saw_w_ring);
+    var saw_w_fill_dur = false;
+    for (g.w.get(foe, .buffs).?.list) |bx| {
+        if (bx.kind == .stats and @abs(bx.value - w_mark_cooking) < 0.05 and bx.dur > 2.4 and bx.dur < 2.7) {
+            saw_w_fill_dur = true;
+        }
+    }
+    try c.std.testing.expect(saw_w_fill_dur);
+    c.runSim(g, 2.55);
     g.command(p, .{ .cast = .{ .slot = 0, .at = spot.add(.{ .x = 400, .y = 0 }) } });
+    c.runSim(g, 0.05);
+    var saw_q_rect = false;
+    var fq_q = g.w.query(&.{.fx});
+    while (fq_q.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect) {
+        saw_q_rect = true;
+    };
+    try c.std.testing.expect(saw_q_rect);
     c.runSim(g, 0.4);
     try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.charm));
     try c.std.testing.expect(g.w.get(foe, .stats).?.mr < foe_mr0);
-    // Fire 3 free Q recasts.
+    // Fire 3 free Q recasts and verify piercing spikes consume mark stacks.
     g.command(p, .{ .cast = .{ .slot = 0, .at = spot.add(.{ .x = 400, .y = 0 }) } });
     g.command(p, .{ .cast = .{ .slot = 0, .at = spot.add(.{ .x = 400, .y = 0 }) } });
     g.command(p, .{ .cast = .{ .slot = 0, .at = spot.add(.{ .x = 400, .y = 0 }) } });
-    g.tick();
+    c.runSim(g, 0.25);
     try c.std.testing.expect(foe_hp.hp < hp0);
+    try c.std.testing.expectEqual(@as(u8, 0), c.dyn(g.w.get(p, .hero).?).u[0]);
 
     // Test E Whiplash dash strike + MS burst.
     g.teleport(foe, c.posOf(g, p).add(.{ .x = 180, .y = 0 }));
@@ -515,7 +761,7 @@ test "evelynn kit mechanics: Demon Shade camouflage/regen, Q dart+3 spikes, W ch
     try c.std.testing.expect(foe_hp.hp < hp_before_e);
     try c.std.testing.expect(g.w.get(p, .buffs).?.has(.ms));
 
-    // Test R Last Caress execute (<30% HP -> 2.4x damage) + backward 400 blink.
+    // Test R Last Caress telegraph_cone + execute (<30% HP -> 2.4x damage) + backward 400 blink.
     foe_hp.hp = foe_hp.max * 0.25;
     const r_start = c.posOf(g, p);
     const foe_pos = r_start.add(.{ .x = 250, .y = 0 });
@@ -524,6 +770,12 @@ test "evelynn kit mechanics: Demon Shade camouflage/regen, Q dart+3 spikes, W ch
     g.command(p, .{ .cast = .{ .slot = 3, .at = foe_pos } });
     g.tick();
     try c.std.testing.expect(c.kits.untargetable(g, p));
+    var saw_r_cone = false;
+    var fq_r = g.w.query(&.{.fx});
+    while (fq_r.next()) |fr| if (fr.get(.fx).kind == .telegraph_cone) {
+        saw_r_cone = true;
+    };
+    try c.std.testing.expect(saw_r_cone);
     c.runSim(g, 0.5);
     try c.std.testing.expect(c.posOf(g, p).x < r_start.x - 300);
     try c.std.testing.expect(!g.w.get(foe, .unit).?.alive or foe_hp.hp < foe_hp.max * 0.15);

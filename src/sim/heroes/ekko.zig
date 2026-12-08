@@ -1,5 +1,6 @@
 //! Ekko, the Boy Who Shattered Time — mobile AP skirmisher/assassin with time-rewind ultimate.
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 const data = c.data;
 const comp = c.comp;
 const Game = c.Game;
@@ -18,9 +19,19 @@ const e_dash_range: f32 = 325;
 const e_dash_speed: f32 = 1150;
 const e_extra_range: f32 = 425;
 const e_buff_dur: f32 = 3.0;
-const r_sample_dt: f32 = 0.85;
+const r_sample_dt: f32 = 0.90;
 const r_radius: f32 = 375;
-const ring_slots: usize = 5;
+const ring_slots: usize = 4;
+const w_clone_tag: u8 = 1;
+const w_orb_cast_t: f32 = 0.65;
+const w_orb_flight_t: f32 = 1.10;
+const w_dome_ignite_t: f32 = 1.75;
+const w_orb_arc_h: f32 = 2.8;
+const flag_init: u8 = 0x80;
+const flag_w_orb: u8 = 0x40;
+const flag_q_tele: u8 = 0x20;
+const flag_w_dome: u8 = 0x10;
+const ring_idx_mask: u8 = 0x03;
 
 pub const def: data.HeroDef = .{
     .name = "Ekko",
@@ -177,25 +188,23 @@ pub fn onDeath(g: *Game, e: Entity, h: *comp.Hero) void {
 
 fn getRing(d: *const c.kits.DynState, idx: usize) Vec2 {
     return switch (idx % ring_slots) {
-        0 => d.pt[1],
-        1 => d.pt[2],
-        2 => d.pt[3],
-        3 => Vec2.init(d.f[8], d.f[9]),
-        4 => Vec2.init(d.f[10], d.f[11]),
+        0 => d.pt[2],
+        1 => d.pt[3],
+        2 => Vec2.init(d.f[8], d.f[9]),
+        3 => Vec2.init(d.f[10], d.f[11]),
         else => unreachable,
     };
 }
 
 fn setRing(d: *c.kits.DynState, idx: usize, p: Vec2) void {
     switch (idx % ring_slots) {
-        0 => d.pt[1] = p,
-        1 => d.pt[2] = p,
-        2 => d.pt[3] = p,
-        3 => {
+        0 => d.pt[2] = p,
+        1 => d.pt[3] = p,
+        2 => {
             d.f[8] = p.x;
             d.f[9] = p.y;
         },
-        4 => {
+        3 => {
             d.f[10] = p.x;
             d.f[11] = p.y;
         },
@@ -204,11 +213,42 @@ fn setRing(d: *c.kits.DynState, idx: usize, p: Vec2) void {
 }
 
 fn ensureRingInit(d: *c.kits.DynState, p: Vec2) void {
-    if ((d.u[7] & 0x80) != 0) return;
+    if ((d.u[7] & flag_init) != 0) return;
     for (0..ring_slots) |i| setRing(d, i, p);
-    d.u[7] = 0x80;
+    d.u[7] = flag_init;
     d.stacks.timer = r_sample_dt;
     d.recast.full_cd = 0;
+}
+
+fn ghostDest(d: *const c.kits.DynState) Vec2 {
+    const idx: usize = d.u[7] & ring_idx_mask;
+    const p0 = getRing(d, idx);
+    const p1 = getRing(d, (idx + 1) % ring_slots);
+    const frac = c.std.math.clamp(1.0 - d.stacks.timer / r_sample_dt, 0.0, 1.0);
+    return p0.lerp(p1, frac);
+}
+
+fn setPassiveMark(g: *Game, src: Entity, dst: Entity, stacks: u8) void {
+    const bf = g.w.get(dst, .buffs) orelse return;
+    var found: ?*comp.Buff = null;
+    for (&bf.list) |*x| {
+        if (x.kind == .stats and x.src.eql(src)) {
+            found = x;
+            break;
+        }
+    }
+    if (stacks > 0 and stacks < 3) {
+        const val: f32 = @floatFromInt(stacks);
+        if (found) |x| {
+            x.value = val;
+            x.time = 4.0;
+        } else {
+            bf.add(.{ .kind = .stats, .value = val, .time = 4.0, .src = src });
+        }
+    } else if (found) |x| {
+        x.* = .{};
+        bf.settle();
+    }
 }
 
 fn releasePendingQ(g: *Game, e: Entity, d: *c.kits.DynState) void {
@@ -216,12 +256,15 @@ fn releasePendingQ(g: *Game, e: Entity, d: *c.kits.DynState) void {
     while (q.next()) |r| {
         const p = r.get(.proj);
         if (!p.src.eql(e) or p.mode != .boomerang_back or p.speed > 0) continue;
+        p.no_collide = false;
         p.speed = q_snap_speed;
         p.width = 75;
         p.dmg = d.f[5];
         p.nhits = 0;
         p.hits = @splat(.none);
+        p.vfx_variant = 1;
     }
+    g.fields.clearSlot(g, e, 0);
     d.u[4] = 0;
     d.f[4] = 0;
 }
@@ -230,15 +273,42 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const d = c.dyn(h);
     const pos = g.w.get(e, .pos).?;
 
-    // Maintain 4s Chronobreak position ring buffer & recent damage decay.
+    // Maintain 4s Chronobreak position ring buffer & live interpolated timeline ghost at d.pt[1].
     ensureRingInit(d, pos.p);
     d.recast.full_cd = @max(0.0, d.recast.full_cd * (1.0 - c.dt * 0.25));
     d.stacks.timer -= c.dt;
     if (d.stacks.timer <= 0) {
         d.stacks.timer += r_sample_dt;
-        const idx: usize = d.u[7] & 0x07;
+        const idx: usize = d.u[7] & ring_idx_mask;
         setRing(d, idx, pos.p);
-        d.u[7] = 0x80 | @as(u8, @intCast((idx + 1) % ring_slots));
+        d.u[7] = (d.u[7] & ~ring_idx_mask) | @as(u8, @intCast((idx + 1) % ring_slots));
+    }
+    d.pt[1] = if (h.rank[3] > 0 and h.cd[3] <= 0) ghostDest(d) else .{};
+
+    // Emit short linear skillshot telegraph during Q windup.
+    if (h.cast.slot == 0 and h.cast.t > 0) {
+        if ((d.u[7] & flag_q_tele) == 0) {
+            d.u[7] |= flag_q_tele;
+            const q_abi = &data.hero(h.kind).abilities[0];
+            const dir = c.dirTo(pos.p, h.cast.at);
+            g.fx(pos.p, .{
+                .kind = .telegraph_rect,
+                .dur = h.cast.t + c.dt,
+                .radius = q_abi.range,
+                .width = q_abi.radius,
+                .dir = dir.angle(),
+                .to = pos.p.add(dir.mul(q_abi.range)),
+                .team = c.teamOf(g, e),
+                .color = style.vfx_pal.ice,
+            });
+        }
+    } else {
+        d.u[7] &= ~flag_q_tele;
+    }
+
+    // Cancel pending W hologram clone if W windup was interrupted.
+    if (h.cast.slot != 1 and d.u[6] == 0) {
+        c.summon.killOldest(g, e, w_clone_tag, 0);
     }
 
     // Decay passive stack / lockout timers.
@@ -246,6 +316,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         if (d.u[i] > 0) {
             d.f[i] -= c.dt;
             if (d.f[i] <= 0 or g.aliveUnit(d.ent[i]) == null) {
+                if (g.aliveUnit(d.ent[i]) != null) setPassiveMark(g, e, d.ent[i], 0);
                 d.ent[i] = .none;
                 d.u[i] = 0;
                 d.f[i] = 0;
@@ -256,27 +327,35 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     // Decay E empowered attack window.
     if (d.f[7] > 0) d.f[7] = @max(0.0, d.f[7] - c.dt);
 
-    // Handle Q Timewinder max-range 1.5s slowing field before snap-back.
-    if (d.u[4] == 1 or d.u[4] == 2) {
+    // Handle Q Timewinder max-range 1.5s slowing field before snap-back & catch.
+    if (d.u[4] >= 1 and d.u[4] <= 3) {
         var found_proj = false;
         var q = g.w.query(&.{ .proj, .pos });
+        const q_abi = &data.hero(h.kind).abilities[0];
         while (q.next()) |r| {
             const p = r.get(.proj);
-            if (!p.src.eql(e)) continue;
+            if (!p.src.eql(e) or p.vfx_slot == 1) continue;
             if (p.mode == .boomerang_out) {
                 found_proj = true;
                 break;
             }
             if (p.mode == .boomerang_back) {
                 found_proj = true;
+                if (d.u[4] == 3) break;
                 const proj_p = r.get(.pos).p;
                 if (d.u[4] == 1) {
                     d.u[4] = 2;
                     d.f[4] = q_field_dur;
                     p.speed = 0;
                     p.dmg = 0;
+                    p.no_collide = true;
                     p.nhits = @intCast(p.hits.len);
-                    g.fx(proj_p, .{ .kind = .ring, .dur = q_field_dur, .radius = q_field_radius, .color = data.hero(h.kind).color });
+                    g.fields.clearSlot(g, e, 0);
+                    if (g.fields.spawnGroundZone(e, c.teamOf(g, e), proj_p, q_field_radius, q_field_dur, 0, 0, .magic)) |fidx| {
+                        g.fields.list[fidx].slot = 0;
+                        g.fields.list[fidx].charge_dur = q_field_dur;
+                    }
+                    g.emit(.{ .area = .{ .p = proj_p, .dir = p.dir.angle(), .radius = q_field_radius, .a = q_abi, .src = e, .variant = 0 } });
                 } else {
                     const slow_amt = 0.40 + 0.05 * @as(f32, @floatFromInt(d.u[5] -| 1));
                     const targets = c.effect.queryCircle(g, e, c.teamOf(g, e), proj_p, q_field_radius, .{});
@@ -285,12 +364,16 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                     }
                     d.f[4] -= c.dt;
                     if (d.f[4] <= 0) {
+                        p.no_collide = false;
                         p.speed = q_snap_speed;
                         p.width = 75;
                         p.dmg = d.f[5];
                         p.nhits = 0;
                         p.hits = @splat(.none);
-                        d.u[4] = 0;
+                        p.vfx_variant = 1;
+                        g.fields.clearSlot(g, e, 0);
+                        g.emit(.{ .area = .{ .p = proj_p, .dir = p.dir.angle(), .radius = q_field_radius, .a = q_abi, .src = e, .variant = 1 } });
+                        d.u[4] = 3;
                         d.f[4] = 0;
                     }
                 }
@@ -298,15 +381,60 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             }
         }
         if (!found_proj) {
+            if (d.u[4] == 3) {
+                g.emit(.{ .area = .{ .p = pos.p, .dir = pos.face, .radius = 95, .a = q_abi, .src = e, .variant = 2 } });
+            }
+            g.fields.clearSlot(g, e, 0);
             d.u[4] = 0;
             d.f[4] = 0;
         }
     }
 
-    // Handle W Parallel Convergence delayed sphere.
+    // Handle W Parallel Convergence: hologram orb lob, 1.75s dome convergence, and 3s detonation.
     if (d.u[6] > 0) {
         d.f[6] -= c.dt;
-        const targets = c.effect.queryCircle(g, e, c.teamOf(g, e), d.pt[0], w_radius, .{});
+        const team = c.teamOf(g, e);
+        const w_abi = &data.hero(h.kind).abilities[1];
+
+        var clone_pos: ?Vec2 = null;
+        if (c.summon.findOwned(g, e, w_clone_tag)) |clone_e| {
+            if (g.w.get(clone_e, .order)) |ord| ord.* = .{};
+            if (g.w.get(clone_e, .pos)) |cp| {
+                clone_pos = cp.p;
+                cp.face = c.dirTo(cp.p, d.pt[0]).angle();
+            }
+        }
+
+        if ((d.u[7] & flag_w_orb) == 0 and d.f[6] <= w_delay - w_orb_cast_t) {
+            d.u[7] |= flag_w_orb;
+            const orb_start = clone_pos orelse pos.p.sub(Vec2.fromAngle(pos.face).mul(40.0));
+            const orb_dir = c.dirTo(orb_start, d.pt[0]);
+            const orb_dist = @max(20.0, orb_start.dist(d.pt[0]));
+            _ = c.projectile.spawnLinear(g, .{
+                .src = e,
+                .team = team,
+                .start = orb_start,
+                .dir = orb_dir,
+                .speed = orb_dist / w_orb_flight_t,
+                .range = orb_dist,
+                .width = 30,
+                .dmg = 0,
+                .blockable = false,
+                .reflectable = false,
+                .no_collide = true,
+                .arc_h = w_orb_arc_h,
+                .vfx_slot = 1,
+                .ability = w_abi,
+                .color = style.vfx_pal.ice,
+            });
+        }
+
+        if ((d.u[7] & flag_w_dome) == 0 and d.f[6] <= w_delay - w_dome_ignite_t) {
+            d.u[7] |= flag_w_dome;
+            g.emit(.{ .area = .{ .p = d.pt[0], .dir = 0, .radius = w_radius, .a = w_abi, .src = e, .variant = 2 } });
+        }
+
+        const targets = c.effect.queryCircle(g, e, team, d.pt[0], w_radius, .{});
         for (targets.slice()) |tgt| {
             _ = c.effect.applyCc(g, e, tgt, .slow, 0.25, w_slow_amt);
         }
@@ -314,11 +442,13 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             const w_rank = d.u[6];
             d.u[6] = 0;
             d.f[6] = 0;
+            g.fields.clearSlot(g, e, 1);
+            c.summon.killOldest(g, e, w_clone_tag, 0);
             const u = g.w.get(e, .unit).?;
             const st = g.w.get(e, .stats).?.*;
-            const w_abi = &data.hero(h.kind).abilities[1];
-            g.fx(d.pt[0], .{ .kind = .burst, .dur = 0.4, .radius = w_radius, .color = w_abi.color });
-            if (pos.p.dist(d.pt[0]) <= w_radius + u.radius) {
+            const inside = pos.p.dist(d.pt[0]) <= w_radius + u.radius;
+            g.emit(.{ .area = .{ .p = d.pt[0], .dir = 0, .radius = w_radius, .a = w_abi, .src = e, .variant = if (inside) 1 else 0 } });
+            if (inside) {
                 const sh = 100.0 + 20.0 * @as(f32, @floatFromInt(w_rank -| 1)) + 1.50 * st.ap;
                 c.effect.shieldUnit(g, e, sh, 2.0);
                 _ = c.circleHit(g, e, d.pt[0], w_radius, w_abi, 0, .stun, w_stun_dur, 0, .{});
@@ -367,17 +497,22 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
     const pos = g.w.get(e, .pos) orelse return;
     const u = g.w.get(e, .unit) orelse return;
     const tu = g.w.get(target, .unit) orelse return;
+    const e_abi = &data.hero(h.kind).abilities[2];
     const gap = u.radius + tu.radius + 20.0;
     if (pos.p.dist(tp.p) > gap + 20.0) {
-        const from_target = c.dirTo(tp.p, pos.p);
+        const origin = pos.p;
+        const from_target = c.dirTo(tp.p, origin);
         const dest = c.kits.clampPos(g, e, g.nav.snap(tp.p.add(from_target.mul(gap))));
-        g.flash(pos.p, e, .blink);
+        const blink_dir = c.dirTo(origin, tp.p).angle();
         pos.p = dest;
         pos.prev = dest;
         pos.face = c.dirTo(dest, tp.p).angle();
         if (g.w.get(e, .mover)) |m| c.movement.stop(m);
-        g.flash(dest, e, .blink);
+        g.emit(.{ .area = .{ .p = origin, .dir = blink_dir, .radius = @max(60.0, origin.dist(dest)), .a = e_abi, .src = e, .variant = 1 } });
+    } else {
+        pos.face = c.dirTo(pos.p, tp.p).angle();
     }
+    g.emit(.{ .area = .{ .p = tp.p, .dir = pos.face, .radius = 155, .a = e_abi, .src = e, .variant = 0 } });
 }
 
 pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *const comp.Unit, dealt: f32, flags: comp.DamageFlags) void {
@@ -407,6 +542,7 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
 
     const idx = slot orelse free orelse (if (tu.kind == .hero) (non_hero orelse 0) else return);
     if (!d.ent[idx].eql(dst)) {
+        if (g.aliveUnit(d.ent[idx]) != null) setPassiveMark(g, src, d.ent[idx], 0);
         d.ent[idx] = dst;
         d.u[idx] = 0;
         d.f[idx] = 0;
@@ -415,11 +551,13 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
     d.u[idx] += 1;
     if (d.u[idx] < 3) {
         d.f[idx] = 4.0;
+        setPassiveMark(g, src, dst, d.u[idx]);
         return;
     }
 
     // 3rd Resonance stack triggered!
     d.f[idx] = 5.0;
+    setPassiveMark(g, src, dst, 0);
     const st = g.w.get(src, .stats).?.*;
     var bonus = c.effect.levelLerp(h.level, 30.0, 150.0) + 0.80 * st.ap;
     if (tu.kind.wild()) bonus = @min(bonus * 2.0, 600.0);
@@ -432,6 +570,44 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
             sb.add(.{ .kind = .ms, .value = ms_pct, .time = ms_dur });
         }
     }
+}
+
+pub fn onAbilityCast(g: *Game, e: Entity, h: *comp.Hero, slot: u8) void {
+    const d = c.dyn(h);
+    const p = c.posOf(g, e);
+    if (slot == 1) {
+        c.summon.killOldest(g, e, w_clone_tag, 0);
+        const face = if (g.w.get(e, .pos)) |ps| ps.face else 0;
+        const fwd = Vec2.fromAngle(face);
+        const perp = Vec2.init(-fwd.y, fwd.x);
+        const ghost_p = c.kits.clampPos(g, e, p.sub(fwd.mul(42.0)).add(perp.mul(36.0)));
+        const clone = c.summon.spawn(g, .{
+            .owner = e,
+            .team = c.teamOf(g, e),
+            .kind = .clone,
+            .p = ghost_p,
+            .hp = 1000,
+            .ad = 0,
+            .armor = 0,
+            .mr = 0,
+            .ms = 0,
+            .range = 0,
+            .attack_speed = 0.01,
+            .radius = 40,
+            .ttl = 1.9,
+            .leash = 0,
+            .untargetable = true,
+            .tag = w_clone_tag,
+        });
+        if (g.w.get(clone, .pos)) |cp| cp.face = face;
+        return;
+    }
+    if (slot != 3) return;
+    ensureRingInit(d, p);
+    const raw_dst = ghostDest(d);
+    const dest = c.kits.clampPos(g, e, g.nav.snap(raw_dst));
+    const a = &data.hero(h.kind).abilities[3];
+    g.fx(dest, .{ .kind = .telegraph_ring, .dur = a.windup, .radius = r_radius, .inner = 0, .team = c.teamOf(g, e), .color = style.vfx_pal.ice });
 }
 
 pub fn special(ctx: c.kit_api.CastCtx) void {
@@ -476,7 +652,23 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.pt[0] = target_p;
             d.f[6] = w_delay;
             d.u[6] = ctx.spell.rank;
-            g.fx(target_p, .{ .kind = .ring, .dur = w_delay, .radius = w_radius, .color = a.color });
+            d.u[7] &= ~(flag_w_orb | flag_w_dome);
+            const team = c.teamOf(g, e);
+            if (c.summon.findOwned(g, e, w_clone_tag)) |clone_e| {
+                const perp = Vec2.init(-dir.y, dir.x);
+                const gp = c.kits.clampPos(g, e, g.nav.snap(p.sub(dir.mul(45.0)).add(perp.mul(36.0))));
+                if (g.w.get(clone_e, .pos)) |cp| {
+                    cp.p = gp;
+                    cp.prev = gp;
+                    cp.face = c.dirTo(gp, target_p).angle();
+                }
+            }
+            g.fx(target_p, .{ .kind = .telegraph_ring, .dur = w_delay, .radius = w_radius, .inner = 0, .team = team, .color = style.ui.sprout });
+            g.fields.clearSlot(g, e, 1);
+            if (g.fields.spawnGroundZone(e, team, target_p, w_radius, w_delay, 0, 0, .magic)) |fidx| {
+                g.fields.list[fidx].slot = 1;
+                g.fields.list[fidx].charge_dur = w_dome_ignite_t;
+            }
         },
         2 => {
             _ = c.effect.dashUnit(g, e, .{
@@ -490,21 +682,23 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         },
         3 => {
             ensureRingInit(d, p);
-            const raw_dst = getRing(d, d.u[7] & 0x07);
+            const raw_dst = ghostDest(d);
             const dest = c.kits.clampPos(g, e, g.nav.snap(raw_dst));
             const pos = g.w.get(e, .pos).?;
-            g.flash(pos.p, e, .teleport);
+            const origin = pos.p;
             pos.p = dest;
             pos.prev = dest;
             if (g.w.get(e, .mover)) |m| c.movement.stop(m);
-            g.flash(dest, e, .teleport);
+            if (origin.dist(dest) > 25.0) {
+                g.emit(.{ .area = .{ .p = origin, .dir = c.dirTo(origin, dest).angle(), .radius = origin.dist(dest), .a = a, .src = e, .variant = 1 } });
+            }
 
             const base_heal = 100.0 + 50.0 * @as(f32, @floatFromInt(ctx.spell.rank -| 1)) + 0.60 * ctx.stats.ap;
             const hp_max = if (g.w.get(e, .health)) |hp| hp.max else 1000.0;
             const dmg_scale = 1.0 + 3.0 * @min(1.0, d.recast.full_cd / @max(1.0, hp_max));
             _ = c.effect.healUnit(g, e, e, base_heal * dmg_scale);
 
-            g.emit(.{ .area = .{ .p = dest, .dir = 0, .radius = r_radius, .a = a, .src = e } });
+            g.emit(.{ .area = .{ .p = dest, .dir = 0, .radius = r_radius, .a = a, .src = e, .variant = 0 } });
             _ = c.circleHit(g, e, dest, r_radius, a, ctx.dmg, .none, 0, 0, .{});
         },
         else => {},
@@ -515,7 +709,7 @@ pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slo
     if (slot == 3) {
         const my_hp = g.w.get(e, .health) orelse return false;
         const d = c.dynConst(h);
-        const ghost = getRing(d, d.u[7] & 0x07);
+        const ghost = ghostDest(d);
         const ghost_hit = tp.dist(ghost) <= r_radius * 0.9;
         if (my_hp.hp < my_hp.max * 0.45 or (ghost_hit and ehp.hp < ehp.max * 0.75)) {
             g.command(e, .{ .cast = .{ .slot = 3, .at = p } });
@@ -541,17 +735,28 @@ test "ekko kit mechanics: passive resonance, Q boomerang field, W stun/shield, E
     const foe_hp = g.w.get(foe, .health).?;
     const hp0 = foe_hp.hp;
 
-    // Cast Q toward foe -> hits outbound, expands at max range slowing, snaps back for return dmg + passive 3rd hit?
-    // Let's test Q outbound + linger slow + return damage.
+    // Cast Q toward foe -> emits telegraph_rect during windup, hits outbound, expands at max range slowing, snaps back for return dmg.
     g.command(p, .{ .cast = .{ .slot = 0, .at = spot.add(.{ .x = 400, .y = 0 }) } });
-    c.runSim(g, 1.0);
+    c.runSim(g, 0.10);
+    var saw_q_rect = false;
+    var fq_q = g.w.query(&.{.fx});
+    while (fq_q.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect) {
+        saw_q_rect = true;
+    };
+    try c.std.testing.expect(saw_q_rect);
+    c.runSim(g, 0.90);
     const hp_after_q_out = foe_hp.hp;
     try c.std.testing.expect(hp_after_q_out < hp0);
 
-    // Move foe to max range of Q (1000 units) to verify 1.5s slowing field and snapback return dmg.
+    // Move foe to max range of Q (1000 units) to verify 1.5s slowing field (slot 0) and snapback return dmg.
     g.teleport(foe, spot.add(.{ .x = 1000, .y = 0 }));
     c.runSim(g, 0.3);
     try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
+    var has_q_field = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.owner.eql(p) and f.slot == 0 and f.left > 0) has_q_field = true;
+    }
+    try c.std.testing.expect(has_q_field);
     c.runSim(g, 1.8);
     try c.std.testing.expect(foe_hp.hp < hp_after_q_out);
 
@@ -566,17 +771,39 @@ test "ekko kit mechanics: passive resonance, Q boomerang field, W stun/shield, E
     try c.std.testing.expect(foe_hp.hp < hp_before_e);
     try c.std.testing.expect(g.w.get(p, .buffs).?.has(.ms));
 
-    // Test W delayed zone + Ekko inside -> shield + 2.25s stun!
+    // Test W delayed zone (telegraph_ring + clone + arc_h orb + slot 1 field) + Ekko inside -> shield + 2.25s stun!
     const w_spot = c.posOf(g, p);
     g.teleport(foe, w_spot.add(.{ .x = 120, .y = 0 }));
     g.command(p, .{ .cast = .{ .slot = 1, .at = w_spot } });
-    c.runSim(g, 3.4);
+    c.runSim(g, 0.5);
+    try c.std.testing.expectEqual(@as(u8, 1), c.summon.countOwned(g, p, w_clone_tag));
+    var saw_w_ring = false;
+    var fq_w = g.w.query(&.{.fx});
+    while (fq_w.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring and fr.get(.fx).radius == w_radius) {
+        saw_w_ring = true;
+    };
+    try c.std.testing.expect(saw_w_ring);
+    var saw_w_field = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.owner.eql(p) and f.slot == 1 and f.left > 0) saw_w_field = true;
+    }
+    try c.std.testing.expect(saw_w_field);
+    c.runSim(g, 0.5);
+    var saw_w_orb = false;
+    var pq_w = g.w.query(&.{.proj});
+    while (pq_w.next()) |pr| if (pr.get(.proj).src.eql(p) and pr.get(.proj).vfx_slot == 1 and pr.get(.proj).arc_h > 0) {
+        saw_w_orb = true;
+    };
+    try c.std.testing.expect(saw_w_orb);
+    c.runSim(g, 2.5);
     try c.std.testing.expect(g.w.get(p, .buffs).?.has(.shield));
     try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
 
-    // Test R Chronobreak rewind + heal + AoE blast!
+    // Test R Chronobreak live ghost pt[1], rewind (telegraph_ring during windup) + heal + AoE blast!
     const anchor = c.posOf(g, p);
     c.runSim(g, 0.5);
+    const pt1 = g.w.get(p, .hero).?.kit.dyn.pt[1];
+    try c.std.testing.expect(pt1.x != 0 or pt1.y != 0);
     g.teleport(foe, anchor.add(.{ .x = 80, .y = 0 }));
     g.teleport(p, anchor.add(.{ .x = 900, .y = 0 }));
     const php = g.w.get(p, .health).?;
@@ -586,8 +813,17 @@ test "ekko kit mechanics: passive resonance, Q boomerang field, W stun/shield, E
     const foe_before_r = foe_hp.hp;
 
     g.command(p, .{ .cast = .{ .slot = 3, .at = anchor } });
-    c.runSim(g, 0.4);
+    c.runSim(g, 0.10);
+    var saw_r_ring = false;
+    var fq_r = g.w.query(&.{.fx});
+    while (fq_r.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring and fr.get(.fx).radius == r_radius) {
+        saw_r_ring = true;
+    };
+    try c.std.testing.expect(saw_r_ring);
+    c.runSim(g, 0.35);
     try c.std.testing.expect(c.posOf(g, p).dist(anchor) < 120);
     try c.std.testing.expect(php.hp > hp_hurt);
     try c.std.testing.expect(foe_hp.hp < foe_before_r);
+    const pt1_after = g.w.get(p, .hero).?.kit.dyn.pt[1];
+    try c.std.testing.expect(pt1_after.x == 0 and pt1_after.y == 0);
 }

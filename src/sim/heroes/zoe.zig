@@ -10,13 +10,18 @@ const tag_q_origin: u8 = 1;
 const tag_e_origin: u8 = 2;
 const tag_e_fragile: u8 = 3;
 const tag_r_origin: u8 = 4;
+const tag_e_drowsy: u8 = 5;
 const tag_e_trap: u8 = 78;
 const tag_w_shard: u8 = 77;
 
 const passive_base = [4]f32{ 20, 30, 40, 50 };
 const q_range: f32 = 800;
+const q_hover_dur: f32 = 0.85;
 const w_range: f32 = 575;
+const w_stagger_dt: f32 = 0.30;
 const e_range: f32 = 800;
+const e_drowsy_dur: f32 = 1.40;
+const e_drowsy_slow: f32 = 0.37;
 const r_range: f32 = 575;
 const r_dur: f32 = 1.0;
 
@@ -89,7 +94,7 @@ pub const def: data.HeroDef = .{
         },
         .{
             .name = "气泡陷阱",
-            .desc = "投掷气泡晕眩命中目标 1.3-2.1 秒（随飞行距离增加）并施加易碎，受击时削减护盾；未命中则留下陷阱。",
+            .desc = "投掷气泡使命中目标陷入困倦并在短时间后昏睡 1.3-2.1 秒（随飞行距离增加），期间施加易碎，受击时削减护盾；未命中则留下陷阱。",
             .kind = .special,
             .style = .zone_magic,
             .cd = 16,
@@ -102,8 +107,9 @@ pub const def: data.HeroDef = .{
             .range = e_range,
             .radius = 50,
             .speed = 1150,
-            .cc = .stun,
-            .cc_dur = 1.3,
+            .cc = .slow,
+            .cc_amt = e_drowsy_slow,
+            .cc_dur = e_drowsy_dur,
             .windup = 0.2,
             .recover = 0.1,
         },
@@ -159,6 +165,13 @@ fn clearMarkers(g: *Game, owner: Entity, tag: u8) void {
 fn findFragileMarker(g: *Game, owner: Entity, target: Entity) ?*c.field.Field {
     for (&g.fields.list) |*f| {
         if (f.kind == .ground_zone and f.left > 0 and f.owner.eql(owner) and f.tag == tag_e_fragile and f.target.eql(target)) return f;
+    }
+    return null;
+}
+
+fn findDrowsyMarker(g: *Game, owner: Entity, target: Entity) ?*c.field.Field {
+    for (&g.fields.list) |*f| {
+        if (f.kind == .ground_zone and f.left > 0 and f.owner.eql(owner) and f.tag == tag_e_drowsy and f.target.eql(target)) return f;
     }
     return null;
 }
@@ -227,6 +240,7 @@ fn putOnFullCd(g: *const Game, e: Entity, h: *comp.Hero, slot: u8) void {
 
 fn recastQ(g: *Game, e: Entity, h: *comp.Hero, cursor: Vec2) void {
     if (findActiveQProj(g, e, h)) |qp| {
+        const q_def = &data.hero(h.kind).abilities[0];
         const start_p = if (findMarker(g, e, tag_q_origin)) |m| m.p else c.posOf(g, e);
         const cur_p = qp.pos.p;
         const dist_so_far = start_p.dist(cur_p);
@@ -240,24 +254,27 @@ fn recastQ(g: *Game, e: Entity, h: *comp.Hero, cursor: Vec2) void {
         qp.p.max_range = q_range;
         qp.p.speed = 1350;
         qp.p.dmg *= mult;
-        g.fx(cur_p, .{ .kind = .burst, .dur = 0.25, .radius = 70, .color = data.hero(h.kind).abilities[0].color });
+        qp.p.vfx_variant = 1;
+        g.emit(.{ .area = .{ .p = cur_p, .dir = dir.angle(), .radius = 85, .a = q_def, .src = e, .variant = 1 } });
     }
     c.dyn(h).u[1] = 0;
+    c.dyn(h).f[0] = 0;
     clearMarkers(g, e, tag_q_origin);
     putOnFullCd(g, e, h, 0);
     grantEmpower(g, e, h);
 }
 
 fn returnFromR(g: *Game, e: Entity, h: *comp.Hero) void {
+    const r_def = &data.hero(h.kind).abilities[3];
     if (findMarker(g, e, tag_r_origin)) |m| {
         const cur = c.posOf(g, e);
         const back = c.kits.clampPos(g, e, g.nav.snap(m.p));
+        g.emit(.{ .area = .{ .p = cur, .dir = 0, .radius = 95, .a = r_def, .src = e, .variant = 1 } });
         if (g.w.get(e, .pos)) |pos| {
-            g.flash(cur, e, .blink);
             pos.p = back;
             pos.prev = back;
-            g.flash(back, e, .blink);
         }
+        g.emit(.{ .area = .{ .p = back, .dir = 0, .radius = 95, .a = r_def, .src = e, .variant = 1 } });
         if (g.w.get(e, .mover)) |mv| c.movement.stop(mv);
         m.* = .{};
     }
@@ -342,47 +359,36 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 return;
             }
             const dir = c.dirTo(p, ctx.cursor);
+            const q1_dist = std.math.clamp(p.dist(ctx.cursor), 140, q_range);
             clearMarkers(g, e, tag_q_origin);
-            if (g.fields.spawnGroundZone(e, team, p, 0, 2.0, 0, 0, .magic)) |idx| {
+            if (g.fields.spawnGroundZone(e, team, p, 0, 2.5, 0, 0, .magic)) |idx| {
                 g.fields.list[idx].tag = tag_q_origin;
+                g.fields.list[idx].no_vfx = true;
             }
+            c.dyn(h).f[0] = 0;
             _ = c.projectile.spawnLinear(g, .{
                 .src = e,
                 .team = team,
                 .start = p.add(dir.mul(40)),
                 .dir = dir,
                 .speed = 1100,
-                .range = q_range,
+                .range = q1_dist,
                 .width = 55,
                 .dmg = ctx.dmg,
                 .dtype = .magic,
                 .pierce = false,
                 .explode = 110,
                 .ability = ctx.spell.def,
+                .vfx_slot = 0,
+                .vfx_variant = 0,
             });
             c.dyn(h).u[1] = 1;
             h.cd[0] = 0;
         },
         1 => {
-            const dir = c.dirTo(p, ctx.cursor);
-            const dist = @min(w_range, p.dist(ctx.cursor));
-            const blocked = if (g.w.get(e, .buffs)) |b| c.effect.blocksDash(b) else false;
-            if (!blocked and dist > 5) {
-                const dst = c.kits.clampPos(g, e, g.nav.snap(p.add(dir.mul(dist))));
-                if (g.w.get(e, .pos)) |pos| {
-                    g.flash(p, e, .blink);
-                    pos.p = dst;
-                    pos.prev = dst;
-                    pos.face = dir.angle();
-                    g.flash(dst, e, .blink);
-                }
-                if (g.w.get(e, .mover)) |mv| c.movement.stop(mv);
-            }
-            if (g.w.get(e, .buffs)) |b| {
-                b.add(.{ .kind = .ms, .value = 0.30, .time = 2.5 });
-            }
-            for (0..3) |i| {
-                const ang = @as(f32, @floatFromInt(i)) * (2.0 * std.math.pi / 3.0);
+            while (c.dyn(h).u[4] > 0) : (c.dyn(h).u[4] -= 1) {
+                const idx: usize = 3 - c.dyn(h).u[4];
+                const ang = @as(f32, @floatFromInt(idx)) * (2.0 * std.math.pi / 3.0);
                 _ = c.projectile.spawnOrbit(g, .{
                     .src = e,
                     .team = team,
@@ -391,11 +397,34 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     .orbit_speed = 4.5,
                     .ttl = 3.0,
                     .fly_speed = 1100,
-                    .dmg = ctx.dmg / 3.0,
+                    .dmg = c.dyn(h).f[2],
                     .dtype = .magic,
                     .ability = ctx.spell.def,
+                    .vfx_slot = 1,
                 });
             }
+            const dir = c.dirTo(p, ctx.cursor);
+            const dist = @min(w_range, p.dist(ctx.cursor));
+            const blocked = if (g.w.get(e, .buffs)) |b| c.effect.blocksDash(b) else false;
+            var burst_p = p;
+            if (!blocked and dist > 5) {
+                const dst = c.kits.clampPos(g, e, g.nav.snap(p.add(dir.mul(dist))));
+                if (g.w.get(e, .pos)) |pos| {
+                    pos.p = dst;
+                    pos.prev = dst;
+                    pos.face = dir.angle();
+                }
+                if (g.w.get(e, .mover)) |mv| c.movement.stop(mv);
+                g.emit(.{ .area = .{ .p = p, .dir = dir.angle(), .radius = 70, .a = ctx.spell.def, .src = e, .variant = 1 } });
+                burst_p = dst;
+            }
+            g.emit(.{ .area = .{ .p = burst_p, .dir = dir.angle(), .radius = 95, .a = ctx.spell.def, .src = e, .variant = 0 } });
+            if (g.w.get(e, .buffs)) |b| {
+                b.add(.{ .kind = .ms, .value = 0.30, .time = 2.5 });
+            }
+            c.dyn(h).u[4] = 3;
+            c.dyn(h).f[1] = 0.25;
+            c.dyn(h).f[2] = ctx.dmg / 3.0;
         },
         2 => {
             const dir = c.dirTo(p, ctx.cursor);
@@ -403,6 +432,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             if (g.fields.spawnGroundZone(e, team, p, 0, 1.5, 0, ctx.dmg, .magic)) |idx| {
                 g.fields.list[idx].tag = tag_e_origin;
                 g.fields.list[idx].p2 = p.add(dir.mul(e_range));
+                g.fields.list[idx].no_vfx = true;
             }
             _ = c.projectile.spawnLinear(g, .{
                 .src = e,
@@ -416,6 +446,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .dtype = .magic,
                 .pierce = false,
                 .ability = ctx.spell.def,
+                .vfx_slot = 2,
             });
         },
         3 => {
@@ -427,19 +458,19 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const dist = @min(r_range, p.dist(ctx.cursor));
             const dst = c.kits.clampPos(g, e, g.nav.snap(p.add(dir.mul(dist))));
             clearMarkers(g, e, tag_r_origin);
-            if (g.fields.spawnGroundZone(e, team, p, 0, r_dur + 0.15, 0, 0, .magic)) |idx| {
+            if (g.fields.spawnGroundZone(e, team, p, 115, r_dur + 0.15, 0, 0, .magic)) |idx| {
                 g.fields.list[idx].tag = tag_r_origin;
+                g.fields.list[idx].slot = 3;
             }
             if (g.w.get(e, .pos)) |pos| {
-                g.flash(p, e, .blink);
                 pos.p = dst;
                 pos.prev = dst;
                 pos.face = dir.angle();
-                g.flash(dst, e, .blink);
             }
             if (g.w.get(e, .mover)) |mv| c.movement.stop(mv);
             _ = c.circleHit(g, e, dst, 200, ctx.spell.def, ctx.dmg, .none, 0, 0, .{});
-            g.fx(dst, .{ .kind = .ring, .dur = 0.4, .radius = 200, .color = ctx.spell.def.color });
+            g.emit(.{ .area = .{ .p = p, .dir = dir.angle(), .radius = 115, .a = ctx.spell.def, .src = e, .variant = 2 } });
+            g.emit(.{ .area = .{ .p = dst, .dir = dir.angle(), .radius = 115, .a = ctx.spell.def, .src = e, .variant = 0 } });
             c.dyn(h).u[2] = 1;
             h.cd[3] = 0;
         },
@@ -457,27 +488,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
             fm.* = .{};
         }
     }
-
-    const dst_has_stun = if (g.w.get(dst, .buffs)) |b| blk: {
-        for (b.list) |x| if (x.kind == .stun and x.time > 0 and x.src.eql(src)) break :blk true;
-        break :blk false;
-    } else false;
-
-    if (dst_has_stun) {
-        if (findMarker(g, src, tag_e_origin)) |em| {
-            em.arm_t = 1;
-            const flight = @min(e_range, em.p.dist(c.posOf(g, dst)));
-            const stun_dur = 1.3 + 0.8 * (flight / e_range);
-            _ = c.effect.applyCc(g, src, dst, .stun, stun_dur, 0);
-        }
-        if (findFragileMarker(g, src, dst) == null) {
-            const team = c.teamOf(g, src);
-            if (g.fields.spawnGroundZone(src, team, .{ .x = g.time, .y = 0 }, 0, 4.0, 0, 0, .magic)) |idx| {
-                g.fields.list[idx].tag = tag_e_fragile;
-                g.fields.list[idx].target = dst;
-            }
-        }
-    }
     _ = h;
 }
 
@@ -485,13 +495,19 @@ pub fn onHeroTakedown(g: *Game, killer: Entity, victim: Entity) void {
     const team = c.teamOf(g, killer);
     const vp = c.posOf(g, victim);
     const lv = if (g.w.get(killer, .hero)) |h| h.level else 1;
-    _ = g.fields.spawnPickup(killer, team, vp, 90, 20.0, 40 + 6 * @as(f32, @floatFromInt(lv)), 1, 0.4, tag_w_shard);
+    if (g.fields.spawnPickup(killer, team, vp, 90, 20.0, 40 + 6 * @as(f32, @floatFromInt(lv)), 1, 0.4, tag_w_shard)) |idx| {
+        g.fields.list[idx].slot = 1;
+    }
 }
 
 pub fn onDeath(g: *Game, e: Entity, h: *comp.Hero) void {
     c.dyn(h).u[0] = 0;
     c.dyn(h).u[1] = 0;
     c.dyn(h).u[2] = 0;
+    c.dyn(h).u[4] = 0;
+    c.dyn(h).u[5] = 0;
+    c.dyn(h).f[0] = 0;
+    c.dyn(h).f[1] = 0;
     clearMarkers(g, e, tag_q_origin);
     clearMarkers(g, e, tag_e_origin);
     clearMarkers(g, e, tag_r_origin);
@@ -499,20 +515,151 @@ pub fn onDeath(g: *Game, e: Entity, h: *comp.Hero) void {
 
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     if (g.aliveUnit(e) == null) return;
+    const team = c.teamOf(g, e);
+    const p = c.posOf(g, e);
+
+    // Emit windup telegraphs once per cast.
+    if (h.cast.slot < 4) {
+        const mark_val: u8 = h.cast.slot + 1;
+        if (c.dyn(h).u[5] != mark_val) {
+            c.dyn(h).u[5] = mark_val;
+            const a = &data.hero(h.kind).abilities[h.cast.slot];
+            const dir = c.dirTo(p, h.cast.at);
+            const dur = @max(h.cast.t + c.dt, 0.08);
+            switch (h.cast.slot) {
+                2 => g.fx(p, .{
+                    .kind = .telegraph_rect,
+                    .dur = dur,
+                    .radius = e_range,
+                    .width = 50,
+                    .dir = dir.angle(),
+                    .to = p.add(dir.mul(e_range)),
+                    .team = team,
+                    .color = a.color,
+                }),
+                3 => {
+                    const dist = @min(r_range, p.dist(h.cast.at));
+                    const dst = c.kits.clampPos(g, e, g.nav.snap(p.add(dir.mul(dist))));
+                    g.fx(dst, .{
+                        .kind = .telegraph_ring,
+                        .dur = dur,
+                        .radius = 115,
+                        .team = team,
+                        .color = a.color,
+                    });
+                },
+                else => {},
+            }
+        }
+    } else {
+        c.dyn(h).u[5] = 0;
+    }
 
     // Sync passive empower state with buff expiration.
     if (g.w.get(e, .buffs)) |b| {
         if (!b.has(.empower)) c.dyn(h).u[0] = 0;
     }
 
-    // Q1 recast state maintenance.
+    // Q1 hover & recast state maintenance.
     if (c.dyn(h).u[1] == 1) {
-        if (findActiveQProj(g, e, h) != null) {
+        if (findActiveQProj(g, e, h)) |qp| {
             h.cd[0] = 0;
+            if (qp.p.vfx_variant == 0) {
+                if (qp.p.speed > 0 and qp.p.left <= 30) {
+                    qp.p.speed = 0;
+                    qp.p.left = 200;
+                    c.dyn(h).f[0] = q_hover_dur;
+                    g.emit(.{ .area = .{ .p = qp.pos.p, .dir = 0, .radius = 85, .a = &data.hero(h.kind).abilities[0], .src = e, .variant = 2 } });
+                } else if (qp.p.speed == 0) {
+                    c.dyn(h).f[0] -= c.dt;
+                    if (c.dyn(h).f[0] <= 0) g.w.kill(qp.e);
+                }
+            }
         } else {
             c.dyn(h).u[1] = 0;
+            c.dyn(h).f[0] = 0;
             clearMarkers(g, e, tag_q_origin);
             putOnFullCd(g, e, h, 0);
+        }
+    }
+
+    // W staggered orbital star launches (3 orbiting orbs firing 1-by-1).
+    if (c.dyn(h).u[4] > 0) {
+        c.dyn(h).f[1] -= c.dt;
+        if (c.dyn(h).f[1] <= 0) {
+            const idx: usize = 3 - c.dyn(h).u[4];
+            const ang = @as(f32, @floatFromInt(idx)) * (2.0 * std.math.pi / 3.0) + g.time * 4.5;
+            const w_def = &data.hero(h.kind).abilities[1];
+            _ = c.projectile.spawnOrbit(g, .{
+                .src = e,
+                .team = team,
+                .angle = ang,
+                .radius = 90,
+                .orbit_speed = 4.5,
+                .ttl = 3.0,
+                .fly_speed = 1100,
+                .dmg = c.dyn(h).f[2],
+                .dtype = .magic,
+                .ability = w_def,
+                .vfx_slot = 1,
+            });
+            c.dyn(h).u[4] -= 1;
+            c.dyn(h).f[1] = if (c.dyn(h).u[4] > 0) w_stagger_dt else 0;
+        }
+    }
+
+    // E Drowsy slow -> delayed Sleep (.stun) + Fragile.
+    var eq = g.w.query(&.{ .unit, .pos, .buffs });
+    while (eq.next()) |er| {
+        const eu = er.get(.unit);
+        if (!eu.alive or eu.kind.structure() or eu.team == team) continue;
+        const eb = er.get(.buffs);
+        for (&eb.list) |*bx| {
+            if (bx.kind == .slow and bx.time > 0 and bx.src.eql(e) and @abs(bx.value - e_drowsy_slow) < 0.005) {
+                if (findDrowsyMarker(g, e, er.e) == null) {
+                    bx.dur = bx.time;
+                    var sleep_dur: f32 = 1.3;
+                    if (findMarker(g, e, tag_e_origin)) |em| {
+                        em.arm_t = 1;
+                        const flight = @min(e_range, em.p.dist(er.get(.pos).p));
+                        sleep_dur = 1.3 + 0.8 * (flight / e_range);
+                    }
+                    if (g.fields.spawnGroundZone(e, team, .{ .x = g.time, .y = 0 }, 0, 5.0, 0, 0, .magic)) |idx| {
+                        g.fields.list[idx].tag = tag_e_drowsy;
+                        g.fields.list[idx].target = er.e;
+                        g.fields.list[idx].arm_t = sleep_dur;
+                        g.fields.list[idx].tick_acc = bx.time;
+                        g.fields.list[idx].no_vfx = true;
+                    }
+                    g.emit(.{ .area = .{ .p = er.get(.pos).p, .dir = 0, .radius = 135, .a = &data.hero(h.kind).abilities[2], .src = e, .variant = 1 } });
+                }
+                break;
+            }
+        }
+    }
+
+    // Tick active Drowsy -> Sleep transitions.
+    for (&g.fields.list) |*f| {
+        if (f.kind == .ground_zone and f.left > 0 and f.owner.eql(e) and f.tag == tag_e_drowsy) {
+            if (g.aliveUnit(f.target) == null) {
+                f.* = .{};
+                continue;
+            }
+            f.tick_acc -= c.dt;
+            if (f.tick_acc <= 0) {
+                const dst = f.target;
+                const sleep_dur = f.arm_t;
+                f.* = .{};
+                _ = c.effect.applyCc(g, e, dst, .stun, sleep_dur, 0);
+                if (findFragileMarker(g, e, dst) == null) {
+                    if (g.fields.spawnGroundZone(e, team, .{ .x = g.time, .y = 0 }, 0, 4.0, 0, 0, .magic)) |idx| {
+                        g.fields.list[idx].tag = tag_e_fragile;
+                        g.fields.list[idx].target = dst;
+                        g.fields.list[idx].no_vfx = true;
+                    }
+                }
+                g.emit(.{ .area = .{ .p = c.posOf(g, dst), .dir = 0, .radius = 120, .a = &data.hero(h.kind).abilities[2], .src = e, .variant = 2 } });
+            }
         }
     }
 
@@ -522,8 +669,11 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             em.p2 = ep.pos.p;
         } else {
             if (em.arm_t == 0) {
-                const team = c.teamOf(g, e);
-                _ = g.fields.spawnTrap(e, team, g.nav.snap(em.p2), 160, 0.20, 4.0, em.dmg, .magic, .stun, 1.3, 0, tag_e_trap);
+                const snap_p = g.nav.snap(em.p2);
+                if (g.fields.spawnTrap(e, team, snap_p, 200, 0.20, 4.0, em.dmg, .magic, .slow, e_drowsy_dur, e_drowsy_slow, tag_e_trap)) |tidx| {
+                    g.fields.list[tidx].slot = 2;
+                }
+                g.emit(.{ .area = .{ .p = snap_p, .dir = 0, .radius = 200, .a = &data.hero(h.kind).abilities[2], .src = e, .variant = 0 } });
             }
             em.* = .{};
         }
@@ -558,8 +708,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     }
 
     // Spell Thief: drop spell shards when nearby enemy heroes blink or cast.
-    const team = c.teamOf(g, e);
-    const p = c.posOf(g, e);
     if (c.dyn(h).u[3] > 0) c.dyn(h).u[3] -= 1;
     if (c.dyn(h).u[3] == 0 and countShards(g, e) < 2) {
         for (g.heroes[1 - team]) |fe| {
@@ -568,7 +716,9 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             if (fp.dist(p) > 1200) continue;
             if (g.w.get(fe, .hero)) |fh| {
                 if (fh.blink_cd > 175 or fh.cast.slot < 4) {
-                    _ = g.fields.spawnPickup(e, team, fp, 90, 20.0, 40 + 6 * @as(f32, @floatFromInt(h.level)), 1, 0.4, tag_w_shard);
+                    if (g.fields.spawnPickup(e, team, fp, 90, 20.0, 40 + 6 * @as(f32, @floatFromInt(h.level)), 1, 0.4, tag_w_shard)) |idx| {
+                        g.fields.list[idx].slot = 1;
+                    }
                     c.dyn(h).u[3] = 180;
                     break;
                 }
@@ -628,7 +778,7 @@ test "zoe q redirects on second cast and hits enemy" {
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp_before);
 }
 
-test "zoe e stuns based on distance and fragile reduces shield on hit" {
+test "zoe e applies drowsy slow then sleeps based on distance and fragile reduces shield on hit" {
     const g = try c.testDuel(.zoe);
     defer g.destroy();
     const h = g.w.get(g.player, .hero).?;
@@ -642,6 +792,10 @@ test "zoe e stuns based on distance and fragile reduces shield on hit" {
     c.runSim(g, 0.8);
 
     const foe_buffs = g.w.get(foe, .buffs).?;
+    try std.testing.expect(foe_buffs.has(.slow));
+    try std.testing.expect(!foe_buffs.has(.stun));
+
+    c.runSim(g, 1.5);
     try std.testing.expect(foe_buffs.has(.stun));
     const shield_before = g.w.get(foe, .health).?.shield;
     try std.testing.expect(shield_before > 0);
@@ -652,7 +806,7 @@ test "zoe e stuns based on distance and fragile reduces shield on hit" {
     try std.testing.expect(g.w.get(foe, .health).?.shield < shield_before * 0.6);
 }
 
-test "zoe r warps forward, deals damage, and returns to origin" {
+test "zoe r warps forward, spawns twin portals, deals damage, and returns to origin" {
     const g = try c.testDuel(.zoe);
     defer g.destroy();
     const h = g.w.get(g.player, .hero).?;

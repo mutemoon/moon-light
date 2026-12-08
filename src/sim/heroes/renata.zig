@@ -19,6 +19,9 @@ const e_shield_dur: f32 = 3.0;
 const r_wave_speed: f32 = 700;
 const r_wave_range: f32 = 2000;
 const r_wave_half_w: f32 = 250;
+const tag_q_tether: u8 = 1;
+const tag_w_aura: u8 = 2;
+const tag_r_wave: u8 = 3;
 
 const w_as = [5]f32{ 0.10, 0.15, 0.20, 0.25, 0.30 };
 const w_ms = [5]f32{ 0.10, 0.125, 0.15, 0.175, 0.20 };
@@ -103,7 +106,7 @@ pub const def: data.HeroDef = .{
             .range = r_wave_range,
             .radius = r_wave_half_w,
             .speed = r_wave_speed,
-            .windup = 0.50,
+            .windup = 0.75,
             .recover = 0.25,
         },
     },
@@ -133,6 +136,15 @@ fn pickAllyHero(g: *Game, src: Entity, team: u8, cursor: Vec2, range: f32) Entit
     return best;
 }
 
+fn grantShield(g: *Game, src: Entity, dst: Entity, amount: f32, dur: f32) void {
+    effect.shieldUnit(g, dst, amount, dur);
+    if (g.w.get(dst, .buffs)) |b| {
+        for (&b.list) |*bx| {
+            if (bx.kind == .shield and bx.src.isNone()) bx.src = src;
+        }
+    }
+}
+
 fn shieldNearbyAllies(g: *Game, src: Entity, team: u8, center: Vec2, radius: f32, amount: f32, skip: Entity) void {
     var q = g.w.query(&.{ .unit, .pos, .health });
     while (q.next()) |r| {
@@ -140,9 +152,22 @@ fn shieldNearbyAllies(g: *Game, src: Entity, team: u8, center: Vec2, radius: f32
         if (!u.alive or u.team != team or u.kind != .hero) continue;
         if (r.e.eql(skip)) continue;
         if (!c.kits.realmIsolated(g, src, r.e) and r.get(.pos).p.dist(center) <= radius + u.radius) {
-            effect.shieldUnit(g, r.e, amount, e_shield_dur);
+            grantShield(g, src, r.e, amount, e_shield_dur);
         }
     }
+}
+
+fn clearFieldsByTag(g: *Game, owner: Entity, tag: u8) void {
+    for (&g.fields.list) |*f| {
+        if (f.kind != .none and f.owner.eql(owner) and f.tag == tag) f.* = .{};
+    }
+}
+
+fn findFieldByTag(g: *Game, owner: Entity, tag: u8) ?*c.field.Field {
+    for (&g.fields.list) |*f| {
+        if (f.kind != .none and f.left > 0 and f.owner.eql(owner) and f.tag == tag) return f;
+    }
+    return null;
 }
 
 fn beginZombie(g: *Game, e: Entity, h: *comp.Hero, target: Entity) void {
@@ -155,24 +180,29 @@ fn beginZombie(g: *Game, e: Entity, h: *comp.Hero, target: Entity) void {
     h.kit.dyn.f[4] = w_burn_dur;
     h.kit.dyn.f[5] = thp.max / w_burn_dur;
     h.kit.dyn.u[1] = @truncate(g.team_kills[c.teamOf(g, e)]);
-    g.emit(.{ .heal = .{ .p = c.posOf(g, target), .amount = thp.max } });
-    g.fx(c.posOf(g, target), .{ .kind = .ring, .dur = 0.5, .radius = 120, .color = data.hero(h.kind).color });
+    const tp = c.posOf(g, target);
+    g.emit(.{ .heal = .{ .p = tp, .amount = thp.max } });
+    g.emit(.{ .area = .{ .p = tp, .dir = 0, .radius = 150, .a = &def.abilities[1], .src = e, .variant = 1 } });
 }
 
-fn saveZombie(g: *Game, h: *comp.Hero) void {
+fn saveZombie(g: *Game, e: Entity, h: *comp.Hero) void {
     const target = h.kit.dyn.ent[3];
     if (g.aliveUnit(target) != null) {
         if (g.w.get(target, .health)) |thp| {
             thp.hp = thp.max * w_save_hp_frac;
-            g.emit(.{ .heal = .{ .p = c.posOf(g, target), .amount = thp.hp } });
+            const tp = c.posOf(g, target);
+            g.emit(.{ .heal = .{ .p = tp, .amount = thp.hp } });
+            g.emit(.{ .area = .{ .p = tp, .dir = 0, .radius = 140, .a = &def.abilities[1], .src = e, .variant = 2 } });
         }
     }
+    clearFieldsByTag(g, e, tag_w_aura);
     h.kit.dyn.f[4] = 0;
     h.kit.dyn.f[3] = 0;
     h.kit.dyn.ent[3] = .none;
 }
 
-fn restoreQCooldown(h: *comp.Hero) void {
+fn restoreQCooldown(g: *Game, e: Entity, h: *comp.Hero) void {
+    clearFieldsByTag(g, e, tag_q_tether);
     const rem = @max(0.0, h.kit.dyn.f[2] - h.kit.dyn.recast.elapsed);
     h.cd[0] = rem;
     h.kit.dyn.recast.reset();
@@ -225,23 +255,19 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
     if (g.w.get(e, .buffs)) |b| if (effect.blocksCast(b)) return false;
     const bound = h.kit.dyn.ent[2];
     if (g.aliveUnit(bound) == null) {
-        restoreQCooldown(h);
+        restoreQCooldown(g, e, h);
         return false;
     }
     const bp = c.posOf(g, bound);
     const dir = c.dirTo(bp, cursor);
     const origin = bp.sub(dir.mul(100.0));
     effect.displaceUnit(g, bound, origin, q_throw_dist);
-    const dest = bp.add(dir.mul(q_throw_dist));
-    const hits = effect.queryCircle(g, e, c.teamOf(g, e), dest, q_splash_radius, .{ .exclude = bound });
-    if (hits.len > 0) {
-        _ = effect.applyCc(g, e, bound, .stun, 0.5, 0);
-        const st = g.w.get(e, .stats).?.*;
-        const q_dmg = c.spellbook.resolveSlot(h, 0).def.damage(h.rank[0], st);
-        _ = c.strikeList(g, e, hits, &def.abilities[0], q_dmg, .stun, 0.5, 0);
-    }
-    g.fx(dest, .{ .kind = .burst, .dur = 0.3, .radius = q_splash_radius, .color = def.abilities[0].color });
-    restoreQCooldown(h);
+    const rem = @max(0.0, h.kit.dyn.f[2] - h.kit.dyn.recast.elapsed);
+    h.cd[0] = rem;
+    h.kit.dyn.recast.reset();
+    h.kit.dyn.u[6] = 1;
+    h.kit.dyn.f[2] = q_throw_dist / 1500.0;
+    h.kit.dyn.pt[0] = dir;
     return true;
 }
 
@@ -270,23 +296,63 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             h.kit.dyn.f[3] = w_dur;
             h.kit.dyn.f[4] = 0;
             h.kit.dyn.u[1] = @truncate(g.team_kills[my_team]);
-            g.fx(c.posOf(g, target), .{ .kind = .ring, .dur = 0.4, .radius = 120, .color = ctx.spell.def.color });
+            const tp = c.posOf(g, target);
+            clearFieldsByTag(g, e, tag_w_aura);
+            if (g.fields.spawnGroundZone(e, my_team, tp, 115.0, w_dur + 0.5, 0, 0, .magic)) |w_idx| {
+                g.fields.list[w_idx].slot = 1;
+                g.fields.list[w_idx].tag = tag_w_aura;
+                g.fields.list[w_idx].target = target;
+            }
+            g.emit(.{ .area = .{ .p = tp, .dir = 0, .radius = 125, .a = &def.abilities[1], .src = e } });
         },
         2 => {
             const r = c.rankIdx(ctx.spell.rank, 5);
             const shield_amt = 50.0 + 15.0 * @as(f32, @floatFromInt(r)) + 0.50 * ctx.stats.ap;
-            effect.shieldUnit(g, e, shield_amt, e_shield_dur);
+            grantShield(g, e, e, shield_amt, e_shield_dur);
             shieldNearbyAllies(g, e, my_team, p, e_shield_radius, shield_amt, e);
 
             const d = ctx.cursor.sub(p);
             const dist = @min(800.0, d.len());
+            const fly_len = @max(60.0, dist);
             const dir = c.dirTo(p, ctx.cursor);
             const dest = p.add(dir.mul(dist));
-            if (dest.dist(p) > e_shield_radius) {
-                shieldNearbyAllies(g, e, my_team, dest, e_shield_radius, shield_amt, e);
+            const main_proj = c.fireBolt(g, e, ctx.cursor, ctx.spell.def, ctx.dmg, 1450, fly_len, 90, true);
+            if (dist >= 80.0) {
+                if (g.w.get(main_proj, .proj)) |pr| pr.vfx_variant = 1;
+                const perp = Vec2.init(-dir.y, dir.x);
+                const rad: f32 = if (g.w.get(e, .unit)) |u| u.radius else 0;
+                const base_s = p.add(dir.mul(rad));
+                const fly_dur = @max(0.05, dist / 1450.0);
+                for ([_]f32{ 48.0, -48.0 }) |side| {
+                    const sp = base_s.add(perp.mul(side));
+                    const s_delta = dest.sub(sp);
+                    const s_len = @max(40.0, s_delta.len());
+                    _ = c.projectile.spawnLinear(g, .{
+                        .src = e,
+                        .team = my_team,
+                        .start = sp,
+                        .dir = s_delta.mul(1.0 / s_len),
+                        .speed = s_len / fly_dur,
+                        .range = s_len,
+                        .width = 40,
+                        .dmg = 0,
+                        .dtype = .magic,
+                        .ability = ctx.spell.def,
+                        .color = ctx.spell.def.color,
+                        .blockable = false,
+                        .reflectable = false,
+                        .no_collide = true,
+                        .vfx_variant = 0,
+                    });
+                }
             }
-            _ = c.fireBolt(g, e, ctx.cursor, ctx.spell.def, ctx.dmg, 1450, 800, 90, true);
-            g.fx(dest, .{ .kind = .burst, .dur = 0.35, .radius = e_shield_radius, .color = ctx.spell.def.color });
+            h.kit.dyn.u[4] = 1;
+            h.kit.dyn.pt[3] = dest;
+            h.kit.dyn.f[7] = dist / 1450.0;
+            h.kit.dyn.f[8] = shield_amt;
+            h.kit.dyn.f[9] = ctx.dmg;
+            h.kit.dyn.f[10] = p.x;
+            h.kit.dyn.f[11] = p.y;
         },
         3 => {
             const dir = c.dirTo(p, ctx.cursor);
@@ -294,7 +360,12 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             h.kit.dyn.pt[2] = dir;
             h.kit.dyn.f[6] = r_wave_range;
             h.kit.dyn.u[2] = 1;
-            g.fx(p, .{ .kind = .beam, .dur = 0.6, .radius = r_wave_range, .width = r_wave_half_w, .dir = dir.angle(), .color = ctx.spell.def.color, .to = p.add(dir.mul(r_wave_range)) });
+            h.kit.dyn.u[5] = 0;
+            clearFieldsByTag(g, e, tag_r_wave);
+            if (g.fields.spawnGroundZone(e, my_team, p, r_wave_half_w, r_wave_range / r_wave_speed + 0.3, 0, 0, .magic)) |r_idx| {
+                g.fields.list[r_idx].slot = 3;
+                g.fields.list[r_idx].tag = tag_r_wave;
+            }
         },
         else => {},
     }
@@ -319,7 +390,7 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
         }
     }
 
-    // Q1 Handshake hit detection -> open 1s Q2 recast window
+    // Q1 Handshake hit detection -> open 1s Q2 recast window & persistent 3D tether
     if (flags.ability and h.kit.dyn.u[0] == 1) {
         if (c.posOf(g, dst).dist(h.kit.dyn.pt[0]) <= 220.0) {
             h.kit.dyn.u[0] = 0;
@@ -328,6 +399,11 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
             h.kit.dyn.f[2] = h.cd[0];
             h.cd[0] = 0;
             h.kit.dyn.recast.arm(h.kit.dyn.f[2], 1.0, 2);
+            clearFieldsByTag(g, src, tag_q_tether);
+            if (g.fields.spawnTether(src, dst, c.teamOf(g, src), c.posOf(g, src), 1200.0, 1.5, 0, .magic)) |t_idx| {
+                g.fields.list[t_idx].slot = 0;
+                g.fields.list[t_idx].tag = tag_q_tether;
+            }
         }
     }
 }
@@ -353,12 +429,70 @@ pub fn onDeath(g: *Game, e: Entity, h: *comp.Hero) void {
 pub fn onHeroTakedown(g: *Game, killer: Entity, victim: Entity) void {
     _ = victim;
     const h = g.w.get(killer, .hero) orelse return;
-    if (h.kit.dyn.f[4] > 0) saveZombie(g, h);
+    if (h.kit.dyn.f[4] > 0) saveZombie(g, killer, h);
 }
 
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const my_team = c.teamOf(g, e);
+    const my_pos = c.posOf(g, e);
     const st = g.w.get(e, .stats).?.*;
+
+    // 0. Windup telegraphs for Q, E, and R
+    if (h.cast.slot == 0 or h.cast.slot == 2 or h.cast.slot == 3) {
+        if (h.kit.dyn.u[3] == 0 and h.cast.t > 0) {
+            h.kit.dyn.u[3] = 1;
+            const dir = c.dirTo(my_pos, h.cast.at);
+            const tel_col = data.hero(h.kind).color;
+            switch (h.cast.slot) {
+                0 => g.fx(my_pos, .{
+                    .kind = .telegraph_rect,
+                    .dur = h.cast.t + dt,
+                    .radius = 900,
+                    .width = 70,
+                    .dir = dir.angle(),
+                    .to = my_pos.add(dir.mul(900)),
+                    .team = my_team,
+                    .color = tel_col,
+                }),
+                2 => {
+                    const dist = @min(800.0, h.cast.at.sub(my_pos).len());
+                    const fly_len = @max(60.0, dist);
+                    const dest = my_pos.add(dir.mul(dist));
+                    g.fx(my_pos, .{
+                        .kind = .telegraph_rect,
+                        .dur = h.cast.t + dt,
+                        .radius = fly_len,
+                        .width = 90,
+                        .dir = dir.angle(),
+                        .to = my_pos.add(dir.mul(fly_len)),
+                        .team = my_team,
+                        .color = tel_col,
+                    });
+                    g.fx(dest, .{
+                        .kind = .telegraph_ring,
+                        .dur = h.cast.t + dt,
+                        .radius = e_shield_radius,
+                        .inner = 90,
+                        .team = my_team,
+                        .color = tel_col,
+                    });
+                },
+                3 => g.fx(my_pos, .{
+                    .kind = .telegraph_rect,
+                    .dur = h.cast.t + dt,
+                    .radius = r_wave_range,
+                    .width = r_wave_half_w,
+                    .dir = dir.angle(),
+                    .to = my_pos.add(dir.mul(r_wave_range)),
+                    .team = my_team,
+                    .color = tel_col,
+                }),
+                else => {},
+            }
+        }
+    } else {
+        h.kit.dyn.u[3] = 0;
+    }
 
     // 1. Passive Leverage mark tracking & ally detonation
     if (!h.kit.dyn.ent[0].isNone()) {
@@ -382,7 +516,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // 2. Q1 projectile tracking & Q2 recast window expiry
+    // 2. Q1 projectile tracking, persistent 3D tether & Q2 recast window expiry
     if (h.kit.dyn.u[0] == 1) {
         const pe = h.kit.dyn.ent[1];
         if (!pe.isNone() and g.w.get(pe, .proj) != null) {
@@ -392,15 +526,40 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             h.kit.dyn.ent[1] = .none;
         }
     }
-    if (h.kit.dyn.recast.active()) {
-        if (g.aliveUnit(h.kit.dyn.ent[2]) == null) {
-            restoreQCooldown(h);
-        } else if (h.kit.dyn.recast.tick(dt)) |_| {
-            restoreQCooldown(h);
+    if (h.kit.dyn.u[6] == 1) {
+        const bound = h.kit.dyn.ent[2];
+        const active_dash = if (g.aliveUnit(bound) != null) (if (g.w.get(bound, .mover)) |bm| bm.dash_t > 0 else false) else false;
+        h.kit.dyn.f[2] -= dt;
+        if (h.kit.dyn.f[2] <= 0 or !active_dash or g.aliveUnit(bound) == null) {
+            h.kit.dyn.u[6] = 0;
+            const land_p = if (g.w.get(bound, .pos)) |bp| bp.p else my_pos;
+            const hits = effect.queryCircle(g, e, my_team, land_p, q_splash_radius, .{ .exclude = bound });
+            if (hits.len > 0) {
+                if (g.aliveUnit(bound) != null) _ = effect.applyCc(g, e, bound, .stun, 0.5, 0);
+                const q_dmg = c.spellbook.resolveSlot(h, 0).def.damage(h.rank[0], st);
+                _ = c.strikeList(g, e, hits, &def.abilities[0], q_dmg, .stun, 0.5, 0);
+            }
+            g.emit(.{ .area = .{ .p = land_p, .dir = h.kit.dyn.pt[0].angle(), .radius = q_splash_radius, .a = &def.abilities[0], .src = e } });
+            h.kit.dyn.ent[2] = .none;
+            clearFieldsByTag(g, e, tag_q_tether);
+        } else if (findFieldByTag(g, e, tag_q_tether)) |tf| {
+            tf.p = my_pos;
+            tf.left = @max(tf.left, 0.5);
         }
+    } else if (h.kit.dyn.recast.active()) {
+        if (g.aliveUnit(h.kit.dyn.ent[2]) == null) {
+            restoreQCooldown(g, e, h);
+        } else if (h.kit.dyn.recast.tick(dt)) |_| {
+            restoreQCooldown(g, e, h);
+        } else if (findFieldByTag(g, e, tag_q_tether)) |tf| {
+            tf.p = my_pos;
+            tf.left = @max(tf.left, 0.5);
+        }
+    } else {
+        clearFieldsByTag(g, e, tag_q_tether);
     }
 
-    // 3. W Bailout buff / ally death interception / zombie burn
+    // 3. W Bailout buff / ally death interception / zombie burn + aura tracking
     if (h.kit.dyn.f[3] > 0) {
         h.kit.dyn.f[3] = @max(0.0, h.kit.dyn.f[3] - dt);
         const wt = h.kit.dyn.ent[3];
@@ -419,7 +578,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     if (h.kit.dyn.f[4] > 0) {
         const wt = h.kit.dyn.ent[3];
         if (g.team_kills[my_team] > h.kit.dyn.u[1]) {
-            saveZombie(g, h);
+            saveZombie(g, e, h);
         } else if (g.aliveUnit(wt) == null) {
             h.kit.dyn.f[4] = 0;
             h.kit.dyn.ent[3] = .none;
@@ -441,8 +600,37 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             }
         }
     }
+    if ((h.kit.dyn.f[3] > 0 or h.kit.dyn.f[4] > 0) and !h.kit.dyn.ent[3].isNone() and g.aliveUnit(h.kit.dyn.ent[3]) != null) {
+        if (findFieldByTag(g, e, tag_w_aura)) |wf| {
+            wf.p = c.posOf(g, h.kit.dyn.ent[3]);
+            wf.left = @max(wf.left, 0.5);
+        }
+    } else {
+        clearFieldsByTag(g, e, tag_w_aura);
+    }
 
-    // 4. R chemical wave sweep
+    // 3b. E rocket arrival detonation at target destination
+    if (h.kit.dyn.u[4] == 1) {
+        h.kit.dyn.f[7] -= dt;
+        if (h.kit.dyn.f[7] <= 0) {
+            h.kit.dyn.u[4] = 0;
+            const start = Vec2{ .x = h.kit.dyn.f[10], .y = h.kit.dyn.f[11] };
+            const dest = h.kit.dyn.pt[3];
+            const dir_ang = c.dirTo(start, dest).angle();
+            if (dest.dist(start) > e_shield_radius) {
+                shieldNearbyAllies(g, e, my_team, dest, e_shield_radius, h.kit.dyn.f[8], e);
+            }
+            const hits = effect.queryCircle(g, e, my_team, dest, e_shield_radius, .{});
+            for (hits.slice()) |tgt| {
+                const tu = g.w.get(tgt, .unit) orelse continue;
+                if (Vec2.segDist(c.posOf(g, tgt), start, dest) <= 90.0 + tu.radius) continue;
+                c.abilities.strike(g, e, tgt, &def.abilities[2], h.kit.dyn.f[9]);
+            }
+            g.emit(.{ .area = .{ .p = dest, .dir = dir_ang, .radius = e_shield_radius, .a = &def.abilities[2], .src = e } });
+        }
+    }
+
+    // 4. R chemical wave sweep & moving field
     if (h.kit.dyn.u[2] == 1) {
         const step_dist = @min(h.kit.dyn.f[6], r_wave_speed * dt);
         const cur_p = h.kit.dyn.pt[1];
@@ -452,6 +640,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             if (hit.kind == .block_proj or hit.kind == .intercept_first_proj) {
                 h.kit.dyn.u[2] = 0;
                 h.kit.dyn.f[6] = 0;
+                clearFieldsByTag(g, e, tag_r_wave);
             }
         }
         if (h.kit.dyn.u[2] == 1) {
@@ -462,12 +651,27 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                 if (isBerserkUnit(tb, e)) continue;
                 if (effect.applyCc(g, e, tgt, .stun, dur, 0)) {
                     tb.add(.{ .kind = .stats, .value = 1, .time = dur, .stats = .{ .as_pct = 1.0 }, .src = e });
+                    g.emit(.{ .area = .{ .p = c.posOf(g, tgt), .dir = dir.angle(), .radius = 130, .a = &def.abilities[3], .src = e } });
                 }
             }
             h.kit.dyn.pt[1] = next_p;
             h.kit.dyn.f[6] -= step_dist;
-            if (h.kit.dyn.f[6] <= 0) h.kit.dyn.u[2] = 0;
+            if (h.kit.dyn.f[6] <= 0) {
+                h.kit.dyn.u[2] = 0;
+                clearFieldsByTag(g, e, tag_r_wave);
+            } else {
+                h.kit.dyn.u[5] +%= 1;
+                if (h.kit.dyn.u[5] % 3 == 1) {
+                    g.emit(.{ .area = .{ .p = next_p, .dir = dir.angle(), .radius = r_wave_half_w, .a = &def.abilities[3], .src = e, .variant = 1 } });
+                }
+                if (findFieldByTag(g, e, tag_r_wave)) |rf| {
+                    rf.p = next_p;
+                    rf.left = @max(rf.left, 0.25);
+                }
+            }
         }
+    } else {
+        clearFieldsByTag(g, e, tag_r_wave);
     }
 
     // 5. Berserk enemy unit AI override: walk toward & attack nearest unit at +100% AS
@@ -540,14 +744,24 @@ test "renata Q1 roots and Q2 throws enemy" {
 
     const before_hp = g.w.get(foe, .health).?.hp;
     g.command(e, .{ .cast = .{ .slot = 0, .at = .{ .x = 6800, .y = 7000 } } });
-    c.runSim(g, 0.55);
+    c.runSim(g, 0.10);
+    var saw_q_telegraph = false;
+    var fq_q = g.w.query(&.{.fx});
+    while (fq_q.next()) |r| if (r.get(.fx).kind == .telegraph_rect) {
+        saw_q_telegraph = true;
+    };
+    try std.testing.expect(saw_q_telegraph);
+
+    c.runSim(g, 0.45);
     try std.testing.expect(g.w.get(foe, .health).?.hp < before_hp);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.root));
     try std.testing.expect(h.kit.dyn.recast.active());
+    try std.testing.expect(findFieldByTag(g, e, tag_q_tether) != null);
 
     g.command(e, .{ .cast = .{ .slot = 0, .at = .{ .x = 6800, .y = 7500 } } });
     c.runSim(g, 0.3);
     try std.testing.expect(c.posOf(g, foe).y > 7050.0);
+    try std.testing.expect(findFieldByTag(g, e, tag_q_tether) == null);
     try std.testing.expect(h.cd[0] > 5.0);
 }
 
@@ -591,6 +805,7 @@ test "renata W revives on lethal damage and burns down" {
     c.runSim(g, 0.3);
     try std.testing.expect(g.w.get(e, .stats).?.as_pct >= 0.29);
     try std.testing.expect(h.kit.dyn.f[3] > 0);
+    try std.testing.expect(findFieldByTag(g, e, tag_w_aura) != null);
 
     g.hit(.{ .src = foe, .dst = e, .amount = 99999.0, .dtype = .true_damage, .flags = .{ .ability = true } });
     c.runSim(g, 0.15);
@@ -606,18 +821,31 @@ test "renata E shields self and damages/slows enemy" {
     defer g.destroy();
     const e = g.player;
     const foe = g.heroes[1][0];
+    const foe2 = g.heroes[1][1];
     while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
+    while (g.w.get(foe2, .hero).?.level < 18) g.giveXp(foe2, 1000);
     g.teleport(foe, .{ .x = 6750, .y = 7000 });
+    g.teleport(foe2, .{ .x = 6750, .y = 7180 });
     g.tick();
     c.runSim(g, 0.05);
     const h = g.w.get(e, .hero).?;
     h.mp = g.w.get(e, .stats).?.mp;
 
     const before_hp = g.w.get(foe, .health).?.hp;
+    const before_hp2 = g.w.get(foe2, .health).?.hp;
     g.command(e, .{ .cast = .{ .slot = 2, .at = .{ .x = 6750, .y = 7000 } } });
-    c.runSim(g, 0.65);
+    c.runSim(g, 0.10);
+    var saw_e_ring = false;
+    var fq_e = g.w.query(&.{.fx});
+    while (fq_e.next()) |r| if (r.get(.fx).kind == .telegraph_ring) {
+        saw_e_ring = true;
+    };
+    try std.testing.expect(saw_e_ring);
+
+    c.runSim(g, 0.55);
     try std.testing.expect(g.w.get(e, .health).?.shield > 0);
     try std.testing.expect(g.w.get(foe, .health).?.hp < before_hp);
+    try std.testing.expect(g.w.get(foe2, .health).?.hp < before_hp2);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
 }
 
@@ -635,7 +863,16 @@ test "renata R berserks enemy with +100% AS" {
 
     const base_as = g.w.get(foe, .stats).?.as_pct;
     g.command(e, .{ .cast = .{ .slot = 3, .at = .{ .x = 6700, .y = 7000 } } });
-    c.runSim(g, 1.2);
+    c.runSim(g, 0.50);
+    var saw_r_telegraph = false;
+    var fq_r = g.w.query(&.{.fx});
+    while (fq_r.next()) |r| if (r.get(.fx).kind == .telegraph_rect) {
+        saw_r_telegraph = true;
+    };
+    try std.testing.expect(saw_r_telegraph);
+    try std.testing.expect(!g.w.get(foe, .buffs).?.has(.stun));
+
+    c.runSim(g, 0.90);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
     try std.testing.expect(g.w.get(foe, .stats).?.as_pct >= base_as + 0.99);
 }

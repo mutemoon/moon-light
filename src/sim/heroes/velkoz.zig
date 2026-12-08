@@ -13,6 +13,7 @@ const q_split_range: f32 = 1000.0;
 const q_split_speed: f32 = 1900.0;
 const w_detonate_delay: f32 = 0.75;
 const w_half_width: f32 = 90.0;
+const e_detonate_delay: f32 = 0.55;
 const e_knockback_thresh: f32 = 420.0;
 const e_knockback_dist: f32 = 220.0;
 const r_dur: f32 = 2.5;
@@ -106,7 +107,7 @@ pub const def: c.data.HeroDef = .{
             .dtype = .magic,
             .range = 800,
             .radius = 225,
-            .windup = 0.25,
+            .windup = 0.20,
             .recover = 0.10,
             .cc = .knockup,
             .cc_dur = 0.75,
@@ -125,7 +126,7 @@ pub const def: c.data.HeroDef = .{
             .dtype = .magic,
             .range = 1555,
             .radius = r_half_width,
-            .windup = 0.15,
+            .windup = 0.25,
             .recover = 0.10,
             .cc = .slow,
             .cc_amt = 0.20,
@@ -143,7 +144,16 @@ pub const def: c.data.HeroDef = .{
 // pt[0..1]:  last known Q primary bolt pos & dir
 // f[8], f[9], pt[2], u[5]:   W rift slot A (timer, angle, origin, rank)
 // f[10], f[11], pt[3], u[6]: W rift slot B (timer, angle, origin, rank)
-// u[7]:      R channel ticks fired (0..13)
+// u[7]:      R channel ticks fired (0..13), or 255 while R telegraph is pending
+// spell.charges[0].timer/recharge: E caster origin (x, y) for close knockback
+// spell.charges[2].timer/recharge: E detonation delay timer & dmg
+// spell.charges[3].timer/recharge: E target center (x, y)
+
+pub fn onAbilityCast(g: *Game, e: Entity, h: *c.comp.Hero, slot: u8) void {
+    _ = g;
+    _ = e;
+    if (slot == 3) c.dyn(h).u[7] = 255;
+}
 
 pub fn manaCost(h: *const c.comp.Hero, slot: u8) f32 {
     const sp = c.spellbook.resolveSlot(h, slot);
@@ -229,7 +239,17 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         },
         1 => {
             const ang = dir.angle();
-            g.emit(.{ .area = .{ .p = pos, .dir = ang, .radius = w_half_width, .a = &def.abilities[1], .src = e } });
+            const end_p = pos.add(dir.mul(ctx.spell.def.range));
+            g.fx(pos, .{
+                .kind = .telegraph_rect,
+                .dur = w_detonate_delay,
+                .radius = ctx.spell.def.range,
+                .width = w_half_width,
+                .dir = ang,
+                .to = end_p,
+                .team = c.teamOf(g, e),
+                .color = c.data.hero(h.kind).color,
+            });
             _ = c.rectHit(g, e, pos, ang, ctx.spell.def.range, w_half_width, &def.abilities[1], ctx.dmg, .none, 0, 0);
 
             if (d.f[8] <= 0) {
@@ -247,16 +267,19 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         2 => {
             const dist = @min(pos.dist(ctx.cursor), ctx.spell.def.range);
             const target_p = pos.add(dir.mul(dist));
-            g.emit(.{ .area = .{ .p = target_p, .dir = dir.angle(), .radius = ctx.spell.def.radius, .a = &def.abilities[2], .src = e } });
-            const targets = c.effect.queryCircle(g, e, c.teamOf(g, e), target_p, ctx.spell.def.radius, .{});
-            for (targets.slice()) |dst| {
-                if (c.kits.realmIsolated(g, e, dst)) continue;
-                g.hit(.{ .src = e, .dst = dst, .amount = ctx.dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_control });
-                _ = c.effect.applyCc(g, e, dst, .knockup, 0.75, 0);
-                if (c.posOf(g, dst).dist(pos) <= e_knockback_thresh) {
-                    c.effect.displaceUnit(g, dst, pos, e_knockback_dist);
-                }
-            }
+            g.fx(target_p, .{
+                .kind = .telegraph_ring,
+                .dur = e_detonate_delay,
+                .radius = ctx.spell.def.radius,
+                .team = c.teamOf(g, e),
+                .color = c.data.hero(h.kind).color,
+            });
+            h.spell.charges[0].timer = pos.x;
+            h.spell.charges[0].recharge = pos.y;
+            h.spell.charges[2].timer = e_detonate_delay;
+            h.spell.charges[2].recharge = ctx.dmg;
+            h.spell.charges[3].timer = target_p.x;
+            h.spell.charges[3].recharge = target_p.y;
         },
         3 => {
             d.u[7] = 0;
@@ -333,6 +356,31 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     tickWRift(g, e, h, st, &d.f[8], d.f[9], d.pt[2], d.u[5]);
     tickWRift(g, e, h, st, &d.f[10], d.f[11], d.pt[3], d.u[6]);
 
+    // Tick E delayed detonation
+    if (h.spell.charges[2].timer > 0) {
+        h.spell.charges[2].timer -= c.dt;
+        if (h.spell.charges[2].timer <= 0) {
+            detonateE(g, e, h);
+        }
+    }
+
+    // Emit R windup telegraph line once windup begins
+    if (h.cast.slot == 3 and h.cast.t > 0 and d.u[7] == 255) {
+        const pos = c.posOf(g, e);
+        const dir = c.dirTo(pos, h.cast.at);
+        g.fx(pos, .{
+            .kind = .telegraph_rect,
+            .dur = h.cast.t + c.dt,
+            .radius = def.abilities[3].range,
+            .width = r_half_width,
+            .dir = dir.angle(),
+            .to = pos.add(dir.mul(def.abilities[3].range)),
+            .team = c.teamOf(g, e),
+            .color = c.data.hero(h.kind).color,
+        });
+        d.u[7] = 0;
+    }
+
     // Tick R channel beam
     if (d.channel.active and d.channel.slot == 3) {
         if (g.w.get(e, .mover)) |m| c.movement.stop(m);
@@ -406,6 +454,7 @@ fn spawnQSplitBolts(g: *Game, e: Entity, h: *c.comp.Hero, origin: Vec2, dir: Vec
     const st = g.w.get(e, .stats).?.*;
     const sp = c.spellbook.resolveSlot(h, 0);
     const dmg = c.spellbook.computeDamage(sp, st);
+    g.emit(.{ .area = .{ .p = origin, .dir = dir.angle(), .radius = 130.0, .a = &def.abilities[0], .src = e } });
     const perp = Vec2.init(-dir.y, dir.x);
     const offset: f32 = if (skip_hit_core) 115.0 else 0.0;
     inline for (.{ 1.0, -1.0 }) |sign| {
@@ -424,6 +473,25 @@ fn spawnQSplitBolts(g: *Game, e: Entity, h: *c.comp.Hero, origin: Vec2, dir: Vec
             .ability = &def.abilities[0],
             .size = q_split_size,
         });
+    }
+}
+
+fn detonateE(g: *Game, e: Entity, h: *c.comp.Hero) void {
+    h.spell.charges[2].timer = 0;
+    const caster_p = Vec2.init(h.spell.charges[0].timer, h.spell.charges[0].recharge);
+    const dmg = h.spell.charges[2].recharge;
+    const target_p = Vec2.init(h.spell.charges[3].timer, h.spell.charges[3].recharge);
+    const dir_ang = c.dirTo(caster_p, target_p).angle();
+
+    g.emit(.{ .area = .{ .p = target_p, .dir = dir_ang, .radius = def.abilities[2].radius, .a = &def.abilities[2], .src = e } });
+    const targets = c.effect.queryCircle(g, e, c.teamOf(g, e), target_p, def.abilities[2].radius, .{});
+    for (targets.slice()) |dst| {
+        if (c.kits.realmIsolated(g, e, dst)) continue;
+        g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_control });
+        _ = c.effect.applyCc(g, e, dst, .knockup, 0.75, 0);
+        if (c.posOf(g, dst).dist(caster_p) <= e_knockback_thresh) {
+            c.effect.displaceUnit(g, dst, caster_p, e_knockback_dist);
+        }
     }
 }
 
@@ -465,7 +533,7 @@ fn fireBeamTick(g: *Game, e: Entity, h: *c.comp.Hero, cursor: Vec2) void {
         _ = c.effect.applyCc(g, e, dst, .slow, 1.0, 0.20);
         if (add_stack) addPassiveStack(g, e, dst, h);
     }
-    g.fx(pos.add(dir.mul(400.0)), .{ .kind = .beam, .dur = 0.22, .radius = r_half_width, .color = def.color, .dir = ang, .to = pos.add(dir.mul(def.abilities[3].range)) });
+    g.emit(.{ .area = .{ .p = pos, .dir = ang, .radius = def.abilities[3].range, .a = &def.abilities[3], .src = e } });
 }
 
 fn isResearched(d: *const c.kits.DynState, dst: Entity) bool {
@@ -555,9 +623,9 @@ test "velkoz passive 3 stacks trigger true damage and research R" {
     c.runSim(g, 0.90);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp_before);
 
-    // E hits for 3rd stack -> knockup + true damage + Research mark
+    // E hits for 3rd stack -> knockup + true damage + Research mark after detonation delay
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6700, .y = 7000 } } });
-    c.runSim(g, 0.40);
+    c.runSim(g, 0.85);
     try std.testing.expect(isResearched(c.dynConst(h), foe));
 
     // R deals true damage to researched foe and applies slow
@@ -618,6 +686,8 @@ test "velkoz E knocks back close targets" {
 
     const start_x = g.w.get(foe, .pos).?.p.x;
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6550, .y = 7000 } } });
-    c.runSim(g, 0.50);
+    c.runSim(g, 0.35);
+    try std.testing.expectApproxEqAbs(start_x, g.w.get(foe, .pos).?.p.x, 1.0);
+    c.runSim(g, 0.55);
     try std.testing.expect(g.w.get(foe, .pos).?.p.x > start_x + 50.0);
 }

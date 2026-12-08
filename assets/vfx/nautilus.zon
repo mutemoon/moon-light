@@ -1,88 +1,186 @@
 .{
-    .accent = .mist,
+    .primary = .aqua,
+    .accent = .sand,
+    .dash_afterimage = false,
     .textures = .{
         .{ .name = "abyss_anchor", .toon = true, .layers = .{
-            .{ .prim = .{ .chain_rune = .{ .links = 5, .thick = 0.09, .ring = 0.82, .runes = 4 } } },
-            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.72, .chip = 0.25, .long = 1.35 } }, .op = .add, .scale = 0.80, .weight = 0.60 },
-            .{ .prim = .{ .crescent = .{ .span = 1.45, .radius = 0.78, .thick = 0.22, .teeth = 0.24, .fibres = 10 } }, .op = .add, .rot = 1.5708, .weight = 0.50 },
+            .{ .prim = .{ .anchor = .{ .span = 0.78, .shank = 0.14, .fluke = 0.34, .ring = 0.18 } } },
         } },
         .{ .name = "riptide_wave", .toon = true, .layers = .{
-            .{ .prim = .{ .wave_crest = .{ .curls = 4, .foam = 0.45, .arch = 0.76, .thick = 0.16 } } },
-            .{ .prim = .{ .crack = .{ .scale = 4.0, .radial = 6, .web = 0.55, .width = 0.028, .reach = 0.92 } }, .op = .add, .weight = 0.45 },
+            .{ .prim = .{ .wave_crest = .{ .curls = 4, .foam = 0.48, .arch = 0.78, .thick = 0.16 } } },
+            .{ .prim = .{ .crack = .{ .scale = 4.6, .radial = 7, .web = 0.52, .width = 0.026, .reach = 0.90 } }, .op = .add, .weight = 0.44 },
         } },
         .{ .name = "titan_hull", .tile_u = true, .toon = true, .layers = .{
-            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.055, .streaks = 8, .base = 0.82, .film = 0.34 } } },
-            .{ .prim = .{ .wave_crest = .{ .curls = 3, .foam = 0.35, .arch = 0.68, .thick = 0.14 } }, .op = .add, .weight = 0.48 },
+            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.048, .streaks = 8, .base = 0.56, .film = 0.20 } } },
+            .{ .prim = .{ .wave_crest = .{ .curls = 3, .foam = 0.34, .arch = 0.68, .thick = 0.14 } }, .op = .add, .weight = 0.44 },
+        } },
+        .{ .name = "titan_shield_ring", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.84, .w = 0.11, .breaks = 0.10, .ticks = 6, .tick_len = 0.12, .inner = 0.58 } } },
+            .{ .prim = .{ .gear_cog = .{ .teeth = 8, .outer = 0.88, .inner = 0.62, .bore = 0.52 } }, .op = .max, .weight = 0.48 },
+        } },
+        .{ .name = "titan_shield_core", .toon = true, .layers = .{
+            .{ .prim = .{ .glow = .{ .power = 1.5, .breakup = 0.18, .wisps = 4, .squash = 0.92 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.54, .w = 0.08, .breaks = 0.12 } }, .op = .add, .weight = 0.64 },
         } },
         .{ .name = "depth_charge", .toon = true, .layers = .{
-            .{ .prim = .{ .wave_crest = .{ .curls = 3, .foam = 0.40, .arch = 0.82, .thick = 0.18 } } },
-            .{ .prim = .{ .burst = .{ .spikes = 7, .long = 0.94, .short = 0.44, .width = 0.11, .jag = 0.36 } }, .op = .add, .weight = 0.58 },
-            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.06, .breaks = 0.25 } }, .op = .max },
+            .{ .prim = .{ .wave_crest = .{ .curls = 3, .foam = 0.42, .arch = 0.82, .thick = 0.18 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 7, .long = 0.94, .short = 0.44, .width = 0.10, .jag = 0.34 } }, .op = .add, .weight = 0.56 },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.058, .breaks = 0.22 } }, .op = .max, .weight = 0.84 },
+        } },
+        .{ .name = "depth_lock", .toon = true, .layers = .{
+            .{ .prim = .{ .crosshair = .{ .ring_r = 0.76, .gap = 0.16, .ticks = 8, .thick = 0.046 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.052, .breaks = 0.14, .ticks = 12, .inner = 0.50 } }, .op = .max, .weight = 0.88 },
+        } },
+        .{ .name = "geyser_pillar", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 0, .crack_w = 0.032, .streaks = 16, .base = 0.28, .film = 0.08 } } },
+            .{ .prim = .{ .wave_crest = .{ .curls = 4, .foam = 0.52, .arch = 0.80, .thick = 0.15 } }, .op = .add, .weight = 0.62 },
+        } },
+        .{ .name = "anchor_cleave", .toon = true, .layers = .{
+            .{ .prim = .{ .swing = .{ .fibres = 12, .edge = 0.14, .reach = 0.88, .teeth = 0.20, .ragged = 0.32 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.25, .radius = 0.82, .thick = 0.28, .fibres = 12 } }, .op = .add, .weight = 0.50 },
+        } },
+        .{ .name = "brine_smoke", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.64, .warp = 0.64, .lumps = 4, .thin = 0.72, .rise = 0.24 } } },
+        } },
+        .{ .name = "hull_splinter", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 5, .sharp = 0.86, .chip = 0.36, .long = 1.45 } } },
         } },
         .{ .name = "brine_mask", .tile = true, .layers = .{
-            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 5, .ny = 3, .sharp = 1.8, .width = 0.09 } } },
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 5, .ny = 3, .sharp = 1.9, .width = 0.085 } } },
+        } },
+        .{ .name = "abyss_chain", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .chain_rune = .{ .links = 7, .thick = 0.095, .ring = 0.80, .runes = 6 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.16, .head = 0.14, .tail = 1.60, .fibres = 8, .ragged = 0.20 } }, .op = .add, .weight = 0.32 },
         } },
         .{ .name = "anchor_hit", .toon = true, .layers = .{
-            .{ .prim = .{ .wave_crest = .{ .curls = 2, .foam = 0.38, .arch = 0.74, .thick = 0.16 } } },
-            .{ .prim = .{ .shard = .{ .sides = 5, .sharp = 0.68, .chip = 0.32, .long = 1.15 } }, .op = .add, .weight = 0.55 },
+            .{ .prim = .{ .wave_crest = .{ .curls = 2, .foam = 0.35, .arch = 0.68, .thick = 0.12 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 7, .long = 0.92, .short = 0.36, .width = 0.075, .jag = 0.36 } }, .op = .add, .weight = 0.62 },
         } },
     },
-    .signature = .{
-        .{ .pt = .chest, .tex = "abyss_anchor", .count = 1, .orbit_r = 0.86, .up = 0.18, .speed = 0.95, .size = 0.40, .spin = 0.8, .col = .b, .toon = true },
-        .{ .pt = .ground, .tex = "titan_hull", .shell_kind = .ring_band, .orbit_r = 1.02, .up = 0.06, .speed = 0.75, .size = 0.38, .spin = 0.5, .col = .b, .ink = true, .toon = true },
+    .signature = .{},
+    .live_vfx = .{
+        // W active: 4 diving-bell brass shield rims orbiting torso
+        .{ .dyn_u_idx = 4, .dyn_u_ge = true, .dyn_u_val = 1, .count_from_dyn_u = 4, .pt = .chest, .up = 0.04, .r = 0.94, .spin = 1.5, .tex = "titan_shield_ring", .col = .b, .col2 = .a, .k = 1.05, .a = 0.94, .toon = true, .emit_size = 0.34 },
+        // W active: 4 glowing aqua diving-bell shield cores synced with brass rims
+        .{ .dyn_u_idx = 4, .dyn_u_ge = true, .dyn_u_val = 1, .count_from_dyn_u = 4, .pt = .chest, .up = 0.04, .r = 0.94, .spin = 1.5, .tex = "titan_shield_core", .col = .a, .col2 = .c, .k = 0.88, .a = 0.78, .toon = true, .emit_size = 0.19 },
+        // W active: soft translucent aqua diving-bell aura shell
+        .{ .dyn_u_idx = 4, .dyn_u_ge = true, .dyn_u_val = 1, .pt = .chest, .up = -0.10, .r = 1.04, .h = 1.06, .spin = 0.7, .shell_kind = .sphere, .tex = "titan_hull", .mask = "brine_mask", .col = .a, .col2 = .c, .k = 0.90, .a = 0.18, .toon = true, .distort = true },
+        // W active: ember weapon/visor glow (also suppresses default gold sherd plates via when_buff = .shield)
+        .{ .when_buff = .shield, .pt = .grip, .r = 0.42, .pal = .ember, .pal2 = .blood, .k = 1.24, .a = 0.88, .body_glow = 0.55, .tex = "anchor_hit", .emit_pk = .spark, .emit_rate = 16, .emit_size = 0.14, .emit_speed = 1.2, .emit_spread = 0.7 },
+        // W DoT: lingering dark muddy brine stain & mist under enemies taking W DoT
+        .{ .on_marked_enemies = true, .mark_val = 32.0, .pt = .ground, .up = 0.08, .r = 0.90, .add = 0, .col = .d, .col2 = .a, .k = 0.70, .a = 0.72, .tex = "brine_smoke", .emit_pk = .smoke, .emit_rate = 18, .emit_size = 0.44, .emit_speed = 0.7, .emit_spread = 0.9 },
+        // Q pull: non-additive dark muddy earth dust wake on Nautilus during tether dash
+        .{ .dyn_u_idx = 5, .dyn_u_val = 1, .pt = .ground, .up = 0.18, .r = 0.82, .add = 0, .col = .d, .col2 = .b, .k = 0.36, .a = 0.92, .tex = "brine_smoke", .emit_pk = .smoke, .emit_rate = 48, .emit_size = 0.54, .emit_speed = 1.8, .emit_spread = 1.0 },
+        // Q pull: non-additive dark muddy earth dust wake on hooked enemy target
+        .{ .on_marked_enemies = true, .mark_val = 35.0, .pt = .ground, .up = 0.18, .r = 0.75, .add = 0, .col = .d, .col2 = .b, .k = 0.36, .a = 0.92, .tex = "brine_smoke", .emit_pk = .smoke, .emit_rate = 48, .emit_size = 0.54, .emit_speed = 1.8, .emit_spread = 1.0 },
+        // R lock: overhead rotating crosshair reticle on locked target during windup & travel
+        .{ .on_marked_enemies = true, .mark_val = 36.0, .pt = .head, .up = 0.62, .r = 0.68, .spin = 1.8, .col = .a, .col2 = .c, .k = 1.12, .a = 0.92, .toon = true, .tex = "depth_lock" },
     },
     .skills = .{
+        // Q: 疏浚之线 (Dredge Line) — heavy dark-iron flat_quad anchor + dark iron chain tether + muddy earth dust wake
         .{
             .cast = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.68, .dur = 0.24, .tex = "abyss_anchor", .col = .b, .k = 1.0, .a = 0.78, .toon = true },
+                .{ .what = .sprite, .pt = .grip, .r = 0.42, .dur = 0.22, .tex = "abyss_anchor", .col = .d, .col2 = .b, .k = 0.75, .a = 0.60, .toon = true },
+                .{ .what = .emit, .at = 0.02, .pk = .smoke, .pt = .ground, .up = 0.15, .count = 4, .speed = .{ 0.8, 1.8 }, .s0 = 0.28, .s1 = 0.44, .add = 0, .tex = "brine_smoke", .col = .d, .col2 = .b, .k = 0.34, .a = 0.68, .ramp = .smoke },
             },
             .release = .{
-                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.58, .h = 1.8, .dur = 0.28, .tex = "abyss_anchor", .mask = "brine_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .k = 1.02, .a = 0.80, .ramp = .strike },
-                .{ .what = .emit, .pk = .smoke, .pt = .grip, .count = 10, .fwd = 1.2, .speed = .{ 2.5, 5.5 }, .jitter = 0.48, .s0 = 0.28, .tex = "riptide_wave", .col = .b, .col2 = .d, .k = 0.96, .a = 0.70 },
+                .{ .what = .emit, .at = 0.01, .pk = .smoke, .pt = .ground, .up = 0.2, .count = 6, .fwd = 0.8, .speed = .{ 1.4, 3.2 }, .jitter = 0.38, .s0 = 0.34, .s1 = 0.56, .add = 0, .tex = "brine_smoke", .col = .d, .col2 = .b, .k = 0.36, .a = 0.78, .ramp = .smoke },
+                .{ .what = .emit, .at = 0.02, .pk = .sliver, .pt = .grip, .count = 5, .fwd = 0.9, .speed = .{ 2.0, 4.2 }, .s0 = 0.14, .s1 = 0.04, .tex = "hull_splinter", .col = .d, .col2 = .b, .k = 0.85, .a = 0.76 },
             },
-            .proj = .{ .tex = "abyss_anchor", .mask = "brine_mask", .shell_kind = .beam, .r = 0.60, .h = 1.8, .spin = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.56, .trail_l = 1.9 },
+            .proj = .{ .tex = "abyss_anchor", .mask = "", .shell_kind = .flat_quad, .r = 1.42, .h = 1.22, .spin = 0, .ink = true, .toon = true, .distort = false, .pal = .sand, .col2 = .d, .k = 0.72, .a = 0.98, .trail_strip = false, .emit_pk = .spark, .emit_tex = "anchor_hit", .tether_to_src = false },
+            .tether = .{ .tex = "abyss_chain", .mask = "", .col = .d, .col2 = .b, .col3 = .d, .r = 0.14, .dark_core = true, .core_k = 0.75, .ink = true, .endpoint_rings = false, .src_pt = .grip, .dst_y = 0.82, .scroll = .{ 0.0, 0.0 }, .toon = true, .distort = false, .emit_tex = "brine_smoke" },
+            .area = .{
+                .{ .what = .stamp, .dk = .disc, .r = 1.15, .dur = 0.56, .col = .d, .a = 0.68, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .r = 1.25, .h = 1.08, .dur = 0.24, .tex = "abyss_anchor", .pal = .sand, .col2 = .d, .k = 0.72, .a = 0.94, .add = 0, .toon = true, .ramp = .strike },
+                .{ .what = .shock, .at = 0.01, .r = 1.20, .dur = 0.20, .col = .c, .k = 0.92, .a = 0.52 },
+                .{ .what = .emit, .at = 0.01, .pk = .smoke, .radial = true, .count = 16, .jitter = 0.58, .speed = .{ 1.4, 3.4 }, .up_vel = 1.1, .s0 = 0.44, .s1 = 0.78, .life = .{ 0.45, 0.85 }, .add = 0, .tex = "brine_smoke", .col = .d, .col2 = .b, .k = 0.36, .a = 0.92, .ramp = .smoke },
+                .{ .what = .emit, .at = 0.02, .pk = .sliver, .radial = true, .count = 7, .speed = .{ 2.0, 4.4 }, .s0 = 0.14, .s1 = 0.05, .tex = "hull_splinter", .col = .d, .col2 = .b, .k = 0.84, .a = 0.80 },
+            },
             .on_hit = .{
-                .{ .what = .sprite, .pt = .chest, .r = 1.15, .dur = 0.28, .tex = "anchor_hit", .col = .b, .k = 1.04, .a = 0.80, .toon = true },
-                .{ .what = .fissure, .r = 1.4, .dur = 0.50, .col = .b, .k = 0.98, .a = 0.70 },
+                .{ .what = .sprite, .pt = .chest, .r = 0.46, .dur = 0.16, .tex = "anchor_hit", .col = .c, .col2 = .a, .k = 0.95, .a = 0.76, .toon = true },
+                .{ .what = .emit, .at = 0.02, .pt = .chest, .pk = .sliver, .radial = true, .count = 5, .speed = .{ 1.8, 3.6 }, .s0 = 0.13, .s1 = 0.04, .tex = "hull_splinter", .col = .d, .col2 = .b, .k = 0.85, .a = 0.76 },
             },
         },
+        // W: 泰坦的愤怒 (Titan's Wrath) — emerald shield cast halo + 4 diving-bell shields (live_vfx) + dark-teal brine AoE vortex
         .{
             .cast = .{
-                .{ .what = .shell, .shell_kind = .dome, .pt = .chest, .r = 1.65, .h = 2.3, .dur = 0.55, .tex = "titan_hull", .mask = "brine_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .k = 1.02, .a = 0.78, .spin = 0.6 },
+                .{ .what = .stamp, .dk = .ring, .r = 1.35, .dur = 0.34, .col = .a, .k = 1.02, .a = 0.68, .height = 0.06 },
+                .{ .what = .halo, .pt = .chest, .r = 1.25, .dur = 0.30, .col = .a, .k = 1.00 },
+                .{ .what = .emit, .at = 0.02, .pk = .smoke, .count = 7, .speed = .{ 1.0, 2.2 }, .s0 = 0.28, .s1 = 0.48, .add = 0, .tex = "brine_smoke", .col = .d, .col2 = .a, .k = 0.85, .a = 0.68, .ramp = .smoke },
             },
-            .release = .{
-                .{ .what = .stamp, .r = 1.5, .dur = 0.60, .tex = "abyss_anchor", .col = .b, .k = 0.96, .a = 0.68, .toon = true },
-                .{ .what = .emit, .pk = .ring, .pt = .chest, .count = 8, .r = 1.0, .speed = .{ 1.5, 3.5 }, .jitter = 0.45, .s0 = 0.30, .tex = "riptide_wave", .col = .b, .col2 = .a, .k = 0.98, .a = 0.70 },
-            },
-            .field = .{ .tex = "titan_hull", .mask = "brine_mask", .shell_kind = .dome, .ground_tex = "abyss_anchor", .h = 2.4, .spin = 0.45, .scroll = .{ 0.8, 0.25 }, .mscale = 1.6, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
-        },
-        .{
-            .cast = .{
-                .{ .what = .stamp, .r = 1.5, .dur = 0.32, .tex = "riptide_wave", .col = .b, .k = 0.98, .a = 0.70, .toon = true },
-            },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .ring_band, .r = 2.2, .h = 0.85, .dur = 0.48, .tex = "riptide_wave", .mask = "brine_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .k = 1.04, .a = 0.78 },
-                .{ .what = .fissure, .r = 2.4, .dur = 0.70, .col = .b, .k = 1.0, .a = 0.72 },
-                .{ .what = .shock, .r = 3.2, .dur = 0.36, .col = .b, .k = 1.02, .a = 0.74, .shake = 0.26 },
-                .{ .what = .emit, .pk = .sliver, .count = 14, .r = 1.4, .speed = .{ 2.5, 6 }, .jitter = 0.50, .s0 = 0.26, .tex = "anchor_hit", .col = .b, .col2 = .a, .k = 1.0, .a = 0.72 },
-            },
+            .release = .{},
+            .field = .{ .tex = "titan_hull", .mask = "brine_mask", .shell_kind = null, .ground_tex = "titan_hull", .ground_a = 0.24, .ground_add = 0.0, .h = 1.2, .spin = 0.6, .toon = true, .col = .a, .col2 = .b, .perimeter_ring = false, .emit_tex = "brine_smoke", .emit_add = 0.0, .emit_size = 0.24 },
             .area = .{
-                .{ .what = .stamp, .r = 2.0, .dur = 0.75, .tex = "riptide_wave", .col = .b, .k = 0.98, .a = 0.72, .toon = true, .ramp = .mark },
+                .{ .what = .stamp, .dk = .disc, .r_mul = 0.92, .dur = 1.65, .col = .d, .col2 = .a, .a = 0.64, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .r_mul = 0.30, .dur = 0.16, .tex = "anchor_hit", .pal = .ember, .pal2 = .blood, .k = 1.05, .a = 0.85, .toon = true, .ramp = .strike },
+                .{ .what = .stamp, .r_mul = 0.86, .dur = 0.46, .tex = "riptide_wave", .col = .a, .col2 = .d, .k = 0.86, .a = 0.66, .toon = true, .ramp = .strike },
+                .{ .what = .shock, .at = 0.01, .r_mul = 0.88, .dur = 0.24, .col = .a, .k = 0.88, .a = 0.36 },
+                .{ .what = .ripple, .at = 0.02, .r_mul = 0.92, .dur = 0.48, .col = .a, .k = 0.86, .a = 0.42, .spin = 1.0 },
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .radial = true, .count = 12, .speed = .{ 2.0, 4.6 }, .s0 = 0.16, .s1 = 0.05, .tex = "anchor_hit", .pal = .ember, .col2 = .a, .k = 1.08, .a = 0.84 },
+                .{ .what = .emit, .at = 0.04, .pk = .smoke, .radial = true, .count = 9, .jitter = 0.45, .speed = .{ 0.6, 1.6 }, .up_vel = 1.2, .life = .{ 0.8, 1.5 }, .s0 = 0.34, .s1 = 0.56, .add = 0, .tex = "brine_smoke", .col = .d, .col2 = .a, .k = 0.72, .a = 0.76, .ramp = .smoke },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.62, .dur = 0.18, .tex = "anchor_hit", .pal = .ember, .col2 = .a, .k = 1.05, .a = 0.84, .toon = true },
             },
         },
+        // E: 潮汐 (Riptide) — 3 expanding rings of dark seafloor craters + tall slender white-aqua water geysers (6 -> 8 -> 10)
         .{
             .cast = .{
-                .{ .what = .stamp, .r = 1.5, .fwd = 1.2, .dur = 0.38, .tex = "depth_charge", .col = .b, .k = 1.0, .a = 0.74, .toon = true },
+                .{ .what = .halo, .pt = .grip, .r = 0.78, .dur = 0.22, .col = .a, .k = 1.00 },
+                .{ .what = .stamp, .dk = .disc, .r = 0.90, .dur = 0.28, .col = .d, .a = 0.48, .add = 0, .height = 0.05 },
+            },
+            .release = .{},
+            .area = .{
+                // Wave 1 (variant 1): 6 inner craters + tall white-aqua geysers + soft expanding ripple
+                .{ .when_variant = 1, .what = .stamp, .dk = .disc, .radial = true, .count = 6, .ring_r_mul = 0.72, .r = 0.42, .dur = 0.78, .col = .d, .a = 0.80, .add = 0, .height = 0.05 },
+                .{ .when_variant = 1, .what = .stamp, .radial = true, .count = 6, .ring_r_mul = 0.72, .r = 0.34, .dur = 0.24, .tex = "riptide_wave", .col = .a, .col2 = .d, .k = 0.88, .a = 0.58, .toon = true, .ramp = .strike },
+                .{ .when_variant = 1, .what = .shell, .shell_kind = .pillar, .radial = true, .count = 6, .ring_r_mul = 0.72, .r = 0.18, .h = 1.45, .dur = 0.30, .tex = "geyser_pillar", .mask = "brine_mask", .distort = true, .ink = false, .toon = true, .col = .c, .col2 = .a, .k = 1.16, .a = 0.90, .s0 = 0.45, .ramp = .strike },
+                .{ .when_variant = 1, .what = .shock, .at = 0.01, .r_mul = 0.95, .dur = 0.24, .col = .a, .k = 0.84, .a = 0.26 },
+                // Wave 2 (variant 2): 8 mid-ring craters + taller geysers + soft ripple
+                .{ .when_variant = 2, .what = .stamp, .dk = .disc, .radial = true, .count = 8, .ring_r_mul = 0.82, .r = 0.46, .dur = 0.78, .col = .d, .a = 0.80, .add = 0, .height = 0.05 },
+                .{ .when_variant = 2, .what = .stamp, .radial = true, .count = 8, .ring_r_mul = 0.82, .r = 0.38, .dur = 0.24, .tex = "riptide_wave", .col = .a, .col2 = .d, .k = 0.88, .a = 0.58, .toon = true, .ramp = .strike },
+                .{ .when_variant = 2, .what = .shell, .shell_kind = .pillar, .radial = true, .count = 8, .ring_r_mul = 0.82, .r = 0.20, .h = 1.75, .dur = 0.32, .tex = "geyser_pillar", .mask = "brine_mask", .distort = true, .ink = false, .toon = true, .col = .c, .col2 = .a, .k = 1.18, .a = 0.92, .s0 = 0.45, .ramp = .strike },
+                .{ .when_variant = 2, .what = .ripple, .at = 0.01, .r_mul = 0.96, .dur = 0.32, .col = .a, .k = 0.84, .a = 0.24, .spin = 1.0 },
+                // Wave 3 (variant 3): 10 outer-ring craters + tallest geysers + soft shock
+                .{ .when_variant = 3, .what = .stamp, .dk = .disc, .radial = true, .count = 10, .ring_r_mul = 0.88, .r = 0.50, .dur = 0.82, .col = .d, .a = 0.80, .add = 0, .height = 0.05 },
+                .{ .when_variant = 3, .what = .stamp, .radial = true, .count = 10, .ring_r_mul = 0.88, .r = 0.42, .dur = 0.24, .tex = "riptide_wave", .col = .a, .col2 = .d, .k = 0.90, .a = 0.58, .toon = true, .ramp = .strike },
+                .{ .when_variant = 3, .what = .shell, .shell_kind = .pillar, .radial = true, .count = 10, .ring_r_mul = 0.88, .r = 0.22, .h = 2.05, .dur = 0.34, .tex = "geyser_pillar", .mask = "brine_mask", .distort = true, .ink = false, .toon = true, .col = .c, .col2 = .a, .k = 1.20, .a = 0.94, .s0 = 0.45, .ramp = .strike },
+                .{ .when_variant = 3, .what = .shock, .at = 0.01, .r_mul = 0.98, .dur = 0.28, .col = .a, .k = 0.84, .a = 0.26 },
+                // Shared water droplets & dark mist
+                .{ .what = .emit, .at = 0.02, .pk = .sliver, .radial = true, .count = 12, .jitter = 1.0, .speed = .{ 1.8, 4.4 }, .up_vel = 2.8, .grav = 5.5, .s0 = 0.16, .s1 = 0.05, .tex = "hull_splinter", .col = .c, .col2 = .a, .k = 1.08, .a = 0.82 },
+                .{ .what = .emit, .at = 0.04, .pk = .smoke, .radial = true, .count = 9, .jitter = 1.0, .speed = .{ 0.8, 2.0 }, .s0 = 0.32, .s1 = 0.54, .add = 0, .tex = "brine_smoke", .col = .d, .col2 = .a, .k = 0.72, .a = 0.72, .ramp = .smoke },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.62, .dur = 0.20, .tex = "anchor_hit", .col = .a, .col2 = .c, .k = 0.98, .a = 0.78, .toon = true },
+            },
+        },
+        // R: 深渊处刑 (Depth Charge) — ground & overhead target lock + overlapping scaling geyser steps + towering final water column
+        .{
+            .cast = .{
+                .{ .what = .halo, .pt = .chest, .r = 1.10, .dur = 0.32, .col = .a, .k = 1.04 },
+                .{ .what = .light, .pt = .chest, .r = 4.2, .dur = 0.32, .col = .a, .k = 1.06 },
             },
             .release = .{
-                .{ .what = .shell, .shell_kind = .pillar, .r = 1.3, .h = 3.8, .dur = 0.48, .tex = "depth_charge", .mask = "brine_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .k = 1.05, .a = 0.80, .shake = 0.34 },
+                .{ .what = .shock, .at = 0.01, .r = 1.35, .dur = 0.24, .col = .a, .k = 0.96, .a = 0.52, .shake = 0.20 },
+                .{ .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .count = 7, .speed = .{ 1.0, 2.5 }, .s0 = 0.30, .s1 = 0.50, .add = 0, .tex = "brine_smoke", .col = .d, .col2 = .a, .k = 0.78, .a = 0.72, .ramp = .smoke },
             },
-            .proj = .{ .tex = "depth_charge", .mask = "brine_mask", .shell_kind = .tornado, .r = 0.68, .h = 2.2, .spin = 2.2, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.60, .trail_l = 2.0 },
+            .proj = .{ .tex = "depth_charge", .mask = "brine_mask", .shell_kind = null, .r = 0.08, .h = 0.1, .spin = 0, .ink = false, .toon = true, .distort = true, .col = .c, .col2 = .a, .k = 1.16, .a = 0.0, .trail_strip = false, .emit_pk = null, .target_tex = "depth_lock", .target_r = 1.08, .target_col = .a, .target_spin = 1.8, .step_dist = 1.05, .step_tex = "geyser_pillar", .step_r = 0.72, .step_h = 1.80, .step_dur = 0.54, .step_shell = .pillar },
             .area = .{
-                .{ .what = .stamp, .r = 2.1, .dur = 0.88, .tex = "depth_charge", .col = .b, .k = 1.0, .a = 0.76, .toon = true, .ramp = .mark },
-                .{ .what = .shell, .shell_kind = .pillar, .r = 1.4, .h = 4.0, .dur = 0.50, .tex = "depth_charge", .mask = "brine_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .d, .k = 1.04, .a = 0.78 },
+                .{ .what = .stamp, .dk = .disc, .r = 2.1, .dur = 1.10, .col = .d, .a = 0.80, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .r = 1.55, .dur = 0.42, .tex = "depth_charge", .col = .a, .col2 = .d, .k = 0.98, .a = 0.70, .toon = true, .ramp = .strike },
+                .{ .what = .shell, .at = 0.01, .shell_kind = .pillar, .r = 0.92, .h = 4.4, .dur = 0.58, .tex = "geyser_pillar", .mask = "brine_mask", .distort = true, .ink = false, .toon = true, .col = .c, .col2 = .a, .k = 1.20, .a = 0.94, .s0 = 0.45, .shake = 0.36, .ramp = .strike },
+                .{ .what = .shell, .at = 0.02, .shell_kind = .dome, .r = 1.65, .h = 1.35, .dur = 0.30, .tex = "riptide_wave", .mask = "brine_mask", .distort = true, .ink = false, .toon = true, .col = .a, .col2 = .c, .k = 1.06, .a = 0.72, .ramp = .strike },
+                .{ .what = .shock, .at = 0.02, .r = 2.05, .dur = 0.32, .col = .a, .k = 1.00, .a = 0.52 },
+                .{ .what = .ripple, .at = 0.04, .r = 1.90, .dur = 0.38, .col = .c, .k = 0.96, .a = 0.44 },
+                .{ .what = .emit, .at = 0.03, .pk = .sliver, .radial = true, .count = 16, .speed = .{ 2.6, 5.8 }, .up_vel = 3.2, .grav = 5.2, .s0 = 0.20, .s1 = 0.06, .tex = "hull_splinter", .col = .d, .col2 = .b, .k = 0.88, .a = 0.84 },
+                .{ .what = .emit, .at = 0.05, .pk = .smoke, .radial = true, .count = 12, .speed = .{ 1.4, 3.2 }, .s0 = 0.38, .s1 = 0.62, .add = 0, .tex = "brine_smoke", .col = .d, .col2 = .a, .k = 0.76, .a = 0.78, .ramp = .smoke },
+                .{ .what = .light, .pt = .ground, .up = 1.6, .r = 6.2, .dur = 0.44, .col = .a, .k = 1.14 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.84, .dur = 0.24, .tex = "anchor_hit", .col = .a, .col2 = .c, .k = 1.05, .a = 0.84, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 0.68, .dur = 0.14, .col = .c, .a = 0.70, .k = 1.08 },
             },
         },
     },
-    .hit = .{ .tex = "anchor_hit", .slash_tex = "abyss_anchor", .scale = 1.18, .toon = true, .col = .b },
+    .hit = .{ .tex = "anchor_hit", .slash_tex = "abyss_anchor", .scale = 1.05, .toon = true, .col = .a },
 }

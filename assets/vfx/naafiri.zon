@@ -1,83 +1,190 @@
 .{
-    .accent = .flame,
+    .primary = .blood,
+    .accent = .rose,
+    .dash_afterimage = false,
     .textures = .{
         .{ .name = "darkin_dagger", .toon = true, .layers = .{
-            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.90, .chip = 0.24, .long = 1.35 } } },
-            .{ .prim = .{ .crescent = .{ .span = 0.95, .radius = 0.78, .thick = 0.22, .teeth = 0.20, .fibres = 12 } }, .op = .add, .rot = 0.2, .weight = 0.55 },
+            .{ .prim = .{ .streak = .{ .width = 0.34, .head = 0.12, .tail = 2.00, .fibres = 14, .ragged = 0.14 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.14, .head = 0.08, .tail = 2.40, .fibres = 18, .ragged = 0.04 } }, .op = .add, .weight = 0.75 },
         } },
         .{ .name = "pack_fang", .toon = true, .layers = .{
-            .{ .prim = .{ .claw_slash = .{ .claws = 4, .curve = 0.32, .gap = 0.16, .len = 0.88 } } },
-            .{ .prim = .{ .crack = .{ .scale = 4, .radial = 5, .web = 0.55, .width = 0.024, .reach = 0.90 } }, .op = .add, .weight = 0.50 },
+            .{ .prim = .{ .claw_slash = .{ .claws = 4, .curve = 0.34, .gap = 0.16, .len = 0.88 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.88, .short = 0.36, .width = 0.075, .core = 0.20, .jag = 0.34 } }, .op = .add, .weight = 0.56 },
         } },
         .{ .name = "hound_sigil", .toon = true, .layers = .{
-            .{ .prim = .{ .crosshair = .{ .ring_r = 0.78, .gap = 0.22, .ticks = 6, .thick = 0.04 } } },
-            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.44, .gap = 0.20, .len = 0.82 } }, .op = .add, .rot = 0.5, .weight = 0.70 },
-            .{ .prim = .{ .ring = .{ .r = 0.92, .w = 0.05, .breaks = 0.30, .ticks = 8 } }, .op = .max },
+            .{ .prim = .{ .crosshair = .{ .ring_r = 0.78, .gap = 0.20, .ticks = 4, .thick = 0.045 } } },
+            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.42, .gap = 0.20, .len = 0.82 } }, .op = .add, .rot = 0.5, .weight = 0.68 },
+            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.055, .breaks = 0.26, .ticks = 4 } }, .op = .max, .weight = 0.86 },
+        } },
+        .{ .name = "pursuit_tether", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.38, .head = 0.05, .tail = 0.35, .fibres = 16, .ragged = 0.16 } } },
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 6, .ny = 2, .sharp = 2.2, .width = 0.16 } }, .op = .add, .weight = 0.65 },
         } },
         .{ .name = "dune_veil", .tile_u = true, .toon = true, .layers = .{
-            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.042, .streaks = 14, .base = 0.60, .film = 0.16 } } },
-            .{ .prim = .{ .smoke = .{ .grow = 0.45, .warp = 0.55, .lumps = 4, .thin = 0.65, .rise = 0.25 } }, .op = .add, .weight = 0.35 },
+            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.042, .streaks = 14, .base = 0.62, .film = 0.18 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.25, .radius = 0.86, .thick = 0.26, .teeth = 0.22, .fibres = 12 } }, .op = .add, .weight = 0.44 },
+        } },
+        .{ .name = "eviscerate_ring", .toon = true, .layers = .{
+            .{ .prim = .{ .claw_slash = .{ .claws = 4, .curve = 0.42, .gap = 0.16, .len = 0.88 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 10, .long = 0.90, .short = 0.48, .width = 0.065, .core = 0.10, .jag = 0.32 } }, .op = .add, .weight = 0.68 },
+            .{ .prim = .{ .ring = .{ .r = 0.86, .w = 0.032, .breaks = 0.34, .ticks = 0 } }, .op = .max, .weight = 0.54 },
+        } },
+        .{ .name = "pack_surge", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 9, .long = 0.96, .short = 0.34, .width = 0.09, .core = 0.24, .jag = 0.38 } } },
+            .{ .prim = .{ .feather_fan = .{ .plumes = 5, .spread = 1.45, .len = 0.90, .width = 0.13 } }, .op = .add, .weight = 0.56 },
+        } },
+        .{ .name = "blood_crater", .toon = true, .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 4.6, .radial = 7, .web = 0.36, .width = 0.026, .reach = 0.92 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 9, .long = 0.92, .short = 0.42, .width = 0.075, .jag = 0.34 } }, .op = .add, .weight = 0.56 },
+        } },
+        .{ .name = "darkin_slash", .toon = true, .layers = .{
+            .{ .prim = .{ .swing = .{ .fibres = 14, .edge = 0.14, .reach = 0.90, .teeth = 0.26, .ragged = 0.30 } } },
+            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.36, .gap = 0.18, .len = 0.88 } }, .op = .add, .weight = 0.54 },
+        } },
+        .{ .name = "darkin_smoke", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.56, .warp = 0.64, .lumps = 4, .thin = 0.64, .rise = 0.22 } } },
+        } },
+        .{ .name = "dagger_splinter", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.18, .head = 0.12, .tail = 1.60, .fibres = 8, .ragged = 0.22 } } },
         } },
         .{ .name = "darkin_mask", .tile = true, .layers = .{
-            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 9, .ny = 3, .sharp = 2.8, .width = 0.045 } } },
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 9, .ny = 3, .sharp = 2.8, .width = 0.048 } } },
         } },
         .{ .name = "naafiri_hit", .toon = true, .layers = .{
             .{ .prim = .{ .claw_slash = .{ .claws = 4, .curve = 0.28, .gap = 0.14, .len = 0.92 } } },
-            .{ .prim = .{ .burst = .{ .spikes = 5, .long = 0.94, .short = 0.40, .jag = 0.38 } }, .op = .add, .weight = 0.55 },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.94, .short = 0.40, .jag = 0.36 } }, .op = .add, .weight = 0.54 },
+        } },
+        .{ .name = "pack_eyes", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.26, .head = 0.14, .tail = 1.50, .fibres = 20, .ragged = 0.04 } }, .scale = 0.36, .rot = -0.36, .ox = -0.36, .oy = 0.02 },
+            .{ .prim = .{ .streak = .{ .width = 0.26, .head = 0.14, .tail = 1.50, .fibres = 20, .ragged = 0.04 } }, .scale = 0.36, .rot = 3.50, .ox = 0.36, .oy = 0.02 },
+        } },
+        .{ .name = "bleed_orb", .toon = true, .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.6, .width = 0.42, .hole = 0.12, .fibres = 14 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.88, .short = 0.36, .width = 0.09, .core = 0.42, .jag = 0.30 } }, .op = .add, .weight = 0.65 },
         } },
     },
-    .signature = .{
-        .{ .pt = .chest, .tex = "darkin_dagger", .count = 2, .orbit_r = 0.74, .up = 0.10, .speed = 2.6, .size = 0.30, .spin = 2.2, .col = .b, .toon = true },
+    .signature = .{},
+    .summons = .{
+        .{ .tag = 1, .body = .wolf, .scale = 0.74, .col = .a, .col2 = .d, .glow = 0.52, .ring_r = 0.36, .ring_col = .d },
+    },
+    .live_vfx = .{
+        // Q: dark-crimson bleed sigil + subtle dark smoke aura on bleeding enemies
+        .{ .on_marked_enemies = true, .when_buff = .burn, .pt = .chest, .r = 0.28, .h = 0.28, .shell_kind = .sphere, .tex = "bleed_orb", .ink = true, .toon = true, .col = .a, .col2 = .d, .k = 1.25, .a = 0.85, .spin = 2.8 },
+        .{ .on_marked_enemies = true, .when_buff = .burn, .pt = .ground, .r = 0.56, .h = 0.08, .decal_kind = .ring, .tex = "darkin_smoke", .col = .a, .col2 = .d, .k = 0.95, .a = 0.68, .emit_pk = .smoke, .emit_rate = 8, .emit_size = 0.20, .emit_speed = 0.7, .emit_up = 0.5, .add = 0.0 },
+        // W: 1.0s untargetable dark shadow shroud (hidden hero body) + spiky burst + crisp slanted amber eyes
+        .{ .when_dyn_f_pos = 6, .hide_body = true, .pt = .chest, .r = 0.95, .tex = "darkin_smoke", .col = .d, .col2 = .a, .k = 0.95, .a = 0.92, .add = 0.0, .emit_pk = .smoke, .emit_rate = 36, .emit_size = 0.52, .emit_speed = 1.6, .emit_spread = 1.2, .emit_up = 0.4 },
+        .{ .when_dyn_f_pos = 6, .pt = .chest, .r = 1.15, .tex = "pack_surge", .col = .a, .col2 = .d, .k = 1.15, .a = 0.86, .add = 0.20, .spin = 3.2 },
+        .{ .when_dyn_f_pos = 6, .pt = .head, .up = 0.15, .r = 0.52, .tex = "pack_eyes", .pal = .ember, .pal2 = .gold, .k = 1.75, .a = 0.98, .fixed_rot = 0.0 },
+        // W: 5.0s pack empowerment crimson aura + sharp blood flecks
+        .{ .when_dyn_f_pos = 7, .body_glow = 0.38, .pt = .ground, .r = 0.95, .h = 0.08, .decal_kind = .ring, .tex = "darkin_slash", .col = .a, .col2 = .d, .k = 1.15, .a = 0.74, .emit_pk = .spark, .emit_rate = 10, .emit_size = 0.14, .emit_speed = 1.8, .emit_up = 1.0 },
+        // E: forward crimson slash dash smear
+        .{ .when_dashing = true, .dyn_u_idx = 5, .dyn_u_val = 1, .pt = .chest, .h = 0.24, .tex = "pursuit_tether", .col = .a, .col2 = .d, .k = 1.25, .a = 0.88, .dash_arc_ribbon = true, .dash_arc_w = 0.42, .dash_wake_dur = 0.22 },
+        // R: 0.75s target lock-on overhead crimson eye sigil, backward shadow streams, and crimson target tether
+        .{ .when_channel = true, .pt = .head, .up = 0.70, .r = 0.85, .h = 0.30, .shell_kind = .ring_band, .tex = "hound_sigil", .ink = true, .toon = true, .col = .a, .col2 = .d, .k = 1.30, .a = 0.92, .spin = 3.2 },
+        .{ .when_channel = true, .pt = .chest, .r = 1.30, .tex = "hound_sigil", .line_tex = "pursuit_tether", .line_w = 0.22, .rail_w = 0.10, .reticle_ring = true, .target_reticle = true, .col = .a, .k = 1.38, .a = 0.95, .spin = 2.8 },
+        .{ .when_channel = true, .pt = .chest, .rot_rel = 3.14159, .r = 0.42, .tex = "darkin_smoke", .col = .d, .col2 = .a, .k = 0.95, .a = 0.86, .add = 0.0, .emit_pk = .smoke, .emit_rate = 28, .emit_size = 0.40, .emit_speed = 4.4, .emit_spread = 0.45, .emit_up = 0.25 },
+        // R: high-speed dash crimson spear streak (no grey afterimage clones)
+        .{ .when_dashing = true, .dyn_u_idx = 2, .dyn_u_val = 1, .pt = .chest, .h = 0.34, .tex = "pursuit_tether", .col = .a, .col2 = .b, .k = 1.38, .a = 0.94, .dash_arc_ribbon = true, .dash_arc_w = 0.62, .dash_wake_dur = 0.28 },
     },
     .skills = .{
+        // Q: 暗裔利刃 (Darkin Daggers) — crimson blade windup -> razor dark-crimson dagger -> bleed mark & Q2 fiery-crimson eruption
         .{
             .cast = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.48, .dur = 0.16, .tex = "darkin_dagger", .col = .b, .col2 = .a, .a = 0.74, .k = 1.0, .toon = true },
-            },
-            .proj = .{ .tex = "darkin_dagger", .mask = "darkin_mask", .shell_kind = null, .r = 0.50, .spin = 4.5, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.44, .trail_l = 1.5 },
-            .area = .{
-                .{ .what = .stamp, .r = 1.1, .r_mul = 0.85, .dur = 0.48, .tex = "pack_fang", .col = .b, .col2 = .a, .a = 0.74, .k = 1.0, .toon = true },
-                .{ .what = .fissure, .r = 1.9, .h = 1.3, .dur = 0.45, .col = .b, .a = 0.70, .k = 0.95 },
-            },
-        },
-        .{
-            .cast = .{
-                .{ .what = .afterimage, .after_count = 3, .dur = 0.38, .col = .b, .a = 0.76, .k = 1.0 },
-                .{ .what = .stamp, .r = 1.2, .fwd = 2.2, .dur = 0.45, .tex = "hound_sigil", .col = .b, .col2 = .a, .a = 0.72, .k = 1.0, .toon = true, .ramp = .mark },
+                .{ .what = .sprite, .pt = .grip, .r = 0.42, .dur = 0.16, .tex = "darkin_dagger", .col = .a, .col2 = .d, .k = 1.20, .a = 0.88, .toon = true },
+                .{ .what = .flash, .pt = .grip, .r = 0.55, .dur = 0.14, .col = .a, .k = 1.22, .a = 0.78 },
             },
             .release = .{
-                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.48, .h = 2.1, .dur = 0.28, .tex = "darkin_dagger", .mask = "darkin_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.80, .k = 1.05, .ramp = .strike },
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.30, .h = 0.38, .half = 1.05, .tilt = 0.18, .dur = 0.18, .tex = "darkin_slash", .mask = "darkin_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .d, .k = 1.24, .a = 0.88, .ramp = .strike },
+                .{ .what = .emit, .at = 0.02, .pk = .smoke, .count = 6, .jitter = 0.30, .speed = .{ 1.2, 2.6 }, .s0 = 0.24, .s1 = 0.40, .add = 0, .tex = "darkin_smoke", .col = .d, .col2 = .a, .k = 0.90, .a = 0.72, .ramp = .smoke },
+            },
+            .proj = .{ .tex = "darkin_dagger", .mask = "darkin_mask", .shell_kind = .flat_quad, .r = 1.15, .h = 0.30, .spin = 0, .ink = true, .toon = true, .dark_core = true, .distort = true, .col = .a, .col2 = .d, .k = 1.28, .a = 0.96, .trail_strip = true, .trail_w = 0.42, .trail_l = 2.0, .trail_col = .d, .trail_col2 = .a, .trail_add = 0.15, .emit_pk = .cut, .emit_tex = "dagger_splinter", .emit_size = 0.16, .emit_count = 1 },
+            .proj_variants = .{
+                .{ .tex = "darkin_dagger", .mask = "darkin_mask", .shell_kind = .flat_quad, .r = 1.25, .h = 0.34, .spin = 0, .ink = true, .toon = true, .dark_core = true, .distort = true, .col = .a, .pal2 = .flame, .k = 1.40, .a = 0.98, .trail_strip = true, .trail_w = 0.52, .trail_l = 2.3, .trail_col = .a, .trail_col2 = .d, .trail_add = 0.35, .emit_pk = .cut, .emit_tex = "dagger_splinter", .emit_size = 0.18, .emit_count = 1 },
             },
             .area = .{
-                .{ .what = .stamp, .r = 1.2, .r_mul = 0.85, .dur = 0.55, .tex = "pack_fang", .col = .b, .col2 = .a, .a = 0.74, .k = 1.0, .toon = true },
-                .{ .what = .shock, .r = 2.8, .dur = 0.34, .col = .b, .a = 0.70, .k = 1.0, .shake = 0.26 },
+                .{ .what = .stamp, .when_variant = 1, .dk = .disc, .r = 0.90, .dur = 0.36, .col = .d, .a = 0.52, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .when_variant = 1, .r = 0.85, .dur = 0.40, .tex = "pack_fang", .col = .a, .col2 = .d, .k = 1.18, .a = 0.84, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .when_variant = 1, .at = 0.02, .pk = .cut, .radial = true, .count = 8, .speed = .{ 2.2, 4.4 }, .s0 = 0.18, .s1 = 0.05, .tex = "dagger_splinter", .col = .a, .col2 = .d, .k = 1.18, .a = 0.84 },
+                // Q2 bleed-consume detonation: fiery flame-crimson vertical fang pillar + radial crimson spikes + dark crater + shockwave
+                .{ .what = .stamp, .when_variant = 2, .dk = .disc, .r = 1.25, .dur = 0.48, .col = .d, .a = 0.60, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .when_variant = 2, .r = 1.20, .dur = 0.52, .tex = "blood_crater", .col = .a, .col2 = .d, .k = 1.25, .a = 0.88, .toon = true, .ramp = .mark },
+                .{ .what = .shell, .when_variant = 2, .shell_kind = .pillar, .pt = .ground, .r = 0.58, .h = 2.3, .dur = 0.34, .tex = "pack_fang", .mask = "darkin_mask", .ink = true, .toon = true, .dark_core = true, .pal = .flame, .pal2 = .blood, .k = 1.42, .a = 0.94, .s0 = 0.42, .ramp = .strike },
+                .{ .what = .shell, .when_variant = 2, .shell_kind = .spire, .radial = true, .count = 6, .ring_r = 0.35, .r = 0.24, .h = 1.45, .tilt = 0.45, .dur = 0.32, .tex = "pack_fang", .ink = true, .toon = true, .dark_core = true, .col = .a, .col2 = .d, .k = 1.28, .a = 0.90, .s0 = 0.38, .ramp = .strike },
+                .{ .what = .fissure, .when_variant = 2, .at = 0.02, .r = 1.85, .h = 1.2, .dur = 0.44, .col = .a, .k = 1.20, .a = 0.84 },
+                .{ .what = .shock, .when_variant = 2, .at = 0.02, .r = 2.3, .dur = 0.30, .pal = .ember, .k = 1.26, .a = 0.86, .shake = 0.22 },
+                .{ .what = .emit, .when_variant = 2, .at = 0.03, .pk = .cut, .radial = true, .count = 12, .speed = .{ 2.8, 5.8 }, .s0 = 0.22, .s1 = 0.06, .tex = "dagger_splinter", .pal = .ember, .pal2 = .blood, .k = 1.25, .a = 0.88 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.65, .dur = 0.18, .tex = "naafiri_hit", .col = .a, .col2 = .d, .k = 1.25, .a = 0.88, .toon = true },
+                .{ .what = .flash, .when_variant = 2, .pt = .chest, .r = 0.95, .dur = 0.20, .pal = .flame, .k = 1.40, .a = 0.92 },
             },
         },
+        // W: 兽群之唤 (The Call of the Pack) — brief dark crimson ring -> 1.0s spiky pitch-black/crimson shadow surge + radial spikes
         .{
             .cast = .{
-                .{ .what = .afterimage, .after_count = 2, .dur = 0.30, .col = .a, .a = 0.76, .k = 1.0 },
+                .{ .what = .stamp, .r = 1.35, .dur = 0.22, .tex = "eviscerate_ring", .col = .a, .col2 = .d, .k = 1.15, .a = 0.82, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 0.85, .dur = 0.14, .col = .d, .k = 0.95, .a = 0.75, .add = 0 },
             },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 2.0, .h = 0.48, .half = 2.8, .dur = 0.28, .tex = "pack_fang", .mask = "darkin_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.80, .k = 1.05, .ramp = .strike },
-            },
+            .release = .{},
             .area = .{
-                .{ .what = .stamp, .r = 1.3, .r_mul = 0.90, .dur = 0.50, .tex = "pack_fang", .col = .b, .col2 = .a, .a = 0.74, .k = 1.0, .toon = true },
-                .{ .what = .emit, .pk = .flame, .count = 10, .r = 1.1, .jitter = 0.45, .speed = .{ 2.0, 5.0 }, .s0 = 0.24, .s1 = 0.12, .tex = "naafiri_hit", .col = .b, .col2 = .a, .a = 0.70, .k = 1.0 },
+                .{ .what = .stamp, .dk = .disc, .r = 1.70, .dur = 0.56, .col = .d, .a = 0.64, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .r = 1.60, .dur = 0.60, .tex = "pack_surge", .col = .a, .col2 = .d, .k = 1.20, .a = 0.84, .toon = true, .ramp = .mark },
+                .{ .what = .shell, .shell_kind = .sphere, .pt = .chest, .r = 1.00, .h = 1.00, .dur = 0.92, .tex = "pack_surge", .mask = "darkin_mask", .distort = true, .ink = true, .toon = true, .dark_core = true, .col = .a, .col2 = .d, .k = 1.22, .a = 0.94, .s0 = 0.45, .spin = 2.6, .ramp = .strike },
+                .{ .what = .shell, .shell_kind = .spire, .radial = true, .count = 7, .ring_r = 0.24, .pt = .chest, .r = 0.26, .h = 1.25, .tilt = 0.85, .dur = 0.88, .tex = "pack_surge", .ink = true, .toon = true, .dark_core = true, .col = .a, .col2 = .d, .k = 1.25, .a = 0.92, .s0 = 0.40, .ramp = .strike },
+                .{ .what = .shock, .at = 0.03, .r = 2.3, .dur = 0.34, .col = .a, .k = 1.20, .a = 0.82, .shake = 0.24 },
+                .{ .what = .emit, .at = 0.02, .pk = .cut, .radial = true, .count = 14, .r = 0.8, .speed = .{ 2.8, 6.0 }, .s0 = 0.28, .s1 = 0.08, .tex = "pack_surge", .col = .a, .col2 = .d, .k = 1.22, .a = 0.88 },
+                .{ .what = .emit, .at = 0.04, .pk = .smoke, .radial = true, .count = 12, .r = 0.8, .speed = .{ 1.2, 3.0 }, .s0 = 0.44, .s1 = 0.70, .add = 0, .tex = "darkin_smoke", .col = .d, .col2 = .a, .k = 0.92, .a = 0.82, .ramp = .smoke },
+                .{ .what = .light, .pt = .chest, .r = 5.5, .dur = 0.48, .col = .a, .k = 1.20 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.70, .dur = 0.18, .tex = "naafiri_hit", .col = .a, .col2 = .d, .k = 1.20, .a = 0.85, .toon = true },
             },
         },
+        // E: 剔骨 (Eviscerate) — forward crescent dash smear -> landing 2.2m 360° crimson blade flurry + dark smoke
         .{
             .cast = .{
-                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.8, .h = 0.55, .tilt = 0.20, .dur = 0.45, .tex = "hound_sigil", .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.76, .k = 1.0, .spin = 2.2 },
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.50, .h = 0.45, .half = 1.30, .tilt = 0.18, .dur = 0.24, .tex = "darkin_slash", .mask = "darkin_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .d, .k = 1.22, .a = 0.88, .ramp = .strike },
+                .{ .what = .emit, .at = 0.01, .pk = .smoke, .count = 6, .jitter = 0.35, .speed = .{ 1.2, 2.8 }, .s0 = 0.28, .s1 = 0.46, .add = 0, .tex = "darkin_smoke", .col = .d, .col2 = .a, .k = 0.90, .a = 0.78, .ramp = .smoke },
+                .{ .what = .flash, .pt = .chest, .r = 0.70, .dur = 0.14, .col = .a, .k = 1.15, .a = 0.74 },
             },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .dome, .r = 1.6, .h = 2.2, .dur = 0.45, .tex = "dune_veil", .mask = "darkin_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.76, .k = 1.0 },
-                .{ .what = .shock, .r = 3.6, .dur = 0.38, .col = .b, .a = 0.72, .k = 1.0, .shake = 0.34 },
-            },
+            .release = .{},
             .area = .{
-                .{ .what = .stamp, .r = 1.5, .r_mul = 0.90, .dur = 0.75, .tex = "hound_sigil", .col = .b, .col2 = .a, .a = 0.76, .k = 1.0, .toon = true, .ramp = .mark },
-                .{ .what = .emit, .pk = .cut, .count = 12, .r = 1.3, .jitter = 0.50, .speed = .{ 2.5, 5.5 }, .s0 = 0.26, .s1 = 0.12, .tex = "naafiri_hit", .col = .b, .col2 = .a, .a = 0.72, .k = 1.05 },
+                .{ .what = .stamp, .dk = .disc, .r = 0.30, .r_mul = 0.90, .dur = 0.44, .col = .d, .a = 0.58, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .r = 0.25, .r_mul = 0.90, .dur = 0.46, .tex = "eviscerate_ring", .col = .a, .col2 = .d, .k = 1.22, .a = 0.88, .toon = true, .ramp = .mark },
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 2.05, .h = 0.52, .half = 3.14, .dur = 0.26, .tex = "darkin_slash", .mask = "darkin_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .d, .k = 1.28, .a = 0.94, .spin = 3.5, .ramp = .strike },
+                .{ .what = .shell, .at = 0.02, .shell_kind = .ring_band, .pt = .chest, .r = 1.85, .h = 0.40, .dur = 0.28, .tex = "eviscerate_ring", .ink = true, .toon = true, .col = .a, .col2 = .d, .k = 1.20, .a = 0.84, .spin = 3.0 },
+                .{ .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .count = 12, .r = 1.0, .speed = .{ 1.6, 3.4 }, .s0 = 0.34, .s1 = 0.54, .add = 0, .tex = "darkin_smoke", .col = .d, .col2 = .a, .k = 0.90, .a = 0.80, .ramp = .smoke },
+                .{ .what = .emit, .at = 0.03, .pk = .cut, .radial = true, .count = 14, .r = 1.1, .jitter = 0.36, .speed = .{ 2.6, 5.6 }, .s0 = 0.22, .s1 = 0.08, .tex = "dagger_splinter", .col = .a, .col2 = .d, .k = 1.24, .a = 0.88 },
+                .{ .what = .shock, .at = 0.02, .r = 2.3, .dur = 0.28, .col = .a, .k = 1.18, .a = 0.80 },
+                .{ .what = .light, .pt = .chest, .r = 4.6, .dur = 0.28, .col = .a, .k = 1.15 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.72, .dur = 0.18, .tex = "naafiri_hit", .col = .a, .col2 = .d, .k = 1.24, .a = 0.88, .toon = true },
+            },
+        },
+        // R: 猎犬追击 (Hounds' Pursuit) — 0.75s target lock-on (eye sigil + reticle + crimson tether) -> terrain-crossing spear dash -> 2.2m fang impact
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .head, .up = 0.65, .r = 0.92, .h = 0.32, .dur = 0.34, .tex = "hound_sigil", .ink = true, .toon = true, .col = .a, .col2 = .d, .k = 1.25, .a = 0.90, .spin = 3.0 },
+                .{ .what = .flash, .pt = .chest, .r = 0.80, .dur = 0.18, .col = .a, .k = 1.22, .a = 0.82 },
+            },
+            .release = .{},
+            .area = .{
+                .{ .what = .stamp, .dk = .disc, .r = 0.30, .r_mul = 0.90, .dur = 0.50, .col = .d, .a = 0.62, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .r = 0.25, .r_mul = 0.90, .dur = 0.54, .tex = "blood_crater", .col = .a, .col2 = .d, .k = 1.24, .a = 0.88, .toon = true, .ramp = .mark },
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 2.05, .h = 0.56, .half = 3.14, .dur = 0.32, .tex = "darkin_slash", .mask = "darkin_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .d, .k = 1.30, .a = 0.94, .spin = 2.8, .ramp = .strike },
+                .{ .what = .shell, .shell_kind = .spire, .radial = true, .count = 8, .ring_r = 0.75, .r = 0.30, .h = 1.35, .tilt = 0.90, .dur = 0.36, .tex = "pack_fang", .ink = true, .toon = true, .dark_core = true, .col = .a, .col2 = .d, .k = 1.28, .a = 0.90, .s0 = 0.35, .ramp = .strike },
+                .{ .what = .shock, .at = 0.02, .r = 2.75, .dur = 0.34, .col = .a, .k = 1.24, .a = 0.86, .shake = 0.32 },
+                .{ .what = .emit, .at = 0.03, .pk = .cut, .radial = true, .count = 16, .r = 1.0, .jitter = 0.40, .speed = .{ 3.0, 6.8 }, .s0 = 0.24, .s1 = 0.06, .tex = "dagger_splinter", .col = .a, .col2 = .d, .k = 1.26, .a = 0.90 },
+                .{ .what = .emit, .at = 0.04, .pk = .smoke, .radial = true, .count = 10, .r = 0.9, .speed = .{ 1.4, 3.4 }, .s0 = 0.34, .s1 = 0.58, .add = 0, .tex = "darkin_smoke", .col = .d, .col2 = .a, .k = 0.90, .a = 0.80, .ramp = .smoke },
+                .{ .what = .flecks, .at = 0.04, .pt = .chest, .count = 14, .speed = .{ 3.6, 7.6 }, .col = .a, .k = 1.24 },
+                .{ .what = .light, .pt = .chest, .r = 6.2, .dur = 0.44, .col = .a, .k = 1.25 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.85, .dur = 0.22, .tex = "naafiri_hit", .col = .a, .col2 = .d, .k = 1.30, .a = 0.92, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 0.95, .dur = 0.18, .col = .a, .k = 1.28, .a = 0.85 },
             },
         },
     },
-    .hit = .{ .tex = "naafiri_hit", .slash_tex = "darkin_dagger", .scale = 1.15, .toon = true, .col = .b },
+    .hit = .{ .tex = "naafiri_hit", .slash_tex = "darkin_dagger", .scale = 1.15, .toon = true, .col = .a },
 }

@@ -1,5 +1,6 @@
 //! Garen — The Might of Demacia. Spec: docs/wiki/garen.md.
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 
 const Vec2 = c.Vec2;
 const Game = c.Game;
@@ -228,6 +229,8 @@ fn spinTick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const d = c.dyn(h);
     const u = g.w.get(e, .unit) orelse return;
     const pos = c.posOf(g, e);
+    const face = if (g.w.get(e, .pos)) |ps| ps.face else 0;
+    g.emit(.{ .area = .{ .p = pos, .dir = face, .radius = e_radius, .a = &def.abilities[2], .src = e } });
     const st = g.w.get(e, .stats).?.*;
     const idx = c.rankIdx(d.u[U_E_RANK], 5);
 
@@ -315,6 +318,9 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
     if (d.f[F_Q_T] > 0) {
         d.f[F_Q_T] = 0;
         _ = c.effect.applyCc(g, e, target, .silence, q_silence_dur, 0);
+        const tp = c.posOf(g, target);
+        const dir_ang = c.dirTo(c.posOf(g, e), tp).angle();
+        g.emit(.{ .area = .{ .p = tp, .dir = dir_ang, .radius = 150.0, .a = &def.abilities[0], .src = e } });
     }
 }
 
@@ -363,12 +369,34 @@ pub fn onKill(g: *Game, killer: Entity, kh: *c.comp.Hero, victim: Entity, victim
     }
 }
 
+pub fn onDeath(g: *Game, e: Entity, h: *c.comp.Hero) void {
+    _ = g;
+    _ = e;
+    const d = c.dyn(h);
+    d.f[F_Q_T] = 0;
+    d.f[F_W_DR_T] = 0;
+    d.f[F_W_PARRY_T] = 0;
+    d.f[F_E_T] = 0;
+    d.f[F_E_ELAPSED] = 0;
+    d.f[F_E_ACC] = 0;
+    d.u[U_E_SPINS] = 0;
+    d.ent[ENT_R_TGT] = .none;
+}
+
 pub fn onAbilityCast(g: *Game, e: Entity, h: *c.comp.Hero, slot: u8) void {
     if (slot != 3) return;
     const target = findUltTarget(g, e, null);
     if (!target.isNone()) {
         c.dyn(h).ent[ENT_R_TGT] = target;
         if (g.w.get(target, .unit)) |tu| tu.reveal = @max(tu.reveal, 2.0);
+        g.fx(c.posOf(g, target), .{
+            .kind = .telegraph_ring,
+            .dur = def.abilities[3].windup,
+            .radius = 220.0,
+            .inner = 90.0,
+            .team = c.teamOf(g, e),
+            .color = style.gold,
+        });
     }
 }
 
@@ -449,7 +477,10 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const idx3 = c.rankIdx(ctx.spell.rank, 3);
             const missing = @max(0.0, thp.max - thp.hp);
             const dmg = r_base[idx3] + missing * r_miss_pct[idx3];
+            const tp = c.posOf(g, target);
+            const dir_ang = c.dirTo(c.posOf(g, e), tp).angle();
             g.hit(.{ .src = e, .dst = target, .amount = dmg, .dtype = .true_damage, .flags = .{ .ability = true }, .style = .ult_burst });
+            g.emit(.{ .area = .{ .p = tp, .dir = dir_ang, .radius = 250.0, .a = &def.abilities[3], .src = e } });
         },
         else => {},
     }
@@ -574,6 +605,14 @@ test "garen Q cleanses slow, grants MS, and silences on empowered basic attack" 
     g.command(p, .stop);
     try c.std.testing.expect(fhp.hp < foe_hp_before - 100.0);
     try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.silence));
+    var saw_q_area = false;
+    for (g.events.items) |ev| switch (ev) {
+        .area => |a| if (a.src.eql(p) and c.std.mem.eql(u8, a.a.name, def.abilities[0].name)) {
+            saw_q_area = true;
+        },
+        else => {},
+    };
+    try c.std.testing.expect(saw_q_area);
 }
 
 test "garen W stacks passive armor/MR on kill, shields, reduces damage, and grants tenacity" {
@@ -632,6 +671,14 @@ test "garen E spins, ghosts, shreds armor at 6 hits, and cancels after 1s" {
     c.runSim(g, 2.5);
     try c.std.testing.expect(fhp.hp < foe_hp_before - 200.0);
     try c.std.testing.expect(g.w.get(foe, .stats).?.armor < foe_armor_before * 0.85);
+    var saw_e_area = false;
+    for (g.events.items) |ev| switch (ev) {
+        .area => |a| if (a.src.eql(p) and c.std.mem.eql(u8, a.a.name, def.abilities[2].name)) {
+            saw_e_area = true;
+        },
+        else => {},
+    };
+    try c.std.testing.expect(saw_e_area);
 
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6550, .y = 7000 } } });
     g.tick();
@@ -655,6 +702,21 @@ test "garen R deals missing-HP true damage after windup" {
     const expected_min = 350.0 + (fhp.max * 0.50) * 0.35 - 50.0;
 
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 6600, .y = 7000 } } });
+    g.tick();
+    var saw_r_telegraph = false;
+    var fq_r = g.w.query(&.{.fx});
+    while (fq_r.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring and fr.get(.fx).radius == 220.0) {
+        saw_r_telegraph = true;
+    };
+    try c.std.testing.expect(saw_r_telegraph);
     c.runSim(g, 0.65);
     try c.std.testing.expect(hp_before - fhp.hp >= expected_min);
+    var saw_r_area = false;
+    for (g.events.items) |ev| switch (ev) {
+        .area => |a| if (a.src.eql(p) and c.std.mem.eql(u8, a.a.name, def.abilities[3].name)) {
+            saw_r_area = true;
+        },
+        else => {},
+    };
+    try c.std.testing.expect(saw_r_area);
 }

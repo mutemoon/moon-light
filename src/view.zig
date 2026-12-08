@@ -26,6 +26,8 @@ pub const ally = state.ally;
 pub const enemy = state.enemy;
 const scatter = @import("scatter.zig");
 const view_aim = @import("view_aim.zig");
+const vfx_sim_fx = @import("vfx_sim_fx.zig");
+const zon_play = @import("vfx_zon_play.zig");
 const terrain = map.terrain;
 
 /// Which team the viewer plays lives in `view_state.side`. The far side sees the world turned 180 degrees.
@@ -396,13 +398,44 @@ pub fn build(g: *Game, b_in: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f
         const seen = state.reveal or g.seen(row.e, state.side);
         b.fade = if (u.team == state.side) 0 else sightStep(row.e, seen, p, ps.face, dt);
         if (!near(cam, p, 4) or !seen) continue;
-        const pose, const face = fx.anims.pose(g, row.e, ps.face, dt, time);
+        var pose, const face = fx.anims.pose(g, row.e, ps.face, dt, time);
         switch (u.kind) {
             .hero => {
                 const h = g.w.get(row.e, .hero).?;
-                const mine = row.e.eql(g.player);
-                b.ring(p, 0.95, if (mine) 0.10 else 0.07, if (mine) style.ui.good else teamColor(u.team), 0.7);
-                anim.hero(b, h.kind, u.team, p, face, pose, fx.anims.get(row.e), dt, heroFade(u.team, u.brush));
+                const ov = zon_play.unitOverrides(g, row.e);
+                pose.lift_y += ov.submerge_y + ov.bounce_y;
+                pose.tint_col = ov.body_tint;
+                pose.tint_alpha = ov.body_tint_alpha;
+                pose.rim_col = ov.body_rim_col;
+                pose.rim_k = ov.body_rim_k;
+                pose.scale *= ov.body_scale;
+                pose.scale_xz = ov.scale_xz;
+                pose.scale_y = ov.scale_y;
+                pose.whirl = ov.whirl_pose;
+                pose.whirl_tilt = ov.whirl_tilt;
+                const draw_face = if (ov.body_spin != 0) face + @mod(time * ov.body_spin, std.math.tau) else face;
+                const draw_p = if (ov.pull_back > 0.001) p.sub(Vec2.fromAngle(face).mul(ov.pull_back)) else p;
+                const hidden = ov.hide_body or (if (g.w.get(row.e, .mover)) |m| m.dash_t > 0 and m.dash_hide_body else false);
+                if (!hidden) {
+                    const mine = row.e.eql(g.player);
+                    b.ring(p, 0.95 * ov.body_scale, if (mine) 0.10 else 0.07, if (mine) style.ui.good else teamColor(u.team), 0.7);
+                    if (ov.pet_body) |pb| {
+                        if (ov.pet_tint_override) pose.tint_col = ov.pet_col;
+                        anim.pet(b, pb, ov.pet_col, ov.pet_scale, ov.pet_glow, draw_p, draw_face, pose);
+                        zon_play.syncPetOut(fx.anims.get(row.e), draw_p, draw_face, ov.pet_scale, pose.lift_y);
+                    } else {
+                        anim.hero(b, h.kind, u.team, draw_p, draw_face, pose, fx.anims.get(row.e), dt, @max(heroFade(u.team, u.brush), ov.body_fade));
+                    }
+                } else {
+                    fx.anims.get(row.e).out = null;
+                }
+                if (ov.surf_prop) |sp| {
+                    if (ov.surf_vertical) {
+                        b.propTinted(sp.toAsset(), Mat4.trs(.init(p.x, gy(p), -p.y), face, 0, .init(1.0, 1.0, 1.0)), ov.surf_tint);
+                    } else {
+                        b.propTinted(sp.toAsset(), Mat4.trs(.init(p.x, gy(p) + @max(0, pose.lift_y - 0.14), -p.y), face, 0, .init(0.75, 0.28, 0.58)), ov.surf_tint);
+                    }
+                }
             },
             .tower => {
                 const t = g.w.get(row.e, .tower).?;
@@ -412,7 +445,7 @@ pub fn build(g: *Game, b_in: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f
                 // Towers have no swing state; derive the kick from their cooldown.
                 const since = row.w.get(row.e, .stats).?.attackPeriod() - at.cd;
                 const strike: f32 = if (t.target.isNone()) 0 else std.math.clamp(1 - since / 0.3, 0, 1);
-                anim.tower(b, u.team, t.tier, p, time, t.vulnerable, 1 - hp.hp / hp.max, strike, aim_at, pose.hit);
+                anim.tower(b, u.team, t.tier, p, time, t.vulnerable, 1 - hp.hp / hp.max, strike, aim_at, pose.hit, pose.stasis);
                 // Warn the player when in range of a hostile tower.
                 if (!g.no_tower_attack and u.team != state.side) if (g.w.get(g.player, .pos)) |pp| {
                     const rr = (row.w.get(row.e, .stats).?.range + g.w.get(g.player, .unit).?.radius) * to_m; // same test as towerSystem
@@ -422,26 +455,28 @@ pub fn build(g: *Game, b_in: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f
             },
             .core => {
                 const hp = g.w.get(row.e, .health).?;
-                anim.core(b, u.team, p, time, 1 - hp.hp / hp.max, pose.hit);
+                anim.core(b, u.team, p, time, 1 - hp.hp / hp.max, pose.hit, pose.stasis);
             },
             .barracks => {
                 const hp = g.w.get(row.e, .health).?;
                 const gate = map.waypoint(g.w.get(row.e, .tower).?.lane, u.team, 1).mul(to_m);
-                anim.barracks(b, u.team, p, gate.sub(p).angle(), u.alive, 1 - hp.hp / hp.max, pose.hit);
+                anim.barracks(b, u.team, p, gate.sub(p).angle(), u.alive, 1 - hp.hp / hp.max, pose.hit, pose.stasis);
             },
             .summon => {
                 if (g.w.get(row.e, .summon)) |sm| {
-                    b.ring(p, 0.52, 0.07, teamColor(u.team), 0.7);
-                    switch (sm.kind) {
-                        .clone => {
-                            const okind = if (g.w.get(sm.owner, .hero)) |oh| oh.kind else .ash;
-                            anim.hero(b, okind, u.team, p, face, pose, fx.anims.get(row.e), dt, 0.22);
-                        },
-                        .turret, .soldier => {
-                            anim.minion(b, .ranged, u.team, true, p, face, pose);
-                            b.light(.init(p.x, gy(p) + 0.9, -p.y), style.k(teamColor(u.team), 0.8), 3.0);
-                        },
-                        .pet => anim.minion(b, .melee, u.team, true, p, face, pose),
+                    if (!zon_play.drawSummon(g, b, row.e, sm, p, face, pose, fx.anims.get(row.e), dt)) {
+                        b.ring(p, 0.52, 0.07, teamColor(u.team), 0.7);
+                        switch (sm.kind) {
+                            .clone => {
+                                const okind = if (g.w.get(sm.owner, .hero)) |oh| oh.kind else .ash;
+                                anim.hero(b, okind, u.team, p, face, pose, fx.anims.get(row.e), dt, 0.22);
+                            },
+                            .turret, .soldier => {
+                                anim.minion(b, .ranged, u.team, true, p, face, pose);
+                                b.light(.init(p.x, gy(p) + 0.9, -p.y), style.k(teamColor(u.team), 0.8), 3.0);
+                            },
+                            .pet => anim.minion(b, .melee, u.team, true, p, face, pose),
+                        }
                     }
                 } else anim.minion(b, .melee, u.team, false, p, face, pose);
             },
@@ -460,51 +495,8 @@ pub fn build(g: *Game, b_in: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f
         b.ring(wm, game.wards.sight_radius * to_m, 0.06, wcol, 0.14);
         b.light(.init(wm.x, gy(wm) + 1.1, -wm.y), style.k(wcol, 1.3), 4.5);
     }
-    // Small simulation-side markers: move pings, blinks, teleports, lifeline.
-    var fq = g.w.query(&.{ .fx, .pos });
-    while (fq.next()) |row| {
-        const f = row.get(.fx);
-        const p = row.get(.pos).p.mul(to_m);
-        const R = f.radius * to_m;
-        const t = std.math.clamp((f.t + alpha * game.dt) / f.dur, 0, 1);
-        switch (f.kind) {
-            .ring => {
-                const rr = @min(R, 9.0);
-                b.ring(p, rr * (1 - t) + 0.1, 0.10, f.color, 1 - t);
-                b.decalX(p, rr, rr, f.color, (1 - t) * 0.5, .glow, 0, 0, 0.06, 1, t, 0);
-            },
-            .burst => {
-                const br = @min(R, 7.5);
-                b.decalX(p, br * 1.15, br * 1.15, f.color, (1 - t) * 0.80, .shock, 0, 0, 0.07, 1, t, 0);
-                for (0..10) |i| { // vertical light streaks
-                    const a = hash(i) * std.math.tau;
-                    const d = br * 0.75 * @sqrt(hash(i + 9));
-                    b.s.particles.append(b.gpa, .{ .pos_size = .{ p.x + @cos(a) * d, gy(p) + 0.6 + t * 2, -p.y + @sin(a) * d, 0.05 }, .color = .{ f.color[0] * 2, f.color[1] * 2, f.color[2] * 2, 1 - t }, .axis = .{ 0, 0.9 * (1 - t) + 0.1, 0, 0 }, .param = .{ 1, 0, t, 1 } }) catch {};
-                }
-            },
-            .cone => {
-                const cr = @min(@max(R, 0.8), 14.0);
-                const half_ang = if (f.width > 0.05 and f.width < std.math.pi)
-                    (if (f.width > 1.35) f.width * 0.5 else f.width)
-                else
-                    0.55;
-                b.decalX(p, cr, cr, f.color, (1 - t) * 0.55, .cone, f.dir, half_ang, 0.06, 1, t, 0);
-                b.decalX(p, cr, cr, f.color, (1 - t) * 0.82, .arc, f.dir, half_ang, 0.07, 1, t, 0);
-            },
-            .beam, .arrow => {
-                const p2 = f.to.mul(to_m);
-                const has_to = (f.to.x != 0 or f.to.y != 0) and p2.dist(p) > 0.15;
-                const ang = if (has_to) p2.sub(p).angle() else f.dir;
-                const len = @min(if (has_to) p2.dist(p) else @max(R, 0.8), 24.0);
-                const mid = p.add(Vec2.fromAngle(ang).mul(len * 0.5));
-                const raw_w = if (f.width > 1.0 and f.width < 350.0) f.width * to_m * 0.65 else if (has_to) R else @min(R * 0.35, 1.5);
-                const hw = std.math.clamp(raw_w, 0.22, 2.2);
-                const alpha_scale: f32 = if (f.kind == .beam) 0.75 else 0.65;
-                b.decalX(mid, len * 0.5, hw, f.color, (1 - t) * alpha_scale, .strip, ang, 0, 0.12, 1, t, 0);
-                b.decalX(mid, len * 0.5, hw * 0.36, style.moon, (1 - t) * alpha_scale * 0.72, .strip, ang, 0, 0.15, 1, t, 0);
-            },
-        }
-    }
+    // Small simulation-side markers & ground telegraphs.
+    vfx_sim_fx.draw(g, b, alpha, false);
     fx.update(g, b, cam.at, cam.zoom, alpha, dt);
 }
 

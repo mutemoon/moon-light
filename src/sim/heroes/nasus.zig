@@ -6,6 +6,7 @@ const Game = c.Game;
 const Entity = c.Entity;
 const data = c.data;
 const comp = c.comp;
+const style = @import("../../style.zig");
 
 const q_buff_dur: f32 = 10.0;
 const q_bonus_range: f32 = 25.0;
@@ -71,7 +72,7 @@ pub const def: data.HeroDef = .{
             .name = "汲魂",
             .desc = "强化下次普攻造成40-120(+Q层数)额外物理伤害，击杀目标永久叠加3层(英雄/大型单位12层)",
             .kind = .special,
-            .style = .sunder,
+            .style = .arc_slash,
             .cd = 7.5,
             .cd_per = 1.0,
             .mana = 20,
@@ -257,7 +258,7 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.k
     const rank = @max(1, d.u[1]);
     const base_dmg = 40.0 + 20.0 * @as(f32, @floatFromInt(rank - 1));
     const stacks = @as(f32, @floatFromInt(d.perm_u));
-    return .{ .bonus = base_dmg + stacks, .hit_style = .sunder };
+    return .{ .bonus = base_dmg + stacks, .hit_style = .arc_slash, .instant = true, .vfx_slot = 0 };
 }
 
 pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
@@ -316,6 +317,8 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         1 => {
             const tgt = pickWitherTarget(g, e, ctx.cursor);
             if (tgt.isNone()) return;
+            const tp = c.posOf(g, tgt);
+            g.emit(.{ .area = .{ .p = tp, .dir = tp.sub(pos).angle(), .radius = 85.0, .a = ctx.spell.def, .src = e } });
             if (c.effect.applyCc(g, e, tgt, .slow, w_dur, w_start_slow)) {
                 d.ent[1] = tgt;
                 d.f[2] = w_dur;
@@ -335,9 +338,15 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const tick_dmg = 10.0 + 6.0 * r_off + 0.12 * ctx.stats.ap;
 
             _ = c.circleHit(g, e, center, e_radius, ctx.spell.def, init_dmg, .none, 0, 0, .{});
-            _ = g.fields.spawnGroundZone(e, team, center, e_radius, e_dur, 1.0, tick_dmg, .magic);
+            g.emit(.{ .area = .{ .p = center, .dir = to.angle(), .radius = e_radius, .a = ctx.spell.def, .src = e } });
+            g.fields.clearSlot(g, e, 2);
+            if (g.fields.spawnGroundZone(e, team, center, e_radius, e_dur, 0, 0, .magic)) |fidx| {
+                g.fields.list[fidx].slot = 2;
+            }
             d.pt[0] = center;
             d.f[3] = e_dur;
+            d.f[6] = 0;
+            d.f[7] = tick_dmg;
             d.u[4] = rank;
         },
         3 => {
@@ -347,7 +356,15 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.u[5] = rank;
             if (h.cd[0] > 0) h.cd[0] *= 0.5;
             const r_scale = 1.30 + 0.05 * @as(f32, @floatFromInt(rank - 1));
+            const aura_r = r_aura_base_radius * (1.0 + 0.05 * @as(f32, @floatFromInt(rank - 1)));
             if (g.w.get(e, .unit)) |u| u.radius = r_base_radius * r_scale;
+
+            g.fields.clearSlot(g, e, 3);
+            if (g.fields.spawnGroundZone(e, team, pos, aura_r, r_dur, 0, 0, .magic)) |fidx| {
+                g.fields.list[fidx].follow_owner = true;
+                g.fields.list[fidx].slot = 3;
+            }
+            g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = aura_r, .a = ctx.spell.def, .src = e } });
 
             if (g.w.get(e, .buffs)) |b| {
                 const s = c.combat.heroStats(h, b);
@@ -364,6 +381,21 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const d = c.dyn(h);
+
+    // E Spirit Fire windup ground telegraph.
+    if (h.cast.slot == 2 and h.cast.t > def.abilities[2].windup - 1.5 * c.dt) {
+        const pos = c.posOf(g, e);
+        const to = h.cast.at.sub(pos);
+        const dist = @min(to.len(), e_range);
+        const center = pos.add(to.norm().mul(dist));
+        g.fx(center, .{
+            .kind = .telegraph_ring,
+            .dur = def.abilities[2].windup,
+            .radius = e_radius,
+            .team = c.teamOf(g, e),
+            .color = style.vfx_pal.violet,
+        });
+    }
 
     // Primed Q expiration.
     if (d.u[0] == 1) {
@@ -402,17 +434,25 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // E Spirit Fire armor shred inside zone.
+    // E Spirit Fire armor shred and DoT magic damage inside zone.
     if (d.f[3] > 0) {
         d.f[3] -= c.dt;
         if (d.f[3] <= 0) {
             d.f[3] = 0;
+            d.f[6] = 0;
+            d.f[7] = 0;
         } else {
+            d.f[6] += c.dt;
+            const do_tick = d.f[6] >= 1.0;
+            if (do_tick) d.f[6] -= 1.0;
             const rank = @max(1, d.u[4]);
             const shred_frac = 0.30 + 0.05 * @as(f32, @floatFromInt(rank - 1));
             const team = c.teamOf(g, e);
             const list = c.effect.queryCircle(g, e, team, d.pt[0], e_radius, .{});
             for (list.slice()) |dst| {
+                if (do_tick and d.f[7] > 0) {
+                    g.hit(.{ .src = e, .dst = dst, .amount = d.f[7], .dtype = .magic, .flags = .{ .ability = true }, .style = .zone_magic });
+                }
                 const tb = g.w.get(dst, .buffs) orelse continue;
                 const tst = g.w.get(dst, .stats) orelse continue;
                 var cur_shred: f32 = 0;
@@ -451,6 +491,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         if (d.f[4] <= 0) {
             d.f[4] = 0;
             d.f[5] = 0;
+            g.fields.clearSlot(g, e, 3);
             if (g.w.get(e, .unit)) |u| u.radius = r_base_radius;
         }
     }
@@ -582,10 +623,25 @@ test "nasus E: spirit fire deals initial + DoT magic damage and shreds armor" {
     const hp0 = foe_hp.hp;
 
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6750, .y = 7000 } } });
-    c.runSim(g, 0.5);
+    c.runSim(g, 0.10);
+    var saw_e_telegraph = false;
+    var fq_e = g.w.query(&.{.fx});
+    while (fq_e.next()) |fr| {
+        const fx = fr.get(.fx);
+        if (fx.kind == .telegraph_ring and fx.radius == e_radius) saw_e_telegraph = true;
+    }
+    try std.testing.expect(saw_e_telegraph);
+
+    c.runSim(g, 0.40);
     const hp1 = foe_hp.hp;
     try std.testing.expect(hp1 < hp0);
     try std.testing.expect(g.w.get(foe, .stats).?.armor < armor0 * 0.60);
+
+    var saw_e_field = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.owner.eql(p) and f.slot == 2 and f.left > 0) saw_e_field = true;
+    }
+    try std.testing.expect(saw_e_field);
 
     c.runSim(g, 2.2);
     try std.testing.expect(foe_hp.hp < hp1);
@@ -613,6 +669,12 @@ test "nasus R: fury grants HP, resistances, size, aura damage, and halves Q CD" 
     try std.testing.expect(st.mr > mr0 + 60);
     try std.testing.expect(g.w.get(p, .unit).?.radius > r_base_radius * 1.25);
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0);
+
+    var saw_r_field = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.owner.eql(p) and f.slot == 3 and f.follow_owner and f.left > 0) saw_r_field = true;
+    }
+    try std.testing.expect(saw_r_field);
 
     // Q cooldown is halved during R.
     refillMana(g, p);

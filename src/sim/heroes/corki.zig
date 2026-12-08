@@ -10,14 +10,18 @@ const Vec2 = c.Vec2;
 const q_radius: f32 = 275;
 const q_delay: f32 = 0.45;
 const q_reveal_dur: f32 = 6.0;
+const q_reveal_mark_val: f32 = 10.0;
+const q_arc_h: f32 = 2.6;
 const w_zone_radius: f32 = 130;
 const w_zone_dur: f32 = 2.5;
 const w_tick_interval: f32 = 0.5;
+const w_zone_fracs = [_]f32{ 0.18, 0.50, 0.82 };
 const e_dur: f32 = 4.0;
 const e_tick_interval: f32 = 0.25;
 const e_half_angle: f32 = 0.45;
 const e_shred_dur: f32 = 2.0;
 const r_max_charges: u8 = 7;
+const r_big_explode: f32 = 300.0;
 
 pub const def: data.HeroDef = .{
     .name = "库奇",
@@ -183,6 +187,22 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
     }
 }
 
+fn applyRevealMark(g: *Game, src: Entity, dst: Entity, dur: f32) void {
+    const b = g.w.get(dst, .buffs) orelse return;
+    for (&b.list) |*x| {
+        if (x.kind == .stats and x.src.eql(src) and @abs(x.value - q_reveal_mark_val) < 0.02) {
+            x.time = @max(x.time, dur);
+            return;
+        }
+    }
+    b.add(.{
+        .kind = .stats,
+        .value = q_reveal_mark_val,
+        .time = dur,
+        .src = src,
+    });
+}
+
 fn resolveQ(g: *Game, e: Entity, p: Vec2, dmg: f32) void {
     const team = c.teamOf(g, e);
     const a = &def.abilities[0];
@@ -192,7 +212,62 @@ fn resolveQ(g: *Game, e: Entity, p: Vec2, dmg: f32) void {
         if (c.kits.realmIsolated(g, e, dst)) continue;
         g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = a.style });
         if (g.w.get(dst, .unit)) |du| du.reveal = @max(du.reveal, q_reveal_dur);
+        applyRevealMark(g, e, dst, q_reveal_dur);
     }
+}
+
+fn spawnWZone(g: *Game, e: Entity, team: u8, zp: Vec2, dir: f32, tick_dmg: f32) void {
+    const a = &def.abilities[1];
+    if (g.fields.spawnGroundZone(e, team, zp, w_zone_radius, w_zone_dur, w_tick_interval, tick_dmg, .magic)) |idx| {
+        g.fields.list[idx].slot = 1;
+    }
+    g.emit(.{ .area = .{ .p = zp, .dir = dir, .radius = w_zone_radius, .a = a, .src = e } });
+}
+
+fn stepWDash(g: *Game, e: Entity, h: *comp.Hero) void {
+    if (h.kit.dyn.f[4] <= 0) return;
+    h.kit.dyn.f[5] += c.dt;
+    const prog = std.math.clamp(h.kit.dyn.f[5] / h.kit.dyn.f[4], 0.0, 1.0);
+    const team = c.teamOf(g, e);
+    const dir = h.kit.dyn.pt[3].sub(h.kit.dyn.pt[2]).angle();
+    while (h.kit.dyn.u[1] < w_zone_fracs.len and prog >= w_zone_fracs[h.kit.dyn.u[1]]) {
+        const zp = h.kit.dyn.pt[2].lerp(h.kit.dyn.pt[3], w_zone_fracs[h.kit.dyn.u[1]]);
+        spawnWZone(g, e, team, zp, dir, h.kit.dyn.f[6]);
+        h.kit.dyn.u[1] += 1;
+    }
+    const dash_active = if (g.w.get(e, .mover)) |m| m.dash_t > 0 else false;
+    if (prog >= 1.0 or !dash_active) {
+        h.kit.dyn.f[4] = 0;
+        h.kit.dyn.f[5] = 0;
+    }
+}
+
+fn stepBigOneVfx(g: *Game, e: Entity, h: *comp.Hero) void {
+    const proj_e = h.kit.dyn.ent[1];
+    if (proj_e.isNone()) return;
+    if (g.w.get(proj_e, .proj) != null) {
+        if (g.w.get(proj_e, .pos)) |pp| h.kit.dyn.pt[1] = pp.p;
+        return;
+    }
+    const dir = h.kit.dyn.f[7];
+    var impact_p = h.kit.dyn.pt[1].add(Vec2.fromAngle(dir).mul(2000.0 * c.dt));
+    const team = c.teamOf(g, e);
+    var best_d: f32 = std.math.floatMax(f32);
+    var uq = g.w.query(&.{ .unit, .pos, .health });
+    while (uq.next()) |ur| {
+        const u = ur.get(.unit);
+        if (u.kind.structure() or !g.targetable(ur.e, team)) continue;
+        const hp = ur.get(.health);
+        if (hp.last_hit < g.time - c.dt * 1.5) continue;
+        const dp = ur.get(.pos).p;
+        const d = dp.dist(impact_p);
+        if (d <= r_big_explode + u.radius + 80.0 and d < best_d) {
+            best_d = d;
+            impact_p = dp;
+        }
+    }
+    g.emit(.{ .area = .{ .p = impact_p, .dir = dir, .radius = r_big_explode, .a = &def.abilities[3], .src = e, .variant = 1 } });
+    h.kit.dyn.ent[1] = .none;
 }
 
 fn applyShred(g: *Game, src: Entity, dst: Entity, per_stack: f32) void {
@@ -247,8 +322,15 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     if (g.aliveUnit(e) == null) {
         h.kit.dyn.f[2] = 0;
         h.kit.dyn.f[3] = 0;
+        h.kit.dyn.f[4] = 0;
+        h.kit.dyn.f[5] = 0;
+        h.kit.dyn.u[1] = 0;
+        h.kit.dyn.ent[1] = .none;
         return;
     }
+
+    stepWDash(g, e, h);
+    stepBigOneVfx(g, e, h);
 
     if (h.kit.dyn.f[0] > 0) {
         h.kit.dyn.f[0] -= c.dt;
@@ -294,7 +376,29 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             h.kit.dyn.f[0] = q_delay;
             h.kit.dyn.f[1] = q_dmg;
             h.kit.dyn.u[0] = rank;
-            g.fx(target_p, .{ .kind = .ring, .dur = q_delay, .radius = q_radius, .color = ctx.spell.def.color });
+            g.fx(target_p, .{ .kind = .telegraph_ring, .dur = q_delay, .radius = q_radius, .team = team, .color = ctx.spell.def.color });
+            const dist_p = target_p.dist(pos);
+            if (dist_p > 15.0) {
+                _ = c.projectile.spawnLinear(g, .{
+                    .src = e,
+                    .team = team,
+                    .start = pos,
+                    .dir = target_p.sub(pos).norm(),
+                    .speed = dist_p / q_delay,
+                    .range = dist_p,
+                    .width = 30,
+                    .dmg = 0,
+                    .dtype = .magic,
+                    .ability = ctx.spell.def,
+                    .color = ctx.spell.def.color,
+                    .size = 42,
+                    .blockable = false,
+                    .reflectable = false,
+                    .arc_h = q_arc_h,
+                    .no_collide = true,
+                    .vfx_variant = 0,
+                });
+            }
         },
         1 => {
             const start = pos;
@@ -302,12 +406,13 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const m = g.w.get(e, .mover) orelse return;
             const end = start.add(m.dash_vel.mul(m.dash_t));
             const tick_dmg = 30.0 + 15.0 * rk + 0.40 * b_ad + 0.30 * ctx.stats.ap;
-            for (0..3) |i| {
-                const fr = 0.15 + 0.35 * @as(f32, @floatFromInt(i));
-                const zp = start.lerp(end, fr);
-                _ = g.fields.spawnGroundZone(e, team, zp, w_zone_radius, w_zone_dur, w_tick_interval, tick_dmg, .magic);
-                g.emit(.{ .area = .{ .p = zp, .dir = end.sub(start).angle(), .radius = w_zone_radius, .a = ctx.spell.def, .src = e } });
-            }
+            h.kit.dyn.pt[2] = start;
+            h.kit.dyn.pt[3] = end;
+            h.kit.dyn.f[4] = @max(m.dash_t, c.dt);
+            h.kit.dyn.f[5] = 0;
+            h.kit.dyn.f[6] = tick_dmg;
+            h.kit.dyn.u[1] = 0;
+            stepWDash(g, e, h);
         },
         2 => {
             h.kit.dyn.u[2] = rank;
@@ -327,16 +432,17 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const base_dmg = 90.0 + 80.0 * rk + 0.85 * b_ad;
             const mult: f32 = if (is_big) 2.0 else 1.0;
             const r_range: f32 = if (is_big) 1500.0 else 1300.0;
-            const r_explode: f32 = if (is_big) 300.0 else 150.0;
+            const r_explode: f32 = if (is_big) r_big_explode else 150.0;
             const r_width: f32 = if (is_big) 55.0 else 40.0;
             const r_size: f32 = if (is_big) 56.0 else 40.0;
             const u = g.w.get(e, .unit);
             const rad: f32 = if (u) |unit| unit.radius else 0;
             const dir = c.dirTo(pos, ctx.cursor);
-            _ = c.projectile.spawnLinear(g, .{
+            const start = pos.add(dir.mul(rad));
+            const proj_e = c.projectile.spawnLinear(g, .{
                 .src = e,
                 .team = team,
-                .start = pos.add(dir.mul(rad)),
+                .start = start,
                 .dir = dir,
                 .speed = 2000,
                 .range = r_range,
@@ -348,7 +454,13 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .ability = ctx.spell.def,
                 .color = ctx.spell.def.color,
                 .size = r_size,
+                .vfx_variant = if (is_big) 1 else 0,
             });
+            if (is_big) {
+                h.kit.dyn.ent[1] = proj_e;
+                h.kit.dyn.pt[1] = start;
+                h.kit.dyn.f[7] = dir.angle();
+            }
         },
         else => {},
     }
@@ -410,10 +522,31 @@ test "corki kit: passive true damage, Q reveal, W ground zone, E shred, R 7 char
     c.runSim(g, 1.0);
     try std.testing.expect(g.w.get(enemy, .health).?.hp < hp0);
 
-    // Q delayed mortar + reveal
+    // Q telegraph ring + arcing bomb + delayed mortar + reveal mark
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = .{ .x = 6700, .y = 7000 } } });
-    c.runSim(g, 0.9);
+    c.runSim(g, 0.30);
+    var saw_q_telegraph = false;
+    var fq = g.w.query(&.{ .fx });
+    while (fq.next()) |fr| {
+        if (fr.get(.fx).kind == .telegraph_ring) saw_q_telegraph = true;
+    }
+    try std.testing.expect(saw_q_telegraph);
+    var saw_q_arc = false;
+    var pq = g.w.query(&.{ .proj });
+    while (pq.next()) |pr| {
+        if (pr.get(.proj).src.eql(g.player) and pr.get(.proj).arc_h > 0) saw_q_arc = true;
+    }
+    try std.testing.expect(saw_q_arc);
+
+    c.runSim(g, 0.6);
     try std.testing.expect(g.w.get(enemy, .unit).?.reveal > 0);
+    var saw_reveal_mark = false;
+    for (g.w.get(enemy, .buffs).?.list) |bx| {
+        if (bx.kind == .stats and bx.src.eql(g.player) and @abs(bx.value - q_reveal_mark_val) < 0.02) {
+            saw_reveal_mark = true;
+        }
+    }
+    try std.testing.expect(saw_reveal_mark);
 
     // E armor/MR shred
     const armor0 = g.w.get(enemy, .stats).?.armor;
@@ -421,14 +554,32 @@ test "corki kit: passive true damage, Q reveal, W ground zone, E shred, R 7 char
     c.runSim(g, 0.8);
     try std.testing.expect(g.w.get(enemy, .stats).?.armor < armor0);
 
-    // W dash leaves ground zones
-    g.command(g.player, .{ .cast = .{ .slot = 1, .at = .{ .x = 6900, .y = 7000 } } });
+    // W dash leaves progressive slot-1 ground zones
+    g.command(g.player, .{ .cast = .{ .slot = 1, .at = .{ .x = 7300, .y = 7000 } } });
     c.runSim(g, 0.7);
+    var w_zones: u8 = 0;
+    for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.owner.eql(g.player) and f.slot == 1) w_zones += 1;
+    }
+    try std.testing.expectEqual(@as(u8, 3), w_zones);
 
-    // R 7-charge missile bank
+    // R 7-charge missile bank and Big One on 3rd shot
     const ph = g.w.get(g.player, .hero).?;
     try std.testing.expectEqual(@as(u8, 7), ph.spell.charges[3].max);
-    g.command(g.player, .{ .cast = .{ .slot = 3, .at = .{ .x = 6700, .y = 7000 } } });
-    c.runSim(g, 0.3);
+    g.teleport(enemy, .{ .x = 7900, .y = 7000 });
+    g.command(g.player, .{ .cast = .{ .slot = 3, .at = .{ .x = 7900, .y = 7000 } } });
+    c.runSim(g, 2.1);
     try std.testing.expect(ph.spell.charges[3].charges < 7);
+    g.command(g.player, .{ .cast = .{ .slot = 3, .at = .{ .x = 7900, .y = 7000 } } });
+    c.runSim(g, 2.1);
+    g.command(g.player, .{ .cast = .{ .slot = 3, .at = .{ .x = 7900, .y = 7000 } } });
+    c.runSim(g, 0.22);
+    var saw_big_one = false;
+    var pq3 = g.w.query(&.{ .proj });
+    while (pq3.next()) |pr| {
+        if (pr.get(.proj).src.eql(g.player) and pr.get(.proj).vfx_variant == 1) saw_big_one = true;
+    }
+    try std.testing.expect(saw_big_one);
+    c.runSim(g, 0.6);
+    try std.testing.expect(ph.kit.dyn.ent[1].isNone());
 }

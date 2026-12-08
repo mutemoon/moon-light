@@ -43,7 +43,7 @@ pub const def: data.HeroDef = .{
             .radius = 60,
             .speed = 2400,
             .dtype = .physical,
-            .windup = 0.18,
+            .windup = 0.25,
         },
         .{
             .name = "锋旋",
@@ -59,7 +59,7 @@ pub const def: data.HeroDef = .{
             .range = 325,
             .radius = 325,
             .dtype = .physical,
-            .windup = 0.12,
+            .windup = 0.0,
         },
         .{
             .name = "狂飙",
@@ -76,7 +76,7 @@ pub const def: data.HeroDef = .{
             .radius = 110,
             .speed = 1600,
             .dtype = .magic,
-            .windup = 0.10,
+            .windup = 0.0,
         },
         .{
             .name = "炼狱扳机",
@@ -91,7 +91,7 @@ pub const def: data.HeroDef = .{
             .range = 600,
             .radius = 600,
             .dtype = .physical,
-            .windup = 0.10,
+            .windup = 0.0,
         },
     },
 };
@@ -128,13 +128,46 @@ fn isTargetHardCc(b: *const comp.Buffs) bool {
 fn fireRVolley(g: *Game, e: Entity, h: *comp.Hero) void {
     const ra = &data.hero(h.kind).abilities[3];
     const st = g.w.get(e, .stats).?.*;
+    const my_pos = c.posOf(g, e);
+    const my_team = c.teamOf(g, e);
     const idx = c.rankIdx(h.rank[3], 3);
     const base = if (ra.dmg > 0 or ra.ad > 0) ra.damage(h.rank[3], st) else r_base[idx] + st.ad * 0.30;
     const is_crit = st.crit > 0 and g.prng.random().float(f32) < st.crit;
     const dmg = if (is_crit) base * (1.75 + st.crit_dmg) else base;
     const radius = if (ra.range > 0) ra.range else if (ra.radius > 0) ra.radius else 600;
-    c.dyn(h).u[3] = 1;
-    _ = c.circleHit(g, e, c.posOf(g, e), radius, ra, dmg, .none, 0, 0, .{});
+    const d = c.dyn(h);
+    d.u[3] = 1;
+    d.u[7] +%= 1;
+    const volley_ang = @as(f32, @floatFromInt(d.u[7])) * 1.15;
+    g.emit(.{ .area = .{ .p = my_pos, .dir = volley_ang, .radius = radius, .a = ra, .src = e, .variant = @intCast(d.u[7] & 1) } });
+
+    const targets = c.effect.queryCircle(g, e, my_team, my_pos, radius, .{});
+    var shot_n: usize = 0;
+    for (targets.slice()) |dst| {
+        if (shot_n >= 6) break;
+        const tp = c.posOf(g, dst);
+        const sdir = c.dirTo(my_pos, tp);
+        _ = c.projectile.spawnHoming(g, .{
+            .src = e,
+            .team = my_team,
+            .start = my_pos.add(sdir.mul(40)),
+            .target = dst,
+            .speed = 3200,
+            .dmg = 0,
+            .dtype = ra.dtype,
+            .flags = .{},
+            .ability = ra,
+            .color = ra.color,
+            .size = 24,
+            .blockable = false,
+            .reflectable = false,
+            .no_collide = true,
+            .vfx_slot = 3,
+        });
+        shot_n += 1;
+    }
+
+    _ = c.circleHit(g, e, my_pos, radius, ra, dmg, .none, 0, 0, .{});
 }
 
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
@@ -186,6 +219,45 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         };
     }
 
+    // Emit Q telegraph once at windup start (cone if close/enemies in cone, rect if ranged).
+    if (h.cast.slot == 0) {
+        if (d.u[6] == 0) {
+            d.u[6] = 1;
+            const my_pos = c.posOf(g, e);
+            const my_team = c.teamOf(g, e);
+            const q_ab = &data.hero(h.kind).abilities[0];
+            const q_dir = c.dirTo(my_pos, h.cast.at);
+            const dur = h.cast.t + c.dt;
+            const cone_targets = c.effect.queryCone(g, e, my_team, my_pos, q_dir.angle(), 340, 0.85, .{});
+            if (cone_targets.len > 0 or h.cast.at.dist(my_pos) <= 325) {
+                g.fx(my_pos, .{
+                    .kind = .telegraph_cone,
+                    .dur = dur,
+                    .radius = 340,
+                    .width = 0.85,
+                    .dir = q_dir.angle(),
+                    .team = my_team,
+                    .color = q_ab.color,
+                });
+            } else {
+                const q_range = if (q_ab.range > 0) q_ab.range else 950;
+                const q_hw = if (q_ab.radius > 0) q_ab.radius else 60;
+                g.fx(my_pos, .{
+                    .kind = .telegraph_rect,
+                    .dur = dur,
+                    .radius = q_range,
+                    .width = q_hw,
+                    .dir = q_dir.angle(),
+                    .to = my_pos.add(q_dir.mul(q_range)),
+                    .team = my_team,
+                    .color = q_ab.color,
+                });
+            }
+        }
+    } else {
+        d.u[6] = 0;
+    }
+
     // Blade Whirl second spin at 0.75s.
     if (d.f[2] > 0) {
         d.f[2] -= c.dt;
@@ -193,8 +265,10 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             d.f[2] = 0;
             d.u[4] = 1;
             const pos = c.posOf(g, e);
+            const face = if (g.w.get(e, .pos)) |p| p.face else 0;
             const wa = &data.hero(h.kind).abilities[1];
             const radius = if (wa.radius > 0) wa.radius else 325;
+            g.emit(.{ .area = .{ .p = pos, .dir = face + c.std.math.pi, .radius = radius, .a = wa, .src = e, .variant = 1 } });
             _ = c.circleHit(g, e, pos, radius, wa, d.f[3], .none, 0, 0, .{});
             if (enemyHeroInCircle(g, e, pos, radius)) grantStyle(h, 3);
         }
@@ -270,7 +344,11 @@ pub fn onHeroTakedown(g: *Game, killer: Entity, _: Entity) void {
 }
 
 pub fn onChannelEnd(_: *Game, _: Entity, h: *comp.Hero, slot: u8, _: Vec2, _: Entity) void {
-    if (slot == 3) c.dyn(h).f[4] = 0;
+    if (slot == 3) {
+        const d = c.dyn(h);
+        d.f[4] = 0;
+        d.u[7] = 0;
+    }
 }
 
 pub fn special(ctx: c.kit_api.CastCtx) void {
@@ -289,11 +367,13 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const cone_targets = c.effect.queryCone(ctx.g, ctx.e, my_team, my_pos, dir.angle(), 340, 0.85, .{});
             if (cone_targets.len > 0 or ctx.cursor.dist(my_pos) <= 325) {
                 d.u[2] = 1;
+                ctx.g.emit(.{ .area = .{ .p = my_pos, .dir = dir.angle(), .radius = 340, .a = a, .src = ctx.e, .variant = 1 } });
                 _ = c.coneHit(ctx.g, ctx.e, my_pos, dir.angle(), 340, 0.85, a, q_dmg, .none, 0, 0);
             } else {
                 const range = if (a.range > 0) a.range else 950;
                 const speed = if (a.speed > 0) a.speed else 2400;
                 const width = if (a.radius > 0) a.radius else 60;
+                ctx.g.emit(.{ .area = .{ .p = my_pos.add(dir.mul(45)), .dir = dir.angle(), .radius = width, .a = a, .src = ctx.e, .variant = 0 } });
                 d.ent[0] = c.fireBolt(ctx.g, ctx.e, ctx.cursor, a, q_dmg, speed, range, width, false);
             }
         },
@@ -301,7 +381,9 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const idx = c.rankIdx(ctx.spell.rank, 5);
             const w_dmg = if (ctx.spell.def.dmg > 0 or ctx.spell.def.ad > 0) ctx.dmg else w_base[idx] + bonusAd(ctx.h, ctx.stats) * 0.50;
             const radius = if (a.radius > 0) a.radius else 325;
+            const face = if (ctx.g.w.get(ctx.e, .pos)) |p| p.face else 0;
             d.u[4] = 1;
+            ctx.g.emit(.{ .area = .{ .p = my_pos, .dir = face, .radius = radius, .a = a, .src = ctx.e, .variant = 0 } });
             _ = c.circleHit(ctx.g, ctx.e, my_pos, radius, a, w_dmg, .none, 0, 0, .{});
             if (enemyHeroInCircle(ctx.g, ctx.e, my_pos, radius)) grantStyle(ctx.h, 3);
             d.f[2] = 0.75;
@@ -312,6 +394,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 ctx.g.fields.list[fidx].radius = radius;
                 ctx.g.fields.list[fidx].follow_owner = true;
                 ctx.g.fields.list[fidx].offset = .{};
+                ctx.g.fields.list[fidx].slot = 1;
             }
         },
         2 => { // E: Wild Rush (dash through enemy + AS buff)
@@ -324,11 +407,13 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 const dir = c.dirTo(my_pos, tp);
                 break :blk my_pos.add(dir.mul(@min(range, my_pos.dist(tp) + 180)));
             } else ctx.cursor;
+            const dash_dir = c.dirTo(my_pos, dash_pt);
             d.u[5] = 1;
             const hit_n = c.dashHit(ctx.g, ctx.e, dash_pt, range, if (a.speed > 0) a.speed else 1600, 120, a, e_dmg, .none, 0, 0, .cross_if_landable);
+            const actual_len = if (ctx.g.w.get(ctx.e, .mover)) |m| @max(120.0, m.dash_vel.len() * m.dash_t) else @min(range, my_pos.dist(dash_pt));
+            ctx.g.emit(.{ .area = .{ .p = my_pos, .dir = dash_dir.angle(), .radius = actual_len, .a = a, .src = ctx.e } });
             if (hit_n > 0) {
-                const dir = c.dirTo(my_pos, dash_pt);
-                if (c.effect.queryRect(ctx.g, ctx.e, my_team, my_pos, dir.angle(), range, 120, .{ .heroes_only = true }).len > 0) {
+                if (c.effect.queryRect(ctx.g, ctx.e, my_team, my_pos, dash_dir.angle(), range, 120, .{ .heroes_only = true }).len > 0) {
                     grantStyle(ctx.h, 4);
                 }
             }
@@ -358,6 +443,8 @@ test "samira kit" {
         const samira = g.player;
         const sh = g.w.get(samira, .hero).?;
         const enemy = g.heroes[1][0];
+        while (g.w.get(enemy, .hero).?.level < 18) g.giveXp(enemy, 1000);
+        g.tick();
 
         // R requires S grade (6 Style).
         try c.std.testing.expect(!canCast(g, samira, sh, 3, null));
@@ -365,6 +452,7 @@ test "samira kit" {
         // Alternate abilities and basic attacks to build Style and gain MS.
         const base_ms = g.w.get(samira, .stats).?.ms;
         g.teleport(enemy, c.posOf(g, samira).add(.{ .x = 200, .y = 0 }));
+        g.tick();
         g.command(samira, .{ .cast = .{ .slot = 0, .at = c.posOf(g, enemy) } });
         c.runSim(g, 0.1);
         g.command(samira, .{ .attack = enemy });
@@ -375,24 +463,56 @@ test "samira kit" {
         c.runSim(g, 0.45);
         try c.std.testing.expect(sh.kit.dyn.u[0] >= 4);
         try c.std.testing.expect(g.w.get(samira, .stats).?.ms > base_ms);
+        g.command(samira, .stop);
 
-        // W spawns projectile-blocking ring.
+        // W spawns projectile-blocking ring with slot 1.
         var has_block = false;
-        for (g.fields.list) |f| if (f.kind == .block_proj and f.owner.eql(samira)) {
+        for (g.fields.list) |f| if (f.kind == .block_proj and f.owner.eql(samira) and f.slot == 1) {
             has_block = true;
             break;
         };
         try c.std.testing.expect(has_block);
+
+        // Q windup emits telegraph_cone when close and telegraph_rect when far.
+        c.runSim(g, 0.8);
+        g.command(samira, .{ .cast = .{ .slot = 0, .at = c.posOf(g, samira).add(.{ .x = 200, .y = 0 }) } });
+        c.runSim(g, 0.05);
+        var saw_q_cone = false;
+        var fq_q1 = g.w.query(&.{.fx});
+        while (fq_q1.next()) |r| if (r.get(.fx).kind == .telegraph_cone) {
+            saw_q_cone = true;
+        };
+        try c.std.testing.expect(saw_q_cone);
+        c.runSim(g, 2.2);
+        g.command(samira, .{ .cast = .{ .slot = 0, .at = c.posOf(g, samira).add(.{ .x = 800, .y = 0 }) } });
+        c.runSim(g, 0.05);
+        var saw_q_rect = false;
+        var fq_q2 = g.w.query(&.{.fx});
+        while (fq_q2.next()) |r| if (r.get(.fx).kind == .telegraph_rect) {
+            saw_q_rect = true;
+        };
+        try c.std.testing.expect(saw_q_rect);
+        c.runSim(g, 0.4);
 
         // E takedown resets E cooldown.
         sh.cd[2] = 10.0;
         onHeroTakedown(g, samira, enemy);
         try c.std.testing.expectEqual(@as(f32, 0), sh.cd[2]);
 
-        // R is castable at S grade and channels while moving.
+        // R is castable at S grade, channels while moving, and fires visual tracer projectiles.
+        g.teleport(enemy, c.posOf(g, samira).add(.{ .x = 250, .y = 0 }));
+        g.tick();
         sh.kit.dyn.u[0] = 6;
+        sh.kit.dyn.f[0] = style_dur;
         try c.std.testing.expect(canCast(g, samira, sh, 3, null));
         g.command(samira, .{ .cast = .{ .slot = 3, .at = c.posOf(g, enemy) } });
+        var saw_r_tracer = false;
+        var pq_r = g.w.query(&.{.proj});
+        while (pq_r.next()) |r| {
+            const pr = r.get(.proj);
+            if (pr.src.eql(samira) and pr.vfx_slot == 3 and pr.no_collide) saw_r_tracer = true;
+        }
+        try c.std.testing.expect(saw_r_tracer);
         c.runSim(g, 0.2);
         try c.std.testing.expect(sh.kit.dyn.channel.active);
         try c.std.testing.expect(sh.kit.dyn.channel.can_move);

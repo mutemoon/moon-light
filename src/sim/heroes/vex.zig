@@ -1,5 +1,6 @@
 //! Vex — The Gloomist (薇古丝). Clean-room implementation from docs/wiki/vex.md.
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 const std = c.std;
 const Vec2 = c.Vec2;
 const Game = c.Game;
@@ -10,7 +11,7 @@ const q_slow_speed: f32 = 600.0;
 const q_fast_speed: f32 = 2200.0;
 const q_accel_dist: f32 = 500.0;
 const w_radius: f32 = 475.0;
-const e_delay: f32 = 0.40;
+const e_delay: f32 = 0.50;
 const e_radius: f32 = 225.0;
 const r_missile_speed: f32 = 1600.0;
 const r_missile_width: f32 = 65.0;
@@ -19,6 +20,8 @@ const r_dash_speed: f32 = 2400.0;
 const r_takedown_win: f32 = 6.0;
 const doom_fear_dur: f32 = 1.0;
 const doom_knockup_dur: f32 = 0.15;
+const gloom_mark_val: f32 = 10.0;
+const r_mark_val: f32 = 40.0;
 
 pub const def: c.data.HeroDef = .{
     .name = "薇古丝",
@@ -146,6 +149,7 @@ pub const def: c.data.HeroDef = .{
 // u[3]:      rank of pending E cast
 // u[4]:      1 while R2 dash is in progress
 // u[5]:      rank of active R cast
+// u[6]:      1 + active windup slot (telegraph once per cast)
 // pt[0]:     pending E center
 // pt[1..2]:  R1 missile current pos & dir
 
@@ -169,13 +173,16 @@ pub fn intercept(g: *c.Game, e: c.Entity, h: *c.comp.Hero, slot: u8, cursor: c.V
 
     const pos = c.posOf(g, e);
     const tp = c.posOf(g, tgt);
+    killSlotProj(g, e, 3);
     _ = c.effect.dashUnit(g, e, .{
         .cursor = tp,
         .range = tp.dist(pos) + 120.0,
         .speed = r_dash_speed,
         .slot = 255,
         .wall_mode = .free,
+        .hide_body = true,
     });
+    g.emit(.{ .release = .{ .src = e, .slot = 3, .p = pos, .dir = tp.sub(pos).angle(), .a = &def.abilities[3], .variant = 2 } });
     d.u[4] = 1;
     d.f[5] = r_takedown_win;
     d.recast.reset();
@@ -224,17 +231,47 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         2 => {
+            const u = g.w.get(e, .unit) orelse return;
             const dist = @min(pos.dist(ctx.cursor), ctx.spell.def.range);
-            d.pt[0] = pos.add(dir.mul(dist));
+            const ep = pos.add(dir.mul(dist));
+            d.pt[0] = ep;
             d.f[1] = e_delay;
             d.u[1] = if (consumeDoom(h)) 1 else 0;
             d.u[3] = ctx.spell.rank;
+            g.fields.clearSlot(g, e, 2);
+            if (g.fields.spawnGroundZone(e, u.team, ep, e_radius, e_delay, 0, 0, .magic)) |fi| {
+                g.fields.list[fi].slot = 2;
+                g.fields.list[fi].charge_dur = e_delay;
+                g.fields.list[fi].dir = dir.angle();
+            }
+            if (dist > 30.0) {
+                _ = c.projectile.spawnLinear(g, .{
+                    .src = e,
+                    .team = u.team,
+                    .start = pos.add(dir.mul(u.radius)),
+                    .dir = dir,
+                    .speed = dist / e_delay,
+                    .range = dist,
+                    .width = 30.0,
+                    .dmg = 0,
+                    .dtype = .magic,
+                    .flags = .{},
+                    .blockable = false,
+                    .reflectable = false,
+                    .no_collide = true,
+                    .ability = &def.abilities[2],
+                    .vfx_slot = 2,
+                });
+            }
         },
         3 => {
             const u = g.w.get(e, .unit) orelse return;
             const r_rank = @max(1, ctx.spell.rank);
             const r_range = 2000.0 + 500.0 * @as(f32, @floatFromInt(r_rank - 1));
-            d.pt[1] = pos.add(dir.mul(u.radius));
+            if (!d.ent[3].isNone()) clearMarkBuff(g, e, d.ent[3], r_mark_val);
+            killSlotProj(g, e, 3);
+            const start = pos.add(dir.mul(u.radius));
+            d.pt[1] = start;
             d.pt[2] = dir;
             d.f[4] = r_range;
             d.u[2] = 1;
@@ -242,6 +279,23 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.u[5] = r_rank;
             d.ent[3] = .none;
             d.f[5] = 0;
+            _ = c.projectile.spawnLinear(g, .{
+                .src = e,
+                .team = u.team,
+                .start = start,
+                .dir = dir,
+                .speed = r_missile_speed,
+                .range = r_range,
+                .width = r_missile_width,
+                .dmg = 0,
+                .dtype = .magic,
+                .flags = .{},
+                .blockable = false,
+                .reflectable = false,
+                .no_collide = true,
+                .ability = &def.abilities[3],
+                .vfx_slot = 3,
+            });
         },
         else => {},
     }
@@ -253,6 +307,64 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     const pos = c.posOf(g, e);
     const team = c.teamOf(g, e);
 
+    // Emit windup telegraphs once per ability cast
+    if (h.cast.slot < 4 and h.cast.t > 0) {
+        if (d.u[6] != h.cast.slot + 1) {
+            d.u[6] = h.cast.slot + 1;
+            const ab = &def.abilities[h.cast.slot];
+            const dir = c.dirTo(pos, h.cast.at);
+            const rad: f32 = if (g.w.get(e, .unit)) |uu| uu.radius else 0;
+            const start = pos.add(dir.mul(rad));
+            switch (h.cast.slot) {
+                0 => g.fx(start, .{
+                    .kind = .telegraph_rect,
+                    .dur = h.cast.t + c.dt,
+                    .radius = ab.range,
+                    .width = ab.radius,
+                    .dir = dir.angle(),
+                    .to = start.add(dir.mul(ab.range)),
+                    .team = team,
+                    .color = style.vfx_pal.violet,
+                }),
+                1 => g.fx(pos, .{
+                    .kind = .telegraph_ring,
+                    .dur = h.cast.t + c.dt,
+                    .radius = w_radius,
+                    .team = team,
+                    .color = style.vfx_pal.aqua,
+                }),
+                2 => {
+                    const dist = @min(pos.dist(h.cast.at), ab.range);
+                    const ep = pos.add(dir.mul(dist));
+                    g.fx(ep, .{
+                        .kind = .telegraph_ring,
+                        .dur = h.cast.t + e_delay + c.dt,
+                        .radius = e_radius,
+                        .team = team,
+                        .color = style.vfx_pal.violet,
+                    });
+                },
+                3 => {
+                    const r_rank = @max(1, h.rank[3]);
+                    const r_range = 2000.0 + 500.0 * @as(f32, @floatFromInt(r_rank - 1));
+                    g.fx(start, .{
+                        .kind = .telegraph_rect,
+                        .dur = h.cast.t + c.dt,
+                        .radius = r_range,
+                        .width = r_missile_width,
+                        .dir = dir.angle(),
+                        .to = start.add(dir.mul(r_range)),
+                        .team = team,
+                        .color = style.vfx_pal.magenta,
+                    });
+                },
+                else => {},
+            }
+        }
+    } else {
+        d.u[6] = 0;
+    }
+
     // Tick Doom cooldown, E delay, Gloom marks, dash-Gloom ICD, and R takedown window
     if (d.f[0] > 0) d.f[0] = @max(0.0, d.f[0] - c.dt);
     if (d.f[7] > 0) d.f[7] = @max(0.0, d.f[7] - c.dt);
@@ -260,11 +372,17 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         d.f[5] -= c.dt;
         if (d.f[5] <= 0) {
             d.f[5] = 0;
-            if (!d.recast.active() and d.u[4] == 0) d.ent[3] = .none;
+            if (!d.recast.active() and d.u[4] == 0) {
+                if (!d.ent[3].isNone()) clearMarkBuff(g, e, d.ent[3], r_mark_val);
+                d.ent[3] = .none;
+            }
         }
     }
     if (d.recast.tick(c.dt)) |_| {
-        if (d.u[4] == 0 and d.f[5] <= 0) d.ent[3] = .none;
+        if (d.u[4] == 0 and d.f[5] <= 0) {
+            if (!d.ent[3].isNone()) clearMarkBuff(g, e, d.ent[3], r_mark_val);
+            d.ent[3] = .none;
+        }
     }
 
     inline for (.{ 0, 1, 2 }) |i| {
@@ -273,6 +391,7 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
             tf.* -= c.dt;
             if (tf.* <= 0) {
                 tf.* = 0;
+                if (!d.ent[i].isNone()) clearMarkBuff(g, e, d.ent[i], gloom_mark_val);
                 d.ent[i] = .none;
             }
         }
@@ -284,13 +403,13 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
             if (!g.aimable(fe, team)) continue;
             if (c.posOf(g, fe).dist(pos) > 1000.0) continue;
             if (g.w.get(fe, .mover)) |fm| if (fm.dash_t > 0) {
-                addGloomMark(g, d, fe);
+                addGloomMark(g, e, d, fe);
                 d.f[7] = 1.5;
             };
         }
     }
 
-    // Accelerate Q projectile after 500 units and clear q_doom when none remain
+    // Accelerate Q projectile after 500 units and switch to fast comet VFX variant
     var has_q_proj = false;
     var pq = g.w.query(&.{.proj});
     while (pq.next()) |r| {
@@ -299,6 +418,7 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
             has_q_proj = true;
             if (p.max_range - p.left >= q_accel_dist) {
                 p.speed = q_fast_speed;
+                p.vfx_variant = 1;
             }
         }
     }
@@ -309,6 +429,7 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         d.f[1] -= c.dt;
         if (d.f[1] <= 0) {
             d.f[1] = 0;
+            g.fields.clearSlot(g, e, 2);
             resolveE(g, e, h, st);
         }
     }
@@ -325,11 +446,12 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         if (arrived or close) {
             d.u[4] = 0;
             if (m) |mv| mv.dash_t = 0;
+            if (!tgt.isNone()) clearMarkBuff(g, e, tgt, r_mark_val);
             if (!tgt.isNone() and g.aliveUnit(tgt) != null) {
                 const r_rank = @max(1, d.u[5]);
                 const r2_dmg = 150.0 + 100.0 * @as(f32, @floatFromInt(r_rank - 1)) + 0.50 * st.ap;
                 g.hit(.{ .src = e, .dst = tgt, .amount = r2_dmg, .dtype = .magic, .flags = .{ .ability = true, .proc = true }, .style = .ult_burst });
-                g.emit(.{ .area = .{ .p = c.posOf(g, tgt), .dir = 0, .radius = 160, .a = &def.abilities[3], .src = e } });
+                g.emit(.{ .area = .{ .p = c.posOf(g, tgt), .dir = 0, .radius = 220, .a = &def.abilities[3], .src = e, .variant = 2 } });
             }
         }
     }
@@ -356,12 +478,29 @@ pub fn onHeroTakedown(g: *c.Game, killer: c.Entity, victim: c.Entity) void {
     const h = g.w.get(killer, .hero) orelse return;
     const d = c.dyn(h);
     if (!d.ent[3].isNone() and d.ent[3].eql(victim) and (d.recast.active() or d.f[5] > 0 or d.u[4] == 1)) {
+        clearMarkBuff(g, killer, victim, r_mark_val);
         h.cd[3] = 0;
         d.recast.reset();
         d.ent[3] = .none;
         d.f[5] = 0;
         d.u[4] = 0;
     }
+}
+
+pub fn onDeath(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
+    const d = c.dyn(h);
+    g.fields.clearSlot(g, e, 2);
+    killSlotProj(g, e, 2);
+    killSlotProj(g, e, 3);
+    if (!d.ent[3].isNone()) clearMarkBuff(g, e, d.ent[3], r_mark_val);
+    d.u[2] = 0;
+    d.u[4] = 0;
+    d.u[6] = 0;
+    d.f[1] = 0;
+    d.f[4] = 0;
+    d.f[5] = 0;
+    d.ent[3] = .none;
+    d.recast.reset();
 }
 
 pub fn aiCombo(g: *c.Game, e: c.Entity, h: *c.comp.Hero, st: *c.data.Stats, p: c.Vec2, slot: u8, a: *const c.data.Ability, tp: c.Vec2, vel: c.Vec2, dist: f32, ehp: *const c.comp.Health) bool {
@@ -431,10 +570,46 @@ fn gloomTimerPtr(d: *c.kits.DynState, idx: usize) *f32 {
     };
 }
 
-fn addGloomMark(g: *Game, d: *c.kits.DynState, dst: Entity) void {
+fn setMarkBuff(g: *Game, src: Entity, dst: Entity, val: f32, dur: f32) void {
+    clearMarkBuff(g, src, dst, val);
+    const bf = g.w.get(dst, .buffs) orelse return;
+    bf.add(.{ .kind = .stats, .value = val, .time = dur, .src = src });
+}
+
+fn clearMarkBuff(g: *Game, src: Entity, dst: Entity, val: f32) void {
+    if (dst.isNone()) return;
+    const bf = g.w.get(dst, .buffs) orelse return;
+    var changed = false;
+    for (&bf.list) |*bx| {
+        if (bx.kind == .stats and bx.src.eql(src) and @abs(bx.value - val) < 0.02) {
+            bx.* = .{};
+            changed = true;
+        }
+    }
+    if (changed) bf.settle();
+}
+
+fn hasMarkBuff(g: *Game, src: Entity, dst: Entity, val: f32) bool {
+    const bf = g.w.get(dst, .buffs) orelse return false;
+    for (bf.list) |bx| {
+        if (bx.kind == .stats and bx.src.eql(src) and @abs(bx.value - val) < 0.02) return true;
+    }
+    return false;
+}
+
+fn killSlotProj(g: *Game, src: Entity, slot: u8) void {
+    var pq = g.w.query(&.{.proj});
+    while (pq.next()) |r| {
+        const p = r.get(.proj);
+        if (p.src.eql(src) and p.vfx_slot == slot) g.w.kill(r.e);
+    }
+}
+
+fn addGloomMark(g: *Game, owner: Entity, d: *c.kits.DynState, dst: Entity) void {
     inline for (.{ 0, 1, 2 }) |i| {
         if (d.ent[i].eql(dst)) {
             gloomTimerPtr(d, i).* = gloom_dur;
+            setMarkBuff(g, owner, dst, gloom_mark_val, gloom_dur);
             return;
         }
     }
@@ -443,6 +618,7 @@ fn addGloomMark(g: *Game, d: *c.kits.DynState, dst: Entity) void {
         if (d.ent[i].isNone() or g.aliveUnit(d.ent[i]) == null or tf.* <= 0) {
             d.ent[i] = dst;
             tf.* = gloom_dur;
+            setMarkBuff(g, owner, dst, gloom_mark_val, gloom_dur);
             return;
         }
     }
@@ -456,8 +632,10 @@ fn addGloomMark(g: *Game, d: *c.kits.DynState, dst: Entity) void {
             best = i;
         }
     }
+    clearMarkBuff(g, owner, d.ent[best], gloom_mark_val);
     d.ent[best] = dst;
     gloomTimerPtr(d, best).* = gloom_dur;
+    setMarkBuff(g, owner, dst, gloom_mark_val, gloom_dur);
 }
 
 fn tryDetonateGloom(g: *Game, src: Entity, h: *c.comp.Hero, st: c.data.Stats, dst: Entity) void {
@@ -467,6 +645,7 @@ fn tryDetonateGloom(g: *Game, src: Entity, h: *c.comp.Hero, st: c.data.Stats, ds
         if (d.ent[i].eql(dst) and tf.* > 0) {
             tf.* = 0;
             d.ent[i] = .none;
+            clearMarkBuff(g, src, dst, gloom_mark_val);
             const bonus = c.effect.levelLerp(h.level, 30.0, 180.0) + 0.25 * st.ap;
             g.hit(.{ .src = src, .dst = dst, .amount = bonus, .dtype = .magic, .flags = .{ .proc = true }, .style = .ult_burst });
             d.f[0] = @max(0.0, d.f[0] - doomCooldown(h.level) * 0.25);
@@ -485,6 +664,7 @@ fn resolveE(g: *Game, e: Entity, h: *c.comp.Hero, st: c.data.Stats) void {
     const dmg = 50.0 + 20.0 * r_f + (0.40 + 0.05 * r_f) * st.ap;
     const slow_amt = 0.30 + 0.05 * r_f;
 
+    killSlotProj(g, e, 2);
     g.emit(.{ .area = .{ .p = ep, .dir = 0, .radius = e_radius, .a = &def.abilities[2], .src = e } });
     const targets = c.effect.queryCircle(g, e, c.teamOf(g, e), ep, e_radius, .{});
     for (targets.slice()) |dst| {
@@ -492,7 +672,7 @@ fn resolveE(g: *Game, e: Entity, h: *c.comp.Hero, st: c.data.Stats) void {
         g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true, .proc = true }, .style = .zone_magic });
         _ = c.effect.applyCc(g, e, dst, .slow, 2.0, slow_amt);
         if (doom) applyDoomCc(g, e, ep, dst);
-        addGloomMark(g, d, dst);
+        addGloomMark(g, e, d, dst);
     }
 }
 
@@ -505,6 +685,7 @@ fn stepR1Missile(g: *Game, e: Entity, h: *c.comp.Hero, st: c.data.Stats, team: u
     if (g.fields.checkProjectile(team, from, next_p, r_missile_width)) |hit| {
         if (hit.kind == .block_proj or hit.kind == .intercept_first_proj) {
             g.emit(.{ .proj_interact = .{ .p = from, .src = e, .dst = hit.field_owner, .kind = if (hit.kind == .block_proj) .block else .intercept } });
+            killSlotProj(g, e, 3);
             d.u[2] = 0;
             d.f[4] = 0;
             return;
@@ -529,12 +710,16 @@ fn stepR1Missile(g: *Game, e: Entity, h: *c.comp.Hero, st: c.data.Stats, team: u
     if (!hit_hero.isNone()) {
         const r_rank = @max(1, d.u[5]);
         const r1_dmg = 75.0 + 50.0 * @as(f32, @floatFromInt(r_rank - 1)) + 0.20 * st.ap;
+        killSlotProj(g, e, 3);
         d.u[2] = 0;
         d.f[4] = 0;
         d.ent[3] = hit_hero;
         d.f[5] = r_takedown_win;
         const full_cd = def.abilities[3].cooldown(r_rank, st);
         d.recast.arm(full_cd, r_recast_win, 2);
+        setMarkBuff(g, e, hit_hero, r_mark_val, r_recast_win + 0.5);
+        const hp_pos = c.posOf(g, hit_hero);
+        g.emit(.{ .area = .{ .p = hp_pos, .dir = d.pt[2].angle(), .radius = 140, .a = &def.abilities[3], .src = e, .variant = 1 } });
         g.hit(.{ .src = e, .dst = hit_hero, .amount = r1_dmg, .dtype = .magic, .flags = .{ .ability = true, .proc = true }, .style = .ult_burst });
         return;
     }
@@ -542,8 +727,15 @@ fn stepR1Missile(g: *Game, e: Entity, h: *c.comp.Hero, st: c.data.Stats, team: u
     d.pt[1] = next_p;
     d.f[4] -= step;
     if (d.f[4] <= 0) {
+        killSlotProj(g, e, 3);
         d.u[2] = 0;
         d.f[4] = 0;
+    } else {
+        var pq = g.w.query(&.{ .proj, .pos });
+        while (pq.next()) |r| {
+            const p = r.get(.proj);
+            if (p.src.eql(e) and p.vfx_slot == 3) r.get(.pos).p = next_p;
+        }
     }
 }
 
@@ -561,17 +753,34 @@ test "vex doom empowers E to fear and apply gloom, detonated by basic attack" {
     try std.testing.expect(c.dynConst(h).f[0] <= 0);
     const hp0 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6650, .y = 7000 } } });
-    c.runSim(g, 0.70);
+    c.runSim(g, 0.35);
+
+    var saw_e_telegraph = false;
+    var fq_e = g.w.query(&.{.fx});
+    while (fq_e.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring and fr.get(.fx).radius == e_radius) {
+        saw_e_telegraph = true;
+    };
+    try std.testing.expect(saw_e_telegraph);
+
+    var has_e_field = false;
+    for (g.fields.list) |f| if (f.kind == .ground_zone and f.owner.eql(p) and f.slot == 2) {
+        has_e_field = true;
+    };
+    try std.testing.expect(has_e_field);
+
+    c.runSim(g, 0.50);
 
     try std.testing.expect(c.dynConst(h).f[0] > 10.0);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp0);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.fear));
     try std.testing.expect(c.dynConst(h).ent[0].eql(foe));
+    try std.testing.expect(hasMarkBuff(g, p, foe, gloom_mark_val));
 
     const cd_before_aa = c.dynConst(h).f[0];
     g.command(p, .{ .attack = foe });
     c.runSim(g, 1.0);
     try std.testing.expect(c.dynConst(h).f[0] < cd_before_aa - 2.0);
+    try std.testing.expect(!hasMarkBuff(g, p, foe, gloom_mark_val));
 }
 
 test "vex W grants shield and Q accelerates past 500 units" {
@@ -587,6 +796,14 @@ test "vex W grants shield and Q accelerates past 500 units" {
 
     const hp0 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6400, .y = 7000 } } });
+    g.tick();
+    var saw_w_telegraph = false;
+    var fq_w = g.w.query(&.{.fx});
+    while (fq_w.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring and fr.get(.fx).radius == w_radius) {
+        saw_w_telegraph = true;
+    };
+    try std.testing.expect(saw_w_telegraph);
+
     c.runSim(g, 0.25);
     try std.testing.expect(g.w.get(p, .health).?.shield > 0);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp0);
@@ -601,6 +818,7 @@ test "vex W grants shield and Q accelerates past 500 units" {
     while (q1.next()) |r| {
         if (r.get(.proj).src.eql(p) and r.get(.proj).ability == &def.abilities[0]) {
             try std.testing.expect(r.get(.proj).speed < 1000.0);
+            try std.testing.expectEqual(@as(u8, 0), r.get(.proj).vfx_variant);
             found_slow = true;
         }
     }
@@ -611,6 +829,7 @@ test "vex W grants shield and Q accelerates past 500 units" {
     while (q2.next()) |r| {
         if (r.get(.proj).src.eql(p) and r.get(.proj).ability == &def.abilities[0]) {
             try std.testing.expect(r.get(.proj).speed > 1500.0);
+            try std.testing.expectEqual(@as(u8, 1), r.get(.proj).vfx_variant);
         }
     }
 }
@@ -631,6 +850,7 @@ test "vex R marks enemy hero, allows R2 dash, and resets on takedown" {
     c.runSim(g, 0.85);
 
     if (g.aliveUnit(foe) != null and c.dynConst(h).recast.active()) {
+        try std.testing.expect(hasMarkBuff(g, p, foe, r_mark_val));
         g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 7200, .y = 7000 } } });
         c.runSim(g, 0.60);
     }

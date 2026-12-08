@@ -8,8 +8,10 @@ const Game = c.Game;
 const Entity = c.Entity;
 const dt = c.dt;
 const effect = c.effect;
+const style = @import("../../style.zig");
 
 const tag_r_plague: u8 = 1;
+const buff_r_plague_tag: f32 = 37.0;
 
 const q_range: f32 = 600;
 const w_radius: f32 = 350;
@@ -58,7 +60,7 @@ pub const def: data.HeroDef = .{
             .name = "吸血",
             .desc = "吸取目标生命造成魔法伤害并回复自身生命；叠满两层触发血红脉冲大幅强化伤害与治疗。",
             .kind = .special,
-            .style = .pyre_q,
+            .style = .bolt_magic,
             .cd = 9.0,
             .cd_per = 1.1,
             .mana = 0,
@@ -74,7 +76,7 @@ pub const def: data.HeroDef = .{
             .name = "血池",
             .desc = "消耗15%当前生命化为血池2秒，期间不可选中并减速且持续伤害周围敌人。",
             .kind = .special,
-            .style = .pyre_w,
+            .style = .buff_haste,
             .cd = 28,
             .cd_per = 3,
             .mana = 0,
@@ -92,7 +94,7 @@ pub const def: data.HeroDef = .{
             .name = "血之潮汐",
             .desc = "消耗最大生命值蓄力释放鲜血波浪，蓄力越久伤害越高并减速敌人。",
             .kind = .special,
-            .style = .pyre_e,
+            .style = .zone_magic,
             .cd = 13,
             .cd_per = 2,
             .mana = 0,
@@ -142,6 +144,21 @@ pub fn ghost(h: *const comp.Hero) bool {
     return h.spell.alt_cd[1] > 0;
 }
 
+pub fn castVariant(h: *const comp.Hero, slot: u8) u8 {
+    if (slot == 0 and h.kit.dyn.u[0] >= 2) return 1;
+    return 0;
+}
+
+fn killE_Telegraph(g: *Game, team: u8) void {
+    var fq = g.w.query(&.{.fx});
+    while (fq.next()) |fr| {
+        const fx_c = fr.get(.fx);
+        if (fx_c.kind == .telegraph_ring and fx_c.radius == e_radius and fx_c.team == team) {
+            g.w.kill(fr.e);
+        }
+    }
+}
+
 pub fn canCast(g: *Game, e: Entity, h: *const comp.Hero, slot: u8, cursor: ?Vec2) bool {
     _ = cursor;
     if (h.spell.alt_cd[1] > 0) return false;
@@ -185,11 +202,36 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
 }
 
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
+    const team = c.teamOf(g, e);
     if (h.kit.dyn.u[0] >= 2 and h.spell.alt_cd[0] <= 0) {
         h.kit.dyn.u[0] = 0;
     }
+    if (h.kit.dyn.f[2] > 0) {
+        h.kit.dyn.f[2] = @max(0.0, h.kit.dyn.f[2] - dt);
+    }
+    if (h.kit.dyn.f[4] > 0) {
+        h.kit.dyn.f[4] = @max(0.0, h.kit.dyn.f[4] - dt);
+        if (h.kit.dyn.f[4] <= 0) h.kit.dyn.f[2] = 0.40;
+    }
+    if (h.kit.dyn.f[5] > 0) {
+        h.kit.dyn.f[5] = @max(0.0, h.kit.dyn.f[5] - dt);
+        if (h.kit.dyn.f[5] <= 0) h.kit.dyn.f[6] = 0.28;
+    }
+    if (h.kit.dyn.f[6] > 0) {
+        h.kit.dyn.f[6] = @max(0.0, h.kit.dyn.f[6] - dt);
+    }
+    if (h.cast.slot == 3) {
+        if (h.kit.dyn.f[3] <= 0) {
+            h.kit.dyn.f[3] = 1.0;
+            const center = g.nav.snap(clampCastPos(c.posOf(g, e), h.cast.at, r_range));
+            g.fx(center, .{ .kind = .telegraph_ring, .dur = @max(h.cast.t, dt), .radius = r_radius, .team = team, .color = style.vfx_pal.blood });
+        }
+    } else if (h.kit.dyn.f[3] > 0) {
+        h.kit.dyn.f[3] = 0;
+    }
 
     if (h.spell.alt_cd[1] > 0) {
+        h.kit.dyn.u[3] = if (h.spell.alt_cd[1] > w_dur - 0.12) 1 else 2;
         if (h.spell.alt_cd[2] <= 0 and h.kit.dyn.u[2] < 4) {
             h.kit.dyn.u[2] += 1;
             h.spell.alt_cd[2] = 0.5;
@@ -207,15 +249,27 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                 if (cnt > 0) {
                     _ = effect.healUnit(g, e, e, dmg * 0.30 * @as(f32, @floatFromInt(cnt)));
                 }
-                g.fx(pos, .{ .kind = .ring, .dur = 0.35, .radius = w_radius, .color = def.abilities[1].color });
             }
         }
     } else if (h.kit.dyn.u[1] != 0) {
         h.kit.dyn.u[1] = 0;
         h.kit.dyn.u[2] = 0;
+        h.kit.dyn.u[3] = 0;
+        g.fields.clearSlot(g, e, 1);
+        g.emit(.{ .area = .{ .p = c.posOf(g, e), .dir = 0, .radius = w_radius * 0.5, .a = &def.abilities[1], .src = e, .variant = 1 } });
     }
 
     if (h.kit.dyn.channel.active and h.kit.dyn.channel.slot == 2) {
+        h.kit.dyn.f[1] = std.math.clamp(e_charge_dur - h.kit.dyn.channel.t, 0.01, e_charge_dur);
+        const cur_pos = c.posOf(g, e);
+        var fq = g.w.query(&.{ .fx, .pos });
+        while (fq.next()) |fr| {
+            const fx_c = fr.get(.fx);
+            if (fx_c.kind == .telegraph_ring and fx_c.radius == e_radius and fx_c.team == team) {
+                fr.get(.pos).p = cur_pos;
+                fr.get(.pos).prev = cur_pos;
+            }
+        }
         if (g.w.get(e, .health)) |hp| {
             const drain = hp.max * 0.06 * dt / e_charge_dur;
             hp.hp = @max(1.0, hp.hp - drain);
@@ -223,10 +277,13 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     }
 
     var healed_hero = false;
+    var min_r_flight: f32 = 99.0;
+    const my_pos = c.posOf(g, e);
     for (&g.fields.list) |*f| {
         if (f.kind != .ground_zone or f.tag != tag_r_plague or !f.owner.eql(e) or f.left <= 0) continue;
         if (f.left <= dt + 1e-4) {
             if (g.aliveUnit(f.target) != null) {
+                const tp = c.posOf(g, f.target);
                 g.hit(.{ .src = e, .dst = f.target, .amount = f.dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = def.abilities[3].style });
                 const heal_mult: f32 = if (f.hp_ticks > 0) blk: {
                     if (!healed_hero) {
@@ -236,10 +293,34 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                     break :blk 0.5;
                 } else 0.4;
                 _ = effect.healUnit(g, e, e, f.dmg * heal_mult);
-                g.fx(c.posOf(g, f.target), .{ .kind = .burst, .dur = 0.4, .radius = 140, .color = def.abilities[3].color });
+                g.emit(.{ .area = .{ .p = tp, .dir = 0, .radius = 150, .a = &def.abilities[3], .src = e, .variant = 1 } });
+                _ = c.projectile.spawnHoming(g, .{
+                    .src = e,
+                    .team = team,
+                    .start = tp,
+                    .target = e,
+                    .speed = 1850,
+                    .dmg = 0,
+                    .dtype = .magic,
+                    .flags = .{},
+                    .ability = &def.abilities[3],
+                    .color = style.vfx_pal.blood,
+                    .size = 34,
+                    .blockable = false,
+                    .reflectable = false,
+                    .no_collide = true,
+                    .curve = 45,
+                    .vfx_slot = 3,
+                    .vfx_variant = 0,
+                });
+                const flight_t = @max(dt, tp.dist(my_pos) / 1850.0);
+                if (flight_t < min_r_flight) min_r_flight = flight_t;
             }
             f.* = .{};
         }
+    }
+    if (min_r_flight < 90.0) {
+        h.kit.dyn.f[4] = min_r_flight;
     }
 }
 
@@ -247,6 +328,9 @@ fn releaseE(g: *Game, e: Entity, h: *comp.Hero) void {
     const ch = h.kit.dyn.channel;
     const charge = if (ch.dur > 0) std.math.clamp(1.0 - ch.t / ch.dur, 0.0, 1.0) else 1.0;
     h.kit.dyn.channel = .{};
+    h.kit.dyn.f[1] = 0;
+    const team = c.teamOf(g, e);
+    killE_Telegraph(g, team);
     const rank = @max(1, h.rank[2]);
     const st = g.w.get(e, .stats).?.*;
     h.cd[2] = def.abilities[2].cooldown(rank, st);
@@ -257,8 +341,35 @@ fn releaseE(g: *Game, e: Entity, h: *comp.Hero) void {
     const slow_amt = 0.40 + 0.05 * rank_i;
     const slow_dur: f32 = if (charge >= 0.5) 1.0 else 0.0;
     const pos = c.posOf(g, e);
+    const ev_var: u8 = if (charge >= 0.5) 1 else 0;
     _ = c.circleHit(g, e, pos, e_radius, &def.abilities[2], dmg, if (slow_dur > 0) .slow else .none, slow_dur, slow_amt, .{});
-    g.fx(pos, .{ .kind = .burst, .dur = 0.35, .radius = e_radius, .color = def.abilities[2].color });
+    g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = e_radius, .a = &def.abilities[2], .src = e, .variant = ev_var } });
+    const bolt_count: usize = 12;
+    for (0..bolt_count) |bi| {
+        const ang = @as(f32, @floatFromInt(bi)) / @as(f32, @floatFromInt(bolt_count)) * std.math.tau;
+        const dir_v = Vec2.fromAngle(ang);
+        _ = c.projectile.spawnLinear(g, .{
+            .src = e,
+            .team = team,
+            .start = pos.add(dir_v.mul(45)),
+            .dir = dir_v,
+            .speed = 2100,
+            .range = e_radius - 45,
+            .width = 45,
+            .dmg = 0,
+            .dtype = .magic,
+            .flags = .{},
+            .pierce = true,
+            .ability = &def.abilities[2],
+            .color = style.vfx_pal.blood,
+            .size = 42,
+            .blockable = false,
+            .reflectable = false,
+            .no_collide = true,
+            .vfx_slot = 2,
+            .vfx_variant = ev_var,
+        });
+    }
 }
 
 fn findTargetNearCursor(g: *Game, src: Entity, cursor: Vec2, cast_range: f32) Entity {
@@ -301,8 +412,9 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             if (tgt.isNone()) return;
             const rank_i: f32 = @floatFromInt(ctx.spell.rank -| 1);
             const rush = h.kit.dyn.u[0] >= 2;
+            const variant: u8 = if (rush) 1 else 0;
             const dmg = if (rush) ctx.dmg * 1.85 else ctx.dmg;
-            g.hit(.{ .src = e, .dst = tgt, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = ctx.spell.def.style });
+            g.hit(.{ .src = e, .dst = tgt, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = ctx.spell.def.style, .variant = variant });
 
             var heal = 20.0 + 5.0 * rank_i + 0.35 * ctx.stats.ap;
             if (rush) {
@@ -326,7 +438,32 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 }
             }
             _ = effect.healUnit(g, e, e, heal);
-            g.fx(c.posOf(g, tgt), .{ .kind = .beam, .dur = 0.25, .radius = 25, .color = ctx.spell.def.color, .to = pos });
+            const tgt_pos = c.posOf(g, tgt);
+            g.emit(.{ .area = .{ .p = tgt_pos, .dir = tgt_pos.sub(pos).angle(), .radius = if (rush) 115 else 85, .a = ctx.spell.def, .src = e, .variant = variant } });
+            const curves = [_]f32{ -115, 25, 115 };
+            const spd: f32 = if (rush) 1250 else 1100;
+            h.kit.dyn.f[5] = @max(dt, tgt_pos.dist(pos) / spd);
+            for (curves) |cv| {
+                _ = c.projectile.spawnHoming(g, .{
+                    .src = e,
+                    .team = team,
+                    .start = tgt_pos,
+                    .target = e,
+                    .speed = spd,
+                    .dmg = 0,
+                    .dtype = .magic,
+                    .flags = .{},
+                    .ability = ctx.spell.def,
+                    .color = style.vfx_pal.blood,
+                    .size = if (rush) 36 else 28,
+                    .blockable = false,
+                    .reflectable = false,
+                    .no_collide = true,
+                    .curve = cv,
+                    .vfx_slot = 0,
+                    .vfx_variant = variant,
+                });
+            }
         },
         1 => {
             if (g.w.get(e, .health)) |hp| {
@@ -336,6 +473,13 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             h.spell.alt_cd[2] = 0;
             h.kit.dyn.u[1] = ctx.spell.rank;
             h.kit.dyn.u[2] = 0;
+            h.kit.dyn.u[3] = 1;
+            g.fields.clearSlot(g, e, 1);
+            if (g.fields.spawnGroundZone(e, team, pos, w_radius, w_dur, 0, 0, .magic)) |idx| {
+                g.fields.list[idx].slot = 1;
+                g.fields.list[idx].follow_owner = true;
+            }
+            g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = w_radius, .a = ctx.spell.def, .src = e, .variant = 0 } });
             if (g.w.get(e, .buffs)) |b| {
                 b.add(.{ .kind = .ms, .value = 0.30, .time = 1.0, .dur = 1.0 });
             }
@@ -346,6 +490,8 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
             c.startChannel(h, 2, e_charge_dur, ctx.cursor, .none, true);
             h.cd[2] = 0;
+            h.kit.dyn.f[1] = 0.01;
+            g.fx(pos, .{ .kind = .telegraph_ring, .dur = e_charge_dur, .radius = e_radius, .team = team, .color = style.vfx_pal.blood });
         },
         3 => {
             const center = g.nav.snap(clampCastPos(pos, ctx.cursor, r_range));
@@ -354,11 +500,16 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 if (g.fields.spawnGroundZone(e, team, c.posOf(g, dst), r_radius, r_dur + dt, 0, ctx.dmg, .magic)) |idx| {
                     const f = &g.fields.list[idx];
                     f.tag = tag_r_plague;
+                    f.slot = 3;
+                    f.no_vfx = true;
                     f.target = dst;
                     f.hp_ticks = if (g.w.get(dst, .unit)) |tu| (if (tu.kind == .hero) 1 else 0) else 0;
                 }
+                if (g.w.get(dst, .buffs)) |bf| {
+                    bf.add(.{ .kind = .stats, .value = buff_r_plague_tag, .time = r_dur, .dur = r_dur, .src = e });
+                }
             }
-            g.fx(center, .{ .kind = .ring, .dur = 0.5, .radius = r_radius, .color = ctx.spell.def.color });
+            g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = r_radius, .a = ctx.spell.def, .src = e, .variant = 0 } });
         },
         else => {},
     }
@@ -449,20 +600,50 @@ test "vladimir W untargetable, E charge/recast, and R amplifies + detonates" {
     c.runSim(g, 0.5);
     try std.testing.expect(untargetable(h));
     try std.testing.expect(foe_hp.hp < hp_before_w);
+    var saw_w_field = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.slot == 1 and f.owner.eql(p) and f.left > 0) saw_w_field = true;
+    }
+    try std.testing.expect(saw_w_field);
     c.runSim(g, 1.7);
     try std.testing.expect(!untargetable(h));
+    var w_field_left = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.slot == 1 and f.owner.eql(p) and f.left > 0) w_field_left = true;
+    }
+    try std.testing.expect(!w_field_left);
 
     const hp_before_e = foe_hp.hp;
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6600, .y = 7000 } } });
     c.runSim(g, 0.6);
+    var saw_e_tele = false;
+    var fq_e = g.w.query(&.{.fx});
+    while (fq_e.next()) |fr| {
+        if (fr.get(.fx).kind == .telegraph_ring and fr.get(.fx).radius == e_radius) saw_e_tele = true;
+    }
+    try std.testing.expect(saw_e_tele);
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6600, .y = 7000 } } });
     c.runSim(g, 0.4);
     try std.testing.expect(foe_hp.hp < hp_before_e);
 
     const hp_before_r = foe_hp.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 6600, .y = 7000 } } });
-    c.runSim(g, 0.4);
+    c.runSim(g, 0.1);
+    var saw_r_tele = false;
+    var fq_r = g.w.query(&.{.fx});
+    while (fq_r.next()) |fr| {
+        if (fr.get(.fx).kind == .telegraph_ring and fr.get(.fx).radius == r_radius) saw_r_tele = true;
+    }
+    try std.testing.expect(saw_r_tele);
+    c.runSim(g, 0.3);
     try std.testing.expect(isPlagued(g, p, foe));
+    var saw_r_mark = false;
+    if (g.w.get(foe, .buffs)) |bf| {
+        for (bf.list) |bx| {
+            if (bx.kind == .stats and bx.src.eql(p) and bx.value == buff_r_plague_tag) saw_r_mark = true;
+        }
+    }
+    try std.testing.expect(saw_r_mark);
     c.runSim(g, 4.1);
     try std.testing.expect(foe_hp.hp < hp_before_r - 100.0);
 }

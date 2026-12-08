@@ -1,82 +1,174 @@
 .{
-    .accent = .moon,
+    .primary = .storm,
+    .accent = .gold,
+    .dash_afterimage = false,
     .textures = .{
         .{ .name = "lamb_arrow", .toon = true, .layers = .{
-            .{ .prim = .{ .feather_fan = .{ .plumes = 3, .spread = 0.85, .len = 0.92, .width = 0.11 } } },
-            .{ .prim = .{ .streak = .{ .width = 0.20, .head = 0.14, .tail = 1.75, .fibres = 10, .ragged = 0.22 } }, .op = .add, .weight = 0.55 },
-        } },
-        .{ .name = "wolf_frenzy", .toon = true, .layers = .{
-            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.4, .width = 0.46, .hole = 0.20, .fibres = 18 } } },
-            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.42, .gap = 0.20, .len = 0.86 } }, .op = .add, .rot = 0.32, .weight = 0.52 },
-        } },
-        .{ .name = "respite_sanctuary", .tile_u = true, .toon = true, .layers = .{
-            .{ .prim = .{ .lotus = .{ .petals = 8, .open = 0.86, .width = 0.20, .core = 0.22 } } },
-            .{ .prim = .{ .veil = .{ .cells = 6, .crack_w = 0.036, .streaks = 10, .base = 0.65, .film = 0.22 } }, .op = .add, .weight = 0.48 },
-        } },
-        .{ .name = "kindred_mark", .toon = true, .layers = .{
-            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.24, .outer = 0.86, .halo = 0.60 } } },
-            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.045, .breaks = 0.20, .ticks = 8, .tick_len = 0.12 } }, .op = .max },
+            .{ .prim = .{ .streak = .{ .width = 0.16, .head = 0.14, .tail = 1.45, .fibres = 10, .ragged = 0.08 } } },
+            .{ .prim = .{ .feather_fan = .{ .plumes = 3, .spread = 0.44, .len = 0.66, .width = 0.08 } }, .op = .add, .ox = -0.22, .weight = 0.55 },
         } },
         .{ .name = "hunter_bow", .toon = true, .layers = .{
-            .{ .prim = .{ .crescent = .{ .span = 1.30, .radius = 0.86, .thick = 0.26, .lead = 0.65, .hollow = 0.45, .fibres = 12 } } },
-            .{ .prim = .{ .feather_fan = .{ .plumes = 4, .spread = 1.10, .len = 0.84, .width = 0.11 } }, .op = .add, .scale = 0.72, .weight = 0.45 },
+            .{ .prim = .{ .crescent = .{ .span = 1.32, .radius = 0.86, .thick = 0.26, .lead = 0.66, .hollow = 0.44, .fibres = 12 } } },
+            .{ .prim = .{ .feather_fan = .{ .plumes = 4, .spread = 1.10, .len = 0.84, .width = 0.11 } }, .op = .add, .scale = 0.72, .weight = 0.46 },
+        } },
+        .{ .name = "wolf_frenzy", .toon = true, .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.4, .width = 0.34, .hole = 0.28, .fibres = 18 } } },
+            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.40, .gap = 0.20, .len = 0.86 } }, .op = .add, .rot = 0.32, .weight = 0.50 },
+        } },
+        .{ .name = "wolf_ring", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.92, .w = 0.028, .breaks = 0.34, .ticks = 8, .tick_len = 0.08 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.0, .width = 0.22, .hole = 0.48, .fibres = 14 } }, .op = .add, .weight = 0.28 },
+        } },
+        .{ .name = "wolf_lunge", .toon = true, .layers = .{
+            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.44, .gap = 0.18, .len = 0.90 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.28, .head = 0.16, .tail = 1.70, .fibres = 12, .ragged = 0.28 } }, .op = .add, .weight = 0.58 },
+        } },
+        .{ .name = "dread_ring", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.068, .breaks = 0.26, .ticks = 3, .tick_len = 0.16 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 3, .inner = 0.20, .outer = 0.72, .halo = 0.36 } }, .op = .add, .weight = 0.42 },
+        } },
+        .{ .name = "respite_sanctuary", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.4, .width = 0.14, .hole = 0.18, .fibres = 12 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.92, .w = 0.024, .breaks = 0.14, .ticks = 8, .tick_len = 0.08, .inner = 0.48 } }, .op = .max, .weight = 0.85 },
+            .{ .prim = .{ .lotus = .{ .petals = 6, .open = 0.78, .width = 0.085, .core = 0.20 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "respite_seal", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.030, .breaks = 0.14, .ticks = 12, .tick_len = 0.10, .inner = 0.56 } } },
+            .{ .prim = .{ .lotus = .{ .petals = 8, .open = 0.86, .width = 0.08, .core = 0.18 } }, .op = .add, .weight = 0.42 },
+        } },
+        .{ .name = "respite_swirl", .toon = true, .layers = .{
+            .{ .prim = .{ .wind_spiral = .{ .arms = 4, .tight = 2.6, .blades = 4, .gap = 0.22 } }, .warp = 0.03 },
+            .{ .prim = .{ .ring = .{ .r = 0.92, .w = 0.032, .breaks = 0.10, .ticks = 8, .tick_len = 0.08 } }, .op = .max, .weight = 0.82 },
+        } },
+        .{ .name = "kindred_mark", .toon = true, .layers = .{
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.24, .outer = 0.88, .halo = 0.58 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.045, .breaks = 0.18, .ticks = 8, .tick_len = 0.12 } }, .op = .max, .weight = 0.84 },
+        } },
+        .{ .name = "spirit_pop", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.90, .short = 0.40, .width = 0.075, .core = 0.24, .jag = 0.30 } } },
+        } },
+        .{ .name = "spirit_feather", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.82, .chip = 0.18, .long = 1.32 } } },
+        } },
+        .{ .name = "wolf_smoke", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.56, .warp = 0.68, .lumps = 4, .thin = 0.64, .rise = 0.22 } } },
         } },
         .{ .name = "spirit_mask", .tile = true, .layers = .{
-            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 6, .ny = 3, .sharp = 2.0, .width = 0.06 } } },
+            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 6, .ny = 3, .sharp = 2.0, .width = 0.058 } } },
         } },
         .{ .name = "arrow_hit", .toon = true, .layers = .{
-            .{ .prim = .{ .feather_fan = .{ .plumes = 3, .spread = 0.90, .len = 0.82, .width = 0.12 } } },
-            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.22, .outer = 0.85, .halo = 0.48 } }, .op = .add, .rot = 0.24, .weight = 0.52 },
+            .{ .prim = .{ .feather_fan = .{ .plumes = 3, .spread = 0.90, .len = 0.84, .width = 0.12 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.22, .outer = 0.86, .halo = 0.48 } }, .op = .add, .rot = 0.24, .weight = 0.54 },
         } },
     },
     .signature = .{
-        .{ .pt = .chest, .tex = "wolf_frenzy", .count = 1, .orbit_r = 0.80, .up = 0.30, .speed = 2.1, .size = 0.32, .spin = 1.8, .col = .d, .toon = true },
-        .{ .pt = .head, .tex = "kindred_mark", .count = 1, .orbit_r = 0.52, .up = 0.42, .speed = 1.2, .size = 0.26, .spin = 0.9, .col = .c, .toon = true },
+        // Hovering Wolf spirit glint orbiting Lamb when Wolf is not detached in W
+        .{ .dyn_u_idx = 4, .dyn_u_val = 0, .pt = .chest, .up = 0.78, .orbit_r = 0.84, .speed = 1.35, .size = 0.22, .tex = "spirit_pop", .col = .a, .toon = true },
+    },
+    .live_vfx = .{
+        // Passive: Wolf dark-violet spectral mist hovering beside Lamb when not detached in W
+        .{ .dyn_u_idx = 4, .dyn_u_val = 0, .pt = .chest, .up = 0.78, .fwd = -0.35, .right = -0.45, .r = 0.24, .tex = "wolf_smoke", .pal = .violet, .pal2 = .shadow, .a = 0.65, .add = 0.0, .emit_pk = .smoke, .emit_rate = 18, .emit_size = 0.34, .emit_speed = 0.8, .emit_up = 0.45, .emit_life = .{ 0.28, 0.52 } },
+        // Q: Dance of Arrows graceful vault arc ribbon
+        .{ .when_dashing = true, .pt = .chest, .shell_kind = null, .decal_kind = null, .emit_pk = null, .dash_arc_ribbon = true, .h = 1.05, .dash_arc_w = 0.18, .tex = "lamb_arrow", .pal = .ice, .pal2 = .violet, .k = 1.24, .a = 0.82, .body_glow = 0.40 },
+        // Q: Attack speed bow aura while buff active (dyn.f[6])
+        .{ .when_dyn_f_pos = 6, .pt = .grip, .r = 0.24, .tex = "spirit_pop", .pal = .violet, .pal2 = .ice, .k = 1.15, .a = 0.68, .spin = 3.2, .toon = true, .emit_pk = .spark, .emit_rate = 10, .emit_size = 0.08, .emit_speed = 1.1, .emit_up = 0.6, .body_glow = 0.24 },
+        // E: Mounting Dread 0-stack dark 3-notch base ring on target
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 10.0, .pt = .ground, .decal_kind = .disc, .tex = "dread_ring", .r = 1.38, .pal = .violet, .pal2 = .ink, .k = 0.55, .a = 0.85, .add = 0.0, .spin = 0.8, .toon = true },
+        // E: Mounting Dread 1..2-stack dark base + lit cyan segments
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val_max = 2.5, .pt = .ground, .decal_kind = .disc, .tex = "dread_ring", .r = 1.38, .pal = .violet, .pal2 = .ink, .k = 0.55, .a = 0.85, .add = 0.0, .spin = 0.8, .toon = true },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val_max = 2.5, .pt = .ground, .shell_kind = null, .decal_kind = null, .emit_pk = null, .r = 1.32, .stack_ring_max = 3, .pal = .ice, .pal2 = .violet, .k = 1.35, .a = 0.95 },
+        // R: Lamb's Respite 10% HP floor golden protection glow (allies & enemies)
+        .{ .on_buffed_allies = true, .when_buff = .stats, .mark_val = 42.0, .pt = .chest, .r = 0.88, .tex = "respite_seal", .pal = .gold, .pal2 = .moon, .k = 1.25, .a = 0.82, .spin = 2.2, .body_tint_pal = .gold, .body_glow = 0.85, .emit_pk = .star, .emit_rate = 10, .emit_size = 0.14, .emit_up = 1.2 },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 42.0, .pt = .chest, .r = 0.88, .tex = "respite_seal", .pal = .gold, .pal2 = .moon, .k = 1.25, .a = 0.82, .spin = 2.2, .body_tint_pal = .gold, .body_glow = 0.85, .emit_pk = .star, .emit_rate = 10, .emit_size = 0.14, .emit_up = 1.2 },
+    },
+    .summons = .{
+        // W: Prowling dark-violet spectral Wolf companion inside territory
+        .{ .tag = 1, .body = .wolf, .scale = 1.15, .up = 0.75, .pal = .violet, .pal2 = .aqua, .glow = 0.88, .ring_r = 0.0, .emit_pk = .smoke, .emit_tex = "wolf_smoke", .emit_rate = 34, .emit_size = 0.38, .emit_add = 0.0, .emit_pal = .violet },
+        // E: 3rd-hit lunging spectral Wolf execute pounce
+        .{ .tag = 2, .body = .wolf, .scale = 1.35, .up = 0.90, .pal = .violet, .pal2 = .ice, .glow = 1.15, .ring_r = 0.0, .emit_pk = .smoke, .emit_tex = "wolf_smoke", .emit_rate = 42, .emit_size = 0.45, .emit_add = 0.0, .emit_pal = .violet },
     },
     .skills = .{
+        // Q: Dance of Arrows — graceful vault afterimage + mid-vault bow glint + slender spirit arrows
         .{
             .cast = .{
-                .{ .what = .afterimage, .after_count = 2, .dur = 0.28, .col = .c },
+                .{ .what = .afterimage, .after_count = 2, .dur = 0.22, .pal = .ice, .k = 1.10, .a = 0.55 },
+            },
+            .release = .{},
+            .area = .{
+                .{ .what = .sprite, .when_variant = 0, .pt = .grip, .r = 0.58, .dur = 0.16, .tex = "hunter_bow", .pal = .ice, .col2 = .c, .k = 1.25, .a = 0.88, .toon = true },
+                .{ .what = .emit, .when_variant = 0, .pk = .sliver, .pt = .grip, .count = 8, .fwd = 0.5, .speed = .{ 2.4, 5.2 }, .jitter = 0.26, .s0 = 0.12, .s1 = 0.04, .tex = "spirit_feather", .pal = .ice, .col2 = .c, .k = 1.20, .a = 0.84 },
+            },
+            .proj = .{ .tex = "lamb_arrow", .mask = "spirit_mask", .shell_kind = .flat_quad, .r = 0.72, .h = 0.16, .spin = 0.0, .ink = false, .toon = true, .distort = false, .pal = .ice, .col2 = .c, .k = 1.35, .a = 0.96, .trail_w = 0.14, .trail_l = 1.7, .trail_pal = .ice, .emit_pk = .spark, .emit_tex = "spirit_pop", .emit_size = 0.10 },
+            .proj_variants = .{
+                .{ .tex = "lamb_arrow", .mask = "spirit_mask", .shell_kind = .flat_quad, .r = 0.65, .h = 0.13, .spin = 0.0, .ink = false, .toon = true, .distort = false, .pal = .ice, .col2 = .c, .k = 1.28, .a = 0.92, .trail_w = 0.11, .trail_l = 1.4, .trail_pal = .ice },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.48, .dur = 0.15, .tex = "arrow_hit", .pal = .ice, .col2 = .c, .k = 1.28, .a = 0.92, .toon = true },
+                .{ .what = .emit, .pk = .sliver, .pt = .chest, .count = 5, .speed = .{ 2.0, 4.4 }, .s0 = 0.10, .s1 = 0.04, .tex = "spirit_feather", .pal = .ice, .col2 = .c, .k = 1.18, .a = 0.82 },
+            },
+        },
+        // W: Wolf's Frenzy — subtle violet territory border + prowling Wolf bite impacts
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.38, .dur = 0.18, .tex = "wolf_frenzy", .pal = .violet, .pal2 = .ice, .k = 1.15, .a = 0.82, .spin = 3.2, .toon = true },
+            },
+            .release = .{},
+            .field = .{ .tex = "wolf_frenzy", .mask = "spirit_mask", .shell_kind = null, .ground_tex = "wolf_ring", .ground_a = 0.24, .ground_add = 0.0, .ground_pal = .violet, .spin = 0.55, .scroll = .{ 1.0, 0.35 }, .mscale = 1.8, .toon = true, .distort = true, .col = .d, .col2 = .a, .ink_ground = false, .perimeter_ring = true, .ring_w = 0.055, .ring_a = 0.48, .ring_pal = .violet, .ring_pal2 = .shadow, .emit_tex = "wolf_smoke", .emit_pal = .violet, .emit_add = 0.0, .emit_size = 0.32 },
+            .area = .{
+                .{ .what = .sprite, .when_variant = 0, .pt = .ground, .up = 0.95, .r = 0.72, .dur = 0.18, .tex = "wolf_lunge", .pal = .violet, .pal2 = .ice, .k = 1.25, .a = 0.88, .toon = true },
+                .{ .what = .sprite, .when_variant = 0, .pt = .ground, .up = 0.95, .r = 0.38, .dur = 0.14, .tex = "spirit_pop", .pal = .ice, .col2 = .c, .k = 1.22, .a = 0.85, .toon = true },
+                .{ .what = .emit, .when_variant = 0, .pk = .smoke, .pt = .ground, .up = 0.85, .count = 6, .speed = .{ 1.2, 2.6 }, .s0 = 0.32, .s1 = 0.56, .tex = "wolf_smoke", .pal = .violet, .add = 0.0, .a = 0.72 },
+                .{ .what = .stamp, .when_variant = 1, .r_mul = 0.96, .dur = 0.38, .tex = "wolf_ring", .pal = .violet, .pal2 = .shadow, .k = 0.95, .a = 0.45, .toon = true },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.45, .dur = 0.14, .tex = "wolf_lunge", .pal = .violet, .pal2 = .aqua, .k = 1.18, .a = 0.82, .toon = true },
+            },
+        },
+        // E: Mounting Dread — slender cyan slow arrow -> 3-segment dread ring -> 3rd-hit Wolf pounce & maul shock
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.34, .dur = 0.16, .tex = "spirit_pop", .pal = .ice, .pal2 = .violet, .k = 1.22, .a = 0.86, .toon = true },
+            },
+            .release = .{},
+            .proj = .{ .tex = "lamb_arrow", .mask = "spirit_mask", .shell_kind = .flat_quad, .r = 0.78, .h = 0.18, .spin = 0.0, .ink = false, .toon = true, .distort = false, .pal = .ice, .pal2 = .violet, .k = 1.35, .a = 0.96, .trail_w = 0.16, .trail_l = 1.8, .trail_pal = .ice },
+            .proj_variants = .{
+                .{ .tex = "wolf_lunge", .mask = "spirit_mask", .shell_kind = .flat_quad, .r = 0.95, .h = 0.35, .spin = 0.0, .ink = false, .toon = true, .dark_core = false, .pal = .violet, .pal2 = .ice, .k = 1.35, .a = 0.88, .trail_w = 0.52, .trail_l = 2.4, .trail_pal = .violet, .trail_add = 0.0, .tether_to_src = true, .tether_tex = "wolf_lunge", .tether_pal = .violet, .tether_r = 0.28, .emit_pk = .smoke, .emit_tex = "wolf_smoke" },
+            },
+            .area = .{
+                .{ .what = .stamp, .when_variant = 0, .r = 1.38, .dur = 0.32, .tex = "dread_ring", .pal = .violet, .pal2 = .ink, .k = 0.65, .a = 0.75, .add = 0.0, .toon = true },
+                .{ .what = .sprite, .when_variant = 0, .pt = .ground, .up = 1.0, .r = 0.55, .dur = 0.18, .tex = "arrow_hit", .pal = .ice, .col2 = .c, .k = 1.22, .a = 0.88, .toon = true },
+                .{ .what = .sprite, .when_variant = 2, .at = 0.10, .pt = .ground, .up = 1.0, .r = 0.42, .dur = 0.16, .tex = "spirit_pop", .pal = .ice, .col2 = .c, .k = 1.24, .a = 0.86, .toon = true },
+                .{ .what = .stamp, .when_variant = 1, .r = 1.65, .dur = 0.42, .tex = "dread_ring", .pal = .ice, .pal2 = .violet, .k = 1.22, .a = 0.82, .toon = true, .ramp = .strike },
+                .{ .what = .sprite, .when_variant = 1, .pt = .ground, .up = 1.05, .r = 1.45, .dur = 0.24, .tex = "wolf_lunge", .pal = .violet, .pal2 = .ice, .k = 1.32, .a = 0.94, .toon = true },
+                .{ .what = .sprite, .when_variant = 1, .pt = .ground, .up = 1.05, .r = 0.95, .dur = 0.22, .tex = "spirit_pop", .pal = .ice, .col2 = .c, .k = 1.35, .a = 0.94, .toon = true },
+                .{ .what = .shock, .when_variant = 1, .at = 0.02, .r = 2.2, .dur = 0.28, .pal = .ice, .k = 1.18, .a = 0.82, .shake = 0.22 },
+                .{ .what = .emit, .when_variant = 1, .pk = .smoke, .pt = .ground, .up = 0.95, .count = 8, .speed = .{ 1.5, 3.6 }, .s0 = 0.36, .s1 = 0.68, .tex = "wolf_smoke", .pal = .violet, .add = 0.0, .a = 0.78 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.65, .dur = 0.18, .tex = "wolf_lunge", .pal = .ice, .pal2 = .violet, .k = 1.22, .a = 0.86, .toon = true },
+            },
+        },
+        // R: Lamb's Respite — delicate cosmic sanctuary (violet->cyan perimeter + etched mandala) -> late inner spiral -> airy healing bloom
+        .{
+            .cast = .{
+                .{ .what = .shock, .r = 4.6, .dur = 0.32, .pal = .ice, .k = 1.18, .a = 0.70 },
+                .{ .what = .halo, .pt = .ground, .up = 0.4, .r = 2.0, .dur = 0.25, .pal = .ice, .k = 1.15 },
             },
             .release = .{
-                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.35, .h = 0.38, .dur = 0.22, .tex = "hunter_bow", .mask = "spirit_mask", .distort = true, .col = .c, .col2 = .a, .k = 1.02, .a = 0.78, .ink = true, .toon = true, .ramp = .strike },
-                .{ .what = .emit, .pk = .sliver, .pt = .grip, .count = 9, .fwd = 1.0, .speed = .{ 2.8, 6.4 }, .jitter = 0.44, .s0 = 0.18, .tex = "lamb_arrow", .col = .c, .col2 = .a, .k = 1.0, .a = 0.72 },
+                .{ .what = .stamp, .r_mul = 0.96, .dur = 0.35, .tex = "respite_seal", .pal = .violet, .pal2 = .ice, .k = 1.05, .a = 0.48, .toon = true },
+                .{ .what = .emit, .pk = .star, .pt = .ground, .radial = true, .count = 12, .ring_r_mul = 0.85, .speed = .{ 1.2, 2.6 }, .up_vel = 1.4, .s0 = 0.18, .tex = "spirit_pop", .pal = .ice, .col2 = .c, .k = 1.18, .a = 0.78 },
             },
-            .proj = .{ .tex = "lamb_arrow", .mask = "spirit_mask", .shell_kind = .blade, .r = 0.42, .h = 0.85, .spin = 2.2, .ink = true, .toon = true, .distort = true, .col = .c, .trail_w = 0.36, .trail_l = 1.6 },
-        },
-        .{
-            .cast = .{
-                .{ .what = .shell, .shell_kind = .ring_band, .pt = .ground, .r = 2.20, .h = 0.75, .dur = 0.42, .tex = "wolf_frenzy", .mask = "spirit_mask", .distort = true, .col = .d, .col2 = .c, .k = 1.0, .a = 0.74, .ink = true, .toon = true, .spin = 1.8 },
-            },
-            .field = .{ .tex = "wolf_frenzy", .mask = "spirit_mask", .shell_kind = .ring_band, .ground_tex = "kindred_mark", .h = 1.4, .spin = 1.5, .scroll = .{ 1.1, 0.3 }, .mscale = 1.9, .ink = true, .toon = true, .distort = true, .col = .d, .col2 = .c },
+            .field = .{ .tex = "respite_swirl", .mask = "spirit_mask", .shell_kind = null, .ground_tex = "respite_sanctuary", .ground_a = 0.42, .ground_add = 0.55, .ground_pal = .violet, .spin = 0.12, .scroll = .{ 0.8, 0.35 }, .mscale = 1.8, .toon = true, .distort = true, .pal = .violet, .pal2 = .ice, .ink_ground = false, .perimeter_ring = true, .ring_w = 0.14, .ring_a = 0.90, .ring_pal = .violet, .ring_pal2 = .ice, .radial_sweep = false, .emit_tex = "spirit_pop", .emit_pal = .ice, .emit_add = 0.85, .emit_size = 0.18 },
             .area = .{
-                .{ .what = .stamp, .r = 2.0, .dur = 0.75, .tex = "kindred_mark", .col = .c, .col2 = .d, .k = 0.96, .a = 0.66, .toon = true, .ramp = .mark },
-                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.25, .h = 0.42, .dur = 0.24, .tex = "wolf_frenzy", .col = .d, .col2 = .c, .k = 1.02, .a = 0.76, .ink = true, .toon = true },
-            },
-        },
-        .{
-            .cast = .{
-                .{ .what = .stamp, .r = 1.10, .fwd = 2.0, .dur = 0.22, .tex = "kindred_mark", .col = .c, .k = 0.98, .a = 0.68, .toon = true },
-            },
-            .proj = .{ .tex = "lamb_arrow", .mask = "spirit_mask", .shell_kind = .beam, .r = 0.46, .h = 1.5, .spin = 2.4, .ink = true, .toon = true, .distort = true, .col = .c, .trail_w = 0.40, .trail_l = 1.7 },
-            .area = .{
-                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.40, .h = 0.45, .dur = 0.28, .tex = "wolf_frenzy", .col = .d, .col2 = .c, .k = 1.04, .a = 0.80, .ink = true, .toon = true, .ramp = .strike },
-                .{ .what = .shock, .r = 2.2, .dur = 0.30, .col = .c, .k = 1.02, .a = 0.72, .shake = 0.20 },
-            },
-        },
-        .{
-            .cast = .{
-                .{ .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 1.45, .h = 3.2, .dur = 0.45, .tex = "respite_sanctuary", .mask = "spirit_mask", .distort = true, .col = .c, .col2 = .a, .k = 1.04, .a = 0.76, .ink = true, .toon = true },
-            },
-            .field = .{ .tex = "respite_sanctuary", .mask = "spirit_mask", .shell_kind = .dome, .ground_tex = "kindred_mark", .h = 2.5, .spin = 0.7, .scroll = .{ 0.7, 0.35 }, .mscale = 1.7, .ink = true, .toon = true, .distort = true, .col = .c, .col2 = .a },
-            .release = .{
-                .{ .what = .emit, .pk = .star, .pt = .ground, .count = 14, .r = 1.8, .speed = .{ 1.5, 3.8 }, .jitter = 0.48, .s0 = 0.22, .tex = "kindred_mark", .col = .c, .col2 = .a, .k = 1.0, .a = 0.72 },
-            },
-            .area = .{
-                .{ .what = .stamp, .r = 2.3, .dur = 1.10, .tex = "respite_sanctuary", .col = .c, .col2 = .a, .k = 1.0, .a = 0.70, .toon = true, .ramp = .mark },
-                .{ .what = .shock, .r = 3.2, .dur = 0.36, .col = .c, .k = 1.02, .a = 0.74, .shake = 0.22 },
+                .{ .what = .stamp, .when_variant = 2, .r_mul = 0.65, .dur = 1.2, .tex = "respite_swirl", .pal = .ice, .col2 = .c, .k = 1.10, .a = 0.65, .toon = true, .spin = -2.0 },
+                .{ .what = .stamp, .when_variant = 0, .r_mul = 0.98, .dur = 0.42, .tex = "respite_seal", .pal = .ice, .pal2 = .gold, .k = 0.95, .a = 0.58, .toon = true, .ramp = .bloom },
+                .{ .what = .shock, .when_variant = 0, .at = 0.02, .r = 5.4, .dur = 0.36, .pal = .ice, .k = 1.15, .a = 0.82, .shake = 0.18 },
+                .{ .what = .emit, .when_variant = 0, .at = 0.02, .pk = .star, .pt = .ground, .radial = true, .count = 18, .ring_r_mul = 0.78, .speed = .{ 1.5, 3.6 }, .up_vel = 2.0, .s0 = 0.22, .tex = "spirit_pop", .pal = .gold, .pal2 = .ice, .k = 1.22, .a = 0.88 },
+                .{ .what = .light, .when_variant = 0, .pt = .ground, .up = 1.4, .r = 7.5, .dur = 0.40, .pal = .ice, .k = 1.18 },
+                .{ .what = .shell, .when_variant = 1, .shell_kind = .ring_band, .pt = .ground, .up = 0.45, .r = 0.90, .h = 0.28, .dur = 0.34, .tex = "respite_seal", .toon = true, .pal = .gold, .pal2 = .ice, .k = 1.18, .a = 0.78, .spin = 2.4 },
+                .{ .what = .sprite, .when_variant = 1, .pt = .ground, .up = 0.95, .r = 0.82, .dur = 0.26, .tex = "spirit_pop", .pal = .gold, .pal2 = .ice, .k = 1.24, .a = 0.86, .toon = true },
             },
         },
     },
-    .hit = .{ .tex = "arrow_hit", .slash_tex = "lamb_arrow", .scale = 1.12, .toon = true, .col = .c },
+    .hit = .{ .tex = "arrow_hit", .slash_tex = "lamb_arrow", .scale = 0.78, .toon = true, .col = .a },
 }

@@ -12,6 +12,7 @@ const w_width: f32 = 110.0;
 const e_radius: f32 = 310.0;
 const e_dur: f32 = 5.0;
 const r_half_width: f32 = 100.0;
+const r_fire_delay: f32 = 0.95;
 
 pub const def: data.HeroDef = .{
     .name = "Lux",
@@ -119,8 +120,8 @@ pub const def: data.HeroDef = .{
             .dtype = .magic,
             .range = 3400,
             .radius = r_half_width,
-            .windup = 0.45,
-            .recover = 0.25,
+            .windup = 0,
+            .recover = 0,
         },
     },
 };
@@ -179,17 +180,46 @@ fn detonateE(g: *Game, e: Entity, h: *comp.Hero) void {
     const dmg = h.kit.dyn.f[1];
     const slow_amt = h.kit.dyn.f[2];
     const a = &data.hero(h.kind).abilities[2];
+    if (h.kit.dyn.u[2] > 0) {
+        const fidx: usize = h.kit.dyn.u[2] - 1;
+        if (fidx < g.fields.list.len and g.fields.list[fidx].kind == .ground_zone and g.fields.list[fidx].owner.eql(e)) {
+            g.fields.list[fidx] = .{};
+        }
+        h.kit.dyn.u[2] = 0;
+    }
     h.kit.dyn.recast.reset();
     h.kit.dyn.f[1] = 0;
     h.kit.dyn.f[2] = 0;
     h.kit.dyn.f[3] = 0;
     g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = e_radius, .a = a, .src = e } });
-    g.fx(center, .{ .kind = .burst, .dur = 0.35, .radius = e_radius, .color = a.color });
     _ = c.circleHit(g, e, center, e_radius, a, dmg, .slow, 1.0, slow_amt, .{});
+}
+
+fn detonateR(g: *Game, e: Entity, h: *comp.Hero) void {
+    const origin = h.kit.dyn.pt[1];
+    const angle = h.kit.dyn.f[4];
+    const dmg = h.kit.dyn.f[6];
+    const bonus = h.kit.dyn.f[7];
+    const a = &data.hero(h.kind).abilities[3];
+    const my_team = c.teamOf(g, e);
+    h.kit.dyn.u[3] = 0;
+    h.kit.dyn.f[5] = 0;
+    g.emit(.{ .area = .{ .p = origin, .dir = angle, .radius = a.range, .a = a, .src = e } });
+    const targets = c.effect.queryRect(g, e, my_team, origin, angle, a.range, r_half_width, .{});
+    for (targets.slice()) |dst| {
+        if (c.kits.realmIsolated(g, e, dst)) continue;
+        if (g.w.get(dst, .unit)) |du| du.reveal = @max(du.reveal, 1.5);
+        const had_mark = consumeIllumination(g, e, dst);
+        g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = a.style });
+        if (had_mark) {
+            g.hit(.{ .src = e, .dst = dst, .amount = bonus, .dtype = .magic, .flags = .{ .proc = true }, .style = a.style });
+        }
+    }
 }
 
 fn shieldAlliesOnSegment(g: *Game, e: Entity, h: *comp.Hero, from: Vec2, to: Vec2, amt: f32) void {
     const my_team = c.teamOf(g, e);
+    const wa = &data.hero(h.kind).abilities[1];
     for (g.heroes[my_team], 0..) |ally, idx| {
         const bit: u8 = @as(u8, 1) << @intCast(idx);
         if ((h.kit.dyn.u[1] & bit) != 0) continue;
@@ -200,6 +230,7 @@ fn shieldAlliesOnSegment(g: *Game, e: Entity, h: *comp.Hero, from: Vec2, to: Vec
         if (Vec2.segDist(ap, from, to) <= w_width + au.radius) {
             h.kit.dyn.u[1] |= bit;
             c.effect.shieldUnit(g, ally, amt, 2.5);
+            g.emit(.{ .area = .{ .p = ap, .dir = 0, .radius = w_width, .a = wa, .src = e } });
         }
     }
 }
@@ -255,7 +286,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .dtype = .magic,
                 .flags = .{ .proc = true },
                 .pierce = true,
-                .ability = null,
+                .ability = a,
                 .color = a.color,
                 .size = 40,
             });
@@ -274,24 +305,39 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             h.kit.dyn.f[2] = slow_amt;
             h.kit.dyn.f[3] = 0.0;
             h.kit.dyn.recast.arm(a.cooldown(ctx.spell.rank, ctx.stats), e_dur, 2);
-            g.fx(center, .{ .kind = .ring, .dur = 0.4, .radius = e_radius, .color = a.color });
+            if (g.fields.spawnGroundZone(e, my_team, center, e_radius, e_dur, 0, 0, .magic)) |fidx| {
+                h.kit.dyn.u[2] = @intCast(fidx + 1);
+            } else {
+                h.kit.dyn.u[2] = 0;
+            }
+            const hits = c.effect.queryCircle(g, e, my_team, center, e_radius, .{});
+            for (hits.slice()) |dst| {
+                _ = c.effect.applyCc(g, e, dst, .slow, 0.35, slow_amt);
+            }
+            g.fx(center, .{ .kind = .telegraph_ring, .dur = 0.35, .radius = e_radius, .team = my_team, .color = a.color });
         },
         3 => {
             const angle = dir.angle();
             const end_pt = pos.add(dir.mul(a.range));
-            g.fx(pos, .{ .kind = .beam, .dur = 0.45, .radius = a.range, .width = r_half_width * 2.0, .dir = angle, .to = end_pt, .color = a.color });
-            g.emit(.{ .area = .{ .p = pos, .dir = angle, .radius = a.range, .a = a, .src = e } });
-            const targets = c.effect.queryRect(g, e, my_team, pos, angle, a.range, r_half_width, .{});
-            const bonus = illumDmg(h, ctx.stats);
-            for (targets.slice()) |dst| {
-                if (c.kits.realmIsolated(g, e, dst)) continue;
-                if (g.w.get(dst, .unit)) |du| du.reveal = @max(du.reveal, 1.5);
-                const had_mark = consumeIllumination(g, e, dst);
-                g.hit(.{ .src = e, .dst = dst, .amount = ctx.dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = a.style });
-                if (had_mark) {
-                    g.hit(.{ .src = e, .dst = dst, .amount = bonus, .dtype = .magic, .flags = .{ .proc = true }, .style = a.style });
-                }
-            }
+            if (g.w.get(e, .pos)) |pcomp| pcomp.face = angle;
+            if (g.w.get(e, .mover)) |m| c.movement.stop(m);
+            h.cast_lock = r_fire_delay + 0.20;
+            h.kit.dyn.u[3] = 1;
+            h.kit.dyn.pt[1] = pos;
+            h.kit.dyn.f[4] = angle;
+            h.kit.dyn.f[5] = r_fire_delay;
+            h.kit.dyn.f[6] = ctx.dmg;
+            h.kit.dyn.f[7] = illumDmg(h, ctx.stats);
+            g.fx(pos, .{
+                .kind = .telegraph_rect,
+                .dur = r_fire_delay,
+                .radius = a.range,
+                .width = r_half_width,
+                .dir = angle,
+                .to = end_pt,
+                .team = my_team,
+                .color = a.color,
+            });
         },
         else => {},
     }
@@ -344,6 +390,8 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                     if ((h.kit.dyn.u[1] & self_bit) == 0) {
                         h.kit.dyn.u[1] |= self_bit;
                         c.effect.shieldUnit(g, e, h.kit.dyn.f[0], 2.5);
+                        const wa = &data.hero(h.kind).abilities[1];
+                        g.emit(.{ .area = .{ .p = c.posOf(g, e), .dir = 0, .radius = w_width, .a = wa, .src = e } });
                     }
                     h.kit.dyn.ent[1] = .none;
                 }
@@ -364,11 +412,22 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             for (hits.slice()) |dst| {
                 _ = c.effect.applyCc(g, e, dst, .slow, 0.35, slow_amt);
             }
-            const ea = &data.hero(h.kind).abilities[2];
-            g.fx(center, .{ .kind = .ring, .dur = 0.22, .radius = e_radius, .color = ea.color });
         }
         if (h.kit.dyn.recast.tick(c.dt) != null) {
             detonateE(g, e, h);
+        }
+    }
+
+    // R delayed Final Spark detonation
+    if (h.kit.dyn.u[3] == 1) {
+        if (g.aliveUnit(e) == null) {
+            h.kit.dyn.u[3] = 0;
+            h.kit.dyn.f[5] = 0;
+        } else {
+            h.kit.dyn.f[5] -= c.dt;
+            if (h.kit.dyn.f[5] <= 0) {
+                detonateR(g, e, h);
+            }
         }
     }
 }
@@ -477,7 +536,12 @@ test "lux P Illumination detonates on basic attack and R reapplies mark" {
 
     const hp_before_r = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 8400, .y = 7000 } } });
-    c.runSim(g, 0.7);
+    // Still charging/telegraphing at 0.5s: damage should not land before r_fire_delay
+    c.runSim(g, 0.5);
+    try c.std.testing.expectEqual(@as(u8, 1), g.w.get(p, .hero).?.kit.dyn.u[3]);
+    try c.std.testing.expect(g.w.get(foe, .health).?.hp >= hp_before_r);
+    // Detonates after r_fire_delay (0.95s)
+    c.runSim(g, 0.65);
     const hp_after_r = g.w.get(foe, .health).?.hp;
     // R base 500 + Illumination 190 mitigated against lvl 18 MR
     try c.std.testing.expect(hp_before_r - hp_after_r > 400.0);

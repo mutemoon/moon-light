@@ -21,11 +21,14 @@ const human_e_width: f32 = 55;
 
 const spider_q_range: f32 = 475;
 const spider_q_speed: f32 = 1400;
+const spider_q_arc_h: f32 = 1.15;
 
 const spider_w_dur: f32 = 3.0;
 
 const rappel_range: f32 = 750;
 const rappel_air_dur: f32 = 1.5;
+const rappel_ascent_dur: f32 = 0.16;
+const rappel_descent_dur: f32 = 0.20;
 const rappel_amp_dur: f32 = 5.0;
 
 const spiderling_tag: u8 = 1;
@@ -275,10 +278,37 @@ fn clampRappelPoint(origin: Vec2, target_p: Vec2) Vec2 {
     return origin.add(delta.norm().mul(rappel_range));
 }
 
+fn beginRappelDescent(g: *Game, e: Entity, h: *comp.Hero) void {
+    const d = c.dyn(h);
+    if (d.u[4] >= 4) return;
+    var dest = d.pt[0];
+    if (!d.ent[0].isNone() and g.aliveUnit(d.ent[0]) != null) {
+        const ep = c.posOf(g, d.ent[0]);
+        if (ep.dist(d.pt[1]) <= rappel_range + 80.0) {
+            dest = ep;
+        }
+    }
+    dest = g.nav.snap(clampRappelPoint(d.pt[1], dest));
+    d.pt[0] = dest;
+    if (g.w.get(e, .pos)) |pos| {
+        pos.p = dest;
+        pos.prev = dest;
+        if (dest.dist(d.pt[1]) > 1.0) pos.face = dest.sub(d.pt[1]).angle();
+    }
+    if (g.w.get(e, .mover)) |m| c.movement.stop(m);
+    d.u[6] = 0;
+    d.u[4] = 4;
+    d.f[2] = rappel_descent_dur;
+    const face = if (g.w.get(e, .pos)) |ps| ps.face else 0;
+    g.emit(.{ .area = .{ .p = dest, .dir = face, .radius = 120.0, .a = &def.alt_abilities.?[2], .src = e, .variant = 2 } });
+}
+
 fn finishRappel(g: *Game, e: Entity, h: *comp.Hero) void {
     const d = c.dyn(h);
     if (d.f[2] <= 0) return;
     d.f[2] = 0;
+    d.u[4] = 0;
+    d.u[6] = 0;
 
     var dest = d.pt[0];
     if (!d.ent[0].isNone() and g.aliveUnit(d.ent[0]) != null) {
@@ -306,27 +336,86 @@ fn finishRappel(g: *Game, e: Entity, h: *comp.Hero) void {
         sp.p = dest;
         sp.prev = dest;
     }
-    g.fx(dest, .{ .kind = .ring, .dur = 0.35, .radius = 150, .color = data.hero(h.kind).color });
+    const face = if (g.w.get(e, .pos)) |ps| ps.face else 0;
+    g.emit(.{ .area = .{ .p = dest, .dir = face, .radius = 150.0, .a = &def.alt_abilities.?[2], .src = e, .variant = 1 } });
+}
+
+fn resolveSpiderQ(g: *Game, e: Entity, tgt: Entity, rank: u8, ap: f32) void {
+    if (tgt.isNone() or g.aliveUnit(tgt) == null) return;
+    const thp = g.w.get(tgt, .health) orelse return;
+    const tu = g.w.get(tgt, .unit) orelse return;
+    const r: f32 = @floatFromInt(@max(@as(u8, 1), rank) - 1);
+    const base = 60.0 + 30.0 * r;
+    const missing = @max(0.0, thp.max - thp.hp);
+    var bonus = missing * (0.08 + 0.0003 * ap);
+    if (tu.kind.wild()) {
+        bonus = @min(bonus, 150.0 + 50.0 * r);
+    }
+    const tp = c.posOf(g, tgt);
+    const pos = c.posOf(g, e);
+    const dir = c.dirTo(pos, tp).angle();
+    const fx_p = tp.add(c.dirTo(tp, pos).mul(25.0));
+    g.hit(.{ .src = e, .dst = tgt, .amount = base + bonus, .dtype = .magic, .flags = .{ .ability = true }, .style = def.alt_abilities.?[0].style, .variant = 1 });
+    g.emit(.{ .area = .{ .p = fx_p, .dir = dir, .radius = 120.0, .a = &def.alt_abilities.?[0], .src = e, .variant = 1 } });
+    // Focus spiderlings onto the bitten target.
+    var sq = g.w.query(&.{ .summon, .unit, .order });
+    while (sq.next()) |sr| {
+        const s = sr.get(.summon);
+        if (!sr.get(.unit).alive or !s.owner.eql(e) or s.tag != spiderling_tag) continue;
+        sr.get(.order).* = .{ .kind = .attack, .target = tgt };
+    }
+}
+
+/// Routes VFX variant by form: 0 = Human, 1 = Spider.
+pub fn castVariant(h: *const comp.Hero, slot: u8) u8 {
+    _ = slot;
+    return h.spell.form;
 }
 
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     // Elise begins with R available from level 1.
     if (h.rank[3] == 0) h.rank[3] = 1;
     const d = c.dyn(h);
+    d.u[3] = h.spell.form;
 
     if (d.f[1] > 0) d.f[1] = @max(0.0, d.f[1] - c.dt);
     if (d.f[3] > 0) d.f[3] = @max(0.0, d.f[3] - c.dt);
 
-    // Rappel airborne countdown.
+    // Spider Q (Venomous Bite) dash landing resolution.
+    if (d.u[5] != 0) {
+        const dash_done = if (g.w.get(e, .mover)) |m| m.dash_t <= 0 else true;
+        if (dash_done) {
+            d.u[5] = 0;
+            const tgt = d.ent[1];
+            d.ent[1] = .none;
+            if (g.aliveUnit(e) != null) resolveSpiderQ(g, e, tgt, d.u[7], d.f[4]);
+        }
+    }
+
+    // Rappel airborne countdown + ascent/descent phases.
     if (d.f[2] > 0) {
         d.f[2] -= c.dt;
         if (d.f[2] <= 0) {
             d.f[2] = 0.001;
             finishRappel(g, e, h);
+        } else if (d.u[4] < 4) {
+            const elapsed = rappel_air_dur - d.f[2];
+            if (d.f[2] <= rappel_descent_dur) {
+                beginRappelDescent(g, e, h);
+            } else if (elapsed < rappel_ascent_dur * 0.5) {
+                d.u[4] = 1;
+            } else if (elapsed < rappel_ascent_dur) {
+                d.u[4] = 2;
+            } else {
+                d.u[4] = 3;
+            }
+        } else {
+            const rem = d.f[2];
+            d.u[4] = if (rem > rappel_descent_dur * 0.75) 4 else if (rem > rappel_descent_dur * 0.50) 5 else if (rem > rappel_descent_dur * 0.25) 6 else 7;
         }
     }
 
-    // Volatile Spiderling (tag = 2) proximity detonation.
+    // Volatile Spiderling (tag = 2) proximity or expiry detonation.
     const team = c.teamOf(g, e);
     var sq = g.w.query(&.{ .summon, .unit, .pos });
     while (sq.next()) |sr| {
@@ -335,8 +424,18 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         if (!su.alive or !s.owner.eql(e) or s.tag != human_w_tag) continue;
         const sp = sr.get(.pos).p;
         const near = c.effect.nearestTarget(g, e, team, sp, 105.0, .{});
-        if (!near.isNone()) {
-            c.summon.explode(g, sr.e);
+        if (!near.isNone() or s.ttl <= c.dt * 1.5) {
+            const dmg = s.explode_dmg;
+            const rad = s.explode_radius;
+            const dtype = s.explode_dtype;
+            s.explode_dmg = 0;
+            if (dmg > 0 and rad > 0) {
+                const hits = c.effect.queryCircle(g, sr.e, team, sp, rad, .{});
+                for (hits.slice()) |dst| {
+                    g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = dtype, .flags = .{ .ability = true }, .style = def.abilities[1].style, .variant = 0 });
+                }
+                g.emit(.{ .area = .{ .p = sp, .dir = sr.get(.pos).face, .radius = human_w_radius, .a = &def.abilities[1], .src = e, .variant = 0 } });
+            }
             su.alive = false;
             g.w.kill(sr.e);
         }
@@ -360,9 +459,11 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.k
     const tu = g.w.get(target, .unit) orelse return .{};
     if (tu.kind.structure()) return .{};
     const st = g.w.get(e, .stats).?.*;
+    const frenzy = c.dynConst(h).f[1] > 0;
     return .{
         .magic_bonus = spiderOnHitMagic(h, st),
-        .hit_style = .arc_slash,
+        .hit_style = if (frenzy) def.alt_abilities.?[1].style else .arc_slash,
+        .vfx_variant = if (frenzy) 1 else 0,
     };
 }
 
@@ -378,6 +479,9 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
     if (d.f[1] > 0) {
         const w_rank = @max(@as(u8, 1), d.u[1]);
         heal_amt += 4.0 + 2.0 * @as(f32, @floatFromInt(w_rank - 1)) + 0.08 * st.ap;
+        const pos = c.posOf(g, e);
+        const tp = c.posOf(g, target);
+        g.emit(.{ .area = .{ .p = pos, .dir = c.dirTo(pos, tp).angle(), .radius = 120.0, .a = &def.alt_abilities.?[1], .src = e, .variant = 2 } });
     }
     _ = c.effect.healUnit(g, e, e, heal_amt);
 }
@@ -397,6 +501,7 @@ pub fn canCast(_: *Game, _: Entity, h: *const comp.Hero, _: u8, _: ?Vec2) bool {
 pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) bool {
     const d = c.dyn(h);
     if (h.spell.form == 1 and slot == 2 and d.f[2] > 0) {
+        if (d.u[4] >= 4) return true;
         const enemy = c.nearestEnemy(g, e, cursor, 200);
         if (!enemy.isNone() and c.posOf(g, enemy).dist(d.pt[1]) <= rappel_range + 80.0) {
             d.ent[0] = enemy;
@@ -405,7 +510,7 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
             d.ent[0] = .none;
             d.pt[0] = clampRappelPoint(d.pt[1], cursor);
         }
-        finishRappel(g, e, h);
+        beginRappelDescent(g, e, h);
         return true;
     }
     return false;
@@ -426,11 +531,13 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     const h = ctx.h;
     const d = c.dyn(h);
     const pos = c.posOf(g, e);
+    const face = if (g.w.get(e, .pos)) |ps| ps.face else 0;
     const team = c.teamOf(g, e);
 
     // Slot 3 (R): Toggle between Human (0) and Spider (1).
     if (ctx.slot == 3) {
         c.spellbook.toggleForm(g, e);
+        d.u[3] = h.spell.form;
         const r_cd = ctx.spell.def.cooldown(ctx.spell.rank, ctx.stats);
         h.cd[3] = r_cd;
         h.cd_max[3] = r_cd;
@@ -439,7 +546,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         } else {
             recallSpiderlings(g, e, h);
         }
-        g.fx(pos, .{ .kind = .ring, .dur = 0.35, .radius = 120, .color = data.hero(h.kind).color });
+        g.emit(.{ .area = .{ .p = pos, .dir = face, .radius = 140.0, .a = &def.abilities[3], .src = e, .variant = h.spell.form } });
         return;
     }
 
@@ -472,6 +579,9 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                         .ability = ctx.spell.def,
                         .color = ctx.spell.def.color,
                         .size = 24,
+                        .vfx_slot = 0,
+                        .vfx_variant = 0,
+                        .hit_style = ctx.spell.def.style,
                     });
                 } else {
                     const base = 40.0 + 30.0 * @as(f32, @floatFromInt(ctx.spell.rank - 1));
@@ -503,6 +613,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     .untargetable = true,
                     .tag = human_w_tag,
                 });
+                g.emit(.{ .area = .{ .p = spawn_p, .dir = dir.angle(), .radius = 90.0, .a = ctx.spell.def, .src = e, .variant = 3 } });
             },
             2 => {
                 // E: Cocoon (linear skillshot applying 1.6s stun)
@@ -514,35 +625,31 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         // Form 1: Spider
         switch (ctx.slot) {
             0 => {
-                // Q: Venomous Bite (gap-close dash + missing-HP magic bite)
+                // Q: Venomous Bite (gap-close dash + missing-HP magic bite on landing)
                 var tgt = c.nearestEnemy(g, e, ctx.cursor, 200);
                 if (tgt.isNone() or c.posOf(g, tgt).dist(pos) > spider_q_range + 50.0) {
                     tgt = c.nearestEnemy(g, e, pos, spider_q_range);
                 }
-                const dest = if (!tgt.isNone()) c.posOf(g, tgt) else ctx.cursor;
-                _ = c.effect.dashUnit(g, e, .{
+                const dest = if (!tgt.isNone()) blk: {
+                    const tp = c.posOf(g, tgt);
+                    break :blk if (pos.dist(tp) > 45.0) tp.sub(c.dirTo(pos, tp).mul(42.0)) else tp;
+                } else ctx.cursor;
+                const dashed = c.effect.dashUnit(g, e, .{
                     .cursor = dest,
                     .range = spider_q_range,
                     .speed = spider_q_speed,
                     .slot = 255,
                     .wall_mode = .cross_if_landable,
+                    .arc_h = spider_q_arc_h,
                 });
                 if (!tgt.isNone()) {
-                    const thp = g.w.get(tgt, .health) orelse return;
-                    const tu = g.w.get(tgt, .unit) orelse return;
-                    const base = 60.0 + 30.0 * @as(f32, @floatFromInt(ctx.spell.rank - 1));
-                    const missing = @max(0.0, thp.max - thp.hp);
-                    var bonus = missing * (0.08 + 0.0003 * ctx.stats.ap);
-                    if (tu.kind.wild()) {
-                        bonus = @min(bonus, 150.0 + 50.0 * @as(f32, @floatFromInt(ctx.spell.rank - 1)));
-                    }
-                    g.hit(.{ .src = e, .dst = tgt, .amount = base + bonus, .dtype = .magic, .flags = .{ .ability = true }, .style = ctx.spell.def.style });
-                    // Focus spiderlings onto the bitten target.
-                    var sq = g.w.query(&.{ .summon, .unit, .order });
-                    while (sq.next()) |sr| {
-                        const s = sr.get(.summon);
-                        if (!sr.get(.unit).alive or !s.owner.eql(e) or s.tag != spiderling_tag) continue;
-                        sr.get(.order).* = .{ .kind = .attack, .target = tgt };
+                    if (dashed) {
+                        d.u[5] = 1;
+                        d.u[7] = ctx.spell.rank;
+                        d.f[4] = ctx.stats.ap;
+                        d.ent[1] = tgt;
+                    } else {
+                        resolveSpiderQ(g, e, tgt, ctx.spell.rank, ctx.stats.ap);
                     }
                 }
             },
@@ -558,7 +665,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     sr.get(.buffs).add(.{ .kind = .stats, .stats = .{ .as_pct = as_bonus }, .time = spider_w_dur });
                 }
                 if (g.w.get(e, .attack)) |at| at.cd = 0;
-                g.fx(pos, .{ .kind = .ring, .dur = 0.35, .radius = 130, .color = ctx.spell.def.color });
+                g.emit(.{ .area = .{ .p = pos, .dir = face, .radius = 150.0, .a = ctx.spell.def, .src = e, .variant = 1 } });
             },
             2 => {
                 // E: Rappel (1.5s untargetable airborne -> descend onto enemy or point)
@@ -573,8 +680,9 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     d.pt[0] = clampRappelPoint(pos, ctx.cursor);
                 }
                 d.f[2] = rappel_air_dur;
+                d.u[4] = 1;
+                d.u[6] = 1;
                 if (g.w.get(e, .mover)) |m| c.movement.stop(m);
-                g.fx(pos, .{ .kind = .ring, .dur = 0.4, .radius = 140, .color = ctx.spell.def.color });
             },
             else => {},
         }
@@ -642,6 +750,7 @@ test "elise kit" {
 
     // Starts in Human form (ranged 550).
     try std.testing.expectEqual(@as(u8, 0), h.spell.form);
+    try std.testing.expectEqual(@as(u8, 0), castVariant(h, 0));
     try std.testing.expectEqual(@as(f32, 550), g.w.get(p, .stats).?.range);
 
     // Human E (Cocoon) stuns + Human Q (Neurotoxin) damages + Human W (Volatile Spiderling) explodes, building spiderling stacks.
@@ -658,24 +767,33 @@ test "elise kit" {
     try std.testing.expect(hp_foe.hp < start_hp);
     try std.testing.expect(h.kit.dyn.u[0] >= 1);
 
-    // Transform to Spider via R: melee 125, bonus MS, spawns spiderling pets.
+    // Transform to Spider via R: melee 125, bonus MS, spawns spiderling pets, syncs form variant.
     g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, p) } });
     c.runSim(g, 0.2);
     try std.testing.expectEqual(@as(u8, 1), h.spell.form);
+    try std.testing.expectEqual(@as(u8, 1), h.kit.dyn.u[3]);
+    try std.testing.expectEqual(@as(u8, 1), castVariant(h, 0));
     try std.testing.expectEqual(@as(f32, 125), g.w.get(p, .stats).?.range);
     try std.testing.expect(c.summon.countOwned(g, p, spiderling_tag) >= 1);
 
-    // Spider E (Rappel): untargetable for 1.5s, then descends onto target.
+    // Spider E (Rappel): untargetable for 1.5s, cycles ascent/hover/descent phases, then lands onto target.
     g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.5);
     try std.testing.expect(untargetable(g, p, h));
+    try std.testing.expectEqual(@as(u8, 3), h.kit.dyn.u[4]);
+    try std.testing.expectEqual(@as(u8, 1), h.kit.dyn.u[6]);
     c.runSim(g, 1.2);
     try std.testing.expect(!untargetable(g, p, h));
+    try std.testing.expectEqual(@as(u8, 0), h.kit.dyn.u[4]);
 
-    // Spider W (Skittering Frenzy) + Spider Q (Venomous Bite).
+    // Spider W (Skittering Frenzy) + Spider Q (Venomous Bite dash + bite on landing).
+    g.teleport(p, .{ .x = 6550, .y = 7000 });
     const pre_q_hp = hp_foe.hp;
     g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, p) } });
+    c.runSim(g, 0.05);
+    try std.testing.expectEqual(@as(u8, 1), modifyBasicAttack(g, p, h, foe).vfx_variant);
     g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.5);
     try std.testing.expect(hp_foe.hp < pre_q_hp);
+    try std.testing.expectEqual(@as(u8, 0), h.kit.dyn.u[5]);
 }

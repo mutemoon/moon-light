@@ -28,10 +28,12 @@ const u_w_hp_hi: usize = 7; // u16 bonus HP from W passive (high byte)
 const flag_q: u8 = 1;
 const flag_r: u8 = 2;
 const flag_surge: u8 = 4;
+const flag_q_charged: u8 = 8;
 
 const tag_e_window: f32 = 7202.0;
 const tag_w_guard: f32 = 7203.0;
 const tag_e_shred: f32 = 7204.0;
+const tag_w_field: u8 = 72;
 
 pub const def: data.HeroDef = .{
     .name = "赛恩",
@@ -81,7 +83,7 @@ pub const def: data.HeroDef = .{
             .dtype = .physical,
             .range = 850,
             .radius = 160,
-            .windup = 0.10,
+            .windup = 0.0,
             .recover = 0.15,
             .cc = .stun,
             .cc_dur = 1.25,
@@ -100,8 +102,8 @@ pub const def: data.HeroDef = .{
             .dtype = .magic,
             .range = 525,
             .radius = 525,
-            .windup = 0.10,
-            .recover = 0.10,
+            .windup = 0.0,
+            .recover = 0.0,
         },
         .{
             .name = "杀手怒吼",
@@ -201,6 +203,22 @@ fn currentStats(g: *const Game, e: Entity, h: *const comp.Hero) data.Stats {
     return s;
 }
 
+fn clearQTelegraph(g: *Game, team: u8) void {
+    var q = g.w.query(&.{.fx});
+    while (q.next()) |r| {
+        const f = r.get(.fx);
+        if (f.kind == .telegraph_cone and f.team == team) g.w.kill(r.e);
+    }
+}
+
+fn clearWField(g: *Game, e: Entity) void {
+    for (&g.fields.list) |*f| {
+        if (f.kind == .ground_zone and f.owner.eql(e) and f.tag == tag_w_field) {
+            f.* = .{};
+        }
+    }
+}
+
 fn releaseQ(g: *Game, e: Entity, h: *comp.Hero, cursor: Vec2, elapsed: f32) void {
     const st = currentStats(g, e, h);
     const r_idx = c.rankIdx(h.rank[0], 5);
@@ -209,7 +227,10 @@ fn releaseQ(g: *Game, e: Entity, h: *comp.Hero, cursor: Vec2, elapsed: f32) void
     const range = 500.0 + 350.0 * charge;
     const my_p = c.posOf(g, e);
     const angle = c.dirTo(my_p, cursor).angle();
-    const hits = c.effect.queryRect(g, e, c.teamOf(g, e), my_p, angle, range, 160.0, .{});
+    const team = c.teamOf(g, e);
+    clearQTelegraph(g, team);
+    setFlag(h, flag_q_charged, false);
+    const hits = c.effect.queryRect(g, e, team, my_p, angle, range, 160.0, .{});
     const knocked = elapsed >= 1.0;
     const stun_dur = if (knocked) 1.25 + 1.0 * std.math.clamp((elapsed - 1.0) / 1.0, 0.0, 1.0) else 0.0;
 
@@ -223,7 +244,7 @@ fn releaseQ(g: *Game, e: Entity, h: *comp.Hero, cursor: Vec2, elapsed: f32) void
             _ = c.effect.applyCc(g, e, dst, .slow, 0.25, 0.50);
         }
     }
-    g.fx(my_p.add(Vec2.fromAngle(angle).mul(range * 0.5)), .{ .kind = .cone, .dur = 0.35, .radius = range * 0.5, .color = def.color, .dir = angle });
+    g.emit(.{ .area = .{ .p = my_p, .dir = angle, .radius = range, .a = &data.hero(.sion).abilities[0], .src = e } });
     h.cd[0] = def.abilities[0].cooldown(h.rank[0], st);
 }
 
@@ -263,7 +284,8 @@ fn detonateW(g: *Game, e: Entity, h: *comp.Hero) void {
         };
         g.hit(.{ .src = e, .dst = dst, .amount = base + pct_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .buff_shield });
     }
-    g.fx(my_p, .{ .kind = .burst, .dur = 0.35, .radius = 525.0, .color = def.color });
+    g.emit(.{ .area = .{ .p = my_p, .dir = 0, .radius = 525.0, .a = &data.hero(.sion).abilities[1], .src = e } });
+    clearWField(g, e);
     consumeWShield(g, e);
     h.kit.dyn.u[u_w_active] = 0;
     h.kit.dyn.u[u_w_ticks] = 0;
@@ -284,7 +306,7 @@ fn slamR(g: *Game, e: Entity, h: *comp.Hero) void {
     if (g.w.get(e, .pos)) |pos| {
         pos.p = c.kits.clampPos(g, e, g.nav.snap(pos.p));
         _ = c.circleHit(g, e, pos.p, 260.0, &def.abilities[3], dmg, .stun, stun_dur, 0, .{});
-        g.fx(pos.p, .{ .kind = .burst, .dur = 0.45, .radius = 260.0, .color = def.color });
+        g.emit(.{ .area = .{ .p = pos.p, .dir = pos.face, .radius = 260.0, .a = &data.hero(.sion).abilities[3], .src = e } });
     }
     if (g.w.get(e, .buffs)) |b| b.remove(.unstoppable);
     setFlag(h, flag_r, false);
@@ -424,10 +446,13 @@ pub fn onDeath(g: *Game, e: Entity, h: *comp.Hero) void {
     if (hasFlag(h, flag_q)) {
         h.kit.dyn.channel = .{};
         setFlag(h, flag_q, false);
+        setFlag(h, flag_q_charged, false);
+        clearQTelegraph(g, c.teamOf(g, e));
     }
     if (hasFlag(h, flag_r)) {
         setFlag(h, flag_r, false);
     }
+    clearWField(g, e);
     h.kit.dyn.u[u_w_active] = 0;
     h.kit.dyn.u[u_w_ticks] = 0;
 
@@ -493,10 +518,17 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             if (c.effect.blocksCast(b)) {
                 h.kit.dyn.channel = .{};
                 setFlag(h, flag_q, false);
+                setFlag(h, flag_q_charged, false);
+                clearQTelegraph(g, c.teamOf(g, e));
                 const st = currentStats(g, e, h);
                 h.cd[0] = 2.0 * 100.0 / (100.0 + st.haste);
             } else {
                 h.cd[0] = 0;
+                const elapsed = @max(0.0, h.kit.dyn.channel.dur - h.kit.dyn.channel.t);
+                if (elapsed >= 1.0 and !hasFlag(h, flag_q_charged)) {
+                    setFlag(h, flag_q_charged, true);
+                    g.fx(c.posOf(g, e), .{ .kind = .ring, .dur = 0.25, .radius = 175.0, .color = data.hero(.sion).color });
+                }
             }
         }
     }
@@ -512,6 +544,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         if (!shield_alive) {
             const st = currentStats(g, e, h);
             const elapsed = @as(f32, @floatFromInt(h.kit.dyn.u[u_w_ticks])) * c.dt;
+            clearWField(g, e);
             h.kit.dyn.u[u_w_active] = 0;
             h.kit.dyn.u[u_w_ticks] = 0;
             h.cd[1] = @max(0.5, def.abilities[1].cooldown(h.rank[1], st) - elapsed);
@@ -561,11 +594,23 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.slot) {
         0 => {
-            // Q - Decimating Smash: start up to 2.0s channel
-            if (g.w.get(e, .pos)) |pos| pos.face = c.dirTo(pos.p, ctx.cursor).angle();
+            // Q - Decimating Smash: start up to 2.0s channel with ground cone telegraph
+            const dir_ang = c.dirTo(my_p, ctx.cursor).angle();
+            if (g.w.get(e, .pos)) |pos| pos.face = dir_ang;
             setFlag(h, flag_q, true);
+            setFlag(h, flag_q_charged, false);
             h.cd[0] = 0;
             c.startChannel(h, 0, 2.0, ctx.cursor, .none, false);
+            clearQTelegraph(g, team);
+            g.fx(my_p, .{
+                .kind = .telegraph_cone,
+                .dur = 2.0,
+                .radius = 850.0,
+                .width = 0.22,
+                .dir = dir_ang,
+                .team = team,
+                .color = ctx.spell.def.color,
+            });
         },
         1 => {
             // W - Soul Furnace: shield 60-120 (+8-16% max HP)
@@ -588,9 +633,13 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     hp.shield = total;
                 }
             }
+            clearWField(g, e);
+            if (g.fields.spawnGroundZone(e, team, my_p, 185.0, 6.0, 0.0, 0.0, .magic)) |idx| {
+                g.fields.list[idx].follow_owner = true;
+                g.fields.list[idx].tag = tag_w_field;
+            }
             h.kit.dyn.u[u_w_active] = 1;
             h.kit.dyn.u[u_w_ticks] = 0;
-            g.fx(my_p, .{ .kind = .ring, .dur = 0.4, .radius = 120, .color = def.color });
         },
         2 => {
             // E - Roar of the Slayer: shockwave (800 base, extends to 1350 if punting a non-hero)
@@ -615,6 +664,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             if (!nearest_creep.isNone()) {
                 punted = true;
                 c.effect.displaceUnit(g, nearest_creep, my_p.sub(dir.mul(40.0)), 650.0);
+                g.fx(c.posOf(g, nearest_creep), .{ .kind = .burst, .dur = 0.24, .radius = 100.0, .color = ctx.spell.def.color });
             }
 
             setMarker(g, e, tag_e_window, 1.0);
@@ -630,7 +680,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .dtype = .magic,
                 .pierce = punted,
                 .ability = ctx.spell.def,
-                .color = def.color,
+                .color = ctx.spell.def.color,
             });
         },
         3 => {
@@ -718,11 +768,31 @@ test "sion Q charge knocks up after 1s and stuns" {
     const foe_hp = g.w.get(foe, .health).?;
     const before_hp = foe_hp.hp;
     g.command(e, .{ .cast = .{ .slot = 0, .at = .{ .x = 6700, .y = 7000 } } });
-    c.runSim(g, 1.3);
-    // Recast Q after >1s charge -> knockup + stun + damage
+    c.runSim(g, 0.4);
+    var has_telegraph = false;
+    var fq = g.w.query(&.{.fx});
+    while (fq.next()) |r| if (r.get(.fx).kind == .telegraph_cone) {
+        has_telegraph = true;
+    };
+    try std.testing.expect(has_telegraph);
+
+    c.runSim(g, 0.9);
+    g.events.clearRetainingCapacity();
+    // Recast Q after >1s charge -> knockup + stun + damage + area event
     g.command(e, .{ .cast = .{ .slot = 0, .at = .{ .x = 6700, .y = 7000 } } });
     c.runSim(g, 0.3);
     g.command(e, .stop);
+    var has_area = false;
+    for (g.events.items) |ev| if (ev == .area) {
+        has_area = true;
+    };
+    var still_telegraph = false;
+    var fq2 = g.w.query(&.{.fx});
+    while (fq2.next()) |r| if (r.get(.fx).kind == .telegraph_cone) {
+        still_telegraph = true;
+    };
+    try std.testing.expect(has_area);
+    try std.testing.expect(!still_telegraph);
     try std.testing.expect(foe_hp.hp < before_hp);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
 }
@@ -753,11 +823,27 @@ test "sion W shields, detonates on recast, and stacks HP on kills" {
     g.command(e, .{ .cast = .{ .slot = 1, .at = c.posOf(g, e) } });
     c.runSim(g, 0.3);
     try std.testing.expect(g.w.get(e, .health).?.shield > 0);
+    var has_w_field = false;
+    for (g.fields.list) |f| if (f.kind == .ground_zone and f.tag == tag_w_field) {
+        has_w_field = true;
+    };
+    try std.testing.expect(has_w_field);
     c.runSim(g, 1.0);
+    g.events.clearRetainingCapacity();
     g.command(e, .{ .cast = .{ .slot = 1, .at = c.posOf(g, e) } });
     c.runSim(g, 0.25);
     g.command(e, .stop);
 
+    var has_area = false;
+    for (g.events.items) |ev| if (ev == .area) {
+        has_area = true;
+    };
+    var still_w_field = false;
+    for (g.fields.list) |f| if (f.kind == .ground_zone and f.tag == tag_w_field) {
+        still_w_field = true;
+    };
+    try std.testing.expect(has_area);
+    try std.testing.expect(!still_w_field);
     try std.testing.expect(foe_hp.hp < before_foe_hp);
     try std.testing.expect(g.aliveUnit(dummy) == null);
     try std.testing.expect(g.w.get(e, .health).?.max > base_max);
@@ -785,9 +871,15 @@ test "sion E slows and shreds armor, R charges and stuns" {
     h.mp = g.w.get(e, .stats).?.mp;
     const foe_hp = g.w.get(foe, .health).?;
     const before_hp = foe_hp.hp;
+    g.events.clearRetainingCapacity();
     g.command(e, .{ .cast = .{ .slot = 3, .at = .{ .x = 6850, .y = 7000 } } });
     c.runSim(g, 1.0);
     g.command(e, .stop);
+    var has_area = false;
+    for (g.events.items) |ev| if (ev == .area) {
+        has_area = true;
+    };
+    try std.testing.expect(has_area);
     try std.testing.expect(foe_hp.hp < before_hp);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
 }

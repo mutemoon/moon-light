@@ -9,14 +9,18 @@ const Vec2 = c.Vec2;
 const q_speed: f32 = 2000.0;
 const q_range: f32 = 800.0;
 const q_width: f32 = 55.0;
-const q_det_radius: f32 = 180.0;
+const q_t_half_len: f32 = 250.0;
+const q_t_half_thick: f32 = 55.0;
 const q_wall_delay: f32 = 0.25;
 const q_range_delay: f32 = 1.00;
+const q_return_speed: f32 = 3200.0;
 
 const w_range: f32 = 950.0;
 const w_radius: f32 = 250.0;
 const w_dur: f32 = 4.0;
 const w_slow: f32 = 0.50;
+const w_speed: f32 = 2200.0;
+const w_arc_h: f32 = 2.0;
 
 const e_range: f32 = 375.0;
 const e_speed: f32 = 1350.0;
@@ -31,6 +35,19 @@ const r_cone_range: f32 = 800.0;
 const r_cone_half: f32 = 0.45;
 const r_recoil_range: f32 = 300.0;
 const r_recoil_speed: f32 = 1200.0;
+
+// DynState layout (u[7] & f[11] reserved by combat.zig for ammo/reload):
+// u[0]: Q phase (0 idle, 1 outbound flight, 2 T-powder fuse delay)
+// u[1]: Q rank
+// u[2]: R phase (0 idle, 1 heavy shell flight)
+// u[3]: R rank
+// u[4]: windup telegraph flags (0x01=Q, 0x02=W, 0x04=R)
+// u[5]: E Quickdraw dash active flag (1 while dashing from E)
+// u[6]: True Grit stack count mirror for live_vfx
+// f[0]: Q distance along dir, f[1]: Q stopped dist, f[2]: Q delay timer
+// f[3]: W canister flight timer, f[4]: R shell distance, f[5..6]: W center, f[7]: W dmg
+// pt[0..1]: Q origin/dir, pt[2..3]: R origin/dir
+// ent[0]: Q outbound visual projectile, ent[1]: R visual projectile
 
 pub const def: data.HeroDef = .{
     .name = "Graves",
@@ -227,6 +244,49 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
     }
 }
 
+fn killProj(g: *Game, ent: *Entity) void {
+    if (!ent.isNone()) {
+        if (g.w.get(ent.*, .proj) != null) g.w.kill(ent.*);
+        ent.* = .none;
+    }
+}
+
+fn spawnVisualProj(g: *Game, src: Entity, team: u8, start: Vec2, dir: Vec2, speed: f32, range: f32, width: f32, slot: u8, variant: u8, arc_h: f32, color: [3]f32) Entity {
+    return c.projectile.spawnLinear(g, .{
+        .src = src,
+        .team = team,
+        .start = start,
+        .dir = dir,
+        .speed = speed,
+        .range = range,
+        .width = width,
+        .dmg = 0,
+        .dtype = .physical,
+        .flags = .{},
+        .no_collide = true,
+        .blockable = false,
+        .reflectable = false,
+        .arc_h = arc_h,
+        .ability = &data.hero(.graves).abilities[slot],
+        .vfx_slot = slot,
+        .vfx_variant = variant,
+        .color = color,
+        .size = 36,
+    });
+}
+
+fn clampWCenter(pos: Vec2, cursor: Vec2) struct { center: Vec2, dir: Vec2, dist: f32, flight: f32 } {
+    const to = cursor.sub(pos);
+    const dist = @min(to.len(), w_range);
+    const dir = c.dirTo(pos, cursor);
+    return .{
+        .center = pos.add(dir.mul(dist)),
+        .dir = dir,
+        .dist = dist,
+        .flight = std.math.clamp(dist / w_speed, 0.18, 0.43),
+    };
+}
+
 pub fn special(ctx: c.kit_api.CastCtx) void {
     const g = ctx.g;
     const e = ctx.e;
@@ -236,39 +296,36 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     const dir = c.dirTo(pos, ctx.cursor);
     const rank = @max(@as(u8, 1), ctx.spell.rank);
     const r_f: f32 = @floatFromInt(rank - 1);
+    const hero_col = data.hero(h.kind).color;
 
     switch (ctx.spell.origin_slot) {
         0 => {
-            // Q: End of the Line — linear shot that returns & detonates after terrain hit or max range.
+            // Q: End of the Line — linear shot that returns & detonates in a T-shape after terrain hit or max range.
+            const start = pos.add(dir.mul(u.radius));
+            const travel = @max(100.0, q_range - u.radius);
             h.kit.dyn.u[0] = 1;
             h.kit.dyn.u[1] = rank;
-            h.kit.dyn.pt[0] = pos.add(dir.mul(u.radius));
+            h.kit.dyn.pt[0] = start;
             h.kit.dyn.pt[1] = dir;
             h.kit.dyn.f[0] = 0.0;
-            h.kit.dyn.f[1] = q_range;
+            h.kit.dyn.f[1] = travel;
             h.kit.dyn.f[2] = 0.0;
+            killProj(g, &h.kit.dyn.ent[0]);
+            h.kit.dyn.ent[0] = spawnVisualProj(g, e, u.team, start, dir, q_speed, travel, q_width, 0, 0, 0.0, hero_col);
         },
         1 => {
-            // W: Smoke Screen — impact magic damage + ground zone applying slow and blind.
-            const to = ctx.cursor.sub(pos);
-            const dist = @min(to.len(), w_range);
-            const center = pos.add(dir.mul(dist));
-            const w_dmg = 60.0 + 50.0 * r_f + ctx.stats.ap * 0.60;
-            const targets = c.effect.queryCircle(g, e, u.team, center, w_radius, .{});
-            for (targets.slice()) |dst| {
-                g.hit(.{
-                    .src = e,
-                    .dst = dst,
-                    .amount = w_dmg,
-                    .dtype = .magic,
-                    .flags = .{ .ability = true },
-                    .style = .zone_magic,
-                });
-                _ = c.effect.applyCc(g, e, dst, .slow, 0.35, w_slow);
-                _ = c.effect.applyCc(g, e, dst, .blind, 0.35, 1.0);
+            // W: Smoke Screen — lobs arcing smoke canister that bursts on impact into a blinding smoke field.
+            const w = clampWCenter(pos, ctx.cursor);
+            h.kit.dyn.f[3] = w.flight;
+            h.kit.dyn.f[5] = w.center.x;
+            h.kit.dyn.f[6] = w.center.y;
+            h.kit.dyn.f[7] = 60.0 + 50.0 * r_f + ctx.stats.ap * 0.60;
+            const start = pos.add(w.dir.mul(u.radius));
+            const travel = @max(1.0, w.dist - u.radius);
+            _ = spawnVisualProj(g, e, u.team, start, w.dir, travel / w.flight, travel, 30.0, 1, 0, w_arc_h, hero_col);
+            if ((h.kit.dyn.u[4] & 0x02) == 0) {
+                g.fx(w.center, .{ .kind = .telegraph_ring, .dur = w.flight, .radius = w_radius, .team = u.team, .color = hero_col });
             }
-            _ = g.fields.spawnGroundZone(e, u.team, center, w_radius, w_dur, 0.25, 0.0, .magic);
-            g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = w_radius, .a = ctx.spell.def, .src = e } });
         },
         2 => {
             // E: Quickdraw — short dash, +1 shell in dyn.u[7], attack reset, True Grit stack.
@@ -279,6 +336,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .slot = 255,
                 .wall_mode = .cross_if_landable,
             });
+            h.kit.dyn.u[5] = 1;
             const max_ammo = data.hero(h.kind).ammo_max;
             if (h.kit.dyn.u[7] < max_ammo) h.kit.dyn.u[7] += 1;
             h.kit.dyn.f[11] = 0.0;
@@ -294,11 +352,14 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .slot = 255,
                 .wall_mode = .cross_if_landable,
             });
+            const start = pos.add(dir.mul(u.radius));
             h.kit.dyn.u[2] = 1;
             h.kit.dyn.u[3] = rank;
-            h.kit.dyn.pt[2] = pos.add(dir.mul(u.radius));
+            h.kit.dyn.pt[2] = start;
             h.kit.dyn.pt[3] = dir;
             h.kit.dyn.f[4] = 0.0;
+            killProj(g, &h.kit.dyn.ent[1]);
+            h.kit.dyn.ent[1] = spawnVisualProj(g, e, u.team, start, dir, r_speed, r_range, r_width, 3, 0, 0.0, hero_col);
         },
         else => {},
     }
@@ -307,15 +368,116 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const d = &h.kit.dyn;
     d.stacks.tick(c.dt);
+    d.u[6] = d.stacks.count;
+
+    if (g.aliveUnit(e) == null) {
+        d.u[4] = 0;
+        d.u[5] = 0;
+        d.u[6] = 0;
+        killProj(g, &d.ent[0]);
+        killProj(g, &d.ent[1]);
+        tickSmokeZones(g, e);
+        return;
+    }
+
+    if (d.u[5] != 0) {
+        if (g.w.get(e, .mover)) |mv| {
+            if (mv.dash_t <= 0) d.u[5] = 0;
+        } else d.u[5] = 0;
+    }
+
+    const team = c.teamOf(g, e);
+    const hero_col = data.hero(h.kind).color;
+    const my_pos = c.posOf(g, e);
+
+    // Emit windup telegraphs once per cast.
+    if (h.cast.slot == 0) {
+        if ((d.u[4] & 0x01) == 0) {
+            d.u[4] |= 0x01;
+            const q_dir = c.dirTo(my_pos, h.cast.at);
+            g.fx(my_pos, .{
+                .kind = .telegraph_rect,
+                .dur = h.cast.t + c.dt,
+                .radius = q_range,
+                .width = q_width,
+                .dir = q_dir.angle(),
+                .to = my_pos.add(q_dir.mul(q_range)),
+                .team = team,
+                .color = hero_col,
+            });
+        }
+    } else d.u[4] &= ~@as(u8, 0x01);
+
+    if (h.cast.slot == 1) {
+        if ((d.u[4] & 0x02) == 0) {
+            d.u[4] |= 0x02;
+            const w = clampWCenter(my_pos, h.cast.at);
+            g.fx(w.center, .{
+                .kind = .telegraph_ring,
+                .dur = h.cast.t + w.flight + c.dt,
+                .radius = w_radius,
+                .team = team,
+                .color = hero_col,
+            });
+        }
+    } else d.u[4] &= ~@as(u8, 0x02);
+
+    if (h.cast.slot == 3) {
+        if ((d.u[4] & 0x04) == 0) {
+            d.u[4] |= 0x04;
+            const r_dir = c.dirTo(my_pos, h.cast.at);
+            g.fx(my_pos, .{
+                .kind = .telegraph_rect,
+                .dur = h.cast.t + c.dt,
+                .radius = r_range,
+                .width = r_width,
+                .dir = r_dir.angle(),
+                .to = my_pos.add(r_dir.mul(r_range)),
+                .team = team,
+                .color = hero_col,
+            });
+        }
+    } else d.u[4] &= ~@as(u8, 0x04);
+
+    if (d.f[3] > 0) tickW(g, e, h);
     tickSmokeZones(g, e);
     if (d.u[0] != 0) tickQ(g, e, h);
     if (d.u[2] != 0) tickR(g, e, h);
 }
 
+fn tickW(g: *Game, e: Entity, h: *comp.Hero) void {
+    const d = &h.kit.dyn;
+    d.f[3] -= c.dt;
+    if (d.f[3] > 0) return;
+    d.f[3] = 0;
+
+    const u = g.w.get(e, .unit) orelse return;
+    const center = Vec2.init(d.f[5], d.f[6]);
+    const w_dmg = d.f[7];
+    const targets = c.effect.queryCircle(g, e, u.team, center, w_radius, .{});
+    for (targets.slice()) |dst| {
+        if (c.kits.realmIsolated(g, e, dst)) continue;
+        g.hit(.{
+            .src = e,
+            .dst = dst,
+            .amount = w_dmg,
+            .dtype = .magic,
+            .flags = .{ .ability = true },
+            .style = .zone_magic,
+        });
+        _ = c.effect.applyCc(g, e, dst, .slow, 0.35, w_slow);
+        _ = c.effect.applyCc(g, e, dst, .blind, 0.35, 1.0);
+    }
+    if (g.fields.spawnGroundZone(e, u.team, center, w_radius, w_dur, 0.25, 0.0, .magic)) |idx| {
+        g.fields.list[idx].slot = 1;
+    }
+    g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = w_radius, .a = &data.hero(h.kind).abilities[1], .src = e } });
+}
+
 fn tickSmokeZones(g: *Game, e: Entity) void {
     const u = g.w.get(e, .unit) orelse return;
     for (g.fields.list) |f| {
-        if (f.kind != .ground_zone or f.left <= 0 or !f.owner.eql(e)) continue;
+        if (f.kind != .ground_zone or f.left <= 0 or !f.owner.eql(e) or f.slot != 1) continue;
         const targets = c.effect.queryCircle(g, e, u.team, f.p, f.radius, .{});
         for (targets.slice()) |dst| {
             _ = c.effect.applyCc(g, e, dst, .slow, 0.35, w_slow);
@@ -331,6 +493,8 @@ fn tickQ(g: *Game, e: Entity, h: *comp.Hero) void {
     const rank = @max(@as(u8, 1), d.u[1]);
     const r_f: f32 = @floatFromInt(rank - 1);
     const bad = bonusAd(h, st);
+    const q_ab = &data.hero(h.kind).abilities[0];
+    const hero_col = data.hero(h.kind).color;
 
     if (d.u[0] == 1) {
         const origin = d.pt[0];
@@ -342,6 +506,7 @@ fn tickQ(g: *Game, e: Entity, h: *comp.Hero) void {
 
         if (g.fields.checkProjectile(u.team, from, to, q_width)) |hit| {
             if (hit.kind == .block_proj or hit.kind == .intercept_first_proj) {
+                killProj(g, &d.ent[0]);
                 d.u[0] = 0;
                 return;
             }
@@ -371,9 +536,41 @@ fn tickQ(g: *Game, e: Entity, h: *comp.Hero) void {
         const hit_wall = !g.nav.walkable(to);
         d.f[0] = next_d;
         if (hit_wall or next_d >= d.f[1]) {
+            killProj(g, &d.ent[0]);
             d.u[0] = 2;
             d.f[1] = next_d;
-            d.f[2] = if (hit_wall) q_wall_delay else q_range_delay;
+            const delay = if (hit_wall) q_wall_delay else q_range_delay;
+            d.f[2] = delay;
+
+            const end_p = origin.add(dir.mul(next_d));
+            const perp = Vec2.init(-dir.y, dir.x);
+            if (next_d > q_t_half_thick + 10.0) {
+                const stem_len = next_d - q_t_half_thick;
+                g.fx(origin, .{
+                    .kind = .telegraph_rect,
+                    .dur = delay,
+                    .radius = stem_len,
+                    .width = q_width,
+                    .dir = dir.angle(),
+                    .to = origin.add(dir.mul(stem_len)),
+                    .team = u.team,
+                    .color = hero_col,
+                });
+            }
+            const t_a = end_p.sub(perp.mul(q_t_half_len));
+            const t_b = end_p.add(perp.mul(q_t_half_len));
+            g.fx(t_a, .{
+                .kind = .telegraph_rect,
+                .dur = delay,
+                .radius = q_t_half_len * 2.0,
+                .width = q_t_half_thick,
+                .dir = perp.angle(),
+                .to = t_b,
+                .team = u.team,
+                .color = hero_col,
+            });
+            g.emit(.{ .area = .{ .p = end_p, .dir = dir.angle(), .radius = q_t_half_len, .a = q_ab, .src = e, .variant = if (hit_wall) 3 else 1 } });
+            g.emit(.{ .area = .{ .p = origin.lerp(end_p, 0.5), .dir = dir.angle(), .radius = @max(50.0, next_d * 0.5), .a = q_ab, .src = e, .variant = if (hit_wall) 4 else 2 } });
         }
     } else if (d.u[0] == 2) {
         d.f[2] -= c.dt;
@@ -394,8 +591,8 @@ fn tickQ(g: *Game, e: Entity, h: *comp.Hero) void {
             const rel = up.sub(origin);
             const along = rel.dot(dir);
             const in_trail = along >= -tu.radius and along <= d.f[1] + tu.radius and @abs(rel.dot(perp)) <= q_width * 1.4 + tu.radius;
-            const in_end = up.dist(end_p) <= q_det_radius + tu.radius;
-            if (in_trail or in_end) {
+            const in_t_bar = @abs(along - d.f[1]) <= q_t_half_thick + tu.radius and @abs(rel.dot(perp)) <= q_t_half_len + tu.radius;
+            if (in_trail or in_t_bar) {
                 g.hit(.{
                     .src = e,
                     .dst = r.e,
@@ -406,7 +603,14 @@ fn tickQ(g: *Game, e: Entity, h: *comp.Hero) void {
                 });
             }
         }
-        g.fx(end_p, .{ .kind = .burst, .dur = 0.35, .radius = q_det_radius, .color = data.hero(h.kind).color });
+        g.emit(.{ .area = .{ .p = end_p, .dir = dir.angle(), .radius = q_t_half_len, .a = q_ab, .src = e, .variant = 0 } });
+        if (d.f[1] > 40.0) {
+            _ = spawnVisualProj(g, e, u.team, end_p, dir.mul(-1.0), q_return_speed, d.f[1], q_width, 0, 1, 0.0, hero_col);
+            if (d.f[1] > 150.0) {
+                g.emit(.{ .area = .{ .p = end_p.lerp(origin, 0.35), .dir = dir.angle(), .radius = d.f[1] * 0.25, .a = q_ab, .src = e, .variant = 5 } });
+                g.emit(.{ .area = .{ .p = end_p.lerp(origin, 0.72), .dir = dir.angle(), .radius = d.f[1] * 0.25, .a = q_ab, .src = e, .variant = 6 } });
+            }
+        }
     }
 }
 
@@ -427,6 +631,7 @@ fn tickR(g: *Game, e: Entity, h: *comp.Hero) void {
 
     if (g.fields.checkProjectile(u.team, from, to, r_width)) |hit| {
         if (hit.kind == .block_proj or hit.kind == .intercept_first_proj) {
+            killProj(g, &d.ent[1]);
             d.u[2] = 0;
             return;
         }
@@ -466,6 +671,7 @@ fn tickR(g: *Game, e: Entity, h: *comp.Hero) void {
     }
 
     if (!hit_hero.isNone()) {
+        killProj(g, &d.ent[1]);
         d.u[2] = 0;
         g.hit(.{
             .src = e,
@@ -482,6 +688,7 @@ fn tickR(g: *Game, e: Entity, h: *comp.Hero) void {
 
     d.f[4] = next_d;
     if (next_d >= r_range) {
+        killProj(g, &d.ent[1]);
         d.u[2] = 0;
         detonateRCone(g, e, u.team, h, to, dir.angle(), cone_dmg, .none);
     }
@@ -504,7 +711,7 @@ fn detonateRCone(g: *Game, src: Entity, team: u8, h: *const comp.Hero, center: V
 
 const std = c.std;
 
-test "graves ammo reload, E True Grit+reload, Q double explosion, W smoke zone, R recoil+cone" {
+test "graves ammo reload, E True Grit+reload, Q T-powder telegraph+explosion, W lob+smoke zone, R recoil+cone" {
     if (comptime @hasField(data.HeroKind, "graves")) {
         const g = try c.testDuel(.graves);
         defer g.destroy();
@@ -532,24 +739,52 @@ test "graves ammo reload, E True Grit+reload, Q double explosion, W smoke zone, 
         c.runSim(g, 0.45);
         try std.testing.expect(h.kit.dyn.u[7] >= 1);
         try std.testing.expect(h.kit.dyn.stacks.count >= 1);
+        try std.testing.expect(h.kit.dyn.u[6] >= 1);
         try std.testing.expect(g.w.get(p, .stats).?.armor > armor0);
 
-        // W smoke screen slows and blinds foe.
+        // W smoke screen emits telegraph_ring during windup/lob, then lands slot 1 field and slows/blinds foe.
         g.command(p, .{ .cast = .{ .slot = 1, .at = foe_pos } });
-        c.runSim(g, 0.6);
+        c.runSim(g, 0.15);
+        var saw_w_ring = false;
+        var wfq = g.w.query(&.{.fx});
+        while (wfq.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring and fr.get(.fx).radius == w_radius) {
+            saw_w_ring = true;
+        };
+        try std.testing.expect(saw_w_ring);
+        c.runSim(g, 0.55);
         const fb = g.w.get(foe, .buffs).?;
         try std.testing.expect(fb.has(.slow) and fb.has(.blind));
+        var saw_w_field = false;
+        for (g.fields.list) |fld| if (fld.kind == .ground_zone and fld.left > 0 and fld.owner.eql(p) and fld.slot == 1) {
+            saw_w_field = true;
+        };
+        try std.testing.expect(saw_w_field);
 
-        // Q double hit + R recoil.
+        // Q windup telegraph_rect + outbound + T-shape delay telegraphs + detonation.
         const hp_before_q = g.w.get(foe, .health).?.hp;
         g.command(p, .{ .cast = .{ .slot = 0, .at = foe_pos } });
+        c.runSim(g, 0.15);
+        var saw_q_tele = false;
+        var qfq = g.w.query(&.{.fx});
+        while (qfq.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect) {
+            saw_q_tele = true;
+        };
+        try std.testing.expect(saw_q_tele);
         c.runSim(g, 1.6);
         try std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_q);
 
+        // R windup telegraph_rect + recoil + shell + cone.
         const pos_before_r = c.posOf(g, p);
         const hp_before_r = g.w.get(foe, .health).?.hp;
         g.command(p, .{ .cast = .{ .slot = 3, .at = foe_pos } });
-        c.runSim(g, 0.8);
+        c.runSim(g, 0.15);
+        var saw_r_tele = false;
+        var rfq = g.w.query(&.{.fx});
+        while (rfq.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect and fr.get(.fx).width == r_width) {
+            saw_r_tele = true;
+        };
+        try std.testing.expect(saw_r_tele);
+        c.runSim(g, 0.75);
         try std.testing.expect(c.posOf(g, p).dist(pos_before_r) > 50.0);
         try std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_r);
     }

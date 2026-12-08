@@ -28,10 +28,11 @@ void main() {
     v_fx = in_fx;
     v_sh = in_sh;
     v_m = in_m;
-    v_ink = in_ctr.w < 0.0 ? 1.0 : 0.0;
+    v_ink = in_ctr.w < -5.0 ? 2.0 : (in_ctr.w < 0.0 ? 1.0 : 0.0);
     // Grazing angle against the shell's centre: the silhouette of a dome glows, its face stays clear.
     vec3 n = normalize(p.xyz - in_ctr.xyz + vec3(0.0, 1e-4, 0.0));
     vec3 e = normalize(frame.eye.xyz - p.xyz);
-    v_rim = abs(in_ctr.w) * pow(1.0 - abs(dot(n, e)), 2.5);
+    float raw_rim = in_ctr.w < -5.0 ? (-in_ctr.w - 10.0) : abs(in_ctr.w);
+    v_rim = raw_rim * pow(1.0 - abs(dot(n, e)), 2.5);
     gl_Position = frame.view_proj * vec4(p.xyz, 1.0);
 }

@@ -1,83 +1,178 @@
 .{
-    .accent = .gold,
+    .primary = .gold,
+    .accent = .ember,
+    .dash_afterimage = false,
     .textures = .{
-        .{ .name = "wing_gust", .toon = true, .layers = .{
-            .{ .prim = .{ .feather_fan = .{ .plumes = 6, .spread = 1.32, .len = 0.88, .width = 0.11 } } },
-            .{ .prim = .{ .wind_spiral = .{ .arms = 3, .tight = 2.1, .blades = 3, .gap = 0.22 } }, .op = .add, .scale = 0.86, .weight = 0.50 },
+        .{ .name = "colossal_slam", .toon = false, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 10, .long = 0.92, .short = 0.44, .width = 0.075, .core = 0.24, .jag = 0.30 } } },
+            .{ .prim = .{ .crack = .{ .scale = 4.6, .radial = 8, .web = 0.28, .width = 0.022, .reach = 0.92 } }, .op = .add, .weight = 0.48 },
         } },
-        .{ .name = "petricite_bastion", .tile_u = true, .toon = true, .layers = .{
-            .{ .prim = .{ .mirror_hex = .{ .facets = 6, .size = 0.84, .rays = 6, .bevel = 0.07 } } },
-            .{ .prim = .{ .veil = .{ .cells = 6, .crack_w = 0.044, .streaks = 10, .base = 0.80, .film = 0.28 } }, .op = .add, .weight = 0.54 },
+        .{ .name = "wing_gust", .toon = false, .layers = .{
+            .{ .prim = .{ .feather_fan = .{ .plumes = 6, .spread = 1.32, .len = 0.90, .width = 0.095 } } },
+            .{ .prim = .{ .wind_spiral = .{ .arms = 3, .tight = 2.1, .blades = 3, .gap = 0.22 } }, .op = .add, .scale = 0.86, .weight = 0.48 },
         } },
-        .{ .name = "colossus_crest", .toon = true, .layers = .{
-            .{ .prim = .{ .crown = .{ .peaks = 3, .width = 0.76, .jag = 0.30, .gem = true } } },
-            .{ .prim = .{ .feather_fan = .{ .plumes = 5, .spread = 1.1, .len = 0.76, .width = 0.10 } }, .op = .max, .rot = 0.12, .scale = 0.88 },
-            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.045, .breaks = 0.20, .ticks = 8, .inner = 0.42 } }, .op = .max, .weight = 0.82 },
+        .{ .name = "wind_orb", .toon = false, .layers = .{
+            .{ .prim = .{ .glow = .{ .power = 2.2, .breakup = 0.18, .wisps = 4, .squash = 1.0 } } },
+            .{ .prim = .{ .wind_spiral = .{ .arms = 4, .tight = 2.4, .blades = 2, .gap = 0.26 } }, .op = .add, .scale = 0.82, .weight = 0.48 },
         } },
-        .{ .name = "gale_vortex", .tile_u = true, .toon = true, .layers = .{
-            .{ .prim = .{ .wind_spiral = .{ .arms = 5, .tight = 2.6, .blades = 4, .gap = 0.20 } } },
-            .{ .prim = .{ .streak = .{ .width = 0.26, .head = 0.20, .tail = 1.5, .fibres = 12, .ragged = 0.24 } }, .op = .add, .weight = 0.45 },
+        .{ .name = "gale_vortex", .tile_u = true, .toon = false, .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.4, .width = 0.44, .hole = 0.16, .fibres = 14 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.20, .head = 0.24, .tail = 1.45, .fibres = 10, .ragged = 0.14 } }, .op = .add, .weight = 0.42 },
+        } },
+        .{ .name = "gale_ground", .toon = false, .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.2, .width = 0.36, .hole = 0.20, .fibres = 12 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.025, .breaks = 0.22, .ticks = 0, .inner = 0.48 } }, .op = .add, .weight = 0.48 },
+        } },
+        .{ .name = "petricite_bastion", .tile_u = true, .toon = false, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 0, .streaks = 10, .base = 0.24, .film = 0.16 } } },
+            .{ .prim = .{ .mirror_hex = .{ .facets = 6, .size = 0.84, .rays = 6, .bevel = 0.025 } }, .op = .add, .weight = 0.22 },
+        } },
+        .{ .name = "durand_ring", .toon = false, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.92, .w = 0.022, .breaks = 0.10, .ticks = 0, .inner = 0.56 } } },
+            .{ .prim = .{ .glow = .{ .power = 1.8, .breakup = 0.20, .wisps = 4, .squash = 1.0 } }, .op = .add, .scale = 0.88, .weight = 0.26 },
+        } },
+        .{ .name = "justice_punch", .toon = false, .layers = .{
+            .{ .prim = .{ .swing = .{ .fibres = 14, .edge = 0.14, .reach = 0.90, .hollow = 0.20, .ragged = 0.22 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.26, .head = 0.20, .tail = 1.65, .fibres = 12, .ragged = 0.18 } }, .op = .add, .weight = 0.54 },
+        } },
+        .{ .name = "colossus_crest", .toon = false, .layers = .{
+            .{ .prim = .{ .feather_fan = .{ .plumes = 5, .spread = 1.25, .len = 0.68, .width = 0.048 } }, .weight = 0.65 },
+            .{ .prim = .{ .feather_fan = .{ .plumes = 5, .spread = 1.25, .len = 0.68, .width = 0.048 } }, .op = .max, .rot = 3.14159, .weight = 0.65 },
+            .{ .prim = .{ .ring = .{ .r = 0.92, .w = 0.016, .breaks = 0.08, .ticks = 0, .inner = 0.42 } }, .op = .max, .weight = 0.55 },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.07, .outer = 0.48, .halo = 0.24 } }, .op = .add, .weight = 0.35 },
+        } },
+        .{ .name = "entrance_beacon", .tile_u = true, .toon = false, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 0, .streaks = 10, .base = 0.26, .film = 0.12 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.24, .head = 0.22, .tail = 1.4, .fibres = 8, .ragged = 0.12 } }, .op = .add, .rot = 1.5708, .weight = 0.40 },
+        } },
+        .{ .name = "sky_dive_streak", .tile_u = true, .toon = false, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.28, .head = 0.18, .tail = 1.80, .fibres = 12, .ragged = 0.16 } } },
+            .{ .prim = .{ .feather_fan = .{ .plumes = 5, .spread = 1.10, .len = 0.84, .width = 0.08 } }, .op = .add, .scale = 0.82, .weight = 0.42 },
+        } },
+        .{ .name = "entrance_crater", .toon = false, .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 4.2, .radial = 12, .web = 0.14, .width = 0.022, .reach = 0.96 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 12, .long = 0.96, .short = 0.62, .width = 0.045, .core = 0.22, .jag = 0.42 } }, .op = .add, .weight = 0.48 },
+            .{ .prim = .{ .ring = .{ .r = 0.94, .w = 0.022, .breaks = 0.18 } }, .op = .add, .weight = 0.40 },
+        } },
+        .{ .name = "petricite_dust", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.62, .warp = 0.70, .lumps = 4, .thin = 0.66, .rise = 0.26 } } },
+        } },
+        .{ .name = "petricite_shards", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 5, .sharp = 0.82, .chip = 0.34, .long = 1.28 } } },
         } },
         .{ .name = "wind_shear_mask", .tile = true, .layers = .{
-            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 7, .ny = 3, .sharp = 2.4, .width = 0.08 } } },
+            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 7, .ny = 3, .sharp = 2.4, .width = 0.075 } } },
         } },
-        .{ .name = "colossus_hit", .toon = true, .layers = .{
-            .{ .prim = .{ .feather_fan = .{ .plumes = 4, .spread = 0.95, .len = 0.82, .width = 0.12 } } },
-            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.92, .short = 0.45, .width = 0.085, .jag = 0.28 } }, .op = .add, .weight = 0.56 },
+        .{ .name = "colossus_hit", .toon = false, .layers = .{
+            .{ .prim = .{ .feather_fan = .{ .plumes = 4, .spread = 0.95, .len = 0.82, .width = 0.10 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.90, .short = 0.45, .width = 0.075, .jag = 0.24 } }, .op = .add, .weight = 0.52 },
         } },
     },
-    .signature = .{
-        .{ .pt = .chest, .tex = "colossus_crest", .count = 2, .orbit_r = 0.92, .up = 0.42, .speed = 1.25, .size = 0.36, .spin = 0.9, .col = .b, .toon = true },
+    .signature = .{},
+    .live_vfx = .{
+        // W channel: subtle translucent golden petricite shield sphere around Galio + body glow
+        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .chest, .shell_kind = .sphere, .r = 0.92, .h = 1.65, .spin = 1.2, .tex = "petricite_bastion", .toon = false, .col = .a, .col2 = .c, .k = 0.95, .a = 0.22, .body_glow = 0.35 },
+        // W post-release DR aura ring
+        .{ .dyn_u_idx = 1, .dyn_u_val = 1, .pt = .ground, .decal_kind = .ring, .r = 1.05, .h = 0.06, .col = .a, .k = 1.05, .a = 0.48, .body_glow = 0.20 },
+        // E backstep: ground dust swirl + golden fist wind charge
+        .{ .dyn_u_idx = 4, .dyn_u_val = 1, .pt = .ground, .r = 0.85, .emit_pk = .smoke, .tex = "petricite_dust", .emit_rate = 18, .emit_size = 0.32, .emit_speed = 1.3, .emit_up = 0.35, .col = .d, .col2 = .a, .pal = .sand, .a = 0.50, .add = 0 },
+        .{ .dyn_u_idx = 4, .dyn_u_val = 1, .pt = .grip, .r = 0.42, .spin = 3.5, .tex = "wind_orb", .col = .a, .col2 = .c, .k = 1.15, .a = 0.72, .toon = false },
+        // E forward punch dash: golden aerodynamic wind slipstream + dash ribbon & sparks
+        .{ .dyn_u_idx = 4, .dyn_u_val = 2, .when_dashing = true, .pt = .chest, .fwd = -1.1, .shell_kind = .beam, .r = 0.88, .h = 2.3, .spin = 4.5, .yaw_locked = true, .tex = "sky_dive_streak", .col = .a, .col2 = .c, .k = 1.18, .a = 0.65, .toon = false },
+        .{ .dyn_u_idx = 4, .dyn_u_val = 2, .when_dashing = true, .dash_arc_ribbon = true, .h = 0.15, .dash_arc_w = 0.85, .dash_wake_dur = 0.28, .tex = "justice_punch", .col = .a, .col2 = .c, .k = 1.15, .a = 0.82 },
+        .{ .dyn_u_idx = 4, .dyn_u_val = 2, .pt = .chest, .r = 0.65, .emit_pk = .spark, .emit_rate = 44, .emit_size = 0.18, .emit_speed = 3.4, .emit_stretch = 0.09, .col = .a, .col2 = .c, .k = 1.20, .a = 0.78 },
+        // R channel phase 1 (ground crouch + beacon): wings glow & dust swirl
+        .{ .dyn_u_idx = 3, .dyn_u_val = 1, .pt = .ground, .r = 1.25, .emit_pk = .smoke, .tex = "petricite_dust", .emit_rate = 16, .emit_size = 0.38, .emit_speed = 1.8, .emit_up = 0.45, .col = .d, .col2 = .a, .pal = .sand, .a = 0.50, .add = 0, .body_glow = 0.55 },
+        // R channel phase 2 (sky leap & dive): golden comet wake + blazing aura
+        .{ .dyn_u_idx = 3, .dyn_u_val = 2, .when_dashing = true, .dash_arc_ribbon = true, .h = 5.5, .dash_arc_w = 1.15, .dash_wake_dur = 0.45, .tex = "sky_dive_streak", .col = .a, .col2 = .c, .k = 1.25, .a = 0.90, .body_glow = 0.85 },
+        .{ .dyn_u_idx = 3, .dyn_u_val = 2, .when_dashing = true, .pt = .chest, .shell_kind = .sphere, .r = 0.85, .h = 1.35, .spin = 5.0, .tex = "sky_dive_streak", .col = .a, .col2 = .c, .k = 1.22, .a = 0.52, .toon = false },
+        // R ally shield emblem & protective shell
+        .{ .on_shielded_allies = true, .pt = .ground, .decal_kind = .disc, .tex = "durand_ring", .r = 1.15, .spin = 1.0, .col = .a, .col2 = .c, .k = 1.00, .a = 0.58, .toon = false },
+        .{ .on_shielded_allies = true, .pt = .chest, .shell_kind = .sphere, .tex = "petricite_bastion", .r = 0.88, .h = 1.35, .spin = 1.0, .col = .a, .col2 = .c, .k = 0.95, .a = 0.18, .toon = false },
     },
     .skills = .{
+        // Q: 战争罡风 (Winds of War) — symmetric wing-gust arcs -> twin curving golden wind orbs -> burst -> 2s smooth swirling gale vortex
         .{
             .cast = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.65, .dur = 0.22, .tex = "wing_gust", .col = .c, .col2 = .b, .k = 1.0, .a = 0.78, .toon = true },
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.40, .h = 0.38, .half = 0.95, .tilt = 0.35, .roll = 0.48, .rot_rel = 0.85, .dur = 0.25, .tex = "wing_gust", .col = .a, .col2 = .c, .k = 1.12, .a = 0.78, .toon = false, .ramp = .strike },
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.40, .h = 0.38, .half = 0.95, .tilt = -0.35, .roll = -0.48, .rot_rel = -0.85, .dur = 0.25, .tex = "wing_gust", .col = .a, .col2 = .c, .k = 1.12, .a = 0.78, .toon = false, .ramp = .strike },
             },
             .release = .{
-                .{ .what = .emit, .pk = .sliver, .pt = .grip, .count = 12, .fwd = 1.3, .speed = .{ 3, 6.2 }, .jitter = 0.45, .s0 = 0.24, .s1 = 0.08, .tex = "wing_gust", .col = .c, .col2 = .b, .k = 1.0, .a = 0.76 },
+                .{ .what = .flash, .pt = .chest, .fwd = 0.6, .r = 0.90, .dur = 0.16, .col = .a, .k = 1.10 },
+                .{ .what = .emit, .pk = .spark, .pt = .chest, .count = 6, .fwd = 0.9, .speed = .{ 3.0, 5.5 }, .jitter = 0.35, .s0 = 0.14, .s1 = 0.04, .tex = "wing_gust", .col = .a, .col2 = .c, .k = 1.10, .a = 0.76 },
             },
-            .proj = .{ .tex = "wing_gust", .mask = "wind_shear_mask", .shell_kind = .tornado, .r = 0.58, .h = 2.4, .spin = 3.0, .ink = true, .toon = true, .distort = true, .col = .c, .trail_w = 0.50, .trail_l = 1.5 },
-            .field = .{ .tex = "gale_vortex", .mask = "wind_shear_mask", .shell_kind = .tornado, .ground_tex = "colossus_crest", .h = 2.8, .spin = 2.4, .scroll = .{ 1.4, 0.5 }, .mscale = 1.7, .ink = true, .toon = true, .distort = true, .col = .c, .col2 = .b },
+            .proj = .{ .tex = "wind_orb", .shell_kind = .sphere, .fly_h = 0.95, .r = 0.36, .h = 0.72, .spin = 4.5, .toon = false, .col = .a, .col2 = .c, .k = 1.20, .a = 0.88, .curve_trail = true, .trail_strip = false, .trail_w = 0.55, .trail_col = .a, .trail_col2 = .c, .emit_pk = .glow, .emit_tex = "wind_orb", .emit_count = 1, .emit_size = 0.22 },
+            .field = .{ .tex = "gale_vortex", .shell_kind = .tornado, .center_shell = .tornado, .center_tex = "gale_vortex", .center_r = 0.44, .center_h = 2.0, .ground_tex = "gale_ground", .ground_a = 0.38, .h = 2.5, .spin = 3.2, .scroll = .{ 1.5, 0.5 }, .toon = false, .col = .a, .col2 = .c, .k = 0.98, .wall_a = 0.44, .perimeter_ring = false, .emit_tex = "petricite_dust", .emit_col = .d, .emit_pal = .sand, .emit_add = 0.0, .emit_size = 0.20, .orbit_emit = true, .orbit_count = 5, .orbit_speed = 3.4, .respect_radius = true },
             .area = .{
-                .{ .what = .stamp, .r = 1.0, .r_mul = 0.88, .dur = 0.65, .tex = "colossus_crest", .col = .b, .k = 0.98, .a = 0.72, .toon = true, .ramp = .mark },
+                .{ .what = .flash, .pt = .chest, .r = 1.35, .dur = 0.20, .col = .a, .k = 1.15 },
+                .{ .what = .shell, .shell_kind = .dome, .r = 1.45, .h = 1.65, .dur = 0.26, .tex = "gale_vortex", .col = .a, .col2 = .c, .k = 1.05, .a = 0.55, .toon = false },
+                .{ .what = .shock, .r = 0.25, .r_mul = 1.05, .dur = 0.28, .col = .a, .k = 0.85, .a = 0.52 },
+                .{ .what = .stamp, .r = 0, .r_mul = 0.95, .dur = 0.38, .tex = "gale_ground", .col = .a, .col2 = .c, .k = 0.95, .a = 0.52, .toon = false, .ramp = .mark },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.90, .dur = 0.20, .tex = "colossus_hit", .col = .a, .col2 = .c, .k = 1.12, .a = 0.82, .toon = false },
             },
         },
+        // W: 杜朗护盾 (Shield of Durand) — subtle petricite body shield + clean expanding golden taunt ring -> golden shockwave burst
         .{
             .cast = .{
-                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 1.55, .h = 2.15, .dur = 0.60, .tex = "petricite_bastion", .mask = "wind_shear_mask", .distort = true, .col = .b, .col2 = .c, .k = 1.0, .a = 0.78, .ink = true, .toon = true, .spin = 0.7 },
+                .{ .what = .flash, .pt = .chest, .r = 1.05, .dur = 0.18, .col = .a, .k = 1.10 },
+                .{ .what = .shock, .r = 1.75, .dur = 0.24, .col = .a, .k = 0.88, .a = 0.55 },
             },
-            .release = .{
-                .{ .what = .shock, .r = 3.2, .dur = 0.36, .col = .b, .k = 1.04, .a = 0.78, .shake = 0.24 },
-                .{ .what = .emit, .pk = .ring, .pt = .chest, .count = 10, .r = 1.0, .speed = .{ 2.0, 4.5 }, .jitter = 0.45, .s0 = 0.28, .s1 = 0.14, .tex = "colossus_crest", .col = .b, .col2 = .c, .k = 1.0, .a = 0.74 },
-            },
-            .field = .{ .tex = "petricite_bastion", .mask = "wind_shear_mask", .shell_kind = .dome, .ground_tex = "colossus_crest", .h = 2.2, .spin = 0.65, .scroll = .{ 0.8, 0.3 }, .mscale = 1.9, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .c },
-        },
-        .{
-            .cast = .{
-                .{ .what = .afterimage, .after_count = 2, .dur = 0.32, .col = .b, .k = 1.0, .a = 0.74 },
-                .{ .what = .fissure, .r = 1.5, .fwd = 0.8, .dur = 0.40, .col = .b, .k = 0.96, .a = 0.70 },
-            },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.5, .h = 0.65, .fwd = 1.2, .dur = 0.32, .tex = "wing_gust", .mask = "wind_shear_mask", .distort = true, .col = .b, .col2 = .c, .k = 1.04, .a = 0.82, .ink = true, .toon = true, .ramp = .strike },
-                .{ .what = .emit, .pk = .spark, .count = 10, .fwd = 1.4, .speed = .{ 3, 6 }, .jitter = 0.44, .s0 = 0.24, .s1 = 0.08, .tex = "colossus_hit", .col = .b, .col2 = .c, .k = 1.02, .a = 0.78 },
-            },
-        },
-        .{
-            .cast = .{
-                .{ .what = .stamp, .r = 1.8, .r_mul = 0.90, .dur = 0.85, .tex = "colossus_crest", .col = .b, .k = 1.0, .a = 0.74, .toon = true, .ramp = .mark },
-                .{ .what = .shell, .shell_kind = .pillar, .r = 1.6, .h = 4.2, .dur = 0.75, .tex = "petricite_bastion", .mask = "wind_shear_mask", .distort = true, .col = .b, .col2 = .c, .k = 1.04, .a = 0.78, .ink = true, .toon = true },
-            },
-            .release = .{
-                .{ .what = .fissure, .r = 3.0, .dur = 0.90, .col = .b, .k = 1.05, .a = 0.78 },
-                .{ .what = .shock, .r = 4.2, .dur = 0.42, .col = .b, .k = 1.06, .a = 0.80, .shake = 0.38 },
-                .{ .what = .shell, .shell_kind = .dome, .r = 2.4, .h = 2.6, .dur = 0.50, .tex = "wing_gust", .col = .b, .col2 = .c, .k = 1.02, .a = 0.78, .ink = true, .toon = true },
-            },
+            .release = .{},
+            .field = .{ .shell_kind = null, .ground_tex = "durand_ring", .ground_a = 0.20, .ground_col = .a, .spin = 0.45, .col = .a, .col2 = .c, .k = 0.96, .toon = false, .perimeter_ring = true, .ring_w = 0.06, .ring_a = 0.85, .ring_col = .a, .emit_tex = "petricite_dust", .emit_col = .d, .emit_add = 0.0, .emit_size = 0.16, .orbit_emit = true, .orbit_count = 8, .orbit_speed = 1.5, .respect_radius = true },
             .area = .{
-                .{ .what = .stamp, .r = 1.0, .r_mul = 0.95, .dur = 0.90, .tex = "colossus_crest", .col = .b, .k = 0.98, .a = 0.72, .toon = true, .ramp = .mark },
-                .{ .what = .emit, .pk = .star, .count = 14, .r = 1.4, .speed = .{ 2.8, 6.2 }, .jitter = 0.52, .s0 = 0.28, .s1 = 0.12, .tex = "colossus_crest", .col = .b, .col2 = .c, .k = 1.02, .a = 0.76 },
+                .{ .what = .shock, .r = 0, .r_mul = 1.02, .dur = 0.32, .col = .a, .k = 0.95, .a = 0.78, .shake = 0.24 },
+                .{ .what = .shell, .shell_kind = .dome, .r = 0, .r_mul = 0.95, .h = 1.1, .dur = 0.26, .tex = "wing_gust", .col = .a, .col2 = .c, .k = 0.95, .a = 0.45, .toon = false },
+                .{ .what = .stamp, .r = 0, .r_mul = 0.95, .dur = 0.36, .tex = "durand_ring", .col = .a, .col2 = .c, .k = 0.95, .a = 0.45, .toon = false, .ramp = .mark },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 1.00, .dur = 0.24, .tex = "colossus_hit", .col = .b, .col2 = .a, .pal = .ember, .k = 1.18, .a = 0.86, .toon = false },
+            },
+        },
+        // E: 正义冲拳 (Justice Punch) — backstep wind dust -> golden aerodynamic punch dash -> uppercut impact crack & shockwave
+        .{
+            .cast = .{
+                .{ .what = .emit, .pk = .smoke, .pt = .ground, .count = 8, .jitter = 0.60, .speed = .{ 1.1, 2.6 }, .up_vel = 0.5, .s0 = 0.32, .s1 = 0.56, .add = 0, .tex = "petricite_dust", .col = .d, .col2 = .a, .pal = .sand, .a = 0.52, .ramp = .smoke },
+                .{ .what = .sprite, .pt = .grip, .r = 0.45, .dur = 0.30, .tex = "wind_orb", .col = .a, .col2 = .c, .k = 1.12, .a = 0.72, .toon = false },
+            },
+            .release = .{},
+            .area = .{
+                .{ .what = .stamp, .at = 0.0, .fwd = 0.55, .r = 1.45, .dur = 0.45, .tex = "colossal_slam", .col = .a, .col2 = .c, .k = 1.02, .a = 0.68, .toon = false, .ramp = .mark },
+                .{ .what = .shock, .at = 0.01, .fwd = 0.55, .r = 1.75, .dur = 0.28, .col = .a, .k = 0.95, .a = 0.75, .shake = 0.30 },
+                .{ .what = .shell, .at = 0.01, .shell_kind = .blade, .pt = .chest, .fwd = 0.55, .r = 1.45, .h = 0.48, .tilt = 0.95, .dur = 0.26, .tex = "justice_punch", .col = .a, .col2 = .c, .k = 1.15, .a = 0.85, .toon = false, .ramp = .strike },
+                .{ .what = .emit, .at = 0.02, .fwd = 0.55, .pk = .sliver, .radial = true, .count = 10, .ring_r = 0.5, .speed = .{ 3.0, 6.2 }, .up_vel = 3.0, .grav = 6.5, .s0 = 0.20, .s1 = 0.08, .add = 0, .tex = "petricite_shards", .col = .d, .col2 = .a, .a = 0.85 },
+                .{ .what = .emit, .at = 0.03, .fwd = 0.55, .pk = .smoke, .radial = true, .count = 8, .ring_r = 0.7, .speed = .{ 1.8, 3.8 }, .s0 = 0.34, .s1 = 0.62, .add = 0, .tex = "petricite_dust", .col = .d, .col2 = .a, .pal = .sand, .a = 0.52, .ramp = .smoke },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 1.10, .dur = 0.24, .tex = "colossus_hit", .col = .a, .col2 = .c, .k = 1.18, .a = 0.88, .toon = false },
+            },
+        },
+        // R: 英雄登场 (Hero's Entrance) — narrow golden beacon & crouch -> sky leap comet dive -> colossal 6.5m golden crater & shockwave
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 0.52, .h = 9.0, .dur = 0.85, .tex = "entrance_beacon", .col = .a, .col2 = .c, .k = 1.15, .a = 0.80, .toon = false },
+                .{ .what = .emit, .pk = .smoke, .pt = .ground, .radial = true, .ring_r = 1.0, .count = 12, .speed = .{ 1.6, 3.5 }, .s0 = 0.38, .s1 = 0.68, .add = 0, .tex = "petricite_dust", .col = .d, .col2 = .a, .pal = .sand, .a = 0.54, .ramp = .smoke },
+                .{ .what = .light, .pt = .chest, .r = 6.0, .dur = 0.85, .col = .a, .k = 1.20 },
+            },
+            .release = .{},
+            .field = .{ .shell_kind = null, .ground_tex = "colossus_crest", .ground_a = 0.26, .ground_col = .a, .spin = 0.35, .col = .a, .col2 = .c, .k = 0.90, .toon = false, .center_shell = .pillar, .center_tex = "entrance_beacon", .center_r = 0.40, .center_h = 6.5, .respect_radius = true },
+            .area = .{
+                .{ .what = .stamp, .at = 0.01, .r = 0, .r_mul = 0.98, .dur = 1.15, .tex = "entrance_crater", .col = .a, .col2 = .b, .k = 1.05, .a = 0.82, .toon = false, .ramp = .mark },
+                .{ .what = .fissure, .at = 0.02, .r = 5.8, .h = 1.1, .dur = 1.05, .col = .a, .k = 1.10, .a = 0.82 },
+                .{ .what = .fissure, .at = 0.03, .r = 5.2, .rot_rel = 1.05, .h = 0.95, .dur = 0.95, .col = .a, .k = 1.05, .a = 0.78 },
+                .{ .what = .fissure, .at = 0.03, .r = 5.2, .rot_rel = -1.05, .h = 0.95, .dur = 0.95, .col = .a, .k = 1.05, .a = 0.78 },
+                .{ .what = .shock, .at = 0.01, .r = 0, .r_mul = 1.02, .dur = 0.42, .col = .a, .k = 0.95, .a = 0.85, .shake = 0.55 },
+                .{ .what = .shell, .at = 0.0, .shell_kind = .pillar, .r = 1.35, .h = 7.5, .dur = 0.42, .tex = "sky_dive_streak", .col = .a, .col2 = .c, .k = 1.18, .a = 0.78, .toon = false },
+                .{ .what = .shell, .at = 0.02, .shell_kind = .dome, .r = 3.6, .h = 2.4, .dur = 0.34, .tex = "wing_gust", .col = .a, .col2 = .c, .k = 1.05, .a = 0.52, .toon = false },
+                .{ .what = .emit, .at = 0.03, .pk = .sliver, .radial = true, .count = 18, .ring_r = 1.8, .speed = .{ 3.8, 8.2 }, .up_vel = 4.0, .grav = 7.0, .s0 = 0.34, .s1 = 0.16, .add = 0, .tex = "petricite_shards", .col = .d, .col2 = .a, .a = 0.90 },
+                .{ .what = .emit, .at = 0.04, .pk = .smoke, .radial = true, .count = 14, .ring_r = 2.2, .speed = .{ 2.4, 5.2 }, .s0 = 0.42, .s1 = 0.80, .add = 0, .tex = "petricite_dust", .col = .d, .col2 = .a, .pal = .sand, .a = 0.58, .ramp = .smoke },
+                .{ .what = .light, .pt = .chest, .r = 8.5, .dur = 0.50, .col = .a, .k = 1.25 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 1.20, .dur = 0.25, .tex = "colossus_hit", .col = .a, .col2 = .c, .k = 1.18, .a = 0.88, .toon = false },
             },
         },
     },
-    .hit = .{ .tex = "colossus_hit", .slash_tex = "wing_gust", .scale = 1.18, .toon = true, .col = .b },
+    .hit = .{ .tex = "colossus_hit", .slash_tex = "wing_gust", .scale = 1.15, .toon = false, .col = .a },
 }

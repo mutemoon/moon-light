@@ -1,87 +1,176 @@
 .{
+    .primary = .aqua,
     .accent = .ice,
     .textures = .{
         .{ .name = "tide_crest", .toon = true, .layers = .{
-            .{ .prim = .{ .wave_crest = .{ .curls = 4, .foam = 0.44, .arch = 0.80, .thick = 0.14 } } },
+            .{ .prim = .{ .wave_crest = .{ .curls = 4, .foam = 0.46, .arch = 0.80, .thick = 0.14 } } },
             .{ .prim = .{ .crescent = .{ .span = 1.15, .radius = 0.82, .thick = 0.24, .fibres = 12 } }, .op = .add, .rot = 0.6, .weight = 0.45 },
         } },
-        .{ .name = "aqua_bubble", .tile_u = true, .toon = true, .layers = .{
-            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.030, .streaks = 10, .base = 0.54, .film = 0.24 } } },
-            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.04, .breaks = 0.12, .inner = 0.62 } }, .op = .max },
+        .{ .name = "aqua_bubble", .tile_u = true, .toon = false, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 0, .streaks = 8, .base = 0.22, .film = 0.26 } } },
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 4, .ny = 3, .sharp = 0.9, .width = 0.06 } }, .op = .add, .weight = 0.28 },
         } },
-        .{ .name = "ebb_swirl", .toon = true, .layers = .{
+        .{ .name = "bubble_prison_ring", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.86, .w = 0.032, .breaks = 0.24, .inner = 0.64 } } },
+            .{ .prim = .{ .wave_crest = .{ .curls = 4, .foam = 0.42, .arch = 0.72, .thick = 0.11 } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "ebb_swirl", .toon = false, .layers = .{
             .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.3, .width = 0.46, .hole = 0.20, .fibres = 16 } } },
             .{ .prim = .{ .wave_crest = .{ .curls = 3, .foam = 0.36, .arch = 0.72, .thick = 0.12 } }, .op = .add, .scale = 0.76, .weight = 0.48 },
         } },
-        .{ .name = "tidal_wall", .tile_u = true, .toon = true, .layers = .{
-            .{ .prim = .{ .wave_crest = .{ .curls = 5, .foam = 0.48, .arch = 0.84, .thick = 0.15 } } },
-            .{ .prim = .{ .veil = .{ .streaks = 14, .base = 0.60, .film = 0.20 } }, .op = .add, .weight = 0.50 },
+        .{ .name = "tidal_wall", .tile_u = true, .toon = false, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 0, .streaks = 14, .base = 0.56, .film = 0.44 } } },
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 8, .ny = 4, .sharp = 1.25, .width = 0.06 } }, .op = .add, .weight = 0.46 },
         } },
-        .{ .name = "tide_mandala", .toon = true, .layers = .{
-            .{ .prim = .{ .lotus = .{ .petals = 6, .open = 0.76, .width = 0.22, .core = 0.20 } } },
-            .{ .prim = .{ .wave_crest = .{ .curls = 3, .foam = 0.38, .arch = 0.74, .thick = 0.13 } }, .op = .add, .rot = 1.05, .weight = 0.52 },
-            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.042, .breaks = 0.20, .ticks = 6 } }, .op = .max },
+        .{ .name = "wave_foam", .tile_u = true, .toon = false, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 0, .streaks = 10, .base = 0.68, .film = 0.24 } } },
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 10, .ny = 3, .sharp = 1.65, .width = 0.05 } }, .op = .add, .weight = 0.54 },
+        } },
+        .{ .name = "orb_glow", .toon = false, .layers = .{
+            .{ .prim = .{ .glow = .{ .power = 1.7, .breakup = 0.16, .wisps = 4 } } },
+        } },
+        .{ .name = "blessing_orb", .toon = false, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.82, .w = 0.048, .breaks = 0.14, .inner = 0.50 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.18, .outer = 0.78, .halo = 0.46 } }, .op = .add, .weight = 0.48 },
+        } },
+        .{ .name = "surge_foam", .toon = false, .layers = .{
+            .{ .prim = .{ .wave_crest = .{ .curls = 3, .foam = 0.48, .arch = 0.78, .thick = 0.15 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.88, .short = 0.42, .width = 0.075, .jag = 0.26 } }, .op = .add, .weight = 0.46 },
+        } },
+        .{ .name = "sea_mist", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.58, .warp = 0.56, .lumps = 4, .thin = 0.72, .rise = 0.22 } } },
+        } },
+        .{ .name = "water_drop", .grid = 2, .variants = true, .toon = false, .layers = .{
+            .{ .prim = .{ .wave_crest = .{ .curls = 2, .foam = 0.34, .arch = 0.76, .thick = 0.16 } } },
         } },
         .{ .name = "ocean_mask", .tile = true, .layers = .{
-            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 6, .ny = 4, .sharp = 1.7, .width = 0.08 } } },
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 5, .ny = 3, .sharp = 0.72, .width = 0.08 } } },
         } },
-        .{ .name = "tide_hit", .toon = true, .layers = .{
+        .{ .name = "tide_hit", .toon = false, .layers = .{
             .{ .prim = .{ .wave_crest = .{ .curls = 3, .foam = 0.46, .arch = 0.78, .thick = 0.15 } } },
             .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.0, .width = 0.44, .hole = 0.18 } }, .op = .add, .weight = 0.45 },
         } },
     },
-    .signature = .{
-        .{ .pt = .chest, .tex = "aqua_bubble", .count = 3, .orbit_r = 0.74, .up = 0.20, .speed = 1.9, .size = 0.26, .spin = 1.1, .col = .b, .toon = true },
+    .live_vfx = .{
+        // Passive Surging Tides: subtle aqua seafoam wisps around haste-buffed allies
+        .{ .on_buffed_allies = true, .when_buff = .ms, .pt = .ground, .up = 0.22, .r = 0.62, .tex = "surge_foam", .col = .a, .col2 = .c, .k = 1.10, .a = 0.45, .emit_pk = .glow, .emit_rate = 10, .emit_size = 0.16, .emit_speed = 0.85, .emit_up = 0.55, .emit_life = .{ 0.18, 0.32 } },
+        // Q Aqua Prison: suspend trapped enemy inside luminous translucent water bubble sphere + soft foam pool
+        .{ .on_marked_enemies = true, .when_buff = .root, .surf_y = 0.72, .freeze_pose = true, .pt = .chest, .shell_kind = .sphere, .r = 1.08, .h = 1.08, .tex = "aqua_bubble", .spin = 0.65, .ink = false, .toon = false, .distort = false, .col = .c, .col2 = .a, .pal = .ice, .pal2 = .aqua, .k = 1.12, .a = 0.36 },
+        .{ .on_marked_enemies = true, .when_buff = .root, .pt = .ground, .decal_kind = .ring, .r = 0.98, .h = 0.05, .col = .a, .pal = .aqua, .k = 1.06, .a = 0.32 },
+        .{ .on_marked_enemies = true, .when_buff = .root, .pt = .ground, .decal_kind = .disc, .tex = "sea_mist", .r = 0.95, .spin = 0.45, .add = 0.22, .col = .a, .pal = .aqua, .k = 1.04, .a = 0.26 },
+        .{ .on_marked_enemies = true, .when_buff = .root, .pt = .chest, .r = 0.82, .tex = "water_drop", .col = .c, .col2 = .a, .k = 1.12, .a = 0.68, .emit_pk = .sliver, .emit_rate = 10, .emit_size = 0.09, .emit_speed = 1.3, .emit_up = 0.75, .emit_grav = 5.5, .emit_life = .{ 0.20, 0.36 } },
+        // E Tidecaller's Blessing: 3 -> 2 -> 1 orbiting luminous water-drop pearls + soft aura halos on Nami or buffed ally
+        .{ .on_buffed_allies = true, .when_buff = .empower, .count_from_dyn_u = 0, .orient_to_target = true, .shell_kind = .sphere, .pt = .chest, .r = 0.68, .h = 0.14, .spin = 2.6, .emit_size = 0.14, .tex = "aqua_bubble", .ink = false, .toon = false, .distort = false, .col = .c, .col2 = .a, .pal = .ice, .pal2 = .aqua, .k = 1.24, .a = 0.85 },
+        .{ .on_buffed_allies = true, .when_buff = .empower, .count_from_dyn_u = 0, .orient_to_target = false, .pt = .chest, .r = 0.68, .spin = 2.6, .emit_size = 0.26, .tex = "orb_glow", .col = .c, .col2 = .a, .pal = .ice, .pal2 = .aqua, .k = 1.18, .a = 0.64 },
+        .{ .on_buffed_allies = true, .when_buff = .empower, .pt = .chest, .r = 0.68, .tex = "water_drop", .col = .c, .col2 = .a, .k = 1.14, .a = 0.65, .emit_pk = .sliver, .emit_rate = 8, .emit_size = 0.07, .emit_speed = 0.9, .emit_up = 0.45, .emit_grav = 3.5, .emit_life = .{ 0.18, 0.32 } },
+        // E / R water slow wisps at slowed enemy's feet
+        .{ .on_marked_enemies = true, .when_buff = .slow, .pt = .ground, .up = 0.16, .r = 0.56, .tex = "sea_mist", .col = .a, .col2 = .c, .pal = .aqua, .pal2 = .ice, .k = 1.04, .a = 0.26, .emit_pk = .sliver, .emit_rate = 6, .emit_size = 0.08, .emit_speed = 0.8, .emit_up = 0.40, .emit_life = .{ 0.16, 0.28 } },
     },
+    .signature = .{},
     .skills = .{
+        // Q: 碧波之牢 (Aqua Prison) — high-arcing luminous water orb + ground ring telegraph -> bubble splash & 1.5s suspension
         .{
             .cast = .{
-                .{ .what = .stamp, .r = 1.0, .r_mul = 0.85, .dur = 0.40, .tex = "tide_mandala", .col = .b, .a = 0.62, .toon = true },
+                .{ .what = .sprite, .pt = .grip, .r = 0.42, .dur = 0.24, .tex = "orb_glow", .col = .c, .col2 = .a, .k = 1.18, .a = 0.84 },
+                .{ .what = .halo, .pt = .grip, .r = 0.66, .dur = 0.24, .col = .b, .k = 1.10 },
             },
-            .field = .{ .tex = "aqua_bubble", .mask = "ocean_mask", .shell_kind = .dome, .ground_tex = "tide_mandala", .h = 2.0, .spin = 1.2, .scroll = .{ 0.9, 0.4 }, .mscale = 1.7, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .c },
-            .area = .{
-                .{ .what = .shell, .shell_kind = .dome, .r = 1.15, .r_mul = 0.85, .h = 1.8, .dur = 0.50, .tex = "aqua_bubble", .mask = "ocean_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.68 },
-                .{ .what = .shock, .r = 2.5, .dur = 0.30, .col = .b, .a = 0.68 },
-                .{ .what = .emit, .pk = .ring, .count = 10, .jitter = 0.45, .speed = .{ 1.8, 4.2 }, .s0 = 0.22, .a = 0.70, .tex = "aqua_bubble", .col = .c, .col2 = .b },
-            },
-        },
-        .{
-            .cast = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.46, .dur = 0.18, .tex = "ebb_swirl", .col = .b, .col2 = .c, .a = 0.72, .toon = true },
-            },
+            .proj = .{ .tex = "aqua_bubble", .shell_kind = .sphere, .follow_arc = true, .fly_h = 0.85, .r = 0.38, .h = 0.38, .spin = 2.8, .ink = false, .toon = false, .distort = false, .col = .c, .col2 = .a, .pal = .ice, .pal2 = .aqua, .k = 1.24, .a = 0.86, .trail_strip = false, .emit_pk = .smoke, .emit_tex = "sea_mist", .emit_count = 4, .emit_span = 0.16, .emit_size = 0.24, .emit_add = 0.55 },
             .release = .{
-                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.35, .h = 0.48, .dur = 0.45, .tex = "ebb_swirl", .col = .b, .col2 = .c, .a = 0.68, .toon = true, .spin = 2.2 },
-                .{ .what = .emit, .pk = .glow, .count = 10, .jitter = 0.40, .speed = .{ 1.8, 4.0 }, .s0 = 0.22, .a = 0.68, .tex = "aqua_bubble", .col = .c, .col2 = .b },
+                .{ .what = .emit, .pt = .grip, .pk = .sliver, .count = 8, .jitter = 0.24, .speed = .{ 1.5, 3.2 }, .up_vel = 1.8, .grav = 6.0, .s0 = 0.10, .s1 = 0.03, .tex = "water_drop", .col = .c, .col2 = .a, .k = 1.15, .a = 0.80 },
+            },
+            .area = .{
+                .{ .what = .stamp, .r = 1.0, .r_mul = 0.92, .dur = 0.36, .tex = "bubble_prison_ring", .col = .a, .col2 = .c, .pal = .aqua, .pal2 = .ice, .k = 1.08, .a = 0.48, .ramp = .mark },
+                .{ .what = .flash, .pt = .ground, .up = 0.42, .r = 1.15, .dur = 0.18, .col = .c, .pal = .ice, .k = 1.22, .a = 0.82 },
+                .{ .what = .shell, .shell_kind = .dome, .r = 1.0, .r_mul = 0.88, .h = 0.85, .dur = 0.24, .tex = "aqua_bubble", .distort = false, .ink = false, .toon = false, .col = .c, .col2 = .a, .pal = .ice, .pal2 = .aqua, .k = 1.12, .a = 0.34 },
+                .{ .what = .shock, .at = 0.02, .r = 1.85, .dur = 0.22, .col = .b, .k = 1.08, .a = 0.46 },
+                .{ .what = .ripple, .at = 0.04, .r = 1.75, .dur = 0.30, .col = .a, .k = 1.06, .a = 0.46 },
+                .{ .what = .emit, .at = 0.02, .pk = .sliver, .radial = true, .count = 16, .jitter = 0.34, .speed = .{ 2.0, 4.5 }, .up_vel = 3.2, .grav = 8.0, .s0 = 0.11, .s1 = 0.03, .tex = "water_drop", .col = .c, .col2 = .a, .k = 1.14, .a = 0.84 },
+                .{ .what = .emit, .at = 0.04, .pk = .smoke, .radial = true, .count = 10, .jitter = 0.34, .speed = .{ 1.2, 2.6 }, .up_vel = 0.90, .s0 = 0.26, .s1 = 0.48, .add = 0, .tex = "sea_mist", .col = .b, .col2 = .a, .k = 1.04, .a = 0.52, .ramp = .smoke },
             },
             .on_hit = .{
-                .{ .what = .stamp, .r = 0.95, .dur = 0.42, .tex = "tide_mandala", .col = .b, .a = 0.64, .toon = true },
-                .{ .what = .emit, .pk = .ring, .count = 8, .jitter = 0.38, .speed = .{ 1.5, 3.8 }, .s0 = 0.18, .a = 0.68, .tex = "aqua_bubble", .col = .c },
+                .{ .what = .sprite, .pt = .chest, .r = 0.62, .dur = 0.20, .tex = "tide_hit", .col = .c, .col2 = .a, .k = 1.16, .a = 0.82 },
+                .{ .what = .emit, .at = 0.01, .pt = .chest, .pk = .sliver, .radial = true, .count = 8, .jitter = 0.22, .speed = .{ 1.6, 3.4 }, .up_vel = 2.2, .grav = 7.5, .s0 = 0.09, .s1 = 0.03, .tex = "water_drop", .col = .c, .col2 = .a, .k = 1.12, .a = 0.78 },
             },
         },
+        // W: 冲击之潮 (Ebb and Flow) — sequential curved water stream bounces alternating emerald heal & aqua splash
         .{
             .cast = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.44, .dur = 0.18, .tex = "aqua_bubble", .col = .b, .a = 0.70, .toon = true },
+                .{ .what = .sprite, .pt = .grip, .r = 0.48, .dur = 0.22, .tex = "ebb_swirl", .col = .a, .col2 = .c, .k = 1.16, .a = 0.84 },
+                .{ .what = .halo, .pt = .grip, .r = 0.66, .dur = 0.22, .col = .b, .k = 1.08 },
             },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.25, .h = 0.42, .dur = 0.48, .tex = "aqua_bubble", .col = .b, .col2 = .c, .a = 0.68, .toon = true, .spin = 1.8 },
-                .{ .what = .stamp, .r = 1.15, .dur = 0.48, .tex = "tide_mandala", .col = .b, .a = 0.58, .toon = true },
-                .{ .what = .emit, .pk = .star, .count = 9, .jitter = 0.40, .speed = .{ 1.6, 3.8 }, .s0 = 0.20, .a = 0.68, .tex = "aqua_bubble", .col = .c },
+            .proj = .{ .tex = "ebb_swirl", .shell_kind = .sphere, .follow_arc = true, .fly_h = 0.95, .r = 0.36, .h = 0.36, .spin = 4.5, .ink = false, .toon = false, .distort = false, .col = .a, .col2 = .c, .k = 1.20, .a = 0.80, .trail_strip = false, .emit_pk = .sliver, .emit_tex = "water_drop", .emit_count = 4, .emit_span = 0.22, .emit_size = 0.16 },
+            .proj_variants = .{
+                .{ .tex = "ebb_swirl", .shell_kind = .sphere, .follow_arc = true, .fly_h = 0.95, .r = 0.36, .h = 0.36, .spin = 4.5, .ink = false, .toon = false, .distort = false, .col = .a, .col2 = .c, .pal = .venom, .pal2 = .aqua, .k = 1.22, .a = 0.82, .trail_strip = false, .emit_pk = .sliver, .emit_tex = "water_drop", .emit_count = 4, .emit_span = 0.22, .emit_size = 0.17 },
+                .{ .tex = "aqua_bubble", .shell_kind = .sphere, .follow_arc = true, .fly_h = 0.95, .r = 0.38, .h = 0.38, .spin = 5.0, .ink = false, .toon = false, .distort = false, .col = .c, .col2 = .a, .pal = .ice, .pal2 = .aqua, .k = 1.24, .a = 0.84, .trail_strip = false, .emit_pk = .sliver, .emit_tex = "water_drop", .emit_count = 5, .emit_span = 0.24, .emit_size = 0.18 },
             },
-        },
-        .{
-            .cast = .{
-                .{ .what = .stamp, .r = 1.8, .fwd = 1.8, .dur = 0.45, .tex = "tide_mandala", .col = .b, .a = 0.62, .toon = true },
-            },
-            .proj = .{ .tex = "tidal_wall", .mask = "ocean_mask", .shell_kind = .curtain, .r = 2.2, .h = 2.6, .spin = 0.4, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 1.8, .trail_l = 2.2 },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .curtain, .r = 2.2, .h = 2.6, .fwd = 1.6, .dur = 0.45, .tex = "tidal_wall", .mask = "ocean_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .c, .a = 0.72, .shake = 0.28 },
-                .{ .what = .emit, .pk = .ring, .count = 14, .fwd = 1.5, .jitter = 0.50, .speed = .{ 2.5, 5.5 }, .s0 = 0.26, .a = 0.72, .tex = "tide_crest", .col = .c, .col2 = .b },
-            },
+            .release = .{},
             .area = .{
-                .{ .what = .stamp, .r = 1.5, .r_mul = 0.70, .dur = 0.60, .tex = "tide_mandala", .col = .b, .a = 0.62, .toon = true },
-                .{ .what = .shock, .r = 2.8, .dur = 0.30, .col = .c, .a = 0.64 },
+                .{ .when_variant = 1, .what = .flash, .pt = .ground, .up = 0.95, .r = 1.15, .dur = 0.22, .col = .a, .pal = .venom, .k = 1.22, .a = 0.86 },
+                .{ .when_variant = 1, .what = .halo, .pt = .ground, .up = 0.95, .r = 1.25, .dur = 0.26, .col = .a, .pal = .sprout, .k = 1.16 },
+                .{ .when_variant = 1, .what = .stamp, .pt = .ground, .r = 0.95, .dur = 0.28, .tex = "ebb_swirl", .col = .a, .col2 = .c, .pal = .venom, .pal2 = .aqua, .k = 1.10, .a = 0.40 },
+                .{ .when_variant = 1, .what = .shell, .shell_kind = .ring_band, .pt = .ground, .up = 0.95, .r = 0.95, .h = 0.34, .dur = 0.24, .tex = "ebb_swirl", .ink = false, .toon = false, .col = .a, .col2 = .c, .pal = .venom, .pal2 = .aqua, .k = 1.14, .a = 0.62, .spin = 2.6 },
+                .{ .when_variant = 1, .what = .emit, .pt = .ground, .up = 0.95, .pk = .sliver, .radial = true, .count = 12, .jitter = 0.26, .speed = .{ 1.5, 3.4 }, .up_vel = 2.2, .grav = 7.0, .s0 = 0.10, .s1 = 0.03, .tex = "water_drop", .col = .a, .col2 = .c, .pal = .venom, .pal2 = .moon, .k = 1.16, .a = 0.82 },
+                .{ .when_variant = 1, .what = .emit, .pt = .ground, .up = 0.95, .pk = .smoke, .radial = true, .count = 8, .jitter = 0.24, .speed = .{ 0.8, 1.6 }, .up_vel = 1.3, .s0 = 0.24, .s1 = 0.42, .tex = "sea_mist", .col = .a, .col2 = .c, .pal = .venom, .pal2 = .aqua, .k = 1.08, .a = 0.56 },
+                .{ .when_variant = 2, .what = .flash, .pt = .ground, .up = 0.95, .r = 1.10, .dur = 0.20, .col = .c, .pal = .ice, .k = 1.22, .a = 0.88 },
+                .{ .when_variant = 2, .what = .sprite, .pt = .ground, .up = 0.95, .r = 0.72, .dur = 0.22, .tex = "surge_foam", .col = .c, .col2 = .a, .pal = .ice, .pal2 = .aqua, .k = 1.16, .a = 0.78 },
+                .{ .when_variant = 2, .what = .shock, .pt = .ground, .r = 1.15, .dur = 0.20, .col = .c, .pal = .ice, .k = 1.12, .a = 0.50 },
+                .{ .when_variant = 2, .what = .emit, .pt = .ground, .up = 0.95, .pk = .sliver, .radial = true, .count = 14, .jitter = 0.28, .speed = .{ 1.8, 4.2 }, .up_vel = 2.6, .grav = 8.0, .s0 = 0.11, .s1 = 0.03, .tex = "water_drop", .col = .c, .col2 = .a, .k = 1.16, .a = 0.84 },
+                .{ .when_variant = 2, .what = .emit, .pt = .ground, .up = 0.95, .pk = .smoke, .radial = true, .count = 8, .jitter = 0.26, .speed = .{ 0.9, 2.2 }, .up_vel = 0.9, .s0 = 0.22, .s1 = 0.40, .add = 0, .tex = "sea_mist", .col = .c, .col2 = .a, .k = 1.05, .a = 0.48, .ramp = .smoke },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.60, .dur = 0.20, .tex = "tide_hit", .col = .c, .col2 = .a, .k = 1.14, .a = 0.80 },
+                .{ .what = .emit, .at = 0.01, .pt = .chest, .pk = .sliver, .radial = true, .count = 8, .jitter = 0.22, .speed = .{ 1.6, 3.4 }, .up_vel = 2.0, .grav = 7.5, .s0 = 0.09, .s1 = 0.03, .tex = "water_drop", .col = .c, .col2 = .a, .k = 1.12, .a = 0.78 },
+            },
+        },
+        // E: 唤潮之佑 (Tidecaller's Blessing) — instant ally/self surge + 3 orbiting pearls + crisp splash on each proc
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.40, .dur = 0.16, .tex = "orb_glow", .col = .b, .col2 = .c, .k = 1.14, .a = 0.82 },
+            },
+            .proj = .{ .tex = "aqua_bubble", .shell_kind = .sphere, .r = 0.22, .h = 0.22, .spin = 4.2, .ink = false, .toon = false, .col = .c, .col2 = .a, .pal = .ice, .pal2 = .aqua, .k = 1.24, .a = 0.90, .trail_w = 0.16, .trail_l = 1.15, .trail_col = .a, .trail_pal = .aqua, .emit_pk = .sliver, .emit_tex = "water_drop", .emit_count = 2, .emit_size = 0.12 },
+            .proj_variants = .{
+                .{ .tex = "aqua_bubble", .shell_kind = .sphere, .r = 0.22, .h = 0.22, .spin = 4.2, .ink = false, .toon = false, .col = .c, .col2 = .a, .pal = .ice, .pal2 = .aqua, .k = 1.24, .a = 0.90, .trail_w = 0.16, .trail_l = 1.15, .trail_col = .a, .trail_pal = .aqua, .emit_pk = .sliver, .emit_tex = "water_drop", .emit_count = 2, .emit_size = 0.12 },
+            },
+            .release = .{},
+            .area = .{
+                .{ .when_variant = 1, .what = .flash, .pt = .ground, .up = 1.00, .r = 0.95, .dur = 0.20, .col = .c, .col2 = .a, .k = 1.20, .a = 0.84 },
+                .{ .when_variant = 1, .what = .shell, .shell_kind = .ring_band, .pt = .ground, .up = 0.95, .r = 1.00, .h = 0.36, .dur = 0.26, .tex = "blessing_orb", .ink = false, .toon = false, .col = .c, .col2 = .a, .k = 1.16, .a = 0.72, .spin = 2.4 },
+                .{ .when_variant = 1, .what = .ripple, .pt = .ground, .r = 1.10, .dur = 0.26, .col = .a, .pal = .aqua, .k = 1.10, .a = 0.50 },
+                .{ .when_variant = 1, .what = .emit, .at = 0.02, .pt = .ground, .up = 0.95, .pk = .sliver, .radial = true, .count = 10, .jitter = 0.24, .speed = .{ 1.3, 3.0 }, .up_vel = 1.8, .grav = 6.5, .s0 = 0.08, .s1 = 0.03, .tex = "water_drop", .col = .c, .col2 = .a, .k = 1.14, .a = 0.80 },
+                .{ .when_variant = 2, .what = .flash, .pt = .ground, .up = 0.95, .r = 0.62, .dur = 0.14, .col = .c, .pal = .ice, .k = 1.18, .a = 0.80 },
+                .{ .when_variant = 2, .what = .sprite, .pt = .ground, .up = 0.95, .r = 0.48, .dur = 0.18, .tex = "tide_hit", .col = .c, .col2 = .a, .k = 1.16, .a = 0.80 },
+                .{ .when_variant = 2, .what = .ripple, .pt = .ground, .r = 0.72, .dur = 0.20, .col = .a, .pal = .aqua, .k = 1.08, .a = 0.42 },
+                .{ .when_variant = 2, .what = .emit, .pt = .ground, .up = 0.95, .pk = .sliver, .radial = true, .count = 8, .jitter = 0.18, .speed = .{ 1.2, 2.8 }, .up_vel = 2.0, .grav = 7.5, .s0 = 0.08, .s1 = 0.02, .tex = "water_drop", .col = .c, .col2 = .a, .k = 1.14, .a = 0.82 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.52, .dur = 0.18, .tex = "tide_hit", .col = .c, .col2 = .a, .k = 1.16, .a = 0.82 },
+                .{ .what = .emit, .at = 0.01, .pt = .chest, .pk = .sliver, .radial = true, .count = 6, .jitter = 0.18, .speed = .{ 1.4, 3.0 }, .up_vel = 1.8, .grav = 7.5, .s0 = 0.08, .s1 = 0.02, .tex = "water_drop", .col = .c, .col2 = .a, .k = 1.12, .a = 0.78 },
+            },
+        },
+        // R: 怒涛之啸 (Tidal Wave) — colossal volumetric curling ocean wave (.wave_barrel) + wide lateral foaming wake & mist
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 1.6, .dur = 0.48, .tex = "surge_foam", .col = .a, .col2 = .c, .k = 1.06, .a = 0.40 },
+                .{ .what = .halo, .pt = .grip, .r = 0.80, .dur = 0.48, .col = .b, .k = 1.12 },
+                .{ .what = .emit, .at = 0.10, .pt = .ground, .pk = .smoke, .radial = true, .count = 10, .jitter = 0.9, .speed = .{ 1.0, 2.4 }, .up_vel = 0.9, .s0 = 0.45, .s1 = 0.85, .add = 0.25, .tex = "sea_mist", .col = .c, .col2 = .a, .pal = .ice, .pal2 = .aqua, .k = 1.06, .a = 0.56, .ramp = .smoke },
+                .{ .what = .light, .pt = .ground, .up = 1.2, .r = 6.0, .dur = 0.50, .col = .b, .k = 1.18 },
+            },
+            .proj = .{ .tex = "tidal_wall", .mask = "ocean_mask", .shell_kind = .wave_barrel, .fly_h = 0.0, .r = 2.55, .h = 1.75, .spin = 0.0, .ink = false, .toon = false, .distort = false, .col = .a, .col2 = .c, .pal = .aqua, .pal2 = .ice, .k = 1.16, .a = 0.80, .trail_strip = false, .emit_pk = .sliver, .emit_tex = "water_drop", .emit_count = 12, .emit_span = 2.45, .emit_size = 0.20, .emit_add = 0.80 },
+            .proj_variants = .{
+                .{ .tex = "wave_foam", .mask = "ocean_mask", .shell_kind = .wave_barrel, .fly_h = 0.0, .r = 2.52, .h = 1.80, .spin = 0.0, .ink = false, .toon = false, .distort = false, .col = .c, .col2 = .a, .pal = .ice, .pal2 = .aqua, .k = 1.20, .a = 0.56, .trail_strip = false, .emit_pk = .smoke, .emit_tex = "sea_mist", .emit_count = 16, .emit_span = 2.45, .emit_size = 0.92, .emit_add = 0.30 },
+            },
+            .release = .{
+                .{ .what = .flash, .pt = .ground, .fwd = 1.0, .up = 0.9, .r = 2.2, .dur = 0.24, .col = .c, .pal = .ice, .k = 1.20, .a = 0.78 },
+                .{ .what = .emit, .at = 0.02, .pk = .sliver, .count = 24, .fwd = 1.0, .jitter = 1.8, .speed = .{ 3.0, 6.2 }, .up_vel = 3.0, .grav = 7.5, .s0 = 0.15, .s1 = 0.04, .tex = "water_drop", .col = .c, .col2 = .a, .k = 1.16, .a = 0.84 },
+                .{ .what = .emit, .at = 0.03, .pk = .smoke, .count = 18, .fwd = 1.1, .jitter = 2.0, .speed = .{ 1.8, 4.2 }, .up_vel = 1.1, .s0 = 0.68, .s1 = 1.05, .add = 0.30, .tex = "sea_mist", .col = .c, .col2 = .a, .pal = .ice, .pal2 = .aqua, .k = 1.08, .a = 0.70, .ramp = .smoke },
+                .{ .what = .light, .pt = .ground, .fwd = 1.8, .up = 1.4, .r = 8.0, .dur = 0.48, .col = .b, .k = 1.2 },
+            },
+            .area = .{},
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.88, .dur = 0.24, .tex = "tide_hit", .col = .c, .col2 = .a, .k = 1.20, .a = 0.86 },
+                .{ .what = .emit, .at = 0.01, .pt = .chest, .pk = .sliver, .radial = true, .count = 14, .jitter = 0.30, .speed = .{ 2.0, 4.6 }, .up_vel = 2.6, .grav = 8.0, .s0 = 0.12, .s1 = 0.03, .tex = "water_drop", .col = .c, .col2 = .a, .k = 1.16, .a = 0.84 },
             },
         },
     },
-    .hit = .{ .tex = "tide_hit", .slash_tex = "tide_crest", .scale = 1.08, .toon = true, .col = .b },
+    .hit = .{ .tex = "tide_hit", .slash_tex = "tide_crest", .scale = 1.10, .toon = false, .col = .a },
 }

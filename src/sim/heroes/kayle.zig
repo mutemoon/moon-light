@@ -130,9 +130,13 @@ const base_hero_radius: f32 = 65.0;
 // u[2]: Q rank snapshot (1..5)
 // u[3]: R rank snapshot (1..3)
 // u[4]: R explosion guard (1 while R AoE circleHit runs)
+// u[5]: E pending basic-attack impact variant (0 = none, 1 = pre-11 bolt, 2 = 11+ AoE splash)
+// u[6]: R final-buildup light-pillar flag (1 in last 0.62s of self-R)
+// u[7]: Q windup telegraph emitted guard (0/1)
 // f[0]: E active remaining time
 // f[1]: Q projectile active window
 // f[2]: R invulnerability remaining time
+// f[3]: E pending AoE splash damage snapshot
 // ent[0]: R protected ally hero
 
 fn bonusAd(h: *const c.comp.Hero, st: c.data.Stats) f32 {
@@ -241,8 +245,10 @@ fn finishR(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const target_ally = d.ent[0];
     const rank = d.u[3];
     d.f[2] = 0;
+    d.u[6] = 0;
     d.ent[0] = .none;
 
+    g.fields.clearSlot(g, e, 3);
     clearAllyRShield(g, e, target_ally);
 
     const center = if (!target_ally.isNone() and g.aliveUnit(target_ally) != null)
@@ -260,6 +266,26 @@ fn finishR(g: *Game, e: Entity, h: *c.comp.Hero) void {
 
 pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const d = c.dyn(h);
+
+    if (h.cast.slot == 0) {
+        if (d.u[7] == 0) {
+            d.u[7] = 1;
+            const my_pos = c.posOf(g, e);
+            const q_dir = c.dirTo(my_pos, h.cast.at);
+            g.fx(my_pos, .{
+                .kind = .telegraph_rect,
+                .dur = h.cast.t + c.dt,
+                .radius = q_range,
+                .width = q_width,
+                .dir = q_dir.angle(),
+                .to = my_pos.add(q_dir.mul(q_range)),
+                .team = c.teamOf(g, e),
+                .color = def.abilities[0].color,
+            });
+        }
+    } else {
+        d.u[7] = 0;
+    }
 
     if (h.level >= 16) {
         d.stacks.count = 5;
@@ -289,7 +315,10 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
 
     if (d.f[2] > 0) {
         d.f[2] -= c.dt;
+        d.u[6] = if (d.f[2] > 0 and d.f[2] <= 0.62 and d.ent[0].eql(e)) 1 else 0;
         if (d.f[2] <= 0) finishR(g, e, h);
+    } else {
+        d.u[6] = 0;
     }
 }
 
@@ -324,8 +353,20 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *c.comp.Hero, target: Entity) c
     const d = c.dynConst(h);
     const st = if (g.w.get(e, .stats)) |s| s.* else c.data.Stats{};
     var magic = ePassiveDmg(h, st);
-    if (d.u[0] == 1) magic += eExecDmg(g, d.u[1], st, target);
-    return .{ .magic_bonus = magic };
+    if (d.u[0] == 1) {
+        magic += eExecDmg(g, d.u[1], st, target);
+        return .{
+            .magic_bonus = magic,
+            .hit_style = .arc_slash,
+            .vfx_slot = 2,
+            .vfx_variant = if (h.level >= 11) @as(u8, 2) else @as(u8, 1),
+        };
+    }
+    return .{
+        .magic_bonus = magic,
+        .vfx_slot = if (h.level >= 6) @as(u8, 2) else @as(u8, 255),
+        .vfx_variant = 0,
+    };
 }
 
 pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
@@ -360,6 +401,9 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
             .dtype = .magic,
             .flags = .{ .ability = true, .proc = true },
             .pierce = true,
+            .ability = &def.abilities[2],
+            .vfx_slot = 2,
+            .vfx_variant = 3,
             .color = def.color,
             .size = 32.0,
         });
@@ -367,14 +411,13 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
 
     if (d.u[0] == 1) {
         var splash = ePassiveDmg(h, st) + eExecDmg(g, d.u[1], st, target);
+        if (h.level >= 11 and splash > 0 and st.crit > 0 and g.prng.random().float(f32) < st.crit) {
+            splash *= 1.75 + st.crit_dmg;
+        }
+        d.f[3] = if (h.level >= 11) splash else 0;
+        d.u[5] = if (h.level >= 11) 2 else 1;
         d.u[0] = 0;
         d.f[0] = 0;
-        if (h.level >= 11 and splash > 0) {
-            if (st.crit > 0 and g.prng.random().float(f32) < st.crit) {
-                splash *= 1.75 + st.crit_dmg;
-            }
-            _ = c.circleHit(g, e, c.posOf(g, target), e_splash_radius, &def.abilities[2], splash, .none, 0, 0, .{ .exclude = target });
-        }
     }
 }
 
@@ -384,8 +427,27 @@ pub fn blocksDamage(_: *const Game, dst: Entity, h: *const c.comp.Hero, _: Entit
 }
 
 pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *c.comp.Hero, tu: *const c.comp.Unit, _: f32, flags: c.comp.DamageFlags) void {
+    const d = c.dyn(h);
+    if (flags.basic and !flags.proc and d.u[5] > 0) {
+        const ev = d.u[5];
+        const splash = d.f[3];
+        d.u[5] = 0;
+        d.f[3] = 0;
+        const dst_pos = c.posOf(g, dst);
+        const hit_dir = c.dirTo(c.posOf(g, src), dst_pos).angle();
+        if (ev >= 2 and splash > 0 and !tu.kind.structure()) {
+            _ = c.circleHit(g, src, dst_pos, e_splash_radius, &def.abilities[2], splash, .none, 0, 0, .{ .exclude = dst });
+        }
+        g.emit(.{ .area = .{
+            .p = dst_pos,
+            .dir = hit_dir,
+            .radius = if (ev >= 2) e_splash_radius else 120.0,
+            .a = &def.abilities[2],
+            .src = src,
+            .variant = ev,
+        } });
+    }
     if (tu.kind.structure() or !flags.ability or flags.proc) return;
-    const d = c.dynConst(h);
     if (d.u[4] != 0 or d.f[1] <= 0) return;
 
     const slow_amt = 0.25 + 0.05 * @as(f32, @floatFromInt(d.u[2] -| 1));
@@ -410,7 +472,14 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *c.comp.Hero, tu: *c
 
 pub fn onDeath(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const d = c.dyn(h);
-    if (d.f[2] > 0) clearAllyRShield(g, e, d.ent[0]);
+    if (d.f[2] > 0) {
+        clearAllyRShield(g, e, d.ent[0]);
+        g.fields.clearSlot(g, e, 3);
+    }
+    d.u[5] = 0;
+    d.u[6] = 0;
+    d.u[7] = 0;
+    d.f[3] = 0;
     if (g.w.get(e, .unit)) |u| u.radius = base_hero_radius;
 }
 
@@ -420,6 +489,8 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     const h = ctx.h;
     const d = c.dyn(h);
     const rank = ctx.spell.rank;
+    const my_pos = c.posOf(g, e);
+    const my_team = c.teamOf(g, e);
 
     switch (ctx.spell.origin_slot) {
         0 => {
@@ -433,12 +504,21 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const ms_pct = 0.24 + 0.04 * @as(f32, @floatFromInt(rank -| 1)) + 0.08 * (ctx.stats.ap / 100.0);
 
             _ = c.effect.healUnit(g, e, e, heal_amt);
-            if (g.w.get(e, .buffs)) |sb| sb.add(.{ .kind = .ms, .value = ms_pct, .time = w_ms_dur });
+            if (g.w.get(e, .buffs)) |sb| sb.add(.{ .kind = .ms, .value = ms_pct, .time = w_ms_dur, .src = e });
+            g.emit(.{ .area = .{ .p = my_pos, .dir = 0, .radius = 120.0, .a = &def.abilities[1], .src = e } });
 
             const ally = findWAlly(g, e, ctx.cursor);
             if (!ally.isNone()) {
                 _ = c.effect.healUnit(g, e, ally, heal_amt);
-                if (g.w.get(ally, .buffs)) |ab| ab.add(.{ .kind = .ms, .value = ms_pct, .time = w_ms_dur });
+                if (g.w.get(ally, .buffs)) |ab| ab.add(.{ .kind = .ms, .value = ms_pct, .time = w_ms_dur, .src = e });
+                const ally_pos = c.posOf(g, ally);
+                g.fields.clearSlot(g, e, 1);
+                if (g.fields.spawnTether(e, ally, my_team, my_pos, w_range + 250.0, 0.28, 0, .magic)) |tidx| {
+                    g.fields.list[tidx].slot = 1;
+                    g.fields.list[tidx].resolve_pull = false;
+                    g.fields.list[tidx].follow_owner = true;
+                }
+                g.emit(.{ .area = .{ .p = ally_pos, .dir = c.dirTo(my_pos, ally_pos).angle(), .radius = 120.0, .a = &def.abilities[1], .src = e } });
             }
         },
         2 => {
@@ -446,6 +526,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.u[1] = rank;
             d.f[0] = e_buff_dur;
             if (g.w.get(e, .attack)) |at| {
+                at.proj_speed = ranged_proj_speed;
                 at.cd = 0;
                 at.windup = 0;
             }
@@ -456,6 +537,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.ent[0] = ally;
             d.f[2] = r_dur;
             d.u[3] = rank;
+            d.u[6] = 0;
             if (!ally.eql(e)) {
                 c.effect.shieldUnit(g, ally, 999999.0, r_dur);
                 if (g.w.get(ally, .buffs)) |ab| {
@@ -466,6 +548,20 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                         }
                     }
                 }
+            }
+            const ally_pos = c.posOf(g, ally);
+            g.fields.clearSlot(g, e, 3);
+            g.fx(ally_pos, .{
+                .kind = .telegraph_ring,
+                .dur = r_dur,
+                .radius = r_radius,
+                .team = my_team,
+                .color = ctx.spell.def.color,
+            });
+            if (g.fields.spawnGroundZone(e, my_team, ally_pos, r_radius, r_dur, 0, 0, .magic)) |idx| {
+                g.fields.list[idx].slot = 3;
+                g.fields.list[idx].follow_target = true;
+                g.fields.list[idx].target = ally;
             }
         },
         else => {},
@@ -569,7 +665,15 @@ test "kayle Q deals magic damage, slows, and shreds 15% armor and MR" {
     const foe_mr0 = g.w.get(foe, .stats).?.mr;
 
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6900, .y = 7000 } } });
-    c.runSim(g, 0.65);
+    c.runSim(g, 0.08);
+    var saw_q_tele = false;
+    var fq_q = g.w.query(&.{.fx});
+    while (fq_q.next()) |fr| {
+        const fx = fr.get(.fx);
+        if (fx.kind == .telegraph_rect and fx.radius == q_range and fx.width == q_width) saw_q_tele = true;
+    }
+    try std.testing.expect(saw_q_tele);
+    c.runSim(g, 0.57);
 
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0 - 80);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
@@ -605,6 +709,12 @@ test "kayle W heals and hastes self plus lowest-HP ally in range" {
     try std.testing.expect(p_hp.hp > p_before + 100);
     try std.testing.expect(a_hp.hp > a_before + 100);
     try std.testing.expect(g.w.get(ally, .stats).?.ms > a_ms0 + 50);
+
+    var saw_w_tether = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .tether and f.slot == 1 and f.owner.eql(p) and f.target.eql(ally) and !f.resolve_pull) saw_w_tether = true;
+    }
+    try std.testing.expect(saw_w_tether);
 }
 
 test "kayle E adds missing-HP execute magic damage and Aflame AoE splash" {
@@ -630,6 +740,11 @@ test "kayle E adds missing-HP execute magic damage and Aflame AoE splash" {
     const extra_before = g.w.get(extra, .health).?.hp;
 
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6400, .y = 7000 } } });
+    c.runSim(g, 0.05);
+    const mod_e = modifyBasicAttack(g, p, g.w.get(p, .hero).?, foe);
+    try std.testing.expectEqual(@as(u8, 2), mod_e.vfx_slot);
+    try std.testing.expectEqual(@as(u8, 2), mod_e.vfx_variant);
+
     g.command(p, .{ .attack = foe });
     c.runSim(g, 0.7);
     g.command(p, .stop);
@@ -659,7 +774,23 @@ test "kayle R grants 2.5s invulnerability then deals AoE magic damage" {
 
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 6400, .y = 7000 } } });
     g.command(foe, .{ .attack = p });
-    c.runSim(g, 2.0);
+    c.runSim(g, 0.1);
+
+    var saw_r_tele = false;
+    var fq_r = g.w.query(&.{.fx});
+    while (fq_r.next()) |fr| {
+        const fx = fr.get(.fx);
+        if (fx.kind == .telegraph_ring and fx.radius == r_radius) saw_r_tele = true;
+    }
+    try std.testing.expect(saw_r_tele);
+
+    var saw_r_field = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.slot == 3 and f.owner.eql(p) and f.follow_target) saw_r_field = true;
+    }
+    try std.testing.expect(saw_r_field);
+
+    c.runSim(g, 1.9);
     g.command(foe, .stop);
 
     // Invulnerable for 2.5s: Kayle takes zero damage from enemy attacks.

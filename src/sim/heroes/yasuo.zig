@@ -132,7 +132,9 @@ const e_target_cd_base: f32 = 6.0;
 const qe_radius: f32 = 260.0;
 const wind_wall_half_width: f32 = 210.0;
 const wind_wall_dur: f32 = 4.0;
+const r_air_dur: f32 = 0.90;
 const r_armor_pen_dur: f32 = 15.0;
+const e_mark_val: f32 = 22.0;
 
 pub fn manaCost(_: *const comp.Hero, _: u8) f32 {
     return 0;
@@ -140,6 +142,24 @@ pub fn manaCost(_: *const comp.Hero, _: u8) f32 {
 
 pub fn canCastDuringDash(_: *const comp.Hero, slot: u8) bool {
     return slot == 0;
+}
+
+pub fn castWindup(h: *const comp.Hero, slot: u8) ?f32 {
+    if (slot != 0) return null;
+    const d = c.dynConst(h);
+    if (d.u[1] == 1) return 0.04;
+    return if (d.f[9] > 0) d.f[9] else null;
+}
+
+pub fn castVariant(h: *const comp.Hero, slot: u8) u8 {
+    if (slot != 0) return 0;
+    const d = c.dynConst(h);
+    const qe = d.u[1] == 1;
+    const storm = d.stacks.count >= 2;
+    if (qe and storm) return 3;
+    if (qe) return 2;
+    if (storm) return 1;
+    return 0;
 }
 
 pub fn stats(h: *const comp.Hero, s: *data.Stats) void {
@@ -156,6 +176,7 @@ pub fn stats(h: *const comp.Hero, s: *data.Stats) void {
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const d = c.dyn(h);
     d.stacks.tick(c.dt);
+    d.u[4] = @intCast(@min(d.stacks.count, 2));
 
     if (d.f[1] > 0) d.f[1] = @max(0, d.f[1] - c.dt);
     if (d.f[2] > 0) d.f[2] = @max(0, d.f[2] - c.dt);
@@ -173,6 +194,29 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     }
 
     const pos = c.posOf(g, e);
+    if (h.cast.slot == 0 and h.cast.t > 0) {
+        if (d.u[5] == 0) {
+            d.u[5] = 1;
+            const team = c.teamOf(g, e);
+            if (d.u[1] == 1) {
+                g.fx(pos, .{ .kind = .telegraph_ring, .dur = @max(0.12, h.cast.t + c.dt), .radius = qe_radius, .team = team, .color = def.abilities[0].color });
+            } else if (d.stacks.count >= 2) {
+                const dir = c.dirTo(pos, h.cast.at);
+                g.fx(pos, .{ .kind = .telegraph_rect, .dur = h.cast.t + c.dt, .radius = q3_tornado_ability.range, .width = q3_tornado_ability.radius, .dir = dir.angle(), .to = pos.add(dir.mul(q3_tornado_ability.range)), .team = team, .color = def.abilities[0].color });
+            } else {
+                const dir = c.dirTo(pos, h.cast.at);
+                g.fx(pos, .{ .kind = .telegraph_rect, .dur = h.cast.t + c.dt, .radius = def.abilities[0].range, .width = def.abilities[0].radius, .dir = dir.angle(), .to = pos.add(dir.mul(def.abilities[0].range)), .team = team, .color = def.abilities[0].color });
+            }
+        }
+    } else {
+        d.u[5] = 0;
+    }
+
+    if (d.f[10] > 0) {
+        d.f[10] = @max(0, d.f[10] - c.dt);
+        if (d.f[10] <= 0) resolveLastBreathSlam(g, e, h);
+    }
+
     if (d.u[0] == 0) {
         d.u[0] = 1;
         d.pt[0] = pos;
@@ -203,10 +247,12 @@ pub fn onAbilityCast(g: *Game, e: Entity, h: *comp.Hero, slot: u8) void {
         const q_cd = 4.0 - (4.0 - 1.33) * t;
         h.cd[0] = q_cd;
         h.cd_max[0] = q_cd;
+        d.f[9] = 0.26 - 0.12 * t;
 
         const dashing = if (g.w.get(e, .mover)) |m| m.dash_t > 0 else false;
         d.u[1] = if (dashing or d.f[1] > 0) 1 else 0;
         d.f[1] = 0;
+        d.u[5] = 0;
     }
 }
 
@@ -236,10 +282,11 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.u[1] = 0;
 
             const is_tornado = d.stacks.count >= 2;
+            const variant: u8 = if (qe_active and is_tornado) 3 else if (qe_active) 2 else if (is_tornado) 1 else 0;
             if (is_tornado) {
                 _ = d.stacks.consume(2);
                 if (qe_active) {
-                    g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = qe_radius, .a = a, .src = e } });
+                    g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = qe_radius, .a = a, .src = e, .variant = variant } });
                     _ = strikeQCircle(g, e, pos, qe_radius, a, q_dmg, is_crit, .knockup, 0.9);
                 } else {
                     const dir = c.dirTo(pos, ctx.cursor);
@@ -262,21 +309,24 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     });
                 }
             } else if (qe_active) {
-                g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = qe_radius, .a = a, .src = e } });
+                g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = qe_radius, .a = a, .src = e, .variant = variant } });
                 const hits = strikeQCircle(g, e, pos, qe_radius, a, q_dmg, is_crit, .none, 0);
                 if (hits > 0) _ = d.stacks.add(2, q_storm_dur);
             } else {
                 const dir = c.dirTo(pos, ctx.cursor);
-                g.emit(.{ .area = .{ .p = pos.add(dir.mul(a.range * 0.5)), .dir = dir.angle(), .radius = 160, .a = a, .src = e } });
+                g.emit(.{ .area = .{ .p = pos.add(dir.mul(a.range * 0.5)), .dir = dir.angle(), .radius = 160, .a = a, .src = e, .variant = variant } });
                 const list = c.effect.queryRect(g, e, team, pos, dir.angle(), a.range, a.radius, .{});
                 const hits = strikeQList(g, e, list, a, q_dmg, is_crit, .none, 0);
                 if (hits > 0) _ = d.stacks.add(2, q_storm_dur);
             }
+            d.u[4] = @intCast(@min(d.stacks.count, 2));
         },
         1 => {
             const dir = c.dirTo(pos, ctx.cursor);
             const center = pos.add(dir.mul(140.0));
-            _ = g.fields.spawnWindWall(e, team, center, dir.angle(), wind_wall_half_width, wind_wall_dur);
+            if (g.fields.spawnWindWall(e, team, center, dir.angle(), wind_wall_half_width, wind_wall_dur)) |idx| {
+                g.fields.list[idx].slot = 1;
+            }
             g.emit(.{ .area = .{ .p = center, .dir = dir.angle(), .radius = wind_wall_half_width, .a = a, .src = e } });
         },
         2 => {
@@ -285,6 +335,9 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
             const rank_cd = @max(4.0, e_target_cd_base - 0.5 * @as(f32, @floatFromInt(ctx.spell.rank -| 1)));
             markTargetCd(h, tgt, rank_cd);
+            if (g.w.get(tgt, .buffs)) |bf| {
+                bf.add(.{ .kind = .stats, .value = e_mark_val, .time = rank_cd, .dur = rank_cd, .src = e });
+            }
 
             const tp = c.posOf(g, tgt);
             const dir = c.dirTo(pos, tp);
@@ -324,10 +377,16 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             for (heroes.slice()) |dst| {
                 const airborne = if (g.w.get(dst, .buffs)) |b| b.has(.knockup) else false;
                 if (!airborne and !dst.eql(tgt)) continue;
-                _ = c.effect.applyCc(g, e, dst, .knockup, 1.0, 0);
-                g.hit(.{ .src = e, .dst = dst, .amount = ctx.dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = a.style });
+                _ = c.effect.applyCc(g, e, dst, .knockup, 1.05, 0);
             }
-            g.emit(.{ .area = .{ .p = tp, .dir = 0, .radius = a.radius, .a = a, .src = e } });
+
+            const blink_dir = c.dirTo(blink_p, tp).angle();
+            g.fx(tp, .{ .kind = .telegraph_ring, .dur = r_air_dur, .radius = a.radius, .team = team, .color = a.color });
+            g.emit(.{ .area = .{ .p = tp, .dir = blink_dir, .radius = a.radius, .a = a, .src = e, .variant = 0 } });
+            h.cast_lock = r_air_dur;
+            d.f[10] = r_air_dur;
+            d.f[11] = ctx.dmg;
+            d.pt[1] = tp;
 
             d.f[0] = flow_max;
             h.mp = flow_max;
@@ -335,6 +394,25 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         },
         else => {},
     }
+}
+
+fn resolveLastBreathSlam(g: *Game, e: Entity, h: *comp.Hero) void {
+    const d = c.dyn(h);
+    const slam_dmg = d.f[11];
+    d.f[11] = 0;
+    if (slam_dmg <= 0) return;
+
+    const a = &def.abilities[3];
+    const tp = d.pt[1];
+    const team = c.teamOf(g, e);
+    const face = if (g.w.get(e, .pos)) |p| p.face else 0;
+    const heroes = c.effect.queryCircle(g, e, team, tp, a.radius, .{ .heroes_only = true });
+    for (heroes.slice()) |dst| {
+        const airborne = if (g.w.get(dst, .buffs)) |b| b.has(.knockup) else false;
+        if (!airborne) continue;
+        g.hit(.{ .src = e, .dst = dst, .amount = slam_dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = a.style });
+    }
+    g.emit(.{ .area = .{ .p = tp, .dir = face, .radius = a.radius, .a = a, .src = e, .variant = 1 } });
 }
 
 pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, _: *const comp.Health) bool {
@@ -489,13 +567,74 @@ test "yasuo kit" {
     const enemy = g.heroes[1][0];
     g.teleport(enemy, pos.add(.{ .x = 260, .y = 0 }));
 
+    // W Wind Wall spawns on field slot 1
     g.command(p, .{ .cast = .{ .slot = 1, .at = pos.add(.{ .x = 260, .y = 0 }) } });
     c.runSim(g, 0.2);
+    var saw_wall_slot1 = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .block_proj and f.owner.eql(p) and f.slot == 1) saw_wall_slot1 = true;
+    }
+    try std.testing.expect(saw_wall_slot1);
+
+    // E dashes through enemy, applies target-cooldown marker buff, then E-Q emits telegraph_ring
     g.command(p, .{ .cast = .{ .slot = 2, .at = pos.add(.{ .x = 260, .y = 0 }) } });
-    c.runSim(g, 0.1);
+    c.runSim(g, 0.05);
+    var saw_e_mark = false;
+    if (g.w.get(enemy, .buffs)) |bf| {
+        for (bf.list) |bx| if (bx.kind == .stats and @abs(bx.value - e_mark_val) < 0.02) {
+            saw_e_mark = true;
+        };
+    }
+    try std.testing.expect(saw_e_mark);
+
     g.command(p, .{ .cast = .{ .slot = 0, .at = pos.add(.{ .x = 260, .y = 0 }) } });
+    c.runSim(g, c.dt * 2);
+    var saw_eq_ring = false;
+    var fq0 = g.w.query(&.{ .fx });
+    while (fq0.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring) {
+        saw_eq_ring = true;
+    };
+    try std.testing.expect(saw_eq_ring);
     c.runSim(g, 0.5);
 
     const h = g.w.get(p, .hero).?;
     try std.testing.expect(c.dynConst(h).stacks.count >= 1);
+
+    // Q2 emits telegraph_rect and reaches 2 Gathering Storm stacks
+    h.cd[0] = 0;
+    const ep = c.posOf(g, enemy);
+    g.command(p, .{ .cast = .{ .slot = 0, .at = ep } });
+    c.runSim(g, c.dt * 2);
+    var saw_q_rect = false;
+    var fq1 = g.w.query(&.{ .fx });
+    while (fq1.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect) {
+        saw_q_rect = true;
+    };
+    try std.testing.expect(saw_q_rect);
+    c.runSim(g, 0.5);
+    try std.testing.expectEqual(@as(u16, 2), c.dynConst(h).stacks.count);
+    try std.testing.expectEqual(@as(u8, 2), c.dynConst(h).u[4]);
+
+    // Q3 fires tornado and knocks up enemy, enabling R mid-air suspension + slam detonation
+    h.cd[0] = 0;
+    g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, enemy) } });
+    c.runSim(g, 0.6);
+    try std.testing.expect(g.w.get(enemy, .buffs).?.has(.knockup));
+
+    const hp_before_r = g.w.get(enemy, .health).?.hp;
+    g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, enemy) } });
+    c.runSim(g, 0.2);
+    try std.testing.expect(c.dynConst(h).f[10] > 0);
+    try std.testing.expect(c.dynConst(h).f[2] > 0);
+    try std.testing.expectEqual(flow_max, c.dynConst(h).f[0]);
+    var saw_r_ring = false;
+    var fq2 = g.w.query(&.{ .fx });
+    while (fq2.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring and fr.get(.fx).radius == def.abilities[3].radius) {
+        saw_r_ring = true;
+    };
+    try std.testing.expect(saw_r_ring);
+
+    c.runSim(g, 0.9);
+    try std.testing.expectEqual(@as(f32, 0), c.dynConst(h).f[10]);
+    try std.testing.expect(g.w.get(enemy, .health).?.hp < hp_before_r);
 }

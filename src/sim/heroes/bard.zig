@@ -9,6 +9,7 @@ const Game = c.Game;
 const Entity = c.Entity;
 const Vec2 = c.Vec2;
 const dt = c.dt;
+const style = @import("../../style.zig");
 
 const chime_spawn_interval: f32 = 30.0;
 const chime_dur: f32 = 600.0;
@@ -54,6 +55,8 @@ const tag_q_bolt: u8 = 93;
 const tag_shrine: u8 = 94;
 const tag_e_tunnel: u8 = 95;
 const tag_r_flight: u8 = 96;
+const tag_q_tether_flight: u8 = 97;
+const tag_q_tether_stun: u8 = 98;
 
 // dyn.u slots:
 // u[0]: chimes collected (0..255)
@@ -262,6 +265,7 @@ fn spawnChime(g: *Game, e: Entity, team: u8, around: Vec2) void {
         if (g.nav.walkable(cand)) {
             if (g.fields.spawnGroundZone(e, team, cand, chime_collect_radius, chime_dur, 0, 0, .magic)) |idx| {
                 g.fields.list[idx].tag = tag_chime;
+                g.fields.list[idx].no_vfx = true;
             }
             return;
         }
@@ -368,6 +372,29 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
     if (g.w.get(src, .buffs)) |b| addMarker(b, src, tag_combat_recent, 2.0);
 }
 
+fn killQProj(g: *Game, proj_e: Entity) void {
+    if (!proj_e.isNone() and g.w.get(proj_e, .proj) != null) g.w.kill(proj_e);
+}
+
+fn syncQProj(g: *Game, proj_e: Entity, p: Vec2, face: f32) void {
+    if (!proj_e.isNone() and g.w.get(proj_e, .proj) != null) {
+        if (g.w.get(proj_e, .pos)) |pp| {
+            pp.prev = pp.p;
+            pp.p = p;
+            pp.face = face;
+        }
+    }
+}
+
+fn findQTether(g: *Game, owner: Entity, first: Entity, tag: u8) ?*c.field.Field {
+    for (&g.fields.list) |*tf| {
+        if (tf.kind == .tether and tf.owner.eql(owner) and tf.slot == 0 and tf.tag == tag and tf.anchor_ent.eql(first) and tf.left > 0) {
+            return tf;
+        }
+    }
+    return null;
+}
+
 pub fn special(ctx: c.kit_api.CastCtx) void {
     const g = ctx.g;
     const e = ctx.e;
@@ -380,14 +407,35 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             // Q: Cosmic Binding
             const dir = c.dirTo(pos, ctx.cursor);
             const start = pos.add(dir.mul(u.radius));
+            const vis_proj = c.projectile.spawnLinear(g, .{
+                .src = e,
+                .team = u.team,
+                .start = start,
+                .dir = dir,
+                .speed = 0,
+                .range = 9999.0,
+                .width = q_half_width,
+                .dmg = 0,
+                .dtype = .magic,
+                .no_collide = true,
+                .blockable = false,
+                .reflectable = false,
+                .ability = &def.abilities[0],
+                .color = style.gold,
+                .size = 48,
+            });
             if (g.fields.spawnGroundZone(e, u.team, start, @floatFromInt(ctx.spell.rank), 2.0, 0, ctx.dmg, .magic)) |idx| {
                 g.fields.list[idx].tag = tag_q_bolt;
+                g.fields.list[idx].slot = 0;
+                g.fields.list[idx].no_vfx = true;
                 g.fields.list[idx].p2 = dir;
                 g.fields.list[idx].arm_t = q_range;
                 g.fields.list[idx].half_width = q_half_width;
                 g.fields.list[idx].target = .none;
+                g.fields.list[idx].anchor_ent = vis_proj;
+            } else {
+                killQProj(g, vis_proj);
             }
-            g.fx(start, .{ .kind = .arrow, .dur = 0.25, .radius = q_half_width, .color = ctx.spell.def.color, .to = start.add(dir.mul(q_range)) });
         },
         1 => {
             // W: Caretaker's Shrine
@@ -409,31 +457,59 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const ms_bonus = 0.20 + 0.025 * @as(f32, @floatFromInt(ri)) + 0.0006 * ctx.stats.ap;
             if (g.fields.spawnGroundZone(e, u.team, dst, w_shrine_radius, 100000.0, 0, 0, .magic)) |idx| {
                 g.fields.list[idx].tag = tag_shrine;
+                g.fields.list[idx].slot = 1;
+                g.fields.list[idx].charge_dur = w_charge_time;
                 g.fields.list[idx].heal = min_heal;
                 g.fields.list[idx].arm_t = ms_bonus;
             }
-            g.fx(dst, .{ .kind = .ring, .dur = 0.35, .radius = w_shrine_radius, .color = ctx.spell.def.color });
+            g.emit(.{ .area = .{ .p = dst, .dir = 0, .radius = w_shrine_radius, .a = &def.abilities[1], .src = e, .variant = 2 } });
         },
         2 => {
             // E: Magical Journey
             const tun = findTunnel(g, pos, ctx.cursor) orelse return;
             if (g.fields.spawnGroundZone(e, u.team, tun.entry, e_portal_radius, e_dur, 0, 0, .magic)) |idx| {
                 g.fields.list[idx].tag = tag_e_tunnel;
+                g.fields.list[idx].shape = .segment;
+                g.fields.list[idx].slot = 2;
+                g.fields.list[idx].half_width = e_portal_radius;
                 g.fields.list[idx].p2 = tun.exit;
             }
-            g.fx(tun.entry, .{ .kind = .beam, .dur = e_dur, .radius = e_portal_radius, .color = ctx.spell.def.color, .to = tun.exit });
+            g.emit(.{ .area = .{ .p = tun.entry, .dir = tun.exit.sub(tun.entry).angle(), .radius = e_portal_radius, .a = &def.abilities[2], .src = e } });
         },
         3 => {
             // R: Tempered Fate
             const delta = ctx.cursor.sub(pos);
+            const dir = c.dirTo(pos, ctx.cursor);
             const len = @min(delta.len(), r_range);
-            const dst = pos.add(delta.norm().mul(len));
-            const flight_t = @max(0.45, len / 2200.0);
+            const dst = pos.add(dir.mul(len));
+            const flight_t = @max(0.65, len / 2200.0);
             if (g.fields.spawnGroundZone(e, u.team, dst, r_radius, flight_t + 0.15, 0, 0, .magic)) |idx| {
                 g.fields.list[idx].tag = tag_r_flight;
+                g.fields.list[idx].slot = 3;
+                g.fields.list[idx].no_vfx = true;
                 g.fields.list[idx].p2 = pos;
             }
-            g.fx(pos, .{ .kind = .arrow, .dur = flight_t, .radius = r_radius, .color = ctx.spell.def.color, .to = dst });
+            g.fx(dst, .{ .kind = .telegraph_ring, .dur = flight_t, .radius = r_radius, .team = u.team, .color = style.gold });
+            if (len > 10.0) {
+                _ = c.projectile.spawnLinear(g, .{
+                    .src = e,
+                    .team = u.team,
+                    .start = pos,
+                    .dir = dir,
+                    .speed = len / flight_t,
+                    .range = len,
+                    .width = 40,
+                    .dmg = 0,
+                    .dtype = .magic,
+                    .no_collide = true,
+                    .blockable = false,
+                    .reflectable = false,
+                    .arc_h = 4.2,
+                    .ability = &def.abilities[3],
+                    .color = style.gold,
+                    .size = 56,
+                });
+            }
         },
         else => {},
     }
@@ -447,6 +523,10 @@ fn stepQBolt(g: *Game, e: Entity, f: *c.field.Field) void {
 
     if (g.fields.checkProjectile(f.team, from, next_p, q_half_width)) |hit| {
         if (hit.kind == .block_proj or hit.kind == .intercept_first_proj) {
+            if (!f.target.isNone()) {
+                if (findQTether(g, e, f.target, tag_q_tether_flight)) |tf| tf.* = .{};
+            }
+            killQProj(g, f.anchor_ent);
             f.* = .{};
             return;
         }
@@ -468,22 +548,49 @@ fn stepQBolt(g: *Game, e: Entity, f: *c.field.Field) void {
             }
         }
         if (!first.isNone()) {
+            const fp = c.posOf(g, first);
             g.hit(.{ .src = e, .dst = first, .amount = f.dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = def.abilities[0].style });
             _ = c.effect.applyCc(g, e, first, .slow, cc_dur, q_slow_amt);
             f.target = first;
-            f.p = c.posOf(g, first);
+            f.p = fp;
             f.arm_t = q_tether_range;
+            syncQProj(g, f.anchor_ent, fp, f.p2.angle());
+            if (!f.anchor_ent.isNone()) if (g.w.get(f.anchor_ent, .proj)) |pr| {
+                pr.vfx_variant = 1;
+            };
+            g.emit(.{ .area = .{ .p = fp, .dir = f.p2.angle(), .radius = 85, .a = &def.abilities[0], .src = e, .variant = 0 } });
+            if (g.fields.spawnTether(e, .none, f.team, fp, 0, 1.0, 0, .magic)) |tidx| {
+                g.fields.list[tidx].slot = 0;
+                g.fields.list[tidx].tag = tag_q_tether_flight;
+                g.fields.list[tidx].anchor_ent = first;
+                g.fields.list[tidx].static_target = true;
+                g.fields.list[tidx].resolve_pull = false;
+                g.fields.list[tidx].p2 = fp;
+            }
             return;
         }
         f.p = next_p;
         f.arm_t -= step;
-        if (f.arm_t <= 0) f.* = .{};
+        syncQProj(g, f.anchor_ent, next_p, f.p2.angle());
+        if (f.arm_t <= 0) {
+            killQProj(g, f.anchor_ent);
+            f.* = .{};
+        }
     } else {
         // Stage 2: continue 300 units behind primary target; stun if hitting terrain or second enemy
         if (!g.nav.walkable(next_p)) {
             if (g.aliveUnit(f.target) != null) {
                 _ = c.effect.applyCc(g, e, f.target, .stun, cc_dur, 0);
+                g.emit(.{ .area = .{ .p = c.posOf(g, f.target), .dir = f.p2.angle(), .radius = 95, .a = &def.abilities[0], .src = e, .variant = 1 } });
             }
+            g.emit(.{ .area = .{ .p = next_p, .dir = f.p2.angle() + std.math.pi, .radius = 85, .a = &def.abilities[0], .src = e, .variant = 1 } });
+            if (findQTether(g, e, f.target, tag_q_tether_flight)) |tf| {
+                tf.tag = tag_q_tether_stun;
+                tf.p2 = next_p;
+                tf.dur = cc_dur;
+                tf.left = cc_dur;
+            }
+            killQProj(g, f.anchor_ent);
             f.* = .{};
             return;
         }
@@ -503,22 +610,45 @@ fn stepQBolt(g: *Game, e: Entity, f: *c.field.Field) void {
             }
         }
         if (!second.isNone()) {
+            const sp = c.posOf(g, second);
             g.hit(.{ .src = e, .dst = second, .amount = f.dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = def.abilities[0].style });
             _ = c.effect.applyCc(g, e, second, .stun, cc_dur, 0);
+            g.emit(.{ .area = .{ .p = sp, .dir = f.p2.angle() + std.math.pi, .radius = 95, .a = &def.abilities[0], .src = e, .variant = 1 } });
             if (g.aliveUnit(f.target) != null) {
                 _ = c.effect.applyCc(g, e, f.target, .stun, cc_dur, 0);
+                g.emit(.{ .area = .{ .p = c.posOf(g, f.target), .dir = f.p2.angle(), .radius = 95, .a = &def.abilities[0], .src = e, .variant = 1 } });
             }
+            if (findQTether(g, e, f.target, tag_q_tether_flight)) |tf| {
+                tf.tag = tag_q_tether_stun;
+                tf.target = second;
+                tf.static_target = false;
+                tf.dur = cc_dur;
+                tf.left = cc_dur;
+            }
+            killQProj(g, f.anchor_ent);
             f.* = .{};
             return;
         }
         f.p = next_p;
         f.arm_t -= step;
-        if (f.arm_t <= 0) f.* = .{};
+        syncQProj(g, f.anchor_ent, next_p, f.p2.angle());
+        if (findQTether(g, e, f.target, tag_q_tether_flight)) |tf| {
+            tf.p2 = next_p;
+        }
+        if (f.arm_t <= 0) {
+            if (findQTether(g, e, f.target, tag_q_tether_flight)) |tf| tf.* = .{};
+            killQProj(g, f.anchor_ent);
+            f.* = .{};
+        }
     }
 }
 
 fn stepShrine(g: *Game, e: Entity, f: *c.field.Field) void {
     const elapsed = f.dur - f.left;
+    if (elapsed >= w_charge_time and f.tick_acc == 0) {
+        f.tick_acc = 1.0;
+        g.emit(.{ .area = .{ .p = f.p, .dir = 0, .radius = w_shrine_radius, .a = &def.abilities[1], .src = e, .variant = 1 } });
+    }
     if (elapsed <= w_vision_dur) {
         var rq = g.w.query(&.{ .unit, .pos });
         while (rq.next()) |r| {
@@ -548,7 +678,7 @@ fn stepShrine(g: *Game, e: Entity, f: *c.field.Field) void {
             if (g.w.get(ally, .buffs)) |ab| {
                 ab.add(.{ .kind = .ms, .value = f.arm_t, .time = 1.0, .dur = 1.0, .src = e });
             }
-            g.fx(f.p, .{ .kind = .burst, .dur = 0.3, .radius = 90, .color = def.abilities[1].color });
+            g.emit(.{ .area = .{ .p = f.p, .dir = 0, .radius = 95, .a = &def.abilities[1], .src = e, .variant = 0 } });
             f.* = .{};
             return;
         }
@@ -567,7 +697,7 @@ fn stepTunnel(g: *Game, e: Entity, f: *const c.field.Field) void {
             if (c.posOf(g, he).dist(f.p) <= f.radius) {
                 const spd = if (hu.team == f.team) e_ally_speed else e_enemy_speed;
                 const dist = c.posOf(g, he).dist(f.p2);
-                if (c.effect.dashUnit(g, he, .{ .cursor = f.p2, .range = dist + 10.0, .speed = spd, .wall_mode = .free })) {
+                if (c.effect.dashUnit(g, he, .{ .cursor = f.p2, .range = dist + 10.0, .speed = spd, .wall_mode = .free, .hide_body = true, .surf_y = 0.55 })) {
                     addMarker(hb, e, tag_e_cd, 1.5);
                     if (hu.team != f.team) hu.reveal = @max(hu.reveal, 1.5);
                 }
@@ -577,7 +707,7 @@ fn stepTunnel(g: *Game, e: Entity, f: *const c.field.Field) void {
 }
 
 fn landTemperedFate(g: *Game, e: Entity, team: u8, center: Vec2) void {
-    g.fx(center, .{ .kind = .ring, .dur = 0.5, .radius = r_radius, .color = def.abilities[3].color });
+    g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = r_radius, .a = &def.abilities[3], .src = e } });
     var q = g.w.query(&.{ .unit, .pos, .health });
     while (q.next()) |r| {
         const ru = r.get(.unit);
@@ -611,6 +741,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         h.kit.dyn.u[1] = 1;
         if (g.fields.spawnGroundZone(e, u.team, pos, 10, 0.5, 0, 0, .magic)) |idx| {
             g.fields.list[idx].tag = tag_chime_spawner;
+            g.fields.list[idx].no_vfx = true;
         }
     }
 
@@ -743,9 +874,23 @@ test "bard: meeps + chimes, Q two-target & wall stun, W shrine heal/destroy, E t
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp_before_q);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
     try std.testing.expect(g.w.get(m, .buffs).?.has(.stun));
+    var saw_q_tether = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .tether and f.slot == 0 and f.tag == tag_q_tether_stun and f.left > 0) saw_q_tether = true;
+    }
+    try std.testing.expect(saw_q_tether);
 
-    // 3. W Caretaker's Shrine: heals injured Bard and grants MS
+    // 3. W Caretaker's Shrine: charge_dur set on placement, heals injured Bard and grants MS
     c.runSim(g, 2.0);
+    h.mp = g.w.get(p, .stats).?.mp;
+    g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 5900, .y = 7000 } } });
+    c.runSim(g, 0.35);
+    var saw_shrine_charge = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.slot == 1 and f.tag == tag_shrine and f.left > 0 and f.charge_dur == w_charge_time) saw_shrine_charge = true;
+    }
+    try std.testing.expect(saw_shrine_charge);
+    c.runSim(g, 0.55);
     g.w.get(p, .health).?.hp -= 400;
     const p_hp_before_w = g.w.get(p, .health).?.hp;
     h.mp = g.w.get(p, .stats).?.mp;
@@ -754,13 +899,20 @@ test "bard: meeps + chimes, Q two-target & wall stun, W shrine heal/destroy, E t
     try std.testing.expect(g.w.get(p, .health).?.hp > p_hp_before_w);
     try std.testing.expect(g.w.get(p, .buffs).?.has(.ms));
 
-    // 4. R Tempered Fate: stasis on enemy & ally & dragon
+    // 4. R Tempered Fate: telegraph_ring in flight, then stasis on enemy & ally & dragon
     const dragon = g.spawnMonster(.dragon, .{ .x = 7400, .y = 7000 }, 0, 10);
     g.teleport(foe, .{ .x = 7350, .y = 7000 });
     g.tick();
     h.mp = g.w.get(p, .stats).?.mp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 7380, .y = 7000 } } });
-    c.runSim(g, 0.9);
+    c.runSim(g, 0.1);
+    var saw_r_telegraph = false;
+    var fq_r = g.w.query(&.{.fx});
+    while (fq_r.next()) |r| if (r.get(.fx).kind == .telegraph_ring and r.get(.fx).radius == r_radius) {
+        saw_r_telegraph = true;
+    };
+    try std.testing.expect(saw_r_telegraph);
+    c.runSim(g, 0.85);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stasis));
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
     try std.testing.expect(g.w.get(dragon, .buffs).?.has(.stasis));
@@ -783,7 +935,7 @@ test "bard: meeps + chimes, Q two-target & wall stun, W shrine heal/destroy, E t
         c.runSim(g, 0.5);
         var has_tunnel = false;
         for (g.fields.list) |f| {
-            if (f.kind == .ground_zone and f.tag == tag_e_tunnel and f.left > 0) has_tunnel = true;
+            if (f.kind == .ground_zone and f.tag == tag_e_tunnel and f.slot == 2 and f.shape == .segment and f.left > 0) has_tunnel = true;
         }
         try std.testing.expect(has_tunnel);
     }

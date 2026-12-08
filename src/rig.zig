@@ -179,6 +179,7 @@ pub const Out = struct {
     skin: [sk.count]Mat4,
     /// World-space points effects attach to.
     head: Vec3, // weapon head
+    skull: Vec3,
     grip: Vec3,
     off_head: Vec3,
     off_grip: Vec3,
@@ -311,6 +312,7 @@ pub fn solveEx(hero: usize, root: Mat4, p: Pose, l: Loose, tip_r: V, tip_l: V) O
     var out: Out = undefined;
     for (0..sk.count) |i| out.skin[i] = w[i].mul(Mat4.translate(-piv[i][0], -piv[i][1], -piv[i][2]));
     out.head = pt(w[B.i(.weapon)], v(tip_r));
+    out.skull = pt(w[B.i(.head)], .init(0, 0.22, 0));
     out.grip = pt(w[B.i(.weapon)], .{});
     out.off_head = pt(w[B.i(.offhand)], v(tip_l));
     out.off_grip = pt(w[B.i(.offhand)], .{});

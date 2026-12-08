@@ -1,5 +1,6 @@
 //! Zed (劫) — The Master of Shadows: energy assassin with shadow clones, swaps, and Death Mark.
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 const data = c.data;
 const comp = c.comp;
 const Game = c.Game;
@@ -10,6 +11,7 @@ const q_range: f32 = 925;
 const q_speed: f32 = 1700;
 const q_width: f32 = 50;
 const w_range: f32 = 650;
+const w_speed: f32 = 2500;
 const w_ttl: f32 = 5.0;
 const e_radius: f32 = 315;
 const e_w_cd_refund: f32 = 2.0;
@@ -19,6 +21,7 @@ const r_mark_dur: f32 = 3.0;
 const r_shadow_ttl: f32 = 6.0;
 const passive_cd: f32 = 10.0;
 const q_window_dur: f32 = 0.8;
+const death_mark_tag: f32 = 814.0;
 
 // dyn layout:
 // f[0..4] : Passive Contempt for the Weak per-enemy-hero cooldown (slot 0..4)
@@ -27,16 +30,21 @@ const q_window_dur: f32 = 0.8;
 // f[7]    : R Death Mark active timer (3.0s)
 // f[8]    : R Death Mark accumulated damage
 // f[9]    : Non-hero Passive cooldown timer
+// f[10]   : W Living Shadow missile travel timer
+// f[11]   : R Death Mark pre-pop lock flash emitted flag (0/1)
 // u[0]    : W2 swap used flag (0 = available while W shadow alive, 1 = used)
 // u[1]    : R2 swap used flag (0 = available while R shadow alive, 1 = used)
 // u[2]    : E cast overlap-refunded flag
 // u[3]    : Q hero-hit bitmask for current cast (bits 0..4)
 // u[4]    : Q overlap-refunded flag for current cast
 // u[5]    : Set to 1 on the tick E resolves so damageSystem skips E hits during Q overlap tracking
+// u[6]    : Q windup telegraph emitted flag
+// u[7]    : W Living Shadow missile in-flight flag
 // ent[0]  : W Living Shadow clone entity
 // ent[1]  : R Death Mark Shadow clone entity
 // ent[2]  : R Death Mark target entity
 // ent[3]  : Q non-hero first-hit entity
+// pt[0]   : W Living Shadow landing destination
 
 pub const def: data.HeroDef = .{
     .name = "Zed",
@@ -156,8 +164,8 @@ fn shadowSlotReady(g: *const Game, shadow: Entity, swapped: u8) bool {
     return swapped == 0 and !shadow.isNone() and g.w.get(shadow, .unit) != null and g.w.get(shadow, .unit).?.alive;
 }
 
-fn spawnShadow(g: *Game, owner: Entity, team: u8, pos: Vec2, ttl: f32, tag: u8) Entity {
-    return c.summon.spawn(g, .{
+fn spawnShadow(g: *Game, owner: Entity, team: u8, pos: Vec2, face: f32, ttl: f32, tag: u8) Entity {
+    const sh = c.summon.spawn(g, .{
         .owner = owner,
         .team = team,
         .kind = .clone,
@@ -175,6 +183,8 @@ fn spawnShadow(g: *Game, owner: Entity, team: u8, pos: Vec2, ttl: f32, tag: u8) 
         .untargetable = true,
         .tag = tag,
     });
+    if (g.w.get(sh, .pos)) |sp| sp.face = face;
+    return sh;
 }
 
 fn killShadow(g: *Game, slot_ent: *Entity) void {
@@ -184,7 +194,7 @@ fn killShadow(g: *Game, slot_ent: *Entity) void {
     slot_ent.* = .none;
 }
 
-fn swapWithShadow(g: *Game, e: Entity, shadow: Entity) bool {
+fn swapWithShadow(g: *Game, e: Entity, shadow: Entity, slot: u8, variant: u8) bool {
     if (g.aliveUnit(shadow) == null) return false;
     const my_pos = g.w.get(e, .pos) orelse return false;
     const sh_pos = g.w.get(shadow, .pos) orelse return false;
@@ -195,8 +205,10 @@ fn swapWithShadow(g: *Game, e: Entity, shadow: Entity) bool {
     sh_pos.p = old_p;
     sh_pos.prev = old_p;
     if (g.w.get(e, .mover)) |m| c.movement.stop(m);
-    g.flash(old_p, e, .blink);
-    g.flash(target_p, e, .blink);
+    const swap_dir = c.dirTo(old_p, target_p).angle();
+    const ab = &def.abilities[slot];
+    g.emit(.{ .area = .{ .p = old_p, .dir = swap_dir, .radius = 120, .a = ab, .src = e, .variant = variant } });
+    g.emit(.{ .area = .{ .p = target_p, .dir = swap_dir, .radius = 120, .a = ab, .src = e, .variant = variant } });
     return true;
 }
 
@@ -242,6 +254,10 @@ pub fn modifyBasicAttack(g: *Game, _: Entity, h: *comp.Hero, target: Entity) c.k
 }
 
 pub fn canCast(g: *Game, e: Entity, h: *const comp.Hero, slot: u8, cursor: ?Vec2) bool {
+    if (slot == 1) {
+        const d = c.dynConst(h);
+        if (d.u[7] != 0) return false;
+    }
     if (slot == 3) {
         const d = c.dynConst(h);
         if (d.f[6] <= 0 and shadowSlotReady(g, d.ent[1], d.u[1])) return true;
@@ -258,13 +274,13 @@ pub fn canCast(g: *Game, e: Entity, h: *const comp.Hero, slot: u8, cursor: ?Vec2
 pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, _: Vec2) bool {
     const d = c.dyn(h);
     if (slot == 1 and shadowSlotReady(g, d.ent[0], d.u[0])) {
-        if (swapWithShadow(g, e, d.ent[0])) {
+        if (swapWithShadow(g, e, d.ent[0], 1, 2)) {
             d.u[0] = 1;
             return true;
         }
     }
     if (slot == 3 and d.f[6] <= 0 and shadowSlotReady(g, d.ent[1], d.u[1])) {
-        if (swapWithShadow(g, e, d.ent[1])) {
+        if (swapWithShadow(g, e, d.ent[1], 3, 4)) {
             d.u[1] = 1;
             return true;
         }
@@ -281,6 +297,59 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     }
     if (d.f[9] > 0) d.f[9] = @max(0.0, d.f[9] - c.dt);
     if (d.f[5] > 0) d.f[5] = @max(0.0, d.f[5] - c.dt);
+
+    // Emit linear telegraph during Q windup from Zed and active shadows.
+    if (h.cast.slot == 0 and h.cast.t > 0) {
+        if (d.u[6] == 0) {
+            d.u[6] = 1;
+            const my_p = c.posOf(g, e);
+            const q_dir = c.dirTo(my_p, h.cast.at);
+            const dur = h.cast.t + c.dt;
+            g.fx(my_p, .{
+                .kind = .telegraph_rect,
+                .dur = dur,
+                .radius = q_range,
+                .width = q_width,
+                .dir = q_dir.angle(),
+                .to = my_p.add(q_dir.mul(q_range)),
+                .team = c.teamOf(g, e),
+                .color = style.vfx_pal.blood,
+            });
+            for (activeShadows(g, h)) |sh| {
+                if (sh.isNone()) continue;
+                const sp = c.posOf(g, sh);
+                const sd = c.dirTo(sp, h.cast.at);
+                if (g.w.get(sh, .pos)) |ps| ps.face = sd.angle();
+                g.fx(sp, .{
+                    .kind = .telegraph_rect,
+                    .dur = dur,
+                    .radius = q_range,
+                    .width = q_width,
+                    .dir = sd.angle(),
+                    .to = sp.add(sd.mul(q_range)),
+                    .team = c.teamOf(g, e),
+                    .color = style.vfx_pal.blood,
+                });
+            }
+        }
+    } else {
+        d.u[6] = 0;
+    }
+
+    // W Living Shadow missile arrival -> spawn clone at destination.
+    if (d.u[7] != 0) {
+        d.f[10] -= c.dt;
+        if (d.f[10] <= 0) {
+            d.u[7] = 0;
+            d.f[10] = 0;
+            const team = c.teamOf(g, e);
+            const cast_dir = c.dirTo(c.posOf(g, e), d.pt[0]).angle();
+            killShadow(g, &d.ent[0]);
+            d.ent[0] = spawnShadow(g, e, team, d.pt[0], cast_dir, w_ttl, 1);
+            d.u[0] = 0;
+            g.emit(.{ .area = .{ .p = d.pt[0], .dir = cast_dir, .radius = 120, .a = &def.abilities[1], .src = e, .variant = 1 } });
+        }
+    }
 
     // Keep shadows stationary and clear any follower orders spawned by summon.system.
     for ([2]*Entity{ &d.ent[0], &d.ent[1] }) |sh_ptr| {
@@ -313,10 +382,16 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                 if (g.w.get(e, .mover)) |m| c.movement.stop(m);
                 d.f[7] = r_mark_dur;
                 d.f[8] = 0;
+                d.f[11] = 0;
+                if (g.w.get(tgt, .buffs)) |bf| {
+                    bf.add(.{ .kind = .stats, .value = death_mark_tag, .time = r_mark_dur, .dur = r_mark_dur, .src = e });
+                }
+                g.emit(.{ .area = .{ .p = tp, .dir = dir.angle(), .radius = 140, .a = &def.abilities[3], .src = e, .variant = 2 } });
             } else {
                 d.ent[2] = .none;
                 d.f[7] = 0;
                 d.f[8] = 0;
+                d.f[11] = 0;
             }
         }
     }
@@ -327,20 +402,26 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         if (tgt.isNone() or g.aliveUnit(tgt) == null) {
             d.f[7] = 0;
             d.f[8] = 0;
+            d.f[11] = 0;
             d.ent[2] = .none;
         } else {
             d.f[7] -= c.dt;
+            if (d.f[7] > 0 and d.f[7] <= 0.15 and d.f[11] == 0) {
+                d.f[11] = 1;
+                g.emit(.{ .area = .{ .p = c.posOf(g, tgt), .dir = 0, .radius = 120, .a = &def.abilities[3], .src = e, .variant = 5 } });
+            }
             if (d.f[7] <= 0) {
                 d.f[7] = 0;
                 const stored = d.f[8];
                 d.f[8] = 0;
+                d.f[11] = 0;
                 d.ent[2] = .none;
                 const st = g.w.get(e, .stats).?.*;
                 const r_idx = c.rankIdx(h.rank[3], 3);
                 const store_pct: f32 = 0.30 + 0.125 * @as(f32, @floatFromInt(r_idx));
                 const pop_dmg = st.ad + stored * store_pct;
                 const a = &def.abilities[3];
-                g.emit(.{ .area = .{ .p = c.posOf(g, tgt), .dir = 0, .radius = 120, .a = a, .src = e } });
+                g.emit(.{ .area = .{ .p = c.posOf(g, tgt), .dir = 0, .radius = 120, .a = a, .src = e, .variant = 3 } });
                 g.hit(.{ .src = e, .dst = tgt, .amount = pop_dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .ult_burst });
             }
         }
@@ -400,6 +481,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 if (sh.isNone()) continue;
                 const sp = c.posOf(g, sh);
                 const dir = c.dirTo(sp, ctx.cursor);
+                if (g.w.get(sh, .pos)) |ps| ps.face = dir.angle();
                 _ = c.projectile.spawnLinear(g, .{
                     .src = e,
                     .team = u.team,
@@ -413,17 +495,46 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     .pierce = true,
                     .ability = a,
                     .color = a.color,
+                    .vfx_slot = 0,
                 });
             }
         },
         1 => {
-            // W: Living Shadow at cursor (clamped to w_range).
+            // W: Launch fast Living Shadow missile toward cursor (clamped to w_range).
             killShadow(g, &d.ent[0]);
             const delta = ctx.cursor.sub(my_pos);
             const dist = @min(delta.len(), w_range);
-            const spawn_p = my_pos.add(c.dirTo(my_pos, ctx.cursor).mul(dist));
-            d.ent[0] = spawnShadow(g, e, u.team, spawn_p, w_ttl, 1);
+            const dir = c.dirTo(my_pos, ctx.cursor);
+            const spawn_p = c.kits.clampPos(g, e, g.nav.snap(my_pos.add(dir.mul(dist))));
+            const fly_dist = spawn_p.dist(my_pos);
+            const fly_dur = fly_dist / w_speed;
             d.u[0] = 0;
+            if (fly_dur > c.dt * 1.5) {
+                _ = c.projectile.spawnLinear(g, .{
+                    .src = e,
+                    .team = u.team,
+                    .start = my_pos,
+                    .dir = c.dirTo(my_pos, spawn_p),
+                    .speed = w_speed,
+                    .range = fly_dist,
+                    .width = 45,
+                    .dmg = 0,
+                    .blockable = false,
+                    .reflectable = false,
+                    .no_collide = true,
+                    .ability = a,
+                    .color = a.color,
+                    .vfx_slot = 1,
+                });
+                d.pt[0] = spawn_p;
+                d.f[10] = fly_dur;
+                d.u[7] = 1;
+            } else {
+                d.u[7] = 0;
+                d.f[10] = 0;
+                d.ent[0] = spawnShadow(g, e, u.team, spawn_p, dir.angle(), w_ttl, 1);
+                g.emit(.{ .area = .{ .p = spawn_p, .dir = dir.angle(), .radius = 120, .a = a, .src = e, .variant = 1 } });
+            }
         },
         2 => {
             // E: Shadow Slash around Zed and every active shadow.
@@ -435,7 +546,8 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             var hit_buf: [32]Entity = @splat(.none);
             var hit_n: usize = 0;
 
-            g.emit(.{ .area = .{ .p = my_pos, .dir = 0, .radius = e_radius, .a = a, .src = e } });
+            const my_face = if (g.w.get(e, .pos)) |ps| ps.face else 0;
+            g.emit(.{ .area = .{ .p = my_pos, .dir = my_face, .radius = e_radius, .a = a, .src = e } });
             const self_hits = c.effect.queryCircle(g, e, u.team, my_pos, e_radius, .{});
             for (self_hits.slice()) |dst| {
                 g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = a.style });
@@ -451,7 +563,8 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             for (activeShadows(g, h)) |sh| {
                 if (sh.isNone()) continue;
                 const sp = c.posOf(g, sh);
-                g.emit(.{ .area = .{ .p = sp, .dir = 0, .radius = e_radius, .a = a, .src = e } });
+                const sh_face = if (g.w.get(sh, .pos)) |ps| ps.face else my_face;
+                g.emit(.{ .area = .{ .p = sp, .dir = sh_face, .radius = e_radius, .a = a, .src = e } });
                 const sh_hits = c.effect.queryCircle(g, e, u.team, sp, e_radius, .{});
                 for (sh_hits.slice()) |dst| {
                     _ = c.effect.applyCc(g, e, dst, .slow, 1.5, slow_amt);
@@ -482,13 +595,17 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 h.cd[3] = 0;
                 return;
             }
+            const tp = c.posOf(g, tgt);
+            const r_dir = c.dirTo(my_pos, tp).angle();
             killShadow(g, &d.ent[1]);
-            d.ent[1] = spawnShadow(g, e, u.team, my_pos, r_shadow_ttl, 2);
+            d.ent[1] = spawnShadow(g, e, u.team, my_pos, r_dir, r_shadow_ttl, 2);
             d.u[1] = 0;
             d.ent[2] = tgt;
             d.f[6] = r_dash_dur;
             d.f[7] = 0;
             d.f[8] = 0;
+            d.f[11] = 0;
+            g.emit(.{ .area = .{ .p = tp, .dir = r_dir, .radius = 140, .a = a, .src = e, .variant = 1 } });
         },
         else => {},
     }
@@ -508,7 +625,7 @@ pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slo
             }
         },
         1 => {
-            if (!d.ent[0].isNone()) return false;
+            if (!d.ent[0].isNone() or d.u[7] != 0) return false;
             if (dist <= w_range * 1.15) {
                 g.command(e, .{ .cast = .{ .slot = 1, .at = tp } });
                 return true;
@@ -547,41 +664,115 @@ test "zed kit" {
 
     const p = g.player;
     const foe = g.heroes[1][0];
+    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
     const start = c.posOf(g, p);
     const foe_pos = start.add(.{ .x = 400, .y = 0 });
     g.teleport(foe, foe_pos);
+    g.tick();
 
     const h = g.w.get(p, .hero).?;
     try c.std.testing.expectEqual(@as(f32, 200), g.w.get(p, .stats).?.mp);
 
-    // W1 spawns untargetable clone; W2 swaps positions.
+    // W1 launches shadow missile and spawns untargetable clone on arrival; W2 swaps positions.
     const w_pos = start.add(.{ .x = 300, .y = 0 });
+    g.events.clearRetainingCapacity();
     g.command(p, .{ .cast = .{ .slot = 1, .at = w_pos } });
-    c.runSim(g, 0.2);
+    c.runSim(g, 0.25);
     const w_shadow = h.kit.dyn.ent[0];
     try c.std.testing.expect(!w_shadow.isNone());
     try c.std.testing.expect(c.kits.untargetable(g, w_shadow));
+    var saw_w_arrive = false;
+    for (g.events.items) |ev| switch (ev) {
+        .area => |ar| if (c.std.mem.eql(u8, ar.a.name, def.abilities[1].name) and ar.variant == 1) {
+            saw_w_arrive = true;
+        },
+        else => {},
+    };
+    try c.std.testing.expect(saw_w_arrive);
 
-    // Q + E fire from both Zed and Shadow, refunding energy on overlap.
+    // Q emits telegraph_rect during windup and fires from both Zed and Shadow.
     h.mp = 120;
     g.command(p, .{ .cast = .{ .slot = 0, .at = foe_pos } });
-    c.runSim(g, 0.5);
+    c.runSim(g, 0.05);
+    var saw_q_telegraph = false;
+    var fq = g.w.query(&.{ .fx });
+    while (fq.next()) |fr| {
+        if (fr.get(.fx).kind == .telegraph_rect and fr.get(.fx).width == q_width) saw_q_telegraph = true;
+    }
+    try c.std.testing.expect(saw_q_telegraph);
+    c.runSim(g, 0.45);
+
+    // E emits area from both Zed and Shadow.
+    g.events.clearRetainingCapacity();
     g.command(p, .{ .cast = .{ .slot = 2, .at = foe_pos } });
     c.runSim(g, 0.2);
+    var e_areas: usize = 0;
+    for (g.events.items) |ev| switch (ev) {
+        .area => |ar| if (c.std.mem.eql(u8, ar.a.name, def.abilities[2].name)) {
+            e_areas += 1;
+        },
+        else => {},
+    };
+    try c.std.testing.expectEqual(@as(usize, 2), e_areas);
 
-    // W2 recast swaps Zed with W Shadow.
+    // W2 recast swaps Zed with W Shadow and emits swap bursts.
+    g.events.clearRetainingCapacity();
     g.command(p, .{ .cast = .{ .slot = 1, .at = w_pos } });
     try c.std.testing.expect(c.posOf(g, p).dist(start) > 200);
+    var w_swap_areas: usize = 0;
+    for (g.events.items) |ev| switch (ev) {
+        .area => |ar| if (c.std.mem.eql(u8, ar.a.name, def.abilities[1].name) and ar.variant == 2) {
+            w_swap_areas += 1;
+        },
+        else => {},
+    };
+    try c.std.testing.expectEqual(@as(usize, 2), w_swap_areas);
 
-    // R Death Mark grants brief untargetability, spawns R Shadow, accumulates damage, and pops.
+    // R Death Mark grants 0.6s untargetability, spawns R Shadow, applies Death Mark tag, accumulates damage, and pops.
     g.teleport(foe, c.posOf(g, p).add(.{ .x = 350, .y = 0 }));
     const hp_before = g.w.get(foe, .health).?.hp;
+    g.events.clearRetainingCapacity();
     g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.2);
     try c.std.testing.expect(c.kits.untargetable(g, p));
     try c.std.testing.expect(!h.kit.dyn.ent[1].isNone());
     c.runSim(g, 0.6);
+    var has_mark_buff = false;
+    if (g.w.get(foe, .buffs)) |bf| {
+        for (bf.list) |bx| if (bx.kind == .stats and bx.value == death_mark_tag and bx.time > 0) {
+            has_mark_buff = true;
+        };
+    }
+    try c.std.testing.expect(has_mark_buff);
     g.command(p, .{ .attack = foe });
     c.runSim(g, 3.3);
     try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp_before);
+    var saw_r_cast = false;
+    var saw_r_land = false;
+    var saw_r_lock = false;
+    var saw_r_pop = false;
+    for (g.events.items) |ev| switch (ev) {
+        .area => |ar| if (c.std.mem.eql(u8, ar.a.name, def.abilities[3].name)) {
+            if (ar.variant == 1) saw_r_cast = true;
+            if (ar.variant == 2) saw_r_land = true;
+            if (ar.variant == 5) saw_r_lock = true;
+            if (ar.variant == 3) saw_r_pop = true;
+        },
+        else => {},
+    };
+    try c.std.testing.expect(saw_r_cast and saw_r_land and saw_r_lock and saw_r_pop);
+
+    // R2 recast swaps Zed with R Shadow.
+    g.events.clearRetainingCapacity();
+    const p_before_r2 = c.posOf(g, p);
+    g.command(p, .{ .cast = .{ .slot = 3, .at = p_before_r2 } });
+    try c.std.testing.expect(c.posOf(g, p).dist(p_before_r2) > 100);
+    var r_swap_areas: usize = 0;
+    for (g.events.items) |ev| switch (ev) {
+        .area => |ar| if (c.std.mem.eql(u8, ar.a.name, def.abilities[3].name) and ar.variant == 4) {
+            r_swap_areas += 1;
+        },
+        else => {},
+    };
+    try c.std.testing.expectEqual(@as(usize, 2), r_swap_areas);
 }

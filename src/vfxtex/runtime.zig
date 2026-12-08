@@ -47,7 +47,7 @@ pub const Prim = union(enum) {
     lotus: struct { petals: u32 = 6, open: f32 = 0.78, width: f32 = 0.24, core: f32 = 0.18 },
     chain_rune: struct { links: u32 = 4, thick: f32 = 0.07, ring: f32 = 0.80, runes: u32 = 6 },
     snowflake: struct { branches: u32 = 6, spread: f32 = 0.78, thick: f32 = 0.045, crystal: f32 = 0.28 },
-    bolt_zig: struct { jags: u32 = 5, amp: f32 = 0.22, width: f32 = 0.06, forks: u32 = 2 },
+    bolt_zig: struct { jags: u32 = 5, amp: f32 = 0.22, width: f32 = 0.06, forks: u32 = 2, tile_x: bool = false },
     wave_crest: struct { curls: u32 = 3, foam: f32 = 0.35, arch: f32 = 0.72, thick: f32 = 0.14 },
     star_glyph: struct { points: u32 = 4, inner: f32 = 0.22, outer: f32 = 0.90, halo: f32 = 0.55 },
     sound_wave: struct { arcs: u32 = 4, span: f32 = 1.1, freq: f32 = 6.0, thick: f32 = 0.045 },
@@ -56,6 +56,10 @@ pub const Prim = union(enum) {
     crosshair: struct { ring_r: f32 = 0.72, gap: f32 = 0.18, ticks: u32 = 4, thick: f32 = 0.035 },
     feather_fan: struct { plumes: u32 = 5, spread: f32 = 1.2, len: f32 = 0.86, width: f32 = 0.12 },
     gear_cog: struct { teeth: u32 = 8, outer: f32 = 0.84, inner: f32 = 0.42, bore: f32 = 0.18 },
+    crow_silhouette: struct { wingspan: f32 = 0.86, sweep: f32 = 0.35, body: f32 = 0.14, tail: f32 = 0.24 },
+    anchor: struct { span: f32 = 0.78, shank: f32 = 0.12, fluke: f32 = 0.34, ring: f32 = 0.18 },
+    nightmare_face: struct { eye_w: f32 = 0.24, eye_h: f32 = 0.14, slant: f32 = 0.45, mouth_w: f32 = 0.56, teeth: u32 = 5 },
+    chain_links: struct { links: u32 = 5, length: f32 = 1.6, thick: f32 = 0.055, width: f32 = 0.14 },
 };
 
 pub const BlendOp = enum { add, mul, max, sub };
@@ -472,6 +476,27 @@ pub fn evalPrim(prim: Prim, p: P) Px {
         .crosshair => |o| return emblems.crosshair(p, o),
         .feather_fan => |o| return emblems.featherFan(p, o),
         .gear_cog => |o| return emblems.gearCog(p, o),
+        .crow_silhouette => |o| return emblems.crowSilhouette(p, o),
+        .anchor => |o| return emblems.anchor(p, o),
+        .nightmare_face => |o| return emblems.nightmareFace(p, o),
+        .chain_links => |o| {
+            const ln = @max(o.links, 2);
+            const span_step = o.length / @as(f32, @floatFromInt(ln));
+            const hx = span_step * 0.62;
+            var cov: f32 = 0;
+            var hot: f32 = 0;
+            for (0..ln) |idx| {
+                const cx = (@as(f32, @floatFromInt(idx)) + 0.5) / @as(f32, @floatFromInt(ln)) * o.length - o.length * 0.5;
+                const hy = if (idx % 2 == 0) o.width else o.width * 0.42;
+                const qx = @abs(p.x - cx) - hx;
+                const qy = @abs(p.y) - hy;
+                const box_d = F.len(@max(qx, 0), @max(qy, 0)) + @min(@max(qx, qy), 0);
+                const link = F.band(box_d, 0, o.thick, 0.015);
+                cov = @max(cov, link);
+                hot = @max(hot, F.band(box_d, 0, o.thick * 0.45, 0.01));
+            }
+            return px4(cov, hot, clamp01(1 - @abs(p.y) / @max(o.width * 1.4, 0.05)), det);
+        },
     }
 }
 
@@ -622,6 +647,10 @@ test "runtime: paints layered emblem textures cleanly across all 9 unique hero S
         .{ .crosshair = .{} },
         .{ .feather_fan = .{} },
         .{ .gear_cog = .{} },
+        .{ .crow_silhouette = .{} },
+        .{ .anchor = .{} },
+        .{ .nightmare_face = .{} },
+        .{ .chain_links = .{} },
     };
     const px = try std.testing.allocator.alloc(u8, @as(usize, root.size) * root.size * 4);
     defer std.testing.allocator.free(px);

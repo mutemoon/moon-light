@@ -53,8 +53,8 @@ pub const def: data.HeroDef = .{
             .dtype = .physical,
             .range = 325,
             .radius = 325,
-            .windup = 0.15,
-            .recover = 0.15,
+            .windup = 0.12,
+            .recover = 0.16,
         },
         .{
             .name = "残暴猛击",
@@ -92,7 +92,7 @@ pub const def: data.HeroDef = .{
             .radius = 90,
             .speed = 1450,
             .windup = 0,
-            .recover = 0.12,
+            .recover = 0.10,
         },
         .{
             .name = "统治",
@@ -108,7 +108,7 @@ pub const def: data.HeroDef = .{
             .dtype = .magic,
             .range = 325,
             .radius = 325,
-            .windup = 0.15,
+            .windup = 0.25,
             .recover = 0.10,
         },
     },
@@ -147,6 +147,7 @@ const r_fury_ps = [3]f32{ 5, 10, 15 };
 
 // dyn.u[0]: 0 until first tick initializes fury to 0
 // dyn.u[1]: active R rank (1..3)
+// dyn.u[2]: 1 while R Dominus is active (gates dark shadow orb signature VFX)
 // dyn.f[1]: W primed timer
 // dyn.f[2]: R active timer
 // dyn.f[3]: R damage tick accumulator
@@ -189,9 +190,19 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
         if (d.f[2] <= 0) {
             d.u[1] = 0;
+            d.u[2] = 0;
             d.f[3] = 0;
+            g.fields.clearSlot(g, e, 3);
         }
     }
+}
+
+pub fn castVariant(h: *const comp.Hero, slot: u8) u8 {
+    return switch (slot) {
+        0 => if (h.mp >= fury_cost) 1 else 0,
+        2 => if (c.dynConst(h).recast.active() and h.mp >= fury_cost) 1 else 0,
+        else => 0,
+    };
 }
 
 pub fn stats(h: *const comp.Hero, s: *data.Stats) void {
@@ -219,7 +230,10 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.k
     const total = if (emp) w_emp_dmg[ri] + 2.25 * st.ad else w_base_dmg[ri] + 1.50 * st.ad;
     return .{
         .extra_phys = @max(0.0, total - st.ad),
-        .hit_style = .arc_slash,
+        .hit_style = .buff_haste,
+        .instant = true,
+        .vfx_slot = 1,
+        .vfx_variant = if (emp) 1 else 0,
     };
 }
 
@@ -284,14 +298,14 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
                 const tu = g.w.get(dst, .unit);
                 fury_gain += if (tu != null and tu.?.kind == .hero) 5.0 else 2.0;
             }
-            g.hit(.{ .src = e, .dst = dst, .amount = e2_dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = a.style });
+            g.hit(.{ .src = e, .dst = dst, .amount = e2_dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = a.style, .variant = if (emp) 1 else 0 });
         }
         if (!emp and fury_gain > 0) gainFury(g, e, h, @min(30.0, fury_gain));
     }
 
     pos.face = c.dirTo(pos.p, cursor).angle();
     h.cast_lock = a.recover;
-    g.emit(.{ .release = .{ .src = e, .slot = 2, .p = pos.p, .dir = pos.face, .a = a } });
+    g.emit(.{ .release = .{ .src = e, .slot = 2, .p = pos.p, .dir = pos.face, .a = a, .variant = if (emp) 1 else 0 } });
     return true;
 }
 
@@ -309,10 +323,11 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const ri = c.rankIdx(rank, 5);
             const emp = h.mp >= fury_cost;
             if (emp) h.mp -= fury_cost;
+            const vfx_var: u8 = if (emp) 1 else 0;
             const rad = if (emp) q_emp_radius else q_radius;
             const base_dmg = if (emp) q_emp_dmg[ri] + 0.90 * ctx.stats.ad else q_base_dmg[ri] + 0.60 * ctx.stats.ad;
             const targets = c.effect.queryCircle(g, e, c.teamOf(g, e), pos.p, rad, .{});
-            g.emit(.{ .area = .{ .p = pos.p, .dir = pos.face, .radius = rad, .a = ctx.spell.def, .src = e } });
+            g.emit(.{ .area = .{ .p = pos.p, .dir = pos.face, .radius = rad, .a = ctx.spell.def, .src = e, .variant = vfx_var } });
 
             var heal_total: f32 = 0;
             var fury_gain: f32 = 0;
@@ -320,7 +335,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 const tu = g.w.get(dst, .unit) orelse continue;
                 const minion = isMinion(tu.kind);
                 const dealt_dmg = if (minion) base_dmg * 0.5 else base_dmg;
-                g.hit(.{ .src = e, .dst = dst, .amount = dealt_dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = ctx.spell.def.style });
+                g.hit(.{ .src = e, .dst = dst, .amount = dealt_dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = ctx.spell.def.style, .variant = vfx_var });
 
                 if (tu.kind == .hero or tu.kind.wild()) {
                     const h_amt = if (emp) q_emp_minion_heal[ri] * 4.0 else q_minion_heal[ri] * 4.0;
@@ -366,13 +381,17 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         },
         3 => {
             // R: Dominus
-            const ri = c.rankIdx(rank, 3);
             d.u[1] = @min(3, rank);
+            d.u[2] = 1;
             d.f[2] = r_dur;
             d.f[3] = r_tick_interval * 0.5;
             gainFury(g, e, h, r_cast_fury);
+            g.fields.clearSlot(g, e, 3);
+            if (g.fields.spawnGroundZone(e, c.teamOf(g, e), pos.p, r_radius, r_dur, 0, 0, .magic)) |fi| {
+                g.fields.list[fi].follow_owner = true;
+                g.fields.list[fi].slot = 3;
+            }
             g.emit(.{ .area = .{ .p = pos.p, .dir = pos.face, .radius = r_radius, .a = ctx.spell.def, .src = e } });
-            _ = ri;
         },
         else => {},
     }
@@ -471,6 +490,7 @@ test "renekton Q damages, heals, and empowers at 50 fury" {
     // Empowered Q (60 fury -> consumes 50, deals more damage, heals more)
     h.cd[0] = 0;
     h.mp = 60;
+    try std.testing.expectEqual(@as(u8, 1), castVariant(h, 0));
     php.hp = php.max * 0.5;
     const hp_before_emp = php.hp;
     const foe_before_emp = fhp.hp;
@@ -503,6 +523,11 @@ test "renekton W stuns and empowered W breaks shields" {
     h.mp = 60;
 
     g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, foe) } });
+    const w_mod = modifyBasicAttack(g, p, h, foe);
+    try std.testing.expect(w_mod.instant);
+    try std.testing.expectEqual(@as(u8, 1), w_mod.vfx_slot);
+    try std.testing.expectEqual(@as(u8, 1), w_mod.vfx_variant);
+    try std.testing.expectEqual(c.data.Style.buff_haste, w_mod.hit_style.?);
     g.command(p, .{ .attack = foe });
     c.runSim(g, 0.40);
     g.command(p, .stop);
@@ -568,4 +593,12 @@ test "renekton R grants bonus max HP, fury, and magic aura damage" {
     try std.testing.expect(php.max > max_before + 600);
     try std.testing.expect(h.mp > 30);
     try std.testing.expect(fhp.hp < foe_before);
+
+    var saw_r_field = false;
+    for (g.fields.list) |fld| {
+        if (fld.kind == .ground_zone and fld.owner.eql(p) and fld.slot == 3 and fld.follow_owner and fld.left > 0) {
+            saw_r_field = true;
+        }
+    }
+    try std.testing.expect(saw_r_field);
 }

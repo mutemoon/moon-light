@@ -26,9 +26,9 @@ const u_prev_chunks: usize = 6;
 
 const chunk_tag: u8 = 88;
 const blob_tag: u8 = 77;
-const e_charge_dur: f32 = 0.85;
-const r_bounce_interval: f32 = 0.8;
-const r_total_dur: f32 = 2.5;
+const e_charge_dur: f32 = 1.00;
+const r_bounce_interval: f32 = 0.82;
+const r_total_dur: f32 = 2.50;
 const passive_cd: f32 = 300.0;
 
 pub const def: c.data.HeroDef = .{
@@ -80,7 +80,7 @@ pub const def: c.data.HeroDef = .{
             .cc = .slow,
             .cc_amt = 0.40,
             .cc_dur = 1.0,
-            .windup = 0.15,
+            .windup = 0.25,
             .recover = 0.08,
         },
         .{
@@ -96,8 +96,8 @@ pub const def: c.data.HeroDef = .{
             .dtype = .magic,
             .range = 350,
             .radius = 350,
-            .windup = 0.05,
-            .recover = 0.05,
+            .windup = 0.0,
+            .recover = 0.0,
         },
         .{
             .name = "弹性弹弓",
@@ -116,7 +116,7 @@ pub const def: c.data.HeroDef = .{
             .speed = 1800,
             .cc = .knockup,
             .cc_dur = 0.8,
-            .windup = 0.08,
+            .windup = 0.0,
             .recover = 0.05,
         },
         .{
@@ -159,7 +159,8 @@ fn spawnChunk(g: *Game, e: Entity, h: *c.comp.Hero, near_pos: Vec2) void {
     const drop_p = c.kits.clampPos(g, e, g.nav.snap(raw_p));
     const heal_frac = 0.04 + 0.01 * @as(f32, @floatFromInt(h.rank[3]));
     const heal_amt = hp.max * heal_frac;
-    if (g.fields.spawnPickup(e, c.teamOf(g, e), drop_p, 55.0, 8.0, heal_amt, 255, 0.0, chunk_tag) != null) {
+    if (g.fields.spawnPickup(e, c.teamOf(g, e), drop_p, 55.0, 8.0, heal_amt, 255, 0.0, chunk_tag)) |pidx| {
+        g.fields.list[pidx].slot = 1;
         d.u[u_prev_chunks] +|= 1;
     }
 }
@@ -183,6 +184,8 @@ fn triggerCellDivision(g: *Game, e: Entity, h: *c.comp.Hero) bool {
     d.u[u_r_bounces] = 0;
     d.f[f_r_timer] = 0;
     d.channel = .{};
+    g.fields.clearSlot(g, e, 0);
+    g.fields.clearSlot(g, e, 2);
     if (g.w.get(e, .order)) |o| o.* = .{};
     if (g.w.get(e, .mover)) |m| c.movement.stop(m);
 
@@ -220,6 +223,7 @@ fn triggerCellDivision(g: *Game, e: Entity, h: *c.comp.Hero) bool {
 
 fn launchE(g: *Game, e: Entity, h: *c.comp.Hero, cursor: Vec2) void {
     const d = c.dyn(h);
+    g.fields.clearSlot(g, e, 2);
     const frac = std.math.clamp(d.f[f_e_charge_t] / e_charge_dur, 0.25, 1.0);
     const rk = c.rankIdx(h.rank[2], 5);
     const max_range = 1200.0 + 150.0 * @as(f32, @floatFromInt(rk));
@@ -234,8 +238,14 @@ fn launchE(g: *Game, e: Entity, h: *c.comp.Hero, cursor: Vec2) void {
         .speed = 1800.0,
         .slot = 255,
         .wall_mode = .cross_if_landable,
+        .arc_h = 4.2,
     })) {
         d.u[u_e_state] = 2;
+        if (g.w.get(e, .mover)) |m| {
+            const start = c.posOf(g, e);
+            const end = start.add(m.dash_vel.mul(m.dash_t));
+            g.fx(end, .{ .kind = .telegraph_ring, .dur = @max(m.dash_t, 0.15), .radius = 260.0, .team = c.teamOf(g, e), .color = def.abilities[2].color });
+        }
     } else {
         d.u[u_e_state] = 0;
     }
@@ -270,7 +280,8 @@ fn doBounce(g: *Game, e: Entity, h: *c.comp.Hero, is_first: bool) void {
         }
     }
     if (hit_any) spawnChunk(g, e, h, my_pos);
-    g.fx(my_pos, .{ .kind = .ring, .dur = 0.35, .radius = a.radius, .color = a.color });
+    const face = if (g.w.get(e, .pos)) |ps| ps.face else 0.0;
+    g.emit(.{ .area = .{ .p = my_pos, .dir = face, .radius = a.radius, .a = a, .src = e, .variant = if (is_first) 1 else 2 } });
 }
 
 pub fn manaCost(h: *const c.comp.Hero, slot: u8) f32 {
@@ -324,20 +335,36 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *c.comp.Hero, target: Entity) c
 
     const my_pos = c.posOf(g, e);
     const t1 = d.ent[0];
+    g.fields.clearSlot(g, e, 0);
     if (!t1.isNone() and !t1.eql(target) and g.aliveUnit(t1) != null) {
         const p1 = c.posOf(g, t1);
         const p2 = c.posOf(g, target);
         if (p1.dist(p2) <= 1000.0) {
             const mid = p1.add(p2).mul(0.5);
+            for ([_]Entity{ t1, target }) |yt| {
+                if (g.fields.spawnTether(e, yt, c.teamOf(g, e), my_pos, 1000.0, 0.28, 0, .magic)) |ti| {
+                    g.fields.list[ti].slot = 0;
+                    g.fields.list[ti].follow_owner = true;
+                    g.fields.list[ti].resolve_pull = false;
+                }
+            }
             c.effect.displaceUnit(g, t1, mid, -180.0);
             c.effect.displaceUnit(g, target, mid, -180.0);
             _ = c.effect.applyCc(g, e, t1, .knockup, 0.5, 0);
             _ = c.effect.applyCc(g, e, target, .knockup, 0.5, 0);
             g.hit(.{ .src = e, .dst = t1, .amount = slam_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = def.abilities[0].style });
+            g.emit(.{ .area = .{ .p = mid, .dir = p2.sub(p1).angle(), .radius = 180.0, .a = &def.abilities[0], .src = e, .variant = 2 } });
         }
     } else if (!target.isNone()) {
+        if (g.fields.spawnTether(e, target, c.teamOf(g, e), my_pos, 1000.0, 0.22, 0, .magic)) |ti| {
+            g.fields.list[ti].slot = 0;
+            g.fields.list[ti].follow_owner = true;
+            g.fields.list[ti].resolve_pull = false;
+        }
         c.effect.displaceUnit(g, target, my_pos, -180.0);
         _ = c.effect.applyCc(g, e, target, .slow, 1.0, 0.40);
+        const tp = c.posOf(g, target);
+        g.emit(.{ .area = .{ .p = tp, .dir = c.dirTo(my_pos, tp).angle(), .radius = 140.0, .a = &def.abilities[0], .src = e, .variant = 2 } });
     }
 
     spawnChunk(g, e, h, c.posOf(g, target));
@@ -386,6 +413,16 @@ pub fn aim(g: *Game, e: Entity, p: Vec2) void {
     if (d.u[u_e_state] == 1) {
         d.channel.cursor = p;
         d.pt[1] = p;
+        if (g.w.get(e, .pos)) |ps| {
+            const ang = c.dirTo(ps.p, p).angle();
+            ps.face = ang;
+            const anchor = ps.p.add(Vec2.fromAngle(ang).mul(130.0));
+            for (&g.fields.list) |*f| {
+                if (f.kind == .tether and f.owner.eql(e) and f.slot == 2) {
+                    f.p2 = anchor;
+                }
+            }
+        }
     }
 }
 
@@ -433,16 +470,28 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 });
             }
             if (hit_any) spawnChunk(ctx.g, ctx.e, ctx.h, my_pos);
-            ctx.g.fx(my_pos, .{ .kind = .burst, .dur = 0.30, .radius = 350, .color = ctx.spell.def.color });
+            const face = if (ctx.g.w.get(ctx.e, .pos)) |ps| ps.face else 0.0;
+            ctx.g.emit(.{ .area = .{ .p = my_pos, .dir = face, .radius = 350.0, .a = ctx.spell.def, .src = ctx.e } });
         },
         2 => {
-            // E: Elastic Slingshot — pay 4% current HP, charge then leap across walls
+            // E: Elastic Slingshot — pay 4% current HP, plant twin fists & pull back, then leap across walls
             payHealthCost(ctx.g, ctx.e, 0.04);
             d.u[u_e_state] = 1;
             d.f[f_e_charge_t] = 0;
             d.pt[1] = ctx.cursor;
             if (ctx.g.w.get(ctx.e, .order)) |o| o.* = .{};
             if (ctx.g.w.get(ctx.e, .mover)) |m| c.movement.stop(m);
+            const face = c.dirTo(my_pos, ctx.cursor).angle();
+            if (ctx.g.w.get(ctx.e, .pos)) |ps| ps.face = face;
+            const anchor = my_pos.add(Vec2.fromAngle(face).mul(130.0));
+            ctx.g.fields.clearSlot(ctx.g, ctx.e, 2);
+            if (ctx.g.fields.spawnTether(ctx.e, .none, c.teamOf(ctx.g, ctx.e), my_pos, 1200.0, e_charge_dur + 0.1, 0, .magic)) |ti| {
+                ctx.g.fields.list[ti].slot = 2;
+                ctx.g.fields.list[ti].p2 = anchor;
+                ctx.g.fields.list[ti].static_target = true;
+                ctx.g.fields.list[ti].follow_owner = true;
+                ctx.g.fields.list[ti].resolve_pull = false;
+            }
             c.startChannel(ctx.h, 2, e_charge_dur, ctx.cursor, .none, false);
         },
         3 => {
@@ -528,8 +577,17 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
                         d.u[u_q_stage] = 2;
                         d.f[f_q_timer] = 3.5;
                         d.ent[0] = hit_tgt;
-                        c.effect.displaceUnit(g, hit_tgt, c.posOf(g, e), -100.0);
-                        spawnChunk(g, e, h, c.posOf(g, hit_tgt));
+                        const my_pos = c.posOf(g, e);
+                        const tp = c.posOf(g, hit_tgt);
+                        g.fields.clearSlot(g, e, 0);
+                        if (g.fields.spawnTether(e, hit_tgt, c.teamOf(g, e), my_pos, 1000.0, 3.5, 0, .magic)) |ti| {
+                            g.fields.list[ti].slot = 0;
+                            g.fields.list[ti].follow_owner = true;
+                            g.fields.list[ti].resolve_pull = false;
+                        }
+                        c.effect.displaceUnit(g, hit_tgt, my_pos, -100.0);
+                        spawnChunk(g, e, h, tp);
+                        g.emit(.{ .area = .{ .p = tp, .dir = c.dirTo(my_pos, tp).angle(), .radius = 110.0, .a = &def.abilities[0], .src = e, .variant = 1 } });
                     } else {
                         d.u[u_q_stage] = 0;
                     }
@@ -543,10 +601,11 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     } else if (d.u[u_q_stage] == 2) {
         d.f[f_q_timer] -= c.dt;
-        if (d.f[f_q_timer] <= 0) {
+        if (d.f[f_q_timer] <= 0 or d.ent[0].isNone() or g.aliveUnit(d.ent[0]) == null) {
             d.u[u_q_stage] = 0;
             d.f[f_q_timer] = 0;
             d.ent[0] = .none;
+            g.fields.clearSlot(g, e, 0);
         }
     }
 
@@ -556,6 +615,7 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
             // Interrupted by CC
             d.u[u_e_state] = 0;
             d.f[f_e_charge_t] = 0;
+            g.fields.clearSlot(g, e, 2);
         } else {
             d.f[f_e_charge_t] += c.dt;
         }
@@ -564,10 +624,11 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         if (dash_left <= 0) {
             d.u[u_e_state] = 0;
             const my_pos = c.posOf(g, e);
+            const face = if (g.w.get(e, .pos)) |ps| ps.face else 0.0;
             const a = &def.abilities[2];
             const hit_n = c.circleHit(g, e, my_pos, 260.0, a, d.f[f_e_dmg], .knockup, d.f[f_e_knockup], 0, .{});
             if (hit_n > 0) spawnChunk(g, e, h, my_pos);
-            g.fx(my_pos, .{ .kind = .burst, .dur = 0.4, .radius = 260, .color = a.color });
+            g.emit(.{ .area = .{ .p = my_pos, .dir = face, .radius = 260.0, .a = a, .src = e } });
         }
     }
 
@@ -647,10 +708,10 @@ test "zac P/Q/W/E/R mechanics" {
     try std.testing.expect(php.hp < hp_before_w);
     try std.testing.expect(dhp.hp < d_before_w - 250.0);
 
-    // Move Zac onto dropped chunk and verify W cooldown decreases by >= 1s
+    // Move Zac onto dropped chunk and verify slot 1 & W cooldown decreases by >= 1s
     var chunk_p: ?Vec2 = null;
     for (g.fields.list) |f| {
-        if (f.kind == .pickup and f.owner.eql(p) and f.tag == chunk_tag) {
+        if (f.kind == .pickup and f.owner.eql(p) and f.tag == chunk_tag and f.slot == 1) {
             chunk_p = f.p;
             break;
         }
@@ -661,7 +722,7 @@ test "zac P/Q/W/E/R mechanics" {
     c.runSim(g, 0.15);
     try std.testing.expect(h.cd[1] < cd_before_pick - 0.9);
 
-    // Test Q: 8% current HP cost, bolt hit + pull + empowered Q2 slam
+    // Test Q: 8% current HP cost, bolt hit + tether + pull + empowered Q2 slam
     g.teleport(p, .{ .x = 6400, .y = 7000 });
     g.teleport(foe, .{ .x = 6400, .y = 7380 });
     g.tick();
@@ -671,18 +732,37 @@ test "zac P/Q/W/E/R mechanics" {
     c.runSim(g, 0.6);
     try std.testing.expect(foe_hp.hp < foe_before_q);
     try std.testing.expect(c.kits.empoweredAttack(g, p));
+    var saw_q_tether = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .tether and f.owner.eql(p) and f.slot == 0 and !f.resolve_pull and f.left > 0) saw_q_tether = true;
+    }
+    try std.testing.expect(saw_q_tether);
     g.command(p, .{ .attack = dummy });
     c.runSim(g, 1.5);
     g.command(p, .stop);
     try std.testing.expect(!c.kits.empoweredAttack(g, p));
 
-    // Test E: charge then leap & knockup foe
+    // Test E: charge (static twin-fist tether) then parabolic arc leap with telegraph_ring & knockup foe
     g.teleport(p, .{ .x = 6000, .y = 7000 });
     g.teleport(foe, .{ .x = 6800, .y = 7000 });
     g.tick();
     const foe_before_e = foe_hp.hp;
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6800, .y = 7000 } } });
-    c.runSim(g, 1.6);
+    c.runSim(g, 0.25);
+    var saw_e_tether = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .tether and f.owner.eql(p) and f.slot == 2 and f.static_target and !f.resolve_pull and f.left > 0) saw_e_tether = true;
+    }
+    try std.testing.expect(saw_e_tether);
+    c.runSim(g, 0.90);
+    try std.testing.expect(g.w.get(p, .mover).?.dash_arc_h > 1.0);
+    var saw_e_ring = false;
+    var fq_e = g.w.query(&.{.fx});
+    while (fq_e.next()) |fr| {
+        if (fr.get(.fx).kind == .telegraph_ring and fr.get(.fx).radius == 260.0) saw_e_ring = true;
+    }
+    try std.testing.expect(saw_e_ring);
+    c.runSim(g, 0.6);
     try std.testing.expect(foe_hp.hp < foe_before_e);
     try std.testing.expect(c.posOf(g, p).dist(c.posOf(g, foe)) < 350.0);
 

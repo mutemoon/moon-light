@@ -6,15 +6,23 @@ const Game = c.Game;
 const Entity = c.Entity;
 const Vec2 = c.Vec2;
 
-const tag_passive_cd: u8 = 31;
-const tag_q_anchor: u8 = 32;
 const tag_w_active: u8 = 33;
-const tag_w_dot: u8 = 34;
-const tag_e_wave2: u8 = 35;
-const tag_e_wave3: u8 = 36;
-const tag_e_mark: u8 = 37;
-const tag_r_charge: u8 = 38;
-const tag_r_mark: u8 = 39;
+const tag_q_pull_tether: u8 = 34;
+const tag_q_flight_tether: u8 = 35;
+
+const marker_passive_cd: f32 = 31.0;
+const marker_w_dot: f32 = 32.0;
+const marker_e_mark: f32 = 33.0;
+const marker_r_mark: f32 = 34.0;
+const marker_q_pull_dust: f32 = 35.0;
+const marker_r_lock: f32 = 36.0;
+
+const u_q_state: usize = 0;
+const u_r_state: usize = 1;
+const u_e_waves: usize = 2;
+const u_cast_tele: usize = 3;
+const u_w_shields: usize = 4;
+const u_q_pull: usize = 5;
 
 const passive_cd_dur: f32 = 6.0;
 const q_range: f32 = 1122;
@@ -99,7 +107,7 @@ pub const def: c.data.HeroDef = .{
             .shield = 50,
             .shield_per = 10,
             .buff_dur = w_dur,
-            .windup = 0.1,
+            .windup = 0,
             .recover = 0.05,
         },
         .{
@@ -137,7 +145,7 @@ pub const def: c.data.HeroDef = .{
             .range = r_range,
             .radius = r_width,
             .speed = r_speed,
-            .windup = 0.25,
+            .windup = 0.35,
             .recover = 0.15,
             .cc = .knockup,
             .cc_dur = 1.0,
@@ -158,15 +166,25 @@ pub fn manaCost(h: *const c.comp.Hero, slot: u8) f32 {
     };
 }
 
-fn findFieldTarget(g: *const Game, owner: Entity, tag: u8, target: Entity) bool {
-    for (g.fields.list) |f| {
-        if (f.kind == .ground_zone and f.left > 0 and f.tag == tag and
-            f.owner.eql(owner) and f.target.eql(target))
-        {
-            return true;
-        }
+fn hasBuffMarker(g: *const Game, owner: Entity, dst: Entity, marker: f32) bool {
+    const b = g.w.get(dst, .buffs) orelse return false;
+    for (b.list) |x| {
+        if (x.kind == .stats and x.time > 0 and x.src.eql(owner) and @abs(x.value - marker) < 0.25) return true;
     }
     return false;
+}
+
+fn addBuffMarker(g: *Game, owner: Entity, dst: Entity, marker: f32, dur: f32, payload: f32) void {
+    const b = g.w.get(dst, .buffs) orelse return;
+    b.add(.{ .kind = .stats, .value = marker, .time = dur, .dur = payload, .src = owner });
+}
+
+fn clearBuffMarker(g: *Game, owner: Entity, dst: Entity, marker: f32) void {
+    const b = g.w.get(dst, .buffs) orelse return;
+    for (&b.list) |*x| {
+        if (x.kind == .stats and x.src.eql(owner) and @abs(x.value - marker) < 0.25) x.* = .{};
+    }
+    b.settle();
 }
 
 fn findWActive(g: *const Game, e: Entity) ?f32 {
@@ -220,25 +238,53 @@ pub fn canCast(g: *Game, e: Entity, h: *const c.comp.Hero, slot: u8, cursor: ?Ve
 pub fn empoweredAttack(g: *const Game, e: Entity, _: *const c.comp.Hero) bool {
     if (findWActive(g, e) != null) return true;
     if (g.w.get(e, .attack)) |at| {
-        if (!at.target.isNone() and !findFieldTarget(g, e, tag_passive_cd, at.target)) return true;
+        if (!at.target.isNone() and !hasBuffMarker(g, e, at.target, marker_passive_cd)) return true;
     }
     return false;
 }
 
+fn isProjKilled(g: *const Game, proj: Entity) bool {
+    if (proj.isNone()) return false;
+    for (g.w.dead.items) |de| {
+        if (de.eql(proj)) return true;
+    }
+    return false;
+}
+
+fn isProjGone(g: *const Game, proj: Entity) bool {
+    return g.w.get(proj, .proj) == null or isProjKilled(g, proj);
+}
+
 pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *c.comp.Hero, tu: *const c.comp.Unit, _: f32, flags: c.comp.DamageFlags) void {
-    if (flags.proc or !flags.basic or tu.kind.structure()) return;
+    if (flags.proc or tu.kind.structure()) return;
+    if (!flags.basic) {
+        if (flags.ability) {
+            if (h.kit.dyn.u[u_q_state] == 1 and isProjKilled(g, h.kit.dyn.ent[0])) {
+                if (g.w.get(h.kit.dyn.ent[0], .pos)) |ppos| {
+                    if (ppos.p.dist(c.posOf(g, dst)) <= q_width + tu.radius + q_speed * c.dt + 4.0) {
+                        h.kit.dyn.ent[3] = dst;
+                    }
+                }
+            }
+            if (h.kit.dyn.u[u_r_state] == 1 and dst.eql(h.kit.dyn.ent[2]) and isProjKilled(g, h.kit.dyn.ent[1])) {
+                if (g.w.get(h.kit.dyn.ent[1], .pos)) |ppos| {
+                    if (ppos.p.dist(c.posOf(g, dst)) <= r_speed * c.dt + 4.0) {
+                        h.kit.dyn.f[7] = 1;
+                    }
+                }
+            }
+        }
+        return;
+    }
     const team = c.teamOf(g, src);
 
     // Passive: Staggering Blow (bonus physical dmg + knockup, 6s per-target CD)
-    if (!findFieldTarget(g, src, tag_passive_cd, dst)) {
+    if (!hasBuffMarker(g, src, dst, marker_passive_cd)) {
         const bonus_dmg = c.effect.levelLerp(h.level, 14.0, 128.0);
         const knock_dur = c.effect.levelLerp(h.level, 0.75, 1.5);
         g.hit(.{ .src = src, .dst = dst, .amount = bonus_dmg, .dtype = .physical, .flags = .{ .proc = true } });
         _ = c.effect.applyCc(g, src, dst, .knockup, knock_dur, 0);
-        if (g.fields.spawnGroundZone(src, team, c.posOf(g, dst), 0, passive_cd_dur, 999.0, 0, .physical)) |idx| {
-            g.fields.list[idx].tag = tag_passive_cd;
-            g.fields.list[idx].target = dst;
-        }
+        addBuffMarker(g, src, dst, marker_passive_cd, passive_cd_dur, 0);
         g.fx(c.posOf(g, dst), .{ .kind = .burst, .dur = 0.3, .radius = 85, .color = c.data.hero(.nautilus).color });
     }
 
@@ -247,38 +293,25 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *c.comp.Hero, tu: *c
         const center = c.posOf(g, dst);
         const hits = c.effect.queryCircle(g, src, team, center, w_radius, .{});
         for (hits.slice()) |t| {
-            g.hit(.{ .src = src, .dst = t, .amount = dot_total * 0.5, .dtype = .magic, .flags = .{ .proc = true } });
-            // Clear any existing W DoT on this target before refreshing
-            for (&g.fields.list) |*f| {
-                if (f.kind == .ground_zone and f.tag == tag_w_dot and f.owner.eql(src) and f.target.eql(t)) {
-                    f.* = .{};
-                }
-            }
-            if (g.fields.spawnGroundZone(src, team, c.posOf(g, t), 0, 1.0 + 2.0 * c.dt, 999.0, 0, .magic)) |idx| {
-                g.fields.list[idx].tag = tag_w_dot;
-                g.fields.list[idx].target = t;
-                g.fields.list[idx].heal = dot_total * 0.5;
-            }
+            g.hit(.{ .src = src, .dst = t, .amount = dot_total * 0.5, .dtype = .magic, .flags = .{ .proc = true }, .style = .buff_shield });
+            clearBuffMarker(g, src, t, marker_w_dot);
+            addBuffMarker(g, src, t, marker_w_dot, 1.0 + 2.0 * c.dt, dot_total * 0.5);
         }
-        g.fx(center, .{ .kind = .ring, .dur = 0.3, .radius = w_radius, .color = c.data.hero(.nautilus).color });
+        const dir = c.dirTo(c.posOf(g, src), center);
+        g.emit(.{ .area = .{ .p = center, .dir = dir.angle(), .radius = w_radius, .a = &def.abilities[1], .src = src } });
     }
 }
 
-fn triggerEWave(g: *Game, e: Entity, team: u8, center: Vec2, inner_r: f32, outer_r: f32, dmg: f32, slow_amt: f32, color: [3]f32) void {
+fn triggerEWave(g: *Game, e: Entity, team: u8, center: Vec2, inner_r: f32, outer_r: f32, dmg: f32, slow_amt: f32, variant: u8) void {
     const hits = c.effect.queryRing(g, e, team, center, inner_r, outer_r, .{});
     for (hits.slice()) |dst| {
-        const repeat = findFieldTarget(g, e, tag_e_mark, dst);
+        const repeat = hasBuffMarker(g, e, dst, marker_e_mark);
         const dealt = if (repeat) dmg * 0.5 else dmg;
         g.hit(.{ .src = e, .dst = dst, .amount = dealt, .dtype = .magic, .flags = .{ .ability = true }, .style = .zone_magic });
         _ = c.effect.applyCc(g, e, dst, .slow, e_slow_dur, slow_amt);
-        if (!repeat) {
-            if (g.fields.spawnGroundZone(e, team, center, 0, 0.75, 999.0, 0, .magic)) |idx| {
-                g.fields.list[idx].tag = tag_e_mark;
-                g.fields.list[idx].target = dst;
-            }
-        }
+        if (!repeat) addBuffMarker(g, e, dst, marker_e_mark, 0.75, 0);
     }
-    g.fx(center, .{ .kind = .ring, .dur = 0.25, .radius = outer_r, .color = color });
+    g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = outer_r, .a = &def.abilities[2], .src = e, .variant = variant } });
 }
 
 fn hitsStructure(g: *Game, p: Vec2) bool {
@@ -291,184 +324,282 @@ fn hitsStructure(g: *Game, p: Vec2) bool {
     return false;
 }
 
+fn emitCastTelegraph(g: *Game, e: Entity, h: *c.comp.Hero, team: u8, origin: Vec2) void {
+    if (h.cast.slot >= 4) {
+        h.kit.dyn.u[u_cast_tele] = 0;
+        if (h.kit.dyn.u[u_r_state] == 0 and !h.kit.dyn.ent[2].isNone()) {
+            clearBuffMarker(g, e, h.kit.dyn.ent[2], marker_r_lock);
+            h.kit.dyn.ent[2] = .none;
+        }
+        return;
+    }
+    if (h.kit.dyn.u[u_cast_tele] == h.cast.slot + 1 or h.cast.t <= 0) return;
+    h.kit.dyn.u[u_cast_tele] = h.cast.slot + 1;
+    const dur = h.cast.t + c.dt;
+    const tele_col = c.data.hero(.nautilus).color;
+    switch (h.cast.slot) {
+        0 => {
+            const dir = c.dirTo(origin, h.cast.at);
+            g.fx(origin, .{
+                .kind = .telegraph_rect,
+                .dur = dur,
+                .radius = q_range,
+                .width = q_width,
+                .dir = dir.angle(),
+                .to = origin.add(dir.mul(q_range)),
+                .team = team,
+                .color = tele_col,
+            });
+        },
+        2 => g.fx(origin, .{
+            .kind = .telegraph_ring,
+            .dur = dur,
+            .radius = e_radius,
+            .team = team,
+            .color = tele_col,
+        }),
+        3 => {
+            const tgt = findRTarget(g, e, h.cast.at, r_range + 200.0);
+            if (!tgt.isNone()) {
+                h.kit.dyn.ent[2] = tgt;
+                addBuffMarker(g, e, tgt, marker_r_lock, dur + 2.5, 0);
+                g.fx(c.posOf(g, tgt), .{
+                    .kind = .telegraph_ring,
+                    .dur = dur,
+                    .radius = 120,
+                    .inner = 58,
+                    .team = team,
+                    .color = tele_col,
+                });
+            }
+        },
+        else => {},
+    }
+}
+
 pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const team = c.teamOf(g, e);
-    const color = c.data.hero(.nautilus).color;
+    const origin = c.posOf(g, e);
     const my_hp = g.w.get(e, .health);
 
+    emitCastTelegraph(g, e, h, team, origin);
+
+    // W active shield field & Q pull tether maintenance
+    var has_q_tether = false;
+    var has_w_field = false;
     for (&g.fields.list) |*f| {
-        if (f.kind != .ground_zone or !f.owner.eql(e) or f.left <= 0) continue;
+        if (!f.owner.eql(e) or f.left <= 0) continue;
+        if (f.kind == .ground_zone and f.tag == tag_w_active) {
+            if (my_hp == null or my_hp.?.shield <= 0) {
+                f.* = .{};
+            } else {
+                has_w_field = true;
+            }
+        } else if (f.kind == .tether and f.tag == tag_q_pull_tether) {
+            if (f.left <= c.dt * 1.5 or (!f.static_target and g.aliveUnit(f.target) == null)) {
+                f.* = .{};
+            } else {
+                has_q_tether = true;
+            }
+        } else if (f.kind == .tether and f.tag == tag_q_flight_tether) {
+            if (f.left <= c.dt * 1.5 or h.kit.dyn.u[u_q_state] != 1 or isProjGone(g, h.kit.dyn.ent[0])) {
+                f.* = .{};
+            }
+        }
+    }
+    h.kit.dyn.u[u_w_shields] = if (has_w_field) 4 else 0;
+    h.kit.dyn.u[u_q_pull] = if (has_q_tether) 1 else 0;
 
-        switch (f.tag) {
-            tag_w_active => {
-                if (my_hp == null or my_hp.?.shield <= 0) {
-                    f.* = .{};
+    // W DoT delayed second tick stored on target buffs
+    var bq = g.w.query(&.{ .unit, .buffs });
+    while (bq.next()) |br| {
+        if (!br.get(.unit).alive) continue;
+        const bs = br.get(.buffs);
+        var rem_dot: f32 = 0;
+        var clear_dot = false;
+        for (&bs.list) |*bx| {
+            if (bx.kind == .stats and bx.src.eql(e) and @abs(bx.value - marker_w_dot) < 0.25 and bx.time <= c.dt + 1e-4) {
+                rem_dot = bx.dur;
+                bx.* = .{};
+                clear_dot = true;
+            }
+        }
+        if (clear_dot) {
+            bs.settle();
+            if (rem_dot > 0) g.hit(.{ .src = e, .dst = br.e, .amount = rem_dot, .dtype = .magic, .flags = .{ .proc = true }, .style = .buff_shield });
+        }
+    }
+
+    // E staggered wave 2 (0.25s) and wave 3 (0.50s)
+    if (h.kit.dyn.u[u_e_waves] != 0) {
+        const e_center = h.kit.dyn.pt[2];
+        const e_dmg = h.kit.dyn.f[3];
+        const e_slow = h.kit.dyn.f[4];
+        if ((h.kit.dyn.u[u_e_waves] & 1) != 0) {
+            h.kit.dyn.f[1] -= c.dt;
+            if (h.kit.dyn.f[1] <= 0) {
+                h.kit.dyn.u[u_e_waves] &= ~@as(u8, 1);
+                triggerEWave(g, e, team, e_center, 150, 265, e_dmg, e_slow, 2);
+            }
+        }
+        if ((h.kit.dyn.u[u_e_waves] & 2) != 0) {
+            h.kit.dyn.f[2] -= c.dt;
+            if (h.kit.dyn.f[2] <= 0) {
+                h.kit.dyn.u[u_e_waves] &= ~@as(u8, 2);
+                triggerEWave(g, e, team, e_center, 240, e_radius, e_dmg, e_slow, 3);
+            }
+        }
+    }
+
+    // Q: Dredge Line flight (terrain collision + enemy hit pull/tether)
+    if (h.kit.dyn.u[u_q_state] == 1) {
+        const q_proj = h.kit.dyn.ent[0];
+        const dir = h.kit.dyn.pt[0];
+        if (!isProjGone(g, q_proj)) {
+            const ppos = g.w.get(q_proj, .pos).?;
+            const from = h.kit.dyn.pt[1];
+            const to = ppos.p;
+            const seg_len = to.dist(from);
+            var hit_wall = false;
+            var last_walkable = from;
+            var s_dist: f32 = 20.0;
+            while (s_dist <= seg_len + 0.1) : (s_dist += 20.0) {
+                const sample = from.add(dir.mul(@min(s_dist, seg_len)));
+                const travelled = h.kit.dyn.f[0] + @min(s_dist, seg_len);
+                if (travelled >= 75.0 and (!g.nav.walkable(sample) or hitsStructure(g, sample))) {
+                    hit_wall = true;
+                    break;
                 }
-            },
-            tag_w_dot => {
-                if (f.left <= c.dt + 1e-4) {
-                    const tgt = f.target;
-                    const rem = f.heal;
-                    f.* = .{};
-                    if (g.aliveUnit(tgt) != null and rem > 0) {
-                        g.hit(.{ .src = e, .dst = tgt, .amount = rem, .dtype = .magic, .flags = .{ .proc = true } });
+                last_walkable = sample;
+            }
+            if (hit_wall) {
+                g.w.kill(q_proj);
+                h.kit.dyn.ent[0] = .none;
+                h.kit.dyn.u[u_q_state] = 0;
+                g.fields.clearSlot(g, e, 0);
+                const pull_d = origin.dist(last_walkable);
+                if (pull_d > 30.0) {
+                    _ = c.effect.dashUnit(g, e, .{
+                        .cursor = last_walkable,
+                        .range = pull_d,
+                        .speed = 1600.0,
+                        .wall_mode = .stop_at_wall,
+                    });
+                    const pull_dur = @max(0.12, pull_d / 1600.0);
+                    if (g.fields.spawnTether(e, .none, team, origin.lerp(last_walkable, 0.5), 2500.0, pull_dur + c.dt, 0, .magic)) |tidx| {
+                        g.fields.list[tidx].slot = 0;
+                        g.fields.list[tidx].tag = tag_q_pull_tether;
+                        g.fields.list[tidx].p2 = last_walkable;
+                        g.fields.list[tidx].static_target = true;
+                        g.fields.list[tidx].resolve_pull = false;
+                        h.kit.dyn.u[u_q_pull] = 1;
                     }
                 }
-            },
-            tag_e_wave2 => {
-                if (f.left <= c.dt + 1e-4) {
-                    const center = f.p;
-                    const dmg = f.heal;
-                    const slow_amt = f.cc_amt;
-                    f.* = .{};
-                    triggerEWave(g, e, team, center, 150, 265, dmg, slow_amt, color);
-                }
-            },
-            tag_e_wave3 => {
-                if (f.left <= c.dt + 1e-4) {
-                    const center = f.p;
-                    const dmg = f.heal;
-                    const slow_amt = f.cc_amt;
-                    f.* = .{};
-                    triggerEWave(g, e, team, center, 240, e_radius, dmg, slow_amt, color);
-                }
-            },
-            tag_q_anchor => {
-                const from = f.p;
-                const dir = f.p2;
-                const step = q_speed * c.dt;
-                const to = from.add(dir.mul(step));
-                const dmg = f.heal;
-
-                // 1. Check enemy unit collision first along [from, to]
-                var first_enemy: Entity = .none;
-                var first_d: f32 = std.math.floatMax(f32);
-                var uq = g.w.query(&.{ .unit, .pos, .health });
-                while (uq.next()) |ur| {
-                    const u = ur.get(.unit);
-                    if (u.kind.structure() or !g.targetable(ur.e, team)) continue;
-                    if (c.kits.realmIsolated(g, e, ur.e)) continue;
-                    const up = ur.get(.pos).p;
-                    if (Vec2.segDist(up, from, to) <= q_width + u.radius) {
-                        const along = up.sub(from).dot(dir);
-                        if (along < first_d) {
-                            first_d = along;
-                            first_enemy = ur.e;
-                        }
-                    }
-                }
-
-                if (!first_enemy.isNone()) {
-                    f.* = .{};
-                    const np = c.posOf(g, e);
-                    const tp = c.posOf(g, first_enemy);
-                    g.hit(.{ .src = e, .dst = first_enemy, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .bolt_magic });
-                    _ = c.effect.applyCc(g, e, first_enemy, .stun, q_stun_dur, 0);
-
-                    const dist = np.dist(tp);
-                    const half = dist * 0.5;
-                    const speed = @max(600.0, half / 0.45);
-                    if (half > 30.0) {
-                        c.effect.displaceUnit(g, first_enemy, np, -half);
-                        _ = c.effect.dashUnit(g, e, .{ .cursor = tp, .range = half, .speed = speed, .wall_mode = .stop_at_wall });
-                    }
-                    g.fx(tp, .{ .kind = .burst, .dur = 0.35, .radius = 100, .color = color });
-                    continue;
-                }
-
-                // 2. Check terrain/wall/structure collision
-                var hit_wall = false;
-                var last_walkable = from;
-                var s_dist: f32 = 20.0;
-                while (s_dist <= step + 0.1) : (s_dist += 20.0) {
-                    const sample = from.add(dir.mul(@min(s_dist, step)));
-                    const travelled = f.tick_acc + @min(s_dist, step);
-                    if (travelled >= 75.0 and (!g.nav.walkable(sample) or hitsStructure(g, sample))) {
-                        hit_wall = true;
+                h.cd[0] *= 0.5;
+                const max_mp: f32 = if (g.w.get(e, .stats)) |st| st.mp else h.mp + 30.0;
+                h.mp = @min(max_mp, h.mp + 30.0);
+                g.emit(.{ .area = .{ .p = last_walkable, .dir = dir.angle(), .radius = 90, .a = &def.abilities[0], .src = e } });
+            } else {
+                h.kit.dyn.pt[1] = to;
+                h.kit.dyn.f[0] += seg_len;
+                for (&g.fields.list) |*f| {
+                    if (f.kind == .tether and f.owner.eql(e) and f.tag == tag_q_flight_tether and f.left > 0) {
+                        f.p2 = to;
                         break;
                     }
-                    last_walkable = sample;
                 }
-
-                if (hit_wall) {
-                    f.* = .{};
-                    const np = c.posOf(g, e);
-                    const pull_d = np.dist(last_walkable);
-                    if (pull_d > 30.0) {
-                        _ = c.effect.dashUnit(g, e, .{
-                            .cursor = last_walkable,
-                            .range = pull_d,
-                            .speed = 1600.0,
-                            .wall_mode = .stop_at_wall,
-                        });
+            }
+        } else {
+            g.fields.clearSlot(g, e, 0);
+            var hooked = h.kit.dyn.ent[3];
+            if (hooked.isNone()) {
+                for (g.events.items) |ev| {
+                    if (ev == .damage and ev.damage.src.eql(e) and ev.damage.style == .bolt_magic) {
+                        hooked = ev.damage.dst;
+                        break;
                     }
-                    h.cd[0] *= 0.5;
-                    const max_mp: f32 = if (g.w.get(e, .stats)) |st| st.mp else h.mp + 30.0;
-                    h.mp = @min(max_mp, h.mp + 30.0);
-                    g.fx(last_walkable, .{ .kind = .burst, .dur = 0.35, .radius = 90, .color = color });
-                    continue;
                 }
+            }
+            if (!hooked.isNone() and g.aliveUnit(hooked) != null) {
+                const tp = c.posOf(g, hooked);
+                const dist = origin.dist(tp);
+                const half = dist * 0.5;
+                const speed = @max(1200.0, half / 0.35);
+                if (half > 30.0) {
+                    c.effect.displaceUnit(g, hooked, origin, -half);
+                    _ = c.effect.dashUnit(g, e, .{ .cursor = tp, .range = half, .speed = speed, .wall_mode = .stop_at_wall });
+                    const pull_dur = @max(0.25, @min(0.45, half / @min(speed, 1500.0)));
+                    addBuffMarker(g, e, hooked, marker_q_pull_dust, pull_dur + 0.08, 0);
+                    g.fields.clearSlot(g, e, 0);
+                    if (g.fields.spawnTether(e, hooked, team, origin.lerp(tp, 0.5), 2500.0, pull_dur + c.dt, 0, .magic)) |tidx| {
+                        g.fields.list[tidx].slot = 0;
+                        g.fields.list[tidx].tag = tag_q_pull_tether;
+                        g.fields.list[tidx].resolve_pull = false;
+                        h.kit.dyn.u[u_q_pull] = 1;
+                    }
+                }
+                g.emit(.{ .area = .{ .p = tp, .dir = dir.angle(), .radius = 120, .a = &def.abilities[0], .src = e } });
+            }
+            h.kit.dyn.u[u_q_state] = 0;
+            h.kit.dyn.ent[0] = .none;
+            h.kit.dyn.ent[3] = .none;
+        }
+    }
 
-                f.p = to;
-                f.tick_acc += step;
-                if (f.tick_acc >= q_range or f.left <= c.dt + 1e-4) {
-                    f.* = .{};
+    // R: Depth Charge homing missile knockup trail & final explosion
+    if (h.kit.dyn.u[u_r_state] == 1) {
+        const r_proj = h.kit.dyn.ent[1];
+        const tgt = h.kit.dyn.ent[2];
+        const pass_dmg = h.kit.dyn.f[5];
+        const knock_dur = h.kit.dyn.f[6];
+
+        if (!isProjGone(g, r_proj)) {
+            const ppos = g.w.get(r_proj, .pos).?;
+            const prev_p = h.kit.dyn.pt[3];
+            const cur_p = ppos.p;
+            h.kit.dyn.pt[3] = cur_p;
+
+            var uq = g.w.query(&.{ .unit, .pos, .health });
+            while (uq.next()) |ur| {
+                const u = ur.get(.unit);
+                if (ur.e.eql(tgt) or u.kind.structure() or !g.targetable(ur.e, team)) continue;
+                if (c.kits.realmIsolated(g, e, ur.e)) continue;
+                const up = ur.get(.pos).p;
+                if (Vec2.segDist(up, prev_p, cur_p) <= r_width + u.radius) {
+                    if (!hasBuffMarker(g, e, ur.e, marker_r_mark)) {
+                        g.hit(.{ .src = e, .dst = ur.e, .amount = pass_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_control });
+                        _ = c.effect.applyCc(g, e, ur.e, .knockup, knock_dur, 0);
+                        addBuffMarker(g, e, ur.e, marker_r_mark, 2.5, 0);
+                    }
                 }
-            },
-            tag_r_charge => {
-                const tgt = f.target;
-                if (g.aliveUnit(tgt) == null) {
-                    f.* = .{};
-                    continue;
+            }
+        } else {
+            var hit_main = h.kit.dyn.f[7] > 0.5;
+            if (!hit_main) {
+                for (g.events.items) |ev| {
+                    if (ev == .damage and ev.damage.src.eql(e) and ev.damage.dst.eql(tgt) and ev.damage.style == .ult_control) {
+                        hit_main = true;
+                        break;
+                    }
                 }
+            }
+            if (hit_main and g.w.valid(tgt) and g.w.has(tgt, .pos)) {
                 const tp = c.posOf(g, tgt);
-                const dir = c.dirTo(f.p, tp);
-                const step = r_speed * c.dt;
-                const d_rem = f.p.dist(tp);
-                const next_p = if (d_rem <= step) tp else f.p.add(dir.mul(step));
-                const pass_dmg = f.dmg;
-                const main_dmg = f.heal;
-                const knock_dur = f.cc_dur;
-
-                // Knockup & damage pass-through enemies along segment
-                var uq = g.w.query(&.{ .unit, .pos, .health });
-                while (uq.next()) |ur| {
-                    const u = ur.get(.unit);
-                    if (ur.e.eql(tgt) or u.kind.structure() or !g.targetable(ur.e, team)) continue;
-                    if (c.kits.realmIsolated(g, e, ur.e)) continue;
-                    const up = ur.get(.pos).p;
-                    if (Vec2.segDist(up, f.p, next_p) <= r_width + u.radius) {
-                        if (!findFieldTarget(g, e, tag_r_mark, ur.e)) {
-                            g.hit(.{ .src = e, .dst = ur.e, .amount = pass_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_control });
-                            _ = c.effect.applyCc(g, e, ur.e, .knockup, knock_dur, 0);
-                            if (g.fields.spawnGroundZone(e, team, up, 0, 2.5, 999.0, 0, .magic)) |midx| {
-                                g.fields.list[midx].tag = tag_r_mark;
-                                g.fields.list[midx].target = ur.e;
-                            }
-                            g.fx(up, .{ .kind = .ring, .dur = 0.35, .radius = 110, .color = color });
-                        }
+                if (g.aliveUnit(tgt) != null) _ = c.effect.applyCc(g, e, tgt, .knockup, knock_dur, 0);
+                const splash = c.effect.queryCircle(g, e, team, tp, 200.0, .{ .exclude = tgt });
+                for (splash.slice()) |stgt| {
+                    if (!hasBuffMarker(g, e, stgt, marker_r_mark)) {
+                        g.hit(.{ .src = e, .dst = stgt, .amount = pass_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_control });
+                        _ = c.effect.applyCc(g, e, stgt, .knockup, knock_dur, 0);
                     }
                 }
-
-                f.p = next_p;
-                g.fx(f.p, .{ .kind = .ring, .dur = 0.2, .radius = 85, .color = color });
-
-                if (f.p.dist(tp) <= 70.0) {
-                    f.* = .{};
-                    g.hit(.{ .src = e, .dst = tgt, .amount = main_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_control });
-                    _ = c.effect.applyCc(g, e, tgt, .knockup, knock_dur, 0);
-
-                    const splash = c.effect.queryCircle(g, e, team, tp, 200.0, .{ .exclude = tgt });
-                    for (splash.slice()) |stgt| {
-                        if (!findFieldTarget(g, e, tag_r_mark, stgt)) {
-                            g.hit(.{ .src = e, .dst = stgt, .amount = pass_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_control });
-                            _ = c.effect.applyCc(g, e, stgt, .knockup, knock_dur, 0);
-                        }
-                    }
-                    g.fx(tp, .{ .kind = .burst, .dur = 0.5, .radius = 200, .color = color });
-                }
-            },
-            else => {},
+                g.emit(.{ .area = .{ .p = tp, .dir = 0, .radius = 200.0, .a = &def.abilities[3], .src = e } });
+            }
+            if (g.w.valid(tgt)) clearBuffMarker(g, e, tgt, marker_r_lock);
+            h.kit.dyn.u[u_r_state] = 0;
+            h.kit.dyn.ent[1] = .none;
+            h.kit.dyn.ent[2] = .none;
+            h.kit.dyn.f[7] = 0;
         }
     }
 }
@@ -476,21 +607,48 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
 pub fn special(ctx: c.kit_api.CastCtx) void {
     const g = ctx.g;
     const e = ctx.e;
+    const h = ctx.h;
     const team = c.teamOf(g, e);
     const origin = c.posOf(g, e);
+    const u = g.w.get(e, .unit) orelse return;
     const r_idx = c.rankIdx(ctx.spell.rank, 5);
     const ap = ctx.stats.ap;
 
     switch (ctx.spell.origin_slot) {
         0 => {
-            // Q: Dredge Line
+            // Q: Dredge Line — linear iron anchor projectile with tether
             const dir = c.dirTo(origin, ctx.cursor);
-            if (g.fields.spawnGroundZone(e, team, origin, q_width, (q_range / q_speed) + 2.0 * c.dt, 999.0, 0, .magic)) |idx| {
-                g.fields.list[idx].tag = tag_q_anchor;
-                g.fields.list[idx].p2 = dir;
-                g.fields.list[idx].heal = ctx.dmg;
+            const start = origin.add(dir.mul(u.radius));
+            const proj = c.projectile.spawnLinear(g, .{
+                .src = e,
+                .team = team,
+                .start = start,
+                .dir = dir,
+                .speed = q_speed,
+                .range = q_range,
+                .width = q_width,
+                .dmg = ctx.dmg,
+                .dtype = .magic,
+                .pierce = false,
+                .ability = &def.abilities[0],
+                .color = ctx.spell.def.color,
+                .size = 44,
+                .stop_on_wall = false,
+            });
+            h.kit.dyn.ent[0] = proj;
+            h.kit.dyn.ent[3] = .none;
+            h.kit.dyn.u[u_q_state] = 1;
+            h.kit.dyn.pt[0] = dir;
+            h.kit.dyn.pt[1] = start;
+            h.kit.dyn.f[0] = 0;
+            g.fields.clearSlot(g, e, 0);
+            if (g.fields.spawnTether(e, .none, team, origin.lerp(start, 0.5), q_range + 400.0, q_range / q_speed + 0.15, 0, .magic)) |tidx| {
+                g.fields.list[tidx].slot = 0;
+                g.fields.list[tidx].tag = tag_q_flight_tether;
+                g.fields.list[tidx].p2 = start;
+                g.fields.list[tidx].static_target = true;
+                g.fields.list[tidx].resolve_pull = false;
             }
-            g.fx(origin, .{ .kind = .arrow, .dur = 0.35, .radius = q_range, .dir = dir.angle(), .width = q_width, .color = ctx.spell.def.color });
         },
         1 => {
             // W: Titan's Wrath — Max-HP shield + 6s AoE DoT buff on basic attacks
@@ -501,52 +659,65 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const dot_dmg = ctx.dmg;
 
             c.effect.shieldUnit(g, e, shield_amt, w_dur);
-            for (&g.fields.list) |*f| {
-                if (f.kind == .ground_zone and f.tag == tag_w_active and f.owner.eql(e)) {
-                    f.* = .{};
+            if (g.w.get(e, .buffs)) |bf| {
+                for (&bf.list) |*bx| {
+                    if (bx.kind == .shield and bx.src.isNone() and bx.time > 0) bx.src = e;
                 }
             }
-            if (g.fields.spawnGroundZone(e, team, origin, 0, w_dur, 999.0, 0, .magic)) |idx| {
+            g.fields.clearSlot(g, e, 1);
+            if (g.fields.spawnGroundZone(e, team, origin, 130.0, w_dur, 999.0, 0, .magic)) |idx| {
                 g.fields.list[idx].tag = tag_w_active;
+                g.fields.list[idx].slot = 1;
+                g.fields.list[idx].follow_owner = true;
                 g.fields.list[idx].heal = dot_dmg;
             }
+            h.kit.dyn.u[u_w_shields] = 4;
             if (g.w.get(e, .attack)) |at| at.cd = 0;
-            g.fx(origin, .{ .kind = .ring, .dur = 0.4, .radius = 120, .color = ctx.spell.def.color });
         },
         2 => {
             // E: Riptide — 3 waves of explosions + 30-50% slow for 1.5s
             const slow_amt = 0.30 + 0.05 * @as(f32, @floatFromInt(r_idx));
             const dmg = ctx.dmg;
-            triggerEWave(g, e, team, origin, 0, 175, dmg, slow_amt, ctx.spell.def.color);
+            triggerEWave(g, e, team, origin, 0, 175, dmg, slow_amt, 1);
 
-            if (g.fields.spawnGroundZone(e, team, origin, 265, 0.25 + 2.0 * c.dt, 999.0, 0, .magic)) |idx| {
-                g.fields.list[idx].tag = tag_e_wave2;
-                g.fields.list[idx].heal = dmg;
-                g.fields.list[idx].cc_amt = slow_amt;
-            }
-            if (g.fields.spawnGroundZone(e, team, origin, e_radius, 0.50 + 2.0 * c.dt, 999.0, 0, .magic)) |idx| {
-                g.fields.list[idx].tag = tag_e_wave3;
-                g.fields.list[idx].heal = dmg;
-                g.fields.list[idx].cc_amt = slow_amt;
-            }
+            h.kit.dyn.pt[2] = origin;
+            h.kit.dyn.f[1] = 0.25;
+            h.kit.dyn.f[2] = 0.50;
+            h.kit.dyn.f[3] = dmg;
+            h.kit.dyn.f[4] = slow_amt;
+            h.kit.dyn.u[u_e_waves] = 0b11;
         },
         3 => {
-            // R: Depth Charge — homing missile knocking up pass-through and primary target
+            // R: Depth Charge — homing depth charge missile knocking up pass-through and primary target
             const tgt = findRTarget(g, e, ctx.cursor, r_range + 200.0);
             if (tgt.isNone()) return;
             const r3 = c.rankIdx(ctx.spell.rank, 3);
             const pass_dmg = 125.0 + 50.0 * @as(f32, @floatFromInt(r3)) + 0.40 * ap;
             const knock_dur = 1.0 + 0.5 * @as(f32, @floatFromInt(r3));
 
-            if (g.fields.spawnGroundZone(e, team, origin, r_width, 8.0, 999.0, pass_dmg, .magic)) |idx| {
-                g.fields.list[idx].tag = tag_r_charge;
-                g.fields.list[idx].target = tgt;
-                g.fields.list[idx].heal = ctx.dmg;
-                g.fields.list[idx].cc_dur = knock_dur;
-                g.fields.list[idx].dmg = pass_dmg;
-                g.fields.list[idx].tick_interval = 999.0;
-            }
-            g.fx(origin, .{ .kind = .burst, .dur = 0.3, .radius = 100, .color = ctx.spell.def.color });
+            const proj = c.projectile.spawnHoming(g, .{
+                .src = e,
+                .team = team,
+                .start = origin,
+                .target = tgt,
+                .speed = r_speed,
+                .dmg = ctx.dmg,
+                .dtype = .magic,
+                .ability = &def.abilities[3],
+                .color = ctx.spell.def.color,
+                .size = 60,
+                .blockable = false,
+                .reflectable = false,
+            });
+            h.kit.dyn.ent[1] = proj;
+            h.kit.dyn.ent[2] = tgt;
+            h.kit.dyn.u[u_r_state] = 1;
+            h.kit.dyn.pt[3] = origin;
+            h.kit.dyn.f[5] = pass_dmg;
+            h.kit.dyn.f[6] = knock_dur;
+            h.kit.dyn.f[7] = 0;
+            clearBuffMarker(g, e, tgt, marker_r_lock);
+            addBuffMarker(g, e, tgt, marker_r_lock, 4.0, 0);
         },
         else => {},
     }
@@ -634,7 +805,17 @@ test "nautilus Q hooks enemy with stun and pull; terrain hit refunds 50% CD and 
 
     const foe_hp_before = g.w.get(foe, .health).?.hp;
     g.command(e, .{ .cast = .{ .slot = 0, .at = .{ .x = 7000, .y = 7000 } } });
-    c.runSim(g, 1.0);
+    var saw_q_tether = false;
+    const q_end = g.time + 1.0;
+    while (g.time < q_end) {
+        g.tick();
+        for (g.fields.list) |f| {
+            if (f.kind == .tether and f.owner.eql(e) and f.tag == tag_q_pull_tether and f.slot == 0 and !f.resolve_pull) {
+                saw_q_tether = true;
+            }
+        }
+    }
+    try std.testing.expect(saw_q_tether);
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp_before);
     try std.testing.expect(c.posOf(g, e).x > 6450);
     try std.testing.expect(c.posOf(g, foe).x < 6950);
@@ -667,7 +848,17 @@ test "nautilus Q hooks enemy with stun and pull; terrain hit refunds 50% CD and 
     g.tick();
     const mp_before = h.mp;
     g.command(e, .{ .cast = .{ .slot = 0, .at = wall_p } });
-    c.runSim(g, 0.8);
+    var saw_wall_tether = false;
+    const wq_end = g.time + 0.8;
+    while (g.time < wq_end) {
+        g.tick();
+        for (g.fields.list) |f| {
+            if (f.kind == .tether and f.owner.eql(e) and f.tag == tag_q_pull_tether and f.slot == 0 and f.static_target and !f.resolve_pull) {
+                saw_wall_tether = true;
+            }
+        }
+    }
+    try std.testing.expect(saw_wall_tether);
     // 60 mana spent, 30 refunded -> net spent ~30 (plus tiny regen)
     try std.testing.expect(h.mp > mp_before - 45.0);
     try std.testing.expect(h.cd[0] < 6.0);
@@ -692,32 +883,63 @@ test "nautilus W grants shield and AoE DoT; E slows with 3 waves; R knocks up" {
     const h = g.w.get(e, .hero).?;
     h.mp = g.w.get(e, .stats).?.mp;
 
+    // W instant cast (windup == 0) + follow_owner field slot 1
+    try std.testing.expectEqual(@as(f32, 0), def.abilities[1].windup);
     const dummy_hp0 = g.w.get(dummy, .health).?.hp;
     g.command(e, .{ .cast = .{ .slot = 1, .at = .{ .x = 6400, .y = 7000 } } });
     c.runSim(g, 0.25);
     try std.testing.expect(g.w.get(e, .health).?.shield > 150);
+    var has_w_field = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.owner.eql(e) and f.tag == tag_w_active and f.slot == 1 and f.follow_owner) {
+            has_w_field = true;
+            break;
+        }
+    }
+    try std.testing.expect(has_w_field);
+    try std.testing.expectEqual(@as(u8, 4), h.kit.dyn.u[u_w_shields]);
 
     g.command(e, .{ .attack = foe });
     c.runSim(g, 1.25);
     g.command(e, .stop);
     try std.testing.expect(g.w.get(dummy, .health).?.hp < dummy_hp0);
 
-    // E: 3 waves & slow
+    // E: 3 waves & slow, emitting .area per wave
     g.teleport(foe, .{ .x = 6650, .y = 7000 });
     g.tick();
+    g.events.clearRetainingCapacity();
     const foe_hp_e = g.w.get(foe, .health).?.hp;
     g.command(e, .{ .cast = .{ .slot = 2, .at = .{ .x = 6400, .y = 7000 } } });
-    c.runSim(g, 0.95);
+    var e_areas: usize = 0;
+    const e_end = g.time + 0.95;
+    while (g.time < e_end) {
+        g.tick();
+        for (g.events.items) |ev| {
+            if (ev == .area and std.mem.eql(u8, ev.area.a.name, def.abilities[2].name)) e_areas += 1;
+        }
+        g.events.clearRetainingCapacity();
+    }
+    try std.testing.expectEqual(@as(usize, 3), e_areas);
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp_e);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
 
-    // R: Depth Charge tracking & knockup
+    // R: Depth Charge homing projectile, knockup & .area detonation
     c.runSim(g, 2.0);
     g.teleport(foe, .{ .x = 7000, .y = 7000 });
     g.tick();
+    g.events.clearRetainingCapacity();
     const foe_hp_r = g.w.get(foe, .health).?.hp;
     g.command(e, .{ .cast = .{ .slot = 3, .at = .{ .x = 7000, .y = 7000 } } });
-    c.runSim(g, 1.3);
+    var r_areas: usize = 0;
+    const r_end = g.time + 1.4;
+    while (g.time < r_end) {
+        g.tick();
+        for (g.events.items) |ev| {
+            if (ev == .area and std.mem.eql(u8, ev.area.a.name, def.abilities[3].name)) r_areas += 1;
+        }
+        g.events.clearRetainingCapacity();
+    }
+    try std.testing.expectEqual(@as(usize, 1), r_areas);
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp_r);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.knockup));
 }

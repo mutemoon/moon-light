@@ -44,8 +44,11 @@ pub fn record(g: *Game) void {
     var q = g.w.query(&.{ .unit, .pos });
     while (q.next()) |r| {
         const u = r.get(.unit);
-        const reach = reachOf(u.kind);
+        var reach = reachOf(u.kind);
         if (!u.alive or u.team >= 2 or reach == 0) continue;
+        if (g.w.get(r.e, .buffs)) |bf| if (bf.has(.nearsight)) {
+            reach = @min(reach, 450.0);
+        };
         const e = &g.eyes[u.team];
         const p = r.get(.pos).p;
         e.x[e.n] = p.x;

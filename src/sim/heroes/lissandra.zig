@@ -28,6 +28,20 @@ const r_zone_expand_dur: f32 = 0.6;
 const r_zone_min_rad: f32 = 220.0;
 const r_zone_max_rad: f32 = 475.0;
 
+// dyn layout:
+//   ent[0]: Q projectile
+//   ent[1]: E claw projectile
+//   pt[0]:  E claw tracked position
+//   pt[1]:  R freeze zone center
+//   u[0]:   Q shatter active flag (1 while Q projectile in flight)
+//   u[1]:   R cast sequence counter (1..199)
+//   u[2]:   self-cast R stasis tomb active flag (1 -> hides gold stasis body in live_vfx)
+//   u[3]:   windup telegraph emitted flag (1 for active cast)
+//   f[0..3]: Q dmg, slow, dir.x, dir.y
+//   f[4]:   R freeze zone remaining duration
+//   f[5..6]: R dmg, slow
+//   f[7]:   self-cast R stasis tomb remaining duration
+
 const thrall_tag: u8 = 1;
 const thrall_ttl: f32 = 4.0;
 const thrall_slow_radius: f32 = 400.0;
@@ -185,6 +199,14 @@ fn pulseFreezeZone(g: *Game, e: Entity, h: *comp.Hero, radius: f32) void {
     }
 }
 
+fn spawnVisualZone(g: *Game, owner: Entity, team: u8, p: Vec2, radius: f32, dur: f32, dir: f32, slot: u8) void {
+    g.fields.clearSlot(g, owner, slot);
+    if (g.fields.spawnGroundZone(owner, team, p, radius, dur, 0, 0, .magic)) |idx| {
+        g.fields.list[idx].dir = dir;
+        g.fields.list[idx].slot = slot;
+    }
+}
+
 fn findEnemyUltTarget(g: *Game, e: Entity, team: u8, self_pos: Vec2, cursor: Vec2) Entity {
     var best: Entity = .none;
     var best_cursor_d: f32 = 220.0;
@@ -224,14 +246,20 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, _: Vec2) bool {
     const claw_p = if (g.w.get(claw, .pos)) |cp| cp.p else h.kit.dyn.pt[0];
     const dest = c.kits.clampPos(g, e, g.nav.snap(claw_p));
     if (!claw.isNone()) g.w.kill(claw);
+    g.fields.clearSlot(g, e, 2);
     h.kit.dyn.recast.reset();
     h.kit.dyn.ent[1] = .none;
 
+    const ab = &data.hero(h.kind).abilities[2];
     if (g.w.get(e, .pos)) |pos| {
-        g.flash(pos.p, e, .blink);
+        const old_p = pos.p;
+        const face = pos.face;
+        g.flash(old_p, e, .blink);
         pos.p = dest;
         pos.prev = dest;
         g.flash(dest, e, .blink);
+        g.emit(.{ .area = .{ .p = old_p, .dir = face, .radius = 135.0, .a = ab, .src = e, .variant = 1 } });
+        g.emit(.{ .area = .{ .p = dest, .dir = face, .radius = 175.0, .a = ab, .src = e, .variant = 2 } });
     }
     if (g.w.get(e, .mover)) |m| c.movement.stop(m);
     if (g.w.get(e, .order)) |o| o.* = .{};
@@ -260,13 +288,17 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const root_dur: f32 = 1.25 + 0.10 * @as(f32, @floatFromInt(c.rankIdx(ctx.spell.rank, 5)));
             _ = c.circleHit(g, e, pos, w_radius, a, ctx.dmg, .root, root_dur, 0, .{});
             g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = w_radius, .a = a, .src = e } });
-            g.fx(pos, .{ .kind = .ring, .dur = 0.35, .radius = w_radius, .color = a.color });
         },
         2 => {
+            const u = g.aliveUnit(e);
+            const dir = c.dirTo(pos, ctx.cursor);
+            const start = pos.add(dir.mul(if (u) |uu| uu.radius else 0));
+            const end_p = start.add(dir.mul(e_range));
             const claw = c.fireBolt(g, e, ctx.cursor, a, ctx.dmg, e_speed, e_range, e_width, true);
             h.kit.dyn.ent[1] = claw;
             h.kit.dyn.pt[0] = c.posOf(g, claw);
             h.kit.dyn.recast.arm(0, e_recast_win, 2);
+            spawnVisualZone(g, e, if (u) |uu| uu.team else 255, end_p, e_width, e_range / e_speed + 0.15, dir.angle(), 2);
         },
         3 => {
             const u = g.aliveUnit(e) orelse return;
@@ -285,10 +317,12 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     g.hit(.{ .src = e, .dst = target, .amount = ctx.dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_control });
                 }
                 pulseFreezeZone(g, e, h, r_zone_min_rad);
-                g.emit(.{ .area = .{ .p = tp, .dir = 0, .radius = r_zone_max_rad, .a = a, .src = e } });
-                g.fx(tp, .{ .kind = .ring, .dur = 1.5, .radius = r_zone_max_rad, .color = a.color });
+                spawnVisualZone(g, e, u.team, tp, r_zone_min_rad, r_zone_dur, 0, 3);
+                g.emit(.{ .area = .{ .p = tp, .dir = 0, .radius = r_zone_max_rad, .a = a, .src = e, .variant = 2 } });
             } else {
                 h.kit.dyn.pt[1] = pos;
+                h.kit.dyn.u[2] = 1;
+                h.kit.dyn.f[7] = r_stasis_dur;
                 if (g.w.get(e, .buffs)) |b| {
                     b.add(.{ .kind = .stasis, .time = r_stasis_dur });
                 }
@@ -299,8 +333,8 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     _ = c.effect.healUnit(g, e, e, base_heal * (1.0 + miss_frac));
                 }
                 pulseFreezeZone(g, e, h, r_zone_min_rad);
-                g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = r_zone_max_rad, .a = a, .src = e } });
-                g.fx(pos, .{ .kind = .ring, .dur = 1.5, .radius = r_zone_max_rad, .color = a.color });
+                spawnVisualZone(g, e, u.team, pos, r_zone_min_rad, r_zone_dur, 0, 3);
+                g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = r_zone_max_rad, .a = a, .src = e, .variant = 1 } });
             }
         },
         else => {},
@@ -308,6 +342,63 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 }
 
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
+    // Windup telegraphs & E destination marker on first active cast tick
+    if (h.cast.slot < 4 and h.cast.t > 0) {
+        if (h.kit.dyn.u[3] == 0) {
+            h.kit.dyn.u[3] = 1;
+            const pos = c.posOf(g, e);
+            const u = g.aliveUnit(e);
+            const team = if (u) |uu| uu.team else c.teamOf(g, e);
+            const rad = if (u) |uu| uu.radius else 0;
+            const d = c.dirTo(pos, h.cast.at);
+            const ab = &data.hero(h.kind).abilities[h.cast.slot];
+            switch (h.cast.slot) {
+                0 => {
+                    const start = pos.add(d.mul(rad));
+                    g.fx(start, .{
+                        .kind = .telegraph_rect,
+                        .dur = ab.windup,
+                        .radius = q_proj_range,
+                        .width = q_proj_width,
+                        .dir = d.angle(),
+                        .to = start.add(d.mul(q_proj_range)),
+                        .team = team,
+                        .color = ab.color,
+                    });
+                },
+                2 => {
+                    const start = pos.add(d.mul(rad));
+                    const end_p = start.add(d.mul(e_range));
+                    g.fx(start, .{
+                        .kind = .telegraph_rect,
+                        .dur = ab.windup,
+                        .radius = e_range,
+                        .width = e_width,
+                        .dir = d.angle(),
+                        .to = end_p,
+                        .team = team,
+                        .color = ab.color,
+                    });
+                },
+                3 => {
+                    const tgt = findEnemyUltTarget(g, e, team, pos, h.cast.at);
+                    const tp = if (!tgt.isNone()) c.posOf(g, tgt) else pos;
+                    g.fx(tp, .{
+                        .kind = .telegraph_ring,
+                        .dur = ab.windup,
+                        .radius = r_zone_max_rad,
+                        .inner = r_zone_min_rad,
+                        .team = team,
+                        .color = ab.color,
+                    });
+                },
+                else => {},
+            }
+        }
+    } else {
+        h.kit.dyn.u[3] = 0;
+    }
+
     // Q shatter detection on first target hit
     if (h.kit.dyn.u[0] == 1) {
         const q_ent = h.kit.dyn.ent[0];
@@ -350,9 +441,13 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         if (claw_proj == null or claw_proj.?.reflected) {
             h.kit.dyn.recast.reset();
             h.kit.dyn.ent[1] = .none;
+            g.fields.clearSlot(g, e, 2);
         } else if (h.kit.dyn.recast.tick(c.dt) != null) {
             h.kit.dyn.ent[1] = .none;
+            g.fields.clearSlot(g, e, 2);
         }
+    } else if (h.cast.slot != 2) {
+        g.fields.clearSlot(g, e, 2);
     }
 
     // R spreading freeze zone
@@ -361,7 +456,22 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         const frac = std.math.clamp(elapsed / r_zone_expand_dur, 0.0, 1.0);
         const rad = r_zone_min_rad + (r_zone_max_rad - r_zone_min_rad) * frac;
         pulseFreezeZone(g, e, h, rad);
+        for (&g.fields.list) |*f| {
+            if (f.kind == .ground_zone and f.owner.eql(e) and f.slot == 3) {
+                f.radius = rad;
+            }
+        }
         h.kit.dyn.f[4] = @max(0.0, h.kit.dyn.f[4] - c.dt);
+    }
+
+    // Self-cast R tomb body-hide timer
+    if (h.kit.dyn.f[7] > 0) {
+        h.kit.dyn.f[7] = @max(0.0, h.kit.dyn.f[7] - c.dt);
+        const has_stasis = if (g.w.get(e, .buffs)) |b| b.has(.stasis) else false;
+        if (h.kit.dyn.f[7] <= 0 or !has_stasis) {
+            h.kit.dyn.f[7] = 0;
+            h.kit.dyn.u[2] = 0;
+        }
     }
 
     // Passive Frozen Thrall slow aura
@@ -444,20 +554,37 @@ test "lissandra Q shatter cone, W root, and E2 blink intercept" {
     const hp1_0 = g.w.get(foe1, .health).?.hp;
     const hp2_0 = g.w.get(foe2, .health).?.hp;
 
-    // Q hits foe1 and shatters into foe2 behind it
+    // Q hits foe1 and shatters into foe2 behind it; emits telegraph_rect during windup
     g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe1) } });
+    g.tick();
+    var saw_q_telegraph = false;
+    var fq_q = g.w.query(&.{.fx});
+    while (fq_q.next()) |r| if (r.get(.fx).kind == .telegraph_rect) {
+        saw_q_telegraph = true;
+    };
+    try std.testing.expect(saw_q_telegraph);
     c.runSim(g, 0.55);
     try std.testing.expect(g.w.get(foe1, .health).?.hp < hp1_0);
     try std.testing.expect(g.w.get(foe2, .health).?.hp < hp2_0);
     try std.testing.expect(g.w.get(foe2, .buffs).?.has(.slow));
 
-    // E1 claw then E2 blink to claw position
+    // E1 claw emits telegraph_rect + slot 2 marker field, then E2 blink clears it
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 7200, .y = 7000 } } });
     c.runSim(g, 0.65);
     try std.testing.expect(g.w.get(p, .hero).?.kit.dyn.recast.active());
+    var has_e_marker = false;
+    for (g.fields.list) |f| if (f.kind == .ground_zone and f.owner.eql(p) and f.slot == 2) {
+        has_e_marker = true;
+    };
+    try std.testing.expect(has_e_marker);
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 7200, .y = 7000 } } });
     g.tick();
     try std.testing.expect(c.posOf(g, p).x > 6700.0);
+    var e_marker_cleared = true;
+    for (g.fields.list) |f| if (f.kind == .ground_zone and f.owner.eql(p) and f.slot == 2) {
+        e_marker_cleared = false;
+    };
+    try std.testing.expect(e_marker_cleared);
 
     // W roots nearby enemy
     g.teleport(foe1, c.posOf(g, p).add(.{ .x = 150, .y = 0 }));
@@ -477,17 +604,32 @@ test "lissandra R self-stasis heal, enemy stun, and P frozen thrall takedown" {
     g.teleport(foe, .{ .x = 6700, .y = 7000 });
     g.tick();
 
-    // Self-cast R: stasis + untargetable + missing-HP heal
+    // Self-cast R: windup telegraph_ring, stasis + untargetable + tomb flag + missing-HP heal + expanding slot 3 field
     const php = g.w.get(p, .health).?;
     php.hp = php.max * 0.4;
     const hp_before = php.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, p) } });
+    g.tick();
+    var saw_r_telegraph = false;
+    var fq_r = g.w.query(&.{.fx});
+    while (fq_r.next()) |r| if (r.get(.fx).kind == .telegraph_ring and r.get(.fx).inner == r_zone_min_rad) {
+        saw_r_telegraph = true;
+    };
+    try std.testing.expect(saw_r_telegraph);
     c.runSim(g, 0.35);
     try std.testing.expect(g.w.get(p, .buffs).?.has(.stasis));
     try std.testing.expect(c.kits.untargetable(g, p));
+    try std.testing.expectEqual(@as(u8, 1), g.w.get(p, .hero).?.kit.dyn.u[2]);
     try std.testing.expect(php.hp > hp_before);
-    c.runSim(g, 2.5);
+    c.runSim(g, 0.45);
+    var r_field_rad: f32 = 0;
+    for (g.fields.list) |f| if (f.kind == .ground_zone and f.owner.eql(p) and f.slot == 3) {
+        r_field_rad = f.radius;
+    };
+    try std.testing.expect(r_field_rad > r_zone_min_rad + 50.0);
+    c.runSim(g, 2.05);
     try std.testing.expect(!c.kits.untargetable(g, p));
+    try std.testing.expectEqual(@as(u8, 0), g.w.get(p, .hero).?.kit.dyn.u[2]);
 
     // Enemy-cast R: stuns target 1.5s + spawns spreading freeze zone
     const h = g.w.get(p, .hero).?;

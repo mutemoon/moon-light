@@ -119,6 +119,14 @@ pub fn manaCost(h: *const comp.Hero, slot: u8) f32 {
     return if (table(h.kind).manaCost) |f| f(h, slot) else sp.def.mana;
 }
 
+pub fn castWindup(h: *const comp.Hero, slot: u8) ?f32 {
+    return if (table(h.kind).castWindup) |f| f(h, slot) else null;
+}
+
+pub fn castVariant(h: *const comp.Hero, slot: u8) u8 {
+    return if (table(h.kind).castVariant) |f| f(h, slot) else 0;
+}
+
 pub fn canCastDuringDash(h: *const comp.Hero, slot: u8) bool {
     return if (table(h.kind).canCastDuringDash) |f| f(h, slot) else false;
 }

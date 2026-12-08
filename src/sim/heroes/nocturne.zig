@@ -1,5 +1,6 @@
 //! Nocturne (梦魇) — melee physical assassin/fighter with Umbra Blades, Duskbringer, Shroud of Darkness, Unspeakable Horror, and Paranoia.
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 
 const Vec2 = c.Vec2;
 const Game = c.Game;
@@ -24,6 +25,7 @@ const qe_mana_by_rank = [5]f32{ 60, 65, 70, 75, 80 };
 const w_as_by_rank = [5]f32{ 0.30, 0.35, 0.40, 0.45, 0.50 };
 const w_shield_dur: f32 = 1.5;
 const w_buff_dur: f32 = 5.0;
+const q_mark_val: f32 = 777.0;
 
 const e_tether_dur: f32 = 2.0;
 const e_break_range: f32 = 465;
@@ -31,7 +33,7 @@ const e_fear_by_rank = [5]f32{ 1.25, 1.50, 1.75, 2.00, 2.25 };
 
 const r_range_by_rank = [3]f32{ 2500, 3250, 4000 };
 const r_dmg_by_rank = [3]f32{ 150, 275, 400 };
-const r_blind_dur: f32 = 6.0;
+const r_nearsight_dur: f32 = 6.0;
 const r_dash_speed: f32 = 2000;
 
 // DynState layout:
@@ -50,11 +52,15 @@ const r_dash_speed: f32 = 2000;
 // u[3] = E rank snapshot
 // u[4] = R rank snapshot
 // u[5] = E ticks dealt (0..4)
+// u[6] = Q windup telegraph guard
+// u[7] = Q marked enemy breadcrumb segment count (0..5)
 // ent[0] = Q marked enemy hero
 // ent[1] = E tethered enemy
 // ent[2] = R2 dash target
+// ent[3] = Q active projectile (for unrolling Dusk Trail field)
 // pt[0] = Q trail start
 // pt[1] = Q trail end
+// pt[2] = Q marked enemy last breadcrumb pos
 
 pub const def: c.data.HeroDef = .{
     .name = "梦魇",
@@ -104,7 +110,7 @@ pub const def: c.data.HeroDef = .{
             .radius = q_width,
             .speed = q_speed,
             .pierce = true,
-            .windup = 0.15,
+            .windup = 0.25,
             .recover = 0.05,
         },
         .{
@@ -275,8 +281,17 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *c.comp.Hero, tu: *c
     if (d.f[1] > 0 and flags.ability and tu.kind == .hero and d.ent[0].isNone()) {
         const dp = c.posOf(g, dst);
         if (Vec2.segDist(dp, d.pt[0], d.pt[1]) <= q_trail_width) {
-            _ = src;
             d.ent[0] = dst;
+            d.pt[2] = dp;
+            d.u[7] = 0;
+            if (g.w.get(dst, .buffs)) |bf| {
+                bf.add(.{ .kind = .stats, .value = q_mark_val, .time = d.f[1], .dur = d.f[1], .src = src });
+            }
+            if (g.fields.spawnGroundZone(src, c.teamOf(g, src), dp, q_trail_width * 0.75, d.f[1], 0, 0, .physical)) |fi| {
+                g.fields.list[fi].slot = 0;
+                g.fields.list[fi].follow_target = true;
+                g.fields.list[fi].target = dst;
+            }
         }
     }
 }
@@ -298,6 +313,8 @@ pub fn onHurt(g: *Game, e: Entity, h: *c.comp.Hero, max_hp: f32, dealt: f32, dty
     if (b) |buffs| buffs.remove(.spell_shield);
     d.f[2] = 0;
     d.f[3] = w_buff_dur;
+    const face = if (g.w.get(e, .pos)) |ps| ps.face else 0;
+    g.emit(.{ .area = .{ .p = c.posOf(g, e), .dir = face, .radius = 150, .a = &def.abilities[1], .src = e } });
 }
 
 pub fn special(ctx: c.kit_api.CastCtx) void {
@@ -314,7 +331,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const bonus_ad = bonusAd(h, ctx.stats);
             const q_dmg = 65.0 + 45.0 * @as(f32, @floatFromInt(ctx.spell.rank -| 1)) + 0.85 * bonus_ad;
             const start = pos.add(dir.mul(u.radius));
-            _ = c.projectile.spawnLinear(g, .{
+            const q_proj = c.projectile.spawnLinear(g, .{
                 .src = e,
                 .team = u.team,
                 .start = start,
@@ -334,6 +351,15 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.u[0] = ctx.spell.rank;
             d.u[1] = 1;
             d.ent[0] = .none;
+            d.ent[3] = q_proj;
+            g.fields.clearSlot(g, e, 0);
+            if (g.fields.spawnGroundZone(e, u.team, pos, q_trail_width, q_trail_dur, 0, 0, .physical)) |fi| {
+                g.fields.list[fi].shape = .segment;
+                g.fields.list[fi].p = pos;
+                g.fields.list[fi].p2 = start.add(dir.mul(40));
+                g.fields.list[fi].half_width = q_trail_width;
+                g.fields.list[fi].slot = 0;
+            }
         },
         1 => {
             d.f[2] = w_shield_dur;
@@ -362,16 +388,35 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.f[6] = ctx.dmg;
             d.u[3] = ctx.spell.rank;
             d.u[5] = 0;
+            g.fields.clearSlot(g, e, 2);
+            const tgt_u = g.w.get(tgt, .unit) orelse return;
+            const tgt_p = c.posOf(g, tgt);
+            if (g.fields.spawnTether(e, tgt, u.team, pos, e_break_range + tgt_u.radius, e_tether_dur + 0.1, 0, .magic)) |ti| {
+                g.fields.list[ti].slot = 2;
+                g.fields.list[ti].resolve_pull = false;
+                g.fields.list[ti].follow_owner = true;
+            }
+            if (g.fields.spawnGroundZone(e, u.team, tgt_p, 170.0, e_tether_dur + 0.1, 0, 0, .magic)) |zi| {
+                g.fields.list[zi].slot = 2;
+                g.fields.list[zi].follow_target = true;
+                g.fields.list[zi].target = tgt;
+            }
         },
         3 => {
             const full_cd = h.cd[3];
-            d.recast.arm(full_cd, r_blind_dur, 2);
+            d.recast.arm(full_cd, r_nearsight_dur, 2);
             h.cd[3] = 0;
-            d.f[7] = r_blind_dur;
+            d.f[7] = r_nearsight_dur;
             d.u[4] = ctx.spell.rank;
             for (g.heroes[1 - u.team]) |fe| {
                 if (g.aliveUnit(fe) != null and !c.kits.realmIsolated(g, e, fe)) {
-                    _ = c.effect.applyCc(g, e, fe, .blind, r_blind_dur, 1.0);
+                    if (g.w.get(fe, .buffs)) |bf| {
+                        if (bf.has(.spell_shield)) {
+                            bf.remove(.spell_shield);
+                        } else {
+                            bf.add(.{ .kind = .nearsight, .value = 1.0, .time = r_nearsight_dur, .dur = r_nearsight_dur, .src = e });
+                        }
+                    }
                 }
             }
         },
@@ -383,14 +428,78 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const d = c.dyn(h);
     const pos = c.posOf(g, e);
 
+    // Emit Q windup telegraph_rect once when cast begins.
+    if (h.cast.slot == 0 and h.cast.t > 0) {
+        if (d.u[6] == 0) {
+            d.u[6] = 1;
+            const u = g.w.get(e, .unit) orelse return;
+            const dir = c.dirTo(pos, h.cast.at);
+            const start = pos.add(dir.mul(u.radius));
+            const qa = &def.abilities[0];
+            g.fx(start, .{
+                .kind = .telegraph_rect,
+                .dur = h.cast.t + c.dt,
+                .radius = qa.range,
+                .width = qa.radius,
+                .dir = dir.angle(),
+                .to = start.add(dir.mul(qa.range)),
+                .team = u.team,
+                .color = style.ui.mp,
+            });
+        }
+    } else {
+        d.u[6] = 0;
+    }
+
     if (d.f[0] > 0) d.f[0] = @max(0, d.f[0] - c.dt);
 
     if (d.f[1] > 0) {
         d.f[1] = @max(0, d.f[1] - c.dt);
+        if (!d.ent[3].isNone()) {
+            const p2_now: Vec2 = if (g.w.get(d.ent[3], .proj) != null) c.posOf(g, d.ent[3]) else blk: {
+                d.ent[3] = .none;
+                break :blk d.pt[1];
+            };
+            for (&g.fields.list) |*fl| {
+                if (fl.kind == .ground_zone and fl.shape == .segment and fl.slot == 0 and fl.owner.eql(e) and !fl.follow_target) {
+                    if (vec2Eql(fl.p, d.pt[0])) fl.p2 = p2_now;
+                }
+            }
+        }
+        if (!d.ent[0].isNone() and g.aliveUnit(d.ent[0]) != null and d.u[7] < 5) {
+            const mp = c.posOf(g, d.ent[0]);
+            if (mp.dist(d.pt[2]) >= 120.0) {
+                if (g.fields.spawnGroundZone(e, c.teamOf(g, e), d.pt[2], q_trail_width * 0.85, d.f[1], 0, 0, .physical)) |bi| {
+                    g.fields.list[bi].shape = .segment;
+                    g.fields.list[bi].p = d.pt[2];
+                    g.fields.list[bi].p2 = mp;
+                    g.fields.list[bi].half_width = q_trail_width * 0.85;
+                    g.fields.list[bi].slot = 0;
+                }
+                d.pt[2] = mp;
+                d.u[7] += 1;
+            }
+        }
         const on_line = Vec2.segDist(pos, d.pt[0], d.pt[1]) <= q_trail_width;
         const on_marked = !d.ent[0].isNone() and g.aliveUnit(d.ent[0]) != null and pos.dist(c.posOf(g, d.ent[0])) <= q_trail_width;
-        d.u[1] = if (d.f[1] > 0 and (on_line or on_marked)) 1 else 0;
-        if (d.f[1] <= 0) d.ent[0] = .none;
+        var on_crumb = false;
+        if (!on_line and !on_marked and d.u[7] > 0) {
+            for (&g.fields.list) |*fl| {
+                if (fl.kind == .ground_zone and fl.shape == .segment and fl.slot == 0 and fl.owner.eql(e) and !vec2Eql(fl.p, d.pt[0])) {
+                    if (Vec2.segDist(pos, fl.p, fl.p2) <= fl.half_width) {
+                        on_crumb = true;
+                        break;
+                    }
+                }
+            }
+        }
+        d.u[1] = if (d.f[1] > 0 and (on_line or on_marked or on_crumb)) 1 else 0;
+        if (d.f[1] <= 0) {
+            d.ent[0] = .none;
+            d.ent[3] = .none;
+            d.u[7] = 0;
+            g.fields.clearSlot(g, e, 0);
+        }
     } else {
         d.u[1] = 0;
     }
@@ -401,6 +510,8 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         if (!has_ss) {
             d.f[2] = 0;
             d.f[3] = w_buff_dur;
+            const face = if (g.w.get(e, .pos)) |ps| ps.face else 0;
+            g.emit(.{ .area = .{ .p = pos, .dir = face, .radius = 150, .a = &def.abilities[1], .src = e } });
         } else if (d.f[2] <= 0) {
             d.f[2] = 0;
             if (g.w.get(e, .buffs)) |b| b.remove(.spell_shield);
@@ -414,21 +525,25 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         if (tu == null or c.posOf(g, d.ent[1]).dist(pos) > e_break_range + tu.?.radius) {
             d.ent[1] = .none;
             d.f[4] = 0;
+            g.fields.clearSlot(g, e, 2);
         } else {
             d.f[4] -= c.dt;
             d.f[5] += c.dt;
             while (d.f[5] >= 0.5 and d.u[5] < 4) {
                 d.f[5] -= 0.5;
                 d.u[5] += 1;
-                g.hit(.{ .src = e, .dst = d.ent[1], .amount = d.f[6] * 0.25, .dtype = .magic, .flags = .{ .ability = true }, .style = .bolt_magic });
+                g.hit(.{ .src = e, .dst = d.ent[1], .amount = d.f[6] * 0.25, .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_control });
             }
             if (d.f[4] <= 0) {
                 while (d.u[5] < 4) {
                     d.u[5] += 1;
-                    g.hit(.{ .src = e, .dst = d.ent[1], .amount = d.f[6] * 0.25, .dtype = .magic, .flags = .{ .ability = true }, .style = .bolt_magic });
+                    g.hit(.{ .src = e, .dst = d.ent[1], .amount = d.f[6] * 0.25, .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_control });
                 }
+                const tp = c.posOf(g, d.ent[1]);
                 const fear_dur = e_fear_by_rank[c.rankIdx(d.u[3], 5)];
                 _ = c.effect.applyCc(g, e, d.ent[1], .fear, fear_dur, 0);
+                g.emit(.{ .area = .{ .p = tp, .dir = c.dirTo(pos, tp).angle(), .radius = 120, .a = &def.abilities[2], .src = e } });
+                g.fields.clearSlot(g, e, 2);
                 d.ent[1] = .none;
                 d.f[4] = 0;
             }
@@ -454,6 +569,7 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
                 const b_ad = bonusAd(h, st);
                 const r_dmg = r_dmg_by_rank[c.rankIdx(d.u[4], 3)] + 1.20 * b_ad;
                 g.hit(.{ .src = e, .dst = d.ent[2], .amount = r_dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .ult_burst });
+                g.emit(.{ .area = .{ .p = tp, .dir = c.dirTo(pos, tp).angle(), .radius = 220, .a = &def.abilities[3], .src = e } });
                 const land = c.kits.clampPos(g, e, g.nav.snap(tp.add(c.dirTo(tp, pos).mul(65))));
                 if (g.w.get(e, .pos)) |p_comp| {
                     p_comp.p = land;
@@ -464,7 +580,7 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
             } else if (g.w.get(e, .mover)) |m| {
                 m.dash_vel = c.dirTo(pos, tp).mul(r_dash_speed);
                 m.dash_t = @max(c.dt * 2, dist / r_dash_speed);
-                m.dash_slot = 255;
+                m.dash_slot = 3;
             }
         }
     }
@@ -507,6 +623,10 @@ pub fn aiCombo(
         } else false,
         else => false,
     };
+}
+
+fn vec2Eql(a: Vec2, b: Vec2) bool {
+    return a.x == b.x and a.y == b.y;
 }
 
 fn bonusAd(h: *const c.comp.Hero, st: c.data.Stats) f32 {
@@ -584,7 +704,7 @@ test "nocturne: passive umbra blades cleaves nearby enemies, heals, and enters 1
     try c.std.testing.expect(my_hp.hp > hp_before);
 }
 
-test "nocturne: Q duskbringer damages target and dusk trail grants AD and MS" {
+test "nocturne: Q duskbringer telegraphs, damages target, trails marked enemy, and grants AD/MS" {
     const g = try c.testDuel(.nocturne);
     defer g.destroy();
     const d = prepDuel(g);
@@ -593,12 +713,32 @@ test "nocturne: Q duskbringer damages target and dusk trail grants AD and MS" {
     const foe_hp0 = g.w.get(d.foe, .health).?.hp;
 
     g.command(d.p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6650, .y = 7000 } } });
-    c.runSim(g, 0.4);
+    c.runSim(g, 0.10);
+    var saw_q_telegraph = false;
+    var fq = g.w.query(&.{.fx});
+    while (fq.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect) {
+        saw_q_telegraph = true;
+    };
+    try c.std.testing.expect(saw_q_telegraph);
+
+    c.runSim(g, 0.35);
 
     try c.std.testing.expect(g.w.get(d.foe, .health).?.hp < foe_hp0);
+    var has_q_trail = false;
+    for (g.fields.list) |fl| {
+        if (fl.kind == .ground_zone and fl.slot == 0 and fl.owner.eql(d.p)) has_q_trail = true;
+    }
+    try c.std.testing.expect(has_q_trail);
     const st_trail = g.w.get(d.p, .stats).?.*;
     try c.std.testing.expect(st_trail.ad >= st_base.ad + 54.0);
     try c.std.testing.expect(st_trail.ms > st_base.ms * 1.35);
+
+    // Marked enemy moving leaves persistent Dusk Trail breadcrumb segments.
+    g.teleport(d.foe, .{ .x = 6720, .y = 7160 });
+    g.tick();
+    c.runSim(g, 0.05);
+    const ph = g.w.get(d.p, .hero).?;
+    try c.std.testing.expect(ph.kit.dyn.u[7] >= 1);
 
     // Stepping off the dusk trail removes the bonus.
     g.teleport(d.p, .{ .x = 6400, .y = 8000 });
@@ -638,10 +778,19 @@ test "nocturne: E unspeakable horror deals DoT and fears unbroken target, breaks
 
     const foe_hp0 = g.w.get(d.foe, .health).?.hp;
     g.command(d.p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6550, .y = 7000 } } });
-    c.runSim(g, 2.2);
+    c.runSim(g, 0.2);
+    var has_e_tether = false;
+    for (g.fields.list) |fl| {
+        if (fl.kind == .tether and fl.slot == 2 and fl.owner.eql(d.p)) has_e_tether = true;
+    }
+    try c.std.testing.expect(has_e_tether);
+    c.runSim(g, 2.0);
 
     try c.std.testing.expect(g.w.get(d.foe, .health).?.hp < foe_hp0);
     try c.std.testing.expect(g.w.get(d.foe, .buffs).?.has(.fear));
+    for (g.fields.list) |fl| {
+        try c.std.testing.expect(!(fl.kind == .tether and fl.slot == 2 and fl.owner.eql(d.p)));
+    }
 
     // Wait for E cooldown and fear expiry, then test breaking tether.
     c.runSim(g, 11.5);
@@ -656,7 +805,7 @@ test "nocturne: E unspeakable horror deals DoT and fears unbroken target, breaks
     try c.std.testing.expect(!g.w.get(d.foe, .buffs).?.has(.fear));
 }
 
-test "nocturne: R paranoia blinds enemies and R2 dashes to target for physical damage" {
+test "nocturne: R paranoia nearsights enemies and R2 dashes to target for physical damage" {
     const g = try c.testDuel(.nocturne);
     defer g.destroy();
     const d = prepDuel(g);
@@ -665,12 +814,12 @@ test "nocturne: R paranoia blinds enemies and R2 dashes to target for physical d
     g.tick();
     const foe_hp0 = g.w.get(d.foe, .health).?.hp;
 
-    // R1: blinds enemy heroes and opens recast window.
+    // R1: applies nearsight to enemy heroes and opens recast window.
     g.command(d.p, .{ .cast = .{ .slot = 3, .at = .{ .x = 7800, .y = 7000 } } });
     c.runSim(g, 0.1);
     const ph = g.w.get(d.p, .hero).?;
     try c.std.testing.expect(ph.kit.dyn.recast.active());
-    try c.std.testing.expect(g.w.get(d.foe, .buffs).?.has(.blind));
+    try c.std.testing.expect(g.w.get(d.foe, .buffs).?.has(.nearsight));
 
     // R2: dashes to target and deals physical damage.
     g.command(d.p, .{ .cast = .{ .slot = 3, .at = .{ .x = 7800, .y = 7000 } } });

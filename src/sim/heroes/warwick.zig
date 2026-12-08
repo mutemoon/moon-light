@@ -96,12 +96,17 @@ pub const def: c.data.HeroDef = .{
 // u[2] = R state (0 = idle, 1 = leaping, 2 = suppressing)
 // u[3] = R rank (1..3)
 // u[4] = R strikes delivered (0..3)
+// u[5] = Q hold-dash active (0 = off, 1 = leaping behind)
+// u[6] = R visual flurry beats delivered (0..4)
 // ent[0] = R suppressed target
+// ent[1] = W active hunted target
 
 const q_range: f32 = 365.0;
 const q_pct_table = [5]f32{ 0.06, 0.07, 0.08, 0.09, 0.10 };
 const q_heal_table = [5]f32{ 0.25, 0.375, 0.50, 0.625, 0.75 };
 const w_active_dur: f32 = 8.0;
+const w_passive_tag: f32 = 501.0;
+const w_active_tag: f32 = 502.0;
 const w_as_table = [5]f32{ 0.70, 0.80, 0.90, 1.00, 1.10 };
 const w_ms_table = [5]f32{ 0.35, 0.425, 0.50, 0.575, 0.65 };
 const e_dur: f32 = 2.5;
@@ -112,6 +117,30 @@ const e_slow_amt: f32 = 0.35;
 const e_slow_dur: f32 = 1.5;
 const r_suppress_dur: f32 = 1.5;
 const r_strike_times = [3]f32{ 0.25, 0.75, 1.25 };
+const r_flurry_times = [4]f32{ 0.28, 0.56, 0.84, 1.12 };
+
+fn findMark(b: *const c.comp.Buffs, src: Entity, tag: f32) ?usize {
+    for (b.list, 0..) |x, i| {
+        if (x.kind == .stats and x.dur == tag and x.src.eql(src) and x.time > 0) return i;
+    }
+    return null;
+}
+
+fn setMark(b: *c.comp.Buffs, src: Entity, tag: f32, val: f32, dur: f32) void {
+    if (findMark(b, src, tag)) |idx| {
+        b.list[idx].value = val;
+        b.list[idx].time = dur;
+        return;
+    }
+    b.add(.{ .kind = .stats, .value = val, .time = dur, .dur = tag, .src = src });
+}
+
+fn clearMark(b: *c.comp.Buffs, src: Entity, tag: f32) void {
+    if (findMark(b, src, tag)) |idx| {
+        b.list[idx] = .{};
+        b.settle();
+    }
+}
 
 fn bonusAdOf(h: *const c.comp.Hero, st: c.data.Stats) f32 {
     const base_ad = def.base.ad + def.per.ad * @as(f32, @floatFromInt(h.level -| 1));
@@ -186,30 +215,59 @@ fn startSuppress(g: *Game, e: Entity, h: *c.comp.Hero, tgt: Entity) void {
     d.f[3] = r_suppress_dur;
     d.f[5] = 0;
     d.u[4] = 0;
+    d.u[6] = 0;
     h.cast_lock = @max(h.cast_lock, r_suppress_dur);
     _ = c.effect.applyCc(g, e, tgt, .suppress, r_suppress_dur, 1.0);
-    g.emit(.{ .area = .{ .p = c.posOf(g, tgt), .dir = 0, .radius = 120.0, .a = &def.abilities[3], .src = e } });
+    const dir = c.dirTo(c.posOf(g, e), c.posOf(g, tgt)).angle();
+    g.emit(.{ .area = .{ .p = c.posOf(g, tgt), .dir = dir, .radius = 120.0, .a = &def.abilities[3], .src = e, .variant = 0 } });
 }
 
 pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const d = c.dyn(h);
     const u = g.w.get(e, .unit) orelse return;
 
+    if (d.u[5] > 0) {
+        const m = g.w.get(e, .mover);
+        if (m == null or m.?.dash_t <= 0 or m.?.dash_slot != 0) d.u[5] = 0;
+    }
+
     // Blood Hunt passive & active sensing across map.
-    if (d.f[0] > 0) d.f[0] = @max(0.0, d.f[0] - c.dt);
+    if (d.f[0] > 0) {
+        d.f[0] = @max(0.0, d.f[0] - c.dt);
+        if (d.f[0] <= 0) d.ent[1] = .none;
+    }
     var tier: u8 = 0;
     if (h.rank[1] > 0) {
         if (d.f[0] > 0) tier = 1;
         for (g.heroes[1 - u.team]) |fe| {
-            if (g.aliveUnit(fe) == null) continue;
+            const fb = g.w.get(fe, .buffs);
+            if (g.aliveUnit(fe) == null) {
+                if (fb) |b| {
+                    clearMark(b, e, w_passive_tag);
+                    clearMark(b, e, w_active_tag);
+                }
+                continue;
+            }
             const ehp = g.w.get(fe, .health) orelse continue;
             if (ehp.max <= 0) continue;
             const frac = ehp.hp / ehp.max;
             if (frac <= 0.25) {
                 tier = 2;
-                break;
             } else if (frac < 0.50) {
                 tier = @max(tier, 1);
+            }
+            if (fb) |b| {
+                if (frac < 0.50) {
+                    setMark(b, e, w_passive_tag, w_passive_tag, 0.30);
+                    clearMark(b, e, w_active_tag);
+                } else {
+                    clearMark(b, e, w_passive_tag);
+                    if (d.f[0] > 0 and d.ent[1].eql(fe)) {
+                        setMark(b, e, w_active_tag, w_active_tag, 0.30);
+                    } else {
+                        clearMark(b, e, w_active_tag);
+                    }
+                }
             }
         }
     }
@@ -246,6 +304,7 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         if (g.aliveUnit(tgt) == null or (if (g.w.get(e, .buffs)) |b| c.effect.blocksCast(b) else false)) {
             d.u[2] = 0;
             d.f[3] = 0;
+            d.u[6] = 0;
             d.ent[0] = .none;
             h.cast_lock = 0;
             return;
@@ -261,11 +320,18 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
             const mitigated = c.combat.mitigate(chunk, .magic, st, tst);
             _ = c.effect.healUnit(g, e, e, mitigated);
         }
+        while (d.u[6] < r_flurry_times.len and d.f[5] >= r_flurry_times[d.u[6]]) {
+            d.u[6] += 1;
+            const v_idx: u8 = if (d.u[6] % 2 == 1) 1 else 2;
+            const dir = c.dirTo(c.posOf(g, e), c.posOf(g, tgt)).angle();
+            g.emit(.{ .area = .{ .p = c.posOf(g, tgt), .dir = dir, .radius = 120.0, .a = &def.abilities[3], .src = e, .variant = v_idx } });
+        }
         if (d.f[3] <= 0) {
             d.u[2] = 0;
             d.f[3] = 0;
             d.f[4] = 0;
             d.f[5] = 0;
+            d.u[6] = 0;
             d.ent[0] = .none;
         }
     }
@@ -359,14 +425,21 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const past = ctx.cursor.sub(tpos).dot(to_tgt.norm()) > 30.0 or ctx.cursor.dist(pos) > to_tgt.len() + 40.0;
             if (past) {
                 const behind = tpos.add(to_tgt.norm().mul(tu.radius + 65.0 + 35.0));
-                _ = c.effect.dashUnit(ctx.g, ctx.e, .{
+                if (c.effect.dashUnit(ctx.g, ctx.e, .{
                     .cursor = behind,
                     .range = pos.dist(behind),
                     .min_dist = pos.dist(behind),
                     .speed = 1400.0,
+                    .slot = 0,
                     .wall_mode = .cross_if_landable,
-                });
+                    .arc_h = 0.85,
+                })) {
+                    d.u[5] = 1;
+                }
             }
+
+            const q_dir = c.dirTo(pos, tpos).angle();
+            ctx.g.emit(.{ .area = .{ .p = tpos, .dir = q_dir, .radius = 120.0, .a = &def.abilities[0], .src = ctx.e, .variant = if (past) @as(u8, 1) else 0 } });
 
             const raw_dmg = thp.max * q_pct_table[r_idx] + 1.20 * ctx.stats.ad + 1.00 * ctx.stats.ap;
             const total_raw = raw_dmg + passiveMagicDamage(ctx.h, ctx.stats);
@@ -386,12 +459,22 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         1 => {
             d.f[0] = w_active_dur;
             d.u[0] = @max(d.u[0], 1);
-            const u = ctx.g.w.get(ctx.e, .unit) orelse return;
             const nearest = c.nearestHero(ctx.g, ctx.e, c.posOf(ctx.g, ctx.e), 20000.0);
+            d.ent[1] = nearest;
             if (!nearest.isNone()) {
                 if (ctx.g.w.get(nearest, .unit)) |nu| nu.reveal = @max(nu.reveal, 4.0);
+                if (ctx.g.w.get(nearest, .buffs)) |nb| {
+                    const nhp = ctx.g.w.get(nearest, .health);
+                    const low = nhp != null and nhp.?.max > 0 and (nhp.?.hp / nhp.?.max) < 0.50;
+                    if (low) {
+                        setMark(nb, ctx.e, w_passive_tag, w_passive_tag, 0.30);
+                        clearMark(nb, ctx.e, w_active_tag);
+                    } else {
+                        setMark(nb, ctx.e, w_active_tag, w_active_tag, 0.30);
+                        clearMark(nb, ctx.e, w_passive_tag);
+                    }
+                }
             }
-            _ = u;
         },
         2 => {
             d.u[1] = @max(1, ctx.spell.rank);
@@ -407,7 +490,9 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .range = leap_range,
                 .min_dist = leap_range,
                 .speed = speed,
+                .slot = 3,
                 .wall_mode = .cross_if_landable,
+                .arc_h = 0.95,
             })) {
                 ctx.h.cd[3] = 0;
                 ctx.h.mp += manaCost(ctx.h, 3);
@@ -545,12 +630,13 @@ test "warwick W blood hunt grants AS/MS below 50% HP and doubles below 25% HP" {
     const base_as = g.w.get(p, .stats).?.as_pct;
     const base_ms = g.w.get(p, .stats).?.ms;
 
-    // Below 50% HP -> +110% AS, +65% MS.
+    // Below 50% HP -> +110% AS, +65% MS, and passive blood trail mark set.
     const fhp = g.w.get(foe, .health).?;
     fhp.hp = fhp.max * 0.40;
     c.runSim(g, 0.05);
     try std.testing.expectApproxEqAbs(base_as + 1.10, g.w.get(p, .stats).?.as_pct, 0.02);
     try std.testing.expectApproxEqAbs(base_ms * 1.65, g.w.get(p, .stats).?.ms, 2.0);
+    try std.testing.expect(findMark(g.w.get(foe, .buffs).?, p, w_passive_tag) != null);
 
     // Below 25% HP -> doubled (+220% AS, +130% MS).
     fhp.hp = fhp.max * 0.20;
@@ -558,14 +644,16 @@ test "warwick W blood hunt grants AS/MS below 50% HP and doubles below 25% HP" {
     try std.testing.expectApproxEqAbs(base_as + 2.20, g.w.get(p, .stats).?.as_pct, 0.02);
     try std.testing.expectApproxEqAbs(base_ms * 2.30, g.w.get(p, .stats).?.ms, 2.0);
 
-    // Heal foe back to full, verify active W triggers normal tier.
+    // Heal foe back to full, verify passive mark clears and active W sets active hunt mark + normal tier.
     fhp.hp = fhp.max;
     c.runSim(g, 0.05);
     try std.testing.expectApproxEqAbs(base_as, g.w.get(p, .stats).?.as_pct, 0.02);
+    try std.testing.expect(findMark(g.w.get(foe, .buffs).?, p, w_passive_tag) == null);
     g.w.get(p, .hero).?.mp = g.w.get(p, .stats).?.mp;
     g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.20);
     try std.testing.expectApproxEqAbs(base_as + 1.10, g.w.get(p, .stats).?.as_pct, 0.02);
+    try std.testing.expect(findMark(g.w.get(foe, .buffs).?, p, w_active_tag) != null);
 }
 
 test "warwick E primal howl reduces damage by 55% and recast fears enemies" {

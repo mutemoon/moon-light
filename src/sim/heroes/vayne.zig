@@ -107,6 +107,7 @@ pub const def: data.HeroDef = .{
 // u[2] = active R rank (1..3)
 // u[3] = active Q rank (1..5)
 // u[4] = active E rank (1..5)
+// u[5] = R visible aura active flag (1 when R active & not stealthed, 0 otherwise)
 // ent[0] = W Silver Bolts target
 // pt[0] = cast position for E Condemn knockback origin
 
@@ -140,6 +141,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     if (d.f[3] > 0) {
         d.f[3] -= c.dt;
         if (d.f[3] <= 0) {
+            clearSilverBoltsBuff(g, e, d.ent[0]);
             d.f[3] = 0;
             d.u[1] = 0;
             d.ent[0] = .none;
@@ -162,6 +164,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
 
     const dir = Vec2.fromAngle(pos.face);
     d.u[0] = if (facingVisibleEnemyHero(g, e, pos.p, dir)) 1 else 0;
+    d.u[5] = if (d.f[0] > 0 and d.f[2] <= 0) 1 else 0;
 }
 
 pub fn onMoveOrder(g: *Game, e: Entity, p: Vec2) bool {
@@ -195,6 +198,11 @@ pub fn canCast(g: *Game, e: Entity, h: *const comp.Hero, slot: u8, cursor: ?Vec2
     return slot != 1;
 }
 
+pub fn castVariant(h: *const comp.Hero, slot: u8) u8 {
+    if (slot == 0 and c.dynConst(h).f[0] > 0) return 1;
+    return 0;
+}
+
 pub fn onAbilityCast(g: *Game, e: Entity, h: *comp.Hero, slot: u8) void {
     _ = g;
     _ = e;
@@ -214,14 +222,17 @@ pub fn empoweredAttack(h: *const comp.Hero) bool {
 pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.kit_api.BasicAttackMod {
     _ = target;
     const d = c.dyn(h);
-    if (d.f[1] <= 0) return .{};
+    if (d.f[1] <= 0) return .{ .vfx_slot = 1, .vfx_variant = 0 };
     const q_rank: u8 = @max(@as(u8, 1), d.u[3]);
     const ad_ratio: f32 = 0.75 + 0.10 * @as(f32, @floatFromInt(q_rank -| 1));
     const st = g.w.get(e, .stats).?.*;
+    const r_active = d.f[0] > 0;
     d.f[1] = 0;
     return .{
         .bonus = ad_ratio * st.ad + 0.50 * st.ap,
         .hit_style = .dash_strike,
+        .vfx_slot = 0,
+        .vfx_variant = if (r_active) 1 else 0,
     };
 }
 
@@ -248,6 +259,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 u.stealth = .invisible;
                 u.reveal = 0;
                 d.f[2] = 1.0;
+                d.u[5] = 0;
                 if (ctx.g.w.get(ctx.e, .buffs)) |b| b.add(.{ .kind = .stealth, .time = 1.0 });
             }
         },
@@ -276,32 +288,82 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     .ability = ctx.spell.def,
                     .color = ctx.spell.def.color,
                     .size = 32,
+                    .vfx_slot = 2,
+                    .hit_style = .bolt_phys,
                 });
             } else {
-                _ = c.fireBolt(ctx.g, ctx.e, ctx.cursor, ctx.spell.def, dmg, condemn_speed, condemn_range + 80.0, 50.0, false);
+                const dir = c.dirTo(pos.p, ctx.cursor);
+                _ = c.projectile.spawnLinear(ctx.g, .{
+                    .src = ctx.e,
+                    .team = u.team,
+                    .start = pos.p.add(dir.mul(u.radius)),
+                    .dir = dir,
+                    .speed = condemn_speed,
+                    .range = condemn_range + 80.0,
+                    .width = 50.0,
+                    .dmg = dmg,
+                    .dtype = .physical,
+                    .flags = .{ .ability = true },
+                    .ability = ctx.spell.def,
+                    .color = ctx.spell.def.color,
+                    .size = 40,
+                    .vfx_slot = 2,
+                    .hit_style = .bolt_phys,
+                });
             }
         },
         3 => {
             const r_rank: u8 = @max(@as(u8, 1), ctx.spell.rank);
             d.u[2] = r_rank;
             d.f[0] = 8.0 + 2.0 * @as(f32, @floatFromInt(r_rank -| 1));
+            d.u[5] = 1;
         },
         else => {},
     }
+}
+
+fn syncSilverBoltsBuff(g: *Game, src: Entity, dst: Entity, stacks: u8) void {
+    const b = g.w.get(dst, .buffs) orelse return;
+    const val: f32 = @floatFromInt(@min(stacks, 2));
+    for (&b.list) |*bx| {
+        if (bx.kind == .stats and bx.src.eql(src)) {
+            bx.value = val;
+            bx.time = silver_bolts_dur;
+            bx.dur = silver_bolts_dur;
+            return;
+        }
+    }
+    b.add(.{ .kind = .stats, .value = val, .time = silver_bolts_dur, .dur = silver_bolts_dur, .src = src });
+}
+
+fn clearSilverBoltsBuff(g: *Game, src: Entity, dst: Entity) void {
+    if (dst.isNone()) return;
+    const b = g.w.get(dst, .buffs) orelse return;
+    var removed = false;
+    for (&b.list) |*bx| {
+        if (bx.kind == .stats and bx.src.eql(src)) {
+            bx.* = .{};
+            removed = true;
+        }
+    }
+    if (removed) b.settle();
 }
 
 fn applySilverBolts(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *const comp.Unit) void {
     if (h.rank[1] == 0 or tu.kind.structure()) return;
     const d = c.dyn(h);
     if (!d.ent[0].eql(dst)) {
+        clearSilverBoltsBuff(g, src, d.ent[0]);
         d.ent[0] = dst;
         d.u[1] = 0;
     }
     d.u[1] += 1;
     d.f[3] = silver_bolts_dur;
     if (d.u[1] >= 3) {
+        clearSilverBoltsBuff(g, src, dst);
         d.u[1] = 0;
         d.f[3] = 0;
+        d.ent[0] = .none;
         const dst_hp = g.w.get(dst, .health) orelse return;
         const idx = c.rankIdx(h.rank[1], 5);
         const pct = [5]f32{ 0.06, 0.07, 0.08, 0.09, 0.10 };
@@ -313,8 +375,12 @@ fn applySilverBolts(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *cons
             .amount = dmg,
             .dtype = .true_damage,
             .flags = .{ .proc = true },
-            .style = .ult_burst,
+            .style = .buff_haste,
         });
+        const tp = c.posOf(g, dst);
+        g.emit(.{ .area = .{ .p = tp, .dir = c.dirTo(c.posOf(g, src), tp).angle(), .radius = 120, .a = &def.abilities[1], .src = src } });
+    } else {
+        syncSilverBoltsBuff(g, src, dst, d.u[1]);
     }
 }
 
@@ -353,6 +419,7 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
                     .style = .bolt_phys,
                 });
                 _ = c.effect.applyCc(g, src, dst, .stun, condemn_stun_dur, 0);
+                g.emit(.{ .area = .{ .p = tp.add(dir.mul(push_dist)), .dir = dir.angle(), .radius = 120, .a = &def.abilities[2], .src = src } });
             }
         }
         applySilverBolts(g, src, dst, h, tu);
@@ -539,4 +606,52 @@ test "vayne R extends duration on champion takedown" {
     c.runSim(g, 0.6);
     const rem_after = c.dynConst(g.w.get(p, .hero).?).f[0];
     try c.std.testing.expect(rem_after > rem_before + 2.0);
+}
+
+test "vayne VFX state syncs W silver bolts mark buff and Q/R attack variants" {
+    const g = try c.testDuel(.vayne);
+    defer g.destroy();
+
+    const p = g.player;
+    const foe = g.heroes[1][0];
+    while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
+    g.tick();
+
+    const h = g.w.get(p, .hero).?;
+    const tu = g.w.get(foe, .unit).?;
+    try c.std.testing.expectEqual(@as(u8, 0), castVariant(h, 0));
+    try c.std.testing.expectEqual(@as(u8, 1), modifyBasicAttack(g, p, h, foe).vfx_slot);
+
+    // W 1 -> 2 -> 3 syncs and clears mark buff
+    applySilverBolts(g, p, foe, h, tu);
+    const b1 = for (g.w.get(foe, .buffs).?.list) |bx| {
+        if (bx.kind == .stats and bx.src.eql(p)) break bx.value;
+    } else 0;
+    try c.std.testing.expectApproxEqAbs(@as(f32, 1.0), b1, 0.01);
+
+    applySilverBolts(g, p, foe, h, tu);
+    const b2 = for (g.w.get(foe, .buffs).?.list) |bx| {
+        if (bx.kind == .stats and bx.src.eql(p)) break bx.value;
+    } else 0;
+    try c.std.testing.expectApproxEqAbs(@as(f32, 2.0), b2, 0.01);
+
+    applySilverBolts(g, p, foe, h, tu);
+    const cleared = for (g.w.get(foe, .buffs).?.list) |bx| {
+        if (bx.kind == .stats and bx.src.eql(p)) break false;
+    } else true;
+    try c.std.testing.expect(cleared);
+
+    // R+Q castVariant & empowered basic attack variant
+    g.teleport(p, .{ .x = 6400, .y = 7000 });
+    g.teleport(foe, .{ .x = 7000, .y = 7000 });
+    g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, p) } });
+    c.runSim(g, 0.1);
+    try c.std.testing.expectEqual(@as(u8, 1), c.dynConst(h).u[5]);
+    try c.std.testing.expectEqual(@as(u8, 1), castVariant(h, 0));
+    g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6700, .y = 7000 } } });
+    c.runSim(g, 0.1);
+    try c.std.testing.expectEqual(@as(u8, 0), c.dynConst(h).u[5]);
+    const mod_rq = modifyBasicAttack(g, p, h, foe);
+    try c.std.testing.expectEqual(@as(u8, 0), mod_rq.vfx_slot);
+    try c.std.testing.expectEqual(@as(u8, 1), mod_rq.vfx_variant);
 }

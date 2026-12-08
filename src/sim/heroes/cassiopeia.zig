@@ -1,5 +1,6 @@
 //! Cassiopeia (The Serpent's Embrace) — Poison battle mage with scaling MS, Grounding Miasma, Twin Fang spam, and Petrifying Gaze.
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 const data = c.data;
 const comp = c.comp;
 const Game = c.Game;
@@ -7,9 +8,11 @@ const Entity = c.Entity;
 const Vec2 = c.Vec2;
 
 const q_radius: f32 = 170;
-const q_delay: f32 = 0.4;
+const q_delay: f32 = 0.40;
 const q_poison_dur: f32 = 3.0;
 const w_radius: f32 = 210;
+const w_pool_radius: f32 = 150;
+const w_flight_t: f32 = 0.24;
 const w_dur: f32 = 5.0;
 const w_tick: f32 = 0.5;
 const w_tag: u8 = 41;
@@ -211,6 +214,13 @@ fn isPoisoned(g: *Game, caster: Entity, h: *const comp.Hero, dst: Entity) bool {
     return false;
 }
 
+fn wPoolPos(center: Vec2, dir: Vec2, idx: usize) Vec2 {
+    const lat_offs = [5]f32{ -195.0, -98.0, 0.0, 98.0, 195.0 };
+    const fwd_offs = [5]f32{ -52.0, -16.0, 0.0, -16.0, -52.0 };
+    const perp = Vec2.init(-dir.y, dir.x);
+    return center.add(perp.mul(lat_offs[idx])).add(dir.mul(fwd_offs[idx]));
+}
+
 pub fn special(ctx: c.kit_api.CastCtx) void {
     const g = ctx.g;
     const e = ctx.e;
@@ -228,17 +238,44 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             dyn.pt[0] = at;
             dyn.f[4] = q_delay;
             dyn.f[5] = ctx.dmg;
-            g.fx(at, .{ .kind = .ring, .dur = q_delay, .radius = q_radius, .color = data.hero(h.kind).color });
+            g.fx(at, .{ .kind = .telegraph_ring, .dur = q_delay, .radius = q_radius, .team = u.team, .color = style.vfx_pal.venom });
+            g.emit(.{ .area = .{ .p = at, .dir = 0, .radius = q_radius, .a = ctx.spell.def, .src = e, .variant = 1 } });
         },
         1 => {
             const to = ctx.cursor.sub(pos);
             const at = pos.add(to.norm().mul(@min(to.len(), 700.0)));
+            const dir_v = c.dirTo(pos, at);
+            const start_p = pos.add(dir_v.mul(u.radius));
             const slow_amt: f32 = 0.40 + 0.10 * @as(f32, @floatFromInt(c.rankIdx(ctx.spell.rank, 5)));
-            if (g.fields.spawnGroundZone(e, u.team, at, w_radius, w_dur, w_tick, ctx.dmg * w_tick, .magic)) |idx| {
-                g.fields.list[idx].tag = w_tag;
-                g.fields.list[idx].cc_amt = slow_amt;
+            for (0..5) |i| {
+                const pool_p = wPoolPos(at, dir_v, i);
+                const seg = pool_p.sub(start_p);
+                const dist = @max(seg.len(), 40.0);
+                _ = c.projectile.spawnLinear(g, .{
+                    .src = e,
+                    .team = u.team,
+                    .start = start_p,
+                    .dir = seg.norm(),
+                    .speed = dist / w_flight_t,
+                    .range = dist,
+                    .width = 40,
+                    .dmg = 0,
+                    .ability = ctx.spell.def,
+                    .color = style.vfx_pal.violet,
+                    .size = 24,
+                    .blockable = false,
+                    .reflectable = false,
+                    .arc_h = 0.85,
+                    .no_collide = true,
+                });
             }
-            g.fx(at, .{ .kind = .ring, .dur = w_dur, .radius = w_radius, .color = data.hero(h.kind).color });
+            dyn.u[3] = 1;
+            dyn.f[8] = w_flight_t;
+            dyn.pt[1] = at;
+            dyn.pt[2] = dir_v;
+            dyn.f[9] = slow_amt;
+            dyn.f[10] = ctx.dmg * w_tick;
+            dyn.f[11] = 0.0;
         },
         2 => {
             const tgt = findETarget(g, e, ctx.cursor);
@@ -247,8 +284,9 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const base_dmg = c.effect.levelLerp(h.level, 52.0, 128.0) + 0.10 * ctx.stats.ap;
             const poisoned = isPoisoned(g, e, h, tgt);
             const bonus_dmg = if (poisoned) ctx.dmg else 0.0;
+            const base_heal = c.effect.levelLerp(h.level, 10.0, 22.0);
             const heal_ratio = 0.10 + 0.015 * @as(f32, @floatFromInt(rank_idx));
-            const heal_amt = if (poisoned) heal_ratio * ctx.stats.ap else 0.0;
+            const heal_amt = if (poisoned) base_heal + heal_ratio * ctx.stats.ap else 0.0;
 
             const start = pos.add(c.dirTo(pos, c.posOf(g, tgt)).mul(u.radius));
             const proj = c.projectile.spawnHoming(g, .{
@@ -261,8 +299,9 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .dtype = .magic,
                 .flags = .{ .ability = true },
                 .ability = ctx.spell.def,
-                .color = data.hero(h.kind).color,
-                .size = 22,
+                .color = style.vfx_pal.venom,
+                .size = 24,
+                .vfx_variant = if (poisoned) @as(u8, 1) else 0,
             });
             dyn.ent[2] = proj;
             dyn.ent[3] = tgt;
@@ -297,6 +336,21 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const dyn = c.dyn(h);
     const u = g.w.get(e, .unit) orelse return;
+
+    // R Petrifying Gaze windup telegraph cone
+    if (h.cast.slot == 3 and h.cast.t > def.abilities[3].windup - 1.5 * c.dt) {
+        const pos = c.posOf(g, e);
+        const dir = c.dirTo(pos, h.cast.at).angle();
+        g.fx(pos, .{
+            .kind = .telegraph_cone,
+            .dur = def.abilities[3].windup,
+            .radius = r_range,
+            .width = r_half_angle,
+            .dir = dir,
+            .team = u.team,
+            .color = style.vfx_pal.venom,
+        });
+    }
 
     for (0..2) |i| {
         if (dyn.f[i] > 0) {
@@ -348,15 +402,68 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // W Miasma continuous slow + grounded inside active puddles
+    // Delayed W Miasma landing -> spawn 5-pool curved arc
+    if (dyn.u[3] == 1) {
+        dyn.f[8] -= c.dt;
+        if (dyn.f[8] <= 0) {
+            dyn.u[3] = 0;
+            dyn.f[8] = 0;
+            g.fields.clearSlot(g, e, 1);
+            const w_def = &data.hero(h.kind).abilities[1];
+            for (0..5) |i| {
+                const pp = wPoolPos(dyn.pt[1], dyn.pt[2], i);
+                if (g.fields.spawnGroundZone(e, u.team, pp, w_pool_radius, w_dur, 0, 0, .magic)) |idx| {
+                    g.fields.list[idx].tag = w_tag;
+                    g.fields.list[idx].slot = 1;
+                    g.fields.list[idx].cc_amt = dyn.f[9];
+                }
+                g.emit(.{ .area = .{ .p = pp, .dir = dyn.pt[2].angle(), .radius = w_pool_radius, .a = w_def, .src = e, .variant = 1 } });
+            }
+            g.emit(.{ .area = .{ .p = dyn.pt[1], .dir = dyn.pt[2].angle(), .radius = w_radius, .a = w_def, .src = e } });
+        }
+    }
+
+    // R Petrifying Gaze stone shatter when petrify stun expires
+    const r_def = &data.hero(h.kind).abilities[3];
+    var pq = g.w.query(&.{ .unit, .pos, .buffs });
+    while (pq.next()) |pr| {
+        const pu = pr.get(.unit);
+        if (!pu.alive or pu.kind.structure() or pu.team == u.team) continue;
+        const pbf = pr.get(.buffs);
+        for (pbf.list) |bx| {
+            if (bx.kind == .stun and bx.src.eql(e) and bx.time > 0.0001 and bx.time <= c.dt + 0.0001) {
+                g.emit(.{ .area = .{ .p = pr.get(.pos).p, .dir = 0, .radius = 120, .a = r_def, .src = e, .variant = 1 } });
+                break;
+            }
+        }
+    }
+
+    // W Miasma continuous slow + grounded + single-instance 0.5s DoT across all pools
+    var w_active = false;
+    var w_slow_amt: f32 = 0.40;
     for (g.fields.list) |f| {
         if (f.kind != .ground_zone or f.left <= 0 or f.tag != w_tag) continue;
         if (!f.owner.eql(e)) continue;
-        const slow_amt = if (f.cc_amt > 0) f.cc_amt else 0.40;
-        const inside = c.effect.queryCircle(g, e, u.team, f.p, f.radius, .{});
-        for (inside.slice()) |dst| {
-            _ = c.effect.applyCc(g, e, dst, .slow, 0.20, slow_amt);
-            _ = c.effect.applyCc(g, e, dst, .grounded, 0.20, 1.0);
+        w_active = true;
+        if (f.cc_amt > 0) w_slow_amt = f.cc_amt;
+        break;
+    }
+    if (w_active) {
+        dyn.f[11] += c.dt;
+        const do_dmg = dyn.f[11] >= w_tick;
+        if (do_dmg) dyn.f[11] -= w_tick;
+        const w_style = data.hero(h.kind).abilities[1].style;
+        var eq = g.w.query(&.{ .unit, .pos, .health });
+        while (eq.next()) |er| {
+            const eu = er.get(.unit);
+            if (eu.kind.structure() or !g.targetable(er.e, u.team)) continue;
+            if (c.kits.realmIsolated(g, e, er.e)) continue;
+            if (!inMiasma(g, e, er.e)) continue;
+            _ = c.effect.applyCc(g, e, er.e, .slow, 0.20, w_slow_amt);
+            _ = c.effect.applyCc(g, e, er.e, .grounded, 0.20, 1.0);
+            if (do_dmg and dyn.f[10] > 0) {
+                g.hit(.{ .src = e, .dst = er.e, .amount = dyn.f[10], .dtype = .magic, .flags = .{ .ability = true }, .style = w_style });
+            }
         }
     }
 }
@@ -369,10 +476,11 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
     if (dyn.u[2] == 1 and dst.eql(dyn.ent[3])) {
         if (!dyn.ent[2].isNone()) {
             if (g.w.get(dyn.ent[2], .pos)) |pp| {
-                if (pp.p.dist(c.posOf(g, dst)) > e_speed * c.dt + 15.0) return;
+                if (pp.p.dist(c.posOf(g, dst)) > e_speed * c.dt + 40.0) return;
             }
         }
         _ = c.effect.healUnit(g, src, src, dyn.f[6]);
+        g.emit(.{ .area = .{ .p = c.posOf(g, src), .dir = 0, .radius = 80, .a = &data.hero(h.kind).abilities[2], .src = src, .variant = 1 } });
         dyn.u[2] = 0;
         dyn.f[6] = 0;
         dyn.ent[2] = .none;
@@ -430,7 +538,7 @@ test "cassiopeia passive grants 4 ms per level" {
     try c.std.testing.expectApproxEqAbs(expected_ms, st.ms, 0.5);
 }
 
-test "cassiopeia Q poison boosts E damage and grants MS on hero hit" {
+test "cassiopeia Q emits telegraph_ring, boosts E damage, and grants MS on hero hit" {
     const g = try c.testDuel(.cassiopeia);
     defer g.destroy();
     const p = g.player;
@@ -445,9 +553,17 @@ test "cassiopeia Q poison boosts E damage and grants MS on hero hit" {
     c.runSim(g, 0.4);
     const dmg_unpoisoned = hp_before_raw_e - g.w.get(foe, .health).?.hp;
 
-    // Now land Q to poison enemy hero, verify MS burst and higher E damage
+    // Cast Q -> emits telegraph_ring during 0.4s delay, then poisons enemy hero and grants MS
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6700, .y = 7000 } } });
-    c.runSim(g, 0.8);
+    c.runSim(g, 0.40);
+    var saw_q_ring = false;
+    var fq = g.w.query(&.{.fx});
+    while (fq.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring and fr.get(.fx).radius == q_radius) {
+        saw_q_ring = true;
+    };
+    try c.std.testing.expect(saw_q_ring);
+
+    c.runSim(g, 0.45);
     try c.std.testing.expect(g.w.get(p, .stats).?.ms > base_ms + 30.0);
 
     const hp_before_pois_e = g.w.get(foe, .health).?.hp;
@@ -457,7 +573,7 @@ test "cassiopeia Q poison boosts E damage and grants MS on hero hit" {
     try c.std.testing.expect(dmg_poisoned > dmg_unpoisoned + 40.0);
 }
 
-test "cassiopeia W grounds dashes and R stuns facing vs slows away" {
+test "cassiopeia W launches arcing bolts into grounded pools and R telegraphs cone" {
     const g = try c.testDuel(.cassiopeia);
     defer g.destroy();
     const p = g.player;
@@ -467,19 +583,41 @@ test "cassiopeia W grounds dashes and R stuns facing vs slows away" {
     g.tick();
     const hp0 = g.w.get(foe, .health).?.hp;
 
-    // Cast W at foe -> should slow and ground (blocking blink/dashes)
+    // Cast W at foe -> launches 5 arcing projectiles, then spawns 5 slot-1 pools that slow and ground
     g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6700, .y = 7000 } } });
-    c.runSim(g, 0.4);
+    c.runSim(g, 0.35);
+    var arc_count: usize = 0;
+    var pq = g.w.query(&.{.proj});
+    while (pq.next()) |pr| if (pr.get(.proj).src.eql(p) and pr.get(.proj).arc_h > 0) {
+        arc_count += 1;
+    };
+    try c.std.testing.expectEqual(@as(usize, 5), arc_count);
+
+    c.runSim(g, 0.30);
+    var pool_count: usize = 0;
+    for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.owner.eql(p) and f.slot == 1 and f.left > 0) pool_count += 1;
+    }
+    try c.std.testing.expectEqual(@as(usize, 5), pool_count);
+
     const fb = g.w.get(foe, .buffs).?;
     try c.std.testing.expect(fb.has(.grounded));
     try c.std.testing.expect(fb.has(.slow));
     try c.std.testing.expect(c.effect.blocksDash(fb));
 
-    // Clear foe buffs and test R facing toward Cassiopeia (face = pi)
+    // Clear foe buffs and test R telegraph_cone during windup, then facing stun
     fb.* = .{};
     g.w.get(foe, .pos).?.face = c.std.math.pi;
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 6700, .y = 7000 } } });
-    c.runSim(g, 0.7);
+    c.runSim(g, 0.15);
+    var saw_r_cone = false;
+    var rfq = g.w.query(&.{.fx});
+    while (rfq.next()) |fr| if (fr.get(.fx).kind == .telegraph_cone and fr.get(.fx).radius == r_range) {
+        saw_r_cone = true;
+    };
+    try c.std.testing.expect(saw_r_cone);
+
+    c.runSim(g, 0.55);
     try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp0);
     try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
 

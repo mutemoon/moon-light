@@ -90,14 +90,17 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *const comp.Hero, target: Entit
     const er = @max(@as(u8, 1), d.u[U_E_RANK]);
     const charge = std.math.clamp(d.f[DYN_E_DIST] / 600.0, 0.25, 1.0);
     const bonus = 30.0 + 30.0 * @as(f32, @floatFromInt(er - 1)) + 0.50 * st.ad;
-    return .{ .extra_phys = bonus * charge, .hit_style = .charge };
+    return .{ .extra_phys = bonus * charge, .hit_style = .buff_haste, .vfx_slot = 2 };
 }
 
 pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
     const h = g.w.get(e, .hero) orelse return;
     const d = c.dyn(h);
     if (d.f[DYN_E_T] <= 0) return;
-    effect.displaceUnit(g, target, c.posOf(g, e), 100.0);
+    const ep = c.posOf(g, e);
+    const tp = c.posOf(g, target);
+    g.emit(.{ .area = .{ .p = tp, .dir = c.dirTo(ep, tp).angle(), .radius = 180.0, .a = &def.abilities[2], .src = e } });
+    effect.displaceUnit(g, target, ep, 100.0);
     d.f[DYN_E_T] = 0;
     d.f[DYN_E_DIST] = 0;
     d.u[U_E_INIT] = 0;
@@ -151,12 +154,30 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             const dps = 20.0 + 10.0 * @as(f32, @floatFromInt(wr - 1)) + 0.20 * st.ad;
             const a = &def.abilities[1];
             const p = c.posOf(g, e);
-            g.emit(.{ .area = .{ .p = p, .dir = 0, .radius = 525, .a = a, .src = e } });
+            const team = c.teamOf(g, e);
+            const hits = effect.queryCircle(g, e, team, p, 525.0, .{});
+            var wisps: usize = 0;
+            for (hits.slice()) |dst| {
+                if (wisps >= 4) break;
+                _ = c.projectile.spawnHoming(g, .{
+                    .src = e,
+                    .team = team,
+                    .start = c.posOf(g, dst),
+                    .target = e,
+                    .speed = 680.0,
+                    .dmg = 0,
+                    .ability = a,
+                    .no_collide = true,
+                    .vfx_slot = 1,
+                });
+                wisps += 1;
+            }
             _ = c.circleHit(g, e, p, 525.0, a, dps * 0.5, .none, 0, 0, .{});
         }
         if (d.f[DYN_W_T] <= 0) {
             d.f[DYN_W_T] = 0;
             d.f[DYN_W_ACC] = 0;
+            g.fields.clearSlot(g, e, 1);
         }
     }
 
@@ -193,7 +214,8 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     switch (ctx.spell.origin_slot) {
         0 => {
             const mult = 1.0 + 0.15 * @as(f32, @floatFromInt(d.stacks.count));
-            ctx.g.emit(.{ .area = .{ .p = p, .dir = 0, .radius = ctx.spell.def.radius, .a = ctx.spell.def, .src = ctx.e } });
+            const face = if (ctx.g.w.get(ctx.e, .pos)) |ps| ps.face else 0;
+            ctx.g.emit(.{ .area = .{ .p = p, .dir = face, .radius = ctx.spell.def.radius, .a = ctx.spell.def, .src = ctx.e } });
             const hits = c.circleHit(ctx.g, ctx.e, p, ctx.spell.def.radius, ctx.spell.def, ctx.dmg * mult, .none, 0, 0, .{});
             if (hits > 0) {
                 const new_stacks = d.stacks.add(4, 8.0);
@@ -207,6 +229,11 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.f[DYN_W_T] = 5.0;
             d.f[DYN_W_ACC] = 0.49;
             d.u[U_W_RANK] = ctx.spell.rank;
+            ctx.g.fields.clearSlot(ctx.g, ctx.e, 1);
+            if (ctx.g.fields.spawnGroundZone(ctx.e, c.teamOf(ctx.g, ctx.e), p, 525.0, 5.0, 0, 0, .magic)) |fi| {
+                ctx.g.fields.list[fi].follow_owner = true;
+                ctx.g.fields.list[fi].slot = 1;
+            }
             ctx.g.emit(.{ .area = .{ .p = p, .dir = 0, .radius = 525, .a = ctx.spell.def, .src = ctx.e } });
         },
         2 => {
@@ -225,13 +252,16 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 const m = ctx.g.w.get(ctx.e, .mover).?;
                 const end = p.add(m.dash_vel.mul(m.dash_t));
                 const delta = end.sub(p);
+                const team = c.teamOf(ctx.g, ctx.e);
+                ctx.g.fx(p, .{ .kind = .telegraph_rect, .dur = m.dash_t, .radius = @max(delta.len(), 300.0), .width = 160.0, .dir = delta.angle(), .to = end, .team = team, .color = ctx.spell.def.color });
+                ctx.g.fx(end, .{ .kind = .telegraph_ring, .dur = m.dash_t, .radius = 300.0, .team = team, .color = ctx.spell.def.color });
                 if (ctx.g.w.get(ctx.e, .buffs)) |b| b.add(.{ .kind = .unstoppable, .time = m.dash_t + c.dt });
-                ctx.g.emit(.{ .area = .{ .p = p, .dir = delta.angle(), .radius = ctx.spell.def.range, .a = ctx.spell.def, .src = ctx.e } });
                 _ = c.rectHit(ctx.g, ctx.e, p, delta.angle(), @max(delta.len(), 300.0), 160.0, ctx.spell.def, ctx.dmg, .none, 0, 0);
                 d.u[U_R_DASH] = 1;
                 d.u[U_R_RANK] = ctx.spell.rank;
             } else {
                 const fear_dur = 0.75 + 0.25 * @as(f32, @floatFromInt(ctx.spell.rank -| 1));
+                ctx.g.emit(.{ .area = .{ .p = p, .dir = dir.angle(), .radius = 300, .a = ctx.spell.def, .src = ctx.e } });
                 _ = c.rectHit(ctx.g, ctx.e, p, dir.angle(), 400.0, 160.0, ctx.spell.def, ctx.dmg, .none, 0, 0);
                 _ = c.circleHit(ctx.g, ctx.e, p, 300.0, ctx.spell.def, 0, .fear, fear_dur, 0, .{});
             }
@@ -342,12 +372,25 @@ test "hecarim W: grants armor/mr, deals aura magic damage, and heals from damage
     const st1 = g.w.get(d.p, .stats).?.*;
     try std.testing.expect(st1.armor >= st0.armor + 79.0);
     try std.testing.expect(st1.mr >= st0.mr + 79.0);
+    var saw_w_field = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.slot == 1 and f.owner.eql(d.p) and f.follow_owner) saw_w_field = true;
+    }
+    try std.testing.expect(saw_w_field);
 
     // Let W tick and also hit with Q for W healing
     g.command(d.p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, d.p) } });
     c.runSim(g, 1.2);
     try std.testing.expect(fhp.hp < hp_f0);
     try std.testing.expect(php.hp > hp_p0);
+
+    // Wait for W to expire and verify slot-1 field is cleared
+    c.runSim(g, 4.0);
+    var active_w_field = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.slot == 1 and f.owner.eql(d.p) and f.left > 0) active_w_field = true;
+    }
+    try std.testing.expect(!active_w_field);
 }
 
 test "hecarim E: grants ghost, extra range, charge bonus damage, and 100 knockback" {
@@ -395,8 +438,21 @@ test "hecarim R: dashes to target, deals magic damage, and fears nearby enemies 
     const hp0 = fhp.hp;
 
     g.command(d.p, .{ .cast = .{ .slot = 3, .at = .{ .x = 7050, .y = 7000 } } });
-    // Wait for dash to finish (650 / 1200 ~= 0.55s) + windup
-    c.runSim(g, 0.75);
+    // After 0.05s windup, dash starts with telegraph_rect + telegraph_ring
+    c.runSim(g, 0.15);
+    var saw_rect = false;
+    var saw_ring = false;
+    var fq = g.w.query(&.{.fx});
+    while (fq.next()) |fr| {
+        const k = fr.get(.fx).kind;
+        if (k == .telegraph_rect) saw_rect = true;
+        if (k == .telegraph_ring) saw_ring = true;
+    }
+    try std.testing.expect(saw_rect);
+    try std.testing.expect(saw_ring);
+
+    // Wait for remaining dash to finish (650 / 1200 ~= 0.55s)
+    c.runSim(g, 0.60);
 
     try std.testing.expect(c.posOf(g, d.p).dist(.{ .x = 7050, .y = 7000 }) < 100.0);
     try std.testing.expect(fhp.hp < hp0 - 150.0);

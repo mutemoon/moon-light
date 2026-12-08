@@ -1,83 +1,182 @@
 .{
-    .accent = .blood,
+    .primary = .blood,
+    .accent = .ember,
     .textures = .{
         .{ .name = "axe_cleave", .toon = true, .layers = .{
-            .{ .prim = .{ .swing = .{ .fibres = 14, .edge = 0.14, .reach = 0.90, .teeth = 0.18, .hollow = 0.20, .ragged = 0.36 } } },
-            .{ .prim = .{ .crescent = .{ .span = 1.38, .radius = 0.90, .thick = 0.38, .lead = 0.65, .teeth = 0.20, .fibres = 16 } }, .op = .add, .weight = 0.56 },
+            .{ .prim = .{ .swing = .{ .fibres = 16, .edge = 0.14, .reach = 0.92, .teeth = 0.22, .hollow = 0.18, .ragged = 0.34 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.42, .radius = 0.90, .thick = 0.36, .lead = 0.68, .teeth = 0.24, .fibres = 18 } }, .op = .add, .weight = 0.54 },
         } },
-        .{ .name = "soul_furnace", .tile_u = true, .toon = true, .layers = .{
-            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.052, .streaks = 9, .base = 0.80, .film = 0.36 } } },
-            .{ .prim = .{ .fox_flame = .{ .tails = 3, .curl = 0.42, .spread = 0.80, .core = 0.38 } }, .op = .add, .scale = 0.85, .weight = 0.48 },
+        .{ .name = "decimate_zone", .toon = true, .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 5.4, .radial = 7, .web = 0.52, .width = 0.028, .reach = 0.94 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.12, .head = 0.18, .tail = 1.5, .fibres = 8, .kink = 0.10, .ragged = 0.28 } }, .op = .add, .weight = 0.45 },
         } },
-        .{ .name = "decimate_crack", .toon = true, .layers = .{
-            .{ .prim = .{ .crack = .{ .scale = 5.6, .radial = 7, .web = 0.64, .width = 0.032, .reach = 0.96 } } },
-            .{ .prim = .{ .shard = .{ .sides = 5, .sharp = 0.78, .chip = 0.36, .long = 1.2 } }, .op = .add, .scale = 0.86, .weight = 0.50 },
+        .{ .name = "decimate_crater", .toon = true, .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 6.2, .radial = 9, .web = 0.68, .width = 0.032, .reach = 0.96 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.20, .head = 0.22, .tail = 1.4, .fibres = 10, .kink = 0.08, .ragged = 0.34 } }, .op = .add, .weight = 0.48 },
         } },
-        .{ .name = "roar_shock", .toon = true, .layers = .{
-            .{ .prim = .{ .sound_wave = .{ .arcs = 4, .span = 1.25, .freq = 5.2, .thick = 0.055 } } },
-            .{ .prim = .{ .streak = .{ .width = 0.34, .head = 0.22, .tail = 1.6, .fibres = 10, .kink = 0.12, .ragged = 0.35 } }, .op = .add, .weight = 0.52 },
+        .{ .name = "blood_dome", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 6, .crack_w = 0.048, .streaks = 10, .base = 0.78, .film = 0.30 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.04, .breaks = 0.25 } }, .op = .add, .weight = 0.35 },
+        } },
+        .{ .name = "furnace_rim", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.018, .breaks = 0.45 } } },
+        } },
+        .{ .name = "furnace_blast", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.94, .short = 0.48, .width = 0.055, .core = 0.22, .jag = 0.52 } } },
+            .{ .prim = .{ .crack = .{ .scale = 5.0, .radial = 7, .web = 0.45, .width = 0.024, .reach = 0.92 } }, .op = .add, .weight = 0.55 },
+        } },
+        .{ .name = "roar_wave", .toon = true, .layers = .{
+            .{ .prim = .{ .sound_wave = .{ .arcs = 5, .span = 1.32, .freq = 5.6, .thick = 0.058 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.30, .head = 0.18, .tail = 1.7, .fibres = 11, .kink = 0.14, .ragged = 0.32 } }, .op = .add, .weight = 0.50 },
+        } },
+        .{ .name = "charge_rush", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.04, .streaks = 14, .base = 0.85, .film = 0.40 } } },
+            .{ .prim = .{ .fox_flame = .{ .tails = 5, .curl = 0.48, .spread = 0.85, .core = 0.36 } }, .op = .add, .scale = 0.88, .weight = 0.55 },
+        } },
+        .{ .name = "onslaught_aura", .toon = true, .layers = .{
+            .{ .prim = .{ .fox_flame = .{ .tails = 5, .curl = 0.45, .spread = 0.92, .core = 0.42 } } },
+            .{ .prim = .{ .glow = .{ .power = 1.7, .breakup = 0.45, .wisps = 7 } }, .op = .add, .weight = 0.55 },
+        } },
+        .{ .name = "onslaught_impact", .toon = true, .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 5.0, .radial = 11, .web = 0.72, .width = 0.034, .reach = 0.98 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 7, .long = 0.85, .short = 0.42, .width = 0.048, .core = 0.18, .jag = 0.48 } }, .op = .add, .weight = 0.35 },
+        } },
+        .{ .name = "crimson_smoke", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.65, .warp = 0.72, .lumps = 4, .thin = 0.65, .rise = 0.25 } } },
+        } },
+        .{ .name = "stone_splinter", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 5, .sharp = 0.82, .chip = 0.42, .long = 1.25 } } },
         } },
         .{ .name = "ash_furnace_mask", .tile = true, .layers = .{
-            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 7, .ny = 3, .sharp = 2.5, .width = 0.065 } } },
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 7, .ny = 3, .sharp = 2.6, .width = 0.065 } } },
         } },
         .{ .name = "juggernaut_hit", .toon = true, .layers = .{
-            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.95, .short = 0.44, .width = 0.10, .jag = 0.38 } } },
-            .{ .prim = .{ .crack = .{ .scale = 4.2, .radial = 5, .web = 0.50, .width = 0.028 } }, .op = .add, .weight = 0.54 },
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.94, .short = 0.42, .width = 0.09, .jag = 0.38 } } },
+            .{ .prim = .{ .crack = .{ .scale = 4.5, .radial = 5, .web = 0.48, .width = 0.026 } }, .op = .add, .weight = 0.50 },
         } },
     },
-    .signature = .{
-        .{ .pt = .chest, .tex = "soul_furnace", .shell_kind = .ring_band, .orbit_r = 0.95, .up = 0.16, .speed = 1.0, .size = 0.34, .spin = 0.75, .col = .b, .ink = true, .toon = true },
-    },
+    .signature = .{},
     .skills = .{
+        // Q: 毁灭粉碎 (Decimating Smash) — growing wedge telegraph -> heavy overhead axe slam + blood splash + crater
         .{
             .cast = .{
-                .{ .what = .stamp, .r = 1.8, .fwd = 2.2, .dur = 0.85, .tex = "decimate_crack", .col = .b, .k = 0.98, .a = 0.70, .toon = true, .ramp = .mark },
-                .{ .what = .fissure, .r = 2.2, .fwd = 1.6, .dur = 0.75, .col = .b, .k = 1.0, .a = 0.74 },
+                .{ .what = .sprite, .pt = .grip, .r = 0.62, .dur = 0.55, .tex = "axe_cleave", .col = .a, .col2 = .b, .k = 1.15, .a = 0.78, .toon = true, .spin = 1.8 },
+                .{ .what = .halo, .pt = .chest, .r = 1.05, .dur = 0.50, .col = .a, .k = 1.12 },
+                .{ .what = .emit, .at = 0.05, .pt = .chest, .pk = .spark, .radial = true, .count = 10, .jitter = 0.9, .speed = .{ 1.2, 2.6 }, .up_vel = 1.4, .life = .{ 0.45, 0.85 }, .s0 = 0.16, .s1 = 0.04, .tex = "stone_splinter", .col = .b, .col2 = .a, .k = 1.18 },
+                .{ .what = .emit, .at = 0.25, .pt = .ground, .fwd = 2.8, .pk = .smoke, .radial = true, .count = 10, .jitter = 1.3, .speed = .{ 0.8, 2.2 }, .up_vel = 0.7, .life = .{ 0.45, 0.75 }, .s0 = 0.34, .s1 = 0.62, .add = 0, .tex = "crimson_smoke", .col = .a, .col2 = .d, .k = 0.95, .a = 0.65, .ramp = .smoke },
+                .{ .what = .emit, .at = 0.65, .pt = .ground, .fwd = 3.2, .pk = .smoke, .radial = true, .count = 10, .jitter = 1.4, .speed = .{ 0.8, 2.4 }, .up_vel = 0.9, .life = .{ 0.45, 0.75 }, .s0 = 0.36, .s1 = 0.68, .add = 0, .tex = "crimson_smoke", .col = .a, .col2 = .d, .k = 1.05, .a = 0.72, .ramp = .smoke },
+                .{ .what = .light, .pt = .chest, .r = 4.5, .dur = 0.75, .col = .a, .k = 1.10 },
             },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 2.4, .h = 0.85, .fwd = 1.6, .tilt = 0.25, .dur = 0.35, .tex = "axe_cleave", .mask = "ash_furnace_mask", .distort = true, .col = .b, .col2 = .d, .k = 1.06, .a = 0.84, .ink = true, .toon = true, .ramp = .strike, .shake = 0.36 },
-                .{ .what = .fissure, .r = 3.2, .fwd = 2.2, .dur = 0.85, .col = .b, .k = 1.05, .a = 0.78 },
-                .{ .what = .emit, .pk = .sliver, .count = 14, .fwd = 2.0, .speed = .{ 3.0, 6.8 }, .jitter = 0.52, .s0 = 0.28, .s1 = 0.10, .tex = "decimate_crack", .col = .b, .col2 = .d, .k = 1.02, .a = 0.78 },
-            },
+            .release = .{},
             .area = .{
-                .{ .what = .stamp, .r = 1.1, .r_mul = 0.85, .dur = 0.85, .tex = "decimate_crack", .col = .b, .k = 0.98, .a = 0.72, .toon = true, .ramp = .mark },
+                .{ .what = .stamp, .dk = .disc, .r = 3.3, .h = 1.50, .fwd = 3.3, .dur = 0.80, .col = .d, .a = 0.56, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .r = 3.2, .h = 1.48, .fwd = 3.3, .dur = 0.80, .tex = "decimate_crater", .col = .a, .col2 = .d, .k = 1.12, .a = 0.84, .toon = true, .ramp = .ember },
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 2.6, .h = 0.55, .fwd = 1.8, .half = 0.38, .tilt = 0.08, .dur = 0.22, .tex = "axe_cleave", .mask = "ash_furnace_mask", .distort = true, .col = .a, .col2 = .d, .k = 1.22, .a = 0.92, .ink = true, .toon = true, .ramp = .strike, .shake = 0.45 },
+                .{ .what = .arc, .r = 4.2, .half = 0.34, .fwd = 0.6, .dur = 0.24, .col = .a, .col2 = .b, .k = 1.25, .a = 0.90, .height = 0.55 },
+                .{ .what = .flash, .pt = .ground, .fwd = 3.2, .up = 0.4, .r = 1.35, .dur = 0.16, .col = .b, .k = 1.25 },
+                .{ .what = .fissure, .r = 5.2, .fwd = 0.6, .h = 2.0, .dur = 0.85, .col = .b, .k = 1.18, .a = 0.92 },
+                .{ .what = .shock, .fwd = 3.2, .r = 1.85, .dur = 0.24, .col = .a, .k = 1.15, .a = 0.82 },
+                .{ .what = .tiles, .r = 0.8, .r_mul = 0.55, .fwd = 0.6, .half = 0.28, .count = 8, .s0 = 0.26, .dur = 0.60, .col = .d },
+                .{ .what = .shards, .at = 0.03, .r = 1.6, .fwd = 3.3, .count = 10, .speed = .{ 3.8, 7.8 }, .s0 = 0.21, .col = .a },
+                .{ .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .fwd = 3.3, .count = 14, .jitter = 1.4, .speed = .{ 2.2, 5.0 }, .up_vel = 1.4, .s0 = 0.38, .s1 = 0.72, .add = 0, .tex = "crimson_smoke", .col = .a, .col2 = .d, .k = 0.95, .a = 0.82, .ramp = .smoke },
+                .{ .what = .flecks, .at = 0.03, .pt = .ground, .fwd = 3.3, .up = 0.4, .count = 16, .speed = .{ 4.2, 9.2 }, .col = .b, .k = 1.25 },
+                .{ .what = .light, .pt = .ground, .fwd = 3.3, .up = 1.0, .r = 6.0, .dur = 0.34, .col = .a, .k = 1.22 },
             },
-        },
-        .{
-            .cast = .{
-                .{ .what = .shell, .shell_kind = .dome, .pt = .chest, .r = 1.55, .h = 2.1, .dur = 0.55, .tex = "soul_furnace", .mask = "ash_furnace_mask", .distort = true, .col = .b, .col2 = .d, .k = 1.02, .a = 0.78, .ink = true, .toon = true, .spin = 0.8 },
-            },
-            .field = .{ .tex = "soul_furnace", .mask = "ash_furnace_mask", .shell_kind = .dome, .ground_tex = "decimate_crack", .h = 2.1, .spin = 0.7, .scroll = .{ 1.0, 0.35 }, .mscale = 1.7, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .d },
-            .area = .{
-                .{ .what = .shock, .r = 3.6, .dur = 0.38, .col = .b, .k = 1.05, .a = 0.80, .shake = 0.30 },
-                .{ .what = .emit, .pk = .flame, .count = 14, .r = 1.2, .speed = .{ 2.8, 6.0 }, .jitter = 0.50, .s0 = 0.28, .s1 = 0.12, .tex = "soul_furnace", .col = .b, .col2 = .d, .k = 1.04, .a = 0.78, .ramp = .ember },
-                .{ .what = .stamp, .r = 1.0, .r_mul = 0.90, .dur = 0.75, .tex = "decimate_crack", .col = .b, .k = 0.98, .a = 0.72, .toon = true, .ramp = .mark },
-            },
-        },
-        .{
-            .cast = .{
-                .{ .what = .sprite, .pt = .head, .r = 0.68, .dur = 0.22, .tex = "roar_shock", .col = .b, .col2 = .d, .k = 1.02, .a = 0.78, .toon = true },
-            },
-            .proj = .{ .tex = "roar_shock", .mask = "ash_furnace_mask", .shell_kind = .beam, .r = 0.56, .h = 1.7, .spin = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.54, .trail_l = 1.8 },
             .on_hit = .{
-                .{ .what = .stamp, .r = 1.05, .dur = 0.65, .tex = "decimate_crack", .col = .b, .k = 0.98, .a = 0.72, .toon = true, .ramp = .mark },
-                .{ .what = .emit, .pk = .smoke, .count = 8, .speed = .{ 1.5, 3.6 }, .jitter = 0.45, .s0 = 0.26, .s1 = 0.40, .tex = "roar_shock", .col = .b, .col2 = .d, .k = 0.95, .a = 0.66, .ramp = .smoke },
+                .{ .what = .sprite, .pt = .chest, .r = 1.05, .dur = 0.22, .tex = "juggernaut_hit", .col = .a, .col2 = .b, .k = 1.22, .a = 0.90, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 0.85, .dur = 0.14, .col = .b, .k = 1.22 },
             },
         },
+        // W: 灵魂熔炉 (Soul Furnace) — crimson blood shield dome -> fiery shockwave detonation
         .{
             .cast = .{
-                .{ .what = .afterimage, .after_count = 3, .dur = 0.45, .col = .b, .k = 1.04, .a = 0.78 },
-                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.5, .h = 0.85, .dur = 0.50, .tex = "soul_furnace", .mask = "ash_furnace_mask", .distort = true, .col = .b, .col2 = .d, .k = 1.04, .a = 0.80, .ink = true, .toon = true },
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.38, .h = 0.68, .tilt = 0.30, .dur = 0.34, .tex = "blood_dome", .mask = "ash_furnace_mask", .distort = true, .col = .a, .col2 = .b, .k = 1.18, .a = 0.86, .ink = true, .toon = true, .spin = 3.2 },
+                .{ .what = .halo, .pt = .chest, .r = 1.35, .dur = 0.26, .col = .a, .k = 1.15 },
+                .{ .what = .flash, .pt = .chest, .r = 0.75, .dur = 0.15, .col = .b, .k = 1.15 },
+            },
+            .release = .{},
+            .field = .{ .tex = "blood_dome", .mask = "ash_furnace_mask", .shell_kind = .dome, .ground_tex = "furnace_rim", .h = 1.85, .spin = 0.75, .scroll = .{ 1.0, 0.35 }, .mscale = 1.7, .ink = true, .toon = true, .distort = true, .col = .a, .col2 = .d, .ink_ground = false, .emit_tex = "crimson_smoke" },
+            .area = .{
+                .{ .what = .stamp, .dk = .disc, .r = 0.2, .r_mul = 0.90, .dur = 0.60, .col = .d, .a = 0.46, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .r = 0.1, .r_mul = 0.90, .dur = 0.52, .tex = "furnace_blast", .col = .a, .col2 = .d, .k = 0.95, .a = 0.68, .toon = true, .ramp = .ember },
+                .{ .what = .shell, .shell_kind = .dome, .r = 2.2, .r_mul = 0.45, .h = 1.7, .dur = 0.22, .tex = "blood_dome", .mask = "ash_furnace_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.18, .a = 0.72, .ink = true, .toon = true, .ramp = .ember },
+                .{ .what = .shock, .r = 4.4, .dur = 0.28, .col = .a, .k = 1.15, .a = 0.82, .shake = 0.34 },
+                .{ .what = .emit, .pk = .flame, .radial = true, .count = 18, .jitter = 1.6, .speed = .{ 3.8, 7.2 }, .up_vel = 1.8, .grav = 2.5, .s0 = 0.44, .s1 = 0.14, .tex = "crimson_smoke", .col = .a, .col2 = .b, .k = 1.22, .a = 0.88, .ramp = .ember },
+                .{ .what = .emit, .at = 0.04, .pk = .smoke, .radial = true, .count = 14, .jitter = 1.8, .speed = .{ 2.5, 5.0 }, .s0 = 0.44, .s1 = 0.82, .add = 0, .tex = "crimson_smoke", .col = .a, .col2 = .d, .k = 0.90, .a = 0.74, .ramp = .smoke },
+                .{ .what = .emit, .at = 0.08, .pk = .glow, .radial = true, .count = 14, .jitter = 2.2, .speed = .{ 0.4, 1.4 }, .up_vel = 1.8, .life = .{ 0.45, 0.90 }, .s0 = 0.14, .s1 = 0.05, .col = .b, .col2 = .c, .k = 1.35 },
+                .{ .what = .light, .pt = .chest, .r = 6.2, .dur = 0.34, .col = .a, .k = 1.22 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.95, .dur = 0.20, .tex = "juggernaut_hit", .col = .a, .col2 = .b, .k = 1.20, .a = 0.88, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 0.75, .dur = 0.14, .col = .b, .k = 1.20 },
+            },
+        },
+        // E: 杀手怒吼 (Roar of the Slayer) — breath gather -> sonic shockwave roar + crimson chest shred
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .head, .r = 0.48, .dur = 0.14, .tex = "juggernaut_hit", .col = .a, .col2 = .b, .k = 1.12, .a = 0.76, .toon = true },
+                .{ .what = .halo, .pt = .head, .r = 0.72, .dur = 0.15, .col = .a, .k = 1.10 },
             },
             .release = .{
-                .{ .what = .fissure, .r = 3.6, .fwd = 2.0, .dur = 0.95, .col = .b, .k = 1.06, .a = 0.82 },
-                .{ .what = .shock, .r = 4.6, .dur = 0.46, .col = .b, .k = 1.08, .a = 0.84, .shake = 0.45 },
-                .{ .what = .emit, .pk = .sliver, .count = 18, .r = 1.6, .speed = .{ 3.2, 7.2 }, .jitter = 0.58, .s0 = 0.30, .s1 = 0.12, .tex = "decimate_crack", .col = .b, .col2 = .d, .k = 1.04, .a = 0.78 },
+                .{ .what = .arc, .r = 2.4, .half = 0.46, .fwd = 0.45, .dur = 0.22, .col = .a, .k = 1.18, .a = 0.86, .height = 0.75 },
+                .{ .what = .splinter, .pt = .head, .r = 2.4, .h = 1.0, .dur = 0.20, .col = .a, .pk = .cut },
+                .{ .what = .emit, .pt = .chest, .fwd = 0.5, .pk = .smoke, .count = 8, .jitter = 0.25, .speed = .{ 4.5, 9.0 }, .spread = 0.35, .s0 = 0.30, .s1 = 0.55, .add = 0, .tex = "crimson_smoke", .col = .d, .col2 = .a, .k = 1.0, .a = 0.78, .ramp = .smoke },
+                .{ .what = .light, .pt = .head, .fwd = 0.6, .r = 4.5, .dur = 0.20, .col = .a, .k = 1.15 },
+            },
+            .proj = .{ .tex = "roar_wave", .mask = "ash_furnace_mask", .shell_kind = .blade, .r = 1.00, .h = 0.68, .spin = 0, .ink = true, .toon = true, .distort = true, .col = .a, .col2 = .d, .k = 1.24, .a = 0.94, .trail_w = 0.82, .trail_l = 2.6, .emit_pk = .smoke, .emit_tex = "crimson_smoke" },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.88, .dur = 0.22, .tex = "roar_wave", .col = .a, .col2 = .b, .k = 1.18, .a = 0.88, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 0.75, .dur = 0.14, .col = .b, .k = 1.18 },
+                .{ .what = .emit, .pt = .chest, .pk = .smoke, .count = 8, .jitter = 0.35, .speed = .{ 1.8, 4.2 }, .s0 = 0.28, .s1 = 0.50, .add = 0, .tex = "crimson_smoke", .col = .d, .col2 = .a, .k = 0.95, .a = 0.76, .ramp = .smoke },
+            },
+        },
+        // R: 无可阻挡的冲锋 (Unstoppable Onslaught) — fiery charge envelope + afterimages -> gold-to-crimson impact shatter
+        .{
+            .cast = .{
+                .{ .what = .halo, .pt = .chest, .r = 1.35, .dur = 0.18, .col = .b, .k = 1.22 },
+                .{ .what = .shock, .r = 2.0, .dur = 0.20, .col = .b, .k = 1.18, .a = 0.78 },
+                .{ .what = .light, .pt = .chest, .r = 5.0, .dur = 0.22, .col = .b, .k = 1.20 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .tornado, .pt = .chest, .r = 1.25, .h = 1.95, .dur = 0.45, .tex = "charge_rush", .mask = "ash_furnace_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.25, .a = 0.88, .ink = true, .toon = true, .spin = 3.2 },
+                .{ .what = .sprite, .pt = .chest, .fwd = 0.30, .r = 1.25, .s0 = 0.85, .s1 = 1.15, .dur = 0.24, .tex = "onslaught_aura", .col = .b, .col2 = .a, .k = 1.26, .a = 0.88, .toon = true, .spin = 2.8 },
+                .{ .what = .sprite, .at = 0.14, .pt = .chest, .fwd = 0.30, .r = 1.25, .s0 = 0.85, .s1 = 1.15, .dur = 0.24, .tex = "onslaught_aura", .col = .b, .col2 = .a, .k = 1.26, .a = 0.88, .toon = true, .spin = 2.8 },
+                .{ .what = .sprite, .at = 0.28, .pt = .chest, .fwd = 0.30, .r = 1.25, .s0 = 0.85, .s1 = 1.15, .dur = 0.24, .tex = "onslaught_aura", .col = .b, .col2 = .a, .k = 1.26, .a = 0.88, .toon = true, .spin = 2.8 },
+                .{ .what = .sprite, .at = 0.42, .pt = .chest, .fwd = 0.30, .r = 1.25, .s0 = 0.85, .s1 = 1.15, .dur = 0.24, .tex = "onslaught_aura", .col = .b, .col2 = .a, .k = 1.26, .a = 0.88, .toon = true, .spin = 2.8 },
+                .{ .what = .sprite, .at = 0.56, .pt = .chest, .fwd = 0.30, .r = 1.25, .s0 = 0.85, .s1 = 1.15, .dur = 0.24, .tex = "onslaught_aura", .col = .b, .col2 = .a, .k = 1.26, .a = 0.88, .toon = true, .spin = 2.8 },
+                .{ .what = .sprite, .at = 0.70, .pt = .chest, .fwd = 0.30, .r = 1.25, .s0 = 0.85, .s1 = 1.15, .dur = 0.24, .tex = "onslaught_aura", .col = .b, .col2 = .a, .k = 1.26, .a = 0.88, .toon = true, .spin = 2.8 },
+                .{ .what = .sprite, .at = 0.84, .pt = .chest, .fwd = 0.30, .r = 1.25, .s0 = 0.85, .s1 = 1.15, .dur = 0.24, .tex = "onslaught_aura", .col = .b, .col2 = .a, .k = 1.26, .a = 0.88, .toon = true, .spin = 2.8 },
+                .{ .what = .sprite, .at = 0.98, .pt = .chest, .fwd = 0.30, .r = 1.25, .s0 = 0.85, .s1 = 1.15, .dur = 0.24, .tex = "onslaught_aura", .col = .b, .col2 = .a, .k = 1.26, .a = 0.88, .toon = true, .spin = 2.8 },
+                .{ .what = .afterimage, .at = 0.14, .after_count = 1, .dur = 0.30, .col = .a, .k = 1.18, .a = 0.80 },
+                .{ .what = .afterimage, .at = 0.34, .after_count = 1, .dur = 0.30, .col = .a, .k = 1.18, .a = 0.80 },
+                .{ .what = .afterimage, .at = 0.54, .after_count = 1, .dur = 0.30, .col = .a, .k = 1.18, .a = 0.80 },
+                .{ .what = .afterimage, .at = 0.74, .after_count = 1, .dur = 0.30, .col = .a, .k = 1.18, .a = 0.80 },
+                .{ .what = .afterimage, .at = 0.94, .after_count = 1, .dur = 0.30, .col = .a, .k = 1.18, .a = 0.80 },
+                .{ .what = .emit, .at = 0.10, .pt = .chest, .pk = .flame, .count = 6, .jitter = 0.35, .speed = .{ 1.5, 3.8 }, .up_vel = 0.8, .s0 = 0.36, .s1 = 0.12, .tex = "crimson_smoke", .col = .b, .col2 = .a, .k = 1.22, .a = 0.84, .ramp = .ember },
+                .{ .what = .emit, .at = 0.30, .pt = .chest, .pk = .flame, .count = 6, .jitter = 0.35, .speed = .{ 1.5, 3.8 }, .up_vel = 0.8, .s0 = 0.36, .s1 = 0.12, .tex = "crimson_smoke", .col = .b, .col2 = .a, .k = 1.22, .a = 0.84, .ramp = .ember },
+                .{ .what = .emit, .at = 0.50, .pt = .chest, .pk = .flame, .count = 6, .jitter = 0.35, .speed = .{ 1.5, 3.8 }, .up_vel = 0.8, .s0 = 0.36, .s1 = 0.12, .tex = "crimson_smoke", .col = .b, .col2 = .a, .k = 1.22, .a = 0.84, .ramp = .ember },
+                .{ .what = .emit, .at = 0.70, .pt = .chest, .pk = .flame, .count = 6, .jitter = 0.35, .speed = .{ 1.5, 3.8 }, .up_vel = 0.8, .s0 = 0.36, .s1 = 0.12, .tex = "crimson_smoke", .col = .b, .col2 = .a, .k = 1.22, .a = 0.84, .ramp = .ember },
+                .{ .what = .emit, .at = 0.90, .pt = .chest, .pk = .flame, .count = 6, .jitter = 0.35, .speed = .{ 1.5, 3.8 }, .up_vel = 0.8, .s0 = 0.36, .s1 = 0.12, .tex = "crimson_smoke", .col = .b, .col2 = .a, .k = 1.22, .a = 0.84, .ramp = .ember },
+                .{ .what = .light, .pt = .chest, .r = 5.6, .dur = 0.36, .col = .b, .k = 1.22 },
+                .{ .what = .light, .at = 0.35, .pt = .chest, .r = 5.6, .dur = 0.36, .col = .b, .k = 1.22 },
+                .{ .what = .light, .at = 0.70, .pt = .chest, .r = 5.6, .dur = 0.36, .col = .b, .k = 1.22 },
             },
             .area = .{
-                .{ .what = .stamp, .r = 1.4, .r_mul = 0.95, .dur = 1.0, .tex = "decimate_crack", .col = .b, .k = 1.0, .a = 0.76, .toon = true, .ramp = .mark },
+                .{ .what = .flash, .pt = .chest, .r = 1.35, .dur = 0.14, .col = .b, .k = 1.28 },
+                .{ .what = .shock, .r = 3.0, .dur = 0.28, .col = .b, .k = 1.28, .a = 0.92, .shake = 0.55 },
+                .{ .what = .shock, .at = 0.07, .r = 3.3, .dur = 0.32, .col = .a, .k = 1.16, .a = 0.84 },
+                .{ .what = .stamp, .dk = .disc, .r = 2.5, .dur = 0.70, .col = .d, .a = 0.48, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .r = 2.4, .dur = 0.68, .tex = "onslaught_impact", .col = .a, .col2 = .d, .k = 1.05, .a = 0.72, .toon = true, .ramp = .ember },
+                .{ .what = .fissure, .r = 2.8, .fwd = 0.0, .h = 1.5, .dur = 0.70, .col = .b, .k = 1.18, .a = 0.88 },
+                .{ .what = .fissure, .r = 2.4, .rot_rel = 1.05, .h = 1.2, .dur = 0.65, .col = .a, .k = 1.10, .a = 0.82 },
+                .{ .what = .fissure, .r = 2.4, .rot_rel = -1.05, .h = 1.2, .dur = 0.65, .col = .a, .k = 1.10, .a = 0.82 },
+                .{ .what = .teeth, .at = 0.03, .r = 2.1, .count = 10, .s0 = 0.26, .dur = 0.68, .tilt = 0.35, .col = .d },
+                .{ .what = .shards, .at = 0.04, .r = 1.7, .count = 12, .speed = .{ 4.2, 8.8 }, .s0 = 0.20, .col = .a },
+                .{ .what = .emit, .at = 0.04, .pk = .sliver, .radial = true, .count = 18, .jitter = 0.9, .speed = .{ 3.8, 8.0 }, .up_vel = 2.6, .grav = 4.8, .s0 = 0.32, .s1 = 0.12, .tex = "stone_splinter", .col = .b, .col2 = .d, .k = 1.18, .a = 0.86 },
+                .{ .what = .emit, .at = 0.07, .pk = .smoke, .radial = true, .count = 12, .jitter = 1.1, .speed = .{ 2.2, 4.8 }, .s0 = 0.42, .s1 = 0.80, .add = 0, .tex = "crimson_smoke", .col = .d, .col2 = .a, .k = 0.92, .a = 0.78, .ramp = .smoke },
+                .{ .what = .light, .pt = .chest, .r = 8.0, .dur = 0.42, .col = .b, .k = 1.25 },
             },
         },
     },
-    .hit = .{ .tex = "juggernaut_hit", .slash_tex = "axe_cleave", .scale = 1.22, .toon = true, .col = .b },
+    .hit = .{ .tex = "juggernaut_hit", .slash_tex = "axe_cleave", .scale = 1.25, .toon = true, .col = .a },
 }

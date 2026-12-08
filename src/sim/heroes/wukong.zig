@@ -8,12 +8,16 @@ const dynConst = c.dynConst;
 // f[0]: Q empowered basic-attack window (s)
 // f[1]: R Cyclone spin remaining duration (s)
 // f[2]: R spin tick accumulator (s)
+// f[3]: E attack-speed buff visual window (s)
 // u[0]: primed Q rank (1..5)
 // u[1]: R hit stacks for move speed (0..10, +5% each, max +50%)
 // u[2]: E dash pending impact flag (1 = active)
 // u[3]: E rank (1..5)
+// u[4]: W clone active flag (1 = alive, emits vanish burst on expire)
 // ent[0]: E primary target entity
+// ent[1..2]: E nimbus clone entities (during dash)
 // pt[0]: E destination point
+// pt[1]: W clone last known position
 
 const passive_bonus_range: f32 = 125;
 const passive_shred_dur: f32 = 3.0;
@@ -21,9 +25,13 @@ const q_buff_dur: f32 = 5.0;
 const q_shred_dur: f32 = 3.0;
 const w_clone_dur: f32 = 2.0;
 const w_clone_tag: u8 = 1;
+const e_clone_tag: u8 = 2;
 const e_splash_radius: f32 = 260;
 const e_max_targets: u8 = 4;
-const e_dash_speed: f32 = 2200;
+const e_dash_speed: f32 = 1550;
+const r_spin_dur: f32 = 2.0;
+const r_recast_win: f32 = 8.0;
+const r_radius: f32 = 325;
 const r_tick_interval: f32 = 0.25;
 const r_knockup_dur: f32 = 0.75;
 const r_max_ms_stacks: u8 = 10;
@@ -76,7 +84,7 @@ pub const def: c.data.HeroDef = .{
         },
         .{
             .style = .dash_strike,
-            .windup = 0.08,
+            .windup = 0,
             .recover = 0.08,
             .name = "腾云突击",
             .desc = "突进至目标（含小兵/眼位/友军），对至多 4 名敌人造成伤害并获 40-60% 攻速 4 秒",
@@ -89,7 +97,7 @@ pub const def: c.data.HeroDef = .{
             .ad = 0.6,
             .range = 650,
             .radius = 260,
-            .speed = 2200,
+            .speed = e_dash_speed,
             .buff_dur = 4.0,
         },
         .{
@@ -97,7 +105,7 @@ pub const def: c.data.HeroDef = .{
             .windup = 0,
             .recover = 0,
             .name = "旋风",
-            .desc = "伸展金箍棒持续旋转 4/5/6 秒（期间可移动），击飞周围敌人 0.75 秒并随命中叠至多 50% 移速",
+            .desc = "伸展金箍棒旋转 2 秒（8 秒内可再施放一次），击飞周围敌人 0.75 秒并随命中叠至多 50% 移速",
             .kind = .special,
             .cd = 120,
             .cd_per = 20,
@@ -105,7 +113,7 @@ pub const def: c.data.HeroDef = .{
             .dmg = 20,
             .dmg_per = 15,
             .ad = 0.12,
-            .radius = 187.5,
+            .radius = r_radius,
             .cc = .knockup,
             .cc_amt = 1,
             .cc_dur = 0.75,
@@ -258,6 +266,12 @@ pub fn onBasicAttack(g: *c.Game, e: c.Entity, target: c.Entity) void {
             applyQShred(g, e, target, d.u[0], st);
         }
     };
+    if (d.f[0] > 0) {
+        if (g.w.get(target, .pos)) |tpos| {
+            const my_p = c.posOf(g, e);
+            g.emit(.{ .area = .{ .p = tpos.p, .dir = c.dirTo(my_p, tpos.p).angle(), .radius = 160, .a = &def.abilities[0], .src = e } });
+        }
+    }
     d.f[0] = 0;
 }
 
@@ -274,6 +288,24 @@ pub fn canCast(g: *c.Game, e: c.Entity, h: *const c.comp.Hero, slot: u8, cursor:
     _ = slot;
     _ = cursor;
     return dynConst(h).f[1] <= 0;
+}
+
+pub fn intercept(g: *c.Game, e: c.Entity, h: *c.comp.Hero, slot: u8, cursor: c.Vec2) bool {
+    _ = cursor;
+    const d = dyn(h);
+    if (slot == 3 and d.recast.active() and d.f[1] <= 0 and h.cd[3] <= 0 and h.cast_lock <= 0 and h.rank[3] > 0) {
+        if (g.w.get(e, .buffs)) |b| if (c.effect.blocksCast(b)) return false;
+        _ = d.recast.advance(0);
+        const st = g.w.get(e, .stats).?.*;
+        const full_cd = def.abilities[3].cooldown(@max(1, h.rank[3]), st);
+        h.cd[3] = full_cd;
+        h.cd_max[3] = @max(1.0, full_cd);
+        const pos = g.w.get(e, .pos) orelse return false;
+        g.emit(.{ .cast = .{ .src = e, .slot = 3, .p = pos.p, .dir = pos.face, .a = &def.abilities[3] } });
+        startCyclone(g, e, h);
+        return true;
+    }
+    return false;
 }
 
 fn findETarget(g: *c.Game, e: c.Entity, team: u8, from: c.Vec2, cursor: c.Vec2, range: f32) struct { dst: c.Entity, point: c.Vec2, is_enemy: bool } {
@@ -391,7 +423,19 @@ fn cyclonePulse(g: *c.Game, e: c.Entity, h: *c.comp.Hero, is_initial: bool) void
         }
         if (d.u[1] < r_max_ms_stacks) d.u[1] += 1;
     }
-    g.emit(.{ .area = .{ .p = p, .dir = 0, .radius = a.radius, .a = a, .src = e } });
+    if (is_initial) {
+        g.emit(.{ .area = .{ .p = p, .dir = 0, .radius = a.radius, .a = a, .src = e } });
+    }
+}
+
+fn startCyclone(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
+    const d = dyn(h);
+    d.f[1] = r_spin_dur;
+    d.f[2] = 0;
+    d.u[1] = 0;
+    d.u[2] = 0;
+    d.ent = @splat(.none);
+    cyclonePulse(g, e, h, true);
 }
 
 pub fn special(ctx: c.kit_api.CastCtx) void {
@@ -436,6 +480,8 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .leash = 2500,
                 .tag = w_clone_tag,
             });
+            d.u[4] = 1;
+            d.pt[1] = start_p;
 
             _ = c.effect.dashUnit(g, e, .{
                 .cursor = ctx.cursor,
@@ -443,6 +489,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .min_dist = 100,
                 .speed = 1600,
                 .wall_mode = .cross_if_landable,
+                .arc_h = 0.12,
             });
 
             u.reveal = 0;
@@ -453,12 +500,56 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const tgt = findETarget(g, e, u.team, pos.p, ctx.cursor, 650);
             const as_bonus = 0.40 + 0.05 * @as(f32, @floatFromInt(rank - 1));
             b.add(.{ .kind = .stats, .stats = .{ .as_pct = as_bonus }, .time = 4.0 });
+            d.f[3] = 4.0;
+
+            d.ent[1] = .none;
+            d.ent[2] = .none;
+            const sec_targets = c.effect.queryCircle(g, e, u.team, tgt.point, 300, .{ .exclude = tgt.dst });
+            const main_dir = c.dirTo(pos.p, tgt.point);
+            const main_perp = c.Vec2.init(-main_dir.y, main_dir.x);
+            var clone_idx: usize = 0;
+            for (sec_targets.slice()) |sec_e| {
+                if (clone_idx >= 2) break;
+                const sec_p = c.posOf(g, sec_e);
+                const side_dot = sec_p.sub(tgt.point).dot(main_perp);
+                const side_sign: f32 = if (side_dot > 1.0) 1.0 else if (side_dot < -1.0) -1.0 else if (clone_idx == 0) 1.0 else -1.0;
+                const cand_start = pos.p.add(main_perp.mul(95.0 * side_sign));
+                const clone_start = if (g.nav.walkable(cand_start)) cand_start else pos.p;
+                const clone_dur = @max(clone_start.dist(sec_p) / e_dash_speed, c.dt);
+                const ce = c.summon.spawn(g, .{
+                    .owner = e,
+                    .team = u.team,
+                    .kind = .clone,
+                    .p = clone_start,
+                    .hp = 200,
+                    .ad = 0,
+                    .ms = @max(1.0, ctx.stats.ms),
+                    .range = 0,
+                    .attack_speed = 0.1,
+                    .radius = u.radius,
+                    .ttl = clone_dur + 0.05,
+                    .leash = 2500,
+                    .untargetable = true,
+                    .tag = e_clone_tag,
+                });
+                if (c.effect.dashUnit(g, ce, .{
+                    .cursor = sec_p,
+                    .range = 750,
+                    .speed = e_dash_speed,
+                    .wall_mode = .cross_if_landable,
+                    .arc_h = 0.20,
+                })) {
+                    d.ent[1 + clone_idx] = ce;
+                    clone_idx += 1;
+                }
+            }
 
             const dashed = c.effect.dashUnit(g, e, .{
                 .cursor = tgt.point,
                 .range = 650,
                 .speed = e_dash_speed,
                 .wall_mode = .cross_if_landable,
+                .arc_h = 0.20,
             });
             if (dashed) {
                 d.u[2] = 1;
@@ -469,14 +560,12 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 deliverEImpact(g, e, h, rank, tgt.dst);
             }
         },
-        3 => { // R: Cyclone
-            const spin_dur = 3.0 + @as(f32, @floatFromInt(rank));
-            d.f[1] = spin_dur;
-            d.f[2] = 0;
-            d.u[1] = 0;
-            d.u[2] = 0;
-            d.ent = @splat(.none);
-            cyclonePulse(g, e, h, true);
+        3 => { // R: Cyclone (2.0s spin + 1 recast within 8s)
+            startCyclone(g, e, h);
+            const full_cd = ctx.spell.def.cooldown(rank, ctx.stats);
+            d.recast.arm(full_cd, r_recast_win, 2);
+            h.cd[3] = 0.5;
+            h.cd_max[3] = @max(1.0, full_cd);
         },
         else => {},
     }
@@ -488,6 +577,7 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     const b = g.w.get(e, .buffs) orelse return;
 
     if (d.f[0] > 0) d.f[0] = @max(0.0, d.f[0] - c.dt);
+    if (d.f[3] > 0) d.f[3] = @max(0.0, d.f[3] - c.dt);
 
     if (b.has(.stealth)) {
         u.stealth = .invisible;
@@ -495,8 +585,9 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         u.stealth = .none;
     }
 
-    // Clone attacks trigger Wukong's passive (scaled by clone ratio) + armor shred.
+    // Clone attacks trigger Wukong's passive (scaled by clone ratio) + armor shred; emit vanish puff on expiry.
     if (c.summon.findOwned(g, e, w_clone_tag)) |clone_e| {
+        d.pt[1] = c.posOf(g, clone_e);
         if (g.w.get(clone_e, .attack)) |cat| {
             if (cat.anim >= 0.99 and !cat.target.isNone()) {
                 const clone_rank = @max(1, h.rank[1]);
@@ -504,6 +595,9 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
                 applyPassiveOnTarget(g, e, cat.target, h.level, ratio);
             }
         }
+    } else if (d.u[4] == 1) {
+        d.u[4] = 0;
+        g.emit(.{ .area = .{ .p = d.pt[1], .dir = 0, .radius = 120, .a = &def.abilities[1], .src = e } });
     }
 
     if (d.u[2] == 1) {
@@ -512,6 +606,22 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
             d.u[2] = 0;
             deliverEImpact(g, e, h, d.u[3], d.ent[0]);
             d.ent[0] = .none;
+        }
+    }
+    if (d.f[1] <= 0) {
+        for (1..3) |ci| {
+            const ce = d.ent[ci];
+            if (ce.isNone()) continue;
+            if (g.aliveUnit(ce) == null) {
+                d.ent[ci] = .none;
+                continue;
+            }
+            const cm = g.w.get(ce, .mover);
+            if (cm == null or cm.?.dash_t <= 0) {
+                g.emit(.{ .area = .{ .p = c.posOf(g, ce), .dir = 0, .radius = 130, .a = &def.abilities[2], .src = e, .variant = 1 } });
+                if (g.w.get(ce, .summon)) |cs| cs.ttl = @min(cs.ttl, 0.03);
+                d.ent[ci] = .none;
+            }
         }
     }
 
@@ -532,7 +642,13 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
             d.u[1] = 0;
             d.ent = @splat(.none);
             if (g.w.get(e, .attack)) |at| at.cd = 0;
+            if (d.recast.active()) h.cd[3] = 0;
         }
+    }
+
+    if (d.recast.tick(c.dt)) |cd| {
+        h.cd[3] = @max(0.0, cd - r_recast_win);
+        h.cd_max[3] = @max(1.0, cd);
     }
 }
 
@@ -741,7 +857,21 @@ test "wukong R spins, knocks up, speeds up per hit, allows movement, and locks o
     c.runSim(g, 0.5);
     try std.testing.expect(c.posOf(g, me).y > p_before.y + 50);
 
-    // Spin ends after 6s at rank 3
-    c.runSim(g, 6.0);
+    // First 2.0s spin ends and opens the 8s recast window
+    c.runSim(g, 1.6);
+    try std.testing.expect(canCast(g, me, h, 0, null));
+    try std.testing.expect(c.dynConst(h).recast.active());
+
+    // Wait for initial knockup to wear off, then recast R for second 2.0s spin
+    c.runSim(g, 0.5);
+    g.command(me, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });
+    c.runSim(g, 0.05);
+    try std.testing.expect(g.w.get(foe, .buffs).?.has(.knockup));
+    try std.testing.expect(!canCast(g, me, h, 0, null));
+    try std.testing.expect(!c.dynConst(h).recast.active());
+    try std.testing.expect(h.cd[3] > 20.0);
+
+    // Second spin ends after 2.0s
+    c.runSim(g, 2.1);
     try std.testing.expect(canCast(g, me, h, 0, null));
 }

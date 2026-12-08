@@ -1,4 +1,5 @@
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 
 const q_mana = [5]f32{ 90, 95, 100, 105, 110 };
 const q_dmg = [5]f32{ 55, 90, 125, 160, 195 };
@@ -79,7 +80,7 @@ pub const def: c.data.HeroDef = .{
             .name = "呼啸风暴",
             .desc = "召唤充能至多3秒的旋风；再次施放向目标方向发射，造成魔法伤害并击飞0-1.25秒。",
             .kind = .special,
-            .style = .bolt_magic,
+            .style = .zone_magic,
             .cd = 14,
             .mana = 90,
             .dmg = 55,
@@ -157,6 +158,27 @@ fn findQChargeField(g: *c.Game, e: c.Entity) ?*c.field.Field {
     return null;
 }
 
+fn clearQTelegraph(g: *c.Game, team: u8) void {
+    var fq = g.w.query(&.{.fx});
+    while (fq.next()) |fr| {
+        const fx = fr.get(.fx);
+        if (fx.kind == .telegraph_rect and fx.team == team and fx.width == q_half_width) {
+            g.w.kill(fr.e);
+        }
+    }
+}
+
+fn updateQTelegraph(g: *c.Game, team: u8, origin: c.Vec2, dir: c.Vec2, range: f32) void {
+    var fq = g.w.query(&.{.fx});
+    while (fq.next()) |fr| {
+        const fx = fr.get(.fx);
+        if (fx.kind == .telegraph_rect and fx.team == team and fx.width == q_half_width) {
+            fx.radius = range;
+            fx.to = origin.add(dir.mul(range));
+        }
+    }
+}
+
 fn fireHowlingGale(g: *c.Game, e: c.Entity, h: *c.comp.Hero, origin: c.Vec2, dir: c.Vec2, charge_s: f32) void {
     const clamped_s = c.std.math.clamp(charge_s, 0.0, q_max_charge);
     const frac = clamped_s / q_max_charge;
@@ -166,6 +188,9 @@ fn fireHowlingGale(g: *c.Game, e: c.Entity, h: *c.comp.Hero, origin: c.Vec2, dir
     const range = q_min_range + (q_max_range - q_min_range) * frac;
     const speed = q_min_speed + (q_max_speed - q_min_speed) * frac;
     const knockup_dur = 0.50 + 0.25 * clamped_s;
+    const team = c.teamOf(g, e);
+
+    clearQTelegraph(g, team);
 
     const d = c.dyn(h);
     d.u[0] = 0;
@@ -174,7 +199,7 @@ fn fireHowlingGale(g: *c.Game, e: c.Entity, h: *c.comp.Hero, origin: c.Vec2, dir
 
     _ = c.projectile.spawnLinear(g, .{
         .src = e,
-        .team = c.teamOf(g, e),
+        .team = team,
         .start = origin,
         .dir = dir,
         .speed = speed,
@@ -185,9 +210,11 @@ fn fireHowlingGale(g: *c.Game, e: c.Entity, h: *c.comp.Hero, origin: c.Vec2, dir
         .flags = .{ .ability = true },
         .pierce = true,
         .ability = &def.abilities[0],
+        .vfx_slot = 0,
+        .hit_style = .zone_magic,
         .size = 64,
     });
-    g.fx(origin, .{ .kind = .arrow, .dur = 0.35, .radius = range, .color = def.abilities[0].color, .dir = dir.angle(), .width = q_half_width });
+    g.emit(.{ .area = .{ .p = origin, .dir = dir.angle(), .radius = q_half_width, .a = &def.abilities[0], .src = e } });
 
     const cd = def.abilities[0].cooldown(h.rank[0], st);
     h.cd[0] = cd;
@@ -262,7 +289,6 @@ fn monsoonHealPulse(g: *c.Game, e: c.Entity, h: *const c.comp.Hero, ap: f32) voi
             _ = c.effect.healUnit(g, e, ally, heal_amt);
         }
     }
-    g.fx(my_pos, .{ .kind = .ring, .dur = 0.25, .radius = r_radius, .color = def.abilities[3].color });
 }
 
 pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
@@ -270,10 +296,16 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     const u = g.w.get(e, .unit) orelse return;
     if (!u.alive) {
         d.u[0] = 0;
+        d.u[5] = 0;
         if (findQChargeField(g, e)) |qf| qf.* = .{};
+        clearQTelegraph(g, u.team);
+        g.fields.clearSlot(g, e, 3);
         if (h.kit.dyn.channel.active and h.kit.dyn.channel.slot == 3) h.kit.dyn.channel = .{};
         return;
     }
+
+    // W passive companion Zephyr bird visible while W is learned and ready
+    d.u[5] = if (h.rank[1] > 0 and h.cd[1] <= 0) 1 else 0;
 
     const my_pos = c.posOf(g, e);
 
@@ -296,6 +328,9 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         if (findQChargeField(g, e)) |qf| {
             h.cd[0] = 0;
             const elapsed = q_charge_sentinel - qf.left;
+            const frac = c.std.math.clamp(elapsed / q_max_charge, 0.0, 1.0);
+            qf.radius = 55.0 + 45.0 * frac;
+            updateQTelegraph(g, u.team, qf.p, qf.p2, q_min_range + (q_max_range - q_min_range) * frac);
             if (elapsed >= q_max_charge) {
                 const origin = qf.p;
                 const dir = qf.p2;
@@ -304,6 +339,7 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
             }
         } else {
             d.u[0] = 0;
+            clearQTelegraph(g, u.team);
         }
     }
 
@@ -328,6 +364,7 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         if (g.w.get(e, .buffs)) |mb| {
             if (c.effect.blocksCast(mb)) {
                 h.kit.dyn.channel = .{};
+                g.fields.clearSlot(g, e, 3);
                 return;
             }
         }
@@ -378,16 +415,16 @@ pub fn onMoveOrder(g: *c.Game, e: c.Entity, p: c.Vec2) bool {
     if (g.w.get(e, .hero)) |h| {
         if (h.kit.dyn.channel.active and h.kit.dyn.channel.slot == 3) {
             h.kit.dyn.channel = .{};
+            g.fields.clearSlot(g, e, 3);
         }
     }
     return false;
 }
 
 pub fn onAbilityCast(g: *c.Game, e: c.Entity, h: *c.comp.Hero, slot: u8) void {
-    _ = g;
-    _ = e;
     if (slot != 3 and h.kit.dyn.channel.active and h.kit.dyn.channel.slot == 3) {
         h.kit.dyn.channel = .{};
+        g.fields.clearSlot(g, e, 3);
     }
 }
 
@@ -401,6 +438,22 @@ pub fn onChannelEnd(g: *c.Game, e: c.Entity, h: *c.comp.Hero, slot: u8, cursor: 
         d.u[4] += 1;
         monsoonHealPulse(g, e, h, st.ap);
     }
+    g.fields.clearSlot(g, e, 3);
+}
+
+pub fn intercept(g: *c.Game, e: c.Entity, h: *c.comp.Hero, slot: u8, cursor: c.Vec2) bool {
+    _ = cursor;
+    if (slot == 0 and h.rank[0] > 0 and c.dynConst(h).u[0] == 1) {
+        if (findQChargeField(g, e)) |qf| {
+            const charge_s = q_charge_sentinel - qf.left;
+            const origin = qf.p;
+            const dir = qf.p2;
+            qf.* = .{};
+            fireHowlingGale(g, e, h, origin, dir, charge_s);
+            return true;
+        }
+    }
+    return false;
 }
 
 pub fn onDamageDealt(g: *c.Game, src: c.Entity, dst: c.Entity, h: *c.comp.Hero, tu: *const c.comp.Unit, dealt: f32, flags: c.comp.DamageFlags) void {
@@ -453,12 +506,25 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 }
             }
             const dir = c.dirTo(my_pos, ctx.cursor);
-            if (ctx.g.fields.spawnGroundZone(ctx.e, team, my_pos, q_half_width, q_charge_sentinel, 0, 0, .magic)) |idx| {
+            ctx.g.fields.clearSlot(ctx.g, ctx.e, 0);
+            if (ctx.g.fields.spawnGroundZone(ctx.e, team, my_pos, 55.0, q_charge_sentinel, 0, 0, .magic)) |idx| {
                 ctx.g.fields.list[idx].tag = tag_q_charge;
+                ctx.g.fields.list[idx].slot = 0;
+                ctx.g.fields.list[idx].dir = dir.angle();
+                ctx.g.fields.list[idx].charge_dur = q_max_charge;
                 ctx.g.fields.list[idx].p2 = dir;
                 d.u[0] = 1;
                 ctx.h.cd[0] = 0;
-                ctx.g.fx(my_pos, .{ .kind = .ring, .dur = 0.4, .radius = q_half_width, .color = ctx.spell.def.color });
+                ctx.g.fx(my_pos, .{
+                    .kind = .telegraph_rect,
+                    .dur = q_max_charge,
+                    .radius = q_min_range,
+                    .width = q_half_width,
+                    .dir = dir.angle(),
+                    .to = my_pos.add(dir.mul(q_min_range)),
+                    .team = team,
+                    .color = style.vfx_pal.ice,
+                });
             }
         },
         1 => {
@@ -468,6 +534,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const b_ms = bonusMs(ctx.g, ctx.e);
             const dmg = w_dmg[r] + 0.50 * ctx.stats.ap + 0.30 * b_ms;
             d.u[3] = 1;
+            d.u[5] = 0;
             _ = c.projectile.spawnHoming(ctx.g, .{
                 .src = ctx.e,
                 .team = team,
@@ -478,6 +545,8 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .dtype = .magic,
                 .flags = .{ .ability = true },
                 .ability = &def.abilities[1],
+                .vfx_slot = 1,
+                .hit_style = .bolt_magic,
                 .size = 24,
             });
         },
@@ -486,16 +555,24 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const r = c.rankIdx(ctx.spell.rank, 5);
             const shield_amt = e_shield[r] + 0.55 * ctx.stats.ap;
             const bonus_ad = e_ad[r] + 0.10 * ctx.stats.ap;
+            const tgt_pos = c.posOf(ctx.g, tgt);
             if (ctx.g.w.get(tgt, .buffs)) |tb| {
                 c.effect.shieldUnit(ctx.g, tgt, shield_amt, e_dur);
+                for (&tb.list) |*bx| {
+                    if (bx.kind == .shield and bx.src.isNone() and bx.time > 0 and bx.value > 0) {
+                        bx.src = ctx.e;
+                    }
+                }
                 tb.add(.{ .kind = .stats, .time = e_dur, .stats = .{ .ad = bonus_ad }, .src = ctx.e });
             } else if (ctx.g.w.get(tgt, .health)) |thp| {
                 thp.shield += shield_amt;
+                ctx.g.fx(tgt_pos, .{ .kind = .ring, .dur = e_dur, .radius = 110, .color = style.vfx_pal.ice });
             }
-            ctx.g.fx(c.posOf(ctx.g, tgt), .{ .kind = .ring, .dur = 0.35, .radius = 85, .color = ctx.spell.def.color });
+            ctx.g.emit(.{ .area = .{ .p = tgt_pos, .dir = 0, .radius = 125, .a = &def.abilities[2], .src = ctx.e } });
         },
         3 => {
             if (ctx.h.kit.dyn.channel.active) ctx.h.kit.dyn.channel = .{};
+            ctx.g.fields.clearSlot(ctx.g, ctx.e, 3);
             const enemies = c.effect.queryCircle(ctx.g, ctx.e, team, my_pos, r_radius, .{});
             var hit_hero = false;
             for (enemies.slice()) |dst| {
@@ -512,6 +589,11 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
             if (ctx.g.w.get(ctx.e, .order)) |ord| ord.* = .{};
             if (ctx.g.w.get(ctx.e, .mover)) |mov| c.movement.stop(mov);
+            if (ctx.g.fields.spawnGroundZone(ctx.e, team, my_pos, r_radius, r_channel_dur, 0, 0, .magic)) |idx| {
+                ctx.g.fields.list[idx].slot = 3;
+                ctx.g.fields.list[idx].follow_owner = true;
+            }
+            ctx.g.emit(.{ .area = .{ .p = my_pos, .dir = 0, .radius = r_radius, .a = &def.abilities[3], .src = ctx.e } });
             c.startChannel(ctx.h, 3, r_channel_dur, ctx.cursor, ctx.e, false);
             d.u[4] = 1;
             monsoonHealPulse(ctx.g, ctx.e, ctx.h, ctx.stats.ap);
@@ -599,15 +681,27 @@ test "janna q charges for higher damage/knockup and refunds e cooldown" {
     const e_cd_before = h.cd[2];
     try c.std.testing.expect(e_cd_before > 5.0);
 
-    // Start charging Q, wait 1.5s, then recast
+    // Start charging Q, wait 1.5s, verify telegraph_rect & slot 0 field, then recast
     const hp_before = g.w.get(foe, .health).?.hp;
     g.command(player, .{ .cast = .{ .slot = 0, .at = .{ .x = 6850, .y = 7000 } } });
     c.runSim(g, 1.5);
     try c.std.testing.expectEqual(@as(u8, 1), c.dynConst(h).u[0]);
+    var saw_q_telegraph = false;
+    var fq = g.w.query(&.{.fx});
+    while (fq.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect) {
+        saw_q_telegraph = true;
+    };
+    try c.std.testing.expect(saw_q_telegraph);
     const e_cd_pre_recast = h.cd[2];
     g.command(player, .{ .cast = .{ .slot = 0, .at = .{ .x = 6850, .y = 7000 } } });
     c.runSim(g, 0.6);
 
+    var saw_q_telegraph_after = false;
+    var fq2 = g.w.query(&.{.fx});
+    while (fq2.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect) {
+        saw_q_telegraph_after = true;
+    };
+    try c.std.testing.expect(!saw_q_telegraph_after);
     try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp_before);
     try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.knockup));
     try c.std.testing.expect(h.cd[2] < e_cd_pre_recast * 0.85);
@@ -630,27 +724,46 @@ test "janna w slows, e shields with ad, and r knocks back and heals" {
     const base_ad = g.w.get(player, .stats).?.ad;
     g.command(player, .{ .stop = {} });
 
-    // Cast E on self: grants shield + bonus AD
+    // Cast E on self: grants shield (tagged with src) + bonus AD
     g.command(player, .{ .cast = .{ .slot = 2, .at = .{ .x = 6400, .y = 7000 } } });
     c.runSim(g, 0.1);
     try c.std.testing.expect(g.w.get(player, .health).?.shield > 100);
     try c.std.testing.expect(g.w.get(player, .stats).?.ad > base_ad + 20);
+    var shield_has_src = false;
+    for (g.w.get(player, .buffs).?.list) |bx| {
+        if (bx.kind == .shield and bx.src.eql(player)) shield_has_src = true;
+    }
+    try c.std.testing.expect(shield_has_src);
 
-    // Cast W on foe: damages and slows
+    // Cast W on foe: hides Zephyr bird while on CD, damages and slows
+    try c.std.testing.expectEqual(@as(u8, 1), c.dynConst(h).u[5]);
     const foe_hp_before = g.w.get(foe, .health).?.hp;
     g.command(player, .{ .cast = .{ .slot = 1, .at = .{ .x = 6650, .y = 7000 } } });
     c.runSim(g, 0.5);
+    try c.std.testing.expectEqual(@as(u8, 0), c.dynConst(h).u[5]);
     try c.std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp_before);
     try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
 
-    // Damage Janna then cast R: knocks foe back and heals Janna
+    // Damage Janna then cast R: spawns slot 3 field, knocks foe back and heals Janna, then move cancels field
     const jhp = g.w.get(player, .health).?;
     jhp.hp = jhp.max * 0.5;
     const hp_pre_r = jhp.hp;
     const dist_pre_r = c.posOf(g, foe).dist(c.posOf(g, player));
     g.command(player, .{ .cast = .{ .slot = 3, .at = .{ .x = 6400, .y = 7000 } } });
     c.runSim(g, 1.0);
+    var saw_r_field = false;
+    for (&g.fields.list) |*f| {
+        if (f.kind == .ground_zone and f.slot == 3 and f.owner.eql(player) and f.left > 0) saw_r_field = true;
+    }
+    try c.std.testing.expect(saw_r_field);
     try c.std.testing.expect(c.posOf(g, foe).dist(c.posOf(g, player)) > dist_pre_r + 150);
     try c.std.testing.expect(g.w.get(player, .health).?.hp > hp_pre_r + 150);
     try c.std.testing.expect(h.cd[3] > 50);
+
+    _ = onMoveOrder(g, player, .{ .x = 6500, .y = 7000 });
+    var saw_r_field_after = false;
+    for (&g.fields.list) |*f| {
+        if (f.kind == .ground_zone and f.slot == 3 and f.owner.eql(player) and f.left > 0) saw_r_field_after = true;
+    }
+    try c.std.testing.expect(!saw_r_field_after);
 }

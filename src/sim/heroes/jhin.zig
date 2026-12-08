@@ -1,5 +1,6 @@
 //! Jhin (烬) — The Virtuoso: 4-shot ammo marksman converting AS/crit into AD, bouncing Q, W root, E traps, and R sniper curtain call.
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 const data = c.data;
 const comp = c.comp;
 const Game = c.Game;
@@ -18,6 +19,8 @@ const e_bloom_delay: f32 = 2.0;
 const e_trap_tag: u8 = 1;
 const r_length: f32 = 3500;
 const r_half_width: f32 = 75;
+const r_cone_half: f32 = 0.52;
+const r_shot_speed: f32 = 4600;
 const r_window_dur: f32 = 10.0;
 const r_shot_delay: f32 = 0.4;
 const ooc_reload_delay: f32 = 10.0;
@@ -80,7 +83,7 @@ pub const def: data.HeroDef = .{
             .name = "致命枪火",
             .desc = "射出超远距离穿透弹道，对路径敌人造成物理伤害（对小兵降低25%），命中近期受创标记的敌方英雄将其禁锢并获得爆发移速。",
             .kind = .special,
-            .style = .bolt_phys,
+            .style = .ult_control,
             .cd = 12,
             .mana = 50,
             .dmg = 70,
@@ -202,19 +205,21 @@ fn bloomTrap(g: *Game, e: Entity, h: *comp.Hero, pos: Vec2) void {
         _ = c.effect.applyCc(g, e, dst, .slow, 2.0, 0.35);
         markTarget(g, h, dst);
     }
+    const ab = &data.hero(h.kind).abilities[2];
     _ = g.w.spawnWith(.{
         .pos = comp.Position{ .p = pos, .prev = pos },
         .zone = comp.Zone{
             .src = e,
             .team = my_team,
-            .ability = &data.hero(h.kind).abilities[2],
+            .ability = ab,
             .dmg = dmg,
             .delay = e_bloom_delay,
             .total_delay = e_bloom_delay,
             .ticks = 1,
         },
     });
-    g.fx(pos, .{ .kind = .ring, .dur = e_bloom_delay, .radius = e_bloom_radius, .color = data.hero(h.kind).color });
+    g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = e_bloom_radius, .a = ab, .src = e, .variant = 1 } });
+    g.fx(pos, .{ .kind = .telegraph_ring, .dur = e_bloom_delay, .radius = e_bloom_radius, .inner = 65, .team = my_team, .color = style.vfx_pal.rose });
 }
 
 fn nextBounceTarget(g: *Game, src: Entity, center: Vec2, seen: [3]Entity) Entity {
@@ -260,9 +265,31 @@ fn findQTarget(g: *Game, src: Entity, cursor: Vec2) Entity {
     return best;
 }
 
+fn spawnQArcProj(g: *Game, e: Entity, h: *const comp.Hero, my_team: u8, from: Vec2, to: Vec2, travel: f32, bounce_idx: u8) void {
+    const delta = to.sub(from);
+    const dist = @max(delta.len(), 12.0);
+    _ = c.projectile.spawnLinear(g, .{
+        .src = e,
+        .team = my_team,
+        .start = from,
+        .dir = delta.mul(1.0 / dist),
+        .speed = dist / @max(travel, c.dt),
+        .range = dist,
+        .width = 24,
+        .dmg = 0,
+        .ability = &data.hero(h.kind).abilities[0],
+        .blockable = false,
+        .reflectable = false,
+        .no_collide = true,
+        .arc_h = if (bounce_idx == 1) 1.55 else 2.0,
+        .vfx_variant = bounce_idx,
+    });
+}
+
 fn stepQBounce(g: *Game, e: Entity, h: *comp.Hero) void {
     const d = c.dyn(h);
     if (d.u[0] == 0) return;
+    const my_team = c.teamOf(g, e);
 
     if (d.u[2] == 1) {
         d.u[2] = 0;
@@ -280,8 +307,11 @@ fn stepQBounce(g: *Game, e: Entity, h: *comp.Hero) void {
             return;
         }
         d.ent[0] = next_t;
-        const travel = c.std.math.clamp(d.pt[0].dist(c.posOf(g, next_t)) / 900.0, 0.12, 0.35);
+        const np = c.posOf(g, next_t);
+        const travel = c.std.math.clamp(d.pt[0].dist(np) / 850.0, 0.24, 0.42);
         d.f[6] = travel;
+        const bounce_idx: u8 = 5 - d.u[0];
+        spawnQArcProj(g, e, h, my_team, d.pt[0], np, travel, bounce_idx);
         return;
     }
 
@@ -296,8 +326,10 @@ fn stepQBounce(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
     if (g.aliveUnit(target) != null) {
+        const prev_p = d.pt[0];
         d.pt[0] = c.posOf(g, target);
         const mult = 1.0 + 0.35 * @as(f32, @floatFromInt(d.u[1]));
+        const bounce_idx: u8 = 5 - d.u[0];
         g.hit(.{
             .src = e,
             .dst = target,
@@ -306,7 +338,14 @@ fn stepQBounce(g: *Game, e: Entity, h: *comp.Hero) void {
             .flags = .{ .ability = true },
             .style = .bolt_phys,
         });
-        g.fx(d.pt[0], .{ .kind = .burst, .dur = 0.2, .radius = 65, .color = data.hero(h.kind).color });
+        g.emit(.{ .area = .{
+            .p = d.pt[0],
+            .dir = c.dirTo(prev_p, d.pt[0]).angle(),
+            .radius = 95,
+            .a = &data.hero(h.kind).abilities[0],
+            .src = e,
+            .variant = bounce_idx,
+        } });
         d.u[2] = 1;
     } else {
         d.u[1] +|= 1;
@@ -323,7 +362,11 @@ fn stepQBounce(g: *Game, e: Entity, h: *comp.Hero) void {
             return;
         }
         d.ent[0] = next_t;
-        d.f[6] = c.std.math.clamp(d.pt[0].dist(c.posOf(g, next_t)) / 900.0, 0.12, 0.35);
+        const np = c.posOf(g, next_t);
+        const travel = c.std.math.clamp(d.pt[0].dist(np) / 850.0, 0.24, 0.42);
+        d.f[6] = travel;
+        const bounce_idx: u8 = 5 - d.u[0];
+        spawnQArcProj(g, e, h, my_team, d.pt[0], np, travel, bounce_idx);
     }
 }
 
@@ -336,72 +379,108 @@ fn fireCurtainShot(g: *Game, e: Entity, h: *comp.Hero, cursor: Vec2, shot_num: u
     const rank = @max(1, h.rank[3]);
     const my_team = c.teamOf(g, e);
 
-    var raw_hits = c.effect.queryRect(g, e, my_team, pos, angle, r_length, r_half_width, .{});
-    const list = raw_hits.items[0..raw_hits.len];
-
-    // Sort along shot direction so the bullet stops on the first enemy hero.
-    var i: usize = 1;
-    while (i < list.len) : (i += 1) {
-        var j = i;
-        while (j > 0) : (j -= 1) {
-            const dj = c.posOf(g, list[j]).sub(pos).dot(dir);
-            const dj_prev = c.posOf(g, list[j - 1]).sub(pos).dot(dir);
-            if (dj >= dj_prev) break;
-            const tmp = list[j];
-            list[j] = list[j - 1];
-            list[j - 1] = tmp;
-        }
-    }
-
-    const wall_hit = g.fields.checkProjectile(my_team, pos, pos.add(dir.mul(r_length)), r_half_width);
-    var end_pt = pos.add(dir.mul(r_length));
-
     const is_fourth = shot_num == 4;
     const base_shot: f32 = 64.0 * @as(f32, @floatFromInt(rank)) + 0.25 * st.ad;
     const shot_base = if (is_fourth) base_shot * 2.0 else base_shot;
+    const ab = &data.hero(h.kind).abilities[3];
 
-    for (list) |dst| {
-        if (c.kits.realmIsolated(g, e, dst)) continue;
-        const tp = c.posOf(g, dst);
-        if (wall_hit) |wh| {
-            if (wh.kind == .block_proj or wh.kind == .intercept_first_proj) {
-                const wall_d = g.fields.list[wh.index].p.sub(pos).dot(dir);
-                if (tp.sub(pos).dot(dir) > wall_d) {
-                    end_pt = pos.add(dir.mul(@max(0.0, wall_d)));
-                    break;
-                }
+    _ = c.projectile.spawnLinear(g, .{
+        .src = e,
+        .team = my_team,
+        .start = pos,
+        .dir = dir,
+        .speed = r_shot_speed,
+        .range = r_length,
+        .width = r_half_width,
+        .dmg = shot_base,
+        .dtype = .physical,
+        .flags = .{ .ability = true, .crit = is_fourth },
+        .ability = ab,
+        .blockable = true,
+        .reflectable = true,
+        .no_collide = true,
+        .vfx_variant = if (is_fourth) 2 else 1,
+    });
+    g.emit(.{ .area = .{ .p = pos, .dir = angle, .radius = 90, .a = ab, .src = e, .variant = if (is_fourth) 3 else 1 } });
+    g.emit(.{ .shot = .{ .src = e, .p = pos, .dir = angle } });
+}
+
+fn stepCurtainShots(g: *Game, e: Entity, h: *comp.Hero) void {
+    const my_team = c.teamOf(g, e);
+    const r_ab = &data.hero(h.kind).abilities[3];
+    var pq = g.w.query(&.{ .proj, .pos });
+    while (pq.next()) |pr_row| {
+        const pr = pr_row.get(.proj);
+        if (!pr.src.eql(e) or pr.ability == null) continue;
+        if (!c.std.mem.eql(u8, pr.ability.?.name, r_ab.name)) continue;
+
+        const p_pos = pr_row.get(.pos);
+        const from = p_pos.prev;
+        const to = p_pos.p;
+        if (to.dist(from) < 1.0) continue;
+        var cands: [32]Entity = undefined;
+        var n_cand: usize = 0;
+
+        var uq = g.w.query(&.{ .unit, .pos, .health });
+        while (uq.next()) |ur| {
+            const tu = ur.get(.unit);
+            if (tu.kind.structure() or !g.targetable(ur.e, my_team)) continue;
+            if (c.kits.realmIsolated(g, e, ur.e)) continue;
+            const seen = for (pr.hits[0..pr.nhits]) |hit_e| {
+                if (hit_e.eql(ur.e)) break true;
+            } else false;
+            if (seen) continue;
+            const up = ur.get(.pos).p;
+            if (Vec2.segDist(up, from, to) > pr.width + tu.radius) continue;
+            if (n_cand < cands.len) {
+                cands[n_cand] = ur.e;
+                n_cand += 1;
             }
         }
-        const hp = g.w.get(dst, .health) orelse continue;
-        const tu = g.w.get(dst, .unit) orelse continue;
-        const missing_frac = c.std.math.clamp((hp.max - hp.hp) / @max(1.0, hp.max), 0.0, 1.0);
-        const dmg = shot_base * (1.0 + 3.0 * missing_frac);
-        g.hit(.{
-            .src = e,
-            .dst = dst,
-            .amount = dmg,
-            .dtype = .physical,
-            .flags = .{ .ability = true, .crit = is_fourth },
-            .style = .ult_burst,
-        });
-        _ = c.effect.applyCc(g, e, dst, .slow, 0.5, 0.80);
-        markTarget(g, h, dst);
-        if (tu.kind == .hero) {
-            end_pt = tp;
-            break;
+
+        // Sort along shot direction so the bullet stops on the first enemy hero.
+        const list = cands[0..n_cand];
+        var i: usize = 1;
+        while (i < list.len) : (i += 1) {
+            var j = i;
+            while (j > 0) : (j -= 1) {
+                const dj = c.posOf(g, list[j]).sub(from).dot(pr.dir);
+                const dj_prev = c.posOf(g, list[j - 1]).sub(from).dot(pr.dir);
+                if (dj >= dj_prev) break;
+                const tmp = list[j];
+                list[j] = list[j - 1];
+                list[j - 1] = tmp;
+            }
+        }
+
+        const is_fourth = pr.vfx_variant == 2;
+        for (list) |dst| {
+            if (pr.nhits < pr.hits.len) {
+                pr.hits[pr.nhits] = dst;
+                pr.nhits += 1;
+            }
+            const hp = g.w.get(dst, .health) orelse continue;
+            const tu = g.w.get(dst, .unit) orelse continue;
+            const tp = c.posOf(g, dst);
+            const missing_frac = c.std.math.clamp((hp.max - hp.hp) / @max(1.0, hp.max), 0.0, 1.0);
+            const dmg = pr.dmg * (1.0 + 3.0 * missing_frac);
+            g.hit(.{
+                .src = e,
+                .dst = dst,
+                .amount = dmg,
+                .dtype = .physical,
+                .flags = .{ .ability = true, .crit = is_fourth },
+                .style = .ult_burst,
+            });
+            _ = c.effect.applyCc(g, e, dst, .slow, 0.5, 0.80);
+            markTarget(g, h, dst);
+            if (tu.kind == .hero) {
+                g.emit(.{ .area = .{ .p = tp, .dir = p_pos.face, .radius = 160, .a = r_ab, .src = e, .variant = if (is_fourth) 4 else 2 } });
+                g.w.kill(pr_row.e);
+                break;
+            }
         }
     }
-
-    g.fx(pos, .{
-        .kind = .beam,
-        .dur = 0.25,
-        .radius = r_length,
-        .dir = angle,
-        .width = r_half_width * 2.0,
-        .to = end_pt,
-        .color = data.hero(h.kind).color,
-    });
-    g.emit(.{ .shot = .{ .src = e, .p = pos, .dir = angle } });
 }
 
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
@@ -440,7 +519,26 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
+    if (d.u[6] == 1) {
+        d.u[6] = 0;
+        if (h.cast.slot == 1 and h.cast.t > 0) {
+            const w_pos = c.posOf(g, e);
+            const w_dir = c.dirTo(w_pos, h.cast.at);
+            g.fx(w_pos, .{
+                .kind = .telegraph_rect,
+                .dur = @max(h.cast.t, 0.05),
+                .radius = w_length,
+                .width = w_half_width,
+                .dir = w_dir.angle(),
+                .to = w_pos.add(w_dir.mul(w_length)),
+                .team = my_team,
+                .color = style.vfx_pal.violet,
+            });
+        }
+    }
+
     stepQBounce(g, e, h);
+    stepCurtainShots(g, e, h);
 
     // Detect triggered E traps so they bloom into slow + 2.0s delayed magic blast.
     for (0..3) |k| {
@@ -466,6 +564,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         if (d.recast.tick(c.dt)) |full_cd| {
             h.cd[3] = full_cd;
             h.cd_max[3] = full_cd;
+            g.fields.clearSlot(g, e, 3);
         }
     }
 }
@@ -492,10 +591,15 @@ pub fn manaCost(h: *const comp.Hero, slot: u8) f32 {
 
 pub fn onAbilityCast(g: *Game, e: Entity, h: *comp.Hero, slot: u8) void {
     _ = e;
-    _ = slot;
     const d = c.dyn(h);
     d.f[0] = g.time;
     if (d.u[7] > 0 and d.f[11] > 0) d.f[11] = 0;
+    if (slot == 1) d.u[6] = 1;
+}
+
+pub fn onDeath(g: *Game, e: Entity, h: *comp.Hero) void {
+    _ = h;
+    g.fields.clearSlot(g, e, 3);
 }
 
 pub fn empoweredAttack(g: *const Game, e: Entity, h: *const comp.Hero) bool {
@@ -565,6 +669,7 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
     if (!d.recast.active()) {
         h.cd[3] = full_cd;
         h.cd_max[3] = full_cd;
+        g.fields.clearSlot(g, e, 3);
     }
     return true;
 }
@@ -585,6 +690,8 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const rf: f32 = @floatFromInt(rank - 1);
             const ad_ratio = 0.44 + 0.075 * rf;
             const base_q = 44.0 + 25.0 * rf + ad_ratio * ctx.stats.ad + 0.60 * ctx.stats.ap;
+            const tp = c.posOf(g, target);
+            const travel = c.std.math.clamp(pos.dist(tp) / 2100.0, 0.12, 0.22);
             d.u[0] = 4;
             d.u[1] = 0;
             d.u[2] = 0;
@@ -593,8 +700,9 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.ent[2] = .none;
             d.ent[3] = .none;
             d.pt[0] = pos;
-            d.f[6] = c.std.math.clamp(pos.dist(c.posOf(g, target)) / 1800.0, 0.05, 0.30);
+            d.f[6] = travel;
             d.f[7] = base_q;
+            spawnQArcProj(g, e, h, my_team, pos, tp, travel, 1);
         },
         1 => {
             const dir = c.dirTo(pos, ctx.cursor);
@@ -607,47 +715,71 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 const tu = g.w.get(dst, .unit) orelse continue;
                 const is_minion = tu.kind == .melee or tu.kind == .ranged or tu.kind == .siege;
                 const amt = if (is_minion) ctx.dmg * 0.75 else ctx.dmg;
+                if (tu.kind == .hero and isMarked(g, h, my_team, dst)) {
+                    _ = c.effect.applyCc(g, e, dst, .root, root_dur, 1.0);
+                    consumeMark(g, h, dst);
+                    rooted_any = true;
+                }
                 g.hit(.{
                     .src = e,
                     .dst = dst,
                     .amount = amt,
                     .dtype = .physical,
                     .flags = .{ .ability = true },
-                    .style = .bolt_phys,
+                    .style = .ult_control,
                 });
-                if (tu.kind == .hero and isMarked(g, h, my_team, dst)) {
-                    _ = c.effect.applyCc(g, e, dst, .root, root_dur, 1.0);
-                    consumeMark(g, h, dst);
-                    rooted_any = true;
-                }
             }
             if (rooted_any) grantCritMs(g, e, h);
-            g.fx(pos, .{
-                .kind = .beam,
-                .dur = 0.25,
-                .radius = w_length,
-                .dir = angle,
-                .width = w_half_width * 2.0,
-                .to = pos.add(dir.mul(w_length)),
-                .color = data.hero(h.kind).color,
-            });
+            g.emit(.{ .area = .{ .p = pos, .dir = angle, .radius = w_length, .a = &data.hero(h.kind).abilities[1], .src = e } });
         },
         2 => {
             const dir = c.dirTo(pos, ctx.cursor);
             const dist = @min(pos.dist(ctx.cursor), ctx.spell.def.range);
             const spot = g.nav.snap(pos.add(dir.mul(dist)));
-            _ = g.fields.spawnTrap(e, my_team, spot, e_trigger_radius, e_arm_time, e_trap_dur, 0, .magic, .slow, 2.0, 0.35, e_trap_tag);
+            const throw_dist = pos.dist(spot);
+            if (throw_dist > 30.0) {
+                _ = c.projectile.spawnLinear(g, .{
+                    .src = e,
+                    .team = my_team,
+                    .start = pos,
+                    .dir = c.dirTo(pos, spot),
+                    .speed = throw_dist / 0.22,
+                    .range = throw_dist,
+                    .width = 24,
+                    .dmg = 0,
+                    .ability = &data.hero(h.kind).abilities[2],
+                    .blockable = false,
+                    .reflectable = false,
+                    .no_collide = true,
+                    .arc_h = 0.90,
+                });
+            }
+            if (g.fields.spawnTrap(e, my_team, spot, e_trigger_radius, e_arm_time, e_trap_dur, 0, .magic, .slow, 2.0, 0.35, e_trap_tag)) |idx| {
+                g.fields.list[idx].slot = 2;
+            }
             registerTrap(h, spot);
-            g.fx(spot, .{ .kind = .ring, .dur = 0.35, .radius = e_trigger_radius, .color = data.hero(h.kind).color });
         },
         3 => {
             const full_cd = ctx.spell.def.cooldown(rank, ctx.stats);
+            const aim_ang = c.dirTo(pos, ctx.cursor).angle();
             d.recast.arm(full_cd, r_window_dur, 5);
-            d.f[8] = c.dirTo(pos, ctx.cursor).angle();
+            d.f[8] = aim_ang;
             d.f[9] = 0;
             h.cd[3] = 0;
             h.cd_max[3] = full_cd;
             if (g.w.get(e, .mover)) |m| c.movement.stop(m);
+            g.fields.clearSlot(g, e, 3);
+            for ([_]f32{ aim_ang - r_cone_half, aim_ang + r_cone_half }) |edge_ang| {
+                const edge_end = pos.add(Vec2.fromAngle(edge_ang).mul(r_length));
+                if (g.fields.spawnGroundZone(e, my_team, pos, 20, r_window_dur, 0, 0, .physical)) |idx| {
+                    var fld = &g.fields.list[idx];
+                    fld.shape = .segment;
+                    fld.p = pos;
+                    fld.p2 = edge_end;
+                    fld.half_width = 16;
+                    fld.slot = 3;
+                }
+            }
         },
         else => {},
     }
@@ -741,9 +873,17 @@ test "jhin Q W E R abilities" {
         c.runSim(g, 0.5);
         try c.std.testing.expect(foe_hp.hp < hp0);
 
-        // W roots marked enemy hero.
+        // W emits telegraph_rect during windup and roots marked enemy hero.
         g.command(p, .{ .cast = .{ .slot = 1, .at = foe_pos } });
-        c.runSim(g, 1.0);
+        c.runSim(g, 0.1);
+        var has_w_tel = false;
+        var fq = g.w.query(&.{.fx});
+        while (fq.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect) {
+            has_w_tel = true;
+            break;
+        };
+        try c.std.testing.expect(has_w_tel);
+        c.runSim(g, 0.9);
         try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.root));
 
         // E spawns trap and blooms into delayed magic blast.
@@ -753,9 +893,14 @@ test "jhin Q W E R abilities" {
         c.runSim(g, 2.3);
         try c.std.testing.expect(foe_hp.hp < hp_before_bloom);
 
-        // R fires 4 curtain call shots over recast window.
+        // R spawns cone boundary rails and fires 4 curtain call shots over recast window.
         g.command(p, .{ .cast = .{ .slot = 3, .at = foe_pos } });
         c.runSim(g, 0.4);
+        var r_rails_open: usize = 0;
+        for (g.fields.list) |f| if (f.kind != .none and f.owner.eql(p) and f.slot == 3) {
+            r_rails_open += 1;
+        };
+        try c.std.testing.expectEqual(@as(usize, 2), r_rails_open);
         for (0..4) |_| {
             const prev_hp = foe_hp.hp;
             g.command(p, .{ .cast = .{ .slot = 3, .at = foe_pos } });
@@ -763,5 +908,10 @@ test "jhin Q W E R abilities" {
             try c.std.testing.expect(foe_hp.hp < prev_hp);
         }
         try c.std.testing.expect(!g.w.get(p, .hero).?.kit.dyn.recast.active());
+        var r_rails_after: usize = 0;
+        for (g.fields.list) |f| if (f.kind != .none and f.owner.eql(p) and f.slot == 3) {
+            r_rails_after += 1;
+        };
+        try c.std.testing.expectEqual(@as(usize, 0), r_rails_after);
     }
 }

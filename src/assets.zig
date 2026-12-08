@@ -18,7 +18,8 @@ pub const Asset = enum(u8) {
     bush, reed, saggar, jar, mouth, flue, merchant,
     oak, sapling, snag, log, stump, grass, fern, bloom, vine, lily, rush, pebbles, roots, caps, trunk, // sculpt/flora.zig
     crag, boulder, ledge, cleft, // sculpt/stone.zig
-    wolf, turtle, hen, chick, beetle, golem, furnace, // sculpt/wild.zig
+    wolf, turtle, hen, chick, beetle, golem, furnace, dragon, // sculpt/wild.zig
+    banner, barrel, turret, apex_turret, jack_box, shark, shark_fin, trident, scythe, critter, hourglass, spear, greatsword, axe, spectral_rider, tentacle, gauntlet, forge_ram, mushroom, rooster_head, // sculpt/kit_props.zig
     _, // wall chunks follow: `chunk`
 };
 

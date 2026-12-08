@@ -8,11 +8,19 @@ const u_q_rank: usize = 3;
 const u_w_pending: usize = 4;
 const u_w_rank: usize = 5;
 const u_r_active: usize = 6;
+const u_cast_fx: usize = 7;
+
+const f_w_angle: usize = 0;
+
+const cast_fx_w: u8 = 1 << 1;
+const cast_fx_e: u8 = 1 << 2;
+const cast_fx_r: u8 = 1 << 3;
 
 const frost_linger_tag: f32 = 801.0;
 const frost_stack_base: f32 = 810.0; // 811..814 = 1..4 stacks
 const permafrost_cd_tag: f32 = 820.0;
 const icebreaker_tag: f32 = 830.0;
+const r_icebreaker_tag: f32 = 831.0;
 const q_hit_tag: f32 = 840.0;
 const w2_delay_tag: f32 = 850.0;
 
@@ -20,7 +28,6 @@ const frost_out_of_combat_sec: f32 = 8.0;
 const frost_linger_sec: f32 = 3.0;
 const frost_stack_dur: f32 = 5.0;
 const permafrost_cd_dur: f32 = 4.0;
-const icebreaker_dur: f32 = 1.5;
 const icebreaker_monster_cap: f32 = 300.0;
 
 const q_dash_speed: f32 = 1450.0;
@@ -78,7 +85,7 @@ pub const def: c.data.HeroDef = .{
             .range = 650,
             .radius = 150,
             .speed = q_dash_speed,
-            .windup = 0.12,
+            .windup = 0.0,
             .recover = 0.08,
             .cc = .knockup,
             .cc_dur = 0.5,
@@ -213,17 +220,22 @@ fn addFrostStack(g: *c.Game, owner: c.Entity, tgt: c.Entity) void {
     });
 }
 
-fn markIcebreaker(g: *c.Game, owner: c.Entity, tgt: c.Entity) void {
+fn markIcebreaker(g: *c.Game, owner: c.Entity, tgt: c.Entity, tag: f32, dur: f32) void {
     const b = g.w.get(tgt, .buffs) orelse return;
-    addOwnedMarker(b, owner, icebreaker_tag, icebreaker_dur);
+    removeOwnedMarker(b, owner, icebreaker_tag);
+    removeOwnedMarker(b, owner, r_icebreaker_tag);
+    addOwnedMarker(b, owner, tag, dur);
 }
 
 fn shatterIfFrozen(g: *c.Game, owner: c.Entity, tgt: c.Entity) bool {
     const tu = g.aliveUnit(tgt) orelse return false;
     if (tu.kind.structure()) return false;
     const b = g.w.get(tgt, .buffs) orelse return false;
-    if (!hasOwnedMarker(b, owner, icebreaker_tag)) return false;
+    const has_e = hasOwnedMarker(b, owner, icebreaker_tag);
+    const has_r = hasOwnedMarker(b, owner, r_icebreaker_tag);
+    if (!has_e and !has_r) return false;
     removeOwnedMarker(b, owner, icebreaker_tag);
+    removeOwnedMarker(b, owner, r_icebreaker_tag);
     const thp = g.w.get(tgt, .health) orelse return false;
     var dmg = thp.max * 0.10;
     if (tu.kind.wild()) dmg = @min(dmg, icebreaker_monster_cap);
@@ -235,7 +247,15 @@ fn shatterIfFrozen(g: *c.Game, owner: c.Entity, tgt: c.Entity) bool {
         .flags = .{ .proc = true },
         .style = def.abilities[2].style,
     });
-    g.fx(c.posOf(g, tgt), .{ .kind = .burst, .dur = 0.30, .radius = 120, .color = def.abilities[2].color });
+    const tgt_pos = c.posOf(g, tgt);
+    g.emit(.{ .area = .{
+        .src = owner,
+        .a = &def.abilities[2],
+        .p = tgt_pos,
+        .dir = c.dirTo(c.posOf(g, owner), tgt_pos).angle(),
+        .radius = 160.0,
+        .variant = 1,
+    } });
     return true;
 }
 
@@ -269,9 +289,9 @@ fn findPermafrostTarget(g: *c.Game, src: c.Entity, cursor: c.Vec2) c.Entity {
     return if (!best_hero.isNone()) best_hero else best_other;
 }
 
-fn executeW2(g: *c.Game, e: c.Entity, rank: u8, st: *const c.data.Stats, aim_at: c.Vec2) void {
+fn executeW2(g: *c.Game, e: c.Entity, h: *c.comp.Hero, rank: u8, st: *const c.data.Stats, angle: f32) void {
     const pos = c.posOf(g, e);
-    const angle = c.dirTo(pos, aim_at).angle();
+    h.kit.dyn.ent[1] = .none;
     const idx = c.rankIdx(rank, 5);
     const my_hp = g.w.get(e, .health) orelse return;
     const dmg = w2_base[idx] + 0.35 * st.ap + 0.04 * my_hp.max;
@@ -282,7 +302,14 @@ fn executeW2(g: *c.Game, e: c.Entity, rank: u8, st: *const c.data.Stats, aim_at:
         _ = c.effect.applyCc(g, e, dst, .slow, 0.25, 0.75);
         if (!shatterIfFrozen(g, e, dst)) addFrostStack(g, e, dst);
     }
-    g.fx(pos.add(c.Vec2.fromAngle(angle).mul(300.0)), .{ .kind = .cone, .dur = 0.25, .radius = 300, .color = def.abilities[1].color, .dir = angle });
+    g.emit(.{ .area = .{
+        .src = e,
+        .a = &def.abilities[1],
+        .p = pos,
+        .dir = angle,
+        .radius = 600.0,
+        .variant = 1,
+    } });
 }
 
 fn stepQDashHits(g: *c.Game, e: c.Entity, h: *c.comp.Hero, st: *const c.data.Stats, pos: c.Vec2) bool {
@@ -299,7 +326,15 @@ fn stepQDashHits(g: *c.Game, e: c.Entity, h: *c.comp.Hero, st: *const c.data.Sta
         g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = a.style });
         _ = c.effect.applyCc(g, e, dst, .knockup, 0.5, 1.0);
         _ = shatterIfFrozen(g, e, dst);
-        g.fx(c.posOf(g, dst), .{ .kind = .ring, .dur = 0.25, .radius = 120, .color = a.color });
+        const dst_pos = c.posOf(g, dst);
+        g.emit(.{ .area = .{
+            .src = e,
+            .a = a,
+            .p = dst_pos,
+            .dir = c.dirTo(pos, dst_pos).angle(),
+            .radius = a.radius,
+            .variant = 0,
+        } });
         if (g.w.get(dst, .unit)) |du| {
             if (du.kind == .hero) stopped_on_hero = true;
         }
@@ -375,9 +410,18 @@ pub fn onDamageDealt(g: *c.Game, src: c.Entity, dst: c.Entity, h: *c.comp.Hero, 
     }
 
     _ = c.effect.applyCc(g, src, dst, .stun, stun_dur, 1.0);
-    markIcebreaker(g, src, dst);
-    _ = g.fields.spawnGroundZone(src, c.teamOf(g, src), hit_pos, r_zone_radius, 2.0, 0.25, 0, .magic);
-    g.fx(hit_pos, .{ .kind = .ring, .dur = 0.50, .radius = r_zone_radius, .color = def.abilities[3].color });
+    markIcebreaker(g, src, dst, r_icebreaker_tag, stun_dur);
+    if (g.fields.spawnGroundZone(src, c.teamOf(g, src), hit_pos, r_zone_radius, 2.0, 0.25, 0, .magic)) |fidx| {
+        g.fields.list[fidx].slot = 3;
+    }
+    g.emit(.{ .area = .{
+        .src = src,
+        .a = &def.abilities[3],
+        .p = hit_pos,
+        .dir = c.dirTo(c.posOf(g, src), hit_pos).angle(),
+        .radius = r_zone_radius,
+        .variant = 0,
+    } });
 }
 
 /// Restricts Permafrost (E) to targets within 600 range that have 4 Frost stacks.
@@ -425,16 +469,38 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 g.hit(.{ .src = e, .dst = dst, .amount = dmg1, .dtype = .magic, .flags = .{ .ability = true }, .style = ctx.spell.def.style });
                 if (!shatterIfFrozen(g, e, dst)) addFrostStack(g, e, dst);
             }
-            g.fx(pos, .{ .kind = .cone, .dur = 0.25, .radius = 520, .color = ctx.spell.def.color, .dir = angle });
+            g.emit(.{ .area = .{
+                .src = e,
+                .a = ctx.spell.def,
+                .p = pos,
+                .dir = angle,
+                .radius = 520.0,
+                .variant = 0,
+            } });
 
             h.kit.dyn.u[u_w_pending] = 1;
             h.kit.dyn.u[u_w_rank] = ctx.spell.rank;
+            h.kit.dyn.f[f_w_angle] = angle;
             h.kit.dyn.channel.cursor = ctx.cursor;
+            h.kit.dyn.ent[1] = g.w.spawnWith(.{
+                .pos = c.comp.Position{ .p = pos, .prev = pos },
+                .fx = c.comp.Fx{
+                    .kind = .telegraph_rect,
+                    .dur = 0.50,
+                    .radius = 600.0,
+                    .width = 80.0,
+                    .dir = angle,
+                    .to = pos.add(c.Vec2.fromAngle(angle).mul(600.0)),
+                    .team = c.teamOf(g, e),
+                    .color = ctx.spell.def.color,
+                },
+            });
             if (g.w.get(e, .buffs)) |b| {
                 b.add(.{ .kind = .stats, .value = w2_delay_tag, .time = 0.5 });
             }
         },
         2 => {
+            g.fields.clearSlot(g, e, 2);
             const tgt = findPermafrostTarget(g, e, ctx.cursor);
             if (tgt.isNone()) return;
             if (g.w.get(tgt, .buffs)) |tb| {
@@ -443,8 +509,16 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
             g.hit(.{ .src = e, .dst = tgt, .amount = ctx.dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = ctx.spell.def.style });
             _ = c.effect.applyCc(g, e, tgt, .stun, 1.0, 1.0);
-            markIcebreaker(g, e, tgt);
-            g.fx(c.posOf(g, tgt), .{ .kind = .ring, .dur = 0.35, .radius = 120, .color = ctx.spell.def.color });
+            markIcebreaker(g, e, tgt, icebreaker_tag, 1.0);
+            const tgt_pos = c.posOf(g, tgt);
+            g.emit(.{ .area = .{
+                .src = e,
+                .a = ctx.spell.def,
+                .p = tgt_pos,
+                .dir = c.dirTo(pos, tgt_pos).angle(),
+                .radius = 160.0,
+                .variant = 0,
+            } });
         },
         3 => {
             const idx = c.rankIdx(ctx.spell.rank, 3);
@@ -466,6 +540,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .flags = .{ .ability = true, .proc = true },
                 .pierce = false,
                 .ability = null,
+                .vfx_slot = 3,
                 .color = ctx.spell.def.color,
             });
         },
@@ -473,7 +548,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     }
 }
 
-/// Updates Frost Armor state, Arctic Assault dash collision, Winter's Wrath second swing, and Glacial Prison storm slows.
+/// Updates Frost Armor state, windup telegraphs/tethers, Arctic Assault dash collision, Winter's Wrath second swing, and Glacial Prison storm slows.
 pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     if (g.aliveUnit(e) == null) {
         h.kit.dyn.u[u_frost_armor] = 0;
@@ -481,6 +556,9 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         h.kit.dyn.u[u_q_dashing] = 0;
         h.kit.dyn.u[u_w_pending] = 0;
         h.kit.dyn.u[u_r_active] = 0;
+        h.kit.dyn.u[u_cast_fx] = 0;
+        h.kit.dyn.ent[1] = .none;
+        g.fields.clearSlot(g, e, 2);
         return;
     }
 
@@ -488,6 +566,7 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     const b = g.w.get(e, .buffs);
     const st = g.w.get(e, .stats) orelse return;
     const pos = c.posOf(g, e);
+    const my_team = c.teamOf(g, e);
 
     // Passive: Frost Armor out-of-combat restore & 3s linger expiration
     if (h.kit.dyn.u[u_frost_linger] == 1) {
@@ -497,6 +576,62 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         }
     } else if (hp.last_hit < 0 or (g.time - hp.last_hit) >= frost_out_of_combat_sec) {
         h.kit.dyn.u[u_frost_armor] = 1;
+    }
+
+    // Windup telegraphs (W1 cone, E freeze tether, R skillshot line) emitted once per cast.
+    if (h.cast.slot == 1 and h.cast.t > 0) {
+        if ((h.kit.dyn.u[u_cast_fx] & cast_fx_w) == 0) {
+            h.kit.dyn.u[u_cast_fx] |= cast_fx_w;
+            g.fx(pos, .{
+                .kind = .telegraph_cone,
+                .dur = h.cast.t + c.dt,
+                .radius = 520.0,
+                .width = 0.70,
+                .dir = c.dirTo(pos, h.cast.at).angle(),
+                .team = my_team,
+                .color = def.abilities[1].color,
+            });
+        }
+    } else {
+        h.kit.dyn.u[u_cast_fx] &= ~cast_fx_w;
+    }
+
+    if (h.cast.slot == 2 and h.cast.t > 0) {
+        if ((h.kit.dyn.u[u_cast_fx] & cast_fx_e) == 0) {
+            h.kit.dyn.u[u_cast_fx] |= cast_fx_e;
+            const tgt = findPermafrostTarget(g, e, h.cast.at);
+            if (!tgt.isNone()) {
+                if (g.fields.spawnTether(e, tgt, my_team, pos, 850.0, h.cast.t + c.dt, 0, .magic)) |fi| {
+                    g.fields.list[fi].p2 = c.posOf(g, tgt);
+                    g.fields.list[fi].slot = 2;
+                    g.fields.list[fi].resolve_pull = false;
+                }
+            }
+        }
+    } else {
+        h.kit.dyn.u[u_cast_fx] &= ~cast_fx_e;
+    }
+
+    if (h.cast.slot == 3 and h.cast.t > 0) {
+        if ((h.kit.dyn.u[u_cast_fx] & cast_fx_r) == 0) {
+            h.kit.dyn.u[u_cast_fx] |= cast_fx_r;
+            const u = g.w.get(e, .unit);
+            const rad: f32 = if (u) |unit| unit.radius else 0;
+            const dir = c.dirTo(pos, h.cast.at);
+            const start = pos.add(dir.mul(rad));
+            g.fx(start, .{
+                .kind = .telegraph_rect,
+                .dur = h.cast.t + c.dt,
+                .radius = 1300.0,
+                .width = 75.0,
+                .dir = dir.angle(),
+                .to = start.add(dir.mul(1300.0)),
+                .team = my_team,
+                .color = def.abilities[3].color,
+            });
+        }
+    } else {
+        h.kit.dyn.u[u_cast_fx] &= ~cast_fx_r;
     }
 
     // Q dash collision sweep
@@ -513,22 +648,38 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // W second swing timer
+    // W second swing timer & telegraph tracking
     if (h.kit.dyn.u[u_w_pending] == 1) {
+        const tele_e = h.kit.dyn.ent[1];
+        if (!tele_e.isNone()) {
+            if (g.w.get(tele_e, .pos)) |tp| tp.p = pos;
+            if (g.w.get(tele_e, .fx)) |tfx| {
+                tfx.to = pos.add(c.Vec2.fromAngle(h.kit.dyn.f[f_w_angle]).mul(600.0));
+            }
+        }
         if (b == null or !hasSelfMarker(b.?, w2_delay_tag)) {
             h.kit.dyn.u[u_w_pending] = 0;
-            executeW2(g, e, @max(1, h.kit.dyn.u[u_w_rank]), st, h.kit.dyn.channel.cursor);
+            executeW2(g, e, h, @max(1, h.kit.dyn.u[u_w_rank]), st, h.kit.dyn.f[f_w_angle]);
         }
     }
 
-    // R glacial zone continuous slow
-    const my_team = c.teamOf(g, e);
+    // R glacial zone continuous slow & final shatter burst
     for (g.fields.list) |f| {
-        if (f.kind != .ground_zone or f.left <= 0 or !f.owner.eql(e)) continue;
+        if (f.kind != .ground_zone or f.slot != 3 or f.left <= 0 or !f.owner.eql(e)) continue;
         const targets = c.effect.queryCircle(g, e, my_team, f.p, f.radius, .{});
         const slow_amt: f32 = if (f.left <= c.dt * 1.5) 0.80 else 0.35;
         for (targets.slice()) |dst| {
             _ = c.effect.applyCc(g, e, dst, .slow, 0.35, slow_amt);
+        }
+        if (f.left <= c.dt + 0.0005) {
+            g.emit(.{ .area = .{
+                .src = e,
+                .a = &def.abilities[3],
+                .p = f.p,
+                .dir = 0,
+                .radius = f.radius,
+                .variant = 1,
+            } });
         }
     }
 }
@@ -598,9 +749,23 @@ test "sejuani passive frost armor, W frost stacks, E permafrost stun, and 10% ma
     });
     g.tick();
 
-    // W applies 2 Frost stacks (W1 + W2) and slows on W2
+    // W emits telegraph_cone during windup, telegraph_rect for W2, applies 2 Frost stacks, and slows on W2
     g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, creep) } });
-    c.runSim(g, 0.85);
+    c.runSim(g, 0.05);
+    var saw_w1_cone = false;
+    var fq_w1 = g.w.query(&.{.fx});
+    while (fq_w1.next()) |fr| if (fr.get(.fx).kind == .telegraph_cone) {
+        saw_w1_cone = true;
+    };
+    try std.testing.expect(saw_w1_cone);
+    c.runSim(g, 0.25);
+    var saw_w2_rect = false;
+    var fq_w2 = g.w.query(&.{.fx});
+    while (fq_w2.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect and fr.get(.fx).width == 80.0) {
+        saw_w2_rect = true;
+    };
+    try std.testing.expect(saw_w2_rect);
+    c.runSim(g, 0.55);
     try std.testing.expect(g.w.get(creep, .buffs).?.has(.slow) or frostStacks(g.w.get(creep, .buffs).?, p) >= 2);
     try std.testing.expectEqual(@as(u8, 2), frostStacks(g.w.get(creep, .buffs).?, p));
 
@@ -610,10 +775,16 @@ test "sejuani passive frost armor, W frost stacks, E permafrost stun, and 10% ma
     g.command(p, .{ .stop = {} });
     try std.testing.expectEqual(@as(u8, 4), frostStacks(g.w.get(creep, .buffs).?, p));
 
-    // Cast E (Permafrost) to stun for 1s and mark Icebreaker
+    // Cast E (Permafrost): spawns slot-2 tether during windup, then stuns for 1s and marks Icebreaker
     const creep_hp_e = g.w.get(creep, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, creep) } });
-    c.runSim(g, 0.30);
+    c.runSim(g, 0.05);
+    var saw_e_tether = false;
+    for (g.fields.list) |f| if (f.kind == .tether and f.slot == 2 and f.left > 0) {
+        saw_e_tether = true;
+    };
+    try std.testing.expect(saw_e_tether);
+    c.runSim(g, 0.25);
     try std.testing.expect(g.w.get(creep, .buffs).?.has(.stun));
     try std.testing.expect(g.w.get(creep, .health).?.hp < creep_hp_e);
 
@@ -629,9 +800,21 @@ test "sejuani passive frost armor, W frost stacks, E permafrost stun, and 10% ma
     g.tick();
     const foe_hp_r = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });
-    c.runSim(g, 0.70);
+    c.runSim(g, 0.05);
+    var saw_r_rect = false;
+    var fq_r = g.w.query(&.{.fx});
+    while (fq_r.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect and fr.get(.fx).width == 75.0) {
+        saw_r_rect = true;
+    };
+    try std.testing.expect(saw_r_rect);
+    c.runSim(g, 0.65);
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp_r);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
+    var saw_r_zone = false;
+    for (g.fields.list) |f| if (f.kind == .ground_zone and f.slot == 3 and f.left > 0) {
+        saw_r_zone = true;
+    };
+    try std.testing.expect(saw_r_zone);
 
     // Q into stunned foe knocks up and shatters R's Icebreaker for 10% max HP
     const foe_hp_q = g.w.get(foe, .health).?.hp;

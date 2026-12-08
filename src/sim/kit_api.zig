@@ -19,6 +19,10 @@ pub const BasicAttackMod = struct {
     crit_mult: f32 = 0,
     true_frac: f32 = 0,
     hit_style: ?data.Style = null,
+    instant: bool = false,
+    vfx_slot: u8 = 255,
+    vfx_variant: u8 = 0,
+    extra_visual_shots: u8 = 0,
 };
 
 /// Context passed into kit `special` handlers when an ability finishes windup.
@@ -41,6 +45,8 @@ pub const VTable = struct {
     healAmp: ?*const fn (h: *const comp.Hero) f32 = null,
     ghost: ?*const fn (h: *const comp.Hero) bool = null,
     manaCost: ?*const fn (h: *const comp.Hero, slot: u8) f32 = null,
+    castWindup: ?*const fn (h: *const comp.Hero, slot: u8) ?f32 = null,
+    castVariant: ?*const fn (h: *const comp.Hero, slot: u8) u8 = null,
     canCastDuringDash: ?*const fn (h: *const comp.Hero, slot: u8) bool = null,
     onAbilityCast: ?*const fn (g: *Game, e: Entity, h: *comp.Hero, slot: u8) void = null,
     empoweredAttack: ?*const fn (g: *const Game, e: Entity, h: *const comp.Hero) bool = null,
@@ -190,6 +196,8 @@ pub fn build(comptime Mod: type) VTable {
         .healAmp = optFn(Mod, "healAmp", fn (*const comp.Hero) f32),
         .ghost = optFn(Mod, "ghost", fn (*const comp.Hero) bool),
         .manaCost = optFn(Mod, "manaCost", fn (*const comp.Hero, u8) f32),
+        .castWindup = optFn(Mod, "castWindup", fn (*const comp.Hero, u8) ?f32),
+        .castVariant = optFn(Mod, "castVariant", fn (*const comp.Hero, u8) u8),
         .canCastDuringDash = optFn(Mod, "canCastDuringDash", fn (*const comp.Hero, u8) bool),
         .onAbilityCast = optFn(Mod, "onAbilityCast", fn (*Game, Entity, *comp.Hero, u8) void),
         .empoweredAttack = bindHeroQuery(Mod, "empoweredAttack"),

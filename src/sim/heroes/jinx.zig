@@ -84,7 +84,7 @@ pub const def: data.HeroDef = .{
             .range = 1500,
             .radius = 60,
             .speed = 3300,
-            .windup = 0.4,
+            .windup = 0.50,
             .recover = 0.15,
             .cc = .slow,
             .cc_amt = 0.40,
@@ -124,7 +124,7 @@ pub const def: data.HeroDef = .{
             .range = 20000,
             .radius = 400,
             .speed = 1700,
-            .windup = 0.4,
+            .windup = 0.45,
             .recover = 0.15,
         },
     },
@@ -155,7 +155,7 @@ fn fishbonesRangeBonus(rank: u8) f32 {
     return 80.0 + 25.0 * @as(f32, @floatFromInt(rank - 1));
 }
 
-fn detonateRocket(g: *Game, e: Entity, h: *comp.Hero, center: Vec2, primary: Entity, travel: f32, rank: u8, bonus_ad: f32) void {
+fn detonateRocket(g: *Game, e: Entity, center: Vec2, primary: Entity, travel: f32, rank: u8, bonus_ad: f32, dir_ang: f32) void {
     const my_team = c.teamOf(g, e);
     const rf: f32 = @floatFromInt(@max(1, rank) - 1);
     const dist_mult = 1.0 + c.std.math.clamp(travel / r_scale_dist, 0.0, 1.0);
@@ -191,83 +191,29 @@ fn detonateRocket(g: *Game, e: Entity, h: *comp.Hero, center: Vec2, primary: Ent
         });
     }
 
-    g.fx(center, .{ .kind = .burst, .dur = 0.4, .radius = r_splash_radius, .color = data.hero(h.kind).color });
-}
-
-fn stepZapBolt(g: *Game, e: Entity, h: *comp.Hero) void {
-    const d = c.dyn(h);
-    if (d.u[3] == 0) return;
-
-    const my_team = c.teamOf(g, e);
-    const from = d.pt[0];
-    const dir = d.pt[1];
-    const step = @min(w_speed * c.dt, d.f[1]);
-    const to = from.add(dir.mul(step));
-
-    if (g.fields.checkProjectile(my_team, from, to, w_half_width)) |wh| {
-        if (wh.kind == .block_proj or wh.kind == .intercept_first_proj) {
-            d.u[3] = 0;
-            return;
-        }
-    }
-
-    var first: Entity = .none;
-    var best_d: f32 = c.std.math.floatMax(f32);
-    var q = g.w.query(&.{ .unit, .pos, .health });
-    while (q.next()) |r| {
-        const tu = r.get(.unit);
-        if (tu.kind.structure() or !g.targetable(r.e, my_team)) continue;
-        if (c.kits.realmIsolated(g, e, r.e)) continue;
-        const tp = r.get(.pos).p;
-        if (Vec2.segDist(tp, from, to) > w_half_width + tu.radius) continue;
-        const proj_d = tp.sub(from).dot(dir);
-        if (proj_d < best_d) {
-            best_d = proj_d;
-            first = r.e;
-        }
-    }
-
-    if (!first.isNone()) {
-        g.hit(.{
-            .src = e,
-            .dst = first,
-            .amount = d.f[2],
-            .dtype = .physical,
-            .flags = .{ .ability = true },
-            .style = .bolt_phys,
-        });
-        _ = c.effect.applyCc(g, e, first, .slow, 2.0, d.f[3]);
-        if (g.w.get(first, .unit)) |tu| {
-            tu.reveal = @max(tu.reveal, 2.0);
-            tu.stealth = .none;
-        }
-        g.fx(c.posOf(g, first), .{ .kind = .burst, .dur = 0.25, .radius = 80, .color = data.hero(h.kind).color });
-        d.u[3] = 0;
-        return;
-    }
-
-    d.pt[0] = to;
-    d.f[1] -= step;
-    if (d.f[1] <= 0) d.u[3] = 0;
+    g.emit(.{ .area = .{ .p = center, .dir = dir_ang, .radius = r_splash_radius, .a = &def.abilities[3], .src = e } });
 }
 
 fn stepDeathRocket(g: *Game, e: Entity, h: *comp.Hero) void {
     const d = c.dyn(h);
-    if (d.u[4] == 0) return;
+    if (d.ent[1].isNone()) return;
+
+    const pr = g.w.get(d.ent[1], .proj) orelse {
+        d.ent[1] = .none;
+        return;
+    };
+    const ppos = g.w.get(d.ent[1], .pos) orelse {
+        g.w.kill(d.ent[1]);
+        d.ent[1] = .none;
+        return;
+    };
 
     const my_team = c.teamOf(g, e);
-    const from = d.pt[2];
-    const dir = d.pt[3];
-    const speed: f32 = if (d.f[4] < 1350.0) 1700.0 else 2500.0;
-    const step = speed * c.dt;
-    const to = from.add(dir.mul(step));
-
-    if (g.fields.checkProjectile(my_team, from, to, r_half_width)) |wh| {
-        if (wh.kind == .block_proj or wh.kind == .intercept_first_proj) {
-            d.u[4] = 0;
-            return;
-        }
-    }
+    const from = ppos.prev;
+    const to = ppos.p;
+    const dir = pr.dir;
+    const travel = r_max_range - pr.left;
+    if (travel >= 1350.0) pr.speed = 2500.0;
 
     var first_hero: Entity = .none;
     var best_d: f32 = c.std.math.floatMax(f32);
@@ -285,19 +231,18 @@ fn stepDeathRocket(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    const travel = d.f[4] + step;
     if (!first_hero.isNone()) {
         const hit_p = c.posOf(g, first_hero);
         const rank: u8 = @intFromFloat(@max(1.0, d.f[5]));
-        detonateRocket(g, e, h, hit_p, first_hero, travel, rank, d.f[6]);
-        d.u[4] = 0;
+        detonateRocket(g, e, hit_p, first_hero, travel, rank, d.f[6], dir.angle());
+        g.w.kill(d.ent[1]);
+        d.ent[1] = .none;
         return;
     }
 
-    d.pt[2] = to;
-    d.f[4] = travel;
     if (travel >= r_max_range or to.x < -300.0 or to.x > 15100.0 or to.y < -300.0 or to.y > 15100.0) {
-        d.u[4] = 0;
+        g.w.kill(d.ent[1]);
+        d.ent[1] = .none;
     }
 }
 
@@ -311,7 +256,49 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             d.u[1] = 0;
         }
     }
-    stepZapBolt(g, e, h);
+
+    // Emit W telegraph laser line during windup.
+    if (h.cast.slot == 1) {
+        if (d.u[3] == 0) {
+            d.u[3] = 1;
+            const my_pos = c.posOf(g, e);
+            const w_dir = c.dirTo(my_pos, h.cast.at);
+            g.fx(my_pos, .{
+                .kind = .telegraph_rect,
+                .dur = h.cast.t + c.dt,
+                .radius = w_range,
+                .width = w_half_width,
+                .dir = w_dir.angle(),
+                .to = my_pos.add(w_dir.mul(w_range)),
+                .team = c.teamOf(g, e),
+                .color = data.hero(h.kind).abilities[1].color,
+            });
+        }
+    } else {
+        d.u[3] = 0;
+    }
+
+    if (!d.ent[0].isNone() and g.w.get(d.ent[0], .proj) == null) {
+        d.ent[0] = .none;
+    }
+
+    // Emit E detonation area when a tracked chomper trap triggers or expires.
+    for (0..3) |k| {
+        if (d.u[4 + k] == 0) continue;
+        const tp = d.pt[1 + k];
+        var still_there = false;
+        for (g.fields.list) |f| {
+            if (f.kind == .trap and f.left > 0 and f.owner.eql(e) and f.tag == e_trap_tag and f.p.dist(tp) < 2.0) {
+                still_there = true;
+                break;
+            }
+        }
+        if (!still_there) {
+            d.u[4 + k] = 0;
+            g.emit(.{ .area = .{ .p = tp, .dir = 0, .radius = e_trigger_radius, .a = &def.abilities[2], .src = e } });
+        }
+    }
+
     stepDeathRocket(g, e, h);
 }
 
@@ -361,10 +348,28 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.k
 }
 
 pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *const comp.Unit, dealt: f32, flags: comp.DamageFlags) void {
-    _ = tu;
     _ = dealt;
-    if (!flags.basic or flags.proc) return;
     const d = c.dyn(h);
+
+    // W Zap! rank-scaled slow upgrade and target reveal on bolt impact.
+    if (!flags.basic and flags.ability and !flags.proc and !d.ent[0].isNone()) {
+        if (g.w.get(d.ent[0], .pos)) |wp| {
+            if (Vec2.segDist(c.posOf(g, dst), wp.prev, wp.p) <= w_half_width + tu.radius + 10.0) {
+                if (d.f[1] > 0.401) {
+                    if (g.w.get(dst, .buffs)) |db| {
+                        if (db.has(.slow)) _ = c.effect.applyCc(g, src, dst, .slow, 2.0, d.f[1]);
+                    }
+                }
+                if (g.w.get(dst, .unit)) |dst_u| {
+                    dst_u.reveal = @max(dst_u.reveal, 2.0);
+                    dst_u.stealth = .none;
+                }
+                d.ent[0] = .none;
+            }
+        }
+    }
+
+    if (!flags.basic or flags.proc) return;
     if (d.u[0] != 1 and d.u[2] != 1) return;
     d.u[2] = 0;
 
@@ -385,7 +390,8 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
             .style = .zone_phys,
         });
     }
-    g.fx(center, .{ .kind = .burst, .dur = 0.2, .radius = fishbones_splash_radius, .color = data.hero(h.kind).color });
+    const splash_dir = c.dirTo(c.posOf(g, src), center).angle();
+    g.emit(.{ .area = .{ .p = center, .dir = splash_dir, .radius = fishbones_splash_radius, .a = &def.abilities[0], .src = src } });
 }
 
 pub fn onKill(g: *Game, killer: Entity, kh: *comp.Hero, victim: Entity, victim_kind: data.UnitKind) void {
@@ -418,20 +424,21 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         1 => {
             const dir = c.dirTo(pos, ctx.cursor);
             const u = g.w.get(e, .unit).?;
-            d.u[3] = 1;
-            d.pt[0] = pos.add(dir.mul(u.radius));
-            d.pt[1] = dir;
-            d.f[1] = w_range;
-            d.f[2] = ctx.dmg;
-            d.f[3] = 0.40 + 0.10 * @as(f32, @floatFromInt(rank - 1));
-            g.fx(pos, .{
-                .kind = .beam,
-                .dur = 0.25,
-                .radius = w_range,
-                .dir = dir.angle(),
-                .width = w_half_width * 2.0,
-                .to = pos.add(dir.mul(w_range)),
-                .color = data.hero(h.kind).color,
+            d.f[1] = 0.40 + 0.10 * @as(f32, @floatFromInt(rank - 1));
+            d.ent[0] = c.projectile.spawnLinear(g, .{
+                .src = e,
+                .team = my_team,
+                .start = pos.add(dir.mul(u.radius)),
+                .dir = dir,
+                .speed = w_speed,
+                .range = w_range,
+                .width = w_half_width,
+                .dmg = ctx.dmg,
+                .dtype = .physical,
+                .pierce = false,
+                .ability = ctx.spell.def,
+                .color = ctx.spell.def.color,
+                .size = 44,
             });
         },
         2 => {
@@ -440,10 +447,18 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const center = g.nav.snap(pos.add(dir.mul(dist)));
             const perp = Vec2.init(-dir.y, dir.x);
             const offsets = [3]f32{ -e_spacing, 0, e_spacing };
-            for (offsets) |off| {
+            for (offsets, 0..) |off, k| {
                 const spot = g.nav.snap(center.add(perp.mul(off)));
                 _ = g.fields.spawnTrap(e, my_team, spot, e_trigger_radius, e_arm_time, e_dur, ctx.dmg, .magic, .root, e_root_dur, 1.0, e_trap_tag);
-                g.fx(spot, .{ .kind = .ring, .dur = 0.35, .radius = e_trigger_radius, .color = data.hero(h.kind).color });
+                d.pt[1 + k] = spot;
+                d.u[4 + k] = 1;
+                g.fx(spot, .{
+                    .kind = .telegraph_ring,
+                    .dur = e_arm_time,
+                    .radius = e_trigger_radius,
+                    .team = my_team,
+                    .color = ctx.spell.def.color,
+                });
             }
         },
         3 => {
@@ -451,12 +466,29 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const u = g.w.get(e, .unit).?;
             const base_ad = def.base.ad + def.per.ad * @as(f32, @floatFromInt(h.level - 1));
             const bonus_ad = @max(0.0, ctx.stats.ad - base_ad);
-            d.u[4] = 1;
-            d.pt[2] = pos.add(dir.mul(u.radius));
-            d.pt[3] = dir;
-            d.f[4] = 0;
+            const start_p = pos.add(dir.mul(u.radius));
+            d.pt[0] = start_p;
             d.f[5] = @floatFromInt(rank);
             d.f[6] = bonus_ad;
+            const proj = c.projectile.spawnLinear(g, .{
+                .src = e,
+                .team = my_team,
+                .start = start_p,
+                .dir = dir,
+                .speed = 1700.0,
+                .range = r_max_range,
+                .width = r_half_width,
+                .dmg = 0,
+                .dtype = .physical,
+                .pierce = true,
+                .ability = ctx.spell.def,
+                .color = ctx.spell.def.color,
+                .size = 64,
+            });
+            if (g.w.get(proj, .proj)) |pr| {
+                pr.nhits = @intCast(pr.hits.len);
+            }
+            d.ent[1] = proj;
             g.emit(.{ .shot = .{ .src = e, .p = pos, .dir = dir.angle() } });
         },
         else => {},
@@ -516,8 +548,15 @@ test "jinx Q toggle range, Pow-Pow AS stacks, and Fishbones splash" {
         try c.std.testing.expectEqual(@as(u8, 1), h.kit.dyn.u[0]);
         try c.std.testing.expectEqual(@as(f32, 180), extraRange(h));
         const mp_before = h.mp;
+        g.events.clearRetainingCapacity();
         c.combat.launch(g, p, foe);
         try c.std.testing.expect(h.mp < mp_before);
+        c.runSim(g, 0.3);
+        var saw_q_area = false;
+        for (g.events.items) |ev| {
+            if (ev == .area and c.std.mem.eql(u8, ev.area.a.name, def.abilities[0].name)) saw_q_area = true;
+        }
+        try c.std.testing.expect(saw_q_area);
     }
 }
 
@@ -540,21 +579,42 @@ test "jinx W slow reveal, E chompers root, R global execute, and P get excited" 
         const foe_hp = g.w.get(foe, .health).?;
         const hp0 = foe_hp.hp;
         g.command(p, .{ .cast = .{ .slot = 1, .at = foe_pos } });
+        g.tick();
+        var saw_w_telegraph = false;
+        var fq = g.w.query(&.{.fx});
+        while (fq.next()) |r| {
+            if (r.get(.fx).kind == .telegraph_rect) saw_w_telegraph = true;
+        }
+        try c.std.testing.expect(saw_w_telegraph);
+
         c.runSim(g, 0.7);
         try c.std.testing.expect(foe_hp.hp < hp0);
         try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
+        try c.std.testing.expect(g.w.get(foe, .unit).?.reveal >= 1.5);
 
-        // E traps arm in 0.7s and root for 1.5s.
+        // E traps arm in 0.7s, show telegraph_ring, root for 1.5s, and emit area on snap.
+        g.events.clearRetainingCapacity();
         g.command(p, .{ .cast = .{ .slot = 2, .at = foe_pos } });
         c.runSim(g, 1.0);
         try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.root));
+        var saw_e_area = false;
+        for (g.events.items) |ev| {
+            if (ev == .area and c.std.mem.eql(u8, ev.area.a.name, def.abilities[2].name)) saw_e_area = true;
+        }
+        try c.std.testing.expect(saw_e_area);
 
-        // R global rocket deals missing-HP execute damage.
+        // R global rocket deals missing-HP execute damage and emits area on detonation.
         foe_hp.hp = foe_hp.max * 0.4;
         const hp_pre_r = foe_hp.hp;
+        g.events.clearRetainingCapacity();
         g.command(p, .{ .cast = .{ .slot = 3, .at = foe_pos } });
         c.runSim(g, 0.8);
         try c.std.testing.expect(foe_hp.hp < hp_pre_r);
+        var saw_r_area = false;
+        for (g.events.items) |ev| {
+            if (ev == .area and c.std.mem.eql(u8, ev.area.a.name, def.abilities[3].name)) saw_r_area = true;
+        }
+        try c.std.testing.expect(saw_r_area);
 
         // Passive Get Excited! grants MS and bonus AS on takedown.
         onHeroTakedown(g, p, foe);

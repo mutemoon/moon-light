@@ -46,10 +46,12 @@ const frag_vision_radius: f32 = 280.0;
 // f[3] = W pending damage
 // f[4..7] = Soul fragment timers (3 slots)
 // f[8] = W vision timer
+// f[9] = R elapsed active timer (for Demonflare recast gate)
 // f[10] = E snapshot damage
 // f[11] = E full cooldown (for recast window)
 // u[0] = R active flag (0/1)
 // u[1] = R snapshot rank
+// u[2] = R2 Demonflare ready flag (0/1)
 // ent[0] = E active boomerang projectile
 // ent[1] = E primary rooted target
 // pt[0..3] = Soul fragment positions (0..2)
@@ -95,7 +97,7 @@ pub const def: data.HeroDef = .{
             .name = "死亡之手",
             .desc = "释放五道邪能冲击波造成魔法伤害；命中同一目标的后续冲击波额外造成25%伤害",
             .kind = .special,
-            .style = .soot_q,
+            .style = .bolt_magic,
             .cd = 7,
             .cd_per = 1,
             .mana = 40,
@@ -112,7 +114,7 @@ pub const def: data.HeroDef = .{
             .name = "帝国视界",
             .desc = "在目标位置召唤恶魔之眼提供2秒视野，1.5秒后造成魔法伤害并减速50%",
             .kind = .special,
-            .style = .soot_w,
+            .style = .zone_magic,
             .cd = 22,
             .cd_per = 1,
             .mana = 60,
@@ -133,7 +135,7 @@ pub const def: data.HeroDef = .{
             .name = "永动",
             .desc = "发射折返恶魔波浪，折返命中时造成魔法伤害并束缚1.5秒；重施可将受控敌人拉回",
             .kind = .special,
-            .style = .soot_e,
+            .style = .ult_control,
             .cd = 12,
             .cd_per = 0.5,
             .mana = 50,
@@ -153,7 +155,7 @@ pub const def: data.HeroDef = .{
             .name = "恶魔升华",
             .desc = "释放恶魔之力持续伤害周围敌人并治疗自身，直到恶魔能量耗尽；参与击杀可延长持续时间",
             .kind = .special,
-            .style = .soot_r,
+            .style = .ult_burst,
             .cd = 120,
             .mana = 100,
             .dmg = 7.5,
@@ -179,7 +181,7 @@ pub fn manaCost(h: *const comp.Hero, slot: u8) f32 {
         0 => 40 + 5 * step,
         1 => 60 + 5 * step,
         2 => if (c.dynConst(h).recast.active()) 0 else 50 + 5 * step,
-        3 => 100,
+        3 => if (c.dynConst(h).u[0] == 1) 0 else 100,
         else => 0,
     };
 }
@@ -195,21 +197,35 @@ pub fn canCast(g: *Game, e: Entity, h: *const comp.Hero, slot: u8, cursor: ?Vec2
 pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) bool {
     _ = cursor;
     const d = c.dyn(h);
-    if (slot != 2 or !d.recast.active()) return false;
     if (g.w.get(e, .buffs)) |b| if (c.effect.blocksCast(b)) return false;
 
+    if (slot == 3 and d.u[0] == 1) {
+        if (d.f[9] < 1.0) return false;
+        detonateR(g, e, h, d, c.posOf(g, e), c.teamOf(g, e));
+        return true;
+    }
+
+    if (slot != 2 or !d.recast.active()) return false;
+
     const my_pos = c.posOf(g, e);
+    const team = c.teamOf(g, e);
     const primary = d.ent[1];
     var pulled_hero = false;
 
+    g.fields.clearSlot(g, e, 2);
     if (!primary.isNone() and g.aliveUnit(primary) != null) {
         c.effect.displaceUnit(g, primary, my_pos, -e_pull_dist);
+        if (g.fields.spawnTether(e, primary, team, my_pos, 1500, 0.30, 0, .magic)) |idx| {
+            g.fields.list[idx].slot = 2;
+            g.fields.list[idx].resolve_pull = false;
+            g.fields.list[idx].follow_owner = true;
+        }
         if (g.w.get(primary, .unit)) |u| if (u.kind == .hero) {
             pulled_hero = true;
         };
     }
 
-    const nearby = c.effect.queryCircle(g, e, c.teamOf(g, e), my_pos, 1100, .{});
+    const nearby = c.effect.queryCircle(g, e, team, my_pos, 1100, .{});
     for (nearby.slice()) |dst| {
         if (dst.eql(primary)) continue;
         const tb = g.w.get(dst, .buffs) orelse continue;
@@ -218,6 +234,11 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
         } else false;
         if (!rooted_by_me) continue;
         c.effect.displaceUnit(g, dst, my_pos, -e_pull_dist);
+        if (g.fields.spawnTether(e, dst, team, my_pos, 1500, 0.30, 0, .magic)) |idx| {
+            g.fields.list[idx].slot = 2;
+            g.fields.list[idx].resolve_pull = false;
+            g.fields.list[idx].follow_owner = true;
+        }
         if (g.w.get(dst, .unit)) |u| if (u.kind == .hero) {
             pulled_hero = true;
         };
@@ -232,7 +253,6 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
     d.ent[1] = .none;
     h.cd[2] = rem_cd;
     h.cd_max[2] = @max(1.0, d.f[11]);
-    g.fx(my_pos, .{ .kind = .ring, .dur = 0.25, .radius = 220, .color = data.hero(h.kind).color });
     return true;
 }
 
@@ -291,7 +311,7 @@ fn castQ(ctx: c.kit_api.CastCtx) void {
         });
     }
 
-    g.fx(my_pos, .{ .kind = .cone, .dur = 0.28, .radius = q_range, .dir = base_angle, .width = 0.72, .color = ctx.spell.def.color });
+    g.emit(.{ .area = .{ .p = my_pos, .dir = base_angle, .radius = q_range, .a = ctx.spell.def, .src = e } });
 }
 
 fn castW(ctx: c.kit_api.CastCtx) void {
@@ -299,6 +319,7 @@ fn castW(ctx: c.kit_api.CastCtx) void {
     const e = ctx.e;
     const d = c.dyn(ctx.h);
     const my_pos = c.posOf(g, e);
+    const team = c.teamOf(g, e);
     const max_r = w_base_range + w_range_per_rank * @as(f32, @floatFromInt(ctx.spell.rank -| 1));
     const delta = ctx.cursor.sub(my_pos);
     const dist = delta.len();
@@ -309,7 +330,11 @@ fn castW(ctx: c.kit_api.CastCtx) void {
     d.f[3] = ctx.dmg;
     d.f[8] = w_vision_dur;
 
-    g.fx(target_p, .{ .kind = .ring, .dur = w_delay, .radius = w_radius, .color = ctx.spell.def.color });
+    if (g.fields.spawnGroundZone(e, team, target_p, w_radius, w_delay, 0, 0, .magic)) |idx| {
+        g.fields.list[idx].slot = 1;
+        g.fields.list[idx].tag = 1;
+    }
+    g.fx(target_p, .{ .kind = .telegraph_ring, .dur = w_delay, .radius = w_radius, .team = team, .color = ctx.spell.def.color });
 }
 
 fn castE(ctx: c.kit_api.CastCtx) void {
@@ -324,7 +349,7 @@ fn castE(ctx: c.kit_api.CastCtx) void {
     d.f[10] = ctx.dmg;
     d.f[11] = ctx.spell.def.cooldown(ctx.spell.rank, ctx.stats);
     d.ent[1] = .none;
-    d.ent[0] = c.projectile.spawnBoomerang(g, .{
+    const proj = c.projectile.spawnBoomerang(g, .{
         .src = e,
         .team = team,
         .start = my_pos.add(dir.mul(rad)),
@@ -337,18 +362,34 @@ fn castE(ctx: c.kit_api.CastCtx) void {
         .dtype = .magic,
         .return_dtype = .magic,
         .pierce = true,
-        .ability = null,
+        .ability = ctx.spell.def,
         .color = ctx.spell.def.color,
     });
+    if (g.w.get(proj, .proj)) |p| {
+        // Skip outbound pass collisions; projectile.zig resets nhits at turnaround.
+        p.nhits = @intCast(p.hits.len);
+    }
+    d.ent[0] = proj;
 }
 
 fn castR(ctx: c.kit_api.CastCtx) void {
+    const g = ctx.g;
+    const e = ctx.e;
     const d = c.dyn(ctx.h);
+    const my_pos = c.posOf(g, e);
+    const team = c.teamOf(g, e);
     d.u[0] = 1;
     d.u[1] = ctx.spell.rank;
+    d.u[2] = 0;
     d.f[0] = 100.0;
     d.f[1] = 0.0;
-    ctx.g.fx(c.posOf(ctx.g, ctx.e), .{ .kind = .ring, .dur = 0.4, .radius = r_radius, .color = ctx.spell.def.color });
+    d.f[9] = 0.0;
+    g.fields.clearSlot(g, e, 3);
+    if (g.fields.spawnGroundZone(e, team, my_pos, r_radius, 12.0, 0, 0, .magic)) |idx| {
+        g.fields.list[idx].follow_owner = true;
+        g.fields.list[idx].slot = 3;
+        g.fields.list[idx].tag = 3;
+    }
 }
 
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
@@ -386,11 +427,12 @@ fn tickW(g: *Game, e: Entity, h: *comp.Hero, d: *c.kits.DynState, team: u8) void
     if (d.f[2] > 0) return;
 
     d.f[2] = 0;
+    d.f[8] = w_vision_dur;
     const center = d.pt[3];
     const targets = c.effect.queryCircle(g, e, team, center, w_radius, .{});
     var hit_hero = false;
     for (targets.slice()) |dst| {
-        g.hit(.{ .src = e, .dst = dst, .amount = d.f[3], .dtype = .magic, .flags = .{ .ability = true }, .style = .soot_w });
+        g.hit(.{ .src = e, .dst = dst, .amount = d.f[3], .dtype = .magic, .flags = .{ .ability = true }, .style = .zone_magic });
         _ = c.effect.applyCc(g, e, dst, .slow, w_slow_dur, w_slow_amt);
         if (g.w.get(dst, .unit)) |u| {
             u.reveal = @max(u.reveal, w_vision_dur);
@@ -398,22 +440,26 @@ fn tickW(g: *Game, e: Entity, h: *comp.Hero, d: *c.kits.DynState, team: u8) void
         }
     }
     if (hit_hero) dropFragment(g, h, center);
-    g.fx(center, .{ .kind = .burst, .dur = 0.35, .radius = w_radius, .color = data.hero(h.kind).color });
+    g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = w_radius, .a = &def.abilities[1], .src = e } });
 }
 
 fn tickE(g: *Game, e: Entity, h: *comp.Hero, d: *c.kits.DynState, team: u8) void {
     if (!d.ent[0].isNone()) {
         if (g.w.get(d.ent[0], .proj)) |p| {
+            if (p.mode == .boomerang_back and p.vfx_variant == 0) {
+                p.vfx_variant = 1;
+            }
             if (p.mode == .boomerang_back and p.nhits > 0) {
                 const first = p.hits[0];
                 const center = c.posOf(g, first);
+                const dir_ang = c.dirTo(c.posOf(g, e), center).angle();
                 const burst = c.effect.queryCircle(g, e, team, center, e_detonate_radius, .{});
                 for (burst.slice()) |dst| {
                     const already_hit = for (p.hits[0..p.nhits]) |seen| {
                         if (seen.eql(dst)) break true;
                     } else false;
                     if (!already_hit) {
-                        g.hit(.{ .src = e, .dst = dst, .amount = d.f[10], .dtype = .magic, .flags = .{ .ability = true }, .style = .soot_e });
+                        g.hit(.{ .src = e, .dst = dst, .amount = d.f[10], .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_control });
                     }
                     _ = c.effect.applyCc(g, e, dst, .root, e_root_dur, 0);
                 }
@@ -422,7 +468,7 @@ fn tickE(g: *Game, e: Entity, h: *comp.Hero, d: *c.kits.DynState, team: u8) void
                 d.ent[0] = .none;
                 d.recast.arm(d.f[11], e_root_dur, 2);
                 h.cd[2] = 0;
-                g.fx(center, .{ .kind = .burst, .dur = 0.3, .radius = e_detonate_radius, .color = data.hero(h.kind).color });
+                g.emit(.{ .area = .{ .p = center, .dir = dir_ang, .radius = e_detonate_radius, .a = &def.abilities[2], .src = e } });
             }
         } else {
             d.ent[0] = .none;
@@ -435,15 +481,67 @@ fn tickE(g: *Game, e: Entity, h: *comp.Hero, d: *c.kits.DynState, team: u8) void
     }
 }
 
+fn detonateR(g: *Game, e: Entity, h: *comp.Hero, d: *c.kits.DynState, my_pos: Vec2, team: u8) void {
+    _ = h;
+    const st = if (g.w.get(e, .stats)) |s| s.* else data.Stats{};
+    const rank = @max(@as(u8, 1), d.u[1]);
+    const r_step: f32 = @floatFromInt(rank - 1);
+    const flare_dmg = 150.0 + 75.0 * r_step + 0.60 * st.ap;
+
+    const targets = c.effect.queryCircle(g, e, team, my_pos, r_radius, .{});
+    for (targets.slice()) |dst| {
+        g.hit(.{ .src = e, .dst = dst, .amount = flare_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_burst });
+        _ = c.effect.applyCc(g, e, dst, .slow, 1.5, 0.60);
+    }
+    g.emit(.{ .area = .{ .p = my_pos, .dir = 0, .radius = r_radius, .a = &def.abilities[3], .src = e } });
+    g.fields.clearSlot(g, e, 3);
+    d.u[0] = 0;
+    d.u[2] = 0;
+    d.f[0] = 0;
+    d.f[9] = 0;
+}
+
+fn ensureDrainTether(g: *Game, owner: Entity, dst: Entity, team: u8, my_pos: Vec2) void {
+    for (&g.fields.list) |*f| {
+        if (f.kind == .tether and f.owner.eql(owner) and f.slot == 3 and f.target.eql(dst) and f.left > 0) {
+            f.left = 0.35;
+            return;
+        }
+    }
+    if (g.fields.spawnTether(owner, dst, team, my_pos, r_radius, 0.35, 0, .magic)) |idx| {
+        g.fields.list[idx].slot = 3;
+        g.fields.list[idx].resolve_pull = false;
+        g.fields.list[idx].follow_owner = true;
+    }
+}
+
 fn tickR(g: *Game, e: Entity, h: *comp.Hero, d: *c.kits.DynState, my_pos: Vec2, team: u8) void {
     if (d.u[0] == 0) return;
+    if (g.aliveUnit(e) == null) {
+        g.fields.clearSlot(g, e, 3);
+        d.u[0] = 0;
+        d.u[2] = 0;
+        d.f[0] = 0;
+        d.f[9] = 0;
+        return;
+    }
+
+    d.f[9] += c.dt;
+    if (d.u[2] == 0 and d.f[9] >= 1.0) {
+        d.u[2] = 1;
+    }
+    for (&g.fields.list) |*f| {
+        if (f.kind == .ground_zone and f.owner.eql(e) and f.slot == 3) {
+            f.left = 2.0;
+        }
+    }
 
     const targets = c.effect.queryCircle(g, e, team, my_pos, r_radius, .{});
     var has_hero = false;
     for (targets.slice()) |dst| {
+        ensureDrainTether(g, e, dst, team, my_pos);
         if (g.w.get(dst, .unit)) |u| if (u.kind == .hero) {
             has_hero = true;
-            break;
         };
     }
 
@@ -464,17 +562,15 @@ fn tickR(g: *Game, e: Entity, h: *comp.Hero, d: *c.kits.DynState, my_pos: Vec2, 
         const heal_tick = 7.5 + 7.5 * r_step + 0.025 * st.ap + 0.0075 * bonus_hp;
 
         for (targets.slice()) |dst| {
-            g.hit(.{ .src = e, .dst = dst, .amount = dmg_tick, .dtype = .magic, .flags = .{ .ability = true }, .style = .soot_r });
+            g.hit(.{ .src = e, .dst = dst, .amount = dmg_tick, .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_burst });
             const is_hero = if (g.w.get(dst, .unit)) |u| u.kind == .hero else false;
             const heal_amt = if (is_hero) heal_tick else heal_tick * 0.20;
             _ = c.effect.healUnit(g, e, e, heal_amt);
         }
-        g.fx(my_pos, .{ .kind = .ring, .dur = 0.25, .radius = r_radius, .color = hd.color });
     }
 
     if (d.f[0] <= 0) {
-        d.u[0] = 0;
-        d.f[0] = 0;
+        detonateR(g, e, h, d, my_pos, team);
     }
 }
 
@@ -604,11 +700,17 @@ test "Swain Q deals multi-bolt bonus damage and W delays, damages, and slows" {
     g.tick();
 
     const hp_before = g.w.get(foe, .health).?.hp;
+    g.events.clearRetainingCapacity();
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.5);
     const dmg_close = hp_before - g.w.get(foe, .health).?.hp;
     // Level-18 rank-5 Q is 180 base; multiple bolts close up must deal > 200 raw before/after lvl-18 MR (~52 MR -> ~1.52x mit).
     try std.testing.expect(dmg_close > 150);
+    var saw_q_area = false;
+    for (g.events.items) |ev| if (ev == .area and ev.area.a.style == .bolt_magic) {
+        saw_q_area = true;
+    };
+    try std.testing.expect(saw_q_area);
 
     // Wait past cast_lock, then test W at long range (>1200u) along mid lane.
     c.runSim(g, 0.2);
@@ -616,13 +718,32 @@ test "Swain Q deals multi-bolt bonus damage and W delays, damages, and slows" {
     g.teleport(foe, far_pos);
     g.tick();
     const hp_pre_w = g.w.get(foe, .health).?.hp;
+    g.events.clearRetainingCapacity();
     g.command(g.player, .{ .cast = .{ .slot = 1, .at = far_pos } });
-    c.runSim(g, 1.0);
+    c.runSim(g, 0.4);
+    var saw_w_telegraph = false;
+    var fq = g.w.query(&.{.fx});
+    while (fq.next()) |r| if (r.get(.fx).kind == .telegraph_ring) {
+        saw_w_telegraph = true;
+    };
+    try std.testing.expect(saw_w_telegraph);
+    var saw_w_field = false;
+    for (g.fields.list) |f| if (f.kind == .ground_zone and f.slot == 1 and f.left > 0) {
+        saw_w_field = true;
+    };
+    try std.testing.expect(saw_w_field);
+    c.runSim(g, 0.6);
     // Before 1.5s delay expires, W has not damaged yet.
     try std.testing.expect(!g.w.get(foe, .buffs).?.has(.slow));
     c.runSim(g, 0.9);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp_pre_w);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
+    try std.testing.expect(c.dynConst(h).f[8] > 1.5);
+    var saw_w_area = false;
+    for (g.events.items) |ev| if (ev == .area and ev.area.a.style == .zone_magic) {
+        saw_w_area = true;
+    };
+    try std.testing.expect(saw_w_area);
 }
 
 test "Swain E boomerang roots on return and E2 recasts pull" {
@@ -637,6 +758,7 @@ test "Swain E boomerang roots on return and E2 recasts pull" {
     g.tick();
 
     const hp_before = g.w.get(foe, .health).?.hp;
+    g.events.clearRetainingCapacity();
     g.command(g.player, .{ .cast = .{ .slot = 2, .at = my_pos.add(.{ .x = 800, .y = 0 }) } });
     c.runSim(g, 1.45);
     g.w.flush();
@@ -644,16 +766,27 @@ test "Swain E boomerang roots on return and E2 recasts pull" {
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp_before);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.root));
     try std.testing.expect(c.dynConst(h).recast.active());
+    var saw_e_area = false;
+    for (g.events.items) |ev| if (ev == .area and ev.area.a.style == .ult_control) {
+        saw_e_area = true;
+    };
+    try std.testing.expect(saw_e_area);
 
     const dist_before_pull = c.posOf(g, foe).dist(my_pos);
     g.command(g.player, .{ .cast = .{ .slot = 2, .at = c.posOf(g, foe) } });
-    c.runSim(g, 0.3);
+    c.runSim(g, 0.1);
+    var saw_e_tether = false;
+    for (g.fields.list) |f| if (f.kind == .tether and f.slot == 2 and !f.resolve_pull and f.left > 0) {
+        saw_e_tether = true;
+    };
+    try std.testing.expect(saw_e_tether);
+    c.runSim(g, 0.25);
 
     try std.testing.expect(c.posOf(g, foe).dist(my_pos) < dist_before_pull - 150);
     try std.testing.expect(!c.dynConst(h).recast.active());
 }
 
-test "Swain R Demonic Ascension drains nearby enemies and heals Swain" {
+test "Swain R Demonic Ascension drains nearby enemies, heals Swain, and recasts Demonflare" {
     const g = try c.testDuel(.swain);
     defer g.destroy();
 
@@ -673,6 +806,32 @@ test "Swain R Demonic Ascension drains nearby enemies and heals Swain" {
     c.runSim(g, 1.5);
 
     try std.testing.expectEqual(@as(u8, 1), c.dynConst(h).u[0]);
+    try std.testing.expectEqual(@as(u8, 1), c.dynConst(h).u[2]);
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp_before);
     try std.testing.expect(hp.hp > swain_hp_before);
+    var saw_r_field = false;
+    var saw_r_tether = false;
+    for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.slot == 3 and f.left > 0) saw_r_field = true;
+        if (f.kind == .tether and f.slot == 3 and !f.resolve_pull and f.left > 0) saw_r_tether = true;
+    }
+    try std.testing.expect(saw_r_field);
+    try std.testing.expect(saw_r_tether);
+
+    // Recast R2 Demonflare after 1.0s gate.
+    const foe_hp_pre_flare = g.w.get(foe, .health).?.hp;
+    g.events.clearRetainingCapacity();
+    g.command(g.player, .{ .cast = .{ .slot = 3, .at = my_pos } });
+    c.runSim(g, 0.2);
+
+    try std.testing.expectEqual(@as(u8, 0), c.dynConst(h).u[0]);
+    try std.testing.expectEqual(@as(u8, 0), c.dynConst(h).u[2]);
+    for (g.fields.list) |f| try std.testing.expect(!(f.owner.eql(g.player) and f.slot == 3 and f.kind != .none));
+    try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp_pre_flare);
+    try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
+    var saw_r_area = false;
+    for (g.events.items) |ev| if (ev == .area and ev.area.a.style == .ult_burst) {
+        saw_r_area = true;
+    };
+    try std.testing.expect(saw_r_area);
 }

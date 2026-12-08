@@ -1,84 +1,175 @@
 .{
+    .primary = .venom,
     .accent = .sprout,
+    .dash_afterimage = false,
     .textures = .{
-        .{ .name = "slime_blob", .toon = true, .layers = .{
-            .{ .prim = .{ .smoke = .{ .grow = 0.65, .warp = 0.72, .lumps = 5, .thin = 0.58, .rise = 0.15 } } },
+        .{ .name = "slime_blob", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.65, .warp = 0.72, .lumps = 5, .thin = 0.58, .rise = 0.16 } } },
             .{ .prim = .{ .glow = .{ .power = 1.9, .breakup = 0.45, .wisps = 6, .squash = 1.15 } }, .op = .add, .scale = 0.84, .weight = 0.52 },
         } },
-        .{ .name = "goo_splash", .toon = true, .layers = .{
+        .{ .name = "goo_splash", .tile_u = true, .toon = true, .layers = .{
             .{ .prim = .{ .wave_crest = .{ .curls = 4, .foam = 0.42, .arch = 0.78, .thick = 0.18 } } },
-            .{ .prim = .{ .smoke = .{ .grow = 0.50, .warp = 0.58, .lumps = 4, .thin = 0.65, .rise = 0.25 } }, .op = .add, .rot = 0.22, .weight = 0.50 },
+            .{ .prim = .{ .smoke = .{ .grow = 0.52, .warp = 0.60, .lumps = 4, .thin = 0.65, .rise = 0.25 } }, .op = .add, .rot = 0.22, .weight = 0.50 },
         } },
-        .{ .name = "elastic_stretch", .toon = true, .layers = .{
-            .{ .prim = .{ .streak = .{ .width = 0.34, .head = 0.28, .tail = 1.7, .fibres = 8, .kink = 0.18, .ragged = 0.20 } } },
-            .{ .prim = .{ .wave_crest = .{ .curls = 3, .foam = 0.30, .arch = 0.68, .thick = 0.14 } }, .op = .add, .scale = 0.78, .weight = 0.45 },
+        .{ .name = "elastic_stretch", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.34, .head = 0.28, .tail = 1.75, .fibres = 8, .kink = 0.18, .ragged = 0.20 } } },
+            .{ .prim = .{ .wave_crest = .{ .curls = 3, .foam = 0.30, .arch = 0.68, .thick = 0.14 } }, .op = .add, .scale = 0.78, .weight = 0.46 },
         } },
         .{ .name = "cell_puddle", .toon = true, .layers = .{
             .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 1.8, .width = 0.56, .hole = 0.20, .fibres = 12 } } },
             .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.06, .breaks = 0.34, .ticks = 6, .inner = 0.38 } }, .op = .max, .weight = 0.84 },
         } },
+        .{ .name = "fist_scuff", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.72, .w = 0.14, .breaks = 0.42, .ticks = 6, .inner = 0.24 } } },
+            .{ .prim = .{ .smoke = .{ .grow = 0.46, .warp = 0.54, .lumps = 4, .thin = 0.62, .rise = 0.12 } }, .op = .max, .weight = 0.80 },
+        } },
+        .{ .name = "bounce_crown", .toon = true, .layers = .{
+            .{ .prim = .{ .wave_crest = .{ .curls = 5, .foam = 0.44, .arch = 0.82, .thick = 0.18 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.2, .width = 0.48, .hole = 0.22, .fibres = 10 } }, .op = .add, .weight = 0.50 },
+        } },
+        .{ .name = "matter_wave", .toon = true, .layers = .{
+            .{ .prim = .{ .wave_crest = .{ .curls = 5, .foam = 0.40, .arch = 0.76, .thick = 0.18 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 1.9, .width = 0.52, .hole = 0.26, .fibres = 9 } }, .op = .add, .weight = 0.52 },
+        } },
         .{ .name = "viscous_mask", .tile = true, .layers = .{
             .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 5, .ny = 5, .sharp = 1.9, .width = 0.11 } } },
         } },
+        .{ .name = "goo_droplets", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.62, .warp = 0.68, .lumps = 5, .thin = 0.60, .rise = 0.18 } } },
+        } },
+        .{ .name = "gel_globules", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .glow = .{ .power = 1.8, .breakup = 0.42, .wisps = 5, .squash = 1.2 } } },
+        } },
         .{ .name = "goo_hit", .toon = true, .layers = .{
             .{ .prim = .{ .wave_crest = .{ .curls = 3, .foam = 0.40, .arch = 0.74, .thick = 0.16 } } },
-            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.88, .short = 0.48, .width = 0.10, .jag = 0.28 } }, .op = .add, .weight = 0.52 },
+            .{ .prim = .{ .glow = .{ .power = 2.0, .breakup = 0.35, .wisps = 6, .squash = 1.1 } }, .op = .add, .weight = 0.52 },
         } },
     },
-    .signature = .{
-        .{ .pt = .chest, .tex = "slime_blob", .count = 3, .orbit_r = 0.74, .up = 0.24, .speed = 1.9, .size = 0.26, .spin = 1.5, .col = .b, .toon = true },
+    .signature = .{},
+    .live_vfx = .{
+        // E charging: Zac pulls backward & squashes like a slingshot while twin fists anchor into dirt craters ahead
+        .{ .dyn_u_idx = 2, .dyn_u_val = 1, .pt = .chest, .r = 0.45, .tex = "goo_droplets", .col = .a, .col2 = .a, .k = 0.92, .a = 0.50, .add = 0, .emit_pk = .smoke, .emit_rate = 7, .emit_size = 0.16, .emit_speed = 0.9, .emit_up = 0.25, .pull_back_max = 0.85, .pull_back_dyn_f_idx = 1, .pull_back_max_t = 0.95, .body_scale_xz = 1.16, .body_scale_y = 0.78, .body_tint_pal = .venom },
+        .{ .dyn_u_idx = 2, .dyn_u_val = 1, .pt = .ground, .fwd = 1.30, .right = 0.55, .up = 0.05, .r = 0.46, .decal_kind = .disc, .tex = "fist_scuff", .col = .d, .col2 = .a, .k = 0.95, .a = 0.72, .add = 0 },
+        .{ .dyn_u_idx = 2, .dyn_u_val = 1, .pt = .ground, .fwd = 1.30, .right = -0.55, .up = 0.05, .r = 0.46, .decal_kind = .disc, .tex = "fist_scuff", .col = .d, .col2 = .a, .k = 0.95, .a = 0.72, .add = 0 },
+        // E parabolic leap: stretched airborne jelly torpedo + lush green slime mist wake
+        .{ .dyn_u_idx = 2, .dyn_u_val = 2, .when_dashing = true, .pt = .ground, .dash_arc_ribbon = true, .dash_arc_w = 0.44, .dash_wake_dur = 0.14, .tex = "goo_splash", .col = .a, .col2 = .a, .k = 0.88, .a = 0.42, .body_scale_xz = 1.28, .body_scale_y = 0.64, .body_tint_pal = .venom },
+        .{ .dyn_u_idx = 2, .dyn_u_val = 2, .when_dashing = true, .pt = .chest, .r = 0.72, .tex = "goo_droplets", .col = .a, .col2 = .a, .k = 0.95, .a = 0.68, .add = 0, .emit_pk = .smoke, .emit_rate = 52, .emit_size = 0.42, .emit_speed = 1.6, .emit_up = 0.25 },
+        // R active: 4 high bounces with dramatic squash-and-stretch + glossy green slime blob body + subtle swirling ground pool
+        .{ .when_dyn_f_pos = 4, .pt = .ground, .up = 0.06, .r = 2.15, .spin = 2.8, .decal_kind = .disc, .tex = "bounce_crown", .col = .a, .col2 = .a, .k = 0.92, .a = 0.44, .add = 0, .toon = true, .bounce_dyn_f_idx = 5, .bounce_period = 0.82, .bounce_h = 2.20, .bounce_squash = 0.72 },
+        .{ .when_dyn_f_pos = 4, .pt = .chest, .r = 0.62, .h = 0.74, .spin = 4.0, .shell_kind = .sphere, .tex = "slime_blob", .col = .a, .col2 = .a, .k = 0.96, .a = 0.88, .ink = true, .toon = true, .body_tint_pal = .venom, .body_fade = 0.86 },
+    },
+    .summons = .{
+        .{ .tag = 77, .body = null, .shell_kind = .dome, .tex = "slime_blob", .r = 0.44, .h = 0.38, .up = 0.0, .spin = 1.2, .ink = true, .toon = true, .col = .a, .col2 = .a, .ring_r = 0.44, .ring_col = .a, .emit_pk = .smoke, .emit_tex = "goo_droplets", .emit_rate = 6, .emit_size = 0.16 },
     },
     .skills = .{
+        // Q: Stretching Strikes — glossy green elastic arm projectile + tether + Q2 twin-arm collision splash
         .{
             .cast = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.55, .dur = 0.20, .tex = "elastic_stretch", .col = .b, .col2 = .a, .k = 1.0, .a = 0.76, .toon = true },
+                .{ .what = .sprite, .pt = .grip, .r = 0.36, .dur = 0.22, .tex = "elastic_stretch", .col = .a, .col2 = .a, .k = 0.96, .a = 0.72, .toon = true },
+                .{ .what = .flash, .pt = .grip, .r = 0.22, .dur = 0.12, .col = .a, .a = 0.40, .k = 0.90 },
             },
-            .proj = .{ .tex = "elastic_stretch", .mask = "viscous_mask", .shell_kind = .beam, .r = 0.38, .h = 1.7, .spin = 2.0, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.38, .trail_l = 1.9 },
+            .release = .{},
+            .proj = .{ .tex = "slime_blob", .mask = "viscous_mask", .shell_kind = .sphere, .r = 0.34, .h = 0.40, .spin = 2.0, .ink = true, .toon = true, .distort = true, .col = .a, .col2 = .a, .k = 0.96, .a = 0.92, .trail_strip = false, .emit_pk = .smoke, .emit_tex = "goo_droplets", .tether_to_src = true, .tether_tex = "elastic_stretch", .tether_mask = "viscous_mask", .tether_r = 0.28, .tether_src_pt = .grip, .tether_dark = true, .tether_col = .a },
+            .tether = .{ .tex = "elastic_stretch", .mask = "viscous_mask", .src_pt = .grip, .dst_y = 0.95, .r = 0.28, .dark_core = false, .core_k = 0.22, .ink = true, .toon = true, .col = .a, .col2 = .a, .k = 1.05, .endpoint_rings = false, .emit_tex = "goo_droplets" },
+            .area = .{
+                // Variant 1: Q1 latch splash
+                .{ .when_variant = 1, .what = .stamp, .r = 0.85, .dur = 0.42, .tex = "cell_puddle", .col = .a, .col2 = .a, .k = 0.92, .a = 0.54, .add = 0, .toon = true, .ramp = .mark },
+                .{ .when_variant = 1, .what = .emit, .at = 0.01, .pk = .smoke, .radial = true, .pt = .chest, .count = 7, .speed = .{ 1.6, 3.4 }, .up_vel = 1.2, .grav = 3.6, .s0 = 0.22, .s1 = 0.34, .tex = "goo_droplets", .col = .a, .col2 = .a, .k = 0.92, .a = 0.70, .add = 0, .ramp = .smoke },
+                .{ .when_variant = 1, .what = .emit, .at = 0.02, .pk = .glow, .radial = true, .pt = .chest, .count = 5, .speed = .{ 1.8, 3.8 }, .up_vel = 1.6, .grav = 5.0, .s0 = 0.18, .s1 = 0.10, .tex = "gel_globules", .col = .a, .col2 = .a, .k = 0.94, .a = 0.72 },
+                // Variant 2: Q2 collision slam
+                .{ .when_variant = 2, .what = .stamp, .dk = .disc, .r = 1.25, .dur = 0.52, .col = .d, .a = 0.46, .add = 0, .height = 0.05 },
+                .{ .when_variant = 2, .what = .stamp, .r = 1.30, .dur = 0.56, .tex = "cell_puddle", .col = .a, .col2 = .a, .k = 0.92, .a = 0.68, .add = 0, .toon = true, .ramp = .mark },
+                .{ .when_variant = 2, .what = .shell, .shell_kind = .dome, .r = 1.10, .h = 0.38, .dur = 0.26, .tex = "goo_splash", .mask = "viscous_mask", .distort = true, .col = .a, .col2 = .a, .k = 0.90, .a = 0.72, .ink = true, .toon = true, .shake = 0.18 },
+                .{ .when_variant = 2, .what = .shock, .at = 0.02, .r = 1.55, .dur = 0.22, .col = .a, .k = 0.88, .a = 0.34 },
+                .{ .when_variant = 2, .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .count = 12, .speed = .{ 2.0, 4.4 }, .up_vel = 1.5, .grav = 4.2, .s0 = 0.26, .s1 = 0.40, .tex = "goo_droplets", .col = .a, .col2 = .a, .k = 0.92, .a = 0.74, .add = 0, .ramp = .smoke },
+                .{ .when_variant = 2, .what = .emit, .at = 0.03, .pk = .glow, .radial = true, .count = 9, .speed = .{ 2.2, 4.6 }, .up_vel = 2.0, .grav = 5.4, .s0 = 0.20, .s1 = 0.12, .tex = "gel_globules", .col = .a, .col2 = .a, .k = 0.94, .a = 0.76 },
+            },
             .on_hit = .{
-                .{ .what = .stamp, .r = 1.0, .dur = 0.60, .tex = "cell_puddle", .col = .b, .k = 0.98, .a = 0.72, .toon = true, .ramp = .mark },
-                .{ .what = .emit, .pk = .smoke, .count = 8, .speed = .{ 1.4, 3.2 }, .jitter = 0.45, .s0 = 0.28, .s1 = 0.42, .tex = "slime_blob", .col = .b, .col2 = .a, .k = 0.96, .a = 0.68, .ramp = .smoke },
+                .{ .what = .flash, .pt = .chest, .r = 0.38, .dur = 0.14, .col = .a, .k = 0.92 },
+                .{ .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .pt = .chest, .count = 6, .speed = .{ 1.4, 3.2 }, .up_vel = 1.1, .grav = 3.6, .s0 = 0.22, .s1 = 0.34, .tex = "goo_droplets", .col = .a, .col2 = .a, .k = 0.92, .a = 0.70, .add = 0, .ramp = .smoke },
+                .{ .what = .flecks, .at = 0.03, .pt = .chest, .count = 5, .speed = .{ 1.8, 4.0 }, .col = .a, .k = 0.95 },
             },
         },
+        // W: Unstable Matter — swirling volumetric green splash wave + radial droplets + glossy green goo chunk field
         .{
-            .cast = .{
-                .{ .what = .shell, .shell_kind = .sphere, .pt = .chest, .r = 1.0, .h = 1.2, .dur = 0.24, .tex = "slime_blob", .mask = "viscous_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.0, .a = 0.78, .ink = true, .toon = true },
-            },
-            .release = .{
-                .{ .what = .shock, .r = 3.0, .dur = 0.32, .col = .b, .k = 1.02, .a = 0.76 },
-                .{ .what = .emit, .pk = .smoke, .count = 14, .r = 1.0, .speed = .{ 2.2, 5.0 }, .jitter = 0.55, .s0 = 0.28, .s1 = 0.44, .tex = "goo_splash", .col = .b, .col2 = .a, .k = 1.0, .a = 0.72, .ramp = .smoke },
-            },
+            .cast = .{},
+            .release = .{},
             .area = .{
-                .{ .what = .stamp, .r = 1.0, .r_mul = 0.90, .dur = 0.65, .tex = "cell_puddle", .col = .b, .k = 0.98, .a = 0.70, .toon = true, .ramp = .mark },
+                .{ .what = .stamp, .r = 3.15, .dur = 0.44, .tex = "matter_wave", .col = .a, .col2 = .a, .k = 0.92, .a = 0.68, .add = 0, .toon = true, .ramp = .mark },
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 2.75, .r_mul = 0.35, .h = 0.70, .dur = 0.30, .tex = "goo_splash", .mask = "viscous_mask", .distort = true, .spin = 3.8, .ink = true, .toon = true, .col = .a, .col2 = .a, .k = 0.90, .a = 0.74 },
+                .{ .what = .shell, .shell_kind = .dome, .r = 1.85, .r_mul = 0.35, .h = 0.88, .dur = 0.26, .tex = "matter_wave", .mask = "viscous_mask", .distort = true, .spin = 2.4, .ink = true, .toon = true, .col = .a, .col2 = .a, .k = 0.88, .a = 0.66 },
+                .{ .what = .shock, .at = 0.02, .r = 3.0, .dur = 0.20, .col = .a, .k = 0.86, .a = 0.28 },
+                .{ .what = .emit, .at = 0.02, .pk = .glow, .radial = true, .pt = .chest, .count = 14, .r = 0.8, .speed = .{ 3.0, 6.0 }, .up_vel = 2.2, .grav = 5.5, .s0 = 0.22, .s1 = 0.12, .tex = "gel_globules", .col = .a, .col2 = .a, .k = 0.94, .a = 0.78 },
+                .{ .what = .emit, .at = 0.03, .pk = .smoke, .radial = true, .pt = .chest, .count = 12, .r = 1.0, .speed = .{ 2.6, 5.2 }, .up_vel = 1.4, .grav = 4.0, .s0 = 0.26, .s1 = 0.42, .tex = "goo_droplets", .col = .a, .col2 = .a, .k = 0.92, .a = 0.72, .add = 0, .ramp = .smoke },
+            },
+            .on_hit = .{
+                .{ .what = .flash, .pt = .chest, .r = 0.34, .dur = 0.14, .col = .a, .k = 0.92 },
+                .{ .what = .emit, .at = 0.01, .pk = .smoke, .radial = true, .pt = .chest, .count = 5, .speed = .{ 1.0, 2.4 }, .up_vel = 1.2, .grav = 2.6, .s0 = 0.24, .s1 = 0.38, .tex = "goo_droplets", .col = .a, .col2 = .a, .k = 0.90, .a = 0.68, .add = 0, .ramp = .smoke },
+                .{ .what = .flecks, .at = 0.02, .pt = .chest, .count = 5, .speed = .{ 1.8, 3.6 }, .col = .a, .k = 0.94 },
+            },
+            .field = .{
+                .respect_radius = true,
+                .shell_kind = null,
+                .center_shell = .dome,
+                .center_r = 0.46,
+                .center_h = 0.40,
+                .center_tex = "slime_blob",
+                .spin = 0.6,
+                .ink = true,
+                .toon = true,
+                .col = .a,
+                .col2 = .a,
+                .k = 1.12,
+                .ground_tex = "",
+                .ground_a = 0,
+                .ground_add = 0,
+                .perimeter_ring = false,
             },
         },
+        // E: Elastic Slingshot — twin planted fist tethers during pull-back -> parabolic leap -> wide flat green splatter
         .{
-            .cast = .{
-                .{ .what = .afterimage, .after_count = 3, .dur = 0.45, .col = .b, .k = 1.02, .a = 0.76 },
-                .{ .what = .stamp, .r = 1.3, .dur = 0.65, .tex = "cell_puddle", .col = .b, .k = 0.96, .a = 0.70, .toon = true, .ramp = .mark },
-            },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .dome, .r = 2.0, .h = 2.2, .dur = 0.45, .tex = "goo_splash", .mask = "viscous_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.04, .a = 0.80, .ink = true, .toon = true },
-                .{ .what = .shock, .r = 3.6, .dur = 0.38, .col = .b, .k = 1.04, .a = 0.78, .shake = 0.32 },
-                .{ .what = .emit, .pk = .smoke, .count = 16, .r = 1.3, .speed = .{ 2.4, 5.6 }, .jitter = 0.58, .s0 = 0.30, .s1 = 0.46, .tex = "slime_blob", .col = .b, .col2 = .a, .k = 1.0, .a = 0.72, .ramp = .smoke },
-            },
+            .cast = .{},
+            .release = .{},
+            .tether = .{ .tex = "elastic_stretch", .mask = "viscous_mask", .src_pt = .grip, .twin_src_pt = .off_grip, .dst_sep = 0.55, .dst_y = 0.08, .r = 0.28, .dark_core = false, .core_k = 0.22, .ink = true, .toon = true, .col = .a, .col2 = .a, .k = 1.05, .endpoint_rings = false, .emit_tex = "goo_droplets" },
             .area = .{
-                .{ .what = .stamp, .r = 1.0, .r_mul = 0.92, .dur = 0.75, .tex = "cell_puddle", .col = .b, .k = 0.98, .a = 0.72, .toon = true, .ramp = .mark },
+                .{ .what = .stamp, .dk = .disc, .r = 2.55, .dur = 0.70, .col = .d, .a = 0.52, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .r = 2.65, .dur = 0.74, .tex = "cell_puddle", .col = .a, .col2 = .a, .k = 0.92, .a = 0.76, .add = 0, .toon = true, .ramp = .mark },
+                .{ .what = .shell, .shell_kind = .dome, .r = 2.25, .h = 0.38, .dur = 0.32, .tex = "goo_splash", .mask = "viscous_mask", .distort = true, .col = .a, .col2 = .a, .k = 0.88, .a = 0.68, .ink = true, .toon = true, .shake = 0.32 },
+                .{ .what = .shell, .shell_kind = .ring_band, .r = 2.60, .r_mul = 0.35, .h = 0.38, .dur = 0.34, .tex = "matter_wave", .mask = "viscous_mask", .distort = true, .spin = 2.2, .col = .a, .col2 = .a, .k = 0.90, .a = 0.72, .ink = true, .toon = true },
+                .{ .what = .shock, .at = 0.03, .r = 3.1, .dur = 0.24, .col = .a, .k = 0.88, .a = 0.38, .shake = 0.24 },
+                .{ .what = .emit, .at = 0.03, .pk = .smoke, .radial = true, .count = 16, .r = 1.2, .speed = .{ 2.8, 5.8 }, .up_vel = 2.0, .grav = 4.6, .s0 = 0.28, .s1 = 0.44, .tex = "goo_droplets", .col = .a, .col2 = .a, .k = 0.92, .a = 0.74, .add = 0, .ramp = .smoke },
+                .{ .what = .emit, .at = 0.04, .pk = .glow, .radial = true, .count = 14, .speed = .{ 2.6, 5.4 }, .up_vel = 2.4, .grav = 5.5, .s0 = 0.22, .s1 = 0.12, .tex = "gel_globules", .col = .a, .col2 = .a, .k = 0.95, .a = 0.76 },
+                .{ .what = .light, .pt = .ground, .r = 4.2, .dur = 0.28, .col = .a, .k = 0.85 },
+            },
+            .on_hit = .{
+                .{ .what = .flash, .pt = .chest, .r = 0.40, .dur = 0.14, .col = .a, .k = 0.92 },
+                .{ .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .pt = .chest, .count = 7, .speed = .{ 1.8, 3.6 }, .up_vel = 1.4, .grav = 3.5, .s0 = 0.24, .s1 = 0.36, .tex = "goo_droplets", .col = .a, .col2 = .a, .k = 0.92, .a = 0.70, .add = 0, .ramp = .smoke },
+                .{ .what = .flecks, .at = 0.03, .pt = .chest, .count = 6, .speed = .{ 2.0, 4.2 }, .col = .a, .k = 0.95 },
             },
         },
+        // R: Let's Bounce! — 4 radial swirling green slime vortex splashes + vertical rising motes
         .{
             .cast = .{
-                .{ .what = .afterimage, .after_count = 3, .dur = 0.50, .col = .b, .k = 1.04, .a = 0.78 },
-                .{ .what = .shell, .shell_kind = .sphere, .pt = .chest, .r = 1.6, .h = 1.9, .dur = 0.55, .tex = "slime_blob", .mask = "viscous_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.04, .a = 0.80, .ink = true, .toon = true },
+                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 1.25, .h = 0.46, .dur = 0.12, .tex = "slime_blob", .mask = "viscous_mask", .distort = true, .col = .a, .col2 = .a, .k = 0.90, .a = 0.74, .ink = true, .toon = true },
             },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .ring_band, .r = 2.4, .h = 0.85, .dur = 0.48, .tex = "goo_splash", .mask = "viscous_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.05, .a = 0.82, .ink = true, .toon = true },
-                .{ .what = .shock, .r = 4.0, .dur = 0.42, .col = .b, .k = 1.05, .a = 0.80, .shake = 0.36 },
-                .{ .what = .emit, .pk = .smoke, .count = 18, .r = 1.4, .speed = .{ 2.6, 6.2 }, .jitter = 0.60, .s0 = 0.32, .s1 = 0.50, .tex = "goo_splash", .col = .b, .col2 = .a, .k = 1.02, .a = 0.74, .ramp = .smoke },
-            },
+            .release = .{},
             .area = .{
-                .{ .what = .stamp, .r = 1.2, .r_mul = 0.95, .dur = 0.85, .tex = "cell_puddle", .col = .b, .k = 1.0, .a = 0.74, .toon = true, .ramp = .mark },
+                .{ .what = .stamp, .dk = .disc, .r = 2.55, .dur = 0.72, .col = .d, .a = 0.44, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .r = 2.85, .dur = 0.76, .tex = "cell_puddle", .col = .a, .col2 = .a, .k = 0.92, .a = 0.70, .add = 0, .toon = true, .ramp = .mark },
+                .{ .what = .shell, .shell_kind = .ring_band, .r = 2.85, .r_mul = 0.34, .h = 0.46, .dur = 0.44, .tex = "goo_splash", .mask = "viscous_mask", .distort = true, .spin = 3.8, .col = .a, .col2 = .a, .k = 0.90, .a = 0.72, .ink = true, .toon = true, .shake = 0.28 },
+                .{ .what = .shell, .shell_kind = .dome, .r = 2.15, .r_mul = 0.40, .h = 0.68, .dur = 0.36, .tex = "bounce_crown", .mask = "viscous_mask", .distort = true, .col = .a, .col2 = .a, .k = 0.88, .a = 0.66, .ink = true, .toon = true },
+                .{ .what = .shock, .at = 0.04, .r = 3.1, .dur = 0.28, .col = .a, .k = 0.88, .a = 0.32, .shake = 0.20 },
+                .{ .what = .emit, .at = 0.03, .pk = .smoke, .radial = true, .count = 16, .r = 1.4, .speed = .{ 2.6, 5.6 }, .up_vel = 1.9, .grav = 4.6, .s0 = 0.30, .s1 = 0.48, .tex = "goo_droplets", .col = .a, .col2 = .a, .k = 0.92, .a = 0.72, .add = 0, .ramp = .smoke },
+                .{ .what = .emit, .at = 0.04, .pk = .glow, .radial = true, .count = 14, .speed = .{ 2.6, 5.4 }, .up_vel = 2.6, .grav = 5.6, .s0 = 0.22, .s1 = 0.12, .tex = "gel_globules", .col = .a, .col2 = .a, .k = 0.95, .a = 0.76 },
+                .{ .what = .motes, .at = 0.05, .r = 1.8, .count = 6, .up_vel = 3.8, .col = .a, .k = 0.94 },
+                .{ .what = .light, .pt = .ground, .r = 4.6, .dur = 0.28, .col = .a, .k = 0.85 },
+            },
+            .on_hit = .{
+                .{ .what = .flash, .pt = .chest, .r = 0.40, .dur = 0.14, .col = .a, .k = 0.92 },
+                .{ .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .pt = .chest, .count = 7, .speed = .{ 1.8, 3.6 }, .up_vel = 1.4, .grav = 3.5, .s0 = 0.24, .s1 = 0.36, .tex = "goo_droplets", .col = .a, .col2 = .a, .k = 0.92, .a = 0.70, .add = 0, .ramp = .smoke },
+                .{ .what = .flecks, .at = 0.03, .pt = .chest, .count = 6, .speed = .{ 2.0, 4.2 }, .col = .a, .k = 0.95 },
             },
         },
     },
-    .hit = .{ .tex = "goo_hit", .slash_tex = "goo_splash", .scale = 1.14, .toon = true, .col = .b },
+    .hit = .{ .tex = "goo_hit", .slash_tex = "goo_splash", .scale = 1.15, .toon = true, .col = .a },
 }

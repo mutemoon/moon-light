@@ -2,6 +2,7 @@
 zig-out/
 zig-pkg/
 *.bmp
+*.webm
 node_modules/
 .wrangler/
 web/site/dist/

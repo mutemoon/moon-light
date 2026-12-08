@@ -22,6 +22,13 @@ void main() {
         vec4 s = vfxMask(vfxSample(v_tex, puv, v_param.y, v_param.z, frame.sun.w), v_tex2, v_uv * 0.5 + 0.5, v_param.y, frame.sun.w);
         a = s.r;
         col = v_param.w < 0.5 ? v_color.rgb * (0.45 + 0.85 * s.g) : vfxTint(col, s.g) * (0.85 + 0.3 * s.a);
+        if (v_param.x >= 10.0) {
+            float fill_u = clamp(v_param.x - 10.0, 0.0, 1.0);
+            float py = v_uv.y * 0.5 + 0.5;
+            float filled = step(py, fill_u);
+            col = mix(col * 0.18, col * 1.45, filled);
+            a *= mix(0.65, 1.0, filled);
+        }
     } else if (kind == 0) {            // glow
         a = pow(max(1.0 - r, 0.0), 2.0);
     } else if (kind == 1) {     // spark / streak

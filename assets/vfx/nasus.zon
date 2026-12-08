@@ -1,90 +1,146 @@
 .{
-    .accent = .void_c,
+    .primary = .violet,
+    .accent = .flame,
     .textures = .{
         .{ .name = "siphon_rune", .toon = true, .layers = .{
-            .{ .prim = .{ .star_glyph = .{ .points = 5, .inner = 0.25, .outer = 0.88, .halo = 0.50 } } },
-            .{ .prim = .{ .ring = .{ .r = 0.86, .w = 0.05, .breaks = 0.22, .ticks = 10, .inner = 0.52 } }, .op = .max, .weight = 0.85 },
+            .{ .prim = .{ .ring = .{ .r = 0.78, .w = 0.042, .breaks = 0.16, .ticks = 8, .tick_len = 0.14, .inner = 0.36 } } },
+            .{ .prim = .{ .crosshair = .{ .ring_r = 0.52, .gap = 0.14, .ticks = 4, .thick = 0.032 } }, .op = .max, .weight = 0.85 },
+        } },
+        .{ .name = "reaper_cleave", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.28, .radius = 0.88, .thick = 0.34, .lead = 0.70, .hollow = 0.32, .trail = 0.60 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.28, .head = 0.20, .tail = 1.55, .fibres = 12, .ragged = 0.32 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "soul_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .crosshair = .{ .ring_r = 0.34, .gap = 0.0, .ticks = 4, .thick = 0.052 } } },
+            .{ .prim = .{ .glow = .{ .power = 3.2, .breakup = 0.16, .wisps = 4 } }, .op = .add, .weight = 0.72 },
         } },
         .{ .name = "wither_shackle", .toon = true, .layers = .{
-            .{ .prim = .{ .chain_rune = .{ .links = 5, .thick = 0.072, .ring = 0.78, .runes = 8 } } },
-            .{ .prim = .{ .smoke = .{ .grow = 0.50, .warp = 0.62, .lumps = 3, .thin = 0.65, .rise = 0.20 } }, .op = .add, .weight = 0.52 },
+            .{ .prim = .{ .chain_rune = .{ .links = 5, .thick = 0.068, .ring = 0.76, .runes = 8 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.2, .width = 0.40, .hole = 0.22 } }, .op = .add, .weight = 0.42 },
+        } },
+        .{ .name = "wither_hourglass", .toon = true, .layers = .{
+            .{ .prim = .{ .mirror_hex = .{ .facets = 4, .size = 0.74, .rays = 2, .bevel = 0.020 } } },
+            .{ .prim = .{ .mirror_hex = .{ .facets = 4, .size = 0.56, .rays = 0, .bevel = 0.016 } }, .op = .max, .rot = 0.7854, .weight = 0.70 },
         } },
         .{ .name = "spirit_fire_zone", .toon = true, .layers = .{
-            .{ .prim = .{ .crack = .{ .scale = 6, .radial = 8, .web = 0.64, .width = 0.028, .reach = 0.94 } } },
-            .{ .prim = .{ .star_glyph = .{ .points = 6, .inner = 0.24, .outer = 0.86, .halo = 0.48 } }, .op = .add, .scale = 0.75, .weight = 0.58 },
+            .{ .prim = .{ .ring = .{ .r = 0.92, .w = 0.028, .breaks = 0.04, .ticks = 12, .tick_len = 0.07, .inner = 0.62 } } },
+            .{ .prim = .{ .mirror_hex = .{ .facets = 3, .size = 0.86, .rays = 3, .bevel = 0.022 } }, .op = .max, .weight = 0.85 },
+            .{ .prim = .{ .mirror_hex = .{ .facets = 3, .size = 0.86, .rays = 0, .bevel = 0.018 } }, .op = .max, .rot = 1.0472, .weight = 0.62 },
+        } },
+        .{ .name = "spirit_pillar", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.032, .streaks = 16, .base = 0.62, .film = 0.24 } } },
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 6, .ny = 2, .sharp = 2.8, .width = 0.06 } }, .op = .add, .weight = 0.46 },
+        } },
+        .{ .name = "spirit_flame", .toon = true, .layers = .{
+            .{ .prim = .{ .fox_flame = .{ .tails = 3, .curl = 0.48, .spread = 0.68, .core = 0.36 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.0, .breakup = 0.42, .wisps = 6, .squash = 1.25 } }, .op = .add, .weight = 0.45 },
         } },
         .{ .name = "ascended_sandstorm", .tile_u = true, .toon = true, .layers = .{
-            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.04, .streaks = 14, .base = 0.66, .film = 0.28 } } },
-            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.2, .width = 0.48, .hole = 0.20, .fibres = 16 } }, .op = .add, .weight = 0.50 },
+            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.038, .streaks = 16, .base = 0.68, .film = 0.28 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.6, .width = 0.46, .hole = 0.18, .fibres = 16 } }, .op = .add, .weight = 0.54 },
+        } },
+        .{ .name = "ascended_seal", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.92, .w = 0.032, .breaks = 0.14, .ticks = 12, .tick_len = 0.10, .inner = 0.62 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.44, .w = 0.022, .breaks = 0.22, .ticks = 6, .tick_len = 0.08, .inner = 0.22 } }, .op = .max, .weight = 0.75 },
+            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.4, .width = 0.28, .hole = 0.24, .fibres = 14 } }, .op = .max, .weight = 0.48 },
+        } },
+        .{ .name = "desert_smoke", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.58, .warp = 0.64, .lumps = 4, .thin = 0.66, .rise = 0.24 } } },
+        } },
+        .{ .name = "sand_splinter", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 5, .sharp = 0.78, .chip = 0.34, .long = 1.22 } } },
         } },
         .{ .name = "desert_haze", .tile = true, .layers = .{
             .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 6, .ny = 4, .sharp = 2.4, .width = 0.065 } } },
         } },
-        .{ .name = "reaper_cleave", .toon = true, .layers = .{
-            .{ .prim = .{ .crescent = .{ .span = 1.18, .radius = 0.86, .thick = 0.30, .lead = 0.64, .hollow = 0.38, .trail = 0.55 } } },
-            .{ .prim = .{ .crack = .{ .scale = 4, .radial = 5, .web = 0.50, .width = 0.024, .reach = 0.85 } }, .op = .add, .weight = 0.45 },
-        } },
-        .{ .name = "soul_hit", .toon = true, .layers = .{
-            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.22, .outer = 0.88, .halo = 0.55 } } },
-            .{ .prim = .{ .smoke = .{ .grow = 0.45, .warp = 0.55, .lumps = 3, .thin = 0.68, .rise = 0.25 } }, .op = .add, .weight = 0.48 },
-        } },
     },
-    .signature = .{
-        .{ .pt = .chest, .tex = "siphon_rune", .count = 1, .orbit_r = 0.80, .up = 0.36, .speed = 1.2, .size = 0.34, .spin = 0.9, .col = .b, .toon = true },
-        .{ .pt = .ground, .tex = "ascended_sandstorm", .shell_kind = .ring_band, .orbit_r = 0.0, .up = 0.07, .speed = 1.1, .size = 0.46, .spin = 1.3, .col = .b, .ink = true, .toon = true },
+    .signature = .{},
+    .live_vfx = .{
+        // Q primed weapon glow & purple spirit flames on axe head
+        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .weapon_tip, .r = 0.28, .spin = 2.8, .tex = "soul_hit", .col = .a, .col2 = .c, .k = 1.15, .a = 0.82, .toon = true },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .weapon_tip, .r = 0.28, .emit_pk = .flame, .tex = "spirit_flame", .col = .a, .pal2 = .magenta, .k = 1.15, .a = 0.84, .emit_rate = 20, .emit_size = 0.22, .emit_up = 0.9, .emit_speed = 0.6, .emit_life = .{ 0.16, 0.30 } },
+        // W ongoing Wither debuff on marked enemy: subtle golden ground diamond, falling golden sand streaks, dark-purple mist
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 1.0, .pt = .ground, .decal_kind = .disc, .r = 0.92, .spin = 0.9, .tex = "wither_hourglass", .pal = .sand, .pal2 = .gold, .k = 0.88, .a = 0.60, .toon = true },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 1.0, .pt = .chest, .up = 0.65, .r = 0.95, .emit_pk = .spark, .pal = .gold, .pal2 = .sand, .k = 1.15, .a = 0.86, .emit_rate = 24, .emit_size = 0.06, .emit_stretch = 0.055, .emit_up = -1.8, .emit_grav = 4.2, .emit_speed = 0.45, .emit_spread = 0.35, .emit_life = .{ 0.34, 0.56 } },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 1.0, .pt = .ground, .up = 0.55, .r = 0.75, .emit_pk = .smoke, .tex = "desert_smoke", .col = .d, .pal2 = .shadow, .add = 0.0, .k = 0.55, .a = 0.78, .emit_rate = 14, .emit_size = 0.34, .emit_up = 0.8, .emit_speed = 0.5, .emit_life = .{ 0.36, 0.62 } },
+        // R ongoing Ascended form: 1.35x scale, dark shadow-purple body tint, rising dark shadow smoke & violet flames
+        .{ .when_dyn_f_pos = 4, .body_scale = 1.35, .body_tint_pal = .shadow, .body_glow = 0.35, .pt = .chest, .r = 1.25, .emit_pk = .smoke, .tex = "desert_smoke", .col = .d, .pal2 = .shadow, .add = 0.0, .k = 0.48, .a = 0.86, .emit_rate = 24, .emit_size = 0.46, .emit_up = 2.0, .emit_speed = 0.9, .emit_life = .{ 0.40, 0.75 } },
+        .{ .when_dyn_f_pos = 4, .pt = .chest, .r = 1.15, .emit_pk = .flame, .tex = "spirit_flame", .col = .a, .pal2 = .magenta, .k = 1.15, .a = 0.82, .emit_rate = 20, .emit_size = 0.32, .emit_up = 2.6, .emit_speed = 1.2, .emit_life = .{ 0.32, 0.62 } },
     },
     .skills = .{
-        // Q - Siphoning Strike
+        // Q: Siphoning Strike — golden ring prime on cast, overhead cleave + black smoke & sharp blue-violet burst on impact
         .{
             .cast = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.64, .dur = 0.18, .tex = "siphon_rune", .col = .b, .col2 = .c, .k = 1.02, .a = 0.78, .toon = true },
+                .{ .what = .sprite, .pt = .weapon_tip, .r = 0.56, .dur = 0.22, .tex = "siphon_rune", .pal = .gold, .col2 = .c, .k = 1.20, .a = 0.90, .toon = true },
+                .{ .what = .halo, .pt = .weapon_tip, .r = 0.48, .dur = 0.20, .pal = .gold, .k = 1.15 },
             },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.55, .h = 0.44, .tilt = 0.58, .dur = 0.26, .tex = "reaper_cleave", .mask = "desert_haze", .distort = true, .col = .b, .col2 = .c, .k = 1.05, .a = 0.84, .ink = true, .toon = true, .ramp = .strike },
-                .{ .what = .emit, .pk = .smoke, .pt = .grip, .count = 10, .fwd = 1.2, .speed = .{ 2.2, 5.0 }, .jitter = 0.42, .s0 = 0.24, .tex = "siphon_rune", .col = .b, .col2 = .c, .k = 0.98, .a = 0.74 },
+            .release = .{},
+            .area = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .fwd = 0.40, .up = 0.22, .r = 1.80, .h = 0.42, .half = 1.10, .tilt = 0.25, .roll = 1.32, .dur = 0.20, .tex = "reaper_cleave", .mask = "desert_haze", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .c, .k = 1.18, .a = 0.86, .ramp = .strike, .shake = 0.20 },
             },
             .on_hit = .{
-                .{ .what = .sprite, .pt = .chest, .r = 1.18, .dur = 0.28, .tex = "soul_hit", .col = .b, .col2 = .c, .k = 1.05, .a = 0.82, .toon = true },
+                .{ .what = .emit, .pk = .smoke, .pt = .chest, .count = 14, .speed = .{ 1.0, 2.8 }, .jitter = 0.45, .s0 = 0.44, .s1 = 0.78, .add = 0, .life = .{ 0.36, 0.64 }, .tex = "desert_smoke", .col = .d, .pal2 = .shadow, .k = 0.40, .a = 0.92, .ramp = .smoke },
+                .{ .what = .sprite, .pt = .chest, .r = 1.15, .dur = 0.22, .tex = "soul_hit", .pal = .storm, .col2 = .a, .k = 1.25, .a = 0.92, .toon = true },
+                .{ .what = .halo, .pt = .chest, .r = 0.95, .dur = 0.20, .col = .a, .k = 1.15 },
+                .{ .what = .flash, .pt = .chest, .r = 0.72, .dur = 0.14, .col = .a, .k = 1.20, .a = 0.82 },
+                .{ .what = .emit, .at = 0.01, .pk = .spark, .pt = .chest, .count = 10, .speed = .{ 2.8, 5.6 }, .jitter = 0.28, .s0 = 0.14, .s1 = 0.04, .stretch = 0.06, .life = .{ 0.16, 0.30 }, .pal = .storm, .col2 = .c, .k = 1.20, .a = 0.88 },
             },
         },
-        // W - Wither
+        // W: Wither — sharp 4-point dark-core star over head on cast, dark violet star + shackle ground mark at target
         .{
             .cast = .{
-                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.15, .h = 0.55, .dur = 0.35, .tex = "wither_shackle", .col = .b, .col2 = .d, .k = 0.98, .a = 0.78, .ink = true, .toon = true, .spin = 1.8 },
+                .{ .what = .sprite, .pt = .head, .up = 0.15, .r = 0.82, .dur = 0.22, .tex = "soul_hit", .col = .a, .col2 = .c, .k = 1.22, .a = 0.92, .toon = true },
+                .{ .what = .flash, .pt = .head, .up = 0.15, .r = 0.26, .dur = 0.18, .col = .d, .add = 0, .k = 0.35, .a = 0.90 },
+                .{ .what = .halo, .pt = .head, .up = 0.15, .r = 0.52, .dur = 0.20, .col = .a, .k = 1.10 },
             },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 0.85, .h = 2.6, .fwd = 1.6, .dur = 0.42, .tex = "wither_shackle", .mask = "desert_haze", .distort = true, .col = .b, .col2 = .d, .k = 0.96, .a = 0.78, .ink = true, .toon = true },
-                .{ .what = .emit, .pk = .smoke, .count = 10, .fwd = 1.6, .speed = .{ 1.8, 4.2 }, .jitter = 0.44, .s0 = 0.26, .tex = "wither_shackle", .col = .b, .col2 = .d, .k = 0.94, .a = 0.72 },
-            },
-        },
-        // E - Spirit Fire
-        .{
-            .cast = .{
-                .{ .what = .stamp, .r = 2.1, .fwd = 1.8, .dur = 0.32, .tex = "spirit_fire_zone", .col = .b, .k = 0.98, .a = 0.74, .toon = true, .ramp = .mark },
-            },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .pillar, .r = 1.35, .h = 3.2, .fwd = 1.8, .dur = 0.38, .tex = "ascended_sandstorm", .mask = "desert_haze", .distort = true, .col = .b, .col2 = .c, .k = 1.04, .a = 0.80, .ink = true, .toon = true },
-            },
-            .field = .{ .tex = "ascended_sandstorm", .mask = "desert_haze", .shell_kind = .ring_band, .ground_tex = "spirit_fire_zone", .h = 1.8, .spin = 1.1, .scroll = .{ 0.9, 0.3 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .c },
+            .release = .{},
             .area = .{
-                .{ .what = .stamp, .r = 2.2, .dur = 0.90, .tex = "spirit_fire_zone", .col = .b, .k = 0.96, .a = 0.70, .toon = true, .ramp = .mark },
-                .{ .what = .emit, .pk = .flame, .count = 12, .r = 1.9, .speed = .{ 2.2, 5.2 }, .jitter = 0.46, .s0 = 0.24, .tex = "siphon_rune", .col = .b, .col2 = .c, .k = 1.02, .a = 0.76 },
+                .{ .what = .sprite, .pt = .ground, .up = 1.15, .r = 0.92, .dur = 0.24, .tex = "soul_hit", .col = .a, .col2 = .c, .k = 1.22, .a = 0.92, .toon = true },
+                .{ .what = .flash, .pt = .ground, .up = 1.15, .r = 0.30, .dur = 0.20, .col = .d, .add = 0, .k = 0.35, .a = 0.90 },
+                .{ .what = .stamp, .pt = .ground, .r = 0.90, .dur = 0.30, .tex = "wither_shackle", .col = .a, .col2 = .d, .k = 0.95, .a = 0.62, .toon = true },
+                .{ .what = .emit, .at = 0.02, .pk = .smoke, .pt = .ground, .up = 0.85, .count = 10, .speed = .{ 0.8, 2.2 }, .jitter = 0.40, .s0 = 0.32, .s1 = 0.54, .add = 0, .life = .{ 0.32, 0.56 }, .tex = "desert_smoke", .col = .d, .pal2 = .shadow, .k = 0.45, .a = 0.84, .ramp = .smoke },
             },
+            .on_hit = .{},
         },
-        // R - Fury of the Sands
+        // E: Spirit Fire — slender blue-violet vertical beams + fiery orange outer ring & translucent Shuriman sigil zone
         .{
             .cast = .{
-                .{ .what = .shell, .shell_kind = .tornado, .pt = .ground, .r = 1.95, .h = 3.4, .dur = 0.58, .tex = "ascended_sandstorm", .mask = "desert_haze", .distort = true, .col = .b, .col2 = .c, .k = 1.06, .a = 0.80, .ink = true, .toon = true, .spin = 2.8 },
+                .{ .what = .halo, .pt = .chest, .r = 0.72, .dur = 0.22, .pal = .storm, .k = 1.15 },
+                .{ .what = .emit, .pk = .spark, .pt = .ground, .count = 10, .speed = .{ 2.0, 4.0 }, .jitter = 0.40, .s0 = 0.12, .s1 = 0.04, .pal = .storm, .col2 = .a, .k = 1.15, .a = 0.82 },
             },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 2.15, .h = 2.8, .dur = 0.55, .tex = "ascended_sandstorm", .mask = "desert_haze", .distort = true, .col = .b, .col2 = .c, .k = 1.02, .a = 0.76, .ink = true, .toon = true },
-                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 2.0, .h = 0.75, .dur = 0.48, .tex = "siphon_rune", .col = .b, .col2 = .c, .k = 1.04, .a = 0.78, .ink = true, .toon = true, .spin = 2.0 },
-                .{ .what = .shock, .r = 3.4, .dur = 0.36, .col = .b, .k = 1.05, .a = 0.76, .shake = 0.34 },
-            },
+            .release = .{},
+            .field = .{ .tex = "spirit_fire_zone", .shell_kind = null, .ground_tex = "spirit_fire_zone", .ground_col = .a, .ground_a = 0.46, .ground_add = 0.14, .ink_ground = true, .spin = 0.08, .toon = true, .col = .a, .col2 = .d, .k = 0.92, .perimeter_ring = true, .ring_pal = .flame, .ring_w = 0.12, .ring_a = 0.86, .emit_tex = "spirit_flame", .emit_col = .a, .emit_size = 0.28, .emit_add = 0.85 },
             .area = .{
-                .{ .what = .stamp, .r = 2.2, .dur = 0.95, .tex = "spirit_fire_zone", .col = .b, .k = 0.96, .a = 0.70, .toon = true, .ramp = .mark },
+                .{ .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 0.34, .h = 6.2, .dur = 0.34, .tex = "spirit_pillar", .mask = "desert_haze", .distort = true, .toon = true, .pal = .storm, .col2 = .a, .k = 1.20, .a = 0.84, .ramp = .strike },
+                .{ .what = .shell, .shell_kind = .pillar, .pt = .ground, .radial = true, .count = 3, .ring_r = 0.55, .r = 0.16, .h = 5.6, .dur = 0.32, .tex = "spirit_pillar", .mask = "desert_haze", .distort = true, .toon = true, .col = .a, .col2 = .c, .k = 1.18, .a = 0.78, .ramp = .strike },
+                .{ .what = .flash, .pt = .ground, .up = 0.35, .r = 1.25, .dur = 0.20, .pal = .storm, .k = 1.20, .a = 0.82 },
+                .{ .what = .emit, .pk = .spark, .pt = .ground, .count = 12, .speed = .{ 1.5, 3.8 }, .up_vel = 8.5, .jitter = 0.45, .s0 = 0.18, .s1 = 0.05, .stretch = 0.08, .life = .{ 0.20, 0.36 }, .pal = .storm, .col2 = .c, .k = 1.20, .a = 0.88 },
+                .{ .what = .shock, .at = 0.02, .r = 0, .r_mul = 1.0, .dur = 0.34, .pal = .flame, .k = 1.15, .a = 0.85 },
+                .{ .what = .light, .pt = .ground, .up = 1.2, .r = 5.5, .dur = 0.34, .col = .a, .k = 1.10 },
+            },
+            .on_hit = .{
+                .{ .what = .emit, .pk = .spark, .pt = .chest, .count = 4, .speed = .{ 0.8, 2.0 }, .jitter = 0.25, .s0 = 0.12, .s1 = 0.04, .life = .{ 0.14, 0.24 }, .pal = .flame, .col2 = .a, .k = 0.95, .a = 0.65 },
+            },
+        },
+        // R: Fury of the Sands — slender magenta sky beam, translucent violet vortex, ascended 1.35x shadow-armored aura
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 0.30, .h = 14.0, .dur = 0.36, .tex = "spirit_pillar", .pal = .magenta, .col2 = .a, .k = 1.25, .a = 0.88, .toon = true, .ramp = .strike },
+                .{ .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 0.11, .h = 14.0, .dur = 0.30, .tex = "spirit_pillar", .col = .c, .k = 1.40, .a = 0.90, .toon = true, .ramp = .strike },
+                .{ .what = .sprite, .pt = .chest, .r = 1.05, .dur = 0.24, .tex = "soul_hit", .pal = .magenta, .col2 = .c, .k = 1.20, .a = 0.86, .toon = true },
+                .{ .what = .shell, .at = 0.04, .shell_kind = .tornado, .pt = .ground, .r = 1.10, .h = 2.1, .dur = 0.38, .tex = "ascended_sandstorm", .mask = "desert_haze", .distort = true, .toon = true, .col = .a, .col2 = .d, .k = 0.95, .a = 0.65, .spin = 4.2 },
+                .{ .what = .light, .pt = .chest, .r = 6.0, .dur = 0.44, .pal = .magenta, .k = 1.15 },
+            },
+            .release = .{},
+            .field = .{ .tex = "ascended_seal", .shell_kind = null, .ground_tex = "ascended_seal", .ground_pal = .shadow, .ground_a = 0.56, .ground_add = 0.18, .ink_ground = true, .spin = 0.55, .toon = true, .col = .a, .pal2 = .magenta, .k = 0.95, .perimeter_ring = true, .ring_col = .a, .ring_w = 0.09, .ring_a = 0.78, .emit_tex = "spirit_flame", .emit_col = .a, .emit_size = 0.26, .emit_add = 0.85 },
+            .area = .{
+                .{ .what = .shock, .at = 0.02, .r = 0, .r_mul = 1.0, .dur = 0.34, .col = .a, .k = 1.05, .a = 0.78, .shake = 0.28 },
+                .{ .what = .emit, .at = 0.03, .pk = .smoke, .radial = true, .count = 14, .r = 1.2, .speed = .{ 1.8, 4.2 }, .up_vel = 1.4, .s0 = 0.38, .s1 = 0.62, .add = 0, .life = .{ 0.40, 0.70 }, .tex = "desert_smoke", .col = .d, .pal2 = .shadow, .k = 0.45, .a = 0.86, .ramp = .smoke },
+            },
+            .on_hit = .{
+                .{ .what = .emit, .pk = .spark, .pt = .chest, .count = 4, .speed = .{ 0.8, 1.8 }, .jitter = 0.24, .s0 = 0.11, .s1 = 0.04, .life = .{ 0.14, 0.24 }, .col = .a, .pal2 = .magenta, .k = 0.95, .a = 0.60 },
             },
         },
     },
-    .hit = .{ .tex = "soul_hit", .slash_tex = "reaper_cleave", .scale = 1.12, .toon = true, .col = .b },
+    .hit = .{ .tex = "soul_hit", .slash_tex = "reaper_cleave", .scale = 0.58, .k = 0.95, .toon = true, .col = .a },
 }

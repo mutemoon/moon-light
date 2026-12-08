@@ -1,80 +1,206 @@
 .{
-    .accent = .ice,
+    .primary = .blood,
+    .accent = .void_c,
+    .dash_afterimage = false,
     .textures = .{
         .{ .name = "reaper_scythe", .toon = true, .layers = .{
-            .{ .prim = .{ .crescent = .{ .span = 1.42, .radius = 0.90, .thick = 0.36, .lead = 0.78, .hollow = 0.40, .fibres = 15 } } },
-            .{ .prim = .{ .swing = .{ .fibres = 14, .edge = 0.14, .reach = 0.88, .ragged = 0.25 } }, .op = .add, .rot = 0.40, .weight = 0.52 },
+            .{ .prim = .{ .crescent = .{ .span = 1.44, .radius = 0.90, .thick = 0.36, .lead = 0.78, .hollow = 0.40, .fibres = 16 } } },
+            .{ .prim = .{ .swing = .{ .fibres = 14, .edge = 0.14, .reach = 0.88, .ragged = 0.26 } }, .op = .add, .rot = 0.40, .weight = 0.54 },
         } },
         .{ .name = "blade_reach", .toon = true, .layers = .{
-            .{ .prim = .{ .streak = .{ .width = 0.32, .head = 0.18, .tail = 1.80, .fibres = 16, .split = 0.30 } } },
-            .{ .prim = .{ .crescent = .{ .span = 1.05, .radius = 0.82, .thick = 0.24, .lead = 0.62, .fibres = 12 } }, .op = .add, .scale = 0.75, .weight = 0.48 },
+            .{ .prim = .{ .streak = .{ .width = 0.32, .head = 0.18, .tail = 1.85, .fibres = 16, .split = 0.28 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.08, .radius = 0.84, .thick = 0.26, .lead = 0.64, .fibres = 12 } }, .op = .add, .scale = 0.76, .weight = 0.50 },
+        } },
+        .{ .name = "reach_slash", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.18, .head = 0.08, .tail = 1.35, .fibres = 14, .split = 0.18 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.4, .breakup = 0.25, .wisps = 4, .squash = 3.2 } }, .op = .add, .weight = 0.56 },
         } },
         .{ .name = "shadow_shroud", .tile_u = true, .toon = true, .layers = .{
-            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.03, .streaks = 16, .base = 0.78, .film = 0.30 } } },
+            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.034, .streaks = 16, .base = 0.76, .film = 0.28 } } },
             .{ .prim = .{ .shuriken = .{ .blades = 3, .spin_blur = 0.45, .bore = 0.18, .span = 0.86 } }, .op = .add, .rot = 0.25, .weight = 0.50 },
         } },
         .{ .name = "umbral_seal", .toon = true, .layers = .{
-            .{ .prim = .{ .void_eye = .{ .size = 0.78, .pupil_w = 0.08, .lashes = 8, .iris = 0.26 } } },
-            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.05, .breaks = 0.22, .ticks = 8, .tick_len = 0.13 } }, .op = .max },
+            .{ .prim = .{ .ring = .{ .r = 0.86, .w = 0.036, .breaks = 0.30, .ticks = 6, .tick_len = 0.10 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.0, .width = 0.35, .hole = 0.32, .fibres = 12 } }, .op = .add, .scale = 0.88, .weight = 0.42 },
+        } },
+        .{ .name = "darkin_crack", .toon = true, .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 5.6, .radial = 8, .web = 0.68, .width = 0.030, .reach = 0.95 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.92, .short = 0.38, .width = 0.08, .jag = 0.38 } }, .op = .add, .weight = 0.58 },
+        } },
+        .{ .name = "scythe_burst", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 7, .long = 0.94, .short = 0.38, .width = 0.08, .core = 0.24, .jag = 0.40 } } },
+        } },
+        .{ .name = "shadow_mist", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.58, .warp = 0.70, .lumps = 5, .thin = 0.62, .rise = 0.24 } } },
+        } },
+        .{ .name = "reap_splinter", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.88, .chip = 0.22, .long = 1.32 } } },
         } },
         .{ .name = "ink_mask", .tile = true, .layers = .{
-            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 9, .ny = 3, .sharp = 2.9, .width = 0.045 } } },
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 9, .ny = 3, .sharp = 2.9, .width = 0.048 } } },
         } },
         .{ .name = "scythe_hit", .toon = true, .layers = .{
-            .{ .prim = .{ .crescent = .{ .span = 1.18, .radius = 0.84, .thick = 0.30, .fibres = 14 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.20, .radius = 0.84, .thick = 0.30, .fibres = 14 } } },
             .{ .prim = .{ .void_eye = .{ .size = 0.60, .pupil_w = 0.09, .lashes = 6, .iris = 0.24 } }, .op = .add, .rot = 0.30, .weight = 0.50 },
         } },
+        .{ .name = "umbral_eye", .toon = true, .layers = .{
+            .{ .prim = .{ .void_eye = .{ .size = 0.84, .pupil_w = 0.12, .lashes = 10, .iris = 0.36 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.6, .breakup = 0.22, .wisps = 4 } }, .op = .add, .weight = 0.72 },
+        } },
+        .{ .name = "e_core_orb", .toon = true, .layers = .{
+            .{ .prim = .{ .glow = .{ .power = 2.1, .breakup = 0.16, .wisps = 4 } } },
+            .{ .prim = .{ .glow = .{ .power = 3.4, .breakup = 0.08, .wisps = 2 } }, .op = .add, .scale = 0.55, .weight = 0.78 },
+        } },
     },
-    .signature = .{
-        .{ .pt = .grip, .tex = "reaper_scythe", .count = 1, .orbit_r = 0.48, .up = 0.16, .speed = 2.5, .size = 0.32, .spin = 2.4, .col = .b, .toon = true },
-        .{ .pt = .chest, .tex = "umbral_seal", .count = 1, .orbit_r = 0.66, .up = 0.30, .speed = 1.4, .size = 0.26, .spin = 0.9, .col = .d, .toon = true },
+    .signature = .{},
+    .live_vfx = .{
+        // E Shadow Step active: shadow-wraith tint/fade, wall submerge, glowing cyan chest core, wall-edge exit orb, dark shadow shroud & mist
+        .{ .when_dyn_f_pos = 0, .body_tint_pal = .shadow, .body_fade = 0.32, .wall_submerge_y = -0.55, .pt = .chest, .fwd = 0.10, .r = 0.36, .tex = "e_core_orb", .pal = .ice, .pal2 = .aqua, .k = 1.65, .a = 0.96, .spin = 1.2, .toon = true },
+        .{ .when_dyn_f_pos = 0, .wall_edge_orb = true, .r = 0.42, .tex = "e_core_orb", .pal = .ice, .pal2 = .aqua, .k = 1.65, .a = 0.95, .spin = 1.4, .toon = true },
+        .{ .when_dyn_f_pos = 0, .pt = .ground, .up = 0.10, .shell_kind = .pillar, .r = 0.52, .h = 1.75, .spin = 2.0, .tex = "shadow_shroud", .mask = "ink_mask", .distort = true, .ink = true, .toon = true, .pal = .shadow, .pal2 = .violet, .k = 0.95, .a = 0.48, .add = 0.0 },
+        .{ .when_dyn_f_pos = 0, .pt = .chest, .up = 0.15, .r = 0.68, .tex = "shadow_mist", .pal = .shadow, .pal2 = .violet, .k = 0.95, .a = 0.72, .add = 0.0, .emit_pk = .smoke, .emit_rate = 32, .emit_size = 0.46, .emit_speed = 1.4, .emit_spread = 0.78, .emit_up = 0.85, .emit_life = .{ 0.28, 0.54 } },
+        .{ .when_dyn_f_pos = 0, .pt = .chest, .r = 0.30, .a = 0.0, .afterimage_pal = .shadow },
+        .{ .when_dyn_f_pos = 0, .pt = .ground, .decal_kind = .ring, .r = 0.68, .h = 0.05, .pal = .ice, .k = 0.85, .a = 0.28 },
+        // R Umbral Trespass Infest: hide Kayn body, vertical crimson-dark aura pillar, blazing fiery eye on sculpted scythe hub & rising smoke
+        .{ .when_dyn_f_pos = 5, .hide_body = true },
+        .{ .when_dyn_f_pos = 5, .pt = .ground, .shell_kind = .pillar, .r = 0.88, .h = 4.40, .spin = 2.2, .tex = "shadow_shroud", .mask = "ink_mask", .distort = true, .ink = false, .toon = true, .pal = .blood, .pal2 = .flame, .k = 1.48, .a = 0.62 },
+        .{ .when_dyn_f_pos = 5, .pt = .ground, .up = 4.62, .r = 0.85, .fixed_rot = 0.0, .tex = "umbral_eye", .pal = .flame, .pal2 = .gold, .k = 1.75, .a = 0.98, .toon = true },
+        .{ .when_dyn_f_pos = 5, .pt = .chest, .r = 0.85, .tex = "shadow_mist", .pal = .blood, .pal2 = .flame, .k = 1.15, .a = 0.72, .add = 0.0, .emit_pk = .smoke, .emit_rate = 36, .emit_size = 0.52, .emit_speed = 1.4, .emit_up = 2.0, .emit_life = .{ 0.30, 0.58 } },
+        // R Passive Mark on recently damaged enemy heroes (3.15s)
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 77.0, .pt = .ground, .up = 0.10, .decal_kind = .disc, .r = 0.78, .tex = "umbral_seal", .pal = .shadow, .pal2 = .ice, .k = 0.85, .a = 0.42, .spin = 1.6, .toon = true },
     },
     .skills = .{
+        // Q: Reaping Slash — fiery takeoff burst -> crimson dash slash (v1) -> 360-deg sweeping scythe spin (v2)
         .{
             .cast = .{
-                .{ .what = .afterimage, .after_count = 2, .dur = 0.28, .col = .b },
+                .{ .what = .sprite, .pt = .ground, .up = 0.35, .r = 1.45, .dur = 0.22, .tex = "scythe_burst", .pal = .flame, .pal2 = .gold, .k = 1.65, .a = 0.95, .toon = true, .ramp = .strike },
+                .{ .what = .flash, .pt = .ground, .up = 0.30, .r = 1.25, .dur = 0.15, .pal = .gold, .k = 1.45 },
+                .{ .what = .emit, .pk = .smoke, .pt = .ground, .up = 0.35, .count = 8, .speed = .{ 1.5, 3.5 }, .s0 = 0.30, .s1 = 0.56, .add = 0, .tex = "shadow_mist", .pal = .shadow, .pal2 = .blood, .k = 0.90, .a = 0.72, .ramp = .smoke },
             },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.95, .h = 0.48, .dur = 0.26, .tex = "reaper_scythe", .mask = "ink_mask", .distort = true, .col = .b, .col2 = .d, .k = 1.04, .a = 0.82, .ink = true, .toon = true, .spin = 4.2, .ramp = .strike },
-            },
+            .release = .{},
             .area = .{
-                .{ .what = .stamp, .r = 1.75, .dur = 0.55, .tex = "reaper_scythe", .col = .b, .col2 = .d, .k = 0.98, .a = 0.68, .toon = true, .ramp = .mark },
+                // Variant 1: Dash forward slash wake
+                .{ .what = .shell, .when_variant = 1, .shell_kind = .blade, .pt = .chest, .up = -0.10, .fwd = 0.4, .r = 2.05, .h = 0.42, .half = 0.95, .tilt = 0.25, .dur = 0.26, .tex = "reaper_scythe", .mask = "ink_mask", .distort = true, .ink = true, .toon = true, .pal = .flame, .pal2 = .blood, .k = 1.55, .a = 0.92, .ramp = .strike },
+                .{ .what = .shell, .when_variant = 1, .at = 0.02, .shell_kind = .blade, .pt = .chest, .up = -0.06, .fwd = 0.5, .r = 2.10, .h = 0.22, .half = 0.75, .tilt = 0.20, .dur = 0.22, .tex = "reaper_scythe", .toon = true, .pal = .gold, .pal2 = .flame, .k = 1.65, .a = 0.88, .ramp = .strike },
+                .{ .what = .emit, .when_variant = 1, .pk = .spark, .pt = .chest, .fwd = 1.2, .count = 12, .speed = .{ 3.0, 6.8 }, .spread = 0.6, .s0 = 0.24, .pal = .flame, .pal2 = .blood, .k = 1.40, .a = 0.92, .tex = "reap_splinter" },
+                // Variant 2: Full 360-deg Reaping Slash spin cleave at landing
+                .{ .what = .shell, .when_variant = 2, .shell_kind = .blade, .pt = .chest, .up = -0.15, .r = 3.20, .h = 0.48, .half = 3.05, .tilt = 0.14, .dur = 0.30, .tex = "reaper_scythe", .mask = "ink_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .d, .k = 1.32, .a = 0.94, .spin = 6.2, .ramp = .strike },
+                .{ .what = .shell, .when_variant = 2, .at = 0.01, .shell_kind = .blade, .pt = .chest, .up = -0.12, .r = 3.26, .h = 0.24, .half = 2.05, .tilt = 0.12, .dur = 0.24, .tex = "reaper_scythe", .toon = true, .pal = .gold, .col2 = .a, .k = 1.58, .a = 0.90, .spin = 6.5, .ramp = .strike },
+                .{ .what = .stamp, .when_variant = 2, .dk = .ring, .r = 3.15, .dur = 0.38, .col = .c, .col2 = .a, .k = 0.85, .a = 0.32, .add = 1, .height = 0.04 },
+                .{ .what = .emit, .when_variant = 2, .at = 0.02, .pk = .sliver, .radial = true, .count = 16, .speed = .{ 3.5, 7.5 }, .s0 = 0.22, .tex = "reap_splinter", .col = .a, .col2 = .d, .k = 1.25, .a = 0.88 },
+                .{ .what = .light, .when_variant = 2, .pt = .ground, .up = 0.6, .r = 5.2, .dur = 0.28, .col = .a, .k = 1.24 },
+            },
+            .on_hit = .{
+                .{ .what = .emit, .pk = .spark, .pt = .chest, .count = 8, .speed = .{ 2.5, 5.5 }, .s0 = 0.20, .tex = "reap_splinter", .pal = .flame, .pal2 = .blood, .k = 1.45, .a = 0.92 },
+                .{ .what = .flash, .pt = .chest, .r = 0.55, .dur = 0.12, .pal = .flame, .k = 1.35 },
             },
         },
+        // W: Blade's Reach — 0.55s crimson lane telegraph -> gold rim flash & crimson/shadow slam (v0=7m, v1=9m Blue)
         .{
             .cast = .{
-                .{ .what = .stamp, .r = 1.15, .fwd = 2.2, .dur = 0.24, .tex = "umbral_seal", .col = .b, .k = 0.96, .a = 0.66, .toon = true },
+                .{ .what = .emit, .when_variant = 0, .pk = .spark, .pt = .grip, .count = 8, .speed = .{ 1.5, 3.6 }, .s0 = 0.20, .pal = .flame, .pal2 = .blood, .k = 1.35, .a = 0.88, .tex = "reap_splinter" },
+                .{ .what = .emit, .when_variant = 0, .pk = .smoke, .pt = .ground, .up = 0.35, .count = 6, .speed = .{ 0.8, 2.0 }, .s0 = 0.28, .s1 = 0.52, .add = 0, .tex = "shadow_mist", .pal = .shadow, .pal2 = .ink, .k = 0.85, .a = 0.68, .ramp = .smoke },
+                .{ .what = .afterimage, .when_variant = 1, .hold_dur = 0.55, .dur = 0.55, .pal = .ice, .dark_tint = true, .k = 1.15, .a = 0.84 },
+                .{ .what = .emit, .when_variant = 1, .pk = .smoke, .pt = .chest, .count = 8, .speed = .{ 1.2, 2.8 }, .s0 = 0.30, .s1 = 0.55, .add = 0, .tex = "shadow_mist", .pal = .shadow, .pal2 = .ice, .k = 0.95, .a = 0.72, .ramp = .smoke },
             },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .beam, .pt = .ground, .r = 0.82, .h = 2.5, .fwd = 1.8, .dur = 0.30, .tex = "blade_reach", .mask = "ink_mask", .distort = true, .col = .b, .col2 = .d, .k = 1.06, .a = 0.82, .ink = true, .toon = true, .ramp = .strike },
-            },
+            .release = .{},
             .area = .{
-                .{ .what = .stamp, .r = 1.55, .dur = 0.70, .tex = "blade_reach", .col = .b, .col2 = .d, .k = 0.98, .a = 0.70, .toon = true },
-                .{ .what = .fissure, .r = 1.85, .dur = 0.75, .col = .b, .k = 1.0, .a = 0.72 },
+                // Variant 0: Base & Red Kayn 7m crimson-gold scythe slam
+                .{ .what = .stamp, .when_variant = 0, .dk = .strip, .pt = .ground, .fwd = 3.5, .right = 0.95, .r = 3.5, .h = 0.075, .dur = 0.16, .pal = .gold, .k = 1.65, .a = 0.96, .height = 0.06, .ramp = .strike },
+                .{ .what = .stamp, .when_variant = 0, .dk = .strip, .pt = .ground, .fwd = 3.5, .right = -0.95, .r = 3.5, .h = 0.075, .dur = 0.16, .pal = .gold, .k = 1.65, .a = 0.96, .height = 0.06, .ramp = .strike },
+                .{ .what = .stamp, .when_variant = 0, .dk = .strip, .pt = .ground, .fwd = 0.0, .r = 0.95, .h = 0.075, .rot_rel = 1.5708, .dur = 0.16, .pal = .gold, .k = 1.65, .a = 0.96, .height = 0.06, .ramp = .strike },
+                .{ .what = .stamp, .when_variant = 0, .dk = .strip, .pt = .ground, .fwd = 7.0, .r = 0.95, .h = 0.075, .rot_rel = 1.5708, .dur = 0.16, .pal = .gold, .k = 1.65, .a = 0.96, .height = 0.06, .ramp = .strike },
+                .{ .what = .stamp, .when_variant = 0, .at = 0.05, .dk = .strip, .pt = .ground, .fwd = 3.5, .right = 0.95, .r = 3.5, .h = 0.075, .dur = 0.54, .pal = .blood, .k = 1.25, .a = 0.84, .height = 0.05, .ramp = .mark },
+                .{ .what = .stamp, .when_variant = 0, .at = 0.05, .dk = .strip, .pt = .ground, .fwd = 3.5, .right = -0.95, .r = 3.5, .h = 0.075, .dur = 0.54, .pal = .blood, .k = 1.25, .a = 0.84, .height = 0.05, .ramp = .mark },
+                .{ .what = .stamp, .when_variant = 0, .at = 0.05, .dk = .strip, .pt = .ground, .fwd = 0.0, .r = 0.95, .h = 0.075, .rot_rel = 1.5708, .dur = 0.54, .pal = .blood, .k = 1.25, .a = 0.84, .height = 0.05, .ramp = .mark },
+                .{ .what = .stamp, .when_variant = 0, .at = 0.05, .dk = .strip, .pt = .ground, .fwd = 7.0, .r = 0.95, .h = 0.075, .rot_rel = 1.5708, .dur = 0.54, .pal = .blood, .k = 1.25, .a = 0.84, .height = 0.05, .ramp = .mark },
+                .{ .what = .stamp, .when_variant = 0, .pt = .ground, .fwd = 3.5, .r = 3.5, .h = 0.58, .dur = 0.30, .tex = "blade_reach", .col = .a, .col2 = .d, .k = 1.42, .a = 0.95, .height = 0.07, .ramp = .strike, .shake = 0.28 },
+                .{ .what = .stamp, .when_variant = 0, .at = 0.01, .pt = .ground, .fwd = 3.5, .r = 3.45, .h = 0.26, .dur = 0.22, .tex = "reach_slash", .pal = .flame, .col2 = .a, .k = 1.65, .a = 0.96, .height = 0.08, .ramp = .strike },
+                .{ .what = .stamp, .when_variant = 0, .at = 0.02, .pt = .ground, .fwd = 3.5, .r = 3.4, .h = 0.38, .dur = 0.72, .tex = "blade_reach", .col = .d, .a = 0.68, .add = 0, .height = 0.05, .ramp = .mark },
+                .{ .what = .fissure, .when_variant = 0, .at = 0.02, .fwd = 3.5, .r = 3.2, .h = 0.35, .dur = 0.68, .col = .a, .k = 1.15, .a = 0.78 },
+                .{ .what = .emit, .when_variant = 0, .at = 0.02, .pk = .smoke, .count = 12, .fwd = 3.5, .jitter = 1.6, .flat = true, .speed = .{ 1.2, 3.0 }, .s0 = 0.36, .s1 = 0.70, .add = 0, .tex = "shadow_mist", .pal = .shadow, .pal2 = .ink, .k = 0.82, .a = 0.78, .ramp = .smoke },
+                .{ .what = .emit, .when_variant = 0, .at = 0.02, .pk = .sliver, .count = 10, .fwd = 3.5, .jitter = 1.4, .speed = .{ 2.5, 5.5 }, .s0 = 0.22, .tex = "reap_splinter", .col = .a, .col2 = .d, .k = 1.28, .a = 0.88 },
+                .{ .what = .light, .when_variant = 0, .pt = .ground, .fwd = 3.5, .up = 0.8, .r = 6.5, .dur = 0.32, .col = .a, .k = 1.22 },
+                // Variant 1: Blue Kayn 9m Living Shadow slam
+                .{ .what = .stamp, .when_variant = 1, .dk = .strip, .pt = .ground, .fwd = 4.5, .right = 0.95, .r = 4.5, .h = 0.075, .dur = 0.16, .pal = .moon, .k = 1.60, .a = 0.95, .height = 0.06, .ramp = .strike },
+                .{ .what = .stamp, .when_variant = 1, .dk = .strip, .pt = .ground, .fwd = 4.5, .right = -0.95, .r = 4.5, .h = 0.075, .dur = 0.16, .pal = .moon, .k = 1.60, .a = 0.95, .height = 0.06, .ramp = .strike },
+                .{ .what = .stamp, .when_variant = 1, .dk = .strip, .pt = .ground, .fwd = 0.0, .r = 0.95, .h = 0.075, .rot_rel = 1.5708, .dur = 0.16, .pal = .moon, .k = 1.60, .a = 0.95, .height = 0.06, .ramp = .strike },
+                .{ .what = .stamp, .when_variant = 1, .dk = .strip, .pt = .ground, .fwd = 9.0, .r = 0.95, .h = 0.075, .rot_rel = 1.5708, .dur = 0.16, .pal = .moon, .k = 1.60, .a = 0.95, .height = 0.06, .ramp = .strike },
+                .{ .what = .stamp, .when_variant = 1, .at = 0.05, .dk = .strip, .pt = .ground, .fwd = 4.5, .right = 0.95, .r = 4.5, .h = 0.075, .dur = 0.54, .pal = .ice, .k = 1.30, .a = 0.84, .height = 0.05, .ramp = .mark },
+                .{ .what = .stamp, .when_variant = 1, .at = 0.05, .dk = .strip, .pt = .ground, .fwd = 4.5, .right = -0.95, .r = 4.5, .h = 0.075, .dur = 0.54, .pal = .ice, .k = 1.30, .a = 0.84, .height = 0.05, .ramp = .mark },
+                .{ .what = .stamp, .when_variant = 1, .at = 0.05, .dk = .strip, .pt = .ground, .fwd = 0.0, .r = 0.95, .h = 0.075, .rot_rel = 1.5708, .dur = 0.54, .pal = .ice, .k = 1.30, .a = 0.84, .height = 0.05, .ramp = .mark },
+                .{ .what = .stamp, .when_variant = 1, .at = 0.05, .dk = .strip, .pt = .ground, .fwd = 9.0, .r = 0.95, .h = 0.075, .rot_rel = 1.5708, .dur = 0.54, .pal = .ice, .k = 1.30, .a = 0.84, .height = 0.05, .ramp = .mark },
+                .{ .what = .stamp, .when_variant = 1, .pt = .ground, .fwd = 4.5, .r = 4.5, .h = 0.58, .dur = 0.30, .tex = "blade_reach", .pal = .ice, .pal2 = .shadow, .k = 1.42, .a = 0.94, .height = 0.07, .ramp = .strike, .shake = 0.26 },
+                .{ .what = .stamp, .when_variant = 1, .at = 0.01, .pt = .ground, .fwd = 4.5, .r = 4.45, .h = 0.26, .dur = 0.22, .tex = "reach_slash", .pal = .moon, .pal2 = .ice, .k = 1.60, .a = 0.94, .height = 0.08, .ramp = .strike },
+                .{ .what = .stamp, .when_variant = 1, .at = 0.02, .pt = .ground, .fwd = 4.5, .r = 4.4, .h = 0.38, .dur = 0.70, .tex = "blade_reach", .col = .d, .a = 0.65, .add = 0, .height = 0.05, .ramp = .mark },
+                .{ .what = .fissure, .when_variant = 1, .at = 0.02, .fwd = 4.5, .r = 4.2, .h = 0.35, .dur = 0.66, .pal = .ice, .k = 1.15, .a = 0.76 },
+                .{ .what = .emit, .when_variant = 1, .at = 0.02, .pk = .smoke, .count = 12, .fwd = 4.5, .jitter = 1.8, .flat = true, .speed = .{ 1.2, 3.0 }, .s0 = 0.36, .s1 = 0.70, .add = 0, .tex = "shadow_mist", .pal = .shadow, .pal2 = .ice, .k = 0.90, .a = 0.76, .ramp = .smoke },
+                .{ .what = .emit, .when_variant = 1, .at = 0.02, .pk = .sliver, .count = 10, .fwd = 4.5, .jitter = 1.6, .speed = .{ 2.5, 5.5 }, .s0 = 0.22, .tex = "reap_splinter", .pal = .ice, .pal2 = .aqua, .k = 1.30, .a = 0.88 },
+                .{ .what = .light, .when_variant = 1, .pt = .ground, .fwd = 4.5, .up = 0.8, .r = 7.5, .dur = 0.32, .pal = .ice, .k = 1.22 },
+            },
+            .on_hit = .{
+                .{ .what = .emit, .pk = .spark, .pt = .chest, .count = 8, .speed = .{ 2.2, 5.0 }, .s0 = 0.20, .tex = "reap_splinter", .pal = .gold, .pal2 = .flame, .k = 1.45, .a = 0.92 },
+                .{ .what = .flash, .pt = .chest, .r = 0.55, .dur = 0.14, .pal = .flame, .k = 1.35 },
             },
         },
+        // E: Shadow Step — shadow-wraith transformation, cyan core, wall submerge & wall-edge orb
         .{
             .cast = .{
-                .{ .what = .afterimage, .after_count = 3, .dur = 0.40, .col = .d },
+                .{ .what = .afterimage, .after_count = 3, .dur = 0.40, .pal = .shadow, .dark_tint = true, .k = 1.0, .a = 0.78 },
+                .{ .what = .sprite, .pt = .chest, .r = 0.58, .dur = 0.28, .tex = "e_core_orb", .pal = .ice, .pal2 = .aqua, .k = 1.65, .a = 0.95, .toon = true },
+                .{ .what = .emit, .pk = .smoke, .pt = .chest, .count = 14, .r = 0.9, .speed = .{ 1.6, 3.8 }, .jitter = 0.45, .s0 = 0.34, .s1 = 0.68, .add = 0, .tex = "shadow_mist", .pal = .shadow, .pal2 = .violet, .k = 0.95, .a = 0.78, .ramp = .smoke },
             },
-            .field = .{ .tex = "shadow_shroud", .mask = "ink_mask", .shell_kind = .curtain, .ground_tex = "umbral_seal", .h = 2.1, .spin = 1.2, .scroll = .{ 1.3, 0.4 }, .mscale = 1.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .d },
-            .release = .{
-                .{ .what = .emit, .pk = .smoke, .pt = .chest, .count = 10, .r = 0.95, .speed = .{ 1.6, 4.2 }, .jitter = 0.48, .s0 = 0.26, .tex = "shadow_shroud", .col = .b, .col2 = .d, .k = 0.96, .a = 0.68 },
-            },
+            .release = .{},
         },
+        // R: Umbral Trespass — R1 cyan/shadow vanish & infestation w/ giant 3D scythe -> R2 cyan-white (v2) / crimson (v3) eruption
         .{
             .cast = .{
-                .{ .what = .stamp, .pt = .ground, .r = 1.25, .dur = 0.45, .tex = "umbral_seal", .col = .b, .col2 = .d, .k = 1.02, .a = 0.74, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 1.25, .dur = 0.18, .pal = .ice, .k = 1.60 },
+                .{ .what = .sprite, .pt = .chest, .r = 0.68, .dur = 0.22, .tex = "e_core_orb", .pal = .ice, .pal2 = .moon, .k = 1.55, .a = 0.94, .toon = true },
+                .{ .what = .emit, .pk = .smoke, .pt = .chest, .count = 12, .r = 0.8, .speed = .{ 1.4, 3.6 }, .s0 = 0.34, .s1 = 0.68, .add = 0, .tex = "shadow_mist", .pal = .shadow, .pal2 = .ink, .k = 0.82, .a = 0.84, .ramp = .smoke },
+                .{ .what = .afterimage, .to_dest = true, .after_count = 3, .dur = 0.30, .pal = .shadow, .dark_tint = true, .k = 1.05, .a = 0.78 },
             },
-            .field = .{ .tex = "shadow_shroud", .mask = "ink_mask", .shell_kind = .pillar, .ground_tex = "umbral_seal", .h = 2.8, .spin = 1.8, .scroll = .{ 1.5, 0.5 }, .mscale = 1.9, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .d },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 2.40, .h = 0.48, .tilt = 0.50, .dur = 0.34, .tex = "reaper_scythe", .ink = true, .toon = true, .col = .b, .col2 = .d, .k = 1.08, .a = 0.84, .ramp = .strike, .shake = 0.30 },
-                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 2.25, .h = 0.48, .tilt = -0.52, .rot_rel = 1.57, .at = 0.06, .dur = 0.34, .tex = "reaper_scythe", .ink = true, .toon = true, .col = .c, .col2 = .b, .k = 1.06, .a = 0.80, .ramp = .strike },
+            .field = .{
+                .tex = "shadow_shroud", .mask = "ink_mask", .shell_kind = .pillar, .h = 3.80, .wall_a = 0.36, .spin = 1.8, .ink = false,
+                .ground_tex = "umbral_seal", .ground_a = 0.55, .perimeter_ring = true, .ring_w = 0.08, .ring_a = 0.72, .ring_pal = .blood,
+                .pal = .blood, .pal2 = .shadow, .k = 1.50, .ink_ground = true, .emit_tex = "shadow_mist", .emit_pal = .blood, .toon = true, .respect_radius = true,
+                .center_prop = .scythe, .center_prop_scale = 1.38, .center_up = 1.75, .center_prop_tilt = 0.12, .center_prop_tilt_end = -0.20, .center_prop_bob = 0.06, .center_prop_spin = 0.08,
             },
+            .release = .{},
             .area = .{
-                .{ .what = .stamp, .r = 1.9, .dur = 0.85, .tex = "umbral_seal", .col = .b, .col2 = .d, .k = 1.0, .a = 0.72, .toon = true, .ramp = .mark },
+                // Variant 1: R1 entry vanish & inward-collapsing cyan/shadow scythe wings
+                .{ .what = .shell, .when_variant = 1, .shell_kind = .blade, .pt = .chest, .up = 0.65, .r = 2.40, .h = 0.52, .tilt = 0.55, .s0 = 1.28, .dur = 0.32, .tex = "reaper_scythe", .toon = true, .pal = .ice, .pal2 = .aqua, .k = 1.72, .a = 0.96, .ramp = .strike },
+                .{ .what = .shell, .when_variant = 1, .at = 0.02, .shell_kind = .blade, .pt = .chest, .up = 0.65, .r = 2.30, .h = 0.48, .tilt = -0.55, .rot_rel = 1.57, .s0 = 1.28, .dur = 0.32, .tex = "reaper_scythe", .mask = "ink_mask", .ink = true, .toon = true, .pal = .ice, .pal2 = .shadow, .k = 1.55, .a = 0.92, .ramp = .strike },
+                .{ .what = .shock, .when_variant = 1, .pt = .ground, .r = 1.85, .dur = 0.22, .pal = .ice, .k = 1.35, .a = 0.68 },
+                .{ .what = .emit, .when_variant = 1, .pk = .sliver, .pt = .chest, .radial = true, .inward = true, .swirl_tan = 0.85, .count = 14, .r = 1.8, .speed = .{ 4.5, 7.5 }, .s0 = 0.24, .tex = "reap_splinter", .pal = .ice, .pal2 = .shadow, .k = 1.45, .a = 0.92 },
+                .{ .what = .emit, .when_variant = 1, .pk = .smoke, .pt = .chest, .count = 16, .r = 1.0, .speed = .{ 1.5, 4.2 }, .s0 = 0.38, .s1 = 0.72, .add = 0, .tex = "shadow_mist", .pal = .shadow, .pal2 = .ink, .k = 0.82, .a = 0.86, .ramp = .smoke },
+                // Variant 2: Base & Shadow Assassin R2 eruption — vivid cyan-white diagonal slash & ghostly smoke
+                .{ .what = .shell, .when_variant = 2, .shell_kind = .blade, .pt = .chest, .fwd = 0.6, .r = 2.55, .h = 0.44, .half = 1.45, .tilt = 0.68, .dur = 0.32, .tex = "reaper_scythe", .toon = true, .pal = .ice, .pal2 = .moon, .k = 1.68, .a = 0.96, .ramp = .strike, .shake = 0.38 },
+                .{ .what = .shell, .when_variant = 2, .shell_kind = .blade, .pt = .chest, .fwd = 0.8, .r = 2.40, .h = 0.48, .tilt = 0.52, .dur = 0.34, .tex = "reaper_scythe", .mask = "ink_mask", .distort = true, .ink = true, .toon = true, .pal = .ice, .pal2 = .shadow, .k = 1.42, .a = 0.92, .ramp = .strike },
+                .{ .what = .shell, .when_variant = 2, .at = 0.03, .shell_kind = .blade, .pt = .chest, .fwd = 0.8, .r = 2.28, .h = 0.44, .tilt = -0.52, .rot_rel = 1.57, .dur = 0.34, .tex = "reaper_scythe", .mask = "ink_mask", .distort = true, .ink = true, .toon = true, .pal = .ice, .pal2 = .moon, .k = 1.45, .a = 0.88, .ramp = .strike },
+                .{ .what = .flash, .when_variant = 2, .pt = .chest, .fwd = 0.8, .r = 1.85, .dur = 0.16, .pal = .ice, .k = 1.45 },
+                .{ .what = .emit, .when_variant = 2, .at = 0.02, .pk = .smoke, .pt = .chest, .fwd = 0.8, .count = 14, .r = 1.1, .speed = .{ 1.5, 4.0 }, .s0 = 0.42, .s1 = 0.80, .add = 0, .tex = "shadow_mist", .pal = .ice, .pal2 = .shadow, .k = 1.05, .a = 0.78, .ramp = .smoke },
+                .{ .what = .emit, .when_variant = 2, .at = 0.03, .pk = .sliver, .radial = true, .count = 18, .speed = .{ 4.0, 8.8 }, .up_vel = 2.4, .grav = 4.5, .s0 = 0.30, .s1 = 0.12, .tex = "reap_splinter", .pal = .ice, .pal2 = .moon, .k = 1.35, .a = 0.90 },
+                .{ .what = .stamp, .when_variant = 2, .dk = .disc, .fwd = 0.8, .r = 1.75, .dur = 0.55, .col = .d, .a = 0.45, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .when_variant = 2, .at = 0.02, .fwd = 0.8, .r = 1.65, .dur = 0.52, .tex = "darkin_crack", .pal = .ice, .col2 = .d, .k = 1.05, .a = 0.58, .toon = true, .ramp = .mark },
+                .{ .what = .shock, .when_variant = 2, .at = 0.03, .fwd = 0.8, .r = 2.25, .dur = 0.28, .pal = .ice, .k = 1.15, .a = 0.62 },
+                .{ .what = .light, .when_variant = 2, .pt = .ground, .fwd = 0.8, .up = 1.0, .r = 6.2, .dur = 0.38, .pal = .ice, .k = 1.24 },
+                // Variant 3: Darkin (Red) R2 eruption — crimson-blood slash & shatter
+                .{ .what = .shell, .when_variant = 3, .shell_kind = .blade, .pt = .chest, .fwd = 0.6, .r = 2.55, .h = 0.44, .half = 1.45, .tilt = 0.68, .dur = 0.32, .tex = "reaper_scythe", .toon = true, .pal = .blood, .pal2 = .flame, .k = 1.55, .a = 0.96, .ramp = .strike, .shake = 0.40 },
+                .{ .what = .shell, .when_variant = 3, .shell_kind = .blade, .pt = .chest, .fwd = 0.8, .r = 2.40, .h = 0.48, .tilt = 0.52, .dur = 0.34, .tex = "reaper_scythe", .mask = "ink_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .d, .k = 1.28, .a = 0.92, .ramp = .strike },
+                .{ .what = .shell, .when_variant = 3, .at = 0.03, .shell_kind = .blade, .pt = .chest, .fwd = 0.8, .r = 2.28, .h = 0.44, .tilt = -0.52, .rot_rel = 1.57, .dur = 0.34, .tex = "reaper_scythe", .mask = "ink_mask", .distort = true, .ink = true, .toon = true, .pal = .flame, .col2 = .a, .k = 1.36, .a = 0.88, .ramp = .strike },
+                .{ .what = .flash, .when_variant = 3, .pt = .chest, .fwd = 0.8, .r = 1.85, .dur = 0.16, .pal = .flame, .k = 1.45 },
+                .{ .what = .emit, .when_variant = 3, .at = 0.03, .pk = .sliver, .radial = true, .count = 18, .speed = .{ 4.0, 8.8 }, .up_vel = 2.4, .grav = 4.5, .s0 = 0.30, .s1 = 0.12, .tex = "reap_splinter", .col = .a, .col2 = .c, .k = 1.26, .a = 0.88 },
+                .{ .what = .stamp, .when_variant = 3, .dk = .disc, .fwd = 0.8, .r = 1.85, .dur = 0.62, .col = .d, .a = 0.52, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .when_variant = 3, .at = 0.02, .fwd = 0.8, .r = 1.75, .dur = 0.60, .tex = "darkin_crack", .col = .a, .col2 = .d, .k = 1.15, .a = 0.68, .toon = true, .ramp = .mark },
+                .{ .what = .shock, .when_variant = 3, .at = 0.03, .fwd = 0.8, .r = 2.45, .dur = 0.30, .col = .a, .k = 1.15, .a = 0.68 },
+                .{ .what = .light, .when_variant = 3, .pt = .ground, .fwd = 0.8, .up = 1.0, .r = 6.2, .dur = 0.38, .col = .a, .k = 1.24 },
+            },
+            .on_hit = .{
+                .{ .what = .emit, .pk = .sliver, .pt = .chest, .count = 10, .speed = .{ 3.0, 6.5 }, .s0 = 0.24, .tex = "reap_splinter", .pal = .ice, .pal2 = .moon, .k = 1.40, .a = 0.92 },
+                .{ .what = .flash, .pt = .chest, .r = 0.70, .dur = 0.14, .pal = .ice, .k = 1.40 },
             },
         },
     },
-    .hit = .{ .tex = "scythe_hit", .slash_tex = "reaper_scythe", .scale = 1.15, .toon = true, .col = .b },
+    .hit = .{ .tex = "scythe_hit", .slash_tex = "reaper_scythe", .scale = 1.15, .toon = true, .col = .a },
 }

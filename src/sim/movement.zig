@@ -45,7 +45,11 @@ pub fn dashTo(m: *comp.Mover, from: Vec2, to: Vec2, speed: f32, slot: u8) void {
     const d = to.sub(from);
     stop(m);
     m.dash_t = @max(d.len() / speed, dt);
+    m.dash_dur = m.dash_t;
     m.dash_vel = d.mul(1 / m.dash_t);
+    m.dash_arc_h = 0;
+    m.dash_hide_body = false;
+    m.dash_surf_y = 0;
     m.dash_slot = slot;
 }
 
@@ -140,6 +144,10 @@ pub fn system(g: *Game) void {
         if (m.dash_t > 0) {
             if (b.has(.stasis) or (m.dash_slot != 254 and (b.has(.knockup) or b.has(.suppress)))) {
                 m.dash_t = 0;
+                m.dash_dur = 0;
+                m.dash_arc_h = 0;
+                m.dash_hide_body = false;
+                m.dash_surf_y = 0;
                 m.dash_slot = 255;
                 pos.p = boundHero(g, u, r.e, g.nav.snap(pos.p));
                 continue;
@@ -151,6 +159,10 @@ pub fn system(g: *Game) void {
             m.dash_t -= dt;
             if (m.dash_t <= 0) {
                 m.dash_t = 0;
+                m.dash_dur = 0;
+                m.dash_arc_h = 0;
+                m.dash_hide_body = false;
+                m.dash_surf_y = 0;
                 pos.p = boundHero(g, u, r.e, g.nav.snap(pos.p));
                 const slot = m.dash_slot;
                 m.dash_slot = 255;

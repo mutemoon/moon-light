@@ -1,11 +1,18 @@
 //! Rammus — The Armordillo: tank/engage melee fighter with armor-to-AD scaling, rolling knockup, reflect curl, taunt, and leaping slam.
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 
 const u_q_active: usize = 0;
 const u_q_ramp: usize = 1;
 const u_w_active: usize = 2;
 const u_r_leaping: usize = 3;
 const u_r_rank: usize = 4;
+const u_r_aftershocks: usize = 5;
+
+const f_r_aftershock_t: usize = 0;
+const pt_r_land: usize = 0;
+const pt_q_chase: usize = 1;
+const ent_q_chase: usize = 0;
 
 const q_buff_tag: f32 = 702.0;
 const w_buff_tag: f32 = 701.0;
@@ -13,9 +20,14 @@ const w_buff_tag: f32 = 701.0;
 const q_dur: f32 = 6.0;
 const w_dur: f32 = 6.0;
 const q_hit_radius: f32 = 100.0;
-const q_ramp_ticks: u8 = 40;
+const q_ramp_ticks: u8 = 45;
 const r_impact_radius: f32 = 325.0;
-const r_leap_speed: f32 = 1600.0;
+const r_center_radius: f32 = 130.0;
+const r_leap_speed: f32 = 1200.0;
+const r_leap_arc_h: f32 = 3.8;
+const r_zone_dur: f32 = 3.5;
+const r_aftershock_interval: f32 = 1.0;
+const r_aftershock_count: u8 = 3;
 
 const q_max_ms = [5]f32{ 230, 260, 290, 320, 350 };
 const q_slow_pct = [5]f32{ 0.40, 0.50, 0.60, 0.70, 0.80 };
@@ -63,6 +75,7 @@ pub const def: c.data.HeroDef = .{
             .desc = "缩成滚动甲球加速冲锋，撞击敌人造成 80/120/160/200/240(+100%法强)魔法伤害、0.4秒击飞与 40-80% 减速。",
             .kind = .special,
             .style = .buff_haste,
+            .color = style.vfx_pal.sand,
             .cd = 12,
             .cd_per = 1.5,
             .mana = 60,
@@ -83,6 +96,7 @@ pub const def: c.data.HeroDef = .{
             .desc = "进入防御姿态 6 秒，获 27-47(+30-60%护甲)护甲与 20-40(+30-60%魔抗)魔抗，受击反弹 15(+10%护甲+10%魔抗)魔法伤害。",
             .kind = .special,
             .style = .buff_shield,
+            .color = style.vfx_pal.ember,
             .cd = 7,
             .mana = 40,
             .windup = 0.08,
@@ -94,6 +108,7 @@ pub const def: c.data.HeroDef = .{
             .desc = "嘲讽目标 1.2/1.4/1.6/1.8/2 秒强迫其攻击自己；对野怪造成 80/100/120/140/160(+70%法强)魔法伤害。",
             .kind = .special,
             .style = .ult_control,
+            .color = style.vfx_pal.blood,
             .cd = 12,
             .mana = 50,
             .dmg = 80,
@@ -113,6 +128,7 @@ pub const def: c.data.HeroDef = .{
             .desc = "跃向目标区域落地重击，造成 150/250/350(+60%法强)魔法伤害并减速 30/40/50% 持续 1.5 秒。",
             .kind = .special,
             .style = .ult_burst,
+            .color = style.vfx_pal.flame,
             .cd = 120,
             .cd_per = 15,
             .mana = 100,
@@ -158,6 +174,8 @@ fn removeMarker(b: *c.comp.Buffs, tag: f32) void {
 fn cancelQ(h: *c.comp.Hero, b: ?*c.comp.Buffs) void {
     h.kit.dyn.u[u_q_active] = 0;
     h.kit.dyn.u[u_q_ramp] = 0;
+    h.kit.dyn.ent[ent_q_chase] = .none;
+    h.kit.dyn.pt[pt_q_chase] = .{};
     if (b) |buffs| removeMarker(buffs, q_buff_tag);
 }
 
@@ -196,7 +214,11 @@ fn findTauntTarget(g: *c.Game, src: c.Entity, cursor: c.Vec2) c.Entity {
 }
 
 fn detonatePowerball(g: *c.Game, e: c.Entity, h: *c.comp.Hero, st: *const c.data.Stats, pos: c.Vec2) void {
+    const chase_tgt = h.kit.dyn.ent[ent_q_chase];
     cancelQ(h, g.w.get(e, .buffs));
+    if (!chase_tgt.isNone() and g.aliveUnit(chase_tgt) != null) {
+        if (g.w.get(e, .order)) |ord| ord.* = .{ .kind = .attack, .target = chase_tgt };
+    }
     const idx = c.rankIdx(h.rank[0], 5);
     const a = &def.abilities[0];
     const dmg = a.damage(h.rank[0], st.*);
@@ -208,15 +230,34 @@ fn detonatePowerball(g: *c.Game, e: c.Entity, h: *c.comp.Hero, st: *const c.data
         _ = c.effect.applyCc(g, e, dst, .knockup, 0.4, 1.0);
         _ = c.effect.applyCc(g, e, dst, .slow, 1.0, q_slow_pct[idx]);
     }
-    g.fx(pos, .{ .kind = .ring, .dur = 0.35, .radius = a.radius, .color = a.color });
+    const face = if (g.w.get(e, .pos)) |ps| ps.face else 0;
+    g.emit(.{ .area = .{ .p = pos, .dir = face, .radius = a.radius, .a = a, .src = e } });
 }
 
-fn resolveSlam(g: *c.Game, e: c.Entity, rank: u8, st: *const c.data.Stats, pos: c.Vec2) void {
+fn resolveSlam(g: *c.Game, e: c.Entity, h: *c.comp.Hero, rank: u8, st: *const c.data.Stats, pos: c.Vec2, q_combo: bool) void {
     const idx = c.rankIdx(rank, 3);
     const a = &def.abilities[3];
     const dmg = a.damage(rank, st.*);
     _ = c.circleHit(g, e, pos, r_impact_radius, a, dmg, .slow, 1.5, r_slow_pct[idx], .{});
-    g.fx(pos, .{ .kind = .ring, .dur = 0.50, .radius = r_impact_radius, .color = a.color });
+    if (q_combo) {
+        const qa = &def.abilities[0];
+        const q_dmg = qa.damage(h.rank[0], st.*);
+        const q_idx = c.rankIdx(h.rank[0], 5);
+        _ = c.circleHit(g, e, pos, r_center_radius, qa, q_dmg, .knockup, 0.4, 1.0, .{});
+        _ = c.circleHit(g, e, pos, r_center_radius, qa, 0, .slow, 1.0, q_slow_pct[q_idx], .{});
+    }
+    const face = if (g.w.get(e, .pos)) |ps| ps.face else 0;
+    g.emit(.{ .area = .{ .p = pos, .dir = face, .radius = r_impact_radius, .a = a, .src = e, .variant = 0 } });
+    if (q_combo) {
+        g.emit(.{ .area = .{ .p = pos, .dir = face, .radius = r_center_radius, .a = &def.abilities[0], .src = e } });
+    }
+    g.fields.clearSlot(g, e, 3);
+    if (g.fields.spawnGroundZone(e, c.teamOf(g, e), pos, r_impact_radius, r_zone_dur, 0, 0, .magic)) |fi| {
+        g.fields.list[fi].slot = 3;
+    }
+    h.kit.dyn.u[u_r_aftershocks] = r_aftershock_count;
+    h.kit.dyn.f[f_r_aftershock_t] = r_aftershock_interval;
+    h.kit.dyn.pt[pt_r_land] = pos;
 }
 
 /// Applies Defensive Ball Curl bonus resistances and Spiked Shell armor/MR-to-AD passive.
@@ -255,13 +296,11 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             h.kit.dyn.u[u_q_active] = 1;
             h.kit.dyn.u[u_q_ramp] = 0;
             if (b) |buffs| addMarker(buffs, q_buff_tag, q_dur);
-            g.fx(c.posOf(g, e), .{ .kind = .ring, .dur = 0.30, .radius = 120, .color = ctx.spell.def.color });
         },
         1 => {
             cancelQ(h, b);
             h.kit.dyn.u[u_w_active] = 1;
             if (b) |buffs| addMarker(buffs, w_buff_tag, w_dur);
-            g.fx(c.posOf(g, e), .{ .kind = .ring, .dur = 0.35, .radius = 130, .color = ctx.spell.def.color });
         },
         2 => {
             const tgt = findTauntTarget(g, e, ctx.cursor);
@@ -276,22 +315,38 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     g.hit(.{ .src = e, .dst = tgt, .amount = ctx.dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = ctx.spell.def.style });
                 }
             }
-            g.fx(c.posOf(g, tgt), .{ .kind = .ring, .dur = 0.35, .radius = 120, .color = ctx.spell.def.color });
+            const tpos = c.posOf(g, tgt);
+            g.emit(.{ .area = .{ .p = tpos, .dir = tpos.sub(c.posOf(g, e)).angle(), .radius = 140.0, .a = ctx.spell.def, .src = e } });
         },
         3 => {
+            const was_q = h.kit.dyn.u[u_q_active] == 1;
             cancelQ(h, b);
             h.kit.dyn.u[u_r_rank] = ctx.spell.rank;
-            if (b) |buffs| buffs.add(.{ .kind = .unstoppable, .value = 1.0, .time = 0.7 });
+            if (b) |buffs| buffs.add(.{ .kind = .unstoppable, .value = 1.0, .time = 0.8 });
+            const start_pos = c.posOf(g, e);
             if (c.effect.dashUnit(g, e, .{
                 .cursor = ctx.cursor,
                 .range = 800,
                 .speed = r_leap_speed,
+                .slot = 3,
                 .wall_mode = .cross_if_landable,
+                .arc_h = r_leap_arc_h,
             })) {
-                h.kit.dyn.u[u_r_leaping] = 1;
+                h.kit.dyn.u[u_r_leaping] = if (was_q) 2 else 1;
+                if (g.w.get(e, .mover)) |mv| {
+                    const land_pos = start_pos.add(mv.dash_vel.mul(mv.dash_dur));
+                    g.fx(land_pos, .{
+                        .kind = .telegraph_ring,
+                        .dur = mv.dash_dur,
+                        .radius = r_impact_radius,
+                        .inner = r_center_radius,
+                        .team = c.teamOf(g, e),
+                        .color = ctx.spell.def.color,
+                    });
+                }
             } else {
                 if (b) |buffs| buffs.remove(.unstoppable);
-                resolveSlam(g, e, ctx.spell.rank, &ctx.stats, c.posOf(g, e));
+                resolveSlam(g, e, h, ctx.spell.rank, &ctx.stats, start_pos, was_q);
             }
         },
         else => {},
@@ -320,13 +375,17 @@ pub fn onHurt(g: *c.Game, e: c.Entity, h: *c.comp.Hero, max_hp: f32, dealt: f32,
     });
 }
 
-/// Advances Powerball collision/ramp, Defensive Ball Curl expiry, and Soaring Slam landing.
+/// Advances Powerball collision/ramp, Defensive Ball Curl expiry, and Soaring Slam landing/aftershocks.
 pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     if (g.aliveUnit(e) == null) {
         h.kit.dyn.u[u_q_active] = 0;
         h.kit.dyn.u[u_q_ramp] = 0;
+        h.kit.dyn.ent[ent_q_chase] = .none;
+        h.kit.dyn.pt[pt_q_chase] = .{};
         h.kit.dyn.u[u_w_active] = 0;
         h.kit.dyn.u[u_r_leaping] = 0;
+        h.kit.dyn.u[u_r_aftershocks] = 0;
+        h.kit.dyn.f[f_r_aftershock_t] = 0;
         return;
     }
     const b = g.w.get(e, .buffs);
@@ -348,6 +407,28 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
             cancelQ(h, b);
         } else {
             if (h.kit.dyn.u[u_q_ramp] < q_ramp_ticks) h.kit.dyn.u[u_q_ramp] += 1;
+            if (g.w.get(e, .order)) |ord| {
+                if (ord.kind == .attack and !ord.target.isNone() and g.aliveUnit(ord.target) != null) {
+                    if (g.w.get(e, .attack)) |at| at.windup = 0;
+                    const tp = c.posOf(g, ord.target);
+                    h.kit.dyn.ent[ent_q_chase] = ord.target;
+                    h.kit.dyn.pt[pt_q_chase] = tp;
+                    ord.* = .{ .kind = .move, .point = tp };
+                } else if (ord.kind == .move and !h.kit.dyn.ent[ent_q_chase].isNone()) {
+                    const tgt = h.kit.dyn.ent[ent_q_chase];
+                    if (ord.point.dist(h.kit.dyn.pt[pt_q_chase]) < 1.0 and g.aliveUnit(tgt) != null) {
+                        const tp = c.posOf(g, tgt);
+                        h.kit.dyn.pt[pt_q_chase] = tp;
+                        ord.point = tp;
+                    } else {
+                        h.kit.dyn.ent[ent_q_chase] = .none;
+                        h.kit.dyn.pt[pt_q_chase] = .{};
+                    }
+                } else {
+                    h.kit.dyn.ent[ent_q_chase] = .none;
+                    h.kit.dyn.pt[pt_q_chase] = .{};
+                }
+            }
             const hit = c.nearestEnemy(g, e, pos, q_hit_radius);
             if (!hit.isNone()) {
                 detonatePowerball(g, e, h, st, pos);
@@ -355,15 +436,26 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         }
     }
 
-    if (h.kit.dyn.u[u_r_leaping] == 1) {
+    if (h.kit.dyn.u[u_r_leaping] >= 1) {
         const m = g.w.get(e, .mover) orelse {
             h.kit.dyn.u[u_r_leaping] = 0;
             return;
         };
         if (m.dash_t <= 0) {
+            const was_q = h.kit.dyn.u[u_r_leaping] == 2;
             h.kit.dyn.u[u_r_leaping] = 0;
             if (b) |buffs| buffs.remove(.unstoppable);
-            resolveSlam(g, e, @max(1, h.kit.dyn.u[u_r_rank]), st, pos);
+            resolveSlam(g, e, h, @max(1, h.kit.dyn.u[u_r_rank]), st, pos, was_q);
+        }
+    }
+
+    if (h.kit.dyn.u[u_r_aftershocks] > 0) {
+        h.kit.dyn.f[f_r_aftershock_t] -= c.dt;
+        if (h.kit.dyn.f[f_r_aftershock_t] <= 0) {
+            h.kit.dyn.u[u_r_aftershocks] -= 1;
+            h.kit.dyn.f[f_r_aftershock_t] = if (h.kit.dyn.u[u_r_aftershocks] > 0) r_aftershock_interval else 0;
+            const face = if (g.w.get(e, .pos)) |ps| ps.face else 0;
+            g.emit(.{ .area = .{ .p = h.kit.dyn.pt[pt_r_land], .dir = face, .radius = r_impact_radius, .a = &def.abilities[3], .src = e, .variant = 1 } });
         }
     }
 }
@@ -484,11 +576,39 @@ test "rammus Q powerball knockup/slow, E taunt, and R soaring slam" {
     try std.testing.expect(g.w.get(creep, .buffs).?.has(.taunt));
     try std.testing.expect(g.w.get(creep, .health).?.hp < creep_hp_e);
 
-    // Cast R (Soaring Slam) onto distant lvl-18 foe
+    // Cast R (Soaring Slam) onto distant lvl-18 foe and verify landing telegraph_ring
     const foe_hp_r = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });
-    c.runSim(g, 0.85);
+    c.runSim(g, 0.25);
+    try std.testing.expect(g.w.get(p, .mover).?.dash_arc_h > 3.0);
+    var fq_r = g.w.query(&.{.fx});
+    var saw_r_telegraph = false;
+    while (fq_r.next()) |fr| {
+        const fx = fr.get(.fx);
+        if (fx.kind == .telegraph_ring and fx.radius == r_impact_radius and fx.inner == r_center_radius) saw_r_telegraph = true;
+    }
+    try std.testing.expect(saw_r_telegraph);
+    c.runSim(g, 0.70);
     g.command(p, .{ .stop = {} });
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp_r);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
+    const has_r_zone = for (g.fields.list) |f| {
+        if (f.kind == .ground_zone and f.slot == 3 and f.left > 0) break true;
+    } else false;
+    try std.testing.expect(has_r_zone);
+    try std.testing.expectEqual(@as(u8, r_aftershock_count), g.w.get(p, .hero).?.kit.dyn.u[u_r_aftershocks]);
+    c.runSim(g, 3.1);
+    try std.testing.expectEqual(@as(u8, 0), g.w.get(p, .hero).?.kit.dyn.u[u_r_aftershocks]);
+
+    // Verify Q -> R center knockup combo
+    g.w.kill(creep);
+    g.teleport(p, .{ .x = 6900, .y = 7000 });
+    g.tick();
+    g.w.get(p, .hero).?.cd = .{ 0, 0, 0, 0 };
+    g.w.get(p, .hero).?.mp = g.w.get(p, .stats).?.mp;
+    g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
+    c.runSim(g, 0.15);
+    g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });
+    c.runSim(g, 0.80);
+    try std.testing.expect(g.w.get(foe, .buffs).?.has(.knockup));
 }

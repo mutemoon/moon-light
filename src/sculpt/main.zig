@@ -9,7 +9,7 @@ const assets = @import("../assets.zig");
 const studio_bake = @import("studio_bake");
 
 const hero_count = std.enums.values(studio_bake.HeroId).len;
-const sculpts = props.all ++ @import("flora.zig").all ++ @import("stone.zig").all ++ @import("wild.zig").all;
+const sculpts = props.all ++ @import("flora.zig").all ++ @import("stone.zig").all ++ @import("wild.zig").all ++ @import("kit_props.zig").all;
 comptime {
     std.debug.assert(hero_count + sculpts.len == assets.named);
     std.debug.assert(@sizeOf(sk.Vertex) == @sizeOf(studio_bake.BakeVertex));

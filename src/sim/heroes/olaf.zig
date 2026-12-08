@@ -5,6 +5,7 @@ const math = c.math;
 const Vec2 = c.Vec2;
 const Game = c.Game;
 const Entity = c.Entity;
+const style = @import("../../style.zig");
 
 const f_miss_frac: usize = 0;
 const f_axe_fly: usize = 1;
@@ -15,6 +16,7 @@ const f_e_win: usize = 5;
 const f_r_timer: usize = 6;
 const f_r_ext_used: usize = 7;
 const f_r_ms_t: usize = 8;
+const f_w_timer: usize = 9;
 
 const u_axe_state: usize = 0; // 0=none, 1=flying, 2=on_ground
 const u_axe_rank: usize = 1;
@@ -214,7 +216,6 @@ fn activateR(g: *Game, e: Entity, h: *c.comp.Hero) void {
         b.add(.{ .kind = .unstoppable, .value = 1.0, .time = 3.0 });
     }
     if (g.w.get(e, .unit)) |u| u.radius = 71.5;
-    g.fx(c.posOf(g, e), .{ .kind = .burst, .dur = 0.5, .radius = 160, .color = def.abilities[3].color });
 }
 
 fn extendR(g: *Game, e: Entity, h: *c.comp.Hero) void {
@@ -241,7 +242,8 @@ pub fn intercept(g: *Game, e: Entity, h: *c.comp.Hero, slot: u8, cursor: Vec2) b
     h.cd_max[3] = h.cd[3];
     h.recall = 0;
     activateR(g, e, h);
-    g.emit(.{ .release = .{ .src = e, .slot = 3, .p = c.posOf(g, e), .dir = 0, .a = sp.def } });
+    const face = if (g.w.get(e, .pos)) |p_comp| p_comp.face else 0;
+    g.emit(.{ .cast = .{ .src = e, .slot = 3, .p = c.posOf(g, e), .dir = face, .a = sp.def } });
     return true;
 }
 
@@ -289,6 +291,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.f[f_axe_elapsed] = 0.0;
             d.u[u_axe_state] = 1;
             d.u[u_axe_rank] = ctx.spell.rank;
+            ctx.g.fields.clearSlot(ctx.g, ctx.e, 0);
 
             _ = c.projectile.spawnLinear(ctx.g, .{
                 .src = ctx.e,
@@ -303,6 +306,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .pierce = true,
                 .ability = ctx.spell.def,
                 .color = ctx.spell.def.color,
+                .vfx_slot = 0,
             });
         },
         1 => {
@@ -310,6 +314,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const r_idx = c.rankIdx(ctx.spell.rank, 5);
             const as_bonus = 0.40 + 0.10 * @as(f32, @floatFromInt(r_idx));
             const base_shield = 10.0 + 30.0 * @as(f32, @floatFromInt(r_idx));
+            d.f[f_w_timer] = 5.0;
             if (ctx.g.w.get(ctx.e, .buffs)) |b| {
                 b.add(.{ .kind = .stats, .stats = .{ .as_pct = as_bonus }, .time = 5.0 });
             }
@@ -327,6 +332,9 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             // E - Reckless Swing
             const target = findETarget(ctx.g, ctx.e, pos, ctx.cursor);
             if (target.isNone()) return;
+            const tp = c.posOf(ctx.g, target);
+            const dir = c.dirTo(pos, tp).angle();
+            if (ctx.g.w.get(ctx.e, .pos)) |p_comp| p_comp.face = dir;
             const r_idx = c.rankIdx(ctx.spell.rank, 5);
             const hp_cost = 28.0 + 18.0 * @as(f32, @floatFromInt(r_idx)) + 0.20 * ctx.stats.ad;
             if (ctx.g.w.get(ctx.e, .health)) |hp| {
@@ -345,6 +353,8 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .flags = .{ .ability = true, .proc = true },
                 .style = ctx.spell.def.style,
             });
+            ctx.g.fx(tp, .{ .kind = .sky_bolt, .dur = 0.26, .radius = 105.0, .color = style.vfx_pal.magenta });
+            ctx.g.emit(.{ .area = .{ .p = tp, .dir = dir, .radius = 150.0, .a = ctx.spell.def, .src = ctx.e } });
             if (ctx.g.w.get(target, .unit)) |tu| {
                 if (tu.kind == .hero) extendR(ctx.g, ctx.e, ctx.h);
             }
@@ -424,23 +434,36 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         if (d.f[f_e_win] <= 0) d.ent[ent_e_target] = .none;
     }
 
+    // W attack speed timer
+    if (d.f[f_w_timer] > 0) {
+        d.f[f_w_timer] = @max(0.0, d.f[f_w_timer] - c.dt);
+    }
+
     // Q axe flight & pickup
     if (d.u[u_axe_state] == 1) {
         d.f[f_axe_fly] -= c.dt;
         if (d.f[f_axe_fly] <= 0) {
             d.u[u_axe_state] = 2;
             d.f[f_axe_elapsed] = 0.0;
-            g.fx(d.pt[pt_axe_land], .{ .kind = .ring, .dur = @max(0.5, d.f[f_axe_ttl]), .radius = 90, .color = def.abilities[0].color });
+            const ttl = @max(0.5, d.f[f_axe_ttl]);
+            const dir_ang = c.dirTo(d.pt[pt_axe_origin], d.pt[pt_axe_land]).angle();
+            g.emit(.{ .area = .{ .p = d.pt[pt_axe_land], .dir = dir_ang, .radius = 90.0, .a = &def.abilities[0], .src = e } });
+            if (g.fields.spawnGroundZone(e, c.teamOf(g, e), d.pt[pt_axe_land], 60.0, ttl, 0, 0, .physical)) |idx| {
+                g.fields.list[idx].slot = 0;
+                g.fields.list[idx].dir = dir_ang;
+            }
         }
     } else if (d.u[u_axe_state] == 2) {
         d.f[f_axe_ttl] -= c.dt;
         d.f[f_axe_elapsed] += c.dt;
         if (d.f[f_axe_ttl] <= 0) {
             d.u[u_axe_state] = 0;
+            g.fields.clearSlot(g, e, 0);
         } else if (c.posOf(g, e).dist(d.pt[pt_axe_land]) <= 150.0) {
             const new_cd = @max(0.0, 2.0 - d.f[f_axe_elapsed]);
             h.cd[0] = @min(h.cd[0], new_cd);
             d.u[u_axe_state] = 0;
+            g.fields.clearSlot(g, e, 0);
         }
     }
 
@@ -550,17 +573,27 @@ test "olaf Q throws axe, slows, shreds 20% armor, and pickup reduces CD to <= 2s
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6850, .y = 7000 } } });
     c.runSim(g, 0.75);
 
-    // Enemy took damage, is slowed, and lost 20% armor
+    // Enemy took damage, is slowed, and lost 20% armor; pickup field spawned on ground
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
     try std.testing.expect(g.w.get(foe, .stats).?.armor < foe_armor0 * 0.85);
     try std.testing.expect(h.cd[0] > 4.0);
+    var saw_q_field = false;
+    for (g.fields.list) |fld| {
+        if (fld.kind == .ground_zone and fld.slot == 0 and fld.left > 0) saw_q_field = true;
+    }
+    try std.testing.expect(saw_q_field);
 
-    // Walk to axe landing spot and pick it up
+    // Walk to axe landing spot and pick it up -> clears pickup field
     g.command(p, .{ .move = .{ .x = 6850, .y = 7000 } });
     c.runSim(g, 1.5);
     g.command(p, .stop);
     try std.testing.expect(h.cd[0] <= 2.0);
+    var q_field_after = false;
+    for (g.fields.list) |fld| {
+        if (fld.kind == .ground_zone and fld.slot == 0 and fld.left > 0) q_field_after = true;
+    }
+    try std.testing.expect(!q_field_after);
 }
 
 test "olaf W grants shield, attack speed, and resets basic attack timer" {
@@ -614,6 +647,14 @@ test "olaf E deals true damage, refunds HP on kill, and basic attacks reduce E C
 
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6400, .y = 6820 } } });
     c.runSim(g, 0.35);
+
+    // Sky lightning bolt fired on E detonation
+    var saw_e_bolt = false;
+    var fq = g.w.query(&.{.fx});
+    while (fq.next()) |r| if (r.get(.fx).kind == .sky_bolt) {
+        saw_e_bolt = true;
+    };
+    try std.testing.expect(saw_e_bolt);
 
     // Creep died and HP was refunded (net HP stays around hp_before)
     try std.testing.expect(g.aliveUnit(creep) == null);

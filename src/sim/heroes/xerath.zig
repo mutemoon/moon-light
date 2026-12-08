@@ -12,12 +12,13 @@ const q_min_range: f32 = 700.0;
 const q_max_range: f32 = 1450.0;
 const q_charge_full: f32 = 1.5;
 const q_charge_max_hold: f32 = 3.0;
+const q_fire_delay: f32 = 0.52;
 const q_half_width: f32 = 70.0;
 
 const w_range: f32 = 1000.0;
 const w_outer_radius: f32 = 275.0;
 const w_inner_radius: f32 = 125.0;
-const w_delay: f32 = 0.25;
+const w_delay: f32 = 0.55;
 const w_slow_dur: f32 = 2.5;
 const w_outer_slow: f32 = 0.25;
 
@@ -30,6 +31,8 @@ const r_range: f32 = 5000.0;
 const r_radius: f32 = 200.0;
 const r_window_dur: f32 = 10.0;
 const r_shot_interval: f32 = 0.4;
+const r_shot_delay: f32 = 0.55;
+const r_max_pending: usize = 3;
 
 pub const def: data.HeroDef = .{
     .name = "泽拉斯",
@@ -97,14 +100,14 @@ pub const def: data.HeroDef = .{
             .cc = .slow,
             .cc_amt = w_outer_slow,
             .cc_dur = w_slow_dur,
-            .windup = 0.20,
-            .recover = 0.15,
+            .windup = 0.25,
+            .recover = 0.10,
         },
         .{
             .name = "冲击之球",
             .desc = "发射冲击法球，造成 70/100/130/160/190 (+45% AP) 魔法伤害并眩晕 0.75–2.25 秒（随飞行距离提升）。",
             .kind = .special,
-            .style = .bolt_magic,
+            .style = .ult_control,
             .cd = 13,
             .cd_per = 0.5,
             .mana = 60,
@@ -115,8 +118,8 @@ pub const def: data.HeroDef = .{
             .range = e_range,
             .radius = e_width,
             .speed = e_speed,
-            .cc = .stun,
-            .cc_dur = 2.25,
+            .cc = .none,
+            .cc_dur = 0,
             .windup = 0.20,
             .recover = 0.15,
         },
@@ -149,9 +152,16 @@ fn clampToRange(origin: Vec2, cursor: Vec2, max_range: f32) Vec2 {
     return origin.add(d.mul(max_range / len));
 }
 
+fn hasPendingRShots(h: *const comp.Hero) bool {
+    for (0..r_max_pending) |si| {
+        if (h.kit.dyn.u[4 + si] != 0) return true;
+    }
+    return false;
+}
+
 fn endUltimate(h: *comp.Hero) void {
     h.kit.dyn.u[1] = 0;
-    h.kit.dyn.u[3] = 0;
+    if (!hasPendingRShots(h)) h.kit.dyn.u[3] = 0;
     h.spell.alt_cd[2] = 0;
     h.spell.alt_cd[3] = 0;
     const full_cd = h.spell.charges[3].timer;
@@ -162,7 +172,7 @@ fn endUltimate(h: *comp.Hero) void {
     }
 }
 
-fn fireQ(g: *Game, e: Entity, h: *comp.Hero, cursor: Vec2) void {
+fn startFireQ(g: *Game, e: Entity, h: *comp.Hero, cursor: Vec2) void {
     const p = c.posOf(g, e);
     const st = if (g.w.get(e, .stats)) |s| s.* else data.Stats{};
     const rank = @max(@as(u8, 1), h.rank[0]);
@@ -170,37 +180,88 @@ fn fireQ(g: *Game, e: Entity, h: *comp.Hero, cursor: Vec2) void {
     const frac = std.math.clamp(charge_t / q_charge_full, 0.0, 1.0);
     const range = q_min_range + (q_max_range - q_min_range) * frac;
     const dir = c.dirTo(p, cursor);
+    const dir_ang = dir.angle();
     const q_def = &def.abilities[0];
-    const dmg = q_def.damage(rank, st);
-
-    _ = c.rectHit(g, e, p, dir.angle(), range, q_half_width, q_def, dmg, .none, 0, 0);
-    g.fx(p, .{
-        .kind = .beam,
-        .dur = 0.25,
-        .radius = range,
-        .width = q_half_width,
-        .dir = dir.angle(),
-        .to = p.add(dir.mul(range)),
-        .color = q_def.color,
-    });
-
     const full_cd = if (h.spell.charges[0].recharge > 0) h.spell.charges[0].recharge else q_def.cooldown(rank, st);
-    h.kit.dyn.u[0] = 0;
+
+    h.kit.dyn.u[0] = 2;
+    h.kit.dyn.pt[0] = p;
+    h.kit.dyn.pt[1] = p.add(dir.mul(range));
+    h.kit.dyn.f[0] = range;
+    h.kit.dyn.f[1] = dir_ang;
+    h.kit.dyn.f[2] = q_fire_delay;
+    if (g.w.get(e, .pos)) |pos| pos.face = dir_ang;
+    if (g.w.get(e, .mover)) |m| c.movement.stop(m);
     h.spell.charges[0].timer = 0;
     h.spell.charges[0].recharge = 0;
     h.cd[0] = full_cd;
     h.cd_max[0] = full_cd;
-    h.cast_lock = 0.20;
+    h.cast_lock = q_fire_delay;
+    g.fx(p, .{
+        .kind = .telegraph_rect,
+        .dur = q_fire_delay,
+        .radius = range,
+        .width = q_half_width,
+        .dir = dir_ang,
+        .to = p.add(dir.mul(range)),
+        .team = c.teamOf(g, e),
+        .color = q_def.color,
+    });
+}
+
+fn detonateQ(g: *Game, e: Entity, h: *comp.Hero) void {
+    const st = if (g.w.get(e, .stats)) |s| s.* else data.Stats{};
+    const rank = @max(@as(u8, 1), h.rank[0]);
+    const origin = h.kit.dyn.pt[0];
+    const range = h.kit.dyn.f[0];
+    const dir_ang = h.kit.dyn.f[1];
+    const q_def = &def.abilities[0];
+    const dmg = q_def.damage(rank, st);
+
+    _ = c.rectHit(g, e, origin, dir_ang, range, q_half_width, q_def, dmg, .none, 0, 0);
+    g.emit(.{ .area = .{ .p = origin, .dir = dir_ang, .radius = range, .a = q_def, .src = e } });
+
+    h.kit.dyn.u[0] = 0;
+    h.kit.dyn.f[2] = 0;
 }
 
 fn fireRShot(g: *Game, e: Entity, h: *comp.Hero, cursor: Vec2) void {
     if (h.spell.alt_cd[3] > 0 or h.kit.dyn.u[1] == 0) return;
     const p = c.posOf(g, e);
+    const team = c.teamOf(g, e);
+    const r_def = &def.abilities[3];
+    const hit_p = clampToRange(p, cursor, r_range);
+    const dir_ang = c.dirTo(p, hit_p).angle();
+
+    if (g.w.get(e, .pos)) |pos| pos.face = dir_ang;
+    for (0..r_max_pending) |si| {
+        if (h.kit.dyn.u[4 + si] == 0) {
+            h.kit.dyn.u[4 + si] = 1;
+            h.kit.dyn.f[3 + si] = r_shot_delay;
+            h.kit.dyn.f[6 + si] = hit_p.x;
+            h.kit.dyn.f[9 + si] = hit_p.y;
+            break;
+        }
+    }
+    g.emit(.{ .release = .{ .src = e, .slot = 3, .p = p, .dir = dir_ang, .a = r_def } });
+    g.fx(hit_p, .{
+        .kind = .telegraph_ring,
+        .dur = r_shot_delay,
+        .radius = r_radius,
+        .team = team,
+        .color = r_def.color,
+    });
+
+    h.kit.dyn.u[1] -= 1;
+    h.spell.alt_cd[3] = r_shot_interval;
+    if (h.kit.dyn.u[1] == 0) endUltimate(h);
+}
+
+fn resolveRShot(g: *Game, e: Entity, h: *comp.Hero, hit_p: Vec2) void {
     const st = if (g.w.get(e, .stats)) |s| s.* else data.Stats{};
     const team = c.teamOf(g, e);
     const rank = @max(@as(u8, 1), h.rank[3]);
     const r_def = &def.abilities[3];
-    const hit_p = clampToRange(p, cursor, r_range);
 
     const base_dmg = r_def.damage(rank, st);
     const per_stack = 20.0 + 5.0 * @as(f32, @floatFromInt(c.rankIdx(rank, 3))) + 0.05 * st.ap;
@@ -216,10 +277,10 @@ fn fireRShot(g: *Game, e: Entity, h: *comp.Hero, cursor: Vec2) void {
     }
     if (hit_hero) h.kit.dyn.u[3] +|= 1;
 
-    g.fx(hit_p, .{ .kind = .burst, .dur = 0.32, .radius = r_radius, .color = r_def.color });
-    h.kit.dyn.u[1] -= 1;
-    h.spell.alt_cd[3] = r_shot_interval;
-    if (h.kit.dyn.u[1] == 0) endUltimate(h);
+    g.emit(.{ .area = .{ .p = hit_p, .dir = 0, .radius = r_radius, .a = r_def, .src = e } });
+    if (h.kit.dyn.u[1] == 0 and !hasPendingRShots(h)) {
+        h.kit.dyn.u[3] = 0;
+    }
 }
 
 fn resolveW(g: *Game, e: Entity, h: *comp.Hero) void {
@@ -247,8 +308,7 @@ fn resolveW(g: *Game, e: Entity, h: *comp.Hero) void {
         _ = c.effect.applyCc(g, e, dst, .slow, w_slow_dur, if (in_center) center_slow else w_outer_slow);
     }
 
-    g.fx(center, .{ .kind = .burst, .dur = 0.35, .radius = w_outer_radius, .color = w_def.color });
-    g.fx(center, .{ .kind = .ring, .dur = 0.35, .radius = w_inner_radius, .color = w_def.color });
+    g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = w_outer_radius, .a = w_def, .src = e } });
     h.kit.dyn.u[2] = 0;
 }
 
@@ -273,6 +333,7 @@ pub fn canCast(g: *Game, e: Entity, h: *const comp.Hero, slot: u8, cursor: ?Vec2
     _ = g;
     _ = e;
     _ = cursor;
+    if (h.kit.dyn.u[0] == 2) return false;
     if (h.kit.dyn.u[0] == 1 and slot != 0) return false;
     if (h.kit.dyn.u[1] > 0 and slot != 3) return false;
     return true;
@@ -299,7 +360,7 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
 
 pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) bool {
     if (slot == 0 and h.kit.dyn.u[0] == 1) {
-        fireQ(g, e, h, cursor);
+        startFireQ(g, e, h, cursor);
         return true;
     }
     if (slot == 3 and h.kit.dyn.u[1] > 0) {
@@ -334,7 +395,14 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             h.spell.charges[1].recharge = target_p.y;
             h.spell.charges[2].timer = ctx.dmg;
             h.spell.charges[2].recharge = @floatFromInt(ctx.spell.rank);
-            g.fx(target_p, .{ .kind = .ring, .dur = w_delay, .radius = w_outer_radius, .color = ctx.spell.def.color });
+            g.fx(target_p, .{
+                .kind = .telegraph_ring,
+                .dur = w_delay,
+                .radius = w_outer_radius,
+                .inner = w_inner_radius,
+                .team = team,
+                .color = ctx.spell.def.color,
+            });
         },
         2 => {
             const rad: f32 = if (g.w.get(e, .unit)) |u| u.radius else 0;
@@ -350,7 +418,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .dmg = ctx.dmg,
                 .dtype = .magic,
                 .pierce = true,
-                .ability = null,
+                .ability = ctx.spell.def,
                 .color = ctx.spell.def.color,
                 .size = e_proj_tag_size,
             });
@@ -374,6 +442,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 pub fn onMoveOrder(g: *Game, e: Entity, p: Vec2) bool {
     _ = p;
     const h = g.w.get(e, .hero) orelse return false;
+    if (h.kit.dyn.u[0] == 2) return true;
     if (h.kit.dyn.u[1] > 0) {
         endUltimate(h);
     }
@@ -396,7 +465,19 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             h.cd[0] = 0;
             h.spell.charges[0].timer += c.dt;
             if (h.spell.charges[0].timer >= q_charge_max_hold) {
-                fireQ(g, e, h, h.kit.dyn.channel.cursor);
+                startFireQ(g, e, h, h.kit.dyn.channel.cursor);
+            }
+        }
+    } else if (h.kit.dyn.u[0] == 2) {
+        if (g.aliveUnit(e) == null) {
+            h.kit.dyn.u[0] = 0;
+            h.kit.dyn.f[2] = 0;
+        } else {
+            if (g.w.get(e, .mover)) |m| c.movement.stop(m);
+            if (g.w.get(e, .pos)) |pos| pos.face = h.kit.dyn.f[1];
+            h.kit.dyn.f[2] -= c.dt;
+            if (h.kit.dyn.f[2] <= 0) {
+                detonateQ(g, e, h);
             }
         }
     }
@@ -414,14 +495,25 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
+    for (0..r_max_pending) |si| {
+        if (h.kit.dyn.u[4 + si] == 0) continue;
+        h.kit.dyn.f[3 + si] -= c.dt;
+        if (h.kit.dyn.f[3 + si] <= 0) {
+            h.kit.dyn.u[4 + si] = 0;
+            resolveRShot(g, e, h, Vec2.init(h.kit.dyn.f[6 + si], h.kit.dyn.f[9 + si]));
+        }
+    }
+
     var pq = g.w.query(&.{ .proj });
     while (pq.next()) |pr| {
         const proj = pr.get(.proj);
         if (!proj.origin_src.eql(e) or proj.size != e_proj_tag_size or proj.nhits == 0) continue;
         const hit_tgt = proj.hits[0];
+        const hit_pos = c.posOf(g, hit_tgt);
         const traveled = @max(0.0, proj.max_range - @max(0.0, proj.left));
         const frac = std.math.clamp(traveled / proj.max_range, 0.0, 1.0);
         _ = c.effect.applyCc(g, proj.src, hit_tgt, .stun, 0.75 + 1.50 * frac, 0);
+        g.emit(.{ .area = .{ .p = hit_pos, .dir = proj.dir.angle(), .radius = e_width, .a = &def.abilities[2], .src = e } });
         g.w.kill(pr.e);
     }
 }
@@ -430,6 +522,7 @@ pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slo
     _ = st;
     _ = p;
     _ = a;
+    if (h.kit.dyn.u[0] == 2) return false;
     if (h.kit.dyn.u[0] == 1) {
         if (slot != 0) return false;
         const frac = std.math.clamp(h.spell.charges[0].timer / q_charge_full, 0.0, 1.0);
@@ -505,7 +598,11 @@ test "xerath Q charge extends range beyond base 700" {
     try std.testing.expectEqual(@as(u8, 1), h.kit.dyn.u[0]);
 
     g.command(me, .{ .cast = .{ .slot = 0, .at = .{ .x = 7550, .y = 7000 } } });
-    c.runSim(g, 0.4);
+    c.runSim(g, 0.2);
+    try std.testing.expectEqual(@as(u8, 2), h.kit.dyn.u[0]);
+    try std.testing.expectEqual(hp_before, g.w.get(foe, .health).?.hp);
+
+    c.runSim(g, 0.5);
 
     try std.testing.expectEqual(@as(u8, 0), h.kit.dyn.u[0]);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp_before - 100);
@@ -525,8 +622,13 @@ test "xerath W deals amplified center damage and slows" {
 
     const hp_before = g.w.get(foe, .health).?.hp;
     g.command(me, .{ .cast = .{ .slot = 1, .at = .{ .x = 6900, .y = 7000 } } });
-    c.runSim(g, 0.8);
+    c.runSim(g, 0.5);
+    try std.testing.expectEqual(@as(u8, 1), h.kit.dyn.u[2]);
+    try std.testing.expectEqual(hp_before, g.w.get(foe, .health).?.hp);
+    try std.testing.expect(!g.w.get(foe, .buffs).?.has(.slow));
 
+    c.runSim(g, 0.4);
+    try std.testing.expectEqual(@as(u8, 0), h.kit.dyn.u[2]);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp_before - 140);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
 }
@@ -549,6 +651,7 @@ test "xerath E stuns longer at range and R fires 6 shots with hero-hit stacking"
     // Wait out cast_lock and test R barrage (rank 3 = 6 shots)
     c.runSim(g, 0.5);
     g.teleport(foe, .{ .x = 8400, .y = 7000 });
+    g.w.get(foe, .health).?.hp = g.w.get(foe, .health).?.max;
     g.tick();
     h.mp = g.w.get(me, .stats).?.mp;
 
@@ -558,7 +661,12 @@ test "xerath E stuns longer at range and R fires 6 shots with hero-hit stacking"
 
     const hp_before_r = g.w.get(foe, .health).?.hp;
     g.command(me, .{ .cast = .{ .slot = 3, .at = .{ .x = 8400, .y = 7000 } } });
-    c.runSim(g, 0.5);
+    c.runSim(g, 0.3);
+    try std.testing.expectEqual(@as(u8, 5), h.kit.dyn.u[1]);
+    try std.testing.expectEqual(@as(u8, 0), h.kit.dyn.u[3]);
+    try std.testing.expectEqual(hp_before_r, g.w.get(foe, .health).?.hp);
+
+    c.runSim(g, 0.4);
     try std.testing.expectEqual(@as(u8, 5), h.kit.dyn.u[1]);
     try std.testing.expectEqual(@as(u8, 1), h.kit.dyn.u[3]);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_r - 120);

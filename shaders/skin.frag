@@ -126,27 +126,29 @@ void main() {
         wild = mix(wild, wild * 0.72, cav * 0.6);
         base = wild;
         // Turf on whatever faces the sky. On stone only about half wear it, some just a scrap on the very top.
-        float mossy = mix(1.0, smoothstep(0.38, 0.62, vnoise(p.xz * 0.30 + 71.0)), loose);
-        float hem = gn.y + (vnoise(p.xz * 1.4 + p.y) - 0.5) * 0.26 + (lo - 0.5) * 0.18;
-        float th = mix(1.30, 0.62, mossy);
-        float sky = smoothstep(th, th + 0.04, hem);
-        base *= 1.0 - 0.32 * smoothstep(th - 0.10, th, hem) * (1.0 - sky);
-        vec3 turf_ = mix(srgb(ST_moss_hi), srgb(ST_turf) * 1.2, 0.55);
-        turf_ = mix(turf_, srgb(ST_fern_lo) * 1.3, smoothstep(0.55, 0.62, vnoise(p.xz * 0.09 + 30.0)) * 0.5);
-        // Crests yellow-green, falling to plain green down the slope.
-        float rel = p.y - floor_h(vec2(p.x, -p.z));
-        float crest = smoothstep(0.25, 1.9, rel) * smoothstep(0.55, 0.95, gn.y);
-        turf_ = mix(turf_, srgb(ST_leaf_top), crest * 0.55);
-        // Brush dabs laid in drifting directions: a few tones of one green, never a new colour.
-        float ang = vnoise(p.xz * 0.07 + 3.0) * 6.2832;
-        vec2 dq = mat2(cos(ang), -sin(ang), sin(ang), cos(ang)) * p.xz;
-        vec2 at_;
-        vec3 dab = dabs(dq, vec2(0.95, 0.20), 11.0, at_);
-        vec3 dab2 = dabs(dq * 1.6 + 7.0, vec2(0.95, 0.20), 23.0, at_);
-        turf_ *= mix(0.95, 1.07, dab.x * dab.z) * mix(1.0, 0.95, dab2.x * (1.0 - dab2.z));
-        turf_ = mix(turf_, srgb(ST_leaf_top), dab.x * step(0.72, dab.y) * (0.12 + 0.20 * crest));
-        turf_ = mix(turf_, turf_ * 1.22, smoothstep(th + 0.08, th + 0.02, hem) * sky);
-        base = mix(base, turf_, sky);
+        if (v_inst.z <= 3.5) {
+            float mossy = mix(1.0, smoothstep(0.38, 0.62, vnoise(p.xz * 0.30 + 71.0)), loose);
+            float hem = gn.y + (vnoise(p.xz * 1.4 + p.y) - 0.5) * 0.26 + (lo - 0.5) * 0.18;
+            float th = mix(1.30, 0.62, mossy);
+            float sky = smoothstep(th, th + 0.04, hem);
+            base *= 1.0 - 0.32 * smoothstep(th - 0.10, th, hem) * (1.0 - sky);
+            vec3 turf_ = mix(srgb(ST_moss_hi), srgb(ST_turf) * 1.2, 0.55);
+            turf_ = mix(turf_, srgb(ST_fern_lo) * 1.3, smoothstep(0.55, 0.62, vnoise(p.xz * 0.09 + 30.0)) * 0.5);
+            // Crests yellow-green, falling to plain green down the slope.
+            float rel = p.y - floor_h(vec2(p.x, -p.z));
+            float crest = smoothstep(0.25, 1.9, rel) * smoothstep(0.55, 0.95, gn.y);
+            turf_ = mix(turf_, srgb(ST_leaf_top), crest * 0.55);
+            // Brush dabs laid in drifting directions: a few tones of one green, never a new colour.
+            float ang = vnoise(p.xz * 0.07 + 3.0) * 6.2832;
+            vec2 dq = mat2(cos(ang), -sin(ang), sin(ang), cos(ang)) * p.xz;
+            vec2 at_;
+            vec3 dab = dabs(dq, vec2(0.95, 0.20), 11.0, at_);
+            vec3 dab2 = dabs(dq * 1.6 + 7.0, vec2(0.95, 0.20), 23.0, at_);
+            turf_ *= mix(0.95, 1.07, dab.x * dab.z) * mix(1.0, 0.95, dab2.x * (1.0 - dab2.z));
+            turf_ = mix(turf_, srgb(ST_leaf_top), dab.x * step(0.72, dab.y) * (0.12 + 0.20 * crest));
+            turf_ = mix(turf_, turf_ * 1.22, smoothstep(th + 0.08, th + 0.02, hem) * sky);
+            base = mix(base, turf_, sky);
+        }
         ao = mix(0.75, 1.0, ao);
         vec2 q = max(max(vec2(-p.x, p.z), vec2(p.x, -p.z) - 140.0), vec2(0)); // lint:ok
         rough = 0.92;
@@ -171,7 +173,21 @@ void main() {
         n = normalize(n + normalize(frame.sun.xyz) * (bristle - 0.5) * 0.55);
         ao = mix(0.88, 1.0, ao);
     }
-    base = mix(base, srgb(ST_mist), v_inst.z * 0.6);
+    if (v_inst.z > 3.5) {
+        // Explicit VFX tint override keeps warm tinted base.
+    } else if (v_inst.z > 2.5) {
+        float lu = dot(base, vec3(0.333));
+        base = mix(base, srgb(ST_mist) * (0.45 + 0.42 * lu), 0.94);
+        metal = 0.0;
+        rough = 0.92;
+    } else if (v_inst.z > 1.5) {
+        float lu = dot(base, vec3(0.333));
+        base = srgb(ST_gold) * (0.68 + 0.48 * lu);
+        metal = 0.92;
+        rough = 0.22;
+    } else if (v_inst.z > 0.5) {
+        base = mix(base, srgb(ST_mist), 0.6);
+    }
 
     // Damage shows as glowing gold seams opening across the glaze.
     float crack = 0.0, seam_glow = 0.0;
@@ -218,6 +234,10 @@ void main() {
 
     Surface s = Surface(v_pos, n, gn, base, metal, rough, ao, v_fam, tone_lit);
     vec3 col = lit(s);
+    if (v_inst.z > 1.5 && v_inst.z < 2.5) {
+        float srim = pow(1.0 - clamp(dot(gn, normalize(frame.eye.xyz - v_pos)), 0.0, 1.0), 2.2);
+        col += srgb(ST_gold) * (0.14 + 0.36 * srim);
+    }
     if (v_color.a > 0.02) {
         vec3 c = srgb(v_color.rgb);
         float nv = max(dot(n, normalize(frame.eye.xyz - v_pos)), 0.0);
@@ -230,7 +250,12 @@ void main() {
     col += hue * (crack * 1.3 + seam_glow * 0.22) * beat * v_hue.a;
     col += hue * vein * mix(0.16, 0.42, breath(vnoise(v_pos.xz * 0.05) * 6.2832 + 1.7));
     col += sore;
-    col += ST_moon * v_inst.y; // outline checks only (look.zig)
+    if (v_inst.y < -0.001) {
+        float frim = pow(1.0 - clamp(dot(gn, normalize(frame.eye.xyz - v_pos)), 0.0, 1.0), 2.1);
+        col += srgb(v_hue.rgb) * (-v_inst.y) * (0.14 + 0.86 * frim);
+    } else {
+        col += ST_moon * v_inst.y; // outline checks only (look.zig)
+    }
     if (v_fam == FAM_rock || v_fam == FAM_leaf) { // the land dissolves into night past the edge
         vec2 q = max(max(vec2(-v_pos.x, v_pos.z), vec2(v_pos.x, -v_pos.z) - 140.0), vec2(0)); // lint:ok
         col = mix(srgb(ST_ink), col, exp(-length(q) * 0.16));

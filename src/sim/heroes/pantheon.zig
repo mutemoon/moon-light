@@ -1,5 +1,6 @@
 //! Pantheon (潘森) — The Unbreakable Spear: 5-stack Mortal Will, Q tap/charged spear, W leap stun + 3-hit empower, E directional damage immunity + cone slam, R Grand Starfall.
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 const std = c.std;
 const math = c.math;
 const Vec2 = c.Vec2;
@@ -13,11 +14,15 @@ const f_e_tick_acc: usize = 3;
 const f_e_dmg_frac: usize = 4;
 const f_r_t: usize = 5;
 const f_r_dmg: usize = 6;
+const f_r_skid_t: usize = 7;
+const f_e_ms_t: usize = 8;
+const f_w_leap_t: usize = 9;
+const f_r_air_t: usize = 10;
 
 const u_init_done: usize = 0;
 const u_was_recalling: usize = 1;
 const u_stacks: usize = 2;
-const u_q_charge: usize = 3; // 0=idle, 1=charging, 2=releasing_auto
+const u_q_charge: usize = 3; // 0=idle, 1=charging_early, 2=releasing_auto, 3=charging_ready
 const u_q_mode: usize = 4; // 0=none, 1=quick_thrust, 2=charged_throw
 const u_q_emp: usize = 5;
 const u_q_thrown_hits: usize = 6;
@@ -29,13 +34,18 @@ const flag_e_emp: u8 = 1 << 2;
 const flag_r_active: u8 = 1 << 3;
 const r_rank_shift: u3 = 4;
 const r_rank_mask: u8 = 0b0011_0000;
+const flag_r_spear_dropped: u8 = 1 << 6;
+const flag_r_meteor_dropped: u8 = 1 << 7;
 
 const pt_q_cursor: usize = 0;
 const pt_r_land: usize = 1;
+const pt_r_crash: usize = 2;
 
 const ent_w_target: usize = 0;
 
 const cone_half_angle: f32 = std.math.pi / 6.0; // 60 deg full cone -> 30 deg half-angle
+const r_descent_dur: f32 = 0.90;
+const r_skid_dist: f32 = 300.0;
 
 pub const def: c.data.HeroDef = .{
     .name = "潘森",
@@ -235,20 +245,29 @@ pub fn canCast(g: *Game, e: Entity, h: *const c.comp.Hero, slot: u8, cursor: ?Ve
     return true;
 }
 
+fn isQCharging(d: *const c.kits.DynState) bool {
+    return d.u[u_q_charge] == 1 or d.u[u_q_charge] == 3;
+}
+
 pub fn aim(g: *Game, e: Entity, p: Vec2) void {
     const h = g.w.get(e, .hero) orelse return;
     const d = c.dyn(h);
-    if (d.u[u_q_charge] == 1) {
+    if (isQCharging(d)) {
         d.pt[pt_q_cursor] = p;
         if (g.w.get(e, .pos)) |pos| pos.face = c.dirTo(pos.p, p).angle();
     }
+}
+
+pub fn castVariant(h: *const c.comp.Hero, slot: u8) u8 {
+    if (slot == 0) return if (c.dynConst(h).u[u_q_mode] == 2) 1 else 0;
+    return 0;
 }
 
 pub fn untargetable(g: *const Game, e: Entity, h: *const c.comp.Hero) bool {
     _ = g;
     _ = e;
     const d = c.dynConst(h);
-    return hasFlag(h, flag_r_active) and d.f[f_r_t] > 0 and d.f[f_r_t] <= 0.6;
+    return hasFlag(h, flag_r_active) and d.f[f_r_t] > 0 and d.f[f_r_t] <= 0.60;
 }
 
 pub fn blocksDamage(g: *const Game, dst: Entity, h: *const c.comp.Hero, src: Entity) bool {
@@ -291,6 +310,11 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
 
     if (d.f[f_emp_w_t] > 0) {
         d.f[f_emp_w_t] = 0.0;
+        const pos = c.posOf(g, e);
+        if (g.aliveUnit(target) != null) {
+            const ang = c.dirTo(pos, c.posOf(g, target)).angle();
+            g.emit(.{ .area = .{ .p = pos, .dir = ang, .radius = 220.0, .a = &def.abilities[1], .src = e, .variant = 1 } });
+        }
         const st = if (g.w.get(e, .stats)) |s| s.* else c.data.Stats{};
         const frac = c.effect.levelLerp(h.level, 0.40, 0.55);
         const hit_dmg = st.ad * frac;
@@ -323,11 +347,12 @@ fn endEChannel(g: *Game, e: Entity, h: *c.comp.Hero) void {
     }
     if (hasFlag(h, flag_e_emp)) {
         setFlag(h, flag_e_emp, false);
+        d.f[f_e_ms_t] = 1.5;
         if (g.w.get(e, .buffs)) |b| {
-            b.add(.{ .kind = .ms, .value = 0.60, .time = 1.5 });
+            b.add(.{ .kind = .ms, .value = 0.60, .time = 1.5, .dur = 1.5 });
         }
     }
-    g.emit(.{ .area = .{ .p = pos, .dir = angle, .radius = 525, .a = &def.abilities[2], .src = e } });
+    g.emit(.{ .area = .{ .p = pos, .dir = angle, .radius = 525, .a = &def.abilities[2], .src = e, .variant = 0 } });
 }
 
 fn dealEConeDamage(g: *Game, e: Entity, pos: Vec2, angle: f32, full_dmg: f32) void {
@@ -367,7 +392,7 @@ pub fn intercept(g: *Game, e: Entity, h: *c.comp.Hero, slot: u8, cursor: Vec2) b
             d.pt[pt_q_cursor] = cursor;
             if (g.w.get(e, .pos)) |pos| pos.face = c.dirTo(pos.p, cursor).angle();
             return true;
-        } else if (d.u[u_q_charge] == 1) {
+        } else if (isQCharging(d)) {
             d.u[u_q_mode] = if (d.f[f_q_charge_t] <= 0.35) 1 else 2;
             d.u[u_q_charge] = 0;
             d.pt[pt_q_cursor] = cursor;
@@ -388,14 +413,18 @@ pub fn intercept(g: *Game, e: Entity, h: *c.comp.Hero, slot: u8, cursor: Vec2) b
 fn resolveWImpact(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const d = c.dyn(h);
     setFlag(h, flag_w_dashing, false);
+    d.f[f_w_leap_t] = 0.0;
     const emp = hasFlag(h, flag_w_emp);
     setFlag(h, flag_w_emp, false);
 
+    const pos = c.posOf(g, e);
+    const face = if (g.w.get(e, .pos)) |ps| ps.face else 0.0;
     const target = d.ent[ent_w_target];
     d.ent[ent_w_target] = .none;
+    var impact_p = pos;
     if (!target.isNone() and g.aliveUnit(target) != null) {
-        const pos = c.posOf(g, e);
         const tpos = c.posOf(g, target);
+        impact_p = tpos;
         if (pos.dist(tpos) <= 800.0) {
             const st = if (g.w.get(e, .stats)) |s| s.* else c.data.Stats{};
             const r_idx = c.rankIdx(h.rank[1], 5);
@@ -419,6 +448,7 @@ fn resolveWImpact(g: *Game, e: Entity, h: *c.comp.Hero) void {
             }
         }
     }
+    g.emit(.{ .area = .{ .p = impact_p, .dir = face, .radius = 180.0, .a = &def.abilities[1], .src = e, .variant = 0 } });
     if (g.w.get(e, .attack)) |at| {
         at.cd = 0;
         at.windup = 0;
@@ -462,7 +492,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                         .style = ctx.spell.def.style,
                     });
                 }
-                ctx.g.emit(.{ .area = .{ .p = pos, .dir = dir.angle(), .radius = 575, .a = ctx.spell.def, .src = ctx.e } });
+                ctx.g.emit(.{ .area = .{ .p = pos, .dir = dir.angle(), .radius = 575, .a = ctx.spell.def, .src = ctx.e, .variant = 0 } });
             } else {
                 // Charged throw: piercing spear, 50% falloff after 1st target
                 d.f[f_q_thrown_dmg] = total_base_dmg;
@@ -482,6 +512,8 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     .flags = .{ .ability = true, .proc = true },
                     .pierce = true,
                     .ability = null,
+                    .vfx_slot = 0,
+                    .vfx_variant = if (emp) 1 else 0,
                     .color = ctx.spell.def.color,
                 });
             }
@@ -498,10 +530,13 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     .cursor = tpos,
                     .range = 600.0,
                     .speed = 1800.0,
+                    .slot = 1,
+                    .arc_h = 1.75,
                     .wall_mode = .cross_if_landable,
                 });
                 if (dashed) {
                     setFlag(ctx.h, flag_w_dashing, true);
+                    d.f[f_w_leap_t] = 1.0;
                 } else {
                     resolveWImpact(ctx.g, ctx.e, ctx.h);
                 }
@@ -512,10 +547,13 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     .cursor = wp,
                     .range = 600.0,
                     .speed = 1800.0,
+                    .slot = 1,
+                    .arc_h = 1.75,
                     .wall_mode = .cross_if_landable,
                 });
                 if (dashed) {
                     setFlag(ctx.h, flag_w_dashing, true);
+                    d.f[f_w_leap_t] = 1.0;
                 } else if (emp) {
                     d.f[f_emp_w_t] = 4.0;
                     setFlag(ctx.h, flag_w_emp, false);
@@ -528,21 +566,62 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             setFlag(ctx.h, flag_e_emp, emp);
             d.f[f_e_tick_acc] = 0.0;
             d.f[f_e_dmg_frac] = 0.0;
-            if (ctx.g.w.get(ctx.e, .pos)) |p| p.face = c.dirTo(pos, ctx.cursor).angle();
+            const e_ang = c.dirTo(pos, ctx.cursor).angle();
+            if (ctx.g.w.get(ctx.e, .pos)) |p| p.face = e_ang;
             c.startChannel(ctx.h, 2, 1.5, ctx.cursor, .none, true);
+            ctx.g.fx(pos, .{
+                .kind = .telegraph_cone,
+                .dur = 0.36,
+                .radius = 525.0,
+                .width = cone_half_angle,
+                .dir = e_ang,
+                .team = team,
+                .color = style.vfx_pal.ember,
+            });
+            ctx.g.emit(.{ .area = .{ .p = pos, .dir = e_ang, .radius = 525.0, .a = ctx.spell.def, .src = ctx.e, .variant = 1 } });
         },
         3 => {
             // R - Grand Starfall
             addStacks(ctx.h, 1);
             const delta = ctx.cursor.sub(pos);
             const dist = @min(5500.0, delta.len());
-            const land_p = ctx.g.nav.snap(pos.add(c.dirTo(pos, ctx.cursor).mul(dist)));
+            const r_dir = c.dirTo(pos, ctx.cursor);
+            const land_p = ctx.g.nav.snap(pos.add(r_dir.mul(dist)));
+            const crash_p = if (pos.dist(land_p) > r_skid_dist + 100.0)
+                ctx.g.nav.snap(land_p.sub(r_dir.mul(r_skid_dist)))
+            else
+                land_p;
             d.pt[pt_r_land] = land_p;
-            d.f[f_r_t] = 1.0;
+            d.pt[pt_r_crash] = crash_p;
+            d.f[f_r_t] = r_descent_dur;
             d.f[f_r_dmg] = ctx.dmg;
+            d.f[f_r_air_t] = 0.0;
             setRRank(ctx.h, ctx.spell.rank);
             setFlag(ctx.h, flag_r_active, true);
-            ctx.g.fx(land_p, .{ .kind = .ring, .dur = 1.0, .radius = 350.0, .color = ctx.spell.def.color });
+            setFlag(ctx.h, flag_r_spear_dropped, false);
+            setFlag(ctx.h, flag_r_meteor_dropped, false);
+            if (ctx.g.w.get(ctx.e, .pos)) |p| p.face = r_dir.angle();
+            ctx.g.fx(land_p, .{
+                .kind = .telegraph_ring,
+                .dur = r_descent_dur + 0.10,
+                .radius = 350.0,
+                .inner = 160.0,
+                .team = team,
+                .color = style.vfx_pal.ember,
+            });
+            if (crash_p.dist(land_p) > 40.0) {
+                const skid_ang = c.dirTo(crash_p, land_p).angle();
+                ctx.g.fx(crash_p, .{
+                    .kind = .telegraph_rect,
+                    .dur = r_descent_dur + 0.10,
+                    .radius = crash_p.dist(land_p),
+                    .width = 115.0,
+                    .dir = skid_ang,
+                    .to = land_p,
+                    .team = team,
+                    .color = style.vfx_pal.ember,
+                });
+            }
         },
         else => {},
     }
@@ -586,13 +665,48 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         if (g.inFountain(e)) d.u[u_stacks] = 5;
     }
 
-    // Q charge timer & auto-release at 4s
-    if (d.u[u_q_charge] == 1) {
+    // Q charge timer, live telegraph, & auto-release at 4s
+    if (isQCharging(d)) {
         d.f[f_q_charge_t] += c.dt;
+        const pos = c.posOf(g, e);
+        const q_dir = c.dirTo(pos, d.pt[pt_q_cursor]);
+        const is_thrown = d.f[f_q_charge_t] > 0.35;
+        d.u[u_q_charge] = if (is_thrown) 3 else 1;
+        const q_range: f32 = if (is_thrown) 1200.0 else 575.0;
+        const q_hw: f32 = if (is_thrown) 55.0 else 60.0;
+        g.fx(pos, .{
+            .kind = .telegraph_rect,
+            .dur = c.dt * 1.15,
+            .radius = q_range,
+            .width = q_hw,
+            .dir = q_dir.angle(),
+            .to = pos.add(q_dir.mul(q_range)),
+            .team = c.teamOf(g, e),
+            .color = if (is_thrown) style.gold else style.vfx_pal.ice,
+        });
         if (d.f[f_q_charge_t] >= 4.0) {
             d.u[u_q_charge] = 2;
             c.abilities.cast(g, e, 0, d.pt[pt_q_cursor]);
         }
+    }
+
+    // Q windup telegraph
+    if (h.cast.slot == 0 and h.cast.t > 0) {
+        const pos = c.posOf(g, e);
+        const q_dir = c.dirTo(pos, h.cast.at);
+        const is_thrown = d.u[u_q_mode] == 2;
+        const q_range: f32 = if (is_thrown) 1200.0 else 575.0;
+        const q_hw: f32 = if (is_thrown) 55.0 else 60.0;
+        g.fx(pos, .{
+            .kind = .telegraph_rect,
+            .dur = c.dt * 1.15,
+            .radius = q_range,
+            .width = q_hw,
+            .dir = q_dir.angle(),
+            .to = pos.add(q_dir.mul(q_range)),
+            .team = c.teamOf(g, e),
+            .color = style.gold,
+        });
     }
 
     // Empowered W window decay
@@ -600,11 +714,21 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         d.f[f_emp_w_t] = @max(0.0, d.f[f_emp_w_t] - c.dt);
     }
 
+    // Empowered E MS aura & R skid timers
+    if (d.f[f_e_ms_t] > 0) {
+        d.f[f_e_ms_t] = @max(0.0, d.f[f_e_ms_t] - c.dt);
+    }
+    if (d.f[f_r_skid_t] > 0) {
+        d.f[f_r_skid_t] = @max(0.0, d.f[f_r_skid_t] - c.dt);
+    }
+
     // W dash landing
     if (hasFlag(h, flag_w_dashing)) {
         if (g.w.get(e, .mover)) |m| {
             if (m.dash_t <= 0) resolveWImpact(g, e, h);
         }
+    } else if (d.f[f_w_leap_t] > 0) {
+        d.f[f_w_leap_t] = 0.0;
     }
 
     // E channel periodic damage ticks + locked facing
@@ -620,6 +744,10 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
                 const st = if (g.w.get(e, .stats)) |s| s.* else c.data.Stats{};
                 dealEConeDamage(g, e, pos, angle, st.ad * step_frac);
                 d.f[f_e_dmg_frac] += step_frac;
+                const tick_n: u32 = @intFromFloat(@round(d.f[f_e_dmg_frac] / 0.08));
+                if ((tick_n & 1) == 0) {
+                    g.emit(.{ .area = .{ .p = pos, .dir = angle, .radius = 525.0, .a = &def.abilities[2], .src = e, .variant = 1 } });
+                }
             }
         }
     }
@@ -627,29 +755,77 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     // R Grand Starfall arrival
     if (hasFlag(h, flag_r_active)) {
         // Interruptible by hard CC before becoming airborne
-        if (d.f[f_r_t] > 0.6) {
+        if (d.f[f_r_t] > 0.60) {
             if (g.w.get(e, .buffs)) |b| {
                 if (c.effect.blocksCast(b)) {
                     setFlag(h, flag_r_active, false);
                     d.f[f_r_t] = 0.0;
+                    d.f[f_r_air_t] = 0.0;
                     g.emit(.{ .cancel = .{ .src = e } });
                     return;
                 }
             }
         }
         d.f[f_r_t] -= c.dt;
+        if (d.f[f_r_t] <= 0.60 and d.f[f_r_t] > 0) {
+            d.f[f_r_air_t] = d.f[f_r_t];
+            const crash_p = d.pt[pt_r_crash];
+            const land_p = d.pt[pt_r_land];
+            const r_dir = c.dirTo(crash_p, land_p);
+            if (!hasFlag(h, flag_r_spear_dropped)) {
+                setFlag(h, flag_r_spear_dropped, true);
+                g.fx(crash_p, .{
+                    .kind = .sky_drop,
+                    .dur = 0.28,
+                    .to = crash_p.sub(r_dir.mul(160.0)),
+                    .up = 11.5,
+                    .radius = 28.0,
+                    .color = style.gold,
+                });
+                g.emit(.{ .area = .{ .p = crash_p, .dir = r_dir.angle(), .radius = 120.0, .a = &def.abilities[3], .src = e, .variant = 1 } });
+            }
+            if (d.f[f_r_t] <= 0.40 and !hasFlag(h, flag_r_meteor_dropped)) {
+                setFlag(h, flag_r_meteor_dropped, true);
+                g.fx(crash_p, .{
+                    .kind = .sky_drop,
+                    .dur = 0.48,
+                    .to = crash_p.sub(r_dir.mul(480.0)),
+                    .up = 14.0,
+                    .radius = 160.0,
+                    .color = style.vfx_pal.ember,
+                });
+            }
+        }
         if (d.f[f_r_t] <= 0) {
             setFlag(h, flag_r_active, false);
+            d.f[f_r_air_t] = 0.0;
+            const crash_p = d.pt[pt_r_crash];
             const land_p = d.pt[pt_r_land];
+            const r_ang = c.dirTo(crash_p, land_p).angle();
             if (g.w.get(e, .pos)) |p| {
-                p.p = land_p;
-                p.prev = land_p;
+                p.p = crash_p;
+                p.prev = crash_p;
+                p.face = r_ang;
             }
             if (g.w.get(e, .mover)) |m| c.movement.stop(m);
+            if (crash_p.dist(land_p) > 20.0) {
+                if (c.effect.dashUnit(g, e, .{
+                    .cursor = land_p,
+                    .range = r_skid_dist + 80.0,
+                    .speed = 1500.0,
+                    .slot = 3,
+                    .wall_mode = .cross_if_landable,
+                })) {
+                    d.f[f_r_skid_t] = 0.28;
+                } else if (g.w.get(e, .pos)) |p| {
+                    p.p = land_p;
+                    p.prev = land_p;
+                }
+            }
             const r_idx = c.rankIdx(getRRank(h), 3);
             const slow_amt = 0.40 + 0.10 * @as(f32, @floatFromInt(r_idx));
             _ = c.circleHit(g, e, land_p, 350.0, &def.abilities[3], d.f[f_r_dmg], .slow, 2.0, slow_amt, .{});
-            g.emit(.{ .area = .{ .p = land_p, .dir = 0, .radius = 350.0, .a = &def.abilities[3], .src = e } });
+            g.emit(.{ .area = .{ .p = crash_p.lerp(land_p, 0.45), .dir = r_ang, .radius = 350.0, .a = &def.abilities[3], .src = e, .variant = 0 } });
         }
     }
 }
@@ -661,7 +837,7 @@ pub fn aiCombo(g: *Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec2,
     const my_hp = g.w.get(e, .health) orelse return false;
     switch (slot) {
         0 => {
-            if (d.u[u_q_charge] == 1) {
+            if (isQCharging(d)) {
                 if (dist <= 575.0 and d.f[f_q_charge_t] < 0.35) {
                     g.command(e, .{ .cast = .{ .slot = 0, .at = tp } });
                     return true;
@@ -762,6 +938,12 @@ test "pantheon Q quick tap refunds 60% CD and charged throw deals reduced second
 
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 7100, .y = 7000 } } });
     c.runSim(g, 0.45);
+    var saw_q_tele = false;
+    var qfq = g.w.query(&.{.fx});
+    while (qfq.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect) {
+        saw_q_tele = true;
+    };
+    try std.testing.expect(saw_q_tele);
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 7100, .y = 7000 } } });
     c.runSim(g, 0.85);
 
@@ -787,7 +969,9 @@ test "pantheon empowered W leaps, stuns 1s, and triggers 3-hit attack granting 3
     try std.testing.expectEqual(@as(u8, 5), c.dynConst(h).u[u_stacks]);
 
     g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6750, .y = 7000 } } });
-    c.runSim(g, 0.35);
+    c.runSim(g, 0.05);
+    try std.testing.expect(g.w.get(p, .mover).?.dash_arc_h > 1.0);
+    c.runSim(g, 0.30);
 
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp0);
@@ -821,6 +1005,12 @@ test "pantheon E blocks frontal damage, ignores rear damage, and slams cone" {
     // Raise E shield facing east (+x, toward front_foe)
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6800, .y = 7000 } } });
     c.runSim(g, 0.25);
+    var saw_e_cone = false;
+    var efq = g.w.query(&.{.fx});
+    while (efq.next()) |fr| if (fr.get(.fx).kind == .telegraph_cone) {
+        saw_e_cone = true;
+    };
+    try std.testing.expect(saw_e_cone);
 
     // Damage from front_foe is blocked
     const hp_before_front = my_hp.hp;
@@ -854,8 +1044,28 @@ test "pantheon R teleports across long range, deals magic damage, and slows" {
     const foe_hp0 = g.w.get(foe, .health).?.hp;
 
     g.command(p, .{ .cast = .{ .slot = 3, .at = landing } });
-    // Wait past 0.5s windup + 1.0s descent
-    c.runSim(g, 1.65);
+    // Wait past 0.5s windup to launch, verify telegraph_ring & telegraph_rect
+    c.runSim(g, 0.60);
+    var saw_r_ring = false;
+    var saw_r_rect = false;
+    var rfq = g.w.query(&.{.fx});
+    while (rfq.next()) |fr| {
+        if (fr.get(.fx).kind == .telegraph_ring) saw_r_ring = true;
+        if (fr.get(.fx).kind == .telegraph_rect) saw_r_rect = true;
+    }
+    try std.testing.expect(saw_r_ring);
+    try std.testing.expect(saw_r_rect);
+    // Advance into spear/meteor descent, verify sky_drop & untargetable
+    c.runSim(g, 0.45);
+    try std.testing.expect(c.kits.untargetable(g, p));
+    var saw_sky_drop = false;
+    var rfq2 = g.w.query(&.{.fx});
+    while (rfq2.next()) |fr| if (fr.get(.fx).kind == .sky_drop) {
+        saw_sky_drop = true;
+    };
+    try std.testing.expect(saw_sky_drop);
+    // Wait past remaining descent + skid
+    c.runSim(g, 0.70);
 
     try std.testing.expect(c.posOf(g, p).dist(landing) < 80.0);
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0 - 150.0);

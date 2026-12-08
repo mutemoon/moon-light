@@ -107,7 +107,7 @@ pub const def: data.HeroDef = .{
             .dtype = .physical,
             .range = 1450,
             .radius = 0.30,
-            .windup = 0.15,
+            .windup = 0.25,
             .recover = 0.10,
         },
     },
@@ -121,22 +121,27 @@ const w_active_dur: f32 = 4.0;
 const w_cd_shave: f32 = 2.0;
 const e_range: f32 = 1000;
 const e_radius: f32 = 240;
+const e_delay: f32 = 0.25;
 const e_dur: f32 = 2.0;
 const e_tick_interval: f32 = 0.25;
+const e_rain_vfx_interval: f32 = 0.125;
 const r_dur: f32 = 3.0;
 const r_range: f32 = 1450;
 const r_half_angle: f32 = 0.30;
+const r_proj_speed: f32 = 2600;
 
 // DynState layout:
 // ent[0]: Love Tap last attacked target
 // ent[1]: Q primary homing projectile
 // ent[2]: Q primary target entity
+// ent[3]: Q bounce target entity
 // pt[0]: Q cast origin pos
 // pt[1]: Q primary target last known pos
 // pt[2]: E Make It Rain zone center
 // pt[3]: R Bullet Time fixed forward dir
 // f[0]: Q base damage
 // f[1]: Q crit multiplier (1.75 + crit_dmg)
+// f[2]: E Make It Rain sky-travel delay remaining
 // f[3]: W passive flat MS bonus
 // f[4]: W active AS burst remaining dur
 // f[5]: E Make It Rain remaining dur
@@ -144,8 +149,15 @@ const r_half_angle: f32 = 0.30;
 // f[7]: R wave accumulator
 // f[8]: R stored wave damage
 // f[9]: R wave interval
+// f[10]: E rain VFX sub-tick accumulator
+// f[11]: E damage tick accumulator
+// u[0]: E stored rank
 // u[1]: Q primary hit confirmed flag
 // u[2]: R remaining waves
+// u[3]: Q bounce crit flag
+// u[4]: R wave muzzle parity
+// u[5]: E windup telegraph emitted flag
+// u[6]: R windup telegraph emitted flag
 
 fn findQTarget(g: *Game, e: Entity, cursor: ?Vec2) Entity {
     const pos = c.posOf(g, e);
@@ -214,6 +226,10 @@ pub fn stats(h: *const comp.Hero, s: *data.Stats) void {
     }
 }
 
+pub fn modifyBasicAttack(_: *Game, _: Entity, _: *comp.Hero, _: Entity) c.kit_api.BasicAttackMod {
+    return .{ .vfx_slot = 0, .vfx_variant = 3 };
+}
+
 pub fn special(ctx: c.kit_api.CastCtx) void {
     const g = ctx.g;
     const e = ctx.e;
@@ -238,9 +254,10 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .dmg = ctx.dmg,
                 .dtype = .physical,
                 .flags = .{ .ability = true },
-                .ability = null,
+                .ability = a,
                 .color = a.color,
                 .size = 24,
+                .vfx_variant = 0,
             });
             h.kit.dyn.ent[1] = proj;
             h.kit.dyn.ent[2] = tgt;
@@ -249,6 +266,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             h.kit.dyn.f[0] = ctx.dmg;
             h.kit.dyn.f[1] = 1.75 + ctx.stats.crit_dmg;
             h.kit.dyn.u[1] = 0;
+            h.kit.dyn.u[3] = 0;
         },
         1 => {
             h.kit.dyn.f[4] = w_active_dur;
@@ -260,13 +278,18 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         2 => {
             const to = ctx.cursor.sub(pos);
             const target_p = pos.add(c.dirTo(pos, ctx.cursor).mul(@min(to.len(), e_range)));
-            const tick_dmg = 8.75 + 3.75 * @as(f32, @floatFromInt(ctx.spell.rank -| 1)) + 0.15 * ctx.stats.ap;
-            _ = g.fields.spawnGroundZone(e, u.team, target_p, e_radius, e_dur, e_tick_interval, tick_dmg, .magic);
             h.kit.dyn.pt[2] = target_p;
-            h.kit.dyn.f[5] = e_dur;
+            h.kit.dyn.f[2] = e_delay;
+            h.kit.dyn.f[5] = 0;
             h.kit.dyn.f[6] = @min(0.80, 0.40 + 0.06 * (ctx.stats.ap / 100.0));
+            h.kit.dyn.f[10] = 0;
+            h.kit.dyn.f[11] = 0;
+            h.kit.dyn.u[0] = ctx.spell.rank;
+            if (h.kit.dyn.u[5] == 0) {
+                g.fx(target_p, .{ .kind = .telegraph_ring, .dur = e_delay, .radius = e_radius, .team = u.team, .color = a.color });
+            }
+            // Launch first wave of falling bullets immediately so sky-fall matches e_delay.
             g.emit(.{ .area = .{ .p = target_p, .dir = 0, .radius = e_radius, .a = a, .src = e } });
-            g.fx(target_p, .{ .kind = .ring, .dur = e_dur, .radius = e_radius, .color = a.color });
         },
         3 => {
             g.w.get(e, .order).?.* = .{};
@@ -281,6 +304,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             h.kit.dyn.f[8] = wave_dmg;
             h.kit.dyn.f[9] = interval;
             h.kit.dyn.u[2] = waves;
+            h.kit.dyn.u[4] = 0;
             c.startChannel(h, 3, r_dur, ctx.cursor, .none, false);
         },
         else => {},
@@ -302,7 +326,20 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
     const is_q_primary = !h.kit.dyn.ent[2].isNone() and dst.eql(h.kit.dyn.ent[2]) and flags.ability and !flags.basic and !flags.proc;
     if (is_q_primary) h.kit.dyn.u[1] = 1;
     const is_q_bounce = !h.kit.dyn.ent[3].isNone() and dst.eql(h.kit.dyn.ent[3]) and flags.ability and !flags.basic and !flags.proc;
-    if (is_q_bounce) h.kit.dyn.ent[3] = .none;
+    if (is_q_bounce) {
+        h.kit.dyn.ent[3] = .none;
+        const b_pos = c.posOf(g, dst);
+        const b_dir = c.dirTo(h.kit.dyn.pt[1], b_pos).angle();
+        g.emit(.{ .area = .{
+            .p = b_pos,
+            .dir = b_dir,
+            .radius = 160,
+            .a = &def.abilities[0],
+            .src = src,
+            .variant = if (h.kit.dyn.u[3] == 1) 2 else 1,
+        } });
+        h.kit.dyn.u[3] = 0;
+    }
 
     // Love Tap triggers on basic attacks and Double Up shots hitting a new target.
     if (!flags.proc and (flags.basic or is_q_primary or is_q_bounce) and !dst.eql(h.kit.dyn.ent[0])) {
@@ -312,7 +349,7 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
         const mult: f32 = if (tu.kind == .melee or tu.kind == .ranged or tu.kind == .siege or tu.kind.structure()) 0.5 else 1.0;
         const bonus_dmg = st.ad * ratio * mult;
         if (bonus_dmg > 0) {
-            g.hit(.{ .src = src, .dst = dst, .amount = bonus_dmg, .dtype = .physical, .flags = .{ .proc = true } });
+            g.hit(.{ .src = src, .dst = dst, .amount = bonus_dmg, .dtype = .physical, .flags = .{ .proc = true }, .style = def.abilities[1].style });
         }
         h.cd[1] = @max(0.0, h.cd[1] - w_cd_shave);
     }
@@ -347,13 +384,103 @@ fn fireBulletTimeWave(g: *Game, e: Entity, h: *comp.Hero) void {
             .flags = .{ .ability = true, .crit = is_crit },
             .style = def.abilities[3].style,
         });
+        if (is_crit) {
+            if (g.w.get(dst, .pos)) |tp| {
+                g.emit(.{ .area = .{
+                    .p = tp.p,
+                    .dir = angle,
+                    .radius = 120,
+                    .a = &def.abilities[3],
+                    .src = e,
+                    .variant = 3,
+                } });
+            }
+        }
     }
-    g.emit(.{ .area = .{ .p = pos, .dir = angle, .radius = r_range, .a = &def.abilities[3], .src = e } });
+    const wave_idx = h.kit.dyn.u[4];
+    h.kit.dyn.u[4] +%= 1;
+    const muzzle_side: f32 = if ((wave_idx & 1) == 0) 1.0 else -1.0;
+    const fwd = Vec2.fromAngle(angle);
+    const right = Vec2.init(fwd.y, -fwd.x);
+    const muzzle_p = pos.add(fwd.mul(u.radius * 1.15)).add(right.mul(muzzle_side * 16.0));
+    const fan_n: usize = 6;
+    const jitter: f32 = if ((wave_idx & 1) == 0) 0.025 else -0.025;
+    for (0..fan_n) |bi| {
+        const frac = (@as(f32, @floatFromInt(bi)) / @as(f32, @floatFromInt(fan_n - 1))) - 0.5;
+        const rand_ang = (g.prng.random().float(f32) - 0.5) * 0.085;
+        const b_ang = angle + frac * (r_half_angle * 1.85) + jitter + rand_ang;
+        const b_dir = Vec2.fromAngle(b_ang);
+        const fwd_stagger = 16.0 + g.prng.random().float(f32) * 115.0;
+        const spd_mul = 0.90 + g.prng.random().float(f32) * 0.22;
+        _ = c.projectile.spawnLinear(g, .{
+            .src = e,
+            .team = u.team,
+            .start = muzzle_p.add(b_dir.mul(fwd_stagger)),
+            .dir = b_dir,
+            .speed = r_proj_speed * spd_mul,
+            .range = r_range - 120 - fwd_stagger,
+            .width = 24,
+            .dmg = 0,
+            .dtype = .physical,
+            .flags = .{ .ability = true },
+            .ability = &def.abilities[3],
+            .color = def.abilities[3].color,
+            .size = 24,
+            .blockable = false,
+            .reflectable = false,
+            .no_collide = true,
+        });
+    }
+    g.emit(.{ .area = .{
+        .p = pos,
+        .dir = angle,
+        .radius = r_range,
+        .a = &def.abilities[3],
+        .src = e,
+        .variant = @intCast((wave_idx & 1) + 1),
+    } });
 }
 
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const hp = g.w.get(e, .health).?;
     const u = g.w.get(e, .unit).?;
+    const pos = c.posOf(g, e);
+
+    // Emit E ring telegraph & R cone telegraph during windup.
+    if (h.cast.slot == 2) {
+        if (h.kit.dyn.u[5] == 0) {
+            h.kit.dyn.u[5] = 1;
+            const to = h.cast.at.sub(pos);
+            const target_p = pos.add(c.dirTo(pos, h.cast.at).mul(@min(to.len(), e_range)));
+            g.fx(target_p, .{
+                .kind = .telegraph_ring,
+                .dur = h.cast.t + e_delay + c.dt,
+                .radius = e_radius,
+                .team = u.team,
+                .color = def.abilities[2].color,
+            });
+        }
+    } else {
+        h.kit.dyn.u[5] = 0;
+    }
+
+    if (h.cast.slot == 3) {
+        if (h.kit.dyn.u[6] == 0) {
+            h.kit.dyn.u[6] = 1;
+            const r_dir = c.dirTo(pos, h.cast.at);
+            g.fx(pos, .{
+                .kind = .telegraph_cone,
+                .dur = h.cast.t + c.dt,
+                .radius = r_range,
+                .width = r_half_angle,
+                .dir = r_dir.angle(),
+                .team = u.team,
+                .color = def.abilities[3].color,
+            });
+        }
+    } else {
+        h.kit.dyn.u[6] = 0;
+    }
 
     // W Strut active + passive MS progression.
     if (h.kit.dyn.f[4] > 0) h.kit.dyn.f[4] = @max(0.0, h.kit.dyn.f[4] - c.dt);
@@ -389,6 +516,15 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                     const crit = primary_died or (st.crit > 0 and g.prng.random().float(f32) < st.crit);
                     const dmg = if (crit) h.kit.dyn.f[0] * h.kit.dyn.f[1] else h.kit.dyn.f[0];
                     h.kit.dyn.ent[3] = bounce_tgt;
+                    h.kit.dyn.u[3] = @intFromBool(crit);
+                    g.emit(.{ .area = .{
+                        .p = h.kit.dyn.pt[1],
+                        .dir = dir_angle,
+                        .radius = 120,
+                        .a = &def.abilities[0],
+                        .src = e,
+                        .variant = 3,
+                    } });
                     _ = c.projectile.spawnHoming(g, .{
                         .src = e,
                         .team = u.team,
@@ -398,19 +534,55 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                         .dmg = dmg,
                         .dtype = .physical,
                         .flags = .{ .ability = true, .crit = crit },
-                        .ability = null,
+                        .ability = &def.abilities[0],
                         .color = def.abilities[0].color,
                         .size = 24,
+                        .vfx_variant = if (crit) 2 else 1,
                     });
                 }
             }
         }
     }
 
-    // E Make It Rain slow ticks.
+    // E Make It Rain sky-travel delay -> zone activation + periodic rain bursts.
+    if (h.kit.dyn.f[2] > 0) {
+        h.kit.dyn.f[2] = @max(0.0, h.kit.dyn.f[2] - c.dt);
+        h.kit.dyn.f[10] += c.dt;
+        while (h.kit.dyn.f[10] >= e_rain_vfx_interval) {
+            h.kit.dyn.f[10] -= e_rain_vfx_interval;
+            g.emit(.{ .area = .{ .p = h.kit.dyn.pt[2], .dir = 0, .radius = e_radius, .a = &def.abilities[2], .src = e } });
+        }
+        if (h.kit.dyn.f[2] <= 0) {
+            g.fields.clearSlot(g, e, 2);
+            if (g.fields.spawnGroundZone(e, u.team, h.kit.dyn.pt[2], e_radius, e_dur, e_tick_interval, 0, .magic)) |idx| {
+                g.fields.list[idx].slot = 2;
+            }
+            h.kit.dyn.f[5] = e_dur;
+            h.kit.dyn.f[11] = e_tick_interval - c.dt;
+        }
+    }
+
+    // E Make It Rain damage & slow ticks + continuous hail VFX (stops e_delay early so last drops land cleanly at end).
     if (h.kit.dyn.f[5] > 0) {
         h.kit.dyn.f[5] = @max(0.0, h.kit.dyn.f[5] - c.dt);
+        if (h.kit.dyn.f[5] > e_delay) {
+            h.kit.dyn.f[10] += c.dt;
+            while (h.kit.dyn.f[10] >= e_rain_vfx_interval) {
+                h.kit.dyn.f[10] -= e_rain_vfx_interval;
+                g.emit(.{ .area = .{ .p = h.kit.dyn.pt[2], .dir = 0, .radius = e_radius, .a = &def.abilities[2], .src = e } });
+            }
+        }
         const targets = c.effect.queryCircle(g, e, u.team, h.kit.dyn.pt[2], e_radius, .{});
+        h.kit.dyn.f[11] += c.dt;
+        if (h.kit.dyn.f[11] >= e_tick_interval) {
+            h.kit.dyn.f[11] -= e_tick_interval;
+            const st = g.w.get(e, .stats).?.*;
+            const rank_off = h.kit.dyn.u[0] -| 1;
+            const tick_dmg = 8.75 + 3.75 * @as(f32, @floatFromInt(rank_off)) + 0.15 * st.ap;
+            for (targets.slice()) |dst| {
+                g.hit(.{ .src = e, .dst = dst, .amount = tick_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = def.abilities[2].style });
+            }
+        }
         for (targets.slice()) |dst| {
             _ = c.effect.applyCc(g, e, dst, .slow, 0.35, h.kit.dyn.f[6]);
         }
@@ -508,17 +680,31 @@ test "missfortune Q double up bounces and crits when primary dies, E slows, R ch
     if (g.w.get(minion, .unit)) |mu| try std.testing.expect(!mu.alive);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp0);
 
-    // E Make It Rain
+    // E Make It Rain emits telegraph_ring during windup/delay, then slows & damages
     const hp_before_e = g.w.get(foe, .health).?.hp;
     const ms_before_e = g.w.get(foe, .stats).?.ms;
     g.command(p, .{ .cast = .{ .slot = 2, .at = foe_pos } });
-    c.runSim(g, 0.6);
+    c.runSim(g, 0.15);
+    var saw_e_ring = false;
+    var fq_e = g.w.query(&.{ .fx });
+    while (fq_e.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring and fr.get(.fx).radius == e_radius) {
+        saw_e_ring = true;
+    };
+    try std.testing.expect(saw_e_ring);
+    c.runSim(g, 0.50);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_e);
     try std.testing.expect(g.w.get(foe, .stats).?.ms < ms_before_e);
 
-    // R Bullet Time stationary channel
+    // R Bullet Time emits telegraph_cone during windup, then channels cone waves
     const hp_before_r = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = foe_pos } });
-    c.runSim(g, 1.0);
+    c.runSim(g, 0.10);
+    var saw_r_cone = false;
+    var fq_r = g.w.query(&.{ .fx });
+    while (fq_r.next()) |fr| if (fr.get(.fx).kind == .telegraph_cone and fr.get(.fx).radius == r_range) {
+        saw_r_cone = true;
+    };
+    try std.testing.expect(saw_r_cone);
+    c.runSim(g, 0.90);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_r);
 }

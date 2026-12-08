@@ -1,5 +1,6 @@
 //! Varus — poke and blight marksman with Living Vengeance AS passive, chargeable Q, Blighted Quiver pops, E grievous zone, and spreading R root.
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 const std = c.std;
 const data = c.data;
 const comp = c.comp;
@@ -17,6 +18,7 @@ const q_max_hold: f32 = 1.60;
 const q_proj_speed: f32 = 1900.0;
 const q_proj_width: f32 = 70.0;
 const w_active_dur: f32 = 6.0;
+const e_delay: f32 = 0.45;
 const e_zone_radius: f32 = 280.0;
 const e_zone_dur: f32 = 4.0;
 const r_bolt_speed: f32 = 1500.0;
@@ -131,7 +133,28 @@ fn bonusAdOf(h: *const comp.Hero, st: data.Stats) f32 {
     return @max(0.0, st.ad - base_ad);
 }
 
-fn addBlight(g: *Game, h: *comp.Hero, target: Entity) void {
+fn syncBlightMark(g: *Game, src: Entity, dst: Entity, stacks: u8) void {
+    if (dst.isNone()) return;
+    const b = g.w.get(dst, .buffs) orelse return;
+    if (stacks == 0) {
+        for (&b.list) |*x| {
+            if (x.kind == .stats and x.src.eql(src) and x.value >= 0.5 and x.value <= 3.5) x.* = .{};
+        }
+        b.settle();
+        return;
+    }
+    const val: f32 = @floatFromInt(stacks);
+    for (&b.list) |*x| {
+        if (x.kind == .stats and x.src.eql(src) and x.value >= 0.5 and x.value <= 3.5) {
+            x.value = val;
+            x.time = blight_dur;
+            return;
+        }
+    }
+    b.add(.{ .kind = .stats, .value = val, .time = blight_dur, .src = src });
+}
+
+fn addBlight(g: *Game, src: Entity, h: *comp.Hero, target: Entity) void {
     if (g.aliveUnit(target) == null) return;
     const d = c.dyn(h);
     var empty_slot: ?usize = null;
@@ -141,6 +164,7 @@ fn addBlight(g: *Game, h: *comp.Hero, target: Entity) void {
         if (d.ent[i].eql(target) and d.u[i] > 0) {
             d.u[i] = @min(blight_cap, d.u[i] + 1);
             d.f[i] = blight_dur;
+            syncBlightMark(g, src, target, d.u[i]);
             return;
         }
         if (d.u[i] == 0 or d.f[i] <= 0 or g.aliveUnit(d.ent[i]) == null) {
@@ -151,9 +175,11 @@ fn addBlight(g: *Game, h: *comp.Hero, target: Entity) void {
         }
     }
     const idx = empty_slot orelse oldest_slot;
+    if (!d.ent[idx].isNone() and d.u[idx] > 0) syncBlightMark(g, src, d.ent[idx], 0);
     d.ent[idx] = target;
     d.u[idx] = 1;
     d.f[idx] = blight_dur;
+    syncBlightMark(g, src, target, 1);
 }
 
 fn popBlight(g: *Game, src: Entity, h: *comp.Hero, dst: Entity, tu: *const comp.Unit) void {
@@ -165,6 +191,7 @@ fn popBlight(g: *Game, src: Entity, h: *comp.Hero, dst: Entity, tu: *const comp.
             d.ent[i] = .none;
             d.u[i] = 0;
             d.f[i] = 0;
+            syncBlightMark(g, src, dst, 0);
             break;
         }
     }
@@ -178,7 +205,7 @@ fn popBlight(g: *Game, src: Entity, h: *comp.Hero, dst: Entity, tu: *const comp.
     if (tu.kind != .hero) pop_dmg = @min(pop_dmg, 120.0 * @as(f32, @floatFromInt(stacks)));
 
     if (pop_dmg > 0) {
-        g.hit(.{ .src = src, .dst = dst, .amount = pop_dmg, .dtype = .magic, .flags = .{ .ability = true, .proc = true }, .style = .bolt_magic });
+        g.hit(.{ .src = src, .dst = dst, .amount = pop_dmg, .dtype = .magic, .flags = .{ .ability = true, .proc = true }, .style = .buff_haste });
     }
     const refund_frac = 0.12 * @as(f32, @floatFromInt(stacks));
     for (0..3) |s| {
@@ -196,11 +223,13 @@ fn fireQ(g: *Game, e: Entity, h: *comp.Hero, cursor: Vec2, charge_in: f32) void 
     const range = q_min_range + (q_max_range - q_min_range) * charge;
     const qa = &data.hero(h.kind).abilities[0];
     const p = c.posOf(g, e);
-    if (g.w.get(e, .pos)) |pos| pos.face = c.dirTo(p, cursor).angle();
-    _ = c.fireBolt(g, e, cursor, qa, dmg, q_proj_speed, range, q_proj_width, true);
+    const dir = c.dirTo(p, cursor);
+    const dir_ang = dir.angle();
+    if (g.w.get(e, .pos)) |pos| pos.face = dir_ang;
 
     const d = c.dyn(h);
-    if (d.u[4] != 0 and d.f[7] > 0) {
+    const empowered = d.u[4] != 0 and d.f[7] > 0;
+    if (empowered) {
         d.u[4] = 0;
         d.f[7] = 0;
         const w_idx = c.rankIdx(@max(1, h.rank[1]), 5);
@@ -208,10 +237,27 @@ fn fireQ(g: *Game, e: Entity, h: *comp.Hero, cursor: Vec2, charge_in: f32) void 
         d.f[8] = exec_base * (1.0 + 0.5 * charge);
         d.f[9] = 0.95;
     }
-    g.emit(.{ .release = .{ .src = e, .slot = 0, .p = p, .dir = c.dirTo(p, cursor).angle(), .a = qa } });
+
+    const rad: f32 = if (g.w.get(e, .unit)) |u| u.radius else 0;
+    _ = c.projectile.spawnLinear(g, .{
+        .src = e,
+        .team = c.teamOf(g, e),
+        .start = p.add(dir.mul(rad)),
+        .dir = dir,
+        .speed = q_proj_speed,
+        .range = range,
+        .width = q_proj_width,
+        .dmg = dmg,
+        .dtype = qa.dtype,
+        .pierce = true,
+        .ability = qa,
+        .color = if (empowered) style.vfx_pal.blood else qa.color,
+        .vfx_variant = if (empowered) 1 else 0,
+    });
+    g.emit(.{ .area = .{ .p = p, .dir = dir_ang, .radius = q_proj_width, .a = qa, .src = e, .variant = if (empowered) 1 else 0 } });
 }
 
-fn tickBlight(g: *Game, h: *comp.Hero) void {
+fn tickBlight(g: *Game, src: Entity, h: *comp.Hero) void {
     const d = c.dyn(h);
     for (0..3) |i| {
         if (d.u[i] == 0 or d.f[i] <= 0) continue;
@@ -223,6 +269,7 @@ fn tickBlight(g: *Game, h: *comp.Hero) void {
         }
         d.f[i] -= c.dt;
         if (d.f[i] <= 0) {
+            syncBlightMark(g, src, d.ent[i], 0);
             d.ent[i] = .none;
             d.u[i] = 0;
             d.f[i] = 0;
@@ -230,14 +277,48 @@ fn tickBlight(g: *Game, h: *comp.Hero) void {
     }
 }
 
+fn detonateE(g: *Game, e: Entity, h: *comp.Hero, center: Vec2, rank: u8) void {
+    const d = c.dyn(h);
+    const ea = &data.hero(h.kind).abilities[2];
+    const st = g.w.get(e, .stats).?;
+    const team = c.teamOf(g, e);
+    const r_idx = c.rankIdx(rank, 5);
+    const dmg = 60.0 + 30.0 * @as(f32, @floatFromInt(r_idx)) + 0.90 * bonusAdOf(h, st.*);
+    const slow_amt: f32 = 0.30 + 0.05 * @as(f32, @floatFromInt(r_idx));
+    const targets = c.effect.queryCircle(g, e, team, center, e_zone_radius, .{});
+    for (targets.slice()) |dst| {
+        g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = ea.style });
+        _ = c.effect.applyCc(g, e, dst, .slow, 1.0, slow_amt);
+        if (g.w.get(dst, .buffs)) |b| b.add(.{ .kind = .grievous, .value = 0.40, .time = 1.5, .src = e });
+    }
+    d.pt[0] = center;
+    d.f[10] = e_zone_dur;
+    d.f[11] = 0.25;
+    d.u[6] = rank;
+    g.fields.clearSlot(g, e, 2);
+    if (g.fields.spawnGroundZone(e, team, center, e_zone_radius, e_zone_dur, 0.5, 0, .physical)) |fidx| {
+        g.fields.list[fidx].slot = 2;
+    }
+    g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = e_zone_radius, .a = ea, .src = e } });
+}
+
 fn tickEZone(g: *Game, e: Entity, h: *comp.Hero) void {
     const d = c.dyn(h);
+    if ((d.u[6] & 0x80) != 0) {
+        d.stacks.timer -= c.dt;
+        if (d.stacks.timer <= 0) {
+            d.stacks.timer = 0;
+            const rank = d.u[6] & 0x7f;
+            d.u[6] = rank;
+            detonateE(g, e, h, d.pt[3], rank);
+        }
+    }
     if (d.f[10] <= 0) return;
     d.f[10] = @max(0.0, d.f[10] - c.dt);
     d.f[11] -= c.dt;
     if (d.f[11] <= 0) {
         d.f[11] += 0.25;
-        const r_idx = c.rankIdx(@max(1, d.u[6]), 5);
+        const r_idx = c.rankIdx(@max(1, d.u[6] & 0x7f), 5);
         const slow_amt = 0.30 + 0.05 * @as(f32, @floatFromInt(r_idx));
         const team = c.teamOf(g, e);
         const targets = c.effect.queryCircle(g, e, team, d.pt[0], e_zone_radius, .{});
@@ -249,27 +330,52 @@ fn tickEZone(g: *Game, e: Entity, h: *comp.Hero) void {
     if (d.f[10] <= 0) d.f[11] = 0;
 }
 
+fn spawnSpreadTether(g: *Game, e: Entity, team: u8, primary: Entity, anchor: Vec2, other: Entity, dur: f32, dtype: data.DamageType) void {
+    if (g.fields.spawnTether(e, other, team, anchor, r_spread_radius, dur, 0, dtype)) |fidx| {
+        g.fields.list[fidx].slot = 3;
+        g.fields.list[fidx].anchor_ent = primary;
+        g.fields.list[fidx].resolve_pull = false;
+    }
+}
+
+fn hasSlotTether(g: *const Game, owner: Entity, target: Entity, slot: u8) bool {
+    for (g.fields.list) |f| {
+        if (f.kind == .tether and f.owner.eql(owner) and f.slot == slot and f.target.eql(target)) return true;
+    }
+    return false;
+}
+
 fn tickUlt(g: *Game, e: Entity, h: *comp.Hero) void {
     const d = c.dyn(h);
     const ra = &data.hero(h.kind).abilities[3];
     const team = c.teamOf(g, e);
     if (d.u[3] == 1) {
-        const from = d.pt[1];
-        const step = @min(r_bolt_speed * c.dt, d.f[3]);
-        const to = from.add(d.pt[2].mul(step));
-        if (g.fields.checkProjectile(team, from, to, r_bolt_width)) |hit| {
-            if (hit.kind == .block_proj or hit.kind == .intercept_first_proj) {
-                d.u[3] = 0;
-                d.f[3] = 0;
-                return;
-            }
+        const proj_e = d.ent[3];
+        if (proj_e.isNone() or g.w.get(proj_e, .proj) == null) {
+            d.u[3] = 0;
+            d.ent[3] = .none;
+            d.f[3] = 0;
+            return;
         }
-        d.pt[1] = to;
-        d.f[3] -= step;
-
-        const hits = c.effect.queryCircle(g, e, team, to, r_bolt_width, .{ .heroes_only = true });
-        if (hits.len > 0) {
-            const primary = hits.slice()[0];
+        const ppos_c = g.w.get(proj_e, .pos) orelse {
+            d.u[3] = 0;
+            d.ent[3] = .none;
+            d.f[3] = 0;
+            return;
+        };
+        const from = ppos_c.prev;
+        const to = ppos_c.p;
+        const mid = from.lerp(to, 0.5);
+        var primary: Entity = .none;
+        const hits_mid = c.effect.queryCircle(g, e, team, mid, r_bolt_width, .{ .heroes_only = true });
+        if (hits_mid.len > 0) {
+            primary = hits_mid.slice()[0];
+        } else {
+            const hits_to = c.effect.queryCircle(g, e, team, to, r_bolt_width, .{ .heroes_only = true });
+            if (hits_to.len > 0) primary = hits_to.slice()[0];
+        }
+        if (!primary.isNone()) {
+            g.w.kill(proj_e);
             const ppos = c.posOf(g, primary);
             g.hit(.{ .src = e, .dst = primary, .amount = d.f[4], .dtype = .magic, .flags = .{ .ability = true }, .style = ra.style });
             _ = c.effect.applyCc(g, e, primary, .root, r_root_dur, 0);
@@ -277,16 +383,19 @@ fn tickUlt(g: *Game, e: Entity, h: *comp.Hero) void {
             d.ent[3] = primary;
             d.f[3] = r_root_dur;
             d.u[5] = 3;
-            g.emit(.{ .area = .{ .p = ppos, .dir = 0, .radius = r_spread_radius, .a = ra, .src = e } });
+            g.fields.clearSlot(g, e, 3);
+            const initial_spread = c.effect.queryCircle(g, e, team, ppos, r_spread_radius, .{ .heroes_only = true, .exclude = primary });
+            for (initial_spread.slice()) |other| {
+                spawnSpreadTether(g, e, team, primary, ppos, other, r_root_dur, ra.dtype);
+            }
+            g.emit(.{ .area = .{ .p = ppos, .dir = 0, .radius = 120, .a = ra, .src = e, .variant = 0 } });
+            g.fx(ppos, .{ .kind = .telegraph_ring, .dur = r_root_dur, .radius = r_spread_radius, .team = team, .color = ra.color });
             return;
-        }
-        if (d.f[3] <= 0) {
-            d.u[3] = 0;
-            d.f[3] = 0;
         }
     } else if (d.u[3] == 2) {
         const primary = d.ent[3];
         if (g.aliveUnit(primary) == null) {
+            g.fields.clearSlot(g, e, 3);
             d.u[3] = 0;
             d.ent[3] = .none;
             d.f[3] = 0;
@@ -295,17 +404,26 @@ fn tickUlt(g: *Game, e: Entity, h: *comp.Hero) void {
         }
         d.f[3] -= c.dt;
         while (d.u[5] > 0 and d.f[3] <= @as(f32, @floatFromInt(d.u[5])) * 0.5 + 0.001) {
-            addBlight(g, h, primary);
+            addBlight(g, e, h, primary);
             d.u[5] -= 1;
         }
+        const anchor = c.posOf(g, primary);
+        if (d.f[3] > 0.15) {
+            const nearby = c.effect.queryCircle(g, e, team, anchor, r_spread_radius, .{ .heroes_only = true, .exclude = primary });
+            for (nearby.slice()) |other| {
+                if (!hasSlotTether(g, e, other, 3)) {
+                    spawnSpreadTether(g, e, team, primary, anchor, other, d.f[3], ra.dtype);
+                }
+            }
+        }
         if (d.f[3] <= 0) {
-            const anchor = c.posOf(g, primary);
+            g.fields.clearSlot(g, e, 3);
             const spread = c.effect.queryCircle(g, e, team, anchor, r_spread_radius, .{ .heroes_only = true, .exclude = primary });
             for (spread.slice()) |other| {
                 g.hit(.{ .src = e, .dst = other, .amount = d.f[4], .dtype = .magic, .flags = .{ .ability = true }, .style = ra.style });
                 _ = c.effect.applyCc(g, e, other, .root, r_root_dur, 0);
-                for (0..3) |_| addBlight(g, h, other);
-                g.fx(c.posOf(g, other), .{ .kind = .ring, .dur = 0.4, .radius = 110, .color = ra.color });
+                for (0..3) |_| addBlight(g, e, h, other);
+                g.emit(.{ .area = .{ .p = c.posOf(g, other), .dir = 0, .radius = 120, .a = ra, .src = e, .variant = 1 } });
             }
             d.u[3] = 0;
             d.ent[3] = .none;
@@ -316,10 +434,54 @@ fn tickUlt(g: *Game, e: Entity, h: *comp.Hero) void {
 }
 
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
-    tickBlight(g, h);
+    tickBlight(g, e, h);
     tickEZone(g, e, h);
     tickUlt(g, e, h);
     const d = c.dyn(h);
+
+    if (d.channel.active and d.channel.slot == 0) {
+        const p = c.posOf(g, e);
+        const dir = c.dirTo(p, d.channel.cursor);
+        const dir_ang = dir.angle();
+        if (g.w.get(e, .pos)) |pos| pos.face = dir_ang;
+        const elapsed = d.channel.dur - d.channel.t;
+        const charge = std.math.clamp(elapsed / q_charge_time, 0.0, 1.0);
+        const range = q_min_range + (q_max_range - q_min_range) * charge;
+        const qa = &data.hero(h.kind).abilities[0];
+        const empowered = d.u[4] != 0 and d.f[7] > 0;
+        g.fx(p, .{
+            .kind = .telegraph_rect,
+            .dur = c.dt * 0.95,
+            .radius = range,
+            .width = q_proj_width,
+            .dir = dir_ang,
+            .to = p.add(dir.mul(range)),
+            .team = c.teamOf(g, e),
+            .color = if (empowered) style.vfx_pal.blood else qa.color,
+        });
+    }
+
+    if (h.cast.slot == 3 and h.cast.t > 0) {
+        if ((d.u[7] & 0x80) == 0) {
+            d.u[7] |= 0x80;
+            const p = c.posOf(g, e);
+            const dir = c.dirTo(p, h.cast.at);
+            const ra = &data.hero(h.kind).abilities[3];
+            g.fx(p, .{
+                .kind = .telegraph_rect,
+                .dur = h.cast.t + c.dt,
+                .radius = ra.range,
+                .width = r_bolt_width,
+                .dir = dir.angle(),
+                .to = p.add(dir.mul(ra.range)),
+                .team = c.teamOf(g, e),
+                .color = ra.color,
+            });
+        }
+    } else {
+        d.u[7] &= 0x7f;
+    }
+
     if (d.f[5] > 0) {
         d.f[5] = @max(0.0, d.f[5] - c.dt);
         if (d.f[5] <= 0) d.f[6] = 0;
@@ -379,6 +541,9 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
         h.cd_max[1] = h.cd[1];
         d.u[4] = 1;
         d.f[7] = w_active_dur;
+        const p = c.posOf(g, e);
+        const face = if (g.w.get(e, .pos)) |pos| pos.face else 0;
+        g.emit(.{ .cast = .{ .src = e, .slot = 1, .p = p, .dir = face, .a = wa } });
         return true;
     }
     return false;
@@ -398,8 +563,8 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
             const st = g.w.get(src, .stats).?;
             const w_idx = c.rankIdx(h.rank[1], 5);
             const on_hit = 7.0 + 7.0 * @as(f32, @floatFromInt(w_idx)) + 0.35 * st.ap;
-            g.hit(.{ .src = src, .dst = dst, .amount = on_hit, .dtype = .magic, .flags = .{ .proc = true }, .style = .bolt_magic });
-            addBlight(g, h, dst);
+            g.hit(.{ .src = src, .dst = dst, .amount = on_hit, .dtype = .magic, .flags = .{ .proc = true }, .style = .bolt_phys });
+            addBlight(g, src, h, dst);
         }
         return;
     }
@@ -411,7 +576,7 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
                 var exec_dmg = missing * d.f[8];
                 if (tu.kind != .hero) exec_dmg = @min(exec_dmg, 300.0);
                 if (exec_dmg > 0) {
-                    g.hit(.{ .src = src, .dst = dst, .amount = exec_dmg, .dtype = .magic, .flags = .{ .ability = true, .proc = true }, .style = .bolt_magic });
+                    g.hit(.{ .src = src, .dst = dst, .amount = exec_dmg, .dtype = .magic, .flags = .{ .ability = true, .proc = true }, .style = .bolt_phys });
                 }
             }
         }
@@ -452,39 +617,44 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         1 => {
             d.u[4] = 1;
             d.f[7] = w_active_dur;
-            g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = 140, .a = a, .src = e } });
         },
         2 => {
             const rank = std.math.clamp(ctx.spell.rank, 1, 5);
-            const r_idx = c.rankIdx(rank, 5);
             const delta = ctx.cursor.sub(pos);
             const dist = @min(delta.len(), a.range);
             const center = g.nav.snap(pos.add(c.dirTo(pos, ctx.cursor).mul(dist)));
-            const dmg = 60.0 + 30.0 * @as(f32, @floatFromInt(r_idx)) + 0.90 * bonusAdOf(h, ctx.stats);
-            const slow_amt: f32 = 0.30 + 0.05 * @as(f32, @floatFromInt(r_idx));
-            const targets = c.effect.queryCircle(g, e, team, center, a.radius, .{});
-            for (targets.slice()) |dst| {
-                g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = a.style });
-                _ = c.effect.applyCc(g, e, dst, .slow, 1.0, slow_amt);
-                if (g.w.get(dst, .buffs)) |b| b.add(.{ .kind = .grievous, .value = 0.40, .time = 1.5, .src = e });
-            }
-            d.pt[0] = center;
-            d.f[10] = e_zone_dur;
-            d.f[11] = 0.25;
-            d.u[6] = rank;
-            _ = g.fields.spawnGroundZone(e, team, center, a.radius, e_zone_dur, 0.5, 0, .physical);
-            g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = a.radius, .a = a, .src = e } });
+            d.pt[3] = center;
+            d.u[6] = rank | 0x80;
+            d.stacks.timer = e_delay;
+            g.fx(center, .{ .kind = .telegraph_ring, .dur = e_delay, .radius = a.radius, .team = team, .color = a.color });
         },
         3 => {
             const r_idx = c.rankIdx(ctx.spell.rank, 3);
             const dir = c.dirTo(pos, ctx.cursor);
+            const rad: f32 = if (g.w.get(e, .unit)) |u| u.radius else 0;
+            const start = pos.add(dir.mul(rad));
+            const proj_e = c.projectile.spawnLinear(g, .{
+                .src = e,
+                .team = team,
+                .start = start,
+                .dir = dir,
+                .speed = r_bolt_speed,
+                .range = a.range,
+                .width = r_bolt_width,
+                .dmg = 0,
+                .dtype = a.dtype,
+                .pierce = false,
+                .no_collide = true,
+                .ability = a,
+                .color = a.color,
+            });
             d.u[3] = 1;
+            d.ent[3] = proj_e;
             d.u[7] = std.math.clamp(ctx.spell.rank, 1, 3);
-            d.pt[1] = pos.add(dir.mul(40.0));
+            d.pt[1] = start;
             d.pt[2] = dir;
             d.f[3] = a.range;
             d.f[4] = 150.0 + 100.0 * @as(f32, @floatFromInt(r_idx)) + ctx.stats.ap;
-            g.fx(pos, .{ .kind = .arrow, .dur = 0.6, .radius = r_bolt_width, .color = a.color, .dir = dir.angle(), .to = pos.add(dir.mul(a.range)) });
         },
         else => {},
     }
@@ -554,31 +724,77 @@ test "varus kit" {
         g.command(p, .{ .attack = foe });
         c.runSim(g, 1.2);
         try std.testing.expect(g.w.get(foe, .health).?.hp < hp0);
+        var saw_blight_mark = false;
+        for (g.w.get(foe, .buffs).?.list) |bx| {
+            if (bx.kind == .stats and bx.src.eql(p) and bx.value >= 1.0) saw_blight_mark = true;
+        }
+        try std.testing.expect(saw_blight_mark);
 
         const hp_before_wq = g.w.get(foe, .health).?.hp;
         const hp2_before_wq = g.w.get(ally_foe2, .health).?.hp;
         g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6400, .y = 7000 } } });
         g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 7000, .y = 7000 } } });
         c.runSim(g, 1.3);
+        var saw_q_telegraph = false;
+        var fq_q = g.w.query(&.{ .fx });
+        while (fq_q.next()) |r| if (r.get(.fx).kind == .telegraph_rect) {
+            saw_q_telegraph = true;
+        };
+        try std.testing.expect(saw_q_telegraph);
         g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 7000, .y = 7000 } } });
         c.runSim(g, 0.6);
         try std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_wq);
         try std.testing.expect(g.w.get(ally_foe2, .health).?.hp < hp2_before_wq);
 
-        // E Hail of Arrows: physical damage + slow + grievous wounds
+        // E Hail of Arrows: telegraph_ring during arrow rain delay, then physical damage + slow + grievous wounds + field slot 2
         const hp_before_e = g.w.get(foe, .health).?.hp;
         g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6750, .y = 7000 } } });
-        c.runSim(g, 0.5);
+        c.runSim(g, 0.35);
+        var saw_e_telegraph = false;
+        var fq_e = g.w.query(&.{ .fx });
+        while (fq_e.next()) |r| if (r.get(.fx).kind == .telegraph_ring) {
+            saw_e_telegraph = true;
+        };
+        try std.testing.expect(saw_e_telegraph);
+        try std.testing.expect(g.w.get(foe, .health).?.hp >= hp_before_e);
+        try std.testing.expect(!g.w.get(foe, .buffs).?.has(.grievous));
+        c.runSim(g, 0.45);
         try std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_e);
         try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
         try std.testing.expect(g.w.get(foe, .buffs).?.has(.grievous));
+        var saw_e_field = false;
+        for (g.fields.list) |fld| {
+            if (fld.kind == .ground_zone and fld.owner.eql(p) and fld.slot == 2) saw_e_field = true;
+        }
+        try std.testing.expect(saw_e_field);
 
-        // R Chain of Corruption: roots primary enemy hero 2.0s and spreads to nearby enemy hero
+        // R Chain of Corruption: telegraph_rect during windup, roots primary enemy hero 2.0s with telegraph_ring, spreads to nearby enemy hero
         const hp2_before_r = g.w.get(ally_foe2, .health).?.hp;
         g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 6750, .y = 7000 } } });
-        c.runSim(g, 0.8);
+        c.runSim(g, 0.10);
+        var saw_r_rect = false;
+        var fq_r = g.w.query(&.{ .fx });
+        while (fq_r.next()) |r| if (r.get(.fx).kind == .telegraph_rect) {
+            saw_r_rect = true;
+        };
+        try std.testing.expect(saw_r_rect);
+        c.runSim(g, 0.70);
         try std.testing.expect(g.w.get(foe, .buffs).?.has(.root));
+        var saw_r_spread_ring = false;
+        var fq_rs = g.w.query(&.{ .fx });
+        while (fq_rs.next()) |r| if (r.get(.fx).kind == .telegraph_ring) {
+            saw_r_spread_ring = true;
+        };
+        try std.testing.expect(saw_r_spread_ring);
+        var saw_r_tether = false;
+        for (g.fields.list) |fld| {
+            if (fld.kind == .tether and fld.owner.eql(p) and fld.slot == 3 and fld.anchor_ent.eql(foe) and fld.target.eql(ally_foe2) and !fld.resolve_pull) {
+                saw_r_tether = true;
+            }
+        }
+        try std.testing.expect(saw_r_tether);
         c.runSim(g, 2.0);
         try std.testing.expect(g.w.get(ally_foe2, .health).?.hp < hp2_before_r);
+        try std.testing.expect(!hasSlotTether(g, p, ally_foe2, 3));
     }
 }

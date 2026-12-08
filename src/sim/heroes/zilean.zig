@@ -1,6 +1,7 @@
 //! Zilean (时光守护者) — mage/support with out-of-combat MS, Time Bomb (double-bomb stun), Rewind CDR, Time Warp haste, and Chronoshift revive.
 const std = @import("std");
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 const Vec2 = c.Vec2;
 const Entity = c.Entity;
 
@@ -8,7 +9,8 @@ const q_bomb_tag: u8 = 41;
 const r_buff_tag: u8 = 42;
 const r_reviving_tag: u8 = 43;
 
-const q_bomb_delay: f32 = 1.2;
+const q_bomb_delay: f32 = 3.0;
+const q_flight_dur: f32 = 0.40;
 const q_bomb_radius: f32 = 260;
 const q_attach_radius: f32 = 130;
 const q_double_radius: f32 = 220;
@@ -51,7 +53,7 @@ pub const def: c.data.HeroDef = .{
     .abilities = .{
         .{
             .name = "定时炸弹",
-            .desc = "投掷定时炸弹，1.2 秒后爆炸对范围内所有敌人造成 75/115/155/195/235 (+60% 法强) 魔法伤害；命中已有炸弹的单位或区域会引爆首枚炸弹并眩晕。",
+            .desc = "投掷定时炸弹，落地 3 秒后爆炸对范围内所有敌人造成 75/115/155/195/235 (+60% 法强) 魔法伤害；命中已有炸弹的单位或区域会引爆首枚炸弹并眩晕。",
             .kind = .special,
             .style = .zone_magic,
             .cd = 6.0,
@@ -67,7 +69,7 @@ pub const def: c.data.HeroDef = .{
         },
         .{
             .name = "时光扭曲",
-            .desc = "扭曲时间，减少其他技能冷却时间 10/12.5/15/17.5/20%。",
+            .desc = "扭曲时间，减少定时炸弹与时光发条 10 秒冷却时间。",
             .kind = .special,
             .style = .buff_haste,
             .cd = 14.0,
@@ -78,7 +80,7 @@ pub const def: c.data.HeroDef = .{
         },
         .{
             .name = "时光发条",
-            .desc = "为自己或友军施加时间加速，提升 30/40/50/60/70% 移动速度，持续 2.5/3/3.5/4/4.5 秒。",
+            .desc = "为自己或友军施加时间加速，或对敌人施加减速，移动速度变化 30/40/50/60/70%，持续 2.5/3/3.5/4/4.5 秒。",
             .kind = .special,
             .style = .buff_haste,
             .cd = 22.0,
@@ -150,8 +152,16 @@ pub fn onBasicAttack(g: *c.Game, e: Entity, _: Entity) void {
     if (g.w.get(e, .hero)) |h| setCombatTimer(h, 5.0);
 }
 
-pub fn onHurt(_: *c.Game, _: Entity, h: *c.comp.Hero, _: f32, _: f32, _: c.data.DamageType) void {
+pub fn onHurt(g: *c.Game, e: Entity, h: *c.comp.Hero, _: f32, _: f32, _: c.data.DamageType) void {
     setCombatTimer(h, 5.0);
+    if (g.w.get(e, .health)) |hp| if (hp.hp <= 0) {
+        for (&g.fields.list) |*f| {
+            if (f.kind == .ground_zone and f.tag == r_buff_tag and f.target.eql(e) and f.left > 0) {
+                beginChronoshiftRevive(g, f, false);
+                return;
+            }
+        }
+    };
 }
 
 pub fn onDamageDealt(_: *c.Game, _: Entity, _: Entity, h: *c.comp.Hero, _: *const c.comp.Unit, _: f32, _: c.comp.DamageFlags) void {
@@ -176,33 +186,80 @@ fn pickAllyNear(g: *c.Game, src: Entity, team: u8, self_pos: Vec2, cursor: Vec2,
     return best;
 }
 
+fn pickTimeWarpTarget(g: *c.Game, src: Entity, team: u8, self_pos: Vec2, cursor: Vec2, cast_range: f32, snap_radius: f32) struct { e: Entity, enemy: bool } {
+    var best: Entity = src;
+    var best_enemy = false;
+    var best_dist: f32 = snap_radius;
+    var q = g.w.query(&.{ .unit, .pos, .health });
+    while (q.next()) |r| {
+        const u = r.get(.unit);
+        if (!u.alive or u.kind.structure()) continue;
+        if (u.team != team) {
+            if (!g.targetable(r.e, team)) continue;
+        } else if (u.kind != .hero) {
+            continue;
+        }
+        const p = r.get(.pos).p;
+        if (p.dist(self_pos) > cast_range + u.radius) continue;
+        const dc = p.dist(cursor);
+        if (dc < best_dist) {
+            best_dist = dc;
+            best = r.e;
+            best_enemy = (u.team != team);
+        }
+    }
+    return .{ .e = best, .enemy = best_enemy };
+}
+
 fn detonateBomb(g: *c.Game, src: Entity, center: Vec2, dmg: f32, stun_dur: f32) void {
     const cc: c.data.Cc = if (stun_dur > 0) .stun else .none;
     _ = c.circleHit(g, src, center, q_bomb_radius, &def.abilities[0], dmg, cc, stun_dur, 0, .{});
-    g.fx(center, .{ .kind = .burst, .dur = 0.35, .radius = q_bomb_radius, .color = def.color });
+    g.emit(.{ .area = .{
+        .p = center,
+        .dir = 0,
+        .radius = q_bomb_radius,
+        .a = &def.abilities[0],
+        .src = src,
+        .variant = if (stun_dur > 0) 1 else 0,
+    } });
 }
 
-fn beginChronoshiftRevive(g: *c.Game, f: *c.field.Field) void {
+fn detonateOverlappingBombs(g: *c.Game, owner: Entity, exclude_idx: usize, bp: Vec2, attach: Entity) void {
+    for (&g.fields.list, 0..) |*f, idx| {
+        if (idx == exclude_idx) continue;
+        if (f.kind != .ground_zone or !f.owner.eql(owner) or f.tag != q_bomb_tag or f.arm_t > 0) continue;
+        const same_unit = !attach.isNone() and f.target.eql(attach);
+        if (same_unit or f.p.dist(bp) <= q_double_radius) {
+            const stun_dur = 1.1 + 0.1 * @as(f32, @floatFromInt(@max(1, f.hp_ticks) - 1));
+            detonateBomb(g, owner, f.p, f.dmg, stun_dur);
+            f.* = .{};
+        }
+    }
+}
+
+fn beginChronoshiftRevive(g: *c.Game, f: *c.field.Field, from_death: bool) void {
     f.tag = r_reviving_tag;
+    f.no_vfx = true;
     f.left = r_revive_delay;
     f.dur = r_revive_delay;
+    f.p = c.posOf(g, f.target);
     if (g.w.get(f.target, .unit)) |tu| tu.alive = true;
     if (g.w.get(f.target, .health)) |thp| thp.hp = @max(1.0, thp.hp);
     if (g.w.get(f.target, .hero)) |th| {
         th.respawn = 0;
-        th.deaths -|= 1;
+        if (from_death) th.deaths -|= 1;
         th.recall = 0;
     }
     if (g.w.get(f.target, .order)) |to| to.* = .{};
     if (g.w.get(f.target, .mover)) |tm| c.movement.stop(tm);
     if (g.w.get(f.target, .buffs)) |tb| tb.add(.{ .kind = .stasis, .time = r_revive_delay, .src = f.owner });
-    g.fx(c.posOf(g, f.target), .{ .kind = .ring, .dur = r_revive_delay, .radius = 140, .color = def.color });
+    g.emit(.{ .area = .{ .p = f.p, .dir = 0, .radius = 160, .a = &def.abilities[3], .src = f.owner, .variant = 1 } });
 }
 
 pub fn onDeath(g: *c.Game, e: Entity, _: *c.comp.Hero) void {
     for (&g.fields.list) |*f| {
         if (f.kind == .ground_zone and f.tag == r_buff_tag and f.target.eql(e) and f.left > 0) {
-            beginChronoshiftRevive(g, f);
+            beginChronoshiftRevive(g, f, true);
             return;
         }
     }
@@ -219,53 +276,76 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         0 => {
             const d = ctx.cursor.sub(self_pos);
             const cast_p = if (d.len() > 550.0) self_pos.add(d.norm().mul(550.0)) else ctx.cursor;
-            const attach = c.nearestEnemy(g, e, cast_p, q_attach_radius);
-            const bp = if (!attach.isNone()) c.posOf(g, attach) else cast_p;
-
-            for (&g.fields.list) |*f| {
-                if (f.kind != .ground_zone or !f.owner.eql(e) or f.tag != q_bomb_tag) continue;
-                const same_unit = !attach.isNone() and f.target.eql(attach);
-                if (same_unit or f.p.dist(bp) <= q_double_radius) {
-                    const stun_dur = 1.1 + 0.1 * @as(f32, @floatFromInt(@max(1, f.hp_ticks) - 1));
-                    detonateBomb(g, e, f.p, f.dmg, stun_dur);
-                    f.* = .{};
-                }
-            }
-
-            if (g.fields.spawnGroundZone(e, team, bp, q_bomb_radius, q_bomb_delay, 0, ctx.dmg, .magic)) |idx| {
+            const dir_v = cast_p.sub(self_pos);
+            const dir = if (dir_v.len() > 1.0) dir_v.norm() else if (g.w.get(e, .pos)) |ps| Vec2.fromAngle(ps.face) else Vec2.init(1, 0);
+            const start_p = self_pos.add(dir.mul(20.0));
+            const fly_dist = @max(10.0, cast_p.dist(start_p));
+            _ = c.projectile.spawnLinear(g, .{
+                .src = e,
+                .team = team,
+                .start = start_p,
+                .dir = dir,
+                .speed = fly_dist / q_flight_dur,
+                .range = fly_dist,
+                .width = 36,
+                .dmg = 0,
+                .dtype = .magic,
+                .ability = &def.abilities[0],
+                .color = style.gold,
+                .arc_h = 2.3,
+                .no_collide = true,
+                .vfx_slot = 0,
+            });
+            g.fx(cast_p, .{ .kind = .telegraph_ring, .dur = q_flight_dur, .radius = q_attach_radius, .team = team, .color = style.vfx_pal.ember });
+            if (g.fields.spawnGroundZone(e, team, cast_p, q_bomb_radius, q_flight_dur + q_bomb_delay, 0, ctx.dmg, .magic)) |idx| {
                 g.fields.list[idx].tag = q_bomb_tag;
-                g.fields.list[idx].target = attach;
+                g.fields.list[idx].slot = 0;
+                g.fields.list[idx].arm_t = q_flight_dur;
+                g.fields.list[idx].no_vfx = true;
                 g.fields.list[idx].hp_ticks = rank;
             }
-            g.fx(bp, .{ .kind = .ring, .dur = q_bomb_delay, .radius = q_bomb_radius, .color = def.color });
         },
         1 => {
-            const frac = 0.10 + 0.025 * @as(f32, @floatFromInt(rank - 1));
-            for ([_]u8{ 0, 2, 3 }) |s| {
-                ctx.h.cd[s] = @max(0.0, ctx.h.cd[s] - ctx.h.cd_max[s] * frac);
+            for ([_]u8{ 0, 2 }) |s| {
+                ctx.h.cd[s] = @max(0.0, ctx.h.cd[s] - 10.0);
             }
-            g.fx(self_pos, .{ .kind = .ring, .dur = 0.3, .radius = 120, .color = def.color });
         },
         2 => {
             const ms_pct = 0.30 + 0.10 * @as(f32, @floatFromInt(rank - 1));
             const dur = 2.5 + 0.5 * @as(f32, @floatFromInt(rank - 1));
-            const tgt = pickAllyNear(g, e, team, self_pos, ctx.cursor, 550.0, 220.0);
-            if (g.w.get(tgt, .buffs)) |tb| {
+            const pick = pickTimeWarpTarget(g, e, team, self_pos, ctx.cursor, 550.0, 220.0);
+            if (pick.enemy) {
+                _ = c.effect.applyCc(g, e, pick.e, .slow, dur, ms_pct);
+            } else if (g.w.get(pick.e, .buffs)) |tb| {
                 tb.add(.{ .kind = .ms, .value = ms_pct, .time = dur, .src = e });
             }
-            g.fx(c.posOf(g, tgt), .{ .kind = .ring, .dur = 0.4, .radius = 100, .color = def.color });
+            const tgt_pos = c.posOf(g, pick.e);
+            if (!pick.e.eql(e)) {
+                if (g.fields.spawnTether(e, pick.e, team, self_pos, 1500.0, 0.22, 0, .magic)) |tidx| {
+                    g.fields.list[tidx].slot = 2;
+                    g.fields.list[tidx].resolve_pull = false;
+                }
+            }
+            g.emit(.{ .area = .{
+                .p = tgt_pos,
+                .dir = c.dirTo(self_pos, tgt_pos).angle(),
+                .radius = 100,
+                .a = &def.abilities[2],
+                .src = e,
+                .variant = if (pick.enemy) 1 else 0,
+            } });
         },
         3 => {
             const tgt = pickAllyNear(g, e, team, self_pos, ctx.cursor, 900.0, 250.0);
             for (&g.fields.list) |*f| {
                 if (f.kind == .ground_zone and f.tag == r_buff_tag and f.target.eql(tgt)) f.* = .{};
             }
-            if (g.fields.spawnGroundZone(e, team, c.posOf(g, tgt), 90, r_buff_dur, 0, 0, .magic)) |idx| {
+            if (g.fields.spawnGroundZone(e, team, c.posOf(g, tgt), 155, r_buff_dur, 0, 0, .magic)) |idx| {
                 g.fields.list[idx].tag = r_buff_tag;
+                g.fields.list[idx].slot = 3;
                 g.fields.list[idx].target = tgt;
                 g.fields.list[idx].hp_ticks = rank;
             }
-            g.fx(c.posOf(g, tgt), .{ .kind = .ring, .dur = 0.5, .radius = 120, .color = def.color });
         },
         else => {},
     }
@@ -286,11 +366,35 @@ pub fn tick(g: *c.Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    for (&g.fields.list) |*f| {
+    for (&g.fields.list, 0..) |*f, idx| {
         if (f.kind != .ground_zone or !f.owner.eql(e)) continue;
         if (f.tag == q_bomb_tag) {
+            if (f.arm_t > 0) {
+                f.arm_t = @max(0.0, f.arm_t - c.dt);
+                if (f.arm_t <= 0) {
+                    f.no_vfx = false;
+                    f.left = q_bomb_delay;
+                    f.dur = q_bomb_delay;
+                    f.charge_dur = q_bomb_delay;
+                    const attach = c.nearestEnemy(g, e, f.p, q_attach_radius);
+                    if (!attach.isNone()) {
+                        f.target = attach;
+                        f.p = c.posOf(g, attach);
+                    }
+                    detonateOverlappingBombs(g, e, idx, f.p, f.target);
+                }
+                continue;
+            }
             if (!f.target.isNone() and g.aliveUnit(f.target) != null) {
                 f.p = c.posOf(g, f.target);
+            } else {
+                f.target = .none;
+                const pickup = c.nearestEnemy(g, e, f.p, q_attach_radius);
+                if (!pickup.isNone()) {
+                    f.target = pickup;
+                    f.p = c.posOf(g, pickup);
+                    detonateOverlappingBombs(g, e, idx, f.p, f.target);
+                }
             }
             if (f.left <= c.dt * 1.5) {
                 detonateBomb(g, e, f.p, f.dmg, 0);
@@ -300,7 +404,7 @@ pub fn tick(g: *c.Game, e: Entity, h: *c.comp.Hero) void {
             const tu = g.w.get(f.target, .unit) orelse continue;
             const thp = g.w.get(f.target, .health) orelse continue;
             if (!tu.alive or thp.hp <= 0) {
-                beginChronoshiftRevive(g, f);
+                beginChronoshiftRevive(g, f, true);
             } else {
                 f.p = c.posOf(g, f.target);
             }
@@ -319,7 +423,7 @@ pub fn tick(g: *c.Game, e: Entity, h: *c.comp.Hero) void {
                     }
                     thp.last_hit = -100;
                 }
-                g.fx(f.p, .{ .kind = .burst, .dur = 0.5, .radius = 180, .color = def.color });
+                g.emit(.{ .area = .{ .p = f.p, .dir = 0, .radius = 180, .a = &def.abilities[3], .src = e, .variant = 0 } });
                 f.* = .{};
             }
         }
@@ -361,7 +465,10 @@ pub fn aiCombo(g: *c.Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec
             g.command(e, .{ .cast = .{ .slot = 1, .at = p } });
             return true;
         },
-        2 => if (dist <= 750.0 or my_hp.hp < my_hp.max * 0.5) {
+        2 => if (dist <= 550.0) {
+            g.command(e, .{ .cast = .{ .slot = 2, .at = tp } });
+            return true;
+        } else if (dist <= 750.0 or my_hp.hp < my_hp.max * 0.5) {
             g.command(e, .{ .cast = .{ .slot = 2, .at = p } });
             return true;
         },
@@ -399,25 +506,28 @@ test "zilean passive out-of-combat MS and Q double-bomb stun + W cooldown reduct
     c.runSim(g, 5.2);
     try std.testing.expect(g.w.get(g.player, .stats).?.ms > ms_combat + 25.0);
 
-    // Q -> W reduces Q cooldown by 20% (rank 5) -> second Q triggers double-bomb stun + AoE damage
+    // Q emits telegraph_ring during lob flight -> W reduces Q cooldown by 10s -> bomb detonates after 3.0s fuse
     const hp_before = foe_hp.hp;
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = .{ .x = 6700, .y = 7000 } } });
     c.runSim(g, 0.5);
     try std.testing.expect(h.cd[0] > 4.5);
+    var saw_q_telegraph = false;
+    var fq = g.w.query(&.{.fx});
+    while (fq.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring) {
+        saw_q_telegraph = true;
+    };
+    try std.testing.expect(saw_q_telegraph);
 
     const q_cd_before_w = h.cd[0];
     g.command(g.player, .{ .cast = .{ .slot = 1, .at = .{ .x = 6400, .y = 7000 } } });
     c.runSim(g, 0.2);
     try std.testing.expect(h.cd[0] < q_cd_before_w - 0.8);
 
-    // Wait for Q cooldown and cast 2nd Q while 1st bomb is still ticking? Wait: Q cd after W is ~4.3s, first bomb lasts 1.2s;
-    // Wait out Q CD to test single bomb damage first, then reset CD via W at 4.8s? Wait: test fresh Q + second Q by waiting for Q cd,
-    // or test single bomb explosion damage now:
-    c.runSim(g, 1.0);
+    c.runSim(g, 3.1);
     try std.testing.expect(foe_hp.hp < hp_before);
 }
 
-test "zilean E speed boost and R chronoshift resurrection" {
+test "zilean E speed boost/slow and R chronoshift resurrection" {
     const g = try c.testDuel(.zilean);
     defer g.destroy();
     const h = g.w.get(g.player, .hero).?;
@@ -428,11 +538,21 @@ test "zilean E speed boost and R chronoshift resurrection" {
     c.runSim(g, 0.05);
     h.mp = g.w.get(g.player, .stats).?.mp;
 
-    // E grants +70% MS at rank 5
+    // E grants +70% MS on self at rank 5
     const ms_before = g.w.get(g.player, .stats).?.ms;
     g.command(g.player, .{ .cast = .{ .slot = 2, .at = .{ .x = 6400, .y = 7000 } } });
     c.runSim(g, 0.3);
     try std.testing.expect(g.w.get(g.player, .stats).?.ms > ms_before * 1.5);
+
+    // W reduces E CD by 10s; wait remaining CD then E slows enemy when cast on enemy
+    const e_cd_before_w = h.cd[2];
+    g.command(g.player, .{ .cast = .{ .slot = 1, .at = .{ .x = 6400, .y = 7000 } } });
+    c.runSim(g, 0.15);
+    try std.testing.expect(h.cd[2] < e_cd_before_w - 9.0);
+    c.runSim(g, 4.0);
+    g.command(g.player, .{ .cast = .{ .slot = 2, .at = .{ .x = 6700, .y = 7000 } } });
+    c.runSim(g, 0.25);
+    try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
 
     // R protects Zilean; lethal damage triggers 2s stasis and revives at 70% max HP
     g.command(g.player, .{ .cast = .{ .slot = 3, .at = .{ .x = 6400, .y = 7000 } } });
@@ -466,13 +586,13 @@ test "zilean Q double-bomb splash hits static creep dummies and stuns" {
     c.runSim(g, 0.05);
     h.mp = g.w.get(g.player, .stats).?.mp;
 
-    // Throw Q directly onto dummy, verify explosion after 1.2s damages dummy
+    // Q1 lands on dummy after 0.40s lob flight, then W resets Q CD, Q2 lands and triggers double-bomb stun
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = .{ .x = 6650, .y = 7000 } } });
-    c.runSim(g, 0.5);
-    // Reset Q CD manually after verifying W reduced it so we can place a second bomb immediately
-    h.cd[0] = 0;
+    c.runSim(g, 0.72);
+    g.command(g.player, .{ .cast = .{ .slot = 1, .at = .{ .x = 6400, .y = 7000 } } });
+    c.runSim(g, 0.12);
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = .{ .x = 6650, .y = 7000 } } });
-    c.runSim(g, 0.45);
+    c.runSim(g, 0.75);
     try std.testing.expect(g.w.get(dummy, .buffs).?.has(.stun));
     try std.testing.expect(g.w.get(dummy, .health).?.hp < 2000.0);
 }

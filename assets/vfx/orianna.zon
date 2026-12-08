@@ -1,54 +1,225 @@
 .{
-    .accent = .mist,
+    .primary = .violet,
+    .accent = .gold,
     .textures = .{
+        .{ .name = "clock_ball", .toon = true, .layers = .{
+            .{ .prim = .{ .mirror_hex = .{ .facets = 6, .size = 0.68, .rays = 6, .bevel = 0.08 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.86, .w = 0.055, .breaks = 0.16, .ticks = 8, .tick_len = 0.12 } }, .op = .max, .weight = 0.86 },
+            .{ .prim = .{ .glow = .{ .power = 2.0, .breakup = 0.25, .wisps = 4 } }, .op = .add, .scale = 0.78, .weight = 0.45 },
+        } },
         .{ .name = "clock_ring", .toon = true, .layers = .{
-            .{ .prim = .{ .ring = .{ .r = 0.85, .w = 0.05, .ticks = 16, .tick_len = 0.18, .inner = 0.46 } } },
-            .{ .prim = .{ .mirror_hex = .{ .facets = 6, .size = 0.48, .rays = 6 } }, .op = .add, .weight = 0.45 },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.036, .breaks = -0.2, .ticks = 16, .tick_len = 0.09, .inner = 0.72, .brush = 0.14 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.56, .w = 0.022, .breaks = -0.2, .ticks = 8, .tick_len = 0.06, .inner = 0.0, .brush = 0.10 } }, .op = .max, .weight = 0.55 },
         } },
-        .{ .name = "brass_veil", .tile_u = true, .toon = true, .layers = .{
-            .{ .prim = .{ .veil = .{ .cells = 0, .streaks = 12, .base = 0.62, .film = 0.16 } } },
+        .{ .name = "ball_ground_ring", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.38, .w = 0.028, .breaks = -0.2, .ticks = 8, .tick_len = 0.05, .inner = 0.28, .brush = 0.10 } } },
         } },
-        .{ .name = "pulse_mask", .tile = true, .layers = .{
-            .{ .prim = .{ .pan = .{ .kind = .web, .nx = 8, .ny = 4, .width = 0.05 } } },
+        .{ .name = "dissonance_field", .toon = true, .layers = .{
+            .{ .prim = .{ .gear_cog = .{ .teeth = 32, .outer = 0.98, .inner = 0.85, .bore = 0.84 } } },
+        } },
+        .{ .name = "dissonance_rings", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.76, .w = 0.018, .breaks = -0.2, .inner = 0.58, .brush = 0.08 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.40, .w = 0.016, .breaks = -0.2, .inner = 0.24, .brush = 0.08 } }, .op = .max, .weight = 0.90 },
+        } },
+        .{ .name = "dissonance_mote", .toon = true, .layers = .{
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.16, .outer = 0.82, .halo = 0.42 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.4, .breakup = 0.18, .wisps = 3 } }, .op = .add, .weight = 0.50 },
+        } },
+        .{ .name = "shield_arc", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.65, .radius = 0.82, .thick = 0.18, .lead = 0.65, .fibres = 10, .hollow = 0.55, .trail = 0.65 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.80, .w = 0.10, .breaks = 0.35, .brush = 0.22 } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "gyro_band", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.16, .head = 0.28, .tail = 0.72, .fibres = 10, .ragged = 0.08, .split = 0.45 } } },
+            .{ .prim = .{ .veil = .{ .streaks = 8, .base = 0.0, .film = 0.12 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "command_trail", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.28, .head = 0.20, .tail = 1.65, .fibres = 12, .ragged = 0.22 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.82, .w = 0.04, .breaks = 0.24 } }, .op = .add, .weight = 0.40 },
+        } },
+        .{ .name = "protect_trail", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.24, .head = 0.20, .tail = 1.90, .fibres = 8, .ragged = 0.10 } } },
+        } },
+        .{ .name = "wisp_tendril", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.18, .head = 0.22, .tail = 1.35, .fibres = 6, .kink = 0.28, .ragged = 0.08 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.6, .breakup = 0.14, .wisps = 3 } }, .op = .add, .scale = 0.65, .weight = 0.40 },
         } },
         .{ .name = "shock_vortex", .toon = true, .layers = .{
-            .{ .prim = .{ .wind_spiral = .{ .arms = 6, .tight = 2.8, .blades = 4 } } },
-            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.04, .ticks = 12 } }, .op = .max },
+            .{ .prim = .{ .wind_spiral = .{ .arms = 6, .tight = 2.8, .blades = 4, .gap = 0.20 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.048, .ticks = 12, .tick_len = 0.14 } }, .op = .max, .weight = 0.86 },
+        } },
+        .{ .name = "gear_spark", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 6, .sharp = 0.76, .chip = 0.24, .long = 1.12 } } },
         } },
         .{ .name = "clock_hit", .toon = true, .layers = .{
-            .{ .prim = .{ .ring = .{ .r = 0.72, .w = 0.06, .ticks = 8, .inner = 0.3 } } },
-            .{ .prim = .{ .glow = .{ .power = 1.8 } }, .op = .add, .weight = 0.5 },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.14, .outer = 0.74, .halo = 0.35 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.48, .w = 0.04, .ticks = 6, .tick_len = 0.08, .brush = 0.15 } }, .op = .add, .weight = 0.45 },
         } },
     },
-    .signature = .{
-        .{ .pt = .chest, .tex = "clock_ring", .shell_kind = .ring_band, .orbit_r = 0.85, .up = 0.25, .size = 0.32, .speed = 1.6, .spin = 1.2, .col = .b, .toon = true },
+    .signature = .{},
+    .live_vfx = .{
+        // Ball hovering beside Orianna's shoulder only when in BallMode.self (dyn.u[0] == 1)
+        .{
+            .dyn_u_idx = 0,
+            .dyn_u_val = 1,
+            .count_from_dyn_u = 0,
+            .pt = .chest,
+            .fwd = -0.32,
+            .right = 0.56,
+            .up = 0.24,
+            .r = 0.36,
+            .h = 0.36,
+            .shell_kind = .sphere,
+            .tex = "clock_ball",
+            .col = .b,
+            .col2 = .d,
+            .k = 1.08,
+            .a = 0.95,
+            .spin = 1.60,
+            .ink = true,
+            .toon = true,
+        },
+        // W: Golden wind speed trail behind hasted Orianna and allies
+        .{
+            .on_buffed_allies = true,
+            .when_buff = .ms,
+            .pt = .ground,
+            .up = 0.65,
+            .rot_rel = 3.14159,
+            .r = 0.42,
+            .tex = "command_trail",
+            .emit_pk = .spark,
+            .emit_rate = 30,
+            .emit_size = 0.32,
+            .emit_speed = 3.2,
+            .emit_spread = 0.22,
+            .emit_stretch = 0.11,
+            .emit_up = 0.20,
+            .emit_life = .{ 0.24, 0.40 },
+            .pal = .gold,
+            .pal2 = .ember,
+            .k = 1.15,
+            .a = 0.90,
+            .toon = true,
+        },
+        // E: Three intersecting 3D gyroscopic clockwork shield bands around shielded ally/Orianna
+        .{
+            .on_shielded_allies = true,
+            .pt = .chest,
+            .shell_kind = .ring_band,
+            .r = 1.00,
+            .h = 0.16,
+            .tilt = 0.56,
+            .spin = 2.4,
+            .tex = "gyro_band",
+            .col = .c,
+            .pal2 = .ice,
+            .k = 1.02,
+            .a = 0.60,
+            .ink = false,
+            .toon = true,
+        },
+        .{
+            .on_shielded_allies = true,
+            .pt = .chest,
+            .shell_kind = .ring_band,
+            .r = 1.04,
+            .h = 0.15,
+            .tilt = -0.58,
+            .rot_rel = 2.1,
+            .spin = -2.7,
+            .tex = "gyro_band",
+            .pal = .aqua,
+            .col2 = .c,
+            .k = 1.00,
+            .a = 0.56,
+            .ink = false,
+            .toon = true,
+        },
+        .{
+            .on_shielded_allies = true,
+            .pt = .chest,
+            .shell_kind = .ring_band,
+            .r = 0.94,
+            .h = 0.14,
+            .tilt = 0.14,
+            .rot_rel = 4.2,
+            .spin = 3.1,
+            .tex = "gyro_band",
+            .col = .c,
+            .pal2 = .aqua,
+            .k = 1.02,
+            .a = 0.54,
+            .ink = false,
+            .toon = true,
+        },
     },
     .skills = .{
+        // Q: 指令：攻击 (Command: Attack) — violet comet wake + cyan-blue arrival ring + persistent ground Ball (slot 0)
         .{
-            .proj = .{ .tex = "clock_ring", .mask = "pulse_mask", .shell_kind = .sphere, .r = 0.58, .spin = 2.8, .toon = true, .distort = true, .col = .a },
-            .area = .{ .{ .what = .stamp, .r = 1.2, .dur = 0.4, .tex = "clock_ring", .col = .a, .toon = true } },
-        },
-        .{
-            .release = .{
-                .{ .what = .stamp, .r = 1.3, .r_mul = 0.95, .dur = 0.75, .tex = "clock_ring", .mask = "pulse_mask", .distort = true, .col = .b, .col2 = .a, .toon = true, .spin = 1.2 },
-                .{ .what = .shell, .shell_kind = .dome, .r = 1.2, .r_mul = 0.85, .h = 1.5, .dur = 0.35, .tex = "brass_veil", .col = .b },
+            .cast = .{},
+            .release = .{},
+            .proj = .{ .tex = "clock_ball", .shell_kind = .sphere, .r = 0.36, .h = 0.36, .fly_h = 0.72, .spin = 3.2, .ink = true, .toon = true, .col = .a, .col2 = .b, .k = 1.02, .a = 0.96, .trail_w = 0.56, .trail_l = 2.4, .emit_pk = .spark, .emit_tex = "command_trail" },
+            .field = .{ .shell_kind = null, .ground_tex = "ball_ground_ring", .ground_a = 0.62, .ground_add = 0.15, .perimeter_ring = false, .ink_ground = false, .center_shell = .sphere, .center_r = 0.36, .center_h = 0.36, .center_up = 0.72, .center_tex = "clock_ball", .pal = .storm, .col2 = .b, .k = 0.98, .spin = 1.8, .ink = true, .toon = true },
+            .area = .{
+                .{ .what = .shock, .r = 0.0, .r_mul = 1.0, .dur = 0.22, .pal = .ice, .k = 1.15, .a = 0.88 },
+                .{ .what = .stamp, .at = 0.01, .r = 0.0, .r_mul = 1.0, .dur = 0.28, .tex = "clock_ring", .pal = .ice, .pal2 = .storm, .k = 1.12, .a = 0.85, .toon = true, .ramp = .strike },
+                .{ .what = .flash, .pt = .ground, .up = 0.72, .r = 0.75, .dur = 0.14, .pal = .ice, .k = 1.10, .a = 0.72 },
+            },
+            .on_hit = .{
+                .{ .what = .emit, .pt = .chest, .pk = .spark, .radial = true, .count = 6, .jitter = 0.16, .speed = .{ 1.8, 3.6 }, .s0 = 0.12, .s1 = 0.03, .tex = "gear_spark", .col = .b, .col2 = .a, .k = 1.08, .a = 0.86 },
             },
         },
+        // W: 指令：失谐 (Command: Dissonance) — sonic dome pulse + 3s cobalt 32-tooth gear ring & crisp silver concentric rings
         .{
-            .release = .{
-                .{ .what = .shell, .shell_kind = .sphere, .pt = .chest, .r = 1.15, .dur = 0.5, .tex = "brass_veil", .mask = "pulse_mask", .col = .b, .toon = true },
+            .cast = .{},
+            .release = .{},
+            .field = .{ .shell_kind = null, .ground_tex = "dissonance_field", .ground_a = 0.90, .ground_add = 0.0, .pal = .storm, .pal2 = .shadow, .k = 0.92, .spin = 0.0, .perimeter_ring = false, .ink_ground = false },
+            .area = .{
+                .{ .what = .shell, .shell_kind = .dome, .r = 0.0, .r_mul = 0.96, .h = 0.95, .dur = 0.22, .tex = "shield_arc", .col = .c, .pal2 = .ice, .k = 1.05, .a = 0.44, .ink = false, .toon = true },
+                .{ .what = .shock, .at = 0.01, .r = 0.0, .r_mul = 1.0, .dur = 0.22, .pal = .ice, .k = 1.12, .a = 0.82 },
+                .{ .what = .stamp, .dk = .disc, .r = 0.0, .r_mul = 0.90, .dur = 3.0, .col = .d, .col2 = .d, .a = 0.50, .add = 0, .height = 0.04 },
+                .{ .what = .shell, .shell_kind = .flat_quad, .pt = .ground, .up = 0.08, .r = 0.0, .r_mul = 0.88, .h = 1.98, .s0 = 1.0, .dur = 3.0, .erode = 0.0, .tex = "dissonance_rings", .col = .c, .pal2 = .steel, .k = 0.95, .a = 0.62, .ink = false, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .at = 0.01, .pk = .spark, .radial = true, .count = 10, .speed = .{ 2.2, 4.4 }, .s0 = 0.16, .s1 = 0.05, .tex = "gear_spark", .pal = .ice, .col2 = .c, .k = 1.08, .a = 0.80 },
+            },
+            .on_hit = .{
+                .{ .what = .emit, .pt = .chest, .pk = .spark, .radial = true, .count = 5, .jitter = 0.16, .speed = .{ 1.6, 3.2 }, .s0 = 0.11, .s1 = 0.03, .tex = "dissonance_mote", .pal = .ice, .col2 = .c, .k = 1.08, .a = 0.82 },
             },
         },
+        // E: 指令：保护 (Command: Protect) — pale-aqua homing flight + shoulder-orbiting Ball (slot 2) + gyroscopic rings
         .{
-            .cast = .{
-                .{ .what = .stamp, .r = 1.5, .r_mul = 0.9, .dur = 0.4, .tex = "shock_vortex", .col = .t, .toon = true, .spin = -1.5 },
+            .cast = .{},
+            .release = .{},
+            .proj = .{ .tex = "clock_ball", .shell_kind = .sphere, .r = 0.36, .h = 0.36, .fly_h = 0.85, .spin = 3.6, .ink = true, .toon = true, .pal = .aqua, .col2 = .b, .k = 1.10, .a = 0.96, .trail_w = 0.38, .trail_l = 2.1, .emit_pk = .spark, .emit_tex = "protect_trail" },
+            .field = .{ .shell_kind = null, .ground_tex = "", .ground_a = 0.0, .perimeter_ring = false, .ink_ground = false, .center_shell = .sphere, .center_r = 0.36, .center_h = 0.36, .center_up = 1.35, .center_orbit_r = 0.62, .center_orbit_speed = 1.6, .center_tex = "clock_ball", .col = .b, .col2 = .d, .k = 1.08, .spin = 1.6, .ink = true, .toon = true },
+            .area = .{
+                .{ .what = .shell, .shell_kind = .sphere, .pt = .chest, .r = 1.05, .h = 1.05, .dur = 0.22, .tex = "shield_arc", .col = .c, .pal2 = .aqua, .k = 1.05, .a = 0.42, .ink = false, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 0.85, .dur = 0.14, .col = .c, .k = 1.08, .a = 0.72 },
             },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .tornado, .r = 1.8, .r_mul = 0.7, .h = 3.2, .dur = 0.55, .tex = "shock_vortex", .mask = "pulse_mask", .distort = true, .col = .a, .col2 = .b, .spin = 3.5, .toon = true },
-                .{ .what = .stamp, .r = 1.6, .r_mul = 0.95, .dur = 0.8, .tex = "shock_vortex", .col = .a, .toon = true, .shake = 0.36 },
-                .{ .what = .shock, .r = 4.0, .dur = 0.4, .col = .b },
+            .on_hit = .{
+                .{ .what = .emit, .pt = .chest, .pk = .spark, .radial = true, .count = 5, .jitter = 0.16, .speed = .{ 1.5, 3.0 }, .s0 = 0.11, .s1 = 0.03, .tex = "gear_spark", .pal = .aqua, .col2 = .c, .k = 1.05, .a = 0.78 },
+            },
+        },
+        // R: 指令：冲击波 (Command: Shockwave) — variant 1: 0.50s 4 inward tendrils + violet Ball aura; variant 0: violet shockwave + target swirls
+        .{
+            .cast = .{},
+            .release = .{},
+            .area = .{
+                .{ .when_variant = 1, .what = .emit, .pk = .spark, .radial = true, .inward = true, .swirl_tan = 0.24, .ring_r = 0.0, .ring_r_mul = 0.90, .count = 4, .up = 0.42, .speed = .{ 8.8, 9.6 }, .drag = 0.05, .life = .{ 0.36, 0.42 }, .s0 = 0.28, .s1 = 0.12, .tex = "wisp_tendril", .col = .c, .pal2 = .gold, .stretch = 0.09, .k = 1.15, .a = 0.90 },
+                .{ .when_variant = 1, .what = .shell, .shell_kind = .sphere, .pt = .ground, .up = 0.72, .r = 0.56, .h = 0.56, .dur = 0.48, .tex = "shock_vortex", .col = .a, .pal2 = .shadow, .k = 1.05, .a = 0.68, .ink = false, .toon = true, .spin = -3.2 },
+                .{ .when_variant = 1, .what = .stamp, .pt = .ground, .r = 0.90, .dur = 0.48, .tex = "clock_ring", .col = .a, .pal2 = .shadow, .k = 0.95, .a = 0.58, .toon = true, .spin = -2.4, .ramp = .mark },
+                .{ .when_variant = 1, .what = .flash, .at = 0.38, .pt = .ground, .up = 0.72, .r = 1.00, .dur = 0.12, .col = .c, .k = 1.18, .a = 0.80 },
+                .{ .when_variant = 0, .what = .flash, .pt = .ground, .up = 0.68, .r = 1.30, .dur = 0.14, .col = .a, .k = 1.15, .a = 0.88 },
+                .{ .when_variant = 0, .what = .shock, .r = 0.0, .r_mul = 1.0, .dur = 0.26, .col = .a, .k = 1.18, .a = 0.90, .shake = 0.36 },
+                .{ .when_variant = 0, .what = .sprite, .pt = .ground, .up = 0.65, .r = 0.0, .r_mul = 0.46, .dur = 0.24, .tex = "shock_vortex", .col = .a, .pal2 = .shadow, .k = 1.12, .a = 0.74, .toon = true, .spin = 4.2, .ramp = .strike },
+                .{ .when_variant = 0, .what = .stamp, .at = 0.01, .r = 0.0, .r_mul = 0.58, .dur = 0.26, .tex = "shock_vortex", .col = .a, .pal2 = .shadow, .k = 0.98, .a = 0.62, .toon = true, .spin = 3.2, .ramp = .strike },
+                .{ .when_variant = 0, .what = .emit, .at = 0.01, .pk = .spark, .radial = true, .count = 12, .r = 1.0, .speed = .{ 3.0, 6.2 }, .up_vel = 1.2, .grav = 2.2, .s0 = 0.18, .s1 = 0.05, .tex = "gear_spark", .col = .c, .col2 = .a, .k = 1.10, .a = 0.84 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .up = 0.30, .r = 0.62, .dur = 0.28, .tex = "shock_vortex", .col = .a, .pal2 = .shadow, .k = 1.12, .a = 0.86, .toon = true, .spin = 4.6, .ramp = .strike },
+                .{ .what = .emit, .pt = .chest, .pk = .spark, .radial = true, .count = 6, .jitter = 0.18, .speed = .{ 1.8, 3.8 }, .s0 = 0.12, .s1 = 0.04, .tex = "gear_spark", .col = .c, .col2 = .a, .k = 1.10, .a = 0.84 },
             },
         },
     },
-    .hit = .{ .tex = "clock_hit", .slash_tex = "clock_ring", .scale = 1.1, .toon = true, .col = .a },
+    .hit = .{ .tex = "clock_hit", .slash_tex = "clock_ring", .scale = 0.58, .k = 0.95, .toon = true, .col = .b },
 }

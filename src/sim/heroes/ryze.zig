@@ -1,5 +1,6 @@
 //! Ryze (瑞兹) — The Rune Mage: bonus-AP mana scaling, Q cooldown resets & Flux bounces, 2-Rune haste, W slow/root, E Flux spread, and R Realm Warp.
 const c = @import("common.zig");
+const style = @import("../../style.zig");
 const data = c.data;
 const comp = c.comp;
 const Game = c.Game;
@@ -8,12 +9,22 @@ const Vec2 = c.Vec2;
 const std = c.std;
 
 const flux_tag: u8 = 77;
+const prison_tag: u8 = 78;
+const warp_origin_tag: u8 = 79;
+const warp_dest_tag: u8 = 80;
+const warp_tether_tag: u8 = 81;
+
 const flux_dur: f32 = 3.0;
 const flux_spread_radius: f32 = 350;
+const flux_field_radius: f32 = 85;
 const q_bounce_radius: f32 = 400;
 
 const q_speed: f32 = 1700;
 const q_width: f32 = 55;
+const e_speed: f32 = 3600;
+const prison_root_dur: f32 = 1.5;
+const prison_slow_dur: f32 = 1.5;
+const prison_field_radius: f32 = 85;
 const rune_dur: f32 = 4.0;
 
 const warp_radius: f32 = 475;
@@ -97,7 +108,8 @@ pub const def: data.HeroDef = .{
             .ap = 0.50,
             .dtype = .magic,
             .range = 550,
-            .radius = 550,
+            .radius = flux_spread_radius,
+            .speed = e_speed,
             .windup = 0.25,
             .recover = 0.10,
         },
@@ -177,14 +189,81 @@ fn applyFlux(g: *Game, owner: Entity, team: u8, dst: Entity) void {
     for (&g.fields.list) |*f| {
         if (f.kind == .ground_zone and f.tag == flux_tag and f.owner.eql(owner) and f.target.eql(dst)) {
             f.p = p;
+            f.radius = flux_field_radius;
             f.left = flux_dur;
             f.dur = flux_dur;
+            f.slot = 2;
+            f.follow_target = true;
             return;
         }
     }
-    if (g.fields.spawnGroundZone(owner, team, p, 0, flux_dur, 0, 0, .magic)) |idx| {
+    if (g.fields.spawnGroundZone(owner, team, p, flux_field_radius, flux_dur, 0, 0, .magic)) |idx| {
         g.fields.list[idx].target = dst;
         g.fields.list[idx].tag = flux_tag;
+        g.fields.list[idx].slot = 2;
+        g.fields.list[idx].follow_target = true;
+    }
+}
+
+fn applyPrison(g: *Game, owner: Entity, team: u8, dst: Entity, dur: f32) void {
+    if (dst.isNone() or g.aliveUnit(dst) == null or dur <= 0) return;
+    const p = c.posOf(g, dst);
+    for (&g.fields.list) |*f| {
+        if (f.kind == .ground_zone and f.tag == prison_tag and f.owner.eql(owner) and f.target.eql(dst)) {
+            f.p = p;
+            f.radius = prison_field_radius;
+            f.left = dur;
+            f.dur = dur;
+            f.slot = 1;
+            f.follow_target = true;
+            return;
+        }
+    }
+    if (g.fields.spawnGroundZone(owner, team, p, prison_field_radius, dur, 0, 0, .magic)) |idx| {
+        g.fields.list[idx].target = dst;
+        g.fields.list[idx].tag = prison_tag;
+        g.fields.list[idx].slot = 1;
+        g.fields.list[idx].follow_target = true;
+    }
+}
+
+fn clearWarpFields(g: *Game, owner: Entity, h: *comp.Hero) void {
+    g.fields.clearSlot(g, owner, 3);
+    g.fields.clearSlot(g, owner, 0);
+    c.dyn(h).u[3] = 0;
+}
+
+fn syncWarpTethers(g: *Game, owner: Entity, team: u8, origin: Vec2, rem_dur: f32) void {
+    for (&g.fields.list) |*f| {
+        if (f.kind != .tether or f.tag != warp_tether_tag or !f.owner.eql(owner)) continue;
+        if (f.target.isNone() or g.aliveUnit(f.target) == null or c.posOf(g, f.target).dist(origin) > warp_radius) {
+            f.* = .{};
+        } else {
+            f.left = @max(rem_dur, c.dt);
+        }
+    }
+    var q = g.w.query(&.{ .unit, .pos, .order, .mover });
+    while (q.next()) |r| {
+        const u = r.get(.unit);
+        if (!u.alive or u.team != team or u.kind.structure()) continue;
+        const ap = r.get(.pos).p;
+        if (ap.dist(origin) > warp_radius) continue;
+        var exists = false;
+        for (g.fields.list) |f| {
+            if (f.kind == .tether and f.tag == warp_tether_tag and f.owner.eql(owner) and f.target.eql(r.e)) {
+                exists = true;
+                break;
+            }
+        }
+        if (!exists) {
+            if (g.fields.spawnTether(owner, r.e, team, ap, 0, @max(rem_dur, c.dt), 0, .magic)) |idx| {
+                g.fields.list[idx].anchor_ent = r.e;
+                g.fields.list[idx].tag = warp_tether_tag;
+                g.fields.list[idx].slot = 3;
+                g.fields.list[idx].resolve_pull = false;
+                g.fields.list[idx].dur = warp_channel_dur;
+            }
+        }
     }
 }
 
@@ -242,6 +321,18 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
         d.u[1] -= 1;
         return;
     }
+    for (g.w.dead.items) |de| {
+        const pr = g.w.get(de, .proj) orelse continue;
+        if (pr.src.eql(src) and pr.vfx_slot == 2 and pr.target.eql(dst)) {
+            pr.vfx_slot = 254;
+            const team = c.teamOf(g, src);
+            const tp = c.posOf(g, dst);
+            applyFlux(g, src, team, dst);
+            spreadFluxAround(g, src, team, tp, dst);
+            g.emit(.{ .area = .{ .p = tp, .dir = 0, .radius = flux_spread_radius, .a = &def.abilities[2], .src = src } });
+            return;
+        }
+    }
     // This hit came from Q Overload bolt.
     if (!hasFlux(g, src, dst)) return;
     const mult = overloadMult(h);
@@ -271,6 +362,7 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
             const tp = c.posOf(g, target);
             if (tp.dist(cur_p) <= q_bounce_radius) {
                 f.* = .{};
+                g.fx(cur_p, .{ .kind = .arc_bolt, .dur = 0.24, .radius = 45, .to = tp, .up = 1.05, .inner = 1.05, .color = style.vfx_pal.ice });
                 g.hit(.{ .src = src, .dst = target, .amount = bounce_dmg, .dtype = .magic, .flags = .{ .ability = true, .proc = true }, .style = .bolt_magic });
                 if (tail < queue.len) {
                     queue[tail] = tp;
@@ -285,9 +377,16 @@ pub fn onKill(g: *Game, killer: Entity, kh: *comp.Hero, victim: Entity, victim_k
     _ = victim_kind;
     if (hasFlux(g, killer, victim)) {
         clearFlux(g, killer, victim);
-        spreadFluxAround(g, killer, c.teamOf(g, killer), c.posOf(g, victim), victim);
+        const vp = c.posOf(g, victim);
+        spreadFluxAround(g, killer, c.teamOf(g, killer), vp, victim);
+        g.emit(.{ .area = .{ .p = vp, .dir = 0, .radius = flux_spread_radius, .a = &def.abilities[2], .src = killer } });
     }
     _ = kh;
+}
+
+pub fn onDeath(g: *Game, e: Entity, h: *comp.Hero) void {
+    clearWarpFields(g, e, h);
+    c.dyn(h).channel = .{};
 }
 
 pub fn special(ctx: c.kit_api.CastCtx) void {
@@ -309,6 +408,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 if (g.w.get(e, .buffs)) |b| {
                     b.add(.{ .kind = .ms, .value = ms_pct, .time = 2.0 });
                 }
+                d.f[1] = 2.0;
             }
             d.f[0] = total_dmg;
             d.ent[0] = c.fireBolt(g, e, ctx.cursor, ctx.spell.def, total_dmg, q_speed, ctx.spell.def.range, q_width, false);
@@ -321,35 +421,60 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             g.hit(.{ .src = e, .dst = tgt, .amount = total_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .ult_control });
             if (hasFlux(g, e, tgt)) {
                 clearFlux(g, e, tgt);
-                _ = c.effect.applyCc(g, e, tgt, .root, 1.5, 0);
+                _ = c.effect.applyCc(g, e, tgt, .root, prison_root_dur, 0);
+                applyPrison(g, e, team, tgt, prison_root_dur);
             } else {
-                _ = c.effect.applyCc(g, e, tgt, .slow, 1.5, 0.35);
+                _ = c.effect.applyCc(g, e, tgt, .slow, prison_slow_dur, 0.35);
+                applyPrison(g, e, team, tgt, 1.0);
             }
-            h.cd[0] = 0;
-            _ = d.stacks.add(2, rune_dur);
             g.emit(.{ .area = .{ .p = c.posOf(g, tgt), .dir = 0, .radius = 120, .a = ctx.spell.def, .src = e } });
         },
         2 => {
             const tgt = findPointTarget(g, e, pos, ctx.cursor, 550);
             if (tgt.isNone()) return;
             const total_dmg = ctx.dmg + b_mana * 0.02;
-            d.u[1] +|= 1;
-            g.hit(.{ .src = e, .dst = tgt, .amount = total_dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .zone_magic });
-            applyFlux(g, e, team, tgt);
-            spreadFluxAround(g, e, team, c.posOf(g, tgt), tgt);
-            h.cd[0] = 0;
-            _ = d.stacks.add(2, rune_dur);
-            g.emit(.{ .area = .{ .p = c.posOf(g, tgt), .dir = 0, .radius = flux_spread_radius, .a = ctx.spell.def, .src = e } });
+            const u = g.w.get(e, .unit);
+            const rad: f32 = if (u) |unit| unit.radius else 0;
+            const start = pos.add(c.dirTo(pos, c.posOf(g, tgt)).mul(rad));
+            d.ent[1] = c.projectile.spawnHoming(g, .{
+                .src = e,
+                .team = team,
+                .start = start,
+                .target = tgt,
+                .speed = e_speed,
+                .dmg = total_dmg,
+                .dtype = .magic,
+                .flags = .{ .ability = true },
+                .ability = ctx.spell.def,
+                .color = ctx.spell.def.color,
+                .size = 32,
+                .vfx_slot = 2,
+                .hit_style = .zone_magic,
+            });
         },
         3 => {
             const delta = ctx.cursor.sub(pos);
             const dist = @min(delta.len(), ctx.spell.def.range);
-            const dest = g.nav.snap(pos.add(delta.norm().mul(dist)));
+            const dest = if (dist < 1.0) pos else g.nav.snap(pos.add(delta.norm().mul(dist)));
+            clearWarpFields(g, e, h);
             d.pt[0] = pos;
             d.pt[1] = dest;
+            d.u[3] = 1;
             c.startChannel(h, 3, warp_channel_dur, dest, .none, true);
-            g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = warp_radius, .a = ctx.spell.def, .src = e } });
-            g.emit(.{ .area = .{ .p = dest, .dir = 0, .radius = warp_radius, .a = ctx.spell.def, .src = e } });
+            g.fx(pos, .{ .kind = .telegraph_ring, .dur = warp_channel_dur, .radius = warp_radius, .team = team, .color = style.vfx_pal.ice });
+            g.fx(dest, .{ .kind = .telegraph_ring, .dur = warp_channel_dur, .radius = warp_radius, .team = team, .color = style.vfx_pal.ice });
+            if (g.fields.spawnGroundZone(e, team, pos, warp_radius, warp_channel_dur, 0, 0, .magic)) |idx| {
+                g.fields.list[idx].slot = 3;
+                g.fields.list[idx].tag = warp_origin_tag;
+                g.fields.list[idx].charge_dur = warp_channel_dur;
+                g.fields.list[idx].dir = dest.sub(pos).angle();
+            }
+            if (g.fields.spawnGroundZone(e, team, dest, warp_radius * 0.72, warp_channel_dur, 0, 0, .magic)) |idx| {
+                g.fields.list[idx].slot = 0;
+                g.fields.list[idx].tag = warp_dest_tag;
+                g.fields.list[idx].charge_dur = warp_channel_dur;
+            }
+            syncWarpTethers(g, e, team, pos, warp_channel_dur);
         },
         else => {},
     }
@@ -359,6 +484,7 @@ pub fn onChannelEnd(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2, 
     _ = cursor;
     _ = target;
     if (slot != 3 or g.aliveUnit(e) == null) return;
+    clearWarpFields(g, e, h);
     const d = c.dyn(h);
     const origin = d.pt[0];
     const dest_center = d.pt[1];
@@ -377,19 +503,35 @@ pub fn onChannelEnd(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2, 
             }
         }
     }
+    g.fx(origin, .{ .kind = .ring, .dur = 0.36, .radius = warp_radius, .color = style.vfx_pal.ice });
     for (to_warp[0..n]) |ally| {
-        const rel = c.posOf(g, ally).sub(origin);
+        const orig_p = c.posOf(g, ally);
+        const rel = orig_p.sub(origin);
         const dest = c.kits.clampPos(g, ally, g.nav.snap(dest_center.add(rel)));
+        g.fx(orig_p, .{ .kind = .ring, .dur = 0.24, .radius = 65, .color = style.vfx_pal.ice });
         g.teleport(ally, dest);
+        g.fx(dest, .{ .kind = .sky_drop, .dur = 0.32, .radius = 46, .to = dest.add(.{ .x = 24, .y = -14 }), .up = 9.0, .color = style.gold });
+        g.fx(dest, .{ .kind = .ring, .dur = 0.38, .radius = 90, .color = style.vfx_pal.ice });
     }
+    g.emit(.{ .area = .{ .p = dest_center, .dir = 0, .radius = warp_radius, .a = &def.abilities[3], .src = e } });
 }
 
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const d = c.dyn(h);
     d.stacks.tick(c.dt);
+    d.u[0] = d.stacks.count;
+    d.f[1] = @max(0.0, d.f[1] - c.dt);
     d.u[1] = 0;
+    if (d.u[3] != 0) {
+        if (d.channel.active and d.channel.slot == 3) {
+            syncWarpTethers(g, e, c.teamOf(g, e), d.pt[0], d.channel.t);
+        } else {
+            clearWarpFields(g, e, h);
+        }
+    }
     for (&g.fields.list) |*f| {
-        if (f.kind != .ground_zone or f.tag != flux_tag or !f.owner.eql(e)) continue;
+        if (f.kind != .ground_zone or !f.owner.eql(e)) continue;
+        if (f.tag != flux_tag and f.tag != prison_tag) continue;
         if (f.target.isNone() or g.aliveUnit(f.target) == null) {
             f.* = .{};
         } else {
@@ -413,17 +555,28 @@ test "ryze W+E reset Q, grant 2-rune haste, and E+W roots" {
     c.runSim(g, 0.3);
     try std.testing.expect(h.cd[0] > 0);
 
-    // E applies Flux and resets Q CD + grants 1 Rune stack.
+    // E applies Flux (slot 2 field) and resets Q CD + grants 1 Rune stack.
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6700, .y = 7000 } } });
-    c.runSim(g, 0.35);
+    c.runSim(g, 0.45);
     try std.testing.expectEqual(@as(f32, 0), h.cd[0]);
+    try std.testing.expectEqual(@as(u8, 1), c.dyn(h).stacks.count);
     try std.testing.expect(hasFlux(g, p, foe));
+    var saw_flux_slot = false;
+    for (g.fields.list) |f| if (f.kind == .ground_zone and f.tag == flux_tag and f.owner.eql(p) and f.slot == 2) {
+        saw_flux_slot = true;
+    };
+    try std.testing.expect(saw_flux_slot);
 
-    // W on Fluxed enemy roots for 1.5s and grants 2nd Rune stack.
+    // W on Fluxed enemy roots for 1.5s, spawns prison field (slot 1), and grants 2nd Rune stack.
     g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6700, .y = 7000 } } });
-    c.runSim(g, 0.35);
+    c.runSim(g, 0.40);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.root));
     try std.testing.expectEqual(@as(u8, 2), c.dyn(h).stacks.count);
+    var saw_prison_slot = false;
+    for (g.fields.list) |f| if (f.kind == .ground_zone and f.tag == prison_tag and f.owner.eql(p) and f.slot == 1) {
+        saw_prison_slot = true;
+    };
+    try std.testing.expect(saw_prison_slot);
 
     // Q consumes 2 Rune stacks for MS burst.
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6700, .y = 7000 } } });
@@ -456,7 +609,33 @@ test "ryze Q bounces across Fluxed enemies with R overload bonus and R warps all
     try std.testing.expect(g.w.get(foe2, .health).?.hp < hp2_before);
 
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 7600, .y = 7000 } } });
-    c.runSim(g, 2.2);
+    c.runSim(g, 0.5);
+    var ring_count: u8 = 0;
+    var fq = g.w.query(&.{.fx});
+    while (fq.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring and fr.get(.fx).radius == warp_radius) {
+        ring_count += 1;
+    };
+    try std.testing.expectEqual(@as(u8, 2), ring_count);
+
+    var saw_origin = false;
+    var saw_dest = false;
+    var saw_tether = false;
+    for (g.fields.list) |f| {
+        if (!f.owner.eql(p)) continue;
+        if (f.kind == .ground_zone and f.tag == warp_origin_tag and f.slot == 3) saw_origin = true;
+        if (f.kind == .ground_zone and f.tag == warp_dest_tag and f.slot == 0) saw_dest = true;
+        if (f.kind == .tether and f.tag == warp_tether_tag and f.slot == 3) saw_tether = true;
+    }
+    try std.testing.expect(saw_origin and saw_dest and saw_tether);
+
+    c.runSim(g, 1.7);
     try std.testing.expect(c.posOf(g, p).x > 7300);
     try std.testing.expect(c.posOf(g, ally).x > 7300);
+
+    var saw_sky_drop = false;
+    var fq2 = g.w.query(&.{.fx});
+    while (fq2.next()) |fr| if (fr.get(.fx).kind == .sky_drop) {
+        saw_sky_drop = true;
+    };
+    try std.testing.expect(saw_sky_drop);
 }

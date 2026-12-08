@@ -189,6 +189,16 @@ fn pickShieldTarget(g: *Game, src: Entity, origin: Vec2, cursor: Vec2, range: f3
     return best;
 }
 
+fn applyMoltenShield(g: *Game, src: Entity, dst: Entity, amount: f32, dur: f32) void {
+    c.effect.shieldUnit(g, dst, amount, dur);
+    const b = g.w.get(dst, .buffs) orelse return;
+    for (&b.list) |*bx| {
+        if (bx.kind == .shield and bx.src.isNone() and bx.time > 0 and bx.value > 0) {
+            bx.src = src;
+        }
+    }
+}
+
 fn tryReflectThorns(g: *Game, e: Entity, h: *comp.Hero, attacker: Entity) void {
     if (h.kit.dyn.f[0] <= 0 or h.kit.dyn.f[1] <= 0) return;
     if (attacker.isNone() or attacker.eql(e)) return;
@@ -308,13 +318,14 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const ms_val = c.effect.levelLerp(h.level, 0.20, 0.5353);
             const thorns = 25.0 + 10.0 * r_f + 0.40 * ctx.stats.ap;
 
-            c.effect.shieldUnit(g, tgt, sh_val, e_dur);
+            applyMoltenShield(g, e, tgt, sh_val, e_dur);
             if (g.w.get(tgt, .buffs)) |tb| {
                 tb.add(.{ .kind = .ms, .value = ms_val, .time = e_ms_dur, .dur = e_ms_dur, .src = e });
             }
+            g.emit(.{ .area = .{ .p = c.posOf(g, tgt), .dir = 0, .radius = 120, .a = a, .src = e } });
             if (c.summon.findOwned(g, e, tibbers_tag)) |tib| {
                 if (!tgt.eql(tib)) {
-                    c.effect.shieldUnit(g, tib, sh_val, e_dur);
+                    applyMoltenShield(g, e, tib, sh_val, e_dur);
                     if (g.w.get(tib, .buffs)) |tb| {
                         tb.add(.{ .kind = .ms, .value = ms_val, .time = e_ms_dur, .dur = e_ms_dur, .src = e });
                     }
@@ -334,6 +345,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const dir = c.dirTo(my_pos, ctx.cursor);
             const cast_pos = g.nav.snap(my_pos.add(dir.mul(@min(to.len(), a.range))));
 
+            g.fields.clearSlot(g, e, 3);
             c.summon.killOldest(g, e, tibbers_tag, 0);
 
             const r_idx = c.rankIdx(ctx.spell.rank, 3);
@@ -362,6 +374,21 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             h.kit.dyn.ent[0] = tib;
             h.kit.dyn.u[4] = ctx.spell.rank;
             h.kit.dyn.f[3] = 0;
+
+            if (g.fields.allocSlot()) |idx| {
+                g.fields.list[idx] = .{
+                    .kind = .ground_zone,
+                    .owner = e,
+                    .target = tib,
+                    .team = u.team,
+                    .p = cast_pos,
+                    .radius = tibbers_aura_r,
+                    .left = tibbers_ttl,
+                    .dur = tibbers_ttl,
+                    .follow_target = true,
+                    .slot = 3,
+                };
+            }
 
             g.emit(.{ .area = .{ .p = cast_pos, .dir = 0, .radius = tibbers_blast_r, .a = a, .src = e } });
             const targets = c.effect.queryCircle(g, e, u.team, cast_pos, tibbers_blast_r, .{});
@@ -565,6 +592,11 @@ test "annie E shields, hastes, and reflects magic thorns once per attacker" {
     g.tick();
     try std.testing.expect(g.w.get(p, .health).?.shield > 100);
     try std.testing.expect(g.w.get(p, .stats).?.ms > base_ms * 1.3);
+    var has_src_shield = false;
+    for (g.w.get(p, .buffs).?.list) |bx| {
+        if (bx.kind == .shield and bx.src.eql(p) and bx.time > 0) has_src_shield = true;
+    }
+    try std.testing.expect(has_src_shield);
 
     g.hit(.{ .src = foe, .dst = p, .amount = 50, .dtype = .physical, .flags = .{ .basic = true } });
     g.tick();
@@ -594,6 +626,11 @@ test "annie R summons Tibbers pet with burn aura and enrage on stun" {
 
     const tib = c.summon.findOwned(g, p, 1);
     try std.testing.expect(tib != null);
+    var has_aura_field = false;
+    for (g.fields.list) |fx| {
+        if (fx.kind == .ground_zone and fx.owner.eql(p) and fx.slot == 3 and fx.target.eql(tib.?)) has_aura_field = true;
+    }
+    try std.testing.expect(has_aura_field);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
     try std.testing.expect(h.kit.dyn.f[4] > 2.0);
     try std.testing.expect(g.w.get(tib.?, .stats).?.as_pct > 1.0);

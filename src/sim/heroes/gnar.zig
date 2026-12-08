@@ -15,18 +15,26 @@ const rage_decay_rate: f32 = 8.0;
 const rage_gen_window: f32 = 2.0;
 const boomerang_catch_refund: f32 = 0.45;
 const boomerang_catch_dist: f32 = 140.0;
+const boulder_catch_refund: f32 = 0.60;
+const boulder_arm_delay: f32 = 0.35;
+const boulder_ttl: f32 = 6.0;
 const hyper_dur: f32 = 3.0;
 const hyper_ms_dur: f32 = 3.0;
 const hyper_monster_cap: f32 = 300.0;
 const hop_speed: f32 = 950.0;
+const hop_arc_h: f32 = 1.65;
+const hop_bounce_arc_h: f32 = 1.50;
 const hop_bounce_range: f32 = 350.0;
 const hop_radius: f32 = 150.0;
 const hop_as_dur: f32 = 6.0;
 const crunch_speed: f32 = 1000.0;
+const crunch_arc_h: f32 = 2.60;
 const crunch_radius: f32 = 275.0;
 const gnar_throw_dist: f32 = 420.0;
 const gnar_throw_speed: f32 = 1600.0;
+const gnar_throw_arc_h: f32 = 0.50;
 const gnar_wall_step: f32 = 25.0;
+const gnar_wall_slam_radius: f32 = 220.0;
 
 /// Static hero definition for Gnar (Mini Form 0 / Mega Form 1).
 pub const def: data.HeroDef = .{
@@ -243,6 +251,7 @@ fn transformToMega(g: *Game, e: Entity, h: *comp.Hero) void {
     d.f[1] = mega_duration;
     d.f[7] = 0;
     d.u[6] = 0;
+    d.u[7] = 1;
     h.mp = max_rage;
     c.spellbook.toggleForm(g, e);
     if (g.w.get(e, .health)) |hp| {
@@ -263,6 +272,7 @@ fn revertToMini(g: *Game, e: Entity, h: *comp.Hero) void {
     d.f[3] = 0;
     d.f[7] = 0;
     d.u[6] = 0;
+    d.u[7] = 0;
     h.mp = 0;
     c.spellbook.toggleForm(g, e);
     if (g.w.get(e, .health)) |hp| {
@@ -272,6 +282,31 @@ fn revertToMini(g: *Game, e: Entity, h: *comp.Hero) void {
         hp.hp = @max(1.0, hp.max * pct);
     }
     if (h.rank[1] > 0) grantHyperMs(g, e, h);
+}
+
+fn setHyperMarkBuff(g: *Game, src: Entity, dst: Entity, stacks: u8) void {
+    if (g.aliveUnit(dst) == null) return;
+    const b = g.w.get(dst, .buffs) orelse return;
+    for (&b.list) |*bx| {
+        if (bx.kind == .stats and bx.src.eql(src) and @abs(bx.dur - hyper_dur) < 0.01) {
+            bx.* = .{};
+        }
+    }
+    b.settle();
+    if (stacks > 0) {
+        b.add(.{ .kind = .stats, .value = @floatFromInt(stacks), .time = hyper_dur, .dur = hyper_dur, .src = src });
+    }
+}
+
+fn spawnBoulderField(g: *Game, owner: Entity, h: *comp.Hero, raw_p: Vec2) void {
+    const d = c.dyn(h);
+    g.fields.clearSlot(g, owner, 0);
+    const boulder_p = c.kits.clampPos(g, owner, raw_p);
+    if (g.fields.spawnGroundZone(owner, c.teamOf(g, owner), boulder_p, 120.0, boulder_ttl, 0, 0, .physical)) |idx| {
+        g.fields.list[idx].slot = 0;
+    }
+    d.pt[0] = boulder_p;
+    d.f[8] = boulder_arm_delay;
 }
 
 fn applyHyperStack(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *const comp.Unit) void {
@@ -300,8 +335,12 @@ fn applyHyperStack(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *const
     }
     d.u[3 + slot_idx] += 1;
     d.f[4 + slot_idx] = hyper_dur;
-    if (d.u[3 + slot_idx] < 3) return;
+    if (d.u[3 + slot_idx] < 3) {
+        setHyperMarkBuff(g, src, dst, d.u[3 + slot_idx]);
+        return;
+    }
 
+    setHyperMarkBuff(g, src, dst, 0);
     d.ent[1 + slot_idx] = .none;
     d.u[3 + slot_idx] = 0;
     d.f[4 + slot_idx] = 0;
@@ -311,6 +350,7 @@ fn applyHyperStack(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *const
     const st = g.w.get(src, .stats).?.*;
     var hyper_dmg = 10.0 * r + (0.06 + 0.02 * r) * dst_max + st.ap;
     if (tu.kind.wild()) hyper_dmg = @min(hyper_dmg, hyper_monster_cap);
+    g.emit(.{ .area = .{ .p = c.posOf(g, dst), .dir = 0, .radius = 110, .a = &def.abilities[1], .src = src, .variant = 0 } });
     g.hit(.{ .src = src, .dst = dst, .amount = hyper_dmg, .dtype = .magic, .flags = .{ .proc = true }, .style = .bolt_magic });
     grantHyperMs(g, src, h);
 }
@@ -357,6 +397,21 @@ pub fn canCast(g: *Game, e: Entity, h: *const comp.Hero, slot: u8, cursor: ?Vec2
     return true;
 }
 
+/// Returns 0 in Mini Gnar and 1 in Mega Gnar so .zon VFX beats route per-form variants.
+pub fn castVariant(h: *const comp.Hero, slot: u8) u8 {
+    _ = slot;
+    return h.spell.form;
+}
+
+/// Tracks current form in dyn.u[7] on cast start; directional windup telegraphs emit in tick() once h.cast.at is populated.
+pub fn onAbilityCast(g: *Game, e: Entity, h: *comp.Hero, slot: u8) void {
+    _ = g;
+    _ = e;
+    _ = slot;
+    const d = c.dyn(h);
+    d.u[7] = h.spell.form;
+}
+
 /// When Mini Gnar hits 100 Rage, casting any leveled ability immediately transforms to Mega Gnar and casts its Mega version.
 pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) bool {
     if (h.spell.form != 0 or h.mp < max_rage or slot >= 4) return false;
@@ -370,15 +425,62 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
     return true;
 }
 
-/// Manages Rage initialization, Rage Gen/decay, Mega transform timers, boomerang catches, Hyper decay, and Hop/Crunch landings.
+/// Manages Rage initialization, Rage Gen/decay, Mega transform timers, boomerang/boulder catches, Hyper decay, Hop/Crunch landings, and R wall-slam impact.
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const d = c.dyn(h);
     if (d.u[0] == 0) {
         d.u[0] = 1;
-        h.mp = 0;
+        if (h.spell.form == 0 and d.f[1] == 0) h.mp = 0;
+    }
+
+    // Emit Mega Q/W/R windup telegraphs once h.cast.at is populated.
+    if (h.spell.form == 1 and h.cast.slot < 4 and h.cast.t > 0) {
+        if (d.f[10] <= 0) {
+            d.f[10] = 1;
+            const pos = c.posOf(g, e);
+            const team = c.teamOf(g, e);
+            const dir = c.dirTo(pos, h.cast.at);
+            const a = &def.alt_abilities.?[h.cast.slot];
+            switch (h.cast.slot) {
+                0 => {
+                    const throw_dist = c.std.math.clamp(pos.dist(h.cast.at), 180.0, a.range);
+                    g.fx(pos, .{
+                        .kind = .telegraph_rect,
+                        .dur = h.cast.t + c.dt,
+                        .radius = throw_dist,
+                        .width = a.radius,
+                        .dir = dir.angle(),
+                        .to = pos.add(dir.mul(throw_dist)),
+                        .team = team,
+                        .color = a.color,
+                    });
+                },
+                1 => g.fx(pos, .{
+                    .kind = .telegraph_rect,
+                    .dur = h.cast.t + c.dt,
+                    .radius = a.range,
+                    .width = a.radius,
+                    .dir = dir.angle(),
+                    .to = pos.add(dir.mul(a.range)),
+                    .team = team,
+                    .color = a.color,
+                }),
+                3 => g.fx(pos, .{
+                    .kind = .telegraph_ring,
+                    .dur = h.cast.t + c.dt,
+                    .radius = a.radius,
+                    .team = team,
+                    .color = a.color,
+                }),
+                else => {},
+            }
+        }
+    } else {
+        d.f[10] = 0;
     }
 
     if (d.f[2] > 0) d.f[2] = @max(0, d.f[2] - c.dt);
+    if (d.f[8] > 0) d.f[8] = @max(0, d.f[8] - c.dt);
 
     if (h.spell.form == 0) {
         if (d.f[7] > 0 and d.f[2] <= 0) {
@@ -403,21 +505,26 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         h.mp = @max(0.0, max_rage * (d.f[1] / mega_duration));
         if (d.f[1] <= 0) revertToMini(g, e, h);
     }
+    d.u[7] = h.spell.form;
 
-    // Track Hyper 3s stack timers.
+    // Track Hyper 3s stack timers and clear expired marker buffs.
     for (0..3) |i| {
         if (d.f[4 + i] <= 0) continue;
         d.f[4 + i] -= c.dt;
         if (d.f[4 + i] <= 0 or g.aliveUnit(d.ent[1 + i]) == null) {
+            if (!d.ent[1 + i].isNone()) setHyperMarkBuff(g, e, d.ent[1 + i], 0);
             d.f[4 + i] = 0;
             d.u[3 + i] = 0;
             d.ent[1 + i] = .none;
         }
     }
 
-    // Track Boomerang Throw catch for 45% CD refund.
-    if (d.u[1] != 0) {
+    // Track Boomerang Throw catch (u[1] == 1) and Mega Boulder Toss landing/pickup (u[1] == 2).
+    if (d.u[1] == 1) {
         if (g.w.get(d.ent[0], .proj)) |p| {
+            if (p.mode == .boomerang_out and p.nhits > 0 and p.left > 250.0) {
+                p.left = 250.0;
+            }
             if (p.mode == .boomerang_back) d.u[2] = 1;
             d.pt[0] = c.posOf(g, d.ent[0]);
         } else {
@@ -427,10 +534,59 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                 } else {
                     h.spell.alt_cd[0] = @max(0.0, h.spell.alt_cd[0] - h.spell.alt_cd_max[0] * boomerang_catch_refund);
                 }
+                g.emit(.{ .area = .{ .p = c.posOf(g, e), .dir = 0, .radius = 80, .a = &def.abilities[0], .src = e, .variant = 2 } });
             }
             d.ent[0] = .none;
             d.u[1] = 0;
             d.u[2] = 0;
+        }
+    } else if (d.u[1] == 2) {
+        if (g.w.get(d.ent[0], .pos)) |pp| {
+            d.pt[0] = pp.p;
+        } else {
+            // Check whether projectile.zig already emitted the explosion area on unit collision; if not, detonate at end position.
+            var exploded = false;
+            for (g.events.items) |ev| {
+                if (ev == .area and ev.area.src.eql(e) and c.std.mem.eql(u8, ev.area.a.name, def.alt_abilities.?[0].name)) {
+                    exploded = true;
+                    d.pt[0] = ev.area.p;
+                    break;
+                }
+            }
+            if (!exploded) {
+                const a = &def.alt_abilities.?[0];
+                const st = g.w.get(e, .stats).?.*;
+                const q_rank: u8 = @max(@as(u8, 1), h.rank[0]);
+                const q_dmg = a.damage(q_rank, st);
+                g.emit(.{ .area = .{ .p = d.pt[0], .dir = c.posOf(g, e).sub(d.pt[0]).angle(), .radius = a.explode, .a = a, .src = e, .variant = 1 } });
+                _ = c.circleHit(g, e, d.pt[0], a.explode, a, q_dmg, a.cc, a.cc_dur, a.cc_amt, .{});
+            }
+            spawnBoulderField(g, e, h, d.pt[0]);
+            d.ent[0] = .none;
+            d.u[1] = 0;
+        }
+    }
+
+    // Mega Q boulder pickup refund.
+    if (d.f[8] <= 0) {
+        for (&g.fields.list) |*f| {
+            if (f.kind == .ground_zone and f.owner.eql(e) and f.slot == 0) {
+                if (c.posOf(g, e).dist(f.p) <= f.radius + 30.0) {
+                    h.spell.alt_cd[0] = @max(0.0, h.spell.alt_cd[0] - h.spell.alt_cd_max[0] * boulder_catch_refund);
+                    g.fields.clearSlot(g, e, 0);
+                }
+                break;
+            }
+        }
+    }
+
+    // Mega R wall-slam impact VFX beat when thrown target hits the terrain wall.
+    if (d.f[9] > 0) {
+        d.f[9] -= c.dt;
+        if (d.f[9] <= 0) {
+            d.f[9] = 0;
+            const a = &def.alt_abilities.?[3];
+            g.emit(.{ .area = .{ .p = d.pt[2], .dir = d.pt[3].angle(), .radius = gnar_wall_slam_radius, .a = a, .src = e, .variant = 2 } });
         }
     }
 
@@ -444,18 +600,19 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                 const is_first = d.u[6] == 1;
                 d.u[6] = 0;
                 const a = &def.abilities[2];
-                g.emit(.{ .area = .{ .p = pos, .dir = d.pt[1].angle(), .radius = hop_radius, .a = a, .src = e } });
+                const bounced = is_first and findBounceUnit(g, e, pos, hop_radius);
+                g.emit(.{ .area = .{ .p = pos, .dir = d.pt[1].angle(), .radius = hop_radius, .a = a, .src = e, .variant = if (bounced) 0 else 2 } });
                 _ = c.circleHit(g, e, pos, hop_radius, a, hopDamage(hp, h.rank[2]), .none, 0, 0, .{});
-                if (is_first and findBounceUnit(g, e, pos, hop_radius)) {
+                if (bounced) {
                     const next_cursor = pos.add(d.pt[1].mul(hop_bounce_range));
-                    if (c.effect.dashUnit(g, e, .{ .cursor = next_cursor, .range = hop_bounce_range, .speed = hop_speed, .wall_mode = .cross_if_landable })) {
+                    if (c.effect.dashUnit(g, e, .{ .cursor = next_cursor, .range = hop_bounce_range, .speed = hop_speed, .wall_mode = .cross_if_landable, .arc_h = hop_bounce_arc_h })) {
                         d.u[6] = 2;
                     }
                 }
             } else if (d.u[6] == 3) {
                 d.u[6] = 0;
                 const a = &def.alt_abilities.?[2];
-                g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = crunch_radius, .a = a, .src = e } });
+                g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = crunch_radius, .a = a, .src = e, .variant = 1 } });
                 _ = c.circleHit(g, e, pos, crunch_radius, a, crunchDamage(hp, h.rank[2]), .slow, a.cc_dur, a.cc_amt, .{});
             }
         }
@@ -484,7 +641,7 @@ pub fn onHurt(g: *Game, e: Entity, h: *comp.Hero, max_hp: f32, dealt: f32, dtype
 
 /// Executes Mini Gnar and Mega Gnar abilities.
 pub fn special(ctx: c.kit_api.CastCtx) void {
-    if (ctx.spell.def == &def.abilities[ctx.slot]) {
+    if (ctx.spell.def == &c.data.hero(ctx.spell.owner_kind).abilities[ctx.spell.origin_slot]) {
         castMini(ctx);
     } else {
         castMega(ctx);
@@ -525,7 +682,7 @@ fn castMini(ctx: c.kit_api.CastCtx) void {
                 b.add(.{ .kind = .stats, .stats = .{ .as_pct = as_bonus }, .time = hop_as_dur });
             }
             d.pt[1] = dir;
-            if (c.effect.dashUnit(ctx.g, ctx.e, .{ .cursor = ctx.cursor, .range = a.range, .speed = a.speed, .wall_mode = .cross_if_landable })) {
+            if (c.effect.dashUnit(ctx.g, ctx.e, .{ .cursor = ctx.cursor, .range = a.range, .speed = a.speed, .wall_mode = .cross_if_landable, .arc_h = hop_arc_h })) {
                 d.u[6] = 1;
             }
         },
@@ -540,15 +697,37 @@ fn castMega(ctx: c.kit_api.CastCtx) void {
     const dir = c.dirTo(pos, ctx.cursor);
     switch (ctx.slot) {
         0 => {
-            _ = c.fireBolt(ctx.g, ctx.e, ctx.cursor, a, ctx.dmg, a.speed, a.range, a.radius, false);
+            const rad = if (ctx.g.w.get(ctx.e, .unit)) |u| u.radius else 0;
+            const throw_dist = c.std.math.clamp(pos.dist(ctx.cursor), 180.0, a.range);
+            ctx.g.fields.clearSlot(ctx.g, ctx.e, 0);
+            d.ent[0] = c.projectile.spawnLinear(ctx.g, .{
+                .src = ctx.e,
+                .team = c.teamOf(ctx.g, ctx.e),
+                .start = pos.add(dir.mul(rad)),
+                .dir = dir,
+                .speed = a.speed,
+                .range = throw_dist,
+                .width = a.radius,
+                .dmg = ctx.dmg,
+                .dtype = a.dtype,
+                .pierce = false,
+                .explode = a.explode,
+                .ability = a,
+                .color = a.color,
+                .vfx_slot = 0,
+                .vfx_variant = 1,
+            });
+            d.pt[0] = pos;
+            d.u[1] = 2;
+            d.u[2] = 0;
         },
         1 => {
             const angle = dir.angle();
-            ctx.g.emit(.{ .area = .{ .p = pos, .dir = angle, .radius = a.range, .a = a, .src = ctx.e } });
+            ctx.g.emit(.{ .area = .{ .p = pos, .dir = angle, .radius = a.range, .a = a, .src = ctx.e, .variant = 1 } });
             _ = c.rectHit(ctx.g, ctx.e, pos, angle, a.range, a.radius, a, ctx.dmg, .stun, a.cc_dur, 1.0);
         },
         2 => {
-            if (c.effect.dashUnit(ctx.g, ctx.e, .{ .cursor = ctx.cursor, .range = a.range, .speed = crunch_speed, .wall_mode = .cross_if_landable })) {
+            if (c.effect.dashUnit(ctx.g, ctx.e, .{ .cursor = ctx.cursor, .range = a.range, .speed = crunch_speed, .wall_mode = .cross_if_landable, .arc_h = crunch_arc_h })) {
                 d.u[6] = 3;
             }
         },
@@ -559,16 +738,18 @@ fn castMega(ctx: c.kit_api.CastCtx) void {
 
 fn castGnarUlt(ctx: c.kit_api.CastCtx, pos: Vec2, dir: Vec2) void {
     const a = ctx.spell.def;
+    const d = c.dyn(ctx.h);
     const team = c.teamOf(ctx.g, ctx.e);
     const r: f32 = @floatFromInt(ctx.spell.rank -| 1);
     const slow_amt = 0.45 + 0.10 * r;
     const stun_dur = 1.25 + 0.25 * r;
     const wall_bonus = 100.0 + 50.0 * r + 0.40 * ctx.stats.ad;
-    ctx.g.emit(.{ .area = .{ .p = pos, .dir = dir.angle(), .radius = a.radius, .a = a, .src = ctx.e } });
+    ctx.g.emit(.{ .area = .{ .p = pos, .dir = dir.angle(), .radius = a.radius, .a = a, .src = ctx.e, .variant = 0 } });
 
+    var wall_slam_hero = false;
     const targets = c.effect.queryCircle(ctx.g, ctx.e, team, pos, a.radius, .{});
     for (targets.slice()) |dst| {
-        ctx.g.hit(.{ .src = ctx.e, .dst = dst, .amount = ctx.dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = a.style });
+        ctx.g.hit(.{ .src = ctx.e, .dst = dst, .amount = ctx.dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = a.style, .variant = 1 });
         _ = c.effect.applyCc(ctx.g, ctx.e, dst, .slow, a.cc_dur, slow_amt);
 
         const b = ctx.g.w.get(dst, .buffs);
@@ -583,15 +764,26 @@ fn castGnarUlt(ctx: c.kit_api.CastCtx, pos: Vec2, dir: Vec2) void {
                 break;
             }
         }
+        const land = c.kits.clampPos(ctx.g, dst, tp.add(dir.mul(moved)));
         if (ctx.g.w.get(dst, .mover)) |dm| {
             if (moved > 0) {
-                const land = c.kits.clampPos(ctx.g, dst, tp.add(dir.mul(moved)));
                 c.movement.dashTo(dm, tp, land, gnar_throw_speed, 255);
+                dm.dash_arc_h = gnar_throw_arc_h;
             }
+        }
+        if (moved > 15.0) {
+            ctx.g.emit(.{ .area = .{ .p = tp.lerp(land, 0.5), .dir = dir.angle(), .radius = moved, .a = a, .src = ctx.e, .variant = 1 } });
         }
         if (hit_wall) {
             _ = c.effect.applyCc(ctx.g, ctx.e, dst, .stun, stun_dur, 1.0);
-            ctx.g.hit(.{ .src = ctx.e, .dst = dst, .amount = wall_bonus, .dtype = .physical, .flags = .{ .ability = true, .proc = true }, .style = a.style });
+            ctx.g.hit(.{ .src = ctx.e, .dst = dst, .amount = wall_bonus, .dtype = .physical, .flags = .{ .ability = true, .proc = true }, .style = a.style, .variant = 2 });
+            const is_hero = if (ctx.g.w.get(dst, .unit)) |tu| tu.kind == .hero else false;
+            if (!wall_slam_hero or is_hero) {
+                if (is_hero) wall_slam_hero = true;
+                d.pt[2] = land;
+                d.pt[3] = dir;
+                d.f[9] = @max(0.02, moved / gnar_throw_speed);
+            }
         }
     }
 }
@@ -657,26 +849,77 @@ test "gnar kit" {
         try std.testing.expectEqual(@as(f32, 500), g.w.get(g.player, .stats).?.range);
 
         const enemy = g.heroes[1][0];
+        while (g.w.get(enemy, .hero).?.level < 18) g.giveXp(enemy, 1000);
+        g.tick();
         const p = c.posOf(g, g.player);
         g.teleport(enemy, p.add(.{ .x = 300, .y = 0 }));
         const ehp = g.w.get(enemy, .health).?;
         const before = ehp.hp;
 
-        // 3 Hyper hits proc % max HP magic damage + MS burst.
+        // Verify Mini castVariant, Hyper 1-stack / 2-stack marker buffs, and 3-hit proc.
+        try std.testing.expectEqual(@as(u8, 0), castVariant(h, 0));
         g.command(g.player, .{ .cast = .{ .slot = 0, .at = c.posOf(g, enemy) } });
-        c.runSim(g, 0.4);
+        c.runSim(g, 0.42);
+        try std.testing.expectEqual(@as(u8, 1), h.kit.dyn.u[3]);
         g.command(g.player, .{ .attack = enemy });
         c.runSim(g, 1.5);
         try std.testing.expect(ehp.hp < before);
         try std.testing.expect(h.mp > 0);
+        g.command(g.player, .stop);
 
-        // Full Rage transforms to Mega Gnar on next ability cast and grants Mega R wall-slam stun.
+        // Mini Hop uses 3D parabolic arc_h.
+        g.command(g.player, .{ .cast = .{ .slot = 2, .at = p.add(.{ .x = 350, .y = 0 }) } });
+        c.runSim(g, 0.05);
+        try std.testing.expect(g.w.get(g.player, .mover).?.dash_arc_h > 1.0);
+        c.runSim(g, 1.0);
+
+        // Full Rage transforms to Mega Gnar on next ability cast and emits Mega W telegraph_rect.
         h.mp = max_rage;
-        g.teleport(enemy, p.add(.{ .x = 200, .y = 0 }));
-        g.command(g.player, .{ .cast = .{ .slot = 3, .at = p.add(.{ .x = 600, .y = 0 }) } });
-        c.runSim(g, 0.4);
+        const mp_p = c.posOf(g, g.player);
+        g.teleport(enemy, mp_p.add(.{ .x = 200, .y = 0 }));
+        g.command(g.player, .{ .cast = .{ .slot = 1, .at = mp_p.add(.{ .x = 400, .y = 0 }) } });
+        c.runSim(g, 0.1);
         try std.testing.expectEqual(@as(u8, 1), h.spell.form);
+        try std.testing.expectEqual(@as(u8, 1), castVariant(h, 1));
         try std.testing.expectEqual(@as(f32, 175), g.w.get(g.player, .stats).?.range);
+        var saw_w_telegraph = false;
+        var fq = g.w.query(&.{.fx});
+        while (fq.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect) {
+            try std.testing.expect(@abs(fr.get(.fx).dir) < 0.05);
+            saw_w_telegraph = true;
+            break;
+        };
+        try std.testing.expect(saw_w_telegraph);
+        c.runSim(g, 0.5);
+        try std.testing.expect(g.w.get(enemy, .buffs).?.has(.stun));
+
+        // Mega Q Boulder Toss fires vfx_variant=1 projectile and leaves pickable boulder field in slot 0.
+        g.command(g.player, .{ .cast = .{ .slot = 0, .at = mp_p.add(.{ .x = 0, .y = 500 }) } });
+        c.runSim(g, 0.45);
+        var saw_boulder_proj = false;
+        var pq = g.w.query(&.{.proj});
+        while (pq.next()) |pr| if (pr.get(.proj).vfx_variant == 1 and pr.get(.proj).vfx_slot == 0) {
+            saw_boulder_proj = true;
+            break;
+        };
+        try std.testing.expect(saw_boulder_proj);
+        c.runSim(g, 0.6);
+        var saw_boulder_field = false;
+        for (g.fields.list) |f| if (f.kind == .ground_zone and f.slot == 0) {
+            saw_boulder_field = true;
+            break;
+        };
+        try std.testing.expect(saw_boulder_field);
+
+        // Mega E Crunch sets high dash_arc_h and Mega R throws enemy with dash_arc_h.
+        g.command(g.player, .{ .cast = .{ .slot = 2, .at = mp_p.add(.{ .x = 300, .y = 0 }) } });
+        c.runSim(g, 0.25);
+        try std.testing.expect(g.w.get(g.player, .mover).?.dash_arc_h > 2.0);
+        c.runSim(g, 0.6);
+        g.teleport(enemy, c.posOf(g, g.player).add(.{ .x = 180, .y = 0 }));
+        g.command(g.player, .{ .cast = .{ .slot = 3, .at = c.posOf(g, g.player).add(.{ .x = 500, .y = 0 }) } });
+        c.runSim(g, 0.4);
+        try std.testing.expect(g.w.get(enemy, .buffs).?.has(.slow));
     } else {
         const g = try c.testDuel(.ash);
         defer g.destroy();

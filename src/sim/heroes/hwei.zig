@@ -6,6 +6,7 @@ const comp = c.comp;
 const Game = c.Game;
 const Entity = c.Entity;
 const Vec2 = c.Vec2;
+const style = @import("../../style.zig");
 
 const std = c.std;
 const dt = c.dt;
@@ -25,7 +26,7 @@ const w_mana = [5]f32{ 90, 95, 100, 105, 110 };
 const e_mana = [5]f32{ 50, 55, 60, 65, 70 };
 
 const qq_ab: data.Ability = .{
-    .name = "毁灭之火",
+    .name = "题材：灾厄",
     .desc = "发射火球爆炸，造成魔法伤害与目标最大生命百分比伤害。",
     .kind = .bolt,
     .style = .bolt_magic,
@@ -45,7 +46,7 @@ const qq_ab: data.Ability = .{
 };
 
 const qw_ab: data.Ability = .{
-    .name = "断魂闪电",
+    .name = "题材：灾厄",
     .desc = "1 秒后落雷，对已损生命目标造成额外魔法伤害。",
     .kind = .zone,
     .style = .zone_magic,
@@ -64,7 +65,7 @@ const qw_ab: data.Ability = .{
 };
 
 const qe_ab: data.Ability = .{
-    .name = "熔岩裂缝",
+    .name = "题材：灾厄",
     .desc = "0.6 秒后沿路径喷发 7 次熔岩，造成持续魔法伤害与减速。",
     .kind = .zone,
     .style = .zone_magic,
@@ -155,19 +156,8 @@ const ee_abs = [5]data.Ability{
     makeEe(4, 0.700),
 };
 
-const passive_ab: data.Ability = .{
-    .name = "灵思印记",
-    .desc = "双技能命中引爆延迟法术冲击。",
-    .kind = .zone,
-    .style = .zone_magic,
-    .cd = 0,
-    .mana = 0,
-    .dtype = .magic,
-    .radius = passive_radius,
-};
-
 const r_proj_ab: data.Ability = .{
-    .name = "螺旋绝望",
+    .name = "洗笔 / 螺旋绝望",
     .desc = "发射绝望球，命中后扩张减速并引爆。",
     .kind = .bolt,
     .style = .ult_control,
@@ -181,17 +171,6 @@ const r_proj_ab: data.Ability = .{
     .speed = 1350,
     .windup = 0.25,
     .recover = 0.15,
-};
-
-const r_burst_ab: data.Ability = .{
-    .name = "螺旋绝望终爆",
-    .desc = "螺旋绝望到达极限后剧烈引爆。",
-    .kind = .nova,
-    .style = .ult_burst,
-    .cd = 0,
-    .mana = 0,
-    .dtype = .magic,
-    .radius = 350,
 };
 
 fn makeEq(r: usize, fear_dur: f32) data.Ability {
@@ -244,7 +223,7 @@ fn makeEw(r: usize, root_dur: f32) data.Ability {
 fn makeEe(r: usize, slow_amt: f32) data.Ability {
     _ = r;
     return .{
-        .name = "粉碎深渊",
+        .name = "题材：折磨",
         .desc = "召唤巨颚向中心聚拢敌人，造成魔法伤害与减速。",
         .kind = .zone,
         .style = .zone_magic,
@@ -436,9 +415,6 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
         if (slot == 3) {
             d.u[0] = 0;
             d.f[0] = 0;
-            const pos = c.posOf(g, e);
-            g.emit(.{ .form_swap = .{ .src = e, .form = 0 } });
-            g.fx(pos, .{ .kind = .ring, .dur = 0.25, .radius = 90, .color = data.hero(h.kind).color });
             return true;
         }
         const subj = d.u[0] - 1;
@@ -465,7 +441,6 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
         h.recall = 0;
         d.u[0] = 0;
         d.f[0] = 0;
-        g.emit(.{ .form_swap = .{ .src = e, .form = 0 } });
 
         castSubjectSpell(g, e, h, subj, slot, rank, st, cursor);
         return true;
@@ -477,8 +452,27 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
         if (h.mp < subjectMana(slot, h.rank[slot])) return false;
         d.u[0] = slot + 1;
         d.f[0] = subject_window;
-        g.emit(.{ .form_swap = .{ .src = e, .form = d.u[0] } });
+        const pos = g.w.get(e, .pos).?;
+        pos.face = c.dirTo(pos.p, cursor).angle();
+        g.emit(.{ .cast = .{ .src = e, .slot = slot, .p = pos.p, .dir = pos.face, .a = &def.abilities[slot], .variant = 1 } });
         return true;
+    }
+
+    // Neutral R: emit telegraph_rect during the 0.25s windup if ready.
+    if (slot == 3 and h.rank[3] > 0 and h.cd[3] <= 0 and h.mp >= def.abilities[3].mana and h.cast_lock <= 0) {
+        if (g.w.get(e, .mover)) |m| if (m.dash_t <= 0) {
+            const pos = c.posOf(g, e);
+            const ang = c.dirTo(pos, cursor).angle();
+            g.fx(pos, .{
+                .kind = .telegraph_rect,
+                .dur = def.abilities[3].windup,
+                .radius = r_proj_ab.range,
+                .width = r_proj_ab.radius,
+                .dir = ang,
+                .team = c.teamOf(g, e),
+                .color = style.vfx_pal.ember,
+            });
+        };
     }
     return false;
 }
@@ -499,7 +493,6 @@ fn castSubjectSpell(
     const r_idx = c.rankIdx(rank, 5);
     const dir = c.dirTo(pos.p, cursor);
     const face = dir.angle();
-    const color = data.hero(h.kind).color;
 
     if (!(subj == 1 and (sub == 1 or sub == 2))) pos.face = face;
     g.w.get(e, .attack).?.windup = 0;
@@ -509,11 +502,16 @@ fn castSubjectSpell(
         0 => switch (sub) {
             0 => { // QQ - Devastating Fire
                 h.cast_lock = qq_ab.windup + qq_ab.recover;
-                g.emit(.{ .cast = .{ .src = e, .slot = 0, .p = pos.p, .dir = face, .a = &qq_ab } });
-                g.emit(.{ .release = .{ .src = e, .slot = 0, .p = pos.p, .dir = face, .a = &qq_ab } });
+                g.fx(pos.p, .{ .kind = .telegraph_rect, .dur = qq_ab.windup, .radius = qq_ab.range, .width = qq_ab.radius, .dir = face, .team = u.team, .color = style.vfx_pal.flame });
+                g.emit(.{ .cast = .{ .src = e, .slot = 0, .p = pos.p, .dir = face, .a = &qq_ab, .variant = 2 } });
+                g.emit(.{ .release = .{ .src = e, .slot = 0, .p = pos.p, .dir = face, .a = &qq_ab, .variant = 2 } });
                 const dmg = qq_ab.damage(rank, st);
                 d.ent[3] = c.fireBolt(g, e, cursor, &qq_ab, dmg, qq_ab.speed, qq_ab.range, qq_ab.radius, false);
-                if (g.w.get(d.ent[3], .proj)) |pr| pr.color = color;
+                if (g.w.get(d.ent[3], .proj)) |pr| {
+                    pr.color = style.vfx_pal.flame;
+                    pr.vfx_slot = 0;
+                    pr.vfx_variant = 0;
+                }
             },
             1 => { // QW - Severing Bolt
                 h.cast_lock = qw_ab.windup + qw_ab.recover;
@@ -521,9 +519,9 @@ fn castSubjectSpell(
                 d.pt[3] = tgt;
                 d.f[6] = qw_ab.delay;
                 d.f[7] = qw_ab.damage(rank, st);
-                g.emit(.{ .cast = .{ .src = e, .slot = 0, .p = pos.p, .dir = face, .a = &qw_ab } });
-                g.emit(.{ .release = .{ .src = e, .slot = 0, .p = tgt, .dir = face, .a = &qw_ab } });
-                g.fx(tgt, .{ .kind = .ring, .dur = qw_ab.delay, .radius = qw_ab.radius, .color = color });
+                g.emit(.{ .cast = .{ .src = e, .slot = 0, .p = pos.p, .dir = face, .a = &qw_ab, .variant = 3 } });
+                g.emit(.{ .release = .{ .src = e, .slot = 0, .p = tgt, .dir = face, .a = &qw_ab, .variant = 3 } });
+                g.fx(tgt, .{ .kind = .telegraph_ring, .dur = qw_ab.delay, .radius = qw_ab.radius, .team = u.team, .color = style.vfx_pal.flame });
             },
             else => { // QE - Molten Fissure
                 h.cast_lock = qe_ab.windup + qe_ab.recover;
@@ -535,9 +533,9 @@ fn castSubjectSpell(
                 d.u[1] = 7;
                 d.f[10] = qe_ab.damage(rank, st);
                 d.f[11] = @floatFromInt(rank);
-                g.emit(.{ .cast = .{ .src = e, .slot = 0, .p = pos.p, .dir = face, .a = &qe_ab } });
-                g.emit(.{ .release = .{ .src = e, .slot = 0, .p = start, .dir = face, .a = &qe_ab } });
-                g.fx(start, .{ .kind = .beam, .dur = 2.7, .radius = qe_ab.radius, .dir = face, .width = qe_ab.radius, .to = end, .color = color });
+                g.emit(.{ .cast = .{ .src = e, .slot = 0, .p = pos.p, .dir = face, .a = &qe_ab, .variant = 4 } });
+                g.emit(.{ .release = .{ .src = e, .slot = 0, .p = start, .dir = face, .a = &qe_ab, .variant = 4 } });
+                g.fx(start, .{ .kind = .telegraph_rect, .dur = 0.6, .radius = qe_ab.range, .width = qe_ab.radius, .dir = face, .to = end, .team = u.team, .color = style.vfx_pal.flame });
             },
         },
         1 => switch (sub) {
@@ -547,13 +545,15 @@ fn castSubjectSpell(
                 const end = start.add(dir.mul(wq_ab.range));
                 const dur: f32 = 4.0 + 0.5 * @as(f32, @floatFromInt(r_idx));
                 const ms_pct: f32 = 0.30 + 0.025 * @as(f32, @floatFromInt(r_idx));
-                g.emit(.{ .cast = .{ .src = e, .slot = 1, .p = pos.p, .dir = face, .a = &wq_ab } });
-                g.emit(.{ .release = .{ .src = e, .slot = 1, .p = pos.p, .dir = face, .a = &wq_ab } });
-                g.fx(start, .{ .kind = .beam, .dur = dur, .radius = wq_ab.radius, .dir = face, .width = wq_ab.radius, .to = end, .color = color });
+                g.emit(.{ .cast = .{ .src = e, .slot = 1, .p = pos.p, .dir = face, .a = &wq_ab, .variant = 2 } });
+                g.emit(.{ .release = .{ .src = e, .slot = 1, .p = pos.p, .dir = face, .a = &wq_ab, .variant = 2 } });
                 if (g.fields.spawnGroundZone(e, u.team, start, wq_ab.radius, dur, 0, 0, .magic)) |idx| {
+                    g.fields.list[idx].shape = .segment;
+                    g.fields.list[idx].half_width = wq_ab.radius;
                     g.fields.list[idx].p2 = end;
                     g.fields.list[idx].cc_amt = ms_pct;
                     g.fields.list[idx].tag = field_tag_wq;
+                    g.fields.list[idx].slot = 1;
                 }
                 applyWqToAllies(g, e, u.team, start, end, wq_ab.radius, ms_pct);
                 d.f[8] = 0.6;
@@ -562,12 +562,13 @@ fn castSubjectSpell(
                 h.cast_lock = ww_ab.windup + ww_ab.recover;
                 const tgt = clampCursor(pos.p, cursor, ww_ab.range);
                 const shield_amt = ww_ab.shield + ww_ab.shield_per * @as(f32, @floatFromInt(r_idx)) + ww_ab.ap * st.ap;
-                g.emit(.{ .cast = .{ .src = e, .slot = 1, .p = pos.p, .dir = face, .a = &ww_ab } });
-                g.emit(.{ .release = .{ .src = e, .slot = 1, .p = tgt, .dir = face, .a = &ww_ab } });
-                g.fx(tgt, .{ .kind = .ring, .dur = 3.0, .radius = ww_ab.radius, .color = color });
+                g.emit(.{ .cast = .{ .src = e, .slot = 1, .p = pos.p, .dir = face, .a = &ww_ab, .variant = 3 } });
+                g.emit(.{ .release = .{ .src = e, .slot = 1, .p = tgt, .dir = face, .a = &ww_ab, .variant = 3 } });
+                g.emit(.{ .area = .{ .p = tgt, .dir = 0, .radius = ww_ab.radius, .a = &def.abilities[1], .src = e, .variant = 3 } });
                 if (g.fields.spawnGroundZone(e, u.team, tgt, ww_ab.radius, 3.0, 0.5, 0, .magic)) |idx| {
                     g.fields.list[idx].heal = shield_amt;
                     g.fields.list[idx].tag = field_tag_ww;
+                    g.fields.list[idx].slot = 1;
                 }
                 shieldAlliesInPool(g, u.team, tgt, ww_ab.radius, shield_amt);
             },
@@ -575,36 +576,42 @@ fn castSubjectSpell(
                 h.cast_lock = we_ab.windup + we_ab.recover;
                 d.u[6] = 3;
                 if (g.w.get(e, .buffs)) |b| b.add(.{ .kind = .empower, .value = @floatFromInt(rank), .time = 9.0, .src = e });
-                g.emit(.{ .cast = .{ .src = e, .slot = 1, .p = pos.p, .dir = face, .a = &we_ab } });
-                g.emit(.{ .release = .{ .src = e, .slot = 1, .p = pos.p, .dir = face, .a = &we_ab } });
-                g.fx(pos.p, .{ .kind = .burst, .dur = 0.35, .radius = 120, .color = color });
+                g.emit(.{ .cast = .{ .src = e, .slot = 1, .p = pos.p, .dir = face, .a = &we_ab, .variant = 4 } });
+                g.emit(.{ .release = .{ .src = e, .slot = 1, .p = pos.p, .dir = face, .a = &we_ab, .variant = 4 } });
             },
         },
         else => switch (sub) {
             0 => { // EQ - Grim Visage
                 const a = &eq_abs[r_idx];
                 h.cast_lock = a.windup + a.recover;
-                g.emit(.{ .cast = .{ .src = e, .slot = 2, .p = pos.p, .dir = face, .a = a } });
-                g.emit(.{ .release = .{ .src = e, .slot = 2, .p = pos.p, .dir = face, .a = a } });
+                g.fx(pos.p, .{ .kind = .telegraph_rect, .dur = a.windup, .radius = a.range, .width = a.radius, .dir = face, .team = u.team, .color = style.vfx_pal.magenta });
+                g.emit(.{ .cast = .{ .src = e, .slot = 2, .p = pos.p, .dir = face, .a = a, .variant = 2 } });
+                g.emit(.{ .release = .{ .src = e, .slot = 2, .p = pos.p, .dir = face, .a = a, .variant = 2 } });
                 const proj = c.fireBolt(g, e, cursor, a, a.damage(rank, st), a.speed, a.range, a.radius, false);
-                if (g.w.get(proj, .proj)) |pr| pr.color = color;
+                if (g.w.get(proj, .proj)) |pr| {
+                    pr.color = style.vfx_pal.magenta;
+                    pr.vfx_slot = 2;
+                    pr.vfx_variant = 0;
+                }
             },
             1 => { // EW - Gaze of the Abyss
                 const a = &ew_abs[r_idx];
                 h.cast_lock = a.windup + a.recover;
                 const tgt = clampCursor(pos.p, cursor, a.range);
-                g.emit(.{ .cast = .{ .src = e, .slot = 2, .p = pos.p, .dir = face, .a = a } });
-                g.emit(.{ .release = .{ .src = e, .slot = 2, .p = tgt, .dir = face, .a = a } });
-                g.fx(tgt, .{ .kind = .ring, .dur = 3.2, .radius = a.radius, .color = color });
-                _ = g.fields.spawnTrap(e, u.team, tgt, a.radius, 0.7, 2.5, a.damage(rank, st), .magic, .root, a.cc_dur, 0, 0);
+                g.emit(.{ .cast = .{ .src = e, .slot = 2, .p = pos.p, .dir = face, .a = a, .variant = 3 } });
+                g.emit(.{ .release = .{ .src = e, .slot = 2, .p = tgt, .dir = face, .a = a, .variant = 3 } });
+                g.fx(tgt, .{ .kind = .telegraph_ring, .dur = 0.7, .radius = a.radius, .team = u.team, .color = style.vfx_pal.violet });
+                if (g.fields.spawnTrap(e, u.team, tgt, a.radius, 0.7, 2.5, a.damage(rank, st), .magic, .root, a.cc_dur, 0, 0)) |idx| {
+                    g.fields.list[idx].slot = 2;
+                }
             },
             else => { // EE - Crushing Maw
                 const a = &ee_abs[r_idx];
                 h.cast_lock = a.windup + a.recover;
                 const tgt = clampCursor(pos.p, cursor, a.range);
-                g.emit(.{ .cast = .{ .src = e, .slot = 2, .p = pos.p, .dir = face, .a = a } });
-                g.emit(.{ .release = .{ .src = e, .slot = 2, .p = tgt, .dir = face, .a = a } });
-                g.fx(tgt, .{ .kind = .ring, .dur = 0.35, .radius = a.radius, .color = color });
+                g.emit(.{ .cast = .{ .src = e, .slot = 2, .p = pos.p, .dir = face, .a = a, .variant = 4 } });
+                g.emit(.{ .release = .{ .src = e, .slot = 2, .p = tgt, .dir = face, .a = a, .variant = 4 } });
+                g.fx(tgt, .{ .kind = .telegraph_ring, .dur = a.delay, .radius = a.radius, .team = u.team, .color = style.vfx_pal.magenta });
                 _ = g.w.spawnWith(.{
                     .pos = comp.Position{ .p = tgt, .prev = tgt },
                     .zone = comp.Zone{
@@ -630,7 +637,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     const u = ctx.g.w.get(ctx.e, .unit).?;
     const pos = c.posOf(ctx.g, ctx.e);
     const dir = c.dirTo(pos, ctx.cursor);
-    const color = data.hero(ctx.h.kind).color;
 
     _ = nextCastToken(d);
     const proj = c.projectile.spawnLinear(ctx.g, .{
@@ -644,18 +650,24 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         .dmg = r_proj_ab.dmg,
         .dtype = .magic,
         .ability = &r_proj_ab,
-        .color = color,
+        .color = style.vfx_pal.ember,
         .size = 55,
     });
+    if (ctx.g.w.get(proj, .proj)) |pr| {
+        pr.vfx_slot = 3;
+        pr.vfx_variant = 0;
+    }
 
     const r_idx = c.rankIdx(ctx.spell.rank, 3);
     const per_stack = 2.5 * @as(f32, @floatFromInt(r_idx + 1)) + 0.0125 * ctx.stats.ap;
     const burst = 200.0 + 125.0 * @as(f32, @floatFromInt(r_idx)) + 0.80 * ctx.stats.ap;
-    if (ctx.g.fields.spawnGroundZone(ctx.e, u.team, pos, 350, 2.0, 0, 0, .magic)) |idx| {
+    if (ctx.g.fields.spawnGroundZone(ctx.e, u.team, pos, 190, 2.0, 0, 0, .magic)) |idx| {
         ctx.g.fields.list[idx].target = proj;
         ctx.g.fields.list[idx].heal = per_stack;
         ctx.g.fields.list[idx].cc_amt = burst;
         ctx.g.fields.list[idx].tag = field_tag_r_proj;
+        ctx.g.fields.list[idx].slot = 3;
+        ctx.g.fields.list[idx].no_vfx = true;
     }
 }
 
@@ -663,7 +675,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const d = c.dyn(h);
     const u = g.w.get(e, .unit).?;
     const st = g.w.get(e, .stats).?.*;
-    const color = data.hero(h.kind).color;
 
     // Subject recast window expiry.
     if (d.u[0] != 0) {
@@ -671,7 +682,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         if (d.f[0] <= 0) {
             d.u[0] = 0;
             d.f[0] = 0;
-            g.emit(.{ .form_swap = .{ .src = e, .form = 0 } });
         }
     }
 
@@ -703,8 +713,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             for (targets.slice()) |dst| {
                 g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .proc = true }, .style = .zone_magic });
             }
-            g.emit(.{ .area = .{ .p = d.pt[0], .dir = 0, .radius = passive_radius, .a = &passive_ab, .src = e } });
-            g.fx(d.pt[0], .{ .kind = .burst, .dur = 0.4, .radius = passive_radius, .color = color });
+            g.emit(.{ .area = .{ .p = d.pt[0], .dir = 0, .radius = passive_radius, .a = &def.abilities[3], .src = e, .variant = 3 } });
         }
     }
 
@@ -722,8 +731,8 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                 const mult = 1.0 + 1.25 * missing;
                 g.hit(.{ .src = e, .dst = dst, .amount = base_dmg * mult, .dtype = .magic, .flags = .{ .ability = true }, .style = .zone_magic });
             }
-            g.emit(.{ .area = .{ .p = d.pt[3], .dir = 0, .radius = qw_ab.radius, .a = &qw_ab, .src = e } });
-            g.fx(d.pt[3], .{ .kind = .burst, .dur = 0.35, .radius = qw_ab.radius, .color = color });
+            g.fx(d.pt[3], .{ .kind = .sky_bolt, .dur = 0.36, .radius = qw_ab.radius, .color = style.vfx_pal.ember });
+            g.emit(.{ .area = .{ .p = d.pt[3], .dir = 0, .radius = qw_ab.radius, .a = &def.abilities[0], .src = e, .variant = 3 } });
         }
     }
 
@@ -750,8 +759,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                 });
                 _ = c.effect.applyCc(g, e, dst, .slow, qe_ab.cc_dur, qe_ab.cc_amt);
             }
-            const mid = d.pt[1].add(d.pt[2]).mul(0.5);
-            g.emit(.{ .area = .{ .p = mid, .dir = angle, .radius = qe_ab.radius, .a = &qe_ab, .src = e, .left = d.u[1] } });
+            g.emit(.{ .area = .{ .p = d.pt[1], .dir = angle, .radius = qe_ab.radius, .a = &def.abilities[0], .src = e, .variant = 4, .left = d.u[1] } });
         }
     }
 
@@ -794,6 +802,8 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             },
             field_tag_r_zone => {
                 if (g.aliveUnit(f.target) != null) f.p = c.posOf(g, f.target);
+                const frac = std.math.clamp((f.dur - f.left) / @max(0.01, f.dur), 0.0, 1.0);
+                f.radius = 190.0 + (380.0 - 190.0) * frac;
                 f.tick_acc += dt;
                 if (f.tick_acc >= 0.25) {
                     f.tick_acc -= 0.25;
@@ -812,8 +822,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                     for (hits.slice()) |dst| {
                         g.hit(.{ .src = e, .dst = dst, .amount = f.cc_amt, .dtype = .magic, .flags = .{ .proc = true }, .style = .ult_burst });
                     }
-                    g.emit(.{ .area = .{ .p = f.p, .dir = 0, .radius = f.radius, .a = &r_burst_ab, .src = e } });
-                    g.fx(f.p, .{ .kind = .burst, .dur = 0.5, .radius = f.radius, .color = color });
+                    g.emit(.{ .area = .{ .p = f.p, .dir = 0, .radius = f.radius, .a = &def.abilities[3], .src = e, .variant = 2 } });
                     f.* = .{};
                 }
             },
@@ -874,13 +883,17 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
                 const r_pos = if (g.w.get(f.target, .pos)) |pp| pp.p else f.p;
                 if (c.posOf(g, dst).dist(r_pos) <= 260 + tu.radius) {
                     f.tag = field_tag_r_zone;
+                    f.no_vfx = false;
+                    f.slot = 3;
                     f.target = dst;
                     f.p = c.posOf(g, dst);
-                    f.radius = 350;
+                    f.radius = 190;
                     f.left = 3.0;
                     f.dur = 3.0;
+                    f.charge_dur = 3.0;
                     f.tick_acc = 0.25;
                     f.hp_ticks = 0;
+                    g.emit(.{ .area = .{ .p = f.p, .dir = 0, .radius = 220, .a = &def.abilities[3], .src = src, .variant = 1 } });
                     break;
                 }
             }
@@ -935,7 +948,7 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
         d.pt[0] = c.posOf(g, dst);
         d.f[4] = passive_delay;
         d.f[5] = c.effect.levelLerp(h.level, 35.0, 252.94) + 0.35 * st.ap;
-        g.fx(d.pt[0], .{ .kind = .ring, .dur = passive_delay, .radius = passive_radius, .color = data.hero(h.kind).color });
+        g.fx(d.pt[0], .{ .kind = .telegraph_ring, .dur = passive_delay, .radius = passive_radius, .team = c.teamOf(g, src), .color = style.vfx_pal.ember });
     } else {
         const slot_i = free_idx orelse oldest_idx;
         d.ent[slot_i] = dst;
@@ -1042,44 +1055,94 @@ test "hwei kit" {
         g.teleport(foe, .{ .x = 6900, .y = 7000 });
         c.runSim(g, 0.1);
 
-        // Open Disaster (Q) -> Wash Brush (R) returns to neutral with no cooldown spent.
+        // Open Disaster (Q) -> emits cast variant 1; Wash Brush (R) returns to neutral with no cooldown spent.
+        g.events.clearRetainingCapacity();
         g.command(me, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
         try std.testing.expectEqual(@as(u8, 1), mh.kit.dyn.u[0]);
+        var saw_q_stance_cast = false;
+        for (g.events.items) |ev| {
+            if (ev == .cast and ev.cast.slot == 0 and ev.cast.variant == 1) saw_q_stance_cast = true;
+        }
+        try std.testing.expect(saw_q_stance_cast);
         g.command(me, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });
         try std.testing.expectEqual(@as(u8, 0), mh.kit.dyn.u[0]);
         try std.testing.expectEqual(@as(f32, 0), mh.cd[0]);
         try std.testing.expectEqual(@as(f32, 0), mh.cd[3]);
 
-        // Cast EE (Torment -> E) then QQ (Disaster -> Q) to trigger Passive Signature explosion!
+        // Cast EE (Torment -> E) emits telegraph_ring, then QQ (Disaster -> Q) emits telegraph_rect and triggers Passive Signature explosion!
         const hp0 = g.w.get(foe, .health).?.hp;
         g.command(me, .{ .cast = .{ .slot = 2, .at = c.posOf(g, foe) } });
         try std.testing.expectEqual(@as(u8, 3), mh.kit.dyn.u[0]);
         g.command(me, .{ .cast = .{ .slot = 2, .at = c.posOf(g, foe) } });
         try std.testing.expectEqual(@as(u8, 0), mh.kit.dyn.u[0]);
+        var saw_ee_ring = false;
+        var fq_ee = g.w.query(&.{.fx});
+        while (fq_ee.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring) {
+            saw_ee_ring = true;
+        };
+        try std.testing.expect(saw_ee_ring);
         c.runSim(g, 0.65);
         const hp_after_ee = g.w.get(foe, .health).?.hp;
         try std.testing.expect(hp_after_ee < hp0);
 
         g.command(me, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
         g.command(me, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
+        var saw_qq_rect = false;
+        var fq_qq = g.w.query(&.{.fx});
+        while (fq_qq.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect) {
+            saw_qq_rect = true;
+        };
+        try std.testing.expect(saw_qq_rect);
         c.runSim(g, 1.6);
         try std.testing.expect(g.w.get(foe, .health).?.hp < hp_after_ee);
 
-        // Cast WW (Serenity -> W) to gain shield.
+        // Cast WW (Serenity -> W) to gain shield and spawn field slot 1.
         g.command(me, .{ .cast = .{ .slot = 1, .at = c.posOf(g, me) } });
         g.command(me, .{ .cast = .{ .slot = 1, .at = c.posOf(g, me) } });
+        var saw_ww_slot = false;
+        for (g.fields.list) |fl| if (fl.kind == .ground_zone and fl.tag == field_tag_ww and fl.slot == 1) {
+            saw_ww_slot = true;
+        };
+        try std.testing.expect(saw_ww_slot);
         c.runSim(g, 0.4);
         try std.testing.expect(g.w.get(me, .health).?.shield > 0);
 
-        // Cast R Spiralling Despair while neutral.
+        // Cast R Spiralling Despair while neutral: telegraph_rect windup, vfx_slot=3 proj, expanding slot=3 zone, final shatter.
         mh.mp = g.w.get(me, .stats).?.mp;
         g.teleport(me, .{ .x = 6400, .y = 7000 });
         const fhp = g.w.get(foe, .health).?;
         fhp.hp = fhp.max;
         g.teleport(foe, .{ .x = 6700, .y = 7000 });
         const hp_before_r = fhp.hp;
+        g.events.clearRetainingCapacity();
         g.command(me, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });
-        c.runSim(g, 3.8);
+        var saw_r_rect = false;
+        var fq_r = g.w.query(&.{.fx});
+        while (fq_r.next()) |fr| if (fr.get(.fx).kind == .telegraph_rect) {
+            saw_r_rect = true;
+        };
+        try std.testing.expect(saw_r_rect);
+        c.runSim(g, 0.6);
+        var r_zone_r0: f32 = 0;
+        for (g.fields.list) |fl| if (fl.kind == .ground_zone and fl.tag == field_tag_r_zone and fl.slot == 3 and !fl.no_vfx) {
+            r_zone_r0 = fl.radius;
+        };
+        try std.testing.expect(r_zone_r0 >= 190.0);
+        c.runSim(g, 1.5);
+        var r_zone_r1: f32 = 0;
+        for (g.fields.list) |fl| if (fl.kind == .ground_zone and fl.tag == field_tag_r_zone and fl.slot == 3) {
+            r_zone_r1 = fl.radius;
+        };
+        try std.testing.expect(r_zone_r1 > r_zone_r0);
+        c.runSim(g, 1.8);
         try std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_r);
+        var saw_r_impact = false;
+        var saw_r_shatter = false;
+        for (g.events.items) |ev| if (ev == .area and std.mem.eql(u8, ev.area.a.name, def.abilities[3].name)) {
+            if (ev.area.variant == 1) saw_r_impact = true;
+            if (ev.area.variant == 2) saw_r_shatter = true;
+        };
+        try std.testing.expect(saw_r_impact);
+        try std.testing.expect(saw_r_shatter);
     }
 }

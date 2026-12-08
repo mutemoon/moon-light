@@ -1,72 +1,138 @@
 .{
-    .accent = .gold,
+    .primary = .gold,
+    .accent = .ember,
     .textures = .{
         .{ .name = "solar_hex", .toon = true, .layers = .{
             .{ .prim = .{ .mirror_hex = .{ .facets = 6, .size = 0.82, .rays = 6, .bevel = 0.08 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.16, .outer = 0.72, .halo = 0.42 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "volley_dart", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.24, .head = 0.14, .tail = 1.85, .fibres = 12, .ragged = 0.18, .split = 0.16 } } },
+            .{ .prim = .{ .mirror_hex = .{ .facets = 6, .size = 0.56, .rays = 6, .bevel = 0.06 } }, .op = .add, .weight = 0.48 },
         } },
         .{ .name = "reflect_dome", .tile_u = true, .toon = true, .layers = .{
-            .{ .prim = .{ .veil = .{ .cells = 6, .crack_w = 0.05, .streaks = 8, .base = 0.65, .film = 0.14 } } },
-            .{ .prim = .{ .mirror_hex = .{ .facets = 6, .size = 0.9, .rays = 6, .bevel = 0.06 } }, .op = .add, .weight = 0.35 },
+            .{ .prim = .{ .veil = .{ .cells = 6, .crack_w = 0.046, .streaks = 10, .base = 0.66, .film = 0.18 } } },
+            .{ .prim = .{ .mirror_hex = .{ .facets = 6, .size = 0.88, .rays = 6, .bevel = 0.06 } }, .op = .add, .weight = 0.42 },
         } },
-        .{ .name = "solar_beam", .toon = true, .layers = .{
-            .{ .prim = .{ .streak = .{ .width = 0.28, .head = 0.18, .tail = 1.2, .fibres = 12 } } },
-            .{ .prim = .{ .mirror_hex = .{ .facets = 6, .size = 0.55, .rays = 12, .bevel = 0.05 } }, .op = .add, .weight = 0.45 },
+        .{ .name = "solar_snare_orb", .toon = true, .layers = .{
+            .{ .prim = .{ .star_glyph = .{ .points = 6, .inner = 0.22, .outer = 0.84, .halo = 0.54 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.052, .breaks = 0.12, .ticks = 12, .inner = 0.56 } }, .op = .max, .weight = 0.88 },
         } },
         .{ .name = "sol_sigil", .toon = true, .layers = .{
             .{ .prim = .{ .mirror_hex = .{ .facets = 6, .size = 0.78, .rays = 12, .bevel = 0.07 } } },
-            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.04, .ticks = 6, .inner = 0.55 } }, .op = .max },
+            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.045, .breaks = 0.14, .ticks = 12, .inner = 0.54 } }, .op = .max, .weight = 0.86 },
+        } },
+        .{ .name = "eclipse_corona", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.068, .breaks = 0.10, .ticks = 16, .tick_len = 0.12, .inner = 0.58 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 12, .long = 0.94, .short = 0.48, .width = 0.065, .core = 0.24, .jag = 0.22 } }, .op = .add, .weight = 0.54 },
+        } },
+        .{ .name = "eclipse_pillar", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.036, .streaks = 16, .base = 0.68, .film = 0.20 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.30, .head = 0.18, .tail = 1.75, .fibres = 12 } }, .op = .add, .weight = 0.50 },
+        } },
+        .{ .name = "gold_crescent", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.24, .radius = 0.86, .thick = 0.26, .lead = 0.70, .fibres = 14 } } },
+            .{ .prim = .{ .mirror_hex = .{ .facets = 6, .size = 0.62, .rays = 6, .bevel = 0.07 } }, .op = .add, .weight = 0.44 },
+        } },
+        .{ .name = "solar_dust", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.55, .warp = 0.54, .lumps = 4, .thin = 0.70, .rise = 0.22 } } },
+        } },
+        .{ .name = "prism_splinter", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 6, .sharp = 0.82, .chip = 0.26, .long = 1.30 } } },
         } },
         .{ .name = "refract_mask", .tile = true, .layers = .{
-            .{ .prim = .{ .pan = .{ .kind = .grain, .nx = 8, .ny = 8, .width = 0.12 } } },
+            .{ .prim = .{ .pan = .{ .kind = .grain, .nx = 8, .ny = 8, .sharp = 2.4, .width = 0.10 } } },
         } },
         .{ .name = "hex_hit", .toon = true, .layers = .{
-            .{ .prim = .{ .mirror_hex = .{ .facets = 6, .size = 0.72, .rays = 6, .bevel = 0.09 } } },
-            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.92, .short = 0.5 } }, .op = .add, .weight = 0.5 },
+            .{ .prim = .{ .mirror_hex = .{ .facets = 6, .size = 0.74, .rays = 6, .bevel = 0.08 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.92, .short = 0.46, .width = 0.075, .jag = 0.24 } }, .op = .add, .weight = 0.52 },
         } },
     },
-    .signature = .{
-        .{ .pt = .chest, .tex = "solar_hex", .count = 2, .orbit_r = 0.72, .up = 0.45, .speed = 1.4, .size = 0.34, .spin = 1.0, .col = .b, .toon = true },
-    },
+    .signature = .{},
     .skills = .{
+        // Q: 璀璨齐射 (Radiant Volley) — rapid golden light darts raining into target zone
         .{
             .cast = .{
-                .{ .what = .stamp, .r = 1.2, .r_mul = 0.7, .fwd = 2.5, .dur = 0.35, .tex = "sol_sigil", .col = .t, .toon = true },
+                .{ .what = .stamp, .dk = .disc, .r = 1.25, .r_mul = 0.72, .fwd = 2.5, .dur = 0.34, .col = .d, .a = 0.52, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .r = 1.18, .r_mul = 0.70, .fwd = 2.5, .dur = 0.38, .tex = "sol_sigil", .col = .t, .col2 = .a, .k = 1.05, .a = 0.76, .toon = true },
+                .{ .what = .arc, .r = 1.8, .half = 0.65, .fwd = 2.2, .dur = 0.30, .col = .a, .k = 1.06, .a = 0.74 },
             },
             .release = .{
-                .{ .what = .emit, .pk = .star, .count = 12, .r = 1.4, .speed = .{ 2, 5 }, .s0 = 0.34, .tex = "solar_hex", .col = .b, .col2 = .a },
+                .{ .what = .emit, .pk = .star, .count = 14, .r = 1.4, .fwd = 2.5, .up = 1.8, .speed = .{ 3.0, 6.5 }, .up_vel = -2.2, .grav = 3.5, .stretch = 0.65, .s0 = 0.28, .s1 = 0.08, .tex = "volley_dart", .col = .a, .col2 = .c, .k = 1.14, .a = 0.86 },
+                .{ .what = .flecks, .at = 0.04, .pt = .ground, .fwd = 2.5, .up = 0.5, .count = 12, .speed = .{ 2.8, 6.0 }, .col = .b, .k = 1.15 },
+                .{ .what = .light, .pt = .ground, .fwd = 2.5, .up = 1.0, .r = 4.5, .dur = 0.32, .col = .a, .k = 1.1 },
             },
             .area = .{
-                .{ .what = .stamp, .r = 1.0, .r_mul = 0.95, .dur = 0.55, .tex = "sol_sigil", .col = .b, .toon = true, .spin = 0.5 },
-                .{ .what = .shell, .shell_kind = .pillar, .r = 0.8, .r_mul = 0.5, .h = 2.6, .dur = 0.32, .tex = "reflect_dome", .mask = "refract_mask", .distort = true, .col = .b, .col2 = .a },
+                .{ .what = .stamp, .dk = .disc, .r = 1.10, .r_mul = 0.94, .dur = 0.52, .col = .d, .a = 0.54, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .r = 1.02, .r_mul = 0.92, .dur = 0.56, .tex = "sol_sigil", .col = .a, .col2 = .b, .k = 1.10, .a = 0.82, .toon = true, .ramp = .mark, .spin = 0.6 },
+                .{ .what = .shell, .at = 0.02, .shell_kind = .pillar, .r = 0.85, .r_mul = 0.55, .h = 2.6, .dur = 0.34, .tex = "eclipse_pillar", .mask = "refract_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .c, .k = 1.14, .a = 0.80 },
+                .{ .what = .shock, .at = 0.04, .r = 2.6, .dur = 0.28, .col = .a, .k = 1.10, .a = 0.78 },
+                .{ .what = .emit, .at = 0.05, .pk = .spark, .radial = true, .count = 10, .speed = .{ 2.4, 5.2 }, .s0 = 0.20, .s1 = 0.06, .tex = "prism_splinter", .col = .a, .col2 = .b, .k = 1.12, .a = 0.80 },
             },
         },
+        // W: 曜金反制 (Rebuttal) — golden hexagonal refractive mirror aura
         .{
             .cast = .{
-                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 1.6, .h = 2.2, .dur = 0.55, .tex = "reflect_dome", .mask = "refract_mask", .distort = true, .toon = true, .col = .b, .col2 = .a, .spin = 1.2 },
+                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 1.55, .h = 2.2, .dur = 0.56, .tex = "reflect_dome", .mask = "refract_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .c, .k = 1.10, .a = 0.80, .spin = 1.2 },
+                .{ .what = .shell, .at = 0.03, .shell_kind = .ring_band, .pt = .chest, .r = 1.65, .h = 0.48, .tilt = 0.16, .dur = 0.48, .tex = "sol_sigil", .ink = true, .toon = true, .col = .b, .col2 = .a, .k = 1.08, .a = 0.78, .spin = -2.0 },
+                .{ .what = .halo, .pt = .chest, .r = 1.45, .dur = 0.34, .col = .c, .k = 1.1 },
             },
             .release = .{
-                .{ .what = .stamp, .r = 1.6, .dur = 0.6, .tex = "sol_sigil", .col = .b, .toon = true },
+                .{ .what = .stamp, .dk = .disc, .r = 1.65, .dur = 0.56, .col = .d, .a = 0.52, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .r = 1.55, .dur = 0.62, .tex = "sol_sigil", .col = .a, .col2 = .b, .k = 1.08, .a = 0.78, .toon = true, .ramp = .mark },
+                .{ .what = .ripple, .at = 0.04, .r = 2.0, .dur = 0.42, .col = .a, .k = 1.08, .a = 0.76 },
+                .{ .what = .motes, .at = 0.06, .pt = .chest, .count = 10, .speed = .{ 1.5, 3.4 }, .col = .a, .k = 1.1 },
+                .{ .what = .light, .pt = .chest, .r = 4.8, .dur = 0.42, .col = .a, .k = 1.1 },
             },
-            .field = .{ .tex = "reflect_dome", .mask = "refract_mask", .shell_kind = .dome, .ground_tex = "sol_sigil", .h = 2.2, .spin = 1.0, .scroll = .{ 0.8, 0.5 }, .mscale = 2.0, .toon = true, .distort = true, .col = .b, .col2 = .a },
+            .field = .{ .tex = "reflect_dome", .mask = "refract_mask", .shell_kind = .dome, .ground_tex = "sol_sigil", .h = 2.2, .spin = 1.0, .scroll = .{ 0.8, 0.5 }, .mscale = 2.0, .ink = true, .toon = true, .distort = true, .col = .a, .col2 = .b, .ink_ground = true, .emit_tex = "solar_dust" },
         },
+        // E: 烈阳缚印 (Solar Snare) — piercing sun orb with outer slow ring & inner root core
         .{
             .cast = .{
-                .{ .what = .stamp, .r = 1.0, .r_mul = 0.6, .fwd = 2.2, .dur = 0.25, .tex = "solar_hex", .col = .t },
+                .{ .what = .stamp, .dk = .disc, .r = 1.05, .r_mul = 0.60, .fwd = 2.0, .dur = 0.24, .col = .d, .a = 0.50, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .r = 0.98, .r_mul = 0.58, .fwd = 2.0, .dur = 0.26, .tex = "solar_hex", .col = .t, .col2 = .a, .k = 1.06, .a = 0.76, .toon = true },
+                .{ .what = .sprite, .pt = .grip, .r = 0.52, .dur = 0.20, .tex = "solar_snare_orb", .col = .a, .col2 = .c, .k = 1.10, .a = 0.84, .toon = true },
             },
-            .proj = .{ .tex = "solar_hex", .mask = "refract_mask", .shell_kind = .beam, .r = 0.45, .h = 1.8, .spin = 2.0, .toon = true, .col = .b },
+            .proj = .{ .tex = "solar_snare_orb", .mask = "refract_mask", .shell_kind = .sphere, .r = 0.52, .h = 1.4, .spin = 2.4, .ink = true, .toon = true, .distort = true, .col = .a, .col2 = .b, .k = 1.16, .a = 0.90, .trail_w = 0.48, .trail_l = 1.7, .emit_pk = .star, .emit_tex = "solar_hex" },
             .area = .{
-                .{ .what = .stamp, .r = 1.1, .r_mul = 0.85, .dur = 0.6, .tex = "sol_sigil", .col = .b, .col2 = .a },
+                .{ .what = .stamp, .dk = .disc, .r = 1.25, .r_mul = 0.86, .dur = 0.58, .col = .d, .a = 0.54, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .r = 1.16, .r_mul = 0.84, .dur = 0.64, .tex = "solar_snare_orb", .col = .a, .col2 = .b, .k = 1.10, .a = 0.80, .toon = true, .ramp = .mark },
+                .{ .what = .shell, .at = 0.03, .shell_kind = .ring_band, .r = 1.35, .h = 0.42, .dur = 0.42, .tex = "sol_sigil", .ink = true, .toon = true, .col = .b, .col2 = .a, .k = 1.08, .a = 0.78, .spin = 2.2 },
+                .{ .what = .shock, .at = 0.04, .r = 2.4, .dur = 0.30, .col = .a, .k = 1.08, .a = 0.76 },
+            },
+            .on_hit = .{
+                .{ .what = .stamp, .dk = .disc, .r = 1.1, .dur = 0.54, .col = .d, .a = 0.54, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .r = 1.0, .dur = 0.58, .tex = "sol_sigil", .col = .a, .col2 = .b, .k = 1.10, .a = 0.80, .toon = true },
+                .{ .what = .ripple, .r = 1.5, .dur = 0.36, .col = .b, .k = 1.08, .a = 0.74 },
+                .{ .what = .emit, .at = 0.04, .pk = .star, .radial = true, .count = 8, .speed = .{ 2.0, 4.4 }, .s0 = 0.22, .s1 = 0.06, .tex = "solar_hex", .col = .a, .col2 = .c, .k = 1.10, .a = 0.80 },
             },
         },
+        // R: 金晖蚀灭 (Golden Eclipse) — global eclipse burst detonating all solar marks (~3x grander)
         .{
             .cast = .{
-                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.9, .h = 0.65, .tilt = 0.25, .dur = 0.45, .tex = "solar_hex", .col = .b, .toon = true },
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.95, .h = 0.64, .tilt = 0.24, .dur = 0.46, .tex = "eclipse_corona", .ink = true, .toon = true, .col = .a, .col2 = .b, .k = 1.15, .a = 0.86, .spin = 2.2 },
+                .{ .what = .halo, .pt = .chest, .r = 1.8, .dur = 0.38, .col = .c, .k = 1.18 },
+                .{ .what = .light, .pt = .chest, .r = 6.5, .dur = 0.46, .col = .a, .k = 1.25 },
             },
             .release = .{
-                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.75, .h = 2.0, .h_mul = 0.6, .dur = 0.45, .tex = "solar_beam", .mask = "refract_mask", .distort = true, .toon = true, .col = .b, .col2 = .a, .shake = 0.32 },
-                .{ .what = .shell, .shell_kind = .pillar, .r = 1.6, .r_mul = 0.4, .h = 4.0, .dur = 0.55, .tex = "reflect_dome", .mask = "refract_mask", .distort = true, .col = .b, .toon = true },
+                .{ .what = .stamp, .dk = .disc, .r = 2.4, .dur = 0.82, .col = .d, .a = 0.58, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .r = 2.2, .dur = 0.88, .tex = "eclipse_corona", .col = .a, .col2 = .b, .k = 1.18, .a = 0.88, .toon = true, .ramp = .mark, .spin = 0.9 },
+                .{ .what = .shell, .at = 0.02, .shell_kind = .pillar, .pt = .ground, .r = 1.6, .h = 4.2, .dur = 0.54, .tex = "eclipse_pillar", .mask = "refract_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .c, .k = 1.20, .a = 0.86, .spin = 1.6 },
+                .{ .what = .shell, .at = 0.04, .shell_kind = .dome, .pt = .ground, .r = 2.4, .h = 2.2, .dur = 0.48, .tex = "reflect_dome", .mask = "refract_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .k = 1.14, .a = 0.78 },
+                .{ .what = .shock, .at = 0.03, .r = 4.4, .dur = 0.40, .col = .a, .k = 1.20, .a = 0.86, .shake = 0.36 },
+                .{ .what = .flash, .pt = .chest, .r = 1.4, .dur = 0.22, .col = .c, .k = 1.25, .a = 0.84 },
+                .{ .what = .emit, .at = 0.05, .pk = .star, .radial = true, .count = 18, .jitter = 0.55, .speed = .{ 3.5, 7.8 }, .up_vel = 2.2, .grav = 2.8, .s0 = 0.26, .s1 = 0.08, .tex = "prism_splinter", .col = .a, .col2 = .c, .k = 1.18, .a = 0.84 },
+                .{ .what = .flecks, .at = 0.07, .pt = .chest, .count = 16, .speed = .{ 4.0, 8.5 }, .col = .c, .k = 1.2 },
+                .{ .what = .light, .pt = .chest, .r = 8.0, .dur = 0.50, .col = .a, .k = 1.3 },
+            },
+            .area = .{
+                .{ .what = .stamp, .dk = .disc, .r = 1.85, .r_mul = 0.90, .dur = 0.76, .col = .d, .a = 0.58, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .r = 1.72, .r_mul = 0.88, .dur = 0.82, .tex = "eclipse_corona", .col = .a, .col2 = .b, .k = 1.18, .a = 0.86, .toon = true, .ramp = .mark },
+                .{ .what = .shell, .at = 0.02, .shell_kind = .pillar, .r = 1.35, .r_mul = 0.55, .h = 3.8, .dur = 0.50, .tex = "eclipse_pillar", .mask = "refract_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .c, .k = 1.18, .a = 0.84 },
+                .{ .what = .shock, .at = 0.04, .r = 3.6, .dur = 0.36, .col = .b, .k = 1.16, .a = 0.82, .shake = 0.28 },
+                .{ .what = .emit, .at = 0.05, .pk = .spark, .radial = true, .count = 14, .speed = .{ 3.0, 6.8 }, .s0 = 0.22, .s1 = 0.06, .tex = "prism_splinter", .col = .c, .col2 = .a, .k = 1.16, .a = 0.82 },
             },
         },
     },
-    .hit = .{ .tex = "hex_hit", .slash_tex = "solar_hex", .scale = 1.15, .toon = true, .col = .b },
+    .hit = .{ .tex = "hex_hit", .slash_tex = "gold_crescent", .scale = 1.15, .toon = true, .col = .a },
 }

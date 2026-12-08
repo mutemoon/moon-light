@@ -1,91 +1,169 @@
 .{
-    .accent = .sprout,
+    .primary = .aqua,
+    .accent = .gold,
+    .dash_afterimage = false,
     .textures = .{
-        .{ .name = "curse_seal", .toon = true, .layers = .{
-            .{ .prim = .{ .chain_rune = .{ .links = 5, .thick = 0.062, .ring = 0.78, .runes = 8 } } },
-            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.042, .breaks = 0.22, .ticks = 10, .inner = 0.45 } }, .op = .max, .rot = 0.31 },
-            .{ .prim = .{ .crack = .{ .scale = 4.5, .radial = 5, .web = 0.52, .width = 0.022 } }, .op = .add, .weight = 0.42 },
+        .{ .name = "bandage_wrap", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.34, .head = 0.22, .tail = 1.05, .fibres = 10, .kink = 0.03, .ragged = 0.08, .split = 0.22 } } },
+            .{ .prim = .{ .pan = .{ .kind = .web, .nx = 8, .ny = 3, .sharp = 1.6, .width = 0.05 } }, .op = .add, .weight = 0.22 },
         } },
-        .{ .name = "bandage_wrap", .toon = true, .layers = .{
-            .{ .prim = .{ .streak = .{ .width = 0.24, .head = 0.18, .tail = 1.55, .fibres = 11, .kink = 0.14, .ragged = 0.28 } } },
-            .{ .prim = .{ .chain_rune = .{ .links = 3, .thick = 0.055, .ring = 0.62, .runes = 4 } }, .op = .add, .scale = 0.72, .rot = 0.20, .weight = 0.50 },
+        .{ .name = "bandage_slash", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.15, .radius = 0.84, .thick = 0.22, .lead = 0.68, .fibres = 12, .hollow = 0.24, .trail = 0.45 } } },
+        } },
+        .{ .name = "despair_pool", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.93, .w = 0.018, .breaks = 0.35, .inner = 0, .brush = 0.80 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 1.35, .width = 0.42, .hole = 0.12, .fibres = 8 } }, .op = .add, .weight = 0.38 },
+            .{ .prim = .{ .veil = .{ .cells = 0, .crack_w = 0.0, .streaks = 6, .base = 0.18, .film = 0.34 } }, .op = .add, .weight = 0.36 },
         } },
         .{ .name = "despair_veil", .tile_u = true, .toon = true, .layers = .{
-            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.038, .streaks = 11, .base = 0.74, .film = 0.24 } } },
-            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 1.9, .width = 0.44, .hole = 0.26, .fibres = 14 } }, .op = .add, .weight = 0.48 },
+            .{ .prim = .{ .wave_crest = .{ .curls = 4, .foam = 0.36, .arch = 0.70, .thick = 0.12 } } },
+            .{ .prim = .{ .veil = .{ .cells = 0, .crack_w = 0.0, .streaks = 8, .base = 0.32, .film = 0.18 } }, .op = .add, .scale = 0.86, .weight = 0.38 },
         } },
-        .{ .name = "mummy_tear", .toon = true, .layers = .{
-            .{ .prim = .{ .smoke = .{ .grow = 0.58, .warp = 0.65, .lumps = 4, .thin = 0.62, .rise = 0.35 } } },
-            .{ .prim = .{ .glow = .{ .power = 2.0, .breakup = 0.42, .wisps = 6, .squash = 1.2 } }, .op = .add, .scale = 0.84, .weight = 0.46 },
+        .{ .name = "tantrum_burst", .toon = true, .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 1.6, .width = 0.46, .hole = 0.12, .fibres = 10 } } },
+            .{ .prim = .{ .smoke = .{ .grow = 0.65, .warp = 0.80, .lumps = 5, .thin = 0.48, .rise = 0.22 } }, .op = .add, .weight = 0.68 },
+        } },
+        .{ .name = "tantrum_sweep", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.05, .radius = 0.88, .thick = 0.09, .lead = 0.64, .fibres = 12, .hollow = 0.38, .trail = 0.34 } } },
+        } },
+        .{ .name = "tantrum_dust", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.62, .warp = 0.68, .lumps = 4, .thin = 0.62, .rise = 0.30 } } },
+        } },
+        .{ .name = "tantrum_glint", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.80, .short = 0.30, .width = 0.045, .core = 0.24, .jag = 0.18 } } },
+        } },
+        .{ .name = "curse_beam", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .bolt_zig = .{ .jags = 5, .amp = 0.22, .width = 0.08, .forks = 2 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.20, .head = 0.18, .tail = 1.4, .fibres = 8, .ragged = 0.20 } }, .op = .add, .weight = 0.65 },
+        } },
+        .{ .name = "curse_web", .toon = true, .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 4.0, .radial = 9, .web = 0.22, .width = 0.032, .reach = 0.96 } } },
+            .{ .prim = .{ .bolt_zig = .{ .jags = 6, .amp = 0.24, .width = 0.065, .forks = 3 } }, .op = .add, .rot = 0.35, .weight = 0.72 },
+        } },
+        .{ .name = "curse_seal", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.016, .breaks = 0.03, .ticks = 16, .tick_len = 0.08, .inner = 0.68, .brush = 0.25 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.44, .w = 0.012, .breaks = 0.10, .ticks = 8, .tick_len = 0.06, .inner = 0.20, .brush = 0.28 } }, .op = .max, .weight = 0.85 },
+            .{ .prim = .{ .mirror_hex = .{ .facets = 4, .size = 0.86, .rays = 4, .bevel = 0.008 } }, .op = .max, .rot = 0.0, .weight = 0.75 },
+            .{ .prim = .{ .mirror_hex = .{ .facets = 4, .size = 0.86, .rays = 4, .bevel = 0.008 } }, .op = .max, .rot = 0.7854, .weight = 0.75 },
+        } },
+        .{ .name = "curse_glyph", .toon = true, .layers = .{
+            .{ .prim = .{ .void_eye = .{ .size = 0.66, .pupil_w = 0.07, .lashes = 4, .iris = 0.24 } } },
+            .{ .prim = .{ .crescent = .{ .span = 0.95, .radius = 0.76, .thick = 0.14, .lead = 0.52, .fibres = 6, .hollow = 0.15, .trail = 0.15 } }, .op = .add, .rot = -1.5708, .scale = 0.82, .weight = 0.55 },
+        } },
+        .{ .name = "mummy_tear", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .glow = .{ .power = 1.9, .breakup = 0.32, .wisps = 5, .squash = 1.35 } } },
         } },
         .{ .name = "linen_mask", .tile = true, .layers = .{
             .{ .prim = .{ .pan = .{ .kind = .web, .nx = 7, .ny = 4, .sharp = 2.4, .width = 0.06 } } },
         } },
         .{ .name = "curse_hit", .toon = true, .layers = .{
-            .{ .prim = .{ .chain_rune = .{ .links = 4, .thick = 0.065, .ring = 0.72, .runes = 6 } } },
-            .{ .prim = .{ .burst = .{ .spikes = 7, .long = 0.90, .short = 0.44, .width = 0.08, .jag = 0.34 } }, .op = .add, .rot = 0.25, .weight = 0.55 },
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.88, .short = 0.36, .width = 0.055, .core = 0.24, .jag = 0.22 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.58, .w = 0.020, .breaks = 0.22, .inner = 0, .brush = 0.45 } }, .op = .add, .weight = 0.55 },
         } },
     },
-    .signature = .{
-        .{ .pt = .ground, .tex = "curse_seal", .shell_kind = .ring_band, .orbit_r = 0.85, .up = 0.08, .speed = 1.1, .size = 0.32, .spin = 0.7, .col = .b, .ink = true, .toon = true },
-        .{ .pt = .chest, .tex = "mummy_tear", .count = 2, .orbit_r = 0.65, .up = 0.25, .speed = 1.6, .size = 0.26, .spin = 0.9, .col = .a, .toon = true },
+    .signature = .{},
+    .live_vfx = .{
+        // Q pull wake wind streaks curling gently behind Amumu while dashing along the bandage
+        .{ .dyn_u_idx = 4, .dyn_u_val = 1, .pt = .chest, .rot_rel = 3.14159, .r = 0.82, .emit_pk = .sliver, .tex = "bandage_slash", .emit_rate = 26, .emit_size = 0.44, .emit_speed = 0.72, .emit_spread = 0.55, .emit_life = .{ 0.26, 0.42 }, .pal = .spectral, .col2 = .a, .k = 1.28, .a = 0.88 },
+        // W Despair continuous left & right tear streams arcing from Amumu's head into the puddle
+        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .head, .right = -0.18, .up = 0.10, .rot_rel = -1.5708, .r = 0.08, .emit_pk = .glow, .tex = "mummy_tear", .emit_rate = 24, .emit_size = 0.16, .emit_speed = 1.75, .emit_spread = 0.16, .emit_stretch = 0.04, .emit_up = 2.6, .emit_grav = 10.0, .emit_life = .{ 0.36, 0.48 }, .pal = .ice, .col2 = .c, .k = 1.24, .a = 0.88 },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .head, .right = 0.18, .up = 0.10, .rot_rel = 1.5708, .r = 0.08, .emit_pk = .glow, .tex = "mummy_tear", .emit_rate = 24, .emit_size = 0.16, .emit_speed = 1.75, .emit_spread = 0.16, .emit_stretch = 0.04, .emit_up = 2.6, .emit_grav = 10.0, .emit_life = .{ 0.36, 0.48 }, .pal = .ice, .col2 = .c, .k = 1.24, .a = 0.88 },
     },
     .skills = .{
+        // Q: 绷带射击 (Bandage Toss) — sleek spectral-aqua/cream bandage + continuous tether + warm ember impact + trailing wind crescents
         .{
             .cast = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.58, .dur = 0.22, .tex = "bandage_wrap", .col = .b, .col2 = .a, .k = 1.0, .a = 0.76, .toon = true },
-                .{ .what = .afterimage, .after_count = 2, .dur = 0.28, .col = .b, .k = 0.95, .a = 0.70 },
+                .{ .what = .sprite, .pt = .grip, .r = 0.38, .s0 = 0.5, .s1 = 0.95, .dur = 0.22, .tex = "mummy_tear", .pal = .spectral, .col2 = .c, .k = 1.14, .a = 0.76, .toon = true },
+                .{ .what = .flash, .pt = .grip, .r = 0.36, .dur = 0.20, .pal = .spectral, .k = 1.08, .a = 0.68 },
             },
             .release = .{
-                .{ .what = .emit, .pk = .sliver, .pt = .grip, .count = 10, .fwd = 1.2, .speed = .{ 3, 6 }, .jitter = 0.42, .s0 = 0.22, .s1 = 0.08, .tex = "bandage_wrap", .col = .b, .col2 = .a, .k = 1.0, .a = 0.78 },
+                .{ .what = .emit, .at = 0.01, .pk = .sliver, .pt = .grip, .count = 5, .fwd = 0.7, .speed = .{ 2.4, 4.8 }, .jitter = 0.22, .s0 = 0.14, .s1 = 0.05, .tex = "bandage_wrap", .pal = .spectral, .col2 = .c, .k = 1.16, .a = 0.80 },
             },
-            .proj = .{ .tex = "bandage_wrap", .mask = "linen_mask", .shell_kind = .beam, .r = 0.42, .h = 1.5, .spin = 3.2, .ink = true, .toon = true, .distort = true, .col = .b, .trail_w = 0.42, .trail_l = 1.8 },
+            .proj = .{ .tex = "bandage_wrap", .mask = "", .shell_kind = .beam, .r = 0.30, .h = 1.35, .spin = 2.6, .ink = false, .toon = true, .distort = false, .pal = .spectral, .col2 = .c, .k = 1.42, .a = 0.96, .trail_strip = false, .emit_pk = .glow, .emit_tex = "mummy_tear", .tether_to_src = true },
+            .tether = .{ .tex = "bandage_wrap", .mask = "", .pal = .spectral, .pal2 = .aqua, .pal3 = .spectral, .r = 0.28, .core_k = 1.35, .endpoint_rings = false, .src_pt = .grip, .dst_y = 0.95, .scroll = .{ 2.4, 0.3 }, .mscale = 1.5, .toon = true, .distort = false, .emit_tex = "mummy_tear", .reverse_flow = true },
             .on_hit = .{
-                .{ .what = .stamp, .r = 1.05, .dur = 0.60, .tex = "curse_seal", .col = .b, .k = 0.98, .a = 0.72, .toon = true, .ramp = .mark },
-                .{ .what = .sprite, .pt = .chest, .r = 0.95, .dur = 0.26, .tex = "curse_hit", .col = .b, .col2 = .a, .k = 1.02, .a = 0.80, .toon = true },
+                .{ .what = .sprite, .pt = .chest, .r = 0.95, .dur = 0.22, .tex = "curse_hit", .pal = .ember, .col2 = .b, .k = 1.22, .a = 0.86, .toon = true },
+                .{ .what = .sprite, .pt = .chest, .r = 1.15, .dur = 0.30, .tex = "bandage_slash", .col = .a, .col2 = .c, .k = 1.18, .a = 0.86, .spin = 3.6, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 1.10, .dur = 0.20, .pal = .ember, .k = 1.25, .a = 0.82 },
+                .{ .what = .halo, .pt = .chest, .r = 1.12, .dur = 0.24, .pal = .ember, .k = 1.15, .a = 0.74 },
+                .{ .what = .emit, .at = 0.02, .pt = .chest, .pk = .glow, .radial = true, .count = 10, .jitter = 0.18, .speed = .{ 2.2, 4.6 }, .up_vel = 1.6, .grav = 4.2, .s0 = 0.08, .s1 = 0.02, .tex = "mummy_tear", .pal = .ember, .col2 = .b, .k = 1.22, .a = 0.88 },
             },
         },
+        // W: 绝望之念 (Despair) — calm translucent watery aqua puddle + parabolic twin head tear arcs + subtle droplet hit sparks
         .{
             .cast = .{
-                .{ .what = .shell, .shell_kind = .ring_band, .pt = .ground, .r = 1.0, .r_mul = 0.85, .h = 0.8, .dur = 0.45, .tex = "curse_seal", .col = .b, .col2 = .a, .k = 0.96, .a = 0.72, .ink = true, .toon = true, .spin = 0.9 },
-                .{ .what = .stamp, .r = 1.0, .r_mul = 0.85, .dur = 0.55, .tex = "curse_seal", .col = .b, .k = 0.92, .a = 0.64, .toon = true, .ramp = .mark },
+                .{ .what = .stamp, .pt = .ground, .r = 0.0, .r_mul = 0.96, .dur = 0.30, .tex = "despair_pool", .pal = .ice, .col2 = .a, .k = 0.95, .a = 0.24, .add = 0.35, .grow = 0.25 },
             },
-            .release = .{
-                .{ .what = .emit, .pk = .smoke, .count = 10, .r = 1.0, .speed = .{ 1.2, 2.8 }, .jitter = 0.55, .s0 = 0.28, .s1 = 0.42, .tex = "mummy_tear", .col = .b, .col2 = .a, .k = 0.95, .a = 0.66, .ramp = .smoke },
-            },
-            .field = .{ .tex = "despair_veil", .mask = "linen_mask", .shell_kind = .ring_band, .ground_tex = "curse_seal", .h = 1.2, .spin = 0.9, .scroll = .{ 0.7, 0.4 }, .mscale = 1.6, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a },
+            .release = .{},
+            .field = .{ .tex = "despair_veil", .mask = "linen_mask", .shell_kind = null, .ground_tex = "despair_pool", .ground_a = 0.38, .ground_add = 0.0, .h = 0.14, .spin = 0.38, .scroll = .{ 0.4, 0.2 }, .mscale = 1.6, .ink = false, .toon = true, .distort = true, .pal = .ice, .pal2 = .aqua, .ink_ground = false, .perimeter_ring = true, .ring_w = 0.022, .ring_a = 0.16, .emit_tex = "mummy_tear", .emit_size = 0.11, .emit_add = 0.65 },
             .area = .{
-                .{ .what = .stamp, .r = 1.0, .r_mul = 0.90, .dur = 0.60, .tex = "curse_seal", .col = .b, .k = 0.95, .a = 0.68, .toon = true, .ramp = .mark },
+                .{ .what = .stamp, .at = 0.0, .pt = .ground, .r = 0.0, .r_mul = 0.92, .dur = 0.42, .tex = "despair_pool", .pal = .ice, .k = 0.92, .a = 0.12, .add = 0.3, .grow = 0.12, .spin = 0.5 },
+                .{ .what = .emit, .at = 0.0, .pt = .head, .right = -0.18, .up = 0.08, .rot_rel = -1.5708, .pk = .glow, .count = 2, .speed = .{ 1.5, 2.1 }, .spread = 0.16, .up_vel = 2.8, .grav = 10.5, .life = .{ 0.40, 0.50 }, .s0 = 0.16, .s1 = 0.07, .stretch = 0.04, .tex = "mummy_tear", .pal = .ice, .col2 = .c, .k = 1.24, .a = 0.88 },
+                .{ .what = .emit, .at = 0.0, .pt = .head, .right = 0.18, .up = 0.08, .rot_rel = 1.5708, .pk = .glow, .count = 2, .speed = .{ 1.5, 2.1 }, .spread = 0.16, .up_vel = 2.8, .grav = 10.5, .life = .{ 0.40, 0.50 }, .s0 = 0.16, .s1 = 0.07, .stretch = 0.04, .tex = "mummy_tear", .pal = .ice, .col2 = .c, .k = 1.24, .a = 0.88 },
+                .{ .what = .emit, .at = 0.16, .pt = .head, .right = -0.18, .up = 0.08, .rot_rel = -1.5708, .pk = .glow, .count = 2, .speed = .{ 1.5, 2.1 }, .spread = 0.16, .up_vel = 2.8, .grav = 10.5, .life = .{ 0.40, 0.50 }, .s0 = 0.16, .s1 = 0.07, .stretch = 0.04, .tex = "mummy_tear", .pal = .ice, .col2 = .c, .k = 1.24, .a = 0.88 },
+                .{ .what = .emit, .at = 0.16, .pt = .head, .right = 0.18, .up = 0.08, .rot_rel = 1.5708, .pk = .glow, .count = 2, .speed = .{ 1.5, 2.1 }, .spread = 0.16, .up_vel = 2.8, .grav = 10.5, .life = .{ 0.40, 0.50 }, .s0 = 0.16, .s1 = 0.07, .stretch = 0.04, .tex = "mummy_tear", .pal = .ice, .col2 = .c, .k = 1.24, .a = 0.88 },
+                .{ .what = .emit, .at = 0.32, .pt = .head, .right = -0.18, .up = 0.08, .rot_rel = -1.5708, .pk = .glow, .count = 2, .speed = .{ 1.5, 2.1 }, .spread = 0.16, .up_vel = 2.8, .grav = 10.5, .life = .{ 0.40, 0.50 }, .s0 = 0.16, .s1 = 0.07, .stretch = 0.04, .tex = "mummy_tear", .pal = .ice, .col2 = .c, .k = 1.24, .a = 0.88 },
+                .{ .what = .emit, .at = 0.32, .pt = .head, .right = 0.18, .up = 0.08, .rot_rel = 1.5708, .pk = .glow, .count = 2, .speed = .{ 1.5, 2.1 }, .spread = 0.16, .up_vel = 2.8, .grav = 10.5, .life = .{ 0.40, 0.50 }, .s0 = 0.16, .s1 = 0.07, .stretch = 0.04, .tex = "mummy_tear", .pal = .ice, .col2 = .c, .k = 1.24, .a = 0.88 },
+            },
+            .on_hit = .{
+                .{ .what = .emit, .at = 0.0, .pt = .chest, .pk = .glow, .radial = true, .count = 4, .jitter = 0.14, .speed = .{ 1.2, 2.2 }, .up_vel = 1.6, .grav = 4.5, .life = .{ 0.22, 0.36 }, .s0 = 0.08, .s1 = 0.02, .tex = "mummy_tear", .pal = .ice, .col2 = .b, .k = 1.15, .a = 0.72 },
+                .{ .what = .flash, .pt = .chest, .r = 0.24, .dur = 0.12, .pal = .ice, .k = 1.0, .a = 0.30 },
             },
         },
+        // E: 悲伤木乃伊 (Tantrum) — 2 separated slender outer sage-teal crescent wind-blades + inner sandy gold dust swirl + rising gold embers
         .{
             .cast = .{
-                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 1.1, .h = 1.3, .dur = 0.25, .tex = "despair_veil", .col = .b, .col2 = .a, .k = 0.98, .a = 0.74, .ink = true, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 0.38, .dur = 0.16, .col = .b, .k = 1.05, .a = 0.46 },
             },
-            .release = .{
-                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.0, .r_mul = 0.90, .h = 0.75, .dur = 0.36, .tex = "curse_seal", .col = .b, .col2 = .a, .k = 1.04, .a = 0.80, .ink = true, .toon = true, .spin = 1.4 },
-                .{ .what = .emit, .pk = .spark, .count = 12, .r = 1.0, .speed = .{ 2.5, 5.2 }, .jitter = 0.45, .s0 = 0.24, .s1 = 0.10, .tex = "curse_hit", .col = .b, .col2 = .a, .k = 1.02, .a = 0.76 },
-                .{ .what = .shock, .r = 3.2, .dur = 0.34, .col = .b, .k = 1.0, .a = 0.74, .shake = 0.22 },
-            },
+            .release = .{},
             .area = .{
-                .{ .what = .stamp, .r = 1.0, .r_mul = 0.90, .dur = 0.55, .tex = "curse_seal", .col = .b, .k = 0.95, .a = 0.68, .toon = true, .ramp = .mark },
-                .{ .what = .emit, .pk = .smoke, .count = 8, .speed = .{ 1.4, 3.0 }, .jitter = 0.48, .s0 = 0.26, .s1 = 0.38, .tex = "mummy_tear", .col = .b, .k = 0.92, .a = 0.64, .ramp = .smoke },
+                .{ .what = .stamp, .at = 0.0, .dk = .ring, .r = 0.0, .r_mul = 0.96, .dur = 0.18, .col = .b, .k = 1.05, .a = 0.42, .height = 0.06 },
+                .{ .what = .stamp, .at = 0.0, .dk = .disc, .r = 0.0, .r_mul = 0.94, .dur = 0.42, .col = .d, .a = 0.22, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .at = 0.01, .r = 1.65, .dur = 0.58, .tex = "tantrum_burst", .col = .b, .col2 = .d, .k = 1.02, .a = 0.62, .add = 0.35, .toon = true, .spin = 3.2, .ramp = .strike },
+                .{ .what = .shell, .at = 0.01, .shell_kind = .dome, .pt = .ground, .r = 1.45, .h = 1.10, .dur = 0.48, .tex = "tantrum_burst", .col = .b, .col2 = .d, .k = 0.98, .a = 0.52, .add = 0.35, .toon = true, .spin = 3.4, .ramp = .strike },
+                .{ .what = .flash, .at = 0.01, .pt = .ground, .up = 0.5, .r = 1.10, .dur = 0.18, .pal = .gold, .k = 1.0, .a = 0.42 },
+                .{ .what = .shell, .at = 0.01, .shell_kind = .blade, .pt = .ground, .r = 0.0, .r_mul = 0.98, .h = 0.18, .half = 0.92, .tilt = 0.12, .up = 0.16, .rot_rel = 0.0, .dur = 0.64, .tex = "tantrum_sweep", .col = .a, .col2 = .a, .k = 0.94, .a = 0.56, .add = 0.55, .toon = true, .spin = 3.8, .ramp = .strike },
+                .{ .what = .shell, .at = 0.01, .shell_kind = .blade, .pt = .ground, .r = 0.0, .r_mul = 0.98, .h = 0.18, .half = 0.92, .tilt = 0.12, .up = 0.16, .rot_rel = 3.14159, .dur = 0.64, .tex = "tantrum_sweep", .col = .a, .col2 = .a, .k = 0.94, .a = 0.56, .add = 0.55, .toon = true, .spin = 3.8, .ramp = .strike },
+                .{ .what = .shock, .at = 0.01, .r = 0.0, .r_mul = 0.95, .dur = 0.22, .col = .a, .k = 0.88, .a = 0.16, .shake = 0.14 },
+                .{ .what = .emit, .at = 0.02, .pk = .glow, .radial = true, .count = 22, .jitter = 0.52, .speed = .{ 1.8, 3.8 }, .up_vel = 2.0, .grav = 1.2, .life = .{ 0.55, 0.92 }, .s0 = 0.10, .s1 = 0.03, .tex = "mummy_tear", .col = .b, .col2 = .c, .k = 1.24, .a = 0.92 },
+                .{ .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .count = 14, .jitter = 0.68, .speed = .{ 1.2, 2.8 }, .up_vel = 0.9, .life = .{ 0.45, 0.78 }, .s0 = 0.42, .s1 = 0.92, .add = 0, .tex = "tantrum_dust", .col = .b, .col2 = .d, .k = 0.90, .a = 0.46, .ramp = .smoke },
+                .{ .what = .flecks, .at = 0.02, .pt = .ground, .count = 14, .speed = .{ 2.6, 5.2 }, .col = .b, .k = 1.20 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.40, .dur = 0.14, .tex = "tantrum_glint", .col = .b, .col2 = .c, .k = 1.15, .a = 0.72, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 0.38, .dur = 0.12, .col = .b, .k = 1.10, .a = 0.55 },
+                .{ .what = .emit, .at = 0.0, .pt = .chest, .pk = .glow, .radial = true, .count = 5, .jitter = 0.12, .speed = .{ 1.8, 3.6 }, .up_vel = 1.4, .grav = 4.0, .life = .{ 0.20, 0.34 }, .s0 = 0.07, .s1 = 0.02, .tex = "mummy_tear", .col = .b, .col2 = .c, .k = 1.18, .a = 0.82 },
             },
         },
+        // R: 木乃伊之咒 (Curse of the Sad Mummy) — jagged golden web & 16 perimeter flares -> Shuriman mandala seal + 16 runes + chest bandage bind
         .{
             .cast = .{
-                .{ .what = .shell, .shell_kind = .ring_band, .pt = .ground, .r = 1.8, .h = 0.7, .dur = 0.32, .tex = "curse_seal", .col = .b, .col2 = .a, .k = 1.0, .a = 0.78, .ink = true, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 0.72, .dur = 0.22, .col = .b, .k = 1.12, .a = 0.68 },
+                .{ .what = .sprite, .pt = .chest, .r = 0.78, .dur = 0.22, .tex = "curse_hit", .col = .b, .col2 = .c, .k = 1.18, .a = 0.76, .toon = true },
             },
-            .release = .{
-                .{ .what = .stamp, .r = 1.0, .r_mul = 0.95, .dur = 1.10, .tex = "curse_seal", .col = .b, .k = 1.02, .a = 0.76, .toon = true, .ramp = .mark, .shake = 0.34 },
-                .{ .what = .shell, .shell_kind = .curtain, .r = 1.0, .r_mul = 0.90, .h = 2.4, .dur = 0.65, .tex = "despair_veil", .mask = "linen_mask", .distort = true, .col = .b, .col2 = .a, .k = 1.04, .a = 0.80, .ink = true, .toon = true, .spin = 0.8 },
-                .{ .what = .fissure, .r = 3.0, .dur = 0.85, .col = .b, .k = 0.98, .a = 0.74 },
-            },
+            .release = .{},
             .area = .{
-                .{ .what = .stamp, .r = 1.0, .r_mul = 0.95, .dur = 0.95, .tex = "curse_seal", .col = .b, .k = 0.98, .a = 0.72, .toon = true, .ramp = .mark },
-                .{ .what = .emit, .pk = .sliver, .count = 14, .r = 1.4, .speed = .{ 2.8, 6.0 }, .jitter = 0.52, .s0 = 0.24, .s1 = 0.10, .tex = "bandage_wrap", .col = .b, .col2 = .a, .k = 1.0, .a = 0.76 },
+                .{ .what = .shell, .at = 0.0, .shell_kind = .beam, .radial = true, .count = 7, .ring_r = 0.22, .pt = .ground, .up = 0.52, .r = 0.13, .h = 5.1, .dur = 0.20, .tex = "curse_beam", .col = .c, .col2 = .b, .k = 1.22, .a = 0.92, .toon = true, .ramp = .strike, .shake = 0.34 },
+                .{ .what = .shell, .at = 0.01, .shell_kind = .beam, .radial = true, .count = 5, .ring_r = 0.25, .rot_rel = 0.42, .pt = .ground, .up = 0.42, .r = 0.10, .h = 4.6, .dur = 0.18, .tex = "curse_beam", .col = .b, .col2 = .b, .k = 1.18, .a = 0.86, .toon = true, .ramp = .strike },
+                .{ .what = .stamp, .at = 0.0, .r = 0.0, .r_mul = 0.98, .dur = 0.30, .tex = "curse_web", .col = .b, .col2 = .c, .k = 1.14, .a = 0.76, .toon = true, .ramp = .strike },
+                .{ .what = .fissure, .at = 0.0, .r = 4.9, .dur = 0.42, .col = .b, .k = 1.16, .a = 0.74 },
+                .{ .what = .stamp, .at = 0.0, .radial = true, .count = 16, .ring_r_mul = 0.96, .r = 0.38, .dur = 0.26, .tex = "curse_hit", .col = .b, .col2 = .c, .k = 1.22, .a = 0.84, .toon = true, .ramp = .strike },
+                .{ .what = .stamp, .at = 0.03, .dk = .disc, .r = 0.0, .r_mul = 0.96, .dur = 1.68, .col = .d, .a = 0.42, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .at = 0.03, .r = 0.0, .r_mul = 0.98, .dur = 1.68, .tex = "curse_seal", .col = .b, .col2 = .b, .k = 0.90, .a = 0.54, .toon = true, .ramp = .strike, .spin = 0.05 },
+                .{ .what = .shell, .at = 0.02, .shell_kind = .pillar, .pt = .ground, .r = 0.95, .h = 2.0, .dur = 0.28, .tex = "tantrum_burst", .col = .b, .col2 = .c, .k = 1.05, .a = 0.60, .toon = true, .spin = 2.8, .ramp = .strike },
+                .{ .what = .flash, .at = 0.02, .pt = .ground, .up = 0.7, .r = 1.65, .dur = 0.16, .col = .c, .k = 1.06, .a = 0.56 },
+                .{ .what = .shock, .at = 0.02, .r = 0.0, .r_mul = 1.0, .dur = 0.30, .col = .b, .k = 1.04, .a = 0.52 },
+                .{ .what = .stamp, .at = 0.04, .radial = true, .count = 16, .ring_r_mul = 0.96, .r = 0.34, .dur = 1.70, .rot_rel = 1.5708, .tex = "curse_glyph", .col = .b, .col2 = .b, .k = 1.15, .a = 0.88, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .at = 0.02, .pk = .smoke, .count = 14, .jitter = 1.4, .speed = .{ 1.1, 2.6 }, .up_vel = 1.2, .life = .{ 0.45, 0.85 }, .s0 = 0.44, .s1 = 0.88, .add = 0, .tex = "tantrum_dust", .col = .b, .col2 = .d, .k = 0.92, .a = 0.50, .ramp = .smoke },
+                .{ .what = .light, .at = 0.02, .pt = .ground, .up = 1.4, .r = 8.5, .dur = 0.65, .col = .b, .k = 1.18 },
+            },
+            .on_hit = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 0.62, .h = 0.32, .tilt = 0.38, .spin = 2.0, .dur = 1.50, .tex = "bandage_wrap", .col = .b, .col2 = .b, .k = 1.18, .a = 0.92, .toon = true, .ramp = .strike },
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 0.62, .h = 0.30, .tilt = -0.40, .spin = -1.8, .dur = 1.50, .tex = "bandage_wrap", .col = .b, .col2 = .b, .k = 1.14, .a = 0.86, .toon = true, .ramp = .strike },
+                .{ .what = .sprite, .pt = .chest, .r = 0.62, .dur = 0.20, .tex = "curse_hit", .col = .b, .col2 = .c, .k = 1.14, .a = 0.78, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 0.50, .dur = 0.16, .col = .b, .k = 1.12, .a = 0.64 },
             },
         },
     },
-    .hit = .{ .tex = "curse_hit", .slash_tex = "bandage_wrap", .scale = 1.10, .toon = true, .col = .b },
+    .hit = .{ .tex = "tantrum_glint", .slash_tex = "bandage_slash", .scale = 0.62, .toon = true, .col = .b },
 }
