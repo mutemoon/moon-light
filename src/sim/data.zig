@@ -4,6 +4,7 @@ const style = @import("../style.zig");
 const map = @import("map.zig");
 const hero_data = @import("data_heroes.zig");
 const item_data = @import("data_items.zig");
+const hero_reg = @import("heroes/registry.zig");
 
 pub const DamageType = enum { physical, magic, true_damage };
 
@@ -63,9 +64,26 @@ pub const Style = enum {
     soot_q, soot_w, soot_e, soot_r,
     storm_q, storm_w, storm_e, storm_r,
     brawl_q, brawl_w, brawl_e, brawl_r,
+    arc_slash, bolt_magic, bolt_phys, zone_magic, zone_phys, dash_strike, buff_shield, buff_haste, wall_field, summon_cast, ult_burst, ult_control,
 };
 
-pub const Cc = enum { none, slow, root, stun };
+pub const Cc = enum {
+    none,
+    slow,
+    root,
+    grounded,
+    silence,
+    disarm,
+    blind,
+    stun,
+    knockup,
+    fear,
+    charm,
+    taunt,
+    suppress,
+    stasis,
+    polymorph,
+};
 
 pub const Ability = struct {
     name: []const u8,
@@ -112,9 +130,45 @@ pub const Ability = struct {
     }
 };
 
-pub const HeroKind = enum(u8) { warden, ash, pyre, shard, glint, plume, cord, grit, soot, storm, brawl };
+pub const core_hero_count: usize = 11;
+
+pub const HeroKind = enum(u8) {
+    warden, ash, pyre, shard, glint, plume, cord, grit, soot, storm, brawl,
+    // Wave 1
+    ahri, yasuo, mel, sylas, viego, jayce, elise, nidalee, gnar, hwei, aphelios, zed, orianna, gangplank, braum, samira,
+    // Wave 2
+    ashe, caitlyn, corki, draven, ezreal, graves, jhin, jinx, kaisa, kalista, lucian, missfortune, nilah, quinn, sivir, smolder, tristana,
+    // Wave 3
+    twitch, varus, vayne, xayah, zeri, akali, akshan, diana, ekko, evelynn, fizz, katarina, khazix, leblanc, naafiri, pyke, qiyana,
+    // Wave 4
+    rengar, shaco, talon, yone, anivia, annie, aurora, brand, cassiopeia, heimerdinger, kennen, lissandra, lux, malzahar, neeko, ryze, syndra,
+    // Wave 5
+    taliyah, teemo, twisted_fate, veigar, velkoz, vex, viktor, vladimir, xerath, ziggs, zoe, zyra, swain, rumble, fiddlesticks, ivern, bard,
+    // Wave 6
+    alistar, blitzcrank, janna, karma, leona, lulu, milio, morgana, nami, nautilus, rakan, rell, renata, senna, seraphine, sona, soraka,
+    // Wave 7
+    tahm_kench, taric, thresh, yuumi, zilean, amumu, galio, maokai, nunu, ornn, rammus, sejuani, shen, sion, skarner, zac,
+    // Wave 8
+    drmundo, garen, gragas, gwen, illaoi, jarvan, jax, kayle, kled, nasus, olaf, pantheon, renekton, singed, trundle, tryndamere,
+    // Wave 9
+    belveth, briar, hecarim, kayn, kindred, leesin, masteryi, nocturne, reksai, shyvana, udyr, urgot, vi, warwick, wukong, yorick,
+};
+
+pub const ResourceKind = enum(u8) { mana, none, energy, fury, heat, flow, ferocity, ammo };
 
 pub const hero_count = std.enums.values(HeroKind).len;
+
+comptime {
+    std.debug.assert(style.hero_hues.len == hero_count);
+    std.debug.assert(style.hero_model_pals.len == hero_count);
+}
+
+/// Stat and basic-attack overrides active while in alternate form (`spell.form == 1`).
+pub const FormMod = struct {
+    range_delta: f32 = 0,
+    proj_speed: f32 = 0,
+    stats: Stats = .{},
+};
 
 pub const HeroDef = struct {
     name: []const u8,
@@ -125,21 +179,39 @@ pub const HeroDef = struct {
     base: Stats,
     per: Stats,
     projectile_speed: f32, // 0 = melee
-    color: [3]f32,
+    attack_windup_pct: f32 = 0.22,
+    color: [3]f32 = style.moon,
     abilities: [4]Ability,
+    alt_abilities: ?[4]Ability = null,
+    alt_form: ?FormMod = null,
+    visual_base: HeroKind = .ash,
+    resource: ResourceKind = .mana,
+    ammo_max: u8 = 0,
+    reload_time: f32 = 0,
     skill_order: [3]u8, // bot max order for Q/W/E
     build: []const ItemId,
 };
+
+pub fn visualBase(k: HeroKind) HeroKind {
+    return if (@intFromEnum(k) < core_hero_count) k else hero(k).visual_base;
+}
 
 pub fn hero(k: HeroKind) *const HeroDef {
     return &heroes[@backingInt(k)];
 }
 
 const heroes = blk: {
-    var t = hero_data.raw_heroes;
-    for (&t, style.hue) |*h, hue| {
+    @setEvalBranchQuota(250000);
+    var t: [hero_count]HeroDef = undefined;
+    for (hero_data.raw_heroes, 0..) |hd, i| t[i] = hd;
+    for (hero_reg.entries, 0..) |M, ri| t[core_hero_count + ri] = M.def;
+    for (&t, 0..) |*h, i| {
+        const hue = style.heroHue(i);
         h.color = hue;
         for (&h.abilities) |*a| a.color = hue;
+        if (h.alt_abilities) |*alt| for (alt) |*a| {
+            a.color = hue;
+        };
     }
     break :blk t;
 };
@@ -164,6 +236,7 @@ pub const UnitKind = enum {
     melee,
     ranged,
     siege,
+    summon,
     tower,
     core,
     barracks,

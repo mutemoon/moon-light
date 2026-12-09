@@ -15,7 +15,7 @@ zig build look -- <主题>             # 出图 zig-out/look/<主题>.png 并打
    主题: replay:文件 road lan net:IP:端口/房间码 lobby:网址|邮箱|密码（都需开着服务器） smoke map tower props glow ui train bench hero:K anim:K walk:K lineup fx:K cast:K:A|Q|W|E|R hit:K metrics:K camps   K=warden
 zig build plan                       # 地图平面 → zig-out/look/plan.png（地图只改 src/sim/moon.map）
 zig build sketch | vfxtex -- [英雄]   # 剪影方案 sketch.png | 程序特效贴图接触表 vfxtex_<英雄>.png（studio 按 V 浏览）
-zig build sim -- 40 60 warden        # 无头对局：平衡与崩溃；simbench -- 8 100000 测吞吐，-- 1 1 verify 出确定性摘要
+zig build sim -- 40 60 warden        # 无头对局：平衡与崩溃；simbench -- 8 100000 测吞吐，-- 1 1 verify 出确定性摘要，-- 8 0 - roster 出全英雄摘要（逐局，diff 找变的英雄）
 zig build sfx -- 120 420             # 音效表 + 听到的一段对局 → zig-out/sfx/*.wav
 zig build net -- bench               # 协议工具：fingerprint|record|verify|bench|soak，末行 JSON
 zig build proto                      # src/net/api.zig → web/proto/gen.ts
@@ -116,7 +116,7 @@ zig build proto                      # src/net/api.zig → web/proto/gen.ts
 | docs/art.md | 动任何画面 |
 | docs/heroes.md / jungle.md | 动英雄或玩法（只读对应一节）/ 动野区、野怪、buff |
 | docs/standard.md | 英雄验收条目与审阅流程 |
-| docs/arch.md | 动渲染/ECS/构建 |
+| docs/arch.md / sim-layers.md | 动渲染/ECS/构建 / 动 src/sim 的模块划分或 import |
 | docs/net-arch.md / web.md | 动 src/net、服务器、数据库、CI / 动 web/ 或控制面 |
 | docs/rl.md | 动 src/rl、python/、强化学习训练 |
 | docs/symbols.md | 找声明的文件与行号（`zig build symbols` 生成，`check` 校验不过期） |

@@ -49,6 +49,7 @@ pub fn createSwapchain(r: *Renderer) !void {
         present_mode = c.VK_PRESENT_MODE_MAILBOX_KHR;
         break;
     };
+    r.fifo = (present_mode == c.VK_PRESENT_MODE_FIFO_KHR);
     const old = r.swapchain;
     const ci: c.VkSwapchainCreateInfoKHR = .{
         .sType = c.VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,

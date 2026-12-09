@@ -1,0 +1,196 @@
+.{
+    .primary = .orange_fire,
+    .accent = .sunlight,
+    .textures = .{
+        .{ .name = "fuse_star", .toon = true, .layers = .{
+            .{ .prim = .{ .star_glyph = .{ .points = 5, .inner = 0.18, .outer = 0.92, .halo = 0.60 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 9, .long = 0.90, .short = 0.42, .jag = 0.45 } }, .op = .add, .rot = 0.2, .weight = 0.52 },
+        } },
+        .{ .name = "bomb_shell", .toon = true, .layers = .{
+            .{ .prim = .{ .crosshair = .{ .ring_r = 0.78, .gap = 0.16, .ticks = 6, .thick = 0.042 } } },
+            .{ .prim = .{ .smoke = .{ .grow = 0.50, .warp = 0.56, .lumps = 4, .thin = 0.62, .rise = 0.28 } }, .op = .add, .weight = 0.48 },
+        } },
+        .{ .name = "satchel_ring", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.052, .breaks = 0.16, .ticks = 10, .tick_len = 0.14 } } },
+            .{ .prim = .{ .crosshair = .{ .ring_r = 0.74, .gap = 0.18, .ticks = 4, .thick = 0.036 } }, .op = .max, .weight = 0.82 },
+        } },
+        .{ .name = "satchel_pack", .toon = true, .layers = .{
+            .{ .prim = .{ .gear_cog = .{ .teeth = 8, .outer = 0.78, .inner = 0.46, .bore = 0.04 } } },
+            .{ .prim = .{ .crosshair = .{ .ring_r = 0.70, .gap = 0.12, .ticks = 4, .thick = 0.052 } }, .op = .add, .weight = 0.80 },
+        } },
+        .{ .name = "mine_pod", .toon = true, .layers = .{
+            .{ .prim = .{ .gear_cog = .{ .teeth = 10, .outer = 0.86, .inner = 0.44, .bore = 0.14 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.76, .short = 0.34, .core = 0.42, .jag = 0.25 } }, .op = .add, .weight = 0.58 },
+        } },
+        .{ .name = "blast_crater", .toon = true, .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 6.8, .radial = 9, .web = 0.72, .width = 0.028, .reach = 0.95 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 7, .long = 0.88, .short = 0.40, .core = 0.36 } }, .op = .add, .weight = 0.50 },
+        } },
+        .{ .name = "mine_veil", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 6, .crack_w = 0.04, .streaks = 10, .base = 0.60, .film = 0.20 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.24, .outer = 0.80, .halo = 0.45 } }, .op = .add, .weight = 0.44 },
+        } },
+        .{ .name = "mega_sigil", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 12, .long = 0.96, .short = 0.48, .width = 0.08, .jag = 0.36 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.052, .breaks = 0.22, .ticks = 12, .inner = 0.50 } }, .op = .max, .weight = 0.85 },
+        } },
+        .{ .name = "inferno_mushroom", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 5, .ny = 3, .sharp = 1.9, .width = 0.08 } } },
+            .{ .prim = .{ .veil = .{ .cells = 0, .streaks = 9, .base = 0.78, .film = 0.45 } }, .op = .max, .weight = 0.70 },
+        } },
+        .{ .name = "soot_cloud", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 4, .ny = 3, .sharp = 1.6, .width = 0.14 } } },
+            .{ .prim = .{ .veil = .{ .cells = 0, .streaks = 7, .base = 0.80, .film = 0.55 } }, .op = .max, .weight = 0.75 },
+        } },
+        .{ .name = "blast_smoke", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 6, .ny = 4, .sharp = 2.1, .width = 0.06 } } },
+        } },
+        .{ .name = "soot_plumes", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.66, .warp = 0.72, .lumps = 5, .thin = 0.60, .rise = 0.30 } } },
+        } },
+        .{ .name = "shrapnel_bits", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 5, .sharp = 0.82, .chip = 0.36, .long = 1.24 } } },
+        } },
+        .{ .name = "ember_bursts", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.94, .short = 0.42, .width = 0.08, .jag = 0.38 } } },
+        } },
+        .{ .name = "kaboom_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.94, .short = 0.46, .jag = 0.48 } } },
+            .{ .prim = .{ .crack = .{ .scale = 5.0, .radial = 6, .web = 0.60 } }, .op = .add, .weight = 0.54 },
+        } },
+    },
+    .signature = .{},
+    .skills = .{
+        // Q: 弹跳炸弹 (Bouncing Bomb) — arcing dark bomb with glowing fuse -> bounce ground flashes -> fiery soot explosion
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.44, .dur = 0.16, .col = .a, .a = 0.78, .k = 1.12 },
+                .{ .what = .sprite, .pt = .grip, .r = 0.46, .dur = 0.18, .tex = "fuse_star", .col = .a, .col2 = .c, .a = 0.82, .k = 1.14, .toon = true },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .spark, .pt = .grip, .fwd = 0.4, .count = 8, .speed = .{ 2.2, 4.8 }, .jitter = 0.28, .s0 = 0.18, .s1 = 0.06, .tex = "ember_bursts", .pal = .gold, .col2 = .a, .k = 1.18, .a = 0.88 },
+            },
+            .proj = .{ .tex = "bomb_shell", .shell_kind = .sphere, .r = 0.44, .h = 0.44, .spin = 7.5, .dark_core = true, .toon = true, .distort = false, .col = .a, .col2 = .b, .k = 1.28, .a = 0.96, .trail_strip = false, .emit_pk = .spark, .emit_tex = "ember_bursts" },
+            .area = .{
+                // variant 1: bounce ground contact flash + shock + sparks + puff
+                .{ .when_variant = 1, .what = .flash, .pt = .ground, .up = 0.45, .r = 0.45, .dur = 0.12, .pal = .gold, .a = 0.90, .k = 1.24 },
+                .{ .when_variant = 1, .what = .shock, .r = 0.72, .dur = 0.16, .pal = .gold, .a = 0.78, .k = 1.16 },
+                .{ .when_variant = 1, .what = .emit, .pk = .spark, .radial = true, .count = 8, .speed = .{ 1.8, 3.8 }, .up_vel = 2.2, .grav = 4.5, .jitter = 0.22, .s0 = 0.18, .s1 = 0.06, .tex = "ember_bursts", .pal = .gold, .col2 = .a, .a = 0.88, .k = 1.18 },
+                .{ .when_variant = 1, .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .count = 5, .speed = .{ 0.8, 1.8 }, .up_vel = 1.2, .s0 = 0.24, .s1 = 0.46, .add = 0, .tex = "soot_plumes", .col = .d, .col2 = .d, .a = 0.74, .k = 0.62, .ramp = .smoke },
+                // variant 0: final detonation (sim_r = 1.50m)
+                .{ .when_variant = 0, .what = .flash, .pt = .ground, .up = 0.95, .r = 0.95, .dur = 0.16, .pal = .gold, .a = 0.94, .k = 1.26 },
+                .{ .when_variant = 0, .what = .stamp, .dk = .disc, .r = 0.0, .r_mul = 0.95, .dur = 0.18, .pal = .gold, .a = 0.78, .add = 1, .ramp = .bloom, .height = 0.06 },
+                .{ .when_variant = 0, .what = .stamp, .dk = .disc, .r = 0.0, .r_mul = 0.95, .dur = 0.65, .col = .d, .a = 0.60, .add = 0, .height = 0.05 },
+                .{ .when_variant = 0, .what = .stamp, .at = 0.02, .r = 0.0, .r_mul = 0.86, .dur = 0.50, .tex = "blast_crater", .col = .b, .col2 = .d, .a = 0.56, .k = 0.85, .toon = true, .ramp = .mark },
+                .{ .when_variant = 0, .what = .sprite, .pt = .ground, .up = 0.65, .r = 1.35, .dur = 0.22, .tex = "ember_bursts", .pal = .gold, .col2 = .a, .a = 0.90, .k = 1.24, .toon = true, .ramp = .bloom },
+                .{ .when_variant = 0, .what = .shock, .at = 0.02, .r = 0.0, .r_mul = 1.10, .dur = 0.26, .col = .a, .a = 0.82, .k = 1.16 },
+                .{ .when_variant = 0, .what = .emit, .at = 0.02, .pk = .flame, .radial = true, .count = 14, .speed = .{ 2.8, 6.0 }, .up_vel = 2.4, .grav = 4.0, .jitter = 0.35, .s0 = 0.30, .s1 = 0.10, .tex = "ember_bursts", .pal = .gold, .col2 = .a, .a = 0.90, .k = 1.20, .ramp = .ember },
+                .{ .when_variant = 0, .what = .emit, .at = 0.04, .pk = .smoke, .radial = true, .count = 12, .speed = .{ 1.2, 3.0 }, .up_vel = 1.8, .jitter = 0.35, .s0 = 0.36, .s1 = 0.74, .add = 0, .tex = "soot_plumes", .col = .d, .col2 = .d, .a = 0.84, .k = 0.58, .ramp = .smoke },
+                .{ .when_variant = 0, .what = .light, .pt = .ground, .up = 0.6, .r = 4.8, .dur = 0.28, .col = .a, .k = 1.18 },
+            },
+            .on_hit = .{
+                .{ .what = .flash, .pt = .chest, .r = 0.75, .dur = 0.14, .pal = .gold, .k = 1.18, .a = 0.84 },
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .pt = .chest, .radial = true, .count = 8, .speed = .{ 2.4, 5.2 }, .s0 = 0.16, .s1 = 0.05, .tex = "ember_bursts", .col = .a, .col2 = .c, .k = 1.16, .a = 0.84 },
+            },
+        },
+        // W: 定点爆破 (Satchel Charge) — thrown red satchel -> crimson perimeter ring + satchel pod -> gold-soot blast & warm shrapnel knockback
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.40, .dur = 0.14, .col = .b, .a = 0.74, .k = 1.10 },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .spark, .pt = .grip, .fwd = 0.35, .count = 6, .speed = .{ 1.8, 3.8 }, .jitter = 0.25, .s0 = 0.16, .s1 = 0.06, .tex = "fuse_star", .col = .a, .col2 = .c, .k = 1.14, .a = 0.82 },
+            },
+            .proj = .{ .tex = "satchel_pack", .shell_kind = .dome, .r = 0.38, .h = 0.30, .spin = 4.5, .dark_core = true, .toon = true, .col = .b, .col2 = .a, .k = 1.25, .a = 0.96, .trail_strip = false, .emit_pk = .spark, .emit_tex = "ember_bursts" },
+            .field = .{ .tex = "satchel_pack", .shell_kind = null, .ground_tex = "", .ink_ground = false, .perimeter_ring = false, .center_shell = .dome, .center_r = 0.48, .center_h = 0.34, .center_tex = "satchel_pack", .spin = 1.2, .ink = true, .toon = true, .col = .b, .col2 = .a, .k = 1.28, .emit_tex = "ember_bursts", .emit_size = 0.20 },
+            .area = .{
+                // variant 1: satchel landing flash
+                .{ .when_variant = 1, .what = .flash, .pt = .ground, .up = 0.65, .r = 0.65, .dur = 0.15, .pal = .gold, .a = 0.88, .k = 1.22 },
+                .{ .when_variant = 1, .what = .stamp, .r = 0.75, .dur = 0.24, .tex = "satchel_ring", .col = .b, .col2 = .a, .a = 0.82, .k = 1.18, .toon = true, .ramp = .bloom },
+                // variant 0: satchel detonation (sim_r = 2.75m)
+                .{ .when_variant = 0, .what = .flash, .pt = .ground, .up = 1.45, .r = 1.45, .dur = 0.18, .pal = .gold, .a = 0.94, .k = 1.28 },
+                .{ .when_variant = 0, .what = .stamp, .dk = .disc, .r = 0.0, .r_mul = 0.92, .dur = 0.20, .pal = .gold, .a = 0.82, .add = 1, .ramp = .bloom, .height = 0.06 },
+                .{ .when_variant = 0, .what = .stamp, .dk = .disc, .r = 0.0, .r_mul = 0.95, .dur = 0.70, .col = .d, .a = 0.62, .add = 0, .height = 0.05 },
+                .{ .when_variant = 0, .what = .stamp, .at = 0.02, .r = 0.0, .r_mul = 0.85, .dur = 0.55, .tex = "blast_crater", .col = .b, .col2 = .d, .a = 0.56, .k = 0.84, .toon = true, .ramp = .mark },
+                .{ .when_variant = 0, .what = .sprite, .pt = .ground, .up = 1.10, .r = 2.15, .dur = 0.26, .tex = "ember_bursts", .pal = .gold, .col2 = .a, .a = 0.90, .k = 1.26, .toon = true, .ramp = .bloom },
+                .{ .when_variant = 0, .what = .shock, .at = 0.02, .r = 0.0, .r_mul = 1.08, .dur = 0.34, .pal = .orange_fire, .a = 0.84, .k = 1.18, .shake = 0.32 },
+                .{ .when_variant = 0, .what = .emit, .at = 0.02, .pk = .flame, .radial = true, .count = 16, .speed = .{ 3.0, 6.5 }, .up_vel = 2.4, .jitter = 0.6, .s0 = 0.34, .s1 = 0.12, .tex = "ember_bursts", .pal = .gold, .col2 = .a, .a = 0.90, .k = 1.22, .ramp = .ember },
+                .{ .when_variant = 0, .what = .emit, .at = 0.03, .pk = .smoke, .radial = true, .count = 18, .speed = .{ 1.5, 4.0 }, .up_vel = 2.2, .jitter = 0.7, .s0 = 0.45, .s1 = 0.88, .add = 0, .tex = "soot_plumes", .col = .d, .pal2 = .sand, .a = 0.84, .k = 0.64, .ramp = .smoke },
+                .{ .when_variant = 0, .what = .emit, .at = 0.03, .pk = .sliver, .radial = true, .count = 12, .speed = .{ 3.5, 6.8 }, .up_vel = 1.8, .grav = 5.0, .jitter = 0.5, .s0 = 0.22, .s1 = 0.08, .tex = "shrapnel_bits", .pal = .sand, .col2 = .a, .a = 0.80, .k = 1.15 },
+                .{ .when_variant = 0, .what = .light, .pt = .ground, .up = 0.8, .r = 6.2, .dur = 0.34, .col = .a, .k = 1.22 },
+            },
+            .on_hit = .{
+                .{ .what = .flash, .pt = .chest, .r = 0.75, .dur = 0.14, .pal = .gold, .k = 1.20, .a = 0.84 },
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .pt = .chest, .radial = true, .count = 8, .speed = .{ 2.6, 5.4 }, .s0 = 0.18, .s1 = 0.06, .tex = "ember_bursts", .pal = .gold, .col2 = .a, .k = 1.18, .a = 0.84 },
+            },
+        },
+        // E: 海克斯爆破雷区 (Hexplosive Minefield) — thrown bomb bundle -> central scatter flash -> 11 small glowing mines -> crisp per-mine puffs
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.42, .dur = 0.16, .col = .a, .a = 0.74, .k = 1.10 },
+            },
+            .release = .{
+                .{ .what = .flecks, .pt = .grip, .fwd = 0.4, .count = 8, .speed = .{ 2.4, 5.0 }, .col = .a, .k = 1.12 },
+            },
+            .proj = .{ .tex = "mine_pod", .shell_kind = .sphere, .r = 0.38, .h = 0.38, .spin = 5.5, .dark_core = true, .toon = true, .col = .a, .col2 = .b, .k = 1.24, .a = 0.96, .trail_strip = false, .emit_pk = .spark, .emit_tex = "ember_bursts" },
+            .field = .{ .tex = "mine_pod", .shell_kind = null, .ground_tex = "", .ink_ground = false, .perimeter_ring = false, .center_shell = .dome, .center_r = 0.25, .center_h = 0.24, .center_tex = "mine_pod", .center_dark_core = true, .spin = 0.5, .ink = true, .toon = true, .col = .a, .col2 = .b, .k = 1.18 },
+            .area = .{
+                // variant 1: central bundle burst scattering 11 mines (sim_r = 2.50m)
+                .{ .when_variant = 1, .what = .flash, .pt = .ground, .up = 0.80, .r = 0.80, .dur = 0.18, .pal = .gold, .a = 0.92, .k = 1.25 },
+                .{ .when_variant = 1, .what = .stamp, .dk = .disc, .r = 0.0, .r_mul = 0.58, .dur = 0.20, .pal = .gold, .a = 0.82, .add = 1, .ramp = .bloom, .height = 0.06 },
+                .{ .when_variant = 1, .what = .shock, .r = 0.0, .r_mul = 0.72, .dur = 0.22, .pal = .orange_fire, .a = 0.80, .k = 1.16 },
+                .{ .when_variant = 1, .what = .emit, .pk = .sliver, .radial = true, .count = 11, .speed = .{ 3.8, 6.2 }, .up_vel = 2.4, .grav = 7.5, .s0 = 0.22, .s1 = 0.16, .tex = "mine_pod", .col = .d, .col2 = .a, .a = 0.88, .k = 1.10 },
+                .{ .when_variant = 1, .what = .emit, .at = 0.02, .pk = .flame, .radial = true, .count = 12, .speed = .{ 2.4, 5.2 }, .up_vel = 1.6, .s0 = 0.24, .s1 = 0.08, .tex = "ember_bursts", .pal = .gold, .col2 = .a, .a = 0.84, .k = 1.18, .ramp = .ember },
+                // variant 0: single mine trigger explosion (sim_r = 0.70m)
+                .{ .when_variant = 0, .what = .flash, .pt = .ground, .up = 0.55, .r = 0.55, .dur = 0.14, .pal = .gold, .a = 0.88, .k = 1.22 },
+                .{ .when_variant = 0, .what = .stamp, .dk = .disc, .r = 0.15, .r_mul = 0.80, .dur = 0.45, .col = .d, .a = 0.54, .add = 0, .height = 0.05 },
+                .{ .when_variant = 0, .what = .stamp, .at = 0.01, .r = 0.15, .r_mul = 0.76, .dur = 0.40, .tex = "blast_crater", .col = .b, .col2 = .d, .a = 0.52, .k = 0.85, .toon = true, .ramp = .mark },
+                .{ .when_variant = 0, .what = .emit, .at = 0.01, .pk = .flame, .radial = true, .count = 8, .speed = .{ 1.8, 4.2 }, .up_vel = 1.8, .s0 = 0.22, .s1 = 0.08, .tex = "ember_bursts", .pal = .gold, .col2 = .a, .a = 0.84, .k = 1.16, .ramp = .ember },
+                .{ .when_variant = 0, .what = .emit, .at = 0.03, .pk = .smoke, .radial = true, .count = 6, .speed = .{ 0.9, 2.2 }, .up_vel = 1.4, .s0 = 0.24, .s1 = 0.48, .add = 0, .tex = "soot_plumes", .col = .d, .col2 = .d, .a = 0.74, .k = 0.60, .ramp = .smoke },
+            },
+            .on_hit = .{
+                .{ .what = .flash, .pt = .chest, .r = 0.60, .dur = 0.12, .pal = .gold, .k = 1.14, .a = 0.80 },
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .pt = .chest, .radial = true, .count = 6, .speed = .{ 1.8, 3.8 }, .s0 = 0.14, .s1 = 0.05, .tex = "ember_bursts", .col = .a, .col2 = .c, .k = 1.12, .a = 0.80 },
+            },
+        },
+        // R: 科学的地狱炮弹 (Mega Inferno Bomb) — overhead heft -> sky launch jet -> plunging mega bomb -> golden blast & billowing soot mushroom
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .head, .up = 0.3, .r = 0.65, .dur = 0.22, .col = .b, .a = 0.82, .k = 1.15 },
+                .{ .what = .sprite, .pt = .head, .up = 0.4, .r = 0.72, .dur = 0.25, .tex = "fuse_star", .col = .a, .col2 = .c, .a = 0.86, .k = 1.18, .toon = true, .ramp = .bloom },
+            },
+            .release = .{
+                .{ .what = .flash, .pt = .grip, .up = 0.8, .r = 0.85, .dur = 0.16, .pal = .gold, .a = 0.90, .k = 1.24 },
+                .{ .what = .shock, .at = 0.02, .pt = .ground, .r = 1.65, .dur = 0.24, .col = .a, .a = 0.78, .k = 1.14, .shake = 0.20 },
+                .{ .what = .emit, .at = 0.01, .pk = .flame, .pt = .grip, .count = 14, .up_vel = 5.8, .jitter = 0.35, .speed = .{ 2.0, 4.8 }, .s0 = 0.34, .s1 = 0.14, .tex = "ember_bursts", .pal = .gold, .col2 = .a, .a = 0.88, .k = 1.22, .ramp = .ember },
+                .{ .what = .emit, .at = 0.03, .pk = .smoke, .pt = .grip, .count = 10, .up_vel = 3.8, .jitter = 0.40, .speed = .{ 1.2, 3.0 }, .s0 = 0.36, .s1 = 0.68, .add = 0, .tex = "soot_plumes", .col = .d, .col2 = .d, .a = 0.76, .k = 0.62, .ramp = .smoke },
+            },
+            .proj = .{ .tex = "bomb_shell", .shell_kind = .sphere, .r = 0.82, .h = 0.82, .spin = 5.0, .dark_core = true, .toon = true, .distort = false, .col = .a, .col2 = .b, .k = 1.32, .a = 0.98, .trail_strip = false, .emit_pk = .flame, .emit_tex = "ember_bursts" },
+            .area = .{
+                .{ .what = .flash, .pt = .ground, .up = 2.5, .r = 2.4, .dur = 0.20, .pal = .gold, .a = 0.96, .k = 1.32 },
+                .{ .what = .stamp, .dk = .disc, .r = 0.0, .r_mul = 0.98, .dur = 0.24, .pal = .gold, .a = 0.88, .add = 1, .ramp = .bloom, .height = 0.06 },
+                .{ .what = .stamp, .at = 0.01, .dk = .disc, .r = 0.0, .r_mul = 0.56, .dur = 0.36, .pal = .gold, .pal2 = .flame, .a = 0.84, .add = 1, .ramp = .bloom, .height = 0.07 },
+                .{ .when_variant = 0, .what = .stamp, .dk = .disc, .r = 0.0, .r_mul = 0.98, .dur = 1.35, .col = .d, .a = 0.72, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .at = 0.04, .r = 0.0, .r_mul = 0.82, .dur = 1.30, .tex = "blast_crater", .col = .b, .col2 = .d, .a = 0.70, .k = 0.85, .toon = true, .ramp = .mark, .height = 0.06 },
+                // Phase 1: blazing orange-gold mushroom fireball
+                .{ .what = .shell, .at = 0.01, .shell_kind = .pillar, .r = 0.0, .r_mul = 0.38, .h = 4.5, .dur = 0.44, .tex = "inferno_mushroom", .distort = true, .ink = false, .toon = true, .pal = .gold, .pal2 = .flame, .a = 0.92, .k = 1.30, .s0 = 0.35, .ramp = .bloom, .shake = 0.52 },
+                .{ .what = .shell, .at = 0.02, .shell_kind = .dome, .pt = .ground, .up = 1.8, .r = 0.0, .r_mul = 0.72, .h = 2.8, .dur = 0.48, .tex = "inferno_mushroom", .distort = true, .ink = false, .toon = true, .pal = .gold, .pal2 = .flame, .a = 0.90, .k = 1.28, .s0 = 0.30, .ramp = .bloom },
+                .{ .what = .shell, .at = 0.02, .shell_kind = .sphere, .radial = true, .count = 6, .up = 2.0, .ring_r_mul = 0.42, .r = 0.0, .r_mul = 0.35, .dur = 0.46, .tex = "soot_cloud", .distort = false, .ink = false, .toon = true, .pal = .orange_fire, .pal2 = .flame, .a = 0.88, .k = 1.22, .s0 = 0.28, .ramp = .ember },
+                // Phase 2: billowing dark soot mushroom cloud
+                .{ .what = .shell, .at = 0.16, .shell_kind = .sphere, .radial = true, .count = 6, .up = 2.2, .ring_r_mul = 0.46, .r = 0.0, .r_mul = 0.44, .dur = 0.78, .tex = "soot_cloud", .dark_core = true, .toon = true, .col = .d, .col2 = .d, .k = 0.35, .rim = 0.18, .a = 0.92, .s0 = 0.45, .ramp = .smoke },
+                .{ .what = .shell, .at = 0.18, .shell_kind = .dome, .up = 2.2, .r = 0.0, .r_mul = 0.66, .h = 2.8, .dur = 0.82, .tex = "soot_cloud", .dark_core = true, .toon = true, .col = .d, .col2 = .d, .k = 0.35, .rim = 0.18, .a = 0.94, .s0 = 0.45, .ramp = .smoke },
+                .{ .what = .shock, .at = 0.02, .r = 0.0, .r_mul = 1.04, .dur = 0.40, .pal = .orange_fire, .a = 0.88, .k = 1.22, .shake = 0.45 },
+                .{ .what = .emit, .at = 0.02, .pk = .flame, .radial = true, .count = 24, .jitter = 1.6, .speed = .{ 3.2, 7.6 }, .up_vel = 3.2, .s0 = 0.45, .s1 = 0.18, .tex = "ember_bursts", .pal = .gold, .col2 = .b, .a = 0.90, .k = 1.24, .ramp = .ember },
+                .{ .what = .emit, .at = 0.08, .pk = .smoke, .radial = true, .count = 28, .jitter = 2.0, .speed = .{ 1.8, 5.2 }, .up_vel = 3.8, .life = .{ 0.75, 1.30 }, .s0 = 0.55, .s1 = 0.95, .add = 0, .tex = "soot_plumes", .col = .d, .col2 = .d, .a = 0.88, .k = 0.55, .ramp = .smoke },
+                .{ .what = .emit, .at = 0.22, .pk = .smoke, .radial = true, .count = 24, .jitter = 1.8, .speed = .{ 1.2, 3.8 }, .up_vel = 3.2, .life = .{ 0.85, 1.45 }, .s0 = 0.55, .s1 = 0.95, .add = 0, .tex = "soot_plumes", .col = .d, .col2 = .d, .a = 0.86, .k = 0.50, .ramp = .smoke },
+                .{ .what = .emit, .at = 0.05, .pk = .sliver, .radial = true, .count = 16, .jitter = 1.2, .speed = .{ 4.5, 9.0 }, .up_vel = 3.6, .grav = 6.0, .s0 = 0.28, .s1 = 0.12, .tex = "shrapnel_bits", .col = .d, .col2 = .a, .a = 0.84, .k = 1.10 },
+                .{ .what = .light, .pt = .ground, .up = 1.6, .r = 10.0, .dur = 0.55, .col = .a, .k = 1.28 },
+            },
+            .on_hit = .{
+                .{ .what = .flash, .pt = .chest, .r = 1.05, .dur = 0.16, .pal = .gold, .k = 1.24, .a = 0.88 },
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .pt = .chest, .radial = true, .count = 12, .speed = .{ 3.2, 6.8 }, .s0 = 0.22, .s1 = 0.08, .tex = "ember_bursts", .pal = .gold, .col2 = .b, .k = 1.20, .a = 0.86 },
+            },
+        },
+    },
+    .hit = .{ .tex = "kaboom_hit", .slash_tex = "fuse_star", .scale = 1.20, .toon = true, .col = .a },
+}

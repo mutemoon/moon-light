@@ -411,8 +411,9 @@ pub const Batch = struct {
         if (b.cfg.hero_pool_mask != 0) {
             var pool: [16]data.HeroKind = undefined;
             var k: usize = 0;
-            for (std.enums.values(data.HeroKind)) |hk| {
-                if ((b.cfg.hero_pool_mask & (@as(u16, 1) << @intCast(@intFromEnum(hk)))) != 0) {
+            for (0..data.core_hero_count) |hk_i| {
+                const hk: data.HeroKind = @enumFromInt(hk_i);
+                if ((b.cfg.hero_pool_mask & (@as(u16, 1) << @intCast(hk_i))) != 0) {
                     pool[k] = hk;
                     k += 1;
                 }
@@ -1239,10 +1240,10 @@ pub fn observeGame(g: *Game, structs: *const [2][struct_n]Entity, ag: *Agent, vi
         o.put(if (vis) ep.y / wf else 0);
         o.put(if (vis) frac(ehp.hp, ehp.max) else 0);
         o.put(@as(f32, @floatFromInt(eh.level)) / data.max_level);
-        for (std.enums.values(data.HeroKind)) |k| o.bit(eh.kind == k);
+        for (0..data.core_hero_count) |hk_i| o.bit(data.visualBase(eh.kind) == @as(data.HeroKind, @enumFromInt(hk_i)));
         o.put(@min(eh.respawn, 60) / 60);
         o.put(eh.total_gold / 20000);
-        o.pad(o.i + hero_f - 10 - data.hero_count);
+        o.pad(o.i + hero_f - 10 - data.core_hero_count);
     };
 
     // structures (positions are fixed: alive, health, open to damage, aiming at me)
@@ -1333,13 +1334,13 @@ pub fn observeGame(g: *Game, structs: *const [2][struct_n]Entity, ag: *Agent, vi
         } else o.pad(o.i + 2);
         if (g.w.get(e, .hero)) |eh| {
             o.put(@as(f32, @floatFromInt(eh.level)) / data.max_level);
-            for (std.enums.values(data.HeroKind)) |hk| o.bit(eh.kind == hk);
+            for (0..data.core_hero_count) |hk_i| o.bit(data.visualBase(eh.kind) == @as(data.HeroKind, @enumFromInt(hk_i)));
             o.bit(eh.cast.slot < 4);
             o.put(if (eh.cast.slot < 4) @as(f32, @floatFromInt(eh.cast.slot + 1)) / 4 else 0);
             o.put(@min(eh.cast.t, 1));
             o.bit(eh.recall > 0);
             o.bit(eh.kind == .ash and eh.kit.ash.phase != .none);
-        } else o.pad(o.i + 6 + data.hero_count);
+        } else o.pad(o.i + 6 + data.core_hero_count);
         const m_t = markTimerOn(h, e);
         const bleed_n: f32 = if (h.kind == .grit) @as(f32, @floatFromInt(kits.grit.bleedStacks(&h.kit.grit, e))) / 5.0 else 0;
         o.bit(m_t != null or bleed_n > 0);
@@ -1430,7 +1431,7 @@ pub fn observeGame(g: *Game, structs: *const [2][struct_n]Entity, ag: *Agent, vi
     std.debug.assert(o.i == off_combat + 16);
 
     // [1672..1720) (48): Self Extended + Arena
-    for (std.enums.values(data.HeroKind)) |hk| o.bit(h.kind == hk);
+    for (0..data.core_hero_count) |hk_i| o.bit(data.visualBase(h.kind) == @as(data.HeroKind, @enumFromInt(hk_i)));
     o.put(st.ap / 300);
     o.put(st.armor_pen);
     o.put(st.lethality / 60);

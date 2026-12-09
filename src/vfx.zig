@@ -55,6 +55,7 @@ pub const Tex = struct {
     layer: u16,
     grid: u8 = 1,
     variants: bool = false,
+    toon: bool = false,
     /// Detail scroll speed along the texture's x (uv per second).
     flow: f32 = 0,
     /// > 0 dissolves over the last `erode` of life; < 0 draws in over the first |erode|.
@@ -63,11 +64,13 @@ pub const Tex = struct {
     mask: f32 = -1,
     scroll: [2]f32 = .{ 0, 0 },
     mscale: f32 = 1,
+    distort: bool = false,
     pub fn pack(t: Tex) [4]f32 {
-        return .{ @floatFromInt(t.layer), @as(f32, @floatFromInt(t.grid)) + (if (t.variants) @as(f32, 16) else 0), t.flow, t.erode };
+        const y = @as(f32, @floatFromInt(t.grid)) + (if (t.variants) @as(f32, 16) else 0) + (if (t.toon) @as(f32, 32) else 0);
+        return .{ @floatFromInt(t.layer), y, t.flow, t.erode };
     }
     pub fn pack2(t: Tex) [4]f32 {
-        return .{ t.mask, t.scroll[0], t.scroll[1], t.mscale };
+        return .{ t.mask, t.scroll[0], t.scroll[1], if (t.distort) -@abs(t.mscale) else t.mscale };
     }
     /// `tex(W, .cleave, .{}).masked(tex(sh, .pan_flow, .{}), .{ .scroll = .{ 1.5, 0 }, .scale = 2 })`; the mask must tile.
     pub fn masked(t: Tex, m: Tex, o: MaskOpt) Tex {
@@ -75,10 +78,11 @@ pub const Tex = struct {
         r.mask = @floatFromInt(m.layer);
         r.scroll = o.scroll;
         r.mscale = o.scale;
+        r.distort = o.distort;
         return r;
     }
 };
-pub const MaskOpt = struct { scroll: [2]f32 = .{ 0, 0 }, scale: f32 = 1 };
+pub const MaskOpt = struct { scroll: [2]f32 = .{ 0, 0 }, scale: f32 = 1, distort: bool = false };
 pub const TexOpt = struct { flow: f32 = 0, erode: f32 = 0 };
 pub fn tex(comptime S: type, comptime t: S.T, o: TexOpt) Tex {
     const e = comptime @field(S.list, @tagName(t));
@@ -118,7 +122,7 @@ pub const ramp = struct {
     pub const ember: Ramp = .{ .keys = &.{ .{ .t = 0, .k = 1.2, .s = 0 }, .{ .t = 0.35, .k = 1.0, .h = 0.3, .s = 0.35 }, .{ .t = 0.8, .k = 0.6, .h = 0.85, .a = 0.7, .s = 0.8 }, .{ .t = 1, .k = 0.4, .h = 1, .a = 0 } } };
 };
 
-const Mark = struct {
+pub const Mark = struct {
     p: Vec2,
     r: f32,
     ry: f32,
@@ -182,6 +186,7 @@ pub const Emit = struct {
     alpha: f32 = 1,
     add: f32 = 1,
     stretch: f32 = 0,
+    rot: ?f32 = null,
     spin: f32 = 0,
     over: ?bool = null,
     tex: ?Tex = null,
@@ -189,6 +194,14 @@ pub const Emit = struct {
     ramp: ?*const Ramp = null,
 };
 
+const toM: f32 = 1.0 / map.unit_per_m;
+/// Sim units -> metres.
+pub fn wm(p: Vec2) Vec2 {
+    return p.mul(toM);
+}
+pub fn mm(x: f32) f32 {
+    return x * toM;
+}
 /// `h` metres above the floor (or the water) at `p`.
 pub fn at(p: Vec2, h: f32) Vec3 {
     return .init(p.x, h + @max(state.gy(p), map.terrain.water_level), -p.y);
@@ -285,8 +298,8 @@ pub const Vfx = struct {
                 .grav = e.grav,
                 .drag = e.drag,
                 .kind = e.kind,
-                .rot = v.rnd() * std.math.tau,
-                .spin = (v.rnd() - 0.5) * 2 * e.spin,
+                .rot = e.rot orelse (v.rnd() * std.math.tau),
+                .spin = if (e.rot != null) e.spin else (v.rnd() - 0.5) * 2 * e.spin,
                 .stretch = e.stretch,
                 .seed = v.rnd(),
                 .over = e.over orelse v.overlay,

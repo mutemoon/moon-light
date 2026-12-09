@@ -20,19 +20,19 @@ app.zig = 一帧；main.zig = 交互入口；look.zig = 出图入口（固定步
 | online.zig lobby.zig | 控制面会话（请求线程 + WebSocket 线程，状态整份拷给 UI）；大厅界面与文字输入 |
 | gamed_main.zig net_play.zig udp.zig | 真套接字两端，共用 udp；net/soak.zig 虚拟弱网 |
 | net/api.zig gen_ts.zig | 控制面契约与 TS 生成；`web/proto/runtime.ts` 解释生成表 |
-| sim/kits.zig | 招牌机制与状态 `comp.Hero.kit` |
-| sim/abilities.zig | `cast` 起手 → `castSystem` 前摇/打断/缓冲 → `resolve` 生效。bolt/zone/nova 是通用原语，暂无英雄使用 |
-| sim/combat.zig ai.zig movement.zig map.zig shop.zig | 见文件头 |
+| sim/kits.zig kit_api.zig heroes/registry.zig | 编译期 VTable 调度、`comp.Hero.kit` 与 160 英雄模块注册（见 `ability-arch.md`、`wiki/INDEX.md`） |
+| sim/abilities.zig spellbook.zig effect.zig field.zig projectile.zig | 施法/多形态/偷取/变身、空间查询/治疗/护盾/位移/CC、场域池与多模式弹道（`tests_matrix.zig` 全量验证） |
+| sim/combat.zig sight.zig ai.zig movement.zig map.zig shop.zig | 见文件头 |
 | assets.zig | 资产枚举；顺序 = sculpt/main.zig 的 `sculpts`；其后是地形块 |
 | skeleton.zig | 英雄 35 骨（含 8 片壳）；顶点格式；`pivots` 左右可不同；`vat` 缸的倾斜与碎片边界 |
 | sculpt/anatomy.zig | 人形公共件、面具；warden.zig 磐；props.zig 其余 |
 | anim.zig | 每实体动作状态、步态、布料弹簧；陶偶/塔/水晶姿势 |
 | gait.zig | 走路着地：步幅随速、着地脚不滑、骨盆随承重 |
 | rig.zig | 姿势结构、Clip、四肢 IK、手持物朝向、壳片轨道、挂点输出 |
-| clips_warden.zig | 磐的全部关键姿势；命中时刻编译期校验 |
 | metrics.zig | CPU 光栅化实测层级/大小/对称/细节，目标值在此 |
 | sketch.zig + sculpt/sketch_*.zig | 剪影阶段，不进引擎 |
-| recipes_warden.zig | 磐的特效，按动作帧触发 |
+| clips_warden.zig recipes_warden.zig | 磐的全部关键姿势（命中时刻编译期校验）；按动作帧触发的特效 |
+| vfx_zon_play.zig + vfx_zon_*.zig | `assets/vfx/*.zon` 播放器：play 对外入口；kit 状态池/调色 `Pal`/工具；beats 技能拍；live、unit 常驻与单位外观；proj、field、wall 弹道与场域 |
 | gfx/renderer.zig | 资源、帧循环与各通道 draw；Vulkan 1.3，4xMSAA，HDR+bloom，1 阴影图；少动 |
 | gfx/device.zig swapchain.zig | 实例、表面、物理/逻辑设备、校验层；交换链、HDR/MSAA/深度图、bloom 链尺寸 |
 | gfx/pipelines.zig sync.zig | 着色器模块与各通道管线（`pipeline()` 描述符）；布局屏障、拷贝、视口 |

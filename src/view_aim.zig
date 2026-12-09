@@ -151,6 +151,45 @@ fn drawSpecial(
             b.ring(p, range, 0.10, col, 0.50);
             b.ring(p.add(dir.mul(cl)), radius, 0.10, accent, 0.55);
         },
-        else => b.ring(p, radius, 0.10, col, 0.50),
+        .bolt_magic, .bolt_phys => {
+            const l = if (range > 0.1) range else 7.0;
+            const w = @max(radius, 0.55);
+            b.decalX(p.add(dir.mul(l * 0.5)), l * 0.5, w, col, 0.45, .strip, ang, 0, 0.06, 0, 0, 0);
+        },
+        .arc_slash, .cleave => {
+            if (range > radius * 1.1 and range > 0.5) {
+                b.decalX(p, range, range, col, 0.42, .cone, ang, @min(@max(radius, 0.45), 1.3), 0.06, 0, 0, 0);
+            } else {
+                const r = @max(radius, 2.2);
+                b.ring(p, r, 0.10, col, 0.55);
+            }
+        },
+        .dash_strike, .charge => {
+            const l = @max(range, 3.0);
+            const r = @max(radius, 0.9);
+            b.ring(p, l, 0.10, col, 0.50);
+            b.decalX(p.add(dir.mul(cl * 0.5)), @max(cl * 0.5, 0.5), @min(r, 0.9), col, 0.35, .strip, ang, 0, 0.06, 0, 0, 0);
+            b.ring(p.add(dir.mul(cl)), r, 0.10, accent, 0.55);
+        },
+        .zone_magic, .zone_phys, .ult_burst, .ult_control, .summon_cast => {
+            const r = @max(radius, 1.8);
+            if (range > radius * 1.1 and range > 0.5) {
+                b.ring(p, range, 0.10, col, 0.50);
+                b.decalX(p.add(dir.mul(cl)), r, r, accent, 0.36, .disc, 0, 0, 0.06, 0, 0, 0);
+                b.ring(p.add(dir.mul(cl)), r, 0.10, accent, 0.60);
+            } else {
+                b.ring(p, r, 0.12, accent, 0.60);
+            }
+        },
+        .wall_field => {
+            const r = @max(range, 4.0);
+            const hw = @max(radius, 2.0);
+            const perp = Vec2.init(-dir.y, dir.x);
+            const c = p.add(dir.mul(@min(d.len(), r)));
+            b.ring(p, r, 0.09, col, 0.45);
+            b.decalX(c, hw, 0.45, accent, 0.55, .strip, perp.angle(), 0, 0.06, 1, 0, 0);
+        },
+        .buff_shield, .buff_haste, .mend => b.ring(p, @max(radius, 1.6), 0.09, accent, 0.45),
+        else => b.ring(p, @max(radius, 2.0), 0.10, col, 0.50),
     }
 }

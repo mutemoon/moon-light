@@ -1,0 +1,182 @@
+.{
+    .primary = .orange_fire,
+    .accent = .amber,
+    .dash_afterimage = false,
+    .textures = .{
+        .{ .name = "spiked_shell", .toon = true, .layers = .{
+            .{ .prim = .{ .shuriken = .{ .blades = 6, .spin_blur = 0.42, .bore = 0.22, .span = 0.90 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 10, .long = 0.94, .short = 0.52, .width = 0.075, .jag = 0.22 } }, .op = .max, .rot = 0.26, .weight = 0.86 },
+        } },
+        .{ .name = "powerball_spin", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.44, .head = 0.25, .tail = 1.15, .fibres = 12, .ragged = 0.16 } } },
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 7, .ny = 3, .sharp = 1.8, .width = 0.12 } }, .op = .max, .weight = 0.62 },
+        } },
+        .{ .name = "carapace_solid", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 7, .crack_w = 0.032, .streaks = 8, .base = 0.55, .film = 0.98 } } },
+            .{ .prim = .{ .pan = .{ .kind = .grain, .nx = 8, .ny = 5, .sharp = 1.6, .width = 0.14 } }, .op = .max, .weight = 0.72 },
+        } },
+        .{ .name = "thorn_carapace", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 4.6, .radial = 8, .web = 0.90, .width = 0.022, .reach = 0.98 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 10, .long = 0.94, .short = 0.42, .width = 0.026, .jag = 0.22 } }, .op = .max, .weight = 0.40 },
+        } },
+        .{ .name = "taunt_snare", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.82, .w = 0.085, .breaks = 0.14, .ticks = 10, .tick_len = 0.14, .inner = 0.56 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.4, .width = 0.34, .hole = 0.45, .fibres = 10 } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "taunt_cross", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 4, .long = 0.98, .short = 0.16, .width = 0.050, .core = 0.22, .jag = 0.10 } } },
+        } },
+        .{ .name = "quake_crest", .toon = true, .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 5.4, .radial = 8, .web = 0.66, .width = 0.028, .reach = 0.96 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.055, .breaks = 0.20, .ticks = 12, .inner = 0.44 } }, .op = .max, .weight = 0.90 },
+        } },
+        .{ .name = "soaring_leap_streak", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.30, .head = 0.20, .tail = 1.75, .fibres = 12, .ragged = 0.26 } } },
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 8, .ny = 3, .sharp = 2.2, .width = 0.07 } }, .op = .add, .weight = 0.50 },
+        } },
+        .{ .name = "soaring_shock", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.062, .breaks = 0.14, .ticks = 16, .tick_len = 0.14 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.4, .width = 0.44, .hole = 0.22, .fibres = 14 } }, .op = .add, .weight = 0.48 },
+        } },
+        .{ .name = "tremor_crater", .toon = true, .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 5.8, .radial = 10, .web = 0.70, .width = 0.032, .reach = 0.98 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 10, .long = 0.94, .short = 0.48, .width = 0.08, .jag = 0.34 } }, .op = .add, .weight = 0.56 },
+        } },
+        .{ .name = "tremor_zone_ring", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.93, .w = 0.042, .breaks = 0.14, .ticks = 0, .inner = 0.0, .brush = 0.85 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.2, .breakup = 0.35, .wisps = 4 } }, .op = .add, .weight = 0.16 },
+        } },
+        .{ .name = "sand_smoke", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.60, .warp = 0.62, .lumps = 4, .thin = 0.66, .rise = 0.24 } } },
+        } },
+        .{ .name = "shell_spike", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.90, .chip = 0.26, .long = 1.24 } } },
+        } },
+        .{ .name = "sand_dust_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .grain, .nx = 9, .ny = 6, .sharp = 2.1, .width = 0.13 } } },
+        } },
+        .{ .name = "spike_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 9, .long = 0.95, .short = 0.46, .width = 0.09, .jag = 0.32 } } },
+            .{ .prim = .{ .shuriken = .{ .blades = 4, .spin_blur = 0.28, .bore = 0.18, .span = 0.78 } }, .op = .add, .rot = 0.35, .weight = 0.50 },
+        } },
+    },
+    .signature = .{},
+    .live_vfx = .{
+        // Q Powerball active (dyn.u[0] == 1): solid golden spiked wheel + dark green side hubs + ramped speed wind-wrap
+        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .hide_body = true, .pt = .ground, .shell_kind = .spiked_wheel, .ground_rest = true, .roll_speed = 11.5, .r = 0.72, .h = 0.82, .tex = "carapace_solid", .pal = .gold, .pal2 = .orange_fire, .k = 1.18, .a = 0.98, .ink = true, .toon = true, .spin = 0.0 },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .ground, .up = 0.26, .shell_kind = .sphere, .ground_rest = true, .roll_speed = 11.5, .r = 0.46, .h = 0.46, .tex = "carapace_solid", .pal = .venom, .pal2 = .orange_fire, .k = 0.68, .a = 0.96, .ink = true, .toon = true, .spin = 0.0 },
+        .{ .dyn_u_idx = 1, .dyn_u_val = 18, .dyn_u_ge = true, .pt = .ground, .up = 0.72, .shell_kind = .ring_band, .yaw_locked = true, .r = 0.96, .h = 0.46, .tilt = 1.5708, .tex = "powerball_spin", .mask = "sand_dust_mask", .distort = true, .pal = .gold, .pal2 = .orange_fire, .k = 1.32, .a = 0.86, .ink = false, .toon = true, .spin = 0.0 },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .ground, .up = 0.16, .fwd = -0.50, .r = 0.48, .tex = "sand_smoke", .emit_pk = .smoke, .emit_rate = 18, .emit_size = 0.24, .emit_speed = 1.8, .emit_up = 0.45, .emit_spread = 0.60, .pal = .orange_fire, .col2 = .d, .k = 0.88, .a = 0.40, .add = 0.0 },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .ground, .up = 0.44, .fwd = -0.45, .r = 0.46, .tex = "shell_spike", .emit_pk = .spark, .emit_rate = 28, .emit_size = 0.10, .emit_speed = 2.8, .emit_up = 1.0, .emit_stretch = 0.07, .pal = .gold, .pal2 = .venom, .k = 1.24, .a = 0.84 },
+        // W Defensive Ball Curl active (dyn.u[2] == 1): stationary crouched spiked carapace + fine red-orange thorny lattice cage
+        .{ .dyn_u_idx = 2, .dyn_u_val = 1, .hide_body = true, .pt = .ground, .shell_kind = .spiked_wheel, .ground_rest = true, .roll_speed = 0.0, .r = 0.66, .h = 0.90, .tex = "carapace_solid", .pal = .gold, .pal2 = .orange_fire, .k = 1.14, .a = 0.98, .ink = true, .toon = true, .spin = 0.0, .body_glow = 0.18 },
+        .{ .dyn_u_idx = 2, .dyn_u_val = 1, .pt = .ground, .up = 0.24, .shell_kind = .sphere, .ground_rest = true, .roll_speed = 0.0, .r = 0.42, .h = 0.42, .tex = "carapace_solid", .pal = .venom, .pal2 = .orange_fire, .k = 0.66, .a = 0.96, .ink = true, .toon = true, .spin = 0.0 },
+        .{ .dyn_u_idx = 2, .dyn_u_val = 1, .pt = .ground, .up = 0.66, .shell_kind = .sphere, .r = 0.92, .h = 0.92, .tex = "thorn_carapace", .pal = .blood, .pal2 = .amber, .k = 1.08, .a = 0.62, .ink = false, .toon = true, .spin = 0.55 },
+        // E Frenzying Taunt on enemies: fiery crimson-orange swirling 3D taunt band & sparks around head
+        .{ .on_marked_enemies = true, .when_buff = .taunt, .pt = .head, .up = 0.02, .shell_kind = .ring_band, .r = 0.45, .h = 0.22, .tilt = 0.22, .tex = "taunt_snare", .pal = .blood, .pal2 = .amber, .k = 1.44, .a = 0.92, .spin = 4.8, .ink = true, .toon = true },
+        .{ .on_marked_enemies = true, .when_buff = .taunt, .pt = .head, .up = 0.14, .r = 0.28, .tex = "taunt_cross", .emit_pk = .spark, .emit_rate = 10, .emit_size = 0.10, .emit_speed = 0.8, .emit_up = 0.9, .pal = .blood, .pal2 = .amber, .k = 1.32, .a = 0.80 },
+        // R Soaring Slam leap (dyn.u[3] >= 1 & dashing): curled rolling spiked wheel in mid-air + high-arc golden comet ribbon + falling sparks
+        .{ .dyn_u_idx = 3, .dyn_u_val = 1, .dyn_u_ge = true, .when_dashing = true, .hide_body = true, .pt = .chest, .up = -0.45, .shell_kind = .spiked_wheel, .ground_rest = false, .roll_speed = 13.5, .r = 0.70, .h = 0.80, .tex = "carapace_solid", .pal = .gold, .pal2 = .orange_fire, .k = 1.18, .a = 0.98, .ink = true, .toon = true, .spin = 0.0 },
+        .{ .dyn_u_idx = 3, .dyn_u_val = 1, .dyn_u_ge = true, .when_dashing = true, .pt = .chest, .up = -0.45, .shell_kind = .sphere, .ground_rest = false, .roll_speed = 13.5, .r = 0.44, .h = 0.44, .tex = "carapace_solid", .pal = .venom, .pal2 = .orange_fire, .k = 0.68, .a = 0.96, .ink = true, .toon = true, .spin = 0.0 },
+        .{ .dyn_u_idx = 3, .dyn_u_val = 1, .dyn_u_ge = true, .when_dashing = true, .pt = .chest, .dash_arc_ribbon = true, .h = 3.8, .dash_arc_w = 0.48, .dash_wake_dur = 0.14, .tex = "soaring_leap_streak", .pal = .gold, .pal2 = .amber, .k = 1.28, .a = 0.88, .toon = true, .body_glow = 0.45 },
+        .{ .dyn_u_idx = 3, .dyn_u_val = 1, .dyn_u_ge = true, .when_dashing = true, .pt = .chest, .up = -0.45, .r = 0.60, .tex = "shell_spike", .emit_pk = .spark, .emit_rate = 40, .emit_size = 0.14, .emit_speed = 2.4, .emit_up = 0.3, .emit_grav = 4.5, .emit_stretch = 0.08, .pal = .gold, .pal2 = .amber, .k = 1.32, .a = 0.90 },
+    },
+    .skills = .{
+        // Q: 动力球 (Powerball) — curl cast snap -> rolling spiked wheel -> explosive collision shock & radial spikes
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .ground, .up = 0.55, .r = 0.65, .dur = 0.10, .pal = .gold, .k = 1.15, .a = 0.50 },
+                .{ .what = .emit, .pk = .smoke, .pt = .ground, .radial = true, .count = 6, .r = 0.35, .speed = .{ 1.1, 2.2 }, .up_vel = 0.35, .s0 = 0.24, .s1 = 0.44, .add = 0, .tex = "sand_smoke", .pal = .orange_fire, .col2 = .d, .a = 0.40, .ramp = .smoke },
+            },
+            .release = .{},
+            .area = .{
+                .{ .what = .flash, .pt = .ground, .up = 0.65, .r = 1.25, .dur = 0.14, .pal = .gold, .k = 1.15, .a = 0.70 },
+                .{ .what = .sprite, .pt = .ground, .up = 0.70, .r = 1.75, .dur = 0.20, .tex = "spike_hit", .pal = .gold, .pal2 = .venom, .k = 1.30, .a = 0.92, .toon = true, .ramp = .strike },
+                .{ .what = .shock, .pt = .ground, .up = 0.08, .r = 0.25, .r_mul = 0.54, .dur = 0.22, .pal = .gold, .pal2 = .orange_fire, .k = 1.05, .a = 0.62, .shake = 0.26 },
+                .{ .what = .emit, .at = 0.01, .pk = .spark, .pt = .ground, .up = 0.65, .radial = true, .stretch = 0.08, .count = 20, .r = 0.35, .speed = .{ 5.0, 9.2 }, .up_vel = 1.4, .grav = 2.8, .jitter = 0.22, .s0 = 0.14, .s1 = 0.04, .tex = "shell_spike", .pal = .gold, .pal2 = .venom, .k = 1.28, .a = 0.92 },
+                .{ .what = .emit, .at = 0.02, .pk = .smoke, .pt = .ground, .radial = true, .count = 6, .r = 0.45, .speed = .{ 1.5, 3.0 }, .up_vel = 0.45, .s0 = 0.28, .s1 = 0.54, .add = 0, .tex = "sand_smoke", .pal = .orange_fire, .col2 = .d, .k = 0.88, .a = 0.34, .ramp = .smoke },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.88, .dur = 0.18, .tex = "spike_hit", .pal = .gold, .pal2 = .venom, .k = 1.20, .a = 0.86, .toon = true },
+            },
+        },
+        // W: 防御姿态 (Defensive Ball Curl) — warm flare + thorny lattice cage + reflect spike burst on attacker
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .ground, .up = 0.64, .r = 0.95, .dur = 0.12, .pal = .amber, .pal2 = .flame, .k = 1.18, .a = 0.68 },
+                .{ .what = .shell, .shell_kind = .sphere, .pt = .ground, .up = 0.64, .r = 0.96, .h = 0.96, .dur = 0.18, .tex = "thorn_carapace", .pal = .blood, .pal2 = .amber, .k = 1.25, .a = 0.78, .ink = false, .toon = true, .spin = 1.4 },
+            },
+            .release = .{},
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.84, .dur = 0.18, .tex = "spike_hit", .pal = .amber, .pal2 = .gold, .k = 1.30, .a = 0.88, .toon = true },
+                .{ .what = .emit, .pk = .spark, .pt = .chest, .radial = true, .stretch = 0.06, .count = 8, .speed = .{ 3.0, 6.2 }, .jitter = 0.24, .s0 = 0.15, .s1 = 0.04, .tex = "shell_spike", .pal = .amber, .pal2 = .gold, .k = 1.28, .a = 0.86 },
+            },
+        },
+        // E: 狂乱嘲讽 (Frenzying Taunt) — crimson 4-spike cross burst & concentric red-to-gold shock rings on target + overhead swirl
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .chest, .r = 0.50, .dur = 0.10, .pal = .blood, .k = 1.15, .a = 0.42 },
+            },
+            .release = .{},
+            .area = .{
+                .{ .what = .sprite, .pt = .ground, .up = 0.95, .r = 1.50, .dur = 0.20, .tex = "taunt_cross", .pal = .blood, .pal2 = .amber, .k = 1.50, .a = 0.96, .toon = true, .ramp = .strike },
+                .{ .what = .flash, .pt = .ground, .up = 0.95, .r = 1.05, .dur = 0.14, .pal = .blood, .k = 1.25, .a = 0.78 },
+                .{ .what = .shock, .pt = .ground, .up = 0.08, .r = 1.10, .dur = 0.22, .pal = .blood, .pal2 = .amber, .k = 1.12, .a = 0.72 },
+                .{ .what = .shock, .at = 0.03, .pt = .ground, .up = 0.08, .r = 1.65, .dur = 0.34, .pal = .amber, .pal2 = .gold, .k = 1.02, .a = 0.62 },
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .pt = .ground, .up = 0.95, .radial = true, .stretch = 0.07, .count = 10, .speed = .{ 3.0, 6.4 }, .jitter = 0.24, .s0 = 0.14, .s1 = 0.04, .tex = "taunt_cross", .pal = .blood, .pal2 = .amber, .k = 1.32, .a = 0.86 },
+            },
+        },
+        // R: 冲天一击 (Soaring Slam) — high parabolic wheel leap -> golden-sand shockwave & crater -> 3.5s tremor zone + 3 aftershock ripples
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .chest, .r = 0.80, .dur = 0.14, .pal = .gold, .k = 1.15, .a = 0.60 },
+                .{ .what = .emit, .pk = .smoke, .pt = .ground, .radial = true, .count = 8, .r = 0.45, .speed = .{ 1.4, 2.8 }, .up_vel = 0.50, .s0 = 0.30, .s1 = 0.54, .add = 0, .tex = "sand_smoke", .pal = .orange_fire, .col2 = .d, .a = 0.48, .ramp = .smoke },
+            },
+            .release = .{},
+            .field = .{
+                .tex = "tremor_zone_ring",
+                .shell_kind = null,
+                .ground_tex = "tremor_zone_ring",
+                .ground_a = 0.16,
+                .ground_add = 0.22,
+                .ground_pal = .amber,
+                .col = .b,
+                .col2 = .a,
+                .pal = .amber,
+                .pal2 = .gold,
+                .k = 1.00,
+                .spin = 0.12,
+                .toon = true,
+                .distort = false,
+                .ink_ground = false,
+                .perimeter_ring = true,
+                .ring_w = 0.050,
+                .ring_a = 0.42,
+                .ring_pal = .flame,
+                .emit_tex = "shell_spike",
+                .emit_pal = .gold,
+                .emit_size = 0.10,
+                .orbit_emit = false,
+                .respect_radius = true,
+            },
+            .area = .{
+                // Initial slam impact (variant 0)
+                .{ .when_variant = 0, .what = .stamp, .at = 0.01, .r = 0.10, .r_mul = 0.90, .dur = 1.25, .tex = "tremor_crater", .pal = .amber, .pal2 = .orange_fire, .k = 0.85, .a = 0.46, .add = 0.35, .toon = true, .ramp = .mark },
+                .{ .when_variant = 0, .what = .fissure, .at = 0.02, .r = 0.20, .r_mul = 0.92, .dur = 1.15, .pal = .amber, .k = 0.82, .a = 0.48 },
+                .{ .when_variant = 0, .what = .shock, .at = 0.01, .r = 0.35, .r_mul = 1.02, .dur = 0.36, .pal = .gold, .pal2 = .amber, .k = 1.14, .a = 0.78, .shake = 0.46 },
+                .{ .when_variant = 0, .what = .shell, .at = 0.02, .shell_kind = .pillar, .r = 1.24, .h = 2.8, .dur = 0.36, .tex = "soaring_leap_streak", .mask = "sand_dust_mask", .distort = true, .pal = .orange_fire, .pal2 = .amber, .k = 1.02, .a = 0.44, .ink = false, .toon = true },
+                .{ .when_variant = 0, .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .count = 20, .ring_r = 1.1, .speed = .{ 2.0, 4.6 }, .up_vel = 3.8, .grav = 2.8, .jitter = 0.55, .s0 = 0.50, .s1 = 0.95, .add = 0, .tex = "sand_smoke", .pal = .orange_fire, .col2 = .d, .k = 0.90, .a = 0.68, .ramp = .smoke },
+                .{ .when_variant = 0, .what = .emit, .at = 0.03, .pk = .sliver, .radial = true, .count = 16, .ring_r = 1.2, .speed = .{ 3.8, 7.6 }, .up_vel = 2.6, .grav = 5.0, .jitter = 0.45, .s0 = 0.20, .s1 = 0.08, .tex = "shell_spike", .pal = .gold, .pal2 = .amber, .k = 1.18, .a = 0.84 },
+                .{ .when_variant = 0, .what = .light, .pt = .ground, .up = 1.2, .r = 7.5, .dur = 0.36, .pal = .gold, .k = 1.10 },
+                // Periodic aftershock tremor pulses (variant 1)
+                .{ .when_variant = 1, .what = .shock, .r = 0.20, .r_mul = 0.96, .dur = 0.36, .pal = .amber, .pal2 = .orange_fire, .k = 0.86, .a = 0.34, .shake = 0.12 },
+                .{ .when_variant = 1, .what = .ripple, .at = 0.02, .r = 0.10, .r_mul = 0.94, .dur = 0.42, .pal = .amber, .k = 0.84 },
+                .{ .when_variant = 1, .what = .emit, .at = 0.02, .pk = .spark, .radial = true, .count = 10, .ring_r = 1.2, .speed = .{ 2.0, 4.4 }, .up_vel = 1.8, .grav = 4.5, .s0 = 0.11, .s1 = 0.04, .tex = "shell_spike", .pal = .gold, .pal2 = .amber, .k = 1.05, .a = 0.68 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.95, .dur = 0.20, .tex = "spike_hit", .pal = .gold, .pal2 = .amber, .k = 1.22, .a = 0.86, .toon = true },
+            },
+        },
+    },
+    .hit = .{ .tex = "spike_hit", .slash_tex = "spiked_shell", .scale = 0.65, .k = 0.88, .toon = true, .col = .a },
+}

@@ -5,7 +5,7 @@ import type { ApiError, Routes } from "./gen.ts";
 export type Schema =
   | ["bool"]
   | ["int", number, number]
-  | ["str", number, number, "text" | "email" | "id" | "name" | "code"]
+  | ["str", number, number, "text" | "multiline" | "email" | "id" | "name" | "code"]
   | ["enum", string[]]
   | ["opt", Schema]
   | ["list", number, Schema]
@@ -23,6 +23,7 @@ export interface RouteInfo {
 
 const formats = {
   text: /^[^\p{Cc}]*$/u,
+  multiline: /^(?:[^\p{Cc}]|\n)*$/u,
   email: /^[^\s@\p{Cc}]+@[^\s@\p{Cc}]+$/u,
   id: /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
   code: /^[A-HJ-NP-Z2-9]+$/,

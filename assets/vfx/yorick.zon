@@ -1,0 +1,192 @@
+.{
+    .primary = .teal,
+    .accent = .spectral,
+    .dash_afterimage = false,
+    .textures = .{
+        .{ .name = "last_rites", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.28, .head = 0.20, .tail = 1.75, .fibres = 12, .ragged = 0.26 } } },
+            .{ .prim = .{ .crack = .{ .scale = 5.2, .radial = 6, .web = 0.58, .width = 0.028, .reach = 0.94 } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "shovel_cleave", .toon = true, .layers = .{
+            .{ .prim = .{ .swing = .{ .fibres = 14, .edge = 0.14, .reach = 0.88, .teeth = 0.22, .hollow = 0.20, .ragged = 0.30 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.32, .radius = 0.86, .thick = 0.32, .lead = 0.68, .fibres = 16 } }, .op = .add, .weight = 0.54, .warp = 0.05 },
+        } },
+        .{ .name = "dark_procession", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .chain_rune = .{ .links = 6, .thick = 0.072, .ring = 0.84, .runes = 8 } } },
+            .{ .prim = .{ .veil = .{ .cells = 6, .crack_w = 0.048, .streaks = 10, .base = 0.22, .film = 0.16 } }, .op = .add, .weight = 0.48 },
+        } },
+        .{ .name = "procession_ring", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.92, .w = 0.032, .breaks = 0.34, .ticks = 10, .tick_len = 0.05 } } },
+            .{ .prim = .{ .chain_rune = .{ .links = 8, .thick = 0.025, .ring = 0.90, .runes = 0 } }, .op = .add, .weight = 0.32 },
+        } },
+        .{ .name = "mourning_mist", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.64, .warp = 0.70, .lumps = 5, .thin = 0.62, .rise = 0.26 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.42, .head = 0.25, .tail = 1.50, .fibres = 12, .ragged = 0.38 } }, .op = .add, .weight = 0.55 },
+        } },
+        .{ .name = "mist_curse_mark", .toon = true, .layers = .{
+            .{ .prim = .{ .void_eye = .{ .size = 0.76, .pupil_w = 0.09, .lashes = 8, .iris = 0.28 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.046, .breaks = 0.28, .ticks = 8, .tick_len = 0.14 } }, .op = .max, .weight = 0.82 },
+        } },
+        .{ .name = "isle_eulogy", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .thorn_vine = .{ .vines = 4, .barbs = 7, .curl = 0.54, .thick = 0.054 } } },
+            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.040, .streaks = 12, .base = 0.62, .film = 0.18 } }, .op = .add, .weight = 0.50 },
+        } },
+        .{ .name = "grave_sigil", .toon = true, .layers = .{
+            .{ .prim = .{ .chain_rune = .{ .links = 4, .thick = 0.060, .ring = 0.80, .runes = 6 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.046, .breaks = 0.28, .ticks = 6, .tick_len = 0.16 } }, .op = .max, .weight = 0.84 },
+        } },
+        .{ .name = "mist_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .web, .nx = 5, .ny = 6, .sharp = 2.1, .width = 0.07 } } },
+        } },
+        .{ .name = "grave_puffs", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.60, .warp = 0.66, .lumps = 4, .thin = 0.64, .rise = 0.24 } } },
+        } },
+        .{ .name = "tomb_splinters", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 5, .sharp = 0.78, .chip = 0.34, .long = 1.18 } } },
+        } },
+        .{ .name = "yorick_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 7, .long = 0.92, .short = 0.42, .width = 0.08, .jag = 0.34 } } },
+            .{ .prim = .{ .smoke = .{ .grow = 0.46, .warp = 0.52, .lumps = 3, .thin = 0.70 } }, .op = .add, .weight = 0.48 },
+        } },
+        .{ .name = "maiden_tether", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.36, .head = 0.14, .tail = 1.50, .fibres = 16, .kink = 0.18, .ragged = 0.22 } } },
+            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.042, .streaks = 12, .base = 0.45, .film = 0.24 } }, .op = .add, .weight = 0.54 },
+        } },
+        .{ .name = "abyss_vortex", .toon = true, .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 5, .tight = 2.8, .width = 0.46, .hole = 0.16, .fibres = 18 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.050, .breaks = 0.24, .ticks = 8, .tick_len = 0.14 } }, .op = .max, .weight = 0.80 },
+        } },
+        .{ .name = "ghoul_wisp", .toon = true, .layers = .{
+            .{ .prim = .{ .fox_flame = .{ .tails = 3, .curl = 0.48, .spread = 0.66, .core = 0.34 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.4, .breakup = 0.32, .wisps = 5 } }, .op = .add, .weight = 0.48 },
+        } },
+    },
+    .signature = .{},
+    .live_vfx = .{
+        // Q1 铁锹蓄灵：铁锹刃尖泛青幽魂焰与符文微光
+        .{ .when_dyn_f_pos = 0, .pt = .weapon_tip, .r = 0.44, .tex = "ghoul_wisp", .col = .b, .col2 = .a, .k = 1.35, .a = 0.90, .toon = true, .emit_pk = .glow, .emit_rate = 18, .emit_size = 0.22, .emit_speed = 1.2, .emit_up = 1.4, .emit_spread = 0.4 },
+        .{ .when_dyn_f_pos = 0, .pt = .weapon_tip, .r = 0.34, .tex = "last_rites", .col = .c, .col2 = .b, .k = 1.30, .a = 0.78, .spin = 2.8, .toon = true },
+        // E 触发加速：约里克脚下幽青疾行风环与黑雾尾迹
+        .{ .when_dyn_f_pos = 4, .pt = .ground, .r = 0.85, .decal_kind = .ring, .col = .b, .col2 = .a, .k = 1.18, .a = 0.74, .spin = 2.0, .tex = "grave_puffs", .emit_pk = .smoke, .emit_rate = 10, .emit_size = 0.22, .emit_speed = 0.9, .emit_up = 1.0, .add = 0.0 },
+        // E 诅咒标记：受击敌人脚下浮现暗紫诅咒眼印与黑雾
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 20.0, .pt = .ground, .r = 0.74, .decal_kind = .disc, .tex = "mist_curse_mark", .pal = .shadow, .pal2 = .violet, .k = 0.82, .a = 0.78, .spin = 1.4, .toon = true, .emit_pk = .smoke, .emit_rate = 14, .emit_size = 0.28, .emit_speed = 0.8, .emit_up = 1.2, .add = 0.0 },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 20.0, .pt = .ground, .r = 0.78, .decal_kind = .ring, .pal = .violet, .k = 0.78, .a = 0.65 },
+    },
+    .summons = .{
+        // 迷雾行者 (tag = 1)：矮小敏捷的幽青雾鬼
+        .{ .tag = 1, .body = .melee, .scale = 0.56, .pal = .spectral, .col2 = .d, .glow = 0.65, .ring_r = 0.42, .emit_pk = .smoke, .emit_tex = "grave_puffs", .emit_rate = 8, .emit_size = 0.16 },
+        // 迷雾小姐 (tag = 2)：悬浮幽暗亡灵与暗青黑雾长袍
+        .{ .tag = 2, .body = .ranged, .up = 0.25, .scale = 1.15, .col = .d, .col2 = .a, .glow = 0.38, .shell_kind = .spire, .tex = "isle_eulogy", .r = 0.54, .h = 1.48, .spin = 1.2, .spin_mesh = false, .ink = true, .toon = true, .ring_r = 0.55, .emit_pk = .smoke, .emit_tex = "grave_puffs", .emit_rate = 18, .emit_size = 0.28 },
+    },
+    .skills = .{
+        // Q: 终死 / 唤醒 (windup = 0) — 铁锹燃起青焰 -> 重劈真击弧斩与绿色治疗微光 -> Q2 唤醒坟墓升起黑雾鬼卒
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .weapon_tip, .r = 0.45, .dur = 0.16, .col = .b, .a = 0.78, .k = 1.18 },
+                .{ .what = .sprite, .pt = .weapon_tip, .r = 0.52, .dur = 0.20, .tex = "ghoul_wisp", .col = .b, .col2 = .a, .a = 0.84, .k = 1.22, .toon = true },
+            },
+            .release = .{},
+            // 被动坟墓地标 (slot = 0)
+            .field = .{ .tex = "grave_sigil", .shell_kind = null, .ground_tex = "grave_sigil", .ground_a = 0.55, .ink_ground = false, .perimeter_ring = false, .center_shell = .pillar, .center_r = 0.20, .center_h = 0.54, .center_tex = "ghoul_wisp", .center_dark_core = true, .col = .a, .col2 = .d, .k = 1.12, .spin = 0.8, .toon = true, .emit_tex = "" },
+            .area = .{
+                // Variant 0: Q1 强化普攻重劈落地爆发
+                .{ .what = .shell, .when_variant = 0, .shell_kind = .blade, .pt = .chest, .fwd = -1.20, .up = 0.20, .r = 1.65, .h = 0.58, .half = 0.95, .tilt = 1.15, .dur = 0.24, .tex = "shovel_cleave", .mask = "mist_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .a = 0.94, .k = 1.28, .s0 = 0.85, .ramp = .strike, .shake = 0.24 },
+                .{ .what = .stamp, .when_variant = 0, .dk = .disc, .r = 1.10, .dur = 0.48, .col = .d, .a = 0.65, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .when_variant = 0, .r = 1.25, .h = 0.72, .dur = 0.45, .tex = "last_rites", .col = .a, .col2 = .d, .a = 0.82, .k = 1.12, .toon = true, .ramp = .mark },
+                .{ .what = .fissure, .when_variant = 0, .at = 0.02, .r = 1.15, .dur = 0.46, .col = .a, .a = 0.78, .k = 1.05 },
+                .{ .what = .flash, .when_variant = 0, .pt = .chest, .r = 0.95, .dur = 0.16, .col = .b, .k = 1.26 },
+                .{ .what = .flecks, .when_variant = 0, .at = 0.02, .pt = .chest, .count = 12, .speed = .{ 2.8, 5.8 }, .col = .b, .k = 1.20 },
+                .{ .what = .emit, .when_variant = 0, .at = 0.02, .pk = .smoke, .radial = true, .count = 10, .speed = .{ 1.0, 2.6 }, .s0 = 0.34, .s1 = 0.62, .add = 0, .tex = "grave_puffs", .col = .d, .pal2 = .shadow, .a = 0.78, .k = 0.68, .ramp = .smoke },
+                // Variant 2: Q1 治疗自身绿色生机微光
+                .{ .what = .flash, .when_variant = 2, .pt = .chest, .r = 0.85, .dur = 0.20, .pal = .sprout, .k = 1.26, .a = 0.86 },
+                .{ .what = .emit, .when_variant = 2, .pt = .chest, .pk = .glow, .radial = true, .count = 8, .speed = .{ 0.8, 2.0 }, .up_vel = 2.2, .s0 = 0.20, .s1 = 0.06, .tex = "ghoul_wisp", .pal = .sprout, .col2 = .b, .k = 1.20, .a = 0.84 },
+                // Variant 1: Q2 唤醒坟墓爆裂唤鬼
+                .{ .what = .stamp, .when_variant = 1, .dk = .disc, .r = 1.05, .dur = 0.58, .col = .d, .a = 0.54, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .when_variant = 1, .r = 0.98, .dur = 0.62, .tex = "grave_sigil", .col = .b, .col2 = .a, .a = 0.88, .k = 1.24, .toon = true, .ramp = .mark },
+                .{ .what = .shell, .when_variant = 1, .shell_kind = .pillar, .pt = .ground, .r = 0.42, .h = 1.65, .dur = 0.34, .tex = "ghoul_wisp", .toon = true, .col = .b, .col2 = .a, .a = 0.86, .k = 1.28, .ramp = .strike },
+                .{ .what = .flash, .when_variant = 1, .pt = .ground, .up = 0.45, .r = 0.85, .dur = 0.18, .col = .b, .k = 1.30 },
+                .{ .what = .emit, .when_variant = 1, .at = 0.02, .pk = .sliver, .radial = true, .count = 8, .speed = .{ 2.2, 4.6 }, .up_vel = 2.2, .grav = 4.2, .s0 = 0.22, .tex = "tomb_splinters", .col = .d, .col2 = .a, .a = 0.78, .k = 0.98 },
+                .{ .what = .emit, .when_variant = 1, .at = 0.03, .pk = .smoke, .radial = true, .count = 8, .speed = .{ 1.2, 2.8 }, .s0 = 0.32, .s1 = 0.58, .add = 0, .tex = "grave_puffs", .col = .d, .col2 = .a, .a = 0.74, .k = 0.86, .ramp = .smoke },
+            },
+            .on_hit = .{
+                .{ .what = .flash, .pt = .chest, .r = 0.75, .dur = 0.14, .col = .b, .k = 1.28 },
+                .{ .what = .emit, .pt = .chest, .pk = .spark, .radial = true, .count = 6, .speed = .{ 2.0, 4.4 }, .s0 = 0.16, .s1 = 0.04, .tex = "tomb_splinters", .col = .b, .col2 = .a, .k = 1.20, .a = 0.84 },
+            },
+        },
+        // W: 黑暗阵列 — 0.65s 断续青圈灵焰预警 -> 12根暗黑内弯尖爪围墙 (4s) -> 崩散黑雾
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .weapon_tip, .r = 0.45, .dur = 0.18, .col = .a, .k = 1.12 },
+                .{ .what = .sprite, .pt = .weapon_tip, .r = 0.46, .dur = 0.22, .tex = "ghoul_wisp", .col = .b, .col2 = .a, .a = 0.82, .k = 1.14, .toon = true },
+            },
+            .release = .{},
+            .field = .{ .tex = "dark_procession", .mask = "mist_mask", .shell_kind = .ring_band, .ground_tex = "", .ground_a = 0.0, .h = 0.48, .wall_a = 0.92, .spin = 0.15, .scroll = .{ 0.3, 0.2 }, .mscale = 1.6, .ink = true, .toon = true, .distort = true, .col = .d, .col2 = .d, .k = 0.45, .ink_ground = true, .perimeter_ring = true, .ring_col = .d, .ring_w = 0.16, .ring_a = 0.68, .emit_tex = "" },
+            .area = .{
+                // Variant 1: 0.65s 环形外缘预警灵焰上升
+                .{ .what = .stamp, .when_variant = 1, .r = 0.0, .r_mul = 1.0, .dur = 0.64, .tex = "procession_ring", .col = .a, .col2 = .d, .a = 0.82, .k = 0.95, .toon = true, .spin = 0.6, .ramp = .mark },
+                .{ .what = .emit, .when_variant = 1, .at = 0.02, .pk = .glow, .radial = true, .ring_r = 0.0, .ring_r_mul = 1.0, .count = 16, .jitter = 0.10, .speed = .{ 0.2, 0.5 }, .up_vel = 3.2, .stretch = 0.07, .s0 = 0.34, .s1 = 0.14, .life = .{ 0.45, 0.62 }, .tex = "ghoul_wisp", .col = .b, .col2 = .a, .k = 1.18, .a = 0.86 },
+                .{ .what = .emit, .when_variant = 1, .at = 0.25, .pk = .glow, .radial = true, .ring_r = 0.0, .ring_r_mul = 1.0, .count = 16, .jitter = 0.10, .speed = .{ 0.2, 0.5 }, .up_vel = 3.4, .stretch = 0.07, .s0 = 0.36, .s1 = 0.14, .life = .{ 0.32, 0.45 }, .tex = "ghoul_wisp", .col = .b, .col2 = .a, .k = 1.22, .a = 0.88 },
+                // Variant 0: 围墙爆发 — 12根暗黑内弯岩骨爪环列 + 暗雾 + 碎石
+                .{ .what = .shell, .when_variant = 0, .shell_kind = .spire, .radial = true, .count = 12, .ring_r = 0.0, .ring_r_mul = 1.0, .r = 0.38, .h = 1.48, .tilt = -0.36, .dur = 4.0, .tex = "dark_procession", .mask = "mist_mask", .distort = true, .dark_core = true, .ink = true, .toon = true, .col = .a, .col2 = .d, .k = 0.52, .rim = 0.55, .a = 0.98, .s0 = 0.92, .ramp = .mark },
+                .{ .what = .stamp, .when_variant = 0, .radial = true, .count = 12, .ring_r = 0.0, .ring_r_mul = 1.0, .r = 0.54, .dur = 4.0, .tex = "grave_sigil", .col = .d, .pal2 = .shadow, .k = 0.58, .a = 0.84, .add = 0, .ramp = .mark },
+                .{ .what = .shock, .when_variant = 0, .at = 0.02, .r = 0.0, .r_mul = 1.10, .dur = 0.26, .col = .a, .a = 0.42, .k = 0.85, .shake = 0.28 },
+                .{ .what = .emit, .when_variant = 0, .at = 0.02, .pk = .sliver, .radial = true, .ring_r = 0.0, .ring_r_mul = 1.0, .count = 12, .speed = .{ 2.2, 4.8 }, .up_vel = 2.4, .grav = 4.8, .s0 = 0.24, .tex = "tomb_splinters", .col = .d, .col2 = .a, .a = 0.82, .k = 0.96 },
+                .{ .what = .emit, .when_variant = 0, .at = 0.03, .pk = .smoke, .radial = true, .ring_r = 0.0, .ring_r_mul = 1.0, .count = 16, .speed = .{ 0.6, 1.8 }, .up_vel = 1.2, .s0 = 0.40, .s1 = 0.70, .add = 0, .tex = "grave_puffs", .col = .d, .pal2 = .shadow, .k = 0.58, .a = 0.88, .ramp = .smoke },
+                // Variant 2: 围墙到期崩散黑雾
+                .{ .what = .emit, .when_variant = 2, .pk = .smoke, .radial = true, .ring_r = 0.0, .ring_r_mul = 1.0, .count = 16, .speed = .{ 1.0, 2.4 }, .up_vel = 1.4, .s0 = 0.42, .s1 = 0.74, .add = 0, .tex = "grave_puffs", .col = .d, .pal2 = .shadow, .k = 0.62, .a = 0.88, .ramp = .smoke },
+                .{ .what = .emit, .when_variant = 2, .pk = .sliver, .radial = true, .ring_r = 0.0, .ring_r_mul = 1.0, .count = 10, .speed = .{ 1.8, 3.8 }, .up_vel = 1.6, .grav = 4.5, .s0 = 0.20, .tex = "tomb_splinters", .col = .d, .col2 = .a, .a = 0.76 },
+            },
+        },
+        // E: 哀伤之雾 — 高抛弧线暗雾球 -> 幽青泼溅雾区 -> 敌人暗紫诅咒标记 + 自身加速光环
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.42, .dur = 0.16, .col = .a, .k = 1.05 },
+                .{ .what = .sprite, .pt = .grip, .r = 0.46, .dur = 0.20, .tex = "mourning_mist", .col = .a, .col2 = .d, .a = 0.82, .k = 1.02, .toon = true },
+            },
+            .release = .{},
+            .proj = .{ .tex = "mourning_mist", .mask = "mist_mask", .shell_kind = .sphere, .fly_h = 0.75, .r = 0.48, .h = 0.68, .spin = 3.2, .ink = true, .dark_core = true, .toon = true, .distort = true, .col = .a, .col2 = .d, .k = 0.88, .a = 0.94, .trail_w = 0.24, .trail_l = 1.1, .emit_pk = .smoke, .emit_tex = "grave_puffs" },
+            .area = .{
+                .{ .what = .stamp, .dk = .disc, .r = 2.05, .h = 1.25, .dur = 0.72, .col = .d, .a = 0.74, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .r = 2.00, .h = 1.20, .dur = 0.76, .tex = "mourning_mist", .col = .a, .col2 = .d, .a = 0.86, .k = 1.08, .toon = true, .ramp = .mark },
+                .{ .what = .shock, .at = 0.01, .r = 1.55, .dur = 0.24, .col = .a, .a = 0.38, .k = 0.80 },
+                .{ .what = .flash, .pt = .ground, .up = 0.45, .r = 0.95, .dur = 0.16, .col = .a, .k = 1.12 },
+                .{ .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .count = 16, .r = 1.1, .jitter = 0.45, .speed = .{ 1.8, 4.2 }, .s0 = 0.38, .s1 = 0.76, .add = 0, .tex = "grave_puffs", .col = .d, .pal2 = .shadow, .a = 0.85, .k = 0.55, .ramp = .smoke },
+                .{ .what = .flecks, .at = 0.03, .count = 12, .speed = .{ 2.8, 5.6 }, .col = .a, .k = 1.10 },
+            },
+            .on_hit = .{
+                .{ .what = .flash, .pt = .chest, .r = 0.55, .dur = 0.14, .pal = .violet, .k = 1.05 },
+                .{ .what = .sprite, .pt = .chest, .r = 0.62, .dur = 0.20, .tex = "mist_curse_mark", .pal = .violet, .pal2 = .shadow, .k = 1.05, .a = 0.82, .toon = true },
+            },
+        },
+        // R: 群岛悲歌 — 0.45s 黑雾内卷漩涡与深渊黑核 -> 迷雾小姐与4名鬼卒升腾 -> 持续暗青汲魂光束
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .weapon_tip, .r = 0.52, .dur = 0.22, .col = .a, .k = 1.12 },
+                .{ .what = .light, .pt = .ground, .up = 1.2, .r = 6.5, .dur = 0.45, .col = .a, .k = 1.05 },
+            },
+            .release = .{},
+            .tether = .{ .tex = "maiden_tether", .mask = "mist_mask", .col = .a, .col2 = .d, .col3 = .a, .k = 0.95, .r = 0.24, .dark_core = true, .ink = true, .endpoint_rings = false, .use_field_origin = true, .src_y = 0.95, .dst_y = 1.0, .scroll = .{ 1.8, 0.3 }, .mscale = 1.6, .toon = true, .distort = true, .emit_tex = "grave_puffs" },
+            .area = .{
+                // Variant 1: 0.45s 内卷黑雾触须与深渊暗核球
+                .{ .what = .stamp, .when_variant = 1, .dk = .disc, .r = 2.55, .dur = 0.52, .col = .d, .a = 0.76, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .when_variant = 1, .r = 2.45, .dur = 0.52, .tex = "abyss_vortex", .col = .a, .col2 = .d, .a = 0.56, .k = 0.55, .add = 0, .toon = true, .spin = 2.8, .ramp = .mark },
+                .{ .what = .shell, .when_variant = 1, .shell_kind = .sphere, .pt = .ground, .up = 0.82, .r = 0.74, .h = 0.74, .dur = 0.46, .tex = "abyss_vortex", .mask = "mist_mask", .distort = true, .dark_core = true, .ink = true, .toon = true, .col = .a, .col2 = .d, .k = 0.78, .rim = 0.58, .a = 0.96, .spin = 3.2, .ramp = .strike },
+                .{ .what = .emit, .when_variant = 1, .at = 0.01, .pk = .smoke, .radial = true, .inward = true, .swirl_tan = 0.95, .ring_r = 3.2, .count = 24, .speed = .{ 3.8, 6.2 }, .up_vel = 0.4, .s0 = 0.46, .s1 = 0.78, .add = 0, .life = .{ 0.36, 0.48 }, .tex = "grave_puffs", .col = .d, .pal2 = .shadow, .k = 0.45, .a = 0.90, .ramp = .smoke },
+                .{ .what = .emit, .when_variant = 1, .at = 0.04, .pk = .spark, .radial = true, .inward = true, .swirl_tan = 0.85, .ring_r = 2.8, .count = 14, .speed = .{ 3.6, 5.8 }, .up_vel = 0.6, .stretch = 0.08, .s0 = 0.16, .s1 = 0.05, .life = .{ 0.30, 0.42 }, .tex = "last_rites", .col = .a, .col2 = .d, .k = 1.05, .a = 0.82 },
+                // Variant 0: 迷雾小姐与4个鬼卒召唤爆发
+                .{ .what = .stamp, .when_variant = 0, .radial = true, .count = 4, .ring_r = 0.95, .r = 0.44, .dur = 0.46, .tex = "grave_sigil", .col = .a, .col2 = .d, .a = 0.65, .k = 0.70, .toon = true, .ramp = .mark },
+                .{ .what = .shell, .when_variant = 0, .shell_kind = .spire, .pt = .ground, .r = 0.95, .h = 2.6, .dur = 0.48, .tex = "isle_eulogy", .mask = "mist_mask", .distort = true, .dark_core = true, .ink = true, .toon = true, .col = .a, .col2 = .d, .a = 0.92, .k = 0.85, .rim = 0.72, .spin = 2.4, .ramp = .strike },
+                .{ .what = .shock, .when_variant = 0, .at = 0.02, .r = 2.1, .dur = 0.30, .col = .a, .a = 0.50, .k = 0.82, .shake = 0.36 },
+                .{ .what = .flash, .when_variant = 0, .pt = .ground, .up = 0.85, .r = 1.25, .dur = 0.18, .col = .a, .k = 1.18 },
+                .{ .what = .emit, .when_variant = 0, .at = 0.03, .pk = .smoke, .radial = true, .count = 18, .jitter = 0.45, .speed = .{ 2.0, 4.6 }, .up_vel = 1.6, .s0 = 0.40, .s1 = 0.80, .add = 0, .tex = "grave_puffs", .col = .d, .pal2 = .shadow, .a = 0.88, .k = 0.55, .ramp = .smoke },
+                .{ .what = .emit, .when_variant = 0, .at = 0.03, .pk = .sliver, .radial = true, .count = 12, .speed = .{ 2.6, 5.4 }, .up_vel = 2.4, .grav = 4.6, .s0 = 0.24, .tex = "tomb_splinters", .col = .a, .col2 = .d, .k = 0.92, .a = 0.82 },
+                .{ .what = .light, .when_variant = 0, .pt = .ground, .up = 1.4, .r = 7.2, .dur = 0.50, .col = .a, .k = 1.12 },
+            },
+            .on_hit = .{
+                .{ .what = .flash, .pt = .chest, .r = 0.52, .dur = 0.14, .col = .a, .k = 1.08 },
+                .{ .what = .emit, .pt = .chest, .pk = .smoke, .count = 4, .speed = .{ 0.6, 1.4 }, .up_vel = 1.2, .s0 = 0.24, .s1 = 0.44, .add = 0, .tex = "grave_puffs", .col = .d, .col2 = .a, .a = 0.72, .k = 0.65 },
+            },
+        },
+    },
+    .hit = .{ .tex = "yorick_hit", .slash_tex = "shovel_cleave", .scale = 1.15, .toon = true, .col = .a },
+}

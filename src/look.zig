@@ -129,6 +129,7 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, topic: []const u8, validate: bool
     if (std.mem.startsWith(u8, topic, "net:")) return online_sheets.netSheet(a, topic["net:".len..]);
     if (std.mem.startsWith(u8, topic, "replay:")) return @import("look_replay.zig").replaySheet(a, "replay", topic[7..]);
     if (std.mem.startsWith(u8, topic, "zoom:")) return zoomSheet(a, topic, try std.fmt.parseFloat(f32, topic["zoom:".len..]));
+    if (std.mem.startsWith(u8, topic, "lineup")) return @import("look_lineup.zig").lineupSheet(a, topic);
     var it = std.mem.splitScalar(u8, topic, ':');
     const t = it.first();
     const kind: Kind = if (it.next()) |k| std.meta.stringToEnum(Kind, k) orelse return error.UnknownHero else .warden;
@@ -136,7 +137,6 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, topic: []const u8, validate: bool
     if (eq(u8, t, "hero")) return hero(a, topic, kind);
     if (eq(u8, t, "anim")) return animSheet(a, topic, kind);
     if (eq(u8, t, "walk")) return walkSheet(a, topic, kind);
-    if (eq(u8, t, "lineup")) return @import("look_lineup.zig").lineupSheet(a, topic);
     if (eq(u8, t, "fx")) return fx(a, topic, kind);
     if (eq(u8, t, "cast")) return castSheet(a, topic, kind, if (it.next()) |x| x[0] else @as(u8, 'Q'));
     if (eq(u8, t, "hit")) return hitSheet(a, topic, kind);
@@ -457,7 +457,7 @@ fn fx(a: *App, topic: []const u8, kind: Kind) !void {
 
 fn primeKit(g: *game.Game, kind: Kind) void {
     const k = &g.w.get(g.player, .hero).?.kit;
-    switch (kind) { .warden => k.cracks = game.kits.crackCap(g.w.get(g.player, .health).?.max) * 0.8, .ash => k.ash.stacks = 90, .pyre => k.pyre.passive_cd = 0, .shard => k.shard.passive_stacks = 3, .glint => k.glint.vital_t = 4, .plume => k.plume.stacks = 4, .cord => k.cord.shield_cd = 0, .grit => k.grit.wrath_t = 5, .soot => k.soot.aura_t = 4, .storm => k.storm.passive_icd = 0, .brawl => k.brawl.grit = 500 }
+    switch (@intFromEnum(kind)) { 0 => k.cracks = game.kits.crackCap(g.w.get(g.player, .health).?.max) * 0.8, 1 => k.ash.stacks = 90, 2 => k.pyre.passive_cd = 0, 3 => k.shard.passive_stacks = 3, 4 => k.glint.vital_t = 4, 5 => k.plume.stacks = 4, 6 => k.cord.shield_cd = 0, 7 => k.grit.wrath_t = 5, 8 => k.soot.aura_t = 4, 9 => k.storm.passive_icd = 0, 10 => k.brawl.grit = 500, else => k.dyn.stacks.count = 3 }
 }
 
 /// The ground alone: lanes, embankments, the ford, the court.
@@ -554,37 +554,22 @@ fn glowSheet(a: *App, topic: []const u8) !void {
 fn uiSheet(a: *App, topic: []const u8) !void {
     var s: Sheet = .{ .app = a, .cols = 2, .tw = 960, .th = 540 };
     try warm(a, 0.5);
-    try s.add("select");
+    try s.add("home");
+    a.client.page = .draft; try warm(a, 0.2); try s.add("draft");
+    a.client.page = .heroes; try warm(a, 0.2); try s.add("heroes");
     try match(a, .warden, 300, null);
     try s.add("hud");
-    a.hud.shop_open = true;
-    try warm(a, 0.1);
-    try s.add("shop");
-    a.hud.shop_open = false;
-    a.hold_board = true;
-    try warm(a, 0.1);
-    try s.add("board");
-    a.hold_board = false;
-    a.pause.open = true;
-    try warm(a, 0.1);
-    try s.add("menu");
-    a.pause.ask = .surrender;
-    try warm(a, 0.1);
-    try s.add("surrender");
-    a.pause = .{};
-    a.g.surrender[0] = .{ .left = 48, .yes = 2, .voters = 7 };
-    try warm(a, 0.1);
-    try s.add("vote");
-    a.g.surrender[0] = .{};
-    a.g.winner = 1;
-    try warm(a, 0.1);
-    try s.add("end");
+    a.hud.shop_open = true; try warm(a, 0.1); try s.add("shop");
+    a.hud.shop_open = false; a.hold_board = true; try warm(a, 0.1); try s.add("board");
+    a.hold_board = false; a.pause.open = true; try warm(a, 0.1); try s.add("menu");
+    a.pause = .{}; a.feedback.open = true; a.feedback.msg.set("测试反馈：高地青石古廷与操作手感都很顺畅！");
+    try warm(a, 0.1); try s.add("feedback"); a.feedback.close();
+    a.pause = .{ .open = true, .ask = .surrender }; try warm(a, 0.1); try s.add("surrender");
+    a.pause = .{}; a.g.surrender[0] = .{ .left = 48, .yes = 2, .voters = 7 }; try warm(a, 0.1); try s.add("vote");
+    a.g.surrender[0] = .{}; a.g.winner = 1; try warm(a, 0.1); try s.add("end");
     var f: @import("forge.zig").Forge = .{ .gpa = a.gpa, .io = a.io, .folder = null };
-    f.meter.total.raw = 322;
-    f.meter.done.raw = 140;
-    a.sculpting = &f;
-    try warm(a, 0.1);
-    try s.add("first start");
+    f.meter.total.raw = 322; f.meter.done.raw = 140; a.sculpting = &f;
+    try warm(a, 0.1); try s.add("first start");
     a.sculpting = null;
     try s.finish(topic);
 }
@@ -618,8 +603,6 @@ fn train(a: *App, topic: []const u8) !void {
     try s.finish(topic);
 }
 
-/// The one sheet to check before calling anything done.
-/// The widest view the scroll wheel can reach: `zoom:Z` frames the field at camera distance Z.
 fn zoomSheet(a: *App, topic: []const u8, z: f32) !void {
     var s: Sheet = .{ .app = a, .cols = 1, .tw = 1200, .th = 675 };
     try match(a, .warden, 3, null);
@@ -644,13 +627,12 @@ fn smoke(a: *App, topic: []const u8) !void {
     try s.finish(topic);
 }
 
-/// A dive: standing at the range ring, the shot in flight, the hit, then blinking out.
 fn tower(a: *App, topic: []const u8) !void {
     var s: Sheet = .{ .app = a, .cols = 2, .tw = 800, .th = 450 };
     try sandbox(a, .warden);
     a.hide_ui = false;
     const g = a.g;
-    const spot = game.map.turned(game.map.tower(1, 0)); // enemy mid outer
+    const spot = game.map.turned(game.map.tower(1, 0));
     const reach = game.data.tower_stats.range + 65;
     const dir = Vec2.init(-1, -1).norm();
     g.teleport(g.player, spot.add(dir.mul(reach + 60)));
@@ -675,7 +657,6 @@ fn tower(a: *App, topic: []const u8) !void {
     try s.finish(topic);
 }
 
-/// Frame cost of the worst case we ship: late game, everyone mid. Present is vsynced, so ~16.7 ms means "fits".
 fn bench(a: *App) !void {
     try match(a, .warden, 780, u(53, 53));
     const V = struct { n: []const u8, x: f32, y: f32 };
@@ -689,10 +670,7 @@ fn bench(a: *App) !void {
         const ms = @as(f64, @floatFromInt(t0.durationTo(clock.now(a.io)).nanoseconds)) / 1e6 / n;
         var inst: usize = 0;
         var verts: usize = 0;
-        for (a.scene.skinned, 0..) |l, i| {
-            inst += l.items.len;
-            verts += l.items.len * a.r.heads[i].vertex_count;
-        }
+        for (a.scene.skinned, 0..) |l, i| { inst += l.items.len; verts += l.items.len * a.r.heads[i].vertex_count; }
         std.debug.print("bench {s:<10} {d:.2} ms/frame, {d} instances, {d}k vertices, {d} particles, {d} decals\n", .{ v.n, ms, inst, verts / 1000, a.scene.particles.items.len, a.scene.decals.items.len });
     }
 }

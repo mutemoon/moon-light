@@ -50,7 +50,7 @@ pub fn createPipelines(dev: c.VkDevice, layout: c.VkPipelineLayout, out_format: 
         .{ .location = 7, .binding = 1, .format = v4, .offset = 16 },
         .{ .location = 8, .binding = 1, .format = v4, .offset = 32 },
         .{ .location = 9, .binding = 1, .format = v4, .offset = 48 },
-        .{ .location = 10, .binding = 1, .format = c.VK_FORMAT_R32_SFLOAT, .offset = 64 },
+        .{ .location = 10, .binding = 1, .format = c.VK_FORMAT_R32G32_SFLOAT, .offset = 64 },
     };
     const sstr = [_]u32{ @sizeOf(sk.Vertex), @sizeOf(scene.Skinned) };
     const fs: vk.PipelineDesc = .{ .depth_format = c.VK_FORMAT_UNDEFINED, .depth_test = false, .depth_write = false };

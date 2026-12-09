@@ -90,6 +90,31 @@ pub const Ui = struct {
         const f: f32 = @floatFromInt(id);
         u.quad(r, .{ f, 0, f, 0 }, rgba(hue, lit), border, .{ 3, rad, 1.5, 0 });
     }
+    /// Chamfered obsidian tactical slate (ui.frag mode 13).
+    pub fn slate(u: *Ui, r: Rect, chamfer: f32, col: Color, border: Color, lit: f32) void {
+        u.quad(r, @splat(0), col, border, .{ 13, chamfer, 0, lit });
+    }
+    /// Chamfered obsidian slate with an accent rail (`bar_side`: 1 left, 2 right, 3 bottom).
+    pub fn slateBar(u: *Ui, r: Rect, chamfer: f32, col: Color, border: Color, bar_side: f32, lit: f32) void {
+        u.quad(r, .{ bar_side, 0, bar_side, 0 }, col, border, .{ 13, chamfer, 0, lit });
+    }
+    /// Directional gradient scrim over 3D viewport (dir: 0 L->R, 1 R->L, 2 B->T, 3 T->B, 4 vignette).
+    pub fn scrim(u: *Ui, r: Rect, dir: f32, col: Color) void {
+        u.quad(r, .{ dir, 0, dir, 0 }, col, @splat(0), .{ 14, 0, 0, 0 });
+    }
+    /// 1px crisp tactical hairline divider.
+    pub fn hairline(u: *Ui, r: Rect, col: Color) void {
+        u.rect(r, col);
+    }
+    /// Chamfered primary CTA button with diagonal sheen sweep (ui.frag mode 15).
+    pub fn cta(u: *Ui, r: Rect, chamfer: f32, text_str: []const u8, enabled: bool) bool {
+        const hov = enabled and u.hover(r);
+        const col = if (enabled) rgba(style.ui.obs_cta, 1) else rgba(style.ui.obs_bg, 0.35);
+        const brd = if (enabled) rgba(style.ui.obs_accent, 0.95) else rgba(style.ui.obs_rim, 0.6);
+        u.quad(r, @splat(0), col, brd, .{ 15, chamfer, 0, if (hov) 1.0 else 0.0 });
+        u.label(r.x + r.w * 0.5, r.y + r.h * 0.5, 16, .center, if (enabled) rgba(style.ui.text, 1) else rgba(style.ui.dim, 0.7), text_str);
+        return enabled and u.button(r);
+    }
     pub fn sweep(u: *Ui, r: Rect, rad: f32, frac: f32) void {
         u.quad(r, @splat(0), rgba(style.ink, 0.74), @splat(0), .{ 2, rad, 0, frac });
     }

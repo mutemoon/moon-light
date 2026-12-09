@@ -45,7 +45,11 @@ pub fn dashTo(m: *comp.Mover, from: Vec2, to: Vec2, speed: f32, slot: u8) void {
     const d = to.sub(from);
     stop(m);
     m.dash_t = @max(d.len() / speed, dt);
+    m.dash_dur = m.dash_t;
     m.dash_vel = d.mul(1 / m.dash_t);
+    m.dash_arc_h = 0;
+    m.dash_hide_body = false;
+    m.dash_surf_y = 0;
     m.dash_slot = slot;
 }
 
@@ -104,8 +108,21 @@ pub fn clampArenaHeroes(g: *Game) void {
     };
 }
 
-fn boundHero(g: *const Game, u: *const comp.Unit, p: Vec2) Vec2 {
-    return if (g.arena_radius > 0 and u.kind == .hero) clampArena(g, p) else p;
+fn boundHero(g: *Game, u: *const comp.Unit, e: types.Entity, p: Vec2) Vec2 {
+    const q = if (g.arena_radius > 0 and u.kind == .hero) clampArena(g, p) else p;
+    return g.fields.clampPos(g, e, q);
+}
+
+fn findForcedMove(g: *const Game, b: *const comp.Buffs, pos: Vec2) ?struct { dir: Vec2, scale: f32 } {
+    for (b.list) |x| {
+        if ((x.kind == .fear or x.kind == .charm) and !x.src.isNone()) {
+            const sp = (g.w.get(x.src, .pos) orelse continue).p;
+            const d = if (x.kind == .fear) pos.sub(sp) else sp.sub(pos);
+            if (d.len() < 1e-3) return null;
+            return .{ .dir = d.norm(), .scale = 0.6 };
+        }
+    }
+    return null;
 }
 
 pub fn system(g: *Game) void {
@@ -121,25 +138,48 @@ pub fn system(g: *Game) void {
         const u = r.get(.unit);
         m.repath -= dt;
         if (!u.alive) continue;
-        if (!g.nav.walkable(pos.p)) pos.p = g.nav.snap(pos.p);
-        pos.p = boundHero(g, u, pos.p);
+        if (m.dash_t <= 0 and !g.nav.walkable(pos.p)) pos.p = g.nav.snap(pos.p);
+        pos.p = boundHero(g, u, r.e, pos.p);
+        const b = r.get(.buffs);
         if (m.dash_t > 0) {
+            if (b.has(.stasis) or (m.dash_slot != 254 and (b.has(.knockup) or b.has(.suppress)))) {
+                m.dash_t = 0;
+                m.dash_dur = 0;
+                m.dash_arc_h = 0;
+                m.dash_hide_body = false;
+                m.dash_surf_y = 0;
+                m.dash_slot = 255;
+                pos.p = boundHero(g, u, r.e, g.nav.snap(pos.p));
+                continue;
+            }
             const step = @min(dt, m.dash_t);
-            pos.p = boundHero(g, u, pos.p.add(m.dash_vel.mul(step)));
+            pos.p = boundHero(g, u, r.e, pos.p.add(m.dash_vel.mul(step)));
             const casting = if (g.w.get(r.e, .hero)) |h| h.cast.slot < 4 else false;
             if (!casting) pos.face = m.dash_vel.angle();
             m.dash_t -= dt;
             if (m.dash_t <= 0) {
                 m.dash_t = 0;
-                pos.p = boundHero(g, u, g.nav.snap(pos.p));
+                m.dash_dur = 0;
+                m.dash_arc_h = 0;
+                m.dash_hide_body = false;
+                m.dash_surf_y = 0;
+                pos.p = boundHero(g, u, r.e, g.nav.snap(pos.p));
                 const slot = m.dash_slot;
                 m.dash_slot = 255;
                 if (slot < 4) abilities.dashImpact(g, r.e, slot);
             }
             continue;
         }
-        const b = r.get(.buffs);
-        if (b.has(.stun) or b.has(.root) or b.has(.stasis) or !m.moving) continue;
+        if (b.has(.stun) or b.has(.root) or b.has(.knockup) or b.has(.suppress) or b.has(.stasis)) continue;
+        if (findForcedMove(g, b, pos.p)) |fm| {
+            const ghost = if (g.w.get(r.e, .hero)) |h| kits.ghost(h) else false;
+            const step = r.get(.stats).ms * fm.scale * dt;
+            const raw = if (ghost) slide(g, pos.p, fm.dir.mul(step)) else glide(g, &bodies, r.e, u.team, u.radius, pos.p, fm.dir.mul(step));
+            pos.p = boundHero(g, u, r.e, raw);
+            pos.face = fm.dir.angle();
+            continue;
+        }
+        if (!m.moving) continue;
         const ghost = if (g.w.get(r.e, .hero)) |h| kits.ghost(h) else false;
         const before = pos.p;
         var budget = r.get(.stats).ms * dt;
@@ -189,7 +229,7 @@ pub fn system(g: *Game) void {
             const step = @min(budget, l);
             const was = pos.p;
             const raw = if (ghost) slide(g, pos.p, d.mul(step / l)) else glide(g, &bodies, r.e, u.team, u.radius, pos.p, d.mul(step / l));
-            pos.p = boundHero(g, u, raw);
+            pos.p = boundHero(g, u, r.e, raw);
             face_to = if (pos.p.dist(was) > 0.5) pos.p.sub(was) else d;
             budget -= step;
             if (step < l) break;
@@ -205,7 +245,7 @@ pub fn system(g: *Game) void {
             const step = @min(budget, l);
             const was = pos.p;
             const raw = if (ghost) slide(g, pos.p, d.mul(step / l)) else glide(g, &bodies, r.e, u.team, u.radius, pos.p, d.mul(step / l));
-            pos.p = boundHero(g, u, raw);
+            pos.p = boundHero(g, u, r.e, raw);
             face_to = if (pos.p.dist(was) > 0.5) pos.p.sub(was) else d;
             budget -= step;
             if (step == l) m.i += 1;

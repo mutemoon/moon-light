@@ -14,9 +14,10 @@ layout(location = 3) flat in vec4 v_border;
 layout(location = 4) flat in vec4 v_param;
 layout(location = 5) flat in vec2 v_size;
 // modes: 0 box, 1 glyph, 2 cooldown sweep, 3 icon (uv.x id, color rgb hue, a = lit), 4 wood panel, 5 minimap, 6 meter fill, 7 moss sprig,
-// 8 overhead bar, 9 pointer, 10 panel bar, 11 panel shield, 12 effect texture (uv rect in layer; border: layer, view, time)
+// 8 overhead bar, 9 pointer, 10 panel bar, 11 panel shield, 12 effect texture, 13 obsidian slate, 14 gradient scrim, 15 tactical CTA
 layout(location = 0) out vec4 o_color;
 #include "meter.glsl"
+#include "ui_client.glsl"
 
 // Pointed leaf from a to b with half-width w; negative inside (px).
 float leafDist(vec2 p, vec2 a, vec2 b, float w) {
@@ -68,6 +69,9 @@ void main() {
         o_color = vec4(srgb(1.0 - exp(-c * 1.5)) * a, a);
         return;
     }
+    if (mode == 13) { obsidianSlate(); return; }
+    if (mode == 14) { gradientScrim(); return; }
+    if (mode == 15) { tacticalCta(); return; }
     vec2 q = abs(v_local - v_size * 0.5) - v_size * 0.5 + v_param.y;
     float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - v_param.y;
     float cover = clamp(0.5 - d, 0.0, 1.0);

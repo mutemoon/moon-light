@@ -9,6 +9,8 @@ const combat = @import("combat.zig");
 const game = @import("game.zig");
 const types = @import("types.zig");
 const kits = @import("kits.zig");
+const effect = @import("effect.zig");
+const kit_api = @import("kit_api.zig");
 
 const Game = game.Game;
 const Entity = types.Entity;
@@ -31,10 +33,6 @@ pub const State = struct {
     ult_rank: u8 = 1,
 };
 
-fn levelT(level: u8) f32 {
-    return @as(f32, @floatFromInt(level -| 1)) / @as(f32, data.max_level - 1);
-}
-
 pub fn isBigWild(k: data.UnitKind) bool {
     return switch (k) {
         .blue_buff, .red_buff, .wolf_big, .turtle, .hen_big, .bug_big, .dragon, .baron => true,
@@ -43,24 +41,13 @@ pub fn isBigWild(k: data.UnitKind) bool {
 }
 
 pub fn passiveCooldown(level: u8) f32 {
-    const t = levelT(level);
-    return data.pyre.passive_cd_max + (data.pyre.passive_cd_min - data.pyre.passive_cd_max) * t;
+    return effect.levelLerp(level, data.pyre.passive_cd_max, data.pyre.passive_cd_min);
 }
 
 pub fn healAmp(h: *const comp.Hero) f32 {
     if (h.kind != .pyre or h.kit.pyre.ult_t <= 0) return 1.0;
     const r = std.math.clamp(h.kit.pyre.ult_rank, 1, 3);
     return 1.0 + data.pyre.r_heal[r - 1];
-}
-
-pub fn healSelf(g: *Game, e: Entity, h: *const comp.Hero, amount: f32) void {
-    if (amount <= 0) return;
-    const su = g.w.get(e, .unit) orelse return;
-    if (!su.alive) return;
-    const hp = g.w.get(e, .health) orelse return;
-    const gained = amount * healAmp(h);
-    hp.hp = @min(hp.max, hp.hp + gained);
-    g.emit(.{ .heal = .{ .p = g.w.get(e, .pos).?.p, .amount = gained } });
 }
 
 pub fn stats(h: *const comp.Hero, s: *data.Stats) void {
@@ -170,30 +157,49 @@ fn castR(g: *Game, e: Entity, h: *comp.Hero) bool {
     if (b.has(.stun)) return false;
     const a = &data.hero(.pyre).abilities[3];
     const st = g.w.get(e, .stats).?.*;
-    const k = &h.kit.pyre;
     const pos = g.w.get(e, .pos).?;
     const u = g.w.get(e, .unit).?;
     u.reveal = 1.2;
     h.recall = 0;
     h.cd[3] = a.cooldown(h.rank[3], st);
     h.cd_max[3] = h.cd[3];
-    k.ult_rank = std.math.clamp(h.rank[3], 1, 3);
-    k.ult_t = data.pyre.r_dur;
-    k.ult_ms_t = data.pyre.r_dur;
-
-    // Fear nearby minions & wild monsters (decaying 99% slow + short initial scatter).
-    var q = g.w.query(&.{ .unit, .pos, .buffs });
-    while (q.next()) |r| {
-        const tu = r.get(.unit);
-        if (!g.targetable(r.e, u.team) or tu.kind == .hero or tu.kind.structure()) continue;
-        if (r.get(.pos).p.dist(pos.p) > a.radius + tu.radius) continue;
-        r.get(.buffs).add(.{ .kind = .slow, .value = 0.99, .time = data.pyre.r_fear_dur, .dur = data.pyre.r_fear_dur });
-        r.get(.buffs).add(.{ .kind = .stun, .time = 0.75 });
-        kits.displace(g, r.e, pos.p, 110);
-    }
+    activateR(g, e, h, a, std.math.clamp(h.rank[3], 1, 3), false, st);
     g.emit(.{ .release = .{ .src = e, .slot = 3, .p = pos.p, .dir = pos.face, .a = a } });
-    g.emit(.{ .kit = .{ .src = e, .tag = .pyre_ult, .p = pos.p } });
     return true;
+}
+
+fn activateR(g: *Game, e: Entity, h: *comp.Hero, a: *const Ability, rank: u8, is_override: bool, st: data.Stats) void {
+    const pos = g.w.get(e, .pos).?;
+    const u = g.w.get(e, .unit).?;
+    const r = std.math.clamp(rank, 1, 3);
+    if (is_override) {
+        if (g.w.get(e, .buffs)) |b| {
+            b.add(.{ .kind = .stats, .stats = .{ .ad = st.ad * data.pyre.r_ad[r - 1] }, .time = data.pyre.r_dur });
+            b.add(.{ .kind = .ms, .value = data.pyre.r_ms[r - 1], .time = data.pyre.r_dur, .dur = data.pyre.r_dur });
+        }
+    } else {
+        const k = &h.kit.pyre;
+        k.ult_rank = r;
+        k.ult_t = data.pyre.r_dur;
+        k.ult_ms_t = data.pyre.r_dur;
+    }
+
+    // Fear nearby minions & wild monsters and scatter them slightly outward.
+    const targets = effect.queryCircle(g, e, u.team, pos.p, a.radius, .{});
+    for (targets.slice()) |te| {
+        if (g.w.get(te, .unit).?.kind == .hero) continue;
+        _ = effect.applyCc(g, e, te, .fear, data.pyre.r_fear_dur, 0);
+        effect.displaceUnit(g, te, pos.p, 110);
+    }
+    g.emit(.{ .kit = .{ .src = e, .tag = .pyre_ult, .p = pos.p } });
+}
+
+pub fn special(ctx: kit_api.CastCtx) void {
+    switch (ctx.spell.def.style) {
+        .pyre_q => castQ(ctx.g, ctx.e, ctx.spell.def),
+        .pyre_r => activateR(ctx.g, ctx.e, ctx.h, ctx.spell.def, ctx.spell.rank, ctx.spell.is_override, ctx.stats),
+        else => {},
+    }
 }
 
 pub fn castQ(g: *Game, e: Entity, a: *const Ability) void {
@@ -211,7 +217,7 @@ pub fn castQ(g: *Game, e: Entity, a: *const Ability) void {
     const side = Vec2.init(-dir.y, dir.x);
     const rk: f32 = @floatFromInt(rank -| 1);
     const base_dmg = (a.dmg + a.dmg_per * rk + (a.ad + 0.075 * rk) * st.ad) * (1.0 + 0.25 * @as(f32, @floatFromInt(stage)));
-    const minion_mult = 0.55 + 0.15 * levelT(h.level);
+    const minion_mult = effect.levelLerp(h.level, 0.55, 0.70);
 
     var q = g.w.query(&.{ .unit, .pos, .health });
     while (q.next()) |r| {
@@ -289,18 +295,17 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
     const tu = g.w.get(target, .unit) orelse return;
     if (tu.kind.structure()) return;
     const thp = g.w.get(target, .health) orelse return;
-    const t = levelT(h.level);
-    const pct = data.pyre.passive_hp_min + (data.pyre.passive_hp_max - data.pyre.passive_hp_min) * t;
+    const pct = effect.levelLerp(h.level, data.pyre.passive_hp_min, data.pyre.passive_hp_max);
     var bonus = thp.max * pct;
     if (tu.kind.wild()) {
-        const cap = data.pyre.passive_wild_cap_min + (data.pyre.passive_wild_cap_max - data.pyre.passive_wild_cap_min) * t;
+        const cap = effect.levelLerp(h.level, data.pyre.passive_wild_cap_min, data.pyre.passive_wild_cap_max);
         bonus = @min(bonus, cap);
     }
     const st = g.w.get(e, .stats).?.*;
     const dst_st = (g.w.get(target, .stats) orelse return).*;
     const dealt_est = combat.mitigate(bonus, .magic, st, dst_st);
     const is_minion = tu.kind == .melee or tu.kind == .ranged or tu.kind == .siege;
-    healSelf(g, e, h, dealt_est * (if (is_minion) @as(f32, 0.25) else 1.0));
+    _ = effect.healUnit(g, e, e, dealt_est * (if (is_minion) @as(f32, 0.25) else 1.0));
     k.passive_cd = passiveCooldown(h.level);
     g.hit(.{ .src = e, .dst = target, .amount = bonus, .dtype = .magic, .flags = .{ .proc = true }, .style = .pyre_q });
 }
@@ -317,7 +322,7 @@ pub fn onDamageDealt(g: *Game, src: Entity, h: *comp.Hero, tu: *const comp.Unit,
         const base_hp = d.base.hp + d.per.hp * @as(f32, @floatFromInt(h.level -| 1));
         const bonus_hp = @max(0, st.hp - base_hp);
         const vamp = data.pyre.e_vamp_base + data.pyre.e_vamp_per_100hp * (bonus_hp / 100.0);
-        healSelf(g, src, h, dealt * vamp);
+        _ = effect.healUnit(g, src, src, dealt * vamp);
     }
 }
 

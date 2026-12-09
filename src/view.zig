@@ -8,6 +8,7 @@ const assets = @import("assets.zig");
 const Asset = assets.Asset;
 const vfx = @import("vfx.zig");
 const anim = @import("anim.zig");
+const hero_anim = @import("hero_anim.zig");
 const rig = @import("rig.zig");
 const data = game.data;
 const map = game.map;
@@ -26,6 +27,8 @@ pub const ally = state.ally;
 pub const enemy = state.enemy;
 const scatter = @import("scatter.zig");
 const view_aim = @import("view_aim.zig");
+const vfx_sim_fx = @import("vfx_sim_fx.zig");
+const zon_play = @import("vfx_zon_play.zig");
 const terrain = map.terrain;
 
 /// Which team the viewer plays lives in `view_state.side`. The far side sees the world turned 180 degrees.
@@ -88,6 +91,23 @@ pub const Camera = struct {
         }
         c.eye = at.add(.init(0, dist * 0.06, dist));
         c.vp = Mat4.perspective(0.62, asp, 0.1, 80).mul(Mat4.lookAt(c.eye, at, .init(0, 1, 0)));
+    }
+
+    /// Scenic drifting vista over the live Moon Canyon for the Home screen.
+    pub fn homeVista(c: *Camera, aspect: f32, time: f32) void {
+        c.at = .{ .x = 1650 + @sin(time * 0.09) * 180, .y = 1650 + @cos(time * 0.07) * 180 };
+        c.zoom = 17.5;
+        c.pitch = 0.74;
+        c.up0 = 0.7;
+        c.lift = gy(c.at.mul(to_m));
+        c.update(aspect);
+    }
+
+    /// Full-aspect studio framing for Draft and Hero Library showcases.
+    pub fn studioFramed(c: *Camera, aspect: f32, pan: f32, fy: f32, fd: f32) void {
+        const at = stage.add(.init(pan, fy, 0));
+        c.eye = at.add(.init(0, fd * 0.06, fd));
+        c.vp = Mat4.perspective(0.62, aspect, 0.1, 80).mul(Mat4.lookAt(c.eye, at, .init(0, 1, 0)));
     }
 
     /// Screen pixel -> point on the ground plane.
@@ -379,13 +399,44 @@ pub fn build(g: *Game, b_in: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f
         const seen = state.reveal or g.seen(row.e, state.side);
         b.fade = if (u.team == state.side) 0 else sightStep(row.e, seen, p, ps.face, dt);
         if (!near(cam, p, 4) or !seen) continue;
-        const pose, const face = fx.anims.pose(g, row.e, ps.face, dt, time);
+        var pose, const face = fx.anims.pose(g, row.e, ps.face, dt, time);
         switch (u.kind) {
             .hero => {
                 const h = g.w.get(row.e, .hero).?;
-                const mine = row.e.eql(g.player);
-                b.ring(p, 0.95, if (mine) 0.10 else 0.07, if (mine) style.ui.good else teamColor(u.team), 0.7);
-                anim.hero(b, h.kind, u.team, p, face, pose, fx.anims.get(row.e), dt, heroFade(u.team, u.brush));
+                const ov = zon_play.unitOverrides(g, row.e);
+                pose.lift_y += ov.submerge_y + ov.bounce_y;
+                pose.tint_col = ov.body_tint;
+                pose.tint_alpha = ov.body_tint_alpha;
+                pose.rim_col = ov.body_rim_col;
+                pose.rim_k = ov.body_rim_k;
+                pose.scale *= ov.body_scale;
+                pose.scale_xz = ov.scale_xz;
+                pose.scale_y = ov.scale_y;
+                pose.whirl = ov.whirl_pose;
+                pose.whirl_tilt = ov.whirl_tilt;
+                const draw_face = if (ov.body_spin != 0) face + @mod(time * ov.body_spin, std.math.tau) else face;
+                const draw_p = if (ov.pull_back > 0.001) p.sub(Vec2.fromAngle(face).mul(ov.pull_back)) else p;
+                const hidden = ov.hide_body or (if (g.w.get(row.e, .mover)) |m| m.dash_t > 0 and m.dash_hide_body else false);
+                if (!hidden) {
+                    const mine = row.e.eql(g.player);
+                    b.ring(p, 0.95 * ov.body_scale, if (mine) 0.10 else 0.07, if (mine) style.ui.good else teamColor(u.team), 0.7);
+                    if (ov.pet_body) |pb| {
+                        if (ov.pet_tint_override) pose.tint_col = ov.pet_col;
+                        anim.pet(b, pb, ov.pet_col, ov.pet_scale, ov.pet_glow, draw_p, draw_face, pose);
+                        zon_play.syncPetOut(fx.anims.get(row.e), draw_p, draw_face, ov.pet_scale, pose.lift_y);
+                    } else {
+                        anim.hero(b, h.kind, u.team, draw_p, draw_face, pose, fx.anims.get(row.e), dt, @max(heroFade(u.team, u.brush), ov.body_fade));
+                    }
+                } else {
+                    fx.anims.get(row.e).out = null;
+                }
+                if (ov.surf_prop) |sp| {
+                    if (ov.surf_vertical) {
+                        b.propTinted(sp.toAsset(), Mat4.trs(.init(p.x, gy(p), -p.y), face, 0, .init(1.0, 1.0, 1.0)), ov.surf_tint);
+                    } else {
+                        b.propTinted(sp.toAsset(), Mat4.trs(.init(p.x, gy(p) + @max(0, pose.lift_y - 0.14), -p.y), face, 0, .init(0.75, 0.28, 0.58)), ov.surf_tint);
+                    }
+                }
             },
             .tower => {
                 const t = g.w.get(row.e, .tower).?;
@@ -395,7 +446,7 @@ pub fn build(g: *Game, b_in: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f
                 // Towers have no swing state; derive the kick from their cooldown.
                 const since = row.w.get(row.e, .stats).?.attackPeriod() - at.cd;
                 const strike: f32 = if (t.target.isNone()) 0 else std.math.clamp(1 - since / 0.3, 0, 1);
-                anim.tower(b, u.team, t.tier, p, time, t.vulnerable, 1 - hp.hp / hp.max, strike, aim_at, pose.hit);
+                anim.tower(b, u.team, t.tier, p, time, t.vulnerable, 1 - hp.hp / hp.max, strike, aim_at, pose.hit, pose.stasis);
                 // Warn the player when in range of a hostile tower.
                 if (!g.no_tower_attack and u.team != state.side) if (g.w.get(g.player, .pos)) |pp| {
                     const rr = (row.w.get(row.e, .stats).?.range + g.w.get(g.player, .unit).?.radius) * to_m; // same test as towerSystem
@@ -405,12 +456,30 @@ pub fn build(g: *Game, b_in: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f
             },
             .core => {
                 const hp = g.w.get(row.e, .health).?;
-                anim.core(b, u.team, p, time, 1 - hp.hp / hp.max, pose.hit);
+                anim.core(b, u.team, p, time, 1 - hp.hp / hp.max, pose.hit, pose.stasis);
             },
             .barracks => {
                 const hp = g.w.get(row.e, .health).?;
                 const gate = map.waypoint(g.w.get(row.e, .tower).?.lane, u.team, 1).mul(to_m);
-                anim.barracks(b, u.team, p, gate.sub(p).angle(), u.alive, 1 - hp.hp / hp.max, pose.hit);
+                anim.barracks(b, u.team, p, gate.sub(p).angle(), u.alive, 1 - hp.hp / hp.max, pose.hit, pose.stasis);
+            },
+            .summon => {
+                if (g.w.get(row.e, .summon)) |sm| {
+                    if (!zon_play.drawSummon(g, b, row.e, sm, p, face, pose, fx.anims.get(row.e), dt)) {
+                        b.ring(p, 0.52, 0.07, teamColor(u.team), 0.7);
+                        switch (sm.kind) {
+                            .clone => {
+                                const okind = if (g.w.get(sm.owner, .hero)) |oh| oh.kind else .ash;
+                                anim.hero(b, okind, u.team, p, face, pose, fx.anims.get(row.e), dt, 0.22);
+                            },
+                            .turret, .soldier => {
+                                anim.minion(b, .ranged, u.team, true, p, face, pose);
+                                b.light(.init(p.x, gy(p) + 0.9, -p.y), style.k(teamColor(u.team), 0.8), 3.0);
+                            },
+                            .pet => anim.minion(b, .melee, u.team, true, p, face, pose),
+                        }
+                    }
+                } else anim.minion(b, .melee, u.team, false, p, face, pose);
             },
             else => if (u.kind.wild()) anim.wild(b, u.kind, p, face, pose) else anim.minion(b, u.kind, u.team, u.empowered, p, face, pose),
         }
@@ -427,41 +496,28 @@ pub fn build(g: *Game, b_in: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f
         b.ring(wm, game.wards.sight_radius * to_m, 0.06, wcol, 0.14);
         b.light(.init(wm.x, gy(wm) + 1.1, -wm.y), style.k(wcol, 1.3), 4.5);
     }
-    // Small simulation-side markers: move pings, blinks, teleports, lifeline.
-    var fq = g.w.query(&.{ .fx, .pos });
-    while (fq.next()) |row| {
-        const f = row.get(.fx);
-        const p = row.get(.pos).p.mul(to_m);
-        const R = f.radius * to_m;
-        const t = std.math.clamp((f.t + alpha * game.dt) / f.dur, 0, 1);
-        switch (f.kind) {
-            .ring => {
-                b.ring(p, R * (1 - t) + 0.1, 0.10, f.color, 1 - t);
-                b.decalX(p, R, R, f.color, (1 - t) * 0.5, .glow, 0, 0, 0.06, 1, t, 0);
-            },
-            else => {
-                b.decalX(p, R * 1.6, R * 1.6, f.color, 1, .shock, 0, 0, 0.07, 1, t, 0);
-                b.decalX(p, R, R, f.color, 1 - t, .dial, 0, 1, 0.07, 1, t, 2);
-                for (0..10) |i| { // vertical light streaks
-                    const a = hash(i) * std.math.tau;
-                    const d = R * 0.8 * @sqrt(hash(i + 9));
-                    b.s.particles.append(b.gpa, .{ .pos_size = .{ p.x + @cos(a) * d, gy(p) + 0.6 + t * 2, -p.y + @sin(a) * d, 0.05 }, .color = .{ f.color[0] * 2, f.color[1] * 2, f.color[2] * 2, 1 - t }, .axis = .{ 0, 0.9 * (1 - t) + 0.1, 0, 0 }, .param = .{ 1, 0, t, 1 } }) catch {};
-                }
-            },
-        }
-    }
+    // Small simulation-side markers & ground telegraphs.
+    vfx_sim_fx.draw(g, b, alpha, false);
     fx.update(g, b, cam.at, cam.zoom, alpha, dt);
 }
 
 /// Hero-select stage: full-detail models on lit pedestals.
 pub fn showcase(b: Builder, time: f32, hovered: ?usize, offset: usize) void {
-    tiles(b, .{ .x = Camera.stage.x, .y = -Camera.stage.z }, 60);
     const off = @min(offset, data.hero_count - 3);
-    for (0..3) |i| {
-        const idx = off + i;
+    showcaseKinds(b, time, hovered, .{
+        @fromBackingInt(@intCast(off)),
+        @fromBackingInt(@intCast(off + 1)),
+        @fromBackingInt(@intCast(off + 2)),
+    });
+}
+
+/// Renders three specified heroes on the hero-select pedestals.
+pub fn showcaseKinds(b: Builder, time: f32, hovered: ?usize, kinds: [3]data.HeroKind) void {
+    tiles(b, .{ .x = Camera.stage.x, .y = -Camera.stage.z }, 60);
+    for (kinds, 0..) |kind, i| {
+        const idx = @intFromEnum(kind);
         const f = slotOffset(i);
         const o = Camera.stage.add(.init(f * 3.7, 0, 0));
-        const kind: data.HeroKind = @fromBackingInt(@intCast(idx));
         const col = data.hero(kind).color;
         const hot: f32 = if (hovered == idx) 1 else 0;
         b.prop(.pedestal, Mat4.trs(o, pi2 / 4, 0, .init(0.95, 1, 0.95)), col);
@@ -489,6 +545,32 @@ pub fn single(b: Builder, st: Stage, time: f32) void {
     b.light(o.add(.init(-1.6, 2.2, 1.8)), style.k(style.ember, 0.4), 4);
     b.light(o.add(.init(1.4, 2.4, -1.6)), .{ col[0] * 0.9, col[1] * 0.9, col[2] * 0.9 }, 4);
 }
+
+/// Interactive single-hero turntable stage for 5v5 Draft and Hero Library.
+pub fn stageHero(b: Builder, kind: data.HeroKind, time: f32, yaw: f32, clip_slot: ?u8, clip_t: f32, side: u8) void {
+    const o = Camera.stage;
+    tiles(b, .{ .x = o.x, .y = -o.z }, 60);
+    const col = data.hero(kind).color;
+    b.prop(.pedestal, Mat4.trs(o, 0.4 + yaw * 0.2, 0, .init(1.05, 1, 1.05)), style.lacquer);
+    b.decalX(.{ .x = o.x, .y = -o.z }, 1.5, 1.5, col, 0.65, .dial, 0, 1, 0.07, 1, 0, 0);
+    const pose: anim.Pose = .{ .time = time };
+    var rp = anim.idlePose(kind, pose);
+    if (clip_slot) |slot| if (slot < 4) {
+        const clip = hero_anim.castClip(kind, slot);
+        if (clip_t >= 0 and clip_t < clip.length()) {
+            rp = rig.lerp(rp, clip.sample(clip_t), clip.weight(clip_t));
+        }
+    };
+    const ang = -pi2 + 0.35 + yaw;
+    anim.heroPosed(b, kind, state.color(side), Mat4.translate(o.x, 0, o.z).mul(Mat4.rotY(ang)).mul(Mat4.scale(1.32, 1.32, 1.32)), rp, pose, 0);
+    b.light(o.add(.init(-1.8, 2.4, 2.0)), style.k(style.ember, 0.45), 4.5);
+    b.light(o.add(.init(1.6, 2.6, -1.5)), .{ col[0] * 0.95, col[1] * 0.95, col[2] * 0.95 }, 4.5);
+    for (0..10) |j| {
+        const a = hash(j * 17) * std.math.tau + time * 0.25;
+        const t = @mod(time * 0.16 + hash(j * 11), 1);
+        b.s.particles.append(b.gpa, .{ .pos_size = .{ o.x + @cos(a) * 1.4, t * 3.2, o.z + @sin(a) * 1.4, 0.03 }, .color = .{ col[0] * 1.5, col[1] * 1.5, col[2] * 1.5, @sin(t * std.math.pi) }, .axis = .{ 0, 0, 0, 0 }, .param = .{ 0, 0, t, 1 } }) catch {};
+    }
+}
 /// Horizontal slot of hero `i` on the select stage, centred.
 pub fn slotOffset(i: usize) f32 {
     return state.slotOffset(i);
@@ -500,9 +582,12 @@ pub fn aim(b: Builder, p0: Vec2, cursor0: Vec2, a: *const data.Ability) void {
     view_aim.draw(b, p0, cursor0, a, null);
 }
 
-/// Hero-aware aim preview (reflects stateful combos such as Q stages, Plume E1-E2 link, Shard R2).
+/// Hero-aware aim preview (reflects stateful combos, alternate forms, and stolen ultimates).
 pub fn aimHero(b: Builder, p0: Vec2, cursor0: Vec2, h: *const game.comp.Hero, slot: u8) void {
-    if (slot < 4) view_aim.draw(b, p0, cursor0, &data.hero(h.kind).abilities[slot], h);
+    if (slot < 4) {
+        const sp = game.spellbook.resolveSlot(h, slot);
+        view_aim.draw(b, p0, cursor0, sp.def, h);
+    }
 }
 
 test "sight fade: an enemy fades in on entering, leaves a ghost at its last seen spot, and never ghosts unseen" {

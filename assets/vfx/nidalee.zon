@@ -1,0 +1,155 @@
+.{
+    .primary = .amber,
+    .accent = .emerald,
+    .dash_afterimage = false,
+    .textures = .{
+        .{ .name = "javelin_spear", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.22, .head = 0.18, .tail = 1.85, .fibres = 14, .ragged = 0.24 } } },
+            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.84, .chip = 0.18, .long = 1.05 } }, .op = .add, .scale = 0.82, .weight = 0.54 },
+            .{ .prim = .{ .feather_fan = .{ .plumes = 4, .spread = 0.95, .len = 0.78, .width = 0.10 } }, .op = .add, .weight = 0.36 },
+        } },
+        .{ .name = "javelin_trail", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.032, .streaks = 12, .base = 0.60, .film = 0.22 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.28, .head = 0.16, .tail = 1.65, .fibres = 11, .ragged = 0.26 } }, .op = .add, .weight = 0.48 },
+        } },
+        .{ .name = "hunt_crest", .toon = true, .layers = .{
+            .{ .prim = .{ .mirror_hex = .{ .facets = 3, .size = 0.82, .rays = 3, .bevel = 0.09 } }, .rot = 1.5708 },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.12, .outer = 0.36, .halo = 0.18 } }, .op = .add, .weight = 0.72 },
+        } },
+        .{ .name = "bushwhack_trap", .toon = true, .layers = .{
+            .{ .prim = .{ .crosshair = .{ .ring_r = 0.72, .gap = 0.18, .ticks = 4, .thick = 0.048 } } },
+            .{ .prim = .{ .thorn_vine = .{ .vines = 4, .barbs = 6, .curl = 0.42, .thick = 0.044 } }, .op = .add, .weight = 0.54 },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.048, .breaks = 0.20 } }, .op = .max, .weight = 0.84 },
+        } },
+        .{ .name = "primal_heal", .toon = true, .layers = .{
+            .{ .prim = .{ .lotus = .{ .petals = 6, .open = 0.82, .width = 0.22, .core = 0.20 } } },
+            .{ .prim = .{ .wave_crest = .{ .curls = 3, .foam = 0.32, .arch = 0.72, .thick = 0.12 } }, .op = .add, .weight = 0.48 },
+            .{ .prim = .{ .glow = .{ .power = 1.9, .breakup = 0.30, .wisps = 5 } }, .op = .add, .weight = 0.44 },
+        } },
+        .{ .name = "cougar_claw", .toon = true, .layers = .{
+            .{ .prim = .{ .claw_slash = .{ .claws = 4, .curve = 0.48, .gap = 0.16, .len = 0.92 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.32, .radius = 0.86, .thick = 0.30, .lead = 0.68, .fibres = 15, .hollow = 0.32 } }, .op = .add, .weight = 0.56 },
+        } },
+        .{ .name = "takedown_bite", .toon = true, .layers = .{
+            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.42, .gap = 0.20, .len = 0.90 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 9, .long = 0.95, .short = 0.42, .width = 0.09, .jag = 0.40 } }, .op = .add, .weight = 0.62 },
+        } },
+        .{ .name = "aspect_surge", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.036, .streaks = 10, .base = 0.64, .film = 0.22 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.2, .width = 0.46, .hole = 0.18, .fibres = 14 } }, .op = .add, .weight = 0.50 },
+        } },
+        .{ .name = "pounce_dust", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.58, .warp = 0.64, .lumps = 4, .thin = 0.68, .rise = 0.22 } } },
+        } },
+        .{ .name = "leaf_splinter", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.76, .chip = 0.28, .long = 1.15 } } },
+        } },
+        .{ .name = "jungle_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 8, .ny = 4, .sharp = 2.5, .width = 0.055 } } },
+        } },
+        .{ .name = "spear_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.95, .short = 0.42, .width = 0.088, .jag = 0.36 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.20, .outer = 0.88, .halo = 0.42 } }, .op = .add, .weight = 0.54 },
+        } },
+    },
+    .signature = .{},
+    .live_vfx = .{
+        // Cougar Form body swap (d.u[3] == 1)
+        .{ .dyn_u_idx = 3, .dyn_u_val = 1, .pet_body = .wolf, .pet_scale = 1.15, .col = .b, .pal = .sand, .k = 1.10 },
+        // Cougar Q (Takedown) primed fiery golden-orange claws/jaws glow (d.u[0] == 1)
+        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .ground, .up = 0.55, .fwd = 0.40, .r = 0.38, .tex = "spear_hit", .col = .b, .col2 = .a, .pal = .emerald, .pal2 = .flame, .k = 1.25, .a = 0.86, .spin = 4.5, .toon = true, .body_glow = 0.65, .emit_pk = .spark, .emit_rate = 14, .emit_size = 0.11, .emit_speed = 1.5, .emit_up = 0.35 },
+        // Cougar W (Pounce) mid-air leaf & golden dust wake (when_dashing, d.u[3] == 1)
+        .{ .when_dashing = true, .dyn_u_idx = 3, .dyn_u_val = 1, .pt = .ground, .up = 0.50, .r = 0.35, .tex = "leaf_splinter", .col = .a, .col2 = .b, .pal = .amber, .pal2 = .emerald, .k = 1.15, .a = 0.78, .emit_pk = .sliver, .emit_rate = 18, .emit_size = 0.12, .emit_speed = 1.6, .emit_up = 0.25 },
+        // Prowl MS buff emerald-gold leaf trail
+        .{ .when_buff = .ms, .pt = .ground, .up = 0.18, .r = 0.48, .tex = "leaf_splinter", .col = .a, .col2 = .b, .pal = .amber, .pal2 = .emerald, .k = 1.08, .a = 0.62, .emit_pk = .spark, .emit_rate = 8, .emit_size = 0.10, .emit_speed = 1.2, .emit_up = 0.5 },
+        // Hunted Mark floating golden chevron crest above enemy's head (mark_val = 11.0)
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 11.0, .pt = .head, .up = 1.22, .r = 0.72, .tex = "hunt_crest", .col = .d, .pal = .ink, .k = 1.0, .a = 0.90, .add = 0.0, .fixed_rot = 0.0, .toon = false },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 11.0, .pt = .head, .up = 1.22, .r = 0.65, .tex = "hunt_crest", .col = .b, .col2 = .c, .pal = .emerald, .pal2 = .moon, .k = 1.35, .a = 0.98, .fixed_rot = 0.0, .toon = true },
+        // Human E (Primal Surge) fiery amber-gold AS surge aura on healed ally/self (mark_val = 12.0)
+        .{ .on_buffed_allies = true, .when_buff = .stats, .mark_val = 12.0, .pt = .grip, .r = 0.52, .tex = "spear_hit", .col = .b, .col2 = .a, .pal = .ember, .pal2 = .emerald, .k = 1.25, .a = 0.88, .spin = 3.2, .toon = true, .emit_pk = .spark, .emit_rate = 12, .emit_size = 0.12, .emit_speed = 1.3, .emit_up = 0.4 },
+    },
+    .skills = .{
+        // Q: Javelin Toss (v0: 3D spear + emerald-gold trail + chest burst) / Takedown (v1: fiery crimson-gold bite burst)
+        .{
+            .cast = .{
+                .{ .when_variant = 0, .what = .sprite, .pt = .grip, .r = 0.32, .dur = 0.20, .tex = "spear_hit", .col = .b, .col2 = .a, .pal = .emerald, .pal2 = .ember, .k = 1.18, .a = 0.72, .toon = true },
+                .{ .when_variant = 0, .what = .halo, .pt = .grip, .r = 0.38, .dur = 0.20, .col = .b, .pal = .emerald, .k = 1.15, .a = 0.72 },
+            },
+            .release = .{
+                .{ .when_variant = 0, .what = .flecks, .at = 0.02, .pt = .grip, .fwd = 0.5, .count = 6, .speed = .{ 2.4, 4.8 }, .col = .b, .pal = .emerald, .k = 1.18 },
+            },
+            .proj = .{ .tex = "javelin_spear", .prop_asset = .spear, .prop_scale = 1.25, .col = .b, .col2 = .a, .pal = .emerald, .pal2 = .amber, .k = 1.18, .a = 0.96, .trail_strip = false, .trail_w = 0.18, .trail_l = 1.8, .curve_trail = true, .trail_col = .a, .trail_pal = .amber, .trail_col2 = .b, .trail_pal2 = .emerald, .emit_pk = .spark, .emit_tex = "leaf_splinter", .emit_count = 2, .emit_size = 0.12 },
+            .area = .{
+                .{ .when_variant = 1, .what = .flash, .pt = .ground, .up = 0.85, .r = 0.62, .dur = 0.12, .col = .b, .pal = .emerald, .k = 1.32 },
+                .{ .when_variant = 1, .what = .sprite, .pt = .ground, .up = 0.90, .r = 0.92, .dur = 0.22, .tex = "takedown_bite", .col = .a, .col2 = .b, .pal = .blood, .pal2 = .flame, .k = 1.28, .a = 0.92, .toon = true, .ramp = .strike },
+                .{ .when_variant = 1, .what = .shell, .shell_kind = .blade, .pt = .ground, .up = 0.85, .r = 0.95, .h = 0.34, .half = 1.05, .tilt = 0.35, .dur = 0.20, .tex = "takedown_bite", .ink = true, .toon = true, .col = .a, .col2 = .b, .pal = .flame, .pal2 = .blood, .k = 1.25, .a = 0.88, .ramp = .strike, .shake = 0.20 },
+                .{ .when_variant = 1, .what = .emit, .at = 0.02, .pk = .spark, .pt = .ground, .up = 0.85, .radial = true, .count = 10, .jitter = 0.25, .speed = .{ 2.6, 5.4 }, .s0 = 0.14, .s1 = 0.05, .tex = "leaf_splinter", .col = .a, .col2 = .b, .pal = .blood, .pal2 = .emerald, .k = 1.25, .a = 0.86 },
+            },
+            .on_hit = .{
+                .{ .when_variant = 0, .what = .flash, .pt = .chest, .r = 0.56, .dur = 0.12, .col = .b, .pal = .emerald, .k = 1.28 },
+                .{ .when_variant = 0, .what = .sprite, .pt = .chest, .r = 0.72, .dur = 0.18, .tex = "spear_hit", .col = .b, .col2 = .a, .pal = .flame, .pal2 = .emerald, .k = 1.24, .a = 0.90, .toon = true, .ramp = .strike },
+                .{ .when_variant = 0, .what = .emit, .at = 0.02, .pk = .spark, .pt = .chest, .radial = true, .count = 8, .jitter = 0.22, .speed = .{ 2.4, 5.0 }, .s0 = 0.13, .s1 = 0.04, .tex = "leaf_splinter", .col = .a, .col2 = .b, .pal = .blood, .pal2 = .emerald, .k = 1.22, .a = 0.85 },
+            },
+        },
+        // W: Bushwhack (v0: compact indigo/gold jaw trap -> crisp ember snap) / Pounce (v1: parabolic leap -> golden dust landing)
+        .{
+            .cast = .{
+                .{ .when_variant = 0, .what = .flash, .pt = .grip, .r = 0.32, .dur = 0.14, .col = .b, .pal = .emerald, .k = 1.10 },
+                .{ .when_variant = 1, .what = .emit, .pk = .smoke, .pt = .ground, .radial = true, .count = 4, .ring_r = 0.28, .speed = .{ 0.8, 1.8 }, .s0 = 0.18, .s1 = 0.34, .add = 0, .tex = "pounce_dust", .col = .d, .pal = .sand, .k = 0.85, .a = 0.48, .ramp = .smoke },
+            },
+            .release = .{},
+            .field = .{ .tex = "bushwhack_trap", .shell_kind = null, .respect_radius = true, .ground_tex = "bushwhack_trap", .ground_pal = .violet, .ground_a = 0.62, .ground_add = 0.25, .perimeter_ring = true, .ring_pal = .violet, .ring_pal2 = .gold, .ring_w = 0.048, .ring_a = 0.68, .charge_dial = false, .spin = 0.0, .toon = true, .col = .b, .col2 = .a, .pal = .violet, .pal2 = .emerald, .ink_ground = true, .trap_stealth_fade = 0.65 },
+            .area = .{
+                // Human W trap snap detonation
+                .{ .when_variant = 0, .what = .flash, .pt = .ground, .up = 0.45, .r = 0.58, .dur = 0.12, .col = .b, .pal = .flame, .k = 1.25 },
+                .{ .when_variant = 0, .what = .sprite, .pt = .ground, .up = 0.55, .r = 0.68, .dur = 0.18, .tex = "spear_hit", .col = .b, .col2 = .a, .pal = .flame, .pal2 = .blood, .k = 1.22, .a = 0.88, .toon = true, .ramp = .strike },
+                .{ .when_variant = 0, .what = .emit, .at = 0.02, .pk = .spark, .pt = .ground, .up = 0.45, .radial = true, .count = 8, .speed = .{ 1.8, 4.0 }, .up_vel = 1.4, .grav = 3.2, .s0 = 0.12, .s1 = 0.04, .tex = "leaf_splinter", .col = .b, .col2 = .a, .pal = .flame, .pal2 = .emerald, .k = 1.18, .a = 0.84 },
+                // Cougar W Pounce landing burst
+                .{ .when_variant = 1, .what = .stamp, .dk = .disc, .r = 1.15, .dur = 0.30, .col = .d, .a = 0.36, .add = 0, .height = 0.05 },
+                .{ .when_variant = 1, .what = .shock, .r = 1.40, .dur = 0.24, .col = .b, .pal = .emerald, .k = 1.15, .a = 0.65, .shake = 0.16 },
+                .{ .when_variant = 1, .what = .emit, .pk = .smoke, .radial = true, .count = 6, .ring_r = 0.35, .speed = .{ 1.4, 3.0 }, .s0 = 0.22, .s1 = 0.40, .add = 0, .tex = "pounce_dust", .col = .d, .col2 = .b, .pal = .sand, .pal2 = .mist, .k = 0.88, .a = 0.45, .ramp = .smoke },
+                .{ .when_variant = 1, .what = .emit, .at = 0.02, .pk = .sliver, .radial = true, .count = 10, .speed = .{ 2.2, 4.8 }, .up_vel = 1.6, .grav = 3.8, .s0 = 0.14, .s1 = 0.05, .tex = "leaf_splinter", .col = .b, .col2 = .a, .pal = .emerald, .pal2 = .amber, .k = 1.18, .a = 0.82 },
+            },
+            .on_hit = .{
+                .{ .when_variant = 1, .what = .flash, .pt = .chest, .r = 0.55, .dur = 0.12, .col = .b, .pal = .emerald, .k = 1.22 },
+                .{ .when_variant = 1, .what = .sprite, .pt = .chest, .r = 0.65, .dur = 0.18, .tex = "spear_hit", .col = .b, .col2 = .a, .pal = .emerald, .pal2 = .flame, .k = 1.18, .a = 0.84, .toon = true, .ramp = .strike },
+            },
+        },
+        // E: Primal Surge (v0: vibrant emerald healing burst & swirl at target) / Swipe (v1: crisp golden-amber 4-claw cone)
+        .{
+            .cast = .{
+                .{ .when_variant = 0, .what = .halo, .pt = .grip, .r = 0.48, .dur = 0.20, .col = .a, .pal = .amber, .k = 1.15 },
+                .{ .when_variant = 1, .what = .flash, .pt = .ground, .up = 0.60, .fwd = 0.35, .r = 0.32, .dur = 0.08, .col = .b, .pal = .ember, .k = 1.12 },
+            },
+            .release = .{},
+            .area = .{
+                // Human E Primal Surge heal on target
+                .{ .when_variant = 0, .what = .flash, .pt = .ground, .up = 0.95, .r = 0.85, .dur = 0.18, .col = .a, .pal = .amber, .k = 1.15 },
+                .{ .when_variant = 0, .what = .shell, .shell_kind = .ring_band, .pt = .ground, .up = 0.72, .r = 0.80, .h = 1.10, .dur = 0.42, .tex = "primal_heal", .mask = "jungle_mask", .distort = true, .toon = true, .col = .a, .col2 = .b, .pal = .amber, .pal2 = .spectral, .k = 1.12, .a = 0.90, .spin = 3.6 },
+                .{ .when_variant = 0, .what = .stamp, .r = 0.95, .dur = 0.44, .tex = "primal_heal", .col = .a, .col2 = .b, .pal = .amber, .pal2 = .emerald, .k = 1.08, .a = 0.78, .toon = true },
+                .{ .when_variant = 0, .what = .emit, .pk = .star, .pt = .ground, .up = 0.55, .radial = true, .ring_r = 0.42, .count = 12, .speed = .{ 0.7, 1.6 }, .up_vel = 2.4, .s0 = 0.18, .s1 = 0.07, .tex = "leaf_splinter", .col = .a, .col2 = .b, .pal = .amber, .pal2 = .emerald, .k = 1.15, .a = 0.90 },
+                // Cougar E Swipe cone claw cleave
+                .{ .when_variant = 1, .what = .shell, .shell_kind = .blade, .pt = .ground, .up = 0.65, .r = 1.95, .h = 0.44, .fwd = 0.30, .half = 1.12, .tilt = 0.18, .dur = 0.22, .tex = "cougar_claw", .mask = "jungle_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .pal = .ember, .pal2 = .emerald, .k = 1.12, .a = 0.90, .ramp = .strike, .spin = 4.0, .shake = 0.18 },
+                .{ .when_variant = 1, .what = .sweep, .pt = .ground, .up = 0.52, .r = 1.95, .dur = 0.18, .tex = "cougar_claw", .col = .b, .col2 = .a, .pal = .emerald, .pal2 = .ember, .k = 1.05, .a = 0.72, .toon = true, .ramp = .strike },
+                .{ .when_variant = 1, .what = .emit, .at = 0.02, .pk = .spark, .pt = .ground, .up = 0.65, .fwd = 0.8, .count = 10, .speed = .{ 2.8, 5.6 }, .spread = 0.85, .s0 = 0.14, .s1 = 0.05, .tex = "leaf_splinter", .col = .a, .col2 = .b, .pal = .ember, .pal2 = .emerald, .k = 1.15, .a = 0.84 },
+            },
+            .on_hit = .{
+                .{ .when_variant = 1, .what = .sprite, .pt = .chest, .r = 0.72, .dur = 0.18, .tex = "takedown_bite", .col = .a, .col2 = .b, .pal = .flame, .pal2 = .emerald, .k = 1.22, .a = 0.86, .toon = true, .ramp = .strike },
+            },
+        },
+        // R: Aspect of the Cougar — compact golden-amber (v1: ->Cougar) / emerald-gold (v0: ->Human) flash & leaf burst
+        .{
+            .cast = .{},
+            .release = .{},
+            .area = .{
+                .{ .when_variant = 1, .what = .flash, .pt = .ground, .up = 0.68, .r = 0.85, .dur = 0.18, .col = .b, .pal = .emerald, .k = 1.25 },
+                .{ .when_variant = 1, .what = .shell, .shell_kind = .ring_band, .pt = .ground, .up = 0.55, .r = 0.88, .h = 0.68, .dur = 0.34, .tex = "aspect_surge", .mask = "jungle_mask", .distort = true, .toon = true, .col = .b, .col2 = .a, .pal = .emerald, .pal2 = .ember, .k = 1.20, .a = 0.86, .spin = 4.2 },
+                .{ .when_variant = 1, .what = .emit, .at = 0.02, .pk = .sliver, .pt = .ground, .up = 0.60, .radial = true, .ring_r = 0.32, .count = 12, .speed = .{ 1.6, 3.4 }, .up_vel = 1.4, .grav = 1.8, .s0 = 0.14, .s1 = 0.05, .tex = "leaf_splinter", .col = .b, .col2 = .a, .pal = .emerald, .pal2 = .amber, .k = 1.18, .a = 0.86 },
+                .{ .when_variant = 0, .what = .flash, .pt = .ground, .up = 0.88, .r = 0.85, .dur = 0.18, .col = .a, .pal = .amber, .k = 1.20 },
+                .{ .when_variant = 0, .what = .shell, .shell_kind = .ring_band, .pt = .ground, .up = 0.78, .r = 0.88, .h = 0.75, .dur = 0.34, .tex = "aspect_surge", .mask = "jungle_mask", .distort = true, .toon = true, .col = .a, .col2 = .b, .pal = .amber, .pal2 = .emerald, .k = 1.15, .a = 0.86, .spin = -4.2 },
+                .{ .when_variant = 0, .what = .emit, .at = 0.02, .pk = .sliver, .pt = .ground, .up = 0.80, .radial = true, .ring_r = 0.32, .count = 12, .speed = .{ 1.6, 3.4 }, .up_vel = 1.4, .grav = 1.8, .s0 = 0.14, .s1 = 0.05, .tex = "leaf_splinter", .col = .a, .col2 = .b, .pal = .amber, .pal2 = .emerald, .k = 1.15, .a = 0.86 },
+            },
+        },
+    },
+    .hit = .{ .tex = "spear_hit", .slash_tex = "cougar_claw", .scale = 1.12, .toon = true, .col = .b },
+}

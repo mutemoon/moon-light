@@ -1,0 +1,228 @@
+.{
+    .primary = .spectral,
+    .accent = .teal,
+    .textures = .{
+        .{ .name = "abyss_tentacle", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .thorn_vine = .{ .vines = 3, .barbs = 7, .curl = 0.62, .thick = 0.075 } } },
+            .{ .prim = .{ .wave_crest = .{ .curls = 3, .foam = 0.38, .arch = 0.82, .thick = 0.14 } }, .op = .add, .weight = 0.55 },
+        } },
+        .{ .name = "kraken_wave", .toon = true, .layers = .{
+            .{ .prim = .{ .wave_crest = .{ .curls = 4, .foam = 0.42, .arch = 0.78, .thick = 0.15 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 1.9, .width = 0.44, .hole = 0.20, .fibres = 14 } }, .op = .add, .rot = 0.4, .scale = 0.76, .weight = 0.48 },
+        } },
+        .{ .name = "idol_sigil", .toon = true, .layers = .{
+            .{ .prim = .{ .void_eye = .{ .size = 0.74, .pupil_w = 0.12, .lashes = 10, .iris = 0.34 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.048, .breaks = 0.20, .ticks = 8, .inner = 0.56 } }, .op = .max, .weight = 0.84 },
+        } },
+        .{ .name = "spirit_tether", .toon = true, .layers = .{
+            .{ .prim = .{ .chain_rune = .{ .links = 5, .thick = 0.065, .ring = 0.78, .runes = 8 } } },
+            .{ .prim = .{ .thorn_vine = .{ .vines = 2, .barbs = 5, .curl = 0.55, .thick = 0.045 } }, .op = .add, .weight = 0.50 },
+        } },
+        .{ .name = "spirit_ring", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.86, .w = 0.052, .breaks = 0.24, .ticks = 8, .tick_len = 0.12 } } },
+            .{ .prim = .{ .lotus = .{ .petals = 6, .open = 0.76, .width = 0.20, .core = 0.20 } }, .op = .add, .scale = 0.74, .weight = 0.48 },
+        } },
+        .{ .name = "leap_crater", .toon = true, .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 6.0, .radial = 8, .web = 0.72, .width = 0.030, .reach = 0.95 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.85, .w = 0.055, .breaks = 0.30, .brush = 0.60 } }, .op = .max, .weight = 0.85 },
+        } },
+        .{ .name = "sea_foam", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.58, .warp = 0.64, .lumps = 4, .thin = 0.66, .rise = 0.24 } } },
+        } },
+        .{ .name = "tentacle_spray", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 7, .long = 0.90, .short = 0.42, .width = 0.09, .jag = 0.34 } } },
+        } },
+        .{ .name = "depths_sludge", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 6, .ny = 5, .sharp = 2.1, .width = 0.07 } } },
+        } },
+        .{ .name = "tentacle_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .wave_crest = .{ .curls = 3, .foam = 0.38, .arch = 0.70, .thick = 0.16 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.88, .short = 0.42, .width = 0.09, .jag = 0.34 } }, .op = .add, .weight = 0.48 },
+        } },
+    },
+    .signature = .{},
+    .live_vfx = .{
+        // W empowered idol glow & attack range ring
+        .{ .when_dyn_f_pos = 7, .pt = .grip, .r = 0.54, .tex = "tentacle_spray", .col = .b, .pal2 = .sprout, .k = 1.26, .a = 0.88, .emit_pk = .glow, .emit_rate = 14, .emit_size = 0.22, .emit_speed = 1.2, .emit_up = 0.8 },
+        .{ .when_dyn_f_pos = 7, .pt = .ground, .decal_kind = .ring, .r = 3.5, .h = 0.06, .col = .b, .a = 0.30 },
+        // W leap comet ribbon trail
+        .{ .when_dashing = true, .pt = .chest, .dash_arc_ribbon = true, .dash_arc_w = 0.42, .dash_wake_dur = 0.25, .tex = "abyss_tentacle", .mask = "depths_sludge", .distort = true, .toon = true, .col = .b, .pal2 = .sprout, .k = 1.24, .a = 0.90 },
+        // R airborne jump during 0.50s windup
+        .{ .when_dyn_f_pos = 8, .pt = .ground, .surf_y = 1.45, .r = 0.1, .a = 0.0 },
+        // R 8s empowerment aura
+        .{ .when_dyn_f_pos = 9, .pt = .chest, .r = 0.72, .tex = "kraken_wave", .col = .a, .pal2 = .spectral, .k = 1.18, .a = 0.68, .emit_pk = .spark, .emit_rate = 12, .emit_size = 0.16, .emit_speed = 1.8, .emit_up = 1.2 },
+    },
+    .summons = .{
+        // Passive / R tentacle (tag = 1): 3D coiled tentacle with glowing suction bulbs + rear-back / 90deg slam hinge
+        .{ .tag = 1, .body = null, .shell_kind = null, .prop_asset = .tentacle, .prop_scale = 1.40, .slam_hinge = true, .col = .a, .ring_r = 1.05, .ring_col = .b, .emit_pk = .smoke, .emit_tex = "sea_foam", .emit_rate = 5, .emit_size = 0.20, .emit_col = .a, .up = 0.8 },
+        // E pulled Spirit (tag = 2): translucent ice-cyan clone of victim hero/unit
+        .{ .tag = 2, .clone_target = true, .owner_hero = false, .clone_fade = 0.36, .clone_tint_override = true, .pal = .ice, .scale = 1.0, .ring_r = 0.0, .emit_pk = .glow, .emit_tex = "tentacle_spray", .emit_rate = 10, .emit_size = 0.18, .emit_col = .c, .up = 0.9 },
+    },
+    .skills = .{
+        // Q: Tentacle Smash (windup = 0.75) — line telegraph -> 3D hinged tentacle slam & linear seafoam wake (variant 1 = passive tentacle slam)
+        .{
+            .cast = .{
+                .{ .what = .halo, .pt = .grip, .r = 1.05, .dur = 0.72, .col = .b, .pal2 = .sprout, .k = 1.24 },
+                .{ .what = .flash, .pt = .grip, .r = 0.85, .dur = 0.65, .col = .b, .pal2 = .sprout, .k = 1.20 },
+                .{ .what = .erupt_prop, .pt = .ground, .fwd = 0.45, .prop_asset = .tentacle, .prop_scale = 2.75, .prop_fade = 0.34, .pitch0 = 0.58, .pitch1 = -1.52, .dur = 0.75, .linger_dur = 0.30, .col = .a, .k = 1.05 },
+            },
+            .release = .{},
+            .area = .{
+                .{ .what = .beam_fx, .pt = .ground, .up = 0.16, .r = 0.68, .h = 0, .h_mul = 1.0, .dur = 0.24, .tex = "abyss_tentacle", .mask = "depths_sludge", .distort = true, .col = .a, .col2 = .c, .k = 1.10, .a = 0.80, .ink = true, .toon = true, .no_white_core = true, .ground_strip = true, .count = 0, .shake = 0.22 },
+                .{ .what = .fissure, .at = 0.01, .pt = .ground, .fwd = 4.0, .r = 3.8, .h = 0.85, .dur = 0.60, .col = .a, .k = 1.06, .a = 0.72 },
+                .{ .what = .stamp, .pt = .ground, .fwd = 4.0, .r = 3.9, .h = 0.78, .dur = 0.52, .tex = "abyss_tentacle", .col = .a, .col2 = .b, .k = 1.02, .a = 0.58, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .at = 0.02, .pt = .ground, .pk = .smoke, .count = 10, .fwd = 3.4, .speed = .{ 1.8, 4.0 }, .jitter = 0.65, .s0 = 0.28, .s1 = 0.54, .add = 0, .tex = "sea_foam", .col = .a, .col2 = .c, .k = 0.94, .a = 0.64, .ramp = .smoke },
+                .{ .what = .emit, .at = 0.03, .pt = .ground, .pk = .spark, .count = 12, .fwd = 4.8, .speed = .{ 2.2, 5.0 }, .jitter = 0.55, .up_vel = 1.6, .grav = 4.0, .s0 = 0.22, .s1 = 0.07, .tex = "tentacle_spray", .col = .a, .col2 = .c, .k = 1.12, .a = 0.80 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 1.10, .dur = 0.26, .tex = "tentacle_hit", .col = .a, .col2 = .c, .k = 1.14, .a = 0.86, .toon = true },
+                .{ .what = .emit, .pk = .spark, .pt = .chest, .count = 8, .speed = .{ 2.2, 5.0 }, .s0 = 0.20, .s1 = 0.06, .tex = "tentacle_spray", .col = .a, .col2 = .c, .k = 1.12, .a = 0.80 },
+            },
+        },
+        // W: Harsh Lesson (windup = 0) — golden-green idol empowerment -> arcing leap slam & Vessel aura (slot 1)
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .grip, .r = 1.15, .dur = 0.28, .col = .b, .pal2 = .sprout, .k = 1.28 },
+                .{ .what = .halo, .pt = .grip, .r = 1.25, .dur = 0.30, .col = .b, .pal2 = .sprout, .k = 1.22 },
+                .{ .what = .emit, .pt = .grip, .pk = .spark, .count = 8, .speed = .{ 1.4, 3.2 }, .s0 = 0.20, .s1 = 0.06, .tex = "tentacle_spray", .col = .b, .pal2 = .sprout, .k = 1.20, .a = 0.85 },
+            },
+            .release = .{},
+            .area = .{
+                .{ .what = .shock, .pt = .ground, .r = 1.45, .dur = 0.22, .col = .b, .pal2 = .sprout, .k = 1.18, .a = 0.80, .shake = 0.22 },
+                .{ .what = .shell, .shell_kind = .blade, .pt = .ground, .up = 0.85, .r = 1.25, .h = 0.40, .tilt = 0.45, .dur = 0.22, .tex = "kraken_wave", .mask = "depths_sludge", .distort = true, .col = .b, .col2 = .a, .pal2 = .sprout, .k = 1.18, .a = 0.84, .ink = true, .toon = true, .ramp = .strike },
+                .{ .what = .stamp, .pt = .ground, .r = 1.05, .dur = 0.32, .tex = "tentacle_hit", .col = .b, .col2 = .a, .k = 1.04, .a = 0.55, .toon = true, .ramp = .mark },
+                .{ .what = .flecks, .at = 0.02, .pt = .ground, .up = 0.8, .count = 14, .speed = .{ 2.8, 6.0 }, .col = .b, .pal2 = .sprout, .k = 1.18 },
+                .{ .what = .light, .pt = .ground, .up = 0.8, .r = 3.8, .dur = 0.24, .col = .b, .k = 1.18 },
+            },
+            .field = .{
+                .shell_kind = null,
+                .ground_tex = "idol_sigil",
+                .ground_a = 0.62,
+                .ground_add = 0.7,
+                .ground_col = .a,
+                .ground_pal = .spectral,
+                .perimeter_ring = true,
+                .ring_w = 0.09,
+                .ring_a = 0.74,
+                .ring_col = .a,
+                .emit_tex = "sea_foam",
+                .emit_col = .a,
+                .emit_size = 0.24,
+                .toon = true,
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 1.20, .dur = 0.28, .tex = "tentacle_hit", .col = .b, .col2 = .a, .k = 1.16, .a = 0.86, .toon = true },
+                .{ .what = .emit, .pk = .spark, .pt = .chest, .count = 10, .speed = .{ 2.4, 5.4 }, .s0 = 0.22, .s1 = 0.08, .tex = "tentacle_spray", .col = .b, .col2 = .a, .k = 1.14, .a = 0.82 },
+            },
+        },
+        // E: Test of Spirit (windup = 0.25) — tethered spectral tendril -> grab & pull streak -> Spirit glyph (slot 2) & live tether
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.72, .dur = 0.24, .tex = "spirit_tether", .col = .a, .col2 = .c, .k = 1.14, .a = 0.86, .toon = true },
+                .{ .what = .halo, .pt = .grip, .r = 0.85, .dur = 0.24, .col = .a, .k = 1.14 },
+            },
+            .release = .{},
+            .proj = .{
+                .tex = "spirit_tether",
+                .mask = "depths_sludge",
+                .shell_kind = .beam,
+                .r = 0.34,
+                .h = 1.45,
+                .spin = 2.6,
+                .ink = true,
+                .toon = true,
+                .distort = true,
+                .col = .a,
+                .col2 = .c,
+                .k = 1.18,
+                .a = 0.94,
+                .trail_w = 0.38,
+                .trail_l = 1.8,
+                .emit_pk = .spark,
+                .emit_tex = "tentacle_spray",
+                .tether_to_src = true,
+                .tether_tex = "spirit_tether",
+                .tether_mask = "depths_sludge",
+                .tether_r = 0.22,
+                .tether_src_pt = .grip,
+            },
+            .area = .{
+                .{ .what = .shock, .pt = .ground, .r = 1.30, .dur = 0.22, .col = .a, .col2 = .c, .k = 1.14, .a = 0.78 },
+                .{ .what = .sprite, .pt = .chest, .r = 1.15, .dur = 0.24, .tex = "tentacle_hit", .col = .a, .col2 = .c, .k = 1.14, .a = 0.84, .toon = true },
+                .{ .what = .beam_fx, .pt = .ground, .up = 0.85, .r = 0.28, .h = 0, .h_mul = 1.0, .dur = 0.20, .tex = "spirit_tether", .mask = "depths_sludge", .distort = true, .col = .a, .col2 = .c, .k = 1.14, .a = 0.78, .toon = true, .no_white_core = true, .ground_strip = false, .count = 0 },
+                .{ .what = .emit, .pk = .spark, .pt = .chest, .count = 10, .speed = .{ 2.2, 5.0 }, .s0 = 0.20, .s1 = 0.06, .tex = "tentacle_spray", .col = .a, .col2 = .c, .k = 1.12, .a = 0.80 },
+            },
+            .tether = .{
+                .tex = "spirit_tether",
+                .mask = "depths_sludge",
+                .col = .a,
+                .col2 = .b,
+                .pal2 = .sprout,
+                .col3 = .c,
+                .k = 1.08,
+                .r = 0.14,
+                .core_k = 0.92,
+                .endpoint_rings = false,
+                .use_field_origin = true,
+                .src_y = 0.95,
+                .dst_y = 0.95,
+                .scroll = .{ 1.8, 0.2 },
+                .mscale = 1.6,
+                .toon = true,
+                .distort = true,
+                .emit_tex = "tentacle_spray",
+                .reverse_flow = true,
+            },
+            .field = .{
+                .shell_kind = null,
+                .ground_tex = "spirit_ring",
+                .ground_a = 0.56,
+                .ground_add = 0.45,
+                .ground_col = .a,
+                .perimeter_ring = true,
+                .ring_w = 0.09,
+                .ring_a = 0.72,
+                .ring_col = .a,
+                .emit_tex = "tentacle_spray",
+                .emit_col = .a,
+                .emit_size = 0.18,
+                .spin = 0.9,
+                .toon = true,
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 1.05, .dur = 0.26, .tex = "tentacle_hit", .col = .a, .col2 = .c, .k = 1.14, .a = 0.86, .toon = true },
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .pt = .chest, .count = 10, .speed = .{ 2.4, 5.4 }, .jitter = 0.40, .s0 = 0.22, .s1 = 0.07, .tex = "tentacle_spray", .col = .a, .col2 = .c, .k = 1.12, .a = 0.82 },
+            },
+        },
+        // R: Leap of Faith (windup = 0.50) — airborne idol slam -> central energy pillar + shockwave + abyssal crater & radial tentacles
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .grip, .r = 1.15, .dur = 0.46, .col = .b, .pal2 = .sprout, .k = 1.26 },
+                .{ .what = .halo, .pt = .grip, .r = 1.35, .dur = 0.48, .col = .b, .pal2 = .sprout, .k = 1.22 },
+                .{ .what = .emit, .pt = .grip, .pk = .spark, .count = 10, .speed = .{ 1.6, 3.6 }, .s0 = 0.22, .s1 = 0.06, .tex = "tentacle_spray", .col = .b, .pal2 = .sprout, .k = 1.18, .a = 0.84 },
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .ground, .r = 2.2, .h = 0.55, .dur = 0.46, .tex = "kraken_wave", .mask = "depths_sludge", .distort = true, .col = .a, .col2 = .b, .k = 1.10, .a = 0.58, .ink = true, .toon = true, .spin = 3.2 },
+            },
+            .release = .{},
+            .area = .{
+                .{ .what = .shock, .pt = .ground, .r = 4.4, .dur = 0.34, .col = .a, .col2 = .b, .k = 1.16, .a = 0.78, .shake = 0.46 },
+                .{ .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 0.68, .h = 5.6, .dur = 0.34, .tex = "kraken_wave", .mask = "depths_sludge", .distort = true, .col = .a, .col2 = .c, .k = 1.24, .a = 0.88, .ink = true, .toon = true, .ramp = .strike },
+                .{ .what = .flash, .pt = .ground, .up = 0.6, .r = 2.0, .dur = 0.22, .col = .c, .k = 1.22 },
+                .{ .what = .fissure, .at = 0.02, .pt = .ground, .r = 3.0, .h = 1.4, .dur = 0.68, .col = .a, .k = 1.08, .a = 0.78 },
+                .{ .what = .fissure, .at = 0.03, .pt = .ground, .r = 2.8, .rot_rel = 1.05, .h = 1.3, .dur = 0.64, .col = .b, .k = 1.06, .a = 0.74 },
+                .{ .what = .fissure, .at = 0.03, .pt = .ground, .r = 2.8, .rot_rel = -1.05, .h = 1.3, .dur = 0.64, .col = .b, .k = 1.06, .a = 0.74 },
+                .{ .what = .fissure, .at = 0.03, .pt = .ground, .r = 2.8, .rot_rel = 3.14, .h = 1.3, .dur = 0.64, .col = .a, .k = 1.06, .a = 0.74 },
+                .{ .what = .stamp, .dk = .disc, .pt = .ground, .r = 2.4, .dur = 0.65, .col = .d, .a = 0.45, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .at = 0.02, .pt = .ground, .r = 2.8, .dur = 0.72, .tex = "leap_crater", .col = .a, .col2 = .b, .k = 1.04, .a = 0.74, .toon = true, .ramp = .mark },
+                .{ .what = .shell, .at = 0.02, .shell_kind = .ring_band, .pt = .ground, .r = 3.6, .h = 0.75, .dur = 0.40, .tex = "kraken_wave", .mask = "depths_sludge", .distort = true, .col = .a, .col2 = .b, .k = 1.12, .a = 0.68, .ink = true, .toon = true, .spin = 2.8 },
+                .{ .what = .emit, .at = 0.03, .pt = .ground, .pk = .sliver, .radial = true, .count = 20, .ring_r = 1.4, .speed = .{ 3.5, 8.0 }, .up_vel = 3.4, .grav = 4.5, .jitter = 0.45, .s0 = 0.26, .s1 = 0.10, .tex = "tentacle_spray", .col = .a, .col2 = .c, .k = 1.12, .a = 0.82 },
+                .{ .what = .emit, .at = 0.05, .pt = .ground, .pk = .smoke, .radial = true, .count = 12, .ring_r = 1.8, .speed = .{ 2.0, 4.4 }, .s0 = 0.34, .s1 = 0.60, .add = 0, .tex = "sea_foam", .col = .a, .col2 = .d, .k = 0.92, .a = 0.64, .ramp = .smoke },
+                .{ .what = .light, .pt = .ground, .up = 1.2, .r = 7.5, .dur = 0.42, .col = .a, .k = 1.20 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 1.25, .dur = 0.28, .tex = "tentacle_hit", .col = .a, .col2 = .b, .k = 1.16, .a = 0.88, .toon = true },
+                .{ .what = .emit, .pk = .spark, .pt = .chest, .count = 10, .speed = .{ 2.6, 5.8 }, .s0 = 0.22, .s1 = 0.07, .tex = "tentacle_spray", .col = .a, .col2 = .b, .k = 1.14, .a = 0.84 },
+            },
+        },
+    },
+    .hit = .{ .tex = "tentacle_hit", .slash_tex = "kraken_wave", .scale = 1.16, .toon = true, .col = .a },
+}

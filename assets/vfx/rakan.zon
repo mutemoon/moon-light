@@ -1,0 +1,163 @@
+.{
+    .primary = .sunlight,
+    .accent = .gold,
+    .dash_afterimage = false,
+    .textures = .{
+        .{ .name = "gleaming_quill", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.24, .head = 0.16, .tail = 1.75, .fibres = 14, .ragged = 0.16 } } },
+            .{ .prim = .{ .feather_fan = .{ .plumes = 3, .spread = 0.44, .len = 0.88, .width = 0.10 } }, .op = .add, .weight = 0.56 },
+        } },
+        .{ .name = "quill_jewel", .toon = true, .layers = .{
+            .{ .prim = .{ .lotus = .{ .petals = 4, .open = 0.94, .width = 0.048, .core = 0.045 } } },
+            .{ .prim = .{ .glow = .{ .power = 3.2, .breakup = 0.08, .wisps = 4 } }, .op = .add, .weight = 0.62 },
+        } },
+        .{ .name = "quill_return", .toon = true, .layers = .{
+            .{ .prim = .{ .glow = .{ .power = 2.8, .breakup = 0.14, .wisps = 3 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.18, .head = 0.20, .tail = 1.40, .fibres = 6, .ragged = 0.12 } }, .op = .add, .weight = 0.55 },
+        } },
+        .{ .name = "quill_heal_ring", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.92, .w = 0.032, .breaks = 0.18, .brush = 0.35 } } },
+            .{ .prim = .{ .wind_spiral = .{ .arms = 2, .tight = 1.4, .blades = 2, .gap = 0.35 } }, .op = .add, .scale = 0.90, .weight = 0.38 },
+        } },
+        .{ .name = "grand_entrance", .toon = true, .layers = .{
+            .{ .prim = .{ .feather_fan = .{ .plumes = 7, .spread = 1.5, .len = 0.86, .width = 0.10 } } },
+            .{ .prim = .{ .wind_spiral = .{ .arms = 3, .tight = 2.0, .blades = 3, .gap = 0.28 } }, .op = .add, .scale = 0.86, .weight = 0.50 },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.036, .breaks = 0.32 } }, .op = .max, .weight = 0.76 },
+        } },
+        .{ .name = "dust_ripple", .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.8, .width = 0.38, .hole = 0.15, .fibres = 12 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.045, .breaks = 0.25, .inner = 0.56, .brush = 0.65 } }, .op = .max, .weight = 0.72 },
+        } },
+        .{ .name = "battle_dance", .toon = true, .layers = .{
+            .{ .prim = .{ .heart_charm = .{ .size = 0.72, .hollow = 0.24, .rim = 0.09, .pulse = 0.35 } } },
+            .{ .prim = .{ .feather_fan = .{ .plumes = 6, .spread = 1.35, .len = 0.82, .width = 0.10 } }, .op = .add, .scale = 0.92, .weight = 0.48 },
+        } },
+        .{ .name = "cloak_veil", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.035, .streaks = 12, .base = 0.64, .film = 0.20 } } },
+            .{ .prim = .{ .feather_fan = .{ .plumes = 5, .spread = 1.25, .len = 0.84, .width = 0.12 } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "shield_veil", .tile_u = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 0, .streaks = 8, .base = 0.34, .film = 0.16 } } },
+            .{ .prim = .{ .feather_fan = .{ .plumes = 3, .spread = 0.95, .len = 0.76, .width = 0.09 } }, .op = .add, .scale = 0.82, .weight = 0.24 },
+        } },
+        .{ .name = "quickness_blaze", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.036, .streaks = 14, .base = 0.74, .film = 0.28 } } },
+            .{ .prim = .{ .fox_flame = .{ .tails = 4, .curl = 0.48, .spread = 0.86, .core = 0.34 } }, .op = .add, .scale = 0.86, .weight = 0.54 },
+        } },
+        .{ .name = "charm_crest", .toon = true, .layers = .{
+            .{ .prim = .{ .heart_charm = .{ .size = 0.78, .hollow = 0.18, .rim = 0.08, .pulse = 0.36 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.024, .breaks = 0.42 } }, .op = .max, .weight = 0.48 },
+        } },
+        .{ .name = "plume_smoke", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.54, .warp = 0.56, .lumps = 4, .thin = 0.68, .rise = 0.24 } } },
+        } },
+        .{ .name = "gold_feather", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .feather_fan = .{ .plumes = 1, .spread = 0.10, .len = 1.05, .width = 0.16 } }, .warp = 0.14 },
+        } },
+        .{ .name = "plume_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 7, .ny = 3, .sharp = 2.3, .width = 0.06 } } },
+        } },
+        .{ .name = "charm_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .heart_charm = .{ .size = 0.68, .hollow = 0.20, .rim = 0.08, .pulse = 0.38 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.88, .short = 0.44, .width = 0.075, .jag = 0.22 } }, .op = .add, .weight = 0.52 },
+        } },
+    },
+    .signature = .{},
+    .live_vfx = .{
+        // W: Grand Entrance golden-amber parabolic leap ribbon & pre-knockup coil
+        .{ .when_dashing = true, .dyn_u_idx = 3, .dyn_u_val = 1, .pt = .chest, .h = 0.95, .dash_arc_ribbon = true, .dash_arc_w = 0.42, .dash_wake_dur = 0.24, .tex = "gleaming_quill", .mask = "plume_mask", .distort = true, .toon = true, .col = .a, .col2 = .a, .pal2 = .ember, .k = 1.22, .a = 0.88 },
+        .{ .dyn_u_idx = 3, .dyn_u_val = 2, .pt = .ground, .up = 0.18, .shell_kind = .ring_band, .r = 1.05, .h = 0.28, .spin = 4.2, .tex = "grand_entrance", .toon = true, .col = .a, .pal2 = .ember, .k = 1.12, .a = 0.62 },
+        // E: Battle Dance golden-rose dash ribbon
+        .{ .when_dashing = true, .dyn_u_idx = 3, .dyn_u_val = 0, .pt = .chest, .h = 0.55, .dash_arc_ribbon = true, .dash_arc_w = 0.34, .dash_wake_dur = 0.20, .tex = "battle_dance", .mask = "plume_mask", .distort = true, .toon = true, .col = .a, .col2 = .b, .k = 1.18, .a = 0.86 },
+        // E: Battle Dance translucent golden-rose sphere shield on shielded allies
+        .{ .on_shielded_allies = true, .pt = .chest, .up = -0.04, .shell_kind = .sphere, .r = 1.06, .h = 1.06, .spin = 0.55, .tex = "shield_veil", .col = .a, .col2 = .b, .k = 1.04, .a = 0.36 },
+        // R: The Quickness blazing golden aura, swirling ribbons, afterimages, and subtle charm touch ring
+        .{ .dyn_u_idx = 6, .dyn_u_ge = true, .dyn_u_val = 1, .pt = .chest, .shell_kind = .ring_band, .r = 1.10, .h = 0.34, .tilt = 0.44, .spin = 3.4, .tex = "quickness_blaze", .mask = "plume_mask", .distort = true, .toon = true, .col = .a, .col2 = .b, .k = 1.22, .a = 0.84, .body_glow = 0.55, .body_tint_pal = .gold, .afterimage_pal = .gold },
+        .{ .dyn_u_idx = 6, .dyn_u_ge = true, .dyn_u_val = 1, .pt = .chest, .shell_kind = .ring_band, .r = 0.98, .h = 0.24, .tilt = -0.48, .spin = -3.0, .rot_rel = 3.1416, .tex = "battle_dance", .toon = true, .col = .b, .col2 = .a, .k = 1.18, .a = 0.72 },
+        .{ .dyn_u_idx = 6, .dyn_u_ge = true, .dyn_u_val = 1, .pt = .chest, .tex = "gold_feather", .toon = true, .col = .a, .pal2 = .ember, .k = 1.18, .a = 0.86, .emit_pk = .spark, .emit_rate = 28, .emit_size = 0.22, .emit_speed = 1.6, .emit_spread = 0.45, .emit_stretch = 0.06, .emit_up = 0.3 },
+        .{ .dyn_u_idx = 6, .dyn_u_ge = true, .dyn_u_val = 1, .pt = .ground, .decal_kind = .ring, .r = 1.48, .h = 0.04, .col = .a, .k = 1.02, .a = 0.24 },
+        // R: Charmed enemy overhead golden-rose heart crest
+        .{ .on_marked_enemies = true, .when_buff = .charm, .pt = .head, .up = 0.32, .r = 0.64, .tex = "charm_crest", .col = .a, .pal = .sunlight, .pal2 = .gold, .k = 1.28, .a = 0.94, .toon = true, .spin = 0.6, .emit_pk = .star, .emit_rate = 8, .emit_size = 0.14, .emit_speed = 0.8, .emit_up = 0.7 },
+    },
+    .skills = .{
+        // Q: 闪亮之羽 (Gleaming Quill) — golden feather projectile -> return heal arc -> 3s lime-gold heal ring -> heal detonation
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.36, .dur = 0.20, .tex = "gleaming_quill", .col = .a, .pal2 = .ember, .k = 1.12, .a = 0.74, .toon = true },
+            },
+            .release = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.40, .dur = 0.16, .tex = "quill_jewel", .col = .c, .pal = .ice, .pal2 = .sunlight, .k = 1.24, .a = 0.86, .toon = true },
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .pt = .grip, .count = 8, .speed = .{ 2.0, 4.4 }, .jitter = 0.35, .s0 = 0.18, .s1 = 0.05, .tex = "gold_feather", .col = .a, .pal2 = .ember, .k = 1.15, .a = 0.84 },
+            },
+            .proj = .{ .tex = "gleaming_quill", .mask = "plume_mask", .shell_kind = .flat_quad, .r = 0.86, .h = 0.36, .spin = 0.0, .ink = true, .toon = true, .distort = true, .col = .a, .col2 = .a, .pal2 = .ember, .k = 1.24, .a = 0.94, .trail_w = 0.36, .trail_l = 1.85, .trail_col = .a, .emit_pk = .spark, .emit_tex = "gold_feather", .emit_size = 0.16 },
+            .proj_variants = .{
+                .{ .tex = "quill_return", .r = 0.20, .spin = 2.0, .toon = true, .col = .a, .col2 = .a, .pal = .venom, .pal2 = .sunlight, .k = 1.18, .a = 0.88, .trail_strip = false, .curve_trail = true, .trail_w = 0.20, .trail_pal = .venom, .trail_pal2 = .sunlight, .emit_pk = .star, .emit_tex = "gold_feather", .emit_size = 0.12 },
+            },
+            .field = .{ .tex = "quill_heal_ring", .shell_kind = null, .ground_tex = "quill_heal_ring", .ground_a = 0.24, .ground_add = 0.75, .ground_pal = .venom, .col = .a, .col2 = .a, .pal = .venom, .pal2 = .sunlight, .k = 1.02, .spin = 0.8, .toon = true, .perimeter_ring = true, .ring_w = 0.045, .ring_a = 0.62, .ring_pal = .venom, .ring_pal2 = .gold, .emit_tex = "gold_feather", .emit_pal = .sunlight, .emit_size = 0.15, .orbit_emit = true, .orbit_count = 4, .orbit_speed = 2.2 },
+            .area = .{
+                .{ .what = .shock, .when_variant = 0, .r = 2.1, .dur = 0.32, .col = .a, .pal = .venom, .k = 1.08, .a = 0.55 },
+                .{ .what = .stamp, .when_variant = 0, .at = 0.01, .r = 1.95, .dur = 0.45, .tex = "quill_heal_ring", .col = .a, .col2 = .a, .pal = .venom, .pal2 = .sunlight, .k = 1.06, .a = 0.65, .toon = true, .ramp = .mark },
+                .{ .what = .sprite, .when_variant = 0, .pt = .chest, .r = 0.78, .dur = 0.28, .tex = "quill_jewel", .col = .a, .col2 = .a, .pal = .venom, .pal2 = .sunlight, .k = 1.15, .a = 0.72, .toon = true },
+                .{ .what = .emit, .when_variant = 0, .at = 0.02, .pk = .star, .radial = true, .count = 12, .r = 1.4, .speed = .{ 0.8, 2.0 }, .up_vel = 2.6, .jitter = 0.35, .s0 = 0.16, .s1 = 0.05, .tex = "quill_jewel", .col = .a, .col2 = .a, .pal = .venom, .pal2 = .sunlight, .k = 1.15, .a = 0.80 },
+                .{ .what = .sprite, .when_variant = 1, .pt = .chest, .r = 0.75, .dur = 0.30, .tex = "quill_jewel", .col = .a, .col2 = .a, .pal = .venom, .pal2 = .sunlight, .k = 1.15, .a = 0.75, .toon = true },
+                .{ .what = .emit, .when_variant = 1, .at = 0.02, .pk = .star, .pt = .chest, .count = 8, .speed = .{ 0.6, 1.8 }, .up_vel = 2.2, .jitter = 0.40, .s0 = 0.16, .s1 = 0.05, .tex = "gold_feather", .col = .a, .col2 = .a, .pal = .venom, .pal2 = .sunlight, .k = 1.15, .a = 0.80 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.86, .dur = 0.20, .tex = "quill_jewel", .col = .a, .col2 = .a, .pal2 = .ember, .k = 1.24, .a = 0.90, .toon = true },
+                .{ .what = .emit, .pt = .chest, .pk = .spark, .count = 10, .speed = .{ 2.2, 4.8 }, .s0 = 0.18, .s1 = 0.05, .tex = "gold_feather", .col = .a, .col2 = .a, .pal2 = .ember, .k = 1.20, .a = 0.86 },
+            },
+        },
+        // W: 华丽登场 (Grand Entrance) — golden feather leap -> telegraph_ring -> swirling plume cyclone & earthy dust knockup
+        .{
+            .cast = .{
+                .{ .what = .emit, .pk = .spark, .pt = .chest, .count = 6, .speed = .{ 1.5, 3.5 }, .s0 = 0.16, .s1 = 0.05, .tex = "gold_feather", .col = .a, .pal2 = .ember, .k = 1.15, .a = 0.80 },
+            },
+            .release = .{
+                .{ .what = .flash, .pt = .chest, .r = 0.70, .dur = 0.16, .col = .a, .k = 1.14 },
+                .{ .what = .emit, .pk = .sliver, .pt = .ground, .count = 8, .speed = .{ 2.0, 4.4 }, .s0 = 0.18, .s1 = 0.05, .tex = "gold_feather", .col = .a, .pal2 = .ember, .k = 1.15, .a = 0.82 },
+            },
+            .area = .{
+                .{ .what = .stamp, .dk = .disc, .r = 2.50, .dur = 0.85, .col = .d, .a = 0.42, .add = 0, .height = 0.04 },
+                .{ .what = .stamp, .at = 0.01, .r = 2.45, .dur = 0.95, .tex = "dust_ripple", .col = .a, .col2 = .d, .pal = .sand, .k = 0.85, .a = 0.58, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .at = 0.02, .r = 2.35, .dur = 0.36, .tex = "grand_entrance", .col = .a, .col2 = .a, .pal2 = .ember, .k = 1.10, .a = 0.74, .toon = true, .ramp = .mark },
+                .{ .what = .shell, .at = 0.02, .shell_kind = .tornado, .r = 1.65, .h = 2.8, .dur = 0.44, .tex = "cloak_veil", .mask = "plume_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .a, .pal2 = .ember, .k = 1.18, .a = 0.84, .spin = 2.8 },
+                .{ .what = .shock, .at = 0.03, .r = 2.7, .dur = 0.32, .col = .a, .k = 1.10, .a = 0.72, .shake = 0.28 },
+                .{ .what = .emit, .at = 0.03, .pk = .smoke, .radial = true, .count = 16, .r = 1.7, .speed = .{ 1.4, 3.2 }, .up_vel = 0.9, .s0 = 0.48, .s1 = 0.86, .tex = "plume_smoke", .col = .d, .col2 = .d, .pal = .sand, .pal2 = .ink, .k = 0.85, .a = 0.64, .add = 0 },
+                .{ .what = .emit, .at = 0.03, .pk = .sliver, .radial = true, .count = 16, .r = 1.4, .speed = .{ 2.8, 6.0 }, .up_vel = 3.2, .grav = 4.2, .s0 = 0.22, .s1 = 0.07, .tex = "gold_feather", .col = .a, .col2 = .a, .pal2 = .ember, .k = 1.18, .a = 0.88 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.82, .dur = 0.20, .tex = "grand_entrance", .col = .a, .col2 = .a, .pal2 = .ember, .k = 1.18, .a = 0.84, .toon = true },
+            },
+        },
+        // E: 战斗舞步 (Battle Dance) — leap dash to ally granting 3.0s translucent golden-rose shield sphere
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.44, .dur = 0.16, .tex = "gleaming_quill", .col = .a, .col2 = .b, .k = 1.12, .a = 0.68, .toon = true },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .star, .pt = .chest, .count = 8, .speed = .{ 1.6, 3.6 }, .up_vel = 1.0, .s0 = 0.18, .s1 = 0.05, .tex = "gold_feather", .col = .a, .col2 = .b, .k = 1.15, .a = 0.84 },
+            },
+        },
+        // R: 速度之舞 (The Quickness) — blazing golden activation starburst -> speed/charm aura -> enemy collision charm burst
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.68, .dur = 0.16, .tex = "quill_jewel", .col = .a, .col2 = .c, .k = 1.24, .a = 0.86, .toon = true },
+                .{ .what = .light, .pt = .chest, .r = 6.0, .dur = 0.30, .col = .a, .k = 1.25 },
+            },
+            .release = .{
+                .{ .what = .sprite, .pt = .chest, .r = 1.45, .dur = 0.30, .tex = "quill_jewel", .col = .a, .col2 = .c, .k = 1.28, .a = 0.90, .toon = true },
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.35, .h = 0.40, .dur = 0.38, .tex = "quickness_blaze", .ink = true, .toon = true, .col = .a, .col2 = .b, .k = 1.22, .a = 0.84, .spin = 3.2 },
+                .{ .what = .emit, .at = 0.02, .pk = .star, .radial = true, .count = 16, .r = 1.0, .speed = .{ 2.4, 5.2 }, .up_vel = 2.0, .grav = 2.4, .s0 = 0.22, .s1 = 0.06, .tex = "gold_feather", .col = .a, .col2 = .b, .k = 1.22, .a = 0.88 },
+                .{ .what = .light, .pt = .chest, .r = 7.0, .dur = 0.55, .col = .a, .k = 1.30 },
+            },
+            .area = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.88, .dur = 0.24, .tex = "charm_hit", .col = .a, .col2 = .b, .k = 1.22, .a = 0.88, .toon = true },
+                .{ .what = .emit, .at = 0.02, .pk = .star, .pt = .chest, .count = 8, .speed = .{ 1.4, 3.2 }, .up_vel = 1.8, .s0 = 0.18, .s1 = 0.06, .tex = "gold_feather", .col = .a, .col2 = .b, .k = 1.18, .a = 0.86 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.82, .dur = 0.20, .tex = "charm_hit", .col = .a, .col2 = .b, .k = 1.20, .a = 0.86, .toon = true },
+            },
+        },
+    },
+    .hit = .{ .tex = "charm_hit", .slash_tex = "gleaming_quill", .scale = 1.14, .toon = true, .col = .b },
+}

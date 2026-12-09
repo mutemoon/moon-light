@@ -12,6 +12,9 @@ const abilities = @import("abilities.zig");
 const kits = @import("kits.zig");
 const items = @import("items.zig");
 const jungle = @import("jungle.zig");
+const effect = @import("effect.zig");
+const spellbook = @import("spellbook.zig");
+const summon = @import("summon.zig");
 const Vec2 = math.Vec2;
 const Game = game.Game;
 const Entity = types.Entity;
@@ -33,6 +36,8 @@ pub fn heroStats(h: *const comp.Hero, b: *const comp.Buffs) data.Stats {
     };
     items.stats(h, &s);
     kits.stats(h, &s);
+    s.addScaled(spellbook.activeFormStats(h), 1);
+    s.range += spellbook.activeRangeDelta(h);
     s.ms *= (1 + ms) * (1 - slow);
     s.crit = @min(s.crit, 1);
     return s;
@@ -159,8 +164,9 @@ pub fn controlSystem(g: *Game) void {
         const b = r.get(.buffs);
         at.cd -= dt;
         const hero = g.w.get(r.e, .hero);
-        const unstoppable = at.windup > 0 and (b.has(.whet) or b.has(.empower) or kits.empoweredAttack(g, r.e)) and g.aimable(at.target, u.team);
-        const locked = b.has(.stasis) or (!unstoppable and (b.has(.stun) or m.dash_t > 0 or (if (hero) |h| h.cast_lock > 0 or h.recall > 0 else false)));
+        const hard_cc = b.has(.stasis) or b.has(.stun) or b.has(.knockup) or b.has(.suppress) or b.has(.fear) or b.has(.charm);
+        const unstoppable = at.windup > 0 and (b.has(.whet) or b.has(.empower) or kits.empoweredAttack(g, r.e)) and g.aimable(at.target, u.team) and !b.has(.stasis) and !b.has(.knockup) and !b.has(.suppress);
+        const locked = b.has(.stasis) or (!unstoppable and (hard_cc or m.dash_t > 0 or (if (hero) |h| h.cast_lock > 0 or h.recall > 0 else false)));
         if (locked) {
             at.windup = 0;
             movement.stop(m);
@@ -169,6 +175,11 @@ pub fn controlSystem(g: *Game) void {
         var target: Entity = .none;
         if (unstoppable) {
             target = at.target;
+        } else if (b.has(.taunt)) {
+            const taunter = findBuffSrc(b, .taunt);
+            if (!taunter.isNone() and g.aimable(taunter, u.team)) {
+                target = taunter;
+            } else movement.stop(m);
         } else switch (o.kind) {
             .idle => movement.stop(m),
             .move => {
@@ -200,7 +211,17 @@ pub fn controlSystem(g: *Game) void {
         }
         const tp = g.w.get(target, .pos).?.p;
         const inside = pos.p.dist(tp) <= reach(g, r.e, target);
+        if (!unstoppable and effect.blocksAttack(b)) {
+            at.windup = 0;
+            if (inside) {
+                movement.stop(m);
+            } else if (o.kind != .idle or b.has(.taunt)) {
+                movement.moveTo(g, m, pos.p, tp);
+            } else movement.stop(m);
+            continue;
+        }
         // Once a swing starts it completes unless cancelled or the target escapes far away.
+        const wu_pct: f32 = if (hero) |h| data.hero(h.kind).attack_windup_pct else 0.22;
         if (at.windup > 0 and at.target.eql(target) and (unstoppable or pos.p.dist(tp) <= reach(g, r.e, target) + 150)) {
             movement.stop(m);
             pos.face = tp.sub(pos.p).angle();
@@ -208,15 +229,20 @@ pub fn controlSystem(g: *Game) void {
             if (at.windup <= 0) {
                 at.windup = 0;
                 at.anim = 1;
-                at.cd = st.attackPeriod() * 0.78;
+                at.cd = st.attackPeriod() * (1 - wu_pct);
                 launch(g, r.e, target);
             }
         } else if (inside) {
             movement.stop(m);
             pos.face = tp.sub(pos.p).angle();
             if (at.cd <= 0) {
-                at.target = target;
-                at.windup = st.attackPeriod() * 0.22;
+                if (wu_pct <= 0) {
+                    const reloading = if (hero) |h| blk: {
+                        const hd = data.hero(h.kind);
+                        break :blk hd.resource == .ammo and hd.ammo_max > 0 and h.kit.dyn.f[11] > 0;
+                    } else false;
+                    if (!reloading) { at.target = target; at.windup = 0; at.anim = 1; at.cd = st.attackPeriod(); launch(g, r.e, target); }
+                } else { at.target = target; at.windup = st.attackPeriod() * wu_pct; }
             }
         } else {
             at.windup = 0;
@@ -245,11 +271,26 @@ pub fn swingMod(g: *Game, e: Entity, bonus: f32, force_crit: bool, crit_mult: f3
     return s;
 }
 
+fn findBuffSrc(b: *const comp.Buffs, k: comp.BuffKind) Entity {
+    for (b.list) |x| if (x.kind == k and !x.src.isNone()) return x.src;
+    return .none;
+}
+
 /// Fire a basic attack (instant for melee, homing projectile otherwise).
 pub fn launch(g: *Game, e: Entity, target: Entity) void {
     const u = g.w.get(e, .unit).?;
     const at = g.w.get(e, .attack).?;
     u.reveal = 1.2;
+    u.stealth = .none;
+    if (g.w.get(e, .buffs)) |b| if (b.has(.blind)) return;
+    if (g.w.get(e, .hero)) |h| {
+        const hd = data.hero(h.kind);
+        if (hd.resource == .ammo and hd.ammo_max > 0) {
+            if (h.kit.dyn.f[11] > 0) return;
+            if (h.kit.dyn.u[7] > 0) h.kit.dyn.u[7] -= 1;
+            if (h.kit.dyn.u[7] == 0) h.kit.dyn.f[11] = hd.reload_time;
+        }
+    }
     const mod = if (u.kind == .hero) kits.modifyBasicAttack(g, e, target) else kits.BasicAttackMod{};
     const sw = swingMod(g, e, mod.bonus, mod.force_crit, mod.crit_mult);
     var dmg = sw.dmg;
@@ -261,25 +302,39 @@ pub fn launch(g: *Game, e: Entity, target: Entity) void {
     } else if (u.kind == .siege and (tu.kind == .tower or tu.kind == .barracks)) {
         dmg *= 1.6;
     }
-    if (at.proj_speed <= 0) {
+    if (at.proj_speed <= 0 or mod.instant) {
         if (mod.true_frac > 0 and !tu.kind.structure()) {
-            g.hit(.{ .src = e, .dst = target, .amount = dmg * (1 - mod.true_frac), .dtype = .physical, .flags = flags, .style = hit_style });
-            g.hit(.{ .src = e, .dst = target, .amount = dmg * mod.true_frac, .dtype = .true_damage, .flags = .{ .basic = true, .proc = true }, .style = hit_style });
+            g.hit(.{ .src = e, .dst = target, .amount = dmg * (1 - mod.true_frac), .dtype = .physical, .flags = flags, .style = hit_style, .variant = mod.vfx_variant });
+            g.hit(.{ .src = e, .dst = target, .amount = dmg * mod.true_frac, .dtype = .true_damage, .flags = .{ .basic = true, .proc = true }, .style = hit_style, .variant = mod.vfx_variant });
         } else {
-            g.hit(.{ .src = e, .dst = target, .amount = dmg, .dtype = .physical, .flags = flags, .style = hit_style });
+            g.hit(.{ .src = e, .dst = target, .amount = dmg, .dtype = .physical, .flags = flags, .style = hit_style, .variant = mod.vfx_variant });
         }
-        if (mod.extra_phys > 0) g.hit(.{ .src = e, .dst = target, .amount = mod.extra_phys, .dtype = .physical, .flags = .{ .proc = true }, .style = hit_style });
-        if (mod.magic_bonus > 0 and !tu.kind.structure()) g.hit(.{ .src = e, .dst = target, .amount = mod.magic_bonus, .dtype = .magic, .flags = .{ .proc = true }, .style = hit_style });
+        if (mod.extra_phys > 0) g.hit(.{ .src = e, .dst = target, .amount = mod.extra_phys, .dtype = .physical, .flags = .{ .proc = true }, .style = hit_style, .variant = mod.vfx_variant });
+        if (mod.magic_bonus > 0 and !tu.kind.structure()) g.hit(.{ .src = e, .dst = target, .amount = mod.magic_bonus, .dtype = .magic, .flags = .{ .proc = true }, .style = hit_style, .variant = mod.vfx_variant });
+        if (mod.instant and mod.vfx_slot < 4) {
+            const mp = g.w.get(e, .pos).?.p;
+            const tp = g.w.get(target, .pos).?.p;
+            g.emit(.{ .area = .{ .p = mp, .dir = tp.sub(mp).angle(), .radius = tp.dist(mp), .a = &data.hero(g.w.get(e, .hero).?.kind).abilities[mod.vfx_slot], .src = e, .variant = mod.vfx_variant } });
+        }
         if (u.kind == .hero) kits.onBasicAttack(g, e, target);
         return;
     }
     const p = g.w.get(e, .pos).?.p;
     g.emit(.{ .shot = .{ .src = e, .p = p, .dir = g.w.get(target, .pos).?.p.sub(p).angle() } });
     const color = if (g.w.get(e, .hero)) |h| data.hero(h.kind).color else if (u.team == jungle.neutral) style.moon else style.team[u.team];
+    const proj_dmg = if (mod.true_frac > 0 and !tu.kind.structure()) dmg * (1 - mod.true_frac) else dmg;
+    if (u.kind == .summon) if (g.w.get(e, .summon)) |sm| if (sm.attack_vfx_slot < 4) { @import("projectile.zig").spawnSummonShot(g, e, u, sm, target, at.proj_speed, proj_dmg, flags); return; };
     _ = g.w.spawnWith(.{
         .pos = comp.Position{ .p = p, .prev = p },
-        .proj = comp.Projectile{ .src = e, .team = u.team, .speed = at.proj_speed, .dmg = dmg, .dtype = .physical, .flags = flags, .target = target, .color = color, .size = if (u.kind == .tower) 45 else 20 },
+        .proj = comp.Projectile{ .src = e, .team = u.team, .speed = at.proj_speed, .dmg = proj_dmg, .dtype = .physical, .flags = flags, .target = target, .color = color, .size = if (u.kind == .tower) 45 else 20, .vfx_slot = mod.vfx_slot, .vfx_variant = mod.vfx_variant, .start_p = p, .hit_style = hit_style },
     });
+    if (mod.extra_visual_shots > 0) @import("projectile.zig").spawnBasicFlurry(g, e, u.team, p, target, at.proj_speed, color, mod.vfx_slot, mod.vfx_variant, mod.extra_visual_shots);
+    if (mod.true_frac > 0 and !tu.kind.structure()) {
+        g.hit(.{ .src = e, .dst = target, .amount = dmg * mod.true_frac, .dtype = .true_damage, .flags = .{ .basic = true, .proc = true }, .style = hit_style, .variant = mod.vfx_variant });
+    }
+    if (mod.extra_phys > 0) g.hit(.{ .src = e, .dst = target, .amount = mod.extra_phys, .dtype = .physical, .flags = .{ .proc = true }, .style = hit_style, .variant = mod.vfx_variant });
+    if (mod.magic_bonus > 0 and !tu.kind.structure()) g.hit(.{ .src = e, .dst = target, .amount = mod.magic_bonus, .dtype = .magic, .flags = .{ .proc = true }, .style = hit_style, .variant = mod.vfx_variant });
+    if (u.kind == .hero) kits.onBasicAttack(g, e, target);
 }
 
 /// Towers take fixed shares of minion health; consecutive hero hits ramp up.
@@ -297,66 +352,6 @@ fn towerShot(g: *Game, e: Entity, target: Entity) f32 {
             t.ramp = @min(1.2, t.ramp + 0.4);
             return d;
         },
-    }
-}
-
-pub fn projectileSystem(g: *Game) void {
-    var q = g.w.query(&.{ .proj, .pos });
-    while (q.next()) |r| {
-        const p = r.get(.proj);
-        const pos = r.get(.pos);
-        const step = p.speed * dt;
-        if (!p.target.isNone()) {
-            if (g.aliveUnit(p.target) == null) {
-                g.w.kill(r.e);
-                continue;
-            }
-            const tp = g.w.get(p.target, .pos).?.p;
-            const d = tp.sub(pos.p);
-            pos.face = d.angle();
-            if (d.len() <= step) {
-                g.hit(.{ .src = p.src, .dst = p.target, .amount = p.dmg, .dtype = p.dtype, .flags = p.flags });
-                g.w.kill(r.e);
-            } else pos.p = pos.p.add(d.norm().mul(step));
-            continue;
-        }
-        const from = pos.p;
-        pos.p = from.add(p.dir.mul(@min(step, p.left)));
-        p.left -= step;
-        var done = p.left <= 0;
-        var uq = g.w.query(&.{ .unit, .pos, .health });
-        // Non-piercing bolts stop at the first unit along the segment.
-        var first: Entity = .none;
-        var fd: f32 = std.math.floatMax(f32);
-        while (uq.next()) |ur| {
-            const u = ur.get(.unit);
-            if (u.kind.structure() or !g.targetable(ur.e, p.team)) continue;
-            const up = ur.get(.pos).p;
-            if (Vec2.segDist(up, from, pos.p) > p.width + u.radius) continue;
-            if (p.pierce) {
-                const seen = for (p.hits[0..p.nhits]) |h| {
-                    if (h.eql(ur.e)) break true;
-                } else false;
-                if (seen or p.nhits == p.hits.len) continue;
-                p.hits[p.nhits] = ur.e;
-                p.nhits += 1;
-                abilities.strike(g, p.src, ur.e, p.ability.?, p.dmg);
-            } else if (up.sub(from).dot(p.dir) < fd) {
-                fd = up.sub(from).dot(p.dir);
-                first = ur.e;
-            }
-        }
-        if (!first.isNone()) {
-            done = true;
-            if (p.explode > 0) {
-                const c = g.w.get(first, .pos).?.p;
-                g.emit(.{ .area = .{ .p = c, .dir = pos.face, .radius = p.explode, .a = p.ability.?, .src = p.src, .push = p.push } });
-                abilities.circle(g, p.src, p.team, c, p.explode, p.ability.?, p.dmg, p.push);
-            } else abilities.strike(g, p.src, first, p.ability.?, p.dmg);
-        }
-        if (done) {
-            g.w.kill(r.e);
-        }
     }
 }
 
@@ -521,7 +516,7 @@ fn apply(g: *Game, d: types.DamageEvent) void {
             if (flags.basic and overflow > 0) items.onLifestealOverflow(g, d.src, h, overflow);
         }
     }
-    if (shown >= 1) g.emit(.{ .damage = .{ .p = g.w.get(d.dst, .pos).?.p, .amount = shown, .dtype = d.dtype, .crit = flags.crit, .basic = flags.basic, .style = d.style, .src = d.src, .dst = d.dst } });
+    if (shown >= 1) g.emit(.{ .damage = .{ .p = g.w.get(d.dst, .pos).?.p, .amount = shown, .dtype = d.dtype, .crit = flags.crit, .basic = flags.basic, .style = d.style, .variant = d.variant, .src = d.src, .dst = d.dst } });
     if (hp.hp <= 0) die(g, d.dst, d.src);
 }
 
@@ -563,6 +558,10 @@ fn die(g: *Game, e: Entity, killer_in: Entity) void {
                 g.giveGold(killer, u.gold, pos);
             }
             shareXp(g, pos, enemy, u.xp);
+            g.w.kill(e);
+        },
+        .summon => {
+            summon.explode(g, e);
             g.w.kill(e);
         },
         .tower => {
@@ -611,6 +610,7 @@ fn heroDeath(g: *Game, e: Entity, killer: Entity) void {
     h.deaths += 1;
     h.recall = 0;
     kits.onDeath(g, e, h);
+    if (h.spell.morph.active) spellbook.endMorph(g, e);
     items.onDeath(h);
     h.respawn = 5 + 2 * @as(f32, @floatFromInt(h.level)) + @min(15, g.time / 120);
     g.team_kills[enemy] += 1;
@@ -636,7 +636,7 @@ fn heroDeath(g: *Game, e: Entity, killer: Entity) void {
     shareXp(g, pos, enemy, 110 + 45 * @as(f32, @floatFromInt(h.level)));
     // Boons pass to the hero who took them off you.
     if (g.w.get(killer, .buffs)) |kb| if (g.w.has(killer, .hero)) for (g.w.get(e, .buffs).?.list) |x| if (x.kind == .lunar or x.kind == .ember) kb.add(x);
-    g.w.get(e, .buffs).?.* = .{};
+    if (!u.alive) g.w.get(e, .buffs).?.* = .{};
     g.w.get(e, .order).?.* = .{};
     g.w.get(e, .attack).?.windup = 0;
     const m = g.w.get(e, .mover).?;

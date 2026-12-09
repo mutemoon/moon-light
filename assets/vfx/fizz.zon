@@ -1,0 +1,209 @@
+.{
+    .primary = .azure,
+    .accent = .aqua,
+    .dash_afterimage = false,
+    .textures = .{
+        .{ .name = "tidal_crest", .toon = true, .layers = .{
+            .{ .prim = .{ .wave_crest = .{ .curls = 3, .foam = 0.42, .arch = 0.62, .thick = 0.11 } }, .warp = 0.04 },
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.1, .width = 0.34, .hole = 0.22, .fibres = 16 } }, .op = .add, .weight = 0.38 },
+        } },
+        .{ .name = "trident_thrust", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.16, .head = 0.14, .tail = 1.65, .fibres = 10, .split = 0.48 } } },
+            .{ .prim = .{ .wave_crest = .{ .curls = 2, .foam = 0.32, .arch = 0.58, .thick = 0.10 } }, .op = .add, .scale = 0.72, .weight = 0.32 },
+        } },
+        .{ .name = "seastone_aura", .toon = true, .layers = .{
+            .{ .prim = .{ .star_glyph = .{ .points = 6, .inner = 0.22, .outer = 0.86, .halo = 0.42 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.82, .w = 0.048, .breaks = 0.22, .ticks = 6, .tick_len = 0.12 } }, .op = .max, .weight = 0.74 },
+        } },
+        .{ .name = "trident_mark", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.10, .head = 0.24, .tail = 0.55, .fibres = 5, .ragged = 0.04 } }, .rot = 1.5708, .scale = 0.56 },
+            .{ .prim = .{ .streak = .{ .width = 0.075, .head = 0.26, .tail = 0.65, .fibres = 4, .ragged = 0.04 } }, .op = .max, .ox = -0.24, .oy = 0.14, .rot = 1.5708, .scale = 0.34 },
+            .{ .prim = .{ .streak = .{ .width = 0.075, .head = 0.26, .tail = 0.65, .fibres = 4, .ragged = 0.04 } }, .op = .max, .ox = 0.24, .oy = 0.14, .rot = 1.5708, .scale = 0.34 },
+            .{ .prim = .{ .crescent = .{ .span = 1.22, .radius = 0.56, .thick = 0.13, .lead = 0.50, .fibres = 6, .hollow = 0.0, .trail = 0.0 } }, .op = .max, .oy = 0.16, .scale = 0.50 },
+        } },
+        .{ .name = "trident_cross", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.065, .head = 0.16, .tail = 0.16, .fibres = 5, .ragged = 0.08 } }, .rot = 0.65, .scale = 1.04 },
+            .{ .prim = .{ .streak = .{ .width = 0.065, .head = 0.16, .tail = 0.16, .fibres = 5, .ragged = 0.08 } }, .op = .max, .rot = -0.65, .scale = 1.04 },
+            .{ .prim = .{ .glow = .{ .power = 3.2, .breakup = 0.18, .wisps = 4 } }, .op = .add, .scale = 0.36, .weight = 0.42 },
+        } },
+        .{ .name = "trickster_splash", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.89, .w = 0.048, .breaks = 0.24, .ticks = 14, .tick_len = 0.09, .brush = 0.65 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 5, .tight = 1.6, .width = 0.26, .hole = 0.28, .fibres = 22 } }, .op = .add, .weight = 0.30 },
+            .{ .prim = .{ .ring = .{ .r = 0.32, .w = 0.035, .breaks = 0.35, .brush = 0.55 } }, .op = .max, .weight = 0.40 },
+        } },
+        .{ .name = "surge_veil", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.032, .streaks = 16, .base = 0.52, .film = 0.16 } } },
+            .{ .prim = .{ .wave_crest = .{ .curls = 2, .foam = 0.34, .arch = 0.58, .thick = 0.10 } }, .op = .add, .weight = 0.34 },
+        } },
+        .{ .name = "chum_pool", .toon = true, .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 3.0, .width = 0.26, .hole = 0.14, .fibres = 22 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.93, .w = 0.032, .breaks = 0.22, .ticks = 0, .brush = 0.60 } }, .op = .max, .weight = 0.45 },
+        } },
+        .{ .name = "bait_fish", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.30, .head = 0.22, .tail = 1.25, .fibres = 8, .kink = 0.16 } } },
+            .{ .prim = .{ .crescent = .{ .span = 0.95, .radius = 0.65, .thick = 0.24, .lead = 0.70, .fibres = 8 } }, .op = .max, .ox = -0.52, .scale = 0.46 },
+        } },
+        .{ .name = "abyss_maul", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.048, .breaks = 0.26, .ticks = 0, .brush = 0.72 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 6, .tight = 1.8, .width = 0.24, .hole = 0.30, .fibres = 20 } }, .op = .add, .weight = 0.34 },
+        } },
+        .{ .name = "shark_jaws", .toon = true, .layers = .{
+            .{ .prim = .{ .claw_slash = .{ .claws = 4, .curve = 0.44, .gap = 0.18, .len = 0.92 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 10, .long = 0.95, .short = 0.46, .width = 0.09, .jag = 0.36 } }, .op = .add, .weight = 0.56 },
+        } },
+        .{ .name = "sea_foam", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.58, .warp = 0.64, .lumps = 4, .thin = 0.70, .rise = 0.24 } } },
+        } },
+        .{ .name = "water_droplets", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.92, .chip = 0.15, .long = 1.55 } } },
+        } },
+        .{ .name = "tide_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 6, .ny = 3, .sharp = 1.9, .width = 0.068 } } },
+        } },
+        .{ .name = "shark_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .wave_crest = .{ .curls = 2, .foam = 0.40, .arch = 0.66, .thick = 0.12 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.85, .short = 0.40, .jag = 0.30 } }, .op = .add, .weight = 0.48 },
+        } },
+    },
+    .signature = .{},
+    .live_vfx = .{
+        // Q dash: sleek forward water wake & soft sea mist trailing Fizz
+        .{ .dyn_u_idx = 3, .dyn_u_val = 1, .pt = .chest, .fwd = -1.15, .up = 0.05, .shell_kind = .beam, .tex = "trident_thrust", .mask = "tide_mask", .r = 0.20, .h = 1.45, .spin = 0.0, .col = .a, .col2 = .b, .k = 1.04, .a = 0.48, .toon = true, .distort = true },
+        .{ .dyn_u_idx = 3, .dyn_u_val = 1, .pt = .ground, .up = 0.30, .tex = "sea_foam", .r = 0.55, .col = .a, .col2 = .b, .k = 0.92, .a = 0.40, .add = 0, .emit_pk = .smoke, .emit_rate = 32, .emit_size = 0.28, .emit_speed = 1.2, .emit_spread = 0.6 },
+        .{ .dyn_u_idx = 3, .dyn_u_val = 1, .pt = .chest, .tex = "water_droplets", .r = 0.35, .col = .c, .col2 = .a, .k = 1.08, .a = 0.76, .emit_pk = .sliver, .emit_rate = 26, .emit_size = 0.10, .emit_speed = 2.0, .emit_spread = 0.8 },
+        // W active empower: tight glowing cyan trident tip aura & fine sparks
+        .{ .when_dyn_f_pos = 0, .pt = .weapon_tip, .tex = "seastone_aura", .r = 0.22, .spin = 4.2, .col = .a, .col2 = .c, .k = 1.18, .a = 0.64, .toon = true },
+        .{ .when_dyn_f_pos = 0, .pt = .weapon_tip, .tex = "water_droplets", .r = 0.20, .col = .a, .col2 = .c, .k = 1.16, .a = 0.80, .emit_pk = .spark, .emit_rate = 16, .emit_size = 0.08, .emit_speed = 1.4, .emit_spread = 1.0, .body_glow = 0.24 },
+        // W secondary on-hit: softer glowing trident tip
+        .{ .when_dyn_f_pos = 2, .pt = .weapon_tip, .tex = "seastone_aura", .r = 0.16, .col = .a, .col2 = .b, .k = 1.04, .a = 0.52, .emit_pk = .spark, .emit_rate = 10, .emit_size = 0.07, .emit_speed = 1.0, .emit_spread = 0.8 },
+        // W bleed mark on enemy: compact cyan trident emblem above head + subtle water drips
+        .{ .on_marked_enemies = true, .when_buff = .burn, .pt = .skull, .up = 0.34, .r = 0.36, .fixed_rot = 0.0, .tex = "trident_mark", .col = .a, .col2 = .b, .k = 1.06, .a = 0.88, .toon = true },
+        .{ .on_marked_enemies = true, .when_buff = .burn, .pt = .chest, .r = 0.42, .tex = "water_droplets", .col = .b, .col2 = .a, .k = 1.02, .a = 0.62, .emit_pk = .glow, .emit_rate = 10, .emit_size = 0.08, .emit_speed = 0.6, .emit_spread = 0.8, .emit_up = -0.3, .emit_grav = 3.5, .body_glow = 0.26 },
+        // E1 Playful perch: upright sculpted 3D trident under Fizz + ground ripple + droplet arc
+        .{ .dyn_u_idx = 5, .dyn_u_val = 2, .pt = .ground, .surf_y = 2.15, .surf_prop = .trident, .surf_vertical = true, .surf_tint_pal = .ice },
+        .{ .dyn_u_idx = 5, .dyn_u_val = 2, .pt = .ground, .decal_kind = .ring, .r = 0.56, .h = 0.05, .col = .a, .col2 = .c, .k = 1.02, .a = 0.58 },
+        .{ .when_dashing = true, .dyn_u_idx = 0, .dyn_u_ge = true, .dyn_u_val = 1, .pt = .chest, .tex = "water_droplets", .r = 0.32, .col = .c, .col2 = .a, .k = 1.10, .a = 0.80, .emit_pk = .sliver, .emit_rate = 28, .emit_size = 0.11, .emit_speed = 1.6, .emit_spread = 0.8 },
+        // E2 Trickster recast dash
+        .{ .dyn_u_idx = 0, .dyn_u_val = 2, .pt = .chest, .tex = "water_droplets", .r = 0.32, .col = .a, .col2 = .c, .k = 1.08, .a = 0.78, .emit_pk = .sliver, .emit_rate = 24, .emit_size = 0.11, .emit_speed = 1.5, .emit_spread = 0.8, .surf_y = 0.35 },
+    },
+    .skills = .{
+        // Q: 海石冲刺 (Urchin Strike) — sleek cyan trident dash wake & soft foamy water splash on target
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .fwd = -0.4, .r = 0.18, .h = 1.35, .dur = 0.18, .tex = "trident_thrust", .mask = "tide_mask", .distort = true, .ink = false, .toon = true, .col = .a, .col2 = .b, .a = 0.58, .k = 1.04, .ramp = .strike },
+                .{ .what = .stamp, .at = 0.02, .r = 0.72, .fwd = 0.9, .dur = 0.24, .tex = "tidal_crest", .col = .a, .col2 = .b, .a = 0.48, .k = 0.98, .toon = true },
+                .{ .what = .emit, .at = 0.02, .pk = .sliver, .fwd = 0.6, .count = 8, .speed = .{ 2.0, 4.2 }, .s0 = 0.10, .s1 = 0.03, .tex = "water_droplets", .col = .c, .col2 = .a, .a = 0.76 },
+            },
+            .release = .{},
+            .on_hit = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 0.68, .h = 0.30, .dur = 0.24, .tex = "trickster_splash", .ink = false, .toon = true, .col = .a, .col2 = .b, .a = 0.56, .k = 0.98, .spin = 2.4 },
+                .{ .what = .emit, .pt = .chest, .pk = .smoke, .radial = true, .count = 8, .speed = .{ 1.1, 2.3 }, .s0 = 0.22, .s1 = 0.44, .add = 0, .tex = "sea_foam", .col = .b, .col2 = .a, .a = 0.50, .ramp = .smoke },
+                .{ .what = .emit, .pt = .chest, .pk = .sliver, .radial = true, .count = 10, .speed = .{ 2.0, 4.4 }, .up_vel = 2.4, .grav = 7.5, .s0 = 0.10, .s1 = 0.03, .tex = "water_droplets", .col = .c, .col2 = .a, .a = 0.82 },
+            },
+        },
+        // W: 海皇三叉戟 (Seastone Trident) — subtle ripple + glowing trident head -> crisp cyan-white cross-slash on hit
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .weapon_tip, .r = 0.36, .dur = 0.16, .col = .a, .k = 1.12 },
+                .{ .what = .stamp, .dk = .ring, .r = 0.74, .dur = 0.22, .col = .a, .k = 1.04, .a = 0.58, .height = 0.05 },
+                .{ .what = .emit, .pt = .weapon_tip, .pk = .spark, .count = 8, .jitter = 0.20, .speed = .{ 1.4, 3.0 }, .s0 = 0.09, .s1 = 0.03, .tex = "water_droplets", .col = .a, .col2 = .c, .k = 1.10, .a = 0.78 },
+            },
+            .release = .{},
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 1.38, .dur = 0.18, .s0 = 0.55, .s1 = 0.90, .tex = "trident_cross", .col = .a, .col2 = .c, .k = 1.24, .a = 0.92, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 0.50, .dur = 0.12, .col = .c, .k = 1.20 },
+                .{ .what = .emit, .at = 0.02, .pt = .chest, .pk = .sliver, .radial = true, .count = 12, .jitter = 0.20, .speed = .{ 1.8, 4.2 }, .up_vel = 4.0, .grav = 9.0, .s0 = 0.10, .s1 = 0.03, .tex = "water_droplets", .col = .a, .col2 = .c, .k = 1.16, .a = 0.88 },
+                .{ .what = .stamp, .at = 0.02, .pt = .ground, .r = 0.74, .dur = 0.22, .tex = "tidal_crest", .col = .a, .col2 = .b, .k = 0.96, .a = 0.40, .toon = true },
+            },
+        },
+        // E: 顽皮 / 古灵精怪 (Playful / Trickster) — agile trident perch + crisp circular ocean splash & central water crown
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 0.68, .dur = 0.22, .tex = "tidal_crest", .col = .a, .col2 = .b, .k = 0.98, .a = 0.52, .toon = true },
+                .{ .what = .emit, .pt = .ground, .pk = .sliver, .radial = true, .count = 8, .speed = .{ 1.6, 3.4 }, .up_vel = 2.8, .grav = 8.0, .s0 = 0.10, .s1 = 0.03, .tex = "water_droplets", .col = .c, .col2 = .a, .a = 0.76 },
+            },
+            .release = .{},
+            .area = .{
+                .{ .what = .stamp, .dk = .disc, .r = 0.0, .r_mul = 0.96, .dur = 0.50, .col = .d, .a = 0.40, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .r = 0.0, .r_mul = 1.0, .dur = 0.48, .tex = "trickster_splash", .col = .a, .col2 = .b, .a = 0.76, .k = 0.96, .toon = true, .ramp = .mark },
+                .{ .what = .shock, .at = 0.01, .r = 0.0, .r_mul = 1.0, .dur = 0.24, .col = .c, .k = 1.06, .a = 0.78 },
+                .{ .what = .shell, .at = 0.01, .shell_kind = .pillar, .r = 0.0, .r_mul = 0.28, .h = 1.45, .dur = 0.26, .tex = "surge_veil", .mask = "tide_mask", .distort = true, .ink = false, .toon = true, .col = .a, .col2 = .c, .a = 0.78, .k = 1.06, .s0 = 0.60, .ramp = .strike },
+                .{ .what = .teeth, .at = 0.01, .r = 0.0, .r_mul = 0.36, .count = 10, .s0 = 0.24, .dur = 0.26, .col = .c, .tilt = 0.25 },
+                .{ .what = .shell, .when_variant = 0, .at = 0.02, .shell_kind = .ring_band, .r = 0.0, .r_mul = 0.94, .h = 0.24, .dur = 0.24, .tex = "trickster_splash", .ink = false, .toon = true, .col = .c, .col2 = .a, .a = 0.54, .k = 1.02, .spin = 2.0 },
+                .{ .what = .emit, .at = 0.02, .pk = .sliver, .radial = true, .count = 18, .ring_r_mul = 0.50, .speed = .{ 2.0, 5.2 }, .up_vel = 3.8, .grav = 9.0, .s0 = 0.13, .s1 = 0.04, .tex = "water_droplets", .col = .c, .col2 = .a, .a = 0.84 },
+                .{ .what = .emit, .at = 0.04, .pk = .glow, .radial = true, .count = 10, .jitter = 1.0, .speed = .{ 0.3, 1.0 }, .up_vel = 1.4, .s0 = 0.11, .s1 = 0.04, .tex = "sea_foam", .col = .c, .col2 = .a, .a = 0.60 },
+            },
+            .on_hit = .{
+                .{ .what = .flash, .pt = .chest, .r = 0.42, .dur = 0.14, .col = .a, .k = 1.06 },
+                .{ .what = .emit, .pt = .chest, .pk = .sliver, .radial = true, .count = 8, .speed = .{ 1.8, 3.8 }, .up_vel = 2.4, .grav = 8.0, .s0 = 0.09, .s1 = 0.03, .tex = "water_droplets", .col = .c, .col2 = .a, .a = 0.78 },
+            },
+        },
+        // R: 深海之噬 (Chum the Waters) — fish bait projectile -> deep-sea shark pool with 3D dorsal fins -> sculpted 3D shark eruption
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.32, .dur = 0.16, .pal = .spectral, .k = 1.12 },
+                .{ .what = .emit, .pt = .grip, .pk = .sliver, .count = 6, .speed = .{ 1.6, 3.2 }, .s0 = 0.09, .s1 = 0.03, .tex = "water_droplets", .pal = .spectral, .pal2 = .azure, .a = 0.76 },
+            },
+            .release = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.38, .dur = 0.14, .pal = .spectral, .k = 1.18 },
+                .{ .what = .emit, .pt = .grip, .pk = .sliver, .fwd = 0.5, .count = 8, .speed = .{ 2.2, 4.2 }, .s0 = 0.09, .s1 = 0.03, .tex = "water_droplets", .pal = .spectral, .pal2 = .azure, .a = 0.82 },
+            },
+            .proj = .{ .tex = "bait_fish", .mask = "tide_mask", .shell_kind = .beam, .follow_arc = true, .r = 0.24, .h = 0.68, .spin = 0.0, .ink = true, .toon = true, .distort = false, .pal = .spectral, .pal2 = .azure, .k = 1.18, .a = 0.94, .trail_w = 0.11, .trail_l = 0.95, .emit_pk = .sliver, .emit_tex = "water_droplets" },
+            .field = .{
+                .tex = "chum_pool",
+                .mask = "tide_mask",
+                .shell_kind = null,
+                .ground_tex = "chum_pool",
+                .ground_pal = .aqua,
+                .ground_a = 0.54,
+                .ground_add = 0.18,
+                .spin = -2.2,
+                .scroll = .{ 1.2, 0.3 },
+                .mscale = 1.6,
+                .toon = true,
+                .distort = true,
+                .pal = .spectral,
+                .col2 = .b,
+                .k = 0.90,
+                .ink_ground = true,
+                .perimeter_ring = true,
+                .ring_pal = .azure,
+                .ring_w = 0.055,
+                .ring_a = 0.74,
+                .respect_radius = true,
+                .charge_dial = false,
+                .center_shell = .sphere,
+                .center_r = 0.24,
+                .center_h = 0.24,
+                .center_tex = "bait_fish",
+                .center_up = 0.52,
+                .center_orbit_r = 0.68,
+                .center_orbit_speed = 3.6,
+                .orbit_prop = .shark_fin,
+                .orbit_count = 3,
+                .orbit_speed = 2.6,
+                .prop_scale = 1.45,
+                .prop_tint_pal = .spectral,
+            },
+            .area = .{
+                .{ .what = .erupt_prop, .when_variant = 0, .prop_asset = .shark, .prop_scale = 1.05, .h = 0.75, .dur = 0.74, .col = .d },
+                .{ .what = .erupt_prop, .when_variant = 1, .prop_asset = .shark, .prop_scale = 1.35, .h = 0.92, .dur = 0.82, .col = .d },
+                .{ .what = .erupt_prop, .when_variant = 2, .prop_asset = .shark, .prop_scale = 1.65, .h = 1.12, .dur = 0.90, .col = .d },
+                .{ .what = .stamp, .dk = .disc, .r = 0.0, .r_mul = 0.96, .dur = 0.52, .col = .d, .a = 0.42, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .r = 0.0, .r_mul = 0.96, .dur = 0.54, .tex = "abyss_maul", .col = .a, .col2 = .b, .a = 0.66, .k = 0.94, .toon = true, .ramp = .mark },
+                .{ .what = .teeth, .at = 0.01, .r = 0.0, .r_mul = 0.64, .count = 12, .s0 = 0.30, .dur = 0.34, .col = .c, .tilt = 0.22 },
+                .{ .what = .shell, .shell_kind = .pillar, .r = 0.0, .r_mul = 0.34, .h = 1.75, .dur = 0.26, .tex = "surge_veil", .mask = "tide_mask", .distort = true, .ink = false, .toon = true, .col = .a, .col2 = .c, .a = 0.52, .k = 1.02, .ramp = .strike },
+                .{ .what = .shell, .at = 0.02, .shell_kind = .ring_band, .r = 0.0, .r_mul = 0.88, .h = 0.45, .dur = 0.30, .tex = "trickster_splash", .ink = false, .toon = true, .col = .c, .col2 = .a, .a = 0.68, .k = 1.04, .spin = 2.4 },
+                .{ .what = .shock, .r = 0.0, .r_mul = 1.05, .dur = 0.32, .col = .c, .a = 0.76, .k = 1.06, .shake = 0.44 },
+                .{ .what = .emit, .at = 0.02, .pk = .sliver, .radial = true, .count = 18, .ring_r_mul = 0.50, .jitter = 0.45, .speed = .{ 3.4, 7.6 }, .up_vel = 4.2, .grav = 9.0, .s0 = 0.15, .s1 = 0.05, .tex = "water_droplets", .col = .c, .col2 = .a, .a = 0.84, .k = 1.08 },
+                .{ .what = .emit, .at = 0.04, .pk = .smoke, .radial = true, .count = 10, .ring_r_mul = 0.42, .speed = .{ 1.6, 3.6 }, .s0 = 0.28, .s1 = 0.54, .add = 0, .tex = "sea_foam", .col = .b, .col2 = .a, .a = 0.54, .ramp = .smoke },
+                .{ .what = .light, .pt = .chest, .r = 6.8, .dur = 0.38, .col = .a, .k = 1.12 },
+            },
+            .on_hit = .{
+                .{ .what = .flash, .pt = .chest, .r = 0.50, .dur = 0.16, .col = .c, .k = 1.12 },
+                .{ .what = .emit, .pt = .chest, .pk = .sliver, .radial = true, .count = 10, .speed = .{ 2.0, 4.4 }, .up_vel = 2.8, .grav = 8.0, .s0 = 0.11, .s1 = 0.04, .tex = "water_droplets", .col = .c, .col2 = .a, .a = 0.84 },
+            },
+        },
+    },
+    .hit = .{ .tex = "shark_hit", .slash_tex = "trident_thrust", .scale = 1.14, .toon = true, .col = .a },
+}

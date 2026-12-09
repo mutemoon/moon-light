@@ -36,6 +36,8 @@ rm -rf zig-out/Payload zig-out/moon-moba-ios.ipa
 mkdir -p zig-out/Payload
 cp -R ios/build/Build/Products/Release-iphoneos/MoonMoba.app zig-out/Payload/MoonMoba.app
 cp zig-out/sounds.bin zig-out/Payload/MoonMoba.app/
+mkdir -p zig-out/Payload/MoonMoba.app/assets
+cp -R assets/vfx zig-out/Payload/MoonMoba.app/assets/vfx
 (cd zig-out && zip -q -r moon-moba-ios.ipa Payload)
 rm -rf zig-out/Payload
 echo "zig-out/moon-moba-ios.ipa"

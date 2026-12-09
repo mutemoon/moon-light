@@ -1,0 +1,289 @@
+.{
+    .primary = .void_purple,
+    .accent = .royal_blue,
+    .dash_afterimage = false,
+    .textures = .{
+        .{ .name = "queen_scythe", .toon = true, .layers = .{
+            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.54, .gap = 0.14, .len = 0.96 } }, .warp = 0.05 },
+            .{ .prim = .{ .crescent = .{ .span = 1.65, .radius = 0.88, .thick = 0.34, .lead = 0.72, .fibres = 16 } }, .op = .add, .weight = 0.58 },
+        } },
+        .{ .name = "tremor_sonar", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.036, .breaks = 0.14, .ticks = 8, .tick_len = 0.10 } } },
+            .{ .prim = .{ .sound_wave = .{ .arcs = 3, .span = 1.45, .freq = 6.0, .thick = 0.032 } }, .op = .add, .weight = 0.65 },
+        } },
+        .{ .name = "void_burrow", .toon = true, .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 6.2, .radial = 8, .web = 0.68, .width = 0.030, .reach = 0.95 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.4, .width = 0.44, .hole = 0.22, .fibres = 14 } }, .op = .add, .weight = 0.48 },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.048, .breaks = 0.26 } }, .op = .max, .weight = 0.82 },
+        } },
+        .{ .name = "tunnel_pit", .toon = true, .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 5, .tight = 2.8, .width = 0.36, .hole = 0.24, .fibres = 12 } } },
+            .{ .prim = .{ .crack = .{ .scale = 4.6, .radial = 6, .web = 0.42, .width = 0.026, .reach = 0.82 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "prey_seeker", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.24, .head = 0.18, .tail = 1.65, .fibres = 12, .kink = 0.14, .ragged = 0.32 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.92, .short = 0.42, .width = 0.085, .jag = 0.34 } }, .op = .add, .scale = 0.80, .weight = 0.60 },
+        } },
+        .{ .name = "prey_muzzle", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.42, .head = 0.12, .tail = 1.45, .fibres = 10, .split = 0.25 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 5, .long = 0.90, .short = 0.36, .width = 0.11, .jag = 0.28 } }, .op = .add, .scale = 0.86, .weight = 0.62 },
+        } },
+        .{ .name = "furious_bite", .toon = true, .layers = .{
+            .{ .prim = .{ .swing = .{ .fibres = 14, .edge = 0.14, .reach = 0.88, .teeth = 0.38, .ragged = 0.36 } } },
+            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.42, .gap = 0.18, .len = 0.88 } }, .op = .add, .rot = 0.50, .weight = 0.56 },
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.92, .short = 0.40, .width = 0.09, .jag = 0.32 } }, .op = .add, .weight = 0.50 },
+        } },
+        .{ .name = "void_rush_claw", .toon = true, .layers = .{
+            .{ .prim = .{ .claw_slash = .{ .claws = 4, .curve = 0.58, .gap = 0.12, .len = 0.96 } }, .warp = 0.04 },
+            .{ .prim = .{ .crescent = .{ .span = 1.50, .radius = 0.90, .thick = 0.22, .lead = 0.76, .fibres = 16 } }, .op = .add, .weight = 0.54 },
+        } },
+        .{ .name = "void_rush_eruption", .toon = true, .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 5.4, .radial = 10, .web = 0.72, .width = 0.034, .reach = 0.98 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 9, .long = 0.94, .short = 0.46, .width = 0.09, .jag = 0.36 } }, .op = .add, .weight = 0.58 },
+        } },
+        .{ .name = "tunnel_crack", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .bolt_zig = .{ .jags = 7, .amp = 0.22, .width = 0.12, .forks = 3, .tile_x = true } } },
+            .{ .prim = .{ .crack = .{ .scale = 5.4, .radial = 6, .web = 0.56, .width = 0.045, .reach = 0.94 } }, .op = .add, .weight = 0.65 },
+        } },
+        .{ .name = "prey_mark_ring", .toon = true, .layers = .{
+            .{ .prim = .{ .crosshair = .{ .ring_r = 0.86, .gap = 0.18, .ticks = 8, .thick = 0.032 } } },
+            .{ .prim = .{ .crack = .{ .scale = 5.2, .radial = 8, .web = 0.42, .width = 0.024, .reach = 0.90 } }, .op = .add, .weight = 0.54 },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.028, .breaks = 0.40, .ticks = 8, .tick_len = 0.10 } }, .op = .max, .weight = 0.74 },
+        } },
+        .{ .name = "earth_smoke", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.60, .warp = 0.64, .lumps = 4, .thin = 0.64, .rise = 0.24 } } },
+        } },
+        .{ .name = "void_splinter", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 5, .sharp = 0.88, .chip = 0.26, .long = 1.24 } } },
+        } },
+        .{ .name = "sand_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .grain, .nx = 6, .ny = 7, .sharp = 2.0, .width = 0.11 } } },
+        } },
+        .{ .name = "rek_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.44, .gap = 0.18, .len = 0.90 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.90, .short = 0.44, .width = 0.085, .jag = 0.32 } }, .op = .add, .weight = 0.54 },
+        } },
+    },
+    .signature = .{},
+    .live_vfx = .{
+        // Burrowed state (U_BURROW_VIS == 1): hide standing mesh, protrude dark void dorsal shark fin + dark burrow pit & soil dust
+        .{ .dyn_u_idx = 5, .dyn_u_val = 1, .hide_body = true, .pt = .ground, .surf_prop = .shark_fin, .surf_vertical = true, .surf_tint_pal = .shadow },
+        .{ .dyn_u_idx = 5, .dyn_u_val = 1, .pt = .ground, .decal_kind = .disc, .tex = "tunnel_pit", .r = 0.92, .spin = 0.7, .col = .d, .col2 = .a, .k = 0.95, .a = 0.86, .add = 0, .toon = true },
+        .{ .dyn_u_idx = 5, .dyn_u_val = 1, .pt = .ground, .up = 0.16, .r = 0.72, .tex = "earth_smoke", .col = .d, .col2 = .a, .k = 0.90, .a = 0.78, .add = 0, .emit_pk = .smoke, .emit_rate = 20, .emit_size = 0.36, .emit_speed = 0.9, .emit_up = 0.5 },
+        // Burrowed Tunnel dash wake: thick churning dark earthen smoke plume & dark dirt splinters
+        .{ .when_dashing = true, .dyn_u_idx = 5, .dyn_u_val = 1, .pt = .ground, .up = 0.24, .r = 0.95, .tex = "earth_smoke", .col = .d, .col2 = .a, .k = 0.95, .a = 0.88, .add = 0, .emit_pk = .smoke, .emit_rate = 56, .emit_size = 0.66, .emit_speed = 1.9, .emit_up = 1.5 },
+        .{ .when_dashing = true, .dyn_u_idx = 5, .dyn_u_val = 1, .pt = .ground, .up = 0.22, .r = 0.85, .tex = "void_splinter", .pal = .shadow, .col2 = .d, .k = 0.95, .a = 0.92, .emit_pk = .sliver, .emit_rate = 38, .emit_size = 0.24, .emit_speed = 3.8, .emit_up = 2.8, .emit_grav = 7.5 },
+        // R submerged untargetable dive (U_R_ACTIVE == 1): hide body underground with dark vortex shadow
+        .{ .dyn_u_idx = 3, .dyn_u_val = 1, .hide_body = true, .pt = .ground, .decal_kind = .glow, .r = 0.72, .col = .d, .a = 0.65, .add = 0 },
+        // R parabolic leap (U_R_ACTIVE == 2): faint cyan-violet claw trail sparks
+        .{ .dyn_u_idx = 3, .dyn_u_val = 2, .pt = .chest, .r = 0.45, .pal = .ice, .col2 = .a, .k = 1.35, .a = 0.88, .emit_pk = .spark, .emit_rate = 20, .emit_size = 0.12, .emit_speed = 2.4, .emit_up = 0.4 },
+        // Q1 Queen's Wrath active claws glow (F_Q_TIMER > 0)
+        .{ .when_dyn_f_pos = 0, .pt = .grip, .r = 0.30, .tex = "queen_scythe", .col = .a, .pal2 = .ice, .k = 1.25, .a = 0.84, .spin = 3.8, .toon = true, .body_glow = 0.26 },
+        .{ .when_dyn_f_pos = 0, .pt = .off_grip, .r = 0.30, .tex = "queen_scythe", .col = .a, .pal2 = .ice, .k = 1.25, .a = 0.84, .spin = -3.8, .toon = true },
+        // Prey Mark on marked enemies: subtle crackling purple-magenta ring around feet
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 51.0, .pt = .ground, .decal_kind = .disc, .tex = "prey_mark_ring", .r = 0.96, .spin = 1.4, .col = .a, .col2 = .b, .k = 1.15, .a = 0.78, .toon = true },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 51.0, .pt = .ground, .up = 0.32, .r = 0.48, .tex = "earth_smoke", .col = .a, .col2 = .b, .k = 1.08, .a = 0.50, .emit_pk = .spark, .emit_rate = 10, .emit_size = 0.09, .emit_speed = 0.8, .emit_up = 1.1 },
+    },
+    .skills = .{
+        // Q: 女皇之怒 / 猎物搜寻 (Queen's Wrath / Prey Seeker)
+        .{
+            .cast = .{
+                // Q1 activation: twin claw violet-cyan flash
+                .{ .what = .flash, .when_variant = 0, .pt = .grip, .r = 0.38, .dur = 0.14, .col = .a, .pal2 = .ice, .k = 1.20, .a = 0.82 },
+                .{ .what = .flash, .when_variant = 0, .pt = .off_grip, .r = 0.38, .dur = 0.14, .col = .a, .pal2 = .ice, .k = 1.20, .a = 0.82 },
+                // Q2 Burrowed Prey Seeker: compact magenta snout charge glow
+                .{ .what = .flash, .when_variant = 1, .pt = .ground, .up = 0.42, .r = 0.56, .dur = 0.18, .pal = .royal_blue, .k = 1.35, .a = 0.90 },
+                .{ .what = .sprite, .when_variant = 1, .pt = .ground, .up = 0.42, .r = 0.58, .dur = 0.18, .tex = "prey_muzzle", .pal = .royal_blue, .col2 = .c, .k = 1.30, .a = 0.88, .toon = true },
+            },
+            .release = .{
+                // Q2 only (Q1 has windup = 0 and variant = 0): compact magenta launch burst
+                .{ .what = .flash, .when_variant = 1, .pt = .ground, .fwd = 0.55, .up = 0.40, .r = 0.72, .dur = 0.13, .pal = .royal_blue, .k = 1.42, .a = 0.94 },
+                .{ .what = .sprite, .when_variant = 1, .pt = .ground, .fwd = 0.65, .up = 0.40, .r = 0.82, .dur = 0.14, .tex = "prey_muzzle", .pal = .royal_blue, .col2 = .c, .k = 1.38, .a = 0.92, .toon = true },
+                .{ .what = .flecks, .when_variant = 1, .pt = .ground, .fwd = 0.50, .up = 0.40, .count = 8, .speed = .{ 3.0, 5.8 }, .pal = .royal_blue, .k = 1.22 },
+            },
+            .proj = .{ .tex = "prey_seeker", .mask = "sand_mask", .shell_kind = .beam, .r = 0.34, .h = 1.15, .spin = 4.2, .ink = false, .toon = true, .distort = true, .dark_core = false, .pal = .royal_blue, .col2 = .c, .k = 1.38, .a = 0.96, .trail_w = 0.28, .trail_l = 1.65, .trail_pal = .void_purple, .trail_add = 0.55, .emit_pk = .smoke, .emit_tex = "earth_smoke", .emit_add = 0.0, .emit_count = 2, .emit_size = 0.42 },
+            .area = .{
+                // Q2 Prey Seeker explosion: bright magenta core flash -> large billowing dark purple-black void smoke & chunks
+                .{ .what = .flash, .when_variant = 1, .pt = .chest, .r = 1.05, .dur = 0.10, .pal = .royal_blue, .k = 1.42, .a = 0.95 },
+                .{ .what = .sprite, .when_variant = 1, .pt = .chest, .r = 1.25, .dur = 0.14, .tex = "prey_muzzle", .pal = .royal_blue, .col2 = .c, .k = 1.36, .a = 0.94, .toon = true },
+                .{ .what = .stamp, .when_variant = 1, .r = 1.45, .dur = 0.65, .tex = "tunnel_pit", .col = .d, .col2 = .a, .k = 1.00, .a = 0.58, .add = 0, .toon = true },
+                .{ .what = .emit, .when_variant = 1, .at = 0.01, .pt = .ground, .up = 0.42, .pk = .smoke, .radial = true, .count = 22, .jitter = 0.46, .speed = .{ 1.8, 4.4 }, .up_vel = 2.0, .s0 = 0.65, .s1 = 1.15, .add = 0, .tex = "earth_smoke", .col = .a, .col2 = .d, .k = 1.05, .a = 0.92, .ramp = .smoke },
+                .{ .what = .emit, .when_variant = 1, .at = 0.02, .pt = .ground, .up = 0.38, .pk = .sliver, .radial = true, .count = 14, .speed = .{ 3.0, 6.6 }, .up_vel = 3.2, .grav = 7.5, .s0 = 0.24, .s1 = 0.09, .tex = "void_splinter", .pal = .shadow, .col2 = .d, .k = 1.05, .a = 0.92 },
+                .{ .what = .emit, .when_variant = 1, .at = 0.02, .pt = .chest, .pk = .spark, .radial = true, .count = 8, .speed = .{ 2.2, 4.8 }, .up_vel = 1.4, .s0 = 0.14, .s1 = 0.05, .pal = .royal_blue, .col2 = .a, .k = 1.25, .a = 0.88 },
+                // Q1 Queen's Wrath sleek 360° circular cleave (swing A, variant 2)
+                .{ .what = .stamp, .when_variant = 2, .r = 0.0, .r_mul = 0.86, .dur = 0.24, .tex = "queen_scythe", .col = .d, .col2 = .a, .k = 0.95, .a = 0.48, .add = 0, .spin = 5.2, .toon = true },
+                .{ .what = .shell, .when_variant = 2, .shell_kind = .blade, .pt = .chest, .r = 0.0, .r_mul = 0.90, .h = 0.34, .half = 2.45, .spin = 7.8, .dur = 0.22, .tex = "queen_scythe", .mask = "sand_mask", .distort = true, .ink = false, .toon = true, .dark_core = false, .col = .d, .col2 = .a, .k = 1.05, .a = 0.78, .ramp = .strike },
+                .{ .what = .shell, .when_variant = 2, .shell_kind = .blade, .pt = .chest, .r = 0.0, .r_mul = 0.86, .h = 0.20, .half = 2.25, .spin = 7.8, .dur = 0.20, .tex = "queen_scythe", .ink = false, .toon = true, .col = .a, .col2 = .b, .k = 1.32, .a = 0.92, .ramp = .strike },
+                .{ .what = .shell, .when_variant = 2, .shell_kind = .blade, .pt = .chest, .r = 0.0, .r_mul = 0.91, .h = 0.12, .half = 1.95, .spin = 8.4, .dur = 0.18, .tex = "queen_scythe", .ink = false, .toon = true, .pal = .ice, .pal2 = .void_purple, .k = 1.38, .a = 0.86, .ramp = .strike },
+                .{ .what = .flecks, .when_variant = 2, .at = 0.02, .pt = .chest, .fwd = 0.8, .count = 10, .speed = .{ 3.5, 6.8 }, .col = .b, .k = 1.22 },
+                .{ .what = .emit, .when_variant = 2, .at = 0.02, .pt = .ground, .up = 0.3, .pk = .smoke, .radial = true, .ring_r_mul = 0.65, .count = 10, .speed = .{ 1.2, 2.8 }, .s0 = 0.30, .s1 = 0.58, .add = 0, .tex = "earth_smoke", .col = .a, .col2 = .d, .a = 0.70, .ramp = .smoke },
+                // Q1 Queen's Wrath sleek 360° circular cleave (swing B, variant 3, reverse spin)
+                .{ .what = .stamp, .when_variant = 3, .r = 0.0, .r_mul = 0.86, .dur = 0.24, .tex = "queen_scythe", .col = .d, .col2 = .a, .k = 0.95, .a = 0.48, .add = 0, .spin = -5.2, .toon = true },
+                .{ .what = .shell, .when_variant = 3, .shell_kind = .blade, .pt = .chest, .r = 0.0, .r_mul = 0.90, .h = 0.34, .half = 2.45, .rot_rel = 2.2, .spin = -7.8, .dur = 0.22, .tex = "queen_scythe", .mask = "sand_mask", .distort = true, .ink = false, .toon = true, .dark_core = false, .col = .d, .col2 = .a, .k = 1.05, .a = 0.78, .ramp = .strike },
+                .{ .what = .shell, .when_variant = 3, .shell_kind = .blade, .pt = .chest, .r = 0.0, .r_mul = 0.86, .h = 0.20, .half = 2.25, .rot_rel = 2.2, .spin = -7.8, .dur = 0.20, .tex = "queen_scythe", .ink = false, .toon = true, .col = .a, .col2 = .b, .k = 1.32, .a = 0.92, .ramp = .strike },
+                .{ .what = .shell, .when_variant = 3, .shell_kind = .blade, .pt = .chest, .r = 0.0, .r_mul = 0.91, .h = 0.12, .half = 1.95, .rot_rel = 2.2, .spin = -8.4, .dur = 0.18, .tex = "queen_scythe", .ink = false, .toon = true, .pal = .ice, .pal2 = .void_purple, .k = 1.38, .a = 0.86, .ramp = .strike },
+                .{ .what = .flecks, .when_variant = 3, .at = 0.02, .pt = .chest, .fwd = 0.8, .count = 10, .speed = .{ 3.5, 6.8 }, .col = .b, .k = 1.22 },
+                .{ .what = .emit, .when_variant = 3, .at = 0.02, .pt = .ground, .up = 0.3, .pk = .smoke, .radial = true, .ring_r_mul = 0.65, .count = 10, .speed = .{ 1.2, 2.8 }, .s0 = 0.30, .s1 = 0.58, .add = 0, .tex = "earth_smoke", .col = .a, .col2 = .d, .a = 0.70, .ramp = .smoke },
+            },
+            .on_hit = .{
+                .{ .what = .flash, .pt = .chest, .r = 0.45, .dur = 0.13, .col = .b, .k = 1.22 },
+                .{ .what = .flecks, .pt = .chest, .count = 6, .speed = .{ 2.4, 5.2 }, .col = .b, .k = 1.18 },
+            },
+        },
+        // W: 潜土 / 破土而出 (Burrow / Unburrow + Tremor Sense)
+        .{
+            .cast = .{
+                // Burrow down (variant 0): dark earth-sink swirl & soil dust
+                .{ .what = .stamp, .when_variant = 0, .r = 1.15, .dur = 0.42, .tex = "tunnel_pit", .col = .d, .col2 = .a, .k = 0.95, .a = 0.82, .add = 0, .spin = 2.4, .toon = true },
+                .{ .what = .emit, .when_variant = 0, .pt = .ground, .up = 0.2, .pk = .smoke, .radial = true, .count = 12, .speed = .{ 1.4, 3.2 }, .up_vel = 1.4, .s0 = 0.38, .s1 = 0.70, .add = 0, .tex = "earth_smoke", .col = .d, .col2 = .a, .a = 0.84, .ramp = .smoke },
+            },
+            .release = .{},
+            .area = .{
+                // Unburrow knockup eruption (variant 1): dark earth crater + jagged dirt chunks + tight purple-magenta burst
+                .{ .what = .stamp, .when_variant = 1, .dk = .disc, .r = 0.0, .r_mul = 0.88, .dur = 0.55, .col = .d, .a = 0.68, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .when_variant = 1, .at = 0.01, .r = 0.0, .r_mul = 0.90, .dur = 0.58, .tex = "void_burrow", .col = .d, .col2 = .a, .k = 1.02, .a = 0.84, .add = 0, .toon = true },
+                .{ .what = .teeth, .when_variant = 1, .at = 0.01, .r = 0.0, .r_mul = 0.78, .count = 16, .s0 = 0.40, .dur = 0.40, .col = .d, .tilt = 0.24 },
+                .{ .what = .erupt_prop, .when_variant = 1, .pt = .ground, .prop_asset = .rubble, .prop_scale = 0.62, .dur = 0.24, .linger_dur = 0.40, .prop_fade = 0.06, .pitch0 = 0.01, .pitch1 = 0.01 },
+                .{ .what = .shell, .when_variant = 1, .at = 0.01, .shell_kind = .ring_band, .pt = .ground, .r = 0.0, .r_mul = 0.58, .h = 0.90, .dur = 0.28, .tex = "void_burrow", .ink = true, .toon = true, .col = .a, .col2 = .b, .k = 1.18, .a = 0.86, .spin = 3.2, .ramp = .strike },
+                .{ .what = .shock, .when_variant = 1, .at = 0.02, .r = 0.0, .r_mul = 0.85, .dur = 0.24, .col = .a, .k = 1.05, .a = 0.52, .shake = 0.30 },
+                .{ .what = .emit, .when_variant = 1, .at = 0.02, .pk = .sliver, .radial = true, .count = 16, .speed = .{ 3.0, 6.8 }, .up_vel = 4.4, .grav = 9.0, .s0 = 0.28, .s1 = 0.10, .tex = "void_splinter", .pal = .shadow, .col2 = .d, .k = 1.04, .a = 0.92 },
+                .{ .what = .emit, .when_variant = 1, .at = 0.03, .pk = .smoke, .radial = true, .count = 14, .speed = .{ 1.8, 3.8 }, .up_vel = 1.6, .s0 = 0.44, .s1 = 0.78, .add = 0, .tex = "earth_smoke", .col = .d, .col2 = .a, .a = 0.86, .ramp = .smoke },
+                // Tremor Sense footstep sonar ping (variant 2): bright pinpoint dot + crisp thin expanding violet ring
+                .{ .what = .flash, .when_variant = 2, .pt = .ground, .up = 0.12, .r = 0.24, .dur = 0.20, .col = .c, .k = 1.38, .a = 0.92 },
+                .{ .what = .stamp, .when_variant = 2, .r = 1.30, .grow = 0.70, .dur = 0.55, .tex = "tremor_sonar", .col = .a, .col2 = .b, .k = 1.22, .a = 0.88, .toon = true, .ramp = .mark },
+                .{ .what = .shock, .when_variant = 2, .r = 1.50, .dur = 0.52, .col = .a, .k = 1.18, .a = 0.78 },
+            },
+            .on_hit = .{
+                .{ .what = .flash, .pt = .chest, .r = 0.48, .dur = 0.13, .col = .b, .k = 1.15 },
+                .{ .what = .emit, .pt = .chest, .pk = .sliver, .radial = true, .count = 6, .speed = .{ 2.0, 4.4 }, .up_vel = 2.2, .grav = 7.5, .s0 = 0.16, .s1 = 0.06, .tex = "void_splinter", .col = .d, .col2 = .b, .a = 0.84 },
+            },
+        },
+        // E: 狂野之咬 / 挖掘隧道 (Furious Bite / Tunnel)
+        .{
+            .cast = .{
+                // E1 Furious Bite windup: wide violet claw flash
+                .{ .what = .flash, .when_variant = 0, .pt = .grip, .r = 0.44, .dur = 0.14, .col = .a, .col2 = .b, .k = 1.20, .a = 0.84 },
+                .{ .what = .flash, .when_variant = 0, .pt = .off_grip, .r = 0.44, .dur = 0.14, .col = .a, .col2 = .b, .k = 1.20, .a = 0.84 },
+                // E1 100-Fury Empowered windup: bright crimson-white jaw flash
+                .{ .what = .flash, .when_variant = 2, .pt = .grip, .r = 0.58, .dur = 0.14, .pal = .blood, .k = 1.38, .a = 0.94 },
+                .{ .what = .flash, .when_variant = 2, .pt = .off_grip, .r = 0.58, .dur = 0.14, .pal = .blood, .k = 1.38, .a = 0.94 },
+                // E2 Tunnel entry snout flash & burrow dig
+                .{ .what = .flash, .when_variant = 1, .pt = .ground, .fwd = 0.42, .up = 0.35, .r = 0.48, .dur = 0.12, .pal = .royal_blue, .k = 1.28, .a = 0.86 },
+                .{ .what = .stamp, .when_variant = 1, .r = 0.95, .dur = 0.42, .tex = "tunnel_pit", .col = .d, .col2 = .a, .k = 0.95, .a = 0.84, .add = 0, .toon = true },
+            },
+            .release = .{
+                // E2 Tunnel surge (E1 impact VFX fires on .area at target position)
+                .{ .what = .emit, .when_variant = 1, .pt = .ground, .up = 0.25, .pk = .sliver, .count = 14, .speed = .{ 2.8, 5.8 }, .up_vel = 3.0, .grav = 7.5, .s0 = 0.24, .s1 = 0.09, .tex = "void_splinter", .pal = .shadow, .col2 = .d, .a = 0.92 },
+            },
+            .field = .{
+                .tex = "tunnel_crack",
+                .mask = "sand_mask",
+                .shell_kind = null,
+                .suppress_segment_ground = true,
+                .ink_ground = true,
+                .ground_crack_tex = "tunnel_crack",
+                .ground_crack_w = 1.45,
+                .ground_col = .a,
+                .ground_a = 0.92,
+                .ground_add = 0.32,
+                .col = .a,
+                .col2 = .b,
+                .entry_ground_tex = "tunnel_pit",
+                .entry_ground_r = 0.95,
+                .entry_ground_a = 0.88,
+                .endpoint_ground_tex = "tunnel_pit",
+                .endpoint_ground_r = 0.95,
+                .endpoint_prop = .rubble,
+                .endpoint_prop_cluster = 5,
+                .endpoint_prop_scale = 0.52,
+                .rise_dur = 0.25,
+                .toon = true,
+            },
+            .area = .{
+                // E1 Normal Furious Bite on target: blinding white-violet flash -> diagonal X-jaw bite -> dark ink void core
+                .{ .what = .flash, .when_variant = 0, .pt = .chest, .r = 1.15, .dur = 0.11, .col = .c, .k = 1.45, .a = 0.96 },
+                .{ .what = .shell, .when_variant = 0, .shell_kind = .blade, .pt = .chest, .r = 1.25, .h = 0.34, .half = 0.95, .roll = 0.72, .dur = 0.19, .tex = "furious_bite", .ink = true, .toon = true, .dark_core = true, .col = .d, .col2 = .b, .k = 1.32, .a = 0.94, .ramp = .strike },
+                .{ .what = .shell, .when_variant = 0, .shell_kind = .blade, .pt = .chest, .r = 1.25, .h = 0.34, .half = 0.95, .roll = -0.72, .dur = 0.19, .tex = "furious_bite", .ink = true, .toon = true, .dark_core = true, .col = .d, .col2 = .b, .k = 1.32, .a = 0.94, .ramp = .strike },
+                .{ .what = .sprite, .when_variant = 0, .at = 0.04, .pt = .chest, .r = 1.25, .dur = 0.22, .tex = "furious_bite", .col = .d, .col2 = .a, .a = 0.94, .add = 0, .toon = true },
+                .{ .what = .sprite, .when_variant = 0, .at = 0.04, .pt = .chest, .r = 1.40, .dur = 0.18, .tex = "furious_bite", .col = .b, .col2 = .c, .k = 1.34, .a = 0.94, .toon = true },
+                .{ .what = .emit, .when_variant = 0, .at = 0.02, .pt = .chest, .pk = .sliver, .radial = true, .count = 12, .speed = .{ 3.2, 6.4 }, .s0 = 0.22, .s1 = 0.06, .tex = "void_splinter", .col = .b, .col2 = .a, .k = 1.24, .a = 0.90 },
+                // E1 Empowered 100-Fury Furious Bite: crimson-white true-damage X-chomp + teeth + dark core
+                .{ .what = .flash, .when_variant = 2, .pt = .chest, .r = 1.35, .dur = 0.13, .pal = .blood, .k = 1.48, .a = 0.98 },
+                .{ .what = .shell, .when_variant = 2, .shell_kind = .blade, .pt = .chest, .r = 1.50, .h = 0.40, .half = 1.05, .roll = 0.74, .dur = 0.21, .tex = "furious_bite", .ink = true, .toon = true, .dark_core = true, .pal = .blood, .col2 = .c, .k = 1.40, .a = 0.96, .ramp = .strike },
+                .{ .what = .shell, .when_variant = 2, .shell_kind = .blade, .pt = .chest, .r = 1.50, .h = 0.40, .half = 1.05, .roll = -0.74, .dur = 0.21, .tex = "furious_bite", .ink = true, .toon = true, .dark_core = true, .pal = .blood, .col2 = .c, .k = 1.40, .a = 0.96, .ramp = .strike },
+                .{ .what = .sprite, .when_variant = 2, .at = 0.04, .pt = .chest, .r = 1.45, .dur = 0.24, .tex = "furious_bite", .col = .d, .col2 = .b, .a = 0.96, .add = 0, .toon = true },
+                .{ .what = .sprite, .when_variant = 2, .at = 0.04, .pt = .chest, .r = 1.65, .dur = 0.20, .tex = "furious_bite", .pal = .blood, .col2 = .c, .k = 1.42, .a = 0.96, .toon = true },
+                .{ .what = .teeth, .when_variant = 2, .pt = .ground, .r = 0.95, .count = 10, .s0 = 0.30, .dur = 0.28, .col = .c, .tilt = 0.18 },
+                .{ .what = .emit, .when_variant = 2, .at = 0.02, .pt = .chest, .pk = .sliver, .radial = true, .count = 14, .speed = .{ 3.4, 7.2 }, .s0 = 0.24, .s1 = 0.08, .tex = "void_splinter", .pal = .blood, .col2 = .c, .k = 1.30, .a = 0.92 },
+                // E2 Tunnel entry smoke burst + matching rocky earth mound ring
+                .{ .what = .emit, .when_variant = 1, .pt = .ground, .up = 0.28, .pk = .smoke, .radial = true, .count = 16, .speed = .{ 1.5, 3.6 }, .up_vel = 1.6, .s0 = 0.45, .s1 = 0.82, .add = 0, .tex = "earth_smoke", .col = .d, .col2 = .a, .a = 0.86, .ramp = .smoke },
+                .{ .what = .erupt_prop, .when_variant = 1, .pt = .ground, .fwd = 0.45, .right = 0.32, .prop_asset = .rubble, .prop_scale = 0.50, .dur = 0.25, .linger_dur = 4.50, .prop_fade = 0.05, .pitch0 = 0.01, .pitch1 = 0.01 },
+                .{ .what = .erupt_prop, .when_variant = 1, .pt = .ground, .fwd = -0.42, .right = -0.35, .prop_asset = .rubble, .prop_scale = 0.52, .dur = 0.25, .linger_dur = 4.50, .prop_fade = 0.05, .pitch0 = 0.01, .pitch1 = 0.01 },
+                .{ .what = .erupt_prop, .when_variant = 1, .pt = .ground, .fwd = -0.18, .right = 0.52, .prop_asset = .rubble, .prop_scale = 0.48, .dur = 0.25, .linger_dur = 4.50, .prop_fade = 0.05, .pitch0 = 0.01, .pitch1 = 0.01 },
+                .{ .what = .erupt_prop, .when_variant = 1, .pt = .ground, .fwd = 0.22, .right = -0.50, .prop_asset = .rubble, .prop_scale = 0.48, .dur = 0.25, .linger_dur = 4.50, .prop_fade = 0.05, .pitch0 = 0.01, .pitch1 = 0.01 },
+            },
+            .on_hit = .{
+                .{ .what = .flash, .pt = .chest, .r = 0.50, .dur = 0.14, .col = .b, .k = 1.25 },
+                .{ .what = .flecks, .pt = .chest, .count = 6, .speed = .{ 2.2, 4.8 }, .col = .b, .k = 1.18 },
+            },
+        },
+        // R: 虚空冲刺 (Void Rush) — screech tether -> dive pit -> emergence pit + leap -> cyan-ice 4-claw slash -> cyan flash -> magenta-void burst
+        .{
+            .cast = .{
+                // Screech windup: crackling violet-ice sparks & subtle ground pulse
+                .{ .what = .emit, .pt = .chest, .pk = .spark, .radial = true, .count = 12, .speed = .{ 2.2, 4.8 }, .up_vel = 1.6, .s0 = 0.16, .s1 = 0.05, .col = .b, .pal2 = .ice, .k = 1.32, .a = 0.90 },
+                .{ .what = .stamp, .r = 1.15, .dur = 0.34, .tex = "tunnel_pit", .col = .d, .col2 = .a, .k = 1.05, .a = 0.72, .spin = 3.5, .toon = true },
+                .{ .what = .light, .pt = .ground, .up = 0.8, .r = 5.0, .dur = 0.34, .col = .a, .k = 1.15 },
+            },
+            .release = .{},
+            .tether = .{
+                .tex = "prey_seeker",
+                .col = .b,
+                .col2 = .a,
+                .pal3 = .magenta,
+                .k = 1.35,
+                .r = 0.24,
+                .dark_core = false,
+                .core_k = 1.45,
+                .endpoint_rings = false,
+                .src_pt = .head,
+                .dst_y = 1.0,
+                .extend_over_life = true,
+                .emit_tex = "prey_muzzle",
+                .toon = true,
+            },
+            .area = .{
+                // Phase 1b Screech lock-on flash arriving on marked target (variant 4)
+                .{ .what = .flash, .when_variant = 4, .at = 0.14, .pt = .chest, .r = 1.05, .dur = 0.14, .pal = .royal_blue, .k = 1.45, .a = 0.96 },
+                .{ .what = .sprite, .when_variant = 4, .at = 0.14, .pt = .chest, .r = 1.15, .dur = 0.18, .tex = "void_rush_eruption", .pal = .royal_blue, .col2 = .c, .k = 1.35, .a = 0.92, .toon = true },
+                // Phase 1 Dive crater & dark smoking pit (variant 3)
+                .{ .what = .stamp, .when_variant = 3, .dk = .disc, .r = 1.30, .dur = 1.10, .col = .d, .a = 0.76, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .when_variant = 3, .r = 1.35, .dur = 1.05, .tex = "tunnel_pit", .col = .d, .col2 = .a, .k = 1.02, .a = 0.86, .add = 0, .spin = 3.2, .toon = true },
+                .{ .what = .emit, .when_variant = 3, .at = 0.01, .pt = .ground, .up = 0.28, .pk = .smoke, .radial = true, .count = 18, .speed = .{ 1.6, 4.0 }, .up_vel = 1.9, .s0 = 0.52, .s1 = 0.92, .add = 0, .tex = "earth_smoke", .col = .d, .col2 = .a, .a = 0.88, .ramp = .smoke },
+                .{ .what = .emit, .when_variant = 3, .at = 0.01, .pt = .ground, .up = 0.25, .pk = .sliver, .radial = true, .count = 12, .speed = .{ 2.6, 5.6 }, .up_vel = 3.2, .grav = 7.5, .s0 = 0.24, .s1 = 0.08, .tex = "void_splinter", .pal = .shadow, .col2 = .d, .a = 0.92 },
+                .{ .what = .erupt_prop, .when_variant = 3, .pt = .ground, .prop_asset = .rubble, .prop_scale = 0.55, .dur = 0.28, .linger_dur = 0.90, .prop_fade = 0.06, .pitch0 = 0.01, .pitch1 = 0.01 },
+                // Phase 2 Emergence portal behind target (variant 2): dark earthy pit + teeth + soil smoke
+                .{ .what = .stamp, .when_variant = 2, .dk = .disc, .r = 1.30, .dur = 0.95, .col = .d, .a = 0.78, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .when_variant = 2, .r = 1.35, .dur = 0.90, .tex = "tunnel_pit", .col = .d, .col2 = .a, .k = 1.05, .a = 0.88, .add = 0, .spin = 3.0, .toon = true },
+                .{ .what = .teeth, .when_variant = 2, .at = 0.01, .r = 1.05, .count = 12, .s0 = 0.34, .dur = 0.75, .col = .d, .tilt = 0.25 },
+                .{ .what = .emit, .when_variant = 2, .pt = .ground, .up = 0.25, .pk = .sliver, .radial = true, .count = 12, .speed = .{ 2.6, 5.8 }, .up_vel = 3.6, .grav = 7.5, .s0 = 0.26, .s1 = 0.09, .tex = "void_splinter", .pal = .shadow, .col2 = .d, .a = 0.92 },
+                .{ .what = .emit, .when_variant = 2, .pt = .ground, .up = 0.28, .pk = .smoke, .radial = true, .count = 14, .speed = .{ 1.4, 3.4 }, .up_vel = 1.6, .s0 = 0.44, .s1 = 0.78, .add = 0, .tex = "earth_smoke", .col = .d, .col2 = .a, .a = 0.86, .ramp = .smoke },
+                // Phase 3 Impact at target (variant 1): diagonal 4-claw cyan-ice slash -> cyan-white chest flash -> dark core + magenta burst
+                .{ .what = .shell, .when_variant = 1, .shell_kind = .blade, .pt = .chest, .r = 2.05, .h = 0.44, .half = 1.15, .roll = 0.78, .spin = 1.6, .dur = 0.22, .tex = "void_rush_claw", .mask = "sand_mask", .distort = true, .ink = false, .toon = true, .pal = .ice, .pal2 = .aqua, .k = 1.50, .a = 0.98, .ramp = .strike },
+                .{ .what = .shell, .when_variant = 1, .at = 0.01, .shell_kind = .blade, .pt = .chest, .r = 1.92, .h = 0.34, .half = 1.05, .roll = 0.74, .rot_rel = 0.14, .spin = 1.4, .dur = 0.20, .tex = "void_rush_claw", .mask = "sand_mask", .distort = true, .ink = false, .toon = true, .pal = .aqua, .pal2 = .void_purple, .k = 1.35, .a = 0.86, .ramp = .strike },
+                .{ .what = .flash, .when_variant = 1, .at = 0.03, .pt = .chest, .r = 1.75, .dur = 0.13, .pal = .ice, .k = 1.55, .a = 0.98 },
+                .{ .what = .sprite, .when_variant = 1, .at = 0.03, .pt = .chest, .r = 1.85, .dur = 0.16, .tex = "void_rush_eruption", .pal = .ice, .col2 = .c, .k = 1.48, .a = 0.96, .toon = true },
+                .{ .what = .sprite, .when_variant = 1, .at = 0.08, .pt = .chest, .r = 1.45, .dur = 0.26, .tex = "void_rush_eruption", .col = .d, .col2 = .a, .a = 0.92, .add = 0, .toon = true },
+                .{ .what = .sprite, .when_variant = 1, .at = 0.08, .pt = .chest, .r = 1.85, .dur = 0.28, .tex = "void_rush_eruption", .pal = .royal_blue, .col2 = .a, .k = 1.35, .a = 0.94, .toon = true },
+                .{ .what = .stamp, .when_variant = 1, .at = 0.04, .dk = .disc, .r = 1.35, .dur = 0.45, .col = .d, .a = 0.55, .add = 0, .height = 0.05 },
+                .{ .what = .emit, .when_variant = 1, .at = 0.06, .pt = .chest, .pk = .sliver, .radial = true, .count = 14, .speed = .{ 3.4, 7.6 }, .up_vel = 2.4, .grav = 5.5, .s0 = 0.22, .s1 = 0.08, .tex = "void_splinter", .col = .a, .col2 = .d, .k = 1.24, .a = 0.90 },
+                .{ .what = .light, .when_variant = 1, .pt = .chest, .r = 7.0, .dur = 0.36, .pal = .ice, .k = 1.35 },
+            },
+            .on_hit = .{
+                .{ .what = .flash, .pt = .chest, .r = 0.80, .dur = 0.14, .pal = .ice, .k = 1.32 },
+                .{ .what = .flecks, .pt = .chest, .count = 10, .speed = .{ 3.0, 6.4 }, .col = .b, .k = 1.24 },
+            },
+        },
+    },
+    .hit = .{ .tex = "rek_hit", .slash_tex = "queen_scythe", .scale = 1.16, .toon = true, .col = .b },
+}

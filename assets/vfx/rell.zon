@@ -1,0 +1,214 @@
+.{
+    .primary = .amber,
+    .accent = .gold,
+    .dash_afterimage = false,
+    .textures = .{
+        .{ .name = "ferro_lance", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.28, .head = 0.14, .tail = 1.65, .fibres = 11, .kink = 0.04, .ragged = 0.16, .split = 0.22 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.6, .breakup = 0.25, .wisps = 6, .squash = 0.45 } }, .op = .add, .weight = 0.50 },
+        } },
+        .{ .name = "lance_flame", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.30, .head = 0.18, .tail = 1.75, .fibres = 14, .kink = 0.08, .ragged = 0.28 } } },
+            .{ .prim = .{ .fox_flame = .{ .tails = 3, .curl = 0.45, .spread = 0.70, .core = 0.38 } }, .op = .add, .scale = 0.85, .weight = 0.55 },
+        } },
+        .{ .name = "iron_plate", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 7, .crack_w = 0.045, .streaks = 8, .base = 0.78, .film = 0.28 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.85, .w = 0.045, .breaks = 0.25, .ticks = 8, .tick_len = 0.10 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "tilt_surge", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.28, .head = 0.20, .tail = 1.75, .fibres = 12, .ragged = 0.26 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.86, .w = 0.052, .breaks = 0.22 } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "magnet_storm", .toon = true, .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 5, .tight = 2.6, .width = 0.36, .hole = 0.22, .fibres = 16 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.62, .w = 0.032, .breaks = 0.42 } }, .op = .add, .weight = 0.38 },
+            .{ .prim = .{ .ring = .{ .r = 0.92, .w = 0.048, .breaks = 0.16, .ticks = 10, .tick_len = 0.09 } }, .op = .max, .weight = 0.86 },
+        } },
+        .{ .name = "shatter_strike", .toon = true, .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 5.4, .radial = 7, .web = 0.66, .width = 0.030, .reach = 0.96 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.96, .short = 0.40, .width = 0.10, .jag = 0.34 } }, .op = .add, .weight = 0.58 },
+        } },
+        .{ .name = "crater_rim", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.042, .breaks = 0.26, .ticks = 14, .tick_len = 0.10, .brush = 0.76 } } },
+            .{ .prim = .{ .crack = .{ .scale = 4.6, .radial = 9, .web = 0.68, .width = 0.024, .reach = 0.94 } }, .op = .add, .weight = 0.46 },
+        } },
+        .{ .name = "ferro_field", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.046, .breaks = 0.22, .ticks = 12, .tick_len = 0.08 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 1.9, .width = 0.28, .hole = 0.46, .fibres = 10 } }, .op = .add, .weight = 0.44 },
+        } },
+        .{ .name = "lance_slash", .toon = true, .layers = .{
+            .{ .prim = .{ .swing = .{ .fibres = 12, .edge = 0.13, .reach = 0.88, .hollow = 0.24, .ragged = 0.26 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.24, .radius = 0.86, .thick = 0.30, .lead = 0.64, .fibres = 12 } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "iron_dust", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.58, .warp = 0.60, .lumps = 4, .thin = 0.66, .rise = 0.22 } } },
+        } },
+        .{ .name = "ferro_shard", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.90, .chip = 0.24, .long = 1.28 } } },
+        } },
+        .{ .name = "flux_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .web, .nx = 8, .ny = 5, .sharp = 2.8, .width = 0.05 } } },
+        } },
+        .{ .name = "rell_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.90, .short = 0.36, .width = 0.06, .core = 0.28, .jag = 0.24 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.16, .outer = 0.88, .halo = 0.45 } }, .op = .add, .weight = 0.50 },
+        } },
+    },
+    .signature = .{},
+    .live_vfx = .{
+        // W1 Crash Down airborne parabolic leap ribbon
+        .{ .when_dashing = true, .dyn_u_idx = 0, .dyn_u_val = 1, .dash_arc_ribbon = true, .dash_arc_w = 0.22, .dash_wake_dur = 0.18, .h = 2.4, .tex = "ferro_lance", .col = .a, .col2 = .a, .k = 1.15, .a = 0.52, .toon = true },
+        // W1 dismounted iron shield orbiting magnetic plates
+        .{ .when_buff = .shield, .pt = .chest, .orbit_prop = .sherd, .orbit_prop_count = 4, .orbit_prop_scale = 0.22, .orbit_prop_tilt = 0.35, .r = 0.90, .spin = 2.2, .col = .a, .pal = .amber, .a = 0.85 },
+        // W2 Mount Up empowered lance glint (sprite + separate spark emitter)
+        .{ .when_dyn_f_pos = 0, .pt = .weapon_tip, .tex = "ferro_lance", .r = 0.46, .spin = 3.8, .col = .a, .col2 = .c, .k = 1.22, .a = 0.85, .toon = true },
+        .{ .when_dyn_f_pos = 0, .pt = .weapon_tip, .tex = "ferro_shard", .r = 0.35, .col = .a, .col2 = .c, .k = 1.18, .a = 0.80, .emit_pk = .spark, .emit_rate = 12, .emit_size = 0.12, .emit_speed = 1.5 },
+        // E Full Tilt empowered fiery golden lance tip (sprite + separate spark emitter)
+        .{ .when_dyn_f_pos = 1, .pt = .weapon_tip, .tex = "lance_flame", .r = 0.58, .spin = 3.4, .col = .a, .col2 = .c, .pal = .ember, .pal2 = .amber, .k = 1.28, .a = 0.92, .toon = true },
+        .{ .when_dyn_f_pos = 1, .pt = .weapon_tip, .tex = "ferro_shard", .r = 0.40, .col = .a, .col2 = .c, .pal = .ember, .pal2 = .amber, .k = 1.22, .a = 0.88, .emit_pk = .spark, .emit_rate = 16, .emit_size = 0.14, .emit_speed = 1.8 },
+        // E Full Tilt trailing speed streaks on Rell
+        .{ .when_dyn_f_pos = 2, .pt = .chest, .fwd = -0.35, .tex = "tilt_surge", .r = 0.42, .col = .a, .col2 = .c, .k = 1.14, .a = 0.72 },
+        .{ .when_dyn_f_pos = 2, .pt = .chest, .fwd = -0.35, .tex = "tilt_surge", .r = 0.45, .col = .a, .col2 = .c, .k = 1.14, .a = 0.70, .emit_pk = .glow, .emit_rate = 14, .emit_size = 0.22, .emit_speed = 1.8, .emit_up = 0.2 },
+        // E Full Tilt golden aura disc on Rell & buffed ally (tag_e_ms = 403.0)
+        .{ .on_buffed_allies = true, .when_buff = .stats, .mark_val = 403.0, .pt = .ground, .decal_kind = .disc, .r = 1.25, .spin = 2.4, .tex = "ferro_field", .col = .a, .col2 = .c, .k = 1.18, .a = 0.72, .add = 0.85, .emit_pk = .spark, .emit_rate = 8, .emit_size = 0.11, .emit_speed = 1.3, .emit_up = 0.8 },
+    },
+    .skills = .{
+        // Q: 碎裂之击 (Shattering Strike) — blazing golden-white linear lance beam thrust & shield-shatter
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .weapon_tip, .r = 0.48, .dur = 0.36, .tex = "ferro_lance", .col = .a, .col2 = .c, .k = 1.22, .a = 0.88, .toon = true },
+                .{ .what = .emit, .pt = .weapon_tip, .pk = .spark, .count = 6, .speed = .{ 1.2, 2.4 }, .jitter = 0.18, .s0 = 0.12, .s1 = 0.03, .tex = "ferro_shard", .col = .a, .col2 = .c, .k = 1.18 },
+            },
+            .release = .{},
+            .area = .{
+                .{ .what = .beam_fx, .pt = .chest, .r = 0.72, .h_mul = 1.0, .dur = 0.26, .tex = "ferro_lance", .mask = "flux_mask", .distort = true, .ink = false, .toon = true, .col = .a, .col2 = .c, .k = 1.32, .a = 0.96, .count = 0, .ground_strip = true },
+                .{ .what = .stamp, .at = 0.01, .dk = .strip, .r = 2.6, .h = 0.65, .fwd = 2.6, .dur = 0.56, .col = .d, .a = 0.46, .add = 0, .height = 0.05 },
+                .{ .what = .fissure, .at = 0.02, .r = 2.5, .fwd = 2.6, .dur = 0.56, .col = .a, .k = 1.18, .a = 0.86 },
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .pt = .grip, .fwd = 1.4, .count = 16, .speed = .{ 5.0, 9.5 }, .spread = 0.35, .jitter = 0.22, .s0 = 0.14, .s1 = 0.03, .tex = "ferro_lance", .col = .a, .col2 = .c, .k = 1.26, .a = 0.92 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.68, .dur = 0.22, .tex = "rell_hit", .col = .a, .col2 = .c, .k = 1.32, .a = 0.94, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .pt = .chest, .pk = .spark, .count = 8, .speed = .{ 2.8, 5.6 }, .jitter = 0.26, .s0 = 0.12, .s1 = 0.03, .tex = "ferro_shard", .col = .a, .col2 = .c, .k = 1.22, .a = 0.90 },
+            },
+        },
+        // W: 铁腕：坠击 (var 0) / 上马 (var 1) / 强化甩击 (var 2)
+        .{
+            .cast = .{
+                .{ .what = .shell, .when_variant = 0, .shell_kind = .ring_band, .r = 1.15, .h = 0.34, .dur = 0.22, .tex = "iron_plate", .ink = false, .toon = true, .col = .a, .col2 = .c, .k = 1.14, .a = 0.76 },
+                .{ .what = .sprite, .when_variant = 1, .pt = .chest, .r = 0.75, .dur = 0.20, .tex = "rell_hit", .col = .a, .col2 = .c, .k = 1.20, .a = 0.88, .toon = true },
+            },
+            .release = .{
+                .{ .what = .emit, .when_variant = 0, .pk = .smoke, .radial = true, .count = 6, .ring_r = 0.6, .speed = .{ 1.2, 2.4 }, .up_vel = 0.5, .s0 = 0.30, .s1 = 0.56, .tex = "iron_dust", .pal = .sand, .add = 0, .a = 0.40 },
+            },
+            .area = .{
+                // var 0: W1 Crash Down impact
+                .{ .what = .shell, .when_variant = 0, .shell_kind = .pillar, .r = 1.05, .h = 4.4, .dur = 0.32, .tex = "ferro_lance", .mask = "flux_mask", .distort = true, .ink = false, .toon = true, .col = .a, .col2 = .c, .k = 1.38, .a = 0.94, .ramp = .strike, .s0 = 0.35 },
+                .{ .what = .shell, .when_variant = 0, .at = 0.01, .shell_kind = .ring_band, .r = 2.15, .h = 0.85, .dur = 0.34, .tex = "iron_plate", .ink = false, .toon = true, .col = .a, .col2 = .b, .k = 1.16, .a = 0.74, .s0 = 0.35 },
+                .{ .what = .stamp, .when_variant = 0, .dk = .disc, .r = 2.10, .dur = 0.68, .col = .d, .a = 0.45, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .when_variant = 0, .at = 0.01, .r = 2.05, .dur = 0.65, .tex = "crater_rim", .col = .a, .col2 = .b, .k = 1.08, .a = 0.54, .toon = true, .ramp = .mark },
+                .{ .what = .fissure, .when_variant = 0, .at = 0.02, .r = 2.15, .dur = 0.62, .col = .a, .k = 1.12, .a = 0.78 },
+                .{ .what = .shock, .when_variant = 0, .at = 0.02, .r = 2.75, .dur = 0.34, .col = .a, .k = 1.20, .a = 0.86, .shake = 0.34 },
+                .{ .what = .shards, .when_variant = 0, .at = 0.02, .r = 1.9, .count = 8, .speed = .{ 3.6, 6.2 }, .s0 = 0.16, .col = .a },
+                .{ .what = .emit, .when_variant = 0, .at = 0.02, .pk = .spark, .radial = true, .count = 14, .ring_r = 0.6, .speed = .{ 3.4, 6.8 }, .up_vel = 2.4, .grav = 5.0, .jitter = 0.35, .s0 = 0.15, .s1 = 0.04, .tex = "ferro_shard", .col = .a, .col2 = .c, .k = 1.20, .a = 0.88 },
+                .{ .what = .emit, .when_variant = 0, .at = 0.04, .pk = .smoke, .radial = true, .count = 8, .ring_r = 1.4, .speed = .{ 1.5, 3.0 }, .up_vel = 0.55, .s0 = 0.34, .s1 = 0.64, .tex = "iron_dust", .pal = .sand, .add = 0, .a = 0.42 },
+                // var 1: W2 Mount Up activation
+                .{ .what = .shell, .when_variant = 1, .shell_kind = .ring_band, .r = 1.30, .h = 0.46, .dur = 0.34, .tex = "ferro_field", .toon = true, .col = .a, .col2 = .c, .k = 1.18, .a = 0.82, .spin = 2.4 },
+                .{ .what = .stamp, .when_variant = 1, .at = 0.01, .r = 1.35, .dur = 0.44, .tex = "ferro_field", .col = .a, .col2 = .b, .k = 1.14, .a = 0.72, .toon = true },
+                .{ .what = .emit, .when_variant = 1, .at = 0.02, .pk = .spark, .radial = true, .count = 10, .ring_r = 0.6, .speed = .{ 1.8, 3.8 }, .up_vel = 2.0, .s0 = 0.14, .s1 = 0.04, .tex = "ferro_shard", .col = .a, .col2 = .c },
+                // var 2: W2 Empowered Attack flip impact
+                .{ .what = .shock, .when_variant = 2, .r = 2.0, .dur = 0.32, .col = .a, .k = 1.22, .a = 0.88, .shake = 0.24 },
+                .{ .what = .stamp, .when_variant = 2, .at = 0.01, .r = 1.45, .dur = 0.48, .tex = "shatter_strike", .col = .a, .col2 = .c, .k = 1.16, .a = 0.78, .toon = true },
+                .{ .what = .emit, .when_variant = 2, .at = 0.02, .pk = .spark, .pt = .ground, .up = 0.9, .count = 12, .speed = .{ 3.0, 6.2 }, .up_vel = 1.6, .grav = 4.0, .s0 = 0.14, .s1 = 0.04, .tex = "ferro_shard", .col = .a, .col2 = .c },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.68, .dur = 0.22, .tex = "rell_hit", .col = .a, .col2 = .c, .k = 1.24, .a = 0.90, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .pt = .chest, .pk = .spark, .count = 7, .speed = .{ 2.4, 5.0 }, .s0 = 0.12, .s1 = 0.03, .tex = "ferro_shard", .col = .a, .col2 = .c },
+            },
+        },
+        // E: 全速冲锋 (Full Tilt) — instant golden surge on Rell & ally (var 1) + circular golden shockwave explosion (var 0)
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .r = 1.30, .h = 0.44, .dur = 0.36, .tex = "ferro_field", .ink = false, .toon = true, .col = .a, .col2 = .c, .k = 1.20, .a = 0.82, .spin = 2.6 },
+                .{ .what = .stamp, .at = 0.01, .r = 1.30, .dur = 0.42, .tex = "ferro_field", .col = .a, .col2 = .c, .k = 1.16, .a = 0.74, .toon = true },
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .radial = true, .count = 10, .ring_r = 0.65, .speed = .{ 1.8, 3.6 }, .up_vel = 2.0, .s0 = 0.13, .s1 = 0.04, .tex = "ferro_shard", .col = .a, .col2 = .c },
+            },
+            .release = .{},
+            .area = .{
+                // var 0: Full Tilt explosion on next AA/Q (anchored at target center via .pt = .ground)
+                .{ .what = .shell, .when_variant = 0, .shell_kind = .ring_band, .r = 2.05, .h = 0.56, .dur = 0.38, .tex = "ferro_field", .mask = "flux_mask", .distort = true, .ink = false, .toon = true, .col = .a, .col2 = .c, .k = 1.28, .a = 0.88, .spin = 3.2, .s0 = 0.35 },
+                .{ .what = .stamp, .when_variant = 0, .at = 0.01, .r = 2.00, .dur = 0.48, .tex = "ferro_field", .col = .a, .col2 = .c, .k = 1.24, .a = 0.82, .toon = true, .ramp = .strike },
+                .{ .what = .sprite, .when_variant = 0, .pt = .ground, .up = 0.95, .r = 1.15, .dur = 0.24, .tex = "rell_hit", .col = .c, .col2 = .a, .k = 1.32, .a = 0.95, .toon = true, .ramp = .strike },
+                .{ .what = .shock, .when_variant = 0, .at = 0.01, .r = 2.45, .dur = 0.34, .col = .a, .k = 1.24, .a = 0.88, .shake = 0.26 },
+                .{ .what = .emit, .when_variant = 0, .at = 0.02, .pk = .spark, .radial = true, .count = 16, .ring_r = 0.5, .speed = .{ 3.6, 7.2 }, .jitter = 0.35, .s0 = 0.14, .s1 = 0.04, .tex = "ferro_shard", .col = .a, .col2 = .c, .k = 1.22, .a = 0.90 },
+                // var 1: Ally initial activation burst
+                .{ .what = .shell, .when_variant = 1, .shell_kind = .ring_band, .r = 1.25, .h = 0.42, .dur = 0.36, .tex = "ferro_field", .ink = false, .toon = true, .col = .a, .col2 = .c, .k = 1.18, .a = 0.80, .spin = 2.4 },
+                .{ .what = .stamp, .when_variant = 1, .at = 0.01, .r = 1.25, .dur = 0.40, .tex = "ferro_field", .col = .a, .col2 = .c, .k = 1.15, .a = 0.72, .toon = true },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.68, .dur = 0.22, .tex = "rell_hit", .col = .a, .col2 = .c, .k = 1.28, .a = 0.92, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .pt = .chest, .pk = .spark, .count = 7, .speed = .{ 2.6, 5.2 }, .s0 = 0.12, .s1 = 0.03, .tex = "ferro_shard", .col = .a, .col2 = .c },
+            },
+        },
+        // R: 磁场风暴 (Magnet Storm) — initial inward implosion (var 0) + persistent follow_owner magnetic field + 0.5s pulses (var 1)
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .r = 4.2, .h = 0.38, .dur = 0.18, .tex = "ferro_field", .ink = false, .toon = true, .col = .a, .col2 = .c, .k = 1.18, .a = 0.72, .s0 = 0.70 },
+                .{ .what = .light, .pt = .chest, .r = 7.5, .dur = 0.60, .col = .a, .k = 1.2 },
+            },
+            .release = .{},
+            .field = .{
+                .tex = "magnet_storm",
+                .mask = "flux_mask",
+                .shell_kind = .ring_band,
+                .h = 0.42,
+                .wall_a = 0.36,
+                .spin = 2.6,
+                .scroll = .{ 1.5, 0.45 },
+                .mscale = 1.9,
+                .ink = false,
+                .toon = true,
+                .distort = true,
+                .col = .a,
+                .col2 = .c,
+                .ground_tex = "magnet_storm",
+                .ground_a = 0.32,
+                .ground_add = 0.68,
+                .ground_col = .a,
+                .ink_ground = false,
+                .perimeter_ring = true,
+                .ring_w = 0.08,
+                .ring_a = 0.74,
+                .ring_col = .a,
+                .orbit_prop = .sherd,
+                .orbit_count = 6,
+                .orbit_speed = 2.8,
+                .prop_scale = 0.22,
+                .orbit_up = 0.36,
+                .prop_tint_col = .a,
+                .prop_tint_pal = .gold,
+                .emit_tex = "iron_dust",
+                .orbit_emit = true,
+                .orbit_flat = false,
+                .emit_size = 0.30,
+                .emit_col = .a,
+                .emit_add = 0.35,
+            },
+            .area = .{
+                // var 0: Initial Magnet Storm pull & shockwave
+                .{ .what = .shell, .when_variant = 0, .shell_kind = .ring_band, .r = 4.4, .h = 0.72, .dur = 0.40, .tex = "magnet_storm", .mask = "flux_mask", .distort = true, .ink = false, .toon = true, .col = .a, .col2 = .c, .k = 1.24, .a = 0.80, .spin = 3.2, .s0 = 0.65 },
+                .{ .what = .shell, .when_variant = 0, .at = 0.01, .shell_kind = .pillar, .r = 1.15, .h = 3.6, .dur = 0.30, .tex = "ferro_lance", .ink = false, .toon = true, .col = .a, .col2 = .c, .k = 1.30, .a = 0.86 },
+                .{ .what = .shock, .when_variant = 0, .at = 0.02, .r = 4.5, .dur = 0.38, .col = .a, .k = 1.20, .a = 0.84, .shake = 0.38 },
+                .{ .what = .emit, .when_variant = 0, .at = 0.02, .pk = .spark, .radial = true, .inward = true, .swirl_tan = 0.65, .count = 24, .ring_r = 4.1, .speed = .{ 5.0, 8.5 }, .up_vel = 1.2, .grav = 1.8, .s0 = 0.16, .s1 = 0.04, .tex = "ferro_shard", .col = .a, .col2 = .c, .k = 1.20, .a = 0.88 },
+                .{ .what = .mist, .when_variant = 0, .at = 0.04, .r = 3.6, .count = 10, .speed = .{ 2.2, 4.4 } },
+                // var 1: 0.5s periodic pull pulse
+                .{ .what = .emit, .when_variant = 1, .pk = .spark, .radial = true, .inward = true, .swirl_tan = 0.75, .count = 12, .ring_r = 4.0, .speed = .{ 4.2, 6.8 }, .s0 = 0.14, .s1 = 0.03, .tex = "ferro_shard", .col = .a, .col2 = .c, .k = 1.15, .a = 0.78 },
+                .{ .what = .shock, .when_variant = 1, .r = 4.3, .dur = 0.30, .col = .a, .k = 1.08, .a = 0.48 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.54, .dur = 0.18, .tex = "rell_hit", .col = .a, .col2 = .c, .k = 1.18, .a = 0.82, .toon = true },
+                .{ .what = .emit, .pt = .chest, .pk = .spark, .count = 4, .speed = .{ 2.0, 4.2 }, .s0 = 0.11, .s1 = 0.03, .tex = "ferro_shard", .col = .a, .col2 = .c },
+            },
+        },
+    },
+    .hit = .{ .tex = "rell_hit", .slash_tex = "lance_slash", .scale = 1.16, .toon = true, .col = .a },
+}

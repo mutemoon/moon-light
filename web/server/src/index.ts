@@ -1,7 +1,8 @@
 import { Hono } from "hono";
 import type { ApiError } from "@moon/proto/gen";
 import { forgotPassword, login, register, resendVerify, resetPassword, verifyEmail } from "./auth/service.ts";
-import { closeSession } from "./auth/session.ts";
+import { authenticate, closeSession } from "./auth/session.ts";
+import { feedback } from "./db/schema.ts";
 import { type Env, fleetOf, hubOf, queueOf, roomOf } from "./env.ts";
 import { acceptFriend, blockFriend, listFriends, removeFriend, requestFriend } from "./friends/service.ts";
 import { history, settle } from "./match/settle.ts";
@@ -13,6 +14,7 @@ import { newRoomCode, uuidv7 } from "./shared/ids.ts";
 import { enforce } from "./shared/limiter.ts";
 
 const PER_ACCOUNT = { burst: 40, perMinute: 60 };
+const FEEDBACK_LIMIT = { burst: 5, perMinute: 6 };
 
 const app = new Hono<AppEnv>();
 
@@ -144,6 +146,24 @@ bind(app, "heartbeat", async ({ env }, beat) => {
 bind(app, "report", async ({ env }, report) => {
   await settle(env, report);
   return {};
+});
+bind(app, "feedback", async ({ c, env, ip }, req) => {
+  enforce(env, `feedback:${ip}`, FEEDBACK_LIMIT);
+  const actor = await authenticate(c);
+  const id = uuidv7();
+  const contact = req.contact !== null && req.contact.trim().length > 0 ? req.contact.trim() : null;
+  env.db.insert(feedback).values({
+    id,
+    created_at: Date.now(),
+    account_id: actor?.id ?? null,
+    category: req.category,
+    message: req.message,
+    contact,
+    context: req.context,
+    ip,
+  }).run();
+  console.log(JSON.stringify({ event: "feedback", id, category: req.category, account: actor?.name ?? null, context: req.context }));
+  return { id };
 });
 
 export default app;

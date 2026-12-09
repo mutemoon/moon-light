@@ -89,10 +89,12 @@ pub const parent = blk: {
 };
 
 const hero_pivots = blk: {
-    @setEvalBranchQuota(250000);
+    @setEvalBranchQuota(500000);
     const heroes = std.enums.values(hs.HeroId);
-    var t: [heroes.len][count][3]f32 = undefined;
+    const archs = std.enums.values(hs.BodyArchetype);
+    var t: [heroes.len + archs.len][count][3]f32 = undefined;
     for (heroes, 0..) |id, i| t[i] = hs.computeGamePivots(id);
+    for (archs, 0..) |arch, i| t[heroes.len + i] = hs.computeArchetypePivots(arch);
     break :blk t;
 };
 
@@ -102,12 +104,17 @@ pub fn pivots(hero: usize) [count][3]f32 {
 }
 
 const hero_sizes = blk: {
-    @setEvalBranchQuota(200000);
+    @setEvalBranchQuota(400000);
     const heroes = std.enums.values(hs.HeroId);
-    var t: [heroes.len][2]f32 = undefined;
+    const archs = std.enums.values(hs.BodyArchetype);
+    var t: [heroes.len + archs.len][2]f32 = undefined;
     for (heroes, 0..) |id, i| {
         const p = hs.profileOf(id);
         t[i] = .{ p.height / p.rig_height, p.height };
+    }
+    for (archs, 0..) |arch, i| {
+        const p = hs.archetypeProfile(arch);
+        t[heroes.len + i] = .{ p.height / p.rig_height, p.height };
     }
     break :blk t;
 };

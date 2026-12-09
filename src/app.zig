@@ -1,29 +1,16 @@
 //! The running game: window input, fixed-step simulation, presentation. Driven by main.zig (interactive) or look.zig (headless shots).
-const std = @import("std");
-const c = @import("c");
-const math = @import("math");
-const game = @import("sim/game.zig");
+const std = @import("std"); const c = @import("c"); const math = @import("math"); const game = @import("sim/game.zig");
 const view = @import("view.zig"); const view_state = @import("view_state.zig");
 const scatter = @import("scatter.zig"); const hud_mod = @import("hud.zig"); const ui_mod = @import("ui.zig");
-const rnd = @import("gfx/renderer.zig"); const vfx = @import("vfx.zig"); const text = @import("gfx/text.zig");
-const style = @import("style.zig"); const Training = @import("training.zig").Training; const rl_duel = @import("rl_duel.zig");
-const replay_view = @import("replay_view.zig"); const app_replay = @import("app_replay.zig");
+const rnd = @import("gfx/renderer.zig"); const vfx = @import("vfx.zig"); const zon_play = @import("vfx_zon_play.zig"); const text = @import("gfx/text.zig");
+const style = @import("style.zig"); const Training = @import("training.zig").Training; const rl_duel = @import("rl_duel.zig"); const client_ui = @import("client_ui.zig"); const replay_view = @import("replay_view.zig"); const app_replay = @import("app_replay.zig");
 const net_play = @import("net_play.zig"); const lan_play = @import("lan_play.zig");
 const menu = @import("menu.zig"); const settings_mod = @import("settings.zig"); const ping_mod = @import("ping.zig");
-const lobby_mod = @import("lobby.zig"); const online_mod = @import("online.zig"); const update_mod = @import("update.zig");
-const Sound = @import("audio/sound.zig").Sound;
-const forge = @import("forge.zig");
-const keyinput = @import("keyinput.zig");
-const pointer = @import("pointer.zig");
-const cursor_win = @import("cursor.zig");
-const pointer_frame = @import("pointer_frame.zig");
-const plat_mod = @import("platform.zig");
-const touch_mod = @import("touch.zig");
-const config = @import("config");
-const Key = plat_mod.Key;
-const Vec2 = math.Vec2;
-const Game = game.Game;
-const map = game.map;
+const lobby_mod = @import("lobby.zig"); const online_mod = @import("online.zig"); const update_mod = @import("update.zig"); const feedback_mod = @import("feedback.zig");
+const Sound = @import("audio/sound.zig").Sound; const forge = @import("forge.zig"); const keyinput = @import("keyinput.zig");
+const pointer = @import("pointer.zig"); const cursor_win = @import("cursor.zig"); const pointer_frame = @import("pointer_frame.zig");
+const plat_mod = @import("platform.zig"); const touch_mod = @import("touch.zig"); const config = @import("config");
+const Key = plat_mod.Key; const Vec2 = math.Vec2; const Game = game.Game; const map = game.map;
 
 const Input = struct {
     keys: keyinput.Keys = .{},
@@ -56,7 +43,7 @@ fn onResize(_: ?*anyopaque, _: c_int, _: c_int) callconv(.c) void { resized = tr
 fn onError(code: c_int, msg: [*c]const u8) callconv(.c) void { std.debug.print("glfw {d}: {s}\n", .{ code, std.mem.span(msg) }); }
 
 /// Last cursor sent while perched, so steering is not resent every frame.
-var aim_sent: math.Vec2 = .{};
+var aim_sent: math.Vec2 = .{}; var map_drag = false;
 pub const App = struct {
     gpa: std.mem.Allocator,
     io: std.Io,
@@ -84,8 +71,7 @@ pub const App = struct {
     /// The kind drawn this frame, for the look sheets to label.
     pointer_kind: pointer.Kind = .arrow,
     fake_mouse: ?Vec2 = null,
-    hovered: ?usize = null,
-    select_offset: usize = 0,
+    client: client_ui.State = .{},
     script: ?[]const u8 = null,
     hold_board: bool = false,
     /// Dev: replaces the hero-select line-up with one subject.
@@ -109,7 +95,7 @@ pub const App = struct {
     /// Still sculpting the meshes; nothing else runs until it is done.
     sculpting: ?*forge.Forge = null,
     pause: menu.Pause = .{},
-    settings: settings_mod.Panel = .{},
+    settings: settings_mod.Panel = .{}, feedback: feedback_mod.Panel = .{},
     pings: ping_mod.System = .{},
     voting: bool = false, copied: f32 = 0, next_rooms: f32 = 0,
     in_match: online_mod.Id = .{},
@@ -125,30 +111,22 @@ pub const App = struct {
             if (opt.hidden) c.glfwWindowHint(c.GLFW_VISIBLE, c.GLFW_FALSE);
             const window = c.glfwCreateWindow(1280, 720, "月境", null, null) orelse return error.Window;
             plat.handle = window;
-            _ = c.glfwSetKeyCallback(window, @ptrCast(&onKey));
-            _ = c.glfwSetCursorEnterCallback(window, cursor_win.onChange);
-            _ = c.glfwSetWindowFocusCallback(window, cursor_win.onChange);
-            cursor_win.sync(window);
-            _ = c.glfwSetCharCallback(window, @ptrCast(&onChar));
-            _ = c.glfwSetMouseButtonCallback(window, @ptrCast(&onMouse));
-            _ = c.glfwSetScrollCallback(window, @ptrCast(&onScroll));
-            _ = c.glfwSetFramebufferSizeCallback(window, @ptrCast(&onResize));
+            _ = c.glfwSetKeyCallback(window, @ptrCast(&onKey)); _ = c.glfwSetCursorEnterCallback(window, cursor_win.onChange);
+            _ = c.glfwSetWindowFocusCallback(window, cursor_win.onChange); cursor_win.sync(window);
+            _ = c.glfwSetCharCallback(window, @ptrCast(&onChar)); _ = c.glfwSetMouseButtonCallback(window, @ptrCast(&onMouse));
+            _ = c.glfwSetScrollCallback(window, @ptrCast(&onScroll)); _ = c.glfwSetFramebufferSizeCallback(window, @ptrCast(&onResize));
         }
         const ground = try view.groundMask(gpa);
         try scatter.build(gpa);
         defer gpa.free(ground);
         const a = try gpa.create(App);
         a.* = .{
-            .gpa = gpa,
-            .io = io,
-            .plat = plat,
+            .gpa = gpa, .io = io, .plat = plat,
             .r = try rnd.Renderer.init(gpa, io, plat, ground, view.ground_w, view.ground_h, opt.validate),
             .font = try text.Font.init(gpa),
             .g = try Game.create(gpa, .{ .seed = opt.seed, .player = opt.hero orelse .warden, .autoplay = opt.autoplay or opt.hero == null }),
             .fx = try gpa.create(vfx.Vfx),
-            .seed = opt.seed,
-            .selecting = opt.hero == null,
-            .autoplay = opt.autoplay,
+            .seed = opt.seed, .selecting = opt.hero == null, .autoplay = opt.autoplay,
         };
         if (config.forge) {
             if (opt.env == null and opt.cache_path.len == 0) return error.NoEnvironment;
@@ -159,9 +137,10 @@ pub const App = struct {
             try a.r.setMeshes(b.meshes, b.land);
         }
         a.fx.* = .{};
+        zon_play.initGlobal(gpa, io, opt.bundle_path);
         a.settings.cfg = settings_mod.Config.load(io, gpa);
         a.ui = .{ .gpa = gpa, .s = &a.scene, .font = &a.font };
-        if (a.selecting) a.cam.at = .{ .x = 7000, .y = 7000 };
+        a.cam.at = if (a.selecting) .{ .x = 7000, .y = 7000 } else a.g.w.get(a.g.player, .pos).?.p;
         return a;
     }
 
@@ -176,6 +155,7 @@ pub const App = struct {
         app_replay.stop(a); rl_duel.stop(a);
         a.replays.deinit();
         a.g.destroy();
+        zon_play.deinitGlobal();
         a.gpa.destroy(a.fx);
         scatter.deinit(a.gpa);
         a.scene.deinit(a.gpa);
@@ -183,8 +163,8 @@ pub const App = struct {
         a.r.deinit();
         if (!plat_mod.is_ios) {
             const w = a.plat.glfwWindow();
+            cursor_win.deinit();
             c.glfwDestroyWindow(w);
-            c.glfwSetInputMode(w, c.GLFW_CURSOR, c.GLFW_CURSOR_NORMAL);
             c.glfwTerminate();
         }
         a.gpa.destroy(a.plat);
@@ -194,14 +174,10 @@ pub const App = struct {
     /// Replace the match (dev shots and rematches).
     pub fn newGame(a: *App, opt: game.Options) !void {
         const next = try Game.create(a.gpa, opt);
-        view_state.side = opt.side;
-        a.g.destroy();
-        a.g = next;
-        a.fx.reset();
-        a.snd.reset();
+        view_state.side = opt.side; a.g.destroy(); a.g = next;
+        a.fx.reset(); a.snd.reset(); a.pings.reset();
         a.hud = .{ .shop_open = false, .scoreboard = false };
-        a.pings.reset();
-        a.acc = 0;
+        a.cam.pitch = 0.98; a.cam.zoom = view.Camera.zoom_default; a.cam.up0 = 0; a.acc = 0;
     }
 
     pub const watch = app_replay.watch; pub const startDuel = rl_duel.start;
@@ -238,17 +214,14 @@ pub const App = struct {
         };
         a.notice = "";
     }
-    /// Rooms on the local network. True when one was chosen.
-    fn lanMenu(a: *App, ui: *ui_mod.Ui) bool {
-        if (a.script != null) return false;
-        if (a.scan == null) a.scan = lan_play.Scan.init(a.io) catch return false;
+    fn lanRooms(a: *App, out: *[16]client_ui.LanRoomInfo) []const client_ui.LanRoomInfo {
+        if (a.script != null) return &.{};
+        if (a.scan == null) a.scan = lan_play.Scan.init(a.io) catch return &.{};
         const s = &a.scan.?;
         s.update(a.time);
-        for (s.rooms[0..s.n], 0..) |*r, i| if (menu.roomButton(ui, i, r.humans, r.same_version)) {
-            a.joinAt(.{ .addr = r.at, .entry = .{ .code = r.code[0..r.code_len] } });
-            return true;
-        };
-        return false;
+        const n = @min(s.n, out.len);
+        for (s.rooms[0..n], 0..) |r, i| out[i] = .{ .humans = r.humans, .same_version = r.same_version };
+        return out[0..n];
     }
     /// Open a room on this machine for the local network, and sit down in it.
     pub fn hostLan(a: *App) void {
@@ -283,6 +256,18 @@ pub const App = struct {
         if (on == a.typing) return;
         a.typing = on;
         a.plat.setTextInput(on);
+    }
+    fn makeTyping(a: *App) lobby_mod.Typing {
+        const ctrl = input.down(Key.left_ctrl) or input.down(Key.left_super);
+        var t: lobby_mod.Typing = .{ .chars = input.chars, .n = input.chars_n, .backspace = input.hit(Key.backspace), .tab = input.hit(Key.tab), .enter = input.hit(Key.enter) };
+        if (ctrl) t.n = 0;
+        if (ctrl and input.hit(Key.v)) if (a.plat.clipboardGet()) |p| { t.paste = p; };
+        return t;
+    }
+    fn fbCtx(a: *const App, mode: []const u8) feedback_mod.Context {
+        if (a.selecting) return .{ .build = config.build, .mode = mode };
+        const hk = if (a.g.w.get(a.g.player, .hero)) |h| game.data.hero(h.kind).name else "";
+        return .{ .build = config.build, .mode = mode, .hero = hk, .match_s = @intFromFloat(@max(0, a.g.time)) };
     }
     /// Take the seat the control plane reserved.
     fn enterMatch(a: *App) void {
@@ -328,6 +313,7 @@ pub const App = struct {
         a.pause = .{};
         try a.newGame(.{ .seed = a.seed, .autoplay = true });
         a.selecting = true;
+        a.client.page = .home;
     }
     /// Back to the front menu from whatever is being played.
     pub fn leave(a: *App) !void {
@@ -339,6 +325,7 @@ pub const App = struct {
         // Attract mode until a hero is picked.
         try a.newGame(.{ .seed = a.seed, .autoplay = true });
         a.selecting = true;
+        a.client.page = .home;
     }
     fn copy(a: *App, words: []const u8) void {
         a.plat.clipboardSet(words);
@@ -372,10 +359,12 @@ pub const App = struct {
         switch (a.pause.draw(ui, a.matchKind(), g, view_state.side)) {
             .none => {},
             .settings => { a.pause.open = false; a.settings.open = true; },
+            .feedback => { a.pause.open = false; a.feedback.toggle(); },
             .surrender => g.command(g.player, .{ .surrender = true }),
             .leave => return a.leave(),
         }
         a.settings.draw(ui, a.io, &a.snd, &input.keys.pressed);
+        if (a.feedback.open) { const t = a.makeTyping(); a.feedback.draw(ui, a.io, a.online, &t, a.fbCtx("match"), dt); }
     }
     /// A match began on the server: start mirroring it.
     fn mirrorGame(a: *App) anyerror!*Game {
@@ -385,7 +374,7 @@ pub const App = struct {
         a.g.remote = .{ .ctx = n, .send = net_play.NetPlay.send };
         a.side = n.client.seat / game.team_size;
         a.cam.at = game.Game.spawnPoint(a.side, 2);
-        a.cam.locked = true;
+        a.cam.locked = true; map_drag = false;
         a.selecting = false;
         a.ui.captured = true;
         return a.g;
@@ -393,9 +382,9 @@ pub const App = struct {
 
     /// Leave hero select for the match in `a.g`.
     fn enter(a: *App) void {
-        a.selecting = false;
-        a.cam.locked = true;
+        a.selecting = false; a.cam.locked = true; map_drag = false;
         a.cam.at = a.g.w.get(a.g.player, .pos).?.p;
+        a.cam.lift = @max(view.gy(a.cam.at.mul(1.0 / game.map.unit_per_m)), game.map.terrain.water_level);
         a.ui.captured = true; // swallow this click
     }
 
@@ -420,15 +409,10 @@ pub const App = struct {
             r.needs_resize = true;
             resized = false;
         }
-        const ws = a.plat.windowSize();
-        const cp = a.plat.cursorPos();
-        ui.k = @as(f32, @floatFromInt(fh)) / 720;
-        ui.h = 720;
-        ui.w = @as(f32, @floatFromInt(fw)) / ui.k;
-        ui.safe_top = a.plat.safe_insets[0] / ui.k;
-        ui.safe_left = a.plat.safe_insets[1] / ui.k;
-        ui.safe_right = a.plat.safe_insets[3] / ui.k;
-        ui.safe_bottom = a.plat.safe_insets[2] / ui.k;
+        const ws = a.plat.windowSize(); const cp = a.plat.cursorPos();
+        ui.k = @as(f32, @floatFromInt(fh)) / 720; ui.h = 720; ui.w = @as(f32, @floatFromInt(fw)) / ui.k;
+        ui.safe_top = a.plat.safe_insets[0] / ui.k; ui.safe_left = a.plat.safe_insets[1] / ui.k;
+        ui.safe_right = a.plat.safe_insets[3] / ui.k; ui.safe_bottom = a.plat.safe_insets[2] / ui.k;
         ui.mx = @as(f32, @floatCast(cp.x)) / @as(f32, @floatFromInt(ws.w)) * ui.w;
         ui.my = @as(f32, @floatCast(cp.y)) / @as(f32, @floatFromInt(ws.h)) * ui.h;
         if (plat_mod.is_ios) {
@@ -469,11 +453,12 @@ pub const App = struct {
 
         try a.followLobby();
         // ------------------------------------------------------- simulate
-        if (a.training) |*t| if (!a.selecting and !a.pause.open) t.update(a.g, dt);
+        const paused = a.pause.open or a.feedback.open;
+        if (a.training) |*t| if (!a.selecting and !paused) t.update(a.g, dt);
         a.acc += dt;
         if (a.net) |n| n.pump();
-        if (a.replay) |v| a.acc = v.advance(a.g, if (a.pause.open) 0 else dt) else while (a.acc >= game.dt) : (a.acc -= game.dt) {
-            if (a.net) |n| try n.client.advance(a, mirrorGame) else if (!a.pause.open) { a.g.tick(); if (a.duel) |d| rl_duel.onTick(d, a.g, a.io); }
+        if (a.replay) |v| a.acc = v.advance(a.g, if (paused) 0 else dt) else while (a.acc >= game.dt) : (a.acc -= game.dt) {
+            if (a.net) |n| try n.client.advance(a, mirrorGame) else if (!paused) { a.g.tick(); if (a.duel) |d| rl_duel.onTick(d, a.g, a.io); }
         }
         const alpha = a.acc / game.dt;
         var g = a.g;
@@ -481,15 +466,23 @@ pub const App = struct {
         // ---------------------------------------------------------- input
         cam.update(ui.w / ui.h);
         const cursor = cam.pick(ui.mx, ui.my, ui.w, ui.h);
+        zon_play.pollHotReload(dt);
         fx.consume(g);
         if (a.selecting) a.snd.lobby(dt) else a.snd.match(g, .{ .at = cam.at, .side = view_state.side }, dt);
         if (!a.selecting) hud.consume(g);
         if (!a.selecting and input.hit(Key.escape)) {
-            if (a.settings.open) { a.settings.open = false; a.settings.listening = null; } else if (a.pings.wheel_open) a.pings.wheel_open = false else if (hud.shop_open) hud.shop_open = false else if (a.attack_mode) a.attack_mode = false else a.pause.toggle();
+            const train_modal = if (a.training) |*tr| tr.picker.drawer_open or tr.picker.focused else false;
+            if (a.feedback.open) {
+                a.feedback.close();
+            } else if (train_modal) {
+                // Training panel handles Esc directly below.
+            } else if (a.settings.open) { a.settings.open = false; a.settings.listening = null; } else if (a.pings.wheel_open) a.pings.wheel_open = false else if (hud.shop_open) hud.shop_open = false else if (a.attack_mode) a.attack_mode = false else a.pause.toggle();
         }
         const watching = a.replay != null;
+        const train_ui_busy = if (a.training) |*tr| tr.picker.drawer_open or tr.picker.focused else false;
+        if (a.selecting or paused or a.settings.open or !a.plat.mouseDownLeft()) map_drag = false;
         if (!a.selecting) a.pings.tick(dt);
-        if (!a.selecting and !a.pause.open and !a.settings.open) {
+        if (!a.selecting and !paused and !a.settings.open and !train_ui_busy) {
             const p = g.player;
             const cfg = &a.settings.cfg;
             const mini = hud_mod.Hud.mapPick(ui);
@@ -506,7 +499,7 @@ pub const App = struct {
                     g.command(p, .{ .cast = .{ .slot = @intCast(i), .at = cursor } });
                 },
             };
-            if (!watching) if (g.w.get(p, .hero)) |h| if (((h.kind == .ash and h.kit.ash.phase == .vault and h.kit.ash.t > 0) or (h.kind == .cord and h.kit.cord.e_wall_t > 0)) and cursor.dist(aim_sent) > 30) {
+            if (!watching) if (g.w.get(p, .hero)) |h| if (((h.kind == .ash and h.kit.ash.phase == .vault and h.kit.ash.t > 0) or (h.kind == .cord and h.kit.cord.e_wall_t > 0) or h.kit.dyn.channel.active or h.cast.slot < 4) and cursor.dist(aim_sent) > 30) {
                 aim_sent = cursor;
                 g.command(p, .{ .aim = cursor });
             };
@@ -517,12 +510,9 @@ pub const App = struct {
             if (input.hit(cfg.keyOf(.recall))) g.command(p, .recall);
             if (!watching and (input.hit(cfg.keyOf(.ping)) or (input.down(Key.left_alt) and input.click))) a.pings.openWheel(ui.mx, ui.my, mini orelse cursor);
             if (!watching) for (cfg.item_keys, 0..) |ik, i| if (input.hit(ik)) g.command(p, .{ .use_item = @intCast(i) });
+            if (mini != null and input.click and !ui.captured) map_drag = true;
             if (watching) {
-                // Nothing is ordered; the minimap still moves the camera.
-                if (mini) |m| if (a.plat.mouseDownLeft()) {
-                    cam.locked = false;
-                    cam.at = m;
-                };
+                if (mini) |m| if (map_drag) { cam.locked = false; cam.at = m; };
             } else if (plat_mod.is_ios) {
                 if (!hud.shop_open and !hud.scoreboard and g.winner == null and !a.pause.open) a.touch.applyMatch(g, cam, ui, dt);
             } else {
@@ -533,7 +523,7 @@ pub const App = struct {
                     g.fx(cursor, .{ .kind = .ring, .dur = 0.3, .radius = 80, .color = style.ui.bad });
                 } else if (input.click and mini == null and !over_ui and cursor.dist(view.merchantPos(view_state.side)) < 220) a.hud.shop_open = !a.hud.shop_open;
                 if (mini) |m| {
-                    if (a.plat.mouseDownLeft()) {
+                    if (map_drag) {
                         cam.locked = false;
                         cam.at = m;
                     }
@@ -577,8 +567,15 @@ pub const App = struct {
         const b: view.Builder = .{ .gpa = a.gpa, .s = scene };
         var hover_t: game.Entity = .none;
         if (a.selecting) {
-            cam.studio(ui.w / ui.h, a.stage);
-            if (a.stage) |st| view.single(b, st, time) else view.showcase(b, time, if (a.lobby_open) null else a.hovered, a.select_offset);
+            if (a.lobby_open and a.client.page != .lobby) a.client.page = .lobby;
+            if (a.replays.modal_open and a.client.page != .replays) a.client.page = .replays;
+            if (a.stage) |st| {
+                cam.studio(ui.w / ui.h, st);
+                view.single(b, st, time);
+            } else {
+                a.client.tick(dt);
+                a.client.renderBackdrop(g, b, cam, fx, alpha, time, dt, ui.w / ui.h, a.side);
+            }
         } else view.build(g, b, cam, fx, alpha, time, dt);
         if (!a.selecting) {
             const pp = g.w.get(g.player, .pos).?;
@@ -592,63 +589,60 @@ pub const App = struct {
                 hud.draw(ui, g, cam, alpha, dt);
                 a.pings.drawUi(ui, cam, hud_mod.Hud.mapRect(ui), view_state.side, &a.snd);
                 if (plat_mod.is_ios and !hud.shop_open and !hud.scoreboard and g.winner == null and !a.pause.open) a.touch.drawOverlay(ui, g, &hud.shop_open, cam);
-                if (a.training) |*tr| if (tr.panel(ui, g, &input.keys.pressed)) |k| tr.switchTo(g, &a.fx.anims, &a.hud.store, k);
+                if (!a.feedback.open) if (a.training) |*tr| if (tr.panel(ui, g, &input.keys.pressed, input.chars[0..input.chars_n], input.hit(Key.backspace), input.hit(Key.escape), input.scroll)) |ch| tr.applyChoice(g, &a.fx.anims, &a.hud.store, ch);
                 if (a.duel) |d| rl_duel.panel(d, a, ui, &input.keys.pressed);
+                const tr_focus = if (a.training) |*tr| tr.picker.focused else false;
+                a.textInput(a.feedback.open or tr_focus);
                 if (a.replay) |v| app_replay.panel(a, v, input.scroll);
             }
-        } else if (a.lobby_open and a.net == null) {
-            const ctrl = input.down(Key.left_ctrl) or input.down(Key.left_super);
-            var typing: lobby_mod.Typing = .{ .chars = input.chars, .n = input.chars_n, .backspace = input.hit(Key.backspace), .tab = input.hit(Key.tab), .enter = input.hit(Key.enter) };
-            if (ctrl) typing.n = 0;
-            if (ctrl and input.hit(Key.v)) if (a.plat.clipboardGet()) |p| {
-                typing.paste = p;
-            };
+        } else if (a.stage == null and a.net == null) {
             g.events.clearRetainingCapacity();
-            switch (a.lobby.draw(ui, a.online.?, &typing, dt)) {
-                .none => {},
-                .close => a.lobby_open = false,
-                .enter_match => a.enterMatch(),
-                .copy => a.copy(a.lobby.code.str()),
-                .paste => if (a.plat.clipboardGet()) |p| {
-                    _ = a.lobby.pasteCode(a.online.?, p);
-                },
-                .website => online_mod.openSite(a.io, a.online.?.base),
+            if (input.hit(Key.escape)) {
+                if (a.feedback.open) a.feedback.close() else if (a.settings.open) { a.settings.open = false; a.settings.listening = null; }
             }
-            if (input.hit(Key.escape)) a.lobby_open = false;
-            a.textInput(a.lobby_open and a.lobby.focus != null);
-        } else if (a.replays.modal_open) {
-            try app_replay.list(a, b, time, input.hit(Key.escape), input.scroll);
-            g = a.g;
-        } else {
-            var acted = false;
-            if (a.stage == null and (menu.sideButton(ui, a.side) or input.hit(Key.tab))) {
-                a.side ^= 1;
-                acted = true;
-            } else if (a.net == null and a.stage == null) {
-                var want = menu.front(ui, a.online != null, if (a.online != null and a.lobby.v.state == .live) a.lobby.v.rooms_n else null, a.notice);
-                for ([_]c_int{ Key.o, Key.t, Key.l, Key.j, Key.r }, [_]menu.Front{ .lobby, .train, .host, .join, .replay }) |k, w| if (input.hit(k)) {
-                    want = w;
+            if (a.client.page == .lobby and a.online != null and !a.settings.open) {
+                const empty_t: lobby_mod.Typing = .{};
+                const typing = if (a.feedback.open) empty_t else a.makeTyping();
+                switch (a.lobby.draw(ui, a.online.?, &typing, dt)) {
+                    .none => {},
+                    .close => { a.lobby_open = false; a.client.page = .home; },
+                    .enter_match => a.enterMatch(),
+                    .copy => a.copy(a.lobby.code.str()),
+                    .paste => if (a.plat.clipboardGet()) |p| { _ = a.lobby.pasteCode(a.online.?, p); },
+                    .website => online_mod.openSite(a.io, a.online.?.base),
+                }
+                if (input.hit(Key.escape) and !a.feedback.open) { a.lobby_open = false; a.client.page = .home; }
+                a.textInput(a.feedback.open or (a.client.page == .lobby and a.lobby.focus != null));
+            } else {
+                const modal = a.settings.open or a.feedback.open;
+                if (!modal) if (a.client.activePicker()) |pk| pk.handleTyping(input.chars[0..input.chars_n], input.hit(Key.backspace), input.hit(Key.escape));
+                const pk_focus = if (!modal) if (a.client.activePicker()) |pk| pk.focused else false else false;
+                a.textInput(a.feedback.open or pk_focus);
+                var lan_buf: [16]client_ui.LanRoomInfo = undefined;
+                const lan_slice = if (a.client.page == .home and a.client.lan_open) a.lanRooms(&lan_buf) else &.{};
+                const l_rooms = if (a.online != null and a.lobby.v.state == .live) @as(?usize, a.lobby.v.rooms_n) else null;
+                switch (a.client.draw(ui, &a.side, input.scroll, a.plat.mouseDownLeft(), a.online != null, l_rooms, lan_slice, a.notice, a.settings.open, a.feedback.open)) {
+                    .none => {},
+                    .launch_match => |m| { try a.newGame(.{ .seed = a.seed, .player = m.roster[m.side][0].hero, .side = m.side, .autoplay = a.autoplay, .roster = m.roster }); g = a.g; a.training = null; a.enter(); },
+                    .start_training => |k| { try a.startTraining(k); g = a.g; },
+                    .host_lan => a.hostLan(),
+                    .join_clipboard => a.join(a.plat.clipboardGet() orelse ""),
+                    .join_lan_idx => |idx| if (a.scan) |*sc| if (idx < sc.n) a.joinAt(.{ .addr = sc.rooms[idx].at, .entry = .{ .code = sc.rooms[idx].code[0..sc.rooms[idx].code_len] } }),
+                    .open_replays => app_replay.openList(a),
+                    .toggle_settings => { a.feedback.close(); a.settings.open = !a.settings.open; a.settings.listening = null; },
+                    .toggle_feedback => { a.settings.open = false; a.settings.listening = null; a.feedback.toggle(); },
+                }
+                if (a.client.page == .lobby and a.online != null) a.lobby_open = true;
+                if (a.client.page != .replays) a.replays.modal_open = false;
+                if (a.client.page == .replays and !modal) switch (a.replays.drawModal(ui, input.scroll)) {
+                    .open => |p| { a.replays.modal_open = false; try app_replay.watch(a, p); g = a.g; },
+                    .refresh => a.replays.refresh(a.io, null),
+                    .close => { a.replays.modal_open = false; a.client.page = .home; },
+                    .none, .prev, .next => if (input.hit(Key.escape)) { a.replays.modal_open = false; a.client.page = .home; },
                 };
-                if (want) |w| switch (w) {
-                    .lobby => { a.lobby_open = a.online != null; acted = true; },
-                    .host => { a.hostLan(); acted = true; },
-                    .join => { a.join(a.plat.clipboardGet() orelse ""); acted = true; },
-                    .train => { try a.startTraining(@enumFromInt(a.hovered orelse a.select_offset)); g = a.g; acted = true; },
-                    .replay => { app_replay.openList(a); acted = true; },
-                } else acted = a.lanMenu(ui);
+                a.settings.draw(ui, a.io, &a.snd, &input.keys.pressed);
             }
-            var pick: ?game.data.HeroKind = null;
-            if (a.stage == null and a.selecting) pick = hud_mod.heroSelect(ui, &a.hovered, &a.select_offset);
-            for (0..@min(game.data.hero_count, 9)) |i| if (input.hit(Key.key_1 + @as(c_int, @intCast(i)))) {
-                pick = @enumFromInt(i);
-            };
-            g.events.clearRetainingCapacity();
-            if (!acted) if (pick) |k| {
-                try a.newGame(.{ .seed = a.seed, .player = k, .autoplay = a.autoplay, .side = a.side });
-                g = a.g;
-                a.training = null;
-                a.enter();
-            };
+            if (a.feedback.open) { const t = a.makeTyping(); a.feedback.draw(ui, a.io, a.online, &t, a.fbCtx(@tagName(a.client.page)), dt); }
         }
         if (a.net) |n| if (n.client.state == .wrong_version) if (a.updater) |u| u.recheck();
         if (a.sculpting) |f| menu.forgeGate(ui, f.progress(), f.state.load(.acquire) == .failed);
@@ -668,13 +662,14 @@ pub const App = struct {
         g = a.g;
         const um = 1.0 / game.map.unit_per_m;
         const ts = view.turnSign();
-        const focus = if (a.selecting) Vec2.init(view.Camera.stage.x, -view.Camera.stage.z) else Vec2.init(cam.at.x * um, cam.at.y * um + cam.zoom * 0.12 * ts);
-        const sun = if (a.selecting) math.Vec3.init(-0.5, 0.75, 0.75).norm() else math.Vec3.init(style.sun_dir[0] * ts, style.sun_dir[1], style.sun_dir[2] * ts).norm();
+        const studio_view = a.selecting and (a.stage != null or a.client.isStudioPage());
+        const focus = if (studio_view) Vec2.init(view.Camera.stage.x, -view.Camera.stage.z) else Vec2.init(cam.at.x * um, cam.at.y * um + cam.zoom * 0.12 * ts);
+        const sun = if (studio_view) math.Vec3.init(-0.5, 0.75, 0.75).norm() else math.Vec3.init(style.sun_dir[0] * ts, style.sun_dir[1], style.sun_dir[2] * ts).norm();
         const center = math.Vec3.init(focus.x, 0, -focus.y);
-        const extent = if (a.selecting) 7.5 else cam.zoom * 1.35;
+        const extent = if (studio_view) 7.5 else cam.zoom * 1.35;
         const php = g.w.get(g.player, .health).?;
         const low = if (php.hp <= 0) 0 else std.math.clamp(0.3 - php.hp / php.max, 0, 0.3) * (1.6 + 0.6 * @sin(time * 5));
-        const hurt = std.math.clamp(fx.hurt * 0.6 + low, 0, 0.85);
+        const hurt = zon_play.screenHurtW(g, fx.hurt * 0.6 + low);
         // The game's own pointer, drawn last so it sits over the HUD (desktop only).
         if (!plat_mod.is_ios) pointer_frame.run(a, cam, hover_t, cursor, dt, input.down(Key.space));
         scene.uniform = .{
@@ -690,7 +685,9 @@ pub const App = struct {
             scene.uniform.light_pos[i] = l[0];
             scene.uniform.light_col[i] = l[1];
         }
-        if (draw) try r.draw(scene, .{ .pixels = a.font.pixels, .dirty_lo = &a.font.dirty_lo, .dirty_hi = &a.font.dirty_hi });
+        var pv_buf: [16]rnd.Renderer.PendingVfx = undefined;
+        if (!a.hide_ui and zon_play.lastError().len > 0) ui.label(ui.w - 16, 62 + ui.safe_top, 12, .right, ui_mod.rgba(style.ui.bad, 1), zon_play.lastError());
+        if (draw) { r.pending_vfx = zon_play.collectDirty(&pv_buf); try r.draw(scene, .{ .pixels = a.font.pixels, .dirty_lo = &a.font.dirty_lo, .dirty_hi = &a.font.dirty_hi }); }
         input.endFrame();
         a.frame_no += 1;
     }

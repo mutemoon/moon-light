@@ -1,0 +1,161 @@
+.{
+    .primary = .sunlight,
+    .accent = .emerald,
+    .dash_afterimage = false,
+    .textures = .{
+        .{ .name = "grimoire_seal", .toon = true, .layers = .{
+            .{ .prim = .{ .chain_rune = .{ .links = 4, .thick = 0.038, .ring = 0.84, .runes = 6 } } },
+            .{ .prim = .{ .heart_charm = .{ .size = 0.48, .hollow = 0.20, .rim = 0.07, .pulse = 0.22 } }, .op = .add, .weight = 0.42 },
+        } },
+        .{ .name = "prowl_missile", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.24, .head = 0.22, .tail = 1.45, .fibres = 10, .kink = 0.10 } } },
+            .{ .prim = .{ .heart_charm = .{ .size = 0.56, .hollow = 0.18, .rim = 0.08 } }, .op = .add, .scale = 0.56, .ox = 0.42, .weight = 0.72 },
+        } },
+        .{ .name = "prowl_empowered", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.30, .head = 0.24, .tail = 1.30, .fibres = 12, .kink = 0.12 } } },
+            .{ .prim = .{ .lotus = .{ .petals = 5, .open = 0.82, .width = 0.24, .core = 0.22 } }, .op = .add, .scale = 0.60, .ox = 0.34, .weight = 0.70 },
+            .{ .prim = .{ .heart_charm = .{ .size = 0.58, .hollow = 0.16, .rim = 0.08, .pulse = 0.28 } }, .op = .add, .scale = 0.52, .ox = 0.36, .weight = 0.65 },
+        } },
+        .{ .name = "tether_ribbon", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.0, .width = 0.38, .hole = 0.24, .fibres = 10 } } },
+            .{ .prim = .{ .heart_charm = .{ .size = 0.46, .hollow = 0.18, .rim = 0.07 } }, .op = .add, .weight = 0.40 },
+        } },
+        .{ .name = "friendship_ring", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.032, .breaks = 0.04, .ticks = 0, .tick_len = 0.0 } } },
+            .{ .prim = .{ .heart_charm = .{ .size = 0.46, .hollow = 0.16, .rim = 0.08 } }, .op = .add, .scale = 0.24, .ox = 0.88, .weight = 0.85 },
+        } },
+        .{ .name = "zoomies_dome", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 0, .crack_w = 0.02, .streaks = 6, .base = 0.20, .film = 0.10 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 2, .tight = 1.8, .width = 0.36, .hole = 0.28 } }, .op = .add, .weight = 0.24 },
+        } },
+        .{ .name = "zoomies_band", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.25, .radius = 0.86, .thick = 0.18, .lead = 0.68, .hollow = 0.28, .trail = 0.45 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.16, .head = 0.20, .tail = 1.4, .fibres = 8 } }, .op = .add, .weight = 0.38 },
+        } },
+        .{ .name = "chapter_wave", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 0, .crack_w = 0.02, .streaks = 10, .base = 0.72, .film = 0.32 } } },
+            .{ .prim = .{ .wave_crest = .{ .curls = 4, .foam = 0.44, .arch = 0.76, .thick = 0.15 } }, .op = .add, .weight = 0.82 },
+        } },
+        .{ .name = "chapter_pages", .toon = true, .layers = .{
+            .{ .prim = .{ .wave_crest = .{ .curls = 5, .foam = 0.36, .arch = 0.78, .thick = 0.13 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.20, .outer = 0.86, .halo = 0.48 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "heal_bloom", .toon = true, .layers = .{
+            .{ .prim = .{ .lotus = .{ .petals = 6, .open = 0.80, .width = 0.22, .core = 0.22 } } },
+            .{ .prim = .{ .heart_charm = .{ .size = 0.52, .hollow = 0.18, .rim = 0.08 } }, .op = .add, .weight = 0.55 },
+        } },
+        .{ .name = "bandle_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.40, .warp = 0.45, .lumps = 3, .thin = 0.65, .rise = 0.20 } } },
+        } },
+        .{ .name = "magic_sparkles", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.16, .outer = 0.88, .halo = 0.44 } } },
+        } },
+        .{ .name = "book_motes", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .glow = .{ .power = 2.1, .breakup = 0.38, .wisps = 5, .squash = 1.0 } } },
+        } },
+        .{ .name = "heart_motes", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .heart_charm = .{ .size = 0.66, .hollow = 0.16, .rim = 0.10, .pulse = 0.25 } } },
+        } },
+        .{ .name = "yuumi_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .heart_charm = .{ .size = 0.56, .hollow = 0.18, .rim = 0.08 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.20, .outer = 0.84, .halo = 0.44 } }, .op = .add, .weight = 0.60 },
+        } },
+    },
+    .signature = .{},
+    .live_vfx = .{
+        // W attached hover lift above ground behind host
+        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .dyn_u_ge = true, .surf_y = 1.05 },
+        // W dash arched golden-ice comet ribbon + star wake
+        .{ .when_dashing = true, .pt = .chest, .tex = "tether_ribbon", .pal = .sunlight, .pal2 = .ice, .k = 1.15, .a = 0.88, .h = 1.15, .dash_arc_ribbon = true, .dash_arc_w = 0.24, .dash_wake_dur = 0.22, .toon = true },
+        .{ .when_dashing = true, .pt = .chest, .emit_pk = .star, .emit_rate = 14, .emit_size = 0.11, .emit_speed = 2.0, .tex = "magic_sparkles", .pal = .sunlight, .pal2 = .ice, .k = 1.12, .a = 0.80, .toon = true },
+        // W attached persistent golden friendship ring around host
+        .{ .on_buffed_allies = true, .when_buff = .stats, .mark_val = 771.0, .pt = .ground, .up = 0.04, .r = 1.05, .h = 0.06, .spin = 0.9, .decal_kind = .scorch, .tex = "friendship_ring", .pal = .sunlight, .pal2 = .moon, .k = 1.08, .a = 0.82, .toon = true },
+        // E radiant ice-blue spherical shield + golden/ice orbital crescents + delicate rising sparkles
+        .{ .on_shielded_allies = true, .pt = .chest, .up = 0.15, .shell_kind = .sphere, .r = 1.18, .h = 1.18, .spin = 1.1, .tex = "zoomies_dome", .ink = false, .toon = true, .pal = .ice, .pal2 = .moon, .k = 1.12, .a = 0.40 },
+        .{ .on_shielded_allies = true, .pt = .chest, .up = 0.15, .shell_kind = .ring_band, .r = 1.24, .h = 0.16, .tilt = 0.42, .spin = 2.4, .tex = "zoomies_band", .ink = false, .toon = true, .pal = .sunlight, .pal2 = .moon, .k = 1.20, .a = 0.78 },
+        .{ .on_shielded_allies = true, .pt = .chest, .up = 0.15, .shell_kind = .ring_band, .r = 1.20, .h = 0.13, .tilt = -0.52, .spin = -2.0, .tex = "zoomies_band", .ink = false, .toon = true, .pal = .ice, .pal2 = .moon, .k = 1.18, .a = 0.65 },
+        .{ .on_shielded_allies = true, .pt = .chest, .up = 0.75, .r = 0.85, .emit_pk = .star, .emit_rate = 8, .emit_size = 0.10, .emit_speed = 0.9, .emit_up = 1.4, .emit_life = .{ 0.28, 0.50 }, .tex = "magic_sparkles", .pal = .ice, .pal2 = .moon, .k = 1.18, .a = 0.82, .toon = true },
+        // R channeling open-book green-gold aura + ground seal + sparkles
+        .{ .when_channel = true, .pt = .chest, .fwd = 0.35, .shell_kind = .ring_band, .r = 1.08, .h = 0.26, .tilt = 0.25, .spin = 2.4, .tex = "chapter_pages", .ink = false, .toon = true, .pal = .sunlight, .pal2 = .emerald, .k = 1.12, .a = 0.72, .body_glow = 0.25 },
+        .{ .when_channel = true, .pt = .ground, .up = 0.04, .r = 0.85, .spin = 1.6, .decal_kind = .scorch, .tex = "grimoire_seal", .pal = .emerald, .pal2 = .sunlight, .k = 1.00, .a = 0.42, .toon = true },
+        .{ .when_channel = true, .pt = .grip, .fwd = 0.4, .r = 0.75, .emit_pk = .star, .emit_rate = 12, .emit_size = 0.12, .emit_speed = 1.8, .emit_up = 1.0, .tex = "magic_sparkles", .pal = .emerald, .pal2 = .sunlight, .k = 1.12, .a = 0.78, .toon = true },
+    },
+    .skills = .{
+        // Q: 游猎导弹 (Prowling Projectile) — sleek curved golden comet ribbon, mid-flight blossom empower, crisp chest hit
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.30, .dur = 0.12, .pal = .sunlight, .a = 0.78, .k = 1.15 },
+            },
+            .proj = .{ .tex = "prowl_missile", .shell_kind = .flat_quad, .fly_h = 0.85, .r = 0.62, .h = 0.30, .spin = 0.0, .ink = false, .toon = true, .distort = false, .pal = .sunlight, .pal2 = .moon, .k = 1.22, .a = 0.94, .curve_trail = true, .trail_strip = false, .trail_w = 0.34, .trail_pal = .sunlight, .trail_pal2 = .moon, .emit_pk = .star, .emit_tex = "magic_sparkles", .emit_count = 1, .emit_size = 0.11 },
+            .proj_variants = .{
+                .{ .tex = "prowl_empowered", .shell_kind = .flat_quad, .fly_h = 0.85, .r = 0.80, .h = 0.44, .spin = 0.0, .ink = false, .toon = true, .distort = false, .pal = .sunlight, .pal2 = .violet, .k = 1.25, .a = 0.96, .curve_trail = true, .trail_strip = false, .trail_w = 0.50, .trail_pal = .sunlight, .trail_pal2 = .violet, .emit_pk = .star, .emit_tex = "magic_sparkles", .emit_count = 2, .emit_span = 0.22, .emit_size = 0.14 },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .star, .count = 4, .pt = .grip, .jitter = 0.22, .speed = .{ 1.2, 2.6 }, .s0 = 0.11, .a = 0.78, .k = 1.12, .tex = "magic_sparkles", .pal = .sunlight, .pal2 = .moon },
+            },
+            .area = .{
+                .{ .when_variant = 1, .what = .sprite, .pt = .ground, .up = 0.85, .r = 0.62, .dur = 0.16, .tex = "prowl_empowered", .pal = .sunlight, .pal2 = .violet, .a = 0.88, .k = 1.20, .toon = true, .ramp = .bloom },
+                .{ .when_variant = 1, .what = .emit, .pt = .ground, .up = 0.85, .pk = .star, .count = 6, .jitter = 0.25, .speed = .{ 1.6, 3.6 }, .s0 = 0.13, .a = 0.84, .k = 1.16, .tex = "magic_sparkles", .pal = .sunlight, .pal2 = .violet },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.52, .dur = 0.22, .tex = "yuumi_hit", .pal = .sunlight, .pal2 = .violet, .a = 0.92, .k = 1.18, .toon = true, .ramp = .bloom },
+                .{ .what = .flash, .pt = .chest, .r = 0.40, .dur = 0.14, .pal = .sunlight, .a = 0.82, .k = 1.20 },
+                .{ .what = .shell, .at = 0.02, .shell_kind = .ring_band, .pt = .chest, .r = 0.72, .h = 0.18, .tilt = 0.35, .dur = 0.32, .tex = "tether_ribbon", .pal = .violet, .pal2 = .sunlight, .a = 0.82, .k = 1.15, .toon = true, .spin = 3.8 },
+                .{ .what = .emit, .at = 0.02, .pt = .chest, .pk = .star, .count = 8, .jitter = 0.24, .speed = .{ 2.0, 4.4 }, .s0 = 0.13, .a = 0.84, .k = 1.16, .tex = "magic_sparkles", .pal = .sunlight, .pal2 = .violet },
+            },
+        },
+        // W: 你和我! (You and Me!) — arched dash ribbon, dash-only tether, clean arrival & subtle detach
+        .{
+            .tether = .{ .tex = "tether_ribbon", .mask = "bandle_mask", .pal = .sunlight, .pal2 = .ice, .k = 1.15, .r = 0.11, .core_k = 1.30, .endpoint_rings = false, .src_pt = .chest, .dst_y = 0.95, .scroll = .{ 1.4, 0.3 }, .mscale = 1.5, .toon = true, .distort = false, .emit_tex = "magic_sparkles" },
+            .cast = .{
+                .{ .what = .flash, .pt = .chest, .r = 0.36, .dur = 0.14, .pal = .sunlight, .a = 0.76, .k = 1.15 },
+            },
+            .release = .{},
+            .area = .{
+                .{ .when_variant = 0, .what = .flash, .pt = .chest, .r = 0.46, .dur = 0.18, .pal = .sunlight, .a = 0.80, .k = 1.18 },
+                .{ .when_variant = 0, .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 0.82, .h = 0.18, .dur = 0.28, .tex = "tether_ribbon", .pal = .sunlight, .pal2 = .moon, .a = 0.80, .k = 1.15, .toon = true, .spin = 3.0 },
+                .{ .when_variant = 0, .what = .emit, .at = 0.02, .pt = .chest, .pk = .star, .count = 6, .jitter = 0.30, .speed = .{ 1.6, 3.6 }, .s0 = 0.13, .a = 0.82, .k = 1.16, .tex = "magic_sparkles", .pal = .sunlight, .pal2 = .moon },
+                .{ .when_variant = 0, .what = .emit, .at = 0.03, .pt = .chest, .up = 0.5, .pk = .glow, .count = 4, .jitter = 0.28, .speed = .{ 0.8, 2.0 }, .up_vel = 1.6, .s0 = 0.16, .a = 0.82, .k = 1.14, .tex = "heart_motes", .pal = .sunlight, .pal2 = .moon },
+                .{ .when_variant = 1, .what = .flash, .pt = .chest, .r = 0.32, .dur = 0.14, .pal = .ice, .a = 0.72, .k = 1.12 },
+                .{ .when_variant = 1, .what = .emit, .at = 0.01, .pt = .chest, .pk = .star, .count = 5, .jitter = 0.24, .speed = .{ 1.4, 3.0 }, .s0 = 0.11, .a = 0.76, .k = 1.12, .tex = "magic_sparkles", .pal = .ice, .pal2 = .moon },
+            },
+        },
+        // E: 旺盛精力 (Zoomies) — warm golden book cast flash + glassy ice-blue shield sphere + golden orbital crescent
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.38, .dur = 0.14, .pal = .sunlight, .a = 0.82, .k = 1.18 },
+            },
+            .release = .{},
+            .area = .{
+                .{ .what = .shell, .shell_kind = .sphere, .pt = .chest, .r = 1.24, .h = 1.24, .dur = 0.28, .tex = "zoomies_dome", .toon = true, .pal = .ice, .pal2 = .moon, .a = 0.54, .k = 1.16, .ramp = .bloom },
+                .{ .what = .shell, .at = 0.02, .shell_kind = .ring_band, .pt = .chest, .r = 1.34, .h = 0.18, .tilt = 0.38, .dur = 0.34, .tex = "zoomies_band", .pal = .sunlight, .pal2 = .moon, .a = 0.82, .k = 1.18, .toon = true, .spin = 3.0 },
+                .{ .what = .emit, .at = 0.02, .pt = .chest, .pk = .star, .radial = true, .count = 8, .jitter = 0.32, .speed = .{ 1.6, 3.6 }, .up_vel = 1.5, .s0 = 0.12, .a = 0.84, .k = 1.18, .tex = "magic_sparkles", .pal = .ice, .pal2 = .moon },
+                .{ .what = .light, .pt = .chest, .r = 4.0, .dur = 0.30, .pal = .ice, .k = 1.12 },
+            },
+        },
+        // R: 最终章节 (Final Chapter) — 5 advancing golden-emerald magic waves + ally heal blooms
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 0.95, .fwd = 0.4, .dur = 0.30, .tex = "grimoire_seal", .pal = .emerald, .pal2 = .sunlight, .a = 0.52, .k = 1.05, .toon = true, .ramp = .mark },
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.10, .h = 0.26, .dur = 0.32, .tex = "chapter_pages", .toon = true, .pal = .sunlight, .pal2 = .emerald, .a = 0.72, .k = 1.12, .spin = 2.4 },
+                .{ .what = .light, .pt = .chest, .r = 4.2, .dur = 0.32, .pal = .emerald, .k = 1.12 },
+            },
+            .release = .{},
+            .proj = .{ .tex = "chapter_wave", .shell_kind = .wave_barrel, .fly_h = 0.04, .r = 1.85, .h = 0.54, .spin = 0.0, .ink = false, .toon = true, .distort = false, .pal = .sunlight, .pal2 = .emerald, .k = 1.18, .a = 0.88, .trail_strip = false, .emit_pk = .star, .emit_tex = "magic_sparkles", .emit_count = 2, .emit_span = 1.25, .emit_size = 0.13 },
+            .area = .{
+                .{ .when_variant = 0, .what = .shell, .shell_kind = .blade, .pt = .chest, .fwd = 0.45, .r = 1.95, .h = 0.52, .half = 1.15, .dur = 0.28, .tex = "chapter_pages", .ink = false, .toon = true, .pal = .sunlight, .pal2 = .emerald, .a = 0.82, .k = 1.16, .ramp = .strike },
+                .{ .when_variant = 0, .what = .emit, .pt = .grip, .fwd = 0.6, .pk = .star, .count = 8, .jitter = 0.42, .speed = .{ 2.2, 4.8 }, .s0 = 0.13, .a = 0.82, .k = 1.16, .tex = "magic_sparkles", .pal = .sunlight, .pal2 = .emerald },
+                .{ .when_variant = 0, .what = .light, .pt = .ground, .fwd = 1.4, .r = 5.0, .dur = 0.30, .pal = .emerald, .k = 1.12 },
+                .{ .when_variant = 1, .what = .stamp, .pt = .ground, .r = 1.05, .dur = 0.42, .tex = "heal_bloom", .pal = .emerald, .pal2 = .sunlight, .a = 0.72, .k = 1.08, .toon = true, .ramp = .bloom },
+                .{ .when_variant = 1, .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 0.95, .h = 0.24, .dur = 0.38, .tex = "chapter_pages", .pal = .emerald, .pal2 = .sunlight, .a = 0.72, .k = 1.12, .toon = true, .spin = 2.4 },
+                .{ .when_variant = 1, .what = .emit, .pt = .chest, .up = 0.4, .pk = .glow, .count = 4, .jitter = 0.34, .speed = .{ 0.9, 2.0 }, .up_vel = 2.0, .s0 = 0.16, .a = 0.84, .k = 1.14, .tex = "heart_motes", .pal = .emerald, .pal2 = .sunlight },
+                .{ .when_variant = 1, .what = .emit, .pt = .chest, .pk = .glow, .count = 6, .jitter = 0.38, .speed = .{ 1.2, 2.6 }, .up_vel = 1.8, .s0 = 0.13, .a = 0.82, .k = 1.12, .tex = "book_motes", .pal = .sunlight, .pal2 = .emerald },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.42, .dur = 0.18, .tex = "yuumi_hit", .pal = .sunlight, .pal2 = .emerald, .a = 0.80, .k = 1.12, .toon = true, .ramp = .bloom },
+                .{ .what = .emit, .pt = .chest, .pk = .star, .count = 5, .jitter = 0.24, .speed = .{ 1.6, 3.6 }, .s0 = 0.12, .a = 0.78, .k = 1.12, .tex = "magic_sparkles", .pal = .sunlight, .pal2 = .emerald },
+            },
+        },
+    },
+    .hit = .{ .tex = "yuumi_hit", .slash_tex = "prowl_missile", .scale = 0.88, .toon = true, .col = .a },
+}

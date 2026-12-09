@@ -18,7 +18,7 @@ pub const list = .{
     .glaze_sheen = E{ .name = "釉步·釉光", .slot = .E, .gen = m.glow(.{ .power = 1.2, .breakup = 0.6, .wisps = 3, .squash = 2.2 }) },
     .reforge = E{ .name = "续刃·铸光", .slot = .R, .gen = m.streak(.{ .width = 0.2, .head = 0.06, .tail = 0.6, .fibres = 6, .ragged = 0.05 }) },
     .reforge_edge = E{ .name = "续刃·长锋", .slot = .R, .gen = m.crescent(.{ .span = 1.1, .radius = 0.92, .thick = 0.2, .lead = 0.8, .fibres = 30, .hollow = 0.6, .trail = 0.5 }) },
-    .moon_cut = E{ .name = "斩月·月刃", .slot = .R, .gen = m.crescent(.{ .span = 1.5, .radius = 0.9, .thick = 0.5, .lead = 0.5, .teeth = 0.2, .fibres = 12, .hollow = 0.5, .curl = 0.3, .trail = 1.0 }) },
+    .moon_cut = E{ .name = "斩月·月刃", .slot = .R, .gen = m.crescent(.{ .span = 0.32, .radius = 0.9, .thick = 0.24, .lead = 0.5, .teeth = 0.2, .fibres = 12, .hollow = 0.4, .curl = 0.0, .trail = 0.55 }) },
     .moon_field = E{ .name = "斩月·月痕", .slot = .R, .gen = m.sigil(.{ .rings = .{ 0.95, 0.5, 0 }, .motif = .moon_phases, .motif_n = 5 }) },
     .focus = E{ .name = "聚芒", .slot = .P, .gen = m.burst(.{ .spikes = 3, .long = 0.9, .short = 0.7, .width = 0.06, .core = 0.2, .ring = 0.45 }) },
     .hit = E{ .name = "受击·断痕", .slot = .hit, .gen = m.burst(.{ .spikes = 4, .long = 0.98, .short = 0.38, .width = 0.07, .core = 0.18, .jag = 0.4 }) },

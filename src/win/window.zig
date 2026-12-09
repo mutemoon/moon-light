@@ -24,6 +24,26 @@ const WndClass = extern struct {
     name: [*:0]const u16,
     icon_small: ?*anyopaque = null,
 };
+const BitmapInfoHeader = extern struct {
+    size: u32 = @sizeOf(BitmapInfoHeader),
+    width: i32,
+    height: i32,
+    planes: u16 = 1,
+    bit_count: u16 = 32,
+    compression: u32 = 0,
+    size_image: u32 = 0,
+    x_pels: i32 = 0,
+    y_pels: i32 = 0,
+    clr_used: u32 = 0,
+    clr_important: u32 = 0,
+};
+const IconInfo = extern struct {
+    f_icon: i32 = 0,
+    x_hot: u32,
+    y_hot: u32,
+    hbm_mask: ?*anyopaque,
+    hbm_color: ?*anyopaque,
+};
 
 extern "kernel32" fn GetModuleHandleW(?[*:0]const u16) callconv(.winapi) ?*anyopaque;
 extern "kernel32" fn GlobalAlloc(u32, usize) callconv(.winapi) ?*anyopaque;
@@ -34,11 +54,16 @@ extern "kernel32" fn GetStdHandle(u32) callconv(.winapi) ?*anyopaque;
 extern "kernel32" fn SetStdHandle(u32, *anyopaque) callconv(.winapi) i32;
 extern "kernel32" fn CreateFileW([*:0]const u16, u32, u32, ?*anyopaque, u32, u32, ?*anyopaque) callconv(.winapi) *anyopaque;
 extern "kernel32" fn GetTempPathW(u32, [*]u16) callconv(.winapi) u32;
+extern "gdi32" fn CreateDIBSection(?*anyopaque, *const BitmapInfoHeader, u32, *?*anyopaque, ?*anyopaque, u32) callconv(.winapi) ?*anyopaque;
+extern "gdi32" fn CreateBitmap(i32, i32, u32, u32, ?*const anyopaque) callconv(.winapi) ?*anyopaque;
+extern "gdi32" fn DeleteObject(*anyopaque) callconv(.winapi) i32;
 extern "user32" fn SetProcessDpiAwarenessContext(isize) callconv(.winapi) i32;
 extern "user32" fn GetDpiForSystem() callconv(.winapi) u32;
 extern "user32" fn AdjustWindowRectExForDpi(*Rect, u32, i32, u32, u32) callconv(.winapi) i32;
 extern "user32" fn LoadCursorW(?*anyopaque, usize) callconv(.winapi) ?*anyopaque;
 extern "user32" fn SetCursor(?*anyopaque) callconv(.winapi) ?*anyopaque;
+extern "user32" fn CreateIconIndirect(*const IconInfo) callconv(.winapi) ?*anyopaque;
+extern "user32" fn DestroyIcon(*anyopaque) callconv(.winapi) i32;
 extern "user32" fn TrackMouseEvent(*TrackMouse) callconv(.winapi) i32;
 extern "user32" fn RegisterClassExW(*const WndClass) callconv(.winapi) u16;
 extern "user32" fn CreateWindowExW(u32, [*:0]const u16, [*:0]const u16, u32, i32, i32, i32, i32, ?HWND, ?*anyopaque, ?*anyopaque, ?*anyopaque) callconv(.winapi) ?HWND;
@@ -81,6 +106,7 @@ var on_focus: c.GLFWwindowfocusfun = null;
 var hovered = false;
 var cursor_hidden = false;
 var default_cursor: ?*anyopaque = null;
+var active_cursor: ?*anyopaque = null;
 var clip: [1024]u8 = undefined;
 
 fn win() ?*c.GLFWwindow {
@@ -178,8 +204,8 @@ fn proc(h: HWND, msg: u32, wp: usize, lp: isize) callconv(.winapi) isize {
             if (on_focus) |f| f(win(), 0);
         },
         0x0020 => { // WM_SETCURSOR
-            if (cursor_hidden and (@as(u16, @truncate(@as(usize, @bitCast(lp)))) == 1)) {
-                _ = SetCursor(null);
+            if (@as(u16, @truncate(@as(usize, @bitCast(lp)))) == 1) {
+                _ = SetCursor(if (cursor_hidden) null else (active_cursor orelse default_cursor));
                 return 1;
             }
             return DefWindowProcW(h, msg, wp, lp);
@@ -245,6 +271,7 @@ export fn glfwWindowHint(hint: c_int, value: c_int) void {
 export fn glfwCreateWindow(w: c_int, h: c_int, title: [*:0]const u8, _: ?*anyopaque, _: ?*c.GLFWwindow) ?*c.GLFWwindow {
     const instance = GetModuleHandleW(null);
     default_cursor = LoadCursorW(null, 32512);
+    active_cursor = default_cursor;
     const cls: WndClass = .{ .style = 0x3, .proc = proc, .instance = instance, .cursor = default_cursor, .name = W("moon-moba") };
     if (RegisterClassExW(&cls) == 0) return null;
     var name: [64:0]u16 = undefined;
@@ -311,7 +338,45 @@ export fn glfwSetWindowFocusCallback(_: ?*c.GLFWwindow, f: c.GLFWwindowfocusfun)
 export fn glfwSetInputMode(_: ?*c.GLFWwindow, mode: c_int, value: c_int) void {
     if (mode != c.GLFW_CURSOR) return;
     cursor_hidden = value == c.GLFW_CURSOR_HIDDEN;
-    _ = SetCursor(if (cursor_hidden) null else default_cursor);
+    _ = SetCursor(if (cursor_hidden) null else (active_cursor orelse default_cursor));
+}
+pub fn systemDpi() u32 {
+    return GetDpiForSystem();
+}
+export fn glfwCreateCursor(image: *const c.GLFWimage, xhot: c_int, yhot: c_int) ?*c.GLFWcursor {
+    if (image.width <= 0 or image.height <= 0 or image.pixels == null) return null;
+    const w: usize = @intCast(image.width);
+    const h: usize = @intCast(image.height);
+    const bmi: BitmapInfoHeader = .{ .width = image.width, .height = -image.height };
+    var bits: ?*anyopaque = null;
+    const hbm_color = CreateDIBSection(null, &bmi, 0, &bits, null, 0) orelse return null;
+    defer _ = DeleteObject(hbm_color);
+    const dst: [*]u8 = @ptrCast(bits orelse return null);
+    const src: [*]const u8 = @ptrCast(image.pixels);
+    for (0..w * h) |i| {
+        const s = i * 4;
+        dst[s + 0] = src[s + 2];
+        dst[s + 1] = src[s + 1];
+        dst[s + 2] = src[s + 0];
+        dst[s + 3] = src[s + 3];
+    }
+    const hbm_mask = CreateBitmap(image.width, image.height, 1, 1, null) orelse return null;
+    defer _ = DeleteObject(hbm_mask);
+    const ii: IconInfo = .{
+        .f_icon = 0,
+        .x_hot = @intCast(@max(xhot, 0)),
+        .y_hot = @intCast(@max(yhot, 0)),
+        .hbm_mask = hbm_mask,
+        .hbm_color = hbm_color,
+    };
+    return @ptrCast(CreateIconIndirect(&ii));
+}
+export fn glfwDestroyCursor(cur: ?*c.GLFWcursor) void {
+    if (cur) |p| _ = DestroyIcon(@ptrCast(p));
+}
+export fn glfwSetCursor(_: ?*c.GLFWwindow, cur: ?*c.GLFWcursor) void {
+    active_cursor = if (cur) |p| @ptrCast(p) else default_cursor;
+    if (hovered and !cursor_hidden) _ = SetCursor(active_cursor);
 }
 export fn glfwGetFramebufferSize(_: ?*c.GLFWwindow, x: *c_int, y: *c_int) void {
     const s = size();

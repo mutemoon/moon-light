@@ -237,24 +237,34 @@ pub const Sound = struct {
             .brawl_w => .brawl_w,
             .brawl_e => .brawl_e,
             .brawl_r => .brawl_r,
+            .arc_slash, .dash_strike => .ash_q,
+            .bolt_phys => .shard_q,
+            .zone_magic, .zone_phys => .grit_q,
+            .buff_shield, .buff_haste => .w_cast,
+            .bolt_magic, .summon_cast => .pyre_q,
+            .wall_field => .cord_e,
+            .ult_burst => .r_cast,
+            .ult_control => .storm_r,
         };
     }
 
     fn heroSwingCue(k: game.data.HeroKind) Cue {
-        return switch (k) {
-            .warden => .swing,
-            .ash, .shard, .glint, .plume, .cord => .swing_blade,
-            .pyre, .grit, .soot => .swing_heavy,
-            .storm, .brawl => .swing_fist,
+        return switch (@intFromEnum(game.data.visualBase(k))) {
+            0 => .swing,
+            1, 3, 4, 5, 6 => .swing_blade,
+            2, 7, 8 => .swing_heavy,
+            9, 10 => .swing_fist,
+            else => .swing,
         };
     }
 
     fn heroHitCue(k: game.data.HeroKind) Cue {
-        return switch (k) {
-            .warden => .hit,
-            .ash, .shard, .glint, .plume, .cord => .hit_blade,
-            .pyre, .grit, .soot => .hit_fire,
-            .storm, .brawl => .hit_thunder,
+        return switch (@intFromEnum(game.data.visualBase(k))) {
+            0 => .hit,
+            1, 3, 4, 5, 6 => .hit_blade,
+            2, 7, 8 => .hit_fire,
+            9, 10 => .hit_thunder,
+            else => .hit,
         };
     }
 
@@ -296,6 +306,7 @@ pub const Sound = struct {
                 .pyre_ult => s.at(ear, .pyre_r, k.p),
                 .shard_q => s.at(ear, .shard_q, k.p),
                 .shard_r => s.at(ear, .shard_r, k.p),
+                .glint_q => {},
                 .glint_vital => s.at(ear, .glint_q, k.p),
                 .glint_parry => s.at(ear, .glint_w, k.p),
                 .glint_r, .glint_zone => s.at(ear, .glint_r, k.p),
@@ -330,6 +341,7 @@ pub const Sound = struct {
             .ward => |w| if (w.team == ear.side or g.inSight(ear.side, w.p)) s.at(ear, .ward_place, w.p),
             .objective => |o| s.ui(if (o.spawn) .boss_spawn else .boss_slain),
             .level_up => |l| if (l.hero.eql(g.player)) s.ui(.level_up) else if (g.seen(l.hero, ear.side)) s.atGain(ear, .level_up, g.w.get(l.hero, .pos).?.p, 0.3),
+            .proj_interact, .form_swap, .morph => {},
         }
     }
 
@@ -345,7 +357,7 @@ pub const Sound = struct {
             return;
         }
         const built = if (g.w.get(d.dst, .unit)) |u| switch (u.kind) {
-            .hero, .melee, .ranged, .siege => false,
+            .hero, .melee, .ranged, .siege, .summon => false,
             else => true,
         } else false;
         const src = if (g.w.get(d.src, .unit)) |u| u.kind else .melee;

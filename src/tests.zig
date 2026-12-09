@@ -11,16 +11,23 @@ const approx = std.testing.expectApproxEqAbs;
 
 test {
     _ = @import("ecs.zig");
+    _ = @import("deps.zig");
     _ = @import("keyinput.zig");
     _ = @import("pointer.zig");
     _ = @import("bar.zig");
+    _ = @import("hero_select.zig");
+    _ = @import("client_draft.zig");
     _ = @import("view.zig");
+    _ = @import("vfx_mesh.zig");
+    _ = @import("vfxtex/runtime.zig");
+    _ = @import("vfx_zon.zig");
     _ = @import("net/tests.zig");
     _ = @import("net/host_tests.zig");
     _ = @import("net_play.zig");
     _ = @import("online.zig");
     _ = @import("update.zig");
     _ = @import("lobby.zig");
+    _ = @import("feedback.zig");
     _ = @import("net/lan.zig");
     _ = @import("net/fleet.zig");
     _ = @import("lan_play.zig");
@@ -32,6 +39,10 @@ test {
     _ = @import("tests_pyre.zig");
     _ = @import("tests_heroes_a.zig");
     _ = @import("tests_heroes_b.zig");
+    _ = @import("tests_matrix.zig");
+    _ = @import("tests_arch.zig");
+    _ = @import("sim/summon.zig");
+    _ = @import("sim/heroes/registry.zig");
     _ = @import("sim/map.zig");
     _ = @import("gait.zig");
 }
@@ -509,6 +520,58 @@ test "player attack order walks into range and last-hits" {
     try expect(!g.w.valid(m));
     try expect(g.w.get(g.player, .hero).?.cs == 1);
     try expect(g.w.get(g.player, .hero).?.gold >= gold + 20);
+}
+
+test "blink preserves attack and attack_move orders and strikes immediately upon landing in range" {
+    const g = try newGame();
+    defer g.destroy();
+    freeze(g);
+    g.next_wave = 1e9;
+    var tq = g.w.query(&.{ .tower, .stats });
+    while (tq.next()) |r| r.get(.stats).range = 0;
+
+    const foe = g.heroes[1][0];
+    const fp = at(51.5, 53);
+    g.teleport(foe, fp);
+    g.w.get(foe, .attack).?.cd = 1e9;
+    g.teleport(g.player, at(47, 53));
+    g.tick();
+
+    const o = g.w.get(g.player, .order).?;
+    const h = g.w.get(g.player, .hero).?;
+
+    // 1. .attack order survives blink and triggers attack immediately in range.
+    const hp0 = g.w.get(foe, .health).?.hp;
+    g.command(g.player, .{ .attack = foe });
+    g.tick();
+    g.tick();
+    try expect(g.w.get(foe, .health).?.hp == hp0);
+    g.command(g.player, .{ .blink = fp.add(.{ .x = -80, .y = 0 }) });
+    try expect(o.kind == .attack and o.target.eql(foe));
+    run(g, 0.45);
+    try expect(g.w.get(foe, .health).?.hp < hp0 - 10.0);
+
+    // 2. .attack_move order survives blink and attacks immediately.
+    g.teleport(g.player, at(47, 53));
+    h.blink_cd = 0;
+    g.w.get(g.player, .attack).?.cd = 0;
+    const fhp = g.w.get(foe, .health).?;
+    fhp.hp = fhp.max;
+    g.tick();
+    const hp1 = fhp.hp;
+    g.command(g.player, .{ .attack_move = fp });
+    g.tick();
+    g.tick();
+    g.command(g.player, .{ .blink = fp.add(.{ .x = -80, .y = 0 }) });
+    try expect(o.kind == .attack_move);
+    run(g, 0.45);
+    try expect(fhp.hp < hp1 - 10.0);
+
+    // 3. Plain .move order still clears on blink so player doesn't walk back.
+    h.blink_cd = 0;
+    g.command(g.player, .{ .move = at(45, 53) });
+    g.command(g.player, .{ .blink = at(49, 53) });
+    try expect(o.kind == .idle);
 }
 
 test "simulation is deterministic for a seed and matches finish" {

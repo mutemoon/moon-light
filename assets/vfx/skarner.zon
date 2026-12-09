@@ -1,0 +1,175 @@
+.{
+    .primary = .amber,
+    .accent = .crimson,
+    .textures = .{
+        .{ .name = "ixtal_crater", .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 5.4, .radial = 8, .web = 0.52, .width = 0.022, .reach = 0.92 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.020, .breaks = 0.65, .brush = 0.85 } }, .op = .max, .weight = 0.38 },
+        } },
+        .{ .name = "rock_splinter", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 5, .sharp = 0.86, .chip = 0.34, .long = 1.28 } } },
+        } },
+        .{ .name = "pincer_cleave", .toon = true, .layers = .{
+            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.42, .gap = 0.24, .len = 0.90 } } },
+            .{ .prim = .{ .swing = .{ .fibres = 12, .edge = 0.14, .reach = 0.86, .teeth = 0.22, .ragged = 0.32 } }, .op = .add, .weight = 0.50 },
+        } },
+        .{ .name = "seismic_dome", .tile_u = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 0, .crack_w = 0.020, .streaks = 8, .base = 0.32, .film = 0.40 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.94, .w = 0.055, .breaks = 0.12, .brush = 0.55 } }, .op = .max, .weight = 0.80 },
+        } },
+        .{ .name = "seismic_ripple", .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.048, .breaks = 0.38, .brush = 0.90 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.56, .w = 0.032, .breaks = 0.56, .brush = 0.85 } }, .op = .max, .weight = 0.52 },
+            .{ .prim = .{ .crack = .{ .scale = 4.6, .radial = 6, .web = 0.34, .width = 0.014, .reach = 0.86 } }, .op = .add, .weight = 0.30 },
+        } },
+        .{ .name = "ixtal_charge", .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.42, .head = 0.28, .tail = 1.85, .fibres = 14, .kink = 0.10, .ragged = 0.34 } } },
+            .{ .prim = .{ .crack = .{ .scale = 4.2, .radial = 5, .web = 0.45, .width = 0.020 } }, .op = .add, .weight = 0.36 },
+        } },
+        .{ .name = "ixtal_exit_mark", .toon = true, .layers = .{
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.26, .outer = 0.88, .halo = 0.52 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.84, .w = 0.070, .breaks = 0.20, .ticks = 4, .tick_len = 0.18 } }, .op = .max, .weight = 0.90 },
+        } },
+        .{ .name = "quartz_crystal", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .mirror_hex = .{ .facets = 6, .size = 0.76, .rays = 6, .bevel = 0.09 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.82, .w = 0.045, .breaks = 0.22 } }, .op = .max, .weight = 0.78 },
+        } },
+        .{ .name = "impale_tether", .tile_u = true, .layers = .{
+            .{ .prim = .{ .chain_links = .{ .links = 5, .length = 1.65, .thick = 0.072, .width = 0.18 } } },
+            .{ .prim = .{ .chain_rune = .{ .links = 4, .thick = 0.060, .ring = 0.78, .runes = 6 } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "impale_seal", .layers = .{
+            .{ .prim = .{ .claw_slash = .{ .claws = 2, .curve = 0.02, .gap = 0.82, .len = 0.94 } } },
+            .{ .prim = .{ .bolt_zig = .{ .jags = 1, .amp = 0.0, .width = 0.032, .forks = 0 } }, .rot = 0.42, .op = .add, .weight = 0.76 },
+            .{ .prim = .{ .bolt_zig = .{ .jags = 1, .amp = 0.0, .width = 0.032, .forks = 0 } }, .rot = -0.42, .op = .add, .weight = 0.76 },
+            .{ .prim = .{ .crack = .{ .scale = 5.0, .radial = 4, .web = 0.40, .width = 0.016, .reach = 0.88 } }, .op = .add, .weight = 0.32 },
+        } },
+        .{ .name = "impale_lash", .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.18, .head = 0.22, .tail = 1.95, .fibres = 8, .kink = 0.03, .ragged = 0.16 } } },
+            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.94, .chip = 0.10, .long = 1.80 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "earth_dust", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.80, .warp = 0.62, .lumps = 5, .thin = 0.34, .rise = 0.30 } } },
+        } },
+        .{ .name = "tremor_sparks", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.96, .short = 0.24, .width = 0.070, .core = 0.36, .jag = 0.26 } } },
+        } },
+        .{ .name = "scorpion_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.36, .gap = 0.22, .len = 0.86 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 7, .long = 0.92, .short = 0.46, .width = 0.085, .jag = 0.30 } }, .op = .add, .weight = 0.56 },
+        } },
+    },
+    .signature = .{},
+    .live_vfx = .{
+        // Q held boulder overhead + subtle teal crystal shimmer while empowered charges remain
+        .{ .dyn_u_idx = 0, .dyn_u_ge = true, .dyn_u_val = 1, .pt = .head, .up = 0.35, .fwd = 0.16, .attach_prop = .boulder, .attach_prop_scale = 0.46, .attach_prop_preserve_mats = true, .attach_prop_glow = 0.0, .pal = .amber, .k = 0.90, .spin = 0 },
+        .{ .dyn_u_idx = 0, .dyn_u_ge = true, .dyn_u_val = 1, .pt = .head, .up = 0.35, .fwd = 0.16, .shell_kind = .ring_band, .r = 0.82, .h = 0.26, .tex = "quartz_crystal", .pal = .aqua, .pal2 = .moon, .k = 1.10, .a = 0.56, .spin = 1.4, .toon = true },
+        // W active shield dome: translucent sand-gold bubble with luminous rim
+        .{ .when_dyn_f_pos = 2, .when_buff = .shield, .pt = .ground, .up = 0.0, .shell_kind = .dome, .r = 1.62, .h = 1.92, .tex = "seismic_dome", .pal = .amber, .pal2 = .crimson, .k = 1.06, .a = 0.50, .spin = 0.45, .toon = false, .distort = true, .ink = false },
+        // E unstoppable charge: wall submerge + earthen plow curtain & ground wake + wall-exit indicator + dust plumes
+        .{ .dyn_u_idx = 2, .dyn_u_ge = true, .dyn_u_val = 1, .wall_submerge_y = -0.55, .pt = .ground, .fwd = 0.85, .up = 0.05, .shell_kind = .curtain, .r = 1.25, .h = 1.15, .yaw_locked = true, .tex = "ixtal_charge", .pal = .amber, .pal2 = .ember, .k = 1.12, .a = 0.78, .spin = 0.0, .toon = false, .distort = true },
+        .{ .dyn_u_idx = 2, .dyn_u_ge = true, .dyn_u_val = 1, .pt = .ground, .fwd = 0.25, .up = 0.18, .shell_kind = .flat_quad, .r = 1.75, .h = 1.25, .yaw_locked = true, .tex = "ixtal_charge", .pal = .amber, .pal2 = .crimson, .k = 0.96, .a = 0.68, .spin = 0.0, .toon = false },
+        .{ .dyn_u_idx = 2, .dyn_u_ge = true, .dyn_u_val = 1, .wall_edge_orb = true, .r = 0.56, .tex = "ixtal_exit_mark", .pal = .crimson, .pal2 = .moon, .k = 1.45, .a = 0.96, .spin = 0.0, .toon = true },
+        .{ .dyn_u_idx = 2, .dyn_u_ge = true, .dyn_u_val = 1, .pt = .ground, .up = 0.35, .r = 1.25, .tex = "earth_dust", .pal = .amber, .pal2 = .ink, .k = 0.62, .a = 0.84, .add = 0.0, .emit_pk = .smoke, .emit_rate = 54, .emit_size = 0.65, .emit_speed = 3.6, .emit_spread = 1.1, .emit_up = 0.8, .emit_life = .{ 0.26, 0.55 } },
+        // E/R suppressed enemy bind ring (preserve target silhouette clarity)
+        .{ .on_marked_enemies = true, .when_buff = .suppress, .pt = .chest, .r = 0.56, .h = 0.20, .shell_kind = .ring_band, .tex = "impale_tether", .pal = .ember, .pal2 = .crimson, .k = 1.15, .a = 0.65, .spin = 2.0, .toon = false },
+    },
+    .skills = .{
+        // Q: Shattered Earth / Upheaval — boulder rip, empowered attacks, 3rd strike / Q2 boulder throw AOE slam
+        .{
+            .cast = .{
+                .{ .what = .erupt_prop, .pt = .ground, .fwd = 0.45, .h = 1.65, .dur = 0.25, .prop_asset = .boulder, .prop_scale = 0.46, .prop_fade = 0.14 },
+                .{ .what = .fissure, .r = 1.5, .fwd = 0.5, .dur = 0.36, .col = .a, .k = 0.85, .a = 0.70 },
+                .{ .what = .emit, .at = 0.02, .pk = .sliver, .count = 10, .r = 0.7, .speed = .{ 2.4, 5.0 }, .up_vel = 2.2, .grav = 5.0, .jitter = 0.40, .s0 = 0.20, .s1 = 0.08, .tex = "rock_splinter", .col = .a, .pal2 = .aqua, .k = 0.95, .a = 0.80 },
+                .{ .what = .emit, .at = 0.04, .pk = .smoke, .count = 10, .fwd = 0.5, .speed = .{ 1.5, 3.2 }, .s0 = 0.42, .s1 = 0.78, .add = 0, .tex = "earth_dust", .col = .a, .col2 = .d, .k = 0.58, .a = 0.82 },
+            },
+            .release = .{
+                .{ .when_variant = 1, .what = .flash, .pt = .chest, .fwd = 0.65, .r = 1.05, .dur = 0.18, .col = .b, .k = 1.15 },
+                .{ .when_variant = 1, .what = .sprite, .pt = .chest, .fwd = 0.70, .r = 1.15, .dur = 0.20, .tex = "tremor_sparks", .col = .b, .col2 = .a, .k = 1.20, .a = 0.88 },
+                .{ .when_variant = 1, .what = .emit, .pk = .smoke, .count = 10, .fwd = 0.8, .speed = .{ 1.8, 3.8 }, .s0 = 0.40, .s1 = 0.74, .add = 0, .tex = "earth_dust", .col = .a, .col2 = .d, .k = 0.58, .a = 0.80 },
+            },
+            .proj = .{ .tex = "ixtal_crater", .prop_asset = .boulder, .prop_scale = 0.50, .prop_tumble = true, .fly_h = 1.05, .r = 0.65, .spin = 8.0, .pal = .amber, .k = 0.48, .a = 0.95, .trail_w = 0.42, .trail_l = 1.6, .trail_pal = .amber, .trail_add = 0.28, .emit_pk = .smoke, .emit_tex = "earth_dust" },
+            .area = .{
+                .{ .what = .stamp, .dk = .disc, .r = 0.0, .r_mul = 0.72, .dur = 0.62, .col = .d, .a = 0.18, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .r = 0.0, .r_mul = 0.86, .dur = 0.68, .tex = "ixtal_crater", .col = .a, .col2 = .d, .k = 0.54, .a = 0.50, .toon = false, .ramp = .mark },
+                .{ .what = .sprite, .at = 0.01, .pt = .ground, .up = 0.70, .r = 1.95, .dur = 0.22, .tex = "tremor_sparks", .col = .c, .col2 = .b, .k = 1.32, .a = 0.94 },
+                .{ .what = .shock, .at = 0.02, .r = 2.8, .dur = 0.30, .col = .b, .k = 1.05, .a = 0.62, .shake = 0.28 },
+                .{ .what = .tiles, .at = 0.03, .r = 1.5, .count = 6, .s0 = 0.20, .dur = 0.52, .col = .d },
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .radial = true, .count = 14, .speed = .{ 4.2, 8.8 }, .s0 = 0.42, .stretch = 0.45, .tex = "tremor_sparks", .col = .b, .col2 = .c, .k = 1.24, .a = 0.90 },
+                .{ .what = .emit, .at = 0.03, .pk = .sliver, .radial = true, .count = 10, .speed = .{ 2.8, 6.2 }, .up_vel = 2.2, .grav = 5.0, .s0 = 0.22, .s1 = 0.09, .tex = "rock_splinter", .col = .a, .col2 = .d, .k = 0.85, .a = 0.82 },
+                .{ .what = .emit, .at = 0.03, .pk = .smoke, .radial = true, .count = 18, .r = 1.4, .speed = .{ 1.8, 4.4 }, .up_vel = 1.1, .s0 = 0.54, .s1 = 1.04, .add = 0, .tex = "earth_dust", .col = .a, .col2 = .d, .k = 0.56, .a = 0.84 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .at = 0.01, .pt = .chest, .r = 1.15, .dur = 0.22, .tex = "pincer_cleave", .col = .b, .col2 = .a, .k = 1.14, .a = 0.88, .toon = true },
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .pt = .chest, .count = 6, .speed = .{ 2.4, 5.2 }, .s0 = 0.20, .tex = "tremor_sparks", .col = .b, .col2 = .c, .k = 1.16, .a = 0.84 },
+            },
+        },
+        // W: Seismic Bastion — brief crouch -> wide circular earthen dust shockwave + translucent shield dome
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .ground, .up = 0.35, .r = 1.05, .dur = 0.24, .col = .a, .k = 0.95 },
+                .{ .what = .emit, .at = 0.02, .pk = .smoke, .count = 8, .speed = .{ 1.4, 3.0 }, .s0 = 0.38, .s1 = 0.68, .add = 0, .tex = "earth_dust", .col = .a, .col2 = .d, .k = 0.56, .a = 0.76 },
+            },
+            .release = .{},
+            .area = .{
+                .{ .what = .stamp, .dk = .disc, .r = 0.0, .r_mul = 0.80, .dur = 0.58, .col = .d, .a = 0.14, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .r = 0.0, .r_mul = 0.92, .dur = 0.72, .tex = "seismic_ripple", .col = .a, .col2 = .d, .k = 0.55, .a = 0.45, .add = 0.20, .toon = false, .ramp = .mark },
+                .{ .what = .shock, .at = 0.01, .r = 6.0, .dur = 0.42, .col = .b, .k = 0.96, .a = 0.70, .shake = 0.22 },
+                .{ .what = .emit, .at = 0.03, .pk = .sliver, .radial = true, .count = 14, .r = 2.0, .speed = .{ 3.6, 7.6 }, .up_vel = 2.0, .grav = 4.8, .jitter = 0.50, .s0 = 0.22, .s1 = 0.09, .tex = "rock_splinter", .col = .a, .col2 = .d, .k = 0.85, .a = 0.80 },
+                .{ .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .count = 24, .r = 2.2, .speed = .{ 5.5, 11.0 }, .s0 = 0.65, .s1 = 1.28, .add = 0, .tex = "earth_dust", .col = .a, .col2 = .d, .k = 0.56, .a = 0.74 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .at = 0.01, .pt = .chest, .r = 0.68, .dur = 0.20, .tex = "tremor_sparks", .col = .b, .col2 = .a, .k = 1.05, .a = 0.55 },
+            },
+        },
+        // E: Ixtal's Impact — unstoppable seismic charge through terrain & golden starburst wall slam
+        .{
+            .cast = .{
+                .{ .what = .fissure, .r = 1.8, .fwd = 0.9, .dur = 0.36, .col = .a, .k = 0.85, .a = 0.72 },
+                .{ .what = .emit, .at = 0.02, .pk = .smoke, .count = 10, .speed = .{ 1.5, 3.6 }, .s0 = 0.40, .s1 = 0.72, .add = 0, .tex = "earth_dust", .col = .a, .col2 = .d, .k = 0.58, .a = 0.78 },
+            },
+            .release = .{},
+            .area = .{
+                .{ .what = .stamp, .dk = .disc, .r = 0.0, .r_mul = 0.72, .dur = 0.62, .col = .d, .a = 0.18, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .r = 0.0, .r_mul = 0.85, .dur = 0.72, .tex = "ixtal_crater", .col = .a, .col2 = .d, .k = 0.54, .a = 0.50, .toon = false, .ramp = .mark },
+                .{ .what = .sprite, .at = 0.01, .pt = .chest, .r = 2.1, .dur = 0.24, .tex = "tremor_sparks", .col = .c, .col2 = .b, .k = 1.35, .a = 0.95 },
+                .{ .what = .shock, .at = 0.02, .r = 2.6, .dur = 0.32, .col = .b, .k = 1.12, .a = 0.68, .shake = 0.36 },
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .radial = true, .count = 16, .speed = .{ 4.2, 8.8 }, .s0 = 0.44, .stretch = 0.50, .tex = "tremor_sparks", .col = .b, .col2 = .c, .k = 1.26, .a = 0.92 },
+                .{ .what = .tiles, .at = 0.03, .r = 1.6, .count = 7, .s0 = 0.20, .dur = 0.54, .col = .d },
+                .{ .what = .emit, .at = 0.03, .pk = .sliver, .radial = true, .count = 12, .speed = .{ 3.0, 6.5 }, .up_vel = 2.2, .grav = 5.0, .s0 = 0.22, .s1 = 0.09, .tex = "rock_splinter", .col = .a, .col2 = .d, .k = 0.86, .a = 0.82 },
+                .{ .what = .emit, .at = 0.03, .pk = .smoke, .radial = true, .count = 18, .speed = .{ 1.8, 4.4 }, .up_vel = 1.1, .s0 = 0.54, .s1 = 1.04, .add = 0, .tex = "earth_dust", .col = .a, .col2 = .d, .k = 0.56, .a = 0.86 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .at = 0.01, .pt = .chest, .r = 1.15, .dur = 0.24, .tex = "scorpion_hit", .col = .b, .col2 = .c, .k = 1.15, .a = 0.88, .toon = true },
+            },
+        },
+        // R: Impale — 0.65s golden lattice ground windup -> triple stinger lash -> visible ember suppression tethers
+        .{
+            .cast = .{
+                .{ .what = .stamp, .dk = .strip, .r = 3.1, .h = 1.55, .fwd = 3.1, .dur = 0.65, .col = .d, .a = 0.34, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .r = 3.1, .h = 1.55, .fwd = 3.1, .dur = 0.65, .tex = "impale_seal", .col = .b, .col2 = .a, .k = 0.95, .a = 0.74, .toon = false },
+                .{ .what = .shell, .at = 0.08, .shell_kind = .curtain, .pt = .ground, .fwd = 1.4, .r = 1.45, .h = 0.75, .dur = 0.20, .tex = "pincer_cleave", .col = .c, .col2 = .b, .k = 1.20, .a = 0.72 },
+                .{ .what = .shell, .at = 0.22, .shell_kind = .curtain, .pt = .ground, .fwd = 3.0, .r = 1.45, .h = 0.75, .dur = 0.20, .tex = "pincer_cleave", .col = .c, .col2 = .b, .k = 1.20, .a = 0.72 },
+                .{ .what = .shell, .at = 0.36, .shell_kind = .curtain, .pt = .ground, .fwd = 4.6, .r = 1.45, .h = 0.75, .dur = 0.20, .tex = "pincer_cleave", .col = .c, .col2 = .b, .k = 1.20, .a = 0.72 },
+                .{ .what = .flash, .pt = .chest, .r = 0.85, .dur = 0.45, .col = .b, .k = 1.15 },
+                .{ .what = .light, .pt = .chest, .fwd = 1.8, .r = 6.2, .dur = 0.65, .col = .b, .k = 1.15 },
+            },
+            .release = .{},
+            .area = .{
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .fwd = 0.2, .r = 0.22, .h = 5.4, .dur = 0.26, .tex = "impale_lash", .col = .c, .col2 = .b, .k = 1.24, .a = 0.92, .toon = false, .shake = 0.40 },
+                .{ .what = .shell, .shell_kind = .beam, .pt = .back_l, .rot_rel = 0.08, .r = 0.18, .h = 5.2, .dur = 0.26, .tex = "impale_lash", .col = .c, .col2 = .b, .k = 1.20, .a = 0.86, .toon = false },
+                .{ .what = .shell, .shell_kind = .beam, .pt = .back_r, .rot_rel = -0.08, .r = 0.18, .h = 5.2, .dur = 0.26, .tex = "impale_lash", .col = .c, .col2 = .b, .k = 1.20, .a = 0.86, .toon = false },
+                .{ .what = .fissure, .at = 0.01, .r = 5.2, .fwd = 2.6, .dur = 0.48, .col = .a, .k = 0.85, .a = 0.72 },
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .radial = true, .count = 14, .fwd = 2.4, .speed = .{ 3.4, 7.2 }, .s0 = 0.32, .tex = "tremor_sparks", .col = .b, .pal2 = .ember, .k = 1.22, .a = 0.88 },
+                .{ .what = .emit, .at = 0.03, .pk = .smoke, .radial = true, .count = 16, .fwd = 2.4, .r = 1.8, .speed = .{ 1.8, 4.2 }, .s0 = 0.48, .s1 = 0.88, .add = 0, .tex = "earth_dust", .col = .a, .col2 = .d, .k = 0.58, .a = 0.78 },
+                .{ .what = .light, .pt = .ground, .fwd = 2.4, .up = 1.2, .r = 7.4, .dur = 0.45, .col = .b, .k = 1.20 },
+            },
+            .tether = .{ .tex = "impale_tether", .col = .b, .pal2 = .ember, .pal3 = .blood, .k = 1.26, .r = 0.19, .dark_core = false, .core_k = 1.35, .endpoint_rings = true, .src_pt = .chest, .dst_y = 0.95, .scroll = .{ 1.8, 0.25 }, .mscale = 1.5, .toon = false, .distort = false, .emit_tex = "tremor_sparks" },
+            .on_hit = .{
+                .{ .what = .sprite, .at = 0.01, .pt = .chest, .r = 1.15, .dur = 0.26, .tex = "scorpion_hit", .col = .b, .pal2 = .ember, .k = 1.16, .a = 0.88, .toon = true },
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .pt = .chest, .count = 8, .speed = .{ 2.2, 4.8 }, .s0 = 0.22, .tex = "tremor_sparks", .col = .b, .pal2 = .ember, .k = 1.14, .a = 0.84 },
+            },
+        },
+    },
+    .hit = .{ .tex = "scorpion_hit", .slash_tex = "pincer_cleave", .scale = 1.18, .toon = true, .col = .b },
+}

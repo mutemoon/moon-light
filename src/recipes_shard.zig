@@ -13,6 +13,8 @@ const data = game.data;
 const Vec2 = math.Vec2;
 const Vec3 = math.Vec3;
 const Vfx = vfx.Vfx;
+const wm = vfx.wm;
+const mm = vfx.mm;
 const at = vfx.at;
 const dir3 = vfx.dir3;
 const k3 = vfx.k3;
@@ -24,14 +26,6 @@ const tx = vfx.tex;
 const swing_tex = tx(T, .swing, .{});
 const gold = style.gold;
 const moon = style.moon;
-const toM: f32 = 1.0 / game.map.unit_per_m;
-
-fn wm(p: Vec2) Vec2 {
-    return p.mul(toM);
-}
-fn mm(x: f32) f32 {
-    return x * toM;
-}
 
 pub fn cast(v: *Vfx, g: *game.Game, c: anytype) void {
     const p = wm(c.p);
@@ -95,11 +89,11 @@ pub fn area(v: *Vfx, e: anytype) void {
 }
 
 pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
-    _ = g;
     const p = wm(k.p);
     const to = wm(k.to);
     const dir = to.sub(p);
-    const ang = if (dir.len() > 0.05) dir.angle() else 0;
+    const fallback_ang = if (g.w.get(k.src, .pos)) |sp| sp.face else 0;
+    const ang = if (dir.len() > 0.05) dir.angle() else fallback_ang;
     switch (k.tag) {
         .shard_q => {
             const seg: f32 = @floatFromInt(@min(k.seg, 2));
@@ -133,16 +127,21 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
             } else {
                 const wave_ang = k.to.angle();
                 const d = Vec2.fromAngle(wave_ang);
-                v.mark(.{ .p = p, .r = 10.5, .ry = 10.5, .dur = 0.75, .col = style.ink, .a = 0.46, .kind = .cone, .rot = wave_ang, .param = data.shard.r_angle, .add = 0 });
-                for ([_]f32{ 4.2, 7.2, 10.4 }, 0..) |rr, idx| {
-                    v.arc(p, rr, wave_ang, data.shard.r_angle + 0.05, 0.26, if (idx % 2 == 0) hue else moon, 1.35, 0.90);
+                const range_m = mm(data.hero(.shard).abilities[3].range);
+                const half_ang = data.shard.r_angle;
+                v.mark(.{ .p = p, .r = range_m, .ry = range_m, .dur = 0.75, .col = style.ink, .a = 0.46, .kind = .cone, .rot = wave_ang, .param = half_ang, .add = 0 });
+                for ([_]f32{ 4.4, 7.6, range_m }, 0..) |rr, idx| {
+                    v.arc(p, rr, wave_ang, half_ang, 0.26, if (idx % 2 == 0) hue else moon, 1.35, 0.90);
                 }
                 for ([_]f32{ -0.16, 0, 0.16 }) |da| {
-                    v.splinter(at(p, 1.0), dir3(wave_ang + da), 10.5, 0.22, k3(hue, 1.6), 0.26, .cut);
-                    v.fissure(p.add(d.mul(1.0)), wave_ang + da * 1.4, 8.5, 0.36, 1.1, hue);
+                    v.splinter(at(p, 1.0), dir3(wave_ang + da), range_m, 0.22, k3(hue, 1.6), 0.26, .cut);
+                    v.fissure(p.add(d.mul(1.0)), wave_ang + da * 1.4, range_m - 1.5, 0.36, 1.1, hue);
                 }
                 v.flecks(at(p.add(d.mul(4.5)), 0.8), dir3(wave_ang), 18, moon, 9.0);
-                for ([_]f32{ 3.6, 6.6, 9.6 }, 0..) |rr, idx| v.mark(.{ .p = p.add(d.mul(rr * 0.35)), .r = rr * 0.72, .ry = rr * 0.72, .dur = 0.42, .delay = 0.05 * @as(f32, @floatFromInt(idx)), .col = k3(m3(hue, moon, 0.2 * @as(f32, @floatFromInt(idx))), 1.1), .a = 1.0, .kind = .scorch, .rot = wave_ang - pi * 0.5, .height = 0.09, .tex = tx(T, .moon_cut, .{}).layer + 1 });
+                for ([_]f32{ 4.4, 7.6, range_m }, 0..) |rr, idx| {
+                    const s = rr / 0.9;
+                    v.mark(.{ .p = p.add(d.mul(s * 0.36)), .r = s, .ry = s, .dur = 0.42, .delay = 0.05 * @as(f32, @floatFromInt(idx)), .col = k3(m3(hue, moon, 0.2 * @as(f32, @floatFromInt(idx))), 1.1), .a = 1.0, .kind = .scorch, .rot = wave_ang - pi * 0.5, .height = 0.09, .tex = tx(T, .moon_cut, .{}).layer + 1 });
+                }
                 v.emit(.{ .kind = .glow, .n = 14, .p = at(p.add(d.mul(5)), 1.5), .jitter = 3, .up = 0.2, .grav = 0.4, .drag = 1.5, .life = .{ 0.8, 1.4 }, .s0 = 0.14, .col = k3(moon, 0.9), .col2 = hue, .spin = 2, .tex = tx(T, .snow, .{ .erode = 0.4 }) });
                 v.flash(at(p.add(d.mul(2.0)), 1.0), 1.6, hue, 0.22);
                 v.bump(p, 0.34);

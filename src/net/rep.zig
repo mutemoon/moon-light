@@ -74,15 +74,25 @@ fn uang(a: u9) f32 {
     return @as(f32, @floatFromInt(a)) / 512 * 2 * std.math.pi;
 }
 
-pub const AbilityRef = struct { hero: data.HeroKind, slot: u2 };
+pub const AbilityRef = struct { hero: data.HeroKind, slot: u2, alt: bool = false };
 pub fn abilityRef(a: *const data.Ability) AbilityRef {
-    for (std.enums.values(data.HeroKind)) |k| for (&data.hero(k).abilities, 0..) |*x, i| {
-        if (x == a) return .{ .hero = k, .slot = @intCast(i) };
-    };
+    for (std.enums.values(data.HeroKind)) |k| {
+        const hd = data.hero(k);
+        for (&hd.abilities, 0..) |*x, i| {
+            if (x == a) return .{ .hero = k, .slot = @intCast(i), .alt = false };
+        }
+        if (hd.alt_abilities) |*alts| {
+            for (alts, 0..) |*x, i| {
+                if (x == a) return .{ .hero = k, .slot = @intCast(i), .alt = true };
+            }
+        }
+    }
     unreachable;
 }
 pub fn ability(r: AbilityRef) *const data.Ability {
-    return &data.hero(r.hero).abilities[r.slot];
+    const hd = data.hero(r.hero);
+    if (r.alt) if (hd.alt_abilities) |*alts| return &alts[r.slot];
+    return &hd.abilities[r.slot];
 }
 
 pub const Flag = enum { shield, stun, root, slow, burn, empower, regen, lunar, ember };
@@ -675,6 +685,7 @@ pub const Mirror = struct {
                     },
                     // A hero without a seat cannot come from our server; show it as nothing much.
                     .hero => return g.w.spawnWith(.{ .pos = pos }),
+                    .summon => return g.w.spawnWith(.{ .pos = pos, .unit = comp.Unit{ .kind = .summon, .team = team, .radius = 32 }, .health = comp.Health{ .hp = 1, .max = 1 } }),
                     .blue_buff, .wolf_big, .wolf, .turtle, .red_buff, .hen_big, .hen, .bug_big, .bug, .dragon, .baron => return g.spawnMonster(u.meta.kind, at, pos.face, 0),
                     else => {
                         const e = g.spawnMinion(u.meta.kind, team, 0, at, u.meta.empowered);

@@ -18,6 +18,7 @@ const names = [_][:0]const u8{
     "vkCmdBindIndexBuffer",
     "vkCmdBindPipeline",
     "vkCmdBindVertexBuffers",
+    "vkCmdClearColorImage",
     "vkCmdCopyBuffer",
     "vkCmdCopyBufferToImage",
     "vkCmdCopyImageToBuffer",

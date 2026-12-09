@@ -1,0 +1,189 @@
+.{
+    .primary = .orange_fire,
+    .accent = .sunlight,
+    .textures = .{
+        .{ .name = "comet_spear", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.20, .head = 0.14, .tail = 2.05, .fibres = 14, .ragged = 0.18 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.16, .outer = 0.94, .halo = 0.54 } }, .op = .add, .scale = 0.56, .weight = 0.60 },
+        } },
+        .{ .name = "mortal_spark", .toon = true, .layers = .{
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.18, .outer = 0.94, .halo = 0.52 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.6, .breakup = 0.30, .wisps = 4 } }, .op = .add, .scale = 0.72, .weight = 0.65 },
+        } },
+        .{ .name = "spear_charge", .toon = true, .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.5, .width = 0.44, .hole = 0.14, .fibres = 16 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.4, .breakup = 0.28, .wisps = 6 } }, .op = .add, .scale = 0.78, .weight = 0.65 },
+        } },
+        .{ .name = "aegis_wall", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.038, .streaks = 12, .base = 0.74, .film = 0.24 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.76, .w = 0.07, .breaks = 0.18, .ticks = 6, .brush = 0.45 } }, .op = .add, .weight = 0.82 },
+            .{ .prim = .{ .ring = .{ .r = 0.42, .w = 0.06, .breaks = 0.14, .ticks = 4, .brush = 0.40 } }, .op = .add, .weight = 0.75 },
+        } },
+        .{ .name = "spear_flurry", .toon = true, .layers = .{
+            .{ .prim = .{ .swing = .{ .fibres = 14, .edge = 0.12, .reach = 0.90, .hollow = 0.20, .ragged = 0.24 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.22, .head = 0.15, .tail = 1.75, .fibres = 12, .ragged = 0.20 } }, .op = .add, .weight = 0.58 },
+        } },
+        .{ .name = "shield_slam", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.42, .radius = 0.88, .thick = 0.34, .lead = 0.68, .fibres = 14 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.84, .w = 0.05, .breaks = 0.22, .ticks = 6 } }, .op = .max, .weight = 0.80 },
+        } },
+        .{ .name = "starfall_crater", .toon = true, .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 5.8, .radial = 9, .web = 0.68, .width = 0.032, .reach = 0.96 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.96, .short = 0.46, .width = 0.085, .jag = 0.30 } }, .op = .add, .weight = 0.58 },
+        } },
+        .{ .name = "targon_crest", .toon = true, .layers = .{
+            .{ .prim = .{ .crown = .{ .peaks = 3, .width = 0.76, .jag = 0.38, .gem = true } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.20, .outer = 0.90, .halo = 0.50 } }, .op = .add, .scale = 0.72, .weight = 0.65 },
+            .{ .prim = .{ .ring = .{ .r = 0.82, .w = 0.05, .breaks = 0.20, .ticks = 8 } }, .op = .max, .weight = 0.75 },
+        } },
+        .{ .name = "meteor_trail", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.044, .streaks = 14, .base = 0.82, .film = 0.34 } } },
+            .{ .prim = .{ .fox_flame = .{ .tails = 4, .curl = 0.46, .spread = 0.86, .core = 0.36 } }, .op = .add, .scale = 0.86, .weight = 0.54 },
+        } },
+        .{ .name = "ember_puff", .toon = true, .layers = .{
+            .{ .prim = .{ .fox_flame = .{ .tails = 3, .curl = 0.52, .spread = 0.78, .core = 0.34 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.6, .breakup = 0.35, .wisps = 5 } }, .op = .add, .scale = 0.72, .weight = 0.55 },
+        } },
+        .{ .name = "skid_flame", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .wave_crest = .{ .curls = 4, .foam = 0.42, .arch = 0.78, .thick = 0.18 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.50, .radius = 0.90, .thick = 0.38, .lead = 0.72, .fibres = 16 } }, .op = .add, .weight = 0.62 },
+        } },
+        .{ .name = "targon_dust", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.60, .warp = 0.62, .lumps = 4, .thin = 0.66, .rise = 0.24 } } },
+        } },
+        .{ .name = "meteor_shard", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.88, .chip = 0.22, .long = 1.22 } } },
+        } },
+        .{ .name = "targon_wind", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 7, .ny = 3, .sharp = 2.6, .width = 0.05 } } },
+        } },
+        .{ .name = "spear_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.92, .short = 0.42, .width = 0.08, .jag = 0.30 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.22, .outer = 0.88, .halo = 0.48 } }, .op = .add, .scale = 0.74, .weight = 0.54 },
+        } },
+    },
+    .signature = .{},
+    .live_vfx = .{
+        // Passive 5-stack Mortal Will weapon-tip flame & hero glow
+        .{ .dyn_u_idx = 2, .dyn_u_val = 5, .pt = .weapon_tip, .tex = "mortal_spark", .r = 0.36, .spin = 3.2, .col = .b, .col2 = .a, .k = 1.18, .a = 0.86, .toon = true, .body_glow = 0.26, .emit_pk = .spark, .emit_rate = 14, .emit_size = 0.12, .emit_speed = 2.2, .emit_up = 1.1 },
+        // Q Charging early (<= 0.35s) cyan-gold spear tip vortex
+        .{ .dyn_u_idx = 3, .dyn_u_val = 1, .pt = .weapon_tip, .tex = "spear_charge", .r = 0.52, .spin = 5.5, .pal = .ice, .pal2 = .orange_fire, .k = 1.26, .a = 0.92, .toon = true, .emit_pk = .spark, .emit_rate = 20, .emit_size = 0.14, .emit_speed = 3.0, .emit_spread = 0.85 },
+        // Q Charging throw-ready (> 0.35s) fiery gold-ember spear tip vortex
+        .{ .dyn_u_idx = 3, .dyn_u_val = 3, .pt = .weapon_tip, .tex = "spear_charge", .r = 0.58, .spin = 7.2, .col = .a, .col2 = .b, .k = 1.28, .a = 0.94, .toon = true, .emit_pk = .spark, .emit_rate = 24, .emit_size = 0.14, .emit_speed = 3.4, .emit_spread = 0.9 },
+        // W Shield Vault parabolic leap arc ribbon
+        .{ .when_dashing = true, .when_dyn_f_pos = 9, .dash_arc_ribbon = true, .dash_arc_w = 0.26, .dash_wake_dur = 0.26, .tex = "meteor_trail", .col = .b, .col2 = .a, .k = 1.22, .a = 0.90, .toon = true },
+        // E Aegis Assault curved golden shield barrier (locked to facing)
+        .{ .when_channel = true, .pt = .chest, .fwd = 0.55, .up = -0.50, .shell_kind = .curtain, .r = 1.12, .h = 1.75, .tex = "aegis_wall", .mask = "targon_wind", .distort = true, .col = .a, .col2 = .b, .k = 1.18, .a = 0.90, .ink = true, .toon = true, .yaw_locked = true },
+        // E Aegis Assault rapid forward cone spear flurry streaks
+        .{ .when_channel = true, .pt = .chest, .fwd = 0.65, .r = 0.32, .tex = "comet_spear", .col = .a, .col2 = .b, .k = 1.22, .a = 0.88, .emit_pk = .sliver, .emit_rate = 28, .emit_size = 0.18, .emit_speed = 11.5, .emit_spread = 0.40, .emit_stretch = 0.08, .emit_life = .{ 0.13, 0.20 }, .face_rot = true },
+        // Empowered E +60% MS golden wind aura
+        .{ .when_dyn_f_pos = 8, .pt = .chest, .r = 0.72, .tex = "targon_wind", .col = .c, .col2 = .a, .k = 1.15, .a = 0.72, .emit_pk = .spark, .emit_rate = 18, .emit_size = 0.15, .emit_speed = 3.0, .emit_up = 0.8 },
+        // R Grand Starfall airborne hidden body
+        .{ .when_dyn_f_pos = 10, .hide_body = true },
+        // R Grand Starfall crash skid fiery bow-wave
+        .{ .when_dyn_f_pos = 7, .pt = .ground, .fwd = 0.85, .up = 0.06, .shell_kind = .wave_barrel, .r = 2.45, .h = 1.55, .tex = "skid_flame", .mask = "targon_wind", .distort = true, .col = .b, .col2 = .a, .k = 1.28, .a = 0.94, .ink = true, .toon = true, .yaw_locked = true, .emit_pk = .spark, .emit_rate = 30, .emit_size = 0.16, .emit_speed = 4.5, .emit_up = 1.8, .emit_grav = 3.5 },
+    },
+    .skills = .{
+        // Q: 彗星矛 (Comet Spear) — Tap thrust (variant 0) & Charged comet throw (variant 1)
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .weapon_tip, .r = 0.44, .dur = 0.22, .tex = "mortal_spark", .col = .a, .col2 = .c, .k = 1.16, .a = 0.86, .toon = true },
+            },
+            .release = .{
+                .{ .when_variant = 1, .what = .flash, .pt = .grip, .r = 0.58, .dur = 0.16, .col = .a, .k = 1.22 },
+                .{ .when_variant = 1, .what = .shell, .shell_kind = .ring_band, .pt = .grip, .r = 0.46, .h = 0.16, .tilt = 1.20, .dur = 0.20, .tex = "aegis_wall", .col = .a, .col2 = .b, .k = 1.18, .a = 0.80, .toon = true },
+                .{ .when_variant = 1, .what = .emit, .at = 0.01, .pk = .spark, .pt = .grip, .count = 10, .fwd = 0.9, .speed = .{ 5.5, 10.5 }, .spread = 0.28, .jitter = 0.18, .stretch = 0.07, .s0 = 0.14, .s1 = 0.04, .tex = "comet_spear", .col = .a, .col2 = .b, .k = 1.20, .a = 0.88 },
+            },
+            .area = .{
+                .{ .when_variant = 0, .what = .beam_fx, .pt = .chest, .fwd = 0.4, .r = 0.36, .h = 0, .h_mul = 1.0, .dur = 0.22, .tex = "comet_spear", .mask = "targon_wind", .distort = true, .col = .a, .col2 = .b, .k = 1.20, .a = 0.90, .ink = true, .toon = true, .count = 0 },
+                .{ .when_variant = 0, .what = .shell, .shell_kind = .beam, .pt = .grip, .r = 0.26, .h = 4.0, .dur = 0.18, .tex = "spear_flurry", .mask = "targon_wind", .distort = true, .col = .c, .col2 = .a, .k = 1.22, .a = 0.90, .ink = true, .toon = true, .ramp = .strike },
+                .{ .when_variant = 0, .what = .emit, .at = 0.01, .pk = .spark, .pt = .grip, .count = 10, .fwd = 1.4, .speed = .{ 6.5, 11.5 }, .spread = 0.20, .stretch = 0.08, .s0 = 0.16, .s1 = 0.05, .tex = "comet_spear", .col = .a, .col2 = .b, .k = 1.18, .a = 0.86 },
+                .{ .when_variant = 0, .what = .stamp, .dk = .strip, .r = 2.6, .h = 0.28, .fwd = 2.8, .dur = 0.35, .col = .d, .a = 0.40, .add = 0, .height = 0.04 },
+            },
+            .proj = .{ .tex = "comet_spear", .mask = "targon_wind", .shell_kind = .beam, .r = 0.22, .h = 1.9, .spin = 4.0, .ink = true, .toon = true, .distort = true, .col = .c, .col2 = .a, .k = 1.24, .a = 0.95, .trail_w = 0.34, .trail_l = 2.6, .curve_trail = true, .trail_col = .a, .trail_col2 = .b, .emit_pk = .spark, .emit_tex = "meteor_shard", .emit_count = 1, .emit_size = 0.10 },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.78, .dur = 0.18, .tex = "spear_hit", .col = .a, .col2 = .c, .k = 1.16, .a = 0.84, .toon = true, .ramp = .strike },
+            },
+        },
+        // W: 盾牌跃击 (Shield Vault) — Parabolic vault -> shield slam & stun burst (variant 0) + empowered 3-hit flurry (variant 1)
+        .{
+            .cast = .{
+                .{ .what = .afterimage, .after_count = 2, .dur = 0.24, .col = .a, .k = 1.10, .a = 0.78 },
+                .{ .what = .emit, .pk = .smoke, .radial = true, .count = 6, .ring_r = 0.5, .speed = .{ 1.5, 3.0 }, .s0 = 0.26, .s1 = 0.52, .tex = "targon_dust", .col = .d, .col2 = .b, .a = 0.40, .add = 0, .ramp = .smoke },
+            },
+            .release = .{},
+            .area = .{
+                // Shield Vault landing slam
+                .{ .when_variant = 0, .what = .stamp, .r = 1.35, .dur = 0.55, .tex = "starfall_crater", .col = .d, .col2 = .b, .a = 0.48, .add = 0, .height = 0.05, .ramp = .mark },
+                .{ .when_variant = 0, .what = .shell, .shell_kind = .ring_band, .pt = .ground, .up = 0.24, .r = 1.35, .h = 0.42, .dur = 0.24, .tex = "aegis_wall", .col = .a, .col2 = .c, .k = 1.20, .a = 0.88, .toon = true, .ramp = .strike, .shake = 0.26 },
+                .{ .when_variant = 0, .what = .teeth, .r = 1.25, .count = 12, .s0 = 0.52, .dur = 0.26, .tilt = 0.24, .col = .c, .col2 = .a, .k = 1.24, .a = 0.92 },
+                .{ .when_variant = 0, .what = .shock, .at = 0.01, .r = 1.95, .dur = 0.26, .col = .a, .k = 1.18, .a = 0.86 },
+                .{ .when_variant = 0, .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .count = 8, .ring_r = 0.75, .speed = .{ 1.8, 3.6 }, .s0 = 0.26, .s1 = 0.52, .tex = "targon_dust", .col = .d, .col2 = .b, .a = 0.36, .add = 0, .ramp = .smoke },
+                // Empowered W 3-hit rapid spear flurry
+                .{ .when_variant = 1, .what = .shell, .at = 0.00, .shell_kind = .beam, .pt = .chest, .fwd = 0.4, .rot_rel = -0.14, .r = 0.16, .h = 2.2, .dur = 0.16, .tex = "comet_spear", .col = .c, .col2 = .a, .k = 1.24, .a = 0.92, .ink = true, .toon = true, .ramp = .strike },
+                .{ .when_variant = 1, .what = .shell, .at = 0.06, .shell_kind = .beam, .pt = .chest, .fwd = 0.45, .rot_rel = 0.14, .r = 0.16, .h = 2.2, .dur = 0.16, .tex = "comet_spear", .col = .a, .col2 = .b, .k = 1.22, .a = 0.92, .ink = true, .toon = true, .ramp = .strike },
+                .{ .when_variant = 1, .what = .shell, .at = 0.12, .shell_kind = .beam, .pt = .chest, .fwd = 0.5, .rot_rel = 0.0, .r = 0.20, .h = 2.5, .dur = 0.18, .tex = "comet_spear", .col = .c, .col2 = .b, .k = 1.26, .a = 0.94, .ink = true, .toon = true, .ramp = .strike },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.72, .dur = 0.18, .tex = "spear_hit", .col = .a, .col2 = .c, .k = 1.12, .a = 0.78, .toon = true, .ramp = .strike },
+            },
+        },
+        // E: 圣盾庇护 (Aegis Assault) — Live shield curtain + cone spear flurry -> cone shield slam (variant 0)
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .chest, .r = 0.75, .dur = 0.18, .col = .a, .k = 1.16 },
+                .{ .what = .light, .pt = .chest, .r = 4.5, .dur = 0.30, .col = .a, .k = 1.15 },
+            },
+            .release = .{},
+            .area = .{
+                // Periodic cone spear-thrust pulse during channel
+                .{ .when_variant = 1, .what = .shell, .shell_kind = .beam, .pt = .chest, .fwd = 0.7, .r = 0.15, .h = 3.2, .dur = 0.16, .tex = "comet_spear", .mask = "targon_wind", .distort = true, .col = .a, .col2 = .b, .k = 1.20, .a = 0.86, .ink = true, .toon = true, .ramp = .strike },
+                .{ .when_variant = 1, .what = .emit, .pk = .spark, .pt = .chest, .fwd = 1.0, .count = 6, .speed = .{ 7.0, 12.0 }, .spread = 0.36, .stretch = 0.08, .s0 = 0.14, .s1 = 0.04, .tex = "comet_spear", .col = .a, .col2 = .b, .k = 1.18, .a = 0.86 },
+                // Final shield bash slam on end/recast
+                .{ .when_variant = 0, .what = .stamp, .dk = .cone, .r = 2.5, .fwd = 1.6, .dur = 0.40, .col = .d, .a = 0.36, .add = 0, .height = 0.05 },
+                .{ .when_variant = 0, .what = .shell, .shell_kind = .blade, .pt = .chest, .fwd = 0.7, .r = 2.2, .h = 0.48, .half = 0.56, .tilt = 0.15, .dur = 0.24, .tex = "shield_slam", .mask = "targon_wind", .distort = true, .col = .a, .col2 = .b, .k = 1.18, .a = 0.88, .ink = true, .toon = true, .ramp = .strike, .shake = 0.22 },
+                .{ .when_variant = 0, .what = .arc, .r = 2.9, .half = 0.52, .dur = 0.24, .col = .a, .col2 = .b, .k = 1.18, .a = 0.84, .grow = 0.7 },
+                .{ .when_variant = 0, .what = .emit, .at = 0.01, .pk = .sliver, .pt = .chest, .fwd = 1.2, .count = 10, .speed = .{ 6.0, 10.5 }, .spread = 0.42, .stretch = 0.07, .s0 = 0.12, .s1 = 0.04, .tex = "meteor_shard", .col = .a, .col2 = .b, .k = 1.16, .a = 0.84 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.72, .dur = 0.16, .tex = "spear_hit", .col = .a, .col2 = .c, .k = 1.12, .a = 0.80, .toon = true, .ramp = .strike },
+            },
+        },
+        // R: 大荒星陨 (Grand Starfall) — Crouch charge (cast) -> sky takeoff (release) -> spear drop (area v1) -> meteor crash & skid (area v0)
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 1.8, .dur = 0.50, .tex = "targon_crest", .col = .b, .col2 = .a, .k = 1.14, .a = 0.72, .toon = true, .ramp = .mark },
+                .{ .what = .emit, .pk = .flame, .radial = true, .count = 12, .ring_r = 0.9, .inward = true, .swirl_tan = 0.6, .speed = .{ 2.0, 4.2 }, .up_vel = 1.8, .s0 = 0.26, .s1 = 0.10, .tex = "ember_puff", .col = .b, .col2 = .a, .k = 1.16, .a = 0.82, .ramp = .ember },
+                .{ .what = .light, .pt = .chest, .r = 6.5, .dur = 0.55, .col = .b, .k = 1.25 },
+            },
+            .release = .{
+                // Takeoff blast pillar at launch spot
+                .{ .what = .shell, .shell_kind = .pillar, .r = 1.25, .h = 6.5, .dur = 0.42, .tex = "meteor_trail", .mask = "targon_wind", .distort = true, .col = .b, .col2 = .a, .k = 1.22, .a = 0.90, .ink = true, .toon = true, .ramp = .strike },
+                .{ .what = .shell, .at = 0.02, .shell_kind = .ring_band, .pt = .ground, .up = 0.35, .r = 1.8, .h = 0.45, .dur = 0.38, .tex = "aegis_wall", .col = .a, .col2 = .b, .k = 1.16, .a = 0.84, .toon = true },
+                .{ .what = .emit, .pk = .flame, .radial = true, .count = 16, .ring_r = 0.6, .speed = .{ 2.5, 5.5 }, .up_vel = 5.5, .s0 = 0.28, .s1 = 0.08, .tex = "ember_puff", .col = .b, .col2 = .a, .k = 1.18, .a = 0.86, .ramp = .ember },
+                .{ .what = .shock, .r = 2.6, .dur = 0.36, .col = .b, .k = 1.18, .a = 0.82 },
+            },
+            .area = .{
+                // Spear landing beat ahead of crash (tip-down plunging angle)
+                .{ .when_variant = 1, .what = .erupt_prop, .prop_asset = .spear, .prop_scale = 1.35, .fall_from_y = 11.5, .pitch0 = 1.95, .pitch1 = 1.95, .dur = 0.23, .linger_dur = 0.48, .prop_glow = 0.85, .pal = .orange_fire, .wake_tex = "comet_spear" },
+                .{ .when_variant = 1, .what = .flash, .at = 0.22, .r = 1.15, .dur = 0.18, .col = .a, .k = 1.25 },
+                .{ .when_variant = 1, .what = .stamp, .at = 0.22, .dk = .disc, .r = 1.05, .dur = 0.65, .col = .d, .a = 0.50, .add = 0, .height = 0.05 },
+                .{ .when_variant = 1, .what = .shock, .at = 0.22, .r = 1.65, .dur = 0.26, .col = .a, .k = 1.18, .a = 0.84 },
+                // Meteor crash & scorched skid crater
+                .{ .when_variant = 0, .what = .stamp, .dk = .strip, .r = 3.6, .h = 1.05, .dur = 1.45, .col = .d, .a = 0.72, .add = 0, .height = 0.05 },
+                .{ .when_variant = 0, .what = .stamp, .at = 0.01, .r = 2.8, .dur = 1.25, .tex = "starfall_crater", .col = .d, .col2 = .b, .k = 1.10, .a = 0.72, .add = 0, .toon = true, .ramp = .mark },
+                .{ .when_variant = 0, .what = .fissure, .at = 0.02, .r = 3.6, .h = 1.2, .dur = 1.20, .col = .b, .k = 1.18, .a = 0.88 },
+                .{ .when_variant = 0, .what = .shell, .shell_kind = .beam, .pt = .ground, .up = 0.4, .r = 1.05, .h = 4.6, .fwd = -1.4, .dur = 0.34, .tex = "meteor_trail", .mask = "targon_wind", .distort = true, .col = .b, .col2 = .a, .k = 1.24, .a = 0.88, .ink = true, .toon = true, .ramp = .strike, .shake = 0.45 },
+                .{ .when_variant = 0, .what = .shock, .at = 0.01, .r = 4.4, .dur = 0.40, .col = .b, .k = 1.20, .a = 0.84, .shake = 0.40 },
+                .{ .when_variant = 0, .what = .emit, .at = 0.02, .pk = .flame, .radial = true, .count = 18, .ring_r = 1.6, .speed = .{ 3.8, 7.8 }, .up_vel = 2.5, .grav = 3.8, .s0 = 0.30, .s1 = 0.10, .tex = "ember_puff", .col = .b, .col2 = .a, .k = 1.20, .a = 0.88, .ramp = .ember },
+                .{ .when_variant = 0, .what = .emit, .at = 0.03, .pk = .star, .radial = true, .count = 14, .ring_r = 1.8, .speed = .{ 4.0, 8.0 }, .jitter = 0.4, .s0 = 0.20, .s1 = 0.07, .tex = "mortal_spark", .col = .a, .col2 = .b, .k = 1.18, .a = 0.86 },
+                .{ .when_variant = 0, .what = .emit, .at = 0.04, .pk = .smoke, .radial = true, .count = 10, .ring_r = 1.4, .speed = .{ 2.0, 4.2 }, .up_vel = 1.2, .s0 = 0.36, .s1 = 0.72, .tex = "targon_dust", .col = .d, .col2 = .b, .a = 0.42, .add = 0, .ramp = .smoke },
+                .{ .when_variant = 0, .what = .light, .r = 8.5, .dur = 0.50, .col = .b, .k = 1.30 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.90, .dur = 0.20, .tex = "spear_hit", .col = .b, .col2 = .c, .k = 1.18, .a = 0.84, .toon = true, .ramp = .strike },
+            },
+        },
+    },
+    .hit = .{ .tex = "spear_hit", .slash_tex = "spear_flurry", .scale = 1.14, .toon = true, .col = .a },
+}

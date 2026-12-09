@@ -21,13 +21,14 @@ void main() {
     float t = v_extra.z, seed = v_extra.w, time = frame.sun.w;
     float a = 0.0, hot = 0.0;
     int kind = int(v_shape.x + 0.5);
-    float edge = smoothstep(1.0, 0.98, r);
+    float edge = 1.0 - smoothstep(0.98, 1.0, r);
     if (v_shape.w > 0.5) {    // procedural texture layer w - 1; param = turns over life; draws in, then dissolves
         float sp = v_shape.z * t * 6.2831853, cs = cos(sp), sn = sin(sp);
         vec2 q = vec2(v_uv.x * cs - v_uv.y * sn, v_uv.x * sn + v_uv.y * cs);
-        vec4 s = vfxMask(vfxSample(vec4(v_shape.w - 1.0, 1.0, 0.0, -0.22), q * 0.5 + 0.5, seed * 0.1, t, time), v_tex2, v_uv * 0.5 + 0.5, seed * 0.1, time);
+        vec2 duv = vfxWarp(q * 0.5 + 0.5, v_tex2, seed * 0.1, time);
+        vec4 s = vfxMask(vfxSample(vec4(v_shape.w - 1.0, 1.0, 0.0, -0.22), duv, seed * 0.1, t, time), v_tex2, v_uv * 0.5 + 0.5, seed * 0.1, time);
         a = s.r * edge;
-        hot = s.g * s.r * 0.6;
+        hot = s.g * s.r * 0.6 * edge;
     } else if (kind == 0) {          // ring
         float w = v_shape.z / v_half.x;
         a = smoothstep(1.0, 1.0 - px * 1.5, r) * smoothstep(1.0 - w - px * 1.5, 1.0 - w, r);
@@ -118,6 +119,31 @@ void main() {
             a = (in_ + 0.20 * smoothstep(w * 2.6 + 0.04, 0.0, d0)) * run * smoothstep(1.0, 0.0, t + x * 0.25);
             hot = in_ * run * smoothstep(0.22, 0.0, t) * 0.6;
         }
+    } else if (kind == 14) {  // smooth curved crescent/arc band: param = half_ang, seed = r_in/r_out, t = fill sweep
+        float r_in = clamp(seed, 0.10, 0.96);
+        float aa_r = max(px * 1.6, 0.008);
+        float in_r = smoothstep(1.0, 1.0 - aa_r, r) * smoothstep(r_in - aa_r, r_in, r);
+        float aa_a = max(px / max(r, 0.15), 0.015);
+        float in_a = smoothstep(v_shape.z + aa_a, v_shape.z - aa_a, abs(ang));
+        float mask = in_r * in_a;
+        float bw = clamp(0.06 / max(v_half.x, 0.5), 0.012, 0.06);
+        float b_rad = max(smoothstep(bw + aa_r, bw * 0.25, abs(r - 1.0 + bw * 0.5)), smoothstep(bw + aa_r, bw * 0.25, abs(r - r_in - bw * 0.5)));
+        float b_cap = smoothstep(bw / max(r, 0.2) + aa_a, bw * 0.25 / max(r, 0.2), abs(abs(ang) - v_shape.z));
+        float border = max(b_rad, b_cap) * mask;
+        float fill_r = mix(r_in, 1.0, clamp(t, 0.0, 1.0));
+        float fill_b = smoothstep(fill_r + aa_r * 1.5, fill_r - aa_r * 1.5, r) * mask;
+        a = max(mask * 0.28, max(fill_b * 0.44, border * 0.96));
+        hot = border * 0.45;
+    } else if (kind == 15) {  // clockwise radial pie sweep: param = frac 0..1, seed > 0.5 draws rotating hand
+        float frac = clamp(v_shape.z, 0.0, 1.0);
+        float cw = mod(1.5707963 - ang, TAU) / TAU;
+        float in_pie = step(cw, frac) * smoothstep(1.0, 0.96, r) * smoothstep(0.0, 0.08, r);
+        float rim = smoothstep(0.06, 0.0, abs(r - 0.96)) * smoothstep(1.0, 0.96, r);
+        float edge_ang = abs(cw - frac) * TAU * max(r, 0.15);
+        float hand = (seed > 0.5 ? smoothstep(0.055, 0.012, edge_ang) * step(r, 0.96) : 0.0);
+        float lead = smoothstep(0.10, 0.0, abs(cw - frac) * TAU * max(r, 0.2)) * smoothstep(1.0, 0.95, r);
+        a = max(in_pie * (0.38 + 0.34 * r), max(rim * 0.85, max(hand * 1.15, lead * 0.72))) * step(0.001, frac);
+        hot = max(hand * 0.9, max(rim * 0.35, lead * 0.45)) * step(0.001, frac);
     } else {                  // energy trail along +x, head at x=1; timed trails (t>0) shrink from tail to tip
         float n = fbm(vec2(v_uv.x * 4.0 - time * 7.0, v_uv.y * 2.0 + seed));
         float fade = (1.0 - t) * (1.0 - t);

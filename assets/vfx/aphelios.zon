@@ -1,0 +1,292 @@
+.{
+    .primary = .sky,
+    .accent = .amethyst,
+    .textures = .{
+        .{ .name = "lunari_sigil", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.26, .radius = 0.86, .thick = 0.28, .lead = 0.68, .fibres = 14, .hollow = 0.42 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.18, .outer = 0.86, .halo = 0.50 } }, .op = .add, .weight = 0.54 },
+            .{ .prim = .{ .ring = .{ .r = 0.92, .w = 0.040, .breaks = 0.18, .ticks = 10, .tick_len = 0.12 } }, .op = .max, .weight = 0.80 },
+        } },
+        .{ .name = "calibrum_bolt", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.34, .head = 0.14, .tail = 1.55, .fibres = 10, .ragged = 0.08 } } },
+            .{ .prim = .{ .crescent = .{ .span = 0.88, .radius = 0.72, .thick = 0.24, .lead = 0.50, .fibres = 10, .hollow = 0.25 } }, .op = .add, .rot = -1.5708, .ox = 0.15, .scale = 0.65, .weight = 0.68 },
+            .{ .prim = .{ .glow = .{ .power = 2.4, .breakup = 0.08, .wisps = 3, .squash = 1.8 } }, .op = .add, .ox = 0.45, .scale = 0.42, .weight = 0.55 },
+        } },
+        .{ .name = "calibrum_mark", .toon = true, .layers = .{
+            .{ .prim = .{ .void_eye = .{ .size = 0.86, .pupil_w = 0.09, .lashes = 0, .iris = 0.26 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.6, .breakup = 0.10, .wisps = 4, .squash = 1.5 } }, .op = .add, .scale = 0.75, .weight = 0.48 },
+        } },
+        .{ .name = "severum_arc", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.38, .radius = 0.86, .thick = 0.22, .lead = 0.76, .teeth = 0.08, .fibres = 12, .hollow = 0.28 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.18, .radius = 0.76, .thick = 0.14, .lead = 0.70, .fibres = 8, .trail = 0.45 } }, .op = .add, .scale = 0.86, .weight = 0.46 },
+        } },
+        .{ .name = "gravitum_orb", .toon = true, .layers = .{
+            .{ .prim = .{ .void_eye = .{ .size = 0.78, .pupil_w = 0.10, .lashes = 8, .iris = 0.30 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.048, .breaks = 0.22, .ticks = 8, .tick_len = 0.12 } }, .op = .max, .weight = 0.80 },
+        } },
+        .{ .name = "infernum_wave", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.036, .streaks = 14, .base = 0.62, .film = 0.20 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.28, .radius = 0.84, .thick = 0.32, .fibres = 14 } }, .op = .add, .weight = 0.54 },
+        } },
+        .{ .name = "chakram_disc", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .shuriken = .{ .blades = 5, .spin_blur = 0.36, .bore = 0.20, .span = 0.88 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.18, .radius = 0.88, .thick = 0.28 } }, .op = .add, .weight = 0.54 },
+        } },
+        .{ .name = "vigil_seal", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.48, .radius = 0.90, .thick = 0.26, .lead = 0.72, .fibres = 16, .hollow = 0.44 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 6, .inner = 0.20, .outer = 0.90, .halo = 0.56 } }, .op = .add, .weight = 0.56 },
+            .{ .prim = .{ .ring = .{ .r = 0.94, .w = 0.048, .breaks = 0.16, .ticks = 12, .tick_len = 0.14, .inner = 0.50 } }, .op = .max, .weight = 0.84 },
+        } },
+        .{ .name = "vigil_wave", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.42, .radius = 0.88, .thick = 0.34, .lead = 0.50, .fibres = 12, .hollow = 0.20, .trail = 0.70 } }, .rot = -1.5708 },
+            .{ .prim = .{ .glow = .{ .power = 2.0, .breakup = 0.10, .wisps = 4, .squash = 1.1 } }, .op = .add, .ox = 0.12, .scale = 0.80, .weight = 0.65 },
+        } },
+        .{ .name = "vigil_mist", .toon = true, .layers = .{
+            .{ .prim = .{ .glow = .{ .power = 1.9, .breakup = 0.14, .wisps = 5, .squash = 1.0 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.032, .breaks = 0.10, .ticks = 0, .brush = 0.15 } }, .op = .max, .weight = 0.72 },
+        } },
+        .{ .name = "lunar_spark", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.18, .outer = 0.88, .halo = 0.42 } } },
+        } },
+        .{ .name = "lunar_mist", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.58, .warp = 0.64, .lumps = 4, .thin = 0.64, .rise = 0.28 } } },
+        } },
+        .{ .name = "lunar_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 6, .ny = 4, .sharp = 2.4, .width = 0.06 } } },
+        } },
+        .{ .name = "moon_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.12, .radius = 0.84, .thick = 0.28, .fibres = 14 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.92, .short = 0.42, .width = 0.08, .core = 0.26 } }, .op = .add, .weight = 0.56 },
+        } },
+    },
+    .signature = .{
+        .{ .dyn_u_idx = 0, .dyn_u_val = 4, .min_stacks = 1, .pt = .chest, .tex = "chakram_disc", .count = 1, .orbit_r = 0.92, .up = 0.35, .speed = 3.2, .size = 0.34, .spin = 12.0, .col = .c, .shell_kind = .flat_quad, .shell_r = 0.34, .toon = true },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 4, .min_stacks = 2, .pt = .chest, .tex = "chakram_disc", .count = 1, .orbit_r = 1.06, .up = 0.46, .speed = -2.8, .size = 0.32, .spin = -12.0, .col = .a, .shell_kind = .flat_quad, .shell_r = 0.32, .toon = true },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 4, .min_stacks = 3, .pt = .chest, .tex = "chakram_disc", .count = 1, .orbit_r = 1.16, .up = 0.26, .speed = 3.7, .size = 0.32, .spin = 14.0, .col = .c, .shell_kind = .flat_quad, .shell_r = 0.32, .toon = true },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 4, .min_stacks = 4, .pt = .chest, .tex = "chakram_disc", .count = 1, .orbit_r = 0.86, .up = 0.54, .speed = -3.5, .size = 0.30, .spin = -14.0, .col = .a, .shell_kind = .flat_quad, .shell_r = 0.30, .toon = true },
+    },
+    .live_vfx = .{
+        // Calibrum passive range ring (6.5m subtle teal ring matching W.webm)
+        .{ .dyn_u_idx = 0, .dyn_u_val = 0, .pt = .ground, .decal_kind = .ring, .r = 6.5, .h = 0.04, .pal = .sky, .k = 0.85, .a = 0.15 },
+        // R Moonlight Vigil windup levitation + soft rising lunar mist aura
+        .{ .when_dyn_f_pos = 8, .surf_y = 0.90, .body_glow = 1.40, .pt = .chest, .r = 0.90, .emit_pk = .glow, .emit_rate = 14, .emit_size = 0.22, .emit_speed = 1.2, .emit_up = 1.4, .emit_life = .{ 0.22, 0.40 }, .tex = "lunar_mist", .pal = .sky, .pal2 = .moon, .k = 1.24, .a = 0.65, .toon = true },
+        // Severum Q (Onslaught) moving 5.5m range ring + spinning crimson crescent ring
+        .{ .when_dyn_f_pos = 2, .pt = .ground, .decal_kind = .ring, .r = 5.5, .h = 0.06, .pal = .rose, .k = 1.16, .a = 0.65 },
+        .{ .when_dyn_f_pos = 2, .pt = .chest, .body_glow = 0.85, .shell_kind = .ring_band, .r = 1.25, .h = 0.46, .tilt = 0.18, .spin = 10.0, .tex = "severum_arc", .pal = .rose, .pal2 = .blood, .k = 1.24, .a = 0.88, .toon = true },
+        // Calibrum Mark on marked enemies: compact golden eye mark overhead + subtle teal ground ring
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 1.0, .pt = .head, .up = 0.50, .tex = "calibrum_mark", .r = 0.44, .fixed_rot = 0.0, .pal = .gold, .pal2 = .ember, .k = 1.38, .a = 0.96, .toon = true },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 1.0, .pt = .ground, .decal_kind = .ring, .r = 0.85, .h = 0.06, .pal = .spectral, .k = 1.15, .a = 0.72 },
+        // Gravitum Q root mark on rooted enemies
+        .{ .on_marked_enemies = true, .when_buff = .root, .pt = .ground, .decal_kind = .disc, .tex = "gravitum_orb", .r = 1.05, .spin = 1.4, .pal = .violet, .pal2 = .magenta, .k = 1.24, .a = 0.86, .toon = true },
+    },
+    .summons = .{
+        .{ .tag = 10, .body = .turret, .scale = 0.85, .pal = .spectral, .pal2 = .sky, .ring_r = 0.75, .up = 0.25, .tex = "lunari_sigil", .shell_kind = .ring_band, .r = 0.65, .h = 0.20, .spin = 2.0, .toon = true, .emit_pk = .star, .emit_tex = "lunar_spark", .emit_rate = 6, .emit_size = 0.12 },
+        .{ .tag = 11, .body = .turret, .scale = 0.85, .pal = .rose, .pal2 = .blood, .ring_r = 0.75, .up = 0.25, .tex = "lunari_sigil", .shell_kind = .ring_band, .r = 0.65, .h = 0.20, .spin = 2.0, .toon = true, .emit_pk = .spark, .emit_tex = "lunar_spark", .emit_rate = 6, .emit_size = 0.12 },
+        .{ .tag = 12, .body = .turret, .scale = 0.85, .pal = .violet, .pal2 = .magenta, .ring_r = 0.75, .up = 0.25, .tex = "gravitum_orb", .shell_kind = .ring_band, .r = 0.65, .h = 0.20, .spin = 2.0, .toon = true, .emit_pk = .glow, .emit_tex = "lunar_spark", .emit_rate = 6, .emit_size = 0.12 },
+        .{ .tag = 13, .body = .turret, .scale = 0.85, .pal = .ice, .pal2 = .flame, .ring_r = 0.75, .up = 0.25, .tex = "infernum_wave", .shell_kind = .ring_band, .r = 0.65, .h = 0.20, .spin = 2.0, .toon = true, .emit_pk = .flame, .emit_tex = "lunar_spark", .emit_rate = 6, .emit_size = 0.12 },
+        .{ .tag = 14, .body = .turret, .scale = 0.85, .pal = .moon, .pal2 = .sky, .ring_r = 0.75, .up = 0.25, .tex = "chakram_disc", .shell_kind = .ring_band, .r = 0.65, .h = 0.20, .spin = 2.4, .toon = true, .emit_pk = .star, .emit_tex = "lunar_spark", .emit_rate = 6, .emit_size = 0.12 },
+    },
+    .skills = .{
+        // Q: 5-weapon Moonlight Q + Basic Attack weapon projectiles
+        .{
+            .cast = .{
+                // Variant 1: Calibrum Moonshot 0.40s windup muzzle glint
+                .{ .when_variant = 1, .what = .sprite, .pt = .grip, .fwd = 0.48, .r = 0.50, .dur = 0.38, .tex = "calibrum_bolt", .pal = .spectral, .pal2 = .moon, .k = 1.32, .a = 0.94, .toon = true },
+                .{ .when_variant = 1, .what = .halo, .pt = .grip, .fwd = 0.48, .r = 0.65, .dur = 0.36, .pal = .spectral, .k = 1.24 },
+                .{ .when_variant = 1, .what = .light, .pt = .grip, .r = 3.8, .dur = 0.36, .pal = .spectral, .k = 1.18 },
+                // Variant 2: Severum Onslaught cast flash
+                .{ .when_variant = 2, .what = .sprite, .pt = .grip, .r = 0.46, .dur = 0.16, .tex = "severum_arc", .pal = .rose, .pal2 = .blood, .k = 1.22, .a = 0.88, .toon = true },
+                // Variant 3: Gravitum Binding Eclipse 0.25s windup void charge
+                .{ .when_variant = 3, .what = .sprite, .pt = .grip, .r = 0.62, .dur = 0.25, .tex = "gravitum_orb", .pal = .violet, .pal2 = .magenta, .k = 1.24, .a = 0.92, .toon = true },
+                .{ .when_variant = 3, .what = .halo, .pt = .grip, .r = 0.74, .dur = 0.24, .pal = .violet, .k = 1.18 },
+                // Variant 4: Infernum Duskwave 0.40s windup charge
+                .{ .when_variant = 4, .what = .sprite, .pt = .grip, .r = 0.62, .dur = 0.38, .tex = "infernum_wave", .pal = .ice, .pal2 = .flame, .k = 1.24, .a = 0.90, .toon = true },
+                .{ .when_variant = 4, .what = .halo, .pt = .grip, .r = 0.72, .dur = 0.36, .pal = .ice, .k = 1.18 },
+                // Variant 5: Crescendum Sentry 0.25s windup
+                .{ .when_variant = 5, .what = .sprite, .pt = .grip, .r = 0.54, .dur = 0.24, .tex = "chakram_disc", .pal = .moon, .pal2 = .sky, .k = 1.20, .a = 0.88, .toon = true },
+            },
+            .release = .{},
+            .proj = .{ .tex = "calibrum_bolt", .shell_kind = .flat_quad, .fly_h = 0.90, .r = 1.05, .h = 0.38, .spin = 0.0, .ink = false, .toon = true, .distort = false, .pal = .spectral, .pal2 = .moon, .k = 1.34, .a = 0.96, .trail_w = 0.36, .trail_l = 2.6, .trail_pal = .spectral, .emit_pk = .glow, .emit_tex = "lunar_mist", .emit_size = 0.12 },
+            .proj_variants = .{
+                // Variant 1: Calibrum sleek teal-aqua sniper bolt
+                .{ .tex = "calibrum_bolt", .shell_kind = .flat_quad, .fly_h = 0.90, .r = 1.05, .h = 0.38, .spin = 0.0, .ink = false, .toon = true, .distort = false, .pal = .spectral, .pal2 = .moon, .k = 1.34, .a = 0.96, .trail_w = 0.36, .trail_l = 2.6, .trail_pal = .spectral, .emit_pk = .glow, .emit_tex = "lunar_mist", .emit_size = 0.12 },
+                // Variant 2: Severum crimson-rose crescent bolt
+                .{ .tex = "severum_arc", .mask = "lunar_mask", .shell_kind = .beam, .r = 0.24, .h = 1.2, .spin = 6.0, .ink = true, .toon = true, .pal = .rose, .pal2 = .blood, .k = 1.26, .a = 0.94, .trail_w = 0.28, .trail_l = 1.6, .trail_pal = .rose, .emit_pk = .spark, .emit_tex = "lunar_spark" },
+                // Variant 3: Gravitum dark-violet void orb
+                .{ .tex = "gravitum_orb", .mask = "lunar_mask", .shell_kind = .sphere, .r = 0.42, .spin = 3.4, .ink = true, .dark_core = true, .toon = true, .distort = true, .pal = .violet, .pal2 = .shadow, .k = 1.24, .a = 0.94, .trail_w = 0.32, .trail_l = 1.5, .trail_pal = .violet, .emit_pk = .glow, .emit_tex = "lunar_mist" },
+                // Variant 4: Infernum lunar flame bolt
+                .{ .tex = "infernum_wave", .mask = "lunar_mask", .shell_kind = .beam, .r = 0.34, .h = 1.45, .spin = 4.0, .ink = true, .toon = true, .distort = true, .pal = .ice, .pal2 = .flame, .k = 1.26, .a = 0.94, .trail_w = 0.36, .trail_l = 1.8, .trail_pal = .ice, .emit_pk = .flame, .emit_tex = "lunar_spark" },
+                // Variant 5: Crescendum spinning white-cyan chakram
+                .{ .tex = "chakram_disc", .shell_kind = .flat_quad, .fly_h = 0.95, .r = 0.54, .h = 0.54, .spin = 18.0, .ink = true, .toon = true, .pal = .moon, .pal2 = .sky, .k = 1.26, .a = 0.94, .trail_w = 0.20, .trail_l = 1.1, .trail_pal = .moon, .emit_pk = .star, .emit_tex = "lunar_spark" },
+            },
+            .tether = .{ .tex = "gravitum_orb", .mask = "lunar_mask", .pal = .violet, .pal2 = .shadow, .k = 1.24, .r = 0.20, .dark_core = true, .endpoint_rings = true, .src_pt = .grip, .dst_y = 1.0, .toon = true, .distort = true, .emit_tex = "lunar_spark" },
+            .area = .{
+                // Variant 1: Calibrum Moonshot / Mark consume teal crescent star impact (anchored at impact p, not caster chest!)
+                .{ .when_variant = 1, .what = .sprite, .pt = .ground, .up = 1.05, .r = 0.90, .dur = 0.24, .tex = "moon_hit", .pal = .spectral, .pal2 = .moon, .k = 1.32, .a = 0.94, .toon = true },
+                .{ .when_variant = 1, .what = .shock, .r = 1.45, .dur = 0.26, .pal = .spectral, .k = 1.22 },
+                .{ .when_variant = 1, .what = .emit, .pk = .glow, .pt = .ground, .up = 1.05, .count = 8, .jitter = 0.32, .speed = .{ 2.4, 5.2 }, .s0 = 0.18, .s1 = 0.05, .tex = "lunar_mist", .pal = .spectral, .pal2 = .moon, .k = 1.26 },
+                // Variant 2: Severum Onslaught start slash
+                .{ .when_variant = 2, .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.45, .h = 0.44, .half = 2.0, .dur = 0.26, .tex = "severum_arc", .mask = "lunar_mask", .distort = true, .ink = true, .toon = true, .pal = .rose, .pal2 = .blood, .k = 1.24, .a = 0.90, .ramp = .strike },
+                .{ .when_variant = 2, .what = .emit, .pk = .spark, .pt = .chest, .count = 10, .jitter = 0.45, .speed = .{ 2.6, 5.4 }, .s0 = 0.20, .s1 = 0.06, .tex = "lunar_spark", .pal = .rose, .pal2 = .blood, .k = 1.22 },
+                // Variant 3: Gravitum Binding Eclipse collapse + dark void root seal
+                .{ .when_variant = 3, .what = .emit, .pk = .glow, .radial = true, .inward = true, .swirl_tan = 0.85, .count = 10, .ring_r = 1.25, .speed = .{ 5.5, 6.8 }, .life = .{ 0.16, 0.24 }, .s0 = 0.28, .s1 = 0.14, .tex = "gravitum_orb", .pal = .violet, .pal2 = .magenta, .k = 1.28, .a = 0.92 },
+                .{ .when_variant = 3, .what = .shell, .shell_kind = .dome, .r = 1.20, .h = 1.45, .dur = 0.30, .tex = "gravitum_orb", .mask = "lunar_mask", .distort = true, .ink = true, .dark_core = true, .toon = true, .pal = .violet, .pal2 = .shadow, .k = 1.20, .a = 0.86 },
+                .{ .when_variant = 3, .what = .stamp, .at = 0.10, .dk = .disc, .r = 1.35, .dur = 0.90, .pal = .shadow, .a = 0.62, .add = 0, .height = 0.05 },
+                .{ .when_variant = 3, .what = .stamp, .at = 0.10, .r = 1.30, .dur = 0.92, .tex = "gravitum_orb", .pal = .violet, .pal2 = .magenta, .k = 1.22, .a = 0.88, .toon = true, .ramp = .mark },
+                .{ .when_variant = 3, .what = .shock, .at = 0.10, .r = 1.85, .dur = 0.30, .pal = .violet, .k = 1.22 },
+                .{ .when_variant = 3, .what = .emit, .at = 0.12, .pk = .smoke, .count = 8, .speed = .{ 1.2, 2.8 }, .s0 = 0.32, .s1 = 0.56, .add = 0, .tex = "lunar_mist", .pal = .violet, .pal2 = .shadow, .k = 0.95, .a = 0.66, .ramp = .smoke },
+                // Variant 4: Infernum Duskwave lunar flame cone wave
+                .{ .when_variant = 4, .what = .arc, .r = 5.4, .half = 0.55, .dur = 0.34, .pal = .ice, .pal2 = .flame, .k = 1.24, .a = 0.84, .height = 0.08, .ramp = .strike },
+                .{ .when_variant = 4, .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 3.8, .h = 0.68, .half = 0.58, .dur = 0.32, .tex = "infernum_wave", .mask = "lunar_mask", .distort = true, .ink = true, .toon = true, .pal = .ice, .pal2 = .flame, .k = 1.24, .a = 0.88, .ramp = .strike },
+                .{ .when_variant = 4, .what = .emit, .pk = .flame, .pt = .grip, .fwd = 1.2, .count = 16, .jitter = 0.55, .spread = 0.45, .speed = .{ 5.0, 9.5 }, .s0 = 0.28, .s1 = 0.10, .tex = "lunar_spark", .pal = .ice, .pal2 = .flame, .k = 1.26 },
+                // Variant 5: Crescendum Sentry deployment seal
+                .{ .when_variant = 5, .what = .stamp, .r = 1.10, .dur = 0.48, .tex = "lunari_sigil", .pal = .moon, .pal2 = .sky, .k = 1.18, .a = 0.82, .toon = true, .ramp = .mark },
+                .{ .when_variant = 5, .what = .shock, .r = 1.35, .dur = 0.26, .pal = .sky, .k = 1.18 },
+                .{ .when_variant = 5, .what = .emit, .pk = .star, .count = 10, .jitter = 0.4, .speed = .{ 2.0, 4.5 }, .s0 = 0.22, .s1 = 0.08, .tex = "chakram_disc", .pal = .moon, .pal2 = .sky, .k = 1.20 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.68, .dur = 0.20, .tex = "moon_hit", .col = .a, .col2 = .c, .k = 1.24, .a = 0.90, .toon = true },
+                .{ .what = .emit, .pk = .glow, .pt = .chest, .count = 6, .jitter = 0.25, .speed = .{ 2.0, 4.4 }, .s0 = 0.16, .s1 = 0.05, .tex = "lunar_mist", .col = .c, .col2 = .a, .k = 1.20 },
+            },
+        },
+        // W: Phase (武器切换) — crisp chest-level crescent weapon-swap arc + weapon glow per newly active mainhand
+        .{
+            .cast = .{},
+            .release = .{},
+            .area = .{
+                // Variant 1: Swapped to Calibrum (spectral/aqua)
+                .{ .when_variant = 1, .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.18, .h = 0.46, .tilt = 0.24, .dur = 0.34, .tex = "severum_arc", .ink = false, .toon = true, .pal = .spectral, .pal2 = .moon, .k = 1.32, .a = 0.94, .spin = 10.0, .ramp = .bloom },
+                .{ .when_variant = 1, .what = .sprite, .pt = .grip, .r = 0.48, .dur = 0.30, .tex = "calibrum_bolt", .pal = .spectral, .pal2 = .moon, .k = 1.32, .a = 0.94, .toon = true },
+                .{ .when_variant = 1, .what = .halo, .pt = .grip, .r = 0.78, .dur = 0.32, .pal = .spectral, .k = 1.32 },
+                // Variant 2: Swapped to Severum (rose/magenta)
+                .{ .when_variant = 2, .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.18, .h = 0.46, .tilt = 0.24, .dur = 0.34, .tex = "severum_arc", .ink = false, .toon = true, .pal = .rose, .pal2 = .moon, .k = 1.32, .a = 0.94, .spin = 10.0, .ramp = .bloom },
+                .{ .when_variant = 2, .what = .sprite, .pt = .grip, .r = 0.50, .dur = 0.30, .tex = "severum_arc", .pal = .rose, .pal2 = .moon, .k = 1.32, .a = 0.94, .toon = true },
+                .{ .when_variant = 2, .what = .halo, .pt = .grip, .r = 0.78, .dur = 0.32, .pal = .rose, .k = 1.32 },
+                // Variant 3: Swapped to Gravitum (violet/magenta)
+                .{ .when_variant = 3, .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.18, .h = 0.46, .tilt = 0.24, .dur = 0.34, .tex = "severum_arc", .ink = false, .toon = true, .pal = .violet, .pal2 = .magenta, .k = 1.32, .a = 0.94, .spin = 10.0, .ramp = .bloom },
+                .{ .when_variant = 3, .what = .sprite, .pt = .grip, .r = 0.50, .dur = 0.30, .tex = "gravitum_orb", .pal = .violet, .pal2 = .magenta, .k = 1.32, .a = 0.94, .toon = true },
+                .{ .when_variant = 3, .what = .halo, .pt = .grip, .r = 0.78, .dur = 0.32, .pal = .violet, .k = 1.32 },
+                // Variant 4: Swapped to Infernum (ice/flame)
+                .{ .when_variant = 4, .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.18, .h = 0.46, .tilt = 0.24, .dur = 0.34, .tex = "severum_arc", .ink = false, .toon = true, .pal = .ice, .pal2 = .flame, .k = 1.32, .a = 0.94, .spin = 10.0, .ramp = .bloom },
+                .{ .when_variant = 4, .what = .sprite, .pt = .grip, .r = 0.50, .dur = 0.30, .tex = "infernum_wave", .pal = .ice, .pal2 = .flame, .k = 1.32, .a = 0.94, .toon = true },
+                .{ .when_variant = 4, .what = .halo, .pt = .grip, .r = 0.78, .dur = 0.32, .pal = .ice, .k = 1.32 },
+                // Variant 5: Swapped to Crescendum (moon/aqua)
+                .{ .when_variant = 5, .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.18, .h = 0.46, .tilt = 0.24, .dur = 0.34, .tex = "severum_arc", .ink = false, .toon = true, .pal = .moon, .pal2 = .sky, .k = 1.32, .a = 0.94, .spin = 10.0, .ramp = .bloom },
+                .{ .when_variant = 5, .what = .sprite, .pt = .grip, .r = 0.50, .dur = 0.30, .tex = "chakram_disc", .pal = .moon, .pal2 = .sky, .k = 1.32, .a = 0.94, .toon = true },
+                .{ .when_variant = 5, .what = .halo, .pt = .grip, .r = 0.78, .dur = 0.32, .pal = .moon, .k = 1.32 },
+            },
+        },
+        // E: Weapon Queue Pulse
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.56, .dur = 0.24, .tex = "lunari_sigil", .col = .a, .col2 = .c, .k = 1.16, .a = 0.86, .toon = true },
+            },
+            .release = .{
+                .{ .what = .halo, .pt = .chest, .r = 1.15, .dur = 0.28, .col = .a, .k = 1.16 },
+                .{ .what = .emit, .pk = .star, .count = 8, .pt = .chest, .jitter = 0.4, .speed = .{ 2.0, 4.4 }, .s0 = 0.20, .s1 = 0.06, .tex = "lunar_spark", .col = .a, .col2 = .c, .k = 1.18 },
+            },
+        },
+        // R: Moonlight Vigil (清辉夜凝) — 0.60s levitation spotlight, wide weapon-tinted lunar wave, skyfall pillar + 16-bolt radial burst
+        .{
+            .cast = .{
+                // Variant 1: Calibrum R windup
+                .{ .when_variant = 1, .what = .stamp, .r = 1.55, .dur = 0.60, .tex = "vigil_mist", .pal = .spectral, .pal2 = .sky, .k = 1.20, .a = 0.72, .spin = 0.8, .toon = true },
+                .{ .when_variant = 1, .what = .shell, .shell_kind = .pillar, .r = 0.82, .h = 3.0, .dur = 0.58, .tex = "vigil_mist", .toon = true, .pal = .spectral, .pal2 = .moon, .k = 1.18, .a = 0.46 },
+                .{ .when_variant = 1, .what = .halo, .pt = .chest, .r = 1.35, .dur = 0.56, .pal = .spectral, .k = 1.22 },
+                .{ .when_variant = 1, .what = .light, .pt = .ground, .up = 1.2, .r = 6.2, .dur = 0.58, .pal = .spectral, .k = 1.25 },
+                // Variant 2: Severum R windup
+                .{ .when_variant = 2, .what = .stamp, .r = 1.55, .dur = 0.60, .tex = "vigil_mist", .pal = .rose, .pal2 = .blood, .k = 1.20, .a = 0.72, .spin = 0.8, .toon = true },
+                .{ .when_variant = 2, .what = .shell, .shell_kind = .pillar, .r = 0.82, .h = 3.0, .dur = 0.58, .tex = "vigil_mist", .toon = true, .pal = .rose, .pal2 = .moon, .k = 1.18, .a = 0.46 },
+                .{ .when_variant = 2, .what = .halo, .pt = .chest, .r = 1.35, .dur = 0.56, .pal = .rose, .k = 1.22 },
+                .{ .when_variant = 2, .what = .light, .pt = .ground, .up = 1.2, .r = 6.2, .dur = 0.58, .pal = .rose, .k = 1.25 },
+                // Variant 3: Gravitum R windup
+                .{ .when_variant = 3, .what = .stamp, .r = 1.55, .dur = 0.60, .tex = "vigil_mist", .pal = .violet, .pal2 = .ice, .k = 1.20, .a = 0.72, .spin = 0.8, .toon = true },
+                .{ .when_variant = 3, .what = .shell, .shell_kind = .pillar, .r = 0.82, .h = 3.0, .dur = 0.58, .tex = "vigil_mist", .toon = true, .pal = .violet, .pal2 = .moon, .k = 1.18, .a = 0.46 },
+                .{ .when_variant = 3, .what = .halo, .pt = .chest, .r = 1.35, .dur = 0.56, .pal = .violet, .k = 1.22 },
+                .{ .when_variant = 3, .what = .light, .pt = .ground, .up = 1.2, .r = 6.2, .dur = 0.58, .pal = .violet, .k = 1.25 },
+                // Variant 4: Infernum R windup
+                .{ .when_variant = 4, .what = .stamp, .r = 1.55, .dur = 0.60, .tex = "vigil_mist", .pal = .ice, .pal2 = .flame, .k = 1.20, .a = 0.72, .spin = 0.8, .toon = true },
+                .{ .when_variant = 4, .what = .shell, .shell_kind = .pillar, .r = 0.82, .h = 3.0, .dur = 0.58, .tex = "vigil_mist", .toon = true, .pal = .ice, .pal2 = .moon, .k = 1.18, .a = 0.46 },
+                .{ .when_variant = 4, .what = .halo, .pt = .chest, .r = 1.35, .dur = 0.56, .pal = .ice, .k = 1.22 },
+                .{ .when_variant = 4, .what = .light, .pt = .ground, .up = 1.2, .r = 6.2, .dur = 0.58, .pal = .ice, .k = 1.25 },
+                // Variant 5: Crescendum R windup
+                .{ .when_variant = 5, .what = .stamp, .r = 1.55, .dur = 0.60, .tex = "vigil_mist", .pal = .moon, .pal2 = .sky, .k = 1.20, .a = 0.72, .spin = 0.8, .toon = true },
+                .{ .when_variant = 5, .what = .shell, .shell_kind = .pillar, .r = 0.82, .h = 3.0, .dur = 0.58, .tex = "vigil_mist", .toon = true, .pal = .moon, .pal2 = .sky, .k = 1.18, .a = 0.46 },
+                .{ .when_variant = 5, .what = .halo, .pt = .chest, .r = 1.35, .dur = 0.56, .pal = .moon, .k = 1.22 },
+                .{ .when_variant = 5, .what = .light, .pt = .ground, .up = 1.2, .r = 6.2, .dur = 0.58, .pal = .moon, .k = 1.25 },
+            },
+            .release = .{
+                .{ .when_variant = 1, .what = .halo, .pt = .chest, .r = 1.55, .dur = 0.22, .pal = .spectral, .k = 1.24 },
+                .{ .when_variant = 2, .what = .halo, .pt = .chest, .r = 1.55, .dur = 0.22, .pal = .rose, .k = 1.24 },
+                .{ .when_variant = 3, .what = .halo, .pt = .chest, .r = 1.55, .dur = 0.22, .pal = .violet, .k = 1.24 },
+                .{ .when_variant = 4, .what = .halo, .pt = .chest, .r = 1.55, .dur = 0.22, .pal = .ice, .k = 1.24 },
+                .{ .when_variant = 5, .what = .halo, .pt = .chest, .r = 1.55, .dur = 0.22, .pal = .moon, .k = 1.24 },
+            },
+            .proj = .{ .tex = "vigil_wave", .shell_kind = .flat_quad, .fly_h = 0.78, .r = 1.55, .h = 1.65, .spin = 0.0, .ink = false, .toon = true, .distort = false, .pal = .spectral, .pal2 = .moon, .k = 1.34, .a = 0.96, .trail_w = 1.45, .trail_l = 3.6, .trail_pal = .spectral, .emit_pk = .glow, .emit_tex = "lunar_mist", .emit_count = 1, .emit_size = 0.22, .emit_span = 0.55 },
+            .proj_variants = .{
+                // Variant 1: Calibrum Moonlight Vigil wave
+                .{ .tex = "vigil_wave", .shell_kind = .flat_quad, .fly_h = 0.78, .r = 1.55, .h = 1.65, .spin = 0.0, .ink = false, .toon = true, .distort = false, .pal = .spectral, .pal2 = .moon, .k = 1.34, .a = 0.96, .trail_w = 1.45, .trail_l = 3.6, .trail_pal = .spectral, .emit_pk = .glow, .emit_tex = "lunar_mist", .emit_count = 1, .emit_size = 0.22, .emit_span = 0.55 },
+                // Variant 2: Severum Moonlight Vigil wave
+                .{ .tex = "vigil_wave", .shell_kind = .flat_quad, .fly_h = 0.78, .r = 1.55, .h = 1.65, .spin = 0.0, .ink = false, .toon = true, .distort = false, .pal = .rose, .pal2 = .moon, .k = 1.34, .a = 0.96, .trail_w = 1.45, .trail_l = 3.6, .trail_pal = .rose, .emit_pk = .glow, .emit_tex = "lunar_mist", .emit_count = 1, .emit_size = 0.22, .emit_span = 0.55 },
+                // Variant 3: Gravitum Moonlight Vigil wave
+                .{ .tex = "vigil_wave", .shell_kind = .flat_quad, .fly_h = 0.78, .r = 1.55, .h = 1.65, .spin = 0.0, .ink = false, .toon = true, .distort = false, .pal = .violet, .pal2 = .ice, .k = 1.34, .a = 0.96, .trail_w = 1.45, .trail_l = 3.6, .trail_pal = .violet, .emit_pk = .glow, .emit_tex = "lunar_mist", .emit_count = 1, .emit_size = 0.22, .emit_span = 0.55 },
+                // Variant 4: Infernum Moonlight Vigil wave
+                .{ .tex = "vigil_wave", .shell_kind = .flat_quad, .fly_h = 0.78, .r = 1.55, .h = 1.65, .spin = 0.0, .ink = false, .toon = true, .distort = false, .pal = .ice, .pal2 = .flame, .k = 1.34, .a = 0.96, .trail_w = 1.45, .trail_l = 3.6, .trail_pal = .ice, .emit_pk = .glow, .emit_tex = "lunar_mist", .emit_count = 1, .emit_size = 0.22, .emit_span = 0.55 },
+                // Variant 5: Crescendum Moonlight Vigil wave
+                .{ .tex = "vigil_wave", .shell_kind = .flat_quad, .fly_h = 0.78, .r = 1.55, .h = 1.65, .spin = 0.0, .ink = false, .toon = true, .distort = false, .pal = .moon, .pal2 = .sky, .k = 1.34, .a = 0.96, .trail_w = 1.45, .trail_l = 3.6, .trail_pal = .moon, .emit_pk = .glow, .emit_tex = "lunar_mist", .emit_count = 1, .emit_size = 0.22, .emit_span = 0.55 },
+            },
+            .area = .{
+                // Variant 1: Calibrum R detonation + skyfall beam + 16-bolt radial moonlight burst
+                .{ .when_variant = 1, .what = .stamp, .dk = .disc, .r = 0.90, .r_mul = 0.70, .dur = 0.52, .pal = .shadow, .a = 0.34, .add = 0, .height = 0.05 },
+                .{ .when_variant = 1, .what = .stamp, .at = 0.02, .r = 0.85, .r_mul = 0.72, .dur = 0.56, .tex = "vigil_mist", .pal = .spectral, .pal2 = .sky, .k = 1.15, .a = 0.50, .toon = true, .spin = 0.6, .ramp = .mark },
+                .{ .when_variant = 1, .what = .shell, .at = 0.02, .shell_kind = .pillar, .r = 0.90, .r_mul = 0.42, .h = 4.6, .dur = 0.38, .tex = "vigil_mist", .ink = false, .toon = true, .pal = .spectral, .pal2 = .moon, .k = 1.28, .a = 0.80 },
+                .{ .when_variant = 1, .what = .halo, .at = 0.02, .pt = .ground, .up = 0.90, .r = 2.0, .dur = 0.28, .pal = .spectral, .k = 1.30 },
+                .{ .when_variant = 1, .what = .shock, .at = 0.04, .r = 3.6, .dur = 0.36, .pal = .spectral, .k = 1.24, .a = 0.86, .shake = 0.32 },
+                .{ .when_variant = 1, .what = .emit, .at = 0.08, .pk = .spark, .radial = true, .count = 16, .ring_r = 0.55, .speed = .{ 8.6, 9.4 }, .spread = 0.0, .drag = 1.8, .life = .{ 0.40, 0.46 }, .s0 = 0.44, .s1 = 0.22, .stretch = 0.14, .tex = "calibrum_bolt", .pal = .spectral, .pal2 = .moon, .k = 1.38, .a = 0.96 },
+                .{ .when_variant = 1, .what = .emit, .at = 0.08, .pk = .glow, .radial = true, .count = 16, .ring_r = 0.65, .speed = .{ 8.6, 9.4 }, .spread = 0.0, .drag = 1.8, .life = .{ 0.38, 0.44 }, .s0 = 0.24, .s1 = 0.08, .tex = "lunar_mist", .pal = .moon, .pal2 = .spectral, .k = 1.40, .a = 0.95 },
+                .{ .when_variant = 1, .what = .light, .pt = .ground, .up = 1.3, .r = 7.6, .dur = 0.48, .pal = .spectral, .k = 1.24 },
+                // Variant 2: Severum R detonation + 16-bolt radial moonlight burst
+                .{ .when_variant = 2, .what = .stamp, .dk = .disc, .r = 0.90, .r_mul = 0.70, .dur = 0.52, .pal = .shadow, .a = 0.34, .add = 0, .height = 0.05 },
+                .{ .when_variant = 2, .what = .stamp, .at = 0.02, .r = 0.85, .r_mul = 0.72, .dur = 0.56, .tex = "vigil_mist", .pal = .rose, .pal2 = .blood, .k = 1.15, .a = 0.50, .toon = true, .spin = 0.6, .ramp = .mark },
+                .{ .when_variant = 2, .what = .shell, .at = 0.02, .shell_kind = .pillar, .r = 0.90, .r_mul = 0.42, .h = 4.6, .dur = 0.38, .tex = "vigil_mist", .ink = false, .toon = true, .pal = .rose, .pal2 = .moon, .k = 1.28, .a = 0.80 },
+                .{ .when_variant = 2, .what = .halo, .at = 0.02, .pt = .ground, .up = 0.90, .r = 2.0, .dur = 0.28, .pal = .rose, .k = 1.30 },
+                .{ .when_variant = 2, .what = .shock, .at = 0.04, .r = 3.6, .dur = 0.36, .pal = .rose, .k = 1.24, .a = 0.86, .shake = 0.32 },
+                .{ .when_variant = 2, .what = .emit, .at = 0.08, .pk = .spark, .radial = true, .count = 16, .ring_r = 0.55, .speed = .{ 8.6, 9.4 }, .spread = 0.0, .drag = 1.8, .life = .{ 0.40, 0.46 }, .s0 = 0.44, .s1 = 0.22, .stretch = 0.14, .tex = "calibrum_bolt", .pal = .rose, .pal2 = .moon, .k = 1.38, .a = 0.96 },
+                .{ .when_variant = 2, .what = .emit, .at = 0.08, .pk = .glow, .radial = true, .count = 16, .ring_r = 0.65, .speed = .{ 8.6, 9.4 }, .spread = 0.0, .drag = 1.8, .life = .{ 0.38, 0.44 }, .s0 = 0.24, .s1 = 0.08, .tex = "lunar_mist", .pal = .moon, .pal2 = .rose, .k = 1.40, .a = 0.95 },
+                .{ .when_variant = 2, .what = .light, .pt = .ground, .up = 1.3, .r = 7.6, .dur = 0.48, .pal = .rose, .k = 1.24 },
+                // Variant 3: Gravitum R detonation + 16-bolt radial moonlight burst
+                .{ .when_variant = 3, .what = .stamp, .dk = .disc, .r = 0.90, .r_mul = 0.70, .dur = 0.52, .pal = .shadow, .a = 0.34, .add = 0, .height = 0.05 },
+                .{ .when_variant = 3, .what = .stamp, .at = 0.02, .r = 0.85, .r_mul = 0.72, .dur = 0.56, .tex = "vigil_mist", .pal = .violet, .pal2 = .ice, .k = 1.15, .a = 0.50, .toon = true, .spin = 0.6, .ramp = .mark },
+                .{ .when_variant = 3, .what = .shell, .at = 0.02, .shell_kind = .pillar, .r = 0.90, .r_mul = 0.42, .h = 4.6, .dur = 0.38, .tex = "vigil_mist", .ink = false, .toon = true, .pal = .violet, .pal2 = .ice, .k = 1.28, .a = 0.80 },
+                .{ .when_variant = 3, .what = .halo, .at = 0.02, .pt = .ground, .up = 0.90, .r = 2.0, .dur = 0.28, .pal = .violet, .k = 1.30 },
+                .{ .when_variant = 3, .what = .shock, .at = 0.04, .r = 3.6, .dur = 0.36, .pal = .violet, .k = 1.24, .a = 0.86, .shake = 0.32 },
+                .{ .when_variant = 3, .what = .emit, .at = 0.08, .pk = .spark, .radial = true, .count = 16, .ring_r = 0.55, .speed = .{ 8.6, 9.4 }, .spread = 0.0, .drag = 1.8, .life = .{ 0.40, 0.46 }, .s0 = 0.44, .s1 = 0.22, .stretch = 0.14, .tex = "calibrum_bolt", .pal = .violet, .pal2 = .ice, .k = 1.38, .a = 0.96 },
+                .{ .when_variant = 3, .what = .emit, .at = 0.08, .pk = .glow, .radial = true, .count = 16, .ring_r = 0.65, .speed = .{ 8.6, 9.4 }, .spread = 0.0, .drag = 1.8, .life = .{ 0.38, 0.44 }, .s0 = 0.24, .s1 = 0.08, .tex = "lunar_mist", .pal = .ice, .pal2 = .violet, .k = 1.40, .a = 0.95 },
+                .{ .when_variant = 3, .what = .light, .pt = .ground, .up = 1.3, .r = 7.6, .dur = 0.48, .pal = .violet, .k = 1.24 },
+                // Variant 4: Infernum R detonation + 16-bolt radial moonlight burst
+                .{ .when_variant = 4, .what = .stamp, .dk = .disc, .r = 0.90, .r_mul = 0.70, .dur = 0.52, .pal = .shadow, .a = 0.34, .add = 0, .height = 0.05 },
+                .{ .when_variant = 4, .what = .stamp, .at = 0.02, .r = 0.85, .r_mul = 0.72, .dur = 0.56, .tex = "vigil_mist", .pal = .ice, .pal2 = .flame, .k = 1.15, .a = 0.50, .toon = true, .spin = 0.6, .ramp = .mark },
+                .{ .when_variant = 4, .what = .shell, .at = 0.02, .shell_kind = .pillar, .r = 0.90, .r_mul = 0.42, .h = 4.6, .dur = 0.38, .tex = "vigil_mist", .ink = false, .toon = true, .pal = .ice, .pal2 = .flame, .k = 1.28, .a = 0.80 },
+                .{ .when_variant = 4, .what = .halo, .at = 0.02, .pt = .ground, .up = 0.90, .r = 2.0, .dur = 0.28, .pal = .ice, .k = 1.30 },
+                .{ .when_variant = 4, .what = .shock, .at = 0.04, .r = 3.6, .dur = 0.36, .pal = .ice, .k = 1.24, .a = 0.86, .shake = 0.32 },
+                .{ .when_variant = 4, .what = .emit, .at = 0.08, .pk = .spark, .radial = true, .count = 16, .ring_r = 0.55, .speed = .{ 8.6, 9.4 }, .spread = 0.0, .drag = 1.8, .life = .{ 0.40, 0.46 }, .s0 = 0.44, .s1 = 0.22, .stretch = 0.14, .tex = "calibrum_bolt", .pal = .ice, .pal2 = .flame, .k = 1.38, .a = 0.96 },
+                .{ .when_variant = 4, .what = .emit, .at = 0.08, .pk = .glow, .radial = true, .count = 16, .ring_r = 0.65, .speed = .{ 8.6, 9.4 }, .spread = 0.0, .drag = 1.8, .life = .{ 0.38, 0.44 }, .s0 = 0.24, .s1 = 0.08, .tex = "lunar_mist", .pal = .moon, .pal2 = .ice, .k = 1.40, .a = 0.95 },
+                .{ .when_variant = 4, .what = .light, .pt = .ground, .up = 1.3, .r = 7.6, .dur = 0.48, .pal = .ice, .k = 1.24 },
+                // Variant 5: Crescendum R detonation + 16-bolt radial moonlight burst
+                .{ .when_variant = 5, .what = .stamp, .dk = .disc, .r = 0.90, .r_mul = 0.70, .dur = 0.52, .pal = .shadow, .a = 0.34, .add = 0, .height = 0.05 },
+                .{ .when_variant = 5, .what = .stamp, .at = 0.02, .r = 0.85, .r_mul = 0.72, .dur = 0.56, .tex = "vigil_mist", .pal = .moon, .pal2 = .sky, .k = 1.15, .a = 0.50, .toon = true, .spin = 0.6, .ramp = .mark },
+                .{ .when_variant = 5, .what = .shell, .at = 0.02, .shell_kind = .pillar, .r = 0.90, .r_mul = 0.42, .h = 4.6, .dur = 0.38, .tex = "vigil_mist", .ink = false, .toon = true, .pal = .moon, .pal2 = .sky, .k = 1.28, .a = 0.80 },
+                .{ .when_variant = 5, .what = .halo, .at = 0.02, .pt = .ground, .up = 0.90, .r = 2.0, .dur = 0.28, .pal = .sky, .k = 1.30 },
+                .{ .when_variant = 5, .what = .shock, .at = 0.04, .r = 3.6, .dur = 0.36, .pal = .sky, .k = 1.24, .a = 0.86, .shake = 0.32 },
+                .{ .when_variant = 5, .what = .emit, .at = 0.08, .pk = .spark, .radial = true, .count = 16, .ring_r = 0.55, .speed = .{ 8.6, 9.4 }, .spread = 0.0, .drag = 1.8, .life = .{ 0.40, 0.46 }, .s0 = 0.44, .s1 = 0.22, .stretch = 0.14, .tex = "calibrum_bolt", .pal = .moon, .pal2 = .sky, .k = 1.38, .a = 0.96 },
+                .{ .when_variant = 5, .what = .emit, .at = 0.08, .pk = .glow, .radial = true, .count = 16, .ring_r = 0.65, .speed = .{ 8.6, 9.4 }, .spread = 0.0, .drag = 1.8, .life = .{ 0.38, 0.44 }, .s0 = 0.24, .s1 = 0.08, .tex = "lunar_mist", .pal = .moon, .pal2 = .sky, .k = 1.40, .a = 0.95 },
+                .{ .when_variant = 5, .what = .light, .pt = .ground, .up = 1.3, .r = 7.6, .dur = 0.48, .pal = .sky, .k = 1.24 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.80, .dur = 0.22, .tex = "moon_hit", .col = .c, .col2 = .a, .k = 1.28, .a = 0.94, .toon = true },
+                .{ .what = .emit, .pk = .glow, .pt = .chest, .count = 6, .jitter = 0.28, .speed = .{ 2.0, 4.4 }, .s0 = 0.18, .s1 = 0.05, .tex = "lunar_mist", .col = .c, .col2 = .a, .k = 1.22 },
+            },
+        },
+    },
+    .hit = .{ .tex = "moon_hit", .slash_tex = "severum_arc", .scale = 0.82, .toon = true, .col = .a },
+}

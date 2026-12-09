@@ -67,12 +67,17 @@ test "shard: Q 3 stages knockback, W stuns, E dashes with shield during Q, R1->R
     try expect(g.w.get(g.player, .stats).?.ad > ad0 * 1.15);
     try expect(combat.reach(g, g.player, foe) > rng0 + 60.0);
 
-    // E shield & W stun.
+    // E shield & instant W stun (0 windup, 0.25s cast lock; damage settles on the next tick).
     g.command(g.player, .{ .cast = .{ .slot = 2, .at = foe_p0 } });
     try expect(g.w.get(g.player, .buffs).?.has(.shield));
+    const hp_before_w = g.w.get(foe, .health).?.hp;
     g.command(g.player, .{ .cast = .{ .slot = 1, .at = foe_p0 } });
-    run(g, 0.45);
     try expect(g.w.get(foe, .buffs).?.has(.stun));
+    try expect(h.cast.slot == 255);
+    try expect(h.cast_lock >= 0.24 and h.cast_lock <= 0.26);
+    g.tick();
+    try expect(g.w.get(foe, .health).?.hp < hp_before_w - 50.0);
+    run(g, 0.30);
 
     // Q1 -> Q2 -> Q3 knocks back.
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = g.w.get(foe, .pos).?.p } });
@@ -94,6 +99,85 @@ test "shard: Q 3 stages knockback, W stuns, E dashes with shield during Q, R1->R
     try expect(h.kit.shard.ult_t == 0);
 }
 
+test "shard: Q dashes fixed distance on ground, stops before targeted enemy without overlap" {
+    // 1. Untargeted ground Q1/Q2/Q3 always travel fixed distances regardless of cursor proximity.
+    {
+        const g = try duel(.shard);
+        defer g.destroy();
+        _ = put(g, 0, at(60, 53));
+
+        const p0 = g.w.get(g.player, .pos).?.p;
+        g.command(g.player, .{ .cast = .{ .slot = 0, .at = p0.add(.{ .x = 100, .y = 0 }) } });
+        run(g, 0.60);
+        const p1 = g.w.get(g.player, .pos).?.p;
+        const d1 = p1.dist(p0);
+        try expect(d1 >= 215.0 and d1 <= 230.0);
+
+        g.command(g.player, .{ .cast = .{ .slot = 0, .at = p1.add(.{ .x = 100, .y = 0 }) } });
+        run(g, 0.60);
+        const p2 = g.w.get(g.player, .pos).?.p;
+        const d2 = p2.dist(p1);
+        try expect(d2 >= 215.0 and d2 <= 230.0);
+
+        g.command(g.player, .{ .cast = .{ .slot = 0, .at = p2.add(.{ .x = 100, .y = 0 }) } });
+        run(g, 0.45);
+        const p3 = g.w.get(g.player, .pos).?.p;
+        const d3 = p3.dist(p2);
+        try expect(d3 >= 255.0 and d3 <= 270.0);
+    }
+
+    // 2. Targeted Q stops right in front of mid/close enemy without passing or overlapping, and hits when point-blank.
+    {
+        const g = try duel(.shard);
+        defer g.destroy();
+        const foe = put(g, 0, at(49, 53));
+        const u = g.w.get(g.player, .unit).?;
+        const tu = g.w.get(foe, .unit).?;
+        const min_sep = u.radius + tu.radius;
+
+        const p0 = g.w.get(g.player, .pos).?.p;
+        const foe_p = g.w.get(foe, .pos).?.p;
+        const hp0 = g.w.get(foe, .health).?.hp;
+        g.command(g.player, .{ .cast = .{ .slot = 0, .at = foe_p.add(.{ .x = 30, .y = 0 }) } });
+        run(g, 0.60);
+        const p1 = g.w.get(g.player, .pos).?.p;
+        try expect(p1.x > p0.x);
+        try expect(p1.x < foe_p.x);
+        try expect(p1.dist(foe_p) >= min_sep - 1.0);
+        try expect(g.w.get(foe, .health).?.hp < hp0 - 30.0);
+
+        // 3. Point-blank enemy: Q2 dashes essentially 0 distance, stays non-overlapping, still hits.
+        g.teleport(g.player, at(47, 53));
+        g.teleport(foe, at(47, 53).add(.{ .x = min_sep + 2.0, .y = 0 }));
+        g.tick();
+        const pb_start = g.w.get(g.player, .pos).?.p;
+        const pb_foe = g.w.get(foe, .pos).?.p;
+        const hp1 = g.w.get(foe, .health).?.hp;
+        g.command(g.player, .{ .cast = .{ .slot = 0, .at = pb_foe } });
+        run(g, 0.45);
+        const pb_end = g.w.get(g.player, .pos).?.p;
+        try expect(pb_end.dist(pb_start) < 5.0);
+        try expect(pb_end.x < pb_foe.x);
+        try expect(pb_end.dist(pb_foe) >= min_sep - 1.0);
+        try expect(g.w.get(foe, .health).?.hp < hp1 - 30.0);
+    }
+
+    // 4. Distant targeted enemy (> fixed range) still dashes the full fixed Q1 distance toward enemy.
+    {
+        const g = try duel(.shard);
+        defer g.destroy();
+        const foe = put(g, 0, at(52, 53));
+        const p0 = g.w.get(g.player, .pos).?.p;
+        const foe_p = g.w.get(foe, .pos).?.p;
+        g.command(g.player, .{ .cast = .{ .slot = 0, .at = foe_p } });
+        run(g, 0.45);
+        const p1 = g.w.get(g.player, .pos).?.p;
+        const d = p1.dist(p0);
+        try expect(d >= 215.0 and d <= 230.0);
+        try expect(p1.x < foe_p.x);
+    }
+}
+
 // ------------------------------------------------------------------- glint 甄
 
 test "glint: Q hits vital and refunds CD; E slows then crits; W parries damage & stuns" {
@@ -106,7 +190,7 @@ test "glint: Q hits vital and refunds CD; E slows then crits; W parries damage &
     // Passive vital exists & Q refunds 40% CD on hit.
     try expect(h.kit.glint.vital_dst.eql(foe));
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = fpos } });
-    run(g, 0.25);
+    run(g, 0.35);
     try expect(h.cd[0] < data.hero(.glint).abilities[0].cooldown(5, g.w.get(g.player, .stats).?.*));
 
     // E slow on hit 1, guaranteed crit on hit 2.
@@ -135,12 +219,15 @@ test "glint: R four vitals popped spawns heal zone" {
     defer g.destroy();
     const h = g.w.get(g.player, .hero).?;
     const foe = put(g, 0, at(49, 53));
+    g.w.get(foe, .buffs).?.add(.{ .kind = .root, .time = 10 });
     const fp = g.w.get(foe, .pos).?.p;
     g.command(g.player, .{ .cast = .{ .slot = 3, .at = fp } });
     run(g, 0.20);
     try expect(h.kit.glint.r_mask == 0b1111);
 
-    // Attack from all 4 cardinal directions around foe.
+    // Wait 5s (> old 4s window) while R is still active (8s total), then pop all 4 vitals.
+    run(g, 5.0);
+    try expect(h.kit.glint.r_t > 0);
     for ([_]Vec2{ .{ .x = 120, .y = 0 }, .{ .x = 0, .y = 120 }, .{ .x = -120, .y = 0 }, .{ .x = 0, .y = -120 } }) |off| {
         g.teleport(g.player, fp.add(off));
         g.tick();
@@ -148,6 +235,52 @@ test "glint: R four vitals popped spawns heal zone" {
         run(g, 0.05);
     }
     try expect(h.kit.glint.zone_t > 1.0);
+}
+
+test "glint: Q deals damage and refunds CD only when dash finishes, snaps face to target, and skips on interrupt" {
+    // A. Damage and CD refund occur only on dash completion, and caster turns toward target behind end point.
+    {
+        const g = try duel(.glint);
+        defer g.destroy();
+        const h = g.w.get(g.player, .hero).?;
+        const foe = put(g, 0, at(48.5, 53));
+        g.w.get(foe, .buffs).?.add(.{ .kind = .root, .time = 10 });
+        const full_cd = data.hero(.glint).abilities[0].cooldown(5, g.w.get(g.player, .stats).?.*);
+        const hp0 = g.w.get(foe, .health).?.hp;
+        const foe_p = g.w.get(foe, .pos).?.p;
+
+        g.command(g.player, .{ .cast = .{ .slot = 0, .at = at(51, 53) } });
+        run(g, 0.15);
+        try expect(g.w.get(g.player, .mover).?.dash_t > 0);
+        try expect(g.w.get(foe, .health).?.hp == hp0);
+        try expect(h.cd[0] > full_cd * 0.8);
+
+        run(g, 0.25);
+        try expect(g.w.get(g.player, .mover).?.dash_t == 0);
+        try expect(g.w.get(foe, .health).?.hp < hp0 - 50.0);
+        try expect(h.cd[0] < full_cd * 0.7);
+        const pos = g.w.get(g.player, .pos).?;
+        try expect(@abs(math.lerpAngle(0, pos.face - foe_p.sub(pos.p).angle(), 1)) < 0.1);
+    }
+
+    // B. Hard CC interrupt mid-dash cancels Q impact damage and refund.
+    {
+        const g = try duel(.glint);
+        defer g.destroy();
+        const h = g.w.get(g.player, .hero).?;
+        const foe = put(g, 0, at(50, 53));
+        g.w.get(foe, .buffs).?.add(.{ .kind = .root, .time = 10 });
+        const full_cd = data.hero(.glint).abilities[0].cooldown(5, g.w.get(g.player, .stats).?.*);
+        const hp0 = g.w.get(foe, .health).?.hp;
+
+        g.command(g.player, .{ .cast = .{ .slot = 0, .at = g.w.get(foe, .pos).?.p } });
+        run(g, 0.14);
+        try expect(g.w.get(g.player, .mover).?.dash_t > 0);
+        g.w.get(g.player, .buffs).?.add(.{ .kind = .knockup, .time = 0.5 });
+        run(g, 0.30);
+        try expect(g.w.get(foe, .health).?.hp == hp0);
+        try expect(h.cd[0] > full_cd * 0.7);
+    }
 }
 
 // ------------------------------------------------------------------ plume 翎

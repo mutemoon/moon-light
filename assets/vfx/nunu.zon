@@ -1,0 +1,240 @@
+.{
+    .primary = .frost,
+    .accent = .azure,
+    .textures = .{
+        .{ .name = "snow_wisp", .toon = true, .layers = .{
+            .{ .prim = .{ .wind_spiral = .{ .arms = 3, .tight = 2.4, .blades = 3, .gap = 0.26 } }, .warp = 0.04 },
+            .{ .prim = .{ .snowflake = .{ .branches = 6, .spread = 0.70, .thick = 0.042, .crystal = 0.30 } }, .op = .add, .scale = 0.72, .rot = 0.45, .weight = 0.54 },
+        } },
+        .{ .name = "frost_bite", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.32, .radius = 0.86, .thick = 0.36, .lead = 0.68, .teeth = 0.52, .fibres = 12 } } },
+        } },
+        .{ .name = "big_snowball", .toon = true, .layers = .{
+            .{ .prim = .{ .glow = .{ .power = 1.15, .breakup = 0.16, .wisps = 4 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.2, .width = 0.56, .hole = 0.08, .fibres = 12 } }, .op = .add, .weight = 0.48 },
+            .{ .prim = .{ .smoke = .{ .grow = 0.50, .warp = 0.55, .lumps = 5, .thin = 0.52, .rise = 0.14 } }, .op = .add, .weight = 0.55 },
+        } },
+        .{ .name = "snow_pellet", .toon = true, .layers = .{
+            .{ .prim = .{ .snowflake = .{ .branches = 6, .spread = 0.76, .thick = 0.046, .crystal = 0.35 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.0, .breakup = 0.30, .wisps = 5 } }, .op = .add, .scale = 0.90, .weight = 0.50 },
+        } },
+        .{ .name = "frost_rune", .toon = true, .layers = .{
+            .{ .prim = .{ .snowflake = .{ .branches = 6, .spread = 0.84, .thick = 0.044, .crystal = 0.34 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.052, .breaks = 0.20, .ticks = 6, .tick_len = 0.12 } }, .op = .max, .weight = 0.86 },
+        } },
+        .{ .name = "zero_storm", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 0, .crack_w = 0.036, .streaks = 12, .base = 0.60, .film = 0.24 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 5, .tight = 3.0, .width = 0.48, .hole = 0.18, .fibres = 18 } }, .op = .add, .weight = 0.60 },
+            .{ .prim = .{ .snowflake = .{ .branches = 8, .spread = 0.86, .thick = 0.038, .crystal = 0.32 } }, .op = .add, .scale = 0.82, .weight = 0.44 },
+        } },
+        .{ .name = "blizzard_crater", .toon = true, .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 5.0, .radial = 8, .web = 0.54, .width = 0.016, .reach = 0.92 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.2, .width = 0.36, .hole = 0.16, .fibres = 12 } }, .op = .add, .weight = 0.34 },
+            .{ .prim = .{ .ring = .{ .r = 0.94, .w = 0.024, .breaks = 0.22, .ticks = 0, .brush = 0.55 } }, .op = .max, .weight = 0.68 },
+        } },
+        .{ .name = "snow_puff", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.60, .warp = 0.55, .lumps = 4, .thin = 0.68, .rise = 0.20 } } },
+        } },
+        .{ .name = "ice_shard", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.92, .chip = 0.18, .long = 1.45 } } },
+        } },
+        .{ .name = "blizzard_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 8, .ny = 5, .sharp = 2.1, .width = 0.07 } } },
+        } },
+        .{ .name = "yeti_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 10, .long = 0.95, .short = 0.45, .width = 0.08, .core = 0.28, .jag = 0.32 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.16, .outer = 0.88, .halo = 0.0 } }, .op = .add, .rot = 0.35, .weight = 0.55 },
+            .{ .prim = .{ .glow = .{ .power = 2.4, .breakup = 0.25, .wisps = 6 } }, .op = .add, .scale = 0.72, .weight = 0.48 },
+        } },
+        .{ .name = "frost_burst", .toon = true, .layers = .{
+            .{ .prim = .{ .star_glyph = .{ .points = 6, .inner = 0.18, .outer = 0.92, .halo = 0.46 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.92, .short = 0.42, .width = 0.075, .core = 0.30, .jag = 0.25 } }, .op = .add, .rot = 0.28, .weight = 0.62 },
+        } },
+        .{ .name = "snowbound_ring", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.94, .w = 0.032, .breaks = 0.16, .ticks = 0, .brush = 0.65 } } },
+            .{ .prim = .{ .wind_spiral = .{ .arms = 3, .tight = 2.2, .blades = 2, .gap = 0.32 } }, .op = .add, .scale = 0.92, .weight = 0.32 },
+        } },
+        .{ .name = "heal_mote", .toon = true, .layers = .{
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.24, .outer = 0.88, .halo = 0.50 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.2, .breakup = 0.20, .wisps = 4 } }, .op = .add, .weight = 0.48 },
+        } },
+    },
+    .signature = .{},
+    .live_vfx = .{
+        // Q Consume self-heal aura (dyn.f[4] > 0)
+        .{ .when_dyn_f_pos = 4, .pt = .ground, .decal_kind = .disc, .r = 1.05, .tex = "snow_wisp", .col = .b, .col2 = .c, .pal = .aqua, .pal2 = .moon, .k = 1.10, .a = 0.34, .spin = 1.4, .toon = true },
+        .{ .when_dyn_f_pos = 4, .pt = .ground, .shell_kind = .dome, .r = 1.15, .h = 1.85, .tex = "snow_wisp", .col = .b, .col2 = .c, .pal = .aqua, .pal2 = .moon, .k = 1.15, .a = 0.36, .spin = 1.8, .toon = true },
+        .{ .when_dyn_f_pos = 4, .pt = .chest, .up = 0.25, .r = 0.80, .tex = "heal_mote", .col = .b, .col2 = .c, .pal = .sprout, .pal2 = .aqua, .k = 1.24, .a = 0.88, .emit_pk = .glow, .emit_rate = 20, .emit_size = 0.14, .emit_speed = 1.4, .emit_up = 2.0, .emit_life = .{ 0.32, 0.58 }, .body_glow = 0.32 },
+        // W Biggest Snowball Ever! rolling & growing phase (dyn.u[0] == 1, dyn.f[1]: 0 -> 3.0s)
+        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .ground, .fwd = 0.45, .fwd_from_r = true, .r = 0.42, .r_max = 1.48, .r_dyn_f_idx = 1, .r_dyn_f_max_t = 3.0, .ground_rest = true, .roll_speed = 4.2, .yaw_locked = true, .shell_kind = .sphere, .tex = "big_snowball", .mask = "blizzard_mask", .col = .c, .col2 = .b, .pal = .moon, .pal2 = .azure, .k = 1.24, .a = 0.98, .ink = true, .toon = true, .distort = true },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .ground, .fwd = 0.32, .fwd_from_r = true, .r = 0.48, .r_max = 1.62, .r_dyn_f_idx = 1, .r_dyn_f_max_t = 3.0, .ground_rest = true, .shell_kind = .sphere, .tex = "snow_wisp", .mask = "blizzard_mask", .col = .b, .col2 = .a, .pal = .azure, .pal2 = .violet, .k = 1.15, .a = 0.42, .spin = 2.4, .toon = true, .distort = true },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .ground, .fwd = 0.45, .fwd_from_r = true, .up = 0.45, .r = 0.50, .r_max = 1.55, .r_dyn_f_idx = 1, .r_dyn_f_max_t = 3.0, .tex = "snow_puff", .col = .b, .col2 = .a, .pal = .azure, .pal2 = .frost, .k = 1.05, .a = 0.56, .emit_pk = .smoke, .emit_rate = 18, .emit_size = 0.30, .emit_speed = 1.8, .emit_spread = 0.9, .emit_up = 0.5, .emit_life = .{ 0.26, 0.48 } },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .ground, .fwd = 0.45, .fwd_from_r = true, .up = 0.65, .r = 0.48, .r_max = 1.50, .r_dyn_f_idx = 1, .r_dyn_f_max_t = 3.0, .tex = "snow_pellet", .col = .c, .col2 = .b, .pal = .moon, .pal2 = .azure, .k = 1.25, .a = 0.85, .emit_pk = .spark, .emit_rate = 20, .emit_size = 0.12, .emit_speed = 2.4, .emit_spread = 1.1, .emit_up = 0.8, .emit_life = .{ 0.20, 0.40 } },
+        // E Snowbound mark on slow-marked enemies (value == 0.30)
+        .{ .on_marked_enemies = true, .when_buff = .slow, .mark_val = 0.30, .pt = .head, .up = 0.28, .r = 0.32, .tex = "snow_pellet", .col = .b, .col2 = .c, .pal = .azure, .pal2 = .moon, .k = 1.18, .a = 0.78, .spin = 1.1, .toon = true },
+        .{ .on_marked_enemies = true, .when_buff = .slow, .mark_val = 0.30, .pt = .ground, .decal_kind = .disc, .r = 0.62, .tex = "snow_wisp", .col = .b, .col2 = .c, .pal = .azure, .pal2 = .moon, .k = 1.12, .a = 0.40, .spin = 1.6, .toon = true },
+        // E Snowbound root crystal encasement on rooted enemies
+        .{ .on_marked_enemies = true, .when_buff = .root, .pt = .ground, .shell_kind = .spire, .r = 0.68, .h = 1.55, .tex = "frost_rune", .mask = "blizzard_mask", .col = .b, .col2 = .c, .pal = .azure, .pal2 = .moon, .k = 1.24, .a = 0.82, .ink = true, .toon = true, .distort = true, .spin = 0.8, .orbit_prop = .sherd, .orbit_prop_scale = 0.62, .orbit_prop_tilt = 0.34, .orbit_prop_count = 5 },
+        .{ .on_marked_enemies = true, .when_buff = .root, .pt = .ground, .decal_kind = .disc, .r = 0.76, .tex = "frost_rune", .col = .b, .col2 = .c, .pal = .azure, .pal2 = .moon, .k = 1.14, .a = 0.58, .toon = true },
+        // R Absolute Zero channel charging orb in Willump's chest/paws + shield dome + frost motes
+        .{ .when_channel = true, .pt = .chest, .fwd = 0.25, .up = 0.15, .shell_kind = .sphere, .r = 0.18, .r_max = 0.66, .r_dyn_f_idx = 11, .r_dyn_f_max_t = 3.0, .tex = "snow_pellet", .col = .c, .col2 = .b, .pal = .moon, .pal2 = .azure, .k = 1.44, .a = 0.94, .spin = 3.6, .toon = true, .body_glow = 0.72 },
+        .{ .when_channel = true, .pt = .ground, .shell_kind = .dome, .r = 1.10, .h = 1.95, .tex = "snow_wisp", .mask = "blizzard_mask", .col = .b, .col2 = .c, .pal = .azure, .pal2 = .moon, .k = 1.16, .a = 0.30, .spin = 1.6, .toon = true, .distort = true },
+        .{ .when_channel = true, .pt = .chest, .r = 1.85, .tex = "snow_wisp", .col = .b, .col2 = .c, .pal = .azure, .pal2 = .moon, .k = 1.20, .a = 0.74, .emit_pk = .spark, .emit_rate = 24, .emit_size = 0.12, .emit_speed = 2.4, .emit_spread = 1.5, .emit_up = 0.7, .emit_life = .{ 0.26, 0.48 } },
+    },
+    .skills = .{
+        // Q: 吞噬 (Consume) — twin closing cyan fang crescents -> icy starburst & diamond shards + heal aura
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 0.95, .h = 0.56, .half = 1.05, .fwd = 0.55, .up = 0.42, .roll = -1.25, .tilt = 0.35, .dur = 0.25, .tex = "frost_bite", .col = .b, .col2 = .c, .pal = .aqua, .pal2 = .azure, .k = 1.35, .a = 0.94, .ink = true, .toon = true, .ramp = .strike },
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 0.95, .h = 0.56, .half = 1.05, .fwd = 0.55, .up = -0.08, .roll = 1.25, .tilt = -0.35, .dur = 0.25, .tex = "frost_bite", .col = .b, .col2 = .c, .pal = .aqua, .pal2 = .azure, .k = 1.35, .a = 0.94, .ink = true, .toon = true, .ramp = .strike },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .glow, .pt = .chest, .radial = true, .count = 12, .r = 0.70, .speed = .{ 1.4, 2.8 }, .up_vel = 2.2, .jitter = 0.30, .s0 = 0.18, .s1 = 0.06, .tex = "heal_mote", .col = .b, .col2 = .c, .pal = .sprout, .pal2 = .aqua, .k = 1.24, .a = 0.88 },
+            },
+            .area = .{
+                .{ .what = .flash, .pt = .chest, .r = 1.25, .dur = 0.20, .col = .c, .pal = .moon, .k = 1.38 },
+                .{ .what = .sprite, .pt = .chest, .r = 1.05, .dur = 0.24, .tex = "frost_burst", .col = .c, .col2 = .b, .pal = .moon, .pal2 = .azure, .k = 1.30, .a = 0.92, .toon = true },
+                .{ .what = .emit, .at = 0.01, .pk = .sliver, .pt = .chest, .radial = true, .count = 14, .speed = .{ 4.5, 8.2 }, .up_vel = 1.8, .grav = 3.0, .s0 = 0.16, .s1 = 0.06, .tex = "ice_shard", .col = .c, .col2 = .b, .pal = .moon, .pal2 = .azure, .k = 1.28, .a = 0.92 },
+                .{ .what = .emit, .at = 0.03, .pk = .smoke, .pt = .chest, .radial = true, .count = 8, .speed = .{ 1.5, 3.2 }, .s0 = 0.24, .s1 = 0.42, .add = 0, .tex = "snow_puff", .col = .b, .col2 = .c, .pal = .azure, .pal2 = .moon, .k = 0.98, .a = 0.45, .ramp = .smoke },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.68, .dur = 0.20, .tex = "yeti_hit", .col = .b, .col2 = .c, .pal = .azure, .pal2 = .moon, .k = 1.18, .a = 0.80, .toon = true },
+                .{ .what = .flecks, .at = 0.02, .pt = .chest, .count = 8, .speed = .{ 2.8, 5.2 }, .col = .c, .pal = .moon, .k = 1.18 },
+            },
+        },
+        // W: 雪球大战！ (Biggest Snowball Ever!) — scoop arc + growing/rolling ground snowball + icy crystal shard shatter
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.15, .h = 0.44, .half = 1.25, .roll = 1.15, .dur = 0.24, .tex = "frost_bite", .col = .b, .col2 = .c, .pal = .azure, .pal2 = .moon, .k = 1.18, .a = 0.85, .ink = true, .toon = true, .ramp = .strike },
+                .{ .what = .stamp, .r = 1.05, .fwd = 0.7, .dur = 0.36, .tex = "snow_wisp", .col = .a, .col2 = .c, .pal = .frost, .pal2 = .moon, .k = 1.08, .a = 0.55, .toon = true },
+            },
+            .release = .{},
+            .proj = .{ .tex = "big_snowball", .mask = "blizzard_mask", .shell_kind = .sphere, .r = 0.96, .h = 1.25, .scale_from_proj_size = true, .ground_rest = true, .roll_speed = 4.2, .spin = 0, .ink = true, .toon = true, .distort = true, .col = .c, .col2 = .b, .pal = .moon, .pal2 = .azure, .k = 1.24, .a = 0.98, .trail_w = 0.85, .trail_l = 2.6, .trail_col = .a, .trail_pal = .frost, .emit_pk = .smoke, .emit_tex = "snow_puff" },
+            .area = .{
+                .{ .what = .flash, .pt = .chest, .r = 1.9, .dur = 0.22, .col = .c, .pal = .moon, .k = 1.42 },
+                .{ .what = .sprite, .pt = .chest, .r = 0.40, .r_mul = 0.72, .dur = 0.24, .tex = "frost_burst", .col = .c, .col2 = .b, .pal = .moon, .pal2 = .azure, .k = 1.32, .a = 0.92, .toon = true },
+                .{ .what = .stamp, .at = 0.01, .r = 0.22, .r_mul = 0.88, .dur = 0.55, .spin = 2.6, .tex = "snow_wisp", .col = .b, .col2 = .a, .pal = .azure, .pal2 = .violet, .k = 1.15, .a = 0.60, .toon = true, .ramp = .bloom },
+                .{ .what = .shock, .at = 0.02, .r = 0.45, .r_mul = 1.15, .dur = 0.34, .col = .b, .pal = .azure, .k = 1.24, .a = 0.80, .shake = 0.36 },
+                .{ .what = .emit, .at = 0.01, .pk = .sliver, .radial = true, .count = 20, .r = 0.8, .speed = .{ 5.5, 10.5 }, .up_vel = 2.2, .grav = 2.4, .s0 = 0.22, .s1 = 0.08, .tex = "ice_shard", .col = .c, .col2 = .b, .pal = .moon, .pal2 = .azure, .k = 1.32, .a = 0.94 },
+                .{ .what = .emit, .at = 0.04, .pk = .smoke, .radial = true, .count = 12, .r = 0.9, .speed = .{ 2.0, 4.6 }, .s0 = 0.34, .s1 = 0.62, .add = 0, .tex = "snow_puff", .col = .b, .col2 = .a, .pal = .azure, .pal2 = .violet, .k = 0.96, .a = 0.52, .ramp = .smoke },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.78, .dur = 0.22, .tex = "yeti_hit", .col = .c, .col2 = .b, .pal = .moon, .pal2 = .azure, .k = 1.20, .a = 0.82, .toon = true },
+                .{ .what = .flecks, .at = 0.02, .pt = .chest, .count = 10, .speed = .{ 3.2, 6.2 }, .col = .c, .pal = .moon, .k = 1.20 },
+            },
+        },
+        // E: 雪球弹幕 (Snowball Barrage) — rapid 3-snowball volleys -> moving Snowbound frost ring -> snap root burst
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.42, .dur = 0.14, .tex = "snow_pellet", .col = .b, .col2 = .c, .pal = .azure, .pal2 = .moon, .k = 1.18, .a = 0.84, .toon = true },
+            },
+            .release = .{},
+            .proj = .{ .tex = "snow_pellet", .mask = "blizzard_mask", .shell_kind = .sphere, .r = 0.16, .h = 0.24, .spin = 5.2, .ink = true, .toon = true, .distort = true, .col = .c, .col2 = .b, .pal = .moon, .pal2 = .azure, .k = 1.26, .a = 0.94, .trail_w = 0.18, .trail_l = 1.20, .trail_col = .a, .trail_pal = .frost, .emit_pk = .spark, .emit_tex = "snow_wisp", .emit_size = 0.12 },
+            .field = .{
+                .tex = "snowbound_ring",
+                .shell_kind = null,
+                .ground_tex = "snowbound_ring",
+                .ground_a = 0.22,
+                .ground_add = 0.85,
+                .ground_col = .a,
+                .ground_pal = .frost,
+                .col = .a,
+                .col2 = .b,
+                .pal = .frost,
+                .pal2 = .azure,
+                .k = 1.16,
+                .spin = 0.9,
+                .toon = true,
+                .distort = false,
+                .ink_ground = false,
+                .perimeter_ring = true,
+                .ring_w = 0.06,
+                .ring_a = 0.82,
+                .ring_col = .b,
+                .ring_pal = .azure,
+                .ring_col2 = .c,
+                .ring_pal2 = .moon,
+                .respect_radius = true,
+                .orbit_emit = true,
+                .orbit_count = 6,
+                .orbit_speed = 2.8,
+                .emit_tex = "snow_pellet",
+                .emit_size = 0.12,
+                .emit_col = .c,
+                .emit_pal = .moon,
+            },
+            .area = .{
+                .{ .what = .flash, .pt = .chest, .r = 1.55, .dur = 0.20, .col = .c, .pal = .aqua, .k = 1.36 },
+                .{ .what = .stamp, .r = 0.20, .r_mul = 0.98, .dur = 0.40, .tex = "snowbound_ring", .col = .b, .col2 = .c, .pal = .azure, .pal2 = .moon, .k = 1.24, .a = 0.85, .toon = true, .ramp = .strike },
+                .{ .what = .shock, .at = 0.02, .r = 0.30, .r_mul = 1.08, .dur = 0.32, .col = .b, .pal = .aqua, .k = 1.26, .a = 0.86 },
+                .{ .what = .emit, .at = 0.02, .pk = .sliver, .radial = true, .count = 14, .ring_r_mul = 0.85, .speed = .{ 3.0, 6.0 }, .up_vel = 1.6, .grav = 3.0, .s0 = 0.18, .s1 = 0.06, .tex = "ice_shard", .col = .b, .col2 = .c, .pal = .azure, .pal2 = .moon, .k = 1.24, .a = 0.88 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.46, .dur = 0.18, .tex = "snow_pellet", .col = .b, .col2 = .c, .pal = .azure, .pal2 = .moon, .k = 1.18, .a = 0.82, .toon = true },
+                .{ .what = .flecks, .at = 0.02, .pt = .chest, .count = 6, .speed = .{ 2.2, 4.4 }, .col = .c, .pal = .moon, .k = 1.16 },
+            },
+        },
+        // R: 绝对零度 (Absolute Zero) — 3s glacier rune field charging from dark slate to glowing ice -> massive shattering detonation
+        .{
+            .cast = .{
+                .{ .what = .shock, .r = 0.35, .r_mul = 0.95, .dur = 0.34, .col = .b, .pal = .aqua, .k = 1.16, .a = 0.68 },
+                .{ .what = .light, .pt = .chest, .r = 7.5, .dur = 0.55, .col = .b, .pal = .azure, .k = 1.20 },
+            },
+            .release = .{},
+            .field = .{
+                .tex = "zero_storm",
+                .mask = "blizzard_mask",
+                .shell_kind = .dome,
+                .h = 1.35,
+                .wall_a = 0.24,
+                .ground_tex = "blizzard_crater",
+                .ground_a = 0.78,
+                .ground_add = 0.92,
+                .ground_col = .d,
+                .ground_pal = .ink,
+                .col = .a,
+                .col2 = .b,
+                .pal = .shadow,
+                .pal2 = .azure,
+                .k = 1.18,
+                .spin = 1.15,
+                .scroll = .{ 0.9, 0.30 },
+                .mscale = 1.8,
+                .ink = false,
+                .toon = true,
+                .distort = true,
+                .ink_ground = true,
+                .perimeter_ring = true,
+                .ring_w = 0.07,
+                .ring_a = 0.78,
+                .ring_col = .a,
+                .ring_pal = .aqua,
+                .ring_col2 = .b,
+                .ring_pal2 = .ice,
+                .respect_radius = true,
+                .orbit_emit = false,
+                .emit_tex = "snow_pellet",
+                .emit_size = 0.18,
+                .emit_col = .b,
+                .emit_pal = .azure,
+                .emit_add = 0.85,
+            },
+            .area = .{
+                .{ .what = .flash, .pt = .chest, .r = 3.0, .dur = 0.24, .col = .c, .pal = .moon, .k = 1.45 },
+                .{ .what = .sprite, .pt = .chest, .r = 3.0, .dur = 0.28, .tex = "frost_burst", .col = .c, .col2 = .b, .pal = .moon, .pal2 = .azure, .k = 1.36, .a = 0.92, .toon = true },
+                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 0.8, .r_mul = 0.86, .h = 2.0, .dur = 0.32, .tex = "zero_storm", .mask = "blizzard_mask", .col = .b, .col2 = .c, .pal = .azure, .pal2 = .moon, .k = 1.26, .a = 0.58, .spin = 2.2, .toon = true, .distort = true },
+                .{ .what = .stamp, .at = 0.01, .r = 0.20, .r_mul = 0.92, .dur = 0.42, .spin = 2.4, .tex = "snow_wisp", .col = .b, .col2 = .a, .pal = .azure, .pal2 = .violet, .k = 1.12, .a = 0.48, .toon = true, .ramp = .bloom },
+                .{ .what = .shock, .at = 0.02, .r = 0.55, .r_mul = 1.12, .dur = 0.36, .col = .c, .pal = .moon, .k = 1.28, .a = 0.86, .shake = 0.48 },
+                .{ .what = .emit, .at = 0.01, .pk = .sliver, .radial = true, .count = 28, .ring_r = 0.9, .speed = .{ 6.5, 13.0 }, .up_vel = 3.2, .grav = 4.2, .jitter = 0.55, .s0 = 0.30, .s1 = 0.10, .tex = "ice_shard", .col = .c, .col2 = .b, .pal = .moon, .pal2 = .azure, .k = 1.32, .a = 0.94 },
+                .{ .what = .shards, .at = 0.02, .r = 2.8, .count = 16, .speed = .{ 4.5, 9.0 }, .s0 = 0.26, .col = .b, .pal = .azure },
+                .{ .what = .emit, .at = 0.04, .pk = .smoke, .radial = true, .count = 14, .ring_r = 1.6, .speed = .{ 3.0, 6.2 }, .jitter = 0.55, .s0 = 0.40, .s1 = 0.68, .add = 0, .tex = "snow_puff", .col = .b, .col2 = .a, .pal = .azure, .pal2 = .moon, .k = 0.96, .a = 0.48, .ramp = .smoke },
+                .{ .what = .motes, .at = 0.04, .count = 26, .r = 5.2, .up_vel = 1.6, .col = .c, .pal = .moon },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 1.05, .dur = 0.24, .tex = "yeti_hit", .col = .c, .col2 = .b, .pal = .moon, .pal2 = .azure, .k = 1.24, .a = 0.86, .toon = true },
+                .{ .what = .flecks, .at = 0.02, .pt = .chest, .count = 10, .speed = .{ 3.2, 6.2 }, .col = .c, .pal = .moon, .k = 1.20 },
+            },
+        },
+    },
+    .hit = .{ .tex = "yeti_hit", .slash_tex = "snow_wisp", .scale = 1.14, .toon = true, .col = .b },
+}

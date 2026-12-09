@@ -1,0 +1,160 @@
+.{
+    .primary = .sunlight,
+    .accent = .azure,
+    .dash_afterimage = false,
+    .textures = .{
+        .{ .name = "mystic_bolt", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.20, .head = 0.14, .tail = 1.45, .fibres = 14, .ragged = 0.18 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.2, .breakup = 0.14, .wisps = 5, .squash = 1.0 } }, .op = .add, .ox = 0.46, .scale = 0.42, .weight = 0.95 },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.14, .outer = 0.85, .halo = 0.42 } }, .op = .add, .ox = 0.46, .scale = 0.34, .weight = 0.55 },
+        } },
+        .{ .name = "mystic_bow", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.48, .radius = 0.90, .thick = 0.24, .lead = 0.50, .fibres = 14, .hollow = 0.20, .trail = 0.15 } }, .rot = 3.14159 },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.15, .outer = 0.80, .halo = 0.36 } }, .op = .add, .oy = -0.44, .scale = 0.36, .weight = 0.75 },
+        } },
+        .{ .name = "mystic_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 7, .long = 0.92, .short = 0.46, .width = 0.060, .core = 0.22, .jag = 0.24 } } },
+        } },
+        .{ .name = "mystic_arcs", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.50, .radius = 0.88, .thick = 0.20, .lead = 0.55, .fibres = 12, .hollow = 0.22, .trail = 0.35 } }, .rot = 3.14159 },
+        } },
+        .{ .name = "essence_orb", .toon = true, .layers = .{
+            .{ .prim = .{ .glow = .{ .power = 2.4, .breakup = 0.14, .wisps = 6, .squash = 1.0 } }, .scale = 0.58 },
+            .{ .prim = .{ .ring = .{ .r = 0.82, .w = 0.055, .breaks = 0.12, .ticks = 8, .tick_len = 0.14, .inner = 0.40 } }, .op = .add, .weight = 0.95 },
+        } },
+        .{ .name = "essence_ring", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.86, .w = 0.040, .breaks = 0.12, .ticks = 8, .tick_len = 0.12, .inner = 0.54 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.14, .outer = 0.48, .halo = 0.26 } }, .op = .add, .weight = 0.42 },
+        } },
+        .{ .name = "essence_detonate", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.95, .short = 0.48, .width = 0.065, .core = 0.24, .jag = 0.25 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.82, .w = 0.055, .breaks = 0.16 } }, .op = .add, .weight = 0.72 },
+        } },
+        .{ .name = "arcane_shift", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.86, .w = 0.055, .breaks = 0.16, .ticks = 6, .tick_len = 0.12 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.84, .short = 0.38, .width = 0.055, .core = 0.20, .jag = 0.22 } }, .op = .add, .weight = 0.60 },
+        } },
+        .{ .name = "trueshot_wings", .toon = true, .layers = .{
+            .{ .prim = .{ .feather_fan = .{ .plumes = 6, .spread = 1.38, .len = 0.94, .width = 0.13 } }, .rot = -1.5708 },
+            .{ .prim = .{ .crescent = .{ .span = 1.32, .radius = 0.88, .thick = 0.18, .lead = 0.65, .fibres = 14 } }, .op = .add, .rot = -1.5708, .weight = 0.45 },
+        } },
+        .{ .name = "trueshot_core", .toon = true, .layers = .{
+            .{ .prim = .{ .glow = .{ .power = 2.0, .breakup = 0.16, .wisps = 8, .squash = 1.0 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.16, .outer = 0.92, .halo = 0.48 } }, .op = .add, .weight = 0.78 },
+        } },
+        .{ .name = "trueshot_arc", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.48, .radius = 0.94, .thick = 0.44, .lead = 0.50, .fibres = 16, .hollow = 0.05, .trail = 0.65 } }, .rot = -1.5708, .ox = 0.10 },
+            .{ .prim = .{ .glow = .{ .power = 2.0, .breakup = 0.18, .wisps = 7, .squash = 1.0 } }, .op = .add, .ox = 0.46, .scale = 0.50, .weight = 0.95 },
+            .{ .prim = .{ .crescent = .{ .span = 1.30, .radius = 0.84, .thick = 0.26, .lead = 0.50, .fibres = 12, .hollow = 0.0, .trail = 0.45 } }, .op = .add, .rot = -1.5708, .ox = 0.02, .weight = 0.55 },
+        } },
+        .{ .name = "trueshot_muzzle", .toon = true, .layers = .{
+            .{ .prim = .{ .swing = .{ .fibres = 14, .edge = 0.14, .reach = 0.88, .hollow = 0.28, .ragged = 0.24 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.36, .radius = 0.86, .thick = 0.28, .lead = 0.68, .fibres = 16 } }, .op = .add, .rot = 3.14159, .weight = 0.58 },
+        } },
+        .{ .name = "arcane_sparks", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.20, .head = 0.25, .tail = 1.20, .fibres = 6, .ragged = 0.12 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.4, .breakup = 0.18, .wisps = 4, .squash = 1.0 } }, .op = .add, .ox = 0.22, .scale = 0.45, .weight = 0.85 },
+        } },
+        .{ .name = "arcane_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.90, .short = 0.44, .width = 0.055, .core = 0.20, .jag = 0.24 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.12, .outer = 0.68, .halo = 0.30 } }, .op = .add, .weight = 0.50 },
+        } },
+    },
+    .live_vfx = .{
+        // W Essence Flux: crisp spinning golden arcane rune ring around the marked target for 4.0s
+        .{ .when_dyn_f_pos = 0, .target_reticle = true, .line_w = 0.0, .reticle_ring = false, .tex = "essence_ring", .r = 1.12, .spin = 1.6, .col = .a, .col2 = .c, .k = 0.96, .a = 0.56, .toon = true },
+    },
+    .signature = .{},
+    .skills = .{
+        // Q: 秘术射击 (Mystic Shot) — ice-cyan gauntlet bow charge -> sleek cyan-white bolt -> cyan burst+arcs impact
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .fwd = 0.46, .r = 0.92, .h = 0.30, .half = 1.26, .tilt = 0.26, .dur = 0.25, .tex = "mystic_bow", .toon = true, .pal = .ice, .col2 = .c, .k = 1.28, .a = 0.94, .ramp = .strike },
+                .{ .what = .flash, .pt = .grip, .r = 0.42, .dur = 0.20, .pal = .ice, .k = 1.18, .a = 0.80 },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .spark, .pt = .chest, .fwd = 0.6, .count = 8, .speed = .{ 3.0, 5.8 }, .jitter = 0.24, .s0 = 0.11, .s1 = 0.03, .tex = "arcane_sparks", .pal = .ice, .col2 = .c, .k = 1.24, .a = 0.88 },
+            },
+            .proj = .{ .tex = "mystic_bolt", .mask = "", .shell_kind = .flat_quad, .r = 1.05, .h = 0.38, .spin = 0.0, .ink = false, .toon = true, .distort = true, .pal = .ice, .pal2 = .aqua, .k = 1.38, .a = 0.96, .trail_strip = false, .emit_pk = .spark, .emit_tex = "arcane_sparks" },
+            .area = .{
+                .{ .what = .sprite, .pt = .ground, .up = 0.85, .r = 0.65, .dur = 0.16, .tex = "mystic_hit", .pal = .ice, .col2 = .c, .toon = true, .k = 1.30, .a = 0.92, .ramp = .strike },
+                .{ .what = .shell, .radial = true, .count = 4, .ring_r = 0.12, .shell_kind = .blade, .pt = .ground, .up = 0.78, .r = 0.92, .h = 0.26, .half = 0.95, .dur = 0.28, .spin = 3.2, .tex = "mystic_arcs", .pal = .aqua, .pal2 = .ice, .toon = true, .k = 1.32, .a = 0.92, .ramp = .strike },
+                .{ .what = .emit, .pt = .ground, .up = 0.85, .pk = .spark, .count = 10, .speed = .{ 3.0, 6.2 }, .jitter = 0.24, .s0 = 0.11, .s1 = 0.03, .tex = "arcane_sparks", .pal = .ice, .col2 = .c, .k = 1.28, .a = 0.90 },
+                .{ .what = .flash, .pt = .ground, .up = 0.85, .r = 0.78, .dur = 0.13, .pal = .ice, .k = 1.22, .a = 0.84 },
+            },
+            .on_hit = .{
+                .{ .what = .emit, .pt = .chest, .pk = .spark, .count = 8, .speed = .{ 2.8, 5.5 }, .jitter = 0.24, .s0 = 0.11, .s1 = 0.03, .tex = "arcane_sparks", .pal = .ice, .col2 = .c, .k = 1.24, .a = 0.88 },
+            },
+        },
+        // W: 精华跃动 (Essence Flux) — golden glowing orb + spinning rune ring -> sticks (v1) -> explosive gold burst (v2)
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.48, .dur = 0.22, .col = .a, .k = 1.18, .a = 0.82 },
+            },
+            .proj = .{ .tex = "essence_orb", .mask = "", .shell_kind = .flat_quad, .r = 0.82, .h = 0.82, .spin = 3.2, .ink = false, .toon = true, .distort = false, .col = .a, .col2 = .c, .k = 1.36, .a = 0.96, .trail_strip = false, .emit_pk = .spark, .emit_tex = "arcane_sparks" },
+            .area = .{
+                // Variant 1: W orb sticks onto target — crisp golden lock-on pulse
+                .{ .when_variant = 1, .what = .stamp, .r = 1.18, .dur = 0.30, .tex = "essence_ring", .col = .a, .col2 = .c, .toon = true, .k = 1.12, .a = 0.62, .ramp = .strike, .spin = 2.0, .height = 0.08 },
+                .{ .when_variant = 1, .what = .shell, .shell_kind = .ring_band, .pt = .ground, .up = 0.75, .r = 0.95, .h = 0.26, .dur = 0.26, .tex = "essence_ring", .col = .a, .col2 = .c, .toon = true, .k = 1.20, .a = 0.80, .spin = 3.0 },
+                .{ .when_variant = 1, .what = .flash, .pt = .ground, .up = 0.80, .r = 0.70, .dur = 0.14, .col = .a, .k = 1.20, .a = 0.82 },
+                // Variant 2: W mark detonates — bright golden-white starburst + expanding rune ring + sparks
+                .{ .when_variant = 2, .what = .sprite, .pt = .ground, .up = 0.85, .r = 1.22, .dur = 0.24, .tex = "essence_detonate", .pal = .sunlight, .col2 = .c, .toon = true, .k = 1.36, .a = 0.96, .ramp = .strike },
+                .{ .when_variant = 2, .what = .stamp, .r = 1.40, .dur = 0.32, .tex = "essence_ring", .pal = .sunlight, .col2 = .c, .toon = true, .k = 1.24, .a = 0.76, .ramp = .strike, .spin = 2.5, .height = 0.08 },
+                .{ .when_variant = 2, .what = .shock, .at = 0.02, .r = 1.45, .dur = 0.22, .pal = .sunlight, .a = 0.78, .k = 1.18 },
+                .{ .when_variant = 2, .what = .flash, .pt = .ground, .up = 0.85, .r = 1.10, .dur = 0.16, .pal = .sunlight, .k = 1.28, .a = 0.88 },
+                .{ .when_variant = 2, .what = .emit, .pt = .ground, .up = 0.85, .pk = .spark, .radial = true, .count = 12, .speed = .{ 3.0, 6.2 }, .jitter = 0.28, .s0 = 0.12, .s1 = 0.03, .tex = "arcane_sparks", .pal = .sunlight, .col2 = .c, .k = 1.26, .a = 0.92 },
+            },
+            .on_hit = .{
+                .{ .what = .emit, .pt = .chest, .pk = .spark, .count = 8, .speed = .{ 2.5, 5.2 }, .jitter = 0.22, .s0 = 0.11, .s1 = 0.03, .tex = "arcane_sparks", .pal = .sunlight, .col2 = .c, .k = 1.24, .a = 0.88 },
+            },
+        },
+        // E: 奥术跃迁 (Arcane Shift) — origin golden sparks -> instant blink -> destination golden ring + sleek homing golden bolt
+        .{
+            .cast = .{
+                .{ .what = .emit, .pt = .chest, .pk = .spark, .count = 6, .speed = .{ 1.0, 2.4 }, .jitter = 0.30, .s0 = 0.10, .s1 = 0.03, .tex = "arcane_sparks", .pal = .sunlight, .col2 = .c, .k = 1.18, .a = 0.84 },
+            },
+            .release = .{
+                .{ .what = .emit, .pt = .chest, .pk = .spark, .count = 16, .speed = .{ 1.2, 3.6 }, .jitter = 0.50, .up_vel = 1.1, .life = .{ 0.28, 0.50 }, .s0 = 0.12, .s1 = 0.03, .tex = "arcane_sparks", .pal = .sunlight, .pal2 = .azure, .k = 1.26, .a = 0.92 },
+                .{ .what = .flash, .pt = .chest, .r = 0.55, .dur = 0.14, .pal = .sunlight, .k = 1.18, .a = 0.80 },
+            },
+            .proj = .{ .tex = "mystic_bolt", .mask = "", .shell_kind = .flat_quad, .r = 0.92, .h = 0.34, .spin = 0.0, .ink = false, .toon = true, .distort = true, .pal = .sunlight, .pal2 = .azure, .k = 1.42, .a = 0.96, .trail_strip = false, .emit_pk = .spark, .emit_tex = "arcane_sparks" },
+            .area = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .ground, .up = 0.50, .r = 1.10, .h = 0.28, .dur = 0.26, .tex = "arcane_shift", .pal = .sunlight, .col2 = .c, .toon = true, .k = 1.32, .a = 0.88, .spin = 2.8 },
+                .{ .what = .shock, .at = 0.01, .r = 1.15, .dur = 0.20, .pal = .sunlight, .a = 0.65, .k = 1.18 },
+                .{ .what = .emit, .pt = .ground, .up = 0.85, .pk = .spark, .count = 12, .speed = .{ 2.4, 5.2 }, .jitter = 0.40, .s0 = 0.11, .s1 = 0.03, .tex = "arcane_sparks", .pal = .sunlight, .col2 = .c, .k = 1.26, .a = 0.90 },
+                .{ .what = .flash, .pt = .ground, .up = 0.85, .r = 0.75, .dur = 0.14, .pal = .sunlight, .k = 1.24, .a = 0.86 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.55, .dur = 0.16, .tex = "arcane_hit", .pal = .sunlight, .col2 = .c, .toon = true, .k = 1.25, .a = 0.88, .ramp = .strike },
+                .{ .what = .emit, .pt = .chest, .pk = .spark, .count = 10, .speed = .{ 2.2, 4.8 }, .jitter = 0.28, .s0 = 0.11, .s1 = 0.03, .tex = "arcane_sparks", .pal = .sunlight, .pal2 = .azure, .k = 1.24, .a = 0.88 },
+            },
+        },
+        // R: 精准弹幕 (Trueshot Barrage) — 1.0s pale-cyan wings -> converged cyan bow + golden core -> colossal golden-orange crescent wave
+        .{
+            .cast = .{
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .pt = .chest, .count = 10, .speed = .{ 1.4, 3.0 }, .jitter = 0.40, .s0 = 0.11, .s1 = 0.03, .tex = "arcane_sparks", .pal = .sunlight, .col2 = .c, .k = 1.20, .a = 0.86 },
+                .{ .what = .shell, .at = 0.06, .shell_kind = .blade, .pt = .chest, .fwd = -0.15, .up = 0.35, .rot_rel = 1.95, .r = 1.45, .h = 0.62, .half = 0.78, .tilt = 0.95, .dur = 0.58, .s0 = 0.55, .tex = "trueshot_wings", .toon = true, .pal = .ice, .col2 = .c, .k = 1.32, .a = 0.92, .ramp = .strike },
+                .{ .what = .shell, .at = 0.06, .shell_kind = .blade, .pt = .chest, .fwd = -0.15, .up = 0.35, .rot_rel = -1.95, .r = 1.45, .h = 0.62, .half = 0.78, .tilt = -0.95, .dur = 0.58, .s0 = 0.55, .tex = "trueshot_wings", .toon = true, .pal = .ice, .col2 = .c, .k = 1.32, .a = 0.92, .ramp = .strike },
+                .{ .what = .shell, .at = 0.38, .shell_kind = .blade, .pt = .chest, .fwd = 0.62, .r = 1.25, .h = 0.34, .half = 1.28, .tilt = 0.22, .dur = 0.66, .tex = "mystic_bow", .toon = true, .pal = .ice, .col2 = .c, .k = 1.36, .a = 0.96, .ramp = .bloom },
+                .{ .what = .shell, .at = 0.50, .shell_kind = .sphere, .pt = .chest, .fwd = 0.92, .r = 0.32, .dur = 0.54, .tex = "trueshot_core", .toon = true, .pal = .sunlight, .col2 = .c, .k = 1.45, .a = 0.98, .spin = 3.2, .ramp = .bloom },
+                .{ .what = .flash, .at = 0.52, .pt = .chest, .fwd = 0.92, .r = 0.85, .dur = 0.48, .pal = .sunlight, .k = 1.35, .a = 0.90 },
+                .{ .what = .light, .at = 0.10, .pt = .chest, .r = 5.2, .dur = 0.88, .pal = .ice, .k = 1.15 },
+            },
+            .release = .{
+                .{ .what = .flash, .pt = .chest, .fwd = 1.0, .r = 1.55, .dur = 0.20, .pal = .sunlight, .k = 1.38, .a = 0.94, .shake = 0.30 },
+                .{ .what = .emit, .pt = .chest, .fwd = 1.0, .pk = .spark, .count = 16, .speed = .{ 4.5, 9.0 }, .jitter = 0.50, .s0 = 0.14, .s1 = 0.04, .tex = "arcane_sparks", .pal = .sunlight, .pal2 = .azure, .k = 1.30, .a = 0.92 },
+                .{ .what = .flecks, .at = 0.03, .pt = .chest, .fwd = 1.1, .count = 14, .speed = .{ 5.0, 9.0 }, .pal = .sunlight, .k = 1.24 },
+                .{ .what = .light, .pt = .chest, .fwd = 1.2, .r = 7.2, .dur = 0.38, .pal = .sunlight, .k = 1.26 },
+            },
+            .proj = .{ .tex = "trueshot_arc", .mask = "", .shell_kind = .flat_quad, .r = 1.45, .h = 2.25, .fly_h = 0.78, .spin = 0.0, .ink = false, .toon = true, .distort = true, .pal = .sunlight, .pal2 = .azure, .k = 1.40, .a = 0.96, .trail_strip = false, .emit_pk = .spark, .emit_tex = "arcane_sparks" },
+            .area = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .fwd = 0.6, .r = 1.55, .h = 0.45, .half = 1.10, .dur = 0.26, .tex = "trueshot_muzzle", .pal = .sunlight, .pal2 = .azure, .toon = true, .k = 1.36, .a = 0.92, .ramp = .strike },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.72, .dur = 0.20, .tex = "arcane_hit", .pal = .sunlight, .pal2 = .azure, .toon = true, .k = 1.30, .a = 0.90, .ramp = .strike },
+                .{ .what = .emit, .pt = .chest, .pk = .spark, .count = 12, .speed = .{ 3.5, 7.0 }, .jitter = 0.36, .s0 = 0.14, .s1 = 0.04, .tex = "arcane_sparks", .pal = .sunlight, .pal2 = .azure, .k = 1.28, .a = 0.90 },
+            },
+        },
+    },
+    .hit = .{ .tex = "arcane_hit", .slash_tex = "", .scale = 0.45, .k = 1.0, .toon = true, .col = .a },
+}

@@ -1,0 +1,141 @@
+.{
+    .primary = .orange_fire,
+    .accent = .flame,
+    .textures = .{
+        .{ .name = "sear_lance", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.28, .head = 0.20, .tail = 1.75, .fibres = 13, .kink = 0.12, .ragged = 0.34 } } },
+            .{ .prim = .{ .fox_flame = .{ .tails = 3, .curl = 0.48, .spread = 0.72, .core = 0.36 } }, .op = .add, .scale = 0.82, .weight = 0.52 },
+        } },
+        .{ .name = "blaze_pillar", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 0, .streaks = 14, .base = 0.72, .film = 0.22 } } },
+            .{ .prim = .{ .fox_flame = .{ .tails = 5, .curl = 0.50, .spread = 0.92, .core = 0.40 } }, .op = .add, .weight = 0.68 },
+        } },
+        .{ .name = "pyro_dome_tex", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.034, .streaks = 10, .base = 0.58, .film = 0.18 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.0, .breakup = 0.36, .wisps = 6 } }, .op = .add, .weight = 0.46 },
+        } },
+        .{ .name = "blaze_ring", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.86, .w = 0.048, .breaks = 0.24, .ticks = 0, .inner = 0.46, .brush = 0.85 } } },
+            .{ .prim = .{ .crack = .{ .scale = 4.8, .radial = 7, .web = 0.72, .width = 0.028, .reach = 0.90 } }, .op = .add, .weight = 0.64 },
+            .{ .prim = .{ .burst = .{ .spikes = 9, .long = 0.88, .short = 0.38, .width = 0.070 } }, .op = .max, .weight = 0.72 },
+        } },
+        .{ .name = "pillar_crater", .toon = true, .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 5.4, .radial = 9, .web = 0.74, .width = 0.030, .reach = 0.92 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.84, .w = 0.042, .breaks = 0.34, .ticks = 0, .brush = 0.90 } }, .op = .max, .weight = 0.74 },
+        } },
+        .{ .name = "pyro_vortex", .toon = true, .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.6, .width = 0.45, .hole = 0.20, .fibres = 16 } } },
+            .{ .prim = .{ .glow = .{ .power = 1.8, .breakup = 0.30, .wisps = 8 } }, .op = .add, .weight = 0.58 },
+        } },
+        .{ .name = "conflag_wave", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.84, .w = 0.045, .breaks = 0.25, .ticks = 0, .brush = 0.85 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 9, .long = 0.55, .short = 0.22, .width = 0.06, .core = 0.18, .jag = 0.38 } }, .op = .max, .weight = 0.70 },
+        } },
+        .{ .name = "flame_wisp", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .fox_flame = .{ .tails = 3, .curl = 0.54, .spread = 0.78, .core = 0.36 } } },
+        } },
+        .{ .name = "char_smoke", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.64, .warp = 0.72, .lumps = 5, .thin = 0.62, .rise = 0.26 } } },
+        } },
+        .{ .name = "char_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .web, .nx = 7, .ny = 5, .sharp = 2.4, .width = 0.055 } } },
+        } },
+        .{ .name = "flame_lick_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 8, .ny = 3, .sharp = 2.1 } } },
+        } },
+        .{ .name = "blaze_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 5.0, .radial = 7, .web = 0.60, .width = 0.030 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.92, .short = 0.38, .jag = 0.42 } }, .op = .add, .weight = 0.65 },
+        } },
+    },
+    .signature = .{},
+    .skills = .{
+        // Q: 火焰烙印 (Sear) — blazing fireball bolt + trailing embers + crisp chest fiery burst
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.54, .dur = 0.22, .tex = "sear_lance", .col = .a, .col2 = .b, .k = 1.22, .a = 0.88, .toon = true },
+                .{ .what = .flash, .pt = .grip, .r = 0.46, .dur = 0.16, .col = .b, .k = 1.22, .a = 0.80 },
+            },
+            .release = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.62, .dur = 0.14, .col = .b, .k = 1.22, .a = 0.84 },
+                .{ .what = .emit, .at = 0.02, .pk = .flame, .count = 10, .pt = .grip, .jitter = 0.40, .speed = .{ 2.8, 5.8 }, .s0 = 0.24, .s1 = 0.08, .tex = "flame_wisp", .col = .a, .col2 = .b, .k = 1.20, .a = 0.86, .ramp = .ember },
+            },
+            .proj = .{ .tex = "sear_lance", .mask = "flame_lick_mask", .shell_kind = .sphere, .r = 0.60, .spin = 3.8, .ink = true, .toon = true, .distort = true, .col = .a, .col2 = .b, .k = 1.32, .a = 0.96, .trail_w = 0.40, .trail_l = 2.2, .emit_pk = .flame, .emit_tex = "flame_wisp" },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 1.05, .dur = 0.24, .tex = "blaze_hit", .col = .a, .col2 = .b, .k = 1.22, .a = 0.90, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 0.80, .dur = 0.15, .col = .b, .k = 1.24, .a = 0.84 },
+                .{ .what = .emit, .at = 0.02, .pt = .chest, .pk = .flame, .radial = true, .count = 10, .jitter = 0.20, .speed = .{ 2.4, 5.2 }, .up_vel = 1.2, .grav = 3.0, .s0 = 0.24, .s1 = 0.07, .tex = "flame_wisp", .col = .a, .col2 = .b, .k = 1.18, .a = 0.86, .ramp = .ember },
+            },
+        },
+        // W: 烈焰之柱 (Pillar of Flame) — hand cast -> ground telegraph_ring -> roaring fire geyser + magma crater
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.48, .dur = 0.22, .tex = "sear_lance", .col = .a, .col2 = .b, .k = 1.18, .a = 0.84, .toon = true },
+                .{ .what = .flash, .pt = .grip, .r = 0.50, .dur = 0.18, .col = .b, .k = 1.20, .a = 0.78 },
+            },
+            .release = .{},
+            .area = .{
+                .{ .what = .stamp, .dk = .disc, .r = 0.20, .r_mul = 0.96, .dur = 0.80, .col = .d, .a = 0.28, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .at = 0.01, .r = 0.15, .r_mul = 0.94, .dur = 0.85, .tex = "pillar_crater", .col = .a, .col2 = .d, .k = 1.18, .a = 0.86, .toon = true, .ramp = .mark },
+                .{ .what = .shell, .at = 0.01, .shell_kind = .pillar, .r = 0.12, .r_mul = 0.82, .h = 3.5, .dur = 0.50, .tex = "blaze_pillar", .mask = "flame_lick_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .b, .k = 1.28, .a = 0.94, .ramp = .ember, .shake = 0.34 },
+                .{ .what = .shell, .shell_kind = .pillar, .r = 0.08, .r_mul = 0.44, .h = 2.7, .dur = 0.26, .tex = "blaze_pillar", .mask = "flame_lick_mask", .toon = true, .col = .b, .col2 = .a, .k = 1.26, .a = 0.86, .ramp = .bloom },
+                .{ .what = .flash, .pt = .ground, .up = 0.6, .r = 1.8, .dur = 0.18, .col = .b, .k = 1.25, .a = 0.85 },
+                .{ .what = .fissure, .at = 0.02, .r = 2.4, .h = 0.95, .dur = 0.72, .col = .a, .k = 1.14, .a = 0.82 },
+                .{ .what = .shock, .at = 0.02, .r = 0.30, .r_mul = 1.00, .dur = 0.26, .col = .a, .k = 1.20, .a = 0.82 },
+                .{ .what = .emit, .at = 0.02, .pk = .flame, .radial = true, .count = 16, .r = 1.0, .jitter = 0.60, .speed = .{ 2.4, 5.4 }, .up_vel = 4.2, .grav = 3.8, .s0 = 0.36, .s1 = 0.14, .tex = "flame_wisp", .col = .a, .col2 = .b, .k = 1.22, .a = 0.88, .ramp = .ember },
+                .{ .what = .emit, .at = 0.14, .pk = .smoke, .count = 10, .jitter = 0.80, .speed = .{ 1.0, 2.6 }, .up_vel = 2.4, .s0 = 0.38, .s1 = 0.72, .add = 0, .tex = "char_smoke", .col = .d, .col2 = .a, .k = 0.85, .a = 0.66, .ramp = .smoke },
+                .{ .what = .light, .pt = .ground, .up = 1.6, .r = 7.0, .dur = 0.46, .col = .a, .k = 1.28 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.92, .dur = 0.22, .tex = "blaze_hit", .col = .a, .col2 = .b, .k = 1.18, .a = 0.86, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 0.68, .dur = 0.14, .col = .b, .k = 1.20, .a = 0.78 },
+                .{ .what = .emit, .at = 0.02, .pt = .chest, .pk = .flame, .radial = true, .count = 8, .jitter = 0.20, .speed = .{ 2.0, 4.4 }, .up_vel = 1.4, .s0 = 0.22, .s1 = 0.07, .tex = "flame_wisp", .col = .a, .col2 = .b, .k = 1.16, .a = 0.84, .ramp = .ember },
+            },
+        },
+        // E: 烈火燃烧 (Conflagration) — target flame burst + crisp expanding fiery spread ring (3m normal / 6m ablaze)
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.54, .dur = 0.20, .col = .a, .k = 1.20, .a = 0.82 },
+            },
+            .release = .{},
+            .area = .{
+                .{ .what = .shell, .shell_kind = .pillar, .r = 0.52, .h = 2.1, .dur = 0.30, .tex = "blaze_pillar", .mask = "flame_lick_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .b, .k = 1.24, .a = 0.90, .ramp = .ember },
+                .{ .what = .flash, .pt = .ground, .up = 0.8, .r = 0.95, .dur = 0.14, .col = .b, .k = 1.18, .a = 0.74 },
+                .{ .what = .stamp, .at = 0.01, .r = 0.15, .r_mul = 0.92, .dur = 0.30, .tex = "conflag_wave", .col = .a, .col2 = .b, .k = 1.24, .a = 0.84, .toon = true, .spin = 0.5, .ramp = .bloom },
+                .{ .what = .shell, .at = 0.01, .shell_kind = .ring_band, .pt = .ground, .up = 0.16, .r = 0.15, .r_mul = 0.92, .h = 0.32, .dur = 0.28, .s0 = 0.15, .tex = "conflag_wave", .mask = "flame_lick_mask", .distort = true, .toon = true, .col = .a, .col2 = .b, .k = 1.24, .a = 0.86, .spin = 2.0, .ramp = .bloom },
+                .{ .what = .shock, .at = 0.01, .r = 0.20, .r_mul = 0.95, .dur = 0.28, .col = .a, .k = 1.20, .a = 0.82 },
+                .{ .what = .emit, .at = 0.02, .pk = .flame, .radial = true, .count = 16, .jitter = 0.35, .speed = .{ 3.5, 7.5 }, .up_vel = 1.4, .s0 = 0.28, .s1 = 0.10, .tex = "flame_wisp", .col = .a, .col2 = .b, .k = 1.20, .a = 0.86, .ramp = .ember },
+                .{ .what = .light, .pt = .ground, .up = 1.1, .r = 6.0, .dur = 0.34, .col = .a, .k = 1.22 },
+            },
+        },
+        // R: 烈焰风暴 (Pyroclasm) — bouncing pyro fireball + passive 3-stack blaze ring dome detonation
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 0.95, .h = 0.40, .dur = 0.28, .tex = "pyro_vortex", .mask = "char_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .b, .k = 1.20, .a = 0.86, .spin = 3.2 },
+                .{ .what = .flash, .pt = .grip, .r = 0.65, .dur = 0.20, .col = .b, .k = 1.24, .a = 0.82 },
+                .{ .what = .light, .pt = .chest, .r = 5.5, .dur = 0.30, .col = .a, .k = 1.20 },
+            },
+            .release = .{
+                .{ .what = .emit, .at = 0.02, .pk = .flame, .count = 14, .pt = .chest, .jitter = 0.45, .speed = .{ 3.0, 6.8 }, .s0 = 0.30, .s1 = 0.11, .tex = "flame_wisp", .col = .a, .col2 = .b, .k = 1.20, .a = 0.86, .ramp = .ember },
+            },
+            .proj = .{ .tex = "sear_lance", .mask = "flame_lick_mask", .shell_kind = .sphere, .r = 0.72, .spin = 4.2, .ink = true, .toon = true, .distort = true, .col = .a, .col2 = .b, .k = 1.32, .a = 0.96, .trail_w = 0.50, .trail_l = 2.0, .emit_pk = .flame, .emit_tex = "flame_wisp" },
+            .field = .{ .tex = "blaze_ring", .shell_kind = .ring_band, .h = 0.0, .col = .a, .col2 = .b },
+            .area = .{
+                .{ .what = .stamp, .dk = .disc, .r = 0.20, .r_mul = 0.96, .dur = 0.75, .col = .d, .a = 0.28, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .at = 0.02, .r = 0.15, .r_mul = 0.94, .dur = 0.75, .tex = "blaze_ring", .col = .a, .col2 = .b, .k = 1.22, .a = 0.86, .toon = true, .spin = 0.7, .ramp = .bloom },
+                .{ .what = .shell, .at = 0.02, .shell_kind = .dome, .r = 0.15, .r_mul = 0.92, .h = 2.9, .dur = 0.48, .s0 = 0.25, .tex = "pyro_dome_tex", .mask = "char_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .b, .k = 1.24, .a = 0.86, .ramp = .bloom },
+                .{ .what = .fissure, .at = 0.03, .r = 3.2, .dur = 0.75, .col = .a, .k = 1.18, .a = 0.84 },
+                .{ .what = .shock, .at = 0.04, .r = 0.30, .r_mul = 0.98, .dur = 0.40, .col = .a, .k = 1.22, .a = 0.88, .shake = 0.38 },
+                .{ .what = .emit, .at = 0.02, .pk = .flame, .radial = true, .count = 20, .r = 1.2, .speed = .{ 4.0, 8.5 }, .up_vel = 2.2, .grav = 3.5, .s0 = 0.36, .s1 = 0.14, .tex = "flame_wisp", .col = .a, .col2 = .b, .k = 1.22, .a = 0.88, .ramp = .ember },
+                .{ .what = .emit, .at = 0.06, .pk = .smoke, .count = 10, .r = 1.6, .speed = .{ 1.8, 3.8 }, .s0 = 0.40, .s1 = 0.76, .add = 0, .tex = "char_smoke", .col = .d, .col2 = .a, .k = 0.88, .a = 0.70, .ramp = .smoke },
+                .{ .what = .light, .pt = .ground, .up = 1.4, .r = 8.5, .dur = 0.50, .col = .a, .k = 1.26 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 1.05, .dur = 0.24, .tex = "blaze_hit", .col = .a, .col2 = .b, .k = 1.22, .a = 0.90, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 0.82, .dur = 0.15, .col = .b, .k = 1.24, .a = 0.82 },
+                .{ .what = .emit, .at = 0.02, .pt = .chest, .pk = .flame, .radial = true, .count = 8, .jitter = 0.20, .speed = .{ 2.4, 5.2 }, .up_vel = 1.2, .s0 = 0.22, .s1 = 0.07, .tex = "flame_wisp", .col = .a, .col2 = .b, .k = 1.18, .a = 0.84, .ramp = .ember },
+            },
+        },
+    },
+    .hit = .{ .tex = "blaze_hit", .slash_tex = "sear_lance", .scale = 1.15, .toon = true, .col = .b },
+}

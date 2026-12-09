@@ -4,7 +4,10 @@ const math = @import("math");
 const game = @import("sim/game.zig");
 const state = @import("view_state.zig");
 const Builder = @import("gfx/builder.zig").Builder;
+const anim = @import("anim.zig");
+const hero_anim = @import("hero_anim.zig");
 const vfx = @import("vfx.zig");
+const zon_play = @import("vfx_zon_play.zig");
 const style = @import("style.zig");
 const data = game.data;
 const map = game.map;
@@ -45,38 +48,49 @@ fn kindOf(g: *Game, e: game.Entity) data.HeroKind {
 pub fn event(v: *Vfx, g: *Game, ev: game.Event) void {
     switch (ev) {
         .damage => |d| hits.damage(v, g, d),
-        .cast => |c| switch (kindOf(g, c.src)) {
-            .warden => warden.cast(v, g, c),
-            .ash => ash.cast(v, g, c),
-            .pyre => pyre.cast(v, g, c),
-            .shard => fx_shard.cast(v, g, c),
-            .glint => fx_glint.cast(v, g, c),
-            .plume => fx_plume.cast(v, g, c),
-            .cord => fx_cord.cast(v, g, c),
-            .grit => fx_grit.cast(v, g, c),
-            .soot => fx_soot.cast(v, g, c),
-            .storm => fx_storm.cast(v, g, c),
-            .brawl => fx_brawl.cast(v, g, c),
+        .cast => |c| switch (@intFromEnum(kindOf(g, c.src))) {
+            0 => warden.cast(v, g, c),
+            1 => ash.cast(v, g, c),
+            2 => pyre.cast(v, g, c),
+            3 => fx_shard.cast(v, g, c),
+            4 => fx_glint.cast(v, g, c),
+            5 => fx_plume.cast(v, g, c),
+            6 => fx_cord.cast(v, g, c),
+            7 => fx_grit.cast(v, g, c),
+            8 => fx_soot.cast(v, g, c),
+            9 => fx_storm.cast(v, g, c),
+            10 => fx_brawl.cast(v, g, c),
+            else => if (!zon_play.cast(v, g, kindOf(g, c.src), c)) {
+                const hk = kindOf(g, c.src);
+                const clip = hero_anim.castClip(hk, c.slot);
+                const wu = if (c.slot < 4) data.hero(hk).abilities[c.slot].windup else 0;
+                v.anims.get(c.src).playTimed(clip, hero_anim.clipRateFor(clip, wu));
+            },
         },
-        .release => |c| switch (kindOf(g, c.src)) {
-            .warden => warden.release(v, g, c),
-            .ash => ash.release(v, g, c),
-            .pyre => pyre.release(v, g, c),
-            .shard => fx_shard.release(v, g, c),
-            .glint => fx_glint.release(v, g, c),
-            .plume => fx_plume.release(v, g, c),
-            .cord => fx_cord.release(v, g, c),
-            .grit => fx_grit.release(v, g, c),
-            .soot => fx_soot.release(v, g, c),
-            .storm => fx_storm.release(v, g, c),
-            .brawl => fx_brawl.release(v, g, c),
+        .release => |c| switch (@intFromEnum(kindOf(g, c.src))) {
+            0 => warden.release(v, g, c),
+            1 => ash.release(v, g, c),
+            2 => pyre.release(v, g, c),
+            3 => fx_shard.release(v, g, c),
+            4 => fx_glint.release(v, g, c),
+            5 => fx_plume.release(v, g, c),
+            6 => fx_cord.release(v, g, c),
+            7 => fx_grit.release(v, g, c),
+            8 => fx_soot.release(v, g, c),
+            9 => fx_storm.release(v, g, c),
+            10 => fx_brawl.release(v, g, c),
+            else => if (!zon_play.release(v, g, kindOf(g, c.src), c)) {
+                const cp = wm(c.p);
+                v.flash(at(cp, 0.9), 0.7, c.a.color, 0.16);
+                v.halo(at(cp, 0.7), @max(c.a.radius * toM, 0.9), c.a.color, 0.25);
+            },
         },
         .cancel => |c| v.anims.get(c.src).clip = null,
         .area => |a| switch (kindOf(g, a.src)) {
             .warden => warden.area(v, g, a),
             .ash => ash.area(v, a),
             .pyre => pyre.area(v, a),
-            else => {
+            else => if (!zon_play.area(v, g, kindOf(g, a.src), a)) {
                 const p = wm(a.p);
                 v.shock(p, a.radius * toM, 0.35, a.a.color);
                 v.light(at(p, 1.0), k3(a.a.color, 2.0), a.radius * toM + 2.0, 0.3);
@@ -89,7 +103,7 @@ pub fn event(v: *Vfx, g: *Game, ev: game.Event) void {
             .plant, .perch, .slash, .vault, .launch, .ash_end => ash.kit(v, g, k),
             .pyre_q, .pyre_tether, .pyre_pull, .pyre_ult => pyre.kit(v, g, k),
             .shard_q, .shard_r => fx_shard.kit(v, g, k),
-            .glint_vital, .glint_parry, .glint_zone, .glint_r => fx_glint.kit(v, g, k),
+            .glint_q, .glint_vital, .glint_parry, .glint_zone, .glint_r => fx_glint.kit(v, g, k),
             .plume_w, .plume_e, .plume_cage => fx_plume.kit(v, g, k),
             .cord_q, .cord_hook, .cord_cage => fx_cord.kit(v, g, k),
             .grit_q, .grit_e, .grit_r => fx_grit.kit(v, g, k),
@@ -107,6 +121,37 @@ pub fn event(v: *Vfx, g: *Game, ev: game.Event) void {
         },
         .gold => |x| if (x.hero.eql(g.player)) v.motes(at(wm(x.p), 0.8), 5, 0.4, gold, 1.8),
         .heal => {},
+        .proj_interact => |ev_pi| {
+            const ip = at(wm(ev_pi.p), 1.0);
+            switch (ev_pi.kind) {
+                .block => {
+                    v.halo(ip, 0.9, moon, 0.35);
+                    v.shards(wm(ev_pi.p), 0.25, 6, moon, 3.0, 0.15);
+                },
+                .intercept => {
+                    v.flash(ip, 1.1, moon, 0.2);
+                    v.halo(ip, 0.95, style.ui.sprout, 0.35);
+                },
+                .reflect => {
+                    v.shock(wm(ev_pi.p), 2.2, 0.35, gold);
+                    v.motes(ip, 12, 0.7, gold, 2.2);
+                    v.light(ip, k3(gold, 2.5), 5, 0.4);
+                },
+            }
+        },
+        .form_swap => |fs| if (!zon_play.suppressFormSwapDial(kindOf(g, fs.src))) if (g.w.get(fs.src, .pos)) |p| {
+            const col = data.hero(kindOf(g, fs.src)).color;
+            const wp = wm(p.p);
+            v.dial(wp, 1.8, 0.7, col, 0.9);
+            v.motes(at(wp, 0.6), 14, 0.8, col, 2.0);
+        },
+        .morph => |mp| if (g.w.get(mp.src, .pos)) |p| {
+            const wp = wm(p.p);
+            const col = if (mp.start) style.lumen else gold;
+            v.dial(wp, 2.1, 0.8, col, 1);
+            v.mist(wp, 0.6, 8, 2.2);
+            v.motes(at(wp, 0.5), 16, 0.9, col, 2.4);
+        },
     }
 }
 
@@ -127,7 +172,7 @@ fn onShot(v: *Vfx, g: *Game, s: anytype) void {
         },
         .hero => {},
         .melee => v.arc(sp, 1.2, s.dir, 0.8, 0.2, moon, 0.35, 0.6),
-        .ranged, .core, .barracks, .blue_buff, .wolf_big, .wolf, .turtle, .red_buff, .hen_big, .hen, .bug_big, .bug, .dragon, .baron => {},
+        .ranged, .summon, .core, .barracks, .blue_buff, .wolf_big, .wolf, .turtle, .red_buff, .hen_big, .hen, .bug_big, .bug, .dragon, .baron => {},
     }
 }
 
@@ -170,9 +215,100 @@ fn onKill(v: *Vfx, k: anytype) void {
 pub fn frame(v: *Vfx, g: *Game, b: Builder, alpha: f32, dt: f32) void {
     projectiles(v, g, b, alpha, dt);
     zones(v, g, b);
+    fields(v, g, b);
     units(v, g, b, alpha, dt);
+    zon_play.stepAfterimages(v, g, b, dt);
+    zon_play.stepPending(v, g, dt);
     structures(v, g, b, dt);
     ambient(v, dt);
+}
+
+fn fields(v: *Vfx, g: *Game, b: Builder) void {
+    for (g.fields.list) |f| {
+        if (f.kind == .none or f.no_vfx) continue;
+        if (zon_play.field(v, b, g, &f)) continue;
+        const p = wm(f.p);
+        const col = state.color(@intCast(f.team & 1));
+        switch (f.kind) {
+            .block_proj => {
+                const seg = wm(f.p2).sub(p);
+                const mid = p.lerp(wm(f.p2), 0.5);
+                const half = @max(seg.len() * 0.5, 0.5);
+                b.decalX(mid, half, @max(f.half_width * toM, 0.50), moon, 0.80, .strip, seg.angle(), 0, 0.9, 1, 0, 1);
+                b.decalX(mid, half, @max(f.half_width * toM * 0.45, 0.25), style.ui.sprout, 0.65, .strip, seg.angle(), 0, 1.3, 1, 0, 1);
+                v.light(at(mid, 1.1), k3(moon, 1.6), 4.5, 0.05);
+            },
+            .intercept_first_proj => {
+                const seg = wm(f.p2).sub(p);
+                const mid = p.lerp(wm(f.p2), 0.5);
+                const half = @max(seg.len() * 0.5, 0.5);
+                b.decalX(mid, half, @max(f.half_width * toM, 0.48), col, 0.80, .strip, seg.angle(), 0, 0.85, 1, 0, 1);
+            },
+            .reflect_proj => {
+                const r = @max(f.radius * toM, 1.2);
+                b.decalX(p, r, r, gold, 0.35, .dial, 0, 1, 0.12, 1, g.time, 0);
+                b.ring(p, r, 0.14, gold, 0.85);
+            },
+            .ground_zone => {
+                const r = @max(f.radius * toM, 1.0);
+                b.decalX(p, r, r, col, 0.24, .disc, 0, 0, 0.05, 0, 0, 0);
+                b.ring(p, r, 0.09, col, 0.60);
+            },
+            .arena_cage, .realm_isolate => {
+                const r = @max(f.radius * toM, 1.8);
+                const rim_col = if (f.kind == .realm_isolate) gold else col;
+                b.ring(p, r, 0.16, rim_col, 0.85);
+                for (0..6) |i| {
+                    const ang = @as(f32, @floatFromInt(i)) * (std.math.tau / 6.0);
+                    const pp = p.add(Vec2.fromAngle(ang).mul(r));
+                    b.decalX(pp, 0.45, 0.45, rim_col, 0.65, .glow, 0, 0, 0.2, 1, 0, 0);
+                }
+            },
+            .tether => {
+                const op = if (g.w.get(f.owner, .pos)) |po| wm(po.p) else p;
+                const tp = if (g.w.get(f.target, .pos)) |pt| wm(pt.p) else wm(f.p2);
+                const seg = tp.sub(op);
+                if (seg.len() > 0.1) {
+                    b.decalX(op.lerp(tp, 0.5), seg.len() * 0.5, 0.18, col, 0.85, .strip, seg.angle(), 0, 0.85, 1, 0, 1);
+                }
+            },
+            .trap => {
+                if (f.team != state.side and !state.reveal and !g.inSight(state.side, f.p)) continue;
+                const r = @max(f.radius * toM, 0.6);
+                b.ring(p, r, 0.09, col, 0.70);
+                b.decalX(p, r * 0.45, r * 0.45, col, 0.55, .glow, 0, 0, 0.1, 1, 0, 0);
+            },
+            .barrel => {
+                const r = @max(f.radius * toM, 0.8);
+                b.ring(p, r, 0.10, style.ember, 0.72);
+                b.decalX(p, 0.55, 0.55, style.ember, 0.65, .glow, 0, 0, 0.2, 1, 0, 0);
+            },
+            .pickup => {
+                const r = @max(f.radius * toM, 0.65);
+                b.ring(p, r, 0.10, gold, 0.80);
+                b.decalX(p, r * 0.6, r * 0.6, style.lumen, 0.60, .glow, 0, 0, 0.2, 1, 0, 0);
+            },
+            .terrain_wall => {
+                if (f.shape == .segment) {
+                    const seg = wm(f.p2).sub(p);
+                    const half = @max(seg.len() * 0.5, 0.5);
+                    b.decalX(p.lerp(wm(f.p2), 0.5), half, @max(f.half_width * toM, 0.55), col, 0.82, .strip, seg.angle(), 0, 0.9, 0, 0, 1);
+                } else {
+                    const r = @max(f.radius * toM, 0.7);
+                    const s = std.math.clamp(r * 0.85, 0.55, 1.5);
+                    b.decalX(p, r, r, col, 0.45, .disc, 0, 0, 0.05, 0, 0, 0);
+                    b.ring(p, r, 0.12, col, 0.82);
+                    b.prop(.boulder, Mat4.trs(at(p, 0), f.p.x, 0, .init(s, s * 1.35, s)), col);
+                }
+            },
+            .corpse => {
+                b.ring(p, 0.95, 0.11, style.lumen, 0.85);
+                b.decalX(p, 0.65, 0.65, style.lumen, 0.65, .glow, 0, 0, 0.25, 1, 0, 0);
+                v.light(at(p, 0.9), k3(style.lumen, 1.5), 4.0, 0.05);
+            },
+            .none => {},
+        }
+    }
 }
 
 fn projectiles(v: *Vfx, g: *Game, b: Builder, alpha: f32, dt: f32) void {
@@ -180,7 +316,8 @@ fn projectiles(v: *Vfx, g: *Game, b: Builder, alpha: f32, dt: f32) void {
     while (q.next()) |row| {
         const pr = row.get(.proj);
         const ps = row.get(.pos);
-        const p = ps.prev.lerp(ps.p, alpha).mul(toM);
+        const p_sim = ps.prev.lerp(ps.p, alpha);
+        const p = p_sim.mul(toM);
         if (!v.visible(p)) continue;
         const face = if (ps.p.dist(ps.prev) > 0.01) ps.p.sub(ps.prev).angle() else ps.face;
         const u = g.w.get(pr.src, .unit);
@@ -188,16 +325,45 @@ fn projectiles(v: *Vfx, g: *Game, b: Builder, alpha: f32, dt: f32) void {
         // Homing shots leave a tall muzzle and drop onto the target.
         var h: f32 = 1.05;
         if (!pr.target.isNone()) if (g.w.get(pr.target, .pos)) |tp| {
-            const left = p.dist(wm(tp.p));
+            const left = p.dist(wm(tp.prev.lerp(tp.p, alpha)));
             const th: f32 = if (g.w.get(pr.target, .unit)) |x| (if (x.kind.structure()) 1.8 else 0.9) else 0.9;
             h = th + (if (is_tower) std.math.clamp(left / 10, 0, 1) * 3.4 else @min(left * 0.05, 0.3));
         };
-        const w = at(p, h);
+        var prog: f32 = 0;
+        if (pr.max_range > 1.0) {
+            const left_vis: f32 = if (!pr.target.isNone()) blk: {
+                if (g.w.get(pr.target, .pos)) |tp| {
+                    break :blk p_sim.dist(tp.prev.lerp(tp.p, alpha));
+                }
+                break :blk pr.left;
+            } else @max(0.0, pr.left + ps.p.dist(ps.prev) * (1.0 - alpha));
+            prog = std.math.clamp(1.0 - left_vis / pr.max_range, 0, 1);
+        }
+        if (pr.arc_h > 0 and pr.max_range > 1.0) {
+            h += pr.arc_h * 4.0 * prog * (1.0 - prog);
+        }
+        var p_vis = p;
+        var face_vis = face;
+        if (pr.curve != 0 and pr.max_range > 1.0) {
+            const sp = wm(pr.start_p);
+            const ep = if (!pr.target.isNone()) (if (g.w.get(pr.target, .pos)) |tp| wm(tp.prev.lerp(tp.p, alpha)) else p) else wm(pr.start_p.add(pr.dir.mul(pr.max_range)));
+            const chord = ep.sub(sp);
+            const clen = chord.len();
+            if (clen > 0.1) {
+                const perp = Vec2.init(-chord.y / clen, chord.x / clen);
+                p_vis = p.add(perp.mul(pr.curve * toM * 4.0 * prog * (1.0 - prog)));
+                const tang = chord.add(perp.mul(pr.curve * toM * 4.0 * (1.0 - 2.0 * prog)));
+                if (tang.len() > 0.01) face_vis = tang.angle();
+            }
+        }
+        const w = at(p_vis, h);
         const col = pr.color;
-        if (pr.ability != null) {
-            v.part1(w, 1.3, k3(col, 1.2));
-            b.decalX(p.sub(Vec2.fromAngle(face).mul(1.3)), 1.7, 0.6, col, 0.9, .trail, face, 0, h, 1, 0, 2);
-            b.light(w, k3(col, 2), 5);
+        if (pr.ability != null or pr.vfx_slot < 4) {
+            if (!zon_play.projectile(v, b, g, row.e, pr, w, p_vis, face_vis, h, prog)) {
+                v.part1(w, 1.3, k3(col, 1.2));
+                b.decalX(p_vis.sub(Vec2.fromAngle(face_vis).mul(1.3)), 1.7, 0.6, col, 0.9, .trail, face_vis, 0, h, 1, 0, 2);
+                b.light(w, k3(col, 2), 5);
+            }
         } else if (is_tower) {
             const tc = state.color(@intCast(pr.team));
             v.part1(w, 0.6, k3(moon, 1.6));
@@ -248,18 +414,19 @@ fn units(v: *Vfx, g: *Game, b: Builder, alpha: f32, dt: f32) void {
             const team = row.get(.unit).team;
             const st = v.anims.get(row.e);
             const dash: ?f32 = if (m.dash_t > 0 and (h.kind != .warden or m.dash_slot < 4)) m.dash_vel.angle() else null;
-            switch (h.kind) {
-                .warden => warden.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
-                .ash => ash.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
-                .pyre => pyre.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
-                .shard => fx_shard.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
-                .glint => fx_glint.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
-                .plume => fx_plume.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
-                .cord => fx_cord.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
-                .grit => fx_grit.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
-                .soot => fx_soot.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
-                .storm => fx_storm.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
-                .brawl => fx_brawl.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
+            switch (@intFromEnum(h.kind)) {
+                0 => warden.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
+                1 => ash.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
+                2 => pyre.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
+                3 => fx_shard.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
+                4 => fx_glint.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
+                5 => fx_plume.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
+                6 => fx_cord.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
+                7 => fx_grit.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
+                8 => fx_soot.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
+                9 => fx_storm.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
+                10 => fx_brawl.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
+                else => _ = zon_play.live(v, b, g, h, row.e, team, p, ps.face, dash, dt),
             }
             if (h.recall > 0) {
                 const f = h.recall / game.recall_time;
@@ -267,8 +434,13 @@ fn units(v: *Vfx, g: *Game, b: Builder, alpha: f32, dt: f32) void {
                 v.motes(at(p, 0.1), v.rate(18 + 40 * f, dt), 1.6, moon, 2 + f * 3);
                 b.light(at(p, 1), k3(moon, 0.5 + f * 1.8), 5);
             }
+        } else if (g.w.get(row.e, .summon)) |sm| {
+            zon_play.liveSummon(v, b, g, row.e, sm, p, ps.face, dt);
         }
-        if (bf.has(.shield)) { // plates of gilded ware orbit the bearer
+        if (m.dash_t > 0 and m.dash_slot == 254) {
+            v.emit(.{ .kind = .spark, .n = v.rate(64, dt), .p = at(p, 0.95), .dir = vfx.dir3(m.dash_vel.angle() + pi), .speed = .{ 1.5, 3.8 }, .stretch = 0.10, .life = .{ 0.14, 0.24 }, .s0 = 0.16, .s1 = 0.04, .col = k3(moon, 1.35) });
+        }
+        if (bf.has(.shield) and !zon_play.hasCustomShield(g, row.e)) { // plates of gilded ware orbit the bearer
             // One big sherd, two scraps: never an even ring.
             const plates = [_][3]f32{ .{ 0, 0.66, 1.05 }, .{ 2.2, 0.30, 1.30 }, .{ 3.4, 0.22, 0.85 } };
             for (plates) |pl| {
@@ -281,6 +453,24 @@ fn units(v: *Vfx, g: *Game, b: Builder, alpha: f32, dt: f32) void {
             const an = v.time * 4 + @as(f32, @floatFromInt(i)) * 2.1;
             v.part1(at(p.add(Vec2.fromAngle(an).mul(0.45)), tall + @sin(an) * 0.05), 0.22, k3(gold, 2));
         };
+        if (bf.has(.fear) and !zon_play.hasCustomFear(g, row.e)) {
+            const ft = tall + 0.25 + @sin(v.time * 5.0) * 0.06;
+            b.ring(p, 0.72, 0.08, style.ink, 0.75);
+            v.part1(at(p.add(.{ .x = -0.14, .y = 0 }), ft), 0.26, k3(style.ink, 0.8));
+            v.part1(at(p.add(.{ .x = 0.14, .y = 0 }), ft), 0.26, k3(style.ink, 0.8));
+            v.part1(at(p.add(.{ .x = -0.12, .y = 0.02 }), ft + 0.04), 0.11, k3(style.vfx_pal.ember, 2.2));
+            v.part1(at(p.add(.{ .x = 0.12, .y = 0.02 }), ft + 0.04), 0.11, k3(style.vfx_pal.ember, 2.2));
+        }
+        if (bf.has(.silence)) {
+            const pulse = 0.35 + 0.06 * @sin(v.time * 6.0);
+            b.decalX(p, 0.68, 0.68, style.ui.magic, 0.45, .ring, 0, 0.09, tall + 0.30, 1, 0, 0);
+            v.part1(at(p, tall + 0.30), pulse, k3(moon, 1.6));
+        }
+        if (bf.has(.charm)) v.part1(at(p, tall + 0.22), 0.30 + 0.06 * @sin(v.time * 6.0), k3(style.vfx_pal.rose, 2.0));
+        if (bf.has(.taunt)) for (0..2) |i| {
+            const an = v.time * 4.5 + @as(f32, @floatFromInt(i)) * pi;
+            v.part1(at(p.add(Vec2.fromAngle(an).mul(0.42)), tall + 0.20), 0.22, k3(style.vfx_pal.blood, 2.0));
+        };
         if (bf.has(.root)) for (0..5) |i| {
             const an = @as(f32, @floatFromInt(i)) * 1.257;
             b.prop(.sherd, Mat4.trs(at(p.add(Vec2.fromAngle(an).mul(0.62)), 0.22), an, 1.2, .init(0.42, 0.42, 0.42)), moon);
@@ -289,6 +479,15 @@ fn units(v: *Vfx, g: *Game, b: Builder, alpha: f32, dt: f32) void {
         if (bf.has(.burn)) v.motes(at(p, 0.5), v.rate(22, dt), 0.4, style.ember, 1.8);
         if (bf.has(.empower)) v.motes(at(p, 1.2), v.rate(8, dt), 0.5, moon, 0.5);
         if (bf.has(.regen)) v.motes(at(p, 0.3), v.rate(8, dt), 0.6, style.ui.good, 1.4);
+        if (bf.has(.stasis)) {
+            v.motes(at(p, tall * 0.5), v.rate(14, dt), 0.65, gold, 1.4);
+            b.light(at(p, tall * 0.5), k3(gold, 1.6), 4.0);
+            for (bf.list) |bx| if (bx.kind == .stasis and bx.time > 0 and bx.time < 0.08) {
+                v.shock(p, 1.8, 0.28, gold);
+                v.emit(.{ .kind = .spark, .n = 10, .p = at(p, tall * 0.5), .jitter = 0.35, .up = 1.6, .life = .{ 0.18, 0.35 }, .s0 = 0.20, .s1 = 0.05, .col = k3(gold, 1.5), .col2 = moon });
+                break;
+            };
+        }
     }
 }
 

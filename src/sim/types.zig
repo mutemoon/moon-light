@@ -16,23 +16,23 @@ pub const Flash = enum { blink, teleport, level, lifeline };
 
 /// One-way notifications for the presentation layer.
 pub const Event = union(enum) {
-    damage: struct { p: Vec2, amount: f32, dtype: data.DamageType, crit: bool, basic: bool, style: ?data.Style = null, src: Entity, dst: Entity },
+    damage: struct { p: Vec2, amount: f32, dtype: data.DamageType, crit: bool, basic: bool, style: ?data.Style = null, variant: u8 = 0, src: Entity, dst: Entity },
     gold: struct { p: Vec2, amount: f32, hero: Entity },
     heal: struct { p: Vec2, amount: f32 },
     kill: struct { killer: Entity, victim: Entity, victim_kind: data.UnitKind, team: u8, p: Vec2, face: f32, hero: data.HeroKind, tier: u8 }, // team of the victim
     /// Windup begins / effect fires / windup interrupted.
-    cast: struct { src: Entity, slot: u8, p: Vec2, dir: f32, a: *const data.Ability },
-    release: struct { src: Entity, slot: u8, p: Vec2, dir: f32, a: *const data.Ability },
+    cast: struct { src: Entity, slot: u8, p: Vec2, dir: f32, a: *const data.Ability, variant: u8 = 0 },
+    release: struct { src: Entity, slot: u8, p: Vec2, dir: f32, a: *const data.Ability, variant: u8 = 0 },
     cancel: struct { src: Entity },
     /// An ability resolved over an area (nova, cone, zone tick, explosion, dash landing).
-    area: struct { p: Vec2, dir: f32, radius: f32, a: *const data.Ability, src: Entity = .none, push: f32 = 0, left: u8 = 0 },
+    area: struct { p: Vec2, dir: f32, radius: f32, a: *const data.Ability, src: Entity = .none, push: f32 = 0, left: u8 = 0, variant: u8 = 0 },
     /// Signature-mechanic moments (kits.zig).
     kit: struct {
         src: Entity,
         tag: enum {
             reassemble, plant, perch, slash, vault, launch, ash_end,
             pyre_q, pyre_tether, pyre_pull, pyre_ult,
-            shard_q, shard_r, glint_vital, glint_parry, glint_zone, glint_r,
+            shard_q, shard_r, glint_q, glint_vital, glint_parry, glint_zone, glint_r,
             plume_w, plume_e, plume_cage, cord_q, cord_hook, cord_cage, grit_q, grit_e, grit_r,
             soot_aura, soot_q, soot_w, soot_e, soot_realm, storm_w, storm_e, storm_r, brawl_w, brawl_e, brawl_r,
         },
@@ -45,6 +45,9 @@ pub const Event = union(enum) {
     flash: struct { p: Vec2, src: Entity, kind: Flash },
     ward: struct { src: Entity, team: u8, p: Vec2 },
     objective: struct { kind: data.UnitKind, team: u8, p: Vec2, spawn: bool },
+    proj_interact: struct { p: Vec2, src: Entity, dst: Entity, kind: enum(u8) { block, intercept, reflect } },
+    form_swap: struct { src: Entity, form: u8 },
+    morph: struct { src: Entity, kind: data.HeroKind, start: bool },
 };
 
 pub const DamageEvent = struct {
@@ -54,6 +57,7 @@ pub const DamageEvent = struct {
     dtype: data.DamageType,
     flags: comp.DamageFlags = .{},
     style: ?data.Style = null,
+    variant: u8 = 0,
 };
 
 /// Everything a controller (human or bot) may ask a hero to do.

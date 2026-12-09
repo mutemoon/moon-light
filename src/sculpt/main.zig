@@ -9,9 +9,19 @@ const assets = @import("../assets.zig");
 const studio_bake = @import("studio_bake");
 
 const hero_count = std.enums.values(studio_bake.HeroId).len;
-const sculpts = props.all ++ @import("flora.zig").all ++ @import("stone.zig").all ++ @import("wild.zig").all;
+const arch_count = std.enums.values(studio_bake.BodyArchetype).len;
+const wpn_count = std.enums.values(studio_bake.WeaponAsset).len;
+const hair_count = std.enums.values(studio_bake.HairAsset).len;
+const acc_count = std.enums.values(studio_bake.AccAsset).len;
+const modular_count = arch_count + wpn_count + hair_count + acc_count;
+const sculpts = props.all ++ @import("flora.zig").all ++ @import("stone.zig").all ++ @import("wild.zig").all ++ @import("kit_props.zig").all;
 comptime {
-    std.debug.assert(hero_count + sculpts.len == assets.named);
+    std.debug.assert(hero_count + sculpts.len + modular_count == assets.named);
+    const mod_start = hero_count + sculpts.len;
+    for (std.enums.values(studio_bake.BodyArchetype), 0..) |e, i| std.debug.assert(std.mem.eql(u8, @tagName(e), @tagName(@as(assets.Asset, @enumFromInt(mod_start + i)))));
+    for (std.enums.values(studio_bake.WeaponAsset), 0..) |e, i| std.debug.assert(std.mem.eql(u8, @tagName(e), @tagName(@as(assets.Asset, @enumFromInt(mod_start + arch_count + i)))));
+    for (std.enums.values(studio_bake.HairAsset), 0..) |e, i| std.debug.assert(std.mem.eql(u8, @tagName(e), @tagName(@as(assets.Asset, @enumFromInt(mod_start + arch_count + wpn_count + i)))));
+    for (std.enums.values(studio_bake.AccAsset), 0..) |e, i| std.debug.assert(std.mem.eql(u8, @tagName(e), @tagName(@as(assets.Asset, @enumFromInt(mod_start + arch_count + wpn_count + hair_count + i)))));
     std.debug.assert(@sizeOf(sk.Vertex) == @sizeOf(studio_bake.BakeVertex));
     std.debug.assert(@offsetOf(sk.Vertex, "p") == @offsetOf(studio_bake.BakeVertex, "p"));
     std.debug.assert(@offsetOf(sk.Vertex, "n") == @offsetOf(studio_bake.BakeVertex, "n"));
@@ -297,20 +307,50 @@ pub fn make(gpa: std.mem.Allocator, io: std.Io, meter: *Meter) ![]u8 {
     defer arena_state.deinit();
     const arena = arena_state.allocator();
 
-    // 1. Bake all Studio heroes sequentially (each hero uses the full Studio 24-thread pool internally!)
+    // 1. Bake all Studio heroes + modular bodies/weapons/hair/accessories
     var baked: [hero_count][lod_count]studio_bake.BakedOutput = undefined;
     var baked_ready: usize = 0;
     defer for (0..baked_ready) |hi| for (0..lod_count) |li| {
         gpa.free(baked[hi][li].verts);
         gpa.free(baked[hi][li].indices);
     };
-    _ = meter.total.fetchAdd(@intCast(hero_count), .monotonic);
+    var baked_mod: [modular_count][lod_count]studio_bake.BakedOutput = undefined;
+    var mod_ready: usize = 0;
+    defer for (0..mod_ready) |mi| for (0..lod_count) |li| {
+        gpa.free(baked_mod[mi][li].verts);
+        gpa.free(baked_mod[mi][li].indices);
+    };
+    _ = meter.total.fetchAdd(@intCast(hero_count + modular_count), .monotonic);
     studio_bake.initJobs(io);
     defer studio_bake.deinitJobs();
     for (0..hero_count) |hi| {
         if (meter.stop.load(.acquire)) return error.Stopped;
         baked[hi] = try studio_bake.bakeHeroPair(gpa, @enumFromInt(hi));
         baked_ready += 1;
+        _ = meter.done.fetchAdd(1, .monotonic);
+    }
+    for (0..arch_count) |ai| {
+        if (meter.stop.load(.acquire)) return error.Stopped;
+        baked_mod[ai] = try studio_bake.bakeModularBody(gpa, @enumFromInt(ai));
+        mod_ready += 1;
+        _ = meter.done.fetchAdd(1, .monotonic);
+    }
+    for (0..wpn_count) |wi| {
+        if (meter.stop.load(.acquire)) return error.Stopped;
+        baked_mod[arch_count + wi] = try studio_bake.bakeWeapon(gpa, @enumFromInt(wi));
+        mod_ready += 1;
+        _ = meter.done.fetchAdd(1, .monotonic);
+    }
+    for (0..hair_count) |hi| {
+        if (meter.stop.load(.acquire)) return error.Stopped;
+        baked_mod[arch_count + wpn_count + hi] = try studio_bake.bakeHair(gpa, @enumFromInt(hi));
+        mod_ready += 1;
+        _ = meter.done.fetchAdd(1, .monotonic);
+    }
+    for (0..acc_count) |ai| {
+        if (meter.stop.load(.acquire)) return error.Stopped;
+        baked_mod[arch_count + wpn_count + hair_count + ai] = try studio_bake.bakeAcc(gpa, @enumFromInt(ai));
+        mod_ready += 1;
         _ = meter.done.fetchAdd(1, .monotonic);
     }
 
@@ -332,11 +372,18 @@ pub fn make(gpa: std.mem.Allocator, io: std.Io, meter: *Meter) ![]u8 {
     defer verts.deinit(gpa);
     var idx: std.ArrayList(u32) = .empty;
     defer idx.deinit(gpa);
+    const mod_start = hero_count + sculpts.len;
     for (0..assets.named) |a| for (0..lod_count) |l| {
         const v0 = verts.items.len;
         const first = idx.items.len;
         if (a < hero_count) {
             const b = baked[a][l];
+            const base: u32 = @intCast(verts.items.len);
+            const b_verts: []const sk.Vertex = @ptrCast(b.verts);
+            try verts.appendSlice(gpa, b_verts);
+            for (b.indices) |i| try idx.append(gpa, i + base);
+        } else if (a >= mod_start) {
+            const b = baked_mod[a - mod_start][l];
             const base: u32 = @intCast(verts.items.len);
             const b_verts: []const sk.Vertex = @ptrCast(b.verts);
             try verts.appendSlice(gpa, b_verts);

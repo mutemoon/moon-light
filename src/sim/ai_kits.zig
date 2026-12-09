@@ -6,167 +6,75 @@ const game = @import("game.zig");
 const types = @import("types.zig");
 const abilities = @import("abilities.zig");
 const kits = @import("kits.zig");
+const common = @import("heroes/common.zig");
+const kit_api = @import("kit_api.zig");
 
 const Vec2 = math.Vec2;
 const Game = game.Game;
 const Entity = types.Entity;
 
-pub fn combo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
-    const my_hp = g.w.get(e, .health).?;
+pub fn combo(ctx: kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const h = ctx.h;
+    const st = ctx.st;
+    const p = ctx.p;
+    const a = ctx.a;
+    const tp = ctx.tp;
+    const vel = ctx.vel;
+    const dist = ctx.dist;
+    const ehp = ctx.ehp;
+    if (kits.aiCombo(ctx)) |handled| return handled;
+    if (@intFromEnum(h.kind) >= data.core_hero_count) return common.standardAiCombo(ctx);
+    const my_hp = g.w.get(ctx.e, .health).?;
     switch (a.style) {
-        .vault => if (dist > st.range + 150 and dist < 900 and kits.ash.wallAhead(g, p, tp, a.range) != null) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
+        .vault => if (dist > st.range + 150 and dist < 900 and kits.ash.wallAhead(g, p, tp, a.range) != null) return ctx.cast(tp),
         .grove => if (dist < a.range * 1.5) {
-            grove(g, e, p, tp.add(vel.mul(0.5)));
+            grove(g, ctx.e, p, tp.add(vel.mul(0.5)));
             return true;
         },
-        .pyre_q => if (dist < 600) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp.add(vel.mul(0.25)) } });
-            return true;
-        },
-        .pyre_e => if (dist > st.range + 60 and dist < 560) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
-        .pyre_r => if (dist < 620 and my_hp.hp < my_hp.max * 0.75) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
-        .shard_q => if (dist < 350) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp.add(vel.mul(0.15)) } });
-            return true;
-        },
-        .shard_w => if (dist < a.radius) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
-        .shard_e => if (dist > st.range + 40 and dist < 420) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
-        .shard_r => if ((h.kit.shard.ult_t <= 0 and dist < 550 and my_hp.hp < my_hp.max * 0.85) or (h.kit.shard.ult_t > 0 and dist < a.range * 0.85 and ehp.hp < ehp.max * 0.45)) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
-        .glint_q => if (dist < a.range + 180) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
-        .glint_w => if (dist < 650 and my_hp.hp < my_hp.max * 0.65) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
-        .glint_e => if (dist < st.range + 150) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
-        .glint_r => if (dist < a.range and ehp.hp > ehp.max * 0.25) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
-        .plume_q => if (dist < a.range) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
-        .plume_w => if ((h.kit.plume.w_t <= 0 and dist < 500 and my_hp.hp < my_hp.max * 0.55) or (h.kit.plume.w_t > 0 and data.plume.w_max_hold - h.kit.plume.w_t >= 0.45)) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
+        .pyre_q => if (dist < 600) return ctx.cast(tp.add(vel.mul(0.25))),
+        .pyre_e => if (dist > st.range + 60 and dist < 560) return ctx.cast(tp),
+        .pyre_r => if (dist < 620 and my_hp.hp < my_hp.max * 0.75) return ctx.cast(tp),
+        .shard_q => if (dist < 350) return ctx.cast(tp.add(vel.mul(0.15))),
+        .shard_w => if (dist < a.radius) return ctx.cast(tp),
+        .shard_e => if (dist > st.range + 40 and dist < 420) return ctx.cast(tp),
+        .shard_r => if ((h.kit.shard.ult_t <= 0 and dist < 550 and my_hp.hp < my_hp.max * 0.85) or (h.kit.shard.ult_t > 0 and dist < a.range * 0.85 and ehp.hp < ehp.max * 0.45)) return ctx.cast(tp),
+        .glint_q => if (dist < a.range + 180) return ctx.cast(tp),
+        .glint_w => if (dist < 650 and my_hp.hp < my_hp.max * 0.65) return ctx.cast(tp),
+        .glint_e => if (dist < st.range + 150) return ctx.cast(tp),
+        .glint_r => if (dist < a.range and ehp.hp > ehp.max * 0.25) return ctx.cast(tp),
+        .plume_q => if (dist < a.range) return ctx.cast(tp),
+        .plume_w => if ((h.kit.plume.w_t <= 0 and dist < 500 and my_hp.hp < my_hp.max * 0.55) or (h.kit.plume.w_t > 0 and data.plume.w_max_hold - h.kit.plume.w_t >= 0.45)) return ctx.cast(tp),
         .plume_e => if (dist < a.range * 0.85) {
             const d = tp.sub(p).norm();
             const off = if (h.kit.plume.e1_t <= 0) tp.add(d.mul(160)) else p.add(d.mul(80));
-            g.command(e, .{ .cast = .{ .slot = slot, .at = off } });
-            return true;
+            return ctx.cast(off);
         },
-        .cord_q => if (dist < st.range + 150) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
-        .cord_w => if (dist < a.range and dist > 200) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
+        .cord_q => if (dist < st.range + 150) return ctx.cast(tp),
+        .cord_w => if (dist < a.range and dist > 200) return ctx.cast(tp),
         .cord_e => if (h.kit.cord.e_wall_t > 0) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
+            return ctx.cast(tp);
         } else if (dist > st.range + 120 and dist < 900 and kits.ash.wallAhead(g, p, tp, a.range) != null) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
+            return ctx.cast(tp);
         },
-        .cord_r => if (dist < a.range) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
-        .grit_q => if (dist < a.radius) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
-        .grit_w => if (dist < 320) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
-        .grit_e => if (dist < a.range) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
-        .grit_r => if (dist < a.range and (ehp.hp < ehp.max * 0.45 or h.kit.grit.r_win > 0)) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
-        .soot_q => if (dist < a.range * 0.9) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp.add(vel.mul(0.25)) } });
-            return true;
-        },
-        .soot_w => if ((h.kit.soot.w_shield_t <= 0 and dist < 450 and my_hp.hp < my_hp.max * 0.75) or (h.kit.soot.w_shield_t > 0 and my_hp.hp < my_hp.max * 0.55 and h.kit.soot.w_shield_t < 3.0)) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = p } });
-            return true;
-        },
-        .soot_e => if (dist < a.range * 0.9) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
-        .soot_r => if (dist < a.range) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
-        .storm_q => if (dist < 600) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
-        .storm_w => if (dist < a.range) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
-        .storm_e => if (dist < a.range * 0.8) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp.add(vel.mul(0.8)) } });
-            return true;
-        },
-        .storm_r => if (dist < a.range + 200) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
-        .brawl_q => if (dist < 600) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
-        .brawl_w => if (dist < a.range * 0.85 and (h.kit.brawl.grit > my_hp.max * 0.12 or my_hp.hp < my_hp.max * 0.45)) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
-        .brawl_e => if (dist < a.range) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
-        .brawl_r => if (dist < a.range) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
-        else => if (dist < a.radius) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = p } });
-            return true;
-        },
+        .cord_r => if (dist < a.range) return ctx.cast(tp),
+        .grit_q => if (dist < a.radius) return ctx.cast(tp),
+        .grit_w => if (dist < 320) return ctx.cast(tp),
+        .grit_e => if (dist < a.range) return ctx.cast(tp),
+        .grit_r => if (dist < a.range and (ehp.hp < ehp.max * 0.45 or h.kit.grit.r_win > 0)) return ctx.cast(tp),
+        .soot_q => if (dist < a.range * 0.9) return ctx.cast(tp.add(vel.mul(0.25))),
+        .soot_w => if ((h.kit.soot.w_shield_t <= 0 and dist < 450 and my_hp.hp < my_hp.max * 0.75) or (h.kit.soot.w_shield_t > 0 and my_hp.hp < my_hp.max * 0.55 and h.kit.soot.w_shield_t < 3.0)) return ctx.cast(p),
+        .soot_e => if (dist < a.range * 0.9) return ctx.cast(tp),
+        .soot_r => if (dist < a.range) return ctx.cast(tp),
+        .storm_q => if (dist < 600) return ctx.cast(tp),
+        .storm_w => if (dist < a.range) return ctx.cast(tp),
+        .storm_e => if (dist < a.range * 0.8) return ctx.cast(tp.add(vel.mul(0.8))),
+        .storm_r => if (dist < a.range + 200) return ctx.cast(tp),
+        .brawl_q => if (dist < 600) return ctx.cast(tp),
+        .brawl_w => if (dist < a.range * 0.85 and (h.kit.brawl.grit > my_hp.max * 0.12 or my_hp.hp < my_hp.max * 0.45)) return ctx.cast(tp),
+        .brawl_e => if (dist < a.range) return ctx.cast(tp),
+        .brawl_r => if (dist < a.range) return ctx.cast(tp),
+        else => if (dist < a.radius) return ctx.cast(p),
     }
     return false;
 }

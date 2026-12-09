@@ -60,6 +60,7 @@ var f_lane: Field = undefined;
 var f_pave: Field = undefined;
 var f_ash: Field = undefined;
 var brush_id: [total]u8 = undefined;
+var wall_id: [total]u16 = undefined;
 var tmp: Field = undefined;
 var ready = false;
 
@@ -268,9 +269,10 @@ pub fn ensure() void {
     ready = true;
 }
 
-/// Numbers each connected brush patch (0 = none).
+/// Numbers each connected brush patch (0 = none) and each connected wall component (0 = open ground).
 fn flood() void {
     @memset(&brush_id, 0);
+    @memset(&wall_id, 0);
     const S = struct {
         var stack: [total]u32 = undefined;
     };
@@ -287,6 +289,33 @@ fn flood() void {
             for ([_]usize{ c -| 1, c + 1, c -| res, c + res }) |q| {
                 if (q >= total or f_brush[q] > 0 or brush_id[q] != 0) continue;
                 brush_id[q] = id;
+                S.stack[sp] = @intCast(q);
+                sp += 1;
+            }
+        }
+    }
+    var wid: u16 = 0;
+    for (0..total) |s0| {
+        if (f_wall[s0] >= 0 or wall_id[s0] != 0) continue;
+        wid +|= 1;
+        if (wid == 0) wid = 1;
+        var sp: usize = 1;
+        S.stack[0] = @intCast(s0);
+        wall_id[s0] = wid;
+        while (sp > 0) {
+            sp -= 1;
+            const c: usize = S.stack[sp];
+            const cx = c % res;
+            const cy = c / res;
+            const nb = [_]usize{
+                if (cx > 0) c - 1 else total,
+                if (cx + 1 < res) c + 1 else total,
+                if (cy > 0) c - res else total,
+                if (cy + 1 < res) c + res else total,
+            };
+            for (nb) |q| {
+                if (q >= total or f_wall[q] >= 0 or wall_id[q] != 0) continue;
+                wall_id[q] = wid;
                 S.stack[sp] = @intCast(q);
                 sp += 1;
             }
@@ -323,6 +352,30 @@ pub fn brush(p: Vec2) f32 {
 pub fn brushAt(p: Vec2) u8 {
     if (p.x < 0 or p.y < 0 or p.x >= size or p.y >= size) return 0;
     return brush_id[@as(usize, @intFromFloat(p.y / pitch)) * res + @as(usize, @intFromFloat(p.x / pitch))];
+}
+/// Connected wall island ID (0 = open ground), used for perimeter-wrapping fields.
+pub fn wallIdAt(p: Vec2) u16 {
+    if (p.x < 0 or p.y < 0 or p.x >= size or p.y >= size) return 0;
+    return wall_id[@as(usize, @intFromFloat(p.y / pitch)) * res + @as(usize, @intFromFloat(p.x / pitch))];
+}
+/// Returns `wallIdAt(p)` if inside a wall, else walks along `-grad(wall(p))` up to `max_dist_m`.
+pub fn nearestWallId(p: Vec2, max_dist_m: f32) u16 {
+    const id0 = wallIdAt(p);
+    if (id0 != 0) return id0;
+    const e: f32 = 0.25;
+    var cur = p;
+    const steps: usize = @max(1, @as(usize, @intFromFloat(@ceil(max_dist_m / 0.35))));
+    for (0..steps) |_| {
+        const gx2 = wall(.{ .x = cur.x + e, .y = cur.y }) - wall(.{ .x = cur.x - e, .y = cur.y });
+        const gy2 = wall(.{ .x = cur.x, .y = cur.y + e }) - wall(.{ .x = cur.x, .y = cur.y - e });
+        const glen = @sqrt(gx2 * gx2 + gy2 * gy2);
+        if (glen < 1e-4) break;
+        cur = .{ .x = cur.x - gx2 / glen * 0.35, .y = cur.y - gy2 / glen * 0.35 };
+        if (cur.dist(p) > max_dist_m + 0.5) break;
+        const nid = wallIdAt(cur);
+        if (nid != 0) return nid;
+    }
+    return 0;
 }
 /// Team (+1) whose high ground `p` stands on, 0 = none. Open cells in Base/Spawn.
 pub fn plateau(p: Vec2) u8 {

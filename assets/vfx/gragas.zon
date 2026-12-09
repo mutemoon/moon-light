@@ -1,0 +1,168 @@
+.{
+    .primary = .crimson,
+    .accent = .amethyst,
+    .dash_afterimage = false,
+    .textures = .{
+        .{ .name = "brew_cask", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.86, .w = 0.06, .breaks = 0.18, .ticks = 6, .inner = 0.48 } } },
+            .{ .prim = .{ .wave_crest = .{ .curls = 4, .foam = 0.40, .arch = 0.74, .thick = 0.14 } }, .op = .add, .scale = 0.80, .weight = 0.56 },
+        } },
+        .{ .name = "ferment_pool", .toon = true, .layers = .{
+            .{ .prim = .{ .glow = .{ .power = 0.72, .breakup = 0.24, .wisps = 4 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.0, .width = 0.18, .hole = 0.24, .fibres = 12 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "foam_surge", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.038, .streaks = 10, .base = 0.68, .film = 0.24 } } },
+            .{ .prim = .{ .wave_crest = .{ .curls = 4, .foam = 0.42, .arch = 0.76, .thick = 0.15 } }, .op = .add, .weight = 0.54 },
+        } },
+        .{ .name = "rage_slam", .toon = true, .layers = .{
+            .{ .prim = .{ .swing = .{ .fibres = 12, .edge = 0.14, .reach = 0.86, .ragged = 0.30 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 7, .long = 0.90, .short = 0.44, .width = 0.09, .core = 0.30 } }, .op = .add, .rot = 0.42, .weight = 0.56 },
+        } },
+        .{ .name = "w_spikes", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 7, .long = 0.96, .short = 0.22, .width = 0.075, .core = 0.20, .jag = 0.42 } } },
+            .{ .prim = .{ .swing = .{ .fibres = 9, .edge = 0.12, .reach = 0.88, .ragged = 0.36 } }, .op = .add, .rot = 0.20, .weight = 0.50 },
+        } },
+        .{ .name = "belly_impact", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.84, .w = 0.08, .breaks = 0.32, .brush = 0.24 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.72, .short = 0.30, .width = 0.07, .core = 0.20, .jag = 0.26 } }, .op = .add, .weight = 0.42 },
+        } },
+        .{ .name = "e_wind_ring", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .wind_spiral = .{ .arms = 4, .tight = 2.3, .blades = 3, .gap = 0.24 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.86, .w = 0.055, .breaks = 0.22 } }, .op = .max, .weight = 0.76 },
+        } },
+        .{ .name = "brew_droplets", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.90, .short = 0.42, .width = 0.10, .core = 0.36, .jag = 0.28 } } },
+        } },
+        .{ .name = "ale_foam", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.62, .warp = 0.66, .lumps = 4, .thin = 0.66, .rise = 0.26 } } },
+        } },
+        .{ .name = "brew_bubbles", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .glow = .{ .power = 0.48, .breakup = 0.04, .wisps = 2 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.72, .w = 0.11, .breaks = 0.10, .brush = 0.20 } }, .op = .max, .weight = 0.88 },
+            .{ .prim = .{ .pan = .{ .kind = .grain, .nx = 4, .ny = 4, .sharp = 2.0, .width = 0.24 } }, .op = .add, .weight = 0.48 },
+        } },
+        .{ .name = "brew_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 6, .ny = 4, .sharp = 2.1, .width = 0.07 } } },
+        } },
+        .{ .name = "cask_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .wave_crest = .{ .curls = 3, .foam = 0.46, .arch = 0.74, .thick = 0.15 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.92, .short = 0.46, .width = 0.09 } }, .op = .add, .rot = 0.32, .weight = 0.56 },
+        } },
+        .{ .name = "cask_burst", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 11, .long = 0.95, .short = 0.26, .width = 0.065, .core = 0.28, .jag = 0.38 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.78, .short = 0.34, .width = 0.095, .core = 0.22 } }, .op = .add, .rot = 0.34, .weight = 0.70 },
+            .{ .prim = .{ .glow = .{ .power = 0.62, .breakup = 0.16, .wisps = 5 } }, .op = .add, .weight = 0.58 },
+        } },
+    },
+    .signature = .{},
+    .live_vfx = .{
+        // W channel: frothy rose-magenta brew aura & rising bubbles while drinking
+        .{ .when_channel = true, .pt = .chest, .tex = "foam_surge", .mask = "brew_mask", .shell_kind = .ring_band, .r = 0.76, .h = 0.58, .tilt = 0.16, .spin = 2.4, .pal = .rose, .col2 = .a, .k = 1.08, .a = 0.52, .ink = false, .toon = true, .body_glow = 0.48 },
+        .{ .when_channel = true, .pt = .grip, .up = 0.25, .tex = "brew_bubbles", .emit_pk = .glow, .emit_rate = 24, .emit_size = 0.22, .emit_speed = 1.6, .emit_spread = 0.75, .emit_up = 2.2, .emit_life = .{ 0.32, 0.58 }, .r = 0.55, .pal = .rose, .col2 = .c, .k = 1.24, .a = 0.90 },
+        // W empowered ready: lingering floating rose-magenta bubbles & rosy body glow
+        .{ .dyn_u_idx = 2, .dyn_u_val = 1, .pt = .grip, .tex = "brew_bubbles", .emit_pk = .glow, .emit_rate = 22, .emit_size = 0.20, .emit_speed = 1.2, .emit_spread = 0.65, .emit_up = 1.9, .emit_life = .{ 0.32, 0.58 }, .r = 0.45, .pal = .rose, .col2 = .a, .k = 1.22, .a = 0.88, .body_glow = 0.52 },
+        .{ .dyn_u_idx = 2, .dyn_u_val = 1, .pt = .grip, .tex = "brew_bubbles", .r = 0.34, .spin = 2.2, .pal = .rose, .col2 = .c, .k = 1.15, .a = 0.50 },
+        // E Body Slam dash: swirling tan/amber belly wind ring & dusty ground trail
+        .{ .dyn_u_idx = 4, .dyn_u_val = 1, .pt = .chest, .tex = "e_wind_ring", .mask = "brew_mask", .shell_kind = .ring_band, .r = 1.10, .h = 0.46, .tilt = 0.08, .spin = 6.2, .col = .b, .pal2 = .ember, .k = 1.08, .a = 0.84, .ink = true, .toon = true },
+        .{ .dyn_u_idx = 4, .dyn_u_val = 1, .pt = .ground, .up = 0.15, .tex = "ale_foam", .emit_pk = .smoke, .emit_rate = 26, .emit_size = 0.34, .emit_speed = 1.4, .emit_spread = 0.70, .emit_up = 1.2, .emit_life = .{ 0.25, 0.48 }, .r = 0.75, .col = .b, .col2 = .d, .k = 0.86, .a = 0.68, .add = 0 },
+    },
+    .skills = .{
+        // Q: Barrel Roll — rolling wooden-amber cask -> crimson-rose fermenting cask & subtle pool -> intense white-magenta starburst
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.62, .dur = 0.18, .tex = "brew_cask", .col = .b, .pal2 = .flame, .k = 1.08, .a = 0.82, .toon = true },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .smoke, .pt = .grip, .count = 6, .fwd = 0.8, .speed = .{ 1.8, 3.8 }, .jitter = 0.35, .s0 = 0.24, .s1 = 0.46, .add = 0, .tex = "ale_foam", .col = .b, .col2 = .d, .k = 0.90, .a = 0.66, .ramp = .smoke },
+            },
+            .proj = .{ .tex = "brew_cask", .mask = "brew_mask", .shell_kind = .sphere, .r = 0.48, .h = 0.48, .spin = 8.5, .ink = true, .toon = true, .distort = true, .col = .b, .pal2 = .flame, .k = 1.10, .a = 0.94, .trail_strip = false, .emit_pk = .smoke, .emit_tex = "brew_bubbles" },
+            .field = .{ .tex = "foam_surge", .mask = "brew_mask", .shell_kind = null, .ground_tex = "ferment_pool", .ground_a = 0.24, .perimeter_ring = true, .ring_w = 0.055, .ring_a = 0.76, .ink_ground = false, .center_shell = .sphere, .center_r = 0.50, .center_h = 0.50, .center_up = 0.40, .center_tex = "brew_cask", .spin = 0.8, .scroll = .{ 1.0, 0.35 }, .mscale = 1.7, .ink = true, .toon = true, .distort = true, .pal = .blood, .pal2 = .crimson, .k = 1.05, .emit_tex = "brew_bubbles", .emit_size = 0.20 },
+            .area = .{
+                // variant 1: fermentation-complete crimson-magenta flare at 2.0s
+                .{ .when_variant = 1, .what = .flash, .pt = .ground, .up = 0.50, .r = 1.25, .dur = 0.16, .pal = .rose, .k = 1.24, .a = 0.86 },
+                .{ .when_variant = 1, .what = .halo, .pt = .ground, .up = 0.45, .r = 1.50, .dur = 0.24, .col = .a, .k = 1.22 },
+                .{ .when_variant = 1, .what = .emit, .pk = .glow, .count = 12, .jitter = 0.40, .flat = true, .speed = .{ 1.2, 2.8 }, .up_vel = 2.8, .s0 = 0.22, .s1 = 0.08, .tex = "brew_bubbles", .pal = .rose, .col2 = .a, .k = 1.22, .a = 0.86 },
+                // variant 0: splash detonation
+                .{ .when_variant = 0, .what = .flash, .pt = .ground, .up = 0.65, .r = 1.85, .dur = 0.14, .col = .c, .k = 1.38, .a = 0.94 },
+                .{ .when_variant = 0, .what = .stamp, .dk = .disc, .r = 0.0, .r_mul = 0.78, .dur = 0.32, .col = .d, .a = 0.24, .add = 0, .height = 0.05 },
+                .{ .when_variant = 0, .what = .stamp, .r = 0.0, .r_mul = 0.90, .dur = 0.34, .tex = "cask_burst", .col = .a, .pal2 = .violet, .k = 1.30, .a = 0.88, .toon = true, .ramp = .strike },
+                .{ .when_variant = 0, .what = .shell, .at = 0.02, .shell_kind = .dome, .r = 0.0, .r_mul = 0.88, .h = 1.75, .dur = 0.28, .tex = "foam_surge", .mask = "brew_mask", .distort = true, .col = .a, .col2 = .c, .k = 1.24, .a = 0.84, .ink = true, .toon = true },
+                .{ .when_variant = 0, .what = .shock, .at = 0.02, .r = 0.0, .r_mul = 1.14, .dur = 0.30, .col = .a, .k = 1.22, .a = 0.86, .shake = 0.30 },
+                .{ .when_variant = 0, .what = .emit, .at = 0.02, .pk = .glow, .count = 18, .jitter = 0.85, .flat = true, .speed = .{ 2.4, 5.8 }, .up_vel = 2.8, .grav = 4.4, .s0 = 0.28, .s1 = 0.10, .tex = "brew_bubbles", .pal = .rose, .col2 = .c, .k = 1.24, .a = 0.90 },
+                .{ .when_variant = 0, .what = .emit, .at = 0.03, .pk = .smoke, .count = 10, .jitter = 0.70, .flat = true, .speed = .{ 1.8, 4.0 }, .up_vel = 1.8, .s0 = 0.38, .s1 = 0.72, .tex = "ale_foam", .col = .a, .col2 = .c, .k = 1.12, .a = 0.65, .ramp = .smoke },
+                .{ .when_variant = 0, .what = .light, .pt = .ground, .up = 0.60, .r = 5.2, .dur = 0.30, .col = .a, .k = 1.22 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 1.10, .dur = 0.22, .tex = "cask_hit", .col = .a, .col2 = .c, .k = 1.20, .a = 0.86, .toon = true },
+                .{ .what = .emit, .pk = .glow, .pt = .chest, .count = 8, .speed = .{ 2.2, 5.0 }, .s0 = 0.22, .s1 = 0.08, .tex = "brew_droplets", .pal = .rose, .col2 = .a, .k = 1.18, .a = 0.84 },
+            },
+        },
+        // W: Drunken Rage — frothy rose-magenta brew chug -> empowered violet-magenta jagged spike slam
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.55, .dur = 0.18, .pal = .rose, .k = 1.18, .a = 0.78 },
+                .{ .what = .emit, .at = 0.02, .pk = .glow, .pt = .grip, .count = 8, .r = 0.45, .speed = .{ 1.0, 2.2 }, .up_vel = 1.8, .s0 = 0.22, .s1 = 0.10, .tex = "brew_bubbles", .pal = .rose, .col2 = .c, .k = 1.18, .a = 0.84 },
+            },
+            .release = .{},
+            .area = .{
+                // variant 1: channel-complete pink-magenta pop at 0.75s
+                .{ .when_variant = 1, .what = .flash, .pt = .grip, .r = 0.85, .dur = 0.18, .pal = .rose, .k = 1.26, .a = 0.88 },
+                .{ .when_variant = 1, .what = .halo, .pt = .grip, .r = 1.15, .dur = 0.24, .col = .a, .k = 1.20 },
+                .{ .when_variant = 1, .what = .emit, .pk = .glow, .pt = .grip, .count = 10, .jitter = 0.25, .speed = .{ 1.4, 3.0 }, .up_vel = 2.4, .s0 = 0.24, .s1 = 0.10, .tex = "brew_bubbles", .pal = .rose, .col2 = .c, .k = 1.24, .a = 0.90 },
+                // variant 0: empowered slam splash with upward jagged spikes
+                .{ .when_variant = 0, .what = .flash, .pt = .ground, .up = 0.65, .r = 1.65, .dur = 0.14, .col = .c, .k = 1.36, .a = 0.94 },
+                .{ .when_variant = 0, .what = .stamp, .r = 0.0, .r_mul = 0.82, .dur = 0.30, .tex = "cask_burst", .col = .a, .pal2 = .violet, .k = 1.30, .a = 0.88, .toon = true, .ramp = .strike },
+                .{ .when_variant = 0, .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 0.0, .r_mul = 0.72, .h = 2.25, .dur = 0.24, .tex = "w_spikes", .mask = "brew_mask", .distort = true, .col = .a, .col2 = .c, .k = 1.32, .a = 0.92, .ink = true, .toon = true, .ramp = .strike, .shake = 0.28 },
+                .{ .when_variant = 0, .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.75, .h = 0.55, .dur = 0.26, .tex = "rage_slam", .mask = "brew_mask", .distort = true, .col = .a, .col2 = .c, .k = 1.28, .a = 0.88, .ink = true, .toon = true, .ramp = .strike },
+                .{ .when_variant = 0, .what = .shell, .at = 0.02, .shell_kind = .dome, .r = 0.0, .r_mul = 0.80, .h = 1.55, .dur = 0.26, .tex = "foam_surge", .col = .a, .pal2 = .rose, .k = 1.22, .a = 0.78, .ink = true, .toon = true },
+                .{ .when_variant = 0, .what = .shock, .at = 0.02, .r = 0.0, .r_mul = 1.12, .dur = 0.28, .col = .a, .k = 1.22, .a = 0.84 },
+                .{ .when_variant = 0, .what = .emit, .at = 0.02, .pk = .glow, .count = 18, .jitter = 0.65, .flat = true, .speed = .{ 2.2, 5.6 }, .up_vel = 2.8, .grav = 3.8, .s0 = 0.28, .s1 = 0.10, .tex = "brew_bubbles", .pal = .rose, .col2 = .c, .k = 1.24, .a = 0.92 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 1.30, .dur = 0.26, .tex = "cask_hit", .col = .a, .col2 = .c, .k = 1.24, .a = 0.88, .toon = true },
+                .{ .what = .emit, .pk = .glow, .pt = .chest, .count = 10, .speed = .{ 2.5, 5.5 }, .s0 = 0.24, .s1 = 0.10, .tex = "brew_droplets", .col = .a, .pal2 = .rose, .k = 1.20, .a = 0.86 },
+            },
+        },
+        // E: Body Slam — heavy sandy-amber dash -> dusty impact shockwave, plumes & clods
+        .{
+            .cast = .{
+                .{ .what = .emit, .pk = .smoke, .pt = .ground, .count = 6, .fwd = -0.3, .speed = .{ 1.2, 2.8 }, .jitter = 0.4, .s0 = 0.30, .s1 = 0.58, .add = 0, .tex = "ale_foam", .col = .b, .col2 = .d, .k = 0.88, .a = 0.70, .ramp = .smoke },
+            },
+            .release = .{},
+            .area = .{
+                .{ .what = .stamp, .dk = .disc, .r = 0.0, .r_mul = 0.88, .dur = 0.40, .col = .d, .a = 0.36, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .r = 0.0, .r_mul = 0.94, .dur = 0.38, .tex = "belly_impact", .col = .b, .pal2 = .ember, .k = 1.08, .a = 0.64, .toon = true, .ramp = .mark },
+                .{ .what = .shock, .at = 0.02, .r = 0.0, .r_mul = 1.18, .dur = 0.32, .col = .b, .k = 1.14, .a = 0.84, .shake = 0.34 },
+                .{ .what = .shell, .at = 0.02, .shell_kind = .dome, .r = 0.0, .r_mul = 0.90, .h = 1.65, .dur = 0.36, .tex = "ale_foam", .mask = "brew_mask", .distort = true, .col = .b, .col2 = .d, .k = 0.96, .a = 0.76, .add = 0.25, .ink = true, .toon = true },
+                .{ .what = .emit, .at = 0.02, .pk = .smoke, .count = 18, .jitter = 0.65, .flat = true, .speed = .{ 1.6, 4.4 }, .up_vel = 2.8, .grav = 1.6, .s0 = 0.42, .s1 = 0.84, .add = 0, .tex = "ale_foam", .col = .b, .col2 = .d, .k = 0.90, .a = 0.82, .ramp = .smoke },
+                .{ .what = .shards, .at = 0.03, .r = 0.0, .r_mul = 0.95, .count = 10, .speed = .{ 3.0, 6.2 }, .s0 = 0.22, .col = .b },
+            },
+        },
+        // R: Explosive Cask — giant high-arcing wooden-amber cask -> colossal frothy purple-pink & white bubble detonation
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.88, .dur = 0.26, .tex = "brew_cask", .col = .b, .pal2 = .ember, .k = 1.12, .a = 0.86, .toon = true },
+                .{ .what = .halo, .pt = .grip, .r = 1.15, .dur = 0.24, .col = .b, .k = 1.14 },
+            },
+            .release = .{
+                .{ .what = .emit, .pk = .flame, .pt = .grip, .count = 10, .fwd = 1.1, .speed = .{ 3.0, 6.2 }, .jitter = 0.45, .s0 = 0.26, .s1 = 0.10, .tex = "ale_foam", .col = .b, .pal2 = .ember, .k = 1.12, .a = 0.80 },
+                .{ .what = .light, .pt = .grip, .r = 5.0, .dur = 0.26, .col = .b, .k = 1.14 },
+            },
+            .proj = .{ .tex = "brew_cask", .mask = "brew_mask", .shell_kind = .sphere, .r = 0.74, .h = 0.74, .spin = 5.5, .ink = true, .toon = true, .distort = true, .col = .b, .pal2 = .ember, .k = 1.14, .a = 0.95, .trail_strip = false, .emit_pk = .flame, .emit_tex = "ale_foam" },
+            .area = .{
+                .{ .what = .flash, .pt = .ground, .up = 0.60, .r = 0.0, .r_mul = 0.82, .dur = 0.18, .col = .c, .k = 1.35, .a = 0.92 },
+                .{ .what = .stamp, .dk = .disc, .r = 0.0, .r_mul = 0.50, .dur = 0.42, .col = .d, .a = 0.26, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .at = 0.02, .r = 0.0, .r_mul = 0.92, .dur = 0.55, .tex = "foam_surge", .col = .a, .pal2 = .violet, .k = 1.18, .a = 0.72, .toon = true, .ramp = .bloom },
+                .{ .what = .shell, .at = 0.02, .shell_kind = .dome, .r = 0.0, .r_mul = 0.96, .h = 2.50, .dur = 0.46, .tex = "foam_surge", .mask = "brew_mask", .distort = true, .col = .a, .col2 = .c, .k = 1.22, .a = 0.86, .ink = true, .toon = true },
+                .{ .what = .shell, .at = 0.03, .shell_kind = .ring_band, .r = 0.0, .r_mul = 0.98, .h = 0.85, .dur = 0.50, .tex = "foam_surge", .pal = .rose, .col2 = .c, .k = 1.18, .a = 0.84, .ink = true, .toon = true, .spin = 2.4 },
+                .{ .what = .shock, .at = 0.02, .r = 0.0, .r_mul = 1.18, .dur = 0.44, .col = .a, .k = 1.22, .a = 0.86, .shake = 0.50 },
+                .{ .what = .emit, .at = 0.02, .pk = .glow, .count = 18, .jitter = 1.15, .flat = true, .speed = .{ 1.4, 4.6 }, .up_vel = 4.4, .grav = 5.0, .life = .{ 0.42, 0.82 }, .s0 = 0.48, .s1 = 0.16, .tex = "brew_bubbles", .col = .c, .pal2 = .rose, .k = 1.28, .a = 0.94 },
+                .{ .what = .emit, .at = 0.03, .pk = .glow, .radial = true, .ring_r_mul = 0.58, .count = 16, .speed = .{ 2.2, 6.2 }, .up_vel = 3.8, .grav = 5.4, .life = .{ 0.45, 0.85 }, .s0 = 0.44, .s1 = 0.15, .tex = "brew_bubbles", .col = .c, .pal2 = .rose, .k = 1.26, .a = 0.92 },
+                .{ .what = .emit, .at = 0.04, .pk = .smoke, .count = 18, .jitter = 1.20, .flat = true, .speed = .{ 1.6, 4.6 }, .up_vel = 2.6, .grav = 2.2, .life = .{ 0.50, 0.86 }, .s0 = 0.46, .s1 = 0.72, .tex = "ale_foam", .col = .a, .col2 = .c, .k = 1.08, .a = 0.76, .ramp = .smoke },
+                .{ .what = .light, .pt = .ground, .up = 1.20, .r = 8.0, .dur = 0.46, .col = .a, .k = 1.25 },
+            },
+        },
+    },
+    .hit = .{ .tex = "cask_hit", .slash_tex = "rage_slam", .scale = 0.92, .toon = true, .col = .c },
+}

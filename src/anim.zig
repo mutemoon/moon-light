@@ -9,50 +9,29 @@ const assets = @import("assets.zig");
 const rig = @import("rig.zig");
 const gait = @import("gait.zig");
 const sk = @import("skeleton.zig");
-const clips_warden = @import("clips_warden.zig");
-const clips_ash = @import("clips_ash.zig");
-const clips_pyre = @import("clips_pyre.zig");
-const clips_shard = @import("clips_shard.zig");
-const clips_glint = @import("clips_glint.zig");
-const clips_plume = @import("clips_plume.zig");
-const clips_cord = @import("clips_cord.zig");
-const clips_grit = @import("clips_grit.zig");
-const clips_soot = @import("clips_soot.zig");
-const clips_storm = @import("clips_storm.zig");
-const clips_brawl = @import("clips_brawl.zig");
+const hero_look = @import("hero_look.zig");
+const hero_anim = @import("hero_anim.zig");
 
 pub fn heroRig(k: data.HeroKind) usize {
-    return @intFromEnum(k);
+    return hero_look.of(k).rig_idx;
 }
 
 /// World scale of a hero: the shared rig scale times its body size (docs/art.md 体型与步态).
 pub fn heroScale(k: data.HeroKind) f32 {
-    return hero_scale * sk.size(heroRig(k));
+    return hero_scale * sk.size(heroRig(k)) * hero_look.of(k).scale_h;
 }
 
 /// Top of the head above the ground, in metres.
 pub fn heroTop(k: data.HeroKind) f32 {
-    return hero_scale * sk.height(heroRig(k));
+    return hero_scale * sk.height(heroRig(k)) * hero_look.of(k).scale_h;
 }
 
 pub fn heroAsset(k: data.HeroKind) assets.Asset {
-    return @enumFromInt(@intFromEnum(k));
+    return hero_look.of(k).body;
 }
 
 pub fn clips(k: data.HeroKind) *const rig.Set {
-    return switch (k) {
-        .warden => &clips_warden.set,
-        .ash => &clips_ash.set,
-        .pyre => &clips_pyre.set,
-        .shard => &clips_shard.set,
-        .glint => &clips_glint.set,
-        .plume => &clips_plume.set,
-        .cord => &clips_cord.set,
-        .grit => &clips_grit.set,
-        .soot => &clips_soot.set,
-        .storm => &clips_storm.set,
-        .brawl => &clips_brawl.set,
-    };
+    return hero_anim.setOf(k);
 }
 const Builder = @import("gfx/builder.zig").Builder;
 const state = @import("view_state.zig");
@@ -75,16 +54,20 @@ pub const State = struct {
     stop: f32 = 0, // hit-stop left, presentation only
     crack: f32 = 0,
     age: f32 = 0,
+    frozen_time: f32 = 0,
     still: f32 = 0, // seconds without moving or acting
     clip: ?*const rig.Clip = null,
     clip_t: f32 = 0,
-    set: *const rig.Set = &clips_warden.set,
+    clip_rate: f32 = 1.0,
+    chan_pose: ?rig.Pose = null,
+    chan_w: f32 = 0,
+    set: *const rig.Set = hero_anim.setOf(.warden),
     perch: f32 = 0, // eased 0..1 toward crouching on a trunk or wall
     seen_t: f32 = 0,
     beat: u8 = 0, // attack chain position
     open: f32 = 0, // shell openness
     orbit: f32 = 0,
-    heat: f32 = 0, // lingering glow after a cast
+    heat: f32 = 0, prev_anim: f32 = 0, // lingering glow after a cast
     cape: [5][2]f32 = @splat(.{ 0, 0 }), // spring angle, velocity
     sway: [2]f32 = .{ 0, 0 },
     /// Last frame's attachment points, for effects.
@@ -100,14 +83,14 @@ pub const State = struct {
         if (at.windup > 0) {
             const c: *const rig.Clip = if (s.beat == 0) s.set.attack_a else s.set.attack_b;
             if (s.clip != c or s.clip_t > c.hit) s.play(c);
-            s.clip_t = @max(s.clip_t, std.math.clamp(1 - at.windup / windup, 0, 1) * c.hit);
-            s.clip_t = @min(s.clip_t, c.hit);
+            s.clip_t = @min(@max(s.clip_t, std.math.clamp(1 - at.windup / @max(windup, 1e-4), 0, 1) * c.hit), c.hit);
+        } else if (windup <= 0 and at.anim > s.prev_anim + 0.2) {
+            const c: *const rig.Clip = if (s.beat == 0) s.set.attack_a else s.set.attack_b;
+            s.play(c); s.clip_t = c.hit + 0.002; s.beat ^= 1;
         } else if (swinging and s.clip_t < s.clip.?.hit + 0.001) {
-            if (at.anim > 0.6) { // released: let go of the simulation's clock
-                s.clip_t = s.clip.?.hit + 0.002;
-                s.beat ^= 1;
-            } else s.clip = null; // cancelled
+            if (at.anim > 0.6) { s.clip_t = s.clip.?.hit + 0.002; s.beat ^= 1; } else s.clip = null;
         }
+        s.prev_anim = at.anim;
     }
 
     fn mark(s: *State, o: rig.Out) void {
@@ -127,8 +110,15 @@ pub const State = struct {
         }
     }
 
+    pub fn snapFace(s: *State, dir: f32) void { s.face = dir; s.turn = 0; }
+
     pub fn play(s: *State, c: *const rig.Clip) void {
+        s.playTimed(c, 1.0);
+    }
+
+    pub fn playTimed(s: *State, c: *const rig.Clip, rate: f32) void {
         s.clip = c;
+        s.clip_rate = rate;
         s.clip_t = 0;
         s.seen_t = 0;
         s.still = 0;
@@ -179,17 +169,29 @@ pub const Pose = struct {
     /// 0..1 crouched on a trunk or wall (隙); `perch_at` lifts him onto it.
     perch: f32 = 0,
     perch_lift: f32 = 0,
-    set: *const rig.Set = &clips_warden.set,
+    set: *const rig.Set = hero_anim.setOf(.warden),
     time: f32 = 0,
     flash: f32 = 0, // outline checks only
     hit: [4]f32 = .{ 0, 0, 0, 0 },
     lean: [2]f32 = .{ 0, 0 }, // knock from a blow: forward, left
     frozen: bool = false,
+    stasis: bool = false,
+    petrify: bool = false,
+    freeze_pose: bool = false,
+    lift_y: f32 = 0,
     dead: f32 = 0, // 0 alive .. 1 on the ground, >1 sinking
     spawn: f32 = 1,
+    scale_xz: f32 = 1,
+    scale_y: f32 = 1,
+    tint_alpha: f32 = 1, rim_col: ?[3]f32 = null, rim_k: f32 = 0,
     shield: bool = false,
     crack: f32 = 0, // 0..1 damage seams
     scale: f32 = 1,
+    knockup_y: f32 = 0,
+    stealth: bool = false,
+    tint_col: ?[3]f32 = null,
+    whirl: bool = false,
+    whirl_tilt: f32 = 0,
 
     /// -1 fully drawn back, +1 fully extended, 0 at rest.
     fn swing(p: Pose) f32 {
@@ -225,17 +227,34 @@ pub const Anim = struct {
         const s = a.get(e);
         if (s.age == 0) s.face = face;
         s.age += dt;
+        const ov = @import("vfx_zon_play.zig").unitOverrides(g, e);
+        const has_stasis = if (g.w.get(e, .buffs)) |b| b.has(.stasis) else false;
+        const freeze_pose = has_stasis or ov.freeze_pose;
         const prev = s.face;
-        s.face = math.lerpAngle(s.face, face, 1 - @exp(-dt * 16));
-        const rate = math.lerpAngle(0, s.face - prev, 1) / @max(dt, 1e-3);
-        s.turn += (std.math.clamp(rate * 0.06, -0.35, 0.35) - s.turn) * (1 - @exp(-dt * 10));
-        var p: Pose = .{ .time = time + @as(f32, @floatFromInt(e.index)) * 0.37 };
+        const snap_q = if (g.w.get(e, .hero)) |h| (h.kind == .glint and (h.cast.slot == 0 or (if (g.w.get(e, .mover)) |m| m.dash_t > 0 and m.dash_slot == 0 else false))) else false;
+        if (!freeze_pose) { if (snap_q) { s.face = face; s.turn = 0; } else s.face = math.lerpAngle(s.face, face, 1 - @exp(-dt * 16)); }
+        const rate = if (freeze_pose or snap_q) 0 else math.lerpAngle(0, s.face - prev, 1) / @max(dt, 1e-3);
+        if (!freeze_pose and !snap_q) s.turn += (std.math.clamp(rate * 0.06, -0.35, 0.35) - s.turn) * (1 - @exp(-dt * 10));
+        const raw_time = time + @as(f32, @floatFromInt(e.index)) * 0.37;
+        if (!freeze_pose) s.frozen_time = raw_time;
+        var p: Pose = .{ .time = if (freeze_pose) s.frozen_time else raw_time, .stasis = has_stasis, .petrify = ov.petrify, .freeze_pose = freeze_pose, .lift_y = ov.surf_y };
         var speed: f32 = 0;
-        if (g.w.get(e, .pos)) |ps| speed = ps.p.dist(ps.prev) / map.unit_per_m / game.dt; // metres per second
-        if (g.w.get(e, .mover)) |m| p.dash = m.dash_t > 0 and (m.dash_slot < 4 or (if (g.w.get(e, .hero)) |h| h.kind == .ash else false));
+        if (!freeze_pose) if (g.w.get(e, .pos)) |ps| { speed = ps.p.dist(ps.prev) / map.unit_per_m / game.dt; };
+        if (g.w.get(e, .mover)) |m| {
+            p.dash = m.dash_t > 0 and (m.dash_slot < 4 or (if (g.w.get(e, .hero)) |h| h.kind == .ash else false));
+            if (m.dash_t > 0) {
+                const prg = if (m.dash_dur > 0) std.math.clamp(1 - m.dash_t / m.dash_dur, 0, 1) else 0;
+                p.lift_y += m.dash_surf_y + @sin(prg * pi) * m.dash_arc_h;
+            }
+        }
         if (g.w.get(e, .hero)) |h| {
             s.set = clips(h.kind);
             p.set = s.set;
+            s.chan_pose = if (h.kit.dyn.channel.active) hero_anim.channelPose(h.kind, h.kit.dyn.channel.slot) else null;
+            if (!freeze_pose) {
+                const cw_tgt: f32 = if (s.chan_pose != null) 1 else 0;
+                s.chan_w += (cw_tgt - s.chan_w) * (1 - @exp(-dt * 12));
+            }
             const k = &h.kit.ash;
             const perched = (h.kind == .ash and (k.phase == .run or k.phase == .vault) and k.t > 0) or (h.kind == .cord and h.kit.cord.e_wall_t > 0);
             s.perch += ((if (perched) @as(f32, 1) else 0) - s.perch) * (1 - @exp(-dt * (if (perched) @as(f32, 30) else 14)));
@@ -245,34 +264,47 @@ pub const Anim = struct {
             if (h.kind == .grit and h.kit.grit.wrath_t > 0) p.scale = 1.04;
             if (h.kind == .soot and h.kit.soot.realm_t > 0) p.scale = 1.07;
             if (h.kind == .storm and h.kit.storm.r_t > 0) p.scale = 1.12;
-        }
+        } else if (g.w.get(e, .summon)) |sm| if (sm.kind == .clone) if (g.w.get(sm.owner, .hero)) |oh| { s.set = clips(oh.kind); p.set = s.set; };
         const raw_a = std.math.clamp((speed - s.prev_speed) / @max(dt, 1e-3) / 14.0, -1, 1);
-        s.accel += (raw_a - s.accel) * (1 - @exp(-dt * 12));
-        s.prev_speed = speed;
+        if (!freeze_pose) {
+            s.accel += (raw_a - s.accel) * (1 - @exp(-dt * 12));
+            s.prev_speed = speed;
+            s.run += (std.math.clamp(speed / 4.5, 0, 1.15) - s.run) * (1 - @exp(-dt * 12));
+            if (g.w.get(e, .hero)) |h| {
+                s.stride += (gait.stride(speed) - s.stride) * (1 - @exp(-dt * 8));
+                s.phase += dt * speed * gait.rateStyled(s.stride, heroScale(h.kind), clips(h.kind).gait);
+            } else s.phase += dt * speed * 1.9;
+            s.stop = @max(0, s.stop - dt);
+            s.hit.last += dt;
+            if (s.stop <= 0 or s.hit.t < 0.04) s.hit.t += dt;
+        }
         p.accel = s.accel;
-        s.run += (std.math.clamp(speed / 4.5, 0, 1.15) - s.run) * (1 - @exp(-dt * 12));
-        if (g.w.get(e, .hero)) |h| {
-            s.stride += (gait.stride(speed) - s.stride) * (1 - @exp(-dt * 8));
-            s.phase += dt * speed * gait.rateStyled(s.stride, heroScale(h.kind), clips(h.kind).gait);
-        } else s.phase += dt * speed * 1.9;
-        s.stop = @max(0, s.stop - dt);
-        s.hit.last += dt;
-        if (s.stop <= 0 or s.hit.t < 0.04) s.hit.t += dt; // the recoil hangs at its peak while the blow lands
         const kn = s.hit.knock();
         p.lean = .{ @cos(s.hit.dir - s.face) * kn, @sin(s.hit.dir - s.face) * kn };
         p.hit = s.hit.mark();
         if (g.w.get(e, .attack)) |at| {
-            if (at.windup > 0) {
-                const total = g.w.get(e, .stats).?.attackPeriod() * 0.22;
-                p.windup = std.math.clamp(1 - at.windup / total, 0.01, 1);
-            }
+            const wu_pct: f32 = if (g.w.get(e, .hero)) |h| game.data.hero(h.kind).attack_windup_pct else 0.22;
+            const wu = g.w.get(e, .stats).?.attackPeriod() * wu_pct;
+            if (at.windup > 0) p.windup = std.math.clamp(1 - at.windup / @max(wu, 1e-4), 0.01, 1);
             p.strike = at.anim;
-            if (g.w.has(e, .hero)) s.attackClip(at, g.w.get(e, .stats).?.attackPeriod() * 0.22);
+            if (!freeze_pose and (g.w.has(e, .hero) or (if (g.w.get(e, .summon)) |sm| sm.kind == .clone else false))) s.attackClip(at, wu);
         }
         if (g.w.get(e, .buffs)) |b| {
-            p.stun = b.has(.stun);
+            p.stun = !freeze_pose and (b.has(.stun) or b.has(.knockup));
             p.frozen = b.has(.root);
             p.shield = b.has(.shield);
+            p.stealth = b.has(.stealth);
+            if (b.has(.knockup)) {
+                for (b.list) |x| if (x.kind == .knockup) {
+                    const dur = @max(x.dur, 0.2);
+                    const frac = std.math.clamp(1.0 - x.time / dur, 0, 1);
+                    p.knockup_y = @sin(frac * pi) * std.math.clamp(1.3 + dur * 0.9, 1.3, 2.6);
+                    break;
+                };
+            }
+        }
+        if (g.w.get(e, .unit)) |un| {
+            if (un.stealth != .none) p.stealth = true;
         }
         if (g.w.get(e, .hero)) |h| {
             p.recall = h.recall > 0;
@@ -286,7 +318,7 @@ pub const Anim = struct {
         p.run = s.run;
         p.stride = s.stride;
         p.turn = s.turn;
-        p.spawn = ease(s.age * 2.5);
+        p.spawn = if (g.w.get(e, .summon)) |sm| (if (sm.kind == .clone) @as(f32, 1.0) else ease(s.age * 2.5)) else ease(s.age * 2.5);
         return .{ p, s.face };
     }
 };
@@ -298,10 +330,10 @@ fn joint(m: Mat4, at: Vec3, rz: f32, rx: f32, ry: f32) Mat4 {
 fn root(p: Vec2, face: f32, lift: f32, k: f32, ps: Pose) Mat4 {
     const fall = ease(ps.dead);
     const sink: f32 = if (ps.dead > 2) (ps.dead - 2) * 0.5 else 0;
-    var m = Mat4.translate(p.x, state.gy(p) + lift - sink + fall * 0.22, -p.y).mul(Mat4.rotY(face)).mul(Mat4.rotX(ps.turn));
+    var m = Mat4.translate(p.x, state.gy(p) + lift + ps.knockup_y + ps.lift_y - sink + fall * 0.22, -p.y).mul(Mat4.rotY(face)).mul(Mat4.rotX(ps.turn));
     m = m.mul(Mat4.rotX(-ps.lean[1])).mul(Mat4.rotZ(fall * 1.48 - ps.lean[0]));
     const s = k * (0.2 + 0.8 * ps.spawn);
-    return m.mul(Mat4.scale(s, s, s));
+    return m.mul(Mat4.scale(s * ps.scale_xz, s * ps.scale_y, s * ps.scale_xz));
 }
 
 /// Feet cycle on the ground, hips ride the stride, weapon trails: delegates to `gait.locomotion`.
@@ -358,7 +390,7 @@ pub fn hero(b: Builder, kind: data.HeroKind, team: u8, pos: Vec2, face: f32, pos
     if (st.clip) |c| {
         const swinging = c == st.set.attack_a or c == st.set.attack_b;
         const t0 = st.seen_t;
-        if (!swinging or st.clip_t > c.hit + 0.001) st.clip_t += if (st.stop > 0 and st.clip_t >= c.hit) dt * 0.06 else dt;
+        if (!p.freeze_pose and (!swinging or st.clip_t > c.hit + 0.001)) st.clip_t += if (st.stop > 0 and st.clip_t >= c.hit) dt * 0.06 else dt * st.clip_rate;
         st.seen_t = st.clip_t;
         if (st.clip_t >= c.length()) {
             st.clip = null;
@@ -373,6 +405,15 @@ pub fn hero(b: Builder, kind: data.HeroKind, team: u8, pos: Vec2, face: f32, pos
             q = blend(base, c, st.clip_t, p);
         }
     }
+    if (st.chan_pose) |cp| if (st.chan_w > 0.01 and (st.clip == null or st.clip_t >= st.clip.?.hit)) {
+        q = rig.lerp(q, cp, st.chan_w);
+    };
+    if (p.whirl) {
+        q.hand_r = rig.V{ 0.28, 0.08, 0.44 };
+        q.hand_l = rig.V{ 0.14, -0.18, -0.34 };
+        q.weapon = rig.V{ -1.55, 0.0, 0.25 };
+        q.chest[0] -= p.whirl_tilt;
+    }
     const give: f32 = if (p.dash) 0 else if (st.clip != null) 0.4 else 1;
     const fwd = pose.lean[0] * give;
     const left = pose.lean[1] * give;
@@ -383,35 +424,53 @@ pub fn hero(b: Builder, kind: data.HeroKind, team: u8, pos: Vec2, face: f32, pos
         @field(q, n)[1] -= left * k;
     }
     q.chest[2] += left * 0.5;
+    const adv_dt = if (p.freeze_pose) 0 else dt;
     const moving = p.run > 0.05 or p.stun or p.dash;
-    st.still = if (moving or st.clip != null) 0 else st.still + dt;
-    if (st.still > 7) st.play(st.set.fidget);
+    st.still = if (p.freeze_pose or moving or st.clip != null) 0 else st.still + adv_dt;
+    if (!p.freeze_pose and st.still > 7) st.play(st.set.fidget);
     // Crouched on a trunk or a wall: the soles press the surface behind him, the body near level.
     var perch_m = Mat4.identity;
     if (p.perch > 0.01) if (st.set.perch) |pp| {
         q = rig.lerp(q, pp, p.perch);
         perch_m = Mat4.translate(-0.30 * p.perch, p.perch_lift * p.perch, 0).mul(Mat4.rotZ(-0.75 * p.perch));
     };
-    st.heat += (q.fx[0] + st.open * 0.7 - st.heat) * (1 - @exp(-dt * 10));
-    st.sway[0] += ((-q.chest[0] - q.spine[0] - q.hip_r[0]) * 0.8 - st.sway[0]) * (1 - @exp(-dt * 8));
-    st.sway[1] += ((q.chest[2] + q.hip_r[2]) - st.sway[1]) * (1 - @exp(-dt * 8));
+    if (!p.freeze_pose) {
+        st.heat += (q.fx[0] + st.open * 0.7 - st.heat) * (1 - @exp(-adv_dt * 10));
+        st.sway[0] += ((-q.chest[0] - q.spine[0] - q.hip_r[0]) * 0.8 - st.sway[0]) * (1 - @exp(-adv_dt * 8));
+        st.sway[1] += ((q.chest[2] + q.hip_r[2]) - st.sway[1]) * (1 - @exp(-adv_dt * 8));
+    }
     q.fx[2] = st.open;
     q.fx[1] = st.orbit;
     const bob = if (st.open > 0.01) st.open * (0.10 + 0.03 * @sin(p.time * 3)) else 0;
+    const lk = hero_look.of(kind);
+    const xr = lk.scale_xz / lk.scale_h;
     const m = root(pos, face, bob, heroScale(kind) * p.scale, p).mul(perch_m);
-    const o = rig.solveEx(heroRig(kind), m, q, loose(p, st, @min(dt, 0.033)), st.set.weapon_tip, st.set.offhand_tip);
+    var o = rig.solveEx(heroRig(kind), if (@abs(xr - 1.0) > 0.005) Mat4.identity else m, q, loose(p, st, if (p.freeze_pose) 0 else @min(adv_dt, 0.033)), st.set.weapon_tip, st.set.offhand_tip);
+    if (@abs(xr - 1.0) > 0.005) rig.applyRoot(&o, m.mul(Mat4.scale(xr, 1, xr)));
     st.out = o;
     st.mark(o);
-    b.draw(heroAsset(kind), &o.skin, .{ .team = state.color(team), .hit = p.hit, .frozen = p.frozen, .glow = st.heat, .hue = data.hero(kind).color, .crack = if (st.set.burst != null and st.clip == st.set.burst.?) @max(p.crack, @min(1, st.clip_t / st.clip.?.hit)) else p.crack, .fade = fade });
+    const pal_base = if (lk.use_palette) b.pushPalette(style.heroModelPal(@intFromEnum(kind))) else -1;
+    const bl: Builder.Look = .{ .team = p.tint_col orelse state.color(team), .tint_override = p.tint_col != null, .tint_alpha = p.tint_alpha, .rim_k = p.rim_k, .hit = p.hit, .frozen = p.frozen, .stasis = p.stasis, .petrify = p.petrify, .glow = st.heat, .hue = p.rim_col orelse data.hero(kind).color, .crack = if (st.set.burst != null and st.clip == st.set.burst.?) @max(p.crack, @min(1, st.clip_t / st.clip.?.hit)) else p.crack, .fade = @max(fade, if (p.stealth) @as(f32, 0.56) else 0), .pal_base = pal_base };
+    b.draw(heroAsset(kind), &o.skin, bl);
+    hero_look.drawAttachments(b, kind, &o, bl, p.time, p.run);
 }
 pub const hero_scale: f32 = 1.36;
 
-/// Fixed pose at an arbitrary transform (body size applied here): select screen, dev sheets, corpses.
+/// Fixed pose at an arbitrary transform (body size applied here): select screen, dev sheets, corpses, or tinted holograms.
 pub fn heroPosed(b: Builder, kind: data.HeroKind, team: [3]f32, m: Mat4, q: rig.Pose, p: Pose, lod: u8) void {
+    heroPosedTint(b, kind, team, m, q, p, lod, false);
+}
+pub fn heroPosedTint(b: Builder, kind: data.HeroKind, team: [3]f32, m: Mat4, q: rig.Pose, p: Pose, lod: u8, tint_override: bool) void {
+    const lk = hero_look.of(kind);
     const s = clips(kind);
-    const k = sk.size(heroRig(kind));
-    const o = rig.solveEx(heroRig(kind), m.mul(Mat4.scale(k, k, k)), q, loose(p, null, 0), s.weapon_tip, s.offhand_tip);
-    b.draw(heroAsset(kind), &o.skin, .{ .team = team, .flash = p.flash, .glow = q.fx[0], .hue = data.hero(kind).color, .crack = p.crack, .lod = lod });
+    const k = sk.size(heroRig(kind)) * lk.scale_h;
+    const kx = sk.size(heroRig(kind)) * lk.scale_xz;
+    var o = rig.solveEx(heroRig(kind), if (@abs(lk.scale_xz - lk.scale_h) > 0.005) Mat4.identity else m.mul(Mat4.scale(k, k, k)), q, loose(p, null, 0), s.weapon_tip, s.offhand_tip);
+    if (@abs(lk.scale_xz - lk.scale_h) > 0.005) rig.applyRoot(&o, m.mul(Mat4.scale(kx, k, kx)));
+    const pal_base = if (lk.use_palette) b.pushPalette(style.heroModelPal(@intFromEnum(kind))) else -1;
+    const bl: Builder.Look = .{ .team = team, .tint_override = tint_override, .flash = p.flash, .glow = q.fx[0], .hue = data.hero(kind).color, .crack = p.crack, .lod = lod, .pal_base = pal_base };
+    b.draw(heroAsset(kind), &o.skin, bl);
+    hero_look.drawAttachments(b, kind, &o, bl, p.time, p.run);
 }
 pub fn idlePose(kind: data.HeroKind, p: Pose) rig.Pose {
     var q = p;
@@ -437,7 +496,7 @@ fn about(m: Mat4, x: f32, y: f32, z: f32, rz: f32, rx: f32, ry: f32) Mat4 {
 
 pub fn minion(b: Builder, kind: data.UnitKind, team: u8, empowered: bool, pos: Vec2, face: f32, p: Pose) void {
     const sw = p.swing();
-    const o: Builder.Look = .{ .team = state.color(team), .hit = p.hit, .frozen = p.frozen, .glow = p.windup, .crack = std.math.clamp(p.dead, 0, 1) };
+    const o: Builder.Look = .{ .team = state.color(team), .hit = p.hit, .frozen = p.frozen, .stasis = p.stasis, .petrify = p.petrify, .glow = p.windup, .crack = std.math.clamp(p.dead, 0, 1) };
     if (kind == .siege) {
         const k: f32 = if (empowered) 1.4 else 1.1;
         const recoil = if (p.strike > 0) p.strike * p.strike else 0;
@@ -466,7 +525,7 @@ pub fn minion(b: Builder, kind: data.UnitKind, team: u8, empowered: bool, pos: V
     b.draw(if (kind == .melee) .melee else .ranged, &bones, o);
 }
 
-pub fn tower(b: Builder, team: u8, tier: u8, pos: Vec2, time: f32, vulnerable: bool, hurt: f32, strike: f32, aim: f32, hit: [4]f32) void {
+pub fn tower(b: Builder, team: u8, tier: u8, pos: Vec2, time: f32, vulnerable: bool, hurt: f32, strike: f32, aim: f32, hit: [4]f32, stasis: bool) void {
     const k: f32 = if (tier == 3) 1.14 else if (tier == 2) 0.9 else if (tier == 1) 1.05 else 1.0;
     const m = Mat4.translate(pos.x, state.gy(pos), -pos.y).mul(Mat4.scale(k, k, k));
     const bob = @sin(time * 1.6 + pos.x) * 0.06;
@@ -477,16 +536,16 @@ pub fn tower(b: Builder, team: u8, tier: u8, pos: Vec2, time: f32, vulnerable: b
         // The crescent turns to face its target and tips when it fires.
         xf(m, 0, 4.42 + bob, 0).mul(Mat4.rotY(if (strike > 0) aim else time * 0.5)).mul(Mat4.rotZ(strike * 0.4)),
     };
-    b.draw(.tower, &bones, .{ .team = state.color(team), .hit = hit, .glow = if (vulnerable) strike * 1.2 else -0.3, .hue = style.gold, .crack = hurt * 0.9 });
+    b.draw(.tower, &bones, .{ .team = state.color(team), .hit = hit, .stasis = stasis, .glow = if (vulnerable) strike * 1.2 else -0.3, .hue = style.gold, .crack = hurt * 0.9 });
 }
 
 /// The mouth faces the lane's gate; a cold kiln is cracked through and dark.
-pub fn barracks(b: Builder, team: u8, pos: Vec2, face: f32, lit: bool, hurt: f32, hit: [4]f32) void {
+pub fn barracks(b: Builder, team: u8, pos: Vec2, face: f32, lit: bool, hurt: f32, hit: [4]f32, stasis: bool) void {
     const m = Mat4.translate(pos.x, state.gy(pos), -pos.y).mul(Mat4.rotY(face));
-    b.draw(.barracks, &.{m}, .{ .team = if (lit) state.color(team) else style.soot, .hit = hit, .hue = style.gold, .crack = if (lit) hurt else 1 });
+    b.draw(.barracks, &.{m}, .{ .team = if (lit) state.color(team) else style.soot, .hit = hit, .stasis = stasis, .hue = style.gold, .crack = if (lit) hurt else 1 });
 }
 
-pub fn core(b: Builder, team: u8, pos: Vec2, time: f32, hurt: f32, hit: [4]f32) void {
+pub fn core(b: Builder, team: u8, pos: Vec2, time: f32, hurt: f32, hit: [4]f32, stasis: bool) void {
     const m = Mat4.translate(pos.x, state.gy(pos), -pos.y);
     const y = 2.75 + @sin(time * 0.9) * 0.10;
     const bones = [_]Mat4{
@@ -494,7 +553,7 @@ pub fn core(b: Builder, team: u8, pos: Vec2, time: f32, hurt: f32, hit: [4]f32) 
         xf(m, 0, y, 0).mul(Mat4.rotY(time * 0.25)),
         xf(m, 0, y, 0).mul(Mat4.rotY(-time * 0.5)).mul(Mat4.rotX(0.35)),
     };
-    b.draw(.core, &bones, .{ .team = state.color(team), .hit = hit, .hue = style.gold, .crack = hurt });
+    b.draw(.core, &bones, .{ .team = state.color(team), .hit = hit, .stasis = stasis, .hue = style.gold, .crack = hurt });
 }
 
 // ------------------------------------------------------------------ jungle
@@ -502,10 +561,10 @@ pub fn core(b: Builder, team: u8, pos: Vec2, time: f32, hurt: f32, hit: [4]f32) 
 fn wroot(p: Vec2, face: f32, lift: f32, k: f32, ps: Pose) Mat4 {
     const fall = ease(ps.dead);
     const sink: f32 = if (ps.dead > 2) (ps.dead - 2) * 0.5 else 0;
-    var m = Mat4.translate(p.x, state.gy(p) + lift - sink, -p.y).mul(Mat4.rotY(face)).mul(Mat4.rotX(ps.turn * 0.6));
+    var m = Mat4.translate(p.x, state.gy(p) + lift + ps.knockup_y + ps.lift_y - sink, -p.y).mul(Mat4.rotY(face)).mul(Mat4.rotX(ps.turn * 0.6));
     m = m.mul(Mat4.rotX(fall * 1.35 - ps.lean[1] * 0.5)).mul(Mat4.rotZ(-ps.lean[0] * 0.5));
     const s = k * (0.2 + 0.8 * ps.spawn);
-    return m.mul(Mat4.scale(s, s, s));
+    return m.mul(Mat4.scale(s * ps.scale_xz, s * ps.scale_y, s * ps.scale_xz));
 }
 
 /// Four legs on a trot (diagonal pairs together); the body lunges and the head snaps on the blow.
@@ -538,7 +597,7 @@ pub fn wild(b: Builder, kind: data.UnitKind, pos: Vec2, face: f32, p: Pose) void
         else => style.wild,
     };
     const boss = kind == .blue_buff or kind == .red_buff or kind == .dragon or kind == .baron;
-    const o: Builder.Look = .{ .team = fire, .hit = p.hit, .frozen = p.frozen, .glow = if (boss) p.windup * 0.8 else -0.4, .crack = std.math.clamp(p.dead, 0, 1) };
+    const o: Builder.Look = .{ .team = fire, .hit = p.hit, .frozen = p.frozen, .stasis = p.stasis, .petrify = p.petrify, .glow = if (boss) p.windup * 0.8 else -0.4, .crack = std.math.clamp(p.dead, 0, 1) };
     const ph = p.phase;
     switch (kind) {
         .wolf_big, .wolf => quad(b, .{ .asset = .wolf, .k = if (kind == .wolf) 0.8 else 1.15, .fore = .{ 0.27, 0.56 }, .hind = .{ -0.30, 0.56 }, .z = 0.13, .neck = .{ 0.48, 0.76 }, .stride = 0.75, .bob = 0.05, .bite = 0.45, .lunge = 0.22 }, pos, face, p, o),
@@ -566,18 +625,75 @@ pub fn wild(b: Builder, kind: data.UnitKind, pos: Vec2, face: f32, p: Pose) void
             const head = about(front, 0.52, 0.24, 0, -sw * 0.3 + @sin(p.time * 2.3) * 0.04, 0, @sin(p.time * 0.8) * 0.15);
             b.draw(.beetle, &.{ front, head, rear }, o);
         },
-        .blue_buff, .baron => {
-            const m = wroot(pos, face, @abs(@sin(ph * 0.8)) * 0.05 * p.run, if (kind == .baron) 1.90 else 1.15, p);
-            const sway = @sin(ph * 0.8) * p.run;
-            const body = about(m, -0.1, 0.8, 0, -0.08 * p.run + sw * 0.10 + @sin(p.time * 1.1) * 0.02, sway * 0.06, sway * 0.10);
-            const head = about(body, 0.45, 1.5, 0, sw * 0.15, 0, @sin(p.time * 0.4) * 0.12);
-            // Knuckle-walk: arms swing alternately; the big right arm rises overhead and comes down on the blow.
-            const raise = if (sw < 0) -sw * 1.9 else -sw * 0.35;
-            const arm_r = about(body, 0.10, 1.62, 0.66, sway * 0.35 + raise, 0, 0);
-            const arm_l = about(body, 0.10, 1.62, -0.60, -sway * 0.35 + (if (sw < 0) -sw * 0.3 else 0), 0, 0);
-            const legs = [2]Mat4{ about(m, -0.25, 0.7, 0.34, -sway * 0.45, 0, 0), about(m, -0.25, 0.7, -0.34, sway * 0.45, 0, 0) };
-            b.draw(.golem, &.{ body, head, arm_r, arm_l, legs[0], legs[1] }, o);
-        },
+        .blue_buff, .baron => drawGolem(b, if (kind == .baron) 1.90 else 1.15, pos, face, p, o),
         else => unreachable,
+    }
+}
+
+fn drawGolem(b: Builder, scale: f32, pos: Vec2, face: f32, p: Pose, o: Builder.Look) void {
+    const sw = p.swing();
+    const m = wroot(pos, face, @abs(@sin(p.phase * 0.8)) * 0.05 * p.run, scale, p);
+    const sway = @sin(p.phase * 0.8) * p.run;
+    const body = about(m, -0.1, 0.8, 0, -0.08 * p.run + sw * 0.10 + @sin(p.time * 1.1) * 0.02, sway * 0.06, sway * 0.10);
+    const head = about(body, 0.45, 1.5, 0, sw * 0.15, 0, @sin(p.time * 0.4) * 0.12);
+    const raise = if (sw < 0) -sw * 1.9 else -sw * 0.35;
+    const arm_r = about(body, 0.10, 1.62, 0.66, sway * 0.35 + raise, 0, 0);
+    const arm_l = about(body, 0.10, 1.62, -0.60, -sway * 0.35 + (if (sw < 0) -sw * 0.3 else 0), 0, 0);
+    const legs = [2]Mat4{ about(m, -0.25, 0.7, 0.34, -sway * 0.45, 0, 0), about(m, -0.25, 0.7, -0.34, sway * 0.45, 0, 0) };
+    b.draw(.golem, &.{ body, head, arm_r, arm_l, legs[0], legs[1] }, o);
+}
+
+pub const PetBody = enum { melee, ranged, beetle, wolf, hen, turret, apex_turret, golem, jack_box, critter, dragon };
+
+/// Custom summon/pet renderer sharing sculpted meshes with custom palette color, scale, and glow.
+pub fn pet(b: Builder, body: PetBody, col: [3]f32, scale: f32, glow: f32, pos: Vec2, face: f32, p: Pose) void {
+    const sw = p.swing();
+    const ph = p.phase;
+    const o: Builder.Look = .{ .team = col, .tint_override = p.tint_col != null, .tint_alpha = p.tint_alpha, .rim_k = p.rim_k, .hit = p.hit, .frozen = p.frozen, .stasis = p.stasis, .petrify = p.petrify, .glow = glow + p.windup * 0.4, .hue = p.rim_col orelse col, .crack = std.math.clamp(p.dead, 0, 1) };
+    switch (body) {
+        .dragon => {
+            const lift = 0.25 + @sin(p.time * 4.5) * 0.08 + (if (p.dash) @as(f32, 0.35) else 0);
+            const m = root(pos, face, lift, scale, p);
+            const flap = -0.22 + @sin(p.time * (if (p.dash) @as(f32, 11.0) else 5.5)) * (if (p.dash) @as(f32, 0.52) else 0.28);
+            const bm = about(m, 0, 0.72, 0, -0.10 * p.run - sw * 0.22, 0, @sin(ph) * 0.08 * p.run);
+            b.draw(.dragon, &.{ bm, about(bm, 0.72, 0.96, 0, -sw * 0.45, 0, @sin(p.time * 1.4) * 0.14), about(bm, 0.12, 0.95, 0.26, 0, flap, 0), about(bm, 0.12, 0.95, -0.26, 0, -flap, 0), about(bm, -0.75, 0.62, 0, 0, 0, @sin(p.time * 3.8) * 0.24) }, o);
+        },
+        .critter => {
+            const hop = @abs(@sin(ph * 2.4 + p.time * 4.5)) * (0.08 + 0.14 * p.run);
+            b.draw(.critter, &.{root(pos, face, hop, scale, p)}, .{ .team = col, .tint_override = true, .hit = p.hit, .glow = glow });
+        },
+        .jack_box => {
+            const hop = @abs(@sin(p.time * 6.5)) * 0.14;
+            b.draw(.jack_box, &.{xf(root(pos, face, hop, scale, p), if (p.strike > 0) -p.strike * 0.1 else 0, 0, 0)}, o);
+        },
+        .beetle => {
+            const m = wroot(pos, face, @abs(@sin(ph * 2.2)) * 0.015 * p.run, scale, p);
+            const front = about(m, -0.05, 0.12, 0, @sin(ph * 2.2) * 0.05 * p.run - sw * 0.22, @sin(ph * 2.2) * 0.05 * p.run, 0);
+            const rear = about(m, -0.05, 0.12, 0, -@sin(ph * 2.2 + 1) * 0.06 * p.run + sw * 0.08, 0, @sin(ph * 1.1) * 0.09 * p.run);
+            const head = about(front, 0.52, 0.24, 0, -sw * 0.35 + @sin(p.time * 2.6) * 0.05, 0, @sin(p.time * 0.9) * 0.16);
+            b.draw(.beetle, &.{ front, head, rear }, o);
+        },
+        .wolf => quad(b, .{ .asset = .wolf, .k = scale, .fore = .{ 0.27, 0.56 }, .hind = .{ -0.30, 0.56 }, .z = 0.13, .neck = .{ 0.48, 0.76 }, .stride = 0.75, .bob = 0.05, .bite = 0.45, .lunge = 0.22 }, pos, face, p, o),
+        .hen => {
+            const hop = @abs(@sin(ph * 1.6)) * 0.08 * p.run;
+            const m = wroot(pos, face, hop, scale, p);
+            const body_m = about(m, 0, 0.3, 0, -0.10 * p.run - sw * 0.25, @sin(ph * 1.6) * 0.10 * p.run, @sin(ph * 1.6) * 0.18 * p.run);
+            const head = about(body_m, 0.08, 0.46, 0, -sw * 0.8 + @sin(p.time * 3.1) * 0.05, 0, @sin(p.time * 1.3 + pos.x) * 0.3);
+            const legs = [2]Mat4{ about(m, 0.02, 0.15, 0.1, @sin(ph * 1.6) * 0.7 * p.run, 0, 0), about(m, 0.02, 0.15, -0.1, -@sin(ph * 1.6) * 0.7 * p.run, 0, 0) };
+            b.draw(.chick, &.{ body_m, head, legs[0], legs[1] }, o);
+        },
+        .golem => drawGolem(b, scale, pos, face, p, o),
+        .turret, .apex_turret => {
+            const recoil = if (p.strike > 0) p.strike * p.strike * 0.12 else 0;
+            b.draw(if (body == .apex_turret) .apex_turret else .turret, &.{xf(root(pos, face, 0, scale, p), -recoil, 0, 0)}, o);
+        },
+        .melee, .ranged => {
+            const phm = ph * 1.3;
+            const m = root(pos, face, @abs(@sin(phm)) * 0.07 * p.run, scale, p);
+            const body_m = about(m, 0, 0.3, 0, -0.12 * p.run - sw * 0.22, @sin(phm) * 0.10 * p.run, @sin(phm) * 0.2 * p.run + sw * 0.35);
+            const head = about(body_m, 0, 0.78, 0, 0.08 * p.run + @sin(p.time * 2) * 0.02, -@sin(phm) * 0.08 * p.run, @sin(p.time * 0.7) * 0.15);
+            const armr = if (body == .melee) (if (sw < 0) mix(0.35, 2.2, -sw) else mix(0.35, -0.5, sw)) else (if (sw < 0) mix(0.1, -0.5, -sw) else mix(0.1, 1.0, sw));
+            b.draw(if (body == .melee) .melee else .ranged, &.{ body_m, head, about(body_m, 0, 0.66, 0.30, armr - @sin(phm) * 0.35 * p.run, 0.08, 0), about(body_m, 0, 0.66, -0.30, 0.1 + @sin(phm) * 0.35 * p.run, -0.08, 0), about(m, 0, 0.34, 0.13, @sin(phm) * 0.75 * p.run, 0, 0), about(m, 0, 0.34, -0.13, -@sin(phm) * 0.75 * p.run, 0, 0) }, o);
+        },
     }
 }

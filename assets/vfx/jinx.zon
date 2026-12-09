@@ -1,0 +1,162 @@
+.{
+    .primary = .orange_fire,
+    .accent = .hot_pink,
+    .textures = .{
+        .{ .name = "pow_spark", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 9, .long = 0.96, .short = 0.36, .width = 0.085, .core = 0.26, .jag = 0.46 } } },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.18, .outer = 0.88, .halo = 0.42 } }, .op = .add, .rot = 0.4, .weight = 0.52 },
+        } },
+        .{ .name = "zap_bolt", .toon = true, .layers = .{
+            .{ .prim = .{ .bolt_zig = .{ .jags = 6, .amp = 0.24, .width = 0.06, .forks = 3 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.24, .head = 0.18, .tail = 1.75, .fibres = 11, .kink = 0.32, .ragged = 0.38 } }, .op = .add, .weight = 0.62 },
+        } },
+        .{ .name = "zap_glyph", .toon = true, .layers = .{
+            .{ .prim = .{ .crosshair = .{ .ring_r = 0.78, .gap = 0.16, .ticks = 4, .thick = 0.045 } } },
+            .{ .prim = .{ .bolt_zig = .{ .jags = 4, .amp = 0.20, .width = 0.055, .forks = 2 } }, .op = .add, .weight = 0.58 },
+        } },
+        .{ .name = "chomper_jaw", .toon = true, .layers = .{
+            .{ .prim = .{ .claw_slash = .{ .claws = 4, .curve = 0.30, .gap = 0.17, .len = 0.84 } } },
+            .{ .prim = .{ .gear_cog = .{ .teeth = 10, .outer = 0.82, .inner = 0.46, .bore = 0.22 } }, .op = .add, .weight = 0.48, .warp = 0.03 },
+        } },
+        .{ .name = "chomper_zone", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.56, .w = 0.042, .breaks = 0.25, .ticks = 8, .tick_len = 0.11 } } },
+            .{ .prim = .{ .gear_cog = .{ .teeth = 8, .outer = 0.42, .inner = 0.24, .bore = 0.12 } }, .op = .max, .weight = 0.65 },
+        } },
+        .{ .name = "shark_rocket", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.15, .radius = 0.85, .thick = 0.36, .lead = 0.65, .teeth = 0.34, .fibres = 14 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.30, .head = 0.20, .tail = 1.65, .fibres = 10, .kink = 0.15, .ragged = 0.34 } }, .op = .add, .weight = 0.56 },
+        } },
+        .{ .name = "rocket_grin", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.18, .radius = 0.72, .thick = 0.24, .lead = 0.50, .teeth = 0.52, .fibres = 10, .hollow = 0.15, .trail = 0.0 } }, .scale = 0.88, .rot = 3.14159, .oy = 0.08, .weight = 1.0 },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.46, .outer = 0.74, .halo = 0.25 } }, .op = .add, .scale = 0.26, .ox = -0.28, .oy = 0.26, .weight = 0.95 },
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.46, .outer = 0.74, .halo = 0.25 } }, .op = .add, .scale = 0.26, .ox = 0.28, .oy = 0.26, .weight = 0.95 },
+        } },
+        .{ .name = "blast_scorch", .toon = true, .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 5.6, .radial = 9, .web = 0.66, .width = 0.030, .reach = 0.96 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 11, .long = 0.95, .short = 0.46, .width = 0.085, .core = 0.26, .jag = 0.48 } }, .op = .add, .weight = 0.64 },
+        } },
+        .{ .name = "chaos_ring", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.84, .w = 0.055, .breaks = 0.35, .ticks = 0, .tick_len = 0.08 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 12, .long = 0.92, .short = 0.52, .width = 0.070, .core = 0.0, .jag = 0.46 } }, .op = .add, .weight = 0.45 },
+        } },
+        .{ .name = "rocket_veil", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 5, .crack_w = 0.042, .streaks = 12, .base = 0.78, .film = 0.28 } } },
+            .{ .prim = .{ .fox_flame = .{ .tails = 4, .curl = 0.52, .spread = 0.82, .core = 0.34 } }, .op = .add, .scale = 0.85, .weight = 0.52 },
+        } },
+        .{ .name = "blast_smoke", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.62, .warp = 0.74, .lumps = 5, .thin = 0.62, .rise = 0.26 } } },
+        } },
+        .{ .name = "shrapnel_chip", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 5, .sharp = 0.84, .chip = 0.40, .long = 1.28 } } },
+        } },
+        .{ .name = "graffiti_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .grain, .nx = 7, .ny = 5, .sharp = 2.6, .width = 0.12 } } },
+        } },
+    },
+    .signature = .{},
+    .skills = .{
+        // Q: Switcheroo! (windup = 0) — crisp weapon swap burst -> Fishbones rocket splash crater & crimson-charcoal smoke cloud
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.68, .dur = 0.22, .tex = "pow_spark", .col = .a, .col2 = .c, .k = 1.15, .a = 0.88, .toon = true },
+                .{ .what = .flash, .at = 0.02, .pt = .grip, .r = 0.58, .dur = 0.14, .col = .c, .k = 1.10, .a = 0.80 },
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 0.92, .h = 0.34, .dur = 0.26, .tex = "pow_spark", .ink = true, .toon = true, .col = .a, .col2 = .b, .k = 1.12, .a = 0.82, .spin = 3.2 },
+                .{ .what = .emit, .at = 0.03, .pk = .spark, .count = 10, .pt = .grip, .fwd = 0.4, .jitter = 0.45, .speed = .{ 2.8, 6.2 }, .s0 = 0.18, .s1 = 0.06, .tex = "pow_spark", .col = .a, .col2 = .c, .k = 1.15, .a = 0.84 },
+            },
+            .release = .{},
+            .area = .{
+                .{ .what = .flash, .pt = .ground, .up = 0.4, .r = 1.35, .dur = 0.16, .col = .c, .k = 1.20, .a = 0.88 },
+                .{ .what = .stamp, .dk = .disc, .r = 0.35, .r_mul = 0.95, .dur = 0.58, .col = .d, .a = 0.64, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .at = 0.02, .r = 0.30, .r_mul = 0.92, .dur = 0.56, .tex = "blast_scorch", .col = .a, .col2 = .d, .k = 1.12, .a = 0.86, .toon = true, .ramp = .mark },
+                .{ .what = .shell, .at = 0.01, .shell_kind = .dome, .r = 0.25, .r_mul = 0.78, .h = 1.25, .dur = 0.26, .tex = "rocket_veil", .mask = "graffiti_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .c, .k = 1.18, .a = 0.84 },
+                .{ .what = .shock, .at = 0.02, .r = 0.40, .r_mul = 1.0, .dur = 0.26, .col = .a, .k = 1.15, .a = 0.85 },
+                .{ .what = .emit, .at = 0.03, .pk = .flame, .radial = true, .count = 12, .jitter = 0.45, .speed = .{ 2.6, 5.8 }, .up_vel = 1.6, .grav = 3.2, .s0 = 0.28, .s1 = 0.10, .tex = "blast_smoke", .col = .a, .col2 = .c, .k = 1.18, .a = 0.86, .ramp = .ember },
+                .{ .what = .emit, .at = 0.04, .pk = .smoke, .radial = true, .count = 10, .jitter = 0.50, .speed = .{ 1.2, 2.8 }, .up_vel = 1.4, .s0 = 0.38, .s1 = 0.78, .add = 0, .tex = "blast_smoke", .col = .d, .col2 = .a, .k = 0.78, .a = 0.78, .ramp = .smoke },
+                .{ .what = .light, .pt = .ground, .up = 0.6, .r = 4.5, .dur = 0.26, .col = .a, .k = 1.15 },
+            },
+            .on_hit = .{
+                .{ .what = .flash, .pt = .chest, .r = 0.85, .dur = 0.14, .col = .c, .k = 1.18, .a = 0.85 },
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .pt = .chest, .radial = true, .count = 10, .speed = .{ 3.0, 6.2 }, .s0 = 0.18, .tex = "pow_spark", .col = .a, .col2 = .c, .k = 1.15, .a = 0.86 },
+            },
+        },
+        // W: Zap! — 0.50s telegraph laser line + muzzle charge -> neon rose/cyan electric bolt -> crisp chest impact & reveal halo
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.72, .s0 = 0.35, .s1 = 1.05, .dur = 0.50, .tex = "zap_glyph", .col = .b, .col2 = .c, .k = 1.20, .a = 0.90, .toon = true, .spin = 2.4, .ramp = .bloom },
+                .{ .what = .halo, .at = 0.08, .pt = .grip, .r = 0.85, .dur = 0.40, .col = .b, .k = 1.16 },
+                .{ .what = .flash, .at = 0.02, .pt = .grip, .r = 0.52, .dur = 0.18, .col = .b, .k = 1.12, .a = 0.76 },
+                .{ .what = .emit, .at = 0.05, .pk = .spark, .count = 10, .pt = .grip, .fwd = 0.4, .jitter = 0.38, .speed = .{ 2.2, 5.0 }, .s0 = 0.16, .tex = "zap_bolt", .col = .b, .col2 = .c, .k = 1.15, .a = 0.84 },
+            },
+            .release = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.90, .dur = 0.14, .col = .c, .k = 1.20, .a = 0.90 },
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .grip, .r = 0.44, .h = 0.22, .dur = 0.18, .tex = "zap_glyph", .ink = true, .toon = true, .col = .b, .col2 = .c, .k = 1.20, .a = 0.86, .spin = 4.0 },
+                .{ .what = .flecks, .at = 0.02, .pt = .grip, .fwd = 0.8, .count = 10, .speed = .{ 5.0, 9.0 }, .col = .b, .k = 1.18 },
+            },
+            .proj = .{ .tex = "zap_bolt", .mask = "graffiti_mask", .shell_kind = .beam, .r = 0.32, .h = 2.4, .spin = 3.8, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .c, .k = 1.24, .a = 0.94, .trail_w = 0.28, .trail_l = 2.8, .emit_pk = .spark, .emit_tex = "pow_spark" },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.95, .dur = 0.26, .tex = "zap_glyph", .col = .b, .col2 = .c, .k = 1.18, .a = 0.88, .toon = true },
+                .{ .what = .flash, .at = 0.01, .pt = .chest, .r = 0.95, .dur = 0.14, .col = .c, .k = 1.20, .a = 0.86 },
+                .{ .what = .bolt, .at = 0.02, .pt = .chest, .r = 1.35, .dur = 0.22, .tex = "zap_bolt", .col = .b, .col2 = .c, .k = 1.18 },
+                .{ .what = .emit, .at = 0.03, .pk = .spark, .pt = .chest, .radial = true, .count = 10, .speed = .{ 3.2, 6.4 }, .s0 = 0.18, .tex = "pow_spark", .col = .b, .col2 = .c, .k = 1.15, .a = 0.86 },
+                .{ .what = .halo, .at = 0.04, .pt = .head, .r = 0.65, .dur = 0.38, .col = .b, .k = 1.12 },
+                .{ .what = .light, .pt = .chest, .r = 4.0, .dur = 0.24, .col = .b, .k = 1.18 },
+            },
+        },
+        // E: Flame Chompers! (windup = 0) — toss burst -> armed chomper jaw rings -> fiery snap jaws & blast
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.56, .dur = 0.20, .tex = "chomper_jaw", .col = .a, .col2 = .b, .k = 1.12, .a = 0.84, .toon = true },
+                .{ .what = .emit, .at = 0.02, .pk = .sliver, .pt = .grip, .fwd = 0.7, .count = 12, .jitter = 0.35, .speed = .{ 4.5, 7.8 }, .up_vel = 3.2, .grav = 7.0, .s0 = 0.22, .s1 = 0.12, .tex = "shrapnel_chip", .col = .a, .col2 = .b, .k = 1.12, .a = 0.86 },
+            },
+            .release = .{},
+            .field = .{ .tex = "chomper_jaw", .mask = "graffiti_mask", .shell_kind = .ring_band, .ground_tex = "chomper_zone", .h = 0.55, .spin = 2.0, .scroll = .{ 1.1, 0.35 }, .mscale = 1.7, .ink = true, .toon = true, .distort = true, .col = .a, .col2 = .d, .ink_ground = false, .emit_tex = "blast_smoke" },
+            .area = .{
+                .{ .what = .flash, .pt = .ground, .up = 0.40, .r = 1.00, .dur = 0.15, .col = .c, .k = 1.15, .a = 0.84 },
+                .{ .what = .stamp, .dk = .disc, .r = 0.45, .r_mul = 0.90, .dur = 0.65, .col = .d, .a = 0.60, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .at = 0.02, .r = 0.42, .r_mul = 0.88, .dur = 0.66, .tex = "blast_scorch", .col = .a, .col2 = .d, .k = 1.08, .a = 0.84, .toon = true, .ramp = .mark },
+                .{ .what = .shell, .at = 0.02, .shell_kind = .dome, .r = 0.28, .r_mul = 0.72, .h = 1.15, .dur = 0.30, .tex = "blast_scorch", .mask = "graffiti_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .d, .k = 1.16, .a = 0.84 },
+                .{ .what = .teeth, .at = 0.02, .r = 0.78, .count = 6, .s0 = 0.22, .dur = 0.38, .col = .c, .k = 1.15 },
+                .{ .what = .shock, .at = 0.04, .r = 0.75, .r_mul = 0.85, .dur = 0.28, .col = .a, .k = 1.14, .a = 0.82, .shake = 0.20 },
+                .{ .what = .emit, .at = 0.04, .pk = .flame, .radial = true, .count = 12, .jitter = 0.45, .speed = .{ 2.6, 5.5 }, .up_vel = 1.8, .grav = 3.2, .s0 = 0.26, .s1 = 0.10, .tex = "blast_smoke", .col = .a, .col2 = .c, .k = 1.15, .a = 0.84, .ramp = .ember },
+                .{ .what = .emit, .at = 0.06, .pk = .smoke, .radial = true, .count = 8, .jitter = 0.40, .speed = .{ 1.1, 2.5 }, .up_vel = 1.4, .s0 = 0.34, .s1 = 0.68, .add = 0, .tex = "blast_smoke", .col = .d, .col2 = .a, .k = 0.82, .a = 0.72, .ramp = .smoke },
+                .{ .what = .light, .pt = .ground, .up = 0.6, .r = 4.2, .dur = 0.28, .col = .a, .k = 1.14 },
+            },
+        },
+        // R: Super Mega Death Rocket! — braced launch flare -> blazing shark rocket + smoke wake -> iconic smiley fireball crater
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.96, .s0 = 0.45, .s1 = 1.05, .dur = 0.45, .tex = "shark_rocket", .col = .a, .col2 = .c, .k = 1.20, .a = 0.90, .toon = true, .ramp = .bloom },
+                .{ .what = .halo, .at = 0.04, .pt = .grip, .r = 1.25, .dur = 0.40, .col = .a, .k = 1.16 },
+                .{ .what = .emit, .at = 0.06, .pk = .smoke, .count = 10, .pt = .grip, .jitter = 0.48, .speed = .{ 1.8, 4.2 }, .s0 = 0.28, .s1 = 0.62, .add = 0, .tex = "blast_smoke", .col = .d, .col2 = .a, .k = 0.90, .a = 0.72, .ramp = .smoke },
+                .{ .what = .light, .pt = .grip, .r = 5.2, .dur = 0.42, .col = .a, .k = 1.2 },
+            },
+            .release = .{
+                .{ .what = .flash, .pt = .grip, .fwd = 0.5, .r = 1.25, .dur = 0.16, .col = .c, .k = 1.22, .a = 0.90 },
+                .{ .what = .shock, .at = 0.02, .pt = .ground, .fwd = 0.6, .r = 1.8, .dur = 0.24, .col = .a, .k = 1.15, .a = 0.80, .shake = 0.26 },
+                .{ .what = .emit, .at = 0.02, .pk = .flame, .count = 14, .pt = .grip, .fwd = 0.8, .jitter = 0.45, .speed = .{ 4.5, 9.5 }, .s0 = 0.34, .s1 = 0.14, .tex = "blast_smoke", .col = .a, .col2 = .c, .k = 1.20, .a = 0.86, .ramp = .ember },
+                .{ .what = .emit, .at = 0.03, .pk = .smoke, .count = 10, .pt = .grip, .fwd = -0.3, .jitter = 0.50, .speed = .{ 1.8, 4.4 }, .s0 = 0.36, .s1 = 0.74, .add = 0, .tex = "blast_smoke", .col = .d, .col2 = .a, .k = 0.88, .a = 0.74, .ramp = .smoke },
+                .{ .what = .flecks, .at = 0.04, .pt = .grip, .fwd = 1.2, .count = 14, .speed = .{ 5.0, 10.0 }, .col = .b, .k = 1.18 },
+            },
+            .proj = .{ .tex = "shark_rocket", .mask = "graffiti_mask", .shell_kind = .beam, .r = 0.48, .h = 1.85, .spin = 4.2, .ink = true, .toon = true, .distort = true, .col = .a, .col2 = .c, .k = 1.22, .a = 0.94, .trail_w = 0.65, .trail_l = 3.2, .emit_pk = .smoke, .emit_tex = "blast_smoke" },
+            .area = .{
+                .{ .what = .flash, .pt = .ground, .up = 0.8, .r = 2.4, .dur = 0.18, .col = .c, .k = 1.24, .a = 0.92 },
+                .{ .what = .stamp, .dk = .disc, .r = 0.75, .r_mul = 1.00, .dur = 1.18, .col = .d, .a = 0.74, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .at = 0.02, .r = 0.55, .r_mul = 0.96, .dur = 1.15, .tex = "blast_scorch", .col = .a, .col2 = .d, .k = 0.76, .a = 0.72, .toon = true, .ramp = .mark, .height = 0.055 },
+                .{ .what = .stamp, .at = 0.02, .r = 0.65, .r_mul = 0.98, .dur = 0.42, .tex = "chaos_ring", .col = .a, .col2 = .d, .k = 1.12, .a = 0.82, .toon = true, .ramp = .mark, .height = 0.06 },
+                .{ .what = .stamp, .at = 0.06, .r = 0.35, .r_mul = 0.68, .dur = 0.68, .tex = "rocket_grin", .col = .c, .col2 = .a, .k = 1.30, .a = 0.96, .toon = true, .ramp = .bloom, .height = 0.085 },
+                .{ .what = .shell, .at = 0.01, .shell_kind = .dome, .r = 0.35, .r_mul = 0.85, .h = 2.7, .dur = 0.36, .tex = "rocket_veil", .mask = "graffiti_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .c, .k = 1.18, .a = 0.84, .shake = 0.50 },
+                .{ .what = .fissure, .at = 0.04, .r = 2.6, .h = 1.3, .dur = 0.85, .col = .a, .k = 1.05, .a = 0.72 },
+                .{ .what = .fissure, .at = 0.06, .r = 2.4, .rot_rel = 1.15, .h = 1.1, .dur = 0.75, .col = .a, .k = 0.90, .a = 0.65 },
+                .{ .what = .shock, .at = 0.04, .r = 1.1, .r_mul = 1.15, .dur = 0.38, .col = .a, .k = 1.18, .a = 0.86 },
+                .{ .what = .emit, .at = 0.04, .pk = .sliver, .radial = true, .count = 18, .jitter = 0.9, .speed = .{ 4.5, 9.5 }, .up_vel = 3.2, .grav = 5.5, .s0 = 0.32, .s1 = 0.12, .tex = "shrapnel_chip", .col = .a, .col2 = .c, .k = 1.18, .a = 0.86 },
+                .{ .what = .emit, .at = 0.07, .pk = .smoke, .radial = true, .count = 14, .jitter = 0.8, .speed = .{ 2.2, 4.8 }, .up_vel = 1.6, .s0 = 0.44, .s1 = 0.88, .add = 0, .tex = "blast_smoke", .col = .d, .col2 = .a, .k = 0.88, .a = 0.76, .ramp = .smoke },
+                .{ .what = .light, .pt = .ground, .up = 1.2, .r = 8.5, .dur = 0.44, .col = .a, .k = 1.24 },
+            },
+            .on_hit = .{
+                .{ .what = .flash, .pt = .chest, .r = 1.15, .dur = 0.16, .col = .c, .k = 1.22, .a = 0.88 },
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .pt = .chest, .radial = true, .count = 12, .speed = .{ 3.5, 7.2 }, .s0 = 0.22, .tex = "pow_spark", .col = .a, .col2 = .c, .k = 1.18, .a = 0.86 },
+            },
+        },
+    },
+    .hit = .{ .tex = "blast_scorch", .slash_tex = "pow_spark", .scale = 1.15, .toon = true, .col = .a },
+}

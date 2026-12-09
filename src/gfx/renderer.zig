@@ -135,9 +135,15 @@ pub const Renderer = struct {
     frame: [frames]Frame,
     cur: usize = 0,
     needs_resize: bool = false,
+    fifo: bool = false,
+    frame_ready: bool = false,
     /// When set, the next draw copies the BGRA frame here (extent.width * height * 4 bytes).
     capture: ?[]u8 = null,
+    /// When non-empty, uploads dirty dynamic 16-layer VFX texture slots safely before drawing.
+    pending_vfx: []const PendingVfx = &.{},
     io: std.Io,
+
+    pub const PendingVfx = struct { slot: u32, bytes: []const u8 };
 
     pub fn init(gpa: std.mem.Allocator, io: std.Io, plat: *const Platform, ground_px: []const u8, gw: u32, gh: u32, validate: bool) !*Renderer {
         const r = try gpa.create(Renderer);
@@ -153,8 +159,11 @@ pub const Renderer = struct {
         r.present_sems = &.{};
         r.cur = 0;
         r.needs_resize = false;
+        r.fifo = false;
+        r.frame_ready = false;
         r.paused = false;
         r.capture = null;
+        r.pending_vfx = &.{};
         r.messenger = null;
         try device.initDevice(r, validate);
         try r.initResources(ground_px, gw, gh);
@@ -343,14 +352,26 @@ pub const Renderer = struct {
         try check(c.vkBeginCommandBuffer(cmd, &bi));
     }
 
+    /// Wait at the start of a frame before polling input, preventing stale cursor coordinates and FIFO frame queuing.
+    pub fn waitFrame(r: *Renderer) !void {
+        if (r.paused or r.needs_resize) return;
+        try check(c.vkWaitForFences(r.dev, 1, &r.frame[r.cur].fence, 1, std.math.maxInt(u64)));
+        if (r.fifo) {
+            const prev = (r.cur + frames - 1) % frames;
+            try check(c.vkWaitForFences(r.dev, 1, &r.frame[prev].fence, 1, std.math.maxInt(u64)));
+        }
+        r.frame_ready = true;
+    }
+
     pub fn draw(r: *Renderer, s: *Scene, atlas: AtlasSource) !void {
+        defer r.frame_ready = false;
         if (r.paused) return;
         if (r.needs_resize) swapchain.createSwapchain(r) catch |e| switch (e) {
             error.Minimized => return,
             else => return e,
         };
         const f = &r.frame[r.cur];
-        try check(c.vkWaitForFences(r.dev, 1, &f.fence, 1, std.math.maxInt(u64)));
+        if (!r.frame_ready) try check(c.vkWaitForFences(r.dev, 1, &f.fence, 1, std.math.maxInt(u64)));
         var idx: u32 = 0;
         const ar = c.vkAcquireNextImageKHR(r.dev, r.swapchain, std.math.maxInt(u64), f.acquired, null, &idx);
         if (ar == c.VK_ERROR_OUT_OF_DATE_KHR) {
@@ -387,7 +408,12 @@ pub const Renderer = struct {
         @memcpy(f.fog_staging.ptr[0..fog.len], fog);
 
         const cmd = f.cmd;
+        if (r.pending_vfx.len > 0) try check(c.vkQueueWaitIdle(r.queue));
         try begin(cmd);
+        if (r.pending_vfx.len > 0) {
+            for (r.pending_vfx) |pv| r.vfxtex.recordSlotUpload(cmd, pv.slot, pv.bytes);
+            r.pending_vfx = &.{};
+        }
         if (atlas.dirty_lo.* < atlas.dirty_hi.*) {
             const lo = atlas.dirty_lo.*;
             const hi = atlas.dirty_hi.*;

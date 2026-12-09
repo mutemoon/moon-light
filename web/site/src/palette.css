@@ -19,6 +19,14 @@
   --physical: #f2a65a;
   --magic: #9aa8ff;
   --true_dmg: #c0b8ac;
+  --obs_bg: #0b1015;
+  --obs_hi: #131c24;
+  --obs_top: #1a2630;
+  --obs_rim: #283743;
+  --obs_rim_hi: #5b7b91;
+  --obs_accent: #c9a55a;
+  --obs_accent_hi: #e8ca82;
+  --obs_cta: #172824;
   --gold: #e0ac55;
   --night: #1a2433;
 }

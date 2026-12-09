@@ -1,0 +1,158 @@
+.{
+    .primary = .amber,
+    .accent = .sky,
+    .dash_afterimage = false,
+    .textures = .{
+        .{ .name = "valor_eagle", .toon = true, .layers = .{
+            .{ .prim = .{ .crow_silhouette = .{ .wingspan = 0.96, .sweep = 0.36, .body = 0.16, .tail = 0.26 } }, .rot = -1.5708 },
+            .{ .prim = .{ .streak = .{ .width = 0.14, .head = 0.24, .tail = 1.15, .fibres = 8, .ragged = 0.14 } }, .op = .add, .ox = -0.34, .weight = 0.34 },
+        } },
+        .{ .name = "valor_mount", .toon = true, .layers = .{
+            .{ .prim = .{ .crow_silhouette = .{ .wingspan = 0.98, .sweep = 0.36, .body = 0.18, .tail = 0.28 } }, .rot = -1.5708 },
+            .{ .prim = .{ .glow = .{ .power = 2.4, .breakup = 0.16, .wisps = 4 } }, .op = .add, .scale = 0.48, .weight = 0.30 },
+        } },
+        .{ .name = "harrier_crest", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 0.95, .radius = 0.84, .thick = 0.16, .lead = 0.55, .fibres = 10, .hollow = 0.28, .trail = 0.30 } }, .rot = 1.5708 },
+            .{ .prim = .{ .crescent = .{ .span = 0.95, .radius = 0.84, .thick = 0.16, .lead = 0.55, .fibres = 10, .hollow = 0.28, .trail = 0.30 } }, .op = .max, .rot = -1.5708 },
+            .{ .prim = .{ .ring = .{ .r = 0.78, .w = 0.032, .breaks = 0.24, .ticks = 4, .tick_len = 0.12 } }, .op = .add, .weight = 0.55 },
+        } },
+        .{ .name = "blind_eye", .toon = true, .layers = .{
+            .{ .prim = .{ .void_eye = .{ .size = 0.76, .pupil_w = 0.12, .lashes = 6, .iris = 0.32 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.84, .w = 0.075, .breaks = 0.0, .ticks = 0, .brush = 0.2 } }, .op = .max, .weight = 0.92 },
+            .{ .prim = .{ .streak = .{ .width = 0.14, .head = 0.50, .tail = 0.50, .fibres = 4, .ragged = 0.04 } }, .op = .max, .rot = 0.785, .scale = 0.92, .weight = 0.95 },
+        } },
+        .{ .name = "reveal_eyes", .toon = true, .layers = .{
+            .{ .prim = .{ .glow = .{ .power = 1.9, .breakup = 0.08, .wisps = 2, .squash = 2.6 } }, .ox = -0.36, .oy = 0.0, .rot = -0.24, .scale = 0.38 },
+            .{ .prim = .{ .glow = .{ .power = 1.9, .breakup = 0.08, .wisps = 2, .squash = 2.6 } }, .op = .max, .ox = 0.36, .oy = 0.0, .rot = 0.24, .scale = 0.38 },
+            .{ .prim = .{ .glow = .{ .power = 3.0, .breakup = 0.14, .wisps = 3 } }, .op = .add, .scale = 0.55, .weight = 0.18 },
+        } },
+        .{ .name = "eagle_crest", .toon = true, .layers = .{
+            .{ .prim = .{ .crow_silhouette = .{ .wingspan = 0.96, .sweep = 0.38, .body = 0.16, .tail = 0.26 } }, .rot = -1.5708 },
+            .{ .prim = .{ .glow = .{ .power = 2.2, .breakup = 0.18, .wisps = 4 } }, .op = .add, .ox = 0.24, .scale = 0.65, .weight = 0.42 },
+        } },
+        .{ .name = "sense_radar", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.94, .w = 0.014, .breaks = 0.04, .ticks = 0, .brush = 0.18 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.78, .w = 0.008, .breaks = 0.28, .ticks = 0, .brush = 0.24 } }, .op = .add, .weight = 0.24 },
+        } },
+        .{ .name = "blinding_swirl", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.92, .w = 0.018, .breaks = 0.04, .ticks = 0, .brush = 0.18 } } },
+            .{ .prim = .{ .wind_spiral = .{ .arms = 3, .tight = 2.0, .blades = 2, .gap = 0.32 } }, .op = .add, .weight = 0.34 },
+        } },
+        .{ .name = "vault_streak", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.22, .head = 0.20, .tail = 1.50, .fibres = 8, .ragged = 0.14 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.2, .breakup = 0.20, .wisps = 4 } }, .op = .add, .scale = 0.65, .weight = 0.30 },
+        } },
+        .{ .name = "talon_rake", .toon = true, .layers = .{
+            .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.34, .gap = 0.20, .len = 0.82 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.65, .short = 0.32, .width = 0.06, .core = 0.18, .jag = 0.20 } }, .op = .add, .weight = 0.55 },
+        } },
+        .{ .name = "sky_pillar", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 0, .crack_w = 0.0, .streaks = 8, .base = 0.14, .film = 0.12 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.22, .head = 0.15, .tail = 1.35, .fibres = 8, .ragged = 0.12 } }, .op = .add, .rot = 1.5708, .weight = 0.28 },
+        } },
+        .{ .name = "channel_ring", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.018, .breaks = 0.12, .ticks = 0, .brush = 0.25 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 2, .tight = 1.8, .width = 0.24, .hole = 0.52, .fibres = 8 } }, .op = .add, .weight = 0.24 },
+        } },
+        .{ .name = "skystrike_ring", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.95, .w = 0.012, .breaks = 0.0, .ticks = 0, .brush = 0.12 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.006, .breaks = 0.30, .ticks = 0, .brush = 0.20 } }, .op = .add, .weight = 0.30 },
+        } },
+        .{ .name = "feather_dart", .toon = true, .layers = .{
+            .{ .prim = .{ .feather_fan = .{ .plumes = 1, .spread = 0.0, .len = 0.90, .width = 0.24 } } },
+        } },
+        .{ .name = "feather_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 8, .ny = 3, .sharp = 2.2, .width = 0.05 } } },
+        } },
+        .{ .name = "beak_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 4, .long = 0.85, .short = 0.42, .width = 0.055, .core = 0.14, .jag = 0.12 } } },
+            .{ .prim = .{ .claw_slash = .{ .claws = 2, .curve = 0.26, .gap = 0.18, .len = 0.72 } }, .op = .add, .weight = 0.48 },
+        } },
+    },
+    .signature = .{},
+    .live_vfx = .{
+        // Passive Harrier mark: golden eagle-wing brackets around Vulnerable enemy feet + glints
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 1.0, .pt = .ground, .decal_kind = .disc, .tex = "harrier_crest", .r = 1.08, .h = 0.08, .spin = 1.2, .col = .a, .col2 = .c, .k = 1.20, .a = 0.86, .toon = true },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 1.0, .pt = .chest, .r = 0.55, .emit_pk = .star, .emit_rate = 6, .emit_size = 0.12, .emit_speed = 0.65, .emit_up = 0.85, .emit_life = .{ 0.20, 0.36 }, .col = .a, .col2 = .c, .k = 1.25, .a = 0.78 },
+        // W Heightened Senses: compact fierce glowing orange-amber eagle eyes above revealed enemies
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 2.0, .pt = .head, .up = 0.26, .r = 0.36, .tex = "reveal_eyes", .col = .a, .pal = .ember, .pal2 = .amber, .k = 1.40, .a = 0.96, .fixed_rot = 0.0 },
+        // Q Blinding Assault: red/black nearsight eye-slash icon above blinded enemies
+        .{ .on_marked_enemies = true, .when_buff = .blind, .pt = .head, .up = 0.56, .r = 0.56, .tex = "blind_eye", .col = .a, .pal = .blood, .pal2 = .ink, .k = 1.35, .a = 0.96, .fixed_rot = 0.0 },
+        // E Vault phase 1: crisp golden-white dash-in wake (tightly behind Quinn)
+        .{ .when_dashing = true, .dyn_u_idx = 1, .dyn_u_val = 1, .pt = .chest, .r = 0.35, .emit_pk = .spark, .emit_rate = 28, .emit_size = 0.12, .emit_speed = 0.9, .emit_spread = 0.22, .emit_stretch = 0.32, .emit_life = .{ 0.10, 0.20 }, .face_rot = true, .rot_rel = 3.14159, .col = .a, .col2 = .c, .k = 1.30, .a = 0.88 },
+        // E Vault phase 2: graceful 3D golden parabolic vault-back ribbon arc
+        .{ .when_dashing = true, .dyn_u_idx = 1, .dyn_u_val = 2, .pt = .chest, .shell_kind = null, .decal_kind = null, .emit_pk = null, .dash_arc_ribbon = true, .h = 1.65, .dash_arc_w = 0.22, .tex = "vault_streak", .col = .a, .col2 = .c, .k = 1.28, .a = 0.92 },
+        // R1 Behind Enemy Lines channel: soft translucent golden sunbeam + delicate foot circle
+        .{ .when_channel = true, .pt = .ground, .shell_kind = .pillar, .r = 0.52, .h = 9.5, .spin = 1.2, .tex = "sky_pillar", .mask = "feather_mask", .col = .a, .col2 = .c, .k = 1.15, .a = 0.44, .distort = true },
+        .{ .when_channel = true, .pt = .ground, .decal_kind = .disc, .r = 1.35, .h = 0.08, .spin = 1.8, .tex = "channel_ring", .col = .a, .col2 = .c, .k = 1.15, .a = 0.72 },
+        // R2 Behind Enemy Lines flight: Quinn lifted aloft below wide-winged royal-blue/violet Valor + trailing wind wake
+        .{ .dyn_u_idx = 0, .dyn_u_val = 2, .pt = .head, .up = 0.65, .surf_y = 1.10, .shell_kind = .flat_quad, .r = 1.95, .h = 2.05, .spin = 0.0, .tex = "valor_mount", .col = .b, .pal = .sky, .pal2 = .violet, .ink = true, .k = 1.24, .a = 0.98 },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 2, .pt = .head, .up = 0.60, .r = 0.55, .emit_pk = .glow, .emit_rate = 20, .emit_size = 0.16, .emit_speed = 1.2, .emit_spread = 0.45, .emit_stretch = 0.25, .face_rot = true, .rot_rel = 3.14159, .col = .b, .pal = .sky, .pal2 = .violet, .k = 1.18, .a = 0.65 },
+    },
+    .skills = .{
+        // Q: Blinding Assault — Valor swoop projectile -> pale-blue expanding nearsight ring + flash + Valor swoop-away
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.45, .dur = 0.22, .col = .b, .k = 1.12, .a = 0.78 },
+            },
+            .release = .{
+                .{ .what = .flash, .pt = .grip, .fwd = 0.25, .r = 0.50, .dur = 0.14, .col = .c, .k = 1.20, .a = 0.80 },
+            },
+            .proj = .{ .tex = "valor_eagle", .shell_kind = .flat_quad, .r = 1.15, .h = 1.35, .spin = 0.0, .ink = true, .toon = true, .distort = false, .col = .b, .pal = .sky, .pal2 = .amber, .k = 1.24, .a = 0.98, .trail_w = 0.32, .trail_l = 1.75, .trail_col = .a, .emit_pk = .sliver, .emit_tex = "feather_dart", .emit_size = 0.16 },
+            .area = .{
+                .{ .what = .shock, .r = 2.15, .dur = 0.44, .col = .b, .k = 1.08, .a = 0.46 },
+                .{ .what = .stamp, .at = 0.02, .r = 2.15, .dur = 1.35, .tex = "blinding_swirl", .col = .b, .col2 = .c, .k = 1.05, .a = 0.56, .ramp = .mark },
+                .{ .what = .flash, .pt = .ground, .up = 1.1, .r = 0.72, .dur = 0.16, .col = .c, .k = 1.28, .a = 0.86 },
+                .{ .what = .shell, .at = 0.02, .shell_kind = .flat_quad, .pt = .ground, .up = 1.85, .fwd = 0.45, .rot_rel = 2.5, .r = 1.10, .h = 1.25, .dur = 0.34, .spin = 0.0, .tex = "valor_eagle", .col = .b, .pal = .sky, .pal2 = .amber, .ink = true, .k = 1.22, .a = 0.92, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .at = 0.03, .pk = .sliver, .pt = .ground, .up = 1.1, .radial = true, .count = 8, .speed = .{ 2.2, 4.2 }, .s0 = 0.16, .s1 = 0.05, .tex = "feather_dart", .col = .b, .col2 = .a, .k = 1.16, .a = 0.80 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.45, .dur = 0.16, .tex = "beak_hit", .col = .a, .col2 = .c, .k = 1.18, .a = 0.76, .toon = true },
+            },
+        },
+        // W: Heightened Senses (windup = 0) — glowing cyan eagle silhouette + golden eyes over Quinn + thin expanding radar wave
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .flat_quad, .pt = .head, .up = 0.55, .r = 1.28, .h = 1.38, .dur = 0.58, .spin = 0.0, .tex = "eagle_crest", .col = .b, .pal = .ice, .pal2 = .sky, .k = 1.35, .a = 0.94, .toon = true, .ramp = .bloom },
+                .{ .what = .flash, .pt = .head, .up = 0.58, .fwd = 0.24, .r = 0.62, .dur = 0.42, .col = .a, .k = 1.45, .a = 0.92 },
+                .{ .what = .flash, .pt = .head, .up = 0.45, .r = 0.92, .dur = 0.38, .col = .b, .k = 1.25, .a = 0.80 },
+            },
+            .release = .{},
+            .area = .{
+                .{ .what = .flash, .pt = .ground, .up = 0.35, .r = 1.25, .dur = 0.28, .col = .b, .k = 1.18, .a = 0.65 },
+                .{ .what = .stamp, .at = 0.01, .r = 11.5, .dur = 0.68, .tex = "sense_radar", .col = .b, .col2 = .c, .k = 1.05, .a = 0.46, .grow = 4.5 },
+            },
+        },
+        // E: Vault (windup = 0) — takeoff airburst -> crisp golden impact -> parabolic vault-back arc
+        .{
+            .cast = .{
+                .{ .what = .halo, .pt = .chest, .r = 0.75, .dur = 0.20, .col = .c, .k = 1.12, .a = 0.74 },
+                .{ .what = .shock, .r = 0.95, .dur = 0.18, .col = .a, .k = 1.04, .a = 0.52 },
+            },
+            .release = .{},
+            .area = .{
+                .{ .what = .sprite, .pt = .ground, .up = 1.1, .r = 0.82, .dur = 0.18, .tex = "talon_rake", .col = .a, .col2 = .c, .k = 1.26, .a = 0.86, .toon = true },
+                .{ .what = .flash, .pt = .ground, .up = 1.1, .r = 0.78, .dur = 0.14, .col = .c, .k = 1.32, .a = 0.88 },
+                .{ .what = .emit, .at = 0.01, .pk = .spark, .pt = .ground, .up = 1.1, .radial = true, .count = 10, .speed = .{ 2.8, 5.2 }, .s0 = 0.14, .s1 = 0.04, .stretch = 0.06, .col = .a, .col2 = .c, .k = 1.24, .a = 0.86 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.46, .dur = 0.16, .tex = "beak_hit", .col = .a, .col2 = .c, .k = 1.18, .a = 0.76, .toon = true },
+            },
+        },
+        // R: Behind Enemy Lines / Skystrike (windup = 0) — 2.0s golden skybeam channel -> Valor flight -> crisp Skystrike ring & arrow rain
+        .{
+            .cast = .{
+                .{ .what = .shock, .r = 1.35, .dur = 0.28, .col = .a, .k = 1.08, .a = 0.62 },
+            },
+            .release = .{},
+            .area = .{
+                .{ .what = .stamp, .r = 7.0, .dur = 0.58, .tex = "skystrike_ring", .col = .a, .pal = .sprout, .pal2 = .amber, .k = 1.22, .a = 0.88, .ramp = .mark },
+                .{ .what = .shock, .r = 7.1, .dur = 0.28, .col = .a, .pal = .amber, .k = 1.05, .a = 0.30, .shake = 0.22 },
+                .{ .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 0.45, .h = 7.0, .dur = 0.24, .tex = "sky_pillar", .col = .a, .col2 = .c, .k = 1.16, .a = 0.44 },
+                .{ .what = .flash, .pt = .ground, .up = 1.1, .r = 0.95, .dur = 0.18, .col = .c, .k = 1.28, .a = 0.84 },
+                .{ .what = .emit, .at = 0.20, .pk = .star, .radial = true, .count = 14, .ring_r = 4.6, .speed = .{ 0.4, 1.2 }, .up_vel = 0.9, .s0 = 0.22, .s1 = 0.04, .col = .a, .col2 = .b, .k = 1.30, .a = 0.90 },
+            },
+        },
+    },
+    .hit = .{ .tex = "beak_hit", .slash_tex = "talon_rake", .scale = 0.68, .toon = true, .col = .a },
+}

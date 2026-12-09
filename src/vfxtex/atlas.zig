@@ -3,6 +3,7 @@
 const std = @import("std");
 const root = @import("root.zig");
 const F = @import("field.zig");
+const seedOf = F.seedOf;
 
 pub const Atlas = struct {
     data: []u8,
@@ -23,12 +24,6 @@ pub const Atlas = struct {
         return a.data[a.offsets[m] + n * l ..][0..n];
     }
 };
-
-fn seedOf(name: []const u8) u32 {
-    var h: u32 = 2166136261;
-    for (name) |ch| h = (h ^ ch) *% 16777619;
-    return h;
-}
 
 /// Paints one layer's mip 0 into `out` (size*size*4).
 pub fn paint(l: u32, out: []u8) void {

@@ -12,6 +12,8 @@ const data = game.data;
 const Vec2 = math.Vec2;
 const Vec3 = math.Vec3;
 const Vfx = vfx.Vfx;
+const wm = vfx.wm;
+const mm = vfx.mm;
 const at = vfx.at;
 const dir3 = vfx.dir3;
 const k3 = vfx.k3;
@@ -24,13 +26,6 @@ const swing_tex = tx(T, .swing, .{});
 const gold = style.gold;
 const moon = style.moon;
 const toM: f32 = 1.0 / game.map.unit_per_m;
-
-fn wm(p: Vec2) Vec2 {
-    return p.mul(toM);
-}
-fn mm(x: f32) f32 {
-    return x * toM;
-}
 
 pub fn cast(v: *Vfx, g: *game.Game, c: anytype) void {
     _ = g;

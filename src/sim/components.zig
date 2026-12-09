@@ -5,10 +5,14 @@ const data = @import("data.zig");
 const map = @import("map.zig");
 pub const kits = @import("kits.zig");
 pub const items = @import("items.zig");
+pub const spellbook = @import("spellbook.zig");
+pub const summon = @import("summon.zig");
 const Vec2 = math.Vec2;
 const Entity = ecs.Entity;
 
 pub const Position = struct { p: Vec2, prev: Vec2, face: f32 = 0, prev_face: f32 = 0 };
+
+pub const Stealth = enum(u8) { none, camouflage, invisible };
 
 pub const Unit = struct {
     pub const max_count = 512;
@@ -22,6 +26,7 @@ pub const Unit = struct {
     brush: u8 = 0, // brush patch the unit stands in, 0 = none
     sheltered: bool = false, // on its own high ground, with no enemy up there or close by
     reveal: f32 = 0, // seconds left of being visible there after acting
+    stealth: Stealth = .none,
 };
 
 pub const Credit = struct { hero: Entity = .none, time: f32 = -100 };
@@ -57,6 +62,10 @@ pub const Mover = struct {
     moving: bool = false,
     dash_t: f32 = 0,
     dash_vel: Vec2 = .{},
+    dash_dur: f32 = 0,
+    dash_arc_h: f32 = 0,
+    dash_hide_body: bool = false,
+    dash_surf_y: f32 = 0,
     dash_slot: u8 = 255, // ability resolved on landing
 };
 
@@ -77,7 +86,37 @@ pub const Attack = struct {
     anim: f32 = 0, // 1 -> 0 after a swing, for rendering
 };
 
-pub const BuffKind = enum { none, slow, root, stun, ms, stats, shield, regen, burn, empower, lunar, ember, whet, grievous, stasis };
+pub const BuffKind = enum {
+    none,
+    slow,
+    root,
+    grounded,
+    silence,
+    disarm,
+    blind,
+    stun,
+    knockup,
+    fear,
+    charm,
+    taunt,
+    suppress,
+    ms,
+    stats,
+    shield,
+    regen,
+    burn,
+    empower,
+    lunar,
+    ember,
+    whet,
+    grievous,
+    stasis,
+    polymorph,
+    spell_shield,
+    unstoppable,
+    stealth,
+    nearsight,
+};
 pub const Buff = struct {
     kind: BuffKind = .none,
     value: f32 = 0,
@@ -88,13 +127,13 @@ pub const Buff = struct {
 };
 pub const Buffs = struct {
     pub const max_count = 512;
-    list: [10]Buff = @splat(.{}),
+    list: [12]Buff = @splat(.{}),
     /// Bit k set while some entry has kind k, so `has` reads one word instead of the whole list. Derived from
     /// `list`: kept by `add`, `remove` and `settle` (call it after changing kinds in place); hash.zig skips it.
-    kinds: u16 = 0,
+    kinds: u32 = 0,
 
-    fn bit(k: BuffKind) u16 {
-        return @as(u16, 1) << @intCast(@intFromEnum(k));
+    fn bit(k: BuffKind) u32 {
+        return @as(u32, 1) << @intCast(@intFromEnum(k));
     }
     pub fn has(b: *const Buffs, k: BuffKind) bool {
         const yes = b.kinds & bit(k) != 0;
@@ -105,7 +144,7 @@ pub const Buffs = struct {
     }
     /// Recounts `kinds` from the list.
     pub fn settle(b: *Buffs) void {
-        var m: u16 = 0;
+        var m: u32 = 0;
         for (b.list) |x| m |= bit(x.kind);
         b.kinds = m & ~bit(.none);
     }
@@ -118,7 +157,7 @@ pub const Buffs = struct {
                 if (n.value >= x.value) {
                     const t = @max(x.time, n.time);
                     x.* = n;
-                    if (n.kind == .stun or n.kind == .root) x.time = t;
+                    if (n.kind == .stun or n.kind == .root or n.kind == .knockup or n.kind == .suppress) x.time = t;
                 }
                 return;
             }
@@ -164,7 +203,18 @@ pub const Wild = struct {
 };
 
 /// An ability between key press and hit.
-pub const Cast = struct { slot: u8 = 255, t: f32 = 0, at: Vec2 = .{} };
+pub const Cast = struct {
+    slot: u8 = 255,
+    t: f32 = 0,
+    at: Vec2 = .{},
+    owner_kind: data.HeroKind = .warden,
+    origin_slot: u8 = 255,
+    rank: u8 = 1,
+    is_override: bool = false,
+    convert_ad_to_ap: bool = false,
+    form: u8 = 0,
+    cast_variant: u8 = 0,
+};
 
 pub const UndoSnap = struct { items: [6]data.ItemId, gold: f32 };
 
@@ -203,6 +253,7 @@ pub const Hero = struct {
     ward_charges: u8 = 1,
     ward_cd: f32 = 0,
     kit: kits.State = .{},
+    spell: spellbook.State = .{},
     item: items.State = .{},
 
     pub fn hasPassive(h: *const Hero, p: data.Passive) bool {
@@ -228,6 +279,7 @@ pub const DamageFlags = packed struct {
 };
 
 pub const Projectile = struct {
+    pub const ProjMode = enum(u8) { homing, linear, boomerang_out, boomerang_back, orbit };
     pub const max_count = 512;
     src: Entity,
     team: u8,
@@ -247,6 +299,30 @@ pub const Projectile = struct {
     color: [3]f32,
     size: f32 = 22,
     push: f32 = 0, // signed displacement on explosion, units
+    mode: ProjMode = .linear,
+    blockable: bool = true,
+    reflectable: bool = true,
+    reflected: bool = false,
+    stop_on_wall: bool = false,
+    max_range: f32 = 0,
+    return_dmg: f32 = 0,
+    return_dtype: data.DamageType = .true_damage,
+    orbit_angle: f32 = 0,
+    orbit_radius: f32 = 0,
+    orbit_speed: f32 = 0,
+    orbit_ttl: f32 = 0,
+    origin_src: Entity = .none,
+    arc_h: f32 = 0,
+    no_collide: bool = false,
+    vfx_variant: u8 = 0,
+    vfx_slot: u8 = 255,
+    start_p: Vec2 = .{},
+    curve: f32 = 0,
+    hit_style: ?data.Style = null,
+    victim_unit: Entity = .none,
+    victim_team: u8 = 0,
+    victim_hero: u8 = 255,
+    has_victim_mesh: bool = false,
 };
 
 pub const Zone = struct {
@@ -261,7 +337,7 @@ pub const Zone = struct {
     push: f32 = 0,
 };
 
-pub const FxKind = enum { ring, burst, cone, beam, arrow };
+pub const FxKind = enum { ring, burst, cone, beam, arrow, telegraph_rect, telegraph_ring, telegraph_cone, telegraph_crescent, sky_bolt, telegraph_bezier, bezier_arc, arc_bolt, sky_drop, telegraph_laser, wall_contour };
 pub const Fx = struct {
     kind: FxKind,
     t: f32 = 0,
@@ -271,6 +347,10 @@ pub const Fx = struct {
     dir: f32 = 0,
     width: f32 = 0,
     to: Vec2 = .{},
+    team: u8 = 0,
+    inner: f32 = 0,
+    mid: Vec2 = .{},
+    up: f32 = 0,
 };
 
 pub const Spec = struct {
@@ -287,6 +367,7 @@ pub const Spec = struct {
     wild: Wild,
     hero: Hero,
     bot: Bot,
+    summon: summon.Comp,
     proj: Projectile,
     zone: Zone,
     fx: Fx,

@@ -1,0 +1,281 @@
+.{
+    .primary = .blood,
+    .accent = .crimson,
+    .textures = .{
+        .{ .name = "crimson_orb", .toon = true, .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.6, .width = 0.48, .hole = 0.14, .fibres = 16 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.0, .breakup = 0.34, .wisps = 6 } }, .op = .add, .weight = 0.58 },
+        } },
+        .{ .name = "blood_siphon", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.24, .head = 0.20, .tail = 1.85, .fibres = 16, .ragged = 0.34 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.1, .width = 0.36, .hole = 0.18 } }, .op = .add, .scale = 0.88, .weight = 0.42 },
+        } },
+        .{ .name = "blood_crescent", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.25, .radius = 0.84, .thick = 0.26, .lead = 0.68, .fibres = 16, .hollow = 0.22, .trail = 0.42 } } },
+        } },
+        .{ .name = "sanguine_pool", .toon = true, .layers = .{
+            .{ .prim = .{ .glow = .{ .power = 0.52, .breakup = 0.16, .wisps = 5 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 5, .tight = 2.7, .width = 0.54, .hole = 0.06, .fibres = 16 } }, .op = .add, .weight = 0.46 },
+        } },
+        .{ .name = "tides_crescent", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.30, .radius = 0.84, .thick = 0.28, .lead = 0.68, .fibres = 16, .hollow = 0.20, .trail = 0.45 } }, .rot = -1.5708 },
+        } },
+        .{ .name = "plague_pool", .toon = true, .layers = .{
+            .{ .prim = .{ .glow = .{ .power = 0.46, .breakup = 0.44, .wisps = 8 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 12, .long = 0.98, .short = 0.72, .width = 0.14, .core = 0.66, .jag = 0.44 } }, .op = .max, .weight = 0.86 },
+            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.2, .width = 0.50, .hole = 0.10 } }, .op = .add, .weight = 0.36 },
+        } },
+        .{ .name = "plague_crack", .toon = true, .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 5.4, .radial = 8, .web = 0.50, .width = 0.032, .reach = 0.88 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 7, .long = 0.82, .short = 0.38, .width = 0.09, .core = 0.34, .jag = 0.32 } }, .op = .add, .weight = 0.68 },
+        } },
+        .{ .name = "plague_orbit", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.86, .w = 0.052, .breaks = 0.34, .brush = 0.55 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.45, .radius = 0.86, .thick = 0.16, .lead = 0.72, .hollow = 0.15, .trail = 0.55 } }, .op = .add, .weight = 0.76 },
+        } },
+        .{ .name = "plague_sigil", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.96, .short = 0.38, .width = 0.065, .core = 0.24, .jag = 0.38 } } },
+        } },
+        .{ .name = "blood_droplets", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.20, .head = 0.28, .tail = 1.35, .fibres = 8, .ragged = 0.38 } } },
+        } },
+        .{ .name = "crimson_mist", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.66, .warp = 0.76, .lumps = 5, .thin = 0.58, .rise = 0.22 } } },
+        } },
+        .{ .name = "blood_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 7, .ny = 4, .sharp = 2.4, .width = 0.055 } } },
+        } },
+        .{ .name = "siphon_burst", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.94, .short = 0.44, .width = 0.085, .core = 0.28, .jag = 0.34 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.2, .width = 0.42, .hole = 0.22 } }, .op = .add, .weight = 0.48 },
+        } },
+        .{ .name = "blood_splat", .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 14, .long = 0.96, .short = 0.72, .width = 0.036, .core = 0.06, .jag = 0.45 } } },
+        } },
+        .{ .name = "crimson_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.92, .short = 0.44, .jag = 0.34 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.1, .width = 0.40, .hole = 0.24 } }, .op = .add, .weight = 0.46 },
+        } },
+    },
+    .signature = .{},
+    .live_vfx = .{
+        // Q Stack 1: subtle blood spark around Vladimir
+        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .chest, .r = 0.50, .tex = "blood_droplets", .emit_pk = .glow, .emit_rate = 8, .emit_size = 0.10, .emit_speed = 1.0, .emit_up = 0.7, .pal = .blood, .pal2 = .blood, .k = 1.00, .a = 0.68 },
+        // Q Stack 2 (Crimson Rush ready): swirling blood crescents + glowing chest aura
+        .{ .dyn_u_idx = 0, .dyn_u_val = 2, .pt = .chest, .shell_kind = .ring_band, .r = 0.84, .h = 0.28, .spin = 3.8, .tex = "blood_crescent", .pal = .blood, .pal2 = .rose, .k = 1.15, .a = 0.85, .toon = true, .body_glow = 0.48 },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 2, .pt = .chest, .r = 0.65, .tex = "blood_droplets", .emit_pk = .spark, .emit_rate = 18, .emit_size = 0.11, .emit_speed = 1.5, .emit_up = 1.2, .pal = .blood, .pal2 = .rose, .k = 1.12, .a = 0.82 },
+        // Q Heal return swirl when returning blood tendrils reach Vladimir
+        .{ .when_dyn_f_pos = 6, .pt = .chest, .shell_kind = .ring_band, .r = 0.72, .h = 0.26, .tilt = 0.25, .spin = 5.5, .tex = "blood_crescent", .pal = .blood, .pal2 = .blood, .k = 1.12, .a = 0.82, .toon = true },
+        .{ .when_dyn_f_pos = 6, .pt = .chest, .r = 0.55, .tex = "blood_droplets", .emit_pk = .glow, .emit_rate = 20, .emit_size = 0.11, .emit_speed = 1.3, .emit_up = 1.8, .pal = .blood, .pal2 = .blood, .k = 1.08, .a = 0.84 },
+        // W Phase 1: sink body into ground puddle
+        .{ .dyn_u_idx = 3, .dyn_u_val = 1, .pt = .ground, .submerge_y = -0.85 },
+        // W Phase 2: hide body inside Sanguine Pool + inner counter-swirling dark blood disc
+        .{ .dyn_u_idx = 3, .dyn_u_val = 2, .pt = .ground, .hide_body = true, .decal_kind = .disc, .r = 2.40, .tex = "sanguine_pool", .pal = .blood, .pal2 = .blood, .k = 0.44, .a = 0.68, .add = 0.0, .spin = -1.8, .toon = true },
+        // E Channel: growing pulsing blood sphere above/in front of Vladimir
+        .{ .when_channel = true, .pt = .chest, .fwd = 0.38, .up = 0.55, .shell_kind = .sphere, .r = 0.18, .r_max = 0.46, .r_dyn_f_idx = 1, .r_dyn_f_max_t = 1.0, .spin = 3.6, .tex = "crimson_orb", .mask = "blood_mask", .distort = true, .ink = true, .toon = true, .pal = .blood, .col2 = .d, .k = 1.05, .a = 0.90 },
+        .{ .when_channel = true, .pt = .chest, .fwd = 0.38, .up = 0.55, .r = 0.65, .tex = "blood_droplets", .emit_pk = .spark, .emit_rate = 14, .emit_size = 0.09, .emit_speed = 1.2, .emit_up = 0.3, .pal = .blood, .pal2 = .blood, .k = 1.05, .a = 0.78 },
+        // R Plagued enemies: twin orbiting ember-crimson rings for 4s
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 37.0, .pt = .chest, .shell_kind = .ring_band, .r = 0.88, .h = 0.24, .tilt = 0.34, .spin = 3.4, .tex = "plague_orbit", .pal = .crimson, .pal2 = .blood, .k = 1.15, .a = 0.88, .toon = true },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 37.0, .pt = .chest, .up = 0.10, .shell_kind = .ring_band, .r = 0.78, .h = 0.20, .tilt = -0.38, .spin = -2.8, .tex = "plague_orbit", .pal = .blood, .pal2 = .crimson, .k = 1.12, .a = 0.82, .toon = true },
+        // R Heal return flash on Vladimir when returning blood bolt arrives
+        .{ .when_dyn_f_pos = 2, .pt = .ground, .decal_kind = .disc, .r = 1.05, .tex = "sanguine_pool", .pal = .blood, .pal2 = .blood, .k = 0.70, .a = 0.78, .add = 0.0, .spin = 2.6, .toon = true },
+        .{ .when_dyn_f_pos = 2, .pt = .chest, .shell_kind = .ring_band, .r = 0.74, .h = 0.26, .tilt = -0.25, .spin = 5.0, .tex = "blood_crescent", .pal = .blood, .pal2 = .rose, .k = 1.15, .a = 0.85, .toon = true },
+        .{ .when_dyn_f_pos = 2, .pt = .chest, .r = 0.58, .tex = "blood_droplets", .emit_pk = .glow, .emit_rate = 22, .emit_size = 0.11, .emit_speed = 1.4, .emit_up = 2.0, .pal = .blood, .pal2 = .blood, .k = 1.10, .a = 0.84 },
+    },
+    .skills = .{
+        // Q: Transfusion — swirling cast arcs -> target crimson splash + 3 curved deep-crimson blood siphon tendrils returning to Vladimir
+        .{
+            .cast = .{
+                .{ .when_variant = 0, .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 0.72, .h = 0.24, .tilt = 0.26, .spin = 5.5, .dur = 0.25, .tex = "blood_crescent", .pal = .blood, .pal2 = .blood, .k = 1.05, .a = 0.72, .toon = true },
+                .{ .when_variant = 1, .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 0.92, .h = 0.34, .tilt = 0.32, .spin = 6.5, .dur = 0.25, .tex = "blood_crescent", .pal = .blood, .pal2 = .rose, .k = 1.22, .a = 0.85, .toon = true },
+            },
+            .release = .{
+                .{ .what = .flecks, .pt = .grip, .fwd = 0.6, .count = 5, .speed = .{ 2.2, 4.5 }, .col = .a, .k = 0.95 },
+            },
+            .proj = .{
+                .tex = "blood_siphon",
+                .mask = "blood_mask",
+                .r = 0.13,
+                .spin = 3.2,
+                .toon = true,
+                .distort = true,
+                .pal = .blood,
+                .pal2 = .blood,
+                .k = 0.88,
+                .a = 0.86,
+                .trail_strip = false,
+                .curve_trail = true,
+                .trail_w = 0.13,
+                .trail_pal = .blood,
+                .trail_pal2 = .blood,
+                .emit_pk = .spark,
+                .emit_tex = "blood_droplets",
+                .emit_size = 0.08,
+            },
+            .proj_variants = .{
+                .{
+                    .tex = "blood_siphon",
+                    .mask = "blood_mask",
+                    .r = 0.18,
+                    .spin = 4.2,
+                    .toon = true,
+                    .distort = true,
+                    .pal = .blood,
+                    .pal2 = .rose,
+                    .k = 1.08,
+                    .a = 0.92,
+                    .trail_strip = false,
+                    .curve_trail = true,
+                    .trail_w = 0.19,
+                    .trail_pal = .blood,
+                    .trail_pal2 = .blood,
+                    .emit_pk = .spark,
+                    .emit_tex = "blood_droplets",
+                    .emit_size = 0.10,
+                },
+            },
+            .area = .{
+                .{ .when_variant = 0, .what = .sprite, .pt = .ground, .up = 1.05, .s0 = 0.45, .s1 = 0.95, .dur = 0.24, .tex = "siphon_burst", .pal = .blood, .pal2 = .blood, .k = 1.05, .a = 0.85, .toon = true },
+                .{ .when_variant = 0, .what = .stamp, .r = 0.72, .dur = 0.34, .tex = "blood_splat", .pal = .blood, .pal2 = .blood, .k = 0.65, .a = 0.55, .add = 0.0, .ramp = .smoke },
+                .{ .when_variant = 0, .what = .emit, .at = 0.02, .pt = .ground, .up = 1.05, .pk = .spark, .radial = true, .count = 8, .speed = .{ 1.8, 4.0 }, .s0 = 0.12, .s1 = 0.04, .tex = "blood_droplets", .pal = .blood, .pal2 = .blood, .k = 1.00, .a = 0.82 },
+                .{ .when_variant = 1, .what = .sprite, .pt = .ground, .up = 1.05, .s0 = 0.62, .s1 = 1.25, .dur = 0.28, .tex = "siphon_burst", .pal = .blood, .pal2 = .rose, .k = 1.20, .a = 0.92, .toon = true, .shake = 0.20 },
+                .{ .when_variant = 1, .what = .stamp, .r = 0.95, .dur = 0.42, .tex = "blood_splat", .pal = .blood, .pal2 = .blood, .k = 0.70, .a = 0.65, .add = 0.0, .ramp = .smoke },
+                .{ .when_variant = 1, .what = .shock, .at = 0.02, .r = 1.35, .dur = 0.24, .pal = .blood, .k = 1.10, .a = 0.75 },
+                .{ .when_variant = 1, .what = .emit, .at = 0.02, .pt = .ground, .up = 1.05, .pk = .spark, .radial = true, .count = 12, .speed = .{ 2.4, 5.2 }, .s0 = 0.14, .s1 = 0.05, .tex = "blood_droplets", .pal = .blood, .pal2 = .rose, .k = 1.12, .a = 0.88 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .s0 = 0.45, .s1 = 0.95, .dur = 0.22, .tex = "siphon_burst", .pal = .blood, .pal2 = .rose, .k = 1.05, .a = 0.85, .toon = true },
+                .{ .what = .emit, .at = 0.02, .pt = .chest, .pk = .spark, .radial = true, .count = 8, .jitter = 0.24, .speed = .{ 2.0, 4.4 }, .s0 = 0.11, .s1 = 0.03, .tex = "blood_droplets", .pal = .blood, .pal2 = .blood, .k = 1.02, .a = 0.82 },
+            },
+        },
+        // W: Sanguine Pool — submerge into deep opaque dark-crimson swirling pool of blood
+        .{
+            .cast = .{
+                .{ .what = .stamp, .r = 0.85, .grow = 2.45, .dur = 0.16, .tex = "sanguine_pool", .pal = .blood, .pal2 = .blood, .k = 0.62, .a = 0.90, .add = 0.0, .toon = true, .ramp = .smoke },
+            },
+            .release = .{},
+            .field = .{
+                .shell_kind = null,
+                .ground_tex = "sanguine_pool",
+                .ground_add = 0.0,
+                .ground_a = 0.96,
+                .ground_pal = .blood,
+                .col = .a,
+                .col2 = .a,
+                .pal = .blood,
+                .k = 0.62,
+                .spin = 1.5,
+                .toon = true,
+                .ink_ground = false,
+                .perimeter_ring = false,
+            },
+            .area = .{
+                .{ .when_variant = 0, .what = .emit, .at = 0.02, .pk = .spark, .radial = true, .count = 10, .ring_r = 0.80, .speed = .{ 1.6, 3.4 }, .up_vel = 2.0, .grav = 7.0, .s0 = 0.12, .s1 = 0.04, .tex = "blood_droplets", .pal = .blood, .pal2 = .blood, .k = 0.95, .a = 0.82 },
+                .{ .when_variant = 1, .what = .stamp, .r = 2.80, .grow = -2.40, .dur = 0.22, .tex = "sanguine_pool", .pal = .blood, .pal2 = .blood, .k = 0.60, .a = 0.88, .add = 0.0, .toon = true, .ramp = .smoke },
+                .{ .when_variant = 1, .what = .emit, .pk = .spark, .radial = true, .count = 10, .ring_r = 0.70, .speed = .{ 1.5, 3.2 }, .up_vel = 2.4, .grav = 7.5, .s0 = 0.12, .s1 = 0.04, .tex = "blood_droplets", .pal = .blood, .pal2 = .blood, .k = 1.00, .a = 0.84 },
+            },
+            .on_hit = .{
+                .{ .what = .emit, .pt = .chest, .pk = .spark, .radial = true, .count = 5, .speed = .{ 1.4, 3.0 }, .s0 = 0.11, .s1 = 0.04, .tex = "blood_droplets", .pal = .blood, .pal2 = .blood, .k = 0.95, .a = 0.75 },
+            },
+        },
+        // E: Tides of Blood — charging crimson sphere + telegraph ring -> exploding dark cloud ring + 12 radial crescent blood waves
+        .{
+            .cast = .{},
+            .release = .{},
+            .proj = .{
+                .tex = "tides_crescent",
+                .mask = "blood_mask",
+                .shell_kind = .flat_quad,
+                .r = 0.56,
+                .h = 0.72,
+                .spin = 0.0,
+                .toon = true,
+                .distort = true,
+                .pal = .blood,
+                .pal2 = .blood,
+                .k = 1.05,
+                .a = 0.92,
+                .trail_strip = false,
+                .emit_pk = .spark,
+                .emit_tex = "blood_droplets",
+                .emit_size = 0.10,
+            },
+            .proj_variants = .{
+                .{
+                    .tex = "tides_crescent",
+                    .mask = "blood_mask",
+                    .shell_kind = .flat_quad,
+                    .r = 0.76,
+                    .h = 0.96,
+                    .spin = 0.0,
+                    .toon = true,
+                    .distort = true,
+                    .pal = .blood,
+                    .pal2 = .rose,
+                    .k = 1.18,
+                    .a = 0.96,
+                    .trail_strip = false,
+                    .emit_pk = .spark,
+                    .emit_tex = "blood_droplets",
+                    .emit_size = 0.12,
+                },
+            },
+            .area = .{
+                .{ .what = .emit, .pk = .smoke, .radial = true, .count = 18, .ring_r_mul = 0.22, .speed = .{ 6.5, 10.5 }, .s0 = 0.45, .s1 = 0.88, .add = 0.0, .tex = "crimson_mist", .pal = .blood, .pal2 = .blood, .k = 0.65, .a = 0.84, .ramp = .smoke },
+                .{ .what = .stamp, .r_mul = 0.88, .dur = 0.48, .tex = "blood_splat", .pal = .blood, .pal2 = .blood, .k = 0.64, .a = 0.62, .add = 0.0, .ramp = .smoke },
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .radial = true, .count = 14, .speed = .{ 5.5, 10.0 }, .grav = 4.0, .s0 = 0.13, .s1 = 0.04, .tex = "blood_droplets", .pal = .blood, .pal2 = .blood, .k = 1.05, .a = 0.85 },
+                .{ .what = .shock, .at = 0.02, .r_mul = 0.92, .dur = 0.24, .pal = .blood, .k = 0.95, .a = 0.65, .shake = 0.22 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .s0 = 0.50, .s1 = 1.05, .dur = 0.22, .tex = "blood_crescent", .pal = .rose, .pal2 = .blood, .k = 1.15, .a = 0.88, .toon = true },
+                .{ .what = .emit, .at = 0.02, .pt = .chest, .pk = .spark, .radial = true, .count = 8, .speed = .{ 2.2, 4.8 }, .s0 = 0.12, .s1 = 0.04, .tex = "blood_droplets", .pal = .blood, .pal2 = .blood, .k = 1.05, .a = 0.84 },
+            },
+        },
+        // R: Hemoplague — jagged dark blood splatter + pale crack core -> 4s orbiting rings on enemies -> detonation burst + heal return bolts
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .sphere, .pt = .grip, .r = 0.34, .h = 0.42, .dur = 0.20, .tex = "crimson_orb", .pal = .blood, .pal2 = .rose, .k = 1.15, .a = 0.85, .toon = true },
+                .{ .what = .halo, .pt = .grip, .r = 0.72, .dur = 0.20, .pal = .rose, .k = 1.12 },
+            },
+            .release = .{
+                .{ .what = .flecks, .pt = .grip, .fwd = 0.8, .count = 6, .speed = .{ 2.5, 5.2 }, .col = .a, .k = 1.08 },
+            },
+            .proj = .{
+                .tex = "blood_siphon",
+                .mask = "blood_mask",
+                .r = 0.16,
+                .spin = 3.5,
+                .toon = true,
+                .distort = true,
+                .pal = .blood,
+                .pal2 = .blood,
+                .k = 0.95,
+                .a = 0.90,
+                .trail_strip = false,
+                .curve_trail = true,
+                .trail_w = 0.15,
+                .trail_pal = .blood,
+                .trail_pal2 = .blood,
+                .emit_pk = .spark,
+                .emit_tex = "blood_droplets",
+                .emit_size = 0.09,
+            },
+            .area = .{
+                .{ .when_variant = 0, .what = .stamp, .r_mul = 0.98, .dur = 1.35, .tex = "plague_pool", .pal = .blood, .pal2 = .blood, .k = 0.62, .a = 0.94, .add = 0.0, .toon = true, .ramp = .smoke },
+                .{ .when_variant = 0, .what = .stamp, .r_mul = 0.42, .dur = 0.30, .tex = "plague_crack", .pal = .rose, .pal2 = .blood, .k = 1.15, .a = 0.88, .toon = true, .ramp = .smoke },
+                .{ .when_variant = 0, .what = .emit, .pk = .smoke, .radial = true, .count = 12, .ring_r_mul = 0.45, .speed = .{ 2.0, 4.2 }, .s0 = 0.38, .s1 = 0.72, .add = 0.0, .tex = "crimson_mist", .pal = .blood, .pal2 = .blood, .k = 0.68, .a = 0.72, .ramp = .smoke },
+                .{ .when_variant = 0, .what = .emit, .at = 0.02, .pk = .spark, .radial = true, .count = 14, .ring_r_mul = 0.35, .speed = .{ 2.6, 5.8 }, .up_vel = 1.8, .grav = 5.5, .s0 = 0.14, .s1 = 0.05, .tex = "blood_droplets", .pal = .blood, .pal2 = .blood, .k = 1.05, .a = 0.85 },
+                .{ .when_variant = 0, .what = .light, .pt = .ground, .up = 1.0, .r = 6.0, .dur = 0.40, .pal = .blood, .k = 1.05 },
+                .{ .when_variant = 1, .what = .sprite, .pt = .ground, .up = 1.05, .s0 = 0.65, .s1 = 1.35, .dur = 0.32, .tex = "plague_sigil", .pal = .blood, .pal2 = .rose, .k = 1.15, .a = 0.90, .toon = true, .shake = 0.28 },
+                .{ .when_variant = 1, .what = .stamp, .r = 1.15, .dur = 0.45, .tex = "blood_splat", .pal = .blood, .pal2 = .blood, .k = 0.65, .a = 0.65, .add = 0.0, .ramp = .smoke },
+                .{ .when_variant = 1, .what = .shock, .at = 0.02, .r = 1.85, .dur = 0.28, .pal = .blood, .k = 1.05, .a = 0.72 },
+                .{ .when_variant = 1, .what = .emit, .at = 0.03, .pt = .ground, .up = 1.05, .pk = .spark, .radial = true, .count = 12, .speed = .{ 2.6, 5.8 }, .up_vel = 2.0, .grav = 5.0, .s0 = 0.14, .s1 = 0.05, .tex = "blood_droplets", .pal = .blood, .pal2 = .blood, .k = 1.10, .a = 0.86 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .s0 = 0.58, .s1 = 1.25, .dur = 0.26, .tex = "plague_sigil", .pal = .rose, .pal2 = .blood, .k = 1.20, .a = 0.90, .toon = true },
+                .{ .what = .emit, .at = 0.02, .pt = .chest, .pk = .spark, .radial = true, .count = 8, .speed = .{ 2.0, 4.6 }, .s0 = 0.13, .s1 = 0.04, .tex = "blood_droplets", .pal = .blood, .pal2 = .blood, .k = 1.08, .a = 0.86 },
+            },
+        },
+    },
+    .hit = .{ .tex = "crimson_hit", .slash_tex = "blood_siphon", .scale = 1.05, .toon = true, .col = .a },
+}

@@ -1,0 +1,188 @@
+.{
+    .primary = .amber,
+    .accent = .sunlight,
+    .dash_afterimage = false,
+    .textures = .{
+        .{ .name = "sun_shield_glow", .layers = .{
+            .{ .prim = .{ .glow = .{ .power = 2.6, .breakup = 0.22, .wisps = 8, .squash = 1.0 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.84, .w = 0.040, .breaks = 0.06, .ticks = 0, .inner = 0.46, .brush = 0.20 } }, .op = .max, .weight = 0.78 },
+        } },
+        .{ .name = "sunlight_mark", .layers = .{
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.16, .outer = 0.76, .halo = 0.46 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.2, .breakup = 0.18, .wisps = 8, .squash = 1.0 } }, .op = .add, .weight = 0.82 },
+        } },
+        .{ .name = "eclipse_umbra", .tile_u = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 0, .crack_w = 0.014, .streaks = 3, .base = 0.22, .film = 0.44 } } },
+        } },
+        .{ .name = "eclipse_corona", .tile_u = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 0, .crack_w = 0.0, .streaks = 4, .base = 0.06, .film = 0.22 } } },
+        } },
+        .{ .name = "solar_flare", .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 26, .long = 0.99, .short = 0.90, .width = 0.030, .core = 0.05, .ring = 0.82, .jag = 0.34 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 22, .long = 0.96, .short = 0.86, .width = 0.026, .core = 0.05, .ring = 0.78, .jag = 0.30 } }, .op = .add, .rot = 0.15, .weight = 0.78 },
+            .{ .prim = .{ .glow = .{ .power = 0.65, .breakup = 0.35, .wisps = 14, .squash = 1.0 } }, .op = .sub, .scale = 0.80, .weight = 1.85 },
+        } },
+        .{ .name = "solar_supernova", .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 24, .long = 0.99, .short = 0.88, .width = 0.022, .core = 0.26, .ring = 0.0, .jag = 0.14 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 22, .long = 0.97, .short = 0.84, .width = 0.019, .core = 0.24, .ring = 0.0, .jag = 0.12 } }, .op = .max, .rot = 0.14, .weight = 0.94 },
+            .{ .prim = .{ .burst = .{ .spikes = 20, .long = 0.94, .short = 0.78, .width = 0.017, .core = 0.20, .ring = 0.0, .jag = 0.10 } }, .op = .max, .rot = 0.29, .weight = 0.88 },
+            .{ .prim = .{ .glow = .{ .power = 2.0, .breakup = 0.22, .wisps = 12, .squash = 1.0 } }, .op = .add, .weight = 0.82 },
+        } },
+        .{ .name = "solar_crater", .layers = .{
+            .{ .prim = .{ .glow = .{ .power = 1.8, .breakup = 0.30, .wisps = 10, .squash = 1.0 } } },
+            .{ .prim = .{ .crack = .{ .scale = 5.4, .radial = 8, .web = 0.22, .width = 0.016, .reach = 0.68 } }, .op = .add, .weight = 0.38 },
+        } },
+        .{ .name = "zenith_blade", .tile_u = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 0, .crack_w = 0.012, .streaks = 20, .base = 0.24, .film = 0.28 } } },
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 8, .ny = 2, .sharp = 2.4, .width = 0.05 } }, .op = .add, .weight = 0.42 },
+        } },
+        .{ .name = "zenith_mark", .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.09, .head = 0.48, .tail = 0.48, .fibres = 8, .kink = 0.0, .ragged = 0.04 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.09, .head = 0.48, .tail = 0.48, .fibres = 8, .kink = 0.0, .ragged = 0.04 } }, .op = .max, .rot = 1.5708, .weight = 1.0 },
+            .{ .prim = .{ .glow = .{ .power = 3.2, .breakup = 0.12, .wisps = 4, .squash = 1.0 } }, .op = .add, .scale = 0.55, .weight = 0.85 },
+        } },
+        .{ .name = "sky_sunbeam", .tile_u = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 0, .crack_w = 0.0, .streaks = 6, .base = 0.36, .film = 0.20 } } },
+        } },
+        .{ .name = "flare_pillar", .tile_u = true, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 0, .crack_w = 0.0, .streaks = 10, .base = 0.24, .film = 0.22 } } },
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 6, .ny = 2, .sharp = 2.2, .width = 0.05 } }, .op = .add, .weight = 0.24 },
+        } },
+        .{ .name = "solar_mote", .layers = .{
+            .{ .prim = .{ .glow = .{ .power = 3.2, .breakup = 0.12, .wisps = 3, .squash = 1.0 } } },
+        } },
+        .{ .name = "solar_smoke", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.58, .warp = 0.66, .lumps = 5, .thin = 0.64, .rise = 0.24 } } },
+        } },
+        .{ .name = "corona_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 8, .ny = 3, .sharp = 2.4, .width = 0.068 } } },
+        } },
+        .{ .name = "sun_slash", .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.22, .head = 0.24, .tail = 1.40, .fibres = 12, .kink = 0.08, .ragged = 0.12 } } },
+        } },
+        .{ .name = "sunlight_hit", .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.11, .head = 0.45, .tail = 0.45, .fibres = 6, .kink = 0.0, .ragged = 0.05 } } },
+            .{ .prim = .{ .streak = .{ .width = 0.11, .head = 0.45, .tail = 0.45, .fibres = 6, .kink = 0.0, .ragged = 0.05 } }, .op = .max, .rot = 1.5708, .weight = 1.0 },
+            .{ .prim = .{ .streak = .{ .width = 0.09, .head = 0.45, .tail = 0.45, .fibres = 6, .kink = 0.0, .ragged = 0.05 } }, .op = .add, .scale = 0.68, .rot = 0.7854, .weight = 0.72 },
+            .{ .prim = .{ .streak = .{ .width = 0.09, .head = 0.45, .tail = 0.45, .fibres = 6, .kink = 0.0, .ragged = 0.05 } }, .op = .add, .scale = 0.68, .rot = 2.3562, .weight = 0.72 },
+            .{ .prim = .{ .glow = .{ .power = 3.0, .breakup = 0.16, .wisps = 6, .squash = 1.0 } }, .op = .add, .scale = 0.62, .weight = 0.85 },
+        } },
+    },
+    .signature = .{},
+    .live_vfx = .{
+        // Q empowered offhand shield solar blaze (active while idx_q_active == 1)
+        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .off_head, .shell_kind = .sphere, .r = 0.24, .tex = "sun_shield_glow", .mask = "corona_mask", .col = .a, .col2 = .b, .k = 1.40, .a = 0.88, .distort = true, .spin = 2.6 },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .off_head, .shell_kind = .ring_band, .r = 0.27, .h = 0.08, .tilt = 0.55, .tex = "sun_shield_glow", .col = .c, .col2 = .a, .k = 1.35, .a = 0.72, .spin = 3.4 },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .off_head, .r = 0.28, .col = .a, .col2 = .c, .k = 1.30, .a = 0.86, .emit_pk = .spark, .emit_rate = 20, .emit_size = 0.10, .emit_speed = 2.2, .emit_spread = 1.2 },
+        // W Eclipse dark umbra core + crisp golden Fresnel corona rim centered on chest (active while idx_w_active == 1)
+        .{ .dyn_u_idx = 2, .dyn_u_val = 1, .pt = .chest, .up = 0.05, .shell_kind = .sphere, .r = 1.08, .tex = "eclipse_umbra", .col = .d, .col2 = .d, .ink = true, .k = 0.55, .a = 0.58, .spin = 0.25 },
+        .{ .dyn_u_idx = 2, .dyn_u_val = 1, .pt = .chest, .up = 0.05, .shell_kind = .sphere, .r = 1.14, .tex = "eclipse_corona", .col = .a, .col2 = .b, .ink = false, .distort = false, .k = 1.48, .a = 0.88, .spin = 0.45 },
+        .{ .dyn_u_idx = 2, .dyn_u_val = 1, .pt = .chest, .up = 0.05, .r = 1.12, .col = .a, .col2 = .b, .k = 1.25, .a = 0.80, .emit_pk = .spark, .emit_rate = 16, .emit_size = 0.10, .emit_speed = 1.8, .emit_spread = 1.3 },
+        // E dash blazing solar comet trail (active while idx_e_dash_fx > 0)
+        .{ .when_dyn_f_pos = 1, .pt = .chest, .tex = "sun_shield_glow", .r = 0.95, .col = .c, .col2 = .a, .k = 1.38, .a = 0.86, .body_glow = 0.55 },
+        .{ .when_dyn_f_pos = 1, .pt = .chest, .r = 0.52, .col = .a, .col2 = .b, .k = 1.38, .a = 0.90, .emit_pk = .spark, .emit_rate = 55, .emit_size = 0.18, .emit_speed = 3.2, .emit_spread = 0.55 },
+        // Passive Sunlight mark on enemies hit by Leona's abilities (2.5s .stats buff from Leona)
+        .{ .on_marked_enemies = true, .when_buff = .stats, .pt = .chest, .tex = "sunlight_mark", .r = 0.86, .col = .c, .col2 = .a, .k = 1.18, .a = 0.72, .spin = 1.2, .body_glow = 0.45 },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .pt = .ground, .decal_kind = .glow, .r = 0.80, .col = .a, .k = 1.05, .a = 0.42 },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .pt = .chest, .r = 0.45, .col = .c, .col2 = .a, .k = 1.20, .a = 0.75, .emit_pk = .spark, .emit_rate = 10, .emit_size = 0.08, .emit_speed = 1.2, .emit_spread = 1.2 },
+    },
+    .skills = .{
+        // Q: 日蚀 (Shield of Daybreak) — solar ignition on offhand shield -> blinding bash flash + crisp 360 twin concentric ground rings
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .off_head, .r = 0.50, .dur = 0.20, .tex = "sun_shield_glow", .col = .c, .col2 = .a, .k = 1.30, .a = 0.88 },
+                .{ .what = .flash, .pt = .off_head, .r = 0.52, .dur = 0.14, .col = .c, .k = 1.32, .a = 0.88 },
+                .{ .what = .emit, .pt = .off_head, .pk = .spark, .stretch = 0.04, .count = 8, .jitter = 0.16, .speed = .{ 1.4, 3.0 }, .up_vel = 1.5, .s0 = 0.10, .s1 = 0.03, .col = .a, .col2 = .c, .k = 1.25, .a = 0.86 },
+            },
+            .release = .{},
+            .area = .{
+                .{ .what = .stamp, .dk = .ring, .r = 0.0, .r_mul = 0.92, .half = 0.08, .dur = 0.30, .col = .a, .col2 = .b, .k = 1.45, .a = 0.96, .ramp = .strike, .grow = 0.22 },
+                .{ .what = .stamp, .at = 0.02, .dk = .ring, .r = 0.0, .r_mul = 0.56, .half = 0.06, .dur = 0.26, .col = .c, .col2 = .a, .k = 1.40, .a = 0.92, .ramp = .strike, .grow = 0.18 },
+                .{ .what = .stamp, .r = 0.0, .r_mul = 0.85, .dur = 0.28, .tex = "sun_shield_glow", .col = .a, .col2 = .b, .k = 1.15, .a = 0.62, .ramp = .strike },
+                .{ .what = .flash, .pt = .ground, .up = 1.05, .r = 0.95, .dur = 0.14, .col = .c, .k = 1.36, .a = 0.90 },
+                .{ .what = .emit, .at = 0.02, .pt = .ground, .up = 1.05, .pk = .spark, .radial = true, .stretch = 0.04, .count = 10, .speed = .{ 2.8, 5.6 }, .jitter = 0.22, .s0 = 0.10, .s1 = 0.03, .col = .a, .col2 = .b, .k = 1.25, .a = 0.88 },
+                .{ .what = .light, .pt = .ground, .r = 4.2, .dur = 0.24, .col = .a, .k = 1.24 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.48, .dur = 0.16, .tex = "sun_shield_glow", .col = .c, .col2 = .a, .k = 1.24, .a = 0.78 },
+                .{ .what = .flash, .pt = .chest, .r = 0.44, .dur = 0.12, .col = .c, .k = 1.26, .a = 0.80 },
+                .{ .what = .emit, .at = 0.02, .pt = .chest, .pk = .spark, .radial = true, .stretch = 0.04, .count = 8, .jitter = 0.20, .speed = .{ 2.0, 4.4 }, .s0 = 0.09, .s1 = 0.03, .col = .a, .col2 = .b, .k = 1.20, .a = 0.82 },
+            },
+        },
+        // W: 日炎 (Eclipse) — 3s dark-core golden-rimmed eclipse sphere -> 4.5m hollow fiery corona starburst
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .off_head, .r = 0.50, .dur = 0.20, .tex = "sun_shield_glow", .col = .a, .col2 = .b, .k = 1.22, .a = 0.86 },
+                .{ .what = .flash, .pt = .off_head, .r = 0.48, .dur = 0.14, .col = .a, .k = 1.24, .a = 0.82 },
+            },
+            .field = .{ .tex = "eclipse_corona", .shell_kind = null, .col = .a, .col2 = .b, .ink_ground = false, .emit_tex = "" },
+            .release = .{},
+            .area = .{
+                .{ .what = .stamp, .r = 0.0, .r_mul = 1.02, .dur = 0.34, .tex = "solar_flare", .col = .a, .col2 = .b, .k = 1.45, .a = 0.96, .ramp = .strike, .grow = 0.10 },
+                .{ .what = .stamp, .at = 0.01, .dk = .scorch, .r = 0.0, .r_mul = 0.68, .dur = 0.48, .col = .d, .a = 0.58, .add = 0, .height = 0.05 },
+                .{ .what = .shell, .at = 0.01, .shell_kind = .ring_band, .r = 0.0, .r_mul = 0.92, .h = 0.36, .dur = 0.24, .tex = "eclipse_corona", .ink = false, .col = .a, .col2 = .b, .k = 1.35, .a = 0.75, .ramp = .strike, .spin = 1.8 },
+                .{ .what = .shock, .at = 0.02, .r = 0.0, .r_mul = 1.00, .dur = 0.28, .col = .a, .k = 1.25, .a = 0.85, .shake = 0.22 },
+                .{ .what = .flash, .pt = .ground, .up = 1.05, .r = 1.25, .dur = 0.14, .col = .c, .k = 1.30, .a = 0.85 },
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .radial = true, .stretch = 0.04, .count = 24, .r = 1.1, .speed = .{ 6.0, 10.5 }, .jitter = 0.40, .s0 = 0.14, .s1 = 0.04, .col = .a, .col2 = .b, .k = 1.30, .a = 0.90 },
+                .{ .what = .light, .pt = .ground, .up = 0.8, .r = 6.2, .dur = 0.30, .col = .a, .k = 1.25 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.48, .dur = 0.16, .tex = "sun_shield_glow", .col = .c, .col2 = .a, .k = 1.22, .a = 0.78 },
+                .{ .what = .flash, .pt = .chest, .r = 0.44, .dur = 0.12, .col = .a, .k = 1.24, .a = 0.80 },
+                .{ .what = .emit, .at = 0.02, .pt = .chest, .pk = .spark, .radial = true, .stretch = 0.04, .count = 8, .jitter = 0.20, .speed = .{ 2.0, 4.4 }, .s0 = 0.09, .s1 = 0.03, .col = .a, .col2 = .b, .k = 1.18, .a = 0.80 },
+            },
+        },
+        // E: 天顶之刃 (Zenith Blade) — windup glint -> tethered sleek golden sun-lance + 4-point cross-flare & solar comet dash
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.44, .dur = 0.24, .tex = "zenith_mark", .col = .c, .col2 = .a, .k = 1.28, .a = 0.88 },
+                .{ .what = .flash, .pt = .grip, .r = 0.38, .dur = 0.14, .col = .c, .k = 1.24, .a = 0.80 },
+            },
+            .release = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.62, .dur = 0.12, .col = .c, .k = 1.32, .a = 0.88 },
+                .{ .what = .emit, .pt = .grip, .pk = .spark, .stretch = 0.04, .count = 8, .jitter = 0.16, .speed = .{ 3.2, 6.5 }, .s0 = 0.11, .s1 = 0.03, .col = .a, .col2 = .c, .k = 1.25, .a = 0.86 },
+            },
+            .proj = .{ .tex = "zenith_blade", .mask = "corona_mask", .shell_kind = .beam, .r = 0.14, .h = 1.35, .spin = 1.6, .ink = false, .distort = true, .col = .c, .col2 = .a, .k = 1.45, .a = 0.96, .trail_w = 0.24, .trail_l = 2.4, .emit_pk = .spark, .tether_to_src = true },
+            .area = .{
+                .{ .what = .sprite, .pt = .ground, .up = 1.05, .r = 1.10, .dur = 0.24, .tex = "zenith_mark", .col = .c, .col2 = .a, .k = 1.38, .a = 0.94 },
+                .{ .what = .flash, .pt = .ground, .up = 1.05, .r = 0.95, .dur = 0.14, .col = .c, .k = 1.32, .a = 0.88 },
+                .{ .what = .emit, .at = 0.02, .pt = .ground, .up = 1.05, .pk = .spark, .radial = true, .stretch = 0.04, .count = 12, .jitter = 0.22, .speed = .{ 3.0, 6.2 }, .s0 = 0.11, .s1 = 0.04, .col = .a, .col2 = .c, .k = 1.26, .a = 0.88 },
+                .{ .what = .emit, .at = 0.14, .pt = .ground, .up = 0.95, .pk = .spark, .radial = true, .stretch = 0.04, .count = 10, .jitter = 0.26, .speed = .{ 2.6, 5.2 }, .s0 = 0.11, .s1 = 0.04, .col = .b, .col2 = .a, .k = 1.24, .a = 0.86 },
+                .{ .what = .light, .pt = .ground, .r = 4.2, .dur = 0.22, .col = .a, .k = 1.22 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.48, .dur = 0.16, .tex = "sun_shield_glow", .col = .c, .col2 = .a, .k = 1.24, .a = 0.78 },
+                .{ .what = .flash, .pt = .chest, .r = 0.44, .dur = 0.12, .col = .c, .k = 1.24, .a = 0.80 },
+                .{ .what = .emit, .at = 0.02, .pt = .chest, .pk = .spark, .radial = true, .stretch = 0.04, .count = 8, .jitter = 0.20, .speed = .{ 2.0, 4.4 }, .s0 = 0.09, .s1 = 0.03, .col = .a, .col2 = .c, .k = 1.18, .a = 0.80 },
+            },
+        },
+        // R: 太阳风暴 (Solar Flare) — sword-raise windup -> 0.625s translucent golden sky sunbeam -> full 3.25m multi-ray starburst & soft afterglow
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .head, .r = 0.62, .dur = 0.24, .tex = "sunlight_mark", .col = .c, .col2 = .a, .k = 1.28, .a = 0.90 },
+                .{ .what = .halo, .pt = .head, .r = 0.82, .dur = 0.24, .col = .a, .k = 1.20 },
+                .{ .what = .emit, .pt = .head, .pk = .spark, .stretch = 0.04, .count = 8, .up_vel = 2.2, .speed = .{ 1.2, 2.6 }, .s0 = 0.10, .s1 = 0.03, .col = .a, .col2 = .c, .k = 1.22, .a = 0.86 },
+            },
+            .field = .{ .tex = "sky_sunbeam", .mask = "", .shell_kind = .pillar, .ground_tex = "sun_shield_glow", .ground_a = 0.42, .h = 7.4, .spin = 0.25, .scroll = .{ 0.1, 0.5 }, .mscale = 1.0, .ink = false, .distort = false, .col = .a, .col2 = .b, .ink_ground = false, .emit_tex = "solar_mote", .emit_size = 0.14 },
+            .release = .{},
+            .area = .{
+                .{ .what = .shell, .shell_kind = .pillar, .r = 0.85, .h = 7.4, .dur = 0.26, .tex = "flare_pillar", .mask = "", .distort = false, .ink = false, .col = .a, .col2 = .c, .k = 1.24, .a = 0.72, .ramp = .strike, .shake = 0.36 },
+                .{ .what = .shell, .at = 0.01, .shell_kind = .pillar, .r = 0.42, .h = 7.8, .dur = 0.20, .tex = "flare_pillar", .distort = false, .ink = false, .col = .c, .col2 = .a, .k = 1.32, .a = 0.80, .ramp = .strike },
+                .{ .what = .stamp, .at = 0.02, .dk = .scorch, .r = 0.0, .r_mul = 0.72, .dur = 0.62, .col = .d, .a = 0.56, .add = 0, .height = 0.04 },
+                .{ .what = .stamp, .r = 0.0, .r_mul = 1.04, .dur = 0.38, .tex = "solar_supernova", .col = .c, .col2 = .b, .k = 1.42, .a = 0.96, .ramp = .strike, .grow = 0.08 },
+                .{ .what = .flash, .pt = .ground, .up = 0.9, .r = 1.9, .dur = 0.18, .col = .c, .k = 1.38, .a = 0.90 },
+                .{ .what = .stamp, .at = 0.05, .r = 0.0, .r_mul = 0.72, .dur = 0.55, .tex = "solar_crater", .col = .b, .col2 = .d, .k = 1.05, .a = 0.75, .ramp = .ember },
+                .{ .what = .shock, .at = 0.02, .r = 0.0, .r_mul = 1.02, .dur = 0.34, .col = .a, .k = 1.24, .a = 0.86 },
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .radial = true, .stretch = 0.045, .count = 28, .r = 1.1, .speed = .{ 5.5, 11.0 }, .up_vel = 1.8, .jitter = 0.40, .s0 = 0.14, .s1 = 0.04, .col = .a, .col2 = .b, .k = 1.28, .a = 0.90 },
+                .{ .what = .emit, .at = 0.08, .pk = .smoke, .radial = true, .count = 8, .speed = .{ 1.4, 2.8 }, .s0 = 0.28, .s1 = 0.58, .add = 0, .tex = "solar_smoke", .col = .d, .col2 = .b, .k = 0.85, .a = 0.52, .ramp = .smoke },
+                .{ .what = .light, .pt = .ground, .up = 1.4, .r = 8.4, .dur = 0.42, .col = .a, .k = 1.28 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.52, .dur = 0.18, .tex = "sun_shield_glow", .col = .c, .col2 = .a, .k = 1.26, .a = 0.80 },
+                .{ .what = .flash, .pt = .chest, .r = 0.48, .dur = 0.12, .col = .c, .k = 1.26, .a = 0.82 },
+                .{ .what = .emit, .at = 0.02, .pt = .chest, .pk = .spark, .radial = true, .stretch = 0.04, .count = 8, .jitter = 0.22, .speed = .{ 2.2, 4.8 }, .s0 = 0.10, .s1 = 0.03, .col = .c, .col2 = .a, .k = 1.20, .a = 0.82 },
+            },
+        },
+    },
+    .hit = .{ .tex = "sunlight_hit", .slash_tex = "sun_slash", .scale = 1.05, .toon = false, .col = .a },
+}

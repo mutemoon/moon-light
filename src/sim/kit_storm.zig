@@ -7,6 +7,8 @@ const game = @import("game.zig");
 const types = @import("types.zig");
 const abilities = @import("abilities.zig");
 const movement = @import("movement.zig");
+const effect = @import("effect.zig");
+const kit_api = @import("kit_api.zig");
 const kits = @import("kits.zig");
 
 const Game = game.Game;
@@ -31,6 +33,10 @@ pub const State = struct {
     r_land: Vec2 = .{},
 };
 
+pub fn empoweredAttack(h: *const comp.Hero) bool {
+    return h.kit.storm.q_t > 0;
+}
+
 pub fn stats(h: *const comp.Hero, s: *data.Stats) void {
     if (h.kind != .storm) return;
     const k = &h.kit.storm;
@@ -49,9 +55,7 @@ fn pulseHeal(g: *Game, e: Entity, h: *comp.Hero, pct: f32) void {
     if (k.passive_icd > 0) return;
     k.passive_icd = tune.passive_icd;
     const hp = g.w.get(e, .health) orelse return;
-    const heal_v = hp.max * pct;
-    hp.hp = @min(hp.max, hp.hp + heal_v);
-    g.emit(.{ .heal = .{ .p = g.w.get(e, .pos).?.p, .amount = heal_v } });
+    _ = effect.healUnit(g, e, e, hp.max * pct);
 }
 
 pub fn onHurt(g: *Game, e: Entity, h: *comp.Hero) void {
@@ -67,7 +71,7 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
     if (k.q_t > 0) {
         k.q_t = 0;
         const ri = std.math.clamp(k.q_rank, 1, 5) - 1;
-        if (g.w.get(target, .buffs)) |tb| tb.add(.{ .kind = .stun, .time = tune.q_stun[ri] });
+        _ = effect.applyCc(g, e, target, .stun, tune.q_stun[ri], 1);
     }
 }
 
@@ -107,38 +111,36 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     }
 }
 
-pub fn special(g: *Game, e: Entity, a: *const Ability, dmg: f32, cursor: Vec2) void {
-    switch (a.style) {
+pub fn special(ctx: kit_api.CastCtx) void {
+    switch (ctx.spell.def.style) {
         .storm_q => {
-            const h = g.w.get(e, .hero).?;
-            h.kit.storm.q_t = tune.q_dur;
-            h.kit.storm.q_rank = std.math.clamp(h.rank[0], 1, 5);
-            g.w.get(e, .attack).?.cd = 0;
+            ctx.h.kit.storm.q_t = tune.q_dur;
+            ctx.h.kit.storm.q_rank = std.math.clamp(ctx.spell.rank, 1, 5);
+            ctx.g.w.get(ctx.e, .attack).?.cd = 0;
         },
-        .storm_w => castW(g, e, a, dmg, cursor),
-        .storm_e => castE(g, e, a, cursor),
-        .storm_r => castR(g, e, a, cursor),
+        .storm_w => castW(ctx),
+        .storm_e => castE(ctx),
+        .storm_r => castR(ctx),
         else => {},
     }
 }
 
-fn castW(g: *Game, e: Entity, a: *const Ability, dmg: f32, cursor: Vec2) void {
-    const h = g.w.get(e, .hero).?;
+fn castW(ctx: kit_api.CastCtx) void {
+    const g = ctx.g;
+    const e = ctx.e;
+    const h = ctx.h;
+    const a = ctx.spell.def;
     const k = &h.kit.storm;
     const pos = g.w.get(e, .pos).?.p;
     const u = g.w.get(e, .unit).?;
+    const candidates = effect.queryCircle(g, e, u.team, pos, a.range, .{});
     var best: Entity = .none;
     var bd: f32 = 1e9;
-    var q = g.w.query(&.{ .unit, .pos, .health });
-    while (q.next()) |r| {
-        const tu = r.get(.unit);
-        if (tu.kind.structure() or !g.targetable(r.e, u.team)) continue;
-        const tp = r.get(.pos).p;
-        if (tp.dist(pos) > a.range + tu.radius) continue;
-        const cd = tp.dist(cursor);
+    for (candidates.slice()) |cand| {
+        const cd = g.w.get(cand, .pos).?.p.dist(ctx.cursor);
         if (cd < bd) {
             bd = cd;
-            best = r.e;
+            best = cand;
         }
     }
     if (best.isNone()) {
@@ -150,28 +152,28 @@ fn castW(g: *Game, e: Entity, a: *const Ability, dmg: f32, cursor: Vec2) void {
     const marked = k.w_mark_t > 0 and k.w_mark_dst.eql(best);
     const bp = g.w.get(best, .pos).?.p;
     if (marked) {
-        g.hit(.{ .src = e, .dst = best, .amount = dmg * 2.0, .dtype = .physical, .flags = .{ .ability = true }, .style = .storm_w });
-        const hp = g.w.get(e, .health).?;
-        hp.hp = @min(hp.max, hp.hp + dmg);
-        g.emit(.{ .heal = .{ .p = pos, .amount = dmg } });
+        g.hit(.{ .src = e, .dst = best, .amount = ctx.dmg * 2.0, .dtype = .physical, .flags = .{ .ability = true }, .style = .storm_w });
+        _ = effect.healUnit(g, e, e, ctx.dmg);
         k.w_mark_dst = .none;
         k.w_mark_t = 0;
     } else {
-        g.hit(.{ .src = e, .dst = best, .amount = dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .storm_w });
+        g.hit(.{ .src = e, .dst = best, .amount = ctx.dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .storm_w });
         k.w_mark_dst = best;
         k.w_mark_t = tune.w_mark_dur;
     }
     g.emit(.{ .kit = .{ .src = e, .tag = .storm_w, .p = bp, .to = pos, .seg = if (marked) 1 else 0 } });
 }
 
-fn castE(g: *Game, e: Entity, a: *const Ability, cursor: Vec2) void {
-    const h = g.w.get(e, .hero).?;
-    const k = &h.kit.storm;
+fn castE(ctx: kit_api.CastCtx) void {
+    const g = ctx.g;
+    const e = ctx.e;
+    const a = ctx.spell.def;
+    const k = &ctx.h.kit.storm;
     const pos = g.w.get(e, .pos).?.p;
-    const d = cursor.sub(pos);
-    k.e_p = if (d.len() > a.range) pos.add(d.norm().mul(a.range)) else cursor;
+    const d = ctx.cursor.sub(pos);
+    k.e_p = if (d.len() > a.range) pos.add(d.norm().mul(a.range)) else ctx.cursor;
     k.e_t = tune.e_delay;
-    k.e_rank = std.math.clamp(h.rank[2], 1, 5);
+    k.e_rank = std.math.clamp(ctx.spell.rank, 1, 5);
     g.emit(.{ .kit = .{ .src = e, .tag = .storm_e, .p = k.e_p, .seg = 0 } });
 }
 
@@ -183,61 +185,69 @@ fn landE(g: *Game, e: Entity, h: *comp.Hero) void {
     const ri = std.math.clamp(k.e_rank, 1, 5) - 1;
     const dmg = a.damage(k.e_rank, st);
 
-    var q = g.w.query(&.{ .unit, .pos, .health });
-    while (q.next()) |r| {
-        const tu = r.get(.unit);
-        if (tu.kind.structure() or !g.targetable(r.e, u.team)) continue;
-        if (r.get(.pos).p.dist(k.e_p) <= a.radius + tu.radius) {
-            g.hit(.{ .src = e, .dst = r.e, .amount = dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .storm_e });
-            if (g.w.get(r.e, .buffs)) |tb| tb.add(.{ .kind = .slow, .value = tune.e_slow[ri], .time = 2.0 });
-        }
+    const hits = effect.queryCircle(g, e, u.team, k.e_p, a.radius, .{});
+    for (hits.slice()) |dst| {
+        g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .storm_e });
+        _ = effect.applyCc(g, e, dst, .slow, 2.0, tune.e_slow[ri]);
     }
     if (g.w.get(e, .pos).?.p.dist(k.e_p) <= a.radius) {
-        const sh = tune.e_shield[ri] + 0.80 * st.ad;
-        g.w.get(e, .buffs).?.add(.{ .kind = .shield, .value = sh, .time = 3.0 });
+        effect.shieldUnit(g, e, tune.e_shield[ri] + 0.80 * st.ad, 3.0);
     }
     g.emit(.{ .kit = .{ .src = e, .tag = .storm_e, .p = k.e_p, .seg = 1 } });
 }
 
-fn castR(g: *Game, e: Entity, a: *const Ability, cursor: Vec2) void {
-    const h = g.w.get(e, .hero).?;
-    const k = &h.kit.storm;
+fn castR(ctx: kit_api.CastCtx) void {
+    const g = ctx.g;
+    const e = ctx.e;
+    const a = ctx.spell.def;
     const pos = g.w.get(e, .pos).?.p;
-    const d = cursor.sub(pos);
+    const d = ctx.cursor.sub(pos);
     const dir = d.norm();
     var l = @min(d.len(), a.range);
     while (l > 40 and !g.nav.walkable(pos.add(dir.mul(l)))) l -= 25;
-    const land = pos.add(dir.mul(l));
-    k.r_land = land;
-    k.r_rank = std.math.clamp(h.rank[3], 1, 3);
-    k.r_leap_t = 0.35;
+    const land = kits.clampPos(g, e, pos.add(dir.mul(l)));
+    const rank = std.math.clamp(ctx.spell.rank, 1, 3);
     movement.dashTo(g.w.get(e, .mover).?, pos, land, @max(l / 0.35, 300), 255);
+    if (ctx.spell.is_override) {
+        const ri = rank - 1;
+        if (g.w.get(e, .buffs)) |b| {
+            b.add(.{ .kind = .stats, .stats = .{ .hp = tune.r_hp[ri] }, .time = tune.r_dur });
+        }
+        applyRSlam(g, e, a, land, rank, ctx.dmg);
+    } else {
+        const k = &ctx.h.kit.storm;
+        k.r_land = land;
+        k.r_rank = rank;
+        k.r_leap_t = 0.35;
+    }
 }
 
 fn landR(g: *Game, e: Entity, h: *comp.Hero) void {
     const k = &h.kit.storm;
     const a = &data.hero(.storm).abilities[3];
-    const u = g.w.get(e, .unit).?;
     const st = g.w.get(e, .stats).?.*;
-    const ri = std.math.clamp(k.r_rank, 1, 3) - 1;
     const dmg = a.damage(k.r_rank, st);
     k.r_t = tune.r_dur;
+    applyRSlam(g, e, a, k.r_land, k.r_rank, dmg);
+}
 
-    var q = g.w.query(&.{ .unit, .pos, .health });
-    while (q.next()) |r| {
+fn applyRSlam(g: *Game, e: Entity, a: *const Ability, land: Vec2, rank: u8, dmg: f32) void {
+    const u = g.w.get(e, .unit).?;
+    const ri = std.math.clamp(rank, 1, 3) - 1;
+
+    const hits = effect.queryCircle(g, e, u.team, land, a.radius, .{});
+    for (hits.slice()) |dst| {
+        g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .storm_r });
+        _ = effect.applyCc(g, e, dst, .slow, 2.0, tune.r_slow[ri]);
+    }
+
+    var tq = g.w.query(&.{ .unit, .pos, .tower });
+    while (tq.next()) |r| {
         const tu = r.get(.unit);
-        if (!g.targetable(r.e, u.team)) continue;
-        if (tu.kind == .tower) {
-            if (r.get(.pos).p.dist(k.r_land) <= tune.r_tower_r) {
-                if (g.w.get(r.e, .tower)) |tw| tw.disabled = @max(tw.disabled, tune.r_disable[ri]);
-            }
-            continue;
-        }
-        if (tu.kind.structure()) continue;
-        if (r.get(.pos).p.dist(k.r_land) <= a.radius + tu.radius) {
-            g.hit(.{ .src = e, .dst = r.e, .amount = dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .storm_r });
-            if (g.w.get(r.e, .buffs)) |tb| tb.add(.{ .kind = .slow, .value = tune.r_slow[ri], .time = 2.0 });
+        if (tu.kind != .tower or !g.targetable(r.e, u.team) or kits.realmIsolated(g, e, r.e)) continue;
+        if (r.get(.pos).p.dist(land) <= tune.r_tower_r) {
+            r.get(.tower).disabled = @max(r.get(.tower).disabled, tune.r_disable[ri]);
         }
     }
-    g.emit(.{ .kit = .{ .src = e, .tag = .storm_r, .p = k.r_land } });
+    g.emit(.{ .kit = .{ .src = e, .tag = .storm_r, .p = land } });
 }

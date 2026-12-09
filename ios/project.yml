@@ -9,8 +9,6 @@ targets:
     sources:
       - path: Sources
     resources:
-      - path: ../zig-out/assets.bin
-      - path: ../zig-out/terrain.bin
       - path: ../zig-out/sounds.bin
     settings:
       base:

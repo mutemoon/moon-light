@@ -17,6 +17,11 @@ pub const items = @import("items.zig");
 pub const wards = @import("wards.zig");
 pub const objectives = @import("objectives.zig");
 pub const jungle = @import("jungle.zig");
+pub const field = @import("field.zig");
+pub const projectile = @import("projectile.zig");
+pub const effect = @import("effect.zig");
+pub const spellbook = @import("spellbook.zig");
+pub const summon = @import("summon.zig");
 const sight = @import("sight.zig");
 const Vec2 = math.Vec2;
 const World = comp.World;
@@ -91,6 +96,7 @@ pub const Game = struct {
     arena_center: Vec2 = .{ .x = map.wf * 0.5, .y = map.hf * 0.5 },
     camps: [jungle.count]jungle.Camp = @splat(.{}),
     wards: wards.Pool = .{},
+    fields: field.Pool = .{},
     objectives: objectives.State = .{},
     gold_hist: [40]i16 = @splat(0),
     gold_hist_n: u8 = 0,
@@ -245,7 +251,7 @@ pub const Game = struct {
             .order = comp.Order{},
             .attack = comp.Attack{ .proj_speed = d.projectile_speed },
             .buffs = comp.Buffs{},
-            .hero = comp.Hero{ .kind = kind, .slot = slot, .mp = d.base.mp },
+            .hero = comp.Hero{ .kind = kind, .slot = slot, .mp = d.base.mp, .kit = .{ .dyn = .{ .u = .{ 0, 0, 0, 0, 0, 0, 0, d.ammo_max } } } },
         });
     }
 
@@ -364,6 +370,16 @@ pub const Game = struct {
         if (u.team == team) return true;
         if (!g.inSight(team, g.w.get(e, .pos).?.p)) return false;
         if (u.team == jungle.neutral or u.reveal > 0) return true; // monsters never hide in brush
+        if (u.stealth == .invisible) return false;
+        if (u.stealth == .camouflage) {
+            const pos = g.w.get(e, .pos).?.p;
+            var near_hero = false;
+            for (g.heroes[team]) |fh| if (g.aliveUnit(fh) != null and g.w.get(fh, .pos).?.p.dist(pos) <= 600) {
+                near_hero = true;
+                break;
+            };
+            if (!near_hero) return false;
+        }
         if ((u.sheltered and !g.wards.seesPlateau(team, u.team + 1)) or wards.Pool.elevationBlocked(g, team, g.w.get(e, .pos).?.p)) return false;
         if (u.brush == 0) return true;
         if (g.wards.inBrush(team, u.brush)) return true;
@@ -374,64 +390,7 @@ pub const Game = struct {
     pub fn aimable(g: *Game, e: Entity, team: u8) bool {
         return g.targetable(e, team) and g.seen(e, team);
     }
-    /// Seen from below only when an enemy is this close (centre to centre).
-    pub const ledge_sight: f32 = 350;
-    fn coverSystem(g: *Game) void {
-        var climbed: [2]bool = @splat(false); // an enemy stands on [team]'s high ground
-        var cq = g.w.query(&.{ .unit, .pos, .mover });
-        while (cq.next()) |r| {
-            const on = map.terrain.plateau(r.get(.pos).p.mul(1 / map.unit_per_m));
-            const u = r.get(.unit);
-            if (u.team == jungle.neutral) continue;
-            u.sheltered = u.alive and on == u.team + 1;
-            if (u.alive and on != 0 and on != u.team + 1) climbed[on - 1] = true;
-        }
-        // Living walkers as flat lists for the ledge test (it reads nothing this pass writes).
-        const cap = comp.Mover.max_count + 8;
-        var wx: [cap]f32 = undefined;
-        var wy: [cap]f32 = undefined;
-        var wt: [cap]u8 = undefined;
-        var wn: usize = 0;
-        var lq = g.w.query(&.{ .unit, .pos, .mover });
-        while (lq.next()) |r| {
-            const u = r.get(.unit);
-            if (!u.alive) continue;
-            wx[wn] = r.get(.pos).p.x;
-            wy[wn] = r.get(.pos).p.y;
-            wt[wn] = u.team;
-            wn += 1;
-        }
-        for (wn..wn + 8) |i| {
-            wx[i] = std.math.inf(f32);
-            wy[i] = 0;
-            wt[i] = 255;
-        }
-        var sq = g.w.query(&.{ .unit, .pos, .mover });
-        while (sq.next()) |r| {
-            const u = r.get(.unit);
-            if (!u.sheltered) continue;
-            u.sheltered = !climbed[u.team] and !enemyNear(wx[0 .. wn + 8], wy[0 .. wn + 8], wt[0 .. wn + 8], r.get(.pos).p, u.team, ledge_sight);
-        }
-        var q = g.w.query(&.{ .unit, .pos, .mover });
-        while (q.next()) |r| {
-            const u = r.get(.unit);
-            u.brush = map.terrain.brushAt(r.get(.pos).p.mul(1 / map.unit_per_m));
-            u.reveal = @max(0, u.reveal - dt);
-        }
-    }
-
-    /// `enemyWithin` over flat lists padded to whole vectors.
-    fn enemyNear(xs: []const f32, ys: []const f32, ts: []const u8, p: Vec2, team: u8, range: f32) bool {
-        const V = @Vector(8, f32);
-        var i: usize = 0;
-        while (i + 8 <= xs.len) : (i += 8) {
-            const dx = @as(V, xs[i..][0..8].*) - @as(V, @splat(p.x));
-            const dy = @as(V, ys[i..][0..8].*) - @as(V, @splat(p.y));
-            const foe = @as(@Vector(8, u8), ts[i..][0..8].*) != @as(@Vector(8, u8), @splat(team));
-            if (@reduce(.Or, foe & (@sqrt(dx * dx + dy * dy) < @as(V, @splat(range))))) return true;
-        }
-        return false;
-    }
+    pub const ledge_sight: f32 = sight.ledge_sight;
 
     pub fn inFountain(g: *Game, e: Entity) bool {
         const u = g.w.get(e, .unit) orelse return false;
@@ -482,7 +441,7 @@ pub const Game = struct {
             .aim => |p| kits.aim(g, e, p),
             .blink => |p| {
                 const b = g.w.get(e, .buffs).?;
-                if (h.blink_cd > 0 or b.has(.stun) or b.has(.root) or b.has(.stasis)) return;
+                if (h.blink_cd > 0 or effect.blocksDash(b)) return;
                 const pos = g.w.get(e, .pos).?;
                 const d = p.sub(pos.p);
                 const l = @min(d.len(), blink_range);
@@ -491,11 +450,11 @@ pub const Game = struct {
                 pos.prev = pos.p;
                 g.flash(pos.p, e, .blink);
                 h.blink_cd = 180.0 * 100.0 / (100.0 + items.blinkHaste(h));
-                o.* = .{};
+                if (o.kind == .move) o.* = .{};
                 movement.stop(g.w.get(e, .mover).?);
             },
             .recall => {
-                if (g.arena_radius > 0 or h.recall > 0 or g.w.get(e, .buffs).?.has(.stun)) return;
+                if (g.arena_radius > 0 or h.recall > 0 or effect.blocksCast(g.w.get(e, .buffs).?)) return;
                 h.recall = 0.001;
                 o.* = .{};
                 at.windup = 0;
@@ -530,15 +489,17 @@ pub const Game = struct {
         combat.vulnerabilitySystem(g);
         combat.statsSystem(g);
         ai.minionSystem(g);
+        summon.system(g);
         jungle.system(g);
         ai.towerSystem(g);
         ai.botSystem(g);
         abilities.castSystem(g);
         combat.controlSystem(g);
         movement.system(g);
-        g.coverSystem();
+        sight.coverSystem(g);
         g.sightSystem();
-        combat.projectileSystem(g);
+        g.fields.tick(g);
+        projectile.system(g);
         abilities.zoneSystem(g);
         combat.buffSystem(g);
         combat.fountainSystem(g);
@@ -592,6 +553,7 @@ pub const Game = struct {
             const u = r.get(.unit);
             const hp = r.get(.health);
             for (&h.cd) |*c| c.* = @max(0, c.* - dt);
+            spellbook.tick(g, r.e, h);
             h.blink_cd = @max(0, h.blink_cd - dt);
             h.lifeline_cd = @max(0, h.lifeline_cd - dt);
             h.cast_lock = @max(0, h.cast_lock - dt);
@@ -637,7 +599,8 @@ pub const Game = struct {
         const h = g.w.get(e, .hero) orelse return;
         const d = data.hero(kind);
         h.kind = kind;
-        h.kit = .{};
+        h.kit = .{ .dyn = .{ .u = .{ 0, 0, 0, 0, 0, 0, 0, d.ammo_max } } };
+        h.spell = .{};
         h.cast = .{};
         h.cast_lock = 0;
         h.queued = null;

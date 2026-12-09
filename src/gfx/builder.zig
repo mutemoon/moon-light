@@ -16,23 +16,58 @@ pub const Builder = struct {
     /// Dissolve applied to every body drawn through this builder (sight fade-in and ghosts); 0 = solid.
     fade: f32 = 0,
 
-    pub const Look = struct { team: [3]f32 = style.porcelain, flash: f32 = 0, hit: [4]f32 = .{ 0, 0, 0, 0 }, frozen: bool = false, glow: f32 = 0, hue: [3]f32 = style.gold, crack: f32 = 0, lod: u8 = 1, fade: f32 = 0 };
+    pub const Look = struct { team: [3]f32 = style.porcelain, flash: f32 = 0, hit: [4]f32 = .{ 0, 0, 0, 0 }, frozen: bool = false, stasis: bool = false, petrify: bool = false, tint_override: bool = false, tint_alpha: f32 = 1.0, rim_k: f32 = 0, glow: f32 = 0, hue: [3]f32 = style.gold, crack: f32 = 0, lod: u8 = 1, fade: f32 = 0, pal_base: f32 = -1 };
+
+    /// Upload an 8-color sRGB palette into the Bones SSBO (2 Mat4s) and return its base index.
+    pub fn pushPalette(b: Builder, pal: [8][3]f32) f32 {
+        const base = b.s.bones.items.len;
+        const m0: Mat4 = .{ .m = .{
+            pal[0][0], pal[0][1], pal[0][2], 1,
+            pal[1][0], pal[1][1], pal[1][2], 1,
+            pal[2][0], pal[2][1], pal[2][2], 1,
+            pal[3][0], pal[3][1], pal[3][2], 1,
+        } };
+        const m1: Mat4 = .{ .m = .{
+            pal[4][0], pal[4][1], pal[4][2], 1,
+            pal[5][0], pal[5][1], pal[5][2], 1,
+            pal[6][0], pal[6][1], pal[6][2], 1,
+            pal[7][0], pal[7][1], pal[7][2], 1,
+        } };
+        b.s.bones.appendSlice(b.gpa, &.{ m0, m1 }) catch return -1;
+        return @floatFromInt(base);
+    }
 
     pub fn draw(b: Builder, a: Asset, bones: []const Mat4, o: Look) void {
         const base = b.s.bones.items.len;
         b.s.bones.appendSlice(b.gpa, bones) catch return;
+        b.drawAt(a, base, o);
+    }
+
+    pub fn drawAt(b: Builder, a: Asset, base: usize, o: Look) void {
+        const freeze_mode: f32 = if (o.tint_override) (if (o.tint_alpha < 0.999) 10.0 + std.math.clamp(o.tint_alpha, 0, 1) else 4) else if (o.petrify) 3 else if (o.stasis) 2 else if (o.frozen) 1 else 0;
+        const flash_or_rim: f32 = if (o.flash > 0.001) o.flash else if (o.rim_k > 0.001) -o.rim_k else 0;
         b.s.skinned[@as(usize, @backingInt(a)) * 2 + o.lod].append(b.gpa, .{
-            .inst = .{ @floatFromInt(base), o.flash, if (o.frozen) 1 else 0, o.glow },
+            .inst = .{ @floatFromInt(base), flash_or_rim, freeze_mode, o.glow },
             .team = .{ o.team[0], o.team[1], o.team[2], assets.seamFreq(a) },
             .hue = .{ o.hue[0], o.hue[1], o.hue[2], o.crack },
             .hit = o.hit,
-            .fade = @max(o.fade, b.fade),
+            .fade_pal = .{ @max(o.fade, b.fade), o.pal_base },
         }) catch {};
     }
 
     /// Static one-bone asset.
     pub fn prop(b: Builder, a: Asset, m: Mat4, tint: [3]f32) void {
         b.draw(a, &.{m}, .{ .team = tint });
+    }
+
+    /// Static one-bone asset with explicit color tint override & moss suppression.
+    pub fn propTinted(b: Builder, a: Asset, m: Mat4, tint: [3]f32) void {
+        b.draw(a, &.{m}, .{ .team = tint, .tint_override = true });
+    }
+
+    /// Static one-bone asset with emissive self-illumination boost and tint override.
+    pub fn propGlow(b: Builder, a: Asset, m: Mat4, tint: [3]f32, glow: f32) void {
+        b.draw(a, &.{m}, .{ .team = tint, .tint_override = true, .glow = glow, .flash = @min(glow * 0.15, 0.35) });
     }
 
     pub fn decal(b: Builder, p: Vec2, hx: f32, hy: f32, col: [3]f32, a: f32, kind: f32, rot: f32, param: f32) void {

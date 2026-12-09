@@ -34,6 +34,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
         working-directory: web
       - run: zig build gamed -Dtarget=x86_64-linux-musl --prefix zig-out/linux
+      - run: pnpm -C web/server run typecheck && pnpm -C web/site run typecheck
       - run: pnpm -C web/server run build
       - run: SITE_BASE=/moba/ pnpm -C web/site run build
       - run: |
@@ -141,7 +142,8 @@ jobs:
           DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
           DEPLOY_USER: ${{ vars.DEPLOY_USER || 'root' }}
         run: |
-          set -eu
+          set -euo pipefail
+          [ -n "$DEPLOY_SSH_KEY" ] || { echo "::error::DEPLOY_SSH_KEY is empty"; exit 1; }
           build=$(git rev-list --count HEAD)
           out=zig-out/update
           mkdir -p "$out"
@@ -151,7 +153,8 @@ jobs:
           chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
           host="${DEPLOY_USER}@${DEPLOY_HOST}"
-          ssh_opt="ssh -o Compression=no -o ServerAliveInterval=30 -o ServerAliveCountMax=6 -o TCPKeepAlive=yes"
+          ssh_opt="ssh -o Compression=no -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=6 -o TCPKeepAlive=yes"
+          scp_opt="-o Compression=no -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o ServerAliveInterval=30"
 
           upload() {
             src=$1; dst=$2
@@ -168,18 +171,18 @@ jobs:
           export host ssh_opt
 
           if [ -n "$RELEASE_KEY" ]; then
-            printf '%s\n' "$RELEASE_KEY" > /tmp/release.key
+            printf '%s' "$RELEASE_KEY" > /tmp/release.key
             zig build release -- pack dl/client-macos/月境.app macos-aarch64 "$build" /tmp/release.key "$out"
             zig build release -- pack dl/client-windows/moon-moba windows-x86_64 "$build" /tmp/release.key "$out"
             rm -f /tmp/release.key
-            ssh "$host" 'mkdir -p /var/www/moba/update/f /var/www/moba/download && ls -1 /var/www/moba/update/f' | sort > /tmp/remote-f.txt
+            $ssh_opt "$host" 'mkdir -p /var/www/moba/update/f /var/www/moba/download && ls -1 /var/www/moba/update/f' | sort > /tmp/remote-f.txt
             find "$out/f" -maxdepth 1 -type f -printf '%f\n' | sort > /tmp/local-f.txt
             comm -23 /tmp/local-f.txt /tmp/remote-f.txt > /tmp/todo-f.txt
             if [ -s /tmp/todo-f.txt ]; then
               echo "Uploading $(wc -l < /tmp/todo-f.txt) new update blobs in parallel..."
               xargs -P 4 -I{} bash -c 'upload "$1/$2" "/var/www/moba/update/f/$2"' _ "$out/f" {} < /tmp/todo-f.txt
             fi
-            scp -q -o Compression=no "$out/"*.json "$out/"*.json.sig "$host:/var/www/moba/"
+            scp -q $scp_opt "$out/"*.json "$out/"*.json.sig "$host:/var/www/moba/"
           else
             echo "::warning::RELEASE_KEY secret is not set; skipping signed auto-update manifests"
           fi
@@ -190,9 +193,13 @@ jobs:
           p2=$!
           upload dl/client-ios/moon-moba-ios.ipa /var/www/moba/download/moon-moba-ios.ipa.new &
           p3=$!
-          wait $p1 && wait $p2 && wait $p3
+          fail=0
+          wait $p1 || fail=1
+          wait $p2 || fail=1
+          wait $p3 || fail=1
+          [ "$fail" -eq 0 ]
 
-          ssh "$host" 'set -eu; cd /var/www/moba
+          $ssh_opt "$host" 'set -eu; cd /var/www/moba
             mv download/moon-moba-mac.zip.new download/moon-moba-mac.zip
             mv download/moon-moba-windows.zip.new download/moon-moba-windows.zip
             mv download/moon-moba-ios.ipa.new download/moon-moba-ios.ipa
@@ -216,15 +223,17 @@ jobs:
           DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
           DEPLOY_USER: ${{ vars.DEPLOY_USER || 'root' }}
         run: |
-          set -eu
+          set -euo pipefail
+          [ -n "$DEPLOY_SSH_KEY" ] || { echo "::error::DEPLOY_SSH_KEY is empty"; exit 1; }
           mkdir -p ~/.ssh
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
           host="${DEPLOY_USER}@${DEPLOY_HOST}"
+          ssh_opt="-o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o ServerAliveInterval=30"
 
           # 1. Deploy control plane (moba-server)
-          tar czf - -C bundle/control server.mjs argon2.wasm migrations | ssh "$host" 'set -eu
+          tar czf - -C bundle/control server.mjs argon2.wasm migrations | ssh $ssh_opt "$host" 'set -eu
             mkdir -p /opt/moba-server/dist /opt/moba-server/migrations /var/lib/moba-server
             cd /opt/moba-server
             rm -rf dist/server.mjs dist/argon2.wasm migrations
@@ -241,21 +250,21 @@ jobs:
             exit 1'
 
           # 2. Deploy website + nginx snippet
-          tar czf - -C bundle/site . | ssh "$host" 'set -eu
+          tar czf - -C bundle/site . | ssh $ssh_opt "$host" 'set -eu
             mkdir -p /var/www/moba/update/f /var/www/moba/download /var/www/moba/site.new
             tar xzf - -C /var/www/moba/site.new && chmod -R a+rX /var/www/moba
             rm -rf /var/www/moba/site.old; [ ! -d /var/www/moba/site ] || mv /var/www/moba/site /var/www/moba/site.old
             mv /var/www/moba/site.new /var/www/moba/site'
-          scp -q bundle/nginx-moba.conf "$host:/etc/nginx/moba.inc.new"
-          ssh "$host" 'set -eu
+          scp -q $ssh_opt bundle/nginx-moba.conf "$host:/etc/nginx/moba.inc.new"
+          ssh $ssh_opt "$host" 'set -eu
             [ ! -f /etc/nginx/moba.inc ] || cp -p /etc/nginx/moba.inc /root/moba.inc.before
             mv /etc/nginx/moba.inc.new /etc/nginx/moba.inc
             if nginx -t 2>/tmp/nginx-test; then systemctl reload nginx; else
               cat /tmp/nginx-test; cp -p /root/moba.inc.before /etc/nginx/moba.inc; exit 1; fi'
 
           # 3. Deploy dedicated game server (moba-gamed, gzip-compressed over wire)
-          scp -q bundle/gamed.service "$host:/tmp/gamed.service"
-          gzip -c bundle/moba-gamed | ssh "$host" 'set -eu
+          scp -q $ssh_opt bundle/gamed.service "$host:/tmp/gamed.service"
+          gzip -c bundle/moba-gamed | ssh $ssh_opt "$host" 'set -eu
             gunzip > /opt/moba-gamed/moba-gamed.new
             chmod 755 /opt/moba-gamed/moba-gamed.new
             mv /opt/moba-gamed/moba-gamed.new /opt/moba-gamed/moba-gamed

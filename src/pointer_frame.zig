@@ -8,6 +8,7 @@ const math = @import("math");
 const c = @import("c");
 const std = @import("std");
 const view_state = @import("view_state.zig");
+const cursor_win = @import("cursor.zig");
 const Vec2 = math.Vec2;
 const Game = game.Game;
 
@@ -32,7 +33,12 @@ pub fn run(a: *App, cam: *view.Camera, hover_t: game.Entity, cursor: math.Vec2, 
     const held = c.glfwGetMouseButton(w, c.GLFW_MOUSE_BUTTON_LEFT) == c.GLFW_PRESS or c.glfwGetMouseButton(w, c.GLFW_MOUSE_BUTTON_RIGHT) == c.GLFW_PRESS;
     a.pointer.update(dt, held);
     a.pointer_kind = pointer.choose(hv);
-    pointer.draw(ui, &a.pointer, a.pointer_kind, ui.mx, ui.my, pointer.edgeAngle(hv.edge_x, hv.edge_y));
+    if (a.fake_mouse == null) {
+        cursor_win.set(w, a.pointer_kind, hv.edge_x, hv.edge_y);
+        pointer.drawRipple(ui, &a.pointer);
+    } else {
+        pointer.draw(ui, &a.pointer, a.pointer_kind, ui.mx, ui.my, pointer.edgeAngle(hv.edge_x, hv.edge_y));
+    }
 }
 
 /// Enemy under the cursor, with generous hit areas.

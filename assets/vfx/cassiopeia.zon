@@ -1,0 +1,160 @@
+.{
+    .primary = .emerald,
+    .accent = .amethyst,
+    .textures = .{
+        .{ .name = "noxious_burst", .toon = true, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 9, .long = 0.92, .short = 0.46, .width = 0.085, .core = 0.34, .ring = 0.78, .jag = 0.30 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.3, .width = 0.44, .hole = 0.14, .fibres = 16 } }, .op = .add, .weight = 0.54 },
+        } },
+        .{ .name = "q_tele_ring", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.06, .breaks = 0.22, .ticks = 9, .tick_len = 0.14, .inner = 0.45 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 4, .tight = 2.6, .width = 0.40, .hole = 0.20, .fibres = 14 } }, .op = .add, .weight = 0.62 },
+        } },
+        .{ .name = "miasma_pool", .layers = .{
+            .{ .prim = .{ .glow = .{ .power = 0.68, .breakup = 0.52, .wisps = 8, .squash = 1.0 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 1.6, .width = 0.54, .hole = 0.08, .fibres = 12 } }, .op = .add, .weight = 0.55 },
+        } },
+        .{ .name = "miasma_bolt", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.36, .head = 0.22, .tail = 1.5, .fibres = 10, .ragged = 0.32 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.0, .breakup = 0.30, .wisps = 5, .squash = 1.0 } }, .op = .add, .weight = 0.50 },
+        } },
+        .{ .name = "twin_fang", .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.46, .head = 0.16, .tail = 1.3, .fibres = 10, .ragged = 0.16, .split = 1.0 } } },
+            .{ .prim = .{ .claw_slash = .{ .claws = 2, .curve = 0.06, .gap = 0.34, .len = 0.92 } }, .op = .max, .weight = 0.85 },
+        } },
+        .{ .name = "gaze_ray", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.44, .head = 0.12, .tail = 0.24, .fibres = 14, .ragged = 0.18, .split = 0.12 } } },
+            .{ .prim = .{ .bolt_zig = .{ .jags = 4, .amp = 0.14, .width = 0.048, .forks = 2, .tile_x = true } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "gaze_wave", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .sound_wave = .{ .arcs = 5, .span = 1.32, .freq = 6.0, .thick = 0.052 } } },
+            .{ .prim = .{ .veil = .{ .cells = 3, .crack_w = 0.036, .streaks = 14, .base = 0.72, .film = 0.26 } }, .op = .add, .weight = 0.54 },
+        } },
+        .{ .name = "stone_petrify", .toon = true, .layers = .{
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.5, .width = 0.46, .hole = 0.20, .fibres = 14 } } },
+            .{ .prim = .{ .crack = .{ .scale = 5.4, .radial = 9, .web = 0.66, .width = 0.028, .reach = 0.96 } }, .op = .add, .weight = 0.72 },
+        } },
+        .{ .name = "venom_cloud", .grid = 4, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.36, .warp = 0.68, .lumps = 3.2, .thin = 0.72, .rise = 0.18 } } },
+        } },
+        .{ .name = "fang_splinter", .grid = 2, .variants = true, .toon = true, .layers = .{
+            .{ .prim = .{ .shard = .{ .sides = 4, .sharp = 0.94, .chip = 0.25, .long = 1.65 } } },
+        } },
+        .{ .name = "serpent_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 5, .ny = 4, .sharp = 2.0, .width = 0.068 } } },
+        } },
+        .{ .name = "fang_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.02, .thick = 0.28, .teeth = 0.26, .fibres = 12 } } },
+            .{ .prim = .{ .crack = .{ .scale = 4.2, .radial = 5, .web = 0.50 } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "heal_swirl", .toon = true, .layers = .{
+            .{ .prim = .{ .wind_spiral = .{ .arms = 4, .tight = 2.6, .blades = 3, .gap = 0.22 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.86, .w = 0.050, .breaks = 0.22, .ticks = 8, .tick_len = 0.10 } }, .op = .max, .weight = 0.75 },
+        } },
+    },
+    .signature = .{},
+    .live_vfx = .{
+        // Q hit hero speed rush wisps
+        .{ .when_buff = .ms, .pt = .ground, .up = 0.35, .r = 0.65, .tex = "venom_cloud", .pal = .emerald, .pal2 = .aqua, .a = 0.52, .k = 1.15, .emit_pk = .smoke, .emit_rate = 12, .emit_size = 0.24, .emit_speed = 1.6, .emit_up = 0.7, .add = 0.3 },
+        // Poisoned enemies (Q / W) lingering toxic smoke wisps (deep violet -> shadow, no grey-white RGB mixing)
+        .{ .on_marked_enemies = true, .when_buff = .burn, .pt = .chest, .up = 0.14, .r = 0.55, .tex = "venom_cloud", .pal = .violet, .pal2 = .amethyst, .a = 0.54, .k = 0.92, .emit_pk = .smoke, .emit_rate = 7, .emit_size = 0.18, .emit_speed = 0.7, .emit_up = 0.9, .add = 0 },
+        // R petrified (stunned) enemies: solid pale-grey stone + pose freeze + tight overhead stone-violet swirl
+        .{ .on_marked_enemies = true, .when_buff = .stun, .freeze_pose = true, .stone_tint = 1.0, .pt = .skull, .up = 0.24, .r = 0.32, .tex = "stone_petrify", .pal = .violet, .pal2 = .steel, .spin = 3.2, .a = 0.90, .k = 1.10, .toon = true },
+    },
+    .skills = .{
+        // Q: 瘟毒爆炸 (Noxious Blast) — 0.4s glowing emerald starburst ground telegraph -> vivid emerald toxic gas eruption
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .grip, .r = 0.40, .dur = 0.25, .tex = "noxious_burst", .col = .a, .pal2 = .spectral, .a = 0.80, .k = 1.12, .toon = true },
+                .{ .what = .halo, .pt = .grip, .r = 0.54, .dur = 0.24, .col = .a, .k = 1.08 },
+            },
+            .release = .{},
+            .area = .{
+                .{ .when_variant = 1, .what = .stamp, .r = 0.0, .r_mul = 0.94, .dur = 0.42, .tex = "q_tele_ring", .col = .a, .pal2 = .spectral, .a = 0.86, .k = 1.18, .spin = 2.8, .toon = true, .ramp = .bloom },
+                .{ .when_variant = 1, .what = .stamp, .r = 0.0, .r_mul = 0.96, .dur = 0.42, .tex = "noxious_burst", .col = .a, .pal2 = .spectral, .a = 0.80, .k = 1.15, .spin = -1.6, .toon = true, .ramp = .bloom },
+                .{ .when_variant = 0, .what = .stamp, .dk = .disc, .r = 0.0, .r_mul = 0.94, .dur = 0.56, .col = .d, .a = 0.36, .add = 0, .height = 0.05 },
+                .{ .when_variant = 0, .what = .stamp, .r = 0.0, .r_mul = 1.04, .dur = 0.52, .tex = "noxious_burst", .col = .a, .pal2 = .spectral, .a = 0.92, .k = 1.24, .toon = true, .ramp = .strike },
+                .{ .when_variant = 0, .what = .stamp, .r = 0.0, .r_mul = 1.02, .dur = 0.68, .tex = "venom_cloud", .col = .a, .pal2 = .spectral, .a = 0.78, .k = 1.12, .spin = 1.4, .height = 0.08, .ramp = .smoke },
+                .{ .when_variant = 0, .what = .shock, .at = 0.01, .r = 0.0, .r_mul = 1.06, .dur = 0.34, .col = .a, .k = 1.18, .a = 0.88 },
+                .{ .when_variant = 0, .what = .flash, .pt = .ground, .up = 0.32, .r = 0.95, .dur = 0.15, .col = .a, .pal2 = .spectral, .k = 1.15, .a = 0.84 },
+                .{ .when_variant = 0, .what = .emit, .at = 0.01, .pk = .smoke, .radial = true, .count = 16, .ring_r = 0.0, .ring_r_mul = 0.48, .speed = .{ 1.0, 2.4 }, .up_vel = 1.8, .jitter = 0.40, .life = .{ 0.45, 0.75 }, .s0 = 0.44, .s1 = 0.82, .add = 0.32, .tex = "venom_cloud", .col = .a, .pal2 = .spectral, .a = 0.86, .k = 1.16, .ramp = .smoke },
+                .{ .when_variant = 0, .what = .emit, .at = 0.03, .pk = .smoke, .count = 10, .speed = .{ 0.4, 1.2 }, .up_vel = 2.2, .jitter = 0.52, .life = .{ 0.42, 0.72 }, .s0 = 0.38, .s1 = 0.74, .add = 0.22, .tex = "venom_cloud", .pal = .spectral, .col2 = .a, .a = 0.80, .k = 1.12, .ramp = .smoke },
+                .{ .when_variant = 0, .what = .light, .pt = .ground, .up = 0.8, .r = 4.6, .dur = 0.36, .col = .a, .k = 1.15 },
+            },
+            .on_hit = .{
+                .{ .what = .emit, .pk = .smoke, .pt = .chest, .count = 3, .speed = .{ 0.4, 1.1 }, .up_vel = 1.1, .jitter = 0.22, .life = .{ 0.22, 0.38 }, .s0 = 0.22, .s1 = 0.42, .add = 0.2, .tex = "venom_cloud", .col = .a, .pal2 = .spectral, .a = 0.65, .k = 1.05, .ramp = .smoke },
+            },
+        },
+        // W: 剧毒迷雾 (Miasma) — 5 arcing violet-magenta bolts -> 5 pool landing splashes -> wide curved dark-purple fog bank
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .head, .r = 0.40, .dur = 0.24, .tex = "miasma_bolt", .pal = .violet, .pal2 = .magenta, .a = 0.84, .k = 1.15, .toon = true },
+            },
+            .release = .{},
+            .proj = .{ .tex = "miasma_bolt", .mask = "serpent_mask", .shell_kind = .flat_quad, .follow_arc = true, .fly_h = 0.92, .r = 0.54, .h = 0.20, .spin = 0, .ink = false, .toon = true, .distort = true, .pal = .violet, .pal2 = .magenta, .k = 1.24, .a = 0.94, .trail_w = 0.16, .trail_l = 2.2, .emit_pk = .smoke, .emit_tex = "venom_cloud" },
+            .field = .{ .tex = "miasma_pool", .mask = "serpent_mask", .shell_kind = null, .ground_tex = "miasma_pool", .ground_a = 0.78, .ground_add = 0.20, .ground_pal = .violet, .h = 0.45, .spin = 0.25, .scroll = .{ 0.55, 0.22 }, .mscale = 1.3, .ink = false, .toon = false, .distort = true, .pal = .violet, .pal2 = .amethyst, .k = 1.05, .ink_ground = false, .perimeter_ring = false, .emit_tex = "venom_cloud", .emit_add = 0.14, .emit_size = 0.54, .emit_pal = .violet },
+            .area = .{
+                .{ .when_variant = 1, .what = .stamp, .r = 0.0, .r_mul = 0.92, .dur = 0.42, .tex = "miasma_pool", .pal = .violet, .pal2 = .amethyst, .a = 0.80, .add = 0.16, .k = 1.02, .ramp = .smoke },
+                .{ .when_variant = 1, .what = .emit, .pk = .smoke, .count = 5, .speed = .{ 0.5, 1.5 }, .up_vel = 1.0, .jitter = 0.42, .life = .{ 0.35, 0.65 }, .s0 = 0.36, .s1 = 0.68, .add = 0.14, .tex = "venom_cloud", .pal = .violet, .pal2 = .amethyst, .a = 0.82, .k = 1.02, .ramp = .smoke },
+                .{ .when_variant = 0, .what = .emit, .pk = .smoke, .radial = true, .count = 14, .ring_r = 1.2, .speed = .{ 0.8, 2.2 }, .up_vel = 0.9, .jitter = 0.80, .life = .{ 0.40, 0.70 }, .s0 = 0.44, .s1 = 0.82, .add = 0.14, .tex = "venom_cloud", .pal = .violet, .pal2 = .amethyst, .a = 0.84, .k = 1.02, .ramp = .smoke },
+                .{ .when_variant = 0, .what = .light, .pt = .ground, .up = 0.6, .r = 4.6, .dur = 0.38, .pal = .violet, .k = 0.95 },
+            },
+            .on_hit = .{
+                .{ .what = .emit, .pk = .smoke, .pt = .chest, .count = 2, .speed = .{ 0.3, 0.8 }, .up_vel = 0.9, .jitter = 0.18, .life = .{ 0.20, 0.34 }, .s0 = 0.16, .s1 = 0.30, .add = 0, .tex = "venom_cloud", .pal = .violet, .pal2 = .amethyst, .a = 0.42, .k = 0.90, .ramp = .smoke },
+            },
+        },
+        // E: 双生毒牙 (Twin Fang) — fast emerald twin-fang bolt (empowered brighter vs poisoned) -> chest burst + poisoned heal swirl
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .head, .fwd = 0.2, .r = 0.40, .dur = 0.12, .col = .a, .a = 0.80, .k = 1.12 },
+            },
+            .release = .{},
+            .proj = .{ .tex = "twin_fang", .mask = "serpent_mask", .shell_kind = .flat_quad, .fly_h = 1.08, .r = 0.96, .h = 0.46, .spin = 0, .ink = false, .toon = true, .distort = true, .col = .a, .pal2 = .aqua, .k = 1.18, .a = 0.94, .trail_w = 0.20, .trail_l = 2.6 },
+            .proj_variants = .{
+                .{ .tex = "twin_fang", .mask = "serpent_mask", .shell_kind = .flat_quad, .fly_h = 1.10, .r = 1.10, .h = 0.52, .spin = 0, .ink = false, .toon = true, .distort = true, .col = .a, .pal2 = .aqua, .k = 1.38, .a = 0.96, .trail_w = 0.26, .trail_l = 3.0 },
+            },
+            .area = .{
+                .{ .when_variant = 1, .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 0.64, .h = 0.28, .tilt = 0.20, .dur = 0.36, .tex = "heal_swirl", .pal = .emerald, .pal2 = .aqua, .k = 1.16, .a = 0.76, .spin = 4.6, .ramp = .strike },
+                .{ .when_variant = 1, .what = .halo, .pt = .chest, .r = 0.76, .dur = 0.30, .pal = .emerald, .k = 1.12 },
+                .{ .when_variant = 1, .what = .emit, .pk = .glow, .pt = .ground, .up = 0.3, .radial = true, .count = 8, .ring_r = 0.40, .speed = .{ 0.3, 0.8 }, .up_vel = 2.4, .s0 = 0.22, .s1 = 0.10, .tex = "heal_swirl", .pal = .emerald, .pal2 = .aqua, .k = 1.18, .a = 0.80 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.82, .dur = 0.20, .tex = "fang_hit", .col = .a, .pal2 = .aqua, .a = 0.90, .k = 1.20, .toon = true, .ramp = .strike },
+                .{ .what = .flash, .pt = .chest, .r = 0.52, .dur = 0.14, .col = .a, .k = 1.15, .a = 0.80 },
+                .{ .what = .emit, .at = 0.01, .pk = .sliver, .pt = .chest, .radial = true, .count = 7, .speed = .{ 2.2, 4.6 }, .up_vel = 1.0, .grav = 3.2, .jitter = 0.18, .s0 = 0.14, .s1 = 0.04, .tex = "fang_splinter", .col = .a, .pal2 = .aqua, .a = 0.86, .k = 1.18 },
+            },
+        },
+        // R: 石化凝视 (Petrifying Gaze) — 0.5s eye-charge + cone telegraph -> 8.5m luminous emerald eye rays & crisp cone + stone shatter on expiry
+        .{
+            .cast = .{
+                .{ .what = .sprite, .pt = .head, .fwd = 0.18, .r = 0.36, .dur = 0.50, .tex = "noxious_burst", .col = .a, .pal2 = .spectral, .a = 0.84, .k = 1.15, .toon = true, .spin = 3.2 },
+                .{ .what = .halo, .pt = .head, .r = 0.50, .dur = 0.48, .col = .a, .k = 1.12 },
+                .{ .what = .light, .pt = .head, .fwd = 0.4, .r = 3.2, .dur = 0.48, .col = .a, .k = 1.10 },
+            },
+            .release = .{},
+            .area = .{
+                .{ .when_variant = 0, .what = .flash, .pt = .head, .fwd = 0.30, .r = 0.58, .dur = 0.14, .col = .a, .pal2 = .spectral, .k = 1.18, .a = 0.88 },
+                .{ .when_variant = 0, .what = .beam_fx, .pt = .head, .r = 0.56, .h = 0, .h_mul = 1.0, .dur = 0.30, .tex = "gaze_ray", .mask = "serpent_mask", .flow = 1.6, .scroll = .{ 2.4, 0.2 }, .mscale = 1.4, .distort = true, .toon = true, .col = .a, .pal2 = .spectral, .k = 1.10, .count = 0, .ground_strip = false, .no_white_core = true, .shake = 0.30 },
+                .{ .when_variant = 0, .what = .beam_fx, .pt = .head, .rot_rel = 0.25, .r = 0.44, .h = 0, .h_mul = 1.0, .dur = 0.28, .tex = "gaze_ray", .mask = "serpent_mask", .flow = 1.6, .scroll = .{ 2.4, 0.2 }, .mscale = 1.4, .distort = true, .toon = true, .col = .a, .pal2 = .spectral, .k = 1.05, .count = 0, .ground_strip = false, .no_white_core = true },
+                .{ .when_variant = 0, .what = .beam_fx, .pt = .head, .rot_rel = -0.25, .r = 0.44, .h = 0, .h_mul = 1.0, .dur = 0.28, .tex = "gaze_ray", .mask = "serpent_mask", .flow = 1.6, .scroll = .{ 2.4, 0.2 }, .mscale = 1.4, .distort = true, .toon = true, .col = .a, .pal2 = .spectral, .k = 1.05, .count = 0, .ground_strip = false, .no_white_core = true },
+                .{ .when_variant = 0, .what = .beam_fx, .pt = .head, .rot_rel = 0.52, .r = 0.38, .h = 0, .h_mul = 1.0, .dur = 0.26, .tex = "gaze_ray", .mask = "serpent_mask", .flow = 1.6, .scroll = .{ 2.4, 0.2 }, .mscale = 1.4, .distort = true, .toon = true, .col = .a, .pal2 = .spectral, .k = 1.00, .count = 0, .ground_strip = false, .no_white_core = true },
+                .{ .when_variant = 0, .what = .beam_fx, .pt = .head, .rot_rel = -0.52, .r = 0.38, .h = 0, .h_mul = 1.0, .dur = 0.26, .tex = "gaze_ray", .mask = "serpent_mask", .flow = 1.6, .scroll = .{ 2.4, 0.2 }, .mscale = 1.4, .distort = true, .toon = true, .col = .a, .pal2 = .spectral, .k = 1.00, .count = 0, .ground_strip = false, .no_white_core = true },
+                .{ .when_variant = 0, .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 0.0, .r_mul = 0.98, .h = 0.92, .half = 0.70, .dur = 0.34, .tex = "gaze_wave", .mask = "serpent_mask", .distort = true, .ink = false, .toon = true, .col = .a, .pal2 = .spectral, .a = 0.86, .k = 1.15, .ramp = .strike },
+                .{ .when_variant = 0, .what = .arc, .r = 0.0, .r_mul = 1.0, .half = 0.70, .dur = 0.40, .col = .a, .pal2 = .spectral, .k = 1.18, .a = 0.88, .height = 0.14 },
+                .{ .when_variant = 0, .what = .stamp, .dk = .strip, .r = 4.25, .h = 0.08, .fwd = 3.25, .right = 2.74, .rot_rel = -0.70, .dur = 0.38, .col = .a, .pal2 = .spectral, .k = 1.15, .a = 0.82, .height = 0.12, .ramp = .strike },
+                .{ .when_variant = 0, .what = .stamp, .dk = .strip, .r = 4.25, .h = 0.08, .fwd = 3.25, .right = -2.74, .rot_rel = 0.70, .dur = 0.38, .col = .a, .pal2 = .spectral, .k = 1.15, .a = 0.82, .height = 0.12, .ramp = .strike },
+                .{ .when_variant = 0, .what = .stamp, .dk = .cone, .r = 0.0, .r_mul = 1.0, .half = 0.70, .dur = 0.38, .col = .a, .pal2 = .amethyst, .k = 1.00, .a = 0.44, .height = 0.08, .ramp = .strike },
+                .{ .when_variant = 0, .what = .emit, .at = 0.02, .pk = .glow, .fwd = 3.4, .spread = 0.70, .count = 12, .speed = .{ 3.0, 6.5 }, .up_vel = 1.2, .s0 = 0.26, .s1 = 0.08, .tex = "gaze_wave", .col = .a, .pal2 = .spectral, .k = 1.12, .a = 0.72 },
+                .{ .when_variant = 0, .what = .light, .pt = .ground, .fwd = 3.5, .up = 1.2, .r = 8.5, .dur = 0.38, .col = .a, .k = 1.12 },
+                .{ .when_variant = 1, .what = .emit, .pk = .sliver, .pt = .ground, .up = 0.95, .radial = true, .count = 14, .speed = .{ 2.4, 5.8 }, .up_vel = 2.6, .grav = 6.5, .s0 = 0.28, .s1 = 0.08, .tex = "fang_splinter", .pal = .steel, .pal2 = .moon, .k = 1.15, .a = 0.92 },
+                .{ .when_variant = 1, .what = .emit, .pk = .smoke, .pt = .ground, .up = 0.90, .radial = true, .count = 8, .speed = .{ 0.8, 2.2 }, .up_vel = 1.3, .s0 = 0.36, .s1 = 0.68, .add = 0, .tex = "venom_cloud", .pal = .steel, .pal2 = .amethyst, .k = 0.95, .a = 0.78, .ramp = .smoke },
+                .{ .when_variant = 1, .what = .shock, .pt = .ground, .r = 1.5, .dur = 0.26, .pal = .moon, .k = 1.12, .a = 0.75 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.85, .dur = 0.22, .tex = "stone_petrify", .pal = .steel, .pal2 = .violet, .a = 0.86, .k = 1.10, .toon = true },
+                .{ .what = .emit, .at = 0.02, .pk = .sliver, .pt = .chest, .radial = true, .count = 7, .speed = .{ 2.0, 4.4 }, .up_vel = 1.5, .grav = 4.5, .s0 = 0.16, .s1 = 0.05, .tex = "fang_splinter", .pal = .steel, .pal2 = .moon, .k = 1.05, .a = 0.78 },
+            },
+        },
+    },
+    .hit = .{ .tex = "venom_cloud", .slash_tex = "twin_fang", .scale = 0.55, .k = 0.75, .toon = false, .col = .a },
+}

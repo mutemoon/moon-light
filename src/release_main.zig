@@ -2,6 +2,7 @@
 //!   release keygen KEYFILE                          new signing key; prints the public half for deploy/release.pub
 //!   release pack ROOT PLATFORM BUILD KEYFILE OUT    OUT/f/<sha256>.gz for every file of ROOT, and the signed list
 const std = @import("std");
+const builtin = @import("builtin");
 const update = @import("update.zig");
 const Ed25519 = std.crypto.sign.Ed25519;
 const Dir = std.Io.Dir;
@@ -9,7 +10,7 @@ const Dir = std.Io.Dir;
 pub fn main(init: std.process.Init) !void {
     const io = init.io;
     const arena = init.arena.allocator();
-    var it = init.minimal.args.iterate();
+    var it = try init.minimal.args.iterateAllocator(arena);
     _ = it.next();
     const cmd = it.next() orelse return error.Usage;
     if (std.mem.eql(u8, cmd, "keygen")) {
@@ -18,7 +19,8 @@ pub fn main(init: std.process.Init) !void {
         try io.randomSecure(&seed);
         const hex = std.fmt.bytesToHex(seed, .lower);
         // Never overwrites: losing the old key would strand every installed game.
-        var file = try Dir.cwd().createFile(io, path, .{ .exclusive = true, .permissions = .fromMode(0o600) });
+        const perms: std.Io.File.Permissions = if (builtin.os.tag == .windows) .default_file else .fromMode(0o600);
+        var file = try Dir.cwd().createFile(io, path, .{ .exclusive = true, .permissions = perms });
         defer file.close(io);
         try file.writeStreamingAll(io, &hex);
         const pair = try Ed25519.KeyPair.generateDeterministic(seed);
@@ -33,8 +35,9 @@ pub fn main(init: std.process.Init) !void {
     const build = try std.fmt.parseInt(u32, it.next() orelse return error.Usage, 10);
     const key_path = it.next() orelse return error.Usage;
     const out_path = it.next() orelse return error.Usage;
-    var hex: [64]u8 = undefined;
-    const got = try Dir.cwd().readFile(io, key_path, &hex);
+    var raw_buf: [128]u8 = undefined;
+    const raw = try Dir.cwd().readFile(io, key_path, &raw_buf);
+    const got = std.mem.trim(u8, raw, " \t\r\n");
     if (got.len != 64) return error.BadKey;
     var seed: [32]u8 = undefined;
     _ = try std.fmt.hexToBytes(&seed, got);

@@ -18,6 +18,7 @@ const bar = @import("bar.zig");
 const shop_ui = @import("shop_ui.zig");
 const stats_ui = @import("stats_ui.zig");
 const hud_kits = @import("hud_kits.zig");
+const hero_select = @import("hero_select.zig");
 const is_ios = @import("platform.zig").is_ios;
 const white = ui.rgba(style.ui.text, 1);
 const dim = ui.rgba(style.ui.dim, 1);
@@ -82,7 +83,7 @@ pub const Hud = struct {
                 const top = if (kill_p) |kp| (if (kp.dist(x.p) < 1) unitTop(kill_kind) else 1.6) else 1.6;
                 h.float(.gold, x.p, top, gold_c, 18, "+{d:.0}", .{x.amount});
             },
-            .heal, .cast, .release, .cancel, .area, .shot, .kit, .flash, .ward => {},
+            .heal, .cast, .release, .cancel, .area, .shot, .kit, .flash, .ward, .proj_interact, .form_swap, .morph => {},
             .objective => |o| {
                 const nm = if (o.kind == .baron) "月渊巨像" else "潮汐灵龙";
                 if (o.spawn) h.say("{s}已降临河道！", .{nm}) else h.say("{s}击杀了{s}！", .{ if (o.team == h.side) "我方" else "敌方", nm });
@@ -245,7 +246,7 @@ pub const Hud = struct {
                     const sw = u.snap(w * sl.shield.cur);
                     bar.shield(u, .{ .x = sx, .y = y, .w = sw, .h = u.snap(6) }, a, false);
                 }
-                bar.meter(u, .{ .x = x - px_s, .y = y + u.snap(8), .w = w + 2 * px_s, .h = u.snap(4) }, &sl.mp, blue, a, false, .head, 0);
+                bar.meter(u, .{ .x = x - px_s, .y = y + u.snap(8), .w = w + 2 * px_s, .h = u.snap(4) }, &sl.mp, hud_kits.resourceColor(data.hero(hr.kind).resource), a, false, .head, 0);
                 if (hr.recall > 0) u.shadowed(u.snap(sp.x), y - u.snap(14), 12, .center, ui.rgba(style.moon, a), "回城 {d:.1}", .{game.recall_time - hr.recall});
             } else {
                 const w = u.snap(switch (un.kind) { .tower, .core, .barracks => 110, .siege => 52, else => 40 });
@@ -475,25 +476,39 @@ pub const Hud = struct {
         u.bar(.{ .x = pr.x + 2, .y = pr.y + pr.h - 4, .w = pr.w - 4, .h = 3 }, p_frac, ui.rgba(d.color, 1));
         const p_tip = u.hover(pr);
 
+        // Status pills (morph / form / stolen R / channel / buffs / CCs).
+        hud_kits.drawStatusBar(u, g, e, x, y);
+
         // Abilities.
         const keys = [_][]const u8{ "Q", "W", "E", "R" };
         var tip: ?usize = null;
         for (0..4) |i| {
-            const a = &d.abilities[i];
+            const sp = game.spellbook.resolveSlot(hero, @intCast(i));
+            const a = sp.def;
             const s: f32 = if (i == 3) 50 else 44; // the ultimate is one size up
             const r: Rect = .{ .x = x + 262 + @as(f32, @floatFromInt(i)) * 48 + @as(f32, if (i == 3) 2 else 0), .y = y + 61 - s, .w = s, .h = s };
-            const rank = hero.rank[i];
+            const rank = sp.rank;
             const can = game.abilities.ready(hero, @intCast(i));
             const lv = game.abilities.canLevel(hero, @intCast(i));
             const lit: f32 = if (rank == 0) 0.12 else if (can) 1 else 0.45;
-            u.icon(r, 4, icons.ability(a.style), a.color, lit, if (can) leaf_c else rim_lo);
+            const brd = if (sp.is_override) ui.rgba(style.gold, 1) else if (can) leaf_c else rim_lo;
+            u.icon(r, 4, icons.ability(a.style), a.color, lit, brd);
             if (hero.cd[i] > 0) {
-                u.sweep(r, 4, hero.cd[i] / hero.cd_max[i]);
+                u.sweep(r, 4, hero.cd[i] / @max(hero.cd_max[i], 0.01));
                 if (hero.cd[i] < 10) u.shadowed(r.x + s / 2, r.y + s / 2, 20, .center, white, "{d:.1}", .{hero.cd[i]}) else u.shadowed(r.x + s / 2, r.y + s / 2, 20, .center, white, "{d:.0}", .{hero.cd[i]});
             }
+            if (sp.is_override) {
+                const dur = if (hero.spell.overrides[i].expire_t > 0) std.math.clamp(hero.spell.overrides[i].expire_t / 90.0, 0, 1) else 1;
+                u.bar(.{ .x = r.x + 2, .y = r.y + 1, .w = s - 4, .h = 3 }, dur, ui.rgba(style.gold, 1));
+            }
             u.shadowed(r.x + 4, r.y + 8, 11, .left, white, "{s}", .{keys[i]});
+            const ch = hero.spell.charges[i];
+            if (ch.max > 1) {
+                u.round(.{ .x = r.x + s - 16, .y = r.y + 2, .w = 14, .h = 13 }, 3, slot_bg, brd, 1);
+                u.print(r.x + s - 9, r.y + 8.5, 10, .center, if (ch.charges > 0) white else dim, "{d}", .{ch.charges});
+            }
             for (0..game.abilities.maxRank(@intCast(i))) |j| {
-                u.rect(.{ .x = r.x + 4 + @as(f32, @floatFromInt(j)) * 8.2, .y = r.y + s - 5, .w = 6, .h = 3 }, if (j < rank) leaf_c else slot_bg);
+                u.rect(.{ .x = r.x + 4 + @as(f32, @floatFromInt(j)) * 8.2, .y = r.y + s - 5, .w = 6, .h = 3 }, if (j < hero.rank[i]) leaf_c else slot_bg);
             }
             if (lv) {
                 const b: Rect = .{ .x = r.x + s / 2 - 12, .y = y - 24, .w = 24, .h = 20 };
@@ -527,8 +542,8 @@ pub const Hud = struct {
         if (hp.shield > 0) u.print(hb.x + hb.w - 6, hb.y + 9, 11, .right, white, "+{d:.0}", .{hp.shield});
         u.shadowed(hb.x + hb.w / 2, hb.y + 9, 12, .center, white, "{d:.0} / {d:.0}", .{ hp.hp, hp.max });
         const mb: Rect = .{ .x = x + 220, .y = y + 84, .w = 280, .h = 15 };
-        bar.meter(u, mb, &h.store.slot(g.player).mp, blue, 1, false, .mp, 0);
-        if (st.mp > 0) u.shadowed(mb.x + mb.w / 2, mb.y + 7.5, 11, .center, white, "{d:.0} / {d:.0}", .{ hero.mp, st.mp }) else u.shadowed(mb.x + mb.w / 2, mb.y + 7.5, 11, .center, white, "无消耗", .{});
+        bar.meter(u, mb, &h.store.slot(g.player).mp, hud_kits.resourceColor(d.resource), 1, false, .mp, 0);
+        if (st.mp > 0) u.shadowed(mb.x + mb.w / 2, mb.y + 7.5, 11, .center, white, "{d:.0} / {d:.0} {s}", .{ hero.mp, st.mp, hud_kits.resourceLabel(d.resource) }) else u.shadowed(mb.x + mb.w / 2, mb.y + 7.5, 11, .center, white, "{s}", .{hud_kits.resourceLabel(d.resource)});
 
         // Inventory + gold.
         const buffs = g.w.get(e, .buffs).?;
@@ -562,15 +577,21 @@ pub const Hud = struct {
         if (u.button(gb)) h.shop_open = !h.shop_open;
 
         if (tip) |i| {
-            const a = &d.abilities[i];
-            const rank = @max(1, hero.rank[i]);
+            const sp = game.spellbook.resolveSlot(hero, @intCast(i));
+            const a = sp.def;
+            const rank = @max(1, sp.rank);
             const w = @max(300, u.textWidth(13, a.desc) + 24);
-            const r: Rect = .{ .x = u.w / 2 - w / 2, .y = y - 100, .w = w, .h = 88 };
+            const r: Rect = .{ .x = u.w / 2 - w / 2, .y = y - 104, .w = w, .h = 88 };
             u.panel(r);
-            u.print(r.x + 12, r.y + 18, 16, .left, leaf_c, "{s}", .{a.name});
-            u.print(r.x + w - 12, r.y + 18, 12, .right, dim, "{d:.0} 法力 · {d:.1} 秒", .{ a.mana, a.cooldown(rank, st.*) });
+            if (sp.is_override) {
+                u.print(r.x + 12, r.y + 18, 16, .left, ui.rgba(style.gold, 1), "{s}（窃自 {s}）", .{ a.name, data.hero(sp.owner_kind).name });
+            } else {
+                u.print(r.x + 12, r.y + 18, 16, .left, leaf_c, "{s}", .{a.name});
+            }
+            const cost = game.spellbook.effectiveManaCost(sp);
+            u.print(r.x + w - 12, r.y + 18, 12, .right, dim, "{d:.0} 消耗 · {d:.1} 秒", .{ cost, a.cooldown(rank, st.*) });
             u.label(r.x + 12, r.y + 42, 13, .left, white, a.desc);
-            const dmg = a.damage(rank, st.*);
+            const dmg = game.spellbook.computeDamage(sp, st.*);
             if (dmg > 0 and a.kind != .self_buff) u.print(r.x + 12, r.y + 66, 13, .left, dmgColor(a.dtype), "当前伤害 {d:.0}{s}", .{ dmg, if (a.ticks > 1) "（每段）" else "" }) else u.label(r.x + 12, r.y + 66, 13, .left, dim, "按下施放，Ctrl+键升级");
         } else if (p_tip) {
             const w = @max(320, u.textWidth(13, d.passive[1]) + 24);
@@ -628,56 +649,9 @@ pub const Hud = struct {
     }
 };
 
-var ios_skill_tip: ?usize = null;
-
-/// Returns the chosen hero, if any was clicked. `hovered` receives the card under the pointer.
-pub fn heroSelect(u: *Ui, hovered: *?usize, offset: *usize) ?data.HeroKind {
-    hovered.* = null;
-    u.shadowed(u.w / 2, 46 + u.safe_top, 40, .center, white, "月 境", .{});
-    u.shadowed(u.w / 2, 84 + u.safe_top, 13, .center, dim, if (is_ios) "点技能看详情 · 点卡片出战" else "择一侠客，踏月应战 · 滑过名片预览 · 点击出战", .{});
-    var picked: ?data.HeroKind = null;
-    const card_y = 522 - u.safe_bottom * 0.7;
-    const kinds = std.enums.values(data.HeroKind);
-    offset.* = @min(offset.*, kinds.len - 3);
-    if (hud_kits.heroSelectExtra(u, hovered, offset, card_y, white, leaf_c, rim)) |ek| picked = ek;
-    const blocked = u.captured;
-    for (kinds[offset.* .. offset.* + 3], 0..) |k, i| {
-        const hi = offset.* + i;
-        const d = data.hero(k);
-        const cx = u.w / 2 + view.slotOffset(i) * 388;
-        const hit: Rect = .{ .x = cx - 180, .y = 100 + u.safe_top, .w = 360, .h = (card_y + 188) - (100 + u.safe_top) };
-        const hov = !blocked and u.hover(hit);
-        if (hov) hovered.* = hi;
-        const r: Rect = .{ .x = cx - 176, .y = card_y, .w = 352, .h = 188 };
-        u.panel(r);
-        if (hov) u.slab(r, 1);
-        u.icon(.{ .x = r.x + 12, .y = r.y + 10, .w = 40, .h = 40 }, 20, icons.hero(k), d.color, 1, rim);
-        u.label(r.x + 62, r.y + 23, 20, .left, white, d.name);
-        u.label(r.x + 62, r.y + 42, 12, .left, ui.rgba(d.color, 1), d.title);
-        u.label(r.x + r.w - 14, r.y + 23, 12, .right, dim, d.role);
-        u.print(r.x + 14, r.y + 70, 12, .left, leaf_c, "{s}", .{d.passive[0]});
-        wrap(u, r.x + 48, r.y + 70, 12, r.w - 62, d.passive[1]);
-        var skill_tapped = false;
-        for (d.abilities, 0..) |a, j| {
-            const bx = r.x + 14 + @as(f32, @floatFromInt(j)) * 84;
-            const b: Rect = .{ .x = bx, .y = r.y + 94, .w = 44, .h = 44 };
-            const sel_sk = is_ios and ios_skill_tip == j;
-            u.icon(b, 4, icons.ability(a.style), d.color, 1, if (sel_sk) leaf_c else rim_lo);
-            u.print(bx + 50, r.y + 106, 12, .left, leaf_c, "{c}", .{"QWER"[j]});
-            u.label(bx + 50, r.y + 124, 12, .left, white, a.name);
-            if (is_ios and u.button(.{ .x = bx, .y = r.y + 94, .w = 80, .h = 44 })) {
-                ios_skill_tip = if (ios_skill_tip == j) null else j;
-                skill_tapped = true;
-            }
-        }
-        var tip: ?usize = if (is_ios) ios_skill_tip else null;
-        if (!is_ios) for (0..4) |j| if (u.hover(.{ .x = r.x + 14 + @as(f32, @floatFromInt(j)) * 84, .y = r.y + 94, .w = 80, .h = 44 })) {
-            tip = j;
-        };
-        wrap(u, r.x + 14, r.y + 158, 12, r.w - 28, if (tip) |j| d.abilities[j].desc else d.lore);
-        if (!skill_tapped and !blocked and u.button(hit)) picked = k;
-    }
-    return picked;
+/// Returns the chosen hero, if any was clicked. `hovered` receives the `HeroKind` index under the pointer.
+pub fn heroSelect(u: *Ui, picker: *hero_select.PickerState, hovered: *?usize, scroll: f32) ?data.HeroKind {
+    return hero_select.drawSelectScreen(picker, u, hovered, scroll);
 }
 
 /// Two-line greedy wrap for CJK text.

@@ -7,6 +7,8 @@ const game = @import("game.zig");
 const types = @import("types.zig");
 const abilities = @import("abilities.zig");
 const movement = @import("movement.zig");
+const effect = @import("effect.zig");
+const kit_api = @import("kit_api.zig");
 const kits = @import("kits.zig");
 
 const Game = game.Game;
@@ -26,6 +28,10 @@ pub const State = struct {
     r_rank: u8 = 1,
     r_land: Vec2 = .{},
 };
+
+pub fn empoweredAttack(h: *const comp.Hero) bool {
+    return h.kit.brawl.q_hits > 0 and h.kit.brawl.q_t > 0;
+}
 
 pub fn stats(h: *const comp.Hero, s: *data.Stats) void {
     if (h.kind != .brawl) return;
@@ -88,7 +94,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             const myp = g.w.get(e, .pos).?.p;
             tp.p = myp;
             tp.prev = myp;
-            if (g.w.get(k.r_target, .buffs)) |tb| tb.add(.{ .kind = .stun, .time = 0.25 });
+            _ = effect.applyCc(g, e, k.r_target, .stun, 0.25, 1);
         }
         if (k.r_t <= 0) {
             k.r_t = 0;
@@ -97,147 +103,154 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     }
 }
 
-pub fn special(g: *Game, e: Entity, a: *const Ability, dmg: f32, cursor: Vec2) void {
-    switch (a.style) {
+pub fn special(ctx: kit_api.CastCtx) void {
+    switch (ctx.spell.def.style) {
         .brawl_q => {
-            const h = g.w.get(e, .hero).?;
-            const ri = std.math.clamp(h.rank[0], 1, 5) - 1;
-            h.kit.brawl.q_hits = 2;
-            h.kit.brawl.q_t = tune.q_win;
-            h.kit.brawl.q_rank = h.rank[0];
-            g.w.get(e, .attack).?.cd = 0;
-            g.w.get(e, .buffs).?.add(.{ .kind = .ms, .value = tune.q_ms[ri], .time = tune.q_ms_dur });
+            const ri = std.math.clamp(ctx.spell.rank, 1, 5) - 1;
+            ctx.h.kit.brawl.q_hits = 2;
+            ctx.h.kit.brawl.q_t = tune.q_win;
+            ctx.h.kit.brawl.q_rank = ctx.spell.rank;
+            ctx.g.w.get(ctx.e, .attack).?.cd = 0;
+            ctx.g.w.get(ctx.e, .buffs).?.add(.{ .kind = .ms, .value = tune.q_ms[ri], .time = tune.q_ms_dur });
         },
-        .brawl_w => castW(g, e, a, cursor),
-        .brawl_e => castE(g, e, a, dmg, cursor),
-        .brawl_r => castR(g, e, a, cursor),
+        .brawl_w => castW(ctx),
+        .brawl_e => castE(ctx),
+        .brawl_r => castR(ctx),
         else => {},
     }
 }
 
-fn castW(g: *Game, e: Entity, a: *const Ability, cursor: Vec2) void {
-    const h = g.w.get(e, .hero).?;
+fn castW(ctx: kit_api.CastCtx) void {
+    const g = ctx.g;
+    const e = ctx.e;
+    const h = ctx.h;
+    const a = ctx.spell.def;
     const k = &h.kit.brawl;
     const pos = g.w.get(e, .pos).?;
     const u = g.w.get(e, .unit).?;
-    const dir = cursor.sub(pos.p).norm();
+    const dir = ctx.cursor.sub(pos.p).norm();
     const side = Vec2.init(-dir.y, dir.x);
     pos.face = dir.angle();
 
     const spent = k.grit;
     k.grit = 0;
-    if (spent > 0) g.w.get(e, .buffs).?.add(.{ .kind = .shield, .value = spent * tune.w_shield_ratio, .time = tune.w_shield_dur });
+    if (spent > 0) effect.shieldUnit(g, e, spent * tune.w_shield_ratio, tune.w_shield_dur);
 
-    const rk: f32 = @floatFromInt(h.rank[1] -| 1);
+    const rk: f32 = @floatFromInt(ctx.spell.rank -| 1);
     const true_dmg = (60.0 + 20.0 * rk) + spent * 0.35;
     const phys_dmg = (40.0 + 15.0 * rk) + spent * 0.25;
 
-    var q = g.w.query(&.{ .unit, .pos, .health });
-    while (q.next()) |r| {
-        const tu = r.get(.unit);
-        if (tu.kind.structure() or !g.targetable(r.e, u.team)) continue;
-        const rel = r.get(.pos).p.sub(pos.p);
-        const fwd = rel.dot(dir);
-        const lat = @abs(rel.dot(side));
-        if (fwd < -tu.radius or fwd > a.range + tu.radius or lat > a.radius + tu.radius) continue;
+    const hits = effect.queryRect(g, e, u.team, pos.p, pos.face, a.range, a.radius, .{});
+    for (hits.slice()) |dst| {
+        const tu = g.w.get(dst, .unit).?;
+        const lat = @abs(g.w.get(dst, .pos).?.p.sub(pos.p).dot(side));
         if (lat <= tune.w_center_w + tu.radius * 0.35) {
-            g.hit(.{ .src = e, .dst = r.e, .amount = true_dmg, .dtype = .true_damage, .flags = .{ .ability = true }, .style = .brawl_w });
+            g.hit(.{ .src = e, .dst = dst, .amount = true_dmg, .dtype = .true_damage, .flags = .{ .ability = true }, .style = .brawl_w });
         } else {
-            g.hit(.{ .src = e, .dst = r.e, .amount = phys_dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .brawl_w });
+            g.hit(.{ .src = e, .dst = dst, .amount = phys_dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .brawl_w });
         }
     }
     const grit_pct: u8 = @intFromFloat(std.math.clamp(spent / @max(g.w.get(e, .health).?.max * tune.grit_cap_pct, 1.0) * 100.0, 0, 100));
     g.emit(.{ .kit = .{ .src = e, .tag = .brawl_w, .p = pos.p, .to = dir, .seg = grit_pct } });
 }
 
-fn castE(g: *Game, e: Entity, a: *const Ability, dmg: f32, cursor: Vec2) void {
-    const h = g.w.get(e, .hero).?;
+fn castE(ctx: kit_api.CastCtx) void {
+    const g = ctx.g;
+    const e = ctx.e;
+    const a = ctx.spell.def;
     const pos = g.w.get(e, .pos).?;
     const u = g.w.get(e, .unit).?;
-    const dir = cursor.sub(pos.p).norm();
-    const side = Vec2.init(-dir.y, dir.x);
+    const dir = ctx.cursor.sub(pos.p).norm();
     pos.face = dir.angle();
 
+    const hits = effect.queryRect(g, e, u.team, pos.p.sub(dir.mul(a.range)), pos.face, a.range * 2.0, a.radius, .{});
     var side_a = false;
     var side_b = false;
-    var hits: [24]Entity = undefined;
-    var n: usize = 0;
-    var q = g.w.query(&.{ .unit, .pos, .health });
-    while (q.next()) |r| {
-        const tu = r.get(.unit);
-        if (tu.kind.structure() or !g.targetable(r.e, u.team)) continue;
-        const rel = r.get(.pos).p.sub(pos.p);
-        const fwd = rel.dot(dir);
-        const lat = @abs(rel.dot(side));
-        if (@abs(fwd) > a.range + tu.radius or lat > a.radius + tu.radius) continue;
-        if (fwd >= 0) side_a = true else side_b = true;
-        if (n < hits.len) {
-            hits[n] = r.e;
-            n += 1;
-        }
+    for (hits.slice()) |dst| {
+        if (g.w.get(dst, .pos).?.p.sub(pos.p).dot(dir) >= 0) side_a = true else side_b = true;
     }
     const both = side_a and side_b;
-    const stun_dur = tune.e_stun_base + tune.e_stun_per * @as(f32, @floatFromInt(h.rank[2] -| 1));
-    for (hits[0..n]) |dst| {
+    const stun_dur = tune.e_stun_base + tune.e_stun_per * @as(f32, @floatFromInt(ctx.spell.rank -| 1));
+    for (hits.slice()) |dst| {
         const dp = g.w.get(dst, .pos).?.p;
-        kits.displace(g, dst, pos.p, -@max(0, dp.dist(pos.p) - 90.0));
-        g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .brawl_e });
-        if (g.w.get(dst, .buffs)) |tb| {
-            if (both) tb.add(.{ .kind = .stun, .time = stun_dur }) else tb.add(.{ .kind = .slow, .value = tune.e_slow, .time = tune.e_slow_dur });
+        effect.displaceUnit(g, dst, pos.p, -@max(0, dp.dist(pos.p) - 90.0));
+        g.hit(.{ .src = e, .dst = dst, .amount = ctx.dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .brawl_e });
+        if (both) {
+            _ = effect.applyCc(g, e, dst, .stun, stun_dur, 1);
+        } else {
+            _ = effect.applyCc(g, e, dst, .slow, tune.e_slow_dur, tune.e_slow);
         }
     }
     g.emit(.{ .kit = .{ .src = e, .tag = .brawl_e, .p = pos.p, .to = dir, .seg = if (both) 1 else 0 } });
 }
 
-fn castR(g: *Game, e: Entity, a: *const Ability, cursor: Vec2) void {
-    const h = g.w.get(e, .hero).?;
-    const k = &h.kit.brawl;
+fn castR(ctx: kit_api.CastCtx) void {
+    const g = ctx.g;
+    const e = ctx.e;
+    const h = ctx.h;
+    const a = ctx.spell.def;
     const pos = g.w.get(e, .pos).?.p;
     const u = g.w.get(e, .unit).?;
     var best: Entity = .none;
     var bd: f32 = 1e9;
     for (g.heroes[1 - u.team]) |fe| {
-        if (!g.targetable(fe, u.team)) continue;
+        if (!g.targetable(fe, u.team) or kits.realmIsolated(g, e, fe)) continue;
         const fp = g.w.get(fe, .pos).?.p;
         if (fp.dist(pos) > a.range + 100) continue;
-        const d = fp.dist(cursor);
+        const d = fp.dist(ctx.cursor);
         if (d < bd) {
             bd = d;
             best = fe;
         }
     }
     if (best.isNone()) {
-        h.cd[3] = 0;
+        if (!ctx.spell.is_override) h.cd[3] = 0;
         return;
     }
-    const dir = cursor.sub(pos).norm();
+    const dir = ctx.cursor.sub(pos).norm();
     var l = a.range;
     while (l > 60 and !g.nav.walkable(pos.add(dir.mul(l)))) l -= 25;
-    const land = pos.add(dir.mul(l));
-    k.r_target = best;
-    k.r_rank = std.math.clamp(h.rank[3], 1, 3);
-    k.r_t = tune.r_flight;
-    k.r_land = land;
+    const land = kits.clampPos(g, e, pos.add(dir.mul(l)));
+    const rank = std.math.clamp(ctx.spell.rank, 1, 3);
     movement.dashTo(g.w.get(e, .mover).?, pos, land, @max(l / tune.r_flight, 400), 255);
+    if (ctx.spell.is_override) {
+        const tp = g.w.get(best, .pos).?.p;
+        effect.displaceUnit(g, best, land, -tp.dist(land));
+        var total_dmg = ctx.dmg;
+        if (g.w.get(best, .hero)) |bh| {
+            if (g.w.get(best, .health)) |bhp| {
+                const bd_def = data.hero(bh.kind);
+                const base_hp = bd_def.base.hp + bd_def.per.hp * @as(f32, @floatFromInt(bh.level -| 1));
+                const bonus_hp = @max(0.0, bhp.max - base_hp);
+                total_dmg += bonus_hp * (0.40 + 0.10 * @as(f32, @floatFromInt(rank - 1)));
+            }
+        }
+        applyRSlam(g, e, a, land, rank, total_dmg);
+    } else {
+        const k = &h.kit.brawl;
+        k.r_target = best;
+        k.r_rank = rank;
+        k.r_t = tune.r_flight;
+        k.r_land = land;
+    }
 }
 
 fn landR(g: *Game, e: Entity, h: *comp.Hero) void {
     const k = &h.kit.brawl;
     const a = &data.hero(.brawl).abilities[3];
-    const u = g.w.get(e, .unit).?;
     const st = g.w.get(e, .stats).?.*;
-    const ri = std.math.clamp(k.r_rank, 1, 3) - 1;
     const dmg = a.damage(k.r_rank, st);
-
-    var q = g.w.query(&.{ .unit, .pos, .health });
-    while (q.next()) |r| {
-        const tu = r.get(.unit);
-        if (tu.kind.structure() or !g.targetable(r.e, u.team)) continue;
-        if (r.get(.pos).p.dist(k.r_land) <= a.radius + tu.radius) {
-            g.hit(.{ .src = e, .dst = r.e, .amount = dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .brawl_r });
-            if (g.w.get(r.e, .buffs)) |tb| tb.add(.{ .kind = .slow, .value = tune.r_slow[ri], .time = tune.r_slow_dur });
-        }
-    }
+    applyRSlam(g, e, a, k.r_land, k.r_rank, dmg);
     k.r_target = .none;
-    g.emit(.{ .kit = .{ .src = e, .tag = .brawl_r, .p = k.r_land } });
+}
+
+fn applyRSlam(g: *Game, e: Entity, a: *const Ability, land: Vec2, rank: u8, dmg: f32) void {
+    const u = g.w.get(e, .unit).?;
+    const ri = std.math.clamp(rank, 1, 3) - 1;
+    const hits = effect.queryCircle(g, e, u.team, land, a.radius, .{});
+    for (hits.slice()) |dst| {
+        g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .brawl_r });
+        _ = effect.applyCc(g, e, dst, .slow, tune.r_slow_dur, tune.r_slow[ri]);
+    }
+    g.emit(.{ .kit = .{ .src = e, .tag = .brawl_r, .p = land } });
 }

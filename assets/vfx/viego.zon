@@ -1,0 +1,180 @@
+.{
+    .primary = .spectral,
+    .accent = .teal,
+    .textures = .{
+        .{ .name = "ruin_crown", .toon = true, .layers = .{
+            .{ .prim = .{ .crown = .{ .peaks = 3, .width = 0.72, .jag = 0.36, .gem = false } }, .warp = 0.02 },
+            .{ .prim = .{ .ring = .{ .r = 0.74, .w = 0.032, .breaks = 0.45, .ticks = 0 } }, .op = .max, .weight = 0.75 },
+        } },
+        .{ .name = "mist_blade", .tile_u = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.56, .head = 0.12, .tail = 0.35, .fibres = 12, .split = 0.32 } }, .rot = -1.5708 },
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 4, .ny = 2, .sharp = 1.4 } }, .op = .add, .weight = 0.40 },
+        } },
+        .{ .name = "r_light_beam", .tile_u = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.72, .head = 0.08, .tail = 0.20, .fibres = 8, .ragged = 0.14 } }, .rot = -1.5708 },
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 5, .ny = 2, .sharp = 1.5 } }, .op = .add, .weight = 0.35 },
+        } },
+        .{ .name = "wisp_orb", .layers = .{
+            .{ .prim = .{ .glow = .{ .power = 2.0, .breakup = 0.38, .wisps = 5, .squash = 1.0 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 1.8, .width = 0.34, .hole = 0.06, .fibres = 12 } }, .op = .add, .weight = 0.48 },
+        } },
+        .{ .name = "spectral_maw", .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.32, .radius = 0.76, .thick = 0.34, .lead = 0.55, .teeth = 0.26, .fibres = 14, .hollow = 0.18, .trail = 0.65 } }, .rot = -1.5708 },
+            .{ .prim = .{ .glow = .{ .power = 1.8, .breakup = 0.42, .wisps = 6 } }, .op = .add, .weight = 0.68 },
+        } },
+        .{ .name = "harrow_veil", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 4, .ny = 3, .sharp = 1.15, .width = 0.06 } } },
+            .{ .prim = .{ .pan = .{ .kind = .licks, .nx = 6, .ny = 2, .sharp = 1.4, .width = 0.05 } }, .op = .add, .weight = 0.42 },
+        } },
+        .{ .name = "mist_sigil", .toon = true, .layers = .{
+            .{ .prim = .{ .crown = .{ .peaks = 5, .width = 0.80, .jag = 0.34, .gem = true } } },
+            .{ .prim = .{ .ring = .{ .r = 0.90, .w = 0.052, .breaks = 0.26, .ticks = 8, .inner = 0.50 } }, .op = .max, .weight = 0.86 },
+        } },
+        .{ .name = "r_target_cross", .toon = true, .layers = .{
+            .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.08, .outer = 0.96, .halo = 0.08 } } },
+            .{ .prim = .{ .crosshair = .{ .ring_r = 0.76, .gap = 0.16, .ticks = 4, .thick = 0.058 } }, .op = .max, .weight = 0.94 },
+        } },
+        .{ .name = "heartbreak_slash", .tile_u = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.40, .radius = 0.88, .thick = 0.30, .lead = 0.65, .teeth = 0.22, .fibres = 12, .trail = 0.55 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.0, .breakup = 0.38, .wisps = 5 } }, .op = .add, .weight = 0.44 },
+        } },
+        .{ .name = "black_mist", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.66, .warp = 0.74, .lumps = 5, .thin = 0.60, .rise = 0.26 } } },
+        } },
+        .{ .name = "soul_wisps", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.14, .head = 0.18, .tail = 1.8, .fibres = 8, .ragged = 0.30 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.6, .breakup = 0.40, .wisps = 4, .squash = 1.6 } }, .op = .add, .weight = 0.40 },
+        } },
+        .{ .name = "mist_mask", .tile = true, .layers = .{
+            .{ .prim = .{ .pan = .{ .kind = .cloud, .nx = 4, .ny = 3, .sharp = 1.15, .width = 0.06 } } },
+        } },
+        .{ .name = "ruin_crater", .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 5.0, .radial = 8, .web = 0.55, .width = 0.026, .reach = 0.88 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.4, .breakup = 0.45, .wisps = 6 } }, .op = .add, .weight = 0.42 },
+        } },
+        .{ .name = "blade_thrust", .tile_u = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.26, .head = 0.16, .tail = 1.9, .fibres = 12, .ragged = 0.18 } } },
+            .{ .prim = .{ .crescent = .{ .span = 0.95, .radius = 0.80, .thick = 0.22, .lead = 0.58 } }, .op = .add, .weight = 0.42 },
+        } },
+        .{ .name = "ruin_hit", .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.92, .short = 0.32, .width = 0.08, .core = 0.26, .jag = 0.35 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.05, .thick = 0.22, .fibres = 10 } }, .op = .add, .weight = 0.48 },
+        } },
+    },
+    .signature = .{
+        // W Spectral Maw charge: 3 glowing emerald mist spheres + wisp comet trails orbiting Viego
+        .{ .dyn_u_idx = 2, .dyn_u_val = 3, .pt = .chest, .tex = "wisp_orb", .count = 3, .orbit_r = 0.92, .up = 0.24, .speed = 3.6, .size = 0.26, .spin = 3.2, .col = .a, .shell_kind = .sphere, .shell_r = 0.11, .toon = false },
+        .{ .dyn_u_idx = 2, .dyn_u_val = 3, .pt = .chest, .tex = "wisp_orb", .count = 3, .orbit_r = 0.92, .up = 0.24, .speed = 3.6, .size = 0.34, .spin = 3.2, .col = .a, .toon = false },
+    },
+    .live_vfx = .{
+        // W Spectral Maw charge: dark shadow mist swirl + rising emerald wisps around Viego
+        .{ .when_channel = true, .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .ground, .up = 0.14, .tex = "black_mist", .r = 1.35, .col = .d, .col2 = .a, .k = 0.96, .a = 0.80, .add = 0, .emit_pk = .smoke, .emit_rate = 24, .emit_size = 0.44, .emit_speed = 0.9, .emit_up = 0.9, .body_glow = 0.50 },
+        // E Harrowed Path spectre flight: immediate wraith armor tint
+        .{ .dyn_u_idx = 6, .dyn_u_val = 1, .pt = .ground, .up = 0.16, .tex = "black_mist", .r = 0.95, .col = .d, .col2 = .a, .k = 0.95, .a = 0.68, .add = 0, .body_glow = 0.55, .body_tint_pal = .spectral, .body_fade = 0.35 },
+        // E Harrowed Path camouflage aura + Black Mist wraith armor tint while inside own mist
+        .{ .dyn_u_idx = 1, .dyn_u_val = 1, .pt = .ground, .up = 0.20, .tex = "black_mist", .r = 1.12, .col = .d, .col2 = .a, .k = 0.98, .a = 0.76, .add = 0, .emit_pk = .smoke, .emit_rate = 18, .emit_size = 0.34, .emit_speed = 0.8, .emit_up = 1.1, .body_glow = 0.60, .body_tint_pal = .spectral, .body_fade = 0.38 },
+        // Q Passive mark on enemies: glowing emerald chest mist + subtle crown sigil
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 8101.0, .pt = .chest, .r = 0.52, .tex = "black_mist", .col = .a, .col2 = .c, .k = 1.18, .a = 0.72, .emit_pk = .smoke, .emit_rate = 12, .emit_size = 0.22, .emit_speed = 0.6, .emit_up = 1.0, .body_glow = 0.40 },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 8101.0, .pt = .ground, .decal_kind = .disc, .r = 0.52, .tex = "ruin_crown", .col = .a, .col2 = .b, .k = 0.95, .a = 0.40, .spin = 0.8, .toon = false },
+        // R Heartbreaker primary target mark: locked 4-pointed emerald cross ring + subtle mist aura
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 8102.0, .pt = .ground, .decal_kind = .disc, .r = 1.35, .tex = "r_target_cross", .col = .a, .col2 = .c, .k = 1.35, .a = 0.96, .spin = 0.0, .toon = true },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 8102.0, .pt = .chest, .r = 0.46, .tex = "black_mist", .col = .a, .col2 = .c, .k = 1.18, .a = 0.64, .emit_pk = .smoke, .emit_rate = 12, .emit_size = 0.22, .emit_speed = 0.6, .emit_up = 1.1, .body_glow = 0.45 },
+    },
+    .skills = .{
+        // Q: Blade of the Ruined King — upright glowing greatsword windup -> razor-narrow emerald line thrust
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .spire, .pt = .grip, .fwd = 0.28, .up = 0.10, .r = 0.24, .h = 2.5, .tilt = 0.0, .dur = 0.34, .tex = "mist_blade", .erode = 0.0, .ink = false, .toon = false, .col = .a, .col2 = .c, .k = 1.45, .a = 0.92, .ramp = .mark },
+                .{ .what = .flash, .pt = .grip, .up = 0.45, .r = 0.42, .dur = 0.24, .col = .a, .k = 1.15, .a = 0.78 },
+                .{ .what = .emit, .pt = .ground, .pk = .smoke, .count = 6, .jitter = 0.45, .speed = .{ 0.8, 1.8 }, .up_vel = 0.8, .s0 = 0.32, .s1 = 0.54, .add = 0, .tex = "black_mist", .col = .d, .col2 = .a, .k = 0.92, .a = 0.72, .ramp = .smoke },
+            },
+            .release = .{},
+            .area = .{
+                .{ .what = .beam_fx, .pt = .chest, .r = 0.36, .h = 0.2, .h_mul = 1.0, .dur = 0.26, .tex = "blade_thrust", .mask = "mist_mask", .flow = 1.8, .scroll = .{ 1.8, 0.2 }, .mscale = 1.5, .erode = 0.0, .distort = false, .ink = false, .toon = false, .col = .a, .col2 = .c, .k = 1.40, .count = 0, .ground_strip = true, .shake = 0.18 },
+                .{ .what = .shell, .shell_kind = .flat_quad, .pt = .ground, .up = 0.22, .fwd = 3.0, .r = 3.0, .h = 0.52, .dur = 0.24, .tex = "blade_thrust", .erode = 0.0, .ink = false, .toon = false, .distort = false, .col = .a, .col2 = .c, .k = 1.35, .a = 0.88, .ramp = .strike },
+                .{ .what = .fissure, .at = 0.01, .pt = .ground, .fwd = 0.4, .r = 5.2, .h = 0.65, .dur = 0.42, .col = .a, .k = 1.25, .a = 0.85 },
+                .{ .what = .emit, .at = 0.01, .pt = .chest, .pk = .spark, .count = 10, .fwd = 1.2, .jitter = 0.28, .speed = .{ 4.5, 9.0 }, .stretch = 0.07, .s0 = 0.12, .s1 = 0.03, .tex = "soul_wisps", .col = .a, .col2 = .c, .k = 1.32, .a = 0.90 },
+                .{ .what = .emit, .at = 0.02, .pt = .ground, .fwd = 2.2, .pk = .smoke, .count = 8, .jitter = 0.45, .speed = .{ 1.2, 3.0 }, .s0 = 0.32, .s1 = 0.56, .add = 0, .tex = "black_mist", .col = .d, .col2 = .a, .k = 0.94, .a = 0.74, .ramp = .smoke },
+                .{ .what = .flecks, .at = 0.02, .pt = .grip, .fwd = 1.6, .count = 10, .speed = .{ 4.0, 8.0 }, .col = .c, .k = 1.24 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.85, .dur = 0.20, .tex = "ruin_hit", .col = .a, .col2 = .c, .k = 1.28, .a = 0.92, .toon = false },
+                .{ .what = .flash, .pt = .chest, .r = 0.48, .dur = 0.12, .col = .c, .k = 1.22, .a = 0.78 },
+                .{ .what = .emit, .at = 0.02, .pt = .chest, .pk = .spark, .radial = true, .count = 8, .jitter = 0.18, .speed = .{ 2.4, 5.2 }, .stretch = 0.06, .s0 = 0.12, .s1 = 0.03, .tex = "soul_wisps", .col = .a, .col2 = .c, .k = 1.24, .a = 0.86 },
+            },
+        },
+        // W: Spectral Maw — mobile charge (3 orbiting orbs) -> forward shadow lunge + glowing emerald maw blast
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.45, .dur = 0.18, .col = .a, .k = 1.14, .a = 0.78 },
+                .{ .what = .emit, .pt = .ground, .pk = .smoke, .count = 6, .jitter = 0.4, .speed = .{ 0.8, 1.8 }, .s0 = 0.30, .s1 = 0.52, .add = 0, .tex = "black_mist", .col = .d, .col2 = .a, .k = 0.92, .a = 0.72, .ramp = .smoke },
+            },
+            .release = .{},
+            .area = .{
+                .{ .what = .afterimage, .after_count = 3, .dur = 0.28, .dark_tint = true, .col = .a, .k = 1.14, .a = 0.80 },
+                .{ .what = .shell, .shell_kind = .flat_quad, .pt = .ground, .up = 0.24, .fwd = 1.4, .r = 1.6, .h = 0.55, .dur = 0.24, .tex = "blade_thrust", .erode = 0.0, .ink = false, .toon = false, .distort = false, .col = .a, .col2 = .c, .k = 1.28, .a = 0.88, .ramp = .strike },
+                .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.42, .h = 2.0, .dur = 0.24, .tex = "blade_thrust", .erode = 0.0, .ink = false, .toon = false, .distort = false, .col = .a, .col2 = .d, .k = 1.22, .a = 0.86, .ramp = .strike },
+                .{ .what = .emit, .at = 0.01, .pt = .chest, .pk = .spark, .count = 8, .fwd = 1.2, .speed = .{ 3.8, 7.6 }, .stretch = 0.07, .s0 = 0.12, .s1 = 0.03, .tex = "soul_wisps", .col = .a, .col2 = .c, .k = 1.24, .a = 0.86 },
+                .{ .what = .emit, .at = 0.02, .pt = .ground, .pk = .smoke, .count = 8, .jitter = 0.4, .speed = .{ 1.4, 3.4 }, .s0 = 0.30, .s1 = 0.54, .add = 0, .tex = "black_mist", .col = .d, .col2 = .a, .k = 0.94, .a = 0.74, .ramp = .smoke },
+            },
+            .proj = .{ .tex = "spectral_maw", .mask = "mist_mask", .shell_kind = .flat_quad, .r = 0.85, .h = 0.78, .spin = 0.0, .ink = false, .toon = false, .distort = true, .dark_core = false, .col = .a, .col2 = .c, .k = 1.36, .a = 0.94, .trail_w = 0.54, .trail_l = 2.2, .emit_pk = .smoke, .emit_tex = "black_mist" },
+            .on_hit = .{
+                .{ .what = .flash, .pt = .chest, .r = 0.58, .dur = 0.14, .col = .c, .k = 1.24, .a = 0.82 },
+                .{ .what = .sprite, .pt = .chest, .r = 1.05, .dur = 0.24, .tex = "spectral_maw", .col = .a, .col2 = .c, .k = 1.28, .a = 0.92, .toon = false },
+                .{ .what = .sprite, .pt = .chest, .r = 0.92, .dur = 0.20, .tex = "ruin_hit", .col = .c, .col2 = .a, .k = 1.28, .a = 0.88, .toon = false },
+                .{ .what = .shock, .r = 2.0, .dur = 0.28, .col = .a, .k = 1.18, .a = 0.84, .shake = 0.24 },
+                .{ .what = .emit, .at = 0.01, .pt = .chest, .pk = .spark, .radial = true, .count = 10, .jitter = 0.22, .speed = .{ 3.0, 6.2 }, .stretch = 0.06, .s0 = 0.12, .s1 = 0.03, .tex = "soul_wisps", .col = .c, .col2 = .a, .k = 1.24, .a = 0.88 },
+                .{ .what = .emit, .pk = .smoke, .radial = true, .count = 12, .speed = .{ 2.0, 4.6 }, .s0 = 0.30, .s1 = 0.52, .add = 0, .tex = "black_mist", .col = .d, .col2 = .a, .k = 0.94, .a = 0.78, .ramp = .smoke },
+            },
+        },
+        // E: Harrowed Path — hurled mist spectre -> bidirectional wall-contour Black Mist
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .off_grip, .r = 0.42, .dur = 0.14, .col = .a, .k = 1.14, .a = 0.78 },
+            },
+            .release = .{
+                .{ .what = .flecks, .pt = .off_grip, .fwd = 1.2, .count = 8, .speed = .{ 3.8, 7.4 }, .col = .a, .k = 1.20 },
+                .{ .what = .emit, .pt = .ground, .pk = .smoke, .count = 6, .jitter = 0.45, .speed = .{ 1.2, 2.8 }, .s0 = 0.32, .s1 = 0.54, .add = 0, .tex = "black_mist", .col = .d, .col2 = .a, .k = 0.94, .a = 0.74, .ramp = .smoke },
+            },
+            .proj = .{ .tex = "wisp_orb", .mask = "mist_mask", .shell_kind = .sphere, .r = 0.48, .h = 0.88, .spin = 3.2, .ink = false, .toon = false, .distort = true, .dark_core = true, .col = .a, .col2 = .d, .k = 1.15, .a = 0.92, .trail_w = 0.65, .trail_l = 2.4, .emit_pk = .smoke, .emit_tex = "black_mist" },
+            .area = .{
+                .{ .what = .shock, .at = 0.01, .r = 2.2, .dur = 0.28, .col = .a, .k = 1.12, .a = 0.58 },
+                .{ .what = .mist, .at = 0.01, .r = 2.0, .count = 12, .speed = .{ 1.8, 4.0 } },
+                .{ .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .count = 14, .speed = .{ 2.2, 4.8 }, .s0 = 0.36, .s1 = 0.62, .add = 0, .tex = "black_mist", .col = .d, .col2 = .a, .k = 0.94, .a = 0.82, .ramp = .smoke },
+            },
+            .field = .{ .tex = "harrow_veil", .mask = "mist_mask", .shell_kind = .curtain, .ground_tex = "harrow_veil", .ground_col = .a, .ground_a = 0.36, .wall_a = 0.38, .h = 1.25, .spin = 0.45, .scroll = .{ 0.85, 0.30 }, .mscale = 1.4, .ink = false, .toon = false, .distort = true, .col = .a, .col2 = .d, .k = 0.72, .ink_ground = true, .perimeter_ring = true, .ring_col = .a, .ring_w = 0.055, .ring_a = 0.55, .emit_tex = "black_mist", .emit_col = .a, .emit_size = 0.38 },
+        },
+        // R: Heartbreaker — high-arc leap -> dark crater & wide crescent slam (variant 0) + diagonal piercing emerald beam on primary target (variant 1)
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .grip, .up = 0.35, .r = 0.45, .dur = 0.14, .col = .a, .k = 1.16, .a = 0.80 },
+            },
+            .release = .{
+                .{ .what = .afterimage, .after_count = 3, .dur = 0.42, .dark_tint = true, .col = .a, .k = 1.16, .a = 0.84 },
+                .{ .what = .light, .pt = .chest, .r = 7.0, .dur = 0.44, .col = .a, .k = 1.22 },
+            },
+            .area = .{
+                // Variant 0: Slam crater, wide crescent blade & dark shadow burst at land_p
+                .{ .when_variant = 0, .what = .stamp, .dk = .disc, .r = 0.0, .r_mul = 0.96, .dur = 0.85, .col = .d, .a = 0.68, .add = 0, .height = 0.05 },
+                .{ .when_variant = 0, .what = .stamp, .r = 0.0, .r_mul = 0.90, .dur = 0.88, .tex = "ruin_crater", .col = .a, .col2 = .d, .k = 0.85, .a = 0.72, .toon = false, .ramp = .mark },
+                .{ .when_variant = 0, .what = .shell, .at = 0.01, .shell_kind = .blade, .pt = .ground, .up = 0.45, .r = 0.0, .r_mul = 0.95, .h = 0.48, .half = 1.45, .tilt = 0.18, .dur = 0.30, .tex = "heartbreak_slash", .mask = "mist_mask", .distort = true, .ink = false, .toon = false, .col = .a, .col2 = .d, .k = 1.20, .a = 0.88, .ramp = .strike, .shake = 0.45 },
+                .{ .when_variant = 0, .what = .fissure, .at = 0.02, .r = 3.0, .h = 1.2, .dur = 0.72, .col = .a, .k = 1.12, .a = 0.82 },
+                .{ .when_variant = 0, .what = .shock, .at = 0.02, .r = 4.2, .dur = 0.32, .col = .a, .k = 1.15, .a = 0.70 },
+                .{ .when_variant = 0, .what = .emit, .at = 0.03, .pk = .spark, .radial = true, .count = 14, .speed = .{ 3.8, 8.2 }, .up_vel = 2.4, .stretch = 0.07, .s0 = 0.14, .s1 = 0.04, .tex = "soul_wisps", .col = .a, .col2 = .c, .k = 1.22, .a = 0.88 },
+                .{ .when_variant = 0, .what = .emit, .at = 0.04, .pk = .smoke, .radial = true, .count = 14, .speed = .{ 2.0, 4.8 }, .s0 = 0.36, .s1 = 0.60, .add = 0, .tex = "black_mist", .col = .d, .col2 = .a, .k = 0.94, .a = 0.80, .ramp = .smoke },
+                .{ .when_variant = 0, .what = .light, .pt = .ground, .up = 1.2, .r = 8.2, .dur = 0.46, .col = .a, .k = 1.26 },
+                // Variant 1: Diagonal piercing emerald-cyan light beam anchored on primary target + delayed wraith flare
+                .{ .when_variant = 1, .what = .shell, .shell_kind = .spire, .pt = .ground, .r = 0.32, .h = 7.4, .tilt = 4.6, .rot_rel = 0.0, .s0 = 1.0, .dur = 1.35, .tex = "r_light_beam", .erode = 0.0, .distort = false, .ink = false, .toon = false, .col = .a, .col2 = .c, .k = 1.32, .a = 0.86, .ramp = .mark },
+                .{ .when_variant = 1, .what = .shell, .shell_kind = .spire, .pt = .ground, .r = 0.14, .h = 7.6, .tilt = 4.6, .rot_rel = 0.0, .s0 = 1.0, .dur = 1.30, .tex = "r_light_beam", .erode = 0.0, .distort = false, .ink = false, .toon = false, .col = .c, .col2 = .a, .k = 1.65, .a = 0.94, .ramp = .mark },
+                .{ .when_variant = 1, .what = .flash, .pt = .chest, .r = 0.52, .dur = 0.16, .col = .a, .k = 1.15, .a = 0.72 },
+                .{ .when_variant = 1, .what = .sprite, .at = 1.05, .pt = .chest, .up = 0.25, .r = 1.15, .dur = 0.42, .tex = "ruin_hit", .col = .a, .col2 = .c, .k = 1.32, .a = 0.88, .toon = false, .ramp = .bloom },
+                .{ .when_variant = 1, .what = .flash, .at = 1.05, .pt = .chest, .r = 0.58, .dur = 0.18, .col = .a, .k = 1.25, .a = 0.80 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.85, .dur = 0.22, .tex = "ruin_hit", .col = .a, .col2 = .c, .k = 1.24, .a = 0.90, .toon = false },
+                .{ .what = .flash, .pt = .chest, .r = 0.44, .dur = 0.12, .col = .a, .k = 1.18, .a = 0.76 },
+            },
+        },
+    },
+    .hit = .{ .tex = "ruin_hit", .slash_tex = "mist_blade", .scale = 1.12, .toon = false, .col = .a },
+}

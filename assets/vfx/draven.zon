@@ -1,0 +1,169 @@
+.{
+    .primary = .crimson,
+    .accent = .amber,
+    .textures = .{
+        .{ .name = "spinning_axe", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.48, .radius = 0.86, .thick = 0.25, .lead = 0.68, .teeth = 0.10, .fibres = 14, .hollow = 0.46, .trail = 0.22 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.48, .radius = 0.86, .thick = 0.25, .lead = 0.68, .teeth = 0.10, .fibres = 14, .hollow = 0.46, .trail = 0.22 } }, .op = .max, .rot = 3.14159 },
+            .{ .prim = .{ .ring = .{ .r = 0.28, .w = 0.045, .breaks = 0.08 } }, .op = .add, .weight = 0.52 },
+        } },
+        .{ .name = "axe_aura_spin", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.80, .w = 0.085, .breaks = 0.16, .ticks = 6, .tick_len = 0.12, .inner = 0.52 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.2, .width = 0.36, .hole = 0.22, .fibres = 14 } }, .op = .add, .weight = 0.56 },
+        } },
+        .{ .name = "axe_catch_ring", .toon = true, .layers = .{
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.060, .breaks = 0.04, .ticks = 8, .tick_len = 0.14, .inner = 0.56, .brush = 0.30 } } },
+            .{ .prim = .{ .crown = .{ .peaks = 4, .width = 0.72, .jag = 0.34, .gem = true } }, .op = .add, .scale = 0.70, .weight = 0.58 },
+        } },
+        .{ .name = "spotlight_beam", .tile_u = true, .toon = false, .layers = .{
+            .{ .prim = .{ .veil = .{ .cells = 0, .streaks = 6, .base = 0.54, .film = 0.26 } } },
+            .{ .prim = .{ .glow = .{ .power = 1.8, .breakup = 0.12, .wisps = 3 } }, .op = .add, .weight = 0.36 },
+        } },
+        .{ .name = "blood_rush_flame", .toon = true, .layers = .{
+            .{ .prim = .{ .fox_flame = .{ .tails = 3, .curl = 0.44, .spread = 0.80, .core = 0.38 } } },
+            .{ .prim = .{ .glow = .{ .power = 2.0, .breakup = 0.32, .wisps = 6 } }, .op = .add, .weight = 0.50 },
+        } },
+        .{ .name = "blood_rush_streak", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.22, .head = 0.14, .tail = 1.75, .fibres = 12, .kink = 0.24, .ragged = 0.22 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 6, .long = 0.88, .short = 0.38, .width = 0.07, .jag = 0.28 } }, .op = .add, .weight = 0.40 },
+        } },
+        .{ .name = "stand_aside_axes", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.62, .radius = 0.88, .thick = 0.26, .lead = 0.72, .teeth = 0.12, .fibres = 16, .hollow = 0.50, .trail = 0.24 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.62, .radius = 0.88, .thick = 0.26, .lead = 0.72, .teeth = 0.12, .fibres = 16, .hollow = 0.50, .trail = 0.24 } }, .op = .max, .rot = 3.14159 },
+            .{ .prim = .{ .ring = .{ .r = 0.42, .w = 0.045, .breaks = 0.20 } }, .op = .add, .weight = 0.50 },
+        } },
+        .{ .name = "slow_swirl", .tile_u = true, .toon = true, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.14, .head = 0.16, .tail = 1.5, .fibres = 8, .kink = 0.32, .ragged = 0.18 } } },
+            .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.6, .width = 0.18, .hole = 0.44, .fibres = 12 } }, .op = .max, .weight = 0.78 },
+        } },
+        .{ .name = "whirling_death", .toon = true, .layers = .{
+            .{ .prim = .{ .crescent = .{ .span = 1.72, .radius = 0.90, .thick = 0.30, .lead = 0.74, .teeth = 0.16, .fibres = 18, .hollow = 0.46, .trail = 0.26 } } },
+            .{ .prim = .{ .crescent = .{ .span = 1.72, .radius = 0.90, .thick = 0.30, .lead = 0.74, .teeth = 0.16, .fibres = 18, .hollow = 0.46, .trail = 0.26 } }, .op = .max, .rot = 3.14159 },
+            .{ .prim = .{ .ring = .{ .r = 0.34, .w = 0.055, .breaks = 0.14 } }, .op = .add, .weight = 0.54 },
+        } },
+        .{ .name = "whirling_crater", .toon = true, .layers = .{
+            .{ .prim = .{ .crack = .{ .scale = 5.0, .radial = 8, .web = 0.56, .width = 0.028, .reach = 0.94 } } },
+            .{ .prim = .{ .ring = .{ .r = 0.88, .w = 0.055, .breaks = 0.22, .ticks = 10, .tick_len = 0.14 } }, .op = .max, .weight = 0.80 },
+        } },
+        .{ .name = "arena_sparks", .toon = false, .layers = .{
+            .{ .prim = .{ .burst = .{ .spikes = 4, .long = 0.88, .short = 0.24, .width = 0.045, .core = 0.22, .jag = 0.10 } } },
+        } },
+        .{ .name = "axe_trail_spark", .tile_u = true, .toon = false, .layers = .{
+            .{ .prim = .{ .streak = .{ .width = 0.13, .head = 0.15, .tail = 1.5, .fibres = 6, .kink = 0.10, .ragged = 0.16 } } },
+        } },
+        .{ .name = "arena_dust", .grid = 2, .variants = true, .layers = .{
+            .{ .prim = .{ .smoke = .{ .grow = 0.58, .warp = 0.68, .lumps = 4, .thin = 0.68, .rise = 0.24 } } },
+        } },
+        .{ .name = "draven_hit", .toon = true, .layers = .{
+            .{ .prim = .{ .claw_slash = .{ .claws = 2, .curve = 0.30, .gap = 0.22, .len = 0.90 } } },
+            .{ .prim = .{ .burst = .{ .spikes = 8, .long = 0.95, .short = 0.40, .width = 0.08, .jag = 0.36 } }, .op = .add, .weight = 0.56 },
+        } },
+    },
+    .signature = .{},
+    .live_vfx = .{
+        // Q Spinning Axe held (1+ stacks): bright magenta-rose spinning aura on main hand grip
+        .{ .dyn_u_idx = 0, .dyn_u_ge = true, .dyn_u_val = 1, .pt = .grip, .shell_kind = .ring_band, .tex = "axe_aura_spin", .r = 0.36, .h = 0.16, .tilt = 0.25, .spin = 16.0, .pal = .magenta, .pal2 = .rose, .k = 1.25, .a = 0.90, .toon = true },
+        .{ .dyn_u_idx = 0, .dyn_u_ge = true, .dyn_u_val = 1, .pt = .grip, .tex = "arena_sparks", .r = 0.22, .emit_pk = .spark, .emit_rate = 14, .emit_size = 0.10, .emit_speed = 1.4, .emit_spread = 0.7, .pal = .magenta, .pal2 = .rose, .k = 1.18, .a = 0.84 },
+        // Q Spinning Axe held (2 stacks): matching spinning aura on off-hand grip
+        .{ .dyn_u_idx = 0, .dyn_u_val = 2, .pt = .off_grip, .shell_kind = .ring_band, .tex = "axe_aura_spin", .r = 0.36, .h = 0.16, .tilt = -0.25, .spin = -16.0, .pal = .magenta, .pal2 = .rose, .k = 1.25, .a = 0.90, .toon = true },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 2, .pt = .off_grip, .tex = "arena_sparks", .r = 0.22, .emit_pk = .spark, .emit_rate = 14, .emit_size = 0.10, .emit_speed = 1.4, .emit_spread = 0.7, .pal = .magenta, .pal2 = .rose, .k = 1.18, .a = 0.84 },
+        // W Blood Rush active (`f[1] > 0`): persistent fiery crimson-orange hand flames + body glow + tight trailing speed streaks & dark dust
+        .{ .when_dyn_f_pos = 1, .pt = .grip, .shell_kind = .sphere, .tex = "blood_rush_flame", .r = 0.20, .spin = 6.0, .emit_pk = .flame, .emit_rate = 32, .emit_size = 0.28, .emit_speed = 0.8, .emit_up = 1.2, .emit_life = .{ 0.22, 0.38 }, .col = .b, .pal2 = .ember, .k = 1.22, .a = 0.78, .body_glow = 0.52 },
+        .{ .when_dyn_f_pos = 1, .pt = .off_grip, .shell_kind = .sphere, .tex = "blood_rush_flame", .r = 0.20, .spin = -6.0, .emit_pk = .flame, .emit_rate = 32, .emit_size = 0.28, .emit_speed = 0.8, .emit_up = 1.2, .emit_life = .{ 0.22, 0.38 }, .col = .b, .pal2 = .ember, .k = 1.22, .a = 0.78 },
+        .{ .when_dyn_f_pos = 1, .pt = .chest, .tex = "blood_rush_streak", .r = 0.34, .emit_pk = .spark, .emit_rate = 22, .emit_size = 0.18, .emit_speed = 1.6, .emit_spread = 0.24, .emit_stretch = 0.045, .face_rot = true, .rot_rel = 3.14159, .col = .b, .pal2 = .ember, .k = 1.16, .a = 0.84 },
+        .{ .when_dyn_f_pos = 1, .pt = .ground, .up = 0.14, .tex = "arena_dust", .r = 0.48, .emit_pk = .smoke, .emit_rate = 18, .emit_size = 0.34, .emit_speed = 0.9, .col = .b, .col2 = .d, .k = 0.92, .a = 0.48, .add = 0.0 },
+        // E Stand Aside slow debuff on marked enemies: crisp golden zig-zag slow streaks around ankles
+        .{ .on_marked_enemies = true, .when_buff = .slow, .pt = .ground, .up = 0.20, .shell_kind = .ring_band, .tex = "slow_swirl", .r = 0.76, .h = 0.32, .spin = 5.4, .col = .a, .col2 = .c, .k = 1.20, .a = 0.90, .toon = true },
+        .{ .on_marked_enemies = true, .when_buff = .slow, .pt = .ground, .up = 0.24, .tex = "blood_rush_streak", .r = 0.58, .emit_pk = .spark, .emit_rate = 16, .emit_size = 0.15, .emit_speed = 1.1, .emit_up = 0.7, .emit_stretch = 0.03, .col = .a, .col2 = .c, .k = 1.18, .a = 0.84 },
+        // R Whirling Death returning (`u[2] == 1`): soft golden spotlight cone + ground circle + confetti sparkles
+        .{ .dyn_u_idx = 2, .dyn_u_val = 1, .pt = .ground, .shell_kind = .pillar, .tex = "spotlight_beam", .decal_kind = .ring, .r = 1.25, .h = 5.6, .spin = 0.6, .col = .a, .col2 = .c, .k = 1.10, .a = 0.38, .toon = false, .distort = false },
+        .{ .dyn_u_idx = 2, .dyn_u_val = 1, .pt = .ground, .up = 0.40, .tex = "arena_sparks", .r = 0.90, .emit_pk = .star, .emit_rate = 28, .emit_size = 0.13, .emit_speed = 1.6, .emit_up = 2.6, .col = .a, .col2 = .c, .k = 1.20, .a = 0.88 },
+    },
+    .skills = .{
+        // Q: 旋转飞斧 (Spinning Axe) — grip spin ignite + outgoing spinning axe + parabolic bounce + golden catch ring & catch burst
+        .{
+            .cast = .{
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .grip, .r = 0.44, .h = 0.20, .dur = 0.28, .tex = "axe_aura_spin", .col = .a, .pal2 = .magenta, .k = 1.18, .a = 0.90, .toon = true, .spin = 14.0 },
+                .{ .what = .flash, .pt = .grip, .r = 0.44, .dur = 0.18, .col = .a, .k = 1.18, .a = 0.88 },
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .pt = .grip, .count = 8, .jitter = 0.20, .speed = .{ 1.6, 3.4 }, .s0 = 0.12, .s1 = 0.04, .tex = "arena_sparks", .pal = .magenta, .col2 = .a, .a = 0.84 },
+            },
+            .release = .{},
+            .field = .{ .tex = "axe_catch_ring", .shell_kind = null, .ground_tex = "axe_catch_ring", .ground_a = 0.94, .perimeter_ring = true, .ring_w = 0.08, .ring_a = 0.92, .ink_ground = false, .spin = 0.9, .col = .a, .col2 = .c, .k = 1.18, .toon = true },
+            .proj = .{ .tex = "spinning_axe", .shell_kind = .flat_quad, .r = 0.56, .h = 0.56, .spin = 24.0, .toon = true, .pal = .magenta, .pal2 = .rose, .k = 1.16, .a = 0.96, .trail_strip = false, .emit_pk = .spark, .emit_tex = "axe_trail_spark" },
+            .proj_variants = .{
+                .{ .tex = "spinning_axe", .shell_kind = .flat_quad, .r = 0.62, .h = 0.62, .spin = 26.0, .toon = true, .pal = .magenta, .pal2 = .rose, .k = 1.18, .a = 0.96, .trail_strip = false, .emit_pk = .spark, .emit_tex = "axe_trail_spark" },
+            },
+            .area = .{
+                .{ .when_variant = 1, .what = .shell, .shell_kind = .tornado, .pt = .ground, .r = 0.68, .h = 1.85, .dur = 0.28, .tex = "blood_rush_flame", .col = .a, .pal2 = .ember, .k = 1.25, .a = 0.84, .toon = true, .spin = 6.0 },
+                .{ .when_variant = 1, .what = .flash, .pt = .grip, .r = 0.64, .dur = 0.20, .col = .a, .k = 1.22, .a = 0.90 },
+                .{ .when_variant = 1, .what = .halo, .pt = .chest, .r = 0.92, .dur = 0.26, .col = .a, .k = 1.18, .a = 0.82 },
+                .{ .when_variant = 1, .what = .emit, .pk = .spark, .pt = .ground, .radial = true, .count = 14, .jitter = 0.25, .speed = .{ 2.0, 4.4 }, .up_vel = 3.0, .s0 = 0.16, .s1 = 0.04, .tex = "arena_sparks", .col = .a, .pal2 = .ember, .k = 1.20, .a = 0.88 },
+                .{ .when_variant = 2, .what = .sprite, .pt = .chest, .r = 0.76, .dur = 0.20, .tex = "draven_hit", .pal = .magenta, .col2 = .b, .k = 1.16, .a = 0.88, .toon = true },
+                .{ .when_variant = 2, .what = .flash, .pt = .chest, .r = 0.58, .dur = 0.16, .pal = .rose, .k = 1.16, .a = 0.84 },
+                .{ .when_variant = 2, .what = .emit, .pk = .spark, .pt = .chest, .count = 10, .jitter = 0.22, .speed = .{ 2.0, 4.6 }, .s0 = 0.14, .s1 = 0.04, .tex = "axe_trail_spark", .pal = .rose, .col2 = .a, .a = 0.86 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.75, .dur = 0.18, .tex = "draven_hit", .pal = .rose, .col2 = .b, .k = 1.14, .a = 0.86, .toon = true },
+            },
+        },
+        // W: 血性冲刺 (Blood Rush) — soft pale cyan foot ring pulse + dual-hand crimson flame ignition (windup=0 empty release)
+        .{
+            .cast = .{
+                .{ .what = .stamp, .pt = .ground, .dk = .ring, .r = 1.26, .dur = 0.44, .pal = .aqua, .col2 = .c, .k = 1.08, .a = 0.68 },
+                .{ .what = .shock, .r = 1.42, .dur = 0.34, .pal = .aqua, .k = 1.06, .a = 0.56 },
+                .{ .what = .flash, .pt = .grip, .r = 0.52, .dur = 0.24, .col = .b, .k = 1.22, .a = 0.90 },
+                .{ .what = .flash, .pt = .off_grip, .r = 0.52, .dur = 0.24, .col = .b, .k = 1.22, .a = 0.90 },
+                .{ .what = .emit, .pk = .flame, .pt = .grip, .count = 8, .jitter = 0.18, .speed = .{ 1.1, 2.4 }, .up_vel = 1.6, .s0 = 0.24, .s1 = 0.08, .tex = "blood_rush_flame", .col = .b, .pal2 = .ember, .a = 0.88 },
+                .{ .what = .emit, .pk = .flame, .pt = .off_grip, .count = 8, .jitter = 0.18, .speed = .{ 1.1, 2.4 }, .up_vel = 1.6, .s0 = 0.24, .s1 = 0.08, .tex = "blood_rush_flame", .col = .b, .pal2 = .ember, .a = 0.88 },
+                .{ .what = .light, .pt = .chest, .r = 4.5, .dur = 0.32, .col = .b, .k = 1.16 },
+            },
+            .release = .{},
+        },
+        // E: 开道利斧 (Stand Aside) — symmetrical magenta dual-grip windup -> spinning crimson twin axes -> golden slow streaks
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.54, .dur = 0.24, .pal = .magenta, .k = 1.24, .a = 0.92 },
+                .{ .what = .flash, .pt = .off_grip, .r = 0.54, .dur = 0.24, .pal = .magenta, .k = 1.24, .a = 0.92 },
+                .{ .what = .sprite, .pt = .grip, .r = 0.54, .dur = 0.24, .tex = "stand_aside_axes", .pal = .magenta, .col2 = .c, .k = 1.18, .a = 0.88, .toon = true },
+                .{ .what = .sprite, .pt = .off_grip, .r = 0.54, .dur = 0.24, .tex = "stand_aside_axes", .pal = .magenta, .col2 = .c, .k = 1.18, .a = 0.88, .toon = true },
+            },
+            .release = .{
+                .{ .what = .flash, .pt = .chest, .fwd = 0.5, .r = 0.95, .dur = 0.18, .pal = .magenta, .k = 1.18, .a = 0.84, .shake = 0.12 },
+                .{ .what = .emit, .at = 0.02, .pk = .sliver, .pt = .chest, .fwd = 0.7, .count = 8, .speed = .{ 2.8, 5.6 }, .s0 = 0.16, .s1 = 0.05, .tex = "axe_trail_spark", .col = .a, .pal2 = .magenta, .a = 0.84 },
+            },
+            .proj = .{ .tex = "stand_aside_axes", .shell_kind = .flat_quad, .r = 1.14, .h = 1.14, .spin = 24.0, .toon = true, .distort = false, .pal = .amber, .pal2 = .rose, .k = 1.16, .a = 0.96, .trail_strip = false, .emit_pk = .spark, .emit_tex = "axe_trail_spark" },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 0.95, .dur = 0.22, .tex = "draven_hit", .col = .b, .pal2 = .magenta, .k = 1.18, .a = 0.90, .toon = true },
+                .{ .what = .emit, .at = 0.01, .pk = .spark, .pt = .chest, .count = 10, .jitter = 0.24, .speed = .{ 2.2, 5.0 }, .s0 = 0.14, .s1 = 0.04, .tex = "axe_trail_spark", .col = .a, .pal2 = .magenta, .a = 0.86 },
+            },
+        },
+        // R: 冷血追猎 (Whirling Death) — windup flare -> dark earthy trench + twin crimson ruts under colossal spinning axes -> turnaround burst -> golden spotlight return
+        .{
+            .cast = .{
+                .{ .what = .flash, .pt = .grip, .r = 0.62, .dur = 0.36, .col = .b, .k = 1.18, .a = 0.88 },
+                .{ .what = .flash, .pt = .off_grip, .r = 0.62, .dur = 0.36, .col = .b, .k = 1.18, .a = 0.88 },
+                .{ .what = .halo, .pt = .chest, .r = 1.30, .dur = 0.36, .col = .a, .k = 1.14, .a = 0.80 },
+            },
+            .release = .{
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.85, .h = 0.48, .half = 1.20, .dur = 0.24, .tex = "whirling_death", .toon = true, .col = .b, .col2 = .a, .k = 1.16, .a = 0.78, .ramp = .strike, .shake = 0.26 },
+                .{ .what = .emit, .at = 0.02, .pk = .sliver, .pt = .chest, .fwd = 1.0, .count = 12, .speed = .{ 3.8, 7.8 }, .s0 = 0.20, .s1 = 0.06, .tex = "axe_trail_spark", .col = .a, .col2 = .b, .k = 1.16, .a = 0.86 },
+                .{ .what = .light, .pt = .chest, .r = 6.0, .dur = 0.35, .col = .a, .k = 1.16 },
+            },
+            .proj = .{ .tex = "arena_dust", .shell_kind = .flat_quad, .fly_h = 0.12, .a = 0.0, .pal = .shadow, .col2 = .d, .trail_strip = false, .step_dist = 1.0, .step_fissure = true, .step_r = 1.32, .step_dur = 2.4, .step_pal = .shadow },
+            .proj_variants = .{
+                .{ .tex = "whirling_death", .shell_kind = .flat_quad, .fly_h = 0.65, .r = 1.16, .h = 1.16, .spin = 26.0, .toon = true, .distort = false, .pal = .amber, .pal2 = .ember, .k = 1.24, .a = 0.96, .trail_strip = false, .emit_pk = .spark, .emit_tex = "axe_trail_spark", .step_dist = 1.0, .step_fissure = true, .step_r = 0.34, .step_dur = 2.4, .step_col = .b },
+            },
+            .area = .{
+                .{ .when_variant = 1, .what = .stamp, .r = 1.05, .dur = 0.45, .tex = "whirling_crater", .col = .b, .col2 = .a, .k = 1.12, .a = 0.68, .toon = true, .ramp = .mark },
+                .{ .when_variant = 1, .what = .shock, .at = 0.01, .r = 1.55, .dur = 0.28, .col = .a, .k = 1.14, .a = 0.70, .shake = 0.22 },
+                .{ .when_variant = 1, .what = .emit, .at = 0.02, .pk = .spark, .radial = true, .count = 14, .speed = .{ 2.8, 6.0 }, .s0 = 0.18, .s1 = 0.05, .tex = "axe_trail_spark", .col = .a, .col2 = .b, .k = 1.18, .a = 0.88 },
+            },
+            .on_hit = .{
+                .{ .what = .sprite, .pt = .chest, .r = 1.15, .dur = 0.24, .tex = "draven_hit", .col = .a, .col2 = .b, .k = 1.24, .a = 0.92, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 1.05, .dur = 0.18, .col = .a, .k = 1.20, .a = 0.88 },
+                .{ .what = .emit, .at = 0.01, .pk = .spark, .pt = .chest, .count = 12, .jitter = 0.28, .speed = .{ 2.6, 5.8 }, .s0 = 0.18, .s1 = 0.05, .tex = "axe_trail_spark", .col = .b, .col2 = .a, .k = 1.18, .a = 0.88 },
+            },
+        },
+    },
+    .hit = .{ .tex = "draven_hit", .slash_tex = "draven_hit", .scale = 1.10, .toon = true, .col = .b },
+}
