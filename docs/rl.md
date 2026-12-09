@@ -27,7 +27,7 @@ zig build run -Doptimize=fast -- --replay replays/solo   # 亲自观看回放
 | 胜负 | 先达成 `solo_kills` / `solo_towers` / `solo_cs` 或推掉基地为胜；超时（默认 8 分钟）= truncation |
 | 护栏 | 中路绳 `leash` 1500（15 米）：离开中路中线（己方基地除外）连续 5 秒（`leash_grace`）判负（`leash_self_only=true` 时仅犯规方 `-1`，对方 `0`） |
 | 迷雾 | 默认开（`fog=true`）；记录 `.moonrep` 需开迷雾，智能体落点取 1/8 单位精度保证回放逐位一致 |
-| 确定 | 结果只取决于种子与动作序列，与线程数无关；改 sim 后 `simbench -- 1 1 verify` 摘要须不变 |
+| 确定 | 结果只取决于种子与动作序列，与线程数无关；改 sim 后 `simbench -- 1 1 verify` 与 `-- 8 0 - roster` 摘要须不变 |
 
 ## 纯稀疏奖励
 每局仅在结束步给出胜负奖励：**胜 `+1.0` · 负 `-1.0` · 其余每步 `0.0`**。无过程奖励塑形，无先验 logit 偏置，无 KL 锚点约束，无自动审计。

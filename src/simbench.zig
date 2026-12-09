@@ -3,6 +3,8 @@
 //! `verify` instead plays fixed seeds and prints a digest of state hashes (it must not change when optimising), and
 //! checks the painted sight cells and `inSight` against the plain per-cell loop. `sight` / `path` time one piece alone;
 //! `fixed` times the verify matches without the checks (identical work every run: compare builds with it).
+//! `simbench -- [threads] 0 - roster` plays every hero kit (two passes: each kit on both sides, two seats) and prints
+//! one digest per match plus a roster digest; diff two outputs to see which kits changed behaviour.
 const std = @import("std");
 const game = @import("sim/game.zig");
 const hash = @import("sim/hash.zig");
@@ -60,6 +62,7 @@ pub fn main(init: std.process.Init) !void {
         return;
     }
     if (std.mem.eql(u8, sys, "stats")) return stats(init, threads, ticks, it.next());
+    if (std.mem.eql(u8, sys, "roster")) return roster(init, threads);
     if (std.mem.eql(u8, sys, "fixed")) {
         // The verify matches without hashing: identical work run to run, for timing small changes.
         var total: u64 = 0;
@@ -224,4 +227,69 @@ fn stats(init: std.process.Init, threads: usize, seeds: u64, hero_arg: ?[]const 
         }
     }.q;
     std.debug.print("{d} matches ({s} mid): blue {d} red {d} unfinished {d}; minutes median {d:.1} p10 {d:.1} p90 {d:.1} max {d:.1}; kills/match {d:.1}\n", .{ seeds, @tagName(hero), wins[0], wins[1], wins[2], at(mins, 0.5), at(mins, 0.1), at(mins, 0.9), mins[mins.len - 1], kills / @as(f64, @floatFromInt(seeds)) });
+}
+
+const roster_minutes = 10;
+const heroes = std.enums.values(game.data.HeroKind);
+const roster_matches = (heroes.len + 2 * game.team_size - 1) / (2 * game.team_size);
+const RosterJob = struct { roster: game.types.Roster, digest: u64 = 0, ticks: u64 = 0, winner: ?u8 = null, kills: [2]u16 = .{ 0, 0 } };
+
+/// Match `m` of pass 0 seats ten consecutive kits; pass 1 swaps the two halves' sides and shifts each one seat.
+fn rosterFor(pass: usize, m: usize) game.types.Roster {
+    var r: game.types.Roster = undefined;
+    for (0..2) |t| for (0..game.team_size) |i| {
+        const side = if (pass == 0) t else 1 - t;
+        const seat = if (pass == 0) i else (i + 1) % game.team_size;
+        const k = (m * 2 * game.team_size + side * game.team_size + seat) % heroes.len;
+        r[t][i] = .{ .control = .bot, .hero = heroes[k] };
+    };
+    return r;
+}
+
+fn rosterMatch(j: *RosterJob) void {
+    const g = game.Game.create(std.heap.smp_allocator, .{ .roster = j.roster }) catch @panic("oom");
+    defer g.destroy();
+    var d: std.hash.Wyhash = .init(0);
+    while (g.winner == null and g.time < roster_minutes * 60) : (j.ticks += 1) {
+        g.tick();
+        for (g.events.items) |ev| d.update(std.mem.asBytes(&@as(u8, @intFromEnum(ev))));
+        g.events.clearRetainingCapacity();
+        if (j.ticks % 300 == 0) d.update(std.mem.asBytes(&hash.of(g)));
+    }
+    d.update(std.mem.asBytes(&hash.of(g)));
+    j.* = .{ .roster = j.roster, .digest = d.final(), .ticks = j.ticks, .winner = g.winner, .kills = g.team_kills };
+}
+
+fn rosterWorker(jobs: []RosterJob, next: *std.atomic.Value(usize)) void {
+    while (true) {
+        const i = next.fetchAdd(1, .monotonic);
+        if (i >= jobs.len) return;
+        rosterMatch(&jobs[i]);
+    }
+}
+
+/// Every kit for `roster_minutes` of bot play; matches run in parallel but fold into the digest in a fixed order.
+fn roster(init: std.process.Init, threads: usize) !void {
+    var jobs: [2 * roster_matches]RosterJob = undefined;
+    for (&jobs, 0..) |*j, n| j.* = .{ .roster = rosterFor(n / roster_matches, n % roster_matches) };
+    var next: std.atomic.Value(usize) = .init(0);
+    const hs = try init.gpa.alloc(std.Thread, @max(threads, 1));
+    defer init.gpa.free(hs);
+    const t0 = std.Io.Clock.awake.now(init.io);
+    for (hs) |*h| h.* = try std.Thread.spawn(.{}, rosterWorker, .{ &jobs, &next });
+    for (hs) |h| h.join();
+    const s = @as(f64, @floatFromInt(t0.durationTo(std.Io.Clock.awake.now(init.io)).nanoseconds)) / 1e9;
+    var digest: std.hash.Wyhash = .init(0);
+    var total: u64 = 0;
+    for (jobs, 0..) |j, n| {
+        digest.update(std.mem.asBytes(&j.digest));
+        total += j.ticks;
+        std.debug.print("match {d:0>2} {x:0>16} {d} ticks, winner {?d}, kills {d}-{d}:", .{ n, j.digest, j.ticks, j.winner, j.kills[0], j.kills[1] });
+        for (j.roster, 0..) |team, t| {
+            std.debug.print(" {s}", .{if (t == 0) "blue" else "| red"});
+            for (team) |seat| std.debug.print(" {s}", .{@tagName(seat.hero)});
+        }
+        std.debug.print("\n", .{});
+    }
+    std.debug.print("roster digest {x:0>16}  ({d} matches, {d} kits, {d} ticks, {d:.1} s)\n", .{ digest.final(), jobs.len, heroes.len, total, s });
 }
