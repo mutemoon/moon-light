@@ -12,12 +12,11 @@ pub fn replaySheet(a: *App, topic: []const u8, path: []const u8) !void {
     var s: Sheet = .{ .app = a, .cols = 2, .tw = 960, .th = 540 };
     const clock = std.Io.Clock.awake;
 
-    a.picking = .empty;
-    replay_view.find(a.io, &a.picking.?);
+    a.replays.modal_open = true;
+    a.replays.refresh(a.io, null);
     try warm(a, 0.3);
     try s.add("list");
-    replay_view.freeFound(&a.picking.?);
-    a.picking = null;
+    a.replays.modal_open = false;
 
     const t0 = clock.now(a.io);
     try a.watch(path);
@@ -31,8 +30,10 @@ pub fn replaySheet(a: *App, topic: []const u8, path: []const u8) !void {
         @as(f64, @floatFromInt(bytes)) / 1e6, @as(f64, @floatFromInt(bytes / v.snaps.len)) / 1e3, v.mark_n.load(.acquire),
     });
 
+    a.replays.drawer_open = true;
     try warm(a, 1.0);
-    try s.add("start");
+    try s.add("start (drawer open)");
+    a.replays.drawer_open = false;
 
     // Jumps: back and forth across the match, the slowest one counts.
     var worst: f64 = 0;
@@ -55,12 +56,12 @@ pub fn replaySheet(a: *App, topic: []const u8, path: []const u8) !void {
     a.cam.zoom = 60;
     // Pointer over the timeline: the time under it shows.
     const r = replay_view.Viewer.rect(&a.ui, false);
-    a.fake_mouse = .{ .x = r.x + 16 + (r.w - 32) * 0.62, .y = r.y + 60 };
+    a.fake_mouse = .{ .x = r.x + 14 + (r.w - 28) * 0.62, .y = r.y + 60 };
     try warm(a, 1.0);
     try s.add("70% zoomed out, hover");
     a.fake_mouse = null;
 
-    v.seek(a.g, v.tape.end - 30);
+    v.seek(a.g, v.tape.end -| 30);
     a.cam.locked = true;
     a.cam.zoom = 22;
     try warm(a, 2.0);

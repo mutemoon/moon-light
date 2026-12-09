@@ -86,6 +86,9 @@ pub const Game = struct {
     absent: [2][team_size]bool = @splat(@splat(false)),
     /// training / review ground: no waves or bots, shop open everywhere
     sandbox: bool = false,
+    no_tower_attack: bool = false,
+    arena_radius: f32 = 0, arena_min: f32 = 0, arena_rate: f32 = 0, arena_delay: f32 = 0,
+    arena_center: Vec2 = .{ .x = map.wf * 0.5, .y = map.hf * 0.5 },
     camps: [jungle.count]jungle.Camp = @splat(.{}),
     wards: wards.Pool = .{},
     objectives: objectives.State = .{},
@@ -187,6 +190,7 @@ pub const Game = struct {
 
     /// Appends the whole match state as bytes, between ticks. `load` on any Game puts it back exactly.
     pub fn save(g: *Game, gpa: std.mem.Allocator, out: *std.ArrayList(u8)) !void {
+        @setEvalBranchQuota(4000);
         inline for (comptime std.meta.fieldNames(Game)) |name| {
             if (comptime isUnsaved(name)) continue;
             try out.appendSlice(gpa, std.mem.asBytes(&@field(g, name)));
@@ -199,6 +203,7 @@ pub const Game = struct {
     }
 
     pub fn load(g: *Game, bytes: []const u8) void {
+        @setEvalBranchQuota(4000);
         var at: usize = 0;
         inline for (comptime std.meta.fieldNames(Game)) |name| {
             if (comptime isUnsaved(name)) continue;
@@ -456,23 +461,18 @@ pub const Game = struct {
         if (c != .recall) h.recall = 0;
         switch (c) {
             .move => |p| {
-                if (kits.onMoveOrder(g, e, p)) {
-                    o.* = .{};
-                    return;
-                }
-                o.* = .{ .kind = .move, .point = p };
+                const pt = movement.clampArena(g, p);
+                if (kits.onMoveOrder(g, e, pt)) { o.* = .{}; return; }
+                o.* = .{ .kind = .move, .point = pt };
                 if (!combat.unstoppableWindup(g, e)) at.windup = 0;
             },
             .attack => |t| {
                 if (!g.aimable(t, u.team)) return;
-                if (kits.onMoveOrder(g, e, g.w.get(t, .pos).?.p)) {
-                    o.* = .{};
-                    return;
-                }
+                if (kits.onMoveOrder(g, e, g.w.get(t, .pos).?.p)) { o.* = .{}; return; }
                 if (!at.target.eql(t) and !combat.unstoppableWindup(g, e)) at.windup = 0;
                 o.* = .{ .kind = .attack, .target = t };
             },
-            .attack_move => |p| o.* = .{ .kind = .attack_move, .point = p },
+            .attack_move => |p| o.* = .{ .kind = .attack_move, .point = movement.clampArena(g, p) },
             .stop => {
                 o.* = .{};
                 if (!combat.unstoppableWindup(g, e)) at.windup = 0;
@@ -495,7 +495,7 @@ pub const Game = struct {
                 movement.stop(g.w.get(e, .mover).?);
             },
             .recall => {
-                if (h.recall > 0 or g.w.get(e, .buffs).?.has(.stun)) return;
+                if (g.arena_radius > 0 or h.recall > 0 or g.w.get(e, .buffs).?.has(.stun)) return;
                 h.recall = 0.001;
                 o.* = .{};
                 at.windup = 0;
@@ -544,6 +544,7 @@ pub const Game = struct {
         combat.fountainSystem(g);
         combat.damageSystem(g);
         kits.tick(g);
+        movement.clampArenaHeroes(g);
         items.tick(g);
         g.wards.tick(g);
         g.objectives.tick(g);
@@ -623,12 +624,11 @@ pub const Game = struct {
     }
 
     pub fn teleport(g: *Game, e: Entity, p: Vec2) void {
+        const dst = if (g.arena_radius > 0 and g.w.has(e, .hero)) movement.clampArena(g, p) else p;
         const pos = g.w.get(e, .pos).?;
-        pos.p = p;
-        pos.prev = p;
-        g.w.get(e, .order).?.* = .{};
-        g.w.get(e, .mover).?.* = .{};
-        g.flash(p, e, .teleport);
+        pos.p = dst; pos.prev = dst;
+        g.w.get(e, .order).?.* = .{}; g.w.get(e, .mover).?.* = .{};
+        g.flash(dst, e, .teleport);
     }
 
     /// Hot-swaps a hero's kind inside sandbox/training while preserving level, gold, and items.

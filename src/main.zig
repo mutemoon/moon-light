@@ -24,6 +24,7 @@ const Args = struct {
     ident: ?u64 = null, // dev: several clients on one machine
     look: ?[]const u8 = null, // dev: render a contact sheet and exit
     replay: ?[]const u8 = null, // watch a replay file, or the newest in a folder
+    duel: ?u16 = null, // connect to local RL server port for 1v1
 };
 
 fn parseArgs(init: std.process.Init) !Args {
@@ -62,6 +63,8 @@ fn parseArgs(init: std.process.Init) !Args {
                 a.look = v;
             } else if (eq(u8, s, "--replay")) {
                 a.replay = v;
+            } else if (eq(u8, s, "--duel")) {
+                a.duel = try std.fmt.parseInt(u16, v, 10);
             } else return error.UnknownArgument;
         }
     }
@@ -85,7 +88,7 @@ pub fn main(init: std.process.Init) !void {
 
 fn play(init: std.process.Init) !void {
     const args = parseArgs(init) catch |e| {
-        std.debug.print("usage: moba [--hero H] [--seed N] [--train] [--autoplay] [--validate] [--skip SEC] [--level N] [--script '...'] [--look TOPIC] [--replay FILE|DIR]\n", .{});
+        std.debug.print("usage: moba [--hero H] [--seed N] [--train] [--duel PORT] [--autoplay] [--validate] [--skip SEC] [--level N] [--script '...'] [--look TOPIC] [--replay FILE|DIR]\n", .{});
         return e;
     };
     if (args.forge) return forge.selfTest(init.gpa, init.io, init.environ_map);
@@ -116,6 +119,7 @@ fn play(init: std.process.Init) !void {
     if (args.control.len > 0) a.online = try online.Online.start(init.gpa, init.io, args.control, init.environ_map.get("HOME") orelse init.environ_map.get("USERPROFILE"));
     if (args.join) |s| a.join(s);
     if (args.train) try a.startTraining(args.hero orelse .warden);
+    if (args.duel) |port| try a.startDuel(args.hero orelse .shard, port);
     if (args.replay) |p| {
         try a.watch(p);
         if (a.replay == null) std.debug.print("replay {s}: {s}\n", .{ p, a.notice });

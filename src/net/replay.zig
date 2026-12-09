@@ -8,6 +8,7 @@ const game = @import("../sim/game.zig");
 const data = @import("../sim/data.zig");
 const combat = @import("../sim/combat.zig");
 const ai = @import("../sim/ai.zig");
+const movement = @import("../sim/movement.zig");
 const map = @import("../sim/map.zig");
 const comp = @import("../sim/components.zig");
 const state_hash = @import("../sim/hash.zig");
@@ -18,8 +19,11 @@ pub const Seat = std.math.IntFittingRange(0, 2 * game.team_size - 1);
 const checkpoint_ticks = 300;
 const std_magic: u32 = 0x4d4f4f4e;
 pub const magic_setup: u32 = 0x4d4f4f53;
+pub const magic_setup_v2: u32 = 0x4d4f4f54;
+pub const magic_setup_v3: u32 = 0x4d4f4f55;
+pub const magic_setup_v4: u32 = 0x4d4f4f56;
 
-pub const Setup = struct {
+const SetupV1 = struct {
     seat_mask: u16 = 0,
     start_level: u8 = 1,
     start_gold: u16 = 0,
@@ -27,13 +31,63 @@ pub const Setup = struct {
     hp_bp: [2 * game.team_size]u16 = @splat(10000),
 };
 
+const SetupV2 = struct {
+    seat_mask: u16 = 0,
+    start_level: u8 = 1,
+    start_gold: u16 = 0,
+    spawn_mid: u16 = 0,
+    hp_bp: [2 * game.team_size]u16 = @splat(10000),
+    no_tower_attack: bool = false,
+    arena_radius: u16 = 0,
+};
+
+const SetupV3 = struct {
+    seat_mask: u16 = 0,
+    start_level: u8 = 1,
+    start_gold: u16 = 0,
+    spawn_mid: u16 = 0,
+    hp_bp: [2 * game.team_size]u16 = @splat(10000),
+    no_tower_attack: bool = false,
+    arena_radius: u16 = 0,
+    arena_min: u16 = 0,
+    arena_rate: u16 = 0,
+    arena_delay_ds: u16 = 0,
+};
+
+pub const Setup = struct {
+    seat_mask: u16 = 0,
+    start_level: u8 = 1,
+    start_gold: u16 = 0,
+    spawn_mid: u16 = 0,
+    hp_bp: [2 * game.team_size]u16 = @splat(10000),
+    no_tower_attack: bool = false,
+    arena_radius: u16 = 0,
+    arena_min: u16 = 0,
+    arena_rate: u16 = 0,
+    arena_delay_ds: u16 = 0,
+    arena_cx: u16 = 7400,
+    arena_cy: u16 = 7400,
+    spawn_angle_deg: u16 = 45,
+    skill_cd_ds: [2 * game.team_size][5]u8 = @splat(@splat(0)),
+};
+
 pub const Header = struct { magic: u32 = std_magic, proto: u64 = fingerprint, seed: u64, roster: game.Roster, lanes: u8 = 0b111 };
 
-/// Apply deterministic curriculum setup (extra gold/level/upkeep/mid-lane spawn/starting HP fraction) to `g`.
+/// Apply deterministic curriculum setup (extra gold/level/upkeep/mid-lane spawn/HP/arena/skill CDs) to `g`.
 pub fn applySetup(g: *Game, s: Setup) [2 * game.team_size]comp.Bot {
     var bots: [2 * game.team_size]comp.Bot = @splat(.{ .lane = 1 });
+    g.no_tower_attack = s.no_tower_attack;
+    g.arena_radius = @floatFromInt(s.arena_radius);
+    g.arena_min = @floatFromInt(s.arena_min);
+    g.arena_rate = @floatFromInt(s.arena_rate);
+    g.arena_delay = @as(f32, @floatFromInt(s.arena_delay_ds)) * 0.1;
+    g.arena_center = .{
+        .x = if (s.arena_cx > 0) @floatFromInt(s.arena_cx) else map.wf * 0.5,
+        .y = if (s.arena_cy > 0) @floatFromInt(s.arena_cy) else map.hf * 0.5,
+    };
     if (s.seat_mask == 0) return bots;
     const wf: f32 = map.width;
+    const def_center = s.arena_cx == 7400 and s.arena_cy == 7400 and s.spawn_angle_deg == 45;
     for (0..2 * game.team_size) |k| {
         if ((s.seat_mask & (@as(u16, 1) << @intCast(k))) == 0) continue;
         const e = g.seatHero(@intCast(k));
@@ -54,15 +108,31 @@ pub fn applySetup(g: *Game, s: Setup) [2 * game.team_size]comp.Bot {
         ai.upkeep(g, e, &bots[k], h);
         if (s.spawn_mid > 0) {
             const team: u8 = @intCast(k / game.team_size);
-            var s_off: f32 = @as(f32, @floatFromInt(s.spawn_mid)) * 0.70710678;
-            var sp_p = map.forTeam(.{ .x = wf * 0.5 - s_off, .y = wf * 0.5 - s_off }, team);
-            while (!g.nav.walkable(sp_p) and s_off < wf * 0.45) : (s_off += 25.0) {
+            var sp_p = g.arena_center;
+            if (def_center) {
+                var s_off: f32 = @as(f32, @floatFromInt(s.spawn_mid)) * 0.70710678;
                 sp_p = map.forTeam(.{ .x = wf * 0.5 - s_off, .y = wf * 0.5 - s_off }, team);
+                while (!g.nav.walkable(sp_p) and s_off < wf * 0.45) : (s_off += 25.0) {
+                    sp_p = map.forTeam(.{ .x = wf * 0.5 - s_off, .y = wf * 0.5 - s_off }, team);
+                }
+            } else {
+                const dir = Vec2.fromAngle(@as(f32, @floatFromInt(s.spawn_angle_deg)) * (std.math.pi / 180.0));
+                const sgn: f32 = if (team == 0) -1.0 else 1.0;
+                const req: f32 = @floatFromInt(s.spawn_mid);
+                var dist = if (g.arena_radius > 0) @min(req, g.arena_radius * 0.92) else req;
+                while (dist >= 25.0) : (dist -= 25.0) {
+                    const cand = g.arena_center.add(dir.mul(sgn * dist));
+                    if (g.nav.walkable(cand)) {
+                        sp_p = cand;
+                        break;
+                    }
+                }
             }
+            if (g.arena_radius > 0) sp_p = movement.clampArena(g, sp_p);
             const pos_c = g.w.get(e, .pos).?;
             pos_c.p = sp_p;
             pos_c.prev = sp_p;
-            pos_c.face = Vec2.init(wf * 0.5, wf * 0.5).sub(sp_p).angle();
+            pos_c.face = g.arena_center.sub(sp_p).angle();
         }
     }
     combat.statsSystem(g);
@@ -76,6 +146,23 @@ pub fn applySetup(g: *Game, s: Setup) [2 * game.team_size]comp.Bot {
         const f_hp = std.math.clamp(@as(f32, @floatFromInt(s.hp_bp[k])) / 10000.0, 0.05, 1.0);
         hp_c.hp = hp_c.max * f_hp;
         h.mp = st.mp;
+        for (0..4) |sl| {
+            const ds = s.skill_cd_ds[k][sl];
+            if (ds == 255) {
+                h.cd[sl] = 999.0;
+                h.cd_max[sl] = 999.0;
+            } else if (ds > 0) {
+                const sec = @as(f32, @floatFromInt(ds)) * 0.1;
+                h.cd[sl] = sec;
+                h.cd_max[sl] = @max(h.cd_max[sl], sec);
+            }
+        }
+        const bds = s.skill_cd_ds[k][4];
+        if (bds == 255) {
+            h.blink_cd = 180.0;
+        } else if (bds > 0) {
+            h.blink_cd = @as(f32, @floatFromInt(bds)) * 0.1;
+        }
     }
     return bots;
 }
@@ -102,10 +189,50 @@ pub const Recorder = struct {
     }
 
     pub fn initWithSetup(gpa: std.mem.Allocator, g: *Game, seed: u64, roster: game.Roster, setup: Setup) !Recorder {
-        if (setup.seat_mask == 0) return init(gpa, g, seed, roster);
+        const has_cds = for (setup.skill_cd_ds) |row| {
+            if (!std.mem.allEqual(u8, &row, 0)) break true;
+        } else false;
+        const has_v4 = setup.arena_cx != 7400 or setup.arena_cy != 7400 or setup.spawn_angle_deg != 45 or has_cds;
+        if (setup.seat_mask == 0 and !setup.no_tower_attack and setup.arena_radius == 0 and setup.arena_rate == 0 and !has_v4) return init(gpa, g, seed, roster);
         var r: Recorder = .{ .gpa = gpa, .g = g };
-        try r.put(Header{ .magic = magic_setup, .seed = seed, .roster = roster, .lanes = g.lanes });
-        try r.put(setup);
+        if (!setup.no_tower_attack and setup.arena_radius == 0 and setup.arena_rate == 0 and !has_v4) {
+            try r.put(Header{ .magic = magic_setup, .seed = seed, .roster = roster, .lanes = g.lanes });
+            try r.put(SetupV1{
+                .seat_mask = setup.seat_mask,
+                .start_level = setup.start_level,
+                .start_gold = setup.start_gold,
+                .spawn_mid = setup.spawn_mid,
+                .hp_bp = setup.hp_bp,
+            });
+        } else if (setup.arena_rate == 0 and setup.arena_min == 0 and setup.arena_delay_ds == 0 and !has_v4) {
+            try r.put(Header{ .magic = magic_setup_v2, .seed = seed, .roster = roster, .lanes = g.lanes });
+            try r.put(SetupV2{
+                .seat_mask = setup.seat_mask,
+                .start_level = setup.start_level,
+                .start_gold = setup.start_gold,
+                .spawn_mid = setup.spawn_mid,
+                .hp_bp = setup.hp_bp,
+                .no_tower_attack = setup.no_tower_attack,
+                .arena_radius = setup.arena_radius,
+            });
+        } else if (!has_v4) {
+            try r.put(Header{ .magic = magic_setup_v3, .seed = seed, .roster = roster, .lanes = g.lanes });
+            try r.put(SetupV3{
+                .seat_mask = setup.seat_mask,
+                .start_level = setup.start_level,
+                .start_gold = setup.start_gold,
+                .spawn_mid = setup.spawn_mid,
+                .hp_bp = setup.hp_bp,
+                .no_tower_attack = setup.no_tower_attack,
+                .arena_radius = setup.arena_radius,
+                .arena_min = setup.arena_min,
+                .arena_rate = setup.arena_rate,
+                .arena_delay_ds = setup.arena_delay_ds,
+            });
+        } else {
+            try r.put(Header{ .magic = magic_setup_v4, .seed = seed, .roster = roster, .lanes = g.lanes });
+            try r.put(setup);
+        }
         return r;
     }
     pub fn deinit(r: *Recorder) void {
@@ -152,6 +279,23 @@ pub fn wire(c: game.Command) !game.Command {
     return codec.unpack(game.Command, try codec.pack(&buf, c));
 }
 
+fn parseHead(bytes: []const u8, at: *usize) !struct { header: Header, setup: ?Setup } {
+    const h = try next(bytes, at, Header);
+    if (h.magic != std_magic and h.magic != magic_setup and h.magic != magic_setup_v2 and h.magic != magic_setup_v3 and h.magic != magic_setup_v4) return error.NotAReplay;
+    if (h.proto != fingerprint) return error.ProtocolMismatch;
+    const setup: ?Setup = if (h.magic == magic_setup) blk: {
+        const s1 = try next(bytes, at, SetupV1);
+        break :blk .{ .seat_mask = s1.seat_mask, .start_level = s1.start_level, .start_gold = s1.start_gold, .spawn_mid = s1.spawn_mid, .hp_bp = s1.hp_bp };
+    } else if (h.magic == magic_setup_v2) blk: {
+        const s2 = try next(bytes, at, SetupV2);
+        break :blk .{ .seat_mask = s2.seat_mask, .start_level = s2.start_level, .start_gold = s2.start_gold, .spawn_mid = s2.spawn_mid, .hp_bp = s2.hp_bp, .no_tower_attack = s2.no_tower_attack, .arena_radius = s2.arena_radius };
+    } else if (h.magic == magic_setup_v3) blk: {
+        const s3 = try next(bytes, at, SetupV3);
+        break :blk .{ .seat_mask = s3.seat_mask, .start_level = s3.start_level, .start_gold = s3.start_gold, .spawn_mid = s3.spawn_mid, .hp_bp = s3.hp_bp, .no_tower_attack = s3.no_tower_attack, .arena_radius = s3.arena_radius, .arena_min = s3.arena_min, .arena_rate = s3.arena_rate, .arena_delay_ds = s3.arena_delay_ds };
+    } else if (h.magic == magic_setup_v4) try next(bytes, at, Setup) else null;
+    return .{ .header = h, .setup = setup };
+}
+
 /// A recording read into memory for playback: commands in tick order, plus the digests to check against.
 pub const Tape = struct {
     pub const Cmd = struct { tick: u32, seat: Seat, cmd: game.Command };
@@ -165,10 +309,9 @@ pub const Tape = struct {
 
     pub fn parse(gpa: std.mem.Allocator, bytes: []const u8) !Tape {
         var at: usize = 0;
-        const h = try next(bytes, &at, Header);
-        if (h.magic != std_magic and h.magic != magic_setup) return error.NotAReplay;
-        if (h.proto != fingerprint) return error.ProtocolMismatch;
-        const setup: ?Setup = if (h.magic == magic_setup) try next(bytes, &at, Setup) else null;
+        const head = try parseHead(bytes, &at);
+        const h = head.header;
+        const setup = head.setup;
         var cmds: std.ArrayList(Cmd) = .empty;
         errdefer cmds.deinit(gpa);
         var checks: std.ArrayList(Check) = .empty;
@@ -259,13 +402,11 @@ fn next(bytes: []const u8, at: *usize, comptime T: type) !T {
 /// Re-run a recording. Stops at the first checkpoint whose state differs.
 pub fn verify(gpa: std.mem.Allocator, bytes: []const u8) !Result {
     var at: usize = 0;
-    const h = try next(bytes, &at, Header);
-    if (h.magic != std_magic and h.magic != magic_setup) return error.NotAReplay;
-    if (h.proto != fingerprint) return error.ProtocolMismatch;
-    const setup: ?Setup = if (h.magic == magic_setup) try next(bytes, &at, Setup) else null;
+    const head = try parseHead(bytes, &at);
+    const h = head.header;
     const g = try Game.create(gpa, .{ .seed = h.seed, .roster = h.roster, .lanes = h.lanes });
     defer g.destroy();
-    if (setup) |s| _ = applySetup(g, s);
+    if (head.setup) |s| _ = applySetup(g, s);
     var res: Result = .{ .ticks = 0 };
     while (true) {
         const rec = try next(bytes, &at, Record);

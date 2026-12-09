@@ -79,7 +79,39 @@ fn glide(g: *Game, bodies: *const Bodies, self: types.Entity, team: u8, radius: 
     return slide(g, p, step);
 }
 
+/// Clamps `p` inside the circular mid-lane 1v1 arena (walkable) when `g.arena_radius > 0`.
+pub fn clampArena(g: *const Game, p: Vec2) Vec2 {
+    if (g.arena_radius <= 0) return p;
+    const c = g.arena_center;
+    const d = p.sub(c);
+    const l = d.len();
+    if (l <= g.arena_radius) return p;
+    const dir = d.mul(1.0 / l);
+    var rad = g.arena_radius;
+    while (rad >= 0) : (rad -= 25.0) {
+        const q = c.add(dir.mul(rad));
+        if (g.nav.walkable(q)) return q;
+    }
+    return c;
+}
+
+pub fn clampArenaHeroes(g: *Game) void {
+    if (g.arena_radius <= 0) return;
+    var q = g.w.query(&.{ .hero, .unit, .pos });
+    while (q.next()) |r| if (r.get(.unit).alive) {
+        const pos = r.get(.pos);
+        pos.p = clampArena(g, pos.p);
+    };
+}
+
+fn boundHero(g: *const Game, u: *const comp.Unit, p: Vec2) Vec2 {
+    return if (g.arena_radius > 0 and u.kind == .hero) clampArena(g, p) else p;
+}
+
 pub fn system(g: *Game) void {
+    if (g.arena_radius > 0 and g.arena_rate > 0 and g.time >= g.arena_delay) {
+        g.arena_radius = @max(g.arena_min, g.arena_radius - g.arena_rate * dt);
+    }
     var bodies: Bodies = undefined;
     bodies.fill(g);
     var q = g.w.query(&.{ .mover, .pos, .unit, .stats, .buffs });
@@ -90,15 +122,16 @@ pub fn system(g: *Game) void {
         m.repath -= dt;
         if (!u.alive) continue;
         if (!g.nav.walkable(pos.p)) pos.p = g.nav.snap(pos.p);
+        pos.p = boundHero(g, u, pos.p);
         if (m.dash_t > 0) {
             const step = @min(dt, m.dash_t);
-            pos.p = pos.p.add(m.dash_vel.mul(step));
+            pos.p = boundHero(g, u, pos.p.add(m.dash_vel.mul(step)));
             const casting = if (g.w.get(r.e, .hero)) |h| h.cast.slot < 4 else false;
             if (!casting) pos.face = m.dash_vel.angle();
             m.dash_t -= dt;
             if (m.dash_t <= 0) {
                 m.dash_t = 0;
-                pos.p = g.nav.snap(pos.p);
+                pos.p = boundHero(g, u, g.nav.snap(pos.p));
                 const slot = m.dash_slot;
                 m.dash_slot = 255;
                 if (slot < 4) abilities.dashImpact(g, r.e, slot);
@@ -155,7 +188,8 @@ pub fn system(g: *Game) void {
             }
             const step = @min(budget, l);
             const was = pos.p;
-            pos.p = if (ghost) slide(g, pos.p, d.mul(step / l)) else glide(g, &bodies, r.e, u.team, u.radius, pos.p, d.mul(step / l));
+            const raw = if (ghost) slide(g, pos.p, d.mul(step / l)) else glide(g, &bodies, r.e, u.team, u.radius, pos.p, d.mul(step / l));
+            pos.p = boundHero(g, u, raw);
             face_to = if (pos.p.dist(was) > 0.5) pos.p.sub(was) else d;
             budget -= step;
             if (step < l) break;
@@ -170,7 +204,8 @@ pub fn system(g: *Game) void {
             }
             const step = @min(budget, l);
             const was = pos.p;
-            pos.p = if (ghost) slide(g, pos.p, d.mul(step / l)) else glide(g, &bodies, r.e, u.team, u.radius, pos.p, d.mul(step / l));
+            const raw = if (ghost) slide(g, pos.p, d.mul(step / l)) else glide(g, &bodies, r.e, u.team, u.radius, pos.p, d.mul(step / l));
+            pos.p = boundHero(g, u, raw);
             face_to = if (pos.p.dist(was) > 0.5) pos.p.sub(was) else d;
             budget -= step;
             if (step == l) m.i += 1;
@@ -192,6 +227,7 @@ pub fn system(g: *Game) void {
         } else m.stuck = 0;
     }
     separate(g, &bodies);
+    clampArenaHeroes(g);
 }
 
 /// Undo overlaps without anyone being moved by someone else: a walker heading into a body steps back out of it

@@ -369,6 +369,7 @@ pub fn build(g: *Game, b_in: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f
             b.light(.init(mp.x, y + 1.4, -mp.y), style.k(style.ember, 0.9 + 0.25 * breath(time, mp)), 5.0);
         }
     }
+    if (g.arena_radius > 0) b.ring(g.arena_center.mul(to_m), g.arena_radius * to_m, 0.25, style.gold, 0.75);
     var q = g.w.query(&.{ .unit, .pos });
     while (q.next()) |row| {
         const u = row.get(.unit);
@@ -396,7 +397,7 @@ pub fn build(g: *Game, b_in: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f
                 const strike: f32 = if (t.target.isNone()) 0 else std.math.clamp(1 - since / 0.3, 0, 1);
                 anim.tower(b, u.team, t.tier, p, time, t.vulnerable, 1 - hp.hp / hp.max, strike, aim_at, pose.hit);
                 // Warn the player when in range of a hostile tower.
-                if (u.team != state.side) if (g.w.get(g.player, .pos)) |pp| {
+                if (!g.no_tower_attack and u.team != state.side) if (g.w.get(g.player, .pos)) |pp| {
                     const rr = (row.w.get(row.e, .stats).?.range + g.w.get(g.player, .unit).?.radius) * to_m; // same test as towerSystem
                     const d = pp.p.mul(to_m).dist(p);
                     if (d < rr + 4) b.ring(p, rr, 0.14, enemy, if (t.target.eql(g.player)) 0.95 else 0.4 * std.math.clamp((rr + 4 - d) / 4, 0.2, 1));

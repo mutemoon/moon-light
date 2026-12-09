@@ -182,7 +182,8 @@ pub fn realmIsolated(g: *Game, src: Entity, dst: Entity) bool {
 }
 
 pub fn clampPos(g: *Game, e: Entity, p: Vec2) Vec2 {
-    return soot.clampPos(g, e, cord.clampPos(g, e, p));
+    const q = soot.clampPos(g, e, cord.clampPos(g, e, p));
+    return if (g.arena_radius > 0 and g.w.has(e, .hero)) movement.clampArena(g, q) else q;
 }
 
 pub fn aim(g: *Game, e: Entity, p: Vec2) void {

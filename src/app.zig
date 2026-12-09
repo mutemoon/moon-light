@@ -6,7 +6,7 @@ const game = @import("sim/game.zig");
 const view = @import("view.zig"); const view_state = @import("view_state.zig");
 const scatter = @import("scatter.zig"); const hud_mod = @import("hud.zig"); const ui_mod = @import("ui.zig");
 const rnd = @import("gfx/renderer.zig"); const vfx = @import("vfx.zig"); const text = @import("gfx/text.zig");
-const style = @import("style.zig"); const Training = @import("training.zig").Training;
+const style = @import("style.zig"); const Training = @import("training.zig").Training; const rl_duel = @import("rl_duel.zig");
 const replay_view = @import("replay_view.zig"); const app_replay = @import("app_replay.zig");
 const net_play = @import("net_play.zig"); const lan_play = @import("lan_play.zig");
 const menu = @import("menu.zig"); const settings_mod = @import("settings.zig"); const ping_mod = @import("ping.zig");
@@ -91,10 +91,10 @@ pub const App = struct {
     /// Dev: replaces the hero-select line-up with one subject.
     stage: ?view.Stage = null,
     hide_ui: bool = false,
-    training: ?Training = null,
-    /// Watching a recorded match instead of playing; `picking`: the front menu's replay list is open.
+    training: ?Training = null, duel: ?*rl_duel.Duel = null,
+    /// Watching a recorded match instead of playing; `replays`: grouped browser in front menu and playback.
     replay: ?*replay_view.Viewer = null,
-    picking: ?std.ArrayList(replay_view.Found) = null,
+    replays: replay_view.Browser = .{},
     net: ?*net_play.NetPlay = null,
     ident: u64 = 1,
     notice: []const u8 = "",
@@ -173,8 +173,8 @@ pub const App = struct {
         if (a.hosted) |h| h.finish();
         if (a.scan) |*s| s.deinit();
         if (a.net) |n| n.deinit();
-        app_replay.stop(a);
-        if (a.picking) |*l| replay_view.freeFound(l);
+        app_replay.stop(a); rl_duel.stop(a);
+        a.replays.deinit();
         a.g.destroy();
         a.gpa.destroy(a.fx);
         scatter.deinit(a.gpa);
@@ -204,7 +204,7 @@ pub const App = struct {
         a.acc = 0;
     }
 
-    pub const watch = app_replay.watch;
+    pub const watch = app_replay.watch; pub const startDuel = rl_duel.start;
 
     pub fn startTraining(a: *App, k: game.data.HeroKind) !void {
         try a.newGame(.{ .seed = a.seed, .player = k, .sandbox = true });
@@ -333,7 +333,7 @@ pub const App = struct {
     pub fn leave(a: *App) !void {
         a.pause = .{};
         a.training = null;
-        app_replay.stop(a);
+        app_replay.stop(a); rl_duel.stop(a);
         if (a.net != null) return a.leaveNet();
         a.seed +%= 1;
         // Attract mode until a hero is picked.
@@ -473,7 +473,7 @@ pub const App = struct {
         a.acc += dt;
         if (a.net) |n| n.pump();
         if (a.replay) |v| a.acc = v.advance(a.g, if (a.pause.open) 0 else dt) else while (a.acc >= game.dt) : (a.acc -= game.dt) {
-            if (a.net) |n| try n.client.advance(a, mirrorGame) else if (!a.pause.open) a.g.tick();
+            if (a.net) |n| try n.client.advance(a, mirrorGame) else if (!a.pause.open) { a.g.tick(); if (a.duel) |d| rl_duel.onTick(d, a.g, a.io); }
         }
         const alpha = a.acc / game.dt;
         var g = a.g;
@@ -550,7 +550,7 @@ pub const App = struct {
                     }
                 }
             }
-            if (input.scroll != 0) cam.zoom = std.math.clamp(cam.zoom - input.scroll * 1.2, view.Camera.zoom_min, view.Camera.zoom_max);
+            if (input.scroll != 0 and !over_ui) cam.zoom = std.math.clamp(cam.zoom - input.scroll * 1.2, view.Camera.zoom_min, view.Camera.zoom_max);
             if (cam.locked or (!watching and input.down(Key.space))) {
                 const ps = g.w.get(g.player, .pos).?;
                 cam.at = cam.at.lerp(ps.prev.lerp(ps.p, alpha), 1 - @exp(-dt * 14));
@@ -593,7 +593,8 @@ pub const App = struct {
                 a.pings.drawUi(ui, cam, hud_mod.Hud.mapRect(ui), view_state.side, &a.snd);
                 if (plat_mod.is_ios and !hud.shop_open and !hud.scoreboard and g.winner == null and !a.pause.open) a.touch.drawOverlay(ui, g, &hud.shop_open, cam);
                 if (a.training) |*tr| if (tr.panel(ui, g, &input.keys.pressed)) |k| tr.switchTo(g, &a.fx.anims, &a.hud.store, k);
-                if (a.replay) |v| app_replay.panel(a, v);
+                if (a.duel) |d| rl_duel.panel(d, a, ui, &input.keys.pressed);
+                if (a.replay) |v| app_replay.panel(a, v, input.scroll);
             }
         } else if (a.lobby_open and a.net == null) {
             const ctrl = input.down(Key.left_ctrl) or input.down(Key.left_super);
@@ -615,8 +616,8 @@ pub const App = struct {
             }
             if (input.hit(Key.escape)) a.lobby_open = false;
             a.textInput(a.lobby_open and a.lobby.focus != null);
-        } else if (a.picking != null) {
-            try app_replay.list(a, b, time, input.hit(Key.escape));
+        } else if (a.replays.modal_open) {
+            try app_replay.list(a, b, time, input.hit(Key.escape), input.scroll);
             g = a.g;
         } else {
             var acted = false;
