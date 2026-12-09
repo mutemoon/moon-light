@@ -420,7 +420,7 @@ fn think(g: *Game, e: Entity, bot: *comp.Bot, h: *comp.Hero, u: *comp.Unit, p: V
         const killable = ehp.hp < ehp.max * 0.25;
         const target_under_tower = underTower(g, ep, u.team);
         if ((my > their * 0.85 or killable) and (!target_under_tower or s.tanking >= 2 or (killable and frac > 0.6))) {
-            combo(g, e, h, st, p, s.hero, s.hero_d);
+            combo(g, e, h, st, p, s.hero, s.hero_d, true);
             if (s.hero_d < st.range + 400 or killable) return g.command(e, .{ .attack = s.hero });
         } else if (my < their * 0.6 and s.hero_d < 900) {
             defensive(g, e, h, p, home, s);
@@ -430,14 +430,18 @@ fn think(g: *Game, e: Entity, bot: *comp.Bot, h: *comp.Hero, u: *comp.Unit, p: V
 
     // The jungler clears its own half's camps until the late-game push, waiting by the next one to return.
     if (bot.jungle and g.time < 14 * 60) {
-        if (jungle.prey(g, e, u.team, p)) |m| {
-            const fighting = g.camps[g.w.get(m, .wild).?.camp].foe.eql(e);
-            if (fighting or frac > 0.45) {
-                if (fighting and h.mp > st.mp * 0.3) farmCast(g, e, h, p, m);
-                return g.command(e, .{ .attack = m });
-            }
-        }
-        if (frac < 0.45 and s.enemies == 0 and g.time - hp.last_hit > 2) return g.command(e, .recall);
+        const calm = s.enemies == 0 and g.time - hp.last_hit > 2;
+        const prey = jungle.prey(g, e, u.team, p);
+        const fighting = if (prey) |m| g.camps[g.w.get(m, .wild).?.camp].foe.eql(e) else false;
+        // Between camps: heal up, or spend the gold.
+        if (!fighting and calm and (frac < 0.45 or wantsShop(bot, h))) return g.command(e, .recall);
+        if (prey) |m| if (fighting or frac > 0.45) {
+            const mp = g.w.get(m, .pos).?.p;
+            // A camp in fog can't be attacked (the order is refused): walk there until it comes into sight.
+            if (!g.seen(m, u.team)) return g.command(e, .{ .move = mp });
+            if (fighting and (st.mp == 0 or h.mp > st.mp * 0.3)) combo(g, e, h, st, p, m, mp.dist(p), false);
+            return g.command(e, .{ .attack = m });
+        };
         return g.command(e, .{ .move = jungle.nextPost(g, u.team) });
     }
 
@@ -514,7 +518,8 @@ fn frontTower(g: *Game, team: u8, lane: u8) Vec2 {
 }
 
 /// Offensive ability use with simple target leading.
-fn combo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, target: Entity, dist: f32) void {
+/// `ult`: the ultimate may go too (heroes); camps get the basic three only.
+fn combo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, target: Entity, dist: f32, ult: bool) void {
     const d = data.hero(h.kind);
     const tpos = g.w.get(target, .pos).?;
     const vel = tpos.p.sub(tpos.prev).mul(1 / dt);
@@ -524,7 +529,7 @@ fn combo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, target: E
         const a = &d.abilities[slot];
         if (!abilities.ready(h, slot)) continue;
         // Keep the ultimate for real fights.
-        if (slot == 3 and ehp.hp > ehp.max * 0.7) continue;
+        if (slot == 3 and (!ult or ehp.hp > ehp.max * 0.7)) continue;
         switch (a.kind) {
             .bolt => if (dist < a.range * 0.9) {
                 return g.command(e, .{ .cast = .{ .slot = slot, .at = tpos.p.add(vel.mul(dist / a.speed)) } });
