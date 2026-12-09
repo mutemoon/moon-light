@@ -54,6 +54,7 @@
 - 单位贴墙南侧时可能被墙沿遮住半身
 - Windows：未在真显卡上试过；无全屏/无边框；exe 未签名（首次运行有 SmartScreen 提示）
 
+- 特效代码：`vfx_zon_live.zig` 仍按英雄名硬编码一段常驻特效（`liveXerathQ`），改成 `.zon` 规则；field 的 ring/ground/emit 三色仍各写一遍 `k3(pal.pick…)`；`look-vfx` 同代码出图有 ±1 灰度 GPU 噪声，回归用像素容差比对（<0.01% 像素且差 ≤4），`look fx`/`smoke` 首次运行偶发不同
 - 野怪：数值只经机器人验证；苔偶手臂仍偏柱状；野怪无专属音效与死亡碎片；小地图不显示营地与刷新；buff 无 HUD 图标
 - 打野机器人不反野、不抓人；tick 因野怪约 +10%
 

@@ -76,6 +76,12 @@ pub const Vec3 = struct {
     pub fn cross(a: Vec3, b: Vec3) Vec3 {
         return .{ .x = a.y * b.z - a.z * b.y, .y = a.z * b.x - a.x * b.z, .z = a.x * b.y - a.y * b.x };
     }
+    pub fn len(a: Vec3) f32 {
+        return @sqrt(a.dot(a));
+    }
+    pub fn dist(a: Vec3, b: Vec3) f32 {
+        return a.sub(b).len();
+    }
     pub fn norm(a: Vec3) Vec3 {
         return a.mul(1 / @max(@sqrt(a.dot(a)), 1e-6));
     }

@@ -2,11 +2,13 @@
 const std = @import("std");
 const root = @import("root.zig");
 const F = @import("field.zig");
+const seedOf = F.seedOf;
 const m = @import("motif.zig");
 const emblems = @import("emblems.zig");
 
 const P = m.P;
 const Px = m.Px;
+const px4 = m.px4;
 const sstep = F.sstep;
 const clamp01 = F.clamp01;
 const mix = F.mix;
@@ -84,10 +86,6 @@ pub const TexDef = struct {
     toon: bool = false,
     layers: []const Layer,
 };
-
-fn px4(s: f32, c: f32, e: f32, d: f32) Px {
-    return .{ clamp01(s), clamp01(c), clamp01(e), clamp01(d) };
-}
 
 fn evalLayer(ly: Layer, p0: P) Px {
     var x = (p0.x - ly.ox) / @max(ly.scale, 0.05);
@@ -498,12 +496,6 @@ pub fn evalPrim(prim: Prim, p: P) Px {
             return px4(cov, hot, clamp01(1 - @abs(p.y) / @max(o.width * 1.4, 0.05)), det);
         },
     }
-}
-
-fn seedOf(name: []const u8) u32 {
-    var h: u32 = 2166136261;
-    for (name) |ch| h = (h ^ ch) *% 16777619;
-    return h;
 }
 
 /// Paints all pixels + mip levels for one TexDef into a layer slice across mips.

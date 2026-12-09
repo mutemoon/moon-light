@@ -473,14 +473,6 @@ const Gpu = struct {
     }
 };
 
-fn fxHash(a: usize) f32 {
-    var x: u64 = a *% 0x9E3779B97F4A7C15;
-    x ^= x >> 31;
-    x *%= 0xBF58476D1CE4E5B9;
-    x ^= x >> 29;
-    return @as(f32, @floatFromInt(x % 4096)) / 4096;
-}
-
 fn buildStageScene(g: *game.Game, sc: *scene.Scene, gpa: std.mem.Allocator, fx: *vfx.Vfx, cam_at: Vec2, zoom: f32, pitch: f32, up0: f32, time: f32, alpha: f32) void {
     sc.clear();
     const b: Builder = .{ .gpa = gpa, .s = sc };

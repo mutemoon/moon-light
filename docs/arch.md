@@ -29,10 +29,10 @@ app.zig = 一帧；main.zig = 交互入口；look.zig = 出图入口（固定步
 | anim.zig | 每实体动作状态、步态、布料弹簧；陶偶/塔/水晶姿势 |
 | gait.zig | 走路着地：步幅随速、着地脚不滑、骨盆随承重 |
 | rig.zig | 姿势结构、Clip、四肢 IK、手持物朝向、壳片轨道、挂点输出 |
-| clips_warden.zig | 磐的全部关键姿势；命中时刻编译期校验 |
 | metrics.zig | CPU 光栅化实测层级/大小/对称/细节，目标值在此 |
 | sketch.zig + sculpt/sketch_*.zig | 剪影阶段，不进引擎 |
-| recipes_warden.zig | 磐的特效，按动作帧触发 |
+| clips_warden.zig recipes_warden.zig | 磐的全部关键姿势（命中时刻编译期校验）；按动作帧触发的特效 |
+| vfx_zon_play.zig + vfx_zon_*.zig | `assets/vfx/*.zon` 播放器：play 对外入口；kit 状态池/调色 `Pal`/工具；beats 技能拍；live、unit 常驻与单位外观；proj、field、wall 弹道与场域 |
 | gfx/renderer.zig | 资源、帧循环与各通道 draw；Vulkan 1.3，4xMSAA，HDR+bloom，1 阴影图；少动 |
 | gfx/device.zig swapchain.zig | 实例、表面、物理/逻辑设备、校验层；交换链、HDR/MSAA/深度图、bloom 链尺寸 |
 | gfx/pipelines.zig sync.zig | 着色器模块与各通道管线（`pipeline()` 描述符）；布局屏障、拷贝、视口 |

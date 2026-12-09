@@ -59,7 +59,7 @@ zig build look-vfx -- <hero>:<A|Q|W|E|R|hit> mp4 \
 3. **`windup = 0` 陷阱**：`abilities.zig` 在 `windup <= 0` 时会在按下首帧同时发出 `.cast` 与 `.release`；两段式/蓄力技必须保持 `.release = .{}`，把真正释放放在 `.area`（或 `kit` 事件）。
 4. **贴图自洽**：`.zon` 中所有 `tex`/`mask`/`emit_tex` 必须声明在同文件的 `.textures` 中；严禁复制整套 `.textures` 参数导致 `check-vfx` 纹样指纹碰撞。
 5. **`.on_hit` 锚点**：技能命中已由 `recipes_hit.zig` 按 `d.style` 匹配对应槽位并锚定在受击者 `d.dst`；`.on_hit` 尽量使用 `.pt = .chest` 爆闪与火花，不在每个技能上滥铺大圆地印。
-6. **共享状态与线协议**：`comp.Hero.kit.dyn` 仅限 POD 字段；严禁修改 `src/net/`、`src/view.zig`、`src/vfx_zon_play.zig`。
+6. **共享状态与线协议**：`comp.Hero.kit.dyn` 仅限 POD 字段；严禁修改 `src/net/`、`src/view.zig`、`src/vfx_zon_*.zig`。
 
 ## 5. 批量并行子 Agent 契约
 

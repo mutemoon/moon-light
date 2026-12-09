@@ -12,6 +12,7 @@ const data = game.data;
 const Vec2 = math.Vec2;
 const Vec3 = math.Vec3;
 const Vfx = vfx.Vfx;
+const wm = vfx.wm;
 const at = vfx.at;
 const dir3 = vfx.dir3;
 const k3 = vfx.k3;
@@ -31,11 +32,6 @@ const parry_sys: vfx.sys.System = .{ .dur = 0.36, .loop = true, .beats = &.{
     .{ .pt = .head, .col = .b, .k = 1.2, .what = .{ .sprite = .{ .tex = vfx.tex(vfx.vt.shared, .star, .{}), .s0 = 0.15, .s1 = 0.5, .dur = 0.16, .a = 0.9, .spin = 2 } } },
     .{ .at = 0.18, .pt = .grip, .col = .c, .k = 1.1, .what = .{ .sprite = .{ .tex = vfx.tex(vfx.vt.shared, .wisp, .{}), .s0 = 0.2, .s1 = 0.45, .dur = 0.18, .a = 0.6 } } },
 } };
-const toM: f32 = 1.0 / game.map.unit_per_m;
-
-fn wm(p: Vec2) Vec2 {
-    return p.mul(toM);
-}
 
 pub fn cast(v: *Vfx, g: *game.Game, c: anytype) void {
     _ = g;

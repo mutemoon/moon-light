@@ -4,6 +4,12 @@ const std = @import("std");
 pub const tau: f32 = std.math.tau;
 pub const pi: f32 = std.math.pi;
 
+/// FNV-1a of a texture name: its stable noise seed.
+pub fn seedOf(name: []const u8) u32 {
+    var h: u32 = 2166136261;
+    for (name) |ch| h = (h ^ ch) *% 16777619;
+    return h;
+}
 pub fn clamp01(x: f32) f32 {
     return std.math.clamp(x, 0, 1);
 }

@@ -122,7 +122,7 @@ pub const ramp = struct {
     pub const ember: Ramp = .{ .keys = &.{ .{ .t = 0, .k = 1.2, .s = 0 }, .{ .t = 0.35, .k = 1.0, .h = 0.3, .s = 0.35 }, .{ .t = 0.8, .k = 0.6, .h = 0.85, .a = 0.7, .s = 0.8 }, .{ .t = 1, .k = 0.4, .h = 1, .a = 0 } } };
 };
 
-const Mark = struct {
+pub const Mark = struct {
     p: Vec2,
     r: f32,
     ry: f32,
@@ -194,6 +194,14 @@ pub const Emit = struct {
     ramp: ?*const Ramp = null,
 };
 
+const toM: f32 = 1.0 / map.unit_per_m;
+/// Sim units -> metres.
+pub fn wm(p: Vec2) Vec2 {
+    return p.mul(toM);
+}
+pub fn mm(x: f32) f32 {
+    return x * toM;
+}
 /// `h` metres above the floor (or the water) at `p`.
 pub fn at(p: Vec2, h: f32) Vec3 {
     return .init(p.x, h + @max(state.gy(p), map.terrain.water_level), -p.y);

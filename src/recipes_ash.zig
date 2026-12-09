@@ -15,6 +15,8 @@ const Vec2 = math.Vec2;
 const Vec3 = math.Vec3;
 const Mat4 = math.Mat4;
 const Vfx = vfx.Vfx;
+const wm = vfx.wm;
+const mm = vfx.mm;
 const at = vfx.at;
 const dir3 = vfx.dir3;
 const k3 = vfx.k3;
@@ -25,13 +27,6 @@ const hue = style.hue[@intFromEnum(data.HeroKind.ash)];
 const T = vfx.vt.ash;
 const tx = vfx.tex;
 const swing_tex = tx(T, .swing, .{});
-const toM: f32 = 1.0 / game.map.unit_per_m;
-fn wm(p: Vec2) Vec2 {
-    return p.mul(toM);
-}
-fn mm(x: f32) f32 {
-    return x * toM;
-}
 
 pub fn cast(v: *Vfx, g: *game.Game, c: anytype) void {
     _ = g;

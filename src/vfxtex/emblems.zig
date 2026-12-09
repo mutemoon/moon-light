@@ -5,15 +5,12 @@ const m = @import("motif.zig");
 
 const P = m.P;
 const Px = m.Px;
+const px4 = m.px4;
 const fill = m.fill;
 const clamp01 = F.clamp01;
 const sstep = F.sstep;
 const tau = F.tau;
 const pi = F.pi;
-
-fn px4(s: f32, c: f32, e: f32, d: f32) Px {
-    return .{ clamp01(s), clamp01(c), clamp01(e), clamp01(d) };
-}
 
 pub fn snowflake(p: P, o: anytype) Px {
     const r = F.len(p.x, p.y);

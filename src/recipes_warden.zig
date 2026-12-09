@@ -14,6 +14,8 @@ const kits = game.kits;
 const Vec2 = math.Vec2;
 const Vec3 = math.Vec3;
 const Vfx = vfx.Vfx;
+const wm = vfx.wm;
+const mm = vfx.mm;
 const at = vfx.at;
 const dir3 = vfx.dir3;
 const k3 = vfx.k3;
@@ -55,13 +57,6 @@ const shell_sys: Sys = .{ .dur = 0.6, .loop = true, .beats = &.{
     .{ .at = 0.2, .pt = .chest, .off = .{ .up = 0.35 }, .col = .b, .k = 1.1, .what = .{ .sprite = .{ .tex = tx(S, .wisp, .{}), .s0 = 0.3, .s1 = 0.9, .dur = 0.3, .a = 0.5, .spin = 1 } } },
 } };
 /// Sim positions and sizes are in units; everything here is drawn in metres.
-const toM: f32 = 1.0 / game.map.unit_per_m;
-fn wm(p: Vec2) Vec2 {
-    return p.mul(toM);
-}
-fn mm(x: f32) f32 {
-    return x * toM;
-}
 
 pub fn cast(v: *Vfx, g: *game.Game, c: anytype) void {
     _ = g;

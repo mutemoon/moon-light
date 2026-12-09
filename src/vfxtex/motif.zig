@@ -51,7 +51,8 @@ fn tileNoise(u: f32, v: f32, nx: i32, ny: i32, seed: u32) f32 {
     const y1 = @mod(iy + 1, ny);
     return mix(mix(F.hash(x0, y0, seed), F.hash(x1, y0, seed), tx), mix(F.hash(x0, y1, seed), F.hash(x1, y1, seed), tx), ty);
 }
-fn px4(s: f32, c: f32, e: f32, d: f32) Px {
+/// A pixel from four channels, each clamped to 0..1.
+pub fn px4(s: f32, c: f32, e: f32, d: f32) Px {
     return .{ clamp01(s), clamp01(c), clamp01(e), clamp01(d) };
 }
 
