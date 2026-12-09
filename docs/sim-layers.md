@@ -2,7 +2,7 @@
 
 现状（2026-12-08）：`src/sim` 共 191 个模块、595 条 import，其中 188 个在同一个环里，只有 `hash`、`map`、`terrain` 不在环中。成环的来源：
 - `game.zig` 是枢纽：它 import 全部系统，系统又 import 它；
-- `data.zig` 为了取 `def` import `heroes/registry`，等于引入 151 个英雄的逻辑；
+- `data.zig` 为了取 `def` import `heroes/registry`，等于引入 149 个英雄技能文件的逻辑；
 - `components.zig` 为了取状态类型 import `kits`、`items`、`spellbook`、`summon`；
 - 系统之间互相 import。
 
@@ -22,8 +22,8 @@
 ## 阶段
 | # | 做什么 | 断开的边 | 规模 | 环内模块 |
 | --- | --- | --- | --- | --- |
-| 0 | `zig build deps` 打印 `src/sim` 的强连通分量；lint 记录环内模块数上限，只许下降 | — | 小 | 188 |
-| 1 | data.zig 里的类型移到 data_types.zig；每个英雄的 `def` 及它用到的常量移到 `heroes/defs/<id>.zig`（只 import data_types、style），逻辑文件用 `pub const def = D.def` 取回；之后可以再改成 .zon（数据驱动） | data → registry | 151 个文件，脚本 | 185 |
+| 0 ✓ | `zig build deps [-- edges]` 打印 `src/sim` 的环（及环内的边）；lint 的 `sim_cycle_budget` 必须等于环内模块数，只许下调 | — | 小 | 188 |
+| 1 | data.zig 里的类型移到 data_types.zig；每个英雄的 `def` 及它用到的常量移到 `heroes/defs/<id>.zig`（只 import data_types、style），逻辑文件用 `pub const def = D.def` 取回；之后可以再改成 .zon（数据驱动） | data → registry | 149 个文件，脚本 | 185 |
 | 2 | `kit_<id>.State`、`kits.DynState`/`ChannelState`、`effect.RecastWindow`/`StackCounter`/`ChargeBank`、`spellbook.State`、`items.State`、`summon.Comp` 移到 hero_state.zig | components → kits/items/spellbook/summon | 约 20 个类型 | 183 |
 | 3 | `jungle.Camp`/`neutral`/`count`、`wards.Ward`/`Pool`、`field.Field`/`Pool`、`objectives.Pit`/`State`、`surrender.Vote`、`sight.Eyes`/`Grid` 移到 match_state.zig；纯数据方法随类型一起走，带 `*Game` 的方法改成自由函数（`field.tick(g)`、`wards.place(g, e, p)`） | 6 个系统 ↔ game | 6 个模块 | — |
 | 4 | state.zig 放 Game；`command` 移到 orders.zig，`tick`/刷兵/英雄系统移到 schedule.zig，`create`/`switchHero` 移到 setup.zig，`seen`/`aimable`/`inSight`/`sightGrid` 移到 sight.zig，`targetable` 移到 combat；约 4000 处调用用脚本改写（`g.command(e, c)` → `orders.command(g, e, c)`，sim 之外经 game.zig）；lint：sim 内只有 L6 可以 import game.zig | 所有 → game | 约 4000 处调用 | 175 |
@@ -34,4 +34,4 @@
 - 每个阶段单独一个提交：只移动代码、不改逻辑；改调用用脚本，编译器兜底。
 - 每个阶段都要通过：`check`、`simbench -- 1 1 verify` 与 `-- 8 0 - roster` 摘要不变、save/load 往返测试。
 - Game 的字段顺序不能动：存档和 `hash.of` 都按字段顺序。
-- 从阶段 0 起，环内模块数只许下降；新代码按目标层放。
+- 环内模块数只许下降：每阶段完成时把 `src/lint.zig` 的 `sim_cycle_budget` 改成 `zig build deps` 报的新数；新代码按目标层放。

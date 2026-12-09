@@ -1,6 +1,10 @@
 //! `zig build lint`: the consistency rules a compiler can't see (docs/workflow.md). Waive one line with `lint:ok`.
 const std = @import("std");
 const data = @import("sim/data.zig");
+const deps = @import("deps.zig");
+
+/// Modules of `src/sim` inside import cycles (docs/sim-layers.md). It may only fall: lower it to the new count.
+const sim_cycle_budget = 188;
 
 const Rule = enum { color, shader_color, size };
 var failures: usize = 0;
@@ -69,6 +73,11 @@ pub fn main(init: std.process.Init) !void {
             for (d.abilities) |a| if (std.mem.indexOf(u8, heroes, a.name) == null) fail("docs/heroes.md", 1, "{s} missing from the sheet", .{a.name});
         }
     }
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const in_cycles = (try deps.analyze(arena.allocator(), io)).inCycles();
+    if (in_cycles > sim_cycle_budget) fail("src/lint.zig", 1, "{d} sim modules in import cycles, budget {d}: break the new cycle (zig build deps -- edges)", .{ in_cycles, sim_cycle_budget });
+    if (in_cycles < sim_cycle_budget) fail("src/lint.zig", 1, "{d} sim modules in import cycles: lower sim_cycle_budget from {d}", .{ in_cycles, sim_cycle_budget });
     if (failures > 0) std.process.exit(1);
     std.debug.print("lint ok\n", .{});
 }

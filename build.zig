@@ -498,6 +498,12 @@ pub fn build(b: *std.Build) void {
     run_lint.has_side_effects = true;
     b.step("lint", "Style and docs consistency rules").dependOn(&run_lint.step);
 
+    const deps = b.addExecutable(.{ .name = "deps", .root_module = b.createModule(.{ .root_source_file = b.path("src/deps.zig"), .target = host }) });
+    const run_deps = b.addRunArtifact(deps);
+    run_deps.has_side_effects = true;
+    run_deps.addPassthruArgs();
+    b.step("deps", "src/sim import cycles: -- [edges]").dependOn(&run_deps.step);
+
     const vfx_check_mod = b.createModule(.{ .root_source_file = b.path("src/vfx_check.zig"), .target = host });
     vfx_check_mod.addImport("math", math_host_dbg);
     const vfx_check = b.addExecutable(.{ .name = "vfx-check", .root_module = vfx_check_mod });
