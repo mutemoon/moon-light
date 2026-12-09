@@ -596,7 +596,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             const pos = c.posOf(g, e);
             const face = if (g.w.get(e, .pos)) |p| p.face else 0;
             const ab = &data.hero(h.kind).abilities[if (is_mimic) @as(usize, 3) else 1];
-            _ = c.circleHit(g, e, pos, w_radius, ab, dmg, .none, 0, 0, .{});
+            _ = c.circleHit(g, e, pos, w_radius, ab, dmg, .{}, .{});
             g.emit(.{ .area = .{ .p = pos, .dir = face, .radius = w_radius, .a = ab, .src = e, .variant = if (is_mimic) 1 else 0 } });
         }
     }

@@ -326,7 +326,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 g.fields.list[fi].slot = 1;
             }
             g.emit(.{ .area = .{ .p = bp, .dir = 0, .radius = w_radius, .a = a, .src = e } });
-            _ = c.circleHit(g, e, bp, w_radius, a, ctx.dmg, .none, 0, 0, .{});
+            _ = c.circleHit(g, e, bp, w_radius, a, ctx.dmg, .{}, .{});
             d.pt[3] = bp;
             d.f[8] = w_field_dur;
             d.u[4] = rank;

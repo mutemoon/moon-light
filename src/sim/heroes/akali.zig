@@ -449,7 +449,7 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
         g.w.get(e, .pos).?.face = dir.angle();
         g.emit(.{ .cast = .{ .src = e, .slot = 3, .p = start, .dir = dir.angle(), .a = a } });
 
-        _ = c.dashHit(g, e, end_cursor, 750.0, 2400.0, 0, a, 0, .none, 0, 0, .cross_if_landable);
+        _ = c.dashHit(g, e, end_cursor, 750.0, 2400.0, 0, a, 0, .{}, .cross_if_landable);
         if (m.dash_t > 0) {
             const end_pos = start.add(m.dash_vel.mul(m.dash_t));
             const delta = end_pos.sub(start);
@@ -566,7 +566,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const bonus_ad = @max(0.0, ctx.stats.ad - base_ad);
             const r1_dmg = ctx.dmg + 0.50 * bonus_ad;
 
-            _ = c.dashHit(ctx.g, ctx.e, dash_end, dash_dist, ctx.spell.def.speed, 110.0, ctx.spell.def, r1_dmg, .none, 0, 0, .cross_if_landable);
+            _ = c.dashHit(ctx.g, ctx.e, dash_end, dash_dist, ctx.spell.def.speed, 110.0, ctx.spell.def, r1_dmg, .{}, .cross_if_landable);
 
             const hit_t = dist_to_tgt / @max(ctx.spell.def.speed, 1.0);
             if (hit_t <= c.dt) {

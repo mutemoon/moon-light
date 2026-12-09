@@ -390,7 +390,7 @@ fn detonateR(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const total_dmg = def.abilities[3].damage(rank, st) * dmg_mult;
     const slow_amt = 0.50 + 0.45 * charge;
 
-    _ = c.circleHit(g, e, pos, r_radius, &def.abilities[3], total_dmg, .slow, 2.0, slow_amt, .{});
+    _ = c.circleHit(g, e, pos, r_radius, &def.abilities[3], total_dmg, .{ .kind = .slow, .dur = 2.0, .amt = slow_amt }, .{});
     g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = r_radius, .a = &def.abilities[3], .src = e } });
 }
 
@@ -578,7 +578,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 g.fields.list[fidx].slot = 3;
                 g.fields.list[fidx].charge_dur = r_channel_dur;
             }
-            _ = c.circleHit(g, e, pos, r_radius, &def.abilities[3], 0, .slow, 0.25, 0.50, .{});
+            _ = c.circleHit(g, e, pos, r_radius, &def.abilities[3], 0, .{ .kind = .slow, .dur = 0.25, .amt = 0.50 }, .{});
             g.fx(pos, .{ .kind = .telegraph_ring, .dur = r_channel_dur, .radius = r_radius, .team = team, .color = style.vfx_pal.ice });
         },
         else => {},

@@ -737,7 +737,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                 const r_idx = @max(@as(f32, 0.0), d.f[11] - 1.0);
                 const rdmg = 200.0 + 100.0 * r_idx + 2.0 * st.ad;
                 const r_ab = &data.hero(h.kind).abilities[3];
-                _ = c.circleHit(g, e, ap, r_knockup_radius, r_ab, rdmg, .knockup, r_knockup_dur, 1.0, .{});
+                _ = c.circleHit(g, e, ap, r_knockup_radius, r_ab, rdmg, .{ .kind = .knockup, .dur = r_knockup_dur, .amt = 1.0 }, .{});
                 g.emit(.{ .area = .{ .p = ap, .dir = launch_dir.angle(), .radius = r_knockup_radius, .a = r_ab, .src = e } });
                 d.u[7] = 0;
                 d.perm_u &= 0xFF00;

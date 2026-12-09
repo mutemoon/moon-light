@@ -559,7 +559,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                 const q_rank: u8 = @max(@as(u8, 1), h.rank[0]);
                 const q_dmg = a.damage(q_rank, st);
                 g.emit(.{ .area = .{ .p = d.pt[0], .dir = c.posOf(g, e).sub(d.pt[0]).angle(), .radius = a.explode, .a = a, .src = e, .variant = 1 } });
-                _ = c.circleHit(g, e, d.pt[0], a.explode, a, q_dmg, a.cc, a.cc_dur, a.cc_amt, .{});
+                _ = c.circleHit(g, e, d.pt[0], a.explode, a, q_dmg, .of(a), .{});
             }
             spawnBoulderField(g, e, h, d.pt[0]);
             d.ent[0] = .none;
@@ -602,7 +602,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                 const a = &def.abilities[2];
                 const bounced = is_first and findBounceUnit(g, e, pos, hop_radius);
                 g.emit(.{ .area = .{ .p = pos, .dir = d.pt[1].angle(), .radius = hop_radius, .a = a, .src = e, .variant = if (bounced) 0 else 2 } });
-                _ = c.circleHit(g, e, pos, hop_radius, a, hopDamage(hp, h.rank[2]), .none, 0, 0, .{});
+                _ = c.circleHit(g, e, pos, hop_radius, a, hopDamage(hp, h.rank[2]), .{}, .{});
                 if (bounced) {
                     const next_cursor = pos.add(d.pt[1].mul(hop_bounce_range));
                     if (c.effect.dashUnit(g, e, .{ .cursor = next_cursor, .range = hop_bounce_range, .speed = hop_speed, .wall_mode = .cross_if_landable, .arc_h = hop_bounce_arc_h })) {
@@ -613,7 +613,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                 d.u[6] = 0;
                 const a = &def.alt_abilities.?[2];
                 g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = crunch_radius, .a = a, .src = e, .variant = 1 } });
-                _ = c.circleHit(g, e, pos, crunch_radius, a, crunchDamage(hp, h.rank[2]), .slow, a.cc_dur, a.cc_amt, .{});
+                _ = c.circleHit(g, e, pos, crunch_radius, a, crunchDamage(hp, h.rank[2]), .{ .kind = .slow, .dur = a.cc_dur, .amt = a.cc_amt }, .{});
             }
         }
     }
@@ -724,7 +724,7 @@ fn castMega(ctx: c.kit_api.CastCtx) void {
         1 => {
             const angle = dir.angle();
             ctx.g.emit(.{ .area = .{ .p = pos, .dir = angle, .radius = a.range, .a = a, .src = ctx.e, .variant = 1 } });
-            _ = c.rectHit(ctx.g, ctx.e, pos, angle, a.range, a.radius, a, ctx.dmg, .stun, a.cc_dur, 1.0);
+            _ = c.rectHit(ctx.g, ctx.e, pos, angle, a.range, a.radius, a, ctx.dmg, .{ .kind = .stun, .dur = a.cc_dur, .amt = 1.0 });
         },
         2 => {
             if (c.effect.dashUnit(ctx.g, ctx.e, .{ .cursor = ctx.cursor, .range = a.range, .speed = crunch_speed, .wall_mode = .cross_if_landable, .arc_h = crunch_arc_h })) {

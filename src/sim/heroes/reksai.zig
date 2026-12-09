@@ -383,7 +383,7 @@ fn unburrow(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const a = &def.alt_abilities.?[1];
     const dmg = a.damage(rank, st.*);
     g.emit(.{ .area = .{ .p = pos.p, .dir = pos.face, .radius = unburrow_radius, .a = a, .src = e, .variant = 1 } });
-    const hits = c.circleHit(g, e, pos.p, unburrow_radius, a, dmg, .knockup, 1.0, 1.0, .{});
+    const hits = c.circleHit(g, e, pos.p, unburrow_radius, a, dmg, .{ .kind = .knockup, .dur = 1.0, .amt = 1.0 }, .{});
     if (hits > 0) gainFury(h, fury_gain_hit);
 }
 
@@ -453,7 +453,7 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
             const a = &def.abilities[0];
             g.emit(.{ .area = .{ .p = pos.p, .dir = pos.face, .radius = q_splash_radius, .a = a, .src = e, .variant = 2 + d.u[U_Q_SWING] } });
             d.u[U_Q_SWING] ^= 1;
-            _ = c.circleHit(g, e, tp, q_splash_radius, a, splash_dmg, .none, 0, 0, .{ .exclude = target });
+            _ = c.circleHit(g, e, tp, q_splash_radius, a, splash_dmg, .{}, .{ .exclude = target });
         }
     }
 }

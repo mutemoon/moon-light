@@ -192,7 +192,7 @@ fn detonateE(g: *Game, e: Entity, h: *comp.Hero) void {
     h.kit.dyn.f[2] = 0;
     h.kit.dyn.f[3] = 0;
     g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = e_radius, .a = a, .src = e } });
-    _ = c.circleHit(g, e, center, e_radius, a, dmg, .slow, 1.0, slow_amt, .{});
+    _ = c.circleHit(g, e, center, e_radius, a, dmg, .{ .kind = .slow, .dur = 1.0, .amt = slow_amt }, .{});
 }
 
 fn detonateR(g: *Game, e: Entity, h: *comp.Hero) void {

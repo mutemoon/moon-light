@@ -281,7 +281,7 @@ fn tickSoulflareProjectiles(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         }
     }
     if (reached_end and !any_hit_this_tick) {
-        _ = c.circleHit(g, e, explode_p, q_radius, &def.abilities[0], h.kit.dyn.f[0], .slow, 1.5, 0.40, .{});
+        _ = c.circleHit(g, e, explode_p, q_radius, &def.abilities[0], h.kit.dyn.f[0], .{ .kind = .slow, .dur = 1.5, .amt = 0.40 }, .{});
         g.emit(.{ .area = .{ .p = explode_p, .dir = h.kit.dyn.f[2], .radius = q_radius, .a = &def.abilities[0], .src = e, .variant = 0 } });
         g.emit(.{ .area = .{ .p = explode_p, .dir = h.kit.dyn.f[2], .radius = q_radius, .a = &def.abilities[0], .src = e, .variant = 1 } });
         spawnSoulflareZone(g, e, team, explode_p, h.kit.dyn.f[1]);
@@ -296,7 +296,7 @@ fn tickSoulflareZones(g: *c.Game, e: c.Entity) void {
         if (f.kind != .ground_zone or f.tag != tag_rq_field or !f.owner.eql(e)) continue;
         const elapsed = rq_field_sentinel - f.left;
         if (elapsed >= rq_field_dur) {
-            _ = c.circleHit(g, e, f.p, q_radius, &def.abilities[0], f.heal, .none, 0, 0, .{});
+            _ = c.circleHit(g, e, f.p, q_radius, &def.abilities[0], f.heal, .{}, .{});
             g.emit(.{ .area = .{ .p = f.p, .dir = 0, .radius = q_radius, .a = &def.abilities[0], .src = e, .variant = 2 } });
             f.* = .{};
             continue;

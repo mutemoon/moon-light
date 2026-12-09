@@ -286,7 +286,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         },
         1 => {
             const root_dur: f32 = 1.25 + 0.10 * @as(f32, @floatFromInt(c.rankIdx(ctx.spell.rank, 5)));
-            _ = c.circleHit(g, e, pos, w_radius, a, ctx.dmg, .root, root_dur, 0, .{});
+            _ = c.circleHit(g, e, pos, w_radius, a, ctx.dmg, .{ .kind = .root, .dur = root_dur }, .{});
             g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = w_radius, .a = a, .src = e } });
         },
         2 => {

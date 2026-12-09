@@ -451,7 +451,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             if (inside) {
                 const sh = 100.0 + 20.0 * @as(f32, @floatFromInt(w_rank -| 1)) + 1.50 * st.ap;
                 c.effect.shieldUnit(g, e, sh, 2.0);
-                _ = c.circleHit(g, e, d.pt[0], w_radius, w_abi, 0, .stun, w_stun_dur, 0, .{});
+                _ = c.circleHit(g, e, d.pt[0], w_radius, w_abi, 0, .{ .kind = .stun, .dur = w_stun_dur }, .{});
             }
         }
     }
@@ -699,7 +699,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             _ = c.effect.healUnit(g, e, e, base_heal * dmg_scale);
 
             g.emit(.{ .area = .{ .p = dest, .dir = 0, .radius = r_radius, .a = a, .src = e, .variant = 0 } });
-            _ = c.circleHit(g, e, dest, r_radius, a, ctx.dmg, .none, 0, 0, .{});
+            _ = c.circleHit(g, e, dest, r_radius, a, ctx.dmg, .{}, .{});
         },
         else => {},
     }

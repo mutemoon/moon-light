@@ -315,7 +315,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                     const delta = f.p2.sub(f.p);
                     const ang = delta.angle();
                     const len = delta.len();
-                    _ = c.rectHit(g, e, f.p, ang, len, f.half_width, &def.abilities[2], f.dmg, .none, 0, 0);
+                    _ = c.rectHit(g, e, f.p, ang, len, f.half_width, &def.abilities[2], f.dmg, .{});
                     g.emit(.{ .area = .{ .p = f.p, .dir = ang, .radius = len, .a = &def.abilities[2], .src = e, .variant = 1 } });
                     _ = projectile.spawnLinear(g, .{
                         .src = e,
@@ -511,7 +511,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         },
         3 => {
             const center = g.nav.snap(clampCastPos(pos, ctx.cursor, 700));
-            _ = c.circleHit(g, e, center, r_radius, ctx.spell.def, ctx.dmg, .none, 0, 0, .{});
+            _ = c.circleHit(g, e, center, r_radius, ctx.spell.def, ctx.dmg, .{}, .{});
             const rank_i: f32 = @floatFromInt(ctx.spell.rank -| 1);
             const tick_dmg = 65.0 + 40.0 * rank_i + 0.35 * ctx.stats.ap;
             if (g.fields.spawnGroundZone(e, team, center, r_radius, r_dur, 0, tick_dmg, .magic)) |idx| {

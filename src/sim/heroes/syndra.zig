@@ -664,7 +664,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             f.* = .{};
             spawnSphere(g, e, team, det_p);
             g.emit(.{ .area = .{ .p = det_p, .dir = 0, .radius = q_radius, .a = &def.abilities[0], .src = e, .variant = 2 } });
-            _ = c.circleHit(g, e, det_p, q_radius, &def.abilities[0], det_dmg, .none, 0, 0, .{});
+            _ = c.circleHit(g, e, det_p, q_radius, &def.abilities[0], det_dmg, .{}, .{});
         } else if (f.tag == e_flying_sphere_tag) {
             if (!f.target.isNone()) if (g.w.get(f.target, .proj)) |pr| {
                 const cur_p = c.posOf(g, f.target);

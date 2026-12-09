@@ -356,7 +356,7 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
                 f.tick_acc = 0;
                 f.left = c.dt * 2.0;
                 const w_def = &def.abilities[1];
-                _ = c.circleHit(g, e, f.p, f.radius, w_def, f.dmg, .none, 0, 0, .{});
+                _ = c.circleHit(g, e, f.p, f.radius, w_def, f.dmg, .{}, .{});
                 g.emit(.{ .area = .{ .p = f.p, .dir = 0, .radius = f.radius, .a = w_def, .src = e, .variant = 2 } });
             }
             continue;

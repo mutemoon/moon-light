@@ -307,7 +307,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const targets = c.effect.queryCone(g, e, u.team, my_pos, dir.angle(), a.range, a.radius, .{});
             const cc: data.Cc = if (stun) .stun else .none;
             const sd: f32 = if (stun) stunDur(h.level) else 0;
-            const hit_n = c.strikeList(g, e, targets, a, ctx.dmg, cc, sd, 1.0);
+            const hit_n = c.strikeList(g, e, targets, a, ctx.dmg, .{ .kind = cc, .dur = sd, .amt = 1.0 });
             if (stun and hit_n > 0) enrageTibbers(g, e, h);
         },
         2 => {
@@ -394,7 +394,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const targets = c.effect.queryCircle(g, e, u.team, cast_pos, tibbers_blast_r, .{});
             const cc: data.Cc = if (stun) .stun else .none;
             const sd: f32 = if (stun) stunDur(h.level) else 0;
-            const hit_n = c.strikeList(g, e, targets, a, ctx.dmg, cc, sd, 1.0);
+            const hit_n = c.strikeList(g, e, targets, a, ctx.dmg, .{ .kind = cc, .dur = sd, .amt = 1.0 });
             if (stun and hit_n > 0) enrageTibbers(g, e, h);
         },
         else => {},

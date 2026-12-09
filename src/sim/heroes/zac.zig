@@ -626,7 +626,7 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
             const my_pos = c.posOf(g, e);
             const face = if (g.w.get(e, .pos)) |ps| ps.face else 0.0;
             const a = &def.abilities[2];
-            const hit_n = c.circleHit(g, e, my_pos, 260.0, a, d.f[f_e_dmg], .knockup, d.f[f_e_knockup], 0, .{});
+            const hit_n = c.circleHit(g, e, my_pos, 260.0, a, d.f[f_e_dmg], .{ .kind = .knockup, .dur = d.f[f_e_knockup] }, .{});
             if (hit_n > 0) spawnChunk(g, e, h, my_pos);
             g.emit(.{ .area = .{ .p = my_pos, .dir = face, .radius = 260.0, .a = a, .src = e } });
         }

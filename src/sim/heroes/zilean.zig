@@ -213,7 +213,7 @@ fn pickTimeWarpTarget(g: *c.Game, src: Entity, team: u8, self_pos: Vec2, cursor:
 
 fn detonateBomb(g: *c.Game, src: Entity, center: Vec2, dmg: f32, stun_dur: f32) void {
     const cc: c.data.Cc = if (stun_dur > 0) .stun else .none;
-    _ = c.circleHit(g, src, center, q_bomb_radius, &def.abilities[0], dmg, cc, stun_dur, 0, .{});
+    _ = c.circleHit(g, src, center, q_bomb_radius, &def.abilities[0], dmg, .{ .kind = cc, .dur = stun_dur }, .{});
     g.emit(.{ .area = .{
         .p = center,
         .dir = 0,

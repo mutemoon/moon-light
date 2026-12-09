@@ -172,7 +172,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                 });
                 wisps += 1;
             }
-            _ = c.circleHit(g, e, p, 525.0, a, dps * 0.5, .none, 0, 0, .{});
+            _ = c.circleHit(g, e, p, 525.0, a, dps * 0.5, .{}, .{});
         }
         if (d.f[DYN_W_T] <= 0) {
             d.f[DYN_W_T] = 0;
@@ -203,7 +203,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             const rr = @max(@as(u8, 1), d.u[U_R_RANK]);
             const fear_dur = 0.75 + 0.25 * @as(f32, @floatFromInt(rr - 1));
             g.emit(.{ .area = .{ .p = p, .dir = 0, .radius = 300, .a = a, .src = e } });
-            _ = c.circleHit(g, e, p, 300.0, a, 0, .fear, fear_dur, 0, .{});
+            _ = c.circleHit(g, e, p, 300.0, a, 0, .{ .kind = .fear, .dur = fear_dur }, .{});
         }
     }
 }
@@ -216,7 +216,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const mult = 1.0 + 0.15 * @as(f32, @floatFromInt(d.stacks.count));
             const face = if (ctx.g.w.get(ctx.e, .pos)) |ps| ps.face else 0;
             ctx.g.emit(.{ .area = .{ .p = p, .dir = face, .radius = ctx.spell.def.radius, .a = ctx.spell.def, .src = ctx.e } });
-            const hits = c.circleHit(ctx.g, ctx.e, p, ctx.spell.def.radius, ctx.spell.def, ctx.dmg * mult, .none, 0, 0, .{});
+            const hits = c.circleHit(ctx.g, ctx.e, p, ctx.spell.def.radius, ctx.spell.def, ctx.dmg * mult, .{}, .{});
             if (hits > 0) {
                 const new_stacks = d.stacks.add(4, 8.0);
                 const haste_scale = 100.0 / (100.0 + ctx.stats.haste);
@@ -256,14 +256,14 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 ctx.g.fx(p, .{ .kind = .telegraph_rect, .dur = m.dash_t, .radius = @max(delta.len(), 300.0), .width = 160.0, .dir = delta.angle(), .to = end, .team = team, .color = ctx.spell.def.color });
                 ctx.g.fx(end, .{ .kind = .telegraph_ring, .dur = m.dash_t, .radius = 300.0, .team = team, .color = ctx.spell.def.color });
                 if (ctx.g.w.get(ctx.e, .buffs)) |b| b.add(.{ .kind = .unstoppable, .time = m.dash_t + c.dt });
-                _ = c.rectHit(ctx.g, ctx.e, p, delta.angle(), @max(delta.len(), 300.0), 160.0, ctx.spell.def, ctx.dmg, .none, 0, 0);
+                _ = c.rectHit(ctx.g, ctx.e, p, delta.angle(), @max(delta.len(), 300.0), 160.0, ctx.spell.def, ctx.dmg, .{});
                 d.u[U_R_DASH] = 1;
                 d.u[U_R_RANK] = ctx.spell.rank;
             } else {
                 const fear_dur = 0.75 + 0.25 * @as(f32, @floatFromInt(ctx.spell.rank -| 1));
                 ctx.g.emit(.{ .area = .{ .p = p, .dir = dir.angle(), .radius = 300, .a = ctx.spell.def, .src = ctx.e } });
-                _ = c.rectHit(ctx.g, ctx.e, p, dir.angle(), 400.0, 160.0, ctx.spell.def, ctx.dmg, .none, 0, 0);
-                _ = c.circleHit(ctx.g, ctx.e, p, 300.0, ctx.spell.def, 0, .fear, fear_dur, 0, .{});
+                _ = c.rectHit(ctx.g, ctx.e, p, dir.angle(), 400.0, 160.0, ctx.spell.def, ctx.dmg, .{});
+                _ = c.circleHit(ctx.g, ctx.e, p, 300.0, ctx.spell.def, 0, .{ .kind = .fear, .dur = fear_dur }, .{});
             }
         },
         else => {},

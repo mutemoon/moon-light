@@ -186,7 +186,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const q_dmg = 30.0 + 25.0 * @as(f32, @floatFromInt(r)) + 0.60 * bad;
             const q_heal = 40.0 + 20.0 * @as(f32, @floatFromInt(r)) + 0.40 * bad + 0.50 * ctx.stats.ap;
 
-            _ = c.rectHit(g, e, p, angle, q_range, q_half_w, ctx.spell.def, q_dmg, .slow, 1.5, 0.15);
+            _ = c.rectHit(g, e, p, angle, q_range, q_half_w, ctx.spell.def, q_dmg, .{ .kind = .slow, .dur = 1.5, .amt = 0.15 });
             _ = effect.healUnit(g, e, e, q_heal);
             for (g.heroes[my_team]) |ally| {
                 if (ally.eql(e) or g.aliveUnit(ally) == null or c.kits.realmIsolated(g, e, ally)) continue;
@@ -241,7 +241,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const r_dmg = 250.0 + 150.0 * @as(f32, @floatFromInt(r)) + 1.15 * bad + 0.70 * ctx.stats.ap;
             const r_shield = 120.0 + 40.0 * @as(f32, @floatFromInt(r)) + 0.50 * ctx.stats.ap;
 
-            _ = c.rectHit(g, e, p, angle, r_range, r_dmg_half_w, ctx.spell.def, r_dmg, .none, 0, 0);
+            _ = c.rectHit(g, e, p, angle, r_range, r_dmg_half_w, ctx.spell.def, r_dmg, .{});
             effect.shieldUnit(g, e, r_shield, r_shield_dur);
             for (g.heroes[my_team]) |ally| {
                 if (ally.eql(e) or g.aliveUnit(ally) == null or c.kits.realmIsolated(g, e, ally)) continue;

@@ -238,13 +238,13 @@ fn resolveSlam(g: *c.Game, e: c.Entity, h: *c.comp.Hero, rank: u8, st: *const c.
     const idx = c.rankIdx(rank, 3);
     const a = &def.abilities[3];
     const dmg = a.damage(rank, st.*);
-    _ = c.circleHit(g, e, pos, r_impact_radius, a, dmg, .slow, 1.5, r_slow_pct[idx], .{});
+    _ = c.circleHit(g, e, pos, r_impact_radius, a, dmg, .{ .kind = .slow, .dur = 1.5, .amt = r_slow_pct[idx] }, .{});
     if (q_combo) {
         const qa = &def.abilities[0];
         const q_dmg = qa.damage(h.rank[0], st.*);
         const q_idx = c.rankIdx(h.rank[0], 5);
-        _ = c.circleHit(g, e, pos, r_center_radius, qa, q_dmg, .knockup, 0.4, 1.0, .{});
-        _ = c.circleHit(g, e, pos, r_center_radius, qa, 0, .slow, 1.0, q_slow_pct[q_idx], .{});
+        _ = c.circleHit(g, e, pos, r_center_radius, qa, q_dmg, .{ .kind = .knockup, .dur = 0.4, .amt = 1.0 }, .{});
+        _ = c.circleHit(g, e, pos, r_center_radius, qa, 0, .{ .kind = .slow, .dur = 1.0, .amt = q_slow_pct[q_idx] }, .{});
     }
     const face = if (g.w.get(e, .pos)) |ps| ps.face else 0;
     g.emit(.{ .area = .{ .p = pos, .dir = face, .radius = r_impact_radius, .a = a, .src = e, .variant = 0 } });

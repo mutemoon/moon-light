@@ -432,7 +432,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             if (g.fields.spawnGroundZone(e, team, at, r_radius, r_delay, 0, 0, .magic)) |idx| {
                 g.fields.list[idx].slot = 3;
             }
-            _ = c.circleHit(g, e, at, r_radius, a, ctx.dmg, .none, 0, 0, .{});
+            _ = c.circleHit(g, e, at, r_radius, a, ctx.dmg, .{}, .{});
             _ = bloomSeedsInCircle(g, e, h, at, r_radius, false);
 
             h.kit.dyn.pt[3] = at;
@@ -494,7 +494,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             const p_left = at.sub(perp.mul(q_half_span));
             const qa = &def.abilities[0];
             const targets = c.effect.queryRect(g, e, my_team, p_left, perp.angle(), q_half_span * 2.0, q_half_w, .{});
-            _ = c.strikeList(g, e, targets, qa, h.kit.dyn.f[2], .none, 0, 0);
+            _ = c.strikeList(g, e, targets, qa, h.kit.dyn.f[2], .{});
             const bloomed = bloomSeedsInRect(g, e, h, p_left, perp, q_half_span * 2.0, q_half_w + 15, false);
             if (bloomed == 0) spawnPlant(g, e, h, at, false);
             g.emit(.{ .area = .{ .p = at, .dir = perp.angle(), .radius = q_half_span, .a = qa, .src = e, .variant = 0 } });

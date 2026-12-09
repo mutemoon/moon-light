@@ -713,7 +713,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     if (along > 0) line_len = @min(line_len, @min(q_range, along + 110.0));
                 }
             }
-            _ = c.rectHit(g, e, pos, dir.angle(), line_len, 75.0, &def.abilities[0], ctx.dmg, .slow, 2.0, 0.40);
+            _ = c.rectHit(g, e, pos, dir.angle(), line_len, 75.0, &def.abilities[0], ctx.dmg, .{ .kind = .slow, .dur = 2.0, .amt = 0.40 });
             d.u[0] = 1;
             d.f[3] = q_pillar_delay;
             d.pt[0] = g.nav.snap(pos.add(dir.mul(line_len)));
@@ -736,7 +736,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             if (findWallOnDash(g, e, pos, dir)) |wall_p| {
                 const dist = pos.dist(wall_p);
                 if (dist > 45.0) {
-                    _ = c.dashHit(g, e, wall_p, dist - 20.0, e_speed, 110.0, &def.abilities[2], dmg, .none, 0, 0, .stop_at_wall);
+                    _ = c.dashHit(g, e, wall_p, dist - 20.0, e_speed, 110.0, &def.abilities[2], dmg, .{}, .stop_at_wall);
                     d.u[3] = 1;
                     d.u[4] = rank;
                     d.f[6] = @max(0.05, (dist - 20.0) / e_speed);
@@ -745,7 +745,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     triggerEShockwave(g, e, h, wall_p, rank);
                 }
             } else {
-                _ = c.dashHit(g, e, ctx.cursor, e_range, e_speed, 110.0, &def.abilities[2], dmg, .none, 0, 0, .stop_at_wall);
+                _ = c.dashHit(g, e, ctx.cursor, e_range, e_speed, 110.0, &def.abilities[2], dmg, .{}, .stop_at_wall);
             }
         },
         3 => {

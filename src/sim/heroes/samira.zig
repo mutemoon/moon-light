@@ -167,7 +167,7 @@ fn fireRVolley(g: *Game, e: Entity, h: *comp.Hero) void {
         shot_n += 1;
     }
 
-    _ = c.circleHit(g, e, my_pos, radius, ra, dmg, .none, 0, 0, .{});
+    _ = c.circleHit(g, e, my_pos, radius, ra, dmg, .{}, .{});
 }
 
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
@@ -269,7 +269,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             const wa = &data.hero(h.kind).abilities[1];
             const radius = if (wa.radius > 0) wa.radius else 325;
             g.emit(.{ .area = .{ .p = pos, .dir = face + c.std.math.pi, .radius = radius, .a = wa, .src = e, .variant = 1 } });
-            _ = c.circleHit(g, e, pos, radius, wa, d.f[3], .none, 0, 0, .{});
+            _ = c.circleHit(g, e, pos, radius, wa, d.f[3], .{}, .{});
             if (enemyHeroInCircle(g, e, pos, radius)) grantStyle(h, 3);
         }
     }
@@ -368,7 +368,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             if (cone_targets.len > 0 or ctx.cursor.dist(my_pos) <= 325) {
                 d.u[2] = 1;
                 ctx.g.emit(.{ .area = .{ .p = my_pos, .dir = dir.angle(), .radius = 340, .a = a, .src = ctx.e, .variant = 1 } });
-                _ = c.coneHit(ctx.g, ctx.e, my_pos, dir.angle(), 340, 0.85, a, q_dmg, .none, 0, 0);
+                _ = c.coneHit(ctx.g, ctx.e, my_pos, dir.angle(), 340, 0.85, a, q_dmg, .{});
             } else {
                 const range = if (a.range > 0) a.range else 950;
                 const speed = if (a.speed > 0) a.speed else 2400;
@@ -384,7 +384,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const face = if (ctx.g.w.get(ctx.e, .pos)) |p| p.face else 0;
             d.u[4] = 1;
             ctx.g.emit(.{ .area = .{ .p = my_pos, .dir = face, .radius = radius, .a = a, .src = ctx.e, .variant = 0 } });
-            _ = c.circleHit(ctx.g, ctx.e, my_pos, radius, a, w_dmg, .none, 0, 0, .{});
+            _ = c.circleHit(ctx.g, ctx.e, my_pos, radius, a, w_dmg, .{}, .{});
             if (enemyHeroInCircle(ctx.g, ctx.e, my_pos, radius)) grantStyle(ctx.h, 3);
             d.f[2] = 0.75;
             d.f[3] = w_dmg;
@@ -409,7 +409,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             } else ctx.cursor;
             const dash_dir = c.dirTo(my_pos, dash_pt);
             d.u[5] = 1;
-            const hit_n = c.dashHit(ctx.g, ctx.e, dash_pt, range, if (a.speed > 0) a.speed else 1600, 120, a, e_dmg, .none, 0, 0, .cross_if_landable);
+            const hit_n = c.dashHit(ctx.g, ctx.e, dash_pt, range, if (a.speed > 0) a.speed else 1600, 120, a, e_dmg, .{}, .cross_if_landable);
             const actual_len = if (ctx.g.w.get(ctx.e, .mover)) |m| @max(120.0, m.dash_vel.len() * m.dash_t) else @min(range, my_pos.dist(dash_pt));
             ctx.g.emit(.{ .area = .{ .p = my_pos, .dir = dash_dir.angle(), .radius = actual_len, .a = a, .src = ctx.e } });
             if (hit_n > 0) {

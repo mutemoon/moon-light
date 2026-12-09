@@ -824,7 +824,7 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
             }
             const r_idx = c.rankIdx(getRRank(h), 3);
             const slow_amt = 0.40 + 0.10 * @as(f32, @floatFromInt(r_idx));
-            _ = c.circleHit(g, e, land_p, 350.0, &def.abilities[3], d.f[f_r_dmg], .slow, 2.0, slow_amt, .{});
+            _ = c.circleHit(g, e, land_p, 350.0, &def.abilities[3], d.f[f_r_dmg], .{ .kind = .slow, .dur = 2.0, .amt = slow_amt }, .{});
             g.emit(.{ .area = .{ .p = crash_p.lerp(land_p, 0.45), .dir = r_ang, .radius = 350.0, .a = &def.abilities[3], .src = e, .variant = 0 } });
         }
     }

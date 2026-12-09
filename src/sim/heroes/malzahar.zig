@@ -519,7 +519,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             const rank = @max(@as(u8, 1), h.rank[0]);
             const sil_dur: f32 = 1.0 + 0.25 * @as(f32, @floatFromInt(rank - 1));
             const hits = c.effect.queryRect(g, e, my_team, origin, perp.angle(), q_half_span * 2.0, q_half_width, .{});
-            _ = c.strikeList(g, e, hits, qa, h.kit.dyn.f[7], .silence, sil_dur, 0);
+            _ = c.strikeList(g, e, hits, qa, h.kit.dyn.f[7], .{ .kind = .silence, .dur = sil_dur });
             for (hits.slice()) |dst| refreshVisions(g, e, h, dst);
             g.emit(.{ .area = .{ .p = center, .dir = perp.angle(), .radius = q_half_span, .a = qa, .src = e } });
         }

@@ -238,7 +238,7 @@ fn clearCataclysmWalls(g: *Game, owner: Entity) void {
 fn spawnDemacianFlag(g: *Game, e: Entity, h: *c.comp.Hero, drop_p: Vec2, dmg: f32) void {
     const u = g.w.get(e, .unit) orelse return;
     const d = c.dyn(h);
-    _ = c.circleHit(g, e, drop_p, e_dmg_radius, &def.abilities[2], dmg, .none, 0, 0, .{});
+    _ = c.circleHit(g, e, drop_p, e_dmg_radius, &def.abilities[2], dmg, .{}, .{});
 
     c.summon.killOldest(g, e, flag_tag, 0);
     g.fields.clearSlot(g, e, 2);
@@ -503,7 +503,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         1 => {
             // W: Golden Aegis
             const slow_amt = 0.15 + 0.05 * @as(f32, @floatFromInt(ctx.spell.rank -| 1));
-            _ = c.circleHit(g, e, pos, w_radius, ctx.spell.def, 0, .slow, 2.0, slow_amt, .{});
+            _ = c.circleHit(g, e, pos, w_radius, ctx.spell.def, 0, .{ .kind = .slow, .dur = 2.0, .amt = slow_amt }, .{});
             const hero_hits = c.effect.queryCircle(g, e, u.team, pos, w_radius, .{ .heroes_only = true });
             const bonus_ad = @max(0.0, ctx.stats.ad - baseAd(h));
             const base_sh = 60.0 + 20.0 * @as(f32, @floatFromInt(ctx.spell.rank -| 1)) + 0.70 * bonus_ad;

@@ -218,7 +218,7 @@ fn detonateQ(g: *Game, e: Entity, h: *comp.Hero) void {
     const q_def = &def.abilities[0];
     const dmg = q_def.damage(rank, st);
 
-    _ = c.rectHit(g, e, origin, dir_ang, range, q_half_width, q_def, dmg, .none, 0, 0);
+    _ = c.rectHit(g, e, origin, dir_ang, range, q_half_width, q_def, dmg, .{});
     g.emit(.{ .area = .{ .p = origin, .dir = dir_ang, .radius = range, .a = q_def, .src = e } });
 
     h.kit.dyn.u[0] = 0;

@@ -178,7 +178,7 @@ fn spawnQSegment(g: *Game, e: Entity, team: u8, from: Vec2, dir: Vec2, seg_dist:
 
 fn explodeQ(g: *Game, e: Entity, h: *comp.Hero, at: Vec2, dmg: f32) void {
     const q_def = &def.abilities[0];
-    _ = c.circleHit(g, e, at, q_explode_radius, q_def, dmg, .none, 0, 0, .{});
+    _ = c.circleHit(g, e, at, q_explode_radius, q_def, dmg, .{}, .{});
     g.emit(.{ .area = .{ .p = at, .dir = 0, .radius = q_explode_radius, .a = q_def, .src = e, .variant = 0 } });
     h.kit.dyn.u[0] = 0;
     h.kit.dyn.ent[0] = .none;
@@ -611,7 +611,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             if (!alive) {
                 h.kit.dyn.perm_u &= ~bit;
                 if (h.kit.dyn.f[5] > 0.05) {
-                    _ = c.circleHit(g, e, mp, e_mine_radius, &def.abilities[2], h.kit.dyn.f[4], .none, 0, 0, .{});
+                    _ = c.circleHit(g, e, mp, e_mine_radius, &def.abilities[2], h.kit.dyn.f[4], .{}, .{});
                 }
                 g.emit(.{ .area = .{ .p = mp, .dir = 0, .radius = e_mine_radius, .a = &def.abilities[2], .src = e, .variant = 0 } });
             }

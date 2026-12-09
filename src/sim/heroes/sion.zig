@@ -305,7 +305,7 @@ fn slamR(g: *Game, e: Entity, h: *comp.Hero) void {
 
     if (g.w.get(e, .pos)) |pos| {
         pos.p = c.kits.clampPos(g, e, g.nav.snap(pos.p));
-        _ = c.circleHit(g, e, pos.p, 260.0, &def.abilities[3], dmg, .stun, stun_dur, 0, .{});
+        _ = c.circleHit(g, e, pos.p, 260.0, &def.abilities[3], dmg, .{ .kind = .stun, .dur = stun_dur }, .{});
         g.emit(.{ .area = .{ .p = pos.p, .dir = pos.face, .radius = 260.0, .a = &data.hero(.sion).abilities[3], .src = e } });
     }
     if (g.w.get(e, .buffs)) |b| b.remove(.unstoppable);

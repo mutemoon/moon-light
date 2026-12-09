@@ -442,7 +442,7 @@ fn slamE(g: *Game, e: Entity, h: *comp.Hero) void {
     d.f[3] = 0;
     d.f[4] = 0;
     g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = rad, .a = a, .src = e, .variant = if (is_wide) 0 else 1 } });
-    _ = c.circleHit(g, e, pos, rad, a, dmg, if (slow_amt > 0) .slow else .none, if (slow_amt > 0) e_slow_dur else 0, slow_amt, .{});
+    _ = c.circleHit(g, e, pos, rad, a, dmg, .{ .kind = if (slow_amt > 0) .slow else .none, .dur = if (slow_amt > 0) e_slow_dur else 0, .amt = slow_amt }, .{});
 }
 
 fn eruptShark(g: *Game, e: Entity, h: *comp.Hero) void {

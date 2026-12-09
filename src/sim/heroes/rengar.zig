@@ -525,7 +525,7 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
             cleanseCc(b);
             const emp_w_dmg = 50.0 + 10.0 * @as(f32, @floatFromInt(h.level)) + 0.80 * st.ap;
             g.emit(.{ .area = .{ .p = pos.p, .dir = pos.face, .radius = w_radius, .a = a, .src = e, .variant = 1 } });
-            _ = c.circleHit(g, e, pos.p, w_radius, a, emp_w_dmg, .none, 0, 0, .{});
+            _ = c.circleHit(g, e, pos.p, w_radius, a, emp_w_dmg, .{}, .{});
             const heal_amt = recentDamage(h) * 0.50;
             if (heal_amt > 0) _ = c.effect.healUnit(g, e, e, heal_amt);
             b.add(.{ .kind = .ms, .value = 0.30, .time = 1.5, .src = e });
@@ -576,7 +576,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         },
         1 => {
             g.emit(.{ .area = .{ .p = pos.p, .dir = pos.face, .radius = w_radius, .a = ctx.spell.def, .src = e } });
-            _ = c.circleHit(g, e, pos.p, w_radius, ctx.spell.def, ctx.dmg, .none, 0, 0, .{});
+            _ = c.circleHit(g, e, pos.p, w_radius, ctx.spell.def, ctx.dmg, .{}, .{});
             const heal_amt = recentDamage(h) * 0.50;
             if (heal_amt > 0) _ = c.effect.healUnit(g, e, e, heal_amt);
             addFerocity(h, 1.0);

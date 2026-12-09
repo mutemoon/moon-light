@@ -692,7 +692,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 fn castQ(g: *Game, e: Entity, h: *comp.Hero, team: u8, pos: Vec2, cursor: Vec2, a: *const data.Ability, dmg: f32) void {
     const dir = c.dirTo(pos, cursor);
     const targets = c.effect.queryRect(g, e, team, pos, dir.angle(), a.range, a.radius, .{});
-    _ = c.strikeList(g, e, targets, a, dmg, .none, 0, 0);
+    _ = c.strikeList(g, e, targets, a, dmg, .{});
     for (targets.slice()) |dst| markTarget(g, e, h, dst);
     g.emit(.{ .area = .{ .p = pos, .dir = dir.angle(), .radius = a.radius, .a = a, .src = e } });
 }

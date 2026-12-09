@@ -410,7 +410,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             _ = c.effect.applyCc(g, e, tgt, .stun, 0.25, 1);
             packmatesEngage(g, e, tgt, true, 380);
         } else {
-            _ = c.circleHit(g, e, pos, 220, a, base_dmg, .slow, 1.2, 0.45, .{});
+            _ = c.circleHit(g, e, pos, 220, a, base_dmg, .{ .kind = .slow, .dur = 1.2, .amt = 0.45 }, .{});
         }
         d.u[6] = 0;
         c.effect.shieldUnit(g, e, 125.0 + 125.0 * rk + 0.50 * bad, 3.0);
@@ -424,7 +424,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         const rk = @as(f32, @floatFromInt(h.rank[2] -| 1));
         const ring_dmg = 65.0 + 35.0 * rk + 0.80 * bonusAd(h, st);
         d.u[6] = 1;
-        _ = c.circleHit(g, e, pos, 220, a, ring_dmg, .none, 0, 0, .{});
+        _ = c.circleHit(g, e, pos, 220, a, ring_dmg, .{}, .{});
         d.u[6] = 0;
         g.emit(.{ .area = .{ .p = pos, .dir = g.w.get(e, .pos).?.face, .radius = 220, .a = a, .src = e } });
     }
@@ -475,7 +475,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         2 => {
             const slash_dmg = 35.0 + 15.0 * rk + 0.40 * bad;
             d.u[6] = 1;
-            _ = c.dashHit(g, e, ctx.cursor, e_dash_range, e_dash_speed, 130, a, slash_dmg, .none, 0, 0, .cross_if_landable);
+            _ = c.dashHit(g, e, ctx.cursor, e_dash_range, e_dash_speed, 130, a, slash_dmg, .{}, .cross_if_landable);
             d.u[6] = 0;
             const m = g.w.get(e, .mover).?;
             const pos = c.posOf(g, e);

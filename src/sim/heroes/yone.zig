@@ -367,7 +367,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 });
                 g.emit(.{ .area = .{ .p = pos, .dir = dir.angle(), .radius = q3_dash_range, .a = ctx.spell.def, .src = e, .variant = 1 } });
             } else {
-                const hits = c.rectHit(g, e, pos, dir.angle(), q_range, q_half_width, ctx.spell.def, ctx.dmg, .none, 0, 0);
+                const hits = c.rectHit(g, e, pos, dir.angle(), q_range, q_half_width, ctx.spell.def, ctx.dmg, .{});
                 if (hits > 0) _ = dyn.stacks.add(2, q_stack_dur);
                 dyn.u[3] = dyn.stacks.count;
                 g.emit(.{ .area = .{ .p = pos, .dir = dir.angle(), .radius = q_range, .a = ctx.spell.def, .src = e, .variant = 0 } });

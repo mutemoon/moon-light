@@ -80,31 +80,43 @@ pub fn nearestAlly(g: *Game, src: Entity, team: u8, center: Vec2, range: f32, in
     return best;
 }
 
+/// Crowd control a hit helper applies to each target; `.{}` applies none.
+pub const CcHit = struct {
+    kind: data.Cc = .none,
+    dur: f32 = 0,
+    amt: f32 = 0,
+
+    /// The ability's own crowd control (`a.cc`, `a.cc_dur`, `a.cc_amt`).
+    pub fn of(a: *const data.Ability) CcHit {
+        return .{ .kind = a.cc, .dur = a.cc_dur, .amt = a.cc_amt };
+    }
+};
+
 /// Deals ability damage and applies optional CC to every non-isolated target in `targets`, returning hit count.
-pub fn strikeList(g: *Game, src: Entity, targets: effect.TargetList, a: *const data.Ability, dmg: f32, cc: data.Cc, cc_dur: f32, cc_amt: f32) u8 {
+pub fn strikeList(g: *Game, src: Entity, targets: effect.TargetList, a: *const data.Ability, dmg: f32, cc: CcHit) u8 {
     var count: u8 = 0;
     for (targets.slice()) |dst| {
         if (kits.realmIsolated(g, src, dst)) continue;
         if (dmg > 0) g.hit(.{ .src = src, .dst = dst, .amount = dmg, .dtype = a.dtype, .flags = .{ .ability = true }, .style = a.style });
-        if (cc != .none and cc_dur > 0) _ = effect.applyCc(g, src, dst, cc, cc_dur, cc_amt);
+        if (cc.kind != .none and cc.dur > 0) _ = effect.applyCc(g, src, dst, cc.kind, cc.dur, cc.amt);
         count += 1;
     }
     return count;
 }
 
 /// Queries enemies inside `(center, radius)` and applies `strikeList`, returning hit count.
-pub fn circleHit(g: *Game, src: Entity, center: Vec2, radius: f32, a: *const data.Ability, dmg: f32, cc: data.Cc, cc_dur: f32, cc_amt: f32, filter: effect.TargetFilter) u8 {
-    return strikeList(g, src, effect.queryCircle(g, src, teamOf(g, src), center, radius, filter), a, dmg, cc, cc_dur, cc_amt);
+pub fn circleHit(g: *Game, src: Entity, center: Vec2, radius: f32, a: *const data.Ability, dmg: f32, cc: CcHit, filter: effect.TargetFilter) u8 {
+    return strikeList(g, src, effect.queryCircle(g, src, teamOf(g, src), center, radius, filter), a, dmg, cc);
 }
 
 /// Queries enemies inside a frontal cone `(origin, angle, range, half_angle)` and applies `strikeList`.
-pub fn coneHit(g: *Game, src: Entity, origin: Vec2, angle: f32, range: f32, half_angle: f32, a: *const data.Ability, dmg: f32, cc: data.Cc, cc_dur: f32, cc_amt: f32) u8 {
-    return strikeList(g, src, effect.queryCone(g, src, teamOf(g, src), origin, angle, range, half_angle, .{}), a, dmg, cc, cc_dur, cc_amt);
+pub fn coneHit(g: *Game, src: Entity, origin: Vec2, angle: f32, range: f32, half_angle: f32, a: *const data.Ability, dmg: f32, cc: CcHit) u8 {
+    return strikeList(g, src, effect.queryCone(g, src, teamOf(g, src), origin, angle, range, half_angle, .{}), a, dmg, cc);
 }
 
 /// Queries enemies inside an oriented rectangle `(origin, angle, length, half_width)` and applies `strikeList`.
-pub fn rectHit(g: *Game, src: Entity, origin: Vec2, angle: f32, length: f32, half_width: f32, a: *const data.Ability, dmg: f32, cc: data.Cc, cc_dur: f32, cc_amt: f32) u8 {
-    return strikeList(g, src, effect.queryRect(g, src, teamOf(g, src), origin, angle, length, half_width, .{}), a, dmg, cc, cc_dur, cc_amt);
+pub fn rectHit(g: *Game, src: Entity, origin: Vec2, angle: f32, length: f32, half_width: f32, a: *const data.Ability, dmg: f32, cc: CcHit) u8 {
+    return strikeList(g, src, effect.queryRect(g, src, teamOf(g, src), origin, angle, length, half_width, .{}), a, dmg, cc);
 }
 
 /// Spawns a linear skillshot projectile from `src` toward `cursor` using `a`'s metadata.
@@ -132,14 +144,14 @@ pub fn fireBolt(g: *Game, src: Entity, cursor: Vec2, a: *const data.Ability, dmg
 }
 
 /// Dashes `e` toward `cursor` and strikes enemies swept within `radius` along the dash segment.
-pub fn dashHit(g: *Game, e: Entity, cursor: Vec2, range: f32, speed: f32, radius: f32, a: *const data.Ability, dmg: f32, cc: data.Cc, cc_dur: f32, cc_amt: f32, wall_mode: effect.WallMode) u8 {
+pub fn dashHit(g: *Game, e: Entity, cursor: Vec2, range: f32, speed: f32, radius: f32, a: *const data.Ability, dmg: f32, cc: CcHit, wall_mode: effect.WallMode) u8 {
     const start = posOf(g, e);
     if (!effect.dashUnit(g, e, .{ .cursor = cursor, .range = range, .speed = speed, .wall_mode = wall_mode })) return 0;
     if (radius <= 0) return 0;
     const m = g.w.get(e, .mover) orelse return 0;
     const end = start.add(m.dash_vel.mul(m.dash_t));
     const delta = end.sub(start);
-    return rectHit(g, e, start, delta.angle(), delta.len(), radius, a, dmg, cc, cc_dur, cc_amt);
+    return rectHit(g, e, start, delta.angle(), delta.len(), radius, a, dmg, cc);
 }
 
 /// Starts a tracked channel on `h.kit.dyn.channel`.

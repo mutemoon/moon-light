@@ -387,7 +387,7 @@ fn pulseNormalStorm(g: *Game, e: Entity, h: *const c.comp.Hero, st: c.data.Stats
     const slow = r_slow[ri];
     const pos = c.posOf(g, e);
     const a = &c.data.hero(h.kind).abilities[3];
-    _ = c.circleHit(g, e, pos, r_aura_radius, a, dmg, .slow, 0.6, slow, .{});
+    _ = c.circleHit(g, e, pos, r_aura_radius, a, dmg, .{ .kind = .slow, .dur = 0.6, .amt = slow }, .{});
     g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = r_aura_radius, .a = a, .src = e, .variant = 0 } });
 }
 

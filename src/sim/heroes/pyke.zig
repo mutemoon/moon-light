@@ -358,7 +358,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             const dmg = 100.0 + 50.0 * rk + 0.75 * bonusAd(h, st);
             const dir = c.dirTo(pos.p, d.pt[2]);
             pos.face = dir.angle();
-            _ = c.rectHit(g, e, pos.p, dir.angle(), q_tap_range, 70, a, dmg, .slow, 1.0, 0.90);
+            _ = c.rectHit(g, e, pos.p, dir.angle(), q_tap_range, 70, a, dmg, .{ .kind = .slow, .dur = 1.0, .amt = 0.90 });
             g.emit(.{ .area = .{ .p = pos.p, .dir = dir.angle(), .radius = q_tap_range, .a = a, .src = e } });
         }
     }
@@ -375,7 +375,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             const rk = @as(f32, @floatFromInt(h.rank[2] -| 1));
             const dmg = 100.0 + 50.0 * rk + 1.0 * bonusAd(h, st);
             const stun_dur = 1.25 + 0.01 * st.lethality;
-            _ = c.rectHit(g, e, from, delta.angle(), len, 85, a, dmg, .stun, stun_dur, 1);
+            _ = c.rectHit(g, e, from, delta.angle(), len, 85, a, dmg, .{ .kind = .stun, .dur = stun_dur, .amt = 1 });
             g.emit(.{ .area = .{ .p = from, .dir = delta.angle(), .radius = len, .a = a, .src = e } });
         }
     }

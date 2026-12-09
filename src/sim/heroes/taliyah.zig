@@ -334,7 +334,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.u[1] = e_max_rocks;
             d.u[2] = rank;
             d.ent = @splat(.none);
-            _ = c.rectHit(g, e, pos, ang, e_range, e_half_width, ctx.spell.def, ctx.dmg, .slow, 2.0, e_slow);
+            _ = c.rectHit(g, e, pos, ang, e_range, e_half_width, ctx.spell.def, ctx.dmg, .{ .kind = .slow, .dur = 2.0, .amt = e_slow });
             g.emit(.{ .area = .{ .p = pos.add(dir.mul(e_range * 0.5)), .dir = ang, .radius = e_half_width, .a = ctx.spell.def, .src = e, .variant = 0 } });
         },
         3 => {

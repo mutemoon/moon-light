@@ -798,7 +798,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                         if (db) |dbb| addMarker(dbb, e, tag_smash_cd, r_smash_cd);
                         const ri = c.rankIdx(h.rank[3], 3);
                         const smash_dmg = ([3]f32{ 90, 140, 190 })[ri] + 0.50 * st.ap;
-                        _ = c.rectHit(g, e, d_pos, d_dir.angle(), r_smash_range, r_smash_half_width, &def.abilities[3], smash_dmg, .knockup, 1.0, 0);
+                        _ = c.rectHit(g, e, d_pos, d_dir.angle(), r_smash_range, r_smash_half_width, &def.abilities[3], smash_dmg, .{ .kind = .knockup, .dur = 1.0 });
                         g.emit(.{ .area = .{ .p = d_pos, .dir = d_dir.angle(), .radius = r_smash_half_width, .a = &def.abilities[3], .src = e, .variant = 1 } });
                         if (g.fields.spawnGroundZone(e, u.team, d_pos, r_smash_range * 0.5, 1.15, 0, 0, .magic)) |widx| {
                             g.fields.list[widx].shape = .segment;

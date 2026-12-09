@@ -314,7 +314,7 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
             h.kit.dyn.f[0] = 0;
             const land_p = h.kit.dyn.pt[0];
             const q_ab = &def.abilities[0];
-            _ = c.circleHit(g, e, land_p, q_explode_r, q_ab, h.kit.dyn.f[1], .slow, q_slow_dur, q_slow_amt, .{});
+            _ = c.circleHit(g, e, land_p, q_explode_r, q_ab, h.kit.dyn.f[1], .{ .kind = .slow, .dur = q_slow_dur, .amt = q_slow_amt }, .{});
             g.emit(.{ .area = .{ .p = land_p, .dir = h.kit.dyn.f[2], .radius = q_explode_r, .a = q_ab, .src = e, .variant = 0 } });
         }
     }

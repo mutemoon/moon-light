@@ -237,7 +237,7 @@ fn tramplePulse(g: *Game, e: Entity, h: *comp.Hero) void {
     const st = c.combat.heroStats(h, g.w.get(e, .buffs).?);
     const rank = @max(@as(u8, 1), @min(@as(u8, 5), h.kit.dyn.u[7]));
     const tick_dmg = def.abilities[2].damage(rank, st);
-    _ = c.circleHit(g, e, pos, e_radius, &def.abilities[2], tick_dmg, .none, 0, 0, .{});
+    _ = c.circleHit(g, e, pos, e_radius, &def.abilities[2], tick_dmg, .{}, .{});
     g.emit(.{ .area = .{ .p = pos, .dir = face, .radius = e_radius, .a = &def.abilities[2], .src = e, .variant = 0 } });
 
     if (h.kit.dyn.f[1] == 0) {

@@ -323,7 +323,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             const w_def = &data.hero(h.kind).abilities[1];
             const slow_amt = 0.30 + 0.05 * @as(f32, @floatFromInt(dyn.u[u_w_rank] -| 1));
             g.emit(.{ .area = .{ .p = wall_pt, .dir = w_ang, .radius = w_laser_len, .a = w_def, .src = e, .variant = 0 } });
-            _ = c.rectHit(g, e, wall_pt, w_ang, w_laser_len, w_laser_half_w, w_def, dyn.f[f_w_dmg], .slow, 2.0, slow_amt);
+            _ = c.rectHit(g, e, wall_pt, w_ang, w_laser_len, w_laser_half_w, w_def, dyn.f[f_w_dmg], .{ .kind = .slow, .dur = 2.0, .amt = slow_amt });
         }
     }
 
@@ -453,7 +453,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const r_dmg = ctx.dmg + bonus_ad;
             const targets = c.effect.queryCircle(ctx.g, ctx.e, u.team, p, ctx.spell.def.radius, .{});
             ctx.g.emit(.{ .area = .{ .p = p, .dir = 0, .radius = ctx.spell.def.radius, .a = ctx.spell.def, .src = ctx.e } });
-            _ = c.strikeList(ctx.g, ctx.e, targets, ctx.spell.def, r_dmg, .none, 0, 0);
+            _ = c.strikeList(ctx.g, ctx.e, targets, ctx.spell.def, r_dmg, .{});
 
             var hero_hits: u8 = 0;
             for (targets.slice()) |dst| {

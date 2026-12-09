@@ -425,7 +425,7 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
             d.f[6] = 0;
             const qi = c.rankIdx(d.u[3], 5);
             const qa = &c.data.hero(h.kind).abilities[0];
-            _ = c.circleHit(g, e, d.pt[0], q_radius, qa, d.f[10], .slow, q_slow_dur, q_slow[qi], .{});
+            _ = c.circleHit(g, e, d.pt[0], q_radius, qa, d.f[10], .{ .kind = .slow, .dur = q_slow_dur, .amt = q_slow[qi] }, .{});
             g.emit(.{ .area = .{ .p = d.pt[0], .dir = 0, .radius = q_radius, .a = qa, .src = e } });
         }
     }

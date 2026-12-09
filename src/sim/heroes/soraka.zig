@@ -176,7 +176,7 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
                     const root_dur = f.cc_dur;
                     f.* = .{};
                     if (g.aliveUnit(e) == null) continue;
-                    _ = c.circleHit(g, e, center, e_radius, &def.abilities[2], dmg, .root, root_dur, 1.0, .{});
+                    _ = c.circleHit(g, e, center, e_radius, &def.abilities[2], dmg, .{ .kind = .root, .dur = root_dur, .amt = 1.0 }, .{});
                     g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = e_radius, .a = &def.abilities[2], .src = e } });
                 } else {
                     const team = c.teamOf(g, e);
@@ -438,7 +438,7 @@ fn fireE(g: *Game, e: Entity, rank: u8, cursor: Vec2, st: c.data.Stats) void {
     const dmg = 70.0 + 25.0 * @as(f32, @floatFromInt(rank - 1)) + 0.40 * st.ap;
     const root_dur = 1.0 + 0.25 * @as(f32, @floatFromInt(rank - 1));
 
-    _ = c.circleHit(g, e, center, e_radius, &def.abilities[2], dmg, .silence, 0.35, 1.0, .{});
+    _ = c.circleHit(g, e, center, e_radius, &def.abilities[2], dmg, .{ .kind = .silence, .dur = 0.35, .amt = 1.0 }, .{});
     g.fx(p, .{ .kind = .bezier_arc, .mid = p.lerp(center, 0.5), .to = center, .dur = 0.20, .radius = p.dist(center), .width = 10, .up = 1.15, .color = style.vfx_pal.violet });
     g.fx(center, .{ .kind = .telegraph_ring, .dur = e_delay, .radius = e_radius, .team = team, .color = style.vfx_pal.violet });
     if (g.fields.spawnGroundZone(e, team, center, e_radius, e_delay + 0.10, 0, dmg, .magic)) |idx| {

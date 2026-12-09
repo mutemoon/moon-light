@@ -340,7 +340,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             if (!exploded and d.f[10] <= cannon_q_boost_speed * c.dt * 1.5 and d.f[7] > 0) {
                 const variant: u8 = if (d.f[9] >= 1.5) 2 else 1;
                 g.emit(.{ .area = .{ .p = d.pt[3], .dir = d.f[8], .radius = d.f[7], .a = q_def, .src = e, .variant = variant } });
-                _ = c.circleHit(g, e, d.pt[3], d.f[7], q_def, d.f[6], .none, 0, 0, .{});
+                _ = c.circleHit(g, e, d.pt[3], d.f[7], q_def, d.f[6], .{}, .{});
             }
             d.ent[0] = .none;
         }
@@ -367,7 +367,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             const pos = c.posOf(g, e);
             const a = &def.abilities[1];
             g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = hammer_w_radius, .a = a, .src = e, .variant = 0 } });
-            _ = c.circleHit(g, e, pos, hammer_w_radius, a, dmg, .none, 0, 0, .{});
+            _ = c.circleHit(g, e, pos, hammer_w_radius, a, dmg, .{}, .{});
         }
     }
 

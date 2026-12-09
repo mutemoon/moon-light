@@ -495,7 +495,7 @@ fn detonateW(g: *Game, e: Entity, h: *c.comp.Hero, dmg: f32) void {
     const a = &def.abilities[1];
     const my_pos = c.posOf(g, e);
     const face = if (g.w.get(e, .pos)) |ps| ps.face else 0;
-    _ = c.circleHit(g, e, my_pos, a.radius, a, dmg, .slow, 1.0, 0.20, .{});
+    _ = c.circleHit(g, e, my_pos, a.radius, a, dmg, .{ .kind = .slow, .dur = 1.0, .amt = 0.20 }, .{});
     g.emit(.{ .area = .{
         .p = my_pos,
         .dir = face,
@@ -582,7 +582,7 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
                 const b = bonusStats(h, st);
                 const rk = c.rankIdx(d.u[u_q_rank], 5);
                 const q2_dmg = 10.0 + 10.0 * @as(f32, @floatFromInt(rk)) + 0.90 * b.ad + 0.03 * b.hp;
-                _ = c.circleHit(g, e, d.pt[2], q2_explode_r, a, q2_dmg, .slow, 1.0, 0.40, .{});
+                _ = c.circleHit(g, e, d.pt[2], q2_explode_r, a, q2_dmg, .{ .kind = .slow, .dur = 1.0, .amt = 0.40 }, .{});
                 g.emit(.{ .area = .{
                     .p = d.pt[2],
                     .dir = d.f[f_q2_face],

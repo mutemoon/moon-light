@@ -337,7 +337,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const init_dmg = 50.0 + 30.0 * r_off + 0.60 * ctx.stats.ap;
             const tick_dmg = 10.0 + 6.0 * r_off + 0.12 * ctx.stats.ap;
 
-            _ = c.circleHit(g, e, center, e_radius, ctx.spell.def, init_dmg, .none, 0, 0, .{});
+            _ = c.circleHit(g, e, center, e_radius, ctx.spell.def, init_dmg, .{}, .{});
             g.emit(.{ .area = .{ .p = center, .dir = to.angle(), .radius = e_radius, .a = ctx.spell.def, .src = e } });
             g.fields.clearSlot(g, e, 2);
             if (g.fields.spawnGroundZone(e, team, center, e_radius, e_dur, 0, 0, .magic)) |fidx| {

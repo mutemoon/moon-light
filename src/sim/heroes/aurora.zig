@@ -320,7 +320,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const dir = c.dirTo(pos, ctx.cursor);
             const dir_angle = dir.angle();
             g.emit(.{ .area = .{ .p = pos, .dir = dir_angle, .radius = e_half_width, .a = ctx.spell.def, .src = e } });
-            _ = c.rectHit(g, e, pos, dir_angle, e_range, e_half_width, ctx.spell.def, ctx.dmg, .slow, 1.0, 0.80);
+            _ = c.rectHit(g, e, pos, dir_angle, e_range, e_half_width, ctx.spell.def, ctx.dmg, .{ .kind = .slow, .dur = 1.0, .amt = 0.80 });
             const back_cursor = pos.sub(dir.mul(e_hop_dist));
             _ = c.effect.dashUnit(g, e, .{ .cursor = back_cursor, .range = e_hop_dist, .speed = e_hop_speed, .slot = 2, .wall_mode = .cross_if_landable, .arc_h = e_hop_arc_h });
             if (g.w.get(e, .pos)) |p| p.face = dir_angle;
@@ -336,7 +336,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             grantRealmHopper(g, e, h);
 
             g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = r_radius, .a = ctx.spell.def, .src = e } });
-            _ = c.circleHit(g, e, center, r_radius, ctx.spell.def, ctx.dmg, .slow, 2.0, 0.30, .{});
+            _ = c.circleHit(g, e, center, r_radius, ctx.spell.def, ctx.dmg, .{ .kind = .slow, .dur = 2.0, .amt = 0.30 }, .{});
 
             const heroes_in = c.effect.queryCircle(g, e, u.team, center, r_radius, .{ .heroes_only = true });
             var cage_count: u8 = 0;

@@ -151,7 +151,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         d.f[6] -= c.dt;
         if (d.f[6] <= 0) {
             const q_a = &data.hero(h.kind).abilities[0];
-            _ = c.circleHit(g, e, d.pt[0], q_zone_radius, q_a, d.f[7], .none, 0, 0, .{});
+            _ = c.circleHit(g, e, d.pt[0], q_zone_radius, q_a, d.f[7], .{}, .{});
             g.emit(.{ .area = .{ .p = d.pt[0], .dir = 0, .radius = q_zone_radius, .a = q_a, .src = e } });
             d.u[6] -= 1;
             d.f[6] = if (d.u[6] > 0) q_volley_interval else 0;
@@ -258,7 +258,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const bolts: u8 = 6 + (ctx.spell.rank -| 1) / 2;
             d.pt[0] = center;
             d.f[7] = ctx.dmg;
-            _ = c.circleHit(g, e, center, q_zone_radius, a, ctx.dmg, .none, 0, 0, .{});
+            _ = c.circleHit(g, e, center, q_zone_radius, a, ctx.dmg, .{}, .{});
             g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = q_zone_radius, .a = a, .src = e } });
             d.u[6] = bolts -| 1;
             d.f[6] = if (d.u[6] > 0) q_volley_interval else 0;

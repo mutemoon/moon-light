@@ -537,7 +537,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 });
                 if (g.w.get(pe, .proj)) |pr| pr.no_collide = true;
             }
-            _ = c.circleHit(g, e, pos, r_radius, ctx.spell.def, dmg, .none, 0, 0, .{});
+            _ = c.circleHit(g, e, pos, r_radius, ctx.spell.def, dmg, .{}, .{});
             g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = r_radius, .a = ctx.spell.def, .src = e, .variant = 1 } });
         },
         else => {},

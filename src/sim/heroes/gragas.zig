@@ -222,7 +222,7 @@ fn detonateBarrel(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     const r = c.rankIdx(rank, 5);
     const mult = 1.0 + 0.50 * ferment;
     const slow = @min(0.80, q_slow[r] * mult);
-    _ = c.circleHit(g, e, pos, a.radius, a, base_dmg * mult, .slow, q_slow_dur, slow, .{});
+    _ = c.circleHit(g, e, pos, a.radius, a, base_dmg * mult, .{ .kind = .slow, .dur = q_slow_dur, .amt = slow }, .{});
     g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = a.radius, .a = a, .src = e, .variant = 0 } });
 }
 

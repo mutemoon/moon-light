@@ -490,11 +490,11 @@ fn stepApotheosis(g: *Game, e: Entity, h: *comp.Hero) void {
 
         if (d.u[u_r_ticks] < 4) {
             const tick_dmg = 15.0 + 15.0 * rk + 0.28 * st.ad;
-            _ = c.circleHit(g, e, pos, r_def.radius, r_def, tick_dmg, .none, 0, 0, .{});
+            _ = c.circleHit(g, e, pos, r_def.radius, r_def, tick_dmg, .{}, .{});
         } else {
             const burst_dmg = 125.0 + 100.0 * rk + 1.20 * st.ad;
             const targets = effect.queryCircle(g, e, c.teamOf(g, e), pos, r_def.radius, .{});
-            const hit_count = c.strikeList(g, e, targets, r_def, burst_dmg, .none, 0, 0);
+            const hit_count = c.strikeList(g, e, targets, r_def, burst_dmg, .{});
             for (targets.slice()) |dst| {
                 if (c.kits.realmIsolated(g, e, dst)) continue;
                 effect.displaceUnit(g, dst, pos, -r_pull_dist);
@@ -530,7 +530,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.spell.origin_slot) {
         0 => {
-            _ = c.rectHit(g, e, pos, dir.angle(), ctx.spell.def.range, ctx.spell.def.radius, ctx.spell.def, ctx.dmg, .none, 0, 0);
+            _ = c.rectHit(g, e, pos, dir.angle(), ctx.spell.def.range, ctx.spell.def.radius, ctx.spell.def, ctx.dmg, .{});
             d.f[f_q_buff] = q_buff_dur;
             d.u[u_q_rank] = ctx.spell.rank;
             g.emit(.{ .area = .{

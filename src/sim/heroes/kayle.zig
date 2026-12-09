@@ -259,7 +259,7 @@ fn finishR(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const r_dmg = 200.0 + 100.0 * @as(f32, @floatFromInt(rank -| 1)) + bonusAd(h, st) + 0.70 * st.ap;
 
     d.u[4] = 1;
-    _ = c.circleHit(g, e, center, r_radius, &def.abilities[3], r_dmg, .none, 0, 0, .{});
+    _ = c.circleHit(g, e, center, r_radius, &def.abilities[3], r_dmg, .{}, .{});
     d.u[4] = 0;
     g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = r_radius, .a = &def.abilities[3], .src = e } });
 }
@@ -436,7 +436,7 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *c.comp.Hero, tu: *c
         const dst_pos = c.posOf(g, dst);
         const hit_dir = c.dirTo(c.posOf(g, src), dst_pos).angle();
         if (ev >= 2 and splash > 0 and !tu.kind.structure()) {
-            _ = c.circleHit(g, src, dst_pos, e_splash_radius, &def.abilities[2], splash, .none, 0, 0, .{ .exclude = dst });
+            _ = c.circleHit(g, src, dst_pos, e_splash_radius, &def.abilities[2], splash, .{}, .{ .exclude = dst });
         }
         g.emit(.{ .area = .{
             .p = dst_pos,

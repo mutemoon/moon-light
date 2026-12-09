@@ -405,7 +405,7 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
         const a = &def.abilities[2];
         const dmg = a.damage(rank, st);
         const hits = dashAndCollect(g, e, dash_target, @min(e_recast_max_range, pos.dist(mp) + 140), e_dash_speed, a.radius);
-        _ = c.strikeList(g, e, hits, a, dmg, .none, 0, 0);
+        _ = c.strikeList(g, e, hits, a, dmg, .{});
         b.add(.{ .kind = .ms, .value = 0.50, .time = 0.5 });
         d.f[9] = if (g.w.get(e, .mover)) |mv| mv.dash_t else 0.30;
 
@@ -492,7 +492,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             if (!mounted(h)) return;
             const dash_dir = dir.angle();
             const hits = dashAndCollect(g, e, ctx.cursor, ctx.spell.def.range, e_dash_speed, ctx.spell.def.radius);
-            _ = c.strikeList(g, e, hits, ctx.spell.def, ctx.dmg, .none, 0, 0);
+            _ = c.strikeList(g, e, hits, ctx.spell.def, ctx.dmg, .{});
             if (g.w.get(e, .buffs)) |b| b.add(.{ .kind = .ms, .value = 0.50, .time = 0.5 });
             d.f[9] = if (g.w.get(e, .mover)) |mv| mv.dash_t else 0.35;
             const mark = pickE2Target(g, hits);

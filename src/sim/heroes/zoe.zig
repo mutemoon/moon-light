@@ -468,7 +468,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 pos.face = dir.angle();
             }
             if (g.w.get(e, .mover)) |mv| c.movement.stop(mv);
-            _ = c.circleHit(g, e, dst, 200, ctx.spell.def, ctx.dmg, .none, 0, 0, .{});
+            _ = c.circleHit(g, e, dst, 200, ctx.spell.def, ctx.dmg, .{}, .{});
             g.emit(.{ .area = .{ .p = p, .dir = dir.angle(), .radius = 115, .a = ctx.spell.def, .src = e, .variant = 2 } });
             g.emit(.{ .area = .{ .p = dst, .dir = dir.angle(), .radius = 115, .a = ctx.spell.def, .src = e, .variant = 0 } });
             c.dyn(h).u[2] = 1;

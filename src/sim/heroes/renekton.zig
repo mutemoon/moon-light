@@ -186,7 +186,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             const tick_dmg = (r_magic_dps[ri] + 0.10 * st.ap) * r_tick_interval;
             const p = c.posOf(g, e);
             const r_def = &data.hero(h.kind).abilities[3];
-            _ = c.circleHit(g, e, p, r_radius, r_def, tick_dmg, .none, 0, 0, .{});
+            _ = c.circleHit(g, e, p, r_radius, r_def, tick_dmg, .{}, .{});
         }
         if (d.f[2] <= 0) {
             d.u[1] = 0;

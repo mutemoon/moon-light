@@ -330,7 +330,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const spread_r: f32 = if (isAblaze(g, e, tgt)) e_ablaze_radius else e_radius;
             const tp = c.posOf(g, tgt);
             g.emit(.{ .area = .{ .p = tp, .dir = 0, .radius = spread_r, .a = ctx.spell.def, .src = e } });
-            _ = c.circleHit(g, e, tp, spread_r, ctx.spell.def, ctx.dmg, .none, 0, 0, .{});
+            _ = c.circleHit(g, e, tp, spread_r, ctx.spell.def, ctx.dmg, .{}, .{});
         },
         3 => {
             const tgt = findTargetInRange(g, e, ctx.cursor, r_range);

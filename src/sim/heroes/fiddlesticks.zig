@@ -437,7 +437,7 @@ fn tickCrowstorm(g: *Game, e: Entity, h: *comp.Hero) void {
     const dmg = r_tick_tbl[ri] + 0.12 * st.ap;
     const pos = c.posOf(g, e);
     const r_def = &def.abilities[3];
-    _ = c.circleHit(g, e, pos, r_radius, r_def, dmg, .none, 0, 0, .{});
+    _ = c.circleHit(g, e, pos, r_radius, r_def, dmg, .{}, .{});
     h.kit.dyn.u[6] -= 1;
     if (h.kit.dyn.u[6] > 0) {
         if (g.w.get(e, .buffs)) |b| addMarker(b, e, tag_r_tick, r_tick_interval);
@@ -529,7 +529,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     _ = c.effect.applyCc(g, e, dst, .silence, e_cc_dur, 0);
                 }
             }
-            _ = c.strikeList(g, e, targets, ctx.spell.def, ctx.dmg, .slow, e_cc_dur, slow_amt);
+            _ = c.strikeList(g, e, targets, ctx.spell.def, ctx.dmg, .{ .kind = .slow, .dur = e_cc_dur, .amt = slow_amt });
             g.emit(.{ .area = .{ .p = center, .dir = dir_v.angle(), .radius = e_radius, .a = ctx.spell.def, .src = e } });
         },
         3 => {

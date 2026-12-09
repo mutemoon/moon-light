@@ -250,7 +250,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .team = c.teamOf(g, e),
                 .color = c.data.hero(h.kind).color,
             });
-            _ = c.rectHit(g, e, pos, ang, ctx.spell.def.range, w_half_width, &def.abilities[1], ctx.dmg, .none, 0, 0);
+            _ = c.rectHit(g, e, pos, ang, ctx.spell.def.range, w_half_width, &def.abilities[1], ctx.dmg, .{});
 
             if (d.f[8] <= 0) {
                 d.f[8] = w_detonate_delay;
@@ -510,7 +510,7 @@ fn tickWRift(g: *Game, e: Entity, h: *c.comp.Hero, st: c.data.Stats, timer: *f32
     const dmg = 45.0 + 30.0 * r + 0.25 * st.ap;
     _ = h;
     g.emit(.{ .area = .{ .p = origin, .dir = ang, .radius = w_half_width, .a = &def.abilities[1], .src = e } });
-    _ = c.rectHit(g, e, origin, ang, def.abilities[1].range, w_half_width, &def.abilities[1], dmg, .none, 0, 0);
+    _ = c.rectHit(g, e, origin, ang, def.abilities[1].range, w_half_width, &def.abilities[1], dmg, .{});
 }
 
 fn fireBeamTick(g: *Game, e: Entity, h: *c.comp.Hero, cursor: Vec2) void {

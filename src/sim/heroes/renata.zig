@@ -537,7 +537,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             if (hits.len > 0) {
                 if (g.aliveUnit(bound) != null) _ = effect.applyCc(g, e, bound, .stun, 0.5, 0);
                 const q_dmg = c.spellbook.resolveSlot(h, 0).def.damage(h.rank[0], st);
-                _ = c.strikeList(g, e, hits, &def.abilities[0], q_dmg, .stun, 0.5, 0);
+                _ = c.strikeList(g, e, hits, &def.abilities[0], q_dmg, .{ .kind = .stun, .dur = 0.5 });
             }
             g.emit(.{ .area = .{ .p = land_p, .dir = h.kit.dyn.pt[0].angle(), .radius = q_splash_radius, .a = &def.abilities[0], .src = e } });
             h.kit.dyn.ent[2] = .none;

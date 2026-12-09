@@ -590,7 +590,7 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
             const det_p = spos.p;
             const is_emp = s.tag == e_sapling_emp_tag;
             c.summon.explode(g, sr.e);
-            _ = c.circleHit(g, e, det_p, e_explode_radius, &def.abilities[2], 0, .slow, e_slow_dur, if (is_emp) e_slow_emp_amt else e_slow_amt, .{});
+            _ = c.circleHit(g, e, det_p, e_explode_radius, &def.abilities[2], 0, .{ .kind = .slow, .dur = e_slow_dur, .amt = if (is_emp) e_slow_emp_amt else e_slow_amt }, .{});
             g.emit(.{ .area = .{ .p = det_p, .dir = 0, .radius = e_explode_radius, .a = &def.abilities[2], .src = e, .variant = if (is_emp) 2 else 0 } });
             su.alive = false;
             g.w.kill(sr.e);

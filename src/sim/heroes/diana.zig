@@ -356,7 +356,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     if (findMoonlight(sb, e) != null) reset = true;
                 }
             }
-            const hit_n = c.dashHit(g, e, tp, 825.0, 2100.0, 95.0, a, ctx.dmg, .none, 0, 0, .cross_if_landable);
+            const hit_n = c.dashHit(g, e, tp, 825.0, 2100.0, 95.0, a, ctx.dmg, .{}, .cross_if_landable);
             if (hit_n == 0 and pos.dist(tp) <= 220.0) {
                 g.hit(.{ .src = e, .dst = tgt, .amount = ctx.dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .dash_strike });
             }
@@ -522,7 +522,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                 }
                 const hit_check = c.effect.queryCircle(g, e, u.team, orb_p, 85.0, .{});
                 if (hit_check.slice().len > 0) {
-                    _ = c.circleHit(g, e, orb_p, 150.0, w_ab, orb_dmg, .none, 0, 0, .{});
+                    _ = c.circleHit(g, e, orb_p, 150.0, w_ab, orb_dmg, .{}, .{});
                     g.emit(.{ .area = .{ .p = orb_p, .dir = ang, .radius = 150.0, .a = w_ab, .src = e, .variant = 1 } });
                     g.w.kill(oe.*);
                     oe.* = .none;
@@ -572,7 +572,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
             const total_dmg = base_dmg + extra_dmg;
             const r_ab = &abs[3];
             g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = 475, .a = r_ab, .src = e, .variant = 2 } });
-            _ = c.circleHit(g, e, pos, 475.0, r_ab, total_dmg, .none, 0, 0, .{});
+            _ = c.circleHit(g, e, pos, 475.0, r_ab, total_dmg, .{}, .{});
         }
     }
 }

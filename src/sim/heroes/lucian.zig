@@ -214,7 +214,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         0 => {
             const dir = c.dirTo(pos, ctx.cursor);
             const q_dmg = ctx.dmg + addBonusAdQ(h, ctx.stats);
-            _ = c.rectHit(g, e, pos, dir.angle(), q_range, q_half_width, a, q_dmg, .none, 0, 0);
+            _ = c.rectHit(g, e, pos, dir.angle(), q_range, q_half_width, a, q_dmg, .{});
             g.emit(.{ .area = .{ .p = pos, .dir = dir.angle(), .radius = q_range, .a = a, .src = e } });
         },
         1 => {

@@ -245,7 +245,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                 const rank_i: f32 = @floatFromInt(@max(@as(u8, 1), h.kit.dyn.u[1]) - 1);
                 const dmg = 20.0 + 13.75 * rank_i + 0.0375 * bonus_hp;
                 const hits = effect.queryCircle(g, e, u.?.team, pos, w_radius, .{});
-                const cnt = c.strikeList(g, e, hits, &def.abilities[1], dmg, .slow, 0.6, 0.40);
+                const cnt = c.strikeList(g, e, hits, &def.abilities[1], dmg, .{ .kind = .slow, .dur = 0.6, .amt = 0.40 });
                 if (cnt > 0) {
                     _ = effect.healUnit(g, e, e, dmg * 0.30 * @as(f32, @floatFromInt(cnt)));
                 }
@@ -342,7 +342,7 @@ fn releaseE(g: *Game, e: Entity, h: *comp.Hero) void {
     const slow_dur: f32 = if (charge >= 0.5) 1.0 else 0.0;
     const pos = c.posOf(g, e);
     const ev_var: u8 = if (charge >= 0.5) 1 else 0;
-    _ = c.circleHit(g, e, pos, e_radius, &def.abilities[2], dmg, if (slow_dur > 0) .slow else .none, slow_dur, slow_amt, .{});
+    _ = c.circleHit(g, e, pos, e_radius, &def.abilities[2], dmg, .{ .kind = if (slow_dur > 0) .slow else .none, .dur = slow_dur, .amt = slow_amt }, .{});
     g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = e_radius, .a = &def.abilities[2], .src = e, .variant = ev_var } });
     const bolt_count: usize = 12;
     for (0..bolt_count) |bi| {
