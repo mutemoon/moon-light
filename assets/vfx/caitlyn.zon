@@ -1,6 +1,6 @@
 .{
-    .primary = .storm,
-    .accent = .gold,
+    .primary = .sky,
+    .accent = .rose,
     .dash_afterimage = false,
     .textures = .{
         .{ .name = "sniper_reticle", .toon = true, .layers = .{
@@ -71,9 +71,9 @@
     .signature = .{},
     .live_vfx = .{
         // W trap Headshot mark: twin fiery golden eyes floating above marked target's head
-        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 77.0, .pt = .head, .up = 0.56, .tex = "headshot_eyes", .r = 0.54, .fixed_rot = 0.0, .spin = 0.0, .pal = .gold, .pal2 = .gold, .k = 1.55, .a = 0.98, .add = 1.0, .toon = false },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 77.0, .pt = .head, .up = 0.56, .tex = "headshot_eyes", .r = 0.54, .fixed_rot = 0.0, .spin = 0.0, .pal = .rose, .pal2 = .rose, .k = 1.55, .a = 0.98, .add = 1.0, .toon = false },
         // E net Headshot mark: twin fiery golden eyes floating above netted target's head
-        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 78.0, .pt = .head, .up = 0.56, .tex = "headshot_eyes", .r = 0.54, .fixed_rot = 0.0, .spin = 0.0, .pal = .gold, .pal2 = .gold, .k = 1.55, .a = 0.98, .add = 1.0, .toon = false },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 78.0, .pt = .head, .up = 0.56, .tex = "headshot_eyes", .r = 0.54, .fixed_rot = 0.0, .spin = 0.0, .pal = .rose, .pal2 = .rose, .k = 1.55, .a = 0.98, .add = 1.0, .toon = false },
         // W root swirl ring around trapped victim's feet
         .{ .on_marked_enemies = true, .when_buff = .root, .pt = .ground, .decal_kind = .disc, .tex = "snap_trap_ring", .r = 1.05, .spin = 2.8, .pal = .ice, .col2 = .a, .k = 1.18, .a = 0.86, .toon = true },
         // R 0.375s windup lock-on reticle on target (before laser beam engages)
@@ -103,13 +103,13 @@
                 .{ .tex = "peacemaker_wings_wide", .shell_kind = .flat_quad, .r = 0.82, .h = 1.32, .spin = 0.0, .ink = true, .toon = true, .distort = false, .pal = .ice, .pal2 = .moon, .k = 1.36, .a = 0.96, .trail_w = 0.24, .trail_l = 2.4, .emit_pk = .spark, .emit_tex = "brass_sparks" },
             },
             .area = .{
-                .{ .what = .sprite, .pt = .chest, .r = 0.82, .dur = 0.16, .tex = "muzzle_flash", .pal = .gold, .pal2 = .ember, .k = 1.24, .a = 0.90, .toon = true },
+                .{ .what = .sprite, .pt = .chest, .r = 0.82, .dur = 0.16, .tex = "muzzle_flash", .pal = .rose, .pal2 = .ember, .k = 1.24, .a = 0.90, .toon = true },
                 .{ .what = .halo, .at = 0.01, .pt = .chest, .r = 0.78, .dur = 0.18, .pal = .ember, .k = 1.20, .a = 0.86 },
                 .{ .what = .emit, .at = 0.02, .pk = .spark, .pt = .chest, .radial = true, .count = 8, .speed = .{ 2.8, 5.4 }, .s0 = 0.15, .s1 = 0.05, .tex = "brass_sparks", .pal = .ember, .col2 = .c, .k = 1.18, .a = 0.86 },
             },
             .on_hit = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.62, .dur = 0.12, .pal = .ember, .k = 1.18, .a = 0.86 },
-                .{ .what = .sprite, .pt = .chest, .r = 0.78, .dur = 0.18, .tex = "headshot_hit", .pal = .gold, .pal2 = .ember, .k = 1.20, .a = 0.88, .toon = true },
+                .{ .what = .sprite, .pt = .chest, .r = 0.78, .dur = 0.18, .tex = "headshot_hit", .pal = .rose, .pal2 = .ember, .k = 1.20, .a = 0.88, .toon = true },
                 .{ .what = .emit, .at = 0.02, .pk = .spark, .pt = .chest, .radial = true, .count = 6, .speed = .{ 2.4, 5.0 }, .s0 = 0.14, .tex = "brass_sparks", .pal = .ember, .col2 = .c, .k = 1.14, .a = 0.84 },
             },
         },
@@ -145,7 +145,7 @@
                 .{ .what = .sprite, .pt = .chest, .r = 0.88, .dur = 0.28, .tex = "caliber_net", .pal = .ice, .col2 = .c, .k = 1.22, .a = 0.90, .toon = true },
                 .{ .what = .shell, .at = 0.01, .pt = .ground, .up = 0.35, .shell_kind = .ring_band, .r = 0.80, .h = 0.54, .dur = 0.36, .tex = "caliber_net", .ink = true, .toon = true, .pal = .ice, .col2 = .c, .k = 1.20, .a = 0.88, .spin = 3.0 },
                 .{ .what = .shock, .at = 0.02, .pt = .ground, .r = 1.05, .dur = 0.24, .pal = .ice, .k = 1.16, .a = 0.80 },
-                .{ .what = .emit, .at = 0.02, .pk = .sliver, .pt = .chest, .radial = true, .count = 12, .jitter = 0.30, .speed = .{ 2.8, 5.4 }, .up_vel = 1.6, .grav = 5.5, .s0 = 0.16, .s1 = 0.07, .tex = "brass_sparks", .pal = .gold, .pal2 = .sand, .k = 1.18, .a = 0.90 },
+                .{ .what = .emit, .at = 0.02, .pk = .sliver, .pt = .chest, .radial = true, .count = 12, .jitter = 0.30, .speed = .{ 2.8, 5.4 }, .up_vel = 1.6, .grav = 5.5, .s0 = 0.16, .s1 = 0.07, .tex = "brass_sparks", .pal = .rose, .pal2 = .sand, .k = 1.18, .a = 0.90 },
             },
         },
         // R: 让子弹飞 (Ace in the Hole) — windup/channel target reticle + laser sight -> onChannelEnd muzzle blast -> fiery bullet -> golden-rose impact
@@ -166,15 +166,15 @@
             },
             .proj = .{ .tex = "ace_bullet", .shell_kind = .flat_quad, .r = 0.85, .h = 0.38, .spin = 0.0, .ink = true, .toon = true, .distort = false, .pal = .ember, .pal2 = .flame, .k = 1.38, .a = 0.96, .trail_w = 0.20, .trail_l = 2.8, .emit_pk = .flame, .emit_tex = "brass_sparks" },
             .proj_variants = .{
-                .{ .tex = "ace_bullet", .shell_kind = .flat_quad, .r = 0.76, .h = 0.26, .spin = 0.0, .ink = true, .toon = true, .distort = false, .pal = .ember, .pal2 = .gold, .k = 1.38, .a = 0.96, .trail_w = 0.16, .trail_l = 2.4, .emit_pk = .spark, .emit_tex = "brass_sparks" },
+                .{ .tex = "ace_bullet", .shell_kind = .flat_quad, .r = 0.76, .h = 0.26, .spin = 0.0, .ink = true, .toon = true, .distort = false, .pal = .ember, .pal2 = .rose, .k = 1.38, .a = 0.96, .trail_w = 0.16, .trail_l = 2.4, .emit_pk = .spark, .emit_tex = "brass_sparks" },
             },
             .on_hit = .{
-                .{ .what = .flash, .pt = .chest, .r = 1.45, .dur = 0.16, .pal = .gold, .k = 1.30, .a = 0.94 },
-                .{ .what = .sprite, .pt = .chest, .r = 1.55, .dur = 0.28, .tex = "headshot_hit", .pal = .gold, .pal2 = .rose, .k = 1.40, .a = 0.96, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 1.45, .dur = 0.16, .pal = .rose, .k = 1.30, .a = 0.94 },
+                .{ .what = .sprite, .pt = .chest, .r = 1.55, .dur = 0.28, .tex = "headshot_hit", .pal = .rose, .pal2 = .rose, .k = 1.40, .a = 0.96, .toon = true },
                 .{ .what = .halo, .at = 0.02, .pt = .chest, .r = 1.40, .dur = 0.26, .pal = .rose, .k = 1.28 },
-                .{ .what = .shock, .at = 0.02, .pt = .ground, .r = 1.35, .dur = 0.22, .pal = .gold, .k = 1.22, .a = 0.84, .shake = 0.38 },
+                .{ .what = .shock, .at = 0.02, .pt = .ground, .r = 1.35, .dur = 0.22, .pal = .rose, .k = 1.22, .a = 0.84, .shake = 0.38 },
                 .{ .what = .emit, .at = 0.03, .pk = .spark, .pt = .chest, .radial = true, .count = 16, .speed = .{ 4.0, 8.4 }, .up_vel = 1.6, .grav = 4.2, .s0 = 0.18, .s1 = 0.06, .tex = "brass_sparks", .pal = .ember, .pal2 = .flame, .k = 1.24, .a = 0.90 },
-                .{ .what = .light, .pt = .chest, .r = 6.5, .dur = 0.32, .pal = .gold, .k = 1.25 },
+                .{ .what = .light, .pt = .chest, .r = 6.5, .dur = 0.32, .pal = .rose, .k = 1.25 },
             },
         },
     },

@@ -1,6 +1,6 @@
 .{
-    .primary = .spectral,
-    .accent = .mist,
+    .primary = .teal,
+    .accent = .spectral,
     .dash_afterimage = false,
     .textures = .{
         .{ .name = "last_rites", .toon = true, .layers = .{
@@ -74,7 +74,7 @@
     },
     .summons = .{
         // 迷雾行者 (tag = 1)：矮小敏捷的幽青雾鬼
-        .{ .tag = 1, .body = .melee, .scale = 0.56, .pal = .mist, .col2 = .d, .glow = 0.65, .ring_r = 0.42, .emit_pk = .smoke, .emit_tex = "grave_puffs", .emit_rate = 8, .emit_size = 0.16 },
+        .{ .tag = 1, .body = .melee, .scale = 0.56, .pal = .spectral, .col2 = .d, .glow = 0.65, .ring_r = 0.42, .emit_pk = .smoke, .emit_tex = "grave_puffs", .emit_rate = 8, .emit_size = 0.16 },
         // 迷雾小姐 (tag = 2)：悬浮幽暗亡灵与暗青黑雾长袍
         .{ .tag = 2, .body = .ranged, .up = 0.25, .scale = 1.15, .col = .d, .col2 = .a, .glow = 0.38, .shell_kind = .spire, .tex = "isle_eulogy", .r = 0.54, .h = 1.48, .spin = 1.2, .spin_mesh = false, .ink = true, .toon = true, .ring_r = 0.55, .emit_pk = .smoke, .emit_tex = "grave_puffs", .emit_rate = 18, .emit_size = 0.28 },
     },

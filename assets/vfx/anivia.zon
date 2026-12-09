@@ -1,6 +1,6 @@
 .{
-    .primary = .ice,
-    .accent = .magenta,
+    .primary = .frost,
+    .accent = .azure,
     .textures = .{
         .{ .name = "cryo_plume", .toon = true, .layers = .{
             .{ .prim = .{ .feather_fan = .{ .plumes = 6, .spread = 1.25, .len = 0.88, .width = 0.12 } }, .warp = 0.04 },
@@ -134,7 +134,7 @@
                 .{ .what = .sprite, .pt = .grip, .r = 0.44, .dur = 0.10, .tex = "blizzard_ring", .col = .b, .col2 = .a, .k = 1.12, .a = 0.84, .toon = true },
             },
             .release = .{},
-            .field = .{ .tex = "blizzard_skin", .mask = "snow_mask", .shell_kind = .dome, .ground_tex = "blizzard_skin", .ground_a = 0.40, .ground_col = .a, .ground_pal = .ice, .h = 0.40, .wall_a = 0.18, .spin = 1.45, .scroll = .{ 1.15, 0.38 }, .mscale = 1.8, .ink = false, .toon = false, .distort = true, .col = .a, .col2 = .c, .k = 0.92, .ink_ground = false, .perimeter_ring = true, .ring_col = .b, .ring_pal = .magenta, .ring_w = 0.11, .ring_a = 0.90, .emit_tex = "frost_mist", .emit_add = 0.0, .emit_col = .a, .emit_size = 0.34 },
+            .field = .{ .tex = "blizzard_skin", .mask = "snow_mask", .shell_kind = .dome, .ground_tex = "blizzard_skin", .ground_a = 0.40, .ground_col = .a, .ground_pal = .frost, .h = 0.40, .wall_a = 0.18, .spin = 1.45, .scroll = .{ 1.15, 0.38 }, .mscale = 1.8, .ink = false, .toon = false, .distort = true, .col = .a, .col2 = .c, .k = 0.92, .ink_ground = false, .perimeter_ring = true, .ring_col = .b, .ring_pal = .azure, .ring_w = 0.11, .ring_a = 0.90, .emit_tex = "frost_mist", .emit_add = 0.0, .emit_col = .a, .emit_size = 0.34 },
             .area = .{
                 // Variant 0: growing tick flurries spread across expanding radius
                 .{ .when_variant = 0, .what = .emit, .pk = .sliver, .radial = true, .count = 8, .ring_r = 0.0, .ring_r_mul = 0.65, .speed = .{ 1.0, 2.4 }, .up_vel = 1.0, .grav = 1.8, .jitter = 0.30, .s0 = 0.14, .s1 = 0.06, .tex = "ice_shard", .col = .c, .col2 = .a, .k = 1.10, .a = 0.72 },

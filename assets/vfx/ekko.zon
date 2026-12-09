@@ -1,6 +1,6 @@
 .{
-    .primary = .aqua,
-    .accent = .rose,
+    .primary = .sky,
+    .accent = .teal,
     .dash_afterimage = false,
     .textures = .{
         .{ .name = "time_winder", .toon = true, .layers = .{
@@ -59,11 +59,11 @@
         // Passive: Z-Drive Resonance 3-stack segmented ring under marked targets
         .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val_max = 2.5, .pt = .ground, .shell_kind = null, .decal_kind = null, .emit_pk = null, .r = 1.15, .stack_ring_max = 3, .col = .a, .pal2 = .ice, .k = 1.15 },
         // E: Phase Dive empowered bat glow while buff window active
-        .{ .when_dyn_f_pos = 7, .pt = .grip, .r = 0.46, .tex = "chrono_sparks", .pal = .ice, .pal2 = .aqua, .k = 1.45, .a = 0.92, .spin = 3.8, .toon = true, .emit_pk = .spark, .emit_rate = 20, .emit_size = 0.16, .emit_speed = 1.6, .emit_spread = 1.1 },
+        .{ .when_dyn_f_pos = 7, .pt = .grip, .r = 0.46, .tex = "chrono_sparks", .pal = .ice, .pal2 = .sky, .k = 1.45, .a = 0.92, .spin = 3.8, .toon = true, .emit_pk = .spark, .emit_rate = 20, .emit_size = 0.16, .emit_speed = 1.6, .emit_spread = 1.1 },
         // W: Parallel Convergence smooth translucent shield dome
         .{ .when_buff = .shield, .pt = .chest, .shell_kind = .sphere, .r = 1.05, .h = 1.05, .tex = "chrono_dome", .pal = .violet, .pal2 = .ice, .k = 1.08, .a = 0.38, .spin = 1.8, .toon = true, .distort = true },
         // R: Chronobreak continuous 4s timeline ghost + subtle wispy trail to owner
-        .{ .ghost_pt_idx = 1, .ghost_fade = 0.45, .ghost_ribbon_tex = "chrono_mist", .pal = .rose, .k = 0.52 },
+        .{ .ghost_pt_idx = 1, .ghost_fade = 0.45, .ghost_ribbon_tex = "chrono_mist", .pal = .teal, .k = 0.52 },
     },
     .summons = .{
         // W: Parallel Convergence translucent cyan hologram clone batting the time-orb
@@ -73,11 +73,11 @@
         // Q: 时间卷曲器 (Timewinder) — cyan gear-disc -> 1.5s airy aqua-to-violet slow field -> gold-lightning-tethered snap-back & catch
         .{
             .cast = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.56, .dur = 0.22, .tex = "time_winder", .pal = .ice, .pal2 = .aqua, .a = 0.88, .k = 1.16, .spin = 6.0, .toon = true },
+                .{ .what = .sprite, .pt = .grip, .r = 0.56, .dur = 0.22, .tex = "time_winder", .pal = .ice, .pal2 = .sky, .a = 0.88, .k = 1.16, .spin = 6.0, .toon = true },
             },
             .release = .{
-                .{ .what = .shell, .shell_kind = .ring_band, .pt = .grip, .r = 0.82, .h = 0.32, .dur = 0.24, .tex = "time_winder", .ink = true, .toon = true, .pal = .ice, .pal2 = .aqua, .a = 0.82, .k = 1.16, .spin = 5.2 },
-                .{ .what = .emit, .at = 0.02, .pk = .spark, .count = 10, .pt = .grip, .speed = .{ 2.5, 5.5 }, .s0 = 0.18, .s1 = 0.06, .tex = "chrono_sparks", .pal = .ice, .pal2 = .aqua, .a = 0.84 },
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .grip, .r = 0.82, .h = 0.32, .dur = 0.24, .tex = "time_winder", .ink = true, .toon = true, .pal = .ice, .pal2 = .sky, .a = 0.82, .k = 1.16, .spin = 5.2 },
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .count = 10, .pt = .grip, .speed = .{ 2.5, 5.5 }, .s0 = 0.18, .s1 = 0.06, .tex = "chrono_sparks", .pal = .ice, .pal2 = .sky, .a = 0.84 },
             },
             .proj = .{ .tex = "time_winder", .mask = "chrono_mask", .shell_kind = .flat_quad, .r = 0.68, .h = 0.68, .spin = 7.5, .ink = true, .toon = true, .distort = true, .pal = .ice, .col2 = .a, .k = 1.20, .a = 0.94, .trail_w = 0.48, .trail_l = 1.8, .emit_pk = .spark, .emit_tex = "chrono_sparks" },
             .proj_variants = .{
@@ -101,17 +101,17 @@
         // W: 时光交错 (Parallel Convergence) — faint green prep ring + clone orb lob -> coral-rose warning rim & smooth dome convergence -> crisp hex-circuit stun burst
         .{
             .cast = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.54, .dur = 0.26, .tex = "chrono_rim", .pal = .ice, .pal2 = .aqua, .a = 0.84, .k = 1.14, .spin = 3.5, .toon = true },
-                .{ .what = .emit, .at = 0.03, .pk = .spark, .pt = .grip, .count = 8, .speed = .{ 1.8, 4.0 }, .s0 = 0.16, .s1 = 0.05, .tex = "chrono_sparks", .pal = .ice, .pal2 = .aqua, .a = 0.80 },
+                .{ .what = .sprite, .pt = .grip, .r = 0.54, .dur = 0.26, .tex = "chrono_rim", .pal = .ice, .pal2 = .sky, .a = 0.84, .k = 1.14, .spin = 3.5, .toon = true },
+                .{ .what = .emit, .at = 0.03, .pk = .spark, .pt = .grip, .count = 8, .speed = .{ 1.8, 4.0 }, .s0 = 0.16, .s1 = 0.05, .tex = "chrono_sparks", .pal = .ice, .pal2 = .sky, .a = 0.80 },
             },
             .release = .{},
-            .proj = .{ .tex = "time_winder", .shell_kind = .sphere, .follow_arc = true, .fly_h = 1.15, .r = 0.28, .h = 0.28, .spin = 5.0, .toon = true, .pal = .ice, .pal2 = .aqua, .k = 1.32, .a = 0.94, .trail_w = 0.22, .trail_l = 1.6, .emit_pk = .spark, .emit_tex = "chrono_sparks" },
+            .proj = .{ .tex = "time_winder", .shell_kind = .sphere, .follow_arc = true, .fly_h = 1.15, .r = 0.28, .h = 0.28, .spin = 5.0, .toon = true, .pal = .ice, .pal2 = .sky, .k = 1.32, .a = 0.94, .trail_w = 0.22, .trail_l = 1.6, .emit_pk = .spark, .emit_tex = "chrono_sparks" },
             .field = .{ .tex = "chrono_dome", .shell_kind = null, .ground_tex = "chrono_rim", .ground_a = 0.16, .ground_pal = .sprout, .spin = -0.8, .scroll = .{ 0.8, 0.3 }, .mscale = 1.8, .toon = true, .distort = true, .col = .a, .pal2 = .violet, .perimeter_ring = true, .ring_w = 0.065, .ring_a = 0.72, .ring_pal = .sprout, .ring_pal2 = .rose, .emit_tex = "chrono_mist", .emit_size = 0.22, .emit_pal = .ice },
             .area = .{
                 // Variant 2 (t = 1.75s): orb arrives, coral-rose warning rim & smooth translucent converging dome ignite
                 .{ .what = .stamp, .when_variant = 2, .r_mul = 0.94, .dur = 1.25, .tex = "time_field", .pal = .violet, .pal2 = .shadow, .a = 0.34, .k = 0.88, .add = 0, .spin = 0.8 },
                 .{ .what = .shell, .when_variant = 2, .shell_kind = .dome, .r_mul = 0.90, .h = 2.3, .dur = 1.25, .tex = "chrono_dome", .distort = true, .ink = true, .toon = true, .pal = .ice, .pal2 = .violet, .a = 0.34, .k = 1.08, .s0 = 1.12, .spin = -1.2 },
-                .{ .what = .stamp, .when_variant = 2, .r_mul = 0.98, .dur = 1.25, .tex = "chrono_rim", .pal = .rose, .pal2 = .violet, .a = 0.86, .k = 1.15, .toon = true, .spin = 0.9 },
+                .{ .what = .stamp, .when_variant = 2, .r_mul = 0.98, .dur = 1.25, .tex = "chrono_rim", .pal = .teal, .pal2 = .violet, .a = 0.86, .k = 1.15, .toon = true, .spin = 0.9 },
                 .{ .what = .halo, .when_variant = 2, .pt = .ground, .up = 0.4, .r = 1.3, .dur = 0.28, .pal = .ice, .k = 1.22 },
                 .{ .what = .emit, .when_variant = 2, .pk = .spark, .radial = true, .inward = true, .count = 14, .ring_r_mul = 0.72, .speed = .{ 2.2, 4.4 }, .s0 = 0.16, .s1 = 0.05, .tex = "chrono_sparks", .pal = .ice, .pal2 = .violet, .a = 0.86 },
                 // Variant 1 (t = 3.0s): Ekko inside -> crisp hex-circuit sigil + translucent violet-cyan detonation dome + shards

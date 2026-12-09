@@ -1,6 +1,6 @@
 .{
-    .primary = .ice,
-    .accent = .storm,
+    .primary = .azure,
+    .accent = .aqua,
     .dash_afterimage = false,
     .textures = .{
         .{ .name = "tidal_crest", .toon = true, .layers = .{
@@ -142,19 +142,19 @@
         .{
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.32, .dur = 0.16, .pal = .spectral, .k = 1.12 },
-                .{ .what = .emit, .pt = .grip, .pk = .sliver, .count = 6, .speed = .{ 1.6, 3.2 }, .s0 = 0.09, .s1 = 0.03, .tex = "water_droplets", .pal = .spectral, .pal2 = .ice, .a = 0.76 },
+                .{ .what = .emit, .pt = .grip, .pk = .sliver, .count = 6, .speed = .{ 1.6, 3.2 }, .s0 = 0.09, .s1 = 0.03, .tex = "water_droplets", .pal = .spectral, .pal2 = .azure, .a = 0.76 },
             },
             .release = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.38, .dur = 0.14, .pal = .spectral, .k = 1.18 },
-                .{ .what = .emit, .pt = .grip, .pk = .sliver, .fwd = 0.5, .count = 8, .speed = .{ 2.2, 4.2 }, .s0 = 0.09, .s1 = 0.03, .tex = "water_droplets", .pal = .spectral, .pal2 = .ice, .a = 0.82 },
+                .{ .what = .emit, .pt = .grip, .pk = .sliver, .fwd = 0.5, .count = 8, .speed = .{ 2.2, 4.2 }, .s0 = 0.09, .s1 = 0.03, .tex = "water_droplets", .pal = .spectral, .pal2 = .azure, .a = 0.82 },
             },
-            .proj = .{ .tex = "bait_fish", .mask = "tide_mask", .shell_kind = .beam, .follow_arc = true, .r = 0.24, .h = 0.68, .spin = 0.0, .ink = true, .toon = true, .distort = false, .pal = .spectral, .pal2 = .ice, .k = 1.18, .a = 0.94, .trail_w = 0.11, .trail_l = 0.95, .emit_pk = .sliver, .emit_tex = "water_droplets" },
+            .proj = .{ .tex = "bait_fish", .mask = "tide_mask", .shell_kind = .beam, .follow_arc = true, .r = 0.24, .h = 0.68, .spin = 0.0, .ink = true, .toon = true, .distort = false, .pal = .spectral, .pal2 = .azure, .k = 1.18, .a = 0.94, .trail_w = 0.11, .trail_l = 0.95, .emit_pk = .sliver, .emit_tex = "water_droplets" },
             .field = .{
                 .tex = "chum_pool",
                 .mask = "tide_mask",
                 .shell_kind = null,
                 .ground_tex = "chum_pool",
-                .ground_pal = .storm,
+                .ground_pal = .aqua,
                 .ground_a = 0.54,
                 .ground_add = 0.18,
                 .spin = -2.2,
@@ -167,7 +167,7 @@
                 .k = 0.90,
                 .ink_ground = true,
                 .perimeter_ring = true,
-                .ring_pal = .ice,
+                .ring_pal = .azure,
                 .ring_w = 0.055,
                 .ring_a = 0.74,
                 .respect_radius = true,

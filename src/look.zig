@@ -129,6 +129,7 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, topic: []const u8, validate: bool
     if (std.mem.startsWith(u8, topic, "net:")) return online_sheets.netSheet(a, topic["net:".len..]);
     if (std.mem.startsWith(u8, topic, "replay:")) return @import("look_replay.zig").replaySheet(a, "replay", topic[7..]);
     if (std.mem.startsWith(u8, topic, "zoom:")) return zoomSheet(a, topic, try std.fmt.parseFloat(f32, topic["zoom:".len..]));
+    if (std.mem.startsWith(u8, topic, "lineup")) return @import("look_lineup.zig").lineupSheet(a, topic);
     var it = std.mem.splitScalar(u8, topic, ':');
     const t = it.first();
     const kind: Kind = if (it.next()) |k| std.meta.stringToEnum(Kind, k) orelse return error.UnknownHero else .warden;
@@ -136,7 +137,6 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, topic: []const u8, validate: bool
     if (eq(u8, t, "hero")) return hero(a, topic, kind);
     if (eq(u8, t, "anim")) return animSheet(a, topic, kind);
     if (eq(u8, t, "walk")) return walkSheet(a, topic, kind);
-    if (eq(u8, t, "lineup")) return @import("look_lineup.zig").lineupSheet(a, topic);
     if (eq(u8, t, "fx")) return fx(a, topic, kind);
     if (eq(u8, t, "cast")) return castSheet(a, topic, kind, if (it.next()) |x| x[0] else @as(u8, 'Q'));
     if (eq(u8, t, "hit")) return hitSheet(a, topic, kind);

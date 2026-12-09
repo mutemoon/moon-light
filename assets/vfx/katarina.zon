@@ -1,6 +1,6 @@
 .{
-    .primary = .blood,
-    .accent = .steel,
+    .primary = .crimson,
+    .accent = .dark_red,
     .dash_afterimage = false,
     .textures = .{
         .{ .name = "sinister_dagger", .toon = true, .layers = .{
@@ -49,7 +49,7 @@
     .signature = .{},
     .live_vfx = .{
         // W Preparation haste & ghost wind streaks while d.f[0] > 0
-        .{ .when_dyn_f_pos = 0, .pt = .chest, .up = -0.10, .tex = "shunpo_streak", .pal = .steel, .pal2 = .moon, .k = 1.15, .a = 0.72, .emit_pk = .spark, .emit_rate = 22, .emit_size = 0.10, .emit_speed = 2.4, .emit_spread = 0.45, .emit_stretch = 0.07, .emit_up = 0.20, .emit_life = .{ 0.16, 0.26 }, .rot_rel = 3.1416, .face_rot = true },
+        .{ .when_dyn_f_pos = 0, .pt = .chest, .up = -0.10, .tex = "shunpo_streak", .pal = .dark_red, .pal2 = .moon, .k = 1.15, .a = 0.72, .emit_pk = .spark, .emit_rate = 22, .emit_size = 0.10, .emit_speed = 2.4, .emit_spread = 0.45, .emit_stretch = 0.07, .emit_up = 0.20, .emit_life = .{ 0.16, 0.26 }, .rot_rel = 3.1416, .face_rot = true },
         // R Death Lotus continuous 5.5m crimson perimeter ring + tight foot swirl
         .{ .when_channel = true, .pt = .ground, .decal_kind = .ring, .r = 5.5, .h = 0.06, .col = .a, .k = 1.05, .a = 0.80 },
         .{ .when_channel = true, .pt = .ground, .decal_kind = .disc, .tex = "death_lotus_ring", .r = 1.65, .spin = 3.5, .col = .a, .col2 = .d, .k = 0.95, .a = 0.55, .toon = true },

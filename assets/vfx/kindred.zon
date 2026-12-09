@@ -1,6 +1,6 @@
 .{
-    .primary = .storm,
-    .accent = .gold,
+    .primary = .aqua,
+    .accent = .sky,
     .dash_afterimage = false,
     .textures = .{
         .{ .name = "lamb_arrow", .toon = true, .layers = .{
@@ -78,8 +78,8 @@
         .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val_max = 2.5, .pt = .ground, .decal_kind = .disc, .tex = "dread_ring", .r = 1.38, .pal = .violet, .pal2 = .ink, .k = 0.55, .a = 0.85, .add = 0.0, .spin = 0.8, .toon = true },
         .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val_max = 2.5, .pt = .ground, .shell_kind = null, .decal_kind = null, .emit_pk = null, .r = 1.32, .stack_ring_max = 3, .pal = .ice, .pal2 = .violet, .k = 1.35, .a = 0.95 },
         // R: Lamb's Respite 10% HP floor golden protection glow (allies & enemies)
-        .{ .on_buffed_allies = true, .when_buff = .stats, .mark_val = 42.0, .pt = .chest, .r = 0.88, .tex = "respite_seal", .pal = .gold, .pal2 = .moon, .k = 1.25, .a = 0.82, .spin = 2.2, .body_tint_pal = .gold, .body_glow = 0.85, .emit_pk = .star, .emit_rate = 10, .emit_size = 0.14, .emit_up = 1.2 },
-        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 42.0, .pt = .chest, .r = 0.88, .tex = "respite_seal", .pal = .gold, .pal2 = .moon, .k = 1.25, .a = 0.82, .spin = 2.2, .body_tint_pal = .gold, .body_glow = 0.85, .emit_pk = .star, .emit_rate = 10, .emit_size = 0.14, .emit_up = 1.2 },
+        .{ .on_buffed_allies = true, .when_buff = .stats, .mark_val = 42.0, .pt = .chest, .r = 0.88, .tex = "respite_seal", .pal = .sky, .pal2 = .moon, .k = 1.25, .a = 0.82, .spin = 2.2, .body_tint_pal = .gold, .body_glow = 0.85, .emit_pk = .star, .emit_rate = 10, .emit_size = 0.14, .emit_up = 1.2 },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 42.0, .pt = .chest, .r = 0.88, .tex = "respite_seal", .pal = .sky, .pal2 = .moon, .k = 1.25, .a = 0.82, .spin = 2.2, .body_tint_pal = .gold, .body_glow = 0.85, .emit_pk = .star, .emit_rate = 10, .emit_size = 0.14, .emit_up = 1.2 },
     },
     .summons = .{
         // W: Prowling dark-violet spectral Wolf companion inside territory
@@ -161,12 +161,12 @@
             .field = .{ .tex = "respite_swirl", .mask = "spirit_mask", .shell_kind = null, .ground_tex = "respite_sanctuary", .ground_a = 0.42, .ground_add = 0.55, .ground_pal = .violet, .spin = 0.12, .scroll = .{ 0.8, 0.35 }, .mscale = 1.8, .toon = true, .distort = true, .pal = .violet, .pal2 = .ice, .ink_ground = false, .perimeter_ring = true, .ring_w = 0.14, .ring_a = 0.90, .ring_pal = .violet, .ring_pal2 = .ice, .radial_sweep = false, .emit_tex = "spirit_pop", .emit_pal = .ice, .emit_add = 0.85, .emit_size = 0.18 },
             .area = .{
                 .{ .what = .stamp, .when_variant = 2, .r_mul = 0.65, .dur = 1.2, .tex = "respite_swirl", .pal = .ice, .col2 = .c, .k = 1.10, .a = 0.65, .toon = true, .spin = -2.0 },
-                .{ .what = .stamp, .when_variant = 0, .r_mul = 0.98, .dur = 0.42, .tex = "respite_seal", .pal = .ice, .pal2 = .gold, .k = 0.95, .a = 0.58, .toon = true, .ramp = .bloom },
+                .{ .what = .stamp, .when_variant = 0, .r_mul = 0.98, .dur = 0.42, .tex = "respite_seal", .pal = .ice, .pal2 = .sky, .k = 0.95, .a = 0.58, .toon = true, .ramp = .bloom },
                 .{ .what = .shock, .when_variant = 0, .at = 0.02, .r = 5.4, .dur = 0.36, .pal = .ice, .k = 1.15, .a = 0.82, .shake = 0.18 },
-                .{ .what = .emit, .when_variant = 0, .at = 0.02, .pk = .star, .pt = .ground, .radial = true, .count = 18, .ring_r_mul = 0.78, .speed = .{ 1.5, 3.6 }, .up_vel = 2.0, .s0 = 0.22, .tex = "spirit_pop", .pal = .gold, .pal2 = .ice, .k = 1.22, .a = 0.88 },
+                .{ .what = .emit, .when_variant = 0, .at = 0.02, .pk = .star, .pt = .ground, .radial = true, .count = 18, .ring_r_mul = 0.78, .speed = .{ 1.5, 3.6 }, .up_vel = 2.0, .s0 = 0.22, .tex = "spirit_pop", .pal = .sky, .pal2 = .ice, .k = 1.22, .a = 0.88 },
                 .{ .what = .light, .when_variant = 0, .pt = .ground, .up = 1.4, .r = 7.5, .dur = 0.40, .pal = .ice, .k = 1.18 },
-                .{ .what = .shell, .when_variant = 1, .shell_kind = .ring_band, .pt = .ground, .up = 0.45, .r = 0.90, .h = 0.28, .dur = 0.34, .tex = "respite_seal", .toon = true, .pal = .gold, .pal2 = .ice, .k = 1.18, .a = 0.78, .spin = 2.4 },
-                .{ .what = .sprite, .when_variant = 1, .pt = .ground, .up = 0.95, .r = 0.82, .dur = 0.26, .tex = "spirit_pop", .pal = .gold, .pal2 = .ice, .k = 1.24, .a = 0.86, .toon = true },
+                .{ .what = .shell, .when_variant = 1, .shell_kind = .ring_band, .pt = .ground, .up = 0.45, .r = 0.90, .h = 0.28, .dur = 0.34, .tex = "respite_seal", .toon = true, .pal = .sky, .pal2 = .ice, .k = 1.18, .a = 0.78, .spin = 2.4 },
+                .{ .what = .sprite, .when_variant = 1, .pt = .ground, .up = 0.95, .r = 0.82, .dur = 0.26, .tex = "spirit_pop", .pal = .sky, .pal2 = .ice, .k = 1.24, .a = 0.86, .toon = true },
             },
         },
     },

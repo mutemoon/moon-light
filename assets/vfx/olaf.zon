@@ -1,6 +1,6 @@
 .{
-    .primary = .ice,
-    .accent = .ember,
+    .primary = .orange_fire,
+    .accent = .azure,
     .textures = .{
         .{ .name = "axe_spin", .toon = true, .layers = .{
             .{ .prim = .{ .shuriken = .{ .blades = 2, .spin_blur = 0.48, .bore = 0.16, .span = 0.90 } } },
@@ -63,7 +63,7 @@
     .signature = .{},
     .live_vfx = .{
         // W 2.0s shield: sheer translucent golden-amber protective bubble (matches ref_W_slow 00:13-00:16)
-        .{ .when_buff = .shield, .pt = .chest, .shell_kind = .sphere, .tex = "w_shield_shell", .mask = "rage_mask", .r = 0.88, .h = 0.88, .spin = 1.2, .pal = .gold, .pal2 = .ember, .k = 1.15, .a = 0.14, .ink = false, .toon = false, .distort = true },
+        .{ .when_buff = .shield, .pt = .chest, .shell_kind = .sphere, .tex = "w_shield_shell", .mask = "rage_mask", .r = 0.88, .h = 0.88, .spin = 1.2, .pal = .gold, .pal2 = .azure, .k = 1.15, .a = 0.14, .ink = false, .toon = false, .distort = true },
         // W 5.0s AS buff: glowing crimson-ember sparks off both axes
         .{ .when_dyn_f_pos = 9, .pt = .grip, .r = 0.24, .emit_pk = .spark, .emit_rate = 18, .emit_size = 0.11, .emit_speed = 1.5, .emit_up = 1.0, .emit_life = .{ 0.16, 0.28 }, .pal = .blood, .pal2 = .flame, .k = 1.22, .a = 0.86, .tex = "rage_smoke" },
         .{ .when_dyn_f_pos = 9, .pt = .off_grip, .r = 0.24, .emit_pk = .spark, .emit_rate = 18, .emit_size = 0.11, .emit_speed = 1.5, .emit_up = 1.0, .emit_life = .{ 0.16, 0.28 }, .pal = .blood, .pal2 = .flame, .k = 1.22, .a = 0.86, .tex = "rage_smoke" },
@@ -78,31 +78,31 @@
         // Q: 逆流 (Undertow) — frost windup, tumbling 3D Norse battle-axe projectile, icy hit splash + chill, embedded 3D axe + tight blue pickup ring
         .{
             .cast = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.38, .dur = 0.20, .tex = "frost_splash", .pal = .ice, .pal2 = .moon, .k = 1.12, .a = 0.72, .spin = 4.5, .toon = true },
-                .{ .what = .emit, .at = 0.03, .pk = .spark, .pt = .grip, .count = 5, .speed = .{ 0.8, 2.0 }, .up_vel = 1.0, .jitter = 0.22, .s0 = 0.08, .s1 = 0.03, .tex = "frost_splinter", .pal = .ice, .pal2 = .moon, .k = 1.15, .a = 0.80 },
+                .{ .what = .sprite, .pt = .grip, .r = 0.38, .dur = 0.20, .tex = "frost_splash", .pal = .orange_fire, .pal2 = .moon, .k = 1.12, .a = 0.72, .spin = 4.5, .toon = true },
+                .{ .what = .emit, .at = 0.03, .pk = .spark, .pt = .grip, .count = 5, .speed = .{ 0.8, 2.0 }, .up_vel = 1.0, .jitter = 0.22, .s0 = 0.08, .s1 = 0.03, .tex = "frost_splinter", .pal = .orange_fire, .pal2 = .moon, .k = 1.15, .a = 0.80 },
             },
             .release = .{
-                .{ .what = .emit, .at = 0.01, .pk = .spark, .pt = .grip, .count = 6, .fwd = 0.7, .speed = .{ 2.8, 5.2 }, .jitter = 0.24, .s0 = 0.10, .s1 = 0.03, .tex = "frost_splinter", .pal = .ice, .pal2 = .moon, .k = 1.18, .a = 0.84 },
+                .{ .what = .emit, .at = 0.01, .pk = .spark, .pt = .grip, .count = 6, .fwd = 0.7, .speed = .{ 2.8, 5.2 }, .jitter = 0.24, .s0 = 0.10, .s1 = 0.03, .tex = "frost_splinter", .pal = .orange_fire, .pal2 = .moon, .k = 1.18, .a = 0.84 },
             },
-            .proj = .{ .prop_asset = .axe, .prop_scale = 1.62, .prop_tumble = true, .fly_h = 0.95, .tex = "axe_spin", .r = 0.45, .spin = 16.0, .col = .a, .col2 = .c, .k = 1.50, .a = 0.95, .trail_w = 0.18, .trail_l = 1.15, .trail_pal = .ice, .emit_pk = .spark, .emit_tex = "frost_splinter", .emit_count = 1, .emit_size = 0.09 },
+            .proj = .{ .prop_asset = .axe, .prop_scale = 1.62, .prop_tumble = true, .fly_h = 0.95, .tex = "axe_spin", .r = 0.45, .spin = 16.0, .col = .a, .col2 = .c, .k = 1.50, .a = 0.95, .trail_w = 0.18, .trail_l = 1.15, .trail_pal = .orange_fire, .emit_pk = .spark, .emit_tex = "frost_splinter", .emit_count = 1, .emit_size = 0.09 },
             .area = .{
                 .{ .what = .stamp, .dk = .disc, .r = 0.58, .dur = 0.35, .col = .d, .a = 0.48, .add = 0, .height = 0.05 },
-                .{ .what = .emit, .at = 0.01, .pk = .spark, .radial = true, .count = 6, .r = 0.30, .speed = .{ 1.2, 2.6 }, .up_vel = 2.0, .grav = 4.5, .jitter = 0.22, .s0 = 0.09, .s1 = 0.03, .tex = "frost_splinter", .pal = .ice, .pal2 = .aqua, .k = 1.18, .a = 0.84 },
+                .{ .what = .emit, .at = 0.01, .pk = .spark, .radial = true, .count = 6, .r = 0.30, .speed = .{ 1.2, 2.6 }, .up_vel = 2.0, .grav = 4.5, .jitter = 0.22, .s0 = 0.09, .s1 = 0.03, .tex = "frost_splinter", .pal = .orange_fire, .pal2 = .aqua, .k = 1.18, .a = 0.84 },
                 .{ .what = .mist, .at = 0.02, .r = 0.48, .count = 2, .speed = .{ 0.9, 1.8 } },
             },
             .on_hit = .{
-                .{ .what = .sprite, .pt = .chest, .r = 0.95, .dur = 0.22, .tex = "frost_splash", .pal = .ice, .pal2 = .aqua, .k = 1.18, .a = 0.88, .s0 = 0.45, .s1 = 1.05, .toon = true, .ramp = .strike },
-                .{ .what = .shell, .at = 0.02, .shell_kind = .sphere, .pt = .chest, .r = 0.72, .h = 0.72, .dur = 0.36, .tex = "frost_axe_zone", .mask = "rage_mask", .distort = true, .pal = .aqua, .pal2 = .ice, .k = 1.05, .a = 0.52, .ink = false, .toon = true, .ramp = .strike },
-                .{ .what = .emit, .at = 0.02, .pk = .spark, .pt = .chest, .radial = true, .count = 8, .r = 0.38, .speed = .{ 1.4, 3.2 }, .up_vel = 2.6, .grav = 4.5, .jitter = 0.24, .s0 = 0.10, .s1 = 0.03, .tex = "frost_splinter", .pal = .ice, .pal2 = .aqua, .k = 1.18, .a = 0.86 },
+                .{ .what = .sprite, .pt = .chest, .r = 0.95, .dur = 0.22, .tex = "frost_splash", .pal = .orange_fire, .pal2 = .aqua, .k = 1.18, .a = 0.88, .s0 = 0.45, .s1 = 1.05, .toon = true, .ramp = .strike },
+                .{ .what = .shell, .at = 0.02, .shell_kind = .sphere, .pt = .chest, .r = 0.72, .h = 0.72, .dur = 0.36, .tex = "frost_axe_zone", .mask = "rage_mask", .distort = true, .pal = .aqua, .pal2 = .orange_fire, .k = 1.05, .a = 0.52, .ink = false, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .pt = .chest, .radial = true, .count = 8, .r = 0.38, .speed = .{ 1.4, 3.2 }, .up_vel = 2.6, .grav = 4.5, .jitter = 0.24, .s0 = 0.10, .s1 = 0.03, .tex = "frost_splinter", .pal = .orange_fire, .pal2 = .aqua, .k = 1.18, .a = 0.86 },
             },
-            .field = .{ .center_prop = .axe, .center_prop_scale = 1.48, .center_up = 0.56, .center_prop_tilt = -2.15, .respect_radius = true, .tex = "frost_axe_zone", .shell_kind = null, .ground_tex = "frost_axe_zone", .ground_pal = .storm, .ground_a = 0.18, .ground_add = 0.0, .perimeter_ring = true, .ring_pal = .ice, .ring_w = 0.045, .ring_a = 0.76, .ink_ground = false, .col = .a, .col2 = .c, .toon = true, .emit_tex = "frost_splinter", .emit_pal = .ice, .emit_size = 0.07 },
+            .field = .{ .center_prop = .axe, .center_prop_scale = 1.48, .center_up = 0.56, .center_prop_tilt = -2.15, .respect_radius = true, .tex = "frost_axe_zone", .shell_kind = null, .ground_tex = "frost_axe_zone", .ground_pal = .storm, .ground_a = 0.18, .ground_add = 0.0, .perimeter_ring = true, .ring_pal = .orange_fire, .ring_w = 0.045, .ring_a = 0.76, .ink_ground = false, .col = .a, .col2 = .c, .toon = true, .emit_tex = "frost_splinter", .emit_pal = .orange_fire, .emit_size = 0.07 },
         },
         // W: 残暴打击 (Tough It Out) — windup=0: golden-amber starburst + dual crimson-orange spinning axe rings on grips + blood sparks; live_vfx handles sheer 2s shield + 5s weapon sparks
         .{
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.85, .dur = 0.12, .pal = .gold, .k = 1.30 },
                 .{ .what = .light, .pt = .chest, .r = 4.2, .dur = 0.22, .pal = .gold, .k = 1.20 },
-                .{ .what = .sprite, .pt = .chest, .r = 0.82, .dur = 0.16, .tex = "w_starburst", .pal = .gold, .pal2 = .ember, .s0 = 0.42, .s1 = 1.12, .k = 1.25, .a = 0.90, .toon = true, .ramp = .strike },
+                .{ .what = .sprite, .pt = .chest, .r = 0.82, .dur = 0.16, .tex = "w_starburst", .pal = .gold, .pal2 = .azure, .s0 = 0.42, .s1 = 1.12, .k = 1.25, .a = 0.90, .toon = true, .ramp = .strike },
                 .{ .what = .sprite, .at = 0.02, .pt = .grip, .r = 0.52, .dur = 0.30, .tex = "berserk_ring", .pal = .flame, .pal2 = .gold, .s0 = 0.72, .s1 = 1.02, .k = 1.30, .a = 0.94, .spin = 6.0, .toon = true },
                 .{ .what = .sprite, .at = 0.02, .pt = .off_grip, .r = 0.52, .dur = 0.30, .tex = "berserk_ring", .pal = .flame, .pal2 = .gold, .s0 = 0.72, .s1 = 1.02, .k = 1.30, .a = 0.94, .spin = -6.0, .toon = true },
                 .{ .what = .emit, .at = 0.03, .pk = .spark, .pt = .chest, .radial = true, .count = 12, .r = 0.45, .speed = .{ 2.0, 4.2 }, .up_vel = 1.8, .grav = 6.5, .jitter = 0.30, .s0 = 0.09, .s1 = 0.03, .tex = "blood_drop", .pal = .blood, .pal2 = .flame, .k = 1.25, .a = 0.92 },
@@ -119,13 +119,13 @@
             },
             .release = .{
                 .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.15, .h = 0.34, .tilt = 1.20, .dur = 0.16, .tex = "reckless_cleave", .mask = "rage_mask", .distort = true, .pal = .magenta, .pal2 = .moon, .k = 1.25, .a = 0.85, .ink = true, .toon = true, .ramp = .strike, .shake = 0.28 },
-                .{ .what = .emit, .at = 0.02, .pk = .spark, .pt = .chest, .count = 5, .speed = .{ 1.4, 3.0 }, .up_vel = 2.4, .grav = 8.5, .jitter = 0.24, .s0 = 0.07, .s1 = 0.02, .tex = "blood_drop", .pal = .blood, .pal2 = .ember, .k = 1.15, .a = 0.84 },
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .pt = .chest, .count = 5, .speed = .{ 1.4, 3.0 }, .up_vel = 2.4, .grav = 8.5, .jitter = 0.24, .s0 = 0.07, .s1 = 0.02, .tex = "blood_drop", .pal = .blood, .pal2 = .azure, .k = 1.15, .a = 0.84 },
             },
             .area = .{
                 .{ .what = .flash, .pt = .ground, .r = 1.10, .dur = 0.14, .pal = .moon, .k = 1.40 },
                 .{ .what = .sprite, .pt = .ground, .r = 1.05, .dur = 0.18, .tex = "w_starburst", .pal = .moon, .pal2 = .magenta, .s0 = 0.45, .s1 = 1.18, .k = 1.38, .a = 0.94, .toon = true, .ramp = .strike },
                 .{ .what = .emit, .at = 0.02, .pk = .spark, .radial = true, .count = 14, .r = 0.35, .speed = .{ 2.6, 5.4 }, .up_vel = 1.8, .grav = 4.5, .jitter = 0.35, .s0 = 0.12, .s1 = 0.04, .tex = "thunder_bolt", .pal = .magenta, .pal2 = .violet, .k = 1.32, .a = 0.92 },
-                .{ .what = .emit, .at = 0.02, .pk = .spark, .radial = true, .count = 14, .r = 0.30, .speed = .{ 1.8, 4.2 }, .up_vel = 3.6, .grav = 9.5, .jitter = 0.30, .s0 = 0.09, .s1 = 0.03, .tex = "blood_drop", .pal = .blood, .pal2 = .ember, .k = 1.18, .a = 0.92 },
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .radial = true, .count = 14, .r = 0.30, .speed = .{ 1.8, 4.2 }, .up_vel = 3.6, .grav = 9.5, .jitter = 0.30, .s0 = 0.09, .s1 = 0.03, .tex = "blood_drop", .pal = .blood, .pal2 = .azure, .k = 1.18, .a = 0.92 },
             },
             .on_hit = .{
                 .{ .what = .sprite, .pt = .chest, .r = 0.95, .dur = 0.18, .tex = "axe_hit", .pal = .magenta, .pal2 = .moon, .k = 1.32, .a = 0.92, .toon = true },

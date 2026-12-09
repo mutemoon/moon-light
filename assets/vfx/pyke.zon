@@ -1,6 +1,6 @@
 .{
     .primary = .spectral,
-    .accent = .aqua,
+    .accent = .teal,
     .dash_afterimage = false,
     .textures = .{
         .{ .name = "bone_harpoon", .toon = true, .layers = .{

@@ -1,6 +1,6 @@
 .{
-    .primary = .ember,
-    .accent = .gold,
+    .primary = .orange_fire,
+    .accent = .amber,
     .dash_afterimage = false,
     .textures = .{
         .{ .name = "phosphorus_flare", .toon = true, .layers = .{
@@ -64,7 +64,7 @@
     .live_vfx = .{
         // Q Phosphorus Bomb reveal: overhead twin golden ringed eyes on dark ink backing above revealed enemies
         .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 10.0, .pt = .head, .up = 0.50, .tex = "phosphorus_eye_bg", .r = 0.58, .fixed_rot = 0.0, .spin = 0.0, .pal = .ink, .k = 1.0, .a = 0.92, .add = 0.0, .toon = false },
-        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 10.0, .pt = .head, .up = 0.50, .tex = "phosphorus_eye", .r = 0.56, .fixed_rot = 0.0, .spin = 0.0, .pal = .gold, .pal2 = .ember, .k = 1.38, .a = 1.0, .add = 1.0, .toon = false },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 10.0, .pt = .head, .up = 0.50, .tex = "phosphorus_eye", .r = 0.56, .fixed_rot = 0.0, .spin = 0.0, .pal = .amber, .pal2 = .orange_fire, .k = 1.38, .a = 1.0, .add = 1.0, .toon = false },
         // W Valkyrie active dash exhaust plume
         .{ .when_dyn_f_pos = 4, .pt = .ground, .up = 0.45, .fwd = -0.45, .r = 0.50, .tex = "napalm_flame", .emit_pk = .flame, .emit_rate = 52, .emit_size = 0.30, .emit_speed = 3.2, .emit_spread = 0.65, .emit_up = 1.1, .emit_life = .{ 0.16, 0.30 }, .col = .b, .col2 = .a, .k = 1.25, .a = 0.90 },
         // E Gatling Gun continuous 4s V-cone spray, compact muzzle burst, and high-speed bullet tracer streaks

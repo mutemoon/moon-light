@@ -1,6 +1,6 @@
 .{
-    .primary = .aqua,
-    .accent = .rose,
+    .primary = .sakura,
+    .accent = .azure,
     .textures = .{
         .{ .name = "star_note", .toon = true, .layers = .{
             .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.20, .outer = 0.92, .halo = 0.58 } } },
@@ -74,8 +74,8 @@
         .{ .on_shielded_allies = true, .pt = .chest, .up = 0.02, .tex = "surround_ring", .shell_kind = .ring_band, .r = 1.26, .h = 0.36, .tilt = 0.44, .spin = 2.8, .pal = .spectral, .pal2 = .ice, .k = 1.14, .a = 0.68, .toon = false },
         .{ .on_shielded_allies = true, .pt = .ground, .decal_kind = .ring, .r = 1.22, .h = 0.065, .pal = .storm, .k = 1.16, .a = 0.82 },
         // R Encore Charm: floating glowing rose-magenta heart above charmed enemy + rising pink hearts
-        .{ .on_marked_enemies = true, .when_buff = .charm, .pt = .head, .up = 0.38, .tex = "encore_heart", .r = 0.64, .fixed_rot = 0.0, .spin = 0.0, .pal = .rose, .pal2 = .magenta, .k = 1.24, .a = 0.96, .toon = true },
-        .{ .on_marked_enemies = true, .when_buff = .charm, .pt = .chest, .up = 0.20, .tex = "encore_hit", .r = 0.24, .pal = .rose, .pal2 = .magenta, .k = 1.18, .a = 0.86, .emit_pk = .glow, .emit_rate = 10, .emit_size = 0.20, .emit_speed = 0.9, .emit_up = 1.1 },
+        .{ .on_marked_enemies = true, .when_buff = .charm, .pt = .head, .up = 0.38, .tex = "encore_heart", .r = 0.64, .fixed_rot = 0.0, .spin = 0.0, .pal = .azure, .pal2 = .magenta, .k = 1.24, .a = 0.96, .toon = true },
+        .{ .on_marked_enemies = true, .when_buff = .charm, .pt = .chest, .up = 0.20, .tex = "encore_hit", .r = 0.24, .pal = .azure, .pal2 = .magenta, .k = 1.18, .a = 0.86, .emit_pk = .glow, .emit_rate = 10, .emit_size = 0.20, .emit_speed = 0.9, .emit_up = 1.1 },
     },
     .signature = .{},
     .skills = .{
@@ -152,25 +152,25 @@
         .{
             .cast = .{
                 .{ .what = .stamp, .dk = .disc, .r = 2.0, .dur = 0.56, .col = .d, .a = 0.46, .add = 0, .height = 0.045 },
-                .{ .what = .stamp, .r = 1.9, .dur = 0.58, .tex = "stage_floor", .pal = .aqua, .pal2 = .ice, .k = 1.14, .a = 0.82, .toon = true },
-                .{ .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 1.75, .h = 4.2, .dur = 0.54, .tex = "surround_ring", .mask = "prism_sound_mask", .distort = true, .pal = .aqua, .pal2 = .ice, .k = 1.18, .a = 0.76, .spin = 1.6, .ramp = .bloom },
-                .{ .what = .emit, .at = 0.12, .pk = .star, .pt = .chest, .count = 14, .jitter = 0.9, .speed = .{ 1.2, 2.8 }, .up_vel = 2.2, .s0 = 0.24, .k = 1.18, .a = 0.86, .tex = "starlight_glint", .pal = .rose, .pal2 = .ice },
-                .{ .what = .halo, .pt = .chest, .r = 1.45, .dur = 0.42, .pal = .aqua, .k = 1.12, .a = 0.72 },
+                .{ .what = .stamp, .r = 1.9, .dur = 0.58, .tex = "stage_floor", .pal = .sakura, .pal2 = .ice, .k = 1.14, .a = 0.82, .toon = true },
+                .{ .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 1.75, .h = 4.2, .dur = 0.54, .tex = "surround_ring", .mask = "prism_sound_mask", .distort = true, .pal = .sakura, .pal2 = .ice, .k = 1.18, .a = 0.76, .spin = 1.6, .ramp = .bloom },
+                .{ .what = .emit, .at = 0.12, .pk = .star, .pt = .chest, .count = 14, .jitter = 0.9, .speed = .{ 1.2, 2.8 }, .up_vel = 2.2, .s0 = 0.24, .k = 1.18, .a = 0.86, .tex = "starlight_glint", .pal = .azure, .pal2 = .ice },
+                .{ .what = .halo, .pt = .chest, .r = 1.45, .dur = 0.42, .pal = .sakura, .k = 1.12, .a = 0.72 },
             },
-            .proj = .{ .tex = "encore_wave", .shell_kind = .curtain, .r = 2.35, .h = 2.4, .spin = 0.0, .ink = false, .toon = true, .distort = false, .pal = .rose, .pal2 = .moon, .k = 1.52, .a = 0.94, .trail_w = 1.25, .trail_l = 2.4, .trail_pal = .rose, .emit_pk = .star, .emit_tex = "encore_heart" },
+            .proj = .{ .tex = "encore_wave", .shell_kind = .curtain, .r = 2.35, .h = 2.4, .spin = 0.0, .ink = false, .toon = true, .distort = false, .pal = .azure, .pal2 = .moon, .k = 1.52, .a = 0.94, .trail_w = 1.25, .trail_l = 2.4, .trail_pal = .azure, .emit_pk = .star, .emit_tex = "encore_heart" },
             .release = .{
-                .{ .what = .flash, .pt = .chest, .fwd = 0.6, .r = 1.00, .dur = 0.18, .pal = .rose, .k = 1.20, .a = 0.78 },
-                .{ .what = .shock, .at = 0.02, .pt = .ground, .fwd = 0.8, .r = 1.50, .dur = 0.28, .pal = .rose, .k = 1.14, .a = 0.55, .shake = 0.28 },
-                .{ .what = .emit, .at = 0.03, .pk = .star, .pt = .chest, .fwd = 0.8, .count = 16, .jitter = 0.8, .speed = .{ 3.2, 6.8 }, .s0 = 0.24, .k = 1.18, .a = 0.88, .tex = "encore_heart", .pal = .rose, .pal2 = .magenta },
-                .{ .what = .light, .pt = .ground, .fwd = 1.5, .up = 1.2, .r = 7.0, .dur = 0.42, .pal = .rose, .k = 1.22 },
+                .{ .what = .flash, .pt = .chest, .fwd = 0.6, .r = 1.00, .dur = 0.18, .pal = .azure, .k = 1.20, .a = 0.78 },
+                .{ .what = .shock, .at = 0.02, .pt = .ground, .fwd = 0.8, .r = 1.50, .dur = 0.28, .pal = .azure, .k = 1.14, .a = 0.55, .shake = 0.28 },
+                .{ .what = .emit, .at = 0.03, .pk = .star, .pt = .chest, .fwd = 0.8, .count = 16, .jitter = 0.8, .speed = .{ 3.2, 6.8 }, .s0 = 0.24, .k = 1.18, .a = 0.88, .tex = "encore_heart", .pal = .azure, .pal2 = .magenta },
+                .{ .what = .light, .pt = .ground, .fwd = 1.5, .up = 1.2, .r = 7.0, .dur = 0.42, .pal = .azure, .k = 1.22 },
             },
             .area = .{
                 // Variant 1: Enemy charm impact
-                .{ .when_variant = 1, .what = .sprite, .pt = .ground, .up = 1.0, .r = 1.15, .dur = 0.28, .tex = "encore_hit", .pal = .rose, .pal2 = .moon, .k = 1.28, .a = 0.92, .toon = true, .ramp = .strike },
-                .{ .when_variant = 1, .what = .shock, .pt = .ground, .r = 1.25, .dur = 0.26, .pal = .rose, .k = 1.15, .a = 0.68 },
-                .{ .when_variant = 1, .what = .emit, .pt = .ground, .up = 0.9, .pk = .star, .count = 12, .jitter = 0.5, .speed = .{ 1.8, 4.2 }, .s0 = 0.24, .k = 1.18, .a = 0.86, .tex = "encore_heart", .pal = .rose, .pal2 = .moon },
+                .{ .when_variant = 1, .what = .sprite, .pt = .ground, .up = 1.0, .r = 1.15, .dur = 0.28, .tex = "encore_hit", .pal = .azure, .pal2 = .moon, .k = 1.28, .a = 0.92, .toon = true, .ramp = .strike },
+                .{ .when_variant = 1, .what = .shock, .pt = .ground, .r = 1.25, .dur = 0.26, .pal = .azure, .k = 1.15, .a = 0.68 },
+                .{ .when_variant = 1, .what = .emit, .pt = .ground, .up = 0.9, .pk = .star, .count = 12, .jitter = 0.5, .speed = .{ 1.8, 4.2 }, .s0 = 0.24, .k = 1.18, .a = 0.86, .tex = "encore_heart", .pal = .azure, .pal2 = .moon },
                 // Variant 2: Ally extend & 4-note grant
-                .{ .when_variant = 2, .what = .sprite, .pt = .ground, .up = 1.0, .r = 0.68, .dur = 0.26, .tex = "star_note", .pal = .ice, .pal2 = .rose, .k = 1.18, .a = 0.80, .toon = true },
+                .{ .when_variant = 2, .what = .sprite, .pt = .ground, .up = 1.0, .r = 0.68, .dur = 0.26, .tex = "star_note", .pal = .ice, .pal2 = .azure, .k = 1.18, .a = 0.80, .toon = true },
                 .{ .when_variant = 2, .what = .shock, .pt = .ground, .r = 1.20, .dur = 0.26, .pal = .ice, .k = 1.14, .a = 0.72 },
             },
         },

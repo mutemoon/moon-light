@@ -1,6 +1,6 @@
 .{
-    .primary = .gold,
-    .accent = .ice,
+    .primary = .sunlight,
+    .accent = .gold,
     .textures = .{
         .{ .name = "lucent_orb", .toon = true, .layers = .{
             .{ .prim = .{ .star_glyph = .{ .points = 4, .inner = 0.16, .outer = 0.94, .halo = 0.60 } } },

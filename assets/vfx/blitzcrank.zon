@@ -1,6 +1,6 @@
 .{
-    .primary = .gold,
-    .accent = .storm,
+    .primary = .amber,
+    .accent = .sky,
     .textures = .{
         .{ .name = "mana_barrier", .tile_u = true, .toon = true, .layers = .{
             .{ .prim = .{ .mirror_hex = .{ .facets = 6, .size = 0.86, .rays = 6, .bevel = 0.09 } } },
@@ -62,7 +62,7 @@
     .signature = .{},
     .live_vfx = .{
         // Passive: Mana Barrier hexagonal energy dome when shielded
-        .{ .when_buff = .shield, .pt = .chest, .shell_kind = .sphere, .r = 1.25, .tex = "mana_barrier", .mask = "steam_mask", .pal = .storm, .pal2 = .ice, .k = 1.15, .a = 0.68, .spin = 0.9, .toon = true, .distort = true },
+        .{ .when_buff = .shield, .pt = .chest, .shell_kind = .sphere, .r = 1.25, .tex = "mana_barrier", .mask = "steam_mask", .pal = .sky, .pal2 = .ice, .k = 1.15, .a = 0.68, .spin = 0.9, .toon = true, .distort = true },
         // W Overdrive active: subtle twin back steam wisps + visible trailing gold/moon speed lines + warm chassis glow
         .{ .when_dyn_f_pos = 0, .pt = .back_l, .up = 0.22, .fwd = -0.24, .emit_pk = .smoke, .emit_rate = 12, .emit_size = 0.18, .emit_speed = 2.2, .emit_spread = 0.24, .tex = "steam_puff", .pal = .moon, .pal2 = .steel, .k = 1.02, .a = 0.48 },
         .{ .when_dyn_f_pos = 0, .pt = .back_r, .up = 0.22, .fwd = -0.24, .emit_pk = .smoke, .emit_rate = 12, .emit_size = 0.18, .emit_speed = 2.2, .emit_spread = 0.24, .tex = "steam_puff", .pal = .moon, .pal2 = .steel, .k = 1.02, .a = 0.48 },

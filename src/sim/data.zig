@@ -158,6 +158,11 @@ pub const ResourceKind = enum(u8) { mana, none, energy, fury, heat, flow, feroci
 
 pub const hero_count = std.enums.values(HeroKind).len;
 
+comptime {
+    std.debug.assert(style.hero_hues.len == hero_count);
+    std.debug.assert(style.hero_model_pals.len == hero_count);
+}
+
 /// Stat and basic-attack overrides active while in alternate form (`spell.form == 1`).
 pub const FormMod = struct {
     range_delta: f32 = 0,

@@ -1,6 +1,6 @@
 .{
-    .primary = .gold,
-    .accent = .ember,
+    .primary = .sunlight,
+    .accent = .gold,
     .textures = .{
         .{ .name = "solar_hex", .toon = true, .layers = .{
             .{ .prim = .{ .mirror_hex = .{ .facets = 6, .size = 0.82, .rays = 6, .bevel = 0.08 } } },

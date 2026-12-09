@@ -1,6 +1,6 @@
 .{
-    .primary = .violet,
-    .accent = .magenta,
+    .primary = .void_purple,
+    .accent = .amethyst,
     .dash_afterimage = false,
     .textures = .{
         .{ .name = "reaver_claw", .toon = true, .layers = .{

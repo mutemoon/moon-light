@@ -3,6 +3,7 @@ const std = @import("std");
 const math = @import("math");
 const game = @import("sim/game.zig");
 const anim = @import("anim.zig");
+const hero_anim = @import("hero_anim.zig");
 const style = @import("style.zig");
 const vfx = @import("vfx.zig");
 const zon = @import("vfx_zon.zig");
@@ -430,12 +431,13 @@ fn abilityCtx(g: *Game, s: *const zon.Slot, kind: data.HeroKind, c: anytype, rad
 pub fn cast(v: *Vfx, g: *Game, kind: data.HeroKind, c: anytype) bool {
     const m = ensureMgr() orelse return false;
     const s = m.ensureLoaded(kind) orelse return false;
-    const clip = anim.clips(kind).casts[c.slot];
-    v.anims.get(c.src).play(clip);
+    const clip = hero_anim.castClip(kind, c.slot);
+    const rate = hero_anim.clipRateFor(clip, c.a.windup);
+    v.anims.get(c.src).playTimed(clip, rate);
     var sq = g.w.query(&.{ .summon, .unit });
     while (sq.next()) |sr| {
         if (sr.get(.unit).alive and sr.get(.summon).kind == .clone and sr.get(.summon).owner.eql(c.src)) {
-            v.anims.get(sr.e).play(clip);
+            v.anims.get(sr.e).playTimed(clip, rate);
         }
     }
     if (c.slot >= 4) return true;

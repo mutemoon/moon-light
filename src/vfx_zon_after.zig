@@ -44,7 +44,8 @@ fn stepBeams(b: Builder, dt: f32) void {
         const rim_fil: f32 = if (bm.ink) -0.25 else 0.25;
         // 1. Outer jagged electric/demonic plasma sheath
         const outer_w = bm.r * (1.0 - 0.80 * std.math.pow(f32, u, 0.75));
-        const outer_col = vfx.m3(vfx.m3(bm.col_mid, bm.col_cool, @min(u * 1.3, 1.0)), style.vfx_pal.shadow, std.math.clamp((u - 0.55) / 0.45, 0.0, 1.0));
+        const cool_col = vfx.m3(bm.col_mid, bm.col_cool, @min(u * 1.25, 1.0));
+        const outer_col = if (bm.ink or bm.dark_core) vfx.m3(cool_col, style.vfx_pal.shadow, std.math.clamp((u - 0.55) / 0.45, 0.0, 1.0)) else cool_col;
         drawBeamPass(b, bm, u, outer_w, outer_col, (1.0 - u * u) * 0.88, rim_outer);
         // 2. Inner blazing white-cyan core (or dark ink shadow core)
         if (bm.dark_core) {

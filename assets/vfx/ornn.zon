@@ -1,6 +1,6 @@
 .{
-    .primary = .ember,
-    .accent = .blood,
+    .primary = .orange_fire,
+    .accent = .crimson,
     .dash_afterimage = false,
     .textures = .{
         .{ .name = "forge_anvil", .toon = true, .layers = .{
@@ -61,32 +61,32 @@
     .signature = .{},
     .live_vfx = .{
         // Brittle overhead glowing ram-horn forge brand & embers on marked enemies
-        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 7.0, .pt = .skull, .up = 0.42, .r = 0.38, .tex = "brittle_brand", .pal = .ember, .pal2 = .gold, .k = 1.40, .a = 0.96, .fixed_rot = 0.0 },
-        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 7.0, .pt = .skull, .up = 0.42, .r = 0.24, .tex = "forge_sparks", .pal = .flame, .pal2 = .ember, .k = 1.24, .a = 0.84, .emit_pk = .spark, .emit_rate = 9, .emit_size = 0.10, .emit_speed = 1.0, .emit_up = 1.1, .emit_life = .{ 0.16, 0.28 } },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 7.0, .pt = .skull, .up = 0.42, .r = 0.38, .tex = "brittle_brand", .pal = .orange_fire, .pal2 = .gold, .k = 1.40, .a = 0.96, .fixed_rot = 0.0 },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 7.0, .pt = .skull, .up = 0.42, .r = 0.24, .tex = "forge_sparks", .pal = .flame, .pal2 = .orange_fire, .k = 1.24, .a = 0.84, .emit_pk = .spark, .emit_rate = 9, .emit_size = 0.10, .emit_speed = 1.0, .emit_up = 1.1, .emit_life = .{ 0.16, 0.28 } },
         // W Bellows Breath active: hot golden nozzle jet + billowing orange-red flame cone + dark soot edges
-        .{ .dyn_u_idx = 1, .dyn_u_val = 1, .dyn_u_ge = true, .pt = .head, .fwd = 0.62, .up = -0.14, .r = 0.18, .tex = "flame_cone_jet", .pal = .gold, .pal2 = .ember, .k = 1.45, .a = 0.94, .toon = true, .emit_pk = .flame, .emit_rate = 48, .emit_size = 0.20, .emit_speed = 8.0, .emit_spread = 0.24, .emit_stretch = 0.03, .emit_up = 0.02, .emit_life = .{ 0.14, 0.22 } },
-        .{ .dyn_u_idx = 1, .dyn_u_val = 1, .dyn_u_ge = true, .pt = .head, .fwd = 0.78, .up = -0.14, .r = 0.32, .tex = "bellows_flame", .pal = .flame, .pal2 = .blood, .k = 1.38, .a = 0.94, .toon = true, .emit_pk = .flame, .emit_rate = 85, .emit_size = 0.40, .emit_speed = 9.5, .emit_spread = 0.42, .emit_up = 0.10, .emit_life = .{ 0.22, 0.36 } },
-        .{ .dyn_u_idx = 1, .dyn_u_val = 1, .dyn_u_ge = true, .pt = .head, .fwd = 1.15, .up = -0.06, .r = 0.55, .tex = "soot_smoke", .col = .d, .pal2 = .blood, .k = 0.85, .a = 0.74, .add = 0, .emit_pk = .smoke, .emit_rate = 42, .emit_size = 0.56, .emit_speed = 7.4, .emit_spread = 0.48, .emit_up = 0.9, .emit_life = .{ 0.28, 0.46 } },
+        .{ .dyn_u_idx = 1, .dyn_u_val = 1, .dyn_u_ge = true, .pt = .head, .fwd = 0.62, .up = -0.14, .r = 0.18, .tex = "flame_cone_jet", .pal = .gold, .pal2 = .orange_fire, .k = 1.45, .a = 0.94, .toon = true, .emit_pk = .flame, .emit_rate = 48, .emit_size = 0.20, .emit_speed = 8.0, .emit_spread = 0.24, .emit_stretch = 0.03, .emit_up = 0.02, .emit_life = .{ 0.14, 0.22 } },
+        .{ .dyn_u_idx = 1, .dyn_u_val = 1, .dyn_u_ge = true, .pt = .head, .fwd = 0.78, .up = -0.14, .r = 0.32, .tex = "bellows_flame", .pal = .flame, .pal2 = .crimson, .k = 1.38, .a = 0.94, .toon = true, .emit_pk = .flame, .emit_rate = 85, .emit_size = 0.40, .emit_speed = 9.5, .emit_spread = 0.42, .emit_up = 0.10, .emit_life = .{ 0.22, 0.36 } },
+        .{ .dyn_u_idx = 1, .dyn_u_val = 1, .dyn_u_ge = true, .pt = .head, .fwd = 1.15, .up = -0.06, .r = 0.55, .tex = "soot_smoke", .col = .d, .pal2 = .crimson, .k = 0.85, .a = 0.74, .add = 0, .emit_pk = .smoke, .emit_rate = 42, .emit_size = 0.56, .emit_speed = 7.4, .emit_spread = 0.48, .emit_up = 0.9, .emit_life = .{ 0.28, 0.46 } },
         .{ .dyn_u_idx = 1, .dyn_u_val = 1, .dyn_u_ge = true, .pt = .head, .fwd = 0.85, .up = -0.14, .r = 0.36, .tex = "forge_sparks", .pal = .gold, .pal2 = .flame, .k = 1.38, .a = 0.92, .toon = true, .emit_pk = .spark, .emit_rate = 32, .emit_size = 0.13, .emit_speed = 9.5, .emit_spread = 0.44, .emit_stretch = 0.035, .emit_up = 0.25, .emit_life = .{ 0.18, 0.32 } },
         // E / R2 Searing Charge fiery body envelope while dashing
         .{ .when_dashing = true, .pt = .chest, .fwd = 0.18, .r = 0.72, .tex = "bellows_flame", .pal = .flame, .pal2 = .gold, .k = 1.34, .a = 0.90, .toon = true, .emit_pk = .flame, .emit_rate = 52, .emit_size = 0.48, .emit_speed = 2.2, .emit_spread = 0.62, .emit_up = 0.9, .emit_life = .{ 0.18, 0.30 }, .body_glow = 0.50 },
         .{ .when_dashing = true, .pt = .chest, .fwd = -0.25, .r = 0.54, .tex = "soot_smoke", .col = .d, .pal2 = .flame, .k = 0.85, .a = 0.74, .add = 0, .emit_pk = .smoke, .emit_rate = 30, .emit_size = 0.46, .emit_speed = 1.6, .emit_spread = 0.5, .emit_up = 1.1, .emit_life = .{ 0.24, 0.42 } },
         // R1 incoming Ram ready-to-headbutt forge mark above Ornn
-        .{ .dyn_u_idx = 5, .dyn_u_val = 1, .pt = .skull, .up = 0.40, .r = 0.34, .tex = "magma_swirl", .pal = .ember, .pal2 = .gold, .k = 1.32, .a = 0.90, .spin = 2.6, .toon = true },
+        .{ .dyn_u_idx = 5, .dyn_u_val = 1, .pt = .skull, .up = 0.40, .r = 0.34, .tex = "magma_swirl", .pal = .orange_fire, .pal2 = .gold, .k = 1.32, .a = 0.90, .spin = 2.6, .toon = true },
     },
     .skills = .{
         // Q: 火山裂缝 (Volcanic Rupture) — slam -> advancing magma fissure + swirling spiral magma pool -> obsidian crag pillar
         .{
             .cast = .{
-                .{ .what = .flash, .pt = .grip, .r = 0.50, .dur = 0.24, .pal = .ember, .k = 1.28, .a = 0.88 },
+                .{ .what = .flash, .pt = .grip, .r = 0.50, .dur = 0.24, .pal = .orange_fire, .k = 1.28, .a = 0.88 },
                 .{ .what = .emit, .pt = .grip, .pk = .spark, .count = 10, .speed = .{ 1.8, 4.0 }, .up_vel = 1.4, .grav = 3.5, .s0 = 0.14, .s1 = 0.04, .tex = "forge_sparks", .pal = .gold, .pal2 = .flame, .k = 1.28, .a = 0.88 },
             },
             .release = .{
                 .{ .what = .flash, .pt = .ground, .fwd = 0.8, .up = 0.22, .r = 0.65, .dur = 0.16, .pal = .gold, .k = 1.34, .a = 0.90 },
-                .{ .what = .shock, .fwd = 0.8, .r = 0.90, .dur = 0.20, .pal = .ember, .k = 1.22, .a = 0.82 },
+                .{ .what = .shock, .fwd = 0.8, .r = 0.90, .dur = 0.20, .pal = .orange_fire, .k = 1.22, .a = 0.82 },
                 .{ .what = .emit, .pt = .ground, .fwd = 0.8, .pk = .spark, .radial = true, .count = 14, .speed = .{ 2.8, 5.8 }, .up_vel = 2.0, .grav = 5.0, .s0 = 0.18, .s1 = 0.05, .tex = "forge_sparks", .pal = .gold, .pal2 = .flame, .k = 1.30, .a = 0.92 },
             },
-            .field = .{ .tex = "magma_pillar", .mask = "ember_mask", .shell_kind = null, .prop_kind = .crag, .prop_scale = 0.68, .prop_tint_pal = .ink, .rise_dur = 0.10, .sink_dur = 0.22, .ink_ground = true, .ground_tex = "volcanic_crater", .ground_pal = .blood, .ground_a = 0.56, .perimeter_ring = true, .ring_w = 0.14, .ring_a = 0.94, .ring_pal = .flame, .emit_tex = "soot_smoke", .emit_pal = .flame, .emit_add = 0.0, .emit_size = 0.34, .col = .a, .col2 = .b, .ink = true, .toon = true },
+            .field = .{ .tex = "magma_pillar", .mask = "ember_mask", .shell_kind = null, .prop_kind = .crag, .prop_scale = 0.68, .prop_tint_pal = .ink, .rise_dur = 0.10, .sink_dur = 0.22, .ink_ground = true, .ground_tex = "volcanic_crater", .ground_pal = .crimson, .ground_a = 0.56, .perimeter_ring = true, .ring_w = 0.14, .ring_a = 0.94, .ring_pal = .flame, .emit_tex = "soot_smoke", .emit_pal = .flame, .emit_add = 0.0, .emit_size = 0.34, .col = .a, .col2 = .b, .ink = true, .toon = true },
             .area = .{
                 // Variant 1: advancing molten fissure crack + staggered flame/soot surge along the line
                 .{ .what = .fissure, .when_variant = 1, .r = 0.0, .r_mul = 1.0, .h = 4.2, .dur = 0.65, .pal = .flame, .k = 1.28, .a = 0.94 },
@@ -104,7 +104,7 @@
                 .{ .what = .light, .when_variant = 2, .pt = .ground, .up = 0.5, .r = 4.0, .dur = 1.12, .pal = .flame, .k = 1.28 },
                 // Variant 0: pillar eruption at end of 1.125s magma simmer
                 .{ .what = .stamp, .when_variant = 0, .r = 1.25, .dur = 0.42, .tex = "volcanic_crater", .pal = .flame, .pal2 = .gold, .k = 1.30, .a = 0.90, .toon = true, .ramp = .strike },
-                .{ .what = .shock, .when_variant = 0, .r = 1.45, .dur = 0.24, .pal = .ember, .k = 1.30, .a = 0.88, .shake = 0.28 },
+                .{ .what = .shock, .when_variant = 0, .r = 1.45, .dur = 0.24, .pal = .orange_fire, .k = 1.30, .a = 0.88, .shake = 0.28 },
                 .{ .what = .shards, .when_variant = 0, .at = 0.02, .r = 1.05, .count = 10, .speed = .{ 3.2, 6.2 }, .s0 = 0.20, .col = .d },
                 .{ .what = .emit, .when_variant = 0, .at = 0.02, .pk = .spark, .radial = true, .count = 16, .r = 0.5, .speed = .{ 3.0, 6.4 }, .up_vel = 2.6, .grav = 5.2, .s0 = 0.22, .s1 = 0.06, .tex = "forge_sparks", .pal = .gold, .pal2 = .flame, .k = 1.36, .a = 0.94 },
                 .{ .what = .emit, .when_variant = 0, .at = 0.04, .pk = .smoke, .radial = true, .count = 10, .r = 0.7, .speed = .{ 1.5, 3.2 }, .up_vel = 1.5, .s0 = 0.32, .s1 = 0.64, .add = 0, .tex = "soot_smoke", .col = .d, .pal2 = .flame, .k = 0.84, .a = 0.78, .ramp = .smoke },
@@ -120,24 +120,24 @@
             .area = .{
                 // Variant 1: ongoing breath tick roaring billowing flame wave + dark soot edge puffs
                 .{ .what = .emit, .when_variant = 1, .pt = .head, .fwd = 0.72, .pk = .flame, .count = 12, .speed = .{ 7.5, 10.8 }, .spread = 0.42, .life = .{ 0.22, 0.34 }, .s0 = 0.34, .s1 = 0.86, .tex = "bellows_flame", .pal = .gold, .pal2 = .flame, .k = 1.38, .a = 0.92, .ramp = .ember },
-                .{ .what = .emit, .when_variant = 1, .pt = .head, .fwd = 1.05, .pk = .smoke, .count = 5, .speed = .{ 5.6, 8.4 }, .spread = 0.48, .up_vel = 0.6, .life = .{ 0.26, 0.40 }, .s0 = 0.38, .s1 = 0.88, .add = 0, .tex = "soot_smoke", .col = .d, .pal2 = .blood, .k = 0.85, .a = 0.72, .ramp = .smoke },
+                .{ .what = .emit, .when_variant = 1, .pt = .head, .fwd = 1.05, .pk = .smoke, .count = 5, .speed = .{ 5.6, 8.4 }, .spread = 0.48, .up_vel = 0.6, .life = .{ 0.26, 0.40 }, .s0 = 0.38, .s1 = 0.88, .add = 0, .tex = "soot_smoke", .col = .d, .pal2 = .crimson, .k = 0.85, .a = 0.72, .ramp = .smoke },
                 // Variant 2: final tick molten flare & clap splash applying Brittle
                 .{ .what = .shell, .when_variant = 2, .shell_kind = .blade, .pt = .chest, .fwd = 1.6, .r = 2.1, .h = 0.95, .dur = 0.20, .tex = "bellows_flame", .mask = "ember_mask", .distort = true, .pal = .gold, .pal2 = .flame, .k = 1.42, .a = 0.90, .ink = true, .toon = true, .ramp = .ember },
                 .{ .what = .shock, .when_variant = 2, .fwd = 1.8, .r = 2.2, .dur = 0.22, .pal = .flame, .k = 1.30, .a = 0.84 },
                 .{ .what = .flash, .when_variant = 2, .pt = .head, .fwd = 1.1, .r = 1.05, .dur = 0.18, .pal = .gold, .k = 1.40, .a = 0.92, .shake = 0.18 },
-                .{ .what = .emit, .when_variant = 2, .pt = .head, .fwd = 0.78, .pk = .flame, .count = 18, .speed = .{ 8.2, 12.2 }, .spread = 0.46, .life = .{ 0.24, 0.36 }, .s0 = 0.40, .s1 = 1.02, .tex = "bellows_flame", .pal = .gold, .pal2 = .blood, .k = 1.44, .a = 0.95, .ramp = .ember },
+                .{ .what = .emit, .when_variant = 2, .pt = .head, .fwd = 0.78, .pk = .flame, .count = 18, .speed = .{ 8.2, 12.2 }, .spread = 0.46, .life = .{ 0.24, 0.36 }, .s0 = 0.40, .s1 = 1.02, .tex = "bellows_flame", .pal = .gold, .pal2 = .crimson, .k = 1.44, .a = 0.95, .ramp = .ember },
                 .{ .what = .emit, .when_variant = 2, .pt = .head, .fwd = 1.4, .pk = .spark, .count = 16, .speed = .{ 4.8, 9.6 }, .spread = 0.52, .up_vel = 1.2, .grav = 3.5, .s0 = 0.18, .s1 = 0.05, .stretch = 0.04, .tex = "forge_sparks", .pal = .gold, .pal2 = .flame, .k = 1.38, .a = 0.94 },
                 // Variant 3: Brittle shatter detonation
                 .{ .what = .sprite, .when_variant = 3, .pt = .chest, .r = 1.15, .dur = 0.22, .tex = "brittle_brand", .pal = .gold, .pal2 = .flame, .k = 1.44, .a = 0.96, .toon = true, .ramp = .strike, .shake = 0.28 },
-                .{ .what = .sprite, .when_variant = 3, .pt = .chest, .r = 1.10, .dur = 0.20, .tex = "hammer_hit", .pal = .flame, .pal2 = .blood, .k = 1.34, .a = 0.92, .toon = true, .ramp = .strike },
-                .{ .what = .shock, .when_variant = 3, .r = 1.55, .dur = 0.22, .pal = .ember, .k = 1.30, .a = 0.88 },
+                .{ .what = .sprite, .when_variant = 3, .pt = .chest, .r = 1.10, .dur = 0.20, .tex = "hammer_hit", .pal = .flame, .pal2 = .crimson, .k = 1.34, .a = 0.92, .toon = true, .ramp = .strike },
+                .{ .what = .shock, .when_variant = 3, .r = 1.55, .dur = 0.22, .pal = .orange_fire, .k = 1.30, .a = 0.88 },
                 .{ .what = .emit, .when_variant = 3, .pt = .chest, .pk = .spark, .radial = true, .count = 16, .speed = .{ 3.4, 7.0 }, .up_vel = 1.8, .grav = 4.5, .s0 = 0.22, .s1 = 0.06, .tex = "forge_sparks", .pal = .gold, .pal2 = .flame, .k = 1.38, .a = 0.94 },
             },
         },
         // E: 灼热冲锋 (Searing Charge) — fiery windup -> blazing charge -> wall-shattering spiky volcanic shockwave
         .{
             .cast = .{
-                .{ .what = .flash, .pt = .chest, .r = 0.58, .dur = 0.30, .pal = .ember, .k = 1.22, .a = 0.82 },
+                .{ .what = .flash, .pt = .chest, .r = 0.58, .dur = 0.30, .pal = .orange_fire, .k = 1.22, .a = 0.82 },
                 .{ .what = .emit, .pt = .chest, .pk = .spark, .count = 8, .speed = .{ 1.4, 3.2 }, .up_vel = 1.0, .s0 = 0.16, .s1 = 0.05, .tex = "forge_sparks", .pal = .gold, .pal2 = .flame, .k = 1.26, .a = 0.86 },
             },
             .release = .{
@@ -146,7 +146,7 @@
             },
             .area = .{
                 .{ .what = .stamp, .dk = .scorch, .r = 3.25, .dur = 0.72, .col = .d, .a = 0.64, .add = 0, .height = 0.05 },
-                .{ .what = .stamp, .at = 0.01, .r = 2.85, .dur = 0.34, .tex = "volcanic_crater", .pal = .flame, .pal2 = .blood, .k = 1.28, .a = 0.88, .toon = true, .ramp = .strike },
+                .{ .what = .stamp, .at = 0.01, .r = 2.85, .dur = 0.34, .tex = "volcanic_crater", .pal = .flame, .pal2 = .crimson, .k = 1.28, .a = 0.88, .toon = true, .ramp = .strike },
                 .{ .what = .stamp, .at = 0.01, .r = 3.15, .dur = 0.22, .grow = 0.85, .tex = "hammer_hit", .pal = .flame, .pal2 = .gold, .k = 1.42, .a = 0.94, .toon = true, .ramp = .strike },
                 .{ .what = .flash, .pt = .chest, .r = 1.65, .dur = 0.20, .pal = .gold, .k = 1.44, .a = 0.96, .shake = 0.42 },
                 .{ .what = .fissure, .at = 0.02, .r = 2.6, .rot_rel = 0.0, .h = 2.0, .dur = 0.48, .pal = .flame, .k = 1.28, .a = 0.90 },
@@ -155,7 +155,7 @@
                 .{ .what = .fissure, .at = 0.02, .r = 2.6, .rot_rel = 3.14, .h = 2.0, .dur = 0.48, .pal = .flame, .k = 1.28, .a = 0.90 },
                 .{ .what = .fissure, .at = 0.02, .r = 2.6, .rot_rel = 4.19, .h = 2.0, .dur = 0.48, .pal = .flame, .k = 1.28, .a = 0.90 },
                 .{ .what = .fissure, .at = 0.02, .r = 2.6, .rot_rel = 5.24, .h = 2.0, .dur = 0.48, .pal = .flame, .k = 1.28, .a = 0.90 },
-                .{ .what = .shock, .at = 0.02, .r = 3.45, .dur = 0.28, .pal = .blood, .k = 1.36, .a = 0.92 },
+                .{ .what = .shock, .at = 0.02, .r = 3.45, .dur = 0.28, .pal = .crimson, .k = 1.36, .a = 0.92 },
                 .{ .what = .emit, .at = 0.02, .pk = .spark, .radial = true, .count = 22, .r = 0.9, .speed = .{ 5.0, 10.5 }, .up_vel = 2.6, .grav = 4.8, .s0 = 0.26, .s1 = 0.06, .stretch = 0.08, .tex = "forge_sparks", .pal = .gold, .pal2 = .flame, .k = 1.40, .a = 0.95 },
                 .{ .what = .emit, .at = 0.04, .pk = .sliver, .radial = true, .count = 14, .r = 1.2, .speed = .{ 3.6, 7.6 }, .up_vel = 2.8, .grav = 5.2, .jitter = 0.48, .s0 = 0.26, .s1 = 0.12, .tex = "obsidian_chunk", .col = .d, .pal2 = .flame, .k = 1.14, .a = 0.88 },
                 .{ .what = .emit, .at = 0.05, .pk = .smoke, .radial = true, .count = 16, .r = 1.6, .speed = .{ 2.2, 4.8 }, .up_vel = 1.5, .s0 = 0.48, .s1 = 0.92, .add = 0, .tex = "soot_smoke", .col = .d, .pal2 = .flame, .k = 0.84, .a = 0.82, .ramp = .smoke },
@@ -164,13 +164,13 @@
         // R: 熔铸之神呼唤 (Call of the Forge God) — horn blow -> colossal 3D forge_ram surge -> golden headbutt shock-burst -> empowered R2 Ram
         .{
             .cast = .{
-                .{ .what = .shell, .shell_kind = .ring_band, .pt = .ground, .r = 1.55, .h = 0.62, .dur = 0.36, .tex = "forge_anvil", .pal = .ember, .pal2 = .blood, .k = 1.20, .a = 0.84, .ink = true, .toon = true },
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .ground, .r = 1.55, .h = 0.62, .dur = 0.36, .tex = "forge_anvil", .pal = .orange_fire, .pal2 = .crimson, .k = 1.20, .a = 0.84, .ink = true, .toon = true },
                 .{ .what = .flash, .pt = .head, .fwd = 0.35, .r = 0.55, .dur = 0.24, .pal = .gold, .k = 1.30, .a = 0.86 },
-                .{ .what = .light, .pt = .chest, .r = 7.0, .dur = 0.50, .pal = .ember, .k = 1.26 },
+                .{ .what = .light, .pt = .chest, .r = 7.0, .dur = 0.50, .pal = .orange_fire, .k = 1.26 },
             },
-            .proj = .{ .prop_asset = .forge_ram, .prop_scale = 2.4, .prop_glow = 0.0, .fly_h = 0.06, .tex = "ram_surge", .mask = "ember_mask", .pal = .flame, .pal2 = .blood, .k = 1.15, .a = 0.94, .trail_w = 0.85, .trail_l = 2.2, .trail_pal = .flame, .trail_add = 0.65, .emit_pk = .flame, .emit_tex = "bellows_flame", .emit_count = 5, .emit_span = 0.75, .emit_size = 0.62, .step_dist = 0 },
+            .proj = .{ .prop_asset = .forge_ram, .prop_scale = 2.4, .prop_glow = 0.0, .fly_h = 0.06, .tex = "ram_surge", .mask = "ember_mask", .pal = .flame, .pal2 = .crimson, .k = 1.15, .a = 0.94, .trail_w = 0.85, .trail_l = 2.2, .trail_pal = .flame, .trail_add = 0.65, .emit_pk = .flame, .emit_tex = "bellows_flame", .emit_count = 5, .emit_span = 0.75, .emit_size = 0.62, .step_dist = 0 },
             .proj_variants = .{
-                .{ .prop_asset = .forge_ram, .prop_scale = 2.65, .prop_glow = 0.0, .fly_h = 0.06, .tex = "ram_surge", .mask = "ember_mask", .pal = .ember, .pal2 = .gold, .k = 1.28, .a = 0.96, .trail_w = 0.95, .trail_l = 2.5, .trail_pal = .ember, .trail_add = 0.78, .emit_pk = .flame, .emit_tex = "bellows_flame", .emit_count = 6, .emit_span = 0.85, .emit_size = 0.72, .step_dist = 0 },
+                .{ .prop_asset = .forge_ram, .prop_scale = 2.65, .prop_glow = 0.0, .fly_h = 0.06, .tex = "ram_surge", .mask = "ember_mask", .pal = .orange_fire, .pal2 = .gold, .k = 1.28, .a = 0.96, .trail_w = 0.95, .trail_l = 2.5, .trail_pal = .orange_fire, .trail_add = 0.78, .emit_pk = .flame, .emit_tex = "bellows_flame", .emit_count = 6, .emit_span = 0.85, .emit_size = 0.72, .step_dist = 0 },
             },
             .release = .{},
             .area = .{
@@ -189,7 +189,7 @@
                 .{ .what = .stamp, .when_variant = 0, .dk = .scorch, .r = 1.85, .dur = 0.52, .col = .d, .a = 0.58, .add = 0, .height = 0.05 },
                 .{ .what = .stamp, .when_variant = 0, .at = 0.01, .r = 1.65, .dur = 0.38, .tex = "volcanic_crater", .pal = .flame, .pal2 = .gold, .k = 1.28, .a = 0.88, .toon = true, .ramp = .strike },
                 .{ .what = .flash, .when_variant = 0, .pt = .chest, .r = 1.45, .dur = 0.20, .pal = .gold, .k = 1.44, .a = 0.94, .shake = 0.42 },
-                .{ .what = .shock, .when_variant = 0, .at = 0.02, .r = 2.4, .dur = 0.28, .pal = .ember, .k = 1.36, .a = 0.90 },
+                .{ .what = .shock, .when_variant = 0, .at = 0.02, .r = 2.4, .dur = 0.28, .pal = .orange_fire, .k = 1.36, .a = 0.90 },
                 .{ .what = .emit, .when_variant = 0, .at = 0.02, .pk = .spark, .radial = true, .count = 20, .r = 0.7, .speed = .{ 4.8, 9.6 }, .up_vel = 2.6, .grav = 4.5, .s0 = 0.26, .s1 = 0.07, .tex = "forge_sparks", .pal = .gold, .pal2 = .flame, .k = 1.40, .a = 0.94 },
                 .{ .what = .emit, .when_variant = 0, .at = 0.04, .pk = .sliver, .radial = true, .count = 12, .r = 1.0, .speed = .{ 3.4, 7.2 }, .up_vel = 2.2, .grav = 4.8, .s0 = 0.26, .s1 = 0.11, .tex = "obsidian_chunk", .col = .d, .pal2 = .flame, .k = 1.12, .a = 0.86 },
             },

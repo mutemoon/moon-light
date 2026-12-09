@@ -1,6 +1,6 @@
 .{
-    .primary = .blood,
-    .accent = .ember,
+    .primary = .orange_fire,
+    .accent = .crimson,
     .dash_afterimage = false,
     .textures = .{
         .{ .name = "fury_edge", .toon = true, .layers = .{
@@ -62,25 +62,25 @@
     .signature = .{},
     .live_vfx = .{
         // Passive fury ember glow under feet and blade when fury > 0 (d.f[0] > 0)
-        .{ .when_dyn_f_pos = 0, .pt = .ground, .decal_kind = .glow, .r = 0.85, .col = .a, .pal = .blood, .pal2 = .ember, .k = 0.85, .a = 0.28 },
-        .{ .when_dyn_f_pos = 0, .pt = .weapon_tip, .r = 0.16, .tex = "rage_sparks", .emit_pk = .spark, .emit_rate = 8, .emit_size = 0.08, .emit_speed = 0.9, .emit_up = 0.6, .emit_life = .{ 0.18, 0.30 }, .col = .b, .pal = .ember, .pal2 = .blood, .k = 1.05, .a = 0.65 },
+        .{ .when_dyn_f_pos = 0, .pt = .ground, .decal_kind = .glow, .r = 0.85, .col = .a, .pal = .orange_fire, .pal2 = .crimson, .k = 0.85, .a = 0.28 },
+        .{ .when_dyn_f_pos = 0, .pt = .weapon_tip, .r = 0.16, .tex = "rage_sparks", .emit_pk = .spark, .emit_rate = 8, .emit_size = 0.08, .emit_speed = 0.9, .emit_up = 0.6, .emit_life = .{ 0.18, 0.30 }, .col = .b, .pal = .crimson, .pal2 = .orange_fire, .k = 1.05, .a = 0.65 },
         // Q: Bloodlust crisp emerald Fresnel rim during heal surge (d.u[2] >= 1) without washing out body materials
         .{ .dyn_u_idx = 2, .dyn_u_val = 1, .dyn_u_ge = true, .pt = .chest, .col = .b, .pal = .venom, .a = 0, .body_glow = 0.10, .body_rim_pal = .venom, .body_rim_k = 1.10 },
         // W: Mocking Shout crowing rooster head & drifting white feathers on Tryndamere (d.f[11] > 0)
-        .{ .when_dyn_f_pos = 11, .pt = .head, .up = 0.18, .attach_prop = .rooster_head, .attach_prop_scale = 1.18, .attach_prop_bob = 0.08, .attach_prop_preserve_mats = true, .col = .a, .pal = .blood, .k = 1.15, .spin = 0, .rot_rel = -0.25, .tilt = 0.18 },
+        .{ .when_dyn_f_pos = 11, .pt = .head, .up = 0.18, .attach_prop = .rooster_head, .attach_prop_scale = 1.18, .attach_prop_bob = 0.08, .attach_prop_preserve_mats = true, .col = .a, .pal = .orange_fire, .k = 1.15, .spin = 0, .rot_rel = -0.25, .tilt = 0.18 },
         .{ .when_dyn_f_pos = 11, .pt = .head, .up = 0.42, .r = 0.42, .tex = "chicken_feather", .col = .c, .pal = .moon, .pal2 = .mist, .k = 1.22, .a = 0.92, .toon = true, .emit_pk = .glow, .emit_rate = 12, .emit_size = 0.24, .emit_speed = 1.1, .emit_spread = 0.95, .emit_up = 1.35, .emit_grav = 0.35, .emit_life = .{ 0.85, 1.35 } },
         // W: Mocking Shout brief cool icy-blue mist puff on impact (tag_w_burst = 3.5, 0.42s) & subtle debuff rim (tag_w_debuff = 3.0)
         .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 3.5, .pt = .chest, .up = 0.10, .r = 0.42, .tex = "rage_cinders", .col = .c, .pal = .ice, .pal2 = .mist, .k = 1.12, .a = 0.52, .body_rim_pal = .ice, .body_rim_k = 0.95, .emit_pk = .smoke, .emit_rate = 18, .emit_size = 0.22, .emit_speed = 0.7, .emit_spread = 0.85, .emit_up = 0.90, .emit_life = .{ 0.24, 0.40 } },
         .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 3.0, .pt = .chest, .col = .c, .pal = .ice, .a = 0, .body_rim_pal = .ice, .body_rim_k = 0.28 },
         // E: Spinning Slash continuous 360° body whirl, flat horizontal blade slash disc & warm whirlwind funnel (d.f[5] > 0)
         .{ .when_dyn_f_pos = 5, .pt = .chest, .up = -0.10, .whirl_pose = true, .whirl_tilt = 0.16, .body_spin = 18.0, .shell_kind = .blade, .r = 1.88, .h = 0.52, .half = 3.05, .spin = 15.0, .tex = "spin_whirl", .col = .c, .pal = .gold, .pal2 = .moon, .k = 1.18, .a = 0.78, .toon = true },
-        .{ .when_dyn_f_pos = 5, .pt = .chest, .up = -0.18, .shell_kind = .tornado, .r = 1.58, .h = 0.28, .spin = 11.5, .tex = "spin_funnel", .mask = "blood_mask", .distort = true, .col = .b, .pal = .sand, .pal2 = .ember, .k = 0.95, .a = 0.30, .toon = true },
-        .{ .when_dyn_f_pos = 5, .pt = .chest, .up = -0.05, .r = 1.40, .tex = "rage_sparks", .col = .b, .pal = .gold, .pal2 = .ember, .k = 1.24, .a = 0.85, .emit_pk = .spark, .emit_rate = 24, .emit_size = 0.12, .emit_speed = 2.4, .emit_spread = 0.65, .emit_up = 0.35, .emit_life = .{ 0.14, 0.26 } },
-        .{ .when_dyn_f_pos = 5, .pt = .ground, .up = 0.10, .r = 1.05, .tex = "rage_cinders", .col = .b, .pal = .sand, .pal2 = .ember, .k = 0.98, .a = 0.34, .emit_pk = .smoke, .emit_rate = 14, .emit_size = 0.28, .emit_speed = 1.1, .emit_spread = 0.75, .emit_up = 0.35, .emit_life = .{ 0.22, 0.42 } },
+        .{ .when_dyn_f_pos = 5, .pt = .chest, .up = -0.18, .shell_kind = .tornado, .r = 1.58, .h = 0.28, .spin = 11.5, .tex = "spin_funnel", .mask = "blood_mask", .distort = true, .col = .b, .pal = .sand, .pal2 = .crimson, .k = 0.95, .a = 0.30, .toon = true },
+        .{ .when_dyn_f_pos = 5, .pt = .chest, .up = -0.05, .r = 1.40, .tex = "rage_sparks", .col = .b, .pal = .gold, .pal2 = .crimson, .k = 1.24, .a = 0.85, .emit_pk = .spark, .emit_rate = 24, .emit_size = 0.12, .emit_speed = 2.4, .emit_spread = 0.65, .emit_up = 0.35, .emit_life = .{ 0.14, 0.26 } },
+        .{ .when_dyn_f_pos = 5, .pt = .ground, .up = 0.10, .r = 1.05, .tex = "rage_cinders", .col = .b, .pal = .sand, .pal2 = .crimson, .k = 0.98, .a = 0.34, .emit_pk = .smoke, .emit_rate = 14, .emit_size = 0.28, .emit_speed = 1.1, .emit_spread = 0.75, .emit_up = 0.35, .emit_life = .{ 0.22, 0.42 } },
         // R: Undying Rage 5.0s blazing golden-amber Fresnel rim, swirling flame aura veil, crimson ground ring & rising flames/sparks (d.f[3] > 0)
         .{ .when_dyn_f_pos = 3, .pt = .chest, .col = .b, .pal = .gold, .a = 0, .body_glow = 0.14, .body_rim_pal = .gold, .body_rim_k = 1.75 },
-        .{ .when_dyn_f_pos = 3, .pt = .ground, .up = 0.12, .shell_kind = .tornado, .r = 0.76, .h = 1.85, .spin = 3.6, .tex = "undying_aura", .mask = "blood_mask", .distort = true, .col = .b, .pal = .flame, .pal2 = .ember, .k = 1.24, .a = 0.46, .toon = true },
-        .{ .when_dyn_f_pos = 3, .pt = .ground, .decal_kind = .disc, .r = 1.52, .spin = 2.8, .tex = "undying_ring", .col = .a, .pal = .blood, .pal2 = .flame, .k = 1.38, .a = 0.86, .toon = true },
+        .{ .when_dyn_f_pos = 3, .pt = .ground, .up = 0.12, .shell_kind = .tornado, .r = 0.76, .h = 1.85, .spin = 3.6, .tex = "undying_aura", .mask = "blood_mask", .distort = true, .col = .b, .pal = .flame, .pal2 = .crimson, .k = 1.24, .a = 0.46, .toon = true },
+        .{ .when_dyn_f_pos = 3, .pt = .ground, .decal_kind = .disc, .r = 1.52, .spin = 2.8, .tex = "undying_ring", .col = .a, .pal = .orange_fire, .pal2 = .flame, .k = 1.38, .a = 0.86, .toon = true },
         .{ .when_dyn_f_pos = 3, .pt = .ground, .up = 0.35, .r = 0.62, .tex = "rage_cinders", .col = .b, .pal = .flame, .pal2 = .gold, .k = 1.28, .a = 0.84, .emit_pk = .flame, .emit_rate = 26, .emit_size = 0.28, .emit_speed = 1.2, .emit_spread = 0.65, .emit_up = 2.4, .emit_life = .{ 0.30, 0.56 } },
         .{ .when_dyn_f_pos = 3, .pt = .chest, .r = 0.58, .tex = "rage_sparks", .col = .b, .pal = .gold, .pal2 = .flame, .k = 1.40, .a = 0.94, .emit_pk = .spark, .emit_rate = 24, .emit_size = 0.14, .emit_speed = 1.5, .emit_spread = 0.75, .emit_up = 2.0, .emit_life = .{ 0.24, 0.44 } },
     },
@@ -109,7 +109,7 @@
                 .{ .what = .emit, .at = 0.02, .pk = .glow, .radial = true, .pt = .head, .up = 0.38, .count = 14, .ring_r = 0.26, .speed = .{ 0.9, 2.2 }, .up_vel = 1.45, .grav = 0.35, .drag = 1.6, .jitter = 0.28, .life = .{ 0.95, 1.45 }, .s0 = 0.26, .s1 = 0.18, .tex = "chicken_feather", .col = .c, .pal = .moon, .pal2 = .mist, .k = 1.22, .a = 0.94 },
                 .{ .what = .stamp, .pt = .ground, .r = 1.28, .dur = 1.05, .tex = "mock_ribbons", .col = .b, .pal = .flame, .pal2 = .gold, .k = 1.18, .a = 0.56, .toon = true, .grow = 0.22, .rot_rel = 1.2, .spin = -2.4 },
                 .{ .what = .shock, .pt = .ground, .up = 0.12, .r = 1.25, .dur = 0.26, .col = .b, .pal = .gold, .k = 1.08, .a = 0.46 },
-                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .up = -0.18, .r = 0.86, .h = 0.32, .tilt = 0.16, .dur = 0.78, .tex = "mock_ribbons", .col = .a, .pal = .blood, .pal2 = .gold, .k = 1.24, .a = 0.82, .toon = true, .spin = 5.2 },
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .up = -0.18, .r = 0.86, .h = 0.32, .tilt = 0.16, .dur = 0.78, .tex = "mock_ribbons", .col = .a, .pal = .orange_fire, .pal2 = .gold, .k = 1.24, .a = 0.82, .toon = true, .spin = 5.2 },
                 .{ .what = .light, .pt = .head, .r = 3.5, .dur = 0.35, .col = .b, .pal = .gold, .k = 1.10 },
             },
         },
@@ -117,12 +117,12 @@
         .{
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 1.05, .dur = 0.14, .col = .b, .pal = .gold, .k = 1.16, .a = 0.68 },
-                .{ .what = .light, .pt = .chest, .r = 4.2, .dur = 0.36, .col = .b, .pal = .ember, .k = 1.12 },
+                .{ .what = .light, .pt = .chest, .r = 4.2, .dur = 0.36, .col = .b, .pal = .crimson, .k = 1.12 },
             },
             .release = .{},
             .on_hit = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.72, .dur = 0.12, .col = .c, .pal = .moon, .pal2 = .gold, .k = 1.35, .a = 0.90 },
-                .{ .what = .sprite, .pt = .chest, .r = 0.56, .dur = 0.15, .tex = "crit_hit", .col = .b, .pal = .gold, .pal2 = .ember, .k = 1.24, .a = 0.82, .toon = true },
+                .{ .what = .sprite, .pt = .chest, .r = 0.56, .dur = 0.15, .tex = "crit_hit", .col = .b, .pal = .gold, .pal2 = .crimson, .k = 1.24, .a = 0.82, .toon = true },
                 .{ .what = .emit, .pk = .spark, .pt = .chest, .radial = true, .stretch = 0.06, .count = 8, .speed = .{ 2.5, 5.5 }, .jitter = 0.24, .s0 = 0.12, .s1 = 0.04, .tex = "rage_sparks", .col = .b, .pal = .gold, .pal2 = .moon, .k = 1.28, .a = 0.90 },
             },
         },

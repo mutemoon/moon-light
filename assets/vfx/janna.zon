@@ -1,6 +1,6 @@
 .{
-    .primary = .ice,
-    .accent = .aqua,
+    .primary = .sky,
+    .accent = .frost,
     .textures = .{
         .{ .name = "zephyr_bird", .toon = false, .layers = .{
             .{ .prim = .{ .crow_silhouette = .{ .wingspan = 0.88, .sweep = 0.36, .body = 0.14, .tail = 0.24 } } },
@@ -74,7 +74,7 @@
         .{ .on_marked_enemies = true, .when_buff = .slow, .pt = .chest, .tex = "breeze_flecks", .r = 0.48, .pal = .ember, .pal2 = .sand, .k = 1.12, .a = 0.76, .toon = false, .emit_pk = .sliver, .emit_rate = 18, .emit_size = 0.18, .emit_speed = 1.4, .emit_up = 0.08, .emit_stretch = 2.0, .emit_spread = 1.4, .emit_life = .{ 0.22, 0.38 } },
         .{ .on_marked_enemies = true, .when_buff = .slow, .pt = .ground, .decal_kind = .disc, .tex = "zephyr_slow_ring", .r = 0.92, .h = 0.08, .spin = 2.8, .pal = .ember, .pal2 = .sand, .k = 1.10, .a = 0.78 },
         // R: Monsoon channeling foot vortex ring around Janna
-        .{ .when_channel = true, .pt = .ground, .decal_kind = .disc, .tex = "monsoon_seal", .r = 1.35, .h = 0.08, .spin = 2.4, .pal = .spectral, .pal2 = .aqua, .k = 1.08, .a = 0.58 },
+        .{ .when_channel = true, .pt = .ground, .decal_kind = .disc, .tex = "monsoon_seal", .r = 1.35, .h = 0.08, .spin = 2.4, .pal = .spectral, .pal2 = .frost, .k = 1.08, .a = 0.58 },
     },
     .skills = .{
         // Q: Howling Gale — growing icy-blue tornado funnel + extending icy path telegraph -> massive launching cyclone
@@ -126,10 +126,10 @@
                 .{ .what = .halo, .pt = .chest, .r = 1.2, .dur = 0.20, .pal = .spectral, .k = 1.08 },
             },
             .release = .{},
-            .field = .{ .tex = "monsoon_curtain", .shell_kind = null, .ground_tex = "monsoon_rim", .ground_a = 0.24, .h = 3.2, .spin = 0.35, .scroll = .{ 0.8, 0.35 }, .mscale = 1.5, .ink = false, .toon = false, .distort = true, .pal = .spectral, .pal2 = .aqua, .ground_pal = .spectral, .perimeter_ring = true, .ring_w = 0.085, .ring_a = 0.90, .ring_pal = .spectral, .center_shell = .pillar, .center_r = 0.62, .center_h = 4.0, .center_tex = "monsoon_curtain", .emit_tex = "monsoon_sparkle", .emit_pal = .venom, .emit_size = 0.22 },
+            .field = .{ .tex = "monsoon_curtain", .shell_kind = null, .ground_tex = "monsoon_rim", .ground_a = 0.24, .h = 3.2, .spin = 0.35, .scroll = .{ 0.8, 0.35 }, .mscale = 1.5, .ink = false, .toon = false, .distort = true, .pal = .spectral, .pal2 = .frost, .ground_pal = .spectral, .perimeter_ring = true, .ring_w = 0.085, .ring_a = 0.90, .ring_pal = .spectral, .center_shell = .pillar, .center_r = 0.62, .center_h = 4.0, .center_tex = "monsoon_curtain", .emit_tex = "monsoon_sparkle", .emit_pal = .venom, .emit_size = 0.22 },
             .area = .{
                 .{ .what = .shock, .r = 0.0, .r_mul = 1.0, .dur = 0.36, .pal = .spectral, .a = 0.72, .k = 1.12, .shake = 0.16 },
-                .{ .what = .shell, .at = 0.01, .shell_kind = .ring_band, .pt = .ground, .up = 0.30, .r = 0.0, .r_mul = 0.96, .h = 0.52, .dur = 0.36, .tex = "monsoon_rim", .pal = .spectral, .pal2 = .aqua, .a = 0.65, .k = 1.10, .ink = false, .toon = false, .spin = 1.4 },
+                .{ .what = .shell, .at = 0.01, .shell_kind = .ring_band, .pt = .ground, .up = 0.30, .r = 0.0, .r_mul = 0.96, .h = 0.52, .dur = 0.36, .tex = "monsoon_rim", .pal = .spectral, .pal2 = .frost, .a = 0.65, .k = 1.10, .ink = false, .toon = false, .spin = 1.4 },
                 .{ .what = .emit, .at = 0.02, .pk = .glow, .radial = true, .ring_r = 2.6, .count = 16, .jitter = 0.8, .speed = .{ 3.5, 7.5 }, .s0 = 0.22, .s1 = 0.08, .a = 0.76, .tex = "monsoon_sparkle", .pal = .venom, .pal2 = .spectral },
                 .{ .what = .light, .pt = .chest, .r = 7.5, .dur = 0.40, .pal = .spectral, .k = 1.10 },
             },

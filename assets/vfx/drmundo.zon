@@ -1,6 +1,6 @@
 .{
-    .primary = .violet,
-    .accent = .venom,
+    .primary = .amethyst,
+    .accent = .emerald,
     .textures = .{
         .{ .name = "mundo_cleaver", .toon = true, .layers = .{
             .{ .prim = .{ .crescent = .{ .span = 1.42, .radius = 0.86, .thick = 0.36, .lead = 0.72, .teeth = 0.36, .fibres = 12 } } },
@@ -59,48 +59,48 @@
     .signature = .{},
     .live_vfx = .{
         // Q 40% slow mark: lingering purple chem mist + dripping magenta droplets on struck target
-        .{ .on_marked_enemies = true, .when_buff = .slow, .mark_val = 0.40, .pt = .chest, .r = 0.85, .pal = .magenta, .pal2 = .violet, .k = 1.12, .a = 0.62, .add = 0, .emit_pk = .smoke, .emit_rate = 16, .emit_size = 0.28, .emit_speed = 0.55, .emit_spread = 0.9, .emit_up = 0.6, .emit_life = .{ 0.30, 0.52 }, .tex = "chem_fumes" },
+        .{ .on_marked_enemies = true, .when_buff = .slow, .mark_val = 0.40, .pt = .chest, .r = 0.85, .pal = .magenta, .pal2 = .amethyst, .k = 1.12, .a = 0.62, .add = 0, .emit_pk = .smoke, .emit_rate = 16, .emit_size = 0.28, .emit_speed = 0.55, .emit_spread = 0.9, .emit_up = 0.6, .emit_life = .{ 0.30, 0.52 }, .tex = "chem_fumes" },
         .{ .on_marked_enemies = true, .when_buff = .slow, .mark_val = 0.40, .pt = .chest, .up = 0.15, .r = 0.72, .pal = .magenta, .pal2 = .rose, .k = 1.24, .a = 0.88, .emit_pk = .glow, .emit_rate = 16, .emit_size = 0.11, .emit_speed = 1.1, .emit_up = 0.4, .emit_grav = 3.8, .emit_life = .{ 0.20, 0.38 } },
         // W active chest defibrillator spark + crackling violet-ice sparks on Mundo
         .{ .when_dyn_f_pos = 2, .pt = .chest, .fwd = 0.24, .up = 0.10, .r = 0.24, .pal = .ice, .pal2 = .moon, .k = 1.15, .a = 0.78, .spin = 4.5, .tex = "zap_core" },
-        .{ .when_dyn_f_pos = 2, .pt = .chest, .up = 0.18, .r = 0.70, .pal = .violet, .pal2 = .ice, .k = 1.16, .a = 0.86, .emit_pk = .spark, .emit_rate = 18, .emit_size = 0.10, .emit_speed = 2.8, .emit_spread = 1.6, .emit_life = .{ 0.08, 0.16 }, .body_glow = 0.14 },
+        .{ .when_dyn_f_pos = 2, .pt = .chest, .up = 0.18, .r = 0.70, .pal = .amethyst, .pal2 = .ice, .k = 1.16, .a = 0.86, .emit_pk = .spark, .emit_rate = 18, .emit_size = 0.10, .emit_speed = 2.8, .emit_spread = 1.6, .emit_life = .{ 0.08, 0.16 }, .body_glow = 0.14 },
         // E empowered fists: crackling violet-magenta & crimson sparks on weapon & off-hand
         .{ .when_dyn_f_pos = 5, .pt = .grip, .r = 0.26, .pal = .magenta, .pal2 = .blood, .k = 1.22, .a = 0.90, .emit_pk = .spark, .emit_rate = 20, .emit_size = 0.10, .emit_speed = 1.8, .emit_up = 0.6, .emit_life = .{ 0.10, 0.18 }, .body_glow = 0.18 },
-        .{ .when_dyn_f_pos = 5, .pt = .off_grip, .r = 0.24, .pal = .violet, .pal2 = .magenta, .k = 1.20, .a = 0.88, .emit_pk = .spark, .emit_rate = 16, .emit_size = 0.09, .emit_speed = 1.6, .emit_up = 0.6, .emit_life = .{ 0.10, 0.18 } },
+        .{ .when_dyn_f_pos = 5, .pt = .off_grip, .r = 0.24, .pal = .amethyst, .pal2 = .magenta, .k = 1.20, .a = 0.88, .emit_pk = .spark, .emit_rate = 16, .emit_size = 0.09, .emit_speed = 1.6, .emit_up = 0.6, .emit_life = .{ 0.10, 0.18 } },
         // R Maximum Dosage (10s): body grows larger, soft green chem aura + rising chem steam & dripping droplets
-        .{ .when_dyn_f_pos = 6, .pt = .ground, .decal_kind = .glow, .r = 1.32, .pal = .venom, .pal2 = .aqua, .k = 1.15, .a = 0.42, .body_scale = 1.24, .body_glow = 0.42 },
-        .{ .when_dyn_f_pos = 6, .pt = .ground, .shell_kind = .pillar, .r = 0.84, .h = 2.15, .pal = .venom, .pal2 = .aqua, .k = 1.08, .a = 0.20, .spin = 1.6, .ink = false, .toon = true, .tex = "vial_serum", .mask = "chem_mask" },
-        .{ .when_dyn_f_pos = 6, .pt = .chest, .up = 0.42, .r = 0.92, .pal = .venom, .pal2 = .aqua, .k = 1.16, .a = 0.78, .add = 0, .emit_pk = .smoke, .emit_rate = 26, .emit_size = 0.44, .emit_speed = 0.85, .emit_spread = 0.75, .emit_up = 2.6, .emit_life = .{ 0.42, 0.82 }, .tex = "chem_fumes" },
-        .{ .when_dyn_f_pos = 6, .pt = .chest, .up = 0.28, .r = 0.92, .pal = .venom, .pal2 = .moon, .k = 1.28, .a = 0.88, .emit_pk = .glow, .emit_rate = 18, .emit_size = 0.13, .emit_speed = 1.5, .emit_spread = 1.4, .emit_up = 1.6, .emit_grav = 4.6, .emit_life = .{ 0.24, 0.48 } },
+        .{ .when_dyn_f_pos = 6, .pt = .ground, .decal_kind = .glow, .r = 1.32, .pal = .emerald, .pal2 = .aqua, .k = 1.15, .a = 0.42, .body_scale = 1.24, .body_glow = 0.42 },
+        .{ .when_dyn_f_pos = 6, .pt = .ground, .shell_kind = .pillar, .r = 0.84, .h = 2.15, .pal = .emerald, .pal2 = .aqua, .k = 1.08, .a = 0.20, .spin = 1.6, .ink = false, .toon = true, .tex = "vial_serum", .mask = "chem_mask" },
+        .{ .when_dyn_f_pos = 6, .pt = .chest, .up = 0.42, .r = 0.92, .pal = .emerald, .pal2 = .aqua, .k = 1.16, .a = 0.78, .add = 0, .emit_pk = .smoke, .emit_rate = 26, .emit_size = 0.44, .emit_speed = 0.85, .emit_spread = 0.75, .emit_up = 2.6, .emit_life = .{ 0.42, 0.82 }, .tex = "chem_fumes" },
+        .{ .when_dyn_f_pos = 6, .pt = .chest, .up = 0.28, .r = 0.92, .pal = .emerald, .pal2 = .moon, .k = 1.28, .a = 0.88, .emit_pk = .glow, .emit_rate = 18, .emit_size = 0.13, .emit_speed = 1.5, .emit_spread = 1.4, .emit_up = 1.6, .emit_grav = 4.6, .emit_life = .{ 0.24, 0.48 } },
     },
     .skills = .{
         // Q: 病毒毒素 (Infected Bonesaw) — 3D tumbling cleaver + magenta motion trail -> orange-magenta splatter + droplet spray; slot 0 field for passive chem canister
         .{
             .cast = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.30, .dur = 0.22, .tex = "mundo_cleaver", .pal = .magenta, .pal2 = .violet, .k = 1.12, .a = 0.76, .toon = true },
+                .{ .what = .sprite, .pt = .grip, .r = 0.30, .dur = 0.22, .tex = "mundo_cleaver", .pal = .magenta, .pal2 = .amethyst, .k = 1.12, .a = 0.76, .toon = true },
             },
             .release = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.28, .dur = 0.08, .pal = .magenta, .k = 1.12 },
-                .{ .what = .emit, .at = 0.01, .pk = .spark, .pt = .grip, .count = 5, .fwd = 0.6, .speed = .{ 2.2, 4.4 }, .jitter = 0.20, .s0 = 0.10, .s1 = 0.03, .stretch = 0.05, .pal = .magenta, .pal2 = .violet, .k = 1.16, .a = 0.84 },
+                .{ .what = .emit, .at = 0.01, .pk = .spark, .pt = .grip, .count = 5, .fwd = 0.6, .speed = .{ 2.2, 4.4 }, .jitter = 0.20, .s0 = 0.10, .s1 = 0.03, .stretch = 0.05, .pal = .magenta, .pal2 = .amethyst, .k = 1.16, .a = 0.84 },
             },
             .proj = .{ .prop_asset = .axe, .prop_scale = 1.48, .prop_tumble = true, .fly_h = 0.92, .tex = "mundo_cleaver", .r = 0.46, .spin = 18.0, .col = .a, .k = 1.45, .a = 0.96, .trail_w = 0.28, .trail_l = 1.75, .trail_pal = .magenta, .emit_pk = .spark, .emit_count = 1, .emit_size = 0.09 },
-            .field = .{ .tex = "vial_serum", .shell_kind = null, .center_prop = .barrel, .center_prop_scale = 0.55, .center_prop_bob = 0.10, .prop_tint_pal = .venom, .perimeter_ring = true, .ring_pal = .venom, .ring_w = 0.08, .ground_tex = "dosage_surge", .ground_pal = .venom, .ground_a = 0.18, .respect_radius = true },
+            .field = .{ .tex = "vial_serum", .shell_kind = null, .center_prop = .barrel, .center_prop_scale = 0.55, .center_prop_bob = 0.10, .prop_tint_pal = .venom, .perimeter_ring = true, .ring_pal = .emerald, .ring_w = 0.08, .ground_tex = "dosage_surge", .ground_pal = .emerald, .ground_a = 0.18, .respect_radius = true },
             .on_hit = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.82, .dur = 0.10, .pal = .ember, .k = 1.32 },
                 .{ .what = .sprite, .at = 0.01, .pt = .chest, .r = 0.92, .dur = 0.22, .tex = "cleaver_splat", .pal = .magenta, .pal2 = .rose, .k = 1.24, .a = 0.92, .toon = true, .ramp = .strike },
                 .{ .what = .emit, .at = 0.02, .pk = .sliver, .radial = true, .pt = .chest, .count = 12, .speed = .{ 2.8, 5.8 }, .up_vel = 2.0, .grav = 7.2, .s0 = 0.14, .s1 = 0.04, .stretch = 0.05, .pal = .magenta, .pal2 = .blood, .k = 1.22, .a = 0.90 },
-                .{ .what = .emit, .at = 0.03, .pk = .smoke, .pt = .chest, .count = 4, .speed = .{ 0.6, 1.4 }, .up_vel = 1.0, .s0 = 0.22, .s1 = 0.42, .add = 0, .tex = "chem_fumes", .pal = .violet, .pal2 = .magenta, .k = 1.05, .a = 0.64 },
+                .{ .what = .emit, .at = 0.03, .pk = .smoke, .pt = .chest, .count = 4, .speed = .{ 0.6, 1.4 }, .up_vel = 1.0, .s0 = 0.22, .s1 = 0.42, .add = 0, .tex = "chem_fumes", .pal = .amethyst, .pal2 = .magenta, .k = 1.05, .a = 0.64 },
             },
         },
         // W: 心脏电击器 (Heart Zapper) — wispy purple-violet electric field (3.25m) + crisp magenta detonation wave
         .{
             .cast = .{
-                .{ .what = .shock, .r = 0, .r_mul = 1.0, .dur = 0.22, .pal = .violet, .k = 1.16, .a = 0.62 },
+                .{ .what = .shock, .r = 0, .r_mul = 1.0, .dur = 0.22, .pal = .amethyst, .k = 1.16, .a = 0.62 },
                 .{ .what = .flash, .pt = .chest, .r = 0.52, .dur = 0.14, .pal = .ice, .k = 1.20 },
-                .{ .what = .light, .pt = .chest, .r = 4.4, .dur = 0.22, .pal = .violet, .k = 1.16 },
+                .{ .what = .light, .pt = .chest, .r = 4.4, .dur = 0.22, .pal = .amethyst, .k = 1.16 },
             },
             .release = .{},
-            .field = .{ .tex = "zap_dome", .mask = "chem_mask", .shell_kind = .ring_band, .h = 0.50, .spin = 2.4, .scroll = .{ 1.5, 0.3 }, .mscale = 1.8, .ink = false, .toon = true, .distort = true, .pal = .violet, .pal2 = .magenta, .wall_a = 0.16, .ground_tex = "", .ground_a = 0.0, .ink_ground = false, .perimeter_ring = true, .ring_w = 0.036, .ring_a = 0.44, .ring_pal = .violet, .orbit_emit = false, .respect_radius = true },
+            .field = .{ .tex = "zap_dome", .mask = "chem_mask", .shell_kind = .ring_band, .h = 0.50, .spin = 2.4, .scroll = .{ 1.5, 0.3 }, .mscale = 1.8, .ink = false, .toon = true, .distort = true, .pal = .amethyst, .pal2 = .magenta, .wall_a = 0.16, .ground_tex = "", .ground_a = 0.0, .ink_ground = false, .perimeter_ring = true, .ring_w = 0.036, .ring_a = 0.44, .ring_pal = .amethyst, .orbit_emit = false, .respect_radius = true },
             .area = .{
                 .{ .what = .shock, .r = 0, .r_mul = 1.0, .dur = 0.26, .pal = .magenta, .k = 1.28, .a = 0.88, .shake = 0.24 },
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 0, .r_mul = 0.98, .h = 0.46, .dur = 0.26, .tex = "zap_pulse", .mask = "chem_mask", .pal = .magenta, .pal2 = .ice, .k = 1.24, .a = 0.76, .ink = false, .toon = true, .spin = 3.0, .s0 = 0.35, .ramp = .strike },
@@ -109,7 +109,7 @@
                 .{ .what = .light, .pt = .chest, .r = 5.2, .dur = 0.24, .pal = .magenta, .k = 1.24 },
             },
             .on_hit = .{
-                .{ .what = .sprite, .pt = .chest, .r = 0.42, .dur = 0.12, .tex = "chem_zap", .pal = .violet, .pal2 = .ice, .k = 1.12, .a = 0.78, .toon = true },
+                .{ .what = .sprite, .pt = .chest, .r = 0.42, .dur = 0.12, .tex = "chem_zap", .pal = .amethyst, .pal2 = .ice, .k = 1.12, .a = 0.78, .toon = true },
             },
         },
         // E: 钝器创伤 (Blunt Force Trauma) — golden-white heavy smash + directional wake + physical swatted victim mesh
@@ -135,13 +135,13 @@
         // R: 最大剂量 (Maximum Dosage) — crisp green chem-flare + translucent bubble surge -> embodied growth + rising chem vapor
         .{
             .cast = .{
-                .{ .what = .flash, .pt = .chest, .r = 1.45, .dur = 0.20, .pal = .venom, .k = 1.38 },
-                .{ .what = .sprite, .pt = .chest, .r = 1.65, .dur = 0.22, .tex = "dosage_surge", .pal = .moon, .pal2 = .venom, .k = 1.32, .a = 0.88, .toon = true, .ramp = .strike },
-                .{ .what = .shell, .shell_kind = .sphere, .pt = .chest, .r = 1.35, .h = 1.35, .dur = 0.36, .tex = "vial_serum", .pal = .venom, .pal2 = .aqua, .k = 1.18, .a = 0.54, .ink = true, .toon = true, .spin = 1.6, .s0 = 0.40, .rim = 1.8 },
-                .{ .what = .shock, .r = 1.85, .dur = 0.26, .pal = .venom, .k = 1.16, .a = 0.72, .shake = 0.20 },
-                .{ .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .pt = .chest, .count = 16, .r = 0.85, .speed = .{ 1.5, 3.6 }, .up_vel = 2.8, .jitter = 0.45, .s0 = 0.34, .s1 = 0.60, .add = 0, .tex = "chem_fumes", .pal = .venom, .pal2 = .aqua, .k = 1.12, .a = 0.76, .ramp = .smoke },
-                .{ .what = .emit, .at = 0.02, .pk = .glow, .radial = true, .pt = .chest, .count = 14, .speed = .{ 2.2, 4.8 }, .up_vel = 2.6, .grav = 4.6, .s0 = 0.14, .s1 = 0.04, .pal = .venom, .pal2 = .moon, .k = 1.26, .a = 0.90 },
-                .{ .what = .light, .pt = .chest, .r = 5.6, .dur = 0.32, .pal = .venom, .k = 1.24 },
+                .{ .what = .flash, .pt = .chest, .r = 1.45, .dur = 0.20, .pal = .emerald, .k = 1.38 },
+                .{ .what = .sprite, .pt = .chest, .r = 1.65, .dur = 0.22, .tex = "dosage_surge", .pal = .moon, .pal2 = .emerald, .k = 1.32, .a = 0.88, .toon = true, .ramp = .strike },
+                .{ .what = .shell, .shell_kind = .sphere, .pt = .chest, .r = 1.35, .h = 1.35, .dur = 0.36, .tex = "vial_serum", .pal = .emerald, .pal2 = .aqua, .k = 1.18, .a = 0.54, .ink = true, .toon = true, .spin = 1.6, .s0 = 0.40, .rim = 1.8 },
+                .{ .what = .shock, .r = 1.85, .dur = 0.26, .pal = .emerald, .k = 1.16, .a = 0.72, .shake = 0.20 },
+                .{ .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .pt = .chest, .count = 16, .r = 0.85, .speed = .{ 1.5, 3.6 }, .up_vel = 2.8, .jitter = 0.45, .s0 = 0.34, .s1 = 0.60, .add = 0, .tex = "chem_fumes", .pal = .emerald, .pal2 = .aqua, .k = 1.12, .a = 0.76, .ramp = .smoke },
+                .{ .what = .emit, .at = 0.02, .pk = .glow, .radial = true, .pt = .chest, .count = 14, .speed = .{ 2.2, 4.8 }, .up_vel = 2.6, .grav = 4.6, .s0 = 0.14, .s1 = 0.04, .pal = .emerald, .pal2 = .moon, .k = 1.26, .a = 0.90 },
+                .{ .what = .light, .pt = .chest, .r = 5.6, .dur = 0.32, .pal = .emerald, .k = 1.24 },
             },
             .release = .{},
         },

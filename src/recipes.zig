@@ -5,6 +5,7 @@ const game = @import("sim/game.zig");
 const state = @import("view_state.zig");
 const Builder = @import("gfx/builder.zig").Builder;
 const anim = @import("anim.zig");
+const hero_anim = @import("hero_anim.zig");
 const vfx = @import("vfx.zig");
 const zon_play = @import("vfx_zon_play.zig");
 const style = @import("style.zig");
@@ -59,7 +60,12 @@ pub fn event(v: *Vfx, g: *Game, ev: game.Event) void {
             8 => fx_soot.cast(v, g, c),
             9 => fx_storm.cast(v, g, c),
             10 => fx_brawl.cast(v, g, c),
-            else => if (!zon_play.cast(v, g, kindOf(g, c.src), c)) v.anims.get(c.src).play(anim.clips(kindOf(g, c.src)).casts[c.slot]),
+            else => if (!zon_play.cast(v, g, kindOf(g, c.src), c)) {
+                const hk = kindOf(g, c.src);
+                const clip = hero_anim.castClip(hk, c.slot);
+                const wu = if (c.slot < 4) data.hero(hk).abilities[c.slot].windup else 0;
+                v.anims.get(c.src).playTimed(clip, hero_anim.clipRateFor(clip, wu));
+            },
         },
         .release => |c| switch (@intFromEnum(kindOf(g, c.src))) {
             0 => warden.release(v, g, c),

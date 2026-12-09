@@ -1,6 +1,6 @@
 .{
-    .primary = .ice,
-    .accent = .mist,
+    .primary = .sky,
+    .accent = .silver,
     .dash_afterimage = false,
     .textures = .{
         .{ .name = "wind_blade", .layers = .{
@@ -68,12 +68,12 @@
         // E Sweeping Blade: forward wind sheath while dashing (no solid grey clone trail)
         .{ .when_dashing = true, .pt = .chest, .shell_kind = .blade, .r = 1.15, .h = 0.42, .half = 1.05, .spin = 0, .tex = "wind_blade", .mask = "wind_mask", .distort = true, .col = .a, .col2 = .c, .k = 1.16, .a = 0.84 },
         // E Sweeping Blade: subtle per-target cooldown ring around dashed enemies
-        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 22.0, .pt = .ground, .decal_kind = .ring, .r = 0.96, .h = 0.045, .col = .a, .pal = .ice, .k = 0.92, .a = 0.52 },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 22.0, .pt = .ground, .decal_kind = .ring, .r = 0.96, .h = 0.045, .col = .a, .pal = .sky, .k = 0.92, .a = 0.52 },
         // R Last Breath: suspend Yasuo in mid-air alongside knocked-up targets
         .{ .when_dyn_f_pos = 10, .pt = .chest, .surf_y = 1.65, .body_glow = 0.55, .afterimage_col = .a, .col = .a, .a = 0.0, .r = 0.1 },
         // R Post-Ult Armor Pen: glowing cyan sword aura at grip
-        .{ .when_dyn_f_pos = 2, .pt = .grip, .tex = "blade_aura", .r = 0.44, .spin = 2.4, .col = .c, .pal = .ice, .col2 = .a, .k = 1.30, .a = 0.82, .body_glow = 0.35, .toon = true },
-        .{ .when_dyn_f_pos = 2, .pt = .grip, .tex = "wind_splinters", .r = 0.25, .emit_pk = .spark, .emit_rate = 12, .emit_size = 0.10, .emit_speed = 1.1, .emit_up = 0.8, .col = .c, .pal = .ice, .k = 1.25, .a = 0.85 },
+        .{ .when_dyn_f_pos = 2, .pt = .grip, .tex = "blade_aura", .r = 0.44, .spin = 2.4, .col = .c, .pal = .sky, .col2 = .a, .k = 1.30, .a = 0.82, .body_glow = 0.35, .toon = true },
+        .{ .when_dyn_f_pos = 2, .pt = .grip, .tex = "wind_splinters", .r = 0.25, .emit_pk = .spark, .emit_rate = 12, .emit_size = 0.10, .emit_speed = 1.1, .emit_up = 0.8, .col = .c, .pal = .sky, .k = 1.25, .a = 0.85 },
     },
     .skills = .{
         // Q: 斩钢闪 (Steel Tempest) — Q1/Q2 linear thrust (v0), Q3 tornado (v1), E-Q spin (v2), E-Q3 tornado spin (v3)
@@ -124,7 +124,7 @@
                 .{ .what = .emit, .pk = .smoke, .radial = true, .count = 10, .speed = .{ 1.2, 2.8 }, .up_vel = 2.2, .s0 = 0.28, .s1 = 0.56, .add = 0, .tex = "gust_dust", .col = .c, .col2 = .b, .a = 0.58, .k = 0.98, .ramp = .smoke },
                 .{ .what = .light, .pt = .ground, .up = 1.2, .r = 4.5, .dur = 0.35, .col = .b, .k = 1.05 },
             },
-            .field = .{ .tex = "wall_veil", .shell_kind = .curtain, .h = 3.0, .spin = 0.15, .scroll = .{ 0.16, 1.65 }, .mscale = 1.8, .distort = true, .col = .c, .col2 = .b, .k = 1.14, .wall_a = 0.86, .ink_ground = false, .suppress_segment_ground = true, .emit_tex = "gust_dust", .emit_col = .b, .emit_pal = .mist, .emit_add = 0.0, .emit_size = 0.26 },
+            .field = .{ .tex = "wall_veil", .shell_kind = .curtain, .h = 3.0, .spin = 0.15, .scroll = .{ 0.16, 1.65 }, .mscale = 1.8, .distort = true, .col = .c, .col2 = .b, .k = 1.14, .wall_a = 0.86, .ink_ground = false, .suppress_segment_ground = true, .emit_tex = "gust_dust", .emit_col = .b, .emit_pal = .silver, .emit_add = 0.0, .emit_size = 0.26 },
         },
         // E: 踏前斩 (Sweeping Blade) — swift cyan wind dash, path wake, and subtle per-target cooldown ring
         .{

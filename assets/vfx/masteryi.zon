@@ -1,6 +1,6 @@
 .{
-    .primary = .gold,
-    .accent = .spectral,
+    .primary = .emerald,
+    .accent = .amber,
     .textures = .{
         .{ .name = "wuju_slash", .toon = true, .layers = .{
             .{ .prim = .{ .crescent = .{ .span = 1.40, .radius = 0.90, .thick = 0.26, .lead = 0.78, .fibres = 20, .hollow = 0.42 } } },
@@ -65,15 +65,15 @@
         .{ .when_dyn_f_pos = 0, .hide_body = true },
         // W Meditate: tall emerald-gold vertical light shaft + rising healing motes
         .{ .when_dyn_f_pos = 1, .pt = .ground, .shell_kind = .pillar, .tex = "meditate_lotus", .r = 0.36, .h = 2.60, .spin = -2.0, .pal = .venom, .pal2 = .moon, .k = 1.22, .a = 0.42, .ink = false, .toon = false },
-        .{ .when_dyn_f_pos = 1, .pt = .ground, .up = 0.28, .tex = "wuju_mist", .r = 0.95, .pal = .spectral, .pal2 = .venom, .k = 1.25, .a = 0.84, .emit_pk = .glow, .emit_rate = 24, .emit_size = 0.18, .emit_speed = 0.55, .emit_up = 2.4, .emit_life = .{ 0.45, 0.85 }, .body_glow = 0.25 },
+        .{ .when_dyn_f_pos = 1, .pt = .ground, .up = 0.28, .tex = "wuju_mist", .r = 0.95, .pal = .amber, .pal2 = .venom, .k = 1.25, .a = 0.84, .emit_pk = .glow, .emit_rate = 24, .emit_size = 0.18, .emit_speed = 0.55, .emit_up = 2.4, .emit_life = .{ 0.45, 0.85 }, .body_glow = 0.25 },
         // E Wuju Style active (5s): fiery amber-gold glow & sparks along blade tip + crisp cyan hilt glint
-        .{ .when_dyn_f_pos = 3, .pt = .weapon_tip, .tex = "blade_splinter", .r = 0.22, .pal = .ember, .pal2 = .gold, .k = 1.38, .a = 0.90, .emit_pk = .spark, .emit_rate = 22, .emit_size = 0.12, .emit_speed = 1.6, .emit_up = 0.9, .emit_spread = 0.9, .emit_life = .{ 0.14, 0.26 } },
-        .{ .when_dyn_f_pos = 3, .pt = .weapon_tip, .tex = "alpha_orb", .r = 0.26, .pal = .ember, .pal2 = .gold, .k = 1.32, .a = 0.68 },
-        .{ .when_dyn_f_pos = 3, .pt = .grip, .tex = "alpha_orb", .r = 0.22, .pal = .ember, .pal2 = .gold, .k = 1.25, .a = 0.60, .body_glow = 0.18 },
+        .{ .when_dyn_f_pos = 3, .pt = .weapon_tip, .tex = "blade_splinter", .r = 0.22, .pal = .ember, .pal2 = .emerald, .k = 1.38, .a = 0.90, .emit_pk = .spark, .emit_rate = 22, .emit_size = 0.12, .emit_speed = 1.6, .emit_up = 0.9, .emit_spread = 0.9, .emit_life = .{ 0.14, 0.26 } },
+        .{ .when_dyn_f_pos = 3, .pt = .weapon_tip, .tex = "alpha_orb", .r = 0.26, .pal = .ember, .pal2 = .emerald, .k = 1.32, .a = 0.68 },
+        .{ .when_dyn_f_pos = 3, .pt = .grip, .tex = "alpha_orb", .r = 0.22, .pal = .ember, .pal2 = .emerald, .k = 1.25, .a = 0.60, .body_glow = 0.18 },
         .{ .when_dyn_f_pos = 3, .pt = .grip, .tex = "seven_lens", .r = 0.18, .spin = 2.0, .pal = .ice, .pal2 = .moon, .k = 1.32, .a = 0.86 },
         // R Highlander active (7s+): crisp golden speed-line needles streaming backward + body glow
-        .{ .when_dyn_f_pos = 4, .pt = .chest, .up = 0.12, .rot_rel = 3.14159, .tex = "highlander_streak", .r = 0.72, .pal = .gold, .pal2 = .moon, .k = 1.45, .a = 0.95, .emit_pk = .spark, .emit_rate = 44, .emit_size = 0.32, .emit_speed = 5.6, .emit_spread = 0.20, .emit_stretch = 0.14, .emit_up = 0.04, .emit_life = .{ 0.18, 0.30 }, .body_glow = 0.55 },
-        .{ .when_dyn_f_pos = 4, .pt = .ground, .up = 0.35, .rot_rel = 3.14159, .tex = "wuju_mist", .r = 0.75, .pal = .gold, .col2 = .c, .k = 1.22, .a = 0.54, .emit_pk = .glow, .emit_rate = 16, .emit_size = 0.22, .emit_speed = 2.8, .emit_spread = 0.35, .emit_life = .{ 0.20, 0.36 } },
+        .{ .when_dyn_f_pos = 4, .pt = .chest, .up = 0.12, .rot_rel = 3.14159, .tex = "highlander_streak", .r = 0.72, .pal = .emerald, .pal2 = .moon, .k = 1.45, .a = 0.95, .emit_pk = .spark, .emit_rate = 44, .emit_size = 0.32, .emit_speed = 5.6, .emit_spread = 0.20, .emit_stretch = 0.14, .emit_up = 0.04, .emit_life = .{ 0.18, 0.30 }, .body_glow = 0.55 },
+        .{ .when_dyn_f_pos = 4, .pt = .ground, .up = 0.35, .rot_rel = 3.14159, .tex = "wuju_mist", .r = 0.75, .pal = .emerald, .col2 = .c, .k = 1.22, .a = 0.54, .emit_pk = .glow, .emit_rate = 16, .emit_size = 0.22, .emit_speed = 2.8, .emit_spread = 0.35, .emit_life = .{ 0.20, 0.36 } },
     },
     .skills = .{
         // Q: 阿尔法突袭 (Alpha Strike) — origin gold ring -> 4 golden dash streaks & target shimmer orbs/slashes -> reappear cross slash
@@ -108,14 +108,14 @@
         // W: 冥想 (Meditate) — 4s wispy translucent emerald dome + delicate rotating ground rune + vertical beam + rising motes
         .{
             .cast = .{
-                .{ .what = .flash, .pt = .ground, .up = 0.45, .r = 0.58, .dur = 0.14, .pal = .spectral, .k = 1.15, .a = 0.78 },
+                .{ .what = .flash, .pt = .ground, .up = 0.45, .r = 0.58, .dur = 0.14, .pal = .amber, .k = 1.15, .a = 0.78 },
             },
             .release = .{
-                .{ .what = .ripple, .r = 1.35, .dur = 0.40, .pal = .spectral, .k = 1.10, .a = 0.72 },
+                .{ .what = .ripple, .r = 1.35, .dur = 0.40, .pal = .amber, .k = 1.10, .a = 0.72 },
                 .{ .what = .motes, .pt = .ground, .count = 10, .r = 0.95, .up_vel = 2.4, .pal = .venom, .k = 1.18 },
-                .{ .what = .light, .pt = .chest, .r = 4.2, .dur = 0.45, .pal = .spectral, .k = 1.15 },
+                .{ .what = .light, .pt = .chest, .r = 4.2, .dur = 0.45, .pal = .amber, .k = 1.15 },
             },
-            .field = .{ .tex = "meditate_lotus", .mask = "wuju_flow", .shell_kind = .dome, .wall_a = 0.44, .ground_tex = "meditate_ring", .ground_pal = .spectral, .ground_a = 0.36, .ground_add = 0.45, .h = 1.95, .spin = 0.85, .scroll = .{ 0.45, 0.35 }, .mscale = 1.6, .ink = false, .toon = false, .distort = true, .pal = .spectral, .pal2 = .venom, .k = 1.05, .ink_ground = false, .perimeter_ring = true, .ring_pal = .spectral, .ring_w = 0.045, .ring_a = 0.58, .emit_tex = "wuju_mist", .emit_pal = .venom, .emit_size = 0.20 },
+            .field = .{ .tex = "meditate_lotus", .mask = "wuju_flow", .shell_kind = .dome, .wall_a = 0.44, .ground_tex = "meditate_ring", .ground_pal = .amber, .ground_a = 0.36, .ground_add = 0.45, .h = 1.95, .spin = 0.85, .scroll = .{ 0.45, 0.35 }, .mscale = 1.6, .ink = false, .toon = false, .distort = true, .pal = .amber, .pal2 = .venom, .k = 1.05, .ink_ground = false, .perimeter_ring = true, .ring_pal = .amber, .ring_w = 0.045, .ring_a = 0.58, .emit_tex = "wuju_mist", .emit_pal = .venom, .emit_size = 0.20 },
         },
         // E: 无双重伤 (Wuju Style) — amber-gold blade tip ignition + cyan hilt glint -> crisp cyan/gold slash arcs
         .{
@@ -128,14 +128,14 @@
             .area = .{
                 // Variant 0: E active attack — clean sweeping cyan-white & gold crescent arc
                 .{ .when_variant = 0, .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.68, .h = 0.38, .half = 1.20, .tilt = 0.16, .dur = 0.18, .tex = "wuju_arc", .ink = false, .toon = true, .pal = .ice, .pal2 = .moon, .k = 1.28, .a = 0.90, .ramp = .strike },
-                .{ .when_variant = 0, .what = .shell, .at = 0.01, .shell_kind = .blade, .pt = .chest, .r = 1.56, .h = 0.28, .half = 1.12, .tilt = 0.10, .dur = 0.18, .tex = "wuju_arc", .ink = false, .toon = true, .pal = .gold, .pal2 = .ember, .k = 1.18, .a = 0.72, .ramp = .strike },
+                .{ .when_variant = 0, .what = .shell, .at = 0.01, .shell_kind = .blade, .pt = .chest, .r = 1.56, .h = 0.28, .half = 1.12, .tilt = 0.10, .dur = 0.18, .tex = "wuju_arc", .ink = false, .toon = true, .pal = .emerald, .pal2 = .ember, .k = 1.18, .a = 0.72, .ramp = .strike },
                 .{ .when_variant = 0, .what = .flecks, .pt = .chest, .fwd = 1.1, .count = 6, .speed = .{ 2.4, 5.0 }, .pal = .ember, .k = 1.22 },
                 // Variant 1: Passive Double Strike (no E) — golden twin slash arcs
                 .{ .when_variant = 1, .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.60, .h = 0.34, .half = 1.15, .tilt = 0.26, .dur = 0.18, .tex = "wuju_arc", .ink = false, .toon = true, .col = .a, .col2 = .c, .k = 1.22, .a = 0.86, .ramp = .strike },
                 .{ .when_variant = 1, .what = .shell, .at = 0.04, .shell_kind = .blade, .pt = .chest, .r = 1.55, .h = 0.30, .half = 1.15, .tilt = -0.26, .dur = 0.18, .tex = "wuju_arc", .ink = false, .toon = true, .col = .c, .col2 = .a, .k = 1.18, .a = 0.82, .ramp = .strike },
                 // Variant 2: Double Strike WITH E — intense cyan & gold twin arcs
                 .{ .when_variant = 2, .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.72, .h = 0.38, .half = 1.22, .tilt = 0.24, .dur = 0.20, .tex = "wuju_arc", .ink = false, .toon = true, .pal = .ice, .pal2 = .moon, .k = 1.32, .a = 0.92, .ramp = .strike },
-                .{ .when_variant = 2, .what = .shell, .at = 0.04, .shell_kind = .blade, .pt = .chest, .r = 1.64, .h = 0.32, .half = 1.18, .tilt = -0.24, .dur = 0.20, .tex = "wuju_arc", .ink = false, .toon = true, .pal = .gold, .pal2 = .ember, .k = 1.24, .a = 0.84, .ramp = .strike },
+                .{ .when_variant = 2, .what = .shell, .at = 0.04, .shell_kind = .blade, .pt = .chest, .r = 1.64, .h = 0.32, .half = 1.18, .tilt = -0.24, .dur = 0.20, .tex = "wuju_arc", .ink = false, .toon = true, .pal = .emerald, .pal2 = .ember, .k = 1.24, .a = 0.84, .ramp = .strike },
                 .{ .when_variant = 2, .what = .flecks, .at = 0.02, .pt = .chest, .fwd = 1.1, .count = 8, .speed = .{ 2.8, 5.8 }, .pal = .ice, .k = 1.26 },
             },
             .on_hit = .{

@@ -1,6 +1,6 @@
 .{
-    .primary = .flame,
-    .accent = .gold,
+    .primary = .orange_fire,
+    .accent = .amber,
     .textures = .{
         .{ .name = "flamespit", .tile_u = true, .toon = true, .layers = .{
             .{ .prim = .{ .swing = .{ .fibres = 14, .edge = 0.12, .reach = 0.90, .teeth = 0.35, .hollow = 0.12, .ragged = 0.45 } } },
@@ -65,7 +65,7 @@
         .{ .when_dyn_f_pos = 3, .pt = .grip, .fwd = 1.2, .up = 0.10, .r = 0.75, .tex = "slag_sparks", .col = .b, .col2 = .a, .k = 1.35, .a = 0.88, .toon = true, .emit_pk = .spark, .emit_rate = 26, .emit_size = 0.16, .emit_speed = 11.5, .emit_spread = 0.46, .emit_stretch = 0.05, .emit_up = 0.4, .emit_life = .{ 0.22, 0.42 } },
         // W Scrap Shield active: translucent teal-aqua bubble + 4 orbiting scrap cogs + twin rear thruster exhaust
         .{ .when_buff = .shield, .pt = .chest, .tex = "scrap_dome", .mask = "slag_licks", .shell_kind = .sphere, .r = 1.10, .h = 1.10, .spin = 1.8, .toon = false, .distort = true, .pal = .aqua, .pal2 = .ice, .k = 1.22, .a = 0.44 },
-        .{ .when_buff = .shield, .count_from_dyn_u = 4, .pt = .chest, .r = 1.16, .spin = 4.2, .emit_size = 0.22, .tex = "scrap_cog", .pal = .aqua, .pal2 = .gold, .k = 1.18, .a = 0.90, .toon = true },
+        .{ .when_buff = .shield, .count_from_dyn_u = 4, .pt = .chest, .r = 1.16, .spin = 4.2, .emit_size = 0.22, .tex = "scrap_cog", .pal = .aqua, .pal2 = .amber, .k = 1.18, .a = 0.90, .toon = true },
         .{ .when_dyn_f_pos = 11, .pt = .back_l, .fwd = -0.18, .r = 0.22, .tex = "slag_sparks", .col = .b, .col2 = .a, .k = 1.32, .a = 0.90, .toon = true, .emit_pk = .spark, .emit_rate = 24, .emit_size = 0.16, .emit_speed = 4.2, .emit_spread = 0.45, .emit_stretch = 0.05, .emit_up = 0.3, .emit_life = .{ 0.14, 0.24 } },
         .{ .when_dyn_f_pos = 11, .pt = .back_r, .fwd = -0.18, .r = 0.22, .tex = "slag_sparks", .col = .b, .col2 = .a, .k = 1.32, .a = 0.90, .toon = true, .emit_pk = .spark, .emit_rate = 24, .emit_size = 0.16, .emit_speed = 4.2, .emit_spread = 0.45, .emit_stretch = 0.05, .emit_up = 0.3, .emit_life = .{ 0.14, 0.24 } },
         .{ .when_dyn_f_pos = 11, .pt = .chest, .fwd = -0.50, .up = 0.12, .r = 0.35, .tex = "slag_smoke", .col = .d, .col2 = .a, .k = 0.82, .a = 0.70, .add = 0, .emit_pk = .smoke, .emit_rate = 20, .emit_size = 0.36, .emit_speed = 2.4, .emit_spread = 0.42, .emit_up = 1.0, .emit_life = .{ 0.26, 0.48 } },
@@ -101,7 +101,7 @@
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 1.45, .dur = 0.20, .pal = .sprout, .pal2 = .ice, .k = 1.38, .a = 0.92 },
                 .{ .what = .sprite, .pt = .chest, .r = 1.50, .dur = 0.22, .tex = "electro_arc", .pal = .aqua, .pal2 = .sprout, .k = 1.30, .a = 0.84, .toon = true },
-                .{ .what = .emit, .pk = .spark, .pt = .chest, .radial = true, .count = 14, .speed = .{ 2.6, 5.6 }, .up_vel = 1.6, .grav = 4.2, .s0 = 0.22, .s1 = 0.06, .tex = "scrap_splinter", .pal = .aqua, .pal2 = .gold, .a = 0.88, .k = 1.20 },
+                .{ .what = .emit, .pk = .spark, .pt = .chest, .radial = true, .count = 14, .speed = .{ 2.6, 5.6 }, .up_vel = 1.6, .grav = 4.2, .s0 = 0.22, .s1 = 0.06, .tex = "scrap_splinter", .pal = .aqua, .pal2 = .amber, .a = 0.88, .k = 1.20 },
                 .{ .what = .emit, .pk = .smoke, .pt = .chest, .fwd = -0.35, .count = 6, .speed = .{ 1.2, 2.6 }, .up_vel = 1.2, .s0 = 0.26, .s1 = 0.48, .add = 0, .tex = "slag_smoke", .col = .d, .a = 0.65 },
             },
             .release = .{},
@@ -119,15 +119,15 @@
             },
             .proj = .{ .tex = "harpoon_bolt", .mask = "slag_licks", .shell_kind = .flat_quad, .r = 0.80, .h = 0.24, .spin = 0, .ink = true, .toon = true, .distort = false, .pal = .ice, .pal2 = .moon, .k = 1.32, .a = 0.94, .trail_w = 0.22, .trail_l = 1.70, .emit_pk = .spark, .emit_tex = "slag_sparks" },
             .proj_variants = .{
-                .{ .tex = "harpoon_bolt", .mask = "slag_licks", .shell_kind = .flat_quad, .r = 0.92, .h = 0.28, .spin = 0, .ink = true, .toon = true, .distort = false, .pal = .ice, .pal2 = .gold, .k = 1.42, .a = 0.96, .trail_w = 0.28, .trail_l = 1.95, .emit_pk = .spark, .emit_tex = "slag_sparks" },
+                .{ .tex = "harpoon_bolt", .mask = "slag_licks", .shell_kind = .flat_quad, .r = 0.92, .h = 0.28, .spin = 0, .ink = true, .toon = true, .distort = false, .pal = .ice, .pal2 = .amber, .k = 1.42, .a = 0.96, .trail_w = 0.28, .trail_l = 1.95, .emit_pk = .spark, .emit_tex = "slag_sparks" },
             },
             .on_hit = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.92, .dur = 0.16, .pal = .ice, .col2 = .c, .k = 1.40, .a = 0.92 },
-                .{ .what = .sprite, .pt = .chest, .r = 1.05, .dur = 0.24, .tex = "electro_arc", .pal = .ice, .pal2 = .gold, .k = 1.30, .a = 0.90, .toon = true },
-                .{ .what = .shell, .at = 0.02, .shell_kind = .ring_band, .pt = .chest, .r = 0.76, .h = 0.28, .tilt = 0.32, .dur = 0.48, .tex = "electro_arc", .pal = .ice, .pal2 = .gold, .k = 1.26, .a = 0.86, .spin = 4.4, .toon = true },
-                .{ .what = .shell, .at = 0.03, .shell_kind = .ring_band, .pt = .chest, .r = 0.74, .h = 0.26, .tilt = -0.38, .rot_rel = 1.2, .dur = 0.48, .tex = "electro_arc", .pal = .gold, .pal2 = .ice, .k = 1.24, .a = 0.82, .spin = -4.0, .toon = true },
+                .{ .what = .sprite, .pt = .chest, .r = 1.05, .dur = 0.24, .tex = "electro_arc", .pal = .ice, .pal2 = .amber, .k = 1.30, .a = 0.90, .toon = true },
+                .{ .what = .shell, .at = 0.02, .shell_kind = .ring_band, .pt = .chest, .r = 0.76, .h = 0.28, .tilt = 0.32, .dur = 0.48, .tex = "electro_arc", .pal = .ice, .pal2 = .amber, .k = 1.26, .a = 0.86, .spin = 4.4, .toon = true },
+                .{ .what = .shell, .at = 0.03, .shell_kind = .ring_band, .pt = .chest, .r = 0.74, .h = 0.26, .tilt = -0.38, .rot_rel = 1.2, .dur = 0.48, .tex = "electro_arc", .pal = .amber, .pal2 = .ice, .k = 1.24, .a = 0.82, .spin = -4.0, .toon = true },
                 .{ .what = .bolt, .at = 0.02, .pt = .chest, .r = 1.35, .dur = 0.18, .tex = "slag_sparks", .pal = .ice, .k = 1.28 },
-                .{ .what = .emit, .at = 0.03, .pk = .spark, .pt = .chest, .radial = true, .count = 12, .speed = .{ 2.4, 5.4 }, .jitter = 0.35, .s0 = 0.18, .s1 = 0.06, .tex = "slag_sparks", .pal = .ice, .pal2 = .gold, .a = 0.88, .k = 1.22 },
+                .{ .what = .emit, .at = 0.03, .pk = .spark, .pt = .chest, .radial = true, .count = 12, .speed = .{ 2.4, 5.4 }, .jitter = 0.35, .s0 = 0.18, .s1 = 0.06, .tex = "slag_sparks", .pal = .ice, .pal2 = .amber, .a = 0.88, .k = 1.22 },
             },
         },
         // R: The Equalizer — shoulder pod rocket launch -> sky_drop barrage -> 5 crater spikes + dud rockets + team rect napalm zone

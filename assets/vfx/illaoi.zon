@@ -1,6 +1,6 @@
 .{
-    .primary = .aqua,
-    .accent = .gold,
+    .primary = .spectral,
+    .accent = .teal,
     .textures = .{
         .{ .name = "abyss_tentacle", .tile_u = true, .toon = true, .layers = .{
             .{ .prim = .{ .thorn_vine = .{ .vines = 3, .barbs = 7, .curl = 0.62, .thick = 0.075 } } },

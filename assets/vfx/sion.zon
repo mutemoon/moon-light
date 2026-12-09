@@ -1,6 +1,6 @@
 .{
-    .primary = .blood,
-    .accent = .ember,
+    .primary = .crimson,
+    .accent = .dark_red,
     .textures = .{
         .{ .name = "axe_cleave", .toon = true, .layers = .{
             .{ .prim = .{ .swing = .{ .fibres = 16, .edge = 0.14, .reach = 0.92, .teeth = 0.22, .hollow = 0.18, .ragged = 0.34 } } },

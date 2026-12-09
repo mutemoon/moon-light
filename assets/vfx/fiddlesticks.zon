@@ -1,6 +1,6 @@
 .{
-    .primary = .blood,
-    .accent = .ember,
+    .primary = .crimson,
+    .accent = .dark_red,
     .textures = .{
         .{ .name = "nightmare_grin", .layers = .{
             .{ .prim = .{ .nightmare_face = .{ .eye_w = 0.14, .eye_h = 0.09, .slant = 0.68, .mouth_w = 0.48, .teeth = 4 } } },
@@ -68,7 +68,7 @@
         .{ .on_marked_enemies = true, .when_buff = .fear, .pt = .head, .up = 0.20, .tex = "nightmare_grin", .r = 0.34, .pal = .ice, .pal2 = .aqua, .k = 1.38, .a = 0.98, .add = 1.0, .fixed_rot = 0.0, .toon = false },
         // W channel: pulsing dark-crimson soul siphon vortex at chest + warm amber soul wisps
         .{ .dyn_u_idx = 5, .dyn_u_val = 1, .dyn_u_ge = true, .pt = .chest, .fwd = 0.22, .tex = "harvest_pool", .shell_kind = .sphere, .r = 0.56, .spin = 3.4, .col = .a, .col2 = .d, .k = 1.05, .a = 0.88, .ink = true, .toon = true, .emit_pk = .smoke, .emit_rate = 14, .emit_size = 0.22, .emit_speed = 1.4, .add = 0.0, .body_glow = 0.55 },
-        .{ .dyn_u_idx = 5, .dyn_u_val = 1, .dyn_u_ge = true, .pt = .chest, .fwd = 0.22, .r = 0.52, .pal = .ember, .col2 = .a, .k = 1.20, .a = 0.80, .add = 1.0, .emit_pk = .glow, .emit_rate = 12, .emit_size = 0.12, .emit_speed = 1.2, .emit_up = 1.1 },
+        .{ .dyn_u_idx = 5, .dyn_u_val = 1, .dyn_u_ge = true, .pt = .chest, .fwd = 0.22, .r = 0.52, .pal = .dark_red, .col2 = .a, .k = 1.20, .a = 0.80, .add = 1.0, .emit_pk = .glow, .emit_rate = 12, .emit_size = 0.12, .emit_speed = 1.2, .emit_up = 1.1 },
         // W channel: dark-crimson siphon haze on each tethered enemy
         .{ .on_marked_enemies = true, .mark_val = 701.0, .pt = .chest, .tex = "dread_mist", .r = 0.44, .spin = 2.6, .col = .d, .col2 = .a, .k = 0.95, .a = 0.72, .toon = true, .emit_pk = .smoke, .emit_rate = 14, .emit_size = 0.20, .emit_speed = 1.2, .add = 0.0 },
         // R 1.5s channel: dark-ink & crimson swirling vortex shroud + shadow base + body glow

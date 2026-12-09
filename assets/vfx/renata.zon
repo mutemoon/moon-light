@@ -1,6 +1,6 @@
 .{
-    .primary = .rose,
-    .accent = .gold,
+    .primary = .crimson,
+    .accent = .hot_pink,
     .textures = .{
         .{ .name = "chem_claw", .toon = true, .layers = .{
             .{ .prim = .{ .claw_slash = .{ .claws = 3, .curve = 0.24, .gap = 0.22, .len = 0.92 } } },

@@ -1,6 +1,6 @@
 .{
-    .primary = .blood,
-    .accent = .rose,
+    .primary = .crimson,
+    .accent = .hot_pink,
     .dash_afterimage = false,
     .textures = .{
         .{ .name = "pillory_ring", .toon = true, .layers = .{
@@ -235,7 +235,7 @@
                 .{ .what = .stamp, .when_variant = 0, .dk = .disc, .r = 5.4, .dur = 1.15, .col = .d, .a = 0.68, .add = 0, .height = 0.05 },
                 .{ .what = .stamp, .when_variant = 0, .r = 5.2, .dur = 1.25, .tex = "certain_death_cross", .col = .a, .col2 = .d, .k = 1.08, .a = 0.88, .add = 0, .toon = true, .ramp = .mark },
                 .{ .what = .flash, .when_variant = 0, .pt = .chest, .r = 2.4, .dur = 0.26, .pal = .ember, .k = 1.42 },
-                .{ .what = .shell, .when_variant = 0, .at = 0.02, .shell_kind = .dome, .r = 3.2, .h = 2.1, .s0 = 0.35, .dur = 0.30, .tex = "blood_frenzy_wave", .mask = "crimson_flow", .distort = true, .pal = .ember, .pal2 = .blood, .k = 1.22, .a = 0.72, .ink = true, .toon = true, .spin = 2.2 },
+                .{ .what = .shell, .when_variant = 0, .at = 0.02, .shell_kind = .dome, .r = 3.2, .h = 2.1, .s0 = 0.35, .dur = 0.30, .tex = "blood_frenzy_wave", .mask = "crimson_flow", .distort = true, .pal = .ember, .pal2 = .crimson, .k = 1.22, .a = 0.72, .ink = true, .toon = true, .spin = 2.2 },
                 .{ .what = .shell, .when_variant = 0, .at = 0.02, .shell_kind = .spire, .radial = true, .count = 12, .ring_r = 2.4, .r = 0.68, .h = 3.4, .tilt = 1.65, .dur = 0.44, .tex = "certain_death_cross", .col = .a, .col2 = .d, .k = 1.24, .a = 0.94, .ink = true, .dark_core = true, .toon = true, .ramp = .strike, .shake = 0.56 },
                 .{ .what = .shock, .when_variant = 0, .at = 0.01, .r = 5.5, .dur = 0.42, .pal = .ember, .k = 1.30, .a = 0.92 },
                 .{ .what = .shock, .when_variant = 0, .at = 0.04, .r = 5.8, .dur = 0.48, .col = .b, .k = 1.24, .a = 0.86 },

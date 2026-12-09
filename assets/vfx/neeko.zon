@@ -1,6 +1,6 @@
 .{
-    .primary = .rose,
-    .accent = .venom,
+    .primary = .hot_pink,
+    .accent = .teal,
     .textures = .{
         .{ .name = "bloom_petal", .toon = true, .layers = .{
             .{ .prim = .{ .lotus = .{ .petals = 5, .open = 0.86, .width = 0.34, .core = 0.14 } } },
@@ -66,11 +66,11 @@
     .live_vfx = .{
         // W stealth: dark shadowy smoke + subtle cyan sparkles while invisible (0.5s)
         .{ .when_buff = .stealth, .pt = .chest, .tex = "pollen_mist", .col = .d, .col2 = .b, .pal = .shadow, .pal2 = .aqua, .r = 0.95, .a = 0.72, .add = 0, .emit_pk = .smoke, .emit_rate = 20, .emit_size = 0.30, .emit_speed = 1.2, .body_fade = 0.68, .body_tint_pal = .violet },
-        .{ .when_buff = .stealth, .pt = .chest, .tex = "sho_ma_hit", .col = .b, .col2 = .c, .pal = .aqua, .pal2 = .venom, .r = 0.55, .a = 0.82, .emit_pk = .spark, .emit_rate = 18, .emit_size = 0.08, .emit_speed = 1.6 },
+        .{ .when_buff = .stealth, .pt = .chest, .tex = "sho_ma_hit", .col = .b, .col2 = .c, .pal = .aqua, .pal2 = .teal, .r = 0.55, .a = 0.82, .emit_pk = .spark, .emit_rate = 18, .emit_size = 0.08, .emit_speed = 1.6 },
         // W 3rd-hit passive empowered basic attack ready glow at grip
-        .{ .dyn_u_idx = 0, .dyn_u_val = 2, .dyn_u_ge = true, .pt = .grip, .tex = "bloom_petal", .col = .b, .col2 = .c, .pal = .aqua, .pal2 = .venom, .r = 0.36, .spin = 3.5, .a = 0.86, .k = 1.2, .toon = true },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 2, .dyn_u_ge = true, .pt = .grip, .tex = "bloom_petal", .col = .b, .col2 = .c, .pal = .aqua, .pal2 = .teal, .r = 0.36, .spin = 3.5, .a = 0.86, .k = 1.2, .toon = true },
         // R channel second-half green lotus shield dome around Neeko
-        .{ .when_dyn_f_pos = 7, .pt = .chest, .shell_kind = .dome, .tex = "blossom_dome", .mask = "petal_mask", .r = 1.45, .h = 2.0, .col = .b, .col2 = .c, .pal = .venom, .pal2 = .aqua, .a = 0.72, .k = 1.15, .spin = 1.8, .ink = true, .toon = true, .distort = true },
+        .{ .when_dyn_f_pos = 7, .pt = .chest, .shell_kind = .dome, .tex = "blossom_dome", .mask = "petal_mask", .r = 1.45, .h = 2.0, .col = .b, .col2 = .c, .pal = .teal, .pal2 = .aqua, .a = 0.72, .k = 1.15, .spin = 1.8, .ink = true, .toon = true, .distort = true },
         // R leap phase: lifts Neeko 1.9m into the air inside a glowing magenta-white sphere
         .{ .when_dyn_f_pos = 4, .pt = .chest, .surf_y = 1.9, .shell_kind = .sphere, .tex = "leap_sphere", .mask = "petal_mask", .r = 1.15, .h = 2.2, .col = .a, .col2 = .c, .pal = .magenta, .pal2 = .moon, .k = 1.25, .a = 0.84, .spin = 2.6, .ink = true, .toon = true, .distort = true, .body_glow = 0.8 },
     },
@@ -82,15 +82,15 @@
         // Q: 盛开爆炸 (Blooming Burst) — emerald seed arc w/ magenta ribbon -> teal-rose / violet / hot-magenta triple 5-petal blooms
         .{
             .cast = .{
-                .{ .what = .shell, .shell_kind = .sphere, .pt = .grip, .r = 0.32, .h = 0.64, .dur = 0.26, .tex = "bloom_petal", .col = .b, .col2 = .c, .pal = .venom, .pal2 = .aqua, .k = 1.18, .a = 0.88, .toon = true, .spin = 3.2 },
+                .{ .what = .shell, .shell_kind = .sphere, .pt = .grip, .r = 0.32, .h = 0.64, .dur = 0.26, .tex = "bloom_petal", .col = .b, .col2 = .c, .pal = .teal, .pal2 = .aqua, .k = 1.18, .a = 0.88, .toon = true, .spin = 3.2 },
             },
             .release = .{},
-            .proj = .{ .tex = "bloom_petal", .mask = "petal_mask", .shell_kind = .sphere, .follow_arc = true, .fly_h = 0.9, .r = 0.40, .spin = 4.5, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .c, .pal = .venom, .pal2 = .aqua, .k = 1.20, .a = 0.92, .trail_w = 0.42, .trail_l = 1.85, .trail_pal = .magenta, .emit_pk = .star, .emit_tex = "bloom_petal" },
+            .proj = .{ .tex = "bloom_petal", .mask = "petal_mask", .shell_kind = .sphere, .follow_arc = true, .fly_h = 0.9, .r = 0.40, .spin = 4.5, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .c, .pal = .teal, .pal2 = .aqua, .k = 1.20, .a = 0.92, .trail_w = 0.42, .trail_l = 1.85, .trail_pal = .magenta, .emit_pk = .star, .emit_tex = "bloom_petal" },
             .area = .{
                 // Variant 0 (1st bloom): teal/aqua outer bud ring + 5-petal rose-magenta lotus + dark purple mist
                 .{ .when_variant = 0, .what = .stamp, .dk = .disc, .r = 0.25, .r_mul = 0.94, .dur = 0.62, .col = .d, .a = 0.54, .add = 0, .height = 0.05 },
                 .{ .when_variant = 0, .what = .stamp, .r = 0.25, .r_mul = 0.96, .dur = 0.62, .tex = "q_bud_ring", .col = .b, .col2 = .a, .pal = .aqua, .pal2 = .violet, .k = 1.10, .a = 0.84, .toon = true, .ramp = .mark, .spin = 0.4 },
-                .{ .when_variant = 0, .what = .stamp, .at = 0.02, .r = 0.20, .r_mul = 0.86, .dur = 0.36, .tex = "bloom_petal", .col = .a, .col2 = .b, .pal = .magenta, .pal2 = .rose, .k = 1.06, .a = 0.76, .toon = true, .ramp = .bloom },
+                .{ .when_variant = 0, .what = .stamp, .at = 0.02, .r = 0.20, .r_mul = 0.86, .dur = 0.36, .tex = "bloom_petal", .col = .a, .col2 = .b, .pal = .magenta, .pal2 = .hot_pink, .k = 1.06, .a = 0.76, .toon = true, .ramp = .bloom },
                 .{ .when_variant = 0, .what = .shell, .at = 0.02, .shell_kind = .dome, .r = 0.22, .r_mul = 0.78, .h = 0.62, .dur = 0.28, .tex = "pop_blossom", .mask = "petal_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .b, .pal = .magenta, .pal2 = .aqua, .k = 1.05, .a = 0.52 },
                 .{ .when_variant = 0, .what = .shock, .at = 0.03, .r = 2.6, .dur = 0.26, .col = .b, .pal = .aqua, .k = 1.10, .a = 0.74 },
                 .{ .when_variant = 0, .what = .emit, .at = 0.03, .pk = .spark, .radial = true, .count = 10, .jitter = 0.42, .speed = .{ 2.0, 4.6 }, .s0 = 0.13, .s1 = 0.04, .tex = "petal_shard", .col = .a, .col2 = .b, .pal = .magenta, .pal2 = .aqua, .k = 1.12, .a = 0.80 },
@@ -104,12 +104,12 @@
                 .{ .when_variant = 1, .what = .emit, .at = 0.03, .pk = .spark, .radial = true, .count = 12, .jitter = 0.44, .speed = .{ 2.2, 5.0 }, .s0 = 0.14, .s1 = 0.04, .tex = "petal_shard", .col = .a, .col2 = .c, .pal = .violet, .pal2 = .magenta, .k = 1.12, .a = 0.82 },
                 // Variant 2 (3rd bloom): intense hot-magenta & rose-pink blossom
                 .{ .when_variant = 2, .what = .stamp, .dk = .disc, .r = 0.25, .r_mul = 0.96, .dur = 0.64, .col = .d, .a = 0.56, .add = 0, .height = 0.05 },
-                .{ .when_variant = 2, .what = .stamp, .r = 0.25, .r_mul = 0.98, .dur = 0.64, .tex = "q_bud_ring", .col = .a, .col2 = .c, .pal = .magenta, .pal2 = .rose, .k = 1.16, .a = 0.88, .toon = true, .ramp = .mark, .spin = 0.9 },
-                .{ .when_variant = 2, .what = .stamp, .at = 0.02, .r = 0.22, .r_mul = 0.90, .dur = 0.42, .tex = "bloom_petal", .col = .a, .col2 = .c, .pal = .magenta, .pal2 = .rose, .k = 1.14, .a = 0.82, .toon = true, .ramp = .bloom },
-                .{ .when_variant = 2, .what = .shell, .at = 0.02, .shell_kind = .dome, .r = 0.24, .r_mul = 0.82, .h = 0.75, .dur = 0.30, .tex = "pop_blossom", .mask = "petal_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .c, .pal = .magenta, .pal2 = .rose, .k = 1.12, .a = 0.58 },
+                .{ .when_variant = 2, .what = .stamp, .r = 0.25, .r_mul = 0.98, .dur = 0.64, .tex = "q_bud_ring", .col = .a, .col2 = .c, .pal = .magenta, .pal2 = .hot_pink, .k = 1.16, .a = 0.88, .toon = true, .ramp = .mark, .spin = 0.9 },
+                .{ .when_variant = 2, .what = .stamp, .at = 0.02, .r = 0.22, .r_mul = 0.90, .dur = 0.42, .tex = "bloom_petal", .col = .a, .col2 = .c, .pal = .magenta, .pal2 = .hot_pink, .k = 1.14, .a = 0.82, .toon = true, .ramp = .bloom },
+                .{ .when_variant = 2, .what = .shell, .at = 0.02, .shell_kind = .dome, .r = 0.24, .r_mul = 0.82, .h = 0.75, .dur = 0.30, .tex = "pop_blossom", .mask = "petal_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .c, .pal = .magenta, .pal2 = .hot_pink, .k = 1.12, .a = 0.58 },
                 .{ .when_variant = 2, .what = .shock, .at = 0.03, .r = 2.9, .dur = 0.28, .col = .a, .pal = .magenta, .k = 1.16, .a = 0.80 },
-                .{ .when_variant = 2, .what = .emit, .at = 0.03, .pk = .spark, .radial = true, .count = 14, .jitter = 0.46, .speed = .{ 2.4, 5.4 }, .s0 = 0.15, .s1 = 0.05, .tex = "petal_shard", .col = .a, .col2 = .c, .pal = .magenta, .pal2 = .rose, .k = 1.16, .a = 0.84 },
-                .{ .when_variant = 2, .what = .emit, .at = 0.06, .pk = .star, .radial = true, .count = 8, .speed = .{ 2.2, 4.8 }, .s0 = 0.12, .s1 = 0.04, .tex = "sho_ma_hit", .col = .a, .col2 = .c, .pal = .rose, .pal2 = .moon, .k = 1.12, .a = 0.78 },
+                .{ .when_variant = 2, .what = .emit, .at = 0.03, .pk = .spark, .radial = true, .count = 14, .jitter = 0.46, .speed = .{ 2.4, 5.4 }, .s0 = 0.15, .s1 = 0.05, .tex = "petal_shard", .col = .a, .col2 = .c, .pal = .magenta, .pal2 = .hot_pink, .k = 1.16, .a = 0.84 },
+                .{ .when_variant = 2, .what = .emit, .at = 0.06, .pk = .star, .radial = true, .count = 8, .speed = .{ 2.2, 4.8 }, .s0 = 0.12, .s1 = 0.04, .tex = "sho_ma_hit", .col = .a, .col2 = .c, .pal = .hot_pink, .pal2 = .moon, .k = 1.12, .a = 0.78 },
                 .{ .what = .light, .pt = .ground, .up = 0.8, .r = 4.6, .dur = 0.30, .col = .a, .pal = .magenta, .k = 1.15 },
             },
             .on_hit = .{
@@ -128,28 +128,28 @@
                 // Variant 1: clone expiration / death purple smoke + cyan-green sparkle pop
                 .{ .when_variant = 1, .what = .shell, .shell_kind = .ring_band, .pt = .ground, .up = 0.45, .r = 0.85, .h = 0.40, .dur = 0.30, .tex = "camo_shimmer", .ink = true, .toon = true, .col = .a, .col2 = .b, .pal = .violet, .pal2 = .aqua, .k = 1.12, .a = 0.74, .spin = 2.8 },
                 .{ .when_variant = 1, .what = .emit, .pk = .smoke, .count = 8, .speed = .{ 1.0, 2.4 }, .s0 = 0.28, .s1 = 0.50, .add = 0, .tex = "pollen_mist", .col = .a, .col2 = .d, .pal = .violet, .pal2 = .shadow, .a = 0.76, .ramp = .smoke },
-                .{ .when_variant = 1, .what = .emit, .at = 0.02, .pk = .spark, .radial = true, .count = 12, .speed = .{ 1.6, 3.8 }, .s0 = 0.11, .s1 = 0.03, .tex = "sho_ma_hit", .col = .b, .col2 = .c, .pal = .aqua, .pal2 = .venom, .k = 1.18, .a = 0.86 },
+                .{ .when_variant = 1, .what = .emit, .at = 0.02, .pk = .spark, .radial = true, .count = 12, .speed = .{ 1.6, 3.8 }, .s0 = 0.11, .s1 = 0.03, .tex = "sho_ma_hit", .col = .b, .col2 = .c, .pal = .aqua, .pal2 = .teal, .k = 1.18, .a = 0.86 },
             },
         },
         // E: 纠缠之刺 (Tangle-Barbs) — lime-gold twin spiral bolt -> empowers mid-flight into larger blazing magenta spiral + vivid root rings
         .{
             .cast = .{
-                .{ .what = .shell, .shell_kind = .ring_band, .pt = .grip, .r = 0.56, .h = 0.34, .dur = 0.25, .tex = "tangle_barb", .ink = true, .toon = true, .col = .b, .col2 = .c, .pal = .venom, .pal2 = .gold, .k = 1.25, .a = 0.90, .spin = 4.6 },
-                .{ .what = .sprite, .pt = .grip, .r = 0.50, .dur = 0.24, .tex = "tangle_barb", .col = .b, .col2 = .c, .pal = .venom, .pal2 = .gold, .k = 1.25, .a = 0.90, .toon = true, .spin = 5.0 },
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .grip, .r = 0.56, .h = 0.34, .dur = 0.25, .tex = "tangle_barb", .ink = true, .toon = true, .col = .b, .col2 = .c, .pal = .teal, .pal2 = .gold, .k = 1.25, .a = 0.90, .spin = 4.6 },
+                .{ .what = .sprite, .pt = .grip, .r = 0.50, .dur = 0.24, .tex = "tangle_barb", .col = .b, .col2 = .c, .pal = .teal, .pal2 = .gold, .k = 1.25, .a = 0.90, .toon = true, .spin = 5.0 },
             },
-            .proj = .{ .tex = "tangle_barb", .shell_kind = .flat_quad, .r = 0.48, .h = 0.48, .spin = 6.8, .ink = true, .toon = true, .col = .b, .col2 = .c, .pal = .venom, .pal2 = .gold, .k = 1.22, .a = 0.92, .trail_w = 0.36, .trail_l = 1.35, .trail_pal = .venom, .emit_pk = .sliver, .emit_tex = "tangle_barb" },
+            .proj = .{ .tex = "tangle_barb", .shell_kind = .flat_quad, .r = 0.48, .h = 0.48, .spin = 6.8, .ink = true, .toon = true, .col = .b, .col2 = .c, .pal = .teal, .pal2 = .gold, .k = 1.22, .a = 0.92, .trail_w = 0.36, .trail_l = 1.35, .trail_pal = .teal, .emit_pk = .sliver, .emit_tex = "tangle_barb" },
             .proj_variants = .{
                 .{ .tex = "tangle_barb", .shell_kind = .flat_quad, .r = 0.72, .h = 0.72, .spin = 8.0, .ink = true, .toon = true, .col = .a, .col2 = .c, .pal = .magenta, .pal2 = .moon, .k = 1.30, .a = 0.95, .trail_w = 0.54, .trail_l = 1.75, .trail_pal = .magenta, .emit_pk = .sliver, .emit_tex = "tangle_barb" },
             },
             .area = .{
                 // Variant 0: first hit smaller lime-yellow swirling root ring
                 .{ .when_variant = 0, .what = .stamp, .dk = .disc, .r = 0.92, .dur = 0.72, .col = .d, .a = 0.48, .add = 0, .height = 0.05 },
-                .{ .when_variant = 0, .what = .stamp, .r = 0.95, .dur = 0.74, .tex = "tangle_ring", .col = .b, .col2 = .c, .pal = .venom, .pal2 = .gold, .k = 1.18, .a = 0.90, .toon = true, .ramp = .mark, .spin = 1.8 },
-                .{ .when_variant = 0, .what = .shell, .at = 0.02, .shell_kind = .ring_band, .pt = .ground, .up = 0.22, .r = 0.90, .h = 0.26, .dur = 0.68, .tex = "tangle_ring", .ink = true, .toon = true, .col = .b, .col2 = .c, .pal = .venom, .pal2 = .gold, .k = 1.16, .a = 0.82, .spin = 2.0 },
+                .{ .when_variant = 0, .what = .stamp, .r = 0.95, .dur = 0.74, .tex = "tangle_ring", .col = .b, .col2 = .c, .pal = .teal, .pal2 = .gold, .k = 1.18, .a = 0.90, .toon = true, .ramp = .mark, .spin = 1.8 },
+                .{ .when_variant = 0, .what = .shell, .at = 0.02, .shell_kind = .ring_band, .pt = .ground, .up = 0.22, .r = 0.90, .h = 0.26, .dur = 0.68, .tex = "tangle_ring", .ink = true, .toon = true, .col = .b, .col2 = .c, .pal = .teal, .pal2 = .gold, .k = 1.16, .a = 0.82, .spin = 2.0 },
                 // Variant 1: empowered hits larger blazing hot-magenta swirling root ring
                 .{ .when_variant = 1, .what = .stamp, .dk = .disc, .r = 1.24, .dur = 1.65, .col = .d, .a = 0.54, .add = 0, .height = 0.05 },
                 .{ .when_variant = 1, .what = .stamp, .r = 1.28, .dur = 1.70, .tex = "tangle_ring", .col = .a, .col2 = .c, .pal = .magenta, .pal2 = .moon, .k = 1.24, .a = 0.92, .toon = true, .ramp = .mark, .spin = 2.4 },
-                .{ .when_variant = 1, .what = .shell, .at = 0.02, .shell_kind = .ring_band, .pt = .ground, .up = 0.25, .r = 1.25, .h = 0.28, .dur = 1.60, .tex = "tangle_ring", .ink = true, .toon = true, .col = .a, .col2 = .c, .pal = .magenta, .pal2 = .rose, .k = 1.22, .a = 0.84, .spin = 2.6 },
+                .{ .when_variant = 1, .what = .shell, .at = 0.02, .shell_kind = .ring_band, .pt = .ground, .up = 0.25, .r = 1.25, .h = 0.28, .dur = 1.60, .tex = "tangle_ring", .ink = true, .toon = true, .col = .a, .col2 = .c, .pal = .magenta, .pal2 = .hot_pink, .k = 1.22, .a = 0.84, .spin = 2.6 },
                 .{ .when_variant = 1, .what = .shock, .at = 0.02, .r = 1.35, .dur = 0.22, .col = .a, .pal = .magenta, .k = 1.18, .a = 0.68 },
             },
             .on_hit = .{
@@ -160,9 +160,9 @@
         // R: 怒放 (Pop Blossom) — windup == 0 -> empty .release; moving green vine field -> leap sphere -> radial shockwave + slam flash
         .{
             .cast = .{
-                .{ .what = .stamp, .r = 1.85, .dur = 0.42, .tex = "pop_blossom", .col = .b, .col2 = .c, .pal = .venom, .pal2 = .aqua, .k = 1.18, .a = 0.86, .toon = true, .ramp = .bloom, .spin = 1.4 },
-                .{ .what = .emit, .at = 0.02, .pk = .smoke, .count = 8, .speed = .{ 1.4, 3.2 }, .s0 = 0.42, .s1 = 0.72, .add = 0, .tex = "pollen_mist", .col = .b, .col2 = .a, .pal = .venom, .pal2 = .aqua, .a = 0.56, .ramp = .smoke },
-                .{ .what = .light, .pt = .chest, .r = 5.8, .dur = 0.45, .col = .b, .pal = .venom, .k = 1.2 },
+                .{ .what = .stamp, .r = 1.85, .dur = 0.42, .tex = "pop_blossom", .col = .b, .col2 = .c, .pal = .teal, .pal2 = .aqua, .k = 1.18, .a = 0.86, .toon = true, .ramp = .bloom, .spin = 1.4 },
+                .{ .what = .emit, .at = 0.02, .pk = .smoke, .count = 8, .speed = .{ 1.4, 3.2 }, .s0 = 0.42, .s1 = 0.72, .add = 0, .tex = "pollen_mist", .col = .b, .col2 = .a, .pal = .teal, .pal2 = .aqua, .a = 0.56, .ramp = .smoke },
+                .{ .what = .light, .pt = .chest, .r = 5.8, .dur = 0.45, .col = .b, .pal = .teal, .k = 1.2 },
             },
             .field = .{
                 .tex = "blossom_vines",
@@ -171,16 +171,16 @@
                 .ground_tex = "blossom_vines",
                 .ground_a = 0.78,
                 .ground_col = .b,
-                .ground_pal = .venom,
+                .ground_pal = .teal,
                 .col = .b,
                 .col2 = .b,
-                .pal = .venom,
+                .pal = .teal,
                 .pal2 = .aqua,
                 .perimeter_ring = true,
                 .ring_w = 0.16,
                 .ring_a = 0.92,
                 .ring_col = .b,
-                .ring_pal = .venom,
+                .ring_pal = .teal,
                 .ring_col2 = .a,
                 .ring_pal2 = .rose,
                 .charge_dial = true,
@@ -193,7 +193,7 @@
                 .ink_ground = true,
                 .emit_tex = "bloom_petal",
                 .emit_col = .b,
-                .emit_pal = .venom,
+                .emit_pal = .teal,
                 .emit_size = 0.14,
             },
             .release = .{},
@@ -202,13 +202,13 @@
                 .{ .when_variant = 0, .what = .stamp, .dk = .disc, .r = 0.30, .r_mul = 0.94, .dur = 0.48, .col = .d, .a = 0.46, .add = 0, .height = 0.05 },
                 .{ .when_variant = 0, .what = .stamp, .r = 0.30, .r_mul = 0.94, .dur = 0.46, .tex = "blossom_vines", .col = .a, .col2 = .d, .pal = .violet, .pal2 = .magenta, .k = 1.05, .a = 0.48, .toon = true, .ramp = .mark, .spin = 0.8 },
                 .{ .when_variant = 0, .what = .shock, .at = 0.02, .r = 6.0, .dur = 0.40, .col = .a, .pal = .magenta, .k = 1.18, .a = 0.84, .shake = 0.38 },
-                .{ .when_variant = 0, .what = .ripple, .at = 0.05, .r = 5.6, .dur = 0.44, .col = .b, .pal = .venom, .k = 1.10, .a = 0.74 },
+                .{ .when_variant = 0, .what = .ripple, .at = 0.05, .r = 5.6, .dur = 0.44, .col = .b, .pal = .teal, .k = 1.10, .a = 0.74 },
                 .{ .when_variant = 0, .what = .emit, .at = 0.04, .pk = .star, .radial = true, .count = 16, .jitter = 0.55, .speed = .{ 3.2, 7.2 }, .s0 = 0.16, .s1 = 0.05, .tex = "bloom_petal", .col = .a, .col2 = .b, .pal = .magenta, .pal2 = .aqua, .k = 1.14, .a = 0.84 },
                 .{ .when_variant = 0, .what = .emit, .at = 0.06, .pk = .spark, .radial = true, .count = 12, .speed = .{ 3.4, 7.4 }, .s0 = 0.15, .s1 = 0.05, .tex = "petal_shard", .col = .c, .col2 = .a, .pal = .moon, .pal2 = .magenta, .k = 1.16, .a = 0.82 },
                 // Variant 1: final slam-down golden-emerald light pillar flash + soft green ground flash
-                .{ .when_variant = 1, .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 1.35, .h = 4.6, .dur = 0.38, .tex = "petal_flare", .mask = "petal_mask", .distort = true, .ink = true, .toon = true, .col = .c, .col2 = .b, .pal = .gold, .pal2 = .venom, .k = 1.28, .a = 0.88 },
+                .{ .when_variant = 1, .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 1.35, .h = 4.6, .dur = 0.38, .tex = "petal_flare", .mask = "petal_mask", .distort = true, .ink = true, .toon = true, .col = .c, .col2 = .b, .pal = .gold, .pal2 = .teal, .k = 1.28, .a = 0.88 },
                 .{ .when_variant = 1, .what = .flash, .pt = .chest, .r = 1.6, .dur = 0.24, .col = .c, .pal = .gold, .k = 1.25, .a = 0.84 },
-                .{ .when_variant = 1, .what = .stamp, .r = 0.30, .r_mul = 0.88, .dur = 0.36, .tex = "blossom_vines", .col = .b, .col2 = .c, .pal = .venom, .pal2 = .gold, .k = 1.08, .a = 0.44, .toon = true, .ramp = .bloom },
+                .{ .when_variant = 1, .what = .stamp, .r = 0.30, .r_mul = 0.88, .dur = 0.36, .tex = "blossom_vines", .col = .b, .col2 = .c, .pal = .teal, .pal2 = .gold, .k = 1.08, .a = 0.44, .toon = true, .ramp = .bloom },
                 .{ .when_variant = 1, .what = .light, .pt = .chest, .r = 7.6, .dur = 0.40, .col = .c, .pal = .gold, .k = 1.25 },
             },
             .on_hit = .{

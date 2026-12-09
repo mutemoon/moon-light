@@ -1,6 +1,6 @@
 .{
-    .primary = .ice,
-    .accent = .storm,
+    .primary = .azure,
+    .accent = .frost,
     .textures = .{
         .{ .name = "arcano_beam", .tile_u = true, .toon = true, .layers = .{
             .{ .prim = .{ .streak = .{ .width = 0.28, .head = 0.14, .tail = 2.0, .fibres = 16, .split = 0.36 } } },

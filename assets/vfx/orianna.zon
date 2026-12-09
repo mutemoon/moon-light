@@ -1,6 +1,6 @@
 .{
-    .primary = .violet,
-    .accent = .gold,
+    .primary = .royal_blue,
+    .accent = .sunlight,
     .textures = .{
         .{ .name = "clock_ball", .toon = true, .layers = .{
             .{ .prim = .{ .mirror_hex = .{ .facets = 6, .size = 0.68, .rays = 6, .bevel = 0.08 } } },
@@ -96,7 +96,7 @@
             .emit_stretch = 0.11,
             .emit_up = 0.20,
             .emit_life = .{ 0.24, 0.40 },
-            .pal = .gold,
+            .pal = .sunlight,
             .pal2 = .ember,
             .k = 1.15,
             .a = 0.90,
@@ -205,7 +205,7 @@
             .cast = .{},
             .release = .{},
             .area = .{
-                .{ .when_variant = 1, .what = .emit, .pk = .spark, .radial = true, .inward = true, .swirl_tan = 0.24, .ring_r = 0.0, .ring_r_mul = 0.90, .count = 4, .up = 0.42, .speed = .{ 8.8, 9.6 }, .drag = 0.05, .life = .{ 0.36, 0.42 }, .s0 = 0.28, .s1 = 0.12, .tex = "wisp_tendril", .col = .c, .pal2 = .gold, .stretch = 0.09, .k = 1.15, .a = 0.90 },
+                .{ .when_variant = 1, .what = .emit, .pk = .spark, .radial = true, .inward = true, .swirl_tan = 0.24, .ring_r = 0.0, .ring_r_mul = 0.90, .count = 4, .up = 0.42, .speed = .{ 8.8, 9.6 }, .drag = 0.05, .life = .{ 0.36, 0.42 }, .s0 = 0.28, .s1 = 0.12, .tex = "wisp_tendril", .col = .c, .pal2 = .sunlight, .stretch = 0.09, .k = 1.15, .a = 0.90 },
                 .{ .when_variant = 1, .what = .shell, .shell_kind = .sphere, .pt = .ground, .up = 0.72, .r = 0.56, .h = 0.56, .dur = 0.48, .tex = "shock_vortex", .col = .a, .pal2 = .shadow, .k = 1.05, .a = 0.68, .ink = false, .toon = true, .spin = -3.2 },
                 .{ .when_variant = 1, .what = .stamp, .pt = .ground, .r = 0.90, .dur = 0.48, .tex = "clock_ring", .col = .a, .pal2 = .shadow, .k = 0.95, .a = 0.58, .toon = true, .spin = -2.4, .ramp = .mark },
                 .{ .when_variant = 1, .what = .flash, .at = 0.38, .pt = .ground, .up = 0.72, .r = 1.00, .dur = 0.12, .col = .c, .k = 1.18, .a = 0.80 },

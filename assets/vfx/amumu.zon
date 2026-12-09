@@ -1,6 +1,6 @@
 .{
-    .primary = .aqua,
-    .accent = .gold,
+    .primary = .teal,
+    .accent = .amber,
     .dash_afterimage = false,
     .textures = .{
         .{ .name = "bandage_wrap", .tile_u = true, .toon = true, .layers = .{
@@ -80,7 +80,7 @@
                 .{ .what = .emit, .at = 0.01, .pk = .sliver, .pt = .grip, .count = 5, .fwd = 0.7, .speed = .{ 2.4, 4.8 }, .jitter = 0.22, .s0 = 0.14, .s1 = 0.05, .tex = "bandage_wrap", .pal = .spectral, .col2 = .c, .k = 1.16, .a = 0.80 },
             },
             .proj = .{ .tex = "bandage_wrap", .mask = "", .shell_kind = .beam, .r = 0.30, .h = 1.35, .spin = 2.6, .ink = false, .toon = true, .distort = false, .pal = .spectral, .col2 = .c, .k = 1.42, .a = 0.96, .trail_strip = false, .emit_pk = .glow, .emit_tex = "mummy_tear", .tether_to_src = true },
-            .tether = .{ .tex = "bandage_wrap", .mask = "", .pal = .spectral, .pal2 = .aqua, .pal3 = .spectral, .r = 0.28, .core_k = 1.35, .endpoint_rings = false, .src_pt = .grip, .dst_y = 0.95, .scroll = .{ 2.4, 0.3 }, .mscale = 1.5, .toon = true, .distort = false, .emit_tex = "mummy_tear", .reverse_flow = true },
+            .tether = .{ .tex = "bandage_wrap", .mask = "", .pal = .spectral, .pal2 = .teal, .pal3 = .spectral, .r = 0.28, .core_k = 1.35, .endpoint_rings = false, .src_pt = .grip, .dst_y = 0.95, .scroll = .{ 2.4, 0.3 }, .mscale = 1.5, .toon = true, .distort = false, .emit_tex = "mummy_tear", .reverse_flow = true },
             .on_hit = .{
                 .{ .what = .sprite, .pt = .chest, .r = 0.95, .dur = 0.22, .tex = "curse_hit", .pal = .ember, .col2 = .b, .k = 1.22, .a = 0.86, .toon = true },
                 .{ .what = .sprite, .pt = .chest, .r = 1.15, .dur = 0.30, .tex = "bandage_slash", .col = .a, .col2 = .c, .k = 1.18, .a = 0.86, .spin = 3.6, .toon = true },
@@ -95,7 +95,7 @@
                 .{ .what = .stamp, .pt = .ground, .r = 0.0, .r_mul = 0.96, .dur = 0.30, .tex = "despair_pool", .pal = .ice, .col2 = .a, .k = 0.95, .a = 0.24, .add = 0.35, .grow = 0.25 },
             },
             .release = .{},
-            .field = .{ .tex = "despair_veil", .mask = "linen_mask", .shell_kind = null, .ground_tex = "despair_pool", .ground_a = 0.38, .ground_add = 0.0, .h = 0.14, .spin = 0.38, .scroll = .{ 0.4, 0.2 }, .mscale = 1.6, .ink = false, .toon = true, .distort = true, .pal = .ice, .pal2 = .aqua, .ink_ground = false, .perimeter_ring = true, .ring_w = 0.022, .ring_a = 0.16, .emit_tex = "mummy_tear", .emit_size = 0.11, .emit_add = 0.65 },
+            .field = .{ .tex = "despair_veil", .mask = "linen_mask", .shell_kind = null, .ground_tex = "despair_pool", .ground_a = 0.38, .ground_add = 0.0, .h = 0.14, .spin = 0.38, .scroll = .{ 0.4, 0.2 }, .mscale = 1.6, .ink = false, .toon = true, .distort = true, .pal = .ice, .pal2 = .teal, .ink_ground = false, .perimeter_ring = true, .ring_w = 0.022, .ring_a = 0.16, .emit_tex = "mummy_tear", .emit_size = 0.11, .emit_add = 0.65 },
             .area = .{
                 .{ .what = .stamp, .at = 0.0, .pt = .ground, .r = 0.0, .r_mul = 0.92, .dur = 0.42, .tex = "despair_pool", .pal = .ice, .k = 0.92, .a = 0.12, .add = 0.3, .grow = 0.12, .spin = 0.5 },
                 .{ .what = .emit, .at = 0.0, .pt = .head, .right = -0.18, .up = 0.08, .rot_rel = -1.5708, .pk = .glow, .count = 2, .speed = .{ 1.5, 2.1 }, .spread = 0.16, .up_vel = 2.8, .grav = 10.5, .life = .{ 0.40, 0.50 }, .s0 = 0.16, .s1 = 0.07, .stretch = 0.04, .tex = "mummy_tear", .pal = .ice, .col2 = .c, .k = 1.24, .a = 0.88 },
@@ -121,7 +121,7 @@
                 .{ .what = .stamp, .at = 0.0, .dk = .disc, .r = 0.0, .r_mul = 0.94, .dur = 0.42, .col = .d, .a = 0.22, .add = 0, .height = 0.05 },
                 .{ .what = .stamp, .at = 0.01, .r = 1.65, .dur = 0.58, .tex = "tantrum_burst", .col = .b, .col2 = .d, .k = 1.02, .a = 0.62, .add = 0.35, .toon = true, .spin = 3.2, .ramp = .strike },
                 .{ .what = .shell, .at = 0.01, .shell_kind = .dome, .pt = .ground, .r = 1.45, .h = 1.10, .dur = 0.48, .tex = "tantrum_burst", .col = .b, .col2 = .d, .k = 0.98, .a = 0.52, .add = 0.35, .toon = true, .spin = 3.4, .ramp = .strike },
-                .{ .what = .flash, .at = 0.01, .pt = .ground, .up = 0.5, .r = 1.10, .dur = 0.18, .pal = .gold, .k = 1.0, .a = 0.42 },
+                .{ .what = .flash, .at = 0.01, .pt = .ground, .up = 0.5, .r = 1.10, .dur = 0.18, .pal = .amber, .k = 1.0, .a = 0.42 },
                 .{ .what = .shell, .at = 0.01, .shell_kind = .blade, .pt = .ground, .r = 0.0, .r_mul = 0.98, .h = 0.18, .half = 0.92, .tilt = 0.12, .up = 0.16, .rot_rel = 0.0, .dur = 0.64, .tex = "tantrum_sweep", .col = .a, .col2 = .a, .k = 0.94, .a = 0.56, .add = 0.55, .toon = true, .spin = 3.8, .ramp = .strike },
                 .{ .what = .shell, .at = 0.01, .shell_kind = .blade, .pt = .ground, .r = 0.0, .r_mul = 0.98, .h = 0.18, .half = 0.92, .tilt = 0.12, .up = 0.16, .rot_rel = 3.14159, .dur = 0.64, .tex = "tantrum_sweep", .col = .a, .col2 = .a, .k = 0.94, .a = 0.56, .add = 0.55, .toon = true, .spin = 3.8, .ramp = .strike },
                 .{ .what = .shock, .at = 0.01, .r = 0.0, .r_mul = 0.95, .dur = 0.22, .col = .a, .k = 0.88, .a = 0.16, .shake = 0.14 },

@@ -1,6 +1,6 @@
 .{
-    .primary = .spectral,
-    .accent = .rose,
+    .primary = .teal,
+    .accent = .jade,
     .textures = .{
         .{ .name = "spirit_lotus", .toon = true, .layers = .{
             .{ .prim = .{ .lotus = .{ .petals = 8, .open = 0.84, .width = 0.20, .core = 0.22 } } },

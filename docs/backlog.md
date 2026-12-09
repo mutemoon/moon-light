@@ -11,6 +11,7 @@
 - [x] **里程碑 ⑥（曜石终端客户端 UI 重构）**：`shaders/ui_client.glsl` 45° 切角/遮罩/流光按钮、`client_ui.zig` 顶部导航/实景 3D 首页/160 英雄库（360° 拖拽+技能动作预演）、`client_draft.zig` 5v5 备战十席自选、保留局内林间 HUD
 - [x] **里程碑 ⑦（数据驱动 `.zon` 特效架构 + 8 旗舰样板）**：三渲二墨底熔边壳/`curtain`/`tornado`/`beam`/`ring_band` + UV 流图扭曲 + 16 槽 LRU 动态纹理图集（429 层）+ 运行时多层组合 SDF（含 9 枚专属图腾）+ `assets/vfx/<hero>.zon` 热重载/3D 残影/常驻环绕与 `check-vfx` 校验，已接 `yasuo`/`ahri`/`mel`/`zed`/`viego`/`sylas`/`jayce`/`orianna`（共 46 张独特多层程序贴图）
 - [x] **里程碑 ⑧（全 160 英雄专属程序化特效闭环）**：在 `src/vfxtex/emblems.zig` 扩充 10 枚专属图腾（共 31 原语）、支持 `vfx-check` 无锁单文件校验，并行产出全部剩余 141 位非核心英雄 `.zon`（全 `HeroKind[11..159]` 共 149 份文件 / 948 张独立多层程序贴图零重复指纹），夹紧全球技 `sim_r`/`sim_range` 上限并经 `look` 抽检与全套回归通过
+- [x] **里程碑 ⑨（160 英雄模型、3D 动画与特效色彩对齐技能视频）**：基于 `docs/wiki/*.webm` 校准全 160 英雄；保留 11 核心英雄不变，在 Studio 烘焙 9 套无武器/无发型模块化身体（GPU 8 槽调色板映射）+ 32 武器 + 30 发型头饰 + 20 骨骼动态配饰（`src/hero_look.zig`，`assets.bin` 134MB），新增 15 套动作组 + 35 招式剪辑 + 8 引导保持姿势及 `windup` 变速匹配（`src/clips_library.zig`/`src/hero_anim.zig`），扩充 `vfx_pal`（36 色）并修复亮色光束冷却与全 149 份 `.zon` 配色；过 `check-ui`/`check -Doptimize=fast`/`simbench verify`/`metrics:warden` 并全量目视检查 `lineup-0..7.png` 与 18 组 `look-vfx`
 
 ## 候选（顺序由用户按 AGENTS.md 评分选）
 0. **隙过 standard.md** ｜ sculpt/ash.zig、clips_ash.zig、recipes_ash.zig、standard.md ｜ 逐条勾：刀脊灰层随落灰层数加厚、釉滴珠；专属步态（现借磐的 locomotion + 前倾）；蹲踩姿势贴合树干/墙面；虚树干剪影更强、月光边；E 锥形预兆读得清；专属音效（现借磐）；`anim:ash`、`fx:ash` 出图

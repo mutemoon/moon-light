@@ -1,6 +1,6 @@
 .{
     .primary = .spectral,
-    .accent = .ice,
+    .accent = .teal,
     .textures = .{
         .{ .name = "black_spear", .toon = true, .layers = .{
             .{ .prim = .{ .streak = .{ .width = 0.19, .head = 0.13, .tail = 1.88, .fibres = 15, .kink = 0.04, .ragged = 0.22 } } },
@@ -64,7 +64,7 @@
         // Rend embedded 3D barbed spears protruding out of victim's torso (1..8 spears)
         .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val_max = 10.5, .stack_embed_prop = .spear, .stack_embed_scale = 1.25, .stack_ring_max = 8, .stack_orbit_up = 0.95, .col = .a, .k = 1.55 },
         // W Passive Soul-Mark glowing sigil (value = 11.0)
-        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 11.0, .pt = .chest, .r = 0.56, .spin = 2.0, .tex = "soul_mark", .col = .b, .col2 = .a, .pal = .ice, .pal2 = .violet, .k = 1.30, .a = 0.84, .toon = true },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 11.0, .pt = .chest, .r = 0.56, .spin = 2.0, .tex = "soul_mark", .col = .b, .col2 = .a, .pal = .teal, .pal2 = .violet, .k = 1.30, .a = 0.84, .toon = true },
         // W Sentinel spotted twin-eye indicator above enemy head (value = 21.0): dark oval backdrop + glowing amber eyes
         .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 21.0, .pt = .head, .up = 0.72, .r = 0.78, .tex = "sentinel_frame", .col = .d, .col2 = .d, .pal = .ink, .pal2 = .ink, .add = 0.0, .a = 0.92, .fixed_rot = 0.0, .toon = true },
         .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 21.0, .pt = .head, .up = 0.72, .r = 0.68, .tex = "sentinel_eye", .col = .b, .col2 = .b, .pal = .ember, .pal2 = .gold, .k = 1.65, .a = 0.98, .fixed_rot = 0.0, .toon = true },
@@ -82,7 +82,7 @@
     },
     .summons = .{
         // W Sentinel ghost wisp + soft sage ground vision cone matching 4.5m / 0.72rad detection cone
-        .{ .tag = 1, .body = null, .up = 0.72, .shell_kind = .tornado, .r = 0.54, .h = 1.12, .spin = 2.4, .glow = 0.85, .tex = "comet_shell", .col = .a, .col2 = .b, .ink = true, .toon = true, .emit_pk = .smoke, .emit_tex = "spectral_mist", .emit_rate = 22, .emit_size = 0.34, .emit_col = .b, .emit_pal = .ice, .ring_r = 0.0, .vision_cone = true, .cone_r = 4.5, .cone_half = 0.72, .cone_col = .a, .cone_pal = .mist },
+        .{ .tag = 1, .body = null, .up = 0.72, .shell_kind = .tornado, .r = 0.54, .h = 1.12, .spin = 2.4, .glow = 0.85, .tex = "comet_shell", .col = .a, .col2 = .b, .ink = true, .toon = true, .emit_pk = .smoke, .emit_tex = "spectral_mist", .emit_rate = 22, .emit_size = 0.34, .emit_col = .b, .emit_pal = .teal, .ring_r = 0.0, .vision_cone = true, .cone_r = 4.5, .cone_half = 0.72, .cone_col = .a, .cone_pal = .mist },
     },
     .skills = .{
         // Q: Pierce — windup spear in hand -> blazing emerald-cyan linear spear + tapering core ribbon + kill pass-through burst
@@ -121,13 +121,13 @@
                 .{ .what = .emit, .pt = .chest, .fwd = 0.8, .pk = .smoke, .count = 8, .speed = .{ 1.5, 3.2 }, .s0 = 0.28, .s1 = 0.52, .add = 0, .tex = "spectral_mist", .col = .a, .col2 = .b, .k = 1.0, .a = 0.72, .ramp = .smoke },
             },
             .area = .{
-                .{ .what = .sprite, .pt = .ground, .up = 0.85, .r = 1.05, .dur = 0.28, .tex = "spear_hit", .col = .b, .col2 = .c, .pal = .ice, .k = 1.45, .a = 0.94, .toon = true, .ramp = .strike },
-                .{ .what = .shock, .r = 1.15, .dur = 0.22, .col = .b, .pal = .ice, .k = 1.30, .a = 0.80 },
-                .{ .what = .emit, .pk = .spark, .pt = .ground, .up = 0.85, .radial = true, .count = 10, .speed = .{ 2.2, 4.4 }, .s0 = 0.20, .tex = "spear_splinter", .col = .b, .col2 = .c, .pal = .ice, .k = 1.30, .a = 0.90 },
+                .{ .what = .sprite, .pt = .ground, .up = 0.85, .r = 1.05, .dur = 0.28, .tex = "spear_hit", .col = .b, .col2 = .c, .pal = .teal, .k = 1.45, .a = 0.94, .toon = true, .ramp = .strike },
+                .{ .what = .shock, .r = 1.15, .dur = 0.22, .col = .b, .pal = .teal, .k = 1.30, .a = 0.80 },
+                .{ .what = .emit, .pk = .spark, .pt = .ground, .up = 0.85, .radial = true, .count = 10, .speed = .{ 2.2, 4.4 }, .s0 = 0.20, .tex = "spear_splinter", .col = .b, .col2 = .c, .pal = .teal, .k = 1.30, .a = 0.90 },
             },
             .on_hit = .{
                 .{ .what = .sprite, .pt = .chest, .r = 1.40, .dur = 0.26, .tex = "rend_shatter", .col = .d, .col2 = .b, .add = 0, .k = 0.95, .a = 0.94, .toon = true, .ramp = .mark },
-                .{ .what = .sprite, .at = 0.01, .pt = .chest, .r = 1.15, .dur = 0.28, .tex = "soul_mark", .col = .b, .col2 = .a, .pal = .ice, .pal2 = .violet, .k = 1.35, .a = 0.92, .toon = true, .ramp = .strike },
+                .{ .what = .sprite, .at = 0.01, .pt = .chest, .r = 1.15, .dur = 0.28, .tex = "soul_mark", .col = .b, .col2 = .a, .pal = .teal, .pal2 = .violet, .k = 1.35, .a = 0.92, .toon = true, .ramp = .strike },
                 .{ .what = .emit, .at = 0.01, .pk = .smoke, .pt = .chest, .count = 8, .speed = .{ 1.5, 3.4 }, .s0 = 0.30, .s1 = 0.56, .add = 0, .tex = "spectral_mist", .col = .d, .col2 = .b, .pal2 = .violet, .k = 1.05, .a = 0.80, .ramp = .smoke },
                 .{ .what = .emit, .at = 0.02, .pk = .spark, .pt = .chest, .radial = true, .count = 10, .speed = .{ 2.8, 5.2 }, .s0 = 0.18, .tex = "spear_splinter", .col = .b, .col2 = .c, .pal = .violet, .k = 1.25, .a = 0.88 },
             },

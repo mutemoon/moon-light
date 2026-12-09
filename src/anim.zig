@@ -9,51 +9,29 @@ const assets = @import("assets.zig");
 const rig = @import("rig.zig");
 const gait = @import("gait.zig");
 const sk = @import("skeleton.zig");
-const clips_warden = @import("clips_warden.zig");
-const clips_ash = @import("clips_ash.zig");
-const clips_pyre = @import("clips_pyre.zig");
-const clips_shard = @import("clips_shard.zig");
-const clips_glint = @import("clips_glint.zig");
-const clips_plume = @import("clips_plume.zig");
-const clips_cord = @import("clips_cord.zig");
-const clips_grit = @import("clips_grit.zig");
-const clips_soot = @import("clips_soot.zig");
-const clips_storm = @import("clips_storm.zig");
-const clips_brawl = @import("clips_brawl.zig");
+const hero_look = @import("hero_look.zig");
+const hero_anim = @import("hero_anim.zig");
 
 pub fn heroRig(k: data.HeroKind) usize {
-    return @intFromEnum(data.visualBase(k));
+    return hero_look.of(k).rig_idx;
 }
 
 /// World scale of a hero: the shared rig scale times its body size (docs/art.md 体型与步态).
 pub fn heroScale(k: data.HeroKind) f32 {
-    return hero_scale * sk.size(heroRig(k));
+    return hero_scale * sk.size(heroRig(k)) * hero_look.of(k).scale_h;
 }
 
 /// Top of the head above the ground, in metres.
 pub fn heroTop(k: data.HeroKind) f32 {
-    return hero_scale * sk.height(heroRig(k));
+    return hero_scale * sk.height(heroRig(k)) * hero_look.of(k).scale_h;
 }
 
 pub fn heroAsset(k: data.HeroKind) assets.Asset {
-    return @enumFromInt(@intFromEnum(data.visualBase(k)));
+    return hero_look.of(k).body;
 }
 
 pub fn clips(k: data.HeroKind) *const rig.Set {
-    return switch (@intFromEnum(data.visualBase(k))) {
-        0 => &clips_warden.set,
-        1 => &clips_ash.set,
-        2 => &clips_pyre.set,
-        3 => &clips_shard.set,
-        4 => &clips_glint.set,
-        5 => &clips_plume.set,
-        6 => &clips_cord.set,
-        7 => &clips_grit.set,
-        8 => &clips_soot.set,
-        9 => &clips_storm.set,
-        10 => &clips_brawl.set,
-        else => &clips_warden.set,
-    };
+    return hero_anim.setOf(k);
 }
 const Builder = @import("gfx/builder.zig").Builder;
 const state = @import("view_state.zig");
@@ -80,7 +58,10 @@ pub const State = struct {
     still: f32 = 0, // seconds without moving or acting
     clip: ?*const rig.Clip = null,
     clip_t: f32 = 0,
-    set: *const rig.Set = &clips_warden.set,
+    clip_rate: f32 = 1.0,
+    chan_pose: ?rig.Pose = null,
+    chan_w: f32 = 0,
+    set: *const rig.Set = hero_anim.setOf(.warden),
     perch: f32 = 0, // eased 0..1 toward crouching on a trunk or wall
     seen_t: f32 = 0,
     beat: u8 = 0, // attack chain position
@@ -130,7 +111,12 @@ pub const State = struct {
     }
 
     pub fn play(s: *State, c: *const rig.Clip) void {
+        s.playTimed(c, 1.0);
+    }
+
+    pub fn playTimed(s: *State, c: *const rig.Clip, rate: f32) void {
         s.clip = c;
+        s.clip_rate = rate;
         s.clip_t = 0;
         s.seen_t = 0;
         s.still = 0;
@@ -181,7 +167,7 @@ pub const Pose = struct {
     /// 0..1 crouched on a trunk or wall (隙); `perch_at` lifts him onto it.
     perch: f32 = 0,
     perch_lift: f32 = 0,
-    set: *const rig.Set = &clips_warden.set,
+    set: *const rig.Set = hero_anim.setOf(.warden),
     time: f32 = 0,
     flash: f32 = 0, // outline checks only
     hit: [4]f32 = .{ 0, 0, 0, 0 },
@@ -261,6 +247,11 @@ pub const Anim = struct {
         if (g.w.get(e, .hero)) |h| {
             s.set = clips(h.kind);
             p.set = s.set;
+            s.chan_pose = if (h.kit.dyn.channel.active) hero_anim.channelPose(h.kind, h.kit.dyn.channel.slot) else null;
+            if (!freeze_pose) {
+                const cw_tgt: f32 = if (s.chan_pose != null) 1 else 0;
+                s.chan_w += (cw_tgt - s.chan_w) * (1 - @exp(-dt * 12));
+            }
             const k = &h.kit.ash;
             const perched = (h.kind == .ash and (k.phase == .run or k.phase == .vault) and k.t > 0) or (h.kind == .cord and h.kit.cord.e_wall_t > 0);
             s.perch += ((if (perched) @as(f32, 1) else 0) - s.perch) * (1 - @exp(-dt * (if (perched) @as(f32, 30) else 14)));
@@ -397,7 +388,7 @@ pub fn hero(b: Builder, kind: data.HeroKind, team: u8, pos: Vec2, face: f32, pos
     if (st.clip) |c| {
         const swinging = c == st.set.attack_a or c == st.set.attack_b;
         const t0 = st.seen_t;
-        if (!p.freeze_pose and (!swinging or st.clip_t > c.hit + 0.001)) st.clip_t += if (st.stop > 0 and st.clip_t >= c.hit) dt * 0.06 else dt;
+        if (!p.freeze_pose and (!swinging or st.clip_t > c.hit + 0.001)) st.clip_t += if (st.stop > 0 and st.clip_t >= c.hit) dt * 0.06 else dt * st.clip_rate;
         st.seen_t = st.clip_t;
         if (st.clip_t >= c.length()) {
             st.clip = null;
@@ -412,6 +403,9 @@ pub fn hero(b: Builder, kind: data.HeroKind, team: u8, pos: Vec2, face: f32, pos
             q = blend(base, c, st.clip_t, p);
         }
     }
+    if (st.chan_pose) |cp| if (st.chan_w > 0.01 and (st.clip == null or st.clip_t >= st.clip.?.hit)) {
+        q = rig.lerp(q, cp, st.chan_w);
+    };
     if (p.whirl) {
         q.hand_r = rig.V{ 0.28, 0.08, 0.44 };
         q.hand_l = rig.V{ 0.14, -0.18, -0.34 };
@@ -446,11 +440,17 @@ pub fn hero(b: Builder, kind: data.HeroKind, team: u8, pos: Vec2, face: f32, pos
     q.fx[2] = st.open;
     q.fx[1] = st.orbit;
     const bob = if (st.open > 0.01) st.open * (0.10 + 0.03 * @sin(p.time * 3)) else 0;
+    const lk = hero_look.of(kind);
+    const xr = lk.scale_xz / lk.scale_h;
     const m = root(pos, face, bob, heroScale(kind) * p.scale, p).mul(perch_m);
-    const o = rig.solveEx(heroRig(kind), m, q, loose(p, st, if (p.freeze_pose) 0 else @min(adv_dt, 0.033)), st.set.weapon_tip, st.set.offhand_tip);
+    var o = rig.solveEx(heroRig(kind), if (@abs(xr - 1.0) > 0.005) Mat4.identity else m, q, loose(p, st, if (p.freeze_pose) 0 else @min(adv_dt, 0.033)), st.set.weapon_tip, st.set.offhand_tip);
+    if (@abs(xr - 1.0) > 0.005) rig.applyRoot(&o, m.mul(Mat4.scale(xr, 1, xr)));
     st.out = o;
     st.mark(o);
-    b.draw(heroAsset(kind), &o.skin, .{ .team = p.tint_col orelse state.color(team), .tint_override = p.tint_col != null, .tint_alpha = p.tint_alpha, .rim_k = p.rim_k, .hit = p.hit, .frozen = p.frozen, .stasis = p.stasis, .petrify = p.petrify, .glow = st.heat, .hue = p.rim_col orelse data.hero(kind).color, .crack = if (st.set.burst != null and st.clip == st.set.burst.?) @max(p.crack, @min(1, st.clip_t / st.clip.?.hit)) else p.crack, .fade = @max(fade, if (p.stealth) @as(f32, 0.56) else 0) });
+    const pal_base = if (lk.use_palette) b.pushPalette(style.heroModelPal(@intFromEnum(kind))) else -1;
+    const bl: Builder.Look = .{ .team = p.tint_col orelse state.color(team), .tint_override = p.tint_col != null, .tint_alpha = p.tint_alpha, .rim_k = p.rim_k, .hit = p.hit, .frozen = p.frozen, .stasis = p.stasis, .petrify = p.petrify, .glow = st.heat, .hue = p.rim_col orelse data.hero(kind).color, .crack = if (st.set.burst != null and st.clip == st.set.burst.?) @max(p.crack, @min(1, st.clip_t / st.clip.?.hit)) else p.crack, .fade = @max(fade, if (p.stealth) @as(f32, 0.56) else 0), .pal_base = pal_base };
+    b.draw(heroAsset(kind), &o.skin, bl);
+    hero_look.drawAttachments(b, kind, &o, bl, p.time, p.run);
 }
 pub const hero_scale: f32 = 1.36;
 
@@ -459,10 +459,16 @@ pub fn heroPosed(b: Builder, kind: data.HeroKind, team: [3]f32, m: Mat4, q: rig.
     heroPosedTint(b, kind, team, m, q, p, lod, false);
 }
 pub fn heroPosedTint(b: Builder, kind: data.HeroKind, team: [3]f32, m: Mat4, q: rig.Pose, p: Pose, lod: u8, tint_override: bool) void {
+    const lk = hero_look.of(kind);
     const s = clips(kind);
-    const k = sk.size(heroRig(kind));
-    const o = rig.solveEx(heroRig(kind), m.mul(Mat4.scale(k, k, k)), q, loose(p, null, 0), s.weapon_tip, s.offhand_tip);
-    b.draw(heroAsset(kind), &o.skin, .{ .team = team, .tint_override = tint_override, .flash = p.flash, .glow = q.fx[0], .hue = data.hero(kind).color, .crack = p.crack, .lod = lod });
+    const k = sk.size(heroRig(kind)) * lk.scale_h;
+    const kx = sk.size(heroRig(kind)) * lk.scale_xz;
+    var o = rig.solveEx(heroRig(kind), if (@abs(lk.scale_xz - lk.scale_h) > 0.005) Mat4.identity else m.mul(Mat4.scale(k, k, k)), q, loose(p, null, 0), s.weapon_tip, s.offhand_tip);
+    if (@abs(lk.scale_xz - lk.scale_h) > 0.005) rig.applyRoot(&o, m.mul(Mat4.scale(kx, k, kx)));
+    const pal_base = if (lk.use_palette) b.pushPalette(style.heroModelPal(@intFromEnum(kind))) else -1;
+    const bl: Builder.Look = .{ .team = team, .tint_override = tint_override, .flash = p.flash, .glow = q.fx[0], .hue = data.hero(kind).color, .crack = p.crack, .lod = lod, .pal_base = pal_base };
+    b.draw(heroAsset(kind), &o.skin, bl);
+    hero_look.drawAttachments(b, kind, &o, bl, p.time, p.run);
 }
 pub fn idlePose(kind: data.HeroKind, p: Pose) rig.Pose {
     var q = p;

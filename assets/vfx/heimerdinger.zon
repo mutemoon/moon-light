@@ -1,6 +1,6 @@
 .{
-    .primary = .gold,
-    .accent = .void_c,
+    .primary = .amber,
+    .accent = .sky,
     .textures = .{
         .{ .name = "gear_turret", .toon = true, .layers = .{
             .{ .prim = .{ .gear_cog = .{ .teeth = 6, .outer = 0.86, .inner = 0.66, .bore = 0.62 } } },
@@ -69,7 +69,7 @@
     },
     .summons = .{
         .{ .tag = 1, .body = .turret, .scale = 0.85, .col = .a, .pal2 = .flame, .ring_r = 0.0, .shell_kind = null, .emit_pk = .spark, .emit_tex = "tech_sparks", .emit_rate = 4, .emit_size = 0.09 },
-        .{ .tag = 2, .body = .apex_turret, .scale = 1.08, .pal = .ice, .pal2 = .gold, .glow = 0.85, .ring_r = 0.0, .shell_kind = null, .emit_pk = .spark, .emit_tex = "tech_sparks", .emit_rate = 10, .emit_size = 0.14 },
+        .{ .tag = 2, .body = .apex_turret, .scale = 1.08, .pal = .ice, .pal2 = .amber, .glow = 0.85, .ring_r = 0.0, .shell_kind = null, .emit_pk = .spark, .emit_tex = "tech_sparks", .emit_rate = 10, .emit_size = 0.14 },
     },
     .skills = .{
         // Q: H-28G Evolution Turret & R+Q Apex Turret — blueprint deploy, golden/fiery turret bolts, piercing cyan laser beams + shock rings
@@ -84,9 +84,9 @@
                 // Variant 1: Apex turret charged giant laser beam fallback
                 .{ .tex = "hex_beam", .mask = "tech_mask", .shell_kind = .beam, .r = 0.40, .h = 1.6, .spin = 4.2, .toon = true, .distort = true, .pal = .ice, .pal2 = .storm, .k = 1.35, .a = 0.95, .trail_w = 0.42, .trail_l = 1.8, .emit_pk = .spark, .emit_tex = "tech_sparks" },
                 // Variant 2: Normal turret basic attack golden bolt
-                .{ .tex = "rocket_streak", .shell_kind = .beam, .fly_h = 0.72, .r = 0.18, .h = 0.78, .spin = 2.4, .toon = true, .pal = .gold, .pal2 = .flame, .k = 1.30, .a = 0.94, .trail_w = 0.18, .trail_l = 0.95, .emit_pk = .spark, .emit_tex = "tech_sparks" },
+                .{ .tex = "rocket_streak", .shell_kind = .beam, .fly_h = 0.72, .r = 0.18, .h = 0.78, .spin = 2.4, .toon = true, .pal = .amber, .pal2 = .flame, .k = 1.30, .a = 0.94, .trail_w = 0.18, .trail_l = 0.95, .emit_pk = .spark, .emit_tex = "tech_sparks" },
                 // Variant 3: Apex turret basic attack fiery cannon blast
-                .{ .tex = "rocket_streak", .shell_kind = .beam, .fly_h = 0.98, .r = 0.30, .h = 1.20, .spin = 3.6, .ink = true, .toon = true, .distort = true, .pal = .flame, .pal2 = .gold, .k = 1.38, .a = 0.96, .trail_w = 0.32, .trail_l = 1.50, .emit_pk = .flame, .emit_tex = "tech_sparks" },
+                .{ .tex = "rocket_streak", .shell_kind = .beam, .fly_h = 0.98, .r = 0.30, .h = 1.20, .spin = 3.6, .ink = true, .toon = true, .distort = true, .pal = .flame, .pal2 = .amber, .k = 1.38, .a = 0.96, .trail_w = 0.32, .trail_l = 1.50, .emit_pk = .flame, .emit_tex = "tech_sparks" },
             },
             .area = .{
                 // Variant 0: Normal turret charged piercing laser beam + crisp concentric vertical rings + muzzle recoil
@@ -113,10 +113,10 @@
                 .{ .what = .flash, .when_variant = 2, .pt = .ground, .up = 0.28, .r = 0.65, .dur = 0.18, .col = .a, .k = 1.22 },
                 .{ .what = .emit, .when_variant = 2, .pt = .ground, .at = 0.02, .pk = .spark, .radial = true, .count = 8, .speed = .{ 1.6, 3.4 }, .s0 = 0.18, .s1 = 0.06, .tex = "tech_sparks", .col = .a, .pal2 = .flame, .k = 1.20 },
                 // Variant 3: Apex turret basic attack fiery AoE splash explosion
-                .{ .what = .flash, .when_variant = 3, .pt = .ground, .up = 0.50, .r = 0.95, .dur = 0.20, .pal = .gold, .k = 1.32 },
+                .{ .what = .flash, .when_variant = 3, .pt = .ground, .up = 0.50, .r = 0.95, .dur = 0.20, .pal = .amber, .k = 1.32 },
                 .{ .what = .halo, .when_variant = 3, .pt = .ground, .up = 0.38, .r = 1.30, .dur = 0.24, .pal = .flame, .k = 1.25 },
                 .{ .what = .shock, .when_variant = 3, .pt = .ground, .r = 1.45, .dur = 0.24, .pal = .flame, .a = 0.78, .k = 1.22 },
-                .{ .what = .emit, .when_variant = 3, .pt = .ground, .up = 0.35, .pk = .flame, .radial = true, .count = 12, .up_vel = 1.5, .speed = .{ 2.8, 6.2 }, .s0 = 0.24, .s1 = 0.06, .tex = "tech_sparks", .pal = .flame, .pal2 = .gold, .k = 1.25, .ramp = .ember },
+                .{ .what = .emit, .when_variant = 3, .pt = .ground, .up = 0.35, .pk = .flame, .radial = true, .count = 12, .up_vel = 1.5, .speed = .{ 2.8, 6.2 }, .s0 = 0.24, .s1 = 0.06, .tex = "tech_sparks", .pal = .flame, .pal2 = .amber, .k = 1.25, .ramp = .ember },
                 .{ .what = .emit, .when_variant = 3, .pt = .ground, .up = 0.45, .at = 0.02, .pk = .smoke, .count = 5, .up_vel = 1.2, .speed = .{ 0.8, 2.2 }, .s0 = 0.32, .s1 = 0.58, .add = 0, .tex = "rocket_smoke", .col = .d, .col2 = .d, .a = 0.65, .ramp = .smoke },
                 // Variant 4: R+Q Apex turret spawn electric-blue sphere burst
                 .{ .what = .stamp, .when_variant = 4, .pt = .ground, .r = 0.72, .dur = 0.24, .tex = "hex_sigil", .pal = .ice, .pal2 = .storm, .k = 1.18, .a = 0.55, .toon = true, .ramp = .mark },
@@ -141,18 +141,18 @@
         // W: Hextech Micro-Rockets & R+W Electric Rocket Swarm
         .{
             .cast = .{
-                .{ .what = .flash, .pt = .head, .r = 0.56, .dur = 0.20, .pal = .gold, .k = 1.25 },
+                .{ .what = .flash, .pt = .head, .r = 0.56, .dur = 0.20, .pal = .amber, .k = 1.25 },
                 .{ .what = .halo, .pt = .head, .r = 0.65, .dur = 0.20, .pal = .flame, .k = 1.20 },
-                .{ .what = .emit, .pt = .head, .pk = .flame, .count = 10, .speed = .{ 2.0, 4.2 }, .s0 = 0.18, .s1 = 0.06, .tex = "tech_sparks", .pal = .flame, .pal2 = .gold, .k = 1.25 },
+                .{ .what = .emit, .pt = .head, .pk = .flame, .count = 10, .speed = .{ 2.0, 4.2 }, .s0 = 0.18, .s1 = 0.06, .tex = "tech_sparks", .pal = .flame, .pal2 = .amber, .k = 1.25 },
             },
             .release = .{},
-            .proj = .{ .tex = "rocket_streak", .shell_kind = .beam, .fly_h = 0.85, .r = 0.22, .h = 1.10, .spin = 3.2, .ink = true, .toon = true, .distort = true, .pal = .flame, .pal2 = .gold, .k = 1.40, .a = 0.96, .trail_w = 0.24, .trail_l = 1.55, .emit_pk = .flame, .emit_tex = "tech_sparks" },
+            .proj = .{ .tex = "rocket_streak", .shell_kind = .beam, .fly_h = 0.85, .r = 0.22, .h = 1.10, .spin = 3.2, .ink = true, .toon = true, .distort = true, .pal = .flame, .pal2 = .amber, .k = 1.40, .a = 0.96, .trail_w = 0.24, .trail_l = 1.55, .emit_pk = .flame, .emit_tex = "tech_sparks" },
             .proj_variants = .{
                 .{ .tex = "rocket_bolt_blue", .shell_kind = .beam, .fly_h = 0.88, .r = 0.22, .h = 1.15, .spin = 4.4, .toon = true, .distort = true, .pal = .ice, .pal2 = .storm, .k = 1.38, .a = 0.96, .trail_w = 0.22, .trail_l = 1.55, .emit_pk = .spark, .emit_tex = "tech_sparks" },
             },
             .area = .{
                 .{ .what = .flash, .when_variant = 0, .pt = .chest, .fwd = 0.35, .r = 0.65, .dur = 0.18, .pal = .flame, .k = 1.28 },
-                .{ .what = .emit, .when_variant = 0, .pk = .spark, .count = 12, .fwd = 0.4, .speed = .{ 4.2, 8.5 }, .jitter = 0.45, .s0 = 0.22, .s1 = 0.06, .tex = "tech_sparks", .pal = .flame, .pal2 = .gold, .k = 1.28, .ramp = .strike },
+                .{ .what = .emit, .when_variant = 0, .pk = .spark, .count = 12, .fwd = 0.4, .speed = .{ 4.2, 8.5 }, .jitter = 0.45, .s0 = 0.22, .s1 = 0.06, .tex = "tech_sparks", .pal = .flame, .pal2 = .amber, .k = 1.28, .ramp = .strike },
                 .{ .what = .emit, .when_variant = 0, .at = 0.01, .pk = .smoke, .count = 16, .fwd = 0.45, .speed = .{ 4.5, 9.5 }, .jitter = 0.60, .s0 = 0.36, .s1 = 0.78, .add = 0, .tex = "rocket_smoke", .col = .d, .col2 = .d, .k = 0.80, .a = 0.78, .ramp = .smoke },
                 .{ .what = .flash, .when_variant = 1, .pt = .chest, .fwd = 0.40, .r = 0.56, .dur = 0.16, .pal = .ice, .k = 1.32 },
                 .{ .what = .halo, .when_variant = 1, .pt = .chest, .fwd = 0.45, .r = 0.95, .dur = 0.22, .pal = .ice, .k = 1.32 },
@@ -163,8 +163,8 @@
             .on_hit = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.88, .dur = 0.16, .pal = .flame, .k = 1.34 },
                 .{ .what = .halo, .pt = .chest, .r = 0.85, .dur = 0.18, .pal = .flame, .k = 1.25 },
-                .{ .what = .sprite, .pt = .chest, .r = 1.05, .dur = 0.20, .tex = "tech_sparks", .pal = .gold, .pal2 = .flame, .k = 1.32, .toon = true, .ramp = .bloom },
-                .{ .what = .emit, .pt = .chest, .pk = .flame, .count = 10, .speed = .{ 2.4, 5.5 }, .s0 = 0.24, .s1 = 0.06, .tex = "tech_sparks", .pal = .flame, .pal2 = .gold, .k = 1.26, .ramp = .ember },
+                .{ .what = .sprite, .pt = .chest, .r = 1.05, .dur = 0.20, .tex = "tech_sparks", .pal = .amber, .pal2 = .flame, .k = 1.32, .toon = true, .ramp = .bloom },
+                .{ .what = .emit, .pt = .chest, .pk = .flame, .count = 10, .speed = .{ 2.4, 5.5 }, .s0 = 0.24, .s1 = 0.06, .tex = "tech_sparks", .pal = .flame, .pal2 = .amber, .k = 1.26, .ramp = .ember },
                 .{ .what = .emit, .pt = .chest, .at = 0.02, .pk = .smoke, .count = 6, .up_vel = 1.2, .speed = .{ 1.0, 2.6 }, .s0 = 0.34, .s1 = 0.62, .add = 0, .tex = "rocket_smoke", .col = .d, .col2 = .d, .a = 0.70, .ramp = .smoke },
             },
         },
@@ -183,7 +183,7 @@
                 // Variant 0: E Storm Grenade electric cyan-blue dome & shock ring + inner cobalt-purple swirl
                 .{ .what = .flash, .when_variant = 0, .pt = .ground, .up = 0.45, .r = 1.25, .dur = 0.16, .pal = .moon, .k = 1.35 },
                 .{ .what = .stamp, .when_variant = 0, .dk = .disc, .r = 1.0, .r_mul = 0.72, .dur = 0.28, .col = .d, .a = 0.36, .add = 0, .height = 0.05 },
-                .{ .what = .stamp, .when_variant = 0, .r = 1.0, .r_mul = 0.42, .dur = 0.30, .tex = "stun_vortex", .spin = 3.2, .pal = .void_c, .pal2 = .ice, .a = 0.72, .k = 1.25, .toon = true, .ramp = .mark },
+                .{ .what = .stamp, .when_variant = 0, .r = 1.0, .r_mul = 0.42, .dur = 0.30, .tex = "stun_vortex", .spin = 3.2, .pal = .sky, .pal2 = .ice, .a = 0.72, .k = 1.25, .toon = true, .ramp = .mark },
                 .{ .what = .stamp, .when_variant = 0, .r = 1.0, .r_mul = 0.95, .dur = 0.30, .tex = "laser_ring", .spin = 1.8, .pal = .ice, .pal2 = .storm, .a = 0.70, .k = 1.22, .toon = true, .ramp = .mark },
                 .{ .what = .shell, .when_variant = 0, .shell_kind = .dome, .r = 1.0, .r_mul = 0.96, .h = 2.0, .dur = 0.26, .tex = "emp_dome", .mask = "tech_mask", .distort = true, .ink = true, .dark_core = true, .toon = true, .pal = .ice, .pal2 = .storm, .a = 0.88, .k = 1.30 },
                 .{ .what = .shock, .when_variant = 0, .at = 0.01, .r = 2.5, .dur = 0.28, .pal = .ice, .a = 0.90, .k = 1.24, .shake = 0.24 },
@@ -192,7 +192,7 @@
                 // Variant 1: R+E CH-3X Lightning Grenade bounce shockwave with dark cobalt core
                 .{ .what = .flash, .when_variant = 1, .pt = .ground, .up = 0.55, .r = 1.75, .dur = 0.18, .pal = .moon, .k = 1.38 },
                 .{ .what = .stamp, .when_variant = 1, .dk = .disc, .r = 1.0, .r_mul = 0.68, .dur = 0.32, .col = .d, .a = 0.52, .add = 0, .height = 0.05 },
-                .{ .what = .stamp, .when_variant = 1, .r = 1.0, .r_mul = 0.42, .dur = 0.34, .tex = "stun_vortex", .spin = 3.8, .pal = .void_c, .pal2 = .ice, .a = 0.75, .k = 1.25, .toon = true, .ramp = .mark },
+                .{ .what = .stamp, .when_variant = 1, .r = 1.0, .r_mul = 0.42, .dur = 0.34, .tex = "stun_vortex", .spin = 3.8, .pal = .sky, .pal2 = .ice, .a = 0.75, .k = 1.25, .toon = true, .ramp = .mark },
                 .{ .what = .stamp, .when_variant = 1, .r = 1.0, .r_mul = 0.96, .dur = 0.34, .tex = "laser_ring", .spin = 2.4, .pal = .ice, .pal2 = .storm, .a = 0.76, .k = 1.25, .toon = true, .ramp = .mark },
                 .{ .what = .shell, .when_variant = 1, .shell_kind = .dome, .r = 1.0, .r_mul = 1.00, .h = 2.5, .dur = 0.30, .tex = "emp_dome", .mask = "tech_mask", .distort = true, .ink = true, .dark_core = true, .toon = true, .pal = .ice, .pal2 = .storm, .a = 0.88, .k = 1.32 },
                 .{ .what = .shock, .when_variant = 1, .at = 0.01, .r = 3.5, .dur = 0.30, .pal = .ice, .a = 0.92, .k = 1.28, .shake = 0.30 },
@@ -216,8 +216,8 @@
             },
             .release = .{},
             .on_hit = .{
-                .{ .what = .flash, .pt = .chest, .r = 0.45, .dur = 0.12, .pal = .gold, .k = 1.25 },
-                .{ .what = .emit, .pt = .chest, .pk = .spark, .radial = true, .count = 6, .speed = .{ 1.8, 4.0 }, .s0 = 0.16, .s1 = 0.05, .tex = "tech_sparks", .pal = .flame, .pal2 = .gold, .k = 1.22 },
+                .{ .what = .flash, .pt = .chest, .r = 0.45, .dur = 0.12, .pal = .amber, .k = 1.25 },
+                .{ .what = .emit, .pt = .chest, .pk = .spark, .radial = true, .count = 6, .speed = .{ 1.8, 4.0 }, .s0 = 0.16, .s1 = 0.05, .tex = "tech_sparks", .pal = .flame, .pal2 = .amber, .k = 1.22 },
             },
         },
     },

@@ -1,6 +1,6 @@
 .{
-    .primary = .venom,
-    .accent = .gold,
+    .primary = .lime,
+    .accent = .crimson,
     .dash_afterimage = false,
     .textures = .{
         .{ .name = "corrosive_shell", .toon = true, .layers = .{
@@ -65,17 +65,17 @@
     .signature = .{},
     .live_vfx = .{
         // W Purge active: arm-cannon barrel ember sparks & heat
-        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .ground, .up = 0.92, .fwd = 0.48, .r = 0.34, .tex = "grind_hit", .pal = .ember, .pal2 = .gold, .k = 1.35, .a = 0.90, .emit_pk = .spark, .emit_rate = 28, .emit_size = 0.18, .emit_speed = 2.4, .emit_spread = 0.65 },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .ground, .up = 0.92, .fwd = 0.48, .r = 0.34, .tex = "grind_hit", .pal = .ember, .pal2 = .crimson, .k = 1.35, .a = 0.90, .emit_pk = .spark, .emit_rate = 28, .emit_size = 0.18, .emit_speed = 2.4, .emit_spread = 0.65 },
         // W target lock reticle: 4 inward-pointing thin aqua-white brackets around locked enemy
         .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 82.0, .pt = .ground, .decal_kind = .disc, .tex = "purge_lock", .r = 1.08, .h = 0.08, .spin = 0.45, .pal = .aqua, .pal2 = .moon, .k = 1.30, .a = 0.88, .toon = true },
         // E Disdain barrier: translucent chemtech green spherical/dome shield around Urgot
-        .{ .when_buff = .shield, .pt = .ground, .up = 0.0, .shell_kind = .dome, .r = 1.42, .h = 2.15, .spin = 0.75, .tex = "dread_shield", .mask = "", .distort = false, .pal = .venom, .pal2 = .sprout, .k = 1.08, .a = 0.42, .ink = false, .toon = false },
-        .{ .when_buff = .shield, .pt = .ground, .decal_kind = .ring, .r = 1.42, .h = 0.08, .pal = .venom, .k = 1.00, .a = 0.46 },
+        .{ .when_buff = .shield, .pt = .ground, .up = 0.0, .shell_kind = .dome, .r = 1.42, .h = 2.15, .spin = 0.75, .tex = "dread_shield", .mask = "", .distort = false, .pal = .lime, .pal2 = .sprout, .k = 1.08, .a = 0.42, .ink = false, .toon = false },
+        .{ .when_buff = .shield, .pt = .ground, .decal_kind = .ring, .r = 1.42, .h = 0.08, .pal = .lime, .k = 1.00, .a = 0.46 },
         // E Disdain active dash wake: sandy-lime dust trail + trailing chemtech sparks
-        .{ .dyn_u_idx = 1, .dyn_u_val = 1, .pt = .ground, .up = 0.22, .fwd = -0.55, .r = 0.48, .add = 0, .tex = "chem_smoke", .pal = .sand, .pal2 = .venom, .k = 0.65, .a = 0.72, .emit_pk = .smoke, .emit_rate = 38, .emit_size = 0.45, .emit_speed = 1.8, .emit_spread = 0.55, .emit_up = 0.2, .emit_life = .{ 0.24, 0.46 } },
-        .{ .dyn_u_idx = 1, .dyn_u_val = 1, .pt = .ground, .up = 0.35, .fwd = -0.45, .r = 0.35, .tex = "purge_bolt", .pal = .venom, .pal2 = .gold, .k = 1.35, .a = 0.88, .emit_pk = .spark, .emit_rate = 26, .emit_size = 0.16, .emit_speed = 3.2, .emit_spread = 0.45, .emit_stretch = 1.5, .emit_life = .{ 0.14, 0.26 } },
+        .{ .dyn_u_idx = 1, .dyn_u_val = 1, .pt = .ground, .up = 0.22, .fwd = -0.55, .r = 0.48, .add = 0, .tex = "chem_smoke", .pal = .sand, .pal2 = .lime, .k = 0.65, .a = 0.72, .emit_pk = .smoke, .emit_rate = 38, .emit_size = 0.45, .emit_speed = 1.8, .emit_spread = 0.55, .emit_up = 0.2, .emit_life = .{ 0.24, 0.46 } },
+        .{ .dyn_u_idx = 1, .dyn_u_val = 1, .pt = .ground, .up = 0.35, .fwd = -0.45, .r = 0.35, .tex = "purge_bolt", .pal = .lime, .pal2 = .crimson, .k = 1.35, .a = 0.88, .emit_pk = .spark, .emit_rate = 26, .emit_size = 0.16, .emit_speed = 3.2, .emit_spread = 0.45, .emit_stretch = 1.5, .emit_life = .{ 0.14, 0.26 } },
         // R2 active chest grinder glow & molten furnace body rim on Urgot (phases 3..5: brace, reel-in, grind)
-        .{ .dyn_u_idx = 5, .dyn_u_val = 3, .dyn_u_ge = true, .pt = .chest, .r = 0.56, .spin = 7.0, .tex = "grinder_blades", .pal = .blood, .pal2 = .gold, .k = 1.38, .a = 0.90, .toon = true, .body_tint_pal = .flame, .body_tint_alpha = 0.42, .body_rim_pal = .ember, .body_rim_k = 1.45 },
+        .{ .dyn_u_idx = 5, .dyn_u_val = 3, .dyn_u_ge = true, .pt = .chest, .r = 0.56, .spin = 7.0, .tex = "grinder_blades", .pal = .blood, .pal2 = .crimson, .k = 1.38, .a = 0.90, .toon = true, .body_tint_pal = .flame, .body_tint_alpha = 0.42, .body_rim_pal = .ember, .body_rim_k = 1.45 },
         // R1 impaled enemy: embedded glowing chem-drill core + bold crimson execute crosshair
         .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 83.0, .pt = .chest, .r = 0.60, .spin = 5.2, .tex = "corrosive_shell", .col = .a, .col2 = .b, .k = 1.24, .a = 0.90, .toon = true },
         .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 83.0, .pt = .ground, .decal_kind = .ring, .r = 1.12, .h = 0.10, .pal = .blood, .k = 1.45, .a = 0.90 },
@@ -91,22 +91,22 @@
         // Q: Corrosive Charge — shoulder-launched green canister arc -> subtle ring -> spiked acid blast + crimson splatter + green gas
         .{
             .cast = .{
-                .{ .what = .sprite, .pt = .back_r, .r = 0.36, .dur = 0.18, .tex = "grind_hit", .pal = .venom, .pal2 = .gold, .k = 1.20, .a = 0.82, .toon = true },
+                .{ .what = .sprite, .pt = .back_r, .r = 0.36, .dur = 0.18, .tex = "grind_hit", .pal = .lime, .pal2 = .crimson, .k = 1.20, .a = 0.82, .toon = true },
             },
             .release = .{
-                .{ .what = .flash, .pt = .back_r, .r = 0.46, .dur = 0.12, .pal = .gold, .k = 1.28 },
+                .{ .what = .flash, .pt = .back_r, .r = 0.46, .dur = 0.12, .pal = .crimson, .k = 1.28 },
                 .{ .what = .emit, .pk = .smoke, .pt = .back_r, .fwd = 0.4, .count = 5, .speed = .{ 1.4, 3.0 }, .s0 = 0.24, .s1 = 0.46, .add = 0, .tex = "corrosive_cloud", .col = .a, .col2 = .d, .k = 0.95, .a = 0.74 },
             },
-            .proj = .{ .tex = "corrosive_shell", .mask = "", .shell_kind = .sphere, .follow_arc = true, .r = 0.21, .h = 0.30, .spin = 6.5, .ink = false, .toon = true, .distort = false, .pal = .venom, .pal2 = .gold, .k = 1.48, .a = 0.98, .trail_w = 0.20, .trail_l = 1.65, .trail_pal = .flame, .trail_pal2 = .ember, .emit_pk = .smoke, .emit_tex = "corrosive_cloud" },
+            .proj = .{ .tex = "corrosive_shell", .mask = "", .shell_kind = .sphere, .follow_arc = true, .r = 0.21, .h = 0.30, .spin = 6.5, .ink = false, .toon = true, .distort = false, .pal = .lime, .pal2 = .crimson, .k = 1.48, .a = 0.98, .trail_w = 0.20, .trail_l = 1.65, .trail_pal = .flame, .trail_pal2 = .ember, .emit_pk = .smoke, .emit_tex = "corrosive_cloud" },
             .area = .{
                 .{ .what = .stamp, .r_mul = 0.74, .dur = 0.34, .tex = "crater_scorch", .pal = .flame, .pal2 = .blood, .k = 1.05, .a = 0.78, .toon = true, .ramp = .mark, .height = 0.055 },
-                .{ .what = .stamp, .at = 0.01, .r_mul = 0.76, .dur = 0.24, .tex = "grind_hit", .pal = .venom, .pal2 = .gold, .k = 1.38, .a = 0.92, .toon = true, .ramp = .strike, .height = 0.065 },
+                .{ .what = .stamp, .at = 0.01, .r_mul = 0.76, .dur = 0.24, .tex = "grind_hit", .pal = .lime, .pal2 = .crimson, .k = 1.38, .a = 0.92, .toon = true, .ramp = .strike, .height = 0.065 },
                 .{ .what = .sprite, .at = 0.02, .pt = .ground, .up = 0.28, .r_mul = 0.64, .dur = 0.22, .tex = "grind_hit", .pal = .flame, .pal2 = .blood, .k = 1.58, .a = 0.95, .toon = true, .ramp = .strike },
-                .{ .what = .shell, .at = 0.01, .shell_kind = .dome, .r_mul = 0.72, .h = 0.68, .dur = 0.22, .s0 = 0.42, .spin = 2.6, .tex = "grind_hit", .pal = .venom, .pal2 = .gold, .k = 1.48, .a = 0.94, .toon = true, .ramp = .strike },
+                .{ .what = .shell, .at = 0.01, .shell_kind = .dome, .r_mul = 0.72, .h = 0.68, .dur = 0.22, .s0 = 0.42, .spin = 2.6, .tex = "grind_hit", .pal = .lime, .pal2 = .crimson, .k = 1.48, .a = 0.94, .toon = true, .ramp = .strike },
                 .{ .what = .shock, .at = 0.02, .r_mul = 0.80, .dur = 0.18, .col = .a, .k = 0.98, .a = 0.26, .shake = 0.20 },
                 .{ .what = .emit, .at = 0.02, .pk = .spark, .radial = true, .count = 16, .speed = .{ 3.2, 6.8 }, .up_vel = 1.4, .grav = 5.0, .s0 = 0.22, .s1 = 0.08, .add = 0, .tex = "corrosive_cloud", .pal = .blood, .pal2 = .flame, .k = 0.92, .a = 0.88 },
                 .{ .what = .emit, .at = 0.03, .pk = .smoke, .radial = true, .count = 20, .speed = .{ 1.1, 3.2 }, .up_vel = 1.8, .life = .{ 0.45, 0.92 }, .s0 = 0.48, .s1 = 0.86, .add = 0, .tex = "corrosive_cloud", .col = .a, .col2 = .d, .k = 1.02, .a = 0.90, .ramp = .smoke },
-                .{ .what = .emit, .at = 0.04, .pk = .spark, .radial = true, .count = 10, .speed = .{ 3.0, 6.2 }, .grav = 4.5, .s0 = 0.14, .s1 = 0.05, .tex = "metal_shrapnel", .pal = .gold, .pal2 = .venom, .k = 1.24, .a = 0.88 },
+                .{ .what = .emit, .at = 0.04, .pk = .spark, .radial = true, .count = 10, .speed = .{ 3.0, 6.2 }, .grav = 4.5, .s0 = 0.14, .s1 = 0.05, .tex = "metal_shrapnel", .pal = .crimson, .pal2 = .lime, .k = 1.24, .a = 0.88 },
                 .{ .what = .light, .pt = .ground, .up = 0.7, .r = 4.4, .dur = 0.24, .col = .a, .k = 1.14 },
             },
         },
@@ -116,33 +116,33 @@
                 .{ .what = .halo, .pt = .grip, .r = 0.56, .dur = 0.16, .pal = .ember, .k = 1.12 },
             },
             .release = .{},
-            .proj = .{ .tex = "purge_bolt", .mask = "", .shell_kind = .beam, .r = 0.11, .h = 1.75, .spin = 0.0, .ink = false, .toon = true, .distort = false, .pal = .flame, .pal2 = .gold, .k = 1.55, .a = 0.98, .trail_w = 0.14, .trail_l = 1.65, .trail_pal = .ember, .emit_pk = .spark, .emit_tex = "metal_shrapnel" },
+            .proj = .{ .tex = "purge_bolt", .mask = "", .shell_kind = .beam, .r = 0.11, .h = 1.75, .spin = 0.0, .ink = false, .toon = true, .distort = false, .pal = .flame, .pal2 = .crimson, .k = 1.55, .a = 0.98, .trail_w = 0.14, .trail_l = 1.65, .trail_pal = .ember, .emit_pk = .spark, .emit_tex = "metal_shrapnel" },
             .area = .{
                 // Variant 0: crisp arm-cannon muzzle blast per W shot
-                .{ .what = .flash, .when_variant = 0, .pt = .ground, .up = 0.90, .r = 0.52, .dur = 0.08, .pal = .gold, .k = 1.40, .a = 0.92 },
-                .{ .what = .emit, .when_variant = 0, .pk = .spark, .pt = .ground, .up = 0.90, .fwd = 0.25, .count = 4, .speed = .{ 6.0, 10.0 }, .spread = 0.20, .stretch = 1.6, .s0 = 0.18, .s1 = 0.06, .tex = "purge_bolt", .pal = .flame, .pal2 = .gold, .k = 1.45, .a = 0.92 },
-                .{ .what = .flecks, .when_variant = 0, .pt = .ground, .up = 0.90, .count = 5, .speed = .{ 4.5, 8.0 }, .pal = .gold, .k = 1.24 },
+                .{ .what = .flash, .when_variant = 0, .pt = .ground, .up = 0.90, .r = 0.52, .dur = 0.08, .pal = .crimson, .k = 1.40, .a = 0.92 },
+                .{ .what = .emit, .when_variant = 0, .pk = .spark, .pt = .ground, .up = 0.90, .fwd = 0.25, .count = 4, .speed = .{ 6.0, 10.0 }, .spread = 0.20, .stretch = 1.6, .s0 = 0.18, .s1 = 0.06, .tex = "purge_bolt", .pal = .flame, .pal2 = .crimson, .k = 1.45, .a = 0.92 },
+                .{ .what = .flecks, .when_variant = 0, .pt = .ground, .up = 0.90, .count = 5, .speed = .{ 4.5, 8.0 }, .pal = .crimson, .k = 1.24 },
                 // Variant 1: Echoing Flames passive shotgun knee cone blast (dark crimson core + wide acid-green/gold spikes & shrapnel)
-                .{ .what = .flash, .when_variant = 1, .pt = .ground, .up = 0.68, .fwd = 0.45, .r = 0.92, .dur = 0.14, .pal = .venom, .k = 1.48, .a = 0.94 },
+                .{ .what = .flash, .when_variant = 1, .pt = .ground, .up = 0.68, .fwd = 0.45, .r = 0.92, .dur = 0.14, .pal = .lime, .k = 1.48, .a = 0.94 },
                 .{ .what = .shell, .when_variant = 1, .shell_kind = .flat_quad, .pt = .ground, .up = 0.78, .fwd = 1.05, .r = 1.15, .h = 1.05, .dur = 0.18, .tex = "purge_cone", .pal = .blood, .pal2 = .ink, .add = 0, .k = 0.85, .a = 0.96, .toon = true },
-                .{ .what = .shell, .when_variant = 1, .at = 0.01, .shell_kind = .flat_quad, .pt = .ground, .up = 0.74, .fwd = 1.85, .r = 1.85, .h = 1.65, .dur = 0.24, .tex = "purge_cone", .pal = .venom, .pal2 = .gold, .k = 1.54, .a = 0.94, .toon = true, .ramp = .strike },
-                .{ .what = .emit, .when_variant = 1, .at = 0.01, .pk = .spark, .pt = .ground, .up = 0.75, .fwd = 1.0, .count = 20, .speed = .{ 7.8, 14.0 }, .spread = 0.48, .stretch = 1.9, .s0 = 0.30, .s1 = 0.12, .tex = "purge_bolt", .pal = .gold, .pal2 = .venom, .k = 1.55, .a = 0.96 },
-                .{ .what = .emit, .when_variant = 1, .at = 0.02, .pk = .smoke, .pt = .ground, .up = 0.55, .fwd = 1.8, .count = 8, .speed = .{ 2.0, 4.5 }, .spread = 0.45, .s0 = 0.44, .s1 = 0.78, .add = 0, .tex = "corrosive_cloud", .pal = .venom, .pal2 = .ink, .k = 0.68, .a = 0.70 },
+                .{ .what = .shell, .when_variant = 1, .at = 0.01, .shell_kind = .flat_quad, .pt = .ground, .up = 0.74, .fwd = 1.85, .r = 1.85, .h = 1.65, .dur = 0.24, .tex = "purge_cone", .pal = .lime, .pal2 = .crimson, .k = 1.54, .a = 0.94, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .when_variant = 1, .at = 0.01, .pk = .spark, .pt = .ground, .up = 0.75, .fwd = 1.0, .count = 20, .speed = .{ 7.8, 14.0 }, .spread = 0.48, .stretch = 1.9, .s0 = 0.30, .s1 = 0.12, .tex = "purge_bolt", .pal = .crimson, .pal2 = .lime, .k = 1.55, .a = 0.96 },
+                .{ .what = .emit, .when_variant = 1, .at = 0.02, .pk = .smoke, .pt = .ground, .up = 0.55, .fwd = 1.8, .count = 8, .speed = .{ 2.0, 4.5 }, .spread = 0.45, .s0 = 0.44, .s1 = 0.78, .add = 0, .tex = "corrosive_cloud", .pal = .lime, .pal2 = .ink, .k = 0.68, .a = 0.70 },
             },
         },
         // E: Disdain — windup lime-gold crescent brace + live_vfx green chem-dome -> dash dust wake -> collision fling
         .{
             .cast = .{
-                .{ .what = .arc, .at = 0.06, .pt = .ground, .r = 1.75, .half = 1.25, .height = 0.28, .dur = 0.32, .pal = .venom, .pal2 = .gold, .k = 1.55, .a = 0.96, .ramp = .strike },
+                .{ .what = .arc, .at = 0.06, .pt = .ground, .r = 1.75, .half = 1.25, .height = 0.28, .dur = 0.32, .pal = .lime, .pal2 = .crimson, .k = 1.55, .a = 0.96, .ramp = .strike },
                 .{ .what = .emit, .at = 0.10, .pk = .smoke, .pt = .ground, .radial = true, .count = 8, .speed = .{ 1.2, 2.6 }, .s0 = 0.26, .s1 = 0.46, .add = 0, .tex = "chem_smoke", .col = .d, .pal2 = .sand, .k = 0.52, .a = 0.70 },
             },
             .release = .{
                 .{ .what = .emit, .pk = .smoke, .pt = .ground, .up = 0.25, .fwd = -0.6, .count = 10, .speed = .{ 1.8, 4.2 }, .spread = 0.65, .s0 = 0.34, .s1 = 0.64, .add = 0, .tex = "chem_smoke", .pal = .sand, .pal2 = .ink, .k = 0.56, .a = 0.78 },
-                .{ .what = .emit, .pk = .spark, .pt = .ground, .up = 0.5, .fwd = -0.5, .count = 8, .speed = .{ 3.5, 7.0 }, .spread = 0.5, .stretch = 1.6, .s0 = 0.22, .s1 = 0.08, .tex = "purge_bolt", .pal = .sprout, .pal2 = .gold, .k = 1.24, .a = 0.86 },
-                .{ .what = .emit, .pk = .spark, .pt = .ground, .up = 0.4, .fwd = -0.6, .count = 6, .speed = .{ 2.8, 5.5 }, .s0 = 0.13, .s1 = 0.04, .tex = "metal_shrapnel", .col = .a, .pal2 = .gold, .k = 1.16, .a = 0.78 },
+                .{ .what = .emit, .pk = .spark, .pt = .ground, .up = 0.5, .fwd = -0.5, .count = 8, .speed = .{ 3.5, 7.0 }, .spread = 0.5, .stretch = 1.6, .s0 = 0.22, .s1 = 0.08, .tex = "purge_bolt", .pal = .sprout, .pal2 = .crimson, .k = 1.24, .a = 0.86 },
+                .{ .what = .emit, .pk = .spark, .pt = .ground, .up = 0.4, .fwd = -0.6, .count = 6, .speed = .{ 2.8, 5.5 }, .s0 = 0.13, .s1 = 0.04, .tex = "metal_shrapnel", .col = .a, .pal2 = .crimson, .k = 1.16, .a = 0.78 },
             },
             .area = .{
-                .{ .what = .flash, .pt = .ground, .up = 0.85, .r = 0.85, .dur = 0.14, .pal = .gold, .k = 1.24, .a = 0.86 },
+                .{ .what = .flash, .pt = .ground, .up = 0.85, .r = 0.85, .dur = 0.14, .pal = .crimson, .k = 1.24, .a = 0.86 },
                 .{ .what = .shock, .at = 0.02, .r = 1.10, .dur = 0.18, .col = .a, .k = 0.92, .a = 0.34, .shake = 0.22 },
                 .{ .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .count = 10, .speed = .{ 1.6, 3.5 }, .s0 = 0.32, .s1 = 0.56, .add = 0, .tex = "chem_smoke", .pal = .sand, .pal2 = .ink, .k = 0.58, .a = 0.78 },
             },
@@ -150,43 +150,43 @@
         // R: Fear Beyond Death — R1 drill -> R2 chest brace -> harpoon -> twin chains reel-in -> chest grinder -> Fear nova + crimson sky beam
         .{
             .cast = .{
-                .{ .what = .sprite, .at = 0.04, .pt = .chest, .r = 1.35, .dur = 0.32, .tex = "grind_hit", .pal = .gold, .pal2 = .ember, .k = 1.32, .a = 0.90, .toon = true, .spin = 2.4 },
+                .{ .what = .sprite, .at = 0.04, .pt = .chest, .r = 1.35, .dur = 0.32, .tex = "grind_hit", .pal = .crimson, .pal2 = .ember, .k = 1.32, .a = 0.90, .toon = true, .spin = 2.4 },
                 .{ .what = .halo, .at = 0.08, .pt = .chest, .r = 1.30, .dur = 0.36, .pal = .ember, .k = 1.25 },
                 .{ .what = .light, .at = 0.08, .pt = .chest, .r = 5.5, .dur = 0.40, .pal = .flame, .k = 1.22 },
             },
             .release = .{
-                .{ .what = .flash, .pt = .chest, .fwd = 0.6, .r = 1.25, .dur = 0.16, .pal = .gold, .k = 1.32, .a = 0.92 },
+                .{ .what = .flash, .pt = .chest, .fwd = 0.6, .r = 1.25, .dur = 0.16, .pal = .crimson, .k = 1.32, .a = 0.92 },
                 .{ .what = .shell, .shell_kind = .flat_quad, .pt = .chest, .fwd = 0.95, .r = 1.25, .h = 0.65, .dur = 0.18, .tex = "purge_cone", .pal = .blood, .pal2 = .ink, .add = 0, .k = 0.85, .a = 0.92, .toon = true },
-                .{ .what = .emit, .at = 0.01, .pk = .spark, .pt = .chest, .fwd = 0.8, .count = 12, .speed = .{ 5.0, 9.5 }, .s0 = 0.14, .s1 = 0.04, .tex = "metal_shrapnel", .pal = .gold, .pal2 = .blood, .k = 1.22, .a = 0.86 },
+                .{ .what = .emit, .at = 0.01, .pk = .spark, .pt = .chest, .fwd = 0.8, .count = 12, .speed = .{ 5.0, 9.5 }, .s0 = 0.14, .s1 = 0.04, .tex = "metal_shrapnel", .pal = .crimson, .pal2 = .blood, .k = 1.22, .a = 0.86 },
                 .{ .what = .flecks, .at = 0.02, .pt = .chest, .fwd = 1.2, .count = 12, .speed = .{ 5.5, 10.0 }, .pal = .ember, .k = 1.22 },
             },
-            .proj = .{ .tex = "chain_drill", .mask = "grinder_mask", .shell_kind = .beam, .r = 0.40, .h = 1.65, .spin = 8.5, .ink = true, .toon = true, .distort = true, .col = .a, .pal2 = .gold, .k = 1.28, .a = 0.96, .trail_w = 0.42, .trail_l = 2.0, .trail_pal = .venom, .emit_pk = .spark, .emit_tex = "metal_shrapnel", .tether_to_src = true, .tether_dark = true, .tether_tex = "iron_chain", .tether_r = 0.16, .tether_src_pt = .chest, .tether_pal = .steel },
+            .proj = .{ .tex = "chain_drill", .mask = "grinder_mask", .shell_kind = .beam, .r = 0.40, .h = 1.65, .spin = 8.5, .ink = true, .toon = true, .distort = true, .col = .a, .pal2 = .crimson, .k = 1.28, .a = 0.96, .trail_w = 0.42, .trail_l = 2.0, .trail_pal = .lime, .emit_pk = .spark, .emit_tex = "metal_shrapnel", .tether_to_src = true, .tether_dark = true, .tether_tex = "iron_chain", .tether_r = 0.16, .tether_src_pt = .chest, .tether_pal = .steel },
             .proj_variants = .{
-                .{ .tex = "chain_drill", .mask = "grinder_mask", .shell_kind = .beam, .r = 0.34, .h = 1.25, .spin = 10.0, .ink = true, .toon = true, .distort = true, .pal = .venom, .pal2 = .gold, .k = 1.48, .a = 0.98, .trail_w = 0.34, .trail_l = 1.6, .trail_pal = .venom, .trail_pal2 = .gold, .emit_pk = .spark, .emit_tex = "metal_shrapnel", .tether_to_src = true, .tether_dark = true, .tether_tex = "iron_chain", .tether_r = 0.18, .tether_src_pt = .chest, .tether_pal = .steel },
+                .{ .tex = "chain_drill", .mask = "grinder_mask", .shell_kind = .beam, .r = 0.34, .h = 1.25, .spin = 10.0, .ink = true, .toon = true, .distort = true, .pal = .lime, .pal2 = .crimson, .k = 1.48, .a = 0.98, .trail_w = 0.34, .trail_l = 1.6, .trail_pal = .lime, .trail_pal2 = .crimson, .emit_pk = .spark, .emit_tex = "metal_shrapnel", .tether_to_src = true, .tether_dark = true, .tether_tex = "iron_chain", .tether_r = 0.18, .tether_src_pt = .chest, .tether_pal = .steel },
             },
             .tether = .{ .tex = "iron_chain", .mask = "", .pal = .sand, .pal2 = .steel, .pal3 = .ember, .r = 0.28, .dark_core = true, .ink = true, .k = 1.15, .core_k = 0.95, .endpoint_rings = false, .src_pt = .grip, .twin_src_pt = .off_grip, .dst_sep = 0.24, .dst_y = 0.95, .scroll = .{ 1.8, 0.0 }, .mscale = 1.6, .toon = true, .distort = false, .emit_tex = "", .reverse_flow = true },
             .area = .{
                 // Variant 0: R1 drill impale burst on enemy hit
                 .{ .what = .flash, .when_variant = 0, .pt = .ground, .up = 0.90, .r = 1.10, .dur = 0.16, .pal = .ember, .k = 1.28, .a = 0.90 },
-                .{ .what = .sprite, .when_variant = 0, .pt = .ground, .up = 0.90, .r = 1.15, .dur = 0.24, .tex = "grind_hit", .pal = .ember, .pal2 = .gold, .k = 1.25, .a = 0.92, .toon = true, .spin = 3.2 },
-                .{ .what = .emit, .when_variant = 0, .at = 0.01, .pk = .spark, .pt = .ground, .up = 0.90, .radial = true, .count = 12, .speed = .{ 3.0, 6.2 }, .s0 = 0.18, .s1 = 0.06, .tex = "metal_shrapnel", .pal = .gold, .pal2 = .blood, .k = 1.20, .a = 0.88 },
+                .{ .what = .sprite, .when_variant = 0, .pt = .ground, .up = 0.90, .r = 1.15, .dur = 0.24, .tex = "grind_hit", .pal = .ember, .pal2 = .crimson, .k = 1.25, .a = 0.92, .toon = true, .spin = 3.2 },
+                .{ .what = .emit, .when_variant = 0, .at = 0.01, .pk = .spark, .pt = .ground, .up = 0.90, .radial = true, .count = 12, .speed = .{ 3.0, 6.2 }, .s0 = 0.18, .s1 = 0.06, .tex = "metal_shrapnel", .pal = .crimson, .pal2 = .blood, .k = 1.20, .a = 0.88 },
                 // Variant 3: R2 chest-open brace burst at Urgot (radial red-orange-gold rays before harpoon launch)
-                .{ .what = .sprite, .when_variant = 3, .pt = .ground, .up = 1.05, .r = 1.55, .dur = 0.28, .tex = "grind_hit", .pal = .gold, .pal2 = .blood, .k = 1.40, .a = 0.94, .toon = true, .spin = 3.6 },
+                .{ .what = .sprite, .when_variant = 3, .pt = .ground, .up = 1.05, .r = 1.55, .dur = 0.28, .tex = "grind_hit", .pal = .crimson, .pal2 = .blood, .k = 1.40, .a = 0.94, .toon = true, .spin = 3.6 },
                 .{ .what = .halo, .when_variant = 3, .pt = .ground, .up = 1.05, .r = 1.35, .dur = 0.30, .pal = .flame, .k = 1.32, .a = 0.90 },
-                .{ .what = .emit, .when_variant = 3, .at = 0.02, .pk = .spark, .pt = .ground, .up = 1.05, .radial = true, .count = 14, .speed = .{ 3.5, 7.0 }, .s0 = 0.20, .s1 = 0.07, .tex = "metal_shrapnel", .pal = .gold, .pal2 = .ember, .k = 1.28, .a = 0.90 },
+                .{ .what = .emit, .when_variant = 3, .at = 0.02, .pk = .spark, .pt = .ground, .up = 1.05, .radial = true, .count = 14, .speed = .{ 3.5, 7.0 }, .s0 = 0.20, .s1 = 0.07, .tex = "metal_shrapnel", .pal = .crimson, .pal2 = .ember, .k = 1.28, .a = 0.90 },
                 .{ .what = .light, .when_variant = 3, .pt = .ground, .up = 1.1, .r = 5.0, .dur = 0.32, .pal = .flame, .k = 1.26 },
                 // Variant 5: R2 harpoon launch muzzle blast cone from Urgot's open chest
-                .{ .what = .flash, .when_variant = 5, .pt = .ground, .up = 0.95, .fwd = 0.25, .r = 1.15, .dur = 0.15, .pal = .gold, .k = 1.45, .a = 0.94 },
+                .{ .what = .flash, .when_variant = 5, .pt = .ground, .up = 0.95, .fwd = 0.25, .r = 1.15, .dur = 0.15, .pal = .crimson, .k = 1.45, .a = 0.94 },
                 .{ .what = .shell, .when_variant = 5, .shell_kind = .flat_quad, .pt = .ground, .up = 0.92, .fwd = 0.95, .r = 1.40, .h = 0.90, .dur = 0.22, .tex = "purge_cone", .pal = .flame, .pal2 = .blood, .k = 1.28, .a = 0.94, .toon = true },
-                .{ .what = .emit, .when_variant = 5, .at = 0.01, .pk = .spark, .pt = .ground, .up = 0.95, .fwd = 0.5, .count = 12, .speed = .{ 5.5, 10.5 }, .spread = 0.45, .s0 = 0.16, .s1 = 0.05, .tex = "metal_shrapnel", .pal = .gold, .pal2 = .blood, .k = 1.30, .a = 0.90 },
+                .{ .what = .emit, .when_variant = 5, .at = 0.01, .pk = .spark, .pt = .ground, .up = 0.95, .fwd = 0.5, .count = 12, .speed = .{ 5.5, 10.5 }, .spread = 0.45, .s0 = 0.16, .s1 = 0.05, .tex = "metal_shrapnel", .pal = .crimson, .pal2 = .blood, .k = 1.30, .a = 0.90 },
                 // Variant 4: R2 harpoon latch clamp burst on victim
                 .{ .what = .sprite, .when_variant = 4, .pt = .ground, .up = 0.90, .r = 1.15, .dur = 0.20, .tex = "slash_arc", .pal = .blood, .pal2 = .ink, .k = 1.25, .a = 0.94, .toon = true, .spin = 6.0 },
-                .{ .what = .flash, .when_variant = 4, .pt = .ground, .up = 0.90, .r = 0.95, .dur = 0.14, .pal = .gold, .k = 1.35, .a = 0.90 },
-                .{ .what = .emit, .when_variant = 4, .at = 0.01, .pk = .spark, .pt = .ground, .up = 0.90, .radial = true, .count = 14, .speed = .{ 3.2, 6.8 }, .s0 = 0.18, .s1 = 0.06, .tex = "metal_shrapnel", .pal = .gold, .pal2 = .venom, .k = 1.26, .a = 0.90 },
+                .{ .what = .flash, .when_variant = 4, .pt = .ground, .up = 0.90, .r = 0.95, .dur = 0.14, .pal = .crimson, .k = 1.35, .a = 0.90 },
+                .{ .what = .emit, .when_variant = 4, .at = 0.01, .pk = .spark, .pt = .ground, .up = 0.90, .radial = true, .count = 14, .speed = .{ 3.2, 6.8 }, .s0 = 0.18, .s1 = 0.06, .tex = "metal_shrapnel", .pal = .crimson, .pal2 = .lime, .k = 1.26, .a = 0.90 },
                 // Variant 1: R2 chest grinder spinning blades & crimson-gold sparks before execute
-                .{ .what = .shell, .when_variant = 1, .shell_kind = .ring_band, .pt = .ground, .up = 0.92, .r = 0.98, .h = 0.38, .tilt = 0.35, .spin = 14.0, .dur = 0.44, .tex = "grinder_blades", .pal = .ember, .pal2 = .gold, .k = 1.36, .a = 0.94, .ink = true, .toon = true },
-                .{ .what = .shell, .when_variant = 1, .at = 0.04, .shell_kind = .blade, .pt = .ground, .up = 0.88, .r = 1.30, .h = 0.36, .half = 1.40, .roll = 0.4, .spin = 12.0, .dur = 0.40, .tex = "slash_arc", .pal = .blood, .pal2 = .gold, .k = 1.34, .a = 0.94, .ink = true, .toon = true, .ramp = .strike },
-                .{ .what = .emit, .when_variant = 1, .at = 0.02, .pk = .spark, .pt = .ground, .up = 0.90, .radial = true, .count = 22, .speed = .{ 4.5, 10.5 }, .up_vel = 3.2, .stretch = 1.6, .s0 = 0.24, .s1 = 0.07, .tex = "metal_shrapnel", .pal = .gold, .pal2 = .blood, .k = 1.32, .a = 0.94 },
+                .{ .what = .shell, .when_variant = 1, .shell_kind = .ring_band, .pt = .ground, .up = 0.92, .r = 0.98, .h = 0.38, .tilt = 0.35, .spin = 14.0, .dur = 0.44, .tex = "grinder_blades", .pal = .ember, .pal2 = .crimson, .k = 1.36, .a = 0.94, .ink = true, .toon = true },
+                .{ .what = .shell, .when_variant = 1, .at = 0.04, .shell_kind = .blade, .pt = .ground, .up = 0.88, .r = 1.30, .h = 0.36, .half = 1.40, .roll = 0.4, .spin = 12.0, .dur = 0.40, .tex = "slash_arc", .pal = .blood, .pal2 = .crimson, .k = 1.34, .a = 0.94, .ink = true, .toon = true, .ramp = .strike },
+                .{ .what = .emit, .when_variant = 1, .at = 0.02, .pk = .spark, .pt = .ground, .up = 0.90, .radial = true, .count = 22, .speed = .{ 4.5, 10.5 }, .up_vel = 3.2, .stretch = 1.6, .s0 = 0.24, .s1 = 0.07, .tex = "metal_shrapnel", .pal = .crimson, .pal2 = .blood, .k = 1.32, .a = 0.94 },
                 .{ .what = .flash, .when_variant = 1, .at = 0.34, .pt = .ground, .up = 0.95, .r = 2.60, .dur = 0.14, .col = .c, .k = 1.65, .a = 0.98 },
                 // Variant 2: R2 execution Fear Nova (soft smoky toxic shockwave) + slim vertical crimson sky beam
                 .{ .what = .stamp, .when_variant = 2, .r_mul = 0.98, .dur = 0.58, .tex = "corrosive_cloud", .col = .a, .col2 = .d, .k = 0.85, .a = 0.66, .add = 0, .spin = 0.8, .ramp = .smoke, .height = 0.05 },
@@ -196,7 +196,7 @@
                 .{ .what = .sprite, .when_variant = 2, .pt = .ground, .up = 0.95, .r = 0.95, .dur = 0.42, .tex = "shared.glow", .pal = .blood, .pal2 = .rose, .k = 1.65, .a = 0.95 },
                 .{ .what = .shell, .when_variant = 2, .at = 0.01, .shell_kind = .pillar, .r = 0.16, .h = 6.5, .dur = 0.48, .spin = 2.0, .tex = "shared.veil", .pal = .blood, .pal2 = .rose, .k = 1.75, .a = 0.80, .toon = false },
                 .{ .what = .emit, .when_variant = 2, .at = 0.02, .pk = .smoke, .radial = true, .count = 24, .speed = .{ 3.6, 7.4 }, .up_vel = 0.9, .life = .{ 0.45, 0.90 }, .s0 = 0.48, .s1 = 0.95, .add = 0, .tex = "corrosive_cloud", .col = .a, .col2 = .d, .k = 0.95, .a = 0.90, .ramp = .smoke },
-                .{ .what = .emit, .when_variant = 2, .at = 0.03, .pk = .sliver, .radial = true, .count = 16, .speed = .{ 4.0, 8.2 }, .up_vel = 2.2, .grav = 5.0, .s0 = 0.24, .s1 = 0.08, .tex = "metal_shrapnel", .pal = .gold, .col2 = .d, .k = 1.18, .a = 0.88 },
+                .{ .what = .emit, .when_variant = 2, .at = 0.03, .pk = .sliver, .radial = true, .count = 16, .speed = .{ 4.0, 8.2 }, .up_vel = 2.2, .grav = 5.0, .s0 = 0.24, .s1 = 0.08, .tex = "metal_shrapnel", .pal = .crimson, .col2 = .d, .k = 1.18, .a = 0.88 },
                 .{ .what = .light, .when_variant = 2, .pt = .ground, .up = 1.2, .r = 7.5, .dur = 0.40, .col = .a, .k = 1.25 },
             },
         },

@@ -1,6 +1,6 @@
 .{
     .primary = .spectral,
-    .accent = .sprout,
+    .accent = .teal,
     .dash_afterimage = false,
     .textures = .{
         .{ .name = "chain_links", .tile_u = true, .toon = true, .layers = .{

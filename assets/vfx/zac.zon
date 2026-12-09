@@ -1,6 +1,6 @@
 .{
-    .primary = .venom,
-    .accent = .sprout,
+    .primary = .emerald,
+    .accent = .lime,
     .dash_afterimage = false,
     .textures = .{
         .{ .name = "slime_blob", .tile_u = true, .toon = true, .layers = .{

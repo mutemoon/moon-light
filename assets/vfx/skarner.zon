@@ -1,6 +1,6 @@
 .{
-    .primary = .sand,
-    .accent = .gold,
+    .primary = .amber,
+    .accent = .crimson,
     .textures = .{
         .{ .name = "ixtal_crater", .layers = .{
             .{ .prim = .{ .crack = .{ .scale = 5.4, .radial = 8, .web = 0.52, .width = 0.022, .reach = 0.92 } } },
@@ -62,17 +62,17 @@
     .signature = .{},
     .live_vfx = .{
         // Q held boulder overhead + subtle teal crystal shimmer while empowered charges remain
-        .{ .dyn_u_idx = 0, .dyn_u_ge = true, .dyn_u_val = 1, .pt = .head, .up = 0.35, .fwd = 0.16, .attach_prop = .boulder, .attach_prop_scale = 0.46, .attach_prop_preserve_mats = true, .attach_prop_glow = 0.0, .pal = .sand, .k = 0.90, .spin = 0 },
+        .{ .dyn_u_idx = 0, .dyn_u_ge = true, .dyn_u_val = 1, .pt = .head, .up = 0.35, .fwd = 0.16, .attach_prop = .boulder, .attach_prop_scale = 0.46, .attach_prop_preserve_mats = true, .attach_prop_glow = 0.0, .pal = .amber, .k = 0.90, .spin = 0 },
         .{ .dyn_u_idx = 0, .dyn_u_ge = true, .dyn_u_val = 1, .pt = .head, .up = 0.35, .fwd = 0.16, .shell_kind = .ring_band, .r = 0.82, .h = 0.26, .tex = "quartz_crystal", .pal = .aqua, .pal2 = .moon, .k = 1.10, .a = 0.56, .spin = 1.4, .toon = true },
         // W active shield dome: translucent sand-gold bubble with luminous rim
-        .{ .when_dyn_f_pos = 2, .when_buff = .shield, .pt = .ground, .up = 0.0, .shell_kind = .dome, .r = 1.62, .h = 1.92, .tex = "seismic_dome", .pal = .sand, .pal2 = .gold, .k = 1.06, .a = 0.50, .spin = 0.45, .toon = false, .distort = true, .ink = false },
+        .{ .when_dyn_f_pos = 2, .when_buff = .shield, .pt = .ground, .up = 0.0, .shell_kind = .dome, .r = 1.62, .h = 1.92, .tex = "seismic_dome", .pal = .amber, .pal2 = .crimson, .k = 1.06, .a = 0.50, .spin = 0.45, .toon = false, .distort = true, .ink = false },
         // E unstoppable charge: wall submerge + earthen plow curtain & ground wake + wall-exit indicator + dust plumes
-        .{ .dyn_u_idx = 2, .dyn_u_ge = true, .dyn_u_val = 1, .wall_submerge_y = -0.55, .pt = .ground, .fwd = 0.85, .up = 0.05, .shell_kind = .curtain, .r = 1.25, .h = 1.15, .yaw_locked = true, .tex = "ixtal_charge", .pal = .sand, .pal2 = .ember, .k = 1.12, .a = 0.78, .spin = 0.0, .toon = false, .distort = true },
-        .{ .dyn_u_idx = 2, .dyn_u_ge = true, .dyn_u_val = 1, .pt = .ground, .fwd = 0.25, .up = 0.18, .shell_kind = .flat_quad, .r = 1.75, .h = 1.25, .yaw_locked = true, .tex = "ixtal_charge", .pal = .sand, .pal2 = .gold, .k = 0.96, .a = 0.68, .spin = 0.0, .toon = false },
-        .{ .dyn_u_idx = 2, .dyn_u_ge = true, .dyn_u_val = 1, .wall_edge_orb = true, .r = 0.56, .tex = "ixtal_exit_mark", .pal = .gold, .pal2 = .moon, .k = 1.45, .a = 0.96, .spin = 0.0, .toon = true },
-        .{ .dyn_u_idx = 2, .dyn_u_ge = true, .dyn_u_val = 1, .pt = .ground, .up = 0.35, .r = 1.25, .tex = "earth_dust", .pal = .sand, .pal2 = .ink, .k = 0.62, .a = 0.84, .add = 0.0, .emit_pk = .smoke, .emit_rate = 54, .emit_size = 0.65, .emit_speed = 3.6, .emit_spread = 1.1, .emit_up = 0.8, .emit_life = .{ 0.26, 0.55 } },
+        .{ .dyn_u_idx = 2, .dyn_u_ge = true, .dyn_u_val = 1, .wall_submerge_y = -0.55, .pt = .ground, .fwd = 0.85, .up = 0.05, .shell_kind = .curtain, .r = 1.25, .h = 1.15, .yaw_locked = true, .tex = "ixtal_charge", .pal = .amber, .pal2 = .ember, .k = 1.12, .a = 0.78, .spin = 0.0, .toon = false, .distort = true },
+        .{ .dyn_u_idx = 2, .dyn_u_ge = true, .dyn_u_val = 1, .pt = .ground, .fwd = 0.25, .up = 0.18, .shell_kind = .flat_quad, .r = 1.75, .h = 1.25, .yaw_locked = true, .tex = "ixtal_charge", .pal = .amber, .pal2 = .crimson, .k = 0.96, .a = 0.68, .spin = 0.0, .toon = false },
+        .{ .dyn_u_idx = 2, .dyn_u_ge = true, .dyn_u_val = 1, .wall_edge_orb = true, .r = 0.56, .tex = "ixtal_exit_mark", .pal = .crimson, .pal2 = .moon, .k = 1.45, .a = 0.96, .spin = 0.0, .toon = true },
+        .{ .dyn_u_idx = 2, .dyn_u_ge = true, .dyn_u_val = 1, .pt = .ground, .up = 0.35, .r = 1.25, .tex = "earth_dust", .pal = .amber, .pal2 = .ink, .k = 0.62, .a = 0.84, .add = 0.0, .emit_pk = .smoke, .emit_rate = 54, .emit_size = 0.65, .emit_speed = 3.6, .emit_spread = 1.1, .emit_up = 0.8, .emit_life = .{ 0.26, 0.55 } },
         // E/R suppressed enemy bind ring (preserve target silhouette clarity)
-        .{ .on_marked_enemies = true, .when_buff = .suppress, .pt = .chest, .r = 0.56, .h = 0.20, .shell_kind = .ring_band, .tex = "impale_tether", .pal = .ember, .pal2 = .gold, .k = 1.15, .a = 0.65, .spin = 2.0, .toon = false },
+        .{ .on_marked_enemies = true, .when_buff = .suppress, .pt = .chest, .r = 0.56, .h = 0.20, .shell_kind = .ring_band, .tex = "impale_tether", .pal = .ember, .pal2 = .crimson, .k = 1.15, .a = 0.65, .spin = 2.0, .toon = false },
     },
     .skills = .{
         // Q: Shattered Earth / Upheaval — boulder rip, empowered attacks, 3rd strike / Q2 boulder throw AOE slam
@@ -88,7 +88,7 @@
                 .{ .when_variant = 1, .what = .sprite, .pt = .chest, .fwd = 0.70, .r = 1.15, .dur = 0.20, .tex = "tremor_sparks", .col = .b, .col2 = .a, .k = 1.20, .a = 0.88 },
                 .{ .when_variant = 1, .what = .emit, .pk = .smoke, .count = 10, .fwd = 0.8, .speed = .{ 1.8, 3.8 }, .s0 = 0.40, .s1 = 0.74, .add = 0, .tex = "earth_dust", .col = .a, .col2 = .d, .k = 0.58, .a = 0.80 },
             },
-            .proj = .{ .tex = "ixtal_crater", .prop_asset = .boulder, .prop_scale = 0.50, .prop_tumble = true, .fly_h = 1.05, .r = 0.65, .spin = 8.0, .pal = .sand, .k = 0.48, .a = 0.95, .trail_w = 0.42, .trail_l = 1.6, .trail_pal = .sand, .trail_add = 0.28, .emit_pk = .smoke, .emit_tex = "earth_dust" },
+            .proj = .{ .tex = "ixtal_crater", .prop_asset = .boulder, .prop_scale = 0.50, .prop_tumble = true, .fly_h = 1.05, .r = 0.65, .spin = 8.0, .pal = .amber, .k = 0.48, .a = 0.95, .trail_w = 0.42, .trail_l = 1.6, .trail_pal = .amber, .trail_add = 0.28, .emit_pk = .smoke, .emit_tex = "earth_dust" },
             .area = .{
                 .{ .what = .stamp, .dk = .disc, .r = 0.0, .r_mul = 0.72, .dur = 0.62, .col = .d, .a = 0.18, .add = 0, .height = 0.05 },
                 .{ .what = .stamp, .r = 0.0, .r_mul = 0.86, .dur = 0.68, .tex = "ixtal_crater", .col = .a, .col2 = .d, .k = 0.54, .a = 0.50, .toon = false, .ramp = .mark },

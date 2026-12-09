@@ -1,6 +1,6 @@
 .{
-    .primary = .storm,
-    .accent = .void_c,
+    .primary = .azure,
+    .accent = .crimson,
     .textures = .{
         .{ .name = "hexcore", .toon = true, .layers = .{
             .{ .prim = .{ .mirror_hex = .{ .facets = 8, .size = 0.82, .rays = 8, .bevel = 0.06 } } },

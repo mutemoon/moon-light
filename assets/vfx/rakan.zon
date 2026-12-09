@@ -1,6 +1,6 @@
 .{
-    .primary = .gold,
-    .accent = .rose,
+    .primary = .sunlight,
+    .accent = .gold,
     .dash_afterimage = false,
     .textures = .{
         .{ .name = "gleaming_quill", .toon = true, .layers = .{
@@ -77,7 +77,7 @@
         .{ .dyn_u_idx = 6, .dyn_u_ge = true, .dyn_u_val = 1, .pt = .chest, .tex = "gold_feather", .toon = true, .col = .a, .pal2 = .ember, .k = 1.18, .a = 0.86, .emit_pk = .spark, .emit_rate = 28, .emit_size = 0.22, .emit_speed = 1.6, .emit_spread = 0.45, .emit_stretch = 0.06, .emit_up = 0.3 },
         .{ .dyn_u_idx = 6, .dyn_u_ge = true, .dyn_u_val = 1, .pt = .ground, .decal_kind = .ring, .r = 1.48, .h = 0.04, .col = .a, .k = 1.02, .a = 0.24 },
         // R: Charmed enemy overhead golden-rose heart crest
-        .{ .on_marked_enemies = true, .when_buff = .charm, .pt = .head, .up = 0.32, .r = 0.64, .tex = "charm_crest", .col = .a, .pal = .gold, .pal2 = .rose, .k = 1.28, .a = 0.94, .toon = true, .spin = 0.6, .emit_pk = .star, .emit_rate = 8, .emit_size = 0.14, .emit_speed = 0.8, .emit_up = 0.7 },
+        .{ .on_marked_enemies = true, .when_buff = .charm, .pt = .head, .up = 0.32, .r = 0.64, .tex = "charm_crest", .col = .a, .pal = .sunlight, .pal2 = .gold, .k = 1.28, .a = 0.94, .toon = true, .spin = 0.6, .emit_pk = .star, .emit_rate = 8, .emit_size = 0.14, .emit_speed = 0.8, .emit_up = 0.7 },
     },
     .skills = .{
         // Q: 闪亮之羽 (Gleaming Quill) — golden feather projectile -> return heal arc -> 3s lime-gold heal ring -> heal detonation
@@ -86,21 +86,21 @@
                 .{ .what = .sprite, .pt = .grip, .r = 0.36, .dur = 0.20, .tex = "gleaming_quill", .col = .a, .pal2 = .ember, .k = 1.12, .a = 0.74, .toon = true },
             },
             .release = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.40, .dur = 0.16, .tex = "quill_jewel", .col = .c, .pal = .ice, .pal2 = .gold, .k = 1.24, .a = 0.86, .toon = true },
+                .{ .what = .sprite, .pt = .grip, .r = 0.40, .dur = 0.16, .tex = "quill_jewel", .col = .c, .pal = .ice, .pal2 = .sunlight, .k = 1.24, .a = 0.86, .toon = true },
                 .{ .what = .emit, .at = 0.02, .pk = .spark, .pt = .grip, .count = 8, .speed = .{ 2.0, 4.4 }, .jitter = 0.35, .s0 = 0.18, .s1 = 0.05, .tex = "gold_feather", .col = .a, .pal2 = .ember, .k = 1.15, .a = 0.84 },
             },
             .proj = .{ .tex = "gleaming_quill", .mask = "plume_mask", .shell_kind = .flat_quad, .r = 0.86, .h = 0.36, .spin = 0.0, .ink = true, .toon = true, .distort = true, .col = .a, .col2 = .a, .pal2 = .ember, .k = 1.24, .a = 0.94, .trail_w = 0.36, .trail_l = 1.85, .trail_col = .a, .emit_pk = .spark, .emit_tex = "gold_feather", .emit_size = 0.16 },
             .proj_variants = .{
-                .{ .tex = "quill_return", .r = 0.20, .spin = 2.0, .toon = true, .col = .a, .col2 = .a, .pal = .venom, .pal2 = .gold, .k = 1.18, .a = 0.88, .trail_strip = false, .curve_trail = true, .trail_w = 0.20, .trail_pal = .venom, .trail_pal2 = .gold, .emit_pk = .star, .emit_tex = "gold_feather", .emit_size = 0.12 },
+                .{ .tex = "quill_return", .r = 0.20, .spin = 2.0, .toon = true, .col = .a, .col2 = .a, .pal = .venom, .pal2 = .sunlight, .k = 1.18, .a = 0.88, .trail_strip = false, .curve_trail = true, .trail_w = 0.20, .trail_pal = .venom, .trail_pal2 = .sunlight, .emit_pk = .star, .emit_tex = "gold_feather", .emit_size = 0.12 },
             },
-            .field = .{ .tex = "quill_heal_ring", .shell_kind = null, .ground_tex = "quill_heal_ring", .ground_a = 0.24, .ground_add = 0.75, .ground_pal = .venom, .col = .a, .col2 = .a, .pal = .venom, .pal2 = .gold, .k = 1.02, .spin = 0.8, .toon = true, .perimeter_ring = true, .ring_w = 0.045, .ring_a = 0.62, .ring_pal = .venom, .ring_pal2 = .gold, .emit_tex = "gold_feather", .emit_pal = .gold, .emit_size = 0.15, .orbit_emit = true, .orbit_count = 4, .orbit_speed = 2.2 },
+            .field = .{ .tex = "quill_heal_ring", .shell_kind = null, .ground_tex = "quill_heal_ring", .ground_a = 0.24, .ground_add = 0.75, .ground_pal = .venom, .col = .a, .col2 = .a, .pal = .venom, .pal2 = .sunlight, .k = 1.02, .spin = 0.8, .toon = true, .perimeter_ring = true, .ring_w = 0.045, .ring_a = 0.62, .ring_pal = .venom, .ring_pal2 = .gold, .emit_tex = "gold_feather", .emit_pal = .sunlight, .emit_size = 0.15, .orbit_emit = true, .orbit_count = 4, .orbit_speed = 2.2 },
             .area = .{
                 .{ .what = .shock, .when_variant = 0, .r = 2.1, .dur = 0.32, .col = .a, .pal = .venom, .k = 1.08, .a = 0.55 },
-                .{ .what = .stamp, .when_variant = 0, .at = 0.01, .r = 1.95, .dur = 0.45, .tex = "quill_heal_ring", .col = .a, .col2 = .a, .pal = .venom, .pal2 = .gold, .k = 1.06, .a = 0.65, .toon = true, .ramp = .mark },
-                .{ .what = .sprite, .when_variant = 0, .pt = .chest, .r = 0.78, .dur = 0.28, .tex = "quill_jewel", .col = .a, .col2 = .a, .pal = .venom, .pal2 = .gold, .k = 1.15, .a = 0.72, .toon = true },
-                .{ .what = .emit, .when_variant = 0, .at = 0.02, .pk = .star, .radial = true, .count = 12, .r = 1.4, .speed = .{ 0.8, 2.0 }, .up_vel = 2.6, .jitter = 0.35, .s0 = 0.16, .s1 = 0.05, .tex = "quill_jewel", .col = .a, .col2 = .a, .pal = .venom, .pal2 = .gold, .k = 1.15, .a = 0.80 },
-                .{ .what = .sprite, .when_variant = 1, .pt = .chest, .r = 0.75, .dur = 0.30, .tex = "quill_jewel", .col = .a, .col2 = .a, .pal = .venom, .pal2 = .gold, .k = 1.15, .a = 0.75, .toon = true },
-                .{ .what = .emit, .when_variant = 1, .at = 0.02, .pk = .star, .pt = .chest, .count = 8, .speed = .{ 0.6, 1.8 }, .up_vel = 2.2, .jitter = 0.40, .s0 = 0.16, .s1 = 0.05, .tex = "gold_feather", .col = .a, .col2 = .a, .pal = .venom, .pal2 = .gold, .k = 1.15, .a = 0.80 },
+                .{ .what = .stamp, .when_variant = 0, .at = 0.01, .r = 1.95, .dur = 0.45, .tex = "quill_heal_ring", .col = .a, .col2 = .a, .pal = .venom, .pal2 = .sunlight, .k = 1.06, .a = 0.65, .toon = true, .ramp = .mark },
+                .{ .what = .sprite, .when_variant = 0, .pt = .chest, .r = 0.78, .dur = 0.28, .tex = "quill_jewel", .col = .a, .col2 = .a, .pal = .venom, .pal2 = .sunlight, .k = 1.15, .a = 0.72, .toon = true },
+                .{ .what = .emit, .when_variant = 0, .at = 0.02, .pk = .star, .radial = true, .count = 12, .r = 1.4, .speed = .{ 0.8, 2.0 }, .up_vel = 2.6, .jitter = 0.35, .s0 = 0.16, .s1 = 0.05, .tex = "quill_jewel", .col = .a, .col2 = .a, .pal = .venom, .pal2 = .sunlight, .k = 1.15, .a = 0.80 },
+                .{ .what = .sprite, .when_variant = 1, .pt = .chest, .r = 0.75, .dur = 0.30, .tex = "quill_jewel", .col = .a, .col2 = .a, .pal = .venom, .pal2 = .sunlight, .k = 1.15, .a = 0.75, .toon = true },
+                .{ .what = .emit, .when_variant = 1, .at = 0.02, .pk = .star, .pt = .chest, .count = 8, .speed = .{ 0.6, 1.8 }, .up_vel = 2.2, .jitter = 0.40, .s0 = 0.16, .s1 = 0.05, .tex = "gold_feather", .col = .a, .col2 = .a, .pal = .venom, .pal2 = .sunlight, .k = 1.15, .a = 0.80 },
             },
             .on_hit = .{
                 .{ .what = .sprite, .pt = .chest, .r = 0.86, .dur = 0.20, .tex = "quill_jewel", .col = .a, .col2 = .a, .pal2 = .ember, .k = 1.24, .a = 0.90, .toon = true },

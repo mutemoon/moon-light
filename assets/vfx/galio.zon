@@ -1,6 +1,6 @@
 .{
-    .primary = .gold,
-    .accent = .ember,
+    .primary = .sunlight,
+    .accent = .gold,
     .dash_afterimage = false,
     .textures = .{
         .{ .name = "colossal_slam", .toon = false, .layers = .{
@@ -127,7 +127,7 @@
                 .{ .what = .stamp, .r = 0, .r_mul = 0.95, .dur = 0.36, .tex = "durand_ring", .col = .a, .col2 = .c, .k = 0.95, .a = 0.45, .toon = false, .ramp = .mark },
             },
             .on_hit = .{
-                .{ .what = .sprite, .pt = .chest, .r = 1.00, .dur = 0.24, .tex = "colossus_hit", .col = .b, .col2 = .a, .pal = .ember, .k = 1.18, .a = 0.86, .toon = false },
+                .{ .what = .sprite, .pt = .chest, .r = 1.00, .dur = 0.24, .tex = "colossus_hit", .col = .b, .col2 = .a, .pal = .gold, .k = 1.18, .a = 0.86, .toon = false },
             },
         },
         // E: 正义冲拳 (Justice Punch) — backstep wind dust -> golden aerodynamic punch dash -> uppercut impact crack & shockwave

@@ -1,6 +1,6 @@
 .{
-    .primary = .venom,
-    .accent = .void_c,
+    .primary = .emerald,
+    .accent = .lime,
     .textures = .{
         .{ .name = "blow_dart", .toon = true, .layers = .{
             .{ .prim = .{ .streak = .{ .width = 0.18, .head = 0.14, .tail = 1.65, .fibres = 10, .ragged = 0.16 } } },
@@ -66,15 +66,15 @@
         .{ .on_marked_enemies = true, .when_buff = .blind, .pt = .head, .up = 0.48, .r = 0.76, .tex = "blind_haze", .spin = 2.8, .col = .b, .pal = .violet, .pal2 = .shadow, .k = 1.05, .a = 0.88, .add = 0.18, .emit_pk = .smoke, .emit_rate = 10, .emit_size = 0.26, .emit_speed = 0.45, .emit_up = 0.40 },
         .{ .on_marked_enemies = true, .when_buff = .blind, .pt = .head, .up = 0.48, .r = 0.48, .tex = "blind_eye", .col = .b, .col2 = .c, .pal = .blood, .pal2 = .moon, .k = 1.35, .a = 0.98, .add = 0.35, .fixed_rot = 0.0, .toon = true },
         // W Move Quick active (d.f[3] > 0): golden-lime swirling foot wind aura + ground swirl + trailing gold sparkles & green puffs
-        .{ .when_dyn_f_pos = 3, .pt = .ground, .up = 0.32, .shell_kind = .ring_band, .r = 0.86, .h = 0.38, .spin = 5.2, .tilt = 0.22, .tex = "scout_breeze", .col = .a, .col2 = .c, .pal = .gold, .pal2 = .venom, .k = 1.35, .a = 0.90, .toon = true },
-        .{ .when_dyn_f_pos = 3, .pt = .ground, .up = 0.0, .decal_kind = .disc, .r = 0.92, .spin = 4.2, .tex = "scout_breeze", .col = .a, .pal = .venom, .pal2 = .gold, .k = 1.15, .a = 0.52, .add = 0.65 },
-        .{ .when_dyn_f_pos = 3, .pt = .ground, .up = 0.30, .r = 1.25, .tex = "scout_motes", .emit_pk = .star, .emit_rate = 28, .emit_size = 0.20, .emit_speed = 1.3, .emit_up = 0.65, .emit_life = .{ 0.38, 0.70 }, .col = .a, .col2 = .c, .pal = .gold, .pal2 = .venom, .k = 1.42, .a = 0.95 },
-        .{ .when_dyn_f_pos = 3, .pt = .ground, .up = 0.22, .r = 1.05, .tex = "spore_puffs", .emit_pk = .smoke, .emit_rate = 14, .emit_size = 0.26, .emit_speed = 1.0, .emit_up = 0.45, .emit_life = .{ 0.30, 0.55 }, .col = .a, .pal = .venom, .pal2 = .gold, .k = 1.05, .a = 0.55, .add = 0.22 },
+        .{ .when_dyn_f_pos = 3, .pt = .ground, .up = 0.32, .shell_kind = .ring_band, .r = 0.86, .h = 0.38, .spin = 5.2, .tilt = 0.22, .tex = "scout_breeze", .col = .a, .col2 = .c, .pal = .gold, .pal2 = .emerald, .k = 1.35, .a = 0.90, .toon = true },
+        .{ .when_dyn_f_pos = 3, .pt = .ground, .up = 0.0, .decal_kind = .disc, .r = 0.92, .spin = 4.2, .tex = "scout_breeze", .col = .a, .pal = .emerald, .pal2 = .gold, .k = 1.15, .a = 0.52, .add = 0.65 },
+        .{ .when_dyn_f_pos = 3, .pt = .ground, .up = 0.30, .r = 1.25, .tex = "scout_motes", .emit_pk = .star, .emit_rate = 28, .emit_size = 0.20, .emit_speed = 1.3, .emit_up = 0.65, .emit_life = .{ 0.38, 0.70 }, .col = .a, .col2 = .c, .pal = .gold, .pal2 = .emerald, .k = 1.42, .a = 0.95 },
+        .{ .when_dyn_f_pos = 3, .pt = .ground, .up = 0.22, .r = 1.05, .tex = "spore_puffs", .emit_pk = .smoke, .emit_rate = 14, .emit_size = 0.26, .emit_speed = 1.0, .emit_up = 0.45, .emit_life = .{ 0.30, 0.55 }, .col = .a, .pal = .emerald, .pal2 = .gold, .k = 1.05, .a = 0.55, .add = 0.22 },
         // E Toxic Shot poison DoT on marked enemies: bubbling purple-magenta droplets & lingering dark-purple fumes
         .{ .on_marked_enemies = true, .when_buff = .burn, .pt = .chest, .up = 0.38, .r = 0.50, .tex = "spore_bubble", .emit_pk = .glow, .emit_rate = 12, .emit_size = 0.12, .emit_speed = 0.50, .emit_up = 0.85, .emit_life = .{ 0.35, 0.62 }, .col = .b, .pal = .violet, .pal2 = .magenta, .k = 1.12, .a = 0.85, .add = 0.35 },
         .{ .on_marked_enemies = true, .when_buff = .burn, .pt = .chest, .up = 0.25, .r = 0.48, .tex = "spore_puffs", .emit_pk = .smoke, .emit_rate = 8, .emit_size = 0.24, .emit_speed = 0.45, .emit_up = 0.75, .emit_life = .{ 0.40, 0.70 }, .col = .d, .pal = .violet, .pal2 = .shadow, .k = 0.92, .a = 0.55, .add = 0.10 },
         // R Noxious Trap poison slow DoT on marked enemies: rising purple-green spore bubbles
-        .{ .on_marked_enemies = true, .when_buff = .slow, .pt = .chest, .up = 0.42, .r = 0.52, .tex = "spore_bubble", .emit_pk = .glow, .emit_rate = 12, .emit_size = 0.14, .emit_speed = 0.55, .emit_up = 0.90, .emit_life = .{ 0.35, 0.65 }, .col = .b, .pal = .violet, .pal2 = .venom, .k = 1.15, .a = 0.85, .add = 0.35 },
+        .{ .on_marked_enemies = true, .when_buff = .slow, .pt = .chest, .up = 0.42, .r = 0.52, .tex = "spore_bubble", .emit_pk = .glow, .emit_rate = 12, .emit_size = 0.14, .emit_speed = 0.55, .emit_up = 0.90, .emit_life = .{ 0.35, 0.65 }, .col = .b, .pal = .violet, .pal2 = .emerald, .k = 1.15, .a = 0.85, .add = 0.35 },
     },
     .skills = .{
         // Q: 致盲吹箭 (Blinding Dart) — warm amber muzzle pop -> gold-tipped violet dart with golden spores -> magenta flash & dark-purple directional splinters
@@ -99,18 +99,18 @@
             .release = .{},
             .area = .{
                 .{ .what = .afterimage, .after_count = 2, .dur = 0.28, .col = .a, .pal = .gold, .k = 1.10, .a = 0.65 },
-                .{ .what = .shell, .shell_kind = .ring_band, .pt = .ground, .up = 0.28, .r = 0.92, .h = 0.38, .dur = 0.36, .tex = "scout_breeze", .ink = true, .toon = true, .col = .a, .col2 = .c, .pal = .gold, .pal2 = .venom, .k = 1.32, .a = 0.90, .spin = 4.4 },
-                .{ .what = .emit, .at = 0.02, .pk = .star, .pt = .ground, .up = 0.24, .radial = true, .count = 14, .ring_r = 0.72, .speed = .{ 1.4, 3.2 }, .jitter = 0.32, .s0 = 0.20, .s1 = 0.05, .tex = "scout_motes", .col = .a, .col2 = .c, .pal = .gold, .pal2 = .venom, .k = 1.35, .a = 0.92 },
+                .{ .what = .shell, .shell_kind = .ring_band, .pt = .ground, .up = 0.28, .r = 0.92, .h = 0.38, .dur = 0.36, .tex = "scout_breeze", .ink = true, .toon = true, .col = .a, .col2 = .c, .pal = .gold, .pal2 = .emerald, .k = 1.32, .a = 0.90, .spin = 4.4 },
+                .{ .what = .emit, .at = 0.02, .pk = .star, .pt = .ground, .up = 0.24, .radial = true, .count = 14, .ring_r = 0.72, .speed = .{ 1.4, 3.2 }, .jitter = 0.32, .s0 = 0.20, .s1 = 0.05, .tex = "scout_motes", .col = .a, .col2 = .c, .pal = .gold, .pal2 = .emerald, .k = 1.35, .a = 0.92 },
             },
         },
         // E: 毒性射击 (Toxic Shot) — passive basic attack modifier: slim lime-green needle dart + sparse gold/lime flecks -> green toxic splash
         .{
             .cast = .{},
             .release = .{},
-            .proj = .{ .tex = "blow_dart", .mask = "spore_cloud", .shell_kind = .beam, .r = 0.15, .h = 1.35, .spin = 3.2, .ink = true, .toon = true, .distort = true, .col = .a, .col2 = .c, .pal = .venom, .pal2 = .gold, .k = 1.40, .a = 0.96, .trail_w = 0.20, .trail_l = 1.65, .trail_col = .a, .trail_pal = .venom, .trail_add = 0.90, .emit_pk = .spark, .emit_tex = "scout_motes", .emit_count = 1, .emit_size = 0.08, .emit_add = 0.95 },
+            .proj = .{ .tex = "blow_dart", .mask = "spore_cloud", .shell_kind = .beam, .r = 0.15, .h = 1.35, .spin = 3.2, .ink = true, .toon = true, .distort = true, .col = .a, .col2 = .c, .pal = .emerald, .pal2 = .gold, .k = 1.40, .a = 0.96, .trail_w = 0.20, .trail_l = 1.65, .trail_col = .a, .trail_pal = .emerald, .trail_add = 0.90, .emit_pk = .spark, .emit_tex = "scout_motes", .emit_count = 1, .emit_size = 0.08, .emit_add = 0.95 },
             .on_hit = .{
-                .{ .what = .sprite, .pt = .chest, .r = 0.68, .dur = 0.20, .tex = "toxin_droplets", .col = .a, .pal = .venom, .pal2 = .gold, .k = 1.35, .a = 0.92, .toon = true },
-                .{ .what = .emit, .pk = .spark, .pt = .chest, .radial = true, .count = 8, .speed = .{ 1.8, 3.8 }, .s0 = 0.18, .s1 = 0.05, .tex = "toxin_droplets", .col = .a, .pal = .venom, .pal2 = .gold, .k = 1.28, .a = 0.88 },
+                .{ .what = .sprite, .pt = .chest, .r = 0.68, .dur = 0.20, .tex = "toxin_droplets", .col = .a, .pal = .emerald, .pal2 = .gold, .k = 1.35, .a = 0.92, .toon = true },
+                .{ .what = .emit, .pk = .spark, .pt = .chest, .radial = true, .count = 8, .speed = .{ 1.8, 3.8 }, .s0 = 0.18, .s1 = 0.05, .tex = "toxin_droplets", .col = .a, .pal = .emerald, .pal2 = .gold, .k = 1.28, .a = 0.88 },
             },
         },
         // R: 种蘑菇 (Noxious Trap) — gold toss swirl -> arcing 3D mushroom -> armed trap -> fuse glow pulse -> soft purple-green spore cloud & orbs
@@ -120,27 +120,27 @@
                 .{ .what = .sprite, .pt = .chest, .r = 0.95, .dur = 0.24, .tex = "scout_breeze", .col = .a, .pal = .gold, .pal2 = .ember, .k = 1.32, .a = 0.86, .spin = 5.0, .toon = true },
             },
             .release = .{},
-            .proj = .{ .tex = "shroom_cap", .mask = "spore_cloud", .prop_asset = .mushroom, .prop_scale = 0.72, .prop_tumble = true, .follow_arc = true, .fly_h = 0.28, .r = 0.30, .h = 0.30, .spin = 5.5, .ink = true, .toon = true, .distort = true, .col = .a, .col2 = .c, .pal2 = .gold, .k = 1.25, .a = 0.96, .curve_trail = true, .trail_strip = false, .trail_w = 0.24, .trail_l = 1.4, .trail_col = .a, .trail_pal = .venom, .trail_pal2 = .gold, .emit_pk = .glow, .emit_tex = "spore_orb", .emit_count = 2, .emit_size = 0.10, .emit_add = 0.95 },
+            .proj = .{ .tex = "shroom_cap", .mask = "spore_cloud", .prop_asset = .mushroom, .prop_scale = 0.72, .prop_tumble = true, .follow_arc = true, .fly_h = 0.28, .r = 0.30, .h = 0.30, .spin = 5.5, .ink = true, .toon = true, .distort = true, .col = .a, .col2 = .c, .pal2 = .gold, .k = 1.25, .a = 0.96, .curve_trail = true, .trail_strip = false, .trail_w = 0.24, .trail_l = 1.4, .trail_col = .a, .trail_pal = .emerald, .trail_pal2 = .gold, .emit_pk = .glow, .emit_tex = "spore_orb", .emit_count = 2, .emit_size = 0.10, .emit_add = 0.95 },
             .area = .{
                 // variant 1: mushroom lands & begins arming
-                .{ .when_variant = 1, .what = .stamp, .r = 0.95, .dur = 0.34, .tex = "shroom_ring", .col = .a, .pal = .venom, .k = 1.10, .a = 0.45, .toon = true },
-                .{ .when_variant = 1, .what = .emit, .pk = .smoke, .radial = false, .count = 6, .jitter = 0.45, .speed = .{ 0.6, 1.5 }, .up_vel = 0.6, .s0 = 0.16, .s1 = 0.34, .add = 0.25, .tex = "spore_puffs", .col = .a, .pal = .venom, .pal2 = .gold, .k = 1.05, .a = 0.45, .ramp = .smoke },
-                .{ .when_variant = 1, .what = .emit, .pk = .spark, .radial = false, .count = 6, .jitter = 0.55, .speed = .{ 0.5, 1.4 }, .up_vel = 0.9, .s0 = 0.12, .s1 = 0.04, .tex = "scout_motes", .col = .a, .pal = .gold, .pal2 = .venom, .k = 1.25, .a = 0.85 },
+                .{ .when_variant = 1, .what = .stamp, .r = 0.95, .dur = 0.34, .tex = "shroom_ring", .col = .a, .pal = .emerald, .k = 1.10, .a = 0.45, .toon = true },
+                .{ .when_variant = 1, .what = .emit, .pk = .smoke, .radial = false, .count = 6, .jitter = 0.45, .speed = .{ 0.6, 1.5 }, .up_vel = 0.6, .s0 = 0.16, .s1 = 0.34, .add = 0.25, .tex = "spore_puffs", .col = .a, .pal = .emerald, .pal2 = .gold, .k = 1.05, .a = 0.45, .ramp = .smoke },
+                .{ .when_variant = 1, .what = .emit, .pk = .spark, .radial = false, .count = 6, .jitter = 0.55, .speed = .{ 0.5, 1.4 }, .up_vel = 0.9, .s0 = 0.12, .s1 = 0.04, .tex = "scout_motes", .col = .a, .pal = .gold, .pal2 = .emerald, .k = 1.25, .a = 0.85 },
                 // variant 0: real detonation on enemy trigger
-                .{ .when_variant = 0, .what = .flash, .pt = .ground, .up = 0.45, .r = 0.90, .dur = 0.18, .col = .a, .pal = .venom, .pal2 = .gold, .k = 1.42, .a = 0.94 },
+                .{ .when_variant = 0, .what = .flash, .pt = .ground, .up = 0.45, .r = 0.90, .dur = 0.18, .col = .a, .pal = .emerald, .pal2 = .gold, .k = 1.42, .a = 0.94 },
                 .{ .when_variant = 0, .what = .stamp, .at = 0.02, .dk = .disc, .r = 0, .r_mul = 1.25, .dur = 2.0, .col = .d, .pal = .shadow, .a = 0.68, .add = 0, .height = 0.05 },
                 .{ .when_variant = 0, .what = .stamp, .at = 0.02, .r = 0, .r_mul = 1.35, .dur = 1.30, .tex = "spore_cloud", .col = .d, .col2 = .b, .pal = .shadow, .pal2 = .violet, .k = 0.95, .a = 0.80, .add = 0, .ramp = .smoke },
-                .{ .when_variant = 0, .what = .stamp, .at = 0.02, .r = 0, .r_mul = 1.15, .dur = 1.05, .tex = "spore_puffs", .col = .b, .col2 = .a, .pal = .violet, .pal2 = .venom, .k = 0.98, .a = 0.56, .add = 0.15, .spin = 0.8, .ramp = .smoke },
-                .{ .when_variant = 0, .what = .shock, .at = 0.02, .r = 0, .r_mul = 1.38, .dur = 0.34, .col = .a, .col2 = .b, .pal = .venom, .pal2 = .violet, .k = 1.0, .a = 0.32, .shake = 0.25 },
+                .{ .when_variant = 0, .what = .stamp, .at = 0.02, .r = 0, .r_mul = 1.15, .dur = 1.05, .tex = "spore_puffs", .col = .b, .col2 = .a, .pal = .violet, .pal2 = .emerald, .k = 0.98, .a = 0.56, .add = 0.15, .spin = 0.8, .ramp = .smoke },
+                .{ .when_variant = 0, .what = .shock, .at = 0.02, .r = 0, .r_mul = 1.38, .dur = 0.34, .col = .a, .col2 = .b, .pal = .emerald, .pal2 = .violet, .k = 1.0, .a = 0.32, .shake = 0.25 },
                 .{ .when_variant = 0, .what = .emit, .at = 0.02, .pk = .smoke, .radial = false, .count = 24, .jitter = 1.15, .speed = .{ 0.8, 2.6 }, .spread = 1.6, .up_vel = 0.9, .life = .{ 0.65, 1.25 }, .s0 = 0.48, .s1 = 0.90, .add = 0, .tex = "spore_puffs", .col = .d, .col2 = .b, .pal = .shadow, .pal2 = .violet, .k = 0.90, .a = 0.86, .ramp = .smoke },
-                .{ .when_variant = 0, .what = .emit, .at = 0.04, .pk = .glow, .radial = false, .count = 16, .jitter = 1.05, .speed = .{ 0.4, 1.5 }, .spread = 1.6, .up_vel = 1.4, .life = .{ 0.65, 1.25 }, .s0 = 0.28, .s1 = 0.50, .add = 0.28, .tex = "spore_orb", .col = .a, .col2 = .c, .pal = .venom, .pal2 = .gold, .k = 1.15, .a = 0.68 },
-                .{ .when_variant = 0, .what = .emit, .at = 0.04, .pk = .spark, .radial = false, .count = 18, .jitter = 1.10, .speed = .{ 0.8, 2.4 }, .spread = 1.6, .up_vel = 1.5, .life = .{ 0.45, 0.95 }, .s0 = 0.16, .s1 = 0.04, .tex = "scout_motes", .col = .a, .col2 = .c, .pal = .gold, .pal2 = .venom, .k = 1.32, .a = 0.92 },
-                .{ .when_variant = 0, .what = .light, .pt = .ground, .up = 1.0, .r = 6.0, .dur = 0.45, .col = .a, .pal = .venom, .k = 1.18 },
+                .{ .when_variant = 0, .what = .emit, .at = 0.04, .pk = .glow, .radial = false, .count = 16, .jitter = 1.05, .speed = .{ 0.4, 1.5 }, .spread = 1.6, .up_vel = 1.4, .life = .{ 0.65, 1.25 }, .s0 = 0.28, .s1 = 0.50, .add = 0.28, .tex = "spore_orb", .col = .a, .col2 = .c, .pal = .emerald, .pal2 = .gold, .k = 1.15, .a = 0.68 },
+                .{ .when_variant = 0, .what = .emit, .at = 0.04, .pk = .spark, .radial = false, .count = 18, .jitter = 1.10, .speed = .{ 0.8, 2.4 }, .spread = 1.6, .up_vel = 1.5, .life = .{ 0.45, 0.95 }, .s0 = 0.16, .s1 = 0.04, .tex = "scout_motes", .col = .a, .col2 = .c, .pal = .gold, .pal2 = .emerald, .k = 1.32, .a = 0.92 },
+                .{ .when_variant = 0, .what = .light, .pt = .ground, .up = 1.0, .r = 6.0, .dur = 0.45, .col = .a, .pal = .emerald, .k = 1.18 },
             },
             .on_hit = .{
-                .{ .what = .emit, .pk = .smoke, .pt = .chest, .count = 4, .speed = .{ 0.4, 1.0 }, .up_vel = 0.8, .jitter = 0.24, .life = .{ 0.24, 0.42 }, .s0 = 0.22, .s1 = 0.44, .add = 0.12, .tex = "spore_puffs", .col = .b, .pal = .violet, .pal2 = .venom, .k = 1.05, .a = 0.60, .ramp = .smoke },
+                .{ .what = .emit, .pk = .smoke, .pt = .chest, .count = 4, .speed = .{ 0.4, 1.0 }, .up_vel = 0.8, .jitter = 0.24, .life = .{ 0.24, 0.42 }, .s0 = 0.22, .s1 = 0.44, .add = 0.12, .tex = "spore_puffs", .col = .b, .pal = .violet, .pal2 = .emerald, .k = 1.05, .a = 0.60, .ramp = .smoke },
             },
-            .field = .{ .tex = "spore_veil", .mask = "spore_cloud", .shell_kind = null, .ground_tex = "shroom_ring", .ground_a = 0.18, .ground_add = 0.25, .ground_pal = .venom, .perimeter_ring = true, .ring_w = 0.035, .ring_a = 0.24, .ring_pal = .venom, .charge_dial = false, .trap_stealth_fade = 0.78, .center_prop = .mushroom, .center_prop_scale = 0.72, .center_prop_bob = 0.025, .center_up = 0.0, .trap_trigger_glow = 2.6, .spin = 0.6, .scroll = .{ 0.8, 0.3 }, .mscale = 1.5, .ink = true, .toon = true, .distort = true, .col = .a, .col2 = .a, .pal = .venom, .pal2 = .gold, .emit_tex = "spore_orb", .emit_size = 0.10, .emit_pal = .venom },
+            .field = .{ .tex = "spore_veil", .mask = "spore_cloud", .shell_kind = null, .ground_tex = "shroom_ring", .ground_a = 0.18, .ground_add = 0.25, .ground_pal = .emerald, .perimeter_ring = true, .ring_w = 0.035, .ring_a = 0.24, .ring_pal = .emerald, .charge_dial = false, .trap_stealth_fade = 0.78, .center_prop = .mushroom, .center_prop_scale = 0.72, .center_prop_bob = 0.025, .center_up = 0.0, .trap_trigger_glow = 2.6, .spin = 0.6, .scroll = .{ 0.8, 0.3 }, .mscale = 1.5, .ink = true, .toon = true, .distort = true, .col = .a, .col2 = .a, .pal = .emerald, .pal2 = .gold, .emit_tex = "spore_orb", .emit_size = 0.10, .emit_pal = .emerald },
         },
     },
     .hit = .{ .tex = "", .slash_tex = "blow_dart", .scale = 0.85, .toon = true, .col = .a },

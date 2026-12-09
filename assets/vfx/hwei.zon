@@ -1,6 +1,6 @@
 .{
-    .primary = .ember,
-    .accent = .void_c,
+    .primary = .orange_fire,
+    .accent = .teal,
     .textures = .{
         .{ .name = "brush_stroke", .toon = true, .layers = .{
             .{ .prim = .{ .swing = .{ .fibres = 16, .edge = 0.18, .reach = 0.88, .hollow = 0.14, .ragged = 0.30 } } },
@@ -51,7 +51,7 @@
     .signature = .{},
     .live_vfx = .{
         // Subject: Disaster (Q held stance) — blazing orange-flame brush tip aura
-        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .weapon_tip, .shell_kind = .sphere, .r = 0.22, .h = 0.22, .spin = 2.8, .tex = "brush_stroke", .mask = "ink_mask", .pal = .ember, .pal2 = .flame, .k = 1.24, .a = 0.92, .ink = true, .toon = true, .distort = true, .emit_pk = .flame, .emit_rate = 18, .emit_size = 0.16, .emit_speed = 1.4, .emit_up = 0.9 },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .weapon_tip, .shell_kind = .sphere, .r = 0.22, .h = 0.22, .spin = 2.8, .tex = "brush_stroke", .mask = "ink_mask", .pal = .orange_fire, .pal2 = .flame, .k = 1.24, .a = 0.92, .ink = true, .toon = true, .distort = true, .emit_pk = .flame, .emit_rate = 18, .emit_size = 0.16, .emit_speed = 1.4, .emit_up = 0.9 },
         .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .weapon_tip, .shell_kind = .ring_band, .r = 0.32, .h = 0.12, .tilt = 0.45, .spin = -2.4, .tex = "brush_stroke", .pal = .flame, .pal2 = .gold, .k = 1.20, .a = 0.80, .toon = true },
         // Subject: Serenity (W held stance) — serene cyan-aqua brush tip aura
         .{ .dyn_u_idx = 0, .dyn_u_val = 2, .pt = .weapon_tip, .shell_kind = .sphere, .r = 0.22, .h = 0.22, .spin = 2.2, .tex = "serenity_wave", .mask = "ink_mask", .pal = .ice, .pal2 = .aqua, .k = 1.20, .a = 0.90, .toon = true, .distort = true, .emit_pk = .glow, .emit_rate = 14, .emit_size = 0.15, .emit_speed = 1.0, .emit_up = 0.7 },
@@ -67,34 +67,34 @@
         .{
             .cast = .{
                 // Stance entry: fiery orange-red-gold calligraphic sweep arc + brush tip embers
-                .{ .when_variant = 1, .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.38, .h = 0.44, .half = 1.95, .tilt = 0.34, .spin = 3.8, .dur = 0.36, .tex = "brush_stroke", .mask = "ink_mask", .distort = true, .ink = true, .toon = true, .pal = .ember, .pal2 = .gold, .k = 1.22, .a = 0.90, .ramp = .strike },
-                .{ .when_variant = 1, .what = .sprite, .pt = .weapon_tip, .r = 0.48, .dur = 0.24, .tex = "ink_hit", .pal = .ember, .pal2 = .gold, .k = 1.22, .a = 0.88, .toon = true },
-                .{ .when_variant = 1, .what = .emit, .at = 0.04, .pk = .flame, .count = 14, .pt = .weapon_tip, .jitter = 0.32, .speed = .{ 1.8, 4.2 }, .s0 = 0.22, .s1 = 0.08, .a = 0.86, .tex = "ink_splatter", .pal = .ember, .pal2 = .flame, .k = 1.20 },
+                .{ .when_variant = 1, .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.38, .h = 0.44, .half = 1.95, .tilt = 0.34, .spin = 3.8, .dur = 0.36, .tex = "brush_stroke", .mask = "ink_mask", .distort = true, .ink = true, .toon = true, .pal = .orange_fire, .pal2 = .gold, .k = 1.22, .a = 0.90, .ramp = .strike },
+                .{ .when_variant = 1, .what = .sprite, .pt = .weapon_tip, .r = 0.48, .dur = 0.24, .tex = "ink_hit", .pal = .orange_fire, .pal2 = .gold, .k = 1.22, .a = 0.88, .toon = true },
+                .{ .when_variant = 1, .what = .emit, .at = 0.04, .pk = .flame, .count = 14, .pt = .weapon_tip, .jitter = 0.32, .speed = .{ 1.8, 4.2 }, .s0 = 0.22, .s1 = 0.08, .a = 0.86, .tex = "ink_splatter", .pal = .orange_fire, .pal2 = .flame, .k = 1.20 },
                 .{ .when_variant = 1, .what = .emit, .at = 0.04, .pk = .smoke, .count = 6, .pt = .chest, .jitter = 0.48, .speed = .{ 1.0, 2.4 }, .s0 = 0.22, .s1 = 0.36, .add = 0, .a = 0.50, .tex = "paint_mist", .pal = .flame, .pal2 = .shadow, .ramp = .smoke },
                 // QQ Devastating Fire cast
-                .{ .when_variant = 2, .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.55, .h = 0.48, .dur = 0.24, .tex = "brush_stroke", .mask = "ink_mask", .distort = true, .ink = true, .toon = true, .pal = .flame, .pal2 = .ember, .k = 1.18, .a = 0.88, .ramp = .strike },
+                .{ .when_variant = 2, .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.55, .h = 0.48, .dur = 0.24, .tex = "brush_stroke", .mask = "ink_mask", .distort = true, .ink = true, .toon = true, .pal = .flame, .pal2 = .orange_fire, .k = 1.18, .a = 0.88, .ramp = .strike },
                 .{ .when_variant = 2, .what = .emit, .pk = .flame, .count = 10, .pt = .weapon_tip, .jitter = 0.35, .speed = .{ 2.6, 5.4 }, .s0 = 0.22, .s1 = 0.08, .tex = "ink_splatter", .pal = .flame, .pal2 = .gold, .k = 1.18 },
                 // QW Severing Bolt cast
-                .{ .when_variant = 3, .what = .sprite, .pt = .weapon_tip, .r = 0.58, .dur = 0.26, .tex = "molten_fissure", .pal = .ember, .pal2 = .gold, .k = 1.20, .a = 0.88, .toon = true },
+                .{ .when_variant = 3, .what = .sprite, .pt = .weapon_tip, .r = 0.58, .dur = 0.26, .tex = "molten_fissure", .pal = .orange_fire, .pal2 = .gold, .k = 1.20, .a = 0.88, .toon = true },
                 // QE Molten Fissure cast
-                .{ .when_variant = 4, .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.65, .h = 0.46, .dur = 0.28, .tex = "molten_fissure", .mask = "ink_mask", .distort = true, .ink = true, .toon = true, .pal = .flame, .pal2 = .ember, .k = 1.18, .a = 0.88, .ramp = .strike },
+                .{ .when_variant = 4, .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.65, .h = 0.46, .dur = 0.28, .tex = "molten_fissure", .mask = "ink_mask", .distort = true, .ink = true, .toon = true, .pal = .flame, .pal2 = .orange_fire, .k = 1.18, .a = 0.88, .ramp = .strike },
             },
             .release = .{},
-            .proj = .{ .tex = "brush_stroke", .mask = "ink_mask", .shell_kind = .sphere, .r = 0.58, .spin = 3.6, .ink = true, .toon = true, .distort = true, .pal = .flame, .pal2 = .ember, .k = 1.20, .a = 0.92, .trail_w = 0.54, .trail_l = 1.9, .trail_pal = .ember, .emit_pk = .flame, .emit_tex = "ink_splatter" },
+            .proj = .{ .tex = "brush_stroke", .mask = "ink_mask", .shell_kind = .sphere, .r = 0.58, .spin = 3.6, .ink = true, .toon = true, .distort = true, .pal = .flame, .pal2 = .orange_fire, .k = 1.20, .a = 0.92, .trail_w = 0.54, .trail_l = 1.9, .trail_pal = .orange_fire, .emit_pk = .flame, .emit_tex = "ink_splatter" },
             .area = .{
                 // QQ fireball explosion (variant 0 from projectile.zig)
                 .{ .when_variant = 0, .what = .stamp, .dk = .disc, .r = 0.40, .r_mul = 0.90, .dur = 0.55, .pal = .shadow, .a = 0.58, .add = 0, .height = 0.05 },
-                .{ .when_variant = 0, .what = .stamp, .r = 0.40, .r_mul = 0.92, .dur = 0.62, .tex = "ink_hit", .pal = .flame, .pal2 = .ember, .k = 1.18, .a = 0.86, .toon = true, .ramp = .mark },
+                .{ .when_variant = 0, .what = .stamp, .r = 0.40, .r_mul = 0.92, .dur = 0.62, .tex = "ink_hit", .pal = .flame, .pal2 = .orange_fire, .k = 1.18, .a = 0.86, .toon = true, .ramp = .mark },
                 .{ .when_variant = 0, .what = .shell, .shell_kind = .dome, .r = 0.40, .r_mul = 0.88, .h = 1.3, .dur = 0.32, .tex = "brush_stroke", .mask = "ink_mask", .distort = true, .ink = true, .toon = true, .pal = .flame, .pal2 = .gold, .k = 1.18, .a = 0.84 },
                 .{ .when_variant = 0, .what = .emit, .pk = .flame, .radial = true, .count = 12, .r = 0.8, .speed = .{ 2.8, 6.2 }, .s0 = 0.24, .s1 = 0.08, .tex = "ink_splatter", .pal = .flame, .pal2 = .gold, .k = 1.16 },
                 // QW sky lightning bolt impact (variant 3)
                 .{ .when_variant = 3, .what = .stamp, .dk = .disc, .r = 0.40, .r_mul = 0.92, .dur = 0.68, .pal = .shadow, .a = 0.62, .add = 0, .height = 0.05 },
-                .{ .when_variant = 3, .what = .stamp, .r = 0.40, .r_mul = 0.92, .dur = 0.72, .tex = "visionary_sigil", .pal = .ember, .pal2 = .gold, .k = 1.20, .a = 0.88, .toon = true, .ramp = .mark },
-                .{ .when_variant = 3, .what = .shell, .shell_kind = .pillar, .r = 0.75, .h = 5.5, .dur = 0.36, .tex = "molten_fissure", .mask = "ink_mask", .distort = true, .ink = true, .toon = true, .pal = .ember, .pal2 = .gold, .k = 1.24, .a = 0.90 },
-                .{ .when_variant = 3, .what = .shock, .r = 2.6, .dur = 0.30, .pal = .ember, .k = 1.20, .shake = 0.25 },
-                .{ .when_variant = 3, .what = .light, .pt = .ground, .up = 1.0, .r = 5.0, .dur = 0.28, .pal = .ember, .k = 1.25 },
+                .{ .when_variant = 3, .what = .stamp, .r = 0.40, .r_mul = 0.92, .dur = 0.72, .tex = "visionary_sigil", .pal = .orange_fire, .pal2 = .gold, .k = 1.20, .a = 0.88, .toon = true, .ramp = .mark },
+                .{ .when_variant = 3, .what = .shell, .shell_kind = .pillar, .r = 0.75, .h = 5.5, .dur = 0.36, .tex = "molten_fissure", .mask = "ink_mask", .distort = true, .ink = true, .toon = true, .pal = .orange_fire, .pal2 = .gold, .k = 1.24, .a = 0.90 },
+                .{ .when_variant = 3, .what = .shock, .r = 2.6, .dur = 0.30, .pal = .orange_fire, .k = 1.20, .shake = 0.25 },
+                .{ .when_variant = 3, .what = .light, .pt = .ground, .up = 1.0, .r = 5.0, .dur = 0.28, .pal = .orange_fire, .k = 1.25 },
                 // QE Molten Fissure eruption path (variant 4)
-                .{ .when_variant = 4, .what = .beam_fx, .r = 0.35, .r_mul = 0.72, .h = 0.0, .h_mul = 1.0, .dur = 0.38, .count = 4, .tex = "molten_fissure", .mask = "ink_mask", .pal = .flame, .pal2 = .ember, .k = 1.18, .ink = true, .toon = true, .dark_core = true, .ground_strip = true },
+                .{ .when_variant = 4, .what = .beam_fx, .r = 0.35, .r_mul = 0.72, .h = 0.0, .h_mul = 1.0, .dur = 0.38, .count = 4, .tex = "molten_fissure", .mask = "ink_mask", .pal = .flame, .pal2 = .orange_fire, .k = 1.18, .ink = true, .toon = true, .dark_core = true, .ground_strip = true },
                 .{ .when_variant = 4, .what = .fissure, .at = 0.02, .r = 1.8, .h = 1.0, .dur = 0.42, .pal = .flame, .k = 1.12, .a = 0.78 },
             },
         },
@@ -153,33 +153,33 @@
         // R: Spiralling Despair (variant 1 = hit ink sphere; variant 2 = final golden shatter; variant 3 = Passive bloom)
         .{
             .cast = .{
-                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.75, .h = 0.54, .half = 2.25, .tilt = 0.32, .spin = 4.2, .dur = 0.34, .tex = "brush_stroke", .mask = "ink_mask", .distort = true, .ink = true, .toon = true, .pal = .ember, .pal2 = .shadow, .k = 1.20, .a = 0.90, .ramp = .strike },
+                .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.75, .h = 0.54, .half = 2.25, .tilt = 0.32, .spin = 4.2, .dur = 0.34, .tex = "brush_stroke", .mask = "ink_mask", .distort = true, .ink = true, .toon = true, .pal = .orange_fire, .pal2 = .shadow, .k = 1.20, .a = 0.90, .ramp = .strike },
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .ground, .up = 0.32, .r = 1.55, .h = 0.55, .dur = 0.34, .tex = "despair_vortex", .mask = "ink_mask", .distort = true, .ink = true, .toon = true, .pal = .shadow, .pal2 = .violet, .a = 0.86, .spin = 2.6 },
-                .{ .what = .sprite, .pt = .weapon_tip, .r = 0.72, .dur = 0.25, .tex = "despair_ring", .pal = .gold, .pal2 = .ember, .k = 1.24, .a = 0.95, .spin = 3.5, .toon = true },
-                .{ .what = .halo, .pt = .weapon_tip, .r = 1.10, .dur = 0.25, .pal = .ember, .k = 1.20 },
+                .{ .what = .sprite, .pt = .weapon_tip, .r = 0.72, .dur = 0.25, .tex = "despair_ring", .pal = .gold, .pal2 = .orange_fire, .k = 1.24, .a = 0.95, .spin = 3.5, .toon = true },
+                .{ .what = .halo, .pt = .weapon_tip, .r = 1.10, .dur = 0.25, .pal = .orange_fire, .k = 1.20 },
             },
             .release = .{},
-            .proj = .{ .tex = "despair_vortex", .mask = "ink_mask", .shell_kind = .sphere, .dark_core = true, .r = 0.72, .spin = 4.2, .ink = true, .toon = true, .distort = true, .pal = .gold, .pal2 = .ember, .k = 1.26, .a = 0.94, .trail_w = 0.65, .trail_l = 2.4, .trail_pal = .shadow, .emit_pk = .smoke, .emit_tex = "paint_mist" },
-            .field = .{ .tex = "despair_ring", .mask = "ink_mask", .shell_kind = .ring_band, .h = 0.56, .wall_a = 0.88, .ground_tex = "despair_vortex", .ground_pal = .shadow, .ground_a = 0.94, .ground_add = 0, .ink_ground = true, .perimeter_ring = true, .ring_pal = .flame, .ring_pal2 = .gold, .ring_w = 0.24, .ring_a = 0.96, .center_shell = .ring_band, .center_r = 0.90, .center_h = 0.16, .center_up = 0.08, .center_tex = "despair_ring", .orbit_emit = true, .orbit_flat = false, .orbit_count = 8, .orbit_speed = 2.4, .emit_tex = "paint_mist", .emit_pal = .ember, .emit_size = 0.34, .enemy_mark_tex = "despair_ring", .enemy_mark_r = 0.82, .enemy_mark_count = 2, .spin = 1.8, .scroll = .{ 1.1, 0.35 }, .mscale = 1.6, .ink = true, .toon = true, .distort = true, .pal = .ember, .pal2 = .shadow, .k = 1.18 },
+            .proj = .{ .tex = "despair_vortex", .mask = "ink_mask", .shell_kind = .sphere, .dark_core = true, .r = 0.72, .spin = 4.2, .ink = true, .toon = true, .distort = true, .pal = .gold, .pal2 = .orange_fire, .k = 1.26, .a = 0.94, .trail_w = 0.65, .trail_l = 2.4, .trail_pal = .shadow, .emit_pk = .smoke, .emit_tex = "paint_mist" },
+            .field = .{ .tex = "despair_ring", .mask = "ink_mask", .shell_kind = .ring_band, .h = 0.56, .wall_a = 0.88, .ground_tex = "despair_vortex", .ground_pal = .shadow, .ground_a = 0.94, .ground_add = 0, .ink_ground = true, .perimeter_ring = true, .ring_pal = .flame, .ring_pal2 = .gold, .ring_w = 0.24, .ring_a = 0.96, .center_shell = .ring_band, .center_r = 0.90, .center_h = 0.16, .center_up = 0.08, .center_tex = "despair_ring", .orbit_emit = true, .orbit_flat = false, .orbit_count = 8, .orbit_speed = 2.4, .emit_tex = "paint_mist", .emit_pal = .orange_fire, .emit_size = 0.34, .enemy_mark_tex = "despair_ring", .enemy_mark_r = 0.82, .enemy_mark_count = 2, .spin = 1.8, .scroll = .{ 1.1, 0.35 }, .mscale = 1.6, .ink = true, .toon = true, .distort = true, .pal = .orange_fire, .pal2 = .shadow, .k = 1.18 },
             .area = .{
                 // R initial hit impact: translucent dark ink sphere with golden lightning cracks + shockwave
                 .{ .when_variant = 1, .what = .shell, .shell_kind = .sphere, .dark_core = true, .r = 1.85, .h = 1.85, .dur = 0.48, .tex = "despair_vortex", .mask = "ink_mask", .distort = true, .ink = true, .toon = true, .pal = .gold, .pal2 = .shadow, .k = 1.15, .a = 0.78, .spin = 2.8 },
                 .{ .when_variant = 1, .what = .shock, .r = 2.4, .dur = 0.36, .pal = .gold, .k = 1.24 },
-                .{ .when_variant = 1, .what = .light, .pt = .ground, .up = 1.0, .r = 5.5, .dur = 0.35, .pal = .ember, .k = 1.20 },
+                .{ .when_variant = 1, .what = .light, .pt = .ground, .up = 1.0, .r = 5.5, .dur = 0.35, .pal = .orange_fire, .k = 1.20 },
                 // R final 3.0s detonation: blinding gold flash -> radial golden crack shatter -> scorched dark ink aftermath
                 .{ .when_variant = 2, .what = .stamp, .dk = .disc, .r = 0.50, .r_mul = 0.98, .dur = 0.28, .pal = .gold, .k = 1.28, .a = 0.96, .add = 1, .height = 0.08 },
-                .{ .when_variant = 2, .what = .shell, .shell_kind = .dome, .r = 0.50, .r_mul = 0.92, .h = 2.8, .dur = 0.44, .tex = "despair_vortex", .mask = "ink_mask", .distort = true, .ink = true, .toon = true, .pal = .gold, .pal2 = .ember, .k = 1.24, .a = 0.88, .spin = 2.0 },
-                .{ .when_variant = 2, .what = .stamp, .at = 0.03, .r = 0.50, .r_mul = 0.96, .dur = 0.88, .tex = "despair_shatter", .pal = .gold, .pal2 = .ember, .k = 1.24, .a = 0.94, .toon = true, .ramp = .mark },
+                .{ .when_variant = 2, .what = .shell, .shell_kind = .dome, .r = 0.50, .r_mul = 0.92, .h = 2.8, .dur = 0.44, .tex = "despair_vortex", .mask = "ink_mask", .distort = true, .ink = true, .toon = true, .pal = .gold, .pal2 = .orange_fire, .k = 1.24, .a = 0.88, .spin = 2.0 },
+                .{ .when_variant = 2, .what = .stamp, .at = 0.03, .r = 0.50, .r_mul = 0.96, .dur = 0.88, .tex = "despair_shatter", .pal = .gold, .pal2 = .orange_fire, .k = 1.24, .a = 0.94, .toon = true, .ramp = .mark },
                 .{ .when_variant = 2, .what = .stamp, .at = 0.06, .dk = .disc, .r = 0.50, .r_mul = 0.95, .dur = 1.05, .pal = .shadow, .a = 0.78, .add = 0, .height = 0.05 },
                 .{ .when_variant = 2, .what = .shock, .at = 0.03, .r = 4.8, .dur = 0.44, .pal = .gold, .k = 1.24, .a = 0.88, .shake = 0.42 },
                 .{ .when_variant = 2, .what = .fissure, .at = 0.04, .r = 3.2, .h = 1.4, .dur = 0.75, .pal = .gold, .k = 1.20, .a = 0.86 },
-                .{ .when_variant = 2, .what = .emit, .at = 0.04, .pk = .spark, .radial = true, .count = 20, .r = 1.8, .speed = .{ 3.8, 8.5 }, .s0 = 0.28, .s1 = 0.08, .tex = "ink_splatter", .pal = .gold, .pal2 = .ember, .k = 1.22, .a = 0.90 },
+                .{ .when_variant = 2, .what = .emit, .at = 0.04, .pk = .spark, .radial = true, .count = 20, .r = 1.8, .speed = .{ 3.8, 8.5 }, .s0 = 0.28, .s1 = 0.08, .tex = "ink_splatter", .pal = .gold, .pal2 = .orange_fire, .k = 1.22, .a = 0.90 },
                 .{ .when_variant = 2, .what = .light, .pt = .ground, .up = 1.2, .r = 8.5, .dur = 0.45, .pal = .gold, .k = 1.28 },
                 // Passive: Signature of the Visionary lotus explosion (variant 3)
                 .{ .when_variant = 3, .what = .stamp, .dk = .disc, .r = 0.35, .r_mul = 0.92, .dur = 0.65, .pal = .shadow, .a = 0.64, .add = 0, .height = 0.05 },
-                .{ .when_variant = 3, .what = .stamp, .r = 0.35, .r_mul = 0.92, .dur = 0.72, .tex = "visionary_sigil", .pal = .ember, .pal2 = .gold, .k = 1.18, .a = 0.88, .toon = true, .ramp = .mark },
-                .{ .when_variant = 3, .what = .shell, .shell_kind = .dome, .r = 0.35, .r_mul = 0.86, .h = 1.6, .dur = 0.36, .tex = "visionary_sigil", .mask = "ink_mask", .distort = true, .ink = true, .toon = true, .pal = .ember, .pal2 = .violet, .k = 1.16, .a = 0.84 },
-                .{ .when_variant = 3, .what = .shock, .r = 2.4, .dur = 0.30, .pal = .ember, .k = 1.16 },
+                .{ .when_variant = 3, .what = .stamp, .r = 0.35, .r_mul = 0.92, .dur = 0.72, .tex = "visionary_sigil", .pal = .orange_fire, .pal2 = .gold, .k = 1.18, .a = 0.88, .toon = true, .ramp = .mark },
+                .{ .when_variant = 3, .what = .shell, .shell_kind = .dome, .r = 0.35, .r_mul = 0.86, .h = 1.6, .dur = 0.36, .tex = "visionary_sigil", .mask = "ink_mask", .distort = true, .ink = true, .toon = true, .pal = .orange_fire, .pal2 = .violet, .k = 1.16, .a = 0.84 },
+                .{ .when_variant = 3, .what = .shock, .r = 2.4, .dur = 0.30, .pal = .orange_fire, .k = 1.16 },
             },
         },
     },

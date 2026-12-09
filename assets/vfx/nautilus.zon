@@ -1,6 +1,6 @@
 .{
-    .primary = .aqua,
-    .accent = .sand,
+    .primary = .teal,
+    .accent = .amber,
     .dash_afterimage = false,
     .textures = .{
         .{ .name = "abyss_anchor", .toon = true, .layers = .{
@@ -87,11 +87,11 @@
                 .{ .what = .emit, .at = 0.01, .pk = .smoke, .pt = .ground, .up = 0.2, .count = 6, .fwd = 0.8, .speed = .{ 1.4, 3.2 }, .jitter = 0.38, .s0 = 0.34, .s1 = 0.56, .add = 0, .tex = "brine_smoke", .col = .d, .col2 = .b, .k = 0.36, .a = 0.78, .ramp = .smoke },
                 .{ .what = .emit, .at = 0.02, .pk = .sliver, .pt = .grip, .count = 5, .fwd = 0.9, .speed = .{ 2.0, 4.2 }, .s0 = 0.14, .s1 = 0.04, .tex = "hull_splinter", .col = .d, .col2 = .b, .k = 0.85, .a = 0.76 },
             },
-            .proj = .{ .tex = "abyss_anchor", .mask = "", .shell_kind = .flat_quad, .r = 1.42, .h = 1.22, .spin = 0, .ink = true, .toon = true, .distort = false, .pal = .sand, .col2 = .d, .k = 0.72, .a = 0.98, .trail_strip = false, .emit_pk = .spark, .emit_tex = "anchor_hit", .tether_to_src = false },
+            .proj = .{ .tex = "abyss_anchor", .mask = "", .shell_kind = .flat_quad, .r = 1.42, .h = 1.22, .spin = 0, .ink = true, .toon = true, .distort = false, .pal = .amber, .col2 = .d, .k = 0.72, .a = 0.98, .trail_strip = false, .emit_pk = .spark, .emit_tex = "anchor_hit", .tether_to_src = false },
             .tether = .{ .tex = "abyss_chain", .mask = "", .col = .d, .col2 = .b, .col3 = .d, .r = 0.14, .dark_core = true, .core_k = 0.75, .ink = true, .endpoint_rings = false, .src_pt = .grip, .dst_y = 0.82, .scroll = .{ 0.0, 0.0 }, .toon = true, .distort = false, .emit_tex = "brine_smoke" },
             .area = .{
                 .{ .what = .stamp, .dk = .disc, .r = 1.15, .dur = 0.56, .col = .d, .a = 0.68, .add = 0, .height = 0.05 },
-                .{ .what = .stamp, .r = 1.25, .h = 1.08, .dur = 0.24, .tex = "abyss_anchor", .pal = .sand, .col2 = .d, .k = 0.72, .a = 0.94, .add = 0, .toon = true, .ramp = .strike },
+                .{ .what = .stamp, .r = 1.25, .h = 1.08, .dur = 0.24, .tex = "abyss_anchor", .pal = .amber, .col2 = .d, .k = 0.72, .a = 0.94, .add = 0, .toon = true, .ramp = .strike },
                 .{ .what = .shock, .at = 0.01, .r = 1.20, .dur = 0.20, .col = .c, .k = 0.92, .a = 0.52 },
                 .{ .what = .emit, .at = 0.01, .pk = .smoke, .radial = true, .count = 16, .jitter = 0.58, .speed = .{ 1.4, 3.4 }, .up_vel = 1.1, .s0 = 0.44, .s1 = 0.78, .life = .{ 0.45, 0.85 }, .add = 0, .tex = "brine_smoke", .col = .d, .col2 = .b, .k = 0.36, .a = 0.92, .ramp = .smoke },
                 .{ .what = .emit, .at = 0.02, .pk = .sliver, .radial = true, .count = 7, .speed = .{ 2.0, 4.4 }, .s0 = 0.14, .s1 = 0.05, .tex = "hull_splinter", .col = .d, .col2 = .b, .k = 0.84, .a = 0.80 },

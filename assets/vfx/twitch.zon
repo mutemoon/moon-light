@@ -1,6 +1,6 @@
 .{
     .primary = .venom,
-    .accent = .ink,
+    .accent = .emerald,
     .textures = .{
         .{ .name = "venom_bolt", .tile_u = true, .toon = true, .layers = .{
             .{ .prim = .{ .streak = .{ .width = 0.20, .head = 0.14, .tail = 1.85, .fibres = 12, .kink = 0.09, .split = 0.28 } } },

@@ -81,7 +81,7 @@ pub const PropKind = enum {
     }
 };
 
-pub const PalColor = enum { gold, moon, ink, sprout, flame, ice, void_c, mist, blood, storm, rose, venom, aqua, sand, shadow, ember, steel, spectral, violet, magenta };
+pub const PalColor = enum { gold, moon, ink, sprout, flame, ice, void_c, mist, blood, storm, rose, venom, aqua, sand, shadow, ember, steel, spectral, violet, magenta, azure, royal_blue, sky, frost, teal, jade, emerald, lime, sunlight, amber, orange_fire, crimson, dark_red, sakura, hot_pink, amethyst, indigo, void_purple, bronze, silver, ivory, sea_blue, coral };
 pub const ColSlot = enum { a, b, c, d, t };
 pub const RampKind = enum { strike, bloom, mark, smoke, ember };
 pub const Pt = enum { ground, chest, head, skull, weapon_tip, grip, off_head, off_grip, back_l, back_r };
@@ -108,6 +108,29 @@ pub fn palRgb(p: PalColor) [3]f32 {
         .spectral => style.vfx_pal.spectral,
         .violet => style.vfx_pal.violet,
         .magenta => style.vfx_pal.magenta,
+        .azure => style.vfx_pal.azure,
+        .royal_blue => style.vfx_pal.royal_blue,
+        .sky => style.vfx_pal.sky,
+        .frost => style.vfx_pal.frost,
+        .teal => style.vfx_pal.teal,
+        .jade => style.vfx_pal.jade,
+        .emerald => style.vfx_pal.emerald,
+        .lime => style.vfx_pal.lime,
+        .sunlight => style.vfx_pal.sunlight,
+        .amber => style.vfx_pal.amber,
+        .orange_fire => style.vfx_pal.orange_fire,
+        .crimson => style.vfx_pal.crimson,
+        .dark_red => style.vfx_pal.dark_red,
+        .sakura => style.vfx_pal.sakura,
+        .hot_pink => style.vfx_pal.hot_pink,
+        .amethyst => style.vfx_pal.amethyst,
+        .indigo => style.vfx_pal.indigo,
+        .void_purple => style.vfx_pal.void_purple,
+        .bronze => style.vfx_pal.bronze,
+        .silver => style.vfx_pal.silver,
+        .ivory => style.vfx_pal.ivory,
+        .sea_blue => style.vfx_pal.sea_blue,
+        .coral => style.vfx_pal.coral,
     };
 }
 

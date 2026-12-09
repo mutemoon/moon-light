@@ -1,6 +1,6 @@
 .{
-    .primary = .violet,
-    .accent = .magenta,
+    .primary = .void_purple,
+    .accent = .amethyst,
     .textures = .{
         .{ .name = "dark_sphere", .layers = .{
             .{ .prim = .{ .veil = .{ .cells = 4, .crack_w = 0.018, .streaks = 4, .base = 0.06, .film = 0.08 } }, .weight = 0.32 },
@@ -69,12 +69,12 @@
             .area = .{
                 // Variant 1: 0.60s inward-swirling magenta formation -> tight anticipation collapse
                 .{ .what = .stamp, .when_variant = 1, .dk = .disc, .r = 0.0, .r_mul = 0.96, .dur = 0.60, .col = .d, .a = 0.58, .add = 0, .height = 0.05 },
-                .{ .what = .stamp, .when_variant = 1, .r = 0.0, .r_mul = 0.94, .dur = 0.56, .tex = "sphere_spawn_ring", .pal = .magenta, .pal2 = .rose, .k = 1.24, .a = 0.90, .toon = true, .spin = 3.8, .ramp = .mark },
+                .{ .what = .stamp, .when_variant = 1, .r = 0.0, .r_mul = 0.94, .dur = 0.56, .tex = "sphere_spawn_ring", .pal = .amethyst, .pal2 = .rose, .k = 1.24, .a = 0.90, .toon = true, .spin = 3.8, .ramp = .mark },
                 .{ .what = .sprite, .when_variant = 1, .pt = .ground, .up = 0.12, .r = 0.44, .s0 = 0.95, .s1 = 0.40, .dur = 0.58, .tex = "q_burst_star", .pal = .rose, .col2 = .b, .k = 1.26, .a = 0.86, .spin = -3.6, .toon = true, .ramp = .mark },
                 .{ .what = .stamp, .when_variant = 1, .at = 0.36, .dk = .ring, .r = 0.58, .r_mul = 0.0, .dur = 0.24, .col = .b, .col2 = .d, .k = 1.25, .a = 0.86, .grow = -0.55 },
                 .{ .what = .emit, .when_variant = 1, .pk = .smoke, .radial = true, .inward = true, .swirl_tan = 2.6, .ring_r = 0.0, .ring_r_mul = 0.88, .count = 14, .jitter = 0.20, .speed = .{ 1.8, 3.0 }, .up_vel = 0.4, .s0 = 0.22, .s1 = 0.30, .add = 0, .tex = "void_smoke", .col = .d, .col2 = .b, .k = 0.96, .a = 0.72, .ramp = .smoke },
                 // Variant 2: 0.60s sharp pink-magenta star flare -> dark-violet shockwave & Dark Sphere pop-up
-                .{ .what = .sprite, .when_variant = 2, .pt = .ground, .up = 0.14, .r = 0.0, .r_mul = 1.0, .s0 = 0.85, .s1 = 0.96, .dur = 0.20, .tex = "q_burst_star", .pal = .rose, .pal2 = .magenta, .k = 1.38, .a = 0.96, .erode = 0.55, .toon = true, .ramp = .strike },
+                .{ .what = .sprite, .when_variant = 2, .pt = .ground, .up = 0.14, .r = 0.0, .r_mul = 1.0, .s0 = 0.85, .s1 = 0.96, .dur = 0.20, .tex = "q_burst_star", .pal = .rose, .pal2 = .amethyst, .k = 1.38, .a = 0.96, .erode = 0.55, .toon = true, .ramp = .strike },
                 .{ .what = .stamp, .when_variant = 2, .at = 0.02, .dk = .disc, .r = 0.0, .r_mul = 0.96, .dur = 0.45, .col = .d, .a = 0.64, .add = 0, .height = 0.05 },
                 .{ .what = .shock, .when_variant = 2, .at = 0.02, .r = 0.0, .r_mul = 1.0, .dur = 0.28, .col = .b, .k = 1.22, .a = 0.88 },
                 .{ .what = .shell, .when_variant = 2, .shell_kind = .sphere, .pt = .ground, .up = 0.44, .r = 0.32, .h = 0.32, .dur = 0.22, .tex = "dark_sphere", .dark_core = true, .ink = true, .col = .b, .col2 = .d, .k = 1.28, .a = 0.96 },
@@ -142,7 +142,7 @@
             .area = .{
                 // Variant 2: 100-Splinter Execute crimson-rose vertical beam & magenta burst
                 .{ .what = .shell, .when_variant = 2, .shell_kind = .pillar, .r = 0.18, .h = 7.0, .dur = 0.36, .tex = "w_slam_pillars", .pal = .blood, .pal2 = .rose, .k = 1.38, .a = 0.96, .toon = true, .ramp = .strike },
-                .{ .what = .stamp, .when_variant = 2, .at = 0.02, .r = 1.25, .dur = 0.48, .tex = "unleashed_storm", .pal = .rose, .pal2 = .magenta, .k = 1.25, .a = 0.90, .toon = true, .ramp = .strike },
+                .{ .what = .stamp, .when_variant = 2, .at = 0.02, .r = 1.25, .dur = 0.48, .tex = "unleashed_storm", .pal = .rose, .pal2 = .amethyst, .k = 1.25, .a = 0.90, .toon = true, .ramp = .strike },
                 .{ .what = .emit, .when_variant = 2, .at = 0.02, .pk = .spark, .radial = true, .count = 16, .speed = .{ 3.5, 7.5 }, .s0 = 0.18, .s1 = 0.06, .tex = "void_shards", .pal = .rose, .pal2 = .blood, .k = 1.25, .a = 0.90, .shake = 0.38 },
             },
             .on_hit = .{

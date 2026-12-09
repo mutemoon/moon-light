@@ -1,6 +1,6 @@
 .{
-    .primary = .ember,
-    .accent = .rose,
+    .primary = .orange_fire,
+    .accent = .hot_pink,
     .textures = .{
         .{ .name = "pow_spark", .toon = true, .layers = .{
             .{ .prim = .{ .burst = .{ .spikes = 9, .long = 0.96, .short = 0.36, .width = 0.085, .core = 0.26, .jag = 0.46 } } },

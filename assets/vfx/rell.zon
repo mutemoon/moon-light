@@ -1,6 +1,6 @@
 .{
-    .primary = .gold,
-    .accent = .steel,
+    .primary = .amber,
+    .accent = .gold,
     .dash_afterimage = false,
     .textures = .{
         .{ .name = "ferro_lance", .toon = true, .layers = .{
@@ -59,13 +59,13 @@
         // W1 Crash Down airborne parabolic leap ribbon
         .{ .when_dashing = true, .dyn_u_idx = 0, .dyn_u_val = 1, .dash_arc_ribbon = true, .dash_arc_w = 0.22, .dash_wake_dur = 0.18, .h = 2.4, .tex = "ferro_lance", .col = .a, .col2 = .a, .k = 1.15, .a = 0.52, .toon = true },
         // W1 dismounted iron shield orbiting magnetic plates
-        .{ .when_buff = .shield, .pt = .chest, .orbit_prop = .sherd, .orbit_prop_count = 4, .orbit_prop_scale = 0.22, .orbit_prop_tilt = 0.35, .r = 0.90, .spin = 2.2, .col = .a, .pal = .gold, .a = 0.85 },
+        .{ .when_buff = .shield, .pt = .chest, .orbit_prop = .sherd, .orbit_prop_count = 4, .orbit_prop_scale = 0.22, .orbit_prop_tilt = 0.35, .r = 0.90, .spin = 2.2, .col = .a, .pal = .amber, .a = 0.85 },
         // W2 Mount Up empowered lance glint (sprite + separate spark emitter)
         .{ .when_dyn_f_pos = 0, .pt = .weapon_tip, .tex = "ferro_lance", .r = 0.46, .spin = 3.8, .col = .a, .col2 = .c, .k = 1.22, .a = 0.85, .toon = true },
         .{ .when_dyn_f_pos = 0, .pt = .weapon_tip, .tex = "ferro_shard", .r = 0.35, .col = .a, .col2 = .c, .k = 1.18, .a = 0.80, .emit_pk = .spark, .emit_rate = 12, .emit_size = 0.12, .emit_speed = 1.5 },
         // E Full Tilt empowered fiery golden lance tip (sprite + separate spark emitter)
-        .{ .when_dyn_f_pos = 1, .pt = .weapon_tip, .tex = "lance_flame", .r = 0.58, .spin = 3.4, .col = .a, .col2 = .c, .pal = .ember, .pal2 = .gold, .k = 1.28, .a = 0.92, .toon = true },
-        .{ .when_dyn_f_pos = 1, .pt = .weapon_tip, .tex = "ferro_shard", .r = 0.40, .col = .a, .col2 = .c, .pal = .ember, .pal2 = .gold, .k = 1.22, .a = 0.88, .emit_pk = .spark, .emit_rate = 16, .emit_size = 0.14, .emit_speed = 1.8 },
+        .{ .when_dyn_f_pos = 1, .pt = .weapon_tip, .tex = "lance_flame", .r = 0.58, .spin = 3.4, .col = .a, .col2 = .c, .pal = .ember, .pal2 = .amber, .k = 1.28, .a = 0.92, .toon = true },
+        .{ .when_dyn_f_pos = 1, .pt = .weapon_tip, .tex = "ferro_shard", .r = 0.40, .col = .a, .col2 = .c, .pal = .ember, .pal2 = .amber, .k = 1.22, .a = 0.88, .emit_pk = .spark, .emit_rate = 16, .emit_size = 0.14, .emit_speed = 1.8 },
         // E Full Tilt trailing speed streaks on Rell
         .{ .when_dyn_f_pos = 2, .pt = .chest, .fwd = -0.35, .tex = "tilt_surge", .r = 0.42, .col = .a, .col2 = .c, .k = 1.14, .a = 0.72 },
         .{ .when_dyn_f_pos = 2, .pt = .chest, .fwd = -0.35, .tex = "tilt_surge", .r = 0.45, .col = .a, .col2 = .c, .k = 1.14, .a = 0.70, .emit_pk = .glow, .emit_rate = 14, .emit_size = 0.22, .emit_speed = 1.8, .emit_up = 0.2 },

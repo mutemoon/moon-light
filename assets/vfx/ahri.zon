@@ -1,6 +1,6 @@
 .{
-    .primary = .ice,
-    .accent = .rose,
+    .primary = .azure,
+    .accent = .hot_pink,
     .textures = .{
         .{ .name = "orb_core", .toon = true, .layers = .{
             .{ .prim = .{ .glow = .{ .power = 1.9, .breakup = 0.38, .wisps = 7, .squash = 1.0 } } },

@@ -1,6 +1,6 @@
 .{
-    .primary = .violet,
-    .accent = .gold,
+    .primary = .void_purple,
+    .accent = .amethyst,
     .textures = .{
         .{ .name = "baleful_bolt", .tile_u = true, .toon = true, .layers = .{
             .{ .prim = .{ .streak = .{ .width = 0.40, .head = 0.22, .tail = 1.45, .fibres = 14, .kink = 0.08, .ragged = 0.28 } }, .rot = -1.5708 },
@@ -94,13 +94,13 @@
                 .{ .what = .emit, .when_variant = 1, .at = 0.25, .pk = .smoke, .pt = .ground, .up = 8.5, .up_vel = -7.2, .grav = 1.5, .count = 3, .jitter = 0.22, .speed = .{ 0.2, 0.5 }, .spread = 0.12, .life = .{ 0.85, 1.05 }, .s0 = 0.28, .s1 = 0.18, .add = 0, .tex = "void_smoke", .col = .a, .pal2 = .shadow, .k = 0.92, .a = 0.90 },
                 .{ .what = .emit, .when_variant = 1, .at = 0.45, .pk = .smoke, .pt = .ground, .up = 8.5, .up_vel = -7.2, .grav = 1.5, .count = 3, .jitter = 0.22, .speed = .{ 0.2, 0.5 }, .spread = 0.12, .life = .{ 0.85, 1.05 }, .s0 = 0.28, .s1 = 0.18, .add = 0, .tex = "void_smoke", .col = .a, .pal2 = .shadow, .k = 0.92, .a = 0.90 },
                 .{ .what = .emit, .when_variant = 1, .at = 0.65, .pk = .smoke, .pt = .ground, .up = 8.5, .up_vel = -7.2, .grav = 1.5, .count = 4, .jitter = 0.22, .speed = .{ 0.2, 0.5 }, .spread = 0.12, .life = .{ 0.55, 0.75 }, .s0 = 0.28, .s1 = 0.18, .add = 0, .tex = "void_smoke", .col = .a, .pal2 = .shadow, .k = 0.92, .a = 0.90 },
-                .{ .what = .emit, .when_variant = 1, .at = 0.96, .pk = .spark, .pt = .ground, .up = 9.5, .up_vel = -30.0, .count = 5, .jitter = 0.06, .speed = .{ 0.1, 0.3 }, .spread = 0.03, .life = .{ 0.24, 0.28 }, .s0 = 0.15, .s1 = 0.04, .stretch = 0.08, .tex = "baleful_bolt", .pal = .gold, .pal2 = .ember, .k = 1.45, .a = 0.96 },
+                .{ .what = .emit, .when_variant = 1, .at = 0.96, .pk = .spark, .pt = .ground, .up = 9.5, .up_vel = -30.0, .count = 5, .jitter = 0.06, .speed = .{ 0.1, 0.3 }, .spread = 0.03, .life = .{ 0.24, 0.28 }, .s0 = 0.15, .s1 = 0.04, .stretch = 0.08, .tex = "baleful_bolt", .pal = .amethyst, .pal2 = .ember, .k = 1.45, .a = 0.96 },
                 // Variant 2: 1.221s meteor impact -> blazing magenta-gold starburst sphere, fiery sky streak & dark crater
                 .{ .what = .stamp, .when_variant = 2, .dk = .disc, .r = 0.0, .r_mul = 1.0, .dur = 0.95, .col = .d, .a = 0.78, .add = 0, .height = 0.05 },
                 .{ .what = .stamp, .when_variant = 2, .r = 0.0, .r_mul = 0.95, .dur = 0.92, .tex = "dark_matter_vortex", .col = .d, .pal2 = .shadow, .k = 0.65, .a = 0.88, .add = 0, .spin = 1.2, .ramp = .mark },
                 .{ .what = .stamp, .when_variant = 2, .r = 0.0, .r_mul = 0.92, .dur = 0.26, .tex = "dark_matter_burst", .pal = .magenta, .pal2 = .shadow, .k = 1.25, .a = 0.85, .toon = true, .ramp = .bloom },
                 .{ .what = .shell, .when_variant = 2, .shell_kind = .sphere, .pt = .ground, .up = 0.65, .r = 0.0, .r_mul = 0.74, .h = 0.0, .dur = 0.26, .tex = "dark_matter_burst", .pal = .magenta, .pal2 = .rose, .k = 1.40, .a = 0.96, .dark_core = true, .ink = true, .toon = true, .ramp = .strike, .shake = 0.34 },
-                .{ .what = .sprite, .when_variant = 2, .pt = .ground, .up = 0.75, .r = 1.35, .dur = 0.22, .tex = "baleful_head", .pal = .gold, .pal2 = .ember, .k = 1.45, .a = 0.94, .toon = true, .ramp = .strike },
+                .{ .what = .sprite, .when_variant = 2, .pt = .ground, .up = 0.75, .r = 1.35, .dur = 0.22, .tex = "baleful_head", .pal = .amethyst, .pal2 = .ember, .k = 1.45, .a = 0.94, .toon = true, .ramp = .strike },
                 .{ .what = .shell, .when_variant = 2, .shell_kind = .pillar, .pt = .ground, .r = 0.16, .h = 11.5, .dur = 0.28, .tex = "dark_matter_meteor", .pal = .ember, .pal2 = .flame, .k = 1.42, .a = 0.94, .toon = true, .ramp = .strike },
                 .{ .what = .shock, .when_variant = 2, .at = 0.02, .r = 0.0, .r_mul = 1.12, .dur = 0.36, .pal = .magenta, .k = 1.24, .a = 0.86 },
                 .{ .what = .emit, .when_variant = 2, .at = 0.02, .pk = .smoke, .radial = true, .ring_r = 0.8, .count = 18, .speed = .{ 2.2, 5.2 }, .up_vel = 1.8, .s0 = 0.36, .s1 = 0.68, .add = 0, .tex = "void_smoke", .col = .d, .pal2 = .shadow, .k = 0.82, .a = 0.86, .ramp = .smoke },
@@ -125,8 +125,8 @@
                 .{ .what = .emit, .when_variant = 1, .at = 0.0, .pk = .smoke, .radial = true, .count = 15, .ring_r = 0.0, .ring_r_mul = 1.0, .jitter = 0.15, .speed = .{ 0.2, 0.7 }, .up_vel = 0.5, .s0 = 0.36, .s1 = 0.58, .add = 0, .life = .{ 0.42, 0.52 }, .tex = "void_smoke", .col = .d, .col2 = .a, .k = 0.80, .a = 0.80, .ramp = .smoke },
                 // Variant 2: 3.0s active cage with 5 inward-leaning spires, gold tips & rune bands
                 .{ .what = .shell, .when_variant = 2, .shell_kind = .spire, .radial = true, .count = 5, .ring_r = 0.0, .ring_r_mul = 1.0, .r = 0.50, .h = 2.75, .tilt = -0.32, .dur = 3.0, .tex = "horizon_pillar", .mask = "abyss_mask", .distort = true, .dark_core = true, .ink = true, .toon = true, .col = .a, .pal2 = .shadow, .k = 1.15, .a = 0.96, .s0 = 0.92, .ramp = .ember },
-                .{ .what = .shell, .when_variant = 2, .shell_kind = .sphere, .radial = true, .count = 5, .ring_r = -0.30, .ring_r_mul = 1.0, .up = 2.66, .r = 0.14, .h = 0.14, .dur = 3.0, .tex = "horizon_tip", .toon = true, .pal = .gold, .pal2 = .ember, .k = 1.42, .a = 0.96, .s0 = 0.92, .spin = 1.8, .ramp = .ember },
-                .{ .what = .shell, .when_variant = 2, .shell_kind = .ring_band, .radial = true, .count = 5, .ring_r = -0.16, .ring_r_mul = 1.0, .up = 1.35, .r = 0.26, .h = 0.26, .dur = 3.0, .tex = "horizon_tip", .toon = true, .pal = .gold, .pal2 = .ember, .k = 1.32, .a = 0.88, .s0 = 0.92, .spin = 1.6, .ramp = .ember },
+                .{ .what = .shell, .when_variant = 2, .shell_kind = .sphere, .radial = true, .count = 5, .ring_r = -0.30, .ring_r_mul = 1.0, .up = 2.66, .r = 0.14, .h = 0.14, .dur = 3.0, .tex = "horizon_tip", .toon = true, .pal = .amethyst, .pal2 = .ember, .k = 1.42, .a = 0.96, .s0 = 0.92, .spin = 1.8, .ramp = .ember },
+                .{ .what = .shell, .when_variant = 2, .shell_kind = .ring_band, .radial = true, .count = 5, .ring_r = -0.16, .ring_r_mul = 1.0, .up = 1.35, .r = 0.26, .h = 0.26, .dur = 3.0, .tex = "horizon_tip", .toon = true, .pal = .amethyst, .pal2 = .ember, .k = 1.32, .a = 0.88, .s0 = 0.92, .spin = 1.6, .ramp = .ember },
                 .{ .what = .stamp, .when_variant = 2, .radial = true, .count = 5, .ring_r = 0.0, .ring_r_mul = 1.0, .r = 0.78, .dur = 3.0, .tex = "dark_matter_vortex", .col = .d, .pal2 = .shadow, .k = 0.75, .a = 0.78, .add = 0, .ramp = .ember },
                 .{ .what = .emit, .when_variant = 2, .at = 0.0, .pk = .spark, .radial = true, .count = 15, .ring_r = 0.0, .ring_r_mul = 1.0, .speed = .{ 1.4, 3.2 }, .up_vel = 1.6, .s0 = 0.14, .s1 = 0.04, .tex = "arcane_sparks", .col = .b, .col2 = .a, .k = 1.22, .a = 0.88 },
                 .{ .what = .emit, .when_variant = 2, .at = 0.0, .pk = .smoke, .radial = true, .count = 15, .ring_r = 0.0, .ring_r_mul = 1.0, .jitter = 0.15, .speed = .{ 0.3, 0.9 }, .up_vel = 0.7, .s0 = 0.42, .s1 = 0.68, .add = 0, .life = .{ 0.55, 0.75 }, .tex = "void_smoke", .col = .d, .pal2 = .shadow, .k = 0.75, .a = 0.84, .ramp = .smoke },
@@ -149,7 +149,7 @@
             .proj = .{ .tex = "primordial_orb", .mask = "abyss_mask", .shell_kind = .sphere, .r = 0.90, .h = 0.90, .spin = 4.5, .dark_core = true, .ink = true, .toon = true, .distort = true, .col = .a, .pal2 = .ice, .k = 1.40, .a = 0.96, .trail_w = 0.68, .trail_l = 2.4, .emit_pk = .smoke, .emit_tex = "void_smoke" },
             .on_hit = .{
                 .{ .what = .sprite, .pt = .chest, .r = 1.30, .dur = 0.24, .tex = "primordial_sigil", .pal = .flame, .pal2 = .blood, .k = 1.38, .a = 0.94, .toon = true, .ramp = .strike },
-                .{ .what = .shock, .pt = .chest, .r = 2.6, .dur = 0.28, .pal = .ice, .pal2 = .violet, .k = 1.35, .a = 0.90 },
+                .{ .what = .shock, .pt = .chest, .r = 2.6, .dur = 0.28, .pal = .ice, .pal2 = .void_purple, .k = 1.35, .a = 0.90 },
                 .{ .what = .flash, .pt = .chest, .r = 1.35, .dur = 0.20, .pal = .ember, .k = 1.40 },
                 .{ .what = .halo, .at = 0.02, .pt = .chest, .r = 1.95, .dur = 0.32, .col = .a, .k = 1.28 },
                 .{ .what = .shell, .at = 0.02, .shell_kind = .pillar, .pt = .chest, .up = -1.1, .r = 0.34, .h = 9.8, .dur = 0.34, .tex = "primordial_pillar", .mask = "abyss_mask", .toon = true, .distort = true, .pal = .flame, .pal2 = .blood, .k = 1.44, .a = 0.94, .ramp = .strike, .shake = 0.42 },

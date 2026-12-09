@@ -1,6 +1,6 @@
 .{
-    .primary = .ice,
-    .accent = .storm,
+    .primary = .sky,
+    .accent = .azure,
     .dash_afterimage = false,
     .textures = .{
         .{ .name = "hallowed_lace", .toon = true, .layers = .{
@@ -100,7 +100,7 @@
                 .{ .when_variant = 2, .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 0.0, .r_mul = 1.04, .h = 0.48, .half = 0.62, .tilt = -0.34, .rot_rel = -0.18, .dur = 0.24, .tex = "shear_snip", .col = .c, .col2 = .b, .k = 1.30, .a = 0.92, .ink = false, .toon = true, .ramp = .strike },
                 .{ .when_variant = 2, .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.24, .h = 0.0, .h_mul = 0.98, .dur = 0.24, .tex = "needle_lance", .col = .c, .col2 = .a, .k = 1.45, .a = 0.98, .ink = false, .toon = true, .ramp = .strike },
                 .{ .when_variant = 2, .what = .emit, .pk = .cut, .pt = .chest, .fwd = 2.1, .count = 10, .speed = .{ 4.8, 9.8 }, .jitter = 0.50, .s0 = 0.18, .s1 = 0.05, .tex = "snip_sparks", .col = .c, .col2 = .a, .k = 1.22, .a = 0.88 },
-                .{ .when_variant = 2, .what = .emit, .pk = .smoke, .pt = .ground, .fwd = 1.9, .count = 5, .speed = .{ 1.2, 3.2 }, .jitter = 0.65, .s0 = 0.42, .s1 = 0.82, .tex = "mist_wisps", .pal = .shadow, .pal2 = .storm, .a = 0.42, .add = 0 },
+                .{ .when_variant = 2, .what = .emit, .pk = .smoke, .pt = .ground, .fwd = 1.9, .count = 5, .speed = .{ 1.2, 3.2 }, .jitter = 0.65, .s0 = 0.42, .s1 = 0.82, .tex = "mist_wisps", .pal = .shadow, .pal2 = .azure, .a = 0.42, .add = 0 },
                 .{ .when_variant = 2, .what = .light, .pt = .chest, .fwd = 2.0, .r = 5.5, .dur = 0.25, .col = .a, .k = 1.20 },
             },
             .on_hit = .{
@@ -121,7 +121,7 @@
                 .{ .when_variant = 1, .what = .shock, .pt = .ground, .r = 0.0, .r_mul = 1.0, .dur = 0.32, .col = .c, .k = 1.24, .a = 0.92 },
                 .{ .when_variant = 1, .what = .shell, .shell_kind = .ring_band, .pt = .ground, .up = 0.25, .r = 0.0, .r_mul = 0.98, .h = 0.45, .dur = 0.34, .tex = "hallowed_lace", .col = .a, .col2 = .c, .k = 1.20, .a = 0.86, .spin = 2.2, .toon = true, .ramp = .strike },
             },
-            .field = .{ .tex = "mist_dome", .shell_kind = .dome, .wall_a = 0.20, .ground_tex = "w_mist_fill", .ground_a = 0.50, .ground_add = 0.0, .ground_pal = .shadow, .h = 2.1, .spin = 0.45, .scroll = .{ 0.45, 0.18 }, .mscale = 1.6, .ink = false, .toon = false, .distort = true, .col = .a, .col2 = .b, .perimeter_ring = true, .ring_w = 0.12, .ring_a = 0.96, .ring_pal = .ice, .ink_ground = true, .emit_tex = "shear_snip", .orbit_emit = true, .orbit_flat = true, .orbit_count = 6, .orbit_speed = 1.4, .emit_size = 0.42, .emit_pal = .ice },
+            .field = .{ .tex = "mist_dome", .shell_kind = .dome, .wall_a = 0.20, .ground_tex = "w_mist_fill", .ground_a = 0.50, .ground_add = 0.0, .ground_pal = .shadow, .h = 2.1, .spin = 0.45, .scroll = .{ 0.45, 0.18 }, .mscale = 1.6, .ink = false, .toon = false, .distort = true, .col = .a, .col2 = .b, .perimeter_ring = true, .ring_w = 0.12, .ring_a = 0.96, .ring_pal = .sky, .ink_ground = true, .emit_tex = "shear_snip", .orbit_emit = true, .orbit_flat = true, .orbit_count = 6, .orbit_speed = 1.4, .emit_size = 0.42, .emit_pal = .sky },
         },
         // E: Skip 'n Slash — swift dash + arrival halo at landing position + empowered scissor slashes
         .{

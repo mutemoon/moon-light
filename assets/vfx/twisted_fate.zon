@@ -1,6 +1,6 @@
 .{
-    .primary = .gold,
-    .accent = .ice,
+    .primary = .amber,
+    .accent = .crimson,
     .textures = .{
         .{ .name = "fate_card", .toon = true, .layers = .{
             .{ .prim = .{ .mirror_hex = .{ .facets = 4, .size = 0.86, .rays = 4, .bevel = 0.06 } } },
@@ -69,41 +69,41 @@
     },
     .live_vfx = .{
         // W1 Cycling: Blue active (u[0] == 5) — 3 distinct upright 2:3 cards fanned overhead
-        .{ .dyn_u_idx = 0, .dyn_u_val = 5, .world_aligned = true, .yaw_locked = true, .pt = .head, .fwd = -0.44, .up = 0.44, .right = 0.14, .r = 0.22, .h = 0.64, .shell_kind = .wall, .tex = "fate_card", .pal = .ice, .pal2 = .moon, .k = 1.35, .a = 0.98, .rot_rel = 1.5708, .spin = 0, .ink = true, .toon = true },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 5, .world_aligned = true, .yaw_locked = true, .pt = .head, .fwd = -0.44, .up = 0.44, .right = 0.14, .r = 0.22, .h = 0.64, .shell_kind = .wall, .tex = "fate_card", .pal = .crimson, .pal2 = .moon, .k = 1.35, .a = 0.98, .rot_rel = 1.5708, .spin = 0, .ink = true, .toon = true },
         .{ .dyn_u_idx = 0, .dyn_u_val = 5, .world_aligned = true, .yaw_locked = true, .pt = .head, .fwd = 0.0, .up = 0.36, .right = -0.14, .r = 0.16, .h = 0.46, .shell_kind = .wall, .tex = "red_card", .pal = .blood, .k = 0.85, .a = 0.65, .rot_rel = 1.5708, .spin = 0, .ink = true, .toon = true },
-        .{ .dyn_u_idx = 0, .dyn_u_val = 5, .world_aligned = true, .yaw_locked = true, .pt = .head, .fwd = 0.44, .up = 0.36, .right = -0.14, .r = 0.16, .h = 0.46, .shell_kind = .wall, .tex = "gold_card", .pal = .gold, .k = 0.85, .a = 0.65, .rot_rel = 1.5708, .spin = 0, .ink = true, .toon = true },
-        .{ .dyn_u_idx = 0, .dyn_u_val = 5, .pt = .grip, .r = 0.22, .tex = "fate_card", .pal = .ice, .pal2 = .moon, .k = 1.18, .a = 0.72, .toon = true },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 5, .world_aligned = true, .yaw_locked = true, .pt = .head, .fwd = 0.44, .up = 0.36, .right = -0.14, .r = 0.16, .h = 0.46, .shell_kind = .wall, .tex = "gold_card", .pal = .amber, .k = 0.85, .a = 0.65, .rot_rel = 1.5708, .spin = 0, .ink = true, .toon = true },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 5, .pt = .grip, .r = 0.22, .tex = "fate_card", .pal = .crimson, .pal2 = .moon, .k = 1.18, .a = 0.72, .toon = true },
 
         // W1 Cycling: Red active (u[0] == 9)
-        .{ .dyn_u_idx = 0, .dyn_u_val = 9, .world_aligned = true, .yaw_locked = true, .pt = .head, .fwd = -0.44, .up = 0.36, .right = -0.14, .r = 0.16, .h = 0.46, .shell_kind = .wall, .tex = "fate_card", .pal = .ice, .k = 0.85, .a = 0.65, .rot_rel = 1.5708, .spin = 0, .ink = true, .toon = true },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 9, .world_aligned = true, .yaw_locked = true, .pt = .head, .fwd = -0.44, .up = 0.36, .right = -0.14, .r = 0.16, .h = 0.46, .shell_kind = .wall, .tex = "fate_card", .pal = .crimson, .k = 0.85, .a = 0.65, .rot_rel = 1.5708, .spin = 0, .ink = true, .toon = true },
         .{ .dyn_u_idx = 0, .dyn_u_val = 9, .world_aligned = true, .yaw_locked = true, .pt = .head, .fwd = 0.0, .up = 0.44, .right = 0.14, .r = 0.22, .h = 0.64, .shell_kind = .wall, .tex = "red_card", .pal = .blood, .pal2 = .flame, .k = 1.35, .a = 0.98, .rot_rel = 1.5708, .spin = 0, .ink = true, .toon = true },
-        .{ .dyn_u_idx = 0, .dyn_u_val = 9, .world_aligned = true, .yaw_locked = true, .pt = .head, .fwd = 0.44, .up = 0.36, .right = -0.14, .r = 0.16, .h = 0.46, .shell_kind = .wall, .tex = "gold_card", .pal = .gold, .k = 0.85, .a = 0.65, .rot_rel = 1.5708, .spin = 0, .ink = true, .toon = true },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 9, .world_aligned = true, .yaw_locked = true, .pt = .head, .fwd = 0.44, .up = 0.36, .right = -0.14, .r = 0.16, .h = 0.46, .shell_kind = .wall, .tex = "gold_card", .pal = .amber, .k = 0.85, .a = 0.65, .rot_rel = 1.5708, .spin = 0, .ink = true, .toon = true },
         .{ .dyn_u_idx = 0, .dyn_u_val = 9, .pt = .grip, .r = 0.22, .tex = "red_card", .pal = .blood, .pal2 = .flame, .k = 1.18, .a = 0.72, .toon = true },
 
         // W1 Cycling: Gold active (u[0] == 13)
-        .{ .dyn_u_idx = 0, .dyn_u_val = 13, .world_aligned = true, .yaw_locked = true, .pt = .head, .fwd = -0.44, .up = 0.36, .right = -0.14, .r = 0.16, .h = 0.46, .shell_kind = .wall, .tex = "fate_card", .pal = .ice, .k = 0.85, .a = 0.65, .rot_rel = 1.5708, .spin = 0, .ink = true, .toon = true },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 13, .world_aligned = true, .yaw_locked = true, .pt = .head, .fwd = -0.44, .up = 0.36, .right = -0.14, .r = 0.16, .h = 0.46, .shell_kind = .wall, .tex = "fate_card", .pal = .crimson, .k = 0.85, .a = 0.65, .rot_rel = 1.5708, .spin = 0, .ink = true, .toon = true },
         .{ .dyn_u_idx = 0, .dyn_u_val = 13, .world_aligned = true, .yaw_locked = true, .pt = .head, .fwd = 0.0, .up = 0.36, .right = -0.14, .r = 0.16, .h = 0.46, .shell_kind = .wall, .tex = "red_card", .pal = .blood, .k = 0.85, .a = 0.65, .rot_rel = 1.5708, .spin = 0, .ink = true, .toon = true },
-        .{ .dyn_u_idx = 0, .dyn_u_val = 13, .world_aligned = true, .yaw_locked = true, .pt = .head, .fwd = 0.44, .up = 0.44, .right = 0.14, .r = 0.22, .h = 0.64, .shell_kind = .wall, .tex = "gold_card", .pal = .gold, .pal2 = .ember, .k = 1.35, .a = 0.98, .rot_rel = 1.5708, .spin = 0, .ink = true, .toon = true },
-        .{ .dyn_u_idx = 0, .dyn_u_val = 13, .pt = .grip, .r = 0.22, .tex = "gold_card", .pal = .gold, .pal2 = .ember, .k = 1.18, .a = 0.72, .toon = true },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 13, .world_aligned = true, .yaw_locked = true, .pt = .head, .fwd = 0.44, .up = 0.44, .right = 0.14, .r = 0.22, .h = 0.64, .shell_kind = .wall, .tex = "gold_card", .pal = .amber, .pal2 = .ember, .k = 1.35, .a = 0.98, .rot_rel = 1.5708, .spin = 0, .ink = true, .toon = true },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 13, .pt = .grip, .r = 0.22, .tex = "gold_card", .pal = .amber, .pal2 = .ember, .k = 1.18, .a = 0.72, .toon = true },
 
         // W2 Locked: single upright 2:3 card overhead + subtle glowing hand sparks (Blue=6, Red=10, Gold=14)
-        .{ .dyn_u_idx = 0, .dyn_u_val = 6, .world_aligned = true, .yaw_locked = true, .pt = .head, .up = 0.44, .r = 0.22, .h = 0.64, .shell_kind = .wall, .tex = "fate_card", .pal = .ice, .pal2 = .moon, .k = 1.38, .a = 0.98, .rot_rel = 1.5708, .spin = 0, .ink = true, .toon = true },
-        .{ .dyn_u_idx = 0, .dyn_u_val = 6, .pt = .grip, .r = 0.28, .tex = "card_motes", .pal = .ice, .pal2 = .moon, .k = 1.24, .a = 0.85, .emit_pk = .star, .emit_rate = 12, .emit_size = 0.08, .emit_up = 0.35 },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 6, .world_aligned = true, .yaw_locked = true, .pt = .head, .up = 0.44, .r = 0.22, .h = 0.64, .shell_kind = .wall, .tex = "fate_card", .pal = .crimson, .pal2 = .moon, .k = 1.38, .a = 0.98, .rot_rel = 1.5708, .spin = 0, .ink = true, .toon = true },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 6, .pt = .grip, .r = 0.28, .tex = "card_motes", .pal = .crimson, .pal2 = .moon, .k = 1.24, .a = 0.85, .emit_pk = .star, .emit_rate = 12, .emit_size = 0.08, .emit_up = 0.35 },
         .{ .dyn_u_idx = 0, .dyn_u_val = 10, .world_aligned = true, .yaw_locked = true, .pt = .head, .up = 0.44, .r = 0.22, .h = 0.64, .shell_kind = .wall, .tex = "red_card", .pal = .blood, .pal2 = .flame, .k = 1.38, .a = 0.98, .rot_rel = 1.5708, .spin = 0, .ink = true, .toon = true },
         .{ .dyn_u_idx = 0, .dyn_u_val = 10, .pt = .grip, .r = 0.28, .tex = "card_motes", .pal = .blood, .pal2 = .flame, .k = 1.24, .a = 0.85, .emit_pk = .star, .emit_rate = 12, .emit_size = 0.08, .emit_up = 0.35 },
-        .{ .dyn_u_idx = 0, .dyn_u_val = 14, .world_aligned = true, .yaw_locked = true, .pt = .head, .up = 0.44, .r = 0.22, .h = 0.64, .shell_kind = .wall, .tex = "gold_card", .pal = .gold, .pal2 = .ember, .k = 1.38, .a = 0.98, .rot_rel = 1.5708, .spin = 0, .ink = true, .toon = true },
-        .{ .dyn_u_idx = 0, .dyn_u_val = 14, .pt = .grip, .r = 0.28, .tex = "card_motes", .pal = .gold, .pal2 = .ember, .k = 1.24, .a = 0.85, .emit_pk = .star, .emit_rate = 12, .emit_size = 0.08, .emit_up = 0.35 },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 14, .world_aligned = true, .yaw_locked = true, .pt = .head, .up = 0.44, .r = 0.22, .h = 0.64, .shell_kind = .wall, .tex = "gold_card", .pal = .amber, .pal2 = .ember, .k = 1.38, .a = 0.98, .rot_rel = 1.5708, .spin = 0, .ink = true, .toon = true },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 14, .pt = .grip, .r = 0.28, .tex = "card_motes", .pal = .amber, .pal2 = .ember, .k = 1.24, .a = 0.85, .emit_pk = .star, .emit_rate = 12, .emit_size = 0.08, .emit_up = 0.35 },
 
         // E Stacked Deck ready cyan glints (u[4] == 3)
-        .{ .dyn_u_idx = 4, .dyn_u_val = 3, .pt = .chest, .r = 0.72, .emit_pk = .star, .emit_rate = 10, .emit_size = 0.08, .emit_up = 0.55, .tex = "card_motes", .pal = .ice, .pal2 = .moon, .k = 1.18, .a = 0.75 },
+        .{ .dyn_u_idx = 4, .dyn_u_val = 3, .pt = .chest, .r = 0.72, .emit_pk = .star, .emit_rate = 10, .emit_size = 0.08, .emit_up = 0.55, .tex = "card_motes", .pal = .crimson, .pal2 = .moon, .k = 1.18, .a = 0.75 },
 
         // R1 Destiny: sleek golden almond eye hovering overhead above every revealed enemy hero (mark_val = 742.0)
-        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 742.0, .pt = .head, .up = 0.52, .r = 0.72, .tex = "destiny_eye", .pal = .gold, .pal2 = .flame, .k = 1.35, .a = 0.96, .add = 0.45, .fixed_rot = 0.0, .toon = true },
-        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 742.0, .pt = .head, .up = 0.52, .r = 0.36, .emit_pk = .star, .emit_rate = 7, .emit_size = 0.08, .emit_speed = 0.6, .emit_up = 0.35, .tex = "card_hit", .pal = .gold, .pal2 = .ember, .k = 1.20, .a = 0.68 },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 742.0, .pt = .head, .up = 0.52, .r = 0.72, .tex = "destiny_eye", .pal = .amber, .pal2 = .flame, .k = 1.35, .a = 0.96, .add = 0.45, .fixed_rot = 0.0, .toon = true },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 742.0, .pt = .head, .up = 0.52, .r = 0.36, .emit_pk = .star, .emit_rate = 7, .emit_size = 0.08, .emit_speed = 0.6, .emit_up = 0.35, .tex = "card_hit", .pal = .amber, .pal2 = .ember, .k = 1.20, .a = 0.68 },
 
         // R2 Gate channel on TF: 8 crisp upright cyan cards circling TF + subtle translucent light column + cyan body glow
-        .{ .when_channel = true, .pt = .chest, .r = 0.90, .h = 3.5, .shell_kind = .ring_band, .tex = "gate_cards", .pal = .ice, .pal2 = .moon, .k = 1.32, .a = 0.96, .spin = 1.3, .ink = true, .toon = true },
-        .{ .when_channel = true, .pt = .ground, .r = 0.48, .h = 3.2, .shell_kind = .pillar, .tex = "gate_beam", .pal = .ice, .pal2 = .moon, .k = 0.92, .a = 0.30, .spin = 1.6, .body_tint_pal = .ice, .body_glow = 0.85, .toon = true },
+        .{ .when_channel = true, .pt = .chest, .r = 0.90, .h = 3.5, .shell_kind = .ring_band, .tex = "gate_cards", .pal = .crimson, .pal2 = .moon, .k = 1.32, .a = 0.96, .spin = 1.3, .ink = true, .toon = true },
+        .{ .when_channel = true, .pt = .ground, .r = 0.48, .h = 3.2, .shell_kind = .pillar, .tex = "gate_beam", .pal = .crimson, .pal2 = .moon, .k = 0.92, .a = 0.30, .spin = 1.6, .body_tint_pal = .ice, .body_glow = 0.85, .toon = true },
     },
     .skills = .{
         // Q: Wild Cards — three fanned flat cards (left blue, center red, right red)
@@ -116,35 +116,35 @@
                 .{ .what = .flash, .pt = .grip, .r = 0.46, .dur = 0.14, .col = .b, .k = 1.15, .a = 0.78 },
                 .{ .what = .emit, .pt = .grip, .pk = .spark, .count = 8, .fwd = 0.35, .speed = .{ 3.2, 6.2 }, .jitter = 0.25, .drag = 1.8, .s0 = 0.08, .s1 = 0.02, .col = .b, .col2 = .a, .k = 1.15, .a = 0.82 },
             },
-            .proj = .{ .tex = "fate_card", .shell_kind = .flat_quad, .r = 0.44, .h = 0.29, .spin = 0, .ink = true, .toon = true, .pal = .ice, .pal2 = .moon, .k = 1.28, .a = 0.96, .trail_w = 0.16, .trail_l = 1.6, .trail_pal = .ice, .emit_pk = .spark, .emit_size = 0.07 },
+            .proj = .{ .tex = "fate_card", .shell_kind = .flat_quad, .r = 0.44, .h = 0.29, .spin = 0, .ink = true, .toon = true, .pal = .crimson, .pal2 = .moon, .k = 1.28, .a = 0.96, .trail_w = 0.16, .trail_l = 1.6, .trail_pal = .crimson, .emit_pk = .spark, .emit_size = 0.07 },
             .proj_variants = .{
                 // Variant 1: Blue Card (left fan)
-                .{ .tex = "fate_card", .shell_kind = .flat_quad, .r = 0.44, .h = 0.29, .spin = 0, .ink = true, .toon = true, .pal = .ice, .pal2 = .moon, .k = 1.28, .a = 0.96, .trail_w = 0.16, .trail_l = 1.6, .trail_pal = .ice, .emit_pk = .spark, .emit_size = 0.07 },
+                .{ .tex = "fate_card", .shell_kind = .flat_quad, .r = 0.44, .h = 0.29, .spin = 0, .ink = true, .toon = true, .pal = .crimson, .pal2 = .moon, .k = 1.28, .a = 0.96, .trail_w = 0.16, .trail_l = 1.6, .trail_pal = .crimson, .emit_pk = .spark, .emit_size = 0.07 },
                 // Variant 2: Red Card (center + right fan)
                 .{ .tex = "red_card", .shell_kind = .flat_quad, .r = 0.44, .h = 0.29, .spin = 0, .ink = true, .toon = true, .pal = .blood, .pal2 = .flame, .k = 1.30, .a = 0.96, .trail_w = 0.16, .trail_l = 1.6, .trail_pal = .blood, .emit_pk = .spark, .emit_size = 0.07 },
             },
             .on_hit = .{
-                .{ .what = .sprite, .pt = .chest, .r = 0.42, .dur = 0.18, .tex = "card_hit", .pal = .gold, .pal2 = .ember, .k = 1.20, .a = 0.88, .toon = true },
-                .{ .what = .flecks, .pt = .chest, .count = 8, .speed = .{ 2.8, 5.4 }, .pal = .gold, .k = 1.15 },
+                .{ .what = .sprite, .pt = .chest, .r = 0.42, .dur = 0.18, .tex = "card_hit", .pal = .amber, .pal2 = .ember, .k = 1.20, .a = 0.88, .toon = true },
+                .{ .what = .flecks, .pt = .chest, .count = 8, .speed = .{ 2.8, 5.4 }, .pal = .amber, .k = 1.15 },
             },
         },
         // W: Pick a Card — windup=0: keep cast/release empty; visuals routed through live_vfx, proj_variants, area, and on_hit
         .{
             .cast = .{},
             .release = .{},
-            .proj = .{ .tex = "fate_card", .shell_kind = .flat_quad, .r = 0.42, .h = 0.28, .spin = 0, .ink = true, .toon = true, .pal = .ice, .pal2 = .moon, .k = 1.30, .a = 0.96, .trail_w = 0.16, .trail_l = 1.4, .trail_pal = .ice },
+            .proj = .{ .tex = "fate_card", .shell_kind = .flat_quad, .r = 0.42, .h = 0.28, .spin = 0, .ink = true, .toon = true, .pal = .crimson, .pal2 = .moon, .k = 1.30, .a = 0.96, .trail_w = 0.16, .trail_l = 1.4, .trail_pal = .crimson },
             .proj_variants = .{
                 // Variant 1: Blue Card
-                .{ .tex = "fate_card", .shell_kind = .flat_quad, .r = 0.42, .h = 0.28, .spin = 0, .ink = true, .toon = true, .pal = .ice, .pal2 = .moon, .k = 1.30, .a = 0.96, .trail_w = 0.16, .trail_l = 1.4, .trail_pal = .ice, .emit_pk = .spark, .emit_size = 0.07 },
+                .{ .tex = "fate_card", .shell_kind = .flat_quad, .r = 0.42, .h = 0.28, .spin = 0, .ink = true, .toon = true, .pal = .crimson, .pal2 = .moon, .k = 1.30, .a = 0.96, .trail_w = 0.16, .trail_l = 1.4, .trail_pal = .crimson, .emit_pk = .spark, .emit_size = 0.07 },
                 // Variant 2: Red Card
                 .{ .tex = "red_card", .shell_kind = .flat_quad, .r = 0.42, .h = 0.28, .spin = 0, .ink = true, .toon = true, .pal = .blood, .pal2 = .flame, .k = 1.32, .a = 0.96, .trail_w = 0.16, .trail_l = 1.4, .trail_pal = .blood, .emit_pk = .flame, .emit_size = 0.08 },
                 // Variant 3: Gold Card
-                .{ .tex = "gold_card", .shell_kind = .flat_quad, .r = 0.42, .h = 0.28, .spin = 0, .ink = true, .toon = true, .pal = .gold, .pal2 = .ember, .k = 1.32, .a = 0.96, .trail_w = 0.16, .trail_l = 1.4, .trail_pal = .gold, .emit_pk = .spark, .emit_size = 0.07 },
+                .{ .tex = "gold_card", .shell_kind = .flat_quad, .r = 0.42, .h = 0.28, .spin = 0, .ink = true, .toon = true, .pal = .amber, .pal2 = .ember, .k = 1.32, .a = 0.96, .trail_w = 0.16, .trail_l = 1.4, .trail_pal = .amber, .emit_pk = .spark, .emit_size = 0.07 },
             },
             .area = .{
                 // Variant 1: Blue Card mana-restore swirl around TF
-                .{ .when_variant = 1, .what = .shell, .shell_kind = .tornado, .pt = .ground, .r = 0.90, .h = 1.9, .dur = 0.42, .tex = "blue_mana_wisp", .pal = .ice, .pal2 = .moon, .k = 1.24, .a = 0.84, .spin = 2.6, .toon = true },
-                .{ .when_variant = 1, .what = .emit, .pt = .chest, .pk = .star, .count = 10, .speed = .{ 1.5, 3.6 }, .up_vel = 2.4, .s0 = 0.12, .s1 = 0.04, .tex = "card_motes", .pal = .ice, .pal2 = .moon, .k = 1.25, .a = 0.85 },
+                .{ .when_variant = 1, .what = .shell, .shell_kind = .tornado, .pt = .ground, .r = 0.90, .h = 1.9, .dur = 0.42, .tex = "blue_mana_wisp", .pal = .crimson, .pal2 = .moon, .k = 1.24, .a = 0.84, .spin = 2.6, .toon = true },
+                .{ .when_variant = 1, .what = .emit, .pt = .chest, .pk = .star, .count = 10, .speed = .{ 1.5, 3.6 }, .up_vel = 2.4, .s0 = 0.12, .s1 = 0.04, .tex = "card_motes", .pal = .crimson, .pal2 = .moon, .k = 1.25, .a = 0.85 },
                 // Variant 2: Red Card 12-pointed crimson starburst explosion + dark crimson smoke
                 .{ .when_variant = 2, .what = .stamp, .dk = .disc, .r = 0.2, .r_mul = 0.88, .dur = 0.56, .pal = .ink, .a = 0.56, .add = 0, .height = 0.05 },
                 .{ .when_variant = 2, .what = .stamp, .r = 0.2, .r_mul = 0.92, .dur = 0.50, .tex = "crimson_burst", .pal = .blood, .pal2 = .flame, .k = 1.26, .a = 0.90, .toon = true, .ramp = .mark },
@@ -152,34 +152,34 @@
                 .{ .when_variant = 2, .what = .emit, .at = 0.02, .pk = .star, .radial = true, .count = 12, .speed = .{ 2.8, 5.8 }, .jitter = 0.40, .drag = 1.8, .s0 = 0.14, .s1 = 0.05, .tex = "card_motes", .pal = .blood, .pal2 = .flame, .k = 1.18, .a = 0.84 },
                 .{ .when_variant = 2, .what = .emit, .at = 0.04, .pk = .smoke, .count = 7, .speed = .{ 1.0, 2.6 }, .jitter = 0.8, .up_vel = 0.7, .s0 = 0.50, .s1 = 0.95, .add = 0, .tex = "smoke_puff", .pal = .blood, .pal2 = .ink, .k = 0.72, .a = 0.68, .ramp = .smoke },
                 // Variant 3: Gold Card stun burst
-                .{ .when_variant = 3, .what = .shock, .r = 1.6, .dur = 0.26, .pal = .gold, .k = 1.24, .a = 0.84, .shake = 0.15 },
-                .{ .when_variant = 3, .what = .emit, .pk = .star, .radial = true, .count = 10, .speed = .{ 2.2, 4.8 }, .s0 = 0.13, .s1 = 0.05, .tex = "card_motes", .pal = .gold, .pal2 = .ember, .k = 1.22, .a = 0.86 },
+                .{ .when_variant = 3, .what = .shock, .r = 1.6, .dur = 0.26, .pal = .amber, .k = 1.24, .a = 0.84, .shake = 0.15 },
+                .{ .when_variant = 3, .what = .emit, .pk = .star, .radial = true, .count = 10, .speed = .{ 2.2, 4.8 }, .s0 = 0.13, .s1 = 0.05, .tex = "card_motes", .pal = .amber, .pal2 = .ember, .k = 1.22, .a = 0.86 },
                 // Variant 11/12/13: W2 overhead lock pop flash (Blue=11, Red=12, Gold=13)
-                .{ .when_variant = 11, .what = .flash, .pt = .head, .up = 0.54, .r = 0.56, .dur = 0.18, .pal = .ice, .k = 1.25, .a = 0.84 },
+                .{ .when_variant = 11, .what = .flash, .pt = .head, .up = 0.54, .r = 0.56, .dur = 0.18, .pal = .crimson, .k = 1.25, .a = 0.84 },
                 .{ .when_variant = 12, .what = .flash, .pt = .head, .up = 0.54, .r = 0.56, .dur = 0.18, .pal = .blood, .k = 1.25, .a = 0.84 },
-                .{ .when_variant = 13, .what = .flash, .pt = .head, .up = 0.54, .r = 0.56, .dur = 0.18, .pal = .gold, .k = 1.25, .a = 0.84 },
+                .{ .when_variant = 13, .what = .flash, .pt = .head, .up = 0.54, .r = 0.56, .dur = 0.18, .pal = .amber, .k = 1.25, .a = 0.84 },
             },
             .on_hit = .{
-                .{ .when_variant = 1, .what = .sprite, .pt = .chest, .r = 0.48, .dur = 0.20, .tex = "card_hit", .pal = .ice, .pal2 = .moon, .k = 1.24, .a = 0.88, .toon = true },
-                .{ .when_variant = 1, .what = .flecks, .pt = .chest, .count = 8, .speed = .{ 2.6, 5.0 }, .pal = .ice, .k = 1.18 },
+                .{ .when_variant = 1, .what = .sprite, .pt = .chest, .r = 0.48, .dur = 0.20, .tex = "card_hit", .pal = .crimson, .pal2 = .moon, .k = 1.24, .a = 0.88, .toon = true },
+                .{ .when_variant = 1, .what = .flecks, .pt = .chest, .count = 8, .speed = .{ 2.6, 5.0 }, .pal = .crimson, .k = 1.18 },
                 .{ .when_variant = 2, .what = .sprite, .pt = .chest, .r = 0.45, .dur = 0.20, .tex = "card_hit", .pal = .blood, .pal2 = .flame, .k = 1.24, .a = 0.88, .toon = true },
                 .{ .when_variant = 2, .what = .flecks, .pt = .chest, .count = 8, .speed = .{ 2.8, 5.4 }, .pal = .flame, .k = 1.18 },
-                .{ .when_variant = 3, .what = .sprite, .pt = .chest, .r = 0.58, .dur = 0.24, .tex = "gold_stun_flash", .pal = .gold, .pal2 = .ember, .k = 1.28, .a = 0.92, .toon = true },
-                .{ .when_variant = 3, .what = .flecks, .pt = .chest, .count = 10, .speed = .{ 2.8, 5.4 }, .pal = .gold, .k = 1.20 },
+                .{ .when_variant = 3, .what = .sprite, .pt = .chest, .r = 0.58, .dur = 0.24, .tex = "gold_stun_flash", .pal = .amber, .pal2 = .ember, .k = 1.28, .a = 0.92, .toon = true },
+                .{ .when_variant = 3, .what = .flecks, .pt = .chest, .count = 10, .speed = .{ 2.8, 5.4 }, .pal = .amber, .k = 1.20 },
             },
         },
         // E: Stacked Deck — passive orbiting cards + basic attack card (variant 1) & empowered 4th-attack card (variant 0)
         .{
             .cast = .{},
             .release = .{},
-            .proj = .{ .tex = "stacked_deck_card", .shell_kind = .flat_quad, .r = 0.44, .h = 0.29, .spin = 0, .ink = true, .toon = true, .pal = .ice, .pal2 = .moon, .k = 1.30, .a = 0.96, .trail_w = 0.18, .trail_l = 1.5, .trail_pal = .ice, .emit_pk = .spark, .emit_size = 0.08 },
+            .proj = .{ .tex = "stacked_deck_card", .shell_kind = .flat_quad, .r = 0.44, .h = 0.29, .spin = 0, .ink = true, .toon = true, .pal = .crimson, .pal2 = .moon, .k = 1.30, .a = 0.96, .trail_w = 0.18, .trail_l = 1.5, .trail_pal = .crimson, .emit_pk = .spark, .emit_size = 0.08 },
             .proj_variants = .{
                 // Variant 1: Regular basic attack card
-                .{ .tex = "fate_card", .shell_kind = .flat_quad, .r = 0.36, .h = 0.24, .spin = 0, .ink = true, .toon = true, .pal = .ice, .pal2 = .moon, .k = 1.16, .a = 0.92, .trail_w = 0.12, .trail_l = 1.1, .trail_pal = .ice, .emit_pk = .spark, .emit_size = 0.05 },
+                .{ .tex = "fate_card", .shell_kind = .flat_quad, .r = 0.36, .h = 0.24, .spin = 0, .ink = true, .toon = true, .pal = .crimson, .pal2 = .moon, .k = 1.16, .a = 0.92, .trail_w = 0.12, .trail_l = 1.1, .trail_pal = .crimson, .emit_pk = .spark, .emit_size = 0.05 },
             },
             .on_hit = .{
-                .{ .what = .sprite, .pt = .chest, .r = 0.52, .dur = 0.22, .tex = "card_hit", .pal = .ice, .pal2 = .moon, .k = 1.25, .a = 0.90, .toon = true },
-                .{ .what = .emit, .pt = .chest, .pk = .star, .radial = true, .count = 8, .speed = .{ 2.4, 4.6 }, .s0 = 0.11, .s1 = 0.04, .tex = "card_motes", .pal = .ice, .pal2 = .moon, .k = 1.22, .a = 0.88 },
+                .{ .what = .sprite, .pt = .chest, .r = 0.52, .dur = 0.22, .tex = "card_hit", .pal = .crimson, .pal2 = .moon, .k = 1.25, .a = 0.90, .toon = true },
+                .{ .what = .emit, .pt = .chest, .pk = .star, .radial = true, .count = 8, .speed = .{ 2.4, 4.6 }, .s0 = 0.11, .s1 = 0.04, .tex = "card_motes", .pal = .crimson, .pal2 = .moon, .k = 1.22, .a = 0.88 },
             },
         },
         // R: Destiny / Gate — windup=0: R1 golden overhead eyes on enemies; R2 cyan card portal at dst + teleport arrival beam
@@ -188,17 +188,17 @@
             .release = .{},
             .area = .{
                 // Variant 1: R1 Destiny Eye opening flare over enemy hero
-                .{ .when_variant = 1, .what = .sprite, .pt = .ground, .up = 2.6, .r = 0.82, .s0 = 0.65, .s1 = 1.10, .dur = 0.30, .tex = "destiny_eye", .pal = .gold, .pal2 = .flame, .k = 1.30, .a = 0.92, .toon = true },
-                .{ .when_variant = 1, .what = .halo, .pt = .ground, .up = 2.6, .r = 0.72, .dur = 0.28, .pal = .gold, .k = 1.18 },
+                .{ .when_variant = 1, .what = .sprite, .pt = .ground, .up = 2.6, .r = 0.82, .s0 = 0.65, .s1 = 1.10, .dur = 0.30, .tex = "destiny_eye", .pal = .amber, .pal2 = .flame, .k = 1.30, .a = 0.92, .toon = true },
+                .{ .when_variant = 1, .what = .halo, .pt = .ground, .up = 2.6, .r = 0.72, .dur = 0.28, .pal = .amber, .k = 1.18 },
                 // Variant 2: R2 Gate departure flash & fading card motes at origin
-                .{ .when_variant = 2, .what = .flash, .pt = .chest, .r = 0.85, .dur = 0.24, .pal = .ice, .k = 1.25, .a = 0.86 },
-                .{ .when_variant = 2, .what = .emit, .pt = .chest, .pk = .star, .radial = true, .count = 10, .speed = .{ 1.6, 3.8 }, .up_vel = 1.4, .s0 = 0.13, .s1 = 0.05, .tex = "card_motes", .pal = .ice, .pal2 = .moon, .k = 1.20, .a = 0.84 },
+                .{ .when_variant = 2, .what = .flash, .pt = .chest, .r = 0.85, .dur = 0.24, .pal = .crimson, .k = 1.25, .a = 0.86 },
+                .{ .when_variant = 2, .what = .emit, .pt = .chest, .pk = .star, .radial = true, .count = 10, .speed = .{ 1.6, 3.8 }, .up_vel = 1.4, .s0 = 0.13, .s1 = 0.05, .tex = "card_motes", .pal = .crimson, .pal2 = .moon, .k = 1.20, .a = 0.84 },
                 // Variant 3: R2 Gate arrival vertical cyan beam + sigil + rising card motes at destination
-                .{ .when_variant = 3, .what = .stamp, .r = 1.25, .dur = 0.62, .tex = "gate_sigil", .pal = .ice, .pal2 = .moon, .k = 1.12, .a = 0.64, .toon = true, .ramp = .mark },
-                .{ .when_variant = 3, .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 0.48, .h = 4.6, .dur = 0.42, .tex = "gate_beam", .pal = .ice, .pal2 = .moon, .k = 1.22, .a = 0.74, .spin = 1.8, .toon = true, .ramp = .strike },
-                .{ .when_variant = 3, .what = .shock, .at = 0.02, .r = 2.1, .dur = 0.32, .pal = .ice, .k = 1.16, .a = 0.65 },
-                .{ .when_variant = 3, .what = .emit, .at = 0.02, .pk = .star, .radial = true, .count = 14, .speed = .{ 2.0, 4.6 }, .up_vel = 2.2, .grav = 2.0, .s0 = 0.13, .s1 = 0.05, .tex = "card_motes", .pal = .ice, .pal2 = .moon, .k = 1.20, .a = 0.86 },
-                .{ .when_variant = 3, .what = .light, .pt = .ground, .up = 1.2, .r = 5.5, .dur = 0.36, .pal = .ice, .k = 1.15 },
+                .{ .when_variant = 3, .what = .stamp, .r = 1.25, .dur = 0.62, .tex = "gate_sigil", .pal = .crimson, .pal2 = .moon, .k = 1.12, .a = 0.64, .toon = true, .ramp = .mark },
+                .{ .when_variant = 3, .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 0.48, .h = 4.6, .dur = 0.42, .tex = "gate_beam", .pal = .crimson, .pal2 = .moon, .k = 1.22, .a = 0.74, .spin = 1.8, .toon = true, .ramp = .strike },
+                .{ .when_variant = 3, .what = .shock, .at = 0.02, .r = 2.1, .dur = 0.32, .pal = .crimson, .k = 1.16, .a = 0.65 },
+                .{ .when_variant = 3, .what = .emit, .at = 0.02, .pk = .star, .radial = true, .count = 14, .speed = .{ 2.0, 4.6 }, .up_vel = 2.2, .grav = 2.0, .s0 = 0.13, .s1 = 0.05, .tex = "card_motes", .pal = .crimson, .pal2 = .moon, .k = 1.20, .a = 0.86 },
+                .{ .when_variant = 3, .what = .light, .pt = .ground, .up = 1.2, .r = 5.5, .dur = 0.36, .pal = .crimson, .k = 1.15 },
             },
             .field = .{
                 // R2 Gate destination portal during 1.5s channel (field slot 3)
@@ -212,9 +212,9 @@
                 .mscale = 1.8,
                 .ink = true,
                 .toon = true,
-                .pal = .ice,
+                .pal = .crimson,
                 .pal2 = .moon,
-                .ground_pal = .ice,
+                .ground_pal = .crimson,
                 .wall_a = 0.32,
                 .respect_radius = true,
                 .orbit_emit = true,
@@ -222,7 +222,7 @@
                 .orbit_count = 10,
                 .orbit_speed = 2.6,
                 .emit_tex = "fate_card",
-                .emit_pal = .ice,
+                .emit_pal = .crimson,
                 .emit_size = 0.18,
                 .center_shell = .wall,
                 .center_tex = "fate_card",

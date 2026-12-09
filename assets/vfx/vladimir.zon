@@ -1,6 +1,6 @@
 .{
     .primary = .blood,
-    .accent = .ember,
+    .accent = .crimson,
     .textures = .{
         .{ .name = "crimson_orb", .toon = true, .layers = .{
             .{ .prim = .{ .swirl = .{ .arms = 3, .tight = 2.6, .width = 0.48, .hole = 0.14, .fibres = 16 } } },
@@ -75,8 +75,8 @@
         .{ .when_channel = true, .pt = .chest, .fwd = 0.38, .up = 0.55, .shell_kind = .sphere, .r = 0.18, .r_max = 0.46, .r_dyn_f_idx = 1, .r_dyn_f_max_t = 1.0, .spin = 3.6, .tex = "crimson_orb", .mask = "blood_mask", .distort = true, .ink = true, .toon = true, .pal = .blood, .col2 = .d, .k = 1.05, .a = 0.90 },
         .{ .when_channel = true, .pt = .chest, .fwd = 0.38, .up = 0.55, .r = 0.65, .tex = "blood_droplets", .emit_pk = .spark, .emit_rate = 14, .emit_size = 0.09, .emit_speed = 1.2, .emit_up = 0.3, .pal = .blood, .pal2 = .blood, .k = 1.05, .a = 0.78 },
         // R Plagued enemies: twin orbiting ember-crimson rings for 4s
-        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 37.0, .pt = .chest, .shell_kind = .ring_band, .r = 0.88, .h = 0.24, .tilt = 0.34, .spin = 3.4, .tex = "plague_orbit", .pal = .ember, .pal2 = .blood, .k = 1.15, .a = 0.88, .toon = true },
-        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 37.0, .pt = .chest, .up = 0.10, .shell_kind = .ring_band, .r = 0.78, .h = 0.20, .tilt = -0.38, .spin = -2.8, .tex = "plague_orbit", .pal = .blood, .pal2 = .ember, .k = 1.12, .a = 0.82, .toon = true },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 37.0, .pt = .chest, .shell_kind = .ring_band, .r = 0.88, .h = 0.24, .tilt = 0.34, .spin = 3.4, .tex = "plague_orbit", .pal = .crimson, .pal2 = .blood, .k = 1.15, .a = 0.88, .toon = true },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 37.0, .pt = .chest, .up = 0.10, .shell_kind = .ring_band, .r = 0.78, .h = 0.20, .tilt = -0.38, .spin = -2.8, .tex = "plague_orbit", .pal = .blood, .pal2 = .crimson, .k = 1.12, .a = 0.82, .toon = true },
         // R Heal return flash on Vladimir when returning blood bolt arrives
         .{ .when_dyn_f_pos = 2, .pt = .ground, .decal_kind = .disc, .r = 1.05, .tex = "sanguine_pool", .pal = .blood, .pal2 = .blood, .k = 0.70, .a = 0.78, .add = 0.0, .spin = 2.6, .toon = true },
         .{ .when_dyn_f_pos = 2, .pt = .chest, .shell_kind = .ring_band, .r = 0.74, .h = 0.26, .tilt = -0.25, .spin = 5.0, .tex = "blood_crescent", .pal = .blood, .pal2 = .rose, .k = 1.15, .a = 0.85, .toon = true },

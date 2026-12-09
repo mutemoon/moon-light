@@ -1,6 +1,6 @@
 .{
-    .primary = .gold,
-    .accent = .aqua,
+    .primary = .teal,
+    .accent = .sunlight,
     .textures = .{
         .{ .name = "avengerang", .toon = true, .layers = .{
             .{ .prim = .{ .crescent = .{ .span = 1.85, .radius = 0.76, .thick = 0.24, .lead = 0.65, .teeth = 0.03, .fibres = 18, .hollow = 0.48, .trail = 0.22 } }, .oy = 0.20 },

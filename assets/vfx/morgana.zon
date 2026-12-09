@@ -1,6 +1,6 @@
 .{
-    .primary = .violet,
-    .accent = .magenta,
+    .primary = .void_purple,
+    .accent = .amethyst,
     .textures = .{
         .{ .name = "dark_sigil", .toon = true, .layers = .{
             .{ .prim = .{ .ring = .{ .r = 0.86, .w = 0.042, .breaks = 0.22, .ticks = 0, .inner = 0.56, .brush = 0.74 } } },
@@ -92,7 +92,7 @@
                 .{ .what = .shock, .pt = .ground, .fwd = 0.40, .r = 0.95, .dur = 0.20, .col = .a, .k = 1.50, .a = 0.65 },
                 .{ .what = .emit, .at = 0.02, .pk = .smoke, .pt = .grip, .count = 10, .fwd = 0.55, .speed = .{ 1.8, 4.0 }, .jitter = 0.34, .s0 = 0.28, .s1 = 0.52, .add = 1.0, .tex = "shadow_smoke", .col = .a, .col2 = .d, .k = 1.15, .a = 0.60, .ramp = .smoke },
             },
-            .proj = .{ .tex = "binding_orb", .mask = "shadow_flow", .shell_kind = .sphere, .r = 0.66, .h = 1.0, .spin = 3.6, .ink = true, .toon = true, .distort = true, .pal = .violet, .pal2 = .storm, .k = 1.75, .a = 0.96, .trail_w = 0.85, .trail_l = 3.20, .emit_pk = .smoke, .emit_tex = "shadow_smoke" },
+            .proj = .{ .tex = "binding_orb", .mask = "shadow_flow", .shell_kind = .sphere, .r = 0.66, .h = 1.0, .spin = 3.6, .ink = true, .toon = true, .distort = true, .pal = .void_purple, .pal2 = .storm, .k = 1.75, .a = 0.96, .trail_w = 0.85, .trail_l = 3.20, .emit_pk = .smoke, .emit_tex = "shadow_smoke" },
             .on_hit = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.85, .dur = 0.16, .col = .b, .k = 1.60, .a = 0.78 },
                 .{ .what = .sprite, .pt = .chest, .r = 1.05, .dur = 0.24, .tex = "fallen_hit", .col = .b, .col2 = .a, .k = 1.75, .a = 0.86, .toon = true },
@@ -111,7 +111,7 @@
             .area = .{
                 .{ .what = .stamp, .dk = .scorch, .r = 0.0, .r_mul = 1.05, .dur = 5.05, .col = .d, .a = 0.96, .add = 0, .height = 0.05 },
                 .{ .what = .stamp, .r = 0.0, .r_mul = 0.96, .dur = 2.75, .tex = "torment_pool", .col = .b, .col2 = .a, .k = 1.22, .a = 0.72, .toon = true, .ramp = .mark, .spin = 0.35 },
-                .{ .what = .stamp, .at = 2.30, .r = 0.0, .r_mul = 0.94, .dur = 2.75, .tex = "torment_pool", .pal = .storm, .pal2 = .violet, .k = 1.22, .a = 0.70, .toon = true, .ramp = .mark, .spin = -0.35 },
+                .{ .what = .stamp, .at = 2.30, .r = 0.0, .r_mul = 0.94, .dur = 2.75, .tex = "torment_pool", .pal = .storm, .pal2 = .void_purple, .k = 1.22, .a = 0.70, .toon = true, .ramp = .mark, .spin = -0.35 },
                 .{ .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 0.22, .h = 7.2, .dur = 0.18, .tex = "torment_beam", .mask = "shadow_flow", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .k = 1.85, .a = 0.92, .ramp = .strike },
                 .{ .what = .shell, .at = 0.02, .shell_kind = .dome, .pt = .ground, .r = 0.0, .r_mul = 0.88, .h = 0.55, .dur = 0.26, .tex = "torment_ring", .col = .b, .col2 = .a, .k = 1.45, .a = 0.44, .spin = 1.8, .toon = true, .ramp = .strike },
                 .{ .what = .flash, .pt = .ground, .up = 0.30, .r = 1.25, .dur = 0.16, .col = .b, .k = 1.55, .a = 0.55 },
@@ -154,7 +154,7 @@
                 .{ .what = .emit, .at = 0.04, .pk = .smoke, .radial = true, .count = 14, .speed = .{ 1.4, 3.2 }, .s0 = 0.34, .s1 = 0.60, .add = 1.0, .tex = "shadow_smoke", .col = .a, .col2 = .d, .k = 1.15, .a = 0.65, .ramp = .smoke },
                 .{ .what = .motes, .at = 0.03, .pt = .ground, .count = 12, .speed = .{ 1.8, 3.8 }, .col = .b, .k = 1.65 },
             },
-            .tether = .{ .tex = "soul_shackle", .mask = "", .pal = .magenta, .pal2 = .storm, .pal3 = .ice, .k = 1.18, .r = 0.20, .dark_core = true, .core_k = 0.95, .endpoint_rings = false, .src_pt = .chest, .dst_y = 1.05, .scroll = .{ 2.2, 0.0 }, .mscale = 1.0, .ink = true, .toon = true, .distort = false, .emit_tex = "" },
+            .tether = .{ .tex = "soul_shackle", .mask = "", .pal = .amethyst, .pal2 = .storm, .pal3 = .ice, .k = 1.18, .r = 0.20, .dark_core = true, .core_k = 0.95, .endpoint_rings = false, .src_pt = .chest, .dst_y = 1.05, .scroll = .{ 2.2, 0.0 }, .mscale = 1.0, .ink = true, .toon = true, .distort = false, .emit_tex = "" },
             .area = .{
                 .{ .what = .flash, .pt = .ground, .up = 1.05, .r = 1.40, .dur = 0.20, .col = .b, .k = 1.75, .a = 0.68 },
                 .{ .what = .sprite, .pt = .ground, .up = 1.05, .r = 1.25, .dur = 0.26, .tex = "fallen_hit", .col = .b, .col2 = .c, .k = 1.75, .a = 0.85, .toon = true },

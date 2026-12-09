@@ -1,6 +1,6 @@
 .{
-    .primary = .ice,
-    .accent = .void_c,
+    .primary = .azure,
+    .accent = .sky,
     .dash_afterimage = false,
     .textures = .{
         .{ .name = "water_whip", .toon = true, .layers = .{

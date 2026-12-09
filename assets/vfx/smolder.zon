@@ -1,6 +1,6 @@
 .{
-    .primary = .ember,
-    .accent = .void_c,
+    .primary = .orange_fire,
+    .accent = .crimson,
     .textures = .{
         .{ .name = "scorcher_fire", .toon = true, .layers = .{
             .{ .prim = .{ .fox_flame = .{ .tails = 4, .curl = 0.50, .spread = 0.85, .core = 0.36 } } },
@@ -68,7 +68,7 @@
     .signature = .{},
     .live_vfx = .{
         // E flight: airborne lift + subtle ground ring + outstretched soaring dragon wings + ember wake
-        .{ .when_dyn_f_pos = 8, .surf_y = 0.85, .pt = .ground, .decal_kind = .ring, .r = 0.75, .h = 0.06, .pal = .ember, .pal2 = .gold, .k = 1.15, .a = 0.55 },
+        .{ .when_dyn_f_pos = 8, .surf_y = 0.85, .pt = .ground, .decal_kind = .ring, .r = 0.75, .h = 0.06, .pal = .orange_fire, .pal2 = .gold, .k = 1.15, .a = 0.55 },
         .{ .when_dyn_f_pos = 8, .pt = .chest, .fwd = -0.22, .up = 0.35, .tex = "mom_wing_curtain", .shell_kind = .flat_quad, .r = 0.92, .h = 1.28, .spin = 0.0, .pal = .flame, .pal2 = .gold, .k = 1.28, .a = 0.86, .ink = false, .toon = true, .body_glow = 0.45 },
         .{ .when_dyn_f_pos = 8, .pt = .chest, .fwd = -0.30, .up = 0.22, .r = 0.55, .tex = "scorcher_fire", .pal = .gold, .pal2 = .flame, .k = 1.22, .a = 0.80, .emit_pk = .flame, .emit_rate = 18, .emit_size = 0.22, .emit_speed = 1.6, .emit_up = 0.35 },
         // E locked-on target reticle on lowest-HP enemy
@@ -88,7 +88,7 @@
                 .{ .what = .flash, .pt = .head, .fwd = 0.42, .r = 0.62, .dur = 0.12, .pal = .gold, .k = 1.36, .a = 0.92 },
                 .{ .what = .emit, .pt = .head, .fwd = 0.42, .pk = .spark, .count = 5, .jitter = 0.12, .speed = .{ 2.8, 5.2 }, .s0 = 0.12, .s1 = 0.04, .tex = "flame_shards", .pal = .gold, .pal2 = .flame, .k = 1.24, .a = 0.88 },
             },
-            .proj = .{ .tex = "scorcher_fire", .mask = "dragon_fire_mask", .shell_kind = .sphere, .fly_h = 0.95, .r = 0.44, .h = 0.80, .spin = 3.6, .ink = true, .toon = true, .distort = true, .pal = .gold, .pal2 = .ember, .k = 1.42, .a = 0.96, .trail_w = 0.38, .trail_l = 2.1, .trail_pal = .flame, .emit_pk = .smoke, .emit_tex = "cinder_smoke", .emit_size = 0.20, .emit_add = 0.0 },
+            .proj = .{ .tex = "scorcher_fire", .mask = "dragon_fire_mask", .shell_kind = .sphere, .fly_h = 0.95, .r = 0.44, .h = 0.80, .spin = 3.6, .ink = true, .toon = true, .distort = true, .pal = .gold, .pal2 = .orange_fire, .k = 1.42, .a = 0.96, .trail_w = 0.38, .trail_l = 2.1, .trail_pal = .flame, .emit_pk = .smoke, .emit_tex = "cinder_smoke", .emit_size = 0.20, .emit_add = 0.0 },
             .proj_variants = .{
                 .{ .tex = "elder_q_bolt", .mask = "dragon_fire_mask", .shell_kind = .sphere, .fly_h = 0.95, .r = 0.48, .h = 0.90, .spin = 4.2, .ink = true, .toon = true, .distort = true, .pal = .gold, .pal2 = .magenta, .k = 1.34, .a = 0.96, .trail_w = 0.48, .trail_l = 2.3, .trail_pal = .violet, .emit_pk = .flame, .emit_tex = "scorcher_fire", .emit_size = 0.26 },
                 .{ .tex = "elder_q_bolt", .mask = "dragon_fire_mask", .shell_kind = .sphere, .fly_h = 0.95, .r = 0.50, .h = 0.95, .spin = 4.5, .ink = true, .toon = true, .distort = true, .pal = .gold, .pal2 = .violet, .k = 1.38, .a = 0.96, .trail_w = 0.50, .trail_l = 2.5, .trail_pal = .storm, .emit_pk = .flame, .emit_tex = "scorcher_fire", .emit_size = 0.28 },
@@ -131,10 +131,10 @@
                 .{ .what = .flash, .pt = .head, .fwd = 0.45, .r = 0.52, .dur = 0.14, .pal = .gold, .k = 1.30, .a = 0.90 },
                 .{ .what = .emit, .pt = .head, .fwd = 0.45, .pk = .smoke, .count = 3, .jitter = 0.16, .speed = .{ 1.2, 2.4 }, .s0 = 0.16, .s1 = 0.32, .add = 0, .tex = "cinder_smoke", .col = .d, .col2 = .d, .a = 0.68, .ramp = .smoke },
             },
-            .proj = .{ .tex = "sneeze_glob", .mask = "dragon_fire_mask", .shell_kind = .sphere, .fly_h = 0.90, .r = 0.54, .h = 0.95, .spin = 2.8, .ink = true, .toon = true, .distort = true, .pal = .gold, .pal2 = .flame, .k = 1.42, .a = 0.96, .trail_w = 0.46, .trail_l = 1.8, .trail_pal = .ember, .emit_pk = .smoke, .emit_tex = "cinder_smoke", .emit_count = 3, .emit_size = 0.34, .emit_add = 0.0 },
+            .proj = .{ .tex = "sneeze_glob", .mask = "dragon_fire_mask", .shell_kind = .sphere, .fly_h = 0.90, .r = 0.54, .h = 0.95, .spin = 2.8, .ink = true, .toon = true, .distort = true, .pal = .gold, .pal2 = .flame, .k = 1.42, .a = 0.96, .trail_w = 0.46, .trail_l = 1.8, .trail_pal = .orange_fire, .emit_pk = .smoke, .emit_tex = "cinder_smoke", .emit_count = 3, .emit_size = 0.34, .emit_add = 0.0 },
             .area = .{
-                .{ .what = .stamp, .at = 0.01, .r = 0.0, .r_mul = 0.78, .dur = 0.38, .tex = "sneeze_glob", .pal = .flame, .pal2 = .ember, .k = 1.15, .a = 0.45, .toon = true, .ramp = .mark },
-                .{ .what = .shell, .at = 0.02, .shell_kind = .dome, .pt = .ground, .r = 0.0, .r_mul = 0.92, .h = 1.45, .dur = 0.34, .tex = "sneeze_ring", .mask = "dragon_fire_mask", .distort = true, .ink = false, .toon = true, .pal = .flame, .pal2 = .ember, .k = 1.18, .a = 0.62 },
+                .{ .what = .stamp, .at = 0.01, .r = 0.0, .r_mul = 0.78, .dur = 0.38, .tex = "sneeze_glob", .pal = .flame, .pal2 = .orange_fire, .k = 1.15, .a = 0.45, .toon = true, .ramp = .mark },
+                .{ .what = .shell, .at = 0.02, .shell_kind = .dome, .pt = .ground, .r = 0.0, .r_mul = 0.92, .h = 1.45, .dur = 0.34, .tex = "sneeze_ring", .mask = "dragon_fire_mask", .distort = true, .ink = false, .toon = true, .pal = .flame, .pal2 = .orange_fire, .k = 1.18, .a = 0.62 },
                 .{ .what = .shock, .at = 0.02, .r = 0.0, .r_mul = 0.95, .dur = 0.28, .pal = .flame, .k = 1.18, .a = 0.72 },
                 .{ .what = .emit, .at = 0.03, .pk = .flame, .radial = true, .count = 12, .jitter = 0.50, .speed = .{ 2.6, 5.4 }, .up_vel = 1.6, .grav = 3.0, .s0 = 0.28, .s1 = 0.12, .tex = "scorcher_fire", .pal = .gold, .pal2 = .flame, .k = 1.24, .a = 0.86, .ramp = .ember },
                 .{ .what = .emit, .at = 0.04, .pk = .smoke, .radial = true, .count = 8, .jitter = 0.40, .speed = .{ 1.4, 3.0 }, .up_vel = 1.2, .s0 = 0.28, .s1 = 0.54, .add = 0, .tex = "cinder_smoke", .col = .d, .col2 = .d, .a = 0.70, .ramp = .smoke },

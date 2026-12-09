@@ -8,6 +8,7 @@ const assets = @import("assets.zig");
 const Asset = assets.Asset;
 const vfx = @import("vfx.zig");
 const anim = @import("anim.zig");
+const hero_anim = @import("hero_anim.zig");
 const rig = @import("rig.zig");
 const data = game.data;
 const map = game.map;
@@ -555,7 +556,7 @@ pub fn stageHero(b: Builder, kind: data.HeroKind, time: f32, yaw: f32, clip_slot
     const pose: anim.Pose = .{ .time = time };
     var rp = anim.idlePose(kind, pose);
     if (clip_slot) |slot| if (slot < 4) {
-        const clip = anim.clips(kind).casts[slot];
+        const clip = hero_anim.castClip(kind, slot);
         if (clip_t >= 0 and clip_t < clip.length()) {
             rp = rig.lerp(rp, clip.sample(clip_t), clip.weight(clip_t));
         }

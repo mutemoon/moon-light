@@ -1,6 +1,6 @@
 .{
-    .primary = .ice,
-    .accent = .storm,
+    .primary = .frost,
+    .accent = .royal_blue,
     .textures = .{
         .{ .name = "witch_crown", .toon = true, .layers = .{
             .{ .prim = .{ .crown = .{ .peaks = 5, .width = 0.78, .jag = 0.42, .gem = true } } },

@@ -1,6 +1,6 @@
 .{
-    .primary = .magenta,
-    .accent = .sand,
+    .primary = .crimson,
+    .accent = .amethyst,
     .dash_afterimage = false,
     .textures = .{
         .{ .name = "brew_cask", .toon = true, .layers = .{
@@ -77,7 +77,7 @@
                 .{ .what = .emit, .pk = .smoke, .pt = .grip, .count = 6, .fwd = 0.8, .speed = .{ 1.8, 3.8 }, .jitter = 0.35, .s0 = 0.24, .s1 = 0.46, .add = 0, .tex = "ale_foam", .col = .b, .col2 = .d, .k = 0.90, .a = 0.66, .ramp = .smoke },
             },
             .proj = .{ .tex = "brew_cask", .mask = "brew_mask", .shell_kind = .sphere, .r = 0.48, .h = 0.48, .spin = 8.5, .ink = true, .toon = true, .distort = true, .col = .b, .pal2 = .flame, .k = 1.10, .a = 0.94, .trail_strip = false, .emit_pk = .smoke, .emit_tex = "brew_bubbles" },
-            .field = .{ .tex = "foam_surge", .mask = "brew_mask", .shell_kind = null, .ground_tex = "ferment_pool", .ground_a = 0.24, .perimeter_ring = true, .ring_w = 0.055, .ring_a = 0.76, .ink_ground = false, .center_shell = .sphere, .center_r = 0.50, .center_h = 0.50, .center_up = 0.40, .center_tex = "brew_cask", .spin = 0.8, .scroll = .{ 1.0, 0.35 }, .mscale = 1.7, .ink = true, .toon = true, .distort = true, .pal = .blood, .pal2 = .magenta, .k = 1.05, .emit_tex = "brew_bubbles", .emit_size = 0.20 },
+            .field = .{ .tex = "foam_surge", .mask = "brew_mask", .shell_kind = null, .ground_tex = "ferment_pool", .ground_a = 0.24, .perimeter_ring = true, .ring_w = 0.055, .ring_a = 0.76, .ink_ground = false, .center_shell = .sphere, .center_r = 0.50, .center_h = 0.50, .center_up = 0.40, .center_tex = "brew_cask", .spin = 0.8, .scroll = .{ 1.0, 0.35 }, .mscale = 1.7, .ink = true, .toon = true, .distort = true, .pal = .blood, .pal2 = .crimson, .k = 1.05, .emit_tex = "brew_bubbles", .emit_size = 0.20 },
             .area = .{
                 // variant 1: fermentation-complete crimson-magenta flare at 2.0s
                 .{ .when_variant = 1, .what = .flash, .pt = .ground, .up = 0.50, .r = 1.25, .dur = 0.16, .pal = .rose, .k = 1.24, .a = 0.86 },

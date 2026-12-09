@@ -1,6 +1,6 @@
 .{
-    .primary = .blood,
-    .accent = .rose,
+    .primary = .crimson,
+    .accent = .hot_pink,
     .dash_afterimage = false,
     .textures = .{
         .{ .name = "darkin_dagger", .toon = true, .layers = .{
@@ -108,11 +108,11 @@
                 // Q2 bleed-consume detonation: fiery flame-crimson vertical fang pillar + radial crimson spikes + dark crater + shockwave
                 .{ .what = .stamp, .when_variant = 2, .dk = .disc, .r = 1.25, .dur = 0.48, .col = .d, .a = 0.60, .add = 0, .height = 0.05 },
                 .{ .what = .stamp, .when_variant = 2, .r = 1.20, .dur = 0.52, .tex = "blood_crater", .col = .a, .col2 = .d, .k = 1.25, .a = 0.88, .toon = true, .ramp = .mark },
-                .{ .what = .shell, .when_variant = 2, .shell_kind = .pillar, .pt = .ground, .r = 0.58, .h = 2.3, .dur = 0.34, .tex = "pack_fang", .mask = "darkin_mask", .ink = true, .toon = true, .dark_core = true, .pal = .flame, .pal2 = .blood, .k = 1.42, .a = 0.94, .s0 = 0.42, .ramp = .strike },
+                .{ .what = .shell, .when_variant = 2, .shell_kind = .pillar, .pt = .ground, .r = 0.58, .h = 2.3, .dur = 0.34, .tex = "pack_fang", .mask = "darkin_mask", .ink = true, .toon = true, .dark_core = true, .pal = .flame, .pal2 = .crimson, .k = 1.42, .a = 0.94, .s0 = 0.42, .ramp = .strike },
                 .{ .what = .shell, .when_variant = 2, .shell_kind = .spire, .radial = true, .count = 6, .ring_r = 0.35, .r = 0.24, .h = 1.45, .tilt = 0.45, .dur = 0.32, .tex = "pack_fang", .ink = true, .toon = true, .dark_core = true, .col = .a, .col2 = .d, .k = 1.28, .a = 0.90, .s0 = 0.38, .ramp = .strike },
                 .{ .what = .fissure, .when_variant = 2, .at = 0.02, .r = 1.85, .h = 1.2, .dur = 0.44, .col = .a, .k = 1.20, .a = 0.84 },
                 .{ .what = .shock, .when_variant = 2, .at = 0.02, .r = 2.3, .dur = 0.30, .pal = .ember, .k = 1.26, .a = 0.86, .shake = 0.22 },
-                .{ .what = .emit, .when_variant = 2, .at = 0.03, .pk = .cut, .radial = true, .count = 12, .speed = .{ 2.8, 5.8 }, .s0 = 0.22, .s1 = 0.06, .tex = "dagger_splinter", .pal = .ember, .pal2 = .blood, .k = 1.25, .a = 0.88 },
+                .{ .what = .emit, .when_variant = 2, .at = 0.03, .pk = .cut, .radial = true, .count = 12, .speed = .{ 2.8, 5.8 }, .s0 = 0.22, .s1 = 0.06, .tex = "dagger_splinter", .pal = .ember, .pal2 = .crimson, .k = 1.25, .a = 0.88 },
             },
             .on_hit = .{
                 .{ .what = .sprite, .pt = .chest, .r = 0.65, .dur = 0.18, .tex = "naafiri_hit", .col = .a, .col2 = .d, .k = 1.25, .a = 0.88, .toon = true },

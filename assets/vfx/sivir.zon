@@ -1,6 +1,6 @@
 .{
-    .primary = .gold,
-    .accent = .aqua,
+    .primary = .amber,
+    .accent = .teal,
     .textures = .{
         .{ .name = "chalicar_spin", .toon = true, .layers = .{
             .{ .prim = .{ .shuriken = .{ .blades = 4, .spin_blur = 0.62, .bore = 0.22, .span = 0.94 } } },

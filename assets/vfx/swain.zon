@@ -1,6 +1,6 @@
 .{
-    .primary = .blood,
-    .accent = .ember,
+    .primary = .crimson,
+    .accent = .dark_red,
     .textures = .{
         .{ .name = "raven_plume", .toon = true, .layers = .{
             .{ .prim = .{ .feather_fan = .{ .plumes = 7, .spread = 1.52, .len = 0.92, .width = 0.16 } } },
@@ -73,7 +73,7 @@
         .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .back_r, .fwd = -0.18, .up = -0.25, .tex = "raven_plume", .shell_kind = .curtain, .r = 1.42, .h = 1.95, .rot_rel = -1.88, .spin = 0, .col = .a, .col2 = .d, .k = 0.92, .a = 0.96, .ink = true, .toon = true },
         .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .chest, .emit_pk = .smoke, .emit_rate = 12, .emit_size = 0.38, .emit_speed = 1.4, .add = 0, .tex = "soul_smoke", .col = .d, .col2 = .a, .k = 0.85, .a = 0.70 },
         // R2 Demonflare ready pulsing crimson base pool & subtle body glow
-        .{ .dyn_u_idx = 2, .dyn_u_val = 1, .pt = .ground, .decal_kind = .disc, .tex = "ascension_ring", .r = 1.40, .h = 0.12, .pal = .blood, .k = 0.95, .a = 0.62, .body_glow = 0.26 },
+        .{ .dyn_u_idx = 2, .dyn_u_val = 1, .pt = .ground, .decal_kind = .disc, .tex = "ascension_ring", .r = 1.40, .h = 0.12, .pal = .crimson, .k = 0.95, .a = 0.62, .body_glow = 0.26 },
     },
     .skills = .{
         // Q: 死亡之手 (Death's Hand) — crimson-rose outstretched hand charge -> 5 ink-rimmed jagged crimson lightning bolts with hot core + dark smoke
@@ -115,7 +115,7 @@
                 .{ .what = .shock, .at = 0.02, .r = 0.0, .r_mul = 1.00, .dur = 0.26, .col = .a, .k = 1.05, .a = 0.72, .shake = 0.24 },
                 .{ .what = .emit, .at = 0.03, .pk = .sliver, .radial = true, .count = 14, .jitter = 0.50, .speed = .{ 2.8, 6.0 }, .up_vel = 1.6, .s0 = 0.24, .s1 = 0.10, .tex = "raven_shards", .col = .a, .col2 = .d, .k = 1.20, .a = 0.86 },
                 .{ .what = .emit, .at = 0.04, .pk = .smoke, .radial = true, .count = 16, .jitter = 0.65, .speed = .{ 1.8, 4.2 }, .up_vel = 1.8, .s0 = 0.36, .s1 = 0.62, .add = 0, .tex = "soul_smoke", .col = .d, .col2 = .a, .k = 0.95, .a = 0.86, .ramp = .smoke },
-                .{ .what = .shell, .at = 0.0, .shell_kind = .wall, .pt = .ground, .up = 2.45, .r = 1.05, .h = 0.75, .s0 = 0.92, .dur = 2.00, .spin = 0, .rot_rel = 1.5708, .rim = 0.0, .erode = 0.25, .tex = "empire_eyes", .pal = .gold, .pal2 = .ember, .k = 1.65, .a = 0.98, .ink = true, .toon = true, .ramp = .mark },
+                .{ .what = .shell, .at = 0.0, .shell_kind = .wall, .pt = .ground, .up = 2.45, .r = 1.05, .h = 0.75, .s0 = 0.92, .dur = 2.00, .spin = 0, .rot_rel = 1.5708, .rim = 0.0, .erode = 0.25, .tex = "empire_eyes", .pal = .gold, .pal2 = .dark_red, .k = 1.65, .a = 0.98, .ink = true, .toon = true, .ramp = .mark },
                 .{ .what = .light, .pt = .ground, .up = 1.2, .r = 5.5, .dur = 0.35, .col = .a, .k = 1.20 },
             },
             .on_hit = .{
@@ -141,7 +141,7 @@
                 .{ .what = .emit, .at = 0.02, .pk = .sliver, .radial = true, .count = 10, .jitter = 0.40, .speed = .{ 2.4, 5.0 }, .s0 = 0.22, .s1 = 0.08, .tex = "raven_shards", .col = .a, .col2 = .d, .k = 1.20, .a = 0.86 },
                 .{ .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .count = 8, .jitter = 0.42, .speed = .{ 1.2, 3.0 }, .up_vel = 1.2, .s0 = 0.28, .s1 = 0.48, .add = 0, .tex = "soul_smoke", .col = .d, .col2 = .a, .k = 0.90, .a = 0.80, .ramp = .smoke },
             },
-            .tether = .{ .tex = "drain_tendril", .col = .a, .pal2 = .blood, .k = 1.45, .r = 0.24, .dark_core = true, .core_k = 1.15, .endpoint_rings = false, .src_pt = .chest, .dst_y = 1.0, .toon = true, .ink = true, .emit_tex = "soul_smoke", .reverse_flow = true },
+            .tether = .{ .tex = "drain_tendril", .col = .a, .pal2 = .crimson, .k = 1.45, .r = 0.24, .dark_core = true, .core_k = 1.15, .endpoint_rings = false, .src_pt = .chest, .dst_y = 1.0, .toon = true, .ink = true, .emit_tex = "soul_smoke", .reverse_flow = true },
             .on_hit = .{
                 .{ .what = .sprite, .pt = .chest, .r = 0.88, .dur = 0.22, .tex = "flock_hit", .col = .a, .col2 = .d, .k = 1.25, .a = 0.88, .toon = true },
             },

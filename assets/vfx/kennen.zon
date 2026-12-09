@@ -1,6 +1,6 @@
 .{
-    .primary = .storm,
-    .accent = .void_c,
+    .primary = .azure,
+    .accent = .violet,
     .dash_afterimage = false,
     .textures = .{
         .{ .name = "storm_star", .toon = true, .layers = .{

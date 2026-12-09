@@ -1,6 +1,6 @@
 .{
-    .primary = .ice,
-    .accent = .void_c,
+    .primary = .frost,
+    .accent = .silver,
     .dash_afterimage = false,
     .textures = .{
         .{ .name = "moon_crescent", .toon = true, .layers = .{

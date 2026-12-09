@@ -177,6 +177,7 @@ pub const Loose = struct { cape: [5]V = @splat(.{ 0, 0, 0 }), skirt: [4]V = @spl
 
 pub const Out = struct {
     skin: [sk.count]Mat4,
+    world: [sk.count]Mat4 = @splat(Mat4.identity),
     /// World-space points effects attach to.
     head: Vec3, // weapon head
     skull: Vec3,
@@ -310,6 +311,7 @@ pub fn solveEx(hero: usize, root: Mat4, p: Pose, l: Loose, tip_r: V, tip_l: V) O
         }
     }
     var out: Out = undefined;
+    out.world = w;
     for (0..sk.count) |i| out.skin[i] = w[i].mul(Mat4.translate(-piv[i][0], -piv[i][1], -piv[i][2]));
     out.head = pt(w[B.i(.weapon)], v(tip_r));
     out.skull = pt(w[B.i(.head)], .init(0, 0.22, 0));
@@ -321,6 +323,14 @@ pub fn solveEx(hero: usize, root: Mat4, p: Pose, l: Loose, tip_r: V, tip_l: V) O
     out.shield = pt(w[B.i(.shell_l)], .init(0.1, 0, -0.1));
     out.chest = pt(chest, .init(0.1, 0.02, 0));
     return out;
+}
+
+pub fn applyRoot(o: *Out, xf: Mat4) void {
+    for (&o.skin) |*m| m.* = xf.mul(m.*);
+    for (&o.world) |*m| m.* = xf.mul(m.*);
+    inline for (.{ "head", "skull", "grip", "off_head", "off_grip", "foot_r", "foot_l", "shield", "chest" }) |f| {
+        @field(o, f) = pt(xf, @field(o, f));
+    }
 }
 
 fn mixM(a: Mat4, b: Mat4, t: f32) Mat4 {

@@ -13,7 +13,7 @@ layout(location = 6) in vec4 in_inst;   // bone base, flash, frozen, glow boost
 layout(location = 7) in vec4 in_team;   // rgb, crack frequency
 layout(location = 8) in vec4 in_hue;    // rgb, crack amount
 layout(location = 9) in vec4 in_hit;    // toward the blow (x, z), strength, damage type
-layout(location = 10) in float in_fade; // share of samples dropped
+layout(location = 10) in vec2 in_fade_pal; // brush fade, palette base in bones[] (-1 = off)
 layout(location = 0) out vec3 v_pos;
 layout(location = 1) out vec3 v_normal;
 layout(location = 2) out vec4 v_color;
@@ -36,6 +36,19 @@ void main() {
     v_normal = mat3(m) * (in_normal / max(s, vec3(1e-6)));
     v_fam = in_bones.w;
     v_color = in_color;
+    uint pal_slot = uint(in_weights.z * 255.0 + 0.5);
+    if (in_fade_pal.y >= -0.5 && pal_slot > 0u) {
+        uint pb = uint(in_fade_pal.y + 0.5);
+        vec3 pc = in_color.rgb;
+        if (pal_slot <= 4u) pc = bones[pb][pal_slot - 1u].rgb;
+        else if (pal_slot <= 8u) pc = bones[pb + 1u][pal_slot - 5u].rgb;
+        else pc = in_hue.rgb;
+        if (pal_slot == 9u && in_bones.w == FAM_anime_eye) {
+            v_color.rgb = in_color.a > 0.04 ? pc * in_color.rgb : in_color.rgb;
+        } else {
+            v_color.rgb = pc * in_color.rgb;
+        }
+    }
     // Glow keeps full chroma; glaze sits a step darker; dyed linen is faded, never a pure primary.
     vec3 team = in_team.rgb * (in_color.a > 0.02 ? 1.0 : 0.74);
     if (in_bones.w == FAM_linen) team = mix(vec3(dot(team, vec3(0.3, 0.5, 0.2))), team, 0.62) * 0.82;
@@ -52,6 +65,6 @@ void main() {
     v_hue = in_hue;
     v_freq = in_team.w;
     v_hit = in_hit;
-    v_fade = in_fade;
+    v_fade = in_fade_pal.x;
     gl_Position = frame.view_proj * p;
 }

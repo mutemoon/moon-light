@@ -1,6 +1,6 @@
 .{
-    .primary = .ember,
-    .accent = .gold,
+    .primary = .sunlight,
+    .accent = .orange_fire,
     .textures = .{
         .{ .name = "fuemigo_wisp", .toon = true, .layers = .{
             .{ .prim = .{ .fox_flame = .{ .tails = 3, .curl = 0.44, .spread = 0.68, .core = 0.38 } } },
@@ -62,10 +62,10 @@
         .{ .on_shielded_allies = true, .pt = .chest, .up = -0.06, .tex = "warm_ring", .shell_kind = .ring_band, .r = 1.28, .h = 0.18, .tilt = 0.32, .spin = 3.2, .col = .b, .col2 = .c, .k = 1.10, .a = 0.46, .ink = false, .toon = false },
         .{ .on_shielded_allies = true, .pt = .ground, .decal_kind = .ring, .r = 1.20, .h = 0.05, .col = .b, .k = 1.04, .a = 0.45 },
         // E Warm Hugs speed buff: airy sprout-gold haste swirl ribbon
-        .{ .on_buffed_allies = true, .when_buff = .ms, .pt = .chest, .up = 0.04, .tex = "warm_ring", .shell_kind = .ring_band, .r = 1.18, .h = 0.16, .tilt = -0.28, .spin = -3.8, .pal = .sprout, .pal2 = .gold, .k = 1.08, .a = 0.38, .ink = false, .toon = false },
+        .{ .on_buffed_allies = true, .when_buff = .ms, .pt = .chest, .up = 0.04, .tex = "warm_ring", .shell_kind = .ring_band, .r = 1.18, .h = 0.16, .tilt = -0.28, .spin = -3.8, .pal = .sprout, .pal2 = .orange_fire, .k = 1.08, .a = 0.38, .ink = false, .toon = false },
         // W & Passive Firesmith buffed allies: golden solar crown wisp above head + gentle healing motes
         .{ .on_buffed_allies = true, .when_buff = .empower, .pt = .head, .up = 0.52, .tex = "fuemigo_wisp", .r = 0.34, .fixed_rot = 0.0, .spin = 0.0, .col = .b, .col2 = .a, .k = 1.14, .a = 0.88, .toon = false },
-        .{ .on_buffed_allies = true, .when_buff = .empower, .pt = .ground, .up = 0.40, .tex = "fuemigo_wisp", .emit_pk = .glow, .emit_rate = 8, .emit_size = 0.13, .emit_speed = 0.9, .emit_up = 1.2, .pal = .sprout, .pal2 = .gold, .k = 1.05, .a = 0.72, .toon = false },
+        .{ .on_buffed_allies = true, .when_buff = .empower, .pt = .ground, .up = 0.40, .tex = "fuemigo_wisp", .emit_pk = .glow, .emit_rate = 8, .emit_size = 0.13, .emit_speed = 0.9, .emit_up = 1.2, .pal = .sprout, .pal2 = .orange_fire, .k = 1.05, .a = 0.72, .toon = false },
     },
     .signature = .{},
     .skills = .{
@@ -184,7 +184,7 @@
                 .{ .what = .shell, .at = 0.01, .shell_kind = .ring_band, .pt = .ground, .up = 1.0, .r = 1.38, .h = 0.34, .tilt = 0.48, .dur = 0.56, .tex = "warm_ring", .ink = false, .toon = false, .col = .b, .col2 = .c, .k = 1.14, .a = 0.88, .spin = 5.2, .ramp = .strike },
                 .{ .what = .shell, .at = 0.03, .shell_kind = .ring_band, .pt = .ground, .up = 1.0, .r = 1.32, .h = 0.32, .tilt = -0.45, .dur = 0.54, .tex = "warm_ring", .ink = false, .toon = false, .col = .b, .col2 = .a, .k = 1.10, .a = 0.84, .spin = -4.8, .ramp = .strike },
                 .{ .what = .shock, .pt = .ground, .r = 1.45, .dur = 0.28, .col = .b, .k = 1.10, .a = 0.74 },
-                .{ .what = .emit, .at = 0.04, .pk = .glow, .pt = .ground, .up = 1.0, .count = 10, .jitter = 0.42, .speed = .{ 1.4, 3.2 }, .up_vel = 1.6, .s0 = 0.18, .s1 = 0.05, .tex = "fuemigo_wisp", .pal = .gold, .pal2 = .sprout, .k = 1.10, .a = 0.82 },
+                .{ .what = .emit, .at = 0.04, .pk = .glow, .pt = .ground, .up = 1.0, .count = 10, .jitter = 0.42, .speed = .{ 1.4, 3.2 }, .up_vel = 1.6, .s0 = 0.18, .s1 = 0.05, .tex = "fuemigo_wisp", .pal = .orange_fire, .pal2 = .sprout, .k = 1.10, .a = 0.82 },
             },
         },
         // R: 生生不息 (Breath of Life) — golden windup -> luminous 7m golden sun wave -> per-ally warm golden sunbeams & heal
@@ -209,7 +209,7 @@
                 .{ .when_variant = 1, .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 0.44, .h = 5.6, .dur = 0.60, .tex = "sunbeam_pillar", .mask = "hearth_flow", .distort = true, .ink = false, .toon = false, .col = .b, .col2 = .a, .k = 1.24, .a = 0.86, .spin = 1.4, .ramp = .strike },
                 .{ .when_variant = 1, .what = .shell, .at = 0.02, .shell_kind = .ring_band, .pt = .ground, .up = 1.0, .r = 1.25, .h = 0.34, .tilt = 0.25, .dur = 0.65, .tex = "warm_ring", .ink = false, .toon = false, .col = .b, .col2 = .c, .k = 1.15, .a = 0.86, .spin = 4.2, .ramp = .strike },
                 .{ .when_variant = 1, .what = .stamp, .pt = .ground, .r = 1.45, .dur = 0.55, .tex = "breath_sun", .col = .b, .col2 = .a, .k = 1.12, .a = 0.62, .toon = false, .ramp = .bloom },
-                .{ .when_variant = 1, .what = .emit, .at = 0.04, .pk = .glow, .pt = .ground, .up = 0.40, .radial = true, .count = 10, .jitter = 0.45, .speed = .{ 0.8, 2.2 }, .up_vel = 2.2, .s0 = 0.16, .s1 = 0.05, .tex = "fuemigo_wisp", .pal = .sprout, .pal2 = .gold, .k = 1.12, .a = 0.86 },
+                .{ .when_variant = 1, .what = .emit, .at = 0.04, .pk = .glow, .pt = .ground, .up = 0.40, .radial = true, .count = 10, .jitter = 0.45, .speed = .{ 0.8, 2.2 }, .up_vel = 2.2, .s0 = 0.16, .s1 = 0.05, .tex = "fuemigo_wisp", .pal = .sprout, .pal2 = .orange_fire, .k = 1.12, .a = 0.86 },
             },
         },
     },

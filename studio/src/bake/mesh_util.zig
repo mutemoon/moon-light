@@ -67,6 +67,7 @@ pub const PartStyle = struct {
     mat_id: u8 = hs.MatId.anime_cloth,
     fam_id: u8 = hs.Fam.anime_cloth,
     team_frac: f32 = 0.0,
+    pal_slot: u8 = 0,
 };
 
 pub fn makeVertex(p: Vec3, n: Vec3, st: PartStyle, b0: GameBone, w0: f32, b1: GameBone) BakeVertex {
@@ -78,7 +79,7 @@ pub fn makeVertex(p: Vec3, n: Vec3, st: PartStyle, b0: GameBone, w0: f32, b1: Ga
         .color = colorBytes(st.col, st.emissive),
         .mat = .{ u8f(st.metal), u8f(st.rough), u8f(st.ao), u8f(st.edge) },
         .bones = .{ @intFromEnum(b0), @intFromEnum(b1), st.mat_id, st.fam_id },
-        .weights = .{ w0_u, 255 - w0_u, 0, u8f(st.team_frac) },
+        .weights = .{ w0_u, 255 - w0_u, st.pal_slot, u8f(st.team_frac) },
     };
 }
 
@@ -505,4 +506,21 @@ pub fn addDiamondShield(
         // Faceted glowing amber diamond core protruding cleanly on both sides
         try addFacetedGem(out, center.add(sn.mul(half_t * 0.72)), sn, u, half_w * 0.34, half_h * 0.32, half_t * 0.85, st_core, b);
     }
+}
+
+pub const addTwoSidedRibbon = addTwoFaceRibbon;
+
+pub fn addCylinderLimb(out: *BakeMesh, p0: Vec3, p1: Vec3, r0: [2]f32, r1: [2]f32, segs: usize, st: PartStyle, b: GameBone) !void {
+    try addOrientedPrism(out, p0, p1, Vec3.init(1, 0, 0), r0, r1, segs, st, b);
+}
+
+pub fn addSphere(out: *BakeMesh, center: Vec3, r: f32, segs: usize, st: PartStyle, b: GameBone) !void {
+    const rings = [_]RingSpec{
+        .{ .center = center.add(Vec3.init(0, -0.96 * r, 0)), .rx = 0.22 * r, .rz = 0.22 * r, .st = st, .b0 = b },
+        .{ .center = center.add(Vec3.init(0, -0.66 * r, 0)), .rx = 0.75 * r, .rz = 0.75 * r, .st = st, .b0 = b },
+        .{ .center = center, .rx = r, .rz = r, .st = st, .b0 = b },
+        .{ .center = center.add(Vec3.init(0, 0.66 * r, 0)), .rx = 0.75 * r, .rz = 0.75 * r, .st = st, .b0 = b },
+        .{ .center = center.add(Vec3.init(0, 0.96 * r, 0)), .rx = 0.22 * r, .rz = 0.22 * r, .st = st, .b0 = b },
+    };
+    try addLoftedTube(out, &rings, segs, true, true);
 }

@@ -1,6 +1,6 @@
 .{
     .primary = .spectral,
-    .accent = .moon,
+    .accent = .teal,
     .textures = .{
         .{ .name = "ruin_crown", .toon = true, .layers = .{
             .{ .prim = .{ .crown = .{ .peaks = 3, .width = 0.72, .jag = 0.36, .gem = false } }, .warp = 0.02 },

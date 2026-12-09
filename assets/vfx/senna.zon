@@ -1,6 +1,6 @@
 .{
     .primary = .spectral,
-    .accent = .gold,
+    .accent = .teal,
     .textures = .{
         .{ .name = "absolver_beam", .tile_u = true, .toon = true, .layers = .{
             .{ .prim = .{ .streak = .{ .width = 0.44, .head = 0.14, .tail = 1.95, .fibres = 16, .kink = 0.0, .ragged = 0.18 } } },

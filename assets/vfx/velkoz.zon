@@ -1,6 +1,6 @@
 .{
-    .primary = .rose,
-    .accent = .shadow,
+    .primary = .magenta,
+    .accent = .void_purple,
     .textures = .{
         .{ .name = "plasma_orb", .toon = true, .layers = .{
             .{ .prim = .{ .glow = .{ .power = 2.0, .breakup = 0.24, .wisps = 5, .squash = 1.0 } } },

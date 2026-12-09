@@ -1,6 +1,6 @@
 .{
-    .primary = .ember,
-    .accent = .blood,
+    .primary = .orange_fire,
+    .accent = .gold,
     .textures = .{
         .{ .name = "parrrley_shot", .toon = true, .layers = .{
             .{ .prim = .{ .streak = .{ .width = 0.24, .head = 0.20, .tail = 1.65, .fibres = 12, .ragged = 0.28 } } },
@@ -67,7 +67,7 @@
     .signature = .{},
     .live_vfx = .{
         // Passive: Trial by Fire — burning cutlass tip while passive cooldown is ready (dyn.u[2] == 1)
-        .{ .dyn_u_idx = 2, .dyn_u_val = 1, .pt = .weapon_tip, .tex = "muzzle_flash", .pal = .flame, .pal2 = .ember, .k = 1.24, .a = 0.88, .r = 0.32, .emit_pk = .flame, .emit_rate = 24, .emit_size = 0.20, .emit_speed = 1.5, .emit_spread = 0.6, .emit_up = 1.2, .emit_life = .{ 0.14, 0.26 } },
+        .{ .dyn_u_idx = 2, .dyn_u_val = 1, .pt = .weapon_tip, .tex = "muzzle_flash", .pal = .flame, .pal2 = .orange_fire, .k = 1.24, .a = 0.88, .r = 0.32, .emit_pk = .flame, .emit_rate = 24, .emit_size = 0.20, .emit_speed = 1.5, .emit_spread = 0.6, .emit_up = 1.2, .emit_life = .{ 0.14, 0.26 } },
     },
     .skills = .{
         // Q: 枪火谈判 (Parrrley) — flintlock muzzle blast -> dark-cored golden bullet -> chest impact + plunder glints
@@ -84,17 +84,17 @@
                 .{ .what = .sprite, .pt = .chest, .r = 0.72, .dur = 0.18, .tex = "gp_hit", .pal = .gold, .pal2 = .flame, .k = 1.24, .a = 0.92, .toon = true, .ramp = .strike },
                 .{ .what = .flash, .pt = .chest, .r = 0.55, .dur = 0.12, .pal = .flame, .k = 1.20 },
                 .{ .what = .emit, .pt = .chest, .pk = .spark, .count = 8, .jitter = 0.20, .speed = .{ 2.0, 4.8 }, .up_vel = 1.8, .grav = 6.0, .life = .{ 0.20, 0.36 }, .s0 = 0.13, .s1 = 0.04, .a = 0.90, .tex = "gp_hit", .pal = .gold, .pal2 = .flame },
-                .{ .what = .emit, .at = 0.02, .pt = .chest, .pk = .star, .count = 6, .jitter = 0.16, .spread = 0.65, .speed = .{ 1.2, 2.6 }, .up_vel = 3.2, .grav = 8.5, .life = .{ 0.34, 0.52 }, .s0 = 0.11, .s1 = 0.07, .a = 0.92, .tex = "scurvy_heal", .pal = .gold, .pal2 = .ember, .k = 1.18 },
+                .{ .what = .emit, .at = 0.02, .pt = .chest, .pk = .star, .count = 6, .jitter = 0.16, .spread = 0.65, .speed = .{ 1.2, 2.6 }, .up_vel = 3.2, .grav = 8.5, .life = .{ 0.34, 0.52 }, .s0 = 0.11, .s1 = 0.07, .a = 0.92, .tex = "scurvy_heal", .pal = .gold, .pal2 = .orange_fire, .k = 1.18 },
             },
         },
         // W: 坏血病疗法 (Remove Scurvy) — citrus bite flash -> twin emerald wind crescents -> delicate rising heal sparkles
         .{
             .cast = .{
-                .{ .what = .sprite, .pt = .head, .fwd = 0.16, .r = 0.28, .dur = 0.20, .tex = "gp_hit", .pal = .ember, .pal2 = .gold, .k = 1.12, .a = 0.52, .toon = true },
+                .{ .what = .sprite, .pt = .head, .fwd = 0.16, .r = 0.28, .dur = 0.20, .tex = "gp_hit", .pal = .orange_fire, .pal2 = .gold, .k = 1.12, .a = 0.52, .toon = true },
             },
             .release = .{},
             .area = .{
-                .{ .what = .flash, .pt = .head, .fwd = 0.15, .r = 0.58, .dur = 0.14, .pal = .ember, .k = 1.18 },
+                .{ .what = .flash, .pt = .head, .fwd = 0.15, .r = 0.58, .dur = 0.14, .pal = .orange_fire, .k = 1.18 },
                 .{ .what = .flash, .pt = .chest, .r = 0.75, .dur = 0.18, .pal = .sprout, .k = 1.05 },
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 0.80, .h = 0.32, .tilt = 0.36, .dur = 0.38, .tex = "citrus_ring", .pal = .sprout, .pal2 = .spectral, .k = 1.18, .a = 0.88, .toon = true, .spin = 5.4 },
                 .{ .what = .shell, .at = 0.03, .shell_kind = .ring_band, .pt = .chest, .r = 0.76, .h = 0.28, .tilt = -0.38, .rot_rel = 1.6, .dur = 0.38, .tex = "citrus_ring", .pal = .aqua, .pal2 = .sprout, .k = 1.14, .a = 0.82, .toon = true, .spin = -4.8 },
@@ -126,13 +126,13 @@
                 .{ .what = .sprite, .pt = .weapon_tip, .r = 0.38, .dur = 0.24, .tex = "muzzle_flash", .pal = .gold, .pal2 = .flame, .k = 1.18, .a = 0.82, .toon = true },
             },
             .release = .{
-                .{ .what = .flash, .pt = .weapon_tip, .r = 0.75, .dur = 0.20, .pal = .ember, .k = 1.25 },
+                .{ .what = .flash, .pt = .weapon_tip, .r = 0.75, .dur = 0.20, .pal = .orange_fire, .k = 1.25 },
                 .{ .what = .emit, .pt = .weapon_tip, .pk = .flame, .count = 12, .jitter = 0.16, .spread = 0.30, .speed = .{ 1.5, 3.0 }, .up_vel = 10.5, .life = .{ 0.26, 0.44 }, .s0 = 0.24, .s1 = 0.06, .a = 0.90, .tex = "muzzle_flash", .pal = .gold, .pal2 = .flame },
             },
             .area = .{
                 // variant 1: 0.50s intro Bilgewater kraken emblem stamp inside telegraph ring
                 .{ .what = .stamp, .when_variant = 1, .r_mul = 0.90, .dur = 0.54, .tex = "barrage_emblem", .pal = .sand, .pal2 = .shadow, .k = 0.72, .a = 0.78, .add = 0, .toon = true, .height = 0.05 },
-                .{ .what = .emit, .when_variant = 1, .pk = .spark, .count = 14, .r_mul = 0.72, .jitter = 1.1, .speed = .{ 0.8, 2.0 }, .up_vel = 1.6, .s0 = 0.18, .s1 = 0.05, .a = 0.82, .tex = "muzzle_flash", .pal = .gold, .pal2 = .ember },
+                .{ .what = .emit, .when_variant = 1, .pk = .spark, .count = 14, .r_mul = 0.72, .jitter = 1.1, .speed = .{ 0.8, 2.0 }, .up_vel = 1.6, .s0 = 0.18, .s1 = 0.05, .a = 0.82, .tex = "muzzle_flash", .pal = .gold, .pal2 = .orange_fire },
                 // variant 2: cannonball sky_drop impact (wide fiery splash + upward flame jets + soft soot scorch + thick cannon smoke)
                 .{ .what = .stamp, .when_variant = 2, .at = 0.19, .r = 1.35, .dur = 0.72, .tex = "barrage_crater", .col = .d, .pal2 = .ink, .a = 0.65, .add = 0, .height = 0.05 },
                 .{ .what = .shell, .when_variant = 2, .at = 0.19, .shell_kind = .dome, .r = 1.20, .h = 1.35, .dur = 0.22, .s0 = 0.45, .tex = "keg_explosion", .mask = "ember_mask", .distort = true, .toon = true, .pal = .gold, .pal2 = .flame, .k = 1.30, .a = 0.92, .ramp = .ember },

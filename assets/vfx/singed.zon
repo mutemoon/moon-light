@@ -1,6 +1,6 @@
 .{
-    .primary = .venom,
-    .accent = .violet,
+    .primary = .void_purple,
+    .accent = .emerald,
     .textures = .{
         .{ .name = "poison_pool", .layers = .{
             .{ .prim = .{ .glow = .{ .power = 2.0, .breakup = 0.42, .wisps = 6 } }, .scale = 0.86 },
@@ -58,20 +58,20 @@
     .signature = .{},
     .live_vfx = .{
         // Q active: continuous billowing purple poison fumes + floating bubbles venting from backpack
-        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .chest, .fwd = -0.28, .up = 0.34, .r = 0.55, .tex = "toxic_cloud", .pal = .violet, .pal2 = .shadow, .k = 1.00, .a = 0.80, .add = 0.08, .toon = false, .emit_pk = .smoke, .emit_rate = 28, .emit_size = 0.52, .emit_speed = 1.2, .emit_spread = 0.85, .emit_up = 0.95, .emit_life = .{ 0.50, 0.85 } },
-        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .chest, .fwd = -0.24, .up = 0.32, .r = 0.72, .tex = "acid_bubbles", .pal = .magenta, .pal2 = .violet, .k = 1.15, .a = 0.88, .add = 0.85, .toon = true, .emit_pk = .glow, .emit_rate = 12, .emit_size = 0.14, .emit_speed = 0.7, .emit_spread = 0.85, .emit_up = 1.05, .emit_life = .{ 0.38, 0.68 } },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .chest, .fwd = -0.28, .up = 0.34, .r = 0.55, .tex = "toxic_cloud", .pal = .emerald, .pal2 = .shadow, .k = 1.00, .a = 0.80, .add = 0.08, .toon = false, .emit_pk = .smoke, .emit_rate = 28, .emit_size = 0.52, .emit_speed = 1.2, .emit_spread = 0.85, .emit_up = 0.95, .emit_life = .{ 0.50, 0.85 } },
+        .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .chest, .fwd = -0.24, .up = 0.32, .r = 0.72, .tex = "acid_bubbles", .pal = .magenta, .pal2 = .emerald, .k = 1.15, .a = 0.88, .add = 0.85, .toon = true, .emit_pk = .glow, .emit_rate = 12, .emit_size = 0.14, .emit_speed = 0.7, .emit_spread = 0.85, .emit_up = 1.05, .emit_life = .{ 0.38, 0.68 } },
         // R active: toxic green body glow + cauldron steam + bubbling green potion droplets from backpack
-        .{ .when_dyn_f_pos = 2, .pt = .chest, .fwd = -0.20, .up = 0.36, .r = 0.42, .body_glow = 0.65, .tex = "toxic_cloud", .pal = .venom, .pal2 = .sprout, .k = 1.15, .a = 0.84, .add = 0.42, .toon = false, .emit_pk = .smoke, .emit_rate = 28, .emit_size = 0.46, .emit_speed = 0.9, .emit_spread = 0.70, .emit_up = 1.15, .emit_life = .{ 0.40, 0.72 } },
-        .{ .when_dyn_f_pos = 2, .pt = .chest, .fwd = -0.16, .up = 0.46, .r = 0.48, .tex = "acid_bubbles", .pal = .venom, .pal2 = .moon, .k = 1.22, .a = 0.92, .add = 1.0, .toon = true, .emit_pk = .glow, .emit_rate = 16, .emit_size = 0.15, .emit_speed = 1.1, .emit_spread = 0.75, .emit_up = 1.55, .emit_life = .{ 0.32, 0.58 } },
+        .{ .when_dyn_f_pos = 2, .pt = .chest, .fwd = -0.20, .up = 0.36, .r = 0.42, .body_glow = 0.65, .tex = "toxic_cloud", .pal = .void_purple, .pal2 = .sprout, .k = 1.15, .a = 0.84, .add = 0.42, .toon = false, .emit_pk = .smoke, .emit_rate = 28, .emit_size = 0.46, .emit_speed = 0.9, .emit_spread = 0.70, .emit_up = 1.15, .emit_life = .{ 0.40, 0.72 } },
+        .{ .when_dyn_f_pos = 2, .pt = .chest, .fwd = -0.16, .up = 0.46, .r = 0.48, .tex = "acid_bubbles", .pal = .void_purple, .pal2 = .moon, .k = 1.22, .a = 0.92, .add = 1.0, .toon = true, .emit_pk = .glow, .emit_rate = 16, .emit_size = 0.15, .emit_speed = 1.1, .emit_spread = 0.75, .emit_up = 1.55, .emit_life = .{ 0.32, 0.58 } },
     },
     .skills = .{
         // Q: Poison Trail — billowing vivid purple gas clouds & drifting purple droplets (windup=0 -> empty release)
         .{
             .cast = .{},
             .release = .{},
-            .field = .{ .tex = "poison_pool", .mask = "fume_mask", .shell_kind = null, .ground_tex = "poison_pool", .ground_a = 0.38, .ground_add = 0.06, .spin = 0.35, .toon = false, .pal = .violet, .pal2 = .shadow, .k = 0.98, .ink_ground = false, .perimeter_ring = false, .emit_tex = "toxic_cloud", .emit_add = 0.10, .emit_size = 0.78 },
+            .field = .{ .tex = "poison_pool", .mask = "fume_mask", .shell_kind = null, .ground_tex = "poison_pool", .ground_a = 0.38, .ground_add = 0.06, .spin = 0.35, .toon = false, .pal = .emerald, .pal2 = .shadow, .k = 0.98, .ink_ground = false, .perimeter_ring = false, .emit_tex = "toxic_cloud", .emit_add = 0.10, .emit_size = 0.78 },
             .on_hit = .{
-                .{ .what = .sprite, .pt = .chest, .r = 0.34, .dur = 0.22, .tex = "toxic_cloud", .pal = .violet, .pal2 = .magenta, .k = 1.05, .a = 0.52, .toon = false },
+                .{ .what = .sprite, .pt = .chest, .r = 0.34, .dur = 0.22, .tex = "toxic_cloud", .pal = .emerald, .pal2 = .magenta, .k = 1.05, .a = 0.52, .toon = false },
             },
         },
         // W: Mega Adhesive — high lobbed yellow-tan sticky orb -> radial splatter puddle with crisp cyan border ring
@@ -111,19 +111,19 @@
         // R: Insanity Potion — gulp potion -> neon-green fume eruption & running green acid footprints (variant 1)
         .{
             .cast = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.40, .dur = 0.12, .tex = "acid_bubbles", .pal = .venom, .pal2 = .sprout, .k = 1.15, .a = 0.86, .toon = true },
+                .{ .what = .sprite, .pt = .grip, .r = 0.40, .dur = 0.12, .tex = "acid_bubbles", .pal = .void_purple, .pal2 = .sprout, .k = 1.15, .a = 0.86, .toon = true },
             },
             .release = .{
-                .{ .what = .emit, .pk = .smoke, .pt = .chest, .fwd = -0.18, .up = 0.35, .count = 14, .r = 0.55, .speed = .{ 1.2, 2.8 }, .up_vel = 2.2, .jitter = 0.35, .s0 = 0.36, .s1 = 0.70, .add = 0.38, .tex = "toxic_cloud", .pal = .venom, .pal2 = .sprout, .k = 1.15, .a = 0.82 },
-                .{ .what = .emit, .at = 0.03, .pk = .spark, .pt = .chest, .fwd = -0.15, .up = 0.42, .count = 16, .r = 0.55, .speed = .{ 1.8, 4.2 }, .up_vel = 2.6, .s0 = 0.16, .tex = "acid_bubbles", .pal = .venom, .pal2 = .moon, .k = 1.20, .a = 0.90 },
-                .{ .what = .light, .pt = .chest, .r = 4.6, .dur = 0.42, .pal = .venom, .k = 1.20 },
+                .{ .what = .emit, .pk = .smoke, .pt = .chest, .fwd = -0.18, .up = 0.35, .count = 14, .r = 0.55, .speed = .{ 1.2, 2.8 }, .up_vel = 2.2, .jitter = 0.35, .s0 = 0.36, .s1 = 0.70, .add = 0.38, .tex = "toxic_cloud", .pal = .void_purple, .pal2 = .sprout, .k = 1.15, .a = 0.82 },
+                .{ .what = .emit, .at = 0.03, .pk = .spark, .pt = .chest, .fwd = -0.15, .up = 0.42, .count = 16, .r = 0.55, .speed = .{ 1.8, 4.2 }, .up_vel = 2.6, .s0 = 0.16, .tex = "acid_bubbles", .pal = .void_purple, .pal2 = .moon, .k = 1.20, .a = 0.90 },
+                .{ .what = .light, .pt = .chest, .r = 4.6, .dur = 0.42, .pal = .void_purple, .k = 1.20 },
             },
             .area = .{
                 // variant 0: initial drink ground splash
-                .{ .when_variant = 0, .what = .stamp, .r = 1.15, .dur = 0.50, .tex = "acid_splatter", .pal = .venom, .pal2 = .sprout, .k = 1.12, .a = 0.82, .add = 0.45, .toon = true, .ramp = .smoke },
+                .{ .when_variant = 0, .what = .stamp, .r = 1.15, .dur = 0.50, .tex = "acid_splatter", .pal = .void_purple, .pal2 = .sprout, .k = 1.12, .a = 0.82, .add = 0.45, .toon = true, .ramp = .smoke },
                 // variant 1: running acid puddle footprints while R is active
-                .{ .when_variant = 1, .what = .stamp, .r = 0.68, .dur = 0.95, .tex = "acid_splatter", .pal = .venom, .pal2 = .sprout, .k = 1.18, .a = 0.90, .add = 0.52, .toon = true, .ramp = .mark },
-                .{ .when_variant = 1, .what = .emit, .pk = .spark, .pt = .ground, .count = 3, .r = 0.35, .speed = .{ 0.4, 1.4 }, .up_vel = 1.5, .grav = 5.0, .life = .{ 0.22, 0.42 }, .s0 = 0.12, .tex = "acid_bubbles", .pal = .venom, .pal2 = .moon, .k = 1.18, .a = 0.88 },
+                .{ .when_variant = 1, .what = .stamp, .r = 0.68, .dur = 0.95, .tex = "acid_splatter", .pal = .void_purple, .pal2 = .sprout, .k = 1.18, .a = 0.90, .add = 0.52, .toon = true, .ramp = .mark },
+                .{ .when_variant = 1, .what = .emit, .pk = .spark, .pt = .ground, .count = 3, .r = 0.35, .speed = .{ 0.4, 1.4 }, .up_vel = 1.5, .grav = 5.0, .life = .{ 0.22, 0.42 }, .s0 = 0.12, .tex = "acid_bubbles", .pal = .void_purple, .pal2 = .moon, .k = 1.18, .a = 0.88 },
             },
         },
     },

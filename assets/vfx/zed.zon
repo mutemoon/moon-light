@@ -1,5 +1,5 @@
 .{
-    .primary = .blood,
+    .primary = .crimson,
     .accent = .shadow,
     .dash_afterimage = false,
     .textures = .{

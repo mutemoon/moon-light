@@ -1,6 +1,6 @@
 .{
-    .primary = .storm,
-    .accent = .ice,
+    .primary = .sunlight,
+    .accent = .sky,
     .dash_afterimage = false,
     .textures = .{
         .{ .name = "piercing_beam", .tile_u = true, .toon = true, .layers = .{
@@ -137,7 +137,7 @@
             },
             .proj = .{ .tex = "culling_bolt", .shell_kind = .flat_quad, .r = 1.15, .h = 0.28, .fly_h = 0.96, .spin = 0, .toon = true, .distort = false, .col = .b, .col2 = .c, .k = 1.32, .a = 0.96, .trail_w = 0.20, .trail_l = 1.85, .trail_col = .a },
             .proj_variants = .{
-                .{ .tex = "culling_bolt", .shell_kind = .flat_quad, .r = 1.15, .h = 0.28, .fly_h = 0.96, .spin = 0, .toon = true, .distort = false, .col = .b, .pal = .gold, .col2 = .c, .k = 1.32, .a = 0.96, .trail_w = 0.20, .trail_l = 1.85, .trail_col = .b, .trail_pal = .ice },
+                .{ .tex = "culling_bolt", .shell_kind = .flat_quad, .r = 1.15, .h = 0.28, .fly_h = 0.96, .spin = 0, .toon = true, .distort = false, .col = .b, .pal = .gold, .col2 = .c, .k = 1.32, .a = 0.96, .trail_w = 0.20, .trail_l = 1.85, .trail_col = .b, .trail_pal = .sky },
             },
             .area = .{},
             .on_hit = .{

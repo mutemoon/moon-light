@@ -23,6 +23,7 @@ const mu = @import("mesh_util.zig");
 const hair_gf = @import("hair_guofeng.zig");
 const garment = @import("garment.zig");
 const weapons = @import("weapons.zig");
+const modular_bodies = @import("modular_bodies.zig");
 
 const Vec3 = math.Vec3;
 const Mat4 = math.Mat4;
@@ -58,20 +59,31 @@ fn transformDir(m: Mat4, d: Vec3) Vec3 {
     ), Vec3.init(0, 1, 0));
 }
 
-/// Evaluates Studio A-Pose anatomy once, wraps LOD2 skin, bakes smooth/proxy normals + cavity AO + curvature,
-/// transforms into Game hanging bind pose, and emits BOTH LOD0 (close-up) and LOD1 (gameplay) with Guofeng hair, garments & weapon.
-pub fn bakeHeroPair(gpa: std.mem.Allocator, id: hs.HeroId) ![2]BakedOutput {
-    const prof = hs.profileOf(id);
-    const sp = ansur.deriveFromParams(prof.params);
+const PreparedBody = struct {
+    sp: spec.CharSpec,
+    base: qm.QuadMesh,
+    lod1: qm.QuadMesh,
+    attrs: []BakedAttr,
+    hr: hs.HangRig,
+
+    fn deinit(self: *PreparedBody, gpa: std.mem.Allocator) void {
+        gpa.free(self.attrs);
+        self.lod1.deinit();
+        self.base.deinit();
+    }
+};
+
+fn prepareBody(gpa: std.mem.Allocator, ap: anytype, rig_height: f32) !PreparedBody {
+    const sp = ansur.deriveFromParams(ap);
 
     // 1. Build manifold base cage + LOD1 + LOD2 (subdiv preserves 0..nv and 0..nv1 vertex indices 1:1!)
     var base = qm.QuadMesh.init(gpa);
-    defer base.deinit();
+    errdefer base.deinit();
     const bres = try body.buildBody(&base, sp);
     try head.buildHead(&base, sp, bres.neck_ring);
 
     var lod1 = try subdiv.subdivide(gpa, &base, 1);
-    defer lod1.deinit();
+    errdefer lod1.deinit();
     var lod2 = try subdiv.subdivide(gpa, &lod1, 1);
     defer lod2.deinit();
 
@@ -113,10 +125,10 @@ pub fn bakeHeroPair(gpa: std.mem.Allocator, id: hs.HeroId) ![2]BakedOutput {
 
     // 3. Bake smooth normals, facial proxy normals, cavity AO & edge curvature on high-res LOD2
     const attrs = try bakeHighResAttrs(gpa, &lod2, sp, pr);
-    defer gpa.free(attrs);
+    errdefer gpa.free(attrs);
 
     // 4. Compute A-pose -> Game hanging bind pose skinning transform
-    var hr = hs.HangRig.build(sp, prof.rig_height);
+    var hr = hs.HangRig.build(sp, rig_height);
     var min_y: f32 = 999.0;
     for (0..lod2.verts.items.len) |vi| {
         const v = lod2.verts.items[vi];
@@ -127,6 +139,16 @@ pub fn bakeHeroPair(gpa: std.mem.Allocator, id: hs.HeroId) ![2]BakedOutput {
         hr = hr.withGround(min_y);
     }
 
+    return .{ .sp = sp, .base = base, .lod1 = lod1, .attrs = attrs, .hr = hr };
+}
+
+/// Evaluates Studio A-Pose anatomy once, wraps LOD2 skin, bakes smooth/proxy normals + cavity AO + curvature,
+/// transforms into Game hanging bind pose, and emits BOTH LOD0 (close-up) and LOD1 (gameplay) with Guofeng hair, garments & weapon.
+pub fn bakeHeroPair(gpa: std.mem.Allocator, id: hs.HeroId) ![2]BakedOutput {
+    const prof = hs.profileOf(id);
+    var prep = try prepareBody(gpa, prof.params, prof.rig_height);
+    defer prep.deinit(gpa);
+
     const pivots = hs.computeGamePivots(id);
     var pair: [2]BakedOutput = undefined;
     for (0..2) |li| {
@@ -134,14 +156,41 @@ pub fn bakeHeroPair(gpa: std.mem.Allocator, id: hs.HeroId) ![2]BakedOutput {
         var out = BakeMesh.init(gpa);
         errdefer out.deinit();
 
-        const target_body = if (lod_level == 0) &lod1 else &base;
-        try emitBakedSkin(&out, target_body, attrs, prof, sp, &hr, lod_level == 1);
+        const target_body = if (lod_level == 0) &prep.lod1 else &prep.base;
+        try emitBakedSkin(&out, target_body, prep.attrs, prof, prep.sp, &prep.hr, lod_level == 1);
         if (lod_level == 1) {
-            try emitBakedEyes(&out, &lod1, attrs, prof, &hr);
+            try emitBakedEyes(&out, &prep.lod1, prep.attrs, prof, &prep.hr);
         }
-        try hair_gf.buildHair(&out, prof, sp, hr);
-        try garment.buildGarments(&out, prof, sp, hr, lod_level);
+        try hair_gf.buildHair(&out, prof, prep.sp, prep.hr);
+        try garment.buildGarments(&out, prof, prep.sp, prep.hr, lod_level);
         try weapons.buildWeapon(&out, prof, pivots);
+
+        pair[li] = .{
+            .verts = try out.verts.toOwnedSlice(gpa),
+            .indices = try out.indices.toOwnedSlice(gpa),
+        };
+    }
+    return pair;
+}
+
+/// Bakes a weaponless, hairless modular base body archetype with GPU `pal_slot` tags for 160-hero customization.
+pub fn bakeModularBody(gpa: std.mem.Allocator, arch: hs.BodyArchetype) ![2]BakedOutput {
+    const prof = hs.archetypeProfile(arch);
+    var prep = try prepareBody(gpa, prof.params, prof.rig_height);
+    defer prep.deinit(gpa);
+
+    var pair: [2]BakedOutput = undefined;
+    for (0..2) |li| {
+        const lod_level: u8 = @intCast(li);
+        var out = BakeMesh.init(gpa);
+        errdefer out.deinit();
+
+        const target_body = if (lod_level == 0) &prep.lod1 else &prep.base;
+        try emitModularSkin(&out, target_body, prep.attrs, arch, prof, prep.sp, &prep.hr, lod_level == 1);
+        if (lod_level == 1) {
+            try emitModularEyes(&out, &prep.lod1, prep.attrs, prof, &prep.hr);
+        }
+        try modular_bodies.buildArchetypeOutfit(&out, arch, prep.sp, prep.hr, lod_level);
 
         pair[li] = .{
             .verts = try out.verts.toOwnedSlice(gpa),
@@ -480,6 +529,182 @@ fn emitBakedEyes(
                 .mat = .{ mu.u8f(st.metal), mu.u8f(st.rough), mu.u8f(a.ao), mu.u8f(a.edge) },
                 .bones = .{ @intFromEnum(hs.GameBone.head), @intFromEnum(hs.GameBone.head), st.mat_id, st.fam_id },
                 .weights = .{ 255, 0, 0, 0 },
+            });
+        }
+        try out.addQuad(base_v + 0, base_v + 1, base_v + 2, base_v + 3);
+    }
+}
+
+fn modularRegionStyle(reg: spec.Region, v: qm.Vertex) struct {
+    col: [3]f32,
+    emissive: f32,
+    metal: f32,
+    rough: f32,
+    mat_id: u8,
+    fam_id: u8,
+    pal_slot: u8,
+} {
+    return switch (reg) {
+        .face_skin, .body_skin => .{
+            .col = if (reg == .face_skin and v.extra > 0.01) mu.mix3(.{ 1, 1, 1 }, .{ 0.96, 0.56, 0.52 }, v.extra * 0.24) else .{ 1, 1, 1 },
+            .emissive = 0.0,
+            .metal = 0.0,
+            .rough = 0.45,
+            .mat_id = hs.MatId.anime_skin,
+            .fam_id = hs.Fam.anime_skin,
+            .pal_slot = 1,
+        },
+        .lip => .{
+            .col = mu.mix3(.{ 1, 1, 1 }, .{ 0.72, 0.30, 0.28 }, if (v.spec < 0.1) 0.45 else 0.75),
+            .emissive = 0.0,
+            .metal = 0.0,
+            .rough = 0.38,
+            .mat_id = hs.MatId.anime_skin,
+            .fam_id = hs.Fam.anime_skin,
+            .pal_slot = 1,
+        },
+        .eye_sclera => .{
+            .col = .{ 0.90, 0.90, 0.94 },
+            .emissive = 0.0,
+            .metal = 0.0,
+            .rough = 0.15,
+            .mat_id = hs.MatId.anime_eye,
+            .fam_id = hs.Fam.anime_eye,
+            .pal_slot = 0,
+        },
+        .eye_iris => blk: {
+            const nx = (v.uv[0] - 0.5) * 2.0;
+            const ny = (v.uv[1] - 0.5) * 2.0;
+            const r = @sqrt(nx * nx + ny * ny);
+            const vt = std.math.clamp((ny + 0.75) / 1.5, 0.0, 1.0);
+            var lum = 0.55 + 0.45 * vt;
+            if (r < 0.34 or r > 0.76) lum *= 0.45;
+            var col = [3]f32{ lum, lum, lum };
+            var pslot: u8 = 9;
+            const hl1 = @sqrt((nx + 0.32) * (nx + 0.32) + (ny + 0.32) * (ny + 0.32));
+            if (hl1 < 0.24) {
+                col = .{ 1.0, 0.99, 0.97 };
+                pslot = 0;
+            }
+            break :blk .{
+                .col = col,
+                .emissive = 0.08,
+                .metal = 0.0,
+                .rough = 0.12,
+                .mat_id = hs.MatId.anime_eye,
+                .fam_id = hs.Fam.anime_eye,
+                .pal_slot = pslot,
+            };
+        },
+        .eyelash, .eyebrow => .{
+            .col = .{ 1, 1, 1 },
+            .emissive = 0.0,
+            .metal = 0.0,
+            .rough = 0.40,
+            .mat_id = hs.MatId.anime_hair,
+            .fam_id = hs.Fam.anime_hair,
+            .pal_slot = 2,
+        },
+        else => .{
+            .col = .{ 1, 1, 1 },
+            .emissive = 0.0,
+            .metal = 0.0,
+            .rough = 0.50,
+            .mat_id = hs.MatId.anime_skin,
+            .fam_id = hs.Fam.anime_skin,
+            .pal_slot = 1,
+        },
+    };
+}
+
+fn isExposedSkinBone(arch: hs.BodyArchetype, gb: hs.GameBone) bool {
+    return switch (gb) {
+        .head, .neck, .hand_l, .hand_r => true,
+        .fore_l, .fore_r => switch (arch) {
+            .body_female_slim, .body_female_robe, .body_male_agile, .body_beast, .body_floating => true,
+            else => false,
+        },
+        .arm_l, .arm_r => switch (arch) {
+            .body_female_slim, .body_beast => true,
+            else => false,
+        },
+        .thigh_l, .thigh_r => arch == .body_female_slim,
+        .chest, .spine => arch == .body_beast,
+        else => false,
+    };
+}
+
+fn emitModularSkin(
+    out: *BakeMesh,
+    mesh: *const qm.QuadMesh,
+    attrs: []const BakedAttr,
+    arch: hs.BodyArchetype,
+    prof: hs.ArchetypeProfile,
+    sp: spec.CharSpec,
+    hr: *const hs.HangRig,
+    skip_eyes: bool,
+) !void {
+    _ = prof;
+    for (mesh.quads.items) |q| {
+        if (skip_eyes and isEyeFeature(q.region)) continue;
+        const base_v: u32 = @intCast(out.verts.items.len);
+        for (0..4) |ci| {
+            const vi = q.v[ci];
+            const v = mesh.verts.items[vi];
+            const a = attrs[vi];
+            const p_hang = skinPoint(hr, v, a.pos);
+            const n_hang = skinDir(hr, v, a.n);
+            var pg = hr.toGame(p_hang);
+            const ng = hs.studioDirToGame(n_hang);
+            const rb = remapBones(v);
+            var st = modularRegionStyle(q.region, v);
+            const gb: hs.GameBone = @enumFromInt(rb.b0);
+            const below_collar = pg.y < (sp.y_clavicle + 0.015) * hr.scale;
+            if (!isEyeFeature(q.region) and (q.region == .body_skin or below_collar) and !isExposedSkinBone(arch, gb)) {
+                const is_torso = (gb == .hips or gb == .spine or gb == .chest);
+                if (is_torso) pg = pg.sub(ng.mul(0.005));
+                st = .{ .col = .{ 1, 1, 1 }, .emissive = 0.0, .metal = 0.0, .rough = 0.68, .mat_id = hs.MatId.anime_cloth, .fam_id = hs.Fam.anime_cloth, .pal_slot = 6 };
+            }
+            _ = try out.addVert(.{
+                .p = .{ pg.x, pg.y, pg.z },
+                .n = .{ ng.x, ng.y, ng.z },
+                .color = mu.colorBytes(st.col, st.emissive),
+                .mat = .{ mu.u8f(st.metal), mu.u8f(st.rough), mu.u8f(a.ao), mu.u8f(a.edge) },
+                .bones = .{ rb.b0, rb.b1, st.mat_id, st.fam_id },
+                .weights = .{ rb.w0, 255 - rb.w0, st.pal_slot, 0 },
+            });
+        }
+        try out.addQuad(base_v + 0, base_v + 1, base_v + 2, base_v + 3);
+    }
+}
+
+fn emitModularEyes(
+    out: *BakeMesh,
+    lod1_mesh: *const qm.QuadMesh,
+    attrs: []const BakedAttr,
+    prof: hs.ArchetypeProfile,
+    hr: *const hs.HangRig,
+) !void {
+    _ = prof;
+    for (lod1_mesh.quads.items) |q| {
+        if (!isEyeFeature(q.region)) continue;
+        const base_v: u32 = @intCast(out.verts.items.len);
+        for (0..4) |ci| {
+            const vi = q.v[ci];
+            const v = lod1_mesh.verts.items[vi];
+            const a = attrs[vi];
+            const p_hang = skinPoint(hr, v, a.pos);
+            const n_hang = skinDir(hr, v, a.n);
+            const pg = hr.toGame(p_hang);
+            const ng = hs.studioDirToGame(n_hang);
+            const st = modularRegionStyle(q.region, v);
+            _ = try out.addVert(.{
+                .p = .{ pg.x, pg.y, pg.z },
+                .n = .{ ng.x, ng.y, ng.z },
+                .color = mu.colorBytes(st.col, st.emissive),
+                .mat = .{ mu.u8f(st.metal), mu.u8f(st.rough), mu.u8f(a.ao), mu.u8f(a.edge) },
+                .bones = .{ @intFromEnum(hs.GameBone.head), @intFromEnum(hs.GameBone.head), st.mat_id, st.fam_id },
+                .weights = .{ 255, 0, st.pal_slot, 0 },
             });
         }
         try out.addQuad(base_v + 0, base_v + 1, base_v + 2, base_v + 3);

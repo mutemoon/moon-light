@@ -1,6 +1,6 @@
 .{
-    .primary = .storm,
-    .accent = .ice,
+    .primary = .azure,
+    .accent = .frost,
     .textures = .{
         .{ .name = "overload_bolt", .toon = true, .layers = .{
             .{ .prim = .{ .streak = .{ .width = 0.24, .head = 0.16, .tail = 1.60, .fibres = 12, .kink = 0.06 } } },

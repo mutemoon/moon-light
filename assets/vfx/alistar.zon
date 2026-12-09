@@ -1,6 +1,6 @@
 .{
-    .primary = .gold,
-    .accent = .ember,
+    .primary = .indigo,
+    .accent = .amber,
     .dash_afterimage = false,
     .textures = .{
         .{ .name = "seismic_slam", .toon = true, .layers = .{
@@ -60,12 +60,12 @@
         .{ .when_dashing = true, .pt = .head, .fwd = -0.10, .up = -0.18, .shell_kind = .blade, .r = 0.92, .h = 0.68, .half = 1.32, .tilt = 0, .tex = "wind_cone", .col = .c, .pal = .ice, .col2 = .a, .pal2 = .steel, .k = 1.15, .a = 0.82, .spin = 0, .toon = true },
         .{ .when_dashing = true, .pt = .ground, .up = 0.10, .r = 0.48, .tex = "earth_dust", .col = .c, .pal = .steel, .col2 = .d, .k = 0.76, .a = 0.48, .add = 0, .emit_pk = .smoke, .emit_rate = 20, .emit_size = 0.28, .emit_speed = 1.4, .emit_up = 0.6, .emit_life = .{ 0.20, 0.36 } },
         // E: subtle ember fist sparks while building Trample stacks (u[1] >= 1)
-        .{ .dyn_u_idx = 1, .dyn_u_ge = true, .dyn_u_val = 1, .pt = .grip, .r = 0.20, .tex = "fist_glow", .col = .a, .pal = .ember, .col2 = .a, .pal2 = .gold, .k = 1.05, .a = 0.62, .spin = 1.8, .toon = true, .emit_pk = .spark, .emit_rate = 8, .emit_size = 0.09, .emit_speed = 1.1, .emit_up = 0.5 },
+        .{ .dyn_u_idx = 1, .dyn_u_ge = true, .dyn_u_val = 1, .pt = .grip, .r = 0.20, .tex = "fist_glow", .col = .a, .pal = .amber, .col2 = .a, .pal2 = .indigo, .k = 1.05, .a = 0.62, .spin = 1.8, .toon = true, .emit_pk = .spark, .emit_rate = 8, .emit_size = 0.09, .emit_speed = 1.1, .emit_up = 0.5 },
         // E: empowered 5-stack golden fist glow
-        .{ .when_buff = .empower, .pt = .grip, .r = 0.34, .tex = "fist_glow", .col = .a, .pal = .gold, .col2 = .c, .k = 1.32, .a = 0.86, .spin = 2.4, .toon = true, .emit_pk = .spark, .emit_rate = 16, .emit_size = 0.12, .emit_speed = 1.5, .emit_up = 0.8, .body_glow = 0.28 },
+        .{ .when_buff = .empower, .pt = .grip, .r = 0.34, .tex = "fist_glow", .col = .a, .pal = .indigo, .col2 = .c, .k = 1.32, .a = 0.86, .spin = 2.4, .toon = true, .emit_pk = .spark, .emit_rate = 16, .emit_size = 0.12, .emit_speed = 1.5, .emit_up = 0.8, .body_glow = 0.28 },
         // R: Unbreakable Will 7s golden waist ring (horizontal + collar band) + 4 compact armored shield-gauntlets
-        .{ .when_dyn_f_pos = 0, .pt = .ground, .up = 0.70, .shell_kind = .flat_quad, .r = 0.94, .h = 0.94, .tex = "will_ring", .col = .a, .pal = .gold, .col2 = .b, .pal2 = .ember, .k = 1.35, .a = 0.94, .spin = 1.4, .toon = true, .body_glow = 0.35 },
-        .{ .when_dyn_f_pos = 0, .pt = .ground, .up = 0.70, .shell_kind = .ring_band, .r = 0.79, .h = 0.24, .tex = "will_band", .col = .a, .pal = .gold, .col2 = .b, .pal2 = .ember, .k = 1.25, .a = 0.82, .spin = 1.8, .toon = true },
+        .{ .when_dyn_f_pos = 0, .pt = .ground, .up = 0.70, .shell_kind = .flat_quad, .r = 0.94, .h = 0.94, .tex = "will_ring", .col = .a, .pal = .indigo, .col2 = .b, .pal2 = .amber, .k = 1.35, .a = 0.94, .spin = 1.4, .toon = true, .body_glow = 0.35 },
+        .{ .when_dyn_f_pos = 0, .pt = .ground, .up = 0.70, .shell_kind = .ring_band, .r = 0.79, .h = 0.24, .tex = "will_band", .col = .a, .pal = .indigo, .col2 = .b, .pal2 = .amber, .k = 1.25, .a = 0.82, .spin = 1.8, .toon = true },
         .{ .when_dyn_f_pos = 0, .pt = .ground, .up = 0.60, .fwd = 0.56, .right = 0.56, .rot_rel = -0.7854, .spin = 0, .attach_prop = .gauntlet, .attach_prop_scale = 0.62, .attach_prop_glow = 0, .col = .a },
         .{ .when_dyn_f_pos = 0, .pt = .ground, .up = 0.60, .fwd = 0.56, .right = -0.56, .rot_rel = 0.7854, .spin = 0, .attach_prop = .gauntlet, .attach_prop_scale = 0.62, .attach_prop_glow = 0, .col = .a },
         .{ .when_dyn_f_pos = 0, .pt = .ground, .up = 0.60, .fwd = -0.56, .right = 0.56, .rot_rel = -2.3562, .spin = 0, .attach_prop = .gauntlet, .attach_prop_scale = 0.62, .attach_prop_glow = 0, .col = .a },
@@ -119,13 +119,13 @@
                 .{ .when_variant = 0, .what = .emit, .pk = .smoke, .radial = true, .count = 8, .r = 0.85, .speed = .{ 1.5, 3.0 }, .up_vel = 0.6, .s0 = 0.34, .s1 = 0.64, .add = 0, .tex = "earth_dust", .col = .d, .col2 = .a, .pal2 = .steel, .k = 0.76, .a = 0.42, .ramp = .smoke },
                 .{ .when_variant = 0, .what = .emit, .pk = .sliver, .radial = true, .count = 8, .r = 0.95, .speed = .{ 1.4, 3.0 }, .up_vel = 2.4, .grav = 8.0, .s0 = 0.12, .s1 = 0.06, .tex = "earth_chunk", .col = .d, .col2 = .d, .k = 0.78, .a = 0.84, .add = 0 },
                 .{ .when_variant = 0, .what = .stamp, .r = 0, .r_mul = 0.96, .dur = 0.38, .tex = "trample_ring", .col = .a, .pal = .steel, .col2 = .d, .k = 0.75, .a = 0.16, .add = 0, .toon = true },
-                .{ .when_variant = 1, .what = .sprite, .pt = .ground, .up = 1.05, .r = 0.82, .s0 = 0.42, .s1 = 0.95, .dur = 0.24, .tex = "trample_stun", .col = .a, .pal = .gold, .col2 = .c, .k = 1.35, .a = 0.95, .toon = true, .ramp = .strike, .shake = 0.28 },
+                .{ .when_variant = 1, .what = .sprite, .pt = .ground, .up = 1.05, .r = 0.82, .s0 = 0.42, .s1 = 0.95, .dur = 0.24, .tex = "trample_stun", .col = .a, .pal = .indigo, .col2 = .c, .k = 1.35, .a = 0.95, .toon = true, .ramp = .strike, .shake = 0.28 },
                 .{ .when_variant = 1, .what = .flash, .pt = .ground, .up = 1.05, .r = 0.65, .dur = 0.14, .col = .c, .k = 1.40, .a = 0.92 },
-                .{ .when_variant = 1, .what = .halo, .pt = .ground, .up = 1.05, .r = 0.88, .dur = 0.24, .col = .a, .pal = .gold, .k = 1.30 },
-                .{ .when_variant = 1, .what = .flecks, .pt = .ground, .up = 1.05, .count = 8, .speed = .{ 2.8, 5.6 }, .col = .a, .pal = .gold, .k = 1.22 },
+                .{ .when_variant = 1, .what = .halo, .pt = .ground, .up = 1.05, .r = 0.88, .dur = 0.24, .col = .a, .pal = .indigo, .k = 1.30 },
+                .{ .when_variant = 1, .what = .flecks, .pt = .ground, .up = 1.05, .count = 8, .speed = .{ 2.8, 5.6 }, .col = .a, .pal = .indigo, .k = 1.22 },
             },
             .on_hit = .{
-                .{ .what = .flash, .pt = .chest, .r = 0.34, .dur = 0.12, .col = .a, .pal = .gold, .k = 1.15, .a = 0.65 },
+                .{ .what = .flash, .pt = .chest, .r = 0.34, .dur = 0.12, .col = .a, .pal = .indigo, .k = 1.15, .a = 0.65 },
             },
         },
         // R: 坚定意志 (Unbreakable Will) — crisp golden activation shockwave; 7s waist ring & 4 compact shield-gauntlets via live_vfx
@@ -133,11 +133,11 @@
             .cast = .{},
             .release = .{},
             .area = .{
-                .{ .what = .stamp, .r = 1.85, .dur = 0.34, .tex = "will_ring", .col = .a, .pal = .gold, .col2 = .b, .pal2 = .ember, .k = 1.30, .a = 0.82, .toon = true, .spin = 1.2, .ramp = .strike, .shake = 0.28 },
-                .{ .what = .shock, .r = 1.95, .dur = 0.30, .col = .a, .pal = .gold, .k = 1.15, .a = 0.65 },
-                .{ .what = .flash, .pt = .chest, .r = 0.68, .dur = 0.16, .col = .a, .pal = .gold, .k = 1.25, .a = 0.80 },
-                .{ .what = .flecks, .pt = .chest, .count = 10, .speed = .{ 2.8, 5.5 }, .col = .a, .pal = .gold, .k = 1.20 },
-                .{ .what = .light, .pt = .chest, .r = 4.6, .dur = 0.38, .col = .a, .pal = .gold, .k = 1.15 },
+                .{ .what = .stamp, .r = 1.85, .dur = 0.34, .tex = "will_ring", .col = .a, .pal = .indigo, .col2 = .b, .pal2 = .amber, .k = 1.30, .a = 0.82, .toon = true, .spin = 1.2, .ramp = .strike, .shake = 0.28 },
+                .{ .what = .shock, .r = 1.95, .dur = 0.30, .col = .a, .pal = .indigo, .k = 1.15, .a = 0.65 },
+                .{ .what = .flash, .pt = .chest, .r = 0.68, .dur = 0.16, .col = .a, .pal = .indigo, .k = 1.25, .a = 0.80 },
+                .{ .what = .flecks, .pt = .chest, .count = 10, .speed = .{ 2.8, 5.5 }, .col = .a, .pal = .indigo, .k = 1.20 },
+                .{ .what = .light, .pt = .chest, .r = 4.6, .dur = 0.38, .col = .a, .pal = .indigo, .k = 1.15 },
             },
             .on_hit = .{},
         },

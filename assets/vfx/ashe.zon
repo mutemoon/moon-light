@@ -1,6 +1,6 @@
 .{
-    .primary = .ice,
-    .accent = .storm,
+    .primary = .frost,
+    .accent = .azure,
     .textures = .{
         .{ .name = "frost_arrow", .layers = .{
             .{ .prim = .{ .streak = .{ .width = 0.065, .head = 0.04, .tail = 1.05, .fibres = 8, .ragged = 0.03 } } },

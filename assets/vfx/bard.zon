@@ -1,6 +1,6 @@
 .{
-    .primary = .gold,
-    .accent = .magenta,
+    .primary = .sunlight,
+    .accent = .gold,
     .dash_afterimage = false,
     .textures = .{
         .{ .name = "meep_spirit", .grid = 2, .variants = true, .toon = true, .layers = .{
@@ -74,9 +74,9 @@
         .{ .when_dashing = true, .pt = .ground, .up = 1.15, .shell_kind = .ring_band, .r = 0.74, .h = 0.20, .tilt = 0.62, .tex = "portal_hoop", .col = .a, .col2 = .b, .k = 1.30, .a = 0.92, .spin = 4.8, .toon = true },
         .{ .when_dashing = true, .pt = .ground, .up = 1.15, .shell_kind = .ring_band, .r = 0.74, .h = 0.20, .tilt = -0.62, .tex = "portal_hoop", .col = .a, .col2 = .b, .k = 1.25, .a = 0.88, .spin = -4.2, .toon = true },
         .{ .on_marked_enemies = true, .when_buff = .stasis, .pt = .ground, .decal_kind = .glow, .r = 0.78, .pal = .violet, .k = 0.90, .a = 0.28 },
-        .{ .on_marked_enemies = true, .when_buff = .stasis, .pt = .ground, .up = 0.35, .r = 0.65, .emit_pk = .spark, .emit_rate = 6, .emit_size = 0.07, .emit_speed = 0.5, .emit_up = 1.2, .emit_life = .{ 0.35, 0.65 }, .pal = .gold, .k = 1.15, .a = 0.78 },
+        .{ .on_marked_enemies = true, .when_buff = .stasis, .pt = .ground, .up = 0.35, .r = 0.65, .emit_pk = .spark, .emit_rate = 6, .emit_size = 0.07, .emit_speed = 0.5, .emit_up = 1.2, .emit_life = .{ 0.35, 0.65 }, .pal = .sunlight, .k = 1.15, .a = 0.78 },
         .{ .on_buffed_allies = true, .when_buff = .stasis, .pt = .ground, .decal_kind = .glow, .r = 0.78, .pal = .violet, .k = 0.90, .a = 0.28 },
-        .{ .on_buffed_allies = true, .when_buff = .stasis, .pt = .ground, .up = 0.35, .r = 0.65, .emit_pk = .spark, .emit_rate = 6, .emit_size = 0.07, .emit_speed = 0.5, .emit_up = 1.2, .emit_life = .{ 0.35, 0.65 }, .pal = .gold, .k = 1.15, .a = 0.78 },
+        .{ .on_buffed_allies = true, .when_buff = .stasis, .pt = .ground, .up = 0.35, .r = 0.65, .emit_pk = .spark, .emit_rate = 6, .emit_size = 0.07, .emit_speed = 0.5, .emit_up = 1.2, .emit_life = .{ 0.35, 0.65 }, .pal = .sunlight, .k = 1.15, .a = 0.78 },
     },
     .skills = .{
         // Q: 星界束缚 (Cosmic Binding) — golden horn gather -> fiery gold muzzle ring -> bolt -> violet-gold tether & overhead violet swirl shackles
@@ -92,7 +92,7 @@
             },
             .proj = .{ .tex = "cosmic_bind", .mask = "astral_mask", .shell_kind = .sphere, .r = 0.34, .spin = 3.8, .ink = false, .toon = true, .distort = true, .col = .a, .pal2 = .flame, .k = 1.22, .a = 0.95, .trail_w = 0.24, .trail_l = 1.6, .emit_pk = .spark, .emit_tex = "" },
             .proj_variants = .{
-                .{ .tex = "cosmic_bind", .mask = "astral_mask", .shell_kind = .sphere, .r = 0.38, .spin = 4.4, .ink = false, .toon = true, .distort = true, .pal = .violet, .col2 = .a, .pal2 = .gold, .k = 1.26, .a = 0.96, .trail_w = 0.26, .trail_l = 1.5, .emit_pk = .spark, .emit_tex = "" },
+                .{ .tex = "cosmic_bind", .mask = "astral_mask", .shell_kind = .sphere, .r = 0.38, .spin = 4.4, .ink = false, .toon = true, .distort = true, .pal = .violet, .col2 = .a, .pal2 = .sunlight, .k = 1.26, .a = 0.96, .trail_w = 0.26, .trail_l = 1.5, .emit_pk = .spark, .emit_tex = "" },
             },
             .tether = .{ .tex = "cosmic_tether", .mask = "", .col = .a, .pal = .flame, .col2 = .b, .col3 = .b, .k = 1.35, .r = 0.20, .core_k = 1.45, .endpoint_rings = false, .use_field_origin = true, .src_y = 0.95, .dst_y = 0.95, .scroll = .{ 2.6, 0.15 }, .mscale = 1.4, .toon = true, .distort = false, .emit_tex = "", .ink = false },
             .area = .{
@@ -118,18 +118,18 @@
                 .{ .what = .emit, .pt = .grip, .pk = .spark, .count = 6, .jitter = 0.22, .speed = .{ 1.4, 3.0 }, .up_vel = 1.4, .s0 = 0.08, .s1 = 0.02, .tex = "", .col = .a, .pal2 = .sprout, .a = 0.84 },
             },
             .release = .{},
-            .field = .{ .tex = "shrine_aura", .mask = "astral_mask", .shell_kind = null, .ground_tex = "shrine_chalice", .ground_a = 0.74, .ground_add = 0.0, .ground_pal = .steel, .ring_pal = .gold, .h = 0.5, .spin = 0.25, .scroll = .{ 0.6, 0.2 }, .mscale = 1.6, .ink = false, .toon = true, .distort = false, .col = .a, .col2 = .b, .pal2 = .sprout, .k = 0.82, .ink_ground = true, .perimeter_ring = true, .ring_w = 0.05, .ring_a = 0.86, .respect_radius = true, .charge_dial = true, .center_after_charge = false, .center_shell = .sphere, .center_r = 0.24, .center_h = 0.24, .center_up = 0.65, .center_tex = "shrine_aura", .emit_tex = "meep_spirit", .emit_size = 0.11, .emit_col = .a, .emit_pal = .gold },
+            .field = .{ .tex = "shrine_aura", .mask = "astral_mask", .shell_kind = null, .ground_tex = "shrine_chalice", .ground_a = 0.74, .ground_add = 0.0, .ground_pal = .steel, .ring_pal = .sunlight, .h = 0.5, .spin = 0.25, .scroll = .{ 0.6, 0.2 }, .mscale = 1.6, .ink = false, .toon = true, .distort = false, .col = .a, .col2 = .b, .pal2 = .sprout, .k = 0.82, .ink_ground = true, .perimeter_ring = true, .ring_w = 0.05, .ring_a = 0.86, .respect_radius = true, .charge_dial = true, .center_after_charge = false, .center_shell = .sphere, .center_r = 0.24, .center_h = 0.24, .center_up = 0.65, .center_tex = "shrine_aura", .emit_tex = "meep_spirit", .emit_size = 0.11, .emit_col = .a, .emit_pal = .sunlight },
             .area = .{
-                .{ .what = .sprite, .when_variant = 2, .up = 0.26, .r = 0.48, .dur = 0.32, .tex = "shrine_aura", .col = .a, .pal2 = .gold, .k = 1.16, .a = 0.82, .spin = 1.5, .toon = true },
+                .{ .what = .sprite, .when_variant = 2, .up = 0.26, .r = 0.48, .dur = 0.32, .tex = "shrine_aura", .col = .a, .pal2 = .sunlight, .k = 1.16, .a = 0.82, .spin = 1.5, .toon = true },
                 .{ .what = .shock, .when_variant = 2, .r = 0.68, .dur = 0.28, .col = .a, .k = 1.05, .a = 0.52 },
                 .{ .what = .motes, .when_variant = 2, .r = 0.65, .count = 6, .up_vel = 1.8, .col = .a },
-                .{ .what = .shell, .when_variant = 1, .up = 0.32, .shell_kind = .ring_band, .r = 0.82, .h = 0.24, .dur = 0.48, .tex = "shrine_aura", .pal = .sprout, .pal2 = .gold, .k = 1.18, .a = 0.86, .spin = 3.2, .toon = true },
+                .{ .what = .shell, .when_variant = 1, .up = 0.32, .shell_kind = .ring_band, .r = 0.82, .h = 0.24, .dur = 0.48, .tex = "shrine_aura", .pal = .sprout, .pal2 = .sunlight, .k = 1.18, .a = 0.86, .spin = 3.2, .toon = true },
                 .{ .what = .stamp, .when_variant = 1, .r = 0.76, .dur = 0.75, .tex = "shrine_aura", .pal = .sprout, .col2 = .a, .k = 1.02, .a = 0.62, .spin = 0.8, .toon = true, .ramp = .bloom },
                 .{ .what = .flash, .when_variant = 1, .up = 0.45, .r = 0.85, .dur = 0.20, .pal = .sprout, .k = 1.16 },
-                .{ .what = .emit, .when_variant = 1, .up = 0.5, .pk = .spark, .count = 12, .jitter = 0.38, .speed = .{ 1.6, 3.4 }, .up_vel = 2.2, .s0 = 0.09, .s1 = 0.03, .tex = "", .pal = .sprout, .pal2 = .gold, .k = 1.18, .a = 0.88 },
+                .{ .what = .emit, .when_variant = 1, .up = 0.5, .pk = .spark, .count = 12, .jitter = 0.38, .speed = .{ 1.6, 3.4 }, .up_vel = 2.2, .s0 = 0.09, .s1 = 0.03, .tex = "", .pal = .sprout, .pal2 = .sunlight, .k = 1.18, .a = 0.88 },
                 .{ .what = .stamp, .when_variant = 0, .r = 0.76, .dur = 0.70, .tex = "shrine_chalice", .col = .a, .pal = .sand, .k = 0.78, .a = 0.42, .toon = true, .ramp = .mark },
-                .{ .what = .shell, .when_variant = 0, .up = 0.6, .shell_kind = .ring_band, .r = 0.92, .h = 0.28, .dur = 0.36, .tex = "shrine_aura", .pal = .sprout, .pal2 = .gold, .k = 1.18, .a = 0.86, .spin = 3.6, .toon = true },
-                .{ .what = .emit, .when_variant = 0, .up = 0.6, .pk = .spark, .count = 12, .jitter = 0.36, .speed = .{ 1.8, 3.8 }, .up_vel = 2.5, .s0 = 0.10, .s1 = 0.03, .tex = "", .pal = .sprout, .pal2 = .gold, .k = 1.18, .a = 0.88 },
+                .{ .what = .shell, .when_variant = 0, .up = 0.6, .shell_kind = .ring_band, .r = 0.92, .h = 0.28, .dur = 0.36, .tex = "shrine_aura", .pal = .sprout, .pal2 = .sunlight, .k = 1.18, .a = 0.86, .spin = 3.6, .toon = true },
+                .{ .what = .emit, .when_variant = 0, .up = 0.6, .pk = .spark, .count = 12, .jitter = 0.36, .speed = .{ 1.8, 3.8 }, .up_vel = 2.5, .s0 = 0.10, .s1 = 0.03, .tex = "", .pal = .sprout, .pal2 = .sunlight, .k = 1.18, .a = 0.88 },
                 .{ .what = .flash, .when_variant = 0, .up = 0.6, .r = 0.95, .dur = 0.20, .pal = .sprout },
             },
         },

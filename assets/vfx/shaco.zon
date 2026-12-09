@@ -1,6 +1,6 @@
 .{
-    .primary = .void_c,
-    .accent = .blood,
+    .primary = .crimson,
+    .accent = .orange_fire,
     .dash_afterimage = false,
     .textures = .{
         .{ .name = "jester_shiv", .toon = true, .layers = .{
@@ -97,8 +97,8 @@
                 .{ .what = .emit, .at = 0.05, .pk = .spark, .radial = true, .count = 8, .speed = .{ 1.8, 3.8 }, .up_vel = 1.2, .s0 = 0.16, .tex = "jester_sparks", .pal = .flame, .pal2 = .magenta, .k = 1.22, .a = 0.86 },
             },
             .on_hit = .{
-                .{ .what = .sprite, .pt = .chest, .r = 1.45, .dur = 0.22, .tex = "deceive_slash", .pal = .flame, .pal2 = .blood, .k = 1.36, .a = 0.96, .toon = true, .ramp = .strike },
-                .{ .what = .sprite, .at = 0.01, .pt = .chest, .r = 0.95, .dur = 0.20, .tex = "shaco_hit", .pal = .blood, .pal2 = .flame, .k = 1.26, .a = 0.90, .toon = true },
+                .{ .what = .sprite, .pt = .chest, .r = 1.45, .dur = 0.22, .tex = "deceive_slash", .pal = .flame, .pal2 = .orange_fire, .k = 1.36, .a = 0.96, .toon = true, .ramp = .strike },
+                .{ .what = .sprite, .at = 0.01, .pt = .chest, .r = 0.95, .dur = 0.20, .tex = "shaco_hit", .pal = .orange_fire, .pal2 = .flame, .k = 1.26, .a = 0.90, .toon = true },
                 .{ .what = .emit, .at = 0.02, .pt = .chest, .pk = .spark, .radial = true, .count = 8, .speed = .{ 2.4, 5.2 }, .s0 = 0.18, .tex = "jester_sparks", .pal = .flame, .pal2 = .rose, .k = 1.20, .a = 0.84 },
             },
         },
@@ -163,7 +163,7 @@
                 .{ .when_variant = 3, .what = .stamp, .r = 2.6, .dur = 0.72, .tex = "hallucinate_seal", .pal = .violet, .col2 = .c, .k = 1.14, .a = 0.78, .toon = true, .ramp = .mark },
                 .{ .when_variant = 3, .what = .shell, .shell_kind = .sphere, .pt = .ground, .up = 0.95, .r = 1.25, .dur = 0.24, .tex = "hallucinate_burst", .col = .c, .col2 = .c, .k = 1.48, .a = 0.96, .toon = true },
                 .{ .when_variant = 3, .what = .sprite, .at = 0.01, .pt = .ground, .up = 1.00, .r = 1.12, .dur = 0.28, .tex = "box_grin", .col = .d, .col2 = .d, .a = 0.96, .add = 0, .spin = 0, .toon = true },
-                .{ .when_variant = 3, .what = .emit, .at = 0.01, .pt = .ground, .up = 0.85, .pk = .sliver, .radial = true, .count = 10, .speed = .{ 2.2, 5.2 }, .up_vel = 1.8, .grav = 5.0, .s0 = 0.22, .s1 = 0.10, .tex = "shiv_shard", .pal = .blood, .pal2 = .rose, .k = 1.15, .a = 0.90 },
+                .{ .when_variant = 3, .what = .emit, .at = 0.01, .pt = .ground, .up = 0.85, .pk = .sliver, .radial = true, .count = 10, .speed = .{ 2.2, 5.2 }, .up_vel = 1.8, .grav = 5.0, .s0 = 0.22, .s1 = 0.10, .tex = "shiv_shard", .pal = .orange_fire, .pal2 = .rose, .k = 1.15, .a = 0.90 },
                 .{ .when_variant = 3, .what = .shell, .at = 0.04, .shell_kind = .dome, .r = 2.5, .h = 2.2, .dur = 0.36, .tex = "hallucinate_burst", .mask = "jester_mask", .distort = true, .ink = true, .dark_core = true, .toon = true, .pal = .violet, .col2 = .d, .k = 1.15, .a = 0.56 },
                 .{ .when_variant = 3, .what = .shock, .at = 0.03, .r = 4.4, .dur = 0.36, .pal = .violet, .k = 1.20, .a = 0.82, .shake = 0.38 },
                 .{ .when_variant = 3, .what = .shell, .at = 0.05, .shell_kind = .flat_quad, .pt = .ground, .up = 0.85, .radial = true, .count = 8, .ring_r = 1.55, .r = 0.72, .h = 0.32, .dur = 0.34, .tex = "jester_shiv", .pal = .ice, .pal2 = .violet, .k = 1.36, .a = 0.94, .toon = true },

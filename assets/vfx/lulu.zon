@@ -1,6 +1,6 @@
 .{
-    .primary = .violet,
-    .accent = .gold,
+    .primary = .amethyst,
+    .accent = .lime,
     .textures = .{
         .{ .name = "glitter_bolt", .toon = true, .layers = .{
             .{ .prim = .{ .streak = .{ .width = 0.24, .head = 0.14, .tail = 1.82, .fibres = 12, .ragged = 0.20, .split = 0.34 } } },
@@ -61,14 +61,14 @@
     },
     .live_vfx = .{
         // E ally shield bubble + 4 rotating golden medallions (works on self & allies)
-        .{ .on_shielded_allies = true, .pt = .chest, .shell_kind = .sphere, .tex = "pix_shield_dome", .r = 1.00, .spin = 0.7, .col = .a, .pal = .violet, .col2 = .c, .k = 1.02, .a = 0.24, .toon = true },
+        .{ .on_shielded_allies = true, .pt = .chest, .shell_kind = .sphere, .tex = "pix_shield_dome", .r = 1.00, .spin = 0.7, .col = .a, .pal = .amethyst, .col2 = .c, .k = 1.02, .a = 0.24, .toon = true },
         .{ .on_shielded_allies = true, .pt = .chest, .count_from_dyn_u = 2, .tex = "fae_medallion", .r = 0.88, .up = 0.05, .spin = 1.8, .emit_size = 0.24, .col = .b, .col2 = .c, .k = 1.18, .a = 0.94, .toon = true },
         // W ally haste fairy-dust trail
         .{ .on_buffed_allies = true, .when_buff = .ms, .pt = .chest, .r = 0.85, .emit_pk = .star, .tex = "pix_sparkle", .emit_rate = 20, .emit_size = 0.24, .emit_speed = 1.6, .emit_up = 0.8, .col = .b, .col2 = .a, .pal2 = .magenta, .k = 1.18, .a = 0.86, .toon = true },
         // W enemy Polymorph: transform enemy into purple/violet hopping critter
-        .{ .on_marked_enemies = true, .when_buff = .polymorph, .pt = .ground, .up = 0.35, .pet_body = .critter, .pet_scale = 1.05, .r = 0.78, .emit_pk = .star, .tex = "pix_sparkle", .emit_rate = 10, .emit_size = 0.18, .emit_speed = 1.0, .emit_up = 0.9, .col = .a, .pal = .violet, .col2 = .b, .k = 1.15, .a = 0.84, .toon = true },
+        .{ .on_marked_enemies = true, .when_buff = .polymorph, .pt = .ground, .up = 0.35, .pet_body = .critter, .pet_scale = 1.05, .r = 0.78, .emit_pk = .star, .tex = "pix_sparkle", .emit_rate = 10, .emit_size = 0.18, .emit_speed = 1.0, .emit_up = 0.9, .col = .a, .pal = .amethyst, .col2 = .b, .k = 1.15, .a = 0.84, .toon = true },
         // R ally Wild Growth: enlarge ally 1.35x + persistent golden rune ring & sparkles
-        .{ .on_buffed_allies = true, .when_buff = .stats, .mark_val = 77.0, .pt = .ground, .body_scale = 1.35, .decal_kind = .disc, .tex = "wild_ring_sigil", .r = 1.38, .spin = 0.85, .col = .b, .col2 = .a, .pal2 = .violet, .k = 1.15, .a = 0.86, .toon = true },
+        .{ .on_buffed_allies = true, .when_buff = .stats, .mark_val = 77.0, .pt = .ground, .body_scale = 1.35, .decal_kind = .disc, .tex = "wild_ring_sigil", .r = 1.38, .spin = 0.85, .col = .b, .col2 = .a, .pal2 = .amethyst, .k = 1.15, .a = 0.86, .toon = true },
         .{ .on_buffed_allies = true, .when_buff = .stats, .mark_val = 77.0, .pt = .chest, .r = 1.25, .emit_pk = .star, .tex = "pix_sparkle", .emit_rate = 14, .emit_size = 0.22, .emit_speed = 1.2, .emit_up = 1.1, .col = .b, .col2 = .a, .pal2 = .magenta, .k = 1.15, .a = 0.84, .toon = true },
         // Slow aftermath green/gold sparkles on slowed enemies
         .{ .on_marked_enemies = true, .when_buff = .slow, .pt = .ground, .up = 0.35, .r = 0.85, .emit_pk = .star, .tex = "pix_sparkle", .emit_rate = 14, .emit_size = 0.18, .emit_speed = 1.2, .emit_up = 0.9, .col = .a, .pal = .sprout, .col2 = .b, .k = 1.10, .a = 0.80, .toon = true },
@@ -78,9 +78,9 @@
         .{
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.42, .dur = 0.22, .tex = "pix_sparkle", .col = .a, .pal = .magenta, .col2 = .c, .k = 1.12, .a = 0.86, .toon = true },
-                .{ .what = .halo, .pt = .grip, .r = 0.54, .dur = 0.22, .col = .a, .pal = .violet, .k = 1.05 },
+                .{ .what = .halo, .pt = .grip, .r = 0.54, .dur = 0.22, .col = .a, .pal = .amethyst, .k = 1.05 },
             },
-            .proj = .{ .tex = "glitter_bolt", .mask = "fae_flow", .shell_kind = .flat_quad, .r = 0.40, .h = 0.24, .spin = 0, .ink = true, .toon = true, .distort = true, .col = .a, .pal = .magenta, .col2 = .c, .k = 1.26, .a = 0.94, .trail_w = 0.12, .trail_l = 0.34, .trail_col = .a, .trail_pal = .violet, .emit_pk = .star, .emit_tex = "pix_sparkle" },
+            .proj = .{ .tex = "glitter_bolt", .mask = "fae_flow", .shell_kind = .flat_quad, .r = 0.40, .h = 0.24, .spin = 0, .ink = true, .toon = true, .distort = true, .col = .a, .pal = .magenta, .col2 = .c, .k = 1.26, .a = 0.94, .trail_w = 0.12, .trail_l = 0.34, .trail_col = .a, .trail_pal = .amethyst, .emit_pk = .star, .emit_tex = "pix_sparkle" },
             .release = .{
                 .{ .what = .emit, .pk = .star, .count = 8, .pt = .grip, .jitter = 0.28, .speed = .{ 1.8, 3.8 }, .drag = 2.4, .s0 = 0.20, .s1 = 0.05, .tex = "pix_sparkle", .col = .a, .pal = .magenta, .col2 = .c, .k = 1.12, .a = 0.84 },
             },
@@ -105,13 +105,13 @@
             .area = .{
                 // Variant 1: Ally Whimsy haste burst (white cartoon puffs + orange/rose & blue/violet blossoms + sparkles)
                 .{ .what = .flash, .when_variant = 1, .pt = .ground, .up = 0.85, .r = 0.72, .dur = 0.16, .col = .b, .k = 1.12 },
-                .{ .what = .emit, .when_variant = 1, .pk = .smoke, .up = 0.65, .count = 10, .jitter = 0.40, .speed = .{ 1.4, 3.0 }, .up_vel = 1.2, .s0 = 0.24, .s1 = 0.38, .tex = "fae_puff", .col = .c, .col2 = .a, .pal2 = .violet, .k = 1.05, .a = 0.74, .ramp = .smoke },
+                .{ .what = .emit, .when_variant = 1, .pk = .smoke, .up = 0.65, .count = 10, .jitter = 0.40, .speed = .{ 1.4, 3.0 }, .up_vel = 1.2, .s0 = 0.24, .s1 = 0.38, .tex = "fae_puff", .col = .c, .col2 = .a, .pal2 = .amethyst, .k = 1.05, .a = 0.74, .ramp = .smoke },
                 .{ .what = .emit, .when_variant = 1, .at = 0.02, .pk = .star, .radial = true, .up = 0.65, .count = 8, .jitter = 0.38, .speed = .{ 1.8, 3.8 }, .up_vel = 1.4, .grav = 1.8, .s0 = 0.22, .s1 = 0.10, .tex = "fae_blossom", .col = .b, .col2 = .a, .pal2 = .rose, .k = 1.14, .a = 0.88, .toon = true },
-                .{ .what = .emit, .when_variant = 1, .at = 0.02, .pk = .star, .radial = true, .up = 0.65, .count = 6, .jitter = 0.36, .speed = .{ 1.6, 3.6 }, .up_vel = 1.5, .grav = 1.8, .s0 = 0.22, .s1 = 0.10, .tex = "fae_blossom", .col = .a, .pal = .violet, .col2 = .a, .pal2 = .ice, .k = 1.14, .a = 0.88, .toon = true },
+                .{ .what = .emit, .when_variant = 1, .at = 0.02, .pk = .star, .radial = true, .up = 0.65, .count = 6, .jitter = 0.36, .speed = .{ 1.6, 3.6 }, .up_vel = 1.5, .grav = 1.8, .s0 = 0.22, .s1 = 0.10, .tex = "fae_blossom", .col = .a, .pal = .amethyst, .col2 = .a, .pal2 = .ice, .k = 1.14, .a = 0.88, .toon = true },
                 .{ .what = .emit, .when_variant = 1, .at = 0.04, .pk = .star, .radial = true, .up = 0.65, .count = 8, .jitter = 0.34, .speed = .{ 2.0, 4.0 }, .s0 = 0.18, .s1 = 0.05, .tex = "pix_sparkle", .col = .c, .col2 = .a, .pal2 = .magenta, .k = 1.16, .a = 0.86 },
                 // Variant 2: Enemy Polymorph arrival (white cloud puffs + green clover petals + sparkles burst)
                 .{ .what = .flash, .when_variant = 2, .pt = .ground, .up = 0.85, .r = 0.68, .dur = 0.14, .col = .c, .k = 1.12 },
-                .{ .what = .emit, .when_variant = 2, .pk = .smoke, .up = 0.55, .count = 12, .jitter = 0.42, .speed = .{ 1.4, 3.4 }, .up_vel = 1.3, .s0 = 0.26, .s1 = 0.40, .tex = "fae_puff", .col = .c, .col2 = .a, .pal2 = .violet, .k = 1.04, .a = 0.78, .ramp = .smoke },
+                .{ .what = .emit, .when_variant = 2, .pk = .smoke, .up = 0.55, .count = 12, .jitter = 0.42, .speed = .{ 1.4, 3.4 }, .up_vel = 1.3, .s0 = 0.26, .s1 = 0.40, .tex = "fae_puff", .col = .c, .col2 = .a, .pal2 = .amethyst, .k = 1.04, .a = 0.78, .ramp = .smoke },
                 .{ .what = .emit, .when_variant = 2, .at = 0.02, .pk = .star, .radial = true, .up = 0.55, .count = 12, .jitter = 0.38, .speed = .{ 2.0, 4.2 }, .up_vel = 1.6, .grav = 2.2, .s0 = 0.24, .s1 = 0.12, .tex = "fae_blossom", .col = .a, .pal = .sprout, .col2 = .b, .k = 1.14, .a = 0.90, .toon = true },
                 .{ .what = .emit, .when_variant = 2, .at = 0.03, .pk = .star, .radial = true, .up = 0.65, .count = 8, .jitter = 0.34, .speed = .{ 1.8, 3.6 }, .s0 = 0.18, .s1 = 0.05, .tex = "pix_sparkle", .col = .b, .col2 = .a, .pal2 = .magenta, .k = 1.14, .a = 0.86 },
             },
@@ -152,19 +152,19 @@
         // R: 野性生长 (Wild Growth) — concentric violet shockwaves, green leaves burst, golden inner rune ring + wide violet slow field
         .{
             .cast = .{
-                .{ .what = .sprite, .pt = .grip, .r = 0.56, .dur = 0.18, .tex = "pix_sparkle", .col = .b, .col2 = .a, .pal2 = .violet, .k = 1.14, .a = 0.86, .toon = true },
+                .{ .what = .sprite, .pt = .grip, .r = 0.56, .dur = 0.18, .tex = "pix_sparkle", .col = .b, .col2 = .a, .pal2 = .amethyst, .k = 1.14, .a = 0.86, .toon = true },
                 .{ .what = .halo, .pt = .grip, .r = 0.78, .dur = 0.20, .col = .b, .k = 1.12 },
             },
-            .field = .{ .tex = "wild_growth_aura", .mask = "fae_flow", .shell_kind = null, .ground_tex = "wild_growth_aura", .ground_a = 0.22, .ground_col = .a, .ground_pal = .violet, .perimeter_ring = true, .ring_col = .a, .ring_pal = .violet, .ring_w = 0.08, .ring_a = 0.66, .center_shell = null, .spin = 1.0, .scroll = .{ 0.8, 0.3 }, .mscale = 1.6, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a, .pal2 = .magenta, .emit_tex = "pix_sparkle", .emit_col = .b, .orbit_emit = true, .orbit_count = 8, .orbit_speed = 1.7, .emit_size = 0.22 },
+            .field = .{ .tex = "wild_growth_aura", .mask = "fae_flow", .shell_kind = null, .ground_tex = "wild_growth_aura", .ground_a = 0.22, .ground_col = .a, .ground_pal = .amethyst, .perimeter_ring = true, .ring_col = .a, .ring_pal = .amethyst, .ring_w = 0.08, .ring_a = 0.66, .center_shell = null, .spin = 1.0, .scroll = .{ 0.8, 0.3 }, .mscale = 1.6, .ink = true, .toon = true, .distort = true, .col = .b, .col2 = .a, .pal2 = .magenta, .emit_tex = "pix_sparkle", .emit_col = .b, .orbit_emit = true, .orbit_count = 8, .orbit_speed = 1.7, .emit_size = 0.22 },
             .release = .{},
             .area = .{
                 .{ .what = .flash, .pt = .ground, .up = 1.0, .r = 0.95, .dur = 0.18, .col = .b, .k = 1.12 },
-                .{ .what = .stamp, .r_mul = 0.82, .dur = 0.62, .tex = "wild_growth_aura", .col = .a, .pal = .violet, .col2 = .b, .k = 1.08, .a = 0.45, .toon = true, .ramp = .mark, .spin = 2.4 },
-                .{ .what = .shock, .r_mul = 0.96, .dur = 0.34, .col = .a, .pal = .violet, .k = 1.12, .a = 0.62, .shake = 0.20 },
+                .{ .what = .stamp, .r_mul = 0.82, .dur = 0.62, .tex = "wild_growth_aura", .col = .a, .pal = .amethyst, .col2 = .b, .k = 1.08, .a = 0.45, .toon = true, .ramp = .mark, .spin = 2.4 },
+                .{ .what = .shock, .r_mul = 0.96, .dur = 0.34, .col = .a, .pal = .amethyst, .k = 1.12, .a = 0.62, .shake = 0.20 },
                 .{ .what = .shock, .at = 0.06, .r_mul = 0.72, .dur = 0.30, .col = .a, .pal = .magenta, .k = 1.10, .a = 0.48 },
                 .{ .what = .emit, .at = 0.02, .pk = .star, .radial = true, .ring_r = 0.7, .up = 0.8, .count = 18, .jitter = 0.48, .speed = .{ 2.4, 5.2 }, .up_vel = 2.4, .grav = 2.6, .s0 = 0.34, .s1 = 0.14, .tex = "fae_blossom", .col = .a, .pal = .sprout, .col2 = .b, .k = 1.14, .a = 0.92, .toon = true },
                 .{ .what = .emit, .at = 0.05, .pk = .star, .radial = true, .ring_r = 0.5, .up = 0.8, .count = 14, .jitter = 0.44, .speed = .{ 2.6, 5.4 }, .up_vel = 1.8, .grav = 2.6, .s0 = 0.24, .s1 = 0.06, .tex = "pix_sparkle", .col = .b, .col2 = .a, .pal2 = .magenta, .k = 1.14, .a = 0.86 },
-                .{ .what = .light, .pt = .ground, .up = 1.0, .r = 6.5, .dur = 0.42, .col = .a, .pal = .violet, .k = 1.12 },
+                .{ .what = .light, .pt = .ground, .up = 1.0, .r = 6.5, .dur = 0.42, .col = .a, .pal = .amethyst, .k = 1.12 },
             },
         },
     },

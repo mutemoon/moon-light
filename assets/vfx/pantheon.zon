@@ -1,6 +1,6 @@
 .{
-    .primary = .gold,
-    .accent = .ember,
+    .primary = .orange_fire,
+    .accent = .sunlight,
     .textures = .{
         .{ .name = "comet_spear", .toon = true, .layers = .{
             .{ .prim = .{ .streak = .{ .width = 0.20, .head = 0.14, .tail = 2.05, .fibres = 14, .ragged = 0.18 } } },
@@ -67,7 +67,7 @@
         // Passive 5-stack Mortal Will weapon-tip flame & hero glow
         .{ .dyn_u_idx = 2, .dyn_u_val = 5, .pt = .weapon_tip, .tex = "mortal_spark", .r = 0.36, .spin = 3.2, .col = .b, .col2 = .a, .k = 1.18, .a = 0.86, .toon = true, .body_glow = 0.26, .emit_pk = .spark, .emit_rate = 14, .emit_size = 0.12, .emit_speed = 2.2, .emit_up = 1.1 },
         // Q Charging early (<= 0.35s) cyan-gold spear tip vortex
-        .{ .dyn_u_idx = 3, .dyn_u_val = 1, .pt = .weapon_tip, .tex = "spear_charge", .r = 0.52, .spin = 5.5, .pal = .ice, .pal2 = .gold, .k = 1.26, .a = 0.92, .toon = true, .emit_pk = .spark, .emit_rate = 20, .emit_size = 0.14, .emit_speed = 3.0, .emit_spread = 0.85 },
+        .{ .dyn_u_idx = 3, .dyn_u_val = 1, .pt = .weapon_tip, .tex = "spear_charge", .r = 0.52, .spin = 5.5, .pal = .ice, .pal2 = .orange_fire, .k = 1.26, .a = 0.92, .toon = true, .emit_pk = .spark, .emit_rate = 20, .emit_size = 0.14, .emit_speed = 3.0, .emit_spread = 0.85 },
         // Q Charging throw-ready (> 0.35s) fiery gold-ember spear tip vortex
         .{ .dyn_u_idx = 3, .dyn_u_val = 3, .pt = .weapon_tip, .tex = "spear_charge", .r = 0.58, .spin = 7.2, .col = .a, .col2 = .b, .k = 1.28, .a = 0.94, .toon = true, .emit_pk = .spark, .emit_rate = 24, .emit_size = 0.14, .emit_speed = 3.4, .emit_spread = 0.9 },
         // W Shield Vault parabolic leap arc ribbon
@@ -165,7 +165,7 @@
             },
             .area = .{
                 // Spear landing beat ahead of crash (tip-down plunging angle)
-                .{ .when_variant = 1, .what = .erupt_prop, .prop_asset = .spear, .prop_scale = 1.35, .fall_from_y = 11.5, .pitch0 = 1.95, .pitch1 = 1.95, .dur = 0.23, .linger_dur = 0.48, .prop_glow = 0.85, .pal = .gold, .wake_tex = "comet_spear" },
+                .{ .when_variant = 1, .what = .erupt_prop, .prop_asset = .spear, .prop_scale = 1.35, .fall_from_y = 11.5, .pitch0 = 1.95, .pitch1 = 1.95, .dur = 0.23, .linger_dur = 0.48, .prop_glow = 0.85, .pal = .orange_fire, .wake_tex = "comet_spear" },
                 .{ .when_variant = 1, .what = .flash, .at = 0.22, .r = 1.15, .dur = 0.18, .col = .a, .k = 1.25 },
                 .{ .when_variant = 1, .what = .stamp, .at = 0.22, .dk = .disc, .r = 1.05, .dur = 0.65, .col = .d, .a = 0.50, .add = 0, .height = 0.05 },
                 .{ .when_variant = 1, .what = .shock, .at = 0.22, .r = 1.65, .dur = 0.26, .col = .a, .k = 1.18, .a = 0.84 },

@@ -1,6 +1,6 @@
 .{
-    .primary = .ember,
-    .accent = .gold,
+    .primary = .orange_fire,
+    .accent = .flame,
     .textures = .{
         .{ .name = "sear_lance", .toon = true, .layers = .{
             .{ .prim = .{ .streak = .{ .width = 0.28, .head = 0.20, .tail = 1.75, .fibres = 13, .kink = 0.12, .ragged = 0.34 } } },

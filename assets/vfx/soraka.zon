@@ -1,6 +1,6 @@
 .{
-    .primary = .sprout,
-    .accent = .gold,
+    .primary = .emerald,
+    .accent = .sunlight,
     .textures = .{
         .{ .name = "astral_star", .layers = .{
             .{ .prim = .{ .glow = .{ .power = 2.8, .breakup = 0.20, .wisps = 6 } } },
@@ -60,7 +60,7 @@
     .live_vfx = .{
         // Rejuvenation aura on Soraka and W-transferred allies (.ms buff sourced from Soraka)
         .{ .on_buffed_allies = true, .when_buff = .ms, .pt = .ground, .decal_kind = .ring, .r = 0.76, .h = 0.05, .pal = .venom, .a = 0.46 },
-        .{ .on_buffed_allies = true, .when_buff = .ms, .pt = .chest, .tex = "star_motes", .emit_pk = .star, .emit_rate = 10, .emit_size = 0.13, .emit_speed = 0.8, .emit_up = 1.3, .pal = .venom, .pal2 = .gold, .a = 0.80 },
+        .{ .on_buffed_allies = true, .when_buff = .ms, .pt = .chest, .tex = "star_motes", .emit_pk = .star, .emit_rate = 10, .emit_size = 0.13, .emit_speed = 0.8, .emit_up = 1.3, .pal = .venom, .pal2 = .sunlight, .a = 0.80 },
         // Equinox root rune ring at rooted enemies' feet
         .{ .on_marked_enemies = true, .when_buff = .root, .pt = .ground, .decal_kind = .disc, .r = 0.74, .tex = "equinox_root_ring", .pal = .violet, .pal2 = .moon, .spin = 1.6, .a = 0.84 },
         .{ .on_marked_enemies = true, .when_buff = .root, .pt = .ground, .decal_kind = .ring, .r = 0.76, .h = 0.06, .pal = .violet, .a = 0.80 },
@@ -69,21 +69,21 @@
         // Q: 星界诅咒 / 流星坠落 (Starcall) — staff starlight -> falling golden comet -> sunburst & violet mist -> Rejuvenation return orb
         .{
             .cast = .{
-                .{ .what = .sprite, .pt = .weapon_tip, .r = 0.36, .dur = 0.24, .tex = "astral_star", .pal = .gold, .pal2 = .moon, .k = 1.15, .a = 0.88, .spin = 2.4 },
-                .{ .what = .emit, .pt = .weapon_tip, .pk = .star, .count = 5, .jitter = 0.18, .speed = .{ 0.6, 1.6 }, .up_vel = 1.4, .s0 = 0.13, .s1 = 0.04, .tex = "star_motes", .pal = .gold, .pal2 = .moon, .k = 1.16, .a = 0.84 },
+                .{ .what = .sprite, .pt = .weapon_tip, .r = 0.36, .dur = 0.24, .tex = "astral_star", .pal = .sunlight, .pal2 = .moon, .k = 1.15, .a = 0.88, .spin = 2.4 },
+                .{ .what = .emit, .pt = .weapon_tip, .pk = .star, .count = 5, .jitter = 0.18, .speed = .{ 0.6, 1.6 }, .up_vel = 1.4, .s0 = 0.13, .s1 = 0.04, .tex = "star_motes", .pal = .sunlight, .pal2 = .moon, .k = 1.16, .a = 0.84 },
             },
             .release = .{
-                .{ .what = .sprite, .pt = .weapon_tip, .r = 0.50, .dur = 0.22, .tex = "astral_star", .pal = .gold, .pal2 = .moon, .k = 1.20, .a = 0.90, .ramp = .strike },
+                .{ .what = .sprite, .pt = .weapon_tip, .r = 0.50, .dur = 0.22, .tex = "astral_star", .pal = .sunlight, .pal2 = .moon, .k = 1.20, .a = 0.90, .ramp = .strike },
             },
-            .proj = .{ .tex = "rejuv_orb", .fly_h = 0.92, .r = 0.18, .spin = 4.0, .pal = .venom, .pal2 = .gold, .k = 1.18, .a = 0.92, .trail_strip = true, .trail_w = 0.16, .trail_l = 1.1, .trail_pal = .gold, .emit_pk = .star, .emit_tex = "star_motes" },
+            .proj = .{ .tex = "rejuv_orb", .fly_h = 0.92, .r = 0.18, .spin = 4.0, .pal = .venom, .pal2 = .sunlight, .k = 1.18, .a = 0.92, .trail_strip = true, .trail_w = 0.16, .trail_l = 1.1, .trail_pal = .sunlight, .emit_pk = .star, .emit_tex = "star_motes" },
             .area = .{
-                .{ .what = .stamp, .r = 1.05, .r_mul = 0.85, .dur = 0.44, .tex = "starcall_ring", .pal = .gold, .pal2 = .moon, .k = 1.12, .a = 0.78, .ramp = .mark },
-                .{ .what = .stamp, .at = 0.01, .r = 1.08, .r_mul = 0.85, .dur = 0.48, .tex = "equinox_zone", .pal = .violet, .pal2 = .gold, .k = 1.05, .a = 0.56, .spin = 1.4, .ramp = .bloom },
-                .{ .what = .sprite, .at = 0.01, .pt = .ground, .up = 0.25, .r = 0.75, .dur = 0.24, .tex = "astral_star", .pal = .gold, .pal2 = .moon, .k = 1.18, .a = 0.88, .ramp = .strike },
-                .{ .what = .shell, .at = 0.02, .shell_kind = .dome, .r = 0.96, .r_mul = 0.78, .h = 0.58, .dur = 0.36, .tex = "equinox_veil", .mask = "astral_mask", .distort = true, .pal = .violet, .pal2 = .gold, .k = 1.05, .a = 0.38, .ramp = .smoke },
-                .{ .what = .shock, .at = 0.02, .r = 2.2, .dur = 0.26, .pal = .gold, .k = 1.10, .a = 0.68 },
-                .{ .what = .emit, .at = 0.03, .pk = .star, .radial = true, .count = 12, .jitter = 0.40, .speed = .{ 1.6, 4.0 }, .up_vel = 1.6, .s0 = 0.16, .s1 = 0.05, .tex = "star_motes", .pal = .gold, .pal2 = .moon, .k = 1.16, .a = 0.88 },
-                .{ .what = .light, .pt = .ground, .up = 0.8, .r = 4.6, .dur = 0.30, .pal = .gold, .k = 1.12 },
+                .{ .what = .stamp, .r = 1.05, .r_mul = 0.85, .dur = 0.44, .tex = "starcall_ring", .pal = .sunlight, .pal2 = .moon, .k = 1.12, .a = 0.78, .ramp = .mark },
+                .{ .what = .stamp, .at = 0.01, .r = 1.08, .r_mul = 0.85, .dur = 0.48, .tex = "equinox_zone", .pal = .violet, .pal2 = .sunlight, .k = 1.05, .a = 0.56, .spin = 1.4, .ramp = .bloom },
+                .{ .what = .sprite, .at = 0.01, .pt = .ground, .up = 0.25, .r = 0.75, .dur = 0.24, .tex = "astral_star", .pal = .sunlight, .pal2 = .moon, .k = 1.18, .a = 0.88, .ramp = .strike },
+                .{ .what = .shell, .at = 0.02, .shell_kind = .dome, .r = 0.96, .r_mul = 0.78, .h = 0.58, .dur = 0.36, .tex = "equinox_veil", .mask = "astral_mask", .distort = true, .pal = .violet, .pal2 = .sunlight, .k = 1.05, .a = 0.38, .ramp = .smoke },
+                .{ .what = .shock, .at = 0.02, .r = 2.2, .dur = 0.26, .pal = .sunlight, .k = 1.10, .a = 0.68 },
+                .{ .what = .emit, .at = 0.03, .pk = .star, .radial = true, .count = 12, .jitter = 0.40, .speed = .{ 1.6, 4.0 }, .up_vel = 1.6, .s0 = 0.16, .s1 = 0.05, .tex = "star_motes", .pal = .sunlight, .pal2 = .moon, .k = 1.16, .a = 0.88 },
+                .{ .what = .light, .pt = .ground, .up = 0.8, .r = 4.6, .dur = 0.30, .pal = .sunlight, .k = 1.12 },
             },
         },
         // W: 星之灌注 (Astral Infusion) — emerald tether beam from Soraka to ally + swirling emerald heal aura on ally
@@ -92,7 +92,7 @@
                 .{ .what = .sprite, .pt = .grip, .r = 0.30, .dur = 0.18, .tex = "astral_star", .pal = .venom, .pal2 = .moon, .k = 1.14, .a = 0.84 },
             },
             .release = .{},
-            .tether = .{ .tex = "infusion_beam", .mask = "astral_mask", .pal = .venom, .pal2 = .sprout, .pal3 = .moon, .k = 1.12, .r = 0.16, .src_pt = .grip, .dst_y = 1.05, .endpoint_rings = false, .distort = true, .emit_tex = "star_motes" },
+            .tether = .{ .tex = "infusion_beam", .mask = "astral_mask", .pal = .venom, .pal2 = .emerald, .pal3 = .moon, .k = 1.12, .r = 0.16, .src_pt = .grip, .dst_y = 1.05, .endpoint_rings = false, .distort = true, .emit_tex = "star_motes" },
             .area = .{
                 .{ .what = .stamp, .r = 1.05, .dur = 0.56, .tex = "infusion_swirl", .pal = .venom, .pal2 = .moon, .k = 1.12, .a = 0.74, .spin = 3.2, .ramp = .mark },
                 .{ .what = .sprite, .pt = .chest, .r = 0.44, .dur = 0.22, .tex = "astral_star", .pal = .moon, .pal2 = .venom, .k = 1.15, .a = 0.84, .ramp = .strike },
@@ -122,17 +122,17 @@
         // R: 祈愿 (Wish) — monumental translucent emerald-and-gold celestial light pillars descending onto every living ally
         .{
             .cast = .{
-                .{ .what = .sprite, .pt = .weapon_tip, .r = 0.38, .dur = 0.22, .tex = "astral_star", .pal = .venom, .pal2 = .gold, .k = 1.15, .a = 0.88, .spin = 2.6 },
+                .{ .what = .sprite, .pt = .weapon_tip, .r = 0.38, .dur = 0.22, .tex = "astral_star", .pal = .venom, .pal2 = .sunlight, .k = 1.15, .a = 0.88, .spin = 2.6 },
                 .{ .what = .light, .pt = .chest, .r = 5.0, .dur = 0.26, .pal = .venom, .k = 1.12 },
             },
             .release = .{},
             .area = .{
-                .{ .what = .stamp, .r = 1.38, .dur = 0.72, .tex = "wish_mandala", .pal = .venom, .pal2 = .gold, .k = 1.08, .a = 0.70, .spin = 1.8, .ramp = .mark },
-                .{ .what = .shell, .at = 0.02, .shell_kind = .pillar, .pt = .ground, .r = 0.92, .h = 6.8, .dur = 0.72, .tex = "wish_pillar", .mask = "astral_mask", .distort = true, .pal = .venom, .pal2 = .sprout, .k = 1.05, .a = 0.42, .ramp = .strike },
-                .{ .what = .shell, .at = 0.03, .shell_kind = .pillar, .pt = .ground, .r = 0.44, .h = 6.2, .dur = 0.58, .tex = "wish_pillar", .pal = .gold, .pal2 = .venom, .k = 1.08, .a = 0.36, .ramp = .strike },
-                .{ .what = .shell, .at = 0.02, .shell_kind = .ring_band, .pt = .ground, .up = 0.12, .r = 1.24, .h = 0.42, .dur = 0.65, .tex = "wish_mandala", .pal = .gold, .pal2 = .venom, .k = 1.06, .a = 0.46, .spin = 2.4 },
+                .{ .what = .stamp, .r = 1.38, .dur = 0.72, .tex = "wish_mandala", .pal = .venom, .pal2 = .sunlight, .k = 1.08, .a = 0.70, .spin = 1.8, .ramp = .mark },
+                .{ .what = .shell, .at = 0.02, .shell_kind = .pillar, .pt = .ground, .r = 0.92, .h = 6.8, .dur = 0.72, .tex = "wish_pillar", .mask = "astral_mask", .distort = true, .pal = .venom, .pal2 = .emerald, .k = 1.05, .a = 0.42, .ramp = .strike },
+                .{ .what = .shell, .at = 0.03, .shell_kind = .pillar, .pt = .ground, .r = 0.44, .h = 6.2, .dur = 0.58, .tex = "wish_pillar", .pal = .sunlight, .pal2 = .venom, .k = 1.08, .a = 0.36, .ramp = .strike },
+                .{ .what = .shell, .at = 0.02, .shell_kind = .ring_band, .pt = .ground, .up = 0.12, .r = 1.24, .h = 0.42, .dur = 0.65, .tex = "wish_mandala", .pal = .sunlight, .pal2 = .venom, .k = 1.06, .a = 0.46, .spin = 2.4 },
                 .{ .what = .shock, .at = 0.04, .r = 2.0, .dur = 0.30, .pal = .venom, .k = 1.05, .a = 0.48 },
-                .{ .what = .emit, .at = 0.08, .pk = .star, .radial = true, .ring_r = 0.55, .count = 14, .jitter = 0.55, .speed = .{ 0.15, 0.5 }, .up_vel = 3.2, .life = .{ 0.55, 0.95 }, .s0 = 0.16, .s1 = 0.05, .tex = "star_motes", .pal = .gold, .pal2 = .moon, .k = 1.15, .a = 0.88 },
+                .{ .what = .emit, .at = 0.08, .pk = .star, .radial = true, .ring_r = 0.55, .count = 14, .jitter = 0.55, .speed = .{ 0.15, 0.5 }, .up_vel = 3.2, .life = .{ 0.55, 0.95 }, .s0 = 0.16, .s1 = 0.05, .tex = "star_motes", .pal = .sunlight, .pal2 = .moon, .k = 1.15, .a = 0.88 },
                 .{ .what = .light, .pt = .ground, .up = 1.6, .r = 6.5, .dur = 0.55, .pal = .venom, .k = 1.15 },
             },
         },

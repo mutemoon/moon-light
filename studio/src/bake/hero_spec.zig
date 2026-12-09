@@ -22,6 +22,26 @@ pub const HeroId = enum(u8) {
     brawl = 10,
 };
 
+pub const BodyArchetype = enum(u8) {
+    body_female_slim = 0,
+    body_female_robe = 1,
+    body_female_armor = 2,
+    body_male_agile = 3,
+    body_male_robe = 4,
+    body_male_heavy = 5,
+    body_yordle = 6,
+    body_beast = 7,
+    body_floating = 8,
+};
+
+pub const ArchetypeProfile = struct {
+    id: BodyArchetype,
+    params: params.AnatomyParams,
+    rig_height: f32,
+    height: f32,
+    pal: Palette,
+};
+
 /// Must match `src/style.zig` `Family` enum indices.
 pub const Fam = struct {
     pub const gold: u8 = 2;
@@ -757,12 +777,10 @@ fn rotBetweenAt(src_pivot: Vec3, dst_pivot: Vec3, from_dir: Vec3, to_dir: Vec3) 
         .mul(Mat4.translate(-src_pivot.x, -src_pivot.y, -src_pivot.z));
 }
 
-/// Computes exact 35-bone Game bind pivots directly from the hero's Studio ANSUR II CharSpec!
-pub fn computeGamePivots(id: HeroId) [game_bone_count][3]f32 {
-    const prof = profileOf(id);
-    const sp = ansur.deriveFromParams(prof.params);
-    // Use sp.y_ankle/foot offset matching studio/src/skin/body.zig sole (= 0 in Studio bind pose)
-    const hr = HangRig.build(sp, prof.rig_height);
+/// Computes exact 36-bone Game bind pivots directly from AnatomyParams & rig_height.
+pub fn computeParamsPivots(ap: params.AnatomyParams, rig_height: f32) [game_bone_count][3]f32 {
+    const sp = ansur.deriveFromParams(ap);
+    const hr = HangRig.build(sp, rig_height);
     const j = hr.game_joints;
     const s = hr.scale;
 
@@ -828,4 +846,181 @@ pub fn computeGamePivots(id: HeroId) [game_bone_count][3]f32 {
     set(&out, .shell_l, Vec3.init(sh_l_g.x, sh_l_g.y + 0.08, sh_l_g.z - 0.04));
     set(&out, .shell_r, Vec3.init(sh_r_g.x, sh_r_g.y + 0.08, sh_r_g.z + 0.04));
     return out;
+}
+
+pub fn computeGamePivots(id: HeroId) [game_bone_count][3]f32 {
+    const prof = profileOf(id);
+    return computeParamsPivots(prof.params, prof.rig_height);
+}
+
+pub fn computeArchetypePivots(arch: BodyArchetype) [game_bone_count][3]f32 {
+    const prof = archetypeProfile(arch);
+    return computeParamsPivots(prof.params, prof.rig_height);
+}
+
+fn neutralModularPalette() Palette {
+    return .{
+        .skin = srgb(0xFFFFFF),
+        .hair = srgb(0xFFFFFF),
+        .hair_tip = srgb(0xFFFFFF),
+        .cloth_pri = srgb(0xFFFFFF),
+        .cloth_sec = srgb(0xFFFFFF),
+        .cloth_drk = srgb(0xD8D8D8),
+        .metal = srgb(0xFFFFFF),
+        .trim = srgb(0xFFFFFF),
+        .accent = srgb(0xFFFFFF),
+        .eye_top = srgb(0xC0C0C0),
+        .eye_bot = srgb(0xFFFFFF),
+    };
+}
+
+pub fn archetypeProfile(arch: BodyArchetype) ArchetypeProfile {
+    const pal = neutralModularPalette();
+    return switch (arch) {
+        .body_female_slim => blk: {
+            var p = params.AnatomyParams.fromPreset(.anime_teen);
+            p.global.height_scale = 0.99;
+            p.global.leg_ratio = 1.12;
+            p.global.head_scale = 1.06;
+            p.bone.shoulder_width = 0.84;
+            p.bone.ribcage_width = 0.86;
+            p.bone.pelvis_width = 0.94;
+            p.bone.jaw_width = 0.84;
+            p.bone.neck_length = 1.08;
+            p.muscle.mass = 0.64;
+            p.muscle.definition = 0.34;
+            p.skin.include_hair = false;
+            break :blk .{ .id = arch, .params = p, .rig_height = 1.92, .height = 1.92, .pal = pal };
+        },
+        .body_female_robe => blk: {
+            var p = params.AnatomyParams.fromPreset(.anime_teen);
+            p.global.height_scale = 0.98;
+            p.global.leg_ratio = 1.08;
+            p.global.head_scale = 1.08;
+            p.bone.shoulder_width = 0.82;
+            p.bone.ribcage_width = 0.84;
+            p.bone.pelvis_width = 0.92;
+            p.bone.jaw_width = 0.82;
+            p.bone.neck_length = 1.10;
+            p.muscle.mass = 0.58;
+            p.muscle.definition = 0.28;
+            p.skin.include_hair = false;
+            break :blk .{ .id = arch, .params = p, .rig_height = 1.90, .height = 1.88, .pal = pal };
+        },
+        .body_female_armor => blk: {
+            var p = params.AnatomyParams.fromPreset(.anime_teen);
+            p.global.height_scale = 1.03;
+            p.global.leg_ratio = 1.14;
+            p.global.head_scale = 0.98;
+            p.bone.shoulder_width = 0.96;
+            p.bone.ribcage_width = 0.94;
+            p.bone.pelvis_width = 0.94;
+            p.bone.jaw_width = 0.86;
+            p.bone.neck_length = 1.08;
+            p.muscle.mass = 0.78;
+            p.muscle.definition = 0.44;
+            p.skin.include_hair = false;
+            break :blk .{ .id = arch, .params = p, .rig_height = 1.98, .height = 2.08, .pal = pal };
+        },
+        .body_male_agile => blk: {
+            var p = params.AnatomyParams.fromPreset(.anime_male);
+            p.global.height_scale = 1.02;
+            p.global.leg_ratio = 1.08;
+            p.bone.robustness = 0.92;
+            p.bone.shoulder_width = 0.98;
+            p.bone.ribcage_width = 0.95;
+            p.bone.pelvis_width = 0.90;
+            p.bone.jaw_width = 0.86;
+            p.muscle.mass = 0.86;
+            p.muscle.definition = 0.52;
+            p.fat.body_fat_pct = 0.10;
+            p.skin.include_hair = false;
+            break :blk .{ .id = arch, .params = p, .rig_height = 1.95, .height = 2.02, .pal = pal };
+        },
+        .body_male_robe => blk: {
+            var p = params.AnatomyParams.fromPreset(.anime_male);
+            p.global.height_scale = 1.05;
+            p.global.leg_ratio = 1.04;
+            p.bone.robustness = 0.96;
+            p.bone.shoulder_width = 1.04;
+            p.bone.ribcage_width = 0.98;
+            p.bone.pelvis_width = 0.92;
+            p.bone.jaw_width = 0.86;
+            p.muscle.mass = 0.84;
+            p.muscle.definition = 0.46;
+            p.fat.body_fat_pct = 0.12;
+            p.skin.include_hair = false;
+            break :blk .{ .id = arch, .params = p, .rig_height = 2.00, .height = 2.10, .pal = pal };
+        },
+        .body_male_heavy => blk: {
+            var p = params.AnatomyParams.fromPreset(.anime_male);
+            p.global.height_scale = 1.10;
+            p.global.head_scale = 0.88;
+            p.global.leg_ratio = 0.98;
+            p.bone.robustness = 1.32;
+            p.bone.shoulder_width = 1.24;
+            p.bone.ribcage_width = 1.18;
+            p.bone.ribcage_depth = 1.14;
+            p.bone.pelvis_width = 0.96;
+            p.bone.jaw_width = 1.02;
+            p.bone.neck_length = 0.88;
+            p.muscle.mass = 1.28;
+            p.muscle.definition = 0.66;
+            p.fat.body_fat_pct = 0.12;
+            p.skin.include_hair = false;
+            break :blk .{ .id = arch, .params = p, .rig_height = 2.08, .height = 2.34, .pal = pal };
+        },
+        .body_yordle => blk: {
+            var p = params.AnatomyParams.fromPreset(.anime_teen);
+            p.global.height_scale = 0.78;
+            p.global.head_scale = 1.32;
+            p.global.leg_ratio = 0.78;
+            p.global.arm_ratio = 0.92;
+            p.bone.robustness = 0.95;
+            p.bone.shoulder_width = 0.86;
+            p.bone.ribcage_width = 0.92;
+            p.bone.pelvis_width = 0.94;
+            p.bone.jaw_width = 0.96;
+            p.bone.neck_length = 0.78;
+            p.muscle.mass = 0.56;
+            p.muscle.definition = 0.20;
+            p.fat.body_fat_pct = 0.16;
+            p.skin.include_hair = false;
+            break :blk .{ .id = arch, .params = p, .rig_height = 1.56, .height = 1.48, .pal = pal };
+        },
+        .body_beast => blk: {
+            var p = params.AnatomyParams.fromPreset(.anime_male);
+            p.global.height_scale = 1.10;
+            p.global.head_scale = 0.88;
+            p.global.leg_ratio = 0.92;
+            p.global.arm_ratio = 1.16;
+            p.bone.robustness = 1.42;
+            p.bone.shoulder_width = 1.32;
+            p.bone.ribcage_width = 1.28;
+            p.bone.ribcage_depth = 1.24;
+            p.bone.pelvis_width = 1.00;
+            p.bone.jaw_width = 1.10;
+            p.bone.neck_length = 0.80;
+            p.bone.neck_incline_deg = 16.0;
+            p.muscle.mass = 1.44;
+            p.muscle.definition = 0.68;
+            p.fat.body_fat_pct = 0.14;
+            p.skin.include_hair = false;
+            break :blk .{ .id = arch, .params = p, .rig_height = 2.09, .height = 2.45, .pal = pal };
+        },
+        .body_floating => blk: {
+            var p = params.AnatomyParams.fromPreset(.anime_teen);
+            p.global.height_scale = 1.02;
+            p.global.leg_ratio = 1.06;
+            p.global.head_scale = 1.02;
+            p.bone.shoulder_width = 0.92;
+            p.bone.ribcage_width = 0.90;
+            p.bone.pelvis_width = 0.88;
+            p.bone.neck_length = 1.12;
+            p.muscle.mass = 0.68;
+            p.muscle.definition = 0.36;
+            p.skin.include_hair = false;
+            break :blk .{ .id = arch, .params = p, .rig_height = 1.96, .height = 2.04, .pal = pal };
+        },
+    };
 }

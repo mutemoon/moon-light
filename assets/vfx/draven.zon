@@ -1,6 +1,6 @@
 .{
-    .primary = .gold,
-    .accent = .blood,
+    .primary = .crimson,
+    .accent = .amber,
     .textures = .{
         .{ .name = "spinning_axe", .toon = true, .layers = .{
             .{ .prim = .{ .crescent = .{ .span = 1.48, .radius = 0.86, .thick = 0.25, .lead = 0.68, .teeth = 0.10, .fibres = 14, .hollow = 0.46, .trail = 0.22 } } },
@@ -131,7 +131,7 @@
                 .{ .what = .flash, .pt = .chest, .fwd = 0.5, .r = 0.95, .dur = 0.18, .pal = .magenta, .k = 1.18, .a = 0.84, .shake = 0.12 },
                 .{ .what = .emit, .at = 0.02, .pk = .sliver, .pt = .chest, .fwd = 0.7, .count = 8, .speed = .{ 2.8, 5.6 }, .s0 = 0.16, .s1 = 0.05, .tex = "axe_trail_spark", .col = .a, .pal2 = .magenta, .a = 0.84 },
             },
-            .proj = .{ .tex = "stand_aside_axes", .shell_kind = .flat_quad, .r = 1.14, .h = 1.14, .spin = 24.0, .toon = true, .distort = false, .pal = .blood, .pal2 = .rose, .k = 1.16, .a = 0.96, .trail_strip = false, .emit_pk = .spark, .emit_tex = "axe_trail_spark" },
+            .proj = .{ .tex = "stand_aside_axes", .shell_kind = .flat_quad, .r = 1.14, .h = 1.14, .spin = 24.0, .toon = true, .distort = false, .pal = .amber, .pal2 = .rose, .k = 1.16, .a = 0.96, .trail_strip = false, .emit_pk = .spark, .emit_tex = "axe_trail_spark" },
             .on_hit = .{
                 .{ .what = .sprite, .pt = .chest, .r = 0.95, .dur = 0.22, .tex = "draven_hit", .col = .b, .pal2 = .magenta, .k = 1.18, .a = 0.90, .toon = true },
                 .{ .what = .emit, .at = 0.01, .pk = .spark, .pt = .chest, .count = 10, .jitter = 0.24, .speed = .{ 2.2, 5.0 }, .s0 = 0.14, .s1 = 0.04, .tex = "axe_trail_spark", .col = .a, .pal2 = .magenta, .a = 0.86 },
@@ -151,7 +151,7 @@
             },
             .proj = .{ .tex = "arena_dust", .shell_kind = .flat_quad, .fly_h = 0.12, .a = 0.0, .pal = .shadow, .col2 = .d, .trail_strip = false, .step_dist = 1.0, .step_fissure = true, .step_r = 1.32, .step_dur = 2.4, .step_pal = .shadow },
             .proj_variants = .{
-                .{ .tex = "whirling_death", .shell_kind = .flat_quad, .fly_h = 0.65, .r = 1.16, .h = 1.16, .spin = 26.0, .toon = true, .distort = false, .pal = .blood, .pal2 = .ember, .k = 1.24, .a = 0.96, .trail_strip = false, .emit_pk = .spark, .emit_tex = "axe_trail_spark", .step_dist = 1.0, .step_fissure = true, .step_r = 0.34, .step_dur = 2.4, .step_col = .b },
+                .{ .tex = "whirling_death", .shell_kind = .flat_quad, .fly_h = 0.65, .r = 1.16, .h = 1.16, .spin = 26.0, .toon = true, .distort = false, .pal = .amber, .pal2 = .ember, .k = 1.24, .a = 0.96, .trail_strip = false, .emit_pk = .spark, .emit_tex = "axe_trail_spark", .step_dist = 1.0, .step_fissure = true, .step_r = 0.34, .step_dur = 2.4, .step_col = .b },
             },
             .area = .{
                 .{ .when_variant = 1, .what = .stamp, .r = 1.05, .dur = 0.45, .tex = "whirling_crater", .col = .b, .col2 = .a, .k = 1.12, .a = 0.68, .toon = true, .ramp = .mark },

@@ -1,6 +1,6 @@
 .{
-    .primary = .gold,
-    .accent = .ember,
+    .primary = .sunlight,
+    .accent = .gold,
     .textures = .{
         .{ .name = "q_blade_aura", .toon = true, .layers = .{
             .{ .prim = .{ .glow = .{ .power = 3.0, .breakup = 0.22, .wisps = 6, .squash = 1.0 } } },
@@ -42,20 +42,20 @@
     .signature = .{},
     .live_vfx = .{
         // Q empowered sword blaze + golden haste ground glow + rising sparks (active while F_Q_T > 0)
-        .{ .when_dyn_f_pos = 1, .pt = .weapon_tip, .tex = "q_blade_aura", .r = 0.75, .col = .a, .pal = .gold, .pal2 = .moon, .k = 1.55, .a = 0.96, .spin = 4.0, .body_glow = 0.44 },
-        .{ .when_dyn_f_pos = 1, .pt = .grip, .tex = "q_blade_aura", .r = 0.46, .col = .b, .pal = .gold, .pal2 = .ember, .k = 1.35, .a = 0.72, .spin = -3.0 },
-        .{ .when_dyn_f_pos = 1, .pt = .ground, .decal_kind = .disc, .tex = "w_ground_aura", .r = 1.25, .col = .a, .pal = .gold, .k = 1.22, .a = 0.44, .spin = 1.6 },
-        .{ .when_dyn_f_pos = 1, .pt = .weapon_tip, .r = 0.30, .col = .a, .pal = .gold, .pal2 = .moon, .k = 1.40, .a = 0.94, .emit_pk = .spark, .emit_rate = 40, .emit_size = 0.16, .emit_speed = 1.9, .emit_up = 2.2, .emit_spread = 0.60, .emit_life = .{ 0.22, 0.40 } },
+        .{ .when_dyn_f_pos = 1, .pt = .weapon_tip, .tex = "q_blade_aura", .r = 0.75, .col = .a, .pal = .sunlight, .pal2 = .moon, .k = 1.55, .a = 0.96, .spin = 4.0, .body_glow = 0.44 },
+        .{ .when_dyn_f_pos = 1, .pt = .grip, .tex = "q_blade_aura", .r = 0.46, .col = .b, .pal = .sunlight, .pal2 = .gold, .k = 1.35, .a = 0.72, .spin = -3.0 },
+        .{ .when_dyn_f_pos = 1, .pt = .ground, .decal_kind = .disc, .tex = "w_ground_aura", .r = 1.25, .col = .a, .pal = .sunlight, .k = 1.22, .a = 0.44, .spin = 1.6 },
+        .{ .when_dyn_f_pos = 1, .pt = .weapon_tip, .r = 0.30, .col = .a, .pal = .sunlight, .pal2 = .moon, .k = 1.40, .a = 0.94, .emit_pk = .spark, .emit_rate = 40, .emit_size = 0.16, .emit_speed = 1.9, .emit_up = 2.2, .emit_spread = 0.60, .emit_life = .{ 0.22, 0.40 } },
         // W 0.75s Parry Shield dome (active while F_W_PARRY_T > 0 & .shield buff active)
-        .{ .when_buff = .shield, .when_dyn_f_pos = 3, .pt = .ground, .up = 0.02, .shell_kind = .dome, .r = 1.34, .h = 2.38, .tex = "courage_ward", .col = .a, .pal = .gold, .pal2 = .moon, .k = 1.34, .a = 0.80, .toon = true, .spin = 1.8 },
+        .{ .when_buff = .shield, .when_dyn_f_pos = 3, .pt = .ground, .up = 0.02, .shell_kind = .dome, .r = 1.34, .h = 2.38, .tex = "courage_ward", .col = .a, .pal = .sunlight, .pal2 = .moon, .k = 1.34, .a = 0.80, .toon = true, .spin = 1.8 },
         // W 4.0s Persistent Damage Reduction aura + textured golden ground halo + rising sparks (active while F_W_DR_T > 0)
-        .{ .when_dyn_f_pos = 2, .pt = .ground, .decal_kind = .disc, .tex = "w_ground_aura", .r = 1.50, .col = .a, .pal = .gold, .k = 1.26, .a = 0.56, .spin = 0.9, .body_glow = 0.34 },
-        .{ .when_dyn_f_pos = 2, .pt = .chest, .tex = "q_blade_aura", .r = 0.82, .col = .a, .pal = .gold, .pal2 = .moon, .k = 1.18, .a = 0.38, .spin = 1.4 },
-        .{ .when_dyn_f_pos = 2, .pt = .chest, .r = 0.92, .col = .b, .pal = .gold, .pal2 = .moon, .k = 1.24, .a = 0.84, .emit_pk = .spark, .emit_rate = 24, .emit_size = 0.12, .emit_speed = 0.95, .emit_up = 1.8, .emit_spread = 0.78 },
+        .{ .when_dyn_f_pos = 2, .pt = .ground, .decal_kind = .disc, .tex = "w_ground_aura", .r = 1.50, .col = .a, .pal = .sunlight, .k = 1.26, .a = 0.56, .spin = 0.9, .body_glow = 0.34 },
+        .{ .when_dyn_f_pos = 2, .pt = .chest, .tex = "q_blade_aura", .r = 0.82, .col = .a, .pal = .sunlight, .pal2 = .moon, .k = 1.18, .a = 0.38, .spin = 1.4 },
+        .{ .when_dyn_f_pos = 2, .pt = .chest, .r = 0.92, .col = .b, .pal = .sunlight, .pal2 = .moon, .k = 1.24, .a = 0.84, .emit_pk = .spark, .emit_rate = 24, .emit_size = 0.12, .emit_speed = 0.95, .emit_up = 1.8, .emit_spread = 0.78 },
         // E 3.0s Continuous 360° body spin + horizontal sword whirl pose + seamless golden whirlwind funnel (active while F_E_T > 0)
-        .{ .when_dyn_f_pos = 4, .pt = .chest, .up = -0.18, .shell_kind = .tornado, .r = 2.80, .h = 0.22, .tex = "judgment_whirl", .col = .a, .pal = .gold, .pal2 = .moon, .k = 1.32, .a = 0.72, .ink = false, .toon = true, .spin = 11.0, .body_spin = 16.0, .whirl_pose = true, .whirl_tilt = 0.16 },
-        .{ .when_dyn_f_pos = 4, .pt = .chest, .up = -0.02, .shell_kind = .ring_band, .r = 3.22, .h = 0.16, .tex = "judgment_whirl", .col = .a, .pal = .gold, .pal2 = .moon, .k = 1.42, .a = 0.82, .ink = false, .toon = true, .spin = 13.0 },
-        .{ .when_dyn_f_pos = 4, .pt = .chest, .up = -0.22, .shell_kind = .tornado, .r = 2.25, .h = 0.24, .rot_rel = 1.8, .tex = "judgment_whirl", .col = .a, .pal = .gold, .pal2 = .ember, .k = 1.15, .a = 0.42, .ink = false, .toon = true, .spin = -7.5 },
+        .{ .when_dyn_f_pos = 4, .pt = .chest, .up = -0.18, .shell_kind = .tornado, .r = 2.80, .h = 0.22, .tex = "judgment_whirl", .col = .a, .pal = .sunlight, .pal2 = .moon, .k = 1.32, .a = 0.72, .ink = false, .toon = true, .spin = 11.0, .body_spin = 16.0, .whirl_pose = true, .whirl_tilt = 0.16 },
+        .{ .when_dyn_f_pos = 4, .pt = .chest, .up = -0.02, .shell_kind = .ring_band, .r = 3.22, .h = 0.16, .tex = "judgment_whirl", .col = .a, .pal = .sunlight, .pal2 = .moon, .k = 1.42, .a = 0.82, .ink = false, .toon = true, .spin = 13.0 },
+        .{ .when_dyn_f_pos = 4, .pt = .chest, .up = -0.22, .shell_kind = .tornado, .r = 2.25, .h = 0.24, .rot_rel = 1.8, .tex = "judgment_whirl", .col = .a, .pal = .sunlight, .pal2 = .gold, .k = 1.15, .a = 0.42, .ink = false, .toon = true, .spin = -7.5 },
         .{ .when_dyn_f_pos = 4, .pt = .ground, .decal_kind = .ring, .r = 3.25, .h = 0.04, .col = .a, .k = 1.02, .a = 0.18 },
         .{ .when_dyn_f_pos = 4, .pt = .ground, .r = 1.35, .pal = .sand, .col2 = .d, .k = 0.82, .a = 0.34, .add = 0, .emit_pk = .smoke, .emit_rate = 16, .emit_size = 0.34, .emit_speed = 1.5, .emit_up = 0.32, .emit_spread = 1.0 },
     },
@@ -63,35 +63,35 @@
         // Q: Decisive Strike — golden burst + sword ignite -> overhead vertical cleave & silence
         .{
             .cast = .{
-                .{ .what = .flash, .pt = .chest, .r = 0.96, .dur = 0.16, .col = .a, .pal = .gold, .k = 1.24, .a = 0.82 },
-                .{ .what = .shock, .pt = .ground, .up = 0.08, .r = 1.35, .dur = 0.24, .col = .a, .pal = .gold, .k = 1.20, .a = 0.68 },
-                .{ .what = .halo, .pt = .chest, .r = 1.05, .dur = 0.24, .col = .a, .pal = .gold, .k = 1.24 },
-                .{ .what = .sprite, .pt = .weapon_tip, .r = 0.85, .dur = 0.24, .tex = "sun_burst", .col = .a, .pal = .gold, .pal2 = .moon, .k = 1.34, .a = 0.90, .toon = true },
+                .{ .what = .flash, .pt = .chest, .r = 0.96, .dur = 0.16, .col = .a, .pal = .sunlight, .k = 1.24, .a = 0.82 },
+                .{ .what = .shock, .pt = .ground, .up = 0.08, .r = 1.35, .dur = 0.24, .col = .a, .pal = .sunlight, .k = 1.20, .a = 0.68 },
+                .{ .what = .halo, .pt = .chest, .r = 1.05, .dur = 0.24, .col = .a, .pal = .sunlight, .k = 1.24 },
+                .{ .what = .sprite, .pt = .weapon_tip, .r = 0.85, .dur = 0.24, .tex = "sun_burst", .col = .a, .pal = .sunlight, .pal2 = .moon, .k = 1.34, .a = 0.90, .toon = true },
                 .{ .what = .emit, .pk = .spark, .pt = .chest, .radial = true, .stretch = 0.05, .count = 10, .r = 0.55, .speed = .{ 2.0, 4.4 }, .up_vel = 1.6, .jitter = 0.22, .s0 = 0.14, .s1 = 0.04, .tex = "sun_burst", .col = .a, .col2 = .b, .k = 1.24, .a = 0.86 },
             },
             .release = .{},
             .area = .{
-                .{ .what = .shell, .shell_kind = .blade, .pt = .ground, .up = 1.35, .fwd = -1.45, .r = 1.75, .h = 0.36, .half = 1.18, .roll = 1.5708, .tilt = 0.0, .s0 = 0.90, .dur = 0.28, .tex = "sunsteel_cleave", .col = .a, .pal = .gold, .pal2 = .moon, .k = 1.48, .a = 0.96, .ink = false, .toon = true, .ramp = .strike, .shake = 0.28 },
-                .{ .what = .sprite, .pt = .ground, .up = 1.05, .r = 0.68, .dur = 0.16, .tex = "justice_hit", .col = .b, .pal = .gold, .pal2 = .moon, .k = 1.26, .a = 0.88, .toon = true },
-                .{ .what = .flash, .pt = .ground, .up = 1.05, .r = 0.88, .dur = 0.16, .col = .b, .pal = .gold, .k = 1.26, .a = 0.84 },
-                .{ .what = .shock, .pt = .ground, .up = 0.08, .r = 1.45, .dur = 0.20, .col = .a, .pal = .gold, .k = 1.20, .a = 0.66 },
-                .{ .what = .flecks, .at = 0.01, .pt = .ground, .up = 1.05, .count = 14, .speed = .{ 4.0, 8.6 }, .col = .a, .pal = .gold, .k = 1.24 },
-                .{ .what = .emit, .at = 0.01, .pk = .spark, .pt = .ground, .up = 1.05, .radial = true, .stretch = 0.06, .count = 12, .speed = .{ 3.6, 8.0 }, .up_vel = 1.3, .grav = 3.2, .jitter = 0.28, .s0 = 0.16, .s1 = 0.04, .tex = "sun_burst", .col = .b, .pal = .gold, .pal2 = .ember, .k = 1.26, .a = 0.90 },
+                .{ .what = .shell, .shell_kind = .blade, .pt = .ground, .up = 1.35, .fwd = -1.45, .r = 1.75, .h = 0.36, .half = 1.18, .roll = 1.5708, .tilt = 0.0, .s0 = 0.90, .dur = 0.28, .tex = "sunsteel_cleave", .col = .a, .pal = .sunlight, .pal2 = .moon, .k = 1.48, .a = 0.96, .ink = false, .toon = true, .ramp = .strike, .shake = 0.28 },
+                .{ .what = .sprite, .pt = .ground, .up = 1.05, .r = 0.68, .dur = 0.16, .tex = "justice_hit", .col = .b, .pal = .sunlight, .pal2 = .moon, .k = 1.26, .a = 0.88, .toon = true },
+                .{ .what = .flash, .pt = .ground, .up = 1.05, .r = 0.88, .dur = 0.16, .col = .b, .pal = .sunlight, .k = 1.26, .a = 0.84 },
+                .{ .what = .shock, .pt = .ground, .up = 0.08, .r = 1.45, .dur = 0.20, .col = .a, .pal = .sunlight, .k = 1.20, .a = 0.66 },
+                .{ .what = .flecks, .at = 0.01, .pt = .ground, .up = 1.05, .count = 14, .speed = .{ 4.0, 8.6 }, .col = .a, .pal = .sunlight, .k = 1.24 },
+                .{ .what = .emit, .at = 0.01, .pk = .spark, .pt = .ground, .up = 1.05, .radial = true, .stretch = 0.06, .count = 12, .speed = .{ 3.6, 8.0 }, .up_vel = 1.3, .grav = 3.2, .jitter = 0.28, .s0 = 0.16, .s1 = 0.04, .tex = "sun_burst", .col = .b, .pal = .sunlight, .pal2 = .gold, .k = 1.26, .a = 0.90 },
                 .{ .what = .emit, .at = 0.02, .pk = .smoke, .pt = .ground, .up = 0.55, .radial = true, .count = 8, .r = 0.65, .speed = .{ 1.1, 2.2 }, .up_vel = 0.35, .jitter = 0.32, .s0 = 0.34, .s1 = 0.68, .add = 0, .tex = "gold_dust", .pal = .sand, .col2 = .d, .k = 0.85, .a = 0.48, .ramp = .smoke },
                 .{ .what = .light, .pt = .ground, .up = 1.05, .r = 4.6, .dur = 0.24, .col = .a, .k = 1.22 },
             },
             .on_hit = .{
-                .{ .what = .sprite, .pt = .chest, .r = 0.68, .dur = 0.15, .tex = "justice_hit", .col = .a, .pal = .gold, .pal2 = .moon, .k = 1.20, .a = 0.84, .toon = true },
+                .{ .what = .sprite, .pt = .chest, .r = 0.68, .dur = 0.15, .tex = "justice_hit", .col = .a, .pal = .sunlight, .pal2 = .moon, .k = 1.20, .a = 0.84, .toon = true },
                 .{ .what = .emit, .pk = .spark, .pt = .chest, .radial = true, .stretch = 0.05, .count = 10, .speed = .{ 3.4, 7.2 }, .jitter = 0.28, .s0 = 0.14, .s1 = 0.04, .tex = "sun_burst", .col = .a, .col2 = .b, .k = 1.22, .a = 0.88 },
             },
         },
         // W: Courage — initial cool-silver & warm-gold barrier dome snap + radial flare (sustained 0.75s parry + 4.0s DR aura in live_vfx)
         .{
             .cast = .{
-                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .up = 0.02, .r = 1.34, .h = 2.38, .dur = 0.22, .tex = "courage_ward", .col = .a, .pal = .gold, .pal2 = .moon, .k = 1.34, .a = 0.80, .toon = true },
+                .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .up = 0.02, .r = 1.34, .h = 2.38, .dur = 0.22, .tex = "courage_ward", .col = .a, .pal = .sunlight, .pal2 = .moon, .k = 1.34, .a = 0.80, .toon = true },
                 .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .up = 0.02, .r = 1.44, .h = 2.48, .dur = 0.20, .tex = "courage_ward", .col = .c, .pal = .moon, .pal2 = .ice, .k = 1.36, .a = 0.48, .toon = true, .spin = -2.2 },
                 .{ .what = .flash, .pt = .chest, .r = 0.92, .dur = 0.16, .col = .a, .pal = .moon, .k = 1.22, .a = 0.72 },
-                .{ .what = .shock, .pt = .ground, .up = 0.10, .r = 1.42, .dur = 0.22, .col = .a, .pal = .gold, .k = 1.18, .a = 0.62 },
+                .{ .what = .shock, .pt = .ground, .up = 0.10, .r = 1.42, .dur = 0.22, .col = .a, .pal = .sunlight, .k = 1.18, .a = 0.62 },
                 .{ .what = .emit, .at = 0.01, .pk = .star, .pt = .chest, .radial = true, .count = 8, .r = 0.80, .speed = .{ 1.3, 2.8 }, .up_vel = 1.2, .jitter = 0.24, .s0 = 0.15, .s1 = 0.05, .tex = "sun_burst", .col = .a, .col2 = .b, .k = 1.18, .a = 0.72 },
                 .{ .what = .light, .pt = .chest, .r = 4.4, .dur = 0.28, .col = .a, .k = 1.20 },
             },
@@ -115,20 +115,20 @@
         // R: Demacian Justice — 0.435s windup -> 3D sky-plunge celestial greatsword + slender light rays -> golden shockwave & fractured crater
         .{
             .cast = .{
-                .{ .what = .halo, .pt = .weapon_tip, .r = 0.42, .dur = 0.36, .col = .a, .pal = .gold, .k = 1.18 },
-                .{ .what = .flash, .at = 0.30, .pt = .weapon_tip, .r = 0.85, .dur = 0.14, .col = .a, .pal = .gold, .k = 1.24, .a = 0.85 },
+                .{ .what = .halo, .pt = .weapon_tip, .r = 0.42, .dur = 0.36, .col = .a, .pal = .sunlight, .k = 1.18 },
+                .{ .what = .flash, .at = 0.30, .pt = .weapon_tip, .r = 0.85, .dur = 0.14, .col = .a, .pal = .sunlight, .k = 1.24, .a = 0.85 },
                 .{ .what = .emit, .at = 0.16, .pk = .spark, .pt = .weapon_tip, .radial = true, .stretch = 0.04, .count = 8, .r = 0.28, .speed = .{ 1.4, 3.2 }, .up_vel = 1.6, .jitter = 0.18, .s0 = 0.13, .s1 = 0.04, .tex = "sun_burst", .col = .a, .col2 = .b, .k = 1.20, .a = 0.82 },
                 .{ .what = .light, .pt = .chest, .r = 5.0, .dur = 0.44, .col = .a, .k = 1.20 },
             },
             .release = .{},
             .area = .{
-                .{ .what = .erupt_prop, .prop_asset = .greatsword, .prop_scale = 1.18, .fall_from_y = 6.5, .dur = 0.11, .linger_dur = 0.55, .prop_fade = 0.0, .prop_glow = 1.85, .pal = .gold, .k = 1.24, .shake = 0.55 },
-                .{ .what = .shell, .at = 0.01, .shell_kind = .pillar, .r = 0.24, .h = 7.5, .dur = 0.18, .tex = "celestial_beam", .col = .a, .pal = .gold, .pal2 = .moon, .k = 1.38, .a = 0.42, .toon = true, .spin = 1.6 },
-                .{ .what = .emit, .at = 0.02, .pk = .spark, .pt = .ground, .up = 1.8, .radial = true, .stretch = 0.09, .count = 10, .ring_r = 0.45, .speed = .{ 1.5, 3.0 }, .up_vel = 8.0, .jitter = 0.35, .s0 = 0.16, .s1 = 0.04, .tex = "sun_burst", .col = .a, .pal = .gold, .pal2 = .moon, .k = 1.36, .a = 0.88 },
+                .{ .what = .erupt_prop, .prop_asset = .greatsword, .prop_scale = 1.18, .fall_from_y = 6.5, .dur = 0.11, .linger_dur = 0.55, .prop_fade = 0.0, .prop_glow = 1.85, .pal = .sunlight, .k = 1.24, .shake = 0.55 },
+                .{ .what = .shell, .at = 0.01, .shell_kind = .pillar, .r = 0.24, .h = 7.5, .dur = 0.18, .tex = "celestial_beam", .col = .a, .pal = .sunlight, .pal2 = .moon, .k = 1.38, .a = 0.42, .toon = true, .spin = 1.6 },
+                .{ .what = .emit, .at = 0.02, .pk = .spark, .pt = .ground, .up = 1.8, .radial = true, .stretch = 0.09, .count = 10, .ring_r = 0.45, .speed = .{ 1.5, 3.0 }, .up_vel = 8.0, .jitter = 0.35, .s0 = 0.16, .s1 = 0.04, .tex = "sun_burst", .col = .a, .pal = .sunlight, .pal2 = .moon, .k = 1.36, .a = 0.88 },
                 .{ .what = .stamp, .at = 0.11, .dk = .disc, .r = 1.50, .dur = 0.95, .col = .d, .a = 0.34, .add = 0, .height = 0.05 },
-                .{ .what = .stamp, .at = 0.11, .r = 1.65, .dur = 1.10, .tex = "justice_crater", .col = .a, .pal = .gold, .pal2 = .sand, .k = 1.22, .a = 0.92, .toon = true, .ramp = .mark },
-                .{ .what = .shock, .at = 0.11, .r = 2.25, .dur = 0.26, .col = .a, .pal = .gold, .k = 1.30, .a = 0.90 },
-                .{ .what = .flash, .at = 0.11, .pt = .ground, .up = 0.8, .r = 1.65, .dur = 0.18, .col = .a, .pal = .gold, .k = 1.30, .a = 0.88 },
+                .{ .what = .stamp, .at = 0.11, .r = 1.65, .dur = 1.10, .tex = "justice_crater", .col = .a, .pal = .sunlight, .pal2 = .sand, .k = 1.22, .a = 0.92, .toon = true, .ramp = .mark },
+                .{ .what = .shock, .at = 0.11, .r = 2.25, .dur = 0.26, .col = .a, .pal = .sunlight, .k = 1.30, .a = 0.90 },
+                .{ .what = .flash, .at = 0.11, .pt = .ground, .up = 0.8, .r = 1.65, .dur = 0.18, .col = .a, .pal = .sunlight, .k = 1.30, .a = 0.88 },
                 .{ .what = .shards, .at = 0.11, .r = 1.2, .count = 12, .speed = .{ 4.0, 8.2 }, .s0 = 0.18, .col = .d },
                 .{ .what = .emit, .at = 0.11, .pk = .smoke, .radial = true, .count = 10, .r = 1.3, .speed = .{ 1.8, 3.6 }, .up_vel = 0.5, .jitter = 0.45, .s0 = 0.36, .s1 = 0.78, .add = 0, .tex = "gold_dust", .pal = .sand, .col2 = .d, .k = 0.85, .a = 0.44, .ramp = .smoke },
                 .{ .what = .emit, .at = 0.11, .pk = .spark, .radial = true, .stretch = 0.055, .count = 16, .r = 1.1, .speed = .{ 4.5, 9.0 }, .up_vel = 2.8, .grav = 4.8, .jitter = 0.42, .s0 = 0.20, .s1 = 0.06, .tex = "sun_burst", .col = .a, .col2 = .b, .k = 1.28, .a = 0.90 },
