@@ -727,13 +727,13 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
-    if (slot == 0 and c.dyn(h).u[1] == 1) {
-        g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(vel.mul(0.2)) } });
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    if (ctx.slot == 0 and c.dyn(ctx.h).u[1] == 1) {
+        ctx.g.command(ctx.e, .{ .cast = .{ .slot = 0, .at = ctx.tp.add(ctx.vel.mul(0.2)) } });
         return true;
     }
-    if (slot == 3 and c.dyn(h).u[2] == 1) return false;
-    return c.standardAiCombo(g, e, h, st, p, slot, a, tp, vel, dist, ehp);
+    if (ctx.slot == 3 and c.dyn(ctx.h).u[2] == 1) return false;
+    return c.standardAiCombo(ctx);
 }
 
 test "zoe passive empowers basic attack and deals extra damage to low hp target" {

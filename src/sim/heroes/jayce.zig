@@ -658,11 +658,14 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
-    _ = a;
-    _ = ehp;
-    const aim_p = tp.add(vel.mul(0.2));
-    if (h.spell.form == 0) {
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const p = ctx.p;
+    const slot = ctx.slot;
+    const dist = ctx.dist;
+    const aim_p = ctx.tp.add(ctx.vel.mul(0.2));
+    if (ctx.h.spell.form == 0) {
         // Hammer: Q gap-close, W aura, E knockback/finisher, R to Cannon if enemy far away.
         if (slot == 0 and dist <= hammer_q_range * 0.92) {
             g.command(e, .{ .cast = .{ .slot = 0, .at = aim_p } });
@@ -673,7 +676,7 @@ pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slo
             return true;
         }
         if (slot == 2 and dist <= hammer_e_range + 40) {
-            g.command(e, .{ .cast = .{ .slot = 2, .at = tp } });
+            g.command(e, .{ .cast = .{ .slot = 2, .at = ctx.tp } });
             return true;
         }
         if (slot == 3 and dist > hammer_q_range and dist <= cannon_q_range) {
@@ -682,7 +685,7 @@ pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slo
         }
     } else {
         // Cannon: E gate in front of self, Q Shock Blast, W Hyper Charge in AA range, R to Hammer when close.
-        if (slot == 2 and dist <= cannon_q_boost_range * 0.85 and h.cd[0] <= 0.5) {
+        if (slot == 2 and dist <= cannon_q_boost_range * 0.85 and ctx.h.cd[0] <= 0.5) {
             const gate_p = p.add(c.dirTo(p, aim_p).mul(160));
             g.command(e, .{ .cast = .{ .slot = 2, .at = gate_p } });
             return true;
@@ -691,7 +694,7 @@ pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slo
             g.command(e, .{ .cast = .{ .slot = 0, .at = aim_p } });
             return true;
         }
-        if (slot == 1 and dist <= st.range + 60) {
+        if (slot == 1 and dist <= ctx.st.range + 60) {
             g.command(e, .{ .cast = .{ .slot = 1, .at = p } });
             return true;
         }

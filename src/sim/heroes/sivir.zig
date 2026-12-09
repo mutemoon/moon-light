@@ -387,24 +387,26 @@ pub fn onHeroTakedown(g: *Game, killer: Entity, victim: Entity) void {
     if (d.f[f_r_t] > 0) d.f[f_r_t] = r_dur;
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
-    _ = h;
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const dist = ctx.dist;
     const my_hp = g.w.get(e, .health) orelse return false;
-    switch (slot) {
-        0 => if (dist <= a.range * 0.90) {
-            g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(vel.mul(0.25)) } });
+    switch (ctx.slot) {
+        0 => if (dist <= ctx.a.range * 0.90) {
+            g.command(e, .{ .cast = .{ .slot = 0, .at = ctx.tp.add(ctx.vel.mul(0.25)) } });
             return true;
         },
-        1 => if (dist <= st.range + 150) {
-            g.command(e, .{ .cast = .{ .slot = 1, .at = tp } });
+        1 => if (dist <= ctx.st.range + 150) {
+            g.command(e, .{ .cast = .{ .slot = 1, .at = ctx.tp } });
             return true;
         },
         2 => if (dist <= 650 and my_hp.hp < my_hp.max * 0.70) {
-            g.command(e, .{ .cast = .{ .slot = 2, .at = p } });
+            g.command(e, .{ .cast = .{ .slot = 2, .at = ctx.p } });
             return true;
         },
-        3 => if (dist <= 850 and (ehp.hp < ehp.max * 0.85 or my_hp.hp < my_hp.max * 0.80)) {
-            g.command(e, .{ .cast = .{ .slot = 3, .at = p } });
+        3 => if (dist <= 850 and (ctx.ehp.hp < ctx.ehp.max * 0.85 or my_hp.hp < my_hp.max * 0.80)) {
+            g.command(e, .{ .cast = .{ .slot = 3, .at = ctx.p } });
             return true;
         },
         else => {},

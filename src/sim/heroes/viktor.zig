@@ -526,15 +526,14 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
-    if (slot == 1) {
-        if (dist <= a.range * 0.85) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp.add(vel.mul(0.25)) } });
-            return true;
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    if (ctx.slot == 1) {
+        if (ctx.dist <= ctx.a.range * 0.85) {
+            return ctx.cast(ctx.tp.add(ctx.vel.mul(0.25)));
         }
         return false;
     }
-    return c.standardAiCombo(g, e, h, st, p, slot, a, tp, vel, dist, ehp);
+    return c.standardAiCombo(ctx);
 }
 
 test "viktor Q shields, empowers attack, and evolves at 100 fragments" {

@@ -877,16 +877,21 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec2, slot: u8, a: *const c.data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const c.comp.Health) bool {
-    _ = p;
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const h = ctx.h;
+    const tp = ctx.tp;
+    const dist = ctx.dist;
+    const ehp = ctx.ehp;
     const my_hp = g.w.get(e, .health) orelse return false;
-    switch (slot) {
-        0 => if (dist <= a.range and canCast(g, e, h, 0, tp)) {
+    switch (ctx.slot) {
+        0 => if (dist <= ctx.a.range and canCast(g, e, h, 0, tp)) {
             g.command(e, .{ .cast = .{ .slot = 0, .at = tp } });
             return true;
         },
         1 => if (frenzyActive(h)) {
-            if (h.kit.dyn.u[0] == 1 and dist <= st.range + 140 and ehp.hp < ehp.max * 0.85) {
+            if (h.kit.dyn.u[0] == 1 and dist <= ctx.st.range + 140 and ehp.hp < ehp.max * 0.85) {
                 g.command(e, .{ .cast = .{ .slot = 1, .at = tp } });
                 return true;
             }
@@ -904,7 +909,7 @@ pub fn aiCombo(g: *Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec2,
             return true;
         },
         3 => if (dist > 400 and dist <= 2500 and ehp.hp < ehp.max * 0.85) {
-            g.command(e, .{ .cast = .{ .slot = 3, .at = tp.add(vel.mul(0.25)) } });
+            g.command(e, .{ .cast = .{ .slot = 3, .at = tp.add(ctx.vel.mul(0.25)) } });
             return true;
         },
         else => {},

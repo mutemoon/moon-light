@@ -784,13 +784,17 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec2, slot: u8, a: *const c.data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const c.comp.Health) bool {
-    _ = st;
-    _ = a;
-    const d = c.dynConst(h);
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const p = ctx.p;
+    const tp = ctx.tp;
+    const vel = ctx.vel;
+    const dist = ctx.dist;
+    const d = c.dynConst(ctx.h);
     const my_hp = g.w.get(e, .health) orelse return false;
 
-    if (slot == 3 and d.u[5] == 1 and (d.u[7] & 0x0F) == 0) {
+    if (ctx.slot == 3 and d.u[5] == 1 and (d.u[7] & 0x0F) == 0) {
         const ram_p = Vec2.init(d.f[8], d.f[9]);
         if (ram_p.dist(p) <= 500.0) {
             g.command(e, .{ .cast = .{ .slot = 3, .at = tp.add(vel.mul(0.2)) } });
@@ -799,8 +803,8 @@ pub fn aiCombo(g: *Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec2,
         return false;
     }
 
-    switch (slot) {
-        3 => if (d.u[5] == 0 and dist >= 220.0 and dist <= 1300.0 and (ehp.hp < ehp.max * 0.85 or my_hp.hp < my_hp.max * 0.85)) {
+    switch (ctx.slot) {
+        3 => if (d.u[5] == 0 and dist >= 220.0 and dist <= 1300.0 and (ctx.ehp.hp < ctx.ehp.max * 0.85 or my_hp.hp < my_hp.max * 0.85)) {
             g.command(e, .{ .cast = .{ .slot = 3, .at = tp.add(vel.mul(0.2)) } });
             return true;
         },

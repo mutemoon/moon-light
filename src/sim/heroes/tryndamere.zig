@@ -350,26 +350,16 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, _: Vec2, slot: u8, a: *const c.data.Ability, tp: Vec2, vel: Vec2, dist: f32, _: *const c.comp.Health) bool {
-    const my_hp = g.w.get(e, .health) orelse return false;
-    const d = c.dynConst(h);
-    switch (slot) {
-        3 => if (dist <= 650 and my_hp.hp < my_hp.max * 0.30) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
-        2 => if (dist > st.range * 0.8 and dist <= a.range + 150) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp.add(vel.mul(0.15)) } });
-            return true;
-        },
-        1 => if (dist <= w_range * 0.92) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
-        0 => if ((d.f[3] <= 0 and my_hp.hp < my_hp.max * 0.60 and d.f[0] >= 25) or (d.f[3] > 0 and d.f[3] <= 0.45)) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const tp = ctx.tp;
+    const dist = ctx.dist;
+    const my_hp = ctx.g.w.get(ctx.e, .health) orelse return false;
+    const d = c.dynConst(ctx.h);
+    switch (ctx.slot) {
+        3 => if (dist <= 650 and my_hp.hp < my_hp.max * 0.30) return ctx.cast(tp),
+        2 => if (dist > ctx.st.range * 0.8 and dist <= ctx.a.range + 150) return ctx.cast(tp.add(ctx.vel.mul(0.15))),
+        1 => if (dist <= w_range * 0.92) return ctx.cast(tp),
+        0 => if ((d.f[3] <= 0 and my_hp.hp < my_hp.max * 0.60 and d.f[0] >= 25) or (d.f[3] > 0 and d.f[3] <= 0.45)) return ctx.cast(tp),
         else => {},
     }
     return false;

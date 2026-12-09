@@ -453,9 +453,14 @@ pub fn onHeroTakedown(g: *Game, killer: Entity, _: Entity) void {
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, _: *data.Stats, _: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
-    const pred = tp.add(vel.mul(0.2));
-    switch (slot) {
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const a = ctx.a;
+    const tp = ctx.tp;
+    const dist = ctx.dist;
+    const pred = tp.add(ctx.vel.mul(0.2));
+    switch (ctx.slot) {
         2 => if (dist <= a.range * 0.92) {
             g.command(e, .{ .cast = .{ .slot = 2, .at = pred } });
             return true;
@@ -469,9 +474,9 @@ pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, _: *data.Stats, _: Vec2, slot
             return true;
         },
         3 => {
-            const d = c.dynConst(h);
+            const d = c.dynConst(ctx.h);
             const my_hp = g.w.get(e, .health) orelse return false;
-            const engage = d.recast.active() or ehp.hp < ehp.max * 0.85 or my_hp.hp < my_hp.max * 0.85;
+            const engage = d.recast.active() or ctx.ehp.hp < ctx.ehp.max * 0.85 or my_hp.hp < my_hp.max * 0.85;
             if (engage and dist <= a.range + 150) {
                 g.command(e, .{ .cast = .{ .slot = 3, .at = tp } });
                 return true;

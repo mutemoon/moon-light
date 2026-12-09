@@ -406,10 +406,15 @@ pub fn onDamageDealt(g: *c.Game, src: c.Entity, dst: c.Entity, h: *c.comp.Hero, 
     }
 }
 
-pub fn aiCombo(g: *c.Game, e: c.Entity, h: *c.comp.Hero, st: *c.data.Stats, p: c.Vec2, slot: u8, a: *const c.data.Ability, tp: c.Vec2, vel: c.Vec2, dist: f32, ehp: *const c.comp.Health) bool {
-    _ = st;
-    if (c.dynConst(h).channel.active) return false;
-    switch (slot) {
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const a = ctx.a;
+    const tp = ctx.tp;
+    const vel = ctx.vel;
+    const dist = ctx.dist;
+    if (c.dynConst(ctx.h).channel.active) return false;
+    switch (ctx.slot) {
         0 => if (dist <= a.range * 0.92) {
             g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(vel.mul(0.20)) } });
             return true;
@@ -424,7 +429,7 @@ pub fn aiCombo(g: *c.Game, e: c.Entity, h: *c.comp.Hero, st: *c.data.Stats, p: c
         },
         3 => {
             const my_hp = g.w.get(e, .health) orelse return false;
-            if (dist <= a.range * 0.85 and (ehp.hp < ehp.max * 0.80 or my_hp.hp < my_hp.max * 0.60 or p.dist(tp) < 900)) {
+            if (dist <= a.range * 0.85 and (ctx.ehp.hp < ctx.ehp.max * 0.80 or my_hp.hp < my_hp.max * 0.60 or ctx.p.dist(tp) < 900)) {
                 g.command(e, .{ .cast = .{ .slot = 3, .at = tp } });
                 return true;
             }

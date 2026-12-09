@@ -673,23 +673,28 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec2, slot: u8, a: *const c.data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const c.comp.Health) bool {
-    _ = st;
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const h = ctx.h;
+    const a = ctx.a;
+    const tp = ctx.tp;
+    const dist = ctx.dist;
     const my_hp = g.w.get(e, .health) orelse return false;
-    switch (slot) {
+    switch (ctx.slot) {
         0 => if (dist < a.range + 120 and canCast(g, e, h, 0, tp)) {
             g.command(e, .{ .cast = .{ .slot = 0, .at = tp } });
             return true;
         },
         1 => if (dist <= a.range * 0.9) {
-            g.command(e, .{ .cast = .{ .slot = 1, .at = tp.add(vel.mul(0.15)) } });
+            g.command(e, .{ .cast = .{ .slot = 1, .at = tp.add(ctx.vel.mul(0.15)) } });
             return true;
         },
-        2 => if (h.kit.dyn.f[4] <= 0 and dist <= a.radius * 0.85 and (ehp.hp < ehp.max * 0.7 or my_hp.hp < my_hp.max * 0.75)) {
+        2 => if (h.kit.dyn.f[4] <= 0 and dist <= a.radius * 0.85 and (ctx.ehp.hp < ctx.ehp.max * 0.7 or my_hp.hp < my_hp.max * 0.75)) {
             g.command(e, .{ .cast = .{ .slot = 2, .at = tp } });
             return true;
         },
-        3 => if (h.kit.dyn.f[7] > 0 and p.dist(h.kit.dyn.pt[0]) <= a.range) {
+        3 => if (h.kit.dyn.f[7] > 0 and ctx.p.dist(h.kit.dyn.pt[0]) <= a.range) {
             g.command(e, .{ .cast = .{ .slot = 3, .at = h.kit.dyn.pt[0] } });
             return true;
         },

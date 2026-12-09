@@ -547,27 +547,26 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     }
 }
 
-pub fn aiCombo(g: *c.Game, e: c.Entity, h: *c.comp.Hero, st: *c.data.Stats, p: c.Vec2, slot: u8, a: *const c.data.Ability, tp: c.Vec2, vel: c.Vec2, dist: f32, ehp: *const c.comp.Health) bool {
-    _ = h;
-    _ = st;
-    _ = a;
-    _ = ehp;
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const dist = ctx.dist;
     const my_hp = g.w.get(e, .health) orelse return false;
-    switch (slot) {
+    switch (ctx.slot) {
         3 => if (!isMantraActive(g, e) and (dist <= 900 or my_hp.hp < my_hp.max * 0.65)) {
-            g.command(e, .{ .cast = .{ .slot = 3, .at = p } });
+            g.command(e, .{ .cast = .{ .slot = 3, .at = ctx.p } });
             return true;
         },
         0 => if (dist <= 900) {
-            g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(vel.mul(0.2)) } });
+            g.command(e, .{ .cast = .{ .slot = 0, .at = ctx.tp.add(ctx.vel.mul(0.2)) } });
             return true;
         },
         1 => if (dist <= w_range) {
-            g.command(e, .{ .cast = .{ .slot = 1, .at = tp } });
+            g.command(e, .{ .cast = .{ .slot = 1, .at = ctx.tp } });
             return true;
         },
         2 => if (dist <= 750 and (my_hp.hp < my_hp.max * 0.85 or isMantraActive(g, e) or dist < 500)) {
-            g.command(e, .{ .cast = .{ .slot = 2, .at = p } });
+            g.command(e, .{ .cast = .{ .slot = 2, .at = ctx.p } });
             return true;
         },
         else => {},

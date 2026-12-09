@@ -652,30 +652,21 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     }
 }
 
-pub fn aiCombo(g: *c.Game, e: c.Entity, h: *c.comp.Hero, st: *c.data.Stats, p: c.Vec2, slot: u8, a: *const c.data.Ability, tp: c.Vec2, vel: c.Vec2, dist: f32, ehp: *const c.comp.Health) bool {
-    _ = vel;
-    if (dynConst(h).f[1] > 0) return false;
-    const my_hp = g.w.get(e, .health) orelse return false;
-    switch (slot) {
-        2 => if (dist > st.range * 0.6 and dist <= a.range) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
-        0 => if (dist <= st.range + passive_bonus_range + 80) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const p = ctx.p;
+    const tp = ctx.tp;
+    const dist = ctx.dist;
+    if (dynConst(ctx.h).f[1] > 0) return false;
+    const my_hp = ctx.g.w.get(ctx.e, .health) orelse return false;
+    switch (ctx.slot) {
+        2 => if (dist > ctx.st.range * 0.6 and dist <= ctx.a.range) return ctx.cast(tp),
+        0 => if (dist <= ctx.st.range + passive_bonus_range + 80) return ctx.cast(tp),
         1 => if (dist < 380 and my_hp.hp < my_hp.max * 0.75) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = p.add(c.dirTo(tp, p).mul(250)) } });
-            return true;
-        } else if (dist < 450 and ehp.hp < ehp.max * 0.55) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = p.add(c.dirTo(p, tp).mul(250)) } });
-            return true;
+            return ctx.cast(p.add(c.dirTo(tp, p).mul(250)));
+        } else if (dist < 450 and ctx.ehp.hp < ctx.ehp.max * 0.55) {
+            return ctx.cast(p.add(c.dirTo(p, tp).mul(250)));
         },
-        3 => if (dist <= a.radius * 1.15) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
+        3 => if (dist <= ctx.a.radius * 1.15) return ctx.cast(tp),
         else => {},
     }
     return false;

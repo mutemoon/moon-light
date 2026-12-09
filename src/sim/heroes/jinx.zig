@@ -495,27 +495,31 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const h = ctx.h;
+    const dist = ctx.dist;
     const d = c.dynConst(h);
-    return switch (slot) {
+    return switch (ctx.slot) {
         0 => blk: {
             const want_rocket = dist > def.base.range + 40 and dist <= def.base.range + fishbonesRangeBonus(h.rank[0]) + 40 and h.mp >= 80;
             const want_minigun = (dist <= def.base.range or h.mp < 40) and d.u[0] == 1;
             if ((want_rocket and d.u[0] == 0) or want_minigun) {
-                g.command(e, .{ .cast = .{ .slot = 0, .at = p } });
+                g.command(e, .{ .cast = .{ .slot = 0, .at = ctx.p } });
                 break :blk true;
             }
             break :blk false;
         },
         1 => if (dist > 250 and dist <= 1400) blk: {
-            g.command(e, .{ .cast = .{ .slot = 1, .at = tp.add(vel.mul(0.2)) } });
+            g.command(e, .{ .cast = .{ .slot = 1, .at = ctx.tp.add(ctx.vel.mul(0.2)) } });
             break :blk true;
         } else false,
-        3 => if (dist > st.range + 200 and dist <= 4500 and ehp.hp < ehp.max * 0.4) blk: {
-            g.command(e, .{ .cast = .{ .slot = 3, .at = tp.add(vel.mul(0.35)) } });
+        3 => if (dist > ctx.st.range + 200 and dist <= 4500 and ctx.ehp.hp < ctx.ehp.max * 0.4) blk: {
+            g.command(e, .{ .cast = .{ .slot = 3, .at = ctx.tp.add(ctx.vel.mul(0.35)) } });
             break :blk true;
         } else false,
-        else => c.standardAiCombo(g, e, h, st, p, slot, a, tp, vel, dist, ehp),
+        else => c.standardAiCombo(ctx),
     };
 }
 

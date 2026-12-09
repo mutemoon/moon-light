@@ -214,9 +214,9 @@ export const heroes: Record<HeroKind, Hero> = {
     passive: { name: "君命已逝", text: "参与击杀敌方英雄后可占据其亡魂，回复生命并暂获其基础技能与一次免费痛贯天灵。" },
     abilities: [
       { name: "破败王剑", text: "被动使普攻附带当前生命百分比额外伤害并在技能命中后触发双击回血；主动向前刺出一道破败剑气。" },
-      { name: "千载幽咽", text: "向前短距突进并掷出凝聚黑雾，眩晕首位命中的敌人。" },
-      { name: "茫茫焦土", text: "施放一片黑雾区域，佛耶戈身处黑雾内获得伪装、移速与攻速加成。" },
-      { name: "痛贯天灵", text: "闪现至目标地点重斩范围内生命最低的敌人造成已损失生命处决伤害，并击退其余敌人。" },
+      { name: "千载幽咽", text: "蓄力凝聚黑雾后向前短距突进并掷出冲击波，随蓄力延长射程与眩晕时长。" },
+      { name: "茫茫焦土", text: "向前释放黑雾灵体并展开持续黑雾区域，佛耶戈身处黑雾内获得伪装、移速与攻速加成。" },
+      { name: "痛贯天灵", text: "跃向目标地点重斩范围内生命最低的敌人造成已损失生命处决伤害，并击退其余敌人。" },
     ],
   },
   jayce: {
@@ -502,7 +502,7 @@ export const heroes: Record<HeroKind, Hero> = {
       { name: "透光圣光", text: "向目标方向发射穿透光束（1000码），对路径上敌人造成80/115/150/185/220（+100%额外AD）物理伤害。" },
       { name: "炽热魔弹", text: "发射交叉星爆弹体，命中或到达900码后引爆造成75/110/145/180/215（+90% AP）魔法伤害并标记敌人6秒；攻击被标记目标获得60-80移速加成。" },
       { name: "无情追击", text: "向目标方向突进425码并重置普攻冷却。圣光枪弹第二发命中减少1秒冷却（命中英雄减少2秒）。" },
-      { name: "圣枪洗礼", text: "可移动引导3秒，沿初始方向快速射出22+发穿透弹幕，每发造成15/30/45（+25% AD）（+15% AP）物理伤害，对小兵造成双倍伤害。" },
+      { name: "圣枪洗礼", text: "可移动引导3秒，沿初始方向快速射出22+发弹幕，每发造成15/30/45（+25% AD）（+15% AP）物理伤害，对小兵造成双倍伤害。" },
     ],
   },
   missfortune: {
@@ -541,7 +541,7 @@ export const heroes: Record<HeroKind, Hero> = {
       { name: "Blinding Assault", text: "Valor flies out in a line, exploding on the first enemy hit to deal physical damage, blind enemies for 1.75s, and mark the primary target Vulnerable." },
       { name: "Heightened Senses", text: "Passive: Attacking a Vulnerable target grants bonus attack speed and move speed for 2s. Active: Valor reveals a wide 2100-unit area for 2s." },
       { name: "Vault", text: "Quinn dashes to an enemy, dealing physical damage, knocking them back, slowing by 50%, marking them Vulnerable, and vaulting back to her attack range." },
-      { name: "Behind Enemy Lines", text: "Channels for 1.5s to mount Valor, gaining 70/100/130% move speed. Attacking or recasting ends the flight with Skystrike AoE physical damage." },
+      { name: "Behind Enemy Lines", text: "Channels for 2.0s to mount Valor, gaining 70/100/130% move speed. Attacking or recasting ends the flight with Skystrike AoE physical damage." },
     ],
   },
   sivir: {
@@ -773,9 +773,9 @@ export const heroes: Record<HeroKind, Hero> = {
     passive: { name: "We Are More", text: "Periodically spawns Packmates that dash onto targets hit by Naafiri's attacks and abilities." },
     abilities: [
       { name: "Darkin Daggers", text: "Hurls a piercing dagger that inflicts bleed; recast to heal and burst remaining bleed plus missing-health bonus." },
-      { name: "Hounds' Pursuit", text: "After a brief windup, dashes onto an enemy hero as Packmates leap in to damage and slow." },
+      { name: "The Call of the Pack", text: "Becomes briefly untargetable in a Darkin pack surge, spawning bonus Packmates and gaining AD and Movement Speed." },
       { name: "Eviscerate", text: "Dashes and slashes, recalling and healing Packmates before unleashing a second blade ring." },
-      { name: "The Call of the Pack", text: "Empowers the pack with bonus Packmates, AD, MS, and a shield on hit; resets on first hero takedown." },
+      { name: "Hounds' Pursuit", text: "Locks onto an enemy hero and dashes across terrain with Packmates to strike, slow, and shield; resets once on hero takedown." },
     ],
   },
   pyke: {
@@ -891,7 +891,7 @@ export const heroes: Record<HeroKind, Hero> = {
     abilities: [
       { name: "Twofold Hex", text: "Fires a piercing bolt dealing magic damage and cursing enemies for 3s. Recast to draw cursed missiles back for missing-HP execute damage." },
       { name: "Across the Veil", text: "Leaps into the spirit realm, becoming invisible for 1-1.4s and gaining Realm Hopper movement speed. Resets cooldown on champion takedown." },
-      { name: "The Weirding", text: "Unleashes a cone of spirit energy dealing magic damage and slowing by 80% for 1s while hopping backwards." },
+      { name: "The Weirding", text: "Unleashes a spirit blast in a line dealing magic damage and slowing by 80% for 1s while hopping backwards." },
       { name: "Between Worlds", text: "Leaps and unleashes a massive shockwave, spawning a 3s dimensional ring that slows edges and warps Aurora across opposite boundaries." },
     ],
   },
@@ -1034,8 +1034,8 @@ export const heroes: Record<HeroKind, Hero> = {
     abilities: [
       { name: "石穿", text: "投掷 5 个石碎片各造成 50–120 (+50% AP) 魔法伤害并留下掘石场；在掘石场上施放变为巨石，造成 90–216 (+90% AP) 魔法伤害并减速 20–40%。" },
       { name: "地震推", text: "延迟 0.792 秒后创造地震，将目标区域敌人击飞并击退 400 单位。" },
-      { name: "破碎大地", text: "创造持续 4 秒、至多 22 颗碎石的岩石地带，造成 60–240 (+60% AP) 魔法伤害与 20% 减速；位移触碰岩石时引爆并眩晕 0.75–2 秒。" },
-      { name: "织墙者", text: "在 2500/4500/6500 范围内织出持续 4 秒的岩石墙，二段可骑墙飞跃并穿墙。" },
+      { name: "破碎大地", text: "创造持续 4 秒、至多 18 颗碎石的岩石地带，造成 60–240 (+60% AP) 魔法伤害与 20% 减速；位移触碰岩石时引爆并眩晕 0.75–2 秒。" },
+      { name: "织墙者", text: "在 2500/4500/6500 范围内织出持续 4.5 秒的岩石墙，二段可骑墙飞跃并穿墙。" },
     ],
   },
   teemo: {
@@ -1164,7 +1164,7 @@ export const heroes: Record<HeroKind, Hero> = {
     abilities: [
       { name: "非凡之箭", text: "投掷可再次施放转向的飞星，造成随飞行总距离提升的魔法伤害。" },
       { name: "窃法魔毯", text: "跃迁至目标位置并召唤星灵飞弹攻击附近敌人，同时可拾取战场上的法术碎片。" },
-      { name: "气泡陷阱", text: "投掷气泡晕眩命中目标 1.3-2.1 秒（随飞行距离增加）并施加易碎，受击时削减护盾；未命中则留下陷阱。" },
+      { name: "气泡陷阱", text: "投掷气泡使命中目标陷入困倦并在短时间后昏睡 1.3-2.1 秒（随飞行距离增加），期间施加易碎，受击时削减护盾；未命中则留下陷阱。" },
       { name: "折返跃迁", text: "跃迁至目标位置造成伤害，随后在短时间内返回原位（可再次施放提前返回）。" },
     ],
   },
@@ -1175,10 +1175,10 @@ export const heroes: Record<HeroKind, Hero> = {
     lore: "复苏的荆棘女王，将种子撒遍战场并以荆棘法术催生噬人花丛与缠绕蔓藤。",
     passive: { name: "荆棘花园", text: "周期性在周围生长植物或种子，并在击杀敌人后于死亡位置生成持续 6 秒的植物。" },
     abilities: [
-      { name: "致命绽放", text: "在目标位置引爆荆棘并创造攻击敌人的植物，同时催生范围内的种子。" },
-      { name: "生长之种", text: "在目标位置种下一颗持续 30 秒的种子（上限 3-7 颗，充能基于 Q 等级），可被 Q/E 激活为植物。" },
-      { name: "缠绕之根", text: "召唤向前蔓延的蔓藤，造成伤害、禁锢敌人 1-2 秒并击退敌人与植物，同时催生沿途种子。" },
-      { name: "荆棘呼啸", text: "在目标区域召唤巨大荆棘浪潮，造成魔法伤害、击飞 0.5 秒并激怒范围内植物、催生种子。" },
+      { name: "致命绽放", text: "在目标位置布下荆棘花阵，0.625 秒后沿横向矩形引爆并创造攻击敌人的植物，同时催生范围内的种子。" },
+      { name: "生长之种", text: "瞬发在目标位置种下一颗持续 30 秒的种子（上限 3-7 颗，充能基于 Q 等级），可被 Q/E 激活为植物。" },
+      { name: "缠绕之根", text: "召唤向前蔓延的蔓藤弹道，造成伤害、禁锢敌人 1-2 秒并击退敌人与植物，同时催生沿途种子。" },
+      { name: "荆棘呼啸", text: "在目标区域召唤巨大荆棘丛林造成魔法伤害与种子催生，2 秒后蔓藤收束击飞敌人 1 秒并激怒范围内植物。" },
     ],
   },
   swain: {
@@ -1217,7 +1217,7 @@ export const heroes: Record<HeroKind, Hero> = {
       { name: "恐惧", text: "向目标放出乌鸦，造成当前生命值百分比魔法伤害，恐惧并减速 90%；对已恐惧目标伤害翻倍。" },
       { name: "丰收祝福", text: "连接 650 码内敌人并引导至多 2 秒造成持续魔伤与治疗，末击附带已损生命伤害；完整引导返还 60% 冷却。" },
       { name: "收割", text: "挥镰劈砍目标区域造成魔法伤害并减速 1.25 秒，命中区域中心的敌人将被沉默 1.25 秒。" },
-      { name: "乌鸦风暴", text: "引导 1 秒后闪烁至目标位置，召唤持续 5 秒的乌鸦风暴每 0.25 秒对周围 600 码造成魔法伤害。" },
+      { name: "乌鸦风暴", text: "引导 1.5 秒后闪烁至目标位置，召唤持续 5 秒的乌鸦风暴每 0.25 秒对周围 600 码造成魔法伤害。" },
     ],
   },
   ivern: {
@@ -1329,12 +1329,12 @@ export const heroes: Record<HeroKind, Hero> = {
     title: "温煦之焰",
     role: "辅助",
     lore: "以温和之焰守护同伴、击退强敌的远程软辅。",
-    passive: { name: "火焰同行", text: "普攻与技能命中敌人积攒火焰之力，使普攻与技能附带额外 15% AP 魔法伤害。" },
+    passive: { name: "火焰同行", text: "普攻与技能命中敌人或增益友军会赋予火焰之力，使普攻与技能附带额外 15% AP 魔法伤害。" },
     abilities: [
-      { name: "超级巨焰", text: "发射大火球对路径上敌人造成魔法伤害并击退 300 码，打断敌方技能。" },
-      { name: "温暖之手", text: "为一名友军提供护盾并提升攻速，持续 4 秒。" },
-      { name: "加油！", text: "为一名友军提供移速加成与治疗，持续 3 秒。" },
-      { name: "超级大团盾", text: "为 1500 范围内所有友军提供巨额护盾并净化控制效果。" },
+      { name: "超级巨焰", text: "踢出大火球击退首个命中的敌人 300 码并打断其施法，随后火球弹跳向前方落地爆炸，造成范围魔法伤害与 40% 减速。" },
+      { name: "温暖篝火", text: "召唤随行篝火领域，持续治疗范围内友军并提升 100 攻击距离与火焰强化；再次施放可引导篝火跟随指定友军。" },
+      { name: "加油！", text: "最多储存 2 层充能。为一名友军（或自己）提供护盾、移速加成与火焰强化，持续 2.5 秒。" },
+      { name: "生生不息", text: "蓄力后释放温暖烈焰净化 700 范围内所有友军的控制效果，并为其提供治疗、护盾与火焰强化。" },
     ],
   },
   morgana: {
@@ -1423,7 +1423,7 @@ export const heroes: Record<HeroKind, Hero> = {
     passive: { name: "救赎", text: "收集黑雾层数：每层 +0.75 AD，每 20 层 +20 射程与 +10% 暴击，溢出暴击转化为生命偷取。" },
     abilities: [
       { name: "穿透黑暗", text: "发射光束治疗友军，同时对敌人造成物理伤害并减速 15%。" },
-      { name: "最后拥抱", text: "投掷黑雾对命中敌人造成物理伤害并禁锢 1.25–2.25 秒。" },
+      { name: "最后拥抱", text: "投掷黑雾对命中敌人造成物理伤害并在短暂延迟后爆发，禁锢目标及周围敌人 1.25–2.25 秒。" },
       { name: "黑雾之咒", text: "自身与 400 范围内友军获得伪装与 20% (+5%/100 AP) 移速加成。" },
       { name: "黎明阴影", text: "发射全图光束伤害并揭示敌人 3 秒，同时为友军提供护盾。" },
     ],
@@ -1526,9 +1526,9 @@ export const heroes: Record<HeroKind, Hero> = {
     lore: "超越时间流逝的守护者，以定时炸弹、时光倒流与加速操控战场节奏。",
     passive: { name: "时光回溯", text: "脱离战斗后获得 10/15/20/25/30 移动速度加成（随等级提升）。" },
     abilities: [
-      { name: "定时炸弹", text: "投掷定时炸弹，1.2 秒后爆炸对范围内所有敌人造成 75/115/155/195/235 (+60% 法强) 魔法伤害；命中已有炸弹的单位或区域会引爆首枚炸弹并眩晕。" },
-      { name: "时光扭曲", text: "扭曲时间，减少其他技能冷却时间 10/12.5/15/17.5/20%。" },
-      { name: "时光发条", text: "为自己或友军施加时间加速，提升 30/40/50/60/70% 移动速度，持续 2.5/3/3.5/4/4.5 秒。" },
+      { name: "定时炸弹", text: "投掷定时炸弹，落地 3 秒后爆炸对范围内所有敌人造成 75/115/155/195/235 (+60% 法强) 魔法伤害；命中已有炸弹的单位或区域会引爆首枚炸弹并眩晕。" },
+      { name: "时光扭曲", text: "扭曲时间，减少定时炸弹与时光发条 10 秒冷却时间。" },
+      { name: "时光发条", text: "为自己或友军施加时间加速，或对敌人施加减速，移动速度变化 30/40/50/60/70%，持续 2.5/3/3.5/4/4.5 秒。" },
       { name: "时光倒流", text: "为友军或自身施加 5 秒倒流保护；若目标期间死亡，凝滞 2 秒后以 30/50/70% 最大生命值复活。" },
     ],
   },
@@ -1542,7 +1542,7 @@ export const heroes: Record<HeroKind, Hero> = {
       { name: "绷带射击", text: "最多储存 2 层充能。投掷绷带对首个命中的敌人造成 70/95/120/145/170 (+85% 法强) 魔法伤害、眩晕 1 秒、显形并拉向目标。" },
       { name: "绝望之念", text: "切换：每秒消耗 8 法力，每 0.5 秒对 350 范围内敌人造成目标最大生命值百分比 (+0.25%/100 AP) 魔法伤害并刷新诅咒。" },
       { name: "悲伤木乃伊", text: "被动：减少物理伤害 5/7/9/11/13 (+3% 额外护甲)(+3% 额外魔抗)（上限 50%），被普攻命中减 0.75 秒冷却。主动：造成 65/95/125/155/185 (+50% AP) 魔法伤害。" },
-      { name: "木乃伊之咒", text: "诅咒并束缚周围敌人，造成 200/300/400 (+80% 法强) 魔法伤害、击飞并眩晕 1.5 秒。" },
+      { name: "木乃伊之咒", text: "诅咒并束缚周围敌人，造成 200/300/400 (+80% 法强) 魔法伤害并眩晕 1.5 秒。" },
     ],
   },
   galio: {
@@ -1567,8 +1567,8 @@ export const heroes: Record<HeroKind, Hero> = {
     abilities: [
       { name: "荆棘缠绕", text: "向前挥拳砸地，对350范围内敌人造成65-185(+60%法强)魔法伤害、击退250单位并打断敌方技能" },
       { name: "扭曲突刺", text: "化作无法选中的荆棘突进至目标位置，落地对目标造成50-150(+40%法强)魔法伤害并禁锢1.2-2.0秒" },
-      { name: "滚动荆棘", text: "向目标位置投掷树苗，树苗在30秒内巡逻并追击附近敌人，接触爆炸造成50-150(+60%法强)魔法伤害并减速35%" },
-      { name: "自然之力", text: "召唤宽阔的藤蔓墙壁向前推进至多3000单位，造成150/225/300(+80%法强)魔法伤害、击飞0.5秒并将敌人击向两侧" },
+      { name: "滚动荆棘", text: "向目标位置抛投树苗，落地后在30秒内巡逻并追击附近敌人，接触爆炸造成50-150(+60%法强)魔法伤害并减速35%" },
+      { name: "自然之力", text: "召唤五道向前加速推进的巨型荆棘藤蔓波浪至多3000单位，每道命中首个敌方英雄后停下造成150/225/300(+80%法强)魔法伤害与1.0-2.4秒禁锢" },
     ],
   },
   nunu: {
@@ -1580,7 +1580,7 @@ export const heroes: Record<HeroKind, Hero> = {
     abilities: [
       { name: "吞噬", text: "威朗普噬咬目标造成伤害并回复生命（对小兵野怪造成真实伤害；自身低血量时治疗提升 50%）。" },
       { name: "雪球大战！", text: "推滚一颗不断变大的雪球并可随时转向或再施放推出，撞击敌人造成伤害、击飞与眩晕。" },
-      { name: "雪球弹幕", text: "连续投掷三发雪球造成魔法伤害与减速，同一目标命中 3 发触发额外伤害与禁锢。" },
+      { name: "雪球弹幕", text: "连续投掷三轮雪球造成魔法伤害与减速，范围霜环结束时对雪缚敌人造成额外伤害与禁锢。" },
       { name: "绝对零度", text: "引导暴风雪获得护盾并持续减速周围敌人，引导结束或提前释放造成高额魔法伤害。" },
     ],
   },
@@ -1656,10 +1656,10 @@ export const heroes: Record<HeroKind, Hero> = {
     lore: "以绪塔尔的远古巨蝎，撕裂大地、驾驭地脉震荡并将猎物拖入绝境。",
     passive: { name: "振动之链", text: "Skarner 攻击敌人时获得 55-75 移动速度加成（随等级提升），持续 1.5 秒。" },
     abilities: [
-      { name: "破碎大地", text: "撕裂地面并强化接下来 3 次普攻：获得 20/25/30/35/40% 攻速，每次附带 10/20/30/40/50 (+90% 额外AD)(+3% 额外生命值) 物理伤害；第 3 次攻击额外造成目标 11% 最大生命值物理伤害。" },
-      { name: "地震壁垒", text: "获得 8% 最大生命值护盾（1.5 秒）；护盾结束或被击破时爆炸，对周围造成 50/70/90/110/130 (+80% AP) 魔法伤害并减速 20%（1 秒）。" },
+      { name: "破碎大地", text: "撕裂大地举起巨岩并强化接下来 3 次普攻（或再次施放掷出巨岩引发范围震爆减速 40%）：获得 20/25/30/35/40% 攻速，每次附带 10/20/30/40/50 (+90% 额外AD)(+3% 额外生命值) 物理伤害；第 3 次攻击猛砸地面造成范围伤害与目标 11% 最大生命值物理伤害。" },
+      { name: "地震壁垒", text: "重踏震击周围造成 50/70/90/110/130 (+80% AP) 魔法伤害并减速 20%（1 秒），同时获得 8% 最大生命值护盾（1.8 秒）。" },
       { name: "伊克斯塔尔之怒", text: "不可阻挡地向指针方向冲锋（最多 2.75 秒，可穿墙）；命中敌人后将其拖拽并在撞墙或结束时猛击，造成 30/60/90/120/150 (+120% 额外AD)(+6% 最大生命值) 物理伤害与 1.1 秒眩晕。" },
-      { name: "穿刺", text: "向前方 625 范围穿刺最多 3 名敌人，造成 150/250/350 (+100% AP) 魔法伤害并压制拖拽 1.5 秒。" },
+      { name: "穿刺", text: "蓄力后向前方 625 范围穿刺最多 3 名敌人，造成 150/250/350 (+100% AP) 魔法伤害并压制拖拽 1.5 秒。" },
     ],
   },
   zac: {
@@ -2005,12 +2005,12 @@ export const heroes: Record<HeroKind, Hero> = {
     title: "龙血武姬",
     role: "战士 · 打野",
     lore: "半龙之躯流淌着炽热龙血，积蓄狂怒化作巨龙焚尽战场。",
-    passive: { name: "龙鳞", text: "击杀大型野怪 +1 层、英雄参与击杀 +3 层，每层永久提供 +0.3 护甲和魔抗" },
+    passive: { name: "龙族血统", text: "击杀大型野怪 +1 层、英雄参与击杀 +3 层，每层永久提供 +0.3 护甲和魔抗" },
     abilities: [
-      { name: "灰烬燃烧", text: "重置普攻并强化接下来 2 次普攻（龙形态 3 次），造成 10-30 (+110% AD) (+25% AP) 伤害" },
-      { name: "烈火护盾", text: "获得 60/80/100/120/140 (+5% 最大生命值) 护盾，护盾结束时爆炸造成 80-160 (+40% 额外AD) (+20% AP) 魔法伤害" },
-      { name: "熔岩爆发", text: "发射火球爆炸造成 80/110/140/170/200 (+35% 额外AD) (+70% AP) 魔法伤害并减速 20/25/30/35/40%" },
-      { name: "龙之降临", text: "消耗 100 怒气飞扑并变身巨龙，获得 +150-350 生命值与 +25-75 射程，造成 150/250/350 (+100% AP) 魔法伤害并恐惧敌人 0.75 秒" },
+      { name: "龙牙突击", text: "重置普攻并使下次普攻连击两次，额外造成 20/35/50/65/80% AD (+25% AP) 伤害" },
+      { name: "烈火燎原", text: "周身环绕烈焰旋涡持续 3 秒，提供移动速度并每 0.5 秒造成 10-30 (+10% 额外AD) 魔法伤害，普攻可延长时间" },
+      { name: "烈焰吐息", text: "喷吐穿透火球造成 60/100/140/180/220 (+40% AD) (+90% AP) 魔法伤害并标记敌人 5 秒，普攻额外造成 3% 最大生命值魔法伤害" },
+      { name: "魔龙降世", text: "消耗 100 怒气飞扑并变身巨龙，获得 +150-350 生命值与 +25-75 射程，造成 150/250/350 (+100% AP) 魔法伤害并击退沿途敌人" },
     ],
   },
   udyr: {
@@ -2036,7 +2036,7 @@ export const heroes: Record<HeroKind, Hero> = {
       { name: "腐蚀性Charge", text: "向目标区域发射腐蚀弹，造成范围物理伤害与短暂强减速，命中后可用 W 取消后摇" },
       { name: "净化", text: "切换机枪扫射周围敌人并优先攻击被技能命中的英雄（自降 25% 移速），满级无消耗且可永久开启" },
       { name: "蔑视", text: "获得护盾并向前冲刺（可穿薄墙），踩踏非英雄；撞到敌方英雄即停下并将其向后甩出" },
-      { name: "超越死亡的恐惧", text: "射出化学钻头穿刺首位敌方英雄；生命值低于阈值时直接处决，获取视野并大幅加速 3 秒" },
+      { name: "超越死亡的恐惧", text: "射出化学钻头穿刺首位敌方英雄；生命值低于阈值时直接拖入处决，恐惧周围敌人并大幅加速 3 秒" },
     ],
   },
   vi: {
@@ -2075,7 +2075,7 @@ export const heroes: Record<HeroKind, Hero> = {
       { name: "粉碎打击", text: "重置普攻，下次攻击造成额外物理伤害并削减目标 20-30%（+5%/100 攻击）护甲 3 秒" },
       { name: "金蝉脱壳", text: "隐身并向目标方向跳跃 100-350 码（可穿墙），原地留下攻击敌人的分身（持续 2 秒）" },
       { name: "腾云突击", text: "突进至目标（含小兵/眼位/友军），对至多 4 名敌人造成伤害并获 40-60% 攻速 4 秒" },
-      { name: "旋风", text: "伸展金箍棒持续旋转 4/5/6 秒（期间可移动），击飞周围敌人 0.75 秒并随命中叠至多 50% 移速" },
+      { name: "旋风", text: "伸展金箍棒旋转 2 秒（8 秒内可再施放一次），击飞周围敌人 0.75 秒并随命中叠至多 50% 移速" },
     ],
   },
   yorick: {
@@ -2085,10 +2085,10 @@ export const heroes: Record<HeroKind, Hero> = {
     lore: "黑雾缠身，铁锹引渡；亡魂随他同行，直至暗影岛重归宁静。",
     passive: { name: "灵魂牧人", text: "击杀敌人创造坟墓（上限 4 个）；最多同时驱使 4 个迷雾行者" },
     abilities: [
-      { name: "终死", text: "重置普攻，下次攻击附 30-110 (+50% AD) 伤并回复 10-78 (+6-10% 已损生命)；从坟墓复活迷雾行者" },
-      { name: "黑暗阵列", text: "在目标位置创造持续 4 秒的环形围墙地形，击退边缘敌人并将圈内敌人困于其中" },
-      { name: "哀伤之雾", text: "投掷黑雾造成 6-8% 最大生命 (+3% AP) 魔伤、减速 30% 并标记目标削减 13-25% 护甲" },
-      { name: "群岛悲歌", text: "召唤迷雾小姐（持续直到死亡）并唤出 2/3/4 个迷雾行者协同作战" },
+      { name: "终死", text: "重置普攻，下次攻击附 30-110 (+50% AD) 伤并回复 10-78 (+6-10% 已损生命)；再次施放从坟墓唤醒迷雾行者" },
+      { name: "黑暗阵列", text: "经短暂预警后在目标位置升起持续 4 秒的环形围墙地形，击退边缘敌人并将圈内敌人困于其中" },
+      { name: "哀伤之雾", text: "抛掷黑雾造成 6-8% 最大生命 (+3% AP) 魔伤、减速 30% 并标记目标削减 13-25% 护甲，自身获得移速加成" },
+      { name: "群岛悲歌", text: "汇聚黑雾漩涡召唤迷雾小姐（持续直到死亡）并唤出 2/3/4 个迷雾行者协同作战" },
     ],
   },
 };

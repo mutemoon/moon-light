@@ -789,10 +789,16 @@ fn castGnarUlt(ctx: c.kit_api.CastCtx, pos: Vec2, dir: Vec2) void {
 }
 
 /// Custom bot combo: Mini Gnar kites with Q/E and unleashes Mega R -> W -> Q -> E engage at 100 Rage.
-pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
-    _ = st;
-    if (h.spell.form == 0) {
-        if (h.mp >= max_rage and slot == 3 and dist <= 450) {
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const slot = ctx.slot;
+    const a = ctx.a;
+    const tp = ctx.tp;
+    const vel = ctx.vel;
+    const dist = ctx.dist;
+    if (ctx.h.spell.form == 0) {
+        if (ctx.h.mp >= max_rage and slot == 3 and dist <= 450) {
             g.command(e, .{ .cast = .{ .slot = 3, .at = tp } });
             return true;
         }
@@ -801,8 +807,8 @@ pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slo
                 g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(vel.mul(0.25)) } });
                 return true;
             },
-            2 => if ((ehp.hp < ehp.max * 0.45 and dist <= 475) or dist < 220) {
-                const dst = if (dist < 220) p.add(c.dirTo(tp, p).mul(350)) else tp;
+            2 => if ((ctx.ehp.hp < ctx.ehp.max * 0.45 and dist <= 475) or dist < 220) {
+                const dst = if (dist < 220) ctx.p.add(c.dirTo(tp, ctx.p).mul(350)) else tp;
                 g.command(e, .{ .cast = .{ .slot = 2, .at = dst } });
                 return true;
             },

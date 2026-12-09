@@ -518,10 +518,14 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
-    _ = st;
-    _ = p;
-    _ = a;
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const h = ctx.h;
+    const slot = ctx.slot;
+    const tp = ctx.tp;
+    const vel = ctx.vel;
+    const dist = ctx.dist;
     if (h.kit.dyn.u[0] == 2) return false;
     if (h.kit.dyn.u[0] == 1) {
         if (slot != 0) return false;
@@ -553,7 +557,7 @@ pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slo
             g.command(e, .{ .cast = .{ .slot = 2, .at = tp.add(vel.mul(0.20)) } });
             break :blk true;
         } else false,
-        3 => if (dist <= r_range * 0.90 and (ehp.hp < ehp.max * 0.65 or dist > q_max_range)) blk: {
+        3 => if (dist <= r_range * 0.90 and (ctx.ehp.hp < ctx.ehp.max * 0.65 or dist > q_max_range)) blk: {
             g.command(e, .{ .cast = .{ .slot = 3, .at = tp.add(vel.mul(0.25)) } });
             break :blk true;
         } else false,

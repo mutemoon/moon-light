@@ -622,31 +622,35 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
-    _ = a;
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const h = ctx.h;
+    const tp = ctx.tp;
+    const dist = ctx.dist;
     const d = c.dynConst(h);
     if (d.f[DYN_R_INFEST_T] > 0) {
-        if (slot == 3 and d.f[DYN_R_INFEST_T] < 1.8) {
-            g.command(e, .{ .cast = .{ .slot = 3, .at = p } });
+        if (ctx.slot == 3 and d.f[DYN_R_INFEST_T] < 1.8) {
+            g.command(e, .{ .cast = .{ .slot = 3, .at = ctx.p } });
             return true;
         }
         return false;
     }
     const my_hp = g.w.get(e, .health) orelse return false;
-    switch (slot) {
-        2 => if (dist > st.range + 150.0 and dist < 900.0) {
+    switch (ctx.slot) {
+        2 => if (dist > ctx.st.range + 150.0 and dist < 900.0) {
             g.command(e, .{ .cast = .{ .slot = 2, .at = tp } });
             return true;
         },
         1 => if (dist <= wRange(h) * 0.9) {
-            g.command(e, .{ .cast = .{ .slot = 1, .at = tp.add(vel.mul(0.2)) } });
+            g.command(e, .{ .cast = .{ .slot = 1, .at = tp.add(ctx.vel.mul(0.2)) } });
             return true;
         },
         0 => if (dist <= 400.0) {
             g.command(e, .{ .cast = .{ .slot = 0, .at = tp } });
             return true;
         },
-        3 => if ((ehp.hp < ehp.max * 0.65 or my_hp.hp < my_hp.max * 0.45) and !findMarkedTarget(g, e, h, tp).isNone()) {
+        3 => if ((ctx.ehp.hp < ctx.ehp.max * 0.65 or my_hp.hp < my_hp.max * 0.45) and !findMarkedTarget(g, e, h, tp).isNone()) {
             g.command(e, .{ .cast = .{ .slot = 3, .at = tp } });
             return true;
         },

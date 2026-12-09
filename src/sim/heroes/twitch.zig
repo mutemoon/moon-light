@@ -500,28 +500,19 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
-    _ = ehp;
-    switch (slot) {
-        0 => if (dist < 1100 and dist > st.range and c.dynConst(h).u[4] == 0) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = p } });
-            return true;
-        },
-        1 => if (dist <= a.range * 0.92) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp.add(vel.mul(0.2)) } });
-            return true;
-        },
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const p = ctx.p;
+    const dist = ctx.dist;
+    switch (ctx.slot) {
+        0 => if (dist < 1100 and dist > ctx.st.range and c.dynConst(ctx.h).u[4] == 0) return ctx.cast(p),
+        1 => if (dist <= ctx.a.range * 0.92) return ctx.cast(ctx.tp.add(ctx.vel.mul(0.2))),
         2 => {
-            const foe = c.nearestEnemy(g, e, p, a.range);
-            if (!foe.isNone() and poisonStacksOf(h, foe) >= 4) {
-                g.command(e, .{ .cast = .{ .slot = slot, .at = p } });
-                return true;
+            const foe = c.nearestEnemy(ctx.g, ctx.e, p, ctx.a.range);
+            if (!foe.isNone() and poisonStacksOf(ctx.h, foe) >= 4) {
+                return ctx.cast(p);
             }
         },
-        3 => if (dist <= st.range + spray_extra_range * 0.85) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
+        3 => if (dist <= ctx.st.range + spray_extra_range * 0.85) return ctx.cast(ctx.tp),
         else => {},
     }
     return false;

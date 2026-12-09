@@ -461,20 +461,23 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
 }
 
 /// Bot combo: Q engage -> R slam / E taunt -> W curl once in close range.
-pub fn aiCombo(g: *c.Game, e: c.Entity, h: *c.comp.Hero, st: *c.data.Stats, p: c.Vec2, slot: u8, a: *const c.data.Ability, tp: c.Vec2, vel: c.Vec2, dist: f32, ehp: *const c.comp.Health) bool {
-    _ = st;
-    _ = a;
-    switch (slot) {
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const h = ctx.h;
+    const tp = ctx.tp;
+    const dist = ctx.dist;
+    switch (ctx.slot) {
         0 => {
             if (h.kit.dyn.u[u_q_active] == 0 and dist > 150 and dist <= 950) {
-                g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(vel.mul(0.2)) } });
+                g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(ctx.vel.mul(0.2)) } });
                 return true;
             }
             return false;
         },
         3 => {
-            if (dist > 220 and dist <= 800 and (ehp.hp < ehp.max * 0.9 or dist > 380)) {
-                g.command(e, .{ .cast = .{ .slot = 3, .at = tp.add(vel.mul(0.2)) } });
+            if (dist > 220 and dist <= 800 and (ctx.ehp.hp < ctx.ehp.max * 0.9 or dist > 380)) {
+                g.command(e, .{ .cast = .{ .slot = 3, .at = tp.add(ctx.vel.mul(0.2)) } });
                 return true;
             }
             return false;
@@ -488,7 +491,7 @@ pub fn aiCombo(g: *c.Game, e: c.Entity, h: *c.comp.Hero, st: *c.data.Stats, p: c
         },
         1 => {
             if (dist <= 260 and h.kit.dyn.u[u_q_active] == 0 and h.kit.dyn.u[u_w_active] == 0) {
-                g.command(e, .{ .cast = .{ .slot = 1, .at = p } });
+                g.command(e, .{ .cast = .{ .slot = 1, .at = ctx.p } });
                 return true;
             }
             return false;

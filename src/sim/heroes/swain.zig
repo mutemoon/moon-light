@@ -629,12 +629,18 @@ fn revealArea(g: *Game, src: Entity, team: u8, center: Vec2, radius: f32, dur: f
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
-    const d = c.dynConst(h);
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const tp = ctx.tp;
+    const vel = ctx.vel;
+    const dist = ctx.dist;
+    const ehp = ctx.ehp;
+    const d = c.dynConst(ctx.h);
     const my_hp = g.w.get(e, .health) orelse return false;
-    switch (slot) {
+    switch (ctx.slot) {
         3 => if (d.u[0] == 0 and dist <= r_radius * 0.92 and (ehp.hp < ehp.max * 0.85 or my_hp.hp < my_hp.max * 0.85 or dist <= 450)) {
-            g.command(e, .{ .cast = .{ .slot = 3, .at = p } });
+            g.command(e, .{ .cast = .{ .slot = 3, .at = ctx.p } });
             return true;
         },
         2 => if (d.recast.active()) {
@@ -649,13 +655,13 @@ pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slo
             return true;
         },
         1 => {
-            const w_r = w_base_range + w_range_per_rank * @as(f32, @floatFromInt(h.rank[1] -| 1));
+            const w_r = w_base_range + w_range_per_rank * @as(f32, @floatFromInt(ctx.h.rank[1] -| 1));
             if (dist <= @min(w_r, 2000) and (dist > 350 or ehp.hp < ehp.max * 0.7)) {
                 g.command(e, .{ .cast = .{ .slot = 1, .at = tp.add(vel.mul(0.6)) } });
                 return true;
             }
         },
-        else => return c.standardAiCombo(g, e, h, st, p, slot, a, tp, vel, dist, ehp),
+        else => return c.standardAiCombo(ctx),
     }
     return false;
 }

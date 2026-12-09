@@ -660,16 +660,11 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
     markTarget(g, src, h, dst);
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
-    _ = st;
-    _ = a;
-    _ = vel;
-    _ = ehp;
-    const d = c.dynConst(h);
-    if (slot == 1 and d.u[u_w_charge] == 1) {
-        if (d.f[f_w_elapsed] >= 0.85 or dist <= 400.0) {
-            _ = p;
-            g.command(e, .{ .cast = .{ .slot = 1, .at = tp } });
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const d = c.dynConst(ctx.h);
+    if (ctx.slot == 1 and d.u[u_w_charge] == 1) {
+        if (d.f[f_w_elapsed] >= 0.85 or ctx.dist <= 400.0) {
+            ctx.g.command(ctx.e, .{ .cast = .{ .slot = 1, .at = ctx.tp } });
             return true;
         }
     }

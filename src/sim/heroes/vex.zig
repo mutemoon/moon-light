@@ -503,20 +503,24 @@ pub fn onDeath(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     d.recast.reset();
 }
 
-pub fn aiCombo(g: *c.Game, e: c.Entity, h: *c.comp.Hero, st: *c.data.Stats, p: c.Vec2, slot: u8, a: *const c.data.Ability, tp: c.Vec2, vel: c.Vec2, dist: f32, ehp: *const c.comp.Health) bool {
-    _ = st;
-    _ = p;
-    const d = c.dynConst(h);
-    switch (slot) {
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const tp = ctx.tp;
+    const vel = ctx.vel;
+    const dist = ctx.dist;
+    const ehp = ctx.ehp;
+    const d = c.dynConst(ctx.h);
+    switch (ctx.slot) {
         1 => if (dist <= w_radius * 0.92) {
             g.command(e, .{ .cast = .{ .slot = 1, .at = tp } });
             return true;
         },
-        2 => if (dist <= a.range * 0.92) {
+        2 => if (dist <= ctx.a.range * 0.92) {
             g.command(e, .{ .cast = .{ .slot = 2, .at = tp.add(vel.mul(0.20)) } });
             return true;
         },
-        0 => if (dist <= a.range * 0.92) {
+        0 => if (dist <= ctx.a.range * 0.92) {
             g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(vel.mul(0.20)) } });
             return true;
         },
@@ -528,7 +532,7 @@ pub fn aiCombo(g: *c.Game, e: c.Entity, h: *c.comp.Hero, st: *c.data.Stats, p: c
                 }
                 return false;
             }
-            const r_rank = @max(1, h.rank[3]);
+            const r_rank = @max(1, ctx.h.rank[3]);
             const r_range = 2000.0 + 500.0 * @as(f32, @floatFromInt(r_rank - 1));
             if (dist <= r_range * 0.85 and ehp.hp < ehp.max * 0.75) {
                 g.command(e, .{ .cast = .{ .slot = 3, .at = tp.add(vel.mul(0.15)) } });

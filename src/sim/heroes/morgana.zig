@@ -514,31 +514,18 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     }
 }
 
-pub fn aiCombo(
-    g: *c.Game,
-    e: c.Entity,
-    h: *c.comp.Hero,
-    st: *c.data.Stats,
-    p: c.Vec2,
-    slot: u8,
-    a: *const c.data.Ability,
-    tp: c.Vec2,
-    vel: c.Vec2,
-    dist: f32,
-    ehp: *const c.comp.Health,
-) bool {
-    _ = h;
-    _ = st;
-    _ = p;
-    _ = a;
-    _ = ehp;
-    switch (slot) {
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const tp = ctx.tp;
+    const dist = ctx.dist;
+    switch (ctx.slot) {
         0 => if (dist <= q_range * 0.92) {
-            g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(vel.mul(0.25)) } });
+            g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(ctx.vel.mul(0.25)) } });
             return true;
         },
         1 => if (dist <= w_range * 0.94) {
-            g.command(e, .{ .cast = .{ .slot = 1, .at = tp.add(vel.mul(0.15)) } });
+            g.command(e, .{ .cast = .{ .slot = 1, .at = tp.add(ctx.vel.mul(0.15)) } });
             return true;
         },
         2 => {

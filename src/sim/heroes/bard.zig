@@ -812,23 +812,26 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const dist = ctx.dist;
     const my_hp = g.w.get(e, .health) orelse return false;
-    return switch (slot) {
+    return switch (ctx.slot) {
         0 => if (dist <= q_range * 0.92) blk: {
-            g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(vel.mul(0.2)) } });
+            g.command(e, .{ .cast = .{ .slot = 0, .at = ctx.tp.add(ctx.vel.mul(0.2)) } });
             break :blk true;
         } else false,
-        1 => if (my_hp.hp < my_hp.max * 0.8 and h.spell.charges[1].charges > 0) blk: {
-            g.command(e, .{ .cast = .{ .slot = 1, .at = p } });
+        1 => if (my_hp.hp < my_hp.max * 0.8 and ctx.h.spell.charges[1].charges > 0) blk: {
+            g.command(e, .{ .cast = .{ .slot = 1, .at = ctx.p } });
             break :blk true;
         } else false,
         2 => false,
-        3 => if (dist > 600 and dist <= r_range * 0.85 and ehp.hp < ehp.max * 0.65) blk: {
-            g.command(e, .{ .cast = .{ .slot = 3, .at = tp.add(vel.mul(0.4)) } });
+        3 => if (dist > 600 and dist <= r_range * 0.85 and ctx.ehp.hp < ctx.ehp.max * 0.65) blk: {
+            g.command(e, .{ .cast = .{ .slot = 3, .at = ctx.tp.add(ctx.vel.mul(0.4)) } });
             break :blk true;
         } else false,
-        else => c.standardAiCombo(g, e, h, st, p, slot, a, tp, vel, dist, ehp),
+        else => c.standardAiCombo(ctx),
     };
 }
 

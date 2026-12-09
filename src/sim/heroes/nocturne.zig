@@ -586,39 +586,32 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     }
 }
 
-pub fn aiCombo(
-    g: *Game,
-    e: Entity,
-    h: *c.comp.Hero,
-    st: *c.data.Stats,
-    p: Vec2,
-    slot: u8,
-    a: *const c.data.Ability,
-    tp: Vec2,
-    vel: Vec2,
-    dist: f32,
-    ehp: *const c.comp.Health,
-) bool {
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const h = ctx.h;
+    const tp = ctx.tp;
+    const dist = ctx.dist;
     const r_rank = @max(@as(u8, 1), h.rank[3]);
     const r_range = r_range_by_rank[c.rankIdx(r_rank, 3)];
-    return switch (slot) {
+    return switch (ctx.slot) {
         3 => if (h.kit.dyn.recast.active() and dist <= r_range) blk: {
             g.command(e, .{ .cast = .{ .slot = 3, .at = tp } });
             break :blk true;
-        } else if (!h.kit.dyn.recast.active() and dist <= r_range and (dist > st.range + 200 or ehp.hp < ehp.max * 0.85)) blk: {
+        } else if (!h.kit.dyn.recast.active() and dist <= r_range and (dist > ctx.st.range + 200 or ctx.ehp.hp < ctx.ehp.max * 0.85)) blk: {
             g.command(e, .{ .cast = .{ .slot = 3, .at = tp } });
             break :blk true;
         } else false,
-        0 => if (dist <= a.range * 0.92) blk: {
-            g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(vel.mul(0.2)) } });
+        0 => if (dist <= ctx.a.range * 0.92) blk: {
+            g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(ctx.vel.mul(0.2)) } });
             break :blk true;
         } else false,
-        2 => if (dist <= a.range) blk: {
+        2 => if (dist <= ctx.a.range) blk: {
             g.command(e, .{ .cast = .{ .slot = 2, .at = tp } });
             break :blk true;
         } else false,
-        1 => if (dist <= st.range + 220) blk: {
-            g.command(e, .{ .cast = .{ .slot = 1, .at = p } });
+        1 => if (dist <= ctx.st.range + 220) blk: {
+            g.command(e, .{ .cast = .{ .slot = 1, .at = ctx.p } });
             break :blk true;
         } else false,
         else => false,

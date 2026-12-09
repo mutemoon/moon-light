@@ -701,7 +701,14 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, _: *data.Stats, p: Vec2, slot: u8, _: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const h = ctx.h;
+    const slot = ctx.slot;
+    const tp = ctx.tp;
+    const vel = ctx.vel;
+    const dist = ctx.dist;
     if (h.kit.dyn.u[u_zombie] != 0) return false;
     if (hasFlag(h, flag_r)) {
         if (slot == 3) {
@@ -722,7 +729,7 @@ pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, _: *data.Stats, p: Vec2, slot
     }
     const my_hp = g.w.get(e, .health) orelse return false;
     switch (slot) {
-        3 => if (dist > 450.0 and dist <= 1600.0 and ehp.hp < ehp.max * 0.85) {
+        3 => if (dist > 450.0 and dist <= 1600.0 and ctx.ehp.hp < ctx.ehp.max * 0.85) {
             g.command(e, .{ .cast = .{ .slot = 3, .at = tp.add(vel.mul(0.25)) } });
             return true;
         },
@@ -734,11 +741,11 @@ pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, _: *data.Stats, p: Vec2, slot
             if (h.kit.dyn.u[u_w_active] == 1) {
                 const min_ticks: u8 = @intFromFloat(@round(1.0 / c.dt));
                 if (h.kit.dyn.u[u_w_ticks] >= min_ticks and dist <= 480.0) {
-                    g.command(e, .{ .cast = .{ .slot = 1, .at = p } });
+                    g.command(e, .{ .cast = .{ .slot = 1, .at = ctx.p } });
                     return true;
                 }
             } else if (dist <= 500.0 and (my_hp.hp < my_hp.max * 0.90 or dist <= 320.0)) {
-                g.command(e, .{ .cast = .{ .slot = 1, .at = p } });
+                g.command(e, .{ .cast = .{ .slot = 1, .at = ctx.p } });
                 return true;
             }
         },

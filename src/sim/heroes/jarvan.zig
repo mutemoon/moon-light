@@ -582,11 +582,14 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec2, slot: u8, a: *const c.data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const c.comp.Health) bool {
-    _ = st;
-    _ = a;
-    switch (slot) {
-        3 => if (!c.dynConst(h).recast.active() and dist <= r_range and ehp.hp < ehp.max * 0.75) {
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const p = ctx.p;
+    const tp = ctx.tp;
+    const dist = ctx.dist;
+    switch (ctx.slot) {
+        3 => if (!c.dynConst(ctx.h).recast.active() and dist <= r_range and ctx.ehp.hp < ctx.ehp.max * 0.75) {
             g.command(e, .{ .cast = .{ .slot = 3, .at = tp } });
             return true;
         },
@@ -596,11 +599,11 @@ pub fn aiCombo(g: *Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec2,
             return true;
         },
         0 => if (dist <= q_range) {
-            const flag = c.dynConst(h).ent[0];
+            const flag = c.dynConst(ctx.h).ent[0];
             const aim_p = if (!flag.isNone() and g.aliveUnit(flag) != null and c.posOf(g, flag).dist(p) <= q_range)
                 c.posOf(g, flag)
             else
-                tp.add(vel.mul(0.1));
+                tp.add(ctx.vel.mul(0.1));
             g.command(e, .{ .cast = .{ .slot = 0, .at = aim_p } });
             return true;
         },

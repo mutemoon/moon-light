@@ -585,15 +585,19 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec2, slot: u8, a: *const c.data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const c.comp.Health) bool {
-    _ = st;
-    _ = a;
-    const d = c.dynConst(h);
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const slot = ctx.slot;
+    const tp = ctx.tp;
+    const dist = ctx.dist;
+    const ehp = ctx.ehp;
+    const d = c.dynConst(ctx.h);
     const my_hp = g.w.get(e, .health) orelse return false;
 
     if ((d.u[4] & 0x0F) == 1) {
         if (slot == 3 and dist > r_radius * 0.85) {
-            g.command(e, .{ .cast = .{ .slot = 3, .at = p } });
+            g.command(e, .{ .cast = .{ .slot = 3, .at = ctx.p } });
             return true;
         }
         return false;
@@ -608,11 +612,11 @@ pub fn aiCombo(g: *Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec2,
 
     switch (slot) {
         1 => if (dist > 220.0 and dist <= 1150.0) {
-            g.command(e, .{ .cast = .{ .slot = 1, .at = tp.add(vel.mul(0.2)) } });
+            g.command(e, .{ .cast = .{ .slot = 1, .at = tp.add(ctx.vel.mul(0.2)) } });
             return true;
         },
         2 => if (dist <= e_range * 0.9) {
-            g.command(e, .{ .cast = .{ .slot = 2, .at = tp.add(vel.mul(0.15)) } });
+            g.command(e, .{ .cast = .{ .slot = 2, .at = tp.add(ctx.vel.mul(0.15)) } });
             return true;
         },
         0 => if (dist <= 220.0 and (my_hp.hp < my_hp.max * 0.9 or ehp.hp < ehp.max * 0.6)) {
@@ -620,7 +624,7 @@ pub fn aiCombo(g: *Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec2,
             return true;
         },
         3 => if (dist <= 450.0 and (ehp.hp < ehp.max * 0.85 or my_hp.hp < my_hp.max * 0.75)) {
-            g.command(e, .{ .cast = .{ .slot = 3, .at = p } });
+            g.command(e, .{ .cast = .{ .slot = 3, .at = ctx.p } });
             return true;
         },
         else => {},

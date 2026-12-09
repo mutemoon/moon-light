@@ -947,27 +947,18 @@ fn applySeverumHeal(g: *Game, src: Entity, h: *comp.Hero, raw_heal: f32) void {
     }
 }
 
-pub fn aiCombo(
-    g: *Game,
-    e: Entity,
-    h: *comp.Hero,
-    st: *data.Stats,
-    p: Vec2,
-    slot: u8,
-    a: *const data.Ability,
-    tp: Vec2,
-    vel: Vec2,
-    dist: f32,
-    ehp: *const comp.Health,
-) bool {
-    _ = a;
-    _ = st;
-    ensureInit(h);
-    const d = c.dyn(h);
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const p = ctx.p;
+    const tp = ctx.tp;
+    const dist = ctx.dist;
+    ensureInit(ctx.h);
+    const d = c.dyn(ctx.h);
 
-    switch (slot) {
-        3 => if (dist <= 1200 and (ehp.hp < ehp.max * 0.85 or dist <= 750)) {
-            g.command(e, .{ .cast = .{ .slot = 3, .at = tp.add(vel.mul(0.20)) } });
+    switch (ctx.slot) {
+        3 => if (dist <= 1200 and (ctx.ehp.hp < ctx.ehp.max * 0.85 or dist <= 750)) {
+            g.command(e, .{ .cast = .{ .slot = 3, .at = tp.add(ctx.vel.mul(0.20)) } });
             return true;
         },
         0 => {
@@ -982,7 +973,7 @@ pub fn aiCombo(
                 const at = if (d.u[0] == @intFromEnum(Weapon.crescendum))
                     p.add(c.dirTo(p, tp).mul(@min(dist * 0.5, 250.0)))
                 else
-                    tp.add(vel.mul(0.18));
+                    tp.add(ctx.vel.mul(0.18));
                 g.command(e, .{ .cast = .{ .slot = 0, .at = at } });
                 return true;
             }

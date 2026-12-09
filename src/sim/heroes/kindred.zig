@@ -718,9 +718,14 @@ pub fn tick(g: *Game, e: Entity, h: *Hero) void {
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *Hero, st: *Stats, p: Vec2, slot: u8, _: *const Ability, tp: Vec2, vel: Vec2, dist: f32, _: *const c.comp.Health) bool {
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const p = ctx.p;
+    const tp = ctx.tp;
+    const dist = ctx.dist;
     const my_hp = g.w.get(e, .health) orelse return false;
-    switch (slot) {
+    switch (ctx.slot) {
         3 => if (my_hp.hp < my_hp.max * 0.28 and dist <= r_radius) {
             g.command(e, .{ .cast = .{ .slot = 3, .at = p } });
             return true;
@@ -731,13 +736,13 @@ pub fn aiCombo(g: *Game, e: Entity, h: *Hero, st: *Stats, p: Vec2, slot: u8, _: 
             g.command(e, .{ .cast = .{ .slot = 1, .at = at } });
             return true;
         },
-        2 => if (dist <= e_base_range + extraRange(h) * 0.9) {
+        2 => if (dist <= e_base_range + extraRange(ctx.h) * 0.9) {
             g.command(e, .{ .cast = .{ .slot = 2, .at = tp } });
             return true;
         },
-        0 => if (dist <= st.range + extraRange(h) + 250) {
-            const lead = tp.add(vel.mul(0.15));
-            const at = if (dist > st.range) lead else p.add(Vec2.init(-(lead.y - p.y), lead.x - p.x).norm().mul(q_dash_range));
+        0 => if (dist <= ctx.st.range + extraRange(ctx.h) + 250) {
+            const lead = tp.add(ctx.vel.mul(0.15));
+            const at = if (dist > ctx.st.range) lead else p.add(Vec2.init(-(lead.y - p.y), lead.x - p.x).norm().mul(q_dash_range));
             g.command(e, .{ .cast = .{ .slot = 0, .at = at } });
             return true;
         },

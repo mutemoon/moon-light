@@ -711,23 +711,25 @@ pub fn onDeath(g: *Game, e: Entity, h: *c.comp.Hero) void {
     g.fields.clearSlot(g, e, 3);
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec2, slot: u8, a: *const c.data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const c.comp.Health) bool {
-    _ = st;
-    _ = ehp;
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const p = ctx.p;
+    const dist = ctx.dist;
     const my_hp = g.w.get(e, .health) orelse return false;
-    switch (slot) {
-        0 => if (my_hp.hp < my_hp.max * 0.8 and h.spell.charges[0].charges >= 1) {
+    switch (ctx.slot) {
+        0 => if (my_hp.hp < my_hp.max * 0.8 and ctx.h.spell.charges[0].charges >= 1) {
             g.command(e, .{ .cast = .{ .slot = 0, .at = p } });
             return true;
         },
         1 => if (dist <= 650 and my_hp.hp < my_hp.max * 0.85) {
-            const ally = c.nearestAlly(g, e, c.teamOf(g, e), p, a.range, false);
+            const ally = c.nearestAlly(g, e, c.teamOf(g, e), p, ctx.a.range, false);
             const at = if (!ally.isNone()) c.posOf(g, ally) else p;
             g.command(e, .{ .cast = .{ .slot = 1, .at = at } });
             return true;
         },
-        2 => if (dist <= a.range * 0.9) {
-            g.command(e, .{ .cast = .{ .slot = 2, .at = tp.add(vel.mul(0.25)) } });
+        2 => if (dist <= ctx.a.range * 0.9) {
+            g.command(e, .{ .cast = .{ .slot = 2, .at = ctx.tp.add(ctx.vel.mul(0.25)) } });
             return true;
         },
         3 => if (dist <= 500 and my_hp.hp < my_hp.max * 0.5) {

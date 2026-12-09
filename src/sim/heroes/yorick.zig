@@ -558,27 +558,14 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     }
 }
 
-pub fn aiCombo(g: *c.Game, e: c.Entity, h: *c.comp.Hero, st: *c.data.Stats, p: c.Vec2, slot: u8, a: *const c.data.Ability, tp: c.Vec2, vel: c.Vec2, dist: f32, ehp: *const c.comp.Health) bool {
-    _ = h;
-    _ = p;
-    _ = ehp;
-    switch (slot) {
-        3 => if (dist <= 650) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
-        2 => if (dist <= a.range * 0.92) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp.add(vel.mul(0.25)) } });
-            return true;
-        },
-        1 => if (dist <= a.range * 0.90) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp.add(vel.mul(0.35)) } });
-            return true;
-        },
-        0 => if (dist <= st.range + 100) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const tp = ctx.tp;
+    const dist = ctx.dist;
+    switch (ctx.slot) {
+        3 => if (dist <= 650) return ctx.cast(tp),
+        2 => if (dist <= ctx.a.range * 0.92) return ctx.cast(tp.add(ctx.vel.mul(0.25))),
+        1 => if (dist <= ctx.a.range * 0.90) return ctx.cast(tp.add(ctx.vel.mul(0.35))),
+        0 => if (dist <= ctx.st.range + 100) return ctx.cast(tp),
         else => {},
     }
     return false;

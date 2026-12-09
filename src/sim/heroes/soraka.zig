@@ -202,12 +202,11 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec2, slot: u8, a: *const c.data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const c.comp.Health) bool {
-    _ = st;
-    _ = a;
-    _ = ehp;
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
     const team = c.teamOf(g, e);
-    return switch (slot) {
+    return switch (ctx.slot) {
         3 => blk: {
             var need_wish = false;
             for (g.heroes[team]) |ally| {
@@ -220,18 +219,18 @@ pub fn aiCombo(g: *Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec2,
                 }
             }
             if (need_wish) {
-                g.command(e, .{ .cast = .{ .slot = 3, .at = p } });
+                g.command(e, .{ .cast = .{ .slot = 3, .at = ctx.p } });
                 break :blk true;
             }
             break :blk false;
         },
         1 => blk: {
-            if (!canCast(g, e, h, 1, null)) break :blk false;
+            if (!canCast(g, e, ctx.h, 1, null)) break :blk false;
             var best: Entity = .none;
             var best_ratio: f32 = 0.80;
             for (g.heroes[team]) |ally| {
                 if (ally.eql(e) or g.aliveUnit(ally) == null) continue;
-                if (c.posOf(g, ally).dist(p) > w_range) continue;
+                if (c.posOf(g, ally).dist(ctx.p) > w_range) continue;
                 if (g.w.get(ally, .health)) |ahp| {
                     const ratio = ahp.hp / @max(1.0, ahp.max);
                     if (ratio < best_ratio) {
@@ -247,15 +246,15 @@ pub fn aiCombo(g: *Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec2,
             break :blk false;
         },
         0 => blk: {
-            if (dist <= q_range * 0.92) {
-                g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(vel.mul(0.20)) } });
+            if (ctx.dist <= q_range * 0.92) {
+                g.command(e, .{ .cast = .{ .slot = 0, .at = ctx.tp.add(ctx.vel.mul(0.20)) } });
                 break :blk true;
             }
             break :blk false;
         },
         2 => blk: {
-            if (dist <= e_range * 0.90) {
-                g.command(e, .{ .cast = .{ .slot = 2, .at = tp.add(vel.mul(0.15)) } });
+            if (ctx.dist <= e_range * 0.90) {
+                g.command(e, .{ .cast = .{ .slot = 2, .at = ctx.tp.add(ctx.vel.mul(0.15)) } });
                 break :blk true;
             }
             break :blk false;

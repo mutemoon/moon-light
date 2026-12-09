@@ -597,11 +597,14 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
-    const dyn = c.dynConst(h);
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const slot = ctx.slot;
+    const dyn = c.dynConst(ctx.h);
     if (slot == 1) {
-        if (dist <= 500.0 and (h.mp < 90.0 or g.w.get(e, .health).?.hp < g.w.get(e, .health).?.max * 0.7)) {
-            g.command(e, .{ .cast = .{ .slot = 1, .at = tp } });
+        if (ctx.dist <= 500.0 and (ctx.h.mp < 90.0 or g.w.get(e, .health).?.hp < g.w.get(e, .health).?.max * 0.7)) {
+            g.command(e, .{ .cast = .{ .slot = 1, .at = ctx.tp } });
             return true;
         }
         return false;
@@ -610,11 +613,11 @@ pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slo
         g.command(e, .{ .cast = .{ .slot = 2, .at = c.posOf(g, dyn.ent[ent_e_marked]) } });
         return true;
     }
-    if (slot == 3 and dyn.recast.active() and dist <= 750.0) {
-        g.command(e, .{ .cast = .{ .slot = 3, .at = tp } });
+    if (slot == 3 and dyn.recast.active() and ctx.dist <= 750.0) {
+        g.command(e, .{ .cast = .{ .slot = 3, .at = ctx.tp } });
         return true;
     }
-    return c.standardAiCombo(g, e, h, st, p, slot, a, tp, vel, dist, ehp);
+    return c.standardAiCombo(ctx);
 }
 
 test "akali passive mark, Q tip slow, W shroud stealth+energy, E1/E2 flip, and R1/R2 execute" {

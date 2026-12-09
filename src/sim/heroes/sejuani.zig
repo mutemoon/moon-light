@@ -685,11 +685,12 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
 }
 
 /// Bot combo: R long-range engage -> E Permafrost stun when 4 stacks ready -> Q gap close -> W double swing.
-pub fn aiCombo(g: *c.Game, e: c.Entity, h: *c.comp.Hero, st: *c.data.Stats, p: c.Vec2, slot: u8, a: *const c.data.Ability, tp: c.Vec2, vel: c.Vec2, dist: f32, ehp: *const c.comp.Health) bool {
-    _ = st;
-    _ = p;
-    _ = a;
-    switch (slot) {
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const tp = ctx.tp;
+    const dist = ctx.dist;
+    switch (ctx.slot) {
         2 => {
             if (!findPermafrostTarget(g, e, tp).isNone()) {
                 g.command(e, .{ .cast = .{ .slot = 2, .at = tp } });
@@ -698,8 +699,8 @@ pub fn aiCombo(g: *c.Game, e: c.Entity, h: *c.comp.Hero, st: *c.data.Stats, p: c
             return false;
         },
         3 => {
-            if (dist <= 1150 and (ehp.hp < ehp.max * 0.9 or dist > 420)) {
-                g.command(e, .{ .cast = .{ .slot = 3, .at = tp.add(vel.mul(0.2)) } });
+            if (dist <= 1150 and (ctx.ehp.hp < ctx.ehp.max * 0.9 or dist > 420)) {
+                g.command(e, .{ .cast = .{ .slot = 3, .at = tp.add(ctx.vel.mul(0.2)) } });
                 return true;
             }
             return false;
@@ -712,8 +713,8 @@ pub fn aiCombo(g: *c.Game, e: c.Entity, h: *c.comp.Hero, st: *c.data.Stats, p: c
             return false;
         },
         1 => {
-            if (dist <= 550 and h.kit.dyn.u[u_w_pending] == 0) {
-                g.command(e, .{ .cast = .{ .slot = 1, .at = tp.add(vel.mul(0.15)) } });
+            if (dist <= 550 and ctx.h.kit.dyn.u[u_w_pending] == 0) {
+                g.command(e, .{ .cast = .{ .slot = 1, .at = tp.add(ctx.vel.mul(0.15)) } });
                 return true;
             }
             return false;

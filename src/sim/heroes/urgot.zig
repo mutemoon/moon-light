@@ -866,21 +866,24 @@ fn tickRImpale(g: *Game, e: Entity, h: *c.comp.Hero, d: *c.kits.DynState, pos: V
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec2, slot: u8, a: *const c.data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const c.comp.Health) bool {
-    _ = st;
-    _ = a;
-    const d = c.dynConst(h);
-    switch (slot) {
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const tp = ctx.tp;
+    const dist = ctx.dist;
+    const ehp = ctx.ehp;
+    const d = c.dynConst(ctx.h);
+    switch (ctx.slot) {
         0 => if (dist <= q_range * 0.92) {
-            g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(vel.mul(0.25)) } });
+            g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(ctx.vel.mul(0.25)) } });
             return true;
         },
         1 => {
             if (d.u[0] == 0 and dist <= w_range * 0.95) {
-                g.command(e, .{ .cast = .{ .slot = 1, .at = p } });
+                g.command(e, .{ .cast = .{ .slot = 1, .at = ctx.p } });
                 return true;
             } else if (d.u[0] == 1 and dist > w_range + 150) {
-                g.command(e, .{ .cast = .{ .slot = 1, .at = p } });
+                g.command(e, .{ .cast = .{ .slot = 1, .at = ctx.p } });
                 return true;
             }
         },
@@ -889,7 +892,7 @@ pub fn aiCombo(g: *Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec2,
             return true;
         },
         3 => if (d.u[5] == 0 and dist <= r_range * 0.85 and ehp.hp < ehp.max * 0.45) {
-            g.command(e, .{ .cast = .{ .slot = 3, .at = tp.add(vel.mul(0.2)) } });
+            g.command(e, .{ .cast = .{ .slot = 3, .at = tp.add(ctx.vel.mul(0.2)) } });
             return true;
         } else if (d.u[5] == 2 and ehp.hp <= ehp.max * r_thresh[c.rankIdx(d.u[2], 3)]) {
             g.command(e, .{ .cast = .{ .slot = 3, .at = tp } });

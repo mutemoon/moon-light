@@ -515,31 +515,31 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const h = ctx.h;
+    const p = ctx.p;
+    const dist = ctx.dist;
     if (h.spell.alt_cd[1] > 0) return false;
-    const my_hp = g.w.get(e, .health) orelse return false;
-    if (slot == 1) {
+    const my_hp = ctx.g.w.get(ctx.e, .health) orelse return false;
+    if (ctx.slot == 1) {
         if (dist <= w_radius and my_hp.hp < my_hp.max * 0.45) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = p } });
-            return true;
+            return ctx.cast(p);
         }
         return false;
     }
-    if (slot == 2) {
+    if (ctx.slot == 2) {
         if (h.kit.dyn.channel.active and h.kit.dyn.channel.slot == 2) {
             if (dist <= e_radius * 0.92 and h.kit.dyn.channel.t <= 0.35) {
-                g.command(e, .{ .cast = .{ .slot = slot, .at = p } });
-                return true;
+                return ctx.cast(p);
             }
             return false;
         }
         if (dist <= e_radius * 0.85) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = p } });
-            return true;
+            return ctx.cast(p);
         }
         return false;
     }
-    return c.standardAiCombo(g, e, h, st, p, slot, a, tp, vel, dist, ehp);
+    return c.standardAiCombo(ctx);
 }
 
 test "vladimir passive converts AP and bonus HP and Q triggers Crimson Rush" {

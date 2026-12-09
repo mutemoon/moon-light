@@ -801,12 +801,18 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec2, slot: u8, a: *const c.data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const c.comp.Health) bool {
-    _ = st;
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const p = ctx.p;
+    const a = ctx.a;
+    const tp = ctx.tp;
+    const dist = ctx.dist;
+    const ehp = ctx.ehp;
     const my_hp = g.w.get(e, .health) orelse return false;
-    switch (slot) {
+    switch (ctx.slot) {
         0 => {
-            if (h.kit.dyn.u[u_q_state] == q_tethered) {
+            if (ctx.h.kit.dyn.u[u_q_state] == q_tethered) {
                 if (dist > 280 and (ehp.hp < ehp.max * 0.65 or my_hp.hp > my_hp.max * 0.5)) {
                     g.command(e, .{ .cast = .{ .slot = 0, .at = tp } });
                     return true;
@@ -814,7 +820,7 @@ pub fn aiCombo(g: *Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec2,
                 return false;
             }
             if (dist <= a.range * 0.92) {
-                g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(vel.mul(0.22)) } });
+                g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(ctx.vel.mul(0.22)) } });
                 return true;
             }
         },

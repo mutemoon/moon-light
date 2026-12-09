@@ -830,25 +830,28 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
-    return switch (slot) {
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const dist = ctx.dist;
+    return switch (ctx.slot) {
         0 => if (dist <= q_range * 0.9) blk: {
-            g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(vel.mul(0.2)) } });
+            g.command(e, .{ .cast = .{ .slot = 0, .at = ctx.tp.add(ctx.vel.mul(0.2)) } });
             break :blk true;
         } else false,
-        1 => if (dist <= w_range * 0.8 and findMarker(g.w.get(e, .buffs).?, e, tag_w_empower) == null and h.spell.charges[1].charges > 0) blk: {
-            g.command(e, .{ .cast = .{ .slot = 1, .at = p } });
+        1 => if (dist <= w_range * 0.8 and findMarker(g.w.get(e, .buffs).?, e, tag_w_empower) == null and ctx.h.spell.charges[1].charges > 0) blk: {
+            g.command(e, .{ .cast = .{ .slot = 1, .at = ctx.p } });
             break :blk true;
         } else false,
         2 => if (dist <= e_radius * 0.95) blk: {
-            g.command(e, .{ .cast = .{ .slot = 2, .at = p } });
+            g.command(e, .{ .cast = .{ .slot = 2, .at = ctx.p } });
             break :blk true;
         } else false,
         3 => if (c.summon.findOwned(g, e, tag_daisy) == null and dist <= 650) blk: {
-            g.command(e, .{ .cast = .{ .slot = 3, .at = tp } });
+            g.command(e, .{ .cast = .{ .slot = 3, .at = ctx.tp } });
             break :blk true;
         } else false,
-        else => c.standardAiCombo(g, e, h, st, p, slot, a, tp, vel, dist, ehp),
+        else => c.standardAiCombo(ctx),
     };
 }
 

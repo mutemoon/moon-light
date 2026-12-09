@@ -957,20 +957,15 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
     }
 }
 
-pub fn aiCombo(
-    g: *Game,
-    e: Entity,
-    h: *comp.Hero,
-    st: *data.Stats,
-    p: Vec2,
-    slot: u8,
-    a: *const data.Ability,
-    tp: Vec2,
-    vel: Vec2,
-    dist: f32,
-    ehp: *const comp.Health,
-) bool {
-    _ = a;
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const h = ctx.h;
+    const st = ctx.st;
+    const p = ctx.p;
+    const tp = ctx.tp;
+    const vel = ctx.vel;
+    const dist = ctx.dist;
     const d = c.dyn(h);
     const my_hp = g.w.get(e, .health) orelse return false;
 
@@ -1019,8 +1014,8 @@ pub fn aiCombo(
     }
 
     // Neutral state: cast R directly or open the appropriate subject.
-    switch (slot) {
-        3 => if (dist <= 1250 and (ehp.hp < ehp.max * 0.85 or dist <= 750)) {
+    switch (ctx.slot) {
+        3 => if (dist <= 1250 and (ctx.ehp.hp < ctx.ehp.max * 0.85 or dist <= 750)) {
             g.command(e, .{ .cast = .{ .slot = 3, .at = tp.add(vel.mul(0.20)) } });
             return true;
         },

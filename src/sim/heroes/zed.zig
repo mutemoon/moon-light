@@ -611,15 +611,17 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
-    _ = st;
-    _ = a;
-    const d = c.dynConst(h);
-    switch (slot) {
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const tp = ctx.tp;
+    const dist = ctx.dist;
+    const d = c.dynConst(ctx.h);
+    switch (ctx.slot) {
         3 => {
             // Don't blindly R2 swap; only cast R1 to engage killable target.
             if (!d.ent[1].isNone()) return false;
-            if (dist <= r_range * 0.92 and ehp.hp < ehp.max * 0.85) {
+            if (dist <= r_range * 0.92 and ctx.ehp.hp < ctx.ehp.max * 0.85) {
                 g.command(e, .{ .cast = .{ .slot = 3, .at = tp } });
                 return true;
             }
@@ -634,7 +636,7 @@ pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slo
         2 => {
             var in_e = dist <= e_radius * 0.9;
             if (!in_e) {
-                for (activeShadows(g, h)) |sh| {
+                for (activeShadows(g, ctx.h)) |sh| {
                     if (!sh.isNone() and c.posOf(g, sh).dist(tp) <= e_radius * 0.9) {
                         in_e = true;
                         break;
@@ -642,13 +644,13 @@ pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slo
                 }
             }
             if (in_e) {
-                g.command(e, .{ .cast = .{ .slot = 2, .at = p } });
+                g.command(e, .{ .cast = .{ .slot = 2, .at = ctx.p } });
                 return true;
             }
         },
         0 => {
             if (dist <= q_range * 0.92) {
-                g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(vel.mul(0.2)) } });
+                g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(ctx.vel.mul(0.2)) } });
                 return true;
             }
         },

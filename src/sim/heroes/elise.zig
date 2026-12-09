@@ -689,10 +689,15 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
-    _ = a;
-    const aim_p = tp.add(vel.mul(0.2));
-    if (h.spell.form == 0) {
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const p = ctx.p;
+    const slot = ctx.slot;
+    const tp = ctx.tp;
+    const dist = ctx.dist;
+    const aim_p = tp.add(ctx.vel.mul(0.2));
+    if (ctx.h.spell.form == 0) {
         if (slot == 2 and dist <= human_e_range * 0.9) {
             g.command(e, .{ .cast = .{ .slot = 2, .at = aim_p } });
             return true;
@@ -705,7 +710,7 @@ pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slo
             g.command(e, .{ .cast = .{ .slot = 1, .at = aim_p } });
             return true;
         }
-        if (slot == 3 and dist <= spider_q_range and (ehp.hp < ehp.max * 0.85 or h.cd[0] > 0)) {
+        if (slot == 3 and dist <= spider_q_range and (ctx.ehp.hp < ctx.ehp.max * 0.85 or ctx.h.cd[0] > 0)) {
             g.command(e, .{ .cast = .{ .slot = 3, .at = p } });
             return true;
         }
@@ -714,11 +719,11 @@ pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slo
             g.command(e, .{ .cast = .{ .slot = 0, .at = tp } });
             return true;
         }
-        if (slot == 1 and dist <= st.range + 100) {
+        if (slot == 1 and dist <= ctx.st.range + 100) {
             g.command(e, .{ .cast = .{ .slot = 1, .at = p } });
             return true;
         }
-        if (slot == 2 and dist > st.range + 150 and dist <= rappel_range) {
+        if (slot == 2 and dist > ctx.st.range + 150 and dist <= rappel_range) {
             g.command(e, .{ .cast = .{ .slot = 2, .at = tp } });
             return true;
         }

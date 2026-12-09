@@ -824,13 +824,19 @@ fn tickUltFlight(g: *Game, e: Entity, h: *c.comp.Hero, d: *c.kits.DynState) void
     h.cast_lock = 0;
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec2, slot: u8, a: *const c.data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const c.comp.Health) bool {
-    _ = a;
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const h = ctx.h;
+    const slot = ctx.slot;
+    const tp = ctx.tp;
+    const dist = ctx.dist;
+    const ehp = ctx.ehp;
     const my_hp = g.w.get(e, .health) orelse return false;
     const d = c.dynConst(h);
 
     if (slot == 3) {
-        if (dist <= r_range and canCast(g, e, h, 3, tp) and (ehp.hp < ehp.max * 0.65 or dist > st.range + 200.0)) {
+        if (dist <= r_range and canCast(g, e, h, 3, tp) and (ehp.hp < ehp.max * 0.65 or dist > ctx.st.range + 200.0)) {
             g.command(e, .{ .cast = .{ .slot = 3, .at = tp } });
             return true;
         }
@@ -848,7 +854,7 @@ pub fn aiCombo(g: *Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec2,
                 return true;
             },
             1 => if ((dist > 450.0 and dist < 1300.0) or (my_hp.hp < my_hp.max * 0.55 and h.mp >= 50.0)) {
-                g.command(e, .{ .cast = .{ .slot = 1, .at = p } });
+                g.command(e, .{ .cast = .{ .slot = 1, .at = ctx.p } });
                 return true;
             },
             else => {},
@@ -856,7 +862,7 @@ pub fn aiCombo(g: *Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec2,
     } else {
         switch (slot) {
             0 => if (dist <= 1400.0) {
-                g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(vel.mul(0.2)) } });
+                g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(ctx.vel.mul(0.2)) } });
                 return true;
             },
             2 => if (dist > 280.0 and dist <= 850.0) {

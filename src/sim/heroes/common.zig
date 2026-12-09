@@ -161,39 +161,27 @@ pub fn pointBlankRange(a: *const data.Ability) f32 {
 }
 
 /// Universal AI combo fallback for kits without custom bot logic in `ai_kits.zig`.
-pub fn standardAiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
-    _ = h;
-    const my_hp = g.w.get(e, .health) orelse return false;
+pub fn standardAiCombo(ctx: kit_api.AiCtx) bool {
+    const st = ctx.st;
+    const a = ctx.a;
+    const tp = ctx.tp;
+    const vel = ctx.vel;
+    const dist = ctx.dist;
+    const my_hp = ctx.g.w.get(ctx.e, .health) orelse return false;
     switch (a.kind) {
-        .self_buff => if (dist < @max(st.range + 150, 500) and (a.shield > 0 or my_hp.hp < my_hp.max * 0.8 or slot == 3)) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = p } });
-            return true;
-        },
-        .nova => if (dist <= a.radius * 0.9) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = p } });
-            return true;
-        },
-        .cone => if (dist <= a.range * 0.9) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp.add(vel.mul(0.15)) } });
-            return true;
-        },
-        .dash => if (dist > st.range * 0.8 and dist <= a.range + 150) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
-        .bolt, .zone => if (dist <= a.range * 0.92) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp.add(vel.mul(0.25)) } });
-            return true;
-        },
+        .self_buff => if (dist < @max(st.range + 150, 500) and (a.shield > 0 or my_hp.hp < my_hp.max * 0.8 or ctx.slot == 3)) return ctx.cast(ctx.p),
+        .nova => if (dist <= a.radius * 0.9) return ctx.cast(ctx.p),
+        .cone => if (dist <= a.range * 0.9) return ctx.cast(tp.add(vel.mul(0.15))),
+        .dash => if (dist > st.range * 0.8 and dist <= a.range + 150) return ctx.cast(tp),
+        .bolt, .zone => if (dist <= a.range * 0.92) return ctx.cast(tp.add(vel.mul(0.25))),
         .special => {
             const r = if (a.range > 0) a.range else if (a.radius > 0) a.radius else st.range + 150;
-            const ok = if (slot == 3)
-                dist <= r * 0.9 and (ehp.hp < ehp.max * 0.85 or my_hp.hp < my_hp.max * 0.85)
+            const ok = if (ctx.slot == 3)
+                dist <= r * 0.9 and (ctx.ehp.hp < ctx.ehp.max * 0.85 or my_hp.hp < my_hp.max * 0.85)
             else
                 dist <= r * 0.92;
             if (ok) {
-                g.command(e, .{ .cast = .{ .slot = slot, .at = tp.add(vel.mul(0.2)) } });
-                return true;
+                return ctx.cast(tp.add(vel.mul(0.2)));
             }
         },
     }

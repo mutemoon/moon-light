@@ -514,28 +514,32 @@ pub fn onHeroTakedown(g: *Game, killer: Entity, victim: Entity) void {
     g.fx(vp, .{ .kind = .burst, .dur = 0.4, .radius = 180, .color = data.hero(kh.kind).color });
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
-    if (slot == 2 and h.kit.dyn.recast.active()) {
-        const claw_p = h.kit.dyn.pt[0];
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const tp = ctx.tp;
+    const dist = ctx.dist;
+    if (ctx.slot == 2 and ctx.h.kit.dyn.recast.active()) {
+        const claw_p = ctx.h.kit.dyn.pt[0];
         if (claw_p.dist(tp) < dist and claw_p.dist(tp) <= 350.0) {
             g.command(e, .{ .cast = .{ .slot = 2, .at = tp } });
             return true;
         }
         return false;
     }
-    if (slot == 3) {
+    if (ctx.slot == 3) {
         const my_hp = g.w.get(e, .health) orelse return false;
         if (my_hp.hp < my_hp.max * 0.35 and dist <= 400.0) {
-            g.command(e, .{ .cast = .{ .slot = 3, .at = p } });
+            g.command(e, .{ .cast = .{ .slot = 3, .at = ctx.p } });
             return true;
         }
-        if (dist <= r_range * 0.90 and ehp.hp < ehp.max * 0.90) {
+        if (dist <= r_range * 0.90 and ctx.ehp.hp < ctx.ehp.max * 0.90) {
             g.command(e, .{ .cast = .{ .slot = 3, .at = tp } });
             return true;
         }
         return false;
     }
-    return c.standardAiCombo(g, e, h, st, p, slot, a, tp, vel, dist, ehp);
+    return c.standardAiCombo(ctx);
 }
 
 test "lissandra Q shatter cone, W root, and E2 blink intercept" {

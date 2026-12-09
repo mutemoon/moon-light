@@ -544,21 +544,24 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
-    if (slot == 2) {
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const dist = ctx.dist;
+    if (ctx.slot == 2) {
         const my_hp = g.w.get(e, .health) orelse return false;
         if (my_hp.hp < my_hp.max * 0.35 and dist < 500.0) {
-            const away = p.add(p.sub(tp).norm().mul(325.0));
+            const away = ctx.p.add(ctx.p.sub(ctx.tp).norm().mul(325.0));
             g.command(e, .{ .cast = .{ .slot = 2, .at = away } });
             return true;
         }
-        if (dist > 450.0 and dist <= 750.0 and ehp.hp < ehp.max * 0.6) {
-            g.command(e, .{ .cast = .{ .slot = 2, .at = tp } });
+        if (dist > 450.0 and dist <= 750.0 and ctx.ehp.hp < ctx.ehp.max * 0.6) {
+            g.command(e, .{ .cast = .{ .slot = 2, .at = ctx.tp } });
             return true;
         }
         return false;
     }
-    return c.standardAiCombo(g, e, h, st, p, slot, a, tp, vel, dist, ehp);
+    return c.standardAiCombo(ctx);
 }
 
 test "zeri living battery, Q excess AS->AD, W wall laser, E vault, and R overcharge" {

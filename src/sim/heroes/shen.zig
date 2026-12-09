@@ -546,10 +546,12 @@ pub fn onChannelEnd(g: *Game, e: Entity, h: *comp.Hero, slot: u8, _: Vec2, targe
     g.emit(.{ .area = .{ .src = e, .p = dest, .dir = dir.angle(), .radius = 240.0, .a = &def.abilities[3], .variant = 2 } });
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, _: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, _: *const comp.Health) bool {
-    _ = st;
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const dist = ctx.dist;
     const my_hp = g.w.get(e, .health) orelse return false;
-    switch (slot) {
+    switch (ctx.slot) {
         3 => {
             if (dist <= 600.0) return false;
             const ally = lowestHpAllyHero(g, e, c.teamOf(g, e));
@@ -561,15 +563,15 @@ pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slo
             }
         },
         2 => if (dist <= 580.0) {
-            g.command(e, .{ .cast = .{ .slot = 2, .at = tp.add(vel.mul(0.15)) } });
+            g.command(e, .{ .cast = .{ .slot = 2, .at = ctx.tp.add(ctx.vel.mul(0.15)) } });
             return true;
         },
-        0 => if (dist <= 500.0 and h.kit.dyn.u[u_q_charges] == 0) {
-            g.command(e, .{ .cast = .{ .slot = 0, .at = p } });
+        0 => if (dist <= 500.0 and ctx.h.kit.dyn.u[u_q_charges] == 0) {
+            g.command(e, .{ .cast = .{ .slot = 0, .at = ctx.p } });
             return true;
         },
         1 => if (dist <= 320.0 and my_hp.hp < my_hp.max * 0.90) {
-            g.command(e, .{ .cast = .{ .slot = 1, .at = p } });
+            g.command(e, .{ .cast = .{ .slot = 1, .at = ctx.p } });
             return true;
         },
         else => {},

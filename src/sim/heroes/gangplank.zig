@@ -558,22 +558,23 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
-    _ = st;
-    _ = a;
-    _ = vel;
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const tp = ctx.tp;
+    const dist = ctx.dist;
     const my_hp = g.w.get(e, .health) orelse return false;
     const b = g.w.get(e, .buffs) orelse return false;
-    switch (slot) {
+    switch (ctx.slot) {
         1 => {
             const cced = b.has(.stun) or b.has(.root) or b.has(.slow) or b.has(.silence);
             if (cced or my_hp.hp < my_hp.max * 0.65) {
-                g.command(e, .{ .cast = .{ .slot = 1, .at = p } });
+                g.command(e, .{ .cast = .{ .slot = 1, .at = ctx.p } });
                 return true;
             }
         },
         2 => {
-            if (h.spell.charges[2].charges > 0 and dist <= e_range * 0.9 and g.fields.findNearestBarrel(e, tp, e_radius * 0.85) == null) {
+            if (ctx.h.spell.charges[2].charges > 0 and dist <= e_range * 0.9 and g.fields.findNearestBarrel(e, tp, e_radius * 0.85) == null) {
                 g.command(e, .{ .cast = .{ .slot = 2, .at = tp } });
                 return true;
             }
@@ -581,7 +582,7 @@ pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slo
         0 => {
             if (g.fields.findNearestBarrel(e, tp, e_radius * 0.9)) |b_idx| {
                 const bp = g.fields.list[b_idx].p;
-                if (bp.dist(p) <= q_range) {
+                if (bp.dist(ctx.p) <= q_range) {
                     g.command(e, .{ .cast = .{ .slot = 0, .at = bp } });
                     return true;
                 }
@@ -592,7 +593,7 @@ pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slo
             }
         },
         3 => {
-            if (ehp.hp < ehp.max * 0.75 and dist <= 2400) {
+            if (ctx.ehp.hp < ctx.ehp.max * 0.75 and dist <= 2400) {
                 g.command(e, .{ .cast = .{ .slot = 3, .at = tp } });
                 return true;
             }

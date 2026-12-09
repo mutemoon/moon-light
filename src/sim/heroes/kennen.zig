@@ -398,12 +398,11 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
-    if (slot == 2 and dist <= 450.0) {
-        g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-        return true;
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    if (ctx.slot == 2 and ctx.dist <= 450.0) {
+        return ctx.cast(ctx.tp);
     }
-    return c.standardAiCombo(g, e, h, st, p, slot, a, tp, vel, dist, ehp);
+    return c.standardAiCombo(ctx);
 }
 
 test "kennen mark of the storm stuns at 3 stacks and restores 25 energy" {

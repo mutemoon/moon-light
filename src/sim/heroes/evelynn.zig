@@ -668,8 +668,14 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
-    const d = c.dynConst(h);
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const slot = ctx.slot;
+    const tp = ctx.tp;
+    const dist = ctx.dist;
+    const ehp = ctx.ehp;
+    const d = c.dynConst(ctx.h);
     if (slot == 1 and dist <= w_range * 0.9) {
         g.command(e, .{ .cast = .{ .slot = 1, .at = tp } });
         return true;
@@ -690,7 +696,7 @@ pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slo
         }
         return false;
     }
-    return c.standardAiCombo(g, e, h, st, p, slot, a, tp, vel, dist, ehp);
+    return c.standardAiCombo(ctx);
 }
 
 test "evelynn kit mechanics: Demon Shade camouflage/regen, Q dart+3 spikes, W charm/MR shred, E %HP, R 2.4x execute+blink" {

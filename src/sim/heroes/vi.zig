@@ -614,26 +614,29 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec2, slot: u8, a: *const c.data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const c.comp.Health) bool {
-    _ = a;
-    const d = c.dynConst(h);
-    return switch (slot) {
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const tp = ctx.tp;
+    const dist = ctx.dist;
+    const d = c.dynConst(ctx.h);
+    return switch (ctx.slot) {
         0 => if (d.u[0] == 1) blk: {
             if (d.f[1] >= 0.55 or dist <= 220.0) {
-                g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(vel.mul(0.15)) } });
+                g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(ctx.vel.mul(0.15)) } });
                 break :blk true;
             }
             break :blk false;
         } else if (dist <= q_max_range) blk: {
-            g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(vel.mul(0.15)) } });
+            g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(ctx.vel.mul(0.15)) } });
             break :blk true;
         } else false,
         1 => false,
-        2 => if (dist <= st.range + 110.0) blk: {
+        2 => if (dist <= ctx.st.range + 110.0) blk: {
             g.command(e, .{ .cast = .{ .slot = 2, .at = tp } });
             break :blk true;
         } else false,
-        3 => if (dist <= r_range and (ehp.hp < ehp.max * 0.80 or dist > st.range + 150.0) and p.dist(tp) <= r_range + 65.0) blk: {
+        3 => if (dist <= r_range and (ctx.ehp.hp < ctx.ehp.max * 0.80 or dist > ctx.st.range + 150.0) and ctx.p.dist(tp) <= r_range + 65.0) blk: {
             g.command(e, .{ .cast = .{ .slot = 3, .at = tp } });
             break :blk true;
         } else false,
@@ -854,7 +857,7 @@ test "vi aiCombo engages enemy in range" {
     const h = g.w.get(p, .hero).?;
     var st = g.w.get(p, .stats).?.*;
     const ehp = g.w.get(foe, .health).?;
-    const casted = aiCombo(g, p, h, &st, c.posOf(g, p), 2, &def.abilities[2], c.posOf(g, foe), .{}, 150.0, ehp);
+    const casted = aiCombo(.{ .g = g, .e = p, .h = h, .st = &st, .p = c.posOf(g, p), .slot = 2, .a = &def.abilities[2], .tp = c.posOf(g, foe), .vel = .{}, .dist = 150.0, .ehp = ehp });
     try std.testing.expect(casted);
     c.runSim(g, 0.10);
     try std.testing.expect(h.cd[2] > 0);

@@ -330,14 +330,15 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec2, slot: u8, a: *const c.data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const c.comp.Health) bool {
-    _ = h;
-    _ = st;
-    _ = a;
-    _ = ehp;
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const tp = ctx.tp;
+    const vel = ctx.vel;
+    const dist = ctx.dist;
     const my_hp = g.w.get(e, .health) orelse return false;
     const team = c.teamOf(g, e);
-    return switch (slot) {
+    return switch (ctx.slot) {
         3 => blk: {
             if (dist <= r_range * 0.85) {
                 g.command(e, .{ .cast = .{ .slot = 3, .at = tp.add(vel.mul(0.2)) } });
@@ -364,7 +365,7 @@ pub fn aiCombo(g: *Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec2,
             if (!injured_ally) {
                 for (g.heroes[team]) |ally| {
                     if (ally.eql(e) or g.aliveUnit(ally) == null) continue;
-                    if (c.posOf(g, ally).dist(p) <= w_radius) {
+                    if (c.posOf(g, ally).dist(ctx.p) <= w_radius) {
                         if (g.w.get(ally, .health)) |ahp| {
                             if (ahp.hp < ahp.max * 0.85) {
                                 injured_ally = true;
@@ -375,7 +376,7 @@ pub fn aiCombo(g: *Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec2,
                 }
             }
             if (injured_ally and dist <= q_range + 200) {
-                g.command(e, .{ .cast = .{ .slot = 1, .at = p } });
+                g.command(e, .{ .cast = .{ .slot = 1, .at = ctx.p } });
                 break :blk true;
             }
             break :blk false;

@@ -567,30 +567,32 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
-    _ = st;
-    _ = a;
-    _ = ehp;
-    switch (slot) {
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const h = ctx.h;
+    const tp = ctx.tp;
+    const dist = ctx.dist;
+    switch (ctx.slot) {
         2 => if (h.rank[2] > 0 and h.cd[2] <= 0 and dist <= 750) {
             g.command(e, .{ .cast = .{ .slot = 2, .at = tp } });
             return true;
         },
         1 => if (h.rank[1] > 0 and h.cd[1] <= 0) {
             if (h.spell.form == 0 and dist <= 400) {
-                g.command(e, .{ .cast = .{ .slot = 1, .at = tp.add(vel.mul(0.1)) } });
+                g.command(e, .{ .cast = .{ .slot = 1, .at = tp.add(ctx.vel.mul(0.1)) } });
                 return true;
             } else if (h.spell.form == 1 and dist <= 450) {
-                g.command(e, .{ .cast = .{ .slot = 1, .at = p } });
+                g.command(e, .{ .cast = .{ .slot = 1, .at = ctx.p } });
                 return true;
             }
         },
         3 => if (h.rank[3] > 0 and h.cd[3] <= 0 and dist <= 400) {
-            g.command(e, .{ .cast = .{ .slot = 3, .at = p } });
+            g.command(e, .{ .cast = .{ .slot = 3, .at = ctx.p } });
             return true;
         },
         0 => if (h.rank[0] > 0 and h.cd[0] <= 0 and dist <= 500) {
-            g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(vel.mul(0.15)) } });
+            g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(ctx.vel.mul(0.15)) } });
             return true;
         },
         else => {},

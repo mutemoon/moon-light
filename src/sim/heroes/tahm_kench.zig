@@ -742,20 +742,24 @@ pub fn onDeath(g: *Game, e: Entity, h: *c.comp.Hero) void {
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec2, slot: u8, a: *const c.data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const c.comp.Health) bool {
-    const d = c.dynConst(h);
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const tp = ctx.tp;
+    const dist = ctx.dist;
+    const d = c.dynConst(ctx.h);
     const my_hp = g.w.get(e, .health) orelse return false;
-    switch (slot) {
-        0 => if (dist <= a.range * 0.9) {
-            g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(vel.mul(0.15)) } });
+    switch (ctx.slot) {
+        0 => if (dist <= ctx.a.range * 0.9) {
+            g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(ctx.vel.mul(0.15)) } });
             return true;
         },
-        1 => if (dist > st.range + 100 and dist <= a.range * 0.9) {
-            g.command(e, .{ .cast = .{ .slot = 1, .at = tp.add(vel.mul(0.35)) } });
+        1 => if (dist > ctx.st.range + 100 and dist <= ctx.a.range * 0.9) {
+            g.command(e, .{ .cast = .{ .slot = 1, .at = tp.add(ctx.vel.mul(0.35)) } });
             return true;
         },
         2 => if (d.f[grey_hp_idx] > my_hp.max * 0.12 and my_hp.hp < my_hp.max * 0.75) {
-            g.command(e, .{ .cast = .{ .slot = 2, .at = p } });
+            g.command(e, .{ .cast = .{ .slot = 2, .at = ctx.p } });
             return true;
         },
         3 => {
@@ -766,7 +770,7 @@ pub fn aiCombo(g: *Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec2,
                 }
                 return false;
             }
-            if (canCast(g, e, h, 3, tp) and (ehp.hp < ehp.max * 0.8 or my_hp.hp < my_hp.max * 0.6)) {
+            if (canCast(g, e, ctx.h, 3, tp) and (ctx.ehp.hp < ctx.ehp.max * 0.8 or my_hp.hp < my_hp.max * 0.6)) {
                 g.command(e, .{ .cast = .{ .slot = 3, .at = tp } });
                 return true;
             }

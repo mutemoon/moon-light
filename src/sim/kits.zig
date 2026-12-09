@@ -351,9 +351,9 @@ pub fn special(g: *Game, e: Entity, a: *const Ability, dmg: f32, cursor: Vec2) v
     unreachable;
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) ?bool {
-    const f = table(h.kind).aiCombo orelse return null;
-    return f(g, e, h, st, p, slot, a, tp, vel, dist, ehp);
+pub fn aiCombo(ctx: kit_api.AiCtx) ?bool {
+    const f = table(ctx.h.kind).aiCombo orelse return null;
+    return f(ctx);
 }
 
 pub fn displace(g: *Game, dst: Entity, c: Vec2, amount: f32) void {

@@ -644,13 +644,14 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     tickTether(g, e, h, &h.kit.dyn.u[3], &h.kit.dyn.ent[2], &h.kit.dyn.f[8], true);
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
-    _ = st;
-    _ = p;
-    _ = a;
-    _ = ehp;
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const h = ctx.h;
+    const tp = ctx.tp;
+    const dist = ctx.dist;
     const my_hp = g.w.get(e, .health) orelse return false;
-    switch (slot) {
+    switch (ctx.slot) {
         0 => if (dist <= q_range) {
             g.command(e, .{ .cast = .{ .slot = 0, .at = tp } });
             return true;
@@ -669,7 +670,7 @@ pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slo
             }
         },
         2 => if (dist <= e_range * 0.9) {
-            g.command(e, .{ .cast = .{ .slot = 2, .at = tp.add(vel.mul(0.2)) } });
+            g.command(e, .{ .cast = .{ .slot = 2, .at = tp.add(ctx.vel.mul(0.2)) } });
             return true;
         },
         3 => {

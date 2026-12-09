@@ -384,11 +384,14 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, _: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, _: *const comp.Health) bool {
-    const bp = ballPos(g, e, h);
-    const pred = tp.add(vel.mul(0.2));
-    switch (slot) {
-        0 => if (dist <= a.range * 0.95) {
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const tp = ctx.tp;
+    const bp = ballPos(g, e, ctx.h);
+    const pred = tp.add(ctx.vel.mul(0.2));
+    switch (ctx.slot) {
+        0 => if (ctx.dist <= ctx.a.range * 0.95) {
             g.command(e, .{ .cast = .{ .slot = 0, .at = pred } });
             return true;
         },
@@ -398,8 +401,8 @@ pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, _: *data.Stats, p: Vec2, slot
         },
         2 => {
             const my_hp = g.w.get(e, .health) orelse return false;
-            if (my_hp.hp < my_hp.max * 0.78 and dist < 600) {
-                g.command(e, .{ .cast = .{ .slot = 2, .at = p } });
+            if (my_hp.hp < my_hp.max * 0.78 and ctx.dist < 600) {
+                g.command(e, .{ .cast = .{ .slot = 2, .at = ctx.p } });
                 return true;
             }
         },

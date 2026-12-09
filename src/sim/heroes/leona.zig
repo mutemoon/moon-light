@@ -459,28 +459,15 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec2, slot: u8, a: *const c.data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const c.comp.Health) bool {
-    _ = st;
-    _ = h;
-    _ = a;
-    const my_hp = g.w.get(e, .health) orelse return false;
-    switch (slot) {
-        slot_r => if (dist <= 1150 and (ehp.hp < ehp.max * 0.9 or dist > 450)) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp.add(vel.mul(0.3)) } });
-            return true;
-        },
-        slot_e => if (dist <= 860 and dist > 140) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp.add(vel.mul(0.2)) } });
-            return true;
-        },
-        slot_q => if (dist <= 260) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-            return true;
-        },
-        slot_w => if (dist <= 430 or my_hp.hp < my_hp.max * 0.92) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = p } });
-            return true;
-        },
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const tp = ctx.tp;
+    const dist = ctx.dist;
+    const my_hp = ctx.g.w.get(ctx.e, .health) orelse return false;
+    switch (ctx.slot) {
+        slot_r => if (dist <= 1150 and (ctx.ehp.hp < ctx.ehp.max * 0.9 or dist > 450)) return ctx.cast(tp.add(ctx.vel.mul(0.3))),
+        slot_e => if (dist <= 860 and dist > 140) return ctx.cast(tp.add(ctx.vel.mul(0.2))),
+        slot_q => if (dist <= 260) return ctx.cast(tp),
+        slot_w => if (dist <= 430 or my_hp.hp < my_hp.max * 0.92) return ctx.cast(ctx.p),
         else => {},
     }
     return false;

@@ -791,25 +791,29 @@ pub fn onMoveOrder(g: *Game, e: Entity, p: Vec2) bool {
     return c.dynConst(h).recast.active();
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
-    const d = c.dynConst(h);
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const tp = ctx.tp;
+    const dist = ctx.dist;
+    const d = c.dynConst(ctx.h);
     if (d.recast.active()) {
-        if (slot == 3 and d.f[9] <= 0 and dist <= r_length) {
-            g.command(e, .{ .cast = .{ .slot = 3, .at = tp.add(vel.mul(0.1)) } });
+        if (ctx.slot == 3 and d.f[9] <= 0 and dist <= r_length) {
+            g.command(e, .{ .cast = .{ .slot = 3, .at = tp.add(ctx.vel.mul(0.1)) } });
             return true;
         }
         return false;
     }
-    return switch (slot) {
-        3 => if (dist > st.range + 150 and dist <= 3200 and ehp.hp < ehp.max * 0.7) blk: {
+    return switch (ctx.slot) {
+        3 => if (dist > ctx.st.range + 150 and dist <= 3200 and ctx.ehp.hp < ctx.ehp.max * 0.7) blk: {
             g.command(e, .{ .cast = .{ .slot = 3, .at = tp } });
             break :blk true;
         } else false,
-        1 => if (dist <= 2400 and (isMarked(g, h, c.teamOf(g, e), c.nearestHero(g, e, tp, 120)) or dist > st.range + 100)) blk: {
-            g.command(e, .{ .cast = .{ .slot = 1, .at = tp.add(vel.mul(0.25)) } });
+        1 => if (dist <= 2400 and (isMarked(g, ctx.h, c.teamOf(g, e), c.nearestHero(g, e, tp, 120)) or dist > ctx.st.range + 100)) blk: {
+            g.command(e, .{ .cast = .{ .slot = 1, .at = tp.add(ctx.vel.mul(0.25)) } });
             break :blk true;
         } else false,
-        else => c.standardAiCombo(g, e, h, st, p, slot, a, tp, vel, dist, ehp),
+        else => c.standardAiCombo(ctx),
     };
 }
 

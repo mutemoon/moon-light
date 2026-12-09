@@ -577,8 +577,8 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     h.kit.dyn.f[0] = t;
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
-    return c.standardAiCombo(g, e, h, st, p, slot, a, tp, vel, dist, ehp);
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    return c.standardAiCombo(ctx);
 }
 
 test "zyra q emits telegraph_rect, delays 0.625s, damages enemy and creates attacking plant" {

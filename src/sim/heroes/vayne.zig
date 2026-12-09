@@ -438,12 +438,16 @@ pub fn onHeroTakedown(g: *Game, killer: Entity, victim: Entity) void {
     d.f[0] = @min(cap, d.f[0] + 4.0);
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
-    _ = a;
-    _ = vel;
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const p = ctx.p;
+    const tp = ctx.tp;
+    const dist = ctx.dist;
+    const ehp = ctx.ehp;
     const my_hp = g.w.get(e, .health) orelse return false;
-    switch (slot) {
-        0 => if (dist <= st.range + 220.0) {
+    switch (ctx.slot) {
+        0 => if (dist <= ctx.st.range + 220.0) {
             const away = p.add(c.dirTo(tp, p).mul(tumble_range));
             const tgt = if (dist < 260.0) away else tp;
             g.command(e, .{ .cast = .{ .slot = 0, .at = tgt } });
@@ -464,7 +468,7 @@ pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slo
                 return true;
             }
         },
-        3 => if (c.dynConst(h).f[0] <= 0 and dist <= st.range + 200.0 and (ehp.hp < ehp.max * 0.85 or my_hp.hp < my_hp.max * 0.85)) {
+        3 => if (c.dynConst(ctx.h).f[0] <= 0 and dist <= ctx.st.range + 200.0 and (ehp.hp < ehp.max * 0.85 or my_hp.hp < my_hp.max * 0.85)) {
             g.command(e, .{ .cast = .{ .slot = 3, .at = p } });
             return true;
         },

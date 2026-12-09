@@ -545,15 +545,15 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     _ = d.recast.tick(c.dt);
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec2, slot: u8, a: *const c.data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const c.comp.Health) bool {
-    if (slot == 3) {
-        if (h.kit.dyn.recast.active() and ehp.hp < ehp.max * 0.6) {
-            g.command(e, .{ .cast = .{ .slot = 3, .at = tp } });
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    if (ctx.slot == 3) {
+        if (ctx.h.kit.dyn.recast.active() and ctx.ehp.hp < ctx.ehp.max * 0.6) {
+            ctx.g.command(ctx.e, .{ .cast = .{ .slot = 3, .at = ctx.tp } });
             return true;
         }
         return false;
     }
-    return c.standardAiCombo(g, e, h, st, p, slot, a, tp, vel, dist, ehp);
+    return c.standardAiCombo(ctx);
 }
 
 test "taliyah passive rock surfing grants ms near terrain and decays over 3s" {

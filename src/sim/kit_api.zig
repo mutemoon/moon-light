@@ -37,6 +37,29 @@ pub const CastCtx = struct {
     stats: data.Stats,
 };
 
+/// Context passed into kit `aiCombo` handlers: one ready ability slot against the bot's current target.
+pub const AiCtx = struct {
+    g: *Game,
+    e: Entity,
+    h: *comp.Hero,
+    st: *data.Stats,
+    /// Bot position.
+    p: Vec2,
+    slot: u8,
+    a: *const data.Ability,
+    /// Target position and velocity (units per second).
+    tp: Vec2,
+    vel: Vec2,
+    dist: f32,
+    ehp: *const comp.Health,
+
+    /// Orders the bot to cast `slot` at `at`; returns true so combos can `return ctx.cast(at)`.
+    pub fn cast(ctx: AiCtx, at: Vec2) bool {
+        ctx.g.command(ctx.e, .{ .cast = .{ .slot = ctx.slot, .at = at } });
+        return true;
+    }
+};
+
 /// Uniform dispatch table built at comptime from a kit module's exported declarations.
 pub const VTable = struct {
     tick: ?*const fn (g: *Game, e: Entity, h: *comp.Hero) void = null,
@@ -67,7 +90,7 @@ pub const VTable = struct {
     special: ?*const fn (ctx: CastCtx) void = null,
     aim: ?*const fn (g: *Game, e: Entity, p: Vec2) void = null,
     onMoveOrder: ?*const fn (g: *Game, e: Entity, p: Vec2) bool = null,
-    aiCombo: ?*const fn (g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool = null,
+    aiCombo: ?*const fn (ctx: AiCtx) bool = null,
     onChannelEnd: ?*const fn (g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2, target: Entity) void = null,
 };
 
@@ -218,7 +241,7 @@ pub fn build(comptime Mod: type) VTable {
         .special = bindSpecial(Mod),
         .aim = optFn(Mod, "aim", fn (*Game, Entity, Vec2) void),
         .onMoveOrder = optFn(Mod, "onMoveOrder", fn (*Game, Entity, Vec2) bool),
-        .aiCombo = optFn(Mod, "aiCombo", fn (*Game, Entity, *comp.Hero, *data.Stats, Vec2, u8, *const data.Ability, Vec2, Vec2, f32, *const comp.Health) bool),
+        .aiCombo = optFn(Mod, "aiCombo", fn (AiCtx) bool),
         .onChannelEnd = optFn(Mod, "onChannelEnd", fn (*Game, Entity, *comp.Hero, u8, Vec2, Entity) void),
     };
 }

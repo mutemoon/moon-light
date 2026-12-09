@@ -524,38 +524,29 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec2, slot: u8, a: *const c.data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const c.comp.Health) bool {
-    _ = st;
-    _ = h;
-    _ = a;
-    const my_hp = g.w.get(e, .health) orelse return false;
-    switch (slot) {
-        slot_r => if (my_hp.hp < my_hp.max * 0.55 or (dist <= 380 and ehp.hp < ehp.max * 0.85)) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = p } });
-            return true;
-        },
-        slot_q => if (dist <= 900) {
-            g.command(e, .{ .cast = .{ .slot = slot, .at = tp.add(vel.mul(0.2)) } });
-            return true;
-        },
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const p = ctx.p;
+    const tp = ctx.tp;
+    const dist = ctx.dist;
+    const ehp = ctx.ehp;
+    const my_hp = ctx.g.w.get(ctx.e, .health) orelse return false;
+    switch (ctx.slot) {
+        slot_r => if (my_hp.hp < my_hp.max * 0.55 or (dist <= 380 and ehp.hp < ehp.max * 0.85)) return ctx.cast(p),
+        slot_q => if (dist <= 900) return ctx.cast(tp.add(ctx.vel.mul(0.2))),
         slot_e => {
             if (my_hp.hp < my_hp.max * 0.65) {
-                g.command(e, .{ .cast = .{ .slot = slot, .at = p } });
-                return true;
+                return ctx.cast(p);
             }
             if (dist <= 640) {
-                g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-                return true;
+                return ctx.cast(tp);
             }
         },
         slot_w => {
             if (dist <= 620 and (dist <= 400 or ehp.hp > my_hp.hp * 0.6)) {
-                g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-                return true;
+                return ctx.cast(tp);
             }
             if (dist <= 750 and my_hp.hp < my_hp.max * 0.85) {
-                g.command(e, .{ .cast = .{ .slot = slot, .at = p } });
-                return true;
+                return ctx.cast(p);
             }
         },
         else => {},

@@ -507,21 +507,21 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
-    _ = vel;
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const slot = ctx.slot;
     if (slot == 3 and c.summon.findOwned(g, e, tibbers_tag) != null) return false;
     if (slot == 2) {
-        if (dist <= 650.0 and (h.kit.dyn.u[0] == 3 or g.w.get(e, .health).?.hp < g.w.get(e, .health).?.max * 0.9)) {
-            g.command(e, .{ .cast = .{ .slot = 2, .at = p } });
+        if (ctx.dist <= 650.0 and (ctx.h.kit.dyn.u[0] == 3 or g.w.get(e, .health).?.hp < g.w.get(e, .health).?.max * 0.9)) {
+            g.command(e, .{ .cast = .{ .slot = 2, .at = ctx.p } });
             return true;
         }
         return false;
     }
-    if (dist <= a.range * 0.95) {
-        if (slot == 3 and ehp.hp > ehp.max * 0.92 and h.kit.dyn.u[0] < pyro_max) return false;
-        _ = st;
-        g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-        return true;
+    if (ctx.dist <= ctx.a.range * 0.95) {
+        if (slot == 3 and ctx.ehp.hp > ctx.ehp.max * 0.92 and ctx.h.kit.dyn.u[0] < pyro_max) return false;
+        return ctx.cast(ctx.tp);
     }
     return false;
 }

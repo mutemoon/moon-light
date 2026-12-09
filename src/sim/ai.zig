@@ -538,7 +538,7 @@ fn combo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, target: E
                 return g.command(e, .{ .cast = .{ .slot = slot, .at = tpos.p } });
             },
             .self_buff => if (dist < st.range + 200 and (a.style != .mend or h.kit.cracks > hpMax(g, e) * 0.12)) return g.command(e, .{ .cast = .{ .slot = slot, .at = p } }),
-            .special => if (ai_kits.combo(g, e, h, st, p, slot, a, tpos.p, vel, dist, ehp)) return,
+            .special => if (ai_kits.combo(.{ .g = g, .e = e, .h = h, .st = st, .p = p, .slot = slot, .a = a, .tp = tpos.p, .vel = vel, .dist = dist, .ehp = ehp })) return,
         }
     }
 }

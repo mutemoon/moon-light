@@ -558,7 +558,12 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const h = ctx.h;
+    const slot = ctx.slot;
+    const tp = ctx.tp;
     if (isEgg(h)) return false;
     if (slot == 0 and h.kit.dyn.u[0] == 1) {
         const orb = h.kit.dyn.ent[0];
@@ -576,14 +581,14 @@ pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slo
         return false;
     }
     if (slot == 1) {
-        if (dist <= a.range * 0.85) {
-            const behind = tp.add(c.dirTo(p, tp).mul(110.0));
+        if (ctx.dist <= ctx.a.range * 0.85) {
+            const behind = tp.add(c.dirTo(ctx.p, tp).mul(110.0));
             g.command(e, .{ .cast = .{ .slot = 1, .at = behind } });
             return true;
         }
         return false;
     }
-    return c.standardAiCombo(g, e, h, st, p, slot, a, tp, vel, dist, ehp);
+    return c.standardAiCombo(ctx);
 }
 
 test "anivia Q2 stuns and chills, E deals double damage to chilled target" {

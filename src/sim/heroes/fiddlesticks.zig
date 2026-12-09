@@ -675,11 +675,15 @@ fn findSweeperSlot(g: *const Game, owner: Entity) ?usize {
     return best;
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const comp.Health) bool {
-    if (h.kit.dyn.channel.active) return false;
-    return switch (slot) {
-        3 => if (dist <= r_range + 300 and (ehp.hp < ehp.max * 0.9 or dist <= 750)) blk: {
-            const aim = tp.add(vel.mul(0.3));
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const tp = ctx.tp;
+    const dist = ctx.dist;
+    if (ctx.h.kit.dyn.channel.active) return false;
+    return switch (ctx.slot) {
+        3 => if (dist <= r_range + 300 and (ctx.ehp.hp < ctx.ehp.max * 0.9 or dist <= 750)) blk: {
+            const aim = tp.add(ctx.vel.mul(0.3));
             g.command(e, .{ .cast = .{ .slot = 3, .at = aim } });
             break :blk true;
         } else false,
@@ -688,14 +692,14 @@ pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slo
             break :blk true;
         } else false,
         2 => if (dist <= e_range) blk: {
-            g.command(e, .{ .cast = .{ .slot = 2, .at = tp.add(vel.mul(0.15)) } });
+            g.command(e, .{ .cast = .{ .slot = 2, .at = tp.add(ctx.vel.mul(0.15)) } });
             break :blk true;
         } else false,
         1 => if (dist <= w_acq_range * 0.9) blk: {
-            g.command(e, .{ .cast = .{ .slot = 1, .at = p } });
+            g.command(e, .{ .cast = .{ .slot = 1, .at = ctx.p } });
             break :blk true;
         } else false,
-        else => c.standardAiCombo(g, e, h, st, p, slot, a, tp, vel, dist, ehp),
+        else => c.standardAiCombo(ctx),
     };
 }
 

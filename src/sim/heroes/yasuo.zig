@@ -415,9 +415,15 @@ fn resolveLastBreathSlam(g: *Game, e: Entity, h: *comp.Hero) void {
     g.emit(.{ .area = .{ .p = tp, .dir = face, .radius = a.radius, .a = a, .src = e, .variant = 1 } });
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slot: u8, a: *const data.Ability, tp: Vec2, vel: Vec2, dist: f32, _: *const comp.Health) bool {
-    const d = c.dynConst(h);
-    switch (slot) {
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const p = ctx.p;
+    const a = ctx.a;
+    const tp = ctx.tp;
+    const dist = ctx.dist;
+    const d = c.dynConst(ctx.h);
+    switch (ctx.slot) {
         3 => {
             const kb = findAirborneHero(g, e, p, tp, a.range);
             if (!kb.isNone()) {
@@ -432,8 +438,8 @@ pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slo
             }
         },
         2 => {
-            if (dist > st.range + 40 and dist <= a.range + 140) {
-                const dtgt = findDashTarget(g, e, h, p, tp, a.range);
+            if (dist > ctx.st.range + 40 and dist <= a.range + 140) {
+                const dtgt = findDashTarget(g, e, ctx.h, p, tp, a.range);
                 if (!dtgt.isNone()) {
                     g.command(e, .{ .cast = .{ .slot = 2, .at = c.posOf(g, dtgt) } });
                     return true;
@@ -443,14 +449,14 @@ pub fn aiCombo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, slo
         0 => {
             if (d.stacks.count >= 2) {
                 if (dist <= 1050) {
-                    g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(vel.mul(0.25)) } });
+                    g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(ctx.vel.mul(0.25)) } });
                     return true;
                 }
             } else {
                 const dashing = if (g.w.get(e, .mover)) |m| m.dash_t > 0 else false;
                 const reach = if (dashing) qe_radius * 0.92 else a.range * 0.92;
                 if (dist <= reach) {
-                    g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(vel.mul(0.15)) } });
+                    g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(ctx.vel.mul(0.15)) } });
                     return true;
                 }
             }

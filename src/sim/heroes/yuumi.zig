@@ -739,11 +739,14 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec2, slot: u8, a: *const c.data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const c.comp.Health) bool {
-    _ = st;
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const p = ctx.p;
+    const dist = ctx.dist;
     const my_hp = g.w.get(e, .health) orelse return false;
-    const host = getAttachedHost(g, e, h);
-    switch (slot) {
+    const host = getAttachedHost(g, e, ctx.h);
+    switch (ctx.slot) {
         1 => {
             if (host.isNone()) {
                 const ally = findAttachCandidate(g, e, c.teamOf(g, e), p, p, .none);
@@ -763,12 +766,12 @@ pub fn aiCombo(g: *Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec2,
                 return true;
             }
         },
-        3 => if (dist <= a.range * 0.88 and (ehp.hp < ehp.max * 0.90 or !host.isNone())) {
-            g.command(e, .{ .cast = .{ .slot = 3, .at = tp } });
+        3 => if (dist <= ctx.a.range * 0.88 and (ctx.ehp.hp < ctx.ehp.max * 0.90 or !host.isNone())) {
+            g.command(e, .{ .cast = .{ .slot = 3, .at = ctx.tp } });
             return true;
         },
-        0 => if (dist <= a.range * 0.92) {
-            g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(vel.mul(0.20)) } });
+        0 => if (dist <= ctx.a.range * 0.92) {
+            g.command(e, .{ .cast = .{ .slot = 0, .at = ctx.tp.add(ctx.vel.mul(0.20)) } });
             return true;
         },
         else => {},

@@ -718,37 +718,38 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     }
 }
 
-pub fn aiCombo(g: *Game, e: Entity, _: *c.comp.Hero, st: *c.data.Stats, p: Vec2, slot: u8, a: *const c.data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const c.comp.Health) bool {
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const p = ctx.p;
+    const a = ctx.a;
+    const tp = ctx.tp;
+    const dist = ctx.dist;
     const my_hp = g.w.get(e, .health) orelse return false;
-    switch (slot) {
+    switch (ctx.slot) {
         3 => {
-            if (dist <= 1100 and (ehp.hp < ehp.max * 0.85 or my_hp.hp < my_hp.max * 0.85)) {
-                g.command(e, .{ .cast = .{ .slot = slot, .at = tp.add(vel.mul(0.25)) } });
-                return true;
+            if (dist <= 1100 and (ctx.ehp.hp < ctx.ehp.max * 0.85 or my_hp.hp < my_hp.max * 0.85)) {
+                return ctx.cast(tp.add(ctx.vel.mul(0.25)));
             }
         },
         0 => {
             if (dist <= a.range * 0.92) {
-                g.command(e, .{ .cast = .{ .slot = slot, .at = tp.add(vel.mul(q_flight_time)) } });
-                return true;
+                return ctx.cast(tp.add(ctx.vel.mul(q_flight_time)));
             }
         },
         2 => {
-            if (dist <= st.range + 220) {
+            if (dist <= ctx.st.range + 220) {
                 const ally = c.nearestAlly(g, e, c.teamOf(g, e), p, a.range, false);
-                const target_p = if (!ally.isNone() and c.posOf(g, ally).dist(tp) <= st.range + 150) c.posOf(g, ally) else p;
-                g.command(e, .{ .cast = .{ .slot = slot, .at = target_p } });
-                return true;
+                const target_p = if (!ally.isNone() and c.posOf(g, ally).dist(tp) <= ctx.st.range + 150) c.posOf(g, ally) else p;
+                return ctx.cast(target_p);
             }
         },
         1 => {
             if (my_hp.hp < my_hp.max * 0.75 and dist <= a.range) {
-                g.command(e, .{ .cast = .{ .slot = slot, .at = p } });
-                return true;
+                return ctx.cast(p);
             }
             if (dist <= a.range * 0.95) {
-                g.command(e, .{ .cast = .{ .slot = slot, .at = tp } });
-                return true;
+                return ctx.cast(tp);
             }
         },
         else => {},

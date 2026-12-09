@@ -477,15 +477,18 @@ pub fn tick(g: *c.Game, e: Entity, h: *c.comp.Hero) void {
     }
 }
 
-pub fn aiCombo(g: *c.Game, e: Entity, h: *c.comp.Hero, st: *c.data.Stats, p: Vec2, slot: u8, a: *const c.data.Ability, tp: Vec2, vel: Vec2, dist: f32, ehp: *const c.comp.Health) bool {
-    _ = st;
-    _ = a;
-    switch (slot) {
+pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
+    const g = ctx.g;
+    const e = ctx.e;
+    const h = ctx.h;
+    const p = ctx.p;
+    const dist = ctx.dist;
+    switch (ctx.slot) {
         0 => if (dist > 150.0 and dist <= 1050.0 and h.spell.charges[0].charges > 0) {
-            g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(vel.mul(0.2)) } });
+            g.command(e, .{ .cast = .{ .slot = 0, .at = ctx.tp.add(ctx.vel.mul(0.2)) } });
             return true;
         },
-        3 => if (dist <= 520.0 and (ehp.hp < ehp.max * 0.85 or dist <= 400.0)) {
+        3 => if (dist <= 520.0 and (ctx.ehp.hp < ctx.ehp.max * 0.85 or dist <= 400.0)) {
             g.command(e, .{ .cast = .{ .slot = 3, .at = p } });
             return true;
         },
