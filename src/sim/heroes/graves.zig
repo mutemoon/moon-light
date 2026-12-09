@@ -81,6 +81,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.026,
     },
     .projectile_speed = 3000,
+    .attack_windup_pct = 0,
     .visual_base = .grit,
     .resource = .ammo,
     .ammo_max = 2,
@@ -729,10 +730,14 @@ test "graves ammo reload, E True Grit+reload, Q T-powder telegraph+explosion, W 
         const h = g.w.get(p, .hero).?;
         try std.testing.expectEqual(@as(u8, 2), h.kit.dyn.u[7]);
 
-        // Fire 2 basic attacks to empty shells and trigger reload.
+        // Fire 2 basic attacks to empty shells and trigger reload; basic attack windup is 0 (fires on first tick).
         g.command(p, .{ .attack = foe });
+        g.tick();
+        try std.testing.expectEqual(@as(f32, 0), g.w.get(p, .attack).?.windup);
+        try std.testing.expectEqual(@as(u8, 1), h.kit.dyn.u[7]);
         c.runSim(g, 1.5);
         if (h.kit.dyn.u[7] > 0) c.runSim(g, 1.5);
+        g.command(p, .stop);
 
         const armor0 = g.w.get(p, .stats).?.armor;
         g.command(p, .{ .cast = .{ .slot = 2, .at = foe_pos } });

@@ -52,6 +52,9 @@ test("limits and formats", () => {
   assert.equal(check(["int", 0, 255], 256), "$");
   assert.equal(check(["int", 0, 255], 1.5), "$");
   assert.equal(check(schemas.Push!, { type: "constructor", data: {} }), "$");
+  assert.equal(check(schemas.FeedbackMessage!, "第一行：卡顿\n第二行：复现步骤"), null);
+  assert.equal(check(schemas.FeedbackMessage!, "短"), "$");
+  assert.equal(check(schemas.FeedbackMessage!, "第一行\u0000非法"), "$");
 });
 
 test("grant: TypeScript seals exactly what Zig seals", async () => {

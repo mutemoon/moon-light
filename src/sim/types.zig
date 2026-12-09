@@ -32,7 +32,7 @@ pub const Event = union(enum) {
         tag: enum {
             reassemble, plant, perch, slash, vault, launch, ash_end,
             pyre_q, pyre_tether, pyre_pull, pyre_ult,
-            shard_q, shard_r, glint_vital, glint_parry, glint_zone, glint_r,
+            shard_q, shard_r, glint_q, glint_vital, glint_parry, glint_zone, glint_r,
             plume_w, plume_e, plume_cage, cord_q, cord_hook, cord_cage, grit_q, grit_e, grit_r,
             soot_aura, soot_q, soot_w, soot_e, soot_realm, storm_w, storm_e, storm_r, brawl_w, brawl_e, brawl_r,
         },

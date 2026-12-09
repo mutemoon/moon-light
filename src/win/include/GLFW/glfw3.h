@@ -1,6 +1,8 @@
 // The slice of the GLFW interface this game calls; src/win/window.zig implements it on Win32, so Windows builds need no GLFW.
 #pragma once
 typedef struct GLFWwindow GLFWwindow;
+typedef struct GLFWcursor GLFWcursor;
+typedef struct GLFWimage { int width; int height; unsigned char *pixels; } GLFWimage;
 typedef void (*GLFWerrorfun)(int, const char *);
 typedef void (*GLFWkeyfun)(GLFWwindow *, int, int, int, int);
 typedef void (*GLFWmousebuttonfun)(GLFWwindow *, int, int, int);
@@ -26,6 +28,9 @@ GLFWframebuffersizefun glfwSetFramebufferSizeCallback(GLFWwindow *w, GLFWframebu
 GLFWcursorenterfun glfwSetCursorEnterCallback(GLFWwindow *w, GLFWcursorenterfun f);
 GLFWwindowfocusfun glfwSetWindowFocusCallback(GLFWwindow *w, GLFWwindowfocusfun f);
 void glfwSetInputMode(GLFWwindow *w, int mode, int value);
+GLFWcursor *glfwCreateCursor(const GLFWimage *image, int xhot, int yhot);
+void glfwDestroyCursor(GLFWcursor *cursor);
+void glfwSetCursor(GLFWwindow *window, GLFWcursor *cursor);
 void glfwGetFramebufferSize(GLFWwindow *w, int *x, int *y);
 void glfwGetWindowSize(GLFWwindow *w, int *x, int *y);
 void glfwGetCursorPos(GLFWwindow *w, double *x, double *y);

@@ -221,6 +221,7 @@ pub fn controlSystem(g: *Game) void {
             continue;
         }
         // Once a swing starts it completes unless cancelled or the target escapes far away.
+        const wu_pct: f32 = if (hero) |h| data.hero(h.kind).attack_windup_pct else 0.22;
         if (at.windup > 0 and at.target.eql(target) and (unstoppable or pos.p.dist(tp) <= reach(g, r.e, target) + 150)) {
             movement.stop(m);
             pos.face = tp.sub(pos.p).angle();
@@ -228,15 +229,20 @@ pub fn controlSystem(g: *Game) void {
             if (at.windup <= 0) {
                 at.windup = 0;
                 at.anim = 1;
-                at.cd = st.attackPeriod() * 0.78;
+                at.cd = st.attackPeriod() * (1 - wu_pct);
                 launch(g, r.e, target);
             }
         } else if (inside) {
             movement.stop(m);
             pos.face = tp.sub(pos.p).angle();
             if (at.cd <= 0) {
-                at.target = target;
-                at.windup = st.attackPeriod() * 0.22;
+                if (wu_pct <= 0) {
+                    const reloading = if (hero) |h| blk: {
+                        const hd = data.hero(h.kind);
+                        break :blk hd.resource == .ammo and hd.ammo_max > 0 and h.kit.dyn.f[11] > 0;
+                    } else false;
+                    if (!reloading) { at.target = target; at.windup = 0; at.anim = 1; at.cd = st.attackPeriod(); launch(g, r.e, target); }
+                } else { at.target = target; at.windup = st.attackPeriod() * wu_pct; }
             }
         } else {
             at.windup = 0;

@@ -73,7 +73,7 @@ pub const raw_heroes = [_]HeroDef{
         .color = undefined,
         .abilities = .{
             .{ .style = .shard_q, .windup = 0.18, .recover = 0.10, .name = "折舞", .desc = "三段突斩并重置普攻；第三段范围扩大、击退且可翻越薄墙", .kind = .special, .cd = 13, .cd_per = 0, .mana = 0, .dmg = 45, .dmg_per = 30, .ad = 0.60, .range = 225, .radius = 150, .cc = .stun, .cc_amt = 1, .cc_dur = 0.25 },
-            .{ .style = .shard_w, .windup = 0.25, .recover = 0.12, .name = "震鸣", .desc = "自身迸发震波，造成物理伤害并眩晕周围敌人 0.75 秒", .kind = .special, .cd = 11, .cd_per = 1, .mana = 0, .dmg = 65, .dmg_per = 30, .ad = 1.0, .radius = 300, .cc = .stun, .cc_amt = 1, .cc_dur = 0.75 },
+            .{ .style = .shard_w, .windup = 0, .recover = 0.25, .name = "震鸣", .desc = "自身迸发震波，造成物理伤害并眩晕周围敌人 0.75 秒", .kind = .special, .cd = 11, .cd_per = 1, .mana = 0, .dmg = 65, .dmg_per = 30, .ad = 1.0, .radius = 300, .cc = .stun, .cc_amt = 1, .cc_dur = 0.75 },
             .{ .style = .shard_e, .windup = 0, .recover = 0, .name = "釉步", .desc = "短距冲刺获得 1 秒护盾；可在冲刺与技能期间自由穿插施放", .kind = .special, .cd = 10, .cd_per = 1, .mana = 0, .range = 250, .shield = 70, .shield_per = 25 },
             .{ .style = .shard_r, .windup = 0.25, .recover = 0.12, .name = "续刃", .desc = "一段重铸长剑增攻、射程与范围 15 秒；二段斩月按已损生命倍增斩杀", .kind = .special, .cd = 120, .cd_per = 30, .mana = 0, .dmg = 100, .dmg_per = 50, .ad = 0.60, .range = 1100, .radius = 200 },
         },
@@ -94,7 +94,7 @@ pub const raw_heroes = [_]HeroDef{
             .{ .style = .glint_q, .windup = 0.10, .recover = 0.08, .name = "点刺", .desc = "向指定方向突刺并优先击打破绽或残血目标，命中返还 40% 冷却", .kind = .special, .cd = 13, .cd_per = 1.75, .mana = 20, .dmg = 40, .dmg_per = 30, .ad = 0.90, .range = 400, .radius = 260 },
             .{ .style = .glint_w, .windup = 0, .recover = 0.10, .name = "卸势", .desc = "0.75 秒招架免一切伤控后反刺；格挡硬控则改为眩晕 2 秒", .kind = .special, .cd = 24, .cd_per = 2, .mana = 50, .dmg = 100, .dmg_per = 40, .ap = 1.0, .dtype = .magic, .range = 750, .cc = .stun, .cc_amt = 1, .cc_dur = 2.0 },
             .{ .style = .glint_e, .windup = 0, .recover = 0, .name = "连刺", .desc = "重置普攻并提升攻速；下两击依次减速 40% 与必定暴击", .kind = .special, .cd = 11, .cd_per = 1, .mana = 40, .range = 425 },
-            .{ .style = .glint_r, .windup = 0.12, .recover = 0.08, .name = "四鉴", .desc = "锁定显露四处破绽；4 秒内全破或击杀展开团队持续回血阵", .kind = .special, .cd = 110, .cd_per = 20, .mana = 100, .range = 500, .radius = 500 },
+            .{ .style = .glint_r, .windup = 0.12, .recover = 0.08, .name = "四鉴", .desc = "锁定显露四处破绽；持续期间全破或击杀展开团队持续回血阵", .kind = .special, .cd = 110, .cd_per = 20, .mana = 100, .range = 500, .radius = 500 },
         },
         .skill_order = .{ 0, 2, 1 },
         .build = &.{ .dorans_blade, .boots, .ravenous_hydra, .steelcaps, .trinity_force, .eclipse, .deaths_dance, .steraks_gage },
@@ -291,7 +291,6 @@ pub const glint = struct {
     pub const e_slow: f32 = 0.40;
     pub const e_slow_dur: f32 = 1.0;
     pub const r_dur: f32 = 8.0;
-    pub const r_zone_win: f32 = 4.0;
     pub const r_zone_dur: f32 = 4.0;
     pub const r_vital_pct = [3]f32{ 0.03, 0.035, 0.04 };
     pub const r_heal = [3]f32{ 50.0, 75.0, 100.0 };

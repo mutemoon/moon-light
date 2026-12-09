@@ -26,6 +26,7 @@ pub const Action = union(enum) {
     join_lan_idx: usize,
     open_replays,
     toggle_settings,
+    toggle_feedback,
 };
 
 pub const LanRoomInfo = struct {
@@ -98,7 +99,7 @@ pub const State = struct {
         }
     }
 
-    pub fn drawTopBar(st: *State, u: *Ui, settings_open: bool, lobby_online: bool) Action {
+    pub fn drawTopBar(st: *State, u: *Ui, settings_open: bool, feedback_open: bool, lobby_online: bool) Action {
         const white = ui.rgba(style.ui.text, 1);
         const dim = ui.rgba(style.ui.dim, 1);
         const acc = ui.rgba(style.ui.obs_accent, 1);
@@ -138,6 +139,10 @@ pub const State = struct {
         }
 
         const set_r: Rect = .{ .x = u.w - 20 - u.safe_right - 76, .y = bar_y + 9, .w = 76, .h = 30 };
+        const fb_r: Rect = .{ .x = set_r.x - 84, .y = bar_y + 9, .w = 76, .h = 30 };
+        u.slate(fb_r, 4, ui.rgba(if (feedback_open) style.ui.obs_hi else style.ui.obs_bg, 0.9), if (feedback_open) acc else rim, if (u.hover(fb_r)) 0.8 else 0.0);
+        u.label(fb_r.x + 38, fb_r.y + 15, 12, .center, if (feedback_open) acc else white, "反馈");
+        if (u.button(fb_r)) act = .toggle_feedback;
         u.slate(set_r, 4, ui.rgba(if (settings_open) style.ui.obs_hi else style.ui.obs_bg, 0.9), if (settings_open) acc else rim, if (u.hover(set_r)) 0.8 else 0.0);
         u.label(set_r.x + 38, set_r.y + 15, 12, .center, if (settings_open) acc else white, "设置");
         if (u.button(set_r)) act = .toggle_settings;
@@ -155,9 +160,10 @@ pub const State = struct {
         lan_rooms: []const LanRoomInfo,
         notice: []const u8,
         settings_open: bool,
+        feedback_open: bool,
     ) Action {
-        var act = st.drawTopBar(u, settings_open, online);
-        if (settings_open) return act;
+        var act = st.drawTopBar(u, settings_open, feedback_open, online);
+        if (settings_open or feedback_open) return act;
 
         switch (st.page) {
             .home => {

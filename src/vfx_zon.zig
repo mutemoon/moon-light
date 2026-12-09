@@ -729,6 +729,7 @@ pub const Slot = struct {
 pub const Manager = struct {
     gpa: std.mem.Allocator,
     io: std.Io,
+    base_dir: ?[]u8 = null,
     slots: [rt.dyn_slots]Slot = @splat(.{}),
     missing: [data.hero_count]bool = @splat(false),
     tick_id: u64 = 1,
@@ -736,18 +737,45 @@ pub const Manager = struct {
     err_buf: [192]u8 = @splat(0),
     err_len: usize = 0,
 
-    pub fn init(gpa: std.mem.Allocator, io: std.Io) Manager {
-        var m: Manager = .{ .gpa = gpa, .io = io };
+    pub fn init(gpa: std.mem.Allocator, io: std.Io, bundle_dir: []const u8) Manager {
+        var m: Manager = .{ .gpa = gpa, .io = io, .base_dir = resolveBaseDir(gpa, io, bundle_dir) };
         for (&m.slots, 0..) |*s, i| s.slot_idx = @intCast(i);
         return m;
     }
 
     pub fn deinit(m: *Manager) void {
+        if (m.base_dir) |d| m.gpa.free(d);
         for (&m.slots) |*s| {
             if (s.arena) |*a| a.deinit();
             if (s.mip_bytes.len > 0) m.gpa.free(s.mip_bytes);
         }
         m.* = undefined;
+    }
+
+    fn resolveBaseDir(gpa: std.mem.Allocator, io: std.Io, bundle_dir: []const u8) ?[]u8 {
+        const hasVfx = struct {
+            fn ok(io_ctx: std.Io, path: []const u8) bool {
+                var dir = std.Io.Dir.cwd().openDir(io_ctx, path, .{}) catch return false;
+                dir.close(io_ctx);
+                return true;
+            }
+        }.ok;
+        if (bundle_dir.len > 0) {
+            if (std.fs.path.join(gpa, &.{ bundle_dir, "assets", "vfx" })) |p| {
+                if (hasVfx(io, p)) return p;
+                gpa.free(p);
+            } else |_| {}
+        }
+        if (std.process.executableDirPathAlloc(io, gpa)) |exe_dir| {
+            defer gpa.free(exe_dir);
+            for ([_][]const u8{ "", ".." }) |up| {
+                if (std.fs.path.join(gpa, &.{ exe_dir, up, "assets", "vfx" })) |p| {
+                    if (hasVfx(io, p)) return p;
+                    gpa.free(p);
+                } else |_| {}
+            }
+        } else |_| {}
+        return null;
     }
 
     pub fn lastError(m: *const Manager) []const u8 {
@@ -766,8 +794,9 @@ pub const Manager = struct {
             return s;
         };
         if (m.missing[@intFromEnum(kind)]) return null;
-        var path_buf: [96]u8 = undefined;
-        const path = std.fmt.bufPrint(&path_buf, "assets/vfx/{s}.zon", .{@tagName(kind)}) catch return null;
+        var path_buf: [512]u8 = undefined;
+        const base = m.base_dir orelse "assets/vfx";
+        const path = std.fmt.bufPrint(&path_buf, "{s}/{s}.zon", .{ base, @tagName(kind) }) catch return null;
         const st = std.Io.Dir.cwd().statFile(m.io, path, .{}) catch {
             m.missing[@intFromEnum(kind)] = true;
             return null;
@@ -813,10 +842,11 @@ pub const Manager = struct {
         m.reload_acc += dt;
         if (m.reload_acc < 0.25) return;
         m.reload_acc = 0;
-        var path_buf: [96]u8 = undefined;
+        var path_buf: [512]u8 = undefined;
+        const base = m.base_dir orelse "assets/vfx";
         for (&m.slots) |*s| {
             if (!s.active) continue;
-            const path = std.fmt.bufPrint(&path_buf, "assets/vfx/{s}.zon", .{@tagName(s.kind)}) catch continue;
+            const path = std.fmt.bufPrint(&path_buf, "{s}/{s}.zon", .{ base, @tagName(s.kind) }) catch continue;
             const st = std.Io.Dir.cwd().statFile(m.io, path, .{}) catch continue;
             const mt = st.mtime.toNanoseconds();
             if (mt != s.mtime) {

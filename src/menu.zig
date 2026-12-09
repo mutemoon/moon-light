@@ -137,7 +137,7 @@ pub const Pause = struct {
     open: bool = false,
     ask: ?Ask = null,
     const Ask = enum { surrender, leave };
-    pub const Choice = enum { none, settings, surrender, leave };
+    pub const Choice = enum { none, settings, feedback, surrender, leave };
     /// How the match is being played, which decides what leaving means.
     pub const Kind = enum { alone, training, lan_host, guest, arranged, replay };
 
@@ -157,13 +157,13 @@ pub const Pause = struct {
         if (!p.open) return .none;
         u.captured = true;
         u.rect(.{ .x = 0, .y = 0, .w = u.w, .h = u.h }, ui.rgba(style.ink, 0.6));
-        const r: Rect = .{ .x = u.w / 2 - 190, .y = u.h / 2 - 150, .w = 380, .h = 300 };
+        const r: Rect = .{ .x = u.w / 2 - 190, .y = u.h / 2 - 175, .w = 380, .h = 350 };
         u.panel(r);
         const x = r.x + r.w / 2;
         const wide: Rect = .{ .x = r.x + 60, .y = r.y + 84, .w = 260, .h = 44 };
         if (p.ask) |a| {
-            u.label(x, r.y + 60, 20, .center, white, if (a == .surrender) "真的要投降吗？" else "真的要退出吗？");
-            u.label(x, r.y + 104, 14, .center, dim, switch (a) {
+            u.label(x, r.y + 72, 20, .center, white, if (a == .surrender) "真的要投降吗？" else "真的要退出吗？");
+            u.label(x, r.y + 116, 14, .center, dim, switch (a) {
                 .surrender => if (kind == .alone) "这局会立刻判负" else "发起投票：队友都同意才算，10 分钟后七成就够",
                 .leave => switch (kind) {
                     .alone => "这局不会保留",
@@ -173,22 +173,23 @@ pub const Pause = struct {
                     .arranged => "机器人会接替你，可以从大厅回来或放弃",
                 },
             });
-            if (button(u, .{ .x = r.x + 60, .y = r.y + 160, .w = 260, .h = 44 }, if (a == .surrender) "投降" else if (kind == .replay) "退出回放" else "退出对局", true)) {
+            if (button(u, .{ .x = r.x + 60, .y = r.y + 180, .w = 260, .h = 44 }, if (a == .surrender) "投降" else if (kind == .replay) "退出回放" else "退出对局", true)) {
                 p.* = .{};
                 return if (a == .surrender) .surrender else .leave;
             }
-            if (button(u, .{ .x = r.x + 60, .y = r.y + 216, .w = 260, .h = 44 }, "算了", true)) p.ask = null;
+            if (button(u, .{ .x = r.x + 60, .y = r.y + 236, .w = 260, .h = 44 }, "算了", true)) p.ask = null;
             return .none;
         }
         u.label(x, r.y + 42, 20, .center, white, if (kind == .alone or kind == .training) "已暂停" else if (kind == .replay) "回放" else "菜单");
         if (button(u, .{ .x = wide.x, .y = r.y + 72, .w = wide.w, .h = 40 }, "继续", true)) p.open = false;
         if (button(u, .{ .x = wide.x, .y = r.y + 122, .w = wide.w, .h = 40 }, "设置与改键", true)) return .settings;
+        if (button(u, .{ .x = wide.x, .y = r.y + 172, .w = wide.w, .h = 40 }, "意见反馈", true)) return .feedback;
         const v = &g.surrender[side];
         var buf: [64]u8 = undefined;
         const can = kind != .training and g.winner == null and v.left <= 0 and v.cool <= 0;
         const label = if (v.cool > 0) std.fmt.bufPrint(&buf, "投降（{d:.0} 秒后）", .{@ceil(v.cool)}) catch "投降" else if (v.left > 0) "正在投票" else "投降";
-        if (kind != .replay and button(u, .{ .x = wide.x, .y = r.y + 172, .w = wide.w, .h = 40 }, label, can)) p.ask = .surrender;
-        if (button(u, .{ .x = wide.x, .y = r.y + 222, .w = wide.w, .h = 40 }, if (kind == .replay) "退出回放" else "退出对局", true)) p.ask = .leave;
+        if (kind != .replay and button(u, .{ .x = wide.x, .y = r.y + 222, .w = wide.w, .h = 40 }, label, can)) p.ask = .surrender;
+        if (button(u, .{ .x = wide.x, .y = r.y + 272, .w = wide.w, .h = 40 }, if (kind == .replay) "退出回放" else "退出对局", true)) p.ask = .leave;
         return .none;
     }
 };

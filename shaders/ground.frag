@@ -5,6 +5,7 @@
 #include "lit.glsl"
 #include "terrain.glsl"
 #include "paint.glsl"
+#include "court.glsl"
 layout(location = 0) in vec3 v_pos;
 layout(location = 1) in vec3 v_normal;
 layout(location = 2) flat in uint v_water;
@@ -151,38 +152,17 @@ void main() {
         relief = mix(relief, relief * 0.5, lane);
     }
 
-    // Base court: the same trodden earth turning round the heart, with broken stone arcs.
-    float pave = 0.0;
+    // Base court: moonlit bluestone ashlar, core radial plaza, fountain steps and ceremonial causeways.
+    float pave = 0.0, court_ao = 1.0;
     if (m.y > 0.01) {
-        vec2 c = (p.x + p.y < MAP) ? vec2(21.0) : vec2(MAP - 21.0);
-        vec2 q = p - c, ra, rb;
-        q = (p.x + p.y < MAP ? 1.0 : -1.0) * vec2(q.x + q.y, q.y - q.x) * 0.70711; // the turn's join lies in the corner behind the heart, painted out
-        float r = length(q), an = atan(q.y, q.x), join = smoothstep(3.1, 2.75, abs(an));
-        vec2 turn = vec2(an * 9.0, r + (n1 - 0.5) * 1.6);
-        vec3 sa = dabs(turn, vec2(9.42478, 1.5), 51.0, ra), sb = dabs(turn + vec2(2.0, 0.4), vec2(4.71239, 0.6), 57.0, rb);
-        sa.x *= join;
-        sb.x *= join;
-        float v = r / 17.0 + (n1 - 0.5) * 0.25;
-        v = mix(v, ra.y / 17.0 + (sa.y - 0.5) * 0.30, sa.x * 0.85);
-        v = mix(v, v + (sb.y - 0.5) * 0.28, sb.x * 0.8);
-        vec3 court = mix(mix(srgb(frame.road_hi.rgb), srgb(frame.road_mid.rgb), smoothstep(0.15, 0.6, v)), srgb(frame.road_lo.rgb), smoothstep(0.65, 1.05, v) * 0.75);
-        pave = smoothstep(0.30, 0.60, m.y + (n2 - 0.5) * 0.5 + (sb.y - 0.5) * 0.4 * sb.x);
-        // Three arcs of unequal reach, worn through in places.
-        float turnd = fract(an / 6.28318 + 0.125);
-        float gap = vnoise(vec2(an * 2.2, 4.0)) , br = vnoise(vec2(an * 5.0, r * 8.0));
-        float wav = r + (vnoise(vec2(q * 0.5)) - 0.5) * 0.7 + (br - 0.5) * 0.16;
-        float arc = smoothstep(0.34, 0.24, abs(wav - 7.4)) * step(0.42, gap);
-        arc = max(arc, smoothstep(0.62, 0.50, abs(wav - 10.6)) * step(0.10, turnd) * step(turnd, 0.38) * step(0.32, gap));
-        arc = max(arc, smoothstep(0.24, 0.14, abs(wav - 13.9)) * step(0.52, turnd) * step(turnd, 0.93) * step(0.46, gap));
-        float sk = r > 12.2 ? 0.8 : r > 9.0 ? 1.7 : 1.1, along = an * 7.0 * sk * 0.5 + (vnoise(vec2(an * 1.7, sk * 9.0)) - 0.5) * 3.4 + (wav - r) * 2.0; // shards of unequal length, joints askew
-        float piece = h21(vec2(floor(along), sk * 5.0)), chip = smoothstep(0.04, 0.10, 0.5 - abs(fract(along) - 0.5)) * step(0.24, piece) * (0.7 + 0.3 * piece);
-        arc *= step(0.5, join);
-        court = mix(court, srgb(frame.mark.rgb) * (0.75 + 0.3 * br), arc * chip * 0.7);
-        base = mix(base, court * 0.84, pave);
-        base = mix(base, moss, pave * smoothstep(0.50, 0.62, n1 * 0.6 + n2 * 0.4 + (r - 13.0) * 0.022 + hue * 0.1) * 0.6);
-        relief = mix(relief, arc * 0.3, pave);
+        CourtOut ct = eval_court(p, m, n0, n1, n2, n3, fine, px, moss);
+        pave = ct.pave;
+        base = mix(base, ct.col, pave);
+        rough = mix(rough, ct.rough, pave);
+        relief = mix(relief, ct.relief, pave);
+        court_ao = mix(1.0, ct.ao, pave);
     }
-    rough = mix(rough, 0.9, max(lane, pave));
+    rough = mix(rough, 0.9, lane);
 
     // Leaf fall: over everything but the polished middle, thick under walls.
     float fall = (0.10 + 0.55 * smoothstep(2.2, 0.2, m.w) + 0.5 * smoothstep(0.52, 0.72, n1)) * (1.0 - 0.8 * lane * smoothstep(5.5, 3.0, abs(rd.a))) * (1.0 - 0.75 * pave) * (1.0 - 0.8 * smoothstep(0.2, 0.6, m.z));
@@ -218,10 +198,10 @@ void main() {
     vec3 dpx = dFdx(v_pos), dpy = dFdy(v_pos);
     vec3 r1 = cross(dpy, gn), r2 = cross(gn, dpx);
     float det = dot(dpx, r1);
-    n = safe_normalize(abs(det) * gn - sign(det) * (dFdx(relief) * r1 + dFdy(relief) * r2) * 0.10 * fine, gn);
+    n = safe_normalize(abs(det) * gn - sign(det) * (dFdx(relief) * r1 + dFdy(relief) * r2) * mix(0.10, 0.12, pave) * fine, gn);
     // Slopes are gentle; push their light and dark the way a painter would.
     base *= clamp(1.0 + 3.2 * dot(gn.xz, normalize(frame.sun.xz)), 0.62, 1.30);
-    float ao = 1.0;
+    float ao = court_ao;
 
     if (v_water == 1u) {
         float t = frame.sun.w, depth = WATER_Y - floor_h(p);

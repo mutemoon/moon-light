@@ -179,6 +179,7 @@ pub const HeroDef = struct {
     base: Stats,
     per: Stats,
     projectile_speed: f32, // 0 = melee
+    attack_windup_pct: f32 = 0.22,
     color: [3]f32 = style.moon,
     abilities: [4]Ability,
     alt_abilities: ?[4]Ability = null,

@@ -81,12 +81,17 @@ pub const State = struct {
     }
 };
 
-/// Draws the pointer at (x, y), the hotspot, in virtual pixels. Ripple first, so the pointer sits on top.
-pub fn draw(u: *ui_mod.Ui, s: *const State, kind: Kind, x: f32, y: f32, angle: f32) void {
+/// Draws only the ground-move ripple (used when the OS hardware cursor renders the pointer itself).
+pub fn drawRipple(u: *ui_mod.Ui, s: *const State) void {
     if (s.ripple_age < ripple_life) {
         const t = s.ripple_age / ripple_life;
         drawCell(u, s.ripple_x, s.ripple_y, .ripple, 0, t, true);
     }
+}
+
+/// Draws the pointer at (x, y), the hotspot, in virtual pixels. Ripple first, so the pointer sits on top.
+pub fn draw(u: *ui_mod.Ui, s: *const State, kind: Kind, x: f32, y: f32, angle: f32) void {
+    drawRipple(u, s);
     // Arrows hang their tip on the hotspot and take the press scale; crosshair and chevron are centred and do not.
     const arrow = kind == .arrow or kind == .click or kind == .enemy or kind == .ally;
     drawCell(u, x, y, kind, angle, if (arrow) s.scale else 1, !arrow);

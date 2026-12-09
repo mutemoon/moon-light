@@ -4,7 +4,7 @@ const std = @import("std");
 const types = @import("../sim/types.zig");
 const data = @import("../sim/data.zig");
 
-pub const Format = enum { text, email, id, name, code };
+pub const Format = enum { text, multiline, email, id, name, code };
 
 /// A JSON string with limits, carried by generated validators on both sides.
 pub fn Str(comptime min: u32, comptime max: u32, comptime f: Format) type {
@@ -127,6 +127,18 @@ pub const Outcome = struct { seat: u8, left: bool, kills: u16, deaths: u16, assi
 /// `winner` null: nobody finished it.
 pub const MatchReport = struct { server: ServerId, match: Id, winner: ?u1, duration_s: u16, outcomes: List(Outcome, 2 * types.team_size) };
 
+pub const FeedbackCategory = enum { bug, balance, feel, idea };
+pub const FeedbackMessage = Str(4, 400, .multiline);
+pub const FeedbackContact = Str(0, 80, .text);
+pub const FeedbackContext = Str(0, 160, .text);
+pub const SubmitFeedback = struct {
+    category: FeedbackCategory,
+    message: FeedbackMessage,
+    contact: ?FeedbackContact,
+    context: FeedbackContext,
+};
+pub const FeedbackReceipt = struct { id: Id };
+
 pub const Method = enum { GET, POST, DELETE };
 pub const Auth = enum { none, session, verified, fleet };
 pub const Route = struct { name: []const u8, method: Method, path: []const u8, auth: Auth, req: type, res: type };
@@ -163,4 +175,5 @@ pub const routes = [_]Route{
     route("leaderboard", .GET, "/v1/leaderboard", .none, Empty, Leaderboard),
     route("heartbeat", .POST, "/v1/fleet/heartbeat", .fleet, Heartbeat, Empty),
     route("report", .POST, "/v1/fleet/report", .fleet, MatchReport, Empty),
+    route("feedback", .POST, "/v1/feedback", .none, SubmitFeedback, FeedbackReceipt),
 };

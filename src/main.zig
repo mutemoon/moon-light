@@ -125,6 +125,7 @@ fn play(init: std.process.Init) !void {
     a.g.events.clearRetainingCapacity();
 
     while (c.glfwWindowShouldClose(a.plat.glfwWindow()) == 0) {
+        try a.r.waitFrame();
         c.glfwPollEvents();
         const now = clock.now(init.io);
         const real: f32 = @as(f32, @floatFromInt(last.durationTo(now).nanoseconds)) / 1e9;

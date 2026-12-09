@@ -35,7 +35,9 @@ const parry_sys: vfx.sys.System = .{ .dur = 0.36, .loop = true, .beats = &.{
 
 pub fn cast(v: *Vfx, g: *game.Game, c: anytype) void {
     _ = g;
-    v.anims.get(c.src).play(clips.casts[c.slot]);
+    const st = v.anims.get(c.src);
+    if (c.a.style == .glint_q) st.snapFace(c.dir);
+    st.play(clips.casts[c.slot]);
     const p = wm(c.p);
     switch (c.a.style) {
         .glint_q => v.splinter(at(p, 1.0), dir3(c.dir), 3.6, 0.10, k3(gold, 1.5), 0.18, .cut),
@@ -56,9 +58,8 @@ pub fn release(v: *Vfx, g: *game.Game, c: anytype) void {
     _ = g;
     const p = wm(c.p);
     if (c.a.style == .glint_q) {
+        v.anims.get(c.src).snapFace(c.dir);
         v.mark(.{ .p = p.add(Vec2.fromAngle(c.dir).mul(1.8)), .r = 2.0, .ry = 0.22, .dur = 0.22, .col = gold, .a = 0.85, .kind = .trail, .rot = c.dir, .add = 1 });
-        v.stamp(p.add(Vec2.fromAngle(c.dir).mul(1.9)), 2.1, 0.45, c.dir, tx(T, .thrust, .{}), 0.24, k3(gold, 1.05), 1.0, 0);
-        v.sprite(at(p.add(Vec2.fromAngle(c.dir).mul(3.6)), 1.05), tx(T, .thrust_tip, .{ .erode = 0.5 }), 0.4, 1.2, 0.16, k3(gold, 1.2), 1, 0.4);
     }
 }
 
@@ -68,11 +69,25 @@ pub fn area(v: *Vfx, e: anytype) void {
 }
 
 pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
-    _ = g;
     const p = wm(k.p);
     const to = wm(k.to);
     const ang = if (to.sub(p).len() > 0.05) to.sub(p).angle() else 0;
     switch (k.tag) {
+        .glint_q => {
+            const fallback = if (g.w.get(k.src, .pos)) |sp| sp.face else 0;
+            const s_ang = if (to.sub(p).len() > 0.05) to.sub(p).angle() else fallback;
+            const st = v.anims.get(k.src);
+            st.snapFace(s_ang);
+            if (k.seg >= 1) {
+                st.play(&clips.q);
+                st.clip_t = 0.08;
+                v.splinter(at(p, 1.0), dir3(s_ang), 3.6, 0.10, k3(gold, 1.5), 0.18, .cut);
+                v.stamp(p.add(Vec2.fromAngle(s_ang).mul(1.9)), 2.1, 0.45, s_ang, tx(T, .thrust, .{}), 0.24, k3(gold, 1.05), 1.0, 0);
+                v.sprite(at(to, 1.05), tx(T, .thrust_tip, .{ .erode = 0.5 }), 0.4, 1.2, 0.16, k3(gold, 1.2), 1, 0.4);
+            } else {
+                v.stamp(p.add(Vec2.fromAngle(s_ang).mul(1.9)), 2.1, 0.45, s_ang, tx(T, .thrust, .{}), 0.24, k3(gold, 1.05), 1.0, 0);
+            }
+        },
         .glint_vital => {
             v.splinter(at(p, 1.05), dir3(ang), 2.4, 0.14, k3(gold, 1.6), 0.20, .cut);
             v.sprite(at(p, 1.1), tx(T, .flaw_break, .{ .erode = 0.5 }), 0.6, 1.8, 0.24, k3(gold, 1.15), 1, 0.3);

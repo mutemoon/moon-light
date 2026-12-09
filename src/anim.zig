@@ -67,7 +67,7 @@ pub const State = struct {
     beat: u8 = 0, // attack chain position
     open: f32 = 0, // shell openness
     orbit: f32 = 0,
-    heat: f32 = 0, // lingering glow after a cast
+    heat: f32 = 0, prev_anim: f32 = 0, // lingering glow after a cast
     cape: [5][2]f32 = @splat(.{ 0, 0 }), // spring angle, velocity
     sway: [2]f32 = .{ 0, 0 },
     /// Last frame's attachment points, for effects.
@@ -83,14 +83,14 @@ pub const State = struct {
         if (at.windup > 0) {
             const c: *const rig.Clip = if (s.beat == 0) s.set.attack_a else s.set.attack_b;
             if (s.clip != c or s.clip_t > c.hit) s.play(c);
-            s.clip_t = @max(s.clip_t, std.math.clamp(1 - at.windup / windup, 0, 1) * c.hit);
-            s.clip_t = @min(s.clip_t, c.hit);
+            s.clip_t = @min(@max(s.clip_t, std.math.clamp(1 - at.windup / @max(windup, 1e-4), 0, 1) * c.hit), c.hit);
+        } else if (windup <= 0 and at.anim > s.prev_anim + 0.2) {
+            const c: *const rig.Clip = if (s.beat == 0) s.set.attack_a else s.set.attack_b;
+            s.play(c); s.clip_t = c.hit + 0.002; s.beat ^= 1;
         } else if (swinging and s.clip_t < s.clip.?.hit + 0.001) {
-            if (at.anim > 0.6) { // released: let go of the simulation's clock
-                s.clip_t = s.clip.?.hit + 0.002;
-                s.beat ^= 1;
-            } else s.clip = null; // cancelled
+            if (at.anim > 0.6) { s.clip_t = s.clip.?.hit + 0.002; s.beat ^= 1; } else s.clip = null;
         }
+        s.prev_anim = at.anim;
     }
 
     fn mark(s: *State, o: rig.Out) void {
@@ -109,6 +109,8 @@ pub const State = struct {
             }
         }
     }
+
+    pub fn snapFace(s: *State, dir: f32) void { s.face = dir; s.turn = 0; }
 
     pub fn play(s: *State, c: *const rig.Clip) void {
         s.playTimed(c, 1.0);
@@ -229,9 +231,10 @@ pub const Anim = struct {
         const has_stasis = if (g.w.get(e, .buffs)) |b| b.has(.stasis) else false;
         const freeze_pose = has_stasis or ov.freeze_pose;
         const prev = s.face;
-        if (!freeze_pose) s.face = math.lerpAngle(s.face, face, 1 - @exp(-dt * 16));
-        const rate = if (freeze_pose) 0 else math.lerpAngle(0, s.face - prev, 1) / @max(dt, 1e-3);
-        if (!freeze_pose) s.turn += (std.math.clamp(rate * 0.06, -0.35, 0.35) - s.turn) * (1 - @exp(-dt * 10));
+        const snap_q = if (g.w.get(e, .hero)) |h| (h.kind == .glint and (h.cast.slot == 0 or (if (g.w.get(e, .mover)) |m| m.dash_t > 0 and m.dash_slot == 0 else false))) else false;
+        if (!freeze_pose) { if (snap_q) { s.face = face; s.turn = 0; } else s.face = math.lerpAngle(s.face, face, 1 - @exp(-dt * 16)); }
+        const rate = if (freeze_pose or snap_q) 0 else math.lerpAngle(0, s.face - prev, 1) / @max(dt, 1e-3);
+        if (!freeze_pose and !snap_q) s.turn += (std.math.clamp(rate * 0.06, -0.35, 0.35) - s.turn) * (1 - @exp(-dt * 10));
         const raw_time = time + @as(f32, @floatFromInt(e.index)) * 0.37;
         if (!freeze_pose) s.frozen_time = raw_time;
         var p: Pose = .{ .time = if (freeze_pose) s.frozen_time else raw_time, .stasis = has_stasis, .petrify = ov.petrify, .freeze_pose = freeze_pose, .lift_y = ov.surf_y };
@@ -280,12 +283,11 @@ pub const Anim = struct {
         p.lean = .{ @cos(s.hit.dir - s.face) * kn, @sin(s.hit.dir - s.face) * kn };
         p.hit = s.hit.mark();
         if (g.w.get(e, .attack)) |at| {
-            if (at.windup > 0) {
-                const total = g.w.get(e, .stats).?.attackPeriod() * 0.22;
-                p.windup = std.math.clamp(1 - at.windup / total, 0.01, 1);
-            }
+            const wu_pct: f32 = if (g.w.get(e, .hero)) |h| game.data.hero(h.kind).attack_windup_pct else 0.22;
+            const wu = g.w.get(e, .stats).?.attackPeriod() * wu_pct;
+            if (at.windup > 0) p.windup = std.math.clamp(1 - at.windup / @max(wu, 1e-4), 0.01, 1);
             p.strike = at.anim;
-            if (!freeze_pose and (g.w.has(e, .hero) or (if (g.w.get(e, .summon)) |sm| sm.kind == .clone else false))) s.attackClip(at, g.w.get(e, .stats).?.attackPeriod() * 0.22);
+            if (!freeze_pose and (g.w.has(e, .hero) or (if (g.w.get(e, .summon)) |sm| sm.kind == .clone else false))) s.attackClip(at, wu);
         }
         if (g.w.get(e, .buffs)) |b| {
             p.stun = !freeze_pose and (b.has(.stun) or b.has(.knockup));

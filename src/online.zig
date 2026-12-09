@@ -158,7 +158,7 @@ const plain = blk: {
     break :blk final;
 };
 
-const Job = struct { quiet: bool, route: u8, body: [700]u8, len: usize };
+const Job = struct { quiet: bool, route: u8, body: [1536]u8, len: usize };
 const jobs_max = 24;
 
 pub const Online = struct {
@@ -173,6 +173,9 @@ pub const Online = struct {
     rooms: [50]RoomLine = undefined,
     rooms_n: usize = 0,
     busy: u32 = 0,
+    feedback_seq: u32 = 0,
+    feedback_ok: bool = false,
+    feedback_err: ?Failure = null,
     token: Text(64) = .{},
     jobs: [jobs_max]Job = undefined,
     jobs_n: usize = 0,
@@ -210,10 +213,16 @@ pub const Online = struct {
     }
 
     pub const View = struct { lobby: Lobby, state: State, failure: ?Failure, busy: bool, rooms: [50]RoomLine, rooms_n: usize };
+    pub const FeedbackStatus = struct { seq: u32, ok: bool, err: ?Failure };
     pub fn view(o: *Online, out: *View) void {
         o.lock();
         defer o.unlock();
         out.* = .{ .lobby = o.lobby, .state = o.state, .failure = o.failure, .busy = o.busy > 0, .rooms = o.rooms, .rooms_n = o.rooms_n };
+    }
+    pub fn feedbackStatus(o: *Online) FeedbackStatus {
+        o.lock();
+        defer o.unlock();
+        return .{ .seq = o.feedback_seq, .ok = o.feedback_ok, .err = o.feedback_err };
     }
     pub fn dismissFailure(o: *Online) void {
         o.lock();
@@ -271,12 +280,17 @@ pub const Online = struct {
                 continue;
             };
             const failure = o.perform(&http, &j);
+            const is_feedback = std.mem.eql(u8, plain[j.route].name, "feedback");
             o.lock();
             std.mem.copyForwards(Job, o.jobs[0 .. jobs_max - 1], o.jobs[1..jobs_max]);
             o.jobs_n -= 1;
             if (!j.quiet) {
                 o.busy -= 1;
-                if (failure) |f| o.failure = f;
+                if (is_feedback) {
+                    o.feedback_seq +%= 1;
+                    o.feedback_ok = failure == null;
+                    o.feedback_err = failure;
+                } else if (failure) |f| o.failure = f;
             }
             o.unlock();
         }

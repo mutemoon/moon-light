@@ -9,6 +9,8 @@ rm -rf zig-out/月境.app zig-out/月境.zip
 mkdir -p "$app/MacOS" "$app/Frameworks" "$app/Resources/vulkan/icd.d"
 cp zig-out/bin/moba "$app/MacOS/moba"
 cp zig-out/sounds.bin "$app/"
+mkdir -p "$app/assets"
+cp -R assets/vfx "$app/assets/vfx"
 cp -L "$prefix/lib/libglfw.3.dylib" "$prefix/lib/libvulkan.1.dylib" "$prefix/lib/libMoltenVK.dylib" "$app/Frameworks/"
 chmod u+w "$app/Frameworks/"* "$app/MacOS/moba"
 sed 's#"library_path": *"[^"]*"#"library_path": "../../../Frameworks/libMoltenVK.dylib"#' "$prefix/etc/vulkan/icd.d/MoltenVK_icd.json" > "$app/Resources/vulkan/icd.d/MoltenVK_icd.json"

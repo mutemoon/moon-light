@@ -7,6 +7,7 @@ export const friendshipStates = ["pending", "accepted"] as const;
 export const matchModes = ["custom", "ranked"] as const;
 export const matchStates = ["running", "finished", "abandoned"] as const;
 export const auditKinds = ["REGISTERED", "LOGGED_IN", "LOGIN_REJECTED", "EMAIL_VERIFIED", "PASSWORD_RESET"] as const;
+export const feedbackCategories = ["bug", "balance", "feel", "idea"] as const;
 
 export const accounts = sqliteTable(
   "accounts",
@@ -168,7 +169,23 @@ export const auditEvents = sqliteTable(
   (t) => [index("idx_audit_events_account").on(t.created_by, t.created_at), index("idx_audit_events_created").on(t.created_at)],
 );
 
+export const feedback = sqliteTable(
+  "feedback",
+  {
+    id: text("id").primaryKey(),
+    created_at: integer("created_at").notNull(),
+    account_id: text("account_id").references(() => accounts.id),
+    category: text("category", { enum: feedbackCategories }).notNull(),
+    message: text("message").notNull(),
+    contact: text("contact"),
+    context: text("context").notNull(),
+    ip: text("ip").notNull(),
+  },
+  (t) => [index("idx_feedback_created").on(t.created_at)],
+);
+
 export type AccountRow = typeof accounts.$inferSelect;
 export type RatingRow = typeof ratings.$inferSelect;
 export type MatchRow = typeof matches.$inferSelect;
 export type MatchPlayerRow = typeof matchPlayers.$inferSelect;
+export type FeedbackRow = typeof feedback.$inferSelect;

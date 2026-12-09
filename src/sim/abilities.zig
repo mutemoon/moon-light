@@ -227,6 +227,10 @@ pub fn dashImpact(g: *Game, e: Entity, slot: u8) void {
     const sp = spellbook.resolveSlot(h, slot);
     const a = sp.def;
     h.cast_lock = @max(h.cast_lock, a.recover);
+    if (a.style == .glint_q) {
+        kits.glint.onQImpact(g, e, h, a, spellbook.computeDamage(sp, g.w.get(e, .stats).?.*));
+        return;
+    }
     if (a.radius <= 0) return;
     const p = g.w.get(e, .pos).?.p;
     g.emit(.{ .area = .{ .p = p, .dir = 0, .radius = a.radius, .a = a, .src = e } });

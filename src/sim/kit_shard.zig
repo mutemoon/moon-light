@@ -24,6 +24,7 @@ pub const State = struct {
     q_stage: u8 = 0,
     q_win: f32 = 0,
     q_full_cd: f32 = 0,
+    q_target: Entity = .none,
     ult_t: f32 = 0,
     ult_rank: u8 = 1,
     r2_used: bool = false,
@@ -109,8 +110,11 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
 
 pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) bool {
     const k = &h.kit.shard;
-    if (slot == 0 and abilities.ready(h, 0) and k.q_stage == 0) {
-        k.q_full_cd = data.hero(.shard).abilities[0].cooldown(h.rank[0], g.w.get(e, .stats).?.*);
+    if (slot == 0 and abilities.ready(h, 0) and h.cast.slot != 0) {
+        if (k.q_stage == 0) {
+            k.q_full_cd = data.hero(.shard).abilities[0].cooldown(h.rank[0], g.w.get(e, .stats).?.*);
+        }
+        k.q_target = pickQTarget(g, e, g.w.get(e, .unit).?.team, cursor);
         return false;
     }
     if (slot == 2) return castE(g, e, h, cursor);
@@ -165,6 +169,22 @@ fn bonusAd(h: *const comp.Hero, st: data.Stats) f32 {
     return @max(0, st.ad - base_ad);
 }
 
+fn pickQTarget(g: *Game, self: Entity, team: u8, cursor: Vec2) Entity {
+    var best: Entity = .none;
+    var best_edge: f32 = 75.0;
+    var q = g.w.query(&.{ .unit, .pos, .health });
+    while (q.next()) |r| {
+        const tu = r.get(.unit);
+        if (tu.kind.structure() or !g.aimable(r.e, team) or kits.realmIsolated(g, self, r.e)) continue;
+        const edge = cursor.dist(r.get(.pos).p) - tu.radius;
+        if (edge <= best_edge) {
+            best_edge = edge;
+            best = r.e;
+        }
+    }
+    return best;
+}
+
 fn castQ(g: *Game, e: Entity, a: *const Ability, cursor: Vec2) void {
     const h = g.w.get(e, .hero).?;
     const k = &h.kit.shard;
@@ -173,24 +193,61 @@ fn castQ(g: *Game, e: Entity, a: *const Ability, cursor: Vec2) void {
     const st = g.w.get(e, .stats).?.*;
     const m = g.w.get(e, .mover).?;
     const stage = k.q_stage;
-    const dir = cursor.sub(pos.p).norm();
+
+    var tgt = k.q_target;
+    k.q_target = .none;
+    if (tgt.isNone() or !g.aimable(tgt, u.team) or kits.realmIsolated(g, e, tgt)) {
+        tgt = pickQTarget(g, e, u.team, cursor);
+    }
+
+    const fixed_dist: f32 = if (stage < 2) a.range else a.range + 40.0;
+    var dir: Vec2 = undefined;
+    var max_dist: f32 = fixed_dist;
+    if (!tgt.isNone()) {
+        const tpos = g.w.get(tgt, .pos).?.p;
+        const tu = g.w.get(tgt, .unit).?;
+        const to_t = tpos.sub(pos.p);
+        const dist_t = to_t.len();
+        dir = if (dist_t > 1e-3) to_t.mul(1.0 / dist_t) else Vec2.fromAngle(pos.face);
+        const min_sep = u.radius + tu.radius + 2.0;
+        max_dist = @min(fixed_dist, @max(0.0, dist_t - min_sep));
+    } else {
+        const raw_d = cursor.sub(pos.p);
+        dir = if (raw_d.len() > 1e-3) raw_d.norm() else Vec2.fromAngle(pos.face);
+    }
     pos.face = dir.angle();
 
-    var end = pos.p;
-    if (stage < 2) {
-        var l: f32 = 25;
-        while (l <= a.range) : (l += 25) {
-            if (!g.nav.walkable(pos.p.add(dir.mul(l)))) break;
-            end = pos.p.add(dir.mul(l));
-        }
-    } else {
-        // Q3 leaps forward and can cross thin walls if landing is walkable.
-        var l: f32 = a.range + 40;
-        while (l > 40 and !g.nav.walkable(pos.p.add(dir.mul(l)))) l -= 25;
-        end = pos.p.add(dir.mul(if (g.nav.walkable(pos.p.add(dir.mul(l)))) l else 0));
-    }
     const start = pos.p;
-    if (end.dist(start) > 20) movement.dashTo(m, start, end, 1450, 255);
+    var end = start;
+    if (max_dist > 0) {
+        if (stage < 2) {
+            var blocked = false;
+            var l: f32 = 25;
+            while (l < max_dist) : (l += 25) {
+                const p = start.add(dir.mul(l));
+                if (!g.nav.walkable(p)) {
+                    blocked = true;
+                    break;
+                }
+                end = p;
+            }
+            if (!blocked) {
+                const final_p = start.add(dir.mul(max_dist));
+                if (g.nav.walkable(final_p)) end = final_p;
+            }
+        } else {
+            // Q3 leaps forward and can cross thin walls if landing is walkable.
+            var l: f32 = max_dist;
+            while (l > 0) : (l -= 25) {
+                const p = start.add(dir.mul(l));
+                if (g.nav.walkable(p)) {
+                    end = p;
+                    break;
+                }
+            }
+        }
+    }
+    if (end.dist(start) > 4.0) movement.dashTo(m, start, end, 1450, 255);
     g.w.get(e, .attack).?.cd = 0; // Reset AA timer on every Q cast.
 
     const rk: f32 = @floatFromInt(h.rank[0] -| 1);

@@ -42,9 +42,9 @@ pub const projectile = zon_proj.projectile;
 pub const field = zon_field.field;
 pub const stepAfterimages = zon_after.stepAfterimages;
 
-pub fn initGlobal(gpa: std.mem.Allocator, io: std.Io) void {
+pub fn initGlobal(gpa: std.mem.Allocator, io: std.Io, bundle_dir: []const u8) void {
     if (kit.g_mgr != null) return;
-    kit.g_mgr = zon.Manager.init(gpa, io);
+    kit.g_mgr = zon.Manager.init(gpa, io, bundle_dir);
 }
 
 pub fn deinitGlobal() void {

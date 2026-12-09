@@ -103,7 +103,7 @@ pub fn event(v: *Vfx, g: *Game, ev: game.Event) void {
             .plant, .perch, .slash, .vault, .launch, .ash_end => ash.kit(v, g, k),
             .pyre_q, .pyre_tether, .pyre_pull, .pyre_ult => pyre.kit(v, g, k),
             .shard_q, .shard_r => fx_shard.kit(v, g, k),
-            .glint_vital, .glint_parry, .glint_zone, .glint_r => fx_glint.kit(v, g, k),
+            .glint_q, .glint_vital, .glint_parry, .glint_zone, .glint_r => fx_glint.kit(v, g, k),
             .plume_w, .plume_e, .plume_cage => fx_plume.kit(v, g, k),
             .cord_q, .cord_hook, .cord_cage => fx_cord.kit(v, g, k),
             .grit_q, .grit_e, .grit_r => fx_grit.kit(v, g, k),

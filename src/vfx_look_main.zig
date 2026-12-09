@@ -724,7 +724,7 @@ pub fn main(init: std.process.Init) !void {
     defer off.deinit();
     var gpu = try Gpu.init(gpa, io, &off);
     defer gpu.deinit();
-    zon_play.initGlobal(gpa, io);
+    zon_play.initGlobal(gpa, io, "");
     defer zon_play.deinitGlobal();
 
     const g = try game.Game.create(gpa, .{ .seed = 7, .player = spec.kind, .sandbox = true, .fog = false });

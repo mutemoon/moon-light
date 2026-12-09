@@ -152,9 +152,8 @@ fn triggerVital(g: *Game, e: Entity, h: *comp.Hero, dst: Entity, side: u8) void 
         if (k.r_mask & bit != 0) {
             k.r_mask &= ~bit;
             k.r_popped += 1;
-            // All 4 popped within 4 seconds of R cast (r_t >= r_dur - r_zone_win = 4.0)
             if (k.r_mask == 0) {
-                if (k.r_t >= tune.r_dur - tune.r_zone_win) spawnHealZone(g, e, k, dpos);
+                spawnHealZone(g, e, k, dpos);
                 k.r_t = 0;
                 k.r_dst = .none;
             }
@@ -248,17 +247,28 @@ fn castQ(ctx: kit_api.CastCtx) void {
     const e = ctx.e;
     const h = ctx.h;
     const a = ctx.spell.def;
-    const k = &h.kit.glint;
     const pos = g.w.get(e, .pos).?;
-    const u = g.w.get(e, .unit).?;
     const m = g.w.get(e, .mover).?;
     const d = ctx.cursor.sub(pos.p);
-    const dir = d.norm();
+    const dir = if (d.len() > 1e-3) d.norm() else Vec2.fromAngle(pos.face);
+    pos.face = dir.angle();
     var l = @min(d.len(), a.range);
     if (l < 80) l = @min(a.range, 220);
     while (l > 40 and !g.nav.walkable(pos.p.add(dir.mul(l)))) l -= 25;
     const end = pos.p.add(dir.mul(l));
-    if (l > 20) movement.dashTo(m, pos.p, end, 1900, 255);
+    if (l > 20) {
+        movement.dashTo(m, pos.p, end, 1900, ctx.slot);
+    } else {
+        onQImpact(g, e, h, a, ctx.dmg);
+    }
+}
+
+pub fn onQImpact(g: *Game, e: Entity, h: *comp.Hero, a: *const Ability, dmg: f32) void {
+    const u = g.w.get(e, .unit) orelse return;
+    if (!u.alive) return;
+    const pos = g.w.get(e, .pos).?;
+    const end = pos.p;
+    const k = &h.kit.glint;
 
     // Target selection priority: vital hero > low HP / nearest target within 260 of end.
     const candidates = effect.queryCircle(g, e, u.team, end, a.radius, .{ .include_structures = true });
@@ -271,7 +281,7 @@ fn castQ(ctx: kit_api.CastCtx) void {
         if (tu.kind == .hero) {
             score += 400;
             if (k.vital_dst.eql(cand) or (k.r_t > 0 and k.r_dst.eql(cand))) score += 800;
-        } else if (g.w.get(cand, .health).?.hp <= ctx.dmg) {
+        } else if (g.w.get(cand, .health).?.hp <= dmg) {
             score += 500;
         }
         if (score > best_score) {
@@ -280,12 +290,18 @@ fn castQ(ctx: kit_api.CastCtx) void {
         }
     }
     if (!best.isNone()) {
-        var final_dmg = ctx.dmg;
+        const bp = g.w.get(best, .pos).?.p;
+        const to_t = bp.sub(end);
+        if (to_t.len() > 1e-3) pos.face = to_t.angle();
+        var final_dmg = dmg;
         if (g.w.get(best, .unit).?.kind == .hero) {
             if (hitVitalCheck(g, e, h, best, true)) final_dmg *= 2.0;
         }
         g.hit(.{ .src = e, .dst = best, .amount = final_dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .glint_q });
         h.cd[0] *= (1.0 - tune.q_refund);
+        g.emit(.{ .kit = .{ .src = e, .tag = .glint_q, .p = end, .to = bp, .seg = 1 } });
+    } else {
+        g.emit(.{ .kit = .{ .src = e, .tag = .glint_q, .p = end, .to = end.add(Vec2.fromAngle(pos.face).mul(200)), .seg = 0 } });
     }
 }
 

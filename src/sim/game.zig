@@ -449,7 +449,7 @@ pub const Game = struct {
                 pos.prev = pos.p;
                 g.flash(pos.p, e, .blink);
                 h.blink_cd = 180.0 * 100.0 / (100.0 + items.blinkHaste(h));
-                o.* = .{};
+                if (o.kind == .move) o.* = .{};
                 movement.stop(g.w.get(e, .mover).?);
             },
             .recall => {

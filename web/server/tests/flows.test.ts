@@ -212,3 +212,32 @@ test("leaving a match for good frees the player", async () => {
   await a.call("enqueue", {});
   await a.call("dequeue", {});
 });
+
+test("feedback: accepts anonymous and signed-in submissions, validates input, and enforces rate limit", async () => {
+  const anon = await call(server.base, "feedback", {
+    category: "bug",
+    message: "第一行：主界面进入训练场\n第二行：帧率表现不错",
+    contact: "  tester@example.com  ",
+    context: "build#1 windows-x86_64 home",
+  });
+  assert.match(anon.id, /^[0-9a-f-]{36}$/);
+
+  const p = await server.player("FbUser");
+  const authed = await p.call("feedback", {
+    category: "balance",
+    message: "磐在 6 级前护盾数值偏高，建议微调",
+    contact: null,
+    context: "build#1 windows-x86_64 match:warden",
+  });
+  assert.match(authed.id, /^[0-9a-f-]{36}$/);
+
+  await assert.rejects(call(server.base, "feedback", { category: "idea", message: "太短", contact: null, context: "" }), /request feedback/);
+  const evil = { category: "feel", message: "bad\u0000msg", contact: null, context: "" };
+  assert.equal((await fetch(`${server.base}/v1/feedback`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(evil) })).status, 400);
+
+  const codes: string[] = [];
+  for (let i = 0; i < 6; i++) {
+    await call(server.base, "feedback", { category: "feel", message: "重复测试提交内容", contact: null, context: "spam" }).catch((e) => codes.push(e.error.code));
+  }
+  assert.ok(codes.includes("rate_limited"));
+});

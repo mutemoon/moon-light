@@ -65,6 +65,12 @@ export type ServerId = string;
 export type Heartbeat = { server: ServerId; host: string; port: number; workers: number; proto: string; rooms: number; capacity: number; draining: boolean };
 export type Outcome = { seat: number; left: boolean; kills: number; deaths: number; assists: number; cs: number };
 export type MatchReport = { server: ServerId; match: Id; winner: number | null; duration_s: number; outcomes: Array<Outcome> };
+export type FeedbackCategory = "bug" | "balance" | "feel" | "idea";
+export type FeedbackMessage = string;
+export type FeedbackContact = string;
+export type FeedbackContext = string;
+export type SubmitFeedback = { category: FeedbackCategory; message: FeedbackMessage; contact: FeedbackContact | null; context: FeedbackContext };
+export type FeedbackReceipt = { id: Id };
 export type Method = "GET" | "POST" | "DELETE";
 export type Auth = "none" | "session" | "verified" | "fleet";
 
@@ -122,6 +128,12 @@ export const schemas: Record<string, Schema> = {
   Heartbeat: ["obj", { server: ["ref", "ServerId"], host: ["str", 1, 255, "text"], port: ["int", 0, 65535], workers: ["int", 0, 255], proto: ["str", 16, 16, "text"], rooms: ["int", 0, 4294967295], capacity: ["int", 0, 4294967295], draining: ["bool"] }],
   Outcome: ["obj", { seat: ["int", 0, 255], left: ["bool"], kills: ["int", 0, 65535], deaths: ["int", 0, 65535], assists: ["int", 0, 65535], cs: ["int", 0, 65535] }],
   MatchReport: ["obj", { server: ["ref", "ServerId"], match: ["ref", "Id"], winner: ["opt", ["int", 0, 1]], duration_s: ["int", 0, 65535], outcomes: ["list", 10, ["ref", "Outcome"]] }],
+  FeedbackCategory: ["enum", ["bug", "balance", "feel", "idea"]],
+  FeedbackMessage: ["str", 4, 400, "multiline"],
+  FeedbackContact: ["str", 0, 80, "text"],
+  FeedbackContext: ["str", 0, 160, "text"],
+  SubmitFeedback: ["obj", { category: ["ref", "FeedbackCategory"], message: ["ref", "FeedbackMessage"], contact: ["opt", ["ref", "FeedbackContact"]], context: ["ref", "FeedbackContext"] }],
+  FeedbackReceipt: ["obj", { id: ["ref", "Id"] }],
   Method: ["enum", ["GET", "POST", "DELETE"]],
   Auth: ["enum", ["none", "session", "verified", "fleet"]],
 };
@@ -154,6 +166,7 @@ export const routes = {
   leaderboard: { method: "GET", path: "/v1/leaderboard", auth: "none", req: "Empty", res: "Leaderboard" },
   heartbeat: { method: "POST", path: "/v1/fleet/heartbeat", auth: "fleet", req: "Heartbeat", res: "Empty" },
   report: { method: "POST", path: "/v1/fleet/report", auth: "fleet", req: "MatchReport", res: "Empty" },
+  feedback: { method: "POST", path: "/v1/feedback", auth: "none", req: "SubmitFeedback", res: "FeedbackReceipt" },
 } as const satisfies Record<string, RouteInfo>;
 
 export interface Routes {
@@ -184,6 +197,7 @@ export interface Routes {
   leaderboard: { req: Empty; res: Leaderboard };
   heartbeat: { req: Heartbeat; res: Empty };
   report: { req: MatchReport; res: Empty };
+  feedback: { req: SubmitFeedback; res: FeedbackReceipt };
 }
 
 export const grantLayout = { bytes: 80, anySeat: 10, fields: [["match", 128], ["ident", 128], ["seat", 4], ["humans", 4], ["expires_ms", 64], ["key", 256], ["empty", 10]] } as const;

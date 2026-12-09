@@ -430,6 +430,12 @@ pub const road_hi = hex(0x565B58);
 pub const road_mid = hex(0x404644);
 pub const road_lo = hex(0x28312F);
 pub const mark = hex(0x757C79);
+// Highland sanctuary court: cool moonlit bluestone, darker than roads so heroes and structures pop.
+pub const court_lo = hex(0x1E262C);
+pub const court_mid = hex(0x313B42);
+pub const court_hi = hex(0x47525A);
+pub const court_trim = hex(0x69747A);
+pub const court_gold = hex(0x7B6845);
 pub const water_lo = hex(0x101E25);
 pub const water_hi = hex(0x22383E);
 pub const leaf_lo = hex(0x1E2B2A);

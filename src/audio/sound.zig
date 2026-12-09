@@ -306,6 +306,7 @@ pub const Sound = struct {
                 .pyre_ult => s.at(ear, .pyre_r, k.p),
                 .shard_q => s.at(ear, .shard_q, k.p),
                 .shard_r => s.at(ear, .shard_r, k.p),
+                .glint_q => {},
                 .glint_vital => s.at(ear, .glint_q, k.p),
                 .glint_parry => s.at(ear, .glint_w, k.p),
                 .glint_r, .glint_zone => s.at(ear, .glint_r, k.p),

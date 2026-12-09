@@ -568,6 +568,8 @@ pub fn build(b: *std.Build) void {
     core.dependOn(&run_proto_ts.step);
     core.dependOn(&net.step);
     core.dependOn(&gamed.step);
+    core.dependOn(&release.step);
+    core.dependOn(&run_vfx_check.step);
 
     const check = b.step("check", "Everything cheap: build + fast test + lint");
     check.dependOn(b.getInstallStep());

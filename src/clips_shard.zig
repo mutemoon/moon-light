@@ -61,14 +61,12 @@ pub const q3: Clip = .{ .hit = 0.18, .blend_in = 0.03, .blend_out = 0.18, .keys 
     .{ .t = 0.62, .e = .io, .p = stance },
 } };
 
-/// W 震鸣 (hit 0.25): sword lifted high then plunged upright into the stone to burst shockwave.
-pub const w: Clip = .{ .hit = 0.25, .blend_out = 0.20, .keys = &.{
-    .{ .t = 0, .p = stance },
-    .{ .t = 0.15, .e = .out, .p = .{ .hip = .{ 0, 0.02, 0 }, .spine = .{ 0.18, 0, 0 }, .chest = .{ 0.22, 0, 0 }, .head = .{ -0.20, 0, 0 }, .hand_r = .{ 0.20, 0.46, 0.10 }, .weapon = .{ 0.18, 0, 0 }, .hand_l = .{ 0.20, 0.42, -0.08 } } },
-    .{ .t = 0.18, .e = .io, .p = .{ .hip = .{ 0, 0.03, 0 }, .spine = .{ 0.20, 0, 0 }, .chest = .{ 0.24, 0, 0 }, .head = .{ -0.22, 0, 0 }, .hand_r = .{ 0.20, 0.48, 0.10 }, .weapon = .{ 0.22, 0, 0 }, .hand_l = .{ 0.20, 0.44, -0.08 } } },
-    .{ .t = 0.25, .e = .in, .p = .{ .hip = .{ 0.06, -0.22, 0 }, .spine = .{ -0.28, 0, 0 }, .chest = .{ -0.26, 0, 0 }, .head = .{ 0.26, 0, 0 }, .hand_r = .{ 0.38, -0.44, 0.06 }, .weapon = .{ 3.05, 0, 0 }, .hand_l = .{ 0.34, -0.42, -0.06 }, .foot_r = .{ -0.22, 0.10, 0.22 }, .foot_l = .{ 0.26, 0.10, -0.22 } } },
-    .{ .t = 0.38, .e = .out, .p = .{ .hip = .{ 0.05, -0.20, 0 }, .spine = .{ -0.24, 0, 0 }, .chest = .{ -0.22, 0, 0 }, .hand_r = .{ 0.36, -0.42, 0.06 }, .weapon = .{ 3.05, 0, 0 }, .hand_l = .{ 0.32, -0.40, -0.06 } } },
-    .{ .t = 0.64, .e = .io, .p = stance },
+/// W 震鸣 (hit 0, cast lock 0.25s): instant shockwave plunge into the stone, then 0.25s cast-lock hold and recovery.
+pub const w: Clip = .{ .hit = 0, .blend_in = 0.02, .blend_out = 0.18, .keys = &.{
+    .{ .t = 0, .p = .{ .hip = .{ 0.04, -0.14, 0 }, .spine = .{ -0.18, 0, 0 }, .chest = .{ -0.16, 0, 0 }, .head = .{ 0.18, 0, 0 }, .hand_r = .{ 0.34, -0.22, 0.08 }, .weapon = .{ 2.55, 0, 0 }, .hand_l = .{ 0.30, -0.20, -0.08 }, .fx = .{ 1.4, 0, 0 } } },
+    .{ .t = 0.06, .e = .out, .p = .{ .hip = .{ 0.06, -0.22, 0 }, .spine = .{ -0.28, 0, 0 }, .chest = .{ -0.26, 0, 0 }, .head = .{ 0.26, 0, 0 }, .hand_r = .{ 0.38, -0.44, 0.06 }, .weapon = .{ 3.05, 0, 0 }, .hand_l = .{ 0.34, -0.42, -0.06 }, .foot_r = .{ -0.22, 0.10, 0.22 }, .foot_l = .{ 0.26, 0.10, -0.22 }, .fx = .{ 1.5, 0, 0 } } },
+    .{ .t = 0.25, .e = .io, .p = .{ .hip = .{ 0.05, -0.18, 0 }, .spine = .{ -0.22, 0, 0 }, .chest = .{ -0.20, 0, 0 }, .head = .{ 0.20, 0, 0 }, .hand_r = .{ 0.34, -0.38, 0.06 }, .weapon = .{ 2.95, 0, 0 }, .hand_l = .{ 0.30, -0.36, -0.06 } } },
+    .{ .t = 0.48, .e = .io, .p = stance },
 } };
 
 /// E 釉步 (hit 0): instant shielded step dash with trailing blade.
