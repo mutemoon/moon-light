@@ -17,7 +17,7 @@ const PER_IP: Limit = { burst: 20, perMinute: 10 };
 const PER_EMAIL: Limit = { burst: 8, perMinute: 2 };
 const PER_MAILBOX: Limit = { burst: 3, perMinute: 0.2 };
 const TOKEN_LIFETIME_MS: Record<EmailPurpose, number> = { verify: 24 * 3600 * 1000, reset: 3600 * 1000 };
-const SUBJECT: Record<EmailPurpose, string> = { verify: "月境：验证邮箱", reset: "月境：重设密码" };
+const SUBJECT: Record<EmailPurpose, string> = { verify: "月光：验证邮箱", reset: "月光：重设密码" };
 const PAGE: Record<EmailPurpose, string> = { verify: "verify", reset: "reset" };
 
 const normalEmail = (email: string) => email.trim().toLowerCase();
@@ -68,7 +68,7 @@ export async function register({ env, ip }: Call, req: Register): Promise<void> 
   if (taken !== undefined) throw new DomainError("conflict");
   const known = env.db.select({ id: credentials.account_id }).from(credentials).where(eq(credentials.email, email)).get();
   if (known !== undefined) {
-    background(sendMail(env, { to: email, subject: "月境：这个邮箱已注册", text: `有人用你的邮箱注册月境，但它已经有账号了。忘记密码可以在 ${env.SITE_URL}/forgot 重设。` }));
+    background(sendMail(env, { to: email, subject: "月光：这个邮箱已注册", text: `有人用你的邮箱注册月光，但它已经有账号了。忘记密码可以在 ${env.SITE_URL}/forgot 重设。` }));
     return;
   }
   const id = uuidv7();

@@ -93,7 +93,7 @@ fn drawTopBar(su: *StudioUi, st: *StudioState) void {
 
     var x: f32 = bar.x + 10;
     const cy = bar.y + bar.h * 0.5;
-    su.u.label(x, cy, 13.5, .left, widgets.col_text, "月境 · 解剖雕刻台");
+    su.u.label(x, cy, 13.5, .left, widgets.col_text, "月光 · 解剖雕刻台");
     x += 126;
 
     // Left panel toggle

@@ -109,7 +109,7 @@ pub const App = struct {
             if (c.glfwInit() == 0) return error.GlfwInit;
             c.glfwWindowHint(c.GLFW_CLIENT_API, c.GLFW_NO_API);
             if (opt.hidden) c.glfwWindowHint(c.GLFW_VISIBLE, c.GLFW_FALSE);
-            const window = c.glfwCreateWindow(1280, 720, "月境", null, null) orelse return error.Window;
+            const window = c.glfwCreateWindow(1280, 720, "月光", null, null) orelse return error.Window;
             plat.handle = window;
             _ = c.glfwSetKeyCallback(window, @ptrCast(&onKey)); _ = c.glfwSetCursorEnterCallback(window, cursor_win.onChange);
             _ = c.glfwSetWindowFocusCallback(window, cursor_win.onChange); cursor_win.sync(window);

@@ -23,7 +23,7 @@ export function App() {
     <>
       <header className="bar">
         <a className="mark" {...link("/")}>
-          月境
+          月光
         </a>
         <nav>
           <a aria-current={path === "/record" ? "page" : undefined} {...link("/record")}>

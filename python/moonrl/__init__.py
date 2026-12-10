@@ -1,4 +1,4 @@
-"""Vectorised 月境 SOLO environment: many matches stepped in parallel by native worker threads.
+"""Vectorised 月光 SOLO environment: many matches stepped in parallel by native worker threads.
 
 Every buffer below is a numpy array the native side writes into directly (no copies). Agents of all matches are
 flattened into one batch axis (PufferLib style): row = env * agents_per_env + agent. See docs/rl.md.

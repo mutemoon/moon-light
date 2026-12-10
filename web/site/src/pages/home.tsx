@@ -9,7 +9,7 @@ export function Home() {
     <>
       <section className="cover">
         <div className="cover-text">
-          <h1>月境</h1>
+          <h1>月光</h1>
           <p className="lead">{hero.lore}</p>
           <p>五对五。一张对称的方图，三条路，两座月心。挨的打会变成你的弹药。</p>
           <p className="row">

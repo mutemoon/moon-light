@@ -443,7 +443,7 @@ pub fn drawSelectScreen(picker: *PickerState, u: *Ui, hovered: *?usize, scroll: 
     const rim = ui.rgba(style.ui.bark_hi, 1);
     const rim_lo = ui.rgba(style.ui.bark, 1);
     hovered.* = null;
-    u.shadowed(u.w / 2, 46 + u.safe_top, 40, .center, white, "月 境", .{});
+    u.shadowed(u.w / 2, 46 + u.safe_top, 40, .center, white, "月 光", .{});
     u.shadowed(u.w / 2, 84 + u.safe_top, 13, .center, dim, if (is_ios) "点技能看详情 · 点卡片出战" else "择一侠客，踏月应战 · 按定位或名称筛选全部 160 位英雄", .{});
     var picked: ?data.HeroKind = null;
     const card_y = 522 - u.safe_bottom * 0.7;

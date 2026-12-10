@@ -112,7 +112,7 @@ pub const State = struct {
         if (u.hover(.{ .x = 0, .y = bar_y, .w = u.w, .h = bar_h })) u.captured = true;
 
         const brand_r: Rect = .{ .x = 20 + u.safe_left, .y = bar_y, .w = 72, .h = bar_h };
-        u.label(brand_r.x + 36, bar_y + 24, 20, .center, acc, "月境");
+        u.label(brand_r.x + 36, bar_y + 24, 20, .center, acc, "月光");
         if (u.button(brand_r)) st.page = .home;
         u.hairline(.{ .x = brand_r.x + 80, .y = bar_y + 12, .w = 1, .h = 24 }, rim);
 
@@ -209,7 +209,7 @@ pub const State = struct {
         // Bottom-left visual anchor: title + hero count chip ONLY (zero verbose subtitles).
         const bx = 42 + u.safe_left;
         const by = u.h - 118 - u.safe_bottom;
-        u.shadowed(bx, by, 54, .left, white, "月 境", .{});
+        u.shadowed(bx, by, 54, .left, white, "月 光", .{});
         u.hairline(.{ .x = bx + 2, .y = by + 34, .w = 48, .h = 2 }, acc);
         const chip_r: Rect = .{ .x = bx, .y = by + 48, .w = 104, .h = 30 };
         u.slate(chip_r, 5, ui.rgba(style.ui.obs_bg, 0.86), rim, if (u.hover(chip_r)) 0.85 else 0.1);

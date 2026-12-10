@@ -96,8 +96,8 @@ jobs:
         with:
           name: client-macos
           path: |
-            zig-out/月境.zip
-            zig-out/月境.app
+            zig-out/月光.zip
+            zig-out/月光.app
 
   ios:
     if: ${{ !inputs.deploy_server_only }}
@@ -172,7 +172,7 @@ jobs:
 
           if [ -n "$RELEASE_KEY" ]; then
             printf '%s' "$RELEASE_KEY" > /tmp/release.key
-            zig build release -- pack dl/client-macos/月境.app macos-aarch64 "$build" /tmp/release.key "$out"
+            zig build release -- pack dl/client-macos/月光.app macos-aarch64 "$build" /tmp/release.key "$out"
             zig build release -- pack dl/client-windows/moon-light windows-x86_64 "$build" /tmp/release.key "$out"
             rm -f /tmp/release.key
             $ssh_opt "$host" 'mkdir -p /var/www/moba/update/f /var/www/moba/download && ls -1 /var/www/moba/update/f' | sort > /tmp/remote-f.txt
@@ -187,7 +187,7 @@ jobs:
             echo "::warning::RELEASE_KEY secret is not set; skipping signed auto-update manifests"
           fi
 
-          upload dl/client-macos/月境.zip /var/www/moba/download/moon-light-mac.zip.new &
+          upload dl/client-macos/月光.zip /var/www/moba/download/moon-light-mac.zip.new &
           p1=$!
           upload dl/client-windows/moon-light-windows.zip /var/www/moba/download/moon-light-windows.zip.new &
           p2=$!

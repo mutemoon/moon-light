@@ -65,7 +65,7 @@ pub fn updateGate(u: *Ui, up: *update_mod.Updater) void {
             u.label(x, r.y + 60, 20, .center, white, "更新没有成功");
             u.label(x, r.y + 104, 14, .center, dim, switch (up.problem.load(.acquire)) {
                 .read_only => "没有写权限。把游戏移到别的文件夹再打开",
-                .translocated => "先把月境拖进“应用程序”文件夹再打开",
+                .translocated => "先把月光拖进“应用程序”文件夹再打开",
                 .network => "网络断了。关掉游戏重新打开，会接着下载",
                 else => "更新包不完整或来源不对。稍后重新打开，或找朋友要新包",
             });
@@ -87,7 +87,7 @@ pub fn forgeGate(u: *Ui, done: f32, failed: bool) void {
     u.captured = true;
     u.rect(.{ .x = 0, .y = 0, .w = u.w, .h = u.h }, ui.rgba(style.ink, 1));
     const x = u.w / 2;
-    u.label(x, u.h / 2 - 96, 40, .center, white, "月 境");
+    u.label(x, u.h / 2 - 96, 40, .center, white, "月 光");
     if (failed) {
         u.label(x, u.h / 2, 16, .center, bad, "没能把世界捏出来：内存可能不够，关掉别的程序再打开");
         return;

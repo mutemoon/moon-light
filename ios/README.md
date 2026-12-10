@@ -1,4 +1,4 @@
-# 月境 iOS 宿主工程
+# 月光 iOS 宿主工程
 
 ## 环境要求（macOS）
 - Xcode 15+（含 iOS SDK）

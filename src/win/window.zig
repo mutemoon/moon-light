@@ -140,7 +140,7 @@ pub fn alert(e: anyerror) void {
     const s = std.fmt.bufPrint(&utf8, "{s}\n\n{s}", .{ why, @errorName(e) }) catch why;
     const n = std.unicode.utf8ToUtf16Le(&text, s) catch return;
     text[n] = 0;
-    _ = MessageBoxW(null, &text, W("月境"), 0x10);
+    _ = MessageBoxW(null, &text, W("月光"), 0x10);
 }
 
 fn key(vk: usize, action: c_int) void {

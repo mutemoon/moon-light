@@ -22,7 +22,7 @@ const wrapped = (text: string) => base64(text).replace(new RegExp(`.{${LINE}}`, 
 export function compose(from: string, mail: Mail, date: Date): string {
   if (/[\r\n<>]/.test(mail.to)) throw new Error("address");
   return [
-    `From: =?utf-8?B?${base64("月境")}?= <${from}>`,
+    `From: =?utf-8?B?${base64("月光")}?= <${from}>`,
     `To: <${mail.to}>`,
     `Subject: =?utf-8?B?${base64(mail.subject)}?=`,
     `Date: ${date.toUTCString().replace("GMT", "+0000")}`,

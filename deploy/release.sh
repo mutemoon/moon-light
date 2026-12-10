@@ -14,11 +14,11 @@ deploy/win.sh
 deploy/ios.sh
 out=zig-out/update
 mkdir -p $out
-zig build release -- pack zig-out/月境.app macos-aarch64 "$build" "$key" $out
+zig build release -- pack zig-out/月光.app macos-aarch64 "$build" "$key" $out
 zig build release -- pack zig-out/moon-light windows-x86_64 "$build" "$key" $out
 # Contents first, lists last, so that nobody sees a list whose files are missing.
 rsync -a --ignore-existing $out/f/ "$host:/var/www/moba/update/f/"
-rsync -a zig-out/月境.zip "$host:/var/www/moba/download/moon-light-mac.zip.new"
+rsync -a zig-out/月光.zip "$host:/var/www/moba/download/moon-light-mac.zip.new"
 rsync -a zig-out/moon-light-windows.zip "$host:/var/www/moba/download/moon-light-windows.zip.new"
 rsync -a zig-out/moon-light-ios.ipa "$host:/var/www/moba/download/moon-light-ios.ipa.new"
 scp -q $out/macos-aarch64.json $out/macos-aarch64.json.sig $out/windows-x86_64.json $out/windows-x86_64.json.sig "$host:/var/www/moba/"

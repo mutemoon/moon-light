@@ -1,4 +1,4 @@
-"""Compact Entity-Attention + GRU + Autoregressive Pointer policy (PolicyV2) for 月境."""
+"""Compact Entity-Attention + GRU + Autoregressive Pointer policy (PolicyV2) for 月光."""
 
 from __future__ import annotations
 
