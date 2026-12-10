@@ -78,6 +78,7 @@
     .skills = .{
         // Q: 死亡之手 (Death's Hand) — crimson-rose outstretched hand charge -> 5 ink-rimmed jagged crimson lightning bolts with hot core + dark smoke
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .fwd = 0.50, .up = 0.10, .r = 0.42, .dur = 0.25, .pal = .rose, .k = 1.40, .a = 0.90 },
                 .{ .what = .emit, .pt = .chest, .fwd = 0.50, .up = 0.10, .pk = .smoke, .count = 4, .jitter = 0.12, .speed = .{ 0.6, 1.4 }, .s0 = 0.18, .s1 = 0.34, .add = 0, .tex = "soul_smoke", .col = .d, .col2 = .a, .k = 0.85, .a = 0.72, .ramp = .smoke },
@@ -102,6 +103,7 @@
         },
         // W: 帝国视界 (Vision of Empire) — 1.5s dark-ink outer ring + crimson swirl & raised demon eye dome -> crimson star flare + dark smoke blast -> 2s overhead upright twin golden eyes
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .fwd = 0.50, .up = 0.10, .r = 0.36, .dur = 0.22, .col = .a, .k = 1.30, .a = 0.86 },
             },
@@ -124,6 +126,7 @@
         },
         // E: 永动 (Nevermove) — sleek forward dark-crimson claw wave (widens with shadow on return) -> crimson-dark root snare + E2 pull tether
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .fwd = 0.50, .up = 0.10, .r = 0.38, .dur = 0.22, .col = .a, .k = 1.30, .a = 0.85 },
             },
@@ -133,8 +136,7 @@
                 .{ .tex = "nevermove_claw", .shell_kind = .flat_quad, .r = 1.55, .h = 0.88, .spin = 0, .ink = true, .toon = true, .distort = true, .col = .a, .pal2 = .shadow, .k = 1.65, .a = 0.98, .trail_strip = false, .emit_pk = .smoke, .emit_tex = "soul_smoke" },
             },
             .area = .{
-                .{ .what = .shock, .r = 0.0, .r_mul = 0.95, .dur = 0.24, .col = .a, .col2 = .d, .k = 1.25, .a = 0.82, .shake = 0.22 },
-                .{ .what = .sprite, .pt = .ground, .up = 0.85, .r = 0.95, .s0 = 0.65, .s1 = 1.15, .dur = 0.20, .tex = "empire_flare", .col = .a, .col2 = .d, .k = 1.40, .a = 0.92, .toon = true, .ramp = .bloom },
+                .{ .what = .sprite, .pt = .ground, .up = 0.85, .r = 0.95, .s0 = 0.65, .s1 = 1.15, .dur = 0.20, .tex = "empire_flare", .col = .a, .col2 = .d, .k = 1.40, .a = 0.92, .toon = true, .ramp = .bloom, .shake = 0.22 },
                 .{ .what = .stamp, .dk = .disc, .r = 0.96, .dur = 1.00, .col = .d, .a = 0.72, .add = 0, .height = 0.05 },
                 .{ .what = .stamp, .at = 0.02, .r = 0.98, .dur = 1.00, .erode = 0.25, .tex = "nevermove_snare", .col = .a, .col2 = .d, .k = 0.95, .a = 0.84, .toon = true, .ramp = .mark },
                 .{ .what = .shell, .at = 0.01, .shell_kind = .ring_band, .pt = .ground, .up = 0.30, .r = 0.78, .h = 0.55, .dur = 0.36, .s0 = 1.05, .tilt = 0.35, .tex = "nevermove_claw", .ink = true, .toon = true, .col = .a, .col2 = .d, .k = 1.35, .a = 0.92, .ramp = .strike },
@@ -148,6 +150,7 @@
         },
         // R: 恶魔升华 (Demonic Ascension) — wide dark-feathered wings + dark smoky aura + drain tethers -> Demonflare expanding blood-crimson & pitch-black nova
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .stamp, .dk = .disc, .r = 2.6, .dur = 0.45, .col = .d, .a = 0.78, .add = 0, .height = 0.05 },
                 .{ .what = .stamp, .at = 0.02, .r = 2.4, .dur = 0.45, .tex = "demonflare_ring", .col = .a, .col2 = .d, .k = 1.25, .a = 0.88, .toon = true, .ramp = .strike },

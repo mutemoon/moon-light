@@ -72,6 +72,7 @@
     .skills = .{
         // Q: 时间卷曲器 (Timewinder) — cyan gear-disc -> 1.5s airy aqua-to-violet slow field -> gold-lightning-tethered snap-back & catch
         .{
+            .shape = .line, .variant_shapes = .{ .{ .variant = 0, .shape = .circle } },
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.56, .dur = 0.22, .tex = "time_winder", .pal = .ice, .pal2 = .sky, .a = 0.88, .k = 1.16, .spin = 6.0, .toon = true },
             },
@@ -100,6 +101,7 @@
         },
         // W: 时光交错 (Parallel Convergence) — faint green prep ring + clone orb lob -> coral-rose warning rim & smooth dome convergence -> crisp hex-circuit stun burst
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.54, .dur = 0.26, .tex = "chrono_rim", .pal = .ice, .pal2 = .sky, .a = 0.84, .k = 1.14, .spin = 3.5, .toon = true },
                 .{ .what = .emit, .at = 0.03, .pk = .spark, .pt = .grip, .count = 8, .speed = .{ 1.8, 4.0 }, .s0 = 0.16, .s1 = 0.05, .tex = "chrono_sparks", .pal = .ice, .pal2 = .sky, .a = 0.80 },
@@ -132,6 +134,7 @@
         },
         // E: 相位俯冲 (Phase Dive) — cyan dash wake & mist -> glowing weapon -> cyan blink origin star & afterimage -> target crescent slash & flat square shards
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .shell, .at = 0.02, .shell_kind = .beam, .pt = .chest, .r = 0.42, .h = 1.85, .dur = 0.24, .tex = "phase_dive", .mask = "chrono_mask", .distort = true, .ink = true, .toon = true, .col = .a, .pal2 = .ice, .a = 0.80, .k = 1.16, .ramp = .strike },
                 .{ .what = .emit, .at = 0.03, .pk = .spark, .pt = .chest, .count = 8, .speed = .{ 2.0, 4.6 }, .s0 = 0.16, .s1 = 0.05, .tex = "chrono_sparks", .pal = .ice, .col2 = .a, .a = 0.82 },
@@ -157,6 +160,7 @@
         },
         // R: 时空断裂 (Chronobreak) — cyan rewind flash -> spaced cyan afterimage trail along path -> crisp mint-cyan ring & dark-indigo triangle sigil + translucent cyan column
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .shell, .at = 0.01, .shell_kind = .ring_band, .pt = .chest, .r = 1.55, .h = 0.48, .tilt = 0.22, .dur = 0.26, .tex = "chrono_rim", .ink = true, .toon = true, .pal = .ice, .col2 = .a, .k = 1.18, .a = 0.86, .spin = -4.2 },
                 .{ .what = .halo, .pt = .chest, .r = 1.15, .dur = 0.24, .pal = .ice, .k = 1.20 },

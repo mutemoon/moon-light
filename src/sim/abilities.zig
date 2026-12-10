@@ -72,15 +72,13 @@ pub fn cast(g: *Game, e: Entity, slot: u8, cursor: Vec2) void {
     h.cd[slot] = a.cooldown(sp.rank, st);
     h.cd_max[slot] = h.cd[slot];
     h.recall = 0;
-    kits.onAbilityCast(g, e, h, slot);
-    items.onCast(h, slot);
-    if (a.kind != .self_buff) pos.face = cursor.sub(pos.p).norm().angle();
+    if (a.kind != .self_buff and cursor.sub(pos.p).len() > 1e-3) {
+        pos.face = cursor.sub(pos.p).angle();
+    }
     g.w.get(e, .attack).?.windup = 0;
-    const windup = kits.castWindup(h, slot) orelse a.windup;
-    const cv = kits.castVariant(h, slot);
     h.cast = .{
         .slot = slot,
-        .t = windup,
+        .t = a.windup,
         .at = cursor,
         .owner_kind = sp.owner_kind,
         .origin_slot = sp.origin_slot,
@@ -88,8 +86,14 @@ pub fn cast(g: *Game, e: Entity, slot: u8, cursor: Vec2) void {
         .is_override = sp.is_override,
         .convert_ad_to_ap = sp.convert_ad_to_ap,
         .form = h.spell.form,
-        .cast_variant = cv,
+        .cast_variant = 0,
     };
+    kits.onAbilityCast(g, e, h, slot);
+    items.onCast(h, slot);
+    const windup = kits.castWindup(h, slot) orelse a.windup;
+    const cv = kits.castVariant(h, slot);
+    h.cast.t = windup;
+    h.cast.cast_variant = cv;
     h.cast_lock = windup + a.recover;
     g.emit(.{ .cast = .{ .src = e, .slot = slot, .p = pos.p, .dir = pos.face, .a = a, .variant = cv } });
     if (windup <= 0) resolve(g, e);

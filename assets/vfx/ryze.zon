@@ -66,6 +66,7 @@
         // Q: Overload — bright cyan-white arcane orb + smooth streak trail + trailing rune glyphs + dark-ink contrast hit burst
         // (.field slot 0 serves R's destination swirling orb beacon)
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.40, .dur = 0.22, .tex = "overload_core", .col = .b, .col2 = .a, .k = 1.22, .a = 0.88, .toon = true },
                 .{ .what = .flash, .pt = .grip, .r = 0.36, .dur = 0.18, .col = .c, .k = 1.25, .a = 0.80 },
@@ -86,6 +87,7 @@
         },
         // W: Rune Prison — clean hollow electric-blue ground ring + translucent dome flash + persistent upright rune cage & floating halo crown
         .{
+            .shape = .single,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.32, .dur = 0.18, .tex = "overload_core", .col = .b, .col2 = .a, .k = 1.15, .a = 0.82, .toon = true },
                 .{ .what = .flash, .pt = .grip, .r = 0.34, .dur = 0.14, .col = .b, .k = 1.15, .a = 0.74 },
@@ -100,6 +102,7 @@
         },
         // E: Spell Flux — fast homing orb + hollow expanding wispy spread ring & shadow wisps + tight crackling ground debuff
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.30, .dur = 0.18, .tex = "overload_core", .col = .b, .col2 = .a, .k = 1.15, .a = 0.82, .toon = true },
                 .{ .what = .flash, .pt = .grip, .r = 0.32, .dur = 0.14, .col = .b, .k = 1.15, .a = 0.74 },
@@ -118,6 +121,7 @@
         },
         // R: Realm Warp — dark-void swirling origin portal with 4 rim runes, crisp cyan-white ally beams, & clean landing dissipation
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.55, .dur = 0.22, .col = .b, .k = 1.22, .a = 0.85 },
                 .{ .what = .sprite, .pt = .grip, .r = 0.58, .dur = 0.26, .tex = "overload_core", .col = .b, .col2 = .a, .k = 1.18, .a = 0.84, .toon = true },

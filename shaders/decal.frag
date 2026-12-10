@@ -124,11 +124,12 @@ void main() {
         float aa_r = max(px * 1.6, 0.008);
         float in_r = smoothstep(1.0, 1.0 - aa_r, r) * smoothstep(r_in - aa_r, r_in, r);
         float aa_a = max(px / max(r, 0.15), 0.015);
-        float in_a = smoothstep(v_shape.z + aa_a, v_shape.z - aa_a, abs(ang));
+        float full_ring = step(3.12, v_shape.z);
+        float in_a = mix(smoothstep(v_shape.z + aa_a, v_shape.z - aa_a, abs(ang)), 1.0, full_ring);
         float mask = in_r * in_a;
         float bw = clamp(0.06 / max(v_half.x, 0.5), 0.012, 0.06);
         float b_rad = max(smoothstep(bw + aa_r, bw * 0.25, abs(r - 1.0 + bw * 0.5)), smoothstep(bw + aa_r, bw * 0.25, abs(r - r_in - bw * 0.5)));
-        float b_cap = smoothstep(bw / max(r, 0.2) + aa_a, bw * 0.25 / max(r, 0.2), abs(abs(ang) - v_shape.z));
+        float b_cap = smoothstep(bw / max(r, 0.2) + aa_a, bw * 0.25 / max(r, 0.2), abs(abs(ang) - v_shape.z)) * (1.0 - full_ring);
         float border = max(b_rad, b_cap) * mask;
         float fill_r = mix(r_in, 1.0, clamp(t, 0.0, 1.0));
         float fill_b = smoothstep(fill_r + aa_r * 1.5, fill_r - aa_r * 1.5, r) * mask;
@@ -144,34 +145,60 @@ void main() {
         float lead = smoothstep(0.10, 0.0, abs(cw - frac) * TAU * max(r, 0.2)) * smoothstep(1.0, 0.95, r);
         a = max(in_pie * (0.38 + 0.34 * r), max(rim * 0.85, max(hand * 1.15, lead * 0.72))) * step(0.001, frac);
         hot = max(hand * 0.9, max(rim * 0.35, lead * 0.45)) * step(0.001, frac);
-    } else if (kind == 16) {  // Darkin trapezoid/rectangle: param = near_half_w / far_half_w, seed = +-sweet_x in v_uv.x
+    } else if (kind == 16) {  // Darkin trapezoid/rectangle: param = near_half_w / far_half_w, seed = +-sweet_x in v_uv.x (0 = closed W cage)
         float u = v_uv.x * 0.5 + 0.5;
         float wn = clamp(v_shape.z, 0.12, 1.0);
-        float hw = mix(wn, 1.0, u) * 0.88;
-        float sw_x = abs(seed);
-        float dy = (abs(v_uv.y) - hw) * v_half.y;
-        float dx0 = ((seed < 0.0 ? sw_x : -1.0) - v_uv.x) * v_half.x;
-        float dx1 = (v_uv.x - 0.95) * v_half.x;
-        float d_in = max(dy, max(dx0, dx1));
         float aa = max(length(fwidth(v_uv * v_half)) * 0.75, 0.02);
-        float mask = smoothstep(aa, -aa, d_in);
-        float flare = max(max(0.0, 1.0 - abs(u - 0.93) / 0.09) * 0.18, max(0.0, 1.0 - abs(v_uv.x - sw_x) / 0.10) * 0.12);
-        float d_horn = max(dy - flare * v_half.y, max(dx0, (v_uv.x - 1.0) * v_half.x));
-        float horn = smoothstep(aa, -aa, d_horn) * step(0.0, dy);
-        float bw = seed < 0.0 ? 0.095 : 0.085;
-        float rim = smoothstep(-bw - aa, -bw * 0.25, d_in) * mask;
         float n = fbm(vec2(v_uv.x * 3.5 - time * 2.2, v_uv.y * 3.5 + abs(seed) * 7.0));
-        if (seed < 0.0) {
-            float prog = smoothstep(-1.0, mix(sw_x, 0.95, clamp(t, 0.0, 1.0)) + 0.04, v_uv.x);
-            float fill_v = (0.28 + 0.34 * clamp(t, 0.0, 1.0)) * (0.72 + 0.42 * n) * (0.55 + 0.45 * (1.0 - prog));
-            a = max(mask * fill_v, rim * 0.92);
-            hot = rim * (0.30 + 0.32 * clamp(t, 0.0, 1.0)) + mask * clamp(t, 0.0, 1.0) * 0.16;
+        if (abs(seed) < 0.01) {
+            float hw = mix(wn, 1.0, u) * 0.84;
+            float dx0 = (-0.88 - v_uv.x) * v_half.x;
+            float dx1 = (v_uv.x - 0.88) * v_half.x;
+            float dy = (abs(v_uv.y) - hw) * v_half.y;
+            float d_in = max(dy, max(dx0, dx1));
+            float mask = smoothstep(aa, -aa, d_in);
+            float bw = 0.095;
+            float rim = smoothstep(-bw - aa, -bw * 0.25, d_in) * mask;
+            float far_horn = max(0.0, 1.0 - abs(u - 0.90) / 0.10) * 0.16;
+            float near_barb = max(0.0, 1.0 - abs(u - 0.10) / 0.08) * 0.11;
+            float side_spike = max(0.0, 1.0 - abs(u - 0.50) / 0.07) * 0.06;
+            float flare = max(far_horn, max(near_barb, side_spike));
+            float d_horn = max(dy - flare * v_half.y, max((-0.96 - v_uv.x) * v_half.x, (v_uv.x - 0.96) * v_half.x));
+            float horn = smoothstep(aa, -aa, d_horn) * step(0.0, dy);
+            float prog = clamp(t, 0.0, 1.0);
+            float scale = mix(1.0, 0.22, prog);
+            float su = clamp((v_uv.x / scale) * 0.5 + 0.5, 0.0, 1.0);
+            float shw = mix(wn, 1.0, su) * 0.84 * scale;
+            float d_wave = max((abs(v_uv.y) - shw) * v_half.y, max((-0.88 * scale - v_uv.x) * v_half.x, (v_uv.x - 0.88 * scale) * v_half.x));
+            float wave = smoothstep(0.08, 0.01, abs(d_wave)) * mask * (0.45 + 0.45 * prog);
+            float border = max(rim, horn * 0.92);
+            a = max(mask * (0.14 + 0.14 * n) * (0.75 + 0.25 * prog), max(border * 0.94, wave));
+            hot = border * (0.24 + 0.28 * prog) + wave * (0.35 + 0.35 * prog);
         } else {
-            float near_open = smoothstep(-0.98, -0.55, v_uv.x);
-            float div_l = sw_x > 0.01 ? smoothstep(0.055, 0.012, abs(v_uv.x - sw_x) * v_half.x) * mask : 0.0;
-            float border = max(rim * mix(0.25, 1.0, near_open), max(horn * 0.90, div_l * 0.85));
-            a = max(mask * (0.16 + 0.14 * n) * near_open * (0.75 + 0.25 * clamp(t, 0.0, 1.0)), border);
-            hot = border * (0.22 + 0.24 * clamp(t, 0.0, 1.0));
+            float hw = mix(wn, 1.0, u) * 0.88;
+            float sw_x = abs(seed);
+            float dy = (abs(v_uv.y) - hw) * v_half.y;
+            float dx0 = ((seed < 0.0 ? sw_x : -1.0) - v_uv.x) * v_half.x;
+            float dx1 = (v_uv.x - 0.95) * v_half.x;
+            float d_in = max(dy, max(dx0, dx1));
+            float mask = smoothstep(aa, -aa, d_in);
+            float flare = max(max(0.0, 1.0 - abs(u - 0.93) / 0.09) * 0.18, max(0.0, 1.0 - abs(v_uv.x - sw_x) / 0.10) * 0.12);
+            float d_horn = max(dy - flare * v_half.y, max(dx0, (v_uv.x - 1.0) * v_half.x));
+            float horn = smoothstep(aa, -aa, d_horn) * step(0.0, dy);
+            float bw = seed < 0.0 ? 0.095 : 0.085;
+            float rim = smoothstep(-bw - aa, -bw * 0.25, d_in) * mask;
+            if (seed < 0.0) {
+                float prog = smoothstep(-1.0, mix(sw_x, 0.95, clamp(t, 0.0, 1.0)) + 0.04, v_uv.x);
+                float fill_v = (0.28 + 0.34 * clamp(t, 0.0, 1.0)) * (0.72 + 0.42 * n) * (0.55 + 0.45 * (1.0 - prog));
+                a = max(mask * fill_v, rim * 0.92);
+                hot = rim * (0.30 + 0.32 * clamp(t, 0.0, 1.0)) + mask * clamp(t, 0.0, 1.0) * 0.16;
+            } else {
+                float near_open = smoothstep(-0.98, -0.55, v_uv.x);
+                float div_l = sw_x > 0.01 ? smoothstep(0.055, 0.012, abs(v_uv.x - sw_x) * v_half.x) * mask : 0.0;
+                float border = max(rim * mix(0.25, 1.0, near_open), max(horn * 0.90, div_l * 0.85));
+                a = max(mask * (0.16 + 0.14 * n) * near_open * (0.75 + 0.25 * clamp(t, 0.0, 1.0)), border);
+                hot = border * (0.22 + 0.24 * clamp(t, 0.0, 1.0));
+            }
         }
     } else if (kind == 17) {  // Darkin barbed ring/cage: param = r_in / r_out (0..0.92), seed = +-barbs
         float r_in = clamp(v_shape.z, 0.0, 0.92);
@@ -198,6 +225,33 @@ void main() {
             float wave = smoothstep(0.045, 0.0, abs(r - r_base * (1.0 - clamp(t, 0.0, 1.0)))) * in_out * 0.42;
             a = max(max(ring_fill, wave), max(rim_out * 0.96, rim_in * 0.80));
             hot = max(rim_out, rim_in) * 0.28 + wave * 0.25;
+        }
+    } else if (kind == 18) {  // vital / mark crest: seed >= 0 Fiora crescent chevron, seed < 0 Irelia 4-pointed diamond crest
+        float aa = max(px * 1.6, 0.008);
+        if (seed >= 0.0) {
+            float ha = clamp(v_shape.z, 0.25, 1.25);
+            float aa_a = max(px / max(r, 0.15), 0.015);
+            float u_a = abs(ang) / ha;
+            float r_out = 0.78 + 0.20 * pow(max(0.0, 1.0 - u_a), 1.4);
+            float r_in = 0.63 + 0.15 * pow(min(u_a, 1.0), 1.8);
+            float in_ang = smoothstep(ha + aa_a, ha - aa_a, abs(ang));
+            float body = smoothstep(r_out + aa, r_out - aa, r) * smoothstep(r_in - aa, r_in + aa, r) * in_ang;
+            float bevel = smoothstep(0.032 + aa, 0.006, abs(r - r_out)) * smoothstep(r_in - aa, r_in + aa, r) * in_ang;
+            float base_ring = seed > 0.5 ? smoothstep(0.022 + aa, 0.005, abs(r - 0.68)) * 0.55 : 0.0;
+            float pulse = 0.88 + 0.12 * sin(time * 5.5 + seed * 3.0);
+            a = max(base_ring, max(body * (0.78 + 0.16 * pulse), bevel * 0.98));
+            hot = max(body * (0.45 + 0.35 * max(0.0, 1.0 - u_a)) * pulse, bevel * 0.35);
+        } else {
+            float sec = TAU / 4.0;
+            float la = abs(mod(ang + sec * 0.5, sec) - sec * 0.5);
+            float tip_u = max(0.0, 1.0 - la / (sec * 0.36));
+            float r_out = 0.70 + 0.28 * pow(tip_u, 1.5);
+            float r_in = 0.54;
+            float crest = smoothstep(r_out + aa, r_out - aa, r) * smoothstep(r_in - aa, r_in + aa, r);
+            float bevel = smoothstep(0.030 + aa, 0.006, abs(r - r_out)) * smoothstep(r_in - aa, r_in + aa, r);
+            float core_ring = smoothstep(0.036 + aa, 0.006, abs(r - r_in));
+            a = max(core_ring * 0.92, max(crest * 0.72, bevel * 0.98));
+            hot = max(core_ring * 0.45, bevel * 0.55) + crest * (0.30 + 0.40 * tip_u);
         }
     } else {                  // energy trail along +x, head at x=1; timed trails (t>0) shrink from tail to tip
         float n = fbm(vec2(v_uv.x * 4.0 - time * 7.0, v_uv.y * 2.0 + seed));

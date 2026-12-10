@@ -77,6 +77,7 @@
     .skills = .{
         // Q: Cull the Meek — 360° pale sage-cream circular blade sweep (red when empowered) + deep crimson blood splash + heal flecks
         .{
+            .shape = .spin,
             .cast = .{
                 .{ .when_variant = 0, .what = .sprite, .pt = .grip, .r = 0.42, .dur = 0.12, .tex = "cull_cleave", .pal = .mist, .pal2 = .moon, .k = 0.95, .a = 0.52 },
                 .{ .when_variant = 1, .what = .sprite, .pt = .grip, .r = 0.50, .dur = 0.12, .tex = "cull_cleave", .pal = .blood, .pal2 = .sand, .k = 1.05, .a = 0.68 },
@@ -99,6 +100,7 @@
         },
         // W: Ruthless Predator — windup=0 prime leaves .release empty; clean twin/triple crescent slashes fire in .area
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .emit, .pt = .chest, .pk = .spark, .count = 8, .jitter = 0.45, .speed = .{ 0.5, 1.4 }, .up_vel = 2.6, .s0 = 0.22, .s1 = 0.08, .life = .{ 0.20, 0.36 }, .tex = "predator_wisp", .pal = .aqua, .pal2 = .sprout, .k = 1.10, .a = 0.86 },
             },
@@ -120,6 +122,7 @@
         },
         // E: Slice and Dice — sleek translucent desert-wind dash streaks + deep crimson blood splash on hit
         .{
+            .shape = .rect,
             .cast = .{},
             .release = .{
                 // Normal E1/E2 (0): slender pale desert-wind streak wake
@@ -137,6 +140,7 @@
         },
         // R: Dominus — roar swell windup, tight emerald-aqua + gold surge, sustained pale dusty sandstorm + dark shadow orbs
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .emit, .pt = .chest, .pk = .spark, .count = 8, .jitter = 0.45, .speed = .{ 0.6, 1.5 }, .up_vel = 2.2, .s0 = 0.20, .s1 = 0.08, .life = .{ 0.22, 0.36 }, .tex = "predator_wisp", .pal = .aqua, .pal2 = .sprout, .k = 1.08, .a = 0.72 },
                 .{ .what = .light, .pt = .chest, .r = 3.5, .dur = 0.25, .pal = .aqua, .k = 1.00 },

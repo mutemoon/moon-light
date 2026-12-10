@@ -19,7 +19,7 @@ const dir3 = vfx.dir3;
 const k3 = vfx.k3;
 const m3 = vfx.m3;
 const pi = std.math.pi;
-const hue = style.hue[@intFromEnum(data.HeroKind.darius)];
+const hue = style.hue[@backingInt(data.HeroKind.darius)];
 const T = vfx.vt.darius;
 const tx = vfx.tex;
 const swing_tex = tx(T, .swing, .{});
@@ -47,20 +47,21 @@ pub fn release(v: *Vfx, g: *game.Game, c: anytype) void {
         .darius_q => {
             const outer = mm(c.a.radius);
             const inner = mm(data.darius.q_inner_r);
-            v.mark(.{ .p = p, .r = outer * 0.96, .ry = 0, .dur = 0.75, .col = style.ink, .a = 0.44, .kind = .swirl, .rot = c.dir, .add = 0 });
+            v.mark(.{ .p = p, .r = outer, .ry = outer, .dur = 0.55, .col = style.ink, .a = 0.52, .kind = .arc_band, .rot = c.dir, .param = pi, .seed = inner / outer, .add = 0, .height = 0.05 });
+            v.mark(.{ .p = p, .r = outer, .ry = outer, .dur = 0.34, .col = m3(style.vfx_pal.crimson, style.vfx_pal.blood, 0.4), .a = 0.92, .kind = .arc_band, .rot = c.dir, .param = pi, .seed = inner / outer, .add = 1, .height = 0.07 });
+            v.shell(.{ .kind = .blade, .c = at(p, 0.85), .r = outer, .h = 0.42, .dir = c.dir, .half = pi * 0.85, .dur = 0.28, .col = k3(style.vfx_pal.crimson, 1.35), .col2 = style.vfx_pal.blood, .a = 0.90, .tex = tx(T, .spin, .{ .erode = 0.45, .flow = -2 }), .ink = true, .rim = 1.2 });
             v.shock(p, outer, 0.36, hue);
             v.arc(p, outer, c.dir, pi * 0.95, 0.28, k3(hue, 1.5), 0.85, 0.85);
-            v.arc(p, inner, c.dir, pi * 0.85, 0.20, style.slate, 0.40, 0.35);
-            v.stamp(p, outer * 1.02, outer * 1.02, c.dir, tx(T, .spin, .{}), 0.45, k3(hue, 1.05), 0.95, 0.4);
-            v.stamp(p, inner * 1.05, inner * 1.05, c.dir, tx(T, .spin_inner, .{}), 0.4, style.slate, 0.6, 0.25);
+            v.arc(p, inner, c.dir, pi * 0.85, 0.14, style.slate, 0.16, 0.20);
+            v.stamp(p, outer, outer, c.dir, tx(T, .spin, .{}), 0.45, k3(hue, 1.05), 0.95, 0.4);
+            v.stamp(p, inner, inner, c.dir, tx(T, .spin_inner, .{}), 0.35, style.slate, 0.18, 0.20);
             v.emit(.{ .kind = .sliver, .n = 14, .p = at(p, 0.9), .jitter = outer * 0.65, .dir = dir3(c.dir + pi * 0.5), .speed = .{ 4, 8 }, .drag = 6, .life = .{ 0.16, 0.28 }, .s0 = 0.045, .col = k3(hue, 1.6), .stretch = 0.06 });
             v.light(at(p, 1.0), k3(hue, 2.1), outer + 2.0, 0.35);
             v.bump(p, 0.20);
         },
         .darius_r => {
-            v.shock(p, 3.0, 0.38, hue);
             v.fissure(p, c.dir, 3.6, 0.48, 1.2, hue);
-            v.stamp(p.add(Vec2.fromAngle(c.dir).mul(1.6)), 1.9, 0.6, c.dir, tx(T, .execute_slit, .{}), 0.6, hue, 0.9, 0);
+            v.stamp(p.add(Vec2.fromAngle(c.dir).mul(1.6)), 1.9, 0.55, c.dir, tx(T, .execute_slit, .{}), 0.6, hue, 0.9, 0);
         },
         else => {},
     }
@@ -83,26 +84,36 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
         },
         .darius_e => {
             const ang = k.to.angle();
-            const rr = mm(data.hero(.darius).abilities[2].range);
-            const tip = p.add(k.to.norm().mul(rr));
-            for ([_]f32{ -0.24, 0, 0.24 }) |da| {
-                v.splinter(at(tip, 0.9), dir3(ang + pi + da * 0.4), rr * 0.92, 0.18, k3(hue, 1.5), 0.22, .cut);
+            const a2 = &data.hero(.darius).abilities[2];
+            const rr = mm(a2.range);
+            const half = a2.radius;
+            const fwd = k.to.norm();
+            v.mark(.{ .p = p, .r = rr, .ry = rr, .dur = 0.48, .col = style.ink, .a = 0.42, .kind = .cone, .rot = ang, .param = half, .add = 0, .height = 0.05 });
+            v.mark(.{ .p = p, .r = rr, .ry = rr, .dur = 0.32, .col = hue, .a = 0.78, .kind = .arc_band, .rot = ang, .param = half, .seed = 0.18, .add = 1, .height = 0.07 });
+            for ([_]f32{ -0.34, 0, 0.34 }) |da| {
+                const rim_p = p.add(Vec2.fromAngle(ang + da).mul(rr * 0.94));
+                const pull_in = p.add(fwd.mul(1.0)).sub(rim_p);
+                v.splinter(at(rim_p, 0.9), dir3(pull_in.angle()), rr * 0.78, 0.16, k3(hue, 1.5), 0.22, .cut);
             }
-            v.arc(p, rr * 0.88, ang, 0.50, 0.24, style.slate, 0.85, 0.70);
-            v.sweep(p, rr * 0.9, ang, tx(T, .drag_cone, .{}), 0.4, k3(hue, 1.05), 0.95);
-            v.stamp(p.add(k.to.norm().mul(rr * 0.5)), rr * 0.5, 0.8, ang, tx(T, .drag, .{}), 0.9, style.clay, 0.7, 0);
-            v.tiles(p, rr * 0.55, ang, 0.45, 7, style.clay, 0.36, 0.85, 0.02);
+            v.arc(p, rr * 0.92, ang, @max(half - 0.06, 0.1), 0.24, style.slate, 0.75, 0.65);
+            v.stamp(p.add(fwd.mul(rr * 0.56)), rr * 0.44, 0.60, ang, tx(T, .drag, .{}), 0.9, style.clay, 0.7, 0);
+            v.tiles(p, rr * 0.55, ang, half * 0.80, 7, style.clay, 0.36, 0.85, 0.02);
             v.bump(p, 0.18);
         },
         .darius_r => {
-            v.mark(.{ .p = to, .r = 3.4, .ry = 0, .dur = 1.1, .col = style.ink, .a = 0.52, .kind = .swirl, .add = 0 });
+            if (k.seg == 1) {
+                v.flash(at(p, 1.3), 1.4, gold, 0.20);
+                v.motes(at(p, 0.8), 16, 0.8, gold, 3.0);
+                return;
+            }
+            const dir_v = to.sub(p);
+            const ang = if (dir_v.len() > 0.05) dir_v.angle() else 0;
             v.splinter(at(to, 0.1), .init(0, 1, 0), 4.2, 0.34, k3(gold, 1.6), 0.28, .cut);
             v.sprite(at(to, 1.6), tx(T, .execute, .{ .erode = 0.5 }), 1.2, 2.8, 0.28, k3(m3(hue, gold, 0.4), 1.15), 1, 0);
-            v.stamp(to, 2.4, 2.4, v.rnd() * 6, tx(T, .bleed_full, .{}), 1.4, hue, 0.85, 0);
+            v.stamp(to, 1.55, 1.55, v.rnd() * 6, tx(T, .bleed_full, .{}), 1.4, hue, 0.85, 0);
             v.emit(.{ .kind = .glow, .n = 10, .p = at(to, 1.0), .jitter = 0.4, .up = 3, .speed = .{ 2, 6 }, .grav = 9, .drag = 1, .life = .{ 0.5, 0.9 }, .s0 = 0.2, .col = k3(style.slate, 1.3), .col2 = hue, .alpha = 1, .add = 0, .spin = 6, .tex = tx(T, .chip, .{ .erode = 0.3 }) });
-            v.shock(to, 3.6, 0.45, hue);
-            for (0..5) |i| v.fissure(to, @as(f32, @floatFromInt(i)) * (pi * 2.0 / 5.0), 3.2, 0.44, 1.3, if (i % 2 == 0) hue else gold);
-            v.tiles(to, 1.8, 0, pi, 9, style.clay, 0.40, 0.90, 0.03);
+            v.fissure(to.sub(Vec2.fromAngle(ang).mul(1.2)), ang, 2.8, 0.44, 1.3, gold);
+            v.stamp(to.add(Vec2.fromAngle(ang).mul(0.5)), 1.6, 0.50, ang, tx(T, .execute_slit, .{}), 0.75, gold, 0.9, 0);
             v.flash(at(to, 1.3), 1.6, m3(hue, moon, 0.35), 0.22);
             v.light(at(to, 1.4), k3(gold, 2.3), 6.5, 0.38);
             v.flecks(at(to, 1.0), .init(0, 1, 0), 18, gold, 9.0);
@@ -131,14 +142,18 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         }
     }
 
-    // Dynamic team-colored Q & E telegraphs.
+    // Dynamic Q & E telegraphs.
     if (h.cast.slot == 0) {
         const f = std.math.clamp(1 - h.cast.t / @max(def.abilities[0].windup, 0.01), 0, 1);
         const outer = mm(def.abilities[0].radius);
         const inner = mm(data.darius.q_inner_r);
-        b.ring(p, outer, 0.09, tc, 0.60 + 0.30 * f);
-        b.ring(p, inner, 0.06, style.slate, 0.55);
-        b.ring(p, inner + (outer - inner) * f, 0.08, hue, 0.55 + 0.35 * f);
+        const ratio = inner / outer;
+        b.decalX(p, outer, outer, style.ink, 0.56 + 0.16 * f, .arc_band, 0, pi, 0.052, 0, f, ratio);
+        b.decalX(p, outer, outer, m3(style.vfx_pal.blood, style.vfx_pal.crimson, 0.5), 0.72 + 0.26 * f, .arc_band, 0, pi, 0.066, 1, f, ratio);
+        b.ring(p, outer, 0.12, m3(hue, style.vfx_pal.orange_fire, 0.35 * f), 0.85 + 0.15 * f);
+        b.ring(p, inner, 0.09, style.ink, 0.80);
+        b.ring(p, inner, 0.05, style.slate, 0.65);
+        b.ring(p, inner + (outer - inner) * f, 0.09, style.vfx_pal.crimson, 0.70 + 0.25 * f);
     } else if (h.cast.slot == 2) {
         const a2 = &def.abilities[2];
         const f = std.math.clamp(1 - h.cast.t / @max(a2.windup, 0.01), 0, 1);
@@ -155,14 +170,35 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         if (bl.t <= 0 or bl.stacks == 0 or g.aliveUnit(bl.dst) == null) continue;
         const tp = wm(g.w.get(bl.dst, .pos).?.p);
         if (!v.visible(tp)) continue;
+        b.ring(tp, 0.95, 0.05, style.vfx_pal.crimson, 0.25 + 0.12 * @as(f32, @floatFromInt(@min(bl.stacks, 4))));
         for (0..@min(bl.stacks, 5)) |i| {
             const a = v.time * 3.0 + @as(f32, @floatFromInt(i)) * (pi * 2.0 / 5.0);
             const mp = tp.add(Vec2.fromAngle(a).mul(0.85));
-            v.part1(at(mp, 1.45), 0.16, k3(hue, 1.35));
+            v.part1(at(mp, 1.45), 0.22, k3(style.vfx_pal.crimson, 1.4));
         }
         if (bl.stacks >= 5) {
-            b.ring(tp, 1.15, 0.09, hue, 0.85);
-            v.part1(at(tp, 2.05), 0.30, k3(hue, 1.6));
+            const crest_col = m3(style.vfx_pal.dark_red, style.vfx_pal.crimson, 0.45);
+            const base_y = (if (g.w.get(bl.dst, .hero)) |dh| anim.heroTop(dh.kind) else 1.5) + 0.14;
+            for ([2]Vec2{ .{ .x = 1, .y = 0 }, .{ .x = 0, .y = 1 } }) |ax| {
+                const bot = at(tp, base_y);
+                const sh_l = at(tp.sub(ax.mul(0.38)), base_y + 0.54);
+                const sh_r = at(tp.add(ax.mul(0.38)), base_y + 0.54);
+                const top_l = at(tp.sub(ax.mul(0.30)), base_y + 0.94);
+                const top_r = at(tp.add(ax.mul(0.30)), base_y + 0.94);
+                const notch = at(tp, base_y + 0.76);
+                v.line(b, bot, sh_l, 0.045, crest_col, 0.92);
+                v.line(b, sh_l, top_l, 0.045, crest_col, 0.92);
+                v.line(b, top_l, notch, 0.038, style.vfx_pal.crimson, 0.90);
+                v.line(b, bot, sh_r, 0.045, crest_col, 0.92);
+                v.line(b, sh_r, top_r, 0.045, crest_col, 0.92);
+                v.line(b, top_r, notch, 0.038, style.vfx_pal.crimson, 0.90);
+                v.line(b, at(tp, base_y + 0.14), at(tp.sub(ax.mul(0.22)), base_y + 0.58), 0.026, gold, 0.90);
+                v.line(b, at(tp, base_y + 0.14), at(tp.add(ax.mul(0.22)), base_y + 0.58), 0.026, gold, 0.90);
+            }
+            v.part1(at(tp, base_y + 0.45), 0.42, k3(style.vfx_pal.crimson, 1.7));
+            v.part1(at(tp, base_y + 0.45), 0.24, k3(gold, 1.3));
+            const pulse = 0.5 + 0.5 * @sin(v.time * 7.0);
+            b.ring(tp, 1.25, 0.12, style.vfx_pal.crimson, 0.80 + 0.12 * pulse);
         }
     }
 

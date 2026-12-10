@@ -84,6 +84,7 @@
     .skills = .{
         // Q: 动力球 (Powerball) — curl cast snap -> rolling spiked wheel -> explosive collision shock & radial spikes
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .ground, .up = 0.55, .r = 0.65, .dur = 0.10, .pal = .gold, .k = 1.15, .a = 0.50 },
                 .{ .what = .emit, .pk = .smoke, .pt = .ground, .radial = true, .count = 6, .r = 0.35, .speed = .{ 1.1, 2.2 }, .up_vel = 0.35, .s0 = 0.24, .s1 = 0.44, .add = 0, .tex = "sand_smoke", .pal = .orange_fire, .col2 = .d, .a = 0.40, .ramp = .smoke },
@@ -102,6 +103,7 @@
         },
         // W: 防御姿态 (Defensive Ball Curl) — warm flare + thorny lattice cage + reflect spike burst on attacker
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .flash, .pt = .ground, .up = 0.64, .r = 0.95, .dur = 0.12, .pal = .amber, .pal2 = .flame, .k = 1.18, .a = 0.68 },
                 .{ .what = .shell, .shell_kind = .sphere, .pt = .ground, .up = 0.64, .r = 0.96, .h = 0.96, .dur = 0.18, .tex = "thorn_carapace", .pal = .blood, .pal2 = .amber, .k = 1.25, .a = 0.78, .ink = false, .toon = true, .spin = 1.4 },
@@ -114,6 +116,7 @@
         },
         // E: 狂乱嘲讽 (Frenzying Taunt) — crimson 4-spike cross burst & concentric red-to-gold shock rings on target + overhead swirl
         .{
+            .shape = .single,
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.50, .dur = 0.10, .pal = .blood, .k = 1.15, .a = 0.42 },
             },
@@ -121,13 +124,12 @@
             .area = .{
                 .{ .what = .sprite, .pt = .ground, .up = 0.95, .r = 1.50, .dur = 0.20, .tex = "taunt_cross", .pal = .blood, .pal2 = .amber, .k = 1.50, .a = 0.96, .toon = true, .ramp = .strike },
                 .{ .what = .flash, .pt = .ground, .up = 0.95, .r = 1.05, .dur = 0.14, .pal = .blood, .k = 1.25, .a = 0.78 },
-                .{ .what = .shock, .pt = .ground, .up = 0.08, .r = 1.10, .dur = 0.22, .pal = .blood, .pal2 = .amber, .k = 1.12, .a = 0.72 },
-                .{ .what = .shock, .at = 0.03, .pt = .ground, .up = 0.08, .r = 1.65, .dur = 0.34, .pal = .amber, .pal2 = .gold, .k = 1.02, .a = 0.62 },
                 .{ .what = .emit, .at = 0.02, .pk = .spark, .pt = .ground, .up = 0.95, .radial = true, .stretch = 0.07, .count = 10, .speed = .{ 3.0, 6.4 }, .jitter = 0.24, .s0 = 0.14, .s1 = 0.04, .tex = "taunt_cross", .pal = .blood, .pal2 = .amber, .k = 1.32, .a = 0.86 },
             },
         },
         // R: 冲天一击 (Soaring Slam) — high parabolic wheel leap -> golden-sand shockwave & crater -> 3.5s tremor zone + 3 aftershock ripples
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.80, .dur = 0.14, .pal = .gold, .k = 1.15, .a = 0.60 },
                 .{ .what = .emit, .pk = .smoke, .pt = .ground, .radial = true, .count = 8, .r = 0.45, .speed = .{ 1.4, 2.8 }, .up_vel = 0.50, .s0 = 0.30, .s1 = 0.54, .add = 0, .tex = "sand_smoke", .pal = .orange_fire, .col2 = .d, .a = 0.48, .ramp = .smoke },

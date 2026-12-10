@@ -69,6 +69,7 @@
     .skills = .{
         // Q: Icathian Rain — twin shoulder-pod flares -> slender smooth curved homing ribbons -> dark-core void sphere pop + void wisp
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .sprite, .pt = .back_l, .r = 0.44, .dur = 0.24, .tex = "plasma_burst", .col = .a, .col2 = .c, .pal = .amethyst, .k = 1.30, .a = 0.94, .spin = 2.8 },
                 .{ .what = .sprite, .pt = .back_r, .r = 0.44, .dur = 0.24, .tex = "plasma_burst", .col = .a, .col2 = .c, .pal = .amethyst, .k = 1.30, .a = 0.94, .spin = -2.8 },
@@ -93,6 +94,7 @@
         },
         // W: Void Seeker — 0.40s chest/pod void charge -> wide wing-flare release & broad twin-ribbon plasma lance -> target-anchored directional burst & void-eye hit
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .sprite, .pt = .chest, .fwd = 0.30, .r = 0.54, .dur = 0.38, .tex = "plasma_pop", .col = .b, .col2 = .a, .pal = .void_purple, .pal2 = .amethyst, .k = 1.26, .a = 0.88, .spin = -2.6 },
                 .{ .what = .sprite, .at = 0.03, .pt = .back_l, .r = 0.42, .dur = 0.34, .tex = "plasma_burst", .col = .a, .pal = .amethyst, .k = 1.26, .a = 0.86 },
@@ -101,7 +103,6 @@
                 .{ .what = .flash, .at = 0.32, .pt = .chest, .fwd = 0.35, .r = 0.52, .dur = 0.12, .col = .a, .pal = .amethyst, .k = 1.26 },
             },
             .release = .{
-                .{ .what = .arc, .pt = .chest, .fwd = 0.25, .r = 1.25, .half = 1.25, .dur = 0.18, .col = .a, .col2 = .c, .pal = .amethyst, .k = 1.30, .a = 0.84 },
                 .{ .what = .sprite, .pt = .chest, .fwd = 0.48, .r = 0.68, .dur = 0.18, .tex = "plasma_burst", .col = .a, .col2 = .c, .pal = .amethyst, .k = 1.30, .a = 0.92 },
                 .{ .what = .flash, .pt = .chest, .fwd = 0.45, .r = 0.50, .dur = 0.12, .col = .a, .pal = .amethyst, .k = 1.28 },
                 .{ .what = .emit, .at = 0.01, .pk = .spark, .pt = .chest, .fwd = 0.45, .count = 8, .jitter = 0.22, .speed = .{ 3.5, 6.8 }, .s0 = 0.16, .s1 = 0.05, .tex = "plasma_burst", .col = .a, .col2 = .b, .pal = .amethyst, .pal2 = .void_purple, .k = 1.24, .a = 0.86 },
@@ -123,6 +124,7 @@
         },
         // E: Supercharge — shoulder-pod sprint charge -> crisp radial completion burst (v0) & evolved unstealth puff (v1) + empowered bolt
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .sprite, .pt = .back_l, .r = 0.42, .dur = 0.22, .tex = "plasma_burst", .col = .a, .col2 = .c, .pal = .amethyst, .k = 1.30, .a = 0.92, .spin = 3.0 },
                 .{ .what = .sprite, .pt = .back_r, .r = 0.42, .dur = 0.22, .tex = "plasma_burst", .col = .a, .col2 = .c, .pal = .amethyst, .k = 1.30, .a = 0.92, .spin = -3.0 },
@@ -152,13 +154,13 @@
         },
         // R: Killer Instinct — origin hologram + violet-magenta comet ribbon -> arrival crescent wave + iridescent carapace shield dome + 5th-stack rupture on_hit
         .{
+            .shape = .single,
             .cast = .{
                 .{ .what = .halo, .pt = .chest, .r = 0.90, .dur = 0.18, .col = .b, .pal = .void_purple, .k = 1.20 },
                 .{ .what = .flash, .pt = .chest, .r = 0.56, .dur = 0.14, .col = .a, .pal = .amethyst, .k = 1.24 },
             },
             .release = .{},
             .area = .{
-                .{ .what = .arc, .pt = .ground, .height = 0.14, .r = 1.45, .half = 1.35, .dur = 0.22, .col = .a, .col2 = .b, .pal = .amethyst, .pal2 = .void_purple, .k = 1.28, .a = 0.84 },
                 .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.40, .h = 0.32, .dur = 0.22, .tex = "killer_slash", .mask = "void_mask", .distort = true, .ink = false, .toon = false, .col = .a, .col2 = .b, .pal = .amethyst, .pal2 = .void_purple, .k = 1.30, .a = 0.88, .ramp = .strike },
                 .{ .what = .sprite, .pt = .chest, .r = 0.72, .dur = 0.20, .tex = "plasma_burst", .col = .a, .col2 = .c, .pal = .amethyst, .k = 1.32, .a = 0.90 },
                 .{ .what = .flash, .pt = .chest, .r = 0.52, .dur = 0.14, .col = .a, .pal = .amethyst, .k = 1.24 },

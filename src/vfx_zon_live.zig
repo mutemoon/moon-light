@@ -462,21 +462,35 @@ fn renderLiveRuleOnUnit(
         }
     } else if (lr.shell_kind == null and lr.decal_kind == null and lr.emit_pk == null and lr.count_from_dyn_u >= h.kit.dyn.u.len and !lr.fill_progress and lr.ghost_pt_idx >= h.kit.dyn.pt.len and !lr.wall_edge_orb and !lr.dash_arc_ribbon and !lr.radial_countdown and lr.orbit_prop == null and lr.attach_prop == null and lr.pet_body == null and lr.stack_embed_prop == null and lr.paranoia_vignette <= 0.001) {
         if (tx_opt) |tx| {
-            v.emit(.{
-                .kind = .glow,
-                .n = 1,
-                .p = center,
-                .life = .{ 0.025, 0.032 },
-                .s0 = eff_r,
-                .s1 = eff_r,
-                .col = col,
-                .col2 = col2,
-                .alpha = lr.a,
-                .add = lr.add,
-                .rot = lr.fixed_rot,
-                .spin = if (lr.fixed_rot != null) 0 else lr.spin,
-                .tex = tx,
-            });
+            if (v.visible(.{ .x = center.x, .y = -center.z })) {
+                const list = if (v.overlay) &b.s.particles_top else &b.s.particles;
+                const rot = lr.fixed_rot orelse (if (lr.face_rot) face + lr.rot_rel else if (lr.spin != 0) @mod(v.time * lr.spin, std.math.tau) else 0);
+                const seed = @mod(@as(f32, @floatFromInt(unit_e.index)) * 0.37, 1.0);
+                const life_t = @mod(v.time * 1.5, 1.0);
+                var pos = center;
+                var sz = eff_r;
+                var c_out = col;
+                var a_out = lr.a;
+                if (lr.flicker > 0.001) {
+                    const amp = std.math.clamp(lr.flicker, 0.0, 0.35);
+                    const tick = @floor(v.time * 18.0);
+                    const raw = @sin(tick * 12.9898 + 78.233 + @as(f32, @floatFromInt(unit_e.index)) * 1.7) * 43758.5453;
+                    const h0 = raw - @floor(raw);
+                    const flk = 1.0 - amp * (0.25 + 0.75 * h0);
+                    c_out = k3(col, flk);
+                    a_out = lr.a * (0.90 + 0.10 * flk);
+                    sz = eff_r * (1.0 + (h0 - 0.5) * amp * 0.22);
+                    if (h0 > 0.78) pos.x += (if (h0 > 0.89) @as(f32, 0.028) else @as(f32, -0.028));
+                }
+                list.append(b.gpa, .{
+                    .pos_size = .{ pos.x, pos.y, pos.z, @max(sz, 0.004) },
+                    .color = .{ c_out[0], c_out[1], c_out[2], a_out },
+                    .axis = .{ 0, 0, 0, rot },
+                    .param = .{ 0, seed, life_t, lr.add },
+                    .tex = tx.pack(),
+                    .tex2 = tx.pack2(),
+                }) catch {};
+            }
         }
     }
 }

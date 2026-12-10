@@ -74,6 +74,7 @@
     .skills = .{
         // Q: H-28G Evolution Turret & R+Q Apex Turret — blueprint deploy, golden/fiery turret bolts, piercing cyan laser beams + shock rings
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.46, .dur = 0.18, .col = .a, .k = 1.15 },
                 .{ .what = .halo, .pt = .grip, .r = 0.65, .dur = 0.20, .col = .a, .k = 1.10 },
@@ -140,6 +141,7 @@
         },
         // W: Hextech Micro-Rockets & R+W Electric Rocket Swarm
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .flash, .pt = .head, .r = 0.56, .dur = 0.20, .pal = .amber, .k = 1.25 },
                 .{ .what = .halo, .pt = .head, .r = 0.65, .dur = 0.20, .pal = .flame, .k = 1.20 },
@@ -156,7 +158,6 @@
                 .{ .what = .emit, .when_variant = 0, .at = 0.01, .pk = .smoke, .count = 16, .fwd = 0.45, .speed = .{ 4.5, 9.5 }, .jitter = 0.60, .s0 = 0.36, .s1 = 0.78, .add = 0, .tex = "rocket_smoke", .col = .d, .col2 = .d, .k = 0.80, .a = 0.78, .ramp = .smoke },
                 .{ .what = .flash, .when_variant = 1, .pt = .chest, .fwd = 0.40, .r = 0.56, .dur = 0.16, .pal = .ice, .k = 1.32 },
                 .{ .what = .halo, .when_variant = 1, .pt = .chest, .fwd = 0.45, .r = 0.95, .dur = 0.22, .pal = .ice, .k = 1.32 },
-                .{ .what = .shock, .when_variant = 1, .pt = .ground, .r = 1.15, .dur = 0.20, .pal = .storm, .k = 1.20 },
                 .{ .what = .emit, .when_variant = 1, .pk = .spark, .count = 12, .fwd = 0.5, .speed = .{ 4.2, 8.2 }, .jitter = 0.48, .s0 = 0.20, .s1 = 0.06, .tex = "tech_sparks", .pal = .ice, .pal2 = .storm, .k = 1.28, .ramp = .strike },
                 .{ .what = .emit, .when_variant = 1, .at = 0.01, .pk = .smoke, .count = 8, .fwd = 0.45, .speed = .{ 3.0, 6.5 }, .jitter = 0.50, .s0 = 0.30, .s1 = 0.60, .add = 0, .tex = "rocket_smoke", .col = .d, .col2 = .d, .k = 0.80, .a = 0.68, .ramp = .smoke },
             },
@@ -170,6 +171,7 @@
         },
         // E: CH-2 Electron Storm Grenade & R+E CH-3X Triple-Bouncing Lightning Grenade
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .head, .r = 0.48, .dur = 0.20, .pal = .ice, .k = 1.20 },
                 .{ .what = .halo, .pt = .head, .r = 0.58, .dur = 0.22, .pal = .storm, .k = 1.15 },
@@ -207,11 +209,11 @@
         },
         // R: UPGRADE!!! — electric cyan-blue supercharge activation + live_vfx crown (on_hit routes turret basic shots)
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .shell, .pt = .ground, .up = 0.55, .shell_kind = .sphere, .r = 0.78, .h = 0.78, .dur = 0.22, .tex = "emp_dome", .mask = "tech_mask", .pal = .ice, .pal2 = .moon, .k = 1.32, .a = 0.85, .toon = true },
                 .{ .what = .flash, .pt = .head, .r = 0.85, .dur = 0.22, .pal = .ice, .k = 1.25 },
                 .{ .what = .halo, .pt = .head, .r = 1.05, .dur = 0.26, .pal = .storm, .k = 1.20 },
-                .{ .what = .shock, .pt = .ground, .r = 1.10, .dur = 0.24, .pal = .ice, .k = 1.22 },
                 .{ .what = .emit, .pt = .head, .pk = .spark, .radial = true, .count = 12, .speed = .{ 1.8, 4.0 }, .s0 = 0.20, .s1 = 0.06, .tex = "tech_sparks", .pal = .ice, .pal2 = .storm, .k = 1.24 },
             },
             .release = .{},

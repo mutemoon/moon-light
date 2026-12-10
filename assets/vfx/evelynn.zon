@@ -95,6 +95,7 @@
     .skills = .{
         // Q: Hate Spike — magenta lasher dart with dark whip tether -> 3 orbiting orbs -> sequential obsidian-rose ground spikes
         .{
+            .shape = .line, .variant_shapes = .{ .{ .variant = 2, .shape = .single } },
             .cast = .{
                 .{ .what = .sprite, .pt = .back_r, .r = 0.44, .dur = 0.20, .tex = "hate_orb", .pal = .hot_pink, .pal2 = .moon, .k = 1.60, .a = 0.95, .toon = true },
                 .{ .what = .sprite, .pt = .grip, .r = 0.34, .dur = 0.18, .tex = "hate_orb", .pal = .hot_pink, .pal2 = .moon, .k = 1.40, .a = 0.90, .toon = true },
@@ -168,7 +169,6 @@
                 .{ .when_variant = 1, .what = .emit, .at = 0.09, .fwd = 3.0, .up = 0.30, .pk = .cut, .count = 4, .r = 0.8, .jitter = 0.20, .speed = .{ 1.5, 3.0 }, .up_vel = 1.6, .grav = 3.4, .s0 = 0.08, .s1 = 0.02, .tex = "lash_shards", .pal = .hot_pink, .pal2 = .moon, .a = 0.94, .k = 1.52 },
                 .{ .when_variant = 1, .what = .emit, .at = 0.15, .fwd = 4.4, .up = 0.30, .pk = .cut, .count = 4, .r = 0.8, .jitter = 0.20, .speed = .{ 1.4, 2.8 }, .up_vel = 1.5, .grav = 3.4, .s0 = 0.08, .s1 = 0.02, .tex = "lash_shards", .pal = .hot_pink, .pal2 = .moon, .a = 0.92, .k = 1.50 },
                 .{ .when_variant = 2, .what = .sprite, .pt = .ground, .up = 1.00, .r = 0.88, .dur = 0.18, .tex = "hate_orb", .pal = .moon, .pal2 = .hot_pink, .k = 1.75, .a = 0.98, .toon = true },
-                .{ .when_variant = 2, .what = .shock, .at = 0.01, .r = 0.98, .dur = 0.20, .pal = .hot_pink, .k = 1.35, .a = 0.74 },
                 .{ .when_variant = 2, .what = .emit, .at = 0.01, .pt = .ground, .up = 0.95, .pk = .smoke, .count = 5, .speed = .{ 0.8, 1.8 }, .s0 = 0.28, .s1 = 0.50, .add = 0, .tex = "shade_smoke", .col = .d, .col2 = .d, .k = 0.30, .a = 0.82, .ramp = .smoke },
                 .{ .when_variant = 2, .what = .emit, .at = 0.01, .pt = .ground, .up = 0.95, .pk = .glow, .radial = true, .count = 8, .speed = .{ 1.8, 3.8 }, .s0 = 0.16, .s1 = 0.04, .tex = "hate_orb", .pal = .hot_pink, .pal2 = .moon, .k = 1.55, .a = 0.94 },
             },
@@ -180,6 +180,7 @@
         },
         // W: Allure — upright solid heart vertical fill over 2.5s -> full-cook flash -> charm shatter
         .{
+            .shape = .single,
             .cast = .{
                 .{ .what = .sprite, .pt = .chest, .r = 0.36, .dur = 0.16, .tex = "hate_orb", .pal = .hot_pink, .pal2 = .void_purple, .k = 1.22, .a = 0.80, .toon = true },
             },
@@ -187,10 +188,7 @@
             .area = .{
                 .{ .when_variant = 1, .what = .sprite, .pt = .ground, .up = 2.90, .r = 0.92, .dur = 0.24, .tex = "hate_orb", .pal = .moon, .pal2 = .hot_pink, .k = 1.70, .a = 0.98, .toon = true },
                 .{ .when_variant = 1, .what = .sprite, .pt = .ground, .up = 2.90, .r = 0.88, .dur = 0.24, .tex = "agony_heart", .pal = .moon, .pal2 = .hot_pink, .k = 1.70, .a = 0.98, .toon = true },
-                .{ .when_variant = 1, .what = .shock, .at = 0.01, .r = 1.40, .dur = 0.24, .pal = .hot_pink, .k = 1.32, .a = 0.86 },
                 .{ .when_variant = 2, .what = .sprite, .pt = .ground, .up = 2.88, .r = 0.98, .dur = 0.28, .tex = "charm_pop", .pal = .hot_pink, .pal2 = .moon, .k = 1.56, .a = 0.96, .toon = true },
-                .{ .when_variant = 2, .what = .shock, .at = 0.01, .r = 1.65, .dur = 0.24, .pal = .hot_pink, .pal2 = .moon, .k = 1.42, .a = 0.88 },
-                .{ .when_variant = 2, .what = .shock, .at = 0.01, .r = 1.15, .dur = 0.28, .pal = .aqua, .k = 1.35, .a = 0.78 },
                 .{ .when_variant = 2, .what = .emit, .at = 0.01, .pt = .ground, .up = 2.15, .pk = .smoke, .count = 6, .speed = .{ 0.8, 1.8 }, .s0 = 0.32, .s1 = 0.54, .add = 0, .tex = "shade_smoke", .col = .d, .col2 = .d, .k = 0.30, .a = 0.82, .ramp = .smoke },
                 .{ .when_variant = 2, .what = .emit, .at = 0.02, .pt = .ground, .up = 2.25, .pk = .glow, .radial = true, .count = 7, .speed = .{ 1.4, 3.0 }, .up_vel = 1.8, .s0 = 0.24, .s1 = 0.08, .tex = "agony_heart", .pal = .hot_pink, .pal2 = .magenta, .k = 1.42, .a = 0.94 },
                 .{ .when_variant = 3, .what = .sprite, .pt = .ground, .up = 2.88, .r = 0.62, .dur = 0.20, .tex = "charm_pop", .pal = .void_purple, .pal2 = .hot_pink, .k = 1.15, .a = 0.84, .toon = true },
@@ -201,6 +199,7 @@
         },
         // E: Whiplash — raised lasher flare -> dark-crimson shadow dash -> twin lasher cross & piercing crimson lance
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .sprite, .pt = .back_l, .r = 0.48, .dur = 0.20, .tex = "hate_orb", .pal = .hot_pink, .pal2 = .moon, .k = 1.68, .a = 0.96, .toon = true },
                 .{ .what = .sprite, .pt = .back_r, .r = 0.48, .dur = 0.20, .tex = "hate_orb", .pal = .hot_pink, .pal2 = .moon, .k = 1.68, .a = 0.96, .toon = true },
@@ -227,6 +226,7 @@
         },
         // R: Last Caress — untargetable shadow pool + dest orb -> silver-white + obsidian-magenta crescent sweep -> X-cross execute + blink vortex
         .{
+            .shape = .cone, .variant_shapes = .{ .{ .variant = 2, .shape = .line }, .{ .variant = 3, .shape = .single } },
             .cast = .{
                 .{ .what = .afterimage, .after_count = 2, .dur = 0.35, .col = .d, .dark_tint = true, .wake_ink = true, .a = 0.80, .k = 0.85 },
                 .{ .what = .stamp, .r = 1.15, .dur = 0.38, .tex = "shadow_sigil", .pal = .void_purple, .pal2 = .aqua, .k = 0.45, .a = 0.78, .add = 0, .toon = true },
@@ -241,8 +241,8 @@
                 .{ .when_variant = 1, .what = .sprite, .pt = .ground, .up = 0.95, .r = 1.05, .dur = 0.22, .tex = "hate_orb", .pal = .hot_pink, .pal2 = .moon, .k = 1.65, .a = 0.96, .toon = true },
                 .{ .when_variant = 1, .what = .shell, .shell_kind = .flat_quad, .pt = .ground, .up = 0.86, .fwd = 1.15, .r = 4.6, .h = 5.2, .dur = 0.24, .tex = "caress_crescent", .pal = .moon, .pal2 = .hot_pink, .k = 2.00, .a = 0.98, .ink = false, .toon = true, .ramp = .strike, .shake = 0.45 },
                 .{ .when_variant = 1, .what = .shell, .at = 0.02, .shell_kind = .flat_quad, .pt = .ground, .up = 0.78, .fwd = 1.15, .r = 4.5, .h = 5.1, .dur = 0.46, .tex = "caress_crescent", .mask = "shade_mask", .distort = true, .ink = true, .toon = true, .pal = .void_purple, .pal2 = .magenta, .k = 0.85, .a = 0.96, .ramp = .strike },
-                .{ .when_variant = 1, .what = .arc, .at = 0.02, .r = 5.0, .half = 1.25, .dur = 0.38, .pal = .hot_pink, .pal2 = .magenta, .k = 1.50, .a = 0.88, .add = 1, .ramp = .strike },
-                .{ .when_variant = 1, .what = .arc, .at = 0.04, .r = 5.05, .half = 1.28, .dur = 0.72, .col = .d, .pal2 = .void_purple, .k = 0.95, .a = 0.86, .add = 0, .ramp = .mark },
+                .{ .when_variant = 1, .what = .arc, .at = 0.02, .r = 5.0, .half = 1.15, .dur = 0.38, .pal = .hot_pink, .pal2 = .magenta, .k = 1.50, .a = 0.88, .add = 1, .ramp = .strike },
+                .{ .when_variant = 1, .what = .arc, .at = 0.04, .r = 5.05, .half = 1.15, .dur = 0.72, .col = .d, .pal2 = .void_purple, .k = 0.95, .a = 0.86, .add = 0, .ramp = .mark },
                 .{ .when_variant = 1, .what = .light, .pt = .ground, .up = 1.1, .r = 7.5, .dur = 0.38, .pal = .hot_pink, .k = 1.35 },
                 .{ .when_variant = 1, .what = .emit, .at = 0.03, .pk = .cut, .radial = true, .ring_r = 4.0, .count = 16, .speed = .{ 3.0, 6.2 }, .s0 = 0.12, .s1 = 0.03, .tex = "lash_shards", .pal = .hot_pink, .pal2 = .moon, .k = 1.45, .a = 0.94 },
                 .{ .when_variant = 1, .what = .emit, .at = 0.04, .fwd = 2.4, .pk = .smoke, .count = 12, .r = 3.2, .speed = .{ 1.2, 3.2 }, .s0 = 0.38, .s1 = 0.68, .add = 0, .tex = "shade_smoke", .col = .d, .col2 = .d, .k = 0.30, .a = 0.88, .ramp = .smoke },

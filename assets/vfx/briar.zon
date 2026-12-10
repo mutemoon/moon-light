@@ -87,6 +87,7 @@
     .skills = .{
         // Q: 头部冲撞 (Head Rush) — leaping blood arc -> spiky radial magenta-crimson slam & stun
         .{
+            .shape = .single,
             .cast = .{
                 .{ .what = .halo, .pt = .head, .r = 0.95, .dur = 0.22, .col = .b, .k = 1.15 },
                 .{ .what = .flash, .pt = .head, .r = 0.65, .dur = 0.14, .col = .b, .k = 1.22 },
@@ -97,7 +98,6 @@
                 .{ .what = .stamp, .r = 1.65, .dur = 0.72, .tex = "head_rush_impact", .col = .a, .col2 = .d, .k = 1.12, .a = 0.88, .add = 0, .toon = true, .ramp = .mark },
                 .{ .what = .shell, .shell_kind = .spire, .radial = true, .count = 8, .ring_r = 0.45, .r = 0.38, .h = 1.65, .tilt = 1.05, .dur = 0.24, .tex = "head_rush_impact", .col = .b, .col2 = .d, .k = 1.24, .a = 0.92, .ink = true, .toon = true, .ramp = .strike, .shake = 0.26 },
                 .{ .what = .shell, .shell_kind = .dome, .r = 1.15, .h = 0.85, .s0 = 0.22, .dur = 0.20, .tex = "head_rush_impact", .mask = "crimson_flow", .distort = true, .col = .b, .col2 = .d, .k = 1.18, .a = 0.82, .ink = true, .toon = true, .ramp = .strike },
-                .{ .what = .shock, .at = 0.02, .r = 2.6, .dur = 0.28, .col = .b, .k = 1.18, .a = 0.82 },
                 .{ .what = .emit, .at = 0.02, .pk = .sliver, .radial = true, .pt = .chest, .count = 10, .speed = .{ 3.2, 6.8 }, .up_vel = 1.6, .grav = 4.8, .s0 = 0.24, .s1 = 0.08, .tex = "blood_splatter", .col = .a, .col2 = .b, .k = 1.14, .a = 0.86 },
                 .{ .what = .flecks, .at = 0.03, .pt = .chest, .count = 12, .speed = .{ 3.8, 7.5 }, .col = .b, .k = 1.22 },
                 .{ .what = .light, .pt = .ground, .up = 0.8, .r = 4.5, .dur = 0.28, .col = .b, .k = 1.12 },
@@ -109,6 +109,7 @@
         },
         // W: 血之狂怒 / 零食攻击 (Blood Frenzy / Snack Attack) — v0=W1 crimson shockwave, v1=W2 dual-jaw chomp, v2=frenzy cleave ripple
         .{
+            .shape = .self, .variant_shapes = .{ .{ .variant = 1, .shape = .circle }, .{ .variant = 2, .shape = .circle } },
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.62, .dur = 0.16, .col = .b, .k = 1.24 },
                 .{ .what = .flash, .pt = .off_grip, .r = 0.62, .dur = 0.16, .col = .b, .k = 1.24 },
@@ -121,7 +122,6 @@
                 .{ .what = .stamp, .when_variant = 0, .dk = .disc, .r = 3.1, .dur = 0.62, .col = .d, .a = 0.54, .add = 0, .height = 0.05 },
                 .{ .what = .stamp, .when_variant = 0, .r = 3.0, .dur = 0.64, .tex = "frenzy_sigil", .col = .a, .col2 = .d, .k = 1.08, .a = 0.78, .add = 0, .toon = true, .ramp = .mark },
                 .{ .what = .shell, .when_variant = 0, .shell_kind = .ring_band, .pt = .chest, .r = 2.4, .h = 0.65, .tilt = 0.14, .dur = 0.36, .tex = "blood_frenzy_wave", .mask = "crimson_flow", .distort = true, .col = .a, .col2 = .d, .k = 1.14, .a = 0.84, .ink = true, .toon = true, .spin = 2.8 },
-                .{ .what = .shock, .when_variant = 0, .at = 0.02, .r = 3.3, .dur = 0.34, .col = .a, .k = 1.12, .a = 0.78 },
                 .{ .what = .emit, .when_variant = 0, .at = 0.03, .pk = .sliver, .radial = true, .pt = .chest, .count = 14, .speed = .{ 3.4, 7.0 }, .up_vel = 1.8, .grav = 4.2, .s0 = 0.26, .s1 = 0.10, .tex = "blood_splatter", .col = .a, .col2 = .b, .k = 1.15, .a = 0.86 },
                 .{ .what = .light, .when_variant = 0, .pt = .chest, .r = 5.2, .dur = 0.32, .col = .a, .k = 1.18 },
                 // Variant 1: W2 Snack Attack dual-jaw chomp bite
@@ -144,6 +144,7 @@
         },
         // E: 寒冰尖啸 (Chilling Scream) — creeping crimson edge charge zone -> sonic wave blast & wall slam
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .halo, .pt = .head, .r = 0.85, .dur = 0.26, .col = .a, .k = 1.12 },
                 .{ .what = .flash, .pt = .head, .r = 0.55, .dur = 0.14, .col = .b, .k = 1.16 },
@@ -172,21 +173,18 @@
                 // Variant 0 (partial) & Variant 1 (full charge): sonic wave beam + forward curtain + ground shockwave
                 .{ .what = .beam_fx, .when_variant = 0, .pt = .chest, .fwd = 0.4, .r = 1.45, .h = 0.0, .h_mul = 1.0, .dur = 0.30, .tex = "blood_frenzy_wave", .mask = "crimson_flow", .col = .a, .col2 = .d, .k = 1.14, .ink = true, .dark_core = true, .no_white_core = true, .ground_strip = false, .count = 0, .shake = 0.24 },
                 .{ .what = .shell, .when_variant = 0, .shell_kind = .curtain, .pt = .chest, .fwd = 2.2, .r = 1.80, .h = 1.55, .dur = 0.28, .tex = "scream_blast", .mask = "crimson_flow", .distort = true, .col = .a, .col2 = .d, .k = 1.14, .a = 0.86, .ink = true, .toon = true, .ramp = .strike },
-                .{ .what = .stamp, .when_variant = 0, .fwd = 2.4, .r = 2.3, .h = 1.65, .dur = 0.50, .tex = "scream_blast", .col = .a, .col2 = .d, .k = 1.08, .a = 0.76, .add = 0, .toon = true, .ramp = .mark },
-                .{ .what = .shock, .when_variant = 0, .fwd = 2.2, .r = 2.8, .dur = 0.28, .col = .b, .k = 1.12, .a = 0.74 },
+                .{ .what = .stamp, .when_variant = 0, .fwd = 2.4, .rot_rel = -1.5708, .r = 1.80, .h = 2.3, .dur = 0.50, .tex = "scream_blast", .col = .a, .col2 = .d, .k = 1.08, .a = 0.76, .add = 0, .toon = true, .ramp = .mark },
                 .{ .what = .emit, .when_variant = 0, .at = 0.02, .pk = .smoke, .count = 12, .fwd = 1.6, .speed = .{ 3.0, 6.2 }, .jitter = 0.6, .s0 = 0.32, .s1 = 0.62, .add = 0, .tex = "blood_mist", .col = .d, .col2 = .a, .k = 0.94, .a = 0.78, .ramp = .smoke },
                 .{ .what = .flecks, .when_variant = 0, .at = 0.02, .pt = .chest, .fwd = 1.6, .count = 12, .speed = .{ 4.8, 8.8 }, .col = .b, .k = 1.22 },
                 // Variant 1: full charge sonic roar
                 .{ .what = .beam_fx, .when_variant = 1, .pt = .chest, .fwd = 0.4, .r = 1.70, .h = 0.0, .h_mul = 1.0, .dur = 0.36, .tex = "blood_frenzy_wave", .mask = "crimson_flow", .col = .a, .col2 = .d, .k = 1.18, .ink = true, .dark_core = true, .no_white_core = true, .ground_strip = false, .count = 0, .shake = 0.34 },
                 .{ .what = .shell, .when_variant = 1, .shell_kind = .curtain, .pt = .chest, .fwd = 3.2, .r = 2.05, .h = 1.85, .dur = 0.32, .tex = "scream_blast", .mask = "crimson_flow", .distort = true, .col = .a, .col2 = .d, .k = 1.18, .a = 0.90, .ink = true, .toon = true, .ramp = .strike },
-                .{ .what = .stamp, .when_variant = 1, .fwd = 3.2, .r = 3.0, .h = 1.90, .dur = 0.64, .tex = "scream_blast", .col = .a, .col2 = .d, .k = 1.12, .a = 0.80, .add = 0, .toon = true, .ramp = .mark },
-                .{ .what = .shock, .when_variant = 1, .fwd = 3.0, .r = 3.4, .dur = 0.34, .col = .b, .k = 1.16, .a = 0.80 },
+                .{ .what = .stamp, .when_variant = 1, .fwd = 3.2, .rot_rel = -1.5708, .r = 2.05, .h = 3.0, .dur = 0.64, .tex = "scream_blast", .col = .a, .col2 = .d, .k = 1.12, .a = 0.80, .add = 0, .toon = true, .ramp = .mark },
                 .{ .what = .emit, .when_variant = 1, .at = 0.02, .pk = .smoke, .count = 16, .fwd = 2.0, .speed = .{ 3.5, 7.0 }, .jitter = 0.7, .s0 = 0.36, .s1 = 0.68, .add = 0, .tex = "blood_mist", .col = .d, .col2 = .a, .k = 0.94, .a = 0.82, .ramp = .smoke },
                 .{ .what = .flecks, .when_variant = 1, .at = 0.02, .pt = .chest, .fwd = 2.0, .count = 16, .speed = .{ 5.5, 9.8 }, .col = .b, .k = 1.24 },
                 // Variant 2: wall slam blood pillar splash
                 .{ .what = .shell, .when_variant = 2, .shell_kind = .pillar, .r = 0.95, .h = 2.6, .dur = 0.34, .tex = "blood_frenzy_wave", .mask = "crimson_flow", .distort = true, .col = .a, .col2 = .b, .k = 1.22, .a = 0.92, .ink = true, .toon = true, .ramp = .strike, .shake = 0.28 },
                 .{ .what = .stamp, .when_variant = 2, .r = 1.85, .dur = 0.65, .tex = "head_rush_impact", .col = .a, .col2 = .d, .k = 1.14, .a = 0.84, .add = 0, .toon = true, .ramp = .mark },
-                .{ .what = .shock, .when_variant = 2, .r = 2.6, .dur = 0.30, .col = .b, .k = 1.16, .a = 0.82 },
                 .{ .what = .emit, .when_variant = 2, .at = 0.02, .pk = .sliver, .radial = true, .pt = .chest, .count = 12, .speed = .{ 3.5, 7.0 }, .up_vel = 2.2, .grav = 5.0, .s0 = 0.26, .s1 = 0.10, .tex = "blood_splatter", .col = .a, .col2 = .b, .k = 1.15, .a = 0.88 },
             },
             .on_hit = .{
@@ -196,6 +194,7 @@
         },
         // R: 必死决议 (Certain Death) — 1.25s windup & kick -> hemolith flight -> prey mark (v1) -> unstoppable flight -> colossal explosion (v0)
         .{
+            .shape = .line, .variant_shapes = .{ .{ .variant = 0, .shape = .circle }, .{ .variant = 1, .shape = .single } },
             .cast = .{
                 .{ .what = .shell, .at = 0.55, .shell_kind = .ring_band, .pt = .chest, .r = 0.85, .h = 0.38, .tilt = 0.24, .dur = 0.65, .tex = "pillory_ring", .col = .a, .col2 = .d, .k = 1.14, .a = 0.82, .ink = true, .toon = true, .spin = 3.6 },
                 .{ .what = .sprite, .at = 1.05, .pt = .grip, .r = 0.85, .dur = 0.24, .tex = "hemolith_bolt", .col = .b, .col2 = .a, .k = 1.30, .a = 0.94, .toon = true },
@@ -230,7 +229,6 @@
                 // Variant 1: hemolith marks prey (symmetric crimson flower burst on ground)
                 .{ .what = .flash, .when_variant = 1, .pt = .chest, .r = 1.45, .dur = 0.22, .pal = .ember, .k = 1.35 },
                 .{ .what = .stamp, .when_variant = 1, .r = 3.0, .dur = 0.72, .tex = "certain_death_cross", .col = .a, .col2 = .d, .k = 1.12, .a = 0.86, .add = 0, .toon = true, .ramp = .mark },
-                .{ .what = .shock, .when_variant = 1, .r = 3.4, .dur = 0.34, .col = .b, .k = 1.20, .a = 0.84 },
                 // Variant 0: colossal landing explosion (golden-ember core + outward-flaring crimson/ink spike ring)
                 .{ .what = .stamp, .when_variant = 0, .dk = .disc, .r = 5.4, .dur = 1.15, .col = .d, .a = 0.68, .add = 0, .height = 0.05 },
                 .{ .what = .stamp, .when_variant = 0, .r = 5.2, .dur = 1.25, .tex = "certain_death_cross", .col = .a, .col2 = .d, .k = 1.08, .a = 0.88, .add = 0, .toon = true, .ramp = .mark },

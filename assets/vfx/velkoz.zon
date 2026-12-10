@@ -54,6 +54,7 @@
     .skills = .{
         // Q: Plasma Fission — neon-magenta plasma bolt that splits perpendicularly
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .fwd = 0.35, .r = 0.65, .h = 0.28, .dur = 0.24, .tex = "plasma_orb", .col = .a, .col2 = .b, .k = 1.25, .a = 0.84, .toon = true, .spin = 3.2 },
                 .{ .what = .sprite, .pt = .chest, .fwd = 0.35, .r = 0.55, .dur = 0.24, .tex = "plasma_orb", .col = .c, .col2 = .a, .k = 1.30, .a = 0.88, .toon = true },
@@ -80,6 +81,7 @@
         },
         // W: Void Rift — tearing cosmic violet fissure line that erupts twice
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .fwd = 0.45, .r = 0.62, .dur = 0.14, .col = .a, .k = 1.22 },
             },
@@ -120,6 +122,7 @@
         },
         // E: Tectonic Disruption — circular void telegraph -> crystal eruption knockup
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .fwd = 0.35, .r = 0.75, .h = 0.32, .dur = 0.20, .tex = "tectonic_glyph", .col = .a, .col2 = .b, .k = 1.30, .a = 0.82, .toon = true, .spin = 2.5 },
                 .{ .what = .flash, .pt = .chest, .fwd = 0.35, .r = 0.55, .dur = 0.16, .col = .c, .k = 1.25 },
@@ -149,6 +152,7 @@
         },
         // R: Lifeform Disintegration Ray — telegraph laser -> continuous sweeping void disintegration ray
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .fwd = 0.40, .r = 0.85, .h = 0.34, .dur = 0.26, .tex = "plasma_orb", .col = .a, .col2 = .c, .k = 1.32, .a = 0.88, .toon = true, .spin = 3.6 },
                 .{ .what = .sprite, .pt = .chest, .fwd = 0.40, .r = 0.60, .dur = 0.26, .tex = "plasma_orb", .col = .c, .col2 = .a, .k = 1.35, .a = 0.92, .toon = true },

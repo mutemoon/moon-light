@@ -481,7 +481,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     .color = style.vfx_pal.venom,
                     .blockable = false,
                     .reflectable = false,
-                    .arc_h = 85.0,
+                    .arc_h = 2.2,
                     .no_collide = true,
                     .vfx_slot = 1,
                     .vfx_variant = 0,
@@ -880,7 +880,18 @@ test "ivern: passive camp grove, Q root + recast dash, W brush + bonus AA, E shi
 
     // 1b. W ranged lob waits 0.44s (flight + ground seed pulse) before sprouting brush
     g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6700, .y = 7000 } } });
-    c.runSim(g, 0.45);
+    c.runSim(g, 0.30);
+    var saw_lob_arc = false;
+    var qp = g.w.query(&.{.proj});
+    while (qp.next()) |r| {
+        const pr = r.get(.proj);
+        if (pr.src.eql(p) and pr.vfx_slot == 1) {
+            try std.testing.expect(pr.arc_h >= 0.5 and pr.arc_h <= 5.0);
+            saw_lob_arc = true;
+        }
+    }
+    try std.testing.expect(saw_lob_arc);
+    c.runSim(g, 0.15);
     try std.testing.expect(findFieldByTag(g, p, tag_brush_seed) != null);
     c.runSim(g, 0.35);
     try std.testing.expect(findFieldByTag(g, p, tag_brush_seed) == null);

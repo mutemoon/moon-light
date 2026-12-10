@@ -322,7 +322,8 @@ fn landDragonDescent(g: *Game, e: Entity, d: *c.kits.DynState) void {
     for (q_circ.slice()) |tgt| appendUnique(&list, tgt);
 
     const push_origin = if (delta.len() > 10.0) start_pos else end_pos;
-    g.emit(.{ .area = .{ .p = end_pos, .dir = delta.angle(), .radius = r_impact_radius, .a = a, .src = e } });
+    const impact_dir = if (delta.len() > 1.0) delta.angle() else if (g.w.get(e, .pos)) |p| p.face else 0;
+    g.emit(.{ .area = .{ .p = end_pos, .dir = impact_dir, .radius = r_impact_radius, .a = a, .src = e } });
     for (list.slice()) |tgt| {
         g.hit(.{ .src = e, .dst = tgt, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true, .proc = true }, .style = .ult_burst });
         c.effect.displaceUnit(g, tgt, push_origin, r_push_dist);

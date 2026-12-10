@@ -399,11 +399,12 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .color = style.vfx_pal.blood,
             });
             const toss_range: f32 = 8.0;
+            const toss_dir = if (g.w.get(e, .pos)) |ps| Vec2.fromAngle(ps.face) else Vec2.init(1, 0);
             _ = c.projectile.spawnLinear(g, .{
                 .src = e,
                 .team = my_team,
                 .start = pos,
-                .dir = .{ .x = 1, .y = 0 },
+                .dir = toss_dir,
                 .speed = toss_range / w_air_dur,
                 .range = toss_range,
                 .width = 16,

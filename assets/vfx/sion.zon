@@ -59,6 +59,7 @@
     .skills = .{
         // Q: 毁灭粉碎 (Decimating Smash) — growing wedge telegraph -> heavy overhead axe slam + blood splash + crater
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.62, .dur = 0.55, .tex = "axe_cleave", .col = .a, .col2 = .b, .k = 1.15, .a = 0.78, .toon = true, .spin = 1.8 },
                 .{ .what = .halo, .pt = .chest, .r = 1.05, .dur = 0.50, .col = .a, .k = 1.12 },
@@ -72,10 +73,8 @@
                 .{ .what = .stamp, .dk = .disc, .r = 3.3, .h = 1.50, .fwd = 3.3, .dur = 0.80, .col = .d, .a = 0.56, .add = 0, .height = 0.05 },
                 .{ .what = .stamp, .r = 3.2, .h = 1.48, .fwd = 3.3, .dur = 0.80, .tex = "decimate_crater", .col = .a, .col2 = .d, .k = 1.12, .a = 0.84, .toon = true, .ramp = .ember },
                 .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 2.6, .h = 0.55, .fwd = 1.8, .half = 0.38, .tilt = 0.08, .dur = 0.22, .tex = "axe_cleave", .mask = "ash_furnace_mask", .distort = true, .col = .a, .col2 = .d, .k = 1.22, .a = 0.92, .ink = true, .toon = true, .ramp = .strike, .shake = 0.45 },
-                .{ .what = .arc, .r = 4.2, .half = 0.34, .fwd = 0.6, .dur = 0.24, .col = .a, .col2 = .b, .k = 1.25, .a = 0.90, .height = 0.55 },
                 .{ .what = .flash, .pt = .ground, .fwd = 3.2, .up = 0.4, .r = 1.35, .dur = 0.16, .col = .b, .k = 1.25 },
                 .{ .what = .fissure, .r = 5.2, .fwd = 0.6, .h = 2.0, .dur = 0.85, .col = .b, .k = 1.18, .a = 0.92 },
-                .{ .what = .shock, .fwd = 3.2, .r = 1.85, .dur = 0.24, .col = .a, .k = 1.15, .a = 0.82 },
                 .{ .what = .tiles, .r = 0.8, .r_mul = 0.55, .fwd = 0.6, .half = 0.28, .count = 8, .s0 = 0.26, .dur = 0.60, .col = .d },
                 .{ .what = .shards, .at = 0.03, .r = 1.6, .fwd = 3.3, .count = 10, .speed = .{ 3.8, 7.8 }, .s0 = 0.21, .col = .a },
                 .{ .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .fwd = 3.3, .count = 14, .jitter = 1.4, .speed = .{ 2.2, 5.0 }, .up_vel = 1.4, .s0 = 0.38, .s1 = 0.72, .add = 0, .tex = "crimson_smoke", .col = .a, .col2 = .d, .k = 0.95, .a = 0.82, .ramp = .smoke },
@@ -89,6 +88,7 @@
         },
         // W: 灵魂熔炉 (Soul Furnace) — crimson blood shield dome -> fiery shockwave detonation
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.38, .h = 0.68, .tilt = 0.30, .dur = 0.34, .tex = "blood_dome", .mask = "ash_furnace_mask", .distort = true, .col = .a, .col2 = .b, .k = 1.18, .a = 0.86, .ink = true, .toon = true, .spin = 3.2 },
                 .{ .what = .halo, .pt = .chest, .r = 1.35, .dur = 0.26, .col = .a, .k = 1.15 },
@@ -113,12 +113,12 @@
         },
         // E: 杀手怒吼 (Roar of the Slayer) — breath gather -> sonic shockwave roar + crimson chest shred
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .sprite, .pt = .head, .r = 0.48, .dur = 0.14, .tex = "juggernaut_hit", .col = .a, .col2 = .b, .k = 1.12, .a = 0.76, .toon = true },
                 .{ .what = .halo, .pt = .head, .r = 0.72, .dur = 0.15, .col = .a, .k = 1.10 },
             },
             .release = .{
-                .{ .what = .arc, .r = 2.4, .half = 0.46, .fwd = 0.45, .dur = 0.22, .col = .a, .k = 1.18, .a = 0.86, .height = 0.75 },
                 .{ .what = .splinter, .pt = .head, .r = 2.4, .h = 1.0, .dur = 0.20, .col = .a, .pk = .cut },
                 .{ .what = .emit, .pt = .chest, .fwd = 0.5, .pk = .smoke, .count = 8, .jitter = 0.25, .speed = .{ 4.5, 9.0 }, .spread = 0.35, .s0 = 0.30, .s1 = 0.55, .add = 0, .tex = "crimson_smoke", .col = .d, .col2 = .a, .k = 1.0, .a = 0.78, .ramp = .smoke },
                 .{ .what = .light, .pt = .head, .fwd = 0.6, .r = 4.5, .dur = 0.20, .col = .a, .k = 1.15 },
@@ -132,6 +132,7 @@
         },
         // R: 无可阻挡的冲锋 (Unstoppable Onslaught) — fiery charge envelope + afterimages -> gold-to-crimson impact shatter
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .halo, .pt = .chest, .r = 1.35, .dur = 0.18, .col = .b, .k = 1.22 },
                 .{ .what = .shock, .r = 2.0, .dur = 0.20, .col = .b, .k = 1.18, .a = 0.78 },

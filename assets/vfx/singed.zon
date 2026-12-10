@@ -67,6 +67,7 @@
     .skills = .{
         // Q: Poison Trail — billowing vivid purple gas clouds & drifting purple droplets (windup=0 -> empty release)
         .{
+            .shape = .circle,
             .cast = .{},
             .release = .{},
             .field = .{ .tex = "poison_pool", .mask = "fume_mask", .shell_kind = null, .ground_tex = "poison_pool", .ground_a = 0.38, .ground_add = 0.06, .spin = 0.35, .toon = false, .pal = .emerald, .pal2 = .shadow, .k = 0.98, .ink_ground = false, .perimeter_ring = false, .emit_tex = "toxic_cloud", .emit_add = 0.10, .emit_size = 0.78 },
@@ -76,6 +77,7 @@
         },
         // W: Mega Adhesive — high lobbed yellow-tan sticky orb -> radial splatter puddle with crisp cyan border ring
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.28, .dur = 0.14, .tex = "adhesive_orb", .pal = .gold, .pal2 = .sand, .k = 1.08, .a = 0.80, .toon = true },
             },
@@ -91,6 +93,7 @@
         },
         // E: Fling — scoop grab -> over-the-shoulder airborne fling with dust puffs -> ground impact slam
         .{
+            .shape = .single,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.34, .dur = 0.14, .tex = "fling_arc", .pal = .moon, .pal2 = .mist, .k = 1.05, .a = 0.72, .toon = true },
             },
@@ -99,8 +102,7 @@
                 .{ .what = .emit, .pk = .smoke, .pt = .ground, .count = 12, .r = 0.85, .speed = .{ 1.2, 3.0 }, .up_vel = 0.9, .jitter = 0.45, .s0 = 0.36, .s1 = 0.72, .add = 0, .tex = "dust_puff", .pal = .mist, .pal2 = .steel, .k = 0.95, .a = 0.64 },
             },
             .area = .{
-                .{ .what = .stamp, .r = 1.25, .dur = 0.44, .tex = "fling_slam", .pal = .ember, .pal2 = .gold, .k = 1.10, .a = 0.86, .add = 0.55, .toon = false, .ramp = .strike },
-                .{ .what = .shock, .r = 1.25, .dur = 0.30, .pal = .ember, .pal2 = .gold, .k = 1.06, .a = 0.65, .shake = 0.22 },
+                .{ .what = .stamp, .r = 1.25, .dur = 0.44, .tex = "fling_slam", .pal = .ember, .pal2 = .gold, .k = 1.10, .a = 0.86, .add = 0.55, .toon = false, .ramp = .strike, .shake = 0.22 },
                 .{ .what = .emit, .pk = .smoke, .radial = true, .pt = .ground, .count = 10, .ring_r = 0.30, .speed = .{ 1.8, 3.6 }, .up_vel = 0.8, .s0 = 0.30, .s1 = 0.60, .add = 0, .tex = "dust_puff", .pal = .mist, .pal2 = .steel, .k = 0.95, .a = 0.64 },
                 .{ .what = .emit, .pk = .spark, .radial = true, .pt = .ground, .count = 8, .ring_r = 0.25, .speed = .{ 2.2, 4.2 }, .up_vel = 1.4, .grav = 5.0, .s0 = 0.14, .pal = .ember, .pal2 = .gold, .k = 1.10, .a = 0.80 },
             },
@@ -110,6 +112,7 @@
         },
         // R: Insanity Potion — gulp potion -> neon-green fume eruption & running green acid footprints (variant 1)
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.40, .dur = 0.12, .tex = "acid_bubbles", .pal = .void_purple, .pal2 = .sprout, .k = 1.15, .a = 0.86, .toon = true },
             },

@@ -64,6 +64,7 @@
     .skills = .{
         // Q: Stretching Strikes — glossy green elastic arm projectile + tether + Q2 twin-arm collision splash
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.36, .dur = 0.22, .tex = "elastic_stretch", .col = .a, .col2 = .a, .k = 0.96, .a = 0.72, .toon = true },
                 .{ .what = .flash, .pt = .grip, .r = 0.22, .dur = 0.12, .col = .a, .a = 0.40, .k = 0.90 },
@@ -80,7 +81,6 @@
                 .{ .when_variant = 2, .what = .stamp, .dk = .disc, .r = 1.25, .dur = 0.52, .col = .d, .a = 0.46, .add = 0, .height = 0.05 },
                 .{ .when_variant = 2, .what = .stamp, .r = 1.30, .dur = 0.56, .tex = "cell_puddle", .col = .a, .col2 = .a, .k = 0.92, .a = 0.68, .add = 0, .toon = true, .ramp = .mark },
                 .{ .when_variant = 2, .what = .shell, .shell_kind = .dome, .r = 1.10, .h = 0.38, .dur = 0.26, .tex = "goo_splash", .mask = "viscous_mask", .distort = true, .col = .a, .col2 = .a, .k = 0.90, .a = 0.72, .ink = true, .toon = true, .shake = 0.18 },
-                .{ .when_variant = 2, .what = .shock, .at = 0.02, .r = 1.55, .dur = 0.22, .col = .a, .k = 0.88, .a = 0.34 },
                 .{ .when_variant = 2, .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .count = 12, .speed = .{ 2.0, 4.4 }, .up_vel = 1.5, .grav = 4.2, .s0 = 0.26, .s1 = 0.40, .tex = "goo_droplets", .col = .a, .col2 = .a, .k = 0.92, .a = 0.74, .add = 0, .ramp = .smoke },
                 .{ .when_variant = 2, .what = .emit, .at = 0.03, .pk = .glow, .radial = true, .count = 9, .speed = .{ 2.2, 4.6 }, .up_vel = 2.0, .grav = 5.4, .s0 = 0.20, .s1 = 0.12, .tex = "gel_globules", .col = .a, .col2 = .a, .k = 0.94, .a = 0.76 },
             },
@@ -92,6 +92,7 @@
         },
         // W: Unstable Matter — swirling volumetric green splash wave + radial droplets + glossy green goo chunk field
         .{
+            .shape = .circle,
             .cast = .{},
             .release = .{},
             .area = .{
@@ -128,6 +129,7 @@
         },
         // E: Elastic Slingshot — twin planted fist tethers during pull-back -> parabolic leap -> wide flat green splatter
         .{
+            .shape = .circle,
             .cast = .{},
             .release = .{},
             .tether = .{ .tex = "elastic_stretch", .mask = "viscous_mask", .src_pt = .grip, .twin_src_pt = .off_grip, .dst_sep = 0.55, .dst_y = 0.08, .r = 0.28, .dark_core = false, .core_k = 0.22, .ink = true, .toon = true, .col = .a, .col2 = .a, .k = 1.05, .endpoint_rings = false, .emit_tex = "goo_droplets" },
@@ -149,6 +151,7 @@
         },
         // R: Let's Bounce! — 4 radial swirling green slime vortex splashes + vertical rising motes
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 1.25, .h = 0.46, .dur = 0.12, .tex = "slime_blob", .mask = "viscous_mask", .distort = true, .col = .a, .col2 = .a, .k = 0.90, .a = 0.74, .ink = true, .toon = true },
             },

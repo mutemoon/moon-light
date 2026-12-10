@@ -33,7 +33,7 @@ pub fn cast(v: *Vfx, g: *game.Game, c: anytype) void {
     switch (c.a.style) {
         .camille_e => v.splinter(at(p, 1.0), dir3(c.dir), 4.2, 0.08, k3(moon, 1.5), 0.16, .cut),
         .camille_r => {
-            v.shock(p, 3.0, 0.35, hue);
+            v.splinter(at(p, 0.9), .init(0, 1, 0), 2.8, 0.14, k3(hue, 1.6), 0.22, .cut);
             v.flash(at(p, 1.3), 1.3, hue, 0.22);
         },
         else => {},
@@ -45,12 +45,18 @@ pub fn release(v: *Vfx, g: *game.Game, c: anytype) void {
     const p = wm(c.p);
     if (c.a.style == .camille_w) {
         const rr = mm(c.a.range);
+        const arc_half = @max(c.a.radius - 0.05, 0.1);
         v.mark(.{ .p = p, .r = rr, .ry = rr, .dur = 0.65, .col = style.ink, .a = 0.44, .kind = .cone, .rot = c.dir, .param = c.a.radius, .add = 0 });
-        v.arc(p, rr, c.dir, c.a.radius, 0.26, k3(hue, 1.5), 0.85, 0.90);
-        v.arc(p, rr * 0.88, c.dir, c.a.radius, 0.16, moon, 1.15, 0.70);
-        v.sweep(p.add(Vec2.fromAngle(c.dir).mul(rr * 0.35)), rr * 0.68, c.dir, tx(T, .sweep, .{}), 0.4, k3(hue, 0.85), 0.75);
-        v.arc(p, mm(data.camille.w_inner_r), c.dir, c.a.radius, 0.20, style.slate, 0.40, 0.40);
-        v.emit(.{ .kind = .sliver, .n = 14, .p = at(p.add(Vec2.fromAngle(c.dir).mul(rr * 0.82)), 0.75), .jitter = 0.5, .dir = dir3(c.dir + pi * 0.5), .speed = .{ 5, 9 }, .drag = 6, .life = .{ 0.16, 0.26 }, .s0 = 0.045, .col = k3(hue, 1.7), .col2 = moon, .stretch = 0.06 });
+        v.mark(.{ .p = p, .r = rr, .ry = rr, .dur = 0.34, .col = m3(hue, moon, 0.50), .a = 0.92, .kind = .arc_band, .rot = c.dir, .param = c.a.radius, .seed = data.camille.w_inner_r / c.a.range, .add = 1, .height = 0.07 });
+        v.arc(p, rr, c.dir, arc_half, 0.26, k3(hue, 1.5), 0.85, 0.90);
+        v.arc(p, rr * 0.88, c.dir, arc_half, 0.16, moon, 1.15, 0.70);
+        v.arc(p, mm(data.camille.w_inner_r), c.dir, arc_half, 0.20, style.slate, 0.40, 0.40);
+        for (0..7) |i| {
+            const f = @as(f32, @floatFromInt(i)) / 3.0 - 1.0;
+            const sa = c.dir + f * arc_half * 0.85;
+            const sp = p.add(Vec2.fromAngle(sa).mul(rr * (0.65 + 0.28 * v.rnd())));
+            v.emit(.{ .kind = .sliver, .n = 2, .p = at(sp, 0.75), .jitter = 0.15, .dir = dir3(c.dir + pi * 0.5), .speed = .{ 4, 8 }, .drag = 6, .life = .{ 0.16, 0.26 }, .s0 = 0.045, .col = k3(hue, 1.7), .col2 = moon, .stretch = 0.06 });
+        }
         v.light(at(p.add(Vec2.fromAngle(c.dir).mul(rr * 0.6)), 0.9), k3(hue, 1.9), 5.0, 0.28);
         v.bump(p, 0.16);
     }
@@ -62,7 +68,6 @@ pub fn area(v: *Vfx, e: anytype) void {
 }
 
 pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
-    _ = g;
     const p = wm(k.p);
     const to = wm(k.to);
     const d = to.sub(p);
@@ -71,24 +76,23 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
         .camille_q => {
             if (k.seg == 1) {
                 v.splinter(at(p, 1.0), dir3(ang), 2.2, 0.14, k3(hue, 1.5), 0.18, .cut);
-                v.shock(p, 1.3, 0.22, hue);
                 v.sprite(at(p.add(Vec2.fromAngle(ang).mul(1.2)), 1.0), tx(T, .snip, .{ .erode = 0.5 }), 0.6, 1.5, 0.18, k3(hue, 1.15), 1, 0);
+                v.flash(at(p, 1.0), 0.9, hue, 0.14);
                 v.flecks(at(p, 1.0), dir3(ang), 6, moon, 6.0);
             } else {
                 v.anims.get(k.src).play(&clips.q2);
                 if (k.seg >= 3) {
                     v.splinter(at(p, 1.0), dir3(ang + 0.55), 2.8, 0.18, k3(moon, 1.7), 0.24, .cut);
                     v.splinter(at(p, 1.0), dir3(ang - 0.55), 2.8, 0.18, k3(gold, 1.6), 0.24, .cut);
-                    v.shock(p, 2.2, 0.30, moon);
                     for ([_]f32{ 0.55, -0.55 }) |da| v.stamp(p.add(Vec2.fromAngle(ang + da).mul(1.4)), 1.5, 0.5, ang + da, tx(T, .snip_true, .{}), 0.35, k3(m3(gold, moon, 0.3), 1.05), 1.0, 0);
                     v.emit(.{ .kind = .star, .n = 8, .p = at(p, 1.05), .jitter = 0.35, .up = 1.4, .drag = 2.2, .life = .{ 0.25, 0.45 }, .s0 = 0.16, .col = k3(gold, 1.7), .col2 = moon });
                     v.flash(at(p, 1.0), 1.35, m3(moon, gold, 0.5), 0.20);
                     v.light(at(p, 1.1), k3(gold, 2.2), 5.0, 0.30);
                     v.bump(p, 0.24);
                 } else {
-                    v.arc(p, 2.0, ang, 1.1, 0.22, hue, 1.2, 0.85);
-                    v.sweep(p, 2.0, ang, tx(T, .strike, .{}), 0.3, k3(hue, 1.05), 0.95);
                     v.splinter(at(p, 1.0), dir3(ang), 2.4, 0.16, k3(hue, 1.5), 0.20, .cut);
+                    v.sprite(at(p.add(Vec2.fromAngle(ang).mul(1.1)), 1.0), tx(T, .snip, .{ .erode = 0.5 }), 0.6, 1.4, 0.18, k3(hue, 1.15), 1, 0);
+                    v.flecks(at(p, 1.0), dir3(ang), 6, hue, 6.0);
                     v.flash(at(p, 1.0), 1.0, hue, 0.16);
                 }
             }
@@ -108,7 +112,10 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
                 v.mist(p, 0.4, 6, 2.5);
                 v.emit(.{ .kind = .smoke, .n = 3, .p = at(p, 0.5), .jitter = 0.3, .up = 0.4, .drag = 2.5, .life = .{ 0.4, 0.7 }, .s0 = 0.4, .s1 = 1.0, .col = k3(style.mist, 0.8), .alpha = 0.4, .add = 0, .spin = 1, .tex = tx(T, .bounce, .{ .erode = 0.5 }) });
             } else {
-                v.shock(p, 2.2, 0.30, hue);
+                const f = if (g.w.get(k.src, .pos)) |ps| ps.face else 0;
+                v.splinter(at(p, 1.0), dir3(f), 2.4, 0.16, k3(hue, 1.6), 0.20, .cut);
+                v.flecks(at(p, 1.0), dir3(f), 10, moon, 7.0);
+                v.emit(.{ .kind = .star, .n = 6, .p = at(p, 1.0), .jitter = 0.25, .up = 1.0, .drag = 2.5, .life = .{ 0.2, 0.4 }, .s0 = 0.14, .col = k3(hue, 1.6), .col2 = moon });
                 v.flash(at(p, 1.0), 1.2, m3(moon, hue, 0.5), 0.18);
                 v.bump(p, 0.22);
             }
@@ -150,12 +157,14 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         v.ribbonT(b, swing_tex, st.trail_l[0..@min(st.nt_l, 18)], 0.30, 0.20, m3(hue, moon, 0.45), 1.2);
     }
 
-    // Dynamic team-colored W outer sweetspot telegraph.
+    // Dynamic W inner cone + high-contrast outer sweetspot arc_band telegraph.
     if (h.cast.slot == 1) {
         const f = std.math.clamp(1 - h.cast.t / @max(a1.windup, 0.01), 0, 1);
         const wr = mm(a1.range);
-        b.decalX(p, wr, wr, tc, 0.20 + 0.22 * f, .cone, face, a1.radius, 0.05, 0, f, 0);
-        b.decalX(p, wr, wr, m3(hue, moon, 0.45), 0.30 + 0.35 * f, .arc, face, a1.radius, 0.06, 1, 0.45, 0);
+        const ratio = data.camille.w_inner_r / a1.range;
+        b.decalX(p, wr, wr, style.ink, 0.24, .cone, face, a1.radius, 0.048, 0, f, 0);
+        b.decalX(p, wr, wr, style.ink, 0.50 + 0.16 * f, .arc_band, face, a1.radius, 0.052, 0, f, ratio);
+        b.decalX(p, wr, wr, m3(hue, moon, 0.55), 0.65 + 0.30 * f, .arc_band, face, a1.radius, 0.066, 1, f, ratio);
     }
 
     // Q2 true-damage charge timing ring.

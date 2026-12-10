@@ -63,6 +63,7 @@
     .skills = .{
         // Q: 弹跳炸弹 (Bouncing Bomb) — arcing dark bomb with glowing fuse -> bounce ground flashes -> fiery soot explosion
         .{
+            .shape = .line, .variant_shapes = .{ .{ .variant = 0, .shape = .circle }, .{ .variant = 1, .shape = .circle } },
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.44, .dur = 0.16, .col = .a, .a = 0.78, .k = 1.12 },
                 .{ .what = .sprite, .pt = .grip, .r = 0.46, .dur = 0.18, .tex = "fuse_star", .col = .a, .col2 = .c, .a = 0.82, .k = 1.14, .toon = true },
@@ -95,6 +96,7 @@
         },
         // W: 定点爆破 (Satchel Charge) — thrown red satchel -> crimson perimeter ring + satchel pod -> gold-soot blast & warm shrapnel knockback
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.40, .dur = 0.14, .col = .b, .a = 0.74, .k = 1.10 },
             },
@@ -126,6 +128,7 @@
         },
         // E: 海克斯爆破雷区 (Hexplosive Minefield) — thrown bomb bundle -> central scatter flash -> 11 small glowing mines -> crisp per-mine puffs
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.42, .dur = 0.16, .col = .a, .a = 0.74, .k = 1.10 },
             },
@@ -155,6 +158,7 @@
         },
         // R: 科学的地狱炮弹 (Mega Inferno Bomb) — overhead heft -> sky launch jet -> plunging mega bomb -> golden blast & billowing soot mushroom
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .head, .up = 0.3, .r = 0.65, .dur = 0.22, .col = .b, .a = 0.82, .k = 1.15 },
                 .{ .what = .sprite, .pt = .head, .up = 0.4, .r = 0.72, .dur = 0.25, .tex = "fuse_star", .col = .a, .col2 = .c, .a = 0.86, .k = 1.18, .toon = true, .ramp = .bloom },

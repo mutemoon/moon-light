@@ -198,6 +198,7 @@
     .skills = .{
         // Q: Boomerang Blade — crisp 0.25s windup glint + flat spinning golden chalicar, aqua core glow & wide ribbon wake
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.50, .dur = 0.20, .col = .a, .k = 1.15, .a = 0.78 },
                 .{ .what = .sprite, .pt = .grip, .r = 0.58, .dur = 0.24, .tex = "chalicar_spin", .col = .a, .col2 = .b, .toon = true, .a = 0.82, .k = 1.14, .spin = 8.0 },
@@ -216,6 +217,7 @@
         },
         // W: Ricochet — aqua-gold activation flare + empowered primary & sequential aqua wind-vortex glaives
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.82, .dur = 0.22, .tex = "ricochet_arc", .col = .b, .col2 = .a, .toon = true, .a = 0.90, .k = 1.26, .spin = 10.0 },
                 .{ .what = .flash, .pt = .grip, .r = 0.62, .dur = 0.16, .col = .c, .k = 1.20, .a = 0.82 },
@@ -231,6 +233,7 @@
         },
         // E: Spell Shield — snap cyan flare -> live_vfx 1.5s sphere -> area royal-blue pop shock + emerald heal
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 1.38, .dur = 0.22, .col = .c, .k = 1.28, .a = 0.90 },
                 .{ .what = .halo, .pt = .chest, .r = 1.52, .dur = 0.28, .col = .b, .k = 1.22, .a = 0.80 },
@@ -239,7 +242,6 @@
             },
             .release = .{},
             .area = .{
-                .{ .what = .shock, .pt = .ground, .r = 2.2, .dur = 0.34, .pal = .storm, .a = 0.90, .k = 1.26 },
                 .{ .what = .stamp, .pt = .ground, .r = 2.1, .dur = 0.32, .tex = "aegis_burst", .toon = true, .pal = .storm, .col2 = .b, .a = 0.82, .k = 1.24 },
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.65, .h = 0.48, .dur = 0.30, .tex = "aegis_burst", .toon = true, .pal = .storm, .col2 = .b, .a = 0.84, .k = 1.26, .spin = 3.2 },
                 .{ .what = .flash, .pt = .chest, .r = 1.25, .dur = 0.18, .col = .c, .k = 1.28, .a = 0.88 },
@@ -251,6 +253,7 @@
         },
         // R: On The Hunt — crisp aqua-cyan activation burst on self & allies -> live_vfx 8.0s spinning speed ring & trails
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .shock, .pt = .ground, .r = 2.1, .dur = 0.34, .pal = .storm, .a = 0.88, .k = 1.24 },
                 .{ .what = .shell, .shell_kind = .flat_quad, .pt = .ground, .up = 0.12, .r = 1.35, .h = 1.35, .dur = 0.36, .tex = "hunt_ring", .toon = false, .col = .b, .col2 = .c, .a = 0.80, .k = 1.22, .spin = 5.0 },

@@ -96,18 +96,20 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
     const ang = if (dir.len() > 0.05) dir.angle() else fallback_ang;
     switch (k.tag) {
         .riven_q => {
-            const seg: f32 = @floatFromInt(@min(k.seg, 2));
-            const rr: f32 = 1.9 + seg * 0.55;
-            v.arc(p, rr, ang, 1.25 + seg * 0.25, 0.24, k3(hue, 1.4), 0.75, 0.85);
-            v.splinter(at(p, 1.0), dir3(ang), rr * 1.1, 0.16, k3(moon, 1.3), 0.20, .cut);
-            v.stamp(p.add(Vec2.fromAngle(ang).mul(rr * 0.55)), rr * 0.6, 0.5, ang, tx(T, .dash, .{}), 0.3, k3(hue, 1.05), 0.9, 0);
-            if (k.seg >= 2) v.sweep(to, 2.6, ang, tx(T, .dash_third, .{}), 0.4, k3(hue, 1.1), 1.0);
+            const ult_on = if (g.w.get(k.src, .hero)) |h| h.kit.riven.ult_t > 0 else false;
+            const q_rad = data.hero(.riven).abilities[0].radius;
+            const hit_r = mm(if (k.seg >= 2) q_rad + 60.0 else q_rad) * (if (ult_on) @as(f32, 1.25) else 1.0);
+            const dash_len = dir.len();
+            const mid = p.lerp(to, 0.5);
+            v.mark(.{ .p = mid, .r = @max(dash_len * 0.5, hit_r * 0.7), .ry = hit_r, .dur = 0.26, .col = hue, .a = 0.55, .kind = .trail, .rot = ang, .add = 1 });
+            v.splinter(at(p, 1.0), dir3(ang), @max(dash_len, hit_r), 0.18, k3(moon, 1.3), 0.20, .cut);
+            v.stamp(mid, @max(dash_len * 0.5 + hit_r * 0.4, hit_r), hit_r * 0.65, ang, tx(T, .dash, .{}), 0.3, k3(hue, 1.05), 0.9, 0);
             v.emit(.{ .kind = .glow, .n = 3 + 2 * @as(usize, k.seg), .p = at(p.lerp(to, 0.7), 1.0), .jitter = 0.3, .dir = dir3(ang), .speed = .{ 2, 5 }, .spread = 0.5, .grav = 4, .drag = 2, .life = .{ 0.4, 0.7 }, .s0 = 0.14, .col = k3(hue, 1.2), .col2 = moon, .spin = 6, .tex = tx(T, .broken, .{ .erode = 0.35 }) });
             v.emit(.{ .kind = .sliver, .n = 10, .p = at(p.lerp(to, 0.6), 0.9), .jitter = 0.35, .dir = dir3(ang), .speed = .{ 5, 8 }, .drag = 6, .life = .{ 0.14, 0.22 }, .s0 = 0.04, .col = k3(hue, 1.6), .stretch = 0.05 });
             if (k.seg >= 2) {
-                v.mark(.{ .p = to, .r = 2.6, .ry = 0, .dur = 0.95, .col = style.ink, .a = 0.50, .kind = .swirl, .add = 0 });
-                v.shock(to, 2.7, 0.34, hue);
-                for (0..5) |i| v.fissure(to, ang + (@as(f32, @floatFromInt(i)) - 2) * 0.62, 2.3, 0.34, 1.1, hue);
+                v.mark(.{ .p = to, .r = hit_r, .ry = 0, .dur = 0.95, .col = style.ink, .a = 0.50, .kind = .swirl, .add = 0 });
+                v.shock(to, hit_r, 0.34, hue);
+                for (0..5) |i| v.fissure(to, ang + (@as(f32, @floatFromInt(i)) - 2) * 0.62, hit_r * 0.90, 0.34, 1.1, hue);
                 v.tiles(to, 1.2, ang, pi * 0.8, 7, style.clay, 0.34, 0.8, 0.02);
                 v.shards(to, 0.4, 8, hue, 5.5, 0.18);
                 v.bump(to, 0.26);
@@ -115,10 +117,8 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
         },
         .riven_r => {
             if (k.seg == 0) {
-                v.mark(.{ .p = p, .r = 3.2, .ry = 0, .dur = 0.85, .col = style.ink, .a = 0.42, .kind = .swirl, .add = 0 });
-                v.shock(p, 3.6, 0.42, hue);
-                v.dial(p, 3.2, 0.85, m3(hue, gold, 0.3), 1);
-                v.stamp(p, 3.2, 3.2, 0, tx(T, .moon_field, .{}), 1.1, m3(hue, gold, 0.3), 0.75, 0.12);
+                v.dial(p, 1.5, 0.75, m3(hue, gold, 0.3), 1);
+                v.stamp(p, 1.5, 1.5, 0, tx(T, .moon_field, .{}), 0.9, m3(hue, gold, 0.3), 0.75, 0.12);
                 v.sprite(at(p, 1.3), tx(T, .reforge, .{ .erode = 0.5 }), 0.8, 2.2, 0.3, k3(hue, 1.2), 1, 0);
                 v.flash(at(p, 1.3), 1.5, hue, 0.22);
                 v.light(at(p, 1.5), k3(hue, 2.2), 6.5, 0.38);

@@ -93,6 +93,7 @@
     .skills = .{
         // Q: Sigil of Malice — dark-violet cast puff + golden orb + persistent overhead mark + shatter detonation
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .emit, .pt = .grip, .pk = .smoke, .count = 6, .speed = .{ 0.8, 2.0 }, .s0 = 0.26, .s1 = 0.46, .add = 0, .tex = "shadow_puff", .pal = .shadow, .pal2 = .ink, .k = 0.90, .a = 0.82, .ramp = .smoke },
                 .{ .what = .flash, .pt = .grip, .r = 0.40, .dur = 0.20, .pal = .amber, .k = 1.18 },
@@ -114,6 +115,7 @@
         },
         // W: Distortion — origin flash + dash dark afterimages + golden 3D decoy return pad + flat radial starburst AoE + W2 blink burst
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .stamp, .r = 1.00, .dur = 0.28, .tex = "distortion_pad", .pal = .shadow, .pal2 = .amber, .k = 1.05, .a = 0.65, .add = 0.30, .toon = true },
                 .{ .what = .flash, .pt = .chest, .r = 0.58, .dur = 0.16, .pal = .amber, .k = 1.16 },
@@ -165,6 +167,7 @@
         },
         // E: Ethereal Chains — live tethered chain bolt -> taut golden tether -> ground snare ring root snap
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.46, .dur = 0.16, .pal = .amber, .k = 1.14 },
                 .{ .what = .sprite, .pt = .grip, .r = 0.40, .dur = 0.24, .tex = "ethereal_chain", .pal = .amber, .pal2 = .shadow, .k = 1.14, .a = 0.86, .toon = true, .spin = 3.0 },
@@ -185,6 +188,7 @@
         },
         // R: Mimic — crimson-rose & dark shadow mirrored RQ (cast variant 1), RW (cast variant 2), RE (cast variant 3)
         .{
+            .shape = .line, .variant_shapes = .{ .{ .variant = 0, .shape = .circle }, .{ .variant = 1, .shape = .circle } },
             .cast = .{
                 // RQ cast windup (0.25s)
                 .{ .when_variant = 1, .what = .emit, .pt = .grip, .pk = .smoke, .count = 6, .speed = .{ 0.8, 2.0 }, .s0 = 0.28, .s1 = 0.50, .add = 0, .tex = "shadow_puff", .pal = .shadow, .pal2 = .ink, .k = 0.90, .a = 0.84, .ramp = .smoke },

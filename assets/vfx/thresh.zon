@@ -92,6 +92,7 @@
     .skills = .{
         // Q: 死亡判决 (Death Sentence) — 甩钩蓄势 -> 弯月钩镰 + 墨核锁链 -> 命中爆闪与胸前缠绕 -> Q2 暗影黑雾飞掠
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .shell, .at = 0.01, .shell_kind = .blade, .pt = .chest, .up = 0.50, .r = 1.15, .h = 0.28, .half = 1.70, .tilt = 0.30, .dur = 0.50, .tex = "hook_blade", .ink = false, .toon = true, .col = .a, .col2 = .c, .k = 1.26, .a = 0.92, .spin = 10.5, .ramp = .bloom },
                 .{ .what = .sprite, .at = 0.01, .pt = .grip, .r = 0.28, .dur = 0.50, .tex = "soul_wisp", .col = .a, .col2 = .c, .k = 1.12, .a = 0.72, .spin = 3.0, .toon = true, .ramp = .bloom },
@@ -116,6 +117,7 @@
         },
         // W: 魂引之灯 (Dark Passage) — 立体直立魂灯沿抛物线弧飞出 + 链节拖牵 -> 翠绿外圈 + 柔光灯笼场 + 透薄护盾环 -> 暗影涡流飞回
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.34, .dur = 0.15, .tex = "soul_wisp", .col = .a, .col2 = .c, .k = 1.12, .a = 0.80, .toon = true },
             },
@@ -137,6 +139,7 @@
         },
         // E: 厄运钟摆 (Flay) — 7.75m x 2.20m 无裁剪双轨钩箭头与侧翼弧标 + 满宽狂卷幽绿弯镰灵波横扫全道
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.34, .dur = 0.22, .tex = "soul_wisp", .col = .a, .col2 = .b, .k = 1.12, .a = 0.76, .toon = true },
                 .{ .what = .shell, .pt = .ground, .fwd = 1.375, .up = 0.06, .shell_kind = .flat_quad, .r = 3.875, .h = 1.22, .s0 = 1.0, .dur = 0.26, .tex = "flay_lane", .ink = false, .toon = true, .col = .a, .col2 = .b, .k = 1.22, .a = 0.90, .ramp = .bloom },
@@ -162,6 +165,7 @@
         },
         // R: 幽魂监牢 (The Box) — 5 顶点符文 + 5 道五边形地面连接线 + 5 根破土石柱（无缝衔接）-> 直面幽魂墙与亮绿横栏 -> 撞墙爆碎
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .stamp, .pt = .ground, .radial = true, .count = 5, .ring_r = 4.60, .rot_rel = -1.570796, .r = 0.58, .dur = 0.50, .tex = "box_pentagon", .col = .a, .col2 = .c, .k = 1.20, .a = 0.92, .toon = true, .ramp = .bloom },
                 .{ .what = .shell, .at = 0.01, .shell_kind = .flat_quad, .pt = .ground, .up = 0.05, .radial = true, .count = 5, .ring_r = 3.72, .rot_rel = -0.942478, .r = 0.075, .h = 2.70, .s0 = 1.0, .dur = 0.48, .tex = "lantern_ring", .ink = false, .toon = true, .col = .a, .col2 = .c, .k = 1.22, .a = 0.88, .ramp = .bloom },

@@ -80,6 +80,7 @@
     .skills = .{
         // Q: 荆棘重击 (Bramble Smash) — 0.35s overhead slam windup -> seafoam-aqua close shockwave w/ 4 mist blooms + sleek advancing ground wave
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.42, .dur = 0.34, .tex = "forest_dust", .col = .a, .col2 = .b, .pal = .teal, .pal2 = .aqua, .k = 1.05, .a = 0.62, .toon = true },
                 .{ .what = .sprite, .pt = .off_grip, .r = 0.38, .dur = 0.34, .tex = "forest_dust", .col = .a, .col2 = .b, .pal = .teal, .pal2 = .aqua, .k = 1.05, .a = 0.58, .toon = true },
@@ -95,7 +96,6 @@
                 .{ .what = .flash, .pt = .ground, .up = 0.45, .r = 1.25, .dur = 0.18, .col = .c, .pal = .moon, .k = 1.22, .a = 0.86 },
                 .{ .what = .stamp, .dk = .disc, .r = 0.0, .r_mul = 0.86, .dur = 0.50, .col = .d, .a = 0.46, .add = 0, .height = 0.05 },
                 .{ .what = .stamp, .r = 0.0, .r_mul = 0.82, .dur = 0.46, .tex = "bramble_slam", .col = .a, .col2 = .d, .pal = .teal, .pal2 = .ink, .k = 0.92, .a = 0.60, .toon = true, .ramp = .mark },
-                .{ .what = .shock, .at = 0.02, .r = 2.2, .dur = 0.24, .col = .a, .pal = .emerald, .k = 1.06, .a = 0.68 },
                 .{ .what = .emit, .at = 0.01, .pk = .smoke, .radial = true, .ring_r_mul = 0.66, .count = 4, .rot_rel = 0.78, .speed = .{ 1.2, 2.0 }, .up_vel = 0.5, .s0 = 0.48, .s1 = 0.82, .add = 1.0, .tex = "forest_dust", .col = .a, .col2 = .c, .pal = .emerald, .pal2 = .aqua, .k = 1.12, .a = 0.78, .ramp = .bloom },
                 .{ .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .count = 10, .jitter = 0.50, .speed = .{ 1.6, 3.4 }, .s0 = 0.34, .s1 = 0.58, .add = 0, .tex = "forest_dust", .col = .d, .col2 = .a, .pal = .ink, .pal2 = .teal, .k = 0.86, .a = 0.74, .ramp = .smoke },
                 .{ .what = .emit, .at = 0.03, .pk = .glow, .radial = true, .count = 8, .jitter = 0.35, .speed = .{ 1.8, 3.8 }, .up_vel = 1.8, .grav = 5.0, .s0 = 0.13, .s1 = 0.04, .tex = "sap_mote", .col = .a, .col2 = .c, .pal = .emerald, .pal2 = .moon, .k = 1.12, .a = 0.80 },
@@ -106,6 +106,7 @@
         },
         // W: 扭曲突刺 (Twisted Advance) — windup == 0 -> empty .release; root vortex dash handled by live_vfx -> tight emerge burst + root cage via live_vfx
         .{
+            .shape = .single,
             .cast = .{
                 .{ .what = .stamp, .dk = .disc, .r = 0.85, .dur = 0.28, .col = .d, .a = 0.48, .add = 0, .height = 0.05 },
                 .{ .what = .emit, .pk = .smoke, .radial = true, .count = 8, .jitter = 0.35, .speed = .{ 1.2, 2.8 }, .s0 = 0.32, .s1 = 0.52, .add = 0, .tex = "forest_dust", .col = .d, .col2 = .a, .pal = .ink, .pal2 = .teal, .k = 0.86, .a = 0.76, .ramp = .smoke },
@@ -114,7 +115,6 @@
             .area = .{
                 .{ .what = .flash, .pt = .ground, .up = 0.55, .r = 0.95, .dur = 0.18, .col = .a, .pal = .emerald, .k = 1.12, .a = 0.76 },
                 .{ .what = .stamp, .dk = .disc, .r = 0.95, .dur = 0.44, .col = .d, .a = 0.42, .add = 0, .height = 0.05 },
-                .{ .what = .shock, .at = 0.01, .r = 1.35, .dur = 0.22, .col = .a, .pal = .teal, .k = 1.04, .a = 0.58 },
                 .{ .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .count = 8, .jitter = 0.35, .speed = .{ 1.2, 2.6 }, .s0 = 0.30, .s1 = 0.52, .add = 0, .tex = "forest_dust", .col = .d, .col2 = .a, .pal = .ink, .pal2 = .teal, .k = 0.84, .a = 0.68, .ramp = .smoke },
                 .{ .what = .emit, .at = 0.02, .pk = .sliver, .radial = true, .count = 8, .speed = .{ 1.8, 4.0 }, .up_vel = 1.6, .grav = 5.0, .s0 = 0.16, .s1 = 0.05, .tex = "bark_splinter", .col = .b, .col2 = .d, .pal = .sand, .pal2 = .ink, .k = 0.58, .a = 0.84 },
             },
@@ -124,6 +124,7 @@
         },
         // E: 滚动荆棘 (Sapling Toss) — high-arcing earthy sapling w/ sleek teal arc -> landing dirt puff (var 1) -> volumetric emerald+soot burst (var 0/2)
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.44, .dur = 0.22, .tex = "sapling_lotus", .col = .b, .col2 = .a, .pal = .venom, .pal2 = .aqua, .k = 1.04, .a = 0.78, .toon = true },
             },
@@ -158,6 +159,7 @@
         },
         // R: 自然之力 (Nature's Grasp) — 5 clearly separated dark-wood bramble arches (.wave_barrel) wrapped in soft aqua mist + tight root snare on hit
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .stamp, .dk = .strip, .r = 3.0, .h = 1.2, .fwd = -0.4, .dur = 0.42, .col = .d, .a = 0.44, .add = 0, .height = 0.05 },
                 .{ .what = .fissure, .r = 2.4, .fwd = 0.4, .dur = 0.44, .col = .a, .pal = .teal, .k = 0.96, .a = 0.68 },
@@ -173,12 +175,10 @@
             },
             .area = .{
                 // Variant 1: Initial subtle ground surge behind Maokai
-                .{ .when_variant = 1, .what = .shock, .r = 2.4, .dur = 0.28, .col = .a, .pal = .teal, .k = 0.98, .a = 0.44 },
                 .{ .when_variant = 1, .what = .stamp, .dk = .strip, .r = 1.1, .h = 3.2, .fwd = -1.2, .dur = 0.52, .col = .d, .a = 0.38, .add = 0, .height = 0.05 },
                 // Variant 0: Per-lane root impact when a wave strikes an enemy hero (live_vfx draws the persistent snare cage)
                 .{ .when_variant = 0, .what = .flash, .pt = .ground, .up = 0.65, .r = 1.05, .dur = 0.18, .col = .c, .pal = .moon, .k = 1.18, .a = 0.82 },
                 .{ .when_variant = 0, .what = .stamp, .dk = .disc, .r = 1.05, .dur = 0.56, .col = .d, .a = 0.44, .add = 0, .height = 0.05 },
-                .{ .when_variant = 0, .what = .shock, .at = 0.01, .r = 1.45, .dur = 0.22, .col = .a, .pal = .aqua, .k = 1.04, .a = 0.56 },
                 .{ .when_variant = 0, .what = .emit, .at = 0.02, .pk = .sliver, .radial = true, .count = 10, .speed = .{ 2.0, 4.4 }, .up_vel = 1.8, .grav = 5.0, .s0 = 0.18, .s1 = 0.06, .tex = "bark_splinter", .col = .b, .col2 = .d, .pal = .sand, .pal2 = .ink, .k = 0.58, .a = 0.86 },
             },
             .on_hit = .{

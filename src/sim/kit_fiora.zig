@@ -42,6 +42,36 @@ fn sideAngle(idx: u8) f32 {
     return @as(f32, @floatFromInt(idx % 4)) * (std.math.pi * 0.5);
 }
 
+/// Half-angle (radians) of each vital's hittable arc (~48.7°, ~97° cone),
+/// matching the 90° compass quadrant and 0.72 rad visual chevron with slight forgiveness.
+const vital_half_angle: f32 = 0.85;
+
+fn matchingVitalSide(k: *const State, pos: Vec2, face: f32, dst: Entity, dst_pos: Vec2) ?u8 {
+    const delta = pos.sub(dst_pos);
+    const ang = if (delta.len() > 1e-3) delta.angle() else face + std.math.pi;
+    if (k.r_t > 0 and k.r_dst.eql(dst)) {
+        if (k.r_mask == 0) return null;
+        var best_side: ?u8 = null;
+        var best_diff: f32 = vital_half_angle;
+        var s: u8 = 0;
+        while (s < 4) : (s += 1) {
+            if ((k.r_mask & (@as(u8, 1) << @intCast(s))) == 0) continue;
+            const diff = @abs(math.lerpAngle(0, ang - sideAngle(s), 1));
+            if (diff <= best_diff) {
+                best_diff = diff;
+                best_side = s;
+            }
+        }
+        return best_side;
+    }
+    if (k.vital_dst.eql(dst)) {
+        if (@abs(math.lerpAngle(0, ang - sideAngle(k.vital_dir), 1)) <= vital_half_angle) {
+            return k.vital_dir;
+        }
+    }
+    return null;
+}
+
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const k = &h.kit.fiora;
     const p = g.w.get(e, .pos).?.p;
@@ -164,30 +194,12 @@ fn triggerVital(g: *Game, e: Entity, h: *comp.Hero, dst: Entity, side: u8) void 
     }
 }
 
-fn hitVitalCheck(g: *Game, e: Entity, h: *comp.Hero, dst: Entity, smart: bool) bool {
-    const k = &h.kit.fiora;
+fn hitVitalCheck(g: *Game, e: Entity, h: *comp.Hero, dst: Entity, approach_face: f32) bool {
     const p = g.w.get(e, .pos).?.p;
     const dp = g.w.get(dst, .pos).?.p;
-    const ang = p.sub(dp).angle();
-
-    if (k.r_t > 0 and k.r_dst.eql(dst) and k.r_mask != 0) {
-        var s: u8 = 0;
-        while (s < 4) : (s += 1) {
-            const bit = @as(u8, 1) << @intCast(s);
-            if (k.r_mask & bit == 0) continue;
-            if (smart or @abs(math.lerpAngle(0, ang - sideAngle(s), 1)) <= 1.25) {
-                triggerVital(g, e, h, dst, s);
-                return true;
-            }
-        }
-    }
-    if (k.vital_dst.eql(dst)) {
-        if (smart or @abs(math.lerpAngle(0, ang - sideAngle(k.vital_dir), 1)) <= 1.25) {
-            triggerVital(g, e, h, dst, k.vital_dir);
-            return true;
-        }
-    }
-    return false;
+    const side = matchingVitalSide(&h.kit.fiora, p, approach_face, dst, dp) orelse return false;
+    triggerVital(g, e, h, dst, side);
+    return true;
 }
 
 pub fn manaCost(h: *const comp.Hero, slot: u8) f32 {
@@ -225,7 +237,7 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
     const h = g.w.get(e, .hero) orelse return;
     if (h.kind != .fiora) return;
     const tu = g.w.get(target, .unit) orelse return;
-    if (tu.kind == .hero) _ = hitVitalCheck(g, e, h, target, false);
+    if (tu.kind == .hero) _ = hitVitalCheck(g, e, h, target, g.w.get(e, .pos).?.face);
     // Apply E first-hit slow right when e_hits transitioned 2 -> 1 (it was decremented in modifyBasicAttack).
     if (h.kit.fiora.e_hits == 1 and !tu.kind.structure()) {
         _ = effect.applyCc(g, e, target, .slow, tune.e_slow_dur, tune.e_slow);
@@ -276,11 +288,12 @@ pub fn onQImpact(g: *Game, e: Entity, h: *comp.Hero, a: *const Ability, dmg: f32
     var best_score: f32 = -1e9;
     for (candidates.slice()) |cand| {
         const tu = g.w.get(cand, .unit).?;
-        const dist = g.w.get(cand, .pos).?.p.dist(end) - tu.radius;
+        const cp = g.w.get(cand, .pos).?.p;
+        const dist = cp.dist(end) - tu.radius;
         var score: f32 = -dist;
         if (tu.kind == .hero) {
             score += 400;
-            if (k.vital_dst.eql(cand) or (k.r_t > 0 and k.r_dst.eql(cand))) score += 800;
+            if (matchingVitalSide(k, end, pos.face, cand, cp) != null) score += 800;
         } else if (g.w.get(cand, .health).?.hp <= dmg) {
             score += 500;
         }
@@ -291,11 +304,12 @@ pub fn onQImpact(g: *Game, e: Entity, h: *comp.Hero, a: *const Ability, dmg: f32
     }
     if (!best.isNone()) {
         const bp = g.w.get(best, .pos).?.p;
+        const approach_face = pos.face;
         const to_t = bp.sub(end);
         if (to_t.len() > 1e-3) pos.face = to_t.angle();
         var final_dmg = dmg;
         if (g.w.get(best, .unit).?.kind == .hero) {
-            if (hitVitalCheck(g, e, h, best, true)) final_dmg *= 2.0;
+            if (hitVitalCheck(g, e, h, best, approach_face)) final_dmg *= 2.0;
         }
         g.hit(.{ .src = e, .dst = best, .amount = final_dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = .fiora_q });
         h.cd[0] *= (1.0 - tune.q_refund);

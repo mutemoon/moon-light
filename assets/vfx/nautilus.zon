@@ -79,6 +79,7 @@
     .skills = .{
         // Q: 疏浚之线 (Dredge Line) — heavy dark-iron flat_quad anchor + dark iron chain tether + muddy earth dust wake
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.42, .dur = 0.22, .tex = "abyss_anchor", .col = .d, .col2 = .b, .k = 0.75, .a = 0.60, .toon = true },
                 .{ .what = .emit, .at = 0.02, .pk = .smoke, .pt = .ground, .up = 0.15, .count = 4, .speed = .{ 0.8, 1.8 }, .s0 = 0.28, .s1 = 0.44, .add = 0, .tex = "brine_smoke", .col = .d, .col2 = .b, .k = 0.34, .a = 0.68, .ramp = .smoke },
@@ -92,7 +93,6 @@
             .area = .{
                 .{ .what = .stamp, .dk = .disc, .r = 1.15, .dur = 0.56, .col = .d, .a = 0.68, .add = 0, .height = 0.05 },
                 .{ .what = .stamp, .r = 1.25, .h = 1.08, .dur = 0.24, .tex = "abyss_anchor", .pal = .amber, .col2 = .d, .k = 0.72, .a = 0.94, .add = 0, .toon = true, .ramp = .strike },
-                .{ .what = .shock, .at = 0.01, .r = 1.20, .dur = 0.20, .col = .c, .k = 0.92, .a = 0.52 },
                 .{ .what = .emit, .at = 0.01, .pk = .smoke, .radial = true, .count = 16, .jitter = 0.58, .speed = .{ 1.4, 3.4 }, .up_vel = 1.1, .s0 = 0.44, .s1 = 0.78, .life = .{ 0.45, 0.85 }, .add = 0, .tex = "brine_smoke", .col = .d, .col2 = .b, .k = 0.36, .a = 0.92, .ramp = .smoke },
                 .{ .what = .emit, .at = 0.02, .pk = .sliver, .radial = true, .count = 7, .speed = .{ 2.0, 4.4 }, .s0 = 0.14, .s1 = 0.05, .tex = "hull_splinter", .col = .d, .col2 = .b, .k = 0.84, .a = 0.80 },
             },
@@ -103,6 +103,7 @@
         },
         // W: 泰坦的愤怒 (Titan's Wrath) — emerald shield cast halo + 4 diving-bell shields (live_vfx) + dark-teal brine AoE vortex
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .stamp, .dk = .ring, .r = 1.35, .dur = 0.34, .col = .a, .k = 1.02, .a = 0.68, .height = 0.06 },
                 .{ .what = .halo, .pt = .chest, .r = 1.25, .dur = 0.30, .col = .a, .k = 1.00 },
@@ -125,6 +126,7 @@
         },
         // E: 潮汐 (Riptide) — 3 expanding rings of dark seafloor craters + tall slender white-aqua water geysers (6 -> 8 -> 10)
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .halo, .pt = .grip, .r = 0.78, .dur = 0.22, .col = .a, .k = 1.00 },
                 .{ .what = .stamp, .dk = .disc, .r = 0.90, .dur = 0.28, .col = .d, .a = 0.48, .add = 0, .height = 0.05 },
@@ -156,12 +158,12 @@
         },
         // R: 深渊处刑 (Depth Charge) — ground & overhead target lock + overlapping scaling geyser steps + towering final water column
         .{
+            .shape = .single, .variant_shapes = .{ .{ .variant = 0, .shape = .circle } },
             .cast = .{
                 .{ .what = .halo, .pt = .chest, .r = 1.10, .dur = 0.32, .col = .a, .k = 1.04 },
                 .{ .what = .light, .pt = .chest, .r = 4.2, .dur = 0.32, .col = .a, .k = 1.06 },
             },
             .release = .{
-                .{ .what = .shock, .at = 0.01, .r = 1.35, .dur = 0.24, .col = .a, .k = 0.96, .a = 0.52, .shake = 0.20 },
                 .{ .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .count = 7, .speed = .{ 1.0, 2.5 }, .s0 = 0.30, .s1 = 0.50, .add = 0, .tex = "brine_smoke", .col = .d, .col2 = .a, .k = 0.78, .a = 0.72, .ramp = .smoke },
             },
             .proj = .{ .tex = "depth_charge", .mask = "brine_mask", .shell_kind = null, .r = 0.08, .h = 0.1, .spin = 0, .ink = false, .toon = true, .distort = true, .col = .c, .col2 = .a, .k = 1.16, .a = 0.0, .trail_strip = false, .emit_pk = null, .target_tex = "depth_lock", .target_r = 1.08, .target_col = .a, .target_spin = 1.8, .step_dist = 1.05, .step_tex = "geyser_pillar", .step_r = 0.72, .step_h = 1.80, .step_dur = 0.54, .step_shell = .pillar },
@@ -170,8 +172,6 @@
                 .{ .what = .stamp, .r = 1.55, .dur = 0.42, .tex = "depth_charge", .col = .a, .col2 = .d, .k = 0.98, .a = 0.70, .toon = true, .ramp = .strike },
                 .{ .what = .shell, .at = 0.01, .shell_kind = .pillar, .r = 0.92, .h = 4.4, .dur = 0.58, .tex = "geyser_pillar", .mask = "brine_mask", .distort = true, .ink = false, .toon = true, .col = .c, .col2 = .a, .k = 1.20, .a = 0.94, .s0 = 0.45, .shake = 0.36, .ramp = .strike },
                 .{ .what = .shell, .at = 0.02, .shell_kind = .dome, .r = 1.65, .h = 1.35, .dur = 0.30, .tex = "riptide_wave", .mask = "brine_mask", .distort = true, .ink = false, .toon = true, .col = .a, .col2 = .c, .k = 1.06, .a = 0.72, .ramp = .strike },
-                .{ .what = .shock, .at = 0.02, .r = 2.05, .dur = 0.32, .col = .a, .k = 1.00, .a = 0.52 },
-                .{ .what = .ripple, .at = 0.04, .r = 1.90, .dur = 0.38, .col = .c, .k = 0.96, .a = 0.44 },
                 .{ .what = .emit, .at = 0.03, .pk = .sliver, .radial = true, .count = 16, .speed = .{ 2.6, 5.8 }, .up_vel = 3.2, .grav = 5.2, .s0 = 0.20, .s1 = 0.06, .tex = "hull_splinter", .col = .d, .col2 = .b, .k = 0.88, .a = 0.84 },
                 .{ .what = .emit, .at = 0.05, .pk = .smoke, .radial = true, .count = 12, .speed = .{ 1.4, 3.2 }, .s0 = 0.38, .s1 = 0.62, .add = 0, .tex = "brine_smoke", .col = .d, .col2 = .a, .k = 0.76, .a = 0.78, .ramp = .smoke },
                 .{ .what = .light, .pt = .ground, .up = 1.6, .r = 6.2, .dur = 0.44, .col = .a, .k = 1.14 },

@@ -100,7 +100,7 @@ fn execBeat(s: *const zon.Slot, v: *Vfx, g: *Game, b: zon.BeatDef, c: BeatCtx) v
                     .col = col,
                     .col2 = col2,
                     .a = b.a,
-                    .kind = b.dk orelse .shock,
+                    .kind = b.dk orelse .disc,
                     .param = if (b.half != 1.2) b.half else b.spin,
                     .height = b.height,
                     .add = b.add,

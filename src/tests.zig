@@ -41,6 +41,7 @@ test {
     _ = @import("tests_heroes_b.zig");
     _ = @import("tests_matrix.zig");
     _ = @import("tests_arch.zig");
+    _ = @import("tests_direction.zig");
     _ = @import("sim/summon.zig");
     _ = @import("sim/heroes/registry.zig");
     _ = @import("sim/map.zig");

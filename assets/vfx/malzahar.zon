@@ -187,6 +187,7 @@
     .skills = .{
         // Q: 虚空呼唤 (Call of the Void) — twin floating void portals + hand guide tethers -> fast inward laser bolts -> center collision & jagged vertical rift wall
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.36, .dur = 0.22, .tex = "void_starburst", .col = .a, .pal2 = .magenta, .k = 1.25, .a = 0.88, .toon = true },
                 .{ .what = .halo, .pt = .grip, .r = 0.54, .dur = 0.22, .col = .a, .k = 1.15 },
@@ -213,8 +214,9 @@
             .proj = .{
                 .tex = "q_inward_bolt",
                 .mask = "",
-                .shell_kind = null,
-                .r = 0.28,
+                .shell_kind = .flat_quad,
+                .r = 0.65,
+                .h = 0.28,
                 .spin = 0.0,
                 .toon = true,
                 .distort = false,
@@ -262,6 +264,7 @@
         },
         // W: 虚空蜂群 (Void Swarm) — expanding white-lavender crackling web orb opens -> dark-violet core vortex -> Voidlings emerge
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.30, .dur = 0.15, .tex = "void_swarm_web", .col = .a, .col2 = .c, .k = 1.12, .a = 0.84, .toon = true },
                 .{ .what = .halo, .pt = .grip, .r = 0.46, .dur = 0.15, .col = .a, .k = 1.08 },
@@ -282,6 +285,7 @@
         },
         // E: 恶兆之影 (Malefic Visions) — crisp white-magenta starburst on cast/jump -> clinging dark-purple miasma + sparks via live_vfx
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.34, .dur = 0.22, .tex = "void_starburst", .col = .a, .pal2 = .magenta, .k = 1.20, .a = 0.86, .toon = true },
                 .{ .what = .halo, .pt = .grip, .r = 0.52, .dur = 0.22, .col = .a, .k = 1.12 },
@@ -301,6 +305,7 @@
         },
         // R: 冥府之握 (Nether Grasp) — dark-core jagged magenta-violet tether + instant pitch-black Null Zone with neon-magenta inner swirl & deep cobalt-violet outer vortex
         .{
+            .shape = .single,
             .cast = .{
                 .{ .what = .halo, .pt = .chest, .r = 0.78, .dur = 0.15, .col = .a, .k = 1.15 },
                 .{ .what = .light, .pt = .chest, .r = 5.0, .dur = 0.22, .col = .a, .k = 1.15 },
@@ -355,7 +360,6 @@
             .area = .{
                 .{ .what = .stamp, .dk = .swirl, .r = 0.0, .r_mul = 0.76, .dur = 4.95, .pal = .magenta, .pal2 = .void_purple, .k = 1.35, .a = 0.92, .add = 0.85, .height = 0.085 },
                 .{ .what = .stamp, .dk = .scorch, .r = 0.0, .r_mul = 0.54, .dur = 4.95, .col = .d, .col2 = .d, .k = 1.0, .a = 0.98, .add = 0, .height = 0.10 },
-                .{ .what = .stamp, .dk = .shock, .r = 0.0, .r_mul = 1.05, .dur = 0.35, .pal = .void_purple, .pal2 = .magenta, .k = 1.25, .a = 0.80, .add = 0.9, .height = 0.07 },
                 .{ .what = .sprite, .pt = .ground, .up = 0.95, .r = 1.85, .s0 = 0.78, .s1 = 1.18, .dur = 0.22, .tex = "void_starburst", .col = .c, .pal2 = .magenta, .k = 1.55, .a = 0.96, .toon = true, .ramp = .strike },
                 .{ .what = .flash, .pt = .ground, .up = 0.95, .r = 0.95, .dur = 0.15, .col = .c, .k = 1.30, .a = 0.90 },
                 .{ .what = .emit, .at = 0.03, .pk = .spark, .radial = true, .count = 12, .up = 0.6, .jitter = 0.45, .speed = .{ 2.4, 5.2 }, .s0 = 0.18, .s1 = 0.05, .tex = "void_shard", .pal = .magenta, .pal2 = .void_purple, .k = 1.35, .a = 0.90 },

@@ -68,6 +68,7 @@
     .skills = .{
         // Q: 星界诅咒 / 流星坠落 (Starcall) — staff starlight -> falling golden comet -> sunburst & violet mist -> Rejuvenation return orb
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .weapon_tip, .r = 0.36, .dur = 0.24, .tex = "astral_star", .pal = .sunlight, .pal2 = .moon, .k = 1.15, .a = 0.88, .spin = 2.4 },
                 .{ .what = .emit, .pt = .weapon_tip, .pk = .star, .count = 5, .jitter = 0.18, .speed = .{ 0.6, 1.6 }, .up_vel = 1.4, .s0 = 0.13, .s1 = 0.04, .tex = "star_motes", .pal = .sunlight, .pal2 = .moon, .k = 1.16, .a = 0.84 },
@@ -88,6 +89,7 @@
         },
         // W: 星之灌注 (Astral Infusion) — emerald tether beam from Soraka to ally + swirling emerald heal aura on ally
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.30, .dur = 0.18, .tex = "astral_star", .pal = .venom, .pal2 = .moon, .k = 1.14, .a = 0.84 },
             },
@@ -103,6 +105,7 @@
         },
         // E: 星体结界 (Equinox) — violet staff ray -> cosmic indigo/violet starry pool -> inward root implosion + foot rune ring
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .weapon_tip, .r = 0.34, .dur = 0.18, .tex = "astral_star", .pal = .violet, .pal2 = .moon, .k = 1.15, .a = 0.86 },
             },
@@ -121,6 +124,7 @@
         },
         // R: 祈愿 (Wish) — monumental translucent emerald-and-gold celestial light pillars descending onto every living ally
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .weapon_tip, .r = 0.38, .dur = 0.22, .tex = "astral_star", .pal = .venom, .pal2 = .sunlight, .k = 1.15, .a = 0.88, .spin = 2.6 },
                 .{ .what = .light, .pt = .chest, .r = 5.0, .dur = 0.26, .pal = .venom, .k = 1.12 },

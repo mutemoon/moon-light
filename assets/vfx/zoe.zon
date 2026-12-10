@@ -76,6 +76,7 @@
     .skills = .{
         // Q: 飞星乱入 (Paddle Star) — Q1 gold-magenta star -> cast ring -> hover starlets -> Q2 turnaround arc -> deep violet comet -> golden shockwave explosion
         .{
+            .shape = .line, .variant_shapes = .{ .{ .variant = 0, .shape = .circle }, .{ .variant = 1, .shape = .single }, .{ .variant = 2, .shape = .single } },
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.36, .dur = 0.20, .tex = "paddle_star", .col = .b, .col2 = .c, .pal = .hot_pink, .pal2 = .moon, .a = 0.92, .k = 1.26 },
             },
@@ -109,6 +110,7 @@
         },
         // W: 窃法巧手 (Spell Thief) — emerald-gold activation burst at Zoe + sequential golden-emerald star missiles
         .{
+            .shape = .line, .variant_shapes = .{ .{ .variant = 0, .shape = .self }, .{ .variant = 1, .shape = .self } },
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.72, .dur = 0.12, .col = .b, .pal = .sprout, .k = 1.24 },
             },
@@ -118,7 +120,6 @@
             .area = .{
                 // W arrival emerald activation burst around Zoe (variant == 0)
                 .{ .what = .flash, .when_variant = 0, .pt = .ground, .up = 0.95, .r = 1.05, .dur = 0.22, .col = .b, .pal = .sprout, .k = 1.32 },
-                .{ .what = .shock, .when_variant = 0, .r = 1.45, .dur = 0.26, .col = .b, .pal = .sprout, .a = 0.90, .k = 1.26 },
                 .{ .what = .halo, .when_variant = 0, .pt = .ground, .up = 0.55, .r = 1.15, .dur = 0.26, .col = .b, .pal = .sprout, .k = 1.24 },
                 .{ .what = .emit, .when_variant = 0, .pk = .smoke, .radial = true, .up = 0.45, .count = 10, .speed = .{ 1.2, 2.8 }, .s0 = 0.32, .s1 = 0.58, .add = 0, .a = 0.52, .k = 1.08, .tex = "dream_puffs", .col = .b, .col2 = .a, .pal = .sprout, .pal2 = .hot_pink, .ramp = .smoke },
                 .{ .what = .emit, .when_variant = 0, .pk = .star, .radial = true, .up = 0.75, .count = 12, .jitter = 0.35, .speed = .{ 2.0, 4.6 }, .s0 = 0.18, .a = 0.92, .k = 1.26, .tex = "starlight_motes", .col = .b, .col2 = .a, .pal = .sprout, .pal2 = .hot_pink },
@@ -135,6 +136,7 @@
         },
         // E: 催眠气泡 (Sleepy Trouble Bubble) — lavender bubble -> flat cosmic puddle + butterflies -> Drowsy pie countdown -> Sleep
         .{
+            .shape = .line, .variant_shapes = .{ .{ .variant = 0, .shape = .circle }, .{ .variant = 1, .shape = .single }, .{ .variant = 2, .shape = .single } },
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.44, .dur = 0.20, .tex = "sleep_bubble", .col = .c, .col2 = .a, .pal = .moon, .pal2 = .violet, .a = 0.88, .k = 1.18, .toon = true },
             },
@@ -163,6 +165,7 @@
         },
         // R: 折返跃迁 (Portal Jump) — violet-swirling origin portal & pitch-black gold-rimmed destination portal with waist-deep submerge
         .{
+            .shape = .circle, .variant_shapes = .{ .{ .variant = 1, .shape = .self } },
             .cast = .{
                 .{ .what = .flash, .pt = .ground, .up = 0.70, .r = 0.78, .dur = 0.12, .col = .a, .pal = .violet, .k = 1.18 },
             },

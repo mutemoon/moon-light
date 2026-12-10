@@ -1,4 +1,5 @@
 //! Bot ability combos, retreat tools and waveclear casts per hero kit.
+const std = @import("std");
 const math = @import("math");
 const data = @import("data.zig");
 const comp = @import("components.zig");
@@ -39,7 +40,36 @@ pub fn combo(ctx: kit_api.AiCtx) bool {
         .riven_w => if (dist < a.radius) return ctx.cast(tp),
         .riven_e => if (dist > st.range + 40 and dist < 420) return ctx.cast(tp),
         .riven_r => if ((h.kit.riven.ult_t <= 0 and dist < 550 and my_hp.hp < my_hp.max * 0.85) or (h.kit.riven.ult_t > 0 and dist < a.range * 0.85 and ehp.hp < ehp.max * 0.45)) return ctx.cast(tp),
-        .fiora_q => if (dist < a.range + 180) return ctx.cast(tp),
+        .fiora_q => if (dist < a.range + 180) {
+            var aim = tp;
+            const fk = &h.kit.fiora;
+            if (fk.r_t > 0 and !fk.r_dst.isNone()) {
+                if (g.w.get(fk.r_dst, .pos)) |rp| {
+                    if (rp.p.dist(tp) < 60 and fk.r_mask != 0) {
+                        var best_cand = tp;
+                        var best_d: f32 = std.math.inf(f32);
+                        for (0..4) |s| {
+                            if ((fk.r_mask & (@as(u8, 1) << @intCast(s))) == 0) continue;
+                            const cand = tp.add(Vec2.fromAngle(@as(f32, @floatFromInt(s)) * (std.math.pi * 0.5)).mul(140));
+                            const d = cand.dist(p);
+                            if (d < best_d) {
+                                best_d = d;
+                                best_cand = cand;
+                            }
+                        }
+                        if (best_cand.dist(p) <= a.range + 140) aim = best_cand;
+                    }
+                }
+            } else if (!fk.vital_dst.isNone()) {
+                if (g.w.get(fk.vital_dst, .pos)) |vp| {
+                    if (vp.p.dist(tp) < 60) {
+                        const cand = tp.add(Vec2.fromAngle(@as(f32, @floatFromInt(fk.vital_dir & 3)) * (std.math.pi * 0.5)).mul(140));
+                        if (cand.dist(p) <= a.range + 140) aim = cand;
+                    }
+                }
+            }
+            return ctx.cast(aim);
+        },
         .fiora_w => if (dist < 650 and my_hp.hp < my_hp.max * 0.65) return ctx.cast(tp),
         .fiora_e => if (dist < st.range + 150) return ctx.cast(tp),
         .fiora_r => if (dist < a.range and ehp.hp > ehp.max * 0.25) return ctx.cast(tp),

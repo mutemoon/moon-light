@@ -94,48 +94,49 @@ pub fn area(v: *Vfx, g: *game.Game, e: anytype) void {
             const cracked: f32 = if (g.w.get(e.src, .hero)) |h| kits.crackFraction(h, g.w.get(e.src, .health).?.max) else 0;
             const dirv = Vec2.fromAngle(e.dir);
             const o = p.add(dirv.mul(0.9));
-            v.stampR(p.add(dirv.mul(r * 0.25)), r * 0.62, r * 0.62, e.dir - pi * 0.5, tx(W, .cleave, .{}), 0.5, hue, vfx.cool(hue), 1.1, 0, &snap);
-            v.sweep(p.add(dirv.mul(r * 0.3)), r * 0.78, e.dir, tx(W, .cleave_wake, .{ .erode = 0.7 }).masked(tx(S, .pan_licks, .{}), .{ .scroll = .{ 0, 1.6 }, .scale = 1.5 }), 0.6, m3(hue, moon, 0.35), 0.7);
-            v.shell(.{ .kind = .blade, .c = at(p, 0.85), .r = r * 0.82, .h = 0.5, .dir = e.dir, .half = half * 0.9, .tilt = -0.28, .dur = 0.32, .col = k3(hue, 1.15), .tex = tx(S, .blade, .{ .erode = 0.5, .flow = -2 }).masked(tx(S, .pan_cloud, .{}), .{ .scroll = .{ -2.5, 0 }, .scale = 1.2 }), .ramp = &snap, .s0 = 0.8, .rim = 0.6 });
-            v.stampR(p.add(dirv.mul(r * 0.5)), r * 0.45, r * 0.45, e.dir, tx(W, .seam, .{}), 1.4, gold, hue, 0.8, 0, &kiln);
+            v.mark(.{ .p = p, .r = r, .ry = r, .dur = 0.50, .col = style.ink, .a = 0.44, .kind = .cone, .rot = e.dir, .param = half, .add = 0, .height = 0.05 });
+            v.mark(.{ .p = p, .r = r, .ry = r, .dur = 0.34, .col = k3(hue, 1.15), .col2 = vfx.cool(hue), .a = 0.72, .kind = .cone, .rot = e.dir, .param = half, .add = 1, .height = 0.07, .ramp = &snap });
+            v.mark(.{ .p = p, .r = r, .ry = r, .dur = 0.38, .col = m3(hue, gold, 0.45), .col2 = hue, .a = 0.85 + 0.15 * cracked, .kind = .arc_band, .rot = e.dir, .param = half, .seed = 0.18, .add = 1, .height = 0.08, .ramp = &kiln });
             for (0..3) |i| {
                 const f = @as(f32, @floatFromInt(i)) - 1;
                 v.bolt(at(o, 0.3), dir3(e.dir + f * half * 0.6).add(.init(0, 0.15, 0)).norm(), 9, 1.6, 0.5, tx(W, .vent, .{ .erode = 0.5, .flow = 1.5 }), 0.28, k3(hue, 1.3));
             }
-            // Five splits fan out; the middle one is longest. Tiles tip up behind each front.
+            // Five splits fan out strictly inside +-half; the middle one is longest. Tiles tip up behind each front.
             for (0..5) |i| {
                 const f = @as(f32, @floatFromInt(i)) / 2 - 1;
-                v.fissure(o, e.dir + f * half * 0.92, (r - 0.9) * (1 - 0.12 * @abs(f)), 0.50, 1.7, if (i % 2 == 0) hue else gold);
+                v.fissure(o, e.dir + f * half * 0.90, (r - 0.9) * (1 - 0.12 * @abs(f)), 0.50, 1.7, if (i % 2 == 0) hue else gold);
             }
             for (0..4) |i| {
                 const f: f32 = @floatFromInt(i);
-                v.tiles(p, 1.7 + f * 0.95, e.dir, half * 0.95, 4 + i * 2, if (i % 2 == 0) style.slate else style.soot, 0.34 + 0.05 * f, 0.75, 0.02 + f * 0.035);
+                v.tiles(p, 1.7 + f * 0.95, e.dir, half * 0.84, 4 + i * 2, if (i % 2 == 0) style.slate else style.soot, 0.34 + 0.05 * f, 0.75, 0.02 + f * 0.035);
             }
             for (0..9) |i| {
                 const f = @as(f32, @floatFromInt(i)) / 4 - 1;
-                const q = p.add(Vec2.fromAngle(e.dir + f * half).mul(r * (0.45 + 0.5 * v.rnd())));
-                v.flecks(at(q, 0.2), dir3(e.dir + f * half).mul(0.7).add(.init(0, 0.8, 0)), 3, hue, 8);
-                v.emit(.{ .kind = .smoke, .n = 1, .p = at(q, 0.2), .dir = dir3(e.dir + f * half), .speed = .{ 1, 2.5 }, .spread = 0.2, .up = 0.6, .drag = 3, .life = .{ 0.5, 0.9 }, .s0 = 0.4, .s1 = 1.1, .col = k3(style.mist, 0.7), .alpha = 0.30, .add = 0 });
+                const q = p.add(Vec2.fromAngle(e.dir + f * half * 0.88).mul(r * (0.45 + 0.45 * v.rnd())));
+                v.flecks(at(q, 0.2), dir3(e.dir + f * half * 0.8).mul(0.7).add(.init(0, 0.8, 0)), 3, hue, 8);
+                v.emit(.{ .kind = .smoke, .n = 1, .p = at(q, 0.2), .dir = dir3(e.dir + f * half * 0.8), .speed = .{ 1, 2.5 }, .spread = 0.2, .up = 0.6, .drag = 3, .life = .{ 0.5, 0.9 }, .s0 = 0.4, .s1 = 1.1, .col = k3(style.mist, 0.7), .alpha = 0.30, .add = 0 });
             }
             const hit = p.add(dirv.mul(1.5));
             v.sprite(at(hit, 0.6), tx(W, .strike, .{ .erode = 0.5 }), 0.9, 1.6, 0.18, k3(hue, 1.2), 0.9, 0);
             v.flash(at(hit, 0.4), 1.1 + cracked, hue, 0.16);
             v.shards(hit, 0.5, 5 + @as(usize, @intFromFloat(cracked * 14)), if (cracked > 0.3) hue else style.slate, 4.5 + 2 * cracked, 0.18);
-            if (cracked > 0.25) for (0..3) |i| v.arc(p, r * (0.5 + 0.24 * @as(f32, @floatFromInt(i))), e.dir, half * 1.15, 0.30 + 0.06 * @as(f32, @floatFromInt(i)), hue, 0.5 + 0.4 * cracked, 0.35); // stored岳势 vents forward
+            if (cracked > 0.25) for (0..2) |i| {
+                const da = (@as(f32, @floatFromInt(i)) - 0.5) * half * 0.7;
+                v.bolt(at(o, 0.4), dir3(e.dir + da).add(.init(0, 0.1, 0)).norm(), 11, 2.0, 0.65, tx(W, .vent, .{ .erode = 0.4, .flow = 1.8 }), 0.26, k3(gold, 1.4)); // stored岳势 vents forward
+            };
             v.light(at(hit, 0.8), k3(hue, 2.2 + 2.5 * cracked), 6, 0.35);
             v.bump(p, 0.22 + 0.2 * cracked);
         },
         .charge => {
             v.anims.get(e.src).play(&clips.bash);
             const f = if (g.w.get(e.src, .pos)) |ps| ps.face else 0;
-            v.shock(p, r * 1.35, 0.38, hue);
+            v.shock(p, r, 0.38, hue);
             v.sprite(at(p, 1.0), tx(W, .stun, .{ .erode = 0.5 }), 0.8, 2.0, 0.3, k3(hue, 1.2), 1.0, 0.4);
-            v.stampR(p, r * 1.1, r * 1.1, f, tx(W, .seam, .{}), 1.2, gold, hue, 0.75, 0, &kiln);
+            v.stampR(p, r, r, f, tx(W, .seam, .{}), 1.2, gold, hue, 0.75, 0, &kiln);
             for (0..6) |_| v.emit(.{ .kind = .smoke, .n = 1, .p = at(p, 0.3), .jitter = 0.4, .dir = dir3(v.rnd() * 6.3), .speed = .{ 2, 4.5 }, .spread = 0.2, .up = 0.5, .drag = 3, .life = .{ 0.5, 0.9 }, .s0 = 0.4, .s1 = 1.2, .col = k3(style.slate, 0.85), .alpha = 0.40, .add = 0, .spin = 1, .tex = tx(W, .charge_dust, .{ .erode = 0.5 }) });
-            v.arc(p, r * 1.15, f, 1.3, 0.35, moon, 0.8, 0.7);
-            v.tiles(p, 1.2, f, 1.5, 8, style.slate, 0.46, 0.9, 0);
-            v.tiles(p, r, f, 1.2, 10, style.soot, 0.40, 0.9, 0.05);
-            for (0..5) |i| v.fissure(p, f + (@as(f32, @floatFromInt(i)) - 2) * 0.55, r * 1.1, 0.35, 1.4, gold);
+            v.tiles(p, r * 0.55, f, 1.5, 8, style.slate, 0.46, 0.9, 0);
+            v.tiles(p, r * 0.92, f, 1.2, 10, style.soot, 0.40, 0.9, 0.05);
+            for (0..5) |i| v.fissure(p, f + (@as(f32, @floatFromInt(i)) - 2) * 0.55, r * 0.95, 0.35, 1.4, gold);
             v.mist(p, 0.5, 14, 4.5);
             v.shards(p.add(Vec2.fromAngle(f).mul(0.7)), 0.4, 5, gold, 4.5, 0.16);
             v.flecks(at(p, 0.6), dir3(f).add(.init(0, 0.8, 0)), 18, hue, 9);
@@ -143,8 +144,8 @@ pub fn area(v: *Vfx, g: *game.Game, e: anytype) void {
             v.bump(p, 0.42);
         },
         .sunder => {
-            v.mark(.{ .p = p, .r = r * 1.15, .ry = 0, .dur = 0.55, .col = hue, .a = 0.75, .kind = .shock });
-            v.stampR(p, r * 1.05, r * 1.05, 0, tx(W, .sunder_web, .{}), 1.8, k3(m3(hue, gold, 0.45), 0.86), hue, 0.78, 0.06, &kiln);
+            v.mark(.{ .p = p, .r = r, .ry = 0, .dur = 0.55, .col = hue, .a = 0.75, .kind = .shock });
+            v.stampR(p, r, r, 0, tx(W, .sunder_web, .{}), 1.8, k3(m3(hue, gold, 0.45), 0.86), hue, 0.78, 0.06, &kiln);
             v.emit(.{ .kind = .glow, .n = 1, .p = at(p, 1.2), .life = .{ 0.42, 0.42 }, .s0 = 1.4, .s1 = 4.4, .col = k3(hue, 1.15), .col2 = m3(hue, vfx.cool(hue), 0.5), .spin = 0.15, .tex = tx(W, .sunder, .{ .erode = 0.5 }), .ramp = &burst2 });
             v.emit(.{ .kind = .glow, .n = 12, .p = at(p, 1.0), .jitter = 0.5, .up = 2.6, .speed = .{ 3, 7 }, .spread = 1, .grav = 8, .drag = 1.2, .life = .{ 0.55, 0.95 }, .s0 = 0.24, .col = k3(gold, 1.25), .alpha = 0.95, .add = 1, .spin = 5, .tex = tx(W, .chip, .{ .erode = 0.3 }) });
             v.mark(.{ .p = p, .r = r * 0.8, .ry = 0, .dur = 0.5, .delay = 0.07, .col = m3(moon, hue, 0.55), .a = 0.5, .kind = .shock });
@@ -266,9 +267,8 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: anytype, e: game.Entity, team
 
     if (dash) |d| { // vanguard fortress charge
         const fwd = Vec2.fromAngle(d);
-        const nose = p.add(fwd.mul(0.9));
-        b.decalX(nose.sub(fwd.mul(0.9)), 1.7, 1.7, moon, 0.8, .arc, d, 1.15, 0.9, 1, 0.34, 0);
-        b.decalX(p.sub(fwd.mul(1.5)), 2.2, 0.9, hue, 0.9, .trail, d, 0, 0.5, 1, 0, 1);
+        b.decalX(p.add(fwd.mul(0.5)), 1.3, 0.65, hue, 0.42, .strip, d, 0, 0.05, 1, 0, 0);
+        b.decalX(p.sub(fwd.mul(1.5)), 2.2, 0.85, hue, 0.9, .trail, d, 0, 0.5, 1, 0, 1);
         if (v.rate(10, dt) > 0) v.stamp(p.sub(fwd.mul(1.2)), 1.3, 0.7, d, tx(W, .charge_trail, .{}), 0.45, hue, 0.8, 0);
         for (0..v.rate(14, dt)) |_| v.fissure(p.sub(fwd.mul(0.6)), d + pi + (v.rnd() - 0.5) * 0.3, 1.5, 0.4, 1.3, hue);
         for ([_]f32{ 1, -1 }) |sg| v.emit(.{ .kind = .smoke, .n = v.rate(50, dt), .p = at(p, 0.2), .jitter = 0.3, .dir = dir3(d + sg * 2.2), .speed = .{ 2, 4 }, .spread = 0.2, .up = 0.5, .drag = 3, .life = .{ 0.4, 0.8 }, .s0 = 0.4, .s1 = 1.1, .col = k3(style.mist, 0.75), .alpha = 0.28, .add = 0 });

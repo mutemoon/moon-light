@@ -88,6 +88,7 @@
     .skills = .{
         // Q: 和平使者 (Piltover Peacemaker) — 0.625s brace -> flat swept ice-blue wings -> widens on 1st hit (proj_variants[0])
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .sprite, .pt = .weapon_tip, .r = 0.34, .dur = 0.52, .tex = "impact_star", .col = .b, .col2 = .c, .k = 1.16, .a = 0.82, .toon = true, .spin = 2.0 },
                 .{ .what = .halo, .at = 0.08, .pt = .weapon_tip, .r = 0.44, .dur = 0.46, .col = .a, .k = 1.12 },
@@ -115,6 +116,7 @@
         },
         // W: 约德尔捕兽夹 (Yordle Snap Trap) — blue ground circle + brass center trap -> cyan snap flash & jaws
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.44, .dur = 0.22, .tex = "snap_trap_ring", .col = .a, .col2 = .b, .a = 0.84, .k = 1.08, .toon = true },
             },
@@ -123,7 +125,7 @@
             .area = .{
                 .{ .what = .flash, .pt = .ground, .up = 0.35, .r = 0.95, .dur = 0.14, .col = .c, .k = 1.24, .a = 0.88 },
                 .{ .what = .shell, .at = 0.01, .pt = .ground, .up = 0.32, .shell_kind = .ring_band, .r = 0.88, .h = 0.62, .dur = 0.44, .tex = "trap_jaws", .ink = true, .toon = true, .pal = .ice, .col2 = .c, .k = 1.24, .a = 0.92, .spin = 3.6 },
-                .{ .what = .sweep, .at = 0.01, .r = 1.15, .dur = 0.40, .tex = "snap_trap_ring", .pal = .ice, .col2 = .c, .k = 1.20, .a = 0.88, .spin = 2.2 },
+                .{ .what = .stamp, .at = 0.01, .r = 1.15, .dur = 0.40, .tex = "snap_trap_ring", .pal = .ice, .col2 = .c, .k = 1.20, .a = 0.88, .spin = 2.2 },
                 .{ .what = .teeth, .at = 0.02, .r = 0.68, .count = 6, .s0 = 0.14, .dur = 0.28, .col = .b, .k = 1.15 },
                 .{ .what = .shock, .at = 0.02, .r = 1.05, .dur = 0.22, .pal = .ice, .k = 1.18, .a = 0.82 },
                 .{ .what = .emit, .at = 0.03, .pk = .spark, .radial = true, .count = 8, .jitter = 0.30, .speed = .{ 2.2, 4.8 }, .up_vel = 1.4, .grav = 4.2, .s0 = 0.14, .s1 = 0.05, .tex = "brass_sparks", .col = .b, .col2 = .c, .k = 1.16, .a = 0.86 },
@@ -131,6 +133,7 @@
         },
         // E: 90口径绳网 (90 Caliber Net) — muzzle blast + recoil dash -> arched woven net -> cyan slow + golden net fragments
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .flash, .pt = .weapon_tip, .r = 0.40, .dur = 0.12, .col = .b, .a = 0.78, .k = 1.10 },
             },
@@ -144,13 +147,13 @@
                 .{ .what = .flash, .pt = .chest, .r = 0.75, .dur = 0.14, .pal = .ice, .k = 1.20, .a = 0.86 },
                 .{ .what = .sprite, .pt = .chest, .r = 0.88, .dur = 0.28, .tex = "caliber_net", .pal = .ice, .col2 = .c, .k = 1.22, .a = 0.90, .toon = true },
                 .{ .what = .shell, .at = 0.01, .pt = .ground, .up = 0.35, .shell_kind = .ring_band, .r = 0.80, .h = 0.54, .dur = 0.36, .tex = "caliber_net", .ink = true, .toon = true, .pal = .ice, .col2 = .c, .k = 1.20, .a = 0.88, .spin = 3.0 },
-                .{ .what = .shock, .at = 0.02, .pt = .ground, .r = 1.05, .dur = 0.24, .pal = .ice, .k = 1.16, .a = 0.80 },
                 .{ .what = .emit, .at = 0.02, .pk = .sliver, .pt = .chest, .radial = true, .count = 12, .jitter = 0.30, .speed = .{ 2.8, 5.4 }, .up_vel = 1.6, .grav = 5.5, .s0 = 0.16, .s1 = 0.07, .tex = "brass_sparks", .pal = .rose, .pal2 = .sand, .k = 1.18, .a = 0.90 },
             },
         },
         // R: 让子弹飞 (Ace in the Hole) — windup/channel target reticle + laser sight -> onChannelEnd muzzle blast -> fiery bullet -> golden-rose impact
         // proj_variants[0] is also used by empowered Headshot basic attacks (vfx_slot = 3, vfx_variant = 1).
         .{
+            .shape = .single,
             .cast = .{
                 .{ .what = .flash, .pt = .weapon_tip, .r = 0.38, .dur = 0.22, .pal = .ice, .a = 0.78, .k = 1.12 },
                 .{ .what = .light, .pt = .weapon_tip, .r = 4.0, .dur = 0.36, .col = .a, .k = 1.15 },
@@ -169,10 +172,9 @@
                 .{ .tex = "ace_bullet", .shell_kind = .flat_quad, .r = 0.76, .h = 0.26, .spin = 0.0, .ink = true, .toon = true, .distort = false, .pal = .ember, .pal2 = .rose, .k = 1.38, .a = 0.96, .trail_w = 0.16, .trail_l = 2.4, .emit_pk = .spark, .emit_tex = "brass_sparks" },
             },
             .on_hit = .{
-                .{ .what = .flash, .pt = .chest, .r = 1.45, .dur = 0.16, .pal = .rose, .k = 1.30, .a = 0.94 },
+                .{ .what = .flash, .pt = .chest, .r = 1.45, .dur = 0.16, .pal = .rose, .k = 1.30, .a = 0.94, .shake = 0.38 },
                 .{ .what = .sprite, .pt = .chest, .r = 1.55, .dur = 0.28, .tex = "headshot_hit", .pal = .rose, .pal2 = .rose, .k = 1.40, .a = 0.96, .toon = true },
                 .{ .what = .halo, .at = 0.02, .pt = .chest, .r = 1.40, .dur = 0.26, .pal = .rose, .k = 1.28 },
-                .{ .what = .shock, .at = 0.02, .pt = .ground, .r = 1.35, .dur = 0.22, .pal = .rose, .k = 1.22, .a = 0.84, .shake = 0.38 },
                 .{ .what = .emit, .at = 0.03, .pk = .spark, .pt = .chest, .radial = true, .count = 16, .speed = .{ 4.0, 8.4 }, .up_vel = 1.6, .grav = 4.2, .s0 = 0.18, .s1 = 0.06, .tex = "brass_sparks", .pal = .ember, .pal2 = .flame, .k = 1.24, .a = 0.90 },
                 .{ .what = .light, .pt = .chest, .r = 6.5, .dur = 0.32, .pal = .rose, .k = 1.25 },
             },

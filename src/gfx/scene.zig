@@ -51,7 +51,7 @@ pub const Fog = [fog_side * fog_side]u8;
 /// tex2 on Decal, Particle and Ribbon (m): second texture layer (-1 none) whose shape multiplies the first, its uv scroll per second, its scale.
 pub const Decal = extern struct { rect: [4]f32, color: [4]f32, shape: [4]f32, extra: [4]f32, tex2: [4]f32 = .{ -1, 0, 0, 1 } };
 /// Must match decal.frag.
-pub const DK = enum(u8) { ring, disc, glow, cone, strip, shock, dial, seam, arc, swirl, scorch, ripple, trail, fissure, arc_band, pie, trapezoid, darkin_ring };
+pub const DK = enum(u8) { ring, disc, glow, cone, strip, shock, dial, seam, arc, swirl, scorch, ripple, trail, fissure, arc_band, pie, trapezoid, darkin_ring, vital };
 /// tex: procedural texture layer (-1 = analytic `kind`), grid (+16 variants), flow speed, erosion; see shaders/vfxtex.glsl.
 pub const Particle = extern struct { pos_size: [4]f32, color: [4]f32, axis: [4]f32, param: [4]f32, tex: [4]f32 = .{ -1, 0, 0, 0 }, tex2: [4]f32 = .{ -1, 0, 0, 1 } };
 /// Trail quad: a,b newer edge, c,d older edge; w = age.

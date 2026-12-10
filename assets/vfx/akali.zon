@@ -74,6 +74,7 @@
     .skills = .{
         // Q: 我流奥义！寒影 (Five Point Strike) — 5 golden-white kunai fan streaks + 5 physical kunai stuck at tip arc
         .{
+            .shape = .cone,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.38, .dur = 0.18, .tex = "kunai_spark", .pal = .moon, .pal2 = .sunlight, .k = 1.25, .a = 0.90, .toon = true },
             },
@@ -96,6 +97,7 @@
         },
         // W: 我流奥义！霞阵 (Twilight Shroud) — expanding dark charcoal smoke cloud clearing into hollow smoke donut ring
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .ground, .up = 0.15, .r = 0.48, .dur = 0.14, .pal = .moon },
             },
@@ -108,6 +110,7 @@
         },
         // E: 我流奥义！隼舞 (Shuriken Flip) — E1 backflip smoke + shuriken -> E2 mark pop + golden dash thrust + emerald slash
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.36, .dur = 0.20, .tex = "kunai_spark", .pal = .venom, .pal2 = .moon, .k = 1.25, .a = 0.85, .toon = true },
             },
@@ -128,6 +131,7 @@
         },
         // R: 我流奥义！秘奥义！表里杀缭乱 (Perfect Execution) — R1 target leap-over flash -> R2 ink wake + blazing gold cross + emerald finish
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .emit, .pk = .smoke, .count = 6, .jitter = 0.3, .s0 = 0.35, .s1 = 0.72, .add = 0, .a = 0.75, .tex = "shroud_smoke", .pal = .steel, .col2 = .d, .k = 0.38, .life = .{ 0.24, 0.42 }, .ramp = .smoke },
             },

@@ -54,11 +54,12 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
     switch (k.tag) {
         .mordekaiser_q => {
             const len = mm(data.hero(.mordekaiser).abilities[0].range);
+            const half_w = mm(data.hero(.mordekaiser).abilities[0].radius) * 0.5;
             const ang = k.to.angle();
             const dir = k.to.norm();
             const iso = k.seg >= 1;
             const tip = p.add(dir.mul(len));
-            v.mark(.{ .p = p.add(dir.mul(len * 0.5)), .r = len * 0.5, .ry = mm(data.hero(.mordekaiser).abilities[0].radius) * 0.5, .dur = 0.85, .col = style.ink, .a = 0.50, .kind = .strip, .rot = ang, .add = 0 });
+            v.mark(.{ .p = p.add(dir.mul(len * 0.5)), .r = len * 0.5, .ry = half_w, .dur = 0.85, .col = style.ink, .a = 0.50, .kind = .strip, .rot = ang, .add = 0 });
             v.fissure(p, ang, len, 0.50, 1.2, hue);
             if (iso) {
                 v.fissure(p, ang, len * 1.05, 0.28, 1.2, gold);
@@ -66,10 +67,9 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
             }
             v.splinter(at(p, 0.8), dir3(ang), len, 0.30, k3(hue, 1.6), 0.25, .cut);
             v.tiles(p.add(dir.mul(len * 0.45)), 1.6, ang, 0.35, 7, style.slate, 0.36, 0.85, 0.02);
-            v.stamp(tip, if (iso) 2.4 else 1.8, if (iso) 2.4 else 1.8, ang, tx(T, .pestle, .{ .erode = 0.4 }), 0.4, k3(if (iso) gold else hue, 1.05), 1.0, 0);
-            v.stamp(p.add(dir.mul(len * 0.55)), len * 0.55, len * 0.55, ang, tx(T, .pestle_crack, .{}), 1.2, hue, 0.8, 0);
+            v.stamp(tip, half_w * 1.1, half_w * 1.1, ang, tx(T, .pestle, .{ .erode = 0.4 }), 0.4, k3(if (iso) gold else hue, 1.05), 1.0, 0);
+            v.stamp(p.add(dir.mul(len * 0.5)), len * 0.5, half_w * 1.15, ang, tx(T, .pestle_crack, .{}), 1.2, hue, 0.8, 0);
             v.emit(.{ .kind = .smoke, .n = 5, .p = at(tip, 0.4), .jitter = 0.5, .up = 0.6, .speed = .{ 1, 2.5 }, .drag = 2.5, .life = .{ 0.6, 1.0 }, .s0 = 0.5, .s1 = 1.3, .col = k3(style.ink, 1.2), .alpha = 0.5, .add = 0, .spin = 1, .tex = tx(T, .smoke, .{ .flow = 0.15 }) });
-            v.shock(tip, if (iso) 2.2 else 1.5, 0.32, if (iso) gold else hue);
             v.shards(tip, 0.4, if (iso) 8 else 4, hue, 5.2, 0.18);
             v.flash(at(p.add(dir.mul(len * 0.5)), 0.9), 1.5, if (iso) gold else hue, 0.22);
             v.light(at(p.add(dir.mul(len * 0.5)), 1.2), k3(hue, 2.2), 6.5, 0.35);
@@ -77,11 +77,9 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
         },
         .mordekaiser_w => {
             if (k.seg == 0) {
-                v.shock(p, 1.8, 0.30, hue);
                 v.halo(at(p, 1.0), 1.35, k3(hue, 1.5), 0.28);
                 v.stamp(p, 1.6, 1.6, v.rnd() * 6, tx(T, .shell, .{ .erode = -0.4 }), 0.8, m3(hue, moon, 0.25), 0.8, 0);
             } else {
-                v.ripple(p, 2.2, 0.36, style.ui.good, -1);
                 v.motes(at(p, 0.3), 16, 1.1, style.ui.good, 3.0);
                 v.emit(.{ .kind = .glow, .n = 8, .p = at(p, 1.0), .jitter = 0.5, .up = 2, .speed = .{ 2, 5 }, .grav = 8, .drag = 1.2, .life = .{ 0.5, 0.8 }, .s0 = 0.2, .col = k3(m3(hue, moon, 0.3), 1.1), .alpha = 1, .add = 0, .spin = 6, .tex = tx(T, .shell_crack, .{ .erode = 0.3 }) });
                 v.flash(at(p, 1.0), 1.1, style.ui.good, 0.18);

@@ -72,6 +72,7 @@
     .skills = .{
         // Q: 寒冰闪耀 (Flash Frost) — spinning 6-point ice crystal star + frost mist wake + exact-radius shatter burst
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.44, .dur = 0.25, .tex = "flash_orb", .col = .a, .col2 = .c, .k = 1.08, .a = 0.84, .spin = 3.6, .toon = true },
             },
@@ -95,6 +96,7 @@
         },
         // W: 寒霜之墙 (Crystallize) — jagged 3D ice spires terrain_wall segment (slot 1) + linear eruption & melt mist
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.40, .dur = 0.25, .tex = "ice_wall_base", .col = .a, .col2 = .c, .k = 1.02, .a = 0.72, .toon = true },
             },
@@ -109,6 +111,7 @@
         },
         // E: 霜寒刺骨 (Frostbite) — sharp glowing icicle lance + wing launch ring + 4-point starburst crit on Chilled
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.42, .dur = 0.25, .tex = "frostbite_lance", .col = .c, .col2 = .a, .k = 1.12, .a = 0.84, .toon = true },
             },
@@ -130,6 +133,7 @@
         },
         // R: 冰川风暴 (Glacial Storm) — magenta outer ring over ice-blue swirling interior (slot 3) + 1.5s maturation flash + wind dissipation
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.44, .dur = 0.10, .tex = "blizzard_ring", .col = .b, .col2 = .a, .k = 1.12, .a = 0.84, .toon = true },
             },

@@ -26,6 +26,7 @@ pub const State = struct {
     q_dir: f32 = 0,
     tether_dst: Entity = .none,
     tether_p: Vec2 = .{},
+    tether_dir: f32 = 0,
     tether_t: f32 = 0,
     tether_dmg: f32 = 0,
     ult_t: f32 = 0,
@@ -78,6 +79,17 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     }
 }
 
+fn inTetherCage(center: Vec2, dir_ang: f32, pos: Vec2) bool {
+    const dir = Vec2.fromAngle(dir_ang);
+    const side = Vec2.init(-dir.y, dir.x);
+    const rel = pos.sub(center);
+    const fwd = rel.dot(dir);
+    if (fwd < -210.0 or fwd > 260.0) return false;
+    const u = (fwd + 210.0) / 470.0;
+    const half_w = 160.0 + 115.0 * u;
+    return @abs(rel.dot(side)) <= half_w;
+}
+
 fn tickTether(g: *Game, e: Entity, k: *State) void {
     const dst = k.tether_dst;
     if (g.aliveUnit(dst) == null) {
@@ -86,7 +98,7 @@ fn tickTether(g: *Game, e: Entity, k: *State) void {
         return;
     }
     const dpos = g.w.get(dst, .pos).?.p;
-    if (dpos.dist(k.tether_p) > data.aatrox.w_tether_r) {
+    if (!inTetherCage(k.tether_p, k.tether_dir, dpos)) {
         k.tether_t = 0;
         k.tether_dst = .none;
         return;
@@ -337,12 +349,15 @@ pub fn onWStrike(g: *Game, src: Entity, dst: Entity, dmg: f32) f32 {
     }
     if (tu.kind == .hero or isBigWild(tu.kind)) {
         const dp = g.w.get(dst, .pos).?.p;
+        const sp = g.w.get(src, .pos).?.p;
+        const tdir = if (dp.dist(sp) > 0.1) dp.sub(sp).norm().angle() else g.w.get(src, .pos).?.face;
         tu.reveal = @max(tu.reveal, data.aatrox.w_tether_t);
         h.kit.aatrox.tether_dst = dst;
         h.kit.aatrox.tether_p = dp;
+        h.kit.aatrox.tether_dir = tdir;
         h.kit.aatrox.tether_t = data.aatrox.w_tether_t;
         h.kit.aatrox.tether_dmg = dmg;
-        g.emit(.{ .kit = .{ .src = src, .tag = .aatrox_tether, .p = dp } });
+        g.emit(.{ .kit = .{ .src = src, .tag = .aatrox_tether, .p = dp, .to = Vec2.fromAngle(tdir) } });
     }
     return if (tu.kind == .melee or tu.kind == .ranged or tu.kind == .siege) dmg * 2.0 else dmg;
 }

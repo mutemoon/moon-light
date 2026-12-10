@@ -506,7 +506,7 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
     } else {
         u.reveal = 0;
     }
-    if (slot == 2) pos.face = cursor.sub(pos.p).norm().angle();
+    if (slot == 2 and cursor.sub(pos.p).len() > 1e-3) pos.face = cursor.sub(pos.p).norm().angle();
 
     g.emit(.{ .cast = .{ .src = e, .slot = slot, .p = pos.p, .dir = pos.face, .a = a, .variant = 1 } });
     g.emit(.{ .release = .{ .src = e, .slot = slot, .p = pos.p, .dir = pos.face, .a = a, .variant = 1 } });

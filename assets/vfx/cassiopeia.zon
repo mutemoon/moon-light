@@ -64,6 +64,7 @@
     .skills = .{
         // Q: 瘟毒爆炸 (Noxious Blast) — 0.4s glowing emerald starburst ground telegraph -> vivid emerald toxic gas eruption
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.40, .dur = 0.25, .tex = "noxious_burst", .col = .a, .pal2 = .spectral, .a = 0.80, .k = 1.12, .toon = true },
                 .{ .what = .halo, .pt = .grip, .r = 0.54, .dur = 0.24, .col = .a, .k = 1.08 },
@@ -87,6 +88,7 @@
         },
         // W: 剧毒迷雾 (Miasma) — 5 arcing violet-magenta bolts -> 5 pool landing splashes -> wide curved dark-purple fog bank
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .head, .r = 0.40, .dur = 0.24, .tex = "miasma_bolt", .pal = .violet, .pal2 = .magenta, .a = 0.84, .k = 1.15, .toon = true },
             },
@@ -105,6 +107,7 @@
         },
         // E: 双生毒牙 (Twin Fang) — fast emerald twin-fang bolt (empowered brighter vs poisoned) -> chest burst + poisoned heal swirl
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .flash, .pt = .head, .fwd = 0.2, .r = 0.40, .dur = 0.12, .col = .a, .a = 0.80, .k = 1.12 },
             },
@@ -126,6 +129,7 @@
         },
         // R: 石化凝视 (Petrifying Gaze) — 0.5s eye-charge + cone telegraph -> 8.5m luminous emerald eye rays & crisp cone + stone shatter on expiry
         .{
+            .shape = .cone, .variant_shapes = .{ .{ .variant = 1, .shape = .single } },
             .cast = .{
                 .{ .what = .sprite, .pt = .head, .fwd = 0.18, .r = 0.36, .dur = 0.50, .tex = "noxious_burst", .col = .a, .pal2 = .spectral, .a = 0.84, .k = 1.15, .toon = true, .spin = 3.2 },
                 .{ .what = .halo, .pt = .head, .r = 0.50, .dur = 0.48, .col = .a, .k = 1.12 },
@@ -148,7 +152,6 @@
                 .{ .when_variant = 0, .what = .light, .pt = .ground, .fwd = 3.5, .up = 1.2, .r = 8.5, .dur = 0.38, .col = .a, .k = 1.12 },
                 .{ .when_variant = 1, .what = .emit, .pk = .sliver, .pt = .ground, .up = 0.95, .radial = true, .count = 14, .speed = .{ 2.4, 5.8 }, .up_vel = 2.6, .grav = 6.5, .s0 = 0.28, .s1 = 0.08, .tex = "fang_splinter", .pal = .steel, .pal2 = .moon, .k = 1.15, .a = 0.92 },
                 .{ .when_variant = 1, .what = .emit, .pk = .smoke, .pt = .ground, .up = 0.90, .radial = true, .count = 8, .speed = .{ 0.8, 2.2 }, .up_vel = 1.3, .s0 = 0.36, .s1 = 0.68, .add = 0, .tex = "venom_cloud", .pal = .steel, .pal2 = .amethyst, .k = 0.95, .a = 0.78, .ramp = .smoke },
-                .{ .when_variant = 1, .what = .shock, .pt = .ground, .r = 1.5, .dur = 0.26, .pal = .moon, .k = 1.12, .a = 0.75 },
             },
             .on_hit = .{
                 .{ .what = .sprite, .pt = .chest, .r = 0.85, .dur = 0.22, .tex = "stone_petrify", .pal = .steel, .pal2 = .violet, .a = 0.86, .k = 1.10, .toon = true },

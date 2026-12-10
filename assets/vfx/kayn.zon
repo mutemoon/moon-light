@@ -72,6 +72,7 @@
     .skills = .{
         // Q: Reaping Slash — fiery takeoff burst -> crimson dash slash (v1) -> 360-deg sweeping scythe spin (v2)
         .{
+            .shape = .rect, .variant_shapes = .{ .{ .variant = 2, .shape = .spin } },
             .cast = .{
                 .{ .what = .sprite, .pt = .ground, .up = 0.35, .r = 1.45, .dur = 0.22, .tex = "scythe_burst", .pal = .flame, .pal2 = .gold, .k = 1.65, .a = 0.95, .toon = true, .ramp = .strike },
                 .{ .what = .flash, .pt = .ground, .up = 0.30, .r = 1.25, .dur = 0.15, .pal = .gold, .k = 1.45 },
@@ -97,6 +98,7 @@
         },
         // W: Blade's Reach — 0.55s crimson lane telegraph -> gold rim flash & crimson/shadow slam (v0=7m, v1=9m Blue)
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .emit, .when_variant = 0, .pk = .spark, .pt = .grip, .count = 8, .speed = .{ 1.5, 3.6 }, .s0 = 0.20, .pal = .flame, .pal2 = .crimson, .k = 1.35, .a = 0.88, .tex = "reap_splinter" },
                 .{ .what = .emit, .when_variant = 0, .pk = .smoke, .pt = .ground, .up = 0.35, .count = 6, .speed = .{ 0.8, 2.0 }, .s0 = 0.28, .s1 = 0.52, .add = 0, .tex = "shadow_mist", .pal = .shadow, .pal2 = .ink, .k = 0.85, .a = 0.68, .ramp = .smoke },
@@ -145,6 +147,7 @@
         },
         // E: Shadow Step — shadow-wraith transformation, cyan core, wall submerge & wall-edge orb
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .afterimage, .after_count = 3, .dur = 0.40, .pal = .shadow, .dark_tint = true, .k = 1.0, .a = 0.78 },
                 .{ .what = .sprite, .pt = .chest, .r = 0.58, .dur = 0.28, .tex = "e_core_orb", .pal = .ice, .pal2 = .aqua, .k = 1.65, .a = 0.95, .toon = true },
@@ -154,6 +157,7 @@
         },
         // R: Umbral Trespass — R1 cyan/shadow vanish & infestation w/ giant 3D scythe -> R2 cyan-white (v2) / crimson (v3) eruption
         .{
+            .shape = .single,
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 1.25, .dur = 0.18, .pal = .ice, .k = 1.60 },
                 .{ .what = .sprite, .pt = .chest, .r = 0.68, .dur = 0.22, .tex = "e_core_orb", .pal = .ice, .pal2 = .moon, .k = 1.55, .a = 0.94, .toon = true },
@@ -171,7 +175,6 @@
                 // Variant 1: R1 entry vanish & inward-collapsing cyan/shadow scythe wings
                 .{ .what = .shell, .when_variant = 1, .shell_kind = .blade, .pt = .chest, .up = 0.65, .r = 2.40, .h = 0.52, .tilt = 0.55, .s0 = 1.28, .dur = 0.32, .tex = "reaper_scythe", .toon = true, .pal = .ice, .pal2 = .aqua, .k = 1.72, .a = 0.96, .ramp = .strike },
                 .{ .what = .shell, .when_variant = 1, .at = 0.02, .shell_kind = .blade, .pt = .chest, .up = 0.65, .r = 2.30, .h = 0.48, .tilt = -0.55, .rot_rel = 1.57, .s0 = 1.28, .dur = 0.32, .tex = "reaper_scythe", .mask = "ink_mask", .ink = true, .toon = true, .pal = .ice, .pal2 = .shadow, .k = 1.55, .a = 0.92, .ramp = .strike },
-                .{ .what = .shock, .when_variant = 1, .pt = .ground, .r = 1.85, .dur = 0.22, .pal = .ice, .k = 1.35, .a = 0.68 },
                 .{ .what = .emit, .when_variant = 1, .pk = .sliver, .pt = .chest, .radial = true, .inward = true, .swirl_tan = 0.85, .count = 14, .r = 1.8, .speed = .{ 4.5, 7.5 }, .s0 = 0.24, .tex = "reap_splinter", .pal = .ice, .pal2 = .shadow, .k = 1.45, .a = 0.92 },
                 .{ .what = .emit, .when_variant = 1, .pk = .smoke, .pt = .chest, .count = 16, .r = 1.0, .speed = .{ 1.5, 4.2 }, .s0 = 0.38, .s1 = 0.72, .add = 0, .tex = "shadow_mist", .pal = .shadow, .pal2 = .ink, .k = 0.82, .a = 0.86, .ramp = .smoke },
                 // Variant 2: Base & Shadow Assassin R2 eruption — vivid cyan-white diagonal slash & ghostly smoke
@@ -183,7 +186,6 @@
                 .{ .what = .emit, .when_variant = 2, .at = 0.03, .pk = .sliver, .radial = true, .count = 18, .speed = .{ 4.0, 8.8 }, .up_vel = 2.4, .grav = 4.5, .s0 = 0.30, .s1 = 0.12, .tex = "reap_splinter", .pal = .ice, .pal2 = .moon, .k = 1.35, .a = 0.90 },
                 .{ .what = .stamp, .when_variant = 2, .dk = .disc, .fwd = 0.8, .r = 1.75, .dur = 0.55, .col = .d, .a = 0.45, .add = 0, .height = 0.05 },
                 .{ .what = .stamp, .when_variant = 2, .at = 0.02, .fwd = 0.8, .r = 1.65, .dur = 0.52, .tex = "darkin_crack", .pal = .ice, .col2 = .d, .k = 1.05, .a = 0.58, .toon = true, .ramp = .mark },
-                .{ .what = .shock, .when_variant = 2, .at = 0.03, .fwd = 0.8, .r = 2.25, .dur = 0.28, .pal = .ice, .k = 1.15, .a = 0.62 },
                 .{ .what = .light, .when_variant = 2, .pt = .ground, .fwd = 0.8, .up = 1.0, .r = 6.2, .dur = 0.38, .pal = .ice, .k = 1.24 },
                 // Variant 3: Darkin (Red) R2 eruption — crimson-blood slash & shatter
                 .{ .what = .shell, .when_variant = 3, .shell_kind = .blade, .pt = .chest, .fwd = 0.6, .r = 2.55, .h = 0.44, .half = 1.45, .tilt = 0.68, .dur = 0.32, .tex = "reaper_scythe", .toon = true, .pal = .crimson, .pal2 = .flame, .k = 1.55, .a = 0.96, .ramp = .strike, .shake = 0.40 },
@@ -193,7 +195,6 @@
                 .{ .what = .emit, .when_variant = 3, .at = 0.03, .pk = .sliver, .radial = true, .count = 18, .speed = .{ 4.0, 8.8 }, .up_vel = 2.4, .grav = 4.5, .s0 = 0.30, .s1 = 0.12, .tex = "reap_splinter", .col = .a, .col2 = .c, .k = 1.26, .a = 0.88 },
                 .{ .what = .stamp, .when_variant = 3, .dk = .disc, .fwd = 0.8, .r = 1.85, .dur = 0.62, .col = .d, .a = 0.52, .add = 0, .height = 0.05 },
                 .{ .what = .stamp, .when_variant = 3, .at = 0.02, .fwd = 0.8, .r = 1.75, .dur = 0.60, .tex = "darkin_crack", .col = .a, .col2 = .d, .k = 1.15, .a = 0.68, .toon = true, .ramp = .mark },
-                .{ .what = .shock, .when_variant = 3, .at = 0.03, .fwd = 0.8, .r = 2.45, .dur = 0.30, .col = .a, .k = 1.15, .a = 0.68 },
                 .{ .what = .light, .when_variant = 3, .pt = .ground, .fwd = 0.8, .up = 1.0, .r = 6.2, .dur = 0.38, .col = .a, .k = 1.24 },
             },
             .on_hit = .{

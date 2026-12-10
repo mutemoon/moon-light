@@ -439,7 +439,7 @@ fn resolveRSlam(g: *Game, e: Entity, h: *comp.Hero) void {
     }
     g.emit(.{ .area = .{ .p = land_p, .dir = r_dir, .radius = a.radius, .a = a, .src = e, .variant = 0 } });
     if (!primary.isNone()) {
-        g.emit(.{ .area = .{ .p = c.posOf(g, primary), .dir = 0.78, .radius = a.radius, .a = a, .src = e, .variant = 1 } });
+        g.emit(.{ .area = .{ .p = c.posOf(g, primary), .dir = r_dir, .radius = a.radius, .a = a, .src = e, .variant = 1 } });
     }
 
     if (h.spell.morph.active) c.spellbook.endMorph(g, e);

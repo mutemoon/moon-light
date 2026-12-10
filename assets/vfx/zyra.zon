@@ -75,6 +75,7 @@
     .skills = .{
         // Q: 致命绽放 (Deadly Spines) — hand mote -> 4 persistent sprouting thorny buds in perpendicular rectangle -> transverse row of erupting thorny spines & rosy ground scar
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.32, .dur = 0.24, .tex = "petal_bursts", .pal = .emerald, .pal2 = .hot_pink, .k = 1.16, .a = 0.84, .toon = true },
                 .{ .what = .flecks, .pt = .grip, .count = 6, .speed = .{ 1.8, 3.6 }, .pal = .emerald, .k = 1.12 },
@@ -112,6 +113,7 @@
         },
         // W: 生长之种 (Rampant Growth, windup = 0) — fast lobbed bright pink seed orb -> compact glowing rose seed pod on dark thorn base + green sprout flares (field slot 1)
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.16, .dur = 0.12, .tex = "seed_sprout", .pal = .emerald, .pal2 = .ember, .k = 1.18, .a = 0.80, .toon = true },
             },
@@ -152,6 +154,7 @@
         },
         // E: 缠绕之根 (Grasping Roots) — 0.25s windup -> ground-hugging creeping thorny vine wave with spire eruptions & thorny cage on hit
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .stamp, .pt = .ground, .r = 0.85, .dur = 0.26, .tex = "thorn_patch", .pal = .hot_pink, .pal2 = .shadow, .k = 1.15, .a = 0.72, .add = 0, .toon = true, .ramp = .mark },
                 .{ .what = .sprite, .pt = .grip, .r = 0.42, .dur = 0.24, .tex = "briar_vine", .pal = .hot_pink, .pal2 = .emerald, .k = 1.14, .a = 0.84, .toon = true },
@@ -195,6 +198,7 @@
         },
         // R: 绞杀之藤 (Stranglethorns) — 5.0m spreading bramble thicket (field slot 3) -> 2.0s violent upward thorny spire snap & knockup
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .chest, .r = 0.65, .dur = 0.25, .tex = "deadly_lotus", .pal = .hot_pink, .pal2 = .emerald, .k = 1.18, .a = 0.86, .toon = true },
                 .{ .what = .light, .pt = .chest, .r = 4.5, .dur = 0.28, .pal = .hot_pink, .k = 1.16 },

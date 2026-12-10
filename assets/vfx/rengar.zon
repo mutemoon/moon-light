@@ -94,6 +94,7 @@
     .skills = .{
         // Q: Savagery — primed wrist flash on cast, twin dark-crimson claw slashes + fiery impact + smoke aftermath
         .{
+            .shape = .single,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.56, .dur = 0.16, .pal = .flame, .a = 0.88, .k = 1.30 },
                 .{ .what = .sprite, .pt = .grip, .r = 0.64, .dur = 0.18, .tex = "savagery_stab", .pal = .flame, .pal2 = .amethyst, .k = 1.25, .a = 0.90, .toon = true },
@@ -109,8 +110,8 @@
                 .{ .what = .emit, .at = 0.02, .pk = .cut, .count = 10, .pt = .grip, .fwd = 0.85, .jitter = 0.36, .speed = .{ 2.8, 6.2 }, .s0 = 0.24, .s1 = 0.10, .tex = "savagery_hit", .col = .a, .col2 = .b, .a = 0.88, .k = 1.25 },
                 .{ .what = .flecks, .at = 0.03, .pt = .grip, .fwd = 0.95, .count = 10, .speed = .{ 3.5, 7.2 }, .pal = .flame, .k = 1.28 },
                 .{ .what = .emit, .at = 0.04, .pk = .smoke, .pt = .chest, .fwd = 0.95, .count = 7, .jitter = 0.35, .speed = .{ 0.8, 2.2 }, .up_vel = 1.1, .s0 = 0.26, .s1 = 0.48, .add = 0, .tex = "predator_smoke", .pal = .shadow, .pal2 = .amber, .a = 0.78 },
-                .{ .when_variant = 1, .what = .shock, .at = 0.02, .r = 1.8, .dur = 0.24, .pal = .amethyst, .a = 0.82, .k = 1.25, .shake = 0.30 },
                 .{ .when_variant = 1, .what = .flecks, .at = 0.03, .pt = .chest, .fwd = 1.0, .count = 12, .speed = .{ 4.2, 8.2 }, .pal = .amethyst, .k = 1.32 },
+                .{ .when_variant = 1, .what = .flash, .pt = .chest, .r = 0.65, .dur = 0.14, .col = .a, .k = 1.20, .shake = 0.30 },
             },
             .on_hit = .{
                 .{ .what = .sprite, .pt = .chest, .r = 1.02, .dur = 0.22, .tex = "savagery_hit", .col = .a, .col2 = .b, .k = 1.28, .a = 0.92, .toon = true },
@@ -119,6 +120,7 @@
         },
         // W: Battle Roar — translucent dark-crimson sonic shockwave & outer ring + crisp rising emerald heal crosses
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 0.85, .h = 0.28, .dur = 0.14, .tex = "roar_wave", .ink = true, .toon = true, .col = .a, .col2 = .d, .a = 0.78, .k = 1.10, .spin = 2.4 },
                 .{ .what = .halo, .pt = .chest, .r = 0.85, .dur = 0.14, .col = .a, .k = 1.12 },
@@ -141,6 +143,7 @@
         },
         // E: Bola Strike — spinning weighted crimson-gold bola in hand & flight + dark smoke wake + snare burst on hit
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.68, .dur = 0.24, .tex = "bola_snare", .col = .b, .col2 = .a, .a = 0.94, .k = 1.35, .spin = 8.0, .toon = true },
             },
@@ -157,6 +160,7 @@
         },
         // R: Thrill of the Hunt — shadow crouch shroud on cast, camouflaged hunter + fiery enemy eye mark, tight pounce cleave
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 1.10, .h = 1.75, .dur = 0.95, .tex = "predator_veil", .mask = "hunter_mask", .distort = true, .ink = true, .toon = true, .col = .d, .col2 = .a, .a = 0.56, .k = 1.08 },
                 .{ .what = .emit, .pk = .smoke, .pt = .ground, .radial = true, .count = 10, .r = 0.90, .jitter = 0.40, .speed = .{ 1.2, 2.8 }, .up_vel = 1.0, .s0 = 0.34, .s1 = 0.64, .add = 0.15, .tex = "predator_smoke", .pal = .shadow, .pal2 = .amber, .a = 0.78, .k = 0.95 },
@@ -166,7 +170,6 @@
             .area = .{
                 .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .fwd = 0.50, .tilt = 0.35, .r = 1.65, .h = 0.48, .half = 1.05, .s0 = 0.60, .dur = 0.24, .tex = "leap_slash", .mask = "hunter_mask", .distort = true, .ink = true, .dark_core = true, .toon = true, .col = .a, .col2 = .d, .a = 0.94, .k = 1.30, .ramp = .strike, .shake = 0.34 },
                 .{ .what = .shell, .at = 0.02, .shell_kind = .blade, .pt = .chest, .fwd = 0.52, .tilt = -0.35, .r = 1.55, .h = 0.42, .half = 0.98, .s0 = 0.60, .dur = 0.22, .tex = "ferocity_claw", .mask = "hunter_mask", .distort = true, .ink = true, .dark_core = true, .toon = true, .col = .a, .col2 = .b, .a = 0.88, .k = 1.25, .ramp = .strike },
-                .{ .what = .shock, .at = 0.02, .r = 1.45, .dur = 0.20, .col = .a, .a = 0.58, .k = 1.15 },
                 .{ .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .count = 10, .r = 0.9, .jitter = 0.40, .speed = .{ 1.5, 3.6 }, .up_vel = 1.1, .s0 = 0.32, .s1 = 0.58, .add = 0, .tex = "predator_smoke", .pal = .shadow, .pal2 = .amber, .a = 0.80 },
                 .{ .what = .flecks, .at = 0.03, .pt = .chest, .fwd = 1.0, .count = 14, .speed = .{ 4.2, 8.6 }, .col = .b, .k = 1.28 },
                 .{ .what = .light, .pt = .chest, .r = 4.8, .dur = 0.26, .col = .a, .k = 1.18 },

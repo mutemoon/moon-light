@@ -225,8 +225,7 @@ pub fn release(v: *Vfx, g: *game.Game, c: anytype) void {
     switch (c.a.style) {
         .aatrox_e => {
             if (g.w.get(c.src, .hero)) |h| if (h.cast.slot >= 4) v.anims.get(c.src).play(&clips.e);
-            // Activation molten ring around Aatrox + crisp dark-crimson shadow dash streak.
-            v.shock(p, 1.32, 0.18, m3(orange_fire, blood, 0.35));
+            // Crisp dark-crimson shadow dash streak.
             v.mark(.{ .p = p.add(Vec2.fromAngle(c.dir).mul(1.0)), .r = 1.25, .ry = 0.42, .dur = 0.26, .col = ink, .a = 0.56, .kind = .trail, .rot = c.dir, .add = 0 });
             v.splinter(at(p, 0.9), dir3(c.dir), 2.5, 0.18, k3(blood, 1.45), 0.20, .cut);
             v.stamp(p.add(Vec2.fromAngle(c.dir).mul(1.2)), 1.4, 0.48, c.dir, tx(T, .dash, .{}), 0.32, dark_red, 0.85, 0);
@@ -280,9 +279,11 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
                 else => p.add(dir.mul(2.0)),
             };
             if (k.seg == 0) {
-                // Q1 scorched narrow trench + downward vertical darkin blade + sweetspot fiery burst.
-                v.mark(.{ .p = p.add(dir.mul(3.125)), .r = 3.125, .ry = 0.92, .dur = 1.10, .col = ink, .a = 0.62, .kind = .trapezoid, .rot = ang, .param = 1.0, .seed = 0.36, .add = 0, .height = 0.05 });
-                v.shell(.{ .kind = .blade, .c = at(p.add(dir.mul(1.8)), 0.95), .r = 4.2, .h = 0.42, .dir = ang, .half = 0.55, .roll = pi * 0.44, .tilt = -0.1, .dur = 0.24, .col = k3(blood, 1.35), .col2 = orange_fire, .a = 0.95, .tex = tx(T, .cleave, .{ .erode = 0.45, .flow = -2 }), .ink = true, .rim = 1.2 });
+                // Q1 scorched narrow trench + downward vertical darkin blade + sweetspot rectangle flash.
+                const q1_ctr = p.add(dir.mul(3.125));
+                v.mark(.{ .p = q1_ctr, .r = 3.28, .ry = 1.02, .dur = 1.10, .col = ink, .a = 0.62, .kind = .trapezoid, .rot = ang, .param = 1.0, .seed = 0.36, .add = 0, .height = 0.05 });
+                v.mark(.{ .p = q1_ctr, .r = 3.28, .ry = 1.02, .dur = 0.26, .col = m3(blood, orange_fire, 0.55), .a = 0.92, .kind = .trapezoid, .rot = ang, .param = 1.0, .seed = -0.36, .add = 1, .height = 0.07 });
+                v.shell(.{ .kind = .blade, .c = at(p.add(dir.mul(1.8)), 0.95), .r = 4.2, .h = 0.42, .dir = ang, .half = 0.32, .roll = pi * 0.44, .tilt = -0.1, .dur = 0.24, .col = k3(blood, 1.35), .col2 = orange_fire, .a = 0.95, .tex = tx(T, .cleave, .{ .erode = 0.45, .flow = -2 }), .ink = true, .rim = 1.2 });
                 v.splinter(at(p, 0.85), dir3(ang), 6.2, 0.26, k3(blood, 1.5), 0.22, .cut);
                 for (0..3) |i| {
                     const df = (@as(f32, @floatFromInt(i)) - 1) * 0.09;
@@ -290,22 +291,21 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
                 }
                 v.tiles(p.add(dir.mul(3.2)), 1.5, ang, 0.35, 6, style.soot, 0.34, 0.75, 0.02);
                 v.stamp(p.add(dir.mul(3.2)), 3.1, 0.75, ang, tx(T, .dash, .{}), 0.42, blood, 0.95, 0);
-                v.shock(sweet_p, 1.55, 0.26, orange_fire);
                 v.shards(sweet_p, 0.4, 8, style.soot, 5.5, 0.20);
                 v.shards(sweet_p, 0.4, 5, blood, 6.2, 0.18);
             } else if (k.seg == 1) {
-                // Q2 scorched flaring trapezoid + wide ink-bordered crimson sweep + molten outer edge.
-                v.mark(.{ .p = p.add(dir.mul(2.60)), .r = 2.40, .ry = 2.88, .dur = 1.15, .col = ink, .a = 0.58, .kind = .trapezoid, .rot = ang, .param = 0.385, .seed = 0.333, .add = 0, .height = 0.05 });
-                v.shell(.{ .kind = .blade, .c = at(p, 0.85), .r = 4.7, .h = 0.48, .dir = ang, .half = 0.72, .tilt = -0.22, .dur = 0.28, .col = k3(blood, 1.35), .col2 = dark_red, .a = 0.95, .tex = tx(T, .cleave, .{ .erode = 0.45, .flow = -2 }), .ink = true, .rim = 1.1 });
-                v.shell(.{ .kind = .blade, .c = at(p, 0.90), .r = 5.0, .h = 0.24, .dir = ang, .half = 0.58, .tilt = -0.18, .dur = 0.24, .col = k3(orange_fire, 1.55), .col2 = blood, .a = 0.90, .tex = tx(S, .blade, .{ .erode = 0.4, .flow = -2 }), .rim = 1.4 });
-                v.sweep(p.add(dir.mul(1.2)), 4.2, ang, tx(T, .cleave, .{}), 0.45, blood, 1.0);
+                // Q2 scorched flaring trapezoid + sweetspot trapezoid flash + linear edge fissures & shards.
+                const q2_ctr = p.add(dir.mul(2.60));
+                const side = Vec2.init(-dir.y, dir.x);
+                v.mark(.{ .p = q2_ctr, .r = 2.52, .ry = 2.95, .dur = 1.15, .col = ink, .a = 0.60, .kind = .trapezoid, .rot = ang, .param = 0.385, .seed = 0.333, .add = 0, .height = 0.05 });
+                v.mark(.{ .p = q2_ctr, .r = 2.52, .ry = 2.95, .dur = 0.30, .col = m3(blood, orange_fire, 0.55), .a = 0.92, .kind = .trapezoid, .rot = ang, .param = 0.385, .seed = -0.333, .add = 1, .height = 0.07 });
                 for (0..4) |i| {
-                    const df = (@as(f32, @floatFromInt(i)) - 1.5) * 0.28;
-                    v.fissure(p.add(dir.mul(0.9)), ang + df, 4.1, 0.44, 1.35, if (i % 2 == 0) blood else orange_fire);
+                    const lat = (@as(f32, @floatFromInt(i)) - 1.5) * 1.25;
+                    const edge_p = sweet_p.add(side.mul(lat));
+                    v.fissure(edge_p.sub(dir.mul(0.55)), ang + lat * 0.06, 1.35, 0.42, 1.25, if (i % 2 == 0) blood else orange_fire);
+                    v.shards(edge_p, 0.32, 2, style.soot, 5.4, 0.21);
+                    v.shards(edge_p, 0.28, 2, if (i % 2 == 0) orange_fire else blood, 6.0, 0.19);
                 }
-                v.tiles(p, 3.8, ang, 0.52, 8, style.soot, 0.38, 0.82, 0.02);
-                v.shards(sweet_p, 0.5, 9, style.soot, 5.8, 0.22);
-                v.shards(sweet_p, 0.5, 6, orange_fire, 6.2, 0.20);
             } else {
                 // Q3 meteoric circular crater: ink+crimson 3D dome shockwave + fiery inner sweetspot blast.
                 v.mark(.{ .p = sweet_p, .r = 3.0, .ry = 3.0, .dur = 1.4, .col = ink, .a = 0.68, .kind = .swirl, .add = 0, .height = 0.05 });
@@ -324,8 +324,19 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
                 v.shards(sweet_p, 0.6, 8, blood, 7.2, 0.22);
                 v.emit(.{ .kind = .smoke, .n = 9, .p = at(sweet_p, 0.35), .jitter = 0.6, .up = 0.9, .speed = .{ 2.0, 4.5 }, .drag = 2.6, .life = .{ 0.45, 0.85 }, .s0 = 0.55, .s1 = 1.45, .col = k3(ink, 0.95), .alpha = 0.54, .add = 0, .tex = tx(T, .heat, .{ .flow = 0.2 }) });
             }
-            v.mark(.{ .p = sweet_p, .r = 1.7 + 0.5 * seg, .ry = 1.7 + 0.5 * seg, .dur = 1.4, .col = ink, .a = 0.65, .kind = .scorch, .rot = v.rnd() * 6, .add = 0, .height = 0.05, .tex = tx(T, .scorch, .{}).layer + 1 });
-            v.stamp(sweet_p, 1.5 + 0.45 * seg, 1.5 + 0.45 * seg, v.rnd() * 6, tx(T, .scorch, .{}), 1.3, m3(blood, orange_fire, 0.35), 0.9, 0);
+            const scorch_rx: f32 = switch (k.seg) {
+                0 => 1.0,
+                1 => 0.85,
+                else => 2.7,
+            };
+            const scorch_ry: f32 = switch (k.seg) {
+                0 => 0.85,
+                1 => 2.1,
+                else => 2.7,
+            };
+            const scorch_rot: f32 = if (k.seg >= 2) v.rnd() * 6 else ang;
+            v.mark(.{ .p = sweet_p, .r = scorch_rx, .ry = scorch_ry, .dur = 1.4, .col = ink, .a = 0.65, .kind = .scorch, .rot = scorch_rot, .add = 0, .height = 0.05, .tex = tx(T, .scorch, .{}).layer + 1 });
+            v.stamp(sweet_p, scorch_rx * 0.9, scorch_ry * 0.9, scorch_rot, tx(T, .scorch, .{}), 1.3, m3(blood, orange_fire, 0.35), 0.9, 0);
             v.sprite(at(sweet_p, 0.85), tx(T, .strike, .{ .erode = 0.5 }), 0.75, 1.9 + 0.35 * seg, 0.20, k3(orange_fire, 1.35), 1, 0);
             v.emit(.{ .kind = .glow, .n = 8 + 4 * @as(usize, k.seg), .p = at(sweet_p, 0.55), .jitter = 0.5, .up = 2.6, .speed = .{ 1.2, 3.5 }, .grav = 1.5, .drag = 1.4, .life = .{ 0.45, 0.9 }, .s0 = 0.16, .col = k3(orange_fire, 1.5), .col2 = blood, .spin = 3, .tex = tx(T, .ember, .{ .erode = 0.4 }) });
             v.emit(.{ .kind = .smoke, .n = 5, .p = at(sweet_p, 0.35), .jitter = 0.4, .up = 0.7, .drag = 2.8, .life = .{ 0.35, 0.65 }, .s0 = 0.42, .s1 = 1.05, .col = k3(ink, 0.95), .alpha = 0.46, .add = 0 });
@@ -335,11 +346,14 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
             v.bump(sweet_p, 0.20 + 0.08 * seg);
         },
         .aatrox_tether => {
-            const tr = mm(data.aatrox.w_tether_r);
-            v.shock(p, tr, 0.28, crimson);
-            v.mark(.{ .p = p, .r = tr * 0.55, .ry = tr * 0.55, .dur = data.aatrox.w_tether_t, .col = ink, .a = 0.72, .kind = .scorch, .add = 0, .height = 0.05 });
-            v.stamp(p, tr * 0.65, tr * 0.65, 0, tx(T, .bind, .{}), data.aatrox.w_tether_t, blood, 0.92, 0.45);
-            for (0..3) |i| v.fissure(p, @as(f32, @floatFromInt(i)) * (pi * 2.0 / 3.0), 1.6, 0.32, 1.0, crimson);
+            const ang = k.to.angle();
+            const cage_c = p.add(Vec2.fromAngle(ang).mul(0.25));
+            // Closed W-cage impact flash (seed 0.001 avoids v.mark zero-seed randomization while keeping abs(seed) < 0.01).
+            v.mark(.{ .p = cage_c, .r = 2.68, .ry = 3.27, .dur = 0.28, .col = ink, .a = 0.62, .kind = .trapezoid, .rot = ang, .param = 0.582, .seed = 0.001, .add = 0, .height = 0.05 });
+            v.mark(.{ .p = cage_c, .r = 2.68, .ry = 3.27, .dur = 0.24, .col = orange_fire, .a = 0.72, .kind = .trapezoid, .rot = ang, .param = 0.582, .seed = 0.001, .add = 1, .height = 0.064 });
+            v.mark(.{ .p = p, .r = 0.90, .ry = 0.90, .dur = 0.45, .col = ink, .a = 0.72, .kind = .scorch, .add = 0, .height = 0.05 });
+            v.stamp(p, 0.95, 0.95, 0, tx(T, .bind, .{}), 0.42, blood, 0.92, 0.45);
+            for (0..3) |i| v.fissure(p, @as(f32, @floatFromInt(i)) * (pi * 2.0 / 3.0), 1.05, 0.30, 0.7, crimson);
             v.flash(at(p, 1.0), 1.15, orange_fire, 0.20);
             v.emit(.{ .kind = .smoke, .n = 6, .p = at(p, 0.4), .jitter = 0.35, .up = 0.8, .drag = 2.6, .life = .{ 0.3, 0.6 }, .s0 = 0.35, .s1 = 0.95, .col = k3(ink, 0.95), .alpha = 0.46, .add = 0 });
         },
@@ -355,7 +369,6 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
                 v.stamp(to.add(dn.mul(len * 0.5)), len * 0.5, 0.38, dn.angle(), tx(T, .chain, .{}), 0.35, m3(blood, orange_fire, 0.5), 1.0, 0);
                 v.stamp(to.add(dn.mul(len * 0.5)), len * 0.5, 0.58, dn.angle(), tx(T, .chain_glow, .{}), 0.32, orange_fire, 0.9, 0);
             }
-            v.shock(p, 1.9, 0.28, orange_fire);
             v.flash(at(p, 1.0), 1.35, m3(orange_fire, amber, 0.3), 0.22);
             v.emit(.{ .kind = .smoke, .n = 6, .p = at(p, 0.5), .jitter = 0.35, .up = 1.0, .drag = 2.6, .life = .{ 0.35, 0.65 }, .s0 = 0.38, .s1 = 0.95, .col = k3(ink, 0.95), .alpha = 0.48, .add = 0 });
             v.flecks(at(p, 0.9), .init(0, 1, 0), 14, blood, 7.5);
@@ -433,15 +446,15 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: anytype, e: game.Entity, team
         }
     }
 
-    // W 缚链: 6-barbed darkin ground cage + central vortex pit + 3D forged crimson-gold chain.
+    // W 缚链: 4-sided flaring darkin trapezoid cage + central vortex pit + 3D forged crimson-gold chain.
     if (pk.tether_t > 0 and g.aliveUnit(pk.tether_dst) != null) {
         const tp = wm(pk.tether_p);
         const dp = wm(g.w.get(pk.tether_dst, .pos).?.p);
-        const tr = mm(data.aatrox.w_tether_r);
+        const cage_c = tp.add(Vec2.fromAngle(pk.tether_dir).mul(0.25));
         const prog = std.math.clamp(1 - pk.tether_t / data.aatrox.w_tether_t, 0, 1);
         const ccol = m3(blood, orange_fire, prog * 0.55);
-        b.decalX(tp, tr * 1.14, tr * 1.14, ink, 0.60 + 0.24 * prog, .darkin_ring, 0, 0, 0.05, 0, prog, 6.0);
-        b.decalX(tp, tr * 1.14, tr * 1.14, ccol, 0.54 + 0.28 * prog, .darkin_ring, 0, 0, 0.064, 1, prog, 6.0);
+        b.decalX(cage_c, 2.68, 3.27, ink, 0.62 + 0.22 * prog, .trapezoid, pk.tether_dir, 0.582, 0.05, 0, prog, 0.0);
+        b.decalX(cage_c, 2.68, 3.27, ccol, 0.65 + 0.28 * prog, .trapezoid, pk.tether_dir, 0.582, 0.064, 1, prog, 0.0);
         b.decalX(tp, 0.80, 0.80, ink, 0.82, .swirl, v.time * 2.5, 0, 0.070, 0, 0.3, 1);
         b.decalX(tp, 0.72, 0.72, ccol, 0.85, .glow, 0, 0, 0.076, 1, 0, 1);
         chainRibbon(b, at(tp, 0.28), at(dp, 1.05), 0.16, tx(T, .chain, .{ .flow = 1.2 }), ccol, 1.25, v.time, true);

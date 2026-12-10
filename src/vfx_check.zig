@@ -19,10 +19,10 @@ fn validateOne(
         std.process.exit(1);
     }
     const stem = base[0 .. base.len - 4];
-    if (std.meta.stringToEnum(data.HeroKind, stem) == null) {
+    const kind = std.meta.stringToEnum(data.HeroKind, stem) orelse {
         std.debug.print("check-vfx: {s}: unknown HeroKind '{s}'\n", .{ path, stem });
         std.process.exit(1);
-    }
+    };
     var arena = std.heap.ArenaAllocator.init(gpa);
     defer arena.deinit();
     const def = zon.parseFile(gpa, arena.allocator(), io, path, err_buf, err_len) catch |e| {
@@ -30,6 +30,10 @@ fn validateOne(
         std.process.exit(1);
     };
     const fp = zon.validateHeroVfx(&def, path, err_buf, err_len) catch |e| {
+        std.debug.print("check-vfx: {s} ({t})\n", .{ err_buf[0..err_len.*], e });
+        std.process.exit(1);
+    };
+    zon.validateSkillGeometry(&def, kind, path, err_buf, err_len) catch |e| {
         std.debug.print("check-vfx: {s} ({t})\n", .{ err_buf[0..err_len.*], e });
         std.process.exit(1);
     };

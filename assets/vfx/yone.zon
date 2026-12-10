@@ -90,6 +90,7 @@
     .skills = .{
         // Q: 致命钢刺 (Mortal Steel) — Q1/Q2 crisp ice-cyan steel thrust; Q3 wind dash + helical tornado; shared .arc_slash on_hit routed via variant
         .{
+            .shape = .rect, .variant_shapes = .{ .{ .variant = 1, .shape = .line } },
             .cast = .{
                 .{ .when_variant = 0, .what = .sprite, .pt = .grip, .r = 0.46, .dur = 0.14, .tex = "steel_crescent", .pal = .ice, .pal2 = .moon, .a = 0.85, .k = 1.20, .toon = true },
                 .{ .when_variant = 0, .what = .flash, .pt = .grip, .r = 0.40, .dur = 0.12, .pal = .ice, .a = 0.75, .k = 1.20 },
@@ -121,6 +122,7 @@
         },
         // W: 灵魂斩裂 (Spirit Cleave) — sharp crimson Azakana cone cleave (no 360-deg disc) + 1.5s clean crimson shield via live_vfx
         .{
+            .shape = .cone,
             .cast = .{
                 .{ .what = .sprite, .pt = .off_grip, .r = 0.50, .dur = 0.18, .tex = "azakana_cleave", .pal = .crimson, .pal2 = .rose, .a = 0.86, .k = 1.24, .toon = true },
                 .{ .what = .flash, .pt = .off_grip, .r = 0.42, .dur = 0.14, .pal = .rose, .a = 0.80, .k = 1.20 },
@@ -137,6 +139,7 @@
         },
         // E: 灵魂游离 (Soul Unbound) — dark body anchor decoy + dark-crimson tether + single-streak snapback + sharp X-cross pop
         .{
+            .shape = .line, .variant_shapes = .{ .{ .variant = 2, .shape = .single }, .{ .variant = 3, .shape = .single } },
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.46, .dur = 0.14, .pal = .crimson, .k = 1.15 },
                 .{ .what = .emit, .pt = .ground, .pk = .sliver, .radial = true, .count = 10, .ring_r = 0.42, .up_vel = 4.6, .speed = .{ 0.4, 1.2 }, .s0 = 0.16, .s1 = 0.05, .stretch = 0.14, .tex = "blade_shards", .pal = .crimson, .pal2 = .shadow, .k = 1.18, .a = 0.86 },
@@ -200,7 +203,6 @@
                 .{ .when_variant = 2, .what = .flash, .pt = .chest, .r = 0.36, .dur = 0.12, .pal = .crimson, .k = 1.18 },
                 .{ .when_variant = 2, .what = .emit, .pt = .chest, .pk = .sliver, .radial = true, .count = 10, .speed = .{ 3.0, 6.2 }, .s0 = 0.16, .s1 = 0.05, .tex = "blade_shards", .pal = .rose, .pal2 = .crimson, .k = 1.26, .a = 0.90 },
                 // variant 3: E2 arrival at physical anchor
-                .{ .when_variant = 3, .what = .shock, .r = 1.40, .dur = 0.20, .pal = .crimson, .a = 0.68, .k = 1.15 },
                 .{ .when_variant = 3, .what = .stamp, .r = 1.05, .dur = 0.24, .tex = "fate_seal", .pal = .crimson, .pal2 = .ink, .a = 0.58, .k = 1.10, .toon = true, .ramp = .mark },
             },
             .on_hit = .{
@@ -209,6 +211,7 @@
         },
         // R: 命运之锁 (Fate Sealed) — 0.75s dark-crimson corridor windup -> full-length blink beam + destination Azakana X-slash detonation
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .stamp, .dk = .strip, .r = 5.0, .h = 1.12, .fwd = 5.0, .dur = 0.75, .col = .d, .a = 0.48, .add = 0, .height = 0.05 },
                 .{ .what = .stamp, .at = 0.04, .r = 4.9, .h = 1.05, .fwd = 5.0, .dur = 0.71, .tex = "fate_corridor", .pal = .crimson, .pal2 = .ink, .k = 1.12, .a = 0.54, .toon = true, .ramp = .mark },
@@ -226,7 +229,6 @@
                 .{ .when_variant = 2, .what = .shell, .at = 0.02, .shell_kind = .blade, .pt = .ground, .up = 0.85, .r = 2.5, .h = 0.38, .tilt = 0.45, .dur = 0.24, .tex = "steel_crescent", .ink = true, .toon = true, .pal = .ice, .pal2 = .moon, .k = 1.22, .a = 0.90, .ramp = .strike },
                 .{ .when_variant = 2, .what = .shell, .at = 0.04, .shell_kind = .blade, .pt = .ground, .up = 0.85, .r = 2.7, .h = 0.42, .tilt = -0.45, .rot_rel = 1.5, .dur = 0.26, .tex = "azakana_cleave", .ink = true, .toon = true, .pal = .rose, .pal2 = .crimson, .k = 1.34, .a = 0.94, .ramp = .strike, .shake = 0.40 },
                 .{ .when_variant = 2, .what = .sprite, .at = 0.03, .pt = .ground, .up = 0.95, .r = 2.0, .dur = 0.26, .tex = "azakana_cross", .pal = .rose, .pal2 = .crimson, .k = 1.44, .a = 0.96, .toon = true },
-                .{ .when_variant = 2, .what = .shock, .at = 0.05, .r = 3.8, .dur = 0.30, .pal = .rose, .a = 0.84, .k = 1.22, .shake = 0.36 },
                 .{ .when_variant = 2, .what = .emit, .at = 0.04, .pk = .sliver, .radial = true, .count = 16, .speed = .{ 3.8, 8.2 }, .stretch = 1.6, .s0 = 0.20, .s1 = 0.06, .tex = "blade_shards", .pal = .rose, .pal2 = .ice, .k = 1.24, .a = 0.88 },
                 .{ .when_variant = 2, .what = .emit, .at = 0.05, .pk = .smoke, .radial = true, .count = 8, .speed = .{ 1.8, 4.0 }, .s0 = 0.34, .s1 = 0.68, .add = 0, .tex = "spirit_mist", .col = .d, .col2 = .a, .a = 0.62, .k = 0.88, .ramp = .smoke },
                 .{ .when_variant = 2, .what = .light, .pt = .ground, .r = 6.5, .dur = 0.36, .pal = .rose, .k = 1.22 },

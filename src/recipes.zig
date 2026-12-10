@@ -82,18 +82,32 @@ pub fn event(v: *Vfx, g: *Game, ev: game.Event) void {
             else => if (!zon_play.release(v, g, kindOf(g, c.src), c)) {
                 const cp = wm(c.p);
                 v.flash(at(cp, 0.9), 0.7, c.a.color, 0.16);
-                v.halo(at(cp, 0.7), @max(c.a.radius * toM, 0.9), c.a.color, 0.25);
+                if (c.a.kind == .nova or c.a.kind == .zone) {
+                    v.halo(at(cp, 0.7), @max(c.a.radius * toM, 0.9), c.a.color, 0.25);
+                }
             },
         },
         .cancel => |c| v.anims.get(c.src).clip = null,
-        .area => |a| switch (kindOf(g, a.src)) {
-            .warden => warden.area(v, g, a),
-            .ash => ash.area(v, a),
-            .aatrox => aatrox.area(v, a),
+        .area => |a| switch (@intFromEnum(kindOf(g, a.src))) {
+            0 => warden.area(v, g, a),
+            1 => ash.area(v, a),
+            2 => aatrox.area(v, a),
+            3 => fx_riven.area(v, a),
+            4 => fx_fiora.area(v, a),
+            5 => fx_irelia.area(v, a),
+            6 => fx_camille.area(v, a),
+            7 => fx_darius.area(v, a),
+            8 => fx_mordekaiser.area(v, a),
+            9 => fx_volibear.area(v, a),
+            10 => fx_sett.area(v, a),
             else => if (!zon_play.area(v, g, kindOf(g, a.src), a)) {
                 const p = wm(a.p);
-                v.shock(p, a.radius * toM, 0.35, a.a.color);
-                v.light(at(p, 1.0), k3(a.a.color, 2.0), a.radius * toM + 2.0, 0.3);
+                if (a.a.kind == .nova or a.a.kind == .zone) {
+                    v.shock(p, a.radius * toM, 0.35, a.a.color);
+                    v.light(at(p, 1.0), k3(a.a.color, 2.0), a.radius * toM + 2.0, 0.3);
+                } else {
+                    v.flash(at(p, 0.9), 0.65, a.a.color, 0.15);
+                }
             },
         },
         .shot => |s| onShot(v, g, s),

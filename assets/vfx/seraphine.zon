@@ -81,6 +81,7 @@
     .skills = .{
         // Q: High Note — swirling cast ring, arcing star-note projectile, concentric cyan ripple + blue-violet harmonic AoE
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 0.95, .h = 0.28, .tilt = 0.24, .dur = 0.26, .tex = "surround_ring", .pal = .ice, .pal2 = .storm, .k = 1.20, .a = 0.88, .spin = 4.2, .toon = true },
                 .{ .what = .sprite, .pt = .grip, .r = 0.42, .dur = 0.24, .tex = "star_note", .pal = .ice, .pal2 = .moon, .k = 1.25, .a = 0.92, .toon = true },
@@ -105,6 +106,7 @@
         },
         // W: Surround Sound — expanding aqua-jade ring, individual live shield bubbles, and delayed converging green heal beams + orbs
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .stamp, .r = 1.35, .dur = 0.28, .tex = "stage_floor", .pal = .spectral, .pal2 = .ice, .k = 1.10, .a = 0.72, .toon = true },
             },
@@ -133,8 +135,8 @@
         },
         // E: Beat Drop — wide arched blue-cyan sonic curtain projectile with sequential arched wave wake
         .{
+            .shape = .line,
             .cast = .{
-                .{ .what = .stamp, .r = 1.30, .dur = 0.28, .tex = "high_note_ring", .pal = .storm, .pal2 = .ice, .k = 1.16, .a = 0.82, .toon = true },
                 .{ .what = .sprite, .pt = .grip, .r = 0.48, .dur = 0.20, .tex = "star_note", .pal = .ice, .pal2 = .storm, .k = 1.18, .a = 0.86, .toon = true },
             },
             .proj = .{ .tex = "beat_drop_wave", .shell_kind = .curtain, .r = 1.02, .h = 1.35, .spin = 0.0, .ink = false, .toon = true, .distort = false, .pal = .ice, .pal2 = .storm, .k = 1.55, .a = 0.94, .trail_w = 0.52, .trail_l = 1.2, .trail_pal = .ice, .emit_pk = .star, .emit_tex = "starlight_glint", .step_dist = 0.68, .step_tex = "beat_drop_wave", .step_shell = .curtain, .step_r = 1.00, .step_h = 1.32, .step_dur = 0.45, .step_pal = .ice },
@@ -150,6 +152,7 @@
         },
         // R: Encore — aqua stage aura pillars, sweeping rose-magenta curtain wave with trailing hearts, charm impact
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .stamp, .dk = .disc, .r = 2.0, .dur = 0.56, .col = .d, .a = 0.46, .add = 0, .height = 0.045 },
                 .{ .what = .stamp, .r = 1.9, .dur = 0.58, .tex = "stage_floor", .pal = .sakura, .pal2 = .ice, .k = 1.14, .a = 0.82, .toon = true },
@@ -159,19 +162,16 @@
             },
             .proj = .{ .tex = "encore_wave", .shell_kind = .curtain, .r = 2.35, .h = 2.4, .spin = 0.0, .ink = false, .toon = true, .distort = false, .pal = .azure, .pal2 = .moon, .k = 1.52, .a = 0.94, .trail_w = 1.25, .trail_l = 2.4, .trail_pal = .azure, .emit_pk = .star, .emit_tex = "encore_heart" },
             .release = .{
-                .{ .what = .flash, .pt = .chest, .fwd = 0.6, .r = 1.00, .dur = 0.18, .pal = .azure, .k = 1.20, .a = 0.78 },
-                .{ .what = .shock, .at = 0.02, .pt = .ground, .fwd = 0.8, .r = 1.50, .dur = 0.28, .pal = .azure, .k = 1.14, .a = 0.55, .shake = 0.28 },
+                .{ .what = .flash, .pt = .chest, .fwd = 0.6, .r = 1.00, .dur = 0.18, .pal = .azure, .k = 1.20, .a = 0.78, .shake = 0.28 },
                 .{ .what = .emit, .at = 0.03, .pk = .star, .pt = .chest, .fwd = 0.8, .count = 16, .jitter = 0.8, .speed = .{ 3.2, 6.8 }, .s0 = 0.24, .k = 1.18, .a = 0.88, .tex = "encore_heart", .pal = .azure, .pal2 = .magenta },
                 .{ .what = .light, .pt = .ground, .fwd = 1.5, .up = 1.2, .r = 7.0, .dur = 0.42, .pal = .azure, .k = 1.22 },
             },
             .area = .{
                 // Variant 1: Enemy charm impact
                 .{ .when_variant = 1, .what = .sprite, .pt = .ground, .up = 1.0, .r = 1.15, .dur = 0.28, .tex = "encore_hit", .pal = .azure, .pal2 = .moon, .k = 1.28, .a = 0.92, .toon = true, .ramp = .strike },
-                .{ .when_variant = 1, .what = .shock, .pt = .ground, .r = 1.25, .dur = 0.26, .pal = .azure, .k = 1.15, .a = 0.68 },
                 .{ .when_variant = 1, .what = .emit, .pt = .ground, .up = 0.9, .pk = .star, .count = 12, .jitter = 0.5, .speed = .{ 1.8, 4.2 }, .s0 = 0.24, .k = 1.18, .a = 0.86, .tex = "encore_heart", .pal = .azure, .pal2 = .moon },
                 // Variant 2: Ally extend & 4-note grant
                 .{ .when_variant = 2, .what = .sprite, .pt = .ground, .up = 1.0, .r = 0.68, .dur = 0.26, .tex = "star_note", .pal = .ice, .pal2 = .azure, .k = 1.18, .a = 0.80, .toon = true },
-                .{ .when_variant = 2, .what = .shock, .pt = .ground, .r = 1.20, .dur = 0.26, .pal = .ice, .k = 1.14, .a = 0.72 },
             },
         },
     },

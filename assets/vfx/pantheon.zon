@@ -86,6 +86,7 @@
     .skills = .{
         // Q: 彗星矛 (Comet Spear) — Tap thrust (variant 0) & Charged comet throw (variant 1)
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .sprite, .pt = .weapon_tip, .r = 0.44, .dur = 0.22, .tex = "mortal_spark", .col = .a, .col2 = .c, .k = 1.16, .a = 0.86, .toon = true },
             },
@@ -107,6 +108,7 @@
         },
         // W: 盾牌跃击 (Shield Vault) — Parabolic vault -> shield slam & stun burst (variant 0) + empowered 3-hit flurry (variant 1)
         .{
+            .shape = .single,
             .cast = .{
                 .{ .what = .afterimage, .after_count = 2, .dur = 0.24, .col = .a, .k = 1.10, .a = 0.78 },
                 .{ .what = .emit, .pk = .smoke, .radial = true, .count = 6, .ring_r = 0.5, .speed = .{ 1.5, 3.0 }, .s0 = 0.26, .s1 = 0.52, .tex = "targon_dust", .col = .d, .col2 = .b, .a = 0.40, .add = 0, .ramp = .smoke },
@@ -117,7 +119,6 @@
                 .{ .when_variant = 0, .what = .stamp, .r = 1.35, .dur = 0.55, .tex = "starfall_crater", .col = .d, .col2 = .b, .a = 0.48, .add = 0, .height = 0.05, .ramp = .mark },
                 .{ .when_variant = 0, .what = .shell, .shell_kind = .ring_band, .pt = .ground, .up = 0.24, .r = 1.35, .h = 0.42, .dur = 0.24, .tex = "aegis_wall", .col = .a, .col2 = .c, .k = 1.20, .a = 0.88, .toon = true, .ramp = .strike, .shake = 0.26 },
                 .{ .when_variant = 0, .what = .teeth, .r = 1.25, .count = 12, .s0 = 0.52, .dur = 0.26, .tilt = 0.24, .col = .c, .col2 = .a, .k = 1.24, .a = 0.92 },
-                .{ .when_variant = 0, .what = .shock, .at = 0.01, .r = 1.95, .dur = 0.26, .col = .a, .k = 1.18, .a = 0.86 },
                 .{ .when_variant = 0, .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .count = 8, .ring_r = 0.75, .speed = .{ 1.8, 3.6 }, .s0 = 0.26, .s1 = 0.52, .tex = "targon_dust", .col = .d, .col2 = .b, .a = 0.36, .add = 0, .ramp = .smoke },
                 // Empowered W 3-hit rapid spear flurry
                 .{ .when_variant = 1, .what = .shell, .at = 0.00, .shell_kind = .beam, .pt = .chest, .fwd = 0.4, .rot_rel = -0.14, .r = 0.16, .h = 2.2, .dur = 0.16, .tex = "comet_spear", .col = .c, .col2 = .a, .k = 1.24, .a = 0.92, .ink = true, .toon = true, .ramp = .strike },
@@ -130,6 +131,7 @@
         },
         // E: 圣盾庇护 (Aegis Assault) — Live shield curtain + cone spear flurry -> cone shield slam (variant 0)
         .{
+            .shape = .cone,
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.75, .dur = 0.18, .col = .a, .k = 1.16 },
                 .{ .what = .light, .pt = .chest, .r = 4.5, .dur = 0.30, .col = .a, .k = 1.15 },
@@ -151,6 +153,7 @@
         },
         // R: 大荒星陨 (Grand Starfall) — Crouch charge (cast) -> sky takeoff (release) -> spear drop (area v1) -> meteor crash & skid (area v0)
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .stamp, .r = 1.8, .dur = 0.50, .tex = "targon_crest", .col = .b, .col2 = .a, .k = 1.14, .a = 0.72, .toon = true, .ramp = .mark },
                 .{ .what = .emit, .pk = .flame, .radial = true, .count = 12, .ring_r = 0.9, .inward = true, .swirl_tan = 0.6, .speed = .{ 2.0, 4.2 }, .up_vel = 1.8, .s0 = 0.26, .s1 = 0.10, .tex = "ember_puff", .col = .b, .col2 = .a, .k = 1.16, .a = 0.82, .ramp = .ember },

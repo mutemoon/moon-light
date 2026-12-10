@@ -8,8 +8,8 @@ pub const title = "磐 · 镇岳卫";
 pub const T = enum { strike, cleave, cleave_wake, vent, seam, chip, tile, mend, mend_ring, charge_dust, charge_trail, stun, sunder, sunder_web, reform, hit, glaze_shell, kiln_web, swing };
 pub const list = .{
     .strike = E{ .name = "普攻·锤影", .slot = .A, .gen = m.crescent(.{ .span = 0.82, .thick = 0.40, .lead = 0.72, .teeth = 0.14, .fibres = 11, .hollow = 0.25 }) },
-    .cleave = E{ .name = "裂岳·重弧", .slot = .Q, .gen = m.crescent(.{ .span = 1.25, .thick = 0.36, .lead = 0.68, .teeth = 0.18, .fibres = 16, .hollow = 0.42, .trail = 0.72 }) },
-    .cleave_wake = E{ .name = "裂岳·余波", .slot = .Q, .gen = m.crescent(.{ .span = 1.35, .radius = 0.9, .thick = 0.18, .lead = 0.52, .fibres = 22, .hollow = 0, .trail = 0.9 }) },
+    .cleave = E{ .name = "裂岳·重弧", .slot = .Q, .gen = m.crescent(.{ .span = 0.55, .thick = 0.32, .lead = 0.68, .teeth = 0.18, .fibres = 16, .hollow = 0.42, .trail = 0.72 }) },
+    .cleave_wake = E{ .name = "裂岳·余波", .slot = .Q, .gen = m.crescent(.{ .span = 0.58, .radius = 0.9, .thick = 0.18, .lead = 0.52, .fibres = 22, .hollow = 0, .trail = 0.9 }) },
     .vent = E{ .name = "裂岳·地脉波", .slot = .Q, .gen = m.streak(.{ .width = 0.34, .head = 0.32, .tail = 0.92, .fibres = 12, .ragged = 0.32, .kink = 0.18 }) },
     .seam = E{ .name = "负岳·地脉纹", .slot = .P, .gen = m.crack(.{ .scale = 3.8, .radial = 6, .web = 0.18, .width = 0.022, .reach = 0.92 }) },
     .chip = E{ .name = "菱盾·晶芒", .slot = .P, .grid = 2, .variants = true, .gen = m.shard(.{ .sides = 4, .sharp = 0.85, .facets = 4, .chip = 0.08, .long = 1.15 }) },

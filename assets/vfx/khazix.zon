@@ -67,6 +67,7 @@
     .skills = .{
         // Q: Taste Their Fear — 0.25s dual-claw windup -> crossing magenta-violet X-slash anchored at target + cyan Isolation burst
         .{
+            .shape = .cone,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.40, .dur = 0.22, .col = .b, .k = 1.18, .a = 0.84 },
                 .{ .what = .flash, .pt = .off_grip, .r = 0.40, .dur = 0.22, .col = .b, .k = 1.18, .a = 0.84 },
@@ -87,6 +88,7 @@
         },
         // W: Void Spike — 0.25s chest charge -> sleek twin parallel void needles -> chest-height violet burst & thin dark-purple shock arcs at impact
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .sprite, .pt = .chest, .fwd = 0.35, .r = 0.48, .dur = 0.24, .tex = "claw_burst", .col = .b, .col2 = .a, .k = 1.22, .a = 0.88, .toon = true },
                 .{ .what = .emit, .pk = .sliver, .radial = true, .inward = true, .count = 6, .ring_r = 0.75, .pt = .chest, .fwd = 0.35, .speed = .{ 2.2, 3.2 }, .s0 = 0.18, .s1 = 0.06, .life = .{ 0.18, 0.24 }, .tex = "wing_stream", .col = .a, .col2 = .b, .k = 1.20, .a = 0.80 },
@@ -104,6 +106,7 @@
         },
         // E: Leap — parabolic jump with twin wing trails -> soft swirling white-violet air vortex landing
         .{
+            .shape = .circle,
             .cast = .{},
             .release = .{
                 .{ .what = .stamp, .r = 1.05, .dur = 0.24, .tex = "leap_vortex", .spin = 3.0, .col = .a, .col2 = .d, .k = 1.00, .a = 0.38, .ramp = .smoke, .height = 0.07 },
@@ -120,6 +123,7 @@
         },
         // R: Void Assault — compact crackling stealth sphere (variant 0=violet base, 1=crimson evolved, 2=unstealth ripple)
         .{
+            .shape = .self,
             .cast = .{},
             .release = .{},
             .area = .{

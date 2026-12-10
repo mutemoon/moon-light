@@ -75,6 +75,7 @@
     .skills = .{
         // Q: 碎裂之击 (Shattering Strike) — blazing golden-white linear lance beam thrust & shield-shatter
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .sprite, .pt = .weapon_tip, .r = 0.48, .dur = 0.36, .tex = "ferro_lance", .col = .a, .col2 = .c, .k = 1.22, .a = 0.88, .toon = true },
                 .{ .what = .emit, .pt = .weapon_tip, .pk = .spark, .count = 6, .speed = .{ 1.2, 2.4 }, .jitter = 0.18, .s0 = 0.12, .s1 = 0.03, .tex = "ferro_shard", .col = .a, .col2 = .c, .k = 1.18 },
@@ -93,6 +94,7 @@
         },
         // W: 铁腕：坠击 (var 0) / 上马 (var 1) / 强化甩击 (var 2)
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .shell, .when_variant = 0, .shell_kind = .ring_band, .r = 1.15, .h = 0.34, .dur = 0.22, .tex = "iron_plate", .ink = false, .toon = true, .col = .a, .col2 = .c, .k = 1.14, .a = 0.76 },
                 .{ .what = .sprite, .when_variant = 1, .pt = .chest, .r = 0.75, .dur = 0.20, .tex = "rell_hit", .col = .a, .col2 = .c, .k = 1.20, .a = 0.88, .toon = true },
@@ -127,6 +129,7 @@
         },
         // E: 全速冲锋 (Full Tilt) — instant golden surge on Rell & ally (var 1) + circular golden shockwave explosion (var 0)
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .ring_band, .r = 1.30, .h = 0.44, .dur = 0.36, .tex = "ferro_field", .ink = false, .toon = true, .col = .a, .col2 = .c, .k = 1.20, .a = 0.82, .spin = 2.6 },
                 .{ .what = .stamp, .at = 0.01, .r = 1.30, .dur = 0.42, .tex = "ferro_field", .col = .a, .col2 = .c, .k = 1.16, .a = 0.74, .toon = true },
@@ -151,6 +154,7 @@
         },
         // R: 磁场风暴 (Magnet Storm) — initial inward implosion (var 0) + persistent follow_owner magnetic field + 0.5s pulses (var 1)
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .ring_band, .r = 4.2, .h = 0.38, .dur = 0.18, .tex = "ferro_field", .ink = false, .toon = true, .col = .a, .col2 = .c, .k = 1.18, .a = 0.72, .s0 = 0.70 },
                 .{ .what = .light, .pt = .chest, .r = 7.5, .dur = 0.60, .col = .a, .k = 1.2 },

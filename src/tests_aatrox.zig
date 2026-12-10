@@ -95,6 +95,43 @@ test "aatrox: W 缚链 tethers hero and pulls with second hit after 1s" {
     try expect(g.w.get(foe, .health).?.hp < hp1);
 }
 
+test "aatrox: W trapezoid cage pulls inside and breaks on lateral exit" {
+    const g = try duel();
+    defer g.destroy();
+    const h = g.w.get(g.player, .hero).?;
+    const p0 = at(47, 53);
+    const foe = put(g, 0, p0.add(.{ .x = 400, .y = 0 }));
+
+    // Cast W along +X; foe steps into the wide far trapezoid region (fwd = +180, lat = 200 <= 255) and stays inside.
+    g.command(g.player, .{ .cast = .{ .slot = 1, .at = p0.add(.{ .x = 600, .y = 0 }) } });
+    run(g, 0.55);
+    try expect(h.kit.aatrox.tether_t > 0.2);
+    const tether_c = h.kit.aatrox.tether_p;
+    const hp_hit = g.w.get(foe, .health).?.hp;
+    g.teleport(foe, tether_c.add(.{ .x = 180, .y = 200 }));
+    run(g, 1.0);
+    try expect(h.kit.aatrox.tether_t == 0);
+    try expect(g.w.get(foe, .health).?.hp < hp_hit);
+    run(g, 0.25);
+    try expect(g.w.get(foe, .pos).?.p.dist(tether_c) < 80.0);
+
+    // Second cast: foe moves laterally past the wall (y > 275) before 1s -> tether breaks without pulling.
+    h.cd[1] = 0;
+    g.teleport(foe, p0.add(.{ .x = 400, .y = 0 }));
+    g.tick();
+    g.command(g.player, .{ .cast = .{ .slot = 1, .at = p0.add(.{ .x = 600, .y = 0 }) } });
+    run(g, 0.55);
+    try expect(h.kit.aatrox.tether_t > 0.2);
+    const hp_hit2 = g.w.get(foe, .health).?.hp;
+    const exit_p = h.kit.aatrox.tether_p.add(.{ .x = 0, .y = 290 });
+    g.teleport(foe, exit_p);
+    run(g, 0.10);
+    try expect(h.kit.aatrox.tether_t == 0);
+    run(g, 1.0);
+    try expect(g.w.get(foe, .health).?.hp >= hp_hit2);
+    try expect(g.w.get(foe, .pos).?.p.dist(exit_p) < 5.0);
+}
+
 test "aatrox: E 掠步 dashes during Q windup without cancelling Q and resets AA" {
     const g = try duel();
     defer g.destroy();

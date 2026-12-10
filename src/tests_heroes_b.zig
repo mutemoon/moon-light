@@ -84,6 +84,31 @@ test "darius: 5 bleed stacks trigger wrath +50% AD, Q outer heals, W refunds on 
     try expect(h.cd[3] == 0);
 }
 
+test "darius: Q moves during windup, skips basic attack, hits outer blade from new pos, bleeds & heals" {
+    const g = try duel(.darius);
+    defer g.destroy();
+    const h = g.w.get(g.player, .hero).?;
+    const foe = put(g, 0, at(49, 53));
+    const fp = g.w.get(foe, .pos).?.p;
+    const start_p = fp.add(.{ .x = -520, .y = 0 });
+    g.teleport(g.player, start_p);
+    g.w.get(g.player, .health).?.hp = 500;
+    g.tick();
+
+    const foe_hp_before = g.w.get(foe, .health).?.hp;
+    g.command(g.player, .{ .cast = .{ .slot = 0, .at = fp } });
+    g.command(g.player, .{ .move = fp });
+    run(g, 0.60);
+
+    const end_p = g.w.get(g.player, .pos).?.p;
+    const dist_moved = end_p.dist(start_p);
+    try expect(dist_moved > 100.0);
+    try expect(g.w.get(g.player, .attack).?.anim == 0);
+    try expect(g.w.get(foe, .health).?.hp < foe_hp_before);
+    try expect(kits.darius.bleedStacks(&h.kit.darius, foe) == 1);
+    try expect(g.w.get(g.player, .health).?.hp > 500.0);
+}
+
 // ------------------------------------------------------------------- mordekaiser 玄
 
 test "mordekaiser: 3 hits ignite aura, Q isolated bonus, W shield->heal, R isolates realm & steals stats" {

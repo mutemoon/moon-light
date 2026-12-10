@@ -63,6 +63,7 @@
     .skills = .{
         // Q: 灵咒双生 (Twofold Hex) — aqua-ice hex bolt + rose-magenta trail + elevated curse crystal + Q2 return bolts
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.48, .dur = 0.24, .tex = "veil_portal", .col = .a, .col2 = .b, .pal = .ice, .pal2 = .sky, .k = 1.16, .a = 0.86, .spin = 3.2, .toon = true },
             },
@@ -88,6 +89,7 @@
         },
         // W: 灵界跃步 (Across the Veil) — windup=0 arc hop through upright glowing spirit portal + stealth veil
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.75, .dur = 0.16, .col = .a, .pal = .violet, .k = 1.18 },
                 .{ .what = .shell, .pt = .ground, .up = 1.45, .fwd = 1.35, .rot_rel = 1.5708, .shell_kind = .ring_band, .r = 1.32, .h = 0.34, .tilt = 1.22, .dur = 0.56, .tex = "veil_portal", .mask = "mist_mask", .distort = true, .ink = false, .toon = true, .col = .a, .col2 = .b, .pal = .ice, .pal2 = .violet, .k = 1.24, .a = 0.92, .spin = 2.0 },
@@ -99,6 +101,7 @@
         },
         // E: 怪奇震荡 (The Weirding) — 0.35s parallel rail telegraph -> 8.25m converging ice-violet spirit blast + backhop
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .shell, .pt = .chest, .shell_kind = .ring_band, .r = 0.96, .h = 0.34, .tilt = 0.38, .dur = 0.35, .tex = "veil_shimmer", .ink = false, .toon = true, .col = .a, .col2 = .c, .pal = .ice, .pal2 = .moon, .k = 1.16, .a = 0.84, .spin = 3.2 },
                 .{ .what = .shell, .pt = .ground, .fwd = 4.125, .right = 0.88, .rot_rel = 1.5708, .shell_kind = .wall, .r = 4.125, .h = 0.85, .s0 = 1.0, .dur = 0.35, .tex = "veil_shimmer", .ink = false, .toon = true, .col = .a, .col2 = .b, .pal = .ice, .pal2 = .violet, .k = 1.12, .a = 0.40, .ramp = .bloom },
@@ -125,6 +128,7 @@
         },
         // R: 双界合一 (Between Worlds) — 0.45s leap + rose/ice double shockwave + clean transparent 360° luminous ring_band barrier
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .shell, .pt = .chest, .shell_kind = .ring_band, .r = 1.10, .h = 0.32, .tilt = 0.42, .dur = 0.45, .tex = "realm_ring", .ink = false, .toon = true, .col = .a, .col2 = .c, .pal = .amethyst, .pal2 = .gold, .k = 1.20, .a = 0.88, .spin = 3.2 },
                 .{ .what = .emit, .pt = .chest, .pk = .glow, .count = 8, .jitter = 0.45, .speed = .{ 1.0, 2.5 }, .s0 = 0.20, .s1 = 0.06, .tex = "spirit_wisp", .col = .a, .col2 = .b, .pal = .amethyst, .pal2 = .sky, .k = 1.16, .a = 0.82 },

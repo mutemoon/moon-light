@@ -89,6 +89,7 @@
     .skills = .{
         // Q: 海石冲刺 (Urchin Strike) — sleek cyan trident dash wake & soft foamy water splash on target
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .fwd = -0.4, .r = 0.18, .h = 1.35, .dur = 0.18, .tex = "trident_thrust", .mask = "tide_mask", .distort = true, .ink = false, .toon = true, .col = .a, .col2 = .b, .a = 0.58, .k = 1.04, .ramp = .strike },
                 .{ .what = .stamp, .at = 0.02, .r = 0.72, .fwd = 0.9, .dur = 0.24, .tex = "tidal_crest", .col = .a, .col2 = .b, .a = 0.48, .k = 0.98, .toon = true },
@@ -103,6 +104,7 @@
         },
         // W: 海皇三叉戟 (Seastone Trident) — subtle ripple + glowing trident head -> crisp cyan-white cross-slash on hit
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .flash, .pt = .weapon_tip, .r = 0.36, .dur = 0.16, .col = .a, .k = 1.12 },
                 .{ .what = .stamp, .dk = .ring, .r = 0.74, .dur = 0.22, .col = .a, .k = 1.04, .a = 0.58, .height = 0.05 },
@@ -118,6 +120,7 @@
         },
         // E: 顽皮 / 古灵精怪 (Playful / Trickster) — agile trident perch + crisp circular ocean splash & central water crown
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .stamp, .r = 0.68, .dur = 0.22, .tex = "tidal_crest", .col = .a, .col2 = .b, .k = 0.98, .a = 0.52, .toon = true },
                 .{ .what = .emit, .pt = .ground, .pk = .sliver, .radial = true, .count = 8, .speed = .{ 1.6, 3.4 }, .up_vel = 2.8, .grav = 8.0, .s0 = 0.10, .s1 = 0.03, .tex = "water_droplets", .col = .c, .col2 = .a, .a = 0.76 },
@@ -140,6 +143,7 @@
         },
         // R: 深海之噬 (Chum the Waters) — fish bait projectile -> deep-sea shark pool with 3D dorsal fins -> sculpted 3D shark eruption
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.32, .dur = 0.16, .pal = .spectral, .k = 1.12 },
                 .{ .what = .emit, .pt = .grip, .pk = .sliver, .count = 6, .speed = .{ 1.6, 3.2 }, .s0 = 0.09, .s1 = 0.03, .tex = "water_droplets", .pal = .spectral, .pal2 = .azure, .a = 0.76 },

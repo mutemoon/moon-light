@@ -76,6 +76,7 @@
     .skills = .{
         // Q: 闪光之矛 (Glitterlance) — dual violet-magenta sparkling lance from Lulu & Pix
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.42, .dur = 0.22, .tex = "pix_sparkle", .col = .a, .pal = .magenta, .col2 = .c, .k = 1.12, .a = 0.86, .toon = true },
                 .{ .what = .halo, .pt = .grip, .r = 0.54, .dur = 0.22, .col = .a, .pal = .amethyst, .k = 1.05 },
@@ -96,6 +97,7 @@
         },
         // W: 奇思妙想 (Whimsy) — ally haste blossoms/puffs + enemy homing polymorph bolt & cloud/clover burst
         .{
+            .shape = .single,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.42, .dur = 0.18, .tex = "whimsy_swirl", .col = .a, .pal = .magenta, .col2 = .b, .k = 1.10, .a = 0.84, .toon = true },
                 .{ .what = .halo, .pt = .grip, .r = 0.52, .dur = 0.18, .col = .b, .k = 1.06 },
@@ -122,6 +124,7 @@
         },
         // E: 帮助，皮克斯！(Help, Pix!) — Pix companion transfer, ally shield dome + medallions, enemy rune ring + reveal
         .{
+            .shape = .single,
             .cast = .{
                 .{ .what = .sprite, .pt = .off_head, .r = 0.48, .dur = 0.16, .tex = "pix_sparkle", .col = .a, .pal = .magenta, .col2 = .b, .k = 1.12, .a = 0.86, .toon = true },
             },
@@ -140,7 +143,6 @@
                 // Variant 2: Enemy E impact (golden-magenta sigil ring + shock + green leaves & violet sparkles)
                 .{ .what = .flash, .when_variant = 2, .pt = .ground, .up = 0.85, .r = 0.75, .dur = 0.14, .col = .a, .pal = .magenta, .k = 1.12 },
                 .{ .what = .stamp, .when_variant = 2, .r = 1.25, .dur = 0.46, .tex = "whimsy_sigil", .col = .b, .col2 = .a, .pal2 = .magenta, .k = 1.12, .a = 0.86, .toon = true, .ramp = .mark, .spin = 1.4 },
-                .{ .what = .shock, .when_variant = 2, .r = 1.40, .dur = 0.28, .col = .a, .pal = .magenta, .k = 1.10, .a = 0.72 },
                 .{ .what = .emit, .when_variant = 2, .at = 0.02, .pk = .star, .radial = true, .up = 0.65, .count = 10, .jitter = 0.38, .speed = .{ 2.0, 4.2 }, .up_vel = 1.4, .grav = 2.0, .s0 = 0.22, .s1 = 0.10, .tex = "fae_blossom", .col = .a, .pal = .sprout, .col2 = .a, .pal2 = .magenta, .k = 1.12, .a = 0.88, .toon = true },
                 .{ .what = .emit, .when_variant = 2, .at = 0.03, .pk = .star, .radial = true, .up = 0.75, .count = 8, .jitter = 0.34, .speed = .{ 1.8, 3.6 }, .s0 = 0.18, .s1 = 0.05, .tex = "pix_sparkle", .col = .b, .col2 = .a, .pal2 = .magenta, .k = 1.14, .a = 0.84 },
             },
@@ -151,6 +153,7 @@
         },
         // R: 野性生长 (Wild Growth) — concentric violet shockwaves, green leaves burst, golden inner rune ring + wide violet slow field
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.56, .dur = 0.18, .tex = "pix_sparkle", .col = .b, .col2 = .a, .pal2 = .amethyst, .k = 1.14, .a = 0.86, .toon = true },
                 .{ .what = .halo, .pt = .grip, .r = 0.78, .dur = 0.20, .col = .b, .k = 1.12 },

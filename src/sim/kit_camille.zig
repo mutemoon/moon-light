@@ -246,11 +246,10 @@ pub fn special(ctx: kit_api.CastCtx) void {
 }
 
 fn castW(g: *Game, e: Entity, a: *const Ability, dmg: f32, cursor: Vec2) void {
+    _ = cursor;
     const h = g.w.get(e, .hero).?;
     const pos = g.w.get(e, .pos).?;
     const u = g.w.get(e, .unit).?;
-    const dir = cursor.sub(pos.p).norm();
-    pos.face = dir.angle();
     const rk = std.math.clamp(h.rank[1], 1, 5) - 1;
     const pct = tune.w_outer_pct[rk];
 

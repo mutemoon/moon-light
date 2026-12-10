@@ -49,10 +49,7 @@ pub fn cast(v: *Vfx, g: *game.Game, c: anytype) void {
         .volibear_q => v.flash(at(p, 1.0), 0.9, hue, 0.16),
         .volibear_w => v.flecks(at(p, 1.0), dir3(c.dir), 8, hue, 6.5),
         .volibear_e => v.flash(at(p, 1.6), 1.1, hue, 0.20),
-        .volibear_r => {
-            v.shock(p, 2.4, 0.30, hue);
-            v.flash(at(p, 1.5), 1.1, m3(hue, moon, 0.35), 0.18);
-        },
+        .volibear_r => v.flash(at(p, 1.5), 1.1, m3(hue, moon, 0.35), 0.18),
         else => {},
     }
 }
@@ -83,12 +80,10 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
             v.splinter(at(p, 1.0), dir3(ang + 0.45), len, thick, k3(w_col, 1.6), 0.22, .cut);
             v.splinter(at(p, 1.0), dir3(ang - 0.45), len, thick, k3(moon, 1.5), 0.22, .cut);
             v.flecks(at(p, 1.0), dir3(ang), if (enraged) 14 else 8, w_col, 7.5);
-            v.sweep(p.add(Vec2.fromAngle(ang).mul(0.4)), len * 0.75, ang, tx(T, .bite, .{}), 0.3, k3(w_col, 1.05), 1.0);
-            if (enraged) v.stamp(to, 1.4, 1.4, ang, tx(T, .bite_mark, .{}), 1.0, hue, 0.8, 0);
+            if (enraged) v.stamp(p, 0.75, 0.75, ang, tx(T, .bite_mark, .{}), 1.0, hue, 0.8, 0);
             if (enraged) {
-                v.shock(p, 2.2, 0.28, hue);
                 v.flash(at(p, 1.0), 1.3, gold, 0.20);
-                v.ripple(to, 1.6, 0.32, style.ui.good, -1);
+                v.motes(at(to, 0.7), 10, 0.45, style.ui.good, 2.2);
                 v.bump(p, 0.22);
             }
         },
@@ -112,14 +107,16 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
             v.bump(p, 0.26);
         },
         .volibear_r => {
+            const dmg_r = mm(data.hero(.volibear).abilities[3].radius);
             const rr = mm(data.volibear.r_tower_r);
-            v.mark(.{ .p = p, .r = rr * 0.95, .ry = 0, .dur = 1.2, .col = style.ink, .a = 0.56, .kind = .swirl, .add = 0 });
-            v.shock(p, rr, 0.50, hue);
-            for (0..6) |i| v.fissure(p, @as(f32, @floatFromInt(i)) * (pi / 3.0) + 0.2, 3.8, 0.45, 1.3, if (i % 2 == 0) hue else moon);
+            v.mark(.{ .p = p, .r = dmg_r * 0.95, .ry = 0, .dur = 1.2, .col = style.ink, .a = 0.56, .kind = .swirl, .add = 0 });
+            v.shock(p, dmg_r, 0.44, moon);
+            v.shock(p, rr, 0.55, hue);
+            for (0..6) |i| v.fissure(p, @as(f32, @floatFromInt(i)) * (pi / 3.0) + 0.2, dmg_r * 0.95, 0.45, 1.3, if (i % 2 == 0) hue else moon);
             v.tiles(p, 2.2, 0, pi, 10, style.slate, 0.40, 0.9, 0.03);
-            v.stampR(p, rr * 1.05, rr * 1.05, v.rnd() * 6, tx(T, .crash_crack, .{}).masked(tx(T, .arc_web, .{}), .{ .scroll = .{ -0.3, 0.3 }, .scale = 1.6 }), 1.7, hue, vfx.cool(hue), 0.9, 0, &aftershock);
+            v.stampR(p, dmg_r * 1.05, dmg_r * 1.05, v.rnd() * 6, tx(T, .crash_crack, .{}).masked(tx(T, .arc_web, .{}), .{ .scroll = .{ -0.3, 0.3 }, .scale = 1.6 }), 1.7, hue, vfx.cool(hue), 0.9, 0, &aftershock);
             v.sprite(at(p, 1.3), tx(T, .crash, .{ .erode = 0.5 }), 1.4, 4.0, 0.32, k3(hue, 1.15), 1, 0.15);
-            v.shell(.{ .kind = .dome, .c = at(p, 0), .r = rr * 0.9, .h = rr * 0.5, .dur = 0.75, .col = hue, .col2 = vfx.cool(hue), .a = 0.8, .tex = tx(T, .arc_cage, .{ .erode = 0.6, .flow = -1 }), .ramp = &aftershock, .s0 = 0.25, .spin = -0.3, .wrap = 3, .rim = 1.3, .seed = v.rnd() });
+            v.shell(.{ .kind = .dome, .c = at(p, 0), .r = dmg_r * 0.95, .h = dmg_r * 0.65, .dur = 0.75, .col = hue, .col2 = vfx.cool(hue), .a = 0.8, .tex = tx(T, .arc_cage, .{ .erode = 0.6, .flow = -1 }), .ramp = &aftershock, .s0 = 0.25, .spin = -0.3, .wrap = 3, .rim = 1.3, .seed = v.rnd() });
             v.emit(.{ .kind = .smoke, .n = 8, .p = at(p, 0.4), .jitter = 0.6, .dir = .init(1, 0, 0), .speed = .{ 3, 6 }, .spread = 1, .up = 0.3, .drag = 3, .life = .{ 0.6, 1.0 }, .s0 = 0.6, .s1 = 1.5, .col = k3(style.clay, 0.8), .alpha = 0.45, .add = 0, .spin = 1, .tex = tx(T, .rush_dust, .{ .flow = 0.1 }) });
             v.flash(at(p, 1.5), 1.2, hue, 0.20);
             v.light(at(p, 2.0), k3(hue, 1.7), rr + 2.5, 0.42);
@@ -164,8 +161,21 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
     if (sk_t.w_mark_t > 0 and g.aliveUnit(sk_t.w_mark_dst) != null) {
         const tp = wm(g.w.get(sk_t.w_mark_dst, .pos).?.p);
         if (v.visible(tp)) {
-            b.ring(tp, 1.05, 0.09, hue, 0.85);
-            v.part1(at(tp, 1.9), 0.26, k3(hue, 1.6));
+            const pulse = 0.5 + 0.5 * @sin(v.time * 8.0);
+            b.ring(tp, 1.15, 0.11, style.ink, 0.65);
+            b.ring(tp, 1.15, 0.09, hue, 0.78 + 0.14 * pulse);
+            const fl = state.turnSign();
+            const cy = (if (g.w.get(sk_t.w_mark_dst, .hero)) |dh| anim.heroTop(dh.kind) else 1.5) + 0.55;
+            const span: f32 = 0.42;
+            const s1a = at(tp.add(.{ .x = -span * fl, .y = -span * 0.45 * fl }), cy - span);
+            const s1b = at(tp.add(.{ .x = span * fl, .y = span * 0.45 * fl }), cy + span);
+            const s2a = at(tp.add(.{ .x = span * fl, .y = -span * 0.45 * fl }), cy - span);
+            const s2b = at(tp.add(.{ .x = -span * fl, .y = span * 0.45 * fl }), cy + span);
+            v.line(b, s1a, s1b, 0.08, hue, 0.96);
+            v.line(b, s1a, s1b, 0.032, moon, 1.0);
+            v.line(b, s2a, s2b, 0.08, hue, 0.96);
+            v.line(b, s2a, s2b, 0.032, moon, 1.0);
+            v.part1(at(tp, cy), 0.38, k3(hue, 1.8));
         }
     }
 

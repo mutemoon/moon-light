@@ -61,30 +61,28 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
             v.tiles(p.add(dir.mul(len * 0.45)), 1.5, ang, 0.5, 8, style.clay, 0.38, 0.85, 0.02);
             v.stamp(p.add(dir.mul(len * 0.5)), len * 0.5, mm(data.hero(.sett).abilities[1].radius) * 1.2, ang, tx(T, .blast, .{}), 0.45, k3(hue, 1.05), 1.0, 0);
             v.stamp(p.add(dir.mul(len * 0.5)), len * 0.5, mm(data.sett.w_center_w) * 1.4, ang, tx(T, .blast_axis, .{}), 0.4, k3(gold, 1.1), 1.0, 0);
-            v.shock(p, 2.6 + 1.4 * gf, 0.36, m3(hue, gold, 0.4));
             v.flash(at(p.add(dir.mul(1.2)), 1.0), 1.5, hue, 0.20);
-            v.sprite(at(p.add(dir.mul(1.2)), 1.0), tx(T, .combo, .{ .erode = 0.5 }), 0.7, 2.0, 0.2, k3(hue, 1.15), 1, 0.2);
+            v.sprite(at(p.add(dir.mul(1.2)), 1.0), tx(T, .hit, .{ .erode = 0.5 }), 0.5, 1.4, 0.2, k3(hue, 1.15), 1, 0.2);
             v.light(at(p.add(dir.mul(len * 0.5)), 1.2), k3(hue, 2.2), 7.0, 0.35);
             v.flecks(at(p, 1.0), dir3(ang), 16, gold, 9.0);
             v.bump(p, 0.24 + 0.16 * gf);
         },
         .sett_e => {
             const reach = mm(data.hero(.sett).abilities[2].range);
+            const half_w = mm(data.hero(.sett).abilities[2].radius);
             const ang = k.to.angle();
             const dir = k.to.norm();
             const both = k.seg >= 1;
-            v.stamp(p, reach * 0.8, reach * 0.8, ang, tx(T, .clamp, .{}), 0.4, k3(hue, 1.05), 0.95, 0);
+            v.stamp(p, reach, half_w, ang, tx(T, .clamp, .{}), 0.4, k3(hue, 1.05), 0.95, 0);
             v.splinter(at(p.add(dir.mul(reach)), 1.0), dir3(ang + pi), reach, 0.20, k3(if (both) gold else hue, 1.6), 0.22, .cut);
             v.splinter(at(p.sub(dir.mul(reach)), 1.0), dir3(ang), reach, 0.20, k3(if (both) gold else hue, 1.6), 0.22, .cut);
             if (both) {
-                v.shock(p, 2.8, 0.34, gold);
                 v.emit(.{ .kind = .star, .n = 8, .p = at(p, 1.05), .jitter = 0.35, .up = 1.4, .drag = 2.2, .life = .{ 0.25, 0.45 }, .s0 = 0.16, .col = k3(gold, 1.7), .col2 = moon });
                 v.fissure(p, ang + pi * 0.5, 2.4, 0.36, 1.0, gold);
                 v.sprite(at(p, 1.1), tx(T, .clamp_stun, .{ .erode = 0.5 }), 0.8, 2.2, 0.3, k3(gold, 1.15), 1, 0.3);
                 v.flash(at(p, 1.0), 1.5, gold, 0.20);
                 v.bump(p, 0.26);
             } else {
-                v.shock(p, 1.8, 0.24, hue);
                 v.flash(at(p, 1.0), 1.2, hue, 0.18);
                 v.flecks(at(p, 1.0), .init(0, 1, 0), 12, hue, 7.5);
             }

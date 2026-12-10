@@ -81,6 +81,7 @@
     .skills = .{
         // Q: 星界束缚 (Cosmic Binding) — golden horn gather -> fiery gold muzzle ring -> bolt -> violet-gold tether & overhead violet swirl shackles
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.32, .dur = 0.24, .tex = "meep_spirit", .col = .a, .pal2 = .flame, .k = 1.15, .a = 0.85, .spin = 2.8, .toon = true },
                 .{ .what = .light, .pt = .grip, .r = 2.6, .dur = 0.24, .col = .a, .k = 1.10 },
@@ -113,6 +114,7 @@
         },
         // W: 守护者神殿 (Caretaker's Shrine) — carved stone medallion + charge dial + floating golden orb + 5s emerald-gold burst
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.34, .dur = 0.24, .tex = "meep_spirit", .col = .a, .pal2 = .sprout, .k = 1.15, .a = 0.84, .spin = 2.4, .toon = true },
                 .{ .what = .emit, .pt = .grip, .pk = .spark, .count = 6, .jitter = 0.22, .speed = .{ 1.4, 3.0 }, .up_vel = 1.4, .s0 = 0.08, .s1 = 0.02, .tex = "", .col = .a, .pal2 = .sprout, .a = 0.84 },
@@ -135,6 +137,7 @@
         },
         // E: 神奇旅程 (Magical Journey) — subtle horn glint -> violet entry portal orb + crisp golden mandala + upright portal hoops + warm golden mist corridor
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.28, .dur = 0.22, .tex = "meep_spirit", .col = .a, .pal2 = .sprout, .k = 1.12, .a = 0.80, .spin = 2.4, .toon = true },
                 .{ .what = .light, .pt = .grip, .r = 2.4, .dur = 0.22, .col = .a, .k = 1.05 },
@@ -150,6 +153,7 @@
         },
         // R: 命运调和 (Tempered Fate) — hand gather -> sleek arcing gold comet -> crisp golden rune seal + slender sky ray + soft violet burst + rising sparks
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.40, .dur = 0.30, .tex = "stasis_fate", .col = .a, .col2 = .c, .k = 1.15, .a = 0.84, .spin = 2.6, .toon = true },
                 .{ .what = .light, .pt = .grip, .r = 3.2, .dur = 0.30, .col = .a, .k = 1.15 },

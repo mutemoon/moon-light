@@ -71,6 +71,7 @@
     .skills = .{
         // Q: 影奥义！诸刃 (Razor Shuriken) — spin-up + crimson hand flash -> throw arc -> large steel shuriken + vivid crimson aura/trail -> blood splatter
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .sprite, .at = 0.04, .pt = .grip, .r = 0.48, .dur = 0.21, .tex = "razor_star", .pal = .steel, .col2 = .a, .a = 0.96, .k = 1.22, .toon = true, .spin = 11.0 },
                 .{ .what = .flash, .at = 0.16, .pt = .grip, .r = 0.56, .dur = 0.12, .col = .a, .k = 1.25 },
@@ -89,6 +90,7 @@
         },
         // W: 影奥义！分身 (Living Shadow) — dark shadow missile + ink trail -> bold crimson-black arrival vortex; variant 2 = radial shadow swap burst
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.48, .dur = 0.12, .col = .c, .a = 0.80, .k = 1.05 },
                 .{ .what = .emit, .pt = .ground, .up = 0.2, .pk = .smoke, .radial = true, .count = 8, .speed = .{ 0.8, 2.2 }, .s0 = 0.34, .s1 = 0.62, .add = 0, .tex = "shadow_puffs", .col = .c, .col2 = .d, .a = 0.90, .k = 1.12, .ramp = .smoke },
@@ -111,6 +113,7 @@
         },
         // E: 影奥义！鬼斩 (Shadow Slash) — crisp twin 180° crimson blade sweeps + lingering shadow ring & curling wisps
         .{
+            .shape = .spin,
             .cast = .{},
             .release = .{},
             .area = .{
@@ -129,6 +132,7 @@
         },
         // R: 禁奥义！瞬狱影杀阵 (Death Mark) — crimson-black vanish vortex -> crimson X + 3 inward clones with wispy trails -> 3-way slam -> lock flash -> pop shatter / R2 swap
         .{
+            .shape = .single,
             .cast = .{},
             .release = .{
                 .{ .what = .shell, .shell_kind = .tornado, .pt = .ground, .r = 1.18, .h = 2.15, .dur = 0.46, .tex = "shadow_veil", .mask = "shadow_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .d, .a = 0.96, .k = 1.35, .spin = 5.4 },

@@ -199,10 +199,11 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         if (m.dash_t <= 0) {
             d.u[U_R_DASH] = 0;
             const p = c.posOf(g, e);
+            const face = if (g.w.get(e, .pos)) |ps| ps.face else 0;
             const a = &def.abilities[3];
             const rr = @max(@as(u8, 1), d.u[U_R_RANK]);
             const fear_dur = 0.75 + 0.25 * @as(f32, @floatFromInt(rr - 1));
-            g.emit(.{ .area = .{ .p = p, .dir = 0, .radius = 300, .a = a, .src = e } });
+            g.emit(.{ .area = .{ .p = p, .dir = face, .radius = 300, .a = a, .src = e } });
             _ = c.circleHit(g, e, p, 300.0, a, 0, .{ .kind = .fear, .dur = fear_dur }, .{});
         }
     }

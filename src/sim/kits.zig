@@ -131,6 +131,10 @@ pub fn canCastDuringDash(h: *const comp.Hero, slot: u8) bool {
     return if (table(h.kind).canCastDuringDash) |f| f(h, slot) else false;
 }
 
+pub fn canMoveDuringCast(h: *const comp.Hero) bool {
+    return h.cast.slot < 4 and ((h.cast.owner_kind == .darius and h.cast.origin_slot == 0) or (h.cast.owner_kind == .camille and h.cast.origin_slot == 1));
+}
+
 pub fn onAbilityCast(g: *Game, e: Entity, h: *comp.Hero, slot: u8) void {
     if (table(h.kind).onAbilityCast) |f| f(g, e, h, slot);
 }

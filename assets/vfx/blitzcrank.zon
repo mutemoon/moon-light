@@ -83,6 +83,7 @@
     .skills = .{
         // Q: 机械飞爪 (Rocket Grab) — twin back steam vents -> golden rocket fist + crisp ink-outlined link chain + tight grab impact
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .emit, .at = 0.02, .pk = .smoke, .pt = .back_l, .up = 0.22, .fwd = -0.32, .count = 4, .speed = .{ 1.2, 2.4 }, .up_vel = 2.8, .s0 = 0.14, .s1 = 0.30, .add = 0, .tex = "steam_puff", .col = .c, .col2 = .d, .k = 0.96, .a = 0.52, .ramp = .smoke },
                 .{ .what = .emit, .at = 0.02, .pk = .smoke, .pt = .back_r, .up = 0.22, .fwd = -0.32, .count = 4, .speed = .{ 1.2, 2.4 }, .up_vel = 2.8, .s0 = 0.14, .s1 = 0.30, .add = 0, .tex = "steam_puff", .col = .c, .col2 = .d, .k = 0.96, .a = 0.52, .ramp = .smoke },
@@ -105,6 +106,7 @@
         },
         // W: 过载运转 (Overdrive) — twin back steam wisps + razor-thin vertical/trailing speed-lines; end-slow sputter & ground arcs
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.62, .dur = 0.14, .col = .a, .k = 1.12 },
                 .{ .what = .emit, .pk = .smoke, .pt = .back_l, .up = 0.28, .fwd = -0.30, .count = 4, .speed = .{ 1.2, 2.2 }, .up_vel = 3.2, .jitter = 0.12, .s0 = 0.14, .s1 = 0.28, .add = 0, .tex = "steam_puff", .col = .c, .col2 = .d, .k = 1.02, .a = 0.55, .ramp = .smoke },
@@ -120,6 +122,7 @@
         },
         // E: 能量铁拳 (Power Fist) — twin fist deep-violet ignition + tight deep-violet/magenta-white uppercut burst at target
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.45, .dur = 0.16, .pal = .violet, .k = 1.25 },
                 .{ .what = .flash, .pt = .off_grip, .r = 0.45, .dur = 0.16, .pal = .violet, .k = 1.25 },
@@ -140,6 +143,7 @@
         },
         // R: 静电力场 (Static Field) — inward windup ring + razor-thin branching lightning web + lingering purple-white silence motes
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 0.62, .h = 0.22, .dur = 0.24, .tex = "static_ring", .ink = false, .toon = true, .pal = .violet, .pal2 = .ice, .k = 1.20, .a = 0.78, .spin = 3.6 },
                 .{ .what = .light, .pt = .chest, .r = 5.0, .dur = 0.24, .pal = .violet, .k = 1.22 },

@@ -164,9 +164,10 @@ pub fn controlSystem(g: *Game) void {
         const b = r.get(.buffs);
         at.cd -= dt;
         const hero = g.w.get(r.e, .hero);
+        const move_cast = hero != null and kits.canMoveDuringCast(hero.?);
         const hard_cc = b.has(.stasis) or b.has(.stun) or b.has(.knockup) or b.has(.suppress) or b.has(.fear) or b.has(.charm);
         const unstoppable = at.windup > 0 and (b.has(.whet) or b.has(.empower) or kits.empoweredAttack(g, r.e)) and g.aimable(at.target, u.team) and !b.has(.stasis) and !b.has(.knockup) and !b.has(.suppress);
-        const locked = b.has(.stasis) or (!unstoppable and (hard_cc or m.dash_t > 0 or (if (hero) |h| h.cast_lock > 0 or h.recall > 0 else false)));
+        const locked = b.has(.stasis) or (!unstoppable and (hard_cc or m.dash_t > 0 or (if (hero) |h| (h.cast_lock > 0 and !move_cast) or h.recall > 0 else false)));
         if (locked) {
             at.windup = 0;
             movement.stop(m);
@@ -211,13 +212,9 @@ pub fn controlSystem(g: *Game) void {
         }
         const tp = g.w.get(target, .pos).?.p;
         const inside = pos.p.dist(tp) <= reach(g, r.e, target);
-        if (!unstoppable and effect.blocksAttack(b)) {
+        if (move_cast or (!unstoppable and effect.blocksAttack(b))) {
             at.windup = 0;
-            if (inside) {
-                movement.stop(m);
-            } else if (o.kind != .idle or b.has(.taunt)) {
-                movement.moveTo(g, m, pos.p, tp);
-            } else movement.stop(m);
+            if (!inside and (o.kind != .idle or b.has(.taunt))) movement.moveTo(g, m, pos.p, tp) else movement.stop(m);
             continue;
         }
         // Once a swing starts it completes unless cancelled or the target escapes far away.

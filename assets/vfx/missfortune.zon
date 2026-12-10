@@ -71,6 +71,7 @@
         // Q: 一箭双雕 (Double Up) — dark-core fiery orb -> starburst ricochet -> bounce / crimson crit sky pillar
         // Variant 3 in proj_variants serves MF's basic-attack pistol shot (replacing default blue Pyre orb).
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.42, .dur = 0.16, .col = .a, .k = 1.15, .a = 0.72 },
             },
@@ -110,6 +111,7 @@
         // W: 大步流星 (Strut) — windup == 0: keep .release = .{}, soft crimson-rose body glow + twin pistol fire + floating hearts.
         // W.on_hit also hosts the Love Tap passive heart crest triggered when attacking a new target.
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .halo, .pt = .chest, .r = 0.85, .dur = 0.24, .pal = .amber, .pal2 = .rose, .k = 1.12 },
             },
@@ -129,6 +131,7 @@
         },
         // E: 枪林弹雨 (Make It Rain) — sky flare -> ring telegraph -> hail of tapered orange bullets with dark smoke tails
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.42, .dur = 0.18, .col = .a, .k = 1.18, .a = 0.76 },
             },
@@ -153,6 +156,7 @@
         },
         // R: 弹幕时间 (Bullet Time) — cone telegraph -> staggered fireball waves + alternating muzzle flashes + crimson crit pillars
         .{
+            .shape = .cone,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.40, .dur = 0.22, .tex = "muzzle_burst", .col = .a, .col2 = .b, .k = 1.22, .a = 0.82, .toon = true },
                 .{ .what = .sprite, .pt = .off_grip, .r = 0.40, .dur = 0.22, .tex = "muzzle_burst", .col = .a, .col2 = .b, .k = 1.22, .a = 0.82, .toon = true },

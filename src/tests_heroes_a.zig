@@ -283,6 +283,118 @@ test "fiora: Q deals damage and refunds CD only when dash finishes, snaps face t
     }
 }
 
+test "fiora: Q only triggers vital from vital side, not opposite or adjacent side" {
+    const g = try duel(.fiora);
+    defer g.destroy();
+    const h = g.w.get(g.player, .hero).?;
+    const foe = put(g, 0, at(50, 53));
+    g.w.get(foe, .buffs).?.add(.{ .kind = .root, .time = 10 });
+    h.kit.fiora.vital_dst = foe;
+    h.kit.fiora.vital_dir = 0; // East (+x)
+    h.kit.fiora.vital_t = 4.0;
+    const full_cd = data.hero(.fiora).abilities[0].cooldown(5, g.w.get(g.player, .stats).?.*);
+    const my_hp = g.w.get(g.player, .health).?;
+    my_hp.hp -= 200;
+
+    // Opposite side (West): Q hits target and refunds CD, but does not pop vital.
+    const hp_w0 = my_hp.hp;
+    g.command(g.player, .{ .cast = .{ .slot = 0, .at = at(48.5, 53) } });
+    run(g, 0.35);
+    try expect(h.cd[0] < full_cd * 0.7);
+    try expect(h.kit.fiora.vital_dir == 0);
+    try expect(!g.w.get(g.player, .buffs).?.has(.ms));
+    try expect(my_hp.hp < hp_w0 + 15.0);
+
+    // Adjacent side (North): does not pop East vital.
+    h.cd[0] = 0;
+    g.teleport(g.player, at(50, 56));
+    g.tick();
+    g.command(g.player, .{ .cast = .{ .slot = 0, .at = at(50, 54.5) } });
+    run(g, 0.35);
+    try expect(h.kit.fiora.vital_dir == 0);
+    try expect(!g.w.get(g.player, .buffs).?.has(.ms));
+
+    // Vital side (East): pops vital, heals, grants MS, and doubles Q damage.
+    h.cd[0] = 0;
+    g.teleport(g.player, at(48.5, 53));
+    g.tick();
+    const hp_e0 = my_hp.hp;
+    const foe_hp0 = g.w.get(foe, .health).?.hp;
+    g.command(g.player, .{ .cast = .{ .slot = 0, .at = at(51.5, 53) } });
+    run(g, 0.35);
+    try expect(h.kit.fiora.vital_dir == 1);
+    try expect(g.w.get(g.player, .buffs).?.has(.ms));
+    try expect(my_hp.hp > hp_e0 + 40.0);
+    try expect(foe_hp0 - g.w.get(foe, .health).?.hp > 3000.0);
+}
+
+test "fiora: R Q only pops active vital on landing side and does not fall through to passive" {
+    const g = try duel(.fiora);
+    defer g.destroy();
+    const h = g.w.get(g.player, .hero).?;
+    const foe = put(g, 0, at(50, 53));
+    g.w.get(foe, .buffs).?.add(.{ .kind = .root, .time = 10 });
+    g.command(g.player, .{ .cast = .{ .slot = 3, .at = g.w.get(foe, .pos).?.p } });
+    run(g, 0.20);
+
+    // Clear East (side 0) while leaving passive vital on East; landing on East must not pop R or passive.
+    h.kit.fiora.r_mask = 0b1110;
+    h.kit.fiora.vital_dst = foe;
+    h.kit.fiora.vital_dir = 0;
+
+    g.teleport(g.player, at(52.5, 53));
+    g.tick();
+    g.command(g.player, .{ .cast = .{ .slot = 0, .at = at(51.2, 53) } });
+    run(g, 0.35);
+    try expect(h.kit.fiora.r_mask == 0b1110);
+    try expect(h.kit.fiora.vital_dir == 0);
+
+    // Landing on North (side 1) pops R side 1 (0b1110 -> 0b1100).
+    h.cd[0] = 0;
+    g.command(g.player, .{ .cast = .{ .slot = 0, .at = at(50, 54.2) } });
+    run(g, 0.35);
+    try expect(h.kit.fiora.r_mask == 0b1100);
+}
+
+test "fiora: Q prioritizes hero only when vital is reachable from landing point" {
+    const g = try duel(.fiora);
+    defer g.destroy();
+    const h = g.w.get(g.player, .hero).?;
+    const foe_a = put(g, 0, at(50, 53));
+    const foe_b = put(g, 1, at(51.4, 53));
+    g.w.get(foe_a, .buffs).?.add(.{ .kind = .root, .time = 10 });
+    g.w.get(foe_b, .buffs).?.add(.{ .kind = .root, .time = 10 });
+
+    // Case A: vital on West of foe_a (unreachable from landing at East of foe_a), so nearer foe_b is hit.
+    h.kit.fiora.vital_dst = foe_a;
+    h.kit.fiora.vital_dir = 2;
+    h.kit.fiora.vital_t = 4.0;
+    g.teleport(g.player, at(52.5, 53));
+    g.tick();
+    const hp_a0 = g.w.get(foe_a, .health).?.hp;
+    const hp_b0 = g.w.get(foe_b, .health).?.hp;
+    g.command(g.player, .{ .cast = .{ .slot = 0, .at = at(50.8, 53) } });
+    run(g, 0.35);
+    try expect(g.w.get(foe_b, .health).?.hp < hp_b0);
+    try expect(g.w.get(foe_a, .health).?.hp == hp_a0);
+
+    // Case B: vital on East of foe_a (reachable from landing), so foe_a is prioritized over nearer foe_b.
+    h.cd[0] = 0;
+    h.kit.fiora.vital_dst = foe_a;
+    h.kit.fiora.vital_dir = 0;
+    h.kit.fiora.vital_t = 4.0;
+    g.w.get(foe_b, .health).?.hp = g.w.get(foe_b, .health).?.max;
+    g.teleport(g.player, at(52.5, 53));
+    g.tick();
+    const hp_a1 = g.w.get(foe_a, .health).?.hp;
+    const hp_b1 = g.w.get(foe_b, .health).?.hp;
+    g.command(g.player, .{ .cast = .{ .slot = 0, .at = at(50.8, 53) } });
+    run(g, 0.35);
+    try expect(g.w.get(foe_a, .health).?.hp < hp_a1);
+    try expect(g.w.get(foe_b, .health).?.hp == hp_b1);
+    try expect(h.kit.fiora.vital_dir == 1);
+}
+
 // ------------------------------------------------------------------ irelia 翎
 
 test "irelia: passive stacks, E stun marks target, Q consumes mark & resets CD, R spawns cage" {
@@ -367,4 +479,37 @@ test "camille: Q2 delayed converts to true damage; W outer heals; R cage blocks 
     g.command(g.player, .{ .blink = fp.add(.{ .x = 1000, .y = 0 }) });
     _ = g.command(foe, .{ .blink = fp.add(.{ .x = 1200, .y = 0 }) });
     try expect(g.w.get(foe, .pos).?.p.dist(h.kit.camille.r_center) <= data.camille.r_arena_r + 1.0);
+}
+
+test "camille: moves during W windup with locked cone angle and hits from new position" {
+    const g = try duel(.camille);
+    defer g.destroy();
+    const pos = g.w.get(g.player, .pos).?;
+    const start_p = pos.p;
+    // Place foe just outside initial east cone (atan2(250, 400) = 0.559 > 0.55 rad),
+    // but well inside the outer cone once Camille walks north during windup.
+    const foe = put(g, 0, start_p.add(.{ .x = 400, .y = 250 }));
+
+    g.command(g.player, .{ .cast = .{ .slot = 1, .at = start_p.add(.{ .x = 400, .y = 0 }) } });
+    const w_face = pos.face;
+    g.command(g.player, .{ .move = start_p.add(.{ .x = 0, .y = 500 }) });
+
+    run(g, 0.12);
+    try expect(pos.p.y > start_p.y + 10.0);
+    try expect(@abs(pos.face - w_face) < 1e-4);
+
+    g.events.clearRetainingCapacity();
+    run(g, 0.25);
+    var saw_w_area = false;
+    var w_dir: f32 = 0;
+    var w_p: Vec2 = .{};
+    for (g.events.items) |ev| if (ev == .area and ev.area.a.style == .camille_w) {
+        saw_w_area = true;
+        w_dir = ev.area.dir;
+        w_p = ev.area.p;
+    };
+    try expect(saw_w_area);
+    try expect(@abs(w_dir - w_face) < 1e-4);
+    try expect(w_p.y > start_p.y + 10.0);
+    try expect(g.w.get(foe, .buffs).?.has(.slow));
 }

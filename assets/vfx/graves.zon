@@ -65,6 +65,7 @@
     .skills = .{
         // Q: End of the Line — muzzle flash + smoky red shell -> T-shape powder scorch -> T-explosion + returning fireball & black smoke wave
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .fwd = 0.45, .r = 0.36, .dur = 0.22, .tex = "gunpowder_spark", .pal = .amber, .pal2 = .orange_fire, .k = 1.14, .a = 0.80, .toon = true },
             },
@@ -133,6 +134,7 @@
         },
         // W: Smoke Screen — arcing steel canister with white smoke trail -> orange flash -> pitch-black center + swirling grey smoke dome + team perimeter ring
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.38, .dur = 0.20, .tex = "smoke_perimeter", .pal = .steel, .col2 = .d, .k = 1.00, .a = 0.78, .toon = true },
             },
@@ -154,6 +156,7 @@
         },
         // E: Quickdraw (windup = 0.0) — dust kickup + horizontal speed lines (live_vfx) + golden True Grit foot ring (live_vfx)
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .emit, .pk = .smoke, .count = 8, .pt = .ground, .up = 0.25, .jitter = 0.45, .speed = .{ 1.4, 3.6 }, .s0 = 0.32, .s1 = 0.65, .add = 0, .a = 0.74, .tex = "gunsmoke", .pal = .sand, .col2 = .d, .ramp = .smoke },
                 .{ .what = .sprite, .pt = .grip, .r = 0.22, .dur = 0.12, .tex = "grit_crest", .pal = .amber, .pal2 = .orange_fire, .k = 1.12, .a = 0.65, .toon = true, .spin = 4.0 },
@@ -162,6 +165,7 @@
         },
         // R: Collateral Damage — muzzle flash & recoil dust -> glowing ember shell -> massive 8m cone shrapnel blast & orange-to-grey smoke plume
         .{
+            .shape = .cone,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.50, .dur = 0.20, .pal = .orange_fire, .k = 1.15, .a = 0.80 },
                 .{ .what = .sprite, .pt = .grip, .r = 0.48, .dur = 0.22, .tex = "gunpowder_spark", .pal = .amber, .pal2 = .flame, .k = 1.18, .a = 0.82, .toon = true },

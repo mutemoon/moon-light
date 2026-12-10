@@ -103,6 +103,7 @@
     .skills = .{
         // Q: Handshake — cyan-tipped rose chemtech claw tether, dark-core 1s bind & Q2 fling splash
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.58, .dur = 0.22, .tex = "chem_claw", .col = .a, .pal2 = .ice, .k = 1.08, .a = 0.86, .toon = true },
                 .{ .what = .flash, .pt = .grip, .r = 0.42, .dur = 0.16, .pal = .ice, .k = 1.15, .a = 0.82 },
@@ -123,7 +124,6 @@
             .area = .{
                 .{ .what = .stamp, .r = 1.25, .dur = 0.45, .tex = "baron_crest", .col = .a, .col2 = .d, .k = 1.05, .a = 0.52, .toon = true, .ramp = .mark },
                 .{ .what = .shell, .at = 0.01, .shell_kind = .ring_band, .pt = .ground, .up = 0.65, .r = 1.35, .h = 0.55, .dur = 0.36, .tex = "hand_tether", .ink = true, .toon = true, .col = .a, .pal2 = .blood, .k = 1.12, .a = 0.86, .spin = 2.4 },
-                .{ .what = .shock, .at = 0.02, .r = 2.1, .dur = 0.26, .col = .a, .k = 1.08, .a = 0.72 },
                 .{ .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .count = 10, .r = 0.85, .speed = .{ 2.0, 4.4 }, .up_vel = 1.1, .s0 = 0.40, .s1 = 0.72, .add = 0, .tex = "chem_smoke", .col = .d, .pal2 = .shadow, .k = 1.0, .a = 0.86, .ramp = .smoke },
                 .{ .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .count = 6, .r = 0.65, .speed = .{ 1.5, 3.6 }, .up_vel = 0.9, .s0 = 0.32, .s1 = 0.58, .add = 0.50, .tex = "chem_smoke", .col = .a, .col2 = .d, .k = 1.12, .a = 0.78, .ramp = .smoke },
                 .{ .what = .sprite, .at = 0.02, .pt = .ground, .up = 1.0, .r = 1.10, .dur = 0.26, .tex = "leverage_hit", .col = .b, .col2 = .a, .k = 1.14, .a = 0.88, .toon = true },
@@ -131,6 +131,7 @@
         },
         // W: Bailout — orbiting chemtech serum canisters, rose/gold surge & zombie revival burst
         .{
+            .shape = .single,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.54, .dur = 0.14, .tex = "bailout_halo", .col = .a, .col2 = .b, .k = 1.08, .a = 0.84, .toon = true },
                 .{ .what = .halo, .pt = .chest, .r = 0.90, .dur = 0.20, .col = .b, .k = 1.12 },
@@ -145,13 +146,11 @@
                 .{ .what = .stamp, .when_variant = 0, .r = 1.05, .dur = 0.48, .tex = "bailout_halo", .col = .a, .col2 = .b, .k = 1.02, .a = 0.32, .toon = true, .ramp = .mark },
                 .{ .what = .shell, .when_variant = 0, .shell_kind = .pillar, .pt = .ground, .r = 0.72, .h = 2.2, .dur = 0.40, .tex = "bailout_serum", .mask = "chem_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .b, .k = 1.12, .a = 0.76 },
                 .{ .what = .shell, .when_variant = 0, .at = 0.03, .shell_kind = .ring_band, .pt = .ground, .up = 1.25, .r = 1.05, .h = 0.44, .tilt = 0.20, .dur = 0.45, .tex = "bailout_halo", .ink = true, .toon = true, .col = .b, .col2 = .a, .k = 1.14, .a = 0.84, .spin = 2.2 },
-                .{ .what = .shock, .when_variant = 0, .at = 0.02, .r = 1.7, .dur = 0.26, .col = .a, .k = 1.08, .a = 0.60 },
                 .{ .what = .emit, .when_variant = 0, .at = 0.03, .pk = .smoke, .radial = true, .count = 8, .r = 0.75, .speed = .{ 1.4, 3.2 }, .up_vel = 1.4, .jitter = 0.38, .s0 = 0.26, .s1 = 0.48, .tex = "chem_smoke", .col = .a, .col2 = .b, .k = 1.04, .a = 0.68 },
                 .{ .what = .motes, .when_variant = 0, .at = 0.04, .pt = .ground, .up = 1.0, .count = 14, .speed = .{ 1.5, 3.4 }, .col = .b, .k = 1.15 },
                 .{ .what = .light, .when_variant = 0, .pt = .ground, .up = 1.1, .r = 4.0, .dur = 0.36, .col = .a, .k = 1.08 },
                 // Variant 1: Lethal-damage zombie revival surge at target ally position
                 .{ .what = .shell, .when_variant = 1, .shell_kind = .pillar, .pt = .ground, .r = 1.10, .h = 3.0, .dur = 0.60, .tex = "bailout_serum", .mask = "chem_mask", .distort = true, .ink = true, .toon = true, .col = .a, .pal2 = .blood, .k = 1.18, .a = 0.88 },
-                .{ .what = .shock, .when_variant = 1, .at = 0.02, .r = 2.5, .dur = 0.36, .col = .a, .pal2 = .blood, .k = 1.18, .a = 0.84 },
                 .{ .what = .emit, .when_variant = 1, .at = 0.02, .pk = .smoke, .radial = true, .count = 14, .r = 0.95, .speed = .{ 1.8, 4.2 }, .up_vel = 1.6, .s0 = 0.38, .s1 = 0.68, .add = 0, .tex = "chem_smoke", .col = .d, .col2 = .a, .k = 1.0, .a = 0.86, .ramp = .smoke },
                 .{ .what = .sprite, .when_variant = 1, .at = 0.02, .pt = .ground, .up = 1.1, .r = 1.35, .dur = 0.34, .tex = "leverage_hit", .col = .a, .col2 = .b, .k = 1.18, .a = 0.90, .toon = true },
                 // Variant 2: Takedown triumph save heal burst
@@ -161,6 +160,7 @@
         },
         // E: Loyalty Program — shield ring around caster, twin chem-rocket flight & dark rose cloud detonation
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.56, .dur = 0.22, .tex = "loyalty_bolt", .col = .a, .pal2 = .ice, .k = 1.08, .a = 0.84, .toon = true },
                 .{ .what = .flash, .pt = .grip, .r = 0.48, .dur = 0.16, .pal = .ice, .k = 1.14, .a = 0.78 },
@@ -168,19 +168,17 @@
             .release = .{
                 .{ .what = .shell, .shell_kind = .dome, .r = 1.15, .h = 2.05, .dur = 0.28, .tex = "loyalty_shield", .mask = "chem_mask", .distort = true, .ink = true, .toon = true, .pal = .steel, .col2 = .a, .k = 1.04, .a = 0.52 },
                 .{ .what = .shell, .at = 0.02, .shell_kind = .ring_band, .r = 1.80, .h = 0.50, .dur = 0.34, .tex = "baron_crest", .ink = true, .toon = true, .col = .a, .pal2 = .ice, .k = 1.08, .a = 0.65, .spin = 2.4 },
-                .{ .what = .shock, .at = 0.02, .r = 2.1, .dur = 0.26, .col = .a, .k = 1.06, .a = 0.64 },
                 .{ .what = .emit, .at = 0.03, .pk = .smoke, .count = 10, .fwd = 1.0, .speed = .{ 2.2, 4.6 }, .jitter = 0.46, .s0 = 0.32, .add = 0, .tex = "chem_smoke", .col = .d, .pal2 = .shadow, .k = 1.0, .a = 0.84, .ramp = .smoke },
                 .{ .what = .flecks, .at = 0.02, .pt = .grip, .fwd = 1.0, .count = 10, .speed = .{ 3.0, 6.0 }, .pal = .ice, .k = 1.14 },
             },
             .proj = .{ .tex = "loyalty_bolt", .mask = "chem_mask", .shell_kind = .beam, .r = 0.34, .h = 1.15, .spin = 1.4, .ink = true, .toon = true, .distort = true, .col = .a, .pal2 = .ice, .k = 1.12, .a = 0.92, .trail_w = 0.34, .trail_l = 1.45, .emit_pk = .smoke, .emit_tex = "chem_smoke" },
             .proj_variants = .{
-                .{ .tex = "loyalty_bolt", .r = 0.08, .h = 0.45, .col = .a, .pal2 = .ice, .k = 0.6, .a = 0.12, .trail_strip = false },
+                .{ .tex = "loyalty_bolt", .shell_kind = .beam, .r = 0.08, .h = 0.45, .col = .a, .pal2 = .ice, .k = 0.6, .a = 0.12, .trail_strip = false },
             },
             .area = .{
                 .{ .what = .stamp, .dk = .disc, .r = 1.75, .dur = 0.48, .col = .d, .a = 0.38, .add = 0, .height = 0.05 },
                 .{ .what = .sprite, .pt = .ground, .up = 1.0, .r = 1.30, .dur = 0.24, .tex = "leverage_hit", .col = .a, .col2 = .c, .k = 1.18, .a = 0.90, .toon = true },
                 .{ .what = .shell, .at = 0.02, .shell_kind = .ring_band, .pt = .ground, .up = 0.65, .r = 1.90, .h = 0.68, .dur = 0.44, .tex = "hostile_wave", .ink = true, .toon = true, .col = .a, .col2 = .d, .k = 1.12, .a = 0.82, .spin = 2.8 },
-                .{ .what = .shock, .at = 0.02, .r = 2.6, .dur = 0.28, .col = .a, .k = 1.10, .a = 0.72 },
                 .{ .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .count = 20, .r = 1.2, .speed = .{ 2.0, 4.8 }, .up_vel = 1.4, .drag = 1.4, .s0 = 0.62, .s1 = 1.05, .life = .{ 0.45, 0.75 }, .add = 0, .tex = "chem_smoke", .col = .d, .pal2 = .shadow, .k = 1.0, .a = 0.94, .ramp = .smoke },
                 .{ .what = .emit, .at = 0.03, .pk = .smoke, .radial = true, .count = 12, .r = 0.85, .speed = .{ 1.5, 3.6 }, .up_vel = 1.1, .drag = 1.5, .s0 = 0.44, .s1 = 0.78, .life = .{ 0.30, 0.52 }, .add = 0.55, .tex = "chem_smoke", .col = .a, .col2 = .d, .k = 1.16, .a = 0.88, .ramp = .smoke },
                 .{ .what = .light, .r = 4.6, .dur = 0.32, .col = .a, .k = 1.12 },
@@ -188,14 +186,13 @@
         },
         // R: Hostile Takeover — 0.75s decanter windup, advancing dark+magenta chem-cloud wave & overhead golden berserk halos
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .shell, .at = 0.04, .shell_kind = .ring_band, .pt = .ground, .fwd = 0.9, .up = 1.1, .r = 1.35, .h = 0.52, .tilt = 0.22, .dur = 0.70, .tex = "berserk_seal", .ink = true, .toon = true, .col = .b, .col2 = .a, .k = 1.14, .a = 0.86, .spin = 3.0 },
-                .{ .what = .arc, .at = 0.50, .pt = .ground, .fwd = 0.8, .r = 2.6, .half = 1.05, .dur = 0.26, .col = .a, .col2 = .b, .k = 1.14, .a = 0.82 },
                 .{ .what = .motes, .pt = .ground, .fwd = 0.8, .up = 0.9, .r = 1.2, .count = 14, .speed = .{ 1.5, 3.2 }, .col = .a, .k = 1.16 },
                 .{ .what = .light, .pt = .chest, .fwd = 0.8, .r = 5.4, .dur = 0.72, .col = .a, .k = 1.15 },
             },
             .release = .{
-                .{ .what = .arc, .pt = .ground, .fwd = 0.8, .r = 3.5, .half = 1.18, .dur = 0.35, .col = .b, .col2 = .a, .k = 1.16, .a = 0.86 },
                 .{ .what = .shell, .shell_kind = .curtain, .r = 2.55, .h = 2.2, .fwd = 1.2, .dur = 0.42, .s0 = 0.85, .tex = "hostile_wave", .mask = "chem_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .d, .k = 1.14, .a = 0.82, .spin = 0.45, .shake = 0.42 },
                 .{ .what = .emit, .at = 0.02, .pk = .smoke, .radial = false, .count = 18, .fwd = 1.4, .r = 1.8, .jitter = 1.15, .flat = true, .speed = .{ 2.2, 5.2 }, .up_vel = 1.0, .drag = 1.5, .life = .{ 0.48, 0.76 }, .s0 = 0.60, .s1 = 1.02, .add = 0, .tex = "chem_smoke", .col = .d, .pal2 = .shadow, .k = 1.0, .a = 0.94, .ramp = .smoke },
                 .{ .what = .emit, .at = 0.03, .pk = .smoke, .radial = false, .count = 10, .fwd = 1.4, .r = 1.5, .jitter = 0.85, .flat = true, .speed = .{ 1.8, 4.4 }, .up_vel = 0.8, .drag = 1.6, .life = .{ 0.34, 0.58 }, .s0 = 0.46, .s1 = 0.82, .add = 0.55, .tex = "chem_smoke", .col = .a, .col2 = .d, .k = 1.18, .a = 0.84, .ramp = .smoke },
@@ -209,7 +206,6 @@
                 .{ .what = .emit, .when_variant = 0, .at = 0.02, .pk = .spark, .pt = .ground, .up = 1.1, .radial = true, .count = 10, .speed = .{ 2.0, 4.6 }, .s0 = 0.22, .tex = "leverage_hit", .col = .b, .col2 = .a, .k = 1.16, .a = 0.86 },
                 // Variant 1: Advancing wave-front curtain crest & billowing dark + magenta chemtech smoke wall
                 .{ .what = .shell, .when_variant = 1, .shell_kind = .curtain, .r = 2.50, .h = 2.15, .dur = 0.14, .s0 = 0.92, .tex = "hostile_wave", .mask = "chem_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .d, .k = 1.16, .a = 0.76, .spin = 0.55, .ramp = .strike },
-                .{ .what = .arc, .when_variant = 1, .pt = .ground, .r = 2.55, .half = 0.95, .dur = 0.12, .col = .b, .col2 = .a, .k = 1.10, .a = 0.55 },
                 .{ .what = .emit, .when_variant = 1, .pk = .smoke, .radial = false, .count = 12, .r = 2.2, .jitter = 1.65, .flat = true, .speed = .{ 0.8, 2.2 }, .up_vel = 0.75, .drag = 1.7, .life = .{ 0.48, 0.78 }, .s0 = 0.62, .s1 = 1.05, .add = 0, .tex = "chem_smoke", .col = .d, .pal2 = .shadow, .k = 1.0, .a = 0.94, .ramp = .smoke },
                 .{ .what = .emit, .when_variant = 1, .pk = .smoke, .radial = false, .count = 7, .r = 1.9, .jitter = 1.35, .flat = true, .speed = .{ 0.6, 1.8 }, .up_vel = 0.55, .drag = 1.9, .life = .{ 0.34, 0.58 }, .s0 = 0.46, .s1 = 0.85, .add = 0.52, .tex = "chem_smoke", .col = .a, .col2 = .d, .k = 1.18, .a = 0.84, .ramp = .smoke },
             },

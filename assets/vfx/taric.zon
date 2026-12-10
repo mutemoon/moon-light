@@ -262,6 +262,7 @@
     .skills = .{
         // Q: 星之触碰 (Starlight's Touch) — delicate emerald-aqua healing ring & motes at self + Bastion ally, plus rising violet crystal
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.55, .dur = 0.20, .col = .b, .pal = .spectral, .k = 1.15, .a = 0.72 },
             },
@@ -280,6 +281,7 @@
         },
         // W: 壁垒 (Bastion) — sapphire-violet crystal dome & luminous crystal tether to ally
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.55, .dur = 0.18, .col = .a, .pal = .sky, .k = 1.16, .a = 0.78 },
             },
@@ -314,6 +316,7 @@
         },
         // E: 炫光 (Dazzle) — 1.0s movable telegraph_rect + drifting crystals -> blazing sapphire-white 3D beam_fx & stun flash
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .fwd = 0.25, .r = 0.50, .dur = 0.20, .col = .b, .pal = .amethyst, .k = 1.22, .a = 0.82 },
             },
@@ -346,6 +349,7 @@
         },
         // R: 宇宙光辉 (Cosmic Radiance) — 2.5s vertical light shaft + descending radiant cosmic star + clean ground ring -> starburst & 2.5s invuln sphere
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.85, .dur = 0.24, .col = .c, .pal = .moon, .k = 1.24, .a = 0.86 },
                 .{ .what = .light, .pt = .chest, .r = 5.5, .dur = 0.35, .col = .c, .pal = .gold, .k = 1.15 },

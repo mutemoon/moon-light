@@ -71,6 +71,7 @@
     .skills = .{
         // Q: Siphon Power — electric-cyan bolt + siphon arc + dome shield; variant 1 = instant Discharge laser beam
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .sprite, .pt = .off_grip, .r = 0.46, .dur = 0.20, .tex = "hex_discharge", .pal = .ice, .col2 = .c, .k = 1.25, .a = 0.88, .toon = true },
                 .{ .what = .light, .pt = .off_grip, .r = 3.5, .dur = 0.20, .pal = .ice, .k = 1.20 },
@@ -90,6 +91,7 @@
         },
         // W: Gravity Field — 0.5s center beacon + radial cracks -> 4.0s translucent violet disc + 6 cyan nodes + floating debris
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .weapon_tip, .r = 0.42, .dur = 0.22, .tex = "gravity_grid", .pal = .violet, .pal2 = .ice, .k = 1.20, .a = 0.86, .toon = true },
             },
@@ -106,6 +108,7 @@
         },
         // E: Death Ray — continuous sweeping cyan laser from shoulder arm carving molten trench + travelling cyan Aftershock wave
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .sprite, .pt = .off_head, .r = 0.36, .dur = 0.18, .tex = "hex_discharge", .pal = .ice, .col2 = .c, .k = 1.28, .a = 0.90, .toon = true },
                 .{ .what = .light, .pt = .off_head, .r = 4.0, .dur = 0.22, .pal = .ice, .k = 1.22 },
@@ -118,14 +121,14 @@
             .area = .{
                 .{ .what = .flash, .when_variant = 0, .pt = .off_head, .r = 0.58, .dur = 0.16, .pal = .ice, .k = 1.30 },
                 .{ .what = .sprite, .when_variant = 0, .pt = .off_head, .r = 0.38, .dur = 0.20, .tex = "hex_discharge", .pal = .ice, .col2 = .c, .k = 1.26, .a = 0.88, .toon = true },
-                .{ .what = .flash, .when_variant = 1, .pt = .ground, .up = 0.25, .r = 1.25, .dur = 0.20, .pal = .ice, .k = 1.40 },
-                .{ .what = .shock, .when_variant = 1, .r = 1.25, .dur = 0.28, .pal = .ice, .col2 = .c, .k = 1.30, .a = 0.90, .shake = 0.20 },
+                .{ .what = .flash, .when_variant = 1, .pt = .ground, .up = 0.25, .r = 1.25, .dur = 0.20, .pal = .ice, .k = 1.40, .shake = 0.20 },
                 .{ .what = .emit, .when_variant = 1, .at = 0.02, .pk = .spark, .count = 14, .fwd = 3.0, .speed = .{ 3.0, 6.8 }, .jitter = 0.45, .s0 = 0.20, .s1 = 0.06, .tex = "hex_sparks", .col = .c, .pal2 = .ice, .k = 1.25, .a = 0.90 },
             },
             .field = .{ .tex = "death_ray", .shell_kind = null, .ground_tex = "", .ground_a = 0.0, .col = .a, .pal = .rose, .col2 = .d, .ink_ground = false },
         },
         // R: Chaos Storm — cyan shockwave + hovering Singularity orb (center_up = 2.35) + swirling vortex + 1.0s arc_bolt ticks
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .weapon_tip, .r = 0.52, .dur = 0.24, .tex = "evolution_sigil", .pal = .ice, .col2 = .a, .k = 1.22, .a = 0.86, .toon = true },
                 .{ .what = .light, .pt = .weapon_tip, .r = 5.0, .dur = 0.28, .pal = .ice, .k = 1.22 },

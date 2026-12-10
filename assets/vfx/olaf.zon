@@ -77,6 +77,7 @@
     .skills = .{
         // Q: 逆流 (Undertow) — frost windup, tumbling 3D Norse battle-axe projectile, icy hit splash + chill, embedded 3D axe + tight blue pickup ring
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.38, .dur = 0.20, .tex = "frost_splash", .pal = .orange_fire, .pal2 = .moon, .k = 1.12, .a = 0.72, .spin = 4.5, .toon = true },
                 .{ .what = .emit, .at = 0.03, .pk = .spark, .pt = .grip, .count = 5, .speed = .{ 0.8, 2.0 }, .up_vel = 1.0, .jitter = 0.22, .s0 = 0.08, .s1 = 0.03, .tex = "frost_splinter", .pal = .orange_fire, .pal2 = .moon, .k = 1.15, .a = 0.80 },
@@ -99,6 +100,7 @@
         },
         // W: 残暴打击 (Tough It Out) — windup=0: golden-amber starburst + dual crimson-orange spinning axe rings on grips + blood sparks; live_vfx handles sheer 2s shield + 5s weapon sparks
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.85, .dur = 0.12, .pal = .gold, .k = 1.30 },
                 .{ .what = .light, .pt = .chest, .r = 4.2, .dur = 0.22, .pal = .gold, .k = 1.20 },
@@ -111,6 +113,7 @@
         },
         // E: 鲁莽挥击 (Reckless Swing) — raised axes crackle electric violet-magenta lightning -> overhead cleave -> sky_bolt + crisp white-magenta burst + crimson blood spray
         .{
+            .shape = .single,
             .cast = .{
                 .{ .what = .sprite, .at = 0.01, .pt = .grip, .r = 0.52, .dur = 0.18, .tex = "thunder_bolt", .pal = .magenta, .pal2 = .moon, .k = 1.40, .a = 0.94, .spin = 6.0, .toon = true },
                 .{ .what = .sprite, .at = 0.01, .pt = .off_grip, .r = 0.52, .dur = 0.18, .tex = "thunder_bolt", .pal = .magenta, .pal2 = .moon, .k = 1.40, .a = 0.94, .spin = -6.0, .toon = true },
@@ -133,10 +136,10 @@
         },
         // R: 诸神黄昏 (Ragnarok) — windup=0: tight fiery crimson-orange cleanse burst around Olaf; live_vfx handles full-duration molten body glow + scale + weapon glints
         .{
+            .shape = .self,
             .cast = .{
-                .{ .what = .flash, .pt = .chest, .r = 1.25, .dur = 0.18, .pal = .flame, .k = 1.35 },
+                .{ .what = .flash, .pt = .chest, .r = 1.25, .dur = 0.18, .pal = .flame, .k = 1.35, .shake = 0.28 },
                 .{ .what = .light, .pt = .chest, .r = 5.0, .dur = 0.35, .pal = .flame, .k = 1.30 },
-                .{ .what = .shock, .r = 1.15, .dur = 0.20, .pal = .flame, .k = 1.25, .a = 0.78, .shake = 0.28 },
                 .{ .what = .shell, .at = 0.02, .shell_kind = .pillar, .pt = .ground, .r = 0.78, .h = 1.85, .dur = 0.24, .tex = "ragnarok_aura", .mask = "rage_mask", .distort = true, .pal = .flame, .pal2 = .gold, .k = 1.30, .a = 0.80, .ink = true, .toon = true, .spin = 3.5 },
                 .{ .what = .emit, .at = 0.02, .pk = .flame, .pt = .chest, .radial = true, .count = 14, .r = 0.48, .speed = .{ 2.0, 4.6 }, .up_vel = 2.4, .grav = 3.0, .jitter = 0.38, .s0 = 0.20, .s1 = 0.06, .tex = "rage_smoke", .pal = .flame, .pal2 = .gold, .k = 1.28, .a = 0.88, .ramp = .ember },
                 .{ .what = .flecks, .at = 0.03, .pt = .chest, .count = 10, .speed = .{ 2.8, 5.6 }, .pal = .gold, .k = 1.28 },

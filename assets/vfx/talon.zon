@@ -79,6 +79,7 @@
     .skills = .{
         // Q: 诺克萨斯外交 (Noxian Diplomacy)
         .{
+            .shape = .line,
             .cast = .{
                 .{ .at = 0.04, .what = .sprite, .pt = .chest, .fwd = 0.20, .up = 0.35, .r = 1.05, .dur = 0.16, .tex = "noxian_arc", .pal = .moon, .pal2 = .gold, .k = 1.85, .a = 0.98, .toon = true },
             },
@@ -106,6 +107,7 @@
         },
         // W: 斩草除根 (Rake)
         .{
+            .shape = .cone,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.36, .dur = 0.16, .tex = "rake_fan", .pal = .crimson, .pal2 = .moon, .k = 1.30, .a = 0.78, .toon = true },
             },
@@ -135,6 +137,7 @@
         },
         // E: 刺客之道 (Assassin's Path)
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .emit, .pt = .ground, .pk = .smoke, .count = 5, .jitter = 0.28, .speed = .{ 0.9, 2.0 }, .s0 = 0.26, .s1 = 0.46, .add = 0.0, .tex = "shadow_smoke", .pal = .shadow, .pal2 = .violet, .k = 1.25, .a = 0.65, .ramp = .smoke },
             },
@@ -146,6 +149,7 @@
         },
         // R: 暗影袭击 (Shadow Assault)
         .{
+            .shape = .spin,
             .cast = .{},
             .release = .{},
             .area = .{

@@ -211,7 +211,8 @@ pub fn system(g: *Game) void {
         }
         // Only the last step's heading shows, so take its angle once.
         var face_to: ?Vec2 = null;
-        defer if (face_to) |v| {
+        const lock_face = if (g.w.get(r.e, .hero)) |h| (h.cast.slot < 4 and h.cast.owner_kind == .camille and h.cast.origin_slot == 1) else false;
+        defer if (face_to) |v| if (!lock_face) {
             pos.face = v.angle();
         };
         while (budget > 0 and m.detour_n > 0) {

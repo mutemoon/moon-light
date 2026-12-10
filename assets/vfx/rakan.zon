@@ -82,6 +82,7 @@
     .skills = .{
         // Q: 闪亮之羽 (Gleaming Quill) — golden feather projectile -> return heal arc -> 3s lime-gold heal ring -> heal detonation
         .{
+            .shape = .line, .variant_shapes = .{ .{ .variant = 0, .shape = .circle } },
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.36, .dur = 0.20, .tex = "gleaming_quill", .col = .a, .pal2 = .ember, .k = 1.12, .a = 0.74, .toon = true },
             },
@@ -109,6 +110,7 @@
         },
         // W: 华丽登场 (Grand Entrance) — golden feather leap -> telegraph_ring -> swirling plume cyclone & earthy dust knockup
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .emit, .pk = .spark, .pt = .chest, .count = 6, .speed = .{ 1.5, 3.5 }, .s0 = 0.16, .s1 = 0.05, .tex = "gold_feather", .col = .a, .pal2 = .ember, .k = 1.15, .a = 0.80 },
             },
@@ -131,6 +133,7 @@
         },
         // E: 战斗舞步 (Battle Dance) — leap dash to ally granting 3.0s translucent golden-rose shield sphere
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .sprite, .pt = .chest, .r = 0.44, .dur = 0.16, .tex = "gleaming_quill", .col = .a, .col2 = .b, .k = 1.12, .a = 0.68, .toon = true },
             },
@@ -140,6 +143,7 @@
         },
         // R: 速度之舞 (The Quickness) — blazing golden activation starburst -> speed/charm aura -> enemy collision charm burst
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .chest, .r = 0.68, .dur = 0.16, .tex = "quill_jewel", .col = .a, .col2 = .c, .k = 1.24, .a = 0.86, .toon = true },
                 .{ .what = .light, .pt = .chest, .r = 6.0, .dur = 0.30, .col = .a, .k = 1.25 },

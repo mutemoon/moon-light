@@ -82,6 +82,7 @@
     .skills = .{
         // Q: 旋转飞斧 (Spinning Axe) — grip spin ignite + outgoing spinning axe + parabolic bounce + golden catch ring & catch burst
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .grip, .r = 0.44, .h = 0.20, .dur = 0.28, .tex = "axe_aura_spin", .col = .a, .pal2 = .magenta, .k = 1.18, .a = 0.90, .toon = true, .spin = 14.0 },
                 .{ .what = .flash, .pt = .grip, .r = 0.44, .dur = 0.18, .col = .a, .k = 1.18, .a = 0.88 },
@@ -108,9 +109,9 @@
         },
         // W: 血性冲刺 (Blood Rush) — soft pale cyan foot ring pulse + dual-hand crimson flame ignition (windup=0 empty release)
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .stamp, .pt = .ground, .dk = .ring, .r = 1.26, .dur = 0.44, .pal = .aqua, .col2 = .c, .k = 1.08, .a = 0.68 },
-                .{ .what = .shock, .r = 1.42, .dur = 0.34, .pal = .aqua, .k = 1.06, .a = 0.56 },
                 .{ .what = .flash, .pt = .grip, .r = 0.52, .dur = 0.24, .col = .b, .k = 1.22, .a = 0.90 },
                 .{ .what = .flash, .pt = .off_grip, .r = 0.52, .dur = 0.24, .col = .b, .k = 1.22, .a = 0.90 },
                 .{ .what = .emit, .pk = .flame, .pt = .grip, .count = 8, .jitter = 0.18, .speed = .{ 1.1, 2.4 }, .up_vel = 1.6, .s0 = 0.24, .s1 = 0.08, .tex = "blood_rush_flame", .col = .b, .pal2 = .ember, .a = 0.88 },
@@ -121,6 +122,7 @@
         },
         // E: 开道利斧 (Stand Aside) — symmetrical magenta dual-grip windup -> spinning crimson twin axes -> golden slow streaks
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.54, .dur = 0.24, .pal = .magenta, .k = 1.24, .a = 0.92 },
                 .{ .what = .flash, .pt = .off_grip, .r = 0.54, .dur = 0.24, .pal = .magenta, .k = 1.24, .a = 0.92 },
@@ -139,6 +141,7 @@
         },
         // R: 冷血追猎 (Whirling Death) — windup flare -> dark earthy trench + twin crimson ruts under colossal spinning axes -> turnaround burst -> golden spotlight return
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.62, .dur = 0.36, .col = .b, .k = 1.18, .a = 0.88 },
                 .{ .what = .flash, .pt = .off_grip, .r = 0.62, .dur = 0.36, .col = .b, .k = 1.18, .a = 0.88 },
@@ -154,8 +157,7 @@
                 .{ .tex = "whirling_death", .shell_kind = .flat_quad, .fly_h = 0.65, .r = 1.16, .h = 1.16, .spin = 26.0, .toon = true, .distort = false, .pal = .amber, .pal2 = .ember, .k = 1.24, .a = 0.96, .trail_strip = false, .emit_pk = .spark, .emit_tex = "axe_trail_spark", .step_dist = 1.0, .step_fissure = true, .step_r = 0.34, .step_dur = 2.4, .step_col = .b },
             },
             .area = .{
-                .{ .when_variant = 1, .what = .stamp, .r = 1.05, .dur = 0.45, .tex = "whirling_crater", .col = .b, .col2 = .a, .k = 1.12, .a = 0.68, .toon = true, .ramp = .mark },
-                .{ .when_variant = 1, .what = .shock, .at = 0.01, .r = 1.55, .dur = 0.28, .col = .a, .k = 1.14, .a = 0.70, .shake = 0.22 },
+                .{ .when_variant = 1, .what = .stamp, .r = 1.05, .dur = 0.45, .tex = "whirling_crater", .col = .b, .col2 = .a, .k = 1.12, .a = 0.68, .toon = true, .ramp = .mark, .shake = 0.22 },
                 .{ .when_variant = 1, .what = .emit, .at = 0.02, .pk = .spark, .radial = true, .count = 14, .speed = .{ 2.8, 6.0 }, .s0 = 0.18, .s1 = 0.05, .tex = "axe_trail_spark", .col = .a, .col2 = .b, .k = 1.18, .a = 0.88 },
             },
             .on_hit = .{

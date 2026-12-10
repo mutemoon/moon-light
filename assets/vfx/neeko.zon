@@ -81,6 +81,7 @@
     .skills = .{
         // Q: 盛开爆炸 (Blooming Burst) — emerald seed arc w/ magenta ribbon -> teal-rose / violet / hot-magenta triple 5-petal blooms
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .sphere, .pt = .grip, .r = 0.32, .h = 0.64, .dur = 0.26, .tex = "bloom_petal", .col = .b, .col2 = .c, .pal = .teal, .pal2 = .aqua, .k = 1.18, .a = 0.88, .toon = true, .spin = 3.2 },
             },
@@ -118,6 +119,7 @@
         },
         // W: 两生花影 (Shapesplitter) — windup == 0 -> empty .release; teal-violet shimmer cloak + clone pop on expiry
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 0.95, .h = 0.50, .dur = 0.34, .tex = "glamour_veil", .mask = "petal_mask", .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .pal = .aqua, .pal2 = .violet, .k = 1.06, .a = 0.68, .spin = 2.4 },
                 .{ .what = .emit, .at = 0.02, .pk = .spark, .count = 10, .jitter = 0.38, .speed = .{ 1.4, 3.2 }, .s0 = 0.09, .s1 = 0.03, .tex = "sho_ma_hit", .col = .b, .col2 = .a, .pal = .aqua, .pal2 = .violet, .k = 1.12, .a = 0.82 },
@@ -133,6 +135,7 @@
         },
         // E: 纠缠之刺 (Tangle-Barbs) — lime-gold twin spiral bolt -> empowers mid-flight into larger blazing magenta spiral + vivid root rings
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .grip, .r = 0.56, .h = 0.34, .dur = 0.25, .tex = "tangle_barb", .ink = true, .toon = true, .col = .b, .col2 = .c, .pal = .teal, .pal2 = .gold, .k = 1.25, .a = 0.90, .spin = 4.6 },
                 .{ .what = .sprite, .pt = .grip, .r = 0.50, .dur = 0.24, .tex = "tangle_barb", .col = .b, .col2 = .c, .pal = .teal, .pal2 = .gold, .k = 1.25, .a = 0.90, .toon = true, .spin = 5.0 },
@@ -150,7 +153,6 @@
                 .{ .when_variant = 1, .what = .stamp, .dk = .disc, .r = 1.24, .dur = 1.65, .col = .d, .a = 0.54, .add = 0, .height = 0.05 },
                 .{ .when_variant = 1, .what = .stamp, .r = 1.28, .dur = 1.70, .tex = "tangle_ring", .col = .a, .col2 = .c, .pal = .magenta, .pal2 = .moon, .k = 1.24, .a = 0.92, .toon = true, .ramp = .mark, .spin = 2.4 },
                 .{ .when_variant = 1, .what = .shell, .at = 0.02, .shell_kind = .ring_band, .pt = .ground, .up = 0.25, .r = 1.25, .h = 0.28, .dur = 1.60, .tex = "tangle_ring", .ink = true, .toon = true, .col = .a, .col2 = .c, .pal = .magenta, .pal2 = .hot_pink, .k = 1.22, .a = 0.84, .spin = 2.6 },
-                .{ .when_variant = 1, .what = .shock, .at = 0.02, .r = 1.35, .dur = 0.22, .col = .a, .pal = .magenta, .k = 1.18, .a = 0.68 },
             },
             .on_hit = .{
                 .{ .what = .sprite, .pt = .chest, .r = 0.42, .dur = 0.15, .tex = "sho_ma_hit", .col = .c, .col2 = .b, .pal = .moon, .pal2 = .gold, .k = 1.15, .a = 0.78, .toon = true },
@@ -159,6 +161,7 @@
         },
         // R: 怒放 (Pop Blossom) — windup == 0 -> empty .release; moving green vine field -> leap sphere -> radial shockwave + slam flash
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .stamp, .r = 1.85, .dur = 0.42, .tex = "pop_blossom", .col = .b, .col2 = .c, .pal = .teal, .pal2 = .aqua, .k = 1.18, .a = 0.86, .toon = true, .ramp = .bloom, .spin = 1.4 },
                 .{ .what = .emit, .at = 0.02, .pk = .smoke, .count = 8, .speed = .{ 1.4, 3.2 }, .s0 = 0.42, .s1 = 0.72, .add = 0, .tex = "pollen_mist", .col = .b, .col2 = .a, .pal = .teal, .pal2 = .aqua, .a = 0.56, .ramp = .smoke },

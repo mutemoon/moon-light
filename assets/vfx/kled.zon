@@ -81,6 +81,7 @@
     .skills = .{
         // Q: Bear Trap on a Rope (variant 0 / latch 2) & Dismounted Pocket Pistol (variant 1)
         .{
+            .shape = .line, .alt_shape = .cone,
             .cast = .{
                 .{ .when_variant = 0, .what = .sprite, .pt = .grip, .r = 0.36, .dur = 0.18, .tex = "beartrap_jaw", .col = .c, .col2 = .a, .pal = .steel, .pal2 = .amber, .k = 1.12, .a = 0.78, .toon = true },
                 .{ .when_variant = 1, .what = .sprite, .pt = .grip, .r = 0.42, .dur = 0.14, .tex = "pocket_blast", .col = .a, .col2 = .b, .pal = .gold, .pal2 = .orange_fire, .k = 1.24, .a = 0.86, .toon = true },
@@ -102,11 +103,10 @@
                 .{ .when_variant = 2, .what = .sprite, .pt = .ground, .up = 1.0, .r = 0.65, .dur = 0.22, .tex = "beartrap_jaw", .col = .a, .col2 = .b, .pal = .gold, .pal2 = .orange_fire, .k = 1.24, .a = 0.90, .toon = true },
                 .{ .when_variant = 2, .what = .emit, .pk = .spark, .radial = true, .pt = .ground, .up = 1.0, .count = 8, .speed = .{ 2.4, 5.2 }, .s0 = 0.18, .tex = "fury_burst", .col = .a, .col2 = .b, .pal = .gold, .pal2 = .orange_fire, .k = 1.24, .a = 0.86 },
                 // Variant 0: Final yank snap-shut detonation anchored on target
-                .{ .when_variant = 0, .what = .flash, .pt = .ground, .up = 1.0, .r = 1.25, .dur = 0.20, .col = .b, .pal = .orange_fire, .k = 1.34 },
+                .{ .when_variant = 0, .what = .flash, .pt = .ground, .up = 1.0, .r = 1.25, .dur = 0.20, .col = .b, .pal = .orange_fire, .k = 1.34, .shake = 0.20 },
                 .{ .when_variant = 0, .what = .sprite, .pt = .ground, .up = 1.0, .r = 0.78, .dur = 0.24, .tex = "beartrap_jaw", .col = .b, .col2 = .a, .pal = .orange_fire, .pal2 = .gold, .k = 1.28, .a = 0.92, .toon = true },
                 .{ .when_variant = 0, .what = .emit, .at = 0.02, .pk = .spark, .radial = true, .pt = .ground, .up = 1.0, .count = 12, .speed = .{ 3.2, 6.8 }, .s0 = 0.22, .tex = "fury_burst", .col = .a, .col2 = .b, .pal = .gold, .pal2 = .orange_fire, .k = 1.28, .a = 0.90 },
                 .{ .when_variant = 0, .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .pt = .ground, .count = 6, .speed = .{ 1.4, 3.2 }, .s0 = 0.28, .s1 = 0.54, .add = 0, .tex = "dust_puff", .col = .d, .col2 = .a, .pal2 = .sand, .k = 0.92, .a = 0.70, .ramp = .smoke },
-                .{ .when_variant = 0, .what = .shock, .at = 0.02, .pt = .ground, .r = 1.35, .dur = 0.22, .col = .b, .pal = .orange_fire, .k = 1.22, .a = 0.78, .shake = 0.20 },
             },
             .on_hit = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.85, .dur = 0.16, .col = .a, .pal = .gold, .k = 1.24 },
@@ -115,6 +115,7 @@
         },
         // W: Violent Tendencies — savage amber-crimson axe frenzy cleaves (4th hit slam)
         .{
+            .shape = .self,
             .cast = .{},
             .release = .{},
             .area = .{
@@ -133,6 +134,7 @@
         },
         // E: Jousting — fiery charge lunge + soot dust wake + hollow marked target ring + E2 recast
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .emit, .pk = .smoke, .pt = .ground, .count = 8, .speed = .{ 1.4, 3.6 }, .jitter = 0.40, .s0 = 0.28, .s1 = 0.58, .add = 0, .tex = "dust_puff", .col = .d, .col2 = .a, .pal2 = .sand, .k = 0.90, .a = 0.74, .ramp = .smoke },
                 .{ .what = .emit, .pk = .spark, .pt = .chest, .count = 6, .fwd = 0.6, .speed = .{ 2.4, 5.0 }, .s0 = 0.16, .tex = "fury_burst", .col = .a, .col2 = .b, .pal = .gold, .pal2 = .orange_fire, .k = 1.22, .a = 0.84 },
@@ -152,6 +154,7 @@
         },
         // R: Chaaaaaaaarge!!! — golden-orange shield bubble + chevron speed trail + lock-on reticle -> impact smash
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .shell, .at = 0.02, .shell_kind = .ring_band, .pt = .chest, .r = 1.55, .h = 0.42, .dur = 0.36, .tex = "charge_ring", .ink = true, .toon = true, .col = .a, .col2 = .b, .pal = .gold, .pal2 = .amber, .k = 1.24, .a = 0.86, .spin = 3.0 },
                 .{ .what = .shock, .at = 0.02, .r = 1.9, .dur = 0.26, .col = .a, .pal = .gold, .k = 1.22, .a = 0.78 },

@@ -84,6 +84,7 @@
     .skills = .{
         // Q: Ice Shard — sharp cyan ice lance -> forward shatter cone of flying splinters + delicate frost web
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.45, .dur = 0.22, .tex = "frost_burst", .col = .c, .col2 = .a, .k = 1.15, .a = 0.80, .toon = true },
             },
@@ -130,6 +131,7 @@
         },
         // W: Ring of Frost — instant dark-ice obsidian center + electric-frost radial cracks & ring + dark-ice root spire cage on hit
         .{
+            .shape = .circle,
             .cast = .{},
             .release = .{},
             .area = .{
@@ -148,6 +150,7 @@
         },
         // E: Glacial Path — advancing 3-pronged dark-ice claw + smooth black frost wake + destination ground claw marker + E2 blink bursts
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.60, .dur = 0.24, .tex = "frost_burst", .col = .c, .col2 = .a, .k = 1.20, .a = 0.85, .toon = true },
             },
@@ -209,6 +212,7 @@
         },
         // R: Frozen Tomb — windup dark vortex -> self colossal black-ice obelisk (v=1) / enemy crystal cluster (v=2) + expanding cracked frost field
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .stamp, .r = 1.6, .dur = 0.25, .tex = "dark_vortex", .col = .d, .col2 = .a, .a = 0.75, .add = 0, .spin = 1.8, .toon = true },
                 .{ .what = .emit, .pk = .glow, .radial = true, .inward = true, .count = 10, .ring_r = 1.6, .speed = .{ 3.5, 5.5 }, .s0 = 0.24, .s1 = 0.08, .tex = "ice_splinter", .col = .a, .col2 = .d, .a = 0.85 },

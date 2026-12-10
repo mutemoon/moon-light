@@ -26,7 +26,7 @@ const takedown_hunted_mult: f32 = 1.40;
 const pounce_base_range: f32 = 375.0;
 const pounce_hunted_range: f32 = 700.0;
 const pounce_speed: f32 = 1100.0;
-const pounce_arc_h: f32 = 95.0;
+const pounce_arc_h: f32 = 1.15;
 const pounce_radius: f32 = 185.0;
 const pounce_refund_frac: f32 = 0.60;
 const cougar_hunted_mult: f32 = 1.30;
@@ -676,6 +676,8 @@ test "nidalee kit" {
         c.runSim(g, 0.15);
         // Pounce does not detonate before landing (allow passive HP regen during flight).
         try std.testing.expectEqual(@as(u8, 1), h.kit.dyn.u[1]);
+        const pounce_mover = g.w.get(g.player, .mover).?;
+        try std.testing.expect(pounce_mover.dash_arc_h > 0.5 and pounce_mover.dash_arc_h < 3.0);
         try std.testing.expect(ehp.hp >= hp_before_pounce);
         c.runSim(g, 0.65);
         try std.testing.expect(ehp.hp < hp_before_pounce);

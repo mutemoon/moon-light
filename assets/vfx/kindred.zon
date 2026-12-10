@@ -90,6 +90,7 @@
     .skills = .{
         // Q: Dance of Arrows — graceful vault afterimage + mid-vault bow glint + slender spirit arrows
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .afterimage, .after_count = 2, .dur = 0.22, .pal = .ice, .k = 1.10, .a = 0.55 },
             },
@@ -109,6 +110,7 @@
         },
         // W: Wolf's Frenzy — subtle violet territory border + prowling Wolf bite impacts
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.38, .dur = 0.18, .tex = "wolf_frenzy", .pal = .violet, .pal2 = .ice, .k = 1.15, .a = 0.82, .spin = 3.2, .toon = true },
             },
@@ -126,6 +128,7 @@
         },
         // E: Mounting Dread — slender cyan slow arrow -> 3-segment dread ring -> 3rd-hit Wolf pounce & maul shock
         .{
+            .shape = .single,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.34, .dur = 0.16, .tex = "spirit_pop", .pal = .ice, .pal2 = .violet, .k = 1.22, .a = 0.86, .toon = true },
             },
@@ -138,10 +141,9 @@
                 .{ .what = .stamp, .when_variant = 0, .r = 1.38, .dur = 0.32, .tex = "dread_ring", .pal = .violet, .pal2 = .ink, .k = 0.65, .a = 0.75, .add = 0.0, .toon = true },
                 .{ .what = .sprite, .when_variant = 0, .pt = .ground, .up = 1.0, .r = 0.55, .dur = 0.18, .tex = "arrow_hit", .pal = .ice, .col2 = .c, .k = 1.22, .a = 0.88, .toon = true },
                 .{ .what = .sprite, .when_variant = 2, .at = 0.10, .pt = .ground, .up = 1.0, .r = 0.42, .dur = 0.16, .tex = "spirit_pop", .pal = .ice, .col2 = .c, .k = 1.24, .a = 0.86, .toon = true },
-                .{ .what = .stamp, .when_variant = 1, .r = 1.65, .dur = 0.42, .tex = "dread_ring", .pal = .ice, .pal2 = .violet, .k = 1.22, .a = 0.82, .toon = true, .ramp = .strike },
+                .{ .what = .stamp, .when_variant = 1, .r = 1.65, .dur = 0.42, .tex = "dread_ring", .pal = .ice, .pal2 = .violet, .k = 1.22, .a = 0.82, .toon = true, .ramp = .strike, .shake = 0.22 },
                 .{ .what = .sprite, .when_variant = 1, .pt = .ground, .up = 1.05, .r = 1.45, .dur = 0.24, .tex = "wolf_lunge", .pal = .violet, .pal2 = .ice, .k = 1.32, .a = 0.94, .toon = true },
                 .{ .what = .sprite, .when_variant = 1, .pt = .ground, .up = 1.05, .r = 0.95, .dur = 0.22, .tex = "spirit_pop", .pal = .ice, .col2 = .c, .k = 1.35, .a = 0.94, .toon = true },
-                .{ .what = .shock, .when_variant = 1, .at = 0.02, .r = 2.2, .dur = 0.28, .pal = .ice, .k = 1.18, .a = 0.82, .shake = 0.22 },
                 .{ .what = .emit, .when_variant = 1, .pk = .smoke, .pt = .ground, .up = 0.95, .count = 8, .speed = .{ 1.5, 3.6 }, .s0 = 0.36, .s1 = 0.68, .tex = "wolf_smoke", .pal = .violet, .add = 0.0, .a = 0.78 },
             },
             .on_hit = .{
@@ -150,6 +152,7 @@
         },
         // R: Lamb's Respite — delicate cosmic sanctuary (violet->cyan perimeter + etched mandala) -> late inner spiral -> airy healing bloom
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .shock, .r = 4.6, .dur = 0.32, .pal = .ice, .k = 1.18, .a = 0.70 },
                 .{ .what = .halo, .pt = .ground, .up = 0.4, .r = 2.0, .dur = 0.25, .pal = .ice, .k = 1.15 },

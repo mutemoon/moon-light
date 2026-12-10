@@ -19,7 +19,7 @@ const dir3 = vfx.dir3;
 const k3 = vfx.k3;
 const m3 = vfx.m3;
 const pi = std.math.pi;
-const hue = style.hue[@intFromEnum(data.HeroKind.irelia)];
+const hue = style.hue[@backingInt(data.HeroKind.irelia)];
 const T = vfx.vt.irelia;
 const tx = vfx.tex;
 const swing_tex = tx(T, .swing, .{});
@@ -36,8 +36,8 @@ pub fn cast(v: *Vfx, g: *game.Game, c: anytype) void {
         .irelia_w => v.halo(at(p, 1.0), 1.35, k3(m3(hue, moon, 0.4), 1.4), 0.35),
         .irelia_e => v.flecks(at(p, 1.0), dir3(c.dir), 6, hue, 6.0),
         .irelia_r => {
-            v.shock(p, 3.2, 0.38, hue);
-            v.dial(p, 2.8, 0.7, moon, 1);
+            v.flash(at(p, 1.1), 1.1, hue, 0.18);
+            v.flecks(at(p, 1.0), dir3(c.dir), 10, hue, 7.0);
             v.light(at(p, 1.4), k3(hue, 2.2), 6.5, 0.35);
         },
         else => {},
@@ -48,7 +48,7 @@ pub fn release(v: *Vfx, g: *game.Game, c: anytype) void {
     _ = g;
     const p = wm(c.p);
     if (c.a.style == .irelia_r) {
-        for ([_]f32{ -0.22, 0, 0.22 }) |da| {
+        for ([_]f32{ -0.14, 0, 0.14 }) |da| {
             v.splinter(at(p, 1.0), dir3(c.dir + da), 6.5, 0.18, k3(hue, 1.5), 0.24, .cut);
             v.bolt(at(p, 1.0), dir3(c.dir + da), 22, 2.0, 0.55, tx(T, .dart, .{ .flow = 2, .erode = 0.4 }), 0.3, k3(hue, 1.2));
         }
@@ -71,22 +71,28 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
             const charge = @as(f32, @floatFromInt(k.seg)) / 100.0;
             const len = @max(d.len(), 2.4);
             const ang = if (d.len() > 0.05) d.angle() else 0;
-            v.mark(.{ .p = p.add(Vec2.fromAngle(ang).mul(len * 0.5)), .r = len * 0.5, .ry = 1.25, .dur = 0.65, .col = style.ink, .a = 0.45, .kind = .strip, .rot = ang, .add = 0 });
-            v.splinter(at(p, 1.0), dir3(ang), len, 0.20 + 0.16 * charge, k3(hue, 1.5), 0.24, .cut);
-            v.splinter(at(p, 1.05), dir3(ang), len * 0.92, 0.10 + 0.08 * charge, k3(moon, 1.4), 0.20, .cut);
-            v.arc(p, 2.4 + 1.2 * charge, ang, 1.1, 0.26, hue, 1.1 + 0.4 * charge, 0.85);
-            v.sweep(p.add(Vec2.fromAngle(ang).mul(0.6)), 2.4 + 1.2 * charge, ang, tx(T, .screen_sweep, .{}), 0.4, k3(hue, 1.05), 1.0);
-            v.stamp(p, 1.6, 1.6, ang, tx(T, .screen, .{}), 0.6, m3(hue, moon, 0.3), 0.75, -0.2);
-            v.emit(.{ .kind = .glow, .n = 6 + @as(usize, @intFromFloat(charge * 6)), .p = at(p.add(Vec2.fromAngle(ang).mul(1.4)), 1.0), .jitter = 0.4, .dir = dir3(ang), .speed = .{ 3, 7 }, .spread = 0.35, .up = 0.6, .grav = 1.5, .drag = 2.5, .life = .{ 0.5, 0.9 }, .s0 = 0.2, .col = k3(hue, 1.1), .col2 = moon, .spin = 4, .tex = tx(T, .feather, .{ .erode = 0.4 }) });
-            v.shards(p.add(Vec2.fromAngle(ang).mul(1.2)), 0.4, 6 + @as(usize, @intFromFloat(charge * 6)), style.porcelain, 5.5, 0.16);
-            v.flash(at(p.add(Vec2.fromAngle(ang).mul(1.0)), 1.0), 1.1 + 0.4 * charge, m3(moon, hue, 0.55), 0.18);
+            const fwd = Vec2.fromAngle(ang);
+            const mid = p.add(fwd.mul(len * 0.5));
+            v.mark(.{ .p = mid, .r = len * 0.5, .ry = 1.20, .dur = 0.60, .col = style.ink, .a = 0.45, .kind = .strip, .rot = ang, .add = 0 });
+            v.mark(.{ .p = mid, .r = len * 0.5, .ry = 1.20, .dur = 0.32, .col = k3(hue, 1.15), .a = 0.65 + 0.25 * charge, .kind = .strip, .rot = ang, .add = 1 });
+            v.mark(.{ .p = mid, .r = len * 0.5, .ry = 0.65, .dur = 0.28, .col = m3(hue, moon, 0.4), .a = 0.85, .kind = .trail, .rot = ang, .add = 1 });
+            v.splinter(at(p, 1.0), dir3(ang), len, 0.22 + 0.16 * charge, k3(hue, 1.5), 0.24, .cut);
+            v.splinter(at(p, 1.05), dir3(ang), len * 0.92, 0.11 + 0.08 * charge, k3(moon, 1.4), 0.20, .cut);
+            v.bolt(at(p, 1.0), dir3(ang), 24, 2.2, 0.65, tx(T, .dart, .{ .flow = 2, .erode = 0.4 }), 0.28, k3(hue, 1.2));
+            for ([_]f32{ 0.25, 0.55, 0.82 }) |frac| {
+                const sp = p.add(fwd.mul(len * frac));
+                v.emit(.{ .kind = .glow, .n = 2 + @as(usize, @intFromFloat(charge * 2)), .p = at(sp, 1.0), .jitter = 0.35, .dir = dir3(ang), .speed = .{ 3, 7 }, .spread = 0.25, .up = 0.6, .grav = 1.5, .drag = 2.5, .life = .{ 0.45, 0.85 }, .s0 = 0.2, .col = k3(hue, 1.1), .col2 = moon, .spin = 4, .tex = tx(T, .feather, .{ .erode = 0.4 }) });
+                v.shards(sp, 0.35, 2 + @as(usize, @intFromFloat(charge * 2)), style.porcelain, 5.0, 0.16);
+            }
+            v.flash(at(p.add(fwd.mul(1.0)), 1.0), 1.1 + 0.4 * charge, m3(moon, hue, 0.55), 0.18);
             v.bump(p, 0.14 + 0.12 * charge);
         },
         .irelia_e => {
             if (k.seg == 0) {
-                v.shock(p, 1.1, 0.24, hue);
-                v.stamp(p, 1.1, 1.1, v.rnd() * 6, tx(T, .mark, .{}), 1.0, hue, 0.85, 0.05);
-                v.stamp(p, 1.3, 1.3, v.rnd() * 6, tx(T, .mark_crack, .{}), 1.2, m3(hue, moon, 0.3), 0.7, 0);
+                v.splinter(at(p, 1.8), .init(0, -1, 0), 1.6, 0.10, k3(moon, 1.5), 0.16, .cut);
+                v.mark(.{ .p = p, .r = 0.85, .ry = 0.85, .dur = 0.55, .col = hue, .a = 0.85, .kind = .vital, .seed = -4.0, .add = 1 });
+                v.stamp(p, 0.9, 0.9, v.rnd() * 6, tx(T, .mark, .{}), 1.0, hue, 0.85, 0.05);
+                v.stamp(p, 1.0, 1.0, v.rnd() * 6, tx(T, .mark_crack, .{}), 1.2, m3(hue, moon, 0.3), 0.7, 0);
                 v.flash(at(p, 0.9), 0.9, m3(moon, hue, 0.55), 0.18);
                 v.emit(.{ .kind = .star, .n = 6, .p = at(p, 1.0), .jitter = 0.25, .up = 1.1, .drag = 2.5, .life = .{ 0.25, 0.45 }, .s0 = 0.14, .col = k3(hue, 1.5), .col2 = moon });
             } else if (d.len() > 0.05) {
@@ -178,8 +184,24 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         if (mt <= 0 or g.aliveUnit(md) == null) continue;
         const tp = wm(g.w.get(md, .pos).?.p);
         if (!v.visible(tp)) continue;
-        b.ring(tp, 0.95, 0.08, hue, 0.85);
-        v.part1(at(tp, 1.85), 0.24, k3(hue, 1.5));
+        b.decalX(tp, 1.42, 1.42, style.ink, 0.78, .vital, v.time * 0.4, 0, 0.055, 0, 0, -4.0);
+        b.decalX(tp, 1.36, 1.36, m3(gold, moon, 0.55), 1.0, .vital, v.time * 0.4, 0, 0.072, 1, 0, -4.0);
+        const crest_col = m3(gold, moon, 0.55);
+        const cy = (if (g.w.get(md, .hero)) |dh| anim.heroTop(dh.kind) else 1.5) + 0.46;
+        const top = at(tp, cy + 0.36);
+        const bot = at(tp, cy - 0.36);
+        const axes = [_]Vec2{ .{ .x = 0.36, .y = 0 }, .{ .x = 0, .y = 0.36 } };
+        for (axes) |ax| {
+            const p_pos = at(tp.add(ax), cy);
+            const p_neg = at(tp.sub(ax), cy);
+            v.line(b, top, p_pos, 0.036, crest_col, 0.95);
+            v.line(b, p_pos, bot, 0.036, crest_col, 0.95);
+            v.line(b, bot, p_neg, 0.036, crest_col, 0.95);
+            v.line(b, p_neg, top, 0.036, crest_col, 0.95);
+        }
+        v.line(b, at(tp, cy - 0.37), at(tp, cy + 0.37), 0.05, m3(moon, gold, 0.4), 0.98);
+        v.part1(at(tp, cy), 0.34, k3(gold, 1.7));
+        v.part1(at(tp, cy), 0.44, k3(hue, 0.9));
     }
 
     // R 千片阵 porcelain cage.
@@ -191,7 +213,8 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         for (0..8) |i| {
             const a = v.time * 0.8 + @as(f32, @floatFromInt(i)) * (pi * 0.25);
             const vp = cp.add(Vec2.fromAngle(a).mul(cr));
-            v.line(b, at(vp, 0.2), at(vp, 1.65), 0.025, moon, 0.70);
+            v.line(b, at(vp, 0.15), at(vp, 1.85), 0.048, m3(style.vfx_pal.sky, moon, 0.45), 0.92);
+            v.part1(at(vp, 1.85), 0.22, k3(style.vfx_pal.sky, 1.6));
         }
         v.motes(at(cp, 0.2), v.rate(10, dt), cr * 0.8, hue, 2.2);
     }

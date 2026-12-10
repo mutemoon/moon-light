@@ -83,6 +83,7 @@
     .skills = .{
         // Q: 碎裂之火 (Disintegrate) — blazing yellow-orange comet fireball + crimson wake + fiery engulfing chest burst on impact
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.56, .dur = 0.26, .tex = "pyro_orb", .pal = .orange_fire, .pal2 = .flame, .k = 1.18, .a = 0.88, .toon = true },
                 .{ .what = .flash, .pt = .grip, .r = 0.46, .dur = 0.18, .pal = .orange_fire, .k = 1.18, .a = 0.78 },
@@ -102,6 +103,7 @@
         },
         // W: 焚烧 (Incinerate) — quick hand cast -> 6m organic roaring golden-orange fire cone + textured charred scorch + lingering embers
         .{
+            .shape = .cone,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.46, .dur = 0.26, .tex = "pyro_orb", .pal = .orange_fire, .pal2 = .flame, .k = 1.16, .a = 0.84, .toon = true },
                 .{ .what = .flash, .pt = .grip, .r = 0.42, .dur = 0.18, .pal = .orange_fire, .k = 1.16, .a = 0.76 },
@@ -127,6 +129,7 @@
         },
         // E: 熔岩护盾 (Molten Shield) — instant cast bloom -> 3s clear-centered fiery bubble & swirling flame bands (via live_vfx) + thorns burst on attacker
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.38, .dur = 0.16, .pal = .orange_fire, .k = 1.16, .a = 0.78 },
             },
@@ -144,6 +147,7 @@
         },
         // R: 召唤：提伯斯 (Summon: Tibbers) — 0.25s cast -> 2.5m jagged fiery crater, claw arc & flame burst at cast_pos + soft Tibbers burn aura
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.56, .dur = 0.26, .tex = "pyro_orb", .pal = .orange_fire, .pal2 = .flame, .k = 1.20, .a = 0.88, .toon = true },
                 .{ .what = .flash, .pt = .grip, .r = 0.48, .dur = 0.18, .pal = .orange_fire, .k = 1.20, .a = 0.82 },

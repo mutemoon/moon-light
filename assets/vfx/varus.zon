@@ -79,6 +79,7 @@
     .skills = .{
         // Q: Piercing Arrow — bow draw flash (empty release) -> sharp piercing arrow + dark shadow wake (v0) or crimson W+Q (v1)
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.40, .dur = 0.18, .col = .a, .k = 1.16 },
                 .{ .what = .halo, .pt = .grip, .r = 0.62, .dur = 0.22, .pal = .magenta, .k = 1.14 },
@@ -104,6 +105,7 @@
         },
         // W: Blighted Quiver — crimson-rose bow ignition (empty release) + crisp chest Blight detonation
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.50, .dur = 0.22, .pal = .blood, .k = 1.28 },
                 .{ .what = .sprite, .pt = .grip, .r = 0.56, .dur = 0.26, .tex = "blight_sigil", .pal = .blood, .pal2 = .hot_pink, .k = 1.22, .a = 0.86, .toon = true },
@@ -119,6 +121,7 @@
         },
         // E: Hail of Arrows — bow raise -> slender upward magenta arrow volley -> falling arrow rain + upright stuck ground arrows + soft dark corrupted pool
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.40, .dur = 0.22, .col = .a, .k = 1.16 },
                 .{ .what = .halo, .pt = .grip, .r = 0.56, .dur = 0.22, .pal = .magenta, .k = 1.14 },
@@ -143,6 +146,7 @@
         },
         // R: Chain of Corruption — crimson surge cast -> darkin tendril bolt -> primary snare + spreading tethers (v0 primary, v1 spread; area anchored to hit target via .ground + .up)
         .{
+            .shape = .line, .variant_shapes = .{ .{ .variant = 1, .shape = .circle } },
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.68, .dur = 0.22, .pal = .blood, .k = 1.26 },
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.20, .h = 0.44, .dur = 0.26, .tex = "corrupt_chain", .ink = true, .toon = true, .pal = .hot_pink, .col2 = .b, .k = 1.16, .a = 0.86, .spin = 3.0 },
@@ -155,7 +159,6 @@
             .proj = .{ .tex = "corrupt_bolt", .mask = "blight_mask", .shell_kind = .flat_quad, .r = 1.62, .h = 0.72, .spin = 0.0, .ink = true, .toon = true, .distort = true, .pal = .hot_pink, .pal2 = .amethyst, .k = 1.32, .a = 0.98, .trail_w = 0.46, .trail_l = 3.4, .emit_pk = .smoke, .emit_tex = "blight_smoke" },
             .tether = .{ .tex = "corrupt_chain", .pal = .amethyst, .pal2 = .magenta, .pal3 = .rose, .k = 1.18, .r = 0.28, .dark_core = true, .endpoint_rings = false, .use_field_origin = true, .src_y = 0.95, .dst_y = 0.95, .extend_over_life = true, .scroll = .{ 1.4, 0.2 }, .mscale = 1.0, .ink = true, .toon = true, .distort = true },
             .area = .{
-                .{ .when_variant = 0, .what = .shock, .r = 2.0, .dur = 0.34, .col = .a, .k = 1.24, .a = 0.88 },
                 .{ .when_variant = 0, .what = .shell, .shell_kind = .ring_band, .pt = .ground, .up = 0.42, .r = 1.35, .h = 0.85, .dur = 0.28, .tex = "corrupt_snare", .ink = true, .toon = true, .pal = .hot_pink, .col2 = .b, .k = 1.20, .a = 0.78, .spin = 3.6, .ramp = .strike },
                 .{ .when_variant = 0, .what = .stamp, .r = 1.55, .dur = 2.0, .tex = "corrupt_snare", .col = .b, .col2 = .a, .k = 1.12, .a = 0.82, .toon = true, .spin = 2.2, .ramp = .mark },
                 .{ .when_variant = 0, .what = .flash, .pt = .ground, .up = 1.05, .r = 0.72, .dur = 0.18, .pal = .hot_pink, .k = 1.26 },

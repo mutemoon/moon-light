@@ -18,7 +18,7 @@ const dir3 = vfx.dir3;
 const k3 = vfx.k3;
 const m3 = vfx.m3;
 const pi = std.math.pi;
-const hue = style.hue[@intFromEnum(data.HeroKind.fiora)];
+const hue = style.hue[@backingInt(data.HeroKind.fiora)];
 const T = vfx.vt.fiora;
 const tx = vfx.tex;
 const swing_tex = tx(T, .swing, .{});
@@ -89,11 +89,12 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
             }
         },
         .fiora_vital => {
-            v.splinter(at(p, 1.05), dir3(ang), 2.4, 0.14, k3(gold, 1.6), 0.20, .cut);
+            const vang = @as(f32, @floatFromInt(k.seg & 3)) * (pi * 0.5);
+            v.splinter(at(p, 1.05), dir3(vang), 2.4, 0.14, k3(gold, 1.6), 0.20, .cut);
             v.sprite(at(p, 1.1), tx(T, .flaw_break, .{ .erode = 0.5 }), 0.6, 1.8, 0.24, k3(gold, 1.15), 1, 0.3);
             v.flash(at(p, 1.0), 1.15, gold, 0.18);
             v.emit(.{ .kind = .star, .n = 6, .p = at(p, 1.1), .jitter = 0.35, .up = 1.4, .drag = 2.5, .life = .{ 0.25, 0.5 }, .s0 = 0.16, .col = k3(gold, 1.5), .col2 = moon });
-            v.flecks(at(p, 1.0), dir3(ang), 8, hue, 6.5);
+            v.flecks(at(p, 1.0), dir3(vang), 8, hue, 6.5);
         },
         .fiora_parry => {
             if (k.seg == 0) {
@@ -105,12 +106,13 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
             v.anims.get(k.src).play(&clips.w_rip);
             const cc = k.seg >= 2;
             const len = @max(to.sub(p).len(), 6.5);
-            v.shock(p, if (cc) 3.0 else 1.8, if (cc) 0.36 else 0.25, gold);
-            v.stamp(p.add(Vec2.fromAngle(ang).mul(len * 0.5)), len * 0.5, if (cc) 0.7 else 0.5, ang, tx(T, .thrust, .{}), 0.3, k3(gold, 1.05), 1.0, 0);
+            const mid = p.add(Vec2.fromAngle(ang).mul(len * 0.5));
+            v.mark(.{ .p = mid, .r = len * 0.5, .ry = 0.85, .dur = 0.32, .col = gold, .a = 0.55, .kind = .strip, .rot = ang, .add = 1 });
+            v.stamp(mid, len * 0.5, if (cc) 0.7 else 0.5, ang, tx(T, .thrust, .{}), 0.3, k3(gold, 1.05), 1.0, 0);
             v.sprite(at(p, 1.0), tx(T, .parry_flash, .{ .erode = 0.5 }), 0.6, if (cc) 2.2 else 1.5, 0.2, k3(gold, 1.15), 1, 0.5);
             v.splinter(at(p, 1.0), dir3(ang), len, if (cc) 0.22 else 0.14, k3(gold, if (cc) 1.8 else 1.5), 0.24, .cut);
             v.splinter(at(p, 1.0), dir3(ang), len, if (cc) 0.10 else 0.06, k3(moon, 1.6), 0.20, .cut);
-            v.mark(.{ .p = p.add(Vec2.fromAngle(ang).mul(len * 0.5)), .r = len * 0.5, .ry = 0.24, .dur = 0.24, .col = gold, .a = 0.80, .kind = .trail, .rot = ang, .add = 1 });
+            v.mark(.{ .p = mid, .r = len * 0.5, .ry = 0.24, .dur = 0.24, .col = gold, .a = 0.80, .kind = .trail, .rot = ang, .add = 1 });
             if (cc) {
                 v.fissure(p, ang, len * 0.85, 0.34, 1.0, gold);
                 v.emit(.{ .kind = .star, .n = 10, .p = at(p.add(Vec2.fromAngle(ang).mul(2.5)), 1.0), .jitter = 0.6, .up = 1.5, .drag = 2, .life = .{ 0.25, 0.5 }, .s0 = 0.18, .col = k3(gold, 1.8), .col2 = moon });
@@ -135,7 +137,6 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
             v.dial(p, 5.0, 0.9, gold, 1);
             v.stamp(p, 5.0, 5.0, v.rnd() * 6, tx(T, .mend_zone, .{}), 1.4, style.ui.good, 0.7, 0.06);
             v.emit(.{ .kind = .smoke, .n = 10, .p = at(p, 0.4), .jitter = 3, .flat = true, .up = 1.0, .drag = 1.5, .life = .{ 0.7, 1.2 }, .s0 = 0.4, .s1 = 0.9, .col = k3(style.ui.good, 1.0), .alpha = 0.6, .spin = 1, .tex = tx(T, .mend_wisp, .{ .flow = 0.2 }) });
-            for (0..4) |i| v.arc(p, 4.4, @as(f32, @floatFromInt(i)) * (pi * 0.5), 0.55, 0.26, style.ui.good, 0.75, 0.8);
             v.motes(at(p, 0.3), 24, 3.2, style.ui.good, 3.0);
         },
         else => {},
@@ -181,8 +182,10 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
 
     if (gk.zone_t > 0) {
         const zp = wm(gk.zone_p);
-        b.ring(zp, 5.0, 0.12, style.ui.good, 0.65);
-        b.decalX(zp, 5.0, 5.0, hue, 0.32, .dial, v.time * 0.4, 1, 0.07, 1, 0, 2);
+        b.ring(zp, 5.04, 0.14, style.ink, 0.45);
+        b.ring(zp, 5.0, 0.16, style.ui.good, 0.85);
+        b.ring(zp, 5.15, 0.07, style.vfx_pal.sky, 0.65);
+        b.decalX(zp, 5.0, 5.0, hue, 0.36, .dial, v.time * 0.4, 1, 0.07, 1, 0, 2);
         v.motes(at(zp, 0.2), v.rate(14, dt), 3.6, style.ui.good, 2.0);
     }
 
@@ -191,25 +194,29 @@ pub fn live(v: *Vfx, b: Builder, g: *game.Game, h: *const game.comp.Hero, e: gam
         if (g.w.get(gk.r_dst, .pos)) |tp| {
             const target_p = wm(tp.p);
             if (v.visible(target_p)) {
-                b.ring(target_p, 1.38, 0.05, gold, 0.45);
+                b.ring(target_p, 5.0, 0.08, style.vfx_pal.sky, 0.32);
+                b.ring(target_p, 1.44, 0.06, m3(gold, style.vfx_pal.sky, 0.35), 0.55);
                 for (0..4) |dir_i| {
                     if ((gk.r_mask & (@as(u8, 1) << @intCast(dir_i))) == 0) continue;
                     const va = @as(f32, @floatFromInt(dir_i)) * (pi * 0.5);
-                    b.decalX(target_p, 1.38, 1.38, gold, 0.92, .arc, va, 0.48, 0.07, 1, 0, 0.6);
-                    v.part1(at(target_p.add(Vec2.fromAngle(va).mul(1.38)), 0.85), 0.22, k3(gold, 1.4));
+                    b.decalX(target_p, 1.62, 1.62, style.ink, 0.78, .vital, va, 0.68, 0.058, 0, 0, 0.0);
+                    b.decalX(target_p, 1.56, 1.56, m3(style.vfx_pal.sky, moon, 0.30), 1.0, .vital, va, 0.68, 0.076, 1, 0, 0.0);
+                    v.part1(at(target_p.add(Vec2.fromAngle(va).mul(1.50)), 0.65), 0.34, k3(style.vfx_pal.sky, 1.8));
                 }
             }
         }
     }
 
-    // Passive vital arc around locked target (skip if R already displays 4 vitals on same target).
+    // Passive vital chevron around locked target (skip if R already displays 4 vitals on same target).
     if (!gk.vital_dst.isNone() and gk.vital_t > 0 and !(gk.r_t > 0 and gk.r_dst.eql(gk.vital_dst))) {
         if (g.w.get(gk.vital_dst, .pos)) |tp| {
             const target_p = wm(tp.p);
             if (v.visible(target_p)) {
                 const va = @as(f32, @floatFromInt(gk.vital_dir)) * (pi * 0.5);
-                b.decalX(target_p, 1.25, 1.25, gold, 0.85, .arc, va, 0.55, 0.07, 1, 0, 0.5);
-                v.part1(at(target_p.add(Vec2.fromAngle(va).mul(1.25)), 0.85), 0.20, k3(gold, 1.3));
+                const pulse = 0.5 + 0.5 * @sin(v.time * 7.0);
+                b.decalX(target_p, 1.46, 1.46, style.ink, 0.78, .vital, va, 0.72, 0.055, 0, 0, 1.0);
+                b.decalX(target_p, 1.42, 1.42, m3(gold, style.vfx_pal.orange_fire, 0.45), 0.98, .vital, va, 0.72, 0.072, 1, 0, 1.0);
+                v.part1(at(target_p.add(Vec2.fromAngle(va).mul(1.36)), 0.55), 0.30 + 0.06 * pulse, k3(gold, 1.7));
             }
         }
     }

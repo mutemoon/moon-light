@@ -101,7 +101,7 @@ const flag_count = std.enums.values(Flag).len;
 const Casting = struct { slot: u2, t: u8, at: Pos };
 /// 隙's kit: 落灰 always, the drawn trunks and perch only while a run or vault is on.
 const Ash = struct { stacks: u8 = 0, phase: kits.ash.Phase = .none, n: u3 = 0, seg: u2 = 0, t: u7 = 0, flying: bool = false, pts: [4]Pos = @splat(.{}), aim: Pos = .{}, normal: u9 = 0 };
-const Aatrox = struct { passive_cd: u8 = 0, q_stage: u2 = 0, q_win: u6 = 0, tether_t: u5 = 0, tether_p: Pos = .{}, ult_t: u8 = 0 };
+const Aatrox = struct { passive_cd: u8 = 0, q_stage: u2 = 0, q_win: u6 = 0, tether_t: u5 = 0, tether_p: Pos = .{}, tether_dir: u9 = 0, ult_t: u8 = 0 };
 const KitExt = union(enum) {
     riven: struct { stacks: u2 = 0, q_stage: u2 = 0, ult_t: u8 = 0, r2_used: bool = false },
     fiora: struct { vital_dst: NetId = .{}, vital_dir: u2 = 0, parry_t: u5 = 0, e_hits: u2 = 0, r_dst: NetId = .{}, r_mask: u4 = 0, zone_p: Pos = .{}, zone_t: u7 = 0 },
@@ -320,6 +320,7 @@ pub const Tracker = struct {
                     .q_win = q(u6, 8, pk.q_win),
                     .tether_t = q(u5, 16, pk.tether_t),
                     .tether_p = .of(pk.tether_p),
+                    .tether_dir = qang(pk.tether_dir),
                     .ult_t = q(u8, 16, pk.ult_t),
                 };
             }
@@ -774,6 +775,7 @@ pub const Mirror = struct {
                         h.kit.aatrox.q_win = uq(py.q_win, 8);
                         h.kit.aatrox.tether_t = uq(py.tether_t, 16);
                         h.kit.aatrox.tether_p = py.tether_p.vec();
+                        h.kit.aatrox.tether_dir = uang(py.tether_dir);
                         h.kit.aatrox.ult_t = uq(py.ult_t, 16);
                         h.kit.aatrox.ult_ms_t = h.kit.aatrox.ult_t;
                     }

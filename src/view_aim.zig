@@ -68,15 +68,20 @@ fn drawSpecial(
         .aatrox_q => {
             const stage: u8 = if (hero_opt) |h| (if (h.kind == .aatrox) h.kit.aatrox.q_stage else 0) else 0;
             if (stage == 0) {
-                b.decalX(p.add(dir.mul(3.125)), 3.125, 0.90, col, 0.42, .strip, ang, 0, 0.06, 0, 0, 0);
-                b.decalX(p.add(dir.mul(5.25)), 1.00, 0.90, style.gold, 0.55, .strip, ang, 0, 0.06, 1, 0, 0);
+                const ctr = p.add(dir.mul(3.125));
+                b.decalX(ctr, 3.28, 1.02, style.ink, 0.42, .trapezoid, ang, 1.0, 0.05, 0, 0, 0.36);
+                b.decalX(ctr, 3.28, 1.02, col, 0.50, .trapezoid, ang, 1.0, 0.06, 0, 0, 0.36);
+                b.decalX(ctr, 3.28, 1.02, style.gold, 0.65, .trapezoid, ang, 1.0, 0.07, 1, 0, -0.36);
             } else if (stage == 1) {
-                b.decalX(p.add(dir.mul(0.20)), 4.80, 4.80, col, 0.42, .cone, ang, 0.52, 0.06, 0, 0, 0);
-                b.decalX(p.add(dir.mul(4.10)), 0.85, 2.40, style.gold, 0.55, .strip, ang, 0, 0.06, 1, 0, 0);
+                const ctr = p.add(dir.mul(2.60));
+                b.decalX(ctr, 2.52, 2.95, style.ink, 0.42, .trapezoid, ang, 0.385, 0.05, 0, 0, 0.333);
+                b.decalX(ctr, 2.52, 2.95, col, 0.50, .trapezoid, ang, 0.385, 0.06, 0, 0, 0.333);
+                b.decalX(ctr, 2.52, 2.95, style.gold, 0.65, .trapezoid, ang, 0.385, 0.07, 1, 0, -0.333);
             } else {
-                const c = p.add(dir.mul(2.0));
-                b.ring(c, 3.0, 0.10, col, 0.55);
-                b.ring(c, 1.4, 0.08, style.gold, 0.70);
+                const ctr = p.add(dir.mul(2.0));
+                b.decalX(ctr, 3.41, 3.41, style.ink, 0.44, .darkin_ring, ang, 0.467, 0.05, 0, 0, 4.0);
+                b.decalX(ctr, 3.41, 3.41, col, 0.52, .darkin_ring, ang, 0.467, 0.06, 0, 0, 4.0);
+                b.decalX(ctr, 3.41, 3.41, style.gold, 0.65, .darkin_ring, ang, 0.467, 0.07, 1, 0, -4.0);
             }
         },
         .aatrox_e, .riven_e => {
@@ -118,16 +123,21 @@ fn drawSpecial(
             };
         },
         .camille_w => {
-            b.decalX(p, range, range, col, 0.42, .cone, ang, a.radius, 0.06, 0, 0, 0);
-            b.decalX(p, data.camille.w_inner_r * to_m, data.camille.w_inner_r * to_m, col, 0.25, .cone, ang, a.radius, 0.06, 0, 0, 0);
+            const ratio = data.camille.w_inner_r / a.range;
+            b.decalX(p, range, range, style.slate, 0.22, .cone, ang, a.radius, 0.05, 0, 0, 0);
+            b.decalX(p, range, range, style.ink, 0.44, .arc_band, ang, a.radius, 0.055, 0, 0, ratio);
+            b.decalX(p, range, range, accent, 0.68, .arc_band, ang, a.radius, 0.065, 1, 0, ratio);
         },
         .camille_e => {
             b.ring(p, range, 0.09, col, 0.45);
             b.decalX(p.add(dir.mul(range * 0.5)), range * 0.5, radius, col, 0.38, .strip, ang, 0, 0.06, 0, 0, 0);
         },
         .darius_q => {
-            b.ring(p, radius, 0.10, col, 0.55);
-            b.ring(p, data.darius.q_inner_r * to_m, 0.08, style.gold, 0.45);
+            const inner_r = data.darius.q_inner_r * to_m;
+            const ratio = data.darius.q_inner_r / a.radius;
+            b.decalX(p, radius, radius, style.ink, 0.42, .arc_band, 0, pi, 0.05, 0, 0, ratio);
+            b.decalX(p, radius, radius, accent, 0.65, .arc_band, 0, pi, 0.064, 1, 0, ratio);
+            b.ring(p, inner_r, 0.07, style.slate, 0.48);
         },
         .darius_e => b.decalX(p, range, range, col, 0.45, .cone, ang, a.radius, 0.06, 0, 0, 0),
         .mordekaiser_q, .mordekaiser_e => b.decalX(p.add(dir.mul(range * 0.5)), range * 0.5, radius * 0.5, col, 0.42, .strip, ang, 0, 0.06, 0, 0, 0),
@@ -157,8 +167,10 @@ fn drawSpecial(
             b.decalX(p.add(dir.mul(l * 0.5)), l * 0.5, w, col, 0.45, .strip, ang, 0, 0.06, 0, 0, 0);
         },
         .arc_slash, .cleave => {
-            if (range > radius * 1.1 and range > 0.5) {
-                b.decalX(p, range, range, col, 0.42, .cone, ang, @min(@max(radius, 0.45), 1.3), 0.06, 0, 0, 0);
+            if (a.radius > 0.05 and a.radius < pi and range > 0.5) {
+                b.decalX(p, range, range, col, 0.42, .cone, ang, a.radius, 0.06, 0, 0, 0);
+            } else if (range > radius * 1.1 and range > 0.5) {
+                b.decalX(p.add(dir.mul(range * 0.5)), range * 0.5, @max(radius, 0.55), col, 0.42, .strip, ang, 0, 0.06, 0, 0, 0);
             } else {
                 const r = @max(radius, 2.2);
                 b.ring(p, r, 0.10, col, 0.55);

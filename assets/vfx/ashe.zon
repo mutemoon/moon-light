@@ -67,6 +67,7 @@
     .skills = .{
         // Q: 射手的专注 (Ranger's Focus, windup = 0) — luminous ice aura & bow empowerment -> 5-arrow frost flurry; leave .release empty
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 0.72, .h = 2.05, .dur = 0.36, .tex = "frost_veil", .col = .a, .col2 = .c, .k = 1.15, .a = 0.52, .rim = 0.0, .spin = 0.4, .s0 = 0.82 },
                 .{ .what = .sprite, .pt = .grip, .r = 0.55, .s0 = 0.32, .s1 = 0.78, .dur = 0.26, .tex = "focus_crest", .col = .c, .col2 = .a, .k = 1.18, .a = 0.82, .ramp = .bloom },
@@ -91,6 +92,7 @@
         },
         // W: 万箭齐发 (Volley) — 0.25s bow draw glint -> simultaneous crisp wide fan of barbed ice arrows
         .{
+            .shape = .cone,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.36, .s0 = 0.22, .s1 = 0.48, .dur = 0.24, .tex = "ice_hit", .col = .c, .col2 = .a, .k = 1.10, .a = 0.68, .ramp = .bloom },
             },
@@ -107,6 +109,7 @@
         },
         // E: 鹰击长空 (Hawkshot) — bow glint -> soaring icy hawk spirit -> luminous flare & soft descending sky rays
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.34, .dur = 0.22, .tex = "ice_hit", .col = .c, .col2 = .a, .k = 1.10, .a = 0.68 },
             },
@@ -127,6 +130,7 @@
         },
         // R: 魔法水晶箭 (Enchanted Crystal Arrow) — crisp bow burst -> giant faceted crystal arrow + mist wake -> frost-mist impact cloud
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.42, .s0 = 0.26, .s1 = 0.58, .dur = 0.24, .tex = "ice_hit", .col = .c, .col2 = .a, .k = 1.14, .a = 0.72, .ramp = .bloom },
                 .{ .what = .light, .pt = .grip, .r = 4.0, .dur = 0.24, .col = .a, .k = 1.12 },
@@ -139,10 +143,9 @@
             },
             .proj = .{ .tex = "crystal_lance", .shell_kind = .flat_quad, .r = 2.05, .h = 1.05, .spin = 0, .ink = false, .toon = false, .distort = false, .col = .c, .col2 = .a, .k = 1.22, .a = 0.96, .trail_strip = true, .trail_w = 0.42, .trail_l = 3.2, .emit_pk = .smoke, .emit_tex = "frost_mist" },
             .area = .{
-                .{ .what = .flash, .pt = .ground, .up = 0.95, .r = 1.85, .dur = 0.22, .col = .c, .k = 1.24, .a = 0.88 },
+                .{ .what = .flash, .pt = .ground, .up = 0.95, .r = 1.85, .dur = 0.22, .col = .c, .k = 1.24, .a = 0.88, .shake = 0.30 },
                 .{ .what = .sprite, .pt = .ground, .up = 0.95, .r = 1.75, .s0 = 0.55, .s1 = 1.35, .dur = 0.26, .tex = "ice_hit", .col = .c, .col2 = .a, .k = 1.20, .a = 0.86, .ramp = .bloom },
                 .{ .what = .stamp, .at = 0.01, .r = 0.25, .r_mul = 0.42, .dur = 0.65, .tex = "crystal_shatter", .col = .a, .col2 = .c, .k = 1.02, .a = 0.22, .ramp = .mark },
-                .{ .what = .shock, .at = 0.02, .r = 0.45, .r_mul = 0.72, .dur = 0.32, .col = .c, .k = 1.08, .a = 0.44, .shake = 0.30 },
                 .{ .what = .emit, .at = 0.02, .pk = .sliver, .radial = true, .count = 16, .r = 0.75, .speed = .{ 3.4, 7.6 }, .up_vel = 2.0, .grav = 4.2, .jitter = 0.35, .s0 = 0.17, .s1 = 0.05, .tex = "ice_shard", .col = .c, .col2 = .a, .k = 1.15, .a = 0.85 },
                 .{ .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .count = 24, .r = 1.8, .speed = .{ 1.5, 4.0 }, .up_vel = 0.85, .s0 = 0.60, .s1 = 1.25, .life = .{ 0.48, 0.95 }, .add = 1, .tex = "frost_mist", .col = .a, .col2 = .c, .k = 0.98, .a = 0.54, .ramp = .smoke },
                 .{ .what = .light, .pt = .ground, .up = 1.1, .r = 7.5, .dur = 0.60, .col = .a, .k = 1.16 },

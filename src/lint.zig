@@ -53,6 +53,30 @@ fn check(gpa: std.mem.Allocator, io: std.Io, path: []const u8, max_lines: usize,
     if (n > max_lines) fail(path, n, "{d} lines, budget {d}: split it", .{ n, max_lines });
 }
 
+fn checkRecipesArea(gpa: std.mem.Allocator, io: std.Io) !void {
+    const src = try std.Io.Dir.cwd().readFileAlloc(io, "src/recipes.zig", gpa, .unlimited);
+    defer gpa.free(src);
+    const area_start = std.mem.indexOf(u8, src, ".area =>") orelse {
+        fail("src/recipes.zig", 1, "missing .area dispatch", .{});
+        return;
+    };
+    const area_end = std.mem.indexOfPos(u8, src, area_start, ".shot =>") orelse src.len;
+    const area_blk = src[area_start..area_end];
+    for (0..data.core_hero_count) |idx| {
+        var pat_buf: [16]u8 = undefined;
+        const pat = try std.fmt.bufPrint(&pat_buf, "{d} =>", .{idx});
+        if (std.mem.indexOf(u8, area_blk, pat) == null) {
+            fail("src/recipes.zig", 1, ".area missing explicit dispatch for core hero {d}", .{idx});
+        }
+    }
+    if (std.mem.indexOf(u8, area_blk, "else =>")) |ep| {
+        const else_blk = area_blk[ep..];
+        if (std.mem.indexOf(u8, else_blk, "v.shock(") != null and std.mem.indexOf(u8, else_blk, "a.a.kind == .nova") == null) {
+            fail("src/recipes.zig", 1, ".area else fallback emits blind v.shock without .nova/.zone guard", .{});
+        }
+    }
+}
+
 pub fn main(init: std.process.Init) !void {
     const gpa = init.gpa;
     const io = init.io;
@@ -60,6 +84,7 @@ pub fn main(init: std.process.Init) !void {
     for ([_][]const u8{ "src/sculpt/anatomy.zig", "src/sculpt/props.zig", "src/sculpt/flora.zig", "src/sculpt/foliage.zig", "src/sculpt/stone.zig", "src/sculpt/wild.zig", "src/sculpt/warden.zig", "src/sculpt/ash.zig", "src/sculpt/terrain.zig" }) |p| try check(gpa, io, p, 500, false, false);
     for ([_][]const u8{ "shaders/skin.frag", "shaders/ground.frag", "shaders/paint.glsl", "shaders/ui.frag", "shaders/decal.frag", "shaders/icons.glsl", "shaders/lit.glsl" }) |p| try check(gpa, io, p, 300, false, true);
     for ([_]struct { []const u8, usize }{ .{ "AGENTS.md", 125 }, .{ "docs/art.md", 100 }, .{ "docs/heroes.md", 120 }, .{ "docs/standard.md", 80 }, .{ "docs/arch.md", 70 }, .{ "docs/sim-layers.md", 50 }, .{ "docs/workflow.md", 90 }, .{ "docs/backlog.md", 80 }, .{ "docs/net-arch.md", 190 }, .{ "docs/web.md", 90 }, .{ "docs/rl.md", 80 } }) |d| try check(gpa, io, d[0], d[1], false, false);
+    try checkRecipesArea(gpa, io);
 
     // Every hero has a spec sheet, and no two heroes share a hue.
     const heroes = try std.Io.Dir.cwd().readFileAlloc(io, "docs/heroes.md", gpa, .unlimited);

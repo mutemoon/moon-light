@@ -105,7 +105,6 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
             v.stamp(to, 1.6, 1.6, v.rnd() * 6, tx(T, .grove, .{}), 1.4, m3(moon, hue, 0.7), 0.6, 0.08);
             v.motes(at(to, 0.1), 14, 0.5, moon, 3.0);
             v.flash(at(to, 1.4), 1.1, moon, 0.18);
-            v.ripple(to, 1.3, 0.35, moon, 1);
         },
         .perch => { // crouch: light gathers into the soles
             const d = to.sub(p).norm();
@@ -134,8 +133,6 @@ pub fn kit(v: *Vfx, g: *game.Game, k: anytype) void {
             v.light(at(to, 1.2), k3(hue, 1.6 + seg), 5 + 2 * seg, 0.25);
             crumble(v, p);
             if (k.seg >= 2) {
-                v.arc(to, 2.0, dir.angle(), 1.1, 0.32, moon, 1.2, 0.8);
-                v.shock(to, 2.4, 0.3, hue);
                 v.bump(to, 0.35);
             } else v.bump(to, 0.10);
         },

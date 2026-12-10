@@ -131,7 +131,7 @@ pub fn describe(comptime T: type) []const u8 {
 /// Changes whenever the wire layout changes; peers exchange it before anything else.
 pub fn fingerprint(comptime T: type) u64 {
     return comptime blk: {
-        @setEvalBranchQuota(200000);
+        @setEvalBranchQuota(500000);
         break :blk std.hash.Fnv1a_64.hash(describe(T));
     };
 }
