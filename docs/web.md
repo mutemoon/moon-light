@@ -22,7 +22,7 @@
 ## 分工
 官网只有首页、账号、排行、战绩。好友、开房、排队、进对局都在客户端大厅（`src/lobby.zig`）。
 空座就是空座：房主手动加机器人，开局时空座以位图写进票据。投降规则见 `src/sim/surrender.zig`。
-客户端用 `--control 网址` 或构建参数 `-Dcontrol=网址` 指定控制面；默认连正式服，`-Dcontrol=` 置空则无大厅。会话存在 `~/.moon-moba-session`（仅本人可读）。
+客户端用 `--control 网址` 或构建参数 `-Dcontrol=网址` 指定控制面；默认连正式服，`-Dcontrol=` 置空则无大厅。会话存在 `~/.moon-light-session`（仅本人可读）。
 
 ## 控制面结构
 | 对象 | 职责 |

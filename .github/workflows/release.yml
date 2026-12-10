@@ -71,8 +71,8 @@ jobs:
         with:
           name: client-windows
           path: |
-            zig-out/moon-moba-windows.zip
-            zig-out/moon-moba
+            zig-out/moon-light-windows.zip
+            zig-out/moon-light
 
   macos:
     if: ${{ !inputs.deploy_server_only }}
@@ -119,7 +119,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: client-ios
-          path: zig-out/moon-moba-ios.ipa
+          path: zig-out/moon-light-ios.ipa
 
   publish:
     needs: [windows, macos, ios]
@@ -173,7 +173,7 @@ jobs:
           if [ -n "$RELEASE_KEY" ]; then
             printf '%s' "$RELEASE_KEY" > /tmp/release.key
             zig build release -- pack dl/client-macos/月境.app macos-aarch64 "$build" /tmp/release.key "$out"
-            zig build release -- pack dl/client-windows/moon-moba windows-x86_64 "$build" /tmp/release.key "$out"
+            zig build release -- pack dl/client-windows/moon-light windows-x86_64 "$build" /tmp/release.key "$out"
             rm -f /tmp/release.key
             $ssh_opt "$host" 'mkdir -p /var/www/moba/update/f /var/www/moba/download && ls -1 /var/www/moba/update/f' | sort > /tmp/remote-f.txt
             find "$out/f" -maxdepth 1 -type f -printf '%f\n' | sort > /tmp/local-f.txt
@@ -187,11 +187,11 @@ jobs:
             echo "::warning::RELEASE_KEY secret is not set; skipping signed auto-update manifests"
           fi
 
-          upload dl/client-macos/月境.zip /var/www/moba/download/moon-moba-mac.zip.new &
+          upload dl/client-macos/月境.zip /var/www/moba/download/moon-light-mac.zip.new &
           p1=$!
-          upload dl/client-windows/moon-moba-windows.zip /var/www/moba/download/moon-moba-windows.zip.new &
+          upload dl/client-windows/moon-light-windows.zip /var/www/moba/download/moon-light-windows.zip.new &
           p2=$!
-          upload dl/client-ios/moon-moba-ios.ipa /var/www/moba/download/moon-moba-ios.ipa.new &
+          upload dl/client-ios/moon-light-ios.ipa /var/www/moba/download/moon-light-ios.ipa.new &
           p3=$!
           fail=0
           wait $p1 || fail=1
@@ -200,9 +200,9 @@ jobs:
           [ "$fail" -eq 0 ]
 
           $ssh_opt "$host" 'set -eu; cd /var/www/moba
-            mv download/moon-moba-mac.zip.new download/moon-moba-mac.zip
-            mv download/moon-moba-windows.zip.new download/moon-moba-windows.zip
-            mv download/moon-moba-ios.ipa.new download/moon-moba-ios.ipa
+            mv download/moon-light-mac.zip.new download/moon-light-mac.zip
+            mv download/moon-light-windows.zip.new download/moon-light-windows.zip
+            mv download/moon-light-ios.ipa.new download/moon-light-ios.ipa
             if [ -f macos-aarch64.json ]; then
               mv macos-aarch64.json macos-aarch64.json.sig windows-x86_64.json windows-x86_64.json.sig update/
             fi

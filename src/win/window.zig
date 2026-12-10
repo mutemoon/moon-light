@@ -113,12 +113,12 @@ fn win() ?*c.GLFWwindow {
     return @ptrCast(hwnd);
 }
 
-/// There is no console: keep stderr (panics, Vulkan errors) in %TEMP%\moon-moba.log unless it is redirected.
+/// There is no console: keep stderr (panics, Vulkan errors) in %TEMP%\moon-light.log unless it is redirected.
 pub fn keepLog() void {
     const stderr: u32 = @bitCast(@as(i32, -12));
     if (GetStdHandle(stderr)) |h| if (@intFromPtr(h) != std.math.maxInt(usize)) return;
     var path: [300]u16 = undefined;
-    const name = W("moon-moba.log");
+    const name = W("moon-light.log");
     const n = GetTempPathW(path.len - name.len - 1, &path);
     if (n == 0 or n > path.len - name.len - 1) return;
     @memcpy(path[n..][0..name.len], name);
@@ -272,7 +272,7 @@ export fn glfwCreateWindow(w: c_int, h: c_int, title: [*:0]const u8, _: ?*anyopa
     const instance = GetModuleHandleW(null);
     default_cursor = LoadCursorW(null, 32512);
     active_cursor = default_cursor;
-    const cls: WndClass = .{ .style = 0x3, .proc = proc, .instance = instance, .cursor = default_cursor, .name = W("moon-moba") };
+    const cls: WndClass = .{ .style = 0x3, .proc = proc, .instance = instance, .cursor = default_cursor, .name = W("moon-light") };
     if (RegisterClassExW(&cls) == 0) return null;
     var name: [64:0]u16 = undefined;
     const n = std.unicode.utf8ToUtf16Le(&name, std.mem.span(title)) catch 0;
@@ -282,7 +282,7 @@ export fn glfwCreateWindow(w: c_int, h: c_int, title: [*:0]const u8, _: ?*anyopa
     var r: Rect = .{ .r = @divTrunc(w * dpi, 96), .b = @divTrunc(h * dpi, 96) };
     _ = AdjustWindowRectExForDpi(&r, style, 0, 0, @intCast(dpi));
     const def: i32 = std.math.minInt(i32);
-    hwnd = CreateWindowExW(0, W("moon-moba"), &name, style, def, def, r.r - r.l, r.b - r.t, null, null, instance, null) orelse return null;
+    hwnd = CreateWindowExW(0, W("moon-light"), &name, style, def, def, r.r - r.l, r.b - r.t, null, null, instance, null) orelse return null;
     // A Chinese input method would swallow Q W E R.
     ime = ImmAssociateContext(hwnd.?, null);
     if (visible) _ = ShowWindow(hwnd.?, 5);

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Self-contained unsigned iOS .ipa for Sideloadly / AltStore: zig-out/moon-moba-ios.ipa
+# Self-contained unsigned iOS .ipa for Sideloadly / AltStore: zig-out/moon-light-ios.ipa
 # Sculpts meshes on first launch (-Dforge=true) so the IPA stays ~10-15MB.
 set -eu
 cd "$(dirname "$0")/.."
@@ -26,18 +26,18 @@ fi
 (
   cd ios
   xcodegen generate
-  xcodebuild -project MoonMoba.xcodeproj -scheme MoonMoba -sdk iphoneos -configuration Release \
+  xcodebuild -project MoonLight.xcodeproj -scheme MoonLight -sdk iphoneos -configuration Release \
     -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
     'OTHER_LDFLAGS=$(inherited) -lcompiler_rt' build
 )
 
-# 5. Package MoonMoba.app + sounds.bin into Payload -> moon-moba-ios.ipa.
-rm -rf zig-out/Payload zig-out/moon-moba-ios.ipa
+# 5. Package MoonLight.app + sounds.bin into Payload -> moon-light-ios.ipa.
+rm -rf zig-out/Payload zig-out/moon-light-ios.ipa
 mkdir -p zig-out/Payload
-cp -R ios/build/Build/Products/Release-iphoneos/MoonMoba.app zig-out/Payload/MoonMoba.app
-cp zig-out/sounds.bin zig-out/Payload/MoonMoba.app/
-mkdir -p zig-out/Payload/MoonMoba.app/assets
-cp -R assets/vfx zig-out/Payload/MoonMoba.app/assets/vfx
-(cd zig-out && zip -q -r moon-moba-ios.ipa Payload)
+cp -R ios/build/Build/Products/Release-iphoneos/MoonLight.app zig-out/Payload/MoonLight.app
+cp zig-out/sounds.bin zig-out/Payload/MoonLight.app/
+mkdir -p zig-out/Payload/MoonLight.app/assets
+cp -R assets/vfx zig-out/Payload/MoonLight.app/assets/vfx
+(cd zig-out && zip -q -r moon-light-ios.ipa Payload)
 rm -rf zig-out/Payload
-echo "zig-out/moon-moba-ios.ipa"
+echo "zig-out/moon-light-ios.ipa"

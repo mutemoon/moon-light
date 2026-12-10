@@ -21,7 +21,7 @@ zig build client -Dtarget=aarch64-ios -Doptimize=ReleaseFast
 # 3. 生成 Xcode 工程并打开
 cd ios
 xcodegen generate
-open MoonMoba.xcodeproj
+open MoonLight.xcodeproj
 ```
 
 ## 性能优化说明

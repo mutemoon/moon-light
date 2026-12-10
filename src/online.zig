@@ -355,7 +355,7 @@ pub const Online = struct {
         o.saveToken();
     }
 
-    const token_file = ".moon-moba-session";
+    const token_file = ".moon-light-session";
     fn loadToken(o: *Online) void {
         const path = o.home orelse return;
         var dir = std.Io.Dir.cwd().openDir(o.io, path, .{}) catch return;

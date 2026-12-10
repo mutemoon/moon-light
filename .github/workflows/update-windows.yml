@@ -27,17 +27,17 @@ jobs:
           Expand-Archive old.zip -DestinationPath .
           $dir = Get-ChildItem "C:\Program Files\Google\Chrome\Application", "C:\Program Files (x86)\Microsoft\Edge\Application" -Recurse -Filter vk_swiftshader_icd.json -ErrorAction SilentlyContinue | Select-Object -First 1 | ForEach-Object DirectoryName
           if (-not $dir) { throw "no software Vulkan driver on this runner" }
-          Copy-Item "$dir\vulkan-1.dll" moon-moba
+          Copy-Item "$dir\vulkan-1.dll" moon-light
           New-Item -Force "HKLM:\SOFTWARE\Khronos\Vulkan\Drivers" | Out-Null
           New-ItemProperty -Force "HKLM:\SOFTWARE\Khronos\Vulkan\Drivers" -Name "$dir\vk_swiftshader_icd.json" -Value 0 -PropertyType DWord | Out-Null
-          Get-ChildItem moon-moba
+          Get-ChildItem moon-light
       - name: Probe
         if: inputs.probe != ''
         env:
           PROBE: ${{ inputs.probe }}
         run: |
           curl.exe -fsSL --retry 3 -o net.exe $env:PROBE
-          Copy-Item -Recurse moon-moba probe
+          Copy-Item -Recurse moon-light probe
           & .\net.exe update probe https://117.72.214.5/moba/update 6528cecb71f7c11d8dbd79940172e51dc68513b0d477c282797d7e3efd42375e 1 windows-x86_64
           exit 0
       - name: Start it and wait for the new build
@@ -45,31 +45,31 @@ jobs:
           $env:MOON_QUIET = "1"
           $list = curl.exe -fsSL --retry 3 https://117.72.214.5/moba/update/windows-x86_64.json | ConvertFrom-Json
           $want = ($list.files | Where-Object path -eq "moba.exe").sha256
-          $have = (Get-FileHash moon-moba\moba.exe -Algorithm SHA256).Hash.ToLower()
+          $have = (Get-FileHash moon-light\moba.exe -Algorithm SHA256).Hash.ToLower()
           if ($want -eq $have) { throw "the old package is already the newest" }
-          $p = Start-Process moon-moba\moba.exe -PassThru -WorkingDirectory moon-moba -RedirectStandardError old.log
+          $p = Start-Process moon-light\moba.exe -PassThru -WorkingDirectory moon-light -RedirectStandardError old.log
           $null = $p.Handle
           $done = $false
           foreach ($i in 1..50) {
             Start-Sleep 3
-            $now = (Get-FileHash moon-moba\moba.exe -Algorithm SHA256 -ErrorAction SilentlyContinue).Hash
+            $now = (Get-FileHash moon-light\moba.exe -Algorithm SHA256 -ErrorAction SilentlyContinue).Hash
             if ($now -and $now.ToLower() -eq $want) { $done = $true; break }
             if ($p.HasExited) { Start-Sleep 5; break }
           }
           Get-Content old.log -ErrorAction SilentlyContinue
-          Get-Content $env:TEMP\moon-moba.log -ErrorAction SilentlyContinue
-          Get-ChildItem -Force moon-moba | Format-Table Name, Length
+          Get-Content $env:TEMP\moon-light.log -ErrorAction SilentlyContinue
+          Get-ChildItem -Force moon-light | Format-Table Name, Length
           "exited: $($p.HasExited)"
-          if (-not $done) { $done = (Get-FileHash moon-moba\moba.exe -Algorithm SHA256).Hash.ToLower() -eq $want }
+          if (-not $done) { $done = (Get-FileHash moon-light\moba.exe -Algorithm SHA256).Hash.ToLower() -eq $want }
           if (-not $done) { throw "still the old build" }
           Start-Sleep 25
           $new = Get-Process moba -ErrorAction SilentlyContinue | Where-Object Id -ne $p.Id
-          if (-not $new) { Get-Content $env:TEMP\moon-moba.log -ErrorAction SilentlyContinue; throw "updated but not restarted" }
+          if (-not $new) { Get-Content $env:TEMP\moon-light.log -ErrorAction SilentlyContinue; throw "updated but not restarted" }
           if (-not $p.HasExited) { throw "the old process is still running" }
           $new | Stop-Process
           foreach ($f in $list.files) {
-            $h = (Get-FileHash ("moon-moba\" + $f.path) -Algorithm SHA256).Hash.ToLower()
+            $h = (Get-FileHash ("moon-light\" + $f.path) -Algorithm SHA256).Hash.ToLower()
             if ($h -ne $f.sha256) { throw "$($f.path) differs" }
           }
-          if (Test-Path moon-moba\.update) { throw "staging folder left" }
+          if (Test-Path moon-light\.update) { throw "staging folder left" }
           "updated to build $($list.build)"

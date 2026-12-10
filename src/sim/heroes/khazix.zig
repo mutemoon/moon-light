@@ -1,4 +1,4 @@
-//! Clean-room implementation of Kha'Zix (the Voidreaver) for moon-moba-zig.
+//! Clean-room implementation of Kha'Zix (the Voidreaver) for moon-light-zig.
 const c = @import("common.zig");
 const data = c.data;
 const comp = c.comp;

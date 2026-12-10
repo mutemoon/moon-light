@@ -1,4 +1,4 @@
-//! Clean-room implementation of LeBlanc (the Deceiver) for moon-moba-zig.
+//! Clean-room implementation of LeBlanc (the Deceiver) for moon-light-zig.
 const c = @import("common.zig");
 const data = c.data;
 const comp = c.comp;

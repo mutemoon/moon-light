@@ -40,7 +40,7 @@ pub fn initDevice(r: *Renderer, validate: bool) !void {
         ne += 1;
     }
     const layers = [_][*c]const u8{"VK_LAYER_KHRONOS_validation"};
-    const app: c.VkApplicationInfo = .{ .sType = c.VK_STRUCTURE_TYPE_APPLICATION_INFO, .pApplicationName = "moon-moba", .apiVersion = (1 << 22) | (3 << 12) };
+    const app: c.VkApplicationInfo = .{ .sType = c.VK_STRUCTURE_TYPE_APPLICATION_INFO, .pApplicationName = "moon-light", .apiVersion = (1 << 22) | (3 << 12) };
     const ici: c.VkInstanceCreateInfo = .{
         .sType = c.VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
         .flags = flags,

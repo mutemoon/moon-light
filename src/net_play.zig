@@ -111,9 +111,9 @@ pub fn identity(io: std.Io, home: ?[]const u8) !u64 {
     var dir = std.Io.Dir.cwd().openDir(io, dir_path, .{}) catch return id;
     defer dir.close(io);
     var buf: [8]u8 = undefined;
-    const have = dir.readFile(io, ".moon-moba-id", &buf) catch "";
+    const have = dir.readFile(io, ".moon-light-id", &buf) catch "";
     if (have.len == 8) return std.mem.readInt(u64, &buf, .little) | 1;
-    dir.writeFile(io, .{ .sub_path = ".moon-moba-id", .data = &fresh }) catch {};
+    dir.writeFile(io, .{ .sub_path = ".moon-light-id", .data = &fresh }) catch {};
     return id;
 }
 

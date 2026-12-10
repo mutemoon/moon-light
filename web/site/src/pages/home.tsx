@@ -13,13 +13,13 @@ export function Home() {
           <p className="lead">{hero.lore}</p>
           <p>五对五。一张对称的方图，三条路，两座月心。挨的打会变成你的弹药。</p>
           <p className="row">
-            <a className="button" href={`${import.meta.env.BASE_URL}download/moon-moba-windows.zip`}>
+            <a className="button" href={`${import.meta.env.BASE_URL}download/moon-light-windows.zip`}>
               下载 Windows 版
             </a>
-            <a className="button quiet" href={`${import.meta.env.BASE_URL}download/moon-moba-mac.zip`}>
+            <a className="button quiet" href={`${import.meta.env.BASE_URL}download/moon-light-mac.zip`}>
               下载 Mac 版
             </a>
-            <a className="button quiet" href={`${import.meta.env.BASE_URL}download/moon-moba-ios.ipa`}>
+            <a className="button quiet" href={`${import.meta.env.BASE_URL}download/moon-light-ios.ipa`}>
               下载 iOS 版 (IPA)
             </a>
           </p>

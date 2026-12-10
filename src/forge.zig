@@ -149,9 +149,9 @@ pub const Forge = struct {
 
     fn cacheFolder(gpa: std.mem.Allocator, env: *const std.process.Environ.Map) ?[]u8 {
         const parts: [2][]const u8 = switch (builtin.os.tag) {
-            .windows => .{ env.get("LOCALAPPDATA") orelse return null, "moon-moba" },
+            .windows => .{ env.get("LOCALAPPDATA") orelse return null, "moon-light" },
             .macos, .ios => .{ env.get("HOME") orelse return null, "Library/Caches/cn.mutemoon.moba" },
-            else => .{ env.get("HOME") orelse return null, ".cache/moon-moba" },
+            else => .{ env.get("HOME") orelse return null, ".cache/moon-light" },
         };
         return std.fs.path.join(gpa, &parts) catch null;
     }

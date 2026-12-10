@@ -87,9 +87,9 @@ jobs:
       - run: zig build gamed -Dtarget=x86_64-windows --prefix zig-out/win
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: moon-moba-windows
+          name: moon-light-windows
           path: |
-            zig-out/moon-moba-windows.zip
+            zig-out/moon-light-windows.zip
             zig-out/win/bin/moba-gamed.exe
           retention-days: 14
   windows:
@@ -109,21 +109,21 @@ jobs:
       - run: zig build net -- fingerprint
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: moon-moba-windows
+          name: moon-light-windows
           path: dl
       - name: Unpack; borrow the browser's software Vulkan driver (the runner has no GPU)
         run: |
-          Expand-Archive dl/moon-moba-windows.zip -DestinationPath .
+          Expand-Archive dl/moon-light-windows.zip -DestinationPath .
           $dir = Get-ChildItem "C:\Program Files\Google\Chrome\Application", "C:\Program Files (x86)\Microsoft\Edge\Application" -Recurse -Filter vk_swiftshader_icd.json -ErrorAction SilentlyContinue | Select-Object -First 1 | ForEach-Object DirectoryName
           if (-not $dir) { throw "no software Vulkan driver on this runner" }
-          Copy-Item "$dir\vulkan-1.dll" moon-moba
+          Copy-Item "$dir\vulkan-1.dll" moon-light
           New-Item -Force "HKLM:\SOFTWARE\Khronos\Vulkan\Drivers" | Out-Null
           New-ItemProperty -Force "HKLM:\SOFTWARE\Khronos\Vulkan\Drivers" -Name "$dir\vk_swiftshader_icd.json" -Value 0 -PropertyType DWord | Out-Null
       - name: Draw, then join a local server
         run: |
           $env:MOON_QUIET = "1"
           function Look($topic, $log) {
-            $p = Start-Process moon-moba/moba.exe "--look $topic" -PassThru -NoNewWindow -RedirectStandardError $log -RedirectStandardOutput "$log.out"
+            $p = Start-Process moon-light/moba.exe "--look $topic" -PassThru -NoNewWindow -RedirectStandardError $log -RedirectStandardOutput "$log.out"
             $null = $p.Handle
             if (-not $p.WaitForExit(600000)) { $p.Kill(); Get-Content $log; throw "$topic hung" }
             Get-Content $log
@@ -131,10 +131,10 @@ jobs:
           }
           # The package carries no meshes: the first run makes them, the second finds them.
           foreach ($i in 1, 2) {
-            $p = Start-Process moon-moba/moba.exe "--forge" -PassThru -NoNewWindow -RedirectStandardError forge.log -RedirectStandardOutput forge.out
+            $p = Start-Process moon-light/moba.exe "--forge" -PassThru -NoNewWindow -RedirectStandardError forge.log -RedirectStandardOutput forge.out
             $null = $p.Handle
             $t = Measure-Command { $p.WaitForExit() }
-            Get-Content forge.log, forge.out, $env:TEMP\moon-moba.log -ErrorAction SilentlyContinue
+            Get-Content forge.log, forge.out, $env:TEMP\moon-light.log -ErrorAction SilentlyContinue
             "forge $i took $($t.TotalSeconds) s"
             if ($p.ExitCode -ne 0) { throw "forge failed" }
           }

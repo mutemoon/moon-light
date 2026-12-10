@@ -1,8 +1,8 @@
-name: MoonMoba
+name: MoonLight
 options:
   bundleIdPrefix: cn.mutemoon
 targets:
-  MoonMoba:
+  MoonLight:
     type: application
     platform: iOS
     deploymentTarget: "15.0"
