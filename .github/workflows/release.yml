@@ -63,7 +63,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y glslc libvulkan-dev zip
       - run: |
           build=$(git rev-list --count HEAD)
-          base="https://117.72.214.5/moba"
+          base="https://${{ vars.DEPLOY_HOST || '117.72.214.5' }}/moba"
           pub=$(tr -d '\n' < deploy/release.pub)
           export ZIG_FLAGS="-Dcontrol=$base -Dupdate-url=$base/update -Dupdate-key=$pub -Dbuild=$build"
           PREFIX=/usr deploy/win.sh
@@ -88,7 +88,7 @@ jobs:
       - run: brew install glfw vulkan-headers vulkan-loader molten-vk shaderc
       - run: |
           build=$(git rev-list --count HEAD)
-          base="https://117.72.214.5/moba"
+          base="https://${{ vars.DEPLOY_HOST || '117.72.214.5' }}/moba"
           pub=$(tr -d '\n' < deploy/release.pub)
           export ZIG_FLAGS="-Dcontrol=$base -Dupdate-url=$base/update -Dupdate-key=$pub -Dbuild=$build"
           deploy/mac.sh
@@ -113,7 +113,7 @@ jobs:
       - run: brew install vulkan-headers shaderc xcodegen
       - run: |
           build=$(git rev-list --count HEAD)
-          base="https://117.72.214.5/moba"
+          base="https://${{ vars.DEPLOY_HOST || '117.72.214.5' }}/moba"
           export ZIG_FLAGS="-Dcontrol=$base -Dbuild=$build"
           deploy/ios.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -260,11 +260,15 @@ jobs:
             [ ! -f /etc/nginx/moba.inc ] || cp -p /etc/nginx/moba.inc /root/moba.inc.before
             mv /etc/nginx/moba.inc.new /etc/nginx/moba.inc
             if nginx -t 2>/tmp/nginx-test; then systemctl reload nginx; else
-              cat /tmp/nginx-test; cp -p /root/moba.inc.before /etc/nginx/moba.inc; exit 1; fi'
+              cat /tmp/nginx-test
+              if [ -f /root/moba.inc.before ]; then cp -p /root/moba.inc.before /etc/nginx/moba.inc; else rm -f /etc/nginx/moba.inc; fi
+              exit 1
+            fi'
 
           # 3. Deploy dedicated game server (moba-gamed, gzip-compressed over wire)
           scp -q $ssh_opt bundle/gamed.service "$host:/tmp/gamed.service"
           gzip -c bundle/moba-gamed | ssh $ssh_opt "$host" 'set -eu
+            mkdir -p /opt/moba-gamed
             gunzip > /opt/moba-gamed/moba-gamed.new
             chmod 755 /opt/moba-gamed/moba-gamed.new
             mv /opt/moba-gamed/moba-gamed.new /opt/moba-gamed/moba-gamed
