@@ -1,6 +1,6 @@
 name: release
 # Builds forge-enabled Windows, macOS, iOS clients + Linux server bundle on main pushes,
-# and deploys to DEPLOY_HOST when configured (clients first so auto-update beats gamed restart).
+# and deploys to DEPLOY_HOST when configured (clients and update slices published to Cloudflare R2 when vars.R2_PUBLIC_URL configured).
 on:
   push:
     branches: [main]
@@ -36,7 +36,10 @@ jobs:
       - run: zig build gamed -Dtarget=x86_64-linux-musl --prefix zig-out/linux
       - run: pnpm -C web/server run typecheck && pnpm -C web/site run typecheck
       - run: pnpm -C web/server run build
-      - run: SITE_BASE=/moba/ pnpm -C web/site run build
+      - run: |
+          r2="${{ vars.R2_PUBLIC_URL }}"
+          r2="${r2%/}"
+          SITE_BASE=/moba/ VITE_DOWNLOAD_BASE="${r2:+${r2}/download}" pnpm -C web/site run build
       - run: |
           mkdir -p zig-out/server-bundle/control zig-out/server-bundle/site
           cp zig-out/linux/bin/moba-gamed deploy/gamed.service deploy/nginx-moba.conf zig-out/server-bundle/
@@ -64,8 +67,11 @@ jobs:
       - run: |
           build=$(git rev-list --count HEAD)
           base="https://${{ vars.DEPLOY_HOST || '117.72.214.5' }}/moba"
+          r2="${{ vars.R2_PUBLIC_URL }}"
+          r2="${r2%/}"
+          update_url="${r2:+${r2}/update}"
           pub=$(tr -d '\n' < deploy/release.pub)
-          export ZIG_FLAGS="-Dcontrol=$base -Dupdate-url=$base/update -Dupdate-key=$pub -Dbuild=$build"
+          export ZIG_FLAGS="-Dcontrol=$base -Dupdate-url=$update_url -Dupdate-key=$pub -Dbuild=$build"
           PREFIX=/usr deploy/win.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -89,8 +95,11 @@ jobs:
       - run: |
           build=$(git rev-list --count HEAD)
           base="https://${{ vars.DEPLOY_HOST || '117.72.214.5' }}/moba"
+          r2="${{ vars.R2_PUBLIC_URL }}"
+          r2="${r2%/}"
+          update_url="${r2:+${r2}/update}"
           pub=$(tr -d '\n' < deploy/release.pub)
-          export ZIG_FLAGS="-Dcontrol=$base -Dupdate-url=$base/update -Dupdate-key=$pub -Dbuild=$build"
+          export ZIG_FLAGS="-Dcontrol=$base -Dupdate-url=$update_url -Dupdate-key=$pub -Dbuild=$build"
           deploy/mac.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -123,7 +132,7 @@ jobs:
 
   publish:
     needs: [windows, macos, ios]
-    if: ${{ !inputs.deploy_server_only && vars.DEPLOY_HOST != '' }}
+    if: ${{ !inputs.deploy_server_only && vars.R2_PUBLIC_URL != '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -138,60 +147,65 @@ jobs:
           path: dl
       - env:
           RELEASE_KEY: ${{ secrets.RELEASE_KEY }}
-          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
-          DEPLOY_USER: ${{ vars.DEPLOY_USER || 'root' }}
+          R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
         run: |
           set -euo pipefail
-          [ -n "$DEPLOY_SSH_KEY" ] || { echo "::error::DEPLOY_SSH_KEY is empty"; exit 1; }
-          build=$(git rev-list --count HEAD)
-          out=zig-out/update
-          mkdir -p "$out"
+          [ -n "${R2_ACCOUNT_ID:-}" ] || { echo "::error::R2_ACCOUNT_ID is empty"; exit 1; }
+          [ -n "${R2_BUCKET:-}" ] || { echo "::error::R2_BUCKET is empty"; exit 1; }
+          [ -n "${R2_ACCESS_KEY_ID:-}" ] || { echo "::error::R2_ACCESS_KEY_ID is empty"; exit 1; }
+          [ -n "${R2_SECRET_ACCESS_KEY:-}" ] || { echo "::error::R2_SECRET_ACCESS_KEY is empty"; exit 1; }
 
-          mkdir -p ~/.ssh
-          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
-          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
-          host="${DEPLOY_USER}@${DEPLOY_HOST}"
-          ssh_opt="ssh -o Compression=no -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=6 -o TCPKeepAlive=yes"
-          scp_opt="-o Compression=no -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o ServerAliveInterval=30"
+          export AWS_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID"
+          export AWS_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY"
+          export endpoint="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          export R2_BUCKET
 
-          upload() {
-            src=$1; dst=$2
+          upload_r2() {
+            src=$1; key=$2; ct=$3; cc=$4
             for attempt in 1 2 3 4; do
-              if rsync -a --partial --timeout=120 -e "$ssh_opt" "$src" "$host:$dst"; then
+              if aws s3 cp "$src" "s3://${R2_BUCKET}/${key}" --endpoint-url "$endpoint" --content-type "$ct" --cache-control "$cc" --only-show-errors; then
                 return 0
               fi
-              echo "::warning::rsync retry $attempt for $src -> $dst"
+              echo "::warning::aws s3 cp retry $attempt for $src -> $key"
               sleep 5
             done
             return 1
           }
-          export -f upload
-          export host ssh_opt
+          export -f upload_r2
+          export endpoint R2_BUCKET
+
+          build=$(git rev-list --count HEAD)
+          out=zig-out/update
+          mkdir -p "$out"
 
           if [ -n "$RELEASE_KEY" ]; then
             printf '%s' "$RELEASE_KEY" > /tmp/release.key
             zig build release -- pack dl/client-macos/月光.app macos-aarch64 "$build" /tmp/release.key "$out"
             zig build release -- pack dl/client-windows/moon-light windows-x86_64 "$build" /tmp/release.key "$out"
             rm -f /tmp/release.key
-            $ssh_opt "$host" 'mkdir -p /var/www/moba/update/f /var/www/moba/download && ls -1 /var/www/moba/update/f' | sort > /tmp/remote-f.txt
+
+            aws s3 ls --endpoint-url "$endpoint" "s3://${R2_BUCKET}/update/f/" 2>/dev/null | awk '{print $4}' | sort > /tmp/remote-f.txt || true
             find "$out/f" -maxdepth 1 -type f -printf '%f\n' | sort > /tmp/local-f.txt
             comm -23 /tmp/local-f.txt /tmp/remote-f.txt > /tmp/todo-f.txt
             if [ -s /tmp/todo-f.txt ]; then
-              echo "Uploading $(wc -l < /tmp/todo-f.txt) new update blobs in parallel..."
-              xargs -P 4 -I{} bash -c 'upload "$1/$2" "/var/www/moba/update/f/$2"' _ "$out/f" {} < /tmp/todo-f.txt
+              echo "Uploading $(wc -l < /tmp/todo-f.txt) new update blobs in parallel to R2..."
+              xargs -P 4 -I{} bash -c 'upload_r2 "$1/$2" "update/f/$2" "application/octet-stream" "public, max-age=31536000, immutable"' _ "$out/f" {} < /tmp/todo-f.txt
             fi
-            scp -q $scp_opt "$out/"*.json "$out/"*.json.sig "$host:/var/www/moba/"
           else
             echo "::warning::RELEASE_KEY secret is not set; skipping signed auto-update manifests"
           fi
 
-          upload dl/client-macos/月光.zip /var/www/moba/download/moon-light-mac.zip.new &
+          upload_r2 dl/client-macos/月光.zip download/moon-light-mac.zip application/zip "public, max-age=300" &
           p1=$!
-          upload dl/client-windows/moon-light-windows.zip /var/www/moba/download/moon-light-windows.zip.new &
+          upload_r2 dl/client-windows/moon-light-windows.zip download/moon-light-windows.zip application/zip "public, max-age=300" &
           p2=$!
-          upload dl/client-ios/moon-light-ios.ipa /var/www/moba/download/moon-light-ios.ipa.new &
+          upload_r2 dl/client-ios/moon-light-ios.ipa download/moon-light-ios.ipa application/octet-stream "public, max-age=300" &
           p3=$!
           fail=0
           wait $p1 || fail=1
@@ -199,18 +213,25 @@ jobs:
           wait $p3 || fail=1
           [ "$fail" -eq 0 ]
 
-          $ssh_opt "$host" 'set -eu; cd /var/www/moba
-            mv download/moon-light-mac.zip.new download/moon-light-mac.zip
-            mv download/moon-light-windows.zip.new download/moon-light-windows.zip
-            mv download/moon-light-ios.ipa.new download/moon-light-ios.ipa
-            if [ -f macos-aarch64.json ]; then
-              mv macos-aarch64.json macos-aarch64.json.sig windows-x86_64.json windows-x86_64.json.sig update/
-            fi
-            chmod -R a+rX .'
+          if [ -n "$RELEASE_KEY" ] && [ -f "$out/macos-aarch64.json" ]; then
+            upload_r2 "$out/macos-aarch64.json" update/macos-aarch64.json application/json "public, max-age=60" &
+            pm1=$!
+            upload_r2 "$out/macos-aarch64.json.sig" update/macos-aarch64.json.sig application/octet-stream "public, max-age=60" &
+            pms1=$!
+            upload_r2 "$out/windows-x86_64.json" update/windows-x86_64.json application/json "public, max-age=60" &
+            pm2=$!
+            upload_r2 "$out/windows-x86_64.json.sig" update/windows-x86_64.json.sig application/octet-stream "public, max-age=60" &
+            pms2=$!
+            wait $pm1 || fail=1
+            wait $pms1 || fail=1
+            wait $pm2 || fail=1
+            wait $pms2 || fail=1
+            [ "$fail" -eq 0 ]
+          fi
 
   deploy-server:
     needs: [server, publish]
-    if: ${{ always() && needs.server.result == 'success' && vars.DEPLOY_HOST != '' && (inputs.deploy_server_only || needs.publish.result == 'success') }}
+    if: ${{ always() && needs.server.result == 'success' && vars.DEPLOY_HOST != '' && (inputs.deploy_server_only || needs.publish.result == 'success' || needs.publish.result == 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
