@@ -24,13 +24,13 @@ const r_half_angle: f32 = 1.15;
 const r_back_blink: f32 = 400;
 
 pub const def: data.HeroDef = .{
-    .name = "Evelynn",
-    .title = "Agony's Embrace",
-    .role = "Assassin",
-    .lore = "A nocturnal shadow demon that stalks from out-of-combat camouflage before shattering charmed prey.",
+    .name = "伊芙琳",
+    .title = "痛苦之拥",
+    .role = "刺客",
+    .lore = "潜行于非战斗状态下的暗夜恶魔，在粉碎被魅惑的猎物前散播恐惧。",
     .passive = .{
-        "Demon Shade",
-        "After 4s out of combat, regenerates rapidly below a health threshold; from level 6+, also gains camouflage stealth and empowers Whiplash.",
+        "恶魔阴影",
+        "脱战4秒后，生命值低于阈值时快速回复；6级后获得潜行隐形并强化鞭笞。",
     },
     .base = .{
         .hp = 642,
@@ -58,8 +58,8 @@ pub const def: data.HeroDef = .{
     .visual_base = .mordekaiser,
     .abilities = .{
         .{
-            .name = "Hate Spike",
-            .desc = "Fires a lasher dart that marks the first enemy hit, then grants up to 3 free recast spikes onto the nearest enemy, dealing bonus magic damage to the marked target.",
+            .name = "Q",
+            .desc = "射出飞刺标记首个命中的敌人，随后可向最近敌人施放最多3次免费重施刺击，对标记目标造成额外魔法伤害。",
             .kind = .special,
             .style = .bolt_magic,
             .cd = 4,
@@ -75,8 +75,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Allure",
-            .desc = "Curses a target enemy for 5s. Detonating the curse before 2.5s slows by 45%; detonating at 2.5s or later charms the target and shreds magic resist.",
+            .name = "W",
+            .desc = "诅咒目标敌人5秒。在2.5秒前引爆诅咒会减速45%；在2.5秒或之后引爆会魅惑目标并削减魔抗。",
             .kind = .special,
             .style = .ult_control,
             .cd = 15,
@@ -88,8 +88,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Whiplash",
-            .desc = "Dashes to strike a nearby enemy for magic damage plus target max-HP damage and gains a burst of movement speed. Demon Shade empowers the strike and its dash.",
+            .name = "E",
+            .desc = "突进攻击附近敌人造成魔法伤害及目标最大生命值伤害，并获得移速爆发。恶魔阴影会强化该攻击及其突进。",
             .kind = .special,
             .style = .dash_strike,
             .cd = 8,
@@ -103,8 +103,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Last Caress",
-            .desc = "Briefly becomes untargetable, unleashes a frontal crescent dealing massive magic damage (2.4x to enemies below 30% HP), and blinks backward 400 units.",
+            .name = "R",
+            .desc = "短暂进入不可选中状态，释放前方月牙斩击造成巨额魔法伤害（对生命值低于30%的敌人造成2.4倍伤害），并向后闪现400码。",
             .kind = .special,
             .style = .ult_burst,
             .cd = 120,

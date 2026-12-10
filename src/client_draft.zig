@@ -85,17 +85,25 @@ pub fn fitLabel(u: *Ui, x: f32, y: f32, max_w: f32, base_sz: f32, al: ui.Align, 
 }
 
 /// Crisp obsidian filter bar (7 role tabs + search + < page >) shared by Draft & Hero Library.
-pub fn drawFilterBar(picker: *hero_select.PickerState, u: *Ui, r: Rect, pages: usize) void {
+pub fn drawFilterBar(picker: *hero_select.PickerState, u: *Ui, r: Rect, pages: usize) f32 {
     const white = ui.rgba(style.ui.text, 1);
     const dim = ui.rgba(style.ui.dim, 1);
     const acc = ui.rgba(style.ui.obs_accent, 1);
     const rim = ui.rgba(style.ui.obs_rim, 0.9);
     const roles = std.enums.values(hero_select.Role);
-    const rw: f32 = 44;
+    const n_roles: f32 = @floatFromInt(roles.len);
     const rgap: f32 = 3;
+    const pg_w: f32 = 96;
+    const min_sw: f32 = 88;
+    const single_rw: f32 = 44;
+    const single_tabs_w = n_roles * single_rw + (n_roles - 1) * rgap;
+    const single_row = r.w >= single_tabs_w + 6 + min_sw + 6 + pg_w;
+    const rw: f32 = if (single_row) single_rw else (r.w - (n_roles - 1) * rgap) / n_roles;
+
     var rx = r.x;
+    const ry = r.y;
     for (roles) |role| {
-        const br: Rect = .{ .x = rx, .y = r.y, .w = rw, .h = r.h };
+        const br: Rect = .{ .x = rx, .y = ry, .w = rw, .h = r.h };
         const sel = picker.role == role;
         const hov = u.hover(br);
         u.slateBar(
@@ -114,10 +122,10 @@ pub fn drawFilterBar(picker: *hero_select.PickerState, u: *Ui, r: Rect, pages: u
         rx += rw + rgap;
     }
 
-    const pg_w: f32 = 96;
-    const sx = rx + 6;
-    const sw = @max(88, r.x + r.w - sx - pg_w - 6);
-    const sr: Rect = .{ .x = sx, .y = r.y, .w = sw, .h = r.h };
+    const sx = if (single_row) r.x + single_tabs_w + 6 else r.x;
+    const sy = if (single_row) r.y else r.y + r.h + 4;
+    const sw = if (single_row) r.x + r.w - sx - pg_w - 6 else r.w - pg_w - 6;
+    const sr: Rect = .{ .x = sx, .y = sy, .w = sw, .h = r.h };
     const s_hov = u.hover(sr);
     u.slate(sr, 4, ui.rgba(style.ui.obs_bg, 0.92), if (picker.focused) acc else rim, if (s_hov or picker.focused) 0.7 else 0.0);
     if (picker.query_len == 0) {
@@ -127,11 +135,11 @@ pub fn drawFilterBar(picker: *hero_select.PickerState, u: *Ui, r: Rect, pages: u
     }
     if (picker.focused and @mod(picker.blink, 1.0) < 0.55) {
         const cx = sr.x + 8 + (if (picker.query_len > 0) u.textWidth(11, picker.querySlice()) else 0);
-        u.rect(.{ .x = @min(cx, sr.x + sr.w - 20), .y = sr.y + 6, .w = 1.5, .h = sr.h - 12 }, acc);
+        u.rect(.{ .x = @min(cx, sr.x + sr.w - 20), .y = sy + 6, .w = 1.5, .h = sr.h - 12 }, acc);
     }
     var cleared = false;
     if (picker.query_len > 0) {
-        const cr: Rect = .{ .x = sr.x + sr.w - 20, .y = sr.y + 2, .w = 18, .h = sr.h - 4 };
+        const cr: Rect = .{ .x = sr.x + sr.w - 20, .y = sy + 2, .w = 18, .h = sr.h - 4 };
         u.label(cr.x + 9, cr.y + cr.h * 0.5, 12, .center, if (u.hover(cr)) white else dim, "×");
         if (u.button(cr)) {
             picker.clearQuery();
@@ -145,8 +153,8 @@ pub fn drawFilterBar(picker: *hero_select.PickerState, u: *Ui, r: Rect, pages: u
     }
 
     const px = sr.x + sr.w + 6;
-    const prev_r: Rect = .{ .x = px, .y = r.y, .w = 24, .h = r.h };
-    const next_r: Rect = .{ .x = px + pg_w - 24, .y = r.y, .w = 24, .h = r.h };
+    const prev_r: Rect = .{ .x = px, .y = sy, .w = 24, .h = r.h };
+    const next_r: Rect = .{ .x = px + pg_w - 24, .y = sy, .w = 24, .h = r.h };
     for ([_]struct { br: Rect, txt: []const u8, prev: bool }{
         .{ .br = prev_r, .txt = "<", .prev = true },
         .{ .br = next_r, .txt = ">", .prev = false },
@@ -157,7 +165,8 @@ pub fn drawFilterBar(picker: *hero_select.PickerState, u: *Ui, r: Rect, pages: u
             picker.page = if (btn.prev) (if (picker.page > 0) picker.page - 1 else pages - 1) else (picker.page + 1) % pages;
         }
     }
-    u.print(px + pg_w * 0.5, r.y + r.h * 0.5, 11, .center, dim, "{d}/{d}", .{ picker.page + 1, pages });
+    u.print(px + pg_w * 0.5, sy + r.h * 0.5, 11, .center, dim, "{d}/{d}", .{ picker.page + 1, pages });
+    return if (single_row) r.h else r.h * 2 + 4;
 }
 
 pub fn drawTooltip(u: *Ui, anchor_x: f32, anchor_y: f32, title: []const u8, desc: []const u8, hue: [3]f32) void {
@@ -276,7 +285,7 @@ pub fn draw(d: *DraftState, u: *Ui, side: *u8, scroll: f32, mouse_down: bool) Ac
         d.picker.page = if (scroll < 0) (d.picker.page + 1) % pages else (if (d.picker.page > 0) d.picker.page - 1 else pages - 1);
     }
 
-    drawFilterBar(&d.picker, u, .{ .x = cx + 10, .y = deck_y + 10, .w = cw - 20, .h = 28 }, pages);
+    const filter_h = drawFilterBar(&d.picker, u, .{ .x = cx + 10, .y = deck_y + 10, .w = cw - 20, .h = 28 }, pages);
 
     if (list.len == 0) {
         u.label(cx + cw * 0.5, deck_y + deck_h * 0.56, 13, .center, dim, "无匹配");
@@ -284,10 +293,10 @@ pub fn draw(d: *DraftState, u: *Ui, side: *u8, scroll: f32, mouse_down: bool) Ac
         const start = d.picker.page * per_page;
         const end = @min(start + per_page, list.len);
         const gx0 = cx + 10;
-        const gy0 = deck_y + 46;
+        const gy0 = deck_y + 18 + filter_h;
         const gap: f32 = 6;
         const cell_w = (cw - 20 - gap * @as(f32, @floatFromInt(cols - 1))) / @as(f32, @floatFromInt(cols));
-        const cell_h = (deck_h - 56 - gap * @as(f32, @floatFromInt(rows_n - 1))) / @as(f32, @floatFromInt(rows_n));
+        const cell_h = (deck_h - 28 - filter_h - gap * @as(f32, @floatFromInt(rows_n - 1))) / @as(f32, @floatFromInt(rows_n));
         for (list[start..end], 0..) |k, idx| {
             const c = idx % cols;
             const r_idx = idx / cols;

@@ -32,7 +32,7 @@ const r_total_dur: f32 = 2.50;
 const passive_cd: f32 = 300.0;
 
 pub const def: c.data.HeroDef = .{
-    .name = "Zac",
+    .name = "扎克",
     .title = "扎克",
     .role = "坦克 / 战士",
     .lore = "祖安生化炼金实验诞生的魔像，可分裂重组、以弹弓般的躯体突袭战场。",

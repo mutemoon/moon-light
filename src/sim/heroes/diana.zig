@@ -10,13 +10,13 @@ const Vec2 = c.Vec2;
 const moonlight_tag: f32 = 9201.0;
 
 pub const def: data.HeroDef = .{
-    .name = "Diana",
-    .title = "Scorn of the Moon",
-    .role = "Assassin / Fighter",
-    .lore = "Bearing her crescent moonblade, Diana fights as a warrior of the Lunari—a faith all but quashed in the lands around Mount Targon.",
+    .name = "黛安娜",
+    .title = "皎月女神",
+    .role = "刺客 / 战士",
+    .lore = "手持新月弯刀，黛安娜作为皎月教派的战士战斗——这一信仰在巨神峰周围的土地上几乎被消灭殆尽。",
     .passive = .{
-        "Moonsilver Blade",
-        "Gains bonus Attack Speed that triples for 3s after casting an ability. Every 3rd basic attack cleaves nearby enemies for bonus magic damage.",
+        "月银之刃",
+        "获得攻击速度加成，施放技能后该加成提升三倍，持续3秒。每3次基础攻击会顺劈附近敌人造成额外魔法伤害。",
     },
     .base = .{
         .hp = 640,
@@ -45,8 +45,8 @@ pub const def: data.HeroDef = .{
     .resource = .mana,
     .abilities = .{
         .{
-            .name = "Crescent Strike",
-            .desc = "Unleash a curved arc of lunar energy dealing magic damage and applying Moonlight for 3s, revealing enemies struck.",
+            .name = "新月打击",
+            .desc = "释放一道弧形月光能量造成魔法伤害并施加月光效果3秒，使命中的敌人显形。",
             .kind = .special,
             .style = .arc_slash,
             .cd = 8,
@@ -63,8 +63,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.1,
         },
         .{
-            .name = "Pale Cascade",
-            .desc = "Gain a shield and summon 3 orbiting spheres that detonate on enemies for magic damage. Detonating all 3 refreshes the shield.",
+            .name = "苍白之瀑",
+            .desc = "获得护盾并召唤3个环绕法球在敌人身上爆炸造成魔法伤害。引爆全部3个法球会刷新护盾。",
             .kind = .special,
             .style = .buff_shield,
             .cd = 15,
@@ -82,8 +82,8 @@ pub const def: data.HeroDef = .{
             .recover = 0,
         },
         .{
-            .name = "Lunar Rush",
-            .desc = "Dash to an enemy dealing magic damage. Consumes Moonlight to immediately reset Lunar Rush's cooldown.",
+            .name = "月神冲刺",
+            .desc = "突进至敌人身旁造成魔法伤害。消耗月光效果可立即重置月神冲刺的冷却时间。",
             .kind = .special,
             .style = .dash_strike,
             .cd = 22,
@@ -100,8 +100,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.1,
         },
         .{
-            .name = "Moonfall",
-            .desc = "Draw in and slow nearby enemies, then call down lunar radiance 1s later for massive magic damage scaling with enemy heroes pulled.",
+            .name = "月冕降临",
+            .desc = "将附近敌人拉拢并减速，随后在1秒后召唤月光辉耀造成巨额魔法伤害，伤害随拉拢的敌方英雄数量提升。",
             .kind = .special,
             .style = .ult_control,
             .cd = 100,

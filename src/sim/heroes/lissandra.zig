@@ -48,11 +48,11 @@ const thrall_slow_radius: f32 = 400.0;
 const thrall_explode_radius: f32 = 425.0;
 
 pub const def: data.HeroDef = .{
-    .name = "Lissandra",
-    .title = "The Ice Witch",
-    .role = "Mage",
-    .lore = "A calculating Freljordian sorceress who encases foes in dark ice and raises frozen thralls from fallen enemies.",
-    .passive = .{ "Iceborn Subjugation", "Enemy hero takedowns raise a Frozen Thrall that chases nearby foes, slowing by 25% for 4s before exploding in magic damage." },
+    .name = "丽桑卓",
+    .title = "冰霜女巫",
+    .role = "法师",
+    .lore = "精于算计的弗雷尔卓德法师，将敌人在黑冰中封冻，并从阵亡敌人身上唤醒冰霜奴仆。",
+    .passive = .{ "冰脉期许", "敌方英雄阵亡时会复活一个冰霜奴仆，追击附近敌人并在4秒内减速25%随后自爆造成魔法伤害。" },
     .base = .{
         .hp = 620,
         .mp = 475,
@@ -80,8 +80,8 @@ pub const def: data.HeroDef = .{
     .resource = .mana,
     .abilities = .{
         .{
-            .name = "Ice Shard",
-            .desc = "Fires an ice spear that shatters on the first enemy hit, dealing magic damage and slowing in a wider back cone.",
+            .name = "寒冰碎片",
+            .desc = "掷出一支冰矛，在击中首个敌人时碎裂，造成魔法伤害并在较宽的后方锥形区域内施加减速。",
             .kind = .special,
             .style = .bolt_magic,
             .cd = 7,
@@ -101,8 +101,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Ring of Frost",
-            .desc = "Instantly freezes nearby enemies, dealing magic damage and rooting them.",
+            .name = "冰霜之环",
+            .desc = "瞬间冰冻附近敌人，对其造成魔法伤害并施加禁锢效果。",
             .kind = .special,
             .style = .zone_magic,
             .cd = 10,
@@ -117,8 +117,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Glacial Path",
-            .desc = "Sends out an ice claw damaging enemies in its path; recast to blink directly to the claw.",
+            .name = "冰川之径",
+            .desc = "放出冰爪对路径上的敌人造成伤害；再次施放可直接闪烁至冰爪位置。",
             .kind = .special,
             .style = .dash_strike,
             .cd = 24,
@@ -135,8 +135,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Frozen Tomb",
-            .desc = "Self-cast grants 2.5s stasis and heals missing HP; enemy-cast stuns an enemy hero for 1.5s. Both blast a spreading freeze field.",
+            .name = "冰封陵墓",
+            .desc = "对自己施放获得2.5秒凝滞并治疗已损失生命值；对敌人施放眩晕敌方英雄1.5秒。两者均会爆发出一道扩散的冰冻力场。",
             .kind = .special,
             .style = .ult_control,
             .cd = 120,

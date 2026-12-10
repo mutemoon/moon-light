@@ -33,11 +33,11 @@ const r_speed: f32 = 1400;
 const r_max_bounces: u8 = 5;
 
 pub const def: data.HeroDef = .{
-    .name = "Brand",
-    .title = "The Burning Vengeance",
-    .role = "Burst Mage",
-    .lore = "A creature of living flame fueled by arcane vengeance, chaining searing firestorms that ignite enemies into explosive infernos.",
-    .passive = .{ "Blaze", "Abilities burn enemies for % max HP magic damage over 4s, stacking up to 3 times. At 3 stacks, a 2s detonation ring explodes for massive % max HP AoE magic damage. Blaze kills refund mana." },
+    .name = "布兰德",
+    .title = "复仇焰魂",
+    .role = "爆发法师",
+    .lore = "一个由奥术复仇点燃的活生生火焰生物，能够连环施放炙热火暴，将敌人化为爆炸炼狱。",
+    .passive = .{ "炽热之焰", "技能使敌人燃烧，在4秒内持续造成最大生命值百分比魔法伤害，可叠加至多3层。满3层时触发2秒引爆环，造成巨额最大生命值范围魔法伤害。焰燃击杀可回复法力。" },
     .base = .{
         .hp = 570,
         .mp = 469,
@@ -66,8 +66,8 @@ pub const def: data.HeroDef = .{
     .build = &.{ .dorans_ring, .sorc_shoes, .liandrys, .rylais, .rabadons, .zhonyas, .void_staff },
     .abilities = .{
         .{
-            .name = "Sear",
-            .desc = "Launches a fireball dealing magic damage. Stuns for 1.5s if the target is Ablaze.",
+            .name = "火焰烙印",
+            .desc = "发射火球造成魔法伤害。若目标处于烈火状态，则眩晕1.5秒。",
             .kind = .special,
             .style = .bolt_magic,
             .cd = 8,
@@ -87,8 +87,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.10,
         },
         .{
-            .name = "Pillar of Flame",
-            .desc = "After 0.627s, erupts a pillar of fire dealing magic damage, increased by 25% against Ablaze enemies.",
+            .name = "烈火柱",
+            .desc = "在0.627秒后于目标区域爆发火柱造成魔法伤害，对处于烈火状态的敌人伤害提升25%。",
             .kind = .special,
             .style = .zone_magic,
             .cd = 10,
@@ -105,8 +105,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.10,
         },
         .{
-            .name = "Conflagration",
-            .desc = "Ignites a target enemy, dealing magic damage in an area. Spread radius doubles if the primary target is Ablaze.",
+            .name = "烈火燃烧",
+            .desc = "点燃目标敌人，在区域内造成魔法伤害。若主要目标处于烈火状态，则扩散半径翻倍。",
             .kind = .special,
             .style = .zone_magic,
             .cd = 13,
@@ -122,8 +122,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.10,
         },
         .{
-            .name = "Pyroclasm",
-            .desc = "Unleashes a bouncing fireball up to 5 times, prioritizing Ablaze enemy heroes and bouncing off Brand himself. Slows Ablaze targets by 30-50%.",
+            .name = "烈焰风暴",
+            .desc = "释放至多弹跳5次的火球，优先攻击处于烈火状态的敌方英雄，并可在布兰德自身之间弹跳。使烈火状态目标减速30-50%。",
             .kind = .special,
             .style = .ult_burst,
             .cd = 100,

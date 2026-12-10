@@ -35,11 +35,11 @@ const r_window_dur: f32 = 6.0;
 const rw_wave_gap: f32 = 0.14;
 
 pub const def: data.HeroDef = .{
-    .name = "Heimerdinger",
-    .title = "The Revered Inventor",
-    .role = "Mage",
-    .lore = "A brilliant yordle inventor who controls zones with automated hextech turrets and rocket barrages.",
-    .passive = .{ "Hextech Affinity", "Gains 20% movement speed near allied towers or his own turrets." },
+    .name = "黑默丁格",
+    .title = "大发明家",
+    .role = "法师",
+    .lore = "一位杰出的约德尔人发明家，用自动化海克斯炮台和火箭弹幕掌控着区域。",
+    .passive = .{ "海克斯科技亲和", "在友方防御塔或自身炮台附近获得20%移速加成。" },
     .base = .{
         .hp = 558,
         .mp = 385,
@@ -66,8 +66,8 @@ pub const def: data.HeroDef = .{
     .visual_base = .camille,
     .abilities = .{
         .{
-            .name = "H-28G Evolution Turret",
-            .desc = "Deploys an automated turret (3 charges, max 3 turrets) firing bolts and piercing charge beams.",
+            .name = "Q",
+            .desc = "部署一座自动化炮台（3充能，最多3座），可发射光束与穿透电荷射线。",
             .kind = .special,
             .style = .summon_cast,
             .cd = 1.0,
@@ -81,8 +81,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.10,
         },
         .{
-            .name = "Hextech Micro-Rockets",
-            .desc = "Fires 5 converging rockets; targets hit by multiple rockets take reduced damage after the first.",
+            .name = "W",
+            .desc = "发射5枚收敛火箭；被多枚火箭命中的目标在首枚之后会受到递减伤害。",
             .kind = .special,
             .style = .bolt_magic,
             .cd = 11,
@@ -99,8 +99,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.10,
         },
         .{
-            .name = "CH-2 Electron Storm Grenade",
-            .desc = "Lobs a grenade that stuns enemies at the center for 1.5s, slows the outer ring by 35%, and charges turrets.",
+            .name = "E",
+            .desc = "投掷一颗手雷，眩晕中心敌人1.5秒，外圈减速35%，并为炮台充能。",
             .kind = .special,
             .style = .zone_magic,
             .cd = 11,
@@ -115,8 +115,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.10,
         },
         .{
-            .name = "UPGRADE!!!",
-            .desc = "Empowers the next basic ability within 6s: Apex Giant Turret, 4 Rocket Waves, or Triple-Bouncing Grenade.",
+            .name = "R",
+            .desc = "强化6秒内的下一个基础技能：巨型顶点炮台、4波火箭或三连弹跳手雷。",
             .kind = .special,
             .style = .ult_burst,
             .cd = 100,

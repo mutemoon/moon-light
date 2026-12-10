@@ -20,11 +20,11 @@ const r_recast_win: f32 = 20.0;
 const your_cut_gold: f32 = 300;
 
 pub const def: data.HeroDef = .{
-    .name = "Pyke",
-    .title = "The Bloodharbor Ripper",
-    .role = "Assassin",
-    .lore = "A drowned harpooner who crosses off names from a shifting ledger beneath the tide.",
-    .passive = .{ "Gift of the Drowned Ones", "Converts bonus HP into AD and rapidly heals recent grey health while unseen by enemies." },
+    .name = "派克",
+    .title = "血港鬼影",
+    .role = "刺客",
+    .lore = "溺水的鱼叉手，在潮汐之下的动态账本上勾掉一个个名字。",
+    .passive = .{ "水鬼的恩赐", "将额外生命值转化为攻击力，且在未被敌人看见时快速回复最近受到的灰色生命值。" },
     .base = .{ .hp = 670, .mp = 415, .hp_regen = 1.4, .mp_regen = 1.6, .ad = 62, .armor = 47, .mr = 32, .attack_speed = 0.667, .ms = 330, .range = 150 },
     .per = .{ .hp = 110, .mp = 50, .hp_regen = 0.1, .mp_regen = 0.2, .ad = 2.0, .armor = 4.7, .mr = 2.05, .as_pct = 0.025 },
     .projectile_speed = 0,
@@ -34,8 +34,8 @@ pub const def: data.HeroDef = .{
     .build = &.{ .dorans_blade, .ionian_boots, .eclipse, .bastionbreaker, .deaths_dance, .spear_shojin },
     .abilities = .{
         .{
-            .name = "Bone Skewer",
-            .desc = "Tap for a short thrust slowing 90%, or channel to cast a long harpoon pulling the target toward Pyke.",
+            .name = "骨刺标枪",
+            .desc = "点击进行短刺减速90%，或蓄力投掷长标枪将目标拉向派克。",
             .kind = .special,
             .style = .bolt_phys,
             .cd = 10,
@@ -52,8 +52,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.1,
         },
         .{
-            .name = "Ghostwater Dive",
-            .desc = "Enters camouflage for 5s, gaining decaying movement speed that scales with Lethality.",
+            .name = "幽潭潜行",
+            .desc = "进入伪装状态5秒，获得随穿甲成长的衰减移速。",
             .kind = .special,
             .style = .buff_haste,
             .cd = 14,
@@ -64,8 +64,8 @@ pub const def: data.HeroDef = .{
             .buff_dur = w_dur,
         },
         .{
-            .name = "Phantom Undertow",
-            .desc = "Dashes forward, leaving a drowned phantom that flies back after 1s to damage and stun enemies.",
+            .name = "魅影浪洄",
+            .desc = "向前突进，留下一个溺水幻影在1秒后飞回以造成伤害和眩晕。",
             .kind = .special,
             .style = .dash_strike,
             .cd = 15,
@@ -82,8 +82,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.1,
         },
         .{
-            .name = "Death from Below",
-            .desc = "Strikes an X-shaped area, executing heroes below threshold with true damage, blinking to the X, sharing Your Cut gold, and opening a 20s recast on kill.",
+            .name = "涌泉之恨",
+            .desc = "打击十字形区域，以真实伤害斩杀低于阈值的英雄，闪烁至十字中心，共享分红金币，并在击杀时开启20秒重施放。",
             .kind = .special,
             .style = .ult_burst,
             .cd = 100,

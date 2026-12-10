@@ -42,11 +42,11 @@ const r_drag_spread: f32 = 95.0;
 const r_pull_speed: f32 = 1500.0;
 
 pub const def: c.data.HeroDef = .{
-    .name = "Skarner",
+    .name = "斯卡纳",
     .title = "斯卡纳",
     .role = "坦克 / 战士",
     .lore = "以绪塔尔的远古巨蝎，撕裂大地、驾驭地脉震荡并将猎物拖入绝境。",
-    .passive = .{ "振动之链", "Skarner 攻击敌人时获得 55-75 移动速度加成（随等级提升），持续 1.5 秒。" },
+    .passive = .{ "振动之链", "斯卡纳 攻击敌人时获得 55-75 移动速度加成（随等级提升），持续 1.5 秒。" },
     .base = .{
         .hp = 610,
         .mp = 320,

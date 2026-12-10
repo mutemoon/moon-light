@@ -34,13 +34,13 @@ const root_area_radius: f32 = 115.0;
 const sigil_area_radius: f32 = 120.0;
 
 pub const def: data.HeroDef = .{
-    .name = "LeBlanc",
-    .title = "the Deceiver",
-    .role = "Assassin",
-    .lore = "An illusionist of the Black Rose who shatters foes with mirrored spells and sudden distortions.",
+    .name = "乐芙兰",
+    .title = "诡术妖姬",
+    .role = "刺客",
+    .lore = "黑色玫瑰的幻术大师，以镜像法术与突如其来的诡谲位移粉碎敌人。",
     .passive = .{
-        "Mirror Image",
-        "Below 40% health, LeBlanc turns invisible for 1s and spawns a decoy clone for 8s (60s cooldown).",
+        "镜像",
+        "生命值跌破40%时，乐芙兰会隐形1秒并召唤一个持续8秒的分身（冷却60秒）。",
     },
     .base = .{
         .hp = 598,
@@ -71,8 +71,8 @@ pub const def: data.HeroDef = .{
     .build = &.{ .dorans_ring, .sorc_shoes, .rabadons, .void_staff, .zhonyas, .liandrys },
     .abilities = .{
         .{
-            .name = "Sigil of Malice",
-            .desc = "Launches a magic orb dealing magic damage and marking the target for 3.5s. LeBlanc's next ability hit detonates the mark for extra magic damage.",
+            .name = "恶意魔印",
+            .desc = "发射一颗法球造成魔法伤害并标记目标3.5秒。乐芙兰的下一次技能命中会引爆印记造成额外魔法伤害。",
             .kind = .special,
             .style = .bolt_magic,
             .cd = 6.0,
@@ -87,8 +87,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Distortion",
-            .desc = "Dashes to a target location, dealing AoE magic damage and leaving a return pad for 4s that can be recast to blink back.",
+            .name = "魔影迷踪",
+            .desc = "向目标位置突进，对范围内的敌人造成魔法伤害并留下一个持续4秒的返回印记，可再次施放闪回原地。",
             .kind = .special,
             .style = .dash_strike,
             .cd = 15.0,
@@ -105,8 +105,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Ethereal Chains",
-            .desc = "Flings a chain bolt that deals initial magic damage and tethers the target for 1.5s, rooting for 1.5s and dealing bonus magic damage if unbroken.",
+            .name = "幻影锁链",
+            .desc = "射出一条链条造成基础魔法伤害并禁锢目标1.5秒，若未被挣脱则会在1.5秒后造成禁锢与额外魔法伤害。",
             .kind = .special,
             .style = .ult_control,
             .cd = 14.0,
@@ -123,8 +123,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Mimic",
-            .desc = "Casts an empowered Mimic version of LeBlanc's most recently cast basic ability (RQ, RW, or RE), scaling with R rank.",
+            .name = "故技重施",
+            .desc = "施放乐芙兰最近使用过的一项基础技能（Q、W或E）的强化模仿版，随R等级成长。",
             .kind = .special,
             .style = .ult_burst,
             .cd = 45.0,

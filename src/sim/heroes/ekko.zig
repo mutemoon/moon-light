@@ -34,13 +34,13 @@ const flag_w_dome: u8 = 0x10;
 const ring_idx_mask: u8 = 0x03;
 
 pub const def: data.HeroDef = .{
-    .name = "Ekko",
-    .title = "The Boy Who Shattered Time",
-    .role = "Assassin",
-    .lore = "A prodigy from the fractured alleys who bends seconds back on themselves to turn every misstep into an opening.",
+    .name = "艾克",
+    .title = "时间刺客",
+    .role = "刺客",
+    .lore = "来自祖安错综复杂小巷的少年天才，能让时间倒流，将每次失误化作反击契机。",
     .passive = .{
-        "Z-Drive Resonance",
-        "Every 3rd basic attack or ability hit on the same target deals bonus magic damage; triggering on a hero grants a massive burst of movement speed.",
+        "Z型驱动共振",
+        "对同一目标每三次普攻或技能命中会造成额外魔法伤害；对英雄触发时会获得巨幅移速爆发。",
     },
     .base = .{
         .hp = 655,
@@ -68,8 +68,8 @@ pub const def: data.HeroDef = .{
     .visual_base = .fiora,
     .abilities = .{
         .{
-            .name = "Timewinder",
-            .desc = "Throws a temporal device that deals magic damage, expands into a 1.5s slowing field at max range, then snaps back for higher return magic damage.",
+            .name = "Q",
+            .desc = "掷出时间装置造成魔法伤害，在最大射程展开1.5秒减速场，随后收回并造成更高魔法伤害。",
             .kind = .special,
             .style = .bolt_magic,
             .cd = 9,
@@ -87,8 +87,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.08,
         },
         .{
-            .name = "Parallel Convergence",
-            .desc = "Passive: basic attacks deal missing-health magic damage to targets below 30% HP. Active: opens a 3s delayed slowing sphere; stepping inside on detonation shields Ekko and stuns enemies for 2.25s.",
+            .name = "W",
+            .desc = "被动：普攻对生命值低于30%的目标造成已损失生命值魔法伤害。主动：开启3秒延迟减速领域，身处其中引爆时会为艾克提供护盾并眩晕敌人2.25秒。",
             .kind = .special,
             .style = .zone_magic,
             .cd = 22,
@@ -102,8 +102,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.08,
         },
         .{
-            .name = "Phase Dive",
-            .desc = "Dashes 325 units toward the cursor and empowers Ekko's next basic attack to blink onto a target within 425 extra range for bonus magic damage.",
+            .name = "E",
+            .desc = "向光标方向突进325码，并强化下一次普攻，使其能闪现至425额外射程内目标身旁造成额外魔法伤害。",
             .kind = .special,
             .style = .dash_strike,
             .cd = 9,
@@ -119,8 +119,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Chronobreak",
-            .desc = "Becomes briefly untargetable, rewinds 4 seconds back along his timeline, restores health scaling with recent damage taken, and blasts nearby enemies for massive magic damage.",
+            .name = "R",
+            .desc = "短暂进入不可选中状态，沿时间线回溯4秒，根据近期受到的伤害恢复生命值，并对附近敌人造成巨额魔法伤害。",
             .kind = .special,
             .style = .ult_burst,
             .cd = 110,

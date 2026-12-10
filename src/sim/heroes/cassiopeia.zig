@@ -25,11 +25,11 @@ const r_cc_dur: f32 = 2.0;
 const r_slow_amt: f32 = 0.40;
 
 pub const def: data.HeroDef = .{
-    .name = "Cassiopeia",
-    .title = "The Serpent's Embrace",
-    .role = "Mage",
-    .lore = "A deadly serpent sorceress who melts enemies with lingering venom and twin fangs.",
-    .passive = .{ "Serpentine Grace", "Gains 4 movement speed per level." },
+    .name = "卡西奥佩娅",
+    .title = "魔蛇之拥",
+    .role = "法师",
+    .lore = "一位致命的蛇发女巫，用挥之不去的剧毒和双生毒牙融化敌人。",
+    .passive = .{ "魔蛇之拥", "每级获得4点移动速度。" },
     .base = .{
         .hp = 590,
         .mp = 400,
@@ -56,8 +56,8 @@ pub const def: data.HeroDef = .{
     .visual_base = .aatrox,
     .abilities = .{
         .{
-            .name = "Noxious Blast",
-            .desc = "Blasts an area after a short delay, poisoning enemies for 3s and granting MS on hero hit.",
+            .name = "剧毒爆炸",
+            .desc = "短暂延迟后引爆目标区域，使敌人中毒3秒，并在命中英雄时获得移速加成。",
             .kind = .special,
             .style = .zone_magic,
             .cd = 3.5,
@@ -72,8 +72,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.10,
         },
         .{
-            .name = "Miasma",
-            .desc = "Launches a poison cloud that damages, slows, and grounds enemies inside.",
+            .name = "剧毒之雾",
+            .desc = "释放一团毒云，对其中的敌人造成伤害、减速并施加禁锢效果。",
             .kind = .special,
             .style = .wall_field,
             .cd = 24,
@@ -89,8 +89,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.10,
         },
         .{
-            .name = "Twin Fang",
-            .desc = "Fires homing fangs dealing bonus magic damage and healing vs Poisoned targets; refunds mana on kill.",
+            .name = "双生毒牙",
+            .desc = "发射追踪毒牙，对中毒目标造成额外魔法伤害并治疗自身；击杀时返还法力值。",
             .kind = .special,
             .style = .bolt_magic,
             .cd = 0.75,
@@ -105,8 +105,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Petrifying Gaze",
-            .desc = "Emits a cone blast that stuns enemies facing Cassiopeia for 2s and slows others by 40%.",
+            .name = "石化凝视",
+            .desc = "释放扇形冲击波，使面向卡西奥佩娅的敌人眩晕2秒，并使其他敌人减速40%。",
             .kind = .special,
             .style = .ult_control,
             .cd = 120,

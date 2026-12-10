@@ -19,11 +19,11 @@ const r_interval: f32 = 0.5;
 const r_radius: f32 = 550.0;
 
 pub const def: data.HeroDef = .{
-    .name = "Kennen",
-    .title = "The Heart of the Tempest",
-    .role = "Mage",
-    .lore = "An ancient yordle guardian of balance who channels lightning through shurikens and tempests.",
-    .passive = .{ "Mark of the Storm", "Abilities apply Storm marks for 6s. At 3 stacks, targets are stunned for 1.25s and Kennen restores 25 energy." },
+    .name = "凯南",
+    .title = "狂暴之心",
+    .role = "法师",
+    .lore = "一位古老的平衡约德尔守护者，通过手里剑和风暴引导闪电。",
+    .passive = .{ "风暴印记", "技能施加风暴印记持续6秒。达到3层时，目标会被眩晕1.25秒且凯南恢复25点能量。" },
     .base = .{
         .hp = 611,
         .mp = 200,
@@ -48,8 +48,8 @@ pub const def: data.HeroDef = .{
     .resource = .energy,
     .abilities = .{
         .{
-            .name = "Thundering Shuriken",
-            .desc = "Hurls a fast shuriken in a line, dealing magic damage to the first enemy hit.",
+            .name = "Q",
+            .desc = "直线投掷高速手里剑，对首个命中的敌人造成魔法伤害。",
             .kind = .bolt,
             .style = .bolt_magic,
             .cd = 7,
@@ -66,8 +66,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Electrical Surge",
-            .desc = "Passive: every 5th basic attack deals bonus magic damage and applies a Storm mark. Active: shocks all marked enemies in range.",
+            .name = "W",
+            .desc = "被动：每5次普攻造成额外魔法伤害并施加风暴印记。主动：电击范围内所有带印记的敌人。",
             .kind = .special,
             .style = .zone_magic,
             .cd = 13,
@@ -83,8 +83,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Lightning Rush",
-            .desc = "Becomes ghosted with massive decaying movement speed for 2s, damaging enemies passed through and gaining attack speed on exit.",
+            .name = "E",
+            .desc = "进入幽灵状态并获得巨幅衰减移速持续2秒，对穿过的敌人造成伤害并在退出时获得攻速加成。",
             .kind = .special,
             .style = .buff_haste,
             .cd = 10,
@@ -98,8 +98,8 @@ pub const def: data.HeroDef = .{
             .radius = 200,
         },
         .{
-            .name = "Slicing Maelstrom",
-            .desc = "Summons a 3s storm granting Armor/MR and striking nearby enemies every 0.5s with ramping lightning damage.",
+            .name = "R",
+            .desc = "召唤持续3秒的风暴，获得护甲与魔抗并每0.5秒用递增的闪电伤害打击附近敌人。",
             .kind = .special,
             .style = .ult_burst,
             .cd = 120,

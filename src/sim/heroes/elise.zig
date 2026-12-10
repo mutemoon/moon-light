@@ -35,7 +35,7 @@ const spiderling_tag: u8 = 1;
 const spiderling_ttl: f32 = 60.0;
 
 pub const def: data.HeroDef = .{
-    .name = "Elise",
+    .name = "伊莉丝",
     .title = "蜘蛛女皇",
     .role = "刺客",
     .lore = "人类与蜘蛛双形态猎手，人类形态积累幼虫控制目标，化作蜘蛛率领群蛛收割。",

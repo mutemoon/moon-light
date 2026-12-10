@@ -15,7 +15,7 @@ const r_half_width: f32 = 100.0;
 const r_fire_delay: f32 = 0.95;
 
 pub const def: data.HeroDef = .{
-    .name = "Lux",
+    .name = "拉克丝",
     .title = "光芒四射",
     .role = "法师 / 辅助",
     .lore = "以光束缚、棱光屏障与透光奇点掌控战局，并在远距离以终极闪光收割。",

@@ -55,13 +55,13 @@ fn clearMarkBuff(g: *Game, src: Entity, dst: Entity, val: f32) void {
 }
 
 pub const def: data.HeroDef = .{
-    .name = "Akali",
-    .title = "The Rogue Assassin",
-    .role = "Assassin",
-    .lore = "Abandoning the Kinkou Order and her title of the Fist of Shadow, Akali now strikes alone, ready to be the deadly weapon her people need.",
+    .name = "阿卡丽",
+    .title = "离群之刺",
+    .role = "刺客",
+    .lore = "叛出均衡教派与暗影之拳称号，阿卡丽孤身一人隐匿于世，立誓成为她的人民所需要的致命武器。",
     .passive = .{
-        "Assassin's Mark",
-        "Dealing ability damage to an enemy hero creates a 500-radius ring around them. Exiting the ring grants Movement Speed and empowers Akali's next basic attack with +125 range, bonus magic damage, and Energy restore.",
+        "刺客印记",
+        "技能对敌方英雄造成伤害时会在其周围生成500半径的圆环。离开圆环可获得移速加成，并强化下一次基础攻击，获得125额外攻击距离、额外魔法伤害与能量回复。",
     },
     .base = .{
         .hp = 600,
@@ -89,8 +89,8 @@ pub const def: data.HeroDef = .{
     .resource = .energy,
     .abilities = .{
         .{
-            .name = "Five Point Strike",
-            .desc = "Throws five kunai in a frontal cone, dealing magic damage and slowing enemies hit at the tip edge by 50%.",
+            .name = "我流奥义！五连标",
+            .desc = "向前方扇形投掷五枚苦无，造成魔法伤害，并使边缘命中的敌人减速50%。",
             .kind = .special,
             .style = .arc_slash,
             .cd = 1.0,
@@ -106,8 +106,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.10,
         },
         .{
-            .name = "Twilight Shroud",
-            .desc = "Drops a smoke bomb that restores 80 Energy, expands maximum Energy by 100, grants decaying Movement Speed, and turns Akali invisible while not attacking or casting.",
+            .name = "我流奥义！霞阵",
+            .desc = "落下烟雾弹，回复80能量，扩展100点能量上限，获得衰减移速，并在不攻击或施法时进入潜行状态。",
             .kind = .special,
             .style = .wall_field,
             .cd = 20,
@@ -119,8 +119,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.0,
         },
         .{
-            .name = "Shuriken Flip",
-            .desc = "Flips backward and throws a shuriken that marks the first enemy hit. Recast to dash globally to the marked enemy for heavy magic damage.",
+            .name = "我流奥义！隼舞",
+            .desc = "后空翻并投掷手裏剑，标记命中的第一个敌人。再次施放可突进至被标记的敌人身旁并造成大量魔法伤害。",
             .kind = .special,
             .style = .bolt_magic,
             .cd = 16,
@@ -138,8 +138,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Perfect Execution",
-            .desc = "Leaps over an enemy hero dealing magic damage, opening a 2.5s recast to dash through enemies and execute based on missing Health.",
+            .name = "无暇之契",
+            .desc = "跃过敌方英雄并造成魔法伤害，开启2.5秒内的再次施放，可穿过敌人并根据已损失生命值造成斩杀伤害。",
             .kind = .special,
             .style = .dash_strike,
             .cd = 120,

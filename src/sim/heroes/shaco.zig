@@ -35,8 +35,8 @@ const e_hit_abilities = [5]data.Ability{
 
 fn makeEHit(slow_amt: f32) data.Ability {
     return .{
-        .name = "Two-Shiv Poison",
-        .desc = "Applies magic damage and slow.",
+        .name = "双毒匕首",
+        .desc = "造成魔法伤害与减速。",
         .kind = .special,
         .style = .bolt_magic,
         .cd = 0,
@@ -49,13 +49,13 @@ fn makeEHit(slow_amt: f32) data.Ability {
 }
 
 pub const def: data.HeroDef = .{
-    .name = "Shaco",
-    .title = "the Demon Jester",
-    .role = "Assassin",
-    .lore = "A mischievous shadow jester who strikes from behind with traps, decoys, and poisoned blades.",
+    .name = "萨科",
+    .title = "恶魔小丑",
+    .role = "刺客",
+    .lore = "一个淘气的暗影小丑，擅长用陷阱、分身和毒刃从背后给予致命一击。",
     .passive = .{
-        "Backstab",
-        "Basic attacks and Two-Shiv Poison deal bonus damage when striking enemies from behind.",
+        "背刺",
+        "普攻和双毒匕首在从背后攻击敌人时会造成额外伤害。",
     },
     .base = .{
         .hp = 630,
@@ -86,8 +86,8 @@ pub const def: data.HeroDef = .{
     .build = &.{ .dorans_blade, .berserkers, .eclipse, .bastionbreaker, .infinity_edge, .deaths_dance },
     .abilities = .{
         .{
-            .name = "Deceive",
-            .desc = "Blinks to a location and turns invisible, guaranteeing a critical strike on the next basic attack.",
+            .name = "欺诈魔术",
+            .desc = "闪烁至目标地点并进入隐形状态，确保下次普攻必定暴击。",
             .kind = .special,
             .style = .buff_haste,
             .cd = 13.0,
@@ -98,8 +98,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Jack In The Box",
-            .desc = "Places a stealth box that arms, fears nearby enemies, and fires rapid magic bolts.",
+            .name = "惊魂魔盒",
+            .desc = "放置一个隐形魔盒，激活后恐惧附近敌人并快速射出魔法飞弹。",
             .kind = .special,
             .style = .summon_cast,
             .cd = 15.0,
@@ -114,8 +114,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.1,
         },
         .{
-            .name = "Two-Shiv Poison",
-            .desc = "Passively slows on basic attack while off cooldown. Active throws a homing dagger dealing magic execute damage.",
+            .name = "双毒匕首",
+            .desc = "技能未冷却时普攻附带减速。主动投掷追踪匕首，造成魔法斩杀伤害。",
             .kind = .special,
             .style = .bolt_magic,
             .cd = 8.0,
@@ -130,8 +130,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.1,
         },
         .{
-            .name = "Hallucinate",
-            .desc = "Vanishes briefly and spawns a clone that explodes on death into three mini fear boxes.",
+            .name = "幻像",
+            .desc = "短暂消失并召唤一个分身，死亡时会引爆并分裂出三个微型恐惧魔盒。",
             .kind = .special,
             .style = .summon_cast,
             .cd = 100.0,

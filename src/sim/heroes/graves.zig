@@ -50,13 +50,13 @@ const r_recoil_speed: f32 = 1200.0;
 // ent[0]: Q outbound visual projectile, ent[1]: R visual projectile
 
 pub const def: data.HeroDef = .{
-    .name = "Graves",
-    .title = "The Outlaw",
-    .role = "Marksman",
-    .lore = "A wanted mercenary wielding a double-barreled shotgun loaded with explosive shells.",
+    .name = "格雷福斯",
+    .title = "法外狂徒",
+    .role = "射手",
+    .lore = "一个被通缉的雇佣兵，挥舞着装填爆炸弹药的双管霰弹枪。",
     .passive = .{
-        "New Destiny",
-        "Basic attacks consume shells (max 2, 2s reload) and blast a cone of pellets that knock back non-heroes.",
+        "新命运",
+        "普攻消耗弹药（最多2发，2秒填弹）并轰出呈锥形的散弹，能击退非英雄单位。",
     },
     .base = .{
         .hp = 625,
@@ -97,8 +97,8 @@ pub const def: data.HeroDef = .{
     },
     .abilities = .{
         .{
-            .name = "End of the Line",
-            .desc = "Fires an explosive round that detonates and returns along its powder trail after hitting terrain or max range.",
+            .name = "Q",
+            .desc = "发射一枚爆炸弹，在命中地形或达到最大射程后会引爆，并沿火药轨迹返回。",
             .kind = .special,
             .style = .bolt_phys,
             .cd = 13.0,
@@ -115,8 +115,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Smoke Screen",
-            .desc = "Launches a smoke canister dealing magic damage and creating a cloud that slows and blinds enemies inside for 4s.",
+            .name = "W",
+            .desc = "投掷一颗烟雾弹造成魔法伤害，并生成一片烟云，使身处其中的敌人减速并失明4秒。",
             .kind = .special,
             .style = .zone_magic,
             .cd = 26.0,
@@ -132,8 +132,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Quickdraw",
-            .desc = "Dashes forward, reloads 1 shell, resets attack timer, and grants a stacking True Grit armor and MR buff.",
+            .name = "E",
+            .desc = "向前突进，填装1发子弹，重置普攻计时器，并获得可叠加的纯爷们护甲与魔抗加成。",
             .kind = .special,
             .style = .dash_strike,
             .cd = 16.0,
@@ -145,8 +145,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Collateral Damage",
-            .desc = "Fires an explosive shell and recoils backward. Explodes into a cone of shrapnel upon hitting a hero or max range.",
+            .name = "R",
+            .desc = "发射一颗强力榴弹并向后后坐。击中英雄或达到最大射程后呈锥形爆开造成物理伤害。",
             .kind = .special,
             .style = .ult_burst,
             .cd = 100.0,

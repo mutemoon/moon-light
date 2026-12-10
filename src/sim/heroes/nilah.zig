@@ -43,13 +43,13 @@ const r_pull_dist: f32 = 240.0;
 const passive_share_range: f32 = 1000.0;
 
 pub const def: data.HeroDef = .{
-    .name = "Nilah",
-    .title = "The Joy Unending",
-    .role = "Fighter / Skirmisher",
-    .lore = "An ascetic warrior from a distant land who wields the liquid blade of the primal demon of joy.",
+    .name = "尼菈",
+    .title = "不羁之悦",
+    .role = "战士 / 斗士",
+    .lore = "来自遥远国度的苦行武者，挥舞着原始欢愉恶魔的液态之刃。",
     .passive = .{
-        "Joy Unending",
-        "Amplifies heals and shields for Nilah and nearby allies, and shares bonus XP when slaying lane minions near an ally.",
+        "不羁之悦",
+        "放大尼菈及附近友军的治疗与护盾效果，并在与队友一同击杀附近线上的小兵时共享额外经验值。",
     },
     .base = .{
         .hp = 570,
@@ -80,8 +80,8 @@ pub const def: data.HeroDef = .{
     .build = &.{ .dorans_blade, .berserkers, .infinity_edge, .bloodthirster, .deaths_dance, .botrk },
     .abilities = .{
         .{
-            .name = "Formless Blade",
-            .desc = "Passive: Crit grants armor penetration and champion-damage healing that overflows into a shield. Active: Whip thrust empowering basic attacks with +125 range, cone splash, and attack speed for 4s.",
+            .name = "无形之刃",
+            .desc = "被动：暴击提供护甲穿透和英雄伤害治疗并溢出转化为护盾。主动：挥鞭强化基础攻击，获得+125射程、锥形溅射与4秒攻速。",
             .kind = .special,
             .style = .arc_slash,
             .cd = 4.0,
@@ -97,8 +97,8 @@ pub const def: data.HeroDef = .{
             .buff_dur = q_buff_dur,
         },
         .{
-            .name = "Jubilant Veil",
-            .desc = "Shrouds Nilah in mist for 2.25s, dodging basic attacks, reducing magic damage taken by 25%, gaining ghosting and move speed, and sharing protection with touched allies.",
+            .name = "欢庆面纱",
+            .desc = "使尼菈披上迷雾2.25秒，闪避基础攻击，减少25%所受魔法伤害，获得幽灵状态与移速，并与触碰的队友共享保护。",
             .kind = .special,
             .style = .buff_haste,
             .cd = 26,
@@ -112,8 +112,8 @@ pub const def: data.HeroDef = .{
             .ms_pct = 0.15,
         },
         .{
-            .name = "Slipstream",
-            .desc = "Holds up to 2 charges. Dashes through a target unit, dealing physical damage to enemies passed through.",
+            .name = "轻澜",
+            .desc = "储存最多2层充能。穿过目标单位突进，对穿过的敌人造成物理伤害。",
             .kind = .special,
             .style = .dash_strike,
             .cd = 0.5,
@@ -129,8 +129,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.10,
         },
         .{
-            .name = "Apotheosis",
-            .desc = "Whirls Nilah's whip for 1s, damaging nearby enemies before pulling them inward, dealing burst damage, and healing Nilah and nearby allies.",
+            .name = "蓬勃罗网",
+            .desc = "挥舞尼菈的鞭子持续1秒，在将附近敌人拉向中心之前对其造成伤害，造成爆发伤害并治疗尼菈及附近友军。",
             .kind = .special,
             .style = .ult_control,
             .cd = 110,

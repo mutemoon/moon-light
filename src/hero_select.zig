@@ -13,6 +13,7 @@ const Rect = ui.Rect;
 
 pub const Role = enum(u8) {
     all,
+    original,
     fighter,
     mage,
     assassin,
@@ -23,6 +24,7 @@ pub const Role = enum(u8) {
     pub fn label(r: Role) []const u8 {
         return switch (r) {
             .all => "全部",
+            .original => "原创",
             .fighter => "战士",
             .mage => "法师",
             .assassin => "刺客",
@@ -59,9 +61,10 @@ fn anyMatch(hay: []const u8, comptime needles: []const []const u8) bool {
 
 pub fn matchesRole(kind: data.HeroKind, role: Role) bool {
     if (role == .all) return true;
+    if (role == .original) return kind == .warden or kind == .ash;
     const rs = data.hero(kind).role;
     return switch (role) {
-        .all => true,
+        .all, .original => unreachable,
         .fighter => anyMatch(rs, &.{ "战士", "斗士", "Fighter", "Skirmisher", "Bruiser", "Juggernaut", "近战" }),
         .mage => anyMatch(rs, &.{ "法师", "法刺", "炮台", "Mage", "巫", "术士" }),
         .assassin => anyMatch(rs, &.{ "刺客", "法刺", "Assassin", "潜" }),
@@ -523,6 +526,11 @@ test "hero_select: filters all 160 heroes by role and multilingual search query"
         const sub = st.filter(&buf);
         try std.testing.expect(sub.len > 0 and sub.len < 160);
     }
+    st.role = .original;
+    const orig = st.filter(&buf);
+    try std.testing.expectEqual(@as(usize, 2), orig.len);
+    try std.testing.expectEqual(data.HeroKind.warden, orig[0]);
+    try std.testing.expectEqual(data.HeroKind.ash, orig[1]);
     st.role = .all;
 
     // English ID & Chinese name searches across wave heroes

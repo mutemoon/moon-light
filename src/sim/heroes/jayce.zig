@@ -43,7 +43,7 @@ const capacitor_ms: f32 = 40;
 const transform_empower_dur: f32 = 5.0;
 
 pub const def: data.HeroDef = .{
-    .name = "Jayce",
+    .name = "杰斯",
     .title = "未来守护者",
     .role = "战士",
     .lore = "海克斯科技锤炮双形态战士，以远程炮击消耗并在近战重锤间切换压制。",

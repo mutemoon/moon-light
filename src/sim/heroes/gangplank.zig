@@ -44,7 +44,7 @@ const r_waves: f32 = 12.0;
 // perm_u  : Silver Serpents count
 
 pub const def: data.HeroDef = .{
-    .name = "Gangplank",
+    .name = "普朗克",
     .title = "海洋之灾",
     .role = "战士",
     .lore = "盘踞比尔吉沃特的狠辣船长，以火药桶连锁爆破战场，并用加农炮弹幕支援全图。",

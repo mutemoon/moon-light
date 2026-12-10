@@ -23,8 +23,8 @@ const spray_bolt_width: f32 = 60.0;
 const spray_bolt_speed: f32 = 2200.0;
 
 pub const def: data.HeroDef = .{
-    .name = "Twitch",
-    .title = "The Plague Rat",
+    .name = "图奇",
+    .title = "瘟疫之源",
     .role = "射手 / 刺客",
     .lore = "潜伏在月境暗巷的疫鼠射手，以淬毒弩矢不断叠加真实伤害并在暗影中展开穿透齐射。",
     .passive = .{ "致命毒液", "普攻与毒瓶为目标叠加最多6层毒液，持续6秒每秒造成1-5(+3%AP)真实伤害。" },

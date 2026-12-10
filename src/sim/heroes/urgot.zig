@@ -84,7 +84,7 @@ pub const def: c.data.HeroDef = .{
     .per = .{ .hp = 102, .mp = 45, .hp_regen = 0.14, .mp_regen = 0.16, .ad = 4.0, .armor = 4.6, .mr = 2.05, .as_pct = 0.037 },
     .projectile_speed = 2200,
     .abilities = .{
-        .{ .style = .zone_phys, .windup = 0.20, .recover = 0.12, .name = "腐蚀性Charge", .desc = "向目标区域发射腐蚀弹，造成范围物理伤害与短暂强减速，命中后可用 W 取消后摇", .kind = .special, .cd = 10, .cd_per = 0.5, .mana = 70, .dmg = 40, .dmg_per = 30, .ad = 0.60, .range = 800, .radius = 250, .dtype = .physical },
+        .{ .style = .zone_phys, .windup = 0.20, .recover = 0.12, .name = "腐蚀性电荷", .desc = "向目标区域发射腐蚀弹，造成范围物理伤害与短暂强减速，命中后可用 W 取消后摇", .kind = .special, .cd = 10, .cd_per = 0.5, .mana = 70, .dmg = 40, .dmg_per = 30, .ad = 0.60, .range = 800, .radius = 250, .dtype = .physical },
         .{ .style = .buff_haste, .windup = 0, .recover = 0, .name = "净化", .desc = "切换机枪扫射周围敌人并优先攻击被技能命中的英雄（自降 25% 移速），满级无消耗且可永久开启", .kind = .special, .cd = 12, .cd_per = 3, .mana = 40, .range = 490, .dtype = .physical },
         .{ .style = .dash_strike, .windup = 0.42, .recover = 0.14, .name = "蔑视", .desc = "获得护盾并向前冲刺（可穿薄墙），踩踏非英雄；撞到敌方英雄即停下并将其向后甩出", .kind = .special, .cd = 16, .cd_per = 0.5, .mana = 60, .dmg = 60, .dmg_per = 40, .ad = 1.0, .range = 475, .radius = 120, .dtype = .physical },
         .{ .style = .ult_burst, .windup = 0.45, .recover = 0.15, .name = "超越死亡的恐惧", .desc = "射出化学钻头穿刺首位敌方英雄；生命值低于阈值时直接拖入处决，恐惧周围敌人并大幅加速 3 秒", .kind = .special, .cd = 100, .cd_per = 15, .mana = 100, .dmg = 150, .dmg_per = 150, .ad = 1.0, .range = 2500, .radius = 80, .dtype = .physical },

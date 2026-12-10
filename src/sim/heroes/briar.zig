@@ -32,9 +32,9 @@ const Entity = c.Entity;
 // dyn.u[7]:  1 while W1 (Blood Frenzy) initial dash is in flight
 
 pub const def: c.data.HeroDef = .{
-    .name = "Briar",
+    .name = "贝蕾亚",
     .title = "受约束的饥饿",
-    .role = "Diver",
+    .role = "冲阵战士",
     .lore = "挣脱血石枷锁的饥饿血魔，在血之狂怒中失控噬咬猎物，并以赤红诅咒维系不灭生机。",
     .passive = .{
         "赤红诅咒",

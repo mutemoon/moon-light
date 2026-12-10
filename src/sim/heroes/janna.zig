@@ -44,7 +44,7 @@ const r_tick_interval: f32 = 0.25;
 const r_max_ticks: u8 = 12;
 
 pub const def: c.data.HeroDef = .{
-    .name = "Janna",
+    .name = "迦娜",
     .title = "风暴之怒",
     .role = "辅助 / 法师",
     .lore = "呼啸的狂风守护着同行者，也能在一瞬之间将逼近的敌人吹散。",

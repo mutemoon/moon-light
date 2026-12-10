@@ -29,9 +29,9 @@ const Entity = c.Entity;
 // dyn.perm_u:  Death in Lavender permanent stacks
 
 pub const def: c.data.HeroDef = .{
-    .name = "Bel'Veth",
+    .name = "卑尔维斯",
     .title = "虚空女皇",
-    .role = "Skirmisher",
+    .role = "斗士",
     .lore = "虚空女皇吞噬万物的记忆与血肉，以随战斗无限叠升的攻速和虚空突涌碾碎战场。",
     .passive = .{
         "死亡之紫",

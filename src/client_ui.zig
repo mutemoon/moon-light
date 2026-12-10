@@ -323,7 +323,7 @@ pub const State = struct {
             st.hero_picker.page = if (scroll < 0) (st.hero_picker.page + 1) % pages else (if (st.hero_picker.page > 0) st.hero_picker.page - 1 else pages - 1);
         }
 
-        draft_mod.drawFilterBar(&st.hero_picker, u, .{ .x = left_x + 10, .y = top + 10, .w = panel_w - 20, .h = 28 }, pages);
+        const filter_h = draft_mod.drawFilterBar(&st.hero_picker, u, .{ .x = left_x + 10, .y = top + 10, .w = panel_w - 20, .h = 28 }, pages);
 
         if (list.len == 0) {
             u.label(left_x + panel_w * 0.5, top + panel_h * 0.5, 13, .center, dim, "无匹配");
@@ -331,10 +331,10 @@ pub const State = struct {
             const start = st.hero_picker.page * per_page;
             const end = @min(start + per_page, list.len);
             const gx0 = left_x + 10;
-            const gy0 = top + 46;
+            const gy0 = top + 18 + filter_h;
             const gap: f32 = 6;
             const cw = (panel_w - 20 - gap * @as(f32, @floatFromInt(cols - 1))) / @as(f32, @floatFromInt(cols));
-            const ch = (panel_h - 56 - gap * @as(f32, @floatFromInt(rows_n - 1))) / @as(f32, @floatFromInt(rows_n));
+            const ch = (panel_h - 28 - filter_h - gap * @as(f32, @floatFromInt(rows_n - 1))) / @as(f32, @floatFromInt(rows_n));
             for (list[start..end], 0..) |k, idx| {
                 const c = idx % cols;
                 const r_i = idx / cols;

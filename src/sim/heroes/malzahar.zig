@@ -23,7 +23,7 @@ const q_bolt_window: f32 = 0.22;
 const w_spawn_delay: f32 = 0.10;
 
 pub const def: data.HeroDef = .{
-    .name = "Malzahar",
+    .name = "玛尔扎哈",
     .title = "虚空先知",
     .role = "法师",
     .lore = "以虚空传送门、恶兆传染与虚灵蜂群蚕食敌人，并用冥府之握压制关键目标。",

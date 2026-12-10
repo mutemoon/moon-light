@@ -27,8 +27,8 @@ const r_spread_radius: f32 = 550.0;
 const r_root_dur: f32 = 2.0;
 
 pub const def: data.HeroDef = .{
-    .name = "Varus",
-    .title = "The Arrow of Retribution",
+    .name = "韦鲁斯",
+    .title = "惩戒之箭",
     .role = "射手 / 炮手",
     .lore = "背负暗裔弓矢的复仇射手，以枯萎印记层层侵蚀敌人，再用蓄力穿刺箭与腐败锁链将其贯穿禁锢。",
     .passive = .{ "复仇渴望", "击杀单位获得持续5秒的攻速加成（参与击杀英雄翻三倍），并随攻速获得额外攻击力与法强。" },

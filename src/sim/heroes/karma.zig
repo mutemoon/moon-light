@@ -42,7 +42,7 @@ const mantra_dur: f32 = 8.0;
 const passive_refund: f32 = 4.0;
 
 pub const def: c.data.HeroDef = .{
-    .name = "Karma",
+    .name = "卡尔玛",
     .title = "扇子妈",
     .role = "法师 / 辅助",
     .lore = "灵魂之火在双扇间流转，既能以光焰灼击来敌，亦能化作庇佑全军的疾风之盾。",

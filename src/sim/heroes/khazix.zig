@@ -26,13 +26,13 @@ const iso_mark_val: f32 = 3.0;
 const iso_mark_range: f32 = 1200;
 
 pub const def: data.HeroDef = .{
-    .name = "Kha'Zix",
-    .title = "the Voidreaver",
-    .role = "Assassin",
-    .lore = "An evolving void predator who hunts isolated prey from the shadows.",
+    .name = "卡兹克",
+    .title = "虚空掠夺者",
+    .role = "刺客",
+    .lore = "不断进化的虚空掠食者，在阴影中狩猎孤立无援的猎物。",
     .passive = .{
-        "Unseen Threat",
-        "When unseen by enemy heroes or entering Void Assault stealth, Kha'Zix's next basic attack against an enemy hero deals bonus magic damage and slows by 25% for 2s.",
+        "无形威胁",
+        "当未被敌方英雄看见或进入虚空来袭的潜行状态时，卡兹克对敌方英雄的下一次基础攻击会造成额外魔法伤害并在2秒内减速25%。",
     },
     .base = .{
         .hp = 643,
@@ -63,8 +63,8 @@ pub const def: data.HeroDef = .{
     .build = &.{ .dorans_blade, .ionian_boots, .eclipse, .bastionbreaker, .deaths_dance },
     .abilities = .{
         .{
-            .name = "Taste Their Fear",
-            .desc = "Slashes target enemy for physical damage, dealing +110% bonus damage to Isolated targets. Evolved: +50 attack and Q range, 45% CD refund vs Isolated.",
+            .name = "品尝恐惧",
+            .desc = "对目标敌人挥砍造成物理伤害，对孤立无援的目标造成110%额外伤害。进化：增加50攻击与Q射程，对孤立目标返还45%冷却。",
             .kind = .special,
             .style = .arc_slash,
             .cd = 4.0,
@@ -79,8 +79,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Void Spike",
-            .desc = "Fires an exploding spike that damages and slows enemies, healing Kha'Zix if within the blast. Evolved: fires 3 spikes in a cone with a heavy slow.",
+            .name = "虚空刺突",
+            .desc = "发射一枚爆炸刺体，对敌人造成伤害与减速，若在爆炸范围内则治疗卡兹克。进化：呈锥形发射3枚刺体并附带强力减速。",
             .kind = .special,
             .style = .bolt_phys,
             .cd = 8.0,
@@ -101,8 +101,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.10,
         },
         .{
-            .name = "Leap",
-            .desc = "Leaps to a target location, dealing physical damage on impact. Evolved: +200 range and resets cooldown on champion takedown.",
+            .name = "跃击",
+            .desc = "跃向目标位置，落地时造成物理伤害。进化：增加200射程并在参与英雄击杀时重置冷却。",
             .kind = .special,
             .style = .dash_strike,
             .cd = 12.0,
@@ -119,8 +119,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Void Assault",
-            .desc = "Becomes invisible and gains 40% movement speed for 1.25s with 1 recast within 10s, priming Unseen Threat. Automatically evolves Q, W, E, R with rank.",
+            .name = "虚空来袭",
+            .desc = "进入隐形状态并获得40%移速持续1.25秒，10秒内可施放1次，触发无形威胁。随等级自动进化Q、W、E、R。",
             .kind = .special,
             .style = .buff_haste,
             .cd = 80.0,

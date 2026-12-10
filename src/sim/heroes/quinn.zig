@@ -40,13 +40,13 @@ const r_recast_cd: f32 = 3.0;
 const r_skystrike_radius: f32 = 700.0;
 
 pub const def: data.HeroDef = .{
-    .name = "Quinn",
-    .title = "Demacia's Wings",
-    .role = "Marksman / Assassin",
-    .lore = "An elite ranger-knight of Demacia who operates behind enemy lines with her legendary eagle, Valor.",
+    .name = "奎因",
+    .title = "德玛西亚之翼",
+    .role = "射手 / 刺客",
+    .lore = "德玛西亚的精锐游骑兵，与其传奇巨鹰华洛一同在敌后协同作战。",
     .passive = .{
-        "Harrier",
-        "Valor periodically marks nearby enemies as Vulnerable. Quinn's basic attacks against Vulnerable targets deal bonus physical damage and trigger Heightened Senses.",
+        "鹰眼",
+        "华洛定期将附近敌人标记为易损状态。奎因对易损目标的普攻造成额外物理伤害并触发敏锐感知。",
     },
     .base = .{
         .hp = 535,
@@ -77,8 +77,8 @@ pub const def: data.HeroDef = .{
     .build = &.{ .dorans_blade, .berserkers, .infinity_edge, .bloodthirster, .botrk, .deaths_dance },
     .abilities = .{
         .{
-            .name = "Blinding Assault",
-            .desc = "Valor flies out in a line, exploding on the first enemy hit to deal physical damage, blind enemies for 1.75s, and mark the primary target Vulnerable.",
+            .name = "炫目攻势",
+            .desc = "华洛直线飞出，在首个命中的敌人处爆炸造成物理伤害，致盲1.75秒并标记主目标为易损。",
             .kind = .bolt,
             .style = .bolt_phys,
             .cd = 11,
@@ -100,8 +100,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.10,
         },
         .{
-            .name = "Heightened Senses",
-            .desc = "Passive: Attacking a Vulnerable target grants bonus attack speed and move speed for 2s. Active: Valor reveals a wide 2100-unit area for 2s.",
+            .name = "敏锐感知",
+            .desc = "被动：攻击易损目标获得2秒攻速与移速加成。主动：华洛照亮周围2100码超大范围2秒。",
             .kind = .special,
             .style = .buff_haste,
             .cd = 50,
@@ -114,8 +114,8 @@ pub const def: data.HeroDef = .{
             .buff_dur = w_buff_dur,
         },
         .{
-            .name = "Vault",
-            .desc = "Quinn dashes to an enemy, dealing physical damage, knocking them back, slowing by 50%, marking them Vulnerable, and vaulting back to her attack range.",
+            .name = "盘旋",
+            .desc = "奎因突进至敌人身前，造成物理伤害并击退、减速50%、标记易损，随后后空翻至攻击距离。",
             .kind = .special,
             .style = .dash_strike,
             .cd = 12,
@@ -135,8 +135,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.10,
         },
         .{
-            .name = "Behind Enemy Lines",
-            .desc = "Channels for 2.0s to mount Valor, gaining 70/100/130% move speed. Attacking or recasting ends the flight with Skystrike AoE physical damage.",
+            .name = "深入敌后",
+            .desc = "引导2秒骑乘华洛，获得70/100/130%移速。攻击或再次施放会终结飞行并造成蓄空击范围物理伤害。",
             .kind = .special,
             .style = .ult_burst,
             .cd = r_recast_cd,

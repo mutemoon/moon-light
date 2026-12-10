@@ -37,13 +37,13 @@ const w_bolt_probe_step: f32 = 20.0;
 const e_vault_probe_max: f32 = 1200.0;
 
 pub const def: data.HeroDef = .{
-    .name = "Zeri",
-    .title = "The Spark of Zaun",
-    .role = "Marksman",
-    .lore = "A headstrong, spirited young woman from Zaun's working-class tiers who channels her volatile electric magic through a custom-built rifle.",
+    .name = "泽丽",
+    .title = "祖安花火",
+    .role = "射手",
+    .lore = "一个来自祖安底层、性格倔强的活力少女，通过定制步枪引导她那不稳定的雷电魔法。",
     .passive = .{
-        "Living Battery",
-        "Moving and casting abilities build charge. At max charge, Zeri's next basic attack deals bonus magic damage and target max-HP damage while slowing. Gaining a shield grants bonus Movement Speed.",
+        "电能共振",
+        "移动和施放技能会积累充能。满充能时，泽丽的下次普攻造成额外魔法伤害和目标最大生命值伤害并减速。获得护盾时可获得额外移速。",
     },
     .base = .{
         .hp = 600,
@@ -70,8 +70,8 @@ pub const def: data.HeroDef = .{
     .projectile_speed = 1800,
     .abilities = .{
         .{
-            .name = "Burst Fire",
-            .desc = "Fires a burst of 7 physical rounds forward; cooldown scales with Attack Speed, and excess Attack Speed above 1.50 converts into bonus Attack Damage.",
+            .name = "电能迸射",
+            .desc = "向前发射7发物理子弹；冷却随攻速缩减，超过1.50的溢出攻速会转化为额外攻击力。",
             .kind = .special,
             .style = .bolt_phys,
             .cd = 1.2,
@@ -87,8 +87,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Ultrashock Laser",
-            .desc = "Fires an electric pulse that slows and damages the first enemy hit; hitting terrain expands it into a long-range wide laser.",
+            .name = "超激电磁炮",
+            .desc = "发射一束电流，对首个命中的敌人造成减速与伤害；若命中地形则会扩散为超远距离的广域激光。",
             .kind = .special,
             .style = .bolt_magic,
             .cd = 12,
@@ -109,8 +109,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.15,
         },
         .{
-            .name = "Spark Surge",
-            .desc = "Dashes forward and vaults across thin terrain, empowering Burst Fire with piercing lightning for 5s. Attacks and Burst Fire reduce Spark Surge's cooldown.",
+            .name = "火花冲刺",
+            .desc = "向前突进并翻越薄墙，强化电能迸射5秒使其附带穿透闪电。攻击和电能迸射可缩短火花冲刺的冷却。",
             .kind = .special,
             .style = .dash_strike,
             .cd = 22,
@@ -122,8 +122,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Lightning Crash",
-            .desc = "Discharges a nova of electricity, gaining Overcharge stacks on champion hit that grant stacking Movement Speed, Attack Speed, and chain lightning on attacks.",
+            .name = "雷霆万钧",
+            .desc = "释放电流新星，击中英雄时获得超载层数，提供叠加移速、攻速以及普攻附带连锁闪电。",
             .kind = .special,
             .style = .ult_burst,
             .cd = 80,

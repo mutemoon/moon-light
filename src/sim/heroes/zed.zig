@@ -47,7 +47,7 @@ const death_mark_tag: f32 = 814.0;
 // pt[0]   : W Living Shadow landing destination
 
 pub const def: data.HeroDef = .{
-    .name = "Zed",
+    .name = "劫",
     .title = "影流之主",
     .role = "刺客",
     .lore = "执掌禁断影术的忍者宗师，借影分身同步斩击并在死亡标记爆发前收割猎物。",
