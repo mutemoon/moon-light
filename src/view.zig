@@ -64,18 +64,27 @@ pub const Camera = struct {
     pitch: f32 = 0.98, // radians below the horizon
     up0: f32 = 0, // look-at height (dev close-ups)
     lift: f32 = 0, // floor under the focus, eased
-    const fov: f32 = 0.72;
+    fov: f32 = 0.72,
+    yaw: f32 = 0,
+    roll: f32 = 0,
+    cinematic: bool = false,
 
     pub fn update(c: *Camera, aspect: f32) void {
         c.at.x = std.math.clamp(c.at.x, 0, map.wf);
         c.at.y = std.math.clamp(c.at.y, 0, map.hf);
         // `at` is in simulation units; the camera works in metres.
         const t = Vec3.init(c.at.x / map.unit_per_m + c.shake.x, c.up0 + c.lift, -c.at.y / map.unit_per_m - c.shake.y);
-        c.eye = t.add(.init(0, @sin(c.pitch) * c.zoom, @cos(c.pitch) * c.zoom * turnSign()));
-        c.vp = Mat4.perspective(fov, aspect, 1, 320).mul(Mat4.lookAt(c.eye, t, .init(0, 1, 0)));
+        const horiz = @cos(c.pitch) * c.zoom;
+        const ts = turnSign();
+        c.eye = t.add(.init(@sin(c.yaw) * horiz * ts, @sin(c.pitch) * c.zoom, @cos(c.yaw) * horiz * ts));
         c.fwd = t.sub(c.eye).norm();
-        c.right = c.fwd.cross(.init(0, 1, 0)).norm();
+        const base_r = c.fwd.cross(.init(0, 1, 0)).norm();
+        const base_u = base_r.cross(c.fwd);
+        const cr = @cos(c.roll);
+        const sr = @sin(c.roll);
+        c.right = base_r.mul(cr).add(base_u.mul(sr));
         c.up = c.right.cross(c.fwd);
+        c.vp = Mat4.perspective(c.fov, aspect, 1, 320).mul(Mat4.lookAt(c.eye, t, c.up));
     }
 
     /// Studio framing for the hero-select screen, or a close-up of one subject.
@@ -112,7 +121,7 @@ pub const Camera = struct {
 
     /// Screen pixel -> point on the ground plane.
     pub fn pick(c: *const Camera, mx: f32, my: f32, w: f32, h: f32) Vec2 {
-        const t = @tan(fov / 2);
+        const t = @tan(c.fov / 2);
         const nx = (mx / w * 2 - 1) * t * w / h;
         const ny = (1 - my / h * 2) * t;
         const d = c.fwd.add(c.right.mul(nx)).add(c.up.mul(ny));
@@ -275,6 +284,7 @@ fn scenery(b: Builder, cam: *const Camera, time: f32, ours: []const Ally) void {
 /// `p` and `r` in metres.
 fn near(cam: *const Camera, p: Vec2, r: f32) bool {
     const k = cam.zoom;
+    if (cam.cinematic) return p.dist(cam.at.mul(to_m)) < @max(k * 1.75, 22.0) + r;
     const d = p.sub(cam.at.mul(to_m)).mul(turnSign());
     return @abs(d.x) < k * 1.15 + r and d.y < k * 1.15 + r and d.y > -k * 0.75 - r;
 }
@@ -419,7 +429,7 @@ pub fn build(g: *Game, b_in: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f
                 const hidden = ov.hide_body or (if (g.w.get(row.e, .mover)) |m| m.dash_t > 0 and m.dash_hide_body else false);
                 if (!hidden) {
                     const mine = row.e.eql(g.player);
-                    b.ring(p, 0.95 * ov.body_scale, if (mine) 0.10 else 0.07, if (mine) style.ui.good else teamColor(u.team), 0.7);
+                    if (!cam.cinematic) b.ring(p, 0.95 * ov.body_scale, if (mine) 0.10 else 0.07, if (mine) style.ui.good else teamColor(u.team), 0.7);
                     if (ov.pet_body) |pb| {
                         if (ov.pet_tint_override) pose.tint_col = ov.pet_col;
                         anim.pet(b, pb, ov.pet_col, ov.pet_scale, ov.pet_glow, draw_p, draw_face, pose);
@@ -448,7 +458,7 @@ pub fn build(g: *Game, b_in: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f
                 const strike: f32 = if (t.target.isNone()) 0 else std.math.clamp(1 - since / 0.3, 0, 1);
                 anim.tower(b, u.team, t.tier, p, time, t.vulnerable, 1 - hp.hp / hp.max, strike, aim_at, pose.hit, pose.stasis);
                 // Warn the player when in range of a hostile tower.
-                if (!g.no_tower_attack and u.team != state.side) if (g.w.get(g.player, .pos)) |pp| {
+                if (!cam.cinematic and !g.no_tower_attack and u.team != state.side) if (g.w.get(g.player, .pos)) |pp| {
                     const rr = (row.w.get(row.e, .stats).?.range + g.w.get(g.player, .unit).?.radius) * to_m; // same test as towerSystem
                     const d = pp.p.mul(to_m).dist(p);
                     if (d < rr + 4) b.ring(p, rr, 0.14, enemy, if (t.target.eql(g.player)) 0.95 else 0.4 * std.math.clamp((rr + 4 - d) / 4, 0.2, 1));
@@ -466,7 +476,7 @@ pub fn build(g: *Game, b_in: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f
             .summon => {
                 if (g.w.get(row.e, .summon)) |sm| {
                     if (!zon_play.drawSummon(g, b, row.e, sm, p, face, pose, fx.anims.get(row.e), dt)) {
-                        b.ring(p, 0.52, 0.07, teamColor(u.team), 0.7);
+                        if (!cam.cinematic) b.ring(p, 0.52, 0.07, teamColor(u.team), 0.7);
                         switch (sm.kind) {
                             .clone => {
                                 const okind = if (g.w.get(sm.owner, .hero)) |oh| oh.kind else .ash;
@@ -492,8 +502,10 @@ pub fn build(g: *Game, b_in: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f
         if (w.team != state.side and !g.inSight(state.side, w.p)) continue;
         const wm = w.p.mul(to_m);
         const wcol = if (w.team == state.side) style.ui.sprout else enemy;
-        b.ring(wm, 0.45, 0.08, wcol, 0.9);
-        b.ring(wm, game.wards.sight_radius * to_m, 0.06, wcol, 0.14);
+        if (!cam.cinematic) {
+            b.ring(wm, 0.45, 0.08, wcol, 0.9);
+            b.ring(wm, game.wards.sight_radius * to_m, 0.06, wcol, 0.14);
+        }
         b.light(.init(wm.x, gy(wm) + 1.1, -wm.y), style.k(wcol, 1.3), 4.5);
     }
     // Small simulation-side markers & ground telegraphs.

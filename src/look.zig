@@ -118,13 +118,15 @@ fn report(name: []const u8, rgb: []const u8) void {
 }
 
 pub fn run(gpa: std.mem.Allocator, io: std.Io, topic: []const u8, validate: bool, env: *const std.process.Environ.Map) !void {
-    const a = try App.init(gpa, io, .{ .hidden = true, .validate = validate, .seed = 7, .env = env });
+    const is_trailer = std.mem.eql(u8, topic, "trailer") or std.mem.startsWith(u8, topic, "trailer:");
+    const a = try App.init(gpa, io, .{ .hidden = true, .no_retina = is_trailer, .validate = validate, .seed = 7, .env = env });
     defer a.deinit();
     while (a.sculpting) |f| { // a package sculpts first
         if (f.state.load(.acquire) == .failed) return error.ForgeFailed;
         try a.frame(step, false);
         a.io.sleep(.fromMilliseconds(50), .awake) catch {};
     }
+    if (is_trailer) return @import("look_trailer.zig").run(a, topic);
     if (std.mem.startsWith(u8, topic, "lobby:")) return online_sheets.lobbySheet(a, topic["lobby:".len..]);
     if (std.mem.startsWith(u8, topic, "net:")) return online_sheets.netSheet(a, topic["net:".len..]);
     if (std.mem.startsWith(u8, topic, "replay:")) return @import("look_replay.zig").replaySheet(a, "replay", topic[7..]);

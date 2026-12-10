@@ -63,7 +63,7 @@ pub const App = struct {
     side: u8 = 0, // chosen on hero select
     selecting: bool,
     autoplay: bool = false,
-    acc: f32 = 0,
+    acc: f32 = 0, time_scale: f32 = 1,
     time: f32 = 0,
     frame_no: u64 = 0,
     attack_mode: bool = false,
@@ -100,7 +100,7 @@ pub const App = struct {
     voting: bool = false, copied: f32 = 0, next_rooms: f32 = 0,
     in_match: online_mod.Id = .{},
 
-    pub fn init(gpa: std.mem.Allocator, io: std.Io, opt: struct { validate: bool = false, hidden: bool = false, seed: u64 = 1, hero: ?game.data.HeroKind = null, autoplay: bool = false, env: ?*const std.process.Environ.Map = null, metal_layer: ?*anyopaque = null, fb_w: u32 = 1280, fb_h: u32 = 720, bundle_path: []const u8 = "", cache_path: []const u8 = "" }) !*App {
+    pub fn init(gpa: std.mem.Allocator, io: std.Io, opt: struct { validate: bool = false, hidden: bool = false, no_retina: bool = false, seed: u64 = 1, hero: ?game.data.HeroKind = null, autoplay: bool = false, env: ?*const std.process.Environ.Map = null, metal_layer: ?*anyopaque = null, fb_w: u32 = 1280, fb_h: u32 = 720, bundle_path: []const u8 = "", cache_path: []const u8 = "" }) !*App {
         const plat = try gpa.create(plat_mod.Platform);
         errdefer gpa.destroy(plat);
         plat.* = .{ .handle = opt.metal_layer, .fb_w = opt.fb_w, .fb_h = opt.fb_h, .bundle_path = opt.bundle_path, .cache_path = opt.cache_path };
@@ -109,6 +109,7 @@ pub const App = struct {
             if (c.glfwInit() == 0) return error.GlfwInit;
             c.glfwWindowHint(c.GLFW_CLIENT_API, c.GLFW_NO_API);
             if (opt.hidden) c.glfwWindowHint(c.GLFW_VISIBLE, c.GLFW_FALSE);
+            if (!plat_mod.is_windows) if (opt.no_retina) c.glfwWindowHint(c.GLFW_COCOA_RETINA_FRAMEBUFFER, c.GLFW_FALSE);
             const window = c.glfwCreateWindow(1280, 720, "月光", null, null) orelse return error.Window;
             plat.handle = window;
             _ = c.glfwSetKeyCallback(window, @ptrCast(&onKey)); _ = c.glfwSetCursorEnterCallback(window, cursor_win.onChange);
@@ -177,7 +178,7 @@ pub const App = struct {
         view_state.side = opt.side; a.g.destroy(); a.g = next;
         a.fx.reset(); a.snd.reset(); a.pings.reset();
         a.hud = .{ .shop_open = false, .scoreboard = false };
-        a.cam.pitch = 0.98; a.cam.zoom = view.Camera.zoom_default; a.cam.up0 = 0; a.acc = 0;
+        a.cam.pitch = 0.98; a.cam.zoom = view.Camera.zoom_default; a.cam.up0 = 0; a.cam.yaw = 0; a.cam.roll = 0; a.cam.fov = 0.72; a.time_scale = 1; a.acc = 0;
     }
 
     pub const watch = app_replay.watch;
@@ -390,7 +391,8 @@ pub const App = struct {
 
     /// Advance one frame. `draw = false` skips GPU submission while warming up a shot.
     pub fn frame(a: *App, dt: f32, draw: bool) !void {
-        a.time += dt;
+        const sim_dt = dt * a.time_scale;
+        a.time += sim_dt;
         const time = a.time;
         const r = a.r;
         const ui = &a.ui;
@@ -454,10 +456,10 @@ pub const App = struct {
         try a.followLobby();
         // ------------------------------------------------------- simulate
         const paused = a.pause.open or a.feedback.open;
-        if (a.training) |*t| if (!a.selecting and !paused) t.update(a.g, dt);
-        a.acc += dt;
+        if (a.training) |*t| if (!a.selecting and !paused) t.update(a.g, sim_dt);
+        a.acc += sim_dt;
         if (a.net) |n| n.pump();
-        if (a.replay) |v| a.acc = v.advance(a.g, if (paused) 0 else dt) else while (a.acc >= game.dt) : (a.acc -= game.dt) {
+        if (a.replay) |v| a.acc = v.advance(a.g, if (paused) 0 else sim_dt) else while (a.acc >= game.dt) : (a.acc -= game.dt) {
             if (a.net) |n| try n.client.advance(a, mirrorGame) else if (!paused) a.g.tick();
         }
         const alpha = a.acc / game.dt;
@@ -468,7 +470,7 @@ pub const App = struct {
         const cursor = cam.pick(ui.mx, ui.my, ui.w, ui.h);
         zon_play.pollHotReload(dt);
         fx.consume(g);
-        if (a.selecting) a.snd.lobby(dt) else a.snd.match(g, .{ .at = cam.at, .side = view_state.side }, dt);
+        if (a.selecting) a.snd.lobby(dt) else a.snd.match(g, .{ .at = cam.at, .side = view_state.side }, sim_dt);
         if (!a.selecting) hud.consume(g);
         if (!a.selecting and input.hit(Key.escape)) {
             const train_modal = if (a.training) |*tr| tr.picker.drawer_open or tr.picker.focused else false;
@@ -481,7 +483,7 @@ pub const App = struct {
         const watching = a.replay != null;
         const train_ui_busy = if (a.training) |*tr| tr.picker.drawer_open or tr.picker.focused else false;
         if (a.selecting or paused or a.settings.open or !a.plat.mouseDownLeft()) map_drag = false;
-        if (!a.selecting) a.pings.tick(dt);
+        if (!a.selecting) a.pings.tick(sim_dt);
         if (!a.selecting and !paused and !a.settings.open and !train_ui_busy) {
             const p = g.player;
             const cfg = &a.settings.cfg;
@@ -576,12 +578,12 @@ pub const App = struct {
                 a.client.tick(dt);
                 a.client.renderBackdrop(g, b, cam, fx, alpha, time, dt, ui.w / ui.h, a.side);
             }
-        } else view.build(g, b, cam, fx, alpha, time, dt);
+        } else view.build(g, b, cam, fx, alpha, time, sim_dt);
         if (!a.selecting) {
             const pp = g.w.get(g.player, .pos).?;
             const pos = pp.prev.lerp(pp.p, alpha);
-            if (a.attack_mode) b.ring(pos, g.w.get(g.player, .stats).?.range + 0.65, 0.1, style.ui.physical, 0.7);
-            hover_t = pointer_frame.hoverTarget(g, cursor);
+            if (a.attack_mode and !cam.cinematic) b.ring(pos, g.w.get(g.player, .stats).?.range + 0.65, 0.1, style.ui.physical, 0.7);
+            hover_t = if (cam.cinematic) .none else pointer_frame.hoverTarget(g, cursor);
             if (!hover_t.isNone()) b.ring(g.w.get(hover_t, .pos).?.p.mul(1.0 / map.unit_per_m), g.w.get(hover_t, .unit).?.radius / map.unit_per_m + 0.35, 0.12, style.ui.bad, 0.9);
             if (!a.hide_ui) {
                 hud.side = view_state.side;
@@ -662,15 +664,15 @@ pub const App = struct {
         const um = 1.0 / game.map.unit_per_m;
         const ts = view.turnSign();
         const studio_view = a.selecting and (a.stage != null or a.client.isStudioPage());
-        const focus = if (studio_view) Vec2.init(view.Camera.stage.x, -view.Camera.stage.z) else Vec2.init(cam.at.x * um, cam.at.y * um + cam.zoom * 0.12 * ts);
+        const focus = if (studio_view) Vec2.init(view.Camera.stage.x, -view.Camera.stage.z) else if (cam.cinematic) cam.at.mul(um) else Vec2.init(cam.at.x * um, cam.at.y * um + cam.zoom * 0.12 * ts);
         const sun = if (studio_view) math.Vec3.init(-0.5, 0.75, 0.75).norm() else math.Vec3.init(style.sun_dir[0] * ts, style.sun_dir[1], style.sun_dir[2] * ts).norm();
         const center = math.Vec3.init(focus.x, 0, -focus.y);
-        const extent = if (studio_view) 7.5 else cam.zoom * 1.35;
+        const extent = if (studio_view) 7.5 else if (cam.cinematic) @max(cam.zoom * 1.4, 14.0) else cam.zoom * 1.35;
         const php = g.w.get(g.player, .health).?;
         const low = if (php.hp <= 0) 0 else std.math.clamp(0.3 - php.hp / php.max, 0, 0.3) * (1.6 + 0.6 * @sin(time * 5));
         const hurt = zon_play.screenHurtW(g, fx.hurt * 0.6 + low);
         // The game's own pointer, drawn last so it sits over the HUD (desktop only).
-        if (!plat_mod.is_ios) pointer_frame.run(a, cam, hover_t, cursor, dt, input.down(Key.space));
+        if (!plat_mod.is_ios and !cam.cinematic) pointer_frame.run(a, cam, hover_t, cursor, dt, input.down(Key.space));
         scene.uniform = .{
             .view_proj = cam.vp,
             .light_proj = math.Mat4.ortho(extent, extent, 1, 120).mul(math.Mat4.lookAt(center.add(sun.mul(60)), center, .init(0, 1, 0))),
