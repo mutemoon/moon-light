@@ -42,7 +42,7 @@ jobs:
           $pkg = $env:PKG_DIR
           Copy-Item -Recurse $pkg probe
           $r2 = "${{ vars.R2_PUBLIC_URL }}".TrimEnd("/")
-          $updateBase = if ($r2) { "$r2/update" } else { "https://${{ vars.DEPLOY_HOST || '117.72.214.5' }}/moba/update" }
+          $updateBase = if ($r2) { "$r2/update" } else { "https://${{ vars.DEPLOY_HOST || '117.72.214.5' }}/light/update" }
           & .\net.exe update probe $updateBase 6528cecb71f7c11d8dbd79940172e51dc68513b0d477c282797d7e3efd42375e 1 windows-x86_64
           exit 0
       - name: Start it and wait for the new build
@@ -50,7 +50,7 @@ jobs:
           $env:MOON_QUIET = "1"
           $pkg = $env:PKG_DIR
           $r2 = "${{ vars.R2_PUBLIC_URL }}".TrimEnd("/")
-          $updateBase = if ($r2) { "$r2/update" } else { "https://${{ vars.DEPLOY_HOST || '117.72.214.5' }}/moba/update" }
+          $updateBase = if ($r2) { "$r2/update" } else { "https://${{ vars.DEPLOY_HOST || '117.72.214.5' }}/light/update" }
           $list = curl.exe -fsSL --retry 3 "$updateBase/windows-x86_64.json" | ConvertFrom-Json
           $want = ($list.files | Where-Object path -eq "moba.exe").sha256
           $have = (Get-FileHash "$pkg\moba.exe" -Algorithm SHA256).Hash.ToLower()

@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 [ -z "$(git status --porcelain)" ] || { echo "commit first"; exit 1; }
 build=$(git rev-list --count HEAD)
 key=$HOME/.moon-release.key
-base=https://117.72.214.5/moba
+base=https://117.72.214.5/light
 export ZIG_FLAGS="-Dcontrol=$base -Dupdate-url=$base/update -Dupdate-key=$(tr -d '\n' < deploy/release.pub) -Dbuild=$build"
 deploy/mac.sh
 deploy/win.sh

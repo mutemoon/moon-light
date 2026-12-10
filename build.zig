@@ -41,7 +41,7 @@ pub fn build(b: *std.Build) void {
     });
     mod.addImport("c", c.createModule());
     const config = b.addOptions();
-    config.addOption([]const u8, "control", b.option([]const u8, "control", "Control plane address built into the client; empty = no lobby") orelse "https://117.72.214.5/moba");
+    config.addOption([]const u8, "control", b.option([]const u8, "control", "Control plane address built into the client; empty = no lobby") orelse "https://117.72.214.5/light");
     config.addOption([]const u8, "update_url", b.option([]const u8, "update-url", "Where packaged clients look for updates; empty = never") orelse "");
     config.addOption([]const u8, "update_key", b.option([]const u8, "update-key", "Release public key, hex") orelse "");
     config.addOption(u32, "build", b.option(u32, "build", "Build number of a packaged client") orelse 0);
@@ -134,11 +134,13 @@ pub fn build(b: *std.Build) void {
     // Recorded clips, edited into every cue (src/audio/cues.zig).
     const bake = b.addExecutable(.{ .name = "bake", .root_module = b.createModule(.{ .root_source_file = b.path("src/audio/bake.zig"), .target = host, .optimize = .fast }) });
     const run_bake = b.addRunArtifact(bake);
+    run_bake.addDirectoryArg(b.path("src/audio/clips"));
     const sounds = run_bake.addOutputFileArg("sounds.bin");
     const install_sounds = b.addInstallFile(sounds, "sounds.bin");
     b.getInstallStep().dependOn(&install_sounds.step);
     const run_sfx = b.addRunArtifact(bake);
     run_sfx.has_side_effects = true;
+    run_sfx.addDirectoryArg(b.path("src/audio/clips"));
     _ = run_sfx.addOutputFileArg("sounds.bin");
     run_sfx.addArg("zig-out/sfx");
     const scene_mod = b.createModule(.{ .root_source_file = b.path("src/sfx_main.zig"), .target = host, .optimize = .fast });

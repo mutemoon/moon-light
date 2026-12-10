@@ -3,7 +3,7 @@
 set -eu
 host=$1
 cd "$(dirname "$0")/.."
-(cd web/site && SITE_BASE=/moba/ npx vite build)
+(cd web/site && SITE_BASE=/light/ npx vite build)
 COPYFILE_DISABLE=1 tar czf - -C web/site/dist . | ssh "$host" 'set -eu
   mkdir -p /var/www/moba/update/f /var/www/moba/download /var/www/moba/site.new
   tar xzf - -C /var/www/moba/site.new && chmod -R a+rX /var/www/moba

@@ -163,7 +163,7 @@ jobs:
                 fi
               done
             fi
-            SITE_BASE=/moba/ \
+            SITE_BASE=/light/ \
               VITE_DOWNLOAD_BASE="${r2:+${r2}/download}" \
               VITE_MEDIA_BASE="${r2:+${r2}/media}" \
               pnpm -C web/site run build
@@ -241,6 +241,15 @@ jobs:
               mv server.mjs argon2.wasm dist/
               chown -R root:root dist migrations
               chmod -R a+rX dist migrations
+              daemon_reload=0
+              for f in /etc/systemd/system/moba-server.service /etc/moba-server.env; do
+                if [ -f "$f" ] && grep -q "SITE_URL=[^ ]*/moba" "$f"; then
+                  sed -i -E "s#(SITE_URL=[^[:space:]\"]*)/moba([[:space:]/\"]|$)#\1/light\2#g" "$f"
+                  echo "Updated SITE_URL in $f"
+                  daemon_reload=1
+                fi
+              done
+              [ "$daemon_reload" -eq 0 ] || systemctl daemon-reload
               systemctl restart moba-server
               for i in 1 2 3 4 5 6 7 8 9 10; do
                 curl -fsS --max-time 2 http://127.0.0.1:8786/health >/dev/null && exit 0
@@ -328,7 +337,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y glslc libvulkan-dev zip
       - run: |
           build=$(git rev-list --count HEAD)
-          base="https://${{ vars.DEPLOY_HOST || '117.72.214.5' }}/moba"
+          base="https://${{ vars.DEPLOY_HOST || '117.72.214.5' }}/light"
           r2="${{ vars.R2_PUBLIC_URL }}"
           r2="${r2%/}"
           update_url="${r2:+${r2}/update}"
@@ -366,7 +375,7 @@ jobs:
       - name: Build macOS client
         run: |
           build=$(git rev-list --count HEAD)
-          base="https://${{ vars.DEPLOY_HOST || '117.72.214.5' }}/moba"
+          base="https://${{ vars.DEPLOY_HOST || '117.72.214.5' }}/light"
           r2="${{ vars.R2_PUBLIC_URL }}"
           r2="${r2%/}"
           update_url="${r2:+${r2}/update}"
@@ -382,7 +391,7 @@ jobs:
       - name: Build iOS client
         run: |
           build=$(git rev-list --count HEAD)
-          base="https://${{ vars.DEPLOY_HOST || '117.72.214.5' }}/moba"
+          base="https://${{ vars.DEPLOY_HOST || '117.72.214.5' }}/light"
           export ZIG_FLAGS="-Dcontrol=$base -Dbuild=$build"
           deploy/ios.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
