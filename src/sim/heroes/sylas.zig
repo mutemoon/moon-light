@@ -97,7 +97,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.032,
     },
     .projectile_speed = 0,
-    .visual_base = .brawl,
+    .visual_base = .sett,
     .resource = .mana,
     .skill_order = .{ 1, 2, 0 },
     .build = &.{ .dorans_ring, .sorc_shoes, .riftmaker, .zhonyas, .rabadons, .void_staff, .liandrys },

@@ -46,7 +46,7 @@ pub const def: data.HeroDef = .{
         "刀锋之末",
         "技能命中叠加至多3层伤口（持续6秒）；对3层伤口的敌人普攻引爆重度物理流血。",
     },
-    .visual_base = .glint,
+    .visual_base = .fiora,
     .resource = .mana,
     .projectile_speed = 0,
     .base = .{

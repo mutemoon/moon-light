@@ -41,7 +41,7 @@ pub const def: data.HeroDef = .{
         "狩人之道",
         "暴击率翻倍（超出100%转化为攻击力）；每第二次普攻造成50%物理与50%魔法混合伤害。",
     },
-    .visual_base = .glint,
+    .visual_base = .fiora,
     .resource = .none,
     .projectile_speed = 0,
     .base = .{

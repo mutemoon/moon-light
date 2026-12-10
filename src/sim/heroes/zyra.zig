@@ -62,7 +62,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.021,
     },
     .projectile_speed = 1700,
-    .visual_base = .plume,
+    .visual_base = .irelia,
     .abilities = .{
         .{
             .name = "致命绽放",

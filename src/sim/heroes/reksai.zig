@@ -79,7 +79,7 @@ pub const def: c.data.HeroDef = .{
     },
     .projectile_speed = 0,
     .color = style.vfx_pal.violet,
-    .visual_base = .brawl,
+    .visual_base = .sett,
     .resource = .fury,
     .abilities = .{
         .{

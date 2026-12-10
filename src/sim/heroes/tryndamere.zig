@@ -50,7 +50,7 @@ pub const def: c.data.HeroDef = .{
         .as_pct = 0.034,
     },
     .projectile_speed = 0,
-    .visual_base = .grit,
+    .visual_base = .darius,
     .resource = .fury,
     .skill_order = .{ 0, 2, 1 },
     .build = &.{

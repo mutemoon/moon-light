@@ -71,10 +71,23 @@ pub fn matchesRole(kind: data.HeroKind, role: Role) bool {
     };
 }
 
+fn searchAlias(kind: data.HeroKind) []const u8 {
+    return switch (kind) {
+        .aatrox => "剑魔",
+        .fiora => "剑姬",
+        .irelia => "刀妹",
+        .darius => "诺手",
+        .mordekaiser => "铁男",
+        .volibear => "狗熊",
+        else => "",
+    };
+}
+
 pub fn matchesQuery(kind: data.HeroKind, query: []const u8) bool {
     if (query.len == 0) return true;
     const d = data.hero(kind);
     return containsFold(@tagName(kind), query) or
+        containsFold(searchAlias(kind), query) or
         containsFold(d.name, query) or
         containsFold(d.title, query) or
         containsFold(d.role, query);
@@ -115,7 +128,7 @@ pub const PickerState = struct {
     pub fn stageWindow(self: *PickerState, list: []const data.HeroKind) [3]data.HeroKind {
         if (list.len == 0) {
             self.offset = 0;
-            return .{ .warden, .ash, .pyre };
+            return .{ .warden, .ash, .aatrox };
         }
         if (list.len == 1) {
             self.offset = 0;
@@ -454,7 +467,8 @@ pub fn drawSelectScreen(picker: *PickerState, u: *Ui, hovered: *?usize, scroll: 
             u.label(r.x + r.w - 14, r.y + 23, 12, .right, dim, d.role);
         }
         u.print(r.x + 14, r.y + 70, 12, .left, leaf_c, "{s}", .{d.passive[0]});
-        wrapText(u, r.x + 48, r.y + 70, 12, r.w - 62, dim, d.passive[1]);
+        const pw = @max(34.0, u.textWidth(12, d.passive[0]) + 8.0);
+        wrapText(u, r.x + 14 + pw, r.y + 70, 12, r.w - 28 - pw, dim, d.passive[1]);
         var skill_tapped = false;
         for (d.abilities, 0..) |a, j| {
             const bx = r.x + 14 + @as(f32, @floatFromInt(j)) * 84;

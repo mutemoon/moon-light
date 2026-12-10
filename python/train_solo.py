@@ -1,7 +1,7 @@
 """Pure Self-Play Recurrent PPO on SOLO rules (First Blood / First Tower / N CS) with PolicyV2.
 
 Zero scripted bots, zero BC, zero priors, zero manual dense rewards: pure +1 / -1 outcome reward,
-shared dual-hero PolicyV2 (`shard` 缺 vs `grit` 砺), and PFSP historical pool.
+shared dual-hero PolicyV2 (`riven` 锐雯 vs `darius` 德莱厄斯), and PFSP historical pool.
 """
 
 from __future__ import annotations
@@ -45,7 +45,7 @@ def args_parser():
     a("--name", default="solo")
     a("--tag", default="solo")
     a("--seed", type=int, default=1)
-    a("--envs", type=int, default=192, help="total matches (split 50/50 shard-vs-grit & grit-vs-shard)")
+    a("--envs", type=int, default=192, help="total matches (split 50/50 riven-vs-darius & darius-vs-riven)")
     a("--threads", type=int, default=0, help="total native threads (0 = os.cpu_count())")
     a("--frameskip", type=int, default=4)
     a("--rollout", type=int, default=128)
@@ -87,7 +87,7 @@ def args_parser():
     a("--arena-delay", type=float, default=0.0, help="seconds before arena starts shrinking")
     a("--matchups", default="all", help="all or comma-separated subset of sh_m,gr_m,sh_x,gr_x")
     a("--mix-duel-frac", type=float, default=0.0, help="fraction of envs running face-to-face duel curriculum")
-    a("--mirror-frac", type=float, default=0.67, help="fraction of envs running mirror matchups (split evenly shard/grit)")
+    a("--mirror-frac", type=float, default=0.67, help="fraction of envs running mirror matchups (split evenly riven/darius)")
     a("--duel-spawn-mid", type=float, default=350.0)
     a("--duel-start-level", type=int, default=6)
     a("--duel-start-gold", type=float, default=1200.0)
@@ -143,10 +143,10 @@ def _make_solo_env(num_envs: int, h0: str, h1: str, threads: int, seed: int, sol
 
 
 _ALL_MATCHUPS = (
-    ("sh_m", "shard", "shard"),
-    ("gr_m", "grit", "grit"),
-    ("sh_x", "shard", "grit"),
-    ("gr_x", "grit", "shard"),
+    ("sh_m", "riven", "riven"),
+    ("gr_m", "darius", "darius"),
+    ("sh_x", "riven", "darius"),
+    ("gr_x", "darius", "riven"),
 )
 SOLO_HERO_IDX = (0, 5)
 
@@ -193,7 +193,7 @@ def eval_solo_vs_bench(
     greedy: bool = False,
     matchups: list[tuple[str, str, str]] | None = None,
 ) -> dict:
-    """Evaluate `policy` (seat 0) vs frozen `bench` (seat 5) over selected `shard`/`grit` matchups."""
+    """Evaluate `policy` (seat 0) vs frozen `bench` (seat 5) over selected `riven`/`darius` matchups."""
     active_m = matchups or list(_ALL_MATCHUPS)
     dev = next(policy.parameters()).device
     opp_dev = bench.to(dev)
@@ -227,7 +227,7 @@ def eval_solo_vs_bench(
 
     track = (Q, W, E, R, BLINK)
     by_matchup: dict[str, list[tuple[np.ndarray, np.ndarray]]] = {m[0]: [] for m in _ALL_MATCHUPS}
-    by_hero: dict[str, list[tuple[np.ndarray, np.ndarray]]] = {"shard": [], "grit": []}
+    by_hero: dict[str, list[tuple[np.ndarray, np.ndarray]]] = {"riven": [], "darius": []}
     all_rows: list[tuple[np.ndarray, np.ndarray]] = []
 
     for env, (mkey, h0, _, n_e, _) in zip(envs, specs):
@@ -282,8 +282,8 @@ def eval_solo_vs_bench(
         "gr_m": _summarize_group(by_matchup["gr_m"]),
         "sh_x": _summarize_group(by_matchup["sh_x"]),
         "gr_x": _summarize_group(by_matchup["gr_x"]),
-        "shard": _summarize_group(by_hero["shard"]),
-        "grit": _summarize_group(by_hero["grit"]),
+        "riven": _summarize_group(by_hero["riven"]),
+        "darius": _summarize_group(by_hero["darius"]),
     }
 
 
@@ -446,7 +446,7 @@ def main(argv=None):
             gr_m = n_mir - sh_m
             sh_x = n_crs // 2
             gr_x = n_crs - sh_x
-            pairs = [("shard", "shard", sh_m), ("grit", "grit", gr_m), ("shard", "grit", sh_x), ("grit", "shard", gr_x)]
+            pairs = [("riven", "riven", sh_m), ("darius", "darius", gr_m), ("riven", "darius", sh_x), ("darius", "riven", gr_x)]
         else:
             k_m = len(active_matchups)
             base_n = count // k_m
@@ -507,7 +507,7 @@ def main(argv=None):
 
     # Static per-pool split: first `n_lat` envs run latest vs latest; remaining `n_his` run latest vs hist.
     row_slices = []
-    seat0_is_shard = np.zeros(E_tot, dtype=bool)
+    seat0_is_riven = np.zeros(E_tot, dtype=bool)
     seat0_is_main = np.zeros(E_tot, dtype=bool)
     env_is_hist = np.zeros(E_tot, dtype=bool)
     learn_rows_list: list[int] = []
@@ -515,7 +515,7 @@ def main(argv=None):
     r_off, e_off = 0, 0
     for kind, h0, h1, n_e, na_e in env_meta:
         row_slices.append((r_off, r_off + na_e, e_off, e_off + n_e))
-        seat0_is_shard[e_off : e_off + n_e] = (h0 == "shard")
+        seat0_is_riven[e_off : e_off + n_e] = (h0 == "riven")
         seat0_is_main[e_off : e_off + n_e] = (kind == "main")
         n_his = int(round(n_e * hist_frac))
         n_lat = n_e - n_his
@@ -556,11 +556,11 @@ def main(argv=None):
         obs_np[r0:r1] = env_i.observations
         mask_np[r0:r1] = env_i.action_masks
 
-    # Rolling windows for shard / grit main SOLO stats + live action casts per hero
-    win_main = {"shard": deque(maxlen=cfg.window), "grit": deque(maxlen=cfg.window)}
+    # Rolling windows for riven / darius main SOLO stats + live action casts per hero
+    win_main = {"riven": deque(maxlen=cfg.window), "darius": deque(maxlen=cfg.window)}
     track_acts = (Q, W, E, R, BLINK)
     live_casts = np.zeros((N, len(track_acts)), dtype=np.int32)
-    cast_win = {"shard": deque(maxlen=cfg.window), "grit": deque(maxlen=cfg.window)}
+    cast_win = {"riven": deque(maxlen=cfg.window), "darius": deque(maxlen=cfg.window)}
 
     curve_f = open(out / "curve.csv", "w", newline="")
     curve = csv.writer(curve_f, lineterminator="\n")
@@ -664,7 +664,7 @@ def main(argv=None):
                                 env_g = e0 + int(row // 2)
                                 row_g = 2 * env_g
                                 st = env_i.stats[row].copy()
-                                h_name = "shard" if seat0_is_shard[env_g] else "grit"
+                                h_name = "riven" if seat0_is_riven[env_g] else "darius"
                                 if seat0_is_main[env_g]:
                                     win_main[h_name].append(st)
                                     cast_win[h_name].append(live_casts[row_g].copy())
@@ -736,7 +736,7 @@ def main(argv=None):
                         mb_obs, mb_mask, mb_act, mb_h0, mb_done, k_ent=k_ent_rollout, hero_idx=SOLO_HERO_IDX
                     )
 
-                    # Branchless per-hero advantage normalization (obs[..., 85] == is_shard)
+                    # Branchless per-hero advantage normalization (obs[..., 85] == is_riven)
                     m_sh = (mb_obs[:, :, 85] > 0.5).to(mb_adv.dtype)
                     m_gr = 1.0 - m_sh
                     n_sh = m_sh.sum().clamp_min(1.0)
@@ -793,8 +793,8 @@ def main(argv=None):
                 forf = float(a[:, 13].mean())
                 return wr, kw, sec, forf
 
-            sh_wr, sh_kw, sh_sec, sh_forf = _win_summary(win_main["shard"])
-            gr_wr, gr_kw, gr_sec, gr_forf = _win_summary(win_main["grit"])
+            sh_wr, sh_kw, sh_sec, sh_forf = _win_summary(win_main["riven"])
+            gr_wr, gr_kw, gr_sec, gr_forf = _win_summary(win_main["darius"])
             tot_forf = np.nanmean([sh_forf, gr_forf]) if (math.isfinite(sh_forf) or math.isfinite(gr_forf)) else float("nan")
 
             bench_str = ""
@@ -810,8 +810,8 @@ def main(argv=None):
                     ev["step"] = step
                     ev["seconds"] = round(train_secs, 1)
                     ev_all.append(ev)
-                    sc_s = "/".join(f"{x:.1f}" for x in ev["shard"]["casts"])
-                    sc_g = "/".join(f"{x:.1f}" for x in ev["grit"]["casts"])
+                    sc_s = "/".join(f"{x:.1f}" for x in ev["riven"]["casts"])
+                    sc_g = "/".join(f"{x:.1f}" for x in ev["darius"]["casts"])
                     ksec = "-" if ev["kill_sec"] is None else f"{ev['kill_sec']:.2f}s"
                     print(
                         f"[BENCH {lbl}] step={step} wr={ev['win_rate']:.3f} "
@@ -863,8 +863,8 @@ def main(argv=None):
             ev["step"] = step
             ev["seconds"] = round(train_secs, 1)
             final_ev.append(ev)
-            sc_s = "/".join(f"{x:.1f}" for x in ev["shard"]["casts"])
-            sc_g = "/".join(f"{x:.1f}" for x in ev["grit"]["casts"])
+            sc_s = "/".join(f"{x:.1f}" for x in ev["riven"]["casts"])
+            sc_g = "/".join(f"{x:.1f}" for x in ev["darius"]["casts"])
             ksec = "-" if ev["kill_sec"] is None else f"{ev['kill_sec']:.2f}s"
             print(
                 f"[FINAL {lbl}] step={step} wr={ev['win_rate']:.3f} "
@@ -876,8 +876,8 @@ def main(argv=None):
             )
         g_lbl, g_pol = benches[-1]
         ev_g = eval_solo_vs_bench(cpu_pol, g_pol, min(32, cfg.eval_games), main_solo_kw, seed=1_000_003, greedy=True, matchups=active_matchups)
-        sc_sg = "/".join(f"{x:.1f}" for x in ev_g["shard"]["casts"])
-        sc_gg = "/".join(f"{x:.1f}" for x in ev_g["grit"]["casts"])
+        sc_sg = "/".join(f"{x:.1f}" for x in ev_g["riven"]["casts"])
+        sc_gg = "/".join(f"{x:.1f}" for x in ev_g["darius"]["casts"])
         ksec_g = "-" if ev_g["kill_sec"] is None else f"{ev_g['kill_sec']:.2f}s"
         print(
             f"[FINAL-GREEDY {g_lbl}] step={step} wr={ev_g['win_rate']:.3f} "

@@ -82,7 +82,7 @@ pub const def: data.HeroDef = .{
     },
     .projectile_speed = 3000,
     .attack_windup_pct = 0,
-    .visual_base = .grit,
+    .visual_base = .darius,
     .resource = .ammo,
     .ammo_max = 2,
     .reload_time = 2.0,

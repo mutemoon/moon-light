@@ -5,15 +5,15 @@ const game = @import("sim/game.zig");
 const lib = @import("clips_library.zig");
 const clips_warden = @import("clips_warden.zig");
 const clips_ash = @import("clips_ash.zig");
-const clips_pyre = @import("clips_pyre.zig");
-const clips_shard = @import("clips_shard.zig");
-const clips_glint = @import("clips_glint.zig");
-const clips_plume = @import("clips_plume.zig");
-const clips_cord = @import("clips_cord.zig");
-const clips_grit = @import("clips_grit.zig");
-const clips_soot = @import("clips_soot.zig");
-const clips_storm = @import("clips_storm.zig");
-const clips_brawl = @import("clips_brawl.zig");
+const clips_aatrox = @import("clips_aatrox.zig");
+const clips_riven = @import("clips_riven.zig");
+const clips_fiora = @import("clips_fiora.zig");
+const clips_irelia = @import("clips_irelia.zig");
+const clips_camille = @import("clips_camille.zig");
+const clips_darius = @import("clips_darius.zig");
+const clips_mordekaiser = @import("clips_mordekaiser.zig");
+const clips_volibear = @import("clips_volibear.zig");
+const clips_sett = @import("clips_sett.zig");
 const data = game.data;
 
 const HeroAnimSpec = struct {
@@ -25,29 +25,29 @@ const HeroAnimSpec = struct {
 const core_sets = [data.core_hero_count]*const rig.Set{
     &clips_warden.set,
     &clips_ash.set,
-    &clips_pyre.set,
-    &clips_shard.set,
-    &clips_glint.set,
-    &clips_plume.set,
-    &clips_cord.set,
-    &clips_grit.set,
-    &clips_soot.set,
-    &clips_storm.set,
-    &clips_brawl.set,
+    &clips_aatrox.set,
+    &clips_riven.set,
+    &clips_fiora.set,
+    &clips_irelia.set,
+    &clips_camille.set,
+    &clips_darius.set,
+    &clips_mordekaiser.set,
+    &clips_volibear.set,
+    &clips_sett.set,
 };
 
 const spec_table = [data.hero_count]HeroAnimSpec{
     .{ .set = &clips_warden.set, .casts = clips_warden.set.casts }, // warden
     .{ .set = &clips_ash.set, .casts = clips_ash.set.casts }, // ash
-    .{ .set = &clips_pyre.set, .casts = clips_pyre.set.casts }, // pyre
-    .{ .set = &clips_shard.set, .casts = clips_shard.set.casts }, // shard
-    .{ .set = &clips_glint.set, .casts = clips_glint.set.casts }, // glint
-    .{ .set = &clips_plume.set, .casts = clips_plume.set.casts }, // plume
-    .{ .set = &clips_cord.set, .casts = clips_cord.set.casts }, // cord
-    .{ .set = &clips_grit.set, .casts = clips_grit.set.casts }, // grit
-    .{ .set = &clips_soot.set, .casts = clips_soot.set.casts }, // soot
-    .{ .set = &clips_storm.set, .casts = clips_storm.set.casts }, // storm
-    .{ .set = &clips_brawl.set, .casts = clips_brawl.set.casts }, // brawl
+    .{ .set = &clips_aatrox.set, .casts = clips_aatrox.set.casts }, // aatrox
+    .{ .set = &clips_riven.set, .casts = clips_riven.set.casts }, // riven
+    .{ .set = &clips_fiora.set, .casts = clips_fiora.set.casts }, // fiora
+    .{ .set = &clips_irelia.set, .casts = clips_irelia.set.casts }, // irelia
+    .{ .set = &clips_camille.set, .casts = clips_camille.set.casts }, // camille
+    .{ .set = &clips_darius.set, .casts = clips_darius.set.casts }, // darius
+    .{ .set = &clips_mordekaiser.set, .casts = clips_mordekaiser.set.casts }, // mordekaiser
+    .{ .set = &clips_volibear.set, .casts = clips_volibear.set.casts }, // volibear
+    .{ .set = &clips_sett.set, .casts = clips_sett.set.casts }, // sett
     .{ .set = &lib.set_mage_orb, .casts = .{ &lib.orb_throw, &lib.self_flourish, &lib.kiss_charm, &lib.dash_blink }, .channels = .{ null, null, null, null } }, // ahri
     .{ .set = &lib.set_katana, .casts = .{ &lib.katana_thrust, &lib.wind_slash, &lib.dash_blink, &lib.leap_pounce }, .channels = .{ null, null, null, null } }, // yasuo
     .{ .set = &lib.set_mage_orb, .casts = .{ &lib.orb_throw, &lib.self_flourish, &lib.staff_toss, &lib.sky_summon }, .channels = .{ null, null, null, null } }, // mel

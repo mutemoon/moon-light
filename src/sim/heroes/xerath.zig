@@ -63,7 +63,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.0136,
     },
     .projectile_speed = 2000,
-    .visual_base = .glint,
+    .visual_base = .fiora,
     .abilities = .{
         .{
             .name = "奥术脉冲",

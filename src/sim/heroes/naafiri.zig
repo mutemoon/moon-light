@@ -27,7 +27,7 @@ pub const def: data.HeroDef = .{
     .base = .{ .hp = 635, .mp = 400, .hp_regen = 1.6, .mp_regen = 1.5, .ad = 55, .armor = 30, .mr = 32, .attack_speed = 0.66, .ms = 340, .range = 125 },
     .per = .{ .hp = 120, .mp = 55, .hp_regen = 0.18, .mp_regen = 0.12, .ad = 2.1, .armor = 4.7, .mr = 2.05, .as_pct = 0.021 },
     .projectile_speed = 0,
-    .visual_base = .brawl,
+    .visual_base = .sett,
     .resource = .mana,
     .skill_order = .{ 0, 2, 1 },
     .build = &.{ .dorans_blade, .ionian_boots, .eclipse, .black_cleaver, .deaths_dance, .spear_shojin },

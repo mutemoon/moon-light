@@ -49,7 +49,7 @@ pub const def: c.data.HeroDef = .{
     .base = .{ .hp = 610, .mp = 0, .hp_regen = 1.6, .mp_regen = 0, .ad = 68, .armor = 34, .mr = 32, .attack_speed = 0.71, .ms = 345, .range = 175 },
     .per = .{ .hp = 100, .mp = 0, .hp_regen = 0.14, .mp_regen = 0, .ad = 4.5, .armor = 4.5, .mr = 2.0, .as_pct = 0.03 },
     .projectile_speed = 0,
-    .visual_base = .brawl,
+    .visual_base = .sett,
     .resource = .none,
     .abilities = .{
         .{

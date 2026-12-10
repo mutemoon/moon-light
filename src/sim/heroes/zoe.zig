@@ -54,7 +54,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.025,
     },
     .projectile_speed = 1800,
-    .visual_base = .glint,
+    .visual_base = .fiora,
     .abilities = .{
         .{
             .name = "非凡之箭",

@@ -457,7 +457,7 @@ fn fx(a: *App, topic: []const u8, kind: Kind) !void {
 
 fn primeKit(g: *game.Game, kind: Kind) void {
     const k = &g.w.get(g.player, .hero).?.kit;
-    switch (@intFromEnum(kind)) { 0 => k.cracks = game.kits.crackCap(g.w.get(g.player, .health).?.max) * 0.8, 1 => k.ash.stacks = 90, 2 => k.pyre.passive_cd = 0, 3 => k.shard.passive_stacks = 3, 4 => k.glint.vital_t = 4, 5 => k.plume.stacks = 4, 6 => k.cord.shield_cd = 0, 7 => k.grit.wrath_t = 5, 8 => k.soot.aura_t = 4, 9 => k.storm.passive_icd = 0, 10 => k.brawl.grit = 500, else => k.dyn.stacks.count = 3 }
+    switch (@intFromEnum(kind)) { 0 => k.cracks = game.kits.crackCap(g.w.get(g.player, .health).?.max) * 0.8, 1 => k.ash.stacks = 90, 2 => k.aatrox.passive_cd = 0, 3 => k.riven.passive_stacks = 3, 4 => k.fiora.vital_t = 4, 5 => k.irelia.stacks = 4, 6 => k.camille.shield_cd = 0, 7 => k.darius.wrath_t = 5, 8 => k.mordekaiser.aura_t = 4, 9 => k.volibear.passive_icd = 0, 10 => k.sett.grit = 500, else => k.dyn.stacks.count = 3 }
 }
 
 /// The ground alone: lanes, embankments, the ford, the court.

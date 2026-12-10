@@ -48,26 +48,26 @@ fn putFoe(g: *Game, idx: usize, p: Vec2) game.Entity {
 // 1. Sylas-style Spell Steal (Hijack)
 // ===================================================================
 
-test "arch 1: spell steal converts AP to AD on stolen grit R, clears after use, triggers warden R reassemble, and expires" {
+test "arch 1: spell steal converts AP to AD on stolen darius R, clears after use, triggers warden R reassemble, and expires" {
     const g = try sandboxDuel(.ash);
     defer g.destroy();
     const h = g.w.get(g.player, .hero).?;
     const foe = putFoe(g, 0, at(52, 53));
 
-    // Grant AP via .stats buff and steal grit's AD true-damage R with convert_ad_to_ap = true.
+    // Grant AP via .stats buff and steal darius's AD true-damage R with convert_ad_to_ap = true.
     g.w.get(g.player, .buffs).?.add(.{ .kind = .stats, .stats = .{ .ap = 600 }, .time = 30 });
     g.tick();
 
-    spellbook.stealAbility(h, 3, .grit, 3, 2, 15.0, true);
+    spellbook.stealAbility(h, 3, .darius, 3, 2, 15.0, true);
     const sp = spellbook.resolveSlot(h, 3);
     try expect(sp.is_override);
-    try expect(sp.owner_kind == .grit);
+    try expect(sp.owner_kind == .darius);
     try expect(sp.origin_slot == 3);
     try expect(sp.rank == 2);
     try expect(sp.convert_ad_to_ap);
 
     const st = g.w.get(g.player, .stats).?.*;
-    const raw_no_ap = data.hero(.grit).abilities[3].damage(2, .{ .ad = st.ad });
+    const raw_no_ap = data.hero(.darius).abilities[3].damage(2, .{ .ad = st.ad });
     const converted_dmg = spellbook.computeDamage(sp, st);
     // 600 AP * 0.6 ratio * 1.20 AD scaling = +432 true damage.
     try approx(raw_no_ap + 432.0, converted_dmg, 0.5);
@@ -113,7 +113,7 @@ test "arch 1: spell steal converts AP to AD on stolen grit R, clears after use, 
 
     // Expire timer clears unused stolen spell.
     h.cd[3] = 0;
-    spellbook.stealAbility(h, 3, .grit, 3, 1, 1.0, false);
+    spellbook.stealAbility(h, 3, .darius, 3, 1, 1.0, false);
     try expect(h.spell.overrides[3].active);
     run(g, 1.10);
     try expect(!h.spell.overrides[3].active);
@@ -138,8 +138,8 @@ test "arch 2: corpse morph swaps kit/items/proj_speed/CDs and restores on free R
     h.cd_max = .{ 7.0, 14.0, 13.0, 90.0 };
     hp_comp.hp = 400;
 
-    // Kill enemy pyre and spawn its corpse with an item.
-    const foe = g.heroes[1][2]; // pyre
+    // Kill enemy aatrox and spawn its corpse with an item.
+    const foe = g.heroes[1][2]; // aatrox
     const fp = at(52, 53);
     g.teleport(foe, fp);
     g.hit(.{ .src = g.player, .dst = foe, .amount = 99999, .dtype = .true_damage });
@@ -148,7 +148,7 @@ test "arch 2: corpse morph swaps kit/items/proj_speed/CDs and restores on free R
 
     const corpse_items: [6]data.ItemId = .{ .eclipse, .none, .none, .none, .none, .none };
     const corpse_idx = g.fields.spawnCorpse(foe, 1, fp, .{
-        .kind = .pyre,
+        .kind = .aatrox,
         .level = 6,
         .items = corpse_items,
         .max_hp = 1500,
@@ -159,9 +159,9 @@ test "arch 2: corpse morph swaps kit/items/proj_speed/CDs and restores on free R
     try expect(spellbook.beginMorph(g, g.player, corpse_idx));
 
     try expect(h.spell.morph.active);
-    try expect(h.kind == .pyre);
+    try expect(h.kind == .aatrox);
     try expect(h.items[0] == .eclipse);
-    try expect(at_comp.proj_speed == data.hero(.pyre).projectile_speed);
+    try expect(at_comp.proj_speed == data.hero(.aatrox).projectile_speed);
     try expect(h.cd[0] == 0 and h.cd[1] == 0 and h.cd[2] == 0);
     try expect(h.spell.overrides[3].active);
     try expect(h.spell.overrides[3].origin_hero == .warden);
@@ -169,15 +169,15 @@ test "arch 2: corpse morph swaps kit/items/proj_speed/CDs and restores on free R
     try expect(hp_comp.hp > hp_pre_morph + 100.0);
 
     var saw_morph_start = false;
-    for (g.events.items) |ev| if (ev == .morph and ev.morph.start and ev.morph.kind == .pyre) {
+    for (g.events.items) |ev| if (ev == .morph and ev.morph.start and ev.morph.kind == .aatrox) {
         saw_morph_start = true;
     };
     try expect(saw_morph_start);
 
-    // Casting Q uses possessed pyre's kit.
+    // Casting Q uses possessed aatrox's kit.
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = fp } });
     run(g, 0.45);
-    try expect(h.kit.pyre.q_stage == 1);
+    try expect(h.kit.aatrox.q_stage == 1);
 
     // Casting free slot 3 (original warden R) works even at 0 mana and ends morph, restoring original state.
     h.mp = 0;
@@ -194,13 +194,13 @@ test "arch 2: corpse morph swaps kit/items/proj_speed/CDs and restores on free R
     h.cd = .{ 6.0, 0, 0, 0 };
     h.cd_max = .{ 7.0, 14.0, 13.0, 90.0 };
     const corpse2 = g.fields.spawnCorpse(g.heroes[1][3], 1, fp, .{
-        .kind = .shard,
+        .kind = .riven,
         .level = 6,
         .items = .{ .heartsteel, .none, .none, .none, .none, .none },
         .max_hp = 1200,
     }, 20.0).?;
     try expect(spellbook.beginMorph(g, g.player, corpse2));
-    try expect(h.kind == .shard);
+    try expect(h.kind == .riven);
     try expect(h.items[0] == .heartsteel);
     run(g, 10.10);
     try expect(!h.spell.morph.active);
@@ -775,7 +775,7 @@ test "arch 8: save/load round-trip preserves hash immediately and after 30 ticks
     _ = g.fields.spawnWindWall(g.player, 0, at(52, 53), 0, 200, 5.0);
     _ = g.fields.spawnReflectField(g.player, 0, p_pos, 150, 5.0, 1.25);
     const corpse_idx = g.fields.spawnCorpse(g.heroes[1][2], 1, at(53, 53), .{
-        .kind = .pyre,
+        .kind = .aatrox,
         .level = 5,
         .items = .{ .eclipse, .none, .none, .none, .none, .none },
         .max_hp = 1400,
@@ -791,7 +791,7 @@ test "arch 8: save/load round-trip preserves hash immediately and after 30 ticks
         .dmg = 90,
         .return_dmg = 120,
     });
-    spellbook.stealAbility(h, 2, .grit, 3, 2, 12.0, true);
+    spellbook.stealAbility(h, 2, .darius, 3, 2, 12.0, true);
     try expect(spellbook.beginMorph(g, g.player, corpse_idx));
 
     var snap: std.ArrayList(u8) = .empty;

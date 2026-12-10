@@ -5,14 +5,14 @@ const game = @import("sim/game.zig");
 const vfx = @import("vfx.zig");
 const zon_play = @import("vfx_zon_play.zig");
 const style = @import("style.zig");
-const fx_shard = @import("recipes_shard.zig");
-const fx_glint = @import("recipes_glint.zig");
-const fx_plume = @import("recipes_plume.zig");
-const fx_cord = @import("recipes_cord.zig");
-const fx_grit = @import("recipes_grit.zig");
-const fx_soot = @import("recipes_soot.zig");
-const fx_storm = @import("recipes_storm.zig");
-const fx_brawl = @import("recipes_brawl.zig");
+const fx_riven = @import("recipes_riven.zig");
+const fx_fiora = @import("recipes_fiora.zig");
+const fx_irelia = @import("recipes_irelia.zig");
+const fx_camille = @import("recipes_camille.zig");
+const fx_darius = @import("recipes_darius.zig");
+const fx_mordekaiser = @import("recipes_mordekaiser.zig");
+const fx_volibear = @import("recipes_volibear.zig");
+const fx_sett = @import("recipes_sett.zig");
 const data = game.data;
 const map = game.map;
 const Vec2 = math.Vec2;
@@ -26,7 +26,7 @@ const pi = std.math.pi;
 const toM: f32 = 1.0 / map.unit_per_m;
 const warden_col = style.hue[@intFromEnum(data.HeroKind.warden)];
 const ash_col = style.hue[@intFromEnum(data.HeroKind.ash)];
-const pyre_col = style.hue[@intFromEnum(data.HeroKind.pyre)];
+const aatrox_col = style.hue[@intFromEnum(data.HeroKind.aatrox)];
 
 /// Small blows closer together than this share one shape.
 const merge = 0.07;
@@ -101,6 +101,10 @@ pub fn damage(v: *Vfx, g: *game.Game, d: anytype) void {
     }
     if (d.style) |st| {
         if (by_hero) {
+            if (sh.?.kind == .aatrox and st == .aatrox_q and d.dtype == .magic) {
+                aatroxPassive(v, g, d.src, hit, hit_p, fwd, push, size, d.crit);
+                return;
+            }
             heroSkillHit(v, sh.?, st, hit, hit_p, fwd, push, size, power, big, d.crit, zon_handled);
             return;
         }
@@ -109,31 +113,31 @@ pub fn damage(v: *Vfx, g: *game.Game, d: anytype) void {
         .physical => if (d.basic and by_hero) switch (@intFromEnum(sh.?.kind)) {
             0 => wardenBasic(v, hit, hit_p, fwd, push, size, power, d.crit, big),
             1 => ashBasic(v, hit, hit_p, push, size, power, d.crit, big),
-            2 => pyreBasic(v, hit, hit_p, fwd, push, size, power, d.crit, big),
-            3 => fx_shard.hit(v, .shard_q, hit, hit_p, fwd, push, size * 0.85, d.crit),
-            4 => fx_glint.hit(v, .glint_q, hit, fwd, push, size * 0.85, d.crit),
+            2 => aatroxBasic(v, hit, hit_p, fwd, push, size, power, d.crit, big),
+            3 => fx_riven.hit(v, .riven_q, hit, hit_p, fwd, push, size * 0.85, d.crit),
+            4 => fx_fiora.hit(v, .fiora_q, hit, fwd, push, size * 0.85, d.crit),
             5 => {
-                fx_plume.hit(v, .plume_q, hit, fwd, push, size * 0.85);
+                fx_irelia.hit(v, .irelia_q, hit, fwd, push, size * 0.85);
                 if (d.crit) critBurst(v, hit, hit_p, push, if (v.rnd() < 0.5) -1 else 1, size);
             },
             6 => {
-                fx_cord.hit(v, .cord_w, hit, fwd, push, size * 0.85);
+                fx_camille.hit(v, .camille_w, hit, fwd, push, size * 0.85);
                 if (d.crit) critBurst(v, hit, hit_p, push, if (v.rnd() < 0.5) -1 else 1, size);
             },
             7 => {
-                fx_grit.hit(v, .grit_w, hit, hit_p, fwd, push, size * 0.90);
+                fx_darius.hit(v, .darius_w, hit, hit_p, fwd, push, size * 0.90);
                 if (d.crit) critBurst(v, hit, hit_p, push, if (v.rnd() < 0.5) -1 else 1, size);
             },
             8 => {
-                fx_soot.hit(v, .soot_w, hit, fwd, size * 0.85);
+                fx_mordekaiser.hit(v, .mordekaiser_w, hit, fwd, size * 0.85);
                 if (d.crit) critBurst(v, hit, hit_p, push, if (v.rnd() < 0.5) -1 else 1, size);
             },
             9 => {
-                fx_storm.hit(v, .storm_q, hit, fwd, push, size * 0.85);
+                fx_volibear.hit(v, .volibear_q, hit, fwd, push, size * 0.85);
                 if (d.crit) critBurst(v, hit, hit_p, push, if (v.rnd() < 0.5) -1 else 1, size);
             },
             10 => {
-                fx_brawl.hit(v, .brawl_q, hit, hit_p, fwd, push, size * 0.90);
+                fx_sett.hit(v, .sett_q, hit, hit_p, fwd, push, size * 0.90);
                 if (d.crit) critBurst(v, hit, hit_p, push, if (v.rnd() < 0.5) -1 else 1, size);
             },
             else => physical(v, hit, hit_p, fwd, push, size, power, full, d.crit, big),
@@ -200,32 +204,32 @@ fn heroSkillHit(v: *Vfx, sh: *const game.comp.Hero, st: data.Style, hit: Vec3, p
         .whirl => ashW(v, hit, p, push, size, crit, big),
         .vault => ashE(v, hit, p, fwd, push, size),
         .grove => ashR(v, hit, p, push, size, sh.kit.ash.seg),
-        .pyre_q => pyreQ(v, hit, p, fwd, push, size, crit, big),
-        .pyre_w, .pyre_e, .pyre_r => pyreW(v, hit, p, fwd, push, size),
-        .shard_q, .shard_w, .shard_e, .shard_r => fx_shard.hit(v, st, hit, p, fwd, push, size, crit),
-        .glint_q, .glint_w, .glint_e, .glint_r => fx_glint.hit(v, st, hit, fwd, push, size, crit),
-        .plume_q, .plume_w, .plume_e, .plume_r => {
-            fx_plume.hit(v, st, hit, fwd, push, size);
+        .aatrox_q => pyreQ(v, hit, p, fwd, push, size, crit, big),
+        .aatrox_w, .aatrox_e, .aatrox_r => pyreW(v, hit, p, fwd, push, size),
+        .riven_q, .riven_w, .riven_e, .riven_r => fx_riven.hit(v, st, hit, p, fwd, push, size, crit),
+        .fiora_q, .fiora_w, .fiora_e, .fiora_r => fx_fiora.hit(v, st, hit, fwd, push, size, crit),
+        .irelia_q, .irelia_w, .irelia_e, .irelia_r => {
+            fx_irelia.hit(v, st, hit, fwd, push, size);
             if (crit) critBurst(v, hit, p, push, if (v.rnd() < 0.5) -1 else 1, size);
         },
-        .cord_q, .cord_w, .cord_e, .cord_r => {
-            fx_cord.hit(v, st, hit, fwd, push, size);
+        .camille_q, .camille_w, .camille_e, .camille_r => {
+            fx_camille.hit(v, st, hit, fwd, push, size);
             if (crit) critBurst(v, hit, p, push, if (v.rnd() < 0.5) -1 else 1, size);
         },
-        .grit_q, .grit_w, .grit_e, .grit_r => {
-            fx_grit.hit(v, st, hit, p, fwd, push, size);
+        .darius_q, .darius_w, .darius_e, .darius_r => {
+            fx_darius.hit(v, st, hit, p, fwd, push, size);
             if (crit) critBurst(v, hit, p, push, if (v.rnd() < 0.5) -1 else 1, size);
         },
-        .soot_q, .soot_w, .soot_e, .soot_r => {
-            fx_soot.hit(v, st, hit, fwd, size);
+        .mordekaiser_q, .mordekaiser_w, .mordekaiser_e, .mordekaiser_r => {
+            fx_mordekaiser.hit(v, st, hit, fwd, size);
             if (crit) critBurst(v, hit, p, push, if (v.rnd() < 0.5) -1 else 1, size);
         },
-        .storm_q, .storm_w, .storm_e, .storm_r => {
-            fx_storm.hit(v, st, hit, fwd, push, size);
+        .volibear_q, .volibear_w, .volibear_e, .volibear_r => {
+            fx_volibear.hit(v, st, hit, fwd, push, size);
             if (crit) critBurst(v, hit, p, push, if (v.rnd() < 0.5) -1 else 1, size);
         },
-        .brawl_q, .brawl_w, .brawl_e, .brawl_r => {
-            fx_brawl.hit(v, st, hit, p, fwd, push, size);
+        .sett_q, .sett_w, .sett_e, .sett_r => {
+            fx_sett.hit(v, st, hit, p, fwd, push, size);
             if (crit) critBurst(v, hit, p, push, if (v.rnd() < 0.5) -1 else 1, size);
         },
         .mend => physical(v, hit, p, fwd, push, size, power, true, crit, big),
@@ -375,28 +379,71 @@ fn ashR(v: *Vfx, hit: Vec3, p: Vec2, push: f32, size: f32, seg: u8) void {
     v.emit(.{ .kind = .spark, .n = 7, .p = at(p, 0.9), .jitter = 0.3, .up = 0.4, .grav = 3.0, .drag = 1.6, .life = .{ 0.4, 0.8 }, .s0 = 0.04, .col = k3(style.ash, 1.25) });
 }
 
-fn pyreBasic(v: *Vfx, hit: Vec3, p: Vec2, fwd: Vec3, push: f32, size: f32, power: f32, crit: bool, big: bool) void {
+fn aatroxBasic(v: *Vfx, hit: Vec3, p: Vec2, fwd: Vec3, push: f32, size: f32, power: f32, crit: bool, big: bool) void {
     const lean: f32 = if (v.rnd() < 0.5) -1 else 1;
-    slashCut(v, hit, push + lean * 0.9, 0.55, 1.9 * size, 0.22 * size, k3(pyre_col, 1.4), 0.20);
-    v.flecks(hit, fwd, 5 + @as(usize, @intFromFloat(power * 4)), pyre_col, 7);
-    if (big) chips(v, p, push, 2, style.slate, 0.12);
+    const blood = style.vfx_pal.blood;
+    const orange_fire = style.vfx_pal.orange_fire;
+    slashCut(v, hit, push + lean * 0.9, 0.55, 1.95 * size, 0.24 * size, k3(style.ink, 0.9), 0.22);
+    slashCut(v, hit, push + lean * 0.9, 0.55, 1.85 * size, 0.18 * size, k3(blood, 1.5), 0.20);
+    v.flecks(hit, fwd, 5 + @as(usize, @intFromFloat(power * 4)), orange_fire, 7);
+    if (big) chips(v, p, push, 2, style.soot, 0.12);
     if (crit) critBurst(v, hit, p, push, lean, size);
 }
 
+fn aatroxPassive(v: *Vfx, g: *game.Game, src: game.Entity, hit: Vec3, p: Vec2, fwd: Vec3, push: f32, size: f32, crit: bool) void {
+    const blood = style.vfx_pal.blood;
+    const dark_red = style.vfx_pal.dark_red;
+    const orange_fire = style.vfx_pal.orange_fire;
+    const emerald = style.vfx_pal.emerald;
+    const jade = style.vfx_pal.jade;
+    // Crimson-black deathbringer stab + fiery impact flash.
+    slashCut(v, hit, push + 0.15, 0.35, 2.35 * size, 0.30 * size, k3(style.ink, 0.95), 0.24);
+    slashCut(v, hit, push + 0.15, 0.35, 2.25 * size, 0.22 * size, k3(blood, 1.75), 0.22);
+    slashCut(v, hit, push - 0.55, -0.35, 1.65 * size, 0.14 * size, k3(orange_fire, 1.6), 0.18);
+    v.flash(hit, 1.1 * size, orange_fire, 0.18);
+    // Dark crimson blood splatter sprayed behind victim along strike direction.
+    v.emit(.{ .kind = .sliver, .n = 7, .p = hit, .jitter = 0.22, .dir = fwd, .speed = .{ 4.5, 8.5 }, .spread = 0.48, .grav = 9.0, .drag = 2.0, .life = .{ 0.22, 0.38 }, .s0 = 0.085, .col = k3(dark_red, 1.4), .col2 = blood, .stretch = 0.04, .add = 0 });
+    v.flecks(hit, fwd, 8, blood, 7.5);
+    v.emit(.{ .kind = .smoke, .n = 3, .p = hit, .dir = fwd, .speed = .{ 1.5, 3.0 }, .spread = 0.4, .drag = 2.8, .life = .{ 0.24, 0.45 }, .s0 = 0.26, .s1 = 0.68, .col = k3(style.ink, 0.95), .alpha = 0.45, .add = 0 });
+    // Emerald heal siphon orb + wisps flying from victim back to Aatrox.
+    if (g.w.get(src, .pos)) |sp| {
+        const dst_p = at(sp.p.mul(toM), 1.25);
+        const to_src = dst_p.sub(hit);
+        const dist = to_src.len();
+        if (dist > 0.15) {
+            const dn = to_src.mul(1.0 / dist);
+            const fly_t = std.math.clamp(dist / 10.5, 0.20, 0.36);
+            const spd = dist / fly_t;
+            v.emit(.{ .kind = .glow, .n = 1, .p = hit, .dir = dn, .speed = .{ spd, spd }, .spread = 0, .drag = 0.1, .life = .{ fly_t, fly_t }, .s0 = 0.28, .s1 = 0.14, .col = k3(emerald, 2.0), .col2 = jade, .stretch = 0.04 });
+            v.emit(.{ .kind = .spark, .n = 8, .p = hit, .jitter = 0.20, .dir = dn, .speed = .{ spd * 0.85, spd * 1.15 }, .spread = 0.10, .drag = 0.2, .life = .{ fly_t * 0.85, fly_t * 1.05 }, .s0 = 0.075, .s1 = 0.02, .col = k3(jade, 1.9), .col2 = emerald, .stretch = 0.045 });
+        }
+        v.flash(dst_p, 0.85, emerald, 0.24);
+        v.motes(dst_p, 6, 0.45, jade, 1.9);
+    }
+    if (crit) critBurst(v, hit, p, push, 1, size);
+}
+
 fn pyreQ(v: *Vfx, hit: Vec3, p: Vec2, fwd: Vec3, push: f32, size: f32, crit: bool, big: bool) void {
-    slashCut(v, hit, push + 0.7, 0.85, 2.4 * size, 0.30 * size, k3(pyre_col, 1.7), 0.24);
-    slashCut(v, hit, push - 0.6, -0.45, 2.0 * size, 0.20 * size, k3(style.gold, 1.6), 0.22);
-    v.flash(hit, 1.15 * size, pyre_col, 0.18);
-    v.flecks(hit, fwd, 10, style.gold, 8.5);
-    if (big) chips(v, p, push, 3, style.slate, 0.14);
+    const blood = style.vfx_pal.blood;
+    const orange_fire = style.vfx_pal.orange_fire;
+    slashCut(v, hit, push + 0.7, 0.85, 2.4 * size, 0.34 * size, k3(style.ink, 0.95), 0.26);
+    slashCut(v, hit, push + 0.7, 0.85, 2.3 * size, 0.26 * size, k3(blood, 1.7), 0.24);
+    slashCut(v, hit, push - 0.6, -0.45, 1.9 * size, 0.18 * size, k3(orange_fire, 1.6), 0.22);
+    v.flash(hit, 1.15 * size, orange_fire, 0.18);
+    v.flecks(hit, fwd, 10, blood, 8.5);
+    v.emit(.{ .kind = .smoke, .n = 3, .p = hit, .dir = fwd, .speed = .{ 1.5, 3.0 }, .drag = 2.8, .life = .{ 0.25, 0.45 }, .s0 = 0.28, .s1 = 0.72, .col = k3(style.ink, 0.95), .alpha = 0.44, .add = 0 });
+    if (big) chips(v, p, push, 3, style.soot, 0.14);
     if (crit) critBurst(v, hit, p, push, 1, size * 1.15);
 }
 
 fn pyreW(v: *Vfx, hit: Vec3, p: Vec2, fwd: Vec3, push: f32, size: f32) void {
-    v.halo(hit, 1.05 * size, k3(pyre_col, 1.5), 0.22);
-    v.flash(hit, 0.95 * size, style.gold, 0.16);
-    v.flecks(hit, fwd, 8, pyre_col, 7);
-    chips(v, p, push, 2, style.slate, 0.12);
+    const blood = style.vfx_pal.blood;
+    const orange_fire = style.vfx_pal.orange_fire;
+    v.halo(hit, 1.05 * size, k3(blood, 1.5), 0.22);
+    v.flash(hit, 0.95 * size, orange_fire, 0.18);
+    v.flecks(hit, fwd, 8, orange_fire, 7);
+    v.emit(.{ .kind = .smoke, .n = 3, .p = hit, .dir = fwd, .speed = .{ 1.2, 2.5 }, .drag = 2.8, .life = .{ 0.25, 0.45 }, .s0 = 0.26, .s1 = 0.68, .col = k3(style.ink, 0.95), .alpha = 0.45, .add = 0 });
+    chips(v, p, push, 2, style.soot, 0.12);
 }
 
 /// Ware knocked off in the direction of the blow.

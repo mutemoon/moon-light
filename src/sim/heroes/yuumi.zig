@@ -72,7 +72,7 @@ pub const def: c.data.HeroDef = .{
         .as_pct = 0.01,
     },
     .projectile_speed = 1600,
-    .visual_base = .glint,
+    .visual_base = .fiora,
     .abilities = .{
         .{
             .name = "游猎导弹",

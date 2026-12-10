@@ -62,7 +62,7 @@ pub const def: c.data.HeroDef = .{
         .{ .style = .dash_strike, .windup = 0.08, .recover = 0.06, .name = "烈焰之蹄", .desc = "进入火姿态获移速与无视碰撞，普攻眩晕目标 0.75 秒；觉醒期间免疫控制", .kind = .special, .cd = 6, .mana = 40, .dtype = .physical },
         .{ .style = .zone_magic, .windup = 0.12, .recover = 0.08, .name = "风之优雅", .desc = "进入风暴姿态环绕减速与魔伤；觉醒召唤追踪敌人的冰川风暴", .kind = .special, .cd = 6, .mana = 40, .range = 1300, .radius = 370, .ap = 0.175, .dtype = .magic },
     },
-    .visual_base = .brawl,
+    .visual_base = .sett,
     .skill_order = .{ 0, 2, 1 },
     .build = &.{ .dorans_shield, .boots, .trinity_force, .steelcaps, .jaksho, .steraks_gage, .spirit_visage, .thornmail },
 };

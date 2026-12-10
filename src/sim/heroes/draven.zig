@@ -55,7 +55,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.027,
     },
     .projectile_speed = 1700,
-    .visual_base = .brawl,
+    .visual_base = .sett,
     .resource = .mana,
     .skill_order = .{ 0, 1, 2 },
     .build = &.{ .bloodthirster, .berserkers, .infinity_edge, .trinity_force, .eclipse, .bastionbreaker },

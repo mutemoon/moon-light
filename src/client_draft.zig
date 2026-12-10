@@ -13,8 +13,8 @@ const Rect = ui.Rect;
 pub const Action = enum { none, back, launch };
 
 pub const DraftState = struct {
-    ally: [game.team_size]data.HeroKind = .{ .warden, .ash, .pyre, .shard, .glint },
-    enemy: [game.team_size]data.HeroKind = .{ .grit, .plume, .cord, .soot, .storm },
+    ally: [game.team_size]data.HeroKind = .{ .warden, .ash, .aatrox, .riven, .fiora },
+    enemy: [game.team_size]data.HeroKind = .{ .darius, .irelia, .camille, .mordekaiser, .volibear },
     active_team: u8 = 0, // 0 = ally, 1 = enemy
     active_slot: u8 = 0,
     yaw: f32 = 0,

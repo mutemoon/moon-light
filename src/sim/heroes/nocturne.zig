@@ -91,7 +91,7 @@ pub const def: c.data.HeroDef = .{
         .as_pct = 0.027,
     },
     .projectile_speed = 0,
-    .visual_base = .soot,
+    .visual_base = .mordekaiser,
     .resource = .mana,
     .skill_order = .{ 0, 2, 1 },
     .build = &.{ .berserkers, .stridebreaker, .eclipse, .deaths_dance, .black_cleaver, .steraks_gage },

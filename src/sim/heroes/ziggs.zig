@@ -69,7 +69,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.02,
     },
     .projectile_speed = 1500,
-    .visual_base = .pyre,
+    .visual_base = .aatrox,
     .abilities = .{
         .{
             .name = "弹跳炸弹",
@@ -328,7 +328,7 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.k
     if (g.w.get(target, .unit)) |tu| {
         if (tu.kind.structure()) bonus *= 1.75;
     }
-    return .{ .magic_bonus = bonus, .hit_style = .pyre_q };
+    return .{ .magic_bonus = bonus, .hit_style = .aatrox_q };
 }
 
 pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {

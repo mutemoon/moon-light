@@ -3,7 +3,7 @@
 Every buffer below is a numpy array the native side writes into directly (no copies). Agents of all matches are
 flattened into one batch axis (PufferLib style): row = env * agents_per_env + agent. See docs/rl.md.
 
-    env = MoonEnv(num_envs=64)            # 缺 (shard) vs 砺 (grit) SOLO mid-lane
+    env = MoonEnv(num_envs=64)            # 锐雯 (riven) vs 德莱厄斯 (darius) SOLO mid-lane
     obs, info = env.reset(seed=1)
     obs, rew, term, trunc, info = env.step(actions)   # actions: int32 [num_agents, 4]
     env.action_masks                       # uint8 [num_agents, 12 + 1 + ent_k], refreshed every step
@@ -60,9 +60,9 @@ def load_library(path: str | os.PathLike | None = None) -> ctypes.CDLL:
     return lib
 
 
-def solo_seats(h0: str = "shard", h1: str = "grit") -> list[dict]:
-    """Seats 0 and 5 play SOLO mid (`shard` vs `grit`); all other seats are empty."""
-    seats = [{"control": "none", "hero": "shard"} for _ in range(10)]
+def solo_seats(h0: str = "riven", h1: str = "darius") -> list[dict]:
+    """Seats 0 and 5 play SOLO mid (`riven` vs `darius`); all other seats are empty."""
+    seats = [{"control": "none", "hero": "riven"} for _ in range(10)]
     seats[0] = {"control": "agent", "hero": h0}
     seats[5] = {"control": "agent", "hero": h1}
     return seats

@@ -144,6 +144,61 @@ void main() {
         float lead = smoothstep(0.10, 0.0, abs(cw - frac) * TAU * max(r, 0.2)) * smoothstep(1.0, 0.95, r);
         a = max(in_pie * (0.38 + 0.34 * r), max(rim * 0.85, max(hand * 1.15, lead * 0.72))) * step(0.001, frac);
         hot = max(hand * 0.9, max(rim * 0.35, lead * 0.45)) * step(0.001, frac);
+    } else if (kind == 16) {  // Darkin trapezoid/rectangle: param = near_half_w / far_half_w, seed = +-sweet_x in v_uv.x
+        float u = v_uv.x * 0.5 + 0.5;
+        float wn = clamp(v_shape.z, 0.12, 1.0);
+        float hw = mix(wn, 1.0, u) * 0.88;
+        float sw_x = abs(seed);
+        float dy = (abs(v_uv.y) - hw) * v_half.y;
+        float dx0 = ((seed < 0.0 ? sw_x : -1.0) - v_uv.x) * v_half.x;
+        float dx1 = (v_uv.x - 0.95) * v_half.x;
+        float d_in = max(dy, max(dx0, dx1));
+        float aa = max(length(fwidth(v_uv * v_half)) * 0.75, 0.02);
+        float mask = smoothstep(aa, -aa, d_in);
+        float flare = max(max(0.0, 1.0 - abs(u - 0.93) / 0.09) * 0.18, max(0.0, 1.0 - abs(v_uv.x - sw_x) / 0.10) * 0.12);
+        float d_horn = max(dy - flare * v_half.y, max(dx0, (v_uv.x - 1.0) * v_half.x));
+        float horn = smoothstep(aa, -aa, d_horn) * step(0.0, dy);
+        float bw = seed < 0.0 ? 0.095 : 0.085;
+        float rim = smoothstep(-bw - aa, -bw * 0.25, d_in) * mask;
+        float n = fbm(vec2(v_uv.x * 3.5 - time * 2.2, v_uv.y * 3.5 + abs(seed) * 7.0));
+        if (seed < 0.0) {
+            float prog = smoothstep(-1.0, mix(sw_x, 0.95, clamp(t, 0.0, 1.0)) + 0.04, v_uv.x);
+            float fill_v = (0.28 + 0.34 * clamp(t, 0.0, 1.0)) * (0.72 + 0.42 * n) * (0.55 + 0.45 * (1.0 - prog));
+            a = max(mask * fill_v, rim * 0.92);
+            hot = rim * (0.30 + 0.32 * clamp(t, 0.0, 1.0)) + mask * clamp(t, 0.0, 1.0) * 0.16;
+        } else {
+            float near_open = smoothstep(-0.98, -0.55, v_uv.x);
+            float div_l = sw_x > 0.01 ? smoothstep(0.055, 0.012, abs(v_uv.x - sw_x) * v_half.x) * mask : 0.0;
+            float border = max(rim * mix(0.25, 1.0, near_open), max(horn * 0.90, div_l * 0.85));
+            a = max(mask * (0.16 + 0.14 * n) * near_open * (0.75 + 0.25 * clamp(t, 0.0, 1.0)), border);
+            hot = border * (0.22 + 0.24 * clamp(t, 0.0, 1.0));
+        }
+    } else if (kind == 17) {  // Darkin barbed ring/cage: param = r_in / r_out (0..0.92), seed = +-barbs
+        float r_in = clamp(v_shape.z, 0.0, 0.92);
+        float nb = max(floor(abs(seed) + 0.5), 4.0);
+        float aa = max(px * 1.6, 0.008);
+        float r_base = 0.88;
+        float sec = TAU / nb;
+        float la = abs(mod(ang + sec * 0.5, sec) - sec * 0.5);
+        float spike = max(0.0, 1.0 - la / (sec * 0.15)) * 0.11;
+        float n = fbm(vec2(ang * 2.5, r * 5.0 - time * 1.8) + abs(seed));
+        if (seed < 0.0) {
+            float r_sw = r_base * max(r_in, 0.18);
+            float in_sw = smoothstep(r_sw + aa, r_sw - aa, r);
+            float rim = smoothstep(0.040, 0.008, abs(r - r_sw));
+            float fill_r = 0.45 + 0.55 * smoothstep(r_sw * clamp(t, 0.05, 1.0) + aa, r_sw * clamp(t, 0.05, 1.0) - aa, r);
+            a = max(in_sw * (0.24 + 0.34 * clamp(t, 0.0, 1.0)) * (0.72 + 0.42 * n) * fill_r, rim * 0.92);
+            hot = rim * (0.32 + 0.30 * clamp(t, 0.0, 1.0)) + in_sw * clamp(t, 0.0, 1.0) * 0.16;
+        } else {
+            float r_edge = r_base + spike;
+            float in_out = smoothstep(r_edge + aa, r_edge - aa, r);
+            float rim_out = smoothstep(0.036, 0.006, abs(r - r_edge)) * smoothstep(1.0, 0.97, r);
+            float rim_in = r_in > 0.05 ? smoothstep(0.030, 0.006, abs(r - r_base * r_in)) : 0.0;
+            float ring_fill = in_out * (0.12 + 0.12 * n) * (0.7 + 0.3 * clamp(t, 0.0, 1.0));
+            float wave = smoothstep(0.045, 0.0, abs(r - r_base * (1.0 - clamp(t, 0.0, 1.0)))) * in_out * 0.42;
+            a = max(max(ring_fill, wave), max(rim_out * 0.96, rim_in * 0.80));
+            hot = max(rim_out, rim_in) * 0.28 + wave * 0.25;
+        }
     } else {                  // energy trail along +x, head at x=1; timed trails (t>0) shrink from tail to tip
         float n = fbm(vec2(v_uv.x * 4.0 - time * 7.0, v_uv.y * 2.0 + seed));
         float fade = (1.0 - t) * (1.0 - t);

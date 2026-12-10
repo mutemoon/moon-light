@@ -231,7 +231,7 @@ pub const Anim = struct {
         const has_stasis = if (g.w.get(e, .buffs)) |b| b.has(.stasis) else false;
         const freeze_pose = has_stasis or ov.freeze_pose;
         const prev = s.face;
-        const snap_q = if (g.w.get(e, .hero)) |h| (h.kind == .glint and (h.cast.slot == 0 or (if (g.w.get(e, .mover)) |m| m.dash_t > 0 and m.dash_slot == 0 else false))) else false;
+        const snap_q = if (g.w.get(e, .hero)) |h| (h.kind == .fiora and (h.cast.slot == 0 or (if (g.w.get(e, .mover)) |m| m.dash_t > 0 and m.dash_slot == 0 else false))) else false;
         if (!freeze_pose) { if (snap_q) { s.face = face; s.turn = 0; } else s.face = math.lerpAngle(s.face, face, 1 - @exp(-dt * 16)); }
         const rate = if (freeze_pose or snap_q) 0 else math.lerpAngle(0, s.face - prev, 1) / @max(dt, 1e-3);
         if (!freeze_pose and !snap_q) s.turn += (std.math.clamp(rate * 0.06, -0.35, 0.35) - s.turn) * (1 - @exp(-dt * 10));
@@ -256,14 +256,14 @@ pub const Anim = struct {
                 s.chan_w += (cw_tgt - s.chan_w) * (1 - @exp(-dt * 12));
             }
             const k = &h.kit.ash;
-            const perched = (h.kind == .ash and (k.phase == .run or k.phase == .vault) and k.t > 0) or (h.kind == .cord and h.kit.cord.e_wall_t > 0);
+            const perched = (h.kind == .ash and (k.phase == .run or k.phase == .vault) and k.t > 0) or (h.kind == .camille and h.kit.camille.e_wall_t > 0);
             s.perch += ((if (perched) @as(f32, 1) else 0) - s.perch) * (1 - @exp(-dt * (if (perched) @as(f32, 30) else 14)));
             p.perch = s.perch;
             p.perch_lift = if (h.kind == .ash and k.phase == .vault) 0.55 else 0.85;
-            if ((h.kind == .pyre and h.kit.pyre.ult_t > 0) or (h.kind == .shard and h.kit.shard.ult_t > 0)) p.scale = 1.05;
-            if (h.kind == .grit and h.kit.grit.wrath_t > 0) p.scale = 1.04;
-            if (h.kind == .soot and h.kit.soot.realm_t > 0) p.scale = 1.07;
-            if (h.kind == .storm and h.kit.storm.r_t > 0) p.scale = 1.12;
+            if (h.kind == .aatrox and h.kit.aatrox.ult_t > 0) { p.scale = 1.08; p.rim_col = style.vfx_pal.blood; p.rim_k = 0.90; } else if (h.kind == .riven and h.kit.riven.ult_t > 0) p.scale = 1.05;
+            if (h.kind == .darius and h.kit.darius.wrath_t > 0) p.scale = 1.04;
+            if (h.kind == .mordekaiser and h.kit.mordekaiser.realm_t > 0) p.scale = 1.07;
+            if (h.kind == .volibear and h.kit.volibear.r_t > 0) p.scale = 1.12;
         } else if (g.w.get(e, .summon)) |sm| if (sm.kind == .clone) if (g.w.get(sm.owner, .hero)) |oh| { s.set = clips(oh.kind); p.set = s.set; };
         const raw_a = std.math.clamp((speed - s.prev_speed) / @max(dt, 1e-3) / 14.0, -1, 1);
         if (!freeze_pose) {
@@ -310,7 +310,7 @@ pub const Anim = struct {
             p.recall = h.recall > 0;
             s.crack += (game.kits.crackFraction(h, g.w.get(e, .health).?.max) - s.crack) * (1 - @exp(-dt * 6));
             p.crack = s.crack;
-            const want_open: f32 = if (h.kind == .plume) @min(1.0, @as(f32, @floatFromInt(h.kit.plume.stacks)) * 0.14 + (if (h.kit.plume.w_t > 0) @as(f32, 0.35) else 0)) else if (h.kit.shell > 0.12) 1 else 0;
+            const want_open: f32 = if (h.kind == .irelia) @min(1.0, @as(f32, @floatFromInt(h.kit.irelia.stacks)) * 0.14 + (if (h.kit.irelia.w_t > 0) @as(f32, 0.35) else 0)) else if (h.kit.shell > 0.12) 1 else 0;
             s.open += (want_open - s.open) * (1 - @exp(-dt * (if (want_open > s.open) @as(f32, 9) else 16)));
             s.orbit += dt * (1.4 + 2.2 * s.open);
         }

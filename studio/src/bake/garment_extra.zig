@@ -34,7 +34,7 @@ pub const GarmentCtx = struct {
 
 pub fn buildExtraOutfit(out: *BakeMesh, outfit: hs.OutfitStyle, c: GarmentCtx) !void {
     switch (outfit) {
-        .agile_shard => {
+        .agile_riven => {
             // Sleek chest sash + asymmetric broken-jade left shoulder plate + back waist sword sheath
             try mu.addBox(out, Vec3.init(c.chest_rx * 0.96, c.y_bust, -0.04), Vec3.init(1, 0, 0), Vec3.init(0, 0.85, 0.52).norm(), .{ 0.014, 0.14, 0.032 }, c.st_trim, .chest);
             try mu.addBox(out, Vec3.init(c.chest_rx * 0.99, c.y_bust + 0.02, 0.02), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.016, 0.032, 0.026 }, c.st_accent, .chest);
@@ -47,7 +47,7 @@ pub fn buildExtraOutfit(out: *BakeMesh, outfit: hs.OutfitStyle, c: GarmentCtx) !
             try mu.addOctPrism(out, s0, s1, .{ 0.024, 0.012 }, .{ 0.020, 0.010 }, 4, c.st_drk, .chest);
             try mu.addBox(out, s1, Vec3.init(-1, 0, 0), Vec3.init(0, 1, 0), .{ 0.012, 0.032, 0.020 }, c.st_trim, .chest);
         },
-        .duelist_glint => {
+        .duelist_fiora => {
             // Tailored high-collar duelist bodice + asymmetric left gilded shoulder capelet + slender waist badge
             try mu.addOctPrism(out, Vec3.init(c.chest_rx * 0.72, c.y_under, 0), Vec3.init(c.chest_rx * 0.80, c.y_clav - 0.01, 0), .{ c.chest_rx * 0.20, c.chest_rz * 0.72 }, .{ c.chest_rx * 0.15, c.chest_rz * 0.62 }, 6, c.st_sec, .chest);
             try mu.addBox(out, Vec3.init(c.chest_rx * 0.96, c.y_bust + 0.02, 0.02), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.014, 0.044, 0.018 }, c.st_accent, .chest);
@@ -56,7 +56,7 @@ pub fn buildExtraOutfit(out: *BakeMesh, outfit: hs.OutfitStyle, c: GarmentCtx) !
             try mu.addOctPrism(out, p_l, p_l.add(Vec3.init(0, 0.045, -0.05)), .{ 0.105, 0.115 }, .{ 0.072, 0.080 }, 6, c.st_trim, .shell_l);
             try mu.addBox(out, Vec3.init(c.sh_r.x, c.sh_r.y + 0.03, c.sh_r.z), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.042, 0.014, 0.042 }, c.st_trim, .shell_r);
         },
-        .dancer_plume => {
+        .dancer_irelia => {
             // Cloud-shoulder porcelain collar + 6 fan-shaped floating porcelain feather blades (`shell0..5`)
             const cl_l = Vec3.init(c.sh_l.x + 0.01, c.y_clav + 0.01, c.sh_l.z);
             const cl_r = Vec3.init(c.sh_r.x + 0.01, c.y_clav + 0.01, c.sh_r.z);
@@ -73,7 +73,7 @@ pub fn buildExtraOutfit(out: *BakeMesh, outfit: hs.OutfitStyle, c: GarmentCtx) !
                 try mu.addBox(out, sc.add(out_n.mul(0.01)), out_n, Vec3.init(0, 1, 0), .{ 0.006, 0.08, 0.012 }, c.st_accent, sb);
             }
         },
-        .wire_cord => {
+        .wire_camille => {
             // Sleek assassin chest harness + twin hip cable spools (`hips`) + rear-curved leg scissor blades (`shin_l`/`shin_r`)
             try mu.addBox(out, Vec3.init(c.chest_rx * 0.96, c.y_bust + 0.01, 0), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.014, 0.030, 0.022 }, c.st_accent, .chest);
             for ([2]f32{ -1.0, 1.0 }) |sd| {
@@ -94,7 +94,7 @@ pub fn buildExtraOutfit(out: *BakeMesh, outfit: hs.OutfitStyle, c: GarmentCtx) !
                 try mu.addOctPrism(out, b_start.add(Vec3.init(0.01, -0.02, 0)), b_tip.add(Vec3.init(-0.01, -0.01, 0)), .{ 0.010, 0.012 }, .{ 0.003, 0.003 }, 4, c.st_accent, sh.b);
             }
         },
-        .heavy_grit => {
+        .heavy_darius => {
             // Massive blood-iron breastplate + giant asymmetric spiked left pauldron (`shell_l`) + compact right shoulder
             try mu.addOctPrism(out, Vec3.init(c.chest_rx * 0.72, c.y_under, 0), Vec3.init(c.chest_rx * 0.80, c.y_clav - 0.02, 0), .{ c.chest_rx * 0.24, c.chest_rz * 0.82 }, .{ c.chest_rx * 0.19, c.chest_rz * 0.70 }, 6, c.st_armor, .chest);
             try mu.addBox(out, Vec3.init(c.chest_rx * 1.00, c.y_bust, 0), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.016, 0.040, 0.032 }, c.st_accent, .chest);
@@ -107,7 +107,7 @@ pub fn buildExtraOutfit(out: *BakeMesh, outfit: hs.OutfitStyle, c: GarmentCtx) !
             const p_r = Vec3.init(c.sh_r.x, c.sh_r.y + 0.025, c.sh_r.z + 0.02);
             try mu.addOctPrism(out, p_r, p_r.add(Vec3.init(0, 0.038, 0.02)), .{ 0.080, 0.080 }, .{ 0.055, 0.055 }, 6, c.st_armor, .shell_r);
         },
-        .overlord_soot => {
+        .overlord_mordekaiser => {
             // Layered Xuan-iron lamellar breastplate + serrated asymmetric overlord pauldrons + glowing kiln core
             try mu.addOctPrism(out, Vec3.init(c.chest_rx * 0.72, c.y_under - 0.02, 0), Vec3.init(c.chest_rx * 0.80, c.y_clav - 0.01, 0), .{ c.chest_rx * 0.24, c.chest_rz * 0.82 }, .{ c.chest_rx * 0.20, c.chest_rz * 0.74 }, 6, c.st_armor, .chest);
             try mu.addBox(out, Vec3.init(c.chest_rx * 1.00, c.y_bust, 0), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.018, 0.045, 0.028 }, c.st_accent, .chest);
@@ -118,7 +118,7 @@ pub fn buildExtraOutfit(out: *BakeMesh, outfit: hs.OutfitStyle, c: GarmentCtx) !
             try mu.addOctPrism(out, r_c, r_c.add(Vec3.init(0, 0.060, 0.04)), .{ 0.105, 0.110 }, .{ 0.068, 0.072 }, 6, c.st_armor, .shell_r);
             try mu.addOctPrism(out, r_c.add(Vec3.init(0, 0.045, 0.04)), r_c.add(Vec3.init(-0.02, 0.135, 0.10)), .{ 0.022, 0.014 }, .{ 0.005, 0.005 }, 4, c.st_trim, .shell_r);
         },
-        .beast_storm => {
+        .beast_volibear => {
             // Broad open-arm storm-beast cuirass + giant jagged lightning-crest pauldrons (`shell_l` larger than `shell_r`)
             try mu.addOctPrism(out, Vec3.init(c.chest_rx * 0.72, c.y_under, 0), Vec3.init(c.chest_rx * 0.80, c.y_clav - 0.02, 0), .{ c.chest_rx * 0.22, c.chest_rz * 0.80 }, .{ c.chest_rx * 0.18, c.chest_rz * 0.68 }, 6, c.st_armor, .chest);
             try mu.addBox(out, Vec3.init(c.chest_rx * 0.99, c.y_bust, 0), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.018, 0.042, 0.042 }, c.st_accent, .chest);
@@ -132,7 +132,7 @@ pub fn buildExtraOutfit(out: *BakeMesh, outfit: hs.OutfitStyle, c: GarmentCtx) !
                 try mu.addOctPrism(out, p0.add(Vec3.init(-0.02, 0.04 * tt.k, tt.sd * 0.04)), p0.add(Vec3.init(-0.06, 0.21 * tt.k, tt.sd * 0.13 * tt.k)), .{ 0.028 * tt.k, 0.018 * tt.k }, .{ 0.005, 0.005 }, 4, c.st_accent, tt.b);
             }
         },
-        .brawler_coat => {
+        .sett_coat => {
             // Open-chest vest trim + huge asymmetric furry/padded left shoulder cloak-pad (`shell_l`) + brass championship belt buckle
             try mu.addBox(out, Vec3.init(c.chest_rx * 0.94, c.y_bust - 0.02, -0.055), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.018, 0.14, 0.028 }, c.st_trim, .chest);
             try mu.addBox(out, Vec3.init(c.chest_rx * 0.94, c.y_bust - 0.02, 0.055), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.018, 0.14, 0.028 }, c.st_trim, .chest);

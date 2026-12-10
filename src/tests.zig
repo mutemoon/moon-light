@@ -36,7 +36,7 @@ test {
     _ = @import("audio/sound.zig");
     _ = @import("sim/data.zig");
     _ = @import("tests_ash.zig");
-    _ = @import("tests_pyre.zig");
+    _ = @import("tests_aatrox.zig");
     _ = @import("tests_heroes_a.zig");
     _ = @import("tests_heroes_b.zig");
     _ = @import("tests_matrix.zig");

@@ -83,7 +83,7 @@ pub const def: c.data.HeroDef = .{
         .as_pct = 0.025,
     },
     .projectile_speed = 0,
-    .visual_base = .pyre,
+    .visual_base = .aatrox,
     .resource = .fury,
     .abilities = .{
         .{

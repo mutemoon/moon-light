@@ -65,7 +65,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.033,
     },
     .projectile_speed = 0,
-    .visual_base = .glint,
+    .visual_base = .fiora,
     .abilities = .{
         .{
             .name = "Timewinder",

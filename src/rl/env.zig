@@ -18,7 +18,7 @@ const Game = game.Game;
 const Entity = types.Entity;
 
 pub const Control = enum { agent, bot, none };
-pub const SeatCfg = struct { control: Control = .none, hero: data.HeroKind = .shard };
+pub const SeatCfg = struct { control: Control = .none, hero: data.HeroKind = .riven };
 pub const seats = 2 * types.team_size;
 
 pub const Config = struct {
@@ -64,8 +64,8 @@ pub const Config = struct {
 
 const default_seats = blk: {
     var s: [seats]SeatCfg = @splat(.{});
-    s[0] = .{ .control = .agent, .hero = .shard };
-    s[5] = .{ .control = .agent, .hero = .grit };
+    s[0] = .{ .control = .agent, .hero = .riven };
+    s[5] = .{ .control = .agent, .hero = .darius };
     break :blk s;
 };
 
@@ -688,9 +688,9 @@ fn slotReady(g: *Game, e: Entity, h: *const comp.Hero, s: u8) bool {
         if (s == 2 and k.phase == .vault and k.t > 0) return true;
         if (k.phase != .none) return false;
     }
-    if (h.kind == .plume and s == 1 and h.kit.plume.w_t > 0) return true;
-    if (h.kind == .cord and s == 2 and h.kit.cord.e_wall_t > 0) return true;
-    if (h.kind == .soot and s == 1 and h.kit.soot.w_shield_t > 0) return true;
+    if (h.kind == .irelia and s == 1 and h.kit.irelia.w_t > 0) return true;
+    if (h.kind == .camille and s == 2 and h.kit.camille.e_wall_t > 0) return true;
+    if (h.kind == .mordekaiser and s == 1 and h.kit.mordekaiser.w_shield_t > 0) return true;
     return abilities.ready(h, s) and kits.canCast(g, e, h, s, null);
 }
 
@@ -778,20 +778,20 @@ fn observe(b: *const Batch, env: *Env, ag: *Agent, obs: *[obs_n]f32, mask: *[mas
         }
         o.put((s - 50) / 750);
     }
-    // shard (缺) & grit (砺) kit state + solo CS progress in remaining self_f padding [85..92]
-    o.bit(h.kind == .shard);
-    o.bit(h.kind == .grit);
-    o.put(if (h.kind == .shard) @as(f32, @floatFromInt(h.kit.shard.passive_stacks)) / 3.0 else if (h.kind == .grit) std.math.clamp(h.kit.grit.wrath_t / 5.0, 0, 1) else 0);
-    o.put(if (h.kind == .shard) @as(f32, @floatFromInt(h.kit.shard.q_stage)) / 3.0 else if (h.kind == .grit) @floatFromInt(@intFromBool(h.kit.grit.w_ready)) else 0);
-    o.put(if (h.kind == .shard) std.math.clamp(h.kit.shard.q_win / 4.0, 0, 1) else if (h.kind == .grit) std.math.clamp(h.kit.grit.r_win / 20.0, 0, 1) else 0);
-    o.put(if (h.kind == .shard) std.math.clamp(h.kit.shard.ult_t / 15.0, 0, 1) else if (h.kind == .grit) blk: {
+    // riven (锐雯) & darius (德莱厄斯) kit state + solo CS progress in remaining self_f padding [85..92]
+    o.bit(h.kind == .riven);
+    o.bit(h.kind == .darius);
+    o.put(if (h.kind == .riven) @as(f32, @floatFromInt(h.kit.riven.passive_stacks)) / 3.0 else if (h.kind == .darius) std.math.clamp(h.kit.darius.wrath_t / 5.0, 0, 1) else 0);
+    o.put(if (h.kind == .riven) @as(f32, @floatFromInt(h.kit.riven.q_stage)) / 3.0 else if (h.kind == .darius) @floatFromInt(@intFromBool(h.kit.darius.w_ready)) else 0);
+    o.put(if (h.kind == .riven) std.math.clamp(h.kit.riven.q_win / 4.0, 0, 1) else if (h.kind == .darius) std.math.clamp(h.kit.darius.r_win / 20.0, 0, 1) else 0);
+    o.put(if (h.kind == .riven) std.math.clamp(h.kit.riven.ult_t / 15.0, 0, 1) else if (h.kind == .darius) blk: {
         var mb: u8 = 0;
-        for (h.kit.grit.bleeds) |bl| if (bl.t > 0 and !bl.dst.isNone()) if (g.w.get(bl.dst, .unit)) |bu| if (bu.kind == .hero and bu.team != team) {
+        for (h.kit.darius.bleeds) |bl| if (bl.t > 0 and !bl.dst.isNone()) if (g.w.get(bl.dst, .unit)) |bu| if (bu.kind == .hero and bu.team != team) {
             mb = @max(mb, bl.stacks);
         };
         break :blk @as(f32, @floatFromInt(mb)) / 5.0;
     } else 0);
-    o.put(if (h.kind == .shard) @floatFromInt(@intFromBool(h.kit.shard.ult_t > 0 and !h.kit.shard.r2_used)) else 0);
+    o.put(if (h.kind == .riven) @floatFromInt(@intFromBool(h.kit.riven.ult_t > 0 and !h.kit.riven.r2_used)) else 0);
     o.put(if (b.cfg.solo_cs > 0) std.math.clamp(@as(f32, @floatFromInt(h.cs)) / @as(f32, @floatFromInt(b.cfg.solo_cs)), 0, 1) else 0);
     o.pad(off_glob);
 

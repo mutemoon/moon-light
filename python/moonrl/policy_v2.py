@@ -134,11 +134,11 @@ class PolicyV2(nn.Module):
         return fused, e_ctx
 
     def _hero_uses(self, obs: torch.Tensor, kind: torch.Tensor) -> torch.Tensor:
-        """Zero out unused sub-heads for self/instant skills (`shard W`, `grit Q/W`)."""
+        """Zero out unused sub-heads for self/instant skills (`riven W`, `darius Q/W`)."""
         u = self.uses[kind].clone()  # [B, 3]
-        is_shard = obs[:, 85] > 0.5
-        no_tgt_q = (~is_shard) & (kind == Q)  # grit Q is instant around caster
-        no_tgt_w = (kind == W)  # shard W and grit W are instant around caster
+        is_riven = obs[:, 85] > 0.5
+        no_tgt_q = (~is_riven) & (kind == Q)  # darius Q is instant around caster
+        no_tgt_w = (kind == W)  # riven W and darius W are instant around caster
         zero_sub = no_tgt_q | no_tgt_w
         if zero_sub.any():
             u[zero_sub] = 0.0

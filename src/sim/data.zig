@@ -55,15 +55,15 @@ pub const AbilityKind = enum {
 pub const Style = enum {
     cleave, mend, charge, sunder,
     whet, whirl, vault, grove,
-    pyre_q, pyre_w, pyre_e, pyre_r,
-    shard_q, shard_w, shard_e, shard_r,
-    glint_q, glint_w, glint_e, glint_r,
-    plume_q, plume_w, plume_e, plume_r,
-    cord_q, cord_w, cord_e, cord_r,
-    grit_q, grit_w, grit_e, grit_r,
-    soot_q, soot_w, soot_e, soot_r,
-    storm_q, storm_w, storm_e, storm_r,
-    brawl_q, brawl_w, brawl_e, brawl_r,
+    aatrox_q, aatrox_w, aatrox_e, aatrox_r,
+    riven_q, riven_w, riven_e, riven_r,
+    fiora_q, fiora_w, fiora_e, fiora_r,
+    irelia_q, irelia_w, irelia_e, irelia_r,
+    camille_q, camille_w, camille_e, camille_r,
+    darius_q, darius_w, darius_e, darius_r,
+    mordekaiser_q, mordekaiser_w, mordekaiser_e, mordekaiser_r,
+    volibear_q, volibear_w, volibear_e, volibear_r,
+    sett_q, sett_w, sett_e, sett_r,
     arc_slash, bolt_magic, bolt_phys, zone_magic, zone_phys, dash_strike, buff_shield, buff_haste, wall_field, summon_cast, ult_burst, ult_control,
 };
 
@@ -133,7 +133,7 @@ pub const Ability = struct {
 pub const core_hero_count: usize = 11;
 
 pub const HeroKind = enum(u8) {
-    warden, ash, pyre, shard, glint, plume, cord, grit, soot, storm, brawl,
+    warden, ash, aatrox, riven, fiora, irelia, camille, darius, mordekaiser, volibear, sett,
     // Wave 1
     ahri, yasuo, mel, sylas, viego, jayce, elise, nidalee, gnar, hwei, aphelios, zed, orianna, gangplank, braum, samira,
     // Wave 2
@@ -331,15 +331,15 @@ pub const core_stats: Stats = .{ .hp = 4500, .armor = 40, .mr = 40, .hp_regen = 
 pub const max_level = 18;
 
 pub const ash = hero_data.ash;
-pub const pyre = hero_data.pyre;
-pub const shard = hero_data.shard;
-pub const glint = hero_data.glint;
-pub const plume = hero_data.plume;
-pub const cord = hero_data.cord;
-pub const grit = hero_data.grit;
-pub const soot = hero_data.soot;
-pub const storm = hero_data.storm;
-pub const brawl = hero_data.brawl;
+pub const aatrox = hero_data.aatrox;
+pub const riven = hero_data.riven;
+pub const fiora = hero_data.fiora;
+pub const irelia = hero_data.irelia;
+pub const camille = hero_data.camille;
+pub const darius = hero_data.darius;
+pub const mordekaiser = hero_data.mordekaiser;
+pub const volibear = hero_data.volibear;
+pub const sett = hero_data.sett;
 
 pub fn xpForNext(level: u8) f32 {
     return 190 + 95 * @as(f32, @floatFromInt(level));

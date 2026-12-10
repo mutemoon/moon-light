@@ -121,7 +121,7 @@ pub fn buildExtraHair(
                 try mu.addLoftedTube(out, &horn_r, 6, true, true);
             }
         },
-        .storm_wild_mane => {
+        .volibear_wild_mane => {
             // Thick wild lion-mane cascading down shoulders + jagged storm-cyan battle horns
             try hg.addTailStrands(out, head_c.add(Vec3.init(-rx * 0.65, ry * 0.35, 0)), 9, 0.56, 0.064, root_st, tip_st, -0.28);
             try hg.addTailStrands(out, head_c.add(Vec3.init(-rx * 0.15, ry * 0.58, -rz * 0.85)), 3, 0.36, 0.044, root_st, tip_st, -0.10);
@@ -138,7 +138,7 @@ pub fn buildExtraHair(
                 try mu.addLoftedTube(out, &horn_r, 6, true, true);
             }
         },
-        .brawler_crest => {
+        .sett_crest => {
             // Swept blazing copper-red brawler spikes + twin beast-ear headband knots
             for (0..5) |si| {
                 const f = @as(f32, @floatFromInt(si)) / 4.0 * 2.0 - 1.0;

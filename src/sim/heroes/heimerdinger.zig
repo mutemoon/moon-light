@@ -63,7 +63,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.0136,
     },
     .projectile_speed = 1400,
-    .visual_base = .cord,
+    .visual_base = .camille,
     .abilities = .{
         .{
             .name = "H-28G Evolution Turret",

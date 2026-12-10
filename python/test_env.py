@@ -5,7 +5,7 @@ import numpy as np
 from moonrl import MoonEnv, solo_seats
 
 
-def rollout(threads, steps=1500, h0="shard", h1="grit", num_envs=6):
+def rollout(threads, steps=1500, h0="riven", h1="darius", num_envs=6):
     rng = np.random.default_rng(42)
     with MoonEnv(
         num_envs=num_envs,
@@ -34,14 +34,14 @@ def rollout(threads, steps=1500, h0="shard", h1="grit", num_envs=6):
 
 
 def main():
-    a, ra, da = rollout(1, h0="shard", h1="grit")
-    b, rb, db = rollout(8, h0="shard", h1="grit")
+    a, ra, da = rollout(1, h0="riven", h1="darius")
+    b, rb, db = rollout(8, h0="riven", h1="darius")
     assert np.array_equal(a, b) and np.array_equal(ra, rb), "results depend on thread count"
     assert da > 0, "SOLO / 3-minute cap should end episodes"
-    print(f"shard vs grit: identical over 1 vs 8 threads, {da} episode ends, rewards={np.unique(ra).tolist()}")
+    print(f"riven vs darius: identical over 1 vs 8 threads, {da} episode ends, rewards={np.unique(ra).tolist()}")
 
-    c, rc, dc = rollout(4, h0="shard", h1="shard", steps=600)
-    d, rd, dd = rollout(4, h0="grit", h1="grit", steps=600)
+    c, rc, dc = rollout(4, h0="riven", h1="riven", steps=600)
+    d, rd, dd = rollout(4, h0="darius", h1="darius", steps=600)
     print(f"mirrors: sh_m={dc} ends {np.unique(rc).tolist()}, gr_m={dd} ends {np.unique(rd).tolist()}")
 
     # Verify Curriculum 1 asymmetric HP + randomized spawn_mid
@@ -50,7 +50,7 @@ def main():
         with MoonEnv(
             num_envs=16,
             threads=threads,
-            seats=solo_seats("shard", "grit"),
+            seats=solo_seats("riven", "darius"),
             solo_kills=1,
             max_minutes=0.25,
             start_level=6,
@@ -92,7 +92,7 @@ def test_arena_and_no_tower_attack():
     with MoonEnv(
         num_envs=4,
         threads=2,
-        seats=solo_seats("shard", "grit"),
+        seats=solo_seats("riven", "darius"),
         start_level=5,
         spawn_mid=600.0,
         arena_radius=arena_r,
@@ -123,7 +123,7 @@ def test_arena_and_no_tower_attack():
     with MoonEnv(
         num_envs=2,
         threads=1,
-        seats=solo_seats("shard", "grit"),
+        seats=solo_seats("riven", "darius"),
         spawn_mid=1850.0,
         no_tower_attack=True,
         arena_radius=0.0,
@@ -141,7 +141,7 @@ def test_arena_and_no_tower_attack():
     with MoonEnv(
         num_envs=2,
         threads=1,
-        seats=solo_seats("shard", "grit"),
+        seats=solo_seats("riven", "darius"),
         spawn_mid=700.0,
         arena_radius=900.0,
         arena_min=300.0,

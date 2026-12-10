@@ -40,7 +40,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.030,
     },
     .projectile_speed = 2000,
-    .visual_base = .pyre,
+    .visual_base = .aatrox,
     .resource = .mana,
     .skill_order = .{ 0, 1, 2 },
     .build = &.{ .dorans_blade, .berserkers, .eclipse, .infinity_edge, .bloodthirster, .bastionbreaker },

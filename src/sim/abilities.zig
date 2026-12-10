@@ -227,8 +227,8 @@ pub fn dashImpact(g: *Game, e: Entity, slot: u8) void {
     const sp = spellbook.resolveSlot(h, slot);
     const a = sp.def;
     h.cast_lock = @max(h.cast_lock, a.recover);
-    if (a.style == .glint_q) {
-        kits.glint.onQImpact(g, e, h, a, spellbook.computeDamage(sp, g.w.get(e, .stats).?.*));
+    if (a.style == .fiora_q) {
+        kits.fiora.onQImpact(g, e, h, a, spellbook.computeDamage(sp, g.w.get(e, .stats).?.*));
         return;
     }
     if (a.radius <= 0) return;
@@ -245,13 +245,13 @@ pub fn strike(g: *Game, src: Entity, dst: Entity, a: *const Ability, dmg: f32) v
 /// Damage + crowd control to one target with explicit VFX variant.
 pub fn strikeVar(g: *Game, src: Entity, dst: Entity, a: *const Ability, dmg: f32, variant: u8) void {
     if (kits.realmIsolated(g, src, dst)) return;
-    if (a.style == .plume_r) {
-        kits.plume.onRStrike(g, src, dst, dmg);
+    if (a.style == .irelia_r) {
+        kits.irelia.onRStrike(g, src, dst, dmg);
         return;
     }
-    const final_dmg = if (a.style == .pyre_w) kits.pyre.onWStrike(g, src, dst, dmg) else dmg;
+    const final_dmg = if (a.style == .aatrox_w) kits.aatrox.onWStrike(g, src, dst, dmg) else dmg;
     g.hit(.{ .src = src, .dst = dst, .amount = final_dmg, .dtype = a.dtype, .flags = .{ .ability = true }, .style = a.style, .variant = variant });
-    if (a.style == .pyre_w) return;
+    if (a.style == .aatrox_w) return;
     _ = effect.applyCc(g, src, dst, a.cc, a.cc_dur, a.cc_amt);
 }
 

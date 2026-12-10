@@ -65,7 +65,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.04,
     },
     .projectile_speed = 2500,
-    .visual_base = .glint,
+    .visual_base = .fiora,
     .resource = .mana,
     .skill_order = .{ 0, 1, 2 },
     .build = &.{ .dorans_blade, .berserkers, .infinity_edge, .bloodthirster, .trinity_force, .bastionbreaker },

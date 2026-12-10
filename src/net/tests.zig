@@ -45,7 +45,7 @@ test "codec: the wire layout only changes on purpose" {
     try std.testing.expectEqual(golden_fingerprint, replay.fingerprint ^ game.map.terrain.fingerprint);
 }
 const golden_cast = [_]u8{ 0x24, 0x00, 0x32, 0x00, 0xC8, 0x00 };
-const golden_fingerprint: u64 = 15280598964305859415;
+const golden_fingerprint: u64 = 5430710830852336433;
 
 test "fuzz: arbitrary bytes decode to an error or a command the simulation survives" {
     if (!test_cfg.slow) return;
@@ -151,8 +151,8 @@ test "replay: truncation at every byte of the head is an error, never a crash" {
 
 test "replay: curriculum setup reproduces bit for bit" {
     var ro: game.Roster = @splat(@splat(.{ .hero = .warden, .control = .none }));
-    ro[0][0] = .{ .hero = .shard, .control = .human };
-    ro[1][0] = .{ .hero = .grit, .control = .human };
+    ro[0][0] = .{ .hero = .riven, .control = .human };
+    ro[1][0] = .{ .hero = .darius, .control = .human };
     const g = try game.Game.create(gpa, .{ .seed = 9, .roster = ro, .lanes = 0b010 });
     defer g.destroy();
     var setup: replay.Setup = .{

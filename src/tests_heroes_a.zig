@@ -1,4 +1,4 @@
-//! Unit tests for Milestone 2 heroes: shard (缺), glint (甄), plume (翎), cord (弦).
+//! Unit tests for Milestone 2 heroes: riven (缺), fiora (甄), irelia (翎), camille (弦).
 const std = @import("std");
 const game = @import("sim/game.zig");
 const combat = @import("sim/combat.zig");
@@ -35,24 +35,24 @@ fn put(g: *Game, i: usize, p: Vec2) game.Entity {
     return e;
 }
 
-// ------------------------------------------------------------------- shard 缺
+// ------------------------------------------------------------------- riven 缺
 
-test "shard: passive 聚芒 stacks on casts and empowers next basic attack" {
-    const g = try duel(.shard);
+test "riven: passive 聚芒 stacks on casts and empowers next basic attack" {
+    const g = try duel(.riven);
     defer g.destroy();
     const h = g.w.get(g.player, .hero).?;
     const foe = put(g, 0, at(48.5, 53));
     g.command(g.player, .{ .cast = .{ .slot = 1, .at = at(48.5, 53) } });
-    try expect(h.kit.shard.passive_stacks == 1);
+    try expect(h.kit.riven.passive_stacks == 1);
     const hp0 = g.w.get(foe, .health).?.hp;
     combat.launch(g, g.player, foe);
     run(g, 0.05);
-    try expect(h.kit.shard.passive_stacks == 0);
+    try expect(h.kit.riven.passive_stacks == 0);
     try expect(g.w.get(foe, .health).?.hp < hp0 - 100);
 }
 
-test "shard: Q 3 stages knockback, W stuns, E dashes with shield during Q, R1->R2 executes" {
-    const g = try duel(.shard);
+test "riven: Q 3 stages knockback, W stuns, E dashes with shield during Q, R1->R2 executes" {
+    const g = try duel(.riven);
     defer g.destroy();
     const h = g.w.get(g.player, .hero).?;
     const foe = put(g, 0, at(48.5, 53));
@@ -63,7 +63,7 @@ test "shard: Q 3 stages knockback, W stuns, E dashes with shield during Q, R1->R
     const rng0 = g.w.get(g.player, .stats).?.range;
     g.command(g.player, .{ .cast = .{ .slot = 3, .at = foe_p0 } });
     run(g, 0.45);
-    try expect(h.kit.shard.ult_t > 10.0);
+    try expect(h.kit.riven.ult_t > 10.0);
     try expect(g.w.get(g.player, .stats).?.ad > ad0 * 1.15);
     try expect(combat.reach(g, g.player, foe) > rng0 + 60.0);
 
@@ -82,13 +82,13 @@ test "shard: Q 3 stages knockback, W stuns, E dashes with shield during Q, R1->R
     // Q1 -> Q2 -> Q3 knocks back.
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = g.w.get(foe, .pos).?.p } });
     run(g, 0.60);
-    try expect(h.kit.shard.q_stage == 1);
+    try expect(h.kit.riven.q_stage == 1);
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = g.w.get(foe, .pos).?.p } });
     run(g, 0.60);
-    try expect(h.kit.shard.q_stage == 2);
+    try expect(h.kit.riven.q_stage == 2);
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = g.w.get(foe, .pos).?.p } });
     run(g, 0.45);
-    try expect(h.kit.shard.q_stage == 0);
+    try expect(h.kit.riven.q_stage == 0);
 
     // R2 Wind Slash cone damage.
     run(g, 0.30);
@@ -96,13 +96,13 @@ test "shard: Q 3 stages knockback, W stuns, E dashes with shield during Q, R1->R
     g.command(g.player, .{ .cast = .{ .slot = 3, .at = g.w.get(foe, .pos).?.p } });
     run(g, 0.45);
     try expect(g.w.get(foe, .health).?.hp < hp_before_r2 - 80.0);
-    try expect(h.kit.shard.ult_t == 0);
+    try expect(h.kit.riven.ult_t == 0);
 }
 
-test "shard: Q dashes fixed distance on ground, stops before targeted enemy without overlap" {
+test "riven: Q dashes fixed distance on ground, stops before targeted enemy without overlap" {
     // 1. Untargeted ground Q1/Q2/Q3 always travel fixed distances regardless of cursor proximity.
     {
-        const g = try duel(.shard);
+        const g = try duel(.riven);
         defer g.destroy();
         _ = put(g, 0, at(60, 53));
 
@@ -128,7 +128,7 @@ test "shard: Q dashes fixed distance on ground, stops before targeted enemy with
 
     // 2. Targeted Q stops right in front of mid/close enemy without passing or overlapping, and hits when point-blank.
     {
-        const g = try duel(.shard);
+        const g = try duel(.riven);
         defer g.destroy();
         const foe = put(g, 0, at(49, 53));
         const u = g.w.get(g.player, .unit).?;
@@ -164,7 +164,7 @@ test "shard: Q dashes fixed distance on ground, stops before targeted enemy with
 
     // 4. Distant targeted enemy (> fixed range) still dashes the full fixed Q1 distance toward enemy.
     {
-        const g = try duel(.shard);
+        const g = try duel(.riven);
         defer g.destroy();
         const foe = put(g, 0, at(52, 53));
         const p0 = g.w.get(g.player, .pos).?.p;
@@ -178,20 +178,20 @@ test "shard: Q dashes fixed distance on ground, stops before targeted enemy with
     }
 }
 
-// ------------------------------------------------------------------- glint 甄
+// ------------------------------------------------------------------- fiora 甄
 
-test "glint: Q hits vital and refunds CD; E slows then crits; W parries damage & stuns" {
-    const g = try duel(.glint);
+test "fiora: Q hits vital and refunds CD; E slows then crits; W parries damage & stuns" {
+    const g = try duel(.fiora);
     defer g.destroy();
     const h = g.w.get(g.player, .hero).?;
     const foe = put(g, 0, at(50, 53));
     const fpos = g.w.get(foe, .pos).?.p;
 
     // Passive vital exists & Q refunds 40% CD on hit.
-    try expect(h.kit.glint.vital_dst.eql(foe));
+    try expect(h.kit.fiora.vital_dst.eql(foe));
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = fpos } });
     run(g, 0.35);
-    try expect(h.cd[0] < data.hero(.glint).abilities[0].cooldown(5, g.w.get(g.player, .stats).?.*));
+    try expect(h.cd[0] < data.hero(.fiora).abilities[0].cooldown(5, g.w.get(g.player, .stats).?.*));
 
     // E slow on hit 1, guaranteed crit on hit 2.
     g.command(g.player, .{ .cast = .{ .slot = 2, .at = fpos } });
@@ -214,8 +214,8 @@ test "glint: Q hits vital and refunds CD; E slows then crits; W parries damage &
     try expect(g.w.get(foe, .buffs).?.has(.stun));
 }
 
-test "glint: R four vitals popped spawns heal zone" {
-    const g = try duel(.glint);
+test "fiora: R four vitals popped spawns heal zone" {
+    const g = try duel(.fiora);
     defer g.destroy();
     const h = g.w.get(g.player, .hero).?;
     const foe = put(g, 0, at(49, 53));
@@ -223,29 +223,29 @@ test "glint: R four vitals popped spawns heal zone" {
     const fp = g.w.get(foe, .pos).?.p;
     g.command(g.player, .{ .cast = .{ .slot = 3, .at = fp } });
     run(g, 0.20);
-    try expect(h.kit.glint.r_mask == 0b1111);
+    try expect(h.kit.fiora.r_mask == 0b1111);
 
     // Wait 5s (> old 4s window) while R is still active (8s total), then pop all 4 vitals.
     run(g, 5.0);
-    try expect(h.kit.glint.r_t > 0);
+    try expect(h.kit.fiora.r_t > 0);
     for ([_]Vec2{ .{ .x = 120, .y = 0 }, .{ .x = 0, .y = 120 }, .{ .x = -120, .y = 0 }, .{ .x = 0, .y = -120 } }) |off| {
         g.teleport(g.player, fp.add(off));
         g.tick();
         combat.launch(g, g.player, foe);
         run(g, 0.05);
     }
-    try expect(h.kit.glint.zone_t > 1.0);
+    try expect(h.kit.fiora.zone_t > 1.0);
 }
 
-test "glint: Q deals damage and refunds CD only when dash finishes, snaps face to target, and skips on interrupt" {
+test "fiora: Q deals damage and refunds CD only when dash finishes, snaps face to target, and skips on interrupt" {
     // A. Damage and CD refund occur only on dash completion, and caster turns toward target behind end point.
     {
-        const g = try duel(.glint);
+        const g = try duel(.fiora);
         defer g.destroy();
         const h = g.w.get(g.player, .hero).?;
         const foe = put(g, 0, at(48.5, 53));
         g.w.get(foe, .buffs).?.add(.{ .kind = .root, .time = 10 });
-        const full_cd = data.hero(.glint).abilities[0].cooldown(5, g.w.get(g.player, .stats).?.*);
+        const full_cd = data.hero(.fiora).abilities[0].cooldown(5, g.w.get(g.player, .stats).?.*);
         const hp0 = g.w.get(foe, .health).?.hp;
         const foe_p = g.w.get(foe, .pos).?.p;
 
@@ -265,12 +265,12 @@ test "glint: Q deals damage and refunds CD only when dash finishes, snaps face t
 
     // B. Hard CC interrupt mid-dash cancels Q impact damage and refund.
     {
-        const g = try duel(.glint);
+        const g = try duel(.fiora);
         defer g.destroy();
         const h = g.w.get(g.player, .hero).?;
         const foe = put(g, 0, at(50, 53));
         g.w.get(foe, .buffs).?.add(.{ .kind = .root, .time = 10 });
-        const full_cd = data.hero(.glint).abilities[0].cooldown(5, g.w.get(g.player, .stats).?.*);
+        const full_cd = data.hero(.fiora).abilities[0].cooldown(5, g.w.get(g.player, .stats).?.*);
         const hp0 = g.w.get(foe, .health).?.hp;
 
         g.command(g.player, .{ .cast = .{ .slot = 0, .at = g.w.get(foe, .pos).?.p } });
@@ -283,10 +283,10 @@ test "glint: Q deals damage and refunds CD only when dash finishes, snaps face t
     }
 }
 
-// ------------------------------------------------------------------ plume 翎
+// ------------------------------------------------------------------ irelia 翎
 
-test "plume: passive stacks, E stun marks target, Q consumes mark & resets CD, R spawns cage" {
-    const g = try duel(.plume);
+test "irelia: passive stacks, E stun marks target, Q consumes mark & resets CD, R spawns cage" {
+    const g = try duel(.irelia);
     defer g.destroy();
     const h = g.w.get(g.player, .hero).?;
     const foe = put(g, 0, at(51, 53));
@@ -298,13 +298,13 @@ test "plume: passive stacks, E stun marks target, Q consumes mark & resets CD, R
     g.command(g.player, .{ .cast = .{ .slot = 2, .at = fp.add(.{ .x = 150, .y = 0 }) } });
     run(g, 0.20);
     try expect(g.w.get(foe, .buffs).?.has(.stun));
-    try expect(h.kit.plume.stacks >= 1);
+    try expect(h.kit.irelia.stacks >= 1);
 
     // Q consumes mark and resets cooldown.
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = fp } });
     run(g, 0.45);
     try expect(h.cd[0] == 0);
-    try expect(h.kit.plume.stacks >= 2);
+    try expect(h.kit.irelia.stacks >= 2);
 
     // W hold mitigates incoming damage.
     g.command(g.player, .{ .cast = .{ .slot = 1, .at = fp } });
@@ -313,21 +313,21 @@ test "plume: passive stacks, E stun marks target, Q consumes mark & resets CD, R
     run(g, 0.15);
     g.command(g.player, .{ .cast = .{ .slot = 1, .at = fp } });
     run(g, 0.20);
-    try expect(h.kit.plume.w_t == 0);
+    try expect(h.kit.irelia.w_t == 0);
 
     // R spawns cage on enemy hero hit.
     g.teleport(g.player, fp.add(.{ .x = -350, .y = 0 }));
     g.tick();
     g.command(g.player, .{ .cast = .{ .slot = 3, .at = fp } });
     run(g, 0.60);
-    try expect(h.kit.plume.cage_t > 1.0);
-    try expect(h.kit.plume.stacks == data.plume.stack_cap);
+    try expect(h.kit.irelia.cage_t > 1.0);
+    try expect(h.kit.irelia.stacks == data.irelia.stack_cap);
 }
 
-// ------------------------------------------------------------------- cord 弦
+// ------------------------------------------------------------------- camille 弦
 
-test "cord: Q2 delayed converts to true damage; W outer heals; R cage blocks blink" {
-    const g = try duel(.cord);
+test "camille: Q2 delayed converts to true damage; W outer heals; R cage blocks blink" {
+    const g = try duel(.camille);
     defer g.destroy();
     const h = g.w.get(g.player, .hero).?;
     const foe = put(g, 0, at(49, 53));
@@ -337,9 +337,9 @@ test "cord: Q2 delayed converts to true damage; W outer heals; R cage blocks bli
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = fp } });
     combat.launch(g, g.player, foe);
     run(g, 0.85);
-    try expect(h.kit.cord.q_stage == 2);
+    try expect(h.kit.camille.q_stage == 2);
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = fp } });
-    try expect(h.kit.cord.q_ready);
+    try expect(h.kit.camille.q_ready);
     combat.launch(g, g.player, foe);
     g.events.clearRetainingCapacity();
     g.tick();
@@ -363,8 +363,8 @@ test "cord: Q2 delayed converts to true damage; W outer heals; R cage blocks bli
     g.tick();
     g.command(g.player, .{ .cast = .{ .slot = 3, .at = fp } });
     run(g, 0.45);
-    try expect(h.kit.cord.r_arena_t > 2.0);
+    try expect(h.kit.camille.r_arena_t > 2.0);
     g.command(g.player, .{ .blink = fp.add(.{ .x = 1000, .y = 0 }) });
     _ = g.command(foe, .{ .blink = fp.add(.{ .x = 1200, .y = 0 }) });
-    try expect(g.w.get(foe, .pos).?.p.dist(h.kit.cord.r_center) <= data.cord.r_arena_r + 1.0);
+    try expect(g.w.get(foe, .pos).?.p.dist(h.kit.camille.r_center) <= data.camille.r_arena_r + 1.0);
 }

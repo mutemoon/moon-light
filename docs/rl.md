@@ -1,6 +1,6 @@
 # 强化学习环境（缺 vs 砺 SOLO）
 
-只保留零脚本机器人、零行为模仿、零先验干预的 **缺（`shard`）vs 砺（`grit`）SOLO 纯稀疏胜负自博弈**。一批对局由原生线程池并行推进，Python 零拷贝读写 numpy 缓冲；策略效果直接录制 `.moonrep` 回放由人观看。
+只保留零脚本机器人、零行为模仿、零先验干预的 **锐雯（`riven`）vs 德莱厄斯（`darius`）SOLO 纯稀疏胜负自博弈**。一批对局由原生线程池并行推进，Python 零拷贝读写 numpy 缓冲；策略效果直接录制 `.moonrep` 回放由人观看。
 
 代码：`src/rl/env.zig`（批量环境）、`src/rl_capi.zig`（C ABI）、`python/moonrl/__init__.py`（`MoonEnv`）、`python/moonrl/policy_v2.py`（`PolicyV2`）、`python/train_solo.py`、`python/record_solo.py`、`python/bench_solo.py`。
 
@@ -21,7 +21,7 @@ zig build run -Doptimize=fast -- --replay replays/solo   # 亲自观看回放
 | 项 | 定 |
 | --- | --- |
 | 并行 | 一局一个 Env；工作线程按原子计数领局；先自旋再睡眠 |
-| 对阵 | 仅 2 席：`shard`（缺）与 `grit`（砺）中路 1v1（`sh_m`/`gr_m`/`sh_x`/`gr_x`），其余 8 席 `none`；只出中路兵（`waves=0b010`） |
+| 对阵 | 仅 2 席：`riven`（锐雯）与 `darius`（德莱厄斯）中路 1v1（`sh_m`/`gr_m`/`sh_x`/`gr_x`），其余 8 席 `none`；只出中路兵（`waves=0b010`） |
 | 换边 | `swap_sides`：按种子随机换边；观测与动作都在己方坐标系（己方基地在左下），红方镜像 |
 | 一步 | 应用动作 → 自动加点出装（`ai.upkeep`）→ 推进 `frameskip` 帧（默认 4 = 133ms，7.5 次/秒） |
 | 胜负 | 先达成 `solo_kills` / `solo_towers` / `solo_cs` 或推掉基地为胜；超时（默认 8 分钟）= truncation |
@@ -55,5 +55,5 @@ zig build run -Doptimize=fast -- --replay replays/solo   # 亲自观看回放
 | 项 | 定 |
 | --- | --- |
 | 模型 | `PolicyV2`：实体 Cross-Attention + GRU + 自回归指针头（约 39.7 万参数），零偏置均匀初始化 + 标准香农熵正则 |
-| 算法 | Recurrent PPO + PFSP 历史快照池；按英雄（`shard` / `grit`）分别做优势归一化 |
+| 算法 | Recurrent PPO + PFSP 历史快照池；按英雄（`riven` / `darius`）分别做优势归一化 |
 | 记录 | `python/experiments.jsonl`（每轮一行）；曲线 `python/runs/<id>/curve.csv`；`plot.py` 画曲线；`record_solo.py` 导出 `.moonrep` 供 `zig build run` 观看 |

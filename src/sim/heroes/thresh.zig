@@ -92,13 +92,13 @@ pub const def: c.data.HeroDef = .{
         .as_pct = 0.035,
     },
     .projectile_speed = 1800,
-    .visual_base = .cord,
+    .visual_base = .camille,
     .abilities = .{
         .{
             .name = "死亡判决",
             .desc = "蓄力投出镰刀，命中首个敌人造成100/150/200/250/300(+90%法强)魔法伤害、眩晕1.5秒与击飞0.4秒，并返还2秒冷却。可再次激活冲向目标。",
             .kind = .special,
-            .style = .cord_q,
+            .style = .camille_q,
             .cd = 19,
             .cd_per = 2.5,
             .mana = 70,
@@ -134,7 +134,7 @@ pub const def: c.data.HeroDef = .{
             .name = "厄运钟摆",
             .desc = "被动：随脱战时间蓄能（10秒满），普攻附带额外魔法伤害。主动：挥舞锁链击退并减速敌人20/25/30/35/40%，可打断引导。",
             .kind = .special,
-            .style = .cord_e,
+            .style = .camille_e,
             .cd = 13,
             .cd_per = 0.75,
             .mana = 60,
@@ -344,7 +344,7 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *c.comp.Hero, _: Entity) c.kit_
     const bonus = getSouls(h) * 1.5 + st.ad * ad_ratio * frac;
     return .{
         .magic_bonus = bonus,
-        .hit_style = .cord_e,
+        .hit_style = .camille_e,
     };
 }
 

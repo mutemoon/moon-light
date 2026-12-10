@@ -29,15 +29,15 @@ pub const HeroLook = struct {
 const table = [data.hero_count]HeroLook{
     .{ .body = .warden, .rig_idx = 0, .use_palette = false }, // warden
     .{ .body = .ash, .rig_idx = 1, .use_palette = false }, // ash
-    .{ .body = .pyre, .rig_idx = 2, .use_palette = false }, // pyre
-    .{ .body = .shard, .rig_idx = 3, .use_palette = false }, // shard
-    .{ .body = .glint, .rig_idx = 4, .use_palette = false }, // glint
-    .{ .body = .plume, .rig_idx = 5, .use_palette = false }, // plume
-    .{ .body = .cord, .rig_idx = 6, .use_palette = false }, // cord
-    .{ .body = .grit, .rig_idx = 7, .use_palette = false }, // grit
-    .{ .body = .soot, .rig_idx = 8, .use_palette = false }, // soot
-    .{ .body = .storm, .rig_idx = 9, .use_palette = false }, // storm
-    .{ .body = .brawl, .rig_idx = 10, .use_palette = false }, // brawl
+    .{ .body = .aatrox, .rig_idx = 2, .use_palette = false }, // aatrox
+    .{ .body = .riven, .rig_idx = 3, .use_palette = false }, // riven
+    .{ .body = .fiora, .rig_idx = 4, .use_palette = false }, // fiora
+    .{ .body = .irelia, .rig_idx = 5, .use_palette = false }, // irelia
+    .{ .body = .camille, .rig_idx = 6, .use_palette = false }, // camille
+    .{ .body = .darius, .rig_idx = 7, .use_palette = false }, // darius
+    .{ .body = .mordekaiser, .rig_idx = 8, .use_palette = false }, // mordekaiser
+    .{ .body = .volibear, .rig_idx = 9, .use_palette = false }, // volibear
+    .{ .body = .sett, .rig_idx = 10, .use_palette = false }, // sett
     .{ .body = .body_female_robe, .rig_idx = 12, .scale_h = 0.980, .scale_xz = 0.960, .head_scale = 1.000, .hair = .hair_fox_ears, .wpn_r = .wpn_orb, .wpn_l = null, .acc = .acc_fox_tails, .acc_bone = .hips, .acc_motion = .tail_sway }, // ahri
     .{ .body = .body_male_agile, .rig_idx = 14, .scale_h = 1.020, .scale_xz = 1.000, .head_scale = 1.000, .hair = .hair_ponytail_high, .wpn_r = .wpn_katana, .wpn_l = null, .acc = .acc_scarf_flow, .acc_bone = .chest, .acc_motion = .cape_wave }, // yasuo
     .{ .body = .body_female_robe, .rig_idx = 12, .scale_h = 1.020, .scale_xz = 0.960, .head_scale = 1.000, .hair = .hair_swept_noble, .wpn_r = .wpn_staff_orb, .wpn_l = null, .acc = .acc_halo_ring, .acc_bone = .chest, .acc_motion = .orb_orbit }, // mel

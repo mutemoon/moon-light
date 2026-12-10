@@ -99,7 +99,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.034,
     },
     .projectile_speed = 1600,
-    .visual_base = .plume,
+    .visual_base = .irelia,
     .abilities = .{
         .{
             .name = "根除者",

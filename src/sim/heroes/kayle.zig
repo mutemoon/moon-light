@@ -34,7 +34,7 @@ pub const def: c.data.HeroDef = .{
         .as_pct = 0.015,
     },
     .projectile_speed = 0,
-    .visual_base = .glint,
+    .visual_base = .fiora,
     .resource = .mana,
     .abilities = .{
         .{

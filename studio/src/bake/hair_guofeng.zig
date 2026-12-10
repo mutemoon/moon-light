@@ -61,7 +61,7 @@ pub fn buildHair(out: *BakeMesh, prof: hs.HeroProfile, sp: spec.CharSpec, hr: hs
             .martial_topknot, .swept_war_mane, .horned_kiln_crown => 0.52 + 0.14 * @abs(f) + 0.08 * @sin(@as(f32, @floatFromInt(bi)) * 1.9),
             .swordsman_ponytail, .noble_chignon, .ribbon_twin_long => 0.62 + 0.18 * @max(0.0, f) + 0.10 * @cos(@as(f32, @floatFromInt(bi)) * 2.3),
             .shattered_bob, .silver_asym_cut => 0.58 + 0.24 * @max(0.0, -f) + 0.08 * @sin(@as(f32, @floatFromInt(bi)) * 2.1),
-            .wild_long, .storm_wild_mane, .brawler_crest => 0.68 + 0.20 * @abs(f) + 0.12 * @sin(@as(f32, @floatFromInt(bi)) * 2.7),
+            .wild_long, .volibear_wild_mane, .sett_crest => 0.68 + 0.20 * @abs(f) + 0.12 * @sin(@as(f32, @floatFromInt(bi)) * 2.7),
         };
         try addBangLock(out, head_c, rx, ry, rz, yaw, len_k, 0.022 + 0.008 * @abs(f), hair_root_st, hair_tip_st);
     }

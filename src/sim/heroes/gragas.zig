@@ -76,7 +76,7 @@ pub const def: c.data.HeroDef = .{
         .as_pct = 0.0205,
     },
     .projectile_speed = 0,
-    .visual_base = .brawl,
+    .visual_base = .sett,
     .resource = .mana,
     .abilities = .{
         .{

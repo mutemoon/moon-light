@@ -205,7 +205,7 @@ pub fn buildGarments(out: *BakeMesh, prof: hs.HeroProfile, sp: spec.CharSpec, hr
             try mu.addOctPrism(out, b0, b1, .{ 0.022, 0.022 }, .{ 0.018, 0.018 }, 6, bam_st, .chest);
             try mu.addBox(out, b1, Vec3.init(-1, 0, 0), Vec3.init(0, 1, 0), .{ 0.010, 0.045, 0.022 }, st_accent, .chest);
         },
-        .warlord_pyre => {
+        .warlord_aatrox => {
             // Fitted tapered breastplate + small crimson core + strongly asymmetric shoulders (horned left pauldron vs minimal right guard)
             try mu.addOctPrism(out, Vec3.init(chest_rx * 0.74, y_under, 0), Vec3.init(chest_rx * 0.82, y_clav - 0.02, 0), .{ chest_rx * 0.22, chest_rz * 0.72 }, .{ chest_rx * 0.17, chest_rz * 0.58 }, 6, st_armor, .chest);
             try mu.addBox(out, Vec3.init(chest_rx * 0.99, y_bust + 0.01, 0), Vec3.init(1, 0, 0), Vec3.init(0, 1, 0), .{ 0.016, 0.042, 0.028 }, st_accent, .chest);
@@ -261,15 +261,15 @@ fn addSleeveAndBracer(
 ) !void {
     const r_sh: f32 = switch (outfit) {
         .heavy_warden => 0.082,
-        .heavy_grit, .overlord_soot, .beast_storm, .brawler_coat => 0.096,
-        .agile_ash, .agile_shard, .duelist_glint, .dancer_plume, .wire_cord => 0.075,
-        .warlord_pyre => 0.090,
+        .heavy_darius, .overlord_mordekaiser, .beast_volibear, .sett_coat => 0.096,
+        .agile_ash, .agile_riven, .duelist_fiora, .dancer_irelia, .wire_camille => 0.075,
+        .warlord_aatrox => 0.090,
     };
     const r_el: f32 = switch (outfit) {
         .heavy_warden => 0.068,
-        .heavy_grit, .overlord_soot, .beast_storm, .brawler_coat => 0.078,
-        .agile_ash, .agile_shard, .duelist_glint, .dancer_plume, .wire_cord => 0.063,
-        .warlord_pyre => 0.080,
+        .heavy_darius, .overlord_mordekaiser, .beast_volibear, .sett_coat => 0.078,
+        .agile_ash, .agile_riven, .duelist_fiora, .dancer_irelia, .wire_camille => 0.063,
+        .warlord_aatrox => 0.080,
     };
     const r_wr: f32 = if (outfit == .heavy_warden) 0.048 else 0.054;
 
@@ -397,7 +397,7 @@ fn addBattleSkirts(
             .{ .a = 1.42, .w = 0.095, .l = 0.28, .fl = 0.05, .t = 0.012, .tone = .pri },
             .{ .a = pi, .w = 0.16, .l = 0.34, .fl = 0.05, .t = 0.012, .tone = .drk },
         },
-        .heavy_grit => &.{
+        .heavy_darius => &.{
             .{ .a = pi, .w = 0.22, .l = 0.40, .fl = 0.12, .tone = .drk },
             .{ .a = -0.40, .w = 0.14, .l = 0.26, .fl = 0.20, .t = 0.034, .tone = .armor },
             .{ .a = 0.48, .w = 0.12, .l = 0.22, .fl = 0.20, .t = 0.034, .tone = .armor },
@@ -406,7 +406,7 @@ fn addBattleSkirts(
             .{ .a = -1.60, .w = 0.13, .l = 0.20, .fl = 0.28, .t = 0.024, .y = 0.10, .tone = .trim },
         },
         // 玄: knee-length lamellar bell, the heaviest hem on the field.
-        .overlord_soot => &.{
+        .overlord_mordekaiser => &.{
             .{ .a = 0.0, .w = 0.14, .l = 0.66, .fl = 0.20, .tone = .drk },
             .{ .a = pi, .w = 0.24, .l = 0.72, .fl = 0.24, .tone = .drk },
             .{ .a = -1.45, .w = 0.18, .l = 0.64, .fl = 0.28, .t = 0.028, .tone = .armor },
@@ -420,23 +420,23 @@ fn addBattleSkirts(
             .{ .a = pi, .w = 0.14, .l = 0.26, .fl = 0.06, .tone = .drk },
             .{ .a = 2.70, .w = 0.05, .l = 0.48, .fl = 0.10, .t = 0.010 },
         },
-        .agile_shard => &.{
+        .agile_riven => &.{
             .{ .a = -1.50, .w = 0.12, .l = 0.52, .fl = 0.12 },
             .{ .a = 0.20, .w = 0.09, .l = 0.16, .fl = 0.05, .tone = .trim },
             .{ .a = pi, .w = 0.12, .l = 0.18, .fl = 0.05, .tone = .drk },
         },
-        .wire_cord => &.{
+        .wire_camille => &.{
             .{ .a = pi - 0.30, .w = 0.05, .l = 0.58, .fl = 0.08, .t = 0.010, .tone = .drk },
             .{ .a = pi + 0.30, .w = 0.05, .l = 0.50, .fl = 0.08, .t = 0.010, .tone = .drk },
         },
-        .brawler_coat => &.{
+        .sett_coat => &.{
             .{ .a = 0.0, .w = 0.16, .l = 0.18, .fl = 0.08, .t = 0.022, .tone = .trim },
             .{ .a = pi, .w = 0.18, .l = 0.22, .fl = 0.08, .tone = .drk },
             .{ .a = -1.55, .w = 0.13, .l = 0.20, .fl = 0.10 },
             .{ .a = 1.55, .w = 0.13, .l = 0.17, .fl = 0.10 },
         },
         // 长袍: long hems, each with its own outline.
-        .warlord_pyre => &.{
+        .warlord_aatrox => &.{
             .{ .a = -0.32, .w = 0.10, .l = 0.86, .fl = 0.14 },
             .{ .a = 0.36, .w = 0.09, .l = 0.80, .fl = 0.14 },
             .{ .a = pi, .w = 0.22, .l = 0.94, .fl = 0.20, .tone = .drk },
@@ -444,13 +444,13 @@ fn addBattleSkirts(
             .{ .a = 1.55, .w = 0.14, .l = 0.84, .fl = 0.18 },
             .{ .a = 0.0, .w = 0.06, .l = 0.30, .fl = 0.04, .t = 0.018, .tone = .trim },
         },
-        .duelist_glint => &.{
+        .duelist_fiora => &.{
             .{ .a = pi - 0.24, .w = 0.07, .l = 0.86, .fl = 0.05, .tone = .drk },
             .{ .a = pi + 0.24, .w = 0.07, .l = 0.86, .fl = 0.05, .tone = .drk },
             .{ .a = -1.55, .w = 0.10, .l = 0.14, .fl = 0.04 },
             .{ .a = 1.55, .w = 0.10, .l = 0.14, .fl = 0.04 },
         },
-        .dancer_plume => &.{
+        .dancer_irelia => &.{
             .{ .a = 0.0, .w = 0.12, .l = 0.40, .fl = 0.32, .tone = .trim },
             .{ .a = 1.05, .w = 0.13, .l = 0.46, .fl = 0.34 },
             .{ .a = 2.10, .w = 0.13, .l = 0.50, .fl = 0.36, .tone = .drk },
@@ -459,7 +459,7 @@ fn addBattleSkirts(
             .{ .a = -1.05, .w = 0.13, .l = 0.44, .fl = 0.34 },
         },
         // 兽皮: ragged strips of uneven length.
-        .beast_storm => &.{
+        .beast_volibear => &.{
             .{ .a = 0.15, .w = 0.05, .l = 0.30, .fl = 0.10, .tone = .drk },
             .{ .a = -0.60, .w = 0.06, .l = 0.46, .fl = 0.14 },
             .{ .a = 0.85, .w = 0.05, .l = 0.24, .fl = 0.12, .tone = .drk },
@@ -605,19 +605,19 @@ fn addTeamCape(
     const cfg: CapeCfg = switch (outfit) {
         // 重甲: broad capes.
         .heavy_warden => .{ .w0 = 0.16, .w1 = 0.24, .len = 0.86, .z_off = -0.08 },
-        .heavy_grit => .{ .w0 = 0.17, .w1 = 0.26, .len = 0.78, .z_off = -0.10 },
-        .overlord_soot => .{ .w0 = 0.18, .w1 = 0.28, .len = 0.98, .z_off = -0.06 },
+        .heavy_darius => .{ .w0 = 0.17, .w1 = 0.26, .len = 0.78, .z_off = -0.10 },
+        .overlord_mordekaiser => .{ .w0 = 0.18, .w1 = 0.28, .len = 0.98, .z_off = -0.06 },
         // 短打: long narrow sashes off one shoulder; 魁 a short shoulder mantle.
         .agile_ash => .{ .w0 = 0.05, .w1 = 0.07, .len = 1.05, .z_off = 0.12 },
-        .agile_shard => .{ .w0 = 0.05, .w1 = 0.065, .len = 0.95, .z_off = -0.12 },
-        .wire_cord => .{ .w0 = 0.045, .w1 = 0.06, .len = 1.12, .z_off = 0.10 },
-        .brawler_coat => .{ .w0 = 0.20, .w1 = 0.25, .len = 0.34, .z_off = -0.10 },
+        .agile_riven => .{ .w0 = 0.05, .w1 = 0.065, .len = 0.95, .z_off = -0.12 },
+        .wire_camille => .{ .w0 = 0.045, .w1 = 0.06, .len = 1.12, .z_off = 0.10 },
+        .sett_coat => .{ .w0 = 0.20, .w1 = 0.25, .len = 0.34, .z_off = -0.10 },
         // 长袍: 炽 a long cape, 甄 a capelet, 翎 a silk streamer.
-        .warlord_pyre => .{ .w0 = 0.15, .w1 = 0.22, .len = 1.05, .z_off = -0.09 },
-        .duelist_glint => .{ .w0 = 0.12, .w1 = 0.15, .len = 0.40, .z_off = 0.08 },
-        .dancer_plume => .{ .w0 = 0.06, .w1 = 0.09, .len = 1.15, .z_off = 0.00 },
+        .warlord_aatrox => .{ .w0 = 0.15, .w1 = 0.22, .len = 1.05, .z_off = -0.09 },
+        .duelist_fiora => .{ .w0 = 0.12, .w1 = 0.15, .len = 0.40, .z_off = 0.08 },
+        .dancer_irelia => .{ .w0 = 0.06, .w1 = 0.09, .len = 1.15, .z_off = 0.00 },
         // 兽皮: short fur mantle.
-        .beast_storm => .{ .w0 = 0.15, .w1 = 0.24, .len = 0.56, .z_off = -0.09 },
+        .beast_volibear => .{ .w0 = 0.15, .w1 = 0.24, .len = 0.56, .z_off = -0.09 },
     };
 
     const steps = 5;

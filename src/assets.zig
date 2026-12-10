@@ -2,15 +2,15 @@
 pub const Asset = enum(u16) {
     warden, // heroes first, in data.HeroKind order
     ash,
-    pyre,
-    shard,
-    glint,
-    plume,
-    cord,
-    grit,
-    soot,
-    storm,
-    brawl,
+    aatrox,
+    riven,
+    fiora,
+    irelia,
+    camille,
+    darius,
+    mordekaiser,
+    volibear,
+    sett,
     melee, ranged, siege,
     tower, core, barracks,
     pine_a, pine_b, rock_a, rock_b, lantern, pedestal,
@@ -34,9 +34,9 @@ pub const Asset = enum(u16) {
 /// Frequency of the damage seams, per bind-space metre.
 pub fn seamFreq(a: Asset) f32 {
     return switch (a) {
-        .warden, .grit, .storm, .brawl => 4.2,
-        .ash, .glint, .plume, .cord => 5.6,
-        .pyre, .shard, .soot => 4.5,
+        .warden, .darius, .volibear, .sett => 4.2,
+        .ash, .fiora, .irelia, .camille => 5.6,
+        .aatrox, .riven, .mordekaiser => 4.5,
         .tower => 1.5,
         .core => 1.1,
         .barracks => 1.3,

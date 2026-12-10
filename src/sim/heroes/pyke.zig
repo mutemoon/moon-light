@@ -28,7 +28,7 @@ pub const def: data.HeroDef = .{
     .base = .{ .hp = 670, .mp = 415, .hp_regen = 1.4, .mp_regen = 1.6, .ad = 62, .armor = 47, .mr = 32, .attack_speed = 0.667, .ms = 330, .range = 150 },
     .per = .{ .hp = 110, .mp = 50, .hp_regen = 0.1, .mp_regen = 0.2, .ad = 2.0, .armor = 4.7, .mr = 2.05, .as_pct = 0.025 },
     .projectile_speed = 0,
-    .visual_base = .glint,
+    .visual_base = .fiora,
     .resource = .mana,
     .skill_order = .{ 0, 2, 1 },
     .build = &.{ .dorans_blade, .ionian_boots, .eclipse, .bastionbreaker, .deaths_dance, .spear_shojin },

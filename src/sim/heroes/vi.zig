@@ -86,7 +86,7 @@ pub const def: c.data.HeroDef = .{
             .cc_dur = 0.75,
         },
     },
-    .visual_base = .brawl,
+    .visual_base = .sett,
     .resource = .none,
     .skill_order = .{ 0, 2, 1 },
     .build = &.{ .dorans_blade, .boots, .trinity_force, .steelcaps, .sundered_sky, .steraks_gage, .deaths_dance, .black_cleaver },

@@ -58,7 +58,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.021,
     },
     .projectile_speed = 2300,
-    .visual_base = .glint,
+    .visual_base = .fiora,
     .resource = .mana,
     .skill_order = .{ 2, 0, 1 },
     .build = &.{ .dorans_ring, .sorc_shoes, .liandrys, .rylais, .rabadons, .void_staff, .zhonyas },

@@ -1,4 +1,4 @@
-//! Unit tests for Milestone 2 heroes: grit (砺), soot (玄), storm (霆), brawl (魁).
+//! Unit tests for Milestone 2 heroes: darius (砺), mordekaiser (玄), volibear (霆), sett (魁).
 const std = @import("std");
 const game = @import("sim/game.zig");
 const abilities = @import("sim/abilities.zig");
@@ -37,10 +37,10 @@ fn put(g: *Game, i: usize, p: Vec2) game.Entity {
     return e;
 }
 
-// ------------------------------------------------------------------- grit 砺
+// ------------------------------------------------------------------- darius 砺
 
-test "grit: 5 bleed stacks trigger wrath +50% AD, Q outer heals, W refunds on kill, R resets at rank 3" {
-    const g = try duel(.grit);
+test "darius: 5 bleed stacks trigger wrath +50% AD, Q outer heals, W refunds on kill, R resets at rank 3" {
+    const g = try duel(.darius);
     defer g.destroy();
     const h = g.w.get(g.player, .hero).?;
     const foe = put(g, 0, at(49, 53));
@@ -51,7 +51,7 @@ test "grit: 5 bleed stacks trigger wrath +50% AD, Q outer heals, W refunds on ki
         combat.launch(g, g.player, foe);
         run(g, 0.05);
     }
-    try expect(h.kit.grit.wrath_t > 3.0);
+    try expect(h.kit.darius.wrath_t > 3.0);
     try expect(g.w.get(g.player, .stats).?.ad > ad_base * 1.35);
 
     // Q outer ring heals missing HP.
@@ -84,10 +84,10 @@ test "grit: 5 bleed stacks trigger wrath +50% AD, Q outer heals, W refunds on ki
     try expect(h.cd[3] == 0);
 }
 
-// ------------------------------------------------------------------- soot 玄
+// ------------------------------------------------------------------- mordekaiser 玄
 
-test "soot: 3 hits ignite aura, Q isolated bonus, W shield->heal, R isolates realm & steals stats" {
-    const g = try duel(.soot);
+test "mordekaiser: 3 hits ignite aura, Q isolated bonus, W shield->heal, R isolates realm & steals stats" {
+    const g = try duel(.mordekaiser);
     defer g.destroy();
     const h = g.w.get(g.player, .hero).?;
     const foe = put(g, 0, at(49, 53));
@@ -97,7 +97,7 @@ test "soot: 3 hits ignite aura, Q isolated bonus, W shield->heal, R isolates rea
         combat.launch(g, g.player, foe);
         run(g, 0.05);
     }
-    try expect(h.kit.soot.aura_t > 2.0);
+    try expect(h.kit.mordekaiser.aura_t > 2.0);
 
     // Q isolated > multi-target.
     const hp_iso0 = g.w.get(foe, .health).?.hp;
@@ -116,7 +116,7 @@ test "soot: 3 hits ignite aura, Q isolated bonus, W shield->heal, R isolates rea
     // W stores pool & heals on recast.
     g.hit(.{ .src = foe, .dst = g.player, .amount = 800, .dtype = .physical });
     run(g, 0.05);
-    try expect(h.kit.soot.pool > 20);
+    try expect(h.kit.mordekaiser.pool > 20);
     g.w.get(g.player, .health).?.hp = 400;
     g.command(g.player, .{ .cast = .{ .slot = 1, .at = fp } });
     run(g, 0.30);
@@ -128,7 +128,7 @@ test "soot: 3 hits ignite aura, Q isolated bonus, W shield->heal, R isolates rea
     const outsider = g.heroes[1][1];
     g.command(g.player, .{ .cast = .{ .slot = 3, .at = fp } });
     run(g, 0.45);
-    try expect(h.kit.soot.realm_t > 4.0);
+    try expect(h.kit.mordekaiser.realm_t > 4.0);
     const my_hp_r = g.w.get(g.player, .health).?.hp;
     g.hit(.{ .src = outsider, .dst = g.player, .amount = 500, .dtype = .true_damage });
     run(g, 0.05);
@@ -138,14 +138,14 @@ test "soot: 3 hits ignite aura, Q isolated bonus, W shield->heal, R isolates rea
     g.w.get(foe, .health).?.hp = 50;
     g.hit(.{ .src = g.player, .dst = foe, .amount = 500, .dtype = .true_damage });
     run(g, 0.10);
-    try expect(h.kit.soot.steal_stats.hp > 0);
-    try expect(h.kit.soot.echo_t > 3.0);
+    try expect(h.kit.mordekaiser.steal_stats.hp > 0);
+    try expect(h.kit.mordekaiser.echo_t > 3.0);
 }
 
-// ------------------------------------------------------------------ storm 霆
+// ------------------------------------------------------------------ volibear 霆
 
-test "storm: W mark 2nd bite heals, E shield inside circle, R disables nearby enemy tower" {
-    const g = try duel(.storm);
+test "volibear: W mark 2nd bite heals, E shield inside circle, R disables nearby enemy tower" {
+    const g = try duel(.volibear);
     defer g.destroy();
     const h = g.w.get(g.player, .hero).?;
     const foe = put(g, 0, at(49, 53));
@@ -161,13 +161,13 @@ test "storm: W mark 2nd bite heals, E shield inside circle, R disables nearby en
     g.w.get(g.player, .health).?.hp = 500;
     g.command(g.player, .{ .cast = .{ .slot = 1, .at = fp } });
     run(g, 0.25);
-    try expect(h.kit.storm.w_mark_dst.eql(foe));
+    try expect(h.kit.volibear.w_mark_dst.eql(foe));
     h.cd[1] = 0;
     g.command(g.player, .{ .cast = .{ .slot = 1, .at = fp } });
     run(g, 0.25);
     try expect(g.w.get(g.player, .health).?.hp > 520);
 
-    // E grants shield when storm stands inside at detonation.
+    // E grants shield when volibear stands inside at detonation.
     g.command(g.player, .{ .cast = .{ .slot = 2, .at = g.w.get(g.player, .pos).?.p } });
     run(g, 1.45);
     try expect(g.w.get(g.player, .buffs).?.has(.shield));
@@ -188,10 +188,10 @@ test "storm: W mark 2nd bite heals, E shield inside circle, R disables nearby en
     try expect(g.w.get(enemy_tower, .tower).?.disabled > 3.0);
 }
 
-// ------------------------------------------------------------------ brawl 魁
+// ------------------------------------------------------------------ sett 魁
 
-test "brawl: passive stores grit, W converts to shield + center true dmg, E stuns both sides, R carries & slams" {
-    const g = try duel(.brawl);
+test "sett: passive stores grit, W converts to shield + center true dmg, E stuns both sides, R carries & slams" {
+    const g = try duel(.sett);
     defer g.destroy();
     const h = g.w.get(g.player, .hero).?;
     const f0 = put(g, 0, at(49, 53));
@@ -200,7 +200,7 @@ test "brawl: passive stores grit, W converts to shield + center true dmg, E stun
     // Passive stores physical dmg taken as grit.
     g.hit(.{ .src = f0, .dst = g.player, .amount = 800, .dtype = .physical });
     run(g, 0.05);
-    try expect(h.kit.brawl.grit > 200);
+    try expect(h.kit.sett.grit > 200);
 
     // E between two foes stuns both.
     g.teleport(g.player, at(47, 53));
@@ -219,7 +219,7 @@ test "brawl: passive stores grit, W converts to shield + center true dmg, E stun
     g.events.clearRetainingCapacity();
     g.command(g.player, .{ .cast = .{ .slot = 1, .at = f0p } });
     run(g, 0.35);
-    try expect(h.kit.brawl.grit == 0);
+    try expect(h.kit.sett.grit == 0);
     try expect(g.w.get(g.player, .buffs).?.has(.shield));
     var saw_true = false;
     for (g.events.items) |ev| if (ev == .damage and ev.damage.dtype == .true_damage) {
@@ -237,13 +237,13 @@ test "brawl: passive stores grit, W converts to shield + center true dmg, E stun
 
 test "targeted skills: no fake cast windup or free empower when no visible target is in range" {
     const cases = [_]struct { kind: data.HeroKind, slot: u8 }{
-        .{ .kind = .grit, .slot = 3 },
-        .{ .kind = .brawl, .slot = 3 },
-        .{ .kind = .cord, .slot = 3 },
-        .{ .kind = .glint, .slot = 3 },
-        .{ .kind = .soot, .slot = 3 },
-        .{ .kind = .plume, .slot = 0 },
-        .{ .kind = .storm, .slot = 1 },
+        .{ .kind = .darius, .slot = 3 },
+        .{ .kind = .sett, .slot = 3 },
+        .{ .kind = .camille, .slot = 3 },
+        .{ .kind = .fiora, .slot = 3 },
+        .{ .kind = .mordekaiser, .slot = 3 },
+        .{ .kind = .irelia, .slot = 0 },
+        .{ .kind = .volibear, .slot = 1 },
     };
     for (cases) |c| {
         const g = try duel(c.kind);
@@ -265,7 +265,7 @@ test "targeted skills: no fake cast windup or free empower when no visible targe
     }
 
     // Grit R succeeds normally once enemy is visible inside 460 range.
-    const g = try duel(.grit);
+    const g = try duel(.darius);
     defer g.destroy();
     const h = g.w.get(g.player, .hero).?;
     const foe = put(g, 0, at(50, 53)); // 300 units from at(47, 53)
@@ -275,7 +275,7 @@ test "targeted skills: no fake cast windup or free empower when no visible targe
     try expect(kits.canCast(g, g.player, h, 3, fp));
     g.command(g.player, .{ .cast = .{ .slot = 3, .at = fp } });
     try expect(h.cast.slot == 3);
-    try expect(h.mp < mp_before or data.hero(.grit).abilities[3].mana == 0 or h.rank[3] >= 3);
+    try expect(h.mp < mp_before or data.hero(.darius).abilities[3].mana == 0 or h.rank[3] >= 3);
     run(g, 0.50);
     try expect(g.w.get(foe, .health).?.hp < hp_before);
     try expect(h.cd[3] > 20);

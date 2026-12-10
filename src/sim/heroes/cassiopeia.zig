@@ -53,7 +53,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.015,
     },
     .projectile_speed = 1200,
-    .visual_base = .pyre,
+    .visual_base = .aatrox,
     .abilities = .{
         .{
             .name = "Noxious Blast",

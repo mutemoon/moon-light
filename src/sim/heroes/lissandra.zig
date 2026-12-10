@@ -76,7 +76,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.015,
     },
     .projectile_speed = 1800,
-    .visual_base = .shard,
+    .visual_base = .riven,
     .resource = .mana,
     .abilities = .{
         .{

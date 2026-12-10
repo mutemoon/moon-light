@@ -78,7 +78,7 @@ pub const def: c.data.HeroDef = .{
             .cc_dur = r_suppress_dur,
         },
     },
-    .visual_base = .brawl,
+    .visual_base = .sett,
     .resource = .mana,
     .skill_order = .{ 0, 1, 2 },
     .build = &.{ .dorans_blade, .boots, .botrk, .steelcaps, .stridebreaker, .spirit_visage, .deaths_dance, .thornmail },

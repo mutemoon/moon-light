@@ -70,7 +70,7 @@ pub const def: c.data.HeroDef = .{
         .as_pct = 0.023,
     },
     .projectile_speed = 1200,
-    .visual_base = .glint,
+    .visual_base = .fiora,
     .skill_order = .{ 0, 2, 1 },
     .build = &.{ .dorans_ring, .sorc_shoes, .liandrys, .rylais, .rabadons, .void_staff },
     .abilities = .{

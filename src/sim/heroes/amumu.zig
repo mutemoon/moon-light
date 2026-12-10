@@ -46,7 +46,7 @@ pub const def: c.data.HeroDef = .{
         .as_pct = 0.0218,
     },
     .projectile_speed = 0,
-    .visual_base = .grit,
+    .visual_base = .darius,
     .skill_order = .{ 2, 0, 1 },
     .build = &.{ .steelcaps, .sunfire_aegis, .liandrys, .unending_despair, .jaksho, .thornmail },
     .abilities = .{

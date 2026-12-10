@@ -11,15 +11,15 @@ const Mat4 = math.Mat4;
 pub const HeroId = enum(u8) {
     warden = 0,
     ash = 1,
-    pyre = 2,
-    shard = 3,
-    glint = 4,
-    plume = 5,
-    cord = 6,
-    grit = 7,
-    soot = 8,
-    storm = 9,
-    brawl = 10,
+    aatrox = 2,
+    riven = 3,
+    fiora = 4,
+    irelia = 5,
+    camille = 6,
+    darius = 7,
+    mordekaiser = 8,
+    volibear = 9,
+    sett = 10,
 };
 
 pub const BodyArchetype = enum(u8) {
@@ -129,22 +129,22 @@ pub const HairStyle = enum {
     silver_asym_cut,
     swept_war_mane,
     horned_kiln_crown,
-    storm_wild_mane,
-    brawler_crest,
+    volibear_wild_mane,
+    sett_crest,
 };
 
 pub const OutfitStyle = enum {
     heavy_warden,
     agile_ash,
-    warlord_pyre,
-    agile_shard,
-    duelist_glint,
-    dancer_plume,
-    wire_cord,
-    heavy_grit,
-    overlord_soot,
-    beast_storm,
-    brawler_coat,
+    warlord_aatrox,
+    agile_riven,
+    duelist_fiora,
+    dancer_irelia,
+    wire_camille,
+    heavy_darius,
+    overlord_mordekaiser,
+    beast_volibear,
+    sett_coat,
 };
 
 pub const WeaponKind = enum {
@@ -276,7 +276,7 @@ pub fn profileOf(id: HeroId) HeroProfile {
                 },
             };
         },
-        .pyre => blk: {
+        .aatrox => blk: {
             var p = params.AnatomyParams.fromPreset(.anime_male);
             p.global.height_scale = 1.09;
             p.global.leg_ratio = 1.12;
@@ -292,12 +292,12 @@ pub fn profileOf(id: HeroId) HeroProfile {
             p.fat.body_fat_pct = 0.11;
             p.skin.include_hair = false;
             break :blk .{
-                .id = .pyre,
+                .id = .aatrox,
                 .params = p,
                 .rig_height = 2.08,
                 .height = 2.20,
                 .hair = .wild_long,
-                .outfit = .warlord_pyre,
+                .outfit = .warlord_aatrox,
                 .weapon = .demon_greatsword,
                 .pal = .{
                     .skin = srgb(0xD49F80),
@@ -314,7 +314,7 @@ pub fn profileOf(id: HeroId) HeroProfile {
                 },
             };
         },
-        .shard => blk: {
+        .riven => blk: {
             var p = params.AnatomyParams.fromPreset(.anime_teen);
             p.global.height_scale = 0.98;
             p.global.leg_ratio = 0.98;
@@ -326,12 +326,12 @@ pub fn profileOf(id: HeroId) HeroProfile {
             p.muscle.definition = 0.42;
             p.skin.include_hair = false;
             break :blk .{
-                .id = .shard,
+                .id = .riven,
                 .params = p,
                 .rig_height = 1.90,
                 .height = 1.80,
                 .hair = .shattered_bob,
-                .outfit = .agile_shard,
+                .outfit = .agile_riven,
                 .weapon = .broken_runeblade,
                 .pal = .{
                     .skin = srgb(0xE8C0A8),
@@ -348,7 +348,7 @@ pub fn profileOf(id: HeroId) HeroProfile {
                 },
             };
         },
-        .glint => blk: {
+        .fiora => blk: {
             var p = params.AnatomyParams.fromPreset(.anime_teen);
             p.global.height_scale = 1.00;
             p.global.leg_ratio = 1.14;
@@ -360,12 +360,12 @@ pub fn profileOf(id: HeroId) HeroProfile {
             p.muscle.definition = 0.36;
             p.skin.include_hair = false;
             break :blk .{
-                .id = .glint,
+                .id = .fiora,
                 .params = p,
                 .rig_height = 1.93,
                 .height = 2.00,
                 .hair = .noble_chignon,
-                .outfit = .duelist_glint,
+                .outfit = .duelist_fiora,
                 .weapon = .gilded_rapier,
                 .pal = .{
                     .skin = srgb(0xECC6AE),
@@ -382,7 +382,7 @@ pub fn profileOf(id: HeroId) HeroProfile {
                 },
             };
         },
-        .plume => blk: {
+        .irelia => blk: {
             var p = params.AnatomyParams.fromPreset(.anime_teen);
             p.global.height_scale = 0.96;
             p.global.leg_ratio = 0.96;
@@ -395,12 +395,12 @@ pub fn profileOf(id: HeroId) HeroProfile {
             p.muscle.definition = 0.30;
             p.skin.include_hair = false;
             break :blk .{
-                .id = .plume,
+                .id = .irelia,
                 .params = p,
                 .rig_height = 1.86,
                 .height = 1.70,
                 .hair = .ribbon_twin_long,
-                .outfit = .dancer_plume,
+                .outfit = .dancer_irelia,
                 .weapon = .porcelain_fan_blades,
                 .pal = .{
                     .skin = srgb(0xEED0BE),
@@ -417,7 +417,7 @@ pub fn profileOf(id: HeroId) HeroProfile {
                 },
             };
         },
-        .cord => blk: {
+        .camille => blk: {
             var p = params.AnatomyParams.fromPreset(.anime_teen);
             p.global.height_scale = 1.01;
             p.global.leg_ratio = 1.16;
@@ -430,12 +430,12 @@ pub fn profileOf(id: HeroId) HeroProfile {
             p.fat.body_fat_pct = 0.16;
             p.skin.include_hair = false;
             break :blk .{
-                .id = .cord,
+                .id = .camille,
                 .params = p,
                 .rig_height = 1.94,
                 .height = 2.10,
                 .hair = .silver_asym_cut,
-                .outfit = .wire_cord,
+                .outfit = .wire_camille,
                 .weapon = .wire_scythe_hook,
                 .pal = .{
                     .skin = srgb(0xE5BEAA),
@@ -452,7 +452,7 @@ pub fn profileOf(id: HeroId) HeroProfile {
                 },
             };
         },
-        .grit => blk: {
+        .darius => blk: {
             var p = params.AnatomyParams.fromPreset(.anime_male);
             p.global.height_scale = 1.10;
             p.global.head_scale = 0.88;
@@ -469,12 +469,12 @@ pub fn profileOf(id: HeroId) HeroProfile {
             p.fat.body_fat_pct = 0.12;
             p.skin.include_hair = false;
             break :blk .{
-                .id = .grit,
+                .id = .darius,
                 .params = p,
                 .rig_height = 2.10,
                 .height = 2.40,
                 .hair = .swept_war_mane,
-                .outfit = .heavy_grit,
+                .outfit = .heavy_darius,
                 .weapon = .executioner_greataxe,
                 .pal = .{
                     .skin = srgb(0xCE997C),
@@ -491,7 +491,7 @@ pub fn profileOf(id: HeroId) HeroProfile {
                 },
             };
         },
-        .soot => blk: {
+        .mordekaiser => blk: {
             var p = params.AnatomyParams.fromPreset(.anime_male);
             p.global.height_scale = 1.12;
             p.global.head_scale = 0.86;
@@ -507,12 +507,12 @@ pub fn profileOf(id: HeroId) HeroProfile {
             p.fat.body_fat_pct = 0.22;
             p.skin.include_hair = false;
             break :blk .{
-                .id = .soot,
+                .id = .mordekaiser,
                 .params = p,
                 .rig_height = 2.14,
                 .height = 2.45,
                 .hair = .horned_kiln_crown,
-                .outfit = .overlord_soot,
+                .outfit = .overlord_mordekaiser,
                 .weapon = .kiln_iron_mace,
                 .pal = .{
                     .skin = srgb(0xC99E8B),
@@ -529,7 +529,7 @@ pub fn profileOf(id: HeroId) HeroProfile {
                 },
             };
         },
-        .storm => blk: {
+        .volibear => blk: {
             var p = params.AnatomyParams.fromPreset(.anime_male);
             p.global.height_scale = 1.10;
             p.global.head_scale = 0.86;
@@ -548,12 +548,12 @@ pub fn profileOf(id: HeroId) HeroProfile {
             p.fat.body_fat_pct = 0.13;
             p.skin.include_hair = false;
             break :blk .{
-                .id = .storm,
+                .id = .volibear,
                 .params = p,
                 .rig_height = 2.09,
                 .height = 2.50,
-                .hair = .storm_wild_mane,
-                .outfit = .beast_storm,
+                .hair = .volibear_wild_mane,
+                .outfit = .beast_volibear,
                 .weapon = .thunder_claws,
                 .pal = .{
                     .skin = srgb(0xD7A990),
@@ -570,7 +570,7 @@ pub fn profileOf(id: HeroId) HeroProfile {
                 },
             };
         },
-        .brawl => blk: {
+        .sett => blk: {
             var p = params.AnatomyParams.fromPreset(.anime_male);
             p.global.height_scale = 1.08;
             p.global.arm_ratio = 1.14;
@@ -586,12 +586,12 @@ pub fn profileOf(id: HeroId) HeroProfile {
             p.fat.body_fat_pct = 0.12;
             p.skin.include_hair = false;
             break :blk .{
-                .id = .brawl,
+                .id = .sett,
                 .params = p,
                 .rig_height = 2.06,
                 .height = 2.30,
-                .hair = .brawler_crest,
-                .outfit = .brawler_coat,
+                .hair = .sett_crest,
+                .outfit = .sett_coat,
                 .weapon = .ceramic_gauntlets,
                 .pal = .{
                     .skin = srgb(0xDDA987),

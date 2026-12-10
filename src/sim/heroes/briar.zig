@@ -61,7 +61,7 @@ pub const def: c.data.HeroDef = .{
         .as_pct = 0.02,
     },
     .projectile_speed = 0,
-    .visual_base = .brawl,
+    .visual_base = .sett,
     .resource = .none,
     .skill_order = .{ 1, 0, 2 },
     .build = &.{ .sundered_sky, .black_cleaver, .merc_treads, .deaths_dance, .steraks_gage, .spirit_visage },

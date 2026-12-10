@@ -94,7 +94,7 @@ pub const def: c.data.HeroDef = .{
         .as_pct = 0.0136,
     },
     .projectile_speed = 1400,
-    .visual_base = .shard,
+    .visual_base = .riven,
     .skill_order = .{ 0, 2, 1 },
     .build = &.{ .dorans_ring, .sorc_shoes, .liandrys, .rylais, .zhonyas, .rabadons, .void_staff },
     .abilities = .{

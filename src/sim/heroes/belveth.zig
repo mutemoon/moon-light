@@ -57,7 +57,7 @@ pub const def: c.data.HeroDef = .{
         .mr = 2.371,
     },
     .projectile_speed = 0,
-    .visual_base = .brawl,
+    .visual_base = .sett,
     .resource = .none,
     .skill_order = .{ 0, 2, 1 },
     .build = &.{ .botrk, .trinity_force, .berserkers, .deaths_dance, .stridebreaker, .jaksho },

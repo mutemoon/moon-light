@@ -55,7 +55,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.021,
     },
     .projectile_speed = 0,
-    .visual_base = .soot,
+    .visual_base = .mordekaiser,
     .abilities = .{
         .{
             .name = "Hate Spike",

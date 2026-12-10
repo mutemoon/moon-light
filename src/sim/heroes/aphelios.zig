@@ -159,7 +159,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.021,
     },
     .projectile_speed = 1750,
-    .visual_base = .plume,
+    .visual_base = .irelia,
     .abilities = .{
         .{
             .name = "月光武器技能",

@@ -499,7 +499,7 @@ pub const App = struct {
                     g.command(p, .{ .cast = .{ .slot = @intCast(i), .at = cursor } });
                 },
             };
-            if (!watching) if (g.w.get(p, .hero)) |h| if (((h.kind == .ash and h.kit.ash.phase == .vault and h.kit.ash.t > 0) or (h.kind == .cord and h.kit.cord.e_wall_t > 0) or h.kit.dyn.channel.active or h.cast.slot < 4) and cursor.dist(aim_sent) > 30) {
+            if (!watching) if (g.w.get(p, .hero)) |h| if (((h.kind == .ash and h.kit.ash.phase == .vault and h.kit.ash.t > 0) or (h.kind == .camille and h.kit.camille.e_wall_t > 0) or h.kit.dyn.channel.active or h.cast.slot < 4) and cursor.dist(aim_sent) > 30) {
                 aim_sent = cursor;
                 g.command(p, .{ .aim = cursor });
             };

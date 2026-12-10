@@ -44,7 +44,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.034,
     },
     .projectile_speed = 1700,
-    .visual_base = .storm,
+    .visual_base = .volibear,
     .resource = .energy,
     .abilities = .{
         .{

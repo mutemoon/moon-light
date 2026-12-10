@@ -100,7 +100,7 @@ vec2 icon(int id, vec2 p) {
         a = min(max(head, -(mask - 0.0)), body);
         a = min(a, i_seg(p, vec2(0.30, -0.30), vec2(-0.85, -0.70), 0.05, 0.02));
         g = min(mask, i_circ(p, vec2(0.30, 0.48), 0.05));
-    } else if (id == 15) {  // pyre: horned crown, crimson eyes, greatsword
+    } else if (id == 15) {  // aatrox: horned crown, crimson eyes, greatsword
         a = max(i_circ(p, vec2(0.0, -0.05), 0.48), p.y - 0.30);
         a = min(a, min(i_blade(m, vec2(0.28, 0.18), vec2(0.76, 0.88), 0.14), i_blade(p, vec2(-0.18, -0.78), vec2(0.78, 0.56), 0.14)));
         g = min(i_box(m, vec2(0.18, 0.04), vec2(0.10, 0.045), 0.01), i_dia(p, vec2(0.0, 0.42), vec2(0.14, 0.22)));
@@ -221,32 +221,32 @@ vec2 icon(int id, vec2 p) {
     } else if (id == 46) {  // hud: tower silhouette
         a = min(i_box(p, vec2(0.0, -0.24), vec2(0.32, 0.54), 0.04), i_box(p, vec2(0.0, -0.74), vec2(0.54, 0.12), 0.03));
         g = i_circ(p, vec2(0.0, 0.54), 0.22);
-    } else if (id == 47) {  // shard: broken runeblade bridged by a jade core
+    } else if (id == 47) {  // riven: broken runeblade bridged by a jade core
         vec2 q = i_rot(p, 0.55);
         a = min(i_box(q, vec2(0.0, -0.34), vec2(0.16, 0.26), 0.02), i_blade(q, vec2(0.0, 0.20), vec2(0.0, 0.88), 0.16));
         g = i_dia(q, vec2(0.0, 0.04), vec2(0.16, 0.20));
-    } else if (id == 48) {  // glint: gilded rapier piercing four-point vital star
+    } else if (id == 48) {  // fiora: gilded rapier piercing four-point vital star
         vec2 q = i_rot(p, -0.65);
         a = min(i_blade(q, vec2(0.0, -0.36), vec2(0.0, 0.86), 0.08), i_ring(q, vec2(0.0, -0.44), 0.20, 0.05));
         g = min(i_dia(p, vec2(0.0), vec2(0.68, 0.12)), i_dia(p, vec2(0.0), vec2(0.12, 0.68)));
-    } else if (id == 49) {  // plume: fanned porcelain feather blades + lotus core
+    } else if (id == 49) {  // irelia: fanned porcelain feather blades + lotus core
         for (int k = -1; k <= 1; k++) a = min(a, i_blade(i_rot(p, float(k) * 0.48), vec2(0.0, -0.30), vec2(0.0, 0.78), 0.13));
         g = i_dia(p, vec2(0.0, -0.38), vec2(0.16, 0.22));
-    } else if (id == 50) {  // cord: crossed scissor blades on a lunar wire arc
+    } else if (id == 50) {  // camille: crossed scissor blades on a lunar wire arc
         a = min(i_blade(i_rot(p, 0.55), vec2(0.0, -0.65), vec2(0.0, 0.75), 0.11), i_blade(i_rot(p, -0.55), vec2(0.0, -0.65), vec2(0.0, 0.75), 0.11));
         g = max(i_ring(p, vec2(0.0, -0.10), 0.70, 0.045), p.y - 0.15);
-    } else if (id == 51) {  // grit: notched executioner greataxe
+    } else if (id == 51) {  // darius: notched executioner greataxe
         vec2 q = i_rot(p, 0.45);
         a = min(i_seg(q, vec2(-0.18, -0.82), vec2(-0.18, 0.76), 0.06, 0.06), max(i_box(q, vec2(0.18, 0.28), vec2(0.38, 0.44), 0.06), -i_circ(q, vec2(0.46, 0.50), 0.16)));
         g = i_box(q, vec2(0.50, 0.22), vec2(0.07, 0.36), 0.02);
-    } else if (id == 52) {  // soot: horned iron kiln helm + glowing indigo gaze
+    } else if (id == 52) {  // mordekaiser: horned iron kiln helm + glowing indigo gaze
         a = max(i_box(p, vec2(0.0, -0.12), vec2(0.48, 0.46), 0.12), -i_box(m, vec2(0.20, -0.08), vec2(0.13, 0.07), 0.02));
         a = min(a, i_blade(m, vec2(0.28, 0.24), vec2(0.72, 0.86), 0.14));
         g = min(i_box(m, vec2(0.20, -0.08), vec2(0.10, 0.045), 0.01), i_dia(p, vec2(0.0, 0.18), vec2(0.10, 0.16)));
-    } else if (id == 53) {  // storm: horned thunder-beast crest + triple lightning claw
+    } else if (id == 53) {  // volibear: horned thunder-beast crest + triple lightning claw
         a = min(i_blade(m, vec2(0.24, 0.18), vec2(0.76, 0.82), 0.16), i_dia(p, vec2(0.0, -0.10), vec2(0.52, 0.46)));
         for (int k = -1; k <= 1; k++) g = min(g, i_seg(p, vec2(float(k) * 0.26 - 0.10, 0.25), vec2(float(k) * 0.26 + 0.10, -0.45), 0.06, 0.02));
-    } else if (id == 54) {  // brawl: colossal twin gauntlets facing a blazing core
+    } else if (id == 54) {  // sett: colossal twin gauntlets facing a blazing core
         a = min(i_box(m, vec2(0.44, -0.04), vec2(0.32, 0.42), 0.12), i_box(m, vec2(0.44, -0.56), vec2(0.22, 0.16), 0.04));
         g = min(i_box(m, vec2(0.24, 0.02), vec2(0.08, 0.30), 0.02), i_dia(p, vec2(0.0, -0.04), vec2(0.16, 0.22)));
     }

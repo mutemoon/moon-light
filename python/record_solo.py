@@ -149,10 +149,10 @@ def main():
     tmp_dir = out_dir / "_tmp"
 
     all_matchups = [
-        ("sh_m", "shard", "shard"),
-        ("gr_m", "grit", "grit"),
-        ("sh_x", "shard", "grit"),
-        ("gr_x", "grit", "shard"),
+        ("sh_m", "riven", "riven"),
+        ("gr_m", "darius", "darius"),
+        ("sh_x", "riven", "darius"),
+        ("gr_x", "darius", "riven"),
     ]
     if args.matchups.strip().lower() == "all":
         matchups = all_matchups
@@ -185,7 +185,7 @@ def main():
             _run_and_log(idx, key, h0, h1, pol_r, args.seed + idx * 17)
 
     if args.mirror_self > 0:
-        for key, h0, h1 in (("sh_self", "shard", "shard"), ("gr_self", "grit", "grit")):
+        for key, h0, h1 in (("sh_self", "riven", "riven"), ("gr_self", "darius", "darius")):
             for _ in range(args.mirror_self):
                 idx += 1
                 _run_and_log(idx, key, h0, h1, pol_b, args.seed + idx * 17, " (self)")

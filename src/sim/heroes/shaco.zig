@@ -80,7 +80,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.03,
     },
     .projectile_speed = 0,
-    .visual_base = .glint,
+    .visual_base = .fiora,
     .resource = .mana,
     .skill_order = .{ 2, 0, 1 },
     .build = &.{ .dorans_blade, .berserkers, .eclipse, .bastionbreaker, .infinity_edge, .deaths_dance },

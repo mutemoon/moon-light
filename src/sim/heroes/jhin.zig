@@ -54,7 +54,7 @@ pub const def: data.HeroDef = .{
         .mr = 1.3,
     },
     .projectile_speed = 2200,
-    .visual_base = .cord,
+    .visual_base = .camille,
     .resource = .ammo,
     .ammo_max = 4,
     .reload_time = 2.5,

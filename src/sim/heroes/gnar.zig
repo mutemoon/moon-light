@@ -65,7 +65,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.045,
     },
     .projectile_speed = 1600,
-    .visual_base = .brawl,
+    .visual_base = .sett,
     .resource = .fury,
     .skill_order = .{ 0, 1, 2 },
     .build = &.{ .dorans_blade, .steelcaps, .trinity_force, .black_cleaver, .steraks_gage, .deaths_dance, .jaksho },

@@ -561,15 +561,15 @@ fn setupSkill(g: *game.Game, kind: Kind, skill: Skill, opt: *const CliOpts) stru
     switch (kind) {
         .warden => k.cracks = game.kits.crackCap(g.w.get(g.player, .health).?.max) * 0.8,
         .ash => k.ash.stacks = 90,
-        .pyre => k.pyre.passive_cd = 0,
-        .shard => k.shard.passive_stacks = 3,
-        .glint => k.glint.vital_t = 4,
-        .plume => k.plume.stacks = 4,
-        .cord => k.cord.shield_cd = 0,
-        .grit => k.grit.wrath_t = 5,
-        .soot => k.soot.aura_t = 4,
-        .storm => k.storm.passive_icd = 0,
-        .brawl => k.brawl.grit = 500,
+        .aatrox => k.aatrox.passive_cd = 0,
+        .riven => k.riven.passive_stacks = 3,
+        .fiora => k.fiora.vital_t = 4,
+        .irelia => k.irelia.stacks = 4,
+        .camille => k.camille.shield_cd = 0,
+        .darius => k.darius.wrath_t = 5,
+        .mordekaiser => k.mordekaiser.aura_t = 4,
+        .volibear => k.volibear.passive_icd = 0,
+        .sett => k.sett.grit = 500,
         else => {},
     }
     const want_mega = (opt.form != null and opt.form.? == 1) or (kind == .gnar and opt.form == null and (skill == .W or skill == .R));
@@ -843,12 +843,12 @@ pub fn main(init: std.process.Init) !void {
             .{ .amt = 320, .dtype = .physical, .flags = .{ .ability = true }, .style = .vault },
             .{ .amt = 520, .dtype = .physical, .flags = .{ .ability = true }, .style = .grove },
         },
-        .pyre => .{
+        .aatrox => .{
             .{ .amt = 160, .dtype = .physical, .flags = .{ .basic = true }, .style = null },
             .{ .amt = 380, .dtype = .physical, .flags = .{ .basic = true, .crit = true }, .style = null },
-            .{ .amt = 340, .dtype = .physical, .flags = .{ .ability = true }, .style = .pyre_q },
-            .{ .amt = 240, .dtype = .physical, .flags = .{ .ability = true }, .style = .pyre_w },
-            .{ .amt = 480, .dtype = .physical, .flags = .{ .ability = true }, .style = .pyre_r },
+            .{ .amt = 340, .dtype = .physical, .flags = .{ .ability = true }, .style = .aatrox_q },
+            .{ .amt = 240, .dtype = .physical, .flags = .{ .ability = true }, .style = .aatrox_w },
+            .{ .amt = 480, .dtype = .physical, .flags = .{ .ability = true }, .style = .aatrox_r },
         },
         else => blk: {
             const ab = &game.data.hero(spec.kind).abilities;

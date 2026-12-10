@@ -41,15 +41,15 @@ pub const wild = hex(0xA8B486);
 pub const hue = [_]RGB{
     hex(0xFF9A2E), // warden 磐
     hex(0xA98BFF), // ash 隙
-    hex(0xE83E36), // pyre 炽
-    hex(0x4BE3B4), // shard 缺
-    hex(0xF2CE5E), // glint 甄
-    hex(0xEC6EB4), // plume 翎
-    hex(0x8EB8FA), // cord 弦
-    hex(0xB83B2E), // grit 砺
-    hex(0x6B48CC), // soot 玄
-    hex(0x28C4FF), // storm 霆
-    hex(0xFF5E2B), // brawl 魁
+    hex(0xE83E36), // aatrox 亚托克斯
+    hex(0x4BE3B4), // riven 锐雯
+    hex(0xF2CE5E), // fiora 菲奥娜
+    hex(0xEC6EB4), // irelia 艾瑞莉娅
+    hex(0x8EB8FA), // camille 卡蜜尔
+    hex(0xB83B2E), // darius 德莱厄斯
+    hex(0x6B48CC), // mordekaiser 莫德凯撒
+    hex(0x28C4FF), // volibear 沃利贝尔
+    hex(0xFF5E2B), // sett 瑟提
 };
 
 pub const hero_hues = blk: {
@@ -57,15 +57,15 @@ pub const hero_hues = blk: {
     break :blk [_]RGB{
     hex(0xFF9A2E), // 0: warden
     hex(0xA98BFF), // 1: ash
-    hex(0xE83E36), // 2: pyre
-    hex(0x4BE3B4), // 3: shard
-    hex(0xF2CE5E), // 4: glint
-    hex(0xEC6EB4), // 5: plume
-    hex(0x8EB8FA), // 6: cord
-    hex(0xB83B2E), // 7: grit
-    hex(0x6B48CC), // 8: soot
-    hex(0x28C4FF), // 9: storm
-    hex(0xFF5E2B), // 10: brawl
+    hex(0xE83E36), // 2: aatrox
+    hex(0x4BE3B4), // 3: riven
+    hex(0xF2CE5E), // 4: fiora
+    hex(0xEC6EB4), // 5: irelia
+    hex(0x8EB8FA), // 6: camille
+    hex(0xB83B2E), // 7: darius
+    hex(0x6B48CC), // 8: mordekaiser
+    hex(0x28C4FF), // 9: volibear
+    hex(0xFF5E2B), // 10: sett
     hex(0x38B6FF), // 11: ahri
     hex(0x7ED8F2), // 12: yasuo
     hex(0xF2C249), // 13: mel
@@ -230,15 +230,15 @@ pub const hero_model_pals = blk: {
     break :blk [_]ModelPal{
     .{ hex(0xF0C8B6), hex(0x20232E), hex(0x9BB5CC), hex(0x232632), hex(0x2D3140), hex(0x1C1F2A), hex(0x313644), hex(0xC8B388) }, // 0: warden
     .{ hex(0xDDA888), hex(0x1E2233), hex(0x524B78), hex(0x293845), hex(0xD8D4CC), hex(0x171A24), hex(0x343844), hex(0xB8A684) }, // 1: ash
-    .{ hex(0x9E2B2B), hex(0x1E0D10), hex(0xA82020), hex(0x381216), hex(0x581E24), hex(0x1A0B0E), hex(0x2A2328), hex(0xC8964A) }, // 2: pyre
-    .{ hex(0xF0C8B6), hex(0xD8E2E0), hex(0x7CD4B4), hex(0x2C4A42), hex(0xCBD8D0), hex(0x1B2624), hex(0x485858), hex(0xB89A58) }, // 3: shard
-    .{ hex(0xF0C8B6), hex(0x282330), hex(0xB8304A), hex(0x2A2E44), hex(0xDCE0E8), hex(0x1B1E2A), hex(0x525868), hex(0xE0C060) }, // 4: glint
-    .{ hex(0xF0C8B6), hex(0x1E2236), hex(0x6E82C8), hex(0x2B3A62), hex(0xDCE4F0), hex(0x1C2236), hex(0x4E5874), hex(0xD8B468) }, // 5: plume
-    .{ hex(0xEAD4CF), hex(0xDCE2EE), hex(0x6CB4DC), hex(0x263242), hex(0xB8C6D8), hex(0x181E28), hex(0x566478), hex(0xC8A85C) }, // 6: cord
-    .{ hex(0xDDA888), hex(0x2A1B1A), hex(0x642424), hex(0x4A181A), hex(0x2C2424), hex(0x181416), hex(0x3E424A), hex(0xA88448) }, // 7: grit
-    .{ hex(0x8FA89C), hex(0x161E22), hex(0x28B890), hex(0x1D282C), hex(0x2A383C), hex(0x12181B), hex(0x2B383B), hex(0x36C89E) }, // 8: soot
-    .{ hex(0xB8C2CC), hex(0xDCE8F4), hex(0x48B8F0), hex(0x203448), hex(0x92B8D8), hex(0x182430), hex(0x46586C), hex(0x7CD0F8) }, // 9: storm
-    .{ hex(0xDDA888), hex(0xA8322C), hex(0xE88238), hex(0x362C3C), hex(0xC8984E), hex(0x1E1822), hex(0x483E46), hex(0xE2A648) }, // 10: brawl
+    .{ hex(0x9E2B2B), hex(0x1E0D10), hex(0xA82020), hex(0x381216), hex(0x581E24), hex(0x1A0B0E), hex(0x2A2328), hex(0xC8964A) }, // 2: aatrox
+    .{ hex(0xF0C8B6), hex(0xD8E2E0), hex(0x7CD4B4), hex(0x2C4A42), hex(0xCBD8D0), hex(0x1B2624), hex(0x485858), hex(0xB89A58) }, // 3: riven
+    .{ hex(0xF0C8B6), hex(0x282330), hex(0xB8304A), hex(0x2A2E44), hex(0xDCE0E8), hex(0x1B1E2A), hex(0x525868), hex(0xE0C060) }, // 4: fiora
+    .{ hex(0xF0C8B6), hex(0x1E2236), hex(0x6E82C8), hex(0x2B3A62), hex(0xDCE4F0), hex(0x1C2236), hex(0x4E5874), hex(0xD8B468) }, // 5: irelia
+    .{ hex(0xEAD4CF), hex(0xDCE2EE), hex(0x6CB4DC), hex(0x263242), hex(0xB8C6D8), hex(0x181E28), hex(0x566478), hex(0xC8A85C) }, // 6: camille
+    .{ hex(0xDDA888), hex(0x2A1B1A), hex(0x642424), hex(0x4A181A), hex(0x2C2424), hex(0x181416), hex(0x3E424A), hex(0xA88448) }, // 7: darius
+    .{ hex(0x8FA89C), hex(0x161E22), hex(0x28B890), hex(0x1D282C), hex(0x2A383C), hex(0x12181B), hex(0x2B383B), hex(0x36C89E) }, // 8: mordekaiser
+    .{ hex(0xB8C2CC), hex(0xDCE8F4), hex(0x48B8F0), hex(0x203448), hex(0x92B8D8), hex(0x182430), hex(0x46586C), hex(0x7CD0F8) }, // 9: volibear
+    .{ hex(0xDDA888), hex(0xA8322C), hex(0xE88238), hex(0x362C3C), hex(0xC8984E), hex(0x1E1822), hex(0x483E46), hex(0xE2A648) }, // 10: sett
     .{ hex(0xF0C8B6), hex(0x1E1D28), hex(0x3A2E44), hex(0xB82E4A), hex(0xEFEAE4), hex(0x241B28), hex(0x4A4658), hex(0xE2BA64) }, // 11: ahri
     .{ hex(0xDDA888), hex(0x241E1C), hex(0x3C3432), hex(0x294462), hex(0xB8C4D4), hex(0x1B222C), hex(0x4A5464), hex(0xC8984C) }, // 12: yasuo
     .{ hex(0x6B4432), hex(0x1C1822), hex(0xD8A84E), hex(0xEDE6DC), hex(0x2A3248), hex(0x181C28), hex(0xC49844), hex(0xF0C866) }, // 13: mel

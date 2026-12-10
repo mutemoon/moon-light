@@ -96,7 +96,7 @@ pub const def: data.HeroDef = .{
         .mr = 1.504,
     },
     .projectile_speed = 1800,
-    .visual_base = .plume,
+    .visual_base = .irelia,
     .abilities = .{
         .{
             .name = "宇宙束缚",

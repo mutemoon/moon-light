@@ -124,7 +124,7 @@ pub const def: data.HeroDef = .{
             .recover = 0,
         },
     },
-    .visual_base = .plume,
+    .visual_base = .irelia,
     .resource = .mana,
     .skill_order = .{ 2, 0, 1 },
     .build = &.{ .dorans_blade, .berserkers, .botrk, .bloodthirster, .infinity_edge },

@@ -276,7 +276,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.025,
     },
     .projectile_speed = 1500,
-    .visual_base = .pyre,
+    .visual_base = .aatrox,
     .abilities = .{
         .{
             .name = "题材：灾厄",

@@ -28,17 +28,17 @@ pub const Entry = struct {
 pub const shared = @import("shared.zig");
 pub const warden = @import("warden.zig");
 pub const ash = @import("ash.zig");
-pub const pyre = @import("pyre.zig");
-pub const shard = @import("shard.zig");
-pub const glint = @import("glint.zig");
-pub const plume = @import("plume.zig");
-pub const cord = @import("cord.zig");
-pub const grit = @import("grit.zig");
-pub const soot = @import("soot.zig");
-pub const storm = @import("storm.zig");
-pub const brawl = @import("brawl.zig");
+pub const aatrox = @import("aatrox.zig");
+pub const riven = @import("riven.zig");
+pub const fiora = @import("fiora.zig");
+pub const irelia = @import("irelia.zig");
+pub const camille = @import("camille.zig");
+pub const darius = @import("darius.zig");
+pub const mordekaiser = @import("mordekaiser.zig");
+pub const volibear = @import("volibear.zig");
+pub const sett = @import("sett.zig");
 
-const set_types = .{ shared, warden, ash, pyre, shard, glint, plume, cord, grit, soot, storm, brawl };
+const set_types = .{ shared, warden, ash, aatrox, riven, fiora, irelia, camille, darius, mordekaiser, volibear, sett };
 pub const Set = struct { id: []const u8, title: []const u8, base: u16, entries: []const Entry };
 
 fn entriesOf(comptime S: type) []const Entry {

@@ -45,7 +45,7 @@ pub const def = c.data.HeroDef{
         .as_pct = 0.0224,
     },
     .projectile_speed = 1100,
-    .visual_base = .soot,
+    .visual_base = .mordekaiser,
     .skill_order = .{ 0, 1, 2 },
     .build = &.{ .dorans_ring, .sorc_shoes, .rabadons, .void_staff, .zhonyas, .liandrys },
     .abilities = .{

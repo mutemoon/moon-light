@@ -144,7 +144,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.025,
     },
     .projectile_speed = 0,
-    .visual_base = .glint,
+    .visual_base = .fiora,
     .resource = .none,
     .skill_order = .{ 0, 2, 1 },
     .build = &.{ .dorans_blade, .berserkers, .botrk, .trinity_force, .sundered_sky, .deaths_dance, .steraks_gage },

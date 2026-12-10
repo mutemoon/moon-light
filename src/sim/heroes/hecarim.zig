@@ -29,7 +29,7 @@ pub const def: data.HeroDef = .{
     .base = .{ .hp = 625, .mp = 280, .hp_regen = 2.0, .mp_regen = 1.6, .ad = 66, .armor = 32, .mr = 32, .attack_speed = 0.67, .ms = 345, .range = 175 },
     .per = .{ .hp = 106, .mp = 45, .hp_regen = 0.16, .mp_regen = 0.14, .ad = 3.7, .armor = 4.6, .mr = 2.05, .as_pct = 0.025 },
     .projectile_speed = 0,
-    .visual_base = .storm,
+    .visual_base = .volibear,
     .abilities = .{
         .{ .style = .arc_slash, .windup = 0, .recover = 0, .name = "暴走", .desc = "挥戟横扫附近敌人造成物理伤害；命中敌方单位可叠加至多 4 层，每层增伤 15% 并缩减 0.5 秒冷却", .kind = .special, .cd = 4, .cd_per = 0, .mana = 28, .dmg = 60, .dmg_per = 25, .ad = 0.60, .radius = 350 },
         .{ .style = .zone_magic, .windup = 0, .recover = 0, .name = "恐惧之灵", .desc = "5 秒内提升双抗并持续对周围敌人造成魔法伤害，将范围内敌人所受伤害的 10–18% 转化为自身生命", .kind = .special, .cd = 16, .cd_per = 0.5, .mana = 50, .dmg = 20, .dmg_per = 10, .ad = 0.20, .dtype = .magic, .radius = 525 },

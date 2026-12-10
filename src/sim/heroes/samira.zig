@@ -23,7 +23,7 @@ pub const def: data.HeroDef = .{
     .base = .{ .hp = 630, .mp = 349, .hp_regen = 0.7, .mp_regen = 1.6, .armor = 26, .mr = 30, .ad = 57, .attack_speed = 0.658, .ms = 335, .range = 500 },
     .per = .{ .hp = 108, .mp = 38, .hp_regen = 0.11, .mp_regen = 0.14, .armor = 4.7, .mr = 1.3, .ad = 3.3, .as_pct = 0.033 },
     .projectile_speed = 2400,
-    .visual_base = .plume,
+    .visual_base = .irelia,
     .resource = .mana,
     .skill_order = .{ 0, 2, 1 },
     .build = &.{ .dorans_blade, .berserkers, .infinity_edge, .bloodthirster, .deaths_dance, .black_cleaver },

@@ -92,7 +92,7 @@ pub const def: data.HeroDef = .{
         .mr = 1.35,
     },
     .projectile_speed = 1700,
-    .visual_base = .soot,
+    .visual_base = .mordekaiser,
     .abilities = .{
         .{
             .name = "恐惧",

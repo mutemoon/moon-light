@@ -463,7 +463,7 @@ pub fn build(b: *std.Build) void {
     const rl_bench = b.addExecutable(.{ .name = "moba-rl-bench", .root_module = rl_bench_mod });
     const run_rl_bench = b.addRunArtifact(rl_bench);
     run_rl_bench.addPassthruArgs();
-    b.step("rl-bench", "RL SOLO (shard vs grit) throughput & replay check: -- [envs] [threads] [steps] [frameskip]; -- replay [envs] [minutes]").dependOn(&run_rl_bench.step);
+    b.step("rl-bench", "RL SOLO (riven vs darius) throughput & replay check: -- [envs] [threads] [steps] [frameskip]; -- replay [envs] [minutes]").dependOn(&run_rl_bench.step);
 
     const test_fast_cfg = b.addOptions();
     test_fast_cfg.addOption(bool, "slow", false);
