@@ -29,11 +29,15 @@ pub fn build(b: *std.Build) void {
         c.addIncludePath(headers.getDirectory());
     } else c.addIncludePath(inc);
 
+    // A package carries no meshes: the client sculpts them itself on first start (src/forge.zig).
+    const forged = b.option(bool, "forge", "Leave the meshes out and sculpt them on first start") orelse false;
+    const stripped = b.option(bool, "strip", "Strip debug symbols from release binaries") orelse false;
     const mod = b.createModule(.{
         .root_source_file = b.path(if (ios) "src/ios_entry.zig" else "src/main.zig"),
         .target = target,
         .optimize = optimize,
         .link_libc = true,
+        .strip = if (stripped) true else null,
     });
     mod.addImport("c", c.createModule());
     const config = b.addOptions();
@@ -41,8 +45,6 @@ pub fn build(b: *std.Build) void {
     config.addOption([]const u8, "update_url", b.option([]const u8, "update-url", "Where packaged clients look for updates; empty = never") orelse "");
     config.addOption([]const u8, "update_key", b.option([]const u8, "update-key", "Release public key, hex") orelse "");
     config.addOption(u32, "build", b.option(u32, "build", "Build number of a packaged client") orelse 0);
-    // A package carries no meshes: the client sculpts them itself on first start (src/forge.zig).
-    const forged = b.option(bool, "forge", "Leave the meshes out and sculpt them on first start") orelse false;
     config.addOption(bool, "forge", forged);
     mod.addOptions("config", config);
     if (windows) {
@@ -110,7 +112,7 @@ pub fn build(b: *std.Build) void {
     const run_sculpt = b.addRunArtifact(sculpt);
     const blob = run_sculpt.addOutputFileArg("assets.bin");
     const install_assets = b.addInstallFile(blob, "assets.bin");
-    b.getInstallStep().dependOn(&install_assets.step);
+    if (!forged) b.getInstallStep().dependOn(&install_assets.step);
     const land_mod = b.createModule(.{ .root_source_file = b.path("src/terrain_main.zig"), .target = host, .optimize = .fast });
     land_mod.addImport("math", math_host_fast);
     land_mod.addImport("studio_bake", bake_host_fast);
@@ -118,12 +120,16 @@ pub fn build(b: *std.Build) void {
     const run_land = b.addRunArtifact(land);
     const land_blob = run_land.addOutputFileArg("terrain.bin");
     const install_terrain = b.addInstallFile(land_blob, "terrain.bin");
-    b.getInstallStep().dependOn(&install_terrain.step);
+    if (!forged) b.getInstallStep().dependOn(&install_terrain.step);
     const keyer = b.addExecutable(.{ .name = "asset_key", .root_module = b.createModule(.{ .root_source_file = b.path("src/asset_key.zig"), .target = host }) });
     const run_keyer = b.addRunArtifact(keyer);
+    run_keyer.has_side_effects = true;
     const asset_key = run_keyer.addOutputFileArg("asset_key");
-    run_keyer.addFileArg(blob);
-    run_keyer.addFileArg(land_blob);
+    for ([_][]const u8{ "src/sculpt", "studio/src" }) |d| {
+        run_keyer.addArg("-d");
+        run_keyer.addArg(d);
+    }
+    for ([_][]const u8{ "src/sim/navgrid.dat", "src/sim/terrain.zig", "src/assets.zig", "src/style.zig", "src/skeleton.zig", "src/math.zig", "src/sculpt_main.zig", "src/terrain_main.zig" }) |f| run_keyer.addArg(f);
     if (forged) mod.addAnonymousImport("asset_key", .{ .root_source_file = asset_key });
     // Recorded clips, edited into every cue (src/audio/cues.zig).
     const bake = b.addExecutable(.{ .name = "bake", .root_module = b.createModule(.{ .root_source_file = b.path("src/audio/bake.zig"), .target = host, .optimize = .fast }) });
@@ -534,7 +540,7 @@ pub fn build(b: *std.Build) void {
     run_release.addPassthruArgs();
     b.step("release", "Signing key and update packages: -- keygen|pack").dependOn(&run_release.step);
 
-    const gamed_mod = b.createModule(.{ .root_source_file = b.path("src/gamed_main.zig"), .target = target, .optimize = .safe });
+    const gamed_mod = b.createModule(.{ .root_source_file = b.path("src/gamed_main.zig"), .target = target, .optimize = .safe, .strip = if (stripped) true else null });
     gamed_mod.addImport("math", math_tgt_safe);
     const gamed = b.addExecutable(.{ .name = "moba-gamed", .root_module = gamed_mod });
     const install_gamed = b.addInstallArtifact(gamed, .{});

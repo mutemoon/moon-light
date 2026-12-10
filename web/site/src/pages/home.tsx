@@ -66,6 +66,9 @@ export function Home() {
     (import.meta.env.VITE_DOWNLOAD_BASE as string | undefined) ||
     `${base}download`
   ).replace(/\/+$/, "");
+  const mediaBase = (
+    (import.meta.env.VITE_MEDIA_BASE as string | undefined) || base.replace(/\/+$/, "")
+  ).replace(/\/+$/, "");
 
   const reelRef = useRef<HTMLElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -185,8 +188,8 @@ export function Home() {
         <div className="reel-frame">
           <video
             ref={videoRef}
-            src={`${base}trailer.mp4`}
-            poster={`${base}trailer-poster.jpg`}
+            src={`${mediaBase}/trailer.mp4`}
+            poster={`${mediaBase}/trailer-poster.jpg`}
             controls
             playsInline
             preload="metadata"

@@ -10,8 +10,13 @@ prefix=${PREFIX:-/opt/homebrew}
 "$zig_bin" build -Dtarget=aarch64-ios -Doptimize=fast -Dforge=true ${ZIG_FLAGS:-} -Ddeps-prefix="$prefix"
 
 # 2. Bundle Zig compiler_rt for f128 runtime symbols used by std.fmt/json.
-zig_lib=$("$zig_bin" env | sed -n 's/.*\.lib_dir = "\([^"]*\)".*/\1/p')
-"$zig_bin" build-lib -target aarch64-ios -O ReleaseFast -femit-bin=zig-out/lib/libcompiler_rt.a "$zig_lib/compiler_rt.zig"
+zig_ver=$("$zig_bin" version)
+mkdir -p zig-out/lib
+if [ ! -s zig-out/lib/libcompiler_rt.a ] || [ "$(cat zig-out/lib/.rt_ver 2>/dev/null || true)" != "$zig_ver" ]; then
+  zig_lib=$("$zig_bin" env | sed -n 's/.*\.lib_dir = "\([^"]*\)".*/\1/p')
+  "$zig_bin" build-lib -target aarch64-ios -O ReleaseFast -femit-bin=zig-out/lib/libcompiler_rt.a "$zig_lib/compiler_rt.zig"
+  printf '%s' "$zig_ver" > zig-out/lib/.rt_ver
+fi
 
 # 3. Fetch MoltenVK.xcframework if missing.
 if [ ! -d ios/Frameworks/MoltenVK.xcframework ]; then
