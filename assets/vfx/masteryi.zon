@@ -78,6 +78,7 @@
     .skills = .{
         // Q: 阿尔法突袭 (Alpha Strike) — origin gold ring -> 4 golden dash streaks & target shimmer orbs/slashes -> reappear cross slash
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.48, .dur = 0.10, .col = .a, .k = 1.25, .a = 0.82 },
             },
@@ -107,11 +108,11 @@
         },
         // W: 冥想 (Meditate) — 4s wispy translucent emerald dome + delicate rotating ground rune + vertical beam + rising motes
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .flash, .pt = .ground, .up = 0.45, .r = 0.58, .dur = 0.14, .pal = .amber, .k = 1.15, .a = 0.78 },
             },
             .release = .{
-                .{ .what = .ripple, .r = 1.35, .dur = 0.40, .pal = .amber, .k = 1.10, .a = 0.72 },
                 .{ .what = .motes, .pt = .ground, .count = 10, .r = 0.95, .up_vel = 2.4, .pal = .venom, .k = 1.18 },
                 .{ .what = .light, .pt = .chest, .r = 4.2, .dur = 0.45, .pal = .amber, .k = 1.15 },
             },
@@ -119,6 +120,7 @@
         },
         // E: 无双重伤 (Wuju Style) — amber-gold blade tip ignition + cyan hilt glint -> crisp cyan/gold slash arcs
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .flash, .pt = .weapon_tip, .r = 0.45, .dur = 0.16, .pal = .ember, .k = 1.28, .a = 0.88 },
                 .{ .what = .sprite, .at = 0.02, .pt = .grip, .r = 0.30, .dur = 0.22, .tex = "seven_lens", .pal = .ice, .pal2 = .moon, .k = 1.30, .a = 0.88, .toon = true, .ramp = .strike },
@@ -144,10 +146,10 @@
         },
         // R: 高原血统 (Highlander) — soft golden dust cloud + glowing sky-blue outer ring + trailing golden speed needles
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .motes, .pt = .ground, .up = 0.25, .count = 26, .r = 1.9, .up_vel = 1.5, .col = .a, .k = 1.28 },
                 .{ .what = .emit, .pt = .ground, .up = 0.16, .pk = .glow, .tex = "wuju_mist", .count = 16, .flat = true, .jitter = 1.3, .speed = .{ 0.4, 1.2 }, .s0 = 0.42, .s1 = 0.56, .life = .{ 0.7, 1.3 }, .col = .a, .col2 = .c, .k = 1.15, .a = 0.50 },
-                .{ .what = .shock, .at = 0.02, .r = 2.15, .dur = 0.36, .pal = .ice, .k = 1.18, .a = 0.72 },
                 .{ .what = .stamp, .at = 0.02, .r = 2.10, .dur = 1.25, .tex = "highlander_ring", .pal = .ice, .col2 = .c, .k = 1.15, .a = 0.62, .ramp = .bloom },
                 .{ .what = .flash, .pt = .chest, .r = 1.15, .dur = 0.22, .col = .a, .k = 1.30, .a = 0.88 },
                 .{ .what = .flecks, .at = 0.02, .pt = .chest, .count = 12, .speed = .{ 3.5, 7.2 }, .col = .a, .k = 1.25 },

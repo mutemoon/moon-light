@@ -60,6 +60,7 @@
     .skills = .{
         // Q: 锁链鞭打 (Chain Lash) — golden V-telegraph -> dynamic converging twin chain lashes -> 0.60s dark-violet smoldering pit -> gold-violet detonation
         .{
+            .shape = .rect, .variant_shapes = .{ .{ .variant = 2, .shape = .circle } },
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.28, .dur = 0.16, .col = .a, .k = 1.18, .a = 0.72 },
                 .{ .what = .flash, .pt = .off_grip, .r = 0.28, .dur = 0.16, .col = .a, .k = 1.18, .a = 0.72 },
@@ -93,6 +94,7 @@
         },
         // W: 弑君突刺 (Kingslayer) — dark void-indigo lunge afterimages & violet-gold thrust -> crisp chest bite & golden heal shimmer
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .afterimage, .after_count = 1, .dur = 0.22, .col = .b, .k = 0.55, .a = 0.92 },
                 .{ .what = .flash, .pt = .chest, .r = 0.45, .dur = 0.12, .col = .b, .k = 2.20, .a = 0.82 },
@@ -119,6 +121,7 @@
         },
         // E: 潜逃 / 强掳 (Abscond / Abduct) — E1 golden dash & shield -> E2 hand flare -> braided golden chain projectile & pull tether -> snag stun
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .afterimage, .at = 0.00, .after_count = 1, .dur = 0.24, .col = .a, .k = 1.15, .a = 0.80 },
                 .{ .what = .afterimage, .at = 0.07, .after_count = 1, .dur = 0.24, .col = .a, .k = 1.12, .a = 0.76 },
@@ -134,7 +137,6 @@
                 .{ .when_variant = 1, .what = .sprite, .pt = .grip, .fwd = 0.20, .r = 0.48, .dur = 0.14, .tex = "chain_cross", .col = .b, .col2 = .a, .k = 2.35, .a = 0.90, .toon = false },
                 .{ .when_variant = 1, .what = .flash, .pt = .grip, .fwd = 0.20, .r = 0.44, .dur = 0.12, .col = .a, .k = 1.25, .a = 0.85 },
                 // Variant 2: E2 arrival slam on snagged target
-                .{ .when_variant = 2, .what = .shock, .r = 1.35, .dur = 0.22, .col = .a, .k = 1.22, .a = 0.85 },
                 .{ .when_variant = 2, .what = .sprite, .pt = .ground, .up = 1.05, .r = 0.72, .dur = 0.20, .tex = "chain_hit", .col = .a, .col2 = .b, .k = 1.28, .a = 0.90, .toon = false },
                 .{ .when_variant = 2, .what = .emit, .pk = .spark, .pt = .ground, .up = 1.05, .radial = true, .count = 8, .jitter = 0.24, .speed = .{ 2.2, 4.6 }, .s0 = 0.15, .s1 = 0.05, .tex = "metal_links", .col = .a, .col2 = .b, .k = 1.25 },
             },
@@ -143,11 +145,11 @@
             .on_hit = .{
                 .{ .what = .sprite, .pt = .chest, .r = 0.68, .dur = 0.20, .tex = "chain_cross", .col = .a, .col2 = .b, .k = 1.32, .a = 0.92, .toon = false },
                 .{ .what = .flash, .pt = .chest, .r = 0.65, .dur = 0.15, .col = .b, .k = 2.40, .a = 0.86 },
-                .{ .what = .shock, .at = 0.02, .r = 1.25, .dur = 0.22, .col = .b, .k = 2.20, .a = 0.80 },
             },
         },
         // R: 其人之道 (Hijack) — windup -> royal-violet & gold homing tether -> target rip & return siphon beam -> Sylas absorption burst
         .{
+            .shape = .single,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.38, .dur = 0.18, .tex = "hijack_seal", .col = .b, .col2 = .a, .k = 2.40, .a = 0.86, .toon = true, .spin = 2.8 },
                 .{ .what = .flash, .pt = .grip, .r = 0.42, .dur = 0.15, .col = .b, .k = 2.35, .a = 0.82 },

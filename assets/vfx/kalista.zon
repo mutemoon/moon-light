@@ -66,8 +66,8 @@
         // W Passive Soul-Mark glowing sigil (value = 11.0)
         .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 11.0, .pt = .chest, .r = 0.56, .spin = 2.0, .tex = "soul_mark", .col = .b, .col2 = .a, .pal = .teal, .pal2 = .violet, .k = 1.30, .a = 0.84, .toon = true },
         // W Sentinel spotted twin-eye indicator above enemy head (value = 21.0): dark oval backdrop + glowing amber eyes
-        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 21.0, .pt = .head, .up = 0.72, .r = 0.78, .tex = "sentinel_frame", .col = .d, .col2 = .d, .pal = .ink, .pal2 = .ink, .add = 0.0, .a = 0.92, .fixed_rot = 0.0, .toon = true },
-        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 21.0, .pt = .head, .up = 0.72, .r = 0.68, .tex = "sentinel_eye", .col = .b, .col2 = .b, .pal = .ember, .pal2 = .gold, .k = 1.65, .a = 0.98, .fixed_rot = 0.0, .toon = true },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 21.0, .pt = .head, .up = 0.72, .r = 0.78, .tex = "sentinel_frame", .col = .d, .col2 = .d, .pal = .ink, .pal2 = .ink, .add = 0.0, .a = 0.60, .fixed_rot = 0.0, .toon = true },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 21.0, .pt = .head, .up = 0.72, .r = 0.68, .tex = "sentinel_eye", .col = .b, .col2 = .b, .pal = .ember, .pal2 = .gold, .k = 1.20, .a = 0.98, .fixed_rot = 0.0, .toon = true },
         // R Hold spectral orb above Kalista's head & subtle range ring while Oathsworn ally is absorbed (d.u[7] == 2)
         .{ .dyn_u_idx = 7, .dyn_u_val = 2, .pt = .head, .up = 0.38, .shell_kind = .sphere, .r = 0.44, .h = 0.44, .tex = "comet_shell", .mask = "mist_mask", .col = .a, .col2 = .c, .k = 1.40, .a = 0.94, .spin = 2.8, .toon = true, .emit_pk = .smoke, .emit_rate = 14, .emit_size = 0.22, .emit_up = 0.5 },
         .{ .dyn_u_idx = 7, .dyn_u_val = 2, .pt = .ground, .decal_kind = .ring, .r = 1.95, .h = 0.06, .col = .a, .k = 0.95, .a = 0.24 },
@@ -87,6 +87,7 @@
     .skills = .{
         // Q: Pierce — windup spear in hand -> blazing emerald-cyan linear spear + tapering core ribbon + kill pass-through burst
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .afterimage, .after_count = 1, .dur = 0.20, .col = .a, .k = 1.06, .a = 0.68 },
                 .{ .what = .sprite, .at = 0.02, .pt = .grip, .r = 0.56, .dur = 0.22, .tex = "black_spear", .col = .a, .col2 = .c, .k = 1.30, .a = 0.90, .toon = true },
@@ -100,7 +101,6 @@
             .proj = .{ .tex = "pierce_lance", .mask = "mist_mask", .shell_kind = .beam, .r = 0.22, .h = 2.40, .spin = 2.4, .ink = true, .toon = true, .distort = true, .col = .a, .col2 = .b, .k = 1.34, .a = 0.95, .trail_w = 0.42, .trail_l = 3.0, .curve_trail = true, .trail_col = .a, .trail_col2 = .c, .emit_pk = .smoke, .emit_tex = "spectral_mist" },
             .area = .{
                 .{ .what = .sprite, .pt = .chest, .r = 1.05, .dur = 0.20, .tex = "spear_hit", .col = .a, .col2 = .c, .k = 1.35, .a = 0.92, .toon = true, .ramp = .strike },
-                .{ .what = .shock, .r = 1.35, .dur = 0.22, .col = .a, .k = 1.25, .a = 0.82 },
                 .{ .what = .emit, .pk = .sliver, .pt = .chest, .radial = true, .count = 10, .speed = .{ 3.0, 5.6 }, .s0 = 0.18, .tex = "spear_splinter", .col = .a, .col2 = .c, .k = 1.22, .a = 0.88 },
                 .{ .what = .emit, .at = 0.01, .pk = .smoke, .pt = .chest, .count = 6, .speed = .{ 1.2, 2.4 }, .s0 = 0.24, .s1 = 0.44, .add = 0, .tex = "spectral_mist", .col = .a, .col2 = .b, .k = 1.0, .a = 0.72, .ramp = .smoke },
             },
@@ -112,6 +112,7 @@
         },
         // W: Sentinel — swirling hand wisp summon + radial cyan spot shriek (.area) + black-ink/violet Soul-Mark proc (.on_hit)
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.58, .dur = 0.24, .tex = "comet_shell", .col = .a, .col2 = .c, .k = 1.28, .a = 0.88, .toon = true },
                 .{ .what = .emit, .pt = .chest, .pk = .smoke, .count = 6, .speed = .{ 1.0, 2.2 }, .up_vel = 1.2, .s0 = 0.24, .s1 = 0.44, .add = 0, .tex = "spectral_mist", .col = .a, .col2 = .b, .k = 1.05, .a = 0.72, .ramp = .smoke },
@@ -134,6 +135,7 @@
         },
         // E: Rend — subtle hand snap -> bright cyan flash on victim + mid-air black-ink & cyan jagged spear rip streaks toward Kalista
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.36, .dur = 0.14, .tex = "comet_shell", .col = .a, .col2 = .c, .k = 1.25, .a = 0.82, .toon = true },
                 .{ .what = .light, .pt = .grip, .r = 2.6, .dur = 0.16, .col = .a, .k = 1.12 },
@@ -154,6 +156,7 @@
         },
         // R: Fate's Call — spectral tether pull (windup = 0 -> empty release) -> impact knockup shockwave
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .sprite, .pt = .head, .up = 0.36, .r = 0.78, .dur = 0.38, .tex = "comet_shell", .col = .a, .col2 = .c, .k = 1.38, .a = 0.92, .toon = true, .ramp = .bloom },
                 .{ .what = .emit, .pt = .head, .up = 0.36, .pk = .smoke, .count = 8, .speed = .{ 0.8, 2.0 }, .up_vel = 1.2, .s0 = 0.24, .s1 = 0.44, .add = 0, .tex = "spectral_mist", .col = .a, .col2 = .c, .k = 1.15, .a = 0.76, .ramp = .smoke },
@@ -162,8 +165,7 @@
             .release = .{},
             .tether = .{ .tex = "oath_chain", .mask = "mist_mask", .col = .a, .col2 = .c, .col3 = .a, .k = 1.42, .core_k = 1.6, .r = 0.34, .endpoint_rings = false, .src_pt = .chest, .dst_y = 1.05, .toon = true, .distort = true, .emit_tex = "spectral_mist", .reverse_flow = true },
             .area = .{
-                .{ .what = .flash, .pt = .chest, .r = 2.0, .dur = 0.14, .col = .a },
-                .{ .what = .shock, .r = 2.65, .dur = 0.38, .col = .c, .k = 1.40, .a = 0.94, .shake = 0.36 },
+                .{ .what = .flash, .pt = .chest, .r = 2.0, .dur = 0.14, .col = .a, .shake = 0.36 },
                 .{ .what = .stamp, .at = 0.01, .r = 2.35, .dur = 0.48, .tex = "fate_crest", .col = .a, .col2 = .c, .k = 1.22, .a = 0.56, .toon = true, .ramp = .strike },
                 .{ .what = .shell, .at = 0.01, .shell_kind = .dome, .r = 2.3, .h = 2.2, .dur = 0.36, .tex = "soul_veil", .mask = "mist_mask", .distort = true, .toon = true, .col = .a, .col2 = .b, .k = 1.22, .a = 0.56 },
                 .{ .what = .emit, .at = 0.01, .pk = .smoke, .radial = true, .ring_r = 1.4, .count = 14, .speed = .{ 2.8, 5.2 }, .up_vel = 0.4, .s0 = 0.36, .s1 = 0.62, .add = 0, .tex = "spectral_mist", .col = .a, .col2 = .b, .k = 1.15, .a = 0.72, .ramp = .smoke },

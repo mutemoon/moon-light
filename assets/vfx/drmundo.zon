@@ -76,6 +76,7 @@
     .skills = .{
         // Q: 病毒毒素 (Infected Bonesaw) — 3D tumbling cleaver + magenta motion trail -> orange-magenta splatter + droplet spray; slot 0 field for passive chem canister
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.30, .dur = 0.22, .tex = "mundo_cleaver", .pal = .magenta, .pal2 = .amethyst, .k = 1.12, .a = 0.76, .toon = true },
             },
@@ -94,6 +95,7 @@
         },
         // W: 心脏电击器 (Heart Zapper) — wispy purple-violet electric field (3.25m) + crisp magenta detonation wave
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .shock, .r = 0, .r_mul = 1.0, .dur = 0.22, .pal = .amethyst, .k = 1.16, .a = 0.62 },
                 .{ .what = .flash, .pt = .chest, .r = 0.52, .dur = 0.14, .pal = .ice, .k = 1.20 },
@@ -114,16 +116,15 @@
         },
         // E: 钝器创伤 (Blunt Force Trauma) — golden-white heavy smash + directional wake + physical swatted victim mesh
         .{
+            .shape = .single,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.34, .dur = 0.12, .pal = .magenta, .k = 1.16 },
             },
             .release = .{},
             .proj = .{ .tex = "blunt_wake", .mask = "chem_mask", .shell_kind = .flat_quad, .fly_h = 0.45, .r = 0.56, .h = 0.38, .spin = 8.0, .ink = true, .toon = true, .distort = false, .pal = .ember, .pal2 = .flame, .k = 1.26, .a = 0.86, .trail_w = 0.38, .trail_l = 1.8, .trail_pal = .ember, .trail_pal2 = .flame, .emit_pk = .spark, .emit_size = 0.10, .render_victim_mesh = true },
             .area = .{
-                .{ .what = .flash, .pt = .chest, .r = 1.15, .dur = 0.12, .pal = .moon, .k = 1.34 },
+                .{ .what = .flash, .pt = .chest, .r = 1.15, .dur = 0.12, .pal = .moon, .k = 1.34, .shake = 0.24 },
                 .{ .what = .sprite, .pt = .chest, .r = 1.20, .dur = 0.20, .tex = "blunt_slam", .pal = .ember, .pal2 = .flame, .k = 1.30, .a = 0.92, .toon = true, .ramp = .strike },
-                .{ .what = .sweep, .r = 1.50, .dur = 0.20, .tex = "blunt_wake", .pal = .ember, .pal2 = .flame, .k = 1.26, .a = 0.86, .ramp = .strike },
-                .{ .what = .shock, .r = 1.45, .dur = 0.18, .pal = .ember, .k = 1.22, .a = 0.82, .shake = 0.24 },
                 .{ .what = .emit, .at = 0.01, .pk = .sliver, .radial = true, .pt = .chest, .count = 14, .speed = .{ 4.0, 7.6 }, .up_vel = 1.8, .grav = 5.5, .s0 = 0.14, .s1 = 0.04, .stretch = 0.06, .pal = .ember, .pal2 = .moon, .k = 1.26, .a = 0.90 },
                 .{ .what = .light, .pt = .chest, .r = 4.4, .dur = 0.20, .pal = .ember, .k = 1.20 },
             },
@@ -134,11 +135,11 @@
         },
         // R: 最大剂量 (Maximum Dosage) — crisp green chem-flare + translucent bubble surge -> embodied growth + rising chem vapor
         .{
+            .shape = .self,
             .cast = .{
-                .{ .what = .flash, .pt = .chest, .r = 1.45, .dur = 0.20, .pal = .emerald, .k = 1.38 },
+                .{ .what = .flash, .pt = .chest, .r = 1.45, .dur = 0.20, .pal = .emerald, .k = 1.38, .shake = 0.20 },
                 .{ .what = .sprite, .pt = .chest, .r = 1.65, .dur = 0.22, .tex = "dosage_surge", .pal = .moon, .pal2 = .emerald, .k = 1.32, .a = 0.88, .toon = true, .ramp = .strike },
                 .{ .what = .shell, .shell_kind = .sphere, .pt = .chest, .r = 1.35, .h = 1.35, .dur = 0.36, .tex = "vial_serum", .pal = .emerald, .pal2 = .aqua, .k = 1.18, .a = 0.54, .ink = true, .toon = true, .spin = 1.6, .s0 = 0.40, .rim = 1.8 },
-                .{ .what = .shock, .r = 1.85, .dur = 0.26, .pal = .emerald, .k = 1.16, .a = 0.72, .shake = 0.20 },
                 .{ .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .pt = .chest, .count = 16, .r = 0.85, .speed = .{ 1.5, 3.6 }, .up_vel = 2.8, .jitter = 0.45, .s0 = 0.34, .s1 = 0.60, .add = 0, .tex = "chem_fumes", .pal = .emerald, .pal2 = .aqua, .k = 1.12, .a = 0.76, .ramp = .smoke },
                 .{ .what = .emit, .at = 0.02, .pk = .glow, .radial = true, .pt = .chest, .count = 14, .speed = .{ 2.2, 4.8 }, .up_vel = 2.6, .grav = 4.6, .s0 = 0.14, .s1 = 0.04, .pal = .emerald, .pal2 = .moon, .k = 1.26, .a = 0.90 },
                 .{ .what = .light, .pt = .chest, .r = 5.6, .dur = 0.32, .pal = .emerald, .k = 1.24 },

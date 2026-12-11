@@ -54,6 +54,7 @@
     .skills = .{
         // Q: 电光连射 (Burst Fire) — rapid staggered gold-lime darts; cyan piercing on E; golden-lime on R
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.22, .dur = 0.06, .col = .a, .pal = .lime, .a = 0.72, .k = 1.12 },
             },
@@ -74,6 +75,7 @@
         },
         // W: 强穿激光 (Ultrashock Laser) — inward swirl windup -> muzzle burst -> wall starburst + crackling laser telegraph -> beam detonation
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .emit, .pt = .chest, .radial = true, .inward = true, .swirl_tan = 0.90, .count = 16, .ring_r = 1.45, .speed = .{ 3.2, 5.2 }, .life = .{ 0.24, 0.40 }, .s0 = 0.24, .s1 = 0.08, .tex = "volt_sparks", .col = .a, .col2 = .b, .pal = .lime, .pal2 = .jade, .a = 0.90, .k = 1.32, .toon = true },
                 .{ .what = .sprite, .at = 0.28, .pt = .grip, .r = 0.45, .dur = 0.14, .tex = "nova_rays", .col = .a, .col2 = .c, .pal = .lime, .pal2 = .gold, .a = 0.85, .k = 1.25, .toon = true },
@@ -106,6 +108,7 @@
         },
         // E: 稳健电涌 (Spark Surge) — windup = 0, burst flash + surge arc + live dash_arc_ribbon
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.70, .dur = 0.14, .col = .a, .pal = .lime, .k = 1.25 },
                 .{ .what = .sprite, .pt = .chest, .r = 0.85, .dur = 0.22, .tex = "surge_arc", .col = .a, .col2 = .c, .pal = .lime, .pal2 = .moon, .a = 0.90, .k = 1.25, .toon = true },
@@ -116,6 +119,7 @@
         },
         // R: 超限爆闪 (Lightning Crash) — radial starburst windup -> golden core + clean thin emerald outer ring & Overcharge
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .stamp, .pt = .ground, .r = 2.4, .dur = 0.25, .tex = "nova_rays", .col = .c, .col2 = .a, .pal = .gold, .pal2 = .lime, .a = 0.88, .k = 1.35, .toon = true, .ramp = .strike, .spin = 0.4 },
                 .{ .what = .flash, .pt = .chest, .r = 0.75, .dur = 0.22, .col = .c, .pal = .gold, .k = 1.30 },

@@ -1,4 +1,3 @@
-//! Renekton (雷克顿) — melee AD bruiser with Fury empowerment, AoE sustain Q, shield-breaking stun W, double dash E, and Dominus R.
 const c = @import("common.zig");
 const std = c.std;
 const Game = c.Game;
@@ -36,7 +35,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.0275,
     },
     .projectile_speed = 0,
-    .visual_base = .grit,
+    .visual_base = .darius,
     .resource = .fury,
     .abilities = .{
         .{
@@ -144,13 +143,6 @@ const e_emp_dmg = [5]f32{ 70, 95, 120, 145, 170 };
 const r_bonus_hp = [3]f32{ 250, 450, 650 };
 const r_magic_dps = [3]f32{ 40, 80, 120 };
 const r_fury_ps = [3]f32{ 5, 10, 15 };
-
-// dyn.u[0]: 0 until first tick initializes fury to 0
-// dyn.u[1]: active R rank (1..3)
-// dyn.u[2]: 1 while R Dominus is active (gates dark shadow orb signature VFX)
-// dyn.f[1]: W primed timer
-// dyn.f[2]: R active timer
-// dyn.f[3]: R damage tick accumulator
 
 fn gainFury(g: *const Game, e: Entity, h: *comp.Hero, base_amt: f32) void {
     if (base_amt <= 0) return;
@@ -319,7 +311,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.spell.origin_slot) {
         0 => {
-            // Q: Cull the Meek
             const ri = c.rankIdx(rank, 5);
             const emp = h.mp >= fury_cost;
             if (emp) h.mp -= fury_cost;
@@ -350,7 +341,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             if (!emp and fury_gain > 0) gainFury(g, e, h, @min(30.0, fury_gain));
         },
         1 => {
-            // W: Ruthless Predator — primes empowered next attack and resets basic attack CD.
             d.f[1] = w_prime_dur;
             if (g.w.get(e, .attack)) |at| {
                 at.cd = 0;
@@ -358,7 +348,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         2 => {
-            // E1: Slice
             const ri = c.rankIdx(rank, 5);
             const e1_dmg = e_base_dmg[ri] + 0.90 * ctx.stats.ad;
             const start = pos.p;
@@ -380,7 +369,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         3 => {
-            // R: Dominus
             d.u[1] = @min(3, rank);
             d.u[2] = 1;
             d.f[2] = r_dur;
@@ -430,8 +418,6 @@ pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
     return false;
 }
 
-// ----------------------------------------------------------------------- tests
-
 test "renekton passive fury gain and low-hp doubling" {
     const g = try c.testDuel(.renekton);
     defer g.destroy();
@@ -452,7 +438,6 @@ test "renekton passive fury gain and low-hp doubling" {
     g.command(p, .stop);
     try std.testing.expect(h.mp >= 4.9 and h.mp <= 5.5);
 
-    // Below 50% HP doubles fury gain on basic attack (+10 instead of +5).
     const hp = g.w.get(p, .health).?;
     hp.hp = hp.max * 0.4;
     h.mp = 0;
@@ -482,14 +467,12 @@ test "renekton Q damages, heals, and empowers at 50 fury" {
     const hp_before = php.hp;
     const foe_before = fhp.hp;
 
-    // Normal Q (0 fury)
     g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.35);
     try std.testing.expect(fhp.hp < foe_before);
     try std.testing.expect(php.hp > hp_before);
     try std.testing.expect(h.mp >= 9.9);
 
-    // Empowered Q (60 fury -> consumes 50, deals more damage, heals more)
     h.cd[0] = 0;
     h.mp = 60;
     try std.testing.expectEqual(@as(u8, 1), castVariant(h, 0));
@@ -519,7 +502,6 @@ test "renekton W stuns and empowered W breaks shields" {
     const fhp = g.w.get(foe, .health).?;
     const fb = g.w.get(foe, .buffs).?;
 
-    // Give foe a huge shield and empower W with 60 fury.
     c.effect.shieldUnit(g, foe, 2000, 5.0);
     try std.testing.expect(fhp.shield > 1500);
     h.mp = 60;
@@ -554,13 +536,11 @@ test "renekton E dashes, unlocks recast on hit, and empowered E2 shreds armor" {
     const h = g.w.get(p, .hero).?;
     const armor_before = g.w.get(foe, .stats).?.armor;
 
-    // E1 through foe along mid lane
     g.command(p, .{ .cast = .{ .slot = 2, .at = spot.add(.{ .x = 320, .y = 320 }) } });
     c.runSim(g, 0.45);
     try std.testing.expect(c.dynConst(h).recast.active());
     try std.testing.expect(h.mp >= 4.9);
 
-    // Empowered E2 back through foe
     h.mp = 60;
     g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.45);

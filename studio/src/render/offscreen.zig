@@ -1,6 +1,3 @@
-//! Thin Offscreen Vulkan 1.3 Host (`render/offscreen.zig`) for Headless Agent Diagnostics (`studio-look`).
-//! Delegates ALL 3D rendering to `render/stage3d.zig` and ALL 2D UI rendering to `render/ui_overlay.zig`
-//! (which reuses the main game's native `ui_kit`!), eliminating 100% of duplicate Vulkan code.
 const std = @import("std");
 const builtin = @import("builtin");
 const c = @import("c");

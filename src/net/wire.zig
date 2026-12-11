@@ -1,4 +1,3 @@
-//! Packets: handshake, sealing, replay window. Layouts are fixed here; everything inside a sealed box uses codec.
 const std = @import("std");
 const bits = @import("bits.zig");
 const codec = @import("codec.zig");
@@ -15,15 +14,11 @@ pub const proto: u64 = codec.fingerprint(struct { cmd: game.Command, g: rep.Glob
 
 pub const Kind = enum(u8) { connect = 1, accept = 2, up = 3, down = 4 };
 pub const max_commands = 16;
-/// Every client packet repeats commands until acknowledged.
 pub const Up = struct { match: u8, ack: u32, stamp: u16, first: u16, count: u5 };
 pub const DownHead = struct { tick: u32, base: u32, cmd_ack: u16, stamp: u16, seat: rep.Seat };
 
-/// UUID bytes of a match or an account; direct rooms use all-zero matches and a random ident.
 pub const Id = [16]u8;
 pub const no_id: Id = @splat(0);
-/// Who may sit down. Sealed by the control plane under the key it shares with the servers, or by the client itself
-/// under a key made from a room code. `seat` = rep.seats lets the server choose. `empty`: seats that stay without a hero; bots take the rest.
 pub const Grant = struct { match: Id, ident: Id, seat: rep.Seat, humans: u4, expires_ms: u64, key: Key, empty: u10 };
 pub const Accept = struct { conn: u32, seat: rep.Seat, srand: Rand };
 
@@ -56,7 +51,6 @@ fn seqNonce(seq: u32) [nonce]u8 {
     return n;
 }
 
-/// header ++ ciphertext ++ tag
 fn seal(out: []u8, head: usize, body: []const u8, n: [nonce]u8, key: Key) []const u8 {
     Aes.encrypt(out[head..][0..body.len], out[head + body.len ..][0..tag], body, out[0..head], n, key);
     return out[0 .. head + body.len + tag];
@@ -68,12 +62,9 @@ fn open(out: []u8, pkt: []const u8, head: usize, n: [nonce]u8, key: Key) error{F
     return out[0..len];
 }
 
-// ---------------------------------------------------------------- connect
-
 pub const grant_bytes = 80;
 pub const blob_len = nonce + grant_bytes + tag;
 const grant_label = "moon-grant-1";
-/// A sealed grant as the player carries it, with the key only they and the server know.
 pub const Ticket = struct {
     blob: [blob_len]u8,
     key: Key,
@@ -112,7 +103,7 @@ pub fn sealConnect(out: *[mtu]u8, t: *const Ticket, crand: Rand) []const u8 {
     return sealConnectAs(out, t, crand, proto);
 }
 pub fn sealConnectAs(out: *[mtu]u8, t: *const Ticket, crand: Rand, version: u64) []const u8 {
-    @memset(out, 0); // padded so the reply is always smaller than the request
+    @memset(out, 0);
     out[0] = @intFromEnum(Kind.connect);
     std.mem.writeInt(u64, out[1..9], version, .little);
     out[9..][0..16].* = crand;
@@ -120,14 +111,11 @@ pub fn sealConnectAs(out: *[mtu]u8, t: *const Ticket, crand: Rand, version: u64)
     return out;
 }
 pub const Connect = struct { grant: Grant, crand: Rand, same_version: bool };
-/// A genuine request from another build still opens, so it can be told why it is refused: keep this layout and Grant's.
-/// The version and crand are not authenticated; altering them only makes the handshake fail.
 pub fn openConnect(pkt: []const u8, server: Key) error{Forged}!Connect {
     if (pkt.len != mtu) return error.Forged;
     return .{ .grant = try openGrant(server, pkt[25..][0..blob_len]), .crand = pkt[9..][0..16].*, .same_version = std.mem.readInt(u64, pkt[1..9], .little) == proto };
 }
 
-/// `null` body = refused: the peer speaks another protocol version.
 pub fn sealAccept(out: *[mtu]u8, key: Key, crand: Rand, a: ?Accept, rnd: [nonce]u8) []const u8 {
     out[0] = @intFromEnum(Kind.accept);
     out[1..][0..nonce].* = rnd;
@@ -141,8 +129,6 @@ pub fn openAccept(pkt: []const u8, key: Key, crand: Rand) error{ Forged, Version
     const body = try open(&buf, pkt, 1 + nonce, pkt[1..][0..nonce].*, derive(key, crand, @splat(0), "accept"));
     return (codec.unpack(?Accept, body) catch return error.Forged) orelse error.Version;
 }
-
-// ------------------------------------------------------------------- data
 
 pub const up_head = 1 + 4 + 4;
 pub const down_head = 1 + 4;
@@ -172,7 +158,6 @@ pub fn openDown(out: []u8, pkt: []const u8, key: Key) error{Forged}!struct { seq
     return .{ .seq = seq, .body = try open(out, pkt, down_head, seqNonce(seq), key) };
 }
 
-/// Accepts each sequence number once, up to 64 behind the newest.
 pub const Window = struct {
     top: u32 = 0,
     mask: u64 = 0,
@@ -195,7 +180,6 @@ pub const Window = struct {
 
 pub const frag_body = max_body - 5;
 pub const max_frags = 8;
-/// Fragment header: snapshot tick (u32), index and count (u4 each).
 pub fn fragHead(out: []u8, tick: u32, index: usize, count: usize) void {
     std.mem.writeInt(u32, out[0..4], tick, .little);
     out[4] = @intCast(index | count << 4);

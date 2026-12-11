@@ -17,17 +17,17 @@ test("even teams trade the same points; upsets pay more; placements move faster"
 
 test("every tier is reachable and better points never mean a worse rank", () => {
   const tiers = new Set<string>();
-  const order = ["clay", "biscuit", "glaze", "kiln", "crackle", "kintsugi", "moon"];
+  const order = ["iron", "bronze", "silver", "gold", "platinum", "emerald", "diamond", "master", "grandmaster", "challenger"];
   let last = -1;
-  for (let p = 0; p < 2600; p += 5) {
+  for (let p = 0; p < 3000; p += 5) {
     const r = rankOf(at(p));
     tiers.add(r.tier);
     const value = order.indexOf(r.tier) * 10 + (4 - r.division);
-    assert.ok(value >= last || r.tier === "moon", `${p}`);
+    assert.ok(value >= last, `${p}`);
     assert.ok(r.division >= 1 && r.division <= 4);
     last = Math.max(last, value);
   }
-  assert.equal(tiers.size, 7);
+  assert.equal(tiers.size, 10);
 });
 
 test("grouping: closest players first, wider the longer they wait", () => {

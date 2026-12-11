@@ -1,4 +1,3 @@
-//! Aurora — The Witch Between Worlds.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const data = c.data;
@@ -38,11 +37,11 @@ const r_dash_speed: f32 = 1400;
 const r_leap_arc_h: f32 = 2.40;
 
 pub const def: data.HeroDef = .{
-    .name = "Aurora",
-    .title = "The Witch Between Worlds",
-    .role = "Burst Mage",
-    .lore = "A vastayan witch able to step between the material and spirit realms, exorcising lingering spirits and bending dimensional boundaries.",
-    .passive = .{ "Spirit Abjuration", "Damaging attacks and spells stack 3 times to exorcise a spirit, dealing % max HP magic damage, healing Aurora, and granting Realm Hopper speed." },
+    .name = "阿萝拉",
+    .title = "双界灵兔",
+    .role = "爆发法师",
+    .lore = "一名能够在物质与灵界之间穿梭的瓦斯塔亚女巫，她驱散徘徊的灵魂并扭曲维度边界。",
+    .passive = .{ "灵界驱咒", "造成伤害的攻击与法术叠加3层以驱散灵魂，造成最大生命值百分比魔法伤害，治疗阿萝拉并赋予灵界行者移速。" },
     .base = .{
         .hp = 607,
         .mp = 475,
@@ -71,8 +70,8 @@ pub const def: data.HeroDef = .{
     .build = &.{ .dorans_ring, .sorc_shoes, .rabadons, .zhonyas, .void_staff, .liandrys, .riftmaker },
     .abilities = .{
         .{
-            .name = "Twofold Hex",
-            .desc = "Fires a piercing bolt dealing magic damage and cursing enemies for 3s. Recast to draw cursed missiles back for missing-HP execute damage.",
+            .name = "双生咒",
+            .desc = "发射穿透性能量弹造成魔法伤害并诅咒敌人3秒。再次施放可将诅咒飞弹收回，造成已损失生命值的斩杀伤害。",
             .kind = .special,
             .style = .bolt_magic,
             .cd = 9,
@@ -90,8 +89,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.10,
         },
         .{
-            .name = "Across the Veil",
-            .desc = "Leaps into the spirit realm, becoming invisible for 1-1.4s and gaining Realm Hopper movement speed. Resets cooldown on champion takedown.",
+            .name = "奇幻跃迁",
+            .desc = "跃入灵界，隐形1-1.4秒并获得灵界行者移速。参与击杀英雄可重置冷却时间。",
             .kind = .special,
             .style = .buff_haste,
             .cd = 22,
@@ -105,8 +104,8 @@ pub const def: data.HeroDef = .{
             .recover = 0,
         },
         .{
-            .name = "The Weirding",
-            .desc = "Unleashes a spirit blast in a line dealing magic damage and slowing by 80% for 1s while hopping backwards.",
+            .name = "怪异领域",
+            .desc = "向直线释放灵能冲击造成魔法伤害并减速80%持续1秒，同时向后小跳。",
             .kind = .special,
             .style = .arc_slash,
             .cd = 15,
@@ -125,8 +124,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.10,
         },
         .{
-            .name = "Between Worlds",
-            .desc = "Leaps and unleashes a massive shockwave, spawning a 3s dimensional ring that slows edges and warps Aurora across opposite boundaries.",
+            .name = "横跨灵界",
+            .desc = "跃起并释放巨型冲击波，生成持续3秒的维度圆环减速边缘敌人，并将阿萝拉传送穿过相对边界。",
             .kind = .special,
             .style = .ult_burst,
             .cd = 140,
@@ -374,7 +373,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     if (d.f[0] > 0) d.f[0] = @max(0.0, d.f[0] - c.dt);
     if (d.f[10] > 0) d.f[10] = @max(0.0, d.f[10] - c.dt);
 
-    // Windup telegraphs + R leap initiation
     if (h.cast.slot < 4) {
         if (d.u[1] != h.cast.slot + 1) {
             d.u[1] = h.cast.slot + 1;
@@ -430,7 +428,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         d.u[1] = 0;
     }
 
-    // W invisibility sync
     if (d.f[6] > 0) {
         if (u.stealth != .invisible or h.cast.slot < 4) {
             breakStealth(g, e, h);
@@ -440,7 +437,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Active Spirit healing over 4s (max 4 spirits)
     var active_spirits: f32 = 0;
     for (d.f[1..5]) |*t| {
         if (t.* > 0) {
@@ -453,7 +449,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         _ = c.effect.healUnit(g, e, e, active_spirits * per_sec * c.dt);
     }
 
-    // Track Q1 projectile hits and mark cursed targets
     if (!d.ent[0].isNone()) {
         if (g.w.get(d.ent[0], .proj)) |qp| {
             const start: usize = @min(@as(usize, d.u[0]), qp.nhits);
@@ -477,7 +472,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Q2 auto-recast when mark window ends
     if (d.f[5] > 0) {
         d.f[5] -= c.dt;
         if (d.f[5] <= 0) {
@@ -489,7 +483,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Process Q2 return missiles hitting enemies and arrival flash at Aurora
     const q_def = &data.hero(h.kind).abilities[0];
     const my_q2_pos = c.posOf(g, e);
     var pq = g.w.query(&.{ .proj, .pos });
@@ -523,7 +516,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // R dimensional ring edge slow + opposite boundary warp
     if (d.f[7] > 0) {
         d.f[7] -= c.dt;
         if (d.f[9] > 0) d.f[9] = @max(0.0, d.f[9] - c.dt);
@@ -553,7 +545,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         if (d.f[7] <= 0) endRRing(g, e, h);
     }
 
-    // Cleanup dead-target tracking fields
     for (&g.fields.list) |*f| {
         if (f.kind == .ground_zone and f.owner.eql(e) and f.tag >= tag_passive_mark and f.tag <= tag_q2_hit) {
             if (g.aliveUnit(f.target) == null) f.* = .{};

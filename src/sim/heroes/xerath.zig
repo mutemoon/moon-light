@@ -1,4 +1,3 @@
-//! Xerath (泽拉斯) — long-range artillery mage with charged beam Q, delayed center-amplified W, distance-scaled stun E, and multi-shot R barrage.
 const c = @import("common.zig");
 const std = c.std;
 const Vec2 = c.Vec2;
@@ -63,7 +62,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.0136,
     },
     .projectile_speed = 2000,
-    .visual_base = .glint,
+    .visual_base = .fiora,
     .abilities = .{
         .{
             .name = "奥术脉冲",
@@ -592,7 +591,7 @@ test "xerath Q charge extends range beyond base 700" {
     const foe = g.heroes[1][0];
     const h = g.w.get(me, .hero).?;
 
-    g.teleport(foe, .{ .x = 7550, .y = 7000 }); // 1150 units away (> 700, < 1450)
+    g.teleport(foe, .{ .x = 7550, .y = 7000 });
     g.tick();
     h.mp = g.w.get(me, .stats).?.mp;
 
@@ -644,7 +643,7 @@ test "xerath E stuns longer at range and R fires 6 shots with hero-hit stacking"
     const foe = g.heroes[1][0];
     const h = g.w.get(me, .hero).?;
 
-    g.teleport(foe, .{ .x = 7300, .y = 7000 }); // 900 units away
+    g.teleport(foe, .{ .x = 7300, .y = 7000 });
     g.tick();
     h.mp = g.w.get(me, .stats).?.mp;
 
@@ -652,7 +651,6 @@ test "xerath E stuns longer at range and R fires 6 shots with hero-hit stacking"
     c.runSim(g, 1.1);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
 
-    // Wait out cast_lock and test R barrage (rank 3 = 6 shots)
     c.runSim(g, 0.5);
     g.teleport(foe, .{ .x = 8400, .y = 7000 });
     g.w.get(foe, .health).?.hp = g.w.get(foe, .health).?.max;

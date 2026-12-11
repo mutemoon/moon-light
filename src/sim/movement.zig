@@ -1,4 +1,3 @@
-//! Path following, dashes, crowd separation, terrain sliding.
 const std = @import("std");
 const math = @import("math");
 const comp = @import("components.zig");
@@ -18,10 +17,8 @@ pub fn stop(m: *comp.Mover) void {
     m.moving = false;
 }
 
-/// Request movement to `goal`; re-plans only when the goal drifts or the unit is stuck.
 pub fn moveTo(g: *Game, m: *comp.Mover, from: Vec2, goal: Vec2) void {
     if (m.repath > 0 and m.len > 0 and m.goal.dist(goal) < 150) {
-        // Cheap tracking of moving targets on the final leg.
         if (m.i + 1 == m.len and g.nav.walkable(goal)) m.path[m.i] = goal;
         m.goal = goal;
         m.moving = true;
@@ -66,8 +63,6 @@ fn slide(g: *Game, p: Vec2, d: Vec2) Vec2 {
 const detour = @import("detour.zig");
 const Bodies = detour.Bodies;
 
-/// Moves from `p` by `d`, but slides along any body the step would run into instead of entering it (the inward
-/// part of the step is dropped), then along walls.
 fn glide(g: *Game, bodies: *const Bodies, self: types.Entity, team: u8, radius: f32, p: Vec2, d: Vec2) Vec2 {
     var step = d;
     for (0..2) |_| {
@@ -83,7 +78,6 @@ fn glide(g: *Game, bodies: *const Bodies, self: types.Entity, team: u8, radius: 
     return slide(g, p, step);
 }
 
-/// Clamps `p` inside the circular mid-lane 1v1 arena (walkable) when `g.arena_radius > 0`.
 pub fn clampArena(g: *const Game, p: Vec2) Vec2 {
     if (g.arena_radius <= 0) return p;
     const c = g.arena_center;
@@ -183,7 +177,6 @@ pub fn system(g: *Game) void {
         const ghost = if (g.w.get(r.e, .hero)) |h| kits.ghost(h) else false;
         const before = pos.p;
         var budget = r.get(.stats).ms * dt;
-        // Bodies in the way: walk a planned detour round them, re-planned only when it is blocked in turn.
         if (!ghost and m.i < m.len) {
             const target = if (g.w.get(r.e, .order)) |o| o.target else types.Entity.none;
             m.detour_wait -= dt;
@@ -197,7 +190,7 @@ pub fn system(g: *Game) void {
             if (way_blocked) {
                 if (m.detour_wait <= 0) {
                     m.detour_n = 0;
-                    m.detour_wait = 0.8; // after a failed plan wait a while; after a good one, re-plan sooner if blocked again
+                    m.detour_wait = 0.8;
                     if (detour.plan(g, &bodies, r.e, u.team, target, u.radius, pos.p, m.path[m.i..m.len])) |d| {
                         m.detour = d.points;
                         m.detour_n = d.n;
@@ -206,12 +199,12 @@ pub fn system(g: *Game) void {
                         m.detour_wait = 0.2;
                     }
                 }
-                if (m.detour_n == 0) budget = 0; // no way round yet: wait (an old detour is kept until the next plan)
+                if (m.detour_n == 0) budget = 0;
             }
         }
-        // Only the last step's heading shows, so take its angle once.
         var face_to: ?Vec2 = null;
-        defer if (face_to) |v| {
+        const lock_face = if (g.w.get(r.e, .hero)) |h| (h.cast.slot < 4 and h.cast.owner_kind == .camille and h.cast.origin_slot == 1) else false;
+        defer if (face_to) |v| if (!lock_face) {
             pos.face = v.angle();
         };
         while (budget > 0 and m.detour_n > 0) {
@@ -250,7 +243,6 @@ pub fn system(g: *Game) void {
             budget -= step;
             if (step == l) m.i += 1;
         }
-        // Progress since the last step began, so a body that stopped us (in `separate`) counts as being stuck.
         const progress = before.dist(m.from);
         m.from = before;
         if (m.i >= m.len) {
@@ -259,7 +251,6 @@ pub fn system(g: *Game) void {
         } else if (progress < r.get(.stats).ms * dt * 0.25) {
             m.stuck += dt;
             if (m.stuck > 0.5) {
-                // Force a full re-plan on the next moveTo.
                 m.stuck = 0;
                 m.len = 0;
                 m.detour_n = 0;
@@ -270,8 +261,6 @@ pub fn system(g: *Game) void {
     clampArenaHeroes(g);
 }
 
-/// Undo overlaps without anyone being moved by someone else: a walker heading into a body steps back out of it
-/// (both halfway when they walk into each other); standing units, and walkers heading away, stay put.
 fn separate(g: *Game, b: *Bodies) void {
     b.refresh();
     const V = @Vector(8, f32);
@@ -307,7 +296,6 @@ fn separate(g: *Game, b: *Bodies) void {
                     b.x[j] = b.pos[j].p.x;
                     b.y[j] = b.pos[j].p.y;
                 }
-                // `i` may have moved: screen the rest of this group again.
                 const rest = overlaps(V, b.x[i], b.y[i], b.r[i], b.x[j0..][0..8], b.y[j0..][0..8], b.r[j0..][0..8]);
                 bits = rest & ~((@as(u8, 2) << @intCast(k)) -% 1);
             }
@@ -315,7 +303,6 @@ fn separate(g: *Game, b: *Bodies) void {
     }
 }
 
-/// Lanes of the group whose box touches body `i`'s: a superset of the overlaps (the pair loop tests each exactly).
 inline fn overlaps(comptime V: type, x: f32, y: f32, r: f32, gx: *const [8]f32, gy: *const [8]f32, gr: *const [8]f32) u8 {
     const dx = @as(V, gx.*) - @as(V, @splat(x));
     const dy = @as(V, gy.*) - @as(V, @splat(y));

@@ -1,4 +1,3 @@
-//! Shared manifold quad-strip, tube, and ribbon builders emitting Game-space `BakeVertex` triangles.
 const std = @import("std");
 const math = @import("ui_kit").math;
 const hs = @import("hero_spec.zig");
@@ -75,7 +74,7 @@ pub fn makeVertex(p: Vec3, n: Vec3, st: PartStyle, b0: GameBone, w0: f32, b1: Ga
     const w0_u = u8f(w0);
     return .{
         .p = .{ p.x, p.y, p.z },
-        .n = .{ nn.x, nn.y, nn.z },
+        .n = hs.packNormal(nn.x, nn.y, nn.z),
         .color = colorBytes(st.col, st.emissive),
         .mat = .{ u8f(st.metal), u8f(st.rough), u8f(st.ao), u8f(st.edge) },
         .bones = .{ @intFromEnum(b0), @intFromEnum(b1), st.mat_id, st.fam_id },
@@ -83,17 +82,15 @@ pub fn makeVertex(p: Vec3, n: Vec3, st: PartStyle, b0: GameBone, w0: f32, b1: Ga
     };
 }
 
-/// Emits a closed-ring lofted tube along `rings` (each ring is center + radii + normal bias + bone blend).
 pub const RingSpec = struct {
     center: Vec3,
-    rx: f32, // Game +X (front/back)
-    rz: f32, // Game +Z (right/left)
-    tilt_z: f32 = 0.0, // pitch in XY plane
+    rx: f32,
+    rz: f32,
+    tilt_z: f32 = 0.0,
     st: PartStyle,
     b0: GameBone,
     w0: f32 = 1.0,
     b1: GameBone = .hips,
-    /// Optional asymmetry along theta (cos = +X front, sin = +Z right).
     flare_front: f32 = 0.0,
     flare_back: f32 = 0.0,
 };
@@ -154,7 +151,6 @@ pub fn addLoftedTube(out: *BakeMesh, rings: []const RingSpec, segs: usize, cap_t
     }
 }
 
-/// Emits a solid extruded curved plate/ribbon (with front + back thickness so it never shows backface holes).
 pub const RibbonNode = struct {
     p: Vec3,
     right: Vec3,
@@ -169,7 +165,6 @@ pub const RibbonNode = struct {
 pub fn addThickRibbon(out: *BakeMesh, nodes: []const RibbonNode) !void {
     if (nodes.len < 2) return;
     const base_v: u32 = @intCast(out.verts.items.len);
-    // 4 verts per node: front-left, front-right, back-right, back-left
     for (nodes, 0..) |nd, i| {
         const tang = if (i + 1 < nodes.len)
             nodes[i + 1].p.sub(nd.p).norm()
@@ -196,13 +191,11 @@ pub fn addThickRibbon(out: *BakeMesh, nodes: []const RibbonNode) !void {
             try out.addQuad(a + s0, a + s1, b + s1, b + s0);
         }
     }
-    // End caps
     try out.addQuad(base_v + 0, base_v + 3, base_v + 2, base_v + 1);
     const e = base_v + @as(u32, @intCast(nodes.len - 1)) * 4;
     try out.addQuad(e + 0, e + 1, e + 2, e + 3);
 }
 
-/// Emits an oriented rounded box / slab in Game bind space.
 pub fn addBox(
     out: *BakeMesh,
     center: Vec3,
@@ -229,12 +222,12 @@ pub fn addBox(
             .add(az.mul(sg[2] * half[2]));
     }
     const faces = [6]struct { idx: [4]usize, n: Vec3 }{
-        .{ .idx = .{ 1, 2, 6, 5 }, .n = ax }, // +X
-        .{ .idx = .{ 4, 7, 3, 0 }, .n = ax.mul(-1) }, // -X
-        .{ .idx = .{ 3, 7, 6, 2 }, .n = ay }, // +Y
-        .{ .idx = .{ 0, 1, 5, 4 }, .n = ay.mul(-1) }, // -Y
-        .{ .idx = .{ 4, 5, 6, 7 }, .n = az }, // +Z
-        .{ .idx = .{ 0, 3, 2, 1 }, .n = az.mul(-1) }, // -Z
+        .{ .idx = .{ 1, 2, 6, 5 }, .n = ax },
+        .{ .idx = .{ 4, 7, 3, 0 }, .n = ax.mul(-1) },
+        .{ .idx = .{ 3, 7, 6, 2 }, .n = ay },
+        .{ .idx = .{ 0, 1, 5, 4 }, .n = ay.mul(-1) },
+        .{ .idx = .{ 4, 5, 6, 7 }, .n = az },
+        .{ .idx = .{ 0, 3, 2, 1 }, .n = az.mul(-1) },
     };
     for (faces) |f| {
         const base_v: u32 = @intCast(out.verts.items.len);
@@ -245,12 +238,11 @@ pub fn addBox(
     }
 }
 
-/// Emits a tapered polygonal prism / blade / horn along a spine of points.
 pub fn addOctPrism(
     out: *BakeMesh,
     p0: Vec3,
     p1: Vec3,
-    r0: [2]f32, // (front/back X, side Z)
+    r0: [2]f32,
     r1: [2]f32,
     segs: usize,
     st: PartStyle,
@@ -263,7 +255,6 @@ pub fn addOctPrism(
     try addLoftedTube(out, &rings, segs, true, true);
 }
 
-/// Emits a tapered polygonal prism oriented along an arbitrary axis `p0 -> p1`.
 pub fn addOrientedPrism(
     out: *BakeMesh,
     p0: Vec3,
@@ -305,7 +296,6 @@ pub fn addOrientedPrism(
         const sn: u32 = @intCast((si + 1) % segs);
         try out.addQuad(base_v + s0, base_v + sn, base_v + stride + sn, base_v + stride + s0);
     }
-    // Crisp flat-normal end caps
     const c0 = try out.addVert(makeVertex(p0, axis.mul(-1), st, b, 1.0, b));
     const cap0_base: u32 = @intCast(out.verts.items.len);
     for (0..segs) |si| {
@@ -332,7 +322,6 @@ pub fn addOrientedPrism(
     }
 }
 
-/// Two-sided ribbon with crisp split materials for outer (`+n`) and inner (`-n`) surfaces (zero color bleed).
 pub const TwoFaceNode = struct {
     p: Vec3,
     right: Vec3,
@@ -344,13 +333,11 @@ pub const TwoFaceNode = struct {
     b0: GameBone,
     w0: f32 = 1.0,
     b1: GameBone = .chest,
-    /// Optional center outward arch (+n) for curved flowing mantles.
     arch: f32 = 0.0,
 };
 
 pub fn addTwoFaceRibbon(out: *BakeMesh, nodes: []const TwoFaceNode) !void {
     if (nodes.len < 2) return;
-    // 3 columns across width (left, mid, right) so arched cloaks read smoothly without flat creases.
     const cols: usize = 3;
     const base_f: u32 = @intCast(out.verts.items.len);
     for (nodes, 0..) |nd, i| {
@@ -406,10 +393,9 @@ pub fn addTwoFaceRibbon(out: *BakeMesh, nodes: []const TwoFaceNode) !void {
         }
         const e0 = base_e + @as(u32, @intCast(i)) * 4;
         const e1 = e0 + 4;
-        try out.addQuad(e0 + 0, e0 + 1, e1 + 1, e1 + 0); // left rim (-r)
-        try out.addQuad(e0 + 2, e1 + 2, e1 + 3, e0 + 3); // right rim (+r)
+        try out.addQuad(e0 + 0, e0 + 1, e1 + 1, e1 + 0);
+        try out.addQuad(e0 + 2, e1 + 2, e1 + 3, e0 + 3);
     }
-    // Bottom edge strip closing the hem cleanly
     const last: u32 = @intCast(nodes.len - 1);
     const fl_b = base_f + last * c32;
     const bl_b = base_b + last * c32;
@@ -419,7 +405,6 @@ pub fn addTwoFaceRibbon(out: *BakeMesh, nodes: []const TwoFaceNode) !void {
     }
 }
 
-/// Emits a sharp 4-faceted 3D diamond crystal protruding along `+out_n`.
 pub fn addFacetedGem(
     out: *BakeMesh,
     center: Vec3,
@@ -453,7 +438,6 @@ pub fn addFacetedGem(
     }
 }
 
-/// Emits a double-beveled elongated diamond shield monolith with bronze outer border, dark inner facets, and glowing amber diamond core.
 pub fn addDiamondShield(
     out: *BakeMesh,
     center: Vec3,
@@ -479,7 +463,6 @@ pub fn addDiamondShield(
     };
     const inner_k: f32 = 0.72;
     const frame_t = half_t * 0.55;
-    // Outer beveled bronze perimeter frame (front + back bevels meeting at sharp diamond edge)
     for ([2]f32{ 1.0, -1.0 }) |side| {
         const sn = n.mul(side);
         for (0..4) |i| {
@@ -495,7 +478,6 @@ pub fn addDiamondShield(
             const v3 = try out.addVert(makeVertex(in0, fnrm, st_frame, b, 1.0, b));
             if (side > 0) try out.addQuad(v0, v1, v2, v3) else try out.addQuad(v0, v3, v2, v1);
 
-            // Inner dark obsidian diamond sloping smoothly to raised center ridge
             const apex = center.add(sn.mul(half_t));
             const bnrm = if (side > 0) in0.sub(apex).cross(in1.sub(apex)).norm() else in1.sub(apex).cross(in0.sub(apex)).norm();
             const bv0 = try out.addVert(makeVertex(apex, bnrm, st_body, b, 1.0, b));
@@ -503,7 +485,6 @@ pub fn addDiamondShield(
             const bv2 = try out.addVert(makeVertex(in1, bnrm, st_body, b, 1.0, b));
             if (side > 0) try out.addTri(bv0, bv1, bv2) else try out.addTri(bv0, bv2, bv1);
         }
-        // Faceted glowing amber diamond core protruding cleanly on both sides
         try addFacetedGem(out, center.add(sn.mul(half_t * 0.72)), sn, u, half_w * 0.34, half_h * 0.32, half_t * 0.85, st_core, b);
     }
 }

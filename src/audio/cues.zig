@@ -1,69 +1,215 @@
-//! Every sound in the game: which recorded clips it is cut from, how they are edited, and how it plays.
-//! Clips are CC0 recordings (clips/CREDITS.md); nothing here is synthesised. Rules: docs/art.md#声音.
-
 const hero_cues = @import("hero_cues.zig");
 
-pub const Cue = enum(u8) {
-    // interface & pings
+pub const Cue = enum(u16) {
     ui_hover, ui_click, ui_deny, shop_open, shop_close, buy, sell, learn, gold, potion,
     ping_omw, ping_danger, ping_missing, ping_assist,
-    // match & announcer, not placed in the world
     match_start, level_up, kill_mine, kill_ours, kill_theirs, died, tower_ours, tower_theirs, win, lose, tower_warn, heartbeat,
     first_blood, multi_kill, boss_spawn, boss_slain,
-    // world
     step, step_water, blink, recall, recall_done, respawn, minion_hit, minion_die, ranged_shot, siege_shot, siege_hit, tower_shot, tower_hit, tower_fall, core_fall,
-    hero_die, swing, swing_blade, swing_heavy, swing_fist, hit, hit_blade, hit_fire, hit_thunder, crit, stone_hit, skill_hit, struck, cancel, ward_place,
-    // 磐
-    q_cast, q_hit, w_cast, w_hit, e_cast, e_dash, e_hit, r_cast, r_burst, r_return,
-    // 10 other heroes (hero_cues.zig)
-    ash_q, ash_w, ash_e, ash_r,
-    pyre_q, pyre_w, pyre_e, pyre_r,
-    shard_q, shard_w, shard_e, shard_r,
-    glint_q, glint_w, glint_e, glint_r,
-    plume_q, plume_w, plume_e, plume_r,
-    cord_q, cord_w, cord_e, cord_r,
-    grit_q, grit_w, grit_e, grit_r,
-    soot_q, soot_w, soot_e, soot_r,
-    storm_q, storm_w, storm_e, storm_r,
-    brawl_q, brawl_w, brawl_e, brawl_r,
-    // beds & music
+    hero_die,
+    swing, swing_blade, swing_heavy, swing_fist, swing_bow, swing_gun, swing_magic, swing_claw, swing_chime,
+    hit, hit_blade, hit_fire, hit_thunder, hit_arrow, hit_gun, hit_magic, hit_claw, hit_chime,
+    crit, stone_hit, skill_hit, struck, cancel, ward_place,
+    proj_block, proj_intercept, proj_reflect, form_swap,
     night, river, kiln_bed, forest_bed, music_bed,
+    q_cast, q_hit, w_cast, w_hit, e_cast, e_dash, e_hit, r_cast, r_burst, r_return,
+    ash_q, ash_w, ash_e, ash_r,
+    aatrox_q, aatrox_w, aatrox_e, aatrox_r,
+    riven_q, riven_w, riven_e, riven_r,
+    fiora_q, fiora_w, fiora_e, fiora_r,
+    irelia_q, irelia_w, irelia_e, irelia_r,
+    camille_q, camille_w, camille_e, camille_r,
+    darius_q, darius_w, darius_e, darius_r,
+    mordekaiser_q, mordekaiser_w, mordekaiser_e, mordekaiser_r,
+    volibear_q, volibear_w, volibear_e, volibear_r,
+    sett_q, sett_w, sett_e, sett_r,
+    ahri_q, ahri_w, ahri_e, ahri_r,
+    yasuo_q, yasuo_w, yasuo_e, yasuo_r,
+    mel_q, mel_w, mel_e, mel_r,
+    sylas_q, sylas_w, sylas_e, sylas_r,
+    viego_q, viego_w, viego_e, viego_r,
+    jayce_q, jayce_w, jayce_e, jayce_r,
+    elise_q, elise_w, elise_e, elise_r,
+    nidalee_q, nidalee_w, nidalee_e, nidalee_r,
+    gnar_q, gnar_w, gnar_e, gnar_r,
+    hwei_q, hwei_w, hwei_e, hwei_r,
+    aphelios_q, aphelios_w, aphelios_e, aphelios_r,
+    zed_q, zed_w, zed_e, zed_r,
+    orianna_q, orianna_w, orianna_e, orianna_r,
+    gangplank_q, gangplank_w, gangplank_e, gangplank_r,
+    braum_q, braum_w, braum_e, braum_r,
+    samira_q, samira_w, samira_e, samira_r,
+    ashe_q, ashe_w, ashe_e, ashe_r,
+    caitlyn_q, caitlyn_w, caitlyn_e, caitlyn_r,
+    corki_q, corki_w, corki_e, corki_r,
+    draven_q, draven_w, draven_e, draven_r,
+    ezreal_q, ezreal_w, ezreal_e, ezreal_r,
+    graves_q, graves_w, graves_e, graves_r,
+    jhin_q, jhin_w, jhin_e, jhin_r,
+    jinx_q, jinx_w, jinx_e, jinx_r,
+    kaisa_q, kaisa_w, kaisa_e, kaisa_r,
+    kalista_q, kalista_w, kalista_e, kalista_r,
+    lucian_q, lucian_w, lucian_e, lucian_r,
+    missfortune_q, missfortune_w, missfortune_e, missfortune_r,
+    nilah_q, nilah_w, nilah_e, nilah_r,
+    quinn_q, quinn_w, quinn_e, quinn_r,
+    sivir_q, sivir_w, sivir_e, sivir_r,
+    smolder_q, smolder_w, smolder_e, smolder_r,
+    tristana_q, tristana_w, tristana_e, tristana_r,
+    twitch_q, twitch_w, twitch_e, twitch_r,
+    varus_q, varus_w, varus_e, varus_r,
+    vayne_q, vayne_w, vayne_e, vayne_r,
+    xayah_q, xayah_w, xayah_e, xayah_r,
+    zeri_q, zeri_w, zeri_e, zeri_r,
+    akali_q, akali_w, akali_e, akali_r,
+    akshan_q, akshan_w, akshan_e, akshan_r,
+    diana_q, diana_w, diana_e, diana_r,
+    ekko_q, ekko_w, ekko_e, ekko_r,
+    evelynn_q, evelynn_w, evelynn_e, evelynn_r,
+    fizz_q, fizz_w, fizz_e, fizz_r,
+    katarina_q, katarina_w, katarina_e, katarina_r,
+    khazix_q, khazix_w, khazix_e, khazix_r,
+    leblanc_q, leblanc_w, leblanc_e, leblanc_r,
+    naafiri_q, naafiri_w, naafiri_e, naafiri_r,
+    pyke_q, pyke_w, pyke_e, pyke_r,
+    qiyana_q, qiyana_w, qiyana_e, qiyana_r,
+    rengar_q, rengar_w, rengar_e, rengar_r,
+    shaco_q, shaco_w, shaco_e, shaco_r,
+    talon_q, talon_w, talon_e, talon_r,
+    yone_q, yone_w, yone_e, yone_r,
+    anivia_q, anivia_w, anivia_e, anivia_r,
+    annie_q, annie_w, annie_e, annie_r,
+    aurora_q, aurora_w, aurora_e, aurora_r,
+    brand_q, brand_w, brand_e, brand_r,
+    cassiopeia_q, cassiopeia_w, cassiopeia_e, cassiopeia_r,
+    heimerdinger_q, heimerdinger_w, heimerdinger_e, heimerdinger_r,
+    kennen_q, kennen_w, kennen_e, kennen_r,
+    lissandra_q, lissandra_w, lissandra_e, lissandra_r,
+    lux_q, lux_w, lux_e, lux_r,
+    malzahar_q, malzahar_w, malzahar_e, malzahar_r,
+    neeko_q, neeko_w, neeko_e, neeko_r,
+    ryze_q, ryze_w, ryze_e, ryze_r,
+    syndra_q, syndra_w, syndra_e, syndra_r,
+    taliyah_q, taliyah_w, taliyah_e, taliyah_r,
+    teemo_q, teemo_w, teemo_e, teemo_r,
+    twisted_fate_q, twisted_fate_w, twisted_fate_e, twisted_fate_r,
+    veigar_q, veigar_w, veigar_e, veigar_r,
+    velkoz_q, velkoz_w, velkoz_e, velkoz_r,
+    vex_q, vex_w, vex_e, vex_r,
+    viktor_q, viktor_w, viktor_e, viktor_r,
+    vladimir_q, vladimir_w, vladimir_e, vladimir_r,
+    xerath_q, xerath_w, xerath_e, xerath_r,
+    ziggs_q, ziggs_w, ziggs_e, ziggs_r,
+    zoe_q, zoe_w, zoe_e, zoe_r,
+    zyra_q, zyra_w, zyra_e, zyra_r,
+    swain_q, swain_w, swain_e, swain_r,
+    rumble_q, rumble_w, rumble_e, rumble_r,
+    fiddlesticks_q, fiddlesticks_w, fiddlesticks_e, fiddlesticks_r,
+    ivern_q, ivern_w, ivern_e, ivern_r,
+    bard_q, bard_w, bard_e, bard_r,
+    alistar_q, alistar_w, alistar_e, alistar_r,
+    blitzcrank_q, blitzcrank_w, blitzcrank_e, blitzcrank_r,
+    janna_q, janna_w, janna_e, janna_r,
+    karma_q, karma_w, karma_e, karma_r,
+    leona_q, leona_w, leona_e, leona_r,
+    lulu_q, lulu_w, lulu_e, lulu_r,
+    milio_q, milio_w, milio_e, milio_r,
+    morgana_q, morgana_w, morgana_e, morgana_r,
+    nami_q, nami_w, nami_e, nami_r,
+    nautilus_q, nautilus_w, nautilus_e, nautilus_r,
+    rakan_q, rakan_w, rakan_e, rakan_r,
+    rell_q, rell_w, rell_e, rell_r,
+    renata_q, renata_w, renata_e, renata_r,
+    senna_q, senna_w, senna_e, senna_r,
+    seraphine_q, seraphine_w, seraphine_e, seraphine_r,
+    sona_q, sona_w, sona_e, sona_r,
+    soraka_q, soraka_w, soraka_e, soraka_r,
+    tahm_kench_q, tahm_kench_w, tahm_kench_e, tahm_kench_r,
+    taric_q, taric_w, taric_e, taric_r,
+    thresh_q, thresh_w, thresh_e, thresh_r,
+    yuumi_q, yuumi_w, yuumi_e, yuumi_r,
+    zilean_q, zilean_w, zilean_e, zilean_r,
+    amumu_q, amumu_w, amumu_e, amumu_r,
+    galio_q, galio_w, galio_e, galio_r,
+    maokai_q, maokai_w, maokai_e, maokai_r,
+    nunu_q, nunu_w, nunu_e, nunu_r,
+    ornn_q, ornn_w, ornn_e, ornn_r,
+    rammus_q, rammus_w, rammus_e, rammus_r,
+    sejuani_q, sejuani_w, sejuani_e, sejuani_r,
+    shen_q, shen_w, shen_e, shen_r,
+    sion_q, sion_w, sion_e, sion_r,
+    skarner_q, skarner_w, skarner_e, skarner_r,
+    zac_q, zac_w, zac_e, zac_r,
+    drmundo_q, drmundo_w, drmundo_e, drmundo_r,
+    garen_q, garen_w, garen_e, garen_r,
+    gragas_q, gragas_w, gragas_e, gragas_r,
+    gwen_q, gwen_w, gwen_e, gwen_r,
+    illaoi_q, illaoi_w, illaoi_e, illaoi_r,
+    jarvan_q, jarvan_w, jarvan_e, jarvan_r,
+    jax_q, jax_w, jax_e, jax_r,
+    kayle_q, kayle_w, kayle_e, kayle_r,
+    kled_q, kled_w, kled_e, kled_r,
+    nasus_q, nasus_w, nasus_e, nasus_r,
+    olaf_q, olaf_w, olaf_e, olaf_r,
+    pantheon_q, pantheon_w, pantheon_e, pantheon_r,
+    renekton_q, renekton_w, renekton_e, renekton_r,
+    singed_q, singed_w, singed_e, singed_r,
+    trundle_q, trundle_w, trundle_e, trundle_r,
+    tryndamere_q, tryndamere_w, tryndamere_e, tryndamere_r,
+    belveth_q, belveth_w, belveth_e, belveth_r,
+    briar_q, briar_w, briar_e, briar_r,
+    hecarim_q, hecarim_w, hecarim_e, hecarim_r,
+    kayn_q, kayn_w, kayn_e, kayn_r,
+    kindred_q, kindred_w, kindred_e, kindred_r,
+    leesin_q, leesin_w, leesin_e, leesin_r,
+    masteryi_q, masteryi_w, masteryi_e, masteryi_r,
+    nocturne_q, nocturne_w, nocturne_e, nocturne_r,
+    reksai_q, reksai_w, reksai_e, reksai_r,
+    shyvana_q, shyvana_w, shyvana_e, shyvana_r,
+    udyr_q, udyr_w, udyr_e, udyr_r,
+    urgot_q, urgot_w, urgot_e, urgot_r,
+    vi_q, vi_w, vi_e, vi_r,
+    warwick_q, warwick_w, warwick_e, warwick_r,
+    wukong_q, wukong_w, wukong_e, wukong_r,
+    yorick_q, yorick_w, yorick_e, yorick_r,
 };
 
-/// One clip laid into a take. Seconds count from the clip's own onset and are measured after the pitch change.
+pub const hero_cue_base: u16 = @intFromEnum(Cue.ash_q);
+pub const warden_cue_base: u16 = @intFromEnum(Cue.q_cast);
+
 pub const Layer = struct {
     clip: []const u8,
     at: f32 = 0,
     from: f32 = 0,
     len: f32 = 30,
-    rate: f32 = 1, // tape speed: pitch and length together
-    db: f32 = 0, // relative to other layers; every clip is first brought to one loudness
-    hp: f32 = 0, // high-pass, Hz
-    lp: f32 = 0, // low-pass, Hz
+    rate: f32 = 1,
+    rate_end: f32 = 0,
+    db: f32 = 0,
+    hp: f32 = 0,
+    lp: f32 = 0,
     in: f32 = 0.001,
     out: f32 = 0.03,
-    rev: bool = false, // backwards, for breaths in
+    rev: bool = false,
 };
 
 pub const Bus = enum(u8) { ui, world, bed, music, announce };
 
 pub const Sound = struct {
     takes: []const []const Layer,
-    level: f32, // loudest 50 ms, dBFS
-    room: f32 = 0, // share of open-air tail
-    drive: f32 = 0, // saturation, glues layers and adds weight
-    loop: f32 = 0, // seconds of crossfade; 0 = one-shot
+    level: f32,
+    room: f32 = 0,
+    drive: f32 = 0,
+    loop: f32 = 0,
     bus: Bus = .world,
-    far: f32 = 2000, // units until silent
-    jitter: f32 = 0.06, // pitch spread per play
-    gap: f32 = 0.04, // seconds before it may play again
-    max: u8 = 4, // voices at once
+    far: f32 = 2000,
+    jitter: f32 = 0.06,
+    gap: f32 = 0.04,
+    max: u8 = 4,
 };
 
 fn ui(level: f32, takes: []const []const Layer) Sound {
     return .{ .takes = takes, .level = level, .bus = .ui, .jitter = 0.02, .max = 2 };
 }
-/// Placed nowhere, heard everywhere, rare.
 fn news(level: f32, room: f32, takes: []const []const Layer) Sound {
     return .{ .takes = takes, .level = level, .room = room, .bus = .announce, .jitter = 0, .gap = 0.5, .max = 2 };
 }
@@ -75,14 +221,13 @@ pub fn sound(c: Cue) *const Sound {
     return &table[@intFromEnum(c)];
 }
 const table = blk: {
-    @setEvalBranchQuota(120000);
+    @setEvalBranchQuota(2_000_000);
     var t: [count]Sound = undefined;
     for (&t, 0..) |*s, i| s.* = def(@enumFromInt(i));
     break :blk t;
 };
 fn def(c: Cue) Sound {
     return switch (c) {
-        // Old timber under a light hand.
         .ui_hover => ui(-40, &.{&.{.{ .clip = "rpg_wood_02", .rate = 1.35, .lp = 5000, .out = 0.02 }}}),
         .ui_click => ui(-30, &.{&.{ .{ .clip = "mw_wood_hit_07", .rate = 1.1 }, .{ .clip = "rpg_item_wood_02", .rate = 1.2, .db = -8 } }}),
         .ui_deny => ui(-29, &.{&.{ .{ .clip = "mw_wood_hit_09", .rate = 1.1 }, .{ .clip = "mw_wood_hit_09", .rate = 0.92, .at = 0.1, .db = -3 } }}),
@@ -99,7 +244,6 @@ fn def(c: Cue) Sound {
         .ping_assist => ui(-21, &.{&.{ .{ .clip = "p1_gong_01", .rate = 1.4 }, .{ .clip = "p1_bell_02", .rate = 1.35, .at = 0.09, .db = -3 } }}),
         .ward_place => .{ .takes = &.{&.{ .{ .clip = "mw_wood_hit_07", .rate = 1.15 }, .{ .clip = "p1_glass_02", .rate = 1.25, .at = 0.04, .db = -4 } }}, .level = -24, .room = 0.18, .far = 1800, .max = 3 },
 
-        // Struck bronze carries the news; its pitch tells good from bad.
         .match_start => news(-20, 0.3, &.{&.{ .{ .clip = "p1_gong_02", .rate = 0.55 }, .{ .clip = "p1_gong_01", .rate = 0.5, .at = 0.03, .db = -6, .lp = 2500 } }}),
         .first_blood => news(-16, 0.34, &.{&.{ .{ .clip = "p1_gong_01", .rate = 0.65 }, .{ .clip = "p1_gong_01", .rate = 0.98, .at = 0.14 }, .{ .clip = "p1_gong_01", .rate = 1.3, .at = 0.28 }, .{ .clip = "bfh1_hit_02", .rate = 0.65, .db = -2 } }}),
         .multi_kill => news(-16, 0.32, &.{&.{ .{ .clip = "p1_bell_02", .rate = 0.9 }, .{ .clip = "p1_bell_02", .rate = 1.2, .at = 0.1 }, .{ .clip = "p1_gong_01", .rate = 1.15, .at = 0.18, .db = -1 } }}),
@@ -117,7 +261,6 @@ fn def(c: Cue) Sound {
         .tower_warn => news(-24, 0.1, &.{&.{ .{ .clip = "p1_bell_02", .rate = 0.5, .lp = 4500 }, .{ .clip = "p1_bell_02", .rate = 0.5, .at = 0.16, .lp = 4500, .db = -2 } }}),
         .heartbeat => .{ .takes = &.{&.{ .{ .clip = "bfh1_wood_hit_02", .rate = 0.62, .lp = 220 }, .{ .clip = "bfh1_wood_hit_02", .rate = 0.55, .at = 0.27, .lp = 180, .db = -4 }, .{ .clip = "bfh1_wood_hit_02", .rate = 0.5, .at = 0.95, .len = 0.2, .db = -60 } }}, .level = -25, .loop = 0.02, .bus = .ui, .jitter = 0 },
 
-        // World. Fired clay is dry and mid-heavy: cut the glassy top, keep the crack.
         .step => .{ .takes = &.{ step("mw_wood_hit_09", "rpg_stones_04", 0.86), step("sfx100v2_footstep_wood_01", "sfx100v2_stones_02", 0.8), step("mw_wood_hit_09", "rpg_item_stone_04", 0.78), step("sfx100v2_footstep_wood_02", "rpg_stones_04", 0.74) }, .level = -35, .far = 1400, .max = 3 },
         .step_water => .{ .takes = &.{ &.{.{ .clip = "sfx100v2_footstep_wet_01", .rate = 0.8 }}, &.{.{ .clip = "sfx100v2_footstep_wet_02", .rate = 0.85 }}, &.{.{ .clip = "sfx100v2_footstep_wet_03", .rate = 0.8 }} }, .level = -34, .far = 1400, .max = 3 },
         .blink => .{ .takes = &.{&.{ .{ .clip = "sfx100v2_air_02", .rate = 1.1, .rev = true, .len = 0.25, .db = -3, .hp = 400 }, .{ .clip = "p1_glass_02", .at = 0.1, .rate = 0.8 }, .{ .clip = "sfx100v2_hit_02", .at = 0.1, .rate = 0.8, .db = -4 } }}, .level = -20, .room = 0.2, .far = 2200 },
@@ -141,11 +284,9 @@ fn def(c: Cue) Sound {
         .crit => .{ .takes = &.{ &.{ .{ .clip = "bfh1_hit_02", .rate = 0.85 }, .{ .clip = "bfh1_hit_06", .rate = 0.65 }, .{ .clip = "bfh1_rock_breaking_03", .rate = 0.75, .db = -3 }, .{ .clip = "p1_dishes_04", .rate = 0.75, .db = -6 } }, &.{ .{ .clip = "bfh1_hit_02", .rate = 0.8 }, .{ .clip = "bfh1_hit_08", .rate = 0.65 }, .{ .clip = "bfh1_breaking_01", .rate = 0.85, .db = -4, .len = 0.5 }, .{ .clip = "p1_dishes_04", .rate = 0.68, .db = -6 } } }, .level = -19, .room = 0.14, .drive = 0.35, .far = 2000 },
         .stone_hit => .{ .takes = &.{ &.{ .{ .clip = "bfh1_rock_falling_02", .rate = 0.75 }, .{ .clip = "mw_wood_hit_08", .rate = 0.7, .db = -3 } }, &.{ .{ .clip = "bfh1_hit_01", .rate = 0.75 }, .{ .clip = "bfh1_rock_hit_01", .rate = 0.7, .db = -2 }, .{ .clip = "mw_wood_hit_08", .rate = 0.62, .db = -3 } } }, .level = -26, .room = 0.1, .drive = 0.2, .gap = 0.07 },
         .skill_hit => .{ .takes = &.{ &.{ .{ .clip = "bfh1_breaking_02", .rate = 0.8 }, .{ .clip = "bfh1_hit_08", .rate = 0.75, .db = -2 } }, &.{ .{ .clip = "bfh1_breaking_03", .rate = 0.85 }, .{ .clip = "bfh1_hit_06", .rate = 0.75, .db = -2 } } }, .level = -25, .gap = 0.06, .max = 3 },
-        // Under the attacker's blow: the shell taking it.
         .struck => ui(-28, &.{ &.{ .{ .clip = "p1_pot_01", .rate = 0.8 }, .{ .clip = "p1_dishes_01", .rate = 0.7, .from = 0.2, .len = 0.2, .db = -9, .lp = 5000 } }, &.{ .{ .clip = "p1_pot_01", .rate = 0.7 }, .{ .clip = "p1_dishes_04", .rate = 0.65, .len = 0.2, .db = -9, .lp = 5000 } } }),
         .cancel => .{ .takes = &.{&.{ .{ .clip = "rpg_spell_fire_07", .rate = 1.1, .len = 0.3, .out = 0.2, .lp = 2500 }, .{ .clip = "rpg_item_stone_03", .rate = 0.8, .from = 0.1, .db = -6 } }}, .level = -27 },
 
-        // 磐: gather 55%, strike, cool. The windups end exactly on their hits (data.zig windup).
         .q_cast => .{ .takes = &.{&.{ .{ .clip = "rpg_stones_03", .rate = 1.3, .rev = true, .len = 0.34, .in = 0.2, .lp = 4500 }, .{ .clip = "mw_wood_cracking_02", .rate = 0.6, .db = -5, .len = 0.3 } }}, .level = -28, .max = 3 },
         .q_hit => big(-17, &.{ &.{ .{ .clip = "bfh1_hit_02", .rate = 0.75 }, .{ .clip = "bfh1_rock_breaking_01", .rate = 0.8 }, .{ .clip = "p1_dishes_04", .rate = 0.7, .at = 0.02, .db = -5 }, .{ .clip = "bfh1_rock_falling_01", .rate = 0.8, .at = 0.06, .db = -5 } }, &.{ .{ .clip = "bfh1_hit_02", .rate = 0.7 }, .{ .clip = "bfh1_rock_breaking_01", .rate = 0.74 }, .{ .clip = "p1_dishes_03", .rate = 0.75, .at = 0.02, .db = -6, .len = 0.4 }, .{ .clip = "bfh1_rock_falling_03", .rate = 0.85, .at = 0.06, .db = -6 } } }),
         .w_cast => .{ .takes = &.{&.{ .{ .clip = "p1_dishes_02", .rate = 0.9, .rev = true, .len = 0.24, .in = 0.12 }, .{ .clip = "rpg_item_stone_01", .rate = 1.2, .len = 0.24, .db = -3 } }}, .level = -28, .max = 3 },
@@ -173,18 +314,24 @@ fn def(c: Cue) Sound {
     };
 }
 
-/// A heavy clay foot: body and grit.
 fn step(comptime body: []const u8, comptime grit: []const u8, comptime k: f32) []const Layer {
     return &.{ .{ .clip = body, .rate = k, .lp = 700, .len = 0.16 }, .{ .clip = grit, .rate = k + 0.1, .db = -9, .lp = 4500, .len = 0.12 } };
 }
-/// Hammer into fired clay: weight, crack, chip.
 fn blow(comptime body: []const u8, comptime crack: []const u8, comptime k: f32) []const Layer {
     return &.{ .{ .clip = body, .rate = k }, .{ .clip = crack, .rate = k, .db = -2, .lp = 7000 }, .{ .clip = "mw_wood_hit_09", .rate = k, .db = -1 }, .{ .clip = "p1_dishes_04", .rate = k, .len = 0.14, .db = -11, .lp = 5500 } };
 }
 
-/// sounds.bin: `count` headers, then i16 mono samples.
 pub const rate = 44100;
 pub const count = @typeInfo(Cue).@"enum".field_names.len;
 pub const max_takes = 4;
-pub const Take = extern struct { first: u32, len: u32 };
+pub const magic = [4]u8{ 'M', 'S', 'X', '2' };
+pub const FileHeader = extern struct {
+    magic: [4]u8 = magic,
+    cue_count: u32 = count,
+};
+pub const Take = extern struct {
+    first: u32,
+    len: u32,
+    scale: f32,
+};
 pub const Header = extern struct { takes: [max_takes]Take, n: u32 };

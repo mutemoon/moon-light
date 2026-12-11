@@ -61,6 +61,7 @@
     .skills = .{
         // Q: Tentacle Smash (windup = 0.75) — line telegraph -> 3D hinged tentacle slam & linear seafoam wake (variant 1 = passive tentacle slam)
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .halo, .pt = .grip, .r = 1.05, .dur = 0.72, .col = .b, .pal2 = .sprout, .k = 1.24 },
                 .{ .what = .flash, .pt = .grip, .r = 0.85, .dur = 0.65, .col = .b, .pal2 = .sprout, .k = 1.20 },
@@ -81,6 +82,7 @@
         },
         // W: Harsh Lesson (windup = 0) — golden-green idol empowerment -> arcing leap slam & Vessel aura (slot 1)
         .{
+            .shape = .single,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 1.15, .dur = 0.28, .col = .b, .pal2 = .sprout, .k = 1.28 },
                 .{ .what = .halo, .pt = .grip, .r = 1.25, .dur = 0.30, .col = .b, .pal2 = .sprout, .k = 1.22 },
@@ -88,8 +90,7 @@
             },
             .release = .{},
             .area = .{
-                .{ .what = .shock, .pt = .ground, .r = 1.45, .dur = 0.22, .col = .b, .pal2 = .sprout, .k = 1.18, .a = 0.80, .shake = 0.22 },
-                .{ .what = .shell, .shell_kind = .blade, .pt = .ground, .up = 0.85, .r = 1.25, .h = 0.40, .tilt = 0.45, .dur = 0.22, .tex = "kraken_wave", .mask = "depths_sludge", .distort = true, .col = .b, .col2 = .a, .pal2 = .sprout, .k = 1.18, .a = 0.84, .ink = true, .toon = true, .ramp = .strike },
+                .{ .what = .shell, .shell_kind = .blade, .pt = .ground, .up = 0.85, .r = 1.25, .h = 0.40, .tilt = 0.45, .dur = 0.22, .tex = "kraken_wave", .mask = "depths_sludge", .distort = true, .col = .b, .col2 = .a, .pal2 = .sprout, .k = 1.18, .a = 0.84, .ink = true, .toon = true, .ramp = .strike, .shake = 0.22 },
                 .{ .what = .stamp, .pt = .ground, .r = 1.05, .dur = 0.32, .tex = "tentacle_hit", .col = .b, .col2 = .a, .k = 1.04, .a = 0.55, .toon = true, .ramp = .mark },
                 .{ .what = .flecks, .at = 0.02, .pt = .ground, .up = 0.8, .count = 14, .speed = .{ 2.8, 6.0 }, .col = .b, .pal2 = .sprout, .k = 1.18 },
                 .{ .what = .light, .pt = .ground, .up = 0.8, .r = 3.8, .dur = 0.24, .col = .b, .k = 1.18 },
@@ -117,6 +118,7 @@
         },
         // E: Test of Spirit (windup = 0.25) — tethered spectral tendril -> grab & pull streak -> Spirit glyph (slot 2) & live tether
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.72, .dur = 0.24, .tex = "spirit_tether", .col = .a, .col2 = .c, .k = 1.14, .a = 0.86, .toon = true },
                 .{ .what = .halo, .pt = .grip, .r = 0.85, .dur = 0.24, .col = .a, .k = 1.14 },
@@ -147,7 +149,6 @@
                 .tether_src_pt = .grip,
             },
             .area = .{
-                .{ .what = .shock, .pt = .ground, .r = 1.30, .dur = 0.22, .col = .a, .col2 = .c, .k = 1.14, .a = 0.78 },
                 .{ .what = .sprite, .pt = .chest, .r = 1.15, .dur = 0.24, .tex = "tentacle_hit", .col = .a, .col2 = .c, .k = 1.14, .a = 0.84, .toon = true },
                 .{ .what = .beam_fx, .pt = .ground, .up = 0.85, .r = 0.28, .h = 0, .h_mul = 1.0, .dur = 0.20, .tex = "spirit_tether", .mask = "depths_sludge", .distort = true, .col = .a, .col2 = .c, .k = 1.14, .a = 0.78, .toon = true, .no_white_core = true, .ground_strip = false, .count = 0 },
                 .{ .what = .emit, .pk = .spark, .pt = .chest, .count = 10, .speed = .{ 2.2, 5.0 }, .s0 = 0.20, .s1 = 0.06, .tex = "tentacle_spray", .col = .a, .col2 = .c, .k = 1.12, .a = 0.80 },
@@ -196,6 +197,7 @@
         },
         // R: Leap of Faith (windup = 0.50) — airborne idol slam -> central energy pillar + shockwave + abyssal crater & radial tentacles
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 1.15, .dur = 0.46, .col = .b, .pal2 = .sprout, .k = 1.26 },
                 .{ .what = .halo, .pt = .grip, .r = 1.35, .dur = 0.48, .col = .b, .pal2 = .sprout, .k = 1.22 },

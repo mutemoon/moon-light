@@ -97,6 +97,7 @@
     .skills = .{
         // Q: 神经毒素 (v0: sleek crimson lance + rose burst) / 剧毒之蜇 (v1: spider leap + crimson fang bite + rose flash + green venom splash)
         .{
+            .shape = .line, .alt_shape = .single,
             .cast = .{
                 .{ .when_variant = 0, .what = .flash, .pt = .grip, .r = 0.44, .dur = 0.14, .col = .a, .pal = .crimson, .a = 0.80, .k = 1.20 },
                 .{ .when_variant = 1, .what = .flash, .pt = .ground, .up = 0.48, .r = 0.36, .dur = 0.10, .col = .b, .pal = .dark_red, .a = 0.74, .k = 1.15 },
@@ -105,7 +106,6 @@
             .proj = .{ .tex = "neuro_bolt", .mask = "silk_mask", .shell_kind = .beam, .r = 0.18, .h = 1.05, .spin = 3.2, .ink = true, .toon = true, .distort = true, .col = .a, .col2 = .b, .pal = .crimson, .pal2 = .dark_red, .k = 1.40, .a = 0.96, .trail_strip = false, .curve_trail = true, .trail_w = 0.22, .trail_l = 2.2, .trail_col = .a, .trail_pal = .crimson, .trail_col2 = .b, .trail_pal2 = .dark_red, .emit_pk = .spark, .emit_tex = "silk_sparks", .emit_size = 0.11 },
             .area = .{
                 .{ .when_variant = 1, .what = .flash, .pt = .ground, .up = 1.05, .r = 1.05, .dur = 0.18, .col = .b, .pal = .dark_red, .k = 1.65 },
-                .{ .when_variant = 1, .what = .shock, .pt = .ground, .r = 1.45, .dur = 0.22, .col = .a, .pal = .venom, .k = 1.25, .a = 0.72 },
                 .{ .when_variant = 1, .what = .sprite, .pt = .ground, .up = 1.02, .r = 1.32, .dur = 0.28, .tex = "venom_fang", .col = .a, .col2 = .b, .pal = .crimson, .pal2 = .dark_red, .k = 1.40, .a = 0.96, .toon = true, .ramp = .strike, .shake = 0.14 },
                 .{ .when_variant = 1, .what = .sprite, .at = 0.01, .pt = .ground, .up = 1.18, .r = 1.24, .dur = 0.36, .tex = "venom_drop", .col = .a, .col2 = .b, .pal = .venom, .pal2 = .sprout, .k = 1.55, .a = 0.98, .toon = true, .ramp = .strike },
                 .{ .when_variant = 1, .what = .emit, .at = 0.01, .pk = .spark, .pt = .ground, .up = 1.12, .radial = true, .count = 22, .ring_r = 0.32, .speed = .{ 1.8, 4.2 }, .up_vel = 2.0, .grav = 4.2, .life = .{ 0.38, 0.62 }, .s0 = 0.30, .s1 = 0.10, .tex = "venom_drop", .col = .a, .col2 = .b, .pal = .venom, .pal2 = .sprout, .k = 1.50, .a = 0.98 },
@@ -120,6 +120,7 @@
         },
         // W: 自爆蜘蛛 (v3: spawn puff, v0: crimson-blood splatter blast) / 掠行狂暴 (v1: frenzy activation, v2: claw swipe + rose heal pulse)
         .{
+            .shape = .circle, .alt_shape = .self, .variant_shapes = .{ .{ .variant = 2, .shape = .self }, .{ .variant = 3, .shape = .self } },
             .cast = .{
                 .{ .when_variant = 0, .what = .flash, .pt = .grip, .r = 0.42, .dur = 0.16, .col = .a, .pal = .crimson, .k = 1.18, .a = 0.82 },
             },
@@ -139,7 +140,6 @@
                 .{ .when_variant = 0, .what = .light, .r = 4.6, .dur = 0.32, .col = .a, .pal = .crimson, .k = 1.20 },
                 // Spider W Skittering Frenzy activation burst (variant 1)
                 .{ .when_variant = 1, .what = .flash, .pt = .ground, .up = 0.50, .r = 0.78, .dur = 0.16, .col = .b, .pal = .dark_red, .k = 1.32 },
-                .{ .when_variant = 1, .what = .shock, .r = 1.35, .dur = 0.22, .col = .a, .pal = .crimson, .k = 1.18, .a = 0.68 },
                 .{ .when_variant = 1, .what = .emit, .at = 0.02, .pk = .spark, .pt = .ground, .up = 0.45, .radial = true, .count = 12, .speed = .{ 1.6, 3.6 }, .up_vel = 1.0, .s0 = 0.14, .s1 = 0.05, .tex = "silk_sparks", .col = .a, .col2 = .b, .pal = .crimson, .pal2 = .dark_red, .k = 1.25, .a = 0.88 },
                 // Spider W frenzied claw swipe + green on-hit heal pulse on Elise (variant 2)
                 .{ .when_variant = 2, .what = .flash, .pt = .ground, .up = 0.55, .r = 0.72, .dur = 0.14, .col = .b, .pal = .dark_red, .k = 1.38 },
@@ -155,6 +155,7 @@
         },
         // E: 结茧 (v0: white-silver cocoon + long web trail + impact web burst) / 盘丝 (v1: tall white silk strand + crimson ascent streak + landing burst, v2: descent strand + shadow)
         .{
+            .shape = .line, .alt_shape = .circle, .variant_shapes = .{ .{ .variant = 2, .shape = .circle } },
             .cast = .{
                 .{ .when_variant = 0, .what = .flash, .pt = .grip, .r = 0.44, .dur = 0.16, .col = .c, .pal = .moon, .k = 1.20, .a = 0.84 },
                 .{ .when_variant = 1, .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 0.022, .h = 14.0, .dur = 0.28, .tex = "cocoon_silk", .col = .c, .col2 = .a, .pal = .moon, .pal2 = .steel, .k = 1.35, .a = 0.88, .toon = false },
@@ -182,12 +183,12 @@
         },
         // R: 蜘蛛形态 / 人类形态 (Spider Form / Human Form) — crimson swirl vortex & wisps (no lunar dial)
         .{
+            .shape = .self,
             .cast = .{},
             .release = .{},
             .area = .{
                 // Human -> Spider (variant 1)
                 .{ .when_variant = 1, .what = .flash, .pt = .ground, .up = 0.78, .r = 1.15, .dur = 0.18, .col = .b, .pal = .dark_red, .k = 1.45 },
-                .{ .when_variant = 1, .what = .shock, .pt = .ground, .r = 1.35, .dur = 0.26, .col = .a, .pal = .crimson, .k = 1.24, .a = 0.72 },
                 .{ .when_variant = 1, .what = .shell, .shell_kind = .ring_band, .pt = .ground, .up = 0.56, .r = 1.28, .h = 0.68, .tilt = 0.22, .dur = 0.36, .tex = "form_shift", .mask = "silk_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .b, .pal = .crimson, .pal2 = .dark_red, .k = 1.35, .a = 0.90, .spin = 4.4 },
                 .{ .when_variant = 1, .what = .shell, .shell_kind = .ring_band, .pt = .ground, .up = 0.58, .r = 1.06, .h = 0.52, .tilt = -0.22, .dur = 0.32, .tex = "form_shift", .mask = "silk_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .b, .pal = .crimson, .pal2 = .dark_red, .k = 1.28, .a = 0.82, .spin = -3.8 },
                 .{ .when_variant = 1, .what = .emit, .at = 0.02, .pk = .smoke, .pt = .ground, .up = 0.40, .radial = true, .ring_r = 0.52, .count = 14, .speed = .{ 0.8, 2.0 }, .up_vel = 1.7, .life = .{ 0.45, 0.72 }, .s0 = 0.30, .s1 = 0.56, .add = 0, .tex = "arachnid_smoke", .col = .a, .col2 = .d, .pal = .crimson, .pal2 = .ink, .a = 0.82, .ramp = .smoke },

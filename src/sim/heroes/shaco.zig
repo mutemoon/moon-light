@@ -35,8 +35,8 @@ const e_hit_abilities = [5]data.Ability{
 
 fn makeEHit(slow_amt: f32) data.Ability {
     return .{
-        .name = "Two-Shiv Poison",
-        .desc = "Applies magic damage and slow.",
+        .name = "双毒匕首",
+        .desc = "造成魔法伤害与减速。",
         .kind = .special,
         .style = .bolt_magic,
         .cd = 0,
@@ -49,13 +49,13 @@ fn makeEHit(slow_amt: f32) data.Ability {
 }
 
 pub const def: data.HeroDef = .{
-    .name = "Shaco",
-    .title = "the Demon Jester",
-    .role = "Assassin",
-    .lore = "A mischievous shadow jester who strikes from behind with traps, decoys, and poisoned blades.",
+    .name = "萨科",
+    .title = "恶魔小丑",
+    .role = "刺客",
+    .lore = "一个淘气的暗影小丑，擅长用陷阱、分身和毒刃从背后给予致命一击。",
     .passive = .{
-        "Backstab",
-        "Basic attacks and Two-Shiv Poison deal bonus damage when striking enemies from behind.",
+        "背刺",
+        "普攻和双毒匕首在从背后攻击敌人时会造成额外伤害。",
     },
     .base = .{
         .hp = 630,
@@ -80,14 +80,14 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.03,
     },
     .projectile_speed = 0,
-    .visual_base = .glint,
+    .visual_base = .fiora,
     .resource = .mana,
     .skill_order = .{ 2, 0, 1 },
     .build = &.{ .dorans_blade, .berserkers, .eclipse, .bastionbreaker, .infinity_edge, .deaths_dance },
     .abilities = .{
         .{
-            .name = "Deceive",
-            .desc = "Blinks to a location and turns invisible, guaranteeing a critical strike on the next basic attack.",
+            .name = "欺诈魔术",
+            .desc = "闪烁至目标地点并进入隐形状态，确保下次普攻必定暴击。",
             .kind = .special,
             .style = .buff_haste,
             .cd = 13.0,
@@ -98,8 +98,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Jack In The Box",
-            .desc = "Places a stealth box that arms, fears nearby enemies, and fires rapid magic bolts.",
+            .name = "惊魂魔盒",
+            .desc = "放置一个隐形魔盒，激活后恐惧附近敌人并快速射出魔法飞弹。",
             .kind = .special,
             .style = .summon_cast,
             .cd = 15.0,
@@ -114,8 +114,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.1,
         },
         .{
-            .name = "Two-Shiv Poison",
-            .desc = "Passively slows on basic attack while off cooldown. Active throws a homing dagger dealing magic execute damage.",
+            .name = "双毒匕首",
+            .desc = "技能未冷却时普攻附带减速。主动投掷追踪匕首，造成魔法斩杀伤害。",
             .kind = .special,
             .style = .bolt_magic,
             .cd = 8.0,
@@ -130,8 +130,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.1,
         },
         .{
-            .name = "Hallucinate",
-            .desc = "Vanishes briefly and spawns a clone that explodes on death into three mini fear boxes.",
+            .name = "幻像",
+            .desc = "短暂消失并召唤一个分身，死亡时会引爆并分裂出三个微型恐惧魔盒。",
             .kind = .special,
             .style = .summon_cast,
             .cd = 100.0,
@@ -287,7 +287,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Check W boxes: when a tracked trap pops near an enemy, emit fear pop burst and spawn turret summon
     for (0..3) |i| {
         const bit: u8 = @as(u8, 1) << @intCast(i);
         if ((d.u[3] & bit) == 0) continue;
@@ -304,7 +303,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Check R mini-boxes: when any mini-trap pops, trigger all 3 into turrets while keeping triangle tethers alive
     if (d.u[7] == 1) {
         d.f[8] = @max(0.0, d.f[8] - c.dt);
         const n_r = countActiveTraps(g, e, r_trap_tag);
@@ -341,7 +339,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Drive active Jack In The Box turrets (W and R) to shoot rapid magic bolts
     const BoltShot = struct { p: Vec2, tgt: Entity, dmg: f32 };
     var shots: [8]BoltShot = undefined;
     var n_shots: usize = 0;
@@ -382,7 +379,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         });
     }
 
-    // Track R clone; on death/expiry emit detonation burst and spawn 3 mini fear traps + triangle tethers
     if (!d.ent[0].isNone()) {
         if (g.aliveUnit(d.ent[0]) != null) {
             d.pt[3] = c.posOf(g, d.ent[0]);
@@ -629,7 +625,6 @@ test "shaco kit" {
         g.teleport(foe, .{ .x = 6560, .y = 7000 });
         g.tick();
 
-        // Q blinks behind enemy, grants invisible stealth, and guarantees crit on exit
         const hp0 = g.w.get(foe, .health).?.hp;
         g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6700, .y = 7000 } } });
         c.runSim(g, 0.2);
@@ -640,14 +635,12 @@ test "shaco kit" {
         try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp0);
         try c.std.testing.expectEqual(comp.Stealth.none, g.w.get(p, .unit).?.stealth);
 
-        // E passive slows on basic attack (E off CD), then active E throws homing dagger
         try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
         const hp_before_e = g.w.get(foe, .health).?.hp;
         g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, foe) } });
         c.runSim(g, 0.8);
         try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_e);
 
-        // W places Jack In The Box with telegraph_ring, arms, fears nearby enemy, emits area burst, and shoots magic bolts
         const hp_before_w = g.w.get(foe, .health).?.hp;
         g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, foe) } });
         c.runSim(g, 0.35);
@@ -660,7 +653,6 @@ test "shaco kit" {
         c.runSim(g, 3.0);
         try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_w);
 
-        // R grants 0.5s untargetable vanish, then spawns clone that explodes into 3 mini fear traps + triangle tethers on death
         g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });
         g.tick();
         try c.std.testing.expect(c.kits.untargetable(g, p));

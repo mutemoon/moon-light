@@ -9,6 +9,7 @@ allowBuilds:
   sharp: false
 catalog:
   "@hono/node-server": ^1.19.13
+  "@tailwindcss/vite": ^4.3.5
   "@types/better-sqlite3": ^9.6.0
   "@types/node": ^24.0.0
   "@types/react": ^19.2.0
@@ -20,8 +21,10 @@ catalog:
   drizzle-orm: ^0.45.4
   esbuild: ^0.28.2
   hono: ^4.13.22
+  lucide-react: ^1.89.0
   react: ^19.3.1
   react-dom: ^19.3.1
+  tailwindcss: ^4.3.5
   typescript: ~5.9.3
   vite: ^8.3.8
   ws: ^8.18.3

@@ -1,5 +1,3 @@
-//! RL environment: a batch of matches stepped in parallel by a worker pool, read and driven through flat buffers the
-//! caller owns (python/moonrl wraps them as numpy arrays, zero copy). Layout and rules: docs/rl.md.
 const std = @import("std");
 const builtin = @import("builtin");
 const math = @import("math");
@@ -18,35 +16,28 @@ const Game = game.Game;
 const Entity = types.Entity;
 
 pub const Control = enum { agent, bot, none };
-pub const SeatCfg = struct { control: Control = .none, hero: data.HeroKind = .shard };
+pub const SeatCfg = struct { control: Control = .none, hero: data.HeroKind = .riven };
 pub const seats = 2 * types.team_size;
 
 pub const Config = struct {
     num_envs: u32 = 8,
-    threads: u32 = 0, // 0 = one per core
-    frameskip: u32 = 4, // sim ticks (1/30 s) per step
-    max_minutes: f32 = 8, // then truncated
+    threads: u32 = 0,
+    frameskip: u32 = 4,
+    max_minutes: f32 = 8,
     seats: [seats]SeatCfg = default_seats,
-    swap_sides: bool = true, // teams trade places on odd episodes, at random per seed
-    fog: bool = true, // false: everything is visible to agents
+    swap_sides: bool = true,
+    fog: bool = true,
     seed: u64 = 1,
-    view: f32 = 2000, // entity list radius, units
-    /// Lane leash, units from the mid lane's centre line (0 = off). Staying out `leash_grace` seconds forfeits.
+    view: f32 = 2000,
     leash: f32 = 1500,
-    /// Lanes that send waves (bit per lane, mid = 0b010).
     waves: u8 = 0b010,
     leash_grace: f32 = 5,
-    /// Record the first `record` matches of every row as replays (`zig build run -- --replay F`); needs `fog`.
     record: u32 = 0,
-    /// Where replays go, one file per match: `r<row>-e<episode>-<win|loss|draw>.moonrep`.
     record_dir: []const u8 = "replays",
-    /// SOLO match targets (0 = disabled). First team to reach kills / enemy towers lost / CS wins immediately.
     solo_kills: u16 = 0,
     solo_towers: u8 = 0,
     solo_cs: u16 = 0,
-    /// When true, leash forfeit penalizes ONLY the offending agent (-1.0, win=0) and opponent gets 0 reward (win=0.5).
     leash_self_only: bool = true,
-    /// Curriculum initial state overrides (1 / 0 / 0 / 1.0 = standard match).
     start_level: u8 = 1,
     start_gold: f32 = 0,
     spawn_mid: f32 = 0,
@@ -73,19 +64,17 @@ pub const Config = struct {
 
 const default_seats = blk: {
     var s: [seats]SeatCfg = @splat(.{});
-    s[0] = .{ .control = .agent, .hero = .shard };
-    s[5] = .{ .control = .agent, .hero = .grit };
+    s[0] = .{ .control = .agent, .hero = .riven };
+    s[5] = .{ .control = .agent, .hero = .darius };
     break :blk s;
 };
 
-// ---------------------------------------------------------------- layout
-
-pub const ent_k = 24; // nearest units listed; also the attack/aim targets
+pub const ent_k = 24;
 pub const ent_f = 48;
 pub const self_f = 96;
 pub const glob_f = 16;
 pub const hero_f = 24;
-pub const struct_n = 15; // per team: 11 towers in map order, 3 barracks, core
+pub const struct_n = 15;
 pub const struct_f = 4;
 pub const rays = 16;
 pub const off_self = 0;
@@ -93,9 +82,9 @@ pub const off_glob = off_self + self_f;
 pub const off_hero = off_glob + glob_f;
 pub const off_struct = off_hero + seats * hero_f;
 pub const off_ent = off_struct + 2 * struct_n * struct_f;
-pub const terrain_f = 2 * rays; // 16-dir brush proximity + 16-dir blink landing validity
+pub const terrain_f = 2 * rays;
 pub const off_terrain = off_ent + ent_k * ent_f;
-pub const combat_f = 152; // self AA cd + foe combat + self ext/arena + self kit + foe ext/kit + 4 projectiles
+pub const combat_f = 152;
 pub const off_combat = off_terrain + terrain_f;
 pub const obs_n = off_combat + combat_f;
 
@@ -111,8 +100,6 @@ pub const stat_n = stat_names.len;
 
 const wf: f32 = map.width;
 
-// ---------------------------------------------------------------- state
-
 pub const Agent = struct {
     seat: u8,
     e: Entity = .none,
@@ -123,9 +110,9 @@ pub const Agent = struct {
     steps: u32 = 0,
     dealt: f32 = 0,
     taken: f32 = 0,
-    off_steps: u32 = 0, // steps ended outside the leash
-    off_run: u32 = 0, // consecutive ones
-    taken_by: [3]f32 = @splat(0), // whole match: from heroes, structures, everything else
+    off_steps: u32 = 0,
+    off_run: u32 = 0,
+    taken_by: [3]f32 = @splat(0),
 };
 
 pub const Env = struct {
@@ -137,11 +124,8 @@ pub const Env = struct {
     tape: ?*Tape = null,
 };
 
-/// One match being recorded. Agents' orders reach the game outside `tick`, so they are written down as they are given
-/// (the game's `tap`); bots inside `tick` replay by themselves.
 const Tape = struct {
     rec: replay.Recorder,
-    /// While upkeep runs: its purchases wait until the skill points it spent before them are written.
     holding: bool = false,
     held: [24]struct { seat: replay.Seat, cmd: game.Command } = undefined,
     held_n: usize = 0,
@@ -233,9 +217,8 @@ pub const Batch = struct {
     buf: Buffers,
     envs: []Env,
     agent_seats: [seats]u8 = undefined,
-    na: u32 = 0, // agents per env
+    na: u32 = 0,
     max_ticks: u32,
-    // worker pool
     threads: []std.Thread,
     sync: Sync = .{},
     gen: u32 = 0,
@@ -245,7 +228,6 @@ pub const Batch = struct {
     next: std.atomic.Value(u32) = .init(0),
     left: std.atomic.Value(u32) = .init(0),
     running: bool = false,
-    /// Only when recording: file output for the workers.
     io: ?*std.Io.Threaded = null,
 
     pub fn agentsPerEnv(cfg: Config) u32 {
@@ -266,7 +248,7 @@ pub const Batch = struct {
         b.* = .{ .gpa = gpa, .cfg = cfg, .buf = buf, .envs = envs, .threads = try gpa.alloc(std.Thread, nt), .max_ticks = @intFromFloat(cfg.max_minutes * 60 / types.dt) };
         b.cfg.record_dir = "";
         if (cfg.record > 0) {
-            if (!cfg.fog) return error.RecordNeedsFog; // replays always rebuild the match with fog on
+            if (!cfg.fog) return error.RecordNeedsFog;
             b.cfg.record_dir = try gpa.dupe(u8, cfg.record_dir);
             const t = try gpa.create(std.Io.Threaded);
             t.* = .init(gpa, .{});
@@ -305,7 +287,6 @@ pub const Batch = struct {
         b.gpa.destroy(b);
     }
 
-    /// Fresh matches everywhere; observations written. `seed` replaces the configured one.
     pub fn reset(b: *Batch, seed: u64) void {
         b.cfg.seed = seed;
         for (b.envs) |*e| e.episode = 0;
@@ -313,8 +294,6 @@ pub const Batch = struct {
         b.wait();
     }
 
-    /// Applies `actions`, advances every match `frameskip` ticks, writes rewards, flags and observations.
-    /// A finished match restarts at once: its row then holds the new match's first observation.
     pub fn step(b: *Batch) void {
         b.launch(.step);
         b.wait();
@@ -376,8 +355,6 @@ pub const Batch = struct {
             }
         }
     }
-
-    // ------------------------------------------------------------ one env
 
     fn seedOf(b: *const Batch, i: usize, episode: u64) u64 {
         var x = b.cfg.seed *% 0x9E3779B97F4A7C15 +% @as(u64, i) *% 0xBF58476D1CE4E5B9 +% episode *% 0x94D049BB133111EB;
@@ -547,7 +524,6 @@ pub const Batch = struct {
         std.Io.Dir.cwd().writeFile(b.io.?.io(), .{ .sub_path = path, .data = bytes }) catch |e| std.debug.print("replay {s}: {t}\n", .{ path, e });
     }
 
-    /// Alive, outside its own base, and farther than `leash` from the mid lane's centre line.
     fn offLane(g: *Game, ag: *const Agent, leash: f32) bool {
         if (!g.w.get(ag.e, .unit).?.alive) return false;
         const p = g.w.get(ag.e, .pos).?.p;
@@ -583,7 +559,6 @@ pub const Batch = struct {
             if (env.tape) |t| t.holding = true;
             ai.upkeep(g, ag.e, &ag.up, h);
             if (env.tape) |t| {
-                // Upkeep spends skill points directly, before it shops: write them first, as orders.
                 const seat: replay.Seat = @intCast(ag.team * types.team_size + ag.seat % types.team_size);
                 for (0..4) |s| for (rank[s]..h.rank[s]) |_| t.rec.note(seat, .{ .level = @intCast(s) }) catch @panic("oom");
                 for (t.held[0..t.held_n]) |x| t.rec.note(x.seat, x.cmd) catch @panic("oom");
@@ -614,7 +589,7 @@ pub const Batch = struct {
             };
             g.events.clearRetainingCapacity();
         }
-        var forfeit: ?u8 = null; // the team whose agent strayed off its lane too long
+        var forfeit: ?u8 = null;
         if (b.cfg.leash > 0 and g.arena_radius <= 0 and g.winner == null) for (agents) |*ag| {
             const off = offLane(g, ag, b.cfg.leash);
             ag.off_run = if (off) ag.off_run + 1 else 0;
@@ -695,9 +670,6 @@ pub const Batch = struct {
     }
 };
 
-// ---------------------------------------------------------------- actions
-
-/// Agent frame (own base bottom-left, like team 0) <-> world.
 fn frame(team: u8, p: Vec2) Vec2 {
     return if (team == 0) p else map.turned(p);
 }
@@ -740,7 +712,6 @@ fn act(g: *Game, ag: *Agent, a: [4]i32) void {
     }
 }
 
-/// Points at the precision a replay stores (1/8 unit), so a recorded match and an unrecorded one play the same.
 fn onWire(p: Vec2) Vec2 {
     return .{ .x = codec.unpackPos(codec.packPos(p.x)), .y = codec.unpackPos(codec.packPos(p.y)) };
 }
@@ -748,8 +719,6 @@ fn onWire(p: Vec2) Vec2 {
 fn clampMap(p: Vec2) Vec2 {
     return .{ .x = std.math.clamp(p.x, 1, wf - 1), .y = std.math.clamp(p.y, 1, wf - 1) };
 }
-
-// ---------------------------------------------------------------- observation
 
 const Out = struct {
     buf: []f32,
@@ -779,38 +748,38 @@ fn slotReady(g: *Game, e: Entity, h: *const comp.Hero, s: u8) bool {
         if (s == 2 and k.phase == .vault and k.t > 0) return true;
         if (k.phase != .none) return false;
     }
-    if (h.kind == .plume and s == 1 and h.kit.plume.w_t > 0) {
-        return (data.plume.w_max_hold - h.kit.plume.w_t) >= data.plume.w_min_hold;
+    if (h.kind == .irelia and s == 1 and h.kit.irelia.w_t > 0) {
+        return (data.irelia.w_max_hold - h.kit.irelia.w_t) >= data.irelia.w_min_hold;
     }
-    if (h.kind == .cord) {
+    if (h.kind == .camille) {
         if (s == 0) {
-            if (h.kit.cord.q_ready) return false;
-            if (h.kit.cord.q_stage == 2) return true;
+            if (h.kit.camille.q_ready) return false;
+            if (h.kit.camille.q_stage == 2) return true;
         }
-        if (s == 2 and h.kit.cord.e_wall_t > 0) return true;
+        if (s == 2 and h.kit.camille.e_wall_t > 0) return true;
     }
-    if (h.kind == .soot and s == 1 and h.kit.soot.w_shield_t > 0) return true;
+    if (h.kind == .mordekaiser and s == 1 and h.kit.mordekaiser.w_shield_t > 0) return true;
     return abilities.ready(h, s) and kits.canCast(g, e, h, s, null);
 }
 
 fn markTimerOn(h: *const comp.Hero, dst: Entity) ?f32 {
     return switch (h.kind) {
-        .pyre => if (h.kit.pyre.tether_t > 0 and h.kit.pyre.tether_dst.eql(dst)) h.kit.pyre.tether_t else null,
-        .glint => blk: {
-            const gk = h.kit.glint;
+        .aatrox => if (h.kit.aatrox.tether_t > 0 and h.kit.aatrox.tether_dst.eql(dst)) h.kit.aatrox.tether_t else null,
+        .fiora => blk: {
+            const gk = h.kit.fiora;
             if (gk.r_t > 0 and gk.r_dst.eql(dst) and gk.r_mask != 0) break :blk gk.r_t;
             if (gk.vital_t > 0 and gk.vital_dst.eql(dst)) break :blk gk.vital_t;
             break :blk null;
         },
-        .plume => blk: {
-            for (h.kit.plume.mark_dst, h.kit.plume.mark_t) |md, mt| {
+        .irelia => blk: {
+            for (h.kit.irelia.mark_dst, h.kit.irelia.mark_t) |md, mt| {
                 if (mt > 0 and md.eql(dst)) break :blk mt;
             }
             break :blk null;
         },
-        .cord => if (h.kit.cord.r_arena_t > 0 and h.kit.cord.r_target.eql(dst)) h.kit.cord.r_arena_t else null,
-        .soot => if (h.kit.soot.realm_t > 0 and h.kit.soot.realm_dst.eql(dst)) h.kit.soot.realm_t else null,
-        .storm => if (h.kit.storm.w_mark_t > 0 and h.kit.storm.w_mark_dst.eql(dst)) h.kit.storm.w_mark_t else null,
+        .camille => if (h.kit.camille.r_arena_t > 0 and h.kit.camille.r_target.eql(dst)) h.kit.camille.r_arena_t else null,
+        .mordekaiser => if (h.kit.mordekaiser.realm_t > 0 and h.kit.mordekaiser.realm_dst.eql(dst)) h.kit.mordekaiser.realm_t else null,
+        .volibear => if (h.kit.volibear.w_mark_t > 0 and h.kit.volibear.w_mark_dst.eql(dst)) h.kit.volibear.w_mark_t else null,
         else => null,
     };
 }
@@ -819,8 +788,8 @@ fn writeHeroKit(g: *Game, team: u8, viewer_p: Vec2, subj_e: Entity, subj_h: *con
     const start = o.i;
     const subj_hp_max = if (g.w.get(subj_e, .health)) |shp| shp.max else 1000.0;
     switch (subj_h.kind) {
-        .pyre => {
-            const k = &subj_h.kit.pyre;
+        .aatrox => {
+            const k = &subj_h.kit.aatrox;
             o.bit(k.passive_cd <= 0);
             o.put(std.math.clamp(k.passive_cd / 22.0, 0, 1));
             o.put(@as(f32, @floatFromInt(k.q_stage)) / 2.0);
@@ -839,7 +808,7 @@ fn writeHeroKit(g: *Game, team: u8, viewer_p: Vec2, subj_e: Entity, subj_h: *con
                 const tr = frameDir(team, k.tether_p.sub(viewer_p));
                 o.put(std.math.clamp(tr.x / 1000.0, -5, 5));
                 o.put(std.math.clamp(tr.y / 1000.0, -5, 5));
-                const td_frac: f32 = if (!k.tether_dst.isNone()) if (g.w.get(k.tether_dst, .pos)) |dp| std.math.clamp(dp.p.dist(k.tether_p) / data.pyre.w_tether_r, 0, 1.5) else 0 else 0;
+                const td_frac: f32 = if (!k.tether_dst.isNone()) if (g.w.get(k.tether_dst, .pos)) |dp| std.math.clamp(dp.p.dist(k.tether_p) / data.aatrox.w_cage.far, 0, 1.5) else 0 else 0;
                 o.put(td_frac);
             } else {
                 o.put(0);
@@ -850,8 +819,8 @@ fn writeHeroKit(g: *Game, team: u8, viewer_p: Vec2, subj_e: Entity, subj_h: *con
             o.put(std.math.clamp(k.ult_t / 10.0, 0, 1));
             o.put(std.math.clamp(k.ult_ms_t / 10.0, 0, 1));
         },
-        .shard => {
-            const k = &subj_h.kit.shard;
+        .riven => {
+            const k = &subj_h.kit.riven;
             o.put(@as(f32, @floatFromInt(k.passive_stacks)) / 3.0);
             o.put(std.math.clamp(k.passive_t / 6.0, 0, 1));
             o.put(@as(f32, @floatFromInt(k.q_stage)) / 2.0);
@@ -860,8 +829,8 @@ fn writeHeroKit(g: *Game, team: u8, viewer_p: Vec2, subj_e: Entity, subj_h: *con
             o.put(std.math.clamp(k.ult_t / 15.0, 0, 1));
             o.bit(k.ult_t > 0 and !k.r2_used);
         },
-        .glint => {
-            const k = &subj_h.kit.glint;
+        .fiora => {
+            const k = &subj_h.kit.fiora;
             const r_match = k.r_t > 0 and (if (opp_e.isNone()) !k.r_dst.isNone() else k.r_dst.eql(opp_e));
             const v_match = k.vital_t > 0 and (if (opp_e.isNone()) !k.vital_dst.isNone() else k.vital_dst.eql(opp_e));
             var vbits: u4 = 0;
@@ -903,14 +872,14 @@ fn writeHeroKit(g: *Game, team: u8, viewer_p: Vec2, subj_e: Entity, subj_h: *con
                 o.put(0);
             }
         },
-        .plume => {
-            const k = &subj_h.kit.plume;
+        .irelia => {
+            const k = &subj_h.kit.irelia;
             o.put(@as(f32, @floatFromInt(k.stacks)) / 4.0);
             o.bit(k.stacks >= 4);
             o.put(std.math.clamp(k.stack_t / 6.0, 0, 1));
             o.bit(k.w_t > 0);
             o.put(std.math.clamp(k.w_t / 2.0, 0, 1));
-            o.put(if (k.w_t > 0) std.math.clamp((data.plume.w_max_hold - k.w_t) / 1.0, 0, 1) else 0);
+            o.put(if (k.w_t > 0) std.math.clamp((data.irelia.w_max_hold - k.w_t) / 1.0, 0, 1) else 0);
             if (k.w_t > 0) {
                 const wd = frameDir(team, Vec2.fromAngle(k.w_dir));
                 o.put(wd.x);
@@ -940,17 +909,17 @@ fn writeHeroKit(g: *Game, team: u8, viewer_p: Vec2, subj_e: Entity, subj_h: *con
             o.bit(mt_max > 0);
             o.put(std.math.clamp(mt_max / 4.0, 0, 1));
             o.put(std.math.clamp(k.cage_t / 3.5, 0, 1));
-            o.bit(k.cage_t > 0 and viewer_p.dist(k.cage_p) <= data.plume.cage_r);
+            o.bit(k.cage_t > 0 and viewer_p.dist(k.cage_p) <= data.irelia.cage_r);
         },
-        .cord => {
-            const k = &subj_h.kit.cord;
+        .camille => {
+            const k = &subj_h.kit.camille;
             o.bit(k.shield_cd <= 0);
             o.put(std.math.clamp(k.shield_cd / 14.0, 0, 1));
             o.put(@as(f32, @floatFromInt(k.q_stage)) / 2.0);
             o.bit(k.q_ready);
             o.put(std.math.clamp(k.q_win / 3.0, 0, 1));
-            o.bit(k.q_stage == 2 and k.q_elapsed >= data.cord.q_true_delay);
-            o.put(if (k.q_stage == 2) std.math.clamp(k.q_elapsed / data.cord.q_true_delay, 0, 1) else 0);
+            o.bit(k.q_stage == 2 and k.q_elapsed >= data.camille.q_true_delay);
+            o.put(if (k.q_stage == 2) std.math.clamp(k.q_elapsed / data.camille.q_true_delay, 0, 1) else 0);
             o.bit(k.e_wall_t > 0);
             o.put(std.math.clamp(k.e_wall_t, 0, 1));
             o.bit(k.e_dash_t > 0);
@@ -973,8 +942,8 @@ fn writeHeroKit(g: *Game, team: u8, viewer_p: Vec2, subj_e: Entity, subj_h: *con
                 o.put(0);
             }
         },
-        .grit => {
-            const k = &subj_h.kit.grit;
+        .darius => {
+            const k = &subj_h.kit.darius;
             var mb: u8 = 0;
             var bt: f32 = 0;
             for (k.bleeds) |bl| if (bl.t > 0 and !bl.dst.isNone()) {
@@ -997,9 +966,9 @@ fn writeHeroKit(g: *Game, team: u8, viewer_p: Vec2, subj_e: Entity, subj_h: *con
             o.bit(k.r_win > 0);
             o.put(std.math.clamp(k.r_win / 6.0, 0, 1));
         },
-        .soot => {
-            const k = &subj_h.kit.soot;
-            const cap = @max(subj_hp_max * data.soot.pool_max_pct, 1.0);
+        .mordekaiser => {
+            const k = &subj_h.kit.mordekaiser;
+            const cap = @max(subj_hp_max * data.mordekaiser.pool_max_pct, 1.0);
             o.put(@as(f32, @floatFromInt(k.stacks)) / 3.0);
             o.put(std.math.clamp(k.stack_t / 4.0, 0, 1));
             o.bit(k.aura_t > 0);
@@ -1021,8 +990,8 @@ fn writeHeroKit(g: *Game, team: u8, viewer_p: Vec2, subj_e: Entity, subj_h: *con
             o.bit(!k.steal_dst.isNone());
             o.put(std.math.clamp(k.echo_t / 7.0, 0, 1));
         },
-        .storm => {
-            const k = &subj_h.kit.storm;
+        .volibear => {
+            const k = &subj_h.kit.volibear;
             const wm_hit = k.w_mark_t > 0 and (if (opp_e.isNone()) !k.w_mark_dst.isNone() else k.w_mark_dst.eql(opp_e));
             o.put(std.math.clamp(k.passive_icd / 0.5, 0, 1));
             o.bit(k.q_t > 0);
@@ -1039,7 +1008,7 @@ fn writeHeroKit(g: *Game, team: u8, viewer_p: Vec2, subj_e: Entity, subj_h: *con
                 o.put(0);
                 o.put(0);
             }
-            o.bit(k.e_t > 0 and viewer_p.dist(k.e_p) <= data.hero(.storm).abilities[2].radius);
+            o.bit(k.e_t > 0 and viewer_p.dist(k.e_p) <= data.hero(.volibear).abilities[2].radius);
             o.put(std.math.clamp(k.r_leap_t / 0.35, 0, 1));
             if (k.r_leap_t > 0) {
                 const rr = frameDir(team, k.r_land.sub(viewer_p));
@@ -1052,9 +1021,9 @@ fn writeHeroKit(g: *Game, team: u8, viewer_p: Vec2, subj_e: Entity, subj_h: *con
             o.bit(k.r_t > 0);
             o.put(std.math.clamp(k.r_t / 12.0, 0, 1));
         },
-        .brawl => {
-            const k = &subj_h.kit.brawl;
-            const cap = @max(subj_hp_max * data.brawl.grit_cap_pct, 1.0);
+        .sett => {
+            const k = &subj_h.kit.sett;
+            const cap = @max(subj_hp_max * data.sett.grit_cap_pct, 1.0);
             o.put(std.math.clamp(k.grit / cap, 0, 1));
             o.put(std.math.clamp(k.grit / 1000.0, 0, 2));
             o.put(@as(f32, @floatFromInt(k.q_hits)) / 2.0);
@@ -1091,7 +1060,6 @@ pub fn observeGame(g: *Game, structs: *const [2][struct_n]Entity, ag: *Agent, vi
     const p = pos.p;
     var o: Out = .{ .buf = obs };
 
-    // self
     o.bit(u.alive);
     o.put(frac(hp.hp, hp.max));
     o.put(hp.max / 3000);
@@ -1151,7 +1119,6 @@ pub fn observeGame(g: *Game, structs: *const [2][struct_n]Entity, ag: *Agent, vi
     o.put(@as(f32, @floatFromInt(h.kills)) / 10);
     o.put(@as(f32, @floatFromInt(h.deaths)) / 10);
     o.put(@as(f32, @floatFromInt(h.cs)) / 200);
-    // free distance along each action direction (walls, structures, and live arena ring), plus brush & blink landing rays
     const mid_c = g.arena_center;
     var ray_brush: [rays]f32 = @splat(0);
     var ray_blink: [rays]f32 = @splat(0);
@@ -1178,54 +1145,50 @@ pub fn observeGame(g: *Game, structs: *const [2][struct_n]Entity, ag: *Agent, vi
             }
         }
     }
-    // shard (缺), grit (砺), glint (甄) kit state + solo CS progress in self_f slots [85..95]
-    var glint_vitals: u4 = 0;
-    if (h.kind == .glint) {
-        const gk = h.kit.glint;
+    var fiora_vitals: u4 = 0;
+    if (h.kind == .fiora) {
+        const gk = h.kit.fiora;
         if (gk.r_t > 0 and !gk.r_dst.isNone()) {
             for (0..4) |si| if ((gk.r_mask & (@as(u8, 1) << @intCast(si))) != 0) {
                 const rot: u2 = @intCast((si + 2 * @as(usize, team)) % 4);
-                glint_vitals |= @as(u4, 1) << rot;
+                fiora_vitals |= @as(u4, 1) << rot;
             };
         } else if (!gk.vital_dst.isNone() and gk.vital_t > 0) {
             const rot: u2 = @intCast((@as(usize, gk.vital_dir) + 2 * @as(usize, team)) % 4);
-            glint_vitals = @as(u4, 1) << rot;
+            fiora_vitals = @as(u4, 1) << rot;
         }
     }
-    o.bit(h.kind == .shard);
-    o.bit(h.kind == .grit);
-    o.put(if (h.kind == .shard) @as(f32, @floatFromInt(h.kit.shard.passive_stacks)) / 3.0 else if (h.kind == .grit) std.math.clamp(h.kit.grit.wrath_t / 5.0, 0, 1) else if (h.kind == .glint) std.math.clamp(@as(f32, @floatFromInt(h.kit.glint.e_hits)) / 2.0, 0, 1) else 0);
-    o.put(if (h.kind == .shard) @as(f32, @floatFromInt(h.kit.shard.q_stage)) / 3.0 else if (h.kind == .grit) @floatFromInt(@intFromBool(h.kit.grit.w_ready)) else if (h.kind == .glint) std.math.clamp(h.kit.glint.parry_t / 0.75, 0, 1) else 0);
-    o.put(if (h.kind == .shard) std.math.clamp(h.kit.shard.q_win / 4.0, 0, 1) else if (h.kind == .grit) std.math.clamp(h.kit.grit.r_win / 20.0, 0, 1) else if (h.kind == .glint) std.math.clamp(h.kit.glint.r_t / 8.0, 0, 1) else 0);
-    o.put(if (h.kind == .shard) std.math.clamp(h.kit.shard.ult_t / 15.0, 0, 1) else if (h.kind == .grit) blk: {
+    o.bit(h.kind == .riven);
+    o.bit(h.kind == .darius);
+    o.put(if (h.kind == .riven) @as(f32, @floatFromInt(h.kit.riven.passive_stacks)) / 3.0 else if (h.kind == .darius) std.math.clamp(h.kit.darius.wrath_t / 5.0, 0, 1) else if (h.kind == .fiora) std.math.clamp(@as(f32, @floatFromInt(h.kit.fiora.e_hits)) / 2.0, 0, 1) else 0);
+    o.put(if (h.kind == .riven) @as(f32, @floatFromInt(h.kit.riven.q_stage)) / 3.0 else if (h.kind == .darius) @floatFromInt(@intFromBool(h.kit.darius.w_ready)) else if (h.kind == .fiora) std.math.clamp(h.kit.fiora.parry_t / 0.75, 0, 1) else 0);
+    o.put(if (h.kind == .riven) std.math.clamp(h.kit.riven.q_win / 4.0, 0, 1) else if (h.kind == .darius) std.math.clamp(h.kit.darius.r_win / 20.0, 0, 1) else if (h.kind == .fiora) std.math.clamp(h.kit.fiora.r_t / 8.0, 0, 1) else 0);
+    o.put(if (h.kind == .riven) std.math.clamp(h.kit.riven.ult_t / 15.0, 0, 1) else if (h.kind == .darius) blk: {
         var mb: u8 = 0;
-        for (h.kit.grit.bleeds) |bl| if (bl.t > 0 and !bl.dst.isNone()) if (g.w.get(bl.dst, .unit)) |bu| if (bu.kind == .hero and bu.team != team) {
+        for (h.kit.darius.bleeds) |bl| if (bl.t > 0 and !bl.dst.isNone()) if (g.w.get(bl.dst, .unit)) |bu| if (bu.kind == .hero and bu.team != team) {
             mb = @max(mb, bl.stacks);
         };
         break :blk @as(f32, @floatFromInt(mb)) / 5.0;
-    } else if (h.kind == .glint) @floatFromInt(@intFromBool((glint_vitals & 1) != 0)) else 0);
-    o.put(if (h.kind == .shard) @floatFromInt(@intFromBool(h.kit.shard.ult_t > 0 and !h.kit.shard.r2_used)) else if (h.kind == .glint) @floatFromInt(@intFromBool((glint_vitals & 2) != 0)) else 0);
+    } else if (h.kind == .fiora) @floatFromInt(@intFromBool((fiora_vitals & 1) != 0)) else 0);
+    o.put(if (h.kind == .riven) @floatFromInt(@intFromBool(h.kit.riven.ult_t > 0 and !h.kit.riven.r2_used)) else if (h.kind == .fiora) @floatFromInt(@intFromBool((fiora_vitals & 2) != 0)) else 0);
     o.put(if (solo_cs > 0) std.math.clamp(@as(f32, @floatFromInt(h.cs)) / @as(f32, @floatFromInt(solo_cs)), 0, 1) else 0);
-    o.bit(h.kind == .glint);
-    o.bit(h.kind == .glint and (glint_vitals & 4) != 0);
-    o.bit(h.kind == .glint and (glint_vitals & 8) != 0);
+    o.bit(h.kind == .fiora);
+    o.bit(h.kind == .fiora and (fiora_vitals & 4) != 0);
+    o.bit(h.kind == .fiora and (fiora_vitals & 8) != 0);
     o.pad(off_glob);
 
-    // global
     const foe = 1 - team;
     o.put(g.time / 1800);
     o.put(@as(f32, @floatFromInt(g.team_kills[team])) / 30);
     o.put(@as(f32, @floatFromInt(g.team_kills[foe])) / 30);
     o.put(@as(f32, @floatFromInt(g.towers_lost[team])) / 11);
     o.put(@as(f32, @floatFromInt(g.towers_lost[foe])) / 11);
-    // lanes in the agent's frame: team 1 sees its own lanes swapped by map.laneFor
     for (0..map.lane_count) |l| o.bit(g.lane_open[team][map.laneFor(@intCast(l), team)]);
     for (0..map.lane_count) |l| o.bit(g.lane_open[foe][map.laneFor(@intCast(l), team)]);
     o.put(std.math.clamp((g.next_wave - g.time) / game.wave_interval, 0, 1));
     o.bit(team == 1);
     o.pad(off_hero);
 
-    // every hero: own team's slots, then the enemy's
     for ([2]u8{ team, foe }) |t| for (g.heroes[t]) |e| {
         const eu = g.w.get(e, .unit).?;
         const eh = g.w.get(e, .hero).?;
@@ -1246,7 +1209,6 @@ pub fn observeGame(g: *Game, structs: *const [2][struct_n]Entity, ag: *Agent, vi
         o.pad(o.i + hero_f - 10 - data.core_hero_count);
     };
 
-    // structures (positions are fixed: alive, health, open to damage, aiming at me)
     for ([2]u8{ team, foe }) |t| for (structs[t]) |e| {
         const su = g.w.get(e, .unit) orelse {
             o.pad(o.i + struct_f);
@@ -1261,7 +1223,6 @@ pub fn observeGame(g: *Game, structs: *const [2][struct_n]Entity, ag: *Agent, vi
     };
     std.debug.assert(o.i == off_ent);
 
-    // nearest seen units
     var near: [ent_k]struct { d: f32, e: Entity } = undefined;
     var n: usize = 0;
     var q = g.w.query(&.{ .unit, .pos, .health });
@@ -1342,9 +1303,9 @@ pub fn observeGame(g: *Game, structs: *const [2][struct_n]Entity, ag: *Agent, vi
             o.bit(eh.kind == .ash and eh.kit.ash.phase != .none);
         } else o.pad(o.i + 6 + data.core_hero_count);
         const m_t = markTimerOn(h, e);
-        const bleed_n: f32 = if (h.kind == .grit) @as(f32, @floatFromInt(kits.grit.bleedStacks(&h.kit.grit, e))) / 5.0 else 0;
+        const bleed_n: f32 = if (h.kind == .darius) @as(f32, @floatFromInt(kits.darius.bleedStacks(&h.kit.darius, e))) / 5.0 else 0;
         o.bit(m_t != null or bleed_n > 0);
-        o.put(if (h.kind == .grit) bleed_n else if (m_t) |t_left| std.math.clamp(t_left / 8.0, 0, 1) else 0);
+        o.put(if (h.kind == .darius) bleed_n else if (m_t) |t_left| std.math.clamp(t_left / 8.0, 0, 1) else 0);
         o.bit(kits.untargetable(g, e));
         std.debug.assert(o.i == start + ent_f);
     }
@@ -1365,7 +1326,6 @@ pub fn observeGame(g: *Game, structs: *const [2][struct_n]Entity, ag: *Agent, vi
             foe_e = fe;
         }
     }
-    // [1658..1672): legacy foe combat head (zeroed if foe not visible)
     if (foe_e.isNone()) {
         o.pad(off_combat + 16);
     } else {
@@ -1375,42 +1335,42 @@ pub fn observeGame(g: *Game, structs: *const [2][struct_n]Entity, ag: *Agent, vi
         const fface = frameDir(team, Vec2.fromAngle(fpos.face));
         o.put(fface.x);
         o.put(fface.y);
-        const aim_dir = if (fh.kind == .glint and fh.kit.glint.parry_t > 0)
-            frameDir(team, Vec2.fromAngle(fh.kit.glint.parry_dir))
+        const aim_dir = if (fh.kind == .fiora and fh.kit.fiora.parry_t > 0)
+            frameDir(team, Vec2.fromAngle(fh.kit.fiora.parry_dir))
         else if (fh.cast.slot < 4)
             frameDir(team, fh.cast.at.sub(fpos.p).norm())
         else
             Vec2{};
         o.put(aim_dir.x);
         o.put(aim_dir.y);
-        o.put(if (fh.kind == .glint) std.math.clamp(fh.kit.glint.parry_t / 0.75, 0, 1) else 0);
+        o.put(if (fh.kind == .fiora) std.math.clamp(fh.kit.fiora.parry_t / 0.75, 0, 1) else 0);
         o.put(switch (fh.kind) {
-            .glint => std.math.clamp(fh.kit.glint.r_t / 8.0, 0, 1),
-            .grit => std.math.clamp(fh.kit.grit.wrath_t / 5.0, 0, 1),
-            .shard => std.math.clamp(fh.kit.shard.ult_t / 15.0, 0, 1),
+            .fiora => std.math.clamp(fh.kit.fiora.r_t / 8.0, 0, 1),
+            .darius => std.math.clamp(fh.kit.darius.wrath_t / 5.0, 0, 1),
+            .riven => std.math.clamp(fh.kit.riven.ult_t / 15.0, 0, 1),
             else => 0,
         });
         o.put(switch (fh.kind) {
-            .glint => std.math.clamp(@as(f32, @floatFromInt(fh.kit.glint.e_hits)) / 2.0, 0, 1),
-            .grit => blk: {
+            .fiora => std.math.clamp(@as(f32, @floatFromInt(fh.kit.fiora.e_hits)) / 2.0, 0, 1),
+            .darius => blk: {
                 var mb: u8 = 0;
-                for (fh.kit.grit.bleeds) |bl| if (bl.t > 0 and bl.dst.eql(me)) {
+                for (fh.kit.darius.bleeds) |bl| if (bl.t > 0 and bl.dst.eql(me)) {
                     mb = @max(mb, bl.stacks);
                 };
                 break :blk @as(f32, @floatFromInt(mb)) / 5.0;
             },
-            .shard => @as(f32, @floatFromInt(fh.kit.shard.q_stage)) / 3.0,
+            .riven => @as(f32, @floatFromInt(fh.kit.riven.q_stage)) / 3.0,
             else => 0,
         });
         o.put(switch (fh.kind) {
-            .shard => @floatFromInt(@intFromBool(fh.kit.shard.ult_t > 0 and !fh.kit.shard.r2_used)),
-            .grit => @floatFromInt(@intFromBool(fh.kit.grit.w_ready)),
-            .glint => @floatFromInt(@intFromBool(fh.kit.glint.zone_t > 0)),
+            .riven => @floatFromInt(@intFromBool(fh.kit.riven.ult_t > 0 and !fh.kit.riven.r2_used)),
+            .darius => @floatFromInt(@intFromBool(fh.kit.darius.w_ready)),
+            .fiora => @floatFromInt(@intFromBool(fh.kit.fiora.zone_t > 0)),
             else => 0,
         });
         var foe_vitals: u4 = 0;
-        if (fh.kind == .glint) {
-            const gk = fh.kit.glint;
+        if (fh.kind == .fiora) {
+            const gk = fh.kit.fiora;
             if (gk.r_t > 0 and gk.r_dst.eql(me)) {
                 for (0..4) |si| if ((gk.r_mask & (@as(u8, 1) << @intCast(si))) != 0) {
                     const rot: u2 = @intCast((si + 2 * @as(usize, team)) % 4);
@@ -1430,7 +1390,6 @@ pub fn observeGame(g: *Game, structs: *const [2][struct_n]Entity, ag: *Agent, vi
     }
     std.debug.assert(o.i == off_combat + 16);
 
-    // [1672..1720) (48): Self Extended + Arena
     for (0..data.core_hero_count) |hk_i| o.bit(data.visualBase(h.kind) == @as(data.HeroKind, @enumFromInt(hk_i)));
     o.put(st.ap / 300);
     o.put(st.armor_pen);
@@ -1487,11 +1446,9 @@ pub fn observeGame(g: *Game, structs: *const [2][struct_n]Entity, ag: *Agent, vi
     o.put(g.arena_rate / 100);
     std.debug.assert(o.i == off_combat + 64);
 
-    // [1720..1736) (16): Self Signature Kit
     writeHeroKit(g, team, p, me, h, foe_e, &o);
     std.debug.assert(o.i == off_combat + 80);
 
-    // [1736..1776) (40): Nearest Visible Foe Hero Extended (24) + Foe Signature Kit (16)
     if (foe_e.isNone()) {
         o.pad(off_combat + 120);
     } else {
@@ -1525,7 +1482,6 @@ pub fn observeGame(g: *Game, structs: *const [2][struct_n]Entity, ag: *Agent, vi
     }
     std.debug.assert(o.i == off_combat + 120);
 
-    // [1776..1808) (32): 4 Nearest Visible Enemy Projectiles (4 x 8)
     const proj_k = 4;
     var pnear: [proj_k]struct { sc: f32, e: Entity } = undefined;
     var pn: usize = 0;
@@ -1582,7 +1538,6 @@ pub fn observeGame(g: *Game, structs: *const [2][struct_n]Entity, ag: *Agent, vi
     }
 }
 
-/// Layout and names for the wrapper, as JSON.
 pub fn describe(cfg: Config, w: *std.Io.Writer) !void {
     try w.print("{{\"obs\":{d},\"mask\":{d},\"action_dims\":[{d},{d},{d},{d}],\"agents_per_env\":{d},\"num_envs\":{d},", .{ obs_n, mask_n, action_dims[0], action_dims[1], action_dims[2], action_dims[3], Batch.agentsPerEnv(cfg), cfg.num_envs });
     try w.print("\"blocks\":{{\"self\":[{d},{d}],\"global\":[{d},{d}],\"heroes\":[{d},{d}],\"structures\":[{d},{d}],\"entities\":[{d},{d}],\"terrain\":[{d},{d}],\"combat\":[{d},{d}]}},", .{ off_self, self_f, off_glob, glob_f, off_hero, hero_f, off_struct, struct_f, off_ent, ent_f, off_terrain, terrain_f, off_combat, combat_f });

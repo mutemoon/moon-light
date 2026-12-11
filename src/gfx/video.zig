@@ -1,4 +1,3 @@
-//! Pipes raw 60fps BGRA frames straight into `ffmpeg` to encode an H.264 MP4 without temporary PNGs.
 const std = @import("std");
 
 pub const Video = struct {

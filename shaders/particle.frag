@@ -12,12 +12,11 @@ layout(location = 0) out vec4 o_color;
 
 void main() {
     float r = length(v_uv), a;
-    // Saturate in linear space while keeping the HDR peak.
     float peak = max(max(v_color.r, max(v_color.g, v_color.b)), 1e-3);
     vec3 col = pow(v_color.rgb / peak, vec3(2.0)) * peak;
     if (v_param.w < 0.5) col = v_color.rgb;
     int kind = int(v_param.x + 0.5);
-    if (v_tex.x >= 0.0) {     // procedural texture layer
+    if (v_tex.x >= 0.0) {
         vec2 puv = vfxWarp(v_uv * 0.5 + 0.5, v_tex2, v_param.y, frame.sun.w);
         vec4 s = vfxMask(vfxSample(v_tex, puv, v_param.y, v_param.z, frame.sun.w), v_tex2, v_uv * 0.5 + 0.5, v_param.y, frame.sun.w);
         a = s.r;
@@ -29,29 +28,29 @@ void main() {
             col = mix(col * 0.18, col * 1.45, filled);
             a *= mix(0.65, 1.0, filled);
         }
-    } else if (kind == 0) {            // glow
+    } else if (kind == 0) {
         a = pow(max(1.0 - r, 0.0), 2.0);
-    } else if (kind == 1) {     // spark / streak
+    } else if (kind == 1) {
         a = pow(max(1.0 - abs(v_uv.y), 0.0), 1.5) * pow(max(1.0 - abs(v_uv.x), 0.0), 0.7);
         col += vec3(0.25) * a * length(col);
-    } else if (kind == 2) {     // smoke
+    } else if (kind == 2) {
         float n = fbm(v_uv * 1.8 + v_param.y * 17.0 + v_param.z * 0.8);
         a = smoothstep(1.0, 0.25, r + (n - 0.5) * 1.1);
         col *= 0.65 + 0.7 * n + 0.25 * v_uv.y;
-    } else if (kind == 3) {     // four-point star
+    } else if (kind == 3) {
         vec2 q = abs(v_uv);
         a = pow(max(1.0 - r, 0.0), 2.5) + smoothstep(0.10, 0.0, q.x * q.y * 8.0) * pow(max(1.0 - r, 0.0), 1.5);
-    } else if (kind == 4) {     // ring
+    } else if (kind == 4) {
         a = smoothstep(0.16, 0.0, abs(r - 0.82));
-    } else if (kind == 5) {     // flame
+    } else if (kind == 5) {
         float n = fbm(v_uv * 2.2 + vec2(v_param.y * 23.0, -v_param.z * 2.5));
         a = smoothstep(0.9, 0.1, r + (n - 0.45) * 0.9 + v_param.z * 0.35);
         col = mix(col, col * vec3(1.6, 1.9, 2.4), smoothstep(0.5, 1.0, a));
-    } else if (kind == 7) {     // cut: an ink slit with a bright hard edge
+    } else if (kind == 7) {
         float d = abs(v_uv.x) + pow(abs(v_uv.y), 0.8) * 1.4;
         a = smoothstep(1.0, 0.85, d);
         col *= smoothstep(0.50, 0.62, d);
-    } else {                    // feather / leaf sliver
+    } else {
         a = smoothstep(1.0, 0.75, abs(v_uv.x) + pow(abs(v_uv.y), 0.8) * 1.4);
     }
     a *= v_color.a;

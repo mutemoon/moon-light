@@ -1,5 +1,3 @@
-//! Hero skeleton shared by the Studio baker (bind pose) and the animator.
-//! Bind pose: facing +x, +y up, +z right, limbs hanging straight down, ~2 units tall.
 const std = @import("std");
 const hs = @import("studio_bake").hero_spec;
 
@@ -10,8 +8,8 @@ pub const Bone = enum(u8) {
     weapon, offhand,
     cape0, cape1, cape2, cape3, cape4,
     skirt_f, skirt_b, skirt_l, skirt_r,
-    shell0, shell1, shell2, shell3, shell4, shell5, // breakable body sherds / guard shields
-    shell_r, shell_l, // breakable shoulders
+    shell0, shell1, shell2, shell3, shell4, shell5,
+    shell_r, shell_l,
 };
 pub const count = std.enums.values(Bone).len;
 
@@ -19,30 +17,31 @@ comptime {
     std.debug.assert(count == hs.game_bone_count);
 }
 
+pub const packNormal = hs.packNormal;
+pub const unpackNormal = hs.unpackNormal;
+pub const packTangent = hs.packTangent;
+
 pub const Vertex = extern struct {
     p: [3]f32,
-    n: [3]f32,
-    color: [4]u8, // rgb (sRGB), emissive
-    mat: [4]u8, // metal, rough, ao, edge (128 = flat)
-    bones: [4]u8, // two indices, material id (metrics), material family
-    weights: [4]u8, // two weights, unused, team-colour fraction
+    n: [2]i16,
+    uv: [2]f16 = .{ 0, 0 },
+    tan: [4]i8 = .{ 0, 0, 0, 0 },
+    color: [4]u8,
+    mat: [4]u8,
+    bones: [4]u8,
+    weights: [4]u8,
 };
 
-/// Mesh blob: 2 x Header per asset (full detail, gameplay LOD), then vertices, then u32 indices.
 pub const Header = extern struct { first_index: u32, index_count: u32, first_vertex: u32, vertex_count: u32 };
 
-
-/// 磐's vat: slumped to his left. Shared by the sculpt, the rig and the sherd pivots.
 pub const vat = struct {
     pub const centre = [3]f32{ -0.04, 1.00, -0.02 };
     pub const tilt_x: f32 = -0.50;
     pub const tilt_z: f32 = 0.12;
-    /// Sherd boundaries in degrees around the vat axis: one big piece, the rest uneven.
     pub const edges = [7]f32{ -50, 38, 85, 150, 182, 262, 310 };
     pub fn mid(i: usize) f32 {
         return (edges[i] + edges[i + 1]) * 0.5 * std.math.pi / 180.0;
     }
-    /// Vat space -> body space.
     pub fn place(q: [3]f32) [3]f32 {
         const cz = @cos(tilt_z);
         const sz = @sin(tilt_z);
@@ -98,7 +97,6 @@ const hero_pivots = blk: {
     break :blk t;
 };
 
-/// Bind positions derived directly from Moon Studio's ANSUR II CharSpec. Limbs hang straight down so IK lengths are exact height differences.
 pub fn pivots(hero: usize) [count][3]f32 {
     return hero_pivots[if (hero < hero_pivots.len) hero else 0];
 }
@@ -119,12 +117,10 @@ const hero_sizes = blk: {
     break :blk t;
 };
 
-/// Whole-body scale over the rig (hero_spec `height / rig_height`): clips stay authored at rig size.
 pub fn size(hero: usize) f32 {
     return hero_sizes[if (hero < hero_sizes.len) hero else 0][0];
 }
 
-/// Silhouette height in rig units, after `size`.
 pub fn height(hero: usize) f32 {
     return hero_sizes[if (hero < hero_sizes.len) hero else 0][1];
 }

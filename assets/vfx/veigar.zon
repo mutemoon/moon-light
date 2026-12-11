@@ -64,6 +64,7 @@
     .skills = .{
         // Q: Baleful Strike — 0.25s windup -> dark-violet swirling bolt with bright gold/magenta burst on hit
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.46, .dur = 0.24, .tex = "baleful_head", .col = .b, .col2 = .a, .k = 1.24, .a = 0.88, .toon = true },
                 .{ .what = .flash, .pt = .grip, .r = 0.42, .dur = 0.15, .col = .b, .k = 1.22 },
@@ -81,6 +82,7 @@
         },
         // W: Dark Matter — 1.221s dark vortex & falling droplets -> blazing magenta-gold meteor slam & dark crater
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.48, .dur = 0.25, .tex = "baleful_head", .col = .a, .col2 = .b, .k = 1.20, .a = 0.86, .toon = true },
                 .{ .what = .flash, .pt = .grip, .r = 0.44, .dur = 0.16, .col = .a, .k = 1.18 },
@@ -113,6 +115,7 @@
         },
         // E: Event Horizon — 0.5s swirling dark-violet mist ring -> 5 obsidian-violet inward-leaning spires with gold rune tips
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.52, .dur = 0.18, .col = .b, .k = 1.26 },
                 .{ .what = .sprite, .pt = .grip, .r = 0.44, .dur = 0.24, .tex = "baleful_head", .col = .b, .col2 = .a, .k = 1.20, .a = 0.86, .toon = true },
@@ -139,6 +142,7 @@
         },
         // R: Primordial Burst — magenta/cyan cast sigil -> colossal pitch-black void core orb -> blue shockwave & crimson sky pillar centered on target
         .{
+            .shape = .single,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.15, .h = 0.44, .dur = 0.25, .tex = "primordial_sigil", .toon = true, .col = .a, .pal2 = .magenta, .k = 1.24, .a = 0.88, .spin = 3.2 },
                 .{ .what = .sprite, .at = 0.08, .pt = .chest, .r = 1.10, .dur = 0.20, .tex = "primordial_sigil", .pal = .ice, .pal2 = .moon, .k = 1.36, .a = 0.92, .toon = true, .ramp = .strike },
@@ -149,7 +153,6 @@
             .proj = .{ .tex = "primordial_orb", .mask = "abyss_mask", .shell_kind = .sphere, .r = 0.90, .h = 0.90, .spin = 4.5, .dark_core = true, .ink = true, .toon = true, .distort = true, .col = .a, .pal2 = .ice, .k = 1.40, .a = 0.96, .trail_w = 0.68, .trail_l = 2.4, .emit_pk = .smoke, .emit_tex = "void_smoke" },
             .on_hit = .{
                 .{ .what = .sprite, .pt = .chest, .r = 1.30, .dur = 0.24, .tex = "primordial_sigil", .pal = .flame, .pal2 = .blood, .k = 1.38, .a = 0.94, .toon = true, .ramp = .strike },
-                .{ .what = .shock, .pt = .chest, .r = 2.6, .dur = 0.28, .pal = .ice, .pal2 = .void_purple, .k = 1.35, .a = 0.90 },
                 .{ .what = .flash, .pt = .chest, .r = 1.35, .dur = 0.20, .pal = .ember, .k = 1.40 },
                 .{ .what = .halo, .at = 0.02, .pt = .chest, .r = 1.95, .dur = 0.32, .col = .a, .k = 1.28 },
                 .{ .what = .shell, .at = 0.02, .shell_kind = .pillar, .pt = .chest, .up = -1.1, .r = 0.34, .h = 9.8, .dur = 0.34, .tex = "primordial_pillar", .mask = "abyss_mask", .toon = true, .distort = true, .pal = .flame, .pal2 = .blood, .k = 1.44, .a = 0.94, .ramp = .strike, .shake = 0.42 },

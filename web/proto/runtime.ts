@@ -1,4 +1,3 @@
-// Interprets the tables in gen.ts. Shared by the website and the control-plane server; no dependencies.
 import { routes, schemas } from "./gen.ts";
 import type { ApiError, Routes } from "./gen.ts";
 
@@ -30,7 +29,6 @@ const formats = {
   name: /^[\p{L}\p{N}_]+$/u,
 };
 
-/** Returns the path of the first problem, or null when `v` matches. Unknown fields are problems. */
 export function check(s: Schema, v: unknown, at = "$"): string | null {
   switch (s[0]) {
     case "ref":
@@ -85,7 +83,6 @@ export class CallError extends Error {
   }
 }
 
-/** Typed call. Validates both directions, so a drifting server fails loudly here. */
 export async function call<K extends keyof Routes>(base: string, name: K, req: Routes[K]["req"], token?: string): Promise<Routes[K]["res"]> {
   const r: RouteInfo = routes[name];
   const bad = check(["ref", r.req], req);

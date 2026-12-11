@@ -1,4 +1,3 @@
-//! Jungle contact sheet: `zig build look -- camps`.
 const look = @import("look.zig");
 const game = @import("sim/game.zig");
 const App = @import("app.zig").App;
@@ -9,7 +8,6 @@ const warm = look.warm;
 const u = look.u;
 const arena = look.arena;
 
-/// Jungle: every camp of the blue half in place at 1:32, then the cast side by side, close, and struck.
 pub fn campSheet(a: *App, topic: []const u8) !void {
     var s: Sheet = .{ .app = a, .cols = 3, .tw = 560, .th = 420 };
     a.hide_ui = true;
@@ -18,8 +16,8 @@ pub fn campSheet(a: *App, topic: []const u8) !void {
     for (a.g.camps, 0..) |c, i| if (game.jungle.half(i) == 0) {
         a.cam.at = c.home;
         a.cam.zoom = 8;
-        try warm(a, 0.6); // first sight plays the rise
-        try s.add(&.{c.mark}); // b blue buff, r red buff, w wolves, t turtle, h hens, g stone bugs
+        try warm(a, 0.6);
+        try s.add(&.{c.mark});
     };
     try sandbox(a, .warden);
     const g = a.g;
@@ -33,7 +31,6 @@ pub fn campSheet(a: *App, topic: []const u8) !void {
     try s.add("blue buff, wolves, turtle close");
     a.cam.at = u(arena + 3, 34);
     try s.add("red buff, hens, bugs close");
-    // Struck from the camera's side: cracks open where the blow lands, no white.
     for (ents) |e| g.hit(.{ .src = g.player, .dst = e, .amount = 120, .dtype = .physical, .flags = .{ .basic = true } });
     a.cam.at = u(arena - 1, 34);
     a.cam.zoom = 6;
@@ -42,7 +39,6 @@ pub fn campSheet(a: *App, topic: []const u8) !void {
     try s.finish(topic);
 }
 
-/// Wild & road shadow sheet (single-column for side-by-side comparison): `zig build look -- wild`.
 pub fn wildSheet(a: *App, topic: []const u8) !void {
     var s: Sheet = .{ .app = a, .cols = 1, .tw = 640, .th = 360 };
     a.hide_ui = true;
@@ -63,4 +59,3 @@ pub fn wildSheet(a: *App, topic: []const u8) !void {
     }
     try s.finish(topic);
 }
-

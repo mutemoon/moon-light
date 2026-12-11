@@ -1,4 +1,3 @@
-//! Data-driven casting plus the shared effect primitives.
 const std = @import("std");
 const math = @import("math");
 const data = @import("data.zig");
@@ -41,7 +40,6 @@ pub fn ready(h: *const comp.Hero, slot: u8) bool {
     return rank_ok and charge_ok and h.cd[slot] <= 0 and h.mp >= kits.manaCost(h, slot);
 }
 
-/// Start an ability: pay, face, wind up. `resolve` fires when the windup ends.
 pub fn cast(g: *Game, e: Entity, slot: u8, cursor: Vec2) void {
     const h = g.w.get(e, .hero) orelse return;
     if (slot > 3) return;
@@ -72,15 +70,13 @@ pub fn cast(g: *Game, e: Entity, slot: u8, cursor: Vec2) void {
     h.cd[slot] = a.cooldown(sp.rank, st);
     h.cd_max[slot] = h.cd[slot];
     h.recall = 0;
-    kits.onAbilityCast(g, e, h, slot);
-    items.onCast(h, slot);
-    if (a.kind != .self_buff) pos.face = cursor.sub(pos.p).norm().angle();
+    if (a.kind != .self_buff and cursor.sub(pos.p).len() > 1e-3) {
+        pos.face = cursor.sub(pos.p).angle();
+    }
     g.w.get(e, .attack).?.windup = 0;
-    const windup = kits.castWindup(h, slot) orelse a.windup;
-    const cv = kits.castVariant(h, slot);
     h.cast = .{
         .slot = slot,
-        .t = windup,
+        .t = a.windup,
         .at = cursor,
         .owner_kind = sp.owner_kind,
         .origin_slot = sp.origin_slot,
@@ -88,8 +84,14 @@ pub fn cast(g: *Game, e: Entity, slot: u8, cursor: Vec2) void {
         .is_override = sp.is_override,
         .convert_ad_to_ap = sp.convert_ad_to_ap,
         .form = h.spell.form,
-        .cast_variant = cv,
+        .cast_variant = 0,
     };
+    kits.onAbilityCast(g, e, h, slot);
+    items.onCast(h, slot);
+    const windup = kits.castWindup(h, slot) orelse a.windup;
+    const cv = kits.castVariant(h, slot);
+    h.cast.t = windup;
+    h.cast.cast_variant = cv;
     h.cast_lock = windup + a.recover;
     g.emit(.{ .cast = .{ .src = e, .slot = slot, .p = pos.p, .dir = pos.face, .a = a, .variant = cv } });
     if (windup <= 0) resolve(g, e);
@@ -100,7 +102,6 @@ pub fn castSystem(g: *Game) void {
     while (q.next()) |r| {
         const h = r.get(.hero);
         if (h.cast.slot < 4) {
-            // Hard/cast-blocking CC or death during the windup eats the cast.
             if (!r.get(.unit).alive or effect.blocksCast(r.get(.buffs))) {
                 h.cast = .{};
                 h.cast_lock = 0;
@@ -227,8 +228,8 @@ pub fn dashImpact(g: *Game, e: Entity, slot: u8) void {
     const sp = spellbook.resolveSlot(h, slot);
     const a = sp.def;
     h.cast_lock = @max(h.cast_lock, a.recover);
-    if (a.style == .glint_q) {
-        kits.glint.onQImpact(g, e, h, a, spellbook.computeDamage(sp, g.w.get(e, .stats).?.*));
+    if (a.style == .fiora_q) {
+        kits.fiora.onQImpact(g, e, h, a, spellbook.computeDamage(sp, g.w.get(e, .stats).?.*));
         return;
     }
     if (a.radius <= 0) return;
@@ -237,30 +238,26 @@ pub fn dashImpact(g: *Game, e: Entity, slot: u8) void {
     circle(g, e, g.w.get(e, .unit).?.team, p, a.radius, a, spellbook.computeDamage(sp, g.w.get(e, .stats).?.*), 0);
 }
 
-/// Damage + crowd control to one target (default variant 0).
 pub fn strike(g: *Game, src: Entity, dst: Entity, a: *const Ability, dmg: f32) void {
     strikeVar(g, src, dst, a, dmg, 0);
 }
 
-/// Damage + crowd control to one target with explicit VFX variant.
 pub fn strikeVar(g: *Game, src: Entity, dst: Entity, a: *const Ability, dmg: f32, variant: u8) void {
     if (kits.realmIsolated(g, src, dst)) return;
-    if (a.style == .plume_r) {
-        kits.plume.onRStrike(g, src, dst, dmg);
+    if (a.style == .irelia_r) {
+        kits.irelia.onRStrike(g, src, dst, dmg);
         return;
     }
-    const final_dmg = if (a.style == .pyre_w) kits.pyre.onWStrike(g, src, dst, dmg) else dmg;
+    const final_dmg = if (a.style == .aatrox_w) kits.aatrox.onWStrike(g, src, dst, dmg) else dmg;
     g.hit(.{ .src = src, .dst = dst, .amount = final_dmg, .dtype = a.dtype, .flags = .{ .ability = true }, .style = a.style, .variant = variant });
-    if (a.style == .pyre_w) return;
+    if (a.style == .aatrox_w) return;
     _ = effect.applyCc(g, src, dst, a.cc, a.cc_dur, a.cc_amt);
 }
 
-/// Abilities never damage structures.
 pub fn circle(g: *Game, src: Entity, team: u8, p: Vec2, radius: f32, a: *const Ability, dmg: f32, push: f32) void {
     circleVar(g, src, team, p, radius, a, dmg, push, 0);
 }
 
-/// Circular ability hit with explicit VFX variant.
 pub fn circleVar(g: *Game, src: Entity, team: u8, p: Vec2, radius: f32, a: *const Ability, dmg: f32, push: f32, variant: u8) void {
     var q = g.w.query(&.{ .unit, .pos, .health });
     while (q.next()) |r| {

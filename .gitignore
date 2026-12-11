@@ -10,7 +10,7 @@ web/server/dist/
 web/server/.cloudflare/
 .dev.vars
 ios/Frameworks/
-ios/MoonMoba.xcodeproj/
+ios/MoonLight.xcodeproj/
 ios/build/
 python/.venv/
 __pycache__/

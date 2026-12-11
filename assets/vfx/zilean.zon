@@ -176,6 +176,7 @@
     .skills = .{
         // Q: 定时炸弹 (Time Bomb) — lobbed arc bomb -> 3s clock countdown + radial pie sweep -> fiery temporal blast
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.26, .dur = 0.14, .tex = "time_bomb_orb", .col = .a, .pal = .amber, .pal2 = .moon, .a = 0.84, .k = 1.12, .toon = true },
                 .{ .what = .flash, .pt = .grip, .r = 0.28, .dur = 0.12, .col = .a, .pal = .amber, .a = 0.72, .k = 1.12 },
@@ -258,6 +259,7 @@
         },
         // W: 时光扭曲 (Rewind) — electric cyan core flash + twin tilted golden clockwork chest rings (no ground stamp)
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.56, .dur = 0.18, .col = .b, .pal = .sky, .a = 0.94, .k = 1.32 },
                 .{ .what = .sprite, .pt = .chest, .r = 0.44, .dur = 0.16, .tex = "chrono_sparks", .col = .b, .pal = .sky, .pal2 = .moon, .a = 0.88, .k = 1.28, .toon = true, .spin = 5.0 },
@@ -272,6 +274,7 @@
         },
         // E: 时光发条 (Time Warp) — 3D beam tether + cyan ally haste (variant 0) or amber enemy slow (variant 1)
         .{
+            .shape = .single,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.38, .dur = 0.12, .col = .a, .pal = .amber, .a = 0.86, .k = 1.20 },
             },
@@ -298,12 +301,10 @@
                 // Variant 0: Ally / Self Haste (electric cyan)
                 .{ .when_variant = 0, .what = .flash, .pt = .ground, .up = 1.05, .r = 0.92, .dur = 0.24, .col = .b, .pal = .sky, .a = 0.86, .k = 1.22 },
                 .{ .when_variant = 0, .what = .stamp, .pt = .ground, .r = 1.10, .dur = 0.34, .tex = "warp_ripple", .col = .b, .pal = .sky, .pal2 = .storm, .a = 0.64, .k = 1.12, .toon = true, .spin = 3.0 },
-                .{ .when_variant = 0, .what = .shock, .at = 0.02, .r = 2.0, .dur = 0.28, .col = .b, .pal = .sky, .a = 0.76, .k = 1.16 },
                 .{ .when_variant = 0, .what = .emit, .at = 0.02, .pt = .ground, .up = 1.05, .pk = .spark, .radial = true, .count = 14, .jitter = 0.36, .speed = .{ 1.8, 4.4 }, .up_vel = 1.2, .s0 = 0.16, .a = 0.84, .k = 1.18, .tex = "chrono_sparks", .col = .b, .pal = .sky, .pal2 = .moon },
                 .{ .when_variant = 0, .what = .light, .pt = .ground, .up = 1.05, .r = 4.4, .dur = 0.28, .col = .b, .pal = .sky, .k = 1.18 },
                 // Variant 1: Enemy Slow (amber-orange) — anchored at target (tgt_pos), delayed to tether impact
                 .{ .when_variant = 1, .what = .flash, .at = 0.16, .pt = .ground, .up = 1.05, .r = 0.92, .dur = 0.24, .col = .a, .pal = .flame, .a = 0.90, .k = 1.26 },
-                .{ .when_variant = 1, .what = .shock, .at = 0.16, .r = 1.9, .dur = 0.26, .col = .a, .pal = .flame, .a = 0.78, .k = 1.18 },
                 .{ .when_variant = 1, .what = .shell, .at = 0.16, .shell_kind = .ring_band, .pt = .ground, .up = 1.05, .r = 1.04, .h = 0.54, .dur = 0.46, .tex = "slow_arc", .col = .a, .pal = .flame, .pal2 = .amber, .a = 0.92, .k = 1.22, .toon = true, .spin = 2.2 },
                 .{ .when_variant = 1, .what = .emit, .at = 0.17, .pt = .ground, .up = 1.05, .pk = .spark, .radial = true, .count = 12, .jitter = 0.36, .speed = .{ 1.6, 3.8 }, .up_vel = -0.4, .s0 = 0.16, .a = 0.84, .k = 1.16, .tex = "chrono_sparks", .col = .a, .pal = .flame, .pal2 = .amber },
                 .{ .when_variant = 1, .what = .light, .at = 0.16, .pt = .ground, .up = 1.05, .r = 4.2, .dur = 0.28, .col = .a, .pal = .flame, .k = 1.18 },
@@ -311,10 +312,10 @@
         },
         // R: 时光倒流 (Chronoshift) — 4 sculpted 3D golden hourglasses orbiting at chest -> stasis cocoon -> electric cyan-blue revival rays
         .{
+            .shape = .single,
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.92, .dur = 0.24, .col = .a, .pal = .amber, .a = 0.90, .k = 1.30 },
                 .{ .what = .sprite, .pt = .chest, .r = 1.15, .dur = 0.30, .tex = "chrono_dial", .col = .a, .pal = .amber, .pal2 = .moon, .a = 0.82, .k = 1.18, .toon = true, .spin = 3.2 },
-                .{ .what = .shock, .at = 0.02, .r = 2.0, .dur = 0.28, .col = .a, .pal = .amber, .a = 0.72, .k = 1.16 },
             },
             .release = .{},
             .field = .{
@@ -341,15 +342,13 @@
             .area = .{
                 // Variant 1: Lethal trigger flash into 2s stasis cocoon
                 .{ .when_variant = 1, .what = .flash, .pt = .ground, .up = 1.05, .r = 1.45, .dur = 0.26, .col = .a, .pal = .amber, .a = 0.94, .k = 1.34 },
-                .{ .when_variant = 1, .what = .shock, .at = 0.01, .r = 2.5, .dur = 0.30, .col = .a, .pal = .amber, .a = 0.82, .k = 1.20 },
                 .{ .when_variant = 1, .what = .shell, .shell_kind = .ring_band, .pt = .ground, .up = 1.05, .r = 1.20, .h = 0.36, .dur = 0.36, .tex = "chrono_dial", .col = .a, .pal = .amber, .pal2 = .moon, .a = 0.88, .k = 1.22, .toon = true, .spin = 4.2 },
                 .{ .when_variant = 1, .what = .emit, .at = 0.01, .pk = .star, .radial = true, .count = 12, .jitter = 0.35, .speed = .{ 1.8, 3.8 }, .up_vel = 2.4, .s0 = 0.20, .a = 0.88, .k = 1.20, .tex = "chrono_sparks", .col = .a, .pal = .amber, .pal2 = .moon },
                 // Variant 0: Revival burst (electric cyan-blue vertical light rays)
-                .{ .when_variant = 0, .what = .stamp, .dk = .glow, .r = 1.65, .dur = 0.72, .col = .b, .pal = .storm, .pal2 = .sky, .a = 0.76, .k = 1.22 },
+                .{ .when_variant = 0, .what = .stamp, .dk = .glow, .r = 1.65, .dur = 0.72, .col = .b, .pal = .storm, .pal2 = .sky, .a = 0.76, .k = 1.22, .shake = 0.24 },
                 .{ .when_variant = 0, .what = .shell, .at = 0.02, .shell_kind = .pillar, .pt = .ground, .r = 1.18, .h = 4.2, .dur = 0.74, .tex = "revive_rays", .distort = true, .toon = true, .col = .b, .pal = .sky, .pal2 = .storm, .a = 0.90, .k = 1.32 },
                 .{ .when_variant = 0, .what = .shell, .at = 0.02, .shell_kind = .pillar, .pt = .ground, .r = 0.72, .h = 4.8, .dur = 0.62, .tex = "revive_rays", .distort = false, .toon = true, .col = .b, .pal = .moon, .pal2 = .sky, .a = 0.86, .k = 1.40 },
                 .{ .when_variant = 0, .what = .flash, .pt = .ground, .up = 1.1, .r = 1.65, .dur = 0.36, .col = .b, .pal = .sky, .a = 0.94, .k = 1.34 },
-                .{ .when_variant = 0, .what = .shock, .at = 0.04, .r = 3.2, .dur = 0.40, .col = .b, .pal = .sky, .a = 0.78, .k = 1.18, .shake = 0.24 },
                 .{ .when_variant = 0, .what = .emit, .at = 0.03, .pk = .star, .radial = true, .count = 20, .jitter = 0.42, .speed = .{ 1.8, 4.2 }, .up_vel = 3.8, .s0 = 0.22, .a = 0.86, .k = 1.22, .tex = "chrono_sparks", .col = .b, .pal = .sky, .pal2 = .storm },
                 .{ .when_variant = 0, .what = .light, .pt = .ground, .up = 1.1, .r = 6.8, .dur = 0.56, .col = .b, .pal = .sky, .k = 1.28 },
             },

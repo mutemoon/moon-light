@@ -1,4 +1,3 @@
-//! Rammus — The Armordillo: tank/engage melee fighter with armor-to-AD scaling, rolling knockup, reflect curl, taunt, and leaping slam.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 
@@ -260,7 +259,6 @@ fn resolveSlam(g: *c.Game, e: c.Entity, h: *c.comp.Hero, rank: u8, st: *const c.
     h.kit.dyn.pt[pt_r_land] = pos;
 }
 
-/// Applies Defensive Ball Curl bonus resistances and Spiked Shell armor/MR-to-AD passive.
 pub fn stats(h: *const c.comp.Hero, s: *c.data.Stats) void {
     if (h.kit.dyn.u[u_q_active] == 1) {
         const idx = c.rankIdx(h.rank[0], 5);
@@ -275,7 +273,6 @@ pub fn stats(h: *const c.comp.Hero, s: *c.data.Stats) void {
     s.ad += 0.15 * s.armor + 0.15 * s.mr;
 }
 
-/// Restricts Frenzying Taunt (E) to casts with a valid enemy target within 325 units.
 pub fn canCast(g: *c.Game, e: c.Entity, h: *const c.comp.Hero, slot: u8, cursor: ?c.Vec2) bool {
     _ = h;
     if (slot == 2) {
@@ -284,7 +281,6 @@ pub fn canCast(g: *c.Game, e: c.Entity, h: *const c.comp.Hero, slot: u8, cursor:
     return true;
 }
 
-/// Executes Q/W/E/R active effects after windup completes.
 pub fn special(ctx: c.kit_api.CastCtx) void {
     const g = ctx.g;
     const e = ctx.e;
@@ -353,7 +349,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     }
 }
 
-/// Reflects magic damage back to physical attackers while Defensive Ball Curl (W) is active.
 pub fn onHurt(g: *c.Game, e: c.Entity, h: *c.comp.Hero, max_hp: f32, dealt: f32, dtype: c.data.DamageType) void {
     _ = max_hp;
     if (dealt <= 0 or h.kit.dyn.u[u_w_active] == 0) return;
@@ -375,7 +370,6 @@ pub fn onHurt(g: *c.Game, e: c.Entity, h: *c.comp.Hero, max_hp: f32, dealt: f32,
     });
 }
 
-/// Advances Powerball collision/ramp, Defensive Ball Curl expiry, and Soaring Slam landing/aftershocks.
 pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     if (g.aliveUnit(e) == null) {
         h.kit.dyn.u[u_q_active] = 0;
@@ -460,7 +454,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
     }
 }
 
-/// Bot combo: Q engage -> R slam / E taunt -> W curl once in close range.
 pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
     const g = ctx.g;
     const e = ctx.e;
@@ -513,10 +506,8 @@ test "rammus passive spiked shell and W defensive curl scale armor, mr, ad, and 
     g.w.get(foe, .hero).?.mp = g.w.get(foe, .stats).?.mp;
 
     const base_st = g.w.get(p, .stats).?.*;
-    // Passive: 15% armor + 15% mr added to AD
     try std.testing.expect(base_st.ad > def.base.ad + def.per.ad * 17.0 + 10.0);
 
-    // Cast W (Defensive Ball Curl)
     g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, p) } });
     c.runSim(g, 0.25);
 
@@ -525,7 +516,6 @@ test "rammus passive spiked shell and W defensive curl scale armor, mr, ad, and 
     try std.testing.expect(w_st.mr > base_st.mr + 45.0);
     try std.testing.expect(w_st.ad > base_st.ad + 15.0);
 
-    // Position foe in melee range and make foe basic attack Rammus to verify W reflection
     g.teleport(foe, .{ .x = 6500, .y = 7000 });
     g.tick();
     const foe_hp_before = g.w.get(foe, .health).?.hp;
@@ -548,7 +538,6 @@ test "rammus Q powerball knockup/slow, E taunt, and R soaring slam" {
     g.w.get(p, .hero).?.mp = g.w.get(p, .stats).?.mp;
     g.w.get(foe, .hero).?.mp = g.w.get(foe, .stats).?.mp;
 
-    // Place static creep dummy without .mover (outside Q 250-radius initial aura) and foe nearby
     const creep = g.w.spawnWith(.{
         .pos = c.comp.Position{ .p = .{ .x = 6780, .y = 7000 }, .prev = .{ .x = 6780, .y = 7000 } },
         .unit = c.comp.Unit{ .kind = .wolf_big, .team = 2, .radius = 70 },
@@ -559,7 +548,6 @@ test "rammus Q powerball knockup/slow, E taunt, and R soaring slam" {
     g.teleport(foe, .{ .x = 7500, .y = 7000 });
     g.tick();
 
-    // Cast Q and roll into static creep
     const pre_ms = g.w.get(p, .stats).?.ms;
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6780, .y = 7000 } } });
     c.runSim(g, 0.25);
@@ -572,14 +560,12 @@ test "rammus Q powerball knockup/slow, E taunt, and R soaring slam" {
     try std.testing.expect(g.w.get(creep, .health).?.hp < creep_hp_before);
     try std.testing.expect(g.w.get(creep, .buffs).?.has(.slow));
 
-    // Cast E on static creep (wild monster takes bonus E damage + taunt)
     const creep_hp_e = g.w.get(creep, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, creep) } });
     c.runSim(g, 0.30);
     try std.testing.expect(g.w.get(creep, .buffs).?.has(.taunt));
     try std.testing.expect(g.w.get(creep, .health).?.hp < creep_hp_e);
 
-    // Cast R (Soaring Slam) onto distant lvl-18 foe and verify landing telegraph_ring
     const foe_hp_r = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.25);
@@ -603,7 +589,6 @@ test "rammus Q powerball knockup/slow, E taunt, and R soaring slam" {
     c.runSim(g, 3.1);
     try std.testing.expectEqual(@as(u8, 0), g.w.get(p, .hero).?.kit.dyn.u[u_r_aftershocks]);
 
-    // Verify Q -> R center knockup combo
     g.w.kill(creep);
     g.teleport(p, .{ .x = 6900, .y = 7000 });
     g.tick();

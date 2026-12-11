@@ -70,7 +70,7 @@
         .{ .when_buff = .empower, .pt = .back_l, .tex = "spirit_burst", .r = 0.26, .col = .a, .col2 = .a, .k = 1.15, .a = 0.90, .toon = false, .emit_pk = .glow, .emit_rate = 16, .emit_size = 0.26, .emit_speed = 0.75, .emit_spread = 0.50 },
         .{ .when_buff = .empower, .pt = .back_r, .tex = "spirit_burst", .r = 0.26, .col = .a, .col2 = .a, .k = 1.15, .a = 0.90, .toon = false, .emit_pk = .glow, .emit_rate = 16, .emit_size = 0.26, .emit_speed = 0.75, .emit_spread = 0.50 },
         // W Focused Resolve: overhead True Sight twin golden eyes on dark ink sclera backing above tethered/rooted target
-        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 2.0, .pt = .head, .up = 0.46, .tex = "resolve_eye_bg", .r = 0.58, .fixed_rot = 0.0, .spin = 0.0, .pal = .ink, .k = 1.0, .a = 0.92, .add = 0.0, .toon = false },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 2.0, .pt = .head, .up = 0.46, .tex = "resolve_eye_bg", .r = 0.58, .fixed_rot = 0.0, .spin = 0.0, .pal = .ink, .k = 1.0, .a = 0.60, .add = 0.0, .toon = false },
         .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 2.0, .pt = .head, .up = 0.46, .tex = "resolve_eye", .r = 0.56, .fixed_rot = 0.0, .spin = 0.0, .pal = .gold, .pal2 = .ink, .k = 1.08, .a = 0.98, .add = 1.0, .toon = false },
         // E Inspire / Defiance: clear round spherical jade bubble enclosing hero + crisp emerald foot ring + subtle breeze arc
         .{ .on_shielded_allies = true, .pt = .chest, .up = -0.10, .tex = "inspire_dome", .shell_kind = .sphere, .r = 1.22, .h = 1.22, .spin = 0.55, .col = .a, .col2 = .a, .k = 1.02, .a = 0.26, .ink = false, .toon = false, .distort = false },
@@ -81,6 +81,7 @@
     .skills = .{
         // Q: Inner Flame (variant 0) & Mantra Soulflare 1st Nova (variant 1) & 2nd Detonation Blast (variant 2)
         .{
+            .shape = .line, .variant_shapes = .{ .{ .variant = 0, .shape = .circle }, .{ .variant = 1, .shape = .circle }, .{ .variant = 2, .shape = .circle } },
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.56, .dur = 0.25, .tex = "soulflare_orb", .col = .a, .col2 = .a, .k = 1.15, .a = 0.94, .toon = false },
                 .{ .what = .sprite, .at = 0.08, .pt = .grip, .r = 0.62, .dur = 0.18, .tex = "mantra_star", .col = .a, .col2 = .a, .k = 1.18, .a = 0.88, .toon = false, .ramp = .strike },
@@ -131,6 +132,7 @@
         },
         // W: Focused Resolve — emerald cast -> solid 3-stop aqua/violet/blood tether + dark-backed twin golden eyes -> crisp mint ring & wide emerald crescent ribbons on root
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.50, .dur = 0.24, .tex = "mantra_fan", .col = .a, .col2 = .b, .k = 1.15, .a = 0.90, .toon = false },
                 .{ .what = .flash, .pt = .grip, .r = 0.44, .dur = 0.16, .col = .a, .k = 1.15, .a = 0.86 },
@@ -150,13 +152,13 @@
         },
         // E: Inspire (variant 0) & Mantra Defiance primary (variant 1) / spread (variant 2)
         .{
+            .shape = .single, .variant_shapes = .{ .{ .variant = 1, .shape = .circle } },
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.36, .dur = 0.12, .col = .a, .k = 1.08, .a = 0.72 },
             },
             .release = .{},
             .area = .{
                 .{ .what = .flash, .pt = .ground, .up = 0.75, .r = 0.75, .dur = 0.12, .col = .a, .k = 1.04, .a = 0.56 },
-                .{ .what = .shock, .pt = .ground, .r = 1.24, .dur = 0.24, .col = .a, .k = 1.10, .a = 0.76 },
                 .{ .what = .stamp, .pt = .ground, .r = 1.24, .dur = 0.34, .tex = "inspire_ring", .col = .a, .col2 = .a, .k = 1.08, .a = 0.74, .toon = false, .ramp = .strike },
                 .{ .what = .emit, .at = 0.02, .pk = .star, .pt = .ground, .up = 0.75, .radial = true, .count = 6, .jitter = 0.35, .speed = .{ 1.2, 2.4 }, .up_vel = 1.0, .s0 = 0.10, .s1 = 0.03, .tex = "soulflare_orb", .col = .a, .col2 = .a, .k = 1.06, .a = 0.76 },
                 .{ .when_variant = 1, .what = .stamp, .pt = .ground, .r = 2.10, .dur = 0.46, .tex = "spirit_lotus", .col = .a, .col2 = .a, .k = 1.12, .a = 0.74, .toon = false, .ramp = .strike, .spin = 1.8 },
@@ -166,6 +168,7 @@
         },
         // R: Mantra — emerald starburst at chest + mantle halo + rising emerald wisps (ongoing hand/mantle flames in live_vfx)
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.70, .dur = 0.16, .col = .a, .k = 1.12, .a = 0.82 },
             },

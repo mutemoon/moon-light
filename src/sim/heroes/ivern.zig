@@ -1,4 +1,3 @@
-//! Ivern — The Green Father (clean-room implementation from docs/wiki/ivern.md).
 const c = @import("common.zig");
 const std = c.std;
 const math = c.math;
@@ -37,7 +36,6 @@ const r_smash_range: f32 = 800.0;
 const r_smash_half_width: f32 = 100.0;
 const r_smash_cd: f32 = 3.0;
 
-// Buff tags
 const tag_q_root: f32 = 711.0;
 const tag_q_recast: f32 = 712.0;
 const tag_q_ally_dash: f32 = 713.0;
@@ -45,7 +43,6 @@ const tag_w_empower: f32 = 714.0;
 const tag_smash_cd: f32 = 715.0;
 const tag_q_wild_hit: f32 = 716.0;
 
-// Field tags
 const tag_grove_growing: u8 = 81;
 const tag_grove_ready: u8 = 82;
 const tag_brush: u8 = 83;
@@ -56,16 +53,7 @@ const tag_brush_seed: u8 = 87;
 const tag_q_dash_tether: u8 = 88;
 const tag_daisy_wave: u8 = 89;
 
-// Summon tag
 const tag_daisy: u8 = 11;
-
-// dyn.u slots:
-// u[0]: synced W charge count
-// u[1]: pending passive camp + 1 (0 = none)
-// u[2]: Daisy smash stack count (0..2)
-// u[3]: Daisy swing edge latch (0/1)
-// u[4]: Q recast hit wild monster flag (0/1/2)
-// u[5]: Daisy alive flag (0/1)
 
 pub const def: data.HeroDef = .{
     .name = "艾翁",
@@ -99,7 +87,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.034,
     },
     .projectile_speed = 1600,
-    .visual_base = .plume,
+    .visual_base = .irelia,
     .abilities = .{
         .{
             .name = "根除者",
@@ -343,12 +331,10 @@ fn applyTriggerseedShield(g: *Game, src: Entity, dst: Entity, amount: f32, dur: 
 pub fn onMoveOrder(g: *Game, e: Entity, p: Vec2) bool {
     const h = g.w.get(e, .hero) orelse return false;
     if (h.kit.dyn.channel.active and h.kit.dyn.channel.slot == 250) {
-        // First 0.15s cannot be cancelled by move order
         if (h.kit.dyn.channel.dur - h.kit.dyn.channel.t < 0.15) return true;
         h.kit.dyn.channel = .{};
         h.kit.dyn.u[1] = 0;
     }
-    // Check if player clicked on a non-epic wild monster within interact range
     var q = g.w.query(&.{ .wild, .unit, .pos });
     while (q.next()) |r| {
         const u = r.get(.unit);
@@ -452,11 +438,9 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.slot) {
         0 => {
-            // Q: Rootcaller
             _ = c.fireBolt(g, e, ctx.cursor, ctx.spell.def, ctx.dmg, q_speed, q_range, q_half_width, false);
         },
         1 => {
-            // W: Brushmaker
             ensureWCharges(h);
             h.kit.dyn.u[0] = h.spell.charges[1].charges;
 
@@ -481,7 +465,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     .color = style.vfx_pal.venom,
                     .blockable = false,
                     .reflectable = false,
-                    .arc_h = 85.0,
+                    .arc_h = 2.2,
                     .no_collide = true,
                     .vfx_slot = 1,
                     .vfx_variant = 0,
@@ -493,7 +477,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         2 => {
-            // E: Triggerseed
             var target = e;
             var best_d = pos.dist(ctx.cursor) + 120.0;
             for (g.heroes[u.team]) |ally| {
@@ -528,9 +511,7 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         3 => {
-            // R: Daisy!
             if (c.summon.findOwned(g, e, tag_daisy)) |daisy| {
-                // Recast: "Daisy, Wait!"
                 h.cd[3] = 0;
                 if (findFieldByTag(g, e, tag_daisy_order)) |idx| g.fields.list[idx] = .{};
                 if (ctx.cursor.dist(pos) <= 150.0) {
@@ -599,7 +580,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const pos = c.posOf(g, e);
     const st = g.w.get(e, .stats) orelse return;
 
-    // 1. W charges sync
     ensureWCharges(h);
     if (h.spell.charges[1].max > 1) {
         const ch = &h.spell.charges[1];
@@ -607,7 +587,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         h.kit.dyn.u[0] = ch.charges + @intFromBool(will_recharge);
     }
 
-    // 2. Passive: prevent basic attacking non-epic wild monsters; plant/harvest groves
     if (g.w.get(e, .order)) |ord| {
         if (ord.kind == .attack) {
             if (g.w.get(ord.target, .unit)) |tu| {
@@ -638,7 +617,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // 3. Q recast window & ally dash on Q-rooted targets
     if (h.kit.dyn.u[4] != 0) {
         if (findMarker(b, e, tag_q_recast) != null and !findQRootedTarget(g, e).isNone()) {
             h.cd[0] = 0;
@@ -671,7 +649,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // 4. Process Fields: Groves, W Brushes, E Seeds
     var in_w_brush = u.brush != 0;
     for (&g.fields.list) |*f| {
         if (f.kind != .ground_zone or f.left <= 0) continue;
@@ -756,7 +733,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     }
     if (in_w_brush) addMarker(b, e, tag_w_empower, w_empower_linger);
 
-    // 5. Daisy Pet management & Daisy Smash
     if (c.summon.findOwned(g, e, tag_daisy)) |daisy| {
         h.kit.dyn.u[5] = 1;
         h.cd[3] = 0;
@@ -863,7 +839,6 @@ test "ivern: passive camp grove, Q root + recast dash, W brush + bonus AA, E shi
     const foe = g.heroes[1][0];
     const h = g.w.get(p, .hero).?;
 
-    // 1. W Brushmaker creates brush and empowers basic attacks
     g.teleport(foe, .{ .x = 6750, .y = 7000 });
     g.tick();
     try std.testing.expectEqual(@as(u8, 3), h.spell.charges[1].charges);
@@ -878,14 +853,23 @@ test "ivern: passive camp grove, Q root + recast dash, W brush + bonus AA, E shi
     const brush_idx = findFieldByTag(g, p, tag_brush).?;
     try std.testing.expectEqual(@as(u8, 1), g.fields.list[brush_idx].slot);
 
-    // 1b. W ranged lob waits 0.44s (flight + ground seed pulse) before sprouting brush
     g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6700, .y = 7000 } } });
-    c.runSim(g, 0.45);
+    c.runSim(g, 0.30);
+    var saw_lob_arc = false;
+    var qp = g.w.query(&.{.proj});
+    while (qp.next()) |r| {
+        const pr = r.get(.proj);
+        if (pr.src.eql(p) and pr.vfx_slot == 1) {
+            try std.testing.expect(pr.arc_h >= 0.5 and pr.arc_h <= 5.0);
+            saw_lob_arc = true;
+        }
+    }
+    try std.testing.expect(saw_lob_arc);
+    c.runSim(g, 0.15);
     try std.testing.expect(findFieldByTag(g, p, tag_brush_seed) != null);
     c.runSim(g, 0.35);
     try std.testing.expect(findFieldByTag(g, p, tag_brush_seed) == null);
 
-    // 2. E Triggerseed on self with no enemy in 500 -> re-applies shield after 2s
     h.mp = g.w.get(p, .stats).?.mp;
     g.teleport(foe, .{ .x = 7400, .y = 7000 });
     g.tick();
@@ -902,7 +886,6 @@ test "ivern: passive camp grove, Q root + recast dash, W brush + bonus AA, E shi
     }
     try std.testing.expect(has_src_shield);
 
-    // 3. E Triggerseed near enemy -> explodes for damage + slow
     g.teleport(foe, .{ .x = 6650, .y = 7000 });
     g.tick();
     const foe_hp_before_e = g.w.get(foe, .health).?.hp;
@@ -913,7 +896,6 @@ test "ivern: passive camp grove, Q root + recast dash, W brush + bonus AA, E shi
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp_before_e);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
 
-    // 4. Q Rootcaller hits foe -> roots, then recast dashes Ivern
     g.teleport(foe, .{ .x = 7100, .y = 7000 });
     g.tick();
     h.mp = g.w.get(p, .stats).?.mp;
@@ -926,7 +908,6 @@ test "ivern: passive camp grove, Q root + recast dash, W brush + bonus AA, E shi
     c.runSim(g, 0.5);
     try std.testing.expect(c.posOf(g, p).x > 6500);
 
-    // 5. R Daisy summon & recast command
     h.mp = g.w.get(p, .stats).?.mp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 7000, .y = 7000 } } });
     c.runSim(g, 0.2);
@@ -938,7 +919,6 @@ test "ivern: passive camp grove, Q root + recast dash, W brush + bonus AA, E shi
     const order_idx = findFieldByTag(g, p, tag_daisy_order).?;
     try std.testing.expectEqual(@as(u8, 3), g.fields.list[order_idx].slot);
 
-    // Daisy 3rd-hit rock wave knocks up foe
     g.teleport(foe, c.posOf(g, daisy).add(.{ .x = 120, .y = 0 }));
     if (g.w.get(daisy, .order)) |do| do.* = .{ .kind = .attack, .target = foe };
     g.fields.list[order_idx] = .{};
@@ -953,14 +933,13 @@ test "ivern: passive camp grove, Q root + recast dash, W brush + bonus AA, E shi
     }
     try std.testing.expect(saw_knockup);
 
-    // 6. Passive: plant grove on a non-epic monster camp and free it
     const monster_p = c.posOf(g, p).add(.{ .x = 120, .y = 0 });
     const monster = g.spawnMonster(.wolf_big, monster_p, 0, 1);
     g.tick();
     const gold_before = h.gold;
     g.command(p, .{ .attack = monster });
     c.runSim(g, 2.2);
-    c.runSim(g, 1.3); // lvl 18 grove matures in 1.0s
+    c.runSim(g, 1.3);
     g.command(p, .{ .attack = monster });
     c.runSim(g, 0.2);
     try std.testing.expect(h.gold > gold_before);

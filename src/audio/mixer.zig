@@ -1,6 +1,6 @@
-//! Voices and the mix. The game thread posts commands through a lock-free ring; the device thread calls `render`.
 const std = @import("std");
 const cues = @import("cues.zig");
+const adpcm = @import("adpcm.zig");
 const Cue = cues.Cue;
 
 pub const Cmd = struct {
@@ -8,19 +8,19 @@ pub const Cmd = struct {
     cue: Cue = .ui_click,
     bus: cues.Bus = .world,
     take: u8 = 0,
-    gain: f32 = 1, // linear; for `loop` the target, 0 stops; for `master`/`bus` the volume
-    pan: f32 = 0, // -1 left .. 1 right
+    gain: f32 = 1,
+    pan: f32 = 0,
     pitch: f32 = 1,
-    dull: f32 = 0, // 0 clear .. 1 distant
+    dull: f32 = 0,
 };
 
-const ring_size = 256; // power of two
+const ring_size = 256;
 const max_voices = 48;
 
 const Voice = struct {
     on: bool = false,
     loop: bool = false,
-    stop: bool = false, // fading out
+    stop: bool = false,
     cue: Cue = .ui_click,
     pos: f64 = 0,
     pitch: f32 = 1,
@@ -30,15 +30,18 @@ const Voice = struct {
     r: f32 = 1,
     coef: f32 = 1,
     lp: f32 = 0,
-    pcm: []const i16 = &.{},
+    scale: f32 = 1,
+    len: u32 = 0,
+    data: []const u8 = &.{},
+    dec: adpcm.Decoder = .{},
 };
 
 pub const Mixer = struct {
     heads: []align(4) const cues.Header = &.{},
-    pcm: []align(2) const i16 = &.{},
+    data: []const u8 = &.{},
     ring: [ring_size]Cmd = undefined,
-    head: std.atomic.Value(u32) = .init(0), // written by the game
-    tail: std.atomic.Value(u32) = .init(0), // written by the device
+    head: std.atomic.Value(u32) = .init(0),
+    tail: std.atomic.Value(u32) = .init(0),
     voices: [max_voices]Voice = @splat(.{}),
     master: f32 = 1,
     bus_gain: [5]f32 = @splat(1),
@@ -46,18 +49,25 @@ pub const Mixer = struct {
     squash: f32 = 1,
 
     pub fn init(blob: []align(4) const u8) !Mixer {
+        const fh_bytes = @sizeOf(cues.FileHeader);
         const hb = @sizeOf(cues.Header) * cues.count;
-        if (blob.len < hb or (blob.len - hb) % 2 != 0) return error.BadSounds;
-        const m: Mixer = .{ .heads = std.mem.bytesAsSlice(cues.Header, blob[0..hb]), .pcm = std.mem.bytesAsSlice(i16, @as([]align(2) const u8, @alignCast(blob[hb..]))) };
-        // A file from another build must not send the device thread out of bounds.
+        if (blob.len < fh_bytes + hb) return error.BadSounds;
+        const fh: *const cues.FileHeader = @ptrCast(blob[0..fh_bytes]);
+        if (!std.mem.eql(u8, &fh.magic, &cues.magic) or fh.cue_count != cues.count) return error.BadSounds;
+        const m: Mixer = .{
+            .heads = std.mem.bytesAsSlice(cues.Header, @as([]align(4) const u8, @alignCast(blob[fh_bytes .. fh_bytes + hb]))),
+            .data = blob[fh_bytes + hb ..],
+        };
         for (m.heads) |h| {
             if (h.n == 0 or h.n > cues.max_takes) return error.BadSounds;
-            for (h.takes[0..h.n]) |t| if (t.len < 2 or @as(u64, t.first) + t.len > m.pcm.len) return error.BadSounds;
+            for (h.takes[0..h.n]) |t| {
+                const need_bytes: u64 = adpcm.byteCount(t.len);
+                if (t.len < 2 or @as(u64, t.first) + need_bytes > m.data.len or !(t.scale >= 0 and t.scale <= 2.0)) return error.BadSounds;
+            }
         }
         return m;
     }
 
-    /// Game thread. A full ring drops the sound.
     pub fn post(m: *Mixer, c: Cmd) void {
         const h = m.head.load(.monotonic);
         if (h -% m.tail.load(.acquire) >= ring_size) return;
@@ -88,7 +98,6 @@ pub const Mixer = struct {
         const v = for (&m.voices) |*v| {
             if (!v.on) break v;
         } else blk: {
-            // Steal the quietest one-shot.
             var best: ?*Voice = null;
             for (&m.voices) |*v| if (!v.loop and (best == null or v.gain < best.?.gain)) {
                 best = v;
@@ -100,6 +109,7 @@ pub const Mixer = struct {
         const h = &m.heads[@intFromEnum(c.cue)];
         const t = h.takes[@min(c.take, h.n - 1)];
         const a = (c.pan + 1) * std.math.pi / 4.0;
+        const nbytes: usize = @intCast(adpcm.byteCount(t.len));
         v.* = .{
             .on = true,
             .loop = loop,
@@ -110,11 +120,13 @@ pub const Mixer = struct {
             .l = @cos(a) * std.math.sqrt2,
             .r = @sin(a) * std.math.sqrt2,
             .coef = 1 - 0.85 * std.math.clamp(c.dull, 0, 1),
-            .pcm = m.pcm[t.first..][0..t.len],
+            .scale = t.scale,
+            .len = t.len,
+            .data = m.data[t.first..][0..nbytes],
+            .dec = .{},
         };
     }
 
-    /// Device thread: interleaved stereo.
     pub fn render(m: *Mixer, out: []i16) void {
         var t = m.tail.load(.monotonic);
         const h = m.head.load(.acquire);
@@ -127,26 +139,25 @@ pub const Mixer = struct {
             var r: f32 = 0;
             for (&m.voices) |*v| {
                 if (!v.on) continue;
-                const j: usize = @intFromFloat(v.pos);
+                const j: u32 = @intFromFloat(v.pos);
                 const f: f32 = @floatCast(v.pos - @as(f64, @floatFromInt(j)));
-                const k = if (j + 1 < v.pcm.len) j + 1 else if (v.loop) 0 else j;
-                const a: f32 = @floatFromInt(v.pcm[j]);
-                const b: f32 = @floatFromInt(v.pcm[k]);
+                const pair = v.dec.pair(v.data, v.len, j, v.loop);
+                const a: f32 = @as(f32, @floatFromInt(pair[0])) * v.scale;
+                const b: f32 = @as(f32, @floatFromInt(pair[1])) * v.scale;
                 v.lp += (a + (b - a) * f - v.lp) * v.coef;
                 v.gain += (v.target - v.gain) * 0.0004;
                 const bg = m.bus_gain[@intFromEnum(cues.sound(v.cue).bus)];
                 l += v.lp * v.gain * bg * v.l;
                 r += v.lp * v.gain * bg * v.r;
                 v.pos += v.pitch;
-                if (v.pos >= @as(f64, @floatFromInt(v.pcm.len))) {
-                    if (v.loop) v.pos -= @floatFromInt(v.pcm.len) else v.on = false;
+                if (v.pos >= @as(f64, @floatFromInt(v.len))) {
+                    if (v.loop) v.pos -= @floatFromInt(v.len) else v.on = false;
                 }
                 if (v.stop and v.gain < 0.001) v.on = false;
             }
             m.volume += (m.master - m.volume) * 0.001;
             l *= m.volume / 32768;
             r *= m.volume / 32768;
-            // Limiter: ducks at once, recovers over about 0.2 s.
             const p = @max(@abs(l), @abs(r)) * m.squash;
             if (p > 0.9) m.squash *= 0.9 / p else m.squash += (1 - m.squash) * 0.0001;
             out[i] = @intFromFloat(std.math.clamp(l * m.squash, -1, 1) * 32767);
@@ -155,41 +166,57 @@ pub const Mixer = struct {
     }
 };
 
-fn blobFor(buf: []align(4) u8, samples: usize) []align(4) u8 {
-    const hb = @sizeOf(cues.Header) * cues.count;
-    const heads = std.mem.bytesAsSlice(cues.Header, buf[0..hb]);
-    for (heads) |*h| h.* = .{ .takes = @splat(.{ .first = 0, .len = @intCast(samples) }), .n = 1 };
-    const pcm = std.mem.bytesAsSlice(i16, buf[hb..][0 .. samples * 2]);
+fn blobFor(gpa: std.mem.Allocator, samples: usize) ![]align(4) u8 {
+    const pcm = try gpa.alloc(i16, samples);
+    defer gpa.free(pcm);
     for (pcm) |*s| s.* = 8000;
-    return buf[0 .. hb + samples * 2];
+    const enc = try adpcm.encode(gpa, pcm);
+    defer gpa.free(enc.bytes);
+
+    const fh_bytes = @sizeOf(cues.FileHeader);
+    const hb = @sizeOf(cues.Header) * cues.count;
+    const buf = try gpa.alignedAlloc(u8, .@"4", fh_bytes + hb + enc.bytes.len);
+    const fh: *cues.FileHeader = @ptrCast(buf[0..fh_bytes]);
+    fh.* = .{};
+    const heads = std.mem.bytesAsSlice(cues.Header, @as([]align(4) u8, @alignCast(buf[fh_bytes .. fh_bytes + hb])));
+    for (heads) |*h| h.* = .{ .takes = @splat(.{ .first = 0, .len = @intCast(samples), .scale = enc.scale }), .n = 1 };
+    @memcpy(buf[fh_bytes + hb ..], enc.bytes);
+    return buf;
 }
 
 test "a one-shot plays once, a loop until stopped" {
-    var buf: [16384]u8 align(4) = undefined;
-    var m = try Mixer.init(blobFor(&buf, 100));
+    const gpa = std.testing.allocator;
+    const blob = try blobFor(gpa, 100);
+    defer gpa.free(blob);
+    var m = try Mixer.init(blob);
     var out: [4000]i16 = undefined;
     m.post(.{ .op = .play, .cue = .hit });
     m.render(&out);
-    try std.testing.expect(out[20] > 7000 and out[300] == 0);
+    try std.testing.expect(out[40] > 6000 and out[300] == 0);
     m.post(.{ .op = .loop, .cue = .recall });
     for (0..10) |_| m.render(&out);
-    try std.testing.expect(out[3000] > 7000);
+    try std.testing.expect(out[3000] > 6000);
     m.post(.{ .op = .loop, .cue = .recall, .gain = 0 });
     for (0..20) |_| m.render(&out);
     try std.testing.expect(out[3000] == 0);
 }
 test "crowds never clip and never overflow the ring" {
-    var buf: [16384]u8 align(4) = undefined;
-    var m = try Mixer.init(blobFor(&buf, 100));
+    const gpa = std.testing.allocator;
+    const blob = try blobFor(gpa, 100);
+    defer gpa.free(blob);
+    var m = try Mixer.init(blob);
     var out: [400]i16 = undefined;
     for (0..600) |_| m.post(.{ .op = .play, .cue = .hit, .pan = 1 });
     m.render(&out);
     for (out) |x| try std.testing.expect(@abs(@as(i32, x)) <= 32767);
-    try std.testing.expect(out[21] > 25000);
+    try std.testing.expect(out[41] > 22000);
 }
 test "a damaged file is refused" {
-    var buf: [16384]u8 align(4) = undefined;
-    const b = blobFor(&buf, 100);
+    const gpa = std.testing.allocator;
+    const b = try blobFor(gpa, 100);
+    defer gpa.free(b);
     try std.testing.expectError(error.BadSounds, Mixer.init(b[0..100]));
-    try std.testing.expectError(error.BadSounds, Mixer.init(b[0 .. b.len - 40]));
+    try std.testing.expectError(error.BadSounds, Mixer.init(b[0 .. b.len - 20]));
+    b[0] = 'X';
+    try std.testing.expectError(error.BadSounds, Mixer.init(b));
 }

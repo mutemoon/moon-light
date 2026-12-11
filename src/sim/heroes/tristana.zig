@@ -1,4 +1,3 @@
-//! Tristana (崔丝塔娜) — 麦林炮手：瞄准、快速射击、火箭跳跃、爆炸射击、毁灭射击。
 const c = @import("common.zig");
 const std = c.std;
 const data = c.data;
@@ -61,7 +60,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.015,
     },
     .projectile_speed = 2250,
-    .visual_base = .pyre,
+    .visual_base = .aatrox,
     .resource = .mana,
     .skill_order = .{ 2, 0, 1 },
     .build = &.{ .dorans_blade, .berserkers, .infinity_edge, .bloodthirster, .trinity_force, .bastionbreaker },
@@ -535,7 +534,6 @@ test "tristana draw a bead range, rapid fire Q, rocket jump W reset, explosive c
     const ph = g.w.get(p, .hero).?;
     try std.testing.expectApproxEqAbs(@as(f32, 136), extraRange(ph), 0.1);
 
-    // Q Rapid Fire AS boost + Q muzzle/shot VFX flag
     const as0 = g.w.get(p, .stats).?.as_pct;
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6400, .y = 7000 } } });
     g.tick();
@@ -543,7 +541,6 @@ test "tristana draw a bead range, rapid fire Q, rocket jump W reset, explosive c
     try std.testing.expect(c.dynConst(ph).f[f_q_timer] > 6.5);
     try std.testing.expectEqual(@as(u8, 0), modifyBasicAttack(g, p, ph, foe).vfx_slot);
 
-    // Put W on cooldown, then fire E bomb projectile -> attach marker buff -> stack to 4 -> detonation + W reset
     ph.cd[1] = 10.0;
     const foe_hp0 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6950, .y = 7000 } } });
@@ -557,7 +554,6 @@ test "tristana draw a bead range, rapid fire Q, rocket jump W reset, explosive c
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0);
     try std.testing.expectEqual(@as(f32, 0), ph.cd[1]);
 
-    // W Rocket Jump leaps in high arc with landing telegraph_ring and damages/slows landing circle
     const foe_hp1 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.40);
@@ -571,7 +567,6 @@ test "tristana draw a bead range, rapid fire Q, rocket jump W reset, explosive c
     c.runSim(g, 0.8);
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp1);
 
-    // R Buster Shot launches homing cannonball, damages, stuns, and knocks back foe
     g.command(p, .stop);
     const before_r_pos = c.posOf(g, foe);
     const foe_hp2 = g.w.get(foe, .health).?.hp;

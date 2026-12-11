@@ -19,9 +19,43 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  core:
+  changes:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 5
+    outputs:
+      zig: ${{ steps.filter.outputs.zig }}
+      web: ${{ steps.filter.outputs.web }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: filter
+        run: |
+          set -euo pipefail
+          zig=false
+          web=false
+          before="${{ github.event.before }}"
+          if [ "${{ github.event_name }}" != "push" ] || [ -z "$before" ] || [[ "$before" =~ ^0+$ ]] || ! git cat-file -e "${before}^{commit}" 2>/dev/null; then
+            zig=true
+            web=true
+          else
+            files=$(git diff --name-only "$before" "${{ github.sha }}")
+            if printf '%s\n' "$files" | grep -qE '^(build\.zig(\.zon)?|src/|shaders/|studio/|docs/|AGENTS\.md|web/proto/|\.github/workflows/ci\.yml$)'; then
+              zig=true
+            fi
+            if printf '%s\n' "$files" | grep -qE '^(web/|src/net/api\.zig$|src/argon2_wasm\.zig$|src/proto_main\.zig$|build\.zig(\.zon)?$|\.github/workflows/ci\.yml$)'; then
+              web=true
+            fi
+          fi
+          echo "zig=$zig" >> "$GITHUB_OUTPUT"
+          echo "web=$web" >> "$GITHUB_OUTPUT"
+          echo "CI filter: zig=$zig web=$web"
+
+  core:
+    needs: changes
+    if: needs.changes.outputs.zig == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
@@ -31,7 +65,6 @@ jobs:
         with:
           node-version: 22
       - run: zig build check-core
-      - run: zig build test-slow
       - name: Record and replay two matches
         run: |
           for seed in 1 2; do
@@ -39,10 +72,76 @@ jobs:
             zig build net -- verify "$RUNNER_TEMP/$seed.rep"
           done
       - run: zig build net -- bench
+
+  test-slow:
+    needs: changes
+    if: needs.changes.outputs.zig == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.17.1
+      - run: zig build test-slow
+
+  win-compile:
+    needs: changes
+    if: needs.changes.outputs.zig == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.17.1
+          cache-size-limit: 4096
       - run: sudo apt-get update && sudo apt-get install -y glslc libvulkan-dev
       - name: The Windows client compiles
         run: zig build client -Dtarget=x86_64-windows -Ddeps-prefix=/usr
+
   web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.17.1
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 12.21.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: web
+      - run: zig build gamed net-tools
+      - run: pnpm run check
+        working-directory: web
+
+  macos:
+    if: inputs.macos
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.17.1
+          cache-size-limit: 4096
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - run: HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install glfw vulkan-headers vulkan-loader shaderc
+      - run: zig build check
+
+  windows-package:
+    if: inputs.windows
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -50,53 +149,23 @@ jobs:
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
         with:
           version: 0.17.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-      - run: npm install -g pnpm@12.21.0
-      - run: pnpm install --frozen-lockfile
-        working-directory: web
-      - run: zig build gamed net-tools
-      - run: pnpm run check
-        working-directory: web
-  macos:
-    if: inputs.macos
-    runs-on: macos-15
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
-        with:
-          version: 0.17.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-      - run: brew install glfw vulkan-headers vulkan-loader shaderc
-      - run: zig build check
-  windows-package:
-    if: inputs.windows
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
-        with:
-          version: 0.17.1
+          cache-size-limit: 4096
       - run: sudo apt-get update && sudo apt-get install -y glslc libvulkan-dev zip
       - run: PREFIX=/usr deploy/win.sh
       - run: zig build gamed -Dtarget=x86_64-windows --prefix zig-out/win
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: moon-moba-windows
+          name: moon-light-windows
           path: |
-            zig-out/moon-moba-windows.zip
+            zig-out/moon-light-windows.zip
             zig-out/win/bin/moba-gamed.exe
           retention-days: 14
+
   windows:
     if: inputs.windows
     needs: windows-package
     runs-on: windows-2025
-    timeout-minutes: 40
+    timeout-minutes: 30
     defaults:
       run:
         shell: pwsh
@@ -109,32 +178,31 @@ jobs:
       - run: zig build net -- fingerprint
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: moon-moba-windows
+          name: moon-light-windows
           path: dl
       - name: Unpack; borrow the browser's software Vulkan driver (the runner has no GPU)
         run: |
-          Expand-Archive dl/moon-moba-windows.zip -DestinationPath .
+          Expand-Archive dl/moon-light-windows.zip -DestinationPath .
           $dir = Get-ChildItem "C:\Program Files\Google\Chrome\Application", "C:\Program Files (x86)\Microsoft\Edge\Application" -Recurse -Filter vk_swiftshader_icd.json -ErrorAction SilentlyContinue | Select-Object -First 1 | ForEach-Object DirectoryName
           if (-not $dir) { throw "no software Vulkan driver on this runner" }
-          Copy-Item "$dir\vulkan-1.dll" moon-moba
+          Copy-Item "$dir\vulkan-1.dll" moon-light
           New-Item -Force "HKLM:\SOFTWARE\Khronos\Vulkan\Drivers" | Out-Null
           New-ItemProperty -Force "HKLM:\SOFTWARE\Khronos\Vulkan\Drivers" -Name "$dir\vk_swiftshader_icd.json" -Value 0 -PropertyType DWord | Out-Null
       - name: Draw, then join a local server
         run: |
           $env:MOON_QUIET = "1"
           function Look($topic, $log) {
-            $p = Start-Process moon-moba/moba.exe "--look $topic" -PassThru -NoNewWindow -RedirectStandardError $log -RedirectStandardOutput "$log.out"
+            $p = Start-Process moon-light/moba.exe "--look $topic" -PassThru -NoNewWindow -RedirectStandardError $log -RedirectStandardOutput "$log.out"
             $null = $p.Handle
             if (-not $p.WaitForExit(600000)) { $p.Kill(); Get-Content $log; throw "$topic hung" }
             Get-Content $log
             if ($p.ExitCode -ne 0) { throw "$topic failed: $($p.ExitCode)" }
           }
-          # The package carries no meshes: the first run makes them, the second finds them.
           foreach ($i in 1, 2) {
-            $p = Start-Process moon-moba/moba.exe "--forge" -PassThru -NoNewWindow -RedirectStandardError forge.log -RedirectStandardOutput forge.out
+            $p = Start-Process moon-light/moba.exe "--forge" -PassThru -NoNewWindow -RedirectStandardError forge.log -RedirectStandardOutput forge.out
             $null = $p.Handle
             $t = Measure-Command { $p.WaitForExit() }
-            Get-Content forge.log, forge.out, $env:TEMP\moon-moba.log -ErrorAction SilentlyContinue
+            Get-Content forge.log, forge.out, $env:TEMP\moon-light.log -ErrorAction SilentlyContinue
             "forge $i took $($t.TotalSeconds) s"
             if ($p.ExitCode -ne 0) { throw "forge failed" }
           }

@@ -72,6 +72,7 @@
     .skills = .{
         // Q: 枪火谈判 (Parrrley) — flintlock muzzle blast -> dark-cored golden bullet -> chest impact + plunder glints
         .{
+            .shape = .line,
             .cast = .{},
             .release = .{
                 .{ .what = .sprite, .pt = .off_grip, .fwd = 0.48, .up = 0.05, .r = 0.72, .dur = 0.15, .tex = "muzzle_flash", .pal = .gold, .pal2 = .flame, .k = 1.28, .a = 0.95, .toon = true, .ramp = .strike },
@@ -89,6 +90,7 @@
         },
         // W: 坏血病疗法 (Remove Scurvy) — citrus bite flash -> twin emerald wind crescents -> delicate rising heal sparkles
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .sprite, .pt = .head, .fwd = 0.16, .r = 0.28, .dur = 0.20, .tex = "gp_hit", .pal = .orange_fire, .pal2 = .gold, .k = 1.12, .a = 0.52, .toon = true },
             },
@@ -104,6 +106,7 @@
         },
         // E: 火药桶 (Powder Keg) — 3D wooden keg + tick ring + gunpowder chain fuse -> fiery blast + splinters + billowing soot
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.26, .dur = 0.20, .tex = "powder_keg", .pal = .flame, .pal2 = .gold, .k = 1.08, .a = 0.55, .toon = true },
             },
@@ -122,6 +125,7 @@
         },
         // R: 加农炮幕 (Cannon Barrage) — sky flare -> kraken emblem intro -> falling cannonballs + wide fiery splashes & thick soot
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .weapon_tip, .r = 0.38, .dur = 0.24, .tex = "muzzle_flash", .pal = .gold, .pal2 = .flame, .k = 1.18, .a = 0.82, .toon = true },
             },

@@ -23,9 +23,9 @@ pub const Unit = struct {
     gold: f32 = 0,
     xp: f32 = 0,
     empowered: bool = false,
-    brush: u8 = 0, // brush patch the unit stands in, 0 = none
-    sheltered: bool = false, // on its own high ground, with no enemy up there or close by
-    reveal: f32 = 0, // seconds left of being visible there after acting
+    brush: u8 = 0,
+    sheltered: bool = false,
+    reveal: f32 = 0,
     stealth: Stealth = .none,
 };
 
@@ -36,9 +36,9 @@ pub const Health = struct {
     hp: f32,
     max: f32,
     shield: f32 = 0,
-    last_hit: f32 = -100, // game time of last damage taken
+    last_hit: f32 = -100,
     last_src: Entity = .none,
-    credits: [5]Credit = @splat(.{}), // recent enemy heroes, for assists
+    credits: [5]Credit = @splat(.{}),
 };
 
 pub const Mover = struct {
@@ -49,15 +49,11 @@ pub const Mover = struct {
     goal: Vec2 = .{},
     repath: f32 = 0,
     stuck: f32 = 0,
-    /// where the last step started: progress is measured from here, after others' bodies have stopped it
     from: Vec2 = .{},
-    /// A planned way round bodies on the path (detour.zig): walk `detour[detour_i..detour_n]`, then resume the
-    /// path at `detour_rejoin`.
     detour: [6]Vec2 = @splat(.{}),
     detour_n: u8 = 0,
     detour_i: u8 = 0,
     detour_rejoin: usize = 0,
-    /// seconds until another detour may be planned
     detour_wait: f32 = 0,
     moving: bool = false,
     dash_t: f32 = 0,
@@ -66,7 +62,7 @@ pub const Mover = struct {
     dash_arc_h: f32 = 0,
     dash_hide_body: bool = false,
     dash_surf_y: f32 = 0,
-    dash_slot: u8 = 255, // ability resolved on landing
+    dash_slot: u8 = 255,
 };
 
 pub const OrderKind = enum { idle, move, attack, attack_move };
@@ -80,10 +76,10 @@ pub const Order = struct {
 pub const Attack = struct {
     pub const max_count = 512;
     cd: f32 = 0,
-    windup: f32 = 0, // >0 while winding up
+    windup: f32 = 0,
     target: Entity = .none,
     proj_speed: f32 = 0,
-    anim: f32 = 0, // 1 -> 0 after a swing, for rendering
+    anim: f32 = 0,
 };
 
 pub const BuffKind = enum {
@@ -121,15 +117,13 @@ pub const Buff = struct {
     kind: BuffKind = .none,
     value: f32 = 0,
     time: f32 = 0,
-    dur: f32 = 0, // >0: linear decay (time / dur)
+    dur: f32 = 0,
     stats: data.Stats = .{},
     src: Entity = .none,
 };
 pub const Buffs = struct {
     pub const max_count = 512;
     list: [12]Buff = @splat(.{}),
-    /// Bit k set while some entry has kind k, so `has` reads one word instead of the whole list. Derived from
-    /// `list`: kept by `add`, `remove` and `settle` (call it after changing kinds in place); hash.zig skips it.
     kinds: u32 = 0,
 
     fn bit(k: BuffKind) u32 {
@@ -142,18 +136,15 @@ pub const Buffs = struct {
         } else false);
         return yes;
     }
-    /// Recounts `kinds` from the list.
     pub fn settle(b: *Buffs) void {
         var m: u32 = 0;
         for (b.list) |x| m |= bit(x.kind);
         b.kinds = m & ~bit(.none);
     }
-    /// Same-kind effects refresh instead of stacking; shields stack.
     pub fn add(b: *Buffs, n: Buff) void {
         var free: ?*Buff = null;
         for (&b.list) |*x| {
             if (x.kind == n.kind and n.kind != .shield and n.kind != .stats) {
-                // A weaker effect must not shorten or replace a stronger one.
                 if (n.value >= x.value) {
                     const t = @max(x.time, n.time);
                     x.* = n;
@@ -189,11 +180,10 @@ pub const Tower = struct {
     target: Entity = .none,
     ramp: f32 = 0,
     vulnerable: bool = false,
-    relight: f32 = 0, // seconds until broken barracks fire up again
-    disabled: f32 = 0, // seconds stunned/disabled (霆 R)
+    relight: f32 = 0,
+    disabled: f32 = 0,
 };
 
-/// A jungle monster: where it stands guard, and whether it is walking back there.
 pub const Wild = struct {
     pub const max_count = 64;
     camp: u8,
@@ -202,7 +192,6 @@ pub const Wild = struct {
     back: bool = false,
 };
 
-/// An ability between key press and hit.
 pub const Cast = struct {
     slot: u8 = 255,
     t: f32 = 0,
@@ -221,7 +210,7 @@ pub const UndoSnap = struct { items: [6]data.ItemId, gold: f32 };
 pub const Hero = struct {
     pub const max_count = 16;
     kind: data.HeroKind,
-    slot: u8, // index within team
+    slot: u8,
     level: u8 = 1,
     xp: f32 = 0,
     points: u8 = 1,
@@ -238,15 +227,15 @@ pub const Hero = struct {
     lifeline_cd: f32 = 0,
     cast_lock: f32 = 0,
     cast: Cast = .{},
-    queued: ?struct { slot: u8, at: Vec2, until: f32 } = null, // pressed while still recovering
+    queued: ?struct { slot: u8, at: Vec2, until: f32 } = null,
     respawn: f32 = 0,
-    recall: f32 = 0, // channel progress in seconds, 0 = not recalling
+    recall: f32 = 0,
     kills: u16 = 0,
     deaths: u16 = 0,
     assists: u16 = 0,
     cs: u16 = 0,
     streak: u8 = 0,
-    aggro_until: f32 = 0, // towers & minions focus this hero until then
+    aggro_until: f32 = 0,
     damage_done: f32 = 0,
     damage_taken: f32 = 0,
     healing_done: f32 = 0,
@@ -265,7 +254,7 @@ pub const Hero = struct {
 pub const Bot = struct {
     pub const max_count = 16;
     lane: u8,
-    jungle: bool = false, // clears camps instead of holding a lane
+    jungle: bool = false,
     think: f32 = 0,
     retreat: bool = false,
     next_item: usize = 0,
@@ -275,7 +264,7 @@ pub const DamageFlags = packed struct {
     basic: bool = false,
     ability: bool = false,
     crit: bool = false,
-    proc: bool = false, // never triggers further on-hit effects
+    proc: bool = false,
 };
 
 pub const Projectile = struct {
@@ -287,9 +276,9 @@ pub const Projectile = struct {
     dmg: f32,
     dtype: data.DamageType,
     flags: DamageFlags,
-    target: Entity = .none, // homing when set, else linear
+    target: Entity = .none,
     dir: Vec2 = .{},
-    left: f32 = 0, // remaining range (linear)
+    left: f32 = 0,
     width: f32 = 0,
     pierce: bool = false,
     explode: f32 = 0,
@@ -298,7 +287,7 @@ pub const Projectile = struct {
     nhits: u8 = 0,
     color: [3]f32,
     size: f32 = 22,
-    push: f32 = 0, // signed displacement on explosion, units
+    push: f32 = 0,
     mode: ProjMode = .linear,
     blockable: bool = true,
     reflectable: bool = true,

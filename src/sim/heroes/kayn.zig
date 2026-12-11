@@ -17,7 +17,7 @@ const DYN_SA_CD: usize = 3;
 const DYN_SA_COMBAT: usize = 4;
 const DYN_R_INFEST_T: usize = 5;
 const DYN_W_SHADOW_T: usize = 6;
-const DYN_MARK_T0: usize = 7; // slots 7, 8, 9 correspond to ent[1], ent[2], ent[3]
+const DYN_MARK_T0: usize = 7;
 const DYN_R_HEAL_WIN: usize = 10;
 const DYN_E_CONTOUR_T: usize = 11;
 
@@ -54,7 +54,6 @@ pub const def: data.HeroDef = .{
     .build = &.{ .dorans_blade, .boots, .eclipse, .ionian_boots, .bastionbreaker, .black_cleaver, .deaths_dance, .steraks_gage },
 };
 
-/// 0 = base, 1 = shadow assassin (blue), 2 = darkin / rhaast (red).
 pub fn formOf(h: *const comp.Hero) u8 {
     return @truncate(c.dynConst(h).perm_u & 3);
 }
@@ -314,7 +313,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
     const d = c.dyn(h);
     d.f[DYN_SA_COMBAT] = 1.0;
 
-    // Passive mark for R (3.15s)
     var mark_slot: usize = 0;
     var oldest_t: f32 = std.math.floatMax(f32);
     for (0..3) |i| {
@@ -415,7 +413,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const m = g.w.get(e, .mover) orelse return;
     const b = g.w.get(e, .buffs) orelse return;
 
-    // Emit W telegraph_rect once during windup
     if (h.cast.slot == 1) {
         if (d.u[U_W_TELEGRAPH] == 0) {
             d.u[U_W_TELEGRAPH] = 1;
@@ -436,7 +433,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         d.u[U_W_TELEGRAPH] = 0;
     }
 
-    // R Infest
     if (d.f[DYN_R_INFEST_T] > 0) {
         const tgt = d.ent[0];
         if (tgt.isNone() or g.aliveUnit(tgt) == null) {
@@ -457,7 +453,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         return;
     }
 
-    // Q spin landing
     if (d.u[U_Q_SPIN] != 0 and m.dash_t <= 0) {
         d.u[U_Q_SPIN] = 0;
         const qr = @max(@as(u8, 1), d.u[U_Q_RANK]);
@@ -469,7 +464,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         qStrike(g, e, h, qr, targets, qa, dmg);
     }
 
-    // E Shadow Step
     if (d.f[DYN_E_T] > 0) {
         if (effect.blocksMove(b) or b.has(.silence)) {
             d.f[DYN_E_T] = 0;
@@ -682,7 +676,6 @@ test "kayn P: physical damage unlocks Shadow Assassin (blue) with bonus burst" {
     const ph = g.w.get(d.p, .hero).?;
     const fhp = g.w.get(d.foe, .health).?;
 
-    // Deal repeated damage to physical hero (warden) to unlock blue form
     for (0..6) |_| {
         fhp.hp = fhp.max;
         g.command(d.p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, d.foe) } });
@@ -715,7 +708,6 @@ test "kayn P: magic damage hero unlocks Darkin (red) and heals on ability damage
     }
     try std.testing.expectEqual(@as(u8, 2), formOf(ph));
 
-    // Red Kayn ability damage heals Kayn
     const php = g.w.get(d.p, .health).?;
     php.hp = php.max * 0.5;
     const hp_before = php.hp;
@@ -738,7 +730,6 @@ test "kayn Q: dashes and spins for two hits, and red form deals bonus % max HP d
     const base_dmg = hp0 - fhp.hp;
     try std.testing.expect(base_dmg > 180.0);
 
-    // Compare against Red form Q (% max HP bonus)
     setForm(ph, 2);
     ph.cd = @splat(0);
     ph.mp = g.w.get(d.p, .stats).?.mp;
@@ -760,7 +751,6 @@ test "kayn W: slows in base, knocks up in red, and allows moving while casting i
     const fhp = g.w.get(d.foe, .health).?;
     const fb = g.w.get(d.foe, .buffs).?;
 
-    // Base W emits telegraph_rect during windup, then slows on impact
     const hp0 = fhp.hp;
     g.command(d.p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, d.foe) } });
     c.runSim(g, 0.10);
@@ -774,7 +764,6 @@ test "kayn W: slows in base, knocks up in red, and allows moving while casting i
     try std.testing.expect(fhp.hp < hp0 - 150.0);
     try std.testing.expect(fb.has(.slow));
 
-    // Red W knocks up
     setForm(ph, 2);
     ph.cd = @splat(0);
     ph.mp = g.w.get(d.p, .stats).?.mp;
@@ -783,7 +772,6 @@ test "kayn W: slows in base, knocks up in red, and allows moving while casting i
     c.runSim(g, 0.70);
     try std.testing.expect(fb.has(.knockup));
 
-    // Blue W casts via shadow without locking Kayn's movement
     setForm(ph, 1);
     ph.cd = @splat(0);
     ph.mp = g.w.get(d.p, .stats).?.mp;
@@ -802,7 +790,6 @@ test "kayn E: grants speed, traverses terrain walls with first-entry heal, and b
     const d = prepDuel(g);
     const ph = g.w.get(d.p, .hero).?;
 
-    // Find a nearby terrain wall around mid
     var wall_pt: ?Vec2 = null;
     var step: f32 = 100.0;
     while (step <= 3500.0) : (step += 50.0) {
@@ -836,7 +823,6 @@ test "kayn E: grants speed, traverses terrain walls with first-entry heal, and b
     c.runSim(g, 1.1);
     try std.testing.expect(php.hp > hp_before + 50.0);
 
-    // Blue E resists incoming slow
     setForm(ph, 1);
     ph.cd = @splat(0);
     g.command(d.p, .{ .cast = .{ .slot = 2, .at = entry_pt } });
@@ -851,15 +837,12 @@ test "kayn R: requires mark, becomes untargetable during infest, and erupts behi
     const ph = g.w.get(d.p, .hero).?;
     const fhp = g.w.get(d.foe, .health).?;
 
-    // Without mark, R cannot cast
     try std.testing.expect(!canCast(g, d.p, ph, 3, c.posOf(g, d.foe)));
 
-    // Hit with Q to mark target
     g.command(d.p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, d.foe) } });
     c.runSim(g, 0.4);
     try std.testing.expect(canCast(g, d.p, ph, 3, c.posOf(g, d.foe)));
 
-    // Cast R1 -> becomes untargetable and spawns slot 3 field on target
     g.command(d.p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, d.foe) } });
     c.runSim(g, 0.1);
     try std.testing.expect(c.kits.untargetable(g, d.p));
@@ -869,7 +852,6 @@ test "kayn R: requires mark, becomes untargetable during infest, and erupts behi
     };
     try std.testing.expect(has_r_field);
 
-    // Recast R2 -> erupts, clears field, and deals burst damage
     const hp_before_r2 = fhp.hp;
     g.command(d.p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, d.foe).add(.{ .x = 200, .y = 0 }) } });
     c.runSim(g, 0.1);

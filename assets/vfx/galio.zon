@@ -93,6 +93,7 @@
     .skills = .{
         // Q: 战争罡风 (Winds of War) — symmetric wing-gust arcs -> twin curving golden wind orbs -> burst -> 2s smooth swirling gale vortex
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.40, .h = 0.38, .half = 0.95, .tilt = 0.35, .roll = 0.48, .rot_rel = 0.85, .dur = 0.25, .tex = "wing_gust", .col = .a, .col2 = .c, .k = 1.12, .a = 0.78, .toon = false, .ramp = .strike },
                 .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.40, .h = 0.38, .half = 0.95, .tilt = -0.35, .roll = -0.48, .rot_rel = -0.85, .dur = 0.25, .tex = "wing_gust", .col = .a, .col2 = .c, .k = 1.12, .a = 0.78, .toon = false, .ramp = .strike },
@@ -106,7 +107,6 @@
             .area = .{
                 .{ .what = .flash, .pt = .chest, .r = 1.35, .dur = 0.20, .col = .a, .k = 1.15 },
                 .{ .what = .shell, .shell_kind = .dome, .r = 1.45, .h = 1.65, .dur = 0.26, .tex = "gale_vortex", .col = .a, .col2 = .c, .k = 1.05, .a = 0.55, .toon = false },
-                .{ .what = .shock, .r = 0.25, .r_mul = 1.05, .dur = 0.28, .col = .a, .k = 0.85, .a = 0.52 },
                 .{ .what = .stamp, .r = 0, .r_mul = 0.95, .dur = 0.38, .tex = "gale_ground", .col = .a, .col2 = .c, .k = 0.95, .a = 0.52, .toon = false, .ramp = .mark },
             },
             .on_hit = .{
@@ -115,6 +115,7 @@
         },
         // W: 杜朗护盾 (Shield of Durand) — subtle petricite body shield + clean expanding golden taunt ring -> golden shockwave burst
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 1.05, .dur = 0.18, .col = .a, .k = 1.10 },
                 .{ .what = .shock, .r = 1.75, .dur = 0.24, .col = .a, .k = 0.88, .a = 0.55 },
@@ -132,14 +133,14 @@
         },
         // E: 正义冲拳 (Justice Punch) — backstep wind dust -> golden aerodynamic punch dash -> uppercut impact crack & shockwave
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .emit, .pk = .smoke, .pt = .ground, .count = 8, .jitter = 0.60, .speed = .{ 1.1, 2.6 }, .up_vel = 0.5, .s0 = 0.32, .s1 = 0.56, .add = 0, .tex = "petricite_dust", .col = .d, .col2 = .a, .pal = .sand, .a = 0.52, .ramp = .smoke },
                 .{ .what = .sprite, .pt = .grip, .r = 0.45, .dur = 0.30, .tex = "wind_orb", .col = .a, .col2 = .c, .k = 1.12, .a = 0.72, .toon = false },
             },
             .release = .{},
             .area = .{
-                .{ .what = .stamp, .at = 0.0, .fwd = 0.55, .r = 1.45, .dur = 0.45, .tex = "colossal_slam", .col = .a, .col2 = .c, .k = 1.02, .a = 0.68, .toon = false, .ramp = .mark },
-                .{ .what = .shock, .at = 0.01, .fwd = 0.55, .r = 1.75, .dur = 0.28, .col = .a, .k = 0.95, .a = 0.75, .shake = 0.30 },
+                .{ .what = .stamp, .at = 0.0, .fwd = 0.55, .r = 1.45, .dur = 0.45, .tex = "colossal_slam", .col = .a, .col2 = .c, .k = 1.02, .a = 0.68, .toon = false, .ramp = .mark, .shake = 0.30 },
                 .{ .what = .shell, .at = 0.01, .shell_kind = .blade, .pt = .chest, .fwd = 0.55, .r = 1.45, .h = 0.48, .tilt = 0.95, .dur = 0.26, .tex = "justice_punch", .col = .a, .col2 = .c, .k = 1.15, .a = 0.85, .toon = false, .ramp = .strike },
                 .{ .what = .emit, .at = 0.02, .fwd = 0.55, .pk = .sliver, .radial = true, .count = 10, .ring_r = 0.5, .speed = .{ 3.0, 6.2 }, .up_vel = 3.0, .grav = 6.5, .s0 = 0.20, .s1 = 0.08, .add = 0, .tex = "petricite_shards", .col = .d, .col2 = .a, .a = 0.85 },
                 .{ .what = .emit, .at = 0.03, .fwd = 0.55, .pk = .smoke, .radial = true, .count = 8, .ring_r = 0.7, .speed = .{ 1.8, 3.8 }, .s0 = 0.34, .s1 = 0.62, .add = 0, .tex = "petricite_dust", .col = .d, .col2 = .a, .pal = .sand, .a = 0.52, .ramp = .smoke },
@@ -150,6 +151,7 @@
         },
         // R: 英雄登场 (Hero's Entrance) — narrow golden beacon & crouch -> sky leap comet dive -> colossal 6.5m golden crater & shockwave
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 0.52, .h = 9.0, .dur = 0.85, .tex = "entrance_beacon", .col = .a, .col2 = .c, .k = 1.15, .a = 0.80, .toon = false },
                 .{ .what = .emit, .pk = .smoke, .pt = .ground, .radial = true, .ring_r = 1.0, .count = 12, .speed = .{ 1.6, 3.5 }, .s0 = 0.38, .s1 = 0.68, .add = 0, .tex = "petricite_dust", .col = .d, .col2 = .a, .pal = .sand, .a = 0.54, .ramp = .smoke },

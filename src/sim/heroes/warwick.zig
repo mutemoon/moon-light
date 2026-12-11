@@ -1,4 +1,3 @@
-//! Warwick (沃里克) — 祖安怒兽. Clean-room implementation from docs/wiki/warwick.md.
 const c = @import("common.zig");
 const std = c.std;
 const Vec2 = c.Vec2;
@@ -78,28 +77,11 @@ pub const def: c.data.HeroDef = .{
             .cc_dur = r_suppress_dur,
         },
     },
-    .visual_base = .brawl,
+    .visual_base = .sett,
     .resource = .mana,
     .skill_order = .{ 0, 1, 2 },
     .build = &.{ .dorans_blade, .boots, .botrk, .steelcaps, .stridebreaker, .spirit_visage, .deaths_dance, .thornmail },
 };
-
-// DynState layout (all below f[11]/u[7]):
-// f[0] = W active hunt remaining time
-// f[1] = E damage reduction remaining time
-// f[2] = E saved full CD
-// f[3] = R leap / suppression remaining time
-// f[4] = R total magic damage stored
-// f[5] = R elapsed suppression time
-// u[0] = W hunt tier (0 = off, 1 = normal, 2 = <=25% HP doubled)
-// u[1] = E active rank (0 = off, 1..5 = active)
-// u[2] = R state (0 = idle, 1 = leaping, 2 = suppressing)
-// u[3] = R rank (1..3)
-// u[4] = R strikes delivered (0..3)
-// u[5] = Q hold-dash active (0 = off, 1 = leaping behind)
-// u[6] = R visual flurry beats delivered (0..4)
-// ent[0] = R suppressed target
-// ent[1] = W active hunted target
 
 const q_range: f32 = 365.0;
 const q_pct_table = [5]f32{ 0.06, 0.07, 0.08, 0.09, 0.10 };
@@ -157,7 +139,7 @@ fn passiveHealMult(hp: *const c.comp.Health) f32 {
     const frac = hp.hp / hp.max;
     if (frac >= 0.50) return 0;
     const t = std.math.clamp((0.50 - frac) / 0.25, 0.0, 1.0);
-    return 1.0 + 1.5 * t; // 100% at <50% HP up to 250% at <=25% HP
+    return 1.0 + 1.5 * t;
 }
 
 fn findQTarget(g: *Game, e: Entity, pos: Vec2, cursor: Vec2) Entity {
@@ -231,7 +213,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         if (m == null or m.?.dash_t <= 0 or m.?.dash_slot != 0) d.u[5] = 0;
     }
 
-    // Blood Hunt passive & active sensing across map.
     if (d.f[0] > 0) {
         d.f[0] = @max(0.0, d.f[0] - c.dt);
         if (d.f[0] <= 0) d.ent[1] = .none;
@@ -273,13 +254,11 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     }
     d.u[0] = tier;
 
-    // E Primal Howl countdown.
     if (d.u[1] > 0) {
         d.f[1] -= c.dt;
         if (d.f[1] <= 0) releaseE(g, e, h);
     }
 
-    // R Infinite Duress leap & suppression.
     if (d.u[2] == 1) {
         const pos = c.posOf(g, e);
         const hit = c.nearestHero(g, e, pos, 110.0);
@@ -420,7 +399,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             const tpos = c.posOf(ctx.g, tgt);
             const tu = ctx.g.w.get(tgt, .unit).?;
 
-            // Hold-Q simulation: if cursor is past the target relative to Warwick, leap behind target.
             const to_tgt = tpos.sub(pos);
             const past = ctx.cursor.sub(tpos).dot(to_tgt.norm()) > 30.0 or ctx.cursor.dist(pos) > to_tgt.len() + 40.0;
             if (past) {
@@ -563,7 +541,6 @@ test "warwick P eternal hunger deals bonus magic dmg and heals scaling at <50% a
     const passive_raw = passiveMagicDamage(g.w.get(p, .hero).?, st);
     try std.testing.expectApproxEqAbs(@as(f32, 50.0), passive_raw, 0.5);
 
-    // At 48% HP (<50%), passive heals ~112% of mitigated passive magic dmg.
     php.hp = php.max * 0.48;
     const hp_before_40 = php.hp;
     g.command(p, .{ .attack = foe });
@@ -572,7 +549,6 @@ test "warwick P eternal hunger deals bonus magic dmg and heals scaling at <50% a
     const heal_40 = php.hp - hp_before_40;
     try std.testing.expect(heal_40 > 20.0);
 
-    // At 20% HP (<=25%), passive heals 250% of mitigated passive magic dmg.
     c.runSim(g, 1.5);
     php.hp = php.max * 0.20;
     const hp_before_20 = php.hp;
@@ -592,7 +568,6 @@ test "warwick Q jaws of the beast deals %maxHP magic dmg, heals, and hold-Q leap
     while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
     g.w.get(p, .hero).?.mp = g.w.get(p, .stats).?.mp;
 
-    // Tap Q (cursor on foe): stays in front.
     const start0 = c.posOf(g, p);
     const foe_pos = start0.add(.{ .x = 180, .y = 0 });
     g.teleport(foe, foe_pos);
@@ -611,7 +586,6 @@ test "warwick Q jaws of the beast deals %maxHP magic dmg, heals, and hold-Q leap
     try std.testing.expect(php.hp > my_hp0 + 80.0);
     try std.testing.expect(c.posOf(g, p).x < foe_pos.x);
 
-    // Wait Q CD (6s at rank 5) and hold-Q (cursor past foe): leaps behind foe.
     c.runSim(g, 6.2);
     g.w.get(p, .hero).?.mp = g.w.get(p, .stats).?.mp;
     const behind_cursor = foe_pos.add(.{ .x = 160, .y = 0 });
@@ -634,7 +608,6 @@ test "warwick W blood hunt grants AS/MS below 50% HP and doubles below 25% HP" {
     const base_as = g.w.get(p, .stats).?.as_pct;
     const base_ms = g.w.get(p, .stats).?.ms;
 
-    // Below 50% HP -> +110% AS, +65% MS, and passive blood trail mark set.
     const fhp = g.w.get(foe, .health).?;
     fhp.hp = fhp.max * 0.40;
     c.runSim(g, 0.05);
@@ -642,13 +615,11 @@ test "warwick W blood hunt grants AS/MS below 50% HP and doubles below 25% HP" {
     try std.testing.expectApproxEqAbs(base_ms * 1.65, g.w.get(p, .stats).?.ms, 2.0);
     try std.testing.expect(findMark(g.w.get(foe, .buffs).?, p, w_passive_tag) != null);
 
-    // Below 25% HP -> doubled (+220% AS, +130% MS).
     fhp.hp = fhp.max * 0.20;
     c.runSim(g, 0.05);
     try std.testing.expectApproxEqAbs(base_as + 2.20, g.w.get(p, .stats).?.as_pct, 0.02);
     try std.testing.expectApproxEqAbs(base_ms * 2.30, g.w.get(p, .stats).?.ms, 2.0);
 
-    // Heal foe back to full, verify passive mark clears and active W sets active hunt mark + normal tier.
     fhp.hp = fhp.max;
     c.runSim(g, 0.05);
     try std.testing.expectApproxEqAbs(base_as, g.w.get(p, .stats).?.as_pct, 0.02);
@@ -679,7 +650,6 @@ test "warwick E primal howl reduces damage by 55% and recast fears enemies" {
     const unmitigated = hp0 - php.hp;
     try std.testing.expectApproxEqAbs(@as(f32, 200.0), unmitigated, 1.0);
 
-    // Cast E1: 55% damage reduction at rank 5 -> 90 damage from 200 true damage.
     g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, p) } });
     c.runSim(g, 0.05);
     const hp1 = php.hp;
@@ -688,7 +658,6 @@ test "warwick E primal howl reduces damage by 55% and recast fears enemies" {
     const reduced = hp1 - php.hp;
     try std.testing.expectApproxEqAbs(@as(f32, 90.0), reduced, 1.0);
 
-    // Recast E2: fears and slows foe, ends DR.
     g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.05);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.fear));

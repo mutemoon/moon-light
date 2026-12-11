@@ -1,4 +1,3 @@
-//! Shared imports, spatial/combat helpers, AI combo fallback, and test utilities for hero kits.
 pub const std = @import("std");
 pub const math = @import("math");
 pub const Vec2 = math.Vec2;
@@ -21,47 +20,38 @@ pub const projectile = @import("../projectile.zig");
 pub const spellbook = @import("../spellbook.zig");
 pub const summon = @import("../summon.zig");
 
-/// Returns a mutable pointer to the hero's dynamic per-kit state block.
 pub fn dyn(h: *comp.Hero) *kits.DynState {
     return &h.kit.dyn;
 }
 
-/// Returns a const pointer to the hero's dynamic per-kit state block.
 pub fn dynConst(h: *const comp.Hero) *const kits.DynState {
     return &h.kit.dyn;
 }
 
-/// Converts a 1-based ability rank into a clamped 0-based table index.
 pub fn rankIdx(rank: u8, comptime max_r: usize) usize {
     return std.math.clamp(@as(usize, rank), 1, max_r) - 1;
 }
 
-/// Returns `e`'s unit team, or `255` when `e` has no `.unit` component.
 pub fn teamOf(g: *const Game, e: Entity) u8 {
     return if (g.w.get(e, .unit)) |u| u.team else 255;
 }
 
-/// Returns `e`'s world position, or the origin when `e` has no `.pos` component.
 pub fn posOf(g: *const Game, e: Entity) Vec2 {
     return if (g.w.get(e, .pos)) |p| p.p else .{};
 }
 
-/// Returns the unit direction vector from `from` toward `to` (defaults to `(1, 0)` if zero-length).
 pub fn dirTo(from: Vec2, to: Vec2) Vec2 {
     return to.sub(from).norm();
 }
 
-/// Returns the closest valid enemy hero within `range` of `center`, or `.none`.
 pub fn nearestHero(g: *Game, src: Entity, center: Vec2, range: f32) Entity {
     return effect.nearestTarget(g, src, teamOf(g, src), center, range, .{ .heroes_only = true });
 }
 
-/// Returns the closest valid non-structure enemy within `range` of `center`, or `.none`.
 pub fn nearestEnemy(g: *Game, src: Entity, center: Vec2, range: f32) Entity {
     return effect.nearestTarget(g, src, teamOf(g, src), center, range, .{});
 }
 
-/// Returns the closest living non-structure ally on `team` within `range` of `center`, or `.none`.
 pub fn nearestAlly(g: *Game, src: Entity, team: u8, center: Vec2, range: f32, include_self: bool) Entity {
     var best: Entity = .none;
     var best_dist: f32 = std.math.floatMax(f32);
@@ -80,19 +70,16 @@ pub fn nearestAlly(g: *Game, src: Entity, team: u8, center: Vec2, range: f32, in
     return best;
 }
 
-/// Crowd control a hit helper applies to each target; `.{}` applies none.
 pub const CcHit = struct {
     kind: data.Cc = .none,
     dur: f32 = 0,
     amt: f32 = 0,
 
-    /// The ability's own crowd control (`a.cc`, `a.cc_dur`, `a.cc_amt`).
     pub fn of(a: *const data.Ability) CcHit {
         return .{ .kind = a.cc, .dur = a.cc_dur, .amt = a.cc_amt };
     }
 };
 
-/// Deals ability damage and applies optional CC to every non-isolated target in `targets`, returning hit count.
 pub fn strikeList(g: *Game, src: Entity, targets: effect.TargetList, a: *const data.Ability, dmg: f32, cc: CcHit) u8 {
     var count: u8 = 0;
     for (targets.slice()) |dst| {
@@ -104,22 +91,18 @@ pub fn strikeList(g: *Game, src: Entity, targets: effect.TargetList, a: *const d
     return count;
 }
 
-/// Queries enemies inside `(center, radius)` and applies `strikeList`, returning hit count.
 pub fn circleHit(g: *Game, src: Entity, center: Vec2, radius: f32, a: *const data.Ability, dmg: f32, cc: CcHit, filter: effect.TargetFilter) u8 {
     return strikeList(g, src, effect.queryCircle(g, src, teamOf(g, src), center, radius, filter), a, dmg, cc);
 }
 
-/// Queries enemies inside a frontal cone `(origin, angle, range, half_angle)` and applies `strikeList`.
 pub fn coneHit(g: *Game, src: Entity, origin: Vec2, angle: f32, range: f32, half_angle: f32, a: *const data.Ability, dmg: f32, cc: CcHit) u8 {
     return strikeList(g, src, effect.queryCone(g, src, teamOf(g, src), origin, angle, range, half_angle, .{}), a, dmg, cc);
 }
 
-/// Queries enemies inside an oriented rectangle `(origin, angle, length, half_width)` and applies `strikeList`.
 pub fn rectHit(g: *Game, src: Entity, origin: Vec2, angle: f32, length: f32, half_width: f32, a: *const data.Ability, dmg: f32, cc: CcHit) u8 {
     return strikeList(g, src, effect.queryRect(g, src, teamOf(g, src), origin, angle, length, half_width, .{}), a, dmg, cc);
 }
 
-/// Spawns a linear skillshot projectile from `src` toward `cursor` using `a`'s metadata.
 pub fn fireBolt(g: *Game, src: Entity, cursor: Vec2, a: *const data.Ability, dmg: f32, speed: f32, range: f32, width: f32, pierce: bool) Entity {
     const p = posOf(g, src);
     const u = g.w.get(src, .unit);
@@ -143,7 +126,6 @@ pub fn fireBolt(g: *Game, src: Entity, cursor: Vec2, a: *const data.Ability, dmg
     });
 }
 
-/// Dashes `e` toward `cursor` and strikes enemies swept within `radius` along the dash segment.
 pub fn dashHit(g: *Game, e: Entity, cursor: Vec2, range: f32, speed: f32, radius: f32, a: *const data.Ability, dmg: f32, cc: CcHit, wall_mode: effect.WallMode) u8 {
     const start = posOf(g, e);
     if (!effect.dashUnit(g, e, .{ .cursor = cursor, .range = range, .speed = speed, .wall_mode = wall_mode })) return 0;
@@ -154,7 +136,6 @@ pub fn dashHit(g: *Game, e: Entity, cursor: Vec2, range: f32, speed: f32, radius
     return rectHit(g, e, start, delta.angle(), delta.len(), radius, a, dmg, cc);
 }
 
-/// Starts a tracked channel on `h.kit.dyn.channel`.
 pub fn startChannel(h: *comp.Hero, slot: u8, dur: f32, cursor: Vec2, target: Entity, can_move: bool) void {
     h.kit.dyn.channel = .{
         .active = dur > 0,
@@ -167,12 +148,10 @@ pub fn startChannel(h: *comp.Hero, slot: u8, dur: f32, cursor: Vec2, target: Ent
     };
 }
 
-/// Returns the effective cast/engagement radius for point-blank or special abilities.
 pub fn pointBlankRange(a: *const data.Ability) f32 {
     return if (a.range > 0) a.range else if (a.radius > 0) a.radius else 300;
 }
 
-/// Universal AI combo fallback for kits without custom bot logic in `ai_kits.zig`.
 pub fn standardAiCombo(ctx: kit_api.AiCtx) bool {
     const st = ctx.st;
     const a = ctx.a;
@@ -200,13 +179,11 @@ pub fn standardAiCombo(ctx: kit_api.AiCtx) bool {
     return false;
 }
 
-/// Advances the simulation `g` for `sec` seconds or until a winner is decided.
 pub fn runSim(g: *Game, sec: f32) void {
     const end = g.time + sec;
     while (g.time < end and g.winner == null) g.tick();
 }
 
-/// Spawns a level-18 sandbox duel match for `kind` at mid-lane with tower attacks disabled.
 pub fn testDuel(kind: data.HeroKind) !*Game {
     const g = try Game.create(std.testing.allocator, .{ .player = kind, .sandbox = true });
     while (g.w.get(g.player, .hero).?.level < 18) g.giveXp(g.player, 1000);

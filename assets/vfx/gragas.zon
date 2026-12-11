@@ -70,6 +70,7 @@
     .skills = .{
         // Q: Barrel Roll — rolling wooden-amber cask -> crimson-rose fermenting cask & subtle pool -> intense white-magenta starburst
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.62, .dur = 0.18, .tex = "brew_cask", .col = .b, .pal2 = .flame, .k = 1.08, .a = 0.82, .toon = true },
             },
@@ -100,6 +101,7 @@
         },
         // W: Drunken Rage — frothy rose-magenta brew chug -> empowered violet-magenta jagged spike slam
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.55, .dur = 0.18, .pal = .rose, .k = 1.18, .a = 0.78 },
                 .{ .what = .emit, .at = 0.02, .pk = .glow, .pt = .grip, .count = 8, .r = 0.45, .speed = .{ 1.0, 2.2 }, .up_vel = 1.8, .s0 = 0.22, .s1 = 0.10, .tex = "brew_bubbles", .pal = .rose, .col2 = .c, .k = 1.18, .a = 0.84 },
@@ -116,7 +118,6 @@
                 .{ .when_variant = 0, .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 0.0, .r_mul = 0.72, .h = 2.25, .dur = 0.24, .tex = "w_spikes", .mask = "brew_mask", .distort = true, .col = .a, .col2 = .c, .k = 1.32, .a = 0.92, .ink = true, .toon = true, .ramp = .strike, .shake = 0.28 },
                 .{ .when_variant = 0, .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.75, .h = 0.55, .dur = 0.26, .tex = "rage_slam", .mask = "brew_mask", .distort = true, .col = .a, .col2 = .c, .k = 1.28, .a = 0.88, .ink = true, .toon = true, .ramp = .strike },
                 .{ .when_variant = 0, .what = .shell, .at = 0.02, .shell_kind = .dome, .r = 0.0, .r_mul = 0.80, .h = 1.55, .dur = 0.26, .tex = "foam_surge", .col = .a, .pal2 = .rose, .k = 1.22, .a = 0.78, .ink = true, .toon = true },
-                .{ .when_variant = 0, .what = .shock, .at = 0.02, .r = 0.0, .r_mul = 1.12, .dur = 0.28, .col = .a, .k = 1.22, .a = 0.84 },
                 .{ .when_variant = 0, .what = .emit, .at = 0.02, .pk = .glow, .count = 18, .jitter = 0.65, .flat = true, .speed = .{ 2.2, 5.6 }, .up_vel = 2.8, .grav = 3.8, .s0 = 0.28, .s1 = 0.10, .tex = "brew_bubbles", .pal = .rose, .col2 = .c, .k = 1.24, .a = 0.92 },
             },
             .on_hit = .{
@@ -126,6 +127,7 @@
         },
         // E: Body Slam — heavy sandy-amber dash -> dusty impact shockwave, plumes & clods
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .emit, .pk = .smoke, .pt = .ground, .count = 6, .fwd = -0.3, .speed = .{ 1.2, 2.8 }, .jitter = 0.4, .s0 = 0.30, .s1 = 0.58, .add = 0, .tex = "ale_foam", .col = .b, .col2 = .d, .k = 0.88, .a = 0.70, .ramp = .smoke },
             },
@@ -141,6 +143,7 @@
         },
         // R: Explosive Cask — giant high-arcing wooden-amber cask -> colossal frothy purple-pink & white bubble detonation
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.88, .dur = 0.26, .tex = "brew_cask", .col = .b, .pal2 = .ember, .k = 1.12, .a = 0.86, .toon = true },
                 .{ .what = .halo, .pt = .grip, .r = 1.15, .dur = 0.24, .col = .b, .k = 1.14 },

@@ -1,11 +1,11 @@
 #!/bin/sh
-# Self-contained app: zig-out/月境.app and .zip. Ad-hoc signed, so first launch needs right-click > Open.
+# Self-contained app: zig-out/月光.app and .zip. Ad-hoc signed, so first launch needs right-click > Open.
 # Runs on the macOS version its Homebrew libraries were built for, or newer.
 set -eu
 prefix=${PREFIX:-/opt/homebrew}
 zig build -Doptimize=fast -Dforge=true ${ZIG_FLAGS:-}
-app=zig-out/月境.app/Contents
-rm -rf zig-out/月境.app zig-out/月境.zip
+app=zig-out/月光.app/Contents
+rm -rf zig-out/月光.app zig-out/月光.zip
 mkdir -p "$app/MacOS" "$app/Frameworks" "$app/Resources/vulkan/icd.d"
 cp zig-out/bin/moba "$app/MacOS/moba"
 cp zig-out/sounds.bin "$app/"
@@ -25,7 +25,7 @@ cat > "$app/Info.plist" <<EOF
 <plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>moba</string>
 <key>CFBundleIdentifier</key><string>cn.mutemoon.moba</string>
-<key>CFBundleName</key><string>月境</string>
+<key>CFBundleName</key><string>月光</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>0.1.0</string>
 <key>LSMinimumSystemVersion</key><string>$min</string>
@@ -33,6 +33,6 @@ cat > "$app/Info.plist" <<EOF
 <key>NSLocalNetworkUsageDescription</key><string>寻找和加入局域网里的房间</string>
 </dict></plist>
 EOF
-codesign -s - -f --deep zig-out/月境.app
-ditto -c -k --keepParent zig-out/月境.app zig-out/月境.zip
-echo "zig-out/月境.zip needs macOS $min or newer"
+codesign -s - -f --deep zig-out/月光.app
+ditto -c -k --keepParent zig-out/月光.app zig-out/月光.zip
+echo "zig-out/月光.zip needs macOS $min or newer"

@@ -1,4 +1,3 @@
-//! Veigar (维迦) — The Tiny Master of Evil.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const std = c.std;
@@ -45,7 +44,7 @@ pub const def = c.data.HeroDef{
         .as_pct = 0.0224,
     },
     .projectile_speed = 1100,
-    .visual_base = .soot,
+    .visual_base = .mordekaiser,
     .skill_order = .{ 0, 1, 2 },
     .build = &.{ .dorans_ring, .sorc_shoes, .rabadons, .void_staff, .zhonyas, .liandrys },
     .abilities = .{
@@ -229,7 +228,7 @@ pub fn onKill(g: *Game, killer: Entity, kh: *c.comp.Hero, victim: Entity, victim
     _ = g;
     _ = killer;
     _ = victim;
-    if (victim_kind == .hero) return; // Hero takedowns grant +5 via onHeroTakedown.
+    if (victim_kind == .hero) return;
     if (c.dynConst(kh).u[2] == 1) {
         const bonus: u16 = switch (victim_kind) {
             .siege, .blue_buff, .red_buff, .dragon, .baron => 2,
@@ -252,12 +251,10 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.slot) {
         0 => {
-            // Q - Baleful Strike: piercing linear dark bolt.
             const dmg = 80.0 + 40.0 * r + qApRatio(ctx.spell.rank) * ctx.stats.ap;
             _ = c.fireBolt(ctx.g, ctx.e, ctx.cursor, ctx.spell.def, dmg, q_proj_speed, ctx.spell.def.range, q_proj_width, true);
         },
         1 => {
-            // W - Dark Matter: delayed meteor strike with stack-reduced cooldown.
             const target_p = clampCursor(pos, ctx.cursor, ctx.spell.def.range);
             const dmg = 85.0 + 55.0 * r + wApRatio(ctx.spell.rank) * ctx.stats.ap;
             const dur = w_delay_sec + c.dt * 3.0;
@@ -279,7 +276,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             ctx.h.cd_max[1] = @max(0.1, cd_val);
         },
         2 => {
-            // E - Event Horizon: circular stun cage after 0.5s arm delay.
             const center = clampCursor(pos, ctx.cursor, ctx.spell.def.range);
             const total_dur = e_arm_sec + e_active_sec;
             if (ctx.g.fields.spawnGroundZone(ctx.e, team, center, e_radius, total_dur, 0, 0, .magic)) |idx| {
@@ -299,7 +295,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             ctx.g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = e_radius, .a = ctx.spell.def, .src = ctx.e, .variant = 1 } });
         },
         3 => {
-            // R - Primordial Burst: homing execute scaling up to 2x damage at <=33% HP.
             const tgt = findUltTarget(ctx.g, ctx.e, ctx.cursor, ctx.spell.def.range);
             if (tgt.isNone()) return;
             const base_dmg = 175.0 + 75.0 * r + rApRatio(ctx.spell.rank) * ctx.stats.ap;
@@ -453,7 +448,6 @@ test "veigar passive stacks Q baleful strike and W dark matter" {
     try std.testing.expect(foe_hp.hp < before_hp);
     try std.testing.expect(getStacks(h) >= 1);
 
-    // W hits after 1.221s delay and grants +1 stack.
     const stacks_before_w = getStacks(h);
     const hp_before_w = foe_hp.hp;
     g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6700, .y = 7000 } } });
@@ -469,7 +463,6 @@ test "veigar passive stacks Q baleful strike and W dark matter" {
     try std.testing.expect(foe_hp.hp < hp_before_w);
     try std.testing.expect(getStacks(h) > stacks_before_w);
 
-    // High stacks reduce W cooldown below base 8s.
     addStacks(h, 250);
     g.tick();
     const st = g.w.get(p, .stats).?.*;
@@ -482,7 +475,6 @@ test "veigar E event horizon stuns and R primordial burst executes" {
     defer g.destroy();
     const p = g.player;
     const foe = g.heroes[1][0];
-    // Place foe right on the Event Horizon perimeter (radius 411 from center 6700, 7000).
     g.teleport(foe, .{ .x = 7111, .y = 7000 });
     g.tick();
 
@@ -500,7 +492,6 @@ test "veigar E event horizon stuns and R primordial burst executes" {
     c.runSim(g, 0.55);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
 
-    // Move foe inside R range (650), drop foe HP low, and verify R deals damage.
     g.teleport(foe, .{ .x = 6750, .y = 7000 });
     g.tick();
     const foe_hp = g.w.get(foe, .health).?;

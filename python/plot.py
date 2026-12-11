@@ -79,7 +79,7 @@ def main():
         ax.grid(alpha=0.3)
     axes[0].set_ylabel(a.metric)
     axes[0].legend(fontsize=8)
-    fig.suptitle("SOLO PPO (缺 shard vs 砺 grit)")
+    fig.suptitle("SOLO PPO (锐雯 riven vs 德莱厄斯 darius)")
     fig.tight_layout()
     out = a.out or str(Path(a.root) / f"curves-{a.metric}.png")
     fig.savefig(out, dpi=110)

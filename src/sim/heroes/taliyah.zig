@@ -1,4 +1,3 @@
-//! Taliyah (The Stoneweaver) — clean-room kit implementation from `docs/wiki/taliyah.md`.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const std = c.std;
@@ -94,7 +93,7 @@ pub const def: c.data.HeroDef = .{
         .as_pct = 0.0136,
     },
     .projectile_speed = 1400,
-    .visual_base = .shard,
+    .visual_base = .riven,
     .skill_order = .{ 0, 2, 1 },
     .build = &.{ .dorans_ring, .sorc_shoes, .liandrys, .rylais, .zhonyas, .rabadons, .void_staff },
     .abilities = .{
@@ -391,7 +390,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const pos = c.posOf(g, e);
     const team = c.teamOf(g, e);
 
-    // Passive: Rock Surfing (10-40% MS near terrain, decays over 3s after leaving).
     const max_ms = c.effect.levelLerp(h.level, 0.10, 0.40);
     if (nearTerrain(g, pos)) {
         d.f[0] = passive_linger_dur;
@@ -403,7 +401,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         d.f[1] = 0;
     }
 
-    // Q volley remaining shards.
     if (d.u[0] > 0) {
         d.f[2] -= c.dt;
         if (d.f[2] <= 0) {
@@ -413,7 +410,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // W delayed seismic upheaval.
     if (d.u[3] != 0) {
         d.f[4] -= c.dt;
         if (d.f[4] <= 0) {
@@ -435,7 +431,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // E Unraveled Earth active rock field & dash/displacement stun trigger.
     if (d.f[5] > 0) {
         d.f[5] = @max(0.0, d.f[5] - c.dt);
         const inside = c.effect.queryRect(g, e, team, d.pt[3], d.f[7], e_range, e_half_width, .{});
@@ -490,7 +485,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // R Weaver's Wall expiry crumble burst along the wall.
     if (d.u[6] != 0) {
         var found_wall = false;
         for (g.fields.list) |f| {
@@ -508,7 +502,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         if (!found_wall) d.u[6] = 0;
     }
 
-    // Clear R2 surfboard flag once dash ends.
     if (d.u[5] != 0) {
         if (g.w.get(e, .mover)) |m| {
             if (m.dash_t <= 0) d.u[5] = 0;
@@ -517,7 +510,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // R directional telegraph during cast windup.
     if (h.cast.slot == 3 and h.cast.t > 0) {
         if (d.u[4] == 0) {
             d.u[4] = 1;
@@ -541,7 +533,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         d.u[4] = 0;
     }
 
-    // R recast window decay (cooldown already started on R1).
     _ = d.recast.tick(c.dt);
 }
 
@@ -563,19 +554,16 @@ test "taliyah passive rock surfing grants ms near terrain and decays over 3s" {
     const p = g.player;
     const h = g.w.get(p, .hero).?;
 
-    // Open mid-lane center is away from terrain.
     g.teleport(p, .{ .x = 7400, .y = 7400 });
     g.tick();
     c.runSim(g, 3.2);
     const base_ms = g.w.get(p, .stats).?.ms;
 
-    // Place a terrain wall right beside Taliyah to trigger Rock Surfing.
     _ = g.fields.spawnTerrainWall(g, p, 0, .{ .x = 7550, .y = 7400 }, 100, 1.0);
     c.runSim(g, 0.05);
     const surf_ms = g.w.get(p, .stats).?.ms;
     try std.testing.expect(surf_ms > base_ms * 1.35);
 
-    // Wait past wall expiry (1.0s) and part of 3s decay.
     c.runSim(g, 2.5);
     const mid_ms = g.w.get(p, .stats).?.ms;
     try std.testing.expect(mid_ms > base_ms and mid_ms < surf_ms);
@@ -599,7 +587,6 @@ test "taliyah q creates worked ground and empowers second q into slowing boulder
     h.mp = 1000;
     const hp0 = g.w.get(foe, .health).?.hp;
 
-    // Cast 1: fires 5 shards and creates Worked Ground under Taliyah.
     g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
     c.runSim(g, 1.5);
     const hp1 = g.w.get(foe, .health).?.hp;
@@ -607,7 +594,6 @@ test "taliyah q creates worked ground and empowers second q into slowing boulder
     const wg_idx = findWorkedGround(g, p, c.posOf(g, p)) orelse return error.TestExpectedWorkedGround;
     try std.testing.expectEqual(@as(u8, 0), g.fields.list[wg_idx].slot);
 
-    // Wait for Q CD (3s at rank 5) + cast lock, then cast Q2 from Worked Ground -> Boulder!
     c.runSim(g, 2.0);
     h.mp = 1000;
     const hp_before_boulder = g.w.get(foe, .health).?.hp;
@@ -634,7 +620,6 @@ test "taliyah w knocks back after delay and e stuns displaced enemy" {
     const h = g.w.get(p, .hero).?;
     h.mp = 1000;
 
-    // Cast E diagonally along mid-lane covering the foe.
     g.command(p, .{ .cast = .{ .slot = 2, .at = foe_start } });
     c.runSim(g, 0.35);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
@@ -644,7 +629,6 @@ test "taliyah w knocks back after delay and e stuns displaced enemy" {
     };
     try std.testing.expect(saw_e_field);
 
-    // Cast W on foe -> emits telegraph_ring + telegraph_cone during 0.792s delay, then knocks back through E rocks!
     g.command(p, .{ .cast = .{ .slot = 1, .at = foe_start } });
     c.runSim(g, 0.35);
     var saw_w_ring = false;
@@ -693,7 +677,6 @@ test "taliyah r spawns terrain wall and r2 rides across" {
     try std.testing.expect(wall_count == 1);
     try std.testing.expect(h.kit.dyn.recast.active());
 
-    // R2: ride toward destination past wall.
     g.command(p, .{ .cast = .{ .slot = 3, .at = dest } });
     c.runSim(g, 0.9);
     try std.testing.expect(c.posOf(g, p).dist(start) > 400.0);

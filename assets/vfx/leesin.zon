@@ -94,6 +94,7 @@
     .skills = .{
         // Q: Sonic Wave / Resonating Strike
         .{
+            .shape = .line,
             .cast = .{
                 .{ .when_variant = 1, .what = .flash, .pt = .grip, .r = 0.42, .dur = 0.24, .col = .b, .col2 = .c, .pal = .teal, .pal2 = .moon, .k = 1.18, .a = 0.80 },
                 .{ .when_variant = 1, .what = .sprite, .pt = .grip, .r = 0.46, .dur = 0.24, .tex = "sonic_orb", .col = .b, .col2 = .c, .pal = .teal, .pal2 = .gold, .k = 1.16, .a = 0.76, .spin = 4.5, .toon = true },
@@ -107,10 +108,8 @@
                 // Q1 impact at target: vertical cyan-white spire + crisp aqua flash + ground shock
                 .{ .when_variant = 1, .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 0.38, .h = 2.8, .dur = 0.34, .tex = "sonic_orb", .mask = "chi_mask", .toon = true, .col = .b, .col2 = .c, .pal = .teal, .pal2 = .moon, .k = 1.38, .a = 0.92, .ramp = .strike },
                 .{ .when_variant = 1, .what = .sprite, .pt = .ground, .up = 1.05, .r = 0.78, .dur = 0.22, .tex = "chi_burst", .col = .b, .col2 = .c, .pal = .teal, .pal2 = .moon, .k = 1.34, .a = 0.92, .toon = true },
-                .{ .when_variant = 1, .what = .shock, .pt = .ground, .r = 1.45, .dur = 0.28, .col = .b, .pal = .teal, .k = 1.15, .a = 0.76 },
                 // Q2 impact at target: cyan-aqua sonic shock + crisp aqua burst
-                .{ .when_variant = 2, .what = .shock, .pt = .ground, .r = 1.75, .dur = 0.30, .col = .b, .pal = .teal, .k = 1.24, .a = 0.84, .shake = 0.16 },
-                .{ .when_variant = 2, .what = .stamp, .pt = .ground, .r = 1.25, .dur = 0.42, .tex = "sonic_spiral", .col = .b, .col2 = .c, .pal = .teal, .pal2 = .moon, .k = 1.18, .a = 0.76, .toon = true, .ramp = .mark, .spin = 2.0 },
+                .{ .when_variant = 2, .what = .stamp, .pt = .ground, .r = 1.25, .dur = 0.42, .tex = "sonic_spiral", .col = .b, .col2 = .c, .pal = .teal, .pal2 = .moon, .k = 1.18, .a = 0.76, .toon = true, .ramp = .mark, .spin = 2.0, .shake = 0.16 },
                 .{ .when_variant = 2, .what = .sprite, .at = 0.02, .pt = .ground, .up = 1.05, .r = 0.95, .dur = 0.24, .tex = "chi_burst", .col = .b, .col2 = .c, .pal = .teal, .pal2 = .moon, .k = 1.36, .a = 0.94, .toon = true },
                 .{ .when_variant = 2, .what = .emit, .at = 0.02, .pt = .ground, .up = 1.05, .pk = .spark, .count = 12, .jitter = 0.35, .speed = .{ 3.0, 6.2 }, .up_vel = 1.4, .s0 = 0.18, .tex = "chi_burst", .col = .b, .col2 = .c, .pal = .teal, .pal2 = .moon, .k = 1.24, .a = 0.88 },
             },
@@ -120,18 +119,18 @@
         },
         // W: Safeguard / Iron Will (windup = 0 -> keep .release = .{})
         .{
+            .shape = .self,
             .cast = .{},
             .release = .{},
             .area = .{
                 .{ .when_variant = 1, .what = .flash, .pt = .ground, .up = 1.05, .r = 0.85, .dur = 0.22, .col = .a, .col2 = .c, .pal = .gold, .pal2 = .moon, .k = 1.16, .a = 0.78 },
-                .{ .when_variant = 1, .what = .shock, .pt = .ground, .r = 1.45, .dur = 0.28, .col = .b, .pal = .teal, .k = 1.10, .a = 0.64 },
-                .{ .when_variant = 2, .what = .shock, .pt = .ground, .r = 1.35, .dur = 0.28, .col = .a, .pal = .gold, .k = 1.12, .a = 0.72 },
                 .{ .when_variant = 2, .what = .sprite, .pt = .ground, .up = 1.05, .r = 0.85, .dur = 0.22, .tex = "chi_burst", .col = .a, .col2 = .c, .pal = .orange_fire, .pal2 = .gold, .k = 1.20, .a = 0.82, .toon = true },
                 .{ .when_variant = 2, .what = .emit, .pt = .ground, .pk = .flame, .radial = true, .count = 8, .ring_r = 0.58, .speed = .{ 1.4, 2.8 }, .up_vel = 1.6, .s0 = 0.14, .tex = "chi_splinter", .col = .a, .col2 = .c, .pal = .orange_fire, .pal2 = .gold, .k = 1.14, .a = 0.78 },
             },
         },
         // E: Tempest / Cripple
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .when_variant = 1, .what = .flash, .pt = .grip, .r = 0.52, .dur = 0.24, .col = .a, .col2 = .c, .pal = .gold, .pal2 = .moon, .k = 1.18, .a = 0.80 },
                 .{ .when_variant = 2, .what = .flash, .pt = .chest, .r = 0.44, .dur = 0.12, .col = .a, .col2 = .c, .pal = .orange_fire, .pal2 = .gold, .k = 1.14, .a = 0.76 },
@@ -157,6 +156,7 @@
         },
         // R: Dragon's Rage
         .{
+            .shape = .single, .variant_shapes = .{ .{ .variant = 2, .shape = .circle } },
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.48, .dur = 0.22, .col = .b, .col2 = .a, .pal = .teal, .pal2 = .orange_fire, .k = 1.12, .a = 0.72 },
             },
@@ -168,7 +168,6 @@
             .area = .{
                 // Variant 1: Kick impact starburst & fiery sparks at kicked target's initial position
                 .{ .when_variant = 1, .what = .sprite, .pt = .ground, .up = 1.05, .r = 1.20, .dur = 0.26, .tex = "dragon_flare", .col = .a, .col2 = .c, .pal = .gold, .pal2 = .moon, .k = 1.36, .a = 0.94, .toon = true },
-                .{ .when_variant = 1, .what = .shock, .pt = .ground, .r = 1.55, .dur = 0.22, .col = .a, .col2 = .c, .pal = .orange_fire, .pal2 = .gold, .k = 1.06, .a = 0.54 },
                 .{ .when_variant = 1, .what = .emit, .pt = .ground, .up = 1.05, .pk = .spark, .radial = true, .count = 14, .jitter = 0.32, .speed = .{ 3.4, 7.0 }, .up_vel = 1.5, .s0 = 0.14, .s1 = 0.04, .tex = "chi_splinter", .col = .a, .col2 = .c, .pal = .gold, .pal2 = .orange_fire, .k = 1.24, .a = 0.88, .ramp = .ember },
                 // Variant 2: Bowling collision burst when kicked target strikes secondary enemies
                 .{ .when_variant = 2, .what = .sprite, .pt = .ground, .up = 1.05, .r = 0.95, .dur = 0.24, .tex = "dragon_flare", .col = .a, .col2 = .c, .pal = .gold, .pal2 = .orange_fire, .k = 1.28, .a = 0.92, .toon = true },

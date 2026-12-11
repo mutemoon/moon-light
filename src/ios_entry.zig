@@ -1,4 +1,3 @@
-//! iOS static library entry point: exports the C ABI consumed by the Swift/ObjC host.
 const std = @import("std");
 const c = @import("c");
 const config = @import("config");

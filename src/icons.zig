@@ -1,23 +1,21 @@
-//! Icon ids; drawings live in shaders/icons.glsl.
 const data = @import("sim/data.zig");
 
 pub fn ability(s: data.Style) u8 {
     return switch (s) {
-        .cleave, .mend, .charge, .sunder, .whet, .whirl, .vault, .grove, .pyre_q, .pyre_w, .pyre_e, .pyre_r => @intFromEnum(s),
-        .shard_q, .glint_q, .cord_q, .grit_q, .arc_slash, .dash_strike, .bolt_phys => 8,
-        .shard_w, .grit_e, .soot_e, .brawl_e, .zone_magic, .zone_phys, .wall_field => 9,
-        .shard_e, .plume_q, .cord_e, .bolt_magic, .summon_cast => 10,
-        .shard_r, .glint_w, .plume_w => 1,
-        .glint_e, .storm_w, .brawl_q, .buff_haste, .buff_shield => 4,
-        .glint_r, .plume_r, .cord_r, .soot_r, .ult_burst => 3,
-        .plume_e, .cord_w, .grit_w, .soot_q, .storm_e, .brawl_w => 0,
-        .soot_w => 1,
-        .storm_q => 2,
-        .storm_r, .brawl_r, .grit_r, .ult_control => 11,
+        .cleave, .mend, .charge, .sunder, .whet, .whirl, .vault, .grove, .aatrox_q, .aatrox_w, .aatrox_e, .aatrox_r => @intFromEnum(s),
+        .riven_q, .fiora_q, .camille_q, .darius_q, .arc_slash, .dash_strike, .bolt_phys => 8,
+        .riven_w, .darius_e, .mordekaiser_e, .sett_e, .zone_magic, .zone_phys, .wall_field => 9,
+        .riven_e, .irelia_q, .camille_e, .bolt_magic, .summon_cast => 10,
+        .riven_r, .fiora_w, .irelia_w => 1,
+        .fiora_e, .volibear_w, .sett_q, .buff_haste, .buff_shield => 4,
+        .fiora_r, .irelia_r, .camille_r, .mordekaiser_r, .ult_burst => 3,
+        .irelia_e, .camille_w, .darius_w, .mordekaiser_q, .volibear_e, .sett_w => 0,
+        .mordekaiser_w => 1,
+        .volibear_q => 2,
+        .volibear_r, .sett_r, .darius_r, .ult_control => 11,
     };
 }
 pub const blink: u8 = 12;
-// Hero stat rows in the bottom panel (hud.zig); drawn in icons.glsl 35-42.
 pub const stat_attack: u8 = 35;
 pub const stat_power: u8 = 36;
 pub const stat_armor: u8 = 37;

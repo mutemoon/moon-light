@@ -1,6 +1,3 @@
-//! Layer 2 (L2) V2: First-Principles Modular Skeletal Musculature & Tendon Orchestrator (`anatomy/muscles/mod.zig`).
-//! Delegates each anatomical region to a dedicated high-precision myology module anchored directly
-//! onto true L1 cortical bone geometry via `OsteoAnchors` & `BoneCortexSnapper`.
 const std = @import("std");
 const ansur = @import("../../core/ansur2.zig");
 const qm = @import("../../core/quadmesh.zig");
@@ -131,7 +128,6 @@ pub fn buildDetailedMusclesTraced(
                 }.run;
                 jobs.parallelFor(5, 1, ParCtx, &pctx, regWork);
 
-                // Deterministic merge in canonical order 0..4 (100% bit-identical to serial build!)
                 for (0..5) |ri| {
                     if (slots[ri].failed) return error.OutOfMemory;
                     const q_off: u32 = @intCast(muscles_mesh.quads.items.len);
@@ -145,7 +141,6 @@ pub fn buildDetailedMusclesTraced(
                             try tr.muscles.append(tr.gpa, copy);
                         }
                     }
-                    // Merge attachment audit deterministically
                     const sa = slots[ri].audit;
                     audit.sample_count += sa.sample_count;
                     audit.sum_gap_mm += sa.sum_gap_mm;

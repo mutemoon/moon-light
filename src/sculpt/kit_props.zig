@@ -1,4 +1,3 @@
-//! Sculpted 3D ability props: banner standard, powder keg barrel, hextech turret, and Apex siege turret.
 const s = @import("sdf.zig");
 const style = @import("../style.zig");
 const H = @import("anatomy.zig");
@@ -14,7 +13,6 @@ fn c(x: style.Mat) u8 {
     return @intFromEnum(x);
 }
 
-/// Tall spear-standard: dark metal shaft, golden crossguard & crown finial, draped team pennant.
 fn banner(p: V) S {
     var r = m(s.cyl(p, v(0, 1.12, 0), 0.042, 0.036, 1.12, 0.01), c(.lacquer));
     r = u(r, m(s.cyl(p, v(0, 0.06, 0), 0.14, 0.07, 0.06, 0.02), c(.gold)));
@@ -30,7 +28,6 @@ fn banner(p: V) S {
     return m(smax(r.d, -p.y - 0.02, 0.01), r.m);
 }
 
-/// Wooden powder keg with iron hoops and top lit fuse wick.
 fn barrel(p: V) S {
     const r2 = @sqrt(p.x * p.x + p.z * p.z);
     const bulge = 0.34 + 0.09 * @sin(s.clamp(p.y / 0.92, 0, 1) * 3.14159);
@@ -48,7 +45,6 @@ fn barrel(p: V) S {
     return m(smax(r.d, -p.y - 0.02, 0.01), r.m);
 }
 
-/// Compact hextech tripod turret with twin forward (+x) cannon barrels and glowing core.
 fn turret(p: V) S {
     const mz = s.mirrorZ(p);
     const leg_f = s.cap(p, v(0, 0.34, 0), v(0.32, 0.03, 0), 0.075, 0.055);
@@ -66,7 +62,6 @@ fn turret(p: V) S {
     return m(smax(r.d, -p.y - 0.02, 0.01), r.m);
 }
 
-/// Heavy armored Apex siege turret with quad-brace base, twin heavy cannons, and wing vents.
 fn apexTurret(p: V) S {
     const mz = s.mirrorZ(p);
     const leg_a = s.cap(mz, v(0, 0.46, 0), v(0.46, 0.04, 0.32), 0.10, 0.07);
@@ -84,7 +79,6 @@ fn apexTurret(p: V) S {
     return m(smax(r.d, -p.y - 0.02, 0.01), r.m);
 }
 
-/// Jester Jack-in-the-Box with spring neck, grinning head, and dual-pronged jester cap.
 fn jackBox(p: V) S {
     var r = m(s.box(p, v(0, 0.22, 0), v(0.24, 0.22, 0.24), 0.03), c(.lacquer));
     r = u(r, m(s.box(p, v(0, 0.42, 0), v(0.26, 0.035, 0.26), 0.015), c(.gold)));
@@ -99,7 +93,6 @@ fn jackBox(p: V) S {
     return m(smax(r.d, -p.y - 0.02, 0.01), r.m);
 }
 
-/// Erupting Great White Shark head with wide-open upper/lower jaws and white teeth.
 fn shark(p: V) S {
     const body = s.cap(p, v(0, -0.35, 0), v(0, 1.10, 0), 0.85, 0.72);
     var r = m(body, c(.stone));
@@ -114,14 +107,12 @@ fn shark(p: V) S {
     return m(r.d, r.m);
 }
 
-/// Curved vertical dorsal shark fin slicing along +x.
 fn sharkFin(p: V) S {
     const q = s.rz(p, v(-0.08, 0.45, 0), -0.24);
     const d = s.box(q, v(0, 0, 0), v(0.34 * (1.0 - s.clamp(p.y / 1.0, 0, 0.8)), 0.48, 0.055), 0.025);
     return m(smax(d, -p.y - 0.02, 0.01), c(.team_glow));
 }
 
-/// Upright 3-pronged sea trident standing along +y.
 fn trident(p: V) S {
     var r = m(s.cyl(p, v(0, 0.90, 0), 0.036, 0.032, 0.90, 0.01), c(.lacquer));
     r = u(r, m(s.box(p, v(0, 1.78, 0), v(0.05, 0.045, 0.26), 0.02), c(.gold)));
@@ -132,7 +123,6 @@ fn trident(p: V) S {
     return m(smax(r.d, -p.y - 0.02, 0.01), r.m);
 }
 
-/// Colossal Darkin scythe upright along +y with sweeping crimson crescent blade and glowing eye hub.
 fn scythe(p: V) S {
     const shaft_a = s.cap(p, v(-0.08, 0.0, 0), v(0.06, 1.15, 0), 0.052, 0.045);
     const shaft_b = s.cap(p, v(0.06, 1.15, 0), v(-0.04, 2.25, 0), 0.048, 0.062);
@@ -152,7 +142,6 @@ fn scythe(p: V) S {
     return m(smax(r.d, -p.y - 0.02, 0.01), r.m);
 }
 
-/// Cute woodland squirrel/critter facing +x with arched bushy tail and pointed ears.
 fn critter(p: V) S {
     var r = m(s.ell(p, v(-0.02, 0.24, 0), v(0.24, 0.18, 0.16)), c(.silk_team));
     const head = s.sph(p, v(0.20, 0.42, 0), 0.145);
@@ -171,7 +160,6 @@ fn critter(p: V) S {
     return m(smax(r.d, -p.y - 0.02, 0.01), r.m);
 }
 
-/// Golden Chronoshift hourglass upright along +y with twin pinched vessels and glowing sand core.
 fn hourglass(p: V) S {
     const cap_bot = s.cyl(p, v(0, 0.08, 0), 0.26, 0.28, 0.06, 0.02);
     const cap_top = s.cyl(p, v(0, 1.12, 0), 0.28, 0.26, 0.06, 0.02);
@@ -188,7 +176,6 @@ fn hourglass(p: V) S {
     return m(smax(r.d, -p.y - 0.02, 0.01), r.m);
 }
 
-/// Jagged Kalista Rend spear along +x with barbed collar and glowing spectral fletching tail.
 fn spearProp(p: V) S {
     const shaft = s.cap(p, v(-0.10, 0, 0), v(1.42, 0, 0), 0.036, 0.022);
     const collar = s.sph(p, v(0.42, 0, 0), 0.065);
@@ -203,7 +190,6 @@ fn spearProp(p: V) S {
     return u(r, m(@min(fletch_u, fletch_d), c(.lamp)));
 }
 
-/// Colossal downward-pointing celestial greatsword with sharp tip at y=0, broad glowing blade, and winged crossguard.
 fn greatswordProp(p: V) S {
     const t = s.clamp(p.y / 3.10, 0, 1);
     const blade_w = 0.06 + 0.30 * @sqrt(t);
@@ -221,7 +207,6 @@ fn greatswordProp(p: V) S {
     return u(r, m(@min(@min(fuller, gem), crest), c(.lamp)));
 }
 
-/// Sculpted Norse battle-axe with dark haft and glowing frosted-cyan crescent blade along +x.
 fn axeProp(p: V) S {
     const haft = s.cap(p, v(0, -0.58, 0), v(0, 0.62, 0), 0.036, 0.032);
     const socket = s.box(p, v(0.06, 0.36, 0), v(0.10, 0.14, 0.055), 0.02);
@@ -233,7 +218,6 @@ fn axeProp(p: V) S {
     return u(r, m(@min(@min(head, edge_t), edge_b), c(.team_glow)));
 }
 
-/// Charging spectral cavalry centaur/rider facing +x with lance and streaming spectral cloak.
 fn spectralRiderProp(p: V) S {
     const eq = s.cap(p, v(-0.62, 1.04, 0), v(0.46, 1.16, 0), 0.24, 0.22);
     const fl = s.cap(p, v(0.36, 1.00, 0.16), v(0.68, 0.28, 0.16), 0.075, 0.045);
@@ -250,7 +234,6 @@ fn spectralRiderProp(p: V) S {
     return u(r, m(@min(@min(horn_l, horn_r), @min(lance, cloak)), c(.lamp)));
 }
 
-/// Coiled S-curve 3D Nagakabouros tentacle anchored at y=0, striking belly toward +x with glowing suction bulbs.
 fn tentacleProp(p: V) S {
     const s0 = s.cap(p, v(0, 0.0, 0), v(-0.18, 0.72, 0), 0.24, 0.18);
     const s1 = s.cap(p, v(-0.18, 0.72, 0), v(0.24, 1.55, 0), 0.18, 0.13);
@@ -283,7 +266,6 @@ pub const spear_ = one("spear", spearProp, v(-0.18, -0.22, -0.22), v(1.52, 0.22,
 pub const greatsword_ = one("greatsword", greatswordProp, v(-0.92, -0.06, -0.24), v(0.92, 4.24, 0.24), 0.048);
 pub const axe_ = one("axe", axeProp, v(-0.28, -0.62, -0.14), v(0.54, 0.68, 0.14), 0.036);
 pub const spectral_rider_ = one("spectral_rider", spectralRiderProp, v(-0.98, 0.0, -0.45), v(1.42, 2.38, 0.45), 0.054);
-/// Twin-ribbed molten forge ram crest facing +x with sweeping curved horns and glowing furnace snout.
 fn forgeRamProp(p: V) S {
     const mz = s.mirrorZ(p);
     var r = m(s.ell(p, v(-0.08, 0.42, 0), v(0.46, 0.28, 0.30)), c(.lacquer));
@@ -298,7 +280,6 @@ fn forgeRamProp(p: V) S {
     return m(smax(r.d, -p.y - 0.02, 0.01), r.m);
 }
 
-/// Heavy armored hextech gauntlet facing +x with broad knuckle plate, piston thumb, and glowing vents.
 fn gauntletProp(p: V) S {
     const mz = s.mirrorZ(p);
     var r = m(s.box(p, v(-0.14, 0.22, 0), v(0.24, 0.16, 0.18), 0.05), c(.lacquer));
@@ -312,7 +293,6 @@ fn gauntletProp(p: V) S {
     return m(smax(r.d, -p.y - 0.02, 0.01), r.m);
 }
 
-/// Round-capped spotted mushroom grounded at y=0 (stem porcelain, domed cap silk_team, glowing lamp spots).
 fn mushroomProp(p: V) S {
     const stem = s.cap(p, v(0, 0.02, 0), v(0.03, 0.44, 0), 0.13, 0.095);
     var r = m(stem, c(.porcelain));
@@ -328,7 +308,6 @@ fn mushroomProp(p: V) S {
     return m(smax(r.d, -p.y - 0.02, 0.01), r.m);
 }
 
-/// Iconic crowing chicken/rooster head facing +x (porcelain plumage, silk_team scalloped comb & wattle, gold beak).
 fn roosterHeadProp(p: V) S {
     const mz = s.mirrorZ(p);
     var r = m(s.smin(s.sph(p, v(0, 0.32, 0), 0.22), s.cap(p, v(0, 0.06, 0), v(0, 0.28, 0), 0.18, 0.14), 0.05), c(.porcelain));

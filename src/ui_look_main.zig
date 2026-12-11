@@ -1,4 +1,3 @@
-//! Standalone pure-UI offscreen renderer: no 3D world, no assets.bin, only ui.vert + ui.frag.
 const std = @import("std");
 const c = @import("c");
 const math = @import("math");

@@ -1,25 +1,9 @@
-//! Taric (塔里克) — The Shield of Valoran. Melee warden support with Bravado empowered attacks, Starlight's Touch charges, Bastion link, Dazzle stun, and Cosmic Radiance invulnerability.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const std = c.std;
 const Vec2 = c.Vec2;
 const Game = c.Game;
 const Entity = c.Entity;
-
-// DynState layout:
-// u[0]: Bravado empowered attack charges remaining (0..2)
-// u[1]: Q charge bank initialized flag
-// u[2]: W Bastion active link flag (0/1)
-// f[0]: Bravado remaining window duration
-// f[1]: R Cosmic Radiance landing delay timer (2.5s)
-// f[2]: R Cosmic Radiance active invulnerability timer (2.5s)
-// ent[0]: W Bastion linked ally entity
-// ent[1]: E Dazzle self telegraph_rect entity
-// ent[2]: E Dazzle Bastion ally telegraph_rect entity
-// ent[3]: R Cosmic Radiance self telegraph_ring entity
-// pt[0]: E Dazzle aim direction from Taric
-// pt[1]: E Dazzle aim direction from Bastion ally
-// pt[2]: R Cosmic Radiance Bastion ally last tracked pos
 
 const bravado_charges_u: usize = 0;
 const q_init_u: usize = 1;
@@ -395,7 +379,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.slot) {
         0 => {
-            // Q - Starlight's Touch: consume 1 (via abilities.cast) + all remaining charges.
             const remaining = h.spell.charges[0].charges;
             const used = @min(q_max_charges, @as(u8, 1) + remaining);
             h.spell.charges[0].charges = 0;
@@ -433,7 +416,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         1 => {
-            // W - Bastion: link ally (or self), shield self and linked ally.
             const r_idx = @as(f32, @floatFromInt(ctx.spell.rank -| 1));
             const shield_pct = 0.07 + 0.01 * r_idx;
             const my_max_hp = if (g.w.get(e, .health)) |hp| hp.max else ctx.stats.hp;
@@ -461,7 +443,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             g.emit(.{ .area = .{ .p = my_pos, .dir = 0, .radius = 120.0, .a = a, .src = e } });
         },
         2 => {
-            // E - Dazzle: 1.0s movable windup, then stun beam from self and Bastion ally.
             const d = c.dyn(h);
             killFxEnt(g, &d.ent[e_self_fx_ent]);
             killFxEnt(g, &d.ent[e_ally_fx_ent]);
@@ -500,7 +481,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         3 => {
-            // R - Cosmic Radiance: 2.5s delay then 2.5s invulnerability around self and Bastion ally.
             const d = c.dyn(h);
             killFxEnt(g, &d.ent[r_self_fx_ent]);
             g.fields.clearSlot(g, e, 3);
@@ -580,7 +560,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const my_pos = c.posOf(g, e);
     const my_team = c.teamOf(g, e);
 
-    // Maintain Q Starlight's Touch multi-charge bank up to rank (max 5).
     if (h.rank[0] > 0) {
         const cap: u8 = @min(q_max_charges, h.rank[0]);
         if (d.u[q_init_u] == 0) {
@@ -594,7 +573,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Bravado decay timer.
     if (d.f[bravado_timer_f] > 0) {
         d.f[bravado_timer_f] -= c.dt;
         if (d.f[bravado_timer_f] <= 0) {
@@ -603,7 +581,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Bastion link distance/life check and armor sharing.
     const ally = activeBastionAlly(g, e, h);
     if (ally.isNone()) {
         clearBastionBuff(g, e, d.ent[bastion_ent]);
@@ -620,7 +597,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Track E telegraph_rect positions during movable channel, or clean up if interrupted.
     if (d.channel.active and d.channel.slot == 2) {
         syncRectFx(g, &d.ent[e_self_fx_ent], my_pos, d.pt[e_dir_pt], e_range);
         if (!ally.isNone()) {
@@ -637,7 +613,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         killFxEnt(g, &d.ent[e_ally_fx_ent]);
     }
 
-    // Cosmic Radiance delay -> track telegraph_ring -> 2.5s invulnerability aura.
     if (d.f[r_delay_f] > 0) {
         syncRingFx(g, &d.ent[r_self_fx_ent], my_pos);
         if (!ally.isNone()) {
@@ -757,13 +732,11 @@ test "taric bravado passive, Q charge heal, and W bastion tether/shield" {
     const ph = g.w.get(p, .hero).?;
     ph.mp = g.w.get(p, .stats).?.mp;
 
-    // Damage Taric and ally to test Q multi-charge heal & W Bastion echo.
     const php = g.w.get(p, .health).?;
     const ahp = g.w.get(ally, .health).?;
     php.hp = php.max * 0.4;
     ahp.hp = ahp.max * 0.4;
 
-    // Cast W on ally -> grants sourced shield, Bastion link, tether on slot 1, and 2 Bravado stacks.
     g.events.clearRetainingCapacity();
     g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, ally) } });
     c.runSim(g, 0.35);
@@ -784,14 +757,12 @@ test "taric bravado passive, Q charge heal, and W bastion tether/shield" {
     };
     try std.testing.expect(has_w_area);
 
-    // Basic attack consumes Bravado stack and reduces W cooldown.
     const w_cd_before = ph.cd[1];
     g.command(p, .{ .attack = foe });
     c.runSim(g, 1.0);
     g.command(p, .{ .stop = {} });
     try std.testing.expect(ph.cd[1] < w_cd_before - 1.5);
 
-    // Cast Q with 5 charges -> heals both Taric and ally > 150 HP and emits .area events.
     ph.mp = g.w.get(p, .stats).?.mp;
     const hp_before_q = g.w.get(p, .health).?.hp;
     const ally_hp_before_q = g.w.get(ally, .health).?.hp;
@@ -824,7 +795,6 @@ test "taric E dazzle telegraph_rect stun and R cosmic radiance invulnerability" 
     const ph = g.w.get(p, .hero).?;
     ph.mp = g.w.get(p, .stats).?.mp;
 
-    // Cast E Dazzle toward foe -> immediate telegraph_rect -> 1.0s channel -> area + stun, no flat beam.
     const foe_hp_before = g.w.get(foe, .health).?.hp;
     g.events.clearRetainingCapacity();
     g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, foe) } });
@@ -860,7 +830,6 @@ test "taric E dazzle telegraph_rect stun and R cosmic radiance invulnerability" 
     };
     try std.testing.expect(saw_e_area);
 
-    // Cast R Cosmic Radiance -> telegraph_ring & slot 3 field -> 2.5s delay -> blocksDamage & area.
     ph.mp = g.w.get(p, .stats).?.mp;
     g.events.clearRetainingCapacity();
     g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, p) } });
@@ -891,7 +860,6 @@ test "taric E dazzle telegraph_rect stun and R cosmic radiance invulnerability" 
     };
     try std.testing.expect(saw_r_area);
 
-    // Hits while invulnerable do not reduce Taric HP.
     const hp_invuln = g.w.get(p, .health).?.hp;
     g.hit(.{ .src = foe, .dst = p, .amount = 500, .dtype = .true_damage, .flags = .{ .ability = true } });
     c.runSim(g, 0.05);

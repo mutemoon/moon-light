@@ -84,6 +84,7 @@
     .skills = .{
         // Q: 吞噬 (Consume) — twin closing cyan fang crescents -> icy starburst & diamond shards + heal aura
         .{
+            .shape = .cone,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 0.95, .h = 0.56, .half = 1.05, .fwd = 0.55, .up = 0.42, .roll = -1.25, .tilt = 0.35, .dur = 0.25, .tex = "frost_bite", .col = .b, .col2 = .c, .pal = .aqua, .pal2 = .azure, .k = 1.35, .a = 0.94, .ink = true, .toon = true, .ramp = .strike },
                 .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 0.95, .h = 0.56, .half = 1.05, .fwd = 0.55, .up = -0.08, .roll = 1.25, .tilt = -0.35, .dur = 0.25, .tex = "frost_bite", .col = .b, .col2 = .c, .pal = .aqua, .pal2 = .azure, .k = 1.35, .a = 0.94, .ink = true, .toon = true, .ramp = .strike },
@@ -104,6 +105,7 @@
         },
         // W: 雪球大战！ (Biggest Snowball Ever!) — scoop arc + growing/rolling ground snowball + icy crystal shard shatter
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.15, .h = 0.44, .half = 1.25, .roll = 1.15, .dur = 0.24, .tex = "frost_bite", .col = .b, .col2 = .c, .pal = .azure, .pal2 = .moon, .k = 1.18, .a = 0.85, .ink = true, .toon = true, .ramp = .strike },
                 .{ .what = .stamp, .r = 1.05, .fwd = 0.7, .dur = 0.36, .tex = "snow_wisp", .col = .a, .col2 = .c, .pal = .frost, .pal2 = .moon, .k = 1.08, .a = 0.55, .toon = true },
@@ -125,6 +127,7 @@
         },
         // E: 雪球弹幕 (Snowball Barrage) — rapid 3-snowball volleys -> moving Snowbound frost ring -> snap root burst
         .{
+            .shape = .line, .variant_shapes = .{ .{ .variant = 0, .shape = .circle } },
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.42, .dur = 0.14, .tex = "snow_pellet", .col = .b, .col2 = .c, .pal = .azure, .pal2 = .moon, .k = 1.18, .a = 0.84, .toon = true },
             },
@@ -166,7 +169,6 @@
             .area = .{
                 .{ .what = .flash, .pt = .chest, .r = 1.55, .dur = 0.20, .col = .c, .pal = .aqua, .k = 1.36 },
                 .{ .what = .stamp, .r = 0.20, .r_mul = 0.98, .dur = 0.40, .tex = "snowbound_ring", .col = .b, .col2 = .c, .pal = .azure, .pal2 = .moon, .k = 1.24, .a = 0.85, .toon = true, .ramp = .strike },
-                .{ .what = .shock, .at = 0.02, .r = 0.30, .r_mul = 1.08, .dur = 0.32, .col = .b, .pal = .aqua, .k = 1.26, .a = 0.86 },
                 .{ .what = .emit, .at = 0.02, .pk = .sliver, .radial = true, .count = 14, .ring_r_mul = 0.85, .speed = .{ 3.0, 6.0 }, .up_vel = 1.6, .grav = 3.0, .s0 = 0.18, .s1 = 0.06, .tex = "ice_shard", .col = .b, .col2 = .c, .pal = .azure, .pal2 = .moon, .k = 1.24, .a = 0.88 },
             },
             .on_hit = .{
@@ -176,6 +178,7 @@
         },
         // R: 绝对零度 (Absolute Zero) — 3s glacier rune field charging from dark slate to glowing ice -> massive shattering detonation
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .shock, .r = 0.35, .r_mul = 0.95, .dur = 0.34, .col = .b, .pal = .aqua, .k = 1.16, .a = 0.68 },
                 .{ .what = .light, .pt = .chest, .r = 7.5, .dur = 0.55, .col = .b, .pal = .azure, .k = 1.20 },

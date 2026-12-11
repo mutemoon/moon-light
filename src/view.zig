@@ -1,4 +1,3 @@
-//! Turns simulation state into a draw list: world meshes, decals and camera maths.
 const std = @import("std");
 const math = @import("math");
 const game = @import("sim/game.zig");
@@ -31,28 +30,24 @@ const vfx_sim_fx = @import("vfx_sim_fx.zig");
 const zon_play = @import("vfx_zon_play.zig");
 const terrain = map.terrain;
 
-/// Which team the viewer plays lives in `view_state.side`. The far side sees the world turned 180 degrees.
 pub fn teamColor(t: u8) [3]f32 {
     return state.color(t);
 }
 pub fn turnSign() f32 {
     return state.turnSign();
 }
-/// Floor height in metres under a point in metres.
 pub fn gy(p: Vec2) f32 {
     return state.gy(p);
 }
 
-/// Dev close-up of a single hero in a fixed pose.
 pub const Stage = struct { kind: data.HeroKind, spin: f32 = 0, fy: f32 = 1.35, fd: f32 = 5.6, pose: anim.Pose = .{ .time = 1 }, rig: ?rig.Pose = null, hidden: bool = false, lod: u8 = 0, pan: f32 = 0 };
 
 pub const Camera = struct {
-    /// Camera distance range in metres: the wheel stops at `zoom_max`, the widest view.
     pub const zoom_min: f32 = 14;
     pub const zoom_max: f32 = 30;
     pub const zoom_default: f32 = 21;
 
-    at: Vec2 = .{ .x = 1800, .y = 1800 }, // simulation units
+    at: Vec2 = .{ .x = 1800, .y = 1800 },
     zoom: f32 = zoom_default,
     locked: bool = true,
     vp: Mat4 = .identity,
@@ -61,24 +56,31 @@ pub const Camera = struct {
     up: Vec3 = .{},
     fwd: Vec3 = .{},
     shake: Vec2 = .{},
-    pitch: f32 = 0.98, // radians below the horizon
-    up0: f32 = 0, // look-at height (dev close-ups)
-    lift: f32 = 0, // floor under the focus, eased
-    const fov: f32 = 0.72;
+    pitch: f32 = 0.98,
+    up0: f32 = 0,
+    lift: f32 = 0,
+    fov: f32 = 0.72,
+    yaw: f32 = 0,
+    roll: f32 = 0,
+    cinematic: bool = false,
 
     pub fn update(c: *Camera, aspect: f32) void {
         c.at.x = std.math.clamp(c.at.x, 0, map.wf);
         c.at.y = std.math.clamp(c.at.y, 0, map.hf);
-        // `at` is in simulation units; the camera works in metres.
         const t = Vec3.init(c.at.x / map.unit_per_m + c.shake.x, c.up0 + c.lift, -c.at.y / map.unit_per_m - c.shake.y);
-        c.eye = t.add(.init(0, @sin(c.pitch) * c.zoom, @cos(c.pitch) * c.zoom * turnSign()));
-        c.vp = Mat4.perspective(fov, aspect, 1, 320).mul(Mat4.lookAt(c.eye, t, .init(0, 1, 0)));
+        const horiz = @cos(c.pitch) * c.zoom;
+        const ts = turnSign();
+        c.eye = t.add(.init(@sin(c.yaw) * horiz * ts, @sin(c.pitch) * c.zoom, @cos(c.yaw) * horiz * ts));
         c.fwd = t.sub(c.eye).norm();
-        c.right = c.fwd.cross(.init(0, 1, 0)).norm();
+        const base_r = c.fwd.cross(.init(0, 1, 0)).norm();
+        const base_u = base_r.cross(c.fwd);
+        const cr = @cos(c.roll);
+        const sr = @sin(c.roll);
+        c.right = base_r.mul(cr).add(base_u.mul(sr));
         c.up = c.right.cross(c.fwd);
+        c.vp = Mat4.perspective(c.fov, aspect, 1, 320).mul(Mat4.lookAt(c.eye, t, c.up));
     }
 
-    /// Studio framing for the hero-select screen, or a close-up of one subject.
     pub const stage: Vec3 = .{ .x = 70, .y = 0.04, .z = -150 };
     pub fn studio(c: *Camera, aspect: f32, one: ?Stage) void {
         var at = stage.add(.init(0.12, 1.12, 0));
@@ -87,13 +89,12 @@ pub const Camera = struct {
         if (one) |o| {
             at = stage.add(.init(o.pan, o.fy, 0));
             dist = o.fd;
-            asp = 1; // sheets are square
+            asp = 1;
         }
         c.eye = at.add(.init(0, dist * 0.06, dist));
         c.vp = Mat4.perspective(0.62, asp, 0.1, 80).mul(Mat4.lookAt(c.eye, at, .init(0, 1, 0)));
     }
 
-    /// Scenic drifting vista over the live Moon Canyon for the Home screen.
     pub fn homeVista(c: *Camera, aspect: f32, time: f32) void {
         c.at = .{ .x = 1650 + @sin(time * 0.09) * 180, .y = 1650 + @cos(time * 0.07) * 180 };
         c.zoom = 17.5;
@@ -103,21 +104,18 @@ pub const Camera = struct {
         c.update(aspect);
     }
 
-    /// Full-aspect studio framing for Draft and Hero Library showcases.
     pub fn studioFramed(c: *Camera, aspect: f32, pan: f32, fy: f32, fd: f32) void {
         const at = stage.add(.init(pan, fy, 0));
         c.eye = at.add(.init(0, fd * 0.06, fd));
         c.vp = Mat4.perspective(0.62, aspect, 0.1, 80).mul(Mat4.lookAt(c.eye, at, .init(0, 1, 0)));
     }
 
-    /// Screen pixel -> point on the ground plane.
     pub fn pick(c: *const Camera, mx: f32, my: f32, w: f32, h: f32) Vec2 {
-        const t = @tan(fov / 2);
+        const t = @tan(c.fov / 2);
         const nx = (mx / w * 2 - 1) * t * w / h;
         const ny = (1 - my / h * 2) * t;
         const d = c.fwd.add(c.right.mul(nx)).add(c.up.mul(ny));
         var p = c.eye;
-        // March onto the rolling floor.
         var fl: f32 = 0;
         for (0..6) |_| {
             const k = if (d.y < -0.01) (fl - c.eye.y) / d.y else 500;
@@ -134,7 +132,6 @@ pub const Camera = struct {
     }
 };
 
-/// Terrain fields for the GPU (layout in shaders/terrain.glsl).
 pub const ground_w = 592;
 pub const ground_h = 1184;
 pub fn groundMask(gpa: std.mem.Allocator) ![]u8 {
@@ -162,17 +159,15 @@ fn hash(a: usize) f32 {
     return @as(f32, @floatFromInt(x % 4096)) / 4096;
 }
 
-/// Scenery is placed in metres; map data is in units.
 const to_m: f32 = 1.0 / map.unit_per_m;
 
-/// Ground tiles and water under a view centred on `at` (metres).
 pub fn tiles(b: Builder, at: Vec2, reach: f32) void {
     for (0..rnd.tile_row) |y| for (0..rnd.tile_row) |x| {
-        const c = Vec2.init(@as(f32, @floatFromInt(x)) * 14 - 21, @as(f32, @floatFromInt(y)) * 14 - 21);
+        const c = Vec2.init(@as(f32, @floatFromInt(x)) * 14 - 77, @as(f32, @floatFromInt(y)) * 14 - 77);
         if (@abs(c.x - at.x) > reach + 7 or @abs(c.y - at.y) > reach + 7) continue;
         const i: u32 = @intCast(y * rnd.tile_row + x);
         b.s.tiles.append(b.gpa, i) catch {};
-        if (@max(@abs(c.x - 70), @abs(c.y - 70)) < 77 and wet(c)) b.s.tiles.append(b.gpa, i + rnd.water_tile) catch {};
+        if (@max(@abs(c.x - 74), @abs(c.y - 74)) < 77 and wet(c)) b.s.tiles.append(b.gpa, i + rnd.water_tile) catch {};
     };
 }
 fn wet(c: Vec2) bool {
@@ -183,17 +178,14 @@ fn wet(c: Vec2) bool {
     return false;
 }
 
-/// The slow swell every glow shares (skin.frag `breath`), out of step from place to place: 0..1.
 fn breath(time: f32, p: Vec2) f32 {
     const x = 0.5 + 0.5 * @sin(time * 1.35 + terrain.noise(p.x * 0.05, p.y * 0.05) * std.math.tau * 2);
     return x * x * (3 - 2 * x);
 }
 
-/// How far each brush patch has thinned around our own heroes, 0..1, eased over about a quarter second.
 const thinned = &state.thinned;
 const Ally = struct { p: Vec2, patch: u8 };
 
-/// Our heroes standing in brush, and each patch eased toward thin (someone of ours inside) or full.
 fn allies(g: *Game, alpha: f32, dt: f32, out: *[game.team_size]Ally) []Ally {
     var n: usize = 0;
     var want: [256]bool = @splat(false);
@@ -210,14 +202,10 @@ fn allies(g: *Game, alpha: f32, dt: f32, out: *[game.team_size]Ally) []Ally {
     return out[0..n];
 }
 
-/// Our heroes in brush turn translucent with their patch (same ease as the grass), never fully gone: the silhouette stays readable.
-/// Enemies get 0, so a foe inside brush stays hidden by the fog rule and is never shown by the fade.
 pub fn heroFade(team: u8, brush: u8) f32 {
     return state.heroFade(team, state.side, brush);
 }
 
-/// Thinning of one brush item: the whole patch goes to glass, most of all within a few metres of the hero inside,
-/// the far rim keeping more of its body so the patch still reads as a place.
 fn thinAt(p: Vec2, near_: []const Ally) f32 {
     const patch = terrain.brushAt(p);
     if (patch == 0 or thinned[patch] < 0.005) return 0;
@@ -239,29 +227,22 @@ fn scenery(b: Builder, cam: *const Camera, time: f32, ours: []const Ally) void {
         for (scatter.items.items[scatter.first[i]..scatter.first[i + 1]]) |it| {
             const small = assets.small(it.asset);
             if (!near(cam, it.p, if (small) 0.2 else 1.5) or (small and cam.zoom > 60)) continue;
-            var yaw = it.yaw;
-            var roll: f32 = 0;
-            if (small and it.asset != .lily and it.asset != .pebbles) { // the wind crosses the patch as a wave
-                const w = @sin(time * 1.3 + it.p.x * 0.5 + it.p.y * 0.35) * 0.10 + @sin(time * 2.9 + it.p.x * 1.7) * 0.03;
-                roll = -0.06 + w;
-                yaw += w * 0.4;
-            }
             const fade = if (it.asset == .reed or it.asset == .rush or it.asset == .bush) thinAt(it.p, ours) else 0;
-            b.draw(it.asset, &.{Mat4.trs(.init(it.p.x, it.y, -it.p.y), yaw, roll, it.s)}, .{ .hue = it.hue, .crack = it.vein, .fade = fade });
+            b.draw(it.asset, &.{Mat4.trs(.init(it.p.x, it.y, -it.p.y), it.yaw, 0, it.s)}, .{ .hue = it.hue, .crack = it.vein, .fade = fade });
         }
     };
-    for (scatter.glows.items, 0..) |g, i| { // pollen over the moon-bells, embers at the kiln mouths
+    for (scatter.glows.items, 0..) |g, i| {
         if (!near(cam, g.p, 3)) continue;
         const y = gy(g.p);
         const col = if (g.hot) style.ember else style.lumen;
         const br = breath(time, g.p);
-        if (g.hot) b.light(.init(g.p.x, y + 0.5, -g.p.y), style.k(style.ember, (0.75 + 0.40 * br) * (1.0 + 0.10 * @sin(time * 5.1 + g.p.x))), 4.2);
-        for (0..3) |j| {
+        if (g.hot) b.light(.init(g.p.x, y + 0.55, -g.p.y), style.k(style.ember, (0.65 + 0.30 * br) * (1.0 + 0.08 * @sin(time * 5.1 + g.p.x))), 4.0);
+        for (0..2) |j| {
             const h = hash(i * 7 + j);
-            const t = @mod(time * (0.07 + 0.05 * h) + h * 9, 1);
-            const a = h * 40 + time * (0.3 + 0.3 * h);
-            const r = (if (g.hot) @as(f32, 0.4) else 1.0) * (0.4 + h);
-            b.s.particles.append(b.gpa, .{ .pos_size = .{ g.p.x + @cos(a) * r, y + 0.25 + t * (0.7 + h), -g.p.y + @sin(a) * r, 0.035 + 0.02 * h }, .color = .{ col[0] * 1.3, col[1] * 1.3, col[2] * 1.3, (0.45 + 0.55 * br) * @sin(t * std.math.pi) }, .axis = .{ 0, 0, 0, 0 }, .param = .{ 0, 0, t, 1 } }) catch {};
+            const t = @mod(time * (0.06 + 0.04 * h) + h * 9, 1);
+            const a = h * 40 + time * (0.25 + 0.25 * h);
+            const r = (if (g.hot) @as(f32, 0.35) else 0.7) * (0.35 + h);
+            b.s.particles.append(b.gpa, .{ .pos_size = .{ g.p.x + @cos(a) * r, y + 0.20 + t * (0.55 + h * 0.5), -g.p.y + @sin(a) * r, 0.025 + 0.015 * h }, .color = .{ col[0] * 1.15, col[1] * 1.15, col[2] * 1.15, (0.35 + 0.45 * br) * @sin(t * std.math.pi) }, .axis = .{ 0, 0, 0, 0 }, .param = .{ 0, 0, t, 1 } }) catch {};
         }
     }
     for (scatter.lamps.items) |l| {
@@ -272,29 +253,24 @@ fn scenery(b: Builder, cam: *const Camera, time: f32, ours: []const Ally) void {
     }
 }
 
-/// `p` and `r` in metres.
 fn near(cam: *const Camera, p: Vec2, r: f32) bool {
     const k = cam.zoom;
+    if (cam.cinematic) return p.dist(cam.at.mul(to_m)) < @max(k * 1.75, 22.0) + r;
     const d = p.sub(cam.at.mul(to_m)).mul(turnSign());
     return @abs(d.x) < k * 1.15 + r and d.y < k * 1.15 + r and d.y > -k * 0.75 - r;
 }
 
-/// Fog of war for the viewer's side: every cell the side has ever had in sight this match.
 const fog_n = Game.sight_n * Game.sight_n;
 var explored: [fog_n]bool = @splat(false);
 var fog_clock: f32 = -1;
 var fog_cells: rnd.Fog = @splat(0);
-/// Eased visibility per cell, 0..1 (1 in sight, `fog_seen` seen before, 0 never), and its two blur passes.
 var fog_vis: [fog_n]f32 = @splat(0);
 var fog_blur: [fog_n]f32 = undefined;
 var fog_tmp: [fog_n]f32 = undefined;
-/// Time constants (s) of the ease: rising to ~90% in about 0.2 s, falling in about 0.5 s.
 const fog_rise: f32 = 0.09;
 const fog_fall: f32 = 0.22;
 const fog_seen: f32 = 110.0 / 255.0;
 
-/// Fills `fog_cells`: visibility eased per frame, then softened over neighbouring metres so the edge is not stepped.
-/// A clock that runs backwards means a new match.
 fn fogOfWar(g: *Game, dt: f32) void {
     if (g.time < fog_clock) {
         @memset(&explored, false);
@@ -311,12 +287,12 @@ fn fogOfWar(g: *Game, dt: f32) void {
         v.* += (target - v.*) * (if (target > v.*) k_rise else k_fall);
     }
     const n = Game.sight_n;
-    for (0..n) |y| for (0..n) |x| { // [1 2 1] along x, clamped at the map edge
+    for (0..n) |y| for (0..n) |x| {
         const l = fog_vis[y * n + @max(x, 1) - 1];
         const r = fog_vis[y * n + @min(x + 1, n - 1)];
         fog_tmp[y * n + x] = (l + 2 * fog_vis[y * n + x] + r) * 0.25;
     };
-    for (0..n) |y| for (0..n) |x| { // then along y
+    for (0..n) |y| for (0..n) |x| {
         const u = fog_tmp[@max(y, 1) * n + x - n];
         const d = fog_tmp[@min(y + 1, n - 1) * n + x];
         fog_blur[y * n + x] = (u + 2 * fog_tmp[y * n + x] + d) * 0.25;
@@ -324,15 +300,11 @@ fn fogOfWar(g: *Game, dt: f32) void {
     for (&fog_cells, fog_blur) |*c, v| c.* = @intFromFloat(@round(std.math.clamp(v, 0, 1) * 255));
 }
 
-/// Enemy visibility as we last saw it, one per entity slot. `t` is seconds since it last changed between seen and unseen.
 const Watch = struct { e: game.Entity = .none, seen: bool = false, t: f32 = 1e3, p: Vec2 = .{ .x = 0, .y = 0 }, face: f32 = 0 };
 var watch: [game.comp.World.capacity_n]Watch = @splat(.{});
-/// Seconds an enemy takes to fade in as it enters our sight, and the ghost it leaves behind as it goes.
 const fade_in: f32 = 0.2;
 const ghost_out: f32 = 0.3;
 
-/// Steps one enemy's sight state and returns how much of its body is still hidden (1 = not yet faded in).
-/// While it is seen, its spot is kept for the ghost; the ghost uses only that spot, never its live position.
 fn sightStep(e: game.Entity, seen: bool, p: Vec2, face: f32, dt: f32) f32 {
     const w = &watch[e.index];
     if (!w.e.eql(e)) w.* = .{ .e = e };
@@ -347,7 +319,6 @@ fn sightStep(e: game.Entity, seen: bool, p: Vec2, face: f32, dt: f32) f32 {
     return 1 - std.math.clamp(w.t / fade_in, 0, 1);
 }
 
-/// Enemies that just left our sight: drawn where we last saw them, dissolving over `ghost_out`.
 fn ghosts(g: *Game, b: Builder, cam: *const Camera, fx: *vfx.Vfx, dt: f32) void {
     for (&watch) |*w| {
         if (w.seen or w.t >= ghost_out) continue;
@@ -356,7 +327,7 @@ fn ghosts(g: *Game, b: Builder, cam: *const Camera, fx: *vfx.Vfx, dt: f32) void 
         var gb = b;
         gb.fade = std.math.clamp(w.t / ghost_out, 0, 1);
         switch (u.kind) {
-            .tower, .core, .barracks => continue, // buildings stay where they are: they just leave the picture
+            .tower, .core, .barracks => continue,
             .hero => {
                 const h = g.w.get(w.e, .hero) orelse continue;
                 anim.hero(gb, h.kind, u.team, w.p, w.face, .{}, fx.anims.get(w.e), dt, 0);
@@ -367,7 +338,7 @@ fn ghosts(g: *Game, b: Builder, cam: *const Camera, fx: *vfx.Vfx, dt: f32) void 
 }
 
 pub fn merchantPos(team: u8) Vec2 {
-    return map.forTeam(map.fountain.add(.{ .x = -380, .y = 320 }), team);
+    return map.forTeam(map.fountain.add(.{ .x = 60, .y = 740 }), team);
 }
 
 pub fn build(g: *Game, b_in: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f32, time: f32, dt: f32) void {
@@ -380,7 +351,7 @@ pub fn build(g: *Game, b_in: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f
     scenery(b, cam, time, allies(g, alpha, dt, &buf));
     for (0..2) |t| {
         const tm: u8 = @intCast(t);
-        b.ring(map.forTeam(map.fountain, tm).mul(to_m), map.fountain_radius * to_m, 0.2, teamColor(tm), 0.6);
+        b.ring(map.forTeam(map.fountain, tm).mul(to_m), map.fountain_radius * to_m, 0.08, teamColor(tm), 0.28);
         const mp = merchantPos(tm).mul(to_m);
         if (near(cam, mp, 4)) {
             const y = gy(mp);
@@ -419,7 +390,7 @@ pub fn build(g: *Game, b_in: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f
                 const hidden = ov.hide_body or (if (g.w.get(row.e, .mover)) |m| m.dash_t > 0 and m.dash_hide_body else false);
                 if (!hidden) {
                     const mine = row.e.eql(g.player);
-                    b.ring(p, 0.95 * ov.body_scale, if (mine) 0.10 else 0.07, if (mine) style.ui.good else teamColor(u.team), 0.7);
+                    if (!cam.cinematic) b.ring(p, 0.95 * ov.body_scale, if (mine) 0.10 else 0.07, if (mine) style.ui.good else teamColor(u.team), 0.7);
                     if (ov.pet_body) |pb| {
                         if (ov.pet_tint_override) pose.tint_col = ov.pet_col;
                         anim.pet(b, pb, ov.pet_col, ov.pet_scale, ov.pet_glow, draw_p, draw_face, pose);
@@ -443,13 +414,11 @@ pub fn build(g: *Game, b_in: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f
                 const hp = row.w.get(row.e, .health).?;
                 const at = g.w.get(row.e, .attack).?;
                 const aim_at = if (g.w.get(t.target, .pos)) |tp| tp.p.mul(to_m).sub(p).angle() else 0;
-                // Towers have no swing state; derive the kick from their cooldown.
                 const since = row.w.get(row.e, .stats).?.attackPeriod() - at.cd;
                 const strike: f32 = if (t.target.isNone()) 0 else std.math.clamp(1 - since / 0.3, 0, 1);
                 anim.tower(b, u.team, t.tier, p, time, t.vulnerable, 1 - hp.hp / hp.max, strike, aim_at, pose.hit, pose.stasis);
-                // Warn the player when in range of a hostile tower.
-                if (!g.no_tower_attack and u.team != state.side) if (g.w.get(g.player, .pos)) |pp| {
-                    const rr = (row.w.get(row.e, .stats).?.range + g.w.get(g.player, .unit).?.radius) * to_m; // same test as towerSystem
+                if (!cam.cinematic and !g.no_tower_attack and u.team != state.side) if (g.w.get(g.player, .pos)) |pp| {
+                    const rr = (row.w.get(row.e, .stats).?.range + g.w.get(g.player, .unit).?.radius) * to_m;
                     const d = pp.p.mul(to_m).dist(p);
                     if (d < rr + 4) b.ring(p, rr, 0.14, enemy, if (t.target.eql(g.player)) 0.95 else 0.4 * std.math.clamp((rr + 4 - d) / 4, 0.2, 1));
                 };
@@ -466,7 +435,7 @@ pub fn build(g: *Game, b_in: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f
             .summon => {
                 if (g.w.get(row.e, .summon)) |sm| {
                     if (!zon_play.drawSummon(g, b, row.e, sm, p, face, pose, fx.anims.get(row.e), dt)) {
-                        b.ring(p, 0.52, 0.07, teamColor(u.team), 0.7);
+                        if (!cam.cinematic) b.ring(p, 0.52, 0.07, teamColor(u.team), 0.7);
                         switch (sm.kind) {
                             .clone => {
                                 const okind = if (g.w.get(sm.owner, .hero)) |oh| oh.kind else .ash;
@@ -486,22 +455,21 @@ pub fn build(g: *Game, b_in: Builder, cam: *const Camera, fx: *vfx.Vfx, alpha: f
     }
     b.fade = 0;
     ghosts(g, b, cam, fx, dt);
-    // Active stealth wards: glowing jade/gold lantern beacons.
     for (g.wards.list) |w| {
         if (!w.active) continue;
         if (w.team != state.side and !g.inSight(state.side, w.p)) continue;
         const wm = w.p.mul(to_m);
         const wcol = if (w.team == state.side) style.ui.sprout else enemy;
-        b.ring(wm, 0.45, 0.08, wcol, 0.9);
-        b.ring(wm, game.wards.sight_radius * to_m, 0.06, wcol, 0.14);
+        if (!cam.cinematic) {
+            b.ring(wm, 0.45, 0.08, wcol, 0.9);
+            b.ring(wm, game.wards.sight_radius * to_m, 0.06, wcol, 0.14);
+        }
         b.light(.init(wm.x, gy(wm) + 1.1, -wm.y), style.k(wcol, 1.3), 4.5);
     }
-    // Small simulation-side markers & ground telegraphs.
     vfx_sim_fx.draw(g, b, alpha, false);
     fx.update(g, b, cam.at, cam.zoom, alpha, dt);
 }
 
-/// Hero-select stage: full-detail models on lit pedestals.
 pub fn showcase(b: Builder, time: f32, hovered: ?usize, offset: usize) void {
     const off = @min(offset, data.hero_count - 3);
     showcaseKinds(b, time, hovered, .{
@@ -511,7 +479,6 @@ pub fn showcase(b: Builder, time: f32, hovered: ?usize, offset: usize) void {
     });
 }
 
-/// Renders three specified heroes on the hero-select pedestals.
 pub fn showcaseKinds(b: Builder, time: f32, hovered: ?usize, kinds: [3]data.HeroKind) void {
     tiles(b, .{ .x = Camera.stage.x, .y = -Camera.stage.z }, 60);
     for (kinds, 0..) |kind, i| {
@@ -546,7 +513,6 @@ pub fn single(b: Builder, st: Stage, time: f32) void {
     b.light(o.add(.init(1.4, 2.4, -1.6)), .{ col[0] * 0.9, col[1] * 0.9, col[2] * 0.9 }, 4);
 }
 
-/// Interactive single-hero turntable stage for 5v5 Draft and Hero Library.
 pub fn stageHero(b: Builder, kind: data.HeroKind, time: f32, yaw: f32, clip_slot: ?u8, clip_t: f32, side: u8) void {
     const o = Camera.stage;
     tiles(b, .{ .x = o.x, .y = -o.z }, 60);
@@ -571,18 +537,15 @@ pub fn stageHero(b: Builder, kind: data.HeroKind, time: f32, yaw: f32, clip_slot
         b.s.particles.append(b.gpa, .{ .pos_size = .{ o.x + @cos(a) * 1.4, t * 3.2, o.z + @sin(a) * 1.4, 0.03 }, .color = .{ col[0] * 1.5, col[1] * 1.5, col[2] * 1.5, @sin(t * std.math.pi) }, .axis = .{ 0, 0, 0, 0 }, .param = .{ 0, 0, t, 1 } }) catch {};
     }
 }
-/// Horizontal slot of hero `i` on the select stage, centred.
 pub fn slotOffset(i: usize) f32 {
     return state.slotOffset(i);
 }
 const pi2: f32 = std.math.pi / 2.0;
 
-/// Aim preview for a held ability key. `p` and `cursor` are in units; ability sizes are converted inside `view_aim`.
 pub fn aim(b: Builder, p0: Vec2, cursor0: Vec2, a: *const data.Ability) void {
     view_aim.draw(b, p0, cursor0, a, null);
 }
 
-/// Hero-aware aim preview (reflects stateful combos, alternate forms, and stolen ultimates).
 pub fn aimHero(b: Builder, p0: Vec2, cursor0: Vec2, h: *const game.comp.Hero, slot: u8) void {
     if (slot < 4) {
         const sp = game.spellbook.resolveSlot(h, slot);
@@ -595,14 +558,11 @@ test "sight fade: an enemy fades in on entering, leaves a ghost at its last seen
     watch[7] = .{};
     const spot: Vec2 = .init(300, 400);
     const dt: f32 = 1.0 / 60.0;
-    // Never seen: no ghost, however long it stays out of sight.
     for (0..60) |_| _ = sightStep(e, false, spot, 0, dt);
     try std.testing.expect(watch[7].t >= ghost_out);
-    // Entering: hidden at once (less one frame of fade), fully in after fade_in.
     try std.testing.expectApproxEqAbs(1 - dt / fade_in, sightStep(e, true, spot, 0.5, dt), 1e-5);
     for (0..30) |_| _ = sightStep(e, true, spot, 0.5, dt);
     try std.testing.expectEqual(@as(f32, 0), sightStep(e, true, spot, 0.5, dt));
-    // Leaving: the ghost keeps the spot it was last seen at, and dissolves over ghost_out.
     _ = sightStep(e, false, .init(900, 900), 0, dt);
     try std.testing.expect(watch[7].t < ghost_out);
     try std.testing.expectEqual(spot.x, watch[7].p.x);

@@ -1,4 +1,3 @@
-//! Twitch — stealth marksman with stacking true-damage poison, venom cask, contaminate burst, and piercing ultimate bolts.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const std = c.std;
@@ -23,10 +22,10 @@ const spray_bolt_width: f32 = 60.0;
 const spray_bolt_speed: f32 = 2200.0;
 
 pub const def: data.HeroDef = .{
-    .name = "Twitch",
-    .title = "The Plague Rat",
+    .name = "图奇",
+    .title = "瘟疫之源",
     .role = "射手 / 刺客",
-    .lore = "潜伏在月境暗巷的疫鼠射手，以淬毒弩矢不断叠加真实伤害并在暗影中展开穿透齐射。",
+    .lore = "潜伏在月光暗巷的疫鼠射手，以淬毒弩矢不断叠加真实伤害并在暗影中展开穿透齐射。",
     .passive = .{ "致命毒液", "普攻与毒瓶为目标叠加最多6层毒液，持续6秒每秒造成1-5(+3%AP)真实伤害。" },
     .base = .{
         .hp = 590,
@@ -345,7 +344,6 @@ pub fn manaCost(h: *const comp.Hero, slot: u8) f32 {
 }
 
 pub fn onAbilityCast(g: *Game, e: Entity, h: *comp.Hero, slot: u8) void {
-    // Casting W or E breaks Ambush stealth and starts the attack-speed buff; R preserves stealth.
     if (slot == 1 or slot == 2) breakAmbush(g, e, h);
 }
 
@@ -533,7 +531,6 @@ test "twitch kit" {
         const ms0 = g.w.get(p, .stats).?.ms;
         const as0 = g.w.get(p, .stats).?.as_pct;
 
-        // Q Ambush: 1s fade -> camouflage + MS -> break on attack -> 4s AS buff
         g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6400, .y = 7000 } } });
         c.runSim(g, 1.1);
         try std.testing.expectEqual(comp.Stealth.camouflage, g.w.get(p, .unit).?.stealth);
@@ -548,7 +545,6 @@ test "twitch kit" {
         try std.testing.expect(g.w.get(foe, .buffs).?.has(.stats));
         g.command(p, .stop);
 
-        // W Venom Cask: telegraph_ring + arcing flask -> slot 1 ground_zone slow + poison stacks
         g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6700, .y = 7000 } } });
         c.runSim(g, 0.30);
         var saw_w_tele = false;
@@ -572,7 +568,6 @@ test "twitch kit" {
         }
         try std.testing.expect(saw_w_zone);
 
-        // E Contaminate: slot 2 non-pull tether + poison stack detonation burst
         const hp_before_e = g.w.get(foe, .health).?.hp;
         g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6700, .y = 7000 } } });
         c.runSim(g, 0.30);
@@ -584,7 +579,6 @@ test "twitch kit" {
         c.runSim(g, 0.25);
         try std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_e);
 
-        // R Spray and Pray: +300 extraRange + vfx_slot 3 piercing bolt hitting a behind-target minion
         const ad_before_r = g.w.get(p, .stats).?.ad;
         g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 6700, .y = 7000 } } });
         g.tick();

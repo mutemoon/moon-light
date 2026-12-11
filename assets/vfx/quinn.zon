@@ -92,6 +92,7 @@
     .skills = .{
         // Q: Blinding Assault — Valor swoop projectile -> pale-blue expanding nearsight ring + flash + Valor swoop-away
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.45, .dur = 0.22, .col = .b, .k = 1.12, .a = 0.78 },
             },
@@ -100,7 +101,6 @@
             },
             .proj = .{ .tex = "valor_eagle", .shell_kind = .flat_quad, .r = 1.15, .h = 1.35, .spin = 0.0, .ink = true, .toon = true, .distort = false, .col = .b, .pal = .sky, .pal2 = .amber, .k = 1.24, .a = 0.98, .trail_w = 0.32, .trail_l = 1.75, .trail_col = .a, .emit_pk = .sliver, .emit_tex = "feather_dart", .emit_size = 0.16 },
             .area = .{
-                .{ .what = .shock, .r = 2.15, .dur = 0.44, .col = .b, .k = 1.08, .a = 0.46 },
                 .{ .what = .stamp, .at = 0.02, .r = 2.15, .dur = 1.35, .tex = "blinding_swirl", .col = .b, .col2 = .c, .k = 1.05, .a = 0.56, .ramp = .mark },
                 .{ .what = .flash, .pt = .ground, .up = 1.1, .r = 0.72, .dur = 0.16, .col = .c, .k = 1.28, .a = 0.86 },
                 .{ .what = .shell, .at = 0.02, .shell_kind = .flat_quad, .pt = .ground, .up = 1.85, .fwd = 0.45, .rot_rel = 2.5, .r = 1.10, .h = 1.25, .dur = 0.34, .spin = 0.0, .tex = "valor_eagle", .col = .b, .pal = .sky, .pal2 = .amber, .ink = true, .k = 1.22, .a = 0.92, .toon = true, .ramp = .strike },
@@ -112,6 +112,7 @@
         },
         // W: Heightened Senses (windup = 0) — glowing cyan eagle silhouette + golden eyes over Quinn + thin expanding radar wave
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .flat_quad, .pt = .head, .up = 0.55, .r = 1.28, .h = 1.38, .dur = 0.58, .spin = 0.0, .tex = "eagle_crest", .col = .b, .pal = .ice, .pal2 = .sky, .k = 1.35, .a = 0.94, .toon = true, .ramp = .bloom },
                 .{ .what = .flash, .pt = .head, .up = 0.58, .fwd = 0.24, .r = 0.62, .dur = 0.42, .col = .a, .k = 1.45, .a = 0.92 },
@@ -125,9 +126,9 @@
         },
         // E: Vault (windup = 0) — takeoff airburst -> crisp golden impact -> parabolic vault-back arc
         .{
+            .shape = .single,
             .cast = .{
                 .{ .what = .halo, .pt = .chest, .r = 0.75, .dur = 0.20, .col = .c, .k = 1.12, .a = 0.74 },
-                .{ .what = .shock, .r = 0.95, .dur = 0.18, .col = .a, .k = 1.04, .a = 0.52 },
             },
             .release = .{},
             .area = .{
@@ -141,6 +142,7 @@
         },
         // R: Behind Enemy Lines / Skystrike (windup = 0) — 2.0s golden skybeam channel -> Valor flight -> crisp Skystrike ring & arrow rain
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .shock, .r = 1.35, .dur = 0.28, .col = .a, .k = 1.08, .a = 0.62 },
             },

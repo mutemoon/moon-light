@@ -1,4 +1,3 @@
-//! Live 1v1 arena vs trained RL PolicyV2 over local TCP loopback (`python/rl_server.py`).
 const std = @import("std");
 const c = @import("c");
 const math = @import("math");
@@ -17,7 +16,7 @@ const is_ios = plat_mod.is_ios;
 
 pub const Mode = enum { fair_lv6, uni_rand };
 
-const cross9_heroes = [_]game.data.HeroKind{ .shard, .grit, .glint, .pyre, .plume, .cord, .soot, .storm, .brawl };
+const cross9_heroes = [_]game.data.HeroKind{ .riven, .darius, .fiora, .aatrox, .irelia, .camille, .mordekaiser, .volibear, .sett };
 
 fn heroIdx(h: game.data.HeroKind) usize {
     for (cross9_heroes, 0..) |ch, i| {
@@ -88,7 +87,7 @@ pub fn resetRound(a: *App, d: *Duel) !void {
     const seed = a.seed ^ (@as(u64, d.round) *% 0x9E3779B97F4A7C15);
     const human_h = cross9_heroes[d.human_idx];
     const ai_h = cross9_heroes[d.ai_idx];
-    var roster: game.Roster = @splat(@splat(.{ .control = .none, .hero = .shard }));
+    var roster: game.Roster = @splat(@splat(.{ .control = .none, .hero = .riven }));
     roster[0][0] = .{ .hero = human_h, .control = .human };
     roster[1][0] = .{ .hero = ai_h, .control = .human };
     try a.newGame(.{ .seed = seed, .roster = roster, .fog = true, .lanes = 0, .side = 0 });

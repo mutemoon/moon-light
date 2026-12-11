@@ -1,4 +1,3 @@
-//! Milio (The Gentle Flame) — clean-room hero kit implementation.
 const std = @import("std");
 const c = @import("common.zig");
 const style = @import("../../style.zig");
@@ -299,7 +298,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Clear Q1 flight flag if Q1 expired without hitting an enemy.
     if (h.kit.dyn.u[2] != 0) {
         if (h.kit.dyn.ent[1].isNone() or g.w.get(h.kit.dyn.ent[1], .proj) == null) {
             h.kit.dyn.u[2] = 0;
@@ -307,7 +305,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Q2 bounce detonation countdown.
     if (h.kit.dyn.f[0] > 0) {
         h.kit.dyn.f[0] -= c.dt;
         if (h.kit.dyn.f[0] <= 0) {
@@ -319,7 +316,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // W Cozy Campfire glide & pulse ticks.
     if (findSlotField(g, e, .ground_zone, 1)) |zf| {
         if (!zf.target.isNone() and g.aliveUnit(zf.target) != null) {
             const tp = c.posOf(g, zf.target);
@@ -382,7 +378,6 @@ pub fn onDamageDealt(
     if (flags.proc or dealt <= 0) return;
     if (!flags.basic and !flags.ability) return;
 
-    // Q1 primary hit: knockback, interrupt, and trigger parabolic bounce + landing telegraph_ring.
     if (flags.ability and h.kit.dyn.u[2] == 1 and !tu.kind.structure()) {
         h.kit.dyn.u[2] = 0;
         h.kit.dyn.ent[1] = .none;
@@ -428,7 +423,6 @@ pub fn onDamageDealt(
         h.kit.dyn.pt[0] = land_pos;
     }
 
-    // Passive Firesmith bonus damage on abilities when already charged.
     if (flags.ability and h.kit.dyn.u[0] > 0) {
         if (g.w.get(src, .stats)) |st| {
             const bonus = st.ap * passive_ap_ratio;
@@ -445,7 +439,6 @@ pub fn onDamageDealt(
         }
     }
 
-    // Stack / refresh Firesmith flame power.
     h.kit.dyn.u[0] = @min(passive_max_stacks, h.kit.dyn.u[0] + 1);
     grantEmpower(g, src, src, h.kit.dyn.u[0], passive_dur);
 }
@@ -602,7 +595,6 @@ test "milio Q damages, knocks back, interrupts, telegraphs bounce, and slows in 
     const foe_hp_before = g.w.get(foe, .health).?.hp;
     const foe_x_before = c.posOf(g, foe).x;
 
-    // Simulate enemy winding up an ability cast to verify Q1 interrupts.
     g.w.get(foe, .hero).?.cast = .{ .slot = 0, .t = 1.0, .at = .{ .x = 6400, .y = 7000 } };
 
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = .{ .x = 6700, .y = 7000 } } });
@@ -614,7 +606,6 @@ test "milio Q damages, knocks back, interrupts, telegraphs bounce, and slows in 
     try std.testing.expect(foe_x_after > foe_x_before + 150);
     try std.testing.expectEqual(@as(u8, 255), g.w.get(foe, .hero).?.cast.slot);
 
-    // Bounce landing telegraph_ring should be active before Q2 detonates.
     var saw_q_ring = false;
     var fq = g.w.query(&.{.fx});
     while (fq.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring and fr.get(.fx).radius == q_explode_r) {
@@ -622,7 +613,6 @@ test "milio Q damages, knocks back, interrupts, telegraphs bounce, and slows in 
     };
     try std.testing.expect(saw_q_ring);
 
-    // Wait for Q2 bounce detonation -> deals AoE damage & slows target.
     c.runSim(g, 0.90);
     g.command(g.player, .stop);
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp_mid);
@@ -645,7 +635,6 @@ test "milio W spawns campfire zone with heal/range/recast and E grants 2-charge 
     const base_range = g.w.get(g.player, .stats).?.range;
     const base_ms = g.w.get(g.player, .stats).?.ms;
 
-    // Damage self and cast W on self.
     const hp = g.w.get(g.player, .health).?;
     hp.hp = hp.max * 0.5;
     const hp_before = hp.hp;
@@ -655,12 +644,10 @@ test "milio W spawns campfire zone with heal/range/recast and E grants 2-charge 
     try std.testing.expect(g.w.get(g.player, .health).?.hp > hp_before);
     try std.testing.expect(g.w.get(g.player, .stats).?.range >= base_range + w_bonus_range - 1.0);
 
-    // Recast W toward ally -> retargets Cozy Campfire follow target.
     g.command(g.player, .{ .cast = .{ .slot = 1, .at = c.posOf(g, ally) } });
     c.runSim(g, 0.10);
     try std.testing.expect(findSlotField(g, g.player, .ground_zone, 1).?.target.eql(ally));
 
-    // Verify E 2-charge bank, shield, and movespeed boost.
     try std.testing.expectEqual(@as(u8, 2), h.spell.charges[2].max);
     try std.testing.expectEqual(@as(u8, 2), h.spell.charges[2].charges);
     g.command(g.player, .{ .cast = .{ .slot = 2, .at = c.posOf(g, g.player) } });
@@ -686,7 +673,6 @@ test "milio R telegraphs during windup, heals/shields/cleanses CC, and passive e
     c.runSim(g, 0.05);
 
     g.w.get(g.player, .hero).?.mp = g.w.get(g.player, .stats).?.mp;
-    // Apply root/slow to Milio and stun to ally, then cast R.
     _ = c.effect.applyCc(g, foe, g.player, .root, 3.0, 0);
     _ = c.effect.applyCc(g, foe, g.player, .slow, 3.0, 0.5);
     _ = c.effect.applyCc(g, foe, ally, .stun, 3.0, 0);
@@ -694,7 +680,7 @@ test "milio R telegraphs during windup, heals/shields/cleanses CC, and passive e
     try std.testing.expect(g.w.get(ally, .buffs).?.has(.stun));
 
     g.command(g.player, .{ .cast = .{ .slot = 3, .at = c.posOf(g, g.player) } });
-    c.runSim(g, 0.15); // mid-windup -> telegraph_ring active
+    c.runSim(g, 0.15);
     var saw_r_ring = false;
     var fq = g.w.query(&.{.fx});
     while (fq.next()) |fr| if (fr.get(.fx).kind == .telegraph_ring and fr.get(.fx).radius == r_range) {
@@ -709,7 +695,6 @@ test "milio R telegraphs during windup, heals/shields/cleanses CC, and passive e
     try std.testing.expect(g.w.get(g.player, .health).?.shield > 400);
     try std.testing.expect(g.w.get(ally, .health).?.shield > 400);
 
-    // Trigger Firesmith via Q hit, then verify empoweredAttack becomes active.
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.7);
     g.command(g.player, .stop);

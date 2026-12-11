@@ -1,4 +1,3 @@
-//! A player without a screen: joins from an invite, walks about, and says what happened.
 const std = @import("std");
 const net_play = @import("../net_play.zig");
 const game = @import("../sim/game.zig");

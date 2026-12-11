@@ -1,4 +1,3 @@
-//! Vulkan instance, surface, physical device and logical device creation.
 const std = @import("std");
 const c = @import("c");
 const platform = @import("../platform.zig");
@@ -7,7 +6,7 @@ const Renderer = R.Renderer;
 const check = R.check;
 
 const MetalSurfaceCreateInfoEXT = extern struct {
-    sType: c.VkStructureType = 1000217000, // VK_STRUCTURE_TYPE_METAL_SURFACE_CREATE_INFO_EXT
+    sType: c.VkStructureType = 1000217000,
     pNext: ?*const anyopaque = null,
     flags: u32 = 0,
     pLayer: ?*const anyopaque,
@@ -28,7 +27,6 @@ pub fn initDevice(r: *Renderer, validate: bool) !void {
         if (glfw_ext == null) return error.VulkanUnavailable;
         while (ne < n) : (ne += 1) ext[ne] = glfw_ext[ne];
     }
-    // Required for MoltenVK to be enumerated; absent on native drivers.
     var flags: u32 = 0;
     if (instanceExt("VK_KHR_portability_enumeration")) {
         ext[ne] = "VK_KHR_portability_enumeration";
@@ -40,7 +38,7 @@ pub fn initDevice(r: *Renderer, validate: bool) !void {
         ne += 1;
     }
     const layers = [_][*c]const u8{"VK_LAYER_KHRONOS_validation"};
-    const app: c.VkApplicationInfo = .{ .sType = c.VK_STRUCTURE_TYPE_APPLICATION_INFO, .pApplicationName = "moon-moba", .apiVersion = (1 << 22) | (3 << 12) };
+    const app: c.VkApplicationInfo = .{ .sType = c.VK_STRUCTURE_TYPE_APPLICATION_INFO, .pApplicationName = "moon-light", .apiVersion = (1 << 22) | (3 << 12) };
     const ici: c.VkInstanceCreateInfo = .{
         .sType = c.VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
         .flags = flags,
@@ -97,11 +95,16 @@ pub fn initDevice(r: *Renderer, validate: bool) !void {
     }
     if (r.phys == null) return error.NoSuitableGpu;
     c.vkGetPhysicalDeviceMemoryProperties(r.phys, &r.mem_props);
+    var pfeats: c.VkPhysicalDeviceFeatures = undefined;
+    c.vkGetPhysicalDeviceFeatures(r.phys, &pfeats);
+    var pprops: c.VkPhysicalDeviceProperties = undefined;
+    c.vkGetPhysicalDeviceProperties(r.phys, &pprops);
+    r.max_aniso = if (pfeats.samplerAnisotropy != 0) @min(pprops.limits.maxSamplerAnisotropy, 16.0) else 1.0;
 
     const prio: f32 = 1;
     const qci: c.VkDeviceQueueCreateInfo = .{ .sType = c.VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, .queueFamilyIndex = r.family, .queueCount = 1, .pQueuePriorities = &prio };
     var f13: c.VkPhysicalDeviceVulkan13Features = .{ .sType = c.VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES, .dynamicRendering = 1, .synchronization2 = 1, .shaderDemoteToHelperInvocation = 1 };
-    // Portability drivers (MoltenVK) gate comparison samplers behind a feature bit.
+    const en_feats: c.VkPhysicalDeviceFeatures = .{ .samplerAnisotropy = pfeats.samplerAnisotropy };
     const is_sim = @import("builtin").target.abi == .simulator;
     const portability = deviceExt(r, "VK_KHR_portability_subset");
     var psub: c.VkPhysicalDevicePortabilitySubsetFeaturesKHR = .{ .sType = c.VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PORTABILITY_SUBSET_FEATURES_KHR, .mutableComparisonSamplers = 1 };
@@ -114,6 +117,7 @@ pub fn initDevice(r: *Renderer, validate: bool) !void {
         .pQueueCreateInfos = &qci,
         .enabledExtensionCount = if (portability) 2 else 1,
         .ppEnabledExtensionNames = &dext,
+        .pEnabledFeatures = &en_feats,
     };
     try check(c.vkCreateDevice(r.phys, &dci, null, &r.dev));
     c.vkGetDeviceQueue(r.dev, r.family, 0, &r.queue);

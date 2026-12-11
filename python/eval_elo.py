@@ -18,33 +18,33 @@ from moonrl import MoonEnv, solo_seats  # noqa: E402
 from moonrl.policy_v2 import BLINK, E, Q, R, W, PolicyV2, load_v2  # noqa: E402
 
 SOLO_HERO_IDX = (0, 5)
-_HERO_ORDER = ("warden", "ash", "pyre", "shard", "glint", "plume", "cord", "grit", "soot", "storm", "brawl")
+_HERO_ORDER = ("warden", "ash", "aatrox", "riven", "fiora", "irelia", "camille", "darius", "mordekaiser", "volibear", "sett")
 _ID_TO_HERO = {i: h for i, h in enumerate(_HERO_ORDER)}
-_HEROES = ("shard", "grit", "glint")
-_HEROES_9 = ("pyre", "shard", "glint", "plume", "cord", "grit", "soot", "storm", "brawl")
+_HEROES = ("riven", "darius", "fiora")
+_HEROES_9 = ("aatrox", "riven", "fiora", "irelia", "camille", "darius", "mordekaiser", "volibear", "sett")
 _HERO_SHORT = {
-    "pyre": "py",
-    "shard": "sh",
-    "glint": "gl",
-    "plume": "pl",
-    "cord": "co",
-    "grit": "gr",
-    "soot": "so",
-    "storm": "st",
-    "brawl": "br",
+    "aatrox": "aa",
+    "riven": "ri",
+    "fiora": "fi",
+    "irelia": "ir",
+    "camille": "ca",
+    "darius": "da",
+    "mordekaiser": "mo",
+    "volibear": "vo",
+    "sett": "se",
 }
 _POOL_MASK_9 = 0x7FC
 _CROSS_2 = (
-    ("sh_x", "shard", "grit"),
-    ("gr_x", "grit", "shard"),
+    ("sh_x", "riven", "darius"),
+    ("gr_x", "darius", "riven"),
 )
 _ALL_MATCHUPS = (
-    ("sh_x", "shard", "grit"),
-    ("gr_x", "grit", "shard"),
-    ("sh_gl", "shard", "glint"),
-    ("gl_sh", "glint", "shard"),
-    ("gr_gl", "grit", "glint"),
-    ("gl_gr", "glint", "grit"),
+    ("sh_x", "riven", "darius"),
+    ("gr_x", "darius", "riven"),
+    ("sh_gl", "riven", "fiora"),
+    ("gl_sh", "fiora", "riven"),
+    ("gr_gl", "darius", "fiora"),
+    ("gl_gr", "fiora", "darius"),
 )
 _TRACK_CASTS = (Q, W, E, R, BLINK)
 _LOG10_OVER_400 = math.log(10.0) / 400.0
@@ -221,7 +221,7 @@ def _parse_matchups(spec: str) -> list[tuple[str, str, str]]:
 
 def _matchup_pool(spec: str) -> tuple[list[tuple[str, str, str]], int, tuple[str, ...]]:
     if spec.strip().lower() == "cross9":
-        return [("cross9", "pyre", "shard")], _POOL_MASK_9, _HEROES_9
+        return [("cross9", "aatrox", "riven")], _POOL_MASK_9, _HEROES_9
     return _parse_matchups(spec), 0, _HEROES
 
 
@@ -413,7 +413,7 @@ def play_pair(
     max_envs = 288 if pool_mask != 0 else 256
 
     if pool_mask != 0:
-        specs = [("cross9", "pyre", "shard", max(1, games), seed)]
+        specs = [("cross9", "aatrox", "riven", max(1, games), seed)]
     else:
         k_m = len(matchups)
         base_n = max(1, games // k_m)
@@ -764,8 +764,8 @@ def main() -> None:
         print("-" * 145)
     else:
         print(
-            f"{'Rank':>4}  {'Model':<20}  {'Elo ± SE':>14}  {'Avg WR':>7}  {'Shard':>6}  "
-            f"{'Grit':>6}  {'Glint':>6}  {'Kill%':>6}  {'KSec':>6}  {'Q / W / E / R / Bk'}"
+            f"{'Rank':>4}  {'Model':<20}  {'Elo ± SE':>14}  {'Avg WR':>7}  {'Riven':>6}  "
+            f"{'Darius':>6}  {'Fiora':>6}  {'Kill%':>6}  {'KSec':>6}  {'Q / W / E / R / Bk'}"
         )
         print("-" * 110)
 
@@ -800,14 +800,14 @@ def main() -> None:
                 f"{100.0 * kw_rate:5.1f}%  {_fmt_num(acc['kill_secs'], 's'):>6}  {casts_str}"
             )
         else:
-            sh_g = acc["hero_games"]["shard"]
-            gr_g = acc["hero_games"]["grit"]
-            gl_g = acc["hero_games"]["glint"]
+            sh_g = acc["hero_games"]["riven"]
+            gr_g = acc["hero_games"]["darius"]
+            gl_g = acc["hero_games"]["fiora"]
             print(
                 f"{rank:>4}  {labels[idx]:<20}  {elo_str:>14}  {_fmt_pct(acc['score'], g):>7}  "
-                f"{_fmt_pct(acc['hero_score']['shard'], sh_g):>6}  "
-                f"{_fmt_pct(acc['hero_score']['grit'], gr_g):>6}  "
-                f"{_fmt_pct(acc['hero_score']['glint'], gl_g):>6}  "
+                f"{_fmt_pct(acc['hero_score']['riven'], sh_g):>6}  "
+                f"{_fmt_pct(acc['hero_score']['darius'], gr_g):>6}  "
+                f"{_fmt_pct(acc['hero_score']['fiora'], gl_g):>6}  "
                 f"{100.0 * kw_rate:5.1f}%  {_fmt_num(acc['kill_secs'], 's'):>6}  {casts_str}"
             )
         leaderboard.append(
@@ -822,9 +822,9 @@ def main() -> None:
                 "ci90": [float(ci_lo[idx]), float(ci_hi[idx])],
                 "games": g,
                 "avg_wr": wr,
-                "shard_wr": hero_wr.get("shard"),
-                "grit_wr": hero_wr.get("grit"),
-                "glint_wr": hero_wr.get("glint"),
+                "riven_wr": hero_wr.get("riven"),
+                "darius_wr": hero_wr.get("darius"),
+                "fiora_wr": hero_wr.get("fiora"),
                 "hero_wr": hero_wr,
                 "hero_games": {h: acc["hero_games"][h] for h in active_heroes},
                 "hero_casts": hero_casts,

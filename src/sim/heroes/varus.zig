@@ -1,4 +1,3 @@
-//! Varus — poke and blight marksman with Living Vengeance AS passive, chargeable Q, Blighted Quiver pops, E grievous zone, and spreading R root.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const std = c.std;
@@ -27,8 +26,8 @@ const r_spread_radius: f32 = 550.0;
 const r_root_dur: f32 = 2.0;
 
 pub const def: data.HeroDef = .{
-    .name = "Varus",
-    .title = "The Arrow of Retribution",
+    .name = "韦鲁斯",
+    .title = "惩戒之箭",
     .role = "射手 / 炮手",
     .lore = "背负暗裔弓矢的复仇射手，以枯萎印记层层侵蚀敌人，再用蓄力穿刺箭与腐败锁链将其贯穿禁锢。",
     .passive = .{ "复仇渴望", "击杀单位获得持续5秒的攻速加成（参与击杀英雄翻三倍），并随攻速获得额外攻击力与法强。" },
@@ -700,7 +699,6 @@ test "varus kit" {
         const hp0 = g.w.get(foe, .health).?.hp;
         const as0 = g.w.get(p, .stats).?.as_pct;
 
-        // P Living Vengeance: killing a minion grants AS buff
         const creep = g.w.spawnWith(.{
             .pos = comp.Position{ .p = .{ .x = 6600, .y = 7000 }, .prev = .{ .x = 6600, .y = 7000 } },
             .unit = comp.Unit{ .kind = .melee, .team = 1, .radius = 35 },
@@ -711,7 +709,6 @@ test "varus kit" {
         c.runSim(g, 0.5);
         try std.testing.expect(g.w.get(p, .stats).?.as_pct > as0);
 
-        // W Blight stacks from basic attacks -> Q channel + recast pops Blight and pierces both targets
         g.command(p, .{ .attack = foe });
         c.runSim(g, 1.2);
         try std.testing.expect(g.w.get(foe, .health).?.hp < hp0);
@@ -737,7 +734,6 @@ test "varus kit" {
         try std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_wq);
         try std.testing.expect(g.w.get(ally_foe2, .health).?.hp < hp2_before_wq);
 
-        // E Hail of Arrows: telegraph_ring during arrow rain delay, then physical damage + slow + grievous wounds + field slot 2
         const hp_before_e = g.w.get(foe, .health).?.hp;
         g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6750, .y = 7000 } } });
         c.runSim(g, 0.35);
@@ -759,7 +755,6 @@ test "varus kit" {
         }
         try std.testing.expect(saw_e_field);
 
-        // R Chain of Corruption: telegraph_rect during windup, roots primary enemy hero 2.0s with telegraph_ring, spreads to nearby enemy hero
         const hp2_before_r = g.w.get(ally_foe2, .health).?.hp;
         g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 6750, .y = 7000 } } });
         c.runSim(g, 0.10);

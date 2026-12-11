@@ -32,7 +32,6 @@ const r_wall_step_m: f32 = 1.55;
 const r_wall_step_dt: f32 = 0.045;
 const r_wall_steps_max: u8 = 10;
 
-// Dynamic state slot indices (comp.Hero.kit.dyn)
 const idx_elem: usize = 0;
 const idx_eq_window: usize = 1;
 const idx_telegraph: usize = 2;
@@ -55,11 +54,11 @@ const mark_r_push: f32 = 76.0;
 const mark_r_hit: f32 = 77.0;
 
 pub const def: data.HeroDef = .{
-    .name = "Qiyana",
-    .title = "Empress of the Elements",
-    .role = "Assassin",
-    .lore = "Master of Ixtal's elemental arts, bending river, stone, and brush to her imperial will.",
-    .passive = .{ "Royal Privilege", "First attack or ability against each enemy deals bonus physical damage; grabbing a new element resets this cooldown." },
+    .name = "奇亚娜",
+    .title = "元素女皇",
+    .role = "刺客",
+    .lore = "伊绪塔尔元素秘术的大师，将河流、岩石与草木纳于其帝国意志之中。",
+    .passive = .{ "皇家特权", "对每个敌人的首次普攻或技能造成额外物理伤害；获取新元素会重置此冷却时间。" },
     .base = .{ .hp = 590, .mp = 375, .hp_regen = 1.2, .mp_regen = 1.6, .ad = 66, .armor = 31, .mr = 32, .attack_speed = 0.688, .ms = 335, .range = 150 },
     .per = .{ .hp = 124, .mp = 50, .hp_regen = 0.18, .mp_regen = 0.14, .ad = 3.1, .armor = 4.7, .mr = 2.05, .as_pct = 0.021 },
     .projectile_speed = 0,
@@ -69,8 +68,8 @@ pub const def: data.HeroDef = .{
     .build = &.{ .dorans_blade, .ionian_boots, .eclipse, .bastionbreaker, .black_cleaver, .deaths_dance },
     .abilities = .{
         .{
-            .name = "Edge of Ixtal",
-            .desc = "Slashes forward, unleashing held Element: Ice roots, Rock executes below 50% HP, Brush grants invisible stealth.",
+            .name = "伊绪塔尔之锋",
+            .desc = "向前挥斩，释放所持元素：冰冻可禁锢，岩石对低于50%生命值的敌人斩杀，草木可隐身。",
             .kind = .special,
             .style = .arc_slash,
             .cd = 7,
@@ -85,8 +84,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.08,
         },
         .{
-            .name = "Terrashape",
-            .desc = "Dashes and draws an Element from River (Ice), Wall (Rock), or Brush (Grass), resetting Q and granting AS, MS, and magic on-hit.",
+            .name = "元素塑形",
+            .desc = "突进并从河流(冰)、墙壁(岩)或草木(草)中抽取元素，重置Q并获得攻速、移速及附伤。",
             .kind = .special,
             .style = .dash_strike,
             .cd = 7,
@@ -97,8 +96,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Audacity",
-            .desc = "Dashes a fixed distance through an enemy for physical damage; Q cast during the dash auto-aims at the target.",
+            .name = "天纵之勇",
+            .desc = "穿过一名敌人进行固定距离突进并造成物理伤害；突进期间施放Q会自动锁定目标。",
             .kind = .special,
             .style = .dash_strike,
             .cd = 11,
@@ -114,8 +113,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Supreme Display of Talent",
-            .desc = "Launches a wind blast knocking enemies back; detonates along wall, river, or brush for % max HP burst and stun.",
+            .name = "惊才绝景",
+            .desc = "释放冲击波击退敌人；在墙壁、河流或草木处引爆，造成最大生命值百分比伤害与眩晕。",
             .kind = .special,
             .style = .ult_control,
             .cd = 120,
@@ -505,7 +504,6 @@ fn tickRWave(g: *Game, e: Entity, h: *comp.Hero, u: *const comp.Unit) void {
     d.pt[1] = next_p;
     d.f[idx_r_left] = @max(0.0, d.f[idx_r_left] - step);
 
-    // Knockback enemies swept by advancing wind wave (once per target).
     const pushed = c.effect.queryRect(g, e, u.team, prev_p, d.f[idx_r_dir], step + 70.0, r_wave_hw, .{});
     for (pushed.slice()) |tgt| {
         if (c.kits.realmIsolated(g, e, tgt) or hasMarker(g, tgt, e, mark_r_push)) continue;
@@ -513,7 +511,6 @@ fn tickRWave(g: *Game, e: Entity, h: *comp.Hero, u: *const comp.Unit) void {
         c.effect.displaceUnit(g, tgt, prev_p.sub(dir.mul(150.0)), 260.0);
     }
 
-    // Check river, brush, and wall across the leading edge.
     var wall_hit: ?Vec2 = null;
     var env_emitted = false;
     for ([3]f32{ 0, -110, 110 }) |lat| {
@@ -795,7 +792,6 @@ test "qiyana W grabs element and resets passive/Q, Q applies element effect, R d
     g.teleport(foe, .{ .x = 6700, .y = 7000 });
     g.tick();
 
-    // Base Q emits telegraph_rect during 0.25s windup and hits target
     const hp0 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.12);
@@ -811,26 +807,22 @@ test "qiyana W grabs element and resets passive/Q, Q applies element effect, R d
     try std.testing.expect(hp1 < hp0);
     try std.testing.expect(g.w.get(p, .hero).?.cd[0] > 0);
 
-    // River point near mid-top river (~6200, 8200) -> Ice element resets Q CD & spawns slot-1 tether
     g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6200, .y = 8200 } } });
     c.runSim(g, 0.30);
     try std.testing.expectEqual(@as(f32, 0), g.w.get(p, .hero).?.cd[0]);
     try std.testing.expect(c.dyn(g.w.get(p, .hero).?).u[idx_elem] != elem_none);
 
-    // Elemental Ice Q throws projectile & detonates on foe
     g.teleport(foe, .{ .x = 6800, .y = 7000 });
     g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.72);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp1);
 
-    // E dashes through foe and damages on arrival
     const hp_pre_e = g.w.get(foe, .health).?.hp;
     g.teleport(p, .{ .x = 6500, .y = 7000 });
     g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.45);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp_pre_e);
 
-    // R in open lane (no terrain within 875u) knocks back without detonating
     g.teleport(p, .{ .x = 5600, .y = 5600 });
     g.teleport(foe, .{ .x = 5800, .y = 5800 });
     g.w.get(foe, .health).?.hp = g.w.get(foe, .health).?.max;
@@ -841,7 +833,6 @@ test "qiyana W grabs element and resets passive/Q, Q applies element effect, R d
     g.w.get(p, .hero).?.cd[3] = 0;
     g.w.get(p, .hero).?.mp = 375;
 
-    // R near mid-lane wall (~6850, 6050) emits telegraph_rect, launches wave, and propagates wall shockwave
     g.teleport(p, .{ .x = 6900, .y = 6600 });
     g.teleport(foe, .{ .x = 6880, .y = 6350 });
     const hp2 = g.w.get(foe, .health).?.hp;

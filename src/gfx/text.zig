@@ -1,9 +1,7 @@
-//! Glyph atlas filled on demand. The system's own text engine draws each glyph, CJK included (raster_mac.zig, raster_win.zig).
 const std = @import("std");
 pub const atlas_size = 2048;
 const native = if (@import("builtin").os.tag == .windows) @import("raster_win.zig") else @import("raster_mac.zig");
 
-/// A glyph's bitmap box in pixels around the pen, one clear pixel on every side; w = 0 is blank.
 pub const Metrics = struct { advance: f32, left: f32 = 0, top: f32 = 0, w: u32 = 0, h: u32 = 0 };
 
 pub const Glyph = struct { uv: [4]f32, w: f32, h: f32, left: f32, top: f32, advance: f32 };
@@ -52,7 +50,7 @@ pub const Font = struct {
             f.y += f.row + 1;
             f.row = 0;
         }
-        if (f.y + h + 1 >= atlas_size) return g; // atlas full: draw nothing
+        if (f.y + h + 1 >= atlas_size) return g;
         const tmp = f.gpa.alloc(u8, w * h) catch return g;
         defer f.gpa.free(tmp);
         @memset(tmp, 0);

@@ -89,6 +89,7 @@
     .skills = .{
         // Q: 虚空突涌 (Void Surge) — directional void manta lunge + dark smear + bow-shock crescent
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .stamp, .dk = .strip, .r = 2.0, .h = 0.82, .fwd = 1.9, .dur = 0.42, .tex = "dash_wake", .col = .d, .pal2 = .shadow, .a = 0.85, .add = 0, .height = 0.05 },
                 .{ .what = .stamp, .at = 0.01, .r = 1.9, .h = 0.55, .fwd = 1.9, .dur = 0.30, .tex = "dash_wake", .col = .a, .col2 = .b, .k = 1.18, .a = 0.78, .toon = true, .ramp = .strike },
@@ -103,6 +104,7 @@
         },
         // W: 天翻地覆 (Above and Below) — 0.50s tail-raise windup -> bright slam beam + erupting void crystal spires
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .emit, .at = 0.02, .pt = .chest, .pk = .spark, .radial = true, .count = 10, .ring_r = 0.85, .inward = true, .swirl_tan = 0.60, .speed = .{ 1.4, 2.6 }, .life = .{ 0.34, 0.46 }, .s0 = 0.13, .s1 = 0.04, .col = .b, .col2 = .a, .k = 1.18 },
                 .{ .what = .sprite, .at = 0.12, .pt = .head, .fwd = -0.30, .up = 0.22, .r = 0.52, .s0 = 0.25, .s1 = 0.68, .dur = 0.34, .tex = "void_wing", .col = .b, .col2 = .a, .k = 1.22, .a = 0.82, .toon = true, .spin = 2.2 },
@@ -124,6 +126,7 @@
         },
         // E: 皇室漩涡 (Royal Maelstrom) — gold startup burst + 5.0m perimeter field + per-slash whip & target burst
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 1.25, .dur = 0.18, .pal = .gold, .k = 1.38, .a = 0.94 },
                 .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 1.75, .h = 1.9, .dur = 0.28, .tex = "maelstrom_veil", .mask = "lavender_mask", .distort = true, .col = .a, .col2 = .d, .k = 1.15, .a = 0.78, .ink = true, .toon = true, .spin = 4.4 },
@@ -142,6 +145,7 @@
         },
         // R: 无尽盛宴 (Endless Banquet) — Void Coral field -> variant=1 dark-core sphere consumption at coral_pos -> variant=0 4.5m crater explosion
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.75, .dur = 0.16, .col = .b, .k = 1.20, .a = 0.84 },
                 .{ .what = .stamp, .dk = .strip, .r = 1.6, .h = 0.65, .fwd = 1.5, .dur = 0.25, .tex = "dash_wake", .col = .d, .pal2 = .shadow, .a = 0.75, .add = 0, .height = 0.05 },

@@ -1,6 +1,3 @@
-//! 9 modular weaponless, hairless base outfits baked in Game bind space with GPU `pal_slot` tags.
-//! Palette slots: 1=skin, 4=cloth_pri, 5=cloth_sec, 6=cloth_drk, 7=metal, 8=trim, 9=accent.
-//! Rule: every `addLoftedTube` stays on ONE `pal_slot` to avoid GPU vertex-slot interpolation bands.
 const std = @import("std");
 const math = @import("ui_kit").math;
 const spec = @import("../core/spec.zig");
@@ -67,7 +64,6 @@ fn addCollarAndBelt(out: *BakeMesh, sp: spec.CharSpec, s: f32, st: Styles, segs:
     };
     try mu.addLoftedTube(out, &collar_rings, segs, false, true);
 
-    // Narrow team-tinted sash belt (single pal_slot = 4, team_frac = 0.24) + snug upper trim rim
     const y_waist = sp.y_waist * s;
     const wx = sp.waist_rz * s + 0.032;
     const wz = sp.waist_rx * s + 0.032;
@@ -83,7 +79,6 @@ fn addCollarAndBelt(out: *BakeMesh, sp: spec.CharSpec, s: f32, st: Styles, segs:
     };
     try mu.addLoftedTube(out, &rim_rings, segs, false, true);
 
-    // Offset belt jewel clasp slightly right (+z)
     const buckle = Vec3.init(wx + 0.010, y_waist, 0.024);
     try mu.addCylinderLimb(out, buckle.add(Vec3.init(0, -0.024, -0.020)), buckle.add(Vec3.init(0, 0.024, -0.020)), .{ 0.014, 0.024 }, .{ 0.014, 0.024 }, 6, st.trim, .spine);
     try mu.addCylinderLimb(out, buckle.add(Vec3.init(0.007, -0.014, -0.020)), buckle.add(Vec3.init(0.007, 0.014, -0.020)), .{ 0.010, 0.013 }, .{ 0.010, 0.013 }, 6, st.accent, .spine);
@@ -103,7 +98,6 @@ fn addBoots(out: *BakeMesh, sp: spec.CharSpec, s: f32, st_boot: mu.PartStyle, st
         const r_calf = @max(sp.calf_rx, sp.calf_rz) * s + 0.009;
         const r_knee = sp.knee_r * s + 0.009;
         const r_top = if (high_cut) sp.thigh_rx * s + 0.010 else r_knee + 0.004;
-        // Single pal_slot (`st_boot`) across entire boot shaft (no cross-ring bleed!)
         const rings = [_]mu.RingSpec{
             .{ .center = Vec3.init(0.0, y_ankle, z), .rx = r_ank, .rz = r_ank, .st = st_boot, .b0 = sd.foot, .w0 = 0.65, .b1 = sd.shin },
             .{ .center = Vec3.init(-0.004, sp.y_calf_peak * s, z), .rx = r_calf, .rz = r_calf, .st = st_boot, .b0 = sd.shin },
@@ -112,7 +106,6 @@ fn addBoots(out: *BakeMesh, sp: spec.CharSpec, s: f32, st_boot: mu.PartStyle, st
         };
         try mu.addLoftedTube(out, &rings, segs, false, true);
 
-        // Separate 3cm cuff trim band at top of boot (single `st_cuff` slot!)
         const cuff_b = if (high_cut) sd.thigh else sd.shin;
         const cuff = [_]mu.RingSpec{
             .{ .center = Vec3.init(0, y_top - 0.022, z), .rx = r_top + 0.005, .rz = r_top + 0.005, .st = st_cuff, .b0 = cuff_b },
@@ -120,7 +113,6 @@ fn addBoots(out: *BakeMesh, sp: spec.CharSpec, s: f32, st_boot: mu.PartStyle, st
         };
         try mu.addLoftedTube(out, &cuff, segs, false, true);
 
-        // Grounded boot sole & rounded toe cap
         const f_len = sp.foot_len * s;
         const sole_rings = [_]mu.RingSpec{
             .{ .center = Vec3.init(-0.032, 0.010, z), .rx = 0.042 * s, .rz = 0.046 * s, .st = st_boot, .b0 = sd.foot },
@@ -183,7 +175,6 @@ fn addBracers(out: *BakeMesh, sp: spec.CharSpec, s: f32, st_main: mu.PartStyle, 
     }
 }
 
-/// Narrow tapered front/back tab (no stiff square side boards!).
 fn addFrontBackTabs(out: *BakeMesh, sp: spec.CharSpec, s: f32, st: Styles, len_f: f32, len_b: f32, w: f32) !void {
     const y_w = sp.y_waist * s;
     const hr_x = sp.hip_rz_back * s + 0.028;
@@ -206,7 +197,6 @@ fn addFrontBackTabs(out: *BakeMesh, sp: spec.CharSpec, s: f32, st: Styles, len_f
     }
 }
 
-/// Fitted flared skirt/robe tube hugging hips with soft cylindrical drape (replaces boxy slabs).
 fn addLoftedSkirt(out: *BakeMesh, sp: spec.CharSpec, s: f32, st_main: mu.PartStyle, st_hem: mu.PartStyle, segs: usize, y_bot: f32, flare: f32) !void {
     const y_w = sp.y_waist * s;
     const y_h = sp.y_hip_wide * s;
@@ -220,7 +210,6 @@ fn addLoftedSkirt(out: *BakeMesh, sp: spec.CharSpec, s: f32, st_main: mu.PartSty
     };
     try mu.addLoftedTube(out, &rings, segs, false, false);
 
-    // Narrow separate hem trim band at bottom
     const hem = [_]mu.RingSpec{
         .{ .center = Vec3.init(0, y_bot, 0), .rx = hx * flare + 0.006, .rz = hz * flare + 0.006, .st = st_hem, .b0 = .skirt_b, .w0 = 0.55, .b1 = .hips },
         .{ .center = Vec3.init(0, y_bot + 0.045, 0), .rx = hx * (flare * 0.97) + 0.006, .rz = hz * (flare * 0.97) + 0.006, .st = st_hem, .b0 = .skirt_b, .w0 = 0.55, .b1 = .hips },

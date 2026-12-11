@@ -1,4 +1,3 @@
-//! Vi (蔚) — 皮城执法官. Clean-room implementation from docs/wiki/vi.md.
 const c = @import("common.zig");
 const std = c.std;
 const Vec2 = c.Vec2;
@@ -86,33 +85,11 @@ pub const def: c.data.HeroDef = .{
             .cc_dur = 0.75,
         },
     },
-    .visual_base = .brawl,
+    .visual_base = .sett,
     .resource = .none,
     .skill_order = .{ 0, 2, 1 },
     .build = &.{ .dorans_blade, .boots, .trinity_force, .steelcaps, .sundered_sky, .steraks_gage, .deaths_dance, .black_cleaver },
 };
-
-// DynState layout (all below f[11]/u[7]):
-// f[0] = passive Energy Barrier CD
-// f[1] = Q charge elapsed time
-// f[2] = Q saved full CD
-// f[3..5] = W stack timers for ent[0..2]
-// f[6] = W attack speed buff remaining time
-// f[7] = E empowered attack remaining time
-// f[8] = R flight remaining timer
-// f[9] = R stored slam damage
-// f[10] = Q stored dash damage
-// u[0] = Q charging flag (0/1)
-// u[1..3] = W stack counts for ent[0..2]
-// u[4] = W AS buff rank
-// u[5] = E empowered flag (0/1)
-// u[6] = R active rank (0 = inactive, 1..3 = active)
-// u[7] = Q active dash flag (0/1)
-// ent[0..2] = W tracked targets
-// ent[3] = R target
-// pt[0] = Q aimed cursor
-// pt[1] = Q dash previous sweep pos
-// pt[2] = Q dash origin pos
 
 const p_shield_pct: f32 = 0.15;
 const p_shield_dur: f32 = 3.0;
@@ -233,7 +210,6 @@ fn applyWStack(g: *Game, src: Entity, h: *c.comp.Hero, st: c.data.Stats, dst: En
         return;
     }
 
-    // 3rd stack: pop Denting Blows.
     d.u[1 + idx] = 0;
     d.f[3 + idx] = 0;
     d.ent[idx] = .none;
@@ -352,7 +328,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Q charge tick.
     if (d.u[0] == 1) {
         if (g.w.get(e, .buffs)) |b| if (c.effect.blocksCast(b)) {
             d.u[0] = 0;
@@ -367,7 +342,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         if (d.f[1] >= q_max_charge) releaseQ(g, e, h);
     }
 
-    // Q dash collision sweep along Vi's current flight segment.
     if (d.u[7] == 1) {
         const pos = g.w.get(e, .pos);
         const m = g.w.get(e, .mover);
@@ -398,7 +372,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // R unstoppable dash flight toward locked target.
     if (d.u[6] > 0) {
         const tgt = d.ent[3];
         if (g.aliveUnit(tgt) == null) {
@@ -420,7 +393,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
             pos.p = c.kits.clampPos(g, e, tpos);
         }
 
-        // Knock up any enemies along the R path.
         const path_hits = c.effect.queryCircle(g, e, c.teamOf(g, e), pos.p, 120.0, .{ .exclude = tgt });
         for (path_hits.slice()) |other| {
             if (g.w.get(other, .buffs)) |ob| {
@@ -668,7 +640,6 @@ test "vi P energy barrier grants 15% max HP shield on hero hit and scales CD by 
     const cd_now = c.dynConst(g.w.get(p, .hero).?).f[0];
     try std.testing.expect(cd_now > 5.0 and cd_now <= 6.0);
 
-    // Passive CD ticks down out of combat.
     c.runSim(g, 6.1);
     try std.testing.expectEqual(@as(f32, 0.0), c.dynConst(g.w.get(p, .hero).?).f[0]);
 }
@@ -681,7 +652,6 @@ test "vi Q vault breaker tap vs full charge, knockup, W stack, and flash redirec
     const foe = g.heroes[1][0];
     while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
 
-    // Tap Q (short dash ~100 units).
     const start0 = c.posOf(g, p);
     g.teleport(foe, start0.add(.{ .x = 120, .y = 0 }));
     g.tick();
@@ -699,7 +669,6 @@ test "vi Q vault breaker tap vs full charge, knockup, W stack, and flash redirec
     try std.testing.expectEqual(@as(u8, 1), c.dynConst(g.w.get(p, .hero).?).u[1]);
     try std.testing.expect(g.w.get(p, .health).?.shield > 0);
 
-    // Wait Q CD (4s at rank 5) and test full charge + flash redirect.
     c.runSim(g, 4.2);
     const mid = c.posOf(g, p);
     const flank = mid.add(.{ .x = 120, .y = 120 });
@@ -711,7 +680,7 @@ test "vi Q vault breaker tap vs full charge, knockup, W stack, and flash redirec
     c.runSim(g, 0.20);
     g.command(p, .{ .blink = flank });
     g.command(p, .{ .aim = flank.add(.{ .x = 700, .y = 0 }) });
-    c.runSim(g, 1.60); // auto-releases at 1.3s and completes 675 dash
+    c.runSim(g, 1.60);
 
     try std.testing.expect(c.posOf(g, p).x > flank.x + 350.0);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp1);
@@ -732,7 +701,7 @@ test "vi W denting blows 3-hit procs %HP dmg, 40% armor shred, and 50% AS buff" 
     const as_before = g.w.get(p, .stats).?.as_pct;
 
     g.command(p, .{ .attack = foe });
-    c.runSim(g, 0.5); // 1st attack lands -> W stack 1 marker buff active
+    c.runSim(g, 0.5);
     var saw_w1_mark = false;
     for (g.w.get(foe, .buffs).?.list) |bx| {
         if (bx.kind == .stats and bx.src.eql(p) and bx.stats.armor == 0 and @abs(bx.value - 1.0) < 0.02) {
@@ -741,7 +710,7 @@ test "vi W denting blows 3-hit procs %HP dmg, 40% armor shred, and 50% AS buff" 
     }
     try std.testing.expect(saw_w1_mark);
 
-    c.runSim(g, 2.5); // 3+ basic attacks land
+    c.runSim(g, 2.5);
     g.command(p, .stop);
 
     const armor_after = g.w.get(foe, .stats).?.armor;
@@ -749,7 +718,6 @@ test "vi W denting blows 3-hit procs %HP dmg, 40% armor shred, and 50% AS buff" 
     try std.testing.expectApproxEqAbs(armor_before * 0.60, armor_after, 2.0);
     try std.testing.expectApproxEqAbs(as_before + 0.50, as_after, 0.02);
 
-    // Buff & shred expire after 3s.
     c.runSim(g, 3.2);
     try std.testing.expectApproxEqAbs(armor_before, g.w.get(foe, .stats).?.armor, 1.5);
     try std.testing.expectApproxEqAbs(as_before, g.w.get(p, .stats).?.as_pct, 0.02);
@@ -772,7 +740,6 @@ test "vi E relentless force resets AA, cleaves behind target, and applies W stac
     g.tick();
     c.runSim(g, 0.05);
 
-    // Put basic attack on cooldown, then cast E to verify reset.
     g.w.get(p, .attack).?.cd = 0.8;
     g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, foe) } });
     g.tick();
@@ -815,7 +782,6 @@ test "vi R cease and desist is untargetable in flight, knocks up path, and slams
 
     g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.15);
-    // Untargetable during R flight, with telegraph_ring & slot-3 tether active.
     try std.testing.expect(c.kits.untargetable(g, p));
     var saw_r_ring = false;
     var fq_r = g.w.query(&.{.fx});

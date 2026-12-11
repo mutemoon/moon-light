@@ -1,5 +1,3 @@
-//! Leaf types shared by the sim systems: entity handle, time step, events, commands.
-//! Systems import this instead of game.zig when they only need these names.
 const math = @import("math");
 const ecs = @import("../ecs.zig");
 const data = @import("data.zig");
@@ -11,30 +9,25 @@ pub const Entity = ecs.Entity;
 pub const dt: f32 = 1.0 / 30.0;
 pub const team_size = 5;
 
-/// Short burst of light around somebody.
 pub const Flash = enum { blink, teleport, level, lifeline };
 
-/// One-way notifications for the presentation layer.
 pub const Event = union(enum) {
     damage: struct { p: Vec2, amount: f32, dtype: data.DamageType, crit: bool, basic: bool, style: ?data.Style = null, variant: u8 = 0, src: Entity, dst: Entity },
     gold: struct { p: Vec2, amount: f32, hero: Entity },
     heal: struct { p: Vec2, amount: f32 },
-    kill: struct { killer: Entity, victim: Entity, victim_kind: data.UnitKind, team: u8, p: Vec2, face: f32, hero: data.HeroKind, tier: u8 }, // team of the victim
-    /// Windup begins / effect fires / windup interrupted.
+    kill: struct { killer: Entity, victim: Entity, victim_kind: data.UnitKind, team: u8, p: Vec2, face: f32, hero: data.HeroKind, tier: u8 },
     cast: struct { src: Entity, slot: u8, p: Vec2, dir: f32, a: *const data.Ability, variant: u8 = 0 },
     release: struct { src: Entity, slot: u8, p: Vec2, dir: f32, a: *const data.Ability, variant: u8 = 0 },
     cancel: struct { src: Entity },
-    /// An ability resolved over an area (nova, cone, zone tick, explosion, dash landing).
     area: struct { p: Vec2, dir: f32, radius: f32, a: *const data.Ability, src: Entity = .none, push: f32 = 0, left: u8 = 0, variant: u8 = 0 },
-    /// Signature-mechanic moments (kits.zig).
     kit: struct {
         src: Entity,
         tag: enum {
             reassemble, plant, perch, slash, vault, launch, ash_end,
-            pyre_q, pyre_tether, pyre_pull, pyre_ult,
-            shard_q, shard_r, glint_q, glint_vital, glint_parry, glint_zone, glint_r,
-            plume_w, plume_e, plume_cage, cord_q, cord_hook, cord_cage, grit_q, grit_e, grit_r,
-            soot_aura, soot_q, soot_w, soot_e, soot_realm, storm_w, storm_e, storm_r, brawl_w, brawl_e, brawl_r,
+            aatrox_q, aatrox_tether, aatrox_pull, aatrox_ult,
+            riven_q, riven_r, fiora_q, fiora_vital, fiora_parry, fiora_zone, fiora_r,
+            irelia_w, irelia_e, irelia_cage, camille_q, camille_hook, camille_cage, darius_q, darius_e, darius_r,
+            mordekaiser_aura, mordekaiser_q, mordekaiser_w, mordekaiser_e, mordekaiser_realm, volibear_w, volibear_e, volibear_r, sett_w, sett_e, sett_r,
         },
         p: Vec2 = .{},
         to: Vec2 = .{},
@@ -60,7 +53,6 @@ pub const DamageEvent = struct {
     variant: u8 = 0,
 };
 
-/// Everything a controller (human or bot) may ask a hero to do.
 pub const Command = union(enum) {
     move: Vec2,
     attack: Entity,
@@ -69,7 +61,6 @@ pub const Command = union(enum) {
     cast: struct { slot: u8, at: Vec2 },
     level: u8,
     blink: Vec2,
-    /// Cursor while a perch waits for its launch direction (隙's E).
     aim: Vec2,
     recall,
     buy: data.ItemId,
@@ -77,15 +68,11 @@ pub const Command = union(enum) {
     undo,
     use_item: u8,
     place_ward: Vec2,
-    /// Propose giving up or agree to it, or refuse (surrender.zig).
     surrender: bool,
 };
 
-/// `none` leaves the seat empty: its hero exists, dead and unseen.
 pub const Control = enum { human, bot, none };
 pub const Seat = struct { control: Control, hero: data.HeroKind };
-/// Who plays each hero, per team and slot.
 pub const Roster = [2][team_size]Seat;
 
 pub const HeroPick = struct { kind: data.HeroKind, lane: u8 };
-

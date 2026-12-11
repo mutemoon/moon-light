@@ -1,4 +1,3 @@
-//! Nunu & Willump (努努和威朗普) — kit definition, mechanics, AI combo, and tests.
 const std = @import("std");
 const c = @import("common.zig");
 const style = @import("../../style.zig");
@@ -689,9 +688,7 @@ test "nunu Q deals true damage to creeps and heals more when low hp" {
     c.runSim(g, 0.5);
 
     const creep_hp = g.w.get(creep, .health).?.hp;
-    // Rank 5 Q deals 1200 true damage ignoring 200 armor/MR.
     try std.testing.expect(creep_hp < 850.0);
-    // Rank 5 Q base heal 185 * 1.5 (low HP bonus) = 277.5.
     try std.testing.expect(php.hp > hp_before + 250.0);
 }
 
@@ -780,7 +777,6 @@ test "nunu E volleys slow and snowbound ring roots, R channels telegraph field a
     c.runSim(g, 2.25);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.root));
 
-    // Wait for root to expire and test R shield + telegraph_ring + slot 3 field + channel damage.
     c.runSim(g, 1.2);
     const hp_before_r = fhp.hp;
     h.mp = g.w.get(p, .stats).?.mp;

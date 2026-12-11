@@ -1,4 +1,3 @@
-//! Galio (加里奥) — The Colossus, anti-magic warden with AoE passive smash, converging winds, taunt shield, knockup punch, and global entrance.
 const c = @import("common.zig");
 const std = c.std;
 
@@ -330,7 +329,7 @@ pub fn modifyBasicAttack(g: *c.Game, e: c.Entity, h: *c.comp.Hero, _: c.Entity) 
     const magic_part = base_p + 0.40 * st.ap + 0.60 * bonusMr(h, st);
     return .{
         .magic_bonus = magic_part,
-        .crit_mult = 0.55, // AD portion crit reaches 2.30x total when critting
+        .crit_mult = 0.55,
         .hit_style = .sunder,
     };
 }
@@ -456,7 +455,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.slot) {
         0 => {
-            // Q - Winds of War: two converging curved windblasts + 2s moving tornado
             const dir = c.dirTo(p, ctx.cursor);
             const perp = c.Vec2.init(-dir.y, dir.x);
             const dist = std.math.clamp(ctx.cursor.sub(p).len(), 120.0, ctx.spell.def.range);
@@ -517,7 +515,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         1 => {
-            // W - Shield of Durand: start up to 2s channel with DR, self-slow & expanding taunt ring
             h.kit.dyn.u[0] = 1;
             h.kit.dyn.u[1] = 0;
             h.cd[1] = 0;
@@ -531,7 +528,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             c.startChannel(h, 1, w_max_channel, ctx.cursor, .none, true);
         },
         2 => {
-            // E - Justice Punch: backstep then dash forward
             const dir = c.dirTo(p, ctx.cursor);
             h.spell.alt_cd_max[0] = dir.angle();
             h.kit.dyn.u[4] = 1;
@@ -547,7 +543,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         3 => {
-            // R - Hero's Entrance: reset W shield, shield allies in zone, 2.75s channel + sky leap to ally's cast-time position
             const max_r = rRange(ctx.spell.rank);
             const ally = findTargetAlly(g, e, ctx.cursor, max_r);
             if (ally.isNone()) return;
@@ -593,7 +588,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         return;
     };
 
-    // W passive shield out-of-combat tracking & restoration
     if (g.w.get(e, .health)) |hp| {
         if (hp.shield < h.spell.alt_cd_max[2] - 0.5) {
             h.spell.alt_cd[1] = wPassiveRecharge(h.level);
@@ -608,7 +602,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
 
     h.kit.dyn.u[1] = if (h.spell.alt_cd[2] > 0 and h.kit.dyn.u[0] == 0) 1 else 0;
 
-    // W active channel maintenance & expanding ring footprint
     if (h.kit.dyn.u[0] == 1) {
         if (!h.kit.dyn.channel.active or h.kit.dyn.channel.slot != 1) {
             releaseW(g, e, h, h.kit.dyn.channel.t);
@@ -630,7 +623,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // R channel phase & skyward leap
     if (h.kit.dyn.u[3] > 0) {
         if (!h.kit.dyn.channel.active or h.kit.dyn.channel.slot != 3) {
             h.kit.dyn.u[3] = 0;
@@ -664,7 +656,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // E two-phase dash
     if (h.kit.dyn.u[4] == 1) {
         if (g.w.get(e, .mover)) |m| {
             if (m.dash_t <= 0) beginForwardDash(g, e, h);
@@ -688,7 +679,6 @@ pub fn tick(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Q tornado ground zones
     for (&g.fields.list) |*f| {
         if (f.kind != .ground_zone or f.left <= 0 or !f.owner.eql(e) or f.tag != q_tornado_tag) continue;
         if (f.arm_t > 0) {
@@ -817,7 +807,6 @@ test "galio Q converging winds and W charge taunt and DR" {
     hp.hp = hp.max;
     fhp.hp = fhp.max;
 
-    // Q cast deals initial curved windblasts + 2s tornado ticks (slot 0 field hidden until convergence)
     g.command(hero, .{ .cast = .{ .slot = 0, .at = .{ .x = 6620, .y = 7000 } } });
     c.runSim(g, 0.30);
     var saw_q_curve = false;
@@ -832,7 +821,6 @@ test "galio Q converging winds and W charge taunt and DR" {
     c.runSim(g, 2.2);
     try std.testing.expect(fhp.hp < after_blast);
 
-    // W channel grants DR, spawns expanding slot 1 field, and releases taunt on recast
     g.teleport(foe, .{ .x = 6600, .y = 7000 });
     g.tick();
     fhp.hp = fhp.max;
@@ -873,13 +861,11 @@ test "galio E justice punch knocks up and R hero entrance shields and taunts" {
     const fhp = g.w.get(foe, .health).?;
     fhp.hp = fhp.max;
 
-    // E backstep + forward punch hits foe
     g.command(hero, .{ .cast = .{ .slot = 2, .at = .{ .x = 6850, .y = 7000 } } });
     c.runSim(g, 0.8);
     try std.testing.expect(fhp.hp < fhp.max);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.knockup));
 
-    // Wait out cast_lock and test R on ally near foe
     c.runSim(g, 1.0);
     g.teleport(foe, .{ .x = 7520, .y = 7000 });
     g.tick();

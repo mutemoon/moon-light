@@ -77,6 +77,7 @@
     .skills = .{
         // Q: 英勇赞美诗 (Hymn of Valor) — electric blue 3s aura ring + twin homing valor bolts
         .{
+            .shape = .line,
             .cast = .{},
             .proj = .{ .tex = "valor_bolt", .mask = "chord_mask", .shell_kind = .flat_quad, .r = 0.62, .h = 0.24, .spin = 0.0, .ink = false, .toon = false, .distort = false, .col = .c, .col2 = .a, .pal = .ice, .pal2 = .azure, .k = 1.24, .a = 0.94, .trail_w = 0.22, .trail_l = 2.6, .trail_col = .a, .trail_pal = .azure, .emit_pk = .spark, .emit_tex = "harmonic_notes" },
             .field = .{ .tex = "", .shell_kind = null, .ground_tex = "q_aura_disc", .ground_a = 0.42, .ground_add = 0.75, .spin = 3.2, .col = .a, .col2 = .c, .pal = .azure, .pal2 = .ice, .ground_col = .a, .ground_pal = .azure, .ring_col = .a, .ring_pal = .ice, .perimeter_ring = true, .ring_w = 0.055, .ring_a = 0.86, .emit_tex = "harmonic_notes", .emit_col = .a, .emit_pal = .ice, .emit_size = 0.11, .toon = false, .ink = false },
@@ -92,6 +93,7 @@
         },
         // W: 坚毅咏叹调 (Aria of Perseverance) — emerald green 3s aura ring + healing bolt + translucent green shield dome
         .{
+            .shape = .circle,
             .cast = .{},
             .proj = .{ .tex = "aria_heal_bolt", .mask = "", .shell_kind = .flat_quad, .r = 0.58, .h = 0.22, .spin = 0.0, .ink = false, .toon = false, .distort = false, .col = .c, .col2 = .c, .pal = .moon, .pal2 = .venom, .k = 1.26, .a = 0.95, .trail_w = 0.20, .trail_l = 2.4, .trail_col = .c, .trail_pal = .venom, .emit_pk = .glow, .emit_tex = "harmonic_notes" },
             .field = .{ .tex = "", .shell_kind = null, .ground_tex = "w_aura_disc", .ground_a = 0.40, .ground_add = 0.75, .spin = 3.0, .col = .c, .col2 = .c, .pal = .venom, .pal2 = .spectral, .ground_col = .c, .ground_pal = .venom, .ring_col = .c, .ring_pal = .venom, .perimeter_ring = true, .ring_w = 0.055, .ring_a = 0.86, .emit_tex = "harmonic_notes", .emit_col = .c, .emit_pal = .sprout, .emit_size = 0.11, .toon = false, .ink = false },
@@ -108,6 +110,7 @@
         },
         // E: 迅捷奏鸣曲 (Song of Celerity) — magenta-purple 3s aura ring & speed-wisp trails
         .{
+            .shape = .circle,
             .cast = .{},
             .field = .{ .tex = "", .shell_kind = null, .ground_tex = "e_aura_disc", .ground_a = 0.40, .ground_add = 0.75, .spin = 3.6, .col = .a, .col2 = .c, .pal = .magenta, .pal2 = .violet, .ground_col = .a, .ground_pal = .magenta, .ring_col = .a, .ring_pal = .magenta, .perimeter_ring = true, .ring_w = 0.055, .ring_a = 0.86, .emit_tex = "harmonic_notes", .emit_col = .a, .emit_pal = .magenta, .emit_size = 0.11, .toon = false, .ink = false },
             .release = .{
@@ -123,6 +126,7 @@
         },
         // R: 狂舞终乐章 (Crescendo) — wide golden sound-wave curtain + unrolling straight golden carpet runway & stun rings
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.52, .dur = 0.24, .tex = "etwahl_chord", .col = .b, .col2 = .c, .pal = .sunlight, .pal2 = .moon, .k = 1.18, .a = 0.86, .toon = false },
                 .{ .what = .light, .pt = .chest, .r = 4.5, .dur = 0.25, .col = .b, .pal = .sunlight, .k = 1.12 },

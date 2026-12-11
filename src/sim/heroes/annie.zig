@@ -436,7 +436,6 @@ pub fn onDeath(g: *Game, e: Entity, h: *comp.Hero) void {
 }
 
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
-    // Clean up resolved/expired Q projectile tracking after damage/kill hooks
     const q_proj = h.kit.dyn.ent[1];
     if (!q_proj.isNone()) {
         const keep = if (g.w.get(q_proj, .proj)) |qp| blk: {
@@ -450,7 +449,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // E Molten Shield timer & ally-target thorns monitoring
     if (h.kit.dyn.f[0] > 0) {
         const tgt = h.kit.dyn.ent[3];
         if (!tgt.isNone() and !tgt.eql(e)) {
@@ -469,7 +467,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Tibbers burning aura & enrage stats
     if (c.summon.findOwned(g, e, tibbers_tag)) |tib| {
         h.kit.dyn.ent[0] = tib;
         if (h.kit.dyn.f[4] > 0) h.kit.dyn.f[4] = @max(0.0, h.kit.dyn.f[4] - c.dt);
@@ -535,7 +532,6 @@ test "annie pyromania stuns every 4th cast and Q refunds mana and half CD on kil
     g.teleport(foe, .{ .x = 6700, .y = 7000 });
     g.tick();
 
-    // Cast 4 spells (Q, W, E, Q) to reach 4 Pyromania stacks
     g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.5);
     g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, foe) } });
@@ -550,7 +546,6 @@ test "annie pyromania stuns every 4th cast and Q refunds mana and half CD on kil
     try std.testing.expectEqual(@as(u8, 4), h.kit.dyn.u[0]);
     try std.testing.expect(!g.w.get(foe, .buffs).?.has(.stun));
 
-    // Next damaging W consumes stacks and stuns foe
     g.teleport(foe, .{ .x = 6700, .y = 7000 });
     g.tick();
     c.runSim(g, 5.0);
@@ -559,7 +554,6 @@ test "annie pyromania stuns every 4th cast and Q refunds mana and half CD on kil
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
     try std.testing.expectEqual(@as(u8, 0), h.kit.dyn.u[0]);
 
-    // Q kill refund: spawn low-HP enemy minion in range
     const creep = g.w.spawnWith(.{
         .pos = comp.Position{ .p = .{ .x = 6650, .y = 7000 }, .prev = .{ .x = 6650, .y = 7000 } },
         .unit = comp.Unit{ .kind = .melee, .team = 1, .radius = 35 },
@@ -603,7 +597,6 @@ test "annie E shields, hastes, and reflects magic thorns once per attacker" {
     const foe_hp1 = g.w.get(foe, .health).?.hp;
     try std.testing.expect(foe_hp1 < foe_hp0 - 30);
 
-    // Second hit from same attacker does not trigger thorns again
     g.hit(.{ .src = foe, .dst = p, .amount = 50, .dtype = .physical, .flags = .{ .basic = true } });
     g.tick();
     try std.testing.expect(g.w.get(foe, .health).?.hp >= foe_hp1 - 1.0);
@@ -619,7 +612,7 @@ test "annie R summons Tibbers pet with burn aura and enrage on stun" {
     g.tick();
 
     const h = g.w.get(p, .hero).?;
-    h.kit.dyn.u[0] = 4; // primed Pyromania
+    h.kit.dyn.u[0] = 4;
     const hp0 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.35);

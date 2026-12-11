@@ -1,4 +1,3 @@
-//! Each frame: work out what the pointer is over, then draw it last in the UI layer (see pointer.zig).
 const app_mod = @import("app.zig");
 const pointer = @import("pointer.zig");
 const game = @import("sim/game.zig");
@@ -14,12 +13,10 @@ const Game = game.Game;
 
 const App = app_mod.App;
 
-/// `hover_t` is the enemy under the pointer (none outside the match); `space` is the held camera-hold key.
 pub fn run(a: *App, cam: *view.Camera, hover_t: game.Entity, cursor: math.Vec2, dt: f32, space: bool) void {
     if (@import("platform.zig").is_ios) return;
     const ui = &a.ui;
     const edge = pointer.edgeAt(ui.mx, ui.my, ui.w, ui.h, 3);
-    // Scripted and look runs (fake_mouse set) have no window focus; they show the chevron as if focused.
     const focused = a.fake_mouse != null or a.plat.isFocused();
     const scrolls = !a.selecting and !cam.locked and !space and focused;
     var hv: pointer.Hover = .{ .over_ui = ui.captured or hud_mod.Hud.mapPick(ui) != null, .over_ui_button = ui.hot != null, .attack_mode = a.attack_mode and !a.selecting };
@@ -41,7 +38,6 @@ pub fn run(a: *App, cam: *view.Camera, hover_t: game.Entity, cursor: math.Vec2, 
     }
 }
 
-/// Enemy under the cursor, with generous hit areas.
 pub fn hoverTarget(g: *Game, p: Vec2) game.Entity {
     var best: game.Entity = .none;
     var bd: f32 = std.math.floatMax(f32);
@@ -49,7 +45,6 @@ pub fn hoverTarget(g: *Game, p: Vec2) game.Entity {
     while (q.next()) |row| {
         if (!g.aimable(row.e, view_state.side)) continue;
         const u = row.get(.unit);
-        // Units stand up toward the camera, so the body covers ground slightly beyond its feet.
         const tall: f32 = switch (u.kind) {
             .tower, .core, .barracks => 160,
             .hero => 70,

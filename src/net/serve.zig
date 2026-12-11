@@ -1,5 +1,3 @@
-//! The socket loop around a set of rooms: one thread, one UDP port, nothing shared. Runs inside moba-gamed and, for a
-//! LAN game, inside the host's own client.
 const std = @import("std");
 const wire = @import("wire.zig");
 const lan = @import("lan.zig");
@@ -17,15 +15,11 @@ pub const Options = struct {
     wait: u4 = 2,
     rematch: f32 = 25,
     worker: usize = 0,
-    /// Stop after this long; 0 = run until `stop`.
     seconds: f64 = 0,
     stop: ?*const std.atomic.Value(bool) = null,
-    /// Answer probes on the local network with the first room's code.
     lan: bool = false,
     gate: ?*host_mod.Gate = null,
-    /// Open a room for every match a valid ticket names.
     fleet: ?struct { key: wire.Key, box: *fleet.Mailbox, max_rooms: u32, abandon: f32 = 60 } = null,
-    /// One JSON line of numbers every ten seconds.
     report: bool = true,
 };
 
@@ -33,7 +27,6 @@ const Socket = struct {
     s: Udp,
     io: std.Io,
     failed: u64 = 0,
-    // Outgoing packets gather here and leave together (sendmmsg on Linux).
     n: usize = 0,
     to: [batch]Addr = undefined,
     out: [batch]std.Io.net.OutgoingMessage = undefined,
@@ -68,7 +61,6 @@ pub fn work(gpa: std.mem.Allocator, io: std.Io, o: Options) !void {
     for (o.codes) |code| try rooms.append(gpa, try Host.init(gpa, .{ .key = wire.roomKey(code), .wait_for = o.wait, .rematch = o.rematch, .gate = o.gate }, rng.int(u64) >> 1, rng));
     defer for (rooms.items) |h| h.deinit();
     if (rooms.items.len == 0 and o.fleet == null) return;
-    // Matches already played: their tickets stay valid for a while, and must not open them again.
     var played: [512]wire.Id = @splat(wire.no_id);
     var played_n: usize = 0;
 
@@ -85,7 +77,6 @@ pub fn work(gpa: std.mem.Allocator, io: std.Io, o: Options) !void {
     var data: [64 * 1500]u8 = undefined;
     while (true) {
         var now = t0.durationTo(clock.now(io)).nanoseconds;
-        // Idle time belongs to the socket: sleep in the kernel until a packet or the next step.
         while (now < due) {
             const err, const n = sock.s.receive(io, &messages, &data, due - now);
             const secs = @as(f64, @floatFromInt(now)) / 1e9;
@@ -107,7 +98,6 @@ pub fn work(gpa: std.mem.Allocator, io: std.Io, o: Options) !void {
             sock.flush();
             if (err) |e| switch (e) {
                 error.Timeout => {},
-                // Answers to our packets from vanished peers surface here on some systems.
                 error.PortUnreachable, error.ConnectionResetByPeer => {},
                 else => return e,
             };
@@ -138,7 +128,7 @@ pub fn work(gpa: std.mem.Allocator, io: std.Io, o: Options) !void {
         due += period;
         if (now > due + 5 * period) {
             late += 1;
-            due = now; // a long stall: drop the backlog instead of racing through it
+            due = now;
         }
         if (o.report and now >= next_report) {
             next_report += 10 * std.time.ns_per_s;
@@ -174,7 +164,6 @@ fn route(rooms: []const *Host, from: Addr, pkt: []const u8, now: f64, ms: u64, o
     }
 }
 
-/// The grant of a match the control plane arranged, when this is a current request to join one.
 fn arranged(key: wire.Key, pkt: []const u8, now_ms: u64) ?wire.Grant {
     if (pkt.len == 0 or pkt[0] != @intFromEnum(wire.Kind.connect)) return null;
     const c = wire.openConnect(pkt, key) catch return null;

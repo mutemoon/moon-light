@@ -2,6 +2,7 @@ const std = @import("std");
 const test_cfg = @import("test_config");
 const bits = @import("bits.zig");
 const codec = @import("codec.zig");
+const rep = @import("rep.zig");
 const replay = @import("replay.zig");
 const game = @import("../sim/game.zig");
 const state_hash = @import("../sim/hash.zig");
@@ -38,14 +39,13 @@ test "codec: commands settle after one round trip; positions keep an eighth of a
 }
 
 test "codec: the wire layout only changes on purpose" {
-    // Bytes are the contract. If this fails after an intended change, update both values together.
     var a: [64]u8 = undefined;
     const b = try codec.pack(&a, game.Command{ .cast = .{ .slot = 2, .at = .{ .x = 100, .y = 200 } } });
     try std.testing.expectEqualSlices(u8, &golden_cast, b);
     try std.testing.expectEqual(golden_fingerprint, replay.fingerprint ^ game.map.terrain.fingerprint);
 }
 const golden_cast = [_]u8{ 0x24, 0x00, 0x32, 0x00, 0xC8, 0x00 };
-const golden_fingerprint: u64 = 15280598964305859415;
+const golden_fingerprint: u64 = 5430710830852336433;
 
 test "fuzz: arbitrary bytes decode to an error or a command the simulation survives" {
     if (!test_cfg.slow) return;
@@ -57,7 +57,6 @@ test "fuzz: arbitrary bytes decode to an error or a command the simulation survi
     for (0..30000) |i| {
         var buf: [10]u8 = undefined;
         rng.bytes(&buf);
-        // One message in three is well formed; the rest is noise.
         const msg = if (i % 3 == 0) try codec.pack(&buf, replay.monkey(rng)) else buf[0..rng.uintAtMost(usize, buf.len)];
         const c = codec.unpack(game.Command, msg) catch continue;
         ok += 1;
@@ -88,7 +87,7 @@ test "replay: six clumsy humans reproduce bit for bit, and a changed byte is not
 
     const bad = try gpa.dupe(u8, bytes);
     defer gpa.free(bad);
-    bad[bad.len - 2] ^= 1; // inside the final hash
+    bad[bad.len - 2] ^= 1;
     const broken = replay.verify(gpa, bad) catch return;
     try expect(broken.diverged_at != null);
 }
@@ -125,7 +124,6 @@ test "replay: a snapshot played on from another game lands on the recorded diges
     }
     try expect(state_hash.of(a) == state_hash.of(g));
 
-    // A game far ahead of the snapshot goes back to it.
     const b = try tape.create(gpa);
     defer b.destroy();
     for (0..n / 2) |_| b.tick();
@@ -151,8 +149,8 @@ test "replay: truncation at every byte of the head is an error, never a crash" {
 
 test "replay: curriculum setup reproduces bit for bit" {
     var ro: game.Roster = @splat(@splat(.{ .hero = .warden, .control = .none }));
-    ro[0][0] = .{ .hero = .shard, .control = .human };
-    ro[1][0] = .{ .hero = .grit, .control = .human };
+    ro[0][0] = .{ .hero = .riven, .control = .human };
+    ro[1][0] = .{ .hero = .darius, .control = .human };
     const g = try game.Game.create(gpa, .{ .seed = 9, .roster = ro, .lanes = 0b010 });
     defer g.destroy();
     var setup: replay.Setup = .{
@@ -196,4 +194,131 @@ test "state hash: sensitive to one unit, blind to cosmetics" {
     try expect(h != state_hash.of(g));
     g.w.get(g.seatHero(4), .pos).?.p.x = g.w.get(g.seatHero(4), .pos).?.prev.x;
     try expect(h == state_hash.of(g));
+}
+
+test "rep: active CC priority, remaining time, and knockback round-trip across Tracker/write/read/Mirror" {
+    const g = try game.Game.create(gpa, .{ .seed = 3, .sandbox = true, .fog = false });
+    defer g.destroy();
+    const foe = g.seatHero(game.team_size);
+    const pos = g.w.get(g.seatHero(0), .pos).?.p;
+    g.teleport(foe, pos.add(.{ .x = 200, .y = 0 }));
+
+    _ = game.effect.applyCc(g, g.seatHero(0), foe, .slow, 3.0, 0.4);
+    _ = game.effect.applyCc(g, g.seatHero(0), foe, .fear, 1.5, 0);
+
+    const f0 = try gpa.create(rep.Frame);
+    defer gpa.destroy(f0);
+    const empty = try gpa.create(rep.Frame);
+    defer gpa.destroy(empty);
+    const out = try gpa.create(rep.Frame);
+    defer gpa.destroy(out);
+    empty.* = .{};
+
+    const tr = try gpa.create(rep.Tracker);
+    defer gpa.destroy(tr);
+    tr.* = .{};
+    tr.capture(g, f0, 1, .{ .match = 1, .waiting_for = 0, .human = @splat(true) });
+    var buf: [8192]u8 = undefined;
+    var w: bits.Writer = .{ .buf = &buf };
+    try rep.write(&w, empty, f0, 0, &.{f0});
+    const pkt = try w.finish();
+
+    var r: bits.Reader = .{ .buf = pkt };
+    out.* = .{ .tick = 1 };
+    try rep.read(&r, empty, out, 0, 1);
+
+    const cg = try game.Game.create(gpa, .{ .seed = 3, .sandbox = true, .fog = false });
+    defer cg.destroy();
+    var m: rep.Mirror = .init(cg, 0);
+    m.apply(out);
+    const cfoe = cg.seatHero(game.team_size);
+    const cc = game.effect.activeCc(cg.w.get(cfoe, .buffs), cg.w.get(cfoe, .mover), cfoe).?;
+    try expect(cc.kind == .fear);
+    try std.testing.expectApproxEqAbs(@as(f32, 1.5), cc.time, 0.05);
+
+    g.w.get(foe, .buffs).?.* = .{};
+    game.effect.displaceUnit(g, foe, pos, 300);
+    const f1 = try gpa.create(rep.Frame);
+    defer gpa.destroy(f1);
+    tr.capture(g, f1, 2, .{ .match = 1, .waiting_for = 0, .human = @splat(true) });
+    var w1: bits.Writer = .{ .buf = &buf };
+    try rep.write(&w1, f0, f1, 0, &.{f1});
+    var r1: bits.Reader = .{ .buf = try w1.finish() };
+    const out1 = try gpa.create(rep.Frame);
+    defer gpa.destroy(out1);
+    out1.* = .{ .tick = 2 };
+    try rep.read(&r1, out, out1, 0, 2);
+    m.apply(out1);
+    const kb = game.effect.activeCc(cg.w.get(cfoe, .buffs), cg.w.get(cfoe, .mover), cfoe).?;
+    try expect(kb.kind == .knockback and kb.time > 0 and kb.dur >= kb.time);
+}
+
+test "rep: mordekaiser W pool and active shield round-trip across Tracker/write/read/Mirror" {
+    var ro: game.Roster = @splat(@splat(.{ .control = .human, .hero = .warden }));
+    ro[0][0] = .{ .control = .human, .hero = .mordekaiser };
+    const g = try game.Game.create(gpa, .{ .seed = 7, .roster = ro, .sandbox = true, .fog = false });
+    defer g.destroy();
+    const p = g.seatHero(0);
+    const foe = g.seatHero(game.team_size);
+    const pos = g.w.get(p, .pos).?.p;
+    g.teleport(foe, pos.add(.{ .x = 120, .y = 0 }));
+    const h = g.w.get(p, .hero).?;
+    while (h.level < 6) g.giveXp(p, 1000);
+    for (0..2) |_| g.command(p, .{ .level = 1 });
+    g.tick();
+
+    g.hit(.{ .src = p, .dst = foe, .amount = 400, .dtype = .true_damage, .flags = .{ .ability = true } });
+    g.tick();
+    const want_pool = h.kit.mordekaiser.pool;
+    const want_max = g.w.get(p, .health).?.max;
+    try expect(want_pool > 100.0);
+
+    const f0 = try gpa.create(rep.Frame);
+    defer gpa.destroy(f0);
+    const empty = try gpa.create(rep.Frame);
+    defer gpa.destroy(empty);
+    const out = try gpa.create(rep.Frame);
+    defer gpa.destroy(out);
+    empty.* = .{};
+
+    const tr = try gpa.create(rep.Tracker);
+    defer gpa.destroy(tr);
+    tr.* = .{};
+    tr.capture(g, f0, 1, .{ .match = 1, .waiting_for = 0, .human = @splat(true) });
+    var buf: [8192]u8 = undefined;
+    var w: bits.Writer = .{ .buf = &buf };
+    try rep.write(&w, empty, f0, 0, &.{f0});
+    var r: bits.Reader = .{ .buf = try w.finish() };
+    out.* = .{ .tick = 1 };
+    try rep.read(&r, empty, out, 0, 1);
+
+    const cg = try game.Game.create(gpa, .{ .seed = 7, .roster = ro, .sandbox = true, .fog = false });
+    defer cg.destroy();
+    var m: rep.Mirror = .init(cg, 0);
+    m.apply(out);
+    const cp = cg.seatHero(0);
+    const ch = cg.w.get(cp, .hero).?;
+    const chp = cg.w.get(cp, .health).?;
+    try std.testing.expectApproxEqAbs(want_pool, ch.kit.mordekaiser.pool, 1.0);
+    try std.testing.expectApproxEqAbs(want_max, chp.max, 1.0);
+
+    g.command(p, .{ .cast = .{ .slot = 1, .at = pos } });
+    g.tick();
+    const want_sh = g.w.get(p, .health).?.shield;
+    try expect(want_sh > 100.0 and h.kit.mordekaiser.pool == 0);
+
+    const f1 = try gpa.create(rep.Frame);
+    defer gpa.destroy(f1);
+    const out1 = try gpa.create(rep.Frame);
+    defer gpa.destroy(out1);
+    tr.capture(g, f1, 2, .{ .match = 1, .waiting_for = 0, .human = @splat(true) });
+    var w1: bits.Writer = .{ .buf = &buf };
+    try rep.write(&w1, f0, f1, 0, &.{f1});
+    var r1: bits.Reader = .{ .buf = try w1.finish() };
+    out1.* = .{ .tick = 2 };
+    try rep.read(&r1, out, out1, 0, 2);
+    m.apply(out1);
+    try std.testing.expectApproxEqAbs(@as(f32, 0), ch.kit.mordekaiser.pool, 1.0);
+    try std.testing.expectApproxEqAbs(want_sh, chp.shield, 1.0);
+    try expect(ch.kit.mordekaiser.w_shield_t > 4.5);
 }

@@ -1,4 +1,3 @@
-//! Quinn, Demacia's Wings — scout marksman/assassin with Harrier marks, blind Q, sight-pulse W, Vault E, and Behind Enemy Lines R.
 const c = @import("common.zig");
 const data = c.data;
 const comp = c.comp;
@@ -10,21 +9,21 @@ const std = c.std;
 const effect = c.effect;
 const style = @import("../../style.zig");
 
-const f_harrier_cd: usize = 0; // cooldown until next automatic Harrier mark
-const f_mark_t: usize = 1; // remaining duration on active Vulnerable mark (4.0s)
-const f_w_buff: usize = 2; // remaining Heightened Senses AS/MS burst duration (2.0s)
-const f_w_reveal: usize = 3; // remaining W wide sight reveal duration (2.0s)
-const f_e_dmg: usize = 4; // buffered E Vault physical damage
+const f_harrier_cd: usize = 0;
+const f_mark_t: usize = 1;
+const f_w_buff: usize = 2;
+const f_w_reveal: usize = 3;
+const f_e_dmg: usize = 4;
 
-const u_r_state: usize = 0; // 0 = foot, 1 = channeling Behind Enemy Lines, 2 = mounted on Valor
-const u_e_phase: usize = 1; // 0 = idle, 1 = dashing in to target, 2 = vaulting back
-const u_q_windup: usize = 2; // 1 = Q windup telegraph emitted for current cast
+const u_r_state: usize = 0;
+const u_e_phase: usize = 1;
+const u_q_windup: usize = 2;
 
-const ent_mark: usize = 0; // currently marked Vulnerable enemy
-const ent_e_target: usize = 1; // target of E Vault dash
+const ent_mark: usize = 0;
+const ent_e_target: usize = 1;
 
-const pt_w_center: usize = 0; // W sight reveal origin
-const pt_e_start: usize = 1; // Quinn position when E Vault began (for vault-back direction)
+const pt_w_center: usize = 0;
+const pt_e_start: usize = 1;
 
 const mark_harrier_val: f32 = 1.0;
 const mark_w_reveal_val: f32 = 2.0;
@@ -40,13 +39,13 @@ const r_recast_cd: f32 = 3.0;
 const r_skystrike_radius: f32 = 700.0;
 
 pub const def: data.HeroDef = .{
-    .name = "Quinn",
-    .title = "Demacia's Wings",
-    .role = "Marksman / Assassin",
-    .lore = "An elite ranger-knight of Demacia who operates behind enemy lines with her legendary eagle, Valor.",
+    .name = "奎因",
+    .title = "德玛西亚之翼",
+    .role = "射手 / 刺客",
+    .lore = "德玛西亚的精锐游骑兵，与其传奇巨鹰华洛一同在敌后协同作战。",
     .passive = .{
-        "Harrier",
-        "Valor periodically marks nearby enemies as Vulnerable. Quinn's basic attacks against Vulnerable targets deal bonus physical damage and trigger Heightened Senses.",
+        "鹰眼",
+        "华洛定期将附近敌人标记为易损状态。奎因对易损目标的普攻造成额外物理伤害并触发敏锐感知。",
     },
     .base = .{
         .hp = 535,
@@ -71,14 +70,14 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.031,
     },
     .projectile_speed = 2000,
-    .visual_base = .plume,
+    .visual_base = .irelia,
     .resource = .mana,
     .skill_order = .{ 0, 1, 2 },
     .build = &.{ .dorans_blade, .berserkers, .infinity_edge, .bloodthirster, .botrk, .deaths_dance },
     .abilities = .{
         .{
-            .name = "Blinding Assault",
-            .desc = "Valor flies out in a line, exploding on the first enemy hit to deal physical damage, blind enemies for 1.75s, and mark the primary target Vulnerable.",
+            .name = "炫目攻势",
+            .desc = "华洛直线飞出，在首个命中的敌人处爆炸造成物理伤害，致盲1.75秒并标记主目标为易损。",
             .kind = .bolt,
             .style = .bolt_phys,
             .cd = 11,
@@ -100,8 +99,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.10,
         },
         .{
-            .name = "Heightened Senses",
-            .desc = "Passive: Attacking a Vulnerable target grants bonus attack speed and move speed for 2s. Active: Valor reveals a wide 2100-unit area for 2s.",
+            .name = "敏锐感知",
+            .desc = "被动：攻击易损目标获得2秒攻速与移速加成。主动：华洛照亮周围2100码超大范围2秒。",
             .kind = .special,
             .style = .buff_haste,
             .cd = 50,
@@ -114,8 +113,8 @@ pub const def: data.HeroDef = .{
             .buff_dur = w_buff_dur,
         },
         .{
-            .name = "Vault",
-            .desc = "Quinn dashes to an enemy, dealing physical damage, knocking them back, slowing by 50%, marking them Vulnerable, and vaulting back to her attack range.",
+            .name = "盘旋",
+            .desc = "奎因突进至敌人身前，造成物理伤害并击退、减速50%、标记易损，随后后空翻至攻击距离。",
             .kind = .special,
             .style = .dash_strike,
             .cd = 12,
@@ -135,8 +134,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.10,
         },
         .{
-            .name = "Behind Enemy Lines",
-            .desc = "Channels for 2.0s to mount Valor, gaining 70/100/130% move speed. Attacking or recasting ends the flight with Skystrike AoE physical damage.",
+            .name = "深入敌后",
+            .desc = "引导2秒骑乘华洛，获得70/100/130%移速。攻击或再次施放会终结飞行并造成蓄空击范围物理伤害。",
             .kind = .special,
             .style = .ult_burst,
             .cd = r_recast_cd,
@@ -303,7 +302,6 @@ fn fireSkystrike(g: *Game, e: Entity, h: *comp.Hero) void {
     g.emit(.{ .area = .{ .p = pos, .dir = 0, .radius = r_skystrike_radius, .a = r_def, .src = e } });
 }
 
-/// R Behind Enemy Lines costs 100/50/0 mana to mount and 0 mana to recast Skystrike.
 pub fn manaCost(h: *const comp.Hero, slot: u8) f32 {
     if (slot >= 4) return 0;
     if (slot == 3) {
@@ -318,7 +316,6 @@ pub fn manaCost(h: *const comp.Hero, slot: u8) f32 {
     return data.hero(h.kind).abilities[slot].mana;
 }
 
-/// Applies W passive Heightened Senses AS/MS and R Behind Enemy Lines 70/100/130% MS.
 pub fn stats(h: *const comp.Hero, s: *data.Stats) void {
     const d = c.dynConst(h);
     if (d.f[f_w_buff] > 0 and h.rank[1] > 0) {
@@ -337,7 +334,6 @@ pub fn stats(h: *const comp.Hero, s: *data.Stats) void {
     }
 }
 
-/// Keeps basic attack windup un-cancellable when firing at a Harrier-marked target.
 pub fn empoweredAttack(g: *const Game, e: Entity, h: *const comp.Hero) bool {
     const d = c.dynConst(h);
     if (d.f[f_mark_t] <= 0 or d.ent[ent_mark].isNone()) return false;
@@ -346,7 +342,6 @@ pub fn empoweredAttack(g: *const Game, e: Entity, h: *const comp.Hero) bool {
     return at.target.eql(d.ent[ent_mark]);
 }
 
-/// Consumes Harrier marks on basic attacks for bonus % AD damage + Heightened Senses, and triggers Skystrike if mounted.
 pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.kit_api.BasicAttackMod {
     const d = c.dyn(h);
     if (d.u[u_r_state] == 2) {
@@ -367,25 +362,21 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.k
     return .{};
 }
 
-/// Marks the primary target hit by Q Blinding Assault as Vulnerable.
 pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *const comp.Unit, dealt: f32, flags: comp.DamageFlags) void {
     if (dealt <= 0 or !flags.ability or flags.proc) return;
     const d = c.dyn(h);
     const crit = if (g.w.get(src, .stats)) |st| st.crit else 0;
-    // Upgrade mark to an enemy hero if Q's explosion hits multiple units.
     if (tu.kind == .hero or d.ent[ent_mark].isNone() or d.f[f_mark_t] < harrier_dur - c.dt) {
         markTarget(g, src, h, dst, crit);
     }
 }
 
-/// Requires a valid enemy in range to cast E Vault.
 pub fn canCast(g: *Game, e: Entity, _: *const comp.Hero, slot: u8, cursor: ?Vec2) bool {
     if (slot != 2) return true;
     const pos = c.posOf(g, e);
     return !findVaultTarget(g, e, c.teamOf(g, e), pos, cursor, 600.0).isNone();
 }
 
-/// Recasts R while mounted to exit flight with Skystrike AoE damage.
 pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, _: Vec2) bool {
     if (slot != 3) return false;
     const d = c.dyn(h);
@@ -401,7 +392,6 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, _: Vec2) bool {
     return false;
 }
 
-/// Finishes Behind Enemy Lines 2.0s channel to mount Valor.
 pub fn onChannelEnd(g: *Game, e: Entity, h: *comp.Hero, slot: u8, _: Vec2, _: Entity) void {
     if (slot != 3) return;
     const d = c.dyn(h);
@@ -411,7 +401,6 @@ pub fn onChannelEnd(g: *Game, e: Entity, h: *comp.Hero, slot: u8, _: Vec2, _: En
     g.fx(c.posOf(g, e), .{ .kind = .burst, .dur = 0.34, .radius = 185, .color = style.gold });
 }
 
-/// Updates Harrier timers, Q windup telegraph, W buffs/sight pulse, and E Vault impact + vault-back.
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const d = c.dyn(h);
     const team = c.teamOf(g, e);
@@ -526,7 +515,6 @@ fn stepVault(g: *Game, e: Entity, h: *comp.Hero) void {
     }
 }
 
-/// Resolves W sight pulse, E Vault dash-in, and R Behind Enemy Lines channel start.
 pub fn special(ctx: c.kit_api.CastCtx) void {
     const g = ctx.g;
     const e = ctx.e;
@@ -581,7 +569,6 @@ test "quinn Harrier mark+burst, Q blind+mark, W reveal, E vault+knockback, and R
     g.teleport(p, spot);
     g.teleport(foe, foe_spot);
 
-    // Harrier auto-marks nearby enemy and basic attack pops it + triggers W buff.
     c.runSim(g, 0.2);
     try std.testing.expect(g.w.get(p, .hero).?.kit.dyn.ent[ent_mark].eql(foe));
     g.command(p, .{ .attack = foe });
@@ -589,7 +576,6 @@ test "quinn Harrier mark+burst, Q blind+mark, W reveal, E vault+knockback, and R
     try std.testing.expect(g.w.get(p, .hero).?.kit.dyn.f[f_w_buff] > 0);
     g.command(p, .stop);
 
-    // Q emits telegraph_rect during windup, applies blind, and marks Vulnerable.
     g.command(p, .{ .cast = .{ .slot = 0, .at = foe_spot } });
     c.runSim(g, 0.12);
     var saw_q_telegraph = false;
@@ -602,12 +588,10 @@ test "quinn Harrier mark+burst, Q blind+mark, W reveal, E vault+knockback, and R
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.blind));
     try std.testing.expect(g.w.get(p, .hero).?.kit.dyn.ent[ent_mark].eql(foe));
 
-    // W reveals a wide area.
     g.command(p, .{ .cast = .{ .slot = 1, .at = spot } });
     c.runSim(g, 0.1);
     try std.testing.expect(g.inSight(0, spot.add(.{ .x = 1800, .y = 0 })));
 
-    // E vaults off enemy, slows, knocks back, and vaults back with arc_h.
     g.teleport(p, .{ .x = 6500, .y = 7000 });
     g.teleport(foe, foe_spot);
     g.command(p, .{ .cast = .{ .slot = 2, .at = foe_spot } });
@@ -617,7 +601,6 @@ test "quinn Harrier mark+burst, Q blind+mark, W reveal, E vault+knockback, and R
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
     try std.testing.expect(c.posOf(g, p).dist(c.posOf(g, foe)) > 350.0);
 
-    // R channels 2.0s to mount Valor (+MS), then recast triggers Skystrike AoE damage and sky_drop arrows.
     const base_ms = g.w.get(p, .stats).?.ms;
     g.command(p, .{ .cast = .{ .slot = 3, .at = spot } });
     c.runSim(g, 1.0);

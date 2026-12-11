@@ -70,6 +70,7 @@
     .skills = .{
         // Q: Siphoning Strike — golden ring prime on cast, overhead cleave + black smoke & sharp blue-violet burst on impact
         .{
+            .shape = .cone,
             .cast = .{
                 .{ .what = .sprite, .pt = .weapon_tip, .r = 0.56, .dur = 0.22, .tex = "siphon_rune", .pal = .gold, .col2 = .c, .k = 1.20, .a = 0.90, .toon = true },
                 .{ .what = .halo, .pt = .weapon_tip, .r = 0.48, .dur = 0.20, .pal = .gold, .k = 1.15 },
@@ -88,6 +89,7 @@
         },
         // W: Wither — sharp 4-point dark-core star over head on cast, dark violet star + shackle ground mark at target
         .{
+            .shape = .single,
             .cast = .{
                 .{ .what = .sprite, .pt = .head, .up = 0.15, .r = 0.82, .dur = 0.22, .tex = "soul_hit", .col = .a, .col2 = .c, .k = 1.22, .a = 0.92, .toon = true },
                 .{ .what = .flash, .pt = .head, .up = 0.15, .r = 0.26, .dur = 0.18, .col = .d, .add = 0, .k = 0.35, .a = 0.90 },
@@ -104,6 +106,7 @@
         },
         // E: Spirit Fire — slender blue-violet vertical beams + fiery orange outer ring & translucent Shuriman sigil zone
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .halo, .pt = .chest, .r = 0.72, .dur = 0.22, .pal = .storm, .k = 1.15 },
                 .{ .what = .emit, .pk = .spark, .pt = .ground, .count = 10, .speed = .{ 2.0, 4.0 }, .jitter = 0.40, .s0 = 0.12, .s1 = 0.04, .pal = .storm, .col2 = .a, .k = 1.15, .a = 0.82 },
@@ -124,6 +127,7 @@
         },
         // R: Fury of the Sands — slender magenta sky beam, translucent violet vortex, ascended 1.35x shadow-armored aura
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 0.30, .h = 14.0, .dur = 0.36, .tex = "spirit_pillar", .pal = .magenta, .col2 = .a, .k = 1.25, .a = 0.88, .toon = true, .ramp = .strike },
                 .{ .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 0.11, .h = 14.0, .dur = 0.30, .tex = "spirit_pillar", .col = .c, .k = 1.40, .a = 0.90, .toon = true, .ramp = .strike },

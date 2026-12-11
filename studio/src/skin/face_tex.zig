@@ -1,5 +1,3 @@
-//! Procedural high-resolution Stylized Anime Face SDF Shadow Map (256x256 R8)
-//! and Multi-Layer Golden-Amber Anime Eye Atlas (512x512 RGBA8, linear RGB!).
 const std = @import("std");
 
 pub const SDF_SIZE: u32 = 256;
@@ -22,7 +20,6 @@ fn srgbToLin(c: [3]f32) [3]f32 {
     };
 }
 
-/// Generates a Genshin-style anime Face Shadow Threshold Map (256x256 R8).
 pub fn generateFaceSdf(gpa: std.mem.Allocator) ![]u8 {
     const buf = try gpa.alloc(u8, SDF_SIZE * SDF_SIZE);
     for (0..SDF_SIZE) |y| {
@@ -45,22 +42,19 @@ pub fn generateFaceSdf(gpa: std.mem.Allocator) ![]u8 {
     return buf;
 }
 
-/// Generates a rich 512x512 RGBA8 Yoimiya-inspired Genshin Anime Iris Texture in LINEAR space
-/// (so toon.frag's toSrgb() produces crisp, jewel-like fiery gold-amber-crimson eyes, never washed out!).
 pub fn generateEyeAtlas(gpa: std.mem.Allocator) ![]u8 {
     const buf = try gpa.alloc(u8, EYE_SIZE * EYE_SIZE * 4);
-    // Author colors in perceptual sRGB, then convert to linear for UNORM texture + toSrgb() pipeline!
-    const col_top = srgbToLin(.{ 0.32, 0.10, 0.08 });    // deep rich mahogany-crimson upper iris
-    const col_mid = srgbToLin(.{ 0.86, 0.36, 0.10 });    // vibrant fiery vermilion-amber
-    const col_bot = srgbToLin(.{ 0.99, 0.82, 0.24 });    // sunlit golden lower crescent
-    const col_rim = srgbToLin(.{ 0.15, 0.05, 0.04 });    // crisp dark warm espresso limbal ring
-    const col_pupil = srgbToLin(.{ 0.18, 0.05, 0.04 });  // deep garnet pupil
-    const col_sclera = srgbToLin(.{ 0.96, 0.95, 0.98 }); // clean sclera edge outside iris circle
-    const col_halo = srgbToLin(.{ 0.98, 0.62, 0.16 });   // golden inner petal glow
+    const col_top = srgbToLin(.{ 0.32, 0.10, 0.08 });
+    const col_mid = srgbToLin(.{ 0.86, 0.36, 0.10 });
+    const col_bot = srgbToLin(.{ 0.99, 0.82, 0.24 });
+    const col_rim = srgbToLin(.{ 0.15, 0.05, 0.04 });
+    const col_pupil = srgbToLin(.{ 0.18, 0.05, 0.04 });
+    const col_sclera = srgbToLin(.{ 0.96, 0.95, 0.98 });
+    const col_halo = srgbToLin(.{ 0.98, 0.62, 0.16 });
 
     for (0..EYE_SIZE) |py| {
         const v = (@as(f32, @floatFromInt(py)) + 0.5) / @as(f32, EYE_SIZE);
-        const ny = (v - 0.5) * 2.0; // -1 top, +1 bottom
+        const ny = (v - 0.5) * 2.0;
         for (0..EYE_SIZE) |px| {
             const u = (@as(f32, @floatFromInt(px)) + 0.5) / @as(f32, EYE_SIZE);
             const nx = (u - 0.5) * 2.0;
@@ -76,7 +70,6 @@ pub fn generateEyeAtlas(gpa: std.mem.Allocator) ![]u8 {
                 col[c] = top_mid * (1.0 - t2) + col_bot[c] * t2;
             }
 
-            // Signature Genshin radial jewel facets & lower golden crescent glow
             const spoke = 0.5 + 0.5 * @sin(ang * 20.0 + 0.5 * @sin(ang * 5.0));
             const petal = @exp(-std.math.pow(f32, (r - 0.58) / 0.14, 2.0));
             const lower_crescent = smoothstep(0.10, 0.72, ny) * smoothstep(0.86, 0.48, r) * smoothstep(0.24, 0.45, r);
@@ -85,7 +78,6 @@ pub fn generateEyeAtlas(gpa: std.mem.Allocator) ![]u8 {
                 col[c] = col[c] * (1.0 - lower_crescent * 0.55) + col_bot[c] * 1.15 * (lower_crescent * 0.55);
             }
 
-            // Crisp dark central pupil (slightly vertically elongated like anime pupils!)
             const r_pup = @sqrt((nx / 0.28) * (nx / 0.28) + (ny / 0.34) * (ny / 0.34));
             const pupil_m = 1.0 - smoothstep(0.82, 1.05, r_pup);
             const halo_m = @exp(-std.math.pow(f32, (r_pup - 1.18) / 0.28, 2.0));
@@ -94,20 +86,16 @@ pub fn generateEyeAtlas(gpa: std.mem.Allocator) ![]u8 {
                 col[c] = col[c] * (1.0 - pupil_m) + col_pupil[c] * pupil_m;
             }
 
-            // Bold dark limbal outer border (makes Genshin eyes read cleanly even from far MOBA camera!)
             const rim_m = smoothstep(0.75, 0.89, r);
             for (0..3) |c| col[c] = col[c] * (1.0 - rim_m) + col_rim[c] * rim_m;
 
-            // Upper eyelid cool-violet shadow across top 38% of iris
             const lid_sh = 1.0 - smoothstep(-0.65, -0.05, ny);
             const sh_tint = [3]f32{ 0.38, 0.30, 0.42 };
             for (0..3) |c| col[c] *= (1.0 - (1.0 - sh_tint[c]) * lid_sh * 0.80);
 
-            // Soft blend to sclera right at very outer border (r > 0.94) so disc edge is silky anti-aliased
             const edge_out = smoothstep(0.92, 0.99, r);
             for (0..3) |c| col[c] = col[c] * (1.0 - edge_out) + col_sclera[c] * edge_out;
 
-            // Crisp anime specular catchlights (main bright oval upper-left + tiny jewel dot lower-right!)
             const d_hl1 = @sqrt(std.math.pow(f32, (nx + 0.36) / 0.21, 2.0) + std.math.pow(f32, (ny + 0.30) / 0.17, 2.0));
             const hl1 = 1.0 - smoothstep(0.74, 1.02, d_hl1);
             const d_hl2 = @sqrt(std.math.pow(f32, (nx - 0.34) / 0.10, 2.0) + std.math.pow(f32, (ny - 0.32) / 0.10, 2.0));

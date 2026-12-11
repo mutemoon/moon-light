@@ -71,6 +71,7 @@
     .skills = .{
         // Q: Flair — ranged blazing pistol shot (variant 0) or close-range wide scimitar cleave (variant 1)
         .{
+            .shape = .line, .variant_shapes = .{ .{ .variant = 1, .shape = .cone } },
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.44, .dur = 0.22, .pal = .ember, .k = 1.15, .a = 0.72 },
                 .{ .what = .sprite, .pt = .grip, .r = 0.36, .dur = 0.22, .tex = "flair_shot", .pal = .flame, .pal2 = .crimson, .k = 1.10, .a = 0.65, .toon = true },
@@ -87,7 +88,7 @@
                 .{ .when_variant = 1, .what = .sprite, .pt = .grip, .fwd = 0.35, .r = 0.85, .dur = 0.16, .tex = "flair_shot", .pal = .ember, .pal2 = .amber, .k = 1.26, .a = 0.86, .toon = true },
                 .{ .when_variant = 1, .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 3.30, .h = 0.48, .half = 0.85, .dur = 0.25, .tex = "flair_slash", .ink = true, .toon = true, .pal = .amber, .pal2 = .flame, .k = 1.22, .a = 0.92, .ramp = .strike },
                 .{ .when_variant = 1, .what = .shell, .at = 0.01, .shell_kind = .blade, .pt = .chest, .r = 3.00, .h = 0.72, .half = 0.82, .dur = 0.28, .tex = "flair_slash", .ink = true, .dark_core = true, .col = .d, .pal2 = .amber, .k = 1.05, .a = 0.78 },
-                .{ .when_variant = 1, .what = .stamp, .r = 3.20, .fwd = 0.20, .dur = 0.32, .tex = "flair_slash", .pal = .amber, .col2 = .d, .k = 1.06, .a = 0.56, .add = 0, .toon = true, .ramp = .mark },
+                .{ .when_variant = 1, .what = .stamp, .r = 3.20, .fwd = 0.20, .rot_rel = -1.5708, .dur = 0.32, .tex = "flair_slash", .pal = .amber, .col2 = .d, .k = 1.06, .a = 0.56, .add = 0, .toon = true, .ramp = .mark },
                 .{ .when_variant = 1, .what = .arc, .r = 3.30, .half = 0.85, .dur = 0.24, .pal = .flame, .pal2 = .amber, .k = 1.18, .a = 0.86, .height = 0.08 },
                 .{ .when_variant = 1, .what = .emit, .at = 0.02, .pk = .spark, .pt = .chest, .fwd = 1.2, .count = 10, .jitter = 0.55, .speed = .{ 4.5, 8.5 }, .stretch = 0.05, .s0 = 0.12, .tex = "flair_shot", .pal = .ember, .pal2 = .amber, .k = 1.20, .a = 0.86 },
             },
@@ -99,6 +100,7 @@
         },
         // W: Blade Whirl — twin 360° spinning scimitar whirlwind (2 hits: 0.0s & 0.75s)
         .{
+            .shape = .spin,
             .cast = .{},
             .release = .{},
             .area = .{
@@ -115,6 +117,7 @@
         },
         // E: Wild Rush — rapid gold-crimson dash slash & smoky trail
         .{
+            .shape = .rect,
             .cast = .{},
             .release = .{},
             .area = .{
@@ -132,6 +135,7 @@
         },
         // R: Inferno Trigger — relentless 360° crimson-gold bullet tempest + 6.0m cyan range ring
         .{
+            .shape = .spin,
             .cast = .{},
             .release = .{},
             .area = .{

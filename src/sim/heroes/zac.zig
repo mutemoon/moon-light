@@ -1,11 +1,9 @@
-//! Zac (扎克) — magic/melee vanguard tank kit. Spec: docs/wiki/zac.md.
 const c = @import("common.zig");
 const std = c.std;
 const Vec2 = c.Vec2;
 const Game = c.Game;
 const Entity = c.Entity;
 
-// DynState float slots
 const f_q_timer: usize = 0;
 const f_e_charge_t: usize = 1;
 const f_e_knockup: usize = 2;
@@ -15,10 +13,9 @@ const f_r_bounce_acc: usize = 5;
 const f_revive_t: usize = 6;
 const f_chunk_seq: usize = 7;
 
-// DynState u8 slots
-const u_q_stage: usize = 0; // 0 = idle, 1 = Q1 bolt in flight, 2 = Q2 slam armed
+const u_q_stage: usize = 0;
 const u_q_rank: usize = 1;
-const u_e_state: usize = 2; // 0 = idle, 1 = charging, 2 = leaping
+const u_e_state: usize = 2;
 const u_r_bounces: usize = 3;
 const u_r_rank: usize = 4;
 const u_revive_active: usize = 5;
@@ -32,7 +29,7 @@ const r_total_dur: f32 = 2.50;
 const passive_cd: f32 = 300.0;
 
 pub const def: c.data.HeroDef = .{
-    .name = "Zac",
+    .name = "扎克",
     .title = "扎克",
     .role = "坦克 / 战士",
     .lore = "祖安生化炼金实验诞生的魔像，可分裂重组、以弹弓般的躯体突袭战场。",
@@ -178,7 +175,6 @@ fn triggerCellDivision(g: *Game, e: Entity, h: *c.comp.Hero) bool {
     d.f[f_revive_t] = revive_dur;
     d.perm_f = passive_cd;
 
-    // Reset active cast/movement states
     d.u[u_q_stage] = 0;
     d.u[u_e_state] = 0;
     d.u[u_r_bounces] = 0;
@@ -440,7 +436,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.slot) {
         0 => {
-            // Q: Stretching Strikes — pay 8% current HP, launch elastic arm
             payHealthCost(ctx.g, ctx.e, 0.08);
             const q_dmg = 60.0 + 30.0 * @as(f32, @floatFromInt(rk)) + 0.30 * ctx.stats.ap;
             const proj = c.fireBolt(ctx.g, ctx.e, ctx.cursor, ctx.spell.def, q_dmg, 1800.0, 800.0, 55.0, false);
@@ -451,7 +446,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             d.pt[0] = my_pos;
         },
         1 => {
-            // W: Unstable Matter — pay 4% current HP, AoE base + 4-8% target max HP magic damage
             payHealthCost(ctx.g, ctx.e, 0.04);
             const base_w = 40.0 + 10.0 * @as(f32, @floatFromInt(rk));
             const pct_w = 0.04 + 0.01 * @as(f32, @floatFromInt(rk));
@@ -474,7 +468,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             ctx.g.emit(.{ .area = .{ .p = my_pos, .dir = face, .radius = 350.0, .a = ctx.spell.def, .src = ctx.e } });
         },
         2 => {
-            // E: Elastic Slingshot — pay 4% current HP, plant twin fists & pull back, then leap across walls
             payHealthCost(ctx.g, ctx.e, 0.04);
             d.u[u_e_state] = 1;
             d.f[f_e_charge_t] = 0;
@@ -495,7 +488,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             c.startChannel(ctx.h, 2, e_charge_dur, ctx.cursor, .none, false);
         },
         3 => {
-            // R: Let's Bounce! — unstoppable 4 bounces over 2.5s
             d.u[u_r_rank] = @max(1, ctx.spell.rank);
             d.f[f_r_timer] = r_total_dur;
             d.f[f_r_bounce_acc] = 0;
@@ -512,7 +504,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const d = c.dyn(h);
 
-    // Track collected vs naturally expired goo chunks for exact 1s W cooldown refund
     var cur_total: u8 = 0;
     var cur_unexpired: u8 = 0;
     for (g.fields.list) |f| {
@@ -527,7 +518,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     }
     d.u[u_prev_chunks] = cur_unexpired;
 
-    // Passive: Cell Division active revive handling
     if (d.u[u_revive_active] == 1) {
         d.f[f_revive_t] -= c.dt;
         const pos = g.w.get(e, .pos) orelse return;
@@ -560,7 +550,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         d.perm_f = @max(0.0, d.perm_f - c.dt);
     }
 
-    // Q1 bolt tracking & Q2 empowered slam window
     if (d.u[u_q_stage] == 1) {
         d.f[f_q_timer] -= c.dt;
         if (!d.ent[1].isNone()) {
@@ -609,10 +598,8 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // E charge & leap landing
     if (d.u[u_e_state] == 1) {
         if (!d.channel.active) {
-            // Interrupted by CC
             d.u[u_e_state] = 0;
             d.f[f_e_charge_t] = 0;
             g.fields.clearSlot(g, e, 2);
@@ -632,7 +619,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // R multi-bounce loop
     if (d.f[f_r_timer] > 0) {
         d.f[f_r_timer] -= c.dt;
         d.f[f_r_bounce_acc] += c.dt;
@@ -690,7 +676,6 @@ test "zac P/Q/W/E/R mechanics" {
     php.hp = php.max;
     g.w.get(foe, .health).?.hp = g.w.get(foe, .health).?.max;
 
-    // Static creep dummy without .mover
     const dummy = g.w.spawnWith(.{
         .pos = c.comp.Position{ .p = .{ .x = 6560, .y = 7000 }, .prev = .{ .x = 6560, .y = 7000 } },
         .unit = c.comp.Unit{ .kind = .melee, .team = 1, .radius = 40 },
@@ -700,7 +685,6 @@ test "zac P/Q/W/E/R mechanics" {
     g.teleport(foe, .{ .x = 6900, .y = 7000 });
     g.tick();
 
-    // Test W: 4% current HP cost + base & % max HP magic damage + chunk drop + 1s CD refund on pickup
     const dhp = g.w.get(dummy, .health).?;
     const d_before_w = dhp.hp;
     const hp_before_w = php.hp;
@@ -709,7 +693,6 @@ test "zac P/Q/W/E/R mechanics" {
     try std.testing.expect(php.hp < hp_before_w);
     try std.testing.expect(dhp.hp < d_before_w - 250.0);
 
-    // Move Zac onto dropped chunk and verify slot 1 & W cooldown decreases by >= 1s
     var chunk_p: ?Vec2 = null;
     for (g.fields.list) |f| {
         if (f.kind == .pickup and f.owner.eql(p) and f.tag == chunk_tag and f.slot == 1) {
@@ -723,7 +706,6 @@ test "zac P/Q/W/E/R mechanics" {
     c.runSim(g, 0.15);
     try std.testing.expect(h.cd[1] < cd_before_pick - 0.9);
 
-    // Test Q: 8% current HP cost, bolt hit + tether + pull + empowered Q2 slam
     g.teleport(p, .{ .x = 6400, .y = 7000 });
     g.teleport(foe, .{ .x = 6400, .y = 7380 });
     g.tick();
@@ -743,7 +725,6 @@ test "zac P/Q/W/E/R mechanics" {
     g.command(p, .stop);
     try std.testing.expect(!c.kits.empoweredAttack(g, p));
 
-    // Test E: charge (static twin-fist tether) then parabolic arc leap with telegraph_ring & knockup foe
     g.teleport(p, .{ .x = 6000, .y = 7000 });
     g.teleport(foe, .{ .x = 6800, .y = 7000 });
     g.tick();
@@ -767,7 +748,6 @@ test "zac P/Q/W/E/R mechanics" {
     try std.testing.expect(foe_hp.hp < foe_before_e);
     try std.testing.expect(c.posOf(g, p).dist(c.posOf(g, foe)) < 350.0);
 
-    // Test R: multi-bounce damage + knockup/slow + unstoppable
     g.teleport(foe, .{ .x = 6850, .y = 7000 });
     g.teleport(p, .{ .x = 6800, .y = 7000 });
     g.tick();
@@ -778,7 +758,6 @@ test "zac P/Q/W/E/R mechanics" {
     c.runSim(g, 2.4);
     try std.testing.expect(foe_hp.hp < foe_before_r - 200.0);
 
-    // Test Passive: fatal damage triggers Cell Division (4 bloblets) and revives Zac after 4s
     g.teleport(p, .{ .x = 6400, .y = 7000 });
     g.tick();
     g.hit(.{ .src = foe, .dst = p, .amount = php.max * 5.0, .dtype = .true_damage });

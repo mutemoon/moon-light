@@ -1,4 +1,3 @@
-//! Clean-room implementation of LeBlanc (the Deceiver) for moon-moba-zig.
 const c = @import("common.zig");
 const data = c.data;
 const comp = c.comp;
@@ -34,13 +33,13 @@ const root_area_radius: f32 = 115.0;
 const sigil_area_radius: f32 = 120.0;
 
 pub const def: data.HeroDef = .{
-    .name = "LeBlanc",
-    .title = "the Deceiver",
-    .role = "Assassin",
-    .lore = "An illusionist of the Black Rose who shatters foes with mirrored spells and sudden distortions.",
+    .name = "乐芙兰",
+    .title = "诡术妖姬",
+    .role = "刺客",
+    .lore = "黑色玫瑰的幻术大师，以镜像法术与突如其来的诡谲位移粉碎敌人。",
     .passive = .{
-        "Mirror Image",
-        "Below 40% health, LeBlanc turns invisible for 1s and spawns a decoy clone for 8s (60s cooldown).",
+        "镜像",
+        "生命值跌破40%时，乐芙兰会隐形1秒并召唤一个持续8秒的分身（冷却60秒）。",
     },
     .base = .{
         .hp = 598,
@@ -65,14 +64,14 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.015,
     },
     .projectile_speed = 1700,
-    .visual_base = .pyre,
+    .visual_base = .aatrox,
     .resource = .mana,
     .skill_order = .{ 1, 0, 2 },
     .build = &.{ .dorans_ring, .sorc_shoes, .rabadons, .void_staff, .zhonyas, .liandrys },
     .abilities = .{
         .{
-            .name = "Sigil of Malice",
-            .desc = "Launches a magic orb dealing magic damage and marking the target for 3.5s. LeBlanc's next ability hit detonates the mark for extra magic damage.",
+            .name = "恶意魔印",
+            .desc = "发射一颗法球造成魔法伤害并标记目标3.5秒。乐芙兰的下一次技能命中会引爆印记造成额外魔法伤害。",
             .kind = .special,
             .style = .bolt_magic,
             .cd = 6.0,
@@ -87,8 +86,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Distortion",
-            .desc = "Dashes to a target location, dealing AoE magic damage and leaving a return pad for 4s that can be recast to blink back.",
+            .name = "魔影迷踪",
+            .desc = "向目标位置突进，对范围内的敌人造成魔法伤害并留下一个持续4秒的返回印记，可再次施放闪回原地。",
             .kind = .special,
             .style = .dash_strike,
             .cd = 15.0,
@@ -105,8 +104,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Ethereal Chains",
-            .desc = "Flings a chain bolt that deals initial magic damage and tethers the target for 1.5s, rooting for 1.5s and dealing bonus magic damage if unbroken.",
+            .name = "幻影锁链",
+            .desc = "射出一条链条造成基础魔法伤害并禁锢目标1.5秒，若未被挣脱则会在1.5秒后造成禁锢与额外魔法伤害。",
             .kind = .special,
             .style = .ult_control,
             .cd = 14.0,
@@ -123,8 +122,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Mimic",
-            .desc = "Casts an empowered Mimic version of LeBlanc's most recently cast basic ability (RQ, RW, or RE), scaling with R rank.",
+            .name = "故技重施",
+            .desc = "施放乐芙兰最近使用过的一项基础技能（Q、W或E）的强化模仿版，随R等级成长。",
             .kind = .special,
             .style = .ult_burst,
             .cd = 45.0,
@@ -142,29 +141,6 @@ pub const def: data.HeroDef = .{
         },
     },
 };
-
-// DynState mapping:
-// dyn.u[0]: last basic ability cast (1 = Q, 2 = W, 3 = E)
-// dyn.u[1]: W/RW pending landing type (0 = none, 1 = W, 2 = RW)
-// dyn.u[2]: active E tether field index + 1 (0 = none)
-// dyn.u[3]: active RE tether field index + 1 (0 = none)
-// dyn.u[4]: active Sigil mark variant (0 = Q, 1 = RQ)
-// dyn.f[0]: Mirror Image passive cooldown
-// dyn.f[1]: Mirror Image invisibility remaining time
-// dyn.f[2]: stored Q mark detonation damage
-// dyn.f[3]: stored RQ mark detonation damage
-// dyn.f[4]: active Sigil mark remaining time
-// dyn.f[5]: active Sigil mark detonation damage
-// dyn.f[6]: pending W/RW landing AoE damage
-// dyn.f[7]: last observed E tether remaining time
-// dyn.f[8]: last observed RE tether remaining time
-// dyn.f[9]: W2 return pad remaining time
-// dyn.f[10]: RW2 return pad remaining time
-// dyn.ent[0]: active Sigil mark target
-// dyn.ent[1]: active E tether target
-// dyn.ent[2]: active RE tether target
-// dyn.pt[0]: W2 return pad position
-// dyn.pt[1]: RW2 return pad position
 
 fn setMarkBuff(g: *Game, src: Entity, dst: Entity, val: f32, dur: f32) void {
     const bf = g.w.get(dst, .buffs) orelse return;
@@ -578,7 +554,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
         }
     }
 
-    // W/RW landing hit or tether completion damage detonates Sigil mark.
     detonateSigil(g, src, dst, h);
 }
 
@@ -706,7 +681,6 @@ test "leblanc Q mark detonates on W and W2 blinks back to pad" {
     g.tick();
 
     const hp0 = g.w.get(enemy, .health).?.hp;
-    // Cast Q -> wait for orb to hit and apply mark.
     g.command(p, .{ .cast = .{ .slot = 0, .at = enemy_pos } });
     c.runSim(g, 0.7);
     const hp_after_q = g.w.get(enemy, .health).?.hp;
@@ -714,7 +688,6 @@ test "leblanc Q mark detonates on W and W2 blinks back to pad" {
     try c.std.testing.expect(g.w.get(p, .hero).?.kit.dyn.f[4] > 0);
     try c.std.testing.expect(g.w.get(enemy, .buffs).?.has(.stats));
 
-    // Cast W -> dashes, hits enemy on landing and detonates Q mark, leaves return pad at start_pos.
     g.command(p, .{ .cast = .{ .slot = 1, .at = enemy_pos } });
     c.runSim(g, 0.5);
     const hp_after_qw = g.w.get(enemy, .health).?.hp;
@@ -723,7 +696,6 @@ test "leblanc Q mark detonates on W and W2 blinks back to pad" {
     try c.std.testing.expect(!g.w.get(enemy, .buffs).?.has(.stats));
     try c.std.testing.expect(c.posOf(g, p).dist(start_pos) > 100.0);
 
-    // Cast W2 -> blinks back to start_pos and clears the return pad field.
     g.command(p, .{ .cast = .{ .slot = 1, .at = enemy_pos } });
     g.tick();
     try c.std.testing.expect(c.posOf(g, p).dist(start_pos) < 30.0);
@@ -750,14 +722,12 @@ test "leblanc E tethers and roots after 1.5s without pulling, R mimics last abil
     try c.std.testing.expect(hp_after_e1 < hp0);
     try c.std.testing.expectEqual(@as(u8, 3), g.w.get(p, .hero).?.kit.dyn.u[0]);
 
-    // Wait for tether completion -> bonus damage + root (must not pull target).
     c.runSim(g, 1.5);
     const hp_after_e2 = g.w.get(enemy, .health).?.hp;
     try c.std.testing.expect(hp_after_e2 < hp_after_e1);
     try c.std.testing.expect(g.w.get(enemy, .buffs).?.has(.root));
     try c.std.testing.expect(c.posOf(g, enemy).dist(enemy_pos) < 5.0);
 
-    // Cast R (Mimic RE since last cast was E).
     g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, enemy) } });
     c.runSim(g, 0.6);
     try c.std.testing.expect(g.w.get(enemy, .health).?.hp < hp_after_e2);
@@ -798,7 +768,6 @@ test "leblanc R mimics Q with windup and W with RW2 blink back" {
     g.teleport(enemy, enemy_pos);
     g.tick();
 
-    // Cast Q, then immediately cast R (RQ) -> 0.25s windup + orb impact applies RQ mark.
     g.command(p, .{ .cast = .{ .slot = 0, .at = enemy_pos } });
     c.runSim(g, 0.7);
     const hp_after_q = g.w.get(enemy, .health).?.hp;
@@ -808,7 +777,6 @@ test "leblanc R mimics Q with windup and W with RW2 blink back" {
     try c.std.testing.expect(hp_after_rq < hp_after_q);
     try c.std.testing.expectEqual(@as(u8, 1), g.w.get(p, .hero).?.kit.dyn.u[4]);
 
-    // Reset R cooldown, cast W, then R (RW) and RW2 blink back.
     const hp_hero = g.w.get(p, .hero).?;
     hp_hero.cd[3] = 0;
     hp_hero.cd[1] = 0;

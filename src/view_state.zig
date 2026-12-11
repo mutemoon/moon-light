@@ -1,4 +1,3 @@
-//! Lightweight visual constants and helpers shared across 3D, VFX, animation and UI without pulling in world scenery.
 const math = @import("math");
 const style = @import("style.zig");
 const data = @import("sim/data.zig");
@@ -7,7 +6,6 @@ const terrain = @import("sim/terrain.zig");
 pub const ally = style.team[0];
 pub const enemy = style.team[1];
 pub var side: u8 = 0;
-/// Watching a replay with both sides' units shown, whatever the followed team can see.
 pub var reveal: bool = false;
 pub var flat_ground: bool = false;
 pub var thinned: [256]f32 = @splat(0);

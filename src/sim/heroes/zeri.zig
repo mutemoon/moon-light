@@ -37,13 +37,13 @@ const w_bolt_probe_step: f32 = 20.0;
 const e_vault_probe_max: f32 = 1200.0;
 
 pub const def: data.HeroDef = .{
-    .name = "Zeri",
-    .title = "The Spark of Zaun",
-    .role = "Marksman",
-    .lore = "A headstrong, spirited young woman from Zaun's working-class tiers who channels her volatile electric magic through a custom-built rifle.",
+    .name = "泽丽",
+    .title = "祖安花火",
+    .role = "射手",
+    .lore = "一个来自祖安底层、性格倔强的活力少女，通过定制步枪引导她那不稳定的雷电魔法。",
     .passive = .{
-        "Living Battery",
-        "Moving and casting abilities build charge. At max charge, Zeri's next basic attack deals bonus magic damage and target max-HP damage while slowing. Gaining a shield grants bonus Movement Speed.",
+        "电能共振",
+        "移动和施放技能会积累充能。满充能时，泽丽的下次普攻造成额外魔法伤害和目标最大生命值伤害并减速。获得护盾时可获得额外移速。",
     },
     .base = .{
         .hp = 600,
@@ -70,8 +70,8 @@ pub const def: data.HeroDef = .{
     .projectile_speed = 1800,
     .abilities = .{
         .{
-            .name = "Burst Fire",
-            .desc = "Fires a burst of 7 physical rounds forward; cooldown scales with Attack Speed, and excess Attack Speed above 1.50 converts into bonus Attack Damage.",
+            .name = "电能迸射",
+            .desc = "向前发射7发物理子弹；冷却随攻速缩减，超过1.50的溢出攻速会转化为额外攻击力。",
             .kind = .special,
             .style = .bolt_phys,
             .cd = 1.2,
@@ -87,8 +87,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Ultrashock Laser",
-            .desc = "Fires an electric pulse that slows and damages the first enemy hit; hitting terrain expands it into a long-range wide laser.",
+            .name = "超激电磁炮",
+            .desc = "发射一束电流，对首个命中的敌人造成减速与伤害；若命中地形则会扩散为超远距离的广域激光。",
             .kind = .special,
             .style = .bolt_magic,
             .cd = 12,
@@ -109,8 +109,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.15,
         },
         .{
-            .name = "Spark Surge",
-            .desc = "Dashes forward and vaults across thin terrain, empowering Burst Fire with piercing lightning for 5s. Attacks and Burst Fire reduce Spark Surge's cooldown.",
+            .name = "火花冲刺",
+            .desc = "向前突进并翻越薄墙，强化电能迸射5秒使其附带穿透闪电。攻击和电能迸射可缩短火花冲刺的冷却。",
             .kind = .special,
             .style = .dash_strike,
             .cd = 22,
@@ -122,8 +122,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Lightning Crash",
-            .desc = "Discharges a nova of electricity, gaining Overcharge stacks on champion hit that grant stacking Movement Speed, Attack Speed, and chain lightning on attacks.",
+            .name = "雷霆万钧",
+            .desc = "释放电流新星，击中英雄时获得超载层数，提供叠加移速、攻速以及普攻附带连锁闪电。",
             .kind = .special,
             .style = .ult_burst,
             .cd = 80,
@@ -577,7 +577,6 @@ test "zeri living battery, Q excess AS->AD, W wall laser, E vault, and R overcha
     const hp_comp = g.w.get(enemy, .health).?;
     const init_hp = hp_comp.hp;
 
-    // 1. Living Battery charge & shield MS
     g.command(g.player, .{ .move = .{ .x = 6600, .y = 7000 } });
     c.runSim(g, 1.0);
     const h = g.w.get(g.player, .hero).?;
@@ -590,7 +589,6 @@ test "zeri living battery, Q excess AS->AD, W wall laser, E vault, and R overcha
     const ms_shielded = g.w.get(g.player, .stats).?.ms;
     try c.std.testing.expect(ms_shielded > ms_base);
 
-    // Force full charge and basic attack
     c.dyn(h).f[f_charge] = 100.0;
     try c.std.testing.expect(empoweredAttack(g, g.player, h));
     g.teleport(enemy, .{ .x = 6850, .y = 7000 });
@@ -599,13 +597,11 @@ test "zeri living battery, Q excess AS->AD, W wall laser, E vault, and R overcha
     try c.std.testing.expect(hp_comp.hp < init_hp);
     try c.std.testing.expect(c.dynConst(h).f[f_charge] < 100.0);
 
-    // 2. Q Burst Fire + excess AS->AD
     const pre_q_hp = hp_comp.hp;
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = c.posOf(g, enemy) } });
     c.runSim(g, 0.6);
     try c.std.testing.expect(hp_comp.hp < pre_q_hp);
 
-    // 3. R Overcharge + chain lightning + arc_bolt VFX
     const pre_r_hp = hp_comp.hp;
     g.teleport(enemy, .{ .x = c.posOf(g, g.player).x + 300, .y = c.posOf(g, g.player).y });
     g.tick();
@@ -621,7 +617,6 @@ test "zeri living battery, Q excess AS->AD, W wall laser, E vault, and R overcha
     };
     try c.std.testing.expect(saw_r_arc);
 
-    // 4. E Spark Surge empowers Q (piercing variant) & shaves CD on attack
     g.command(g.player, .{ .cast = .{ .slot = 2, .at = c.posOf(g, enemy) } });
     c.runSim(g, 0.4);
     try c.std.testing.expect(c.dynConst(h).f[f_e_emp] > 0);
@@ -637,7 +632,6 @@ test "zeri living battery, Q excess AS->AD, W wall laser, E vault, and R overcha
     };
     try c.std.testing.expect(saw_q_var);
 
-    // 5. W Wall Laser: 0.42s windup -> bolt hits wall -> 0.70s telegraph_rect + telegraph_laser -> delayed beam hit
     var wall_cast_from: ?Vec2 = null;
     var wall_aim: ?Vec2 = null;
     var wy: f32 = 4000;
@@ -664,7 +658,6 @@ test "zeri living battery, Q excess AS->AD, W wall laser, E vault, and R overcha
     const pre_w_hp = hp_comp.hp;
     g.command(g.player, .{ .cast = .{ .slot = 1, .at = wall_aim.? } });
     c.runSim(g, 0.75);
-    // During wall charge telegraph, enemy on far side is not hit yet, and both telegraphs are active
     try c.std.testing.expectEqual(pre_w_hp, hp_comp.hp);
     var saw_rect = false;
     var saw_laser = false;
@@ -677,7 +670,6 @@ test "zeri living battery, Q excess AS->AD, W wall laser, E vault, and R overcha
     c.runSim(g, 0.80);
     try c.std.testing.expect(hp_comp.hp < pre_w_hp);
 
-    // 6. E wall vault lifts Zeri over terrain with arc_h > 1.5 and wall_contour
     h.cd[2] = 0;
     h.mp = 500;
     h.cast_lock = 0;

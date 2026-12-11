@@ -1,6 +1,6 @@
-# 强化学习环境（缺 vs 砺 SOLO）
+# 强化学习环境（月光 SOLO）
 
-只保留零脚本机器人、零行为模仿、零先验干预的 **缺（`shard`）vs 砺（`grit`）SOLO 纯稀疏胜负自博弈**。一批对局由原生线程池并行推进，Python 零拷贝读写 numpy 缓冲；策略效果直接录制 `.moonrep` 回放由人观看。
+只保留零脚本机器人、零行为模仿、零先验干预的 **1v1 SOLO 纯稀疏胜负自博弈**（默认支持 `cross9` 九名上单英雄：`aatrox`/`riven`/`fiora`/`irelia`/`camille`/`darius`/`mordekaiser`/`volibear`/`sett`）。一批对局由原生线程池并行推进，Python 零拷贝读写 numpy 缓冲；策略效果直接录制 `.moonrep` 回放由人观看。
 
 代码：`src/rl/env.zig`（批量环境）、`src/rl_capi.zig`（C ABI）、`python/moonrl/__init__.py`（`MoonEnv`）、`python/moonrl/policy_v2.py`（`PolicyV2`）、`python/train_solo.py`、`python/record_solo.py`、`python/bench_solo.py`。
 
@@ -45,7 +45,7 @@ zig build run -Doptimize=fast -- --replay replays/solo   # 亲自观看回放
 ## 观测（float32，1808）
 | 块 | 偏移 × 宽 | 内容 |
 | --- | --- | --- |
-| 自身 | 0 × 96 | 血蓝盾、等级经验金币、坐标朝向、技能冷却/就绪/等级、闪现回城复活、属性、buff、泉水草丛高地、药、16 向可走距离、缺/砺/甄技能破绽状态与 `solo_cs` |
+| 自身 | 0 × 96 | 血蓝盾、等级经验金币、坐标朝向、技能冷却/就绪/等级、闪现回城复活、属性、buff、泉水草丛高地、药、16 向可走距离、锐雯/德莱厄斯/菲奥娜技能破绽状态与 `solo_cs` |
 | 全局 | 96 × 16 | 时间、双方击杀与掉塔、兵线、下波兵倒计时、是否红方 |
 | 英雄 | 112 × 10×24 | 己方 5 席再敌方 5 席：在场、可见、自己、存活、坐标、血量、等级、英雄 one-hot、复活、经济（不可见则坐标血量为 0） |
 | 建筑 | 352 × 30×4 | 双方 11 塔 + 3 兵营 + 水晶（固定顺序）：存活、血量、可受击、正在打我 |
@@ -57,5 +57,5 @@ zig build run -Doptimize=fast -- --replay replays/solo   # 亲自观看回放
 | 项 | 定 |
 | --- | --- |
 | 模型 | `PolicyV2`：实体 Cross-Attention + GRU + 自回归指针头（约 39.7 万参数），零偏置均匀初始化 + 标准香农熵正则 |
-| 算法 | Recurrent PPO + PFSP 历史快照池；按英雄（`shard` / `grit`）分别做优势归一化 |
+| 算法 | Recurrent PPO + PFSP 历史快照池；按英雄分别做优势归一化 |
 | 记录 | `python/experiments.jsonl`（每轮一行）；曲线 `python/runs/<id>/curve.csv`；`plot.py` 画曲线；`record_solo.py` 导出 `.moonrep` 供 `zig build run` 观看 |

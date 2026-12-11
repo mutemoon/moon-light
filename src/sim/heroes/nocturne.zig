@@ -1,4 +1,3 @@
-//! Nocturne (梦魇) — melee physical assassin/fighter with Umbra Blades, Duskbringer, Shroud of Darkness, Unspeakable Horror, and Paranoia.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 
@@ -36,32 +35,6 @@ const r_dmg_by_rank = [3]f32{ 150, 275, 400 };
 const r_nearsight_dur: f32 = 6.0;
 const r_dash_speed: f32 = 2000;
 
-// DynState layout:
-// f[0] = P Umbra Blades cooldown
-// f[1] = Q Dusk Trail remaining duration
-// f[2] = W spell shield remaining duration
-// f[3] = W doubled AS buff remaining duration
-// f[4] = E tether remaining duration
-// f[5] = E tick accumulator
-// f[6] = E cached total magic damage
-// f[7] = R Paranoia darkness remaining duration
-// f[8] = R2 homing dash timeout
-// u[0] = Q rank snapshot
-// u[1] = 1 while standing on Q Dusk Trail
-// u[2] = W rank snapshot
-// u[3] = E rank snapshot
-// u[4] = R rank snapshot
-// u[5] = E ticks dealt (0..4)
-// u[6] = Q windup telegraph guard
-// u[7] = Q marked enemy breadcrumb segment count (0..5)
-// ent[0] = Q marked enemy hero
-// ent[1] = E tethered enemy
-// ent[2] = R2 dash target
-// ent[3] = Q active projectile (for unrolling Dusk Trail field)
-// pt[0] = Q trail start
-// pt[1] = Q trail end
-// pt[2] = Q marked enemy last breadcrumb pos
-
 pub const def: c.data.HeroDef = .{
     .name = "梦魇",
     .title = "永恒梦魇",
@@ -91,7 +64,7 @@ pub const def: c.data.HeroDef = .{
         .as_pct = 0.027,
     },
     .projectile_speed = 0,
-    .visual_base = .soot,
+    .visual_base = .mordekaiser,
     .resource = .mana,
     .skill_order = .{ 0, 2, 1 },
     .build = &.{ .berserkers, .stridebreaker, .eclipse, .deaths_dance, .black_cleaver, .steraks_gage },
@@ -428,7 +401,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const d = c.dyn(h);
     const pos = c.posOf(g, e);
 
-    // Emit Q windup telegraph_rect once when cast begins.
     if (h.cast.slot == 0 and h.cast.t > 0) {
         if (d.u[6] == 0) {
             d.u[6] = 1;
@@ -652,8 +624,6 @@ fn finishUltFlight(g: *Game, e: Entity, d: *c.kits.DynState) void {
     if (g.w.get(e, .buffs)) |b| b.remove(.unstoppable);
 }
 
-// ========================================================================= Tests
-
 fn prepDuel(g: *Game) struct { p: Entity, foe: Entity } {
     const p = g.player;
     const foe = g.heroes[1][0];
@@ -726,14 +696,12 @@ test "nocturne: Q duskbringer telegraphs, damages target, trails marked enemy, a
     try c.std.testing.expect(st_trail.ad >= st_base.ad + 54.0);
     try c.std.testing.expect(st_trail.ms > st_base.ms * 1.35);
 
-    // Marked enemy moving leaves persistent Dusk Trail breadcrumb segments.
     g.teleport(d.foe, .{ .x = 6720, .y = 7160 });
     g.tick();
     c.runSim(g, 0.05);
     const ph = g.w.get(d.p, .hero).?;
     try c.std.testing.expect(ph.kit.dyn.u[7] >= 1);
 
-    // Stepping off the dusk trail removes the bonus.
     g.teleport(d.p, .{ .x = 6400, .y = 8000 });
     g.tick();
     c.runSim(g, 0.05);
@@ -754,7 +722,6 @@ test "nocturne: W shroud of darkness passive AS and spell shield block doubles A
     g.tick();
     try c.std.testing.expect(g.w.get(d.p, .buffs).?.has(.spell_shield));
 
-    // Enemy CC is blocked and triggers doubled AS (+100% total from W).
     const cc_hit = c.effect.applyCc(g, d.foe, d.p, .stun, 2.0, 0);
     try c.std.testing.expect(!cc_hit);
     c.runSim(g, 0.05);
@@ -785,7 +752,6 @@ test "nocturne: E unspeakable horror deals DoT and fears unbroken target, breaks
         try c.std.testing.expect(!(fl.kind == .tether and fl.slot == 2 and fl.owner.eql(d.p)));
     }
 
-    // Wait for E cooldown and fear expiry, then test breaking tether.
     c.runSim(g, 11.5);
     g.w.get(d.p, .hero).?.mp = g.w.get(d.p, .stats).?.mp;
     g.teleport(d.foe, .{ .x = 6550, .y = 7000 });
@@ -807,14 +773,12 @@ test "nocturne: R paranoia nearsights enemies and R2 dashes to target for physic
     g.tick();
     const foe_hp0 = g.w.get(d.foe, .health).?.hp;
 
-    // R1: applies nearsight to enemy heroes and opens recast window.
     g.command(d.p, .{ .cast = .{ .slot = 3, .at = .{ .x = 7800, .y = 7000 } } });
     c.runSim(g, 0.1);
     const ph = g.w.get(d.p, .hero).?;
     try c.std.testing.expect(ph.kit.dyn.recast.active());
     try c.std.testing.expect(g.w.get(d.foe, .buffs).?.has(.nearsight));
 
-    // R2: dashes to target and deals physical damage.
     g.command(d.p, .{ .cast = .{ .slot = 3, .at = .{ .x = 7800, .y = 7000 } } });
     c.runSim(g, 1.0);
 

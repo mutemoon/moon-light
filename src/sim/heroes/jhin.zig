@@ -1,4 +1,3 @@
-//! Jhin (烬) — The Virtuoso: 4-shot ammo marksman converting AS/crit into AD, bouncing Q, W root, E traps, and R sniper curtain call.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const data = c.data;
@@ -54,7 +53,7 @@ pub const def: data.HeroDef = .{
         .mr = 1.3,
     },
     .projectile_speed = 2200,
-    .visual_base = .cord,
+    .visual_base = .camille,
     .resource = .ammo,
     .ammo_max = 4,
     .reload_time = 2.5,
@@ -438,7 +437,6 @@ fn stepCurtainShots(g: *Game, e: Entity, h: *comp.Hero) void {
             }
         }
 
-        // Sort along shot direction so the bullet stops on the first enemy hero.
         const list = cands[0..n_cand];
         var i: usize = 1;
         while (i < list.len) : (i += 1) {
@@ -496,7 +494,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Track ally/self damage credits on enemy heroes for W marking.
     for (g.heroes[1 - my_team], 0..) |fe, slot| {
         if (g.aliveUnit(fe) == null) continue;
         const hp = g.w.get(fe, .health) orelse continue;
@@ -508,7 +505,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Out-of-combat automatic reload and reload cancel on attack order.
     if (d.u[7] > 0) {
         if (d.f[11] > 0) {
             if (g.w.get(e, .order)) |ord| {
@@ -540,7 +536,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     stepQBounce(g, e, h);
     stepCurtainShots(g, e, h);
 
-    // Detect triggered E traps so they bloom into slow + 2.0s delayed magic blast.
     for (0..3) |k| {
         if (d.u[3 + k] == 0) continue;
         const tp = d.pt[1 + k];
@@ -557,7 +552,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Tick R sniper recast window and inter-shot cooldown.
     if (d.f[9] > 0) d.f[9] = @max(0.0, d.f[9] - c.dt);
     if (d.recast.active()) {
         if (g.w.get(e, .mover)) |m| c.movement.stop(m);
@@ -613,7 +607,6 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.k
     d.f[0] = g.time;
     if (d.u[7] > 0 and d.f[11] > 0) d.f[11] = 0;
 
-    // `combat.launch` decrements `u[7]` from 1 -> 0 before invoking `modifyBasicAttack`.
     if (d.u[7] != 0) return .{};
 
     const tu = g.w.get(target, .unit) orelse return .{ .force_crit = true };
@@ -832,7 +825,6 @@ test "jhin whisper stats and 4th shot crit execute" {
         g.teleport(p, spot);
         g.teleport(foe, spot.add(.{ .x = 300, .y = 0 }));
 
-        // Bonus AS from Berserkers is converted to AD and AS stays fixed.
         const ad_before = g.w.get(p, .stats).?.ad;
         g.giveGold(p, 5000, null);
         g.command(p, .{ .buy = .berserkers });
@@ -841,7 +833,6 @@ test "jhin whisper stats and 4th shot crit execute" {
         try c.std.testing.expectEqual(@as(f32, 0), st_after.as_pct);
         try c.std.testing.expect(st_after.ad > ad_before);
 
-        // 4th shot guarantees crit + missing HP execute + crit MS.
         const foe_hp = g.w.get(foe, .health).?;
         foe_hp.hp = foe_hp.max * 0.5;
         const hp_before = foe_hp.hp;
@@ -877,7 +868,6 @@ test "jhin Q W E R abilities" {
         c.runSim(g, 0.5);
         try c.std.testing.expect(foe_hp.hp < hp0);
 
-        // W emits telegraph_rect during windup and roots marked enemy hero.
         g.command(p, .{ .cast = .{ .slot = 1, .at = foe_pos } });
         c.runSim(g, 0.1);
         var has_w_tel = false;
@@ -890,14 +880,12 @@ test "jhin Q W E R abilities" {
         c.runSim(g, 0.9);
         try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.root));
 
-        // E spawns trap and blooms into delayed magic blast.
         g.command(p, .{ .cast = .{ .slot = 2, .at = foe_pos } });
         c.runSim(g, 1.2);
         const hp_before_bloom = foe_hp.hp;
         c.runSim(g, 2.3);
         try c.std.testing.expect(foe_hp.hp < hp_before_bloom);
 
-        // R spawns cone boundary rails and fires 4 curtain call shots over recast window.
         g.command(p, .{ .cast = .{ .slot = 3, .at = foe_pos } });
         c.runSim(g, 0.4);
         var r_rails_open: usize = 0;

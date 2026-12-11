@@ -1,7 +1,3 @@
-//! Shared Vulkan 2D UI Overlay Pass (`render/ui_overlay.zig`).
-//! 100% REUSES the main game's native UI engine (`ui_kit`: `src/ui.zig`, `src/gfx/text.zig`,
-//! `src/gfx/ui_pass.zig`, `src/style.zig`, and `shaders/ui.{vert,frag}`) with zero duplicate UI shaders!
-//! Works identically on the interactive swapchain (`app/view_main.zig`) AND offscreen images (`render/offscreen.zig`).
 const std = @import("std");
 const c = @import("c");
 const ui_kit = @import("ui_kit");
@@ -132,7 +128,6 @@ pub const UiOverlay = struct {
         self.font.deinit();
     }
 
-    /// Starts a fresh immediate-mode UI frame using the main game's `Ui` struct (720p virtual height by default).
     pub fn beginFrame(
         self: *UiOverlay,
         fb_w: u32,
@@ -172,7 +167,6 @@ pub const UiOverlay = struct {
         };
     }
 
-    /// Uploads dirty font atlas rows and renders all queued `UiQuad`s on top of `color_view` (`LOAD_OP_LOAD`).
     pub fn record(self: *UiOverlay, cmd: c.VkCommandBuffer, fb_w: u32, fb_h: u32, color_view: c.VkImageView) void {
         if (!self.images_ready) {
             sync.toDst(cmd, self.dummy.img, c.VK_IMAGE_LAYOUT_UNDEFINED);

@@ -1,4 +1,4 @@
-# 月境 iOS 宿主工程
+# 月光 iOS 宿主工程
 
 ## 环境要求（macOS）
 - Xcode 15+（含 iOS SDK）
@@ -21,7 +21,7 @@ zig build client -Dtarget=aarch64-ios -Doptimize=ReleaseFast
 # 3. 生成 Xcode 工程并打开
 cd ios
 xcodegen generate
-open MoonMoba.xcodeproj
+open MoonLight.xcodeproj
 ```
 
 ## 性能优化说明

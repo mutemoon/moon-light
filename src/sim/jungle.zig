@@ -1,5 +1,3 @@
-//! Jungle camps (docs/jungle.md): monsters stand guard, all turn on whoever hurts one of them, walk home past the leash
-//! and come back a while after the camp is cleared. The killer takes gold and xp; the two buff monsters hand over a boon.
 const std = @import("std");
 const math = @import("math");
 const data = @import("data.zig");
@@ -13,24 +11,20 @@ const Game = game.Game;
 const Entity = types.Entity;
 const dt = types.dt;
 
-/// Team of every monster: an enemy to both sides.
 pub const neutral: u8 = 2;
-/// Camp `i` of `map.camps` is entry 2i (team 0's half) and 2i+1 (team 1's, turned).
 pub const count = 2 * map.camps.len;
-/// How far a monster follows from its post before it gives up (units).
 pub const leash: f32 = 850;
 const max_members = 5;
 
 pub const Camp = struct {
-    mark: u8 = 'b', // moon.map letter
+    mark: u8 = 'b',
     home: Vec2 = .{},
     face: f32 = 0,
     members: [max_members]Entity = @splat(.none),
-    back: f32 = data.camp_first, // game time it next stands; infinite while standing
+    back: f32 = data.camp_first,
     foe: Entity = .none,
 };
 
-/// Where each member stands: `x` toward the camp's facing, `y` to its left (units).
 const Den = struct { kind: data.UnitKind, x: f32 = 0, y: f32 = 0, turn: f32 = 0 };
 fn dens(mark: u8) []const Den {
     return switch (mark) {
@@ -46,7 +40,6 @@ fn dens(mark: u8) []const Den {
 pub fn boss(mark: u8) bool {
     return mark == 'b' or mark == 'r';
 }
-/// Team whose half the camp lies in.
 pub fn half(i: usize) u8 {
     return @intCast(i % 2);
 }
@@ -58,7 +51,6 @@ pub fn init(g: *Game, sandbox: bool) void {
     };
 }
 
-/// The direction with the most open ground, so a camp faces out of its nook.
 fn opening(p: Vec2) f32 {
     var best: f32 = 0;
     var bs: f32 = -1e9;
@@ -74,7 +66,6 @@ fn opening(p: Vec2) f32 {
     return best;
 }
 
-/// Put every member of camp `i` back on its post, full health.
 pub fn stand(g: *Game, i: usize) void {
     const c = &g.camps[i];
     const fwd = Vec2.fromAngle(c.face);
@@ -93,7 +84,6 @@ fn valid(g: *Game, c: *const Camp, foe: Entity) bool {
     return g.w.get(foe, .pos).?.p.dist(c.home) < leash + 300;
 }
 
-/// Hurt: the whole camp turns on the attacker, unless it already has someone to fight.
 pub fn provoke(g: *Game, w: *const comp.Wild, src: Entity) void {
     if (game.objectives.State.isObjective(w.camp)) return g.objectives.provoke(g, w.camp, src);
     const c = &g.camps[w.camp];
@@ -106,7 +96,6 @@ pub fn system(g: *Game) void {
     for (&g.camps, 0..) |*c, i| {
         if (g.time >= c.back) stand(g, i);
         if (valid(g, c, c.foe)) continue;
-        // Lost the foe: turn on whoever else hurt the camp lately, else go home.
         c.foe = .none;
         for (c.members) |m| {
             const hp = g.w.get(m, .health) orelse continue;
@@ -127,7 +116,6 @@ pub fn system(g: *Game) void {
             if (o.kind != .attack or !o.target.eql(c.foe)) o.* = .{ .kind = .attack, .target = c.foe };
             continue;
         }
-        // No foe: mend quickly; away from the post, walk back there untouchable and arrive whole.
         hp.hp = @min(hp.max, hp.hp + hp.max * 0.2 * dt);
         if (!w.back and away > 30) w.back = true;
         if (!w.back) continue;
@@ -140,7 +128,6 @@ pub fn system(g: *Game) void {
     }
 }
 
-/// A monster fell: pay the killer, hand over a boon, start the camp's clock once it is empty.
 pub fn slain(g: *Game, e: Entity, killer: Entity, p: Vec2) void {
     const u = g.w.get(e, .unit).?;
     const camp = g.w.get(e, .wild).?.camp;
@@ -163,7 +150,6 @@ pub fn slain(g: *Game, e: Entity, killer: Entity, p: Vec2) void {
     c.back = g.time + if (boss(c.mark)) data.buff_back else data.camp_back;
 }
 
-/// For bots: the monster to hit next on `team`'s half, the one `e` is already fighting first, else the nearest standing camp.
 pub fn prey(g: *Game, e: Entity, team: u8, p: Vec2) ?Entity {
     var best: ?Entity = null;
     var bs: f32 = std.math.floatMax(f32);
@@ -173,7 +159,6 @@ pub fn prey(g: *Game, e: Entity, team: u8, p: Vec2) ?Entity {
         for (c.members) |m| {
             const mu = g.aliveUnit(m) orelse continue;
             if (g.w.get(m, .wild).?.back) continue;
-            // Small ones first inside a fight: fewer mouths biting sooner.
             const k: f32 = if (mine) 1 else 0.1;
             const s = g.w.get(m, .pos).?.p.dist(p) - (if (mine) @as(f32, 1e6) else 0) + g.w.get(m, .health).?.hp * k + mu.radius;
             if (s < bs) {
@@ -185,7 +170,6 @@ pub fn prey(g: *Game, e: Entity, team: u8, p: Vec2) ?Entity {
     return best;
 }
 
-/// For bots: the post of `team`'s camp that returns soonest.
 pub fn nextPost(g: *Game, team: u8) Vec2 {
     var best = map.forTeam(map.camps[0].p, team);
     var bt: f32 = std.math.floatMax(f32);

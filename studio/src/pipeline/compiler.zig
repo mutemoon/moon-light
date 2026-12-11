@@ -1,11 +1,3 @@
-//! Multi-Layer Stylized Anime 3-Render-2 & Anatomical Atlas Compiler (`pipeline/compiler.zig`):
-//! Packs L1-L4 Internal Anatomy (Bones, Muscles+Tendons, Fat Pads, Vessels) + L5-L6 Physically-Wrapped Skin
-//! + Studio Floor into ONE indexed GPU buffer with exact index ranges for independent layer peeling & X-Ray glass skin!
-//!
-//! Optimized with:
-//!   - Independent per-layer compiled cache (`LayerCompiled`) so editing Fat/Skin NEVER recompiles Bones/Muscles!
-//!   - 24-thread parallel vertex attribute & normal computation (`core/jobs.zig`)
-//!   - Zero wasted `AutoHashMap` position welding on Bones/Fat/Vessels (only Skin & Muscle need welded smooth normals!)
 const std = @import("std");
 const math = @import("ui_kit").math;
 const spec = @import("../core/spec.zig");
@@ -24,8 +16,8 @@ pub const StudioVertex = extern struct {
     smooth_n: [3]f32,
     uv: [2]f32,
     quad_uv: [2]f32,
-    color: [4]f32, // rgb albedo, a = cavity AO
-    meta: [4]f32, // x = region, y = outline_w, z = spec, w = blush/extra
+    color: [4]f32,
+    meta: [4]f32,
 };
 
 pub const IndexRange = struct {
@@ -48,12 +40,11 @@ pub const CompiledMesh = struct {
     gpa: std.mem.Allocator,
     verts: []StudioVertex,
     indices: []u32,
-    /// Per-layer exact index slices so renderer & interactive viewer can toggle ANY layer with zero rebuild!
     bone_range: IndexRange = .{},
-    muscle_range: IndexRange = .{}, // muscles + tendons
+    muscle_range: IndexRange = .{},
     fat_range: IndexRange = .{},
     vessel_range: IndexRange = .{},
-    skin_range: IndexRange = .{}, // physically wrapped L5/L6 skin + eyes + hair
+    skin_range: IndexRange = .{},
     stage_range: IndexRange = .{},
     char_index_count: u32 = 0,
     quad_count: usize = 0,
@@ -74,8 +65,6 @@ fn quantizePos(p: Vec3) PosKey {
     };
 }
 
-/// Compiles a single anatomical layer into a standalone `LayerCompiled` buffer (indices start at 0).
-/// `weld_normals = true` only needed for Skin (for smooth colored outlines & jawline) and Muscles.
 pub fn compileSingleLayer(
     gpa: std.mem.Allocator,
     mesh: *const QuadMesh,
@@ -115,7 +104,6 @@ pub fn compileSingleLayer(
         }
     }
 
-    // Parallel normalize + cavity AO
     const cavity_ao = try gpa.alloc(f32, nv);
     defer gpa.free(cavity_ao);
     {
@@ -164,7 +152,6 @@ pub fn compileSingleLayer(
         jobs.parallelFor(nv, 512, PrepCtx, &pctx, prepWork);
     }
 
-    // Optional welded smooth normals (only for Skin / Muscle!)
     const smooth_normals = try gpa.alloc(Vec3, nv);
     defer gpa.free(smooth_normals);
     if (weld_normals) {
@@ -192,7 +179,6 @@ pub fn compileSingleLayer(
 
     const proxy_center = pr.head_center.sub(pr.head_fwd.mul(0.028)).add(pr.head_up.mul(0.008));
 
-    // Parallel quad emission (zero allocations, 100% deterministic vertex/index layout!)
     {
         const EmitCtx = struct {
             verts_in: []const qm.Vertex,
@@ -325,7 +311,6 @@ pub fn buildStageLayer(gpa: std.mem.Allocator, include_stage: bool) !LayerCompil
     return .{ .verts = verts, .indices = indices };
 }
 
-/// Packs 5 pre-compiled layers + optional studio floor into a single GPU-ready `CompiledMesh` via fast parallel copy!
 pub fn packLayers(
     gpa: std.mem.Allocator,
     bone_l: *const LayerCompiled,
@@ -419,7 +404,6 @@ pub fn packLayers(
     };
 }
 
-/// One-shot convenience wrapper compiling all 5 layers cleanly (used by `studio-look` headless builds).
 pub fn compileLayered(
     gpa: std.mem.Allocator,
     bones_m: *const QuadMesh,

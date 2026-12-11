@@ -80,6 +80,7 @@
     .skills = .{
         // Q: 超级灼热吐息 (Super Scorcher Breath) — blazing comet -> 25+ AoE splash -> 125+ split bolts -> 225+ violet burn & crimson execute ray
         .{
+            .shape = .line, .variant_shapes = .{ .{ .variant = 1, .shape = .circle }, .{ .variant = 2, .shape = .circle }, .{ .variant = 3, .shape = .circle } },
             .cast = .{
                 .{ .what = .flash, .pt = .head, .fwd = 0.28, .r = 0.45, .dur = 0.27, .pal = .gold, .k = 1.25, .a = 0.86 },
                 .{ .what = .sprite, .pt = .head, .fwd = 0.36, .r = 0.46, .dur = 0.27, .s0 = 0.32, .s1 = 0.82, .tex = "scorcher_fire", .pal = .gold, .pal2 = .flame, .k = 1.24, .a = 0.88, .toon = true },
@@ -123,6 +124,7 @@
         },
         // W: 啊啾！ (Achooo!) — fiery molten sneeze glob + soot wake -> soft translucent fiery splash on hero impact (glob continues)
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .sprite, .pt = .head, .fwd = 0.34, .r = 0.34, .dur = 0.27, .s0 = 0.30, .s1 = 0.72, .tex = "sneeze_glob", .pal = .gold, .pal2 = .flame, .k = 1.22, .a = 0.88, .toon = true },
                 .{ .what = .flash, .pt = .head, .fwd = 0.30, .r = 0.36, .dur = 0.26, .pal = .flame, .k = 1.18, .a = 0.82 },
@@ -135,7 +137,6 @@
             .area = .{
                 .{ .what = .stamp, .at = 0.01, .r = 0.0, .r_mul = 0.78, .dur = 0.38, .tex = "sneeze_glob", .pal = .flame, .pal2 = .orange_fire, .k = 1.15, .a = 0.45, .toon = true, .ramp = .mark },
                 .{ .what = .shell, .at = 0.02, .shell_kind = .dome, .pt = .ground, .r = 0.0, .r_mul = 0.92, .h = 1.45, .dur = 0.34, .tex = "sneeze_ring", .mask = "dragon_fire_mask", .distort = true, .ink = false, .toon = true, .pal = .flame, .pal2 = .orange_fire, .k = 1.18, .a = 0.62 },
-                .{ .what = .shock, .at = 0.02, .r = 0.0, .r_mul = 0.95, .dur = 0.28, .pal = .flame, .k = 1.18, .a = 0.72 },
                 .{ .what = .emit, .at = 0.03, .pk = .flame, .radial = true, .count = 12, .jitter = 0.50, .speed = .{ 2.6, 5.4 }, .up_vel = 1.6, .grav = 3.0, .s0 = 0.28, .s1 = 0.12, .tex = "scorcher_fire", .pal = .gold, .pal2 = .flame, .k = 1.24, .a = 0.86, .ramp = .ember },
                 .{ .what = .emit, .at = 0.04, .pk = .smoke, .radial = true, .count = 8, .jitter = 0.40, .speed = .{ 1.4, 3.0 }, .up_vel = 1.2, .s0 = 0.28, .s1 = 0.54, .add = 0, .tex = "cinder_smoke", .col = .d, .col2 = .d, .a = 0.70, .ramp = .smoke },
                 .{ .what = .light, .pt = .ground, .up = 0.9, .r = 4.8, .dur = 0.28, .pal = .flame, .k = 1.18 },
@@ -147,6 +148,7 @@
         },
         // E: 扑棱，扑棱，扑棱 (Flap, Flap, Flap) — airborne flight + target reticle + distinct rapid golden-orange fireballs
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.78, .dur = 0.22, .pal = .gold, .k = 1.26, .a = 0.86 },
                 .{ .what = .sprite, .pt = .chest, .up = 0.35, .r = 0.95, .dur = 0.28, .tex = "wing_flap", .pal = .flame, .pal2 = .gold, .k = 1.24, .a = 0.86, .toon = true },
@@ -161,6 +163,7 @@
         },
         // R: 妈呀呀呀！ (MMOOOMMMM!) — 0.65s call ring + ember telegraph -> soaring Mom dragon wings + blue-violet breath + soot wake
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .ground, .up = 0.22, .r = 1.30, .h = 0.38, .dur = 0.65, .tex = "r_ring_call", .pal = .gold, .pal2 = .flame, .k = 1.26, .a = 0.90, .toon = true, .spin = 2.4 },
                 .{ .what = .sprite, .pt = .head, .r = 0.66, .dur = 0.65, .tex = "r_ring_call", .pal = .gold, .pal2 = .flame, .k = 1.28, .a = 0.88, .toon = true },

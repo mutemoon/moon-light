@@ -1,4 +1,3 @@
-//! 魂锁典狱官 锤石 (Thresh) — clean-room kit from docs/wiki/thresh.md.
 const c = @import("common.zig");
 const std = c.std;
 const Vec2 = c.Vec2;
@@ -87,18 +86,18 @@ pub const def: c.data.HeroDef = .{
         .hp_regen = 0.11,
         .mp_regen = 0.16,
         .ad = 2.2,
-        .armor = 0, // 护甲不会随等级增长
+        .armor = 0,
         .mr = 1.3,
         .as_pct = 0.035,
     },
     .projectile_speed = 1800,
-    .visual_base = .cord,
+    .visual_base = .camille,
     .abilities = .{
         .{
             .name = "死亡判决",
             .desc = "蓄力投出镰刀，命中首个敌人造成100/150/200/250/300(+90%法强)魔法伤害、眩晕1.5秒与击飞0.4秒，并返还2秒冷却。可再次激活冲向目标。",
             .kind = .special,
-            .style = .cord_q,
+            .style = .camille_q,
             .cd = 19,
             .cd_per = 2.5,
             .mana = 70,
@@ -134,7 +133,7 @@ pub const def: c.data.HeroDef = .{
             .name = "厄运钟摆",
             .desc = "被动：随脱战时间蓄能（10秒满），普攻附带额外魔法伤害。主动：挥舞锁链击退并减速敌人20/25/30/35/40%，可打断引导。",
             .kind = .special,
-            .style = .cord_e,
+            .style = .camille_e,
             .cd = 13,
             .cd_per = 0.75,
             .mana = 60,
@@ -344,7 +343,7 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *c.comp.Hero, _: Entity) c.kit_
     const bonus = getSouls(h) * 1.5 + st.ad * ad_ratio * frac;
     return .{
         .magic_bonus = bonus,
-        .hit_style = .cord_e,
+        .hit_style = .camille_e,
     };
 }
 
@@ -470,7 +469,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.slot) {
         0 => {
-            // Q1: 投出飞镰，首个命中的非建筑敌方单位触发眩晕与二段牵引
             const dir = c.dirTo(my_pos, ctx.cursor);
             h.kit.dyn.u[u_q_state] = q_flying;
             h.kit.dyn.ent[0] = c.projectile.spawnLinear(g, .{
@@ -490,7 +488,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             });
         },
         1 => {
-            // W: 抛物线投掷魂引之灯，至多 950 范围，落地生成 6 秒灯笼区域
             if (h.kit.dyn.u[u_w_flying] == 1 and !h.kit.dyn.ent[1].isNone()) {
                 g.w.kill(h.kit.dyn.ent[1]);
             }
@@ -529,7 +526,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         2 => {
-            // E: 厄运钟摆，沿施法方向将身前身后敌人击退、减速并打断引导
             const dir = c.dirTo(my_pos, ctx.cursor);
             const start = my_pos.sub(dir.mul(e_rect_back));
             const hits = c.effect.queryRect(g, e, u.team, start, dir.angle(), e_rect_len, e_rect_half_w, .{});
@@ -545,7 +541,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 const tp = c.posOf(g, dst);
                 c.effect.displaceUnit(g, dst, tp.sub(dir.mul(200)), 200);
             }
-            // 视觉扫荡镰刀波：无碰撞快速扫过全长矩形区域
             _ = c.projectile.spawnLinear(g, .{
                 .src = e,
                 .team = u.team,
@@ -565,7 +560,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             g.emit(.{ .area = .{ .p = start, .dir = dir.angle(), .radius = e_rect_half_w, .a = ctx.spell.def, .src = e } });
         },
         3 => {
-            // R: 五边形幽魂监牢，持续 5 秒
             g.fields.clearSlot(g, e, 3);
             const seq = if (h.kit.dyn.u[u_r_seq] >= 250) @as(u8, 1) else h.kit.dyn.u[u_r_seq] + 1;
             h.kit.dyn.u[u_r_seq] = seq;
@@ -601,7 +595,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const my_pos = c.posOf(g, e);
     tickEPassive(h);
 
-    // 0. 前摇阶段发地面预警（Q 直线、E 双向矩形、R 五边形圆环）
     if (h.cast.slot < 4 and h.cast.t > 0) {
         if (h.kit.dyn.u[u_cast_fx] != h.cast.slot + 1) {
             h.kit.dyn.u[u_cast_fx] = h.cast.slot + 1;
@@ -645,7 +638,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         h.kit.dyn.u[u_cast_fx] = 0;
     }
 
-    // 1. 检查周围刚死亡的掉落灵魂单位（英雄/大型小兵/大型野怪）
     var uq = g.w.query(&.{ .unit, .pos, .health });
     while (uq.next()) |r| {
         const tu = r.get(.unit);
@@ -659,7 +651,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         spawnSoul(g, e, u.team, r.e, tp);
     }
 
-    // 2. 飞镰未命中而消散时复位状态；灯笼飞行落地后生成地面灯笼场域
     if (h.kit.dyn.u[u_q_state] == q_flying) {
         const q_ent = h.kit.dyn.ent[0];
         if (q_ent.isNone() or g.w.get(q_ent, .proj) == null) {
@@ -687,7 +678,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // 3. 灵魂自动收集、Q 牵引、W 灯笼、R 幽魂墙壁碰撞
     const lantern_idx = findActiveFieldIdx(g, e, tag_lantern);
     const lantern_pos: ?Vec2 = if (lantern_idx) |li| g.fields.list[li].p else null;
 
@@ -735,7 +725,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
                         f.intercepted = 1;
                     }
                 }
-                // 友军靠近灯笼中心且距离锤石足够远时触发位移（落地后留 0.22s 展示灯笼光环与锁链）
                 if (f.dur - f.left >= 0.22 and my_pos.dist(f.p) > 320) {
                     var hq = g.w.query(&.{ .hero, .unit, .pos, .health });
                     while (hq.next()) |hr| {
@@ -936,7 +925,6 @@ test "thresh W shields ally and pulls injured ally, E flays, R walls deal first-
     const h = g.w.get(me, .hero).?;
     h.mp = g.w.get(me, .stats).?.mp;
 
-    // W 灯笼抛物线飞行、护盾与拉人
     g.w.get(ally, .health).?.hp = g.w.get(ally, .health).?.max * 0.4;
     g.command(me, .{ .cast = .{ .slot = 1, .at = .{ .x = 6500, .y = 7000 } } });
     c.runSim(g, 0.25);
@@ -946,7 +934,6 @@ test "thresh W shields ally and pulls injured ally, E flays, R walls deal first-
     try std.testing.expect(g.w.get(ally, .health).?.shield > 0);
     try std.testing.expect(c.posOf(g, ally).dist(c.posOf(g, me)) < 260);
 
-    // E 主动击退与减速
     g.command(me, .stop);
     g.teleport(foe, .{ .x = 6250, .y = 7000 });
     g.tick();
@@ -964,7 +951,6 @@ test "thresh W shields ally and pulls injured ally, E flays, R walls deal first-
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp_e);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
 
-    // R 五边形幽魂监牢：首次触墙受伤+99%减速，二次触墙仅减速不受伤
     g.command(me, .stop);
     g.teleport(me, .{ .x = 6400, .y = 7000 });
     g.teleport(foe, .{ .x = 6400, .y = 7000 });
@@ -987,7 +973,6 @@ test "thresh W shields ally and pulls injured ally, E flays, R walls deal first-
     const foe_hp_r2 = g.w.get(foe, .health).?.hp;
     try std.testing.expect(foe_hp_r2 < foe_hp_r1);
 
-    // 触碰另一面墙：不额外掉血
     const ang2 = (2.0 * std.math.pi / 5.0) - std.math.pi * 0.5;
     const ang3 = (4.0 * std.math.pi / 5.0) - std.math.pi * 0.5;
     const mid2 = Vec2.fromAngle(ang2).mul(r_radius).add(Vec2.fromAngle(ang3).mul(r_radius)).mul(0.5);

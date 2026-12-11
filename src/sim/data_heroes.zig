@@ -1,4 +1,3 @@
-//! Per-hero static definitions & kit tuning constants, split from data.zig to stay within the line budget.
 const std = @import("std");
 const data = @import("data.zig");
 const HeroDef = data.HeroDef;
@@ -43,172 +42,173 @@ pub const raw_heroes = [_]HeroDef{
         .build = &.{ .dorans_blade, .boots, .eclipse, .ionian_boots, .bastionbreaker, .sundered_sky, .deaths_dance, .steraks_gage },
     },
     .{
-        .name = "炽",
-        .title = "焚炎君",
-        .role = "近战 · 战士压制",
-        .lore = "玄冠赤焰披，重刃劈阵前；愈战愈烈的焚炎将一切退路化为灰烬。",
-        .passive = .{ "焦刃", "强化普攻 +50 射程，附最大生命魔法伤与等额回复" },
+        .name = "亚托克斯",
+        .title = "暗裔剑魔",
+        .role = "近战 · 战士",
+        .lore = "曾经是恕瑞玛对抗虚空的尊贵飞升者，最终却沦为被囚于巨剑之中的暗裔；如今以毁灭世界为志，在浴血厮杀中重铸不灭魔躯。",
+        .passive = .{ "赐死剑气", "周期性强化下次普攻：+50 射程、附目标最大生命魔法伤并等额回复；命中英雄/大野减冷却" },
         .base = .{ .hp = 650, .mp = 0, .hp_regen = 0.6, .mp_regen = 0, .ad = 64, .armor = 38, .mr = 32, .attack_speed = 0.66, .ms = 345, .range = 175 },
         .per = .{ .hp = 114, .mp = 0, .hp_regen = 0.2, .mp_regen = 0, .ad = 5.0, .armor = 4.45, .mr = 2.05, .as_pct = 0.025 },
         .projectile_speed = 0,
         .color = undefined,
         .abilities = .{
-            .{ .style = .pyre_q, .windup = 0.35, .recover = 0.15, .name = "裂斩", .desc = "4 秒内三段巨刃重斩，每段伤害递增；甜区 +70% 伤害并击飞 0.25 秒", .kind = .special, .cd = 14, .cd_per = 2, .mana = 0, .dmg = 10, .dmg_per = 15, .ad = 0.60, .range = 625, .radius = 300, .cc = .stun, .cc_amt = 1, .cc_dur = 0.25 },
-            .{ .style = .pyre_w, .windup = 0.22, .recover = 0.14, .name = "缚链", .desc = "掷出炽链减速目标；命中英雄/大野生成 1 秒束缚圈，未逃脱则拉回并造成二次伤害", .kind = .bolt, .cd = 20, .cd_per = 2, .mana = 0, .dmg = 30, .dmg_per = 10, .ad = 0.40, .range = 825, .radius = 80, .speed = 1800, .cc = .slow, .cc_amt = 0.25, .cc_dur = 1.0, .dtype = .physical },
-            .{ .style = .pyre_e, .windup = 0, .recover = 0.05, .name = "掠步", .desc = "被动对英雄伤害 16%+ 转化为治疗；主动短距突进重置普攻，可在其他技能期间施放", .kind = .special, .cd = 9, .cd_per = 1, .mana = 0, .range = 300, .speed = 2680 },
-            .{ .style = .pyre_r, .windup = 0, .recover = 0, .name = "焚躯", .desc = "恐惧小兵野怪 3 秒，获衰减高额移速、+20-40% 攻击力、+50-100% 自疗增幅，击杀延长", .kind = .special, .cd = 120, .cd_per = 20, .mana = 0, .radius = 600 },
+            .{ .style = .aatrox_q, .windup = 0.35, .recover = 0.15, .name = "暗裔利刃", .desc = "4 秒内三段巨剑重斩（矩形/梯形/圆），伤害递增；边缘甜区 +70% 伤害并击飞 0.25 秒", .kind = .special, .cd = 14, .cd_per = 2, .mana = 0, .dmg = 10, .dmg_per = 15, .ad = 0.60, .range = 625, .radius = 300, .cc = .stun, .cc_amt = 1, .cc_dur = 0.25 },
+            .{ .style = .aatrox_w, .windup = 0.22, .recover = 0.14, .name = "恶火束链", .desc = "掷出锁链减速目标；命中英雄/大野展开 1 秒束缚囚笼，未逃脱则拉回中心并造成二次伤害", .kind = .bolt, .cd = 20, .cd_per = 2, .mana = 0, .dmg = 30, .dmg_per = 10, .ad = 0.40, .range = 825, .radius = 80, .speed = 1800, .cc = .slow, .cc_amt = 0.25, .cc_dur = 1.0, .dtype = .physical },
+            .{ .style = .aatrox_e, .windup = 0, .recover = 0.05, .name = "暗影冲决", .desc = "被动将对英雄伤害的 16%+ 转化为治疗；主动短距突进重置普攻，可在其他技能前摇中施放", .kind = .special, .cd = 9, .cd_per = 1, .mana = 0, .range = 300, .speed = 2680 },
+            .{ .style = .aatrox_r, .windup = 0, .recover = 0, .name = "大灭", .desc = "展开魔翼恐惧周围小兵野怪 3 秒，获衰减高额移速、+20–40% 攻击力、+50–100% 自疗增幅，参与击杀延长", .kind = .special, .cd = 120, .cd_per = 20, .mana = 0, .radius = 600 },
         },
         .skill_order = .{ 0, 2, 1 },
         .build = &.{ .dorans_blade, .boots, .sundered_sky, .steelcaps, .eclipse, .black_cleaver, .deaths_dance, .steraks_gage },
     },
     .{
-        .name = "缺",
-        .title = "断剑客",
-        .role = "近战 · 轻装刺杀",
-        .lore = "断刃尚留半寸锋，随步起落如风卷残雪。",
-        .passive = .{ "聚芒", "施放技能积聚剑芒（上限3层），普攻耗层附额外物伤" },
+        .name = "锐雯",
+        .title = "放逐之刃",
+        .role = "近战 · 战士 / 刺客",
+        .lore = "曾为诺克萨斯战团的剑士长，在艾欧尼亚战场上看清帝国残酷后折断符文巨剑，从此踏上自我放逐与救赎之路。",
+        .passive = .{ "符文之刃", "施放技能为剑刃充能（最多 3 层），普攻消耗层数附加额外物理伤害" },
         .base = .{ .hp = 605, .mp = 0, .hp_regen = 1.7, .mp_regen = 0, .ad = 64, .armor = 33, .mr = 32, .attack_speed = 0.66, .ms = 340, .range = 145 },
         .per = .{ .hp = 100, .mp = 0, .hp_regen = 0.14, .mp_regen = 0, .ad = 3.8, .armor = 4.2, .mr = 2.0, .as_pct = 0.035 },
         .projectile_speed = 0,
         .color = undefined,
         .abilities = .{
-            .{ .style = .shard_q, .windup = 0.18, .recover = 0.10, .name = "折舞", .desc = "三段突斩并重置普攻；第三段范围扩大、击退且可翻越薄墙", .kind = .special, .cd = 13, .cd_per = 0, .mana = 0, .dmg = 45, .dmg_per = 30, .ad = 0.60, .range = 225, .radius = 150, .cc = .stun, .cc_amt = 1, .cc_dur = 0.25 },
-            .{ .style = .shard_w, .windup = 0, .recover = 0.25, .name = "震鸣", .desc = "自身迸发震波，造成物理伤害并眩晕周围敌人 0.75 秒", .kind = .special, .cd = 11, .cd_per = 1, .mana = 0, .dmg = 65, .dmg_per = 30, .ad = 1.0, .radius = 300, .cc = .stun, .cc_amt = 1, .cc_dur = 0.75 },
-            .{ .style = .shard_e, .windup = 0, .recover = 0, .name = "釉步", .desc = "短距冲刺获得 1 秒护盾；可在冲刺与技能期间自由穿插施放", .kind = .special, .cd = 10, .cd_per = 1, .mana = 0, .range = 250, .shield = 70, .shield_per = 25 },
-            .{ .style = .shard_r, .windup = 0.25, .recover = 0.12, .name = "续刃", .desc = "一段重铸长剑增攻、射程与范围 15 秒；二段斩月按已损生命倍增斩杀", .kind = .special, .cd = 120, .cd_per = 30, .mana = 0, .dmg = 100, .dmg_per = 50, .ad = 0.60, .range = 1100, .radius = 200 },
+            .{ .style = .riven_q, .windup = 0.18, .recover = 0.10, .name = "折翼之舞", .desc = "三段突进斩击并重置普攻；第三段范围扩大、击退敌人且可翻越薄墙", .kind = .special, .cd = 13, .cd_per = 0, .mana = 0, .dmg = 45, .dmg_per = 30, .ad = 0.60, .range = 225, .radius = 150, .cc = .stun, .cc_amt = 1, .cc_dur = 0.25 },
+            .{ .style = .riven_w, .windup = 0, .recover = 0.25, .name = "震魂怒吼", .desc = "迸发符文震波，对周围敌人造成物理伤害并眩晕 0.75 秒", .kind = .special, .cd = 11, .cd_per = 1, .mana = 0, .dmg = 65, .dmg_per = 30, .ad = 1.0, .radius = 300, .cc = .stun, .cc_amt = 1, .cc_dur = 0.75 },
+            .{ .style = .riven_e, .windup = 0, .recover = 0, .name = "勇往直前", .desc = "向指定方向短距冲刺并获得 1 秒护盾；可在冲刺与技能间自由衔接", .kind = .special, .cd = 10, .cd_per = 1, .mana = 0, .range = 250, .shield = 70, .shield_per = 25 },
+            .{ .style = .riven_r, .windup = 0.25, .recover = 0.12, .name = "放逐之锋", .desc = "一段重铸符文巨剑，15 秒内提升攻击力、射程与技能范围；二段疾风斩按目标已损生命倍增斩杀", .kind = .special, .cd = 120, .cd_per = 30, .mana = 0, .dmg = 100, .dmg_per = 50, .ad = 0.60, .range = 1100, .radius = 200 },
         },
         .skill_order = .{ 0, 2, 1 },
         .build = &.{ .dorans_blade, .boots, .eclipse, .ionian_boots, .sundered_sky, .black_cleaver, .deaths_dance, .ravenous_hydra },
     },
     .{
-        .name = "甄",
-        .title = "鉴锋手",
-        .role = "近战 · 决斗刺杀",
-        .lore = "百炼器胎皆有瑕隙，一针点破，金石亦折。",
-        .passive = .{ "鉴瑕", "显露敌方英雄方位破绽，击破造成真伤并回血加速" },
+        .name = "菲奥娜",
+        .title = "无双剑姬",
+        .role = "近战 · 决斗战士",
+        .lore = "德玛西亚劳伦特家族最令人敬畏的决斗家，以凌厉迅捷的西洋细剑洞察对手破绽，捍卫家族荣耀。",
+        .passive = .{ "决斗之舞", "揭露敌方英雄身上的方位破绽，击破造成最大生命真实伤害并回血加速" },
         .base = .{ .hp = 620, .mp = 300, .hp_regen = 1.7, .mp_regen = 1.6, .ad = 66, .armor = 34, .mr = 32, .attack_speed = 0.69, .ms = 345, .range = 155 },
         .per = .{ .hp = 100, .mp = 45, .hp_regen = 0.15, .mp_regen = 0.14, .ad = 3.9, .armor = 4.3, .mr = 2.05, .as_pct = 0.032 },
         .projectile_speed = 0,
         .color = undefined,
         .abilities = .{
-            .{ .style = .glint_q, .windup = 0.10, .recover = 0.08, .name = "点刺", .desc = "向指定方向突刺并优先击打破绽或残血目标，命中返还 40% 冷却", .kind = .special, .cd = 13, .cd_per = 1.75, .mana = 20, .dmg = 40, .dmg_per = 30, .ad = 0.90, .range = 400, .radius = 260 },
-            .{ .style = .glint_w, .windup = 0, .recover = 0.10, .name = "卸势", .desc = "0.75 秒招架免一切伤控后反刺；格挡硬控则改为眩晕 2 秒", .kind = .special, .cd = 24, .cd_per = 2, .mana = 50, .dmg = 100, .dmg_per = 40, .ap = 1.0, .dtype = .magic, .range = 750, .cc = .stun, .cc_amt = 1, .cc_dur = 2.0 },
-            .{ .style = .glint_e, .windup = 0, .recover = 0, .name = "连刺", .desc = "重置普攻并提升攻速；下两击依次减速 40% 与必定暴击", .kind = .special, .cd = 11, .cd_per = 1, .mana = 40, .range = 425 },
-            .{ .style = .glint_r, .windup = 0.12, .recover = 0.08, .name = "四鉴", .desc = "锁定显露四处破绽；持续期间全破或击杀展开团队持续回血阵", .kind = .special, .cd = 110, .cd_per = 20, .mana = 100, .range = 500, .radius = 500 },
+            .{ .style = .fiora_q, .windup = 0.10, .recover = 0.08, .name = "破空斩", .desc = "向指定方向突刺并优先击打破绽或残血目标，命中敌人返还 40% 冷却时间", .kind = .special, .cd = 13, .cd_per = 1.75, .mana = 20, .dmg = 40, .dmg_per = 30, .ad = 0.90, .range = 400, .radius = 260 },
+            .{ .style = .fiora_w, .windup = 0, .recover = 0.10, .name = "劳伦特心眼刀", .desc = "0.75 秒内招架免疫一切伤害与控制后反刺减速；格挡硬控则改为眩晕目标 2 秒", .kind = .special, .cd = 24, .cd_per = 2, .mana = 50, .dmg = 100, .dmg_per = 40, .ap = 1.0, .dtype = .magic, .range = 750, .cc = .stun, .cc_amt = 1, .cc_dur = 2.0 },
+            .{ .style = .fiora_e, .windup = 0, .recover = 0, .name = "夺命连刺", .desc = "重置普攻并提升攻速；下两击依次造成 40% 减速与必定暴击", .kind = .special, .cd = 11, .cd_per = 1, .mana = 40, .range = 425 },
+            .{ .style = .fiora_r, .windup = 0.12, .recover = 0.08, .name = "无双挑战", .desc = "锁定目标显露四处破绽；全破或持续期间目标阵亡即展开团队持续回血阵", .kind = .special, .cd = 110, .cd_per = 20, .mana = 100, .range = 500, .radius = 500 },
         },
         .skill_order = .{ 0, 2, 1 },
         .build = &.{ .dorans_blade, .boots, .ravenous_hydra, .steelcaps, .trinity_force, .eclipse, .deaths_dance, .steraks_gage },
     },
     .{
-        .name = "翎",
-        .title = "瓷羽伶",
-        .role = "近战 · 机动战士",
-        .lore = "千片青瓷作翎羽，一念收拢成屏，散开则掠阵无双。",
-        .passive = .{ "瓷鸣", "技能命中叠层提攻速（最多4层），满层普攻附魔伤" },
+        .name = "艾瑞莉娅",
+        .title = "刀锋舞者",
+        .role = "近战 · 战士 / 刺客",
+        .lore = "将艾欧尼亚古老家族舞艺化为致命剑舞的守护者，以意念御使六柄浮空利刃，在战阵间翩然穿梭斩敌。",
+        .passive = .{ "艾欧尼亚热诚", "技能命中叠加攻速（最多 4 层），满层时普攻附带额外魔法伤害" },
         .base = .{ .hp = 630, .mp = 350, .hp_regen = 1.7, .mp_regen = 1.6, .ad = 65, .armor = 36, .mr = 30, .attack_speed = 0.66, .ms = 335, .range = 165 },
         .per = .{ .hp = 104, .mp = 50, .hp_regen = 0.16, .mp_regen = 0.14, .ad = 4.0, .armor = 4.3, .mr = 2.0, .as_pct = 0.025 },
         .projectile_speed = 0,
         .color = undefined,
         .abilities = .{
-            .{ .style = .plume_q, .windup = 0.10, .recover = 0.06, .name = "掠瓷", .desc = "冲向目标造成物伤并回血；击杀或命中裂印目标立即刷新冷却", .kind = .special, .cd = 10, .cd_per = 1, .mana = 20, .dmg = 20, .dmg_per = 20, .ad = 0.60, .range = 600 },
-            .{ .style = .plume_w, .windup = 0, .recover = 0.10, .name = "敛屏", .desc = "蓄力防御减免 30–50% 双伤，再按或期满前挥扫造成物理伤害", .kind = .special, .cd = 20, .cd_per = 2, .mana = 50, .dmg = 40, .dmg_per = 40, .ad = 0.60, .range = 825, .radius = 240 },
-            .{ .style = .plume_e, .windup = 0.08, .recover = 0.06, .name = "双引", .desc = "两段掷刃连线汇合，眩晕路径敌人并标记英雄与大野「裂印」", .kind = .special, .cd = 16, .cd_per = 1.5, .mana = 30, .dmg = 40, .dmg_per = 50, .ap = 0.70, .dtype = .magic, .range = 850, .radius = 110 },
-            .{ .style = .plume_r, .windup = 0.22, .recover = 0.12, .name = "千片阵", .desc = "齐射瓷刃标记「裂印」，命中首位敌方英雄展开减速伤害领域", .kind = .bolt, .cd = 125, .cd_per = 20, .mana = 100, .dmg = 100, .dmg_per = 100, .ap = 0.60, .dtype = .magic, .range = 950, .radius = 90, .speed = 1800, .pierce = true },
+            .{ .style = .irelia_q, .windup = 0.10, .recover = 0.06, .name = "利刃冲击", .desc = "冲向目标造成物理伤害并回复生命；击杀目标或命中被标记目标立即刷新冷却", .kind = .special, .cd = 10, .cd_per = 1, .mana = 20, .dmg = 20, .dmg_per = 20, .ad = 0.60, .range = 600 },
+            .{ .style = .irelia_w, .windup = 0, .recover = 0.10, .name = "距破之舞", .desc = "蓄力防御期间减免 30–50% 伤害，松开或期满向前挥出剑刃造成物理伤害", .kind = .special, .cd = 20, .cd_per = 2, .mana = 50, .dmg = 40, .dmg_per = 40, .ad = 0.60, .range = 825, .radius = 240 },
+            .{ .style = .irelia_e, .windup = 0.08, .recover = 0.06, .name = "比翼双刃", .desc = "两段掷出利刃连线汇合，眩晕路径敌人并标记敌方英雄与大型野怪", .kind = .special, .cd = 16, .cd_per = 1.5, .mana = 30, .dmg = 40, .dmg_per = 50, .ap = 0.70, .dtype = .magic, .range = 850, .radius = 110 },
+            .{ .style = .irelia_r, .windup = 0.22, .recover = 0.12, .name = "先锋之刃", .desc = "齐射利刃标记目标，命中首位敌方英雄后展开剑刃囚阵造成伤害与减速", .kind = .bolt, .cd = 125, .cd_per = 20, .mana = 100, .dmg = 100, .dmg_per = 100, .ap = 0.60, .dtype = .magic, .range = 950, .radius = 90, .speed = 1800, .pierce = true },
         },
         .skill_order = .{ 0, 2, 1 },
         .build = &.{ .dorans_blade, .boots, .botrk, .steelcaps, .trinity_force, .sundered_sky, .deaths_dance, .steraks_gage },
     },
     .{
-        .name = "弦",
-        .title = "悬丝影",
-        .role = "近战 · 切入刺杀",
-        .lore = "银丝挂高壁，月华锁孤囚；剪锋所指，无墙可阻，无路可逃。",
-        .passive = .{ "应釉", "普攻敌方英雄周期性生成 6% 最大生命护盾" },
+        .name = "卡蜜尔",
+        .title = "青钢影",
+        .role = "近战 · 战士 / 刺客",
+        .lore = "皮尔特沃夫菲罗斯家族的首席密探，以海克斯科技改造双腿为致命刀锋，冷静精准地维护城邦秩序。",
+        .passive = .{ "适应性防御", "普攻敌方英雄时周期性生成 6% 最大生命值护盾，持续 2 秒" },
         .base = .{ .hp = 635, .mp = 340, .hp_regen = 1.7, .mp_regen = 1.6, .ad = 66, .armor = 35, .mr = 32, .attack_speed = 0.65, .ms = 340, .range = 150 },
         .per = .{ .hp = 105, .mp = 45, .hp_regen = 0.15, .mp_regen = 0.14, .ad = 3.8, .armor = 4.4, .mr = 2.05, .as_pct = 0.025 },
         .projectile_speed = 0,
         .color = undefined,
         .abilities = .{
-            .{ .style = .cord_q, .windup = 0, .recover = 0, .name = "双切", .desc = "两段强化普攻并加速；延迟 0.75 秒以上二段大幅增伤并转真伤", .kind = .special, .cd = 9, .cd_per = 1, .mana = 40, .dmg = 60, .dmg_per = 25, .ad = 0.90, .range = 325 },
-            .{ .style = .cord_w, .windup = 0.25, .recover = 0.12, .name = "弧扫", .desc = "蓄力扇形横扫；外圈附加最大生命伤、重减速并回血", .kind = .special, .cd = 15, .cd_per = 1, .mana = 50, .dmg = 80, .dmg_per = 40, .range = 610, .radius = 0.55 },
-            .{ .style = .cord_e, .windup = 0.08, .recover = 0.08, .name = "悬索", .desc = "射索挂墙后蹬壁冲刺，朝英雄距翻倍并撞晕获攻速加成", .kind = .special, .cd = 16, .cd_per = 1, .mana = 70, .dmg = 80, .dmg_per = 30, .ad = 0.75, .range = 800, .radius = 120, .cc = .stun, .cc_amt = 1, .cc_dur = 1.0 },
-            .{ .style = .cord_r, .windup = 0, .recover = 0.10, .name = "月牢", .desc = "短暂不可选中跃向目标并震开余敌，4 秒禁区禁止脱离且附当前生命魔伤", .kind = .special, .cd = 140, .cd_per = 25, .mana = 100, .range = 475, .radius = 450 },
+            .{ .style = .camille_q, .windup = 0, .recover = 0, .name = "精准礼仪", .desc = "两段强化普攻并加速；延迟 0.75 秒以上释放二段将大幅增伤并转化为真实伤害", .kind = .special, .cd = 9, .cd_per = 1, .mana = 40, .dmg = 60, .dmg_per = 25, .ad = 0.90, .range = 325 },
+            .{ .style = .camille_w, .windup = 0.25, .recover = 0.12, .name = "战术横扫", .desc = "蓄力后扇形横扫；外圈附加最大生命百分比伤害、重减速并治疗自身", .kind = .special, .cd = 15, .cd_per = 1, .mana = 50, .dmg = 80, .dmg_per = 40, .range = 610, .radius = 0.55 },
+            .{ .style = .camille_e, .windup = 0.08, .recover = 0.08, .name = "钩索", .desc = "射出钩索挂墙后蹬壁突刺，朝敌方英雄跃击距离翻倍，撞晕目标并获攻速加成", .kind = .special, .cd = 16, .cd_per = 1, .mana = 70, .dmg = 80, .dmg_per = 30, .ad = 0.75, .range = 800, .radius = 120, .cc = .stun, .cc_amt = 1, .cc_dur = 1.0 },
+            .{ .style = .camille_r, .windup = 0, .recover = 0.10, .name = "海克斯最后通牒", .desc = "短暂不可选中跃向目标并震开余敌，展开 4 秒六角禁区禁止脱离且普攻附当前生命魔伤", .kind = .special, .cd = 140, .cd_per = 25, .mana = 100, .range = 475, .radius = 450 },
         },
         .skill_order = .{ 0, 2, 1 },
         .build = &.{ .dorans_blade, .boots, .trinity_force, .steelcaps, .ravenous_hydra, .spear_shojin, .deaths_dance, .steraks_gage },
     },
     .{
-        .name = "砺",
-        .title = "重斧卫",
-        .role = "近战 · 重装处决",
-        .lore = "百斤玄铁开坯斧，见血愈沸，断阵无归。",
-        .passive = .{ "渗裂", "普攻技能叠 5 层流血，满层触发沸势 +50% 总攻击力" },
+        .name = "德莱厄斯",
+        .title = "诺克萨斯之手",
+        .role = "近战 · 重装战士",
+        .lore = "诺克萨斯最令人生畏的铁血统帅，挥舞沉重战斧撕裂防线，在血怒沸腾之际以断头台终结一切强敌。",
+        .passive = .{ "出血", "普攻与技能叠加最多 5 层流血，满层触发「诺克萨斯之力」获 +50% 总攻击力" },
         .base = .{ .hp = 652, .mp = 263, .hp_regen = 2.0, .mp_regen = 1.4, .ad = 64, .armor = 39, .mr = 32, .attack_speed = 0.625, .ms = 340, .range = 175 },
         .per = .{ .hp = 114, .mp = 45, .hp_regen = 0.18, .mp_regen = 0.12, .ad = 5.0, .armor = 4.6, .mr = 2.05, .as_pct = 0.02 },
         .projectile_speed = 0,
         .color = undefined,
         .abilities = .{
-            .{ .style = .grit_q, .windup = 0.55, .recover = 0.15, .name = "旋斧", .desc = "环身挥斧；外圈全伤叠流血并按命中英雄回复已损生命，内圈半伤", .kind = .special, .cd = 9, .cd_per = 1, .mana = 40, .dmg = 90, .dmg_per = 15, .ad = 0.90, .radius = 400 },
-            .{ .style = .grit_w, .windup = 0, .recover = 0, .name = "沉劈", .desc = "重置并扩距普攻至 300 造成高额伤与减速；击杀返蓝并减半冷却", .kind = .special, .cd = 5, .cd_per = 0, .mana = 30, .range = 300, .cc = .slow, .cc_amt = 0.5, .cc_dur = 1.0 },
-            .{ .style = .grit_e, .windup = 0.24, .recover = 0.14, .name = "拽斧", .desc = "被动获高额护甲穿透；主动将前方锥形敌人强拉击飞并减速", .kind = .special, .cd = 26, .cd_per = 2.5, .mana = 45, .range = 535, .radius = 0.50, .cc = .stun, .cc_amt = 1, .cc_dur = 0.75 },
-            .{ .style = .grit_r, .windup = 0.35, .recover = 0.15, .name = "断坯", .desc = "跃斩真实伤害，目标每层渗裂+30%伤；斩杀后可再次施放", .kind = .special, .cd = 120, .cd_per = 20, .mana = 100, .dmg = 100, .dmg_per = 100, .ad = 1.20, .dtype = .true_damage, .range = 460 },
+            .{ .style = .darius_q, .windup = 0.55, .recover = 0.15, .name = "大杀四方", .desc = "蓄力环身挥斧；外圈斧刃全额伤害、叠层并按命中英雄回复已损生命，内圈半伤", .kind = .special, .cd = 9, .cd_per = 1, .mana = 40, .dmg = 90, .dmg_per = 15, .ad = 0.90, .radius = 400 },
+            .{ .style = .darius_w, .windup = 0, .recover = 0, .name = "致残打击", .desc = "重置并延长下次普攻射程至 300，造成高额伤害与减速；击杀返还法力并减半冷却", .kind = .special, .cd = 5, .cd_per = 0, .mana = 30, .range = 300, .cc = .slow, .cc_amt = 0.5, .cc_dur = 1.0 },
+            .{ .style = .darius_e, .windup = 0.24, .recover = 0.14, .name = "无情铁手", .desc = "被动获得高额护甲穿透；主动将前方锥形敌人强拉击飞并减速", .kind = .special, .cd = 26, .cd_per = 2.5, .mana = 45, .range = 535, .radius = 0.50, .cc = .stun, .cc_amt = 1, .cc_dur = 0.75 },
+            .{ .style = .darius_r, .windup = 0.35, .recover = 0.15, .name = "诺克萨斯断头台", .desc = "跃起处决造成真实伤害，目标每层出血 +30% 伤害；斩杀后可再次施放", .kind = .special, .cd = 120, .cd_per = 20, .mana = 100, .dmg = 100, .dmg_per = 100, .ad = 1.20, .dtype = .true_damage, .range = 460 },
         },
         .skill_order = .{ 0, 2, 1 },
         .build = &.{ .dorans_blade, .boots, .stridebreaker, .steelcaps, .steraks_gage, .black_cleaver, .deaths_dance, .jaksho },
     },
     .{
-        .name = "玄",
-        .title = "封窑主",
+        .name = "莫德凯撒",
+        .title = "铁铠冥魂",
         .role = "近战 · 法系重装",
-        .lore = "黑窑一闭天地绝，杵落处万籁俱灰，生者唯剩其一。",
-        .passive = .{ "烟萦", "命中 3 次激活黑烟光环持续魔伤、加速且普攻附 40% AP" },
+        .lore = "两度陨落又两度归来的远古暴君，统御冥界亡魂之力，挥舞巨锤夜陨将孤立之敌拖入死者领域。",
+        .passive = .{ "黑暗起兮", "普攻与技能命中 3 次激活黑暗领域持续魔伤与加速，且普攻附带 40% 法强伤害" },
         .base = .{ .hp = 645, .mp = 0, .hp_regen = 1.8, .mp_regen = 0, .ad = 61, .armor = 37, .mr = 32, .attack_speed = 0.62, .ms = 335, .range = 175 },
         .per = .{ .hp = 108, .mp = 0, .hp_regen = 0.16, .mp_regen = 0, .ad = 3.7, .armor = 4.2, .mr = 2.0, .as_pct = 0.02 },
         .projectile_speed = 0,
+        .resource = .none,
         .color = undefined,
         .abilities = .{
-            .{ .style = .soot_q, .windup = 0.45, .recover = 0.15, .name = "重杵", .desc = "前方矩形猛砸造成魔法伤害，仅命中孤立单个目标时显著增伤", .kind = .special, .cd = 8, .cd_per = 1, .mana = 0, .dmg = 45, .dmg_per = 35, .ad = 1.20, .ap = 0.70, .dtype = .magic, .range = 625, .radius = 160 },
-            .{ .style = .soot_w, .windup = 0, .recover = 0.08, .name = "凝壳", .desc = "被动储伤为池；一段化为护盾，二段重施消耗剩余护盾回血", .kind = .special, .cd = 12, .cd_per = 1, .mana = 0, .dtype = .magic },
-            .{ .style = .soot_e, .windup = 0.35, .recover = 0.15, .name = "烟爪", .desc = "被动获法术穿透；主动伸爪拖拽前方敌人 250 单位并造成魔伤", .kind = .special, .cd = 18, .cd_per = 2, .mana = 0, .dmg = 45, .dmg_per = 15, .ap = 0.40, .dtype = .magic, .range = 700, .radius = 160 },
-            .{ .style = .soot_r, .windup = 0.38, .recover = 0.15, .name = "封窑", .desc = "将目标拖入黑窑单挑 7 秒隔绝外界；击杀窃取 10% 属性并召残影", .kind = .special, .cd = 140, .cd_per = 20, .mana = 0, .dtype = .magic, .range = 650, .radius = 1200 },
+            .{ .style = .mordekaiser_q, .windup = 0.45, .recover = 0.15, .name = "破灭之锤", .desc = "挥舞夜陨猛砸前方矩形造成魔法伤害，仅命中孤立单个目标时显著增伤", .kind = .special, .cd = 8, .cd_per = 1, .mana = 0, .dmg = 45, .dmg_per = 35, .ad = 1.20, .ap = 0.70, .dtype = .magic, .range = 625, .radius = 160 },
+            .{ .style = .mordekaiser_w, .windup = 0, .recover = 0.08, .name = "不坏之身", .desc = "被动储存造成与承受的伤害；一段化为护盾，二段重施消耗剩余护盾回复生命", .kind = .special, .cd = 12, .cd_per = 1, .mana = 0, .dtype = .magic },
+            .{ .style = .mordekaiser_e, .windup = 0.35, .recover = 0.15, .name = "断魂一扼", .desc = "被动获得法术穿透；主动唤出冥爪将前方敌人拽向自身 250 单位并造成魔法伤害", .kind = .special, .cd = 18, .cd_per = 2, .mana = 0, .dmg = 45, .dmg_per = 15, .ap = 0.40, .dtype = .magic, .range = 700, .radius = 160 },
+            .{ .style = .mordekaiser_r, .windup = 0.38, .recover = 0.15, .name = "轮回绝境", .desc = "将敌方英雄拖入死者领域单挑 7 秒隔绝外界；击杀窃取 10% 核心属性并召残影", .kind = .special, .cd = 140, .cd_per = 20, .mana = 0, .dtype = .magic, .range = 650, .radius = 1200 },
         },
         .skill_order = .{ 0, 2, 1 },
         .build = &.{ .dorans_ring, .boots, .rylais, .steelcaps, .riftmaker, .liandrys, .bloodletters_curse, .zhonyas },
     },
     .{
-        .name = "霆",
-        .title = "撼塔兽",
-        .role = "近战 · 重装破阵",
-        .lore = "奔雷起足，裂塔熄火；古窑石兽怒吼时，城垣亦随之震颤。",
-        .passive = .{ "涌息", "攻击或承受伤害时周期性回复自身生命，肉搏续航极强" },
+        .name = "沃利贝尔",
+        .title = "不灭狂雷",
+        .role = "近战 · 重装战士",
+        .lore = "弗雷尔卓德狂暴的雷霆半神，憎恶一切束缚野性的文明高墙，以撕裂天穹的雷暴与巨爪碾碎城垣。",
+        .passive = .{ "狂雷渐起", "在攻击与承受伤害期间周期性回复自身生命，近身缠斗续航极强" },
         .base = .{ .hp = 650, .mp = 350, .hp_regen = 1.9, .mp_regen = 1.6, .ad = 65, .armor = 37, .mr = 32, .attack_speed = 0.625, .ms = 340, .range = 175 },
         .per = .{ .hp = 112, .mp = 45, .hp_regen = 0.17, .mp_regen = 0.14, .ad = 4.0, .armor = 4.5, .mr = 2.1, .as_pct = 0.025 },
         .projectile_speed = 0,
         .color = undefined,
         .abilities = .{
-            .{ .style = .storm_q, .windup = 0, .recover = 0, .name = "奔雷", .desc = "获得移速加成（朝敌方英雄更强），下次普攻造成重击并眩晕", .kind = .special, .cd = 14, .cd_per = 1, .mana = 50, .dmg = 50, .dmg_per = 25, .ad = 0.75, .range = 300 },
-            .{ .style = .storm_w, .windup = 0.14, .recover = 0.10, .name = "重啮", .desc = "撕咬目标并留印；对同一印记再施造成双倍伤并回复自身生命", .kind = .special, .cd = 5, .cd_per = 0, .mana = 30, .dmg = 40, .dmg_per = 20, .ad = 0.65, .range = 325 },
-            .{ .style = .storm_e, .windup = 0.12, .recover = 0.10, .name = "落霆", .desc = "指定区 1.2 秒后落雷减速；落雷时自身位于圈内则获得护盾", .kind = .special, .cd = 13, .cd_per = 0, .mana = 60, .dmg = 70, .dmg_per = 35, .ad = 0.80, .range = 1200, .radius = 300 },
-            .{ .style = .storm_r, .windup = 0.15, .recover = 0.15, .name = "天倾", .desc = "跃砸范围减速、获额外生命，并震熄附近敌方防御塔 4–8 秒", .kind = .special, .cd = 160, .cd_per = 20, .mana = 100, .dmg = 150, .dmg_per = 125, .ad = 1.50, .range = 550, .radius = 350 },
+            .{ .style = .volibear_q, .windup = 0, .recover = 0, .name = "擂首一击", .desc = "四足奔袭获得移速加成（朝敌方英雄更强），下次普攻重击并眩晕目标", .kind = .special, .cd = 14, .cd_per = 1, .mana = 50, .dmg = 50, .dmg_per = 25, .ad = 0.75, .range = 300 },
+            .{ .style = .volibear_w, .windup = 0.14, .recover = 0.10, .name = "暴怒撕咬", .desc = "撕咬目标并留下创伤印记；对同一印记再次施放造成双倍伤害并回复自身生命", .kind = .special, .cd = 5, .cd_per = 0, .mana = 30, .dmg = 40, .dmg_per = 20, .ad = 0.65, .range = 325 },
+            .{ .style = .volibear_e, .windup = 0.12, .recover = 0.10, .name = "霹雳天降", .desc = "召唤雷电 1.2 秒后轰落指定区域减速敌人；自身位于雷区中则获得护盾", .kind = .special, .cd = 13, .cd_per = 0, .mana = 60, .dmg = 70, .dmg_per = 35, .ad = 0.80, .range = 1200, .radius = 300 },
+            .{ .style = .volibear_r, .windup = 0.15, .recover = 0.15, .name = "天声震落", .desc = "化身雷霆巨熊跃砸范围减速、获额外生命，并震熄附近敌方防御塔 4–8 秒", .kind = .special, .cd = 160, .cd_per = 20, .mana = 100, .dmg = 150, .dmg_per = 125, .ad = 1.50, .range = 550, .radius = 350 },
         },
         .skill_order = .{ 1, 0, 2 },
         .build = &.{ .dorans_ring, .boots, .riftmaker, .merc_treads, .unending_despair, .spirit_visage, .jaksho, .steraks_gage },
     },
     .{
-        .name = "魁",
-        .title = "陶拳豪",
-        .role = "近战 · 承伤重拳",
-        .lore = "双拳擂碎千钧胎，挨得最狠的拳，往往打回最致命的一击。",
-        .passive = .{ "蓄劲", "所受物伤 80% 存为烈劲，普攻消耗烈劲附加物理伤害" },
+        .name = "瑟提",
+        .title = "腕豪",
+        .role = "近战 · 重装战士",
+        .lore = "艾欧尼亚地下斗兽场的无冕之王，凭借霸道双拳与愈战愈勇的豪意，在拳拳到肉的对轰中主宰全场。",
+        .passive = .{ "沙场豪情", "所受物理伤害的 80% 储存为豪意，普攻消耗豪意附加额外物理伤害" },
         .base = .{ .hp = 670, .mp = 0, .hp_regen = 2.0, .mp_regen = 0, .ad = 64, .armor = 35, .mr = 32, .attack_speed = 0.625, .ms = 340, .range = 150 },
         .per = .{ .hp = 115, .mp = 0, .hp_regen = 0.18, .mp_regen = 0, .ad = 4.1, .armor = 4.4, .mr = 2.0, .as_pct = 0.025 },
         .projectile_speed = 0,
         .color = undefined,
         .abilities = .{
-            .{ .style = .brawl_q, .windup = 0, .recover = 0, .name = "连拳", .desc = "朝敌方英雄移动加速，重置并强化下两击附目标最大生命伤", .kind = .special, .cd = 9, .cd_per = 1, .mana = 0, .range = 350 },
-            .{ .style = .brawl_w, .windup = 0.25, .recover = 0.12, .name = "轰劲", .desc = "消耗全部烈劲化盾并轰拳：中轴线真伤，两侧物理伤害", .kind = .special, .cd = 18, .cd_per = 1.5, .mana = 0, .dmg = 60, .dmg_per = 20, .range = 600, .radius = 130 },
-            .{ .style = .brawl_e, .windup = 0.22, .recover = 0.12, .name = "夹撞", .desc = "拉拽双侧敌人向自身造成物伤；双侧命中则撞晕，单侧仅减速", .kind = .special, .cd = 16, .cd_per = 1.5, .mana = 0, .dmg = 60, .dmg_per = 20, .ad = 0.80, .range = 490, .radius = 140 },
-            .{ .style = .brawl_r, .windup = 0.15, .recover = 0.15, .name = "抱砸", .desc = "抱起敌方英雄跃砸指定方向，落地范围高额物理伤并减速", .kind = .special, .cd = 120, .cd_per = 20, .mana = 0, .dmg = 200, .dmg_per = 100, .ad = 1.50, .range = 400, .radius = 320 },
+            .{ .style = .sett_q, .windup = 0, .recover = 0, .name = "屈人之威", .desc = "朝敌方英雄移动获得加速，重置并强化下两次普攻附带目标最大生命伤害", .kind = .special, .cd = 9, .cd_per = 1, .mana = 0, .range = 350 },
+            .{ .style = .sett_w, .windup = 0.25, .recover = 0.12, .name = "蓄意轰拳", .desc = "消耗全部豪意化为护盾并轰出重拳：中轴线造成真实伤害，两侧造成物理伤害", .kind = .special, .cd = 18, .cd_per = 1.5, .mana = 0, .dmg = 60, .dmg_per = 20, .range = 600, .radius = 130 },
+            .{ .style = .sett_e, .windup = 0.22, .recover = 0.12, .name = "强手裂颅", .desc = "拉拽左右两侧敌人向自身撞击；两侧均有敌人则眩晕，仅单侧命中则减速", .kind = .special, .cd = 16, .cd_per = 1.5, .mana = 0, .dmg = 60, .dmg_per = 20, .ad = 0.80, .range = 490, .radius = 140 },
+            .{ .style = .sett_r, .windup = 0.15, .recover = 0.15, .name = "叹为观止", .desc = "抱起一名敌方英雄跃向指定方向狠狠砸地，对落点范围造成高额物理伤害与减速", .kind = .special, .cd = 120, .cd_per = 20, .mana = 0, .dmg = 200, .dmg_per = 100, .ad = 1.50, .range = 400, .radius = 320 },
         },
         .skill_order = .{ 1, 0, 2 },
         .build = &.{ .dorans_blade, .boots, .stridebreaker, .steelcaps, .overlords_bloodmail, .steraks_gage, .black_cleaver, .heartsteel },
@@ -231,7 +231,7 @@ pub const ash = struct {
     pub const grove_speed: f32 = 3200;
 };
 
-pub const pyre = struct {
+pub const aatrox = struct {
     pub const passive_cd_max: f32 = 22.0;
     pub const passive_cd_min: f32 = 8.59;
     pub const passive_range: f32 = 50.0;
@@ -249,7 +249,7 @@ pub const pyre = struct {
     pub const q_knockup: f32 = 0.25;
     pub const q_wild_bonus: f32 = 25.0;
     pub const w_tether_t: f32 = 1.0;
-    pub const w_tether_r: f32 = 260.0;
+    pub const w_cage: struct { near: f32, far: f32, near_hw: f32, far_hw: f32 } = .{ .near = 280.0, .far = 350.0, .near_hw = 160.0, .far_hw = 275.0 };
     pub const e_speed: f32 = 1600.0;
     pub const e_ult_speed: f32 = 2680.0;
     pub const e_vamp_base: f32 = 0.16;
@@ -262,7 +262,7 @@ pub const pyre = struct {
     pub const r_heal = [3]f32{ 0.50, 0.75, 1.00 };
 };
 
-pub const shard = struct {
+pub const riven = struct {
     pub const stack_cap: u8 = 3;
     pub const stack_dur: f32 = 6.0;
     pub const passive_ad_min: f32 = 0.30;
@@ -271,13 +271,15 @@ pub const shard = struct {
     pub const q_window: f32 = 4.0;
     pub const q_recast_lock: f32 = 0.3125;
     pub const q_knockback: f32 = 75.0;
+    pub const q3_windup: f32 = 0.295;
+    pub const q3_arc_h: f32 = 2.25;
     pub const r_dur: f32 = 15.0;
     pub const r_ad_pct: f32 = 0.25;
     pub const r_range_bonus: f32 = 75.0;
     pub const r_angle: f32 = 0.32;
 };
 
-pub const glint = struct {
+pub const fiora = struct {
     pub const vital_refresh: f32 = 4.0;
     pub const vital_dmg: f32 = 0.03;
     pub const vital_ms: f32 = 0.08;
@@ -296,7 +298,7 @@ pub const glint = struct {
     pub const r_heal = [3]f32{ 50.0, 75.0, 100.0 };
 };
 
-pub const plume = struct {
+pub const irelia = struct {
     pub const stack_cap: u8 = 4;
     pub const stack_dur: f32 = 6.0;
     pub const mark_dur: f32 = 4.0;
@@ -304,6 +306,7 @@ pub const plume = struct {
     pub const w_min_hold: f32 = 0.15;
     pub const w_reduce = [5]f32{ 0.30, 0.35, 0.40, 0.45, 0.50 };
     pub const e_win: f32 = 4.0;
+    pub const e_snap_delay: f32 = 0.25;
     pub const e_stun = [5]f32{ 0.75, 1.0, 1.25, 1.5, 1.75 };
     pub const cage_r: f32 = 320.0;
     pub const cage_dur = [3]f32{ 2.5, 3.0, 3.5 };
@@ -312,7 +315,7 @@ pub const plume = struct {
     pub const cage_slow_dur = [3]f32{ 1.5, 2.0, 2.5 };
 };
 
-pub const cord = struct {
+pub const camille = struct {
     pub const shield_cd: f32 = 14.0;
     pub const shield_pct: f32 = 0.06;
     pub const shield_dur: f32 = 2.0;
@@ -337,7 +340,7 @@ pub const cord = struct {
     pub const r_onhit = [3]f32{ 0.05, 0.10, 0.15 };
 };
 
-pub const grit = struct {
+pub const darius = struct {
     pub const bleed_cap: u8 = 5;
     pub const bleed_dur: f32 = 5.0;
     pub const bleed_dps: f32 = 2.4;
@@ -351,15 +354,20 @@ pub const grit = struct {
     pub const r_recast_win: f32 = 6.0;
 };
 
-pub const soot = struct {
+pub const mordekaiser = struct {
     pub const stack_cap: u8 = 3;
     pub const stack_dur: f32 = 4.0;
     pub const aura_r: f32 = 375.0;
     pub const aura_ms: f32 = 0.03;
     pub const pool_pct: f32 = 0.075;
+    pub const pool_dealt_pct: f32 = 0.45;
+    pub const pool_non_hero_scale: f32 = 0.25;
     pub const pool_min_pct: f32 = 0.05;
     pub const pool_max_pct: f32 = 0.30;
+    pub const pool_decay_delay: f32 = 1.0;
+    pub const pool_decay_rate: f32 = 0.005;
     pub const w_shield_dur: f32 = 5.0;
+    pub const w_shield_decay_rate: f32 = 0.005;
     pub const w_heal = [5]f32{ 0.325, 0.35, 0.375, 0.40, 0.425 };
     pub const e_pen = [5]f32{ 0.025, 0.05, 0.075, 0.10, 0.125 };
     pub const e_pull: f32 = 250.0;
@@ -368,7 +376,7 @@ pub const soot = struct {
     pub const r_steal: f32 = 0.10;
 };
 
-pub const storm = struct {
+pub const volibear = struct {
     pub const passive_icd: f32 = 0.5;
     pub const passive_atk_pct: f32 = 0.012;
     pub const passive_hit_pct: f32 = 0.008;
@@ -386,7 +394,7 @@ pub const storm = struct {
     pub const r_tower_r: f32 = 600.0;
 };
 
-pub const brawl = struct {
+pub const sett = struct {
     pub const grit_store: f32 = 0.80;
     pub const grit_cap_pct: f32 = 0.50;
     pub const grit_spend: f32 = 0.10;

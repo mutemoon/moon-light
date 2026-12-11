@@ -1,10 +1,3 @@
-//! Non-Blocking Asynchronous Sculpt Worker (`pipeline/async_worker.zig`).
-//! Decouples procedural sculpting (L0–L6) from the interactive 60fps UI & camera render loop:
-//!   - Dedicated background thread with zero idle CPU usage (`std.Io` futex sleep)
-//!   - Latest-Wins request coalescing: rapid 120Hz slider drags never queue a backlog
-//!   - Progressive Two-Stage Sculpting: live drag runs LOD1 (~59ms skin / 0.6ms fat) -> mouse release auto-refines LOD2
-//!   - Zero-copy 6-slot GPU handoff: main thread uploads ONLY dirty layer slices (`< 2.5ms`) right after its frame fence
-//!   - Pure DAG-clean: zero Vulkan imports (optional GPU Compute solver injected via `GpuProvider` callbacks from `app/`)
 const std = @import("std");
 const spec = @import("../core/spec.zig");
 const params_mod = @import("../core/params.zig");
@@ -17,7 +10,7 @@ const compiler = @import("compiler.zig");
 const character = @import("character.zig");
 
 const FutexMutex = struct {
-    state: std.atomic.Value(u32) = .init(0), // 0 = unlocked, 1 = locked
+    state: std.atomic.Value(u32) = .init(0),
 
     fn lock(self: *FutexMutex, io: std.Io) void {
         var spins: usize = 0;
@@ -86,8 +79,8 @@ pub const AsyncSculptWorker = struct {
     pending_req: SculptRequest = .{},
     completed_gen: u64 = 0,
     wake_seq: std.atomic.Value(u32) = .init(0),
-    ready_flag: std.atomic.Value(u32) = .init(0), // 1 = ready for main thread GPU upload
-    busy_flag: std.atomic.Value(u32) = .init(0), // 1 = worker currently rebuilding
+    ready_flag: std.atomic.Value(u32) = .init(0),
+    busy_flag: std.atomic.Value(u32) = .init(0),
     stop_flag: std.atomic.Value(u32) = .init(0),
 
     staged_snap: WorkerSnapshot = .{},
@@ -104,7 +97,7 @@ pub const AsyncSculptWorker = struct {
         errdefer gpa.destroy(self);
 
         var pipe = character.CharacterPipeline.init(gpa);
-        pipe.pack_merged = false; // Zero-repack 6-slot GPU upload mode!
+        pipe.pack_merged = false;
         pipe.full_audit = false;
         pipe.debug_profile = false;
 
@@ -116,7 +109,6 @@ pub const AsyncSculptWorker = struct {
         };
         errdefer self.pipe.deinit();
 
-        // Fast initial cold build (~750ms on 24 threads) so frame 0 opens immediately with full LOD2 character!
         _ = try self.pipe.rebuildEx(io, init_params, init_pose, 2, true, true);
         self.pending_req = .{
             .gen = 1,
@@ -149,7 +141,6 @@ pub const AsyncSculptWorker = struct {
         self.gpa.destroy(self);
     }
 
-    /// Initial upload helper before entering the 60fps loop (main thread owns `pipe` until first `submit`).
     pub fn initialUpload(self: *AsyncSculptWorker, comptime UploadCtx: type, ctx: *UploadCtx, comptime upload_fn: fn (*UploadCtx, [6]*const compiler.LayerCompiled, [6]u64) void, main_trace: *trace_mod.SculptTrace) !void {
         self.pipe_mtx.lock(self.io);
         defer self.pipe_mtx.unlock(self.io);
@@ -157,7 +148,6 @@ pub const AsyncSculptWorker = struct {
         try main_trace.cloneFrom(&self.pipe.trace);
     }
 
-    /// Non-blocking Latest-Wins submit (< 1 microsecond!). Never stalls the UI thread.
     pub fn submit(
         self: *AsyncSculptWorker,
         params: params_mod.AnatomyParams,
@@ -189,8 +179,6 @@ pub const AsyncSculptWorker = struct {
         return self.cached_snap;
     }
 
-    /// Non-blocking per-frame poll called right after Vulkan frame fence wait.
-    /// When a background build finishes, copies ONLY dirty GPU layer slices (`< 2.5ms`) + tiny trace clone (`< 0.05ms`).
     pub fn tryConsumeReady(
         self: *AsyncSculptWorker,
         comptime UploadCtx: type,
@@ -199,7 +187,6 @@ pub const AsyncSculptWorker = struct {
         main_trace: *trace_mod.SculptTrace,
     ) !bool {
         if (self.ready_flag.load(.acquire) == 0) return false;
-        // Worker is guaranteed parked waiting on `ready_flag == 0` -> zero lock contention!
         upload_fn(ctx, self.pipe.layerSlices(), self.pipe.layer_gens);
         try main_trace.cloneFrom(&self.pipe.trace);
         self.cached_snap = self.staged_snap;
@@ -209,7 +196,6 @@ pub const AsyncSculptWorker = struct {
         return true;
     }
 
-    /// Thread-safe raycast across the 5 compiled layers for explicit `Space`/`S` director picking.
     pub fn raycastLayers(
         self: *AsyncSculptWorker,
         show_bone: bool,
@@ -280,14 +266,12 @@ pub const AsyncSculptWorker = struct {
     fn workerMain(self: *AsyncSculptWorker) void {
         var seen_seq = self.wake_seq.load(.acquire);
         while (self.stop_flag.load(.acquire) == 0) {
-            // Wait until main thread consumes previous ready layers (at most 1 render frame!)
             while (self.ready_flag.load(.acquire) != 0) {
                 if (self.stop_flag.load(.acquire) != 0) return;
                 self.io.futexWaitUncancelable(u32, &self.ready_flag.raw, 1);
             }
             if (self.stop_flag.load(.acquire) != 0) return;
 
-            // Atomically grab the LATEST request (automatically coalescing intermediate slider drags!)
             self.req_mtx.lock(self.io);
             const job = self.pending_req;
             const has_work = (job.gen != self.completed_gen);
@@ -305,7 +289,6 @@ pub const AsyncSculptWorker = struct {
 
             self.busy_flag.store(1, .release);
 
-            // Lazily spin up isolated standalone Vulkan Compute solver ONLY if user toggles GPU Compute!
             if (job.use_gpu and !self.gpu_init_tried) {
                 self.gpu_init_tried = true;
                 if (self.gpu_provider) |gp| {
@@ -325,7 +308,6 @@ pub const AsyncSculptWorker = struct {
             self.completed_gen = job.gen;
             self.ready_flag.store(1, .release);
 
-            // Check if no newer request arrived during this rebuild
             self.req_mtx.lock(self.io);
             const still_pending = (self.pending_req.gen != self.completed_gen);
             self.req_mtx.unlock(self.io);

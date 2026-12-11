@@ -1,15 +1,3 @@
-//! Verified Real-World Human Anthropometric Dataset (ANSUR II, Gordon et al., 2014, US Army Natick, Public Domain)
-//! + Osteometric Proportions & Anatomical Bony Landmarks (Origin/Insertion coordinate anchors for L1-L5).
-//!
-//! Reference population means (in millimeters):
-//!   ANSUR II Female (n = 1,986): stature 1629, acromialheight 1335, suprasternaleheight 1330,
-//!     cervicaleheight 1320, iliocristaleheight 995, waistheightomphalion 988, trochanterionheight 855,
-//!     crotchheight 745, kneeheightmidpatella 455, tibialheight 409, lateralmalleolusheight 63,
-//!     biacromialbreadth 365, hipbreadth 353, shoulderelbowlength 324, handlength 177, footlength 239,
-//!     headlength 190, headbreadth 147, bizygomaticbreadth 133.
-//!   ANSUR II Male (n = 4,082): stature 1756, acromialheight 1441, suprasternaleheight 1439,
-//!     cervicaleheight 1430, iliocristaleheight 1055, trochanterionheight 917, kneeheightmidpatella 488,
-//!     lateralmalleolusheight 68, biacromialbreadth 416, headlength 200, headbreadth 154.
 const std = @import("std");
 const math = @import("ui_kit").math;
 const spec = @import("spec.zig");
@@ -45,10 +33,9 @@ pub const Anthropometry = struct {
     head_w: f32,
     head_h: f32,
     bizygomatic_w: f32,
-    q_angle_deg: f32, // physiological femur Q-angle: ~17 deg female, ~13.5 deg male
+    q_angle_deg: f32,
 };
 
-/// ANSUR II Adult Female population means (Gordon et al., 2014, meters).
 pub const female_mean: Anthropometry = .{
     .stature = 1.629,
     .acromial_h = 1.335,
@@ -77,7 +64,6 @@ pub const female_mean: Anthropometry = .{
     .q_angle_deg = 17.0,
 };
 
-/// ANSUR II Adult Male population means (Gordon et al., 2014, meters).
 pub const male_mean: Anthropometry = .{
     .stature = 1.756,
     .acromial_h = 1.441,
@@ -110,16 +96,10 @@ fn lerp(a: f32, b: f32, t: f32) f32 {
     return a + (b - a) * t;
 }
 
-/// Derives a complete CharSpec directly from verified ANSUR II real human anthropometry,
-/// transformed continuously by `sex` (0 female -> 1 male) and `stylize_anime` (0 real -> 1 stylized anime).
 pub fn deriveSpec(name: []const u8, sex: f32, stylize_anime: f32, muscle_mass: f32, body_fat_pct: f32, style_mode: spec.StyleMode, include_hair: bool) CharSpec {
     const s = std.math.clamp(sex, 0, 1);
     const st = std.math.clamp(stylize_anime, 0, 1);
 
-    // 1. Interpolate verified ANSUR II baseline (0 = Female, 1 = Male)
-    //    - Real Male (sex=1, st=0): lean heroic warrior ~1.80m, ~7.8 heads (cf. Yone reference!)
-    //    - Real Female (sex=0, st=0): ANSUR II mean 1.629m, ~7.47 heads
-    //    - Stylized Anime Female (sex=0, st=1): slender graceful ~1.58m, ~6.50 heads (cf. Furina / Yae Miko!)
     const raw_h = lerp(female_mean.stature, male_mean.stature, s);
     const male_hero_h = lerp(raw_h, 1.80, s * (1.0 - st));
     const target_h = lerp(male_hero_h, 1.58, st * (1.0 - 0.5 * s));
@@ -129,7 +109,6 @@ pub fn deriveSpec(name: []const u8, sex: f32, stylize_anime: f32, muscle_mass: f
     const head_w_real = lerp(female_mean.head_w, male_mean.head_w, s) * k;
     const head_d_real = lerp(female_mean.head_len, male_mean.head_len, s) * k;
 
-    // Stylization transform: real human ~7.5-7.8 heads -> stylized anime teen ~6.50 heads!
     const head_h = lerp(head_h_real, target_h / 6.50, st);
     const head_w = lerp(head_w_real, head_h * 0.68, st);
     const head_d = lerp(head_d_real, head_h * 0.74, st);
@@ -144,17 +123,11 @@ pub fn deriveSpec(name: []const u8, sex: f32, stylize_anime: f32, muscle_mass: f
     const y_acro_real = lerp(female_mean.acromial_h, male_mean.acromial_h, s) * k;
     const y_supra_real = lerp(female_mean.suprasternale_h, male_mean.suprasternale_h, s) * k;
 
-    // Graceful leg elongation on stylized anime (~+5.8%, Furina / Yae Miko long slender legs!)
-    // and subtle heroic leg boost on lean male (~+1.5%)
     const leg_boost = 1.0 + 0.058 * st + 0.015 * s * (1.0 - st);
     const y_knee = y_knee_real * leg_boost;
     const y_crotch = y_crotch_real * leg_boost;
     const y_hip_joint = lerp(y_troch_real * leg_boost, y_crotch + 0.058 * k, 0.5);
 
-    // CRITICAL TRUE-HUMAN SHOULDER-NECK VERTICAL ANATOMY (calibrated to ANSUR II + 3D osteology turnarounds!):
-    // Suprasternal notch (`y_clavicle`) sits ~8.1cm (F) / ~8.7cm (M) below chin; clavicle rises ~8-11 deg
-    // laterally & sweeps ~22-28 deg posteriorly to the acromion roof; glenohumeral joint (`y_shoulder`)
-    // sits ~2.2-2.5cm below the acromion hood (~0.5-0.8cm below suprasternal notch), right beside Ribs 2-3!
     const y_clavicle = lerp(y_supra_real, y_chin - head_h * 0.285, st);
     const y_shoulder_real = y_clavicle - lerp(0.008, 0.005, s) * k;
     const y_shoulder_anime = y_clavicle - 0.010;
@@ -173,9 +146,6 @@ pub fn deriveSpec(name: []const u8, sex: f32, stylize_anime: f32, muscle_mass: f
     const chest_w_real = lerp(female_mean.chest_w, male_mean.chest_w, s) * k;
     const chest_d_real = lerp(female_mean.chest_d, male_mean.chest_d, s) * k;
 
-    // TRUE GLENOHUMERAL JOINT CENTER (`shoulder_x` sits ~2.0-2.4cm MEDIAL to lateral acromion tip!):
-    // Ensures bony biacromial breadth matches ANSUR II (41.6-42.6cm M, 36.0-36.5cm F) with realistic
-    // ~15-16cm clavicles and humeral head hugging the outer ribcage (ZERO coat-hanger canyon!).
     const shoulder_x = lerp(
         biacromial * lerp(0.436, 0.448, s),
         biacromial * lerp(0.392, 0.430, s),
@@ -232,7 +202,6 @@ pub fn deriveSpec(name: []const u8, sex: f32, stylize_anime: f32, muscle_mass: f
         .y_clavicle = y_clavicle,
         .y_neck_base = y_neck_base,
         .y_chin = y_chin,
-        // Authentic cylindrical human neck diameter (~38% head_w anime female, ~55% real female, ~62% lean male!)
         .neck_rx = lerp(lerp(0.0405, 0.0475, s) * k, 0.0315, st * (1.0 - 0.45 * s)),
         .neck_rz = lerp(lerp(0.0435, 0.0505, s) * k, 0.0350, st * (1.0 - 0.45 * s)),
         .shoulder_x = shoulder_x,
@@ -251,7 +220,6 @@ pub fn deriveSpec(name: []const u8, sex: f32, stylize_anime: f32, muscle_mass: f
         .knee_r = lerp(0.045, 0.050, s) * k * (1.0 - 0.14 * st),
         .calf_rx = lerp(0.0525, 0.0565, s) * k * (1.0 - 0.14 * st) * (0.86 + 0.16 * muscle_mass),
         .calf_rz = lerp(0.0535, 0.0580, s) * k * (1.0 - 0.14 * st) * (0.86 + 0.16 * muscle_mass),
-        // Authentic slender human supramalleolar ankles (~2.3:1 calf-to-ankle width ratio, zero stovepipe ankles!)
         .ankle_rx = lerp(lerp(0.0238, 0.0282, s) * k, 0.0208, st * (1.0 - 0.40 * s)),
         .ankle_rz = lerp(lerp(0.0315, 0.0365, s) * k, 0.0268, st * (1.0 - 0.40 * s)),
         .arm_a_pose_deg = 21.0,
@@ -260,7 +228,6 @@ pub fn deriveSpec(name: []const u8, sex: f32, stylize_anime: f32, muscle_mass: f
         .hand_len = hand_len,
         .hip_x = lerp(hip_rx * 0.52, hip_rx * 0.49, s),
         .foot_len = foot_len,
-        // Real human eyes sit at ~47% of head height; anime neoteny lowers them smoothly to ~40%
         .eye_y_frac = lerp(0.475, 0.398, st),
         .eye_x = lerp(head_w * 0.215, 0.0335, st),
         .eye_half_w = lerp(0.0155, 0.0242, st),
@@ -283,7 +250,6 @@ pub fn presetRealFemale() CharSpec {
 }
 
 pub fn presetRealMale() CharSpec {
-    // Lean athletic warrior physique (~7.8 heads, broad level shoulders, tight waist, crisp anatomy — cf. Yone!)
     var sp = deriveSpec("ansur2_male_real", 1.0, 0.0, 1.16, 0.095, .anatomy_pure, false);
     sp.skin_tightness = 0.86;
     sp.skin_laxity = 0.0;
@@ -308,12 +274,9 @@ pub fn presetElderLax() CharSpec {
 }
 
 pub fn presetAnimeTeen() CharSpec {
-    // Graceful slender stylized anime female (~6.50 heads, delicate vertical neck & horizontal clavicles!)
     return deriveSpec("anime_female_stylized", 0.0, 1.0, 0.72, 0.21, .anime_base, true);
 }
 
-/// Derives a complete `CharSpec` directly from structured `AnatomyParams`, applying ALL global,
-/// skeletal (L1), muscular (L2), adipose (L3), and dermal (L5) parameters deterministically.
 pub fn deriveFromParams(p: params_mod.AnatomyParams) CharSpec {
     var sp = deriveSpec(
         p.preset.specName(),
@@ -325,7 +288,6 @@ pub fn deriveFromParams(p: params_mod.AnatomyParams) CharSpec {
         p.skin.include_hair,
     );
 
-    // 1. Global stature scaling (supports 0.62 child -> 1.25 tall adult!)
     const hs = std.math.clamp(p.global.height_scale, 0.62, 1.25);
     if (@abs(hs - 1.0) > 1e-5) {
         sp.height *= hs;
@@ -379,7 +341,6 @@ pub fn deriveFromParams(p: params_mod.AnatomyParams) CharSpec {
         sp.mouth_half_w *= hs;
     }
 
-    // 2. Lower-limb proportion shift (keeps sole at y = 0, shifts pelvis & upper body coherently!)
     const lr = std.math.clamp(p.global.leg_ratio, 0.85, 1.18);
     if (@abs(lr - 1.0) > 1e-5) {
         const old_hip = sp.y_hip_joint;
@@ -402,7 +363,6 @@ pub fn deriveFromParams(p: params_mod.AnatomyParams) CharSpec {
         sp.height = sp.y_chin + sp.head_h;
     }
 
-    // 3. Cervical spine length adjustment (shifts head & chin cleanly above clavicles!)
     const nl = std.math.clamp(p.bone.neck_length, 0.72, 1.35);
     if (@abs(nl - 1.0) > 1e-5) {
         const neck_span = @max(sp.y_chin - sp.y_clavicle, 0.045);
@@ -412,7 +372,6 @@ pub fn deriveFromParams(p: params_mod.AnatomyParams) CharSpec {
         sp.height = sp.y_chin + sp.head_h;
     }
 
-    // 4. Head & cranial breadth / jaw shape (supports child/petite up to 1.45x!)
     const hds = std.math.clamp(p.global.head_scale, 0.80, 1.45);
     const cw = std.math.clamp(p.bone.cranium_width, 0.80, 1.25);
     sp.head_h *= hds;
@@ -426,14 +385,12 @@ pub fn deriveFromParams(p: params_mod.AnatomyParams) CharSpec {
     sp.height = sp.y_chin + sp.head_h;
     sp.jaw_taper = std.math.clamp(sp.jaw_taper * p.bone.jaw_width, 0.52, 1.15);
 
-    // 5. Upper-limb length & A-pose abduction
     const ar = std.math.clamp(p.global.arm_ratio, 0.85, 1.18);
     sp.upper_arm_len *= ar;
     sp.forearm_len *= ar;
     sp.hand_len *= (0.55 + 0.45 * ar);
     sp.arm_a_pose_deg = std.math.clamp(p.global.arm_a_pose_deg, 10.0, 48.0);
 
-    // 6. Skeletal axial & girdle sculpting dimensions (L1)
     sp.shoulder_x *= std.math.clamp(p.bone.shoulder_width, 0.75, 1.35);
     sp.chest_rx *= std.math.clamp(p.bone.ribcage_width, 0.75, 1.35);
     sp.chest_rz *= std.math.clamp(p.bone.ribcage_depth, 0.75, 1.35);
@@ -456,7 +413,6 @@ pub fn deriveFromParams(p: params_mod.AnatomyParams) CharSpec {
     sp.neck_rx *= (0.72 + 0.28 * rob) * (0.75 + 0.25 * p.muscle.region_head_neck);
     sp.neck_rz *= (0.72 + 0.28 * rob) * (0.75 + 0.25 * p.muscle.region_head_neck);
 
-    // 7. Soft-tissue & dermal overrides (L3/L5)
     sp.bust_protrusion *= std.math.clamp(p.fat.mammary, 0.0, 2.0) * (0.15 + 0.85 * p.fat.gynoid_bias);
     sp.skin_tightness = std.math.clamp(p.skin.tightness, 0.0, 1.0);
     sp.skin_laxity = std.math.clamp(p.skin.laxity, 0.0, 1.0);
@@ -464,20 +420,17 @@ pub fn deriveFromParams(p: params_mod.AnatomyParams) CharSpec {
     sp.include_hair = p.skin.include_hair;
     sp.style_mode = p.skin.style_mode;
 
-    // 8. Embed full structured parameter blocks for L1/L2/L3 builders
     sp.bone_params = p.bone;
     sp.muscle_params = p.muscle;
     sp.fat_params = p.fat;
     return sp;
 }
 
-/// Exact 3D anatomical bony landmark frame transformed into either bind pose or posed space!
-/// Every bone, muscle origin/insertion, fat pad, and superficial vein reads directly from this atlas.
 pub const LandmarkAtlas = struct {
     sp: CharSpec,
     bind_joints: [spec.bone_count]Vec3,
     skin_mats: [spec.bone_count]Mat4,
-    y_shift: f32 = 0, // vertical grounding offset so lowest sole rests at y = 0
+    y_shift: f32 = 0,
 
     pub fn init(sp: CharSpec, pr: pose_mod.PoseResult, y_shift: f32) LandmarkAtlas {
         return .{
@@ -488,13 +441,11 @@ pub const LandmarkAtlas = struct {
         };
     }
 
-    /// Transforms a point rigidly attached to skeletal bone `b` into posed world space.
     pub fn pt(self: *const LandmarkAtlas, b: Bone, bind_pos: Vec3) Vec3 {
         const h = self.skin_mats[@intFromEnum(b)].apply(bind_pos);
         return Vec3.init(h[0], h[1] + self.y_shift, h[2]);
     }
 
-    /// Transforms a point smoothly blended between two adjacent bones `b0` and `b1`.
     pub fn pt2(self: *const LandmarkAtlas, b0: Bone, w0: f32, b1: Bone, w1: f32, bind_pos: Vec3) Vec3 {
         const p0 = self.pt(b0, bind_pos);
         const p1 = self.pt(b1, bind_pos);
@@ -502,7 +453,6 @@ pub const LandmarkAtlas = struct {
         return p0.mul(w0 / s).add(p1.mul(w1 / s));
     }
 
-    /// Computes exact bind-pose coordinate of a named bony landmark (mirrors X cleanly by `side` = +1 left / -1 right).
     pub fn landmarkBind(self: *const LandmarkAtlas, kind: Landmark, side: f32) struct { b: Bone, p: Vec3 } {
         const sp = self.sp;
         const j = self.bind_joints;

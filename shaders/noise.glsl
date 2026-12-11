@@ -1,5 +1,3 @@
-// Integer hashes: float ones (fract(p * 123.34)...) are reassociated by desktop compilers, so the same lattice corner
-// hashes differently from two neighbouring cells and the noise breaks into blocks. Inputs are snapped to 1/64.
 uvec3 pcg3(uvec3 v) {
     v = v * 1664525u + 1013904223u;
     v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;

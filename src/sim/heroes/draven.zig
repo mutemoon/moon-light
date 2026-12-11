@@ -1,4 +1,3 @@
-//! Draven (The Glorious Executioner): Adoration stacks & gold cash-in, catchable Spinning Axes resetting W, Blood Rush ghost, Stand Aside knock-aside, global Whirling Death execute.
 const c = @import("common.zig");
 const std = c.std;
 const data = c.data;
@@ -55,7 +54,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.027,
     },
     .projectile_speed = 1700,
-    .visual_base = .brawl,
+    .visual_base = .sett,
     .resource = .mana,
     .skill_order = .{ 0, 1, 2 },
     .build = &.{ .bloodthirster, .berserkers, .infinity_edge, .trinity_force, .eclipse, .bastionbreaker },
@@ -659,7 +658,6 @@ test "draven kit: Q spinning axe + catch resets W + Adoration cash-in, E knock-a
 
     const ph = g.w.get(g.player, .hero).?;
 
-    // Q empowers attack, W put on CD; hitting target launches parabolic bounce axe + catch zone; catching resets W CD and grants Adoration
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = .{ .x = 6400, .y = 7000 } } });
     g.command(g.player, .{ .cast = .{ .slot = 1, .at = .{ .x = 6400, .y = 7000 } } });
     try std.testing.expect(empoweredAttack(ph));
@@ -689,7 +687,6 @@ test "draven kit: Q spinning axe + catch resets W + Adoration cash-in, E knock-a
     try std.testing.expect(ph.kit.dyn.perm_u >= 1);
     try std.testing.expectEqual(@as(f32, 0), ph.cd[1]);
 
-    // E emits telegraph_rect during windup, fires projectile, knocks aside and slows
     const ep0 = c.posOf(g, enemy);
     g.command(g.player, .{ .cast = .{ .slot = 2, .at = ep0 } });
     c.runSim(g, 0.10);
@@ -702,7 +699,6 @@ test "draven kit: Q spinning axe + catch resets W + Adoration cash-in, E knock-a
     c.runSim(g, 0.55);
     try std.testing.expect(g.w.get(enemy, .buffs).?.has(.slow));
 
-    // R emits telegraph_rect during windup, fires twin boomerangs, executes + Adoration gold cash-in
     ph.kit.dyn.perm_u = 100;
     const gold0 = ph.gold;
     g.w.get(enemy, .health).?.hp = 80;

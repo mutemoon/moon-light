@@ -181,6 +181,7 @@
     .skills = .{
         // Q: Radiant Blast — vertical golden portal -> piercing golden blade -> forward beam burst & shred shield pops
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .fwd = 0.85, .r = 0.68, .h = 0.24, .rot_rel = 1.5708, .tilt = 1.5708, .dur = 0.25, .tex = "radiant_blade", .ink = true, .toon = true, .col = .a, .col2 = .c, .k = 1.30, .a = 0.92, .spin = 2.6, .ramp = .bloom },
                 .{ .what = .flash, .at = 0.02, .pt = .chest, .fwd = 0.85, .r = 0.58, .dur = 0.23, .col = .c, .k = 1.32, .a = 0.92 },
@@ -198,12 +199,12 @@
                 .{ .what = .sprite, .at = 0.02, .pt = .ground, .up = 1.35, .right = -0.82, .r = 0.50, .dur = 0.46, .tex = "shred_emblem", .col = .b, .pal = .gold, .pal2 = .flame, .k = 1.38, .a = 0.96, .toon = true },
                 .{ .what = .stamp, .at = 0.02, .r = 1.25, .dur = 0.42, .tex = "slow_arc", .col = .a, .pal = .aqua, .pal2 = .sunlight, .k = 1.18, .a = 0.78, .toon = true, .ramp = .mark },
                 .{ .what = .emit, .at = 0.02, .pt = .ground, .up = 1.05, .pk = .spark, .radial = true, .count = 14, .speed = .{ 3.4, 7.0 }, .stretch = 0.09, .s0 = 0.16, .s1 = 0.04, .tex = "feather_mote", .col = .a, .pal2 = .aqua, .k = 1.28, .a = 0.90 },
-                .{ .what = .shock, .at = 0.02, .r = 2.0, .dur = 0.24, .col = .a, .pal2 = .aqua, .k = 1.18, .a = 0.68 },
                 .{ .what = .light, .pt = .ground, .up = 1.0, .r = 4.6, .dur = 0.28, .col = .a, .k = 1.15 },
             },
         },
         // W: Celestial Blessing — slender golden beam tether to healed ally + dual helical healing glow & rising sparkles
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.58, .dur = 0.18, .col = .c, .pal = .sunlight, .k = 1.20, .a = 0.86 },
             },
@@ -231,13 +232,13 @@
                 .{ .what = .flash, .pt = .ground, .up = 1.05, .r = 0.85, .dur = 0.22, .col = .c, .pal = .sunlight, .k = 1.28, .a = 0.90 },
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .ground, .up = 0.95, .r = 0.92, .h = 0.34, .tilt = 0.28, .dur = 0.46, .tex = "flame_scroll", .ink = true, .toon = true, .col = .a, .pal = .sunlight, .col2 = .c, .k = 1.28, .a = 0.88, .spin = 3.8 },
                 .{ .what = .stamp, .dk = .glow, .r = 1.25, .dur = 0.44, .col = .a, .pal = .sunlight, .col2 = .a, .k = 1.15, .a = 0.46, .ramp = .bloom },
-                .{ .what = .shock, .r = 1.30, .dur = 0.32, .col = .a, .pal = .sunlight, .k = 1.22, .a = 0.72 },
                 .{ .what = .emit, .at = 0.02, .pk = .star, .pt = .ground, .up = 0.85, .radial = true, .count = 14, .r = 0.68, .speed = .{ 1.2, 3.0 }, .up_vel = 1.9, .jitter = 0.38, .s0 = 0.16, .s1 = 0.05, .tex = "feather_mote", .col = .a, .pal = .sunlight, .col2 = .c, .k = 1.26, .a = 0.88 },
                 .{ .what = .light, .pt = .ground, .up = 1.05, .r = 4.2, .dur = 0.28, .col = .a, .pal = .sunlight, .k = 1.15 },
             },
         },
         // E: Starfire Spellblade — sword ignition -> fiery lance / comet bolt -> 3.5m starburst explosion + 11+ crescent wave
         .{
+            .shape = .single,
             .cast = .{
                 .{ .what = .flash, .pt = .weapon_tip, .r = 0.62, .dur = 0.18, .col = .a, .pal = .sunlight, .k = 1.32, .a = 0.90 },
                 .{ .what = .emit, .pk = .flame, .pt = .weapon_tip, .count = 8, .speed = .{ 1.2, 2.8 }, .up_vel = 0.9, .s0 = 0.18, .tex = "feather_mote", .col = .a, .pal = .sunlight, .pal2 = .flame, .k = 1.28, .a = 0.88 },
@@ -263,12 +264,12 @@
                 .{ .when_variant = 2, .what = .stamp, .at = 0.01, .r = 3.45, .dur = 0.42, .tex = "celestial_burst", .col = .a, .pal = .sunlight, .pal2 = .flame, .k = 1.35, .a = 0.94, .ramp = .strike },
                 .{ .when_variant = 2, .what = .emit, .pt = .ground, .up = 1.05, .pk = .spark, .radial = true, .count = 24, .r = 0.5, .speed = .{ 6.5, 13.0 }, .stretch = 0.11, .s0 = 0.20, .s1 = 0.05, .life = .{ 0.18, 0.34 }, .tex = "feather_mote", .col = .c, .pal2 = .flame, .k = 1.38, .a = 0.94 },
                 .{ .when_variant = 2, .what = .emit, .at = 0.02, .pt = .ground, .up = 0.65, .pk = .flame, .radial = true, .count = 14, .r = 1.2, .speed = .{ 2.5, 5.8 }, .up_vel = 1.6, .s0 = 0.24, .s1 = 0.08, .tex = "feather_mote", .col = .b, .pal = .flame, .pal2 = .sunlight, .k = 1.28, .a = 0.88, .ramp = .ember },
-                .{ .when_variant = 2, .what = .shock, .at = 0.02, .r = 3.5, .dur = 0.32, .col = .a, .pal = .sunlight, .k = 1.28, .a = 0.85 },
                 .{ .when_variant = 2, .what = .light, .pt = .ground, .up = 1.0, .r = 6.2, .dur = 0.34, .col = .b, .pal = .flame, .k = 1.25 },
             },
         },
         // R: Divine Judgment — golden invuln sphere + 5.25m ring + hovering sphere blades -> 13 plunging 3D greatswords & starburst
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 1.45, .dur = 0.26, .col = .c, .pal = .sunlight, .k = 1.32, .a = 0.92 },
                 .{ .what = .shock, .r = 3.2, .dur = 0.32, .col = .a, .k = 1.18, .a = 0.78 },

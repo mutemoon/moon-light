@@ -1,4 +1,3 @@
-//! Spatial fields: projectile walls/reflectors, cages, realm isolation, corpses, tethers, ground zones.
 const std = @import("std");
 const math = @import("math");
 const data = @import("data.zig");
@@ -97,7 +96,6 @@ pub const Field = struct {
     wall_id: u16 = 0,
     spread_speed: f32 = 0,
 
-    /// Returns true if world position `p` lies inside this field's spatial footprint.
     pub fn containsPoint(f: *const Field, p: Vec2) bool {
         return switch (f.shape) {
             .circle => p.dist(f.p) <= f.radius,
@@ -129,7 +127,6 @@ pub const ProjHit = struct {
 pub const Pool = struct {
     list: [max_fields]Field = @splat(.{}),
 
-    /// Returns a free `.none` slot, or replaces the oldest (soonest-expiring) active field, preferring non-terrain walls.
     pub fn allocSlot(pool: *Pool) ?usize {
         var oldest_idx: ?usize = null;
         var oldest_left: f32 = std.math.floatMax(f32);
@@ -219,7 +216,6 @@ pub const Pool = struct {
         });
     }
 
-    /// Spawns a ground zone that wraps progressively around the connected terrain wall island hit at `impact_p`.
     pub fn spawnWallContour(pool: *Pool, owner: Entity, team: u8, impact_p: Vec2, band_width: f32, dur: f32, spread_speed: f32, slot: u8) ?usize {
         const wid = game.map.terrain.nearestWallId(impact_p.mul(1.0 / game.map.unit_per_m), 4.0);
         if (wid == 0) {
@@ -252,7 +248,6 @@ pub const Pool = struct {
         });
     }
 
-    /// Detonates the barrel at `idx`, damaging and slowing enemies and chain-detonating nearby friendly barrels.
     pub fn detonateBarrel(pool: *Pool, g: *Game, idx: usize, attacker: Entity, dmg_override: f32) void {
         pool.detonateBarrelEx(g, idx, attacker, dmg_override, 0, null);
     }
@@ -321,7 +316,6 @@ pub const Pool = struct {
         return idx;
     }
 
-    /// Finds the nearest active `.barrel` owned by `owner` within `range` of `pos`.
     pub fn findNearestBarrel(pool: *const Pool, owner: Entity, pos: Vec2, range: f32) ?usize {
         var best: ?usize = null;
         var bd: f32 = range;
@@ -336,7 +330,6 @@ pub const Pool = struct {
         return best;
     }
 
-    /// Finds the nearest unconsumed enemy corpse within `range` of `pos`.
     pub fn findNearestCorpse(pool: *const Pool, pos: Vec2, enemy_team: u8, range: f32) ?usize {
         var best: ?usize = null;
         var bd: f32 = range;
@@ -351,7 +344,6 @@ pub const Pool = struct {
         return best;
     }
 
-    /// Checks whether a projectile sweeping `from -> to` hits an enemy wall, shield, or reflector.
     pub fn checkProjectile(pool: *Pool, proj_team: u8, from: Vec2, to: Vec2, proj_width: f32) ?ProjHit {
         const dir = to.sub(from).norm();
         var best_idx: ?usize = null;
@@ -390,7 +382,6 @@ pub const Pool = struct {
         };
     }
 
-    /// Clamps `p` inside any active `.arena_cage` or `.realm_isolate` binding `e`.
     pub fn clampPos(pool: *const Pool, g: *Game, e: Entity, p: Vec2) Vec2 {
         var out = p;
         for (pool.list) |f| {
@@ -410,7 +401,6 @@ pub const Pool = struct {
         return out;
     }
 
-    /// True when one of `a`, `b` is inside an active `.realm_isolate` and the other is outside.
     pub fn isolated(pool: *const Pool, a: Entity, b: Entity) bool {
         if (a.isNone() or b.isNone()) return false;
         for (pool.list) |f| {
@@ -485,7 +475,6 @@ pub const Pool = struct {
         }
     }
 
-    /// Removes all active fields owned by `owner` belonging to ability `slot`.
     pub fn clearSlot(pool: *Pool, g: *Game, owner: Entity, slot: u8) void {
         for (&pool.list) |*f| {
             if (f.kind != .none and f.owner.eql(owner) and f.slot == slot) {
@@ -630,7 +619,6 @@ fn segsIntersect(a1: Vec2, a2: Vec2, b1: Vec2, b2: Vec2) bool {
     return ((d1 > 0 and d2 < 0) or (d1 < 0 and d2 > 0)) and ((d3 > 0 and d4 < 0) or (d3 < 0 and d4 > 0));
 }
 
-/// Exact minimum Euclidean distance between two 2D line segments `a1-a2` and `b1-b2`.
 pub fn segSegDist(a1: Vec2, a2: Vec2, b1: Vec2, b2: Vec2) f32 {
     if (segsIntersect(a1, a2, b1, b2)) return 0;
     const d1 = @min(Vec2.segDist(a1, b1, b2), Vec2.segDist(a2, b1, b2));

@@ -89,6 +89,7 @@
     .skills = .{
         // Q: 5-weapon Moonlight Q + Basic Attack weapon projectiles
         .{
+            .shape = .line, .variant_shapes = .{ .{ .variant = 2, .shape = .spin }, .{ .variant = 3, .shape = .circle }, .{ .variant = 4, .shape = .cone }, .{ .variant = 5, .shape = .circle } },
             .cast = .{
                 // Variant 1: Calibrum Moonshot 0.40s windup muzzle glint
                 .{ .when_variant = 1, .what = .sprite, .pt = .grip, .fwd = 0.48, .r = 0.50, .dur = 0.38, .tex = "calibrum_bolt", .pal = .spectral, .pal2 = .moon, .k = 1.32, .a = 0.94, .toon = true },
@@ -123,7 +124,6 @@
             .area = .{
                 // Variant 1: Calibrum Moonshot / Mark consume teal crescent star impact (anchored at impact p, not caster chest!)
                 .{ .when_variant = 1, .what = .sprite, .pt = .ground, .up = 1.05, .r = 0.90, .dur = 0.24, .tex = "moon_hit", .pal = .spectral, .pal2 = .moon, .k = 1.32, .a = 0.94, .toon = true },
-                .{ .when_variant = 1, .what = .shock, .r = 1.45, .dur = 0.26, .pal = .spectral, .k = 1.22 },
                 .{ .when_variant = 1, .what = .emit, .pk = .glow, .pt = .ground, .up = 1.05, .count = 8, .jitter = 0.32, .speed = .{ 2.4, 5.2 }, .s0 = 0.18, .s1 = 0.05, .tex = "lunar_mist", .pal = .spectral, .pal2 = .moon, .k = 1.26 },
                 // Variant 2: Severum Onslaught start slash
                 .{ .when_variant = 2, .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.45, .h = 0.44, .half = 2.0, .dur = 0.26, .tex = "severum_arc", .mask = "lunar_mask", .distort = true, .ink = true, .toon = true, .pal = .rose, .pal2 = .blood, .k = 1.24, .a = 0.90, .ramp = .strike },
@@ -151,6 +151,7 @@
         },
         // W: Phase (武器切换) — crisp chest-level crescent weapon-swap arc + weapon glow per newly active mainhand
         .{
+            .shape = .self,
             .cast = .{},
             .release = .{},
             .area = .{
@@ -178,6 +179,7 @@
         },
         // E: Weapon Queue Pulse
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.56, .dur = 0.24, .tex = "lunari_sigil", .col = .a, .col2 = .c, .k = 1.16, .a = 0.86, .toon = true },
             },
@@ -188,6 +190,7 @@
         },
         // R: Moonlight Vigil (清辉夜凝) — 0.60s levitation spotlight, wide weapon-tinted lunar wave, skyfall pillar + 16-bolt radial burst
         .{
+            .shape = .line, .variant_shapes = .{ .{ .variant = 1, .shape = .circle }, .{ .variant = 2, .shape = .circle }, .{ .variant = 3, .shape = .circle }, .{ .variant = 4, .shape = .circle }, .{ .variant = 5, .shape = .circle } },
             .cast = .{
                 // Variant 1: Calibrum R windup
                 .{ .when_variant = 1, .what = .stamp, .r = 1.55, .dur = 0.60, .tex = "vigil_mist", .pal = .spectral, .pal2 = .sky, .k = 1.20, .a = 0.72, .spin = 0.8, .toon = true },

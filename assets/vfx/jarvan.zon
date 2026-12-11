@@ -59,6 +59,7 @@
     .skills = .{
         // Q: Dragon Strike — 0.34s lance pullback windup -> luminous golden-white lance beam + spearhead bolt + EQ knockup dust
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.26, .dur = 0.24, .col = .a, .k = 1.05, .a = 0.55 },
             },
@@ -69,8 +70,7 @@
                 .{ .when_variant = 0, .what = .flash, .pt = .grip, .fwd = 0.4, .r = 0.62, .dur = 0.14, .col = .a, .k = 1.25, .a = 0.85 },
                 .{ .when_variant = 0, .what = .flecks, .at = 0.01, .pt = .grip, .fwd = 1.4, .count = 14, .speed = .{ 6.0, 12.0 }, .col = .c, .k = 1.22 },
                 .{ .when_variant = 0, .what = .emit, .at = 0.01, .pt = .grip, .fwd = 1.5, .pk = .spark, .count = 12, .speed = .{ 7.0, 13.0 }, .spread = 0.22, .jitter = 0.18, .s0 = 0.055, .s1 = 0.015, .stretch = 0.055, .col = .a, .col2 = .c, .k = 1.28, .a = 0.90 },
-                .{ .when_variant = 1, .what = .shock, .r = 0.0, .r_mul = 1.0, .dur = 0.32, .col = .a, .k = 1.12, .a = 0.82, .shake = 0.32 },
-                .{ .when_variant = 1, .what = .stamp, .r = 1.05, .grow = 0.80, .dur = 0.38, .tex = "aegis_wave_ring", .col = .a, .col2 = .c, .k = 1.16, .a = 0.84, .toon = false, .ramp = .ember },
+                .{ .when_variant = 1, .what = .stamp, .r = 1.05, .grow = 0.80, .dur = 0.38, .tex = "aegis_wave_ring", .col = .a, .col2 = .c, .k = 1.16, .a = 0.84, .toon = false, .ramp = .ember, .shake = 0.32 },
                 .{ .when_variant = 1, .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .count = 12, .speed = .{ 1.4, 3.2 }, .s0 = 0.34, .s1 = 0.58, .add = 0, .tex = "arena_dust", .col = .b, .col2 = .d, .k = 0.65, .a = 0.78, .ramp = .smoke },
                 .{ .when_variant = 1, .what = .emit, .at = 0.03, .pk = .sliver, .radial = true, .count = 10, .speed = .{ 2.8, 6.2 }, .up_vel = 2.6, .grav = 4.6, .s0 = 0.20, .s1 = 0.08, .tex = "earth_debris", .col = .b, .col2 = .a, .k = 1.05, .a = 0.82 },
             },
@@ -81,6 +81,7 @@
         },
         // W: Golden Aegis (windup = 0) — warm golden chest flash + sleek expanding slow wave ring + persistent shield dome via live_vfx
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.95, .dur = 0.18, .col = .a, .k = 1.24, .a = 0.85 },
                 .{ .what = .halo, .pt = .chest, .r = 1.15, .dur = 0.20, .col = .a, .k = 1.12 },
@@ -95,6 +96,7 @@
         },
         // E: Demacian Standard (windup = 0) — parabolic 3D banner throw -> landing ring telegraph -> impact burst + planted 3D standard & tight base glow
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.35, .dur = 0.14, .col = .a, .k = 1.16, .a = 0.72 },
             },
@@ -119,6 +121,7 @@
         },
         // R: Cataclysm (windup = 0) — 0.35s parabolic leap -> impact shockwave, dark crater & 12 sculpted 3D earthen boulders -> sink & debris collapse
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .stamp, .pt = .ground, .r = 0.95, .grow = 0.40, .dur = 0.24, .tex = "aegis_wave_ring", .col = .a, .col2 = .c, .k = 1.10, .a = 0.55, .toon = false, .ramp = .ember },
                 .{ .what = .emit, .pt = .ground, .pk = .smoke, .radial = true, .count = 8, .speed = .{ 1.6, 3.2 }, .s0 = 0.32, .s1 = 0.54, .add = 0, .tex = "arena_dust", .col = .b, .col2 = .d, .k = 0.65, .a = 0.72, .ramp = .smoke },

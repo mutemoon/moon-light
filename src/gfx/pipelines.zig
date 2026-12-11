@@ -1,4 +1,3 @@
-//! Graphics pipelines for every render pass of the main renderer.
 const c = @import("c");
 const R = @import("renderer.zig");
 const ui_pass = @import("ui_pass.zig");

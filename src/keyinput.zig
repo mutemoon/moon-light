@@ -1,6 +1,3 @@
-//! Keyboard state for the match loop. A key counts as pressed on the frame its press arrives,
-//! never on release and never on key repeat. Whether Ctrl (or Cmd) was held is recorded at the
-//! press, so Ctrl+skill levels the skill and never casts it, and releasing a skill key does nothing.
 const std = @import("std");
 
 pub const Action = enum { press, repeat, release };
@@ -11,7 +8,6 @@ pub const Keys = struct {
     released: [512]bool = @splat(false),
     ctrl_at_press: [512]bool = @splat(false),
 
-    /// `ctrl` is whether Ctrl or Cmd was already held before this event.
     pub fn event(s: *Keys, key: c_int, action: Action, ctrl: bool) void {
         if (key < 0 or key >= 512) return;
         const k: usize = @intCast(key);
@@ -29,7 +25,6 @@ pub const Keys = struct {
         }
     }
 
-    /// Key repeat only re-fires Backspace, so text fields can delete a run of characters.
     pub fn repeatHit(s: *Keys, key: c_int) void {
         if (key < 0 or key >= 512) return;
         s.pressed[@intCast(key)] = true;
@@ -41,9 +36,28 @@ pub const Keys = struct {
     }
 };
 
+pub const TextFocus = struct {
+    settings_open: bool = false,
+    selecting: bool = false,
+    hide_ui: bool = false,
+    stage_open: bool = false,
+    net_open: bool = false,
+    feedback_open: bool = false,
+    pause_open: bool = false,
+    training_focus: bool = false,
+    lobby_focus: bool = false,
+    picker_focus: bool = false,
+};
+
+pub fn wantsTextInput(s: TextFocus) bool {
+    if (s.settings_open) return false;
+    if (!s.selecting) return !s.hide_ui and !s.stage_open and (s.feedback_open or (!s.pause_open and s.training_focus));
+    if (s.stage_open or s.net_open) return false;
+    return s.feedback_open or s.lobby_focus or s.picker_focus;
+}
+
 pub const SkillAction = enum { none, level, cast };
 
-/// What a skill key asks for this frame. Only a press does anything; Ctrl held at that press levels up.
 pub fn skillAction(s: *const Keys, key: c_int) SkillAction {
     if (key < 0 or key >= 512) return .none;
     const k: usize = @intCast(key);
@@ -64,7 +78,7 @@ test "a skill casts on the press, not on the release" {
 test "ctrl plus a skill key levels it up and never casts, even when released later" {
     const Q: c_int = 'Q';
     var s: Keys = .{};
-    s.event(341, .press, false); // left ctrl
+    s.event(341, .press, false);
     s.event(Q, .press, s.held[341]);
     try std.testing.expectEqual(SkillAction.level, skillAction(&s, Q));
     s.endFrame();
@@ -96,7 +110,7 @@ test "losing focus releases held keys without casting" {
     var s: Keys = .{};
     s.event(E, .press, false);
     s.endFrame();
-    s.event(E, .release, false); // what window focus loss sends for a held key
+    s.event(E, .release, false);
     try std.testing.expectEqual(SkillAction.none, skillAction(&s, E));
     try std.testing.expect(!s.held[E]);
 }
@@ -117,4 +131,18 @@ test "backspace repeat is the only repeat that counts as a press" {
     s.endFrame();
     s.repeatHit(back);
     try std.testing.expect(s.pressed[@intCast(back)]);
+}
+
+test "IME text input stays disabled during gameplay and settings, enabled only for active text fields" {
+    try std.testing.expect(!wantsTextInput(.{}));
+    try std.testing.expect(!wantsTextInput(.{ .training_focus = false }));
+    try std.testing.expect(wantsTextInput(.{ .training_focus = true }));
+    try std.testing.expect(!wantsTextInput(.{ .pause_open = true, .training_focus = true }));
+    try std.testing.expect(!wantsTextInput(.{ .settings_open = true, .feedback_open = true, .lobby_focus = true, .picker_focus = true }));
+    try std.testing.expect(wantsTextInput(.{ .feedback_open = true }));
+    try std.testing.expect(!wantsTextInput(.{ .feedback_open = true, .hide_ui = true }));
+    try std.testing.expect(!wantsTextInput(.{ .selecting = true }));
+    try std.testing.expect(wantsTextInput(.{ .selecting = true, .picker_focus = true }));
+    try std.testing.expect(wantsTextInput(.{ .selecting = true, .lobby_focus = true }));
+    try std.testing.expect(!wantsTextInput(.{ .selecting = true, .net_open = true, .lobby_focus = true }));
 }

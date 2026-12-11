@@ -1,5 +1,3 @@
-//! Measures a hero the way an art director would: what share of the picture is loud, how lopsided, how uneven.
-//! Rasterises the posed gameplay LOD on the CPU. Targets live here and are explained in docs/art.md.
 const std = @import("std");
 const math = @import("math");
 const sk = @import("skeleton.zig");
@@ -93,7 +91,8 @@ pub fn run(gpa: std.mem.Allocator, verts: []const sk.Vertex, idx: []const u32, h
             if (w == 0) continue;
             const a = o.skin[v.bones[j]].apply(.init(v.p[0], v.p[1], v.p[2]));
             const z = o.skin[v.bones[j]].apply(.init(0, 0, 0));
-            const b = o.skin[v.bones[j]].apply(.init(v.n[0], v.n[1], v.n[2]));
+            const vn = sk.unpackNormal(v.n);
+            const b = o.skin[v.bones[j]].apply(.init(vn[0], vn[1], vn[2]));
             q = q.add(Vec3.init(a[0], a[1], a[2]).mul(w));
             m = m.add(Vec3.init(b[0] - z[0], b[1] - z[1], b[2] - z[2]).mul(w));
         }
@@ -160,7 +159,6 @@ pub fn run(gpa: std.mem.Allocator, verts: []const sk.Vertex, idx: []const u32, h
     };
     std.debug.print("front\n", .{});
     line("mirror overlap %", both / any * 100, 0, 65);
-    // Detail: material borders and creases per 16px cell; the busiest fifth should own about half.
     const C = 16;
     var cells: std.ArrayList(f32) = .empty;
     defer cells.deinit(gpa);

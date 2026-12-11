@@ -1,9 +1,6 @@
-//! Persistent Lock-Free Work-Stealing Thread Pool (`core/jobs.zig`).
-//! Zero external dependencies, zero per-dispatch heap allocation, zero idle CPU usage (futex parked),
-//! automatic P-Core / E-Core dynamic load balancing via atomic chunk stealing, and safe nested fallback.
 const std = @import("std");
 
-const MAX_WORKERS: usize = 31; // + calling thread = up to 32 concurrent threads
+const MAX_WORKERS: usize = 31;
 
 const WorkFn = *const fn (ctx: *anyopaque, start: usize, end: usize) void;
 
@@ -13,13 +10,11 @@ const Pool = struct {
     worker_count: usize = 0,
     initialized: bool = false,
 
-    // Dispatch synchronization (re-entrancy safe via `dispatch_busy` CAS!)
     dispatch_busy: std.atomic.Value(u32) = .init(0),
     stop: std.atomic.Value(u32) = .init(0),
     epoch: std.atomic.Value(u32) = .init(0),
     finished: std.atomic.Value(u32) = .init(0),
 
-    // Active batch descriptor (written before `epoch++` release, read after `epoch` acquire)
     cur_fn: ?WorkFn = null,
     cur_ctx: ?*anyopaque = null,
     cur_total: usize = 0,
@@ -30,7 +25,6 @@ const Pool = struct {
     fn workerMain(self: *Pool, worker_id: u32) void {
         var seen_epoch: u32 = 0;
         while (true) {
-            // Wait for a new batch epoch or shutdown signal
             var cur = self.epoch.load(.acquire);
             if (cur == seen_epoch) {
                 var spins: usize = 0;
@@ -47,7 +41,6 @@ const Pool = struct {
             if (self.stop.load(.acquire) != 0) return;
             seen_epoch = cur;
 
-            // Only participate if within requested active worker count for this batch
             if (worker_id < self.cur_workers) {
                 self.drainChunks();
                 const prev = self.finished.fetchAdd(1, .acq_rel);
@@ -74,8 +67,6 @@ const Pool = struct {
 
 var g_pool: Pool = .{ .io = undefined };
 
-/// Initializes the global persistent worker pool sized to host logical CPU count.
-/// Safe to call once at startup (idempotent).
 pub fn initGlobal(io: std.Io) void {
     if (g_pool.initialized) return;
     const cpus = std.Thread.getCpuCount() catch 4;
@@ -95,7 +86,6 @@ pub fn initGlobal(io: std.Io) void {
     g_pool.initialized = true;
 }
 
-/// Gracefully wakes and joins all worker threads.
 pub fn deinitGlobal() void {
     if (!g_pool.initialized) return;
     g_pool.stop.store(1, .release);
@@ -108,14 +98,10 @@ pub fn deinitGlobal() void {
     g_pool.initialized = false;
 }
 
-/// Total active parallel execution threads (workers + calling thread).
 pub fn threadCount() usize {
     return if (g_pool.initialized) g_pool.worker_count + 1 else 1;
 }
 
-/// Executes `func(ctx, start, end)` across `[0..total)` in dynamically stolen chunks of size `grain`.
-/// Calling thread participates alongside all worker threads. Nested calls automatically fall back
-/// to inline serial execution (100% deadlock-free!).
 pub fn parallelFor(
     total: usize,
     grain_in: usize,
@@ -126,7 +112,6 @@ pub fn parallelFor(
     if (total == 0) return;
     const grain = @max(grain_in, 1);
 
-    // Fast serial path for tiny workloads, uninitialized pool, or nested parallelFor calls
     if (!g_pool.initialized or g_pool.worker_count == 0 or total <= grain) {
         func(ctx, 0, total);
         return;
@@ -159,14 +144,11 @@ pub fn parallelFor(
     g_pool.next_idx.store(0, .monotonic);
     g_pool.finished.store(0, .release);
 
-    // Release batch to workers and wake them
     _ = g_pool.epoch.fetchAdd(1, .release);
     g_pool.io.futexWake(u32, &g_pool.epoch.raw, @intCast(g_pool.worker_count));
 
-    // Calling thread helps steal & process chunks immediately
     g_pool.drainChunks();
 
-    // Wait until every participating worker has exited `drainChunks` (guarantees stack `ctx` safety!)
     while (true) {
         const done = g_pool.finished.load(.acquire);
         if (done >= needed_workers) break;

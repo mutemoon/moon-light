@@ -72,6 +72,7 @@
     .skills = .{
         // Q: 绷带射击 (Bandage Toss) — sleek spectral-aqua/cream bandage + continuous tether + warm ember impact + trailing wind crescents
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.38, .s0 = 0.5, .s1 = 0.95, .dur = 0.22, .tex = "mummy_tear", .pal = .spectral, .col2 = .c, .k = 1.14, .a = 0.76, .toon = true },
                 .{ .what = .flash, .pt = .grip, .r = 0.36, .dur = 0.20, .pal = .spectral, .k = 1.08, .a = 0.68 },
@@ -91,6 +92,7 @@
         },
         // W: 绝望之念 (Despair) — calm translucent watery aqua puddle + parabolic twin head tear arcs + subtle droplet hit sparks
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .stamp, .pt = .ground, .r = 0.0, .r_mul = 0.96, .dur = 0.30, .tex = "despair_pool", .pal = .ice, .col2 = .a, .k = 0.95, .a = 0.24, .add = 0.35, .grow = 0.25 },
             },
@@ -112,6 +114,7 @@
         },
         // E: 悲伤木乃伊 (Tantrum) — 2 separated slender outer sage-teal crescent wind-blades + inner sandy gold dust swirl + rising gold embers
         .{
+            .shape = .spin,
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.38, .dur = 0.16, .col = .b, .k = 1.05, .a = 0.46 },
             },
@@ -137,6 +140,7 @@
         },
         // R: 木乃伊之咒 (Curse of the Sad Mummy) — jagged golden web & 16 perimeter flares -> Shuriman mandala seal + 16 runes + chest bandage bind
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.72, .dur = 0.22, .col = .b, .k = 1.12, .a = 0.68 },
                 .{ .what = .sprite, .pt = .chest, .r = 0.78, .dur = 0.22, .tex = "curse_hit", .col = .b, .col2 = .c, .k = 1.18, .a = 0.76, .toon = true },

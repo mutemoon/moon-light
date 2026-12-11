@@ -1,4 +1,3 @@
-//! Vayne (暗夜猎手): Night Hunter passive MS, Tumble roll + R stealth, Silver Bolts true dmg, Condemn wall-pin stun, Final Hour buff.
 const c = @import("common.zig");
 const data = c.data;
 const comp = c.comp;
@@ -97,20 +96,6 @@ pub const def: data.HeroDef = .{
     .build = &.{ .dorans_blade, .berserkers, .botrk, .trinity_force, .infinity_edge, .bloodthirster },
 };
 
-// DynState layout:
-// f[0] = R Final Hour remaining duration
-// f[1] = Q Tumble empowered attack timer
-// f[2] = R+Q invisible stealth timer
-// f[3] = W Silver Bolts stack decay timer
-// u[0] = P Night Hunter active flag (1/0)
-// u[1] = W Silver Bolts stack count (0..3)
-// u[2] = active R rank (1..3)
-// u[3] = active Q rank (1..5)
-// u[4] = active E rank (1..5)
-// u[5] = R visible aura active flag (1 when R active & not stealthed, 0 otherwise)
-// ent[0] = W Silver Bolts target
-// pt[0] = cast position for E Condemn knockback origin
-
 fn bonusAd(st: data.Stats, level: u8) f32 {
     const base_ad = def.base.ad + def.per.ad * @as(f32, @floatFromInt(level -| 1));
     return @max(0.0, st.ad - base_ad);
@@ -194,7 +179,6 @@ pub fn canCast(g: *Game, e: Entity, h: *const comp.Hero, slot: u8, cursor: ?Vec2
     _ = e;
     _ = h;
     _ = cursor;
-    // W is purely passive and cannot be actively cast.
     return slot != 1;
 }
 
@@ -555,7 +539,6 @@ test "vayne W silver bolts triggers true damage on 3rd hit" {
     g.command(p, .{ .attack = foe });
     c.runSim(g, 3.6);
     const foe_hp = g.w.get(foe, .health).?;
-    // 3rd hit silver bolts deals at least 10% max HP true damage at rank 5.
     try c.std.testing.expect(foe_hp.hp < foe_hp.max * 0.90);
 }
 
@@ -568,7 +551,6 @@ test "vayne E condemns target back and stuns on terrain collision" {
     while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
     g.tick();
 
-    // Open space knockback.
     g.teleport(p, .{ .x = 6400, .y = 7000 });
     g.teleport(foe, .{ .x = 6700, .y = 7000 });
     const foe_start = c.posOf(g, foe);
@@ -576,7 +558,6 @@ test "vayne E condemns target back and stuns on terrain collision" {
     c.runSim(g, 0.9);
     try c.std.testing.expect(c.posOf(g, foe).dist(foe_start) > 350.0);
 
-    // Terrain wall pin test using a spawned terrain wall behind foe.
     g.w.get(p, .hero).?.cd[2] = 0;
     g.w.get(p, .hero).?.mp = 500;
     g.teleport(p, .{ .x = 6400, .y = 7000 });
@@ -626,7 +607,6 @@ test "vayne VFX state syncs W silver bolts mark buff and Q/R attack variants" {
     try c.std.testing.expectEqual(@as(u8, 0), castVariant(h, 0));
     try c.std.testing.expectEqual(@as(u8, 1), modifyBasicAttack(g, p, h, foe).vfx_slot);
 
-    // W 1 -> 2 -> 3 syncs and clears mark buff
     applySilverBolts(g, p, foe, h, tu);
     const b1 = for (g.w.get(foe, .buffs).?.list) |bx| {
         if (bx.kind == .stats and bx.src.eql(p)) break bx.value;
@@ -645,7 +625,6 @@ test "vayne VFX state syncs W silver bolts mark buff and Q/R attack variants" {
     } else true;
     try c.std.testing.expect(cleared);
 
-    // R+Q castVariant & empowered basic attack variant
     g.teleport(p, .{ .x = 6400, .y = 7000 });
     g.teleport(foe, .{ .x = 7000, .y = 7000 });
     g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, p) } });

@@ -1,4 +1,3 @@
-//! Leona — The Radiant Dawn: tanky engage support with Sunlight marks, Q stun, W mitigation/explosion, E blade dash, and R Solar Flare.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const std = c.std;
@@ -85,7 +84,7 @@ pub const def: c.data.HeroDef = .{
             .name = "日蚀",
             .desc = "强化下次普攻，获得 +50 攻击距离、10/35/60/85/110(+30%法强)额外魔法伤害并眩晕目标 1 秒。",
             .kind = .special,
-            .style = .brawl_q,
+            .style = .sett_q,
             .cd = 5,
             .mana = 30,
             .dmg = 10,
@@ -100,7 +99,7 @@ pub const def: c.data.HeroDef = .{
             .name = "日炎",
             .desc = "举盾 3 秒获得随承伤提升至高 50% 的伤害减免与 20/27.5/35/42.5/50(+20%额外双抗)护甲魔抗；结束时对 450 范围内敌人造成 55/85/115/145/175(+40%法强)魔法伤害。",
             .kind = .special,
-            .style = .brawl_w,
+            .style = .sett_w,
             .cd = 14,
             .cd_per = 1,
             .mana = 60,
@@ -117,7 +116,7 @@ pub const def: c.data.HeroDef = .{
             .name = "天顶之刃",
             .desc = "向目标方向投射 900 码剑刃造成 50/90/130/170/210(+40%法强)魔法伤害；命中敌方英雄时冲向该英雄并将其定身 0.5 秒。",
             .kind = .special,
-            .style = .brawl_e,
+            .style = .sett_e,
             .cd = 12,
             .cd_per = 1.5,
             .mana = 40,
@@ -135,7 +134,7 @@ pub const def: c.data.HeroDef = .{
             .name = "太阳风暴",
             .desc = "在目标位置召唤太阳风暴，0.625 秒后落下造成 150/225/300(+80%法强)魔法伤害；中心命中眩晕 1.75 秒，外圈减速 80% 持续 1.75 秒。",
             .kind = .special,
-            .style = .brawl_r,
+            .style = .sett_r,
             .cd = 90,
             .cd_per = 15,
             .mana = 100,
@@ -215,7 +214,7 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.k
     if (!empoweredAttack(g, e, h)) return .{};
     return .{
         .magic_bonus = qBonusDamage(g, e, h),
-        .hit_style = .brawl_q,
+        .hit_style = .sett_q,
     };
 }
 
@@ -361,7 +360,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const team = c.teamOf(g, e);
     const p = c.posOf(g, e);
 
-    // Emit E linear telegraph during windup.
     if (h.cast.slot == slot_e and h.cast.t > 0) {
         if (h.kit.dyn.u[idx_e_telegraph] == 0) {
             h.kit.dyn.u[idx_e_telegraph] = 1;
@@ -388,13 +386,11 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     }
     h.kit.dyn.f[idx_e_dash_fx] = if (g.w.get(e, .mover)) |m| m.dash_t else 0;
 
-    // Expire Q empower when buff runs out.
     if (h.kit.dyn.u[idx_q_active] != 0) {
         const b = g.w.get(e, .buffs);
         if (b == null or !b.?.has(.empower)) h.kit.dyn.u[idx_q_active] = 0;
     }
 
-    // Keep W Eclipse dome centered on Leona; trigger Solar explosion at end of 3s duration.
     if (h.kit.dyn.u[idx_w_active] != 0) {
         if (hasSelfMarker(g, e)) {
             for (&g.fields.list) |*f| {
@@ -409,14 +405,13 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
             const dmg = wExplosionDamage(g, e, h);
             const targets = c.effect.queryCircle(g, e, team, p, w_radius, .{});
             for (targets.slice()) |dst| {
-                g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .brawl_w });
+                g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .sett_w });
                 applySunlight(g, e, dst);
             }
             g.emit(.{ .area = .{ .p = p, .dir = 0, .radius = w_radius, .a = &def.abilities[slot_w], .src = e } });
         }
     }
 
-    // Detonate Solar Flare after 0.625s delay.
     for (&g.fields.list) |*f| {
         if (f.kind != .ground_zone or !f.owner.eql(e) or f.tag != tag_r_flare) continue;
         if (f.dur - f.left < r_delay - c.dt * 0.25) continue;
@@ -426,7 +421,7 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
 
         const targets = c.effect.queryCircle(g, e, team, center, r_outer_radius, .{});
         for (targets.slice()) |dst| {
-            g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .brawl_r });
+            g.hit(.{ .src = e, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .ability = true }, .style = .sett_r });
             applySunlight(g, e, dst);
             const ur: f32 = if (g.w.get(dst, .unit)) |u| u.radius else 0;
             const d = c.posOf(g, dst).dist(center);
@@ -439,7 +434,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         g.emit(.{ .area = .{ .p = center, .dir = 0, .radius = r_outer_radius, .a = &def.abilities[slot_r], .src = e } });
     }
 
-    // Trigger Sunlight marks when an ally damages a marked enemy.
     const proc_dmg = c.effect.levelLerp(h.level, 32, 165);
     var q = g.w.query(&.{ .unit, .health, .buffs, .pos });
     while (q.next()) |r| {
@@ -454,7 +448,7 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
 
         mark.* = .{};
         tb.settle();
-        g.hit(.{ .src = e, .dst = r.e, .amount = proc_dmg, .dtype = .magic, .flags = .{ .proc = true }, .style = .brawl_r });
+        g.hit(.{ .src = e, .dst = r.e, .amount = proc_dmg, .dtype = .magic, .flags = .{ .proc = true }, .style = .sett_r });
         g.fx(r.get(.pos).p, .{ .kind = .burst, .dur = 0.25, .radius = 90, .color = style.gold });
     }
 }
@@ -491,7 +485,6 @@ test "leona passive sunlight marked by ability and consumed by ally damage" {
     g.w.get(g.player, .hero).?.mp = 1000;
     g.tick();
 
-    // Cast E to damage and apply Sunlight to foe.
     g.command(g.player, .{ .cast = .{ .slot = slot_e, .at = .{ .x = 6700, .y = 7000 } } });
     c.runSim(g, 0.5);
     g.command(g.player, .stop);
@@ -499,7 +492,6 @@ test "leona passive sunlight marked by ability and consumed by ally damage" {
     const fb = g.w.get(foe, .buffs).?;
     try std.testing.expect(findSunlightBuff(fb, g.player) != null);
 
-    // Record HP, then let ally deal 10 damage; Sunlight should deal ~165 magic (mitigated by lvl-18 MR).
     const hp_before = g.w.get(foe, .health).?.hp;
     g.hit(.{ .src = ally, .dst = foe, .amount = 10, .dtype = .physical, .flags = .{ .basic = true } });
     c.runSim(g, 0.25);
@@ -534,7 +526,7 @@ test "leona Q grants +50 range, bonus magic damage, and 1s stun" {
     try std.testing.expectEqual(@as(f32, 0.0), extraRange(h));
     var saw_q_area = false;
     for (g.events.items) |ev| {
-        if (ev == .area and ev.area.a.style == .brawl_q) saw_q_area = true;
+        if (ev == .area and ev.area.a.style == .sett_q) saw_q_area = true;
     }
     try std.testing.expect(saw_q_area);
 }
@@ -568,7 +560,6 @@ test "leona W grants bonus armor/mr, damage reduction up to 50%, and explodes af
 
     const h = g.w.get(g.player, .hero).?;
     try std.testing.expect(damageMult(g, g.player, h, .magic) <= 0.80);
-    // Incoming damage ramps reduction toward 50% cap.
     g.hit(.{ .src = foe, .dst = g.player, .amount = 800, .dtype = .true_damage, .flags = .{ .ability = true } });
     c.runSim(g, 0.1);
     try std.testing.expect(damageMult(g, g.player, h, .magic) >= 0.50);
@@ -582,7 +573,7 @@ test "leona W grants bonus armor/mr, damage reduction up to 50%, and explodes af
     try std.testing.expect(g.w.get(g.player, .stats).?.armor < w_armor);
     var saw_w_area = false;
     for (g.events.items) |ev| {
-        if (ev == .area and ev.area.a.style == .brawl_w) saw_w_area = true;
+        if (ev == .area and ev.area.a.style == .sett_w) saw_w_area = true;
     }
     try std.testing.expect(saw_w_area);
 }
@@ -624,7 +615,7 @@ test "leona E damages creeps and dashes + roots enemy hero" {
     try std.testing.expect(c.posOf(g, g.player).dist(c.posOf(g, foe)) < 200.0);
     var saw_e_area = false;
     for (g.events.items) |ev| {
-        if (ev == .area and ev.area.a.style == .brawl_e) saw_e_area = true;
+        if (ev == .area and ev.area.a.style == .sett_e) saw_e_area = true;
     }
     try std.testing.expect(saw_e_area);
 }
@@ -645,7 +636,6 @@ test "leona R delays 0.625s, stuns center, and slows 80% outer" {
     g.events.clearRetainingCapacity();
     g.command(g.player, .{ .cast = .{ .slot = slot_r, .at = .{ .x = 6900, .y = 7000 } } });
     c.runSim(g, 0.45);
-    // Still delayed at 0.45s (0.25s windup + 0.625s delay = 0.875s total).
     try std.testing.expect(g.w.get(foe_center, .health).?.hp >= c_before - 1.0);
     var saw_r_telegraph = false;
     var fq_r = g.w.query(&.{.fx});
@@ -667,7 +657,7 @@ test "leona R delays 0.625s, stuns center, and slows 80% outer" {
     try std.testing.expect(g.w.get(foe_outer, .buffs).?.has(.slow));
     var saw_r_area = false;
     for (g.events.items) |ev| {
-        if (ev == .area and ev.area.a.style == .brawl_r) saw_r_area = true;
+        if (ev == .area and ev.area.a.style == .sett_r) saw_r_area = true;
     }
     try std.testing.expect(saw_r_area);
 }

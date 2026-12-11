@@ -1,11 +1,11 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
 #include "common.glsl"
-layout(location = 0) in vec4 in_rect;   // x, y, w, h in framebuffer pixels
-layout(location = 1) in vec4 in_uv;     // atlas uv rect
+layout(location = 0) in vec4 in_rect;
+layout(location = 1) in vec4 in_uv;
 layout(location = 2) in vec4 in_color;
-layout(location = 3) in vec4 in_border; // border rgba
-layout(location = 4) in vec4 in_param;  // mode, radius, border width, value
+layout(location = 3) in vec4 in_border;
+layout(location = 4) in vec4 in_param;
 layout(location = 0) out vec2 v_local;
 layout(location = 1) out vec2 v_uv;
 layout(location = 2) flat out vec4 v_color;

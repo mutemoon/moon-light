@@ -1,5 +1,3 @@
-//! Hwei (The Visionary): Subject Spellbook (Q/W/E -> 9 spells), Wash Brush (R cancel),
-//! Signature of the Visionary passive, and Spiralling Despair.
 const c = @import("common.zig");
 const data = c.data;
 const comp = c.comp;
@@ -276,7 +274,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.025,
     },
     .projectile_speed = 1500,
-    .visual_base = .pyre,
+    .visual_base = .aatrox,
     .abilities = .{
         .{
             .name = "题材：灾厄",
@@ -410,7 +408,6 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
     if (slot >= 4) return false;
     const d = c.dyn(h);
 
-    // Inside an active subject: R washes brush back to neutral; Q/W/E casts the sub-spell.
     if (d.u[0] != 0) {
         if (slot == 3) {
             d.u[0] = 0;
@@ -446,7 +443,6 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
         return true;
     }
 
-    // Neutral state: Q/W/E opens that subject book without spending mana or cooldown yet.
     if (slot < 3) {
         if (h.rank[slot] == 0 or h.cd[slot] > 0) return false;
         if (h.mp < subjectMana(slot, h.rank[slot])) return false;
@@ -458,7 +454,6 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
         return true;
     }
 
-    // Neutral R: emit telegraph_rect during the 0.25s windup if ready.
     if (slot == 3 and h.rank[3] > 0 and h.cd[3] <= 0 and h.mp >= def.abilities[3].mana and h.cast_lock <= 0) {
         if (g.w.get(e, .mover)) |m| if (m.dash_t <= 0) {
             const pos = c.posOf(g, e);
@@ -500,7 +495,7 @@ fn castSubjectSpell(
 
     switch (subj) {
         0 => switch (sub) {
-            0 => { // QQ - Devastating Fire
+            0 => {
                 h.cast_lock = qq_ab.windup + qq_ab.recover;
                 g.fx(pos.p, .{ .kind = .telegraph_rect, .dur = qq_ab.windup, .radius = qq_ab.range, .width = qq_ab.radius, .dir = face, .team = u.team, .color = style.vfx_pal.flame });
                 g.emit(.{ .cast = .{ .src = e, .slot = 0, .p = pos.p, .dir = face, .a = &qq_ab, .variant = 2 } });
@@ -513,7 +508,7 @@ fn castSubjectSpell(
                     pr.vfx_variant = 0;
                 }
             },
-            1 => { // QW - Severing Bolt
+            1 => {
                 h.cast_lock = qw_ab.windup + qw_ab.recover;
                 const tgt = clampCursor(pos.p, cursor, qw_ab.range);
                 d.pt[3] = tgt;
@@ -523,7 +518,7 @@ fn castSubjectSpell(
                 g.emit(.{ .release = .{ .src = e, .slot = 0, .p = tgt, .dir = face, .a = &qw_ab, .variant = 3 } });
                 g.fx(tgt, .{ .kind = .telegraph_ring, .dur = qw_ab.delay, .radius = qw_ab.radius, .team = u.team, .color = style.vfx_pal.flame });
             },
-            else => { // QE - Molten Fissure
+            else => {
                 h.cast_lock = qe_ab.windup + qe_ab.recover;
                 const start = pos.p.add(dir.mul(u.radius + 40));
                 const end = start.add(dir.mul(qe_ab.range));
@@ -539,7 +534,7 @@ fn castSubjectSpell(
             },
         },
         1 => switch (sub) {
-            0 => { // WQ - Fleeting Current
+            0 => {
                 h.cast_lock = wq_ab.windup + wq_ab.recover;
                 const start = pos.p;
                 const end = start.add(dir.mul(wq_ab.range));
@@ -558,7 +553,7 @@ fn castSubjectSpell(
                 applyWqToAllies(g, e, u.team, start, end, wq_ab.radius, ms_pct);
                 d.f[8] = 0.6;
             },
-            1 => { // WW - Pool of Reflection
+            1 => {
                 h.cast_lock = ww_ab.windup + ww_ab.recover;
                 const tgt = clampCursor(pos.p, cursor, ww_ab.range);
                 const shield_amt = ww_ab.shield + ww_ab.shield_per * @as(f32, @floatFromInt(r_idx)) + ww_ab.ap * st.ap;
@@ -572,7 +567,7 @@ fn castSubjectSpell(
                 }
                 shieldAlliesInPool(g, u.team, tgt, ww_ab.radius, shield_amt);
             },
-            else => { // WE - Stirring Lights
+            else => {
                 h.cast_lock = we_ab.windup + we_ab.recover;
                 d.u[6] = 3;
                 if (g.w.get(e, .buffs)) |b| b.add(.{ .kind = .empower, .value = @floatFromInt(rank), .time = 9.0, .src = e });
@@ -581,7 +576,7 @@ fn castSubjectSpell(
             },
         },
         else => switch (sub) {
-            0 => { // EQ - Grim Visage
+            0 => {
                 const a = &eq_abs[r_idx];
                 h.cast_lock = a.windup + a.recover;
                 g.fx(pos.p, .{ .kind = .telegraph_rect, .dur = a.windup, .radius = a.range, .width = a.radius, .dir = face, .team = u.team, .color = style.vfx_pal.magenta });
@@ -594,7 +589,7 @@ fn castSubjectSpell(
                     pr.vfx_variant = 0;
                 }
             },
-            1 => { // EW - Gaze of the Abyss
+            1 => {
                 const a = &ew_abs[r_idx];
                 h.cast_lock = a.windup + a.recover;
                 const tgt = clampCursor(pos.p, cursor, a.range);
@@ -605,7 +600,7 @@ fn castSubjectSpell(
                     g.fields.list[idx].slot = 2;
                 }
             },
-            else => { // EE - Crushing Maw
+            else => {
                 const a = &ee_abs[r_idx];
                 h.cast_lock = a.windup + a.recover;
                 const tgt = clampCursor(pos.p, cursor, a.range);
@@ -631,7 +626,6 @@ fn castSubjectSpell(
 }
 
 pub fn special(ctx: c.kit_api.CastCtx) void {
-    // Only R (Spiralling Despair) reaches special when neutral.
     if (ctx.slot != 3) return;
     const d = c.dyn(ctx.h);
     const u = ctx.g.w.get(ctx.e, .unit).?;
@@ -676,7 +670,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const u = g.w.get(e, .unit).?;
     const st = g.w.get(e, .stats).?.*;
 
-    // Subject recast window expiry.
     if (d.u[0] != 0) {
         d.f[0] -= dt;
         if (d.f[0] <= 0) {
@@ -685,13 +678,10 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Clear QQ projectile tracking once resolved.
     if (!d.ent[3].isNone() and g.w.get(d.ent[3], .proj) == null) d.ent[3] = .none;
 
-    // Ghost expiry from WQ.
     if (d.f[8] > 0) d.f[8] = @max(0.0, d.f[8] - dt);
 
-    // Passive mark expiry.
     for (0..3) |i| {
         if (d.f[1 + i] <= 0) continue;
         d.f[1 + i] -= dt;
@@ -702,7 +692,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Passive delayed signature detonation (0.85s).
     if (d.f[4] > 0) {
         d.f[4] -= dt;
         if (d.f[4] <= 0) {
@@ -717,7 +706,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // QW delayed Severing Bolt detonation (1.0s).
     if (d.f[6] > 0) {
         d.f[6] -= dt;
         if (d.f[6] <= 0) {
@@ -736,7 +724,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // QE Molten Fissure 7 volcanic ticks after 0.6s delay.
     if (d.u[1] > 0) {
         d.f[9] -= dt;
         if (d.f[9] <= 0) {
@@ -763,7 +750,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // WE timeout synced from .empower buff.
     if (d.u[6] > 0) {
         if (g.w.get(e, .buffs)) |b| {
             if (!b.has(.empower)) d.u[6] = 0;
@@ -772,7 +758,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Active spatial fields owned by Hwei (WW, WQ, R).
     for (&g.fields.list) |*f| {
         if (f.kind != .ground_zone or !f.owner.eql(e) or f.left <= 0) continue;
         switch (f.tag) {
@@ -795,7 +780,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                     if (g.w.get(f.target, .pos)) |tp| {
                         f.p = tp.p;
                     } else {
-                        // Missed at max range without hitting anything.
                         f.* = .{};
                     }
                 }
@@ -863,7 +847,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
     const d = c.dyn(h);
     const st = g.w.get(src, .stats).?.*;
 
-    // QQ max-HP magic bonus when the tracked QQ fireball hits.
     if (flags.ability and !d.ent[3].isNone()) {
         const near_qq = if (g.w.get(d.ent[3], .pos)) |qp| c.posOf(g, dst).dist(qp.p) <= 240 + tu.radius else false;
         if (near_qq) {
@@ -875,7 +858,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
         }
     }
 
-    // R Spiralling Despair projectile attaches the expanding 3s zone on hit.
     if (flags.ability) {
         for (&g.fields.list) |*f| {
             if (f.kind != .ground_zone or !f.owner.eql(src) or f.tag != field_tag_r_proj) continue;
@@ -900,7 +882,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
         }
     }
 
-    // WE Stirring Lights bonus magic damage + mana restore (up to 3 hits on basic or ability).
     if (d.u[6] > 0 and (flags.basic or flags.ability)) {
         d.u[6] -= 1;
         var w_rank: u8 = @max(1, h.rank[1]);
@@ -920,7 +901,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
         }
     }
 
-    // Passive - Signature of the Visionary: two separate spells on an enemy hero within 4s.
     if (!flags.ability or tu.kind != .hero) return;
     const token = if (d.u[2] == 0) @as(u8, 1) else d.u[2];
 
@@ -941,7 +921,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
             d.f[1 + idx] = passive_mark_dur;
             return;
         }
-        // Consume mark and arm delayed explosion beneath target!
         d.ent[idx] = .none;
         d.f[1 + idx] = 0;
         d.u[3 + idx] = 0;
@@ -969,11 +948,10 @@ pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
     const d = c.dyn(h);
     const my_hp = g.w.get(e, .health) orelse return false;
 
-    // Already inside a subject: follow up with the best matching sub-spell!
     if (d.u[0] != 0) {
         const subj = d.u[0] - 1;
         switch (subj) {
-            0 => { // Disaster
+            0 => {
                 if (dist <= 820) {
                     g.command(e, .{ .cast = .{ .slot = 0, .at = tp.add(vel.mul(0.18)) } });
                     return true;
@@ -985,7 +963,7 @@ pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
                     return true;
                 }
             },
-            1 => { // Serenity
+            1 => {
                 if (my_hp.hp < my_hp.max * 0.65) {
                     g.command(e, .{ .cast = .{ .slot = 1, .at = p } });
                 } else if (h.mp < st.mp * 0.50 or dist <= st.range + 200) {
@@ -995,7 +973,7 @@ pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
                 }
                 return true;
             },
-            2 => { // Torment
+            2 => {
                 if (dist <= 820) {
                     g.command(e, .{ .cast = .{ .slot = 2, .at = tp.add(vel.mul(0.15)) } });
                     return true;
@@ -1013,7 +991,6 @@ pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
         return true;
     }
 
-    // Neutral state: cast R directly or open the appropriate subject.
     switch (ctx.slot) {
         3 => if (dist <= 1250 and (ctx.ehp.hp < ctx.ehp.max * 0.85 or dist <= 750)) {
             g.command(e, .{ .cast = .{ .slot = 3, .at = tp.add(vel.mul(0.20)) } });
@@ -1050,7 +1027,6 @@ test "hwei kit" {
         g.teleport(foe, .{ .x = 6900, .y = 7000 });
         c.runSim(g, 0.1);
 
-        // Open Disaster (Q) -> emits cast variant 1; Wash Brush (R) returns to neutral with no cooldown spent.
         g.events.clearRetainingCapacity();
         g.command(me, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
         try std.testing.expectEqual(@as(u8, 1), mh.kit.dyn.u[0]);
@@ -1064,7 +1040,6 @@ test "hwei kit" {
         try std.testing.expectEqual(@as(f32, 0), mh.cd[0]);
         try std.testing.expectEqual(@as(f32, 0), mh.cd[3]);
 
-        // Cast EE (Torment -> E) emits telegraph_ring, then QQ (Disaster -> Q) emits telegraph_rect and triggers Passive Signature explosion!
         const hp0 = g.w.get(foe, .health).?.hp;
         g.command(me, .{ .cast = .{ .slot = 2, .at = c.posOf(g, foe) } });
         try std.testing.expectEqual(@as(u8, 3), mh.kit.dyn.u[0]);
@@ -1091,7 +1066,6 @@ test "hwei kit" {
         c.runSim(g, 1.6);
         try std.testing.expect(g.w.get(foe, .health).?.hp < hp_after_ee);
 
-        // Cast WW (Serenity -> W) to gain shield and spawn field slot 1.
         g.command(me, .{ .cast = .{ .slot = 1, .at = c.posOf(g, me) } });
         g.command(me, .{ .cast = .{ .slot = 1, .at = c.posOf(g, me) } });
         var saw_ww_slot = false;
@@ -1102,7 +1076,6 @@ test "hwei kit" {
         c.runSim(g, 0.4);
         try std.testing.expect(g.w.get(me, .health).?.shield > 0);
 
-        // Cast R Spiralling Despair while neutral: telegraph_rect windup, vfx_slot=3 proj, expanding slot=3 zone, final shatter.
         mh.mp = g.w.get(me, .stats).?.mp;
         g.teleport(me, .{ .x = 6400, .y = 7000 });
         const fhp = g.w.get(foe, .health).?;

@@ -87,6 +87,7 @@
     .skills = .{
         // Q: 女皇之怒 / 猎物搜寻 (Queen's Wrath / Prey Seeker)
         .{
+            .shape = .spin, .alt_shape = .line, .variant_shapes = .{ .{ .variant = 0, .shape = .line } },
             .cast = .{
                 // Q1 activation: twin claw violet-cyan flash
                 .{ .what = .flash, .when_variant = 0, .pt = .grip, .r = 0.38, .dur = 0.14, .col = .a, .pal2 = .ice, .k = 1.20, .a = 0.82 },
@@ -132,6 +133,7 @@
         },
         // W: 潜土 / 破土而出 (Burrow / Unburrow + Tremor Sense)
         .{
+            .shape = .self, .alt_shape = .circle, .variant_shapes = .{ .{ .variant = 2, .shape = .circle } },
             .cast = .{
                 // Burrow down (variant 0): dark earth-sink swirl & soil dust
                 .{ .what = .stamp, .when_variant = 0, .r = 1.15, .dur = 0.42, .tex = "tunnel_pit", .col = .d, .col2 = .a, .k = 0.95, .a = 0.82, .add = 0, .spin = 2.4, .toon = true },
@@ -160,6 +162,7 @@
         },
         // E: 狂野之咬 / 挖掘隧道 (Furious Bite / Tunnel)
         .{
+            .shape = .single, .alt_shape = .line, .variant_shapes = .{ .{ .variant = 2, .shape = .line } },
             .cast = .{
                 // E1 Furious Bite windup: wide violet claw flash
                 .{ .what = .flash, .when_variant = 0, .pt = .grip, .r = 0.44, .dur = 0.14, .col = .a, .col2 = .b, .k = 1.20, .a = 0.84 },
@@ -229,6 +232,7 @@
         },
         // R: 虚空冲刺 (Void Rush) — screech tether -> dive pit -> emergence pit + leap -> cyan-ice 4-claw slash -> cyan flash -> magenta-void burst
         .{
+            .shape = .single,
             .cast = .{
                 // Screech windup: crackling violet-ice sparks & subtle ground pulse
                 .{ .what = .emit, .pt = .chest, .pk = .spark, .radial = true, .count = 12, .speed = .{ 2.2, 4.8 }, .up_vel = 1.6, .s0 = 0.16, .s1 = 0.05, .col = .b, .pal2 = .ice, .k = 1.32, .a = 0.90 },

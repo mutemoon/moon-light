@@ -1,4 +1,3 @@
-//! Build-time tool: bakes Studio Guofeng anime heroes and polygonises SDF props into skinned meshes.
 const std = @import("std");
 const sdf = @import("sdf.zig");
 const sk = @import("../skeleton.zig");
@@ -6,6 +5,7 @@ const heroes = @import("anatomy.zig");
 const props = @import("props.zig");
 const style = @import("../style.zig");
 const assets = @import("../assets.zig");
+const arch_props = @import("../arch/props.zig");
 const studio_bake = @import("studio_bake");
 
 const hero_count = std.enums.values(studio_bake.HeroId).len;
@@ -25,6 +25,8 @@ comptime {
     std.debug.assert(@sizeOf(sk.Vertex) == @sizeOf(studio_bake.BakeVertex));
     std.debug.assert(@offsetOf(sk.Vertex, "p") == @offsetOf(studio_bake.BakeVertex, "p"));
     std.debug.assert(@offsetOf(sk.Vertex, "n") == @offsetOf(studio_bake.BakeVertex, "n"));
+    std.debug.assert(@offsetOf(sk.Vertex, "uv") == @offsetOf(studio_bake.BakeVertex, "uv"));
+    std.debug.assert(@offsetOf(sk.Vertex, "tan") == @offsetOf(studio_bake.BakeVertex, "tan"));
     std.debug.assert(@offsetOf(sk.Vertex, "color") == @offsetOf(studio_bake.BakeVertex, "color"));
     std.debug.assert(@offsetOf(sk.Vertex, "mat") == @offsetOf(studio_bake.BakeVertex, "mat"));
     std.debug.assert(@offsetOf(sk.Vertex, "bones") == @offsetOf(studio_bake.BakeVertex, "bones"));
@@ -63,11 +65,9 @@ fn mirrorBone(b: u8) u8 {
     };
 }
 
-/// Union of every part (with mirroring), for occlusion queries.
 fn scene(parts: []const heroes.Part, p: V, self: usize) f32 {
     var d: f32 = 0.3;
     for (parts, 0..) |*q, i| {
-        // Moving accessories should not darken the body, or be darkened by it.
         if (i != self and (q.loose or parts[self].loose)) continue;
         for (0..@as(usize, if (q.mirror) 2 else 1)) |side| {
             const pp = if (side == 1) v(p.x, p.y, -p.z) else p;
@@ -99,7 +99,6 @@ fn polygonise(gpa: std.mem.Allocator, out: *Out, parts: []const heroes.Part, pi:
     }.f;
     for (0..n[2]) |z| for (0..n[1]) |y| for (0..n[0]) |x| {
         const p = part.lo.add(v(@floatFromInt(x), @floatFromInt(y), @floatFromInt(z)).mul(h));
-        // Close the surface at the bounds.
         const border = x == 0 or y == 0 or z == 0 or x == n[0] - 1 or y == n[1] - 1 or z == n[2] - 1;
         grid[at(n, x, y, z)] = if (border) @max(part.f(p).d, 0.001) else part.f(p).d;
     };
@@ -123,7 +122,6 @@ fn polygonise(gpa: std.mem.Allocator, out: *Out, parts: []const heroes.Part, pi:
             cnt += 1;
         };
         var p = part.lo.add(v(@floatFromInt(x), @floatFromInt(y), @floatFromInt(z)).add(sum.mul(1 / cnt)).mul(h));
-        // Newton steps sharpen creases that averaging rounds off.
         for (0..2) |_| {
             const g = grad(part.f, p, h * 0.3);
             const gl = @max(sdf.len(g), 0.3);
@@ -134,7 +132,6 @@ fn polygonise(gpa: std.mem.Allocator, out: *Out, parts: []const heroes.Part, pi:
         ids[at(n, x, y, z)] = @intCast(out.verts.items.len);
         try out.verts.append(gpa, shadeVertex(parts, pi, p, nrm, h));
     };
-    // Quads across sign-changing edges.
     for (1..n[2] - 1) |z| for (1..n[1] - 1) |y| for (1..n[0] - 1) |x| {
         const d0 = grid[at(n, x, y, z)];
         const axes = [3][3]usize{ .{ 1, 0, 0 }, .{ 0, 1, 0 }, .{ 0, 0, 1 } };
@@ -169,7 +166,6 @@ fn grad(f: *const fn (V) sdf.S, p: V, e: f32) V {
 
 fn shadeVertex(parts: []const heroes.Part, pi: usize, p: V, nrm: V, h: f32) sk.Vertex {
     const part = &parts[pi];
-    // Ambient occlusion against the whole figure.
     var occ: f32 = 0;
     var w: f32 = 1;
     for (1..6) |i| {
@@ -178,10 +174,9 @@ fn shadeVertex(parts: []const heroes.Part, pi: usize, p: V, nrm: V, h: f32) sk.V
         w *= 0.75;
     }
     const ao = std.math.clamp(1 - occ * 0.42, 0.12, 1);
-    // Supersample the material so colour borders are antialiased across vertices.
     const s1 = (if (@abs(nrm.y) < 0.9) v(0, 1, 0) else v(1, 0, 0)).cross(nrm).norm();
     const s2 = nrm.cross(s1);
-    var sum: [6]f32 = @splat(0); // rgb, glow, metal, rough
+    var sum: [6]f32 = @splat(0);
     var team: f32 = 0;
     var plain: f32 = 0;
     const centre = material(part.f(p).m);
@@ -200,7 +195,6 @@ fn shadeVertex(parts: []const heroes.Part, pi: usize, p: V, nrm: V, h: f32) sk.V
         }
     }
     for (0..3) |k| sum[k] /= @max(plain, 1);
-    // Convexity from tangential samples.
     const t1 = (if (@abs(nrm.y) < 0.9) v(0, 1, 0) else v(1, 0, 0)).cross(nrm).norm();
     const t2 = nrm.cross(t1);
     const e = h * 1.3;
@@ -210,7 +204,7 @@ fn shadeVertex(parts: []const heroes.Part, pi: usize, p: V, nrm: V, h: f32) sk.V
 
     var vt: sk.Vertex = .{
         .p = .{ p.x, p.y, p.z },
-        .n = .{ nrm.x, nrm.y, nrm.z },
+        .n = sk.packNormal(nrm.x, nrm.y, nrm.z),
         .color = .{ u8f(sum[0]), u8f(sum[1]), u8f(sum[2]), u8f(sum[3] / 13) },
         .mat = .{ u8f(sum[4] / 13), u8f(sum[5] / 13), u8f(ao), u8f(edge) },
         .bones = .{ 0, 0, part.f(p).m, @intFromEnum(centre.fam) },
@@ -226,7 +220,6 @@ fn skin(part: *const heroes.Part, p: V, vt: *sk.Vertex) void {
         vt.bones[0] = @intFromEnum(ch[0].b);
         return;
     }
-    // A chain lists bones top to bottom; each takes over below its joint height.
     var best: [2]f32 = .{ 1, 0 };
     var idx: [2]usize = .{ 0, 0 };
     if (part.fixed_blend > 0) {
@@ -246,7 +239,6 @@ fn skin(part: *const heroes.Part, p: V, vt: *sk.Vertex) void {
     vt.weights[1] = 255 - vt.weights[0];
 }
 
-/// Cell multipliers: [full detail, gameplay]. Props are already authored at gameplay scale.
 fn cellScale(asset: usize, lod: usize) f32 {
     _ = asset;
     return if (lod == 0) 0.8 else 1.45;
@@ -267,7 +259,8 @@ fn build(gpa: std.mem.Allocator, j: *Job) !void {
     for (0..ve) |i| {
         var q = out.verts.items[i];
         q.p[2] = -q.p[2];
-        q.n[2] = -q.n[2];
+        const vn = sk.unpackNormal(q.n);
+        q.n = sk.packNormal(vn[0], vn[1], -vn[2]);
         if (part.mbone) |b| {
             q.bones[0] = b;
         } else for (q.bones[0..2]) |*b| {
@@ -301,13 +294,11 @@ pub fn main(init: std.process.Init) !void {
     try std.Io.Dir.cwd().writeFile(init.io, .{ .sub_path = path, .data = try make(gpa, init.io, &meter) });
 }
 
-/// Every named mesh as one blob (skeleton.zig's Header). A stopped meter gives error.Stopped.
 pub fn make(gpa: std.mem.Allocator, io: std.Io, meter: *Meter) ![]u8 {
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
 
-    // 1. Bake all Studio heroes + modular bodies/weapons/hair/accessories
     var baked: [hero_count][lod_count]studio_bake.BakedOutput = undefined;
     var baked_ready: usize = 0;
     defer for (0..baked_ready) |hi| for (0..lod_count) |li| {
@@ -354,9 +345,11 @@ pub fn make(gpa: std.mem.Allocator, io: std.Io, meter: *Meter) ![]u8 {
         _ = meter.done.fetchAdd(1, .monotonic);
     }
 
-    // 2. Polygonise SDF props/flora/stone/wild in parallel
     var list: std.ArrayList(Job) = .empty;
-    for (0..lod_count) |l| for (sculpts, hero_count..) |parts, a| for (0..parts.len) |q| try list.append(arena, .{ .asset = a, .lod = l, .part = q });
+    for (0..lod_count) |l| for (sculpts, hero_count..) |parts, a| {
+        if (arch_props.hasCadAsset(@enumFromInt(a))) continue;
+        for (0..parts.len) |q| try list.append(arena, .{ .asset = a, .lod = l, .part = q });
+    };
     const jobs = list.items;
     defer for (jobs) |*j| {
         j.out.verts.deinit(gpa);
@@ -388,6 +381,12 @@ pub fn make(gpa: std.mem.Allocator, io: std.Io, meter: *Meter) ![]u8 {
             const b_verts: []const sk.Vertex = @ptrCast(b.verts);
             try verts.appendSlice(gpa, b_verts);
             for (b.indices) |i| try idx.append(gpa, i + base);
+        } else if (arch_props.hasCadAsset(@enumFromInt(a))) {
+            var cm = try arch_props.build(gpa, @enumFromInt(a), l);
+            defer cm.deinit();
+            const base: u32 = @intCast(verts.items.len);
+            try verts.appendSlice(gpa, cm.verts.items);
+            for (cm.idx.items) |i| try idx.append(gpa, i + base);
         } else {
             for (jobs) |*j| {
                 if (j.asset != a or j.lod != l) continue;

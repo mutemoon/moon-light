@@ -1,4 +1,3 @@
-//! Signature hero mechanics registry and dispatch (`kit_api.VTable`). Spec: docs/heroes.md.
 const std = @import("std");
 const math = @import("math");
 const data = @import("data.zig");
@@ -13,15 +12,15 @@ const kit_api = @import("kit_api.zig");
 const hero_reg = @import("heroes/registry.zig");
 pub const warden = @import("kit_warden.zig");
 pub const ash = @import("kit_ash.zig");
-pub const pyre = @import("kit_pyre.zig");
-pub const shard = @import("kit_shard.zig");
-pub const glint = @import("kit_glint.zig");
-pub const plume = @import("kit_plume.zig");
-pub const cord = @import("kit_cord.zig");
-pub const grit = @import("kit_grit.zig");
-pub const soot = @import("kit_soot.zig");
-pub const storm = @import("kit_storm.zig");
-pub const brawl = @import("kit_brawl.zig");
+pub const aatrox = @import("kit_aatrox.zig");
+pub const riven = @import("kit_riven.zig");
+pub const fiora = @import("kit_fiora.zig");
+pub const irelia = @import("kit_irelia.zig");
+pub const camille = @import("kit_camille.zig");
+pub const darius = @import("kit_darius.zig");
+pub const mordekaiser = @import("kit_mordekaiser.zig");
+pub const volibear = @import("kit_volibear.zig");
+pub const sett = @import("kit_sett.zig");
 
 const Vec2 = math.Vec2;
 const Game = game.Game;
@@ -58,20 +57,19 @@ pub const DynState = struct {
     perm_u: u16 = 0,
 };
 
-/// Per-hero signature state, embedded in comp.Hero.
 pub const State = struct {
     cracks: f32 = 0,
     shell: f32 = 0,
     ash: ash.State = .{},
-    pyre: pyre.State = .{},
-    shard: shard.State = .{},
-    glint: glint.State = .{},
-    plume: plume.State = .{},
-    cord: cord.State = .{},
-    grit: grit.State = .{},
-    soot: soot.State = .{},
-    storm: storm.State = .{},
-    brawl: brawl.State = .{},
+    aatrox: aatrox.State = .{},
+    riven: riven.State = .{},
+    fiora: fiora.State = .{},
+    irelia: irelia.State = .{},
+    camille: camille.State = .{},
+    darius: darius.State = .{},
+    mordekaiser: mordekaiser.State = .{},
+    volibear: volibear.State = .{},
+    sett: sett.State = .{},
     dyn: DynState = .{},
 };
 
@@ -80,15 +78,15 @@ const registry: [data.hero_count]kit_api.VTable = blk: {
     var r: [data.hero_count]kit_api.VTable = @splat(.{});
     r[@intFromEnum(data.HeroKind.warden)] = kit_api.build(warden);
     r[@intFromEnum(data.HeroKind.ash)] = kit_api.build(ash);
-    r[@intFromEnum(data.HeroKind.pyre)] = kit_api.build(pyre);
-    r[@intFromEnum(data.HeroKind.shard)] = kit_api.build(shard);
-    r[@intFromEnum(data.HeroKind.glint)] = kit_api.build(glint);
-    r[@intFromEnum(data.HeroKind.plume)] = kit_api.build(plume);
-    r[@intFromEnum(data.HeroKind.cord)] = kit_api.build(cord);
-    r[@intFromEnum(data.HeroKind.grit)] = kit_api.build(grit);
-    r[@intFromEnum(data.HeroKind.soot)] = kit_api.build(soot);
-    r[@intFromEnum(data.HeroKind.storm)] = kit_api.build(storm);
-    r[@intFromEnum(data.HeroKind.brawl)] = kit_api.build(brawl);
+    r[@intFromEnum(data.HeroKind.aatrox)] = kit_api.build(aatrox);
+    r[@intFromEnum(data.HeroKind.riven)] = kit_api.build(riven);
+    r[@intFromEnum(data.HeroKind.fiora)] = kit_api.build(fiora);
+    r[@intFromEnum(data.HeroKind.irelia)] = kit_api.build(irelia);
+    r[@intFromEnum(data.HeroKind.camille)] = kit_api.build(camille);
+    r[@intFromEnum(data.HeroKind.darius)] = kit_api.build(darius);
+    r[@intFromEnum(data.HeroKind.mordekaiser)] = kit_api.build(mordekaiser);
+    r[@intFromEnum(data.HeroKind.volibear)] = kit_api.build(volibear);
+    r[@intFromEnum(data.HeroKind.sett)] = kit_api.build(sett);
     for (hero_reg.entries, 0..) |M, ri| r[data.core_hero_count + ri] = kit_api.build(M);
     break :blk r;
 };
@@ -99,7 +97,7 @@ fn table(k: data.HeroKind) *const kit_api.VTable {
 
 pub fn extraRange(h: ?*const comp.Hero) f32 {
     const hero = h orelse return 0;
-    if (hero.kind == .pyre) return if (hero.kit.pyre.passive_cd <= 0) data.pyre.passive_range else 0;
+    if (hero.kind == .aatrox) return if (hero.kit.aatrox.passive_cd <= 0) data.aatrox.passive_range else 0;
     return if (table(hero.kind).extraRange) |f| f(hero) else 0;
 }
 
@@ -108,7 +106,7 @@ pub fn healAmp(h: *const comp.Hero) f32 {
 }
 
 pub fn ghost(h: *const comp.Hero) bool {
-    if (h.kind == .pyre and h.kit.pyre.ult_t > 0) return true;
+    if (h.kind == .aatrox and h.kit.aatrox.ult_t > 0) return true;
     return if (table(h.kind).ghost) |f| f(h) else false;
 }
 
@@ -129,6 +127,10 @@ pub fn castVariant(h: *const comp.Hero, slot: u8) u8 {
 
 pub fn canCastDuringDash(h: *const comp.Hero, slot: u8) bool {
     return if (table(h.kind).canCastDuringDash) |f| f(h, slot) else false;
+}
+
+pub fn canMoveDuringCast(h: *const comp.Hero) bool {
+    return h.cast.slot < 4 and ((h.cast.owner_kind == .darius and h.cast.origin_slot == 0) or (h.cast.owner_kind == .camille and h.cast.origin_slot == 1));
 }
 
 pub fn onAbilityCast(g: *Game, e: Entity, h: *comp.Hero, slot: u8) void {
@@ -178,19 +180,19 @@ pub fn onIncomingCc(g: *const Game, dst: Entity, cc: data.Cc) bool {
 
 pub fn realmIsolated(g: *Game, src: Entity, dst: Entity) bool {
     if (src.isNone() or dst.isNone()) return false;
-    return g.fields.isolated(src, dst) or soot.realmIsolated(g, src, dst);
+    return g.fields.isolated(src, dst) or mordekaiser.realmIsolated(g, src, dst);
 }
 
 pub fn clampPos(g: *Game, e: Entity, p: Vec2) Vec2 {
-    const q = g.fields.clampPos(g, e, soot.clampPos(g, e, cord.clampPos(g, e, p)));
+    const q = g.fields.clampPos(g, e, mordekaiser.clampPos(g, e, camille.clampPos(g, e, p)));
     return if (g.arena_radius > 0 and g.w.has(e, .hero)) movement.clampArena(g, q) else q;
 }
 
 pub fn aim(g: *Game, e: Entity, p: Vec2) void {
     ash.aim(g, e, p);
-    cord.aim(g, e, p);
+    camille.aim(g, e, p);
     if (g.w.get(e, .hero)) |h| {
-        if (h.kind != .ash and h.kind != .cord) if (table(h.kind).aim) |f| f(g, e, p);
+        if (h.kind != .ash and h.kind != .camille) if (table(h.kind).aim) |f| f(g, e, p);
     }
 }
 
@@ -206,11 +208,11 @@ pub fn tick(g: *Game) void {
         const k = &h.kit;
         if (!r.get(.unit).alive) {
             const st = k.ash.stacks;
-            const steal_dst = k.soot.steal_dst;
-            const steal_st = k.soot.steal_stats;
+            const steal_dst = k.mordekaiser.steal_dst;
+            const steal_st = k.mordekaiser.steal_stats;
             const pf = k.dyn.perm_f;
             const pu = k.dyn.perm_u;
-            k.* = .{ .ash = .{ .stacks = st }, .soot = .{ .steal_dst = steal_dst, .steal_stats = steal_st }, .dyn = .{ .perm_f = pf, .perm_u = pu } };
+            k.* = .{ .ash = .{ .stacks = st }, .mordekaiser = .{ .steal_dst = steal_dst, .steal_stats = steal_st }, .dyn = .{ .perm_f = pf, .perm_u = pu } };
             continue;
         }
         tickResources(g, r.e, h);
@@ -312,14 +314,14 @@ pub fn canCast(g: *Game, e: Entity, h: *const comp.Hero, slot: u8, cursor: ?Vec2
     if (table(sp.owner_kind).canCast) |f| return f(g, e, h, sp.origin_slot, cursor);
     const a = sp.def;
     return switch (sp.owner_kind) {
-        .grit, .brawl, .cord, .glint, .soot => if (sp.origin_slot == 3)
+        .darius, .sett, .camille, .fiora, .mordekaiser => if (sp.origin_slot == 3)
             hasEnemyHeroInRange(g, e, a.range)
-        else if (sp.owner_kind == .cord and sp.origin_slot == 2 and h.kit.cord.e_wall_t <= 0)
+        else if (sp.owner_kind == .camille and sp.origin_slot == 2 and h.kit.camille.e_wall_t <= 0)
             if (cursor) |c| ash.wallAhead(g, g.w.get(e, .pos).?.p, c, a.range) != null else true
         else
             true,
-        .plume => if (sp.origin_slot == 0) hasEnemyUnitInRange(g, e, a.range) else true,
-        .storm => if (sp.origin_slot == 1) hasEnemyUnitInRange(g, e, a.range) else true,
+        .irelia => if (sp.origin_slot == 0) hasEnemyUnitInRange(g, e, a.range) else true,
+        .volibear => if (sp.origin_slot == 1) hasEnemyUnitInRange(g, e, a.range) else true,
         else => true,
     };
 }

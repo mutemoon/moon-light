@@ -1,4 +1,3 @@
-//! Bit-packed reader and writer over caller-owned buffers. No allocation; every read is bounds checked.
 const std = @import("std");
 
 pub const Error = error{ NoSpace, Truncated, BadValue };
@@ -7,7 +6,7 @@ pub const Writer = struct {
     buf: []u8,
     pos: usize = 0,
     acc: u64 = 0,
-    n: u32 = 0, // bits held in acc, always < 8 between calls
+    n: u32 = 0,
 
     pub fn int(w: *Writer, comptime T: type, v: T) Error!void {
         const bits = @typeInfo(T).int.bits;
@@ -27,7 +26,6 @@ pub const Writer = struct {
         }
     }
 
-    /// Flush the partial byte; returns everything written.
     pub fn finish(w: *Writer) Error![]const u8 {
         if (w.n > 0) {
             if (w.pos == w.buf.len) return error.NoSpace;
@@ -65,7 +63,6 @@ pub const Reader = struct {
         return v;
     }
 
-    /// The message must be used up: only zero padding may remain.
     pub fn finish(r: *Reader) Error!void {
         if (r.pos != r.buf.len or r.acc != 0) return error.BadValue;
     }

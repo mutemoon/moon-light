@@ -1,4 +1,3 @@
-//! `.zon` beats: cast / release / area / on-hit lists turned into Vfx calls, with delayed beats queued.
 const std = @import("std");
 const math = @import("math");
 const game = @import("sim/game.zig");
@@ -100,7 +99,7 @@ fn execBeat(s: *const zon.Slot, v: *Vfx, g: *Game, b: zon.BeatDef, c: BeatCtx) v
                     .col = col,
                     .col2 = col2,
                     .a = b.a,
-                    .kind = b.dk orelse .shock,
+                    .kind = b.dk orelse .disc,
                     .param = if (b.half != 1.2) b.half else b.spin,
                     .height = b.height,
                     .add = b.add,
@@ -155,7 +154,6 @@ fn execBeat(s: *const zon.Slot, v: *Vfx, g: *Game, b: zon.BeatDef, c: BeatCtx) v
                 .ramp = if (b.ramp) |rk| zon.pickRamp(rk) else if (smoke) &vfx.ramp.smoke else &vfx.ramp.ember,
             };
             if (b.radial) {
-                // One particle per spoke, flung outward (or inward with a swirl).
                 const cnt = @max(b.count, 1);
                 const rr = ringRadius(b.ring_r, b.ring_r_mul, sim_r, b.jitter);
                 eo.spread = @min(b.spread, 0.35);
@@ -183,7 +181,6 @@ fn execBeat(s: *const zon.Slot, v: *Vfx, g: *Game, b: zon.BeatDef, c: BeatCtx) v
             const wtex = if (b.wake_tex.len > 0) kit.plainTex(s, b.wake_tex, 0.6, 0.3, b.toon) else null;
             const ph: kit.Phantom = .{ .wake_tex = wtex, .hold_strip_a = b.hold_strip_a, .tint_override = b.dark_tint, .wake_ink = b.wake_ink or b.dark_tint or b.ink };
             if (b.radial and b.after_count > 1) {
-                // A ring of copies that all converge on the centre.
                 const cnt: usize = @min(b.after_count, 8);
                 const rr = ringRadius(b.ring_r, b.ring_r_mul, sim_r, @max(radius, 3.0));
                 for (0..cnt) |ri| {
@@ -196,7 +193,6 @@ fn execBeat(s: *const zon.Slot, v: *Vfx, g: *Game, b: zon.BeatDef, c: BeatCtx) v
                     kit.spawnPhantom(v, g, e, col, dur, o);
                 }
             } else if (b.to_dest and b.after_count > 1) {
-                // Copies strung along the path to the destination.
                 const cnt: usize = @min(b.after_count, 8);
                 const hp = if (g.w.get(e, .pos)) |ps| ps.p.mul(toM) else c.p;
                 const dest2 = if (b.fwd > 0.01 or g2.dist(hp) > 0.3) g2 else hp.add(Vec2.fromAngle(aim).mul(@max(radius, c.sim_range)));
@@ -375,7 +371,6 @@ fn execBeat(s: *const zon.Slot, v: *Vfx, g: *Game, b: zon.BeatDef, c: BeatCtx) v
     }
 }
 
-/// Turns an analytic ground mark into a textured scorch; `param` then turns the texture over its life.
 fn textured(mk: *vfx.Mark, tx: vfx.Tex, param: f32) void {
     mk.kind = .scorch;
     mk.param = param;
@@ -403,7 +398,6 @@ pub fn stepPending(v: *Vfx, g: *Game, dt: f32) void {
     }
 }
 
-/// Plays `beats` now, queueing those with `at > 0` unless the primitive delays itself.
 fn playBeats(kind: data.HeroKind, s: *const zon.Slot, v: *Vfx, g: *Game, beats: []const zon.BeatDef, c: BeatCtx) void {
     for (beats) |b| {
         if (b.when_variant) |wv| if (wv != c.variant) continue;
@@ -413,7 +407,6 @@ fn playBeats(kind: data.HeroKind, s: *const zon.Slot, v: *Vfx, g: *Game, beats: 
     }
 }
 
-/// The context for an ability event `c` (cast, release or area) fired by `c.src`.
 fn abilityCtx(g: *Game, s: *const zon.Slot, kind: data.HeroKind, c: anytype, radius: f32, sim_dur: f32, variant: u8) BeatCtx {
     return .{
         .e = c.src,
@@ -462,7 +455,6 @@ pub fn area(v: *Vfx, g: *Game, kind: data.HeroKind, a: anytype) bool {
     return true;
 }
 
-/// The first ability in `list` with hit style `hs` whose skill has on-hit beats.
 fn onHitSlot(s: *const zon.Slot, list: [4]data.Ability, hs: data.Style) ?usize {
     for (list, 0..) |ab, idx| if (ab.style == hs and s.def.skills[idx].on_hit.len > 0) return idx;
     return null;
@@ -484,7 +476,6 @@ pub fn onHit(v: *Vfx, g: *Game, kind: data.HeroKind, dst: game.Entity, hit: Vec3
         v.sprite(hit, tx, 0.50 * size * big, 1.25 * size * big, 0.18, k3(col, 1.2), 0.95, 0.35);
     }
     if (basic) return true;
-    // On-hit beats play on the unit hit; the hit colour stands in for the team colour.
     var c: BeatCtx = .{ .e = dst, .p = p, .dir = push, .sim_r = size, .sim_range = 1.0, .sim_dur = 0.35, .hue = hue, .team_col = col, .variant = variant };
     const slot: ?usize = if (hit_style) |hs| blk: {
         const d = data.hero(kind);

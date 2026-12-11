@@ -1,36 +1,3 @@
-//! L2 Myology Module 5: Pelvis & Lower Limb Musculature (`muscle_leg.zig`).
-//! Covers:
-//!   1. Gluteal & Lateral Stabilizers + Pearlescent Iliotibial (IT) Band -> Gerdy's Tubercle:
-//!      - Gluteus Medius (broad fan from iliac crest/wing -> greater trochanter)
-//!      - Gluteus Maximus (rounded sculptural fan from posterior iliac crest + sacrum -> IT Band & gluteal tuberosity + deep lower slip)
-//!      - Tensor Fasciae Latae (TFL -> anterior upper IT Band)
-//!      - Iliotibial Band (pearlescent aponeurosis sheet riding dynamically over Vastus Lateralis -> Gerdy's tubercle)
-//!   2. Quadriceps Femoris + Patellar Ligament:
-//!      - Vastus Lateralis (broad sweeping lateral quadriceps sheet -> patella lat/sup)
-//!      - Vastus Intermedius (deep femoral anterior cushion)
-//!      - Rectus Femoris (bipennate from AIIS -> broad flat quadriceps tendon -> patella superior)
-//!      - Vastus Medialis / VMO (iconic low distal oblique teardrop -> patella medial)
-//!      - Patellar Ligament (pearlescent aponeurosis -> tibial tuberosity, `record_tendon = .patellar`)
-//!   3. Anterior-Medial Thigh & Femoral Triangle Floor:
-//!      - Iliopsoas / Pectineus (fills femoral triangle floor -> lesser trochanter)
-//!      - Adductor Magnus (broad deep medial fan -> linea aspera)
-//!      - Adductor Longus (pubic crest -> mid linea aspera)
-//!      - Gracilis (slender innermost strap -> Pes Anserinus, strictly respecting midline gap)
-//!      - Sartorius (graceful S-curve dynamically riding Rectus Femoris -> behind medial knee -> Pes Anserinus)
-//!   4. Hamstrings (framing crisp diamond Popliteal Fossa!):
-//!      - Biceps Femoris Long Head & Short Head -> Fibular Head
-//!      - Semimembranosus (deep broad lower belly -> posteromedial tibial condyle)
-//!      - Semitendinosus (high belly + crisp slender cord tendon -> Pes Anserinus)
-//!   5. Posterior Calf (Asymmetric Inverted-Heart Gastrocnemius + Broad Soleus -> Clean Unified Achilles Tendon):
-//!      - Deep Posterior Flexor / Tibialis Posterior Pad (medial malleolus groove support)
-//!      - Soleus Broad Sheet (deep central tendon + medial/lateral peeking bellies)
-//!      - Achilles Central Tendon Core (`record_tendon = .achilles` -> calcaneal tuberosity)
-//!      - Gastrocnemius Medial Head (larger, lower) & Lateral Head (higher, narrower)
-//!   6. Anterior & Lateral Crural Compartment + Ankle Extensor Retinaculum:
-//!      - Tibialis Anterior (hugging lateral tibia crest -> navicular arch, leaving sharp shin crest exposed!)
-//!      - Extensor Digitorum Longus (fibula -> dorsal midfoot)
-//!      - Fibularis (Peroneus) Longus & Brevis (wrapping crisply behind lateral malleolus -> 5th metatarsal base)
-//!      - Ankle Extensor Retinaculum (superior transverse + inferior oblique retaining bands)
 const std = @import("std");
 const math = @import("ui_kit").math;
 const spec = @import("../../core/spec.zig");
@@ -72,12 +39,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
         .anime_soften = 0.12,
     };
 
-    // =========================================================================
-    // PASS 1 (DEEP & MID CORE — BOTH SIDES):
-    //   Gluteus Medius, Deep Glute Max, Vastus Lat/Int/Med, Rectus Femoris, Adductors,
-    //   Hamstrings, Popliteus, Deep Posterior Flexors, Soleus Sheet, Anterior/Lateral Shin,
-    //   Ankle Retinacula & Foot Intrinsics!
-    // =========================================================================
     for ([2]f32{ 1.0, -1.0 }) |side| {
         const si = ba.sideIdx(side);
         const leg_p = ba.legPart(side);
@@ -113,12 +74,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
         const mt5 = anc.metatarsal5_base[si];
         const foot_d = anc.dorsal_foot_mid[si];
 
-        // =====================================================================
-        // 1. GLUTEAL & LATERAL STABILIZERS + ILIOTIBIAL (IT) BAND
-        // =====================================================================
-
-        // 1A. Gluteus Medius (sleek contoured lateral fan seated FLUSH along the S-curved iliac crest -> greater trochanter;
-        //     ZERO "shoulder-pad / ear" lateral bulge & ZERO bare posterior iliac wing gap!)
         {
             const gmed_orig = [_]Vec3{
                 ms.lerpV(anc.iliac_crest[si][0], anc.iliac_crest[si][1], 0.35).add(down.mul(0.002 * k)),
@@ -181,8 +136,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 1B. Gluteus Maximus Deep Cushion & Inferior Gluteal Fold Foundation
-        //     Restrained sculpted foundation beneath superficial Gluteus Maximus (prevents double-stack side bump!).
         {
             const gdeep_orig = [_]Vec3{
                 anc.sacrum_crest[0].add(lat.mul(0.014 * k)),
@@ -238,7 +191,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 1E. Vastus Lateralis (largest quadriceps head: iconic HIGH lateral sweeping bow vs lower VMO teardrop!)
         {
             const vl_orig = [_]Vec3{
                 gt.add(down.mul(0.014 * k)).add(ant.mul(0.007 * k)),
@@ -292,11 +244,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // =====================================================================
-        // 2. QUADRICEPS FEMORIS COMPLEX + PATELLAR LIGAMENT
-        // =====================================================================
-
-        // 2A. Vastus Intermedius (deep femoral anterior cushion beneath Rectus Femoris & common quad tendon)
         {
             const vi_wp = [_]Vec3{
                 anc.fem_shaft[si][1].add(ant.mul(0.006 * k)),
@@ -334,7 +281,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 2B. Rectus Femoris (iconic bipennate anterior strap: AIIS -> sleek flat quadriceps tendon -> patella_sup)
         {
             const rf_wp = [_]Vec3{
                 anc.fem_shaft[si][1].add(ant.mul(0.018 * k)).add(lat.mul(0.002 * k)),
@@ -356,7 +302,7 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 .insert_outward_mm = 0.22,
                 .bone_clearance_mm = 1.8,
                 .tendon_r0 = 0.0078,
-                .tendon_r1 = 0.0138, // tapered smooth quadriceps tendon seating onto rounded shield patella
+                .tendon_r1 = 0.0138,
                 .tendon_flat0 = 0.62,
                 .tendon_flat1 = 0.25,
                 .belly_w = 0.0285,
@@ -376,7 +322,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 2C. Vastus Medialis / VMO (iconic full low distal oblique teardrop hugging medial patellar rim!)
         {
             const vmo_orig = anc.linea_aspera[si][0].add(med.mul(0.006 * k)).add(down.mul(0.014 * k));
             const vmo_wp = [_]Vec3{
@@ -406,7 +351,7 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 .belly_h_out = 0.0205,
                 .belly_h_in = 0.0115,
                 .t_mtj0 = 0.12,
-                .t_mtj1 = 0.92, // lush crimson oblique teardrop reaches right down to medial patellar border!
+                .t_mtj1 = 0.92,
                 .mtj_feather = 0.08,
                 .peak_t = 0.78,
                 .pennation = .unipennate,
@@ -425,11 +370,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // =====================================================================
-        // 3. MEDIAL THIGH & FEMORAL TRIANGLE (Iliopsoas, Pectineus, Adductor Brevis/Longus/Magnus, Gracilis)
-        // =====================================================================
-
-        // 3A-1. Iliopsoas (lateral floor of femoral triangle: iliac fossa/iliopubic eminence -> lesser trochanter!)
         {
             const ilio_orig = ms.lerpV(aiis, anc.acetabulum_sup[si], 0.56).add(med.mul(0.012 * k)).add(up.mul(0.006 * k));
             const ilio_wp = [_]Vec3{
@@ -472,8 +412,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 3A-2. Pectineus (broad flat quadrilateral sheet spanning superior pubic ramus -> pectineal line below lesser trochanter,
-        //       sealing the upper-medial femoral triangle gap cleanly in BOTH male & wide female pelvis!)
         {
             const pect_orig = [_]Vec3{
                 clampMedial(pub_c.add(lat.mul(0.004 * k)).add(up.mul(0.001 * k)), side, 0.016 * k),
@@ -523,7 +461,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 3A-3. Adductor Brevis (deep triangular fan beneath Pectineus & Adductor Longus -> seals upper medial thigh gap!)
         {
             const ab_orig = [_]Vec3{
                 clampMedial(pub_c.add(down.mul(0.006 * k)), side, 0.015 * k),
@@ -573,7 +510,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 3B. Adductor Magnus (broad deep medial-posterior fan filling medial thigh compartment safely away from x=0)
         {
             const am_orig = [_]Vec3{
                 clampMedial(pub_r.add(down.mul(0.001 * k)), side, 0.015 * k),
@@ -623,7 +559,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 3C. Adductor Longus (full anterior-medial thigh triangle from pubic_crest -> mid linea_aspera)
         {
             const al_orig = clampMedial(pub_c.add(lat.mul(0.002 * k)).add(down.mul(0.003 * k)), side, 0.015 * k);
             const al_ins = anc.linea_aspera[si][2].add(med.mul(0.005 * k));
@@ -666,7 +601,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 3D. Gracilis (slender flat innermost strap: pubic_ramus_inf -> Pes Anserinus, snug at knee & clear of x=0!)
         {
             const grac_orig = clampMedial(pub_r.add(down.mul(0.002 * k)), side, 0.016 * k);
             const grac_ins = pes.add(down.mul(0.004 * k));
@@ -715,13 +649,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // (Sartorius moved to Pass 2 so it drapes directly onto `leg_deep` BVH over Rectus Femoris!)
-
-        // =====================================================================
-        // 4. HAMSTRINGS (Framing Crisp Diamond Popliteal Fossa!)
-        // =====================================================================
-
-        // 4A. Biceps Femoris Long Head (ischial_tub -> posterolateral thigh -> crisp lateral tendon -> fibular_head)
         {
             const bfl_orig = isch.add(lat.mul(0.005 * k));
             const bfl_ins = fib_h.add(up.mul(0.004 * k));
@@ -765,7 +692,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 4B. Biceps Femoris Short Head (distal lateral linea aspera -> merges deep into main biceps tendon -> fibular_head)
         {
             const bfs_orig = anc.linea_aspera[si][2].add(lat.mul(0.006 * k));
             const bfs_ins = fib_h.add(up.mul(0.003 * k)).add(ant.mul(0.002 * k));
@@ -792,7 +718,7 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 .belly_h_out = 0.0110,
                 .belly_h_in = 0.0080,
                 .t_mtj0 = 0.08,
-                .t_mtj1 = 0.84, // stays muscular deep into the long-head tendon without spawning a split double cord!
+                .t_mtj1 = 0.84,
                 .peak_t = 0.48,
                 .n_stations = 18,
                 .n_radial = 12,
@@ -804,7 +730,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 4C. Semimembranosus (deep broad lower medial hamstring: ischial_tub -> tibial_med_condyle_post)
         {
             const sm_orig = isch.add(med.mul(0.002 * k)).add(ant.mul(0.004 * k));
             const sm_wp = [_]Vec3{
@@ -831,8 +756,8 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 .belly_w = 0.0220,
                 .belly_h_out = 0.0155,
                 .belly_h_in = 0.0110,
-                .t_mtj0 = 0.26, // long proximal membranous tendon
-                .t_mtj1 = 0.88, // broad crimson lower belly framing medial popliteal fossa!
+                .t_mtj0 = 0.26,
+                .t_mtj1 = 0.88,
                 .mtj_feather = 0.09,
                 .peak_t = 0.58,
                 .n_stations = 22,
@@ -846,7 +771,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 4D. Semitendinosus (superficial medial hamstring: high belly + crisp slender cord tendon -> snug Pes Anserinus!)
         {
             const st_orig = isch.add(med.mul(0.004 * k));
             const st_ins = pes.add(down.mul(0.009 * k));
@@ -873,12 +797,12 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 .tendon_r0 = 0.0080,
                 .tendon_r1 = 0.0038,
                 .tendon_flat0 = 0.72,
-                .tendon_flat1 = 0.76, // crisp slender cord tendon hugging medial tibial condyle!
+                .tendon_flat1 = 0.76,
                 .belly_w = 0.0185,
                 .belly_h_out = 0.0145,
                 .belly_h_in = 0.0095,
                 .t_mtj0 = 0.10,
-                .t_mtj1 = 0.66, // iconic long distal cord tendon!
+                .t_mtj1 = 0.66,
                 .mtj_feather = 0.09,
                 .peak_t = 0.36,
                 .n_stations = 24,
@@ -891,9 +815,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // =====================================================================
-        // 5. POSTERIOR CRURAL COMPARTMENT (Popliteus + Flush Deep Flexors -> Bedded Soleus -> Concave Achilles -> Asymmetric Gastrocnemius!)
-        // =====================================================================
         const mal_sulc = anc.malleolar_sulcus_med[si];
         const sust_inf = anc.sustentaculum_inf[si];
         const retro_lat = anc.retromalleolar_lat[si];
@@ -903,8 +824,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
         const cun1_med = anc.cuneiform1_med[si];
         const mt1_pl = anc.mt1_base_plantar[si];
         const ank_mid = ms.lerpV(mmal, lmal, 0.48);
-        // Sculpted C2 anteriorly-concave Achilles waist (`02_muscles/leg_foot/calf_foot_lateral_profile.jpg` match!):
-        // Gently dips anteriorly above the ankle (eliminating floating vertical cable gap) before flaring smoothly onto Calcaneus!
         const ach_waist = Vec3.init(
             ms.lerp(ank_mid.x, calc.x, 0.76),
             ank_mid.y + 0.032 * k,
@@ -919,7 +838,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             .anime_soften = 0.12,
         };
 
-        // 5A-0. Popliteus (deep triangular posterior knee floor: lateral femoral condyle -> proximal posteromedial tibia above soleal line!)
         {
             const pop_orig = [_]Vec3{
                 fem_lc.add(lat.mul(0.004 * k)).add(down.mul(0.006 * k)),
@@ -954,7 +872,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 5A. Tibialis Posterior (deepest crural cushion: fills interosseous space flush behind tibia/fibula -> medial malleolus groove -> navicular!)
         {
             const tp_orig = ms.lerpV(anc.tibia_lat_face[si][0], fib_h, 0.42).add(post.mul(0.005 * k));
             const tp_wp = [_]Vec3{
@@ -993,7 +910,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 5B. Flexor Digitorum Longus (FDL: hugs posteromedial tibial cortex with zero gap -> second pulley cord behind medial malleolus -> plantar midfoot!)
         {
             const fdl_orig = anc.soleal_line[si][1].add(med.mul(0.006 * k)).add(down.mul(0.006 * k));
             const fdl_ins = ms.lerpV(anc.mt_head_plantar[si][1], anc.mt_head_plantar[si][2], 0.5);
@@ -1035,7 +951,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 5C. Flexor Hallucis Longus (FHL: full lower-posterior fibular bipennate belly -> posterior talus groove -> Sustentaculum Tali -> distal Hallux!)
         {
             const fhl_orig = ms.lerpV(fib_h, anc.fibula_shaft[si][1], 0.48).add(post.mul(0.002 * k)).add(med.mul(0.004 * k));
             const fhl_ins = anc.hallux_distal_plantar[si];
@@ -1076,7 +991,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 5D. Soleus Broad Deep Belly & Sheet (robust peeking medial & lateral shoulders tapering seamlessly into concave Achilles!)
         {
             const sol_low = ach_waist.add(up.mul(0.005 * k)).add(ant.mul(0.0028 * k));
             const sol_orig = [_]Vec3{
@@ -1108,13 +1022,13 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 .part0 = leg_p,
                 .part1 = foot_p,
                 .snap_origin = true,
-                .snap_insert = false, // merges seamlessly onto deep face of curved `soleus_achilles`!
+                .snap_insert = false,
                 .bone_clearance_mm = 0.7,
                 .thickness_out = 0.0142,
                 .thickness_in = 0.0148,
                 .edge_thick = 0.0024,
                 .t_mtj0 = 0.04,
-                .t_mtj1 = 0.91, // deep crimson Soleus fibers flow smoothly down right into the concave Achilles waist!
+                .t_mtj1 = 0.91,
                 .mtj_feather = 0.11,
                 .mtj1_center_boost = 0.06,
                 .peak_v = 0.56,
@@ -1123,7 +1037,7 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 .nv = 22,
                 .color_tone = 0.38,
                 .epimysium = 0.24,
-                .shader_pennation = 0.66, // bipennate broad Soleus bed matching `ref_07`!
+                .shader_pennation = 0.66,
                 .bio = .{
                     .pcsa_gain = 1.10,
                     .sex_gain = 0.14,
@@ -1133,13 +1047,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // (Achilles Spiral Core, Gastrocnemius Twin Heads & Ankle Retinacula moved to Pass 2 to drape cleanly over `leg_deep`!)
-
-        // =====================================================================
-        // 6. ANTERIOR & LATERAL CRURAL COMPARTMENTS (TA + EHL + Clean 4-Slip EDL + Parallel Fibularis Longus/Brevis!)
-        // =====================================================================
-
-        // 6A. Tibialis Anterior (hugs lateral tibial face flush leaving sharp S-curved shin crest subcutaneous -> medial cuneiform!)
         {
             const ta_orig = ms.lerpV(gerdy, anc.tibia_lat_face[si][0], 0.52);
             const ta_wp = [_]Vec3{
@@ -1185,7 +1092,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 6B. Extensor Hallucis Longus (EHL: mid-anterior fibula -> retinaculum middle pulley -> glides cleanly ABOVE EHB along MT1 to Hallux!)
         {
             const ehl_orig = ms.lerpV(anc.fibula_shaft[si][1], anc.tibia_lat_face[si][1], 0.38).add(ant.mul(0.003 * k));
             const ehl_ins = anc.toe_distal_dorsal[si][0];
@@ -1225,7 +1131,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 6C. Extensor Digitorum Longus (EDL anterolateral belly + 4 crisp parallel fanning dorsal tendons gliding ABOVE EDB!)
         const edl_pulley = ank_a.add(lat.mul(0.0048 * k)).add(ant.mul(0.0024 * k));
         {
             const edl_orig = ms.lerpV(fib_h, gerdy, 0.44).add(down.mul(0.006 * k));
@@ -1265,10 +1170,9 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 .bio = .{ .pcsa_gain = 0.86, .sex_gain = 0.12, .anime_soften = 0.14 },
             });
 
-            // EDL fanning dorsal tendon slips to Digits 3, 4, and 5 (pure pearlescent parallel cords emerging cleanly from EDL pulley ABOVE EDB!)
             const slip_names = [3][]const u8{ "edl_slip_digit3", "edl_slip_digit4", "edl_slip_digit5" };
             for (0..3) |si_slip| {
-                const di = si_slip + 2; // digits 3, 4, 5 -> indices 2, 3, 4
+                const di = si_slip + 2;
                 const lat_off = (@as(f32, @floatFromInt(si_slip)) + 1.0) * 0.0018 * k;
                 const sl_orig = edl_pulley.add(up.mul(0.022 * k)).add(lat.mul(lat_off * 0.45)).add(ant.mul(0.0014 * k));
                 const sl_mid_arch = ms.lerpV(edl_pulley.add(lat.mul(lat_off)), anc.mt_base_dorsal[si][di], 0.52).add(up.mul(0.0052 * k));
@@ -1300,7 +1204,7 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                     .belly_h_out = 0.0009,
                     .belly_h_in = 0.0008,
                     .t_mtj0 = 0.03,
-                    .t_mtj1 = 0.04, // pure pearlescent collagen tendons from pulley -> toes (zero extra red muscle fragments!)
+                    .t_mtj1 = 0.04,
                     .mtj_feather = 0.02,
                     .peak_t = 0.15,
                     .n_stations = 22,
@@ -1309,7 +1213,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 });
             }
 
-            // Fibularis Tertius (slender lateral slip emerging beneath EDL -> smooth pure tendon to dorsal base of 5th Metatarsal!)
             const ft_orig = ms.lerpV(anc.fibula_shaft[si][2], anc.fibula_shaft[si][3], 0.55).add(ant.mul(0.005 * k));
             const ft_ins = anc.mt_base_dorsal[si][4];
             const ft_wp = [_]Vec3{
@@ -1344,7 +1247,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 6D. Fibularis (Peroneus) Longus (full lateral column hugging fibula -> sleek inferior tendon below Brevis around lateral malleolus -> MT1!)
         {
             const fl_orig = fib_h.add(lat.mul(0.002 * k)).add(up.mul(0.002 * k));
             const fl_wp = [_]Vec3{
@@ -1389,7 +1291,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 6E. Fibularis (Peroneus) Brevis (snug lower-lateral fibular belly tucked flush under Longus -> clean upper parallel tendon to MT5 styloid!)
         {
             const fb_orig = ms.lerpV(anc.fibula_shaft[si][0], anc.fibula_shaft[si][1], 0.55);
             const fb_wp = [_]Vec3{
@@ -1418,7 +1319,7 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 .belly_h_out = 0.0066,
                 .belly_h_in = 0.0060,
                 .t_mtj0 = 0.06,
-                .t_mtj1 = 0.56, // smooth clean tendon transition ABOVE lateral malleolus (no jarring low red triangle!)
+                .t_mtj1 = 0.56,
                 .mtj_feather = 0.10,
                 .peak_t = 0.36,
                 .pennation = .unipennate,
@@ -1432,12 +1333,7 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // =====================================================================
-        // 7. DEEP ANKLE LIGAMENTS (Medial Deltoid & Lateral Collateral Ligaments;
-        //    Superficial Extensor / Fibular / Flexor Retinacula moved to Pass 2 so they drape FLUSH over all tendons!)
-        // =====================================================================
         {
-            // 7E. Medial Deltoid & Plantar Calcaneonavicular (Spring) Ligament Fan (deep to flexor tendons!)
             const delt_orig = [_]Vec3{
                 mmal.add(ant.mul(0.0040 * k)).add(up.mul(0.0012 * k)),
                 mmal,
@@ -1470,12 +1366,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // =====================================================================
-        // 8. INTRINSIC MUSCULATURE OF THE FOOT (Flat Bone-Hugging EHB/EDB Deep to EDL Tendons,
-        //    Medial Arch Abductor/Flexor Hallucis, Lateral ADM, 4 Dorsal Interossei, FDB & Plantar Aponeurosis!)
-        // =====================================================================
-
-        // 8A. Extensor Hallucis Brevis & Extensor Digitorum Brevis (low-profile oblique crimson dorsal bellies seated DEEP to EHL/EDL!)
         {
             const ehb_orig = sin_tar.add(ant.mul(0.004 * k)).add(down.mul(0.0018 * k));
             const ehb_ins = ms.lerpV(anc.mt_head_dorsal[si][0], anc.toe_distal_dorsal[si][0], 0.30);
@@ -1510,7 +1400,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 .bio = bio_foot_intr,
             });
 
-            // Extensor Digitorum Brevis fan (3 low-profile oblique crimson bellies across dorsolateral midfoot DEEP to EDL tendons!)
             const edb_orig = [_]Vec3{
                 sin_tar.add(ant.mul(0.006 * k)),
                 sin_tar.add(lat.mul(0.005 * k)).add(ant.mul(0.004 * k)).add(down.mul(0.002 * k)),
@@ -1546,7 +1435,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 8B. Abductor Hallucis (tucked cleanly beneath plantar-medial arch under navicular/cuneiform/MT1 -> medial Hallux base!)
         {
             const abh_ins = anc.toe_prox_med_hallux[si];
             const abh_wp = [_]Vec3{
@@ -1583,7 +1471,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 8C. Flexor Hallucis Brevis (plantar cushion beneath 1st Metatarsal shaft -> Hallux sesamoids!)
         {
             const fhb_orig = mt1_pl.add(post.mul(0.012 * k));
             const fhb_ins = anc.mt_head_plantar[si][0];
@@ -1618,7 +1505,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 8D. Abductor Digiti Minimi (tucked cleanly beneath plantar-lateral border of foot -> lateral 5th toe base!)
         {
             const abm_ins = anc.toe_prox_lat_minimi[si];
             const abm_wp = [_]Vec3{
@@ -1653,7 +1539,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 8E. Four Dorsal Interossei (filling the 4 intermetatarsal spaces cleanly for smooth sculpted instep planes!)
         {
             const dio_names = [4][]const u8{
                 "foot_dorsal_interosseous_1",
@@ -1702,7 +1587,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             }
         }
 
-        // 8F. Flexor Digitorum Brevis & Pearlescent Plantar Aponeurosis (supporting central plantar arch!)
         {
             const fdb_orig = [_]Vec3{
                 calc_med.add(lat.mul(0.003 * k)),
@@ -1771,15 +1655,9 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
         }
     }
 
-    // Snapshot deep & mid leg musculature into fast BVH (~1.5ms)!
     var leg_deep = try mb.captureLayerSurface();
     defer leg_deep.deinit();
 
-    // =========================================================================
-    // PASS 2 (SUPERFICIAL DRAPED MUSCLES & ANKLE RETINACULA — DRAPED OVER `leg_deep` BVH!):
-    //   Gluteus Maximus, Sleek TFL, Sartorius Ribbon, Concave Spiral Achilles Tendon,
-    //   Asymmetric Inverted-Heart Gastrocnemius Heads, and True Surface-Draped Ankle Retinacula!
-    // =========================================================================
     for ([2]f32{ 1.0, -1.0 }) |side| {
         const si = ba.sideIdx(side);
         const leg_p = ba.legPart(side);
@@ -1810,8 +1688,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
         const mt5 = anc.metatarsal5_base[si];
         const ank_mid = ms.lerpV(mmal, lmal, 0.48);
 
-        // Authentic anteriorly-concave Achilles profile (`02_muscles/leg_foot/calf_foot_lateral_profile.jpg`):
-        // Tapered from Soleus -> gentle anterior sweep into Kager's waist -> flared wrap onto posterior calcaneus!
         const ach_high = Vec3.init(
             ms.lerp(ank_mid.x, calc.x, 0.56),
             ank_mid.y + 0.125 * k,
@@ -1834,10 +1710,8 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
         );
         const ach_ins = calc.add(up.mul(0.003 * k)).add(ant.mul(0.0015 * k));
 
-        // 2A. Gluteus Maximus (sculpted 45-deg oblique dome seating cleanly onto posterior iliac crest & sacrum -> IT Band;
-        //     ZERO posterior crest hole, ZERO double-stacked side shelf!)
         {
-            const fem_glute_bias: f32 = 1.0 + 0.08 * (1.0 - sp.sex); // gentle rounded female fullness vs compact athletic male
+            const fem_glute_bias: f32 = 1.0 + 0.08 * (1.0 - sp.sex);
             const gmax_orig = [_]Vec3{
                 anc.iliac_crest[si][4].add(post.mul(0.002 * k)).add(down.mul(0.0015 * k)),
                 anc.iliac_crest[si][5].add(post.mul(0.002 * k)).add(down.mul(0.001 * k)),
@@ -1907,8 +1781,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 2B. Tensor Fasciae Latae (TFL: sleek streamlined fusiform strap flowing from ASIS seamlessly into anterior IT Band;
-        //     ZERO protruding "ear/ball" bulge!)
         {
             const tfl_orig = asis.add(post.mul(0.007 * k)).add(down.mul(0.004 * k)).add(lat.mul(0.001 * k));
             const tfl_ins = gt.add(down.mul(0.056 * k)).add(ant.mul(0.014 * k)).add(lat.mul(0.009 * k));
@@ -1956,7 +1828,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 2C. Sartorius (graceful flat S-curve silk ribbon gliding flush across thigh -> snug Pes Anserinus!)
         {
             const st_sart = 1.0 - 0.52 * sp.stylize_anime;
             const sart_wp = [_]Vec3{
@@ -1982,7 +1853,7 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 .tendon_r0 = 0.0060,
                 .tendon_r1 = 0.0052,
                 .tendon_flat0 = 0.44,
-                .tendon_flat1 = 0.32, // sleek flat ribbon insertion at Pes Anserinus
+                .tendon_flat1 = 0.32,
                 .belly_w = 0.0156,
                 .belly_h_out = 0.0064 * (0.68 + 0.32 * st_sart),
                 .belly_h_in = 0.0042,
@@ -2004,7 +1875,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 2D. Soleus Central Core & Helically Spiraled Concave Achilles Tendon (`calf_foot_lateral_profile.jpg`, `record_tendon = .achilles`!)
         {
             const ach_orig = ms.lerpV(anc.soleal_line[si][0], anc.soleal_line[si][1], 0.50);
             const ach_wp = [_]Vec3{
@@ -2029,7 +1899,7 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 .insert_outward_mm = 0.20,
                 .bone_clearance_mm = 1.0,
                 .tendon_r0 = 0.0072,
-                .tendon_r1 = 0.0074, // subtle calcaneal flare anchoring cleanly onto posterior tuberosity!
+                .tendon_r1 = 0.0074,
                 .tendon_flat0 = 0.42,
                 .tendon_flat1 = 0.56,
                 .belly_w = 0.0200,
@@ -2040,7 +1910,7 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 .mtj_feather = 0.13,
                 .mtj_v_skew = 0.08,
                 .peak_t = 0.28,
-                .twist_deg = side * 62.0, // iconic flat-to-twisted physiological Achilles spiral!
+                .twist_deg = side * 62.0,
                 .n_stations = 34,
                 .n_radial = 16,
                 .color_tone = 0.40,
@@ -2054,8 +1924,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 2E. Gastrocnemius Medial & Lateral Heads (distinct textbook asymmetry: LOWER, FULLER Medial Head vs HIGHER, COMPACT Lateral Head,
-        //     blending smoothly into a single unified Achilles cord with ZERO triple-bar splitting!)
         {
             const gastro_flat: f32 = 0.34;
             const gm_ins = ach_ins.add(up.mul(0.002 * k)).add(med.mul(0.0002 * k));
@@ -2082,14 +1950,14 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 .insert_outward_mm = 0.20,
                 .bone_clearance_mm = 1.0,
                 .tendon_r0 = 0.0088,
-                .tendon_r1 = 0.0038, // tapers cleanly INTO the unified Achilles tendon core!
+                .tendon_r1 = 0.0038,
                 .tendon_flat0 = 0.50,
                 .tendon_flat1 = 0.36,
                 .belly_w = 0.0278,
                 .belly_h_out = 0.0205,
                 .belly_h_in = 0.0135,
                 .t_mtj0 = 0.05,
-                .t_mtj1 = 0.57, // lower, fuller medial gastrocnemius drop!
+                .t_mtj1 = 0.57,
                 .mtj_feather = 0.14,
                 .mtj_v_skew = 0.09,
                 .peak_t = 0.39,
@@ -2141,7 +2009,7 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 .belly_h_out = 0.0168,
                 .belly_h_in = 0.0124,
                 .t_mtj0 = 0.05,
-                .t_mtj1 = 0.43, // higher, tighter lateral gastrocnemius!
+                .t_mtj1 = 0.43,
                 .mtj_feather = 0.14,
                 .mtj_v_skew = 0.08,
                 .peak_t = 0.25,
@@ -2163,11 +2031,7 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 2F. True Surface-Draped Taut Ankle Retinacula Complex (`ankle_foot_retinacula_tendons.png` 1:1 match!):
-        //     `drape_shrinkwrap = false` keeps each strap TAUT & SMOOTH like a stretched silk bridge over parallel tendons
-        //     (ZERO valley wrinkling, ZERO tendon breakthrough)!
         {
-            // 2F-1. Superior Extensor Retinaculum (crisp broad ~19mm transverse band spanning distal tibia -> distal fibula!)
             const rsup_orig = [_]Vec3{
                 ank_a.add(up.mul(0.056 * k)).add(med.mul(0.015 * k)).add(ant.mul(0.001 * k)),
                 ank_a.add(up.mul(0.047 * k)).add(med.mul(0.015 * k)).add(ant.mul(0.001 * k)),
@@ -2209,7 +2073,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 .drape_shrinkwrap = false,
             });
 
-            // 2F-2. Inferior Extensor Retinaculum — Classic Y-Shaped Stem + Superior Oblique Band (Sinus Tarsi -> Medial Malleolus!)
             const rinf_up_orig = [_]Vec3{
                 sin_tar.add(lat.mul(0.004 * k)).add(up.mul(0.005 * k)).add(post.mul(0.002 * k)),
                 sin_tar.add(lat.mul(0.004 * k)),
@@ -2251,7 +2114,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 .drape_shrinkwrap = false,
             });
 
-            // 2F-3. Inferior Extensor Retinaculum — Inferior Oblique Crus (Sinus Tarsi Stem -> Navicular / 1st Cuneiform Arch!)
             const rinf_lo_orig = [_]Vec3{
                 sin_tar.add(lat.mul(0.003 * k)).add(post.mul(0.001 * k)).add(up.mul(0.002 * k)),
                 sin_tar.add(lat.mul(0.003 * k)).add(ant.mul(0.004 * k)),
@@ -2294,8 +2156,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 .drape_shrinkwrap = false,
             });
 
-            // 2F-4. Superior Fibular (Peroneal) Retinaculum (anchored cleanly on POSTERIOR lateral malleolus rim -> calcaneus;
-            //       ZERO anterior malleolar crease!)
             const fib_sup_orig = [_]Vec3{
                 lmal.add(post.mul(0.0055 * k)).add(up.mul(0.007 * k)),
                 lmal.add(post.mul(0.0055 * k)).add(up.mul(0.002 * k)),
@@ -2332,7 +2192,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 .drape_shrinkwrap = false,
             });
 
-            // 2F-5. Inferior Fibular (Peroneal) Retinaculum (short oblique bridge over lateral calcaneal peroneal trochlea!)
             const fib_inf_orig = [_]Vec3{
                 sin_tar.add(down.mul(0.002 * k)).add(post.mul(0.004 * k)).add(lat.mul(0.003 * k)),
                 sin_tar.add(down.mul(0.003 * k)).add(lat.mul(0.003 * k)),
@@ -2370,7 +2229,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
                 .drape_shrinkwrap = false,
             });
 
-            // 2F-6. Medial Flexor Retinaculum (Laciniate Ligament: smooth fibrous strap over TP/FDL/FHL behind Medial Malleolus!)
             const flex_orig = [_]Vec3{
                 mmal.add(post.mul(0.004 * k)).add(up.mul(0.007 * k)),
                 mmal.add(post.mul(0.004 * k)).add(up.mul(0.001 * k)),
@@ -2409,14 +2267,9 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
         }
     }
 
-    // Snapshot all leg muscles into fast BVH (~1.8ms) so IT Band & Knee Tendons drape 100% FLUSH!
     var leg_mid = try mb.captureLayerSurface();
     defer leg_mid.deinit();
 
-    // =========================================================================
-    // PASS 3 (SUPERFICIAL FASCIAL BANDS — DRAPED OVER `leg_mid` BVH!):
-    //   Broad Pearlescent Iliotibial (IT) Band (`leg_itband_sartorius_lat_med.jpg`) + Sculpted Shield-Patella Tendons!
-    // =========================================================================
     for ([2]f32{ 1.0, -1.0 }) |side| {
         const si = ba.sideIdx(side);
         const leg_p = ba.legPart(side);
@@ -2433,9 +2286,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
         const pat_lat = anc.patella_lat[si];
         const tib_tub = anc.tibial_tub[si];
 
-        // 3A. Broad Taut Pearlescent Iliotibial (IT) Band (`leg_itband_sartorius_lat_med.jpg` signature!):
-        //     Pre-curved to wrap the lateral thigh arc cleanly (`drape_shrinkwrap = false` prevents grid column
-        //     inversion / backface folding over the lateral femoral condyle while maintaining ZERO breakthrough!).
         {
             const it_w_s: f32 = 1.0 - 0.26 * sp.stylize_anime;
             const it_lat_m: f32 = std.math.clamp(0.55 + 0.45 * sp.muscle_mass, 0.74, 1.15);
@@ -2487,8 +2337,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 3B. Flush Arched Common Quadriceps Tendon Aponeurosis (smoothly bridges distal RF/VL/VMO onto superior shield Patella;
-        //     ZERO forward duck-bill flap, ZERO red belly bleed-through!)
         {
             const qt_top_c = ms.lerpV(anc.fem_shaft[si][5], pat_sup, 0.46).add(ant.mul(0.0125 * k));
             const qt_orig = [_]Vec3{
@@ -2531,7 +2379,6 @@ pub fn build(mb: *ms.MuscleBuilder) !void {
             });
         }
 
-        // 3C. Sculpted Tapered Patellar Ligament (hugs lower rounded shield Patella smoothly -> tibial_tub, `record_tendon = .patellar`)
         {
             const pat_low_dome = ms.lerpV(pat_inf, pat_c, 0.24);
             const pat_hw_top = 0.0098 * k;

@@ -1,4 +1,3 @@
-//! Clean-room implementation of Vladimir (弗拉基米尔) from `docs/wiki/vladimir.md`.
 const c = @import("common.zig");
 const std = c.std;
 const Vec2 = c.Vec2;
@@ -51,7 +50,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.02,
     },
     .projectile_speed = 1600,
-    .visual_base = .pyre,
+    .visual_base = .aatrox,
     .resource = .none,
     .skill_order = .{ 0, 2, 1 },
     .build = &.{ .dorans_ring, .ionian_boots, .riftmaker, .liandrys, .rabadons, .zhonyas, .spirit_visage },

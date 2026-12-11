@@ -1,4 +1,3 @@
-//! Ezreal — The Prodigal Explorer (Clean-room hero kit).
 const c = @import("common.zig");
 const data = c.data;
 const comp = c.comp;
@@ -27,13 +26,13 @@ const r_speed: f32 = 2000.0;
 const r_width: f32 = 160.0;
 
 pub const def: data.HeroDef = .{
-    .name = "Ezreal",
-    .title = "The Prodigal Explorer",
-    .role = "Marksman",
-    .lore = "A dashing adventurer gifted in the arcane arts, weaving mystic bolts across any battlefield.",
+    .name = "伊泽瑞尔",
+    .title = "探险家",
+    .role = "射手",
+    .lore = "精通奥术艺术的潇洒冒险家，在各大战场上纵横交错地编织着神秘飞弹。",
     .passive = .{
-        "Rising Spell Force",
-        "Landing abilities grants stacking +10% attack speed for 6s (up to 5 stacks).",
+        "咒能激射",
+        "技能命中可获得持续6秒的叠加攻速加成（最多5层）。",
     },
     .base = .{
         .hp = 600,
@@ -58,7 +57,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.025,
     },
     .projectile_speed = 2000,
-    .visual_base = .glint,
+    .visual_base = .fiora,
     .resource = .mana,
     .skill_order = .{ 0, 2, 1 },
     .build = &.{
@@ -71,8 +70,8 @@ pub const def: data.HeroDef = .{
     },
     .abilities = .{
         .{
-            .name = "Mystic Shot",
-            .desc = "Fires a bolt dealing physical damage, applying on-hit effects and reducing all ability cooldowns by 1.5s.",
+            .name = "Q",
+            .desc = "发射一束飞弹造成物理伤害，附带攻击特效并减少所有技能1.5秒冷却时间。",
             .kind = .special,
             .style = .bolt_phys,
             .cd = 5.5,
@@ -90,8 +89,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Essence Flux",
-            .desc = "Fires an orb that sticks to the first enemy hero, monster, or structure for 4s. Next hit detonates it for magic damage and mana refund.",
+            .name = "W",
+            .desc = "发射一个法球，附着在首个敌方英雄、野怪或建筑上4秒。下次命中会引爆该法球造成魔法伤害并返还法力值。",
             .kind = .special,
             .style = .bolt_magic,
             .cd = 8.0,
@@ -108,8 +107,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Arcane Shift",
-            .desc = "Blinks to target location and fires a homing magic bolt at the nearest enemy, prioritizing Essence Flux marks.",
+            .name = "E",
+            .desc = "闪现至目标位置，并向最近敌人发射一枚追踪魔法飞弹，优先攻击秘术标记的目标。",
             .kind = .special,
             .style = .dash_strike,
             .cd = 26.0,
@@ -127,8 +126,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Trueshot Barrage",
-            .desc = "Fires a global piercing energy wave dealing heavy magic damage along its path.",
+            .name = "R",
+            .desc = "发射一道全图穿透的能量波，沿途对敌人造成重度魔法伤害。",
             .kind = .special,
             .style = .ult_burst,
             .cd = 120.0,
@@ -218,7 +217,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.spell.origin_slot) {
         0 => {
-            // Q: Mystic Shot — linear physical bolt applying on-hit effects (.basic + .ability).
             const start = pos.add(dir.mul(u.radius));
             _ = c.projectile.spawnLinear(g, .{
                 .src = e,
@@ -236,7 +234,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .color = ctx.spell.def.color,
                 .size = 34,
             });
-            // Paired visual-only projectile so .zon Q .proj renders while keeping flags.basic on hit.
             const vis_q = c.projectile.spawnLinear(g, .{
                 .src = e,
                 .team = u.team,
@@ -262,7 +259,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         1 => {
-            // W: Essence Flux — orb passing through minions to mark heroes, monsters, or structures.
             clearProj(g, &h.kit.dyn.ent[1]);
             const start = pos.add(dir.mul(u.radius));
             h.kit.dyn.pt[0] = start;
@@ -288,7 +284,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             });
         },
         2 => {
-            // E: Arcane Shift — blink across terrain + homing magic bolt onto W mark or nearest enemy.
             const raw_len = ctx.cursor.sub(pos).len();
             const blink_dist = @min(ctx.spell.def.range, raw_len);
             const dest = g.nav.snap(pos.add(dir.mul(blink_dist)));
@@ -321,7 +316,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         3 => {
-            // R: Trueshot Barrage — global piercing magic wave.
             const r_dmg = 350.0 + 200.0 * r_f + bad * 1.00 + ctx.stats.ap * 0.90;
             const start = pos.add(dir.mul(u.radius));
             g.emit(.{ .area = .{ .p = start, .dir = dir.angle(), .radius = r_width, .a = ctx.spell.def, .src = e } });
@@ -397,7 +391,6 @@ fn stepWOrb(g: *Game, e: Entity, h: *comp.Hero) void {
     while (q.next()) |r| {
         const tu = r.get(.unit);
         if (!g.targetable(r.e, u.team) or c.kits.realmIsolated(g, e, r.e)) continue;
-        // Essence Flux passes through minions/summons and sticks to heroes, monsters, and structures.
         if (!(tu.kind == .hero or tu.kind.wild() or tu.kind.structure())) continue;
         const up = r.get(.pos).p;
         if (Vec2.segDist(up, from, to) > w_width + tu.radius) continue;
@@ -431,18 +424,15 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, _: *cons
     const d = &h.kit.dyn;
 
     if (flags.basic and flags.ability) {
-        // Mystic Shot hit: reduce all ability cooldowns by 1.5s and add Rising Spell Force stack.
         for (&h.cd) |*cd| cd.* = @max(0.0, cd.* - q_cd_refund);
         _ = d.stacks.add(passive_cap, passive_dur);
         const dst_pos = c.posOf(g, dst);
         clearVisualQ(g, h, dst_pos);
         g.emit(.{ .area = .{ .p = dst_pos, .dir = c.dirTo(c.posOf(g, src), dst_pos).angle(), .radius = 85, .a = &def.abilities[0], .src = src } });
     } else if (flags.ability) {
-        // E or R hit: add Rising Spell Force stack.
         _ = d.stacks.add(passive_cap, passive_dur);
     }
 
-    // Pop Essence Flux mark on next basic attack or ability hit.
     if (!d.ent[0].isNone() and d.f[0] > 0 and dst.eql(d.ent[0])) {
         d.ent[0] = .none;
         d.f[0] = 0;
@@ -482,13 +472,11 @@ test "ezreal Q cooldown reduction, W mark pop, E blink+bolt, R wave, passive AS"
         g.teleport(foe, foe_pos);
         g.tick();
 
-        // Put E on cooldown to observe Q's 1.5s CDR.
         const h = g.w.get(p, .hero).?;
         h.cd[2] = 10.0;
         const hp0 = g.w.get(foe, .health).?.hp;
         const stacks0 = h.kit.dyn.stacks.count;
 
-        // Cast W then Q toward foe; verify W stick area (variant 1) + Q impact + W pop (variant 2).
         g.events.clearRetainingCapacity();
         g.command(p, .{ .cast = .{ .slot = 1, .at = foe_pos } });
         c.runSim(g, 0.5);
@@ -496,7 +484,7 @@ test "ezreal Q cooldown reduction, W mark pop, E blink+bolt, R wave, passive AS"
         try std.testing.expect(h.kit.dyn.ent[1].isNone());
         var saw_w_stick = false;
         for (g.events.items) |ev| {
-            if (ev == .area and ev.area.variant == 1 and std.mem.eql(u8, ev.area.a.name, "Essence Flux")) {
+            if (ev == .area and ev.area.variant == 1 and std.mem.eql(u8, ev.area.a.name, "W")) {
                 saw_w_stick = true;
             }
         }
@@ -517,13 +505,12 @@ test "ezreal Q cooldown reduction, W mark pop, E blink+bolt, R wave, passive AS"
         var saw_w_pop = false;
         for (g.events.items) |ev| {
             if (ev == .area) {
-                if (std.mem.eql(u8, ev.area.a.name, "Mystic Shot")) saw_q_hit = true;
-                if (ev.area.variant == 2 and std.mem.eql(u8, ev.area.a.name, "Essence Flux")) saw_w_pop = true;
+                if (std.mem.eql(u8, ev.area.a.name, "Q")) saw_q_hit = true;
+                if (ev.area.variant == 2 and std.mem.eql(u8, ev.area.a.name, "W")) saw_w_pop = true;
             }
         }
         try std.testing.expect(saw_q_hit and saw_w_pop);
 
-        // Cast E blink + homing bolt and verify destination area + bolt hit.
         h.cd[2] = 0;
         h.cast_lock = 0;
         g.events.clearRetainingCapacity();
@@ -534,11 +521,10 @@ test "ezreal Q cooldown reduction, W mark pop, E blink+bolt, R wave, passive AS"
         try std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_e);
         var saw_e_area = false;
         for (g.events.items) |ev| {
-            if (ev == .area and std.mem.eql(u8, ev.area.a.name, "Arcane Shift")) saw_e_area = true;
+            if (ev == .area and std.mem.eql(u8, ev.area.a.name, "E")) saw_e_area = true;
         }
         try std.testing.expect(saw_e_area);
 
-        // Cast R wave and verify 1.0s windup -> launch area + piercing damage.
         h.cd[3] = 0;
         h.cast_lock = 0;
         g.events.clearRetainingCapacity();
@@ -547,13 +533,13 @@ test "ezreal Q cooldown reduction, W mark pop, E blink+bolt, R wave, passive AS"
         c.runSim(g, 0.5);
         try std.testing.expect(g.w.get(foe, .health).?.hp >= hp_before_r);
         for (g.events.items) |ev| {
-            if (ev == .area) try std.testing.expect(!std.mem.eql(u8, ev.area.a.name, "Trueshot Barrage"));
+            if (ev == .area) try std.testing.expect(!std.mem.eql(u8, ev.area.a.name, "R"));
         }
         c.runSim(g, 1.0);
         try std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_r);
         var saw_r_area = false;
         for (g.events.items) |ev| {
-            if (ev == .area and std.mem.eql(u8, ev.area.a.name, "Trueshot Barrage")) saw_r_area = true;
+            if (ev == .area and std.mem.eql(u8, ev.area.a.name, "R")) saw_r_area = true;
         }
         try std.testing.expect(saw_r_area);
     }

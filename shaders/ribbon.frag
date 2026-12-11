@@ -4,7 +4,7 @@
 #include "style.glsl"
 #include "noise.glsl"
 #include "vfxtex.glsl"
-layout(location = 0) in vec2 v_uv;   // trail: x age, y across (0 outer edge, 1 inner); shell: texture uv
+layout(location = 0) in vec2 v_uv;
 layout(location = 1) in vec4 v_color;
 layout(location = 2) in vec4 v_fx;
 layout(location = 3) in vec4 v_sh;
@@ -49,7 +49,6 @@ void main() {
     float tail = pow(clamp(1.0 - age, 0.0, 1.0), 1.1);
     float a = body * tail * (0.35 + 0.9 * streak);
     float hot = smoothstep(0.30, 0.04, abs(y - 0.12)) * pow(clamp(1.0 - age, 0.0, 1.0), 3.0);
-    // The hot edge brightens along the trail's own hue (no white).
     vec3 c = col * a * 1.6 + col * 1.7 * hot * 1.6;
     o_color = vec4(c * v_color.a, 0.0);
 }

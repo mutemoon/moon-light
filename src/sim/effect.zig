@@ -1,4 +1,3 @@
-//! Shared ability primitives: recast/stack/charge state, AoE queries, heal/shield, dashes, displacement, and CC.
 const std = @import("std");
 const math = @import("math");
 const data = @import("data.zig");
@@ -13,7 +12,6 @@ const Vec2 = math.Vec2;
 const Game = game.Game;
 const Entity = types.Entity;
 
-/// Multi-stage recast window tracking current stage, remaining time, and full cooldown.
 pub const RecastWindow = struct {
     stage: u8 = 0,
     max_stages: u8 = 1,
@@ -21,13 +19,11 @@ pub const RecastWindow = struct {
     full_cd: f32 = 0,
     elapsed: f32 = 0,
 
-    /// Opens a recast window after the initial cast fires.
     pub fn arm(w: *RecastWindow, full_cd: f32, win_dur: f32, max_stages: u8) void {
         if (max_stages <= 1 or win_dur <= 0) return w.reset();
         w.* = .{ .stage = 1, .max_stages = max_stages, .timer = win_dur, .full_cd = full_cd, .elapsed = 0 };
     }
 
-    /// Consumes the current recast stage and refreshes the window, resetting once all stages finish.
     pub fn advance(w: *RecastWindow, win_dur: f32) u8 {
         if (!w.active()) return 0;
         const fired = w.stage;
@@ -36,7 +32,6 @@ pub const RecastWindow = struct {
         return fired;
     }
 
-    /// Advances the window timer; returns `full_cd` and resets if the window expires mid-chain.
     pub fn tick(w: *RecastWindow, step: f32) ?f32 {
         if (!w.active()) return null;
         w.timer -= step;
@@ -51,12 +46,10 @@ pub const RecastWindow = struct {
     pub fn reset(w: *RecastWindow) void { w.* = .{}; }
 };
 
-/// Decaying stack counter capped at a maximum count.
 pub const StackCounter = struct {
     count: u8 = 0,
     timer: f32 = 0,
 
-    /// Adds one stack up to `cap`, refreshes duration, and returns the new stack count.
     pub fn add(c: *StackCounter, cap: u8, dur: f32) u8 {
         if (cap == 0) { c.* = .{}; return 0; }
         c.count = @min(cap, c.count +| 1);
@@ -64,7 +57,6 @@ pub const StackCounter = struct {
         return c.count;
     }
 
-    /// Spends up to `n` stacks and returns how many were actually consumed.
     pub fn consume(c: *StackCounter, n: u8) u8 {
         const taken = @min(c.count, n);
         c.count -= taken;
@@ -72,7 +64,6 @@ pub const StackCounter = struct {
         return taken;
     }
 
-    /// Counts down active stack duration and clears stacks on expiry.
     pub fn tick(c: *StackCounter, step: f32) void {
         if (c.timer <= 0) return;
         c.timer -= step;
@@ -80,7 +71,6 @@ pub const StackCounter = struct {
     }
 };
 
-/// Ammo-style charge bank that recharges one charge at a time up to `max`.
 pub const ChargeBank = struct {
     charges: u8 = 0,
     max: u8 = 1,
@@ -89,7 +79,6 @@ pub const ChargeBank = struct {
 
     pub fn init(max: u8, recharge: f32) ChargeBank { return .{ .charges = max, .max = max, .timer = 0, .recharge = recharge }; }
 
-    /// Spends one charge if available, starting the recharge timer when dropping below `max`.
     pub fn spend(b: *ChargeBank) bool {
         if (b.charges == 0) return false;
         b.charges -= 1;
@@ -97,7 +86,6 @@ pub const ChargeBank = struct {
         return true;
     }
 
-    /// Advances recharge progress and restores charges as timers complete.
     pub fn tick(b: *ChargeBank, step: f32) void {
         if (b.charges >= b.max or b.recharge <= 0) {
             if (b.recharge <= 0) b.charges = b.max;
@@ -113,14 +101,12 @@ pub const ChargeBank = struct {
     }
 };
 
-/// Filter flags controlling which enemy units a spatial query accepts.
 pub const TargetFilter = struct {
     heroes_only: bool = false,
     include_structures: bool = false,
     exclude: Entity = .none,
 };
 
-/// Fixed-capacity stack list of queried target entities.
 pub const TargetList = struct {
     items: [32]Entity = @splat(.none),
     len: u8 = 0,
@@ -149,12 +135,10 @@ fn queryWith(g: *Game, src: Entity, team: u8, filter: TargetFilter, ctx: anytype
     return out;
 }
 
-/// Returns all valid targets whose hitbox overlaps the circle `(center, radius)`.
 pub fn queryCircle(g: *Game, src: Entity, team: u8, center: Vec2, radius: f32, filter: TargetFilter) TargetList {
     return queryRing(g, src, team, center, 0, radius, filter);
 }
 
-/// Returns all valid targets inside a frontal cone `(origin, dir_angle, range, half_angle)`.
 pub fn queryCone(g: *Game, src: Entity, team: u8, origin: Vec2, dir_angle: f32, range: f32, half_angle: f32, filter: TargetFilter) TargetList {
     const Ctx = struct { origin: Vec2, dir_angle: f32, range: f32, half_angle: f32 };
     return queryWith(g, src, team, filter, Ctx{ .origin = origin, .dir_angle = dir_angle, .range = range, .half_angle = half_angle }, struct {
@@ -167,7 +151,6 @@ pub fn queryCone(g: *Game, src: Entity, team: u8, origin: Vec2, dir_angle: f32, 
     }.hit);
 }
 
-/// Returns all valid targets overlapping an oriented rectangle `(origin, dir_angle, length, half_width)`.
 pub fn queryRect(g: *Game, src: Entity, team: u8, origin: Vec2, dir_angle: f32, length: f32, half_width: f32, filter: TargetFilter) TargetList {
     const dir = Vec2.fromAngle(dir_angle);
     const Ctx = struct { origin: Vec2, dir: Vec2, perp: Vec2, length: f32, half_width: f32 };
@@ -180,7 +163,6 @@ pub fn queryRect(g: *Game, src: Entity, team: u8, origin: Vec2, dir_angle: f32, 
     }.hit);
 }
 
-/// Returns all valid targets overlapping the annulus `[inner_r, outer_r]` around `center`.
 pub fn queryRing(g: *Game, src: Entity, team: u8, center: Vec2, inner_r: f32, outer_r: f32, filter: TargetFilter) TargetList {
     const Ctx = struct { center: Vec2, inner_r: f32, outer_r: f32 };
     return queryWith(g, src, team, filter, Ctx{ .center = center, .inner_r = inner_r, .outer_r = outer_r }, struct {
@@ -191,7 +173,6 @@ pub fn queryRing(g: *Game, src: Entity, team: u8, center: Vec2, inner_r: f32, ou
     }.hit);
 }
 
-/// Returns the closest valid target within `range` (edge-to-center) of `center`, or `.none`.
 pub fn nearestTarget(g: *Game, src: Entity, team: u8, center: Vec2, range: f32, filter: TargetFilter) Entity {
     var best: Entity = .none;
     var best_dist: f32 = std.math.floatMax(f32);
@@ -205,14 +186,12 @@ pub fn nearestTarget(g: *Game, src: Entity, team: u8, center: Vec2, range: f32, 
     return best;
 }
 
-/// Linearly interpolates between `min_v` (level 1) and `max_v` (`data.max_level`).
 pub fn levelLerp(level: u8, min_v: f32, max_v: f32) f32 {
     const lv = std.math.clamp(level, 1, data.max_level);
     const t = @as(f32, @floatFromInt(lv - 1)) / @as(f32, data.max_level - 1);
     return min_v + (max_v - min_v) * t;
 }
 
-/// Heals `dst` with hero heal amplification, credits `src`, emits `.heal`, and returns actual HP restored.
 pub fn healUnit(g: *Game, src: Entity, dst: Entity, raw_amount: f32) f32 {
     if (raw_amount <= 0 or g.aliveUnit(dst) == null) return 0;
     const hp = g.w.get(dst, .health) orelse return 0;
@@ -227,7 +206,6 @@ pub fn healUnit(g: *Game, src: Entity, dst: Entity, raw_amount: f32) f32 {
     return healed;
 }
 
-/// Grants a timed shield to `dst`, applying item shield amplification if `dst` is a hero.
 pub fn shieldUnit(g: *Game, dst: Entity, amount: f32, dur: f32) void {
     if (amount <= 0 or dur <= 0 or g.aliveUnit(dst) == null) return;
     const b = g.w.get(dst, .buffs) orelse return;
@@ -240,10 +218,8 @@ pub fn shieldUnit(g: *Game, dst: Entity, amount: f32, dur: f32) void {
     }
 }
 
-/// Terrain traversal policy for `dashUnit`.
 pub const WallMode = enum { cross_if_landable, stop_at_wall, free };
 
-/// Parameters controlling a unit dash initiated via `dashUnit`.
 pub const DashOpts = struct {
     cursor: Vec2,
     range: f32,
@@ -256,7 +232,6 @@ pub const DashOpts = struct {
     surf_y: f32 = 0,
 };
 
-/// Dashes `e` toward `opts.cursor` respecting `opts.wall_mode` and realm/arena clamps; returns true if dashed.
 pub fn dashUnit(g: *Game, e: Entity, opts: DashOpts) bool {
     if (opts.speed <= 0 or opts.range <= 0 or g.aliveUnit(e) == null) return false;
     if (g.w.get(e, .buffs)) |b| if (blocksDash(b)) return false;
@@ -296,7 +271,6 @@ pub fn dashUnit(g: *Game, e: Entity, opts: DashOpts) bool {
     return true;
 }
 
-/// Shoves `dst` away from (`amount > 0`) or toward (`amount < 0`) `origin`, respecting structures and immunity.
 pub fn displaceUnit(g: *Game, dst: Entity, origin: Vec2, amount: f32) void {
     if (amount == 0) return;
     const u = g.aliveUnit(dst) orelse return;
@@ -315,7 +289,6 @@ pub fn displaceUnit(g: *Game, dst: Entity, origin: Vec2, amount: f32) void {
     if (@abs(step) > 30.0) movement.dashTo(m, p, kits.clampPos(g, dst, p.add(dir.mul(step))), 1500, 254);
 }
 
-/// Applies crowd control `cc` from `src` to `dst`, handling immunities, spell shield, parry, and tenacity.
 pub fn applyCc(g: *Game, src: Entity, dst: Entity, cc: data.Cc, dur: f32, amt: f32) bool {
     if (cc == .none or dur <= 0) return false;
     const u = g.aliveUnit(dst) orelse return false;
@@ -358,3 +331,164 @@ pub fn isHardCc(cc: data.Cc) bool {
 }
 
 pub fn isDisplacementCc(cc: data.Cc) bool { return cc == .knockup; }
+
+pub const CcKind = enum(u8) {
+    stasis,
+    suppress,
+    knockup,
+    knockback,
+    stun,
+    charm,
+    fear,
+    taunt,
+    polymorph,
+    root,
+    grounded,
+    silence,
+    disarm,
+    blind,
+    nearsight,
+    slow,
+
+    pub fn buffKind(k: CcKind) ?comp.BuffKind {
+        return switch (k) {
+            .stasis => .stasis,
+            .suppress => .suppress,
+            .knockup => .knockup,
+            .knockback => null,
+            .stun => .stun,
+            .charm => .charm,
+            .fear => .fear,
+            .taunt => .taunt,
+            .polymorph => .polymorph,
+            .root => .root,
+            .grounded => .grounded,
+            .silence => .silence,
+            .disarm => .disarm,
+            .blind => .blind,
+            .nearsight => .nearsight,
+            .slow => .slow,
+        };
+    }
+
+    pub fn fromBuff(k: comp.BuffKind) ?CcKind {
+        return switch (k) {
+            .stasis => .stasis,
+            .suppress => .suppress,
+            .knockup => .knockup,
+            .stun => .stun,
+            .charm => .charm,
+            .fear => .fear,
+            .taunt => .taunt,
+            .polymorph => .polymorph,
+            .root => .root,
+            .grounded => .grounded,
+            .silence => .silence,
+            .disarm => .disarm,
+            .blind => .blind,
+            .nearsight => .nearsight,
+            .slow => .slow,
+            else => null,
+        };
+    }
+
+    pub fn priority(k: CcKind) u8 {
+        return switch (k) {
+            .stasis => 10,
+            .suppress => 9,
+            .knockup, .knockback => 8,
+            .stun => 7,
+            .charm, .fear, .taunt => 6,
+            .polymorph => 5,
+            .root => 4,
+            .silence, .grounded => 3,
+            .disarm, .blind => 2,
+            .nearsight => 1,
+            .slow => 0,
+        };
+    }
+
+    pub fn blocksMove(k: CcKind) bool {
+        return switch (k) {
+            .stasis, .suppress, .knockup, .knockback, .stun, .charm, .fear, .taunt, .root => true,
+            .polymorph, .grounded, .silence, .disarm, .blind, .nearsight, .slow => false,
+        };
+    }
+};
+
+pub const ActiveCc = struct {
+    kind: CcKind,
+    time: f32,
+    dur: f32,
+};
+
+fn betterCc(cand: ActiveCc, cur: ?ActiveCc) bool {
+    const prev = cur orelse return true;
+    const cp = cand.kind.priority();
+    const pp = prev.kind.priority();
+    if (cp != pp) return cp > pp;
+    if (@abs(cand.time - prev.time) > 1e-4) return cand.time > prev.time;
+    return @intFromEnum(cand.kind) < @intFromEnum(prev.kind);
+}
+
+pub fn activeCc(b_opt: ?*const comp.Buffs, m_opt: ?*const comp.Mover, self: Entity) ?ActiveCc {
+    var best: ?ActiveCc = null;
+    if (b_opt) |b| {
+        for (b.list) |x| {
+            if (x.time <= 0) continue;
+            const ck = CcKind.fromBuff(x.kind) orelse continue;
+            if (ck == .disarm and !self.isNone() and x.src.eql(self)) continue;
+            const cand: ActiveCc = .{ .kind = ck, .time = x.time, .dur = x.dur };
+            if (betterCc(cand, best)) best = cand;
+        }
+    }
+    if (m_opt) |m| {
+        if (m.dash_t > 0 and m.dash_slot == 254) {
+            const cand: ActiveCc = .{ .kind = .knockback, .time = m.dash_t, .dur = m.dash_dur };
+            if (betterCc(cand, best)) best = cand;
+        }
+    }
+    return best;
+}
+
+test "activeCc: hard CC outranks soft CC and same-tier ties break by longest remaining duration" {
+    const self: Entity = .{ .index = 3, .gen = 1 };
+    const foe: Entity = .{ .index = 9, .gen = 1 };
+    var b: comp.Buffs = .{};
+    b.add(.{ .kind = .slow, .value = 0.5, .time = 4.0, .src = foe });
+    try std.testing.expectEqual(CcKind.slow, activeCc(&b, null, self).?.kind);
+
+    b.add(.{ .kind = .blind, .time = 1.2, .src = foe });
+    b.add(.{ .kind = .disarm, .time = 2.0, .src = foe });
+    try std.testing.expectEqual(CcKind.disarm, activeCc(&b, null, self).?.kind);
+
+    b.add(.{ .kind = .silence, .time = 0.8, .src = foe });
+    try std.testing.expectEqual(CcKind.silence, activeCc(&b, null, self).?.kind);
+
+    b.add(.{ .kind = .root, .time = 0.5, .src = foe });
+    try std.testing.expectEqual(CcKind.root, activeCc(&b, null, self).?.kind);
+
+    b.add(.{ .kind = .fear, .time = 1.0, .src = foe });
+    b.add(.{ .kind = .charm, .time = 1.6, .src = foe });
+    try std.testing.expectEqual(CcKind.charm, activeCc(&b, null, self).?.kind);
+
+    b.add(.{ .kind = .stun, .time = 0.4, .src = foe });
+    try std.testing.expectEqual(CcKind.stun, activeCc(&b, null, self).?.kind);
+
+    var m: comp.Mover = .{ .dash_t = 0.25, .dash_dur = 0.30, .dash_slot = 254 };
+    try std.testing.expectEqual(CcKind.knockback, activeCc(&b, &m, self).?.kind);
+
+    b.add(.{ .kind = .knockup, .time = 0.25, .dur = 0.5, .src = foe });
+    try std.testing.expectEqual(CcKind.knockup, activeCc(&b, &m, self).?.kind);
+
+    b.add(.{ .kind = .suppress, .time = 1.5, .src = foe });
+    try std.testing.expectEqual(CcKind.suppress, activeCc(&b, &m, self).?.kind);
+
+    b.add(.{ .kind = .stasis, .time = 2.0, .src = foe });
+    try std.testing.expectEqual(CcKind.stasis, activeCc(&b, &m, self).?.kind);
+
+    var b2: comp.Buffs = .{};
+    b2.add(.{ .kind = .disarm, .time = 2.0, .src = self });
+    const m2: comp.Mover = .{ .dash_t = 0.2, .dash_dur = 0.2, .dash_slot = 0 };
+    try std.testing.expect(activeCc(&b2, &m2, self) == null);
+}

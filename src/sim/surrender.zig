@@ -1,30 +1,25 @@
-//! Giving up as a team. One player proposes, the others on the team answer; bots and empty seats have no say.
 const std = @import("std");
 const types = @import("types.zig");
 const Game = @import("game.zig").Game;
 const Entity = types.Entity;
 
-/// Seconds a proposal stays open, and the wait after one that failed.
 pub const window: f32 = 60;
 pub const cooldown: f32 = 90;
-/// From here on seven in ten are enough; before that everybody must agree.
 pub const majority_after: f32 = 600;
 
 pub const Mask = @Int(.unsigned, types.team_size);
 pub const Vote = struct {
-    left: f32 = 0, // > 0 while open
+    left: f32 = 0,
     cool: f32 = 0,
     yes: Mask = 0,
     no: Mask = 0,
     voters: Mask = 0,
 };
 
-/// Seats of a team with a person in them right now.
 fn people(g: *Game, team: usize) Mask {
     var m: Mask = 0;
     for (g.heroes[team], 0..) |e, i| {
         if (g.absent[team][i]) continue;
-        // The server keeps a silenced bot under everyone who is here.
         const bot = g.w.get(e, .bot);
         if (bot == null or bot.?.think > 1e6) m |= @as(Mask, 1) << @intCast(i);
     }
@@ -50,7 +45,6 @@ pub fn tick(g: *Game) void {
         v.cool = @max(0, v.cool - types.dt);
         if (v.left <= 0) continue;
         v.left -= types.dt;
-        // Whoever left meanwhile no longer counts.
         v.voters = people(g, team);
         const all: u32 = @popCount(v.voters);
         const yes: u32 = @popCount(v.yes & v.voters);

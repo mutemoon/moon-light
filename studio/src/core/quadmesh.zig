@@ -1,5 +1,3 @@
-//! Manifold Quad Control Mesh with first-principles topological operators (ring bridging,
-//! concentric patch insetting, manifold verification, smooth vertex weights).
 const std = @import("std");
 const math = @import("ui_kit").math;
 const spec = @import("spec.zig");
@@ -11,14 +9,14 @@ pub const Vertex = struct {
     uv: [2]f32 = .{ 0.5, 0.5 },
     outline_w: f32 = 0.0022,
     spec: f32 = 0.5,
-    extra: f32 = 0.0, // face blush / nose mask
+    extra: f32 = 0.0,
     bones: [4]u8 = .{ 0, 0, 0, 0 },
     weights: [4]f32 = .{ 1, 0, 0, 0 },
 };
 
 pub const Quad = struct {
     v: [4]u32,
-    crease: [4]f32 = .{ 0, 0, 0, 0 }, // edge i = (v[i], v[(i+1)%4])
+    crease: [4]f32 = .{ 0, 0, 0, 0 },
     region: Region = .body_skin,
 };
 
@@ -56,9 +54,6 @@ pub const QuadMesh = struct {
         return id;
     }
 
-    /// Connects two closed rings of identical length N into N outward CCW quads.
-    /// Ring orientation: from +Y looking down, index k increases CCW (+Z -> +X -> -Z -> -X).
-    /// So quad (r0[k], r0[k+1], r1[k+1], r1[k]) faces outward when r1 is above r0.
     pub fn bridgeClosed(m: *QuadMesh, r0: []const u32, r1: []const u32, region: Region) !void {
         std.debug.assert(r0.len == r1.len and r0.len >= 3);
         const n = r0.len;
@@ -68,7 +63,6 @@ pub const QuadMesh = struct {
         }
     }
 
-    /// Connects two open strips of identical length N into N-1 quads.
     pub fn bridgeOpen(m: *QuadMesh, r0: []const u32, r1: []const u32, region: Region) !void {
         std.debug.assert(r0.len == r1.len and r0.len >= 2);
         for (0..r0.len - 1) |i| {
@@ -76,7 +70,6 @@ pub const QuadMesh = struct {
         }
     }
 
-    /// Merges another QuadMesh into this mesh (independent connected component like eyes, lashes, hair).
     pub fn appendMesh(dst: *QuadMesh, src: *const QuadMesh) !void {
         const base: u32 = @intCast(dst.verts.items.len);
         try dst.verts.appendSlice(dst.gpa, src.verts.items);
@@ -88,11 +81,6 @@ pub const QuadMesh = struct {
         }
     }
 
-    /// Topological manifold inset on a contiguous set of quad indices:
-    /// shrinks the patch boundary inward toward its centroid by `scale`, pushes along average
-    /// normal by `push`, creates a clean concentric ring of quads connecting old boundary to new,
-    /// and updates the interior quads (or removes them if `delete_center` is true, e.g. eye aperture).
-    /// Returns the newly created inner boundary ring vertex indices (ordered along boundary).
     pub fn insetPatch(
         m: *QuadMesh,
         patch_quads: []const u32,
@@ -107,7 +95,6 @@ pub const QuadMesh = struct {
         defer in_patch.deinit();
         for (patch_quads) |qid| try in_patch.put(qid, {});
 
-        // Count directed edges inside the patch: boundary directed edges have no reverse edge in patch.
         const DirEdge = struct { a: u32, b: u32 };
         var edge_set = std.AutoHashMap(DirEdge, void).init(m.gpa);
         defer edge_set.deinit();
@@ -116,7 +103,6 @@ pub const QuadMesh = struct {
             for (0..4) |e| try edge_set.put(.{ .a = q.v[e], .b = q.v[(e + 1) % 4] }, {});
         }
 
-        // Collect boundary edges & map old vertex -> new inner vertex for every vertex in the patch.
         var b_edges: std.ArrayList(DirEdge) = .empty;
         defer b_edges.deinit(m.gpa);
         var b_verts = std.AutoHashMap(u32, void).init(m.gpa);
@@ -153,7 +139,6 @@ pub const QuadMesh = struct {
         }
         if (b_count > 0) centroid = centroid.mul(1.0 / b_count);
 
-        // Duplicate boundary vertices as inner ring; also pull purely interior vertices along.
         var remap = std.AutoHashMap(u32, u32).init(m.gpa);
         defer remap.deinit();
         var ait = all_verts.keyIterator();
@@ -165,15 +150,12 @@ pub const QuadMesh = struct {
                 const nid = try m.addVert(nv);
                 try remap.put(vk.*, nid);
             } else {
-                // Interior vertex: move in place!
                 m.verts.items[vk.*] = nv;
                 try remap.put(vk.*, vk.*);
             }
         }
 
-        // Remap or mark center quads for deletion.
         if (delete_center) {
-            // Sort descending to swapRemove safely, or rebuild quads without patch_quads
             var new_quads: std.ArrayList(Quad) = .empty;
             try new_quads.ensureTotalCapacity(m.gpa, m.quads.items.len + b_edges.items.len);
             for (m.quads.items, 0..) |q, qi| {
@@ -189,7 +171,6 @@ pub const QuadMesh = struct {
             }
         }
 
-        // Create concentric bridge quads along every boundary edge (a, b) -> (na, nb)
         for (b_edges.items) |be| {
             const na = remap.get(be.a).?;
             const nb = remap.get(be.b).?;
@@ -200,7 +181,6 @@ pub const QuadMesh = struct {
             });
         }
 
-        // Return ordered inner ring vertices by walking directed boundary edges.
         var next_map = std.AutoHashMap(u32, u32).init(m.gpa);
         defer next_map.deinit();
         for (b_edges.items) |be| try next_map.put(be.a, be.b);
@@ -251,7 +231,6 @@ pub const QuadMesh = struct {
     }
 };
 
-/// Smooths bone weight blending cleanly for two bone indices.
 pub fn setBone2(v: *Vertex, b0: spec.Bone, w0: f32, b1: spec.Bone, w1: f32) void {
     const sum = @max(w0 + w1, 1e-6);
     v.bones = .{ @intFromEnum(b0), @intFromEnum(b1), 0, 0 };

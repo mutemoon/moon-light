@@ -124,7 +124,7 @@ pub const def: data.HeroDef = .{
             .recover = 0,
         },
     },
-    .visual_base = .plume,
+    .visual_base = .irelia,
     .resource = .mana,
     .skill_order = .{ 2, 0, 1 },
     .build = &.{ .dorans_blade, .berserkers, .botrk, .bloodthirster, .infinity_edge },
@@ -477,7 +477,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const d = c.dyn(h);
     const u = g.w.get(e, .unit) orelse return;
 
-    // Emit Q windup telegraph_rect once when cast begins.
     if (h.cast.slot == 0 and h.cast.t > 0) {
         if ((d.perm_u & q_windup_flag) == 0) {
             d.perm_u |= q_windup_flag;
@@ -500,7 +499,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         d.perm_u &= ~q_windup_flag;
     }
 
-    // Resolve E kill reset check after damageSystem if onKill didn't already trigger.
     if (d.u[5] == 1) {
         var killed = false;
         for (0..3) |i| {
@@ -537,7 +535,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     if (d.f[5] > 0) d.f[5] = @max(0.0, d.f[5] - c.dt);
     if (d.f[7] > 0) d.f[7] = @max(0.0, d.f[7] - c.dt);
 
-    // Step W Sentinel patrol & enemy hero cone detection.
     var sq = g.w.query(&.{ .summon, .unit, .pos, .order });
     while (sq.next()) |sr| {
         const sm = sr.get(.summon);
@@ -574,7 +571,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Step Q Pierce spear (checking lethal pass-through on pending hit).
     if (!d.ent[3].isNone()) {
         const hit_e = d.ent[3];
         d.ent[3] = .none;
@@ -645,7 +641,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Step R Fate's Call: 1 = pull ally -> 2 = hold inside Kalista -> 3 = launch & impact knockup.
     if (d.u[7] == 1) {
         const ally = rAllyEntity(g, e, h);
         if (ally == null or g.aliveUnit(ally.?) == null) {
@@ -923,7 +918,6 @@ test "kalista martial poise hop, pierce, sentinel, rend, and fates call" {
     g.teleport(foe, .{ .x = 6750, .y = 7000 });
     g.tick();
 
-    // P: Martial Poise hop + Rend stack embedding.
     const p0 = c.posOf(g, p);
     const hp0 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .attack = foe });
@@ -931,12 +925,10 @@ test "kalista martial poise hop, pierce, sentinel, rend, and fates call" {
     try std.testing.expect(c.posOf(g, p).dist(p0) > 10.0);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp0);
 
-    // E: Rend damages & slows target.
     g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.4);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
 
-    // Q: Pierce emits telegraph_rect during windup and launches visual projectile.
     g.command(p, .stop);
     c.runSim(g, 0.25);
     g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
@@ -949,13 +941,11 @@ test "kalista martial poise hop, pierce, sentinel, rend, and fates call" {
     try std.testing.expect(saw_q_tele);
     c.runSim(g, 0.45);
 
-    // W: Sentinel patrols and spots enemy in cone.
     g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.8);
     try std.testing.expect(c.summon.countOwned(g, p, 1) >= 1);
     try std.testing.expect(hasStatsMark(g, p, foe, w_spot_mark_val - 0.5, w_spot_mark_val + 0.5));
 
-    // R: Fate's Call pulls nearby ally (slot 3 tether), holds, and recasts to knock up enemy.
     const ally = g.heroes[0][1];
     g.teleport(ally, .{ .x = 6100, .y = 7000 });
     g.tick();

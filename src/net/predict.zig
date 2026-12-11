@@ -1,5 +1,3 @@
-//! Walks the player's own hero on the client the moment a move is ordered, and pulls it onto the server's path as
-//! confirmations arrive. Only walking is predicted; anything else follows the server.
 const std = @import("std");
 const rep = @import("rep.zig");
 const game = @import("../sim/game.zig");
@@ -7,16 +5,14 @@ const Vec2 = @import("math").Vec2;
 const map = game.map;
 const dt = game.dt;
 
-const history = 64; // steps, about two seconds of lag
-const pull = 0.12; // share of the error corrected per step
-const give_up: f32 = 400; // beyond this the server knows something we do not
+const history = 64;
+const pull = 0.12;
+const give_up: f32 = 400;
 
 pub const Predictor = struct {
     on: bool = false,
     pos: Vec2 = .{},
-    /// Distance still to blend away after handing back to the server's view.
     slack: Vec2 = .{},
-    /// Position the mirror holds for us, before we draw over it.
     raw: ?Vec2 = null,
     path: [map.max_path]Vec2 = undefined,
     len: usize = 0,
@@ -28,7 +24,6 @@ pub const Predictor = struct {
     error_n: u64 = 0,
     snaps: u32 = 0,
 
-    /// Called as an order leaves for the server.
     pub fn order(p: *Predictor, m: *const rep.Mirror, me: *const rep.Unit, cmd: game.Command) void {
         const g = m.g;
         switch (cmd) {
@@ -46,7 +41,6 @@ pub const Predictor = struct {
                 p.i = 0;
             },
             .stop => p.len = 0,
-            // Shopping and skilling do not move anyone.
             .level, .buy, .sell, .undo, .use_item, .place_ward, .surrender => {},
             .attack, .attack_move, .cast, .blink, .recall => p.release(),
             .aim => {},
@@ -61,12 +55,11 @@ pub const Predictor = struct {
     }
 
     fn free(u: *const rep.Unit) bool {
+        if (u.state.cc) |cc| if (cc.kind.blocksMove()) return false;
         return u.vital.alive and u.state.dash == null and u.state.cast == null and
             !u.state.flags[@intFromEnum(rep.Flag.stun)] and !u.state.flags[@intFromEnum(rep.Flag.root)];
     }
 
-    /// After the mirror took a frame: `me` is the newest word from the server, `lag` how many steps old our orders
-    /// were when it was said. Overwrites the drawn position.
     pub fn step(p: *Predictor, m: *const rep.Mirror, me: *const rep.Unit, ms: f32, lag: u32, drawn_before: Vec2) void {
         const g = m.g;
         const at = g.w.get(g.player, .pos).?;
@@ -77,7 +70,6 @@ pub const Predictor = struct {
             p.slack = p.slack.mul(@exp(-dt * 14));
             if (p.slack.len() > give_up or p.slack.len() < 0.5) p.slack = .{};
             at.p = at.p.add(p.slack);
-            // A cut made by the mirror (respawn, recall) stays a cut.
             if (at.p.dist(drawn_before) < 250) at.prev = drawn_before;
             return;
         }

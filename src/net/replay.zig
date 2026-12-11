@@ -1,5 +1,3 @@
-//! A match as bytes: seed, roster, and every outside command with its tick, plus state hashes to check against.
-//! Bots are part of the deterministic simulation, so only human seats are recorded.
 const std = @import("std");
 const math = @import("math");
 const bits = @import("bits.zig");
@@ -73,7 +71,6 @@ pub const Setup = struct {
 
 pub const Header = struct { magic: u32 = std_magic, proto: u64 = fingerprint, seed: u64, roster: game.Roster, lanes: u8 = 0b111 };
 
-/// Apply deterministic curriculum setup (extra gold/level/upkeep/mid-lane spawn/HP/arena/skill CDs) to `g`.
 pub fn applySetup(g: *Game, s: Setup) [2 * game.team_size]comp.Bot {
     var bots: [2 * game.team_size]comp.Bot = @splat(.{ .lane = 1 });
     g.no_tower_attack = s.no_tower_attack;
@@ -172,7 +169,6 @@ pub const Record = union(enum) {
     checkpoint: struct { tick: u32, hash: u64 },
     end: struct { tick: u32, hash: u64 },
 };
-/// Excludes Header.proto itself, which would be circular.
 pub const fingerprint: u64 = codec.fingerprint(struct { roster: game.Roster, record: Record, lanes: u8 }) ^ game.map.terrain.fingerprint;
 
 pub const Recorder = struct {
@@ -246,15 +242,12 @@ pub const Recorder = struct {
         try r.out.appendSlice(r.gpa, b);
     }
 
-    /// Apply a command the way a server does: what the simulation sees is exactly what the wire carries.
     pub fn command(r: *Recorder, seat: Seat, c: game.Command) !void {
         const cmd = try wire(c);
         try r.put(Record{ .command = .{ .tick = r.tick, .seat = seat, .cmd = cmd } });
         r.g.command(r.g.seatHero(seat), cmd);
     }
 
-    /// Write down a command its caller applies itself. It must already be at wire precision (`wire`), or the replay
-    /// drifts; such commands are counted in `inexact`.
     pub fn note(r: *Recorder, seat: Seat, c: game.Command) !void {
         const cmd = try wire(c);
         if (!std.meta.eql(cmd, c)) r.inexact += 1;
@@ -273,7 +266,6 @@ pub const Recorder = struct {
     }
 };
 
-/// A command as the wire would deliver it.
 pub fn wire(c: game.Command) !game.Command {
     var buf: [64]u8 = undefined;
     return codec.unpack(game.Command, try codec.pack(&buf, c));
@@ -296,7 +288,6 @@ fn parseHead(bytes: []const u8, at: *usize) !struct { header: Header, setup: ?Se
     return .{ .header = h, .setup = setup };
 }
 
-/// A recording read into memory for playback: commands in tick order, plus the digests to check against.
 pub const Tape = struct {
     pub const Cmd = struct { tick: u32, seat: Seat, cmd: game.Command };
     pub const Check = struct { tick: u32, hash: u64 };
@@ -304,7 +295,6 @@ pub const Tape = struct {
     setup: ?Setup = null,
     cmds: []Cmd,
     checks: []Check,
-    /// Ticks in the match; `checks` ends with the digest after the last one.
     end: u32,
 
     pub fn parse(gpa: std.mem.Allocator, bytes: []const u8) !Tape {
@@ -351,7 +341,6 @@ pub const Tape = struct {
         return g;
     }
 
-    /// Index of the first command at or after `tick`.
     pub fn firstAt(t: *const Tape, tick: u32) usize {
         var lo: usize = 0;
         var hi: usize = t.cmds.len;
@@ -363,12 +352,10 @@ pub const Tape = struct {
     }
 };
 
-/// Where a playback stands: `tick` ticks have run and the commands before `next` were given.
 pub const Cursor = struct {
     tick: u32 = 0,
     next: usize = 0,
 
-    /// Gives the commands due now, then runs one tick. Events pile up in `g.events` for the caller.
     pub fn step(c: *Cursor, t: *const Tape, g: *Game) void {
         const sealed = g.sealed;
         g.sealed = false;
@@ -381,7 +368,6 @@ pub const Cursor = struct {
         c.tick += 1;
     }
 
-    /// After `g` was loaded from a snapshot taken at `tick`.
     pub fn jump(c: *Cursor, t: *const Tape, tick: u32) void {
         c.tick = tick;
         c.next = t.firstAt(tick);
@@ -399,7 +385,6 @@ fn next(bytes: []const u8, at: *usize, comptime T: type) !T {
     return v;
 }
 
-/// Re-run a recording. Stops at the first checkpoint whose state differs.
 pub fn verify(gpa: std.mem.Allocator, bytes: []const u8) !Result {
     var at: usize = 0;
     const head = try parseHead(bytes, &at);
@@ -439,7 +424,6 @@ pub fn verify(gpa: std.mem.Allocator, bytes: []const u8) !Result {
     }
 }
 
-/// Stand-in for a careless human: random but decodable commands, including nonsense a hostile client could send.
 pub fn monkey(rng: std.Random) game.Command {
     const p: @import("math").Vec2 = .{ .x = rng.float(f32) * 16384, .y = rng.float(f32) * 16384 };
     const e: game.Entity = @bitCast(if (rng.boolean()) rng.int(u32) else (rng.int(u32) & 0x000100ff));
@@ -458,6 +442,6 @@ pub fn monkey(rng: std.Random) game.Command {
         .undo => .undo,
         .use_item => .{ .use_item = rng.int(u8) },
         .place_ward => .{ .place_ward = p },
-        .surrender => .{ .surrender = false }, // nobody gives up by accident
+        .surrender => .{ .surrender = false },
     };
 }

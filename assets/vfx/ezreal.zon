@@ -68,6 +68,7 @@
     .skills = .{
         // Q: 秘术射击 (Mystic Shot) — ice-cyan gauntlet bow charge -> sleek cyan-white bolt -> cyan burst+arcs impact
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .fwd = 0.46, .r = 0.92, .h = 0.30, .half = 1.26, .tilt = 0.26, .dur = 0.25, .tex = "mystic_bow", .toon = true, .pal = .ice, .col2 = .c, .k = 1.28, .a = 0.94, .ramp = .strike },
                 .{ .what = .flash, .pt = .grip, .r = 0.42, .dur = 0.20, .pal = .ice, .k = 1.18, .a = 0.80 },
@@ -88,6 +89,7 @@
         },
         // W: 精华跃动 (Essence Flux) — golden glowing orb + spinning rune ring -> sticks (v1) -> explosive gold burst (v2)
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.48, .dur = 0.22, .col = .a, .k = 1.18, .a = 0.82 },
             },
@@ -100,7 +102,6 @@
                 // Variant 2: W mark detonates — bright golden-white starburst + expanding rune ring + sparks
                 .{ .when_variant = 2, .what = .sprite, .pt = .ground, .up = 0.85, .r = 1.22, .dur = 0.24, .tex = "essence_detonate", .pal = .sunlight, .col2 = .c, .toon = true, .k = 1.36, .a = 0.96, .ramp = .strike },
                 .{ .when_variant = 2, .what = .stamp, .r = 1.40, .dur = 0.32, .tex = "essence_ring", .pal = .sunlight, .col2 = .c, .toon = true, .k = 1.24, .a = 0.76, .ramp = .strike, .spin = 2.5, .height = 0.08 },
-                .{ .when_variant = 2, .what = .shock, .at = 0.02, .r = 1.45, .dur = 0.22, .pal = .sunlight, .a = 0.78, .k = 1.18 },
                 .{ .when_variant = 2, .what = .flash, .pt = .ground, .up = 0.85, .r = 1.10, .dur = 0.16, .pal = .sunlight, .k = 1.28, .a = 0.88 },
                 .{ .when_variant = 2, .what = .emit, .pt = .ground, .up = 0.85, .pk = .spark, .radial = true, .count = 12, .speed = .{ 3.0, 6.2 }, .jitter = 0.28, .s0 = 0.12, .s1 = 0.03, .tex = "arcane_sparks", .pal = .sunlight, .col2 = .c, .k = 1.26, .a = 0.92 },
             },
@@ -110,6 +111,7 @@
         },
         // E: 奥术跃迁 (Arcane Shift) — origin golden sparks -> instant blink -> destination golden ring + sleek homing golden bolt
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .emit, .pt = .chest, .pk = .spark, .count = 6, .speed = .{ 1.0, 2.4 }, .jitter = 0.30, .s0 = 0.10, .s1 = 0.03, .tex = "arcane_sparks", .pal = .sunlight, .col2 = .c, .k = 1.18, .a = 0.84 },
             },
@@ -120,7 +122,6 @@
             .proj = .{ .tex = "mystic_bolt", .mask = "", .shell_kind = .flat_quad, .r = 0.92, .h = 0.34, .spin = 0.0, .ink = false, .toon = true, .distort = true, .pal = .sunlight, .pal2 = .azure, .k = 1.42, .a = 0.96, .trail_strip = false, .emit_pk = .spark, .emit_tex = "arcane_sparks" },
             .area = .{
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .ground, .up = 0.50, .r = 1.10, .h = 0.28, .dur = 0.26, .tex = "arcane_shift", .pal = .sunlight, .col2 = .c, .toon = true, .k = 1.32, .a = 0.88, .spin = 2.8 },
-                .{ .what = .shock, .at = 0.01, .r = 1.15, .dur = 0.20, .pal = .sunlight, .a = 0.65, .k = 1.18 },
                 .{ .what = .emit, .pt = .ground, .up = 0.85, .pk = .spark, .count = 12, .speed = .{ 2.4, 5.2 }, .jitter = 0.40, .s0 = 0.11, .s1 = 0.03, .tex = "arcane_sparks", .pal = .sunlight, .col2 = .c, .k = 1.26, .a = 0.90 },
                 .{ .what = .flash, .pt = .ground, .up = 0.85, .r = 0.75, .dur = 0.14, .pal = .sunlight, .k = 1.24, .a = 0.86 },
             },
@@ -131,6 +132,7 @@
         },
         // R: 精准弹幕 (Trueshot Barrage) — 1.0s pale-cyan wings -> converged cyan bow + golden core -> colossal golden-orange crescent wave
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .emit, .at = 0.02, .pk = .spark, .pt = .chest, .count = 10, .speed = .{ 1.4, 3.0 }, .jitter = 0.40, .s0 = 0.11, .s1 = 0.03, .tex = "arcane_sparks", .pal = .sunlight, .col2 = .c, .k = 1.20, .a = 0.86 },
                 .{ .what = .shell, .at = 0.06, .shell_kind = .blade, .pt = .chest, .fwd = -0.15, .up = 0.35, .rot_rel = 1.95, .r = 1.45, .h = 0.62, .half = 0.78, .tilt = 0.95, .dur = 0.58, .s0 = 0.55, .tex = "trueshot_wings", .toon = true, .pal = .ice, .col2 = .c, .k = 1.32, .a = 0.92, .ramp = .strike },

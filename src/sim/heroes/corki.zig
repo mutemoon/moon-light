@@ -1,4 +1,3 @@
-//! Corki (The Daring Bombardier): hextech true-damage autos, delayed revealing mortar, burning dash, shredding cone, 7-charge missile bank.
 const c = @import("common.zig");
 const std = c.std;
 const data = c.data;
@@ -55,7 +54,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.023,
     },
     .projectile_speed = 2000,
-    .visual_base = .pyre,
+    .visual_base = .aatrox,
     .resource = .mana,
     .skill_order = .{ 0, 2, 1 },
     .build = &.{ .trinity_force, .berserkers, .infinity_edge, .bloodthirster, .eclipse, .bastionbreaker },
@@ -514,7 +513,6 @@ test "corki kit: passive true damage, Q reveal, W ground zone, E shred, R 7 char
     c.runSim(g, 1.0);
     try std.testing.expect(g.w.get(enemy, .health).?.hp < hp0);
 
-    // Q telegraph ring + arcing bomb + delayed mortar + reveal mark
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = .{ .x = 6700, .y = 7000 } } });
     c.runSim(g, 0.30);
     var saw_q_telegraph = false;
@@ -540,13 +538,11 @@ test "corki kit: passive true damage, Q reveal, W ground zone, E shred, R 7 char
     }
     try std.testing.expect(saw_reveal_mark);
 
-    // E armor/MR shred
     const armor0 = g.w.get(enemy, .stats).?.armor;
     g.command(g.player, .{ .cast = .{ .slot = 2, .at = .{ .x = 6700, .y = 7000 } } });
     c.runSim(g, 0.8);
     try std.testing.expect(g.w.get(enemy, .stats).?.armor < armor0);
 
-    // W dash leaves progressive slot-1 ground zones
     g.command(g.player, .{ .cast = .{ .slot = 1, .at = .{ .x = 7300, .y = 7000 } } });
     c.runSim(g, 0.7);
     var w_zones: u8 = 0;
@@ -555,7 +551,6 @@ test "corki kit: passive true damage, Q reveal, W ground zone, E shred, R 7 char
     }
     try std.testing.expectEqual(@as(u8, 3), w_zones);
 
-    // R 7-charge missile bank and Big One on 3rd shot
     const ph = g.w.get(g.player, .hero).?;
     try std.testing.expectEqual(@as(u8, 7), ph.spell.charges[3].max);
     g.teleport(enemy, .{ .x = 7900, .y = 7000 });

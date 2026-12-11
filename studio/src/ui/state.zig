@@ -1,6 +1,3 @@
-//! Studio Director Interactive State (`ui/state.zig`).
-//! Holds camera, lighting, visibility layers, full `AnatomyParams`, sculpt-process playback state,
-//! and UI panel state — completely decoupled from Vulkan & windowing code!
 const std = @import("std");
 const params_mod = @import("../core/params.zig");
 const pose_mod = @import("../anatomy/pose.zig");
@@ -26,11 +23,9 @@ pub const ParamTab = enum(u8) {
 };
 
 pub const Page = enum(u8) { anatomy, vfx };
-/// Effect-texture browser: which set (0 shared, then heroes), which texture, which channel view.
 pub const VfxBrowse = struct {
     set: usize = 1,
     sel: usize = 0,
-    /// 0 tinted, 1-4 R/G/B/A, 5 live (flipbook frames, flow and erosion).
     view: u8 = 0,
     scroll: f32 = 0,
 };
@@ -41,7 +36,6 @@ pub const ComputeBackend = enum(u8) {
 };
 
 pub const StudioState = struct {
-    // Camera & lighting (framed cleanly between top toolbar and bottom process dock)
     yaw: f32 = 0.36,
     pitch: f32 = 0.08,
     dist: f32 = 3.92,
@@ -49,7 +43,6 @@ pub const StudioState = struct {
     light_yaw: f32 = 0.52,
     light_elev: f32 = 0.54,
 
-    // Rendering & anatomical layer visibility
     mode: stage3d.ViewMode = .toon,
     layers: stage3d.LayerFlags = .{
         .bone = true,
@@ -60,11 +53,9 @@ pub const StudioState = struct {
         .xray_alpha = 0.65,
     },
 
-    // Full procedural sculpting parameters & pose
     params: params_mod.AnatomyParams = params_mod.AnatomyParams.fromPreset(.anime_teen),
     pose: pose_mod.PoseKind = .contrapposto,
 
-    // Sculpt Process Inspector & Causal Playback
     process: stage3d.ProcessView = .{
         .active = false,
         .stage = .bones,
@@ -73,23 +64,19 @@ pub const StudioState = struct {
         .xray_guides = true,
     },
     process_playing: bool = false,
-    process_speed: f32 = 0.55, // stage progress per second
+    process_speed: f32 = 0.55,
 
-    // Page: anatomy sculpting, or the procedural effect-texture browser (V)
     page: Page = .anatomy,
     vfx: VfxBrowse = .{},
 
-    // UI layout state
     active_tab: ParamTab = .bone,
     left_open: bool = true,
     right_open: bool = true,
     tab_scroll: [5]f32 = @splat(0.0),
 
-    // Compute backend & non-blocking live drag preview controls
     backend: ComputeBackend = .cpu24,
     live_drag_preview: bool = true,
 
-    // Dirty & action flags
     dirty_mesh: bool = false,
     dirty_preview: bool = false,
     dirty_overlay: bool = true,
@@ -99,7 +86,6 @@ pub const StudioState = struct {
     w: u32 = 1440,
     h: u32 = 860,
 
-    // Pointer tracking
     last_x: f64 = 0,
     last_y: f64 = 0,
     has_mouse: bool = false,

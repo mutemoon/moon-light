@@ -85,6 +85,7 @@
     .skills = .{
         // Q: Transfusion — swirling cast arcs -> target crimson splash + 3 curved deep-crimson blood siphon tendrils returning to Vladimir
         .{
+            .shape = .single,
             .cast = .{
                 .{ .when_variant = 0, .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 0.72, .h = 0.24, .tilt = 0.26, .spin = 5.5, .dur = 0.25, .tex = "blood_crescent", .pal = .blood, .pal2 = .blood, .k = 1.05, .a = 0.72, .toon = true },
                 .{ .when_variant = 1, .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 0.92, .h = 0.34, .tilt = 0.32, .spin = 6.5, .dur = 0.25, .tex = "blood_crescent", .pal = .blood, .pal2 = .rose, .k = 1.22, .a = 0.85, .toon = true },
@@ -140,7 +141,6 @@
                 .{ .when_variant = 0, .what = .emit, .at = 0.02, .pt = .ground, .up = 1.05, .pk = .spark, .radial = true, .count = 8, .speed = .{ 1.8, 4.0 }, .s0 = 0.12, .s1 = 0.04, .tex = "blood_droplets", .pal = .blood, .pal2 = .blood, .k = 1.00, .a = 0.82 },
                 .{ .when_variant = 1, .what = .sprite, .pt = .ground, .up = 1.05, .s0 = 0.62, .s1 = 1.25, .dur = 0.28, .tex = "siphon_burst", .pal = .blood, .pal2 = .rose, .k = 1.20, .a = 0.92, .toon = true, .shake = 0.20 },
                 .{ .when_variant = 1, .what = .stamp, .r = 0.95, .dur = 0.42, .tex = "blood_splat", .pal = .blood, .pal2 = .blood, .k = 0.70, .a = 0.65, .add = 0.0, .ramp = .smoke },
-                .{ .when_variant = 1, .what = .shock, .at = 0.02, .r = 1.35, .dur = 0.24, .pal = .blood, .k = 1.10, .a = 0.75 },
                 .{ .when_variant = 1, .what = .emit, .at = 0.02, .pt = .ground, .up = 1.05, .pk = .spark, .radial = true, .count = 12, .speed = .{ 2.4, 5.2 }, .s0 = 0.14, .s1 = 0.05, .tex = "blood_droplets", .pal = .blood, .pal2 = .rose, .k = 1.12, .a = 0.88 },
             },
             .on_hit = .{
@@ -150,6 +150,7 @@
         },
         // W: Sanguine Pool — submerge into deep opaque dark-crimson swirling pool of blood
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .stamp, .r = 0.85, .grow = 2.45, .dur = 0.16, .tex = "sanguine_pool", .pal = .blood, .pal2 = .blood, .k = 0.62, .a = 0.90, .add = 0.0, .toon = true, .ramp = .smoke },
             },
@@ -180,6 +181,7 @@
         },
         // E: Tides of Blood — charging crimson sphere + telegraph ring -> exploding dark cloud ring + 12 radial crescent blood waves
         .{
+            .shape = .circle,
             .cast = .{},
             .release = .{},
             .proj = .{
@@ -233,6 +235,7 @@
         },
         // R: Hemoplague — jagged dark blood splatter + pale crack core -> 4s orbiting rings on enemies -> detonation burst + heal return bolts
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .sphere, .pt = .grip, .r = 0.34, .h = 0.42, .dur = 0.20, .tex = "crimson_orb", .pal = .blood, .pal2 = .rose, .k = 1.15, .a = 0.85, .toon = true },
                 .{ .what = .halo, .pt = .grip, .r = 0.72, .dur = 0.20, .pal = .rose, .k = 1.12 },

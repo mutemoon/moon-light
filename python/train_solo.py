@@ -1,7 +1,7 @@
 """Pure Self-Play Recurrent PPO on SOLO rules (First Blood / First Tower / N CS) with PolicyV2.
 
 Zero scripted bots, zero BC, zero priors, zero manual dense rewards: pure +1 / -1 outcome reward,
-shared dual-hero PolicyV2 (`shard` 缺 vs `grit` 砺), and PFSP historical pool.
+shared dual-hero PolicyV2 (`riven` 锐雯 vs `darius` 德莱厄斯), and PFSP historical pool.
 """
 
 from __future__ import annotations
@@ -47,7 +47,7 @@ def args_parser():
     a("--name", default="solo")
     a("--tag", default="solo")
     a("--seed", type=int, default=1)
-    a("--envs", type=int, default=192, help="total matches (split 50/50 shard-vs-grit & grit-vs-shard)")
+    a("--envs", type=int, default=192, help="total matches (split 50/50 riven-vs-darius & darius-vs-riven)")
     a("--threads", type=int, default=0, help="total native threads (0 = os.cpu_count())")
     a("--frameskip", type=int, default=4)
     a("--rollout", type=int, default=128)
@@ -100,7 +100,7 @@ def args_parser():
     a("--rand-blink-prob", type=float, default=0.0, help="probability blink starts disabled or on cooldown")
     a("--matchups", default="cross3", help="cross9 (all 9 top heroes, 72 cross pairs) | cross3 (6 cross pairs) | cross2 | comma-separated cross pairs")
     a("--mix-duel-frac", type=float, default=0.0, help="fraction of envs running face-to-face duel curriculum")
-    a("--mirror-frac", type=float, default=0.67, help="fraction of envs running mirror matchups (split evenly shard/grit)")
+    a("--mirror-frac", type=float, default=0.67, help="fraction of envs running mirror matchups (split evenly riven/darius)")
     a("--duel-spawn-mid", type=float, default=350.0)
     a("--duel-start-level", type=int, default=6)
     a("--duel-start-gold", type=float, default=1200.0)
@@ -165,34 +165,34 @@ def _make_solo_env(num_envs: int, h0: str, h1: str, threads: int, seed: int, sol
     )
 
 
-_HERO_ORDER = ("warden", "ash", "pyre", "shard", "glint", "plume", "cord", "grit", "soot", "storm", "brawl")
+_HERO_ORDER = ("warden", "ash", "aatrox", "riven", "fiora", "irelia", "camille", "darius", "mordekaiser", "volibear", "sett")
 _HERO_ID = {h: i for i, h in enumerate(_HERO_ORDER)}
 _ID_TO_HERO = {i: h for i, h in enumerate(_HERO_ORDER)}
-_HEROES = ("shard", "grit", "glint")
-_HEROES_9 = ("pyre", "shard", "glint", "plume", "cord", "grit", "soot", "storm", "brawl")
+_HEROES = ("riven", "darius", "fiora")
+_HEROES_9 = ("aatrox", "riven", "fiora", "irelia", "camille", "darius", "mordekaiser", "volibear", "sett")
 _HERO_SHORT = {
-    "pyre": "py",
-    "shard": "sh",
-    "glint": "gl",
-    "plume": "pl",
-    "cord": "co",
-    "grit": "gr",
-    "soot": "so",
-    "storm": "st",
-    "brawl": "br",
+    "aatrox": "aa",
+    "riven": "ri",
+    "fiora": "fi",
+    "irelia": "ir",
+    "camille": "ca",
+    "darius": "da",
+    "mordekaiser": "mo",
+    "volibear": "vo",
+    "sett": "se",
 }
 _POOL_MASK_9 = 0x7FC
 _CROSS_2 = (
-    ("sh_x", "shard", "grit"),
-    ("gr_x", "grit", "shard"),
+    ("sh_x", "riven", "darius"),
+    ("gr_x", "darius", "riven"),
 )
 _ALL_MATCHUPS = (
-    ("sh_x", "shard", "grit"),
-    ("gr_x", "grit", "shard"),
-    ("sh_gl", "shard", "glint"),
-    ("gl_sh", "glint", "shard"),
-    ("gr_gl", "grit", "glint"),
-    ("gl_gr", "glint", "grit"),
+    ("sh_x", "riven", "darius"),
+    ("gr_x", "darius", "riven"),
+    ("sh_gl", "riven", "fiora"),
+    ("gl_sh", "fiora", "riven"),
+    ("gr_gl", "darius", "fiora"),
+    ("gl_gr", "fiora", "darius"),
 )
 SOLO_HERO_IDX = (0, 5)
 
@@ -219,7 +219,7 @@ def _parse_matchups(spec: str) -> list[tuple[str, str, str]]:
 
 def _matchup_pool(spec: str) -> tuple[list[tuple[str, str, str]], int, tuple[str, ...]]:
     if spec.strip().lower() == "cross9":
-        return [("cross9", "pyre", "shard")], _POOL_MASK_9, _HEROES_9
+        return [("cross9", "aatrox", "riven")], _POOL_MASK_9, _HEROES_9
     return _parse_matchups(spec), 0, _HEROES
 
 
@@ -292,7 +292,7 @@ def eval_solo_vs_bench(
         chunk_idx = 0
         while rem_e > 0:
             cur_e = min(288, rem_e)
-            specs.append(("cross9", "pyre", "shard", cur_e, seed + chunk_idx * 100, pair_off))
+            specs.append(("cross9", "aatrox", "riven", cur_e, seed + chunk_idx * 100, pair_off))
             pair_off += cur_e
             rem_e -= cur_e
             chunk_idx += 1
@@ -587,7 +587,7 @@ def main(argv=None):
         if count <= 0:
             return
         if pool_mask != 0:
-            specs_out.append((kind, "pyre", "shard", count, kw, base_seed + 1))
+            specs_out.append((kind, "aatrox", "riven", count, kw, base_seed + 1))
             return
         k_m = len(active_matchups)
         base_n = count // k_m
@@ -1366,9 +1366,9 @@ def main(argv=None):
                 all_main = [st for h in active_heroes for st in win_main[h]]
                 tot_wr, tot_kw, tot_sec, tot_forf = _win_summary(all_main)
             else:
-                sh_wr, sh_kw, sh_sec, sh_forf = hero_stats["shard"]
-                gr_wr, gr_kw, gr_sec, gr_forf = hero_stats["grit"]
-                gl_wr, gl_kw, gl_sec, gl_forf = hero_stats["glint"]
+                sh_wr, sh_kw, sh_sec, sh_forf = hero_stats["riven"]
+                gr_wr, gr_kw, gr_sec, gr_forf = hero_stats["darius"]
+                gl_wr, gl_kw, gl_sec, gl_forf = hero_stats["fiora"]
                 forf_vals = [x for x in (sh_forf, gr_forf, gl_forf) if math.isfinite(x)]
                 tot_forf = float(np.mean(forf_vals)) if forf_vals else float("nan")
 

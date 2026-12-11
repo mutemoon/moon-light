@@ -1,5 +1,3 @@
-//! Paints every texture into one mipmapped RGBA8 array, all cores in parallel.
-//! Layout: mip 0 (all layers), mip 1 (all layers), ... so each mip uploads with one buffer copy.
 const std = @import("std");
 const root = @import("root.zig");
 const F = @import("field.zig");
@@ -17,7 +15,6 @@ pub const Atlas = struct {
     pub fn mipSize(m: u32) u32 {
         return root.size >> @intCast(m);
     }
-    /// RGBA8 pixels of one layer at one mip level.
     pub fn layer(a: *const Atlas, l: u32, m: u32) []const u8 {
         const s = mipSize(m);
         const n = @as(usize, s) * s * 4;
@@ -25,7 +22,6 @@ pub const Atlas = struct {
     }
 };
 
-/// Paints one layer's mip 0 into `out` (size*size*4).
 pub fn paint(l: u32, out: []u8) void {
     const en = root.entry(l).e;
     const n = root.size;
@@ -51,7 +47,6 @@ pub fn paint(l: u32, out: []u8) void {
             .px = px,
             .seed = seed,
         });
-        // Keep cell borders clear so linear filtering and mips never bleed between frames.
         const ex = if (en.tile_u) 0 else @abs(x);
         if (!en.tile) v[0] *= F.sstep(1.0, 0.93, @max(ex, @abs(y)));
         const o = (j * n + i) * 4;
@@ -92,7 +87,6 @@ const Job = struct {
     }
 };
 
-/// Paints every layer. `threads` 0 = all cores.
 pub fn build(gpa: std.mem.Allocator, threads: usize) !Atlas {
     var a: Atlas = .{ .data = &.{}, .offsets = undefined, .layers = root.count, .ms = 0 };
     var total: usize = 0;

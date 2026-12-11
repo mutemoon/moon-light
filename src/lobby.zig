@@ -1,4 +1,3 @@
-//! Lobby screens drawn over the select scene: sign in, queue, rooms, friends, result. Talks to online.zig only.
 const std = @import("std");
 const ui_mod = @import("ui.zig");
 const style = @import("style.zig");
@@ -17,7 +16,6 @@ const leaf = rgba(style.ui.sprout, 1);
 const honey = rgba(style.ui.honey, 1);
 const bad = rgba(style.ui.bad, 1);
 
-/// What the keyboard produced this frame.
 pub const Typing = struct {
     chars: [32]u21 = undefined,
     n: usize = 0,
@@ -40,15 +38,14 @@ fn limits(f: Field) Limits {
     };
 }
 
-/// `copy`: put `Screen.code` on the clipboard. `paste`: bring the clipboard to `pasteCode`.
 pub const Action = enum { none, close, enter_match, copy, paste, website };
 
 pub const Screen = struct {
     text: [std.enums.values(Field).len]online.Text(128) = @splat(.{}),
     focus: ?Field = null,
     scroll: usize = 0,
-    page: usize = 0, // of the room list
-    making: bool = false, // filling in a new room
+    page: usize = 0,
+    making: bool = false,
     hidden: bool = false,
     copied: f32 = 0,
     code: online.Text(6) = .{},
@@ -88,7 +85,6 @@ pub const Screen = struct {
         x.len += @intCast(n);
     }
 
-    /// A text box. True when Enter was pressed in it.
     fn input(s: *Screen, u: *Ui, r: Rect, f: Field, hint: []const u8, t: *const Typing) bool {
         const focused = s.focus == f;
         u.round(r, 3, rgba(style.ui.slot, 0.95), if (focused) leaf else rgba(style.ui.bark, 1), 1);
@@ -106,7 +102,6 @@ pub const Screen = struct {
             @memcpy(shown[0..x.len], x);
             n = x.len;
         }
-        // Keep the end in view.
         var from: usize = 0;
         while (from < n and u.textWidth(14, shown[from..n]) > r.w - 22) {
             from += 1;
@@ -125,22 +120,49 @@ pub const Screen = struct {
         return u.button(r);
     }
 
+    pub fn sanitizeFocus(s: *Screen) void {
+        const f = s.focus orelse return;
+        if (s.v.state == .signed_out) {
+            if (f != .email and f != .password) s.focus = null;
+            return;
+        }
+        const l = &s.v.lobby;
+        if (!l.ready) {
+            s.focus = null;
+            return;
+        }
+        const keep = if (l.invite.len > 0 or l.result != null or l.room != null or l.queue_since != null)
+            f == .friend
+        else if (s.making)
+            f == .room_name or f == .room_password or f == .friend
+        else
+            f == .join_code or f == .join_password or f == .friend;
+        if (!keep) s.focus = null;
+    }
+
     pub fn draw(s: *Screen, u: *Ui, o: *online.Online, t: *const Typing, dt: f32) Action {
         s.blink += dt;
         s.copied = @max(0, s.copied - dt);
         s.todo = .none;
-        s.typed(t);
         o.view(&s.v);
+        s.sanitizeFocus();
+        s.typed(t);
         u.rect(.{ .x = 0, .y = 0, .w = u.w, .h = u.h }, rgba(style.ink, 0.55));
         u.shadowed(u.w / 2, 46 + u.safe_top, 34, .center, white, "大厅", .{});
-        if (button(u, .{ .x = 28 + u.safe_left, .y = 24 + u.safe_top, .w = 96, .h = 36 }, "返回", true)) return .close;
+        if (button(u, .{ .x = 28 + u.safe_left, .y = 24 + u.safe_top, .w = 96, .h = 36 }, "返回", true)) {
+            s.focus = null;
+            return .close;
+        }
         if (s.v.state == .signed_out) {
             s.signIn(u, o, t);
             return s.todo;
         }
         if (!s.v.lobby.ready) {
             u.label(u.w / 2, u.h / 2, 16, .center, dim, if (s.v.state == .lost) "连不上大厅，正在重试" else "正在进入大厅");
-            if (button(u, .{ .x = u.w / 2 - 60, .y = u.h / 2 + 30, .w = 120, .h = 34 }, "退出登录", true)) o.send("logout", .{});
+            if (button(u, .{ .x = u.w / 2 - 60, .y = u.h / 2 + 30, .w = 120, .h = 34 }, "退出登录", true)) {
+                s.focus = null;
+                o.send("logout", .{});
+            }
             return .none;
         }
         const pad = 20;
@@ -175,14 +197,12 @@ pub const Screen = struct {
         return s.todo;
     }
 
-    /// A room code from the clipboard: fill it in and go.
     pub fn pasteCode(s: *Screen, o: *online.Online, text: []const u8) bool {
         const code = codeIn(text) orelse return false;
         s.text[@intFromEnum(Field.join_code)] = .of(&code);
         o.send("joinRoom", .{ .code = .{ .v = &code }, .password = password(s.str(.join_password)) });
         return true;
     }
-    /// The six letters of a room code, when that is all the text holds.
     pub fn codeIn(text: []const u8) ?[6]u8 {
         const x = std.mem.trim(u8, text, " \t\r\n");
         if (x.len != 6) return null;
@@ -239,7 +259,10 @@ pub const Screen = struct {
             s.text[@intFromEnum(Field.room_name)] = .of(std.fmt.bufPrint(&buf, "{s}的房间", .{s.v.lobby.name.str()}) catch "");
             s.focus = .room_name;
         }
-        if (button(u, .{ .x = r.x + r.w - 158, .y = r.y + 18, .w = 130, .h = 40 }, "排位", free)) o.send("enqueue", .{});
+        if (button(u, .{ .x = r.x + r.w - 158, .y = r.y + 18, .w = 130, .h = 40 }, "排位", free)) {
+            s.focus = null;
+            o.send("enqueue", .{});
+        }
         const rows = 7;
         if (s.page * rows >= s.v.rooms_n) s.page = 0;
         const from = s.page * rows;
@@ -258,7 +281,10 @@ pub const Screen = struct {
                 if (m.locked) {
                     s.text[@intFromEnum(Field.join_code)] = .of(m.code.str());
                     s.focus = .join_password;
-                } else o.send("joinRoom", .{ .code = .{ .v = m.code.str() }, .password = null });
+                } else {
+                    s.focus = null;
+                    o.send("joinRoom", .{ .code = .{ .v = m.code.str() }, .password = null });
+                }
             }
         }
         if (s.v.rooms_n == 0) {
@@ -426,7 +452,10 @@ pub const Screen = struct {
         u.label(r.x + 20, r.y + 32, 17, .left, white, l.name.str());
         var rank_buf: [48]u8 = undefined;
         u.label(r.x + 20, r.y + 56, 13, .left, dim, rankText(&rank_buf, l.rank));
-        if (link(u, r.x + r.w - 20, r.y + 32, "退出")) o.send("logout", .{});
+        if (link(u, r.x + r.w - 20, r.y + 32, "退出")) {
+            s.focus = null;
+            o.send("logout", .{});
+        }
         const enter = s.input(u, .{ .x = r.x + 20, .y = r.y + 80, .w = 190, .h = 34 }, .friend, "好友的名字", t);
         const named = s.str(.friend).len > 1 and !s.v.busy;
         if ((button(u, .{ .x = r.x + 218, .y = r.y + 80, .w = 62, .h = 34 }, "加", named) or enter) and named) {
@@ -485,14 +514,19 @@ pub const Screen = struct {
 pub fn rankText(buf: []u8, r: api.Rank) []const u8 {
     if (r.placements_left > 0) return std.fmt.bufPrint(buf, "定级还差 {d} 局", .{r.placements_left}) catch "";
     const tier = switch (r.tier) {
-        .clay => "陶",
-        .biscuit => "坯",
-        .glaze => "釉",
-        .kiln => "窑",
-        .crackle => "裂",
-        .kintsugi => "金缮",
-        .moon => "月",
+        .iron => "黑铁",
+        .bronze => "黄铜",
+        .silver => "白银",
+        .gold => "黄金",
+        .platinum => "铂金",
+        .emerald => "翡翠",
+        .diamond => "钻石",
+        .master => "大师",
+        .grandmaster => "宗师",
+        .challenger => "王者",
     };
+    const apex = r.tier == .master or r.tier == .grandmaster or r.tier == .challenger;
+    if (apex) return std.fmt.bufPrint(buf, "{s} · {d} 分", .{ tier, r.points }) catch "";
     return std.fmt.bufPrint(buf, "{s} {d} · {d} 分", .{ tier, r.division, r.points }) catch "";
 }
 
@@ -510,4 +544,25 @@ test "fields: limits, case and whole characters" {
     s.typed(&.{ .paste = "磐石\n" });
     s.typed(&.{ .backspace = true });
     try std.testing.expectEqualStrings("磐", s.str(.friend));
+}
+
+test "lobby: stale focus clears across login, queue, and match transitions" {
+    var s: Screen = .{};
+    s.v = .{ .lobby = .{}, .state = .signed_out, .failure = null, .busy = false, .rooms = undefined, .rooms_n = 0 };
+    s.focus = .email;
+    s.sanitizeFocus();
+    try std.testing.expectEqual(@as(?Field, .email), s.focus);
+
+    s.v.state = .live;
+    s.v.lobby.ready = true;
+    s.sanitizeFocus();
+    try std.testing.expectEqual(@as(?Field, null), s.focus);
+
+    s.focus = .join_code;
+    s.v.lobby.queue_since = 1;
+    s.sanitizeFocus();
+    try std.testing.expectEqual(@as(?Field, null), s.focus);
+    s.focus = .friend;
+    s.sanitizeFocus();
+    try std.testing.expectEqual(@as(?Field, .friend), s.focus);
 }

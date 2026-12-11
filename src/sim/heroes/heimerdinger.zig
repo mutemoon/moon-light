@@ -1,4 +1,3 @@
-//! Heimerdinger (The Revered Inventor) — Turret engineer with 3-charge turrets, converging rockets, storm grenade, and UPGRADE!!! ultimates.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const data = c.data;
@@ -35,11 +34,11 @@ const r_window_dur: f32 = 6.0;
 const rw_wave_gap: f32 = 0.14;
 
 pub const def: data.HeroDef = .{
-    .name = "Heimerdinger",
-    .title = "The Revered Inventor",
-    .role = "Mage",
-    .lore = "A brilliant yordle inventor who controls zones with automated hextech turrets and rocket barrages.",
-    .passive = .{ "Hextech Affinity", "Gains 20% movement speed near allied towers or his own turrets." },
+    .name = "黑默丁格",
+    .title = "大发明家",
+    .role = "法师",
+    .lore = "一位杰出的约德尔人发明家，用自动化海克斯炮台和火箭弹幕掌控着区域。",
+    .passive = .{ "海克斯科技亲和", "在友方防御塔或自身炮台附近获得20%移速加成。" },
     .base = .{
         .hp = 558,
         .mp = 385,
@@ -63,11 +62,11 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.0136,
     },
     .projectile_speed = 1400,
-    .visual_base = .cord,
+    .visual_base = .camille,
     .abilities = .{
         .{
-            .name = "H-28G Evolution Turret",
-            .desc = "Deploys an automated turret (3 charges, max 3 turrets) firing bolts and piercing charge beams.",
+            .name = "Q",
+            .desc = "部署一座自动化炮台（3充能，最多3座），可发射光束与穿透电荷射线。",
             .kind = .special,
             .style = .summon_cast,
             .cd = 1.0,
@@ -81,8 +80,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.10,
         },
         .{
-            .name = "Hextech Micro-Rockets",
-            .desc = "Fires 5 converging rockets; targets hit by multiple rockets take reduced damage after the first.",
+            .name = "W",
+            .desc = "发射5枚收敛火箭；被多枚火箭命中的目标在首枚之后会受到递减伤害。",
             .kind = .special,
             .style = .bolt_magic,
             .cd = 11,
@@ -99,8 +98,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.10,
         },
         .{
-            .name = "CH-2 Electron Storm Grenade",
-            .desc = "Lobs a grenade that stuns enemies at the center for 1.5s, slows the outer ring by 35%, and charges turrets.",
+            .name = "E",
+            .desc = "投掷一颗手雷，眩晕中心敌人1.5秒，外圈减速35%，并为炮台充能。",
             .kind = .special,
             .style = .zone_magic,
             .cd = 11,
@@ -115,8 +114,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.10,
         },
         .{
-            .name = "UPGRADE!!!",
-            .desc = "Empowers the next basic ability within 6s: Apex Giant Turret, 4 Rocket Waves, or Triple-Bouncing Grenade.",
+            .name = "R",
+            .desc = "强化6秒内的下一个基础技能：巨型顶点炮台、4波火箭或三连弹跳手雷。",
             .kind = .special,
             .style = .ult_burst,
             .cd = 100,
@@ -490,14 +489,11 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const pos = c.posOf(g, e);
     const st = g.w.get(e, .stats).?.*;
 
-    // Clear per-tick E pending hit count after damageSystem has processed last tick's hits
     dyn.u[4] = 0;
 
-    // R UPGRADE window timer
     _ = dyn.recast.tick(c.dt);
     dyn.u[6] = if (dyn.recast.active()) 1 else 0;
 
-    // W first-hit tracking window
     if (dyn.f[5] > 0) {
         dyn.f[5] -= c.dt;
         if (dyn.f[5] <= 0) {
@@ -507,7 +503,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // RW remaining rocket waves
     if (dyn.u[1] > 0) {
         dyn.f[7] -= c.dt;
         if (dyn.f[7] <= 0) {
@@ -520,13 +515,11 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // E / RE grenade flight and bounce detonation
     if (dyn.u[2] > 0) {
         dyn.f[8] -= c.dt;
         if (dyn.f[8] <= 0) detonateGrenade(g, e, h, dyn);
     }
 
-    // Passive: Hextech Affinity (+20% MS near allied towers or own turrets)
     var near_turret = false;
     var q = g.w.query(&.{ .unit, .pos });
     while (q.next()) |r| {
@@ -543,7 +536,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         if (g.w.get(e, .buffs)) |b| b.add(.{ .kind = .ms, .value = passive_ms_bonus, .time = 0.20 });
     }
 
-    // Turret beam charging, laser-sight telegraph windup & firing
     const q_def = &data.hero(h.kind).abilities[0];
     for (0..4) |i| {
         const te = dyn.ent[i];
@@ -683,7 +675,6 @@ test "heimerdinger passive grants 20% MS near own turret and Q deploys 3-charge 
     const base_ms = g.w.get(p, .stats).?.ms;
     const hp0 = g.w.get(foe, .health).?.hp;
 
-    // Place a turret nearby -> grants +20% MS and enters 0.45s telegraph_laser before firing beam
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6500, .y = 7000 } } });
     c.runSim(g, 0.35);
     try c.std.testing.expectEqual(@as(u8, 1), c.summon.countOwned(g, p, turret_tag));
@@ -712,10 +703,8 @@ test "heimerdinger W rockets converge with diminished subsequent hits and E lobs
     g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6800, .y = 7000 } } });
     c.runSim(g, 0.75);
     const w_dmg = hp0 - g.w.get(foe, .health).?.hp;
-    // 1 full rocket (150) + 4 subsequent rockets (30 each = 120) before MR (~30-50) -> well over 140 post-mitigation
     try c.std.testing.expect(w_dmg > 140.0);
 
-    // E grenade emits telegraph_ring with inner stun radius and lobbed arc_h projectile, then stuns center
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6800, .y = 7000 } } });
     c.runSim(g, 0.35);
     var saw_e_telegraph = false;
@@ -745,7 +734,6 @@ test "heimerdinger R upgrades Q into Apex turret, W into 4 rocket waves, and E i
     g.teleport(foe, .{ .x = 6800, .y = 7000 });
     g.tick();
 
-    // R -> Q spawns Apex turret and clears R active aura gate u[6]
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 6400, .y = 7000 } } });
     c.runSim(g, 0.1);
     try c.std.testing.expectEqual(@as(u8, 1), g.w.get(p, .hero).?.kit.dyn.u[6]);
@@ -761,7 +749,6 @@ test "heimerdinger R upgrades Q into Apex turret, W into 4 rocket waves, and E i
     }
     try c.std.testing.expect(saw_apex_splash);
 
-    // Reset R CD & test R -> W 4 rocket waves
     g.w.get(p, .hero).?.cd[3] = 0;
     const hp0 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 6400, .y = 7000 } } });
@@ -770,7 +757,6 @@ test "heimerdinger R upgrades Q into Apex turret, W into 4 rocket waves, and E i
     c.runSim(g, 1.2);
     try c.std.testing.expect(hp0 - g.w.get(foe, .health).?.hp > 350.0);
 
-    // Reset R & E CDs, test R -> E triple-bounce telegraph_ring
     g.w.get(p, .hero).?.cd[3] = 0;
     g.w.get(p, .hero).?.cd[2] = 0;
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 6400, .y = 7000 } } });

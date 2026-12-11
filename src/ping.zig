@@ -1,4 +1,3 @@
-//! Team communication pings (world + minimap radial wheel, 3D ground beacons, minimap ripples, audio).
 const std = @import("std");
 const math = @import("math");
 const ui = @import("ui.zig");
@@ -92,7 +91,6 @@ pub const System = struct {
         };
     }
 
-    /// 3D world beacons (expanding ground rings + rising vertical marker).
     pub fn drawWorld(s: *const System, b: view.Builder) void {
         const toM = 1.0 / game.map.unit_per_m;
         for (s.list) |p| {
@@ -106,9 +104,7 @@ pub const System = struct {
         }
     }
 
-    /// Screen-space ping tags, minimap ripples, radial ping wheel, and ping chat toast.
     pub fn drawUi(s: *System, u: *Ui, cam: *const view.Camera, mini_rect: Rect, side: u8, sound: *sound_mod.Sound) void {
-        // 1. World-projected icon badges
         for (s.list) |p| {
             if (p.age >= 3.5) continue;
             if (cam.project(p.p, 1.4 + @sin(p.age * 7) * 0.18, u.w, u.h)) |sp| {
@@ -120,7 +116,6 @@ pub const System = struct {
                     u.shadowed(sp.x, sp.y, 15, .center, c, "{s}", .{badge(p.kind)});
                 }
             }
-            // 2. Minimap pulsing ripple
             const nx = p.p.x / game.map.width;
             const ny = p.p.y / game.map.height;
             const mx = mini_rect.x + (if (side == 0) nx else 1 - nx) * mini_rect.w;
@@ -131,7 +126,6 @@ pub const System = struct {
             u.round(.{ .x = mx - rad, .y = my - rad, .w = rad * 2, .h = rad * 2 }, rad, @splat(0), col, 1.8);
         }
 
-        // 3. Ping toast line above bottom HUD
         if (s.last_t > 0) {
             const a = std.math.clamp(s.last_t / 0.6, 0, 1);
             const tr: Rect = .{ .x = 14, .y = u.h - 148, .w = 200, .h = 26 };
@@ -139,7 +133,6 @@ pub const System = struct {
             u.label(tr.x + 12, tr.y + 13, 13, .left, ui.rgba(color(s.last_kind), a), s.last_msg[0..s.last_len]);
         }
 
-        // 4. Radial 4-way ping wheel
         if (!s.wheel_open) return;
         u.captured = true;
         const cx = std.math.clamp(s.wheel_mx, 86, u.w - 86);

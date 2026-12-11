@@ -85,12 +85,12 @@
     .skills = .{
         // Q: Deceive — origin magenta-cyan flash into billowing dark-indigo smoke & warm orange flame wisps; crimson-flame backstab slash
         .{
+            .shape = .self,
             .cast = .{},
             .release = .{},
             .area = .{
                 .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 1.10, .h = 1.55, .dur = 0.26, .tex = "deceive_poof", .mask = "jester_mask", .distort = true, .ink = true, .toon = true, .pal = .magenta, .pal2 = .ice, .k = 1.24, .a = 0.78 },
                 .{ .what = .shell, .at = 0.01, .shell_kind = .blade, .pt = .ground, .up = 0.85, .r = 1.00, .h = 0.40, .half = 1.50, .tilt = 1.15, .spin = 5.0, .dur = 0.26, .tex = "deceive_slash", .pal = .magenta, .pal2 = .ice, .k = 1.32, .a = 0.92, .toon = true },
-                .{ .what = .shock, .at = 0.01, .r = 1.40, .dur = 0.20, .pal = .magenta, .k = 1.15, .a = 0.48 },
                 .{ .what = .stamp, .at = 0.02, .dk = .disc, .r = 1.10, .dur = 0.85, .col = .d, .a = 0.52, .add = 0, .height = 0.05 },
                 .{ .what = .emit, .at = 0.03, .pk = .smoke, .radial = true, .count = 12, .jitter = 0.42, .speed = .{ 0.6, 1.8 }, .up_vel = 1.4, .life = .{ 0.58, 1.05 }, .s0 = 0.42, .s1 = 0.90, .add = 0, .k = 0.88, .a = 0.74, .tex = "jester_smoke", .col = .d, .col2 = .a, .ramp = .smoke },
                 .{ .what = .emit, .at = 0.04, .pk = .smoke, .radial = true, .count = 7, .jitter = 0.30, .speed = .{ 0.4, 1.2 }, .up_vel = 1.6, .life = .{ 0.28, 0.56 }, .s0 = 0.24, .s1 = 0.48, .add = 1, .tex = "jester_smoke", .pal = .flame, .pal2 = .ember, .k = 1.18, .a = 0.54, .ramp = .ember },
@@ -104,6 +104,7 @@
         },
         // W: Jack In The Box — toss sparkle, 3D jack_box with stealth fade, billowing black smoke + glowing cyan nightmare grin fear pop, purple rapid bolts
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.44, .dur = 0.22, .tex = "jester_sparks", .pal = .magenta, .pal2 = .ice, .k = 1.22, .a = 0.84, .toon = true },
             },
@@ -129,6 +130,7 @@
         },
         // E: Two-Shiv Poison — directional glowing magenta dagger & chest violet/magenta magic burst + gold sparks
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.50, .dur = 0.22, .tex = "jester_shiv", .pal = .magenta, .pal2 = .ice, .k = 1.24, .a = 0.88, .toon = true },
             },
@@ -143,6 +145,7 @@
         },
         // R: Hallucinate — 0.5s vanish vortex -> twin cyan/violet crescent emergence portals -> clone detonation white nightmare flash + radial daggers + 3 mini boxes & triangle tethers
         .{
+            .shape = .circle,
             .cast = .{},
             .release = .{},
             .area = .{

@@ -1,11 +1,3 @@
-//! Strict C-ABI Plugin Interface (`pipeline/plugin_abi.zig`) between the ReleaseFast Resident Host (`studio-runner.exe`)
-//! and Ultra-Fast Single-Part Hot-Reload DLLs (`part_<name>.dll`, compiled in Debug in ~1s with zero Vulkan/UI/c.h!).
-//!
-//! Guarantees 100% identical binary layout across Debug DLL <-> ReleaseFast EXE:
-//!   - Every struct crossing the DLL boundary is `extern struct` (pure C layout, zero Zig struct reordering!).
-//!   - Every BVH query and temporary layer BVH build runs inside the ReleaseFast Host via `HostBvhApi` function pointers!
-//!   - `OsteoAnchors` is packed/unpacked automatically via comptime field reflection into flat `[ANCHOR_FLOAT_COUNT]f32`!
-//!   - All returned geometry/strands are written via `HostEmitApi` callbacks so the Host owns 100% of allocations!
 const std = @import("std");
 const math = @import("ui_kit").math;
 const spec = @import("../core/spec.zig");
@@ -146,7 +138,6 @@ pub const AbiParams = extern struct {
     snap_to_bone: u8,
     snap_to_muscle: u8,
     _pad: [2]u8 = .{ 0, 0 },
-    // Global (7)
     sex: f32,
     stylize_anime: f32,
     height_scale: f32,
@@ -154,7 +145,6 @@ pub const AbiParams = extern struct {
     leg_ratio: f32,
     arm_ratio: f32,
     arm_a_pose_deg: f32,
-    // Bone (12)
     robustness: f32,
     shoulder_width: f32,
     ribcage_width: f32,
@@ -168,7 +158,6 @@ pub const AbiParams = extern struct {
     neck_length: f32,
     neck_incline_deg: f32,
     joint_flare: f32,
-    // Muscle (12)
     mass: f32,
     belly_bulge: f32,
     belly_width: f32,
@@ -181,7 +170,6 @@ pub const AbiParams = extern struct {
     region_torso: f32,
     region_arm: f32,
     region_leg: f32,
-    // Fat (9)
     body_fat_pct: f32,
     gynoid_bias: f32,
     surface_offset_mm: f32,
@@ -191,7 +179,6 @@ pub const AbiParams = extern struct {
     abdominal: f32,
     gluteal: f32,
     limb: f32,
-    // Skin (3)
     tightness: f32,
     laxity: f32,
     bend_stiffness: f32,
@@ -326,10 +313,8 @@ pub const AbiPartRequest = extern struct {
     part_kind: u8,
     _pad: [3]u8 = .{ 0, 0, 0 },
     params: AbiParams,
-    /// Optional flat packed `OsteoAnchors` floats from Host L1 snapshot (len == 0 if none)
     anchors_ptr: ?[*]const f32 = null,
     anchors_len: usize = 0,
-    /// Posed skin matrices from Host (flat 20 * 16 floats) + y_shift so plugin matches Host pose 1:1!
     has_pose_mats: u8 = 0,
     _pad2: [3]u8 = .{ 0, 0, 0 },
     pose_y_shift: f32 = 0.0,
@@ -358,8 +343,6 @@ pub const AbiPartResult = extern struct {
 
 pub const BuildPartFn = *const fn (*const AbiPartRequest, *AbiPartResult) callconv(.c) i32;
 
-/// Comptime recursive float counter & flat serializer for ANY struct containing only `Vec3` and arrays of `Vec3`
-/// (e.g. `OsteoAnchors`). Zero manual field lists and 100% immune to Debug vs ReleaseFast layout differences!
 pub fn countVec3Floats(comptime T: type) usize {
     if (T == Vec3) return 3;
     return switch (@typeInfo(T)) {

@@ -1,6 +1,3 @@
-//! 30 bone-local modular hairstyles & headgears around `Bone.head` pivot (0,0,0).
-//! Open-face spherical skull shell + curved bangs keeps every modular hero's face & eyes visible.
-//! Single `pal_slot` per lofted piece prevents cross-ring vertex-slot interpolation bands.
 const std = @import("std");
 const math = @import("ui_kit").math;
 const ansur = @import("../core/ansur2.zig");
@@ -92,7 +89,6 @@ fn refHeadMetrics() HeadMetrics {
 
 const bone: hs.GameBone = .hips;
 
-/// Open-face spherical hair shell (`hair_guofeng` proportions) leaving eyes, nose & mouth cleanly exposed.
 fn addSkullCap(out: *BakeMesh, m: HeadMetrics, st_root: mu.PartStyle, st_tip: mu.PartStyle, with_bangs: bool) !void {
     const N_PHI: usize = 5;
     const N_THETA: usize = 14;
@@ -123,7 +119,6 @@ fn addSkullCap(out: *BakeMesh, m: HeadMetrics, st_root: mu.PartStyle, st_tip: mu
     }
 
     if (!with_bangs) return;
-    // Curved forehead bangs (clear of eyes) + temple cheek locks
     for (0..5) |bi| {
         const f = @as(f32, @floatFromInt(bi)) / 4.0 * 2.0 - 1.0;
         const yaw = f * 0.68 + (if (bi % 2 == 0) @as(f32, 0.05) else -0.04);
@@ -164,7 +159,6 @@ fn addBackLocks(out: *BakeMesh, m: HeadMetrics, st_root: mu.PartStyle, st_tip: m
     }
 }
 
-/// Sculpted domed helmet (single `st_m` slot on main dome + separate brow crest & visor).
 fn addFullHelm(out: *BakeMesh, m: HeadMetrics, st_m: mu.PartStyle, st_t: mu.PartStyle, st_g: mu.PartStyle, segs: usize, visor_slit: bool) !void {
     const rings = [_]mu.RingSpec{
         .{ .center = Vec3.init(m.c.x, m.c.y - m.ry * 0.86, 0), .rx = m.rx + 0.024, .rz = m.rz + 0.022, .st = st_m, .b0 = bone },
@@ -173,7 +167,6 @@ fn addFullHelm(out: *BakeMesh, m: HeadMetrics, st_m: mu.PartStyle, st_t: mu.Part
         .{ .center = Vec3.init(m.c.x, m.crown_y + 0.014, 0), .rx = 0.024, .rz = 0.024, .st = st_m, .b0 = bone },
     };
     try mu.addLoftedTube(out, &rings, segs, true, true);
-    // Separate brow band (single `st_t` slot)
     const brow = [_]mu.RingSpec{
         .{ .center = Vec3.init(m.c.x, m.c.y + m.ry * 0.42, 0), .rx = m.rx + 0.030, .rz = m.rz + 0.028, .st = st_t, .b0 = bone },
         .{ .center = Vec3.init(m.c.x, m.c.y + m.ry * 0.56, 0), .rx = m.rx + 0.026, .rz = m.rz + 0.024, .st = st_t, .b0 = bone },
@@ -384,7 +377,6 @@ fn buildHair(out: *BakeMesh, kind: HairAsset, lod_level: u8) !void {
             try mu.addOrientedPrism(out, Vec3.init(m.c.x - m.rx, m.c.y, 0), Vec3.init(m.c.x - m.rx - 0.22, m.c.y - 0.14, 0.05), Vec3.init(0, 1, 0), .{ 0.020, 0.032 }, .{ 0.008, 0.012 }, 4, acc, bone);
         },
         .hair_hood_cowl => {
-            // Open-face draped hood leaving face & eyes visible + pointed rear hood tail
             try addSkullCap(out, m, h0, h1, true);
             const N_PHI: usize = 5;
             const N_THETA: usize = 12;

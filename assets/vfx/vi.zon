@@ -105,14 +105,14 @@
     .skills = .{
         // Q: Vault Breaker — cyan hextech gauntlet charge -> radial cyan-white sunburst & piston dash
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.52, .dur = 0.16, .pal = .ice, .k = 1.25, .a = 0.86 },
                 .{ .what = .halo, .pt = .grip, .r = 0.85, .dur = 0.22, .pal = .ice, .k = 1.18 },
             },
             .release = .{},
             .area = .{
-                .{ .what = .sprite, .pt = .ground, .up = 1.0, .r = 1.85, .dur = 0.22, .tex = "vault_burst", .pal = .moon, .pal2 = .ice, .k = 1.50, .a = 0.95, .ramp = .strike },
-                .{ .what = .shock, .at = 0.01, .r = 1.65, .dur = 0.18, .pal = .ice, .k = 1.15, .a = 0.55, .shake = 0.20 },
+                .{ .what = .sprite, .pt = .ground, .up = 1.0, .r = 1.85, .dur = 0.22, .tex = "vault_burst", .pal = .moon, .pal2 = .ice, .k = 1.50, .a = 0.95, .ramp = .strike, .shake = 0.20 },
                 .{ .what = .shell, .shell_kind = .beam, .pt = .chest, .r = 0.72, .h = 2.1, .dur = 0.24, .tex = "vault_piston", .mask = "steam_mask", .distort = true, .toon = true, .pal = .ice, .pal2 = .moon, .k = 1.35, .a = 0.88, .ramp = .strike },
                 .{ .what = .emit, .at = 0.02, .pk = .spark, .radial = true, .count = 14, .speed = .{ 4.0, 8.0 }, .s0 = 0.22, .s1 = 0.06, .tex = "hex_sparks", .pal = .ice, .pal2 = .moon, .k = 1.35, .a = 0.90 },
                 .{ .what = .light, .pt = .ground, .up = 1.0, .r = 5.5, .dur = 0.26, .pal = .ice, .k = 1.28 },
@@ -125,6 +125,7 @@
         },
         // W: Denting Blows — 3-hit dark metallic shield shatter + bold crimson-magenta X slash
         .{
+            .shape = .self,
             .cast = .{},
             .release = .{},
             .area = .{
@@ -132,7 +133,6 @@
                 .{ .what = .sprite, .pt = .ground, .up = 1.12, .r = 1.15, .dur = 0.42, .tex = "denting_shield", .toon = true, .add = 0, .pal = .steel, .pal2 = .shadow, .k = 0.75, .a = 0.92, .ramp = .strike },
                 .{ .what = .sprite, .at = 0.02, .pt = .ground, .up = 1.24, .r = 1.65, .dur = 0.36, .tex = "denting_x", .toon = true, .pal = .rose, .pal2 = .blood, .k = 1.65, .a = 1.0, .ramp = .strike, .shake = 0.22 },
                 .{ .what = .shards, .at = 0.02, .r = 1.05, .count = 10, .speed = .{ 3.5, 7.2 }, .s0 = 0.22, .pal = .steel },
-                .{ .what = .shock, .at = 0.02, .r = 1.35, .dur = 0.20, .pal = .blood, .k = 1.05, .a = 0.55 },
                 .{ .what = .emit, .at = 0.03, .pk = .spark, .radial = true, .count = 16, .speed = .{ 3.0, 6.8 }, .s0 = 0.20, .s1 = 0.06, .tex = "hex_sparks", .pal = .rose, .pal2 = .blood, .k = 1.40, .a = 0.90 },
                 .{ .what = .emit, .at = 0.04, .pk = .smoke, .radial = true, .count = 6, .speed = .{ 1.4, 3.0 }, .s0 = 0.30, .s1 = 0.56, .add = 0, .tex = "impact_dust", .pal = .blood, .pal2 = .shadow, .k = 0.85, .a = 0.58, .ramp = .smoke },
             },
@@ -143,6 +143,7 @@
         },
         // E: Relentless Force — backward piston jet exhaust + soft shock rings + true forward sonic blast cone
         .{
+            .shape = .cone,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.52, .dur = 0.16, .pal = .gold, .k = 1.30, .a = 0.86 },
             },
@@ -153,8 +154,6 @@
                 .{ .what = .bolt, .pt = .ground, .up = 1.16, .fwd = -1.15, .rot_rel = 3.38, .r = 1.45, .h = 0.62, .speed = .{ 6.5, 9.5 }, .dur = 0.20, .tex = "vault_piston", .pal = .orange_fire, .pal2 = .flame, .k = 1.40, .a = 0.88 },
                 .{ .what = .flecks, .pt = .ground, .up = 1.18, .fwd = -1.15, .rot_rel = 3.14159, .count = 12, .speed = .{ 4.5, 8.5 }, .pal = .orange_fire, .k = 1.35 },
                 .{ .what = .emit, .pt = .ground, .up = 1.18, .fwd = -1.15, .rot_rel = 3.14159, .pk = .smoke, .count = 6, .speed = .{ 2.2, 4.8 }, .s0 = 0.26, .s1 = 0.50, .add = 0, .tex = "impact_dust", .pal = .shadow, .pal2 = .sand, .k = 0.85, .a = 0.62, .ramp = .smoke },
-                .{ .what = .stamp, .dk = .ring, .r = 1.15, .half = 0.16, .dur = 0.24, .pal = .flame, .pal2 = .orange_fire, .k = 1.30, .a = 0.68, .grow = 0.65, .ramp = .strike },
-                .{ .what = .stamp, .at = 0.02, .dk = .ring, .r = 1.45, .half = 0.14, .dur = 0.26, .pal = .orange_fire, .pal2 = .gold, .k = 1.25, .a = 0.60, .grow = 0.65, .ramp = .strike },
                 .{ .what = .stamp, .dk = .cone, .r = 2.75, .half = 0.58, .dur = 0.24, .pal = .moon, .pal2 = .gold, .k = 1.45, .a = 0.84, .height = 0.10, .ramp = .strike, .shake = 0.24 },
                 .{ .what = .stamp, .r = 2.95, .dur = 0.30, .tex = "relentless_cone", .toon = true, .pal = .gold, .pal2 = .orange_fire, .k = 1.45, .a = 0.94, .height = 0.11, .grow = 0.35, .ramp = .strike },
                 .{ .what = .stamp, .at = 0.02, .r = 3.35, .dur = 0.34, .tex = "relentless_cone", .toon = true, .pal = .ice, .pal2 = .amethyst, .k = 1.20, .a = 0.72, .height = 0.09, .grow = 0.45, .ramp = .strike },
@@ -170,21 +169,20 @@
         },
         // R: Cease and Desist — crisp red-orange target lock tether + wind-streaked flight -> dark-corona white-gold slam crater
         .{
+            .shape = .single,
             .tether = .{ .tex = "cease_tether", .mask = "steam_mask", .pal = .blood, .pal2 = .flame, .pal3 = .ember, .k = 1.35, .core_k = 0.95, .r = 0.075, .src_pt = .grip, .dst_y = 1.05, .endpoint_rings = false, .toon = true, .distort = true, .emit_tex = "hex_sparks" },
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.65, .dur = 0.14, .pal = .orange_fire, .k = 1.30, .a = 0.86 },
                 .{ .what = .emit, .pt = .grip, .pk = .spark, .radial = true, .count = 8, .speed = .{ 2.0, 4.2 }, .s0 = 0.14, .s1 = 0.04, .tex = "hex_sparks", .pal = .orange_fire, .pal2 = .flame, .k = 1.25, .a = 0.84 },
             },
             .release = .{
-                .{ .what = .shock, .r = 1.15, .dur = 0.16, .pal = .moon, .k = 1.10, .a = 0.48 },
                 .{ .what = .emit, .pt = .chest, .pk = .spark, .radial = true, .count = 12, .speed = .{ 3.0, 6.5 }, .s0 = 0.16, .s1 = 0.05, .tex = "hex_sparks", .pal = .moon, .pal2 = .ice, .k = 1.30, .a = 0.86 },
             },
             .area = .{
-                .{ .what = .stamp, .dk = .scorch, .r = 2.85, .dur = 0.72, .col = .d, .a = 0.78, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .dk = .scorch, .r = 2.85, .dur = 0.72, .col = .d, .a = 0.78, .add = 0, .height = 0.05, .shake = 0.50 },
                 .{ .what = .stamp, .r = 2.75, .dur = 0.34, .tex = "cease_corona", .col = .d, .k = 0.85, .a = 0.95, .add = 0, .height = 0.07, .grow = 0.25 },
                 .{ .what = .stamp, .r = 2.05, .dur = 0.24, .tex = "vault_burst", .pal = .moon, .pal2 = .gold, .k = 1.60, .a = 0.98, .height = 0.11, .ramp = .strike },
                 .{ .what = .flash, .pt = .ground, .up = 0.85, .r = 2.2, .dur = 0.16, .pal = .moon, .k = 1.50, .a = 0.95 },
-                .{ .what = .shock, .at = 0.02, .r = 2.85, .dur = 0.24, .pal = .gold, .k = 1.05, .a = 0.50, .shake = 0.50 },
                 .{ .what = .stamp, .at = 0.02, .r = 2.45, .dur = 1.05, .tex = "cease_crater", .toon = true, .pal = .flame, .pal2 = .orange_fire, .k = 1.32, .a = 0.90, .height = 0.10, .ramp = .mark },
                 .{ .what = .fissure, .at = 0.03, .r = 3.0, .h = 1.4, .dur = 1.0, .pal = .flame, .k = 1.28, .a = 0.88 },
                 .{ .what = .seam, .at = 0.03, .r = 2.2, .dur = 1.05, .pal = .orange_fire, .k = 1.25 },

@@ -1,6 +1,3 @@
-//! Release tool.
-//!   release keygen KEYFILE                          new signing key; prints the public half for deploy/release.pub
-//!   release pack ROOT PLATFORM BUILD KEYFILE OUT    OUT/f/<sha256>.gz for every file of ROOT, and the signed list
 const std = @import("std");
 const builtin = @import("builtin");
 const update = @import("update.zig");
@@ -18,7 +15,6 @@ pub fn main(init: std.process.Init) !void {
         var seed: [32]u8 = undefined;
         try io.randomSecure(&seed);
         const hex = std.fmt.bytesToHex(seed, .lower);
-        // Never overwrites: losing the old key would strand every installed game.
         const perms: std.Io.File.Permissions = if (builtin.os.tag == .windows) .default_file else .fromMode(0o600);
         var file = try Dir.cwd().createFile(io, path, .{ .exclusive = true, .permissions = perms });
         defer file.close(io);

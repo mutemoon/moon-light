@@ -85,16 +85,15 @@
     .skills = .{
         // Q: Twilight Assault — Spirit Blade anchor & subtle tether, recall flight comet, arrival burst, & empowered cleave
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.30, .dur = 0.12, .tex = "spirit_motes", .col = .b, .col2 = .c, .pal = .sakura, .pal2 = .moon, .k = 1.10, .a = 0.72, .toon = true },
-                .{ .what = .shock, .r = 1.15, .dur = 0.22, .col = .b, .pal = .sakura, .k = 1.05, .a = 0.52 },
             },
             .release = .{
                 .{ .what = .shell, .when_variant = 2, .shell_kind = .blade, .pt = .chest, .r = 1.92, .h = 0.56, .half = 1.48, .tilt = 0.28, .dur = 0.26, .tex = "spirit_blade", .col = .a, .col2 = .b, .pal = .ice, .pal2 = .sakura, .k = 1.32, .a = 0.94, .ink = false, .toon = true, .ramp = .strike },
                 .{ .what = .emit, .when_variant = 2, .at = 0.02, .pk = .sliver, .count = 8, .fwd = 1.1, .speed = .{ 2.8, 5.4 }, .jitter = 0.32, .s0 = 0.14, .s1 = 0.04, .tex = "spirit_motes", .col = .b, .col2 = .c, .pal = .ice, .pal2 = .moon, .k = 1.15, .a = 0.80 },
             },
             .area = .{
-                .{ .what = .shock, .r = 1.45, .dur = 0.26, .col = .b, .pal = .sakura, .k = 1.15, .a = 0.78 },
                 .{ .what = .flash, .pt = .chest, .r = 1.10, .dur = 0.16, .col = .b, .pal = .magenta, .k = 1.15 },
                 .{ .what = .emit, .pk = .star, .radial = true, .count = 10, .speed = .{ 2.4, 4.8 }, .s0 = 0.15, .s1 = 0.04, .col = .b, .col2 = .c, .pal = .sakura, .pal2 = .moon, .k = 1.18, .a = 0.84 },
             },
@@ -107,6 +106,7 @@
         },
         // W: Spirit's Refuge — fast expanding translucent dome + clean 1.75s cyan ground ring with orbiting light arcs
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.30, .dur = 0.12, .tex = "spirit_motes", .col = .a, .col2 = .c, .pal = .ice, .pal2 = .moon, .k = 1.05, .a = 0.70, .toon = true },
             },
@@ -121,9 +121,9 @@
         },
         // E: Shadow Dash — shadow afterimage, dash wake, & taunt impact burst
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .afterimage, .after_count = 1, .dur = 0.36, .col = .b, .pal = .sakura, .dark_tint = true, .k = 1.08, .a = 0.85 },
-                .{ .what = .shock, .r = 1.25, .dur = 0.26, .col = .b, .pal = .sakura, .k = 1.10, .a = 0.68 },
             },
             .release = .{
                 .{ .what = .emit, .at = 0.02, .pk = .spark, .count = 10, .fwd = 0.6, .speed = .{ 2.4, 5.2 }, .jitter = 0.32, .s0 = 0.14, .s1 = 0.04, .col = .b, .col2 = .c, .pal = .sakura, .pal2 = .magenta, .k = 1.12, .a = 0.82 },
@@ -131,24 +131,21 @@
             },
             .on_hit = .{
                 .{ .what = .sprite, .pt = .chest, .r = 0.68, .dur = 0.18, .tex = "kinkou_star", .col = .b, .col2 = .c, .pal = .gold, .pal2 = .sakura, .k = 1.12, .a = 0.88, .toon = true },
-                .{ .what = .shock, .r = 1.05, .dur = 0.24, .col = .b, .pal = .magenta, .k = 1.10, .a = 0.72 },
                 .{ .what = .emit, .pt = .chest, .pk = .spark, .count = 8, .speed = .{ 2.4, 4.8 }, .s0 = 0.13, .s1 = 0.04, .col = .b, .col2 = .c, .pal = .gold, .pal2 = .flame, .k = 1.15, .a = 0.84 },
             },
         },
         // R: Stand United — 3.0s two-stage channel + ally shield burst (variant 1) + teleport arrival pillar/rings (variant 2)
         .{
+            .shape = .single,
             .cast = .{
-                .{ .what = .shock, .r = 1.65, .dur = 0.30, .col = .b, .pal = .magenta, .k = 1.12, .a = 0.75 },
             },
             .release = .{},
             .area = .{
-                .{ .what = .shock, .when_variant = 1, .r = 1.85, .dur = 0.34, .col = .b, .pal = .magenta, .k = 1.18, .a = 0.82 },
                 .{ .what = .stamp, .when_variant = 1, .r = 1.45, .dur = 0.45, .tex = "stand_united_seal", .col = .b, .col2 = .c, .pal = .magenta, .pal2 = .moon, .k = 1.15, .a = 0.78, .toon = true, .ramp = .mark },
                 .{ .what = .emit, .when_variant = 1, .pt = .chest, .pk = .star, .radial = true, .count = 18, .ring_r = 0.78, .speed = .{ 1.4, 3.2 }, .up_vel = 2.2, .s0 = 0.16, .s1 = 0.04, .col = .b, .col2 = .c, .pal = .magenta, .pal2 = .moon, .k = 1.24, .a = 0.90 },
-                .{ .what = .stamp, .when_variant = 2, .r = 1.85, .dur = 0.68, .tex = "stand_united_seal", .col = .b, .col2 = .c, .pal = .magenta, .pal2 = .moon, .k = 1.18, .a = 0.85, .toon = true, .ramp = .mark },
+                .{ .what = .stamp, .when_variant = 2, .r = 1.85, .dur = 0.68, .tex = "stand_united_seal", .col = .b, .col2 = .c, .pal = .magenta, .pal2 = .moon, .k = 1.18, .a = 0.85, .toon = true, .ramp = .mark, .shake = 0.24 },
                 .{ .what = .shell, .when_variant = 2, .shell_kind = .pillar, .r = 1.05, .h = 6.8, .dur = 0.55, .tex = "stand_united_ring", .mask = "twilight_mist", .distort = true, .col = .b, .col2 = .c, .pal = .magenta, .pal2 = .moon, .k = 1.24, .a = 0.74, .ink = false, .toon = false },
                 .{ .what = .shell, .when_variant = 2, .shell_kind = .pillar, .r = 0.46, .h = 7.2, .dur = 0.42, .tex = "stand_united_ring", .col = .c, .col2 = .b, .pal = .moon, .pal2 = .magenta, .k = 1.38, .a = 0.65, .ink = false, .toon = false },
-                .{ .what = .shock, .when_variant = 2, .at = 0.02, .r = 2.6, .dur = 0.38, .col = .b, .pal = .magenta, .k = 1.18, .a = 0.80, .shake = 0.24 },
                 .{ .what = .emit, .when_variant = 2, .at = 0.02, .pk = .star, .radial = true, .count = 16, .ring_r = 0.95, .speed = .{ 2.0, 4.6 }, .up_vel = 2.4, .s0 = 0.16, .s1 = 0.05, .col = .b, .col2 = .c, .pal = .magenta, .pal2 = .moon, .k = 1.24, .a = 0.88 },
                 .{ .what = .emit, .when_variant = 2, .at = 0.04, .pk = .smoke, .radial = true, .count = 8, .ring_r = 0.55, .speed = .{ 0.8, 1.8 }, .up_vel = 0.8, .s0 = 0.38, .s1 = 0.62, .add = 0, .col = .d, .col2 = .b, .pal = .shadow, .pal2 = .sakura, .k = 0.85, .a = 0.68 },
                 .{ .what = .light, .when_variant = 2, .pt = .ground, .up = 1.6, .r = 6.5, .dur = 0.50, .col = .b, .pal = .magenta, .k = 1.20 },

@@ -1,4 +1,3 @@
-//! Obsidian Tactical Client UI shell: Home command deck, 160-Hero Library, Top Nav, and 3D stage dispatch.
 const std = @import("std");
 const game = @import("sim/game.zig");
 const view = @import("view.zig");
@@ -54,7 +53,6 @@ pub const State = struct {
         };
     }
 
-    /// Renders either the live Moon Canyon vista (Home/Lobby/Replays) or interactive 3D hero stage (Draft/Heroes).
     pub fn renderBackdrop(
         st: *const State,
         g: *game.Game,
@@ -112,8 +110,11 @@ pub const State = struct {
         if (u.hover(.{ .x = 0, .y = bar_y, .w = u.w, .h = bar_h })) u.captured = true;
 
         const brand_r: Rect = .{ .x = 20 + u.safe_left, .y = bar_y, .w = 72, .h = bar_h };
-        u.label(brand_r.x + 36, bar_y + 24, 20, .center, acc, "月境");
-        if (u.button(brand_r)) st.page = .home;
+        u.label(brand_r.x + 36, bar_y + 24, 20, .center, acc, "月光");
+        if (u.button(brand_r)) {
+            if (st.activePicker()) |pk| pk.focused = false;
+            st.page = .home;
+        }
         u.hairline(.{ .x = brand_r.x + 80, .y = bar_y + 12, .w = 1, .h = 24 }, rim);
 
         var act: Action = .none;
@@ -132,6 +133,7 @@ pub const State = struct {
             const en = tb.p != .lobby or lobby_online;
             u.label(tx + 37, bar_y + 24, 14, .center, if (!en) ui.rgba(style.ui.dim, 0.45) else if (active or hov) white else dim, tb.txt);
             if (u.button(tr)) {
+                if (st.activePicker()) |pk| pk.focused = false;
                 st.page = tb.p;
                 if (tb.p == .replays) act = .open_replays;
             }
@@ -201,22 +203,19 @@ pub const State = struct {
         const rim = ui.rgba(style.ui.obs_rim, 0.9);
         const good = ui.rgba(style.ui.good, 1);
 
-        // Soft directional gradient scrims: Canyon stays crisp center-left, tactical rail grounds right.
         u.scrim(.{ .x = 0, .y = 0, .w = u.w * 0.45, .h = u.h }, 0, ui.rgba(style.ui.obs_bg, 0.48));
         u.scrim(.{ .x = u.w * 0.56, .y = 0, .w = u.w * 0.44, .h = u.h }, 1, ui.rgba(style.ui.obs_bg, 0.84));
         u.scrim(.{ .x = 0, .y = u.h - 220, .w = u.w, .h = 220 }, 2, ui.rgba(style.ui.obs_bg, 0.72));
 
-        // Bottom-left visual anchor: title + hero count chip ONLY (zero verbose subtitles).
         const bx = 42 + u.safe_left;
         const by = u.h - 118 - u.safe_bottom;
-        u.shadowed(bx, by, 54, .left, white, "月 境", .{});
+        u.shadowed(bx, by, 54, .left, white, "月 光", .{});
         u.hairline(.{ .x = bx + 2, .y = by + 34, .w = 48, .h = 2 }, acc);
         const chip_r: Rect = .{ .x = bx, .y = by + 48, .w = 104, .h = 30 };
         u.slate(chip_r, 5, ui.rgba(style.ui.obs_bg, 0.86), rim, if (u.hover(chip_r)) 0.85 else 0.1);
         u.print(chip_r.x + 52, chip_r.y + 15, 12, .center, acc, "{d} 英雄", .{data.hero_count});
         if (u.button(chip_r)) st.page = .heroes;
 
-        // Right command stack: dominant Play CTA + clean 2x2 action grid.
         const rw: f32 = 324;
         const rx = u.w - 36 - u.safe_right - rw;
         const ry: f32 = 160 + u.safe_top;
@@ -271,7 +270,6 @@ pub const State = struct {
             };
         }
 
-        // Collapsible LAN drawer anchored directly below the 2x2 tiles.
         var bottom_y = tiles_y + 2 * tile_h + tgap + 14;
         if (st.lan_open) {
             const bw = (rw - 10) * 0.5;
@@ -323,7 +321,7 @@ pub const State = struct {
             st.hero_picker.page = if (scroll < 0) (st.hero_picker.page + 1) % pages else (if (st.hero_picker.page > 0) st.hero_picker.page - 1 else pages - 1);
         }
 
-        draft_mod.drawFilterBar(&st.hero_picker, u, .{ .x = left_x + 10, .y = top + 10, .w = panel_w - 20, .h = 28 }, pages);
+        const filter_h = draft_mod.drawFilterBar(&st.hero_picker, u, .{ .x = left_x + 10, .y = top + 10, .w = panel_w - 20, .h = 28 }, pages);
 
         if (list.len == 0) {
             u.label(left_x + panel_w * 0.5, top + panel_h * 0.5, 13, .center, dim, "无匹配");
@@ -331,10 +329,10 @@ pub const State = struct {
             const start = st.hero_picker.page * per_page;
             const end = @min(start + per_page, list.len);
             const gx0 = left_x + 10;
-            const gy0 = top + 46;
+            const gy0 = top + 18 + filter_h;
             const gap: f32 = 6;
             const cw = (panel_w - 20 - gap * @as(f32, @floatFromInt(cols - 1))) / @as(f32, @floatFromInt(cols));
-            const ch = (panel_h - 56 - gap * @as(f32, @floatFromInt(rows_n - 1))) / @as(f32, @floatFromInt(rows_n));
+            const ch = (panel_h - 28 - filter_h - gap * @as(f32, @floatFromInt(rows_n - 1))) / @as(f32, @floatFromInt(rows_n));
             for (list[start..end], 0..) |k, idx| {
                 const c = idx % cols;
                 const r_i = idx / cols;
@@ -365,7 +363,6 @@ pub const State = struct {
             }
         }
 
-        // Right 3D Hero Stage (drag to rotate 360) + Compact Bottom Showcase Bar.
         const sx = left_x + panel_w + 18;
         const sw = u.w - 20 - u.safe_right - sx;
         const bar_h: f32 = 122;
@@ -396,6 +393,7 @@ pub const State = struct {
         var act: Action = .none;
         const draft_r: Rect = .{ .x = bar_r.x + sw - 128, .y = bar_r.y + 14, .w = 112, .h = 34 };
         if (u.cta(draft_r, 6, "选入备战", true)) {
+            st.hero_picker.focused = false;
             st.draft.active_team = 0;
             st.draft.active_slot = 0;
             st.draft.ally[0] = st.hero_view;
@@ -404,9 +402,11 @@ pub const State = struct {
         const train_r: Rect = .{ .x = draft_r.x - 94, .y = bar_r.y + 14, .w = 84, .h = 34 };
         u.slate(train_r, 5, ui.rgba(style.ui.obs_hi, 0.9), rim, if (u.hover(train_r)) 0.85 else 0.0);
         u.label(train_r.x + 42, train_r.y + 17, 13, .center, white, "试玩");
-        if (u.button(train_r)) act = .{ .start_training = st.hero_view };
+        if (u.button(train_r)) {
+            st.hero_picker.focused = false;
+            act = .{ .start_training = st.hero_view };
+        }
 
-        // Clickable Passive + Q/W/E/R skill icons (click triggers live 3D animation, hover reveals tooltip).
         const passive_r: Rect = .{ .x = bar_r.x + 20, .y = bar_r.y + 58, .w = 46, .h = 46 };
         const p_hov = u.hover(passive_r);
         u.slate(passive_r, 5, ui.rgba(style.ui.obs_hi, 0.9), if (p_hov) acc else rim, if (p_hov) 0.9 else 0.0);
@@ -427,7 +427,6 @@ pub const State = struct {
             }
         }
 
-        // Minimal base stat numbers on right side of bar (compact readout, zero bloat).
         u.print(bar_r.x + sw - 18, bar_r.y + 72, 12, .right, dim, "生命 {d:.0}  攻击 {d:.0}  移速 {d:.0}", .{ hd.base.hp, hd.base.ad, hd.base.ms });
 
         if (p_hov) {

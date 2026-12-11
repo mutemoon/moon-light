@@ -1,5 +1,3 @@
-//! Many cheap clients over real UDP against a running moba-gamed started with `--rooms N`. They keep the protocol
-//! honest (handshake, sealing, acknowledgements, orders) but do not decode snapshots.
 const std = @import("std");
 const bits = @import("bits.zig");
 const codec = @import("codec.zig");

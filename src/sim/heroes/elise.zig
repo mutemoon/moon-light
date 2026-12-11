@@ -1,4 +1,3 @@
-//! Elise, the Spider Queen — dual-form Human (ranged) / Spider (melee + spiderling swarm) assassin-fighter.
 const c = @import("common.zig");
 const std = c.std;
 const data = c.data;
@@ -35,7 +34,7 @@ const spiderling_tag: u8 = 1;
 const spiderling_ttl: f32 = 60.0;
 
 pub const def: data.HeroDef = .{
-    .name = "Elise",
+    .name = "伊莉丝",
     .title = "蜘蛛女皇",
     .role = "刺客",
     .lore = "人类与蜘蛛双形态猎手，人类形态积累幼虫控制目标，化作蜘蛛率领群蛛收割。",
@@ -66,7 +65,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.0175,
     },
     .projectile_speed = 1600,
-    .visual_base = .plume,
+    .visual_base = .irelia,
     .resource = .mana,
     .skill_order = .{ 0, 1, 2 },
     .build = &.{
@@ -78,7 +77,6 @@ pub const def: data.HeroDef = .{
         .void_staff,
         .riftmaker,
     },
-    // Form 0: Human (ranged 550)
     .abilities = .{
         .{
             .name = "神经毒素",
@@ -139,7 +137,6 @@ pub const def: data.HeroDef = .{
             .recover = 0,
         },
     },
-    // Form 1: Spider (melee 125)
     .alt_abilities = .{
         .{
             .name = "剧毒之蜇",
@@ -327,7 +324,6 @@ fn finishRappel(g: *Game, e: Entity, h: *comp.Hero) void {
     if (g.w.get(e, .mover)) |m| c.movement.stop(m);
     d.f[3] = rappel_amp_dur;
 
-    // Bring spiderlings down with Elise.
     var sq = g.w.query(&.{ .summon, .unit, .pos });
     while (sq.next()) |sr| {
         const s = sr.get(.summon);
@@ -357,7 +353,6 @@ fn resolveSpiderQ(g: *Game, e: Entity, tgt: Entity, rank: u8, ap: f32) void {
     const fx_p = tp.add(c.dirTo(tp, pos).mul(25.0));
     g.hit(.{ .src = e, .dst = tgt, .amount = base + bonus, .dtype = .magic, .flags = .{ .ability = true }, .style = def.alt_abilities.?[0].style, .variant = 1 });
     g.emit(.{ .area = .{ .p = fx_p, .dir = dir, .radius = 120.0, .a = &def.alt_abilities.?[0], .src = e, .variant = 1 } });
-    // Focus spiderlings onto the bitten target.
     var sq = g.w.query(&.{ .summon, .unit, .order });
     while (sq.next()) |sr| {
         const s = sr.get(.summon);
@@ -366,14 +361,12 @@ fn resolveSpiderQ(g: *Game, e: Entity, tgt: Entity, rank: u8, ap: f32) void {
     }
 }
 
-/// Routes VFX variant by form: 0 = Human, 1 = Spider.
 pub fn castVariant(h: *const comp.Hero, slot: u8) u8 {
     _ = slot;
     return h.spell.form;
 }
 
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
-    // Elise begins with R available from level 1.
     if (h.rank[3] == 0) h.rank[3] = 1;
     const d = c.dyn(h);
     d.u[3] = h.spell.form;
@@ -381,7 +374,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     if (d.f[1] > 0) d.f[1] = @max(0.0, d.f[1] - c.dt);
     if (d.f[3] > 0) d.f[3] = @max(0.0, d.f[3] - c.dt);
 
-    // Spider Q (Venomous Bite) dash landing resolution.
     if (d.u[5] != 0) {
         const dash_done = if (g.w.get(e, .mover)) |m| m.dash_t <= 0 else true;
         if (dash_done) {
@@ -392,7 +384,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Rappel airborne countdown + ascent/descent phases.
     if (d.f[2] > 0) {
         d.f[2] -= c.dt;
         if (d.f[2] <= 0) {
@@ -415,7 +406,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Volatile Spiderling (tag = 2) proximity or expiry detonation.
     const team = c.teamOf(g, e);
     var sq = g.w.query(&.{ .summon, .unit, .pos });
     while (sq.next()) |sr| {
@@ -534,7 +524,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     const face = if (g.w.get(e, .pos)) |ps| ps.face else 0;
     const team = c.teamOf(g, e);
 
-    // Slot 3 (R): Toggle between Human (0) and Spider (1).
     if (ctx.slot == 3) {
         c.spellbook.toggleForm(g, e);
         d.u[3] = h.spell.form;
@@ -551,10 +540,8 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     }
 
     if (h.spell.form == 0) {
-        // Form 0: Human
         switch (ctx.slot) {
             0 => {
-                // Q: Neurotoxin (current-HP magic bolt)
                 var tgt = c.nearestEnemy(g, e, ctx.cursor, 200);
                 if (tgt.isNone() or c.posOf(g, tgt).dist(pos) > human_q_range + 40.0) {
                     tgt = c.nearestEnemy(g, e, pos, human_q_range);
@@ -589,7 +576,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 }
             },
             1 => {
-                // W: Volatile Spiderling (seeking exploding pet)
                 const dir = c.dirTo(pos, ctx.cursor);
                 const spawn_p = pos.add(dir.mul(@min(pos.dist(ctx.cursor), 100.0)));
                 const exp_dmg = 60.0 + 45.0 * @as(f32, @floatFromInt(ctx.spell.rank - 1)) + 0.95 * ctx.stats.ap;
@@ -616,16 +602,13 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 g.emit(.{ .area = .{ .p = spawn_p, .dir = dir.angle(), .radius = 90.0, .a = ctx.spell.def, .src = e, .variant = 3 } });
             },
             2 => {
-                // E: Cocoon (linear skillshot applying 1.6s stun)
                 _ = c.fireBolt(g, e, ctx.cursor, ctx.spell.def, 0, human_e_speed, human_e_range, human_e_width, false);
             },
             else => {},
         }
     } else {
-        // Form 1: Spider
         switch (ctx.slot) {
             0 => {
-                // Q: Venomous Bite (gap-close dash + missing-HP magic bite on landing)
                 var tgt = c.nearestEnemy(g, e, ctx.cursor, 200);
                 if (tgt.isNone() or c.posOf(g, tgt).dist(pos) > spider_q_range + 50.0) {
                     tgt = c.nearestEnemy(g, e, pos, spider_q_range);
@@ -654,7 +637,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 }
             },
             1 => {
-                // W: Skittering Frenzy (burst AS + heal on-hit for Elise & spiderlings)
                 d.u[1] = ctx.spell.rank;
                 d.f[1] = spider_w_dur;
                 const as_bonus = 0.60 + 0.20 * @as(f32, @floatFromInt(ctx.spell.rank - 1));
@@ -668,7 +650,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 g.emit(.{ .area = .{ .p = pos, .dir = face, .radius = 150.0, .a = ctx.spell.def, .src = e, .variant = 1 } });
             },
             2 => {
-                // E: Rappel (1.5s untargetable airborne -> descend onto enemy or point)
                 const enemy = c.nearestEnemy(g, e, ctx.cursor, 200);
                 d.u[2] = ctx.spell.rank;
                 d.pt[1] = pos;
@@ -753,12 +734,10 @@ test "elise kit" {
     const hp_foe = g.w.get(foe, .health).?;
     const h = g.w.get(p, .hero).?;
 
-    // Starts in Human form (ranged 550).
     try std.testing.expectEqual(@as(u8, 0), h.spell.form);
     try std.testing.expectEqual(@as(u8, 0), castVariant(h, 0));
     try std.testing.expectEqual(@as(f32, 550), g.w.get(p, .stats).?.range);
 
-    // Human E (Cocoon) stuns + Human Q (Neurotoxin) damages + Human W (Volatile Spiderling) explodes, building spiderling stacks.
     g.teleport(p, .{ .x = 6400, .y = 7000 });
     g.teleport(foe, .{ .x = 6850, .y = 7000 });
     const start_hp = hp_foe.hp;
@@ -772,7 +751,6 @@ test "elise kit" {
     try std.testing.expect(hp_foe.hp < start_hp);
     try std.testing.expect(h.kit.dyn.u[0] >= 1);
 
-    // Transform to Spider via R: melee 125, bonus MS, spawns spiderling pets, syncs form variant.
     g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, p) } });
     c.runSim(g, 0.2);
     try std.testing.expectEqual(@as(u8, 1), h.spell.form);
@@ -781,7 +759,6 @@ test "elise kit" {
     try std.testing.expectEqual(@as(f32, 125), g.w.get(p, .stats).?.range);
     try std.testing.expect(c.summon.countOwned(g, p, spiderling_tag) >= 1);
 
-    // Spider E (Rappel): untargetable for 1.5s, cycles ascent/hover/descent phases, then lands onto target.
     g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.5);
     try std.testing.expect(untargetable(g, p, h));
@@ -791,7 +768,6 @@ test "elise kit" {
     try std.testing.expect(!untargetable(g, p, h));
     try std.testing.expectEqual(@as(u8, 0), h.kit.dyn.u[4]);
 
-    // Spider W (Skittering Frenzy) + Spider Q (Venomous Bite dash + bite on landing).
     g.teleport(p, .{ .x = 6550, .y = 7000 });
     const pre_q_hp = hp_foe.hp;
     g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, p) } });

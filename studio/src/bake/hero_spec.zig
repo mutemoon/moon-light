@@ -1,5 +1,3 @@
-//! Hero specifications for Moon Studio -> Game low-poly vertex-baked pipeline.
-//! Zero dependencies on main game `src/`; enum indices are comptime-checked in `src/sculpt/main.zig`.
 const std = @import("std");
 const math = @import("ui_kit").math;
 const params = @import("../core/params.zig");
@@ -11,15 +9,15 @@ const Mat4 = math.Mat4;
 pub const HeroId = enum(u8) {
     warden = 0,
     ash = 1,
-    pyre = 2,
-    shard = 3,
-    glint = 4,
-    plume = 5,
-    cord = 6,
-    grit = 7,
-    soot = 8,
-    storm = 9,
-    brawl = 10,
+    aatrox = 2,
+    riven = 3,
+    fiora = 4,
+    irelia = 5,
+    camille = 6,
+    darius = 7,
+    mordekaiser = 8,
+    volibear = 9,
+    sett = 10,
 };
 
 pub const BodyArchetype = enum(u8) {
@@ -42,7 +40,6 @@ pub const ArchetypeProfile = struct {
     pal: Palette,
 };
 
-/// Must match `src/style.zig` `Family` enum indices.
 pub const Fam = struct {
     pub const gold: u8 = 2;
     pub const silk: u8 = 3;
@@ -54,12 +51,11 @@ pub const Fam = struct {
     pub const anime_eye: u8 = 15;
 };
 
-/// Must match `src/style.zig` `Mat` enum indices (used by `metrics.zig` tiers).
 pub const MatId = struct {
     pub const gold: u8 = 4;
     pub const silk_team: u8 = 5;
     pub const team_glow: u8 = 11;
-    pub const anime_accent: u8 = 36; // style.Mat.glaze_amber (tier .accent)
+    pub const anime_accent: u8 = 36;
     pub const anime_skin: u8 = 44;
     pub const anime_hair: u8 = 45;
     pub const anime_cloth: u8 = 46;
@@ -69,7 +65,6 @@ pub const MatId = struct {
     pub const anime_glow: u8 = 50;
 };
 
-/// Must match `src/skeleton.zig` `Bone` enum indices (0..34).
 pub const GameBone = enum(u8) {
     hips = 0,
     spine = 1,
@@ -112,12 +107,66 @@ pub const game_bone_count = std.enums.values(GameBone).len;
 
 pub const BakeVertex = extern struct {
     p: [3]f32,
-    n: [3]f32,
-    color: [4]u8, // sRGB rgb + emissive
-    mat: [4]u8, // metal, rough, ao, edge
-    bones: [4]u8, // b0, b1, mat_id, fam_id
-    weights: [4]u8, // w0, w1, 0, team_frac
+    n: [2]i16,
+    uv: [2]f16 = .{ 0, 0 },
+    tan: [4]i8 = .{ 0, 0, 0, 0 },
+    color: [4]u8,
+    mat: [4]u8,
+    bones: [4]u8,
+    weights: [4]u8,
 };
+
+pub fn packNormal(nx: f32, ny: f32, nz: f32) [2]i16 {
+    const l = @sqrt(nx * nx + ny * ny + nz * nz);
+    var x: f32 = 0;
+    var y: f32 = 1;
+    var z: f32 = 0;
+    if (l > 1e-6) {
+        x = nx / l;
+        y = ny / l;
+        z = nz / l;
+    }
+    const inv = 1.0 / (@abs(x) + @abs(y) + @abs(z));
+    var ox = x * inv;
+    var oz = z * inv;
+    if (y < 0.0) {
+        const tx = (1.0 - @abs(oz)) * (if (ox >= 0.0) @as(f32, 1.0) else -1.0);
+        const tz = (1.0 - @abs(ox)) * (if (oz >= 0.0) @as(f32, 1.0) else -1.0);
+        ox = tx;
+        oz = tz;
+    }
+    return .{
+        @intFromFloat(std.math.clamp(ox, -1.0, 1.0) * 32767.0),
+        @intFromFloat(std.math.clamp(oz, -1.0, 1.0) * 32767.0),
+    };
+}
+
+pub fn unpackNormal(e: [2]i16) [3]f32 {
+    const ex = @as(f32, @floatFromInt(e[0])) / 32767.0;
+    const ez = @as(f32, @floatFromInt(e[1])) / 32767.0;
+    var nx = ex;
+    const ny = 1.0 - @abs(ex) - @abs(ez);
+    var nz = ez;
+    if (ny < 0.0) {
+        const tx = (1.0 - @abs(nz)) * (if (nx >= 0.0) @as(f32, 1.0) else -1.0);
+        const tz = (1.0 - @abs(nx)) * (if (nz >= 0.0) @as(f32, 1.0) else -1.0);
+        nx = tx;
+        nz = tz;
+    }
+    const l = @sqrt(nx * nx + ny * ny + nz * nz);
+    return if (l > 1e-6) .{ nx / l, ny / l, nz / l } else .{ 0, 1, 0 };
+}
+
+pub fn packTangent(tx: f32, ty: f32, tz: f32, sign: f32) [4]i8 {
+    const l = @sqrt(tx * tx + ty * ty + tz * tz);
+    const inv = if (l > 1e-6) 1.0 / l else 0.0;
+    return .{
+        @intFromFloat(std.math.clamp(tx * inv, -1.0, 1.0) * 127.0),
+        @intFromFloat(std.math.clamp(ty * inv, -1.0, 1.0) * 127.0),
+        @intFromFloat(std.math.clamp(tz * inv, -1.0, 1.0) * 127.0),
+        @intFromFloat(std.math.clamp(sign, -1.0, 1.0) * 127.0),
+    };
+}
 
 pub const HairStyle = enum {
     martial_topknot,
@@ -128,23 +177,23 @@ pub const HairStyle = enum {
     ribbon_twin_long,
     silver_asym_cut,
     swept_war_mane,
-    horned_kiln_crown,
-    storm_wild_mane,
-    brawler_crest,
+    horned_obsidian_crown,
+    volibear_wild_mane,
+    sett_crest,
 };
 
 pub const OutfitStyle = enum {
     heavy_warden,
     agile_ash,
-    warlord_pyre,
-    agile_shard,
-    duelist_glint,
-    dancer_plume,
-    wire_cord,
-    heavy_grit,
-    overlord_soot,
-    beast_storm,
-    brawler_coat,
+    warlord_aatrox,
+    agile_riven,
+    duelist_fiora,
+    dancer_irelia,
+    wire_camille,
+    heavy_darius,
+    overlord_mordekaiser,
+    beast_volibear,
+    sett_coat,
 };
 
 pub const WeaponKind = enum {
@@ -153,33 +202,32 @@ pub const WeaponKind = enum {
     demon_greatsword,
     broken_runeblade,
     gilded_rapier,
-    porcelain_fan_blades,
+    crystal_fan_blades,
     wire_scythe_hook,
     executioner_greataxe,
-    kiln_iron_mace,
+    obsidian_core_mace,
     thunder_claws,
-    ceramic_gauntlets,
+    composite_gauntlets,
 };
 
 pub const Palette = struct {
     skin: [3]f32,
     hair: [3]f32,
     hair_tip: [3]f32,
-    cloth_pri: [3]f32, // main robe / armor cloth (linear)
-    cloth_sec: [3]f32, // inner collar / wrap (linear)
-    cloth_drk: [3]f32, // trousers / boots / dark base (linear)
-    metal: [3]f32, // dark iron / bronze armor plates (linear)
-    trim: [3]f32, // gold / silver ornament (linear)
-    accent: [3]f32, // hero hue (linear)
-    eye_top: [3]f32, // iris upper dark tone (linear)
-    eye_bot: [3]f32, // iris lower bright hero tone (linear)
+    cloth_pri: [3]f32,
+    cloth_sec: [3]f32,
+    cloth_drk: [3]f32,
+    metal: [3]f32,
+    trim: [3]f32,
+    accent: [3]f32,
+    eye_top: [3]f32,
+    eye_bot: [3]f32,
 };
 
 pub const HeroProfile = struct {
     id: HeroId,
     params: params.AnatomyParams,
     rig_height: f32,
-    /// Silhouette height in rig units (docs/art.md 体型与步态): the hero scales by height / rig_height, clips stay at rig_height.
     height: f32,
     hair: HairStyle,
     outfit: OutfitStyle,
@@ -201,39 +249,38 @@ fn srgb(hex: u24) [3]f32 {
 pub fn profileOf(id: HeroId) HeroProfile {
     return switch (id) {
         .warden => blk: {
-            // V3 Korean-anime towering aristocratic vanguard (8.5-9 heads, broad shoulders, cinched waist, long legs).
             var p = params.AnatomyParams.fromPreset(.anime_male);
-            p.global.height_scale = 1.09;
-            p.global.head_scale = 0.88;
-            p.global.leg_ratio = 1.09;
-            p.bone.robustness = 1.02;
-            p.bone.shoulder_width = 1.18;
-            p.bone.ribcage_width = 1.04;
-            p.bone.ribcage_depth = 0.98;
+            p.global.height_scale = 1.11;
+            p.global.head_scale = 0.86;
+            p.global.leg_ratio = 1.13;
+            p.bone.robustness = 1.06;
+            p.bone.shoulder_width = 1.26;
+            p.bone.ribcage_width = 1.08;
+            p.bone.ribcage_depth = 1.02;
             p.bone.pelvis_width = 0.88;
             p.bone.jaw_width = 0.84;
-            p.muscle.mass = 0.98;
+            p.muscle.mass = 1.02;
             p.muscle.definition = 0.58;
-            p.fat.body_fat_pct = 0.11;
+            p.fat.body_fat_pct = 0.10;
             p.skin.include_hair = false;
             break :blk .{
                 .id = .warden,
                 .params = p,
                 .rig_height = 2.04,
-                .height = 2.25,
+                .height = 2.34,
                 .hair = .martial_topknot,
                 .outfit = .heavy_warden,
                 .weapon = .great_hammer,
                 .pal = .{
-                    .skin = srgb(0xE5C2AE), // refined fair Korean-anime skin (no highlight blowout)
-                    .hair = srgb(0x20232E), // deep obsidian hair root
-                    .hair_tip = srgb(0x9BB5CC), // cool moonlight silver-ice-blue sweeping tips
-                    .cloth_pri = srgb(0x232632), // rich matte velvet obsidian-charcoal (clean cel shading, no crushed black)
-                    .cloth_sec = srgb(0x2D3140), // deep slate jacquard lining
-                    .cloth_drk = srgb(0x1C1F2A), // dark obsidian tailored trousers & matte armored boots
-                    .metal = srgb(0x313644), // dark forged obsidian-iron plates
-                    .trim = srgb(0xC8B388), // muted antique champagne-bronze sculpts
-                    .accent = srgb(0xFF9A2E), // vivid molten-amber crystal core
+                    .skin = srgb(0xE2C1AF),
+                    .hair = srgb(0x18191C),
+                    .hair_tip = srgb(0x9BA6B0),
+                    .cloth_pri = srgb(0x181A1E),
+                    .cloth_sec = srgb(0x2A2D34),
+                    .cloth_drk = srgb(0x121316),
+                    .metal = srgb(0xC4C4BE),
+                    .trim = srgb(0x3A3E46),
+                    .accent = srgb(0xFF9A2E),
                     .eye_top = srgb(0x6E3208),
                     .eye_bot = srgb(0xFFB338),
                 },
@@ -241,42 +288,43 @@ pub fn profileOf(id: HeroId) HeroProfile {
         },
         .ash => blk: {
             var p = params.AnatomyParams.fromPreset(.anime_male);
-            p.global.height_scale = 1.00;
-            p.global.leg_ratio = 1.10;
-            p.bone.robustness = 0.88;
-            p.bone.shoulder_width = 0.93;
-            p.bone.ribcage_width = 0.92;
-            p.bone.pelvis_width = 0.90;
-            p.bone.jaw_width = 0.86;
-            p.bone.neck_incline_deg = 13.0;
-            p.muscle.mass = 0.80;
-            p.muscle.definition = 0.50;
+            p.global.height_scale = 1.05;
+            p.global.head_scale = 0.88;
+            p.global.leg_ratio = 1.15;
+            p.bone.robustness = 0.94;
+            p.bone.shoulder_width = 1.08;
+            p.bone.ribcage_width = 0.98;
+            p.bone.pelvis_width = 0.88;
+            p.bone.jaw_width = 0.84;
+            p.bone.neck_incline_deg = 8.0;
+            p.muscle.mass = 0.88;
+            p.muscle.definition = 0.54;
             p.fat.body_fat_pct = 0.10;
             p.skin.include_hair = false;
             break :blk .{
                 .id = .ash,
                 .params = p,
                 .rig_height = 1.92,
-                .height = 2.00,
+                .height = 2.14,
                 .hair = .swordsman_ponytail,
                 .outfit = .agile_ash,
                 .weapon = .tang_blade,
                 .pal = .{
-                    .skin = srgb(0xE0B094),
-                    .hair = srgb(0x1E2233),
-                    .hair_tip = srgb(0x524B78),
-                    .cloth_pri = srgb(0x293845),
-                    .cloth_sec = srgb(0xD8D4CC),
-                    .cloth_drk = srgb(0x171A24),
-                    .metal = srgb(0x464B5C),
-                    .trim = srgb(0xC2B8A3),
-                    .accent = srgb(0xA98BFF),
+                    .skin = srgb(0xE0C0AC),
+                    .hair = srgb(0x1A1D24),
+                    .hair_tip = srgb(0x92A4C4),
+                    .cloth_pri = srgb(0x1A1E26),
+                    .cloth_sec = srgb(0x2C323C),
+                    .cloth_drk = srgb(0x12141A),
+                    .metal = srgb(0xB8BDC4),
+                    .trim = srgb(0x484F5A),
+                    .accent = srgb(0xA892FF),
                     .eye_top = srgb(0x34235E),
-                    .eye_bot = srgb(0xB89CFF),
+                    .eye_bot = srgb(0xC2AAFF),
                 },
             };
         },
-        .pyre => blk: {
+        .aatrox => blk: {
             var p = params.AnatomyParams.fromPreset(.anime_male);
             p.global.height_scale = 1.09;
             p.global.leg_ratio = 1.12;
@@ -292,12 +340,12 @@ pub fn profileOf(id: HeroId) HeroProfile {
             p.fat.body_fat_pct = 0.11;
             p.skin.include_hair = false;
             break :blk .{
-                .id = .pyre,
+                .id = .aatrox,
                 .params = p,
                 .rig_height = 2.08,
                 .height = 2.20,
                 .hair = .wild_long,
-                .outfit = .warlord_pyre,
+                .outfit = .warlord_aatrox,
                 .weapon = .demon_greatsword,
                 .pal = .{
                     .skin = srgb(0xD49F80),
@@ -314,7 +362,7 @@ pub fn profileOf(id: HeroId) HeroProfile {
                 },
             };
         },
-        .shard => blk: {
+        .riven => blk: {
             var p = params.AnatomyParams.fromPreset(.anime_teen);
             p.global.height_scale = 0.98;
             p.global.leg_ratio = 0.98;
@@ -326,12 +374,12 @@ pub fn profileOf(id: HeroId) HeroProfile {
             p.muscle.definition = 0.42;
             p.skin.include_hair = false;
             break :blk .{
-                .id = .shard,
+                .id = .riven,
                 .params = p,
                 .rig_height = 1.90,
                 .height = 1.80,
                 .hair = .shattered_bob,
-                .outfit = .agile_shard,
+                .outfit = .agile_riven,
                 .weapon = .broken_runeblade,
                 .pal = .{
                     .skin = srgb(0xE8C0A8),
@@ -348,7 +396,7 @@ pub fn profileOf(id: HeroId) HeroProfile {
                 },
             };
         },
-        .glint => blk: {
+        .fiora => blk: {
             var p = params.AnatomyParams.fromPreset(.anime_teen);
             p.global.height_scale = 1.00;
             p.global.leg_ratio = 1.14;
@@ -360,12 +408,12 @@ pub fn profileOf(id: HeroId) HeroProfile {
             p.muscle.definition = 0.36;
             p.skin.include_hair = false;
             break :blk .{
-                .id = .glint,
+                .id = .fiora,
                 .params = p,
                 .rig_height = 1.93,
                 .height = 2.00,
                 .hair = .noble_chignon,
-                .outfit = .duelist_glint,
+                .outfit = .duelist_fiora,
                 .weapon = .gilded_rapier,
                 .pal = .{
                     .skin = srgb(0xECC6AE),
@@ -382,7 +430,7 @@ pub fn profileOf(id: HeroId) HeroProfile {
                 },
             };
         },
-        .plume => blk: {
+        .irelia => blk: {
             var p = params.AnatomyParams.fromPreset(.anime_teen);
             p.global.height_scale = 0.96;
             p.global.leg_ratio = 0.96;
@@ -395,13 +443,13 @@ pub fn profileOf(id: HeroId) HeroProfile {
             p.muscle.definition = 0.30;
             p.skin.include_hair = false;
             break :blk .{
-                .id = .plume,
+                .id = .irelia,
                 .params = p,
                 .rig_height = 1.86,
                 .height = 1.70,
                 .hair = .ribbon_twin_long,
-                .outfit = .dancer_plume,
-                .weapon = .porcelain_fan_blades,
+                .outfit = .dancer_irelia,
+                .weapon = .crystal_fan_blades,
                 .pal = .{
                     .skin = srgb(0xEED0BE),
                     .hair = srgb(0x1C1B26),
@@ -417,7 +465,7 @@ pub fn profileOf(id: HeroId) HeroProfile {
                 },
             };
         },
-        .cord => blk: {
+        .camille => blk: {
             var p = params.AnatomyParams.fromPreset(.anime_teen);
             p.global.height_scale = 1.01;
             p.global.leg_ratio = 1.16;
@@ -430,12 +478,12 @@ pub fn profileOf(id: HeroId) HeroProfile {
             p.fat.body_fat_pct = 0.16;
             p.skin.include_hair = false;
             break :blk .{
-                .id = .cord,
+                .id = .camille,
                 .params = p,
                 .rig_height = 1.94,
                 .height = 2.10,
                 .hair = .silver_asym_cut,
-                .outfit = .wire_cord,
+                .outfit = .wire_camille,
                 .weapon = .wire_scythe_hook,
                 .pal = .{
                     .skin = srgb(0xE5BEAA),
@@ -452,7 +500,7 @@ pub fn profileOf(id: HeroId) HeroProfile {
                 },
             };
         },
-        .grit => blk: {
+        .darius => blk: {
             var p = params.AnatomyParams.fromPreset(.anime_male);
             p.global.height_scale = 1.10;
             p.global.head_scale = 0.88;
@@ -469,12 +517,12 @@ pub fn profileOf(id: HeroId) HeroProfile {
             p.fat.body_fat_pct = 0.12;
             p.skin.include_hair = false;
             break :blk .{
-                .id = .grit,
+                .id = .darius,
                 .params = p,
                 .rig_height = 2.10,
                 .height = 2.40,
                 .hair = .swept_war_mane,
-                .outfit = .heavy_grit,
+                .outfit = .heavy_darius,
                 .weapon = .executioner_greataxe,
                 .pal = .{
                     .skin = srgb(0xCE997C),
@@ -491,7 +539,7 @@ pub fn profileOf(id: HeroId) HeroProfile {
                 },
             };
         },
-        .soot => blk: {
+        .mordekaiser => blk: {
             var p = params.AnatomyParams.fromPreset(.anime_male);
             p.global.height_scale = 1.12;
             p.global.head_scale = 0.86;
@@ -507,13 +555,13 @@ pub fn profileOf(id: HeroId) HeroProfile {
             p.fat.body_fat_pct = 0.22;
             p.skin.include_hair = false;
             break :blk .{
-                .id = .soot,
+                .id = .mordekaiser,
                 .params = p,
                 .rig_height = 2.14,
                 .height = 2.45,
-                .hair = .horned_kiln_crown,
-                .outfit = .overlord_soot,
-                .weapon = .kiln_iron_mace,
+                .hair = .horned_obsidian_crown,
+                .outfit = .overlord_mordekaiser,
+                .weapon = .obsidian_core_mace,
                 .pal = .{
                     .skin = srgb(0xC99E8B),
                     .hair = srgb(0x1B1926),
@@ -529,7 +577,7 @@ pub fn profileOf(id: HeroId) HeroProfile {
                 },
             };
         },
-        .storm => blk: {
+        .volibear => blk: {
             var p = params.AnatomyParams.fromPreset(.anime_male);
             p.global.height_scale = 1.10;
             p.global.head_scale = 0.86;
@@ -548,12 +596,12 @@ pub fn profileOf(id: HeroId) HeroProfile {
             p.fat.body_fat_pct = 0.13;
             p.skin.include_hair = false;
             break :blk .{
-                .id = .storm,
+                .id = .volibear,
                 .params = p,
                 .rig_height = 2.09,
                 .height = 2.50,
-                .hair = .storm_wild_mane,
-                .outfit = .beast_storm,
+                .hair = .volibear_wild_mane,
+                .outfit = .beast_volibear,
                 .weapon = .thunder_claws,
                 .pal = .{
                     .skin = srgb(0xD7A990),
@@ -570,7 +618,7 @@ pub fn profileOf(id: HeroId) HeroProfile {
                 },
             };
         },
-        .brawl => blk: {
+        .sett => blk: {
             var p = params.AnatomyParams.fromPreset(.anime_male);
             p.global.height_scale = 1.08;
             p.global.arm_ratio = 1.14;
@@ -586,13 +634,13 @@ pub fn profileOf(id: HeroId) HeroProfile {
             p.fat.body_fat_pct = 0.12;
             p.skin.include_hair = false;
             break :blk .{
-                .id = .brawl,
+                .id = .sett,
                 .params = p,
                 .rig_height = 2.06,
                 .height = 2.30,
-                .hair = .brawler_crest,
-                .outfit = .brawler_coat,
-                .weapon = .ceramic_gauntlets,
+                .hair = .sett_crest,
+                .outfit = .sett_coat,
+                .weapon = .composite_gauntlets,
                 .pal = .{
                     .skin = srgb(0xDDA987),
                     .hair = srgb(0x9E361E),
@@ -611,7 +659,6 @@ pub fn profileOf(id: HeroId) HeroProfile {
     };
 }
 
-/// Converts Studio coordinates (+X left, +Y up, +Z forward) to Game bind coordinates (+X forward, +Y up, +Z right).
 pub inline fn studioToGame(p: Vec3, scale: f32, ground_y_shift: f32) Vec3 {
     return Vec3.init(p.z * scale, (p.y + ground_y_shift) * scale, -p.x * scale);
 }
@@ -620,7 +667,6 @@ pub inline fn studioDirToGame(d: Vec3) Vec3 {
     return Vec3.init(d.z, d.y, -d.x).norm();
 }
 
-/// Computes world bone transforms to straighten Studio's A-pose arms straight down (-Y) into Game's hanging bind pose!
 fn vLen(v: Vec3) f32 {
     return @sqrt(v.dot(v));
 }
@@ -638,7 +684,6 @@ pub const HangRig = struct {
 
         for (0..spec.bone_count) |i| world[i] = Mat4.translate(bind[i].x, bind[i].y, bind[i].z);
 
-        // Straighten left & right arms directly downward (-Y) below shoulder joint so Game 2-bone IK lengths are exact!
         const arm_pairs = [_][3]spec.Bone{
             .{ .upper_arm_l, .forearm_l, .hand_l },
             .{ .upper_arm_r, .forearm_r, .hand_r },
@@ -662,7 +707,6 @@ pub const HangRig = struct {
             const el_new = Vec3.init(sh.x, sh.y - l1, sh.z);
             const m_f = rotBetweenAt(el, el_new, d2_src, down);
             const wr_new = Vec3.init(sh.x, sh.y - l1 - l2, sh.z);
-            // Hand shares forearm vertical axis
             const m_h = rotBetweenAt(wr, wr_new, d2_src, down);
 
             world[b0] = m_u;
@@ -673,7 +717,6 @@ pub const HangRig = struct {
             out_joints[b2] = wr_new;
         }
 
-        // Legs: keep straight downward plumb in X/Z under hip joint so thigh->shin->foot aligns cleanly in Game bind!
         const leg_pairs = [_][3]spec.Bone{
             .{ .thigh_l, .shin_l, .foot_l },
             .{ .thigh_r, .shin_r, .foot_r },
@@ -764,7 +807,6 @@ fn rotBetweenAt(src_pivot: Vec3, dst_pivot: Vec3, from_dir: Vec3, to_dir: Vec3) 
         const c = @cos(angle);
         const s = @sin(angle);
         const t = 1.0 - c;
-        // Rodrigues matrix in column-major order
         r = .{ .m = .{
             t * k.x * k.x + c,       t * k.x * k.y + k.z * s, t * k.x * k.z - k.y * s, 0,
             t * k.x * k.y - k.z * s, t * k.y * k.y + c,       t * k.y * k.z + k.x * s, 0,
@@ -777,7 +819,6 @@ fn rotBetweenAt(src_pivot: Vec3, dst_pivot: Vec3, from_dir: Vec3, to_dir: Vec3) 
         .mul(Mat4.translate(-src_pivot.x, -src_pivot.y, -src_pivot.z));
 }
 
-/// Computes exact 36-bone Game bind pivots directly from AnatomyParams & rig_height.
 pub fn computeParamsPivots(ap: params.AnatomyParams, rig_height: f32) [game_bone_count][3]f32 {
     const sp = ansur.deriveFromParams(ap);
     const hr = HangRig.build(sp, rig_height);
@@ -797,7 +838,6 @@ pub fn computeParamsPivots(ap: params.AnatomyParams, rig_height: f32) [game_bone
     set(&out, .neck, studioToGame(j[@intFromEnum(spec.Bone.neck)], s, 0));
     set(&out, .head, studioToGame(j[@intFromEnum(spec.Bone.head)], s, 0));
 
-    // Notice coordinate mirror: Studio +X (character left) maps to Game -Z (`arm_l`), Studio -X maps to Game +Z (`arm_r`)
     set(&out, .arm_l, studioToGame(j[@intFromEnum(spec.Bone.upper_arm_l)], s, 0));
     set(&out, .fore_l, studioToGame(j[@intFromEnum(spec.Bone.forearm_l)], s, 0));
     set(&out, .hand_l, studioToGame(j[@intFromEnum(spec.Bone.hand_l)], s, 0));
@@ -831,7 +871,6 @@ pub fn computeParamsPivots(ap: params.AnatomyParams, rig_height: f32) [game_bone
     set(&out, .skirt_l, Vec3.init(hips_g.x, hips_g.y, hips_g.z - 0.16));
     set(&out, .skirt_r, Vec3.init(hips_g.x, hips_g.y, hips_g.z + 0.16));
 
-    // Orbiting玄盾 / shield pieces around chest
     const shell_angles = [6]f32{ -0.45, 0.42, 1.38, 2.28, 3.30, 4.45 };
     for (shell_angles, 0..) |ang, si| {
         const rr: f32 = 0.34;

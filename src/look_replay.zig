@@ -1,5 +1,3 @@
-//! Replay contact sheet: `zig build look -- replay:FILE|DIR`. The list, then the match at several moments, one side's
-//! sight and both; prints scan time, snapshot sizes and the cost of a jump.
 const std = @import("std");
 const look = @import("look.zig");
 const App = @import("app.zig").App;
@@ -35,7 +33,6 @@ pub fn replaySheet(a: *App, topic: []const u8, path: []const u8) !void {
     try s.add("start (drawer open)");
     a.replays.drawer_open = false;
 
-    // Jumps: back and forth across the match, the slowest one counts.
     var worst: f64 = 0;
     for ([_]f32{ 0.9, 0.2, 0.55, 0.1, 0.8, 0.35 }) |k| {
         const t1 = clock.now(a.io);
@@ -54,7 +51,6 @@ pub fn replaySheet(a: *App, topic: []const u8, path: []const u8) !void {
     view_state.reveal = false;
     a.cam.locked = false;
     a.cam.zoom = 60;
-    // Pointer over the timeline: the time under it shows.
     const r = replay_view.Viewer.rect(&a.ui, false);
     a.fake_mouse = .{ .x = r.x + 14 + (r.w - 28) * 0.62, .y = r.y + 60 };
     try warm(a, 1.0);

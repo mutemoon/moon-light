@@ -1,6 +1,3 @@
-//! Studio Immediate-Mode Widget Kit (`ui/widgets.zig`).
-//! Built 100% on top of the main game's native `ui_kit.ui.Ui` + `ui_kit.style.ui` forest palette
-//! (zero extra shaders, zero external UI dependencies — pine-wood slabs, carved slots, glossy bars, crisp CJK text!).
 const std = @import("std");
 const ui_kit = @import("ui_kit");
 
@@ -56,7 +53,6 @@ pub const StudioUi = struct {
         self.u.round(r, 4, col_slot, rgba(style.ui.bark, 0.55), 1.0);
     }
 
-    /// Compact pill / toggle button. Returns true on click.
     pub fn pillButton(self: *StudioUi, r: Rect, label: []const u8, active: bool, accent: Color, font_sz: f32) bool {
         const hov = self.u.hover(r);
         const bg = if (active)
@@ -72,14 +68,12 @@ pub const StudioUi = struct {
         return self.u.button(r);
     }
 
-    /// Action button with wood-slab look.
     pub fn actionButton(self: *StudioUi, r: Rect, label: []const u8, highlight: bool) bool {
         self.u.slab(r, if (highlight or self.u.hover(r)) 1.0 else 0.0);
         self.u.label(r.x + r.w * 0.5, r.y + r.h * 0.5, 11.5, .center, if (highlight) col_honey else col_sprout, label);
         return self.u.button(r);
     }
 
-    /// Horizontal toggle switch row (`label` on left, crisp ON/OFF pill on right). Returns true when toggled!
     pub fn toggleRow(self: *StudioUi, r: Rect, label: []const u8, value: *bool, accent: Color) bool {
         const hov = self.u.hover(r);
         self.u.round(r, 4, if (hov) rgba(style.ui.panel, 0.92) else rgba(style.ui.slot, 0.72), if (value.*) accent else col_bark, 1.0);
@@ -98,9 +92,6 @@ pub const StudioUi = struct {
         return false;
     }
 
-    /// Smooth draggable slider with label, formatted numeric readout, glossy game-bar fill, and thumb knob.
-    /// Sets `in.slider_committed = true` when user finishes dragging (or clicks directly on the track) so
-    /// heavy geometry rebuilds run crisply without stalling 60fps cursor tracking!
     pub fn slider(
         self: *StudioUi,
         r: Rect,
@@ -143,18 +134,15 @@ pub const StudioUi = struct {
         const active = (self.in.active_slider == id);
         const t = std.math.clamp((value.* - min_v) / @max(max_v - min_v, 1e-6), 0.0, 1.0);
 
-        // Label + live numeric value
         self.u.label(r.x + 2, r.y + 8, 11.0, .left, if (active or hov) col_text else col_dim, label);
         self.u.print(r.x + r.w - 2, r.y + 8, 11.0, .right, if (active) col_honey else col_sprout, fmt, .{value.* * scale_disp});
 
-        // Slot track + glossy fill using game native ui.frag mode 6!
         self.u.round(track, 4, col_slot, if (active or hov) col_bark_hi else rgba(style.ui.bark, 0.72), 1.0);
         if (t > 0.005) {
             const fill_w = @max(4.0, (track.w - 2.0) * t);
             const edge: Color = .{ @min(accent[0] * 1.35, 1), @min(accent[1] * 1.35, 1), @min(accent[2] * 1.35, 1), 1 };
             self.u.quad(.{ .x = track.x + 1, .y = track.y + 1, .w = fill_w, .h = track.h - 2 }, @splat(0), accent, edge, .{ 6, 3, 0, 0 });
         }
-        // Thumb knob
         const kx = track.x + track.w * t;
         self.u.round(
             .{ .x = kx - 5, .y = track.y - 2, .w = 10, .h = track.h + 4 },

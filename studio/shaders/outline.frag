@@ -24,11 +24,10 @@ void main() {
     int mode = int(round(ubo.eye_pos.w));
     if (mode != 0) discard;
     int reg = int(round(v_region));
-    if (reg == 12 || reg == 16 || reg == 17) discard; // no heavy outline on stage, fat, or thin veins
+    if (reg == 12 || reg == 16 || reg == 17) discard;
     bool is_anat = (reg >= 13 && reg <= 17);
     if (ubo.params.w < -0.5 && !is_anat && v_pos.x < 0.0) discard;
 
-    // Genshin-style colored outlines + subtle anatomical ink outlines
     vec3 col;
     if (reg == 0 || reg == 1 || reg == 2) {
         col = vec3(0.38, 0.20, 0.17);
@@ -37,9 +36,9 @@ void main() {
     } else if (reg == 5 || reg == 6) {
         col = vec3(0.16, 0.09, 0.08);
     } else if (reg == 13) {
-        col = vec3(0.28, 0.23, 0.17); // dark sepia bone ink
+        col = vec3(0.28, 0.23, 0.17);
     } else if (reg == 14 || reg == 15) {
-        col = vec3(0.18, 0.05, 0.05); // deep burgundy muscle ink
+        col = vec3(0.18, 0.05, 0.05);
     } else {
         col = v_color.rgb * vec3(0.28, 0.22, 0.24);
     }

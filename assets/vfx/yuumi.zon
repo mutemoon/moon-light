@@ -83,6 +83,7 @@
     .skills = .{
         // Q: 游猎导弹 (Prowling Projectile) — sleek curved golden comet ribbon, mid-flight blossom empower, crisp chest hit
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.30, .dur = 0.12, .pal = .sunlight, .a = 0.78, .k = 1.15 },
             },
@@ -106,6 +107,7 @@
         },
         // W: 你和我! (You and Me!) — arched dash ribbon, dash-only tether, clean arrival & subtle detach
         .{
+            .shape = .self,
             .tether = .{ .tex = "tether_ribbon", .mask = "bandle_mask", .pal = .sunlight, .pal2 = .ice, .k = 1.15, .r = 0.11, .core_k = 1.30, .endpoint_rings = false, .src_pt = .chest, .dst_y = 0.95, .scroll = .{ 1.4, 0.3 }, .mscale = 1.5, .toon = true, .distort = false, .emit_tex = "magic_sparkles" },
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.36, .dur = 0.14, .pal = .sunlight, .a = 0.76, .k = 1.15 },
@@ -122,6 +124,7 @@
         },
         // E: 旺盛精力 (Zoomies) — warm golden book cast flash + glassy ice-blue shield sphere + golden orbital crescent
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.38, .dur = 0.14, .pal = .sunlight, .a = 0.82, .k = 1.18 },
             },
@@ -135,6 +138,7 @@
         },
         // R: 最终章节 (Final Chapter) — 5 advancing golden-emerald magic waves + ally heal blooms
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .stamp, .r = 0.95, .fwd = 0.4, .dur = 0.30, .tex = "grimoire_seal", .pal = .emerald, .pal2 = .sunlight, .a = 0.52, .k = 1.05, .toon = true, .ramp = .mark },
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.10, .h = 0.26, .dur = 0.32, .tex = "chapter_pages", .toon = true, .pal = .sunlight, .pal2 = .emerald, .a = 0.72, .k = 1.12, .spin = 2.4 },

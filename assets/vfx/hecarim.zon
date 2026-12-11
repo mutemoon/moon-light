@@ -84,6 +84,7 @@
     .skills = .{
         // Q: Rampage — sleek hollow 360-degree aqua-mint halberd cleave arc + subtle wind dust
         .{
+            .shape = .spin,
             .cast = .{},
             .release = .{},
             .area = .{
@@ -98,6 +99,7 @@
         },
         // W: Spirit of Dread — focused cobalt burst on Hecarim + delicate 5.25m dashed cobalt ring + soft orbiting/draining wisps
         .{
+            .shape = .circle,
             .cast = .{},
             .release = .{},
             .proj = .{ .tex = "soul_orb", .shell_kind = null, .r = 0.20, .spin = 3.2, .col = .b, .pal = .spectral, .pal2 = .ice, .k = 1.16, .a = 0.86, .trail_w = 0.10, .trail_l = 0.65, .trail_strip = false, .curve_trail = true, .trail_col = .b, .trail_pal = .spectral, .trail_pal2 = .ice, .emit_pk = .glow, .emit_tex = "soul_orb", .emit_size = 0.12 },
@@ -114,6 +116,7 @@
         },
         // E: Devastating Charge — activation speed ring -> live icy-cyan hooves & shadow smoke -> clean cyan ram impact
         .{
+            .shape = .single,
             .cast = .{
                 .{ .what = .halo, .pt = .ground, .up = 0.15, .r = 1.35, .dur = 0.28, .col = .b, .pal = .ice, .k = 1.18 },
                 .{ .what = .stamp, .r = 1.45, .dur = 0.32, .tex = "dread_inner", .col = .b, .pal = .ice, .pal2 = .spectral, .k = 1.12, .a = 0.68, .ramp = .strike },
@@ -121,8 +124,7 @@
             },
             .release = .{},
             .area = .{
-                .{ .what = .shock, .r = 2.4, .dur = 0.28, .col = .b, .pal = .ice, .k = 1.18, .a = 0.80, .shake = 0.26 },
-                .{ .what = .flash, .pt = .chest, .r = 1.25, .dur = 0.16, .col = .b, .pal = .ice, .k = 1.30 },
+                .{ .what = .flash, .pt = .chest, .r = 1.25, .dur = 0.16, .col = .b, .pal = .ice, .k = 1.30, .shake = 0.26 },
                 .{ .what = .halo, .pt = .chest, .r = 1.40, .dur = 0.22, .col = .b, .pal = .ice, .k = 1.22 },
                 .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.65, .h = 0.38, .half = 1.35, .dur = 0.22, .tex = "rampage_arc", .mask = "mist_mask", .distort = true, .col = .b, .pal = .ice, .pal2 = .teal, .k = 1.22, .a = 0.88, .ink = true, .toon = true, .ramp = .strike },
                 .{ .what = .sprite, .pt = .chest, .r = 1.05, .dur = 0.20, .tex = "halberd_hit", .col = .b, .pal = .ice, .pal2 = .teal, .k = 1.24, .a = 0.90, .toon = true, .ramp = .strike },
@@ -135,6 +137,7 @@
         },
         // R: Onslaught of Shadows — 4-rider V-formation spectral cavalry charge + shadow/frost wake -> soft frost-mist landing & fear nightmare face
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .halo, .pt = .chest, .r = 1.40, .dur = 0.22, .col = .b, .pal = .ice, .k = 1.18 },
                 .{ .what = .light, .pt = .chest, .r = 5.5, .dur = 0.42, .col = .b, .pal = .spectral, .k = 1.16 },
@@ -145,10 +148,9 @@
                 .{ .what = .emit, .pk = .smoke, .pt = .ground, .up = 0.25, .count = 10, .jitter = 0.65, .speed = .{ 1.8, 4.2 }, .s0 = 0.36, .s1 = 0.72, .add = 0, .tex = "shadow_mist", .col = .d, .pal2 = .spectral, .k = 0.68, .a = 0.82, .ramp = .smoke },
             },
             .area = .{
-                .{ .what = .stamp, .dk = .disc, .r = 2.90, .dur = 0.65, .col = .d, .a = 0.46, .add = 0, .height = 0.04 },
+                .{ .what = .stamp, .dk = .disc, .r = 2.90, .dur = 0.65, .col = .d, .a = 0.46, .add = 0, .height = 0.04, .shake = 0.32 },
                 .{ .what = .stamp, .r = 3.00, .dur = 0.52, .tex = "spectral_mist_ring", .col = .b, .pal = .ice, .pal2 = .spectral, .k = 1.05, .a = 0.55, .ramp = .smoke },
                 .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 2.90, .h = 1.15, .dur = 0.30, .tex = "spectral_mist_ring", .mask = "mist_mask", .distort = true, .col = .b, .pal = .ice, .pal2 = .spectral, .k = 1.08, .a = 0.52, .ramp = .smoke },
-                .{ .what = .shock, .at = 0.01, .r = 3.20, .dur = 0.32, .col = .b, .pal = .ice, .k = 1.12, .a = 0.68, .shake = 0.32 },
                 .{ .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .flat = true, .ring_r = 1.1, .count = 20, .speed = .{ 2.2, 5.0 }, .s0 = 0.46, .s1 = 0.92, .add = 1, .tex = "shadow_mist", .col = .b, .pal = .ice, .pal2 = .spectral, .k = 1.04, .a = 0.72, .ramp = .smoke },
                 .{ .what = .emit, .at = 0.03, .pk = .spark, .radial = true, .ring_r = 0.8, .count = 14, .speed = .{ 3.4, 7.6 }, .up_vel = 2.0, .grav = 3.5, .s0 = 0.20, .s1 = 0.06, .tex = "spectral_sparks", .col = .b, .pal = .ice, .pal2 = .teal, .k = 1.16, .a = 0.84 },
                 .{ .what = .light, .pt = .ground, .up = 1.0, .r = 6.8, .dur = 0.38, .col = .b, .pal = .ice, .k = 1.18 },

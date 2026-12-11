@@ -65,6 +65,7 @@
     .skills = .{
         // Q: Subject: Disaster (variant 1 = stance entry sweep; 2/0 = QQ; 3 = QW; 4 = QE)
         .{
+            .shape = .line, .variant_shapes = .{ .{ .variant = 2, .shape = .circle }, .{ .variant = 3, .shape = .circle }, .{ .variant = 4, .shape = .rect } },
             .cast = .{
                 // Stance entry: fiery orange-red-gold calligraphic sweep arc + brush tip embers
                 .{ .when_variant = 1, .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.38, .h = 0.44, .half = 1.95, .tilt = 0.34, .spin = 3.8, .dur = 0.36, .tex = "brush_stroke", .mask = "ink_mask", .distort = true, .ink = true, .toon = true, .pal = .orange_fire, .pal2 = .gold, .k = 1.22, .a = 0.90, .ramp = .strike },
@@ -100,11 +101,11 @@
         },
         // W: Subject: Serenity (variant 1 = stance entry sweep + wave; 2 = WQ; 3 = WW; 4 = WE)
         .{
+            .shape = .self, .variant_shapes = .{ .{ .variant = 1, .shape = .rect }, .{ .variant = 2, .shape = .circle }, .{ .variant = 3, .shape = .circle } },
             .cast = .{
                 // Stance entry: cyan-blue water wave ring at feet + sweeping cyan-violet brushstroke arc
                 .{ .when_variant = 1, .what = .stamp, .dk = .disc, .r = 1.22, .dur = 0.40, .pal = .shadow, .a = 0.34, .add = 0, .height = 0.04 },
                 .{ .when_variant = 1, .what = .stamp, .r = 1.32, .dur = 0.46, .tex = "serenity_wave", .pal = .ice, .pal2 = .aqua, .k = 1.12, .a = 0.72, .toon = true },
-                .{ .when_variant = 1, .what = .ripple, .r = 1.40, .dur = 0.40, .pal = .ice, .k = 1.10 },
                 .{ .when_variant = 1, .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.38, .h = 0.42, .half = 1.95, .tilt = 0.32, .spin = 3.6, .dur = 0.36, .tex = "brush_stroke", .mask = "ink_mask", .distort = true, .ink = true, .toon = true, .pal = .aqua, .pal2 = .violet, .k = 1.16, .a = 0.88, .ramp = .strike },
                 .{ .when_variant = 1, .what = .emit, .at = 0.04, .pk = .glow, .count = 8, .pt = .weapon_tip, .jitter = 0.32, .speed = .{ 1.2, 3.0 }, .s0 = 0.18, .s1 = 0.08, .a = 0.68, .tex = "paint_mist", .pal = .ice, .pal2 = .aqua, .k = 1.12 },
                 // WQ Fleeting Current cast
@@ -124,6 +125,7 @@
         },
         // E: Subject: Torment (variant 1 = stance entry ink puddle + sweep; 2 = EQ; 3 = EW; 4/0 = EE)
         .{
+            .shape = .line, .variant_shapes = .{ .{ .variant = 2, .shape = .circle }, .{ .variant = 3, .shape = .rect }, .{ .variant = 4, .shape = .rect } },
             .cast = .{
                 // Stance entry: dark purple ink puddle at feet + magenta-violet sweep arc + brush tip flare
                 .{ .when_variant = 1, .what = .stamp, .dk = .disc, .r = 1.35, .dur = 0.55, .pal = .shadow, .a = 0.82, .add = 0, .height = 0.04 },
@@ -152,6 +154,7 @@
         },
         // R: Spiralling Despair (variant 1 = hit ink sphere; variant 2 = final golden shatter; variant 3 = Passive bloom)
         .{
+            .shape = .line, .variant_shapes = .{ .{ .variant = 1, .shape = .circle }, .{ .variant = 2, .shape = .circle }, .{ .variant = 3, .shape = .circle } },
             .cast = .{
                 .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.75, .h = 0.54, .half = 2.25, .tilt = 0.32, .spin = 4.2, .dur = 0.34, .tex = "brush_stroke", .mask = "ink_mask", .distort = true, .ink = true, .toon = true, .pal = .orange_fire, .pal2 = .shadow, .k = 1.20, .a = 0.90, .ramp = .strike },
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .ground, .up = 0.32, .r = 1.55, .h = 0.55, .dur = 0.34, .tex = "despair_vortex", .mask = "ink_mask", .distort = true, .ink = true, .toon = true, .pal = .shadow, .pal2 = .violet, .a = 0.86, .spin = 2.6 },

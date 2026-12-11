@@ -1,4 +1,3 @@
-//! Shared vocabulary textures (vfx.zig words, recipes.zig, recipes_hit.zig).
 const root = @import("root.zig");
 const m = @import("motif.zig");
 const E = root.Entry;
@@ -18,9 +17,9 @@ pub const list = .{
     .ember = E{ .name = "余烬团", .slot = .shared, .grid = 2, .variants = true, .gen = m.ember(.{ .count = 4, .tail = 0.4 }) },
     .slit = E{ .name = "墨缝月边", .slot = .shared, .gen = m.streak(.{ .width = 0.22, .head = 0.5, .tail = 0.5, .fibres = 3, .ragged = 0.15, .split = 1 }) },
     .moonring = E{ .name = "收拢月环", .slot = .shared, .gen = m.ring(.{ .r = 0.72, .w = 0.045, .breaks = 0.2, .ticks = 9, .tick_len = 0.1, .inner = 0.5 }) },
-    .crackle = E{ .name = "开片纹", .slot = .shared, .gen = m.crack(.{ .scale = 6, .radial = 5, .web = 0.7, .width = 0.018 }) },
+    .crackle = E{ .name = "几何切纹", .slot = .shared, .gen = m.crack(.{ .scale = 6, .radial = 5, .web = 0.7, .width = 0.018 }) },
     .trail = E{ .name = "拖尾流纹", .slot = .shared, .tile_u = true, .gen = m.cord(.{ .strands = 4, .twist = 3, .width = 0.12 }) },
-    .sherd = E{ .name = "瓷片", .slot = .shared, .grid = 2, .variants = true, .gen = m.shard(.{ .sides = 5, .sharp = 0.6 }) },
+    .sherd = E{ .name = "碎片", .slot = .shared, .grid = 2, .variants = true, .gen = m.shard(.{ .sides = 5, .sharp = 0.6 }) },
     .veil = E{ .name = "光壳", .slot = .shared, .tile_u = true, .gen = m.veil(.{ .streaks = 10, .base = 0.5 }) },
     .pan_licks = E{ .name = "流焰纹（遮罩）", .slot = .shared, .tile = true, .gen = m.pan(.{ .kind = .licks, .nx = 10, .ny = 3 }) },
     .pan_cloud = E{ .name = "云絮纹（遮罩）", .slot = .shared, .tile = true, .gen = m.pan(.{ .kind = .cloud, .nx = 4, .sharp = 2 }) },

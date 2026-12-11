@@ -1,4 +1,3 @@
-//! CPU-side draw-list builder: appends skinned meshes, decals, and point lights to a Scene.
 const std = @import("std");
 const math = @import("math");
 const style = @import("../style.zig");
@@ -13,12 +12,10 @@ const Asset = assets.Asset;
 pub const Builder = struct {
     gpa: std.mem.Allocator,
     s: *scene.Scene,
-    /// Dissolve applied to every body drawn through this builder (sight fade-in and ghosts); 0 = solid.
     fade: f32 = 0,
 
     pub const Look = struct { team: [3]f32 = style.porcelain, flash: f32 = 0, hit: [4]f32 = .{ 0, 0, 0, 0 }, frozen: bool = false, stasis: bool = false, petrify: bool = false, tint_override: bool = false, tint_alpha: f32 = 1.0, rim_k: f32 = 0, glow: f32 = 0, hue: [3]f32 = style.gold, crack: f32 = 0, lod: u8 = 1, fade: f32 = 0, pal_base: f32 = -1 };
 
-    /// Upload an 8-color sRGB palette into the Bones SSBO (2 Mat4s) and return its base index.
     pub fn pushPalette(b: Builder, pal: [8][3]f32) f32 {
         const base = b.s.bones.items.len;
         const m0: Mat4 = .{ .m = .{
@@ -55,30 +52,25 @@ pub const Builder = struct {
         }) catch {};
     }
 
-    /// Static one-bone asset.
     pub fn prop(b: Builder, a: Asset, m: Mat4, tint: [3]f32) void {
         b.draw(a, &.{m}, .{ .team = tint });
     }
 
-    /// Static one-bone asset with explicit color tint override & moss suppression.
     pub fn propTinted(b: Builder, a: Asset, m: Mat4, tint: [3]f32) void {
         b.draw(a, &.{m}, .{ .team = tint, .tint_override = true });
     }
 
-    /// Static one-bone asset with emissive self-illumination boost and tint override.
     pub fn propGlow(b: Builder, a: Asset, m: Mat4, tint: [3]f32, glow: f32) void {
         b.draw(a, &.{m}, .{ .team = tint, .tint_override = true, .glow = glow, .flash = @min(glow * 0.15, 0.35) });
     }
 
     pub fn decal(b: Builder, p: Vec2, hx: f32, hy: f32, col: [3]f32, a: f32, kind: f32, rot: f32, param: f32) void {
-        b.s.decals.append(b.gpa, .{ .rect = .{ p.x, p.y, hx, hy }, .color = .{ col[0], col[1], col[2], a }, .shape = .{ kind, rot, param, 0 }, .extra = .{ 0.06, 0, 0, 0 } }) catch {}; // lint:ok
+        b.s.decals.append(b.gpa, .{ .rect = .{ p.x, p.y, hx, hy }, .color = .{ col[0], col[1], col[2], a }, .shape = .{ kind, rot, param, 0 }, .extra = .{ 0.06, 0, 0, 0 } }) catch {};
     }
 
-    /// Full-control decal: `add` 0 = alpha blended, 1 = additive; `t` is effect progress.
     pub fn decalX(b: Builder, p: Vec2, hx: f32, hy: f32, col: [3]f32, a: f32, kind: scene.DK, rot: f32, param: f32, h: f32, add_: f32, t: f32, seed: f32) void {
         b.decalT(p, hx, hy, col, a, kind, rot, param, h, add_, t, seed, 0, .{ -1, 0, 0, 1 });
     }
-    /// `tex` = procedural texture layer + 1 (0 = analytic `kind`); `tex2` = mask (scene.Decal).
     pub fn decalT(b: Builder, p: Vec2, hx: f32, hy: f32, col: [3]f32, a: f32, kind: scene.DK, rot: f32, param: f32, h: f32, add_: f32, t: f32, seed: f32, tex: u16, tex2: [4]f32) void {
         b.s.decals.append(b.gpa, .{ .rect = .{ p.x, p.y, hx, hy }, .color = .{ col[0], col[1], col[2], a }, .shape = .{ @floatFromInt(@backingInt(kind)), rot, param, @floatFromInt(tex) }, .extra = .{ h, add_, t, seed }, .tex2 = tex2 }) catch {};
     }

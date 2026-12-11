@@ -90,6 +90,7 @@
     .skills = .{
         // Q: Rootcaller — swirling hand cast -> glowing lime-gold root comet -> swirling vine ring + leaf/vine chest burst -> Q2 dash
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .grip, .r = 0.50, .h = 0.24, .dur = 0.24, .tex = "grove_vine", .col = .a, .col2 = .b, .k = 1.06, .a = 0.78, .toon = true },
                 .{ .what = .emit, .pk = .glow, .pt = .grip, .count = 6, .jitter = 0.26, .speed = .{ 0.8, 1.8 }, .s0 = 0.15, .s1 = 0.06, .tex = "grove_pollen", .col = .a, .col2 = .b, .k = 1.08, .a = 0.76 },
@@ -109,12 +110,12 @@
                 .{ .what = .stamp, .pt = .ground, .r = 1.85, .dur = 0.38, .grow = 0.45, .spin = 2.8, .tex = "grove_vine", .col = .a, .col2 = .b, .k = 1.25, .a = 0.90, .toon = true, .ramp = .strike },
                 .{ .what = .sprite, .pt = .chest, .r = 0.95, .dur = 0.24, .tex = "forest_hit", .col = .a, .pal2 = .sprout, .k = 1.16, .a = 0.90, .toon = true, .ramp = .strike },
                 .{ .what = .flash, .pt = .chest, .r = 0.72, .dur = 0.14, .col = .a, .k = 1.18, .a = 0.82 },
-                .{ .what = .shock, .at = 0.01, .pt = .ground, .r = 1.60, .dur = 0.28, .col = .a, .k = 1.18, .a = 0.78 },
                 .{ .what = .emit, .at = 0.02, .pt = .chest, .pk = .sliver, .radial = true, .count = 12, .jitter = 0.38, .speed = .{ 1.8, 4.0 }, .s0 = 0.20, .s1 = 0.07, .a = 0.86, .k = 1.12, .tex = "petal_burst", .col = .a, .pal2 = .sprout },
             },
         },
         // W: Brushmaker — lobbed green-gold seed -> subtle ground seed pulse -> lush green 3D reed prop_cluster + soft vision ring + gold-lime empowered AA bolt
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.34, .dur = 0.20, .tex = "seed_pod", .col = .a, .col2 = .b, .k = 1.08, .a = 0.82, .toon = true },
                 .{ .what = .flecks, .pt = .grip, .count = 4, .speed = .{ 1.4, 2.8 }, .col = .a, .k = 1.08 },
@@ -143,6 +144,7 @@
         },
         // E: Triggerseed — cast bloom (variant 2) -> lime dome + thin AoE ring -> amber heat-up (variant 1) -> golden-orange spherical starburst (variant 0), all anchored on a.p (pt = .ground, up = 1.0)
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.38, .dur = 0.18, .tex = "trigger_seed", .col = .a, .col2 = .b, .k = 1.10, .a = 0.80, .toon = true },
             },
@@ -167,6 +169,7 @@
         },
         // R: Daisy! — arrival leaf/dust puff (variant 0), 1st/2nd hit crisp ground green/gold flower sigils (variants 2/3), 3rd hit stone slab wave (variant 1 + segment field), move order (variant 4)
         .{
+            .shape = .circle,
             .cast = .{},
             .release = .{},
             .field = .{ .tex = "daisy_rock", .shell_kind = null, .prop_kind = .ledge, .prop_scale = 0.82, .prop_tint_pal = .mist, .rise_dur = 0.42, .sink_dur = 0.38, .ground_tex = "", .ground_a = 0.0, .perimeter_ring = false, .emit_tex = "daisy_flower", .emit_col = .c, .emit_size = 0.15 },

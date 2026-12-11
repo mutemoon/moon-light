@@ -1,4 +1,3 @@
-//! Jax (Grandmaster at Arms) — clean-room hero kit from docs/wiki/jax.md.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const std = c.std;
@@ -120,27 +119,6 @@ const r_radius: f32 = 375;
 const r_dur: f32 = 8.0;
 const base_hero_radius: f32 = 65.0;
 
-// DynState layout:
-// stacks: Relentless Assault stacks (0..8, 2s)
-// u[0]: W empowered ready (0/1)
-// u[1]: W rank snapshot (1..5)
-// u[2]: E active dodge stance (0/1)
-// u[3]: E rank snapshot (1..5)
-// u[4]: E dodged attacks count (0..5)
-// u[5]: R passive stacks (0..2)
-// u[6]: Q dash in progress (0/1)
-// f[0]: W remaining duration
-// f[1]: E remaining duration
-// f[2]: E elapsed duration
-// f[3]: R passive stack timer
-// f[4]: R active remaining duration
-// f[5]: R active bonus armor
-// f[6]: R active bonus MR
-// f[7]: Master Angler river idle timer
-// f[8]: Master Angler fish cycle timer
-// f[9]: Q pending physical damage
-// ent[0]: Q target unit (or .none for ward)
-
 fn bonusAd(h: *const c.comp.Hero, st: c.data.Stats) f32 {
     const base_ad = def.base.ad + def.per.ad * @as(f32, @floatFromInt(h.level -| 1));
     return @max(0.0, st.ad - base_ad);
@@ -238,7 +216,6 @@ fn countDodgedAttacksThisTick(g: *Game, e: Entity) u8 {
     var dodged: u8 = 0;
     const my_team = c.teamOf(g, e);
 
-    // Melee basic attacks that swung at Jax this tick (controlSystem sets anim = 1.0 on swing).
     var aq = g.w.query(&.{ .attack, .unit, .buffs });
     while (aq.next()) |r| {
         const u = r.get(.unit);
@@ -249,7 +226,6 @@ fn countDodgedAttacksThisTick(g: *Game, e: Entity) u8 {
         dodged +|= 1;
     }
 
-    // Ranged basic-attack projectiles that arrived at Jax this tick (queued for flush).
     for (g.w.dead.items) |pe| {
         const pr = g.w.get(pe, .proj) orelse continue;
         if (!pr.flags.basic or !pr.target.eql(e)) continue;
@@ -786,7 +762,6 @@ test "jax Q leaps to enemy or ward and deals physical damage" {
     try std.testing.expect(c.posOf(g, p).dist(c.posOf(g, foe)) < 160);
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0);
 
-    // Ward leap.
     g.w.get(p, .hero).?.cd[0] = 0;
     g.command(p, .{ .place_ward = .{ .x = 7350, .y = 7000 } });
     g.tick();
@@ -810,7 +785,6 @@ test "jax W grants +50 range, resets attack timer, and empowers Q or basic attac
     g.tick();
     c.runSim(g, 0.05);
 
-    // Put attack on cooldown, then W resets it and adds +50 range.
     g.w.get(p, .attack).?.cd = 1.0;
     g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6400, .y = 7000 } } });
     g.tick();
@@ -846,7 +820,6 @@ test "jax E dodges basic attacks, reduces AoE damage, and stuns on recast" {
     g.tick();
     c.runSim(g, 0.05);
 
-    // Measure AoE ability damage without E, then with E active (25% reduced).
     const hp_before_no_e = g.w.get(p, .health).?.hp;
     g.command(foe, .{ .cast = .{ .slot = 0, .at = .{ .x = 6400, .y = 7000 } } });
     c.runSim(g, 0.70);
@@ -868,7 +841,6 @@ test "jax E dodges basic attacks, reduces AoE damage, and stuns on recast" {
     const dmg_with_e = hp_before_e - g.w.get(p, .health).?.hp;
     try std.testing.expect(dmg_with_e < dmg_no_e * 0.85);
 
-    // Dodge incoming basic attacks while E continues, then recast at >= 1s.
     c.runSim(g, 0.25);
     const hp_before_dodge = g.w.get(p, .health).?.hp;
     g.command(foe, .{ .attack = p });
@@ -922,7 +894,6 @@ test "jax R grants armor/MR on champion hit and passive triggers every 3rd or 2n
     try std.testing.expect(g.w.get(p, .stats).?.armor >= ar0 + 70);
     try std.testing.expect(g.w.get(p, .stats).?.mr >= mr0 + 40);
 
-    // During R active, passive triggers every 2nd basic attack (1st builds 1 stack, 2nd procs & resets to 0).
     const h = g.w.get(p, .hero).?;
     try std.testing.expectEqual(@as(u8, 1), rStackThreshold(&h.kit.dyn));
     g.command(p, .{ .attack = foe });

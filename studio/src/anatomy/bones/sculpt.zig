@@ -1,11 +1,3 @@
-//! Pure-Zig Parametric Osteology Sculpting Engine (`bone_sculpt.zig`):
-//! Provides museum-grade procedural 3D bone generation primitives with ZERO external meshes:
-//!   1) Full analytical 3D SDF primitive & smooth-CSG library (ellipsoids, exact round-cones,
-//!      toroidal rings for sockets/foramina, oriented boxes, smooth union/subtraction/intersection).
-//!   2) Fast Pure-Quad Naive Surface Nets extractor (`extractSdfMesh`) with exact outward CCW winding,
-//!      Newton zero-level projection, volume-preserving Taubin fairing, and 4-tap volumetric SDF Ambient Occlusion!
-//!   3) High-resolution custom cross-section parametric tube lofter (`addSculptedTube`) with dome end caps
-//!      (ideal for slender curved ribs, fibula, clavicles, metacarpals, metatarsals, and phalanges).
 const std = @import("std");
 const math = @import("ui_kit").math;
 const spec = @import("../../core/spec.zig");
@@ -16,10 +8,6 @@ pub const Vec3 = math.Vec3;
 pub const QuadMesh = qm.QuadMesh;
 pub const Vertex = qm.Vertex;
 pub const Region = spec.Region;
-
-// =============================================================================
-// 1. ANALYTICAL 3D SDF PRIMITIVES & SMOOTH CSG OPERATORS
-// =============================================================================
 
 pub inline fn smoothstep(e0: f32, e1: f32, x: f32) f32 {
     const t = std.math.clamp((x - e0) / (e1 - e0), 0.0, 1.0);
@@ -36,7 +24,6 @@ pub inline fn smax(a: f32, b: f32, k: f32) f32 {
     return -smin(-a, -b, k);
 }
 
-/// Smooth CSG subtraction: carves `b` out of `a` with fillet radius `k` (sockets, fossae, foramina, notches!).
 pub inline fn sdSub(a: f32, b: f32, k: f32) f32 {
     return smax(a, -b, k);
 }
@@ -46,7 +33,6 @@ pub inline fn sdSphere(p: Vec3, c: Vec3, r: f32) f32 {
     return @sqrt(d.dot(d)) - r;
 }
 
-/// Anisotropic axis-aligned ellipsoid (exact on principal axes, C1 smooth everywhere).
 pub inline fn sdEllipsoid(p: Vec3, c: Vec3, rad: Vec3) f32 {
     const q = p.sub(c);
     const rx = @max(rad.x, 1e-4);
@@ -61,14 +47,12 @@ pub inline fn sdEllipsoid(p: Vec3, c: Vec3, rad: Vec3) f32 {
     return k0 * (k0 - 1.0) / @max(k1, 1e-6);
 }
 
-/// Arbitrarily oriented ellipsoid defined by orthonormal frame `(ux, uy, uz)` and radii `rad`.
 pub inline fn sdEllipsoidFrame(p: Vec3, c: Vec3, ux: Vec3, uy: Vec3, uz: Vec3, rad: Vec3) f32 {
     const d = p.sub(c);
     const lp = Vec3.init(d.dot(ux), d.dot(uy), d.dot(uz));
     return sdEllipsoid(lp, Vec3{}, rad);
 }
 
-/// Exact capsule between `a` and `b` with constant radius `r`.
 pub inline fn sdCapsule(p: Vec3, a: Vec3, b: Vec3, r: f32) f32 {
     const pa = p.sub(a);
     const ba = b.sub(a);
@@ -78,7 +62,6 @@ pub inline fn sdCapsule(p: Vec3, a: Vec3, b: Vec3, r: f32) f32 {
     return @sqrt(d.dot(d)) - r;
 }
 
-/// Exact Inigo Quilez `sdRoundCone`: smooth tapered capsule from `(a, ra)` to `(b, rb)` with ZERO step artifacts!
 pub inline fn sdRoundCone(p: Vec3, a: Vec3, b: Vec3, ra: f32, rb: f32) f32 {
     const ba = b.sub(a);
     const l2 = ba.dot(ba);
@@ -100,7 +83,6 @@ pub inline fn sdRoundCone(p: Vec3, a: Vec3, b: Vec3, ra: f32, rb: f32) f32 {
     return (@sqrt(x2 * a2 * il2) + y * rr) * il2 - ra;
 }
 
-/// Anisotropic flat/elliptical capsule segment (great for flat bone plates, iliac blades, zygomatic arches, scapular spine!).
 pub inline fn sdFlatCapsule(p: Vec3, a: Vec3, b: Vec3, flat_axis: Vec3, r_wide_a: f32, r_wide_b: f32, r_thin_a: f32, r_thin_b: f32) f32 {
     const ab = b.sub(a);
     const ab2 = ab.dot(ab);
@@ -127,7 +109,6 @@ pub inline fn sdFlatCapsule(p: Vec3, a: Vec3, b: Vec3, flat_axis: Vec3, r_wide_a
     return k0 * (k0 - 1.0) / @max(k1, 1e-6);
 }
 
-/// Rounded axis-aligned box.
 pub inline fn sdRoundBox(p: Vec3, c: Vec3, half: Vec3, r: f32) f32 {
     const d = p.sub(c);
     const qx = @abs(d.x) - half.x;
@@ -139,15 +120,12 @@ pub inline fn sdRoundBox(p: Vec3, c: Vec3, half: Vec3, r: f32) f32 {
     return @sqrt(ox * ox + oy * oy + oz * oz) + @min(@max(qx, @max(qy, qz)), 0.0) - r;
 }
 
-/// Oriented rounded box defined by orthonormal axes `(ux, uy, uz)`.
 pub inline fn sdBoxFrame(p: Vec3, c: Vec3, ux: Vec3, uy: Vec3, uz: Vec3, half: Vec3, r: f32) f32 {
     const d = p.sub(c);
     const lp = Vec3.init(d.dot(ux), d.dot(uy), d.dot(uz));
     return sdRoundBox(lp, Vec3{}, half, r);
 }
 
-/// Oriented torus centered at `c` with ring normal `axis`, major radius `R`, tube radius `r`.
-/// Ideal for orbital rims, acetabulum lunate rim, obturator ring, vertebral neural arch!
 pub inline fn sdTorus(p: Vec3, c: Vec3, axis: Vec3, major_r: f32, minor_r: f32) f32 {
     const d = p.sub(c);
     const ax = axis.norm();
@@ -158,8 +136,6 @@ pub inline fn sdTorus(p: Vec3, c: Vec3, axis: Vec3, major_r: f32, minor_r: f32) 
     return @sqrt(qx * qx + h * h) - minor_r;
 }
 
-/// Distance to a thick rounded triangle plate `(a, b, c)` with thickness `half_thick`!
-/// SUPER useful for curved scapular blade, iliac wing, sternum plate, and sacrum!
 pub inline fn sdTrianglePlate(p: Vec3, a: Vec3, b: Vec3, c: Vec3, half_thick: f32) f32 {
     const ba = b.sub(a);
     const pa = p.sub(a);
@@ -176,7 +152,6 @@ pub inline fn sdTrianglePlate(p: Vec3, a: Vec3, b: Vec3, c: Vec3, half_thick: f3
     const s2: i32 = if (ac.cross(nor).dot(pc) >= 0.0) 1 else -1;
 
     var d2: f32 = 0.0;
-    // All three signs agree (either all +1 or all -1 -> |sum| == 3) when point projects INSIDE triangle!
     if (s0 + s1 + s2 != 3 and s0 + s1 + s2 != -3) {
         const e0 = ba.mul(std.math.clamp(ba.dot(pa) / @max(ba.dot(ba), 1e-10), 0.0, 1.0)).sub(pa);
         const e1 = cb.mul(std.math.clamp(cb.dot(pb) / @max(cb.dot(cb), 1e-10), 0.0, 1.0)).sub(pb);
@@ -189,12 +164,10 @@ pub inline fn sdTrianglePlate(p: Vec3, a: Vec3, b: Vec3, c: Vec3, half_thick: f3
     return @sqrt(d2) - half_thick;
 }
 
-/// Smooth half-space plane: negative on `-normal` side, positive on `+normal` side.
 pub inline fn sdPlane(p: Vec3, pt: Vec3, normal: Vec3) f32 {
     return p.sub(pt).dot(normal.norm());
 }
 
-/// Helper: build an orthonormal frame `(ux, uy, uz)` from a primary direction `dir` and hint `up_hint`.
 pub fn makeFrame(dir: Vec3, up_hint: Vec3) struct { ux: Vec3, uy: Vec3, uz: Vec3 } {
     const uy = if (dir.dot(dir) > 1e-10) dir.norm() else Vec3.init(0, 1, 0);
     var uz = up_hint.sub(uy.mul(up_hint.dot(uy)));
@@ -206,10 +179,6 @@ pub fn makeFrame(dir: Vec3, up_hint: Vec3) struct { ux: Vec3, uy: Vec3, uz: Vec3
     const ux = uy.cross(uz).norm();
     return .{ .ux = ux, .uy = uy, .uz = uz };
 }
-
-// =============================================================================
-// 2. PURE-QUAD NAIVE SURFACE NETS SDF EXTRACTOR WITH VOLUMETRIC SDF AO
-// =============================================================================
 
 fn sdfGrad(ctx: anytype, comptime evalFn: fn (@TypeOf(ctx), Vec3) f32, p: Vec3, eps: f32) Vec3 {
     const dx = evalFn(ctx, Vec3.init(p.x + eps, p.y, p.z)) - evalFn(ctx, Vec3.init(p.x - eps, p.y, p.z));
@@ -230,11 +199,6 @@ fn sdfVolumetricAO(ctx: anytype, comptime evalFn: fn (@TypeOf(ctx), Vec3) f32, p
     return std.math.clamp(1.0 - occ * 0.78, 0.24, 1.0);
 }
 
-/// Extracts a watertight, organic pure-quad mesh from ANY parametric 3D SDF inside `[bmin, bmax]`.
-/// - `evalFn(ctx, p) < 0` is INSIDE the bone; `>= 0` is OUTSIDE.
-/// - `xformFn(xform_ctx, p_local)` maps local bone space -> posed world space (e.g. `atlas.pt(.head, p)`).
-/// - Set `flip_winding = true` ONLY if `xformFn` performs an odd mirror reflection (det < 0).
-/// - Stores true 4-tap volumetric SDF Ambient Occlusion in `Vertex.extra` (read automatically by `compiler.zig`!).
 pub fn extractSdfMesh(
     gpa: std.mem.Allocator,
     out: *QuadMesh,
@@ -259,7 +223,6 @@ pub fn extractSdfMesh(
     const dz = (bmax.z - bmin.z) / @as(f32, @floatFromInt(nz));
     const h_min = @min(dx, @min(dy, dz));
 
-    // 1. Sample 3D SDF grid in parallel across Z slices (100% deterministic!)
     const vals = try gpa.alloc(f32, gx * gy * gz);
     defer gpa.free(vals);
     {
@@ -301,16 +264,15 @@ pub fn extractSdfMesh(
     defer local_pts.deinit(gpa);
 
     const edges = [12][2]u8{
-        .{ 0, 1 }, .{ 2, 3 }, .{ 4, 5 }, .{ 6, 7 }, // X edges
-        .{ 0, 2 }, .{ 1, 3 }, .{ 4, 6 }, .{ 5, 7 }, // Y edges
-        .{ 0, 4 }, .{ 1, 5 }, .{ 2, 6 }, .{ 3, 7 }, // Z edges
+        .{ 0, 1 }, .{ 2, 3 }, .{ 4, 5 }, .{ 6, 7 },
+        .{ 0, 2 }, .{ 1, 3 }, .{ 4, 6 }, .{ 5, 7 },
+        .{ 0, 4 }, .{ 1, 5 }, .{ 2, 6 }, .{ 3, 7 },
     };
     const corner_off = [8][3]f32{
         .{ 0, 0, 0 }, .{ 1, 0, 0 }, .{ 0, 1, 0 }, .{ 1, 1, 0 },
         .{ 0, 0, 1 }, .{ 1, 0, 1 }, .{ 0, 1, 1 }, .{ 1, 1, 1 },
     };
 
-    // 2. Place one Surface Nets vertex per sign-changing cell (deterministic order), then Newton-project in parallel!
     for (0..nz) |cz| {
         for (0..ny) |cy| {
             for (0..nx) |cx| {
@@ -356,7 +318,6 @@ pub fn extractSdfMesh(
     const n_local = local_pts.items.len;
     if (n_local == 0) return;
 
-    // 2B. Parallel exact Newton projection onto zero isosurface!
     {
         const ProjCtx = struct { pts: []Vec3, ctx: @TypeOf(ctx), eps: f32, clamp_r: f32 };
         var pctx: ProjCtx = .{ .pts = local_pts.items, .ctx = ctx, .eps = h_min * 0.45, .clamp_r = h_min * 0.45 };
@@ -375,7 +336,6 @@ pub fn extractSdfMesh(
         jobs.parallelFor(n_local, 64, ProjCtx, &pctx, projWork);
     }
 
-    // 3. Emit exact outward CCW pure quads for every sign-changing interior grid edge
     var local_quads: std.ArrayList([4]u32) = .empty;
     defer local_quads.deinit(gpa);
 
@@ -386,7 +346,6 @@ pub fn extractSdfMesh(
         }
     }.run;
 
-    // X-edges: (ix, iy, iz) -> (ix+1, iy, iz), iy in 1..ny, iz in 1..nz
     for (1..nz) |iz| {
         for (1..ny) |iy| {
             for (0..nx) |ix| {
@@ -402,7 +361,6 @@ pub fn extractSdfMesh(
             }
         }
     }
-    // Y-edges: (ix, iy, iz) -> (ix, iy+1, iz), ix in 1..nx, iz in 1..nz
     for (1..nz) |iz| {
         for (0..ny) |iy| {
             for (1..nx) |ix| {
@@ -418,7 +376,6 @@ pub fn extractSdfMesh(
             }
         }
     }
-    // Z-edges: (ix, iy, iz) -> (ix, iy, iz+1), ix in 1..nx, iy in 1..ny
     for (0..nz) |iz| {
         for (1..ny) |iy| {
             for (1..nx) |ix| {
@@ -437,7 +394,6 @@ pub fn extractSdfMesh(
 
     if (local_quads.items.len == 0) return;
 
-    // 4. Volume-Preserving Taubin Fairing + Exact SDF Surface Re-Projection (eliminates 100% of voxel staircasing!)
     if (smooth_iters > 0) {
         const nbr_sum = try gpa.alloc(Vec3, n_local);
         defer gpa.free(nbr_sum);
@@ -465,7 +421,6 @@ pub fn extractSdfMesh(
                     }
                 }
             }
-            // Snap gently back onto exact zero level-set in parallel so thin ridges & sharp sockets never wash out!
             const ReprojCtx = struct { pts: []Vec3, ctx: @TypeOf(ctx), eps: f32, clamp_r: f32 };
             var rctx: ReprojCtx = .{ .pts = local_pts.items, .ctx = ctx, .eps = h_min * 0.45, .clamp_r = h_min * 0.50 };
             const reprojWork = struct {
@@ -484,7 +439,6 @@ pub fn extractSdfMesh(
         }
     }
 
-    // 5. Parallel 4-tap volumetric SDF AO + transform into posed world space!
     const base_v: u32 = @intCast(out.verts.items.len);
     try out.verts.resize(gpa, base_v + n_local);
     try out.quads.ensureUnusedCapacity(gpa, local_quads.items.len);
@@ -534,13 +488,6 @@ pub fn extractSdfMesh(
     }
 }
 
-// =============================================================================
-// 3. HIGH-RES PARAMETRIC CROSS-SECTION TUBE LOFTER (RIBS, CLAVICLE, PHALANGES!)
-// =============================================================================
-
-/// Builds a closed, smooth, dome-capped pure-quad parametric bone tube along `pts[0..n_pts]`
-/// using a custom anatomical cross-section profile `profileFn(ctx, t, theta) -> [2]f32` (returns `(u_offset, v_offset)`).
-/// Ideal for thin curved ribs with costal grooves, triangular-prism tibiae, clavicles, and articulated phalanges!
 pub fn addSculptedTube(
     out: *QuadMesh,
     pts: []const Vec3,
@@ -554,8 +501,7 @@ pub fn addSculptedTube(
     const n = pts.len;
     const nr = radial_segs;
 
-    // Parallel-transport frame along curve (twist-free!)
-    var rings = try out.gpa.alloc([24]u32, n + 2); // +2 rounded dome end rings for smooth epiphyses!
+    var rings = try out.gpa.alloc([24]u32, n + 2);
     defer out.gpa.free(rings);
 
     var prev_v = Vec3{};
@@ -611,7 +557,6 @@ pub fn addSculptedTube(
         }
     }
 
-    // Smooth dome shoulder ring at start (rings[0]) and end (rings[n+1]) so ends are organic rounded bone heads!
     var avg_r0: f32 = 0;
     var avg_r1: f32 = 0;
     for (0..nr) |k| {
@@ -658,7 +603,6 @@ pub fn addSculptedTube(
     }
 }
 
-/// Adds an invisible bone collision proxy into `AnatomyScene` so L5 skin wrap & bone_prox stay exact & blazing fast!
 pub fn addBoneProxy(
     scene: *sys.AnatomyScene,
     name: []const u8,

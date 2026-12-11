@@ -1,4 +1,3 @@
-//! Projectile simulation across homing, linear, boomerang, and orbiting modes plus field interactions.
 const std = @import("std");
 const math = @import("math");
 const style = @import("../style.zig");
@@ -86,7 +85,6 @@ pub fn spawnHoming(g: *Game, o: HomingOpt) Entity {
     });
 }
 
-/// Spawns `count` staggered visual-only homing shots trailing behind `start` toward `target`.
 pub fn spawnBasicFlurry(g: *Game, src: Entity, team: u8, start: Vec2, target: Entity, speed: f32, color: [3]f32, vfx_slot: u8, vfx_variant: u8, count: u8) void {
     const tp = if (g.w.get(target, .pos)) |p| p.p else return;
     const dir = tp.sub(start).norm();
@@ -104,7 +102,6 @@ pub fn spawnBasicFlurry(g: *Game, src: Entity, team: u8, start: Vec2, target: En
     }
 }
 
-/// Spawns a custom-routed summon basic attack homing shot honoring `sm.attack_vfx_*` and splash `explode`.
 pub fn spawnSummonShot(g: *Game, e: Entity, u: *const comp.Unit, sm: *const @import("summon.zig").Comp, target: Entity, speed: f32, dmg: f32, flags: comp.DamageFlags) void {
     const owner = if (!sm.owner.isNone()) sm.owner else e;
     const sp = if (g.w.get(e, .pos)) |ps| ps.p else return;

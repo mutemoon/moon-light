@@ -157,6 +157,7 @@
     .skills = .{
         // Q: 指令：攻击 (Command: Attack) — violet comet wake + cyan-blue arrival ring + persistent ground Ball (slot 0)
         .{
+            .shape = .circle,
             .cast = .{},
             .release = .{},
             .proj = .{ .tex = "clock_ball", .shell_kind = .sphere, .r = 0.36, .h = 0.36, .fly_h = 0.72, .spin = 3.2, .ink = true, .toon = true, .col = .a, .col2 = .b, .k = 1.02, .a = 0.96, .trail_w = 0.56, .trail_l = 2.4, .emit_pk = .spark, .emit_tex = "command_trail" },
@@ -172,6 +173,7 @@
         },
         // W: 指令：失谐 (Command: Dissonance) — sonic dome pulse + 3s cobalt 32-tooth gear ring & crisp silver concentric rings
         .{
+            .shape = .circle,
             .cast = .{},
             .release = .{},
             .field = .{ .shell_kind = null, .ground_tex = "dissonance_field", .ground_a = 0.90, .ground_add = 0.0, .pal = .storm, .pal2 = .shadow, .k = 0.92, .spin = 0.0, .perimeter_ring = false, .ink_ground = false },
@@ -188,6 +190,7 @@
         },
         // E: 指令：保护 (Command: Protect) — pale-aqua homing flight + shoulder-orbiting Ball (slot 2) + gyroscopic rings
         .{
+            .shape = .line,
             .cast = .{},
             .release = .{},
             .proj = .{ .tex = "clock_ball", .shell_kind = .sphere, .r = 0.36, .h = 0.36, .fly_h = 0.85, .spin = 3.6, .ink = true, .toon = true, .pal = .aqua, .col2 = .b, .k = 1.10, .a = 0.96, .trail_w = 0.38, .trail_l = 2.1, .emit_pk = .spark, .emit_tex = "protect_trail" },
@@ -202,6 +205,7 @@
         },
         // R: 指令：冲击波 (Command: Shockwave) — variant 1: 0.50s 4 inward tendrils + violet Ball aura; variant 0: violet shockwave + target swirls
         .{
+            .shape = .circle,
             .cast = .{},
             .release = .{},
             .area = .{

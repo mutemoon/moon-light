@@ -61,6 +61,7 @@
     .skills = .{
         // Q: 暗黑法球 (Dark Sphere) — 0.60s swirling magenta formation -> sharp pink-magenta star detonation & pitch-black violet-rimmed sphere
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.42, .dur = 0.16, .col = .b, .k = 1.18, .a = 0.80 },
             },
@@ -87,6 +88,7 @@
         },
         // W: 意志之力 (Force of Will) — elevated telekinetic grab + tether -> parabolic throw -> dark crater & tall vertical streaks
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .grip, .r = 0.56, .h = 0.22, .dur = 0.22, .tex = "gravity_well", .col = .b, .col2 = .a, .k = 1.20, .a = 0.86, .toon = true, .spin = 2.6 },
                 .{ .what = .flash, .pt = .grip, .r = 0.44, .dur = 0.16, .col = .b, .k = 1.18, .a = 0.78 },
@@ -109,6 +111,7 @@
         },
         // E: 弱者退散 (Scatter the Weak) — full 7m broad ink-violet sweeping force wave + launched Dark Sphere streak
         .{
+            .shape = .cone,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 0.95, .h = 0.32, .dur = 0.24, .tex = "scatter_wave", .col = .b, .col2 = .a, .k = 1.20, .a = 0.82, .toon = true },
             },
@@ -129,6 +132,7 @@
         },
         // R: 能量倾泻 (Unleashed Power) — dark-core curving sphere barrage + violet comet tails + 100-Splinter crimson execute
         .{
+            .shape = .single,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.15, .h = 0.36, .dur = 0.26, .tex = "sovereign_crest", .mask = "void_mask", .dark_core = true, .distort = true, .ink = true, .toon = true, .col = .b, .col2 = .a, .k = 1.26, .a = 0.90, .spin = 2.8 },
                 .{ .what = .light, .pt = .chest, .r = 5.0, .dur = 0.32, .col = .b, .k = 1.2 },

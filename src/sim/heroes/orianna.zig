@@ -1,4 +1,3 @@
-//! 奥莉安娜 — 发条魔灵（阵地法师）：发条上弦连击增伤、Q指令移动魔球、W脉冲加减速、E护盾加抗性、R延迟聚拢眩晕。
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const data = c.data;
@@ -69,7 +68,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.025,
     },
     .projectile_speed = 1450,
-    .visual_base = .glint,
+    .visual_base = .fiora,
     .resource = .mana,
     .skill_order = .{ 0, 1, 2 },
     .build = &.{ .dorans_ring, .sorc_shoes, .liandrys, .rabadons, .zhonyas, .void_staff },
@@ -215,7 +214,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         d.pt[0] = my_pos;
     }
 
-    // Step Ball mode & flights.
     switch (@as(BallMode, @enumFromInt(d.u[0]))) {
         .uninit, .self => d.pt[0] = my_pos,
         .ground => {
@@ -243,14 +241,12 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         .travel => stepBallFlight(g, e, h, u.team, my_pos),
     }
 
-    // Lingering W Dissonance field.
     if (d.f[8] > 0) {
         d.f[8] -= c.dt;
         applyDissonanceField(g, e, u.team, d.pt[3], d.u[4]);
         if (d.f[8] <= 0) d.f[8] = 0;
     }
 
-    // Delayed R Shockwave detonation around Ball.
     if (d.f[5] > 0) {
         d.f[5] -= c.dt;
         if (d.f[5] <= 0) {
@@ -505,7 +501,6 @@ fn stepBallFlight(g: *Game, e: Entity, h: *comp.Hero, team: u8, my_pos: Vec2) vo
     d.pt[0] = start.add(dir.mul(d_next));
     d.f[9] = d_next;
 
-    // Sweep enemies crossed along [d_prev, d_next] once per flight.
     var q = g.w.query(&.{ .unit, .pos, .health });
     while (q.next()) |r| {
         const tu = r.get(.unit);
@@ -527,7 +522,6 @@ fn stepBallFlight(g: *Game, e: Entity, h: *comp.Hero, team: u8, my_pos: Vec2) vo
 
     switch (purpose) {
         .attack_q => {
-            // Arrival splash hits enemies inside arrival circle that missed the swept path.
             var aq = g.w.query(&.{ .unit, .pos, .health });
             while (aq.next()) |r| {
                 const tu = r.get(.unit);
@@ -656,7 +650,6 @@ test "orianna P Q W E R exercise" {
     g.teleport(foe, foe_pos);
     g.tick();
 
-    // P: Clockwork Windup basic attack + stacking bonus magic damage
     const hp0 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .attack = foe });
     c.runSim(g, 1.5);
@@ -664,7 +657,6 @@ test "orianna P Q W E R exercise" {
     g.command(p, .stop);
     c.runSim(g, 0.2);
 
-    // Q: Command Attack moves Ball to foe, deals damage, and leaves slot-0 ground Ball field
     const hp1 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 0, .at = foe_pos } });
     c.runSim(g, 0.5);
@@ -676,7 +668,6 @@ test "orianna P Q W E R exercise" {
     }
     try c.std.testing.expect(saw_q_field);
 
-    // W: Command Dissonance damages & slows foe around Ball + hastes Orianna (sourced) + spawns slot-1 field
     const hp2 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 1, .at = foe_pos } });
     c.runSim(g, 0.35);
@@ -693,7 +684,6 @@ test "orianna P Q W E R exercise" {
     }
     try c.std.testing.expect(saw_w_haste_src);
 
-    // R: Command Shockwave emits telegraph_ring during 0.50s delay, then pulls & stuns foe
     const hp3 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = foe_pos } });
     c.runSim(g, 0.25);
@@ -709,7 +699,6 @@ test "orianna P Q W E R exercise" {
     try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp3);
     try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
 
-    // E: Command Protect returns Ball via homing proj to Orianna and grants sourced shield + clears slot-0 field
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6400, .y = 7000 } } });
     c.runSim(g, 0.5);
     try c.std.testing.expect(g.w.get(p, .health).?.shield > 0);

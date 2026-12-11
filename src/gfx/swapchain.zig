@@ -1,4 +1,3 @@
-//! Swapchain, HDR/MSAA/depth targets and the bloom chain sizes.
 const std = @import("std");
 const c = @import("c");
 const R = @import("renderer.zig");
@@ -9,8 +8,6 @@ const hdr_format = R.hdr_format;
 const depth_format = R.depth_format;
 const max_bloom_levels = R.bloom_levels;
 pub const bloomExtent = skin_pass.bloomExtent;
-
-// ---------------------------------------------------------- swapchain
 
 pub fn destroySwapchainViews(r: *Renderer) void {
     if (r.views.len == 0) return;

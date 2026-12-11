@@ -1,4 +1,3 @@
-//! Gangplank (普朗克) — The Saltwater Scourge: Trial by Fire, Parrrley, citrus cleanse, Powder Kegs, and Cannon Barrage.
 const c = @import("common.zig");
 const data = c.data;
 const comp = c.comp;
@@ -19,32 +18,8 @@ const r_radius: f32 = 580;
 const r_dur: f32 = 8.0;
 const r_waves: f32 = 12.0;
 
-// dyn layout:
-// f[0]    : Trial by Fire static cooldown (15s, reset on keg detonation)
-// f[1]    : Active Trial by Fire true-damage burn remaining duration (2s)
-// f[2]    : Active Trial by Fire true-damage per second
-// f[3]    : Q kill-looting credit timer (Parrrley projectile)
-// f[4]    : Barrel kill-looting credit timer (Q-detonated Powder Keg)
-// f[5]    : R Cannon Barrage intro telegraph delay before wave 1 lands
-// f[6]    : R Cannon Barrage wave timer accumulator
-// f[7]    : R Cannon Barrage wave interval
-// f[8]    : R Cannon Barrage wave damage
-// f[9]    : Pending Q-to-barrel bullet flight timer
-// f[10]   : Pending Q-to-barrel damage
-// u[0]    : Charges initialized flag (0 -> 1)
-// u[1]    : Pending walk-to-barrel flag (1 = moving toward barrel at pt[0])
-// u[2]    : Trial by Fire ready visual flag (1 = blade aflame)
-// u[3]    : R Cannon Barrage remaining salvo waves
-// u[4]    : Pending Q-to-barrel active flag (1 = bullet in flight toward pt[2])
-// ent[0]  : Active Trial by Fire burn target
-// ent[1]  : Last Q homing target
-// pt[0]   : Target barrel position for pending melee barrel attack
-// pt[1]   : R Cannon Barrage target center
-// pt[2]   : Target barrel position for pending Q barrel shot
-// perm_u  : Silver Serpents count
-
 pub const def: data.HeroDef = .{
-    .name = "Gangplank",
+    .name = "普朗克",
     .title = "海洋之灾",
     .role = "战士",
     .lore = "盘踞比尔吉沃特的狠辣船长，以火药桶连锁爆破战场，并用加农炮弹幕支援全图。",
@@ -229,7 +204,6 @@ fn detonateKeg(g: *Game, e: Entity, h: *comp.Hero, idx: usize, trigger_dmg: f32,
         _ = c.effect.applyCc(g, e, ev.dst, .slow, 2.0, slow_amt);
     }
 
-    // Destroying a Powder Keg resets Trial by Fire cooldown and grants its MS burst.
     d.f[0] = 0;
     d.u[2] = 1;
     grantTrialMs(g, e, h.level);
@@ -316,7 +290,6 @@ pub fn onMoveOrder(g: *Game, e: Entity, p: Vec2) bool {
 }
 
 pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, _: Vec2) bool {
-    // Allow Remove Scurvy to cleanse stun even while stunned.
     if (slot == 1) {
         const b = g.w.get(e, .buffs) orelse return false;
         if (c.effect.blocksCast(b) and c.abilities.ready(h, 1)) {
@@ -339,7 +312,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     if (d.f[3] > 0) d.f[3] = @max(0.0, d.f[3] - c.dt);
     if (d.f[4] > 0) d.f[4] = @max(0.0, d.f[4] - c.dt);
 
-    // R Cannon Barrage intro telegraph -> active zone + salvo visual waves.
     const u = g.w.get(e, .unit).?;
     if (d.f[5] > 0) {
         d.f[5] = @max(0.0, d.f[5] - c.dt);
@@ -363,7 +335,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Trial by Fire true-damage DoT tick.
     if (d.f[1] > 0) {
         const tgt = d.ent[0];
         if (tgt.isNone() or g.aliveUnit(tgt) == null) {
@@ -381,7 +352,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Pending Q projectile flight to Powder Keg.
     if (d.u[4] == 1) {
         d.f[9] -= c.dt;
         if (d.f[9] <= 0) {
@@ -393,7 +363,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Pending melee walk to Powder Keg.
     if (d.u[1] == 1) {
         if (g.fields.findNearestBarrel(e, d.pt[0], 100.0)) |b_idx| {
             const st = g.w.get(e, .stats).?.*;
@@ -409,7 +378,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Cannon Barrage slow waves (+ Raise Morale ally MS if >= 500 Silver Serpents).
     for (g.fields.list) |f| {
         if (f.kind != .ground_zone or f.left <= 0 or !f.owner.eql(e)) continue;
         const enemies = c.effect.queryCircle(g, e, u.team, f.p, f.radius, .{});
@@ -454,7 +422,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.spell.origin_slot) {
         0 => {
-            // Q: Parrrley (shoot friendly barrel if closest at cursor, else homing/linear shot).
             const r_idx = c.rankIdx(r, 5);
             var q_dmg: f32 = 10.0 + 30.0 * @as(f32, @floatFromInt(r_idx)) + ctx.stats.ad;
             const is_crit = ctx.stats.crit > 0 and g.prng.random().float(f32) < ctx.stats.crit;
@@ -526,7 +493,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
         },
         1 => cleanseAndHeal(g, e, h),
         2 => {
-            // E: Powder Keg.
             ensureCharges(h);
             const delta = ctx.cursor.sub(my_pos);
             const dist = @min(delta.len(), e_range);
@@ -539,7 +505,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         3 => {
-            // R: Cannon Barrage (0.50s intro telegraph emblem -> global 8s bombardment zone).
             const r_idx = c.rankIdx(r, 3);
             const wave_dmg: f32 = 40.0 + 30.0 * @as(f32, @floatFromInt(r_idx)) + 0.10 * ctx.stats.ap;
             const wave_count: u8 = if (d.perm_u >= 500) 18 else @intFromFloat(r_waves);
@@ -616,14 +581,12 @@ test "gangplank kit" {
 
     const h = g.w.get(p, .hero).?;
 
-    // E places a barrel with 3 charge bank initialized and slot 2 assigned.
     g.command(p, .{ .cast = .{ .slot = 2, .at = foe_pos } });
     c.runSim(g, 0.35);
     const b_idx = g.fields.findNearestBarrel(p, foe_pos, 100) orelse return error.TestUnexpectedResult;
     try c.std.testing.expectEqual(@as(u8, 2), g.fields.list[b_idx].slot);
     try c.std.testing.expectEqual(@as(u8, 2), h.spell.charges[2].charges);
 
-    // Q shoots the friendly barrel, flying to it and detonating it + resetting passive CD.
     h.kit.dyn.f[0] = 10.0;
     const hp_before_keg = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 0, .at = foe_pos } });
@@ -632,7 +595,6 @@ test "gangplank kit" {
     try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_keg);
     try c.std.testing.expectEqual(@as(f32, 0), h.kit.dyn.f[0]);
 
-    // Sequential barrel chain: 2 barrels 400 units apart explode with 0.25s fuse delay.
     h.cd[0] = 0;
     h.cd[2] = 0;
     const keg1_p = start.add(.{ .x = 260, .y = 0 });
@@ -646,7 +608,6 @@ test "gangplank kit" {
     const hp_before_chain = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 0, .at = keg1_p } });
     c.runSim(g, 0.42);
-    // Keg 1 detonated; Keg 2 still racing its 0.25s fuse chain.
     try c.std.testing.expect(g.fields.findNearestBarrel(p, keg1_p, 100) == null);
     try c.std.testing.expect(g.fields.findNearestBarrel(p, keg2_p, 100) != null);
     c.runSim(g, 0.35);
@@ -654,7 +615,6 @@ test "gangplank kit" {
     try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_chain);
     g.teleport(foe, foe_pos);
 
-    // W cleanses CC and heals.
     g.w.get(p, .health).?.hp = 400;
     _ = c.effect.applyCc(g, foe, p, .slow, 3.0, 0.5);
     try c.std.testing.expect(g.w.get(p, .buffs).?.has(.slow));
@@ -663,7 +623,6 @@ test "gangplank kit" {
     try c.std.testing.expect(!g.w.get(p, .buffs).?.has(.slow));
     try c.std.testing.expect(g.w.get(p, .health).?.hp > 400);
 
-    // R Cannon Barrage shows intro telegraph_ring, then spawns slot-3 ground zone damaging foe across the map.
     const far_pos = start.add(.{ .x = 2000, .y = 1100 });
     g.teleport(foe, far_pos);
     const hp_before_r = g.w.get(foe, .health).?.hp;

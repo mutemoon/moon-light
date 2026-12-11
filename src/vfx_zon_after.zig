@@ -1,4 +1,3 @@
-//! `.zon` lingering effects: beams, afterimages, erupting props and dash wakes, stepped once per frame.
 const std = @import("std");
 const math = @import("math");
 const game = @import("sim/game.zig");
@@ -42,12 +41,10 @@ fn stepBeams(b: Builder, dt: f32) void {
         const u = std.math.clamp(bm.t / bm.dur, 0.0, 1.0);
         const rim_outer: f32 = if (bm.ink) -0.35 else 0.35;
         const rim_fil: f32 = if (bm.ink) -0.25 else 0.25;
-        // 1. Outer jagged electric/demonic plasma sheath
         const outer_w = bm.r * (1.0 - 0.80 * std.math.pow(f32, u, 0.75));
         const cool_col = vfx.m3(bm.col_mid, bm.col_cool, @min(u * 1.25, 1.0));
         const outer_col = if (bm.ink or bm.dark_core) vfx.m3(cool_col, style.vfx_pal.shadow, std.math.clamp((u - 0.55) / 0.45, 0.0, 1.0)) else cool_col;
         drawBeamPass(b, bm, u, outer_w, outer_col, (1.0 - u * u) * 0.88, rim_outer);
-        // 2. Inner blazing white-cyan core (or dark ink shadow core)
         if (bm.dark_core) {
             const core_w = bm.r * 0.45 * (1.0 - 0.65 * u);
             drawBeamPass(b, bm, u, core_w, style.ink, (1.0 - u * u) * 0.94, -0.25);
@@ -59,12 +56,10 @@ fn stepBeams(b: Builder, dt: f32) void {
             const core_col = k3(vfx.m3(base_core, bm.col_mid, uc), core_k);
             drawBeamPass(b, bm, u, core_w, core_col, (1.0 - uc * uc) * 0.96, 0.20);
         }
-        // 3. Lingering slender filament
         const fil_w = bm.r * 0.22 * (1.0 - 0.70 * u);
         const fil_col = vfx.m3(k3(bm.col_mid, 1.3), k3(bm.col_cool, 0.85), u);
         drawBeamPass(b, bm, u, fil_w, fil_col, (1.0 - u) * 0.92, rim_fil);
 
-        // Synchronized subtle ground glow strip and point lights along the beam.
         if (bm.ground_strip) {
             const g0: Vec2 = .{ .x = bm.origin.x, .y = -bm.origin.z };
             const fwd2 = Vec2.fromAngle(bm.dir);

@@ -63,8 +63,8 @@
     .signature = .{},
     .live_vfx = .{
         // Q Phosphorus Bomb reveal: overhead twin golden ringed eyes on dark ink backing above revealed enemies
-        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 10.0, .pt = .head, .up = 0.50, .tex = "phosphorus_eye_bg", .r = 0.58, .fixed_rot = 0.0, .spin = 0.0, .pal = .ink, .k = 1.0, .a = 0.92, .add = 0.0, .toon = false },
-        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 10.0, .pt = .head, .up = 0.50, .tex = "phosphorus_eye", .r = 0.56, .fixed_rot = 0.0, .spin = 0.0, .pal = .amber, .pal2 = .orange_fire, .k = 1.38, .a = 1.0, .add = 1.0, .toon = false },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 10.0, .pt = .head, .up = 0.50, .tex = "phosphorus_eye_bg", .r = 0.58, .fixed_rot = 0.0, .spin = 0.0, .pal = .ink, .k = 1.0, .a = 0.60, .add = 0.0, .toon = false },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 10.0, .pt = .head, .up = 0.50, .tex = "phosphorus_eye", .r = 0.56, .fixed_rot = 0.0, .spin = 0.0, .pal = .amber, .pal2 = .orange_fire, .k = 1.18, .a = 1.0, .add = 1.0, .toon = false },
         // W Valkyrie active dash exhaust plume
         .{ .when_dyn_f_pos = 4, .pt = .ground, .up = 0.45, .fwd = -0.45, .r = 0.50, .tex = "napalm_flame", .emit_pk = .flame, .emit_rate = 52, .emit_size = 0.30, .emit_speed = 3.2, .emit_spread = 0.65, .emit_up = 1.1, .emit_life = .{ 0.16, 0.30 }, .col = .b, .col2 = .a, .k = 1.25, .a = 0.90 },
         // E Gatling Gun continuous 4s V-cone spray, compact muzzle burst, and high-speed bullet tracer streaks
@@ -75,6 +75,7 @@
     .skills = .{
         // Q: 磷光炸弹 (Phosphorus Bomb) — 0.45s arcing dark-core fiery bomb + telegraph ring -> orange blast, soot cloud, drifting golden sparkles & reveal eyes
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.40, .dur = 0.16, .col = .b, .k = 1.15, .a = 0.80 },
                 .{ .what = .sprite, .pt = .grip, .r = 0.44, .dur = 0.20, .tex = "phosphorus_flare", .col = .b, .col2 = .a, .k = 1.16, .a = 0.82, .toon = true },
@@ -100,6 +101,7 @@
         },
         // W: 瓦尔基里俯冲 (Valkyrie, windup = 0) — fiery jet dash leaving 3 overlapping charred magma-crack napalm pools
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .flash, .pt = .ground, .up = 0.45, .fwd = -0.35, .r = 0.88, .dur = 0.18, .col = .b, .k = 1.20, .a = 0.84 },
                 .{ .what = .emit, .pk = .flame, .count = 10, .pt = .ground, .up = 0.35, .jitter = 0.35, .speed = .{ 1.8, 4.2 }, .up_vel = 1.4, .s0 = 0.26, .s1 = 0.08, .tex = "napalm_flame", .col = .a, .col2 = .b, .k = 1.18, .a = 0.84, .ramp = .ember },
@@ -115,6 +117,7 @@
         },
         // E: 格林机枪 (Gatling Gun) — continuous 4s brass spray cone, compact muzzle burst, tracer streaks & chest impacts
         .{
+            .shape = .cone,
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .fwd = 0.58, .r = 0.36, .dur = 0.12, .col = .b, .k = 1.15, .a = 0.76 },
             },
@@ -133,6 +136,7 @@
         },
         // R: 火箭轰击 (Missile Barrage) — sleek normal rocket (variant 0) & heavy Big One (variant 1) with starburst fireball
         .{
+            .shape = .line, .variant_shapes = .{ .{ .variant = 0, .shape = .circle }, .{ .variant = 1, .shape = .circle } },
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.42, .dur = 0.14, .col = .a, .k = 1.16, .a = 0.80 },
             },

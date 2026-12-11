@@ -1,9 +1,3 @@
-//! Studio Interactive Director Panels (`ui/panel.zig`).
-//! Renders ALL controls using the main game's native UI engine (`ui_kit` + `ui/widgets.zig`):
-//!   1. Top Compact Toolbar: Layer Toggles, Skin Peel Mode, View Mode, and [Sculpt Process] Master Switch
-//!   2. Left Parametric Sculpting Workbench: Full Global / L1 Bone / L2 Muscle / L3 Fat / L5 Skin controls
-//!   3. Right Live Causal Audit HUD: Real-time Anchor Displacement, Bone-Muscle Gap, Muscle-Fat Attachment & Timings
-//!   4. Bottom Sculpt-Process Timeline & Causal Explainer: 8-Stage Playback, Sub-Progress Scrubber, Provenance Legend
 const std = @import("std");
 const params_mod = @import("../core/params.zig");
 const jobs = @import("../core/jobs.zig");
@@ -66,7 +60,6 @@ pub const TelemetryView = struct {
     }
 };
 
-// Semantic accent hues harmonised with the game's forest UI palette
 const acc_bone: Color = .{ 0.92, 0.80, 0.46, 1.0 };
 const acc_muscle: Color = .{ 0.92, 0.42, 0.36, 1.0 };
 const acc_fat: Color = .{ 0.94, 0.72, 0.28, 1.0 };
@@ -93,16 +86,14 @@ fn drawTopBar(su: *StudioUi, st: *StudioState) void {
 
     var x: f32 = bar.x + 10;
     const cy = bar.y + bar.h * 0.5;
-    su.u.label(x, cy, 13.5, .left, widgets.col_text, "月境 · 解剖雕刻台");
+    su.u.label(x, cy, 13.5, .left, widgets.col_text, "月光 · 解剖雕刻台");
     x += 126;
 
-    // Left panel toggle
     if (su.pillButton(.{ .x = x, .y = bar.y + 7, .w = 56, .h = 24 }, if (st.left_open) "参数◀" else "参数▶", st.left_open, widgets.col_sprout, 11.0)) {
         st.left_open = !st.left_open;
     }
     x += 62;
 
-    // Layer peel toggles (Q/W/E/T + Y)
     if (su.pillButton(.{ .x = x, .y = bar.y + 7, .w = 34, .h = 24 }, "骨", st.layers.bone, acc_bone, 11.5)) st.layers.bone = !st.layers.bone;
     x += 38;
     if (su.pillButton(.{ .x = x, .y = bar.y + 7, .w = 34, .h = 24 }, "肌", st.layers.muscle, acc_muscle, 11.5)) st.layers.muscle = !st.layers.muscle;
@@ -122,7 +113,6 @@ fn drawTopBar(su: *StudioUi, st: *StudioState) void {
     }
     x += 86;
 
-    // View mode quick selector
     const modes = [_]struct { m: stage3d.ViewMode, lbl: []const u8 }{
         .{ .m = .toon, .lbl = "3渲2" },
         .{ .m = .clay, .lbl = "泥塑" },
@@ -142,7 +132,6 @@ fn drawTopBar(su: *StudioUi, st: *StudioState) void {
         st.page = if (st.page == .vfx) .anatomy else .vfx;
     }
 
-    // Right side: Master [Sculpt Process] switch + Right Audit HUD toggle
     const right_btn_w: f32 = 54;
     const right_x = bar.x + bar.w - right_btn_w - 8;
     if (su.pillButton(.{ .x = right_x, .y = bar.y + 7, .w = right_btn_w, .h = 24 }, if (st.right_open) "审计▶" else "审计◀", st.right_open, widgets.col_sprout, 11.0)) {
@@ -171,7 +160,6 @@ fn drawLeftInspector(su: *StudioUi, st: *StudioState) void {
     const panel: Rect = .{ .x = px, .y = py, .w = pw, .h = ph };
     su.woodPanel(panel);
 
-    // 5 Category Tabs across top of inspector
     const tabs = [_]ParamTab{ .global, .bone, .muscle, .fat, .skin };
     const tab_gap: f32 = 4;
     const tab_w = (pw - 20 - tab_gap * 4) / 5.0;
@@ -183,7 +171,6 @@ fn drawLeftInspector(su: *StudioUi, st: *StudioState) void {
         }
     }
 
-    // Causal reminder banner for active layer
     const banner: Rect = .{ .x = px + 10, .y = py + 40, .w = pw - 20, .h = 24 };
     su.subCard(banner);
     const hint = switch (st.active_tab) {
@@ -195,13 +182,11 @@ fn drawLeftInspector(su: *StudioUi, st: *StudioState) void {
     };
     su.u.label(banner.x + 8, banner.y + banner.h * 0.5, 10.5, .left, tab_accents[@intFromEnum(st.active_tab)], hint);
 
-    // Scrollable parameter body (clipped cleanly by skipping rows outside [body_top, body_bot])
     const body_top: f32 = py + 70;
     const body_bot: f32 = py + ph - 40;
     const body_rect: Rect = .{ .x = px + 8, .y = body_top, .w = pw - 16, .h = body_bot - body_top };
     const tab_i = @intFromEnum(st.active_tab);
 
-    // Handle mouse wheel scroll inside left panel
     if (su.u.hover(body_rect) and @abs(su.in.scroll_y) > 1e-4) {
         st.tab_scroll[tab_i] -= su.in.scroll_y * 28.0;
         su.in.scroll_y = 0.0;
@@ -374,12 +359,10 @@ fn drawLeftInspector(su: *StudioUi, st: *StudioState) void {
         },
     }
 
-    // Clamp scroll offset cleanly to content height
     const content_h = (y + st.tab_scroll[tab_i]) - body_top;
     const max_scroll = @max(0.0, content_h - (body_bot - body_top));
     st.tab_scroll[tab_i] = std.math.clamp(st.tab_scroll[tab_i], 0.0, max_scroll);
 
-    // Subtle scroll indicator bar on right edge when scrollable
     if (max_scroll > 2.0) {
         const sb_h = body_bot - body_top;
         const frac = std.math.clamp(sb_h / @max(content_h, 1.0), 0.14, 1.0);
@@ -389,9 +372,6 @@ fn drawLeftInspector(su: *StudioUi, st: *StudioState) void {
         su.u.round(.{ .x = px + pw - 7, .y = thumb_y, .w = 3, .h = thumb_h }, 1.5, widgets.col_bark_hi, .{ 0, 0, 0, 0 }, 0);
     }
 
-    // Non-blocking async progressive rebuild:
-    //   - During drag: trigger lightweight LOD1 background preview (Latest-Wins, zero UI stall!)
-    //   - On slider release or toggle click: trigger full LOD2 background refinement!
     if (immediate_dirty or (!prev_commit and su.in.slider_committed)) {
         st.dirty_mesh = true;
         st.dirty_overlay = true;
@@ -399,7 +379,6 @@ fn drawLeftInspector(su: *StudioUi, st: *StudioState) void {
         st.dirty_preview = true;
     }
 
-    // Bottom footer buttons inside left panel
     const foot_y = py + ph - 32;
     if (su.actionButton(.{ .x = px + 10, .y = foot_y, .w = 128, .h = 24 }, "重置本页参数", false)) {
         st.resetCurrentTab();
@@ -426,14 +405,12 @@ fn drawRightTelemetry(su: *StudioUi, st: *StudioState, tel: *const TelemetryView
 
     const ts = tel.trace_stats;
 
-    // 1. L1 Bone Anchor Displacement
     su.subCard(.{ .x = x, .y = y, .w = w, .h = 44 });
     su.u.label(x + 8, y + 13, 10.5, .left, acc_bone, "L1 骨骼重雕锚点位移");
     su.u.print(x + w - 8, y + 13, 10.5, .right, if (ts.max_anchor_shift_mm > 0.5) widgets.col_honey else widgets.col_dim, "{d} 个骨标", .{ts.anchor_count});
     su.u.print(x + 8, y + 31, 10.5, .left, widgets.col_text, "均移 {d:.1}mm  最大 {d:.1}mm", .{ ts.mean_anchor_shift_mm, ts.max_anchor_shift_mm });
     y += 49;
 
-    // 2. L1 -> L2 Muscle Attachment Audit
     su.subCard(.{ .x = x, .y = y, .w = w, .h = 44 });
     const gap_mean = tel.attach_audit.meanGapMm();
     const gap_max = tel.attach_audit.max_gap_mm;
@@ -443,14 +420,12 @@ fn drawRightTelemetry(su: *StudioUi, st: *StudioState, tel: *const TelemetryView
     su.u.print(x + 8, y + 31, 10.5, .left, if (m_ok) widgets.col_text else widgets.col_bad, "骨隙 均{d:.2}mm / 峰{d:.2}mm", .{ gap_mean, gap_max });
     y += 49;
 
-    // 3. L2 -> L3 Fat Surface Attachment Audit
     su.subCard(.{ .x = x, .y = y, .w = w, .h = 44 });
     su.u.label(x + 8, y + 13, 10.5, .left, acc_fat, "L2→L3 脂肪肌膜外附着");
     su.u.label(x + w - 8, y + 13, 10.0, .right, if (st.params.fat.snap_to_muscle) widgets.col_good else widgets.col_bad, if (st.params.fat.snap_to_muscle) "肌表锁定" else "吸附已关");
     su.u.print(x + 8, y + 31, 10.5, .left, widgets.col_text, "肌撑 {d} / 骨撑 {d} · 迁{d:.1}mm", .{ ts.fat_muscle_supported, ts.fat_bone_supported, ts.mean_fat_shift_mm });
     y += 49;
 
-    // 4. L5 Skin Containment & Async Multithread/GPU Telemetry
     su.subCard(.{ .x = x, .y = y, .w = w, .h = 56 });
     const pen = tel.wrap_pen_mm;
     const non_m = tel.non_manifold_edges;
@@ -469,7 +444,6 @@ fn drawRightTelemetry(su: *StudioUi, st: *StudioState, tel: *const TelemetryView
     su.u.print(x + 8, y + 44, 10.0, .left, widgets.col_dim, "骨{d:.0} 肌{d:.0} 脂{d:.1} 皮{d:.0}ms · 边{d}", .{ tm.bone_ms, tm.muscle_ms, tm.fat_ms, tm.skin_ms, non_m });
     y += 61;
 
-    // 5. High-Performance Compute Engine Controls (24-Thread CPU vs Vulkan GPU Compute + Live Drag LOD1)
     su.sectionHeader(.{ .x = x, .y = y, .w = w, .h = 18 }, "并行加速引擎", acc_vessel);
     y += 22;
     const half_w = (w - 6) * 0.5;
@@ -491,7 +465,6 @@ fn drawRightTelemetry(su: *StudioUi, st: *StudioState, tel: *const TelemetryView
     _ = su.toggleRow(.{ .x = x, .y = y, .w = w, .h = 24 }, "拖拽实时 LOD1 预览", &st.live_drag_preview, widgets.col_sprout);
     y += 30;
 
-    // 6. Camera Focus Shortcuts
     su.sectionHeader(.{ .x = x, .y = y, .w = w, .h = 18 }, "视角聚焦与导出", widgets.col_sprout);
     y += 22;
     const bw = (w - 8) / 3.0;
@@ -516,7 +489,6 @@ fn drawProcessDock(su: *StudioUi, st: *StudioState) void {
     const dock: Rect = .{ .x = dx, .y = dy, .w = dock_w, .h = dock_h };
     su.woodPanel(dock);
 
-    // Row 1: 8 Causal Pipeline Stage Pills
     const stages = [_]SculptStage{
         .blueprint, .bones, .bone_anchors, .muscle_paths, .muscles, .fat_attach, .skin_wrap, .styled_final,
     };
@@ -533,7 +505,6 @@ fn drawProcessDock(su: *StudioUi, st: *StudioState) void {
         }
     }
 
-    // Row 2: Playback buttons + Sub-stage progress slider + Causal Overlay toggles
     const r2_y = dy + 38;
     var x = dx + 10;
     if (su.pillButton(.{ .x = x, .y = r2_y, .w = 62, .h = 24 }, if (st.process_playing) "⏸ 暂停" else "▶ 播放", st.process_playing, acc_proc, 11.0)) {
@@ -556,14 +527,12 @@ fn drawProcessDock(su: *StudioUi, st: *StudioState) void {
     }
     x += 54;
 
-    // Speed cycle button
     const spd_lbl = if (st.process_speed < 0.35) "0.5x" else if (st.process_speed > 0.85) "2.0x" else "1.0x";
     if (su.pillButton(.{ .x = x, .y = r2_y, .w = 42, .h = 24 }, spd_lbl, false, widgets.col_sprout, 10.5)) {
         st.process_speed = if (st.process_speed < 0.35) 0.55 else if (st.process_speed > 0.85) 0.28 else 1.15;
     }
     x += 50;
 
-    // Right-aligned guide toggles
     const xray_w: f32 = 76;
     const guide_w: f32 = 82;
     const xray_x = dx + dock_w - xray_w - 10;
@@ -577,7 +546,6 @@ fn drawProcessDock(su: *StudioUi, st: *StudioState) void {
         st.process.xray_guides = !st.process.xray_guides;
     }
 
-    // Sub-step progress scrubber between speed button and guide toggles
     const scrub_w = @max(110.0, guide_x - x - 12);
     const old_prog = st.process.progress;
     _ = su.slider(.{ .x = x, .y = r2_y - 4, .w = scrub_w, .h = 28 }, "proc_prog", "本步雕刻进度", &st.process.progress, 0.02, 1.0, "{d:.0}%", 100.0, acc_proc);
@@ -586,12 +554,10 @@ fn drawProcessDock(su: *StudioUi, st: *StudioState) void {
         st.dirty_overlay = true;
     }
 
-    // Row 3: Causal derivation formula & 3D color legend
     const r3_y = dy + 68;
     su.subCard(.{ .x = dx + 10, .y = r3_y, .w = dock_w - 20, .h = 28 });
     su.u.label(dx + 18, r3_y + 14, 10.5, .left, widgets.col_text, st.process.stage.causalNote());
 
-    // Compact legend pills on right side of Row 3 when width allows
     if (dock_w > 860) {
         var lx = dx + dock_w - 318;
         lx = su.colorDotLabel(lx, r3_y + 14, .{ 0.22, 0.82, 0.95, 1 }, "基准/纠偏");

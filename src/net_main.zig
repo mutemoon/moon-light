@@ -1,5 +1,3 @@
-//! `zig build net -- <command>`: protocol and determinism checks for agents and CI.
-//! Contract: the last stdout line is one JSON object with `ok`; the exit code agrees with it.
 const std = @import("std");
 const game = @import("sim/game.zig");
 const codec = @import("net/codec.zig");
@@ -39,7 +37,6 @@ pub fn main(init: std.process.Init) !void {
     }
     if (eq(u8, cmd, "bench")) return bench(init);
     if (eq(u8, cmd, "update")) {
-        // update ROOT URL KEYHEX BUILD PLATFORM: one pass of the updater on any folder
         var key: [32]u8 = undefined;
         const root = it.next() orelse return error.MissingArgument;
         const url = it.next() orelse return error.MissingArgument;
@@ -76,7 +73,6 @@ pub fn main(init: std.process.Init) !void {
     return fail(init.io, "usage");
 }
 
-/// `key=value` arguments onto a struct of defaults.
 fn options(comptime T: type, it: anytype) !T {
     var p: T = .{};
     outer: while (it.next()) |a| {
@@ -106,7 +102,6 @@ fn fail(io: std.Io, reason: []const u8) !void {
 fn roster(humans: u8) game.Roster {
     var r: game.Roster = undefined;
     for (&r, 0..) |*team, t| for (team, 0..) |*s, i| {
-        // Humans alternate between the sides.
         s.* = .{ .control = if (i * 2 + t < humans) .human else .bot, .hero = .warden };
     };
     return r;
@@ -123,7 +118,6 @@ fn record(init: std.process.Init, path: []const u8, seed: u64, minutes: f32, hum
     while (g.time < minutes * 60 and g.winner == null) {
         for (0..2 * game.team_size) |seat| {
             if (ro[seat / game.team_size][seat % game.team_size].control == .bot) continue;
-            // About four clicks a second, like an active player.
             if (prng.random().float(f32) > 4 * game.dt) continue;
             try rec.command(@intCast(seat), replay.monkey(prng.random()));
             n += 1;

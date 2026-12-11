@@ -8,7 +8,6 @@ import { call, check, type Schema } from "./runtime.ts";
 
 const id = "01890a5d-ac96-774b-bcce-b302099a8057";
 
-/** A valid value for any schema. */
 function sample(s: Schema): unknown {
   switch (s[0]) {
     case "ref": return sample(schemas[s[1]]!);

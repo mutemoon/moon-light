@@ -200,13 +200,13 @@ def main():
     tmp_dir = out_dir / "_tmp"
 
     all_matchups = [
-        ("sh_m", "shard", "shard"),
-        ("gr_m", "grit", "grit"),
-        ("sh_x", "shard", "grit"),
-        ("gr_x", "grit", "shard"),
+        ("sh_m", "riven", "riven"),
+        ("gr_m", "darius", "darius"),
+        ("sh_x", "riven", "darius"),
+        ("gr_x", "darius", "riven"),
     ]
-    heroes_9 = ("pyre", "shard", "glint", "plume", "cord", "grit", "soot", "storm", "brawl")
-    short_9 = {"pyre": "py", "shard": "sh", "glint": "gl", "plume": "pl", "cord": "co", "grit": "gr", "soot": "so", "storm": "st", "brawl": "br"}
+    heroes_9 = ("aatrox", "riven", "fiora", "irelia", "camille", "darius", "mordekaiser", "volibear", "sett")
+    short_9 = {"aatrox": "aa", "riven": "ri", "fiora": "fi", "irelia": "ir", "camille": "ca", "darius": "da", "mordekaiser": "mo", "volibear": "vo", "sett": "se"}
     low_m = args.matchups.strip().lower()
     if low_m == "all":
         matchups = all_matchups
@@ -245,7 +245,7 @@ def main():
             _run_and_log(idx, key, h0, h1, pol_r, args.seed + idx * 17)
 
     if args.mirror_self > 0:
-        for key, h0, h1 in (("sh_self", "shard", "shard"), ("gr_self", "grit", "grit")):
+        for key, h0, h1 in (("sh_self", "riven", "riven"), ("gr_self", "darius", "darius")):
             for _ in range(args.mirror_self):
                 idx += 1
                 _run_and_log(idx, key, h0, h1, pol_b, args.seed + idx * 17, " (self)")

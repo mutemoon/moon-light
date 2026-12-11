@@ -52,6 +52,7 @@
     .skills = .{
         // Q: 火焰烙印 (Sear) — blazing fireball bolt + trailing embers + crisp chest fiery burst
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.54, .dur = 0.22, .tex = "sear_lance", .col = .a, .col2 = .b, .k = 1.22, .a = 0.88, .toon = true },
                 .{ .what = .flash, .pt = .grip, .r = 0.46, .dur = 0.16, .col = .b, .k = 1.22, .a = 0.80 },
@@ -69,6 +70,7 @@
         },
         // W: 烈焰之柱 (Pillar of Flame) — hand cast -> ground telegraph_ring -> roaring fire geyser + magma crater
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.48, .dur = 0.22, .tex = "sear_lance", .col = .a, .col2 = .b, .k = 1.18, .a = 0.84, .toon = true },
                 .{ .what = .flash, .pt = .grip, .r = 0.50, .dur = 0.18, .col = .b, .k = 1.20, .a = 0.78 },
@@ -94,6 +96,7 @@
         },
         // E: 烈火燃烧 (Conflagration) — target flame burst + crisp expanding fiery spread ring (3m normal / 6m ablaze)
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.54, .dur = 0.20, .col = .a, .k = 1.20, .a = 0.82 },
             },
@@ -110,6 +113,7 @@
         },
         // R: 烈焰风暴 (Pyroclasm) — bouncing pyro fireball + passive 3-stack blaze ring dome detonation
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 0.95, .h = 0.40, .dur = 0.28, .tex = "pyro_vortex", .mask = "char_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .b, .k = 1.20, .a = 0.86, .spin = 3.2 },
                 .{ .what = .flash, .pt = .grip, .r = 0.65, .dur = 0.20, .col = .b, .k = 1.24, .a = 0.82 },

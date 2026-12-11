@@ -1,4 +1,3 @@
-//! Public entry point of the Moon Studio Hero Baker module (`studio_bake`).
 const std = @import("std");
 const jobs = @import("../core/jobs.zig");
 pub const hero_spec = @import("hero_spec.zig");

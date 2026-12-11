@@ -1,4 +1,3 @@
-//! Fog contact sheet: `zig build look -- fog`. A live match, our side's sight from above and close up.
 const std = @import("std");
 const look = @import("look.zig");
 const App = @import("app.zig").App;
@@ -25,7 +24,6 @@ pub fn fogSheet(a: *App, topic: []const u8) !void {
     a.cam.zoom = 205;
     try warm(a, 0.3);
     try s.add("overview");
-    // The edge of our sight: a little past the hero, where the veil starts.
     a.cam.pitch = 0.98;
     a.cam.at = a.g.w.get(a.g.player, .pos).?.p.add(.{ .x = 1500, .y = 500 });
     a.cam.zoom = 34;
@@ -34,7 +32,6 @@ pub fn fogSheet(a: *App, topic: []const u8) !void {
     try s.finish(topic);
 }
 
-/// Minimap under fog: `zig build look -- minimap`. A live match after two minutes, our side's view, HUD on.
 pub fn minimapSheet(a: *App, topic: []const u8) !void {
     var s: Sheet = .{ .app = a, .cols = 1, .tw = 1280, .th = 800 };
     a.hide_ui = false;
@@ -50,8 +47,6 @@ pub fn minimapSheet(a: *App, topic: []const u8) !void {
     try s.finish(topic);
 }
 
-/// Fog edge over time: our hero walks into a spot that no friend of ours sees, then out again. Frames from the
-/// spot's own camera, so the veil and the ground fade read as they happen (0.1, 0.25, 0.5 and 1 s after each step).
 pub fn fadeSheet(a: *App, topic: []const u8) !void {
     var s: Sheet = .{ .app = a, .cols = 3, .tw = 640, .th = 360 };
     a.hide_ui = true;
@@ -62,7 +57,6 @@ pub fn fadeSheet(a: *App, topic: []const u8) !void {
         a.g.events.clearRetainingCapacity();
     }
     const home = a.g.w.get(a.g.player, .pos).?.p;
-    // The first cell far from home that our side cannot see: the camera looks at it, the hero starts away from it.
     const n = Game.sight_n;
     var spot = home;
     for (0..n * n) |i| {

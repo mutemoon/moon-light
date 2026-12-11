@@ -19,22 +19,22 @@ const r_dash_speed: f32 = 1950;
 const r_recast_window: f32 = 7.0;
 
 pub const def: data.HeroDef = .{
-    .name = "Naafiri",
-    .title = "The Hound of a Hundred Bites",
-    .role = "Assassin",
-    .lore = "A Darkin blade reborn in a pack of dune hounds, hunting together as one mind.",
-    .passive = .{ "We Are More", "Periodically spawns Packmates that dash onto targets hit by Naafiri's attacks and abilities." },
+    .name = "纳亚菲利",
+    .title = "百裂冥犬",
+    .role = "刺客",
+    .lore = "在沙丘犬群中重生的暗裔利刃，以单一意志共同狩猎。",
+    .passive = .{ "我们更多", "定期召唤群犬，在纳亚菲利发起攻击和施放技能时一同突进目标。" },
     .base = .{ .hp = 635, .mp = 400, .hp_regen = 1.6, .mp_regen = 1.5, .ad = 55, .armor = 30, .mr = 32, .attack_speed = 0.66, .ms = 340, .range = 125 },
     .per = .{ .hp = 120, .mp = 55, .hp_regen = 0.18, .mp_regen = 0.12, .ad = 2.1, .armor = 4.7, .mr = 2.05, .as_pct = 0.021 },
     .projectile_speed = 0,
-    .visual_base = .brawl,
+    .visual_base = .sett,
     .resource = .mana,
     .skill_order = .{ 0, 2, 1 },
     .build = &.{ .dorans_blade, .ionian_boots, .eclipse, .black_cleaver, .deaths_dance, .spear_shojin },
     .abilities = .{
         .{
-            .name = "Darkin Daggers",
-            .desc = "Hurls a piercing dagger that inflicts bleed; recast to heal and burst remaining bleed plus missing-health bonus.",
+            .name = "暗裔匕首",
+            .desc = "掷出穿透性匕首施加流血；再次施放可治疗自身并引爆剩余流血及已损失生命值加成。",
             .kind = .special,
             .style = .bolt_phys,
             .cd = 9,
@@ -52,8 +52,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.1,
         },
         .{
-            .name = "The Call of the Pack",
-            .desc = "Becomes briefly untargetable in a Darkin pack surge, spawning bonus Packmates and gaining AD and Movement Speed.",
+            .name = "犬群呼唤",
+            .desc = "在暗裔犬群汹涌中短暂进入不可选取状态，召唤额外群犬并获得攻击力和移速加成。",
             .kind = .special,
             .style = .ult_burst,
             .cd = 20,
@@ -66,8 +66,8 @@ pub const def: data.HeroDef = .{
             .buff_dur = w_buff_dur,
         },
         .{
-            .name = "Eviscerate",
-            .desc = "Dashes and slashes, recalling and healing Packmates before unleashing a second blade ring.",
+            .name = "剔骨",
+            .desc = "突进并斩击，召回并治疗群犬，随后释放第二道刀刃环。",
             .kind = .special,
             .style = .arc_slash,
             .cd = 11,
@@ -84,8 +84,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.1,
         },
         .{
-            .name = "Hounds' Pursuit",
-            .desc = "Locks onto an enemy hero and dashes across terrain with Packmates to strike, slow, and shield; resets once on hero takedown.",
+            .name = "群犬追猎",
+            .desc = "锁定敌方英雄并携群犬跨越地形突击，造成伤害、减速与护盾；参与英雄击杀时重置一次。",
             .kind = .special,
             .style = .dash_strike,
             .cd = 100,
@@ -583,7 +583,6 @@ test "naafiri spawns packmates, Q1+Q2 bleeds and bursts, W grants untargetable+A
     c.runSim(g, 2.0);
     try std.testing.expect(c.summon.countOwned(g, p, pack_tag) >= 1);
 
-    // W: Call of the Pack grants 1s untargetability, AD/MS, and bonus packmates
     g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, p) } });
     c.runSim(g, 0.25);
     try std.testing.expect(c.kits.untargetable(g, p));
@@ -591,7 +590,6 @@ test "naafiri spawns packmates, Q1+Q2 bleeds and bursts, W grants untargetable+A
     c.runSim(g, 1.0);
     try std.testing.expect(!c.kits.untargetable(g, p));
 
-    // Q1 + Q2: windup telegraph, bleed, and Q2 consume burst
     g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.08);
     var saw_q_tele = false;
@@ -609,7 +607,6 @@ test "naafiri spawns packmates, Q1+Q2 bleeds and bursts, W grants untargetable+A
     const hp2 = g.w.get(foe, .health).?.hp;
     try std.testing.expect(hp2 < hp1);
 
-    // R: Hounds' Pursuit 0.75s lock-on telegraph, then dash impact & shield
     g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.2);
     try std.testing.expect(g.w.get(p, .hero).?.kit.dyn.channel.active);

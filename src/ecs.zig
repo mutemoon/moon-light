@@ -1,8 +1,3 @@
-//! Sparse-set ECS with fixed capacity.
-//!
-//! `Spec` is a struct whose fields name the components: `struct { pos: Position, ... }`.
-//! Storage never reallocates, so component pointers stay valid while components are
-//! *added*. Removal swaps, so despawning is deferred: `kill()` marks, `flush()` applies.
 const std = @import("std");
 
 pub const Entity = packed struct(u32) {
@@ -30,7 +25,6 @@ pub fn World(comptime Spec: type, comptime capacity: u16) type {
             return @FieldType(Spec, @tagName(tag));
         }
 
-        /// Most entities that may hold one component: `C.max_count` when declared, else every entity.
         pub fn maxOf(comptime C: type) u16 {
             return if (@typeInfo(C) == .@"struct" and @hasDecl(C, "max_count")) @min(C.max_count, capacity) else capacity;
         }
@@ -92,7 +86,6 @@ pub fn World(comptime Spec: type, comptime capacity: u16) type {
             return .{ .index = i, .gen = w.gens[i] };
         }
 
-        /// Spawn with components, e.g. `spawnWith(.{ .pos = p, .health = h })`.
         pub fn spawnWith(w: *Self, comps: anytype) Entity {
             const e = w.spawn();
             inline for (comptime std.meta.fieldNames(@TypeOf(comps))) |name| {
@@ -124,7 +117,6 @@ pub fn World(comptime Spec: type, comptime capacity: u16) type {
             return if (i == absent) null else &s.data[i];
         }
 
-        /// Every stored value of one component, in storage order (the order queries driven by it visit).
         pub fn items(w: *Self, comptime tag: Tag) []T(tag) {
             const s = w.store(tag);
             return s.data[0..s.len];
@@ -134,14 +126,13 @@ pub fn World(comptime Spec: type, comptime capacity: u16) type {
             return w.get(e, tag) != null;
         }
 
-        /// Deferred: entity stays queryable until `flush`.
         pub fn kill(w: *Self, e: Entity) void {
             if (w.valid(e)) w.dead.append(w.gpa, e) catch @panic("oom");
         }
 
         pub fn flush(w: *Self) void {
             for (w.dead.items) |e| {
-                if (!w.valid(e)) continue; // killed twice in one tick
+                if (!w.valid(e)) continue;
                 inline for (comptime std.enums.values(Tag)) |tag| removeFrom(w.store(tag), e.index);
                 w.alive[e.index] = false;
                 w.gens[e.index] +%= 1;
@@ -164,7 +155,6 @@ pub fn World(comptime Spec: type, comptime capacity: u16) type {
             s.sparse[idx] = absent;
         }
 
-        /// Appends the whole world as bytes (only filled rows of each store). Between ticks: nothing awaits `flush`.
         pub fn save(w: *Self, gpa: std.mem.Allocator, out: *std.ArrayList(u8)) !void {
             std.debug.assert(w.dead.items.len == 0);
             try out.appendSlice(gpa, std.mem.asBytes(&w.gens));
@@ -181,7 +171,6 @@ pub fn World(comptime Spec: type, comptime capacity: u16) type {
             }
         }
 
-        /// Puts back what `save` wrote; returns the bytes it used.
         pub fn load(w: *Self, bytes: []const u8) usize {
             var at: usize = 0;
             const take = struct {
@@ -206,7 +195,6 @@ pub fn World(comptime Spec: type, comptime capacity: u16) type {
             return at;
         }
 
-        /// Iterate entities holding every listed component, driven by the smallest set.
         pub fn query(w: *Self, comptime tags: []const Tag) Query(tags) {
             var best: u16 = absent;
             var dense: []const u16 = &.{};
@@ -271,7 +259,7 @@ test "spawn, query, deferred kill, generations" {
     try std.testing.expectEqual(@as(u32, 2), w.count);
     try std.testing.expectEqual(@as(u32, 3), w.get(e3, .a).?.*);
     const e4 = w.spawnWith(.{ .a = 9 });
-    try std.testing.expectEqual(e1.index, e4.index); // slot reused
-    try std.testing.expect(w.get(e1, .a) == null); // stale handle rejected
+    try std.testing.expectEqual(e1.index, e4.index);
+    try std.testing.expect(w.get(e1, .a) == null);
     try std.testing.expect(w.get(e2, .b) == null);
 }

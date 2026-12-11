@@ -78,6 +78,7 @@
     .skills = .{
         // Q: 元素之怒 / 以绪塔尔之锋 (Edge of Ixtal) — base slash & Ice/Rock/Brush enchanted throws
         .{
+            .shape = .rect, .variant_shapes = .{ .{ .variant = 11, .shape = .circle }, .{ .variant = 12, .shape = .circle }, .{ .variant = 13, .shape = .circle } },
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.44, .dur = 0.25, .tex = "ohmlatl_ring", .col = .b, .k = 1.15, .a = 0.76, .toon = true },
             },
@@ -171,6 +172,7 @@
         },
         // W: 方圆塑令 (Terrashape) — instant dash, crisp terrain diamond crest, & elemental crescent enchantment
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .afterimage, .after_count = 2, .dur = 0.20, .col = .c, .k = 1.05, .a = 0.44 },
                 .{ .what = .emit, .pk = .smoke, .count = 3, .speed = .{ 0.8, 2.0 }, .up_vel = 0.8, .s0 = 0.26, .s1 = 0.52, .tex = "element_smoke", .col = .c, .a = 0.36, .add = 0 },
@@ -219,6 +221,7 @@
         },
         // E: 天纵之勇 (Audacity) — dash through enemy + sleek aqua wind ribbon & crescent slash
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .afterimage, .after_count = 3, .dur = 0.22, .col = .a, .pal = .emerald, .k = 1.12, .a = 0.56 },
                 .{ .what = .emit, .pk = .smoke, .count = 4, .speed = .{ 0.8, 2.2 }, .up_vel = 0.9, .s0 = 0.28, .s1 = 0.56, .tex = "element_smoke", .col = .a, .pal = .emerald, .pal2 = .moon, .a = 0.42, .add = 0 },
@@ -237,6 +240,7 @@
         },
         // R: 惊才绝景 (Supreme Display of Talent) — royal ring windup -> icy wind wall -> wall impact surge & sweeping debris shockwave
         .{
+            .shape = .rect, .variant_shapes = .{ .{ .variant = 1, .shape = .circle }, .{ .variant = 2, .shape = .circle }, .{ .variant = 3, .shape = .circle }, .{ .variant = 4, .shape = .circle }, .{ .variant = 5, .shape = .circle } },
             .cast = .{
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.05, .h = 0.24, .tilt = 0.22, .dur = 0.26, .tex = "ohmlatl_ring", .toon = true, .col = .a, .pal = .sky, .pal2 = .emerald, .k = 1.28, .a = 0.92, .spin = 5.0, .ramp = .bloom },
                 .{ .what = .flash, .pt = .grip, .r = 0.65, .dur = 0.20, .col = .a, .pal = .sky, .k = 1.22 },

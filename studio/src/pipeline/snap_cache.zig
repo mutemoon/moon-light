@@ -1,12 +1,3 @@
-//! Atomic Binary Upstream Snapshot Cache (`pipeline/snap_cache.zig`):
-//! Serializes L1 Bones + OsteoAnchors + prebuilt 20-tree Bone BVH (`.bones`) AND
-//! L2 Full Anatomy + prebuilt 20-tree Surface BVH + Head Shell (`.anatomy`) directly to disk
-//! under `.zig-cache/studio_snap/` with source-file mtime+size auto-invalidation and atomic rename.
-//!
-//! Result:
-//!   - Muscle Agents load L1 Bones + Bone BVH in ~15ms (ZERO bone sculpting, ZERO BVH building!)
-//!   - Fat / Veins / Skin / Hair Agents load L1+L2 + Surface BVH in ~35ms (ZERO bone/muscle work!)
-//!   - 8 parallel Agents can read/populate shared snapshots simultaneously with zero file corruption!
 const std = @import("std");
 const math = @import("ui_kit").math;
 const spec = @import("../core/spec.zig");
@@ -22,8 +13,8 @@ const Vec3 = math.Vec3;
 const QuadMesh = qm.QuadMesh;
 const PART_COUNT = spec.anat_part_count;
 
-const MAGIC_BONES: u32 = 0x534E4233; // "SNB3"
-const MAGIC_ANAT: u32 = 0x534E4133; // "SNA3"
+const MAGIC_BONES: u32 = 0x534E4233;
+const MAGIC_ANAT: u32 = 0x534E4133;
 const SNAP_FORMAT_VER: u32 = 3;
 
 pub const ANCHOR_FLOATS = abi.countVec3Floats(ba.OsteoAnchors);
@@ -48,7 +39,6 @@ pub const AnatomySnapshot = struct {
     pose: pose_mod.PoseResult,
     bones_mesh: QuadMesh,
     muscles_mesh: QuadMesh,
-    /// Optional posed un-wrapped skin base (LOD1 & LOD2) for instant Hair/Fat/Veins overlay!
     skin_lod1: QuadMesh,
     skin_lod2: QuadMesh,
     bone_strands: std.ArrayList(sys.AnatStrand) = .empty,
@@ -77,8 +67,6 @@ fn hashFileStat(io: std.Io, hasher: *std.hash.Wyhash, rel_path: []const u8) void
     hasher.update(std.mem.asBytes(&mt));
 }
 
-/// Computes an automatic freshness key covering upstream parameters + upstream source mtimes/sizes!
-/// Editing a bone file invalidates BOTH `bones` and `anatomy` caches; editing a muscle file ONLY invalidates `anatomy`!
 pub fn computeBonesKey(io: std.Io, p: params_mod.AnatomyParams, pose_kind: pose_mod.PoseKind) u64 {
     var h = std.hash.Wyhash.init(0xB04E5101);
     const ver: u32 = SNAP_FORMAT_VER;
@@ -86,7 +74,6 @@ pub fn computeBonesKey(io: std.Io, p: params_mod.AnatomyParams, pose_kind: pose_
     const pk: u8 = @intFromEnum(pose_kind);
     h.update(std.mem.asBytes(&pk));
     const ap = abi.AbiParams.from(p, pk);
-    // Hash ONLY preset + global + bone fields (muscle/fat/skin edits KEEP bones cache 100% HOT!)
     h.update(std.mem.asBytes(&ap.preset));
     h.update(std.mem.asBytes(&ap.sex));
     h.update(std.mem.asBytes(&ap.stylize_anime));
@@ -129,7 +116,6 @@ pub fn computeBonesKey(io: std.Io, p: params_mod.AnatomyParams, pose_kind: pose_
 pub fn computeAnatomyKey(io: std.Io, p: params_mod.AnatomyParams, pose_kind: pose_mod.PoseKind) u64 {
     var h = std.hash.Wyhash.init(computeBonesKey(io, p, pose_kind));
     const ap = abi.AbiParams.from(p, @intFromEnum(pose_kind));
-    // Include muscle params + laxity (fat/skin-tightness edits KEEP anatomy cache 100% HOT!)
     h.update(std.mem.asBytes(&ap.mass));
     h.update(std.mem.asBytes(&ap.belly_bulge));
     h.update(std.mem.asBytes(&ap.belly_width));
@@ -280,7 +266,6 @@ fn atomicWriteFile(io: std.Io, path: []const u8, data: []const u8) !void {
     const tmp_path = try std.fmt.bufPrint(&tmp_buf, "{s}.tmp.{x}", .{ path, salt });
     try std.Io.Dir.cwd().writeFile(io, .{ .sub_path = tmp_path, .data = data });
     std.Io.Dir.cwd().rename(tmp_path, std.Io.Dir.cwd(), path, io) catch {
-        // Another parallel agent may have populated the identical snapshot first; remove our temp cleanly.
         std.Io.Dir.cwd().deleteFile(io, tmp_path) catch {};
     };
 }

@@ -1,4 +1,3 @@
-//! Image layout barriers, buffer-to-image copies and viewport setup.
 const c = @import("c");
 
 pub const Sync = struct { stage: u64, access: u64, layout: u32 };
@@ -43,10 +42,9 @@ pub fn toRead(cmd: c.VkCommandBuffer, img: c.VkImage) void {
     barrier(cmd, img, c.VK_IMAGE_ASPECT_COLOR_BIT, s_copy_dst, s_frag);
 }
 
-/// Copy rows [y0, y1) of a tightly packed buffer. R8 and RGBA8 offsets both follow from `bpp`.
 pub fn copyToImage(cmd: c.VkCommandBuffer, buf: c.VkBuffer, img: c.VkImage, w: u32, y0: u32, y1: u32) void {
     const reg: c.VkBufferImageCopy = .{
-        .bufferOffset = @as(u64, y0) * w, // partial copies are only used for the R8 atlas
+        .bufferOffset = @as(u64, y0) * w,
         .imageSubresource = .{ .aspectMask = c.VK_IMAGE_ASPECT_COLOR_BIT, .layerCount = 1 },
         .imageOffset = .{ .x = 0, .y = @intCast(y0), .z = 0 },
         .imageExtent = .{ .width = w, .height = y1 - y0, .depth = 1 },

@@ -73,6 +73,7 @@
     .skills = .{
         // Q: Hammer To the Skies! (v0) / Cannon Shock Blast (v1) / Gate-Boosted Shock Blast (v2)
         .{
+            .shape = .circle, .alt_shape = .line,
             .cast = .{
                 .{ .when_variant = 0, .what = .halo, .pt = .grip, .up = 0.45, .r = 0.65, .dur = 0.20, .col = .b, .pal = .sunlight, .k = 1.24 },
                 .{ .when_variant = 0, .what = .emit, .pt = .chest, .count = 8, .speed = .{ 1.5, 3.6 }, .s0 = 0.18, .s1 = 0.06, .tex = "volt_sparks", .col = .b, .col2 = .c, .pal = .sunlight, .pal2 = .moon, .k = 1.28, .a = 0.82 },
@@ -101,7 +102,6 @@
                 // Cannon Q (Shock Blast) — bright white-violet plasma dome & luminous dissipating wisps
                 .{ .when_variant = 1, .what = .flash, .r = 1.25, .dur = 0.14, .col = .c, .pal = .moon, .k = 1.72 },
                 .{ .when_variant = 1, .what = .shell, .shell_kind = .dome, .r = 1.75, .h = 1.75, .dur = 0.34, .tex = "plasma_orb", .mask = "gate_mask", .distort = true, .ink = false, .toon = true, .col = .a, .col2 = .c, .pal = .violet, .pal2 = .moon, .k = 1.52, .a = 0.92 },
-                .{ .when_variant = 1, .what = .shock, .at = 0.02, .r = 2.05, .dur = 0.24, .col = .a, .pal = .violet, .k = 1.40, .a = 0.72 },
                 .{ .when_variant = 1, .what = .emit, .at = 0.02, .pk = .glow, .radial = true, .count = 8, .speed = .{ 1.6, 3.4 }, .s0 = 0.30, .s1 = 0.54, .add = 1, .tex = "plasma_mist", .col = .a, .col2 = .c, .pal = .violet, .pal2 = .magenta, .k = 1.22, .a = 0.44 },
                 .{ .when_variant = 1, .what = .emit, .at = 0.02, .pk = .spark, .radial = true, .count = 12, .speed = .{ 3.0, 6.8 }, .s0 = 0.22, .s1 = 0.08, .tex = "volt_sparks", .col = .a, .col2 = .c, .pal = .violet, .pal2 = .moon, .k = 1.44, .a = 0.90 },
                 // Gate-Boosted Cannon Q — massive blinding white-violet plasma explosion
@@ -120,6 +120,7 @@
         },
         // W: Hammer Lightning Field (v0) / Cannon Hyper Charge (v1)
         .{
+            .shape = .circle, .alt_shape = .self,
             .cast = .{
                 .{ .when_variant = 0, .what = .shock, .r = 3.2, .dur = 0.24, .col = .b, .pal = .sunlight, .k = 1.32, .a = 0.62 },
                 .{ .when_variant = 0, .what = .flash, .pt = .chest, .r = 0.85, .dur = 0.16, .col = .b, .pal = .sunlight, .k = 1.35 },
@@ -143,6 +144,7 @@
         },
         // E: Hammer Thundering Blow (v0) / Cannon Acceleration Gate (v1)
         .{
+            .shape = .single, .alt_shape = .rect,
             .cast = .{
                 .{ .when_variant = 0, .what = .halo, .pt = .grip, .up = 0.35, .r = 0.65, .dur = 0.22, .col = .b, .pal = .sunlight, .k = 1.25 },
                 .{ .when_variant = 1, .what = .flash, .pt = .grip, .fwd = 0.45, .up = 0.35, .r = 0.70, .dur = 0.16, .col = .a, .pal = .violet, .k = 1.35 },
@@ -152,8 +154,7 @@
             },
             .field = .{ .tex = "gate_beam", .mask = "gate_mask", .shell_kind = null, .wall_a = 0.0, .h = 1.15, .spin = 0.0, .scroll = .{ 1.8, 0.2 }, .mscale = 1.8, .ink = false, .toon = true, .distort = true, .col = .a, .col2 = .b, .pal = .violet, .pal2 = .venom, .k = 1.50, .suppress_segment_ground = true, .segment_rails = true, .rail_tex = "gate_beam", .rail_r = 0.0, .rail_a = 0.0, .post_tex = "gate_pylon", .post_r = 0.18, .post_a = 0.98, .post_ink = false, .ring_pal = .venom, .tunnel_beam = true, .tunnel_r = 0.22, .emit_tex = "volt_sparks", .emit_pal = .ice, .emit_size = 0.15 },
             .area = .{
-                .{ .when_variant = 0, .what = .flash, .pt = .chest, .r = 0.95, .dur = 0.16, .col = .b, .pal = .sunlight, .k = 1.50 },
-                .{ .when_variant = 0, .what = .shock, .r = 1.15, .dur = 0.20, .col = .b, .pal = .sunlight, .k = 1.35, .a = 0.55, .shake = 0.26 },
+                .{ .when_variant = 0, .what = .flash, .pt = .chest, .r = 0.95, .dur = 0.16, .col = .b, .pal = .sunlight, .k = 1.50, .shake = 0.26 },
                 .{ .when_variant = 0, .what = .flecks, .pt = .chest, .fwd = 0.4, .count = 18, .speed = .{ 6.0, 12.0 }, .spread = 0.36, .col = .b, .pal = .sunlight, .k = 1.48 },
                 .{ .when_variant = 0, .what = .emit, .pt = .chest, .fwd = 0.5, .spread = 0.40, .count = 14, .speed = .{ 5.0, 9.5 }, .s0 = 0.22, .s1 = 0.06, .stretch = 0.07, .tex = "volt_sparks", .col = .b, .col2 = .c, .pal = .sunlight, .pal2 = .moon, .k = 1.42, .a = 0.92 },
             },
@@ -164,18 +165,17 @@
         },
         // R: Transform Hammer->Cannon (v0: golden sky beam) / Cannon->Hammer (v1: blue-violet sky beam)
         .{
+            .shape = .self,
             .cast = .{
                 .{ .when_variant = 0, .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 0.36, .h = 8.2, .dur = 0.40, .tex = "transform_beam", .mask = "gate_mask", .distort = true, .toon = true, .col = .b, .col2 = .c, .pal = .sunlight, .pal2 = .moon, .k = 1.62, .a = 0.96, .spin = 1.5 },
                 .{ .when_variant = 0, .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 0.14, .h = 8.6, .dur = 0.34, .tex = "transform_beam", .toon = true, .col = .c, .col2 = .b, .pal = .moon, .pal2 = .sunlight, .k = 1.80, .a = 0.98 },
                 .{ .when_variant = 0, .what = .stamp, .r = 1.40, .dur = 0.30, .tex = "gate_pylon", .col = .b, .col2 = .c, .pal = .sunlight, .pal2 = .moon, .k = 1.35, .a = 0.52, .toon = true },
-                .{ .when_variant = 0, .what = .shock, .at = 0.01, .r = 1.65, .dur = 0.24, .col = .b, .pal = .sunlight, .k = 1.35, .a = 0.62 },
                 .{ .when_variant = 0, .what = .flash, .pt = .chest, .r = 1.35, .dur = 0.16, .col = .b, .pal = .sunlight, .k = 1.55 },
                 .{ .when_variant = 0, .what = .emit, .pt = .chest, .count = 10, .speed = .{ 2.0, 4.6 }, .s0 = 0.18, .s1 = 0.05, .tex = "volt_sparks", .col = .b, .col2 = .c, .pal = .sunlight, .pal2 = .moon, .k = 1.42, .a = 0.88 },
                 .{ .when_variant = 0, .what = .light, .pt = .chest, .r = 6.5, .dur = 0.35, .col = .b, .pal = .sunlight, .k = 1.35 },
                 .{ .when_variant = 1, .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 0.36, .h = 8.2, .dur = 0.40, .tex = "transform_beam", .mask = "gate_mask", .distort = true, .toon = true, .col = .a, .col2 = .c, .pal = .violet, .pal2 = .ice, .k = 1.68, .a = 0.96, .spin = 1.5 },
                 .{ .when_variant = 1, .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 0.14, .h = 8.6, .dur = 0.34, .tex = "transform_beam", .toon = true, .col = .c, .col2 = .a, .pal = .moon, .pal2 = .ice, .k = 1.85, .a = 0.98 },
                 .{ .when_variant = 1, .what = .stamp, .r = 1.40, .dur = 0.30, .tex = "gate_pylon", .col = .a, .col2 = .c, .pal = .violet, .pal2 = .ice, .k = 1.35, .a = 0.52, .toon = true },
-                .{ .when_variant = 1, .what = .shock, .at = 0.01, .r = 1.65, .dur = 0.24, .col = .a, .pal = .violet, .k = 1.38, .a = 0.62 },
                 .{ .when_variant = 1, .what = .flash, .pt = .chest, .r = 1.35, .dur = 0.16, .col = .a, .pal = .ice, .k = 1.55 },
                 .{ .when_variant = 1, .what = .emit, .pt = .chest, .count = 10, .speed = .{ 2.0, 4.6 }, .s0 = 0.18, .s1 = 0.05, .tex = "volt_sparks", .col = .a, .col2 = .c, .pal = .violet, .pal2 = .ice, .k = 1.45, .a = 0.88 },
                 .{ .when_variant = 1, .what = .light, .pt = .chest, .r = 6.5, .dur = 0.35, .col = .a, .pal = .ice, .k = 1.35 },

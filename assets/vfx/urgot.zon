@@ -84,12 +84,13 @@
         .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 84.0, .pt = .ground, .up = 0.08, .r = 0.50, .add = 0, .tex = "chem_smoke", .pal = .sand, .pal2 = .ink, .k = 0.36, .a = 0.96, .emit_pk = .smoke, .emit_rate = 120, .emit_size = 0.98, .emit_speed = 0.18, .emit_up = 0.02, .emit_life = .{ 1.4, 2.2 } },
         .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 84.0, .pt = .chest, .shell_kind = .ring_band, .r = 0.84, .h = 0.32, .tilt = 0.22, .spin = 5.5, .tex = "slash_arc", .pal = .flame, .pal2 = .blood, .k = 1.52, .a = 0.92, .ink = true, .toon = true },
         // R execution Fear icon: black silhouette skull with glowing cyan eyes/grin hovering over feared enemies
-        .{ .on_marked_enemies = true, .when_buff = .fear, .pt = .head, .up = 0.58, .r = 0.64, .add = 0, .tex = "shared.glow", .pal = .ink, .k = 0.40, .a = 0.92, .fixed_rot = 0.0 },
-        .{ .on_marked_enemies = true, .when_buff = .fear, .pt = .head, .up = 0.58, .r = 0.54, .tex = "fear_skull", .pal = .aqua, .pal2 = .moon, .k = 1.55, .a = 0.98, .fixed_rot = 0.0, .toon = true },
+        .{ .on_marked_enemies = true, .when_buff = .fear, .pt = .head, .up = 0.58, .r = 0.64, .add = 0, .tex = "shared.glow", .pal = .ink, .k = 0.40, .a = 0.60, .fixed_rot = 0.0 },
+        .{ .on_marked_enemies = true, .when_buff = .fear, .pt = .head, .up = 0.58, .r = 0.54, .tex = "fear_skull", .pal = .aqua, .pal2 = .moon, .k = 1.20, .a = 0.98, .fixed_rot = 0.0, .toon = true },
     },
     .skills = .{
         // Q: Corrosive Charge — shoulder-launched green canister arc -> subtle ring -> spiked acid blast + crimson splatter + green gas
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .back_r, .r = 0.36, .dur = 0.18, .tex = "grind_hit", .pal = .lime, .pal2 = .crimson, .k = 1.20, .a = 0.82, .toon = true },
             },
@@ -112,6 +113,7 @@
         },
         // W: Purge (windup = 0) — lock reticle + crisp orange-red tracer needles + Echoing Flames (variant 1) shotgun knee cone blast
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .halo, .pt = .grip, .r = 0.56, .dur = 0.16, .pal = .ember, .k = 1.12 },
             },
@@ -132,8 +134,8 @@
         },
         // E: Disdain — windup lime-gold crescent brace + live_vfx green chem-dome -> dash dust wake -> collision fling
         .{
+            .shape = .rect,
             .cast = .{
-                .{ .what = .arc, .at = 0.06, .pt = .ground, .r = 1.75, .half = 1.25, .height = 0.28, .dur = 0.32, .pal = .lime, .pal2 = .crimson, .k = 1.55, .a = 0.96, .ramp = .strike },
                 .{ .what = .emit, .at = 0.10, .pk = .smoke, .pt = .ground, .radial = true, .count = 8, .speed = .{ 1.2, 2.6 }, .s0 = 0.26, .s1 = 0.46, .add = 0, .tex = "chem_smoke", .col = .d, .pal2 = .sand, .k = 0.52, .a = 0.70 },
             },
             .release = .{
@@ -142,13 +144,13 @@
                 .{ .what = .emit, .pk = .spark, .pt = .ground, .up = 0.4, .fwd = -0.6, .count = 6, .speed = .{ 2.8, 5.5 }, .s0 = 0.13, .s1 = 0.04, .tex = "metal_shrapnel", .col = .a, .pal2 = .crimson, .k = 1.16, .a = 0.78 },
             },
             .area = .{
-                .{ .what = .flash, .pt = .ground, .up = 0.85, .r = 0.85, .dur = 0.14, .pal = .crimson, .k = 1.24, .a = 0.86 },
-                .{ .what = .shock, .at = 0.02, .r = 1.10, .dur = 0.18, .col = .a, .k = 0.92, .a = 0.34, .shake = 0.22 },
+                .{ .what = .flash, .pt = .ground, .up = 0.85, .r = 0.85, .dur = 0.14, .pal = .crimson, .k = 1.24, .a = 0.86, .shake = 0.22 },
                 .{ .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .count = 10, .speed = .{ 1.6, 3.5 }, .s0 = 0.32, .s1 = 0.56, .add = 0, .tex = "chem_smoke", .pal = .sand, .pal2 = .ink, .k = 0.58, .a = 0.78 },
             },
         },
         // R: Fear Beyond Death — R1 drill -> R2 chest brace -> harpoon -> twin chains reel-in -> chest grinder -> Fear nova + crimson sky beam
         .{
+            .shape = .line, .variant_shapes = .{ .{ .variant = 2, .shape = .circle } },
             .cast = .{
                 .{ .what = .sprite, .at = 0.04, .pt = .chest, .r = 1.35, .dur = 0.32, .tex = "grind_hit", .pal = .crimson, .pal2 = .ember, .k = 1.32, .a = 0.90, .toon = true, .spin = 2.4 },
                 .{ .what = .halo, .at = 0.08, .pt = .chest, .r = 1.30, .dur = 0.36, .pal = .ember, .k = 1.25 },

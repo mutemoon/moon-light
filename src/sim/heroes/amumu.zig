@@ -1,4 +1,3 @@
-//! Amumu (阿木木) — tank/initiator with Cursed Touch (+10% pre-mitigation magic damage as true damage), 2-charge Q pull, W Despair aura, E Tantrum flat reduction & basic-hit CDR, and R AoE stun.
 const std = @import("std");
 const c = @import("common.zig");
 const Vec2 = c.Vec2;
@@ -46,7 +45,7 @@ pub const def: c.data.HeroDef = .{
         .as_pct = 0.0218,
     },
     .projectile_speed = 0,
-    .visual_base = .grit,
+    .visual_base = .darius,
     .skill_order = .{ 2, 0, 1 },
     .build = &.{ .steelcaps, .sunfire_aegis, .liandrys, .unending_despair, .jaksho, .thornmail },
     .abilities = .{
@@ -352,7 +351,6 @@ pub fn tick(g: *c.Game, e: Entity, h: *c.comp.Hero) void {
     const d = c.dyn(h);
     if (d.u[3] > 0) d.u[3] -= 1;
 
-    // Emit windup telegraphs on the first active windup tick for Q and R
     if (h.cast.slot == 0 and h.cast.t > 0 and d.u[2] == 0) {
         d.u[2] = 1;
         const self_pos = c.posOf(g, e);
@@ -394,7 +392,6 @@ pub fn tick(g: *c.Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Clear Q flight tracker once Q projectile expires without hitting
     if (d.u[1] != 0) {
         var has_q_proj = false;
         var qp = g.w.query(&.{.proj});
@@ -411,7 +408,6 @@ pub fn tick(g: *c.Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Keep Q pull tether synced during dash and clear slot 0 on arrival
     if (d.u[4] != 0) {
         const dashing = if (g.w.get(e, .mover)) |m| m.dash_t > 0 else false;
         if (!dashing) {
@@ -428,7 +424,6 @@ pub fn tick(g: *c.Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // W Despair toggle drain and 0.5s pulse
     if (d.u[0] != 0) {
         if (g.aliveUnit(e) == null or h.rank[1] == 0) {
             d.u[0] = 0;
@@ -465,7 +460,6 @@ pub fn tick(g: *c.Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Keep curse fields anchored to their targets
     for (&g.fields.list) |*f| {
         if (f.kind == .ground_zone and f.owner.eql(e) and f.tag == curse_tag) {
             if (g.aliveUnit(f.target) == null) {
@@ -527,7 +521,6 @@ test "amumu Q two charges, pull + stun + reveal + curse, and W toggle mana shuto
 
     try std.testing.expectEqual(@as(u8, 2), h.spell.charges[0].charges);
 
-    // Q emits telegraph_rect during windup, hits foe, stuns, applies Curse, reveals, and pulls Amumu toward foe
     const start_dist = c.posOf(g, g.player).dist(c.posOf(g, foe));
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = .{ .x = 6900, .y = 7000 } } });
     g.tick();
@@ -555,7 +548,6 @@ test "amumu Q two charges, pull + stun + reveal + curse, and W toggle mana shuto
     }
     try std.testing.expect(foe_hp.hp < foe_hp.max);
 
-    // W toggles on with slot 1 field, ticks damage, and auto-turns off when mana runs out
     h.mp = 12.0;
     g.command(g.player, .{ .cast = .{ .slot = 1, .at = .{ .x = 6400, .y = 7000 } } });
     c.runSim(g, 0.1);
@@ -583,7 +575,6 @@ test "amumu E flat physical reduction, basic-attack CDR, and R AoE CC" {
     foe_hp.hp = g.w.get(foe, .stats).?.hp;
     foe_hp.max = foe_hp.hp;
 
-    // E damages nearby foe and goes on cooldown; foe basic attacks reduce E cooldown
     g.command(g.player, .{ .cast = .{ .slot = 2, .at = .{ .x = 6550, .y = 7000 } } });
     c.runSim(g, 0.45);
     try std.testing.expect(foe_hp.hp < foe_hp.max);
@@ -593,7 +584,6 @@ test "amumu E flat physical reduction, basic-attack CDR, and R AoE CC" {
     g.command(foe, .stop);
     try std.testing.expect(h.cd[2] < e_cd_before - 1.6);
 
-    // R emits telegraph_ring during windup, stuns, and damages enemies within 550 units
     const hp_before_r = foe_hp.hp;
     g.command(g.player, .{ .cast = .{ .slot = 3, .at = .{ .x = 6400, .y = 7000 } } });
     g.tick();
@@ -624,13 +614,11 @@ test "amumu passive +10% true damage and E vs static creep dummy" {
     c.runSim(g, 0.05);
     h.mp = g.w.get(g.player, .stats).?.mp;
 
-    // Uncursed E deals 185 magic damage
     g.command(g.player, .{ .cast = .{ .slot = 2, .at = .{ .x = 6520, .y = 7000 } } });
     c.runSim(g, 0.45);
     const dmg_uncursed = 2000.0 - g.w.get(dummy, .health).?.hp;
     try std.testing.expect(dmg_uncursed > 180.0 and dmg_uncursed < 190.0);
 
-    // Apply Curse via basic attack, then cast E again -> deals +10% true damage (~203.5)
     g.w.get(dummy, .health).?.hp = 2000.0;
     h.cd[2] = 0;
     g.command(g.player, .{ .attack = dummy });

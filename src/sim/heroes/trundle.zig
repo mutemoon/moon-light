@@ -1,5 +1,3 @@
-//! Trundle (特朗德尔): melee bruiser/juggernaut with death-sustain passive, AD-stealing bite,
-//! Frozen Domain buff zone, Pillar of Ice terrain knockback/slow, and Subjugate HP/resist drain.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 
@@ -55,7 +53,7 @@ pub const def: c.data.HeroDef = .{
         .as_pct = 0.029,
     },
     .projectile_speed = 0,
-    .visual_base = .brawl,
+    .visual_base = .sett,
     .resource = .mana,
     .skill_order = .{ 0, 1, 2 },
     .build = &.{
@@ -183,7 +181,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const pos = c.posOf(g, e);
     const enemy_team: u8 = 1 - u.team;
 
-    // Passive: King's Tribute — heal when nearby non-structure units or enemy heroes die.
     if (d.u[0] == 0) {
         d.u[0] = 1;
         d.u[1] = heroAliveMask(g, enemy_team);
@@ -214,7 +211,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         if (c.posOf(g, dead_e).dist(pos) <= passive_range) healFromTribute(g, e, h, dhp.max);
     }
 
-    // E windup telegraph.
     if (h.cast.slot == 2) {
         if (d.u[6] == 0) {
             d.u[6] = 1;
@@ -233,11 +229,9 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     }
     d.u[7] = if (h.cast.slot == 3) 1 else 0;
 
-    // Q primed window and AD buff timers.
     if (d.f[0] > 0) d.f[0] = @max(0, d.f[0] - c.dt);
     if (d.f[1] > 0) d.f[1] = @max(0, d.f[1] - c.dt);
 
-    // W Frozen Domain active zone check.
     if (d.f[2] > 0) {
         d.f[2] = @max(0, d.f[2] - c.dt);
         d.u[4] = if (d.f[2] > 0 and pos.dist(d.pt[0]) <= w_radius) 1 else 0;
@@ -245,7 +239,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         d.u[4] = 0;
     }
 
-    // E Pillar of Ice slow aura.
     if (d.f[3] > 0) {
         d.f[3] = @max(0, d.f[3] - c.dt);
         if (d.f[3] > 0) {
@@ -257,7 +250,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // R Subjugate DoT + resistance steal duration.
     if (d.f[4] > 0) {
         d.f[4] = @max(0, d.f[4] - c.dt);
         if (d.f[7] > 0 and !d.ent[0].isNone() and g.aliveUnit(d.ent[0]) != null) {
@@ -421,7 +413,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 g.fields.list[t_idx].slot = 3;
                 g.fields.list[t_idx].resolve_pull = false;
             }
-            // Four symmetric arching icy drain tendrils + crimson core wisp from target to Trundle.
             const delta = pos.sub(tgt_pos);
             const dist = @max(delta.len(), 120.0);
             const fwd = delta.norm();

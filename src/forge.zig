@@ -1,5 +1,3 @@
-//! Where the meshes come from. A build tree has them as files. A package ships only the program, which sculpts them on
-//! first start, on a thread of its own, and keeps them in the user's cache until a build with other meshes arrives.
 const std = @import("std");
 const builtin = @import("builtin");
 const config = @import("config");
@@ -16,11 +14,9 @@ pub const Blobs = struct {
 };
 const asset_key = if (config.forge) @embedFile("asset_key") else "none";
 const names = [_][]const u8{ "assets.bin", "terrain.bin" };
-/// Every file this module keeps is called this, so that old ones can be told apart and removed.
 const prefix = "meshes-";
 const magic = "MOONMESH";
 
-/// The files a build leaves beside itself, or inside an iOS app bundle.
 pub fn built(gpa: std.mem.Allocator, io: std.Io, bundle_dir: []const u8) !Blobs {
     const meshes = try builtFile(gpa, io, bundle_dir, names[0]);
     errdefer gpa.free(meshes);
@@ -45,7 +41,6 @@ fn builtFile(gpa: std.mem.Allocator, io: std.Io, bundle_dir: []const u8, comptim
 pub const Forge = struct {
     gpa: std.mem.Allocator,
     io: std.Io,
-    /// Folder of the cache, or null to keep nothing.
     folder: ?[]u8,
     meter: Meter = .{},
     state: std.atomic.Value(State) = .init(.working),
@@ -53,7 +48,6 @@ pub const Forge = struct {
     thread: ?std.Thread = null,
     pub const State = enum(u8) { working, done, failed };
 
-    /// Only for packages (`config.forge`). `cache_path` (if non-empty, e.g. iOS) or `env` finds the user's cache folder.
     pub fn start(gpa: std.mem.Allocator, io: std.Io, env: ?*const std.process.Environ.Map, cache_path: []const u8) !*Forge {
         const f = try gpa.create(Forge);
         errdefer gpa.destroy(f);
@@ -74,7 +68,6 @@ pub const Forge = struct {
         if (f.folder) |x| f.gpa.free(x);
         f.gpa.destroy(f);
     }
-    /// 0..1
     pub fn progress(f: *const Forge) f32 {
         const total = f.meter.total.load(.monotonic);
         if (total == 0) return 0;
@@ -96,7 +89,6 @@ pub const Forge = struct {
     }
 
     fn make(f: *Forge) !Blobs {
-        // Ordinary builds read files and need not compile the sculptor.
         if (!config.forge) return error.NotAPackage;
         const land = try @import("sculpt/terrain.zig").make(f.gpa, &f.meter);
         errdefer f.gpa.free(land);
@@ -149,15 +141,14 @@ pub const Forge = struct {
 
     fn cacheFolder(gpa: std.mem.Allocator, env: *const std.process.Environ.Map) ?[]u8 {
         const parts: [2][]const u8 = switch (builtin.os.tag) {
-            .windows => .{ env.get("LOCALAPPDATA") orelse return null, "moon-moba" },
+            .windows => .{ env.get("LOCALAPPDATA") orelse return null, "moon-light" },
             .macos, .ios => .{ env.get("HOME") orelse return null, "Library/Caches/cn.mutemoon.moba" },
-            else => .{ env.get("HOME") orelse return null, ".cache/moon-moba" },
+            else => .{ env.get("HOME") orelse return null, ".cache/moon-light" },
         };
         return std.fs.path.join(gpa, &parts) catch null;
     }
 };
 
-/// Packages once shipped the meshes; an updated one has no use for them.
 pub fn dropShipped(io: std.Io, root: []const u8) void {
     var dir = Dir.cwd().openDir(io, root, .{}) catch return;
     defer dir.close(io);
@@ -168,7 +159,6 @@ pub fn dropShipped(io: std.Io, root: []const u8) void {
     }
 }
 
-/// Package scripts and CI: build, keep, and read back the meshes without a window.
 pub fn selfTest(gpa: std.mem.Allocator, io: std.Io, env: *const std.process.Environ.Map) !void {
     const f = try Forge.start(gpa, io, env, "");
     defer f.finish();

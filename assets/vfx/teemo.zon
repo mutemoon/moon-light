@@ -79,6 +79,7 @@
     .skills = .{
         // Q: 致盲吹箭 (Blinding Dart) — warm amber muzzle pop -> gold-tipped violet dart with golden spores -> magenta flash & dark-purple directional splinters
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .flash, .pt = .weapon_tip, .r = 0.42, .dur = 0.20, .col = .b, .pal = .ember, .pal2 = .gold, .k = 1.25, .a = 0.85 },
             },
@@ -95,6 +96,7 @@
         },
         // W: 小莫快跑 (Move Quick) — windup = 0 -> empty release; activation breeze ring & motes in area + active sprint trail in live_vfx
         .{
+            .shape = .self,
             .cast = .{},
             .release = .{},
             .area = .{
@@ -105,6 +107,7 @@
         },
         // E: 毒性射击 (Toxic Shot) — passive basic attack modifier: slim lime-green needle dart + sparse gold/lime flecks -> green toxic splash
         .{
+            .shape = .line,
             .cast = .{},
             .release = .{},
             .proj = .{ .tex = "blow_dart", .mask = "spore_cloud", .shell_kind = .beam, .r = 0.15, .h = 1.35, .spin = 3.2, .ink = true, .toon = true, .distort = true, .col = .a, .col2 = .c, .pal = .emerald, .pal2 = .gold, .k = 1.40, .a = 0.96, .trail_w = 0.20, .trail_l = 1.65, .trail_col = .a, .trail_pal = .emerald, .trail_add = 0.90, .emit_pk = .spark, .emit_tex = "scout_motes", .emit_count = 1, .emit_size = 0.08, .emit_add = 0.95 },
@@ -115,6 +118,7 @@
         },
         // R: 种蘑菇 (Noxious Trap) — gold toss swirl -> arcing 3D mushroom -> armed trap -> fuse glow pulse -> soft purple-green spore cloud & orbs
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.48, .dur = 0.18, .col = .a, .pal = .gold, .pal2 = .ember, .k = 1.35, .a = 0.90 },
                 .{ .what = .sprite, .pt = .chest, .r = 0.95, .dur = 0.24, .tex = "scout_breeze", .col = .a, .pal = .gold, .pal2 = .ember, .k = 1.32, .a = 0.86, .spin = 5.0, .toon = true },

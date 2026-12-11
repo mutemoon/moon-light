@@ -22,7 +22,7 @@ const plasma_mark_tag: f32 = 4.0;
 const r_ghost_dur: f32 = 0.32;
 const r_shield_dur: f32 = 2.5;
 
-const idx_w_r_flags: usize = 4; // bit 1 = W telegraph emitted, bit 2 = R dashing
+const idx_w_r_flags: usize = 4;
 const idx_e_rank: usize = 5;
 const idx_q_rem: usize = 6;
 const idx_q_fired: usize = 7;
@@ -135,7 +135,7 @@ pub const def: data.HeroDef = .{
             .recover = 0,
         },
     },
-    .visual_base = .plume,
+    .visual_base = .irelia,
     .resource = .mana,
     .skill_order = .{ 0, 2, 1 },
     .build = &.{ .dorans_blade, .berserkers, .botrk, .infinity_edge, .bloodthirster, .rabadons, .zhonyas },
@@ -402,7 +402,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // W windup telegraph_rect (emitted on first active windup tick)
     if (h.cast.slot == 1 and h.cast.t > 0) {
         if ((d.u[idx_w_r_flags] & 1) == 0) {
             d.u[idx_w_r_flags] |= 1;
@@ -425,7 +424,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         d.u[idx_w_r_flags] &= ~@as(u8, 1);
     }
 
-    // Staggered Q missile salvo from twin shoulder pods
     if (d.u[idx_q_rem] > 0) {
         d.f[idx_q_timer] -= c.dt;
         if (d.f[idx_q_timer] <= 0) {
@@ -466,7 +464,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // R origin hologram fade timer
     if (d.f[idx_r_ghost] > 0) {
         d.f[idx_r_ghost] -= c.dt;
         if (d.f[idx_r_ghost] <= 0) {
@@ -475,7 +472,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // R arrival burst when dash completes & shield dome timer
     if ((d.u[idx_w_r_flags] & 2) != 0) {
         const dash_active = if (g.w.get(e, .mover)) |mv| mv.dash_t > 0 else false;
         if (!dash_active) {
@@ -682,13 +678,11 @@ test "kaisa plasma 5th stack rupture and living weapon evolutions" {
     g.tick();
 
     const hp0 = g.w.get(foe, .health).?.hp;
-    // Apply 4 basic hits and verify 5th ruptures for missing-HP magic damage.
     g.command(p, .{ .attack = foe });
     c.runSim(g, 3.0);
     const hp_after = g.w.get(foe, .health).?.hp;
     try std.testing.expect(hp_after < hp0);
 
-    // Grant items for Q/W/E evolutions and cast Q, E, R.
     const h = g.w.get(p, .hero).?;
     h.gold = 20000;
     g.command(p, .{ .buy = .berserkers });
@@ -701,7 +695,6 @@ test "kaisa plasma 5th stack rupture and living weapon evolutions" {
     try std.testing.expect(wEvolved(h));
     try std.testing.expect(eEvolved(h));
 
-    // W emits telegraph_rect during 0.40s windup, hits foe, and applies 3 Plasma stacks.
     g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, foe) } });
     g.tick();
     var saw_w_telegraph = false;
@@ -714,7 +707,6 @@ test "kaisa plasma 5th stack rupture and living weapon evolutions" {
     try std.testing.expect(hasPlasma(h, foe));
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stats));
 
-    // Q fires staggered salvo from twin shoulder pods over ~0.23s with sweeping lateral curves.
     const hp_pre_q = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
     g.tick();
@@ -730,14 +722,12 @@ test "kaisa plasma 5th stack rupture and living weapon evolutions" {
     try std.testing.expect(c.dynConst(h).u[idx_q_rem] == 0);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp_pre_q);
 
-    // Evolved E grants invisible stealth during charge, then AS buff on completion.
     g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, foe) } });
     g.tick();
     try std.testing.expectEqual(comp.Stealth.invisible, g.w.get(p, .unit).?.stealth);
     c.runSim(g, 1.3);
     try std.testing.expect(c.dynConst(h).f[idx_e_as] > 0);
 
-    // R records origin ghost point, emits landing telegraph_ring, dashes, and grants custom-sourced shield.
     g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });
     g.tick();
     try std.testing.expect(g.w.get(p, .health).?.shield > 0);

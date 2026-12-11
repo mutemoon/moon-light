@@ -1,15 +1,14 @@
-//! 魔法猫咪 悠米 (Yuumi) — clean-room kit from docs/wiki/yuumi.md.
 const c = @import("common.zig");
 const std = c.std;
 const Vec2 = c.Vec2;
 const Game = c.Game;
 const Entity = c.Entity;
 
-const u_attached_p1: usize = 0; // 0 = 脱离, 1..5 = 附身队友 slot + 1
-const u_best_friend_p1: usize = 1; // 0 = 无, 1..5 = 好友 slot + 1
+const u_attached_p1: usize = 0;
+const u_best_friend_p1: usize = 1;
 const u_p_cd_lo: usize = 2;
 const u_p_cd_hi: usize = 3;
-const u_friend_base: usize = 4; // 4..7 存储其余 4 名队友的好友度
+const u_friend_base: usize = 4;
 
 const tag_r_channel: u8 = 81;
 
@@ -72,7 +71,7 @@ pub const def: c.data.HeroDef = .{
         .as_pct = 0.01,
     },
     .projectile_speed = 1600,
-    .visual_base = .glint,
+    .visual_base = .fiora,
     .abilities = .{
         .{
             .name = "游猎导弹",
@@ -465,7 +464,6 @@ pub fn aim(g: *Game, e: Entity, p: Vec2) void {
     const host = getAttachedHost(g, e, h);
     if (host.isNone()) return;
 
-    // 附身时可引导飞行中的 Q 游猎导弹转向鼠标位置
     var pq = g.w.query(&.{ .proj, .pos });
     while (pq.next()) |pr| {
         const proj = pr.get(.proj);
@@ -476,7 +474,6 @@ pub fn aim(g: *Game, e: Entity, p: Vec2) void {
         ppos.face = proj.dir.angle();
     }
 
-    // 附身引导 R 时同步波浪朝向
     const my_pos = c.posOf(g, e);
     for (&g.fields.list) |*f| {
         if (f.kind == .ground_zone and f.left > 0 and f.owner.eql(e) and f.tag == tag_r_channel) {
@@ -503,7 +500,6 @@ pub fn intercept(g: *Game, e: Entity, h: *c.comp.Hero, slot: u8, cursor: Vec2) b
     const u = g.w.get(e, .unit) orelse return false;
     const my_pos = c.posOf(g, e);
 
-    // 若光标附近有另一位可附身友军则飞扑换乘，否则脱离并朝光标跃出
     const other = findAttachCandidate(g, e, u.team, my_pos, cursor, host);
     if (!other.isNone() and c.posOf(g, other).dist(cursor) <= 350) {
         startAttachDash(g, e, h, u.team, other);
@@ -539,7 +535,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.slot) {
         0 => {
-            // Q: 游猎导弹，附身射程与好友伤害提升
             const dir = c.dirTo(my_pos, ctx.cursor);
             const q_range: f32 = if (!host.isNone()) 1050.0 else ctx.spell.def.range;
             const dmg = if (isAttachedToBestFriend(h)) ctx.dmg * 1.25 else ctx.dmg;
@@ -561,13 +556,11 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             });
         },
         1 => {
-            // W: 冲刺并附身 700 码内友方英雄
             const ally = findAttachCandidate(g, e, u.team, my_pos, ctx.cursor, .none);
             if (ally.isNone()) return;
             startAttachDash(g, e, h, u.team, ally);
         },
         2 => {
-            // E: 护盾 + 攻速/移速；附身时作用于宿主并额外提供治疗与法力回复
             const target = if (!host.isNone()) host else e;
             const r_idx = c.rankIdx(ctx.spell.rank, 5);
             const shield_amt = 65.0 + 25.0 * @as(f32, @floatFromInt(r_idx)) + 0.30 * ctx.stats.ap;
@@ -602,7 +595,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             g.emit(.{ .area = .{ .p = c.posOf(g, target), .dir = 0, .radius = 135, .a = ctx.spell.def, .src = e } });
         },
         3 => {
-            // R: 5 波最终章节魔法波浪
             for (&g.fields.list) |*f| {
                 if (f.kind == .ground_zone and f.owner.eql(e) and f.tag == tag_r_channel) f.* = .{};
             }
@@ -634,7 +626,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const u = g.aliveUnit(e) orelse return;
     tickPassiveCd(h);
 
-    // 0. W 附身冲刺跟踪与落地附着
     if (!h.kit.dyn.ent[0].isNone()) {
         const target_ally = h.kit.dyn.ent[0];
         const tu = g.aliveUnit(target_ally);
@@ -663,7 +654,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // 1. 维护 W 附身状态与受硬控脱落惩罚
     if (h.kit.dyn.u[u_attached_p1] != 0) {
         const host = getAttachedHost(g, e, h);
         const b = g.w.get(e, .buffs);
@@ -692,7 +682,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // 2. 推进 Q 飞弹中段强化 & R 波浪实时碰撞/减速/治疗
     var pq = g.w.query(&.{ .proj, .pos });
     while (pq.next()) |pr| {
         const proj = pr.get(.proj);
@@ -720,7 +709,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // 3. 推进 R 最终章节后续 4 波魔法波浪
     const my_pos = c.posOf(g, e);
     for (&g.fields.list) |*f| {
         if (f.kind != .ground_zone or f.left <= 0 or !f.owner.eql(e) or f.tag != tag_r_channel) continue;
@@ -836,7 +824,6 @@ test "yuumi W attaches, grants heal amp and untargetability, E shields and heals
     try std.testing.expect(healAmp(h) > 1.04);
     try std.testing.expect(c.posOf(g, me).dist(c.posOf(g, ally)) <= w_attach_offset + 5.0);
 
-    // E 附身提供护盾、攻速、治疗与回蓝
     g.w.get(ally, .health).?.hp = g.w.get(ally, .health).?.max * 0.4;
     const ah = g.w.get(ally, .hero).?;
     const ally_max_mp = g.w.get(ally, .stats).?.mp;
@@ -851,7 +838,6 @@ test "yuumi W attaches, grants heal amp and untargetability, E shields and heals
     if (ally_max_mp > 20) try std.testing.expect(ah.mp > 10.0);
     try std.testing.expect(g.w.get(ally, .stats).?.as_pct > ally_as_before);
 
-    // 再次激活 W 脱离附身
     g.command(me, .{ .cast = .{ .slot = 1, .at = .{ .x = 6200, .y = 7000 } } });
     c.runSim(g, 0.25);
     try std.testing.expect(g.targetable(me, 1));
@@ -871,14 +857,12 @@ test "yuumi Q guides and slows, R fires 5 waves healing allies and damaging enem
     const h = g.w.get(me, .hero).?;
     h.mp = g.w.get(me, .stats).?.mp;
 
-    // 1. Q 游猎导弹命中与减速
     const foe_hp_q = g.w.get(foe, .health).?.hp;
     g.command(me, .{ .cast = .{ .slot = 0, .at = .{ .x = 6850, .y = 7000 } } });
     c.runSim(g, 0.65);
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp_q);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
 
-    // 2. R 最终章节发射 5 波，持续造成伤害并治疗友军
     g.command(me, .stop);
     g.w.get(ally, .health).?.hp = g.w.get(ally, .health).?.max * 0.35;
     h.mp = g.w.get(me, .stats).?.mp;

@@ -52,10 +52,10 @@
     .skills = .{
         // Q: 璀璨齐射 (Radiant Volley) — rapid golden light darts raining into target zone
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .stamp, .dk = .disc, .r = 1.25, .r_mul = 0.72, .fwd = 2.5, .dur = 0.34, .col = .d, .a = 0.52, .add = 0, .height = 0.05 },
                 .{ .what = .stamp, .r = 1.18, .r_mul = 0.70, .fwd = 2.5, .dur = 0.38, .tex = "sol_sigil", .col = .t, .col2 = .a, .k = 1.05, .a = 0.76, .toon = true },
-                .{ .what = .arc, .r = 1.8, .half = 0.65, .fwd = 2.2, .dur = 0.30, .col = .a, .k = 1.06, .a = 0.74 },
             },
             .release = .{
                 .{ .what = .emit, .pk = .star, .count = 14, .r = 1.4, .fwd = 2.5, .up = 1.8, .speed = .{ 3.0, 6.5 }, .up_vel = -2.2, .grav = 3.5, .stretch = 0.65, .s0 = 0.28, .s1 = 0.08, .tex = "volley_dart", .col = .a, .col2 = .c, .k = 1.14, .a = 0.86 },
@@ -72,6 +72,7 @@
         },
         // W: 曜金反制 (Rebuttal) — golden hexagonal refractive mirror aura
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .dome, .pt = .ground, .r = 1.55, .h = 2.2, .dur = 0.56, .tex = "reflect_dome", .mask = "refract_mask", .distort = true, .ink = true, .toon = true, .col = .a, .col2 = .c, .k = 1.10, .a = 0.80, .spin = 1.2 },
                 .{ .what = .shell, .at = 0.03, .shell_kind = .ring_band, .pt = .chest, .r = 1.65, .h = 0.48, .tilt = 0.16, .dur = 0.48, .tex = "sol_sigil", .ink = true, .toon = true, .col = .b, .col2 = .a, .k = 1.08, .a = 0.78, .spin = -2.0 },
@@ -80,7 +81,6 @@
             .release = .{
                 .{ .what = .stamp, .dk = .disc, .r = 1.65, .dur = 0.56, .col = .d, .a = 0.52, .add = 0, .height = 0.05 },
                 .{ .what = .stamp, .r = 1.55, .dur = 0.62, .tex = "sol_sigil", .col = .a, .col2 = .b, .k = 1.08, .a = 0.78, .toon = true, .ramp = .mark },
-                .{ .what = .ripple, .at = 0.04, .r = 2.0, .dur = 0.42, .col = .a, .k = 1.08, .a = 0.76 },
                 .{ .what = .motes, .at = 0.06, .pt = .chest, .count = 10, .speed = .{ 1.5, 3.4 }, .col = .a, .k = 1.1 },
                 .{ .what = .light, .pt = .chest, .r = 4.8, .dur = 0.42, .col = .a, .k = 1.1 },
             },
@@ -88,27 +88,21 @@
         },
         // E: 烈阳缚印 (Solar Snare) — piercing sun orb with outer slow ring & inner root core
         .{
+            .shape = .line,
             .cast = .{
-                .{ .what = .stamp, .dk = .disc, .r = 1.05, .r_mul = 0.60, .fwd = 2.0, .dur = 0.24, .col = .d, .a = 0.50, .add = 0, .height = 0.05 },
-                .{ .what = .stamp, .r = 0.98, .r_mul = 0.58, .fwd = 2.0, .dur = 0.26, .tex = "solar_hex", .col = .t, .col2 = .a, .k = 1.06, .a = 0.76, .toon = true },
                 .{ .what = .sprite, .pt = .grip, .r = 0.52, .dur = 0.20, .tex = "solar_snare_orb", .col = .a, .col2 = .c, .k = 1.10, .a = 0.84, .toon = true },
             },
             .proj = .{ .tex = "solar_snare_orb", .mask = "refract_mask", .shell_kind = .sphere, .r = 0.52, .h = 1.4, .spin = 2.4, .ink = true, .toon = true, .distort = true, .col = .a, .col2 = .b, .k = 1.16, .a = 0.90, .trail_w = 0.48, .trail_l = 1.7, .emit_pk = .star, .emit_tex = "solar_hex" },
             .area = .{
-                .{ .what = .stamp, .dk = .disc, .r = 1.25, .r_mul = 0.86, .dur = 0.58, .col = .d, .a = 0.54, .add = 0, .height = 0.05 },
-                .{ .what = .stamp, .r = 1.16, .r_mul = 0.84, .dur = 0.64, .tex = "solar_snare_orb", .col = .a, .col2 = .b, .k = 1.10, .a = 0.80, .toon = true, .ramp = .mark },
                 .{ .what = .shell, .at = 0.03, .shell_kind = .ring_band, .r = 1.35, .h = 0.42, .dur = 0.42, .tex = "sol_sigil", .ink = true, .toon = true, .col = .b, .col2 = .a, .k = 1.08, .a = 0.78, .spin = 2.2 },
-                .{ .what = .shock, .at = 0.04, .r = 2.4, .dur = 0.30, .col = .a, .k = 1.08, .a = 0.76 },
             },
             .on_hit = .{
-                .{ .what = .stamp, .dk = .disc, .r = 1.1, .dur = 0.54, .col = .d, .a = 0.54, .add = 0, .height = 0.05 },
-                .{ .what = .stamp, .r = 1.0, .dur = 0.58, .tex = "sol_sigil", .col = .a, .col2 = .b, .k = 1.10, .a = 0.80, .toon = true },
-                .{ .what = .ripple, .r = 1.5, .dur = 0.36, .col = .b, .k = 1.08, .a = 0.74 },
                 .{ .what = .emit, .at = 0.04, .pk = .star, .radial = true, .count = 8, .speed = .{ 2.0, 4.4 }, .s0 = 0.22, .s1 = 0.06, .tex = "solar_hex", .col = .a, .col2 = .c, .k = 1.10, .a = 0.80 },
             },
         },
         // R: 金晖蚀灭 (Golden Eclipse) — global eclipse burst detonating all solar marks (~3x grander)
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.95, .h = 0.64, .tilt = 0.24, .dur = 0.46, .tex = "eclipse_corona", .ink = true, .toon = true, .col = .a, .col2 = .b, .k = 1.15, .a = 0.86, .spin = 2.2 },
                 .{ .what = .halo, .pt = .chest, .r = 1.8, .dur = 0.38, .col = .c, .k = 1.18 },

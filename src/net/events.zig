@@ -1,5 +1,3 @@
-//! sim.Event on the wire. The union itself is the schema: this walks it, turning handles into NetIds, ability
-//! pointers into references, and amounts into half floats.
 const std = @import("std");
 const bits = @import("bits.zig");
 const codec = @import("codec.zig");
@@ -39,7 +37,6 @@ fn get(r: *bits.Reader, m: *const rep.Mirror, comptime T: type) bits.Error!T {
     }
 }
 
-/// Who is allowed to hear of it: anyone who can see one of the units it names.
 fn heard(g: *game.Game, e: Event, team: u8) bool {
     switch (e) {
         .kill => return true,
@@ -58,7 +55,6 @@ fn heard(g: *game.Game, e: Event, team: u8) bool {
     }
 }
 
-/// One tick's events for one team, already encoded.
 pub const Block = struct {
     buf: [480]u8 = undefined,
     len: u16 = 0,
@@ -71,7 +67,6 @@ pub const Block = struct {
         b.dropped = 0;
         for (g.events.items) |e| {
             if (!heard(g, e, team)) continue;
-            // Gold is personal.
             if (e == .gold and g.w.get(e.gold.hero, .unit).?.team != team) continue;
             var w: bits.Writer = .{ .buf = b.buf[b.len..] };
             one(&w, t, e) catch {
@@ -106,7 +101,6 @@ pub const Block = struct {
         for (b.buf[0..b.len]) |*x| x.* = try r.int(u8);
     }
 
-    /// Hand the events to a mirrored game.
     pub fn emit(b: *const Block, m: *const rep.Mirror) bits.Error!void {
         var at: usize = 0;
         for (0..b.count) |_| {

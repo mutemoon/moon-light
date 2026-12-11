@@ -1,0 +1,38 @@
+@import "tailwindcss";
+@import "./palette.css";
+
+@theme inline {
+  --color-panel: var(--panel);
+  --color-slot: var(--slot);
+  --color-bark: var(--bark);
+  --color-bark-hi: var(--bark_hi);
+  --color-moss: var(--moss);
+  --color-moss-hi: var(--moss_hi);
+  --color-sprout: var(--sprout);
+  --color-honey: var(--honey);
+  --color-text: var(--text);
+  --color-dim: var(--dim);
+  --color-good: var(--good);
+  --color-bad: var(--bad);
+  --color-wound: var(--wound);
+  --color-hp: var(--hp);
+  --color-mp: var(--mp);
+  --color-xp: var(--xp);
+  --color-physical: var(--physical);
+  --color-magic: var(--magic);
+  --color-true-dmg: var(--true_dmg);
+  --color-obs-bg: var(--obs_bg);
+  --color-obs-hi: var(--obs_hi);
+  --color-obs-top: var(--obs_top);
+  --color-obs-rim: var(--obs_rim);
+  --color-obs-rim-hi: var(--obs_rim_hi);
+  --color-obs-accent: var(--obs_accent);
+  --color-obs-accent-hi: var(--obs_accent_hi);
+  --color-obs-cta: var(--obs_cta);
+  --color-gold: var(--gold);
+  --color-night: var(--night);
+
+  --font-serif: "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "STSong", Georgia, serif;
+  --font-sans: "PingFang SC", "Noto Sans CJK SC", "Source Han Sans SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+}

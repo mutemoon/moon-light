@@ -71,6 +71,7 @@
     .skills = .{
         // Q: 超级巨焰 (Ultra Mega Fire Kick) — kick arc -> straight fireball -> high parabolic bounce -> AoE fiery detonation
         .{
+            .shape = .line, .variant_shapes = .{ .{ .variant = 0, .shape = .circle }, .{ .variant = 2, .shape = .circle } },
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.48, .dur = 0.22, .tex = "fuemigo_wisp", .col = .a, .col2 = .b, .k = 1.08, .a = 0.86, .toon = false },
                 .{ .what = .shell, .at = 0.14, .shell_kind = .blade, .pt = .ground, .up = 0.45, .r = 1.25, .h = 0.34, .half = 1.05, .dur = 0.18, .tex = "warm_ring", .col = .b, .col2 = .a, .k = 1.18, .a = 0.90, .toon = false, .ramp = .strike },
@@ -82,7 +83,7 @@
             },
             .release = .{
                 .{ .what = .stamp, .dk = .disc, .r = 1.00, .fwd = 1.1, .dur = 0.26, .col = .d, .a = 0.32, .add = 0, .height = 0.05 },
-                .{ .what = .stamp, .r = 1.00, .fwd = 1.1, .dur = 0.32, .tex = "warm_ring", .col = .a, .col2 = .b, .k = 1.08, .a = 0.78, .toon = false, .ramp = .strike },
+                .{ .what = .stamp, .r = 1.00, .fwd = 1.1, .rot_rel = -1.5708, .dur = 0.32, .tex = "warm_ring", .col = .a, .col2 = .b, .k = 1.08, .a = 0.78, .toon = false, .ramp = .strike },
                 .{ .what = .emit, .at = 0.02, .pk = .flame, .count = 10, .fwd = 1.0, .jitter = 0.35, .speed = .{ 2.8, 5.6 }, .s0 = 0.24, .s1 = 0.07, .tex = "fuemigo_wisp", .col = .a, .col2 = .b, .k = 1.10, .a = 0.84 },
             },
             .area = .{
@@ -104,6 +105,7 @@
         },
         // W: 温暖篝火 (Cozy Campfire) — airy translucent green-gold campfire zone + center Fuemigo orb + dotted ally tether + heal pulses
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.44, .dur = 0.24, .tex = "fuemigo_wisp", .col = .b, .col2 = .a, .k = 1.10, .a = 0.84, .toon = false },
                 .{ .what = .flash, .at = 0.16, .pt = .grip, .r = 0.46, .dur = 0.14, .col = .b, .k = 1.16, .a = 0.82 },
@@ -174,6 +176,7 @@
         },
         // E: 加油！(Warm Hugs) — anchored on target ally (a.p via .ground + .up) -> twin swirling golden rings + cream-gold bubble
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.42, .dur = 0.14, .tex = "fuemigo_wisp", .col = .b, .col2 = .a, .k = 1.08, .a = 0.82, .toon = false },
             },
@@ -183,12 +186,12 @@
                 .{ .what = .sprite, .pt = .ground, .up = 1.0, .r = 0.88, .dur = 0.28, .tex = "warm_ring", .col = .b, .col2 = .c, .k = 1.14, .a = 0.86, .toon = false, .spin = 3.2 },
                 .{ .what = .shell, .at = 0.01, .shell_kind = .ring_band, .pt = .ground, .up = 1.0, .r = 1.38, .h = 0.34, .tilt = 0.48, .dur = 0.56, .tex = "warm_ring", .ink = false, .toon = false, .col = .b, .col2 = .c, .k = 1.14, .a = 0.88, .spin = 5.2, .ramp = .strike },
                 .{ .what = .shell, .at = 0.03, .shell_kind = .ring_band, .pt = .ground, .up = 1.0, .r = 1.32, .h = 0.32, .tilt = -0.45, .dur = 0.54, .tex = "warm_ring", .ink = false, .toon = false, .col = .b, .col2 = .a, .k = 1.10, .a = 0.84, .spin = -4.8, .ramp = .strike },
-                .{ .what = .shock, .pt = .ground, .r = 1.45, .dur = 0.28, .col = .b, .k = 1.10, .a = 0.74 },
                 .{ .what = .emit, .at = 0.04, .pk = .glow, .pt = .ground, .up = 1.0, .count = 10, .jitter = 0.42, .speed = .{ 1.4, 3.2 }, .up_vel = 1.6, .s0 = 0.18, .s1 = 0.05, .tex = "fuemigo_wisp", .pal = .orange_fire, .pal2 = .sprout, .k = 1.10, .a = 0.82 },
             },
         },
         // R: 生生不息 (Breath of Life) — golden windup -> luminous 7m golden sun wave -> per-ally warm golden sunbeams & heal
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.55, .h = 0.38, .tilt = 0.18, .dur = 0.45, .tex = "warm_ring", .ink = false, .toon = false, .col = .b, .col2 = .c, .k = 1.18, .a = 0.88, .spin = 2.8 },
                 .{ .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 0.48, .h = 4.6, .dur = 0.45, .tex = "sunbeam_pillar", .mask = "hearth_flow", .distort = true, .ink = false, .toon = false, .col = .b, .col2 = .c, .k = 1.24, .a = 0.78, .spin = 1.4 },

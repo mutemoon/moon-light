@@ -54,6 +54,7 @@
     .skills = .{
         // Q: 光之束缚 (Light Binding) — radiant star bolt -> double prismatic binding rings
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.48, .dur = 0.24, .tex = "lucent_orb", .col = .c, .col2 = .a, .k = 1.15, .a = 0.88, .toon = true },
                 .{ .what = .halo, .pt = .grip, .r = 0.78, .dur = 0.24, .col = .a, .k = 1.12 },
@@ -73,6 +74,7 @@
         },
         // W: 曲光屏障 (Prismatic Barrier) — spinning prism disc wand & dome shield
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.25, .h = 0.40, .dur = 0.26, .tex = "prismatic_disc", .ink = true, .toon = true, .col = .a, .col2 = .c, .k = 1.18, .a = 0.84, .spin = 2.8 },
                 .{ .what = .sprite, .pt = .grip, .r = 0.46, .dur = 0.24, .tex = "lucent_orb", .col = .a, .col2 = .c, .k = 1.18, .a = 0.86, .toon = true },
@@ -93,6 +95,7 @@
         },
         // E: 透光奇点 (Lucent Singularity) — blue-edged luminous mist zone -> blinding white-gold detonation
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.50, .dur = 0.25, .tex = "lucent_orb", .col = .b, .col2 = .c, .k = 1.14, .a = 0.86, .toon = true },
                 .{ .what = .halo, .pt = .grip, .r = 0.75, .dur = 0.25, .col = .b, .k = 1.10 },
@@ -116,6 +119,7 @@
         },
         // R: 最终闪光 (Final Spark) — aiming guide line -> colossal white-gold laser across the lane
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.52, .dur = 0.92, .tex = "lucent_orb", .col = .c, .col2 = .a, .k = 1.28, .a = 0.92, .toon = true },
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .fwd = 0.25, .r = 1.15, .h = 0.42, .tilt = 0.24, .dur = 0.92, .tex = "binding_halo", .ink = true, .toon = true, .col = .a, .col2 = .c, .k = 1.18, .a = 0.84, .spin = 3.0 },
@@ -129,7 +133,6 @@
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .fwd = 0.45, .r = 1.45, .h = 0.50, .tilt = 0.24, .dur = 0.30, .tex = "binding_halo", .ink = true, .toon = true, .col = .c, .col2 = .a, .k = 1.26, .a = 0.90, .spin = 3.2, .ramp = .strike },
                 .{ .what = .flash, .pt = .grip, .fwd = 0.35, .r = 1.65, .dur = 0.22, .col = .c, .k = 1.38, .a = 0.94 },
                 .{ .what = .halo, .pt = .chest, .fwd = 0.40, .r = 1.55, .dur = 0.28, .col = .a, .k = 1.25 },
-                .{ .what = .shock, .at = 0.02, .r = 3.2, .dur = 0.32, .col = .a, .k = 1.20, .a = 0.80 },
                 .{ .what = .emit, .at = 0.03, .pk = .spark, .count = 20, .pt = .chest, .fwd = 2.2, .jitter = 0.65, .speed = .{ 5.5, 11.5 }, .stretch = 0.85, .s0 = 0.24, .s1 = 0.06, .tex = "prism_shard", .col = .c, .col2 = .a, .k = 1.25, .a = 0.88 },
                 .{ .what = .flecks, .at = 0.05, .pt = .chest, .fwd = 3.0, .count = 18, .speed = .{ 5.0, 10.0 }, .col = .a, .k = 1.25 },
                 .{ .what = .light, .pt = .chest, .fwd = 3.5, .r = 9.0, .dur = 0.44, .col = .c, .k = 1.35 },

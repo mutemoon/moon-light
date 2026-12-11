@@ -86,6 +86,7 @@
     .skills = .{
         // Q: Leap Strike — parabolic arc leap (live_vfx) -> overhead fiery lamppost slam on landing (.area)
         .{
+            .shape = .single,
             .cast = .{
                 .{ .what = .sprite, .pt = .weapon_tip, .r = 0.52, .dur = 0.22, .tex = "lantern_ember", .pal = .orange_fire, .pal2 = .gold, .k = 1.20, .a = 0.85, .toon = true },
                 .{ .what = .emit, .pt = .ground, .pk = .smoke, .radial = true, .count = 6, .speed = .{ 1.4, 2.8 }, .s0 = 0.24, .s1 = 0.46, .add = 0, .tex = "dust_puff", .col = .d, .col2 = .a, .k = 0.92, .a = 0.54, .ramp = .smoke },
@@ -94,7 +95,6 @@
             .area = .{
                 .{ .what = .flash, .pt = .ground, .up = 0.85, .r = 1.25, .dur = 0.18, .pal = .gold, .k = 1.24, .shake = 0.24 },
                 .{ .what = .stamp, .pt = .ground, .r = 1.35, .dur = 0.42, .tex = "leap_crater", .pal = .orange_fire, .pal2 = .gold, .k = 1.02, .a = 0.50, .toon = true, .ramp = .mark },
-                .{ .what = .shock, .at = 0.01, .pt = .ground, .r = 1.65, .dur = 0.26, .pal = .orange_fire, .k = 1.10, .a = 0.58 },
                 .{ .what = .emit, .at = 0.02, .pt = .ground, .up = 0.4, .pk = .spark, .radial = true, .count = 12, .speed = .{ 2.8, 6.2 }, .up_vel = 1.8, .grav = 5.0, .s0 = 0.20, .s1 = 0.06, .tex = "ember_sparks", .pal = .flame, .pal2 = .gold, .k = 1.20, .a = 0.88 },
                 .{ .what = .emit, .at = 0.02, .pt = .ground, .pk = .smoke, .radial = true, .count = 6, .speed = .{ 1.6, 3.6 }, .s0 = 0.26, .s1 = 0.52, .add = 0, .tex = "dust_puff", .col = .d, .col2 = .a, .k = 0.90, .a = 0.52, .ramp = .smoke },
             },
@@ -104,6 +104,7 @@
         },
         // W: Empower — lantern head ignition (.cast + live_vfx) -> empowered fiery strike on actual hit (.area + .on_hit)
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .sprite, .pt = .weapon_tip, .r = 0.52, .dur = 0.22, .tex = "lantern_ember", .pal = .orange_fire, .pal2 = .gold, .k = 1.26, .a = 0.90, .toon = true },
                 .{ .what = .flash, .pt = .weapon_tip, .r = 0.65, .dur = 0.16, .pal = .gold, .k = 1.20 },
@@ -123,6 +124,7 @@
         },
         // E: Counter Strike — crisp single blue 3.75m outer ring (.field) + spinning dual orange arcs (live_vfx) -> smooth fiery shockwave detonation (.area)
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .shock, .pt = .ground, .r = 3.75, .dur = 0.24, .pal = .amethyst, .k = 1.05, .a = 0.72 },
                 .{ .what = .halo, .pt = .chest, .r = 1.15, .dur = 0.22, .pal = .amethyst, .k = 1.02, .a = 0.70 },
@@ -142,6 +144,7 @@
         },
         // R: Grandmaster-at-Arms — 0.25s gather (.cast) -> golden dome + violet-blue burst + flame crown rays (.release + .area v0); 3rd/2nd hit pillar (.area v1)
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .emit, .pt = .ground, .up = 0.4, .radial = true, .count = 14, .ring_r = 2.4, .inward = true, .swirl_tan = 0.55, .speed = .{ 4.5, 7.5 }, .life = .{ 0.22, 0.28 }, .s0 = 0.22, .s1 = 0.07, .tex = "ember_sparks", .pal = .gold, .pal2 = .orange_fire, .k = 1.24, .a = 0.88 },
                 .{ .what = .shell, .shell_kind = .tornado, .pt = .ground, .r = 1.75, .h = 2.1, .s0 = 1.15, .dur = 0.25, .tex = "counter_wave", .pal = .gold, .pal2 = .orange_fire, .k = 1.18, .a = 0.56, .toon = true, .spin = 5.5 },

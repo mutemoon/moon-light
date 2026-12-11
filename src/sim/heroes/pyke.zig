@@ -20,22 +20,22 @@ const r_recast_win: f32 = 20.0;
 const your_cut_gold: f32 = 300;
 
 pub const def: data.HeroDef = .{
-    .name = "Pyke",
-    .title = "The Bloodharbor Ripper",
-    .role = "Assassin",
-    .lore = "A drowned harpooner who crosses off names from a shifting ledger beneath the tide.",
-    .passive = .{ "Gift of the Drowned Ones", "Converts bonus HP into AD and rapidly heals recent grey health while unseen by enemies." },
+    .name = "派克",
+    .title = "血港鬼影",
+    .role = "刺客",
+    .lore = "溺水的鱼叉手，在潮汐之下的动态账本上勾掉一个个名字。",
+    .passive = .{ "水鬼的恩赐", "将额外生命值转化为攻击力，且在未被敌人看见时快速回复最近受到的灰色生命值。" },
     .base = .{ .hp = 670, .mp = 415, .hp_regen = 1.4, .mp_regen = 1.6, .ad = 62, .armor = 47, .mr = 32, .attack_speed = 0.667, .ms = 330, .range = 150 },
     .per = .{ .hp = 110, .mp = 50, .hp_regen = 0.1, .mp_regen = 0.2, .ad = 2.0, .armor = 4.7, .mr = 2.05, .as_pct = 0.025 },
     .projectile_speed = 0,
-    .visual_base = .glint,
+    .visual_base = .fiora,
     .resource = .mana,
     .skill_order = .{ 0, 2, 1 },
     .build = &.{ .dorans_blade, .ionian_boots, .eclipse, .bastionbreaker, .deaths_dance, .spear_shojin },
     .abilities = .{
         .{
-            .name = "Bone Skewer",
-            .desc = "Tap for a short thrust slowing 90%, or channel to cast a long harpoon pulling the target toward Pyke.",
+            .name = "骨刺标枪",
+            .desc = "点击进行短刺减速90%，或蓄力投掷长标枪将目标拉向派克。",
             .kind = .special,
             .style = .bolt_phys,
             .cd = 10,
@@ -52,8 +52,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.1,
         },
         .{
-            .name = "Ghostwater Dive",
-            .desc = "Enters camouflage for 5s, gaining decaying movement speed that scales with Lethality.",
+            .name = "幽潭潜行",
+            .desc = "进入伪装状态5秒，获得随穿甲成长的衰减移速。",
             .kind = .special,
             .style = .buff_haste,
             .cd = 14,
@@ -64,8 +64,8 @@ pub const def: data.HeroDef = .{
             .buff_dur = w_dur,
         },
         .{
-            .name = "Phantom Undertow",
-            .desc = "Dashes forward, leaving a drowned phantom that flies back after 1s to damage and stun enemies.",
+            .name = "魅影浪洄",
+            .desc = "向前突进，留下一个溺水幻影在1秒后飞回以造成伤害和眩晕。",
             .kind = .special,
             .style = .dash_strike,
             .cd = 15,
@@ -82,8 +82,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.1,
         },
         .{
-            .name = "Death from Below",
-            .desc = "Strikes an X-shaped area, executing heroes below threshold with true damage, blinking to the X, sharing Your Cut gold, and opening a 20s recast on kill.",
+            .name = "涌泉之恨",
+            .desc = "打击十字形区域，以真实伤害斩杀低于阈值的英雄，闪烁至十字中心，共享分红金币，并在击杀时开启20秒重施放。",
             .kind = .special,
             .style = .ult_burst,
             .cd = 100,
@@ -515,7 +515,6 @@ test "pyke converts bonus HP to AD, heals grey HP in W, E stuns, R executes" {
     c.runSim(g, 2.2);
     try std.testing.expect(g.w.get(p, .health).?.hp > hurt_hp);
 
-    // R executes low-HP foe, spawns slot-3 telegraph field during 0.40s windup & cleans it up on hit.
     g.teleport(foe, .{ .x = 6750, .y = 7000 });
     g.w.get(foe, .health).?.hp = 200;
     const gold0 = g.w.get(p, .hero).?.gold;
@@ -550,7 +549,6 @@ test "pyke Q tap delays thrust, Q hold channels & pulls, W spawns field, E stuns
     g.teleport(foe, .{ .x = 6300, .y = 7000 });
     g.tick();
 
-    // Tap Q (cursor <= 380) delays hit by q_tap_windup (0.22s) and slows 90%.
     const foe_hp0 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.10);
@@ -559,7 +557,6 @@ test "pyke Q tap delays thrust, Q hold channels & pulls, W spawns field, E stuns
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
 
-    // W spawns slot-1 field and cleans it up when broken by ability cast.
     g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, p) } });
     c.runSim(g, 0.12);
     var w_fields: usize = 0;
@@ -568,7 +565,6 @@ test "pyke Q tap delays thrust, Q hold channels & pulls, W spawns field, E stuns
     };
     try std.testing.expectEqual(@as(usize, 1), w_fields);
 
-    // E breaks W field, dashes, and stuns enemy along return path after 1.0s.
     g.teleport(foe, .{ .x = 6250, .y = 7000 });
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6550, .y = 7000 } } });
     c.runSim(g, 0.50);
@@ -581,7 +577,6 @@ test "pyke Q tap delays thrust, Q hold channels & pulls, W spawns field, E stuns
     c.runSim(g, 0.65);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
 
-    // Hold Q (cursor > 380) channels, fires hook on intercept, spawns non-pull slot-0 tether, and pulls enemy toward Pyke.
     g.w.get(p, .hero).?.cd[0] = 0;
     g.w.get(p, .hero).?.mp = 400;
     g.teleport(p, .{ .x = 6000, .y = 7000 });

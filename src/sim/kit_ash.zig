@@ -1,4 +1,3 @@
-//! 隙 (ash): 落灰 stacks, 开刃, 回风, 借壁 wall perch, 过林 three-trunk run. Spec: docs/heroes.md#ash.
 const std = @import("std");
 const math = @import("math");
 const data = @import("data.zig");
@@ -20,16 +19,14 @@ const tune = data.ash;
 pub const Phase = enum(u2) { none, draw, run, vault };
 
 pub const State = struct {
-    stacks: u8 = 0, // 落灰
+    stacks: u8 = 0,
     phase: Phase = .none,
-    /// draw: points planted, pts[0] being where the run starts. run: index of the segment being perched on / flown.
     n: u8 = 0,
     seg: u8 = 0,
     pts: [4]Vec2 = @splat(.{}),
-    /// draw: seconds left to plant. run / vault: perch seconds left; < 0 while in flight.
     t: f32 = 0,
-    aim: Vec2 = .{}, // vault: latest cursor
-    normal: Vec2 = .{}, // vault: out of the wall
+    aim: Vec2 = .{},
+    normal: Vec2 = .{},
 };
 
 pub fn stats(h: *const comp.Hero, s: *data.Stats) void {
@@ -90,12 +87,9 @@ pub fn onDeath(h: *comp.Hero) void {
     h.kit.ash = .{ .stacks = h.kit.ash.stacks / 2 };
 }
 
-/// Busy with a perch or a run: other casts are swallowed.
 pub fn busy(h: *const comp.Hero) bool {
     return h.kind == .ash and h.kit.ash.phase != .none;
 }
-
-// ------------------------------------------------------------ Q 开刃 / W 回风
 
 pub fn whet(g: *Game, e: Entity, a: *const Ability, dmg: f32) void {
     _ = a;
@@ -103,7 +97,6 @@ pub fn whet(g: *Game, e: Entity, a: *const Ability, dmg: f32) void {
     g.w.get(e, .buffs).?.add(.{ .kind = .whet, .value = dmg, .time = tune.whet_time });
 }
 
-/// The 开刃 bonus riding on the next basic attack, consumed; grants decaying speed on hit.
 pub fn takeWhet(g: *Game, e: Entity) f32 {
     const b = g.w.get(e, .buffs) orelse return 0;
     for (b.list) |x| if (x.kind == .whet) {
@@ -114,7 +107,6 @@ pub fn takeWhet(g: *Game, e: Entity) f32 {
     return 0;
 }
 
-/// One basic attack on every enemy around; 开刃 empowers all of them and is spent once on hit.
 pub fn whirl(g: *Game, e: Entity, a: *const Ability) void {
     const p = g.w.get(e, .pos).?.p;
     const team = g.w.get(e, .unit).?.team;
@@ -138,8 +130,6 @@ pub fn whirl(g: *Game, e: Entity, a: *const Ability) void {
     if (hit_any and bonus > 0) _ = takeWhet(g, e);
 }
 
-// -------------------------------------------------------------- E 借壁
-
 pub const Wall = struct { p: Vec2, n: Vec2 };
 
 fn obstacleAt(g: *const Game, pt: Vec2) bool {
@@ -153,7 +143,6 @@ fn obstacleAt(g: *const Game, pt: Vec2) bool {
     return false;
 }
 
-/// First wall or structure along `from → to` within `reach`: where to cling and which way is out.
 pub fn wallAhead(g: *const Game, from: Vec2, to: Vec2, reach: f32) ?Wall {
     const d = to.sub(from);
     if (d.len() < 1) return null;
@@ -190,7 +179,6 @@ pub fn vaultBegin(g: *Game, e: Entity, cursor: Vec2) void {
     h.cast_lock = tune.vault_perch + 0.1;
 }
 
-/// Launch direction: toward the cursor, clamped to the cone out of the wall.
 pub fn vaultDir(k: *const State, from: Vec2) Vec2 {
     const want = k.aim.sub(from);
     const base = k.normal.angle();
@@ -204,7 +192,6 @@ pub fn aim(g: *Game, e: Entity, p: Vec2) void {
     if (h.kind == .ash and h.kit.ash.phase == .vault and h.kit.ash.t > 0) h.kit.ash.aim = p;
 }
 
-/// Launch off the wall/structure immediately toward `cursor` (clamped to the wall cone).
 pub fn vaultRelease(g: *Game, e: Entity, cursor: Vec2) void {
     const h = g.w.get(e, .hero) orelse return;
     const k = &h.kit.ash;
@@ -244,8 +231,6 @@ fn vaultHit(g: *Game, e: Entity, k: *const State) void {
     }
 }
 
-// -------------------------------------------------------------- R 过林
-
 pub fn groveBegin(g: *Game, e: Entity, cursor: Vec2) void {
     const h = g.w.get(e, .hero).?;
     const k = &h.kit.ash;
@@ -255,7 +240,6 @@ pub fn groveBegin(g: *Game, e: Entity, cursor: Vec2) void {
     plant(g, e, cursor);
 }
 
-/// R pressed again while drawing.
 pub fn plant(g: *Game, e: Entity, cursor: Vec2) void {
     const h = g.w.get(e, .hero).?;
     const k = &h.kit.ash;
@@ -273,7 +257,6 @@ pub fn plant(g: *Game, e: Entity, cursor: Vec2) void {
     h.cast_lock = @max(h.cast_lock, 0.2);
 }
 
-/// Damage along one flown segment, scaled by its place in the run.
 fn slash(g: *Game, e: Entity, k: *const State) void {
     const h = g.w.get(e, .hero).?;
     const a = &data.hero(.ash).abilities[3];
@@ -314,7 +297,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     if (k.phase == .none) return;
     const m = g.w.get(e, .mover).?;
     const pos = g.w.get(e, .pos).?;
-    // A stun on the ground or on a perch ends it; one caught mid-flight still lands.
     if (g.w.get(e, .buffs).?.has(.stun) and m.dash_t <= 0) return cancel(g, e, h);
     h.cast_lock = @max(h.cast_lock, 0.1);
     switch (k.phase) {

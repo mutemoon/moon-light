@@ -1,4 +1,3 @@
-//! Kayle (The Righteous) — clean-room hero kit from docs/wiki/kayle.md.
 const c = @import("common.zig");
 const std = c.std;
 const Vec2 = c.Vec2;
@@ -8,7 +7,7 @@ const Entity = c.Entity;
 pub const def: c.data.HeroDef = .{
     .name = "凯尔",
     .title = "正义天使",
-    .role = "混伤 · 成长核心",
+    .role = "战士 · 成长核心",
     .lore = "圣焰随境界而盛，初试锋芒近身搏杀，终至超然御空裁决。",
     .passive = .{ "神圣崛起", "1/6/11/16 级依次进化：叠攻速加速、转远程 525 射程、炽焰波、625 射程且常驻满热忱" },
     .base = .{
@@ -34,7 +33,7 @@ pub const def: c.data.HeroDef = .{
         .as_pct = 0.015,
     },
     .projectile_speed = 0,
-    .visual_base = .glint,
+    .visual_base = .fiora,
     .resource = .mana,
     .abilities = .{
         .{
@@ -122,22 +121,6 @@ const ranged_proj_speed: f32 = 2200;
 const flame_wave_speed: f32 = 1800;
 const flame_wave_width: f32 = 100;
 const base_hero_radius: f32 = 65.0;
-
-// DynState layout:
-// stacks: Zeal stacks (0..5, 5s)
-// u[0]: E active buff ready (0/1)
-// u[1]: E rank snapshot (1..5)
-// u[2]: Q rank snapshot (1..5)
-// u[3]: R rank snapshot (1..3)
-// u[4]: R explosion guard (1 while R AoE circleHit runs)
-// u[5]: E pending basic-attack impact variant (0 = none, 1 = pre-11 bolt, 2 = 11+ AoE splash)
-// u[6]: R final-buildup light-pillar flag (1 in last 0.62s of self-R)
-// u[7]: Q windup telegraph emitted guard (0/1)
-// f[0]: E active remaining time
-// f[1]: Q projectile active window
-// f[2]: R invulnerability remaining time
-// f[3]: E pending AoE splash damage snapshot
-// ent[0]: R protected ally hero
 
 fn bonusAd(h: *const c.comp.Hero, st: c.data.Stats) f32 {
     const base_ad = def.base.ad + def.per.ad * @as(f32, @floatFromInt(h.level -| 1));
@@ -610,7 +593,6 @@ test "kayle P ascends range at 6/16, permanent Zeal at 16, and fires waves at 11
     prepEnemyDummy(g, foe);
     g.w.get(p, .hero).?.mp = g.w.get(p, .stats).?.mp;
 
-    // Level 18 duel has Transcendent (+450 range = 625 total) and permanent 5 Zeal stacks.
     g.teleport(p, .{ .x = 6400, .y = 7000 });
     g.teleport(foe, .{ .x = 6980, .y = 7000 });
     g.tick();
@@ -622,7 +604,6 @@ test "kayle P ascends range at 6/16, permanent Zeal at 16, and fires waves at 11
     try std.testing.expect(g.w.get(p, .attack).?.proj_speed > 0);
     try std.testing.expect(g.w.get(p, .unit).?.radius > base_hero_radius);
 
-    // Attack foe at 580u; Aflame wave also hits a second target behind foe.
     const behind = g.heroes[1][1];
     prepEnemyDummy(g, behind);
     g.teleport(behind, .{ .x = 7060, .y = 7000 });
@@ -692,7 +673,6 @@ test "kayle W heals and hastes self plus lowest-HP ally in range" {
     const a_before = a_hp.hp;
     const a_ms0 = g.w.get(ally, .stats).?.ms;
 
-    // Self-cast automatically picks injured ally in 900 range.
     g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6400, .y = 7000 } } });
     c.runSim(g, 0.1);
 
@@ -783,10 +763,8 @@ test "kayle R grants 2.5s invulnerability then deals AoE magic damage" {
     c.runSim(g, 1.9);
     g.command(foe, .stop);
 
-    // Invulnerable for 2.5s: Kayle takes zero damage from enemy attacks.
     try std.testing.expect(g.w.get(p, .health).?.hp >= p_hp0 - 1);
 
-    // Finish the 2.5s duration so holy fire strikes enemies in 525 radius.
     c.runSim(g, 0.65);
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0 - 150);
 }

@@ -1,4 +1,3 @@
-//! Renata Glasc (The Chem-Baroness): Leverage mark, Handshake Q1/Q2, Bailout W revive, Loyalty Program E, Hostile Takeover R.
 const c = @import("common.zig");
 const std = c.std;
 const Game = c.Game;
@@ -36,7 +35,7 @@ pub const def: data.HeroDef = .{
     .base = .{ .hp = 545, .mp = 350, .hp_regen = 1.1, .mp_regen = 2.3, .ad = 49, .armor = 27, .mr = 30, .attack_speed = 0.625, .ms = 330, .range = 550 },
     .per = .{ .hp = 94, .mp = 50, .hp_regen = 0.11, .mp_regen = 0.1, .ad = 3, .armor = 4.7, .mr = 1.3, .as_pct = 0.021 },
     .projectile_speed = 1800,
-    .visual_base = .glint,
+    .visual_base = .fiora,
     .skill_order = .{ 2, 1, 0 },
     .build = &.{ .dorans_ring, .ionian_boots, .rylais, .liandrys, .zhonyas, .rabadons, .void_staff },
     .abilities = .{
@@ -376,13 +375,12 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
     if (!tu.alive or tu.kind.structure()) return;
     const st = g.w.get(src, .stats) orelse return;
 
-    // Passive: Leverage mark on basic attack
     if (flags.basic) {
         const already_marked = h.kit.dyn.ent[0].eql(dst) and h.kit.dyn.f[0] > 0;
         if (!already_marked) {
             if (g.w.get(dst, .health)) |dhp| {
                 const dmg = markDamage(h, st.*, dhp.max, tu.kind);
-                g.hit(.{ .src = src, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .proc = true }, .style = .glint_q });
+                g.hit(.{ .src = src, .dst = dst, .amount = dmg, .dtype = .magic, .flags = .{ .proc = true }, .style = .fiora_q });
                 h.kit.dyn.ent[0] = dst;
                 h.kit.dyn.f[0] = 6.0;
                 h.kit.dyn.f[1] = dhp.last_hit;
@@ -390,7 +388,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
         }
     }
 
-    // Q1 Handshake hit detection -> open 1s Q2 recast window & persistent 3D tether
     if (flags.ability and h.kit.dyn.u[0] == 1) {
         if (c.posOf(g, dst).dist(h.kit.dyn.pt[0]) <= 220.0) {
             h.kit.dyn.u[0] = 0;
@@ -437,7 +434,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const my_pos = c.posOf(g, e);
     const st = g.w.get(e, .stats).?.*;
 
-    // 0. Windup telegraphs for Q, E, and R
     if (h.cast.slot == 0 or h.cast.slot == 2 or h.cast.slot == 3) {
         if (h.kit.dyn.u[3] == 0 and h.cast.t > 0) {
             h.kit.dyn.u[3] = 1;
@@ -494,7 +490,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         h.kit.dyn.u[3] = 0;
     }
 
-    // 1. Passive Leverage mark tracking & ally detonation
     if (!h.kit.dyn.ent[0].isNone()) {
         const mt = h.kit.dyn.ent[0];
         h.kit.dyn.f[0] = @max(0.0, h.kit.dyn.f[0] - dt);
@@ -508,7 +503,7 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
                 if (!lsrc.isNone() and !lsrc.eql(e) and c.teamOf(g, lsrc) == my_team) {
                     const mu = g.w.get(mt, .unit).?;
                     const dmg = markDamage(h, st, mhp.max, mu.kind);
-                    g.hit(.{ .src = e, .dst = mt, .amount = dmg, .dtype = .magic, .flags = .{ .proc = true }, .style = .glint_q });
+                    g.hit(.{ .src = e, .dst = mt, .amount = dmg, .dtype = .magic, .flags = .{ .proc = true }, .style = .fiora_q });
                     h.kit.dyn.ent[0] = .none;
                     h.kit.dyn.f[0] = 0;
                 }
@@ -516,7 +511,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // 2. Q1 projectile tracking, persistent 3D tether & Q2 recast window expiry
     if (h.kit.dyn.u[0] == 1) {
         const pe = h.kit.dyn.ent[1];
         if (!pe.isNone() and g.w.get(pe, .proj) != null) {
@@ -559,7 +553,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         clearFieldsByTag(g, e, tag_q_tether);
     }
 
-    // 3. W Bailout buff / ally death interception / zombie burn + aura tracking
     if (h.kit.dyn.f[3] > 0) {
         h.kit.dyn.f[3] = @max(0.0, h.kit.dyn.f[3] - dt);
         const wt = h.kit.dyn.ent[3];
@@ -609,7 +602,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         clearFieldsByTag(g, e, tag_w_aura);
     }
 
-    // 3b. E rocket arrival detonation at target destination
     if (h.kit.dyn.u[4] == 1) {
         h.kit.dyn.f[7] -= dt;
         if (h.kit.dyn.f[7] <= 0) {
@@ -630,7 +622,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // 4. R chemical wave sweep & moving field
     if (h.kit.dyn.u[2] == 1) {
         const step_dist = @min(h.kit.dyn.f[6], r_wave_speed * dt);
         const cur_p = h.kit.dyn.pt[1];
@@ -674,7 +665,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         clearFieldsByTag(g, e, tag_r_wave);
     }
 
-    // 5. Berserk enemy unit AI override: walk toward & attack nearest unit at +100% AS
     var bq = g.w.query(&.{ .unit, .pos, .health, .stats, .buffs });
     while (bq.next()) |r| {
         const bu = r.get(.unit);

@@ -5,7 +5,7 @@ import numpy as np
 from moonrl import MoonEnv, solo_seats
 
 
-def rollout(threads, steps=1500, h0="shard", h1="grit", num_envs=6):
+def rollout(threads, steps=1500, h0="riven", h1="darius", num_envs=6):
     rng = np.random.default_rng(42)
     with MoonEnv(
         num_envs=num_envs,
@@ -34,14 +34,14 @@ def rollout(threads, steps=1500, h0="shard", h1="grit", num_envs=6):
 
 
 def main():
-    a, ra, da = rollout(1, h0="shard", h1="grit")
-    b, rb, db = rollout(8, h0="shard", h1="grit")
+    a, ra, da = rollout(1, h0="riven", h1="darius")
+    b, rb, db = rollout(8, h0="riven", h1="darius")
     assert np.array_equal(a, b) and np.array_equal(ra, rb), "results depend on thread count"
     assert da > 0, "SOLO / 3-minute cap should end episodes"
-    print(f"shard vs grit: identical over 1 vs 8 threads, {da} episode ends, rewards={np.unique(ra).tolist()}")
+    print(f"riven vs darius: identical over 1 vs 8 threads, {da} episode ends, rewards={np.unique(ra).tolist()}")
 
-    c, rc, dc = rollout(4, h0="shard", h1="shard", steps=600)
-    d, rd, dd = rollout(4, h0="grit", h1="grit", steps=600)
+    c, rc, dc = rollout(4, h0="riven", h1="riven", steps=600)
+    d, rd, dd = rollout(4, h0="darius", h1="darius", steps=600)
     print(f"mirrors: sh_m={dc} ends {np.unique(rc).tolist()}, gr_m={dd} ends {np.unique(rd).tolist()}")
 
     # Verify Curriculum 1 asymmetric HP + randomized spawn_mid
@@ -50,7 +50,7 @@ def main():
         with MoonEnv(
             num_envs=16,
             threads=threads,
-            seats=solo_seats("shard", "grit"),
+            seats=solo_seats("riven", "darius"),
             solo_kills=1,
             max_minutes=0.25,
             start_level=6,
@@ -92,7 +92,7 @@ def test_arena_and_no_tower_attack():
     with MoonEnv(
         num_envs=4,
         threads=2,
-        seats=solo_seats("shard", "grit"),
+        seats=solo_seats("riven", "darius"),
         start_level=5,
         spawn_mid=600.0,
         arena_radius=arena_r,
@@ -123,7 +123,7 @@ def test_arena_and_no_tower_attack():
     with MoonEnv(
         num_envs=2,
         threads=1,
-        seats=solo_seats("shard", "grit"),
+        seats=solo_seats("riven", "darius"),
         spawn_mid=1850.0,
         no_tower_attack=True,
         arena_radius=0.0,
@@ -141,7 +141,7 @@ def test_arena_and_no_tower_attack():
     with MoonEnv(
         num_envs=2,
         threads=1,
-        seats=solo_seats("shard", "grit"),
+        seats=solo_seats("riven", "darius"),
         spawn_mid=700.0,
         arena_radius=900.0,
         arena_min=300.0,
@@ -170,7 +170,7 @@ def test_unified_random_arena():
         with MoonEnv(
             num_envs=16,
             threads=threads,
-            seats=solo_seats("shard", "grit"),
+            seats=solo_seats("riven", "darius"),
             solo_kills=1,
             waves=0,
             max_minutes=0.25,
@@ -229,7 +229,7 @@ def test_glint_vitals():
         with MoonEnv(
             num_envs=8,
             threads=threads,
-            seats=solo_seats("glint", "shard"),
+            seats=solo_seats("fiora", "riven"),
             solo_kills=1,
             waves=0,
             max_minutes=0.25,
@@ -252,19 +252,19 @@ def test_glint_vitals():
 
     g1 = run_gl(1)
     g8 = run_gl(4)
-    assert np.array_equal(g1, g8), "glint arena not deterministic across threads"
-    gl_rows = g1[:, 0::2]  # seat 0 = glint
-    assert (gl_rows[:, :, 93] == 1.0).all(), "expected is_glint bit == 1"
+    assert np.array_equal(g1, g8), "fiora arena not deterministic across threads"
+    gl_rows = g1[:, 0::2]  # seat 0 = fiora
+    assert (gl_rows[:, :, 93] == 1.0).all(), "expected is_fiora bit == 1"
     assert (gl_rows[:, :, 85] == 0.0).all() and (gl_rows[:, :, 86] == 0.0).all()
     vitals = gl_rows[:, :, [90, 91, 94, 95]]
-    assert (vitals.sum(axis=-1) >= 1.0).any(), "expected glint compass vitals when facing shard"
-    sh_rows = g1[:, 1::2]  # seat 5 = shard facing glint
+    assert (vitals.sum(axis=-1) >= 1.0).any(), "expected fiora compass vitals when facing riven"
+    sh_rows = g1[:, 1::2]  # seat 5 = riven facing fiora
     foe_vitals_on_me = sh_rows[:, :, [1666, 1667, 1668, 1669]]
-    assert (foe_vitals_on_me.sum(axis=-1) >= 1.0).any(), "expected shard to see glint vitals placed on it"
+    assert (foe_vitals_on_me.sum(axis=-1) >= 1.0).any(), "expected riven to see fiora vitals placed on it"
     foe_face_norm = np.hypot(sh_rows[1:, :, 1658], sh_rows[1:, :, 1659])
     assert np.allclose(foe_face_norm, 1.0, atol=1e-4), f"expected unit foe facing norm, got {foe_face_norm}"
     assert (g1[:, :, 1656] >= 0.0).all() and (g1[:, :, 1656] <= 1.0).all()
-    print(f"glint arena: vital_active={(vitals.sum(axis=-1) >= 1.0).mean():.2f}, foe_vital_seen={(foe_vitals_on_me.sum(axis=-1) >= 1.0).mean():.2f}, ok")
+    print(f"fiora arena: vital_active={(vitals.sum(axis=-1) >= 1.0).mean():.2f}, foe_vital_seen={(foe_vitals_on_me.sum(axis=-1) >= 1.0).mean():.2f}, ok")
     test_cross9_full_obs()
 
 
@@ -274,7 +274,7 @@ def test_cross9_full_obs():
         with MoonEnv(
             num_envs=72,
             threads=threads,
-            seats=solo_seats("pyre", "shard"),
+            seats=solo_seats("aatrox", "riven"),
             hero_pool_mask=0x7FC,
             hero_pair_offset=0,
             hero_pool_shuffle=False,

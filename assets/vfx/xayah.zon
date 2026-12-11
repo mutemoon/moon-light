@@ -71,6 +71,7 @@
     .skills = .{
         // Q: 双刃 (Double Daggers) — 0.25s windup crouch + hand gold glint -> straight sleek glowing magenta-violet feather daggers
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .stamp, .dk = .disc, .r = 0.88, .dur = 0.26, .col = .d, .a = 0.45, .add = 0, .height = 0.05 },
                 .{ .what = .flash, .pt = .grip, .r = 0.44, .dur = 0.18, .pal = .gold, .a = 0.84, .k = 1.18 },
@@ -90,6 +91,7 @@
         },
         // W: 致命羽衣 (Deadly Plumage) — dark-violet & rose crescent wing sweep + gold flare -> sleek trailing bonus feather darts
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.50, .h = 0.40, .half = 1.85, .dur = 0.30, .tex = "feather_fan_arc", .dark_core = true, .ink = true, .toon = true, .col = .a, .pal2 = .shadow, .a = 0.92, .k = 1.22, .ramp = .strike },
                 .{ .what = .flash, .pt = .chest, .r = 0.78, .dur = 0.22, .pal = .gold, .a = 0.86, .k = 1.24 },
@@ -107,6 +109,7 @@
         },
         // E: 呼羽 (Bladecaller) — glowing purple-magenta planted feathers (.field) + white-rose-gold recall comets + 3-feather gold ring & dark violet root burst
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.25, .h = 0.32, .dur = 0.20, .tex = "bladecall_sigil", .toon = true, .col = .a, .pal2 = .amethyst, .a = 0.82, .k = 1.16, .spin = -2.4 },
                 .{ .what = .flash, .pt = .chest, .r = 0.62, .dur = 0.12, .col = .c, .k = 1.18, .a = 0.80 },
@@ -140,8 +143,7 @@
             .proj = .{ .tex = "e_recall_streak", .shell_kind = .flat_quad, .r = 0.66, .h = 0.18, .spin = 0.0, .ink = true, .toon = true, .distort = false, .col = .c, .pal2 = .hot_pink, .k = 1.32, .a = 0.96, .trail_w = 0.24, .trail_l = 2.8, .trail_pal = .hot_pink, .emit_pk = .sliver, .emit_size = 0.08, .emit_count = 1 },
             .area = .{
                 // Variant 1: 3+ feather root trigger — golden-amber circular flash/ring + dark-violet feather burst
-                .{ .what = .shock, .when_variant = 1, .r = 1.25, .dur = 0.30, .pal = .gold, .a = 0.92, .k = 1.35, .shake = 0.24 },
-                .{ .what = .flash, .when_variant = 1, .pt = .chest, .r = 0.95, .dur = 0.18, .pal = .ember, .a = 0.90, .k = 1.30 },
+                .{ .what = .flash, .when_variant = 1, .pt = .chest, .r = 0.95, .dur = 0.18, .pal = .ember, .a = 0.90, .k = 1.30, .shake = 0.24 },
                 .{ .what = .stamp, .when_variant = 1, .dk = .disc, .r = 1.05, .dur = 0.52, .col = .d, .a = 0.52, .add = 0, .height = 0.05 },
                 .{ .what = .stamp, .when_variant = 1, .r = 1.05, .dur = 0.56, .tex = "feather_root_mark", .pal = .amethyst, .pal2 = .shadow, .toon = true, .a = 0.86, .k = 1.12, .ramp = .mark },
                 .{ .what = .emit, .when_variant = 1, .at = 0.01, .pk = .sliver, .pt = .chest, .radial = true, .count = 14, .speed = .{ 3.4, 6.8 }, .jitter = 0.35, .s0 = 0.11, .s1 = 0.04, .pal = .shadow, .pal2 = .amethyst, .a = 0.90, .k = 1.18 },
@@ -155,6 +157,7 @@
         },
         // R: 暴羽漫天 (Featherstorm) — soaring 1.5s untargetable leap -> 0.75s wide cone fan barrage & dark plumage shadow
         .{
+            .shape = .cone,
             .cast = .{
                 .{ .what = .afterimage, .after_count = 2, .dur = 0.36, .pal = .shadow, .a = 0.76, .k = 1.08 },
                 .{ .what = .stamp, .dk = .disc, .r = 1.15, .dur = 0.55, .pal = .shadow, .a = 0.55, .add = 0, .height = 0.05 },

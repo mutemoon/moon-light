@@ -56,6 +56,7 @@
     .skills = .{
         // Q: 欺诈宝珠 (Orb of Deception) — luminous sky-cyan spirit orb cast + turnaround flare + crisp chest impact
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.68, .dur = 0.25, .tex = "orb_core", .col = .a, .col2 = .c, .k = 1.15, .a = 0.88, .toon = true },
                 .{ .what = .halo, .pt = .grip, .r = 0.80, .dur = 0.24, .col = .a, .k = 1.08, .a = 0.68 },
@@ -82,6 +83,7 @@
         },
         // W: 妖异狐火 (Fox-Fire) — clean ground aura + 3 distinct orbiting fox-fires -> staggered homing bolts + chest pop
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .halo, .pt = .ground, .up = 0.08, .r = 1.25, .dur = 0.48, .col = .a, .k = 1.05, .a = 0.65 },
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .ground, .up = 0.55, .r = 1.10, .h = 0.18, .tilt = 0.08, .dur = 0.36, .tex = "orb_trail", .col = .a, .col2 = .c, .k = 1.05, .a = 0.45, .toon = true, .spin = 2.6 },
@@ -99,6 +101,7 @@
         },
         // E: 魅惑妖术 (Charm) — rose-pink blow-kiss bloom + crisp heart projectile + magenta impact burst & charm aura
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.72, .dur = 0.25, .tex = "charm_heart", .col = .b, .col2 = .c, .k = 1.16, .a = 0.90, .toon = true },
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .chest, .r = 1.00, .h = 0.45, .tilt = 0.15, .dur = 0.26, .tex = "charm_aura", .col = .b, .col2 = .c, .k = 1.15, .a = 0.72, .toon = true, .spin = 2.4 },
@@ -121,6 +124,7 @@
         },
         // R: 灵魄突袭 (Spirit Rush) — sleek cyan dash afterimages + wake -> landing seal + 3 homing spirit bolts
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .afterimage, .after_count = 1, .dur = 0.32, .col = .a, .k = 1.15, .a = 0.80 },
                 .{ .what = .flash, .pt = .chest, .r = 0.80, .dur = 0.15, .col = .c, .k = 1.22, .a = 0.84 },
@@ -130,7 +134,7 @@
                 .{ .what = .emit, .at = 0.01, .pk = .flame, .pt = .chest, .rot_rel = 3.14159, .spread = 0.45, .count = 7, .jitter = 0.35, .speed = .{ 2.0, 4.5 }, .up_vel = 0.5, .s0 = 0.24, .s1 = 0.06, .tex = "fox_fire", .col = .a, .col2 = .c, .k = 1.18, .a = 0.82, .ramp = .ember },
                 .{ .what = .light, .pt = .chest, .r = 4.8, .dur = 0.28, .col = .a, .k = 1.2 },
             },
-            .proj = .{ .tex = "fox_bolt", .mask = "spirit_mask", .shell_kind = null, .r = 0.46, .spin = 3.2, .toon = true, .distort = true, .col = .a, .col2 = .c, .k = 1.26, .a = 0.94, .trail_w = 0.38, .trail_l = 2.0, .emit_pk = .glow, .emit_tex = "fox_fire" },
+            .proj = .{ .tex = "fox_bolt", .mask = "spirit_mask", .shell_kind = .flat_quad, .r = 0.78, .h = 0.44, .spin = 0.0, .toon = true, .distort = true, .col = .a, .col2 = .c, .k = 1.26, .a = 0.94, .trail_w = 0.38, .trail_l = 2.0, .emit_pk = .glow, .emit_tex = "fox_fire" },
             .area = .{
                 .{ .what = .stamp, .r = 1.05, .r_mul = 0, .dur = 0.55, .tex = "spirit_seal", .col = .a, .col2 = .c, .k = 1.14, .a = 0.58, .toon = true, .ramp = .mark, .spin = 1.2 },
                 .{ .what = .halo, .pt = .ground, .up = 1.05, .r = 0.95, .dur = 0.24, .col = .c, .k = 1.18, .a = 0.74 },

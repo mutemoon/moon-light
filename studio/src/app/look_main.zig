@@ -1,11 +1,3 @@
-//! Agent Diagnostic Observatory (`zig build studio-look`):
-//! Modes:
-//!   - Default: Full 5-layer diagnostics (`bone_atlas.png`, `anatomy_layers.png`, `anatomy_closeup.png`,
-//!              `real_vs_anime.png`, `turnaround.png`, `face_sheet.png`, `metrics.json`)
-//!   - Fast Osteology Inspector: `--bone=skull|thorax|pelvis|arm|leg|all [--out=path/to/img.png] [male|female|anime]`
-//!     Builds ONLY the requested bone module in <0.2s and renders a 6-angle 1800x1200 museum close-up sheet!
-//!   - Fast Myology Inspector: `--muscle=head_neck|torso_front|torso_back|arm|leg|all [--out=path/to/img.png] [male|female|anime] [--mass=0.95]`
-//!     Builds Bones + selected Muscle region in <0.35s and renders a 6-panel 1800x1200 sheet (4 angles + Atrophy 0.55 vs Hypertrophy 1.55)!
 const std = @import("std");
 const builtin = @import("builtin");
 const math = @import("ui_kit").math;
@@ -79,7 +71,6 @@ fn renderBoneInspection(
     var stage = try vk_stage.OffscreenStage.init(gpa, &b.compiled, W, H);
     defer stage.deinit();
 
-    // Ensure parent directory exists
     if (std.mem.lastIndexOfAny(u8, out_path, "/\\")) |slash| {
         std.Io.Dir.cwd().createDirPath(io, out_path[0..slash]) catch {};
     }
@@ -148,7 +139,6 @@ fn renderBoneInspection(
         const yr = cm.yaw * std.math.pi / 180.0;
         const pr = cm.pitch * std.math.pi / 180.0;
         const eye = cm.at.add(Vec3.init(@sin(yr) * @cos(pr) * cm.dist, @sin(pr) * cm.dist, @cos(yr) * @cos(pr) * cm.dist));
-        // Key light tracks camera azimuth +32 deg so every angle (even back & profile!) has crisp sculptural form!
         const ly = (cm.yaw + 34.0) * std.math.pi / 180.0;
         const light_dir = Vec3.init(@sin(ly) * 0.82, 0.52, @cos(ly) * 0.82).norm();
         panels[i] = .{
@@ -205,7 +195,6 @@ fn makeExtremeBoneSpec() spec.CharSpec {
     sp.forearm_len *= scale_h;
     sp.hand_len *= scale_h;
     sp.foot_len *= scale_h;
-    // Extreme skeletal distortion: +18% shoulders, -12% pelvis/hips!
     sp.shoulder_x *= 1.18 * scale_h;
     sp.chest_rx *= 1.14 * scale_h;
     sp.chest_rz *= scale_h;
@@ -286,7 +275,6 @@ fn renderMuscleInspection(
         std.Io.Dir.cwd().createDirPath(io, out_path[0..slash]) catch {};
     }
 
-    // Build ONE shared L1 Skeleton + Bone BVH, then reuse across Base / Atrophy 0.55 / Hypertrophy 1.55 (3x faster!)
     var bone_base = try character.BoneBaseCache.init(gpa, sp_in, .a_pose);
     defer bone_base.deinit();
 
@@ -313,7 +301,6 @@ fn renderMuscleInspection(
     const wr_l = js[@intFromEnum(spec.Bone.hand_l)];
     const an_l = js[@intFromEnum(spec.Bone.foot_l)];
 
-    // Panels 0..3: 4 views of base preset | Panel 4: Atrophy 0.55 | Panel 5: Hypertrophy 1.55
     const cams: [6]CamSpec = switch (region) {
         .head_neck => .{
             .{ .at = Vec3.init(0, sp_in.y_chin - 0.01, 0.01), .yaw = 0, .pitch = 2, .dist = 0.78, .fov = 26 },
@@ -392,7 +379,6 @@ fn renderMuscleInspection(
     defer gpa.free(out_rgb);
     @memset(out_rgb, 28);
 
-    // Render base panels 0..3
     {
         stage.uploadMesh(&m_base.compiled);
         var p4: [4]Panel = undefined;
@@ -401,7 +387,6 @@ fn renderMuscleInspection(
         defer gpa.free(rgb);
         @memcpy(out_rgb, rgb);
     }
-    // Render Atrophy (0.55) into bottom-center panel (col 1, row 1)
     {
         stage.uploadMesh(&m_atr.compiled);
         const p1 = [1]Panel{makePanel(cams[4], 0, 0, pw, ph)};
@@ -409,7 +394,6 @@ fn renderMuscleInspection(
         defer gpa.free(rgb);
         blitSubImage(out_rgb, W, rgb, pw, ph, pw, ph);
     }
-    // Render Hypertrophy (1.55) into bottom-right panel (col 2, row 1)
     {
         stage.uploadMesh(&m_hyp.compiled);
         const p1 = [1]Panel{makePanel(cams[5], 0, 0, pw, ph)};
@@ -455,7 +439,6 @@ fn renderFootSheet(
     sp_in: spec.CharSpec,
     out_path: []const u8,
 ) !void {
-    // Build symmetrical A-Pose character (without stage floor so plantar sole/arch/pulps are 100% visible from below!)
     var sp = sp_in;
     sp.include_hair = false;
     var ch = try character.build(gpa, sp, .a_pose, 2, false);
@@ -475,8 +458,6 @@ fn renderFootSheet(
     const an_r = js[@intFromEnum(spec.Bone.foot_r)];
     const shin_mid_y = (sp.y_knee + 0.04) * 0.50;
 
-    // Top Row: 1:1 Anatomical Osteology/Myology/Wireframe Verification (Lateral Ref + Medial Ref + Posterior + Wireframe!)
-    // Bot Row: 1:1 Pure Clay Sculpture Verification (Lateral Profile + Plantar Heel/Arch + Anterior + Posterior!)
     const at_lat_leg = Vec3.init(an_r.x, sp.y_knee * 0.50, 0.015);
     const at_med = Vec3.init(an_l.x, 0.056, 0.040);
     const at_post_ank = Vec3.init(0.0, shin_mid_y - 0.015, -0.018);
@@ -486,7 +467,6 @@ fn renderFootSheet(
     const at_back_legs = Vec3.init(0.0, shin_mid_y - 0.010, -0.014);
 
     const panels = [8]Panel{
-        // 0. Full Lateral Knee-to-Foot Écorché (telephoto studio lens, heel left -> toes right, 1:1 match to `02_muscles/leg_foot/calf_foot_lateral_profile.jpg`!)
         .{
             .x = 0,
             .y = 0,
@@ -501,7 +481,6 @@ fn renderFootSheet(
             .outline_scale = 0.30,
             .draw_stage = false,
         },
-        // 1. Medial Ankle & Foot Écorché (heel left -> toes right, 1:1 match to medial medical anatomy ref!)
         .{
             .x = pw,
             .y = 0,
@@ -516,7 +495,6 @@ fn renderFootSheet(
             .outline_scale = 0.32,
             .draw_stage = false,
         },
-        // 2. Posterior Calf, Tight Raphe, Curved Achilles & Protruding Calcaneus Écorché!
         .{
             .x = pw * 2,
             .y = 0,
@@ -531,7 +509,6 @@ fn renderFootSheet(
             .outline_scale = 0.30,
             .draw_stage = false,
         },
-        // 3. Pure-Quad Manifold Wireframe over 5-Toe Foot & Malleoli (`mode = .wire_clay`)!
         .{
             .x = pw * 3,
             .y = 0,
@@ -546,7 +523,6 @@ fn renderFootSheet(
             .outline_scale = 0.0,
             .draw_stage = false,
         },
-        // 4. Full Lateral Knee-to-Foot Pure Clay Sculpture (`mode = .clay`, proves S-curved calf -> concave Achilles -> rounded heel!)
         .{
             .x = 0,
             .y = ph,
@@ -561,7 +537,6 @@ fn renderFootSheet(
             .outline_scale = 0.0,
             .draw_stage = false,
         },
-        // 5. Plantar/Posterior Heel Pad -> High Carved-In Medial Arch -> Forefoot Ball -> 5 Toe Pulps (Ref 2 Right!)
         .{
             .x = pw,
             .y = ph,
@@ -576,7 +551,6 @@ fn renderFootSheet(
             .outline_scale = 0.0,
             .draw_stage = false,
         },
-        // 6. Anterior Knees-to-Toes Pure Clay Sculpture (`mode = .clay`, Iron Law 4 Geometry Proof!)
         .{
             .x = pw * 2,
             .y = ph,
@@ -591,7 +565,6 @@ fn renderFootSheet(
             .outline_scale = 0.0,
             .draw_stage = false,
         },
-        // 7. Standing Posterior Calves, Achilles Sulci, Malleoli & Heel Pure Clay Sculpture (`mode = .clay`, Ref 1 Right!)
         .{
             .x = pw * 3,
             .y = ph,
@@ -630,7 +603,6 @@ fn renderFootSheet(
     );
 }
 
-/// Head-neck-girdle landmark audit (`--landmarks [preset]`): bind A-pose, +Z front, cm / degrees / head units.
 fn printNeckLandmarks(gpa: std.mem.Allocator, sp: spec.CharSpec) !void {
     var base = try character.BoneBaseCache.init(gpa, sp, .a_pose);
     defer base.deinit();
@@ -662,9 +634,6 @@ fn printNeckLandmarks(gpa: std.mem.Allocator, sp: spec.CharSpec) !void {
     out("]}}\n", .{});
 }
 
-/// 8-Panel Reference-Matched Jaw, Neck & Clavicle/Trapezius Master Sheet (`neck_sheet.png` / `--neck`):
-///   Top Row: 0. Front Bone+Muscle Écorché | 1. 90° Telephoto Lateral Écorché | 2. Posterior Nuchal+Trapezius Écorché | 3. 3/4 Submental & Neck Quad Wireframe
-///   Bot Row: 4. Front Jaw-Neck-Clavicle Clay | 5. 90° Telephoto Lateral Clay | 6. Posterior Occiput-Neck-C7 Clay | 7. 3/4 Toon + Outline Close-Up
 fn renderNeckSheet(
     gpa: std.mem.Allocator,
     io: std.Io,
@@ -673,7 +642,6 @@ fn renderNeckSheet(
     out_path: []const u8,
 ) !void {
     var sp = sp_in;
-    // Disable hair on neck diagnostic views so occiput, mastoid, nuchal line, and lateral neck column are 100% unobstructed!
     sp.include_hair = false;
     var ch = try character.build(gpa, sp, .a_pose, 2, false);
     defer ch.deinit();
@@ -694,7 +662,6 @@ fn renderNeckSheet(
     const at_34 = Vec3.init(0.0, y_mid + 0.012 * k, 0.006 * k);
 
     const panels = [8]Panel{
-        // 0. Front Jaw, Hyoid, SCM V, Clavicles & Upper Trapezius Écorché
         .{
             .x = 0,
             .y = 0,
@@ -709,7 +676,6 @@ fn renderNeckSheet(
             .outline_scale = 0.30,
             .draw_stage = false,
         },
-        // 1. Pure 90° Telephoto Lateral Skull-Cervical-Shoulder Écorché (matches profile anatomy refs!)
         .{
             .x = pw,
             .y = 0,
@@ -724,7 +690,6 @@ fn renderNeckSheet(
             .outline_scale = 0.28,
             .draw_stage = false,
         },
-        // 2. Posterior Occiput, Ligamentum Nuchae, Semispinalis/Splenius & Concave Trapezius Écorché
         .{
             .x = pw * 2,
             .y = 0,
@@ -739,7 +704,6 @@ fn renderNeckSheet(
             .outline_scale = 0.30,
             .draw_stage = false,
         },
-        // 3. 3/4 Submental Jaw & Neck Manifold Pure-Quad Wireframe (`mode = .wire_clay`)
         .{
             .x = pw * 3,
             .y = 0,
@@ -754,7 +718,6 @@ fn renderNeckSheet(
             .outline_scale = 0.0,
             .draw_stage = false,
         },
-        // 4. Front Jaw-Neck-Collarbone Pure Clay Sculpture (`mode = .clay`, Iron Law 4!)
         .{
             .x = 0,
             .y = ph,
@@ -769,7 +732,6 @@ fn renderNeckSheet(
             .outline_scale = 0.0,
             .draw_stage = false,
         },
-        // 5. Pure 90° Telephoto Lateral Jaw-Throat-Nuchal Clay Sculpture (`mode = .clay`, 1:1 with Panel 1!)
         .{
             .x = pw,
             .y = ph,
@@ -784,7 +746,6 @@ fn renderNeckSheet(
             .outline_scale = 0.0,
             .draw_stage = false,
         },
-        // 6. Posterior Occiput-Neck-C7-Trapezius Pure Clay Sculpture (`mode = .clay`, matches back bare-skin ref!)
         .{
             .x = pw * 2,
             .y = ph,
@@ -799,7 +760,6 @@ fn renderNeckSheet(
             .outline_scale = 0.0,
             .draw_stage = false,
         },
-        // 7. 3/4 Toon + Outline Close-Up (`mode = .toon`, verifies crisp silhouette & zero interior neck squiggles!)
         .{
             .x = pw * 3,
             .y = ph,
@@ -838,9 +798,6 @@ fn renderNeckSheet(
     );
 }
 
-/// 8-Panel Buttock & Hip Sheet (`glute_sheet.png` / `--glute`): same cameras on both rows.
-///   Top Row (toon + outline): back | 90° telephoto profile | 3/4 back | 3/4 back from below
-///   Bot Row (clay):           back | 90° telephoto profile | 3/4 back | 3/4 back from below
 fn renderGluteSheet(
     gpa: std.mem.Allocator,
     io: std.Io,
@@ -1015,7 +972,7 @@ pub fn main(init: std.process.Init) !void {
         else if (std.mem.eql(u8, preset_name, "female"))
             ansur.presetRealFemale()
         else
-            ansur.presetRealMale(); // Default muscle inspection shows real medical male écorché (high definition!)
+            ansur.presetRealMale();
         if (mass_override) |mo| m_sp.muscle_mass = std.math.clamp(mo, 0.45, 1.80);
         var path_buf: [256]u8 = undefined;
         const out_p = out_override orelse try std.fmt.bufPrint(&path_buf, "zig-out/studio/muscle_{s}.png", .{@tagName(mreg)});
@@ -1024,7 +981,6 @@ pub fn main(init: std.process.Init) !void {
     }
 
     if (bone_only) |reg| {
-        // Default bone inspection uses real medical ANSUR II Female proportions (unless male/anime explicitly chosen)
         const b_sp = if (std.mem.eql(u8, preset_name, "male"))
             ansur.presetRealMale()
         else if (std.mem.eql(u8, preset_name, "anime") and out_override == null)
@@ -1137,11 +1093,6 @@ pub fn main(init: std.process.Init) !void {
     const body_mid = Vec3.init(0, sp.height * 0.51, 0);
     const key_light = Vec3.init(0.45, 0.50, 0.74).norm();
 
-    // =========================================================================
-    // 0. bone_atlas.png (2400 x 1600): 8-Panel Full Museum Osteology Master Sheet!
-    //    Top Row: Full Front | Full 3/4 | Full Back | Skull 3/4 Close-Up
-    //    Bot Row: Thorax+Spine | Pelvis+Sacrum | Shoulder+Arm+Hand | Leg+Knee+Foot
-    // =========================================================================
     {
         var real_fem = try character.buildBonesOnly(gpa, ansur.presetRealFemale(), .a_pose, .all);
         defer real_fem.compiled.deinit();
@@ -1194,15 +1145,9 @@ pub fn main(init: std.process.Init) !void {
         drawHLine(rgb, W, H, 0, W, ph, .{ 75, 82, 95 });
         try stage.saveRgbPng(io, "zig-out/studio/bone_atlas.png", rgb, W, H);
 
-        // Restore main character mesh onto GPU for the remaining full-character sheets
         stage.uploadMesh(&ch.compiled);
     }
 
-    // =========================================================================
-    // 0B. muscle_atlas.png (2400 x 1600): 8-Panel Classical Écorché Master Sheet!
-    //     Top Row: Full Front | Full 3/4 | Full Back | Head/Neck/Chest Close-Up
-    //     Bot Row: Anterior Torso+Abs | Back Trapezius+Lats+TLF | Arm+Horseshoe+Wrist | Leg+Quads+Calves+Achilles
-    // =========================================================================
     {
         const rm = ansur.presetRealMale();
         var m_atlas = try character.buildMusclesOnly(gpa, rm, .a_pose, .all);
@@ -1256,12 +1201,6 @@ pub fn main(init: std.process.Init) !void {
         try stage.saveRgbPng(io, "zig-out/studio/muscle_atlas.png", rgb, W, H);
     }
 
-    // =========================================================================
-    // 0C. muscle_morph.png (2400 x 1440): 4-Column Biomechanical Morph & Skeleton-Drift Proof!
-    //     Col 0: Sarcopenic Atrophy (0.55) | Col 1: Normal Female (0.95)
-    //     Col 2: Athletic Hypertrophy (1.55) | Col 3: Extreme Skeleton (+18% shoulder, -12% hip, 1.90m)
-    //     Top: Front-3/4 | Bot: Back-3/4 (Also runs 5-preset cortical attachment & tendon invariance audit!)
-    // =========================================================================
     var audit_max_gap_mm: f32 = 0.0;
     var audit_sum_mean_mm: f32 = 0.0;
     var audit_worst_muscle: []const u8 = "none";
@@ -1283,7 +1222,6 @@ pub fn main(init: std.process.Init) !void {
         sp_hyper.muscle_mass = 1.55;
         const sp_extreme = makeExtremeBoneSpec();
 
-        // Same-skeleton tendon invariance check: compare same male skeleton at muscle_mass 0.55 vs 1.55!
         var sp_m_low = ansur.presetRealMale();
         sp_m_low.muscle_mass = 0.55;
         var m_low = try character.buildMusclesOnly(gpa, sp_m_low, .a_pose, .all);
@@ -1302,7 +1240,6 @@ pub fn main(init: std.process.Init) !void {
             audit_sum_mean_mm += m_inst.audit.meanGapMm();
 
             if (ci == 2) {
-                // Compare tendon widths between male 0.55 (`m_low`) and male 1.55 (`m_inst`)!
                 const t_lo = m_low.audit.tendons;
                 const t_hi = m_inst.audit.tendons;
                 const pairs = [4][2]f32{
@@ -1355,7 +1292,6 @@ pub fn main(init: std.process.Init) !void {
             defer gpa.free(col_rgb);
             blitSubImage(out_rgb, W, col_rgb, pw, H, @intCast(ci * pw), 0);
         }
-        // 5th perturbation preset: Tall Narrow Atrophy (1.85m, narrow shoulders)
         {
             var m_tn = try character.buildMusclesOnly(gpa, makeTallNarrowSpec(), .a_pose, .all);
             defer m_tn.compiled.deinit();
@@ -1365,7 +1301,6 @@ pub fn main(init: std.process.Init) !void {
             }
             audit_sum_mean_mm += m_tn.audit.meanGapMm();
         }
-        // Also fold in current main preset (Stylized Anime) audit!
         if (ch.attach_audit.max_gap_mm > audit_max_gap_mm) {
             audit_max_gap_mm = ch.attach_audit.max_gap_mm;
             audit_worst_muscle = ch.attach_audit.worst_muscle;
@@ -1376,13 +1311,9 @@ pub fn main(init: std.process.Init) !void {
         drawHLine(out_rgb, W, H, 0, W, ph, .{ 105, 115, 132 });
         try stage.saveRgbPng(io, "zig-out/studio/muscle_morph.png", out_rgb, W, H);
 
-        // Restore main character mesh onto GPU for the remaining full-character sheets
         stage.uploadMesh(&ch.compiled);
     }
 
-    // =========================================================================
-    // 1. anatomy_layers.png (2400 x 1000): 6-Column First-Principles Layer Peel!
-    // =========================================================================
     {
         const W: u32 = 2400;
         const H: u32 = 1000;
@@ -1419,12 +1350,6 @@ pub fn main(init: std.process.Init) !void {
         try stage.saveRgbPng(io, "zig-out/studio/anatomy_layers.png", rgb, W, H);
     }
 
-    // =========================================================================
-    // 1B. containment_check.png (2400 x 1200): 6-PANEL UNCHEATABLE CONTAINMENT STRESS TEST!
-    //     Top: Front (0) | Back (180) | Left Profile (+90)
-    //     Bot: Right Profile (-90) | FOOT SOLES FROM BELOW (pitch -62, no floor!) | WRISTS & HANDS CLOSE-UP!
-    //     Renders Opaque Skin + ALL Real Bones (234k tris) + Muscles + Fat + Veins SIMULTANEOUSLY!
-    // =========================================================================
     {
         const W: u32 = 2400;
         const H: u32 = 1200;
@@ -1449,17 +1374,11 @@ pub fn main(init: std.process.Init) !void {
 
         const ContCam = struct { at: Vec3, eye: Vec3, fov: f32, light: Vec3, stage: bool };
         const cams = [6]ContCam{
-            // 0: Front
             .{ .at = body_mid, .eye = body_mid.add(Vec3.init(0, 0.06, dist)), .fov = 27.5, .light = Vec3.init(0.38, 0.50, 0.78).norm(), .stage = true },
-            // 1: Back
             .{ .at = body_mid, .eye = body_mid.add(Vec3.init(0, 0.06, -dist)), .fov = 27.5, .light = Vec3.init(-0.38, 0.50, -0.78).norm(), .stage = true },
-            // 2: Left Profile
             .{ .at = body_mid, .eye = body_mid.add(Vec3.init(dist, 0.06, 0)), .fov = 27.5, .light = Vec3.init(0.78, 0.50, -0.38).norm(), .stage = true },
-            // 3: Right Profile
             .{ .at = body_mid, .eye = body_mid.add(Vec3.init(-dist, 0.06, 0)), .fov = 27.5, .light = Vec3.init(-0.78, 0.50, 0.38).norm(), .stage = true },
-            // 4: FOOT SOLES & HEELS FROM BELOW (anti-blind-spot audit!)
             .{ .at = soles_mid, .eye = soles_mid.add(Vec3.init(0.14, -0.52, -0.26)), .fov = 28.0, .light = Vec3.init(0.30, -0.82, -0.48).norm(), .stage = false },
-            // 5: BOTH WRISTS & HANDS CLOSE-UP (front-oblique, 100% unoccluded!)
             .{ .at = hands_mid, .eye = hands_mid.add(Vec3.init(0.08, 0.14, 1.15)), .fov = 28.0, .light = Vec3.init(0.35, 0.50, 0.80).norm(), .stage = false },
         };
         var panels: [6]Panel = undefined;
@@ -1487,9 +1406,6 @@ pub fn main(init: std.process.Init) !void {
         try stage.saveRgbPng(io, "zig-out/studio/containment_check.png", rgb, W, H);
     }
 
-    // =========================================================================
-    // 2. anatomy_closeup.png (2048 x 1024): 4 High-Resolution Anatomical Close-Ups!
-    // =========================================================================
     {
         const W: u32 = 2048;
         const H: u32 = 1024;
@@ -1560,9 +1476,6 @@ pub fn main(init: std.process.Init) !void {
         try stage.saveRgbPng(io, "zig-out/studio/anatomy_closeup.png", rgb, W, H);
     }
 
-    // =========================================================================
-    // 3. turnaround.png (2048 x 1024): 5-view Stylized Anime 3-Render-2 Full-Body Contact Sheet
-    // =========================================================================
     {
         const W: u32 = 2048;
         const H: u32 = 1024;
@@ -1593,9 +1506,6 @@ pub fn main(init: std.process.Init) !void {
         try stage.saveRgbPng(io, "zig-out/studio/turnaround.png", rgb, W, H);
     }
 
-    // =========================================================================
-    // 4. face_sheet.png (2048 x 1024): 6-View Close-Up Head & Face Master Sheet
-    // =========================================================================
     {
         const W: u32 = 2048;
         const H: u32 = 1024;
@@ -1637,9 +1547,6 @@ pub fn main(init: std.process.Init) !void {
         try stage.saveRgbPng(io, "zig-out/studio/face_sheet.png", rgb, W, H);
     }
 
-    // =========================================================================
-    // 5. real_vs_anime.png (2100 x 960): ANSUR II Real Male -> Real Female -> Stylized Anime!
-    // =========================================================================
     {
         const W: u32 = 2100;
         const H: u32 = 960;
@@ -1696,11 +1603,6 @@ pub fn main(init: std.process.Init) !void {
         try stage.saveRgbPng(io, "zig-out/studio/real_vs_anime.png", out_rgb, W, H);
     }
 
-    // =========================================================================
-    // 6. skin_physics.png (2400 x 1440): 4-Phenotype Biomechanical XPBD Skin Proof!
-    //    Cols: Lean Athletic (9% fat, taut) | Healthy Young (21% fat) | High Body Fat (36% fat) | Elder Lax (92% gravity drape)
-    //    Top Row: Front-3/4 Clay Sculpture   | Bot Row: Back-3/4 Clay + ALL Bones/Muscles Containment Proof!
-    // =========================================================================
     {
         const W: u32 = 2400;
         const H: u32 = 1440;
@@ -1721,7 +1623,6 @@ pub fn main(init: std.process.Init) !void {
             stage.uploadMesh(&p_inst.compiled);
             const mid = Vec3.init(0, psp.height * 0.51, 0);
             const sub_panels = [2]Panel{
-                // Top: Front-3/4 Clay (shows muscle relief vs fat roundness vs gravity laxity folds!)
                 .{
                     .x = 0,
                     .y = 0,
@@ -1736,7 +1637,6 @@ pub fn main(init: std.process.Init) !void {
                     .outline_scale = 0.0,
                     .draw_stage = true,
                 },
-                // Bot: Back-3/4 Containment Mode (Clay Skin + ALL Bones & Muscles -> proves 0 poke on ALL phenotypes!)
                 .{
                     .x = 0,
                     .y = ph,
@@ -1761,16 +1661,12 @@ pub fn main(init: std.process.Init) !void {
         try stage.saveRgbPng(io, "zig-out/studio/skin_physics.png", out_rgb, W, H);
     }
 
-    // 7. foot_sheet.png (2400 x 1440): 8-Panel Reference-Matched Lower-Leg & 5-Toe Foot Master Sheet!
     try renderFootSheet(gpa, io, &stage, sp, "zig-out/studio/foot_sheet.png");
 
-    // 8. neck_sheet.png (2400 x 1440): 8-Panel Reference-Matched Jaw, Neck & Clavicle/Trapezius Master Sheet!
     try renderNeckSheet(gpa, io, &stage, sp, "zig-out/studio/neck_sheet.png");
 
-    // 9. glute_sheet.png (2400 x 1440): 8-Panel Buttock & Hip Sheet (toon over clay, same cameras)
     try renderGluteSheet(gpa, io, &stage, sp, "zig-out/studio/glute_sheet.png");
 
-    // Print & save structured JSON telemetry (split into two bufPrints to respect Zig's 32-arg fmt limit)
     var json_buf: [2048]u8 = undefined;
     const part1 = try std.fmt.bufPrint(&json_buf,
         \\{{
@@ -1834,17 +1730,14 @@ pub fn main(init: std.process.Init) !void {
     try std.Io.Dir.cwd().writeFile(io, .{ .sub_path = "zig-out/studio/metrics.json", .data = json });
 }
 
-/// Renders an 8-stage 2400x1200 Causal Sculpt Process Sheet proving step-by-step provenance after parameter edits!
 fn renderSculptProcessSheet(gpa: std.mem.Allocator, io: std.Io, out_path: []const u8) !void {
     std.Io.Dir.cwd().createDirPath(io, "zig-out/studio") catch {};
     var pipe = character.CharacterPipeline.init(gpa);
     defer pipe.deinit();
 
-    // 1. Build preset baseline first so parameter-driven bone displacement arrows are real!
     var p = params_mod.AnatomyParams.fromPreset(.real_female);
     _ = try pipe.rebuild(io, p, .contrapposto, 2, true);
 
-    // 2. Re-sculpt with visibly altered skeletal, muscular, and adipose parameters!
     p.bone.shoulder_width = 1.22;
     p.bone.pelvis_width = 1.15;
     p.bone.robustness = 1.24;
@@ -1931,7 +1824,6 @@ fn renderSculptProcessSheet(gpa: std.mem.Allocator, io: std.Io, out_path: []cons
     );
 }
 
-/// The effect-texture browser page for every set -> zig-out/studio/vfxtex_<set>.png (view cycles per set).
 fn renderVfxTexPages(gpa: std.mem.Allocator, io: std.Io) !void {
     std.Io.Dir.cwd().createDirPath(io, "zig-out/studio") catch {};
     var pipe = character.CharacterPipeline.init(gpa);
@@ -1964,7 +1856,6 @@ fn renderVfxTexPages(gpa: std.mem.Allocator, io: std.Io) !void {
     }
 }
 
-/// Renders full interactive director UI frames offscreen (reusing main game UI!) for pixel-level visual verification.
 fn renderStudioUiPreview(gpa: std.mem.Allocator, io: std.Io) !void {
     std.Io.Dir.cwd().createDirPath(io, "zig-out/studio") catch {};
     var pipe = character.CharacterPipeline.init(gpa);
@@ -1974,7 +1865,6 @@ fn renderStudioUiPreview(gpa: std.mem.Allocator, io: std.Io) !void {
     st.selectPreset(.real_female);
     _ = try pipe.rebuild(io, st.params, st.pose, 2, true);
 
-    // Edit bone + muscle + fat params to prove live causal tracking & incremental rebuild!
     st.params.bone.shoulder_width = 1.20;
     st.params.bone.robustness = 1.22;
     st.params.muscle.mass = 1.22;
@@ -1982,7 +1872,6 @@ fn renderStudioUiPreview(gpa: std.mem.Allocator, io: std.Io) !void {
     st.params.fat.surface_offset_mm = 3.0;
     _ = try pipe.rebuild(io, st.params, st.pose, 2, true);
 
-    // Test incremental fat-only lazy rebuild speed (interactive L1-L3 sculpt mode skips 12s L5 skin!)
     st.params.fat.gluteal = 1.30;
     const t_fat = try pipe.rebuildEx(io, st.params, st.pose, 2, true, false);
 
@@ -2061,11 +1950,10 @@ fn runPipelineBench(gpa: std.mem.Allocator, io: std.Io) !void {
     var gpu_solver: ?gpu_wrap.GpuSkinSolver = gpu_wrap.GpuSkinSolver.initStandalone(gpa) catch null;
     defer if (gpu_solver) |*gs| gs.deinit();
 
-    // Benchmark BOTH 24-thread CPU AND Vulkan 1.3 GPU Compute head-to-head!
     var pipe = character.CharacterPipeline.init(gpa);
     defer pipe.deinit();
     pipe.full_audit = false;
-    pipe.pack_merged = false; // interactive zero-repack 6-slot GPU mode!
+    pipe.pack_merged = false;
     pipe.debug_profile = false;
 
     var p = params_mod.AnatomyParams.fromPreset(.anime_teen);

@@ -78,6 +78,7 @@
     .skills = .{
         // Q: 斩钢闪 (Steel Tempest) — Q1/Q2 linear thrust (v0), Q3 tornado (v1), E-Q spin (v2), E-Q3 tornado spin (v3)
         .{
+            .shape = .rect, .variant_shapes = .{ .{ .variant = 2, .shape = .spin }, .{ .variant = 3, .shape = .line } },
             .cast = .{
                 .{ .when_variant = 0, .what = .flash, .pt = .grip, .r = 0.48, .dur = 0.16, .col = .c, .a = 0.72, .k = 1.14 },
                 .{ .when_variant = 0, .what = .splinter, .pt = .grip, .r = 1.5, .h = 0.7, .dur = 0.16, .col = .c, .pk = .cut },
@@ -101,10 +102,8 @@
                 .{ .when_variant = 2, .what = .shell, .shell_kind = .blade, .pt = .ground, .up = 0.65, .r = 2.55, .h = 0.42, .half = 3.10, .tilt = 0.10, .dur = 0.28, .tex = "wind_blade", .mask = "wind_mask", .distort = true, .col = .c, .col2 = .a, .a = 0.92, .k = 1.18, .spin = 2.8, .ramp = .strike },
                 .{ .when_variant = 2, .what = .shock, .r = 2.65, .dur = 0.26, .col = .a, .a = 0.78, .k = 1.14 },
                 .{ .when_variant = 2, .what = .emit, .pk = .spark, .radial = true, .count = 14, .speed = .{ 4.5, 8.0 }, .stretch = 1.5, .s0 = 0.16, .tex = "wind_splinters", .col = .c, .col2 = .a, .a = 0.84, .k = 1.16 },
-                .{ .when_variant = 3, .what = .stamp, .r = 2.70, .dur = 0.44, .tex = "tempest_sigil", .col = .d, .col2 = .a, .a = 0.70, .add = 0, .ramp = .mark, .height = 0.06 },
                 .{ .when_variant = 3, .what = .shell, .shell_kind = .blade, .pt = .ground, .up = 0.65, .r = 2.60, .h = 0.44, .half = 3.10, .tilt = 0.12, .dur = 0.30, .tex = "wind_blade", .mask = "wind_mask", .distort = true, .col = .c, .col2 = .a, .a = 0.94, .k = 1.20, .spin = 3.2, .ramp = .strike },
                 .{ .when_variant = 3, .what = .shell, .shell_kind = .tornado, .r = 2.55, .h = 3.2, .dur = 0.42, .tex = "tornado_skin", .mask = "wind_mask", .distort = true, .col = .a, .col2 = .c, .a = 0.76, .k = 1.14, .spin = 4.6 },
-                .{ .when_variant = 3, .what = .shock, .r = 2.75, .dur = 0.30, .col = .c, .a = 0.84, .k = 1.18 },
             },
             .proj = .{ .tex = "tornado_skin", .mask = "wind_mask", .shell_kind = .tornado, .r = 1.05, .h = 2.85, .spin = 6.2, .distort = true, .col = .a, .col2 = .c, .k = 1.14, .a = 0.86, .trail_strip = false, .emit_pk = .smoke, .emit_tex = "gust_dust" },
             .on_hit = .{
@@ -114,6 +113,7 @@
         },
         // W: 风之障壁 (Wind Wall) — tall upward-swirling bright white-jade wind curtain on a thin golden-sand base line
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .blade, .pt = .chest, .r = 1.35, .h = 0.44, .half = 1.15, .dur = 0.20, .tex = "wind_blade", .distort = true, .col = .c, .col2 = .b, .a = 0.82, .k = 1.10, .ramp = .strike },
             },
@@ -128,6 +128,7 @@
         },
         // E: 踏前斩 (Sweeping Blade) — swift cyan wind dash, path wake, and subtle per-target cooldown ring
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .stamp, .dk = .scorch, .r = 0.85, .dur = 0.28, .col = .d, .a = 0.42, .add = 0, .height = 0.05 },
                 .{ .what = .stamp, .dk = .strip, .r = 2.0, .h = 0.42, .fwd = 1.8, .dur = 0.28, .tex = "steel_thrust", .col = .a, .col2 = .c, .a = 0.72, .k = 1.12, .height = 0.06 },
@@ -144,6 +145,7 @@
         },
         // R: 狂风绝息斩 (Last Breath) — blink + 0.9s mid-air suspension slashes anchored at tp (v0) + slam crater detonation (v1)
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .afterimage, .after_count = 1, .dur = 0.35, .col = .a, .a = 0.65, .k = 1.08 },
                 .{ .what = .halo, .pt = .chest, .r = 1.30, .dur = 0.22, .col = .c, .k = 1.18 },

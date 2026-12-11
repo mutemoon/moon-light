@@ -23,7 +23,7 @@ const q_bolt_window: f32 = 0.22;
 const w_spawn_delay: f32 = 0.10;
 
 pub const def: data.HeroDef = .{
-    .name = "Malzahar",
+    .name = "玛尔扎哈",
     .title = "虚空先知",
     .role = "法师",
     .lore = "以虚空传送门、恶兆传染与虚灵蜂群蚕食敌人，并用冥府之握压制关键目标。",
@@ -51,7 +51,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.015,
     },
     .projectile_speed = 1600,
-    .visual_base = .soot,
+    .visual_base = .mordekaiser,
     .skill_order = .{ 2, 0, 1 },
     .build = &.{ .dorans_ring, .sorc_shoes, .liandrys, .rylais, .rabadons, .zhonyas, .void_staff },
     .abilities = .{
@@ -457,7 +457,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 }
 
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
-    // 1. Passive: Void Shift
     if (h.kit.dyn.u[1] == 0) {
         h.kit.dyn.u[1] = 1;
         grantVoidShift(g, e, h);
@@ -486,7 +485,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // 2. Q twin curtain delayed inward bolts & snap
     if (h.kit.dyn.f[6] > 0) {
         h.kit.dyn.f[6] -= c.dt;
         const center = h.kit.dyn.pt[0];
@@ -525,7 +523,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // 3. E Malefic Visions DoT & death jump
     for (0..2) |i| {
         const tgt = h.kit.dyn.ent[i];
         if (tgt.isNone()) continue;
@@ -568,7 +565,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // 4. W delayed Voidling emergence & bonus damage on Malefic Visions targets
     const st_now = g.w.get(e, .stats).?.*;
     const vbonus = voidlingBaseDmg(h, st_now);
     if (h.kit.dyn.f[8] > 0) {
@@ -624,7 +620,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // 5. R channel beam ticks & early interruption cleanup
     if (h.kit.dyn.u[5] == 1) {
         const ch = &h.kit.dyn.channel;
         const rtgt = h.kit.dyn.ent[2];
@@ -645,7 +640,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // 6. R Void Zone % max HP ticks
     const my_team = c.teamOf(g, e);
     const ra = &data.hero(h.kind).abilities[3];
     for (&g.fields.list) |*f| {
@@ -712,7 +706,6 @@ test "malzahar P Void Shift blocks CC, reduces damage 90%, lingers 0.25s, and re
     const taken1 = hp0 - g.w.get(p, .health).?.hp;
     try c.std.testing.expect(taken1 < 30.0);
 
-    // Wait past 0.25s linger
     c.runSim(g, 0.4);
     try c.std.testing.expect(!g.w.get(p, .buffs).?.has(.spell_shield));
     const hp1 = g.w.get(p, .health).?.hp;
@@ -721,7 +714,6 @@ test "malzahar P Void Shift blocks CC, reduces damage 90%, lingers 0.25s, and re
     const taken2 = hp1 - g.w.get(p, .health).?.hp;
     try c.std.testing.expect(taken2 > 180.0);
 
-    // Wait 12s+ out of combat at level 18 for Void Shift to return
     c.runSim(g, 12.2);
     try c.std.testing.expect(g.w.get(p, .buffs).?.has(.spell_shield));
 }

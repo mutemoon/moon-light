@@ -103,6 +103,7 @@
     .skills = .{
         // Q: Crushing Blow — primed staff flash -> tall overhead vertical cleave + extended golden staff + armor shred burst
         .{
+            .shape = .cone,
             .cast = .{
                 .{ .what = .flash, .pt = .weapon_tip, .r = 0.56, .dur = 0.18, .col = .a, .pal = .amber, .a = 0.84, .k = 1.34 },
                 .{ .what = .sprite, .pt = .weapon_tip, .r = 0.56, .dur = 0.22, .tex = "q_flame", .col = .a, .pal = .amber, .pal2 = .gold, .a = 0.92, .k = 1.32, .toon = true },
@@ -126,6 +127,7 @@
         },
         // W: Warrior Trickster — origin dust puff + brief dash streak on cast -> dark mist + crisp golden monkey-crown pop at 2.0s
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .emit, .pk = .smoke, .pt = .ground, .up = 0.26, .radial = true, .count = 6, .r = 0.34, .jitter = 0.26, .speed = .{ 0.6, 1.4 }, .up_vel = 0.50, .drag = 2.4, .s0 = 0.22, .s1 = 0.44, .add = 0.0, .tex = "ember_puffs", .col = .c, .pal = .sand, .pal2 = .ink, .a = 0.52, .k = 0.86, .ramp = .smoke },
                 .{ .what = .emit, .at = 0.01, .pk = .smoke, .pt = .ground, .up = 0.28, .count = 5, .jitter = 0.26, .speed = .{ 0.5, 1.2 }, .up_vel = 0.60, .drag = 2.4, .s0 = 0.20, .s1 = 0.40, .add = 0.0, .tex = "decoy_mist", .col = .d, .pal = .ink, .pal2 = .mist, .a = 0.44, .k = 0.82, .ramp = .smoke },
@@ -141,6 +143,7 @@
         },
         // E: Nimbus Strike — airy cloud launch (windup=0 -> empty release) -> crisp orange-gold & fiery-crimson impact bursts on main (v=0) and clones (v=1)
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .emit, .pk = .smoke, .pt = .ground, .up = 0.18, .radial = true, .count = 10, .r = 0.42, .jitter = 0.28, .speed = .{ 0.8, 1.8 }, .up_vel = 0.35, .drag = 2.2, .s0 = 0.26, .s1 = 0.48, .add = 0.0, .tex = "nimbus_puffs", .col = .c, .pal = .moon, .pal2 = .moon, .a = 0.74, .k = 1.24, .ramp = .smoke },
                 .{ .what = .sprite, .pt = .ground, .up = 0.24, .r = 0.76, .dur = 0.18, .tex = "nimbus_cloud", .col = .c, .pal = .moon, .pal2 = .moon, .a = 0.76, .k = 1.24, .toon = true },
@@ -165,6 +168,7 @@
         },
         // R: Cyclone — clean snap into 3.25m horizontal cyclone disc + knockup hit burst (no blazing shock donut)
         .{
+            .shape = .spin,
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.55, .dur = 0.14, .col = .a, .pal = .amber, .a = 0.48, .k = 1.14 },
                 .{ .what = .light, .pt = .chest, .r = 4.5, .dur = 0.28, .col = .a, .pal = .amber, .k = 1.04 },

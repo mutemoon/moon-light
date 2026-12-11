@@ -1,4 +1,3 @@
-//! Clean-room implementation of Kha'Zix (the Voidreaver) for moon-moba-zig.
 const c = @import("common.zig");
 const data = c.data;
 const comp = c.comp;
@@ -26,13 +25,13 @@ const iso_mark_val: f32 = 3.0;
 const iso_mark_range: f32 = 1200;
 
 pub const def: data.HeroDef = .{
-    .name = "Kha'Zix",
-    .title = "the Voidreaver",
-    .role = "Assassin",
-    .lore = "An evolving void predator who hunts isolated prey from the shadows.",
+    .name = "卡兹克",
+    .title = "虚空掠夺者",
+    .role = "刺客",
+    .lore = "不断进化的虚空掠食者，在阴影中狩猎孤立无援的猎物。",
     .passive = .{
-        "Unseen Threat",
-        "When unseen by enemy heroes or entering Void Assault stealth, Kha'Zix's next basic attack against an enemy hero deals bonus magic damage and slows by 25% for 2s.",
+        "无形威胁",
+        "当未被敌方英雄看见或进入虚空来袭的潜行状态时，卡兹克对敌方英雄的下一次基础攻击会造成额外魔法伤害并在2秒内减速25%。",
     },
     .base = .{
         .hp = 643,
@@ -57,14 +56,14 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.027,
     },
     .projectile_speed = 0,
-    .visual_base = .shard,
+    .visual_base = .riven,
     .resource = .mana,
     .skill_order = .{ 0, 2, 1 },
     .build = &.{ .dorans_blade, .ionian_boots, .eclipse, .bastionbreaker, .deaths_dance },
     .abilities = .{
         .{
-            .name = "Taste Their Fear",
-            .desc = "Slashes target enemy for physical damage, dealing +110% bonus damage to Isolated targets. Evolved: +50 attack and Q range, 45% CD refund vs Isolated.",
+            .name = "品尝恐惧",
+            .desc = "对目标敌人挥砍造成物理伤害，对孤立无援的目标造成110%额外伤害。进化：增加50攻击与Q射程，对孤立目标返还45%冷却。",
             .kind = .special,
             .style = .arc_slash,
             .cd = 4.0,
@@ -79,8 +78,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Void Spike",
-            .desc = "Fires an exploding spike that damages and slows enemies, healing Kha'Zix if within the blast. Evolved: fires 3 spikes in a cone with a heavy slow.",
+            .name = "虚空刺突",
+            .desc = "发射一枚爆炸刺体，对敌人造成伤害与减速，若在爆炸范围内则治疗卡兹克。进化：呈锥形发射3枚刺体并附带强力减速。",
             .kind = .special,
             .style = .bolt_phys,
             .cd = 8.0,
@@ -101,8 +100,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.10,
         },
         .{
-            .name = "Leap",
-            .desc = "Leaps to a target location, dealing physical damage on impact. Evolved: +200 range and resets cooldown on champion takedown.",
+            .name = "跃击",
+            .desc = "跃向目标位置，落地时造成物理伤害。进化：增加200射程并在参与英雄击杀时重置冷却。",
             .kind = .special,
             .style = .dash_strike,
             .cd = 12.0,
@@ -119,8 +118,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Void Assault",
-            .desc = "Becomes invisible and gains 40% movement speed for 1.25s with 1 recast within 10s, priming Unseen Threat. Automatically evolves Q, W, E, R with rank.",
+            .name = "虚空来袭",
+            .desc = "进入隐形状态并获得40%移速持续1.25秒，10秒内可施放1次，触发无形威胁。随等级自动进化Q、W、E、R。",
             .kind = .special,
             .style = .buff_haste,
             .cd = 80.0,
@@ -134,17 +133,6 @@ pub const def: data.HeroDef = .{
         },
     },
 };
-
-// DynState mapping:
-// dyn.u[0]: Unseen Threat ready (1 = armed, 0 = consumed)
-// dyn.u[1]: W self-heal armed for current cast (1 = armed, 0 = consumed)
-// dyn.u[2]: E leap active (1 while airborne, cleared in tick after landing)
-// dyn.u[3]: R evolved state (1 when rank[3] >= 3)
-// dyn.f[0]: R invisibility remaining time
-// dyn.f[1]: W self-heal amount for current cast
-// dyn.f[2]: W projectile active tracking window
-// dyn.f[3]: g.time of last Q hit
-// dyn.ent[3]: target of last Q hit
 
 fn qEvolved(h: *const comp.Hero) bool {
     return h.rank[3] >= 1;
@@ -170,7 +158,6 @@ fn eRange(h: *const comp.Hero) f32 {
     return e_base_range + (if (eEvolved(h)) e_evolve_range else @as(f32, 0));
 }
 
-/// Returns true when `target` has no living non-structure allied unit within `isolation_radius`.
 pub fn isIsolated(g: *Game, target: Entity) bool {
     const tu = g.w.get(target, .unit) orelse return false;
     if (!tu.alive) return false;
@@ -488,7 +475,6 @@ test "khazix isolated Q deals +110% bonus and refunds 45% CD when evolved" {
     g.teleport(enemy, .{ .x = 6650, .y = 7000 });
     g.tick();
 
-    // Verify Q range is evolved (+50 => 375) and attack range is +50.
     try c.std.testing.expectEqual(@as(f32, 50), c.kits.extraRange(g.w.get(p, .hero)));
     try c.std.testing.expect(isIsolated(g, enemy));
 
@@ -498,10 +484,8 @@ test "khazix isolated Q deals +110% bonus and refunds 45% CD when evolved" {
     const dmg_iso = hp_before_iso - g.w.get(enemy, .health).?.hp;
     const cd_iso = g.w.get(p, .hero).?.cd[0];
     try c.std.testing.expect(dmg_iso > 0);
-    // 45% refund on 4.0s CD after 0.5s elapsed -> should be well under 2.2s.
     try c.std.testing.expect(cd_iso < 2.2);
 
-    // Wait for Q CD, spawn an allied minion next to enemy to break isolation.
     c.runSim(g, 3.0);
     _ = g.spawnMinion(.melee, 1, 1, .{ .x = 6800, .y = 7000 }, false);
     g.tick();
@@ -532,13 +516,11 @@ test "khazix R grants stealth, unseen threat empowered attack, and 1 recast" {
     try c.std.testing.expect(c.kits.empoweredAttack(g, p));
     try c.std.testing.expect(g.w.get(p, .hero).?.kit.dyn.recast.active());
 
-    // Basic attack consumes Unseen Threat and slows enemy.
     g.command(p, .{ .attack = enemy });
     c.runSim(g, 0.6);
     try c.std.testing.expect(!c.kits.empoweredAttack(g, p));
     try c.std.testing.expect(g.w.get(enemy, .buffs).?.has(.slow));
 
-    // Recast R puts R on full CD and re-stealths.
     g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, p) } });
     g.tick();
     try c.std.testing.expectEqual(comp.Stealth.invisible, g.w.get(p, .unit).?.stealth);
@@ -566,7 +548,6 @@ test "khazix W heals when close and evolved E resets on takedown" {
     try c.std.testing.expect(php.hp > hp_before);
     try c.std.testing.expect(g.w.get(enemy, .buffs).?.has(.slow));
 
-    // Evolved E resets on champion takedown.
     g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, enemy) } });
     c.runSim(g, 0.3);
     try c.std.testing.expect(g.w.get(p, .hero).?.cd[2] > 0);

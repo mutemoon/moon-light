@@ -1,19 +1,3 @@
-//! Layer 4 (L4): Anatomical Superficial Venous Network (`tissues/veins.zig`).
-//!
-//! Generates a high-density, smoothly meandering, anatomically branching superficial venous tree
-//! conforming cleanly to the upgraded L1 osteology & L2 myology fascia across Male / Female / Anime presets:
-//!   - Head & Neck: External Jugular (gracefully crossing SCM surface to supraclavicular fossa),
-//!     Posterior Auricular tributary, Anterior Jugular (flush on Sternohyoid), Superficial Temporal
-//!     (trunk crossing zygomatic root + meandering Frontal & Parietal branches), and Facial vein.
-//!   - Upper Limb & Hand: Complete Cephalic (deltopectoral groove -> lateral biceps -> radial forearm),
-//!     Accessory Cephalic, Basilic (basilic hiatus -> medial biceps -> ulnar forearm), oblique Median Cubital
-//!     & Median Antebrachial forming the classic M/H cubital plexus, plus a 27-bone-synced Dorsal Venous
-//!     Network of the Hand (interweaving Y/W dorsal arch + dorsal metacarpal & thumb tributaries).
-//!   - Lower Limb & Foot: Complete Great Saphenous (medial foot -> anterior medial malleolus -> posteromedial
-//!     knee -> anteromedial thigh -> saphenous opening) + anterior leg arch & anterior accessory saphenous
-//!     tributaries, Small Saphenous (lateral foot -> posterior lateral malleolus -> concave Achilles ->
-//!     sural groove between gastrocnemius heads -> popliteal fossa) + Giacomini communicating branch,
-//!     and Dorsal Venous Arch of the Foot with dorsal metatarsal tributaries.
 const std = @import("std");
 const math = @import("ui_kit").math;
 const spec = @import("../../core/spec.zig");
@@ -55,8 +39,6 @@ inline fn clampMedial(p: Vec3, side: f32, min_abs_x: f32) Vec3 {
     return out;
 }
 
-/// Evaluates a centripetal Catmull-Rom spline (alpha = 0.5) over `pts` at global parameter `u in [0, 1]`.
-/// Zero sharp corners, zero loop/overshoot at uneven control spacing!
 fn evalCentripetalCatmull(pts: []const Vec3, u_in: f32) Vec3 {
     const n = pts.len;
     if (n == 0) return .{};
@@ -103,7 +85,6 @@ fn evalCentripetalCatmull(pts: []const Vec3, u_in: f32) Vec3 {
     return b1.mul((t2 - t) / (t2 - t1)).add(b2.mul((t - t1) / (t2 - t1)));
 }
 
-/// Evaluates smoothly interpolated outward normal hint along control points.
 fn evalNormalPolyline(nrms: []const Vec3, u_in: f32) Vec3 {
     const n = nrms.len;
     if (n == 0) return Vec3.init(0, 0, 1);
@@ -130,9 +111,6 @@ const VeinSpec = struct {
     snap_lift_mm: f32 = 1.05,
 };
 
-/// Emits a densely sampled, organically meandering superficial vein by resampling via centripetal Catmull-Rom,
-/// applying tangent-plane harmonic meander (pinned to 0 at junctions), optionally snapping to L2 fascia BVH,
-/// and seamlessly chaining `MAX_STATIONS`-sized smooth `AnatStrand` segments (`radial_segs = 8`).
 fn emitSmoothVein(
     scene: *AnatomyScene,
     surface: ?*const ba.TissueSurfaceSnapper,
@@ -180,7 +158,6 @@ fn emitSmoothVein(
         }
     }
 
-    // Optional exact L2 muscle / L1 bone outer-fascia BVH snapping when TissueSurfaceSnapper is provided
     if (surface) |snapper| {
         for (0..n) |i| {
             const lift_mm = vs.snap_lift_mm + rads[i] * 520.0;
@@ -230,8 +207,6 @@ fn emitSmoothVein(
     }
 }
 
-/// Evaluates an exact point along a trunk's centripetal spline (including its tangent-plane meander!)
-/// so every Y / M / H branch junction connects with sub-millimeter watertight precision!
 fn evalTrunkMeanderPoint(
     ctrl: []const Vec3,
     normals: []const Vec3,
@@ -256,7 +231,6 @@ fn evalTrunkMeanderPoint(
     return p.add(binorm.mul(meander_amp * env2 * (0.70 * w1 + 0.30 * w2)));
 }
 
-/// Exact 27-bone dorsal hand & wrist frame mirror of L1 `bones/arm.zig` & L2 `muscles/arm.zig`.
 const HandVeinRig = struct {
     h_dist: Vec3,
     h_dors: Vec3,
@@ -419,7 +393,6 @@ fn buildHandVeinRig(atlas: *const LandmarkAtlas, side: f32) HandVeinRig {
     };
 }
 
-/// Estimates L2 muscle outward thickness multiplier matching `muscles/sculpt.zig` (`evalBioState`).
 fn muscleOutScale(sp: spec.CharSpec, pcsa_gain: f32, sex_gain: f32, anime_soften: f32) f32 {
     const eff_mass = sp.muscle_mass * (1.0 + sex_gain * sp.sex) * (1.0 - anime_soften * sp.stylize_anime);
     const delta = (eff_mass - 1.0) * pcsa_gain;
@@ -427,7 +400,6 @@ fn muscleOutScale(sp: spec.CharSpec, pcsa_gain: f32, sex_gain: f32, anime_soften
     return (if (delta >= 0.0) (1.0 + 0.95 * delta) else @max(0.26, 1.0 + 1.15 * delta)) * bulge_m;
 }
 
-/// Canonical public entry point preserved with zero breaking signature changes!
 pub fn build(
     scene: *AnatomyScene,
     atlas: *const LandmarkAtlas,
@@ -436,7 +408,6 @@ pub fn build(
     try buildAttached(scene, atlas, anc, null);
 }
 
-/// Extended entry point supporting optional real-time L2 `TissueSurfaceSnapper` BVH projection.
 pub fn buildAttached(
     scene: *AnatomyScene,
     atlas: *const LandmarkAtlas,
@@ -449,10 +420,8 @@ pub fn buildAttached(
     const st = clamp01(sp.stylize_anime);
     const lean = clamp01((0.26 - sp.body_fat_pct) / 0.16);
 
-    // Biological vascular caliber: crisp & fuller on lean athletic male, delicate & refined on female / anime
     const vr = (0.00158 + 0.00046 * sex + 0.00022 * lean) * k * (1.0 - 0.16 * st);
 
-    // Regional L2 muscle & skeletal girth scaling so BOTH Male and Female hug muscle fascia flush!
     const m_neck = (0.88 + 0.12 * sex) * (1.0 - 0.44 * st) * muscleOutScale(sp, 0.42, 0.16, 0.26);
     const m_uarm = muscleOutScale(sp, 1.15, 0.18, 0.12);
     const m_farm = muscleOutScale(sp, 0.85, 0.14, 0.14);
@@ -478,7 +447,6 @@ pub fn buildAttached(
         const lat = Vec3.init(side, 0, 0);
         const med = Vec3.init(-side, 0, 0);
 
-        // Subtle deterministic left/right organic asymmetry (no mechanical mirror clones!)
         const asym_p: f32 = if (side > 0.0) 0.25 else 1.85;
         const asym_u: f32 = if (side > 0.0) 0.0 else 0.032;
 
@@ -491,10 +459,6 @@ pub fn buildAttached(
         const leg_torso_m = leg_m | torso_mask;
         const leg_foot_m = leg_m | foot_m;
 
-        // =====================================================================
-        // REGION A: HEAD & NECK (External Jugular, Post. Auricular, Anterior Jugular,
-        //           Superficial Temporal Trunk + Frontal/Parietal Branches, Facial Vein)
-        // =====================================================================
         {
             const mast = anc.mastoid[si];
             const gon = anc.gonial_angle[si];
@@ -506,7 +470,6 @@ pub fn buildAttached(
             const z2 = anc.zygomatic_arch[si][2];
             const z3 = anc.zygomatic_arch[si][3];
 
-            // Reconstruct exact SCM outer-fascia trajectory from `head_neck.zig` (2C)
             const scm_in = (0.76 + 0.16 * sex) * (1.0 - 0.72 * st);
             const scm_s_orig = anc.sternum_line[0].add(Vec3.init(side * 0.0074 * k, -0.0034 * k, 0.0034 * k));
             const scm_s_ins = lerpV(mast, anc.superior_nuchal_line[si][4], 0.14).add(Vec3.init(side * 0.0016 * k, 0.0016 * k, -0.0006 * k));
@@ -521,8 +484,6 @@ pub fn buildAttached(
             const out_scm_mid = safeNorm(Vec3.init(side * 0.78, 0.08, 0.62), lat);
             const out_scm_lo = safeNorm(Vec3.init(side * 0.52, 0.38, 0.76), ant);
 
-            // 1. External Jugular Vein (EJV): Smooth anatomical sweep flush across outer SCM belly
-            //    -> dives posteriorly into Supraclavicular Fossa BEHIND mid-clavicle (zero breaks, zero kinks!)
             const ejv_p0 = lerpV(gon, mast, 0.36).add(Vec3.init(side * 0.0090 * k, 0.0072 * k, -0.0018 * k));
             const ejv_p1 = lerpV(gon, mast, 0.22).add(Vec3.init(side * 0.0092 * k, -0.0090 * k, 0.0014 * k));
             const ejv_p2 = scm_upper.add(out_scm_hi.mul(scm_thick * 1.32)).add(Vec3.init(side * 0.0024 * k, -0.005 * k, 0.0022 * k));
@@ -549,7 +510,6 @@ pub fn buildAttached(
                 .snap_lift_mm = 1.0,
             });
 
-            // 1B. Posterior Auricular Tributary joining upper EJV in a crisp anatomical Y-fork
             const pa_join = evalTrunkMeanderPoint(&ejv_ctrl, &ejv_nrms, ejv_amp, ejv_freq, asym_p, 0.22 + asym_u * 0.5);
             const pa_ctrl = [_]Vec3{
                 mast.add(Vec3.init(side * 0.0072 * k, 0.022 * k, -0.0075 * k)),
@@ -573,7 +533,6 @@ pub fn buildAttached(
                 .snap_lift_mm = 0.95,
             });
 
-            // 2. Anterior Jugular Vein — seated FLUSH along `m_sternohyoid` ribbon from `head_neck.zig` (ZERO anterior air gap!)
             const hyoid_pos = anc.hyoid.add(Vec3.init(0.0, 0.0044 * k, 0.0020 * k));
             const larynx_prom = (0.0014 + 0.0034 * sex) * (1.0 - 0.65 * st) * k;
             const sh_orig = anc.sternum_line[0].add(Vec3.init(side * 0.0062 * k, -0.0024 * k, -0.0010 * k));
@@ -603,7 +562,6 @@ pub fn buildAttached(
                 .snap_lift_mm = 0.95,
             });
 
-            // 3. Superficial Temporal Vein (gliding cleanly OUTSIDE zygomatic arch -> meandering Frontal & Parietal fork!)
             const out_temp = safeNorm(Vec3.init(side * 0.94, 0.24, 0.14), lat);
             const out_front = safeNorm(Vec3.init(side * 0.62, 0.34, 0.71), ant);
             const out_par = safeNorm(Vec3.init(side * 0.86, 0.46, -0.20), lat);
@@ -614,7 +572,6 @@ pub fn buildAttached(
             const tl3 = anc.temporal_line[si][3];
 
             const stv_p0 = ejv_p0.add(Vec3.init(side * 0.0026 * k, 0.015 * k, 0.0025 * k));
-            // Proud by ~3mm outside bare ivory zygomatic arch root
             const stv_p1 = z3.add(Vec3.init(side * 0.0084 * k, 0.0010 * k, -0.0015 * k));
             const stv_p2 = lerpV(z2, z3, 0.62).add(Vec3.init(side * 0.0096 * k, 0.019 * k, 0.0015 * k));
             const stv_fork = lerpV(z2, tl2, 0.48).add(Vec3.init(side * 0.0094 * k, 0.004 * k, 0.002 * k));
@@ -635,7 +592,6 @@ pub fn buildAttached(
                 .snap_lift_mm = 0.95,
             });
 
-            // 3B. Superficial Temporal Frontal Branch (hugged snugly onto curved Frontalis curvature!)
             const stv_f_ctrl = [_]Vec3{
                 stv_fork,
                 lerpV(tl1, tl2, 0.25).add(out_temp.mul(0.0080 * k)).add(Vec3.init(0, -0.005 * k, 0.007 * k)),
@@ -658,7 +614,6 @@ pub fn buildAttached(
                 .snap_lift_mm = 0.95,
             });
 
-            // 3C. Superficial Temporal Parietal Branch (gliding over Temporal Fascia / Galea!)
             const stv_p_ctrl = [_]Vec3{
                 stv_fork,
                 lerpV(tl2, tl3, 0.35).add(out_temp.mul(0.0078 * k)).add(Vec3.init(0, 0.006 * k, -0.006 * k)),
@@ -681,7 +636,6 @@ pub fn buildAttached(
                 .snap_lift_mm = 0.95,
             });
 
-            // 4. Facial Vein (snugly seated over Zygomaticus / Buccinator / anterior Masseter border — zero cheek gap!)
             const out_face = safeNorm(Vec3.init(side * 0.58, 0.04, 0.81), ant);
             const fv_p0 = atlas.pt(.head, Vec3.init(side * sp.eye_x * 0.56, sp.yEye() - 0.015 * k, sp.head_d * 0.420));
             const fv_p1 = z0.add(Vec3.init(-side * 0.013 * k, -0.015 * k, 0.0158 * k));
@@ -706,10 +660,6 @@ pub fn buildAttached(
             });
         }
 
-        // =====================================================================
-        // REGION B: UPPER LIMB & HAND (27-Bone Synced Interweaving Dorsal Hand Plexus,
-        //           Snug Cephalic, Accessory Cephalic, Basilic, Oblique Median Cubital & Antebrachial)
-        // =====================================================================
         {
             const hr = buildHandVeinRig(atlas, side);
             const hw = hr.hw;
@@ -740,7 +690,6 @@ pub fn buildAttached(
             const rs = anc.radius_shaft[si];
             const us = anc.ulna_shaft[si];
 
-            // --- B1. DORSAL VENOUS NETWORK OF HAND (Crisply riding ABOVE 27-bone MC2-MC5 extensor tendons!) ---
             const lift_mc0 = hr.r_mc[0] + 0.0034 * hw;
             const lift_mc1 = hr.r_mc[1] + 0.0035 * hw;
             const lift_mc2 = hr.r_mc[2] + 0.0033 * hw;
@@ -800,7 +749,6 @@ pub fn buildAttached(
                 .snap_lift_mm = 0.80,
             });
 
-            // --- B2. Dorsal Metacarpal, Thumb, 5th Digit & Interweaving Diamond Branches (`veins_tendons_hand_anatomy_skin_clay.png`!) ---
             const th_join = evalTrunkMeanderPoint(&darch_ctrl, &darch_nrm, darch_amp, darch_freq, asym_p + 0.4, 0.16);
             const v_th_ctrl = [_]Vec3{
                 hr.th_mcp.add(hr.th_dors.mul(0.0056 * hw)),
@@ -824,7 +772,6 @@ pub fn buildAttached(
                 .snap_lift_mm = 0.78,
             });
 
-            // 5th Digit Dorsal Digital Tributary draining into ulnar dorsal arch
             const d5_join = evalTrunkMeanderPoint(&darch_ctrl, &darch_nrm, darch_amp, darch_freq, asym_p + 0.4, 0.82);
             const v_d5_ctrl = [_]Vec3{
                 hr.mc_head[3].add(hr.mc_dors[3].mul(hr.r_mc[3] + 0.0022 * hw)).add(hr.h_uln.mul(0.0018 * hw)),
@@ -881,7 +828,6 @@ pub fn buildAttached(
                 });
             }
 
-            // Proximal central dorsal drainage trunk (from MC3 arch apex cleanly OVER carpal retinaculum -> Accessory Cephalic!)
             const dprox_start = evalTrunkMeanderPoint(&darch_ctrl, &darch_nrm, darch_amp, darch_freq, asym_p + 0.4, 0.52);
             const dprox_end = hr.comp4.add(hr.h_dors.mul(0.0036 * hw)).add(hr.h_rad.mul(0.0018 * hw));
             const dprox_mid = lerpV(hr.mc_base[1], hr.mc_mid[1], 0.48).add(hr.h_dors.mul(lift_mc1 * 1.12));
@@ -907,7 +853,6 @@ pub fn buildAttached(
                 .snap_lift_mm = 0.80,
             });
 
-            // Diagonal interweaving Y-strut across dorsal hand (MC2 arch -> central carpal confluence, matching Ref 3!)
             const ddiag_start = evalTrunkMeanderPoint(&darch_ctrl, &darch_nrm, darch_amp, darch_freq, asym_p + 0.4, 0.30);
             const ddiag_end = lerpV(dprox_mid, dprox_carpal, 0.52);
             const ddiag_ctrl = [_]Vec3{
@@ -930,8 +875,6 @@ pub fn buildAttached(
                 .snap_lift_mm = 0.80,
             });
 
-            // --- B3. CEPHALIC VEIN (Snug along radial wrist -> Brachioradialis -> lateral cubital ->
-            //         proud on lateral bicipital groove -> Deltopectoral Groove seated clearly between Pec & Deltoid!) ---
             const cl2 = anc.clavicle_curve[si][2];
             const cl3 = anc.clavicle_curve[si][3];
             const pec_clav_lat = lerpV(cl2, cl3, 0.74).add(Vec3.init(0.0, -0.004 * k, 0.004 * k));
@@ -953,14 +896,11 @@ pub fn buildAttached(
 
             const ceph_ctrl = [_]Vec3{
                 arch_rad_wrist,
-                // Hugs distal radius styloid/Brachioradialis tendon tightly (ZERO floating gap!)
                 rs[4].add(hand_rad.mul(0.0088 * s_farm * k)).add(hand_dors.mul(0.0032 * k)),
                 rs[3].add(hand_rad.mul(0.0128 * s_farm * k)).add(hand_palm.mul(0.0018 * k)),
                 rs[2].add(fa_mid_rad.mul(0.0200 * s_farm * k)).add(hand_palm.mul(0.0038 * k)),
                 rs[1].add(fa_mid_rad.mul(0.0236 * s_farm * k)).add(ua_ant.mul(0.0056 * k)),
-                // Lateral cubital fossa (clearly proud of Brachioradialis medial border!)
                 elbow_mid.add(ua_lat.mul(0.0210 * s_farm * k)).add(ua_ant.mul(0.0218 * s_arm * k)),
-                // Lateral bicipital groove (continuous & clear over Biceps Long / Brachialis sulcus!)
                 hs[3].add(ua_lat.mul(0.0262 * s_arm * k)).add(ua_ant.mul(0.0264 * s_arm * k)),
                 hs[2].add(ua_lat.mul(0.0268 * s_arm * k)).add(ua_ant.mul(0.0285 * s_arm * k)),
                 delto_groove_lo,
@@ -984,11 +924,9 @@ pub fn buildAttached(
                 .snap_lift_mm = 1.05,
             });
 
-            // --- B4. ACCESSORY CEPHALIC VEIN (Flush across dorsal wrist retinaculum -> oblique forearm -> Cephalic!) ---
             const acc_join = evalTrunkMeanderPoint(&ceph_ctrl, &ceph_nrms, ceph_amp, ceph_freq, asym_p, 0.44 + asym_u * 0.5);
             const acc_ctrl = [_]Vec3{
                 dprox_end,
-                // Hugs distal radius/ulna dorsal extensor tendons flush (ZERO floating loop!)
                 lerpV(rs[4], us[4], 0.34).add(hand_dors.mul(0.0082 * s_farm * k)).add(hand_rad.mul(0.0012 * k)),
                 lerpV(rs[3], us[3], 0.24).add(hand_dors.mul(0.0132 * s_farm * k)).add(hand_rad.mul(0.0038 * k)),
                 rs[2].add(fa_mid_ext.mul(0.0168 * s_farm * k)).add(hand_rad.mul(0.0080 * k)),
@@ -1010,7 +948,6 @@ pub fn buildAttached(
                 .snap_lift_mm = 1.0,
             });
 
-            // --- B5. BASILIC VEIN (Silky wrap over ulnar head -> FCU -> medial elbow -> medial bicipital groove -> Basilic Hiatus!) ---
             const bas_n0 = safeNorm(hr.h_dors.mul(0.45).add(hr.h_uln.mul(0.89)), hr.h_uln);
             const bas_n1 = safeNorm(hand_uln.mul(0.74).add(hand_palm.mul(0.67)), hand_uln);
             const bas_n2 = safeNorm(fa_mid_flex.mul(0.75).add(ua_med.mul(0.66)), fa_mid_flex);
@@ -1020,17 +957,13 @@ pub fn buildAttached(
             const bas_u4 = lerpV(arch_uln_wrist, bas_u3, 0.42).add(hand_uln.mul(0.0020 * k)).add(hand_dors.mul(0.0008 * k));
             const bas_ctrl = [_]Vec3{
                 arch_uln_wrist,
-                // Silky transition around distal ulna head onto ulnar FCU margin (ZERO wrist bend!)
                 bas_u4,
                 bas_u3,
                 us[2].add(hand_uln.mul(0.0118 * s_farm * k)).add(hand_palm.mul(0.0128 * s_farm * k)),
                 us[1].add(fa_mid_flex.mul(0.0205 * s_farm * k)).add(hand_uln.mul(0.0068 * k)),
-                // Medial cubital border (clearly visible over Pronator Teres / medial epicondyle!)
                 elbow_mid.add(ua_med.mul(0.0185 * s_farm * k)).add(ua_ant.mul(0.0190 * s_arm * k)),
-                // Medial bicipital groove (continuous & clear over Biceps Short medial edge!)
                 hs[3].add(ua_med.mul(0.0210 * s_arm * k)).add(ua_ant.mul(0.0218 * s_arm * k)),
                 hs[2].add(ua_med.mul(0.0218 * s_arm * k)).add(ua_ant.mul(0.0180 * s_arm * k)),
-                // Basilic hiatus (dives cleanly inward at mid-upper medial arm)
                 lerpV(hs[1], hs[2], 0.36).add(ua_med.mul(0.0155 * s_arm * k)).add(ua_ant.mul(0.0100 * k)),
             };
             const bas_nrms = [_]Vec3{ bas_n0, bas_n0, bas_n1, bas_n1, bas_n2, bas_n3, bas_n3, bas_n3, bas_n3 };
@@ -1050,7 +983,6 @@ pub fn buildAttached(
                 .snap_lift_mm = 1.05,
             });
 
-            // --- B6. MEDIAN CUBITAL VEIN (Crisp uninterrupted ~40-deg oblique bridge OVER bicipital aponeurosis!) ---
             const cub_start = evalTrunkMeanderPoint(&ceph_ctrl, &ceph_nrms, ceph_amp, ceph_freq, asym_p, 0.36 - asym_u * 0.3);
             const cub_end = evalTrunkMeanderPoint(&bas_ctrl, &bas_nrms, bas_amp, bas_freq, asym_p + 0.9, 0.69 + asym_u * 0.4);
             const cub_mid1 = lerpV(cub_start, cub_end, 0.35).add(ua_ant.mul(0.0056 * s_farm * k));
@@ -1073,7 +1005,6 @@ pub fn buildAttached(
                 .snap_lift_mm = 1.0,
             });
 
-            // --- B7. MEDIAN ANTEBRACHIAL VEIN (Volar wrist -> anterior forearm -> joins Median Cubital in classic M-plexus!) ---
             const mab_join = evalTrunkMeanderPoint(&cub_ctrl, &cub_nrms, cub_amp, cub_freq, asym_p + 2.2, 0.46);
             const mab_ctrl = [_]Vec3{
                 anc.carpal_volar[si].add(hand_palm.mul(0.0048 * s_farm * k)).add(hand_rad.mul(0.0015 * k)),
@@ -1101,7 +1032,6 @@ pub fn buildAttached(
                 .snap_lift_mm = 1.0,
             });
 
-            // --- B8. Forearm Communicating Tributary (delicate oblique link from Median Antebrachial -> Cephalic) ---
             const fc_start = evalTrunkMeanderPoint(&mab_ctrl, &mab_nrms, mab_amp, mab_freq, asym_p + 3.1, 0.38);
             const fc_end = evalTrunkMeanderPoint(&ceph_ctrl, &ceph_nrms, ceph_amp, ceph_freq, asym_p, 0.28);
             const fc_mid = lerpV(fc_start, fc_end, 0.50).add(safeNorm(hand_palm.add(hand_rad), hand_palm).mul(0.0024 * s_farm * k));
@@ -1122,11 +1052,6 @@ pub fn buildAttached(
             });
         }
 
-        // =====================================================================
-        // REGION C: LOWER LIMB & FOOT (Dorsal Foot Venous Arch + Metatarsal Tributaries,
-        //           Snug Great Saphenous + Leg Arch + Anterior Accessory Saphenous,
-        //           Exact Achilles- & Sural-Groove-Hugging Small Saphenous + Giacomini)
-        // =====================================================================
         {
             const med_mal = anc.med_malleolus[si];
             const lat_mal = anc.lat_malleolus[si];
@@ -1142,7 +1067,6 @@ pub fn buildAttached(
             const fs = anc.fem_shaft[si];
             const tc = anc.tibia_crest[si];
 
-            // --- C1. DORSAL VENOUS ARCH OF FOOT (Cleanly gliding OVER MT1..MT5 EHL/EDL extensor tendons!) ---
             const f_mt0 = lerpV(anc.mt_base_dorsal[si][0], anc.mt_head_dorsal[si][0], 0.42).add(up.mul(0.0064 * k)).add(med.mul(0.0028 * k));
             const f_mt1 = lerpV(anc.mt_base_dorsal[si][1], anc.mt_head_dorsal[si][1], 0.58).add(up.mul(0.0074 * k));
             const f_mt2 = lerpV(anc.mt_base_dorsal[si][2], anc.mt_head_dorsal[si][2], 0.62).add(up.mul(0.0070 * k));
@@ -1178,7 +1102,6 @@ pub fn buildAttached(
                 .snap_lift_mm = 0.85,
             });
 
-            // --- C2. Foot Dorsal Metatarsal Tributaries ---
             const fweb_u = [3]f32{ 0.28, 0.48, 0.68 };
             for (0..3) |wi| {
                 const h_mid = lerpV(anc.mt_head_dorsal[si][wi], anc.mt_head_dorsal[si][wi + 1], 0.50).add(up.mul(0.0038 * k));
@@ -1206,31 +1129,20 @@ pub fn buildAttached(
                 });
             }
 
-            // --- C3. GREAT SAPHENOUS VEIN (Medial foot -> anterior to medial malleolus -> snug medial shin ->
-            //         posteromedial knee -> anteromedial thigh hugging Sartorius/VMO -> Saphenous Opening!) ---
             const n_med_ant = safeNorm(med.mul(0.76).add(ant.mul(0.65)), med);
             const n_med_shin = safeNorm(med.mul(0.92).add(ant.mul(0.39)), med);
             const n_med_post = safeNorm(med.mul(0.86).add(post.mul(0.51)), med);
             const n_thigh_am = safeNorm(med.mul(0.64).add(ant.mul(0.77)), ant);
 
             const gsv_p0 = f_med_marg;
-            // Classic landmark: ~9mm ANTERIOR to medial malleolus, hugging cortex tightly
             const gsv_p1 = med_mal.add(ant.mul(0.0095 * k)).add(med.mul(0.0032 * k)).add(up.mul(0.001 * k));
-            // Distal medial shin: hugs subcutaneous medial tibia (lean, zero medial air gap!)
             const gsv_p2 = lerpV(med_mal, pes, 0.28).add(med.mul(0.0046 * s_calf * k)).add(ant.mul(0.0015 * k));
-            // Mid medial shin: rides anterior border of medial Soleus/Gastrocnemius belly (tight, zero gap!)
             const gsv_p3 = lerpV(med_mal, pes, 0.60).add(med.mul(0.0094 * s_calf * k)).add(post.mul(0.0045 * k));
-            // Proximal medial shin approaching Pes Anserinus
             const gsv_p4 = lerpV(med_mal, pes, 0.88).add(med.mul(0.0102 * s_calf * k)).add(post.mul(0.0080 * k));
-            // Posteromedial knee (flush over Gracilis & Sartorius tendons behind medial epicondyle)
             const gsv_p5 = clampMedial(fem_me.add(med.mul(0.0078 * s_leg * k)).add(post.mul(0.0115 * k)), side, 0.022 * k);
-            // Distal medial thigh (gliding flush over Sartorius / VMO medial seam)
             const gsv_p6 = clampMedial(fs[4].add(med.mul(0.0380 * s_leg * k)).add(ant.mul(0.0052 * k)), side, 0.026 * k);
-            // Mid anteromedial thigh
             const gsv_p7 = clampMedial(fs[2].add(med.mul(0.0392 * s_leg * k)).add(ant.mul(0.0205 * s_leg * k)), side, 0.028 * k);
-            // Upper anteromedial thigh sweeping into Femoral Triangle
             const gsv_p8 = clampMedial(lerpV(fs[1], anc.pubic_crest[si], 0.44).add(ant.mul(0.0252 * s_leg * k)), side, 0.036 * k);
-            // Saphenous opening (hiatus) inferolateral to pubic tubercle
             const gsv_p9 = anc.pubic_crest[si].add(lat.mul(0.034 * k)).add(down.mul(0.026 * k)).add(ant.mul(0.0145 * k));
 
             const gsv_ctrl = [_]Vec3{ gsv_p0, gsv_p1, gsv_p2, gsv_p3, gsv_p4, gsv_p5, gsv_p6, gsv_p7, gsv_p8, gsv_p9 };
@@ -1251,7 +1163,6 @@ pub fn buildAttached(
                 .snap_lift_mm = 1.10,
             });
 
-            // --- C4. Anterior Arch Vein of Leg (Hugs anteromedial tibia cortex tightly -> joins GSV below knee!) ---
             const aav_join = evalTrunkMeanderPoint(&gsv_ctrl, &gsv_nrm, gsv_amp, gsv_freq, asym_p + 0.3, 0.38 + asym_u * 0.4);
             const aav_ctrl = [_]Vec3{
                 lerpV(f_mt0, f_mt1, 0.52).add(up.mul(0.0012 * k)),
@@ -1275,7 +1186,6 @@ pub fn buildAttached(
                 .snap_lift_mm = 1.0,
             });
 
-            // --- C5. Anterior Accessory Saphenous Vein (anterior thigh tributary -> upper GSV near hiatus!) ---
             const aasv_join = evalTrunkMeanderPoint(&gsv_ctrl, &gsv_nrm, gsv_amp, gsv_freq, asym_p + 0.3, 0.87 - asym_u * 0.4);
             const aasv_ctrl = [_]Vec3{
                 pat_med.add(up.mul(0.036 * k)).add(lat.mul(0.012 * k)).add(ant.mul(0.0120 * k)),
@@ -1300,7 +1210,6 @@ pub fn buildAttached(
                 .snap_lift_mm = 1.05,
             });
 
-            // --- C6. SMALL SAPHENOUS VEIN — 1:1 synced to `leg.zig` concave Achilles & Gastrocnemius sural groove! ---
             const ank_mid = lerpV(med_mal, lat_mal, 0.48);
             const ach_waist = Vec3.init(
                 lerp(ank_mid.x, calc.x, 0.76),
@@ -1318,28 +1227,20 @@ pub fn buildAttached(
                 lerp(ank_mid.z, calc.z, 0.72),
             );
 
-            // Midline of twin Gastrocnemius bellies from `leg.zig` — crisply proud along sural cleft!
             const g_lo_mid = lerpV(kn_mid, ach_high, 0.70).add(post.mul((0.0098 + 0.0132 * s_calf) * k));
             const g_peak_mid = lerpV(kn_mid, ach_high, 0.44).add(post.mul((0.0124 + 0.0182 * s_calf) * k));
             const g_hi_mid = lerpV(kn_mid, ach_high, 0.22).add(post.mul((0.0098 + 0.0118 * s_calf) * k));
 
             const n_lat_post = safeNorm(lat.mul(0.68).add(post.mul(0.73)), post);
             const ssv_p0 = f_lat_marg;
-            // Smooth inframalleolar arc gliding cleanly beneath lateral malleolus without cutting ligament!
             const ssv_p0b = lat_mal.add(down.mul(0.0145 * k)).add(lat.mul(0.0062 * k)).add(ant.mul(0.0035 * k));
-            // Classic landmark: ~10mm POSTERIOR to lateral malleolus, hugging fibular retinaculum!
             const ssv_p1 = lat_mal.add(post.mul(0.0102 * k)).add(lat.mul(0.0038 * k)).add(down.mul(0.004 * k));
-            // Hugs lateral margin of anteriorly-concave Achilles waist FLUSH (zero air gap!)
             const ssv_p2 = ach_waist.add(lat.mul(0.0068 * s_calf * k)).add(post.mul(0.0032 * k));
-            // Sweeps smoothly inward onto posterolateral Achilles upper cord
             const ssv_p3 = ach_upper.add(lat.mul(0.0044 * s_calf * k)).add(post.mul(0.0048 * k));
-            // Enters midline sural cleft at Gastrocnemius MTJ (`ach_high`)
             const ssv_p4 = ach_high.add(lat.mul(0.0018 * k)).add(post.mul((0.0080 + 0.0044 * s_calf) * k));
-            // Glides flush along the sural groove between medial & lateral Gastrocnemius heads!
             const ssv_p5 = g_lo_mid.add(lat.mul(0.0008 * k));
             const ssv_p6 = g_peak_mid;
             const ssv_p7 = g_hi_mid;
-            // Popliteal fossa terminal dive into popliteal vein
             const ssv_p8 = kn_mid.add(down.mul(0.012 * k)).add(post.mul(0.0165 * k));
 
             const ssv_ctrl = [_]Vec3{ ssv_p0, ssv_p0b, ssv_p1, ssv_p2, ssv_p3, ssv_p4, ssv_p5, ssv_p6, ssv_p7, ssv_p8 };
@@ -1360,7 +1261,6 @@ pub fn buildAttached(
                 .snap_lift_mm = 1.10,
             });
 
-            // --- C7. GIACOMINI / INTER-SAPHENOUS VEIN (Connects upper SSV -> posteromedial thigh -> GSV!) ---
             const giac_start = evalTrunkMeanderPoint(&ssv_ctrl, &ssv_nrm, ssv_amp, ssv_freq, asym_p + 1.2, 0.86);
             const giac_end = evalTrunkMeanderPoint(&gsv_ctrl, &gsv_nrm, gsv_amp, gsv_freq, asym_p + 0.3, 0.72);
             const n_pm_thigh = safeNorm(med.mul(0.68).add(post.mul(0.73)), post);

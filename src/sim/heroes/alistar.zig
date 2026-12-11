@@ -1,4 +1,3 @@
-//! Alistar (The Minotaur): Tank / Vanguard with Triumphant Roar heal, Pulverize knockup, Headbutt dash/knockback, Trample aura+stun, and Unbreakable Will cleanse/DR.
 const c = @import("common.zig");
 const std = c.std;
 const data = c.data;
@@ -23,24 +22,13 @@ const w_knockback: f32 = 700;
 const w_stun_dur: f32 = 0.75;
 
 const e_radius: f32 = 350;
-const e_intervals: u8 = 10; // 5.0s / 0.5s
+const e_intervals: u8 = 10;
 const e_interval_sec: f32 = 0.5;
 const e_empower_stacks: u8 = 5;
 const e_empower_dur: f32 = 6.0;
 const e_stun_dur: f32 = 1.0;
 
 const r_dur: f32 = 7.0;
-
-// dyn.u layout:
-// u[0]: passive Triumph stacks (0..6)
-// u[1]: E Trample stacks (0..5)
-// u[2]: E remaining 0.5s intervals (0..10); >0 means Trample aura & ghost active
-// u[3]: E tick countdown to next 0.5s pulse
-// u[4]: W state: low nibble = rank (1..5), 0x10 = dashing, 0x20 = Q queued for W+Q combo
-// u[5..6]: R remaining ticks (u16 big-endian)
-// u[7]: E rank (1..5)
-// f[0]: R remaining seconds
-// f[1]: E 5-stack empower already triggered this cast (0 or 1)
 
 pub const def: data.HeroDef = .{
     .name = "阿利斯塔",
@@ -401,7 +389,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 }
 
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
-    // R damage reduction countdown
     const r_ticks = readU16(h, 5);
     if (r_ticks > 0) {
         writeU16(h, 5, r_ticks - 1);
@@ -422,7 +409,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
 
     const my_pos = c.posOf(g, e);
 
-    // Passive: gain stack when nearby minion or jungle monster dies this tick
     var dq = g.w.query(&.{ .unit, .pos, .health });
     while (dq.next()) |r| {
         const u = r.get(.unit);
@@ -433,7 +419,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // W arrival resolution
     if ((h.kit.dyn.u[4] & 0x10) != 0) {
         const dashing = if (g.w.get(e, .mover)) |m| m.dash_t > 0 else false;
         if (!dashing) {
@@ -467,7 +452,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // E Trample periodic pulse
     if (h.kit.dyn.u[2] > 0) {
         if (h.kit.dyn.u[3] > 0) h.kit.dyn.u[3] -= 1;
         if (h.kit.dyn.u[3] == 0) {
@@ -514,8 +498,6 @@ pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
     return false;
 }
 
-// ===================================================================== tests
-
 test "alistar Q pulverize damages, knocks up, stuns, and grants passive stack" {
     const g = try c.testDuel(.alistar);
     defer g.destroy();
@@ -530,7 +512,7 @@ test "alistar Q pulverize damages, knocks up, stuns, and grants passive stack" {
 
     const foe_hp_before = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, p) } });
-    c.runSim(g, 0.45); // past 0.25s windup + 0.15s recover
+    c.runSim(g, 0.45);
 
     const foe_hp_after = g.w.get(foe, .health).?.hp;
     const fb = g.w.get(foe, .buffs).?;
@@ -557,7 +539,6 @@ test "alistar passive heals self and nearby ally at 7 stacks" {
     const my_before = my_hp.hp;
     const ally_before = ally_hp.hp;
 
-    // Spawn a static enemy creep dummy within 1000 and kill it
     const creep_p = Vec2{ .x = 6550, .y = 7000 };
     const creep = g.w.spawnWith(.{
         .pos = comp.Position{ .p = creep_p, .prev = creep_p },
@@ -595,7 +576,6 @@ test "alistar W dashes, knocks back, and stuns; W+Q cancels knockback" {
     try std.testing.expect(c.posOf(g, foe).x > 6650);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
 
-    // Reset and verify W+Q mid-dash combo cancels knockback
     ph.cd = @splat(0);
     ph.mp = g.w.get(p, .stats).?.mp;
     g.teleport(p, .{ .x = 6000, .y = 7000 });
@@ -629,7 +609,7 @@ test "alistar E trample ghosts, stacks 5 hits, and empowers next hero basic atta
         if (f.kind == .ground_zone and f.owner.eql(p) and f.slot == 2) has_e_zone = true;
     }
     try std.testing.expect(has_e_zone);
-    c.runSim(g, 2.15); // 5 pulses (0.0, 0.5, 1.0, 1.5, 2.0)
+    c.runSim(g, 2.15);
 
     try std.testing.expect(empoweredAttack(g, p, ph));
     var has_e_tether = false;

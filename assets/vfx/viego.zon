@@ -83,6 +83,7 @@
     .skills = .{
         // Q: Blade of the Ruined King — upright glowing greatsword windup -> razor-narrow emerald line thrust
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .spire, .pt = .grip, .fwd = 0.28, .up = 0.10, .r = 0.24, .h = 2.5, .tilt = 0.0, .dur = 0.34, .tex = "mist_blade", .erode = 0.0, .ink = false, .toon = false, .col = .a, .col2 = .c, .k = 1.45, .a = 0.92, .ramp = .mark },
                 .{ .what = .flash, .pt = .grip, .up = 0.45, .r = 0.42, .dur = 0.24, .col = .a, .k = 1.15, .a = 0.78 },
@@ -105,6 +106,7 @@
         },
         // W: Spectral Maw — mobile charge (3 orbiting orbs) -> forward shadow lunge + glowing emerald maw blast
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.45, .dur = 0.18, .col = .a, .k = 1.14, .a = 0.78 },
                 .{ .what = .emit, .pt = .ground, .pk = .smoke, .count = 6, .jitter = 0.4, .speed = .{ 0.8, 1.8 }, .s0 = 0.30, .s1 = 0.52, .add = 0, .tex = "black_mist", .col = .d, .col2 = .a, .k = 0.92, .a = 0.72, .ramp = .smoke },
@@ -119,16 +121,16 @@
             },
             .proj = .{ .tex = "spectral_maw", .mask = "mist_mask", .shell_kind = .flat_quad, .r = 0.85, .h = 0.78, .spin = 0.0, .ink = false, .toon = false, .distort = true, .dark_core = false, .col = .a, .col2 = .c, .k = 1.36, .a = 0.94, .trail_w = 0.54, .trail_l = 2.2, .emit_pk = .smoke, .emit_tex = "black_mist" },
             .on_hit = .{
-                .{ .what = .flash, .pt = .chest, .r = 0.58, .dur = 0.14, .col = .c, .k = 1.24, .a = 0.82 },
+                .{ .what = .flash, .pt = .chest, .r = 0.58, .dur = 0.14, .col = .c, .k = 1.24, .a = 0.82, .shake = 0.24 },
                 .{ .what = .sprite, .pt = .chest, .r = 1.05, .dur = 0.24, .tex = "spectral_maw", .col = .a, .col2 = .c, .k = 1.28, .a = 0.92, .toon = false },
                 .{ .what = .sprite, .pt = .chest, .r = 0.92, .dur = 0.20, .tex = "ruin_hit", .col = .c, .col2 = .a, .k = 1.28, .a = 0.88, .toon = false },
-                .{ .what = .shock, .r = 2.0, .dur = 0.28, .col = .a, .k = 1.18, .a = 0.84, .shake = 0.24 },
                 .{ .what = .emit, .at = 0.01, .pt = .chest, .pk = .spark, .radial = true, .count = 10, .jitter = 0.22, .speed = .{ 3.0, 6.2 }, .stretch = 0.06, .s0 = 0.12, .s1 = 0.03, .tex = "soul_wisps", .col = .c, .col2 = .a, .k = 1.24, .a = 0.88 },
                 .{ .what = .emit, .pk = .smoke, .radial = true, .count = 12, .speed = .{ 2.0, 4.6 }, .s0 = 0.30, .s1 = 0.52, .add = 0, .tex = "black_mist", .col = .d, .col2 = .a, .k = 0.94, .a = 0.78, .ramp = .smoke },
             },
         },
         // E: Harrowed Path — hurled mist spectre -> bidirectional wall-contour Black Mist
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .off_grip, .r = 0.42, .dur = 0.14, .col = .a, .k = 1.14, .a = 0.78 },
             },
@@ -146,6 +148,7 @@
         },
         // R: Heartbreaker — high-arc leap -> dark crater & wide crescent slam (variant 0) + diagonal piercing emerald beam on primary target (variant 1)
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .up = 0.35, .r = 0.45, .dur = 0.14, .col = .a, .k = 1.16, .a = 0.80 },
             },

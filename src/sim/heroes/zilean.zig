@@ -1,4 +1,3 @@
-//! Zilean (时光守护者) — mage/support with out-of-combat MS, Time Bomb (double-bomb stun), Rewind CDR, Time Warp haste, and Chronoshift revive.
 const std = @import("std");
 const c = @import("common.zig");
 const style = @import("../../style.zig");
@@ -47,7 +46,7 @@ pub const def: c.data.HeroDef = .{
         .as_pct = 0.0213,
     },
     .projectile_speed = 1500,
-    .visual_base = .glint,
+    .visual_base = .fiora,
     .skill_order = .{ 0, 1, 2 },
     .build = &.{ .ionian_boots, .liandrys, .zhonyas, .rylais, .rabadons, .void_staff },
     .abilities = .{
@@ -492,22 +491,18 @@ test "zilean passive out-of-combat MS and Q double-bomb stun + W cooldown reduct
     foe_hp.hp = g.w.get(foe, .stats).?.hp;
     foe_hp.max = foe_hp.hp;
 
-    // Passive: out of combat grants +30 MS at level 18
     const ms_ooc = g.w.get(g.player, .stats).?.ms;
     try std.testing.expect(ms_ooc >= 364.0);
 
-    // Basic attack puts Zilean in combat and drops passive MS
     g.command(g.player, .{ .attack = foe });
     c.runSim(g, 0.8);
     g.command(g.player, .stop);
     const ms_combat = g.w.get(g.player, .stats).?.ms;
     try std.testing.expect(ms_combat < ms_ooc - 25.0);
 
-    // Waiting 5+ seconds out of combat restores passive MS
     c.runSim(g, 5.2);
     try std.testing.expect(g.w.get(g.player, .stats).?.ms > ms_combat + 25.0);
 
-    // Q emits telegraph_ring during lob flight -> W reduces Q cooldown by 10s -> bomb detonates after 3.0s fuse
     const hp_before = foe_hp.hp;
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = .{ .x = 6700, .y = 7000 } } });
     c.runSim(g, 0.5);
@@ -539,13 +534,11 @@ test "zilean E speed boost/slow and R chronoshift resurrection" {
     c.runSim(g, 0.05);
     h.mp = g.w.get(g.player, .stats).?.mp;
 
-    // E grants +70% MS on self at rank 5
     const ms_before = g.w.get(g.player, .stats).?.ms;
     g.command(g.player, .{ .cast = .{ .slot = 2, .at = .{ .x = 6400, .y = 7000 } } });
     c.runSim(g, 0.3);
     try std.testing.expect(g.w.get(g.player, .stats).?.ms > ms_before * 1.5);
 
-    // W reduces E CD by 10s; wait remaining CD then E slows enemy when cast on enemy
     const e_cd_before_w = h.cd[2];
     g.command(g.player, .{ .cast = .{ .slot = 1, .at = .{ .x = 6400, .y = 7000 } } });
     c.runSim(g, 0.15);
@@ -555,7 +548,6 @@ test "zilean E speed boost/slow and R chronoshift resurrection" {
     c.runSim(g, 0.25);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
 
-    // R protects Zilean; lethal damage triggers 2s stasis and revives at 70% max HP
     g.command(g.player, .{ .cast = .{ .slot = 3, .at = .{ .x = 6400, .y = 7000 } } });
     c.runSim(g, 0.35);
     g.hit(.{ .src = foe, .dst = g.player, .amount = 9999, .dtype = .true_damage });
@@ -587,7 +579,6 @@ test "zilean Q double-bomb splash hits static creep dummies and stuns" {
     c.runSim(g, 0.05);
     h.mp = g.w.get(g.player, .stats).?.mp;
 
-    // Q1 lands on dummy after 0.40s lob flight, then W resets Q CD, Q2 lands and triggers double-bomb stun
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = .{ .x = 6650, .y = 7000 } } });
     c.runSim(g, 0.72);
     g.command(g.player, .{ .cast = .{ .slot = 1, .at = .{ .x = 6400, .y = 7000 } } });

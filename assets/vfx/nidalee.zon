@@ -59,18 +59,19 @@
         // Cougar Q (Takedown) primed fiery golden-orange claws/jaws glow (d.u[0] == 1)
         .{ .dyn_u_idx = 0, .dyn_u_val = 1, .pt = .ground, .up = 0.55, .fwd = 0.40, .r = 0.38, .tex = "spear_hit", .col = .b, .col2 = .a, .pal = .emerald, .pal2 = .flame, .k = 1.25, .a = 0.86, .spin = 4.5, .toon = true, .body_glow = 0.65, .emit_pk = .spark, .emit_rate = 14, .emit_size = 0.11, .emit_speed = 1.5, .emit_up = 0.35 },
         // Cougar W (Pounce) mid-air leaf & golden dust wake (when_dashing, d.u[3] == 1)
-        .{ .when_dashing = true, .dyn_u_idx = 3, .dyn_u_val = 1, .pt = .ground, .up = 0.50, .r = 0.35, .tex = "leaf_splinter", .col = .a, .col2 = .b, .pal = .amber, .pal2 = .emerald, .k = 1.15, .a = 0.78, .emit_pk = .sliver, .emit_rate = 18, .emit_size = 0.12, .emit_speed = 1.6, .emit_up = 0.25 },
+        .{ .when_dashing = true, .dyn_u_idx = 3, .dyn_u_val = 1, .follow_dash_arc = true, .pt = .ground, .up = 0.50, .r = 0.35, .tex = "leaf_splinter", .col = .a, .col2 = .b, .pal = .amber, .pal2 = .emerald, .k = 1.15, .a = 0.78, .emit_pk = .sliver, .emit_rate = 18, .emit_size = 0.12, .emit_speed = 1.6, .emit_up = 0.25 },
         // Prowl MS buff emerald-gold leaf trail
         .{ .when_buff = .ms, .pt = .ground, .up = 0.18, .r = 0.48, .tex = "leaf_splinter", .col = .a, .col2 = .b, .pal = .amber, .pal2 = .emerald, .k = 1.08, .a = 0.62, .emit_pk = .spark, .emit_rate = 8, .emit_size = 0.10, .emit_speed = 1.2, .emit_up = 0.5 },
         // Hunted Mark floating golden chevron crest above enemy's head (mark_val = 11.0)
-        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 11.0, .pt = .head, .up = 1.22, .r = 0.72, .tex = "hunt_crest", .col = .d, .pal = .ink, .k = 1.0, .a = 0.90, .add = 0.0, .fixed_rot = 0.0, .toon = false },
-        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 11.0, .pt = .head, .up = 1.22, .r = 0.65, .tex = "hunt_crest", .col = .b, .col2 = .c, .pal = .emerald, .pal2 = .moon, .k = 1.35, .a = 0.98, .fixed_rot = 0.0, .toon = true },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 11.0, .pt = .head, .up = 1.22, .r = 0.72, .tex = "hunt_crest", .col = .d, .pal = .ink, .k = 1.0, .a = 0.56, .add = 0.0, .fixed_rot = 0.0, .toon = false },
+        .{ .on_marked_enemies = true, .when_buff = .stats, .mark_val = 11.0, .pt = .head, .up = 1.22, .r = 0.65, .tex = "hunt_crest", .col = .b, .col2 = .c, .pal = .emerald, .pal2 = .moon, .k = 0.92, .a = 0.90, .add = 0.80, .flicker = 0.22, .fixed_rot = 0.0, .toon = true },
         // Human E (Primal Surge) fiery amber-gold AS surge aura on healed ally/self (mark_val = 12.0)
         .{ .on_buffed_allies = true, .when_buff = .stats, .mark_val = 12.0, .pt = .grip, .r = 0.52, .tex = "spear_hit", .col = .b, .col2 = .a, .pal = .ember, .pal2 = .emerald, .k = 1.25, .a = 0.88, .spin = 3.2, .toon = true, .emit_pk = .spark, .emit_rate = 12, .emit_size = 0.12, .emit_speed = 1.3, .emit_up = 0.4 },
     },
     .skills = .{
         // Q: Javelin Toss (v0: 3D spear + emerald-gold trail + chest burst) / Takedown (v1: fiery crimson-gold bite burst)
         .{
+            .shape = .line, .alt_shape = .single,
             .cast = .{
                 .{ .when_variant = 0, .what = .sprite, .pt = .grip, .r = 0.32, .dur = 0.20, .tex = "spear_hit", .col = .b, .col2 = .a, .pal = .emerald, .pal2 = .ember, .k = 1.18, .a = 0.72, .toon = true },
                 .{ .when_variant = 0, .what = .halo, .pt = .grip, .r = 0.38, .dur = 0.20, .col = .b, .pal = .emerald, .k = 1.15, .a = 0.72 },
@@ -93,6 +94,7 @@
         },
         // W: Bushwhack (v0: compact indigo/gold jaw trap -> crisp ember snap) / Pounce (v1: parabolic leap -> golden dust landing)
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .when_variant = 0, .what = .flash, .pt = .grip, .r = 0.32, .dur = 0.14, .col = .b, .pal = .emerald, .k = 1.10 },
                 .{ .when_variant = 1, .what = .emit, .pk = .smoke, .pt = .ground, .radial = true, .count = 4, .ring_r = 0.28, .speed = .{ 0.8, 1.8 }, .s0 = 0.18, .s1 = 0.34, .add = 0, .tex = "pounce_dust", .col = .d, .pal = .sand, .k = 0.85, .a = 0.48, .ramp = .smoke },
@@ -117,6 +119,7 @@
         },
         // E: Primal Surge (v0: vibrant emerald healing burst & swirl at target) / Swipe (v1: crisp golden-amber 4-claw cone)
         .{
+            .shape = .self, .alt_shape = .cone,
             .cast = .{
                 .{ .when_variant = 0, .what = .halo, .pt = .grip, .r = 0.48, .dur = 0.20, .col = .a, .pal = .amber, .k = 1.15 },
                 .{ .when_variant = 1, .what = .flash, .pt = .ground, .up = 0.60, .fwd = 0.35, .r = 0.32, .dur = 0.08, .col = .b, .pal = .ember, .k = 1.12 },
@@ -139,6 +142,7 @@
         },
         // R: Aspect of the Cougar — compact golden-amber (v1: ->Cougar) / emerald-gold (v0: ->Human) flash & leaf burst
         .{
+            .shape = .self,
             .cast = .{},
             .release = .{},
             .area = .{

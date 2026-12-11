@@ -1,12 +1,3 @@
-//! Single-Source-of-Truth Osteological Attachment Anchors & Bone Cortex BVH Snapper (`bone_anchors.zig`).
-//!
-//! Eliminates all 10–25mm drift between L1 detailed sculpted bones and L2 muscles:
-//!   1. `OsteoAnchors`: Exact posed world-space bony landmarks & attachment curves exported directly
-//!      from the 5 L1 osteology modules (`bone_skull`, `bone_thorax`, `bone_pelvis`, `bone_arm`, `bone_leg`).
-//!   2. `BoneCortexSnapper`: Wraps `skin_bvh.PartBarrierBvh` built on `bones_mesh` (~10ms) to:
-//!      - `snapToCortex`: Locks every muscle origin/insertion point/curve within 0.1–0.4mm of true bone cortex.
-//!      - `wrapCurveOverBone`: Prevents mid-belly bowstringing through convex ribcage, scapula, humerus, ilium, or femur.
-//!      - `measureGapMm`: Sub-millimeter cortical gap audit across arbitrary skeleton deformations.
 const std = @import("std");
 const math = @import("ui_kit").math;
 const spec = @import("../core/spec.zig");
@@ -20,7 +11,6 @@ pub const AnatPart = spec.AnatPart;
 pub const QuadMesh = qm.QuadMesh;
 pub const LandmarkAtlas = ansur.LandmarkAtlas;
 
-/// Canonical side index: 0 = Left (+X), 1 = Right (-X).
 pub inline fn sideIdx(side: f32) usize {
     return if (side >= 0.0) 0 else 1;
 }
@@ -61,43 +51,32 @@ pub inline fn footMask(side: f32) u16 {
     return spec.partBit(footPart(side));
 }
 
-/// Complete posed world-space osteological origin/insertion anchor atlas populated directly by L1 `bone_*.zig`.
-/// Bilateral arrays are indexed by `sideIdx(side)` (`0 = Left (+X), 1 = Right (-X)`).
 pub const OsteoAnchors = struct {
-    // -------------------------------------------------------------------------
-    // 1. HEAD & NECK (populated by `bone_skull.zig` & cervical `bone_thorax.zig`)
-    // -------------------------------------------------------------------------
     mastoid: [2]Vec3,
     inion: Vec3,
-    superior_nuchal_line: [2][5]Vec3, // 0 = near inion -> 4 = near mastoid base
-    zygomatic_arch: [2][4]Vec3, // 0 = malar root -> 3 = over EAM
-    temporal_line: [2][5]Vec3, // 0 = anterior frontal -> 4 = posterior supramastoid crest
+    superior_nuchal_line: [2][5]Vec3,
+    zygomatic_arch: [2][4]Vec3,
+    temporal_line: [2][5]Vec3,
     coronoid_mandible: [2]Vec3,
     gonial_angle: [2]Vec3,
     mandible_body_lat: [2]Vec3,
     chin_menton: Vec3,
-    hyoid: Vec3, // anterior C3-C4 infrahyoid anchor
+    hyoid: Vec3,
 
-    // -------------------------------------------------------------------------
-    // 2. THORAX & SPINE (populated by `bone_thorax.zig`)
-    // -------------------------------------------------------------------------
-    spinous: [24]Vec3, // 0..6 = C1..C7, 7..18 = T1..T12, 19..23 = L1..L5
-    vert_body: [24]Vec3, // vertebral body centers
-    transverse: [2][24]Vec3, // bilateral transverse process tips C1..L5
-    sacrum_crest: [4]Vec3, // median sacral crest S1..S4
-    sacrum_lat: [2][4]Vec3, // lateral sacral margins
-    sternum_line: [6]Vec3, // 0 = jugular notch -> 2 = Angle of Louis -> 5 = xiphoid tip
-    sternum_edge: [2][6]Vec3, // bilateral anterior sternal margin for pectoralis major
-    costal_arch: [2][5]Vec3, // 5th..9th costal arch anterior-inferior border
-    rib_lat: [2][8]Vec3, // lateral flanks of ribs 2..9 (serratus & external oblique!)
-    rib_ant_mid: [2][6]Vec3, // anterior costal cartilages of ribs 1..6 (pectoralis sternocostal!)
-    rib_post_angle: [2][12]Vec3, // posterior costal angles ribs 1..12 (erector spinae / latissimus)
-    rib_10_12_tip: [2][3]Vec3, // ribs 10, 11, 12 lateral/free lower tips
+    spinous: [24]Vec3,
+    vert_body: [24]Vec3,
+    transverse: [2][24]Vec3,
+    sacrum_crest: [4]Vec3,
+    sacrum_lat: [2][4]Vec3,
+    sternum_line: [6]Vec3,
+    sternum_edge: [2][6]Vec3,
+    costal_arch: [2][5]Vec3,
+    rib_lat: [2][8]Vec3,
+    rib_ant_mid: [2][6]Vec3,
+    rib_post_angle: [2][12]Vec3,
+    rib_10_12_tip: [2][3]Vec3,
 
-    // -------------------------------------------------------------------------
-    // 3. PELVIS (populated by `bone_pelvis.zig`)
-    // -------------------------------------------------------------------------
-    iliac_crest: [2][9]Vec3, // 0 = ASIS -> 2 = tubercle -> 4 = apex -> 8 = PSIS
+    iliac_crest: [2][9]Vec3,
     asis: [2]Vec3,
     psis: [2]Vec3,
     aiis: [2]Vec3,
@@ -105,16 +84,13 @@ pub const OsteoAnchors = struct {
     pubic_crest: [2]Vec3,
     pubic_symphysis: Vec3,
     pubic_ramus_inf: [2]Vec3,
-    gluteal_ilium_arc: [2][5]Vec3, // outer gluteal wing arc (0 = ant -> 4 = post)
+    gluteal_ilium_arc: [2][5]Vec3,
     acetabulum_sup: [2]Vec3,
 
-    // -------------------------------------------------------------------------
-    // 4. UPPER LIMB & SHOULDER GIRDLE (populated by `bone_arm.zig`)
-    // -------------------------------------------------------------------------
-    clavicle_curve: [2][7]Vec3, // 0 = sternal end -> 6 = AC joint
-    scapula_spine: [2][5]Vec3, // 0 = medial root -> 3 = acromial angle -> 4 = acromion tip
-    scapula_medial: [2][5]Vec3, // 0 = superior angle -> 1 = spine root -> 4 = inferior angle
-    scapula_lateral: [2][4]Vec3, // 0 = infraglenoid -> 3 = inferior angle
+    clavicle_curve: [2][7]Vec3,
+    scapula_spine: [2][5]Vec3,
+    scapula_medial: [2][5]Vec3,
+    scapula_lateral: [2][4]Vec3,
     scapula_inf: [2]Vec3,
     acromion: [2]Vec3,
     coracoid: [2]Vec3,
@@ -125,15 +101,15 @@ pub const OsteoAnchors = struct {
     hum_lesser_tub: [2]Vec3,
     bicipital_groove: [2]Vec3,
     deltoid_tub: [2]Vec3,
-    hum_shaft: [2][5]Vec3, // 0 = surgical neck -> 4 = distal supracondylar
-    hum_lat_supra: [2]Vec3, // lateral supracondylar ridge (brachioradialis / ECRL)
+    hum_shaft: [2][5]Vec3,
+    hum_lat_supra: [2]Vec3,
     hum_med_epi: [2]Vec3,
     hum_lat_epi: [2]Vec3,
     olecranon: [2]Vec3,
     ulna_coronoid: [2]Vec3,
     radial_tub: [2]Vec3,
-    ulna_shaft: [2][5]Vec3, // 0 = proximal posterior crest -> 4 = distal ulnar head
-    radius_shaft: [2][5]Vec3, // 0 = radial neck -> 4 = distal radius
+    ulna_shaft: [2][5]Vec3,
+    radius_shaft: [2][5]Vec3,
     radial_styloid: [2]Vec3,
     ulnar_styloid: [2]Vec3,
     carpal_volar: [2]Vec3,
@@ -143,20 +119,17 @@ pub const OsteoAnchors = struct {
     thumb_mcp: [2]Vec3,
     pinky_mc_base: [2]Vec3,
     pinky_mcp: [2]Vec3,
-    mc_dorsal_mid: [2][4]Vec3, // digits 2..5 mid-metacarpal dorsal
-    mc_volar_mid: [2][4]Vec3, // digits 2..5 mid-metacarpal palmar
+    mc_dorsal_mid: [2][4]Vec3,
+    mc_volar_mid: [2][4]Vec3,
 
-    // -------------------------------------------------------------------------
-    // 5. LOWER LIMB & FOOT (populated by `bone_leg.zig`)
-    // -------------------------------------------------------------------------
     fem_head: [2]Vec3,
     greater_troch: [2]Vec3,
     lesser_troch: [2]Vec3,
     gluteal_tub: [2]Vec3,
-    linea_aspera: [2][6]Vec3, // 0 = proximal below gluteal tub -> 5 = distal split
-    fem_shaft: [2][6]Vec3, // 0 = subtrochanteric -> 5 = supracondylar anterior bow
-    fem_med_condyle: [2]Vec3, // posterior-superior medial femoral condyle (gastroc med)
-    fem_lat_condyle: [2]Vec3, // posterior-superior lateral femoral condyle (gastroc lat)
+    linea_aspera: [2][6]Vec3,
+    fem_shaft: [2][6]Vec3,
+    fem_med_condyle: [2]Vec3,
+    fem_lat_condyle: [2]Vec3,
     fem_med_epi: [2]Vec3,
     fem_lat_epi: [2]Vec3,
     patella_center: [2]Vec3,
@@ -165,39 +138,37 @@ pub const OsteoAnchors = struct {
     patella_med: [2]Vec3,
     patella_lat: [2]Vec3,
     tibial_tub: [2]Vec3,
-    gerdy_tub: [2]Vec3, // anterolateral tibial condyle: exact IT Band insertion!
-    pes_anserinus: [2]Vec3, // anteromedial proximal tibia: sartorius + gracilis + semitendinosus!
-    tibial_med_condyle_post: [2]Vec3, // posteromedial tibia: semimembranosus!
-    soleal_line: [2][3]Vec3, // oblique posterior tibia line
+    gerdy_tub: [2]Vec3,
+    pes_anserinus: [2]Vec3,
+    tibial_med_condyle_post: [2]Vec3,
+    soleal_line: [2][3]Vec3,
     fibular_head: [2]Vec3,
     fibula_shaft: [2][5]Vec3,
     tibia_crest: [2][5]Vec3,
     tibia_lat_face: [2][5]Vec3,
     med_malleolus: [2]Vec3,
     lat_malleolus: [2]Vec3,
-    malleolar_sulcus_med: [2]Vec3, // posteromedial tibial malleolar groove (TP & FDL pulley!)
-    sustentaculum_inf: [2]Vec3, // groove beneath sustentaculum tali (FHL tendon pulley!)
-    retromalleolar_lat: [2]Vec3, // posterior lateral malleolus groove (fibularis longus & brevis!)
+    malleolar_sulcus_med: [2]Vec3,
+    sustentaculum_inf: [2]Vec3,
+    retromalleolar_lat: [2]Vec3,
     ankle_ant: [2]Vec3,
-    sinus_tarsi: [2]Vec3, // anterolateral calcaneal sinus tarsi (inf extensor retinaculum & EDB/EHB origin!)
-    calcaneal_tub: [2]Vec3, // posterior calcaneal tuberosity (Achilles tendon!)
-    calcaneal_med_proc: [2]Vec3, // medial plantar calcaneal process (abductor hallucis, flexor retinaculum, plantar aponeurosis!)
-    calcaneal_lat_proc: [2]Vec3, // lateral plantar calcaneal process (abductor digiti minimi!)
-    navicular_arch: [2]Vec3, // medial navicular tuberosity (tibialis posterior & spring ligament!)
-    cuneiform1_med: [2]Vec3, // medial cuneiform inferomedial facet (tibialis anterior insertion!)
-    mt1_base_plantar: [2]Vec3, // 1st metatarsal plantar-lateral base (fibularis longus insertion!)
-    metatarsal5_base: [2]Vec3, // 5th metatarsal styloid tuberosity (fibularis brevis!)
+    sinus_tarsi: [2]Vec3,
+    calcaneal_tub: [2]Vec3,
+    calcaneal_med_proc: [2]Vec3,
+    calcaneal_lat_proc: [2]Vec3,
+    navicular_arch: [2]Vec3,
+    cuneiform1_med: [2]Vec3,
+    mt1_base_plantar: [2]Vec3,
+    metatarsal5_base: [2]Vec3,
     dorsal_foot_mid: [2]Vec3,
-    mt_base_dorsal: [2][5]Vec3, // MT1..MT5 proximal dorsal bases
-    mt_head_dorsal: [2][5]Vec3, // MT1..MT5 distal dorsal heads
-    mt_head_plantar: [2][5]Vec3, // MT1..MT5 plantar heads / sesamoids
-    toe_distal_dorsal: [2][5]Vec3, // Toes 1..5 distal phalanx dorsal bases (EHL + 4 EDL slips!)
-    toe_prox_med_hallux: [2]Vec3, // Hallux proximal phalanx medial base (abductor hallucis!)
-    toe_prox_lat_minimi: [2]Vec3, // 5th toe proximal phalanx lateral base (abductor digiti minimi!)
-    hallux_distal_plantar: [2]Vec3, // Hallux distal phalanx plantar base (flexor hallucis longus!)
+    mt_base_dorsal: [2][5]Vec3,
+    mt_head_dorsal: [2][5]Vec3,
+    mt_head_plantar: [2][5]Vec3,
+    toe_distal_dorsal: [2][5]Vec3,
+    toe_prox_med_hallux: [2]Vec3,
+    toe_prox_lat_minimi: [2]Vec3,
+    hallux_distal_plantar: [2]Vec3,
 
-    /// Initializes every field with sane ANSUR II fallbacks so partial single-region builds never touch uninitialized memory.
-    /// Every L1 `bone_*.build` then overwrites its region with exact sculpted cortical coordinates!
     pub fn initFallback(atlas: *const LandmarkAtlas) OsteoAnchors {
         var a: OsteoAnchors = std.mem.zeroes(OsteoAnchors);
         const sp = atlas.sp;
@@ -388,10 +359,8 @@ pub const OsteoAnchors = struct {
     }
 };
 
-/// Fast Bone-Only Cortical Surface Snapper & Curve Wrapper built directly over L1 `bones_mesh` (~10ms).
 pub const BoneCortexSnapper = struct {
     bvh: bvh_mod.PartBarrierBvh,
-    /// Optional ReleaseFast Host BVH bridge (non-null ONLY inside Debug micro-DLL part plugins!).
     host_api: ?*const bvh_host.HostBvhApi = null,
     host_ctx: ?*anyopaque = null,
 
@@ -416,8 +385,6 @@ pub const BoneCortexSnapper = struct {
         self.bvh.deinit();
     }
 
-    /// Snaps any anatomical origin or insertion point onto the true cortical bone surface
-    /// offset outward along the surface pseudo-normal by `outward_mm` (typically 0.15–0.35 mm).
     pub fn snapToCortex(self: *const BoneCortexSnapper, p: Vec3, part_mask: u16, outward_mm: f32, hint_dir: ?Vec3) Vec3 {
         if (self.host_api) |api| {
             const hv = if (hint_dir) |h| bvh_host.AbiVec3.from(h) else bvh_host.AbiVec3{};
@@ -428,7 +395,6 @@ pub const BoneCortexSnapper = struct {
         return hit.closest.add(hit.normal.mul(outward_mm * 0.001));
     }
 
-    /// Pushes a point outside the bone cortex by at least `clearance_mm` if it penetrates or hugs too closely.
     pub fn pushOutsideBone(self: *const BoneCortexSnapper, p: Vec3, part_mask: u16, clearance_mm: f32, hint_dir: ?Vec3) Vec3 {
         if (self.host_api) |api| {
             const hv = if (hint_dir) |h| bvh_host.AbiVec3.from(h) else bvh_host.AbiVec3{};
@@ -443,8 +409,6 @@ pub const BoneCortexSnapper = struct {
         return p;
     }
 
-    /// Wraps an interior muscle trajectory cleanly over convex bony anatomy (ribs, scapula, humeral head, femur, ilium)
-    /// while keeping the origin `pts[0]` and insertion `pts[len-1]` strictly locked to their cortical anchors!
     pub fn wrapCurveOverBone(
         self: *const BoneCortexSnapper,
         pts: []Vec3,
@@ -469,14 +433,12 @@ pub const BoneCortexSnapper = struct {
 
         var iter: usize = 0;
         while (iter < iters) : (iter += 1) {
-            // 1. Outward cortical push on interior stations
             for (1..n - 1) |i| {
                 const hit = self.bvh.queryBoneNearest(part_mask, pts[i], hint_dir, 0.050);
                 if (hit.found and hit.signed_dist < clr) {
                     pts[i] = hit.closest.add(hit.normal.mul(clr));
                 }
             }
-            // 2. Mild tangential Laplacian fairing on all but the final iteration
             if (iter + 1 < iters) {
                 var prev = pts[0];
                 for (1..n - 1) |i| {
@@ -489,7 +451,6 @@ pub const BoneCortexSnapper = struct {
         }
     }
 
-    /// Measures exact Euclidean distance in millimeters from `p` to the nearest cortical bone triangle in `part_mask`.
     pub fn measureGapMm(self: *const BoneCortexSnapper, p: Vec3, part_mask: u16) f32 {
         if (self.host_api) |api| {
             return api.bone_measure_gap_mm(self.host_ctx, bvh_host.AbiVec3.from(p), part_mask);
@@ -505,15 +466,11 @@ pub const SurfaceSnapResult = struct {
     surface_pos: Vec3 = .{},
     lifted_pos: Vec3 = .{},
     normal: Vec3 = Vec3.init(0, 0, 1),
-    /// 0 = bone cortex, 1 = L2 muscle fascia
     kind: u8 = 1,
     shift_mm: f32 = 0.0,
     gap_mm: f32 = 0.0,
 };
 
-/// Combined L1 Bone + L2 Sculpted Muscle Outer-Surface Snapper:
-/// Ensures L3 subcutaneous adipose pads dynamically seat onto the NEW sculpted muscle & bone fascia
-/// whenever skeletal or muscular parameters are edited (zero sinking inside muscles, zero floating!).
 pub const TissueSurfaceSnapper = struct {
     bvh: bvh_mod.PartBarrierBvh,
     host_api: ?*const bvh_host.HostBvhApi = null,
@@ -538,8 +495,6 @@ pub const TissueSurfaceSnapper = struct {
         self.bvh.deinit();
     }
 
-    /// Projects candidate fat-pad station `p` onto the outermost L2 muscle / L1 bone fascia surface facing `outward_hint`,
-    /// then lifts it cleanly along the surface normal by `lift_mm` millimeters.
     pub fn snapToOuterSurface(
         self: *const TissueSurfaceSnapper,
         p: Vec3,
@@ -562,7 +517,6 @@ pub const TissueSurfaceSnapper = struct {
         const hl2 = outward_hint.dot(outward_hint);
         const out_dir = if (hl2 > 1e-10) outward_hint.mul(1.0 / @sqrt(hl2)) else Vec3.init(0, 0, 1);
 
-        // 1. Check if `p` sits inside a hypertrophied muscle or expanded bone using exact per-shell outward ray parity!
         const probe_origin = p.sub(out_dir.mul(0.020));
         const ray = self.bvh.queryOutwardRay(part_mask, probe_origin, out_dir, 0.130);
         const lift = lift_mm * 0.001;
@@ -588,7 +542,6 @@ pub const TissueSurfaceSnapper = struct {
             };
         }
 
-        // 2. Otherwise lock onto the nearest outer muscle/bone surface triangle facing `out_dir`!
         const hit = self.bvh.querySurfaceNearest(part_mask, p, out_dir, 0.120);
         if (!hit.found) {
             const lifted = p.add(out_dir.mul(lift));
@@ -634,7 +587,6 @@ pub const TendonMetrics = struct {
     wrist_flexor_w_mm: f32 = 0.0,
 };
 
-/// Automated attachment-accuracy & tendon-invariance telemetry accumulated during L2 muscle generation.
 pub const AttachmentAudit = struct {
     sample_count: usize = 0,
     sum_gap_mm: f64 = 0.0,

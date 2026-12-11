@@ -1,4 +1,3 @@
-//! Map stage 0: the plan in flat values, no engine. `zig build plan` -> zig-out/look/plan.png, plus area shares.
 const std = @import("std");
 const map = @import("sim/map.zig");
 const png = @import("gfx/png.zig");

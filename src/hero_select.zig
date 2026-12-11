@@ -1,4 +1,3 @@
-//! Hero browser state, role filtering, UTF-8 search, quick strip, and 160-hero modal grid.
 const std = @import("std");
 const game = @import("sim/game.zig");
 const view = @import("view_state.zig");
@@ -13,6 +12,7 @@ const Rect = ui.Rect;
 
 pub const Role = enum(u8) {
     all,
+    original,
     fighter,
     mage,
     assassin,
@@ -23,6 +23,7 @@ pub const Role = enum(u8) {
     pub fn label(r: Role) []const u8 {
         return switch (r) {
             .all => "全部",
+            .original => "原创",
             .fighter => "战士",
             .mage => "法师",
             .assassin => "刺客",
@@ -59,9 +60,10 @@ fn anyMatch(hay: []const u8, comptime needles: []const []const u8) bool {
 
 pub fn matchesRole(kind: data.HeroKind, role: Role) bool {
     if (role == .all) return true;
+    if (role == .original) return kind == .warden or kind == .ash;
     const rs = data.hero(kind).role;
     return switch (role) {
-        .all => true,
+        .all, .original => unreachable,
         .fighter => anyMatch(rs, &.{ "战士", "斗士", "Fighter", "Skirmisher", "Bruiser", "Juggernaut", "近战" }),
         .mage => anyMatch(rs, &.{ "法师", "法刺", "炮台", "Mage", "巫", "术士" }),
         .assassin => anyMatch(rs, &.{ "刺客", "法刺", "Assassin", "潜" }),
@@ -71,10 +73,23 @@ pub fn matchesRole(kind: data.HeroKind, role: Role) bool {
     };
 }
 
+fn searchAlias(kind: data.HeroKind) []const u8 {
+    return switch (kind) {
+        .aatrox => "剑魔",
+        .fiora => "剑姬",
+        .irelia => "刀妹",
+        .darius => "诺手",
+        .mordekaiser => "铁男",
+        .volibear => "狗熊",
+        else => "",
+    };
+}
+
 pub fn matchesQuery(kind: data.HeroKind, query: []const u8) bool {
     if (query.len == 0) return true;
     const d = data.hero(kind);
     return containsFold(@tagName(kind), query) or
+        containsFold(searchAlias(kind), query) or
         containsFold(d.name, query) or
         containsFold(d.title, query) or
         containsFold(d.role, query);
@@ -115,7 +130,7 @@ pub const PickerState = struct {
     pub fn stageWindow(self: *PickerState, list: []const data.HeroKind) [3]data.HeroKind {
         if (list.len == 0) {
             self.offset = 0;
-            return .{ .warden, .ash, .pyre };
+            return .{ .warden, .ash, .aatrox };
         }
         if (list.len == 1) {
             self.offset = 0;
@@ -226,11 +241,13 @@ pub const PickerState = struct {
             u.panel(db);
             if (self.drawer_open or u.hover(db)) u.slab(db, 1);
             u.print(db.x + drawer_w * 0.5, db.y + db.h * 0.5, 11, .center, if (self.drawer_open) sprout else white, "全览 ({d})", .{match_count});
-            if (u.button(db)) self.drawer_open = !self.drawer_open;
+            if (u.button(db)) {
+                self.drawer_open = !self.drawer_open;
+                if (!self.drawer_open) self.focused = false;
+            }
         }
     }
 
-    /// Top strip on the hero-select stage: role tabs + search + 9 visible quick pills.
     pub fn drawBar(self: *PickerState, u: *Ui, hovered: *?usize, card_y: f32, scroll: f32) ?data.HeroKind {
         var buf: [data.hero_count]data.HeroKind = undefined;
         const list = self.filter(&buf);
@@ -246,11 +263,9 @@ pub const PickerState = struct {
         const strip_w = @as(f32, @floatFromInt(win_n)) * pw + @as(f32, @floatFromInt(win_n - 1)) * gap;
         const x0 = u.w / 2 - strip_w * 0.5;
 
-        // Row 1: role filter tabs + search bar + full-grid drawer toggle.
         const bar_r: Rect = .{ .x = x0, .y = card_y - 78, .w = strip_w, .h = 28 };
         self.drawControls(u, bar_r, list.len, true);
 
-        // Row 2: fast paging (<< / < / up to 9 filtered pills / > / >>).
         const y = card_y - 44;
         if (list.len == 0) {
             const empty_r: Rect = .{ .x = x0, .y = y, .w = strip_w, .h = 34 };
@@ -311,7 +326,6 @@ pub const PickerState = struct {
         return picked;
     }
 
-    /// Full paginated 160-hero modal browser (8x5 = 40/page) usable in Hero Select & Training.
     pub fn drawGridModal(self: *PickerState, u: *Ui, title: []const u8, current: ?data.HeroKind, scroll: f32) ?data.HeroKind {
         var buf: [data.hero_count]data.HeroKind = undefined;
         const list = self.filter(&buf);
@@ -320,7 +334,6 @@ pub const PickerState = struct {
         const sprout = ui.rgba(style.ui.sprout, 1);
         const bark = ui.rgba(style.ui.bark, 1);
 
-        // Dim backdrop captures clicks behind the modal.
         u.rect(.{ .x = 0, .y = 0, .w = u.w, .h = u.h }, ui.rgba(style.ink, 0.72));
         const mw = @min(940, u.w - 40);
         const mh = @min(520, u.h - 40);
@@ -391,7 +404,6 @@ pub const PickerState = struct {
             }
         }
 
-        // Bottom pagination bar.
         const py = my + mh - 38;
         const pb: Rect = .{ .x = mx + mw * 0.5 - 150, .y = py, .w = 64, .h = 26 };
         const nb: Rect = .{ .x = mx + mw * 0.5 + 86, .y = py, .w = 64, .h = 26 };
@@ -419,7 +431,6 @@ fn shiftOffset(cur: usize, max_off: usize, delta: isize) usize {
 
 var ios_skill_tip: ?usize = null;
 
-/// Full hero-select overlay: title, role/search bar, three stage cards, and optional 160-hero grid modal.
 pub fn drawSelectScreen(picker: *PickerState, u: *Ui, hovered: *?usize, scroll: f32) ?data.HeroKind {
     const white = ui.rgba(style.ui.text, 1);
     const dim = ui.rgba(style.ui.dim, 1);
@@ -427,7 +438,7 @@ pub fn drawSelectScreen(picker: *PickerState, u: *Ui, hovered: *?usize, scroll: 
     const rim = ui.rgba(style.ui.bark_hi, 1);
     const rim_lo = ui.rgba(style.ui.bark, 1);
     hovered.* = null;
-    u.shadowed(u.w / 2, 46 + u.safe_top, 40, .center, white, "月 境", .{});
+    u.shadowed(u.w / 2, 46 + u.safe_top, 40, .center, white, "月 光", .{});
     u.shadowed(u.w / 2, 84 + u.safe_top, 13, .center, dim, if (is_ios) "点技能看详情 · 点卡片出战" else "择一侠客，踏月应战 · 按定位或名称筛选全部 160 位英雄", .{});
     var picked: ?data.HeroKind = null;
     const card_y = 522 - u.safe_bottom * 0.7;
@@ -454,7 +465,8 @@ pub fn drawSelectScreen(picker: *PickerState, u: *Ui, hovered: *?usize, scroll: 
             u.label(r.x + r.w - 14, r.y + 23, 12, .right, dim, d.role);
         }
         u.print(r.x + 14, r.y + 70, 12, .left, leaf_c, "{s}", .{d.passive[0]});
-        wrapText(u, r.x + 48, r.y + 70, 12, r.w - 62, dim, d.passive[1]);
+        const pw = @max(34.0, u.textWidth(12, d.passive[0]) + 8.0);
+        wrapText(u, r.x + 14 + pw, r.y + 70, 12, r.w - 28 - pw, dim, d.passive[1]);
         var skill_tapped = false;
         for (d.abilities, 0..) |a, j| {
             const bx = r.x + 14 + @as(f32, @floatFromInt(j)) * 84;
@@ -502,16 +514,19 @@ test "hero_select: filters all 160 heroes by role and multilingual search query"
     var buf: [data.hero_count]data.HeroKind = undefined;
     try std.testing.expectEqual(@as(usize, 160), st.filter(&buf).len);
 
-    // Every role returns a non-empty strict subset
     for (std.enums.values(Role)) |r| {
         if (r == .all) continue;
         st.role = r;
         const sub = st.filter(&buf);
         try std.testing.expect(sub.len > 0 and sub.len < 160);
     }
+    st.role = .original;
+    const orig = st.filter(&buf);
+    try std.testing.expectEqual(@as(usize, 2), orig.len);
+    try std.testing.expectEqual(data.HeroKind.warden, orig[0]);
+    try std.testing.expectEqual(data.HeroKind.ash, orig[1]);
     st.role = .all;
 
-    // English ID & Chinese name searches across wave heroes
     const checks = [_]struct { q: []const u8, want: data.HeroKind }{
         .{ .q = "yasuo", .want = .yasuo },
         .{ .q = "mel", .want = .mel },
@@ -535,7 +550,6 @@ test "hero_select: filters all 160 heroes by role and multilingual search query"
         _ = st.stageWindow(res);
     }
 
-    // Typing, UTF-8 backspace, and Esc clearing
     st.clearQuery();
     st.focused = true;
     st.handleTyping(&.{ 'y', 'a', 's' }, false, false);
@@ -544,4 +558,8 @@ test "hero_select: filters all 160 heroes by role and multilingual search query"
     try std.testing.expectEqualStrings("ya", st.querySlice());
     st.handleTyping(&.{}, false, true);
     try std.testing.expectEqual(@as(usize, 0), st.query_len);
+    try std.testing.expect(st.focused);
+    st.handleTyping(&.{}, false, true);
+    try std.testing.expect(!st.focused);
+    try std.testing.expect(!st.drawer_open);
 }

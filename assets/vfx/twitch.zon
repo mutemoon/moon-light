@@ -85,6 +85,7 @@
     .skills = .{
         // Q: Ambush (windup = 0 -> empty release; cast/camouflage/unstealth bursts routed via .area variants)
         .{
+            .shape = .self,
             .cast = .{},
             .release = .{},
             .area = .{
@@ -101,6 +102,7 @@
         },
         // W: Venom Cask — arcing dark-core glowing flask with 3D curved green trail -> radial liquid splash -> mottled toxic puddle
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.44, .dur = 0.20, .col = .a, .pal2 = .venom, .k = 1.35, .a = 0.85 },
                 .{ .what = .sprite, .pt = .grip, .r = 0.48, .dur = 0.22, .tex = "cask_flask", .col = .a, .pal2 = .venom, .k = 1.40, .a = 0.92, .toon = true },
@@ -121,6 +123,7 @@
         },
         // E: Contaminate — raised-claw charge -> jagged lime tendrils to each poisoned enemy -> target chest flash + venom burst on arrival
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.44, .dur = 0.22, .col = .a, .pal2 = .venom, .k = 1.40, .a = 0.88 },
                 .{ .what = .sprite, .pt = .grip, .r = 0.48, .dur = 0.22, .tex = "contam_burst", .col = .a, .pal2 = .venom, .k = 1.40, .a = 0.90, .toon = true, .spin = 4.0 },
@@ -142,6 +145,7 @@
         },
         // R: Spray and Pray (windup = 0 -> empty release) — activation surge + aligned muzzle flash + sleek piercing lance bolts
         .{
+            .shape = .self,
             .cast = .{},
             .release = .{},
             .area = .{

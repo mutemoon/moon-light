@@ -1,8 +1,3 @@
-//! Ultra-Fast Single-Part Hot-Reloadable Micro-DLL Entry (`studio/src/entry_part_dll.zig`).
-//! Compiled with `-Dpart=<name>` and `ui_kit = core/math_only_kit.zig`:
-//!   - ZERO Vulkan, ZERO `c.h`, ZERO Win32, ZERO shaders, ZERO UI, ZERO other 14 parts!
-//!   - Uses `comptime switch (build_options.part)` so Zig's lazy Sema compiles ONLY 1 part file (~1.0s)!
-//!   - All BVH construction & queries execute inside the ReleaseFast Host (`studio-runner.exe`) via `HostBvhApi`!
 const std = @import("std");
 const build_options = @import("part_options");
 const math = @import("ui_kit").math;

@@ -1,12 +1,9 @@
-//! Control-plane contract: the only place request and response shapes are written. web/proto/gen.ts is generated
-//! from this file by `zig build proto`; JSON only. Rules for strings live in the type (`Str(min, max, format)`).
 const std = @import("std");
 const types = @import("../sim/types.zig");
 const data = @import("../sim/data.zig");
 
 pub const Format = enum { text, multiline, email, id, name, code };
 
-/// A JSON string with limits, carried by generated validators on both sides.
 pub fn Str(comptime min: u32, comptime max: u32, comptime f: Format) type {
     return struct {
         pub const wire_str = .{ .min = min, .max = max, .format = f };
@@ -25,7 +22,6 @@ pub fn List(comptime T: type, comptime max: u32) type {
         pub const jsonStringify = Bare(@This(), []const T).jsonStringify;
     };
 }
-/// In JSON the wrapper is invisible: only the value appears.
 fn Bare(comptime Self: type, comptime V: type) type {
     return struct {
         pub fn jsonParse(gpa: std.mem.Allocator, source: anytype, o: std.json.ParseOptions) !Self {
@@ -40,19 +36,19 @@ fn Bare(comptime Self: type, comptime V: type) type {
     };
 }
 
-pub const Id = Str(36, 36, .id); // UUIDv7, lower case
+pub const Id = Str(36, 36, .id);
 pub const Email = Str(3, 254, .email);
 pub const Name = Str(2, 16, .name);
 pub const Password = Str(10, 128, .text);
-pub const Token = Str(43, 43, .text); // 32 random bytes, base64url
-pub const Time = u53; // unix milliseconds, safe in a JS number
+pub const Token = Str(43, 43, .text);
+pub const Time = u53;
 
 pub const Platform = enum { web, client };
 pub const Presence = enum { offline, online, in_room, in_queue, in_match };
 pub const FriendState = enum { outgoing, incoming, accepted, blocked };
 pub const RoomMode = enum { custom, ranked };
 pub const SeatKind = enum { open, closed, human, bot };
-pub const Tier = enum { clay, biscuit, glaze, kiln, crackle, kintsugi, moon };
+pub const Tier = enum { iron, bronze, silver, gold, platinum, emerald, diamond, master, grandmaster, challenger };
 pub const ErrorCode = enum { bad_request, unauthorized, forbidden, not_found, conflict, rate_limited, version_mismatch, unavailable };
 
 pub const HeroKind = data.HeroKind;
@@ -65,7 +61,6 @@ pub const Rank = struct { tier: Tier, division: u8, points: u16, wins: u32, loss
 
 pub const Register = struct { email: Email, password: Password, name: Name };
 pub const Login = struct { email: Email, password: Password, platform: Platform };
-/// `token` is null for the website, whose session lives in an HttpOnly cookie.
 pub const Session = struct { token: ?Token, expires_at: Time, account: Account };
 pub const VerifyEmail = struct { token: Token };
 pub const ForgotPassword = struct { email: Email };
@@ -80,20 +75,15 @@ pub const RoomSeat = struct { team: u1, slot: u8, kind: SeatKind, profile: ?Prof
 pub const Code = Str(6, 6, .code);
 pub const RoomName = Str(1, 24, .text);
 pub const RoomPassword = Str(1, 32, .text);
-/// `hidden`: private, left out of the list and entered by code only.
 pub const Room = struct { code: Code, name: RoomName, host: Id, locked: bool, hidden: bool, seats: List(RoomSeat, 2 * types.team_size) };
 pub const CreateRoom = struct { name: RoomName, password: ?RoomPassword, hidden: bool };
 pub const JoinRoom = struct { code: Code, password: ?RoomPassword };
-/// One line of the room list. `players` and `bots` sit on some of `seats` usable seats.
 pub const RoomSummary = struct { code: Code, name: RoomName, host: Name, locked: bool, players: u8, bots: u8, seats: u8 };
 pub const Rooms = struct { rooms: List(RoomSummary, 50) };
-/// Where the caller wants to sit, and as whom.
 pub const TakeSeat = struct { team: u1, slot: u8, hero: HeroKind, ready: bool };
-/// Host only; putting `open`, `closed` or `bot` on a person's seat removes them from the room.
 pub const ArrangeSeat = struct { team: u1, slot: u8, kind: SeatKind };
 
 pub const Queue = struct { since: Time, waiting: u32 };
-/// `invite` goes into the game client as is: moon://host:port/t.<ticket>
 pub const MatchReady = struct { match: Id, mode: RoomMode, invite: Str(1, 512, .text), expires_at: Time };
 pub const PlayerResult = struct { profile: Profile, team: u1, hero: HeroKind, kills: u16, deaths: u16, assists: u16, cs: u16, points_delta: i16 };
 pub const MatchState = enum { running, finished, abandoned };
@@ -103,9 +93,7 @@ pub const Matches = struct { matches: List(Match, 50) };
 pub const Standing = struct { place: u32, profile: Profile };
 pub const Leaderboard = struct { season: u16, standings: List(Standing, 100) };
 
-/// Everything a page needs when it connects.
 pub const Hello = struct { account: Account, rank: Rank, friends: List(Friend, 300), room: ?Room, queue: ?Queue, match: ?MatchReady };
-/// Messages on the /v1/events WebSocket, server to page. The first is `hello`.
 pub const Push = union(enum) {
     hello: Hello,
     profile: Profile,
@@ -120,11 +108,9 @@ pub const Push = union(enum) {
     match_left: Id,
 };
 
-/// Game server to control plane, signed with the fleet key (header x-moon-sig = hex HMAC-SHA256 of "time.body").
 pub const ServerId = Str(1, 64, .name);
 pub const Heartbeat = struct { server: ServerId, host: Str(1, 255, .text), port: u16, workers: u8, proto: Str(16, 16, .text), rooms: u32, capacity: u32, draining: bool };
 pub const Outcome = struct { seat: u8, left: bool, kills: u16, deaths: u16, assists: u16, cs: u16 };
-/// `winner` null: nobody finished it.
 pub const MatchReport = struct { server: ServerId, match: Id, winner: ?u1, duration_s: u16, outcomes: List(Outcome, 2 * types.team_size) };
 
 pub const FeedbackCategory = enum { bug, balance, feel, idea };

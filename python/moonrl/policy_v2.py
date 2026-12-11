@@ -1,4 +1,4 @@
-"""Compact Entity-Attention + GRU + Autoregressive Pointer policy (PolicyV2) for 月境."""
+"""Compact Entity-Attention + GRU + Autoregressive Pointer policy (PolicyV2) for 月光."""
 
 from __future__ import annotations
 
@@ -19,18 +19,18 @@ for _t in (Q, W, E, R):
     _USES[_t] = (1, 1, 1)
 
 # Per-hero self/instant skills whose (dir, dist, tgt) sub-heads are unused:
-# HeroKind: 0=warden, 1=ash, 2=pyre, 3=shard, 4=glint, 5=plume, 6=cord, 7=grit, 8=soot, 9=storm, 10=brawl
+# HeroKind: 0=warden, 1=ash, 2=aatrox, 3=riven, 4=fiora, 5=irelia, 6=camille, 7=darius, 8=mordekaiser, 9=volibear, 10=sett
 _HERO_ZERO_SUB = np.zeros((11, 12), dtype=np.bool_)
 _HERO_ZERO_SUB[0, (W, R)] = True  # warden
 _HERO_ZERO_SUB[1, (Q, W)] = True  # ash
-_HERO_ZERO_SUB[2, R] = True       # pyre
-_HERO_ZERO_SUB[3, W] = True       # shard
-_HERO_ZERO_SUB[4, E] = True       # glint
-_HERO_ZERO_SUB[6, Q] = True       # cord
-_HERO_ZERO_SUB[7, (Q, W)] = True  # grit
-_HERO_ZERO_SUB[8, W] = True       # soot
-_HERO_ZERO_SUB[9, Q] = True       # storm
-_HERO_ZERO_SUB[10, Q] = True      # brawl
+_HERO_ZERO_SUB[2, R] = True       # aatrox
+_HERO_ZERO_SUB[3, W] = True       # riven
+_HERO_ZERO_SUB[4, E] = True       # fiora
+_HERO_ZERO_SUB[6, Q] = True       # camille
+_HERO_ZERO_SUB[7, (Q, W)] = True  # darius
+_HERO_ZERO_SUB[8, W] = True       # mordekaiser
+_HERO_ZERO_SUB[9, Q] = True       # volibear
+_HERO_ZERO_SUB[10, Q] = True      # sett
 
 
 def _layer(n_in: int, n_out: int, std: float = float(np.sqrt(2.0))) -> nn.Linear:

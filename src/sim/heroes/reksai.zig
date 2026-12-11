@@ -1,4 +1,3 @@
-//! Rek'Sai (雷克塞) — Void Burrower fighter/jungler kit: Fury sustain, Burrow/Unburrow forms, Furious Bite, Void Rush.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const std = c.std;
@@ -20,18 +19,18 @@ const F_Q_TIMER = 0;
 const F_FURY_IDLE = 1;
 const F_R_TIMER = 2;
 const F_R_DMG_BASE = 3;
-const F_MARK_BASE = 4; // [4..7) = prey mark timers for dyn.ent[0..3)
+const F_MARK_BASE = 4;
 const F_TREMOR_COUNT = 8;
 const F_TREMOR_PING = 9;
 
-const ENT_R_TARGET = 3; // dyn.ent[0..3) = prey marks; dyn.ent[3] = Void Rush target
+const ENT_R_TARGET = 3;
 const max_marks: usize = 3;
 
 const fury_cap: f32 = 100.0;
 const fury_gain_hit: f32 = 25.0;
 const fury_idle_delay: f32 = 5.0;
 const fury_decay_rate: f32 = 20.0;
-const fury_burrow_drain_rate: f32 = 33.3334; // consumes 100 Fury over ~3s while healing
+const fury_burrow_drain_rate: f32 = 33.3334;
 const mark_dur: f32 = 5.0;
 const prey_mark_val: f32 = 51.0;
 const tremor_range: f32 = 1500.0;
@@ -79,7 +78,7 @@ pub const def: c.data.HeroDef = .{
     },
     .projectile_speed = 0,
     .color = style.vfx_pal.violet,
-    .visual_base = .brawl,
+    .visual_base = .sett,
     .resource = .fury,
     .abilities = .{
         .{
@@ -357,7 +356,6 @@ fn syncUltCooldown(h: *c.comp.Hero) void {
 fn toggleBurrowForm(g: *Game, e: Entity, h: *c.comp.Hero) void {
     _ = g;
     _ = e;
-    // Swap form and cooldowns directly without emitting `.form_swap`, avoiding legacy moon-dial overlay in recipes.zig.
     h.spell.form = if (h.spell.form == 0) 1 else 0;
     const tmp_cd = h.cd;
     h.cd = h.spell.alt_cd;
@@ -461,7 +459,6 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
 pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *c.comp.Hero, tu: *const c.comp.Unit, dealt: f32, flags: c.comp.DamageFlags) void {
     if (dealt <= 0) return;
     const d = c.dyn(h);
-    // Void Rush consumes Prey Mark on impact and queues damage for next tick's damageSystem; do not re-apply the mark.
     if (d.u[U_R_NO_MARK] != 0 and flags.ability and !flags.basic and !flags.proc and d.ent[ENT_R_TARGET].eql(dst)) {
         d.u[U_R_NO_MARK] = 0;
         d.ent[ENT_R_TARGET] = .none;
@@ -706,7 +703,6 @@ fn tickBurrowEffects(g: *Game, e: Entity, h: *c.comp.Hero, d: *c.kits.DynState) 
     const pos = g.w.get(e, .pos) orelse return;
     const team = c.teamOf(g, e);
 
-    // Passive: consume Fury while burrowed to restore 9%-21% max HP
     if (h.mp > 0) {
         if (g.w.get(e, .health)) |hp| {
             if (hp.hp < hp.max) {
@@ -718,7 +714,6 @@ fn tickBurrowEffects(g: *Game, e: Entity, h: *c.comp.Hero, d: *c.kits.DynState) 
         }
     }
 
-    // W Tremor Sense: sense, reveal, and pulse sonar rings under nearby moving enemies within 1500 range
     if (d.f[F_TREMOR_PING] > 0) d.f[F_TREMOR_PING] = @max(0.0, d.f[F_TREMOR_PING] - c.dt);
     const emit_ping = d.f[F_TREMOR_PING] <= 0;
     var sensed: f32 = 0;
@@ -760,7 +755,6 @@ fn tickUltFlight(g: *Game, e: Entity, h: *c.comp.Hero, d: *c.kits.DynState) void
     if (d.u[U_R_ACTIVE] == 1) {
         if (d.f[F_R_TIMER] > 0) return;
 
-        // Emerge behind the target from a Void portal and initiate a parabolic claw leap
         const emerge_raw = tpos.p.sub(dir.mul(240.0));
         const emerge_p = c.kits.clampPos(g, e, g.nav.snap(emerge_raw));
         pos.p = emerge_p;
@@ -788,7 +782,6 @@ fn tickUltFlight(g: *Game, e: Entity, h: *c.comp.Hero, d: *c.kits.DynState) void
 
     if (d.f[F_R_TIMER] > 0) return;
 
-    // Impact adjacent to the marked target
     if (g.w.get(e, .mover)) |m| m.dash_t = 0;
     const land_pos = g.nav.snap(tpos.p.sub(dir.mul(95.0)));
     pos.p = c.kits.clampPos(g, e, land_pos);
@@ -879,8 +872,6 @@ pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
     return false;
 }
 
-// ---------------------------------------------------------------------- tests
-
 test "Rek'Sai P: fury builds on attack and heals while burrowed" {
     const g = try c.testDuel(.reksai);
     defer g.destroy();
@@ -895,13 +886,11 @@ test "Rek'Sai P: fury builds on attack and heals while burrowed" {
     const hp = g.w.get(p, .health).?;
     try std.testing.expectEqual(@as(f32, 0), h.mp);
 
-    // Attack to generate Fury
     g.command(p, .{ .attack = foe });
     c.runSim(g, 0.6);
     g.command(p, .stop);
     try std.testing.expect(h.mp >= 25.0);
 
-    // Take damage, fill Fury to 100, then Burrow to heal
     h.mp = 100.0;
     hp.hp = hp.max * 0.5;
     const hp_before = hp.hp;
@@ -971,13 +960,11 @@ test "Rek'Sai W: burrow grants MS and tremor sense; unburrow knocks up" {
     try std.testing.expectEqual(@as(u8, 1), h.spell.form);
     try std.testing.expect(st.ms >= ms_before + 24.0);
 
-    // Moving enemy inside 1500 range triggers Tremor Sense
     g.command(foe, .{ .move = .{ .x = 6700, .y = 7000 } });
     c.runSim(g, 0.25);
     try std.testing.expect(h.kit.dyn.f[F_TREMOR_COUNT] >= 1.0);
     g.command(foe, .stop);
 
-    // Move foe into unburrow range and wait past W's 0.75s anti-double-tap lockout
     g.teleport(foe, .{ .x = 6520, .y = 7000 });
     c.runSim(g, 0.8);
     const foe_hp0 = g.w.get(foe, .health).?.hp;
@@ -1003,7 +990,6 @@ test "Rek'Sai E: Furious Bite converts to 125% true damage at 100 Fury" {
     const h = g.w.get(p, .hero).?;
     const fhp = g.w.get(foe, .health).?;
 
-    // Unempowered E (0 Fury): physical damage mitigated by lvl-18 armor
     h.mp = 0;
     const hp0 = fhp.hp;
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6550, .y = 7000 } } });
@@ -1011,7 +997,6 @@ test "Rek'Sai E: Furious Bite converts to 125% true damage at 100 Fury" {
     const phys_dmg = hp0 - fhp.hp;
     try std.testing.expect(phys_dmg > 50.0);
 
-    // Wait E cooldown, refill Fury to 100, cast empowered E -> 125% true damage (bypasses armor)
     c.runSim(g, 6.2);
     h.mp = 100.0;
     h.kit.dyn.f[F_FURY_IDLE] = 0;
@@ -1038,20 +1023,17 @@ test "Rek'Sai R: Void Rush requires Prey Mark, leaps untargetably, and deals max
     const h = g.w.get(p, .hero).?;
     const fhp = g.w.get(foe, .health).?;
 
-    // Cannot cast R without Prey Mark
     try std.testing.expect(!canCast(g, p, h, 3, .{ .x = 7100, .y = 7000 }));
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 7100, .y = 7000 } } });
     c.runSim(g, 0.1);
     try std.testing.expectEqual(@as(u8, 0), h.kit.dyn.u[U_R_ACTIVE]);
 
-    // Apply Prey Mark via Burrowed Q (Prey Seeker)
     g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6400, .y = 7000 } } });
     c.runSim(g, 0.15);
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 7100, .y = 7000 } } });
     c.runSim(g, 0.8);
     try std.testing.expect(hasPreyMark(h, foe));
 
-    // Cast Void Rush onto marked foe
     const hp_before_r = fhp.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 7100, .y = 7000 } } });
     c.runSim(g, 0.25);
@@ -1072,7 +1054,6 @@ test "Rek'Sai E2: Burrowed Tunnel dashes and spawns a persistent segment tunnel 
     const p = g.player;
     const h = g.w.get(p, .hero).?;
 
-    // Burrow first (W)
     g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6400, .y = 7000 } } });
     c.runSim(g, 0.1);
     try std.testing.expectEqual(@as(u8, 1), h.spell.form);

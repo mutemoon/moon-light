@@ -1,4 +1,3 @@
-//! Ekko, the Boy Who Shattered Time — mobile AP skirmisher/assassin with time-rewind ultimate.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const data = c.data;
@@ -34,13 +33,13 @@ const flag_w_dome: u8 = 0x10;
 const ring_idx_mask: u8 = 0x03;
 
 pub const def: data.HeroDef = .{
-    .name = "Ekko",
-    .title = "The Boy Who Shattered Time",
-    .role = "Assassin",
-    .lore = "A prodigy from the fractured alleys who bends seconds back on themselves to turn every misstep into an opening.",
+    .name = "艾克",
+    .title = "时间刺客",
+    .role = "刺客",
+    .lore = "来自祖安错综复杂小巷的少年天才，能让时间倒流，将每次失误化作反击契机。",
     .passive = .{
-        "Z-Drive Resonance",
-        "Every 3rd basic attack or ability hit on the same target deals bonus magic damage; triggering on a hero grants a massive burst of movement speed.",
+        "Z型驱动共振",
+        "对同一目标每三次普攻或技能命中会造成额外魔法伤害；对英雄触发时会获得巨幅移速爆发。",
     },
     .base = .{
         .hp = 655,
@@ -65,11 +64,11 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.033,
     },
     .projectile_speed = 0,
-    .visual_base = .glint,
+    .visual_base = .fiora,
     .abilities = .{
         .{
-            .name = "Timewinder",
-            .desc = "Throws a temporal device that deals magic damage, expands into a 1.5s slowing field at max range, then snaps back for higher return magic damage.",
+            .name = "Q",
+            .desc = "掷出时间装置造成魔法伤害，在最大射程展开1.5秒减速场，随后收回并造成更高魔法伤害。",
             .kind = .special,
             .style = .bolt_magic,
             .cd = 9,
@@ -87,8 +86,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.08,
         },
         .{
-            .name = "Parallel Convergence",
-            .desc = "Passive: basic attacks deal missing-health magic damage to targets below 30% HP. Active: opens a 3s delayed slowing sphere; stepping inside on detonation shields Ekko and stuns enemies for 2.25s.",
+            .name = "W",
+            .desc = "被动：普攻对生命值低于30%的目标造成已损失生命值魔法伤害。主动：开启3秒延迟减速领域，身处其中引爆时会为艾克提供护盾并眩晕敌人2.25秒。",
             .kind = .special,
             .style = .zone_magic,
             .cd = 22,
@@ -102,8 +101,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.08,
         },
         .{
-            .name = "Phase Dive",
-            .desc = "Dashes 325 units toward the cursor and empowers Ekko's next basic attack to blink onto a target within 425 extra range for bonus magic damage.",
+            .name = "E",
+            .desc = "向光标方向突进325码，并强化下一次普攻，使其能闪现至425额外射程内目标身旁造成额外魔法伤害。",
             .kind = .special,
             .style = .dash_strike,
             .cd = 9,
@@ -119,8 +118,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Chronobreak",
-            .desc = "Becomes briefly untargetable, rewinds 4 seconds back along his timeline, restores health scaling with recent damage taken, and blasts nearby enemies for massive magic damage.",
+            .name = "R",
+            .desc = "短暂进入不可选中状态，沿时间线回溯4秒，根据近期受到的伤害恢复生命值，并对附近敌人造成巨额魔法伤害。",
             .kind = .special,
             .style = .ult_burst,
             .cd = 110,
@@ -273,7 +272,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const d = c.dyn(h);
     const pos = g.w.get(e, .pos).?;
 
-    // Maintain 4s Chronobreak position ring buffer & live interpolated timeline ghost at d.pt[1].
     ensureRingInit(d, pos.p);
     d.recast.full_cd = @max(0.0, d.recast.full_cd * (1.0 - c.dt * 0.25));
     d.stacks.timer -= c.dt;
@@ -285,7 +283,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     }
     d.pt[1] = if (h.rank[3] > 0 and h.cd[3] <= 0) ghostDest(d) else .{};
 
-    // Emit short linear skillshot telegraph during Q windup.
     if (h.cast.slot == 0 and h.cast.t > 0) {
         if ((d.u[7] & flag_q_tele) == 0) {
             d.u[7] |= flag_q_tele;
@@ -306,12 +303,10 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         d.u[7] &= ~flag_q_tele;
     }
 
-    // Cancel pending W hologram clone if W windup was interrupted.
     if (h.cast.slot != 1 and d.u[6] == 0) {
         c.summon.killOldest(g, e, w_clone_tag, 0);
     }
 
-    // Decay passive stack / lockout timers.
     for (0..4) |i| {
         if (d.u[i] > 0) {
             d.f[i] -= c.dt;
@@ -324,10 +319,8 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Decay E empowered attack window.
     if (d.f[7] > 0) d.f[7] = @max(0.0, d.f[7] - c.dt);
 
-    // Handle Q Timewinder max-range 1.5s slowing field before snap-back & catch.
     if (d.u[4] >= 1 and d.u[4] <= 3) {
         var found_proj = false;
         var q = g.w.query(&.{ .proj, .pos });
@@ -390,7 +383,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Handle W Parallel Convergence: hologram orb lob, 1.75s dome convergence, and 3s detonation.
     if (d.u[6] > 0) {
         d.f[6] -= c.dt;
         const team = c.teamOf(g, e);
@@ -464,7 +456,6 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.k
     const st = g.w.get(e, .stats).?.*;
     const d = c.dynConst(h);
 
-    // W passive: missing-HP bonus magic damage against targets below 30% HP.
     if (h.rank[1] > 0) {
         if (g.w.get(target, .health)) |thp| {
             if (thp.hp < thp.max * 0.30) {
@@ -476,7 +467,6 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.k
         }
     }
 
-    // E Phase Dive empowered attack.
     if (d.f[7] > 0) {
         const e_rank = h.rank[2];
         const e_dmg = 50.0 + 25.0 * @as(f32, @floatFromInt(e_rank -| 1)) + 0.40 * st.ap;
@@ -555,7 +545,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
         return;
     }
 
-    // 3rd Resonance stack triggered!
     d.f[idx] = 5.0;
     setPassiveMark(g, src, dst, 0);
     const st = g.w.get(src, .stats).?.*;
@@ -735,7 +724,6 @@ test "ekko kit mechanics: passive resonance, Q boomerang field, W stun/shield, E
     const foe_hp = g.w.get(foe, .health).?;
     const hp0 = foe_hp.hp;
 
-    // Cast Q toward foe -> emits telegraph_rect during windup, hits outbound, expands at max range slowing, snaps back for return dmg.
     g.command(p, .{ .cast = .{ .slot = 0, .at = spot.add(.{ .x = 400, .y = 0 }) } });
     c.runSim(g, 0.10);
     var saw_q_rect = false;
@@ -748,7 +736,6 @@ test "ekko kit mechanics: passive resonance, Q boomerang field, W stun/shield, E
     const hp_after_q_out = foe_hp.hp;
     try c.std.testing.expect(hp_after_q_out < hp0);
 
-    // Move foe to max range of Q (1000 units) to verify 1.5s slowing field (slot 0) and snapback return dmg.
     g.teleport(foe, spot.add(.{ .x = 1000, .y = 0 }));
     c.runSim(g, 0.3);
     try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
@@ -760,7 +747,6 @@ test "ekko kit mechanics: passive resonance, Q boomerang field, W stun/shield, E
     c.runSim(g, 1.8);
     try c.std.testing.expect(foe_hp.hp < hp_after_q_out);
 
-    // Test E dash + blink attack + 3rd hit Passive Resonance MS burst!
     g.teleport(foe, spot.add(.{ .x = 550, .y = 0 }));
     g.tick();
     const hp_before_e = foe_hp.hp;
@@ -771,7 +757,6 @@ test "ekko kit mechanics: passive resonance, Q boomerang field, W stun/shield, E
     try c.std.testing.expect(foe_hp.hp < hp_before_e);
     try c.std.testing.expect(g.w.get(p, .buffs).?.has(.ms));
 
-    // Test W delayed zone (telegraph_ring + clone + arc_h orb + slot 1 field) + Ekko inside -> shield + 2.25s stun!
     const w_spot = c.posOf(g, p);
     g.teleport(foe, w_spot.add(.{ .x = 120, .y = 0 }));
     g.command(p, .{ .cast = .{ .slot = 1, .at = w_spot } });
@@ -799,7 +784,6 @@ test "ekko kit mechanics: passive resonance, Q boomerang field, W stun/shield, E
     try c.std.testing.expect(g.w.get(p, .buffs).?.has(.shield));
     try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
 
-    // Test R Chronobreak live ghost pt[1], rewind (telegraph_ring during windup) + heal + AoE blast!
     const anchor = c.posOf(g, p);
     c.runSim(g, 0.5);
     const pt1 = g.w.get(p, .hero).?.kit.dyn.pt[1];

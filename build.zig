@@ -11,8 +11,6 @@ pub fn build(b: *std.Build) void {
     const inc: std.Build.LazyPath = .{ .cwd_relative = b.fmt("{s}/include", .{prefix}) };
     const lib: std.Build.LazyPath = .{ .cwd_relative = b.fmt("{s}/lib", .{prefix}) };
 
-    // Windows needs no libraries: src/win finds Vulkan at run time and speaks Win32 itself. Only the Vulkan headers come
-    // from the host, staged so that the host's other headers stay out.
     const windows = target.result.os.tag == .windows;
     const ios = target.result.os.tag == .ios;
 
@@ -29,20 +27,21 @@ pub fn build(b: *std.Build) void {
         c.addIncludePath(headers.getDirectory());
     } else c.addIncludePath(inc);
 
+    const forged = b.option(bool, "forge", "Leave the meshes out and sculpt them on first start") orelse false;
+    const stripped = b.option(bool, "strip", "Strip debug symbols from release binaries") orelse false;
     const mod = b.createModule(.{
         .root_source_file = b.path(if (ios) "src/ios_entry.zig" else "src/main.zig"),
         .target = target,
         .optimize = optimize,
         .link_libc = true,
+        .strip = if (stripped) true else null,
     });
     mod.addImport("c", c.createModule());
     const config = b.addOptions();
-    config.addOption([]const u8, "control", b.option([]const u8, "control", "Control plane address built into the client; empty = no lobby") orelse "https://117.72.214.5/moba");
+    config.addOption([]const u8, "control", b.option([]const u8, "control", "Control plane address built into the client; empty = no lobby") orelse "https://117.72.214.5/light");
     config.addOption([]const u8, "update_url", b.option([]const u8, "update-url", "Where packaged clients look for updates; empty = never") orelse "");
     config.addOption([]const u8, "update_key", b.option([]const u8, "update-key", "Release public key, hex") orelse "");
     config.addOption(u32, "build", b.option(u32, "build", "Build number of a packaged client") orelse 0);
-    // A package carries no meshes: the client sculpts them itself on first start (src/forge.zig).
-    const forged = b.option(bool, "forge", "Leave the meshes out and sculpt them on first start") orelse false;
     config.addOption(bool, "forge", forged);
     mod.addOptions("config", config);
     if (windows) {
@@ -53,6 +52,10 @@ pub fn build(b: *std.Build) void {
         mod.linkSystemLibrary("glfw", .{ .use_pkg_config = .no });
         mod.linkSystemLibrary("vulkan", .{ .use_pkg_config = .no });
         for ([_][]const u8{ "CoreFoundation", "CoreGraphics", "CoreText", "AudioToolbox" }) |f| mod.linkFramework(f, .{});
+        if (target.result.os.tag == .macos) {
+            mod.linkSystemLibrary("objc", .{ .use_pkg_config = .no });
+            mod.linkFramework("AppKit", .{});
+        }
     }
 
     const host = b.graph.host;
@@ -75,6 +78,7 @@ pub fn build(b: *std.Build) void {
     const bake_host_fast = mkBake.make(b, host, .fast, math_host_fast);
     mod.addImport("math", math_tgt);
     mod.addImport("studio_bake", bake_tgt);
+    mod.addAnonymousImport("map_arch.zon", .{ .root_source_file = b.path("assets/map_arch.zon") });
     const gen = b.addExecutable(.{ .name = "style_glsl", .root_module = b.createModule(.{ .root_source_file = b.path("src/style_glsl.zig"), .target = host }) });
     const run_gen = b.addRunArtifact(gen);
     const style_glsl = run_gen.addOutputFileArg("style.glsl");
@@ -98,7 +102,6 @@ pub fn build(b: *std.Build) void {
         };
     }
 
-    // Every hero is baked from Moon Studio high-res -> low-poly; props/flora/stone/wild are sculpted from SDFs.
     const sculpt_mod = b.createModule(.{
         .root_source_file = b.path("src/sculpt_main.zig"),
         .target = host,
@@ -110,29 +113,35 @@ pub fn build(b: *std.Build) void {
     const run_sculpt = b.addRunArtifact(sculpt);
     const blob = run_sculpt.addOutputFileArg("assets.bin");
     const install_assets = b.addInstallFile(blob, "assets.bin");
-    b.getInstallStep().dependOn(&install_assets.step);
+    if (!forged) b.getInstallStep().dependOn(&install_assets.step);
     const land_mod = b.createModule(.{ .root_source_file = b.path("src/terrain_main.zig"), .target = host, .optimize = .fast });
     land_mod.addImport("math", math_host_fast);
     land_mod.addImport("studio_bake", bake_host_fast);
+    land_mod.addAnonymousImport("map_arch.zon", .{ .root_source_file = b.path("assets/map_arch.zon") });
     const land = b.addExecutable(.{ .name = "terrain", .root_module = land_mod });
     const run_land = b.addRunArtifact(land);
     const land_blob = run_land.addOutputFileArg("terrain.bin");
     const install_terrain = b.addInstallFile(land_blob, "terrain.bin");
-    b.getInstallStep().dependOn(&install_terrain.step);
+    if (!forged) b.getInstallStep().dependOn(&install_terrain.step);
     const keyer = b.addExecutable(.{ .name = "asset_key", .root_module = b.createModule(.{ .root_source_file = b.path("src/asset_key.zig"), .target = host }) });
     const run_keyer = b.addRunArtifact(keyer);
+    run_keyer.has_side_effects = true;
     const asset_key = run_keyer.addOutputFileArg("asset_key");
-    run_keyer.addFileArg(blob);
-    run_keyer.addFileArg(land_blob);
+    for ([_][]const u8{ "src/sculpt", "src/arch", "src/matgen", "studio/src" }) |d| {
+        run_keyer.addArg("-d");
+        run_keyer.addArg(d);
+    }
+    for ([_][]const u8{ "assets/map_arch.zon", "src/sim/navgrid.dat", "src/sim/terrain.zig", "src/assets.zig", "src/style.zig", "src/skeleton.zig", "src/math.zig", "src/sculpt_main.zig", "src/terrain_main.zig" }) |f| run_keyer.addArg(f);
     if (forged) mod.addAnonymousImport("asset_key", .{ .root_source_file = asset_key });
-    // Recorded clips, edited into every cue (src/audio/cues.zig).
     const bake = b.addExecutable(.{ .name = "bake", .root_module = b.createModule(.{ .root_source_file = b.path("src/audio/bake.zig"), .target = host, .optimize = .fast }) });
     const run_bake = b.addRunArtifact(bake);
+    run_bake.addDirectoryArg(b.path("src/audio/clips"));
     const sounds = run_bake.addOutputFileArg("sounds.bin");
     const install_sounds = b.addInstallFile(sounds, "sounds.bin");
     b.getInstallStep().dependOn(&install_sounds.step);
     const run_sfx = b.addRunArtifact(bake);
     run_sfx.has_side_effects = true;
+    run_sfx.addDirectoryArg(b.path("src/audio/clips"));
     _ = run_sfx.addOutputFileArg("sounds.bin");
     run_sfx.addArg("zig-out/sfx");
     const scene_mod = b.createModule(.{ .root_source_file = b.path("src/sfx_main.zig"), .target = host, .optimize = .fast });
@@ -152,7 +161,7 @@ pub fn build(b: *std.Build) void {
         b.step("client", "Only compile the iOS static library, without sculpting assets").dependOn(&ios_lib.step);
     } else {
         const exe = b.addExecutable(.{ .name = "moba", .root_module = mod });
-        if (windows) exe.subsystem = .windows; // no console window
+        if (windows) exe.subsystem = .windows;
         b.installArtifact(exe);
         b.step("client", "Only compile the client, without sculpting assets").dependOn(&exe.step);
         const run = b.addRunArtifact(exe);
@@ -215,7 +224,6 @@ pub fn build(b: *std.Build) void {
         run_look_vfx.addPassthruArgs();
         b.step("look-vfx", "Render VFX offscreen on dark stage (no ground/ui/terrain/audio): -- <hero>:<A|Q|W|E|R|hit> [mp4|png]").dependOn(&run_look_vfx.step);
 
-        // Agent-native character anatomy & Genshin 3-render-2 studio (clean layered architecture under studio/).
         const studio_shader_names = [_][]const u8{ "toon.vert", "toon.frag", "outline.vert", "outline.frag", "overlay3d.vert", "overlay3d.frag", "skin_wrap.comp" };
         var studio_spvs: [studio_shader_names.len]std.Build.LazyPath = undefined;
         for (studio_shader_names, 0..) |sname, si| {
@@ -292,13 +300,6 @@ pub fn build(b: *std.Build) void {
         run_studio_view.addPassthruArgs();
         b.step("studio", "Open interactive Genshin 3-render-2 director viewer").dependOn(&run_studio_view.step);
 
-        // =====================================================================
-        // Extreme-Performance Multi-Agent Micro-DLL Workbench:
-        //   1) `zig build studio-host`: Builds ReleaseFast `studio-runner` + `studio-look` ONCE -> `zig-out/bin/`
-        //   2) `zig build part -Dpart=<name> [-- preset --ref=... --quick --fast-img]`:
-        //      Compiles ONLY 1 tiny single-part Debug DLL (zero Vulkan/c.h/shaders/UI/other parts -> ~1s!)
-        //      and executes it inside the pre-built ReleaseFast `studio-runner` with cached L1/L2 BVH snapshots!
-        // =====================================================================
         const host_opt: std.builtin.OptimizeMode = .fast;
         const host_win_vk_mod = b.createModule(.{ .root_source_file = b.path("src/win/vulkan.zig"), .target = target, .optimize = host_opt });
         const host_ui_kit_mod = b.createModule(.{
@@ -333,7 +334,6 @@ pub fn build(b: *std.Build) void {
         const studio_runner_exe = b.addExecutable(.{ .name = "studio-runner", .root_module = studio_runner_mod });
         const install_studio_runner = b.addInstallArtifact(studio_runner_exe, .{});
 
-        // Also install ReleaseFast `studio-look` so `studio-runner` can auto-generate missing binary snapshots!
         const host_look_mod = b.createModule(.{
             .root_source_file = b.path("studio/src/entry_look.zig"),
             .target = target,
@@ -361,7 +361,6 @@ pub fn build(b: *std.Build) void {
         studio_host_step.dependOn(&install_studio_runner.step);
         studio_host_step.dependOn(&install_host_look.step);
 
-        // Single-Part Hot-Reload Micro-DLL (`zig build part -Dpart=muscle_arm -- male --ref=...`)
         const part_name = b.option([]const u8, "part", "Single anatomy/skin part for micro-DLL fast iteration") orelse "bone_skull";
         const default_part_opt: std.builtin.OptimizeMode = if (std.mem.startsWith(u8, part_name, "bone_") or std.mem.eql(u8, part_name, "skeleton")) .fast else .debug;
         const part_opt = b.option(std.builtin.OptimizeMode, "part-opt", "Optimize mode for micro-DLL (auto: fast for bone_* voxel SDF, debug for others)") orelse default_part_opt;
@@ -394,7 +393,6 @@ pub fn build(b: *std.Build) void {
         run_part.addPrefixedFileArg("--dll=", part_dll.getEmittedBin());
         run_part.addArg(b.fmt("--part={s}", .{part_name}));
         run_part.addPassthruArgs();
-        // Short-circuit: once `studio-runner` + `studio-look` are installed, `zig build part` NEVER touches c.h, shaders, or host!
         const host_exists = (if (std.Io.Dir.cwd().statFile(b.graph.io, host_exe_rel, .{})) |_| true else |_| false) and
             (if (std.Io.Dir.cwd().statFile(b.graph.io, look_exe_rel, .{})) |_| true else |_| false);
         if (!host_exists) {
@@ -443,7 +441,6 @@ pub fn build(b: *std.Build) void {
     run_simbench.addPassthruArgs();
     b.step("simbench", "Sim throughput: -- [threads] [ticks_per_thread] [verify]").dependOn(&run_simbench.step);
 
-    // RL environment: a shared library for python/moonrl (docs/rl.md) and its Zig-side benchmark.
     const rl_lib_mod = b.createModule(.{
         .root_source_file = b.path("src/rl_capi.zig"),
         .target = target,
@@ -463,7 +460,7 @@ pub fn build(b: *std.Build) void {
     const rl_bench = b.addExecutable(.{ .name = "moba-rl-bench", .root_module = rl_bench_mod });
     const run_rl_bench = b.addRunArtifact(rl_bench);
     run_rl_bench.addPassthruArgs();
-    b.step("rl-bench", "RL SOLO (shard vs grit) throughput & replay check: -- [envs] [threads] [steps] [frameskip]; -- replay [envs] [minutes]").dependOn(&run_rl_bench.step);
+    b.step("rl-bench", "RL SOLO (riven vs darius) throughput & replay check: -- [envs] [threads] [steps] [frameskip]; -- replay [envs] [minutes]").dependOn(&run_rl_bench.step);
 
     const test_fast_cfg = b.addOptions();
     test_fast_cfg.addOption(bool, "slow", false);
@@ -534,7 +531,7 @@ pub fn build(b: *std.Build) void {
     run_release.addPassthruArgs();
     b.step("release", "Signing key and update packages: -- keygen|pack").dependOn(&run_release.step);
 
-    const gamed_mod = b.createModule(.{ .root_source_file = b.path("src/gamed_main.zig"), .target = target, .optimize = .safe });
+    const gamed_mod = b.createModule(.{ .root_source_file = b.path("src/gamed_main.zig"), .target = target, .optimize = .safe, .strip = if (stripped) true else null });
     gamed_mod.addImport("math", math_tgt_safe);
     const gamed = b.addExecutable(.{ .name = "moba-gamed", .root_module = gamed_mod });
     const install_gamed = b.addInstallArtifact(gamed, .{});
@@ -560,7 +557,6 @@ pub fn build(b: *std.Build) void {
     run_proto_ts.has_side_effects = true;
     run_proto_ts.step.dependOn(&run_proto_check.step);
 
-    // Everything that builds without a GPU toolchain: what Linux CI and the game server need.
     const core = b.step("check-core", "Simulation, protocol and docs checks; no graphics dependencies");
     core.dependOn(&run_tests.step);
     core.dependOn(&run_lint.step);

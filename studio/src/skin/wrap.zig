@@ -1,18 +1,3 @@
-//! Layer 5 (L5) V2: First-Principles Biomechanical XPBD Elastic Skin Thin-Shell Solver!
-//!
-//! Solves a coupled hyperelastic fascia-fat-skin energy functional over the manifold quad skin shell:
-//!   E(x) = E_stretch(x, tightness, laxity) + E_bend(x, bend_stiffness)
-//!        + E_fascia(x, retaining_ligaments) + E_gravity(x, laxity, fat) + E_adipose(x, body_fat_pct, sex)
-//! subject to STRICT unilateral Signorini contact barriers on ALL 10 part-isolated Exact Triangle BVHs
-//! (`skin_bvh.PartBarrierBvh` indexing EVERY rendered bone, muscle, and fat triangle — ZERO `skip` on
-//! wrists, hands, ankles, foot soles, or back of head, and ZERO armpit/crotch cross-limb tunneling!).
-//!
-//! Emergent physical phenotypes from the SAME unified solver & internal anatomy:
-//!   - Lean Athletic (`body_fat_pct ~ 0.09, tightness ~ 0.90, laxity = 0`): taut vacuum relief over bones/muscles
-//!   - High Body Fat (`body_fat_pct ~ 0.36, bend ~ 0.86`): plump subcutaneous rounding bridging muscle valleys
-//!   - Elder Lax Skin (`laxity ~ 0.92, tightness ~ 0.10, bend ~ 0.16`): excess rest area + weakened fascia +
-//!     real downward gravity slide forming drapes/folds above retaining ligaments, STILL 0.000mm bone poke!
-//!   - Stylized Anime 3-Render-2 (`stylize_anime = 1.0, bend ~ 0.82`): smooth broad cel-shaded planes, 360-deg zero poke!
 const std = @import("std");
 const math = @import("ui_kit").math;
 const spec = @import("../core/spec.zig");
@@ -53,17 +38,11 @@ pub const GpuWrapHook = struct {
 };
 
 pub const WrapOptions = struct {
-    /// Reuse already-built bone+muscle BVH from Stage 2 (`TissueSurfaceSnapper`) to eliminate duplicate 420k-tri build!
     prebuilt_bvh: ?*const PartBarrierBvh = null,
-    /// Monotonic generation ID of `prebuilt_bvh` so GPU solver keeps the 420k-tri BVH resident in VRAM!
     bvh_gen: u64 = 0,
-    /// Optional Vulkan 1.3 GPU Compute Solver hook (100% decoupled from `skin/` layer!).
     gpu_hook: ?GpuWrapHook = null,
-    /// Run expensive 215k-vertex bone/muscle `ClosedSkinWinding` audit (true for `studio-look`, false for interactive!).
     full_audit: bool = true,
-    /// XPBD substep count (16 = full studio quality, 8 = interactive LOD1 preview).
     substeps: usize = 16,
-    /// Final dermal fairing rounds (4 = full quality, 2 = interactive LOD1 preview).
     polish_rounds: usize = 4,
 };
 
@@ -115,7 +94,6 @@ fn computeVertexNormals(mesh: *const QuadMesh, vnorm: []Vec3) void {
     jobs.parallelFor(nv, 1024, NCtx, &nctx, nWork);
 }
 
-/// Lock-free 24-thread normal recomputation using prebuilt incident-quad gather lists!
 fn computeVertexNormalsFast(
     verts: []const qm.Vertex,
     q_off: []const u32,
@@ -152,7 +130,6 @@ fn computeVertexNormalsFast(
     jobs.parallelFor(nv, 512, FCtx, &fctx, fWork);
 }
 
-/// Fast 3D uniform spatial grid indexing closed skin vertices + outward normals (used for vessel seating & audit).
 const PointGrid = struct {
     gpa: std.mem.Allocator,
     pts: []Vec3,
@@ -295,7 +272,6 @@ const PointGrid = struct {
     }
 };
 
-/// Exact 3D Generalized Winding Number Inside/Outside Oracle for watertight closed skin manifold!
 const SkinTri = struct { a: Vec3, b: Vec3, c: Vec3 };
 
 const ClosedSkinWinding = struct {
@@ -467,7 +443,6 @@ const ClosedSkinWinding = struct {
     }
 };
 
-/// XPBD spring edge (structural or diagonal shear).
 pub const XpbdEdge = struct {
     a: u32,
     b: u32,
@@ -476,26 +451,19 @@ pub const XpbdEdge = struct {
     is_diag: bool,
 };
 
-/// Clinical dermatology & DEXA anatomical properties per skin vertex:
-/// - `ligament_pin`: osteocutaneous retaining ligaments (clavicle, iliac crest, patella, wrist/ankle retinacula, crown)
-/// - `adipose_w`: sex-hormone regional subcutaneous fat storage weight (gynoid vs android)
-/// - `laxity_w`: gravitational ptosis mobility (triceps bat-wing, belly apron, bust, jowls, suprapatellar fold)
 pub const VertexBio = struct {
     part_mask: u16,
     ligament_pin: f32,
     adipose_w: f32,
     laxity_w: f32,
-    face_lock: f32, // held to rest shape: 1.0 = frozen anime eyes/lips/nose, 0.9 = subcutaneous envelope; 0.0 = fully free physics!
-    collar_bridge: f32, // platysma & investing cervical fascia bridging supraclavicular fossa (prevents collar creases!)
-    is_extremity: bool, // hands/ankles/feet flag
-    extremity_w: f32, // C1-smooth dermal thinning weight (0 = torso/thigh -> 1 = hand/ankle/foot)
-    ankle_taut_w: f32, // C1-smooth retinacular & dorsal-arch fascia weight across lower shin -> malleoli -> midfoot!
-    sole_w: f32, // C1-smooth weight-bearing plantar fibro-adipose cushion weight (heel pad + lateral bridge + MTP ball!)
-    toe_w: f32, // C1-smooth articulated 5-toe dermis & interdigital cleft preservation weight
-    /// Weight of the subcutaneous-envelope solve (pelvis, buttocks, hips, thighs): the skin rests on a level set of the
-    /// smoothed deep-tissue distance at depth `fat_t`, instead of per-vertex mesh contact plus fascia pull.
+    face_lock: f32,
+    collar_bridge: f32,
+    is_extremity: bool,
+    extremity_w: f32,
+    ankle_taut_w: f32,
+    sole_w: f32,
+    toe_w: f32,
     env_w: f32,
-    /// Continuous subcutaneous fat thickness (m) at this vertex: regional depots driven by body fat, sex and style.
     fat_t: f32,
 };
 
@@ -507,7 +475,6 @@ fn computeVertexBio(v: qm.Vertex, n0: Vec3, sp: CharSpec, is_face_vert: bool) Ve
     var mask: u16 = spec.partBit(p0);
     if (v.weights[1] > 0.05) mask |= spec.partBit(spec.boneToPart(b1));
 
-    // Exact anatomical joint-seam bridging (ONLY across real joints, NEVER across armpit or crotch!)
     if (b0 == .hand_l or (b0 == .forearm_l and p.y < sp.y_hip_wide + 0.14)) {
         mask |= spec.partBit(.arm_l) | spec.partBit(.hand_l);
     }
@@ -538,8 +505,6 @@ fn computeVertexBio(v: qm.Vertex, n0: Vec3, sp: CharSpec, is_face_vert: bool) Ve
             mask |= spec.partBit(.leg_l) | spec.partBit(.leg_r);
         }
     }
-    // Shoulder deltoid cap strictly ABOVE armpit crease (`y_axilla + 0.015`) spans torso<->arm symmetrically;
-    // below that, arm and ribcage remain 100% isolated so ZERO armpit tunneling can ever occur!
     if ((b0 == .upper_arm_l or b0 == .upper_arm_r) and p.y > sp.y_axilla + 0.010) {
         mask |= spec.partBit(.torso);
     }
@@ -572,7 +537,6 @@ fn computeVertexBio(v: qm.Vertex, n0: Vec3, sp: CharSpec, is_face_vert: bool) Ve
     else
         0.0;
 
-    // 1. C1-Continuous Osteocutaneous Retaining Ligaments (broad organic transitions -> soft realistic drapes!)
     var lig: f32 = 0.06;
     lig = @max(lig, 0.78 * gauss(p.y - sp.y_clavicle, 0.036));
     lig = @max(lig, 0.45 * gauss(p.y - sp.y_iliac, 0.052) * smoothstep(0.05, 0.13, @abs(p.x)));
@@ -587,7 +551,6 @@ fn computeVertexBio(v: qm.Vertex, n0: Vec3, sp: CharSpec, is_face_vert: bool) Ve
         lig = @max(lig, 0.70 * gauss(p.y - (sp.yEye() - 0.015), 0.026));
     }
 
-    // 2. C1-Continuous Sex-Hormone Regional Adipose Storage Map (100% smooth across pelvis<->thigh<->shin!)
     const fem = 1.0 - sp.sex;
     const is_arm_any = (p0 == .arm_l or p0 == .arm_r or p0 == .hand_l or p0 == .hand_r);
     var adip: f32 = 0.35;
@@ -602,7 +565,6 @@ fn computeVertexBio(v: qm.Vertex, n0: Vec3, sp: CharSpec, is_face_vert: bool) Ve
         const lower_face = smoothstep(sp.yEye() + 0.01, sp.y_chin - 0.02, p.y);
         adip = 0.08 + (0.42 + 0.16 * fem) * lower_face * smoothstep(-0.2, 0.7, n0.z);
     } else {
-        // Continuous vertical torso -> hip -> thigh -> shin -> foot adipose field (ZERO horizontal seams!)
         const bust_w = gauss(p.y - sp.y_bust, 0.075) * smoothstep(0.10, 0.75, n0.z);
         const belly_w = gauss(p.y - (sp.y_waist - 0.032), 0.088) * smoothstep(-0.10, 0.80, n0.z);
         const flank_w = gauss(p.y - (sp.y_waist - 0.015), 0.080) * smoothstep(0.30, 0.90, @abs(n0.x));
@@ -621,18 +583,15 @@ fn computeVertexBio(v: qm.Vertex, n0: Vec3, sp: CharSpec, is_face_vert: bool) Ve
             (0.42 + 0.34 * fem) * thigh_bell +
             0.30 * calf_bell) * foot_fade;
 
-        // Thin adipose naturally over bony landmarks (clavicle, patella, ankle)
         adip *= (1.0 - 0.55 * gauss(p.y - sp.y_clavicle, 0.026));
         adip *= (1.0 - 0.68 * gauss(p.y - sp.y_knee, 0.036) * smoothstep(0.05, 0.75, n0.z));
         adip = @max(adip, 0.22 * sole_w);
     }
 
-    // 3. C1-Continuous Gravitational Ptosis Mobility (ZERO bone-boundary shelves on Elder Lax!)
     var lax: f32 = (1.0 - lig);
     if (is_hand or is_foot) {
         lax *= 0.08;
     } else if (is_arm_any) {
-        // Authentic triceps "bat-wing" drape on upper posterior-inferior arm, tapering smoothly to wrist!
         const upper_triceps = smoothstep(sp.y_waist + 0.01, sp.y_axilla - 0.03, p.y) * smoothstep(-0.25, 0.75, -n0.z + 0.35 * (-n0.y));
         const arm_fade = smoothstep(sp.y_hip_wide + 0.04, sp.y_waist + 0.04, p.y);
         lax = std.math.clamp(lax * arm_fade * (0.25 + 0.85 * upper_triceps), 0.0, 1.0);
@@ -649,7 +608,6 @@ fn computeVertexBio(v: qm.Vertex, n0: Vec3, sp: CharSpec, is_face_vert: bool) Ve
         lax = std.math.clamp(lax * (0.18 + 0.85 * belly_apron + 0.74 * bust_ptosis + 0.62 * glute_droop + 0.28 * thigh_soft + 0.22 * supra_knee) * (0.32 + 0.68 * shin_fade), 0.0, 1.0);
     }
 
-    // 4. Stylized Anime & Real-Human Cranial Face Protection (C1-smooth across jawline & submental floor!):
     var face_lock: f32 = 0.0;
     if (b0 == .head or is_face_vert) {
         const not_under_chin = smoothstep(-0.52, -0.08, n0.y);
@@ -657,16 +615,11 @@ fn computeVertexBio(v: qm.Vertex, n0: Vec3, sp: CharSpec, is_face_vert: bool) Ve
             const front_face = smoothstep(0.10, 0.55, n0.z) * smoothstep(sp.y_chin + 0.002, sp.yMouth() + 0.010, p.y) * not_under_chin;
             face_lock = std.math.clamp(front_face * sp.stylize_anime, 0.0, 1.0);
         } else {
-            // Smoothly preserve front orbital/nasal/oral features on real humans while letting the entire ovoid
-            // neurocranium, occiput, jawline & neck wrap continuously onto L1 skull & L2 muscles (ZERO scalp cliff!)
             const front_features = smoothstep(sp.y_chin + 0.006, sp.yMouth() - 0.002, p.y) * smoothstep(0.26, 0.68, n0.z) * not_under_chin;
             face_lock = std.math.clamp(front_features * 0.88, 0.0, 1.0);
         }
     }
 
-    // 5. Platysma & Deep Investing Cervical Fascia Sleeve (`lamina superficialis fasciae cervicalis`):
-    //    Broad C2-smooth Gaussian envelope bridging inter-muscular cervical crevices & supraclavicular hollow
-    //    with ZERO sharp iso-contour steps anywhere on head, neck, or shoulder!
     const y_collar = sp.y_clavicle * 0.45 + sp.y_neck_base * 0.55;
     const collar_band = gauss(p.y - y_collar, 0.042) * (1.0 - smoothstep(sp.shoulder_x * 0.72, sp.shoulder_x * 1.04, @abs(p.x)));
     const y_neck_mid = sp.y_neck_base * 0.46 + sp.y_chin * 0.54;
@@ -674,11 +627,8 @@ fn computeVertexBio(v: qm.Vertex, n0: Vec3, sp: CharSpec, is_face_vert: bool) Ve
     const cervical_sleeve = gauss(p.y - y_neck_mid, 0.052) *
         (1.0 - smoothstep(sp.neck_rx * 1.30, sp.shoulder_x * 0.92, @abs(p.x))) * platysma_gain;
     const collar_bridge = std.math.clamp(@max(collar_band, cervical_sleeve), 0.0, 1.0);
-    // Keep collar drape gentle even on elder laxity so neck base never folds into black self-intersecting creases
     lax *= (1.0 - 0.68 * collar_band);
 
-    // 6. Continuous subcutaneous fat layer over the pelvis and thighs (replaces the shape role of discrete fat pads):
-    //    one thickness field, thickest over the lower gluteal pole, then the trochanteric hip, upper buttock and thigh.
     const hk = sp.height / 1.629;
     var env_w: f32 = 0.0;
     var fat_t: f32 = 0.0;
@@ -713,14 +663,6 @@ fn computeVertexBio(v: qm.Vertex, n0: Vec3, sp: CharSpec, is_face_vert: bool) Ve
     };
 }
 
-/// Subcutaneous envelope over the pelvis and thighs, solved once before the shell dynamics as an obstacle problem on
-/// a normal offset `u` of the sculpted cage:
-///   minimise  sum (u - u*)^2 + smoothness(u)   subject to   u >= r,
-/// where `r` is how far the vertex must move so the smoothed deep-tissue distance reaches the fat thickness (from a field
-/// of closed primitives: no open-shell inside/outside ambiguity), and `u*` is the rest offset (0 keeps the sculpt,
-/// `r` hugs the anatomy; skin tightness on realistic bodies leans toward `r`). Projected Jacobi with two smoothing
-/// passes per sweep spreads any protrusion into a broad swell instead of a knob or a shelf. The region is then held to
-/// that rest shape during the solve, and only the final locks re-check mesh contact.
 fn solveEnvelope(gpa: std.mem.Allocator, mesh: *QuadMesh, active: []const bool, bio: []VertexBio, norm: []const Vec3, grid: *const TissueGrid, sp: CharSpec) !void {
     const nv = mesh.verts.items.len;
     const r = try gpa.alloc(f32, nv);
@@ -739,7 +681,6 @@ fn solveEnvelope(gpa: std.mem.Allocator, mesh: *QuadMesh, active: []const bool, 
                 const k = 0.010 + 0.40 * bi.fat_t;
                 const mask: u16 = spec.partBit(.torso) |
                     (if (p.x > 0.006) spec.partBit(.leg_l) else if (p.x < -0.006) spec.partBit(.leg_r) else spec.partBit(.leg_l) | spec.partBit(.leg_r));
-                // Two Newton steps along the normal onto the level set d_k = t (signed: negative = may sink in).
                 var u: f32 = 0;
                 for (0..3) |_| {
                     const e = c.grid.evalEnvelope(p.add(n.mul(u)), mask, k);
@@ -790,7 +731,6 @@ fn solveEnvelope(gpa: std.mem.Allocator, mesh: *QuadMesh, active: []const bool, 
         }
         for (0..nv) |i| {
             if (bio[i].env_w <= 0.0) continue;
-            // Outside the region the offset is anchored at 0 (smooth fade through env_w).
             const anchored = u[i] * bio[i].env_w;
             u[i] = @max(r[i] * bio[i].env_w, anchored + 0.012 * (tgt[i] * bio[i].env_w - anchored));
         }
@@ -802,8 +742,6 @@ fn solveEnvelope(gpa: std.mem.Allocator, mesh: *QuadMesh, active: []const bool, 
     }
 }
 
-/// Projects vertex `p` strictly outside ALL bone and multi-layer overlapping muscle triangles in `bio.part_mask`
-/// using Strict Net-Exit Outward Escape Ray (zero false concave pulls!) + Voronoi closest-point clearance!
 inline fn projectOntoBarrier(
     bvh: *const PartBarrierBvh,
     extra_bvh: ?*const PartBarrierBvh,
@@ -820,7 +758,6 @@ inline fn projectOntoBarrier(
 ) Vec3 {
     var p = p_in;
     var ray_hit_any = false;
-    // 1. Strict Net-Exit Outward Escape Ray catches genuine multi-layer penetrations with ZERO concave false triggers!
     if (do_ray) {
         const max_ray: f32 = 0.044 - 0.028 * bio.extremity_w - 0.0095 * bio.toe_w - 0.010 * bio.collar_bridge;
         const rhit = bvh.queryOutwardRayWithExtra(extra_bvh, bio.part_mask, p, n_ref, max_ray);
@@ -837,7 +774,6 @@ inline fn projectOntoBarrier(
         }
     }
 
-    // 2. Smooth Voronoi closest-point query for fascia adhesion distance & exterior/grazing edge clearance!
     const hit = bvh.queryPartsWithExtra(extra_bvh, bio.part_mask, p, n_ref, 0.024);
 
     var d_min: f32 = 1e6;
@@ -885,14 +821,10 @@ inline fn projectOntoBarrier(
             }
         }
     }
-    // Only re-shoot outward escape ray next substep if vertex is currently inside/grazing the barrier!
     out_needs_ray.* = ray_hit_any or pushed_close or (d_min < @max(bone_margin, soft_margin) + 0.003);
     return p;
 }
 
-/// Strictly enforces zero penetration against ALL overlapping multi-layer muscle shells & cortical bones:
-/// Pass A: Strict Net-Exit `queryOutwardRay` escapes every layered shell cleanly (zero concave pull!).
-/// Pass B: Exact Voronoi `queryParts` clears grazing tangent edges -> 0.000mm penetration!
 fn strictBarrierPass(
     mesh: *QuadMesh,
     bvh: *const PartBarrierBvh,
@@ -950,7 +882,6 @@ fn strictBarrierPass(
             for (s..e) |i| {
                 if (!c.active[i]) continue;
                 const bi = c.bio[i];
-                // The envelope solve owns contact there during the solve; only the final locks (audit normals) re-check it.
                 if (!c.use_audit_norm and bi.env_w > 0.5) continue;
                 var b_cont = c.bone_base * (1.0 - 0.34 * bi.extremity_w) - 0.00025 * bi.ankle_taut_w + extra_pad * 0.75 * bi.extremity_w;
                 b_cont += 0.0022 * bi.sole_w;
@@ -981,7 +912,6 @@ fn strictBarrierPass(
                 const do_ray = c.force_ray or (if (c.ray_needed) |rn| rn[i] != 0 else true);
                 var any_ray_push = false;
                 if (do_ray) {
-                    // Pass A: Strict Net-Exit Outward Ray escape (at most 2 shots if escaping bone enters adjacent thin muscle!)
                     for (0..2) |_| {
                         const rhit = c.bvh.queryOutwardRayWithExtra(c.extra_bvh, bi.part_mask, p, n_ref, max_ray);
                         var req_ray: f32 = 0.0;
@@ -996,7 +926,6 @@ fn strictBarrierPass(
                     }
                 }
 
-                // Pass B: Exact Voronoi closest-point clearance (breaks immediately on step 0 for already-clear verts!)
                 var any_vor_push = false;
                 var min_sd: f32 = 1e6;
                 for (0..c.steps) |_| {
@@ -1067,7 +996,6 @@ pub fn shrinkWrapToAnatomyEx(
 ) !WrapStats {
     const nv = mesh.verts.items.len;
 
-    // 1. Reuse Stage 2 bone+muscle BVH when provided (eliminating duplicate 420k-tri build!) + tiny fat BVH if anime!
     var owned_bvh: ?PartBarrierBvh = null;
     defer if (owned_bvh) |*b| b.deinit();
     var owned_fat_bvh: ?PartBarrierBvh = null;
@@ -1089,7 +1017,6 @@ pub fn shrinkWrapToAnatomyEx(
     };
     const extra_bvh: ?*const PartBarrierBvh = if (owned_fat_bvh) |*fb| fb else null;
 
-    // 2. Identify closed manifold skin vertices (ZERO `skip` on hands, wrists, feet, soles, neck, or cranium!)
     const active = try gpa.alloc(bool, nv);
     defer gpa.free(active);
     @memset(active, false);
@@ -1118,7 +1045,6 @@ pub fn shrinkWrapToAnatomyEx(
     defer gpa.free(vnorm);
     @memcpy(vnorm, orig_norm);
 
-    // 3. Precompute biological maps in parallel across all CPU cores!
     const bio = try gpa.alloc(VertexBio, nv);
     defer gpa.free(bio);
     {
@@ -1138,13 +1064,11 @@ pub fn shrinkWrapToAnatomyEx(
         jobs.parallelFor(nv, 512, BioCtx, &bctx, bioWork);
     }
 
-    // 3b. Subcutaneous envelope (pelvis, buttocks, hips, thighs): obstacle-constrained smooth offset of the cage.
     try solveEnvelope(gpa, mesh, active, bio, orig_norm, grid, sp);
     for (0..nv) |i| orig_pos[i] = mesh.verts.items[i].pos;
     computeVertexNormals(mesh, orig_norm);
     @memcpy(vnorm, orig_norm);
 
-    // 4. Build XPBD structural + shear edge list and 1-ring adjacency for bending/bridging
     const deg = try gpa.alloc(u32, nv);
     defer gpa.free(deg);
     @memset(deg, 0);
@@ -1177,7 +1101,6 @@ pub fn shrinkWrapToAnatomyEx(
                 });
             }
         }
-        // Shear diagonals preserve quad regularity under large fat inflation or gravitational slide!
         const diags = [2][2]u32{ .{ q.v[0], q.v[2] }, .{ q.v[1], q.v[3] } };
         for (diags) |dg| {
             const dv = orig_pos[dg[0]].sub(orig_pos[dg[1]]);
@@ -1215,11 +1138,9 @@ pub fn shrinkWrapToAnatomyEx(
         }
     }
 
-    // Working position buffer for Jacobi & Taubin passes
     const tmp_pos = try gpa.alloc(Vec3, nv);
     defer gpa.free(tmp_pos);
 
-    // 5. Biomechanical Hyperelastic Parameters
     const tight = std.math.clamp(sp.skin_tightness, 0.0, 1.0);
     const laxity = std.math.clamp(sp.skin_laxity, 0.0, 1.0);
     const bend_k = std.math.clamp(sp.skin_bend_stiffness, 0.05, 1.0);
@@ -1227,11 +1148,7 @@ pub fn shrinkWrapToAnatomyEx(
     const bone_min: f32 = 0.0026;
     const soft_min: f32 = 0.0022;
 
-    // 6. Coupled XPBD Thin-Shell Biomechanical Substeps:
-    //    Use Vulkan 1.3 GPU Compute Shader when available (all 16 substeps + polish + final locks resident in VRAM!),
-    //    otherwise fall back seamlessly to 24-thread CPU parallel solver!
     var solved_on_gpu = false;
-    // The subcutaneous envelope solve is CPU-only for now (not in `skin_wrap.comp`): any envelope vertex keeps it on CPU.
     var any_env = false;
     for (bio) |bi| {
         if (bi.env_w > 0.0) {
@@ -1267,7 +1184,6 @@ pub fn shrinkWrapToAnatomyEx(
     }
 
     if (!solved_on_gpu) {
-    // Build lock-free gather lists for parallel XPBD edge springs & parallel vertex normals!
     const EdgeGather = struct { other: u32, rest_len: f32, stiff: f32, is_diag: bool };
     const e_cnt = try gpa.alloc(u32, nv);
     defer gpa.free(e_cnt);
@@ -1327,12 +1243,11 @@ pub fn shrinkWrapToAnatomyEx(
     const n_substeps: usize = @max(opts.substeps, 1);
     for (0..n_substeps) |sub| {
         const prog = @as(f32, @floatFromInt(sub)) / @as(f32, @floatFromInt(n_substeps));
-        const anneal = 1.0 - 0.55 * prog; // gradually cools into static mechanical equilibrium!
+        const anneal = 1.0 - 0.55 * prog;
         const periodic_ray = (sub == 0) or (sub + 1 == n_substeps) or ((sub % 4) == 0);
 
         if (sub % 2 == 0) computeVertexNormalsFast(mesh.verts.items, q_off, q_cnt, v_quads, vnorm);
 
-        // 6A. External Forces: Fascia Adhesion + Subcutaneous Adipose Volume + Gravity Slide + Barrier Contact (Parallel!)
         {
             const ExtCtx = struct {
                 verts: []qm.Vertex,
@@ -1467,7 +1382,6 @@ pub fn shrinkWrapToAnatomyEx(
             jobs.parallelFor(nv, 64, ExtCtx, &ectx, extWork);
         }
 
-        // 6B. Lock-Free 24-Thread Parallel XPBD Membrane Stretch Constraints (Exact Jacobi Gather!)
         {
             const EdgeCtx = struct {
                 verts: []qm.Vertex,
@@ -1544,7 +1458,6 @@ pub fn shrinkWrapToAnatomyEx(
             jobs.parallelFor(nv, 256, EdgeCtx, &edctx, solveE);
         }
 
-        // 6C. Bending Stiffness & Morphological Groove-Bridging Pass (Parallel Taubin Volume-Preserving!)
         const bend_rounds: usize = if (bend_k > 0.65) 3 else if (bend_k > 0.30) 2 else 1;
         const lam_b = (0.14 + 0.30 * bend_k) * anneal;
         {
@@ -1604,17 +1517,14 @@ pub fn shrinkWrapToAnatomyEx(
             }
         }
 
-        // 6D. Strict Per-Part Exact Triangle BVH + Net-Exit Ray Contact Projection (Parallel + Tight Radius!)
         strictBarrierPass(mesh, bvh_ptr, extra_bvh, grid, active, bio, orig_norm, vnorm, ray_needed, periodic_ray, bone_min, soft_min, 2, 0.012, false);
     }
 
-    // 7. Final High-Precision Contact Convergence + Smooth Dermal Fairing (ZERO spikes, ZERO poke-through!)
     const n_polish = opts.polish_rounds;
     for (0..n_polish) |it| {
         const decay = 1.0 - @as(f32, @floatFromInt(it)) * 0.14;
         computeVertexNormalsFast(mesh.verts.items, q_off, q_cnt, v_quads, vnorm);
         strictBarrierPass(mesh, bvh_ptr, extra_bvh, grid, active, bio, orig_norm, vnorm, ray_needed, (it == 0), bone_min + 0.0007, soft_min + 0.0007, 4, 0.015, false);
-        // Volume-preserving parallel Taubin polish
         const lam_f = (0.24 + 0.24 * bend_k) * decay;
         const PTauCtx = struct {
             verts: []qm.Vertex,
@@ -1670,10 +1580,8 @@ pub fn shrinkWrapToAnatomyEx(
         }
     }
     computeVertexNormalsFast(mesh.verts.items, q_off, q_cnt, v_quads, vnorm);
-    // Final Lock 1: 100% forced full outward ray + 12-step exact Voronoi clearance!
     strictBarrierPass(mesh, bvh_ptr, extra_bvh, grid, active, bio, orig_norm, vnorm, ray_needed, true, bone_min, soft_min, 12, 0.036, true);
 
-    // 7B. Parallel Strictly Pure-Tangential Collar Relaxation
     {
         const ColCtx = struct {
             verts: []qm.Vertex,
@@ -1715,11 +1623,9 @@ pub fn shrinkWrapToAnatomyEx(
         }
     }
     computeVertexNormalsFast(mesh.verts.items, q_off, q_cnt, v_quads, vnorm);
-    // Final Lock 2: 100% forced full outward ray + 12-step exact Voronoi clearance (guarantees 0.000mm!)
     strictBarrierPass(mesh, bvh_ptr, extra_bvh, grid, active, bio, orig_norm, vnorm, null, true, bone_min, soft_min, 12, 0.036, true);
-    } // end CPU fallback solver
+    }
 
-    // 8. Quantitative Biomechanical Audit (Parallel! Skip 215k-vert Winding check in fast interactive mode!)
     if (!opts.full_audit) {
         var wrapped_fast: usize = 0;
         for (0..nv) |i| if (active[i]) {
@@ -1814,7 +1720,6 @@ pub fn shrinkWrapToAnatomyEx(
     var winding = try ClosedSkinWinding.build(gpa, mesh);
     defer winding.deinit();
 
-    // Parallel Winding Audit over 120k bone verts + 95k muscle verts!
     const PokeChunk = struct { count: usize = 0, max_poke: f32 = 0, worst_y: f32 = 0 };
     const n_chunks: usize = 64;
     var bone_chunks: [n_chunks]PokeChunk = @splat(.{});
@@ -1913,8 +1818,6 @@ pub fn shrinkWrapToAnatomyEx(
     };
 }
 
-/// Automatically seats ALL superficial veins (L4) at authentic hypodermal fascia depth (~6.5mm inside L5 skin)
-/// using exact 3D Generalized Winding Number so NO blue vein ever pokes outside opaque skin on ANY phenotype!
 pub fn seatVesselsInsideSkin(gpa: std.mem.Allocator, anat: *sys.AnatomyScene, skin: *const QuadMesh) !void {
     const nv = skin.verts.items.len;
     const vnorm = try gpa.alloc(Vec3, nv);

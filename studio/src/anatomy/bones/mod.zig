@@ -1,14 +1,3 @@
-//! Layer 1 (L1): Modular High-Precision Parametric Human Skeleton Orchestrator.
-//! Delegates each anatomical region to a dedicated osteology module:
-//!   - `bone_skull.zig`  : Cranium, orbits, nasal cavity, zygomatic arches, maxilla + teeth, mandible + teeth
-//!   - `bone_thorax.zig` : 24 articulated vertebrae (C1-L5), sacrum + coccyx, 3-part sternum, 12 pairs of sculpted ribs
-//!   - `bone_pelvis.zig` : Paired sculpted Os Coxae (ilium wing/crest, acetabulum, ischium, pubis, obturator foramen)
-//!   - `bone_arm.zig`    : S-clavicles, curved scapulae + spine/acromion/coracoid/glenoid, humerus, ulna, radius, 27-bone hands
-//!   - `bone_leg.zig`    : Femur (head/neck/trochanters/condyles), patella, triangular tibia, slender fibula, 26-bone feet
-//!
-//! Each module writes:
-//!   1) High-precision museum-grade 3D pure-quad bone geometry directly to `bones_mesh`
-//!   2) Lightweight invisible collision proxies (`visible = false, supports_skin = true`) to `scene` for fast L5 skin wrap!
 const std = @import("std");
 const spec = @import("../../core/spec.zig");
 const ansur = @import("../../core/ansur2.zig");
@@ -32,8 +21,6 @@ pub const BoneRegion = enum {
     leg,
 };
 
-/// Stamps every vertex in `mesh.verts[start_v..]` with its exact anatomical part ID in `bones[0..1]`
-/// so the V2 part-isolated exact triangle BVH achieves zero cross-limb interference.
 pub fn stampPart(mesh: *qm.QuadMesh, start_v: usize, part: spec.AnatPart) void {
     const pid: u8 = @intFromEnum(part);
     for (mesh.verts.items[start_v..]) |*v| {

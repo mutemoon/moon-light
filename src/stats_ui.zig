@@ -1,4 +1,3 @@
-//! Post-match statistics screen: MVP/SVP ratings, Damage/Taken/Healing bar charts, and Team Gold-Diff curve.
 const std = @import("std");
 const ui = @import("ui.zig");
 const style = @import("style.zig");
@@ -60,7 +59,6 @@ pub fn draw(st: *State, u: *Ui, g: *Game, side: u8) void {
     const ph: f32 = 508;
     u.panel(.{ .x = x, .y = top, .w = w, .h = ph });
 
-    // Tabs
     for ([_]struct { t: Tab, name: []const u8 }{
         .{ .t = .overview, .name = "总览与评价" },
         .{ .t = .charts, .name = "伤害 / 承伤 / 治疗" },
@@ -73,7 +71,6 @@ pub fn draw(st: *State, u: *Ui, g: *Game, side: u8) void {
         if (u.button(tr)) st.tab = tb.t;
     }
 
-    // Precompute MVP / SVP and max metrics
     var max_dmg: f32 = 1;
     var max_taken: f32 = 1;
     var max_heal: f32 = 1;
@@ -146,7 +143,6 @@ pub fn draw(st: *State, u: *Ui, g: *Game, side: u8) void {
         }
         if (tip_id != .none) shop_ui.itemTip(u, tip_id, @splat(.none), tip_x, tip_y, .board, false, 0, true);
     } else if (st.tab == .charts) {
-        // Metric toggle buttons
         for ([_]struct { m: @TypeOf(st.metric), name: []const u8, col: ui.Color }{
             .{ .m = .dealt, .name = "对英雄伤害", .col = phys_c },
             .{ .m = .taken, .name = "承受总伤害", .col = mag_c },
@@ -191,7 +187,6 @@ pub fn draw(st: *State, u: *Ui, g: *Game, side: u8) void {
             }
         }
     } else {
-        // Team gold-difference curve (blue - red sampled every 60s)
         u.label(x + 24, body_y + 12, 15, .left, white, "团队经济差走势（我方领先向上 / 落后向下）");
         const gr: Rect = .{ .x = x + 64, .y = body_y + 40, .w = w - 104, .h = 376 };
         u.round(gr, 4, ui.rgba(style.ui.slot, 0.8), rim, 1);
@@ -219,7 +214,6 @@ pub fn draw(st: *State, u: *Ui, g: *Game, side: u8) void {
     }
 }
 
-/// Minimap overlays: active wards + Dragon / Baron pit markers & spawn timers.
 pub fn drawMinimapExtras(u: *Ui, g: *Game, r: Rect, side: u8) void {
     const map = game.map;
     for (g.wards.list) |w| {
@@ -247,7 +241,6 @@ pub fn drawMinimapExtras(u: *Ui, g: *Game, r: Rect, side: u8) void {
     }
 }
 
-/// Top bar dragon soul stacks & Baron buff indicator.
 pub fn drawTopObjectives(u: *Ui, g: *Game, bar_r: Rect, side: u8) void {
     const d0 = g.objectives.dragon_stacks[side];
     const d1 = g.objectives.dragon_stacks[1 - side];
@@ -262,7 +255,6 @@ pub fn drawTopObjectives(u: *Ui, g: *Game, bar_r: Rect, side: u8) void {
     }
 }
 
-/// Trinket ward slot (`F`) shown right beside Flash (`D`) in the bottom HUD.
 pub fn drawTrinket(u: *Ui, hero: anytype, x: f32, y: f32) void {
     const wr: Rect = .{ .x = x + 462, .y = y + 6, .w = 40, .h = 17 };
     const ready = hero.ward_charges > 0;

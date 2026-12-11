@@ -1,14 +1,3 @@
-//! ReleaseFast Resident Plugin Host & Multi-Agent Fast Inspector (`studio/src/app/runner_main.zig`).
-//!
-//! ZERO imports of ANY editable anatomy/skin part module (`bones/*`, `muscles/*`, `tissues/*`, `skin/{body,head,hair}.zig`)!
-//! Therefore editing any part file NEVER recompiles `studio-runner.exe` (0.00s host compile!).
-//!
-//! Workflow executed per agent iteration:
-//!   1. Loads upstream L1/L2 binary snapshot from `.zig-cache/studio_snap/` in ~15-35ms (auto-spawns `studio-look --dump-snap` on first cold miss).
-//!   2. Dynamically loads the freshly-built micro-DLL (`part_<name>.dll`, compiled in ~1.0s) and invokes `studio_part_build`.
-//!   3. All BVH builds & queries from the Debug DLL transparently execute inside THIS ReleaseFast host via `HostBvhApi`.
-//!   4. Compiles layered mesh (24-thread ReleaseFast), runs Vulkan GPU Compute skin wrap (if `skin`), renders multi-view sheet,
-//!      optionally stitches `--ref=<image>` side-by-side (`[REF | RENDER]`), saves fast PNG, and emits exact JSON telemetry!
 const std = @import("std");
 const builtin = @import("builtin");
 const math = @import("ui_kit").math;
@@ -76,9 +65,6 @@ fn blitSubImage(dst: []u8, dst_w: u32, src: []const u8, src_w: u32, src_h: u32, 
     }
 }
 
-// =============================================================================
-// Host BVH Acceleration Callbacks (called from Debug DLL -> executed in ReleaseFast Host!)
-// =============================================================================
 const HostBvhCtx = struct {
     gpa: std.mem.Allocator,
     bone_snapper: ?*const ba.BoneCortexSnapper = null,
@@ -200,9 +186,6 @@ const HOST_BVH_API: bvh_host.HostBvhApi = .{
     .layer_bvh_query_nearest = &cbLayerBvhNearest,
 };
 
-// =============================================================================
-// Host Emit Receiver (Host owns 100% of returned buffers -> ZERO cross-DLL frees!)
-// =============================================================================
 const EmitCtx = struct {
     gpa: std.mem.Allocator,
     mesh: qm.QuadMesh,
@@ -239,9 +222,6 @@ const HOST_EMIT_API: abi.HostEmitApi = .{
     .emit_strands = &cbEmitStrands,
 };
 
-// =============================================================================
-// Auto-Snapshot Loader (spawns `studio-look --dump-snap` ONCE on cache miss!)
-// =============================================================================
 fn ensureSnapExists(
     gpa: std.mem.Allocator,
     io: std.Io,
@@ -253,11 +233,10 @@ fn ensureSnapExists(
 ) !bool {
     if (!force_rebuild) {
         if (std.Io.Dir.cwd().statFile(io, snap_path, .{})) |_| {
-            return true; // Cache HIT!
+            return true;
         } else |_| {}
     }
 
-    // Locate studio-look executable installed alongside studio-runner
     const look_exe = if (builtin.os.tag == .windows) "zig-out/bin/studio-look.exe" else "zig-out/bin/studio-look";
     var arg_dump: [64]u8 = undefined;
     var arg_out: [320]u8 = undefined;
@@ -331,7 +310,6 @@ fn invokePlugin(
     return res;
 }
 
-/// 16 fine-grained anatomical inspection lenses (`--focus=<region>`) usable across ANY layer (bones/muscles/fat/veins/skin/hair)!
 const FocusRegion = enum(u8) {
     head,
     neck_shoulder,
@@ -366,7 +344,6 @@ fn posedJoint(sp: spec.CharSpec, pr: pose_mod.PoseResult, b: spec.Bone) Vec3 {
     return Vec3.init(h[0], h[1] + pr.y_shift, h[2]);
 }
 
-/// Generates a tailored 6-panel close-up camera rig for any of the 16 fine anatomical focus regions!
 fn buildFocusCams(
     focus: FocusRegion,
     sp: spec.CharSpec,
@@ -475,7 +452,6 @@ fn buildFocusCams(
             mk(Vec3.init(0, sp.y_waist, 0.0), 42, 6, 1.12 * k, 26, .wire_clay, skin_only, 0),
         },
         .pelvis => .{
-            // Buttock check: back / profile / 3-4 back, toon on top, clay underneath (same cameras).
             mk(Vec3.init(0, sp.y_hip_joint - 0.02 * k, 0.0), 0, 4, 1.10 * k, 27, .toon, layers, outline),
             mk(Vec3.init(0, sp.y_hip_joint - 0.02 * k, 0.0), 90, 2, 1.10 * k, 27, .toon, layers, outline),
             mk(Vec3.init(0, sp.y_hip_joint - 0.02 * k, 0.0), 144, 8, 1.10 * k, 27, .toon, layers, outline),
@@ -615,7 +591,7 @@ pub fn main(init: std.process.Init) !void {
     var quick: bool = false;
     var fast_img: bool = false;
     var rebuild_snap: bool = false;
-    var lod: u32 = 1; // Fast LOD1 default for skin iteration (66ms GPU!); pass `--lod=2` for final check!
+    var lod: u32 = 1;
 
     var mass_ov: ?f32 = null;
     var fat_ov: ?f32 = null;
@@ -677,7 +653,6 @@ pub fn main(init: std.process.Init) !void {
     const kind = PartKind.parse(part_str orelse return error.MissingPartArg) orelse return error.InvalidPartArg;
     const dpath = dll_path orelse return error.MissingDllArg;
 
-    // Smart default preset & pose per part
     const default_preset: params_mod.PresetId = if (kind.isBone())
         .real_female
     else if (kind.isMuscle() or kind == .veins)
@@ -702,7 +677,6 @@ pub fn main(init: std.process.Init) !void {
     var out_buf: [256]u8 = undefined;
     const out_path = out_override orelse try std.fmt.bufPrint(&out_buf, "zig-out/studio/part_{s}.png", .{@tagName(kind)});
 
-    // Load micro-DLL plugin
     var dyn = try ref_stitch.SharedLib.open(gpa, dpath);
     defer dyn.close();
     const build_fn = dyn.lookup(abi.BuildPartFn, "studio_part_build") orelse return error.MissingPluginSymbol;
@@ -724,9 +698,6 @@ pub fn main(init: std.process.Init) !void {
     var worst_poke_y: f32 = 0;
     var part_res: abi.AbiPartResult = .{};
 
-    // =========================================================================
-    // PATH 1: L1 BONES (Zero upstream snapshot needed!)
-    // =========================================================================
     if (kind.isBone()) {
         const t_p = nowTime(io);
         var dummy = qm.QuadMesh.init(gpa);
@@ -830,9 +801,6 @@ pub fn main(init: std.process.Init) !void {
         return;
     }
 
-    // =========================================================================
-    // PATH 2: L2 MUSCLES (Loads cached L1 Bones+BVH in ~15ms -> shares 1 Bone BVH across Base/Atrophy/Hypertrophy!)
-    // =========================================================================
     if (kind.isMuscle()) {
         const t_s = nowTime(io);
         const bkey = snap_cache.computeBonesKey(io, p, pk);
@@ -992,9 +960,6 @@ pub fn main(init: std.process.Init) !void {
         return;
     }
 
-    // =========================================================================
-    // PATH 3: L3 FAT, L4 VEINS, L5 SKIN (Seamless Body+Head), L6 HAIR (Loads cached L1+L2+BVH Anatomy Snapshot!)
-    // =========================================================================
     const t_s = nowTime(io);
     const akey = snap_cache.computeAnatomyKey(io, p, pk);
     var spath_buf: [256]u8 = undefined;
@@ -1040,7 +1005,6 @@ pub fn main(init: std.process.Init) !void {
             try em.scene.meshLayers(&vessel_mesh, .{ .bone = false, .muscle = false, .fat = false, .vessel = true }, false);
         },
         .hair => {
-            // Reuses cached posed skin mesh as head base + subdivides ONLY hair (~2ms)!
             try skin_mesh.appendMesh(&asnap.skin_lod1);
             var sm_hair = try subdiv.subdivide(gpa, &em.mesh, 1);
             defer sm_hair.deinit();
@@ -1064,8 +1028,6 @@ pub fn main(init: std.process.Init) !void {
             var grid = try anat_tmp.buildTissueGrid(true);
             defer grid.deinit();
 
-            // Use exact same 24-thread CPU XPBD wrap solver as `studio-look` (with Final Lock 1/2 + Collar Relaxation)
-            // so `max_pen_mm`, `exposed_bone`, and `exposed_muscle` match production 1:1!
             const ws = try skin_wrap.shrinkWrapToAnatomyEx(gpa, &sm, &asnap.bones_mesh, &asnap.muscles_mesh, &empty, &grid, sp, .{
                 .prebuilt_bvh = &asnap.surface_snapper.bvh,
                 .bvh_gen = 1,

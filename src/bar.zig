@@ -1,7 +1,3 @@
-//! Animated bars for the HUD: a front that eases to its goal, a damage trail that lags behind,
-//! a heal shimmer, a jolt on big hits, a low-hp pulse, and fades for fog, brush and death.
-//! Overhead bars are still (ui.frag mode 8); panel bars flow like liquid and silk (mode 10, 11). Time is the frame clock.
-//! Pure state, no allocation. Every ease is exp-based, so the motion is the same at any frame rate.
 const std = @import("std");
 const ecs = @import("ecs.zig");
 const ui = @import("ui.zig");
@@ -10,26 +6,25 @@ const style = @import("style.zig");
 const Entity = ecs.Entity;
 const Rect = ui.Rect;
 
-const hold_s = 0.4; // the trail waits this long before it drops
+const hold_s = 0.4;
 const trail_rate = 3.5;
 const damage_rate = 16.0;
-const heal_rate = 6.0; // healing comes in softly
-const sweep_s = 0.6; // heal shimmer length
-const jolt_min = 0.04; // a single-step drop this big (fraction of the bar) kicks the bar
+const heal_rate = 6.0;
+const sweep_s = 0.6;
+const jolt_min = 0.04;
 const jolt_full = 0.2;
 const jolt_decay = 9.0;
-const vis_rate = 14.0; // fade in and out: fog, brush, off screen
-pub const wrap_s = 0.4; // xp bar sits full this long on level up
-pub const death_s = 0.5; // a dead unit's bar shrinks into grey over this long
+const vis_rate = 14.0;
+pub const wrap_s = 0.4;
+pub const death_s = 0.5;
 
-/// One smoothed fraction. `cur` eases to `goal`; `trail` keeps the old level after damage.
 pub const Gauge = struct {
     cur: f32 = 1,
     trail: f32 = 1,
     goal: f32 = 1,
     hold: f32 = 0,
     sweep: f32 = 0,
-    jolt: f32 = 0, // 0..1, decays
+    jolt: f32 = 0,
     fresh: bool = true,
 
     pub fn reset(g: *Gauge, v: f32) void {
@@ -59,45 +54,67 @@ pub const Gauge = struct {
     }
 };
 
-/// Horizontal offset of a bar after a big hit: a short shiver, never a white flash.
 pub fn shake(g: *const Gauge, clock: f32) f32 {
     return @sin(clock * 52) * g.jolt * 2.5;
 }
 
-/// Per-unit animation state, keyed by entity.
 pub const Slot = struct {
     e: Entity = .none,
-    stamp: u32 = 0, // last frame the unit was in the world
-    vis: f32 = 0, // 0..1: on screen and seen
+    stamp: u32 = 0,
+    vis: f32 = 0,
     alive: bool = true,
-    dying: f32 = -1, // seconds since death, -1 while alive
-    bar_r: Rect = .{ .x = 0, .y = 0, .w = 0, .h = 0 }, // where the hp bar was last drawn
+    dying: f32 = -1,
+    bar_r: Rect = .{ .x = 0, .y = 0, .w = 0, .h = 0 },
     level: u8 = 0,
     wrap: f32 = 0,
+    cc_kind: u8 = 255,
+    cc_peak: f32 = 0,
+    cc_prev: f32 = 0,
     hp: Gauge = .{},
     shield: Gauge = .{},
     mp: Gauge = .{},
     xp: Gauge = .{},
 
-    /// Called once per frame for each unit in the world, before any step.
+    pub fn ccFrac(sl: *Slot, kind_id: ?u8, time: f32, dur: f32) f32 {
+        const k = kind_id orelse {
+            sl.cc_kind = 255;
+            sl.cc_peak = 0;
+            sl.cc_prev = 0;
+            return 0;
+        };
+        if (sl.cc_kind != k or time > sl.cc_prev + 0.05) {
+            sl.cc_kind = k;
+            sl.cc_peak = @max(dur, time);
+        } else {
+            sl.cc_peak = @max(sl.cc_peak, @max(dur, time));
+        }
+        sl.cc_prev = time;
+        return std.math.clamp(time / @max(@max(dur, sl.cc_peak), 0.05), 0, 1);
+    }
+
     pub fn live(sl: *Slot, alive: bool, seen: bool, dt: f32) void {
         const want: f32 = if (seen) 1 else 0;
         sl.vis += (want - sl.vis) * (1 - @exp(-dt * vis_rate));
         if (alive and !sl.alive) {
             sl.alive = true;
             sl.dying = -1;
+            sl.cc_kind = 255;
+            sl.cc_peak = 0;
+            sl.cc_prev = 0;
             sl.hp.fresh = true;
             sl.shield.fresh = true;
             sl.mp.fresh = true;
             sl.xp.fresh = true;
         } else if (!alive and sl.alive) {
             sl.alive = false;
+            sl.cc_kind = 255;
+            sl.cc_peak = 0;
+            sl.cc_prev = 0;
             if (sl.vis > 0.05) sl.dying = 0;
         }
     }
 };
 
-/// Fixed table of slots, indexed by entity index. A slot whose entity changed is reset.
 pub const Store = struct {
     pub const capacity = 512;
     slots: [capacity]Slot = undefined,
@@ -119,8 +136,6 @@ pub const Store = struct {
         return sl;
     }
 
-    /// After the world pass: units that left the world die here (minions are removed, not flagged),
-    /// and dying slots age until they are freed.
     pub fn finish(s: *Store, dt: f32) void {
         for (&s.slots) |*sl| {
             if (sl.e.isNone()) continue;
@@ -142,16 +157,12 @@ fn mix(c: ui.Color, to: [3]f32, t: f32) ui.Color {
     return .{ c[0] + (to[0] - c[0]) * t, c[1] + (to[1] - c[1]) * t, c[2] + (to[2] - c[2]) * t, c[3] };
 }
 
-/// Where a bar sits. `head` is over a unit: static and cheap. The rest are the HUD panel's bars and flow like liquid.
 pub const Kind = enum { head, hp, mp, xp };
 
-/// Per-bar phase, so neighbouring bars never breathe in step.
 fn phase(r: Rect) f32 {
     return @mod(r.x * 0.618 + r.y * 0.377, 1.0);
 }
 
-/// One bar face in a single quad: slot, lag trail, fill, heal band. Overhead bars are ui.frag mode 8; panel bars are mode 10.
-/// When `max_hp > 0`, draws 100-HP half-height ticks and longer 1000-HP major ticks on top.
 pub fn meter(u: *ui.Ui, r: Rect, g: *const Gauge, col: ui.Color, a: f32, pulse: bool, kind: Kind, max_hp: f32) void {
     const f = std.math.clamp(g.cur, 0, 1);
     const t = std.math.clamp(g.trail, f, 1);
@@ -164,7 +175,6 @@ pub fn meter(u: *ui.Ui, r: Rect, g: *const Gauge, col: ui.Color, a: f32, pulse: 
     };
     const p: f32 = if (pulse) 1 else 0;
     const mode: f32 = if (kind == .head) 8 else 10;
-    // Overhead bars move across the screen every frame, so keep a fixed phase instead of hashing r.xy.
     const ph: f32 = if (kind == .head) 0.25 else phase(r);
     u.quad(r, .{ p, kind_id, p, kind_id }, .{ col[0], col[1], col[2], a }, .{ t, g.jolt, k, ph }, .{ mode, 0, 0, f });
     if (max_hp > 100 and r.w >= 30) {
@@ -186,8 +196,6 @@ pub fn meter(u: *ui.Ui, r: Rect, g: *const Gauge, col: ui.Color, a: f32, pulse: 
     }
 }
 
-/// The shield band on top of the hp fill: moon colour, hatched when overhead (ui.frag mode 8, kind 2),
-/// translucent frost silk on a panel (mode 11).
 pub fn shield(u: *ui.Ui, r: Rect, a: f32, panel: bool) void {
     if (panel) {
         u.quad(r, @splat(0), ui.rgba(style.moon, 0.6 * a), .{ 0, 0, 0, phase(r) }, .{ 11, 0, 0, 1 });
@@ -196,10 +204,9 @@ pub fn shield(u: *ui.Ui, r: Rect, a: f32, panel: bool) void {
     u.quad(r, .{ 0, 2, 0, 2 }, ui.rgba(style.moon, 0.95 * a), .{ 0, 0, 0, 0.25 }, .{ 8, 0, 0, 1 });
 }
 
-/// A bar that has died: it shrinks into the middle of its last place and greys out.
 pub fn dying(u: *ui.Ui, sl: *const Slot) void {
     const k = std.math.clamp(sl.dying / death_s, 0, 1);
-    const e = 1 - (1 - k) * (1 - k) * (1 - k); // ease out
+    const e = 1 - (1 - k) * (1 - k) * (1 - k);
     const r = sl.bar_r;
     const w = r.w * (1 - e);
     if (w < 0.5) return;
@@ -214,7 +221,6 @@ test "gauge trail holds after damage, then drops" {
     g.step(0, 1.0 / 30.0);
     try std.testing.expect(g.cur < 0.9);
     try std.testing.expect(g.trail > 0.85);
-    // Long after the hold, the trail has caught up with the front.
     var i: usize = 0;
     while (i < 120) : (i += 1) g.step(0, 1.0 / 30.0);
     try std.testing.expect(g.trail < 0.05);
@@ -226,9 +232,9 @@ test "gauge ease is frame-rate independent" {
     a.step(1, 0);
     b.step(1, 0);
     var i: usize = 0;
-    while (i < 6) : (i += 1) a.step(0, 1.0 / 60.0); // 0.1 s at 60 fps
+    while (i < 6) : (i += 1) a.step(0, 1.0 / 60.0);
     i = 0;
-    while (i < 3) : (i += 1) b.step(0, 1.0 / 30.0); // 0.1 s at 30 fps
+    while (i < 3) : (i += 1) b.step(0, 1.0 / 30.0);
     try std.testing.expectApproxEqAbs(a.cur, b.cur, 0.01);
 }
 
@@ -239,13 +245,24 @@ test "store frees a dead unit's slot after its death fade" {
     const sl = s.slot(e);
     sl.live(true, true, 1);
     sl.vis = 1;
-    s.finish(0.1); // e is in the world, so nothing changes
+    s.finish(0.1);
     try std.testing.expect(sl.alive);
-    s.begin(); // e leaves the world
+    s.begin();
     s.finish(0.1);
     try std.testing.expect(!sl.alive);
     try std.testing.expect(sl.dying > 0 and sl.dying < 0.2);
     var n: usize = 0;
     while (n < 10) : (n += 1) s.finish(0.1);
     try std.testing.expect(sl.e.isNone());
+}
+
+test "slot ccFrac tracks peak duration, refreshes on reapplication, and resets when cleared" {
+    var sl: Slot = .{};
+    try std.testing.expectApproxEqAbs(@as(f32, 0.6), sl.ccFrac(2, 0.6, 1.0), 1e-4);
+    try std.testing.expectApproxEqAbs(@as(f32, 1.0), sl.ccFrac(4, 2.0, 0), 1e-4);
+    try std.testing.expectApproxEqAbs(@as(f32, 0.5), sl.ccFrac(4, 1.0, 0), 1e-4);
+    try std.testing.expectApproxEqAbs(@as(f32, 0.1), sl.ccFrac(4, 0.2, 0), 1e-4);
+    try std.testing.expectApproxEqAbs(@as(f32, 1.0), sl.ccFrac(4, 1.2, 0), 1e-4);
+    try std.testing.expectEqual(@as(f32, 0), sl.ccFrac(null, 0, 0));
+    try std.testing.expectEqual(@as(u8, 255), sl.cc_kind);
 }

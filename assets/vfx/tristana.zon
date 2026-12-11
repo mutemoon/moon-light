@@ -83,6 +83,7 @@
     .skills = .{
         // Q: 急速射击 (Rapid Fire, windup = 0) — tight fiery muzzle ignition + dark iron cannonballs with golden spark trail
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .flash, .pt = .weapon_tip, .r = 0.42, .dur = 0.14, .pal = .gold, .k = 1.18, .a = 0.84 },
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .weapon_tip, .r = 0.26, .h = 0.16, .dur = 0.22, .tex = "cannon_fuse", .ink = true, .toon = true, .col = .a, .pal2 = .gold, .k = 1.16, .a = 0.80, .spin = 4.2 },
@@ -97,6 +98,7 @@
         },
         // W: 火箭跳跃 (Rocket Jump) — windup crouch -> fiery ground takeoff blast -> rocket exhaust leap -> organic crater stomp
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .weapon_tip, .r = 0.36, .dur = 0.20, .pal = .gold, .k = 1.10, .a = 0.72 },
                 .{ .what = .emit, .at = 0.04, .pk = .spark, .pt = .weapon_tip, .count = 6, .jitter = 0.22, .speed = .{ 1.5, 3.0 }, .s0 = 0.14, .s1 = 0.05, .tex = "muzzle_flash", .col = .a, .pal2 = .gold, .k = 1.12, .a = 0.78 },
@@ -125,6 +127,7 @@
         },
         // E: 爆炸火花 (Explosive Charge) — dark spiked iron bomb -> attach pop -> swelling ticking bomb -> fiery crimson-gold detonation
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .weapon_tip, .r = 0.42, .dur = 0.14, .pal = .gold, .k = 1.16, .a = 0.80 },
             },
@@ -165,6 +168,7 @@
         },
         // R: 毁灭射击 (Buster Shot) — cannon charge -> muzzle blast -> colossal dark iron spiked cannonball -> directional golden starburst & knockback
         .{
+            .shape = .single,
             .cast = .{
                 .{ .what = .flash, .pt = .weapon_tip, .r = 0.52, .dur = 0.22, .pal = .gold, .k = 1.20, .a = 0.82 },
                 .{ .what = .light, .pt = .weapon_tip, .r = 4.5, .dur = 0.24, .pal = .gold, .k = 1.18 },
@@ -179,7 +183,6 @@
             .area = .{
                 .{ .what = .flash, .pt = .ground, .up = 1.0, .r = 1.45, .dur = 0.16, .pal = .gold, .k = 1.32, .a = 0.94 },
                 .{ .what = .shell, .at = 0.01, .shell_kind = .beam, .pt = .ground, .up = 1.0, .r = 0.85, .h = 2.2, .dur = 0.22, .tex = "buster_blast", .ink = true, .toon = true, .pal = .gold, .pal2 = .flame, .k = 1.26, .a = 0.86, .shake = 0.42 },
-                .{ .what = .shock, .at = 0.02, .r = 0.0, .r_mul = 1.05, .dur = 0.24, .pal = .gold, .k = 1.18, .a = 0.76 },
                 .{ .what = .emit, .at = 0.01, .pk = .sliver, .pt = .ground, .up = 1.0, .radial = false, .spread = 0.55, .count = 18, .jitter = 0.35, .speed = .{ 6.0, 12.0 }, .up_vel = 1.8, .grav = 4.5, .s0 = 0.26, .s1 = 0.09, .tex = "blast_shrapnel", .pal = .gold, .pal2 = .flame, .k = 1.26, .a = 0.92 },
                 .{ .what = .emit, .at = 0.02, .pk = .flame, .pt = .ground, .up = 0.95, .radial = false, .spread = 0.65, .count = 12, .jitter = 0.35, .speed = .{ 4.5, 9.2 }, .up_vel = 1.4, .s0 = 0.28, .s1 = 0.09, .tex = "muzzle_flash", .pal = .gold, .pal2 = .flame, .k = 1.24, .a = 0.88, .ramp = .ember },
                 .{ .what = .emit, .at = 0.03, .pk = .smoke, .pt = .ground, .up = 0.8, .radial = false, .spread = 0.75, .count = 10, .jitter = 0.45, .speed = .{ 2.2, 5.2 }, .up_vel = 1.2, .s0 = 0.36, .s1 = 0.74, .add = 0, .tex = "powder_smoke", .col = .d, .col2 = .a, .k = 0.70, .a = 0.70, .ramp = .smoke },

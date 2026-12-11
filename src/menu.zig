@@ -1,5 +1,3 @@
-//! Panels around a match: the front menu, gates over everything, the in-game menu, the surrender vote, a LAN room.
-//! They only draw and say what was clicked.
 const std = @import("std");
 const ui = @import("ui.zig");
 const style = @import("style.zig");
@@ -24,7 +22,6 @@ pub fn button(u: *Ui, r: Rect, label: []const u8, enabled: bool) bool {
 
 const front_w: f32 = 236;
 pub const Front = enum { lobby, train, host, join, replay };
-/// Everything that can be started besides picking a hero. `rooms`: open rooms known, null while signed out.
 pub fn front(u: *Ui, online: bool, rooms: ?usize, notice: []const u8) ?Front {
     const x = u.w - 28 - u.safe_right - front_w;
     const top = 24 + u.safe_top;
@@ -48,7 +45,6 @@ pub fn front(u: *Ui, online: bool, rooms: ?usize, notice: []const u8) ?Front {
     return out;
 }
 
-/// Covers the game while an update is fetched; there is no way around it.
 pub fn updateGate(u: *Ui, up: *update_mod.Updater) void {
     const state = up.state.load(.acquire);
     switch (state) {
@@ -65,7 +61,7 @@ pub fn updateGate(u: *Ui, up: *update_mod.Updater) void {
             u.label(x, r.y + 60, 20, .center, white, "更新没有成功");
             u.label(x, r.y + 104, 14, .center, dim, switch (up.problem.load(.acquire)) {
                 .read_only => "没有写权限。把游戏移到别的文件夹再打开",
-                .translocated => "先把月境拖进“应用程序”文件夹再打开",
+                .translocated => "先把月光拖进“应用程序”文件夹再打开",
                 .network => "网络断了。关掉游戏重新打开，会接着下载",
                 else => "更新包不完整或来源不对。稍后重新打开，或找朋友要新包",
             });
@@ -82,22 +78,20 @@ pub fn updateGate(u: *Ui, up: *update_mod.Updater) void {
     }
 }
 
-/// First start of a package: the world is being sculpted, and there is nothing else to see yet.
 pub fn forgeGate(u: *Ui, done: f32, failed: bool) void {
     u.captured = true;
     u.rect(.{ .x = 0, .y = 0, .w = u.w, .h = u.h }, ui.rgba(style.ink, 1));
     const x = u.w / 2;
-    u.label(x, u.h / 2 - 96, 40, .center, white, "月 境");
+    u.label(x, u.h / 2 - 96, 40, .center, white, "月 光");
     if (failed) {
-        u.label(x, u.h / 2, 16, .center, bad, "没能把世界捏出来：内存可能不够，关掉别的程序再打开");
+        u.label(x, u.h / 2, 16, .center, bad, "未能完成月面场域初始化：内存可能不够，关掉别的程序再打开");
         return;
     }
-    u.label(x, u.h / 2 - 20, 15, .center, dim, "正在把陶土捏成世界，第一次打开要等一会儿");
+    u.label(x, u.h / 2 - 20, 15, .center, dim, "正在构筑月面场域与建筑，第一次打开要等一会儿");
     u.bar(.{ .x = x - 200, .y = u.h / 2 + 16, .w = 400, .h = 14 }, done, ui.rgba(style.ui.moss_hi, 1));
     u.print(x, u.h / 2 + 54, 14, .center, dim, "{d:.0}%", .{@floor(done * 100)});
 }
 
-/// The `i`-th room found on the local network.
 pub fn roomButton(u: *Ui, i: usize, humans: u8, same_version: bool) bool {
     const r: Rect = .{ .x = u.w - 28 - u.safe_right - front_w, .y = 364 + u.safe_top + @as(f32, @floatFromInt(i)) * 40, .w = front_w, .h = 34 };
     u.panel(r);
@@ -108,7 +102,6 @@ pub fn roomButton(u: *Ui, i: usize, humans: u8, same_version: bool) bool {
     return same_version and u.button(r);
 }
 
-/// Picks the side to play; the far side's view is turned so it reads the same.
 pub fn sideButton(u: *Ui, side: u8) bool {
     const r: Rect = .{ .x = 28 + u.safe_left, .y = 24 + u.safe_top, .w = 140, .h = 36 };
     u.panel(r);
@@ -118,7 +111,6 @@ pub fn sideButton(u: *Ui, side: u8) bool {
     return u.button(r);
 }
 
-/// Line over a match that is waiting for something.
 pub fn status(u: *Ui, s: []const u8) void {
     const p: Rect = .{ .x = u.w / 2 - 170, .y = 92 + u.safe_top, .w = 340, .h = 40 };
     u.panel(p);
@@ -132,16 +124,13 @@ pub fn latency(u: *Ui, rtt: f32) void {
     }
 }
 
-/// Opened with Esc during a match.
 pub const Pause = struct {
     open: bool = false,
     ask: ?Ask = null,
     const Ask = enum { surrender, leave };
     pub const Choice = enum { none, settings, feedback, surrender, leave };
-    /// How the match is being played, which decides what leaving means.
     pub const Kind = enum { alone, training, lan_host, guest, arranged, replay };
 
-    /// The button in the corner.
     pub fn corner(p: *Pause, u: *Ui) void {
         const r: Rect = if (is_ios)
             .{ .x = u.w - 14 - u.safe_right - 84, .y = 12 + u.safe_top, .w = 84, .h = 34 }
@@ -194,7 +183,6 @@ pub const Pause = struct {
     }
 };
 
-/// The team's open vote; returns an answer when one was clicked.
 pub fn vote(u: *Ui, g: *game.Game, side: u8) ?bool {
     const v = &g.surrender[side];
     if (v.left <= 0 or g.winner != null) return null;
@@ -213,14 +201,12 @@ pub fn vote(u: *Ui, g: *game.Game, side: u8) ?bool {
     return null;
 }
 
-/// Under the final scoreboard.
 pub fn endButton(u: *Ui, lobby: bool) bool {
     const label = if (is_ios) (if (lobby) "回到大厅" else "回到主界面") else (if (lobby) "回到大厅  Enter" else "回到主界面  Enter");
     return button(u, .{ .x = u.w / 2 - 110, .y = u.h - 60 - u.safe_bottom, .w = 220, .h = 44 }, label, true);
 }
 
 pub const LanChoice = union(enum) { none, copy, start, bots: u16 };
-/// The host's view of a LAN room before it starts: who sits where, and which seats bots take.
 pub fn lanRoom(u: *Ui, code: []const u8, taken: u16, bots_in: u16, copied: bool) LanChoice {
     const r: Rect = .{ .x = u.w / 2 - 270, .y = 130, .w = 540, .h = 420 };
     u.panel(r);

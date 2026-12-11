@@ -1,4 +1,3 @@
-//! Udyr (乌迪尔 / The Spirit Walker) — clean-room hero kit from docs/wiki/udyr.md.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 
@@ -32,21 +31,6 @@ const r_aura_radius: f32 = 370.0;
 const r_chase_range: f32 = 1300.0;
 const r_storm_speed: f32 = 280.0;
 
-// DynState layout:
-// u[0]: active stance (0=none, 1=Q, 2=W, 3=E, 4=R)
-// u[1]: empowered basic attacks left (0..2)
-// u[2]: awakened used in current 5s stance window (0/1)
-// u[3]: R rank snapshot (1..3)
-// u[4]: current stance is awakened (0/1)
-// f[0]: awaken recast window timer (5s)
-// f[1]: empowered stance duration (4s)
-// f[2]: R normal storm timer (4s)
-// f[3]: R normal storm tick accumulator (0.5s)
-// f[4]: R awakened glacial storm timer (4s)
-// f[5]: R awakened glacial storm tick accumulator (0.5s)
-// f[6..9]: E stun per-target immunity timers for ent[0..3]
-// pt[0]: R awakened glacial storm world position
-
 pub const def: c.data.HeroDef = .{
     .name = "乌迪尔",
     .title = "灵兽行者",
@@ -62,7 +46,7 @@ pub const def: c.data.HeroDef = .{
         .{ .style = .dash_strike, .windup = 0.08, .recover = 0.06, .name = "烈焰之蹄", .desc = "进入火姿态获移速与无视碰撞，普攻眩晕目标 0.75 秒；觉醒期间免疫控制", .kind = .special, .cd = 6, .mana = 40, .dtype = .physical },
         .{ .style = .zone_magic, .windup = 0.12, .recover = 0.08, .name = "风之优雅", .desc = "进入风暴姿态环绕减速与魔伤；觉醒召唤追踪敌人的冰川风暴", .kind = .special, .cd = 6, .mana = 40, .range = 1300, .radius = 370, .ap = 0.175, .dtype = .magic },
     },
-    .visual_base = .brawl,
+    .visual_base = .sett,
     .skill_order = .{ 0, 2, 1 },
     .build = &.{ .dorans_shield, .boots, .trinity_force, .steelcaps, .jaksho, .steraks_gage, .spirit_visage, .thornmail },
 };
@@ -150,7 +134,6 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
     const st = g.w.get(e, .stats).?.*;
     const tu = g.w.get(target, .unit);
 
-    // E stance stun (independent of empowered attack count, per-target 5s ICD)
     if (d.u[0] == 3 and d.f[1] > 0 and tu != null and !tu.?.kind.structure()) {
         if (canStunTarget(d, target)) {
             if (c.effect.applyCc(g, e, target, .stun, e_stun_dur, 1)) {
@@ -171,12 +154,10 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
 
     if (d.u[1] == 0 or d.f[1] <= 0) return;
 
-    // Q awakened lightning chain
     if (d.u[0] == 1 and d.u[4] == 1) {
         fireLightningChain(g, e, h, st, target);
     }
 
-    // W empowered heal
     if (d.u[0] == 2) {
         const wr: f32 = @floatFromInt(@max(@as(u8, 1), h.rank[1]));
         const mult: f32 = if (d.u[4] == 1) 2.0 else 1.0;
@@ -286,7 +267,6 @@ pub fn intercept(g: *Game, e: Entity, h: *c.comp.Hero, slot: u8, cursor: Vec2) b
     _ = cursor;
     if (slot >= 4) return false;
     const d = c.dyn(h);
-    // Awaken recast: pressing the currently active stance within 5s window
     if (d.u[0] != slot + 1 or d.f[0] <= 0 or d.u[2] != 0) return false;
     if (h.cast_lock > 0) return false;
     const b = g.w.get(e, .buffs) orelse return false;
@@ -424,7 +404,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
     const st = g.w.get(e, .stats).?.*;
-    // Normal R aura
     if (d.f[2] > 0) {
         d.f[2] -= dt;
         d.f[3] += dt;
@@ -437,7 +416,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
             d.f[3] = 0;
         }
     }
-    // Awakened R chasing glacial storm
     if (d.f[4] > 0) {
         d.f[4] -= dt;
         var tgt = c.nearestHero(g, e, d.pt[0], r_chase_range);
@@ -496,15 +474,12 @@ test "udyr P: global cooldown 1.5s and 5s awaken recast" {
 
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6500, .y = 7000 } } });
     c.runSim(g, 0.25);
-    // Other stances put on >= 1.5s GCD (minus ~0.13s elapsed after windup)
     try testing.expect(h.cd[1] > 1.0);
     try testing.expect(h.cd[2] > 1.0);
     try testing.expect(h.cd[3] > 1.0);
-    // Q is active stance with 2 empowered hits and active awaken window
     try testing.expectEqual(@as(u8, 1), h.kit.dyn.u[0]);
     try testing.expectEqual(@as(u8, 2), h.kit.dyn.u[1]);
     try testing.expect(h.kit.dyn.f[0] > 4.0);
-    // Pressing Q again within 5s triggers Awaken via intercept
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6500, .y = 7000 } } });
     c.runSim(g, 0.05);
     try testing.expectEqual(@as(u8, 1), h.kit.dyn.u[2]);
@@ -529,7 +504,6 @@ test "udyr Q: attack speed, empowered bonus physical dmg, and awakened lightning
     c.runSim(g, 0.25);
     try testing.expect(g.w.get(p, .stats).?.as_pct > as_before + 0.8);
 
-    // Awaken Q and basic attack foe
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6500, .y = 7000 } } });
     c.runSim(g, 0.25);
     const q_mod = modifyBasicAttack(g, p, h, foe);
@@ -579,7 +553,6 @@ test "udyr W: shield, lifesteal, and awakened stacked shield + heal" {
 
     g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6500, .y = 7000 } } });
     c.runSim(g, 0.25);
-    // Shield stacks and heals immediately
     try testing.expect(php.shield > sh1 + 100);
     try testing.expect(php.hp > hp_low + 50);
 }
@@ -602,7 +575,6 @@ test "udyr E: movement speed, basic stun, and awakened CC immunity" {
     c.runSim(g, 0.20);
     try testing.expect(g.w.get(p, .stats).?.ms > ms_base + 50);
 
-    // Basic attack stuns foe and emits E area burst
     g.events.clearRetainingCapacity();
     g.command(p, .{ .attack = foe });
     c.runSim(g, 0.45);
@@ -614,7 +586,6 @@ test "udyr E: movement speed, basic stun, and awakened CC immunity" {
     }
     try testing.expect(saw_e_area);
 
-    // Awaken E grants CC immunity
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6500, .y = 7000 } } });
     c.runSim(g, 0.20);
     try testing.expect(g.w.get(p, .buffs).?.has(.unstoppable));
@@ -641,7 +612,6 @@ test "udyr R: storm aura damage/slow and awakened chasing glacial storm" {
     try testing.expect(g.w.get(foe, .health).?.hp < hp0);
     try testing.expect(g.w.get(foe, .buffs).?.has(.slow));
 
-    // Awaken R and move foe farther away; glacial storm chases within 1300 range with slot-3 field
     const hp1 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 6600, .y = 7000 } } });
     c.runSim(g, 0.25);

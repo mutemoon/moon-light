@@ -94,6 +94,7 @@
     .skills = .{
         // Q: Twin Bite — fiery twin claw/jaw X-slash & ember burst (variant 0 = human, variant 1 = dragon cone)
         .{
+            .shape = .single, .alt_shape = .cone,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.56, .dur = 0.18, .col = .b, .pal = .crimson, .a = 0.92, .k = 1.44 },
                 .{ .what = .flash, .pt = .off_grip, .r = 0.56, .dur = 0.18, .col = .b, .pal = .crimson, .a = 0.92, .k = 1.44 },
@@ -112,7 +113,7 @@
                 // Dragon Twin Bite cone cleave
                 .{ .when_variant = 1, .what = .shell, .shell_kind = .blade, .pt = .chest, .fwd = 0.55, .r = 2.45, .h = 0.82, .half = 1.26, .roll = 0.64, .tilt = 0.20, .dur = 0.30, .s0 = 0.75, .tex = "ember_claw", .ink = false, .toon = false, .col = .a, .pal = .flame, .col2 = .b, .pal2 = .crimson, .a = 0.98, .k = 1.72, .ramp = .strike },
                 .{ .when_variant = 1, .what = .shell, .at = 0.04, .shell_kind = .blade, .pt = .chest, .fwd = 0.55, .r = 2.45, .h = 0.82, .half = 1.26, .roll = -0.64, .tilt = -0.20, .rot_rel = 0.16, .dur = 0.30, .s0 = 0.75, .tex = "ember_claw", .ink = false, .toon = false, .col = .a, .pal = .flame, .col2 = .b, .pal2 = .crimson, .a = 0.98, .k = 1.72, .ramp = .strike },
-                .{ .when_variant = 1, .what = .stamp, .pt = .ground, .fwd = 1.85, .r = 2.15, .dur = 0.34, .tex = "ember_claw", .col = .a, .pal = .flame, .col2 = .b, .pal2 = .crimson, .a = 0.74, .k = 1.32, .toon = false, .ramp = .strike },
+                .{ .when_variant = 1, .what = .stamp, .pt = .ground, .fwd = 1.85, .rot_rel = -1.5708, .r = 2.15, .dur = 0.34, .tex = "ember_claw", .col = .a, .pal = .flame, .col2 = .b, .pal2 = .crimson, .a = 0.74, .k = 1.32, .toon = false, .ramp = .strike },
                 .{ .when_variant = 1, .what = .sprite, .pt = .chest, .fwd = 1.85, .r = 1.45, .dur = 0.28, .tex = "twin_bite_burst", .col = .c, .pal = .crimson, .col2 = .a, .pal2 = .flame, .a = 0.96, .k = 1.50, .toon = false },
                 .{ .when_variant = 1, .what = .emit, .at = 0.02, .pk = .flame, .pt = .chest, .fwd = 1.85, .count = 24, .jitter = 0.56, .speed = .{ 2.8, 6.2 }, .life = .{ 0.32, 0.62 }, .s0 = 0.26, .s1 = 0.09, .tex = "ember_sparks", .col = .b, .pal = .crimson, .col2 = .a, .pal2 = .flame, .a = 0.94, .k = 1.40 },
             },
@@ -123,6 +124,7 @@
         },
         // W: Burnout — blazing spinning golden-orange fire ribbons + Dragon scorched trail
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 1.05, .dur = 0.18, .col = .a, .pal = .flame, .a = 0.88, .k = 1.42 },
                 .{ .what = .shell, .shell_kind = .ring_band, .pt = .ground, .up = 0.30, .r = 3.10, .h = 0.65, .s0 = 0.35, .dur = 0.28, .tex = "burnout_ribbon", .col = .a, .pal = .flame, .col2 = .b, .pal2 = .crimson, .a = 0.92, .k = 1.62, .toon = false, .ramp = .strike },
@@ -137,6 +139,7 @@
         },
         // E: Flame Breath — piercing blazing flame comet (variant 0) & 5-fireball fan (variant 1) + floating mark
         .{
+            .shape = .line, .variant_shapes = .{ .{ .variant = 1, .shape = .circle } },
             .cast = .{
                 .{ .when_variant = 0, .what = .sprite, .pt = .grip, .r = 0.62, .dur = 0.22, .tex = "e_muzzle", .col = .b, .pal = .crimson, .col2 = .a, .pal2 = .flame, .a = 0.90, .k = 1.36, .toon = false },
                 .{ .when_variant = 1, .what = .sprite, .pt = .head, .fwd = 0.95, .r = 0.92, .dur = 0.22, .tex = "e_muzzle", .col = .b, .pal = .crimson, .col2 = .a, .pal2 = .flame, .a = 0.94, .k = 1.36, .toon = false },
@@ -160,6 +163,7 @@
         },
         // R: Dragon's Descent — blazing 3D dragon leap, takeoff flare & smoky fiery landing slam
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .sprite, .pt = .chest, .r = 1.25, .dur = 0.16, .tex = "e_muzzle", .col = .b, .pal = .crimson, .col2 = .a, .pal2 = .flame, .a = 0.94, .k = 1.42, .toon = false },
                 .{ .what = .flash, .pt = .chest, .r = 1.20, .dur = 0.16, .col = .c, .pal = .crimson, .a = 0.90, .k = 1.40 },
@@ -173,11 +177,10 @@
                 .{ .what = .light, .pt = .chest, .r = 8.0, .dur = 0.45, .col = .b, .pal = .crimson, .k = 1.38 },
             },
             .area = .{
-                .{ .what = .stamp, .r = 3.20, .dur = 0.68, .tex = "descent_blast", .col = .a, .pal = .flame, .col2 = .a, .pal2 = .orange_fire, .a = 0.72, .k = 1.24, .toon = false, .ramp = .mark },
+                .{ .what = .stamp, .r = 3.20, .dur = 0.68, .tex = "descent_blast", .col = .a, .pal = .flame, .col2 = .a, .pal2 = .orange_fire, .a = 0.72, .k = 1.24, .toon = false, .ramp = .mark, .shake = 0.44 },
                 .{ .what = .sprite, .pt = .ground, .up = 0.85, .r = 2.85, .dur = 0.30, .tex = "e_muzzle", .col = .a, .pal = .flame, .col2 = .b, .pal2 = .crimson, .a = 0.96, .k = 1.62, .toon = false },
                 .{ .what = .shell, .shell_kind = .flat_quad, .radial = true, .count = 6, .ring_r = 1.25, .pt = .ground, .up = 0.35, .r = 1.15, .h = 0.65, .dur = 0.28, .s0 = 0.55, .tex = "flame_breath", .ink = false, .toon = false, .col = .a, .pal = .flame, .col2 = .b, .pal2 = .crimson, .a = 0.88, .k = 1.48, .ramp = .strike },
                 .{ .what = .flash, .pt = .ground, .up = 0.55, .r = 2.25, .dur = 0.24, .col = .b, .pal = .crimson, .a = 0.96, .k = 1.52 },
-                .{ .what = .shock, .at = 0.02, .r = 3.15, .dur = 0.30, .col = .a, .pal = .flame, .a = 0.44, .k = 1.24, .shake = 0.44 },
                 .{ .what = .emit, .at = 0.01, .pk = .flame, .radial = true, .count = 38, .speed = .{ 3.6, 8.2 }, .up_vel = 2.2, .life = .{ 0.36, 0.72 }, .s0 = 0.34, .s1 = 0.12, .tex = "ember_sparks", .col = .b, .pal = .crimson, .col2 = .a, .pal2 = .flame, .a = 0.95, .k = 1.42 },
                 .{ .what = .emit, .at = 0.02, .pk = .smoke, .radial = true, .count = 28, .ring_r = 1.4, .speed = .{ 2.4, 5.6 }, .up_vel = 1.6, .s0 = 0.78, .s1 = 1.55, .add = 0.04, .tex = "cinder_smoke", .col = .a, .pal = .ink, .col2 = .a, .pal2 = .flame, .a = 0.92, .k = 1.00 },
                 .{ .what = .light, .pt = .ground, .up = 1.2, .r = 8.4, .dur = 0.50, .col = .a, .pal = .flame, .k = 1.34 },

@@ -1,34 +1,26 @@
-//! Walking ground contact: stride from speed, planted feet, the pelvis riding whichever foot carries the load.
-//! Local rig space (rig.zig): +x forward, +y up, +z right; feet in root space, two units tall.
 const std = @import("std");
 const rig = @import("rig.zig");
 const pi = std.math.pi;
 
-/// Share of a cycle each foot spends on the ground: a little double support, never airborne.
 pub const stance: f32 = 0.54;
-/// The heavy left side lands late: right-to-left takes longer than left-to-right.
 const left_at: f32 = pi * 1.08;
-const full: f32 = 0.27; // half-stride at a jog; legs this short reach no further
-const ref_speed: f32 = 3.25; // metres per second
+const full: f32 = 0.27;
+const ref_speed: f32 = 3.25;
 
-/// Half-stride in rig units for a ground speed in metres per second: short steps when slow.
 pub fn stride(speed: f32) f32 {
     return full * std.math.clamp(0.45 + 0.55 * speed / ref_speed, 0.45, 1.08);
 }
 
-/// Phase radians per metre walked, so a planted foot keeps pace with the ground.
 pub fn rate(half: f32, scale: f32) f32 {
     return rateStyled(half, scale, .{});
 }
 
-/// `rate` for a hero's gait: its step length and ground contact set the cadence.
 pub fn rateStyled(half: f32, scale: f32, g: rig.Gait) f32 {
     return 2 * pi * g.stance / (2 * half * g.stride_k * scale);
 }
 
 pub const Lower = struct {
     pose: rig.Pose,
-    /// Right foot ahead of the left, -1..1: arms and shoulders counter it.
     lead: f32,
 };
 
@@ -36,16 +28,14 @@ fn bump(t: f32) f32 {
     return @sin(pi * std.math.clamp(t, 0, 1));
 }
 
-/// Feet, hips and pelvis for a phase. Stance feet move back at exactly ground speed.
 pub fn lower(phase: f32, half: f32) Lower {
     return lowerStyled(phase, half, .{ .asym = 0.08 });
 }
 
-/// Hero-parameterized stride cycle: symmetric by default, asymmetric when `g.asym > 0`.
 pub fn lowerStyled(phase: f32, half: f32, g: rig.Gait) Lower {
     var q: rig.Pose = .{};
     var x: [2]f32 = undefined;
-    var load: [2]f32 = .{ 0, 0 }; // weight on each foot, early stance heaviest
+    var load: [2]f32 = .{ 0, 0 };
     const half_s = half * g.stride_k;
     const left_off = pi * (1.0 + g.asym);
     const z_r: f32 = (if (g.asym > 0) @as(f32, 0.17) else 0.16) * g.width;
@@ -56,7 +46,7 @@ pub fn lowerStyled(phase: f32, half: f32, g: rig.Gait) Lower {
         const right = i == 0;
         var f: [3]f32 = .{ 0, 0.10, if (right) z_r else z_l };
         var toe: f32 = 0;
-        const c: f32 = -0.01; // planted range sits a touch behind the hip: the heel lift buys reach at the back
+        const c: f32 = -0.01;
         if (ph < st) {
             const t = ph / st;
             f[0] = c + half_s * (1 - 2 * t);
@@ -67,10 +57,9 @@ pub fn lowerStyled(phase: f32, half: f32, g: rig.Gait) Lower {
             const t = (ph - st) / (1 - st);
             const e = t * t * (3 - 2 * t);
             f[0] = c + half_s * (-1 + 2 * e);
-            // Lift scales with the stride: a shuffle barely clears the ground.
             const lift = (0.06 + 0.42 * half_s) * g.lift;
             f[1] += 0.073 * (1 - t) * (1 - t) + @sin(t * pi) * lift;
-            f[2] += (if (right) @as(f32, 0.025) else -0.02) * @sin(t * pi); // swing foot clears the planted ankle
+            f[2] += (if (right) @as(f32, 0.025) else -0.02) * @sin(t * pi);
             toe = -0.6 * (1 - t) + 0.32 * t;
         }
         x[i] = f[0];
@@ -83,12 +72,10 @@ pub fn lowerStyled(phase: f32, half: f32, g: rig.Gait) Lower {
         }
     }
     const k = half_s / full;
-    // The body rises as the loaded foot pushes off and stays up while neither carries weight.
     const bounce = g.bounce * (1 - @min(1, load[0] + load[1])) * k;
     const lead = (x[0] - x[1]) / (2 * full);
     const sw = g.sway;
     if (g.asym > 0) {
-        // Lands heavy on the slumped left side, lighter on the right.
         const drop = (0.018 * load[0] + 0.03 * load[1]) * g.drop;
         q.hip = .{ 0.03, -0.085 - drop * k + bounce, (0.028 * load[0] - 0.042 * load[1]) * k * sw };
         q.hip_r = .{ -0.10 - drop * k, (0.08 * load[0] - 0.11 * load[1]) * k * sw, 0.06 + 0.11 * lead * sw };
@@ -113,7 +100,6 @@ fn mix3(a: [3]f32, b: [3]f32, t: f32) [3]f32 {
     return .{ mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t) };
 }
 
-/// Full-body procedural locomotion: hero-specific running posture, start/stop accel lean, turn banking, stun & recall.
 pub fn locomotion(set: *const rig.Set, phase: f32, run_in: f32, stride_v: f32, turn: f32, accel: f32, time: f32, dash: bool, stun: bool, recall: bool) rig.Pose {
     var q: rig.Pose = set.stance;
     const idle = 1 - @min(run_in, 1);
@@ -205,7 +191,7 @@ fn plantedFeet(hero: usize, scale: f32, g: rig.Gait) !void {
         const half = stride(speed);
         const per_m = rateStyled(half, scale, g);
         const steps = 400;
-        const ds = 2 * pi / per_m / steps; // metres per sample over one cycle
+        const ds = 2 * pi / per_m / steps;
         var prev: [2]?f32 = .{ null, null };
         var worst: f32 = 0;
         var walked: f32 = 0;
@@ -217,10 +203,9 @@ fn plantedFeet(hero: usize, scale: f32, g: rig.Gait) !void {
             for ([_]sk.Bone{ .foot_r, .foot_l }, 0..) |b, i| {
                 const ankle = o.skin[@intFromEnum(b)].apply(.init(piv[@intFromEnum(b)][0], piv[@intFromEnum(b)][1], piv[@intFromEnum(b)][2]));
                 const want = if (i == 0) lo.pose.foot_r else lo.pose.foot_l;
-                // IK must actually reach the target, or the foot skates.
                 try std.testing.expect(@abs(ankle[0] - (d + want[0] * scale)) < 0.01);
                 const ph = @mod(d * per_m - (if (i == 0) @as(f32, 0) else pi * (1 + g.asym)), 2 * pi) / (2 * pi);
-                const planted = ph > 0.02 and ph < g.stance * 0.7; // before the heel lifts
+                const planted = ph > 0.02 and ph < g.stance * 0.7;
                 if (planted) {
                     if (prev[i]) |p| {
                         worst = @max(worst, @abs(ankle[0] - p));
@@ -230,7 +215,6 @@ fn plantedFeet(hero: usize, scale: f32, g: rig.Gait) !void {
                 } else prev[i] = null;
             }
         }
-        // Less than a twentieth of the ground covered shows as skating on any sample.
         try std.testing.expect(worst < ds * 0.05);
         try std.testing.expect(walked > 0);
     }

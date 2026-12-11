@@ -1,4 +1,3 @@
-//! Gragas — AP bruiser/tank melee fighter with Happy Hour sustain, fermenting Q barrel, W DR + empowered strike, E Body Slam stun, and R Explosive Cask knockback.
 const c = @import("common.zig");
 
 const std = c.std;
@@ -76,7 +75,7 @@ pub const def: c.data.HeroDef = .{
         .as_pct = 0.0205,
     },
     .projectile_speed = 0,
-    .visual_base = .brawl,
+    .visual_base = .sett,
     .resource = .mana,
     .abilities = .{
         .{
@@ -601,8 +600,6 @@ pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
     return false;
 }
 
-// ----------------------------------------------------------------------- tests
-
 fn setupDummy(g: *c.Game, foe: c.Entity, at: c.Vec2) void {
     while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
     g.teleport(foe, at);
@@ -633,7 +630,6 @@ test "gragas passive heals 5.5% max hp on cast and respects cooldown" {
     c.runSim(g, 0.85);
     g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
     c.runSim(g, 0.05);
-    // Still on passive cooldown (< 8s), should only have minor hp_regen, not 5.5% burst
     try std.testing.expect(after_first > before + hp.max * 0.045);
     try std.testing.expect(hp.hp < reset_hp + hp.max * 0.02);
 }
@@ -649,10 +645,10 @@ test "gragas Q rolls barrel, lands field + telegraph, ferments, and detonates on
     const fhp = g.w.get(foe, .health).?;
     const hp0 = fhp.hp;
     g.command(p, .{ .cast = .{ .slot = 0, .at = foe_pos } });
-    c.runSim(g, 0.30); // past windup -> barrel rolling in flight
+    c.runSim(g, 0.30);
     try std.testing.expectEqual(@as(u8, 1), c.dynConst(g.w.get(p, .hero).?).u[dyn_q_active]);
 
-    c.runSim(g, 0.35); // lands -> ground_zone field + telegraph_ring
+    c.runSim(g, 0.35);
     try std.testing.expectEqual(@as(u8, 2), c.dynConst(g.w.get(p, .hero).?).u[dyn_q_active]);
     var saw_q_field = false;
     for (g.fields.list) |fl| if (fl.kind == .ground_zone and fl.owner.eql(p) and fl.slot == 0) {
@@ -666,7 +662,6 @@ test "gragas Q rolls barrel, lands field + telegraph, ferments, and detonates on
     };
     try std.testing.expect(saw_q_tele);
 
-    // Ferment for 1.2s then detonate via Q2 recast
     c.runSim(g, 1.2);
     g.command(p, .{ .cast = .{ .slot = 0, .at = foe_pos } });
     c.runSim(g, 0.05);
@@ -682,13 +677,11 @@ test "gragas W reduces incoming damage during channel and empowers next basic at
     const foe = g.heroes[1][0];
     setupDummy(g, foe, c.posOf(g, p).add(.{ .x = 120, .y = 0 }));
 
-    // Cast W -> immediate DR
     g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, p) } });
     c.runSim(g, 0.05);
     const mult = damageMult(g, p, g.w.get(p, .hero).?, .magic);
     try std.testing.expect(mult < 0.85);
 
-    // Wait past 0.75s channel -> empowered attack ready
     c.runSim(g, 0.80);
     try std.testing.expect(empoweredAttack(g.w.get(p, .hero).?));
 
@@ -730,7 +723,6 @@ test "gragas R Explosive Cask arcs with telegraph, damages, and knocks back enem
 
     const fhp = g.w.get(foe, .health).?;
     const hp0 = fhp.hp;
-    // Cast slightly in front of foe so knockback pushes foe further away (+X)
     g.command(p, .{ .cast = .{ .slot = 3, .at = foe_pos.add(.{ .x = -60, .y = 0 }) } });
     c.runSim(g, 0.35);
     var saw_r_tele = false;

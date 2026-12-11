@@ -1,4 +1,3 @@
-//! Twisted Fate (崔斯特) — The Card Master.
 const c = @import("common.zig");
 const std = c.std;
 const Vec2 = c.Vec2;
@@ -22,7 +21,7 @@ pub const def = c.data.HeroDef{
     .name = "崔斯特",
     .title = "卡牌大师",
     .role = "法师 · 射手",
-    .lore = "游走于月境牌局间的秘术赌徒，以命运骰与三色魔牌掌控战局。",
+    .lore = "游走于月光牌局间的秘术赌徒，以命运骰与三色魔牌掌控战局。",
     .passive = .{ "命运骰", "击杀敌人时额外获得 1–6 金币加成。" },
     .base = .{
         .hp = 604,
@@ -47,7 +46,7 @@ pub const def = c.data.HeroDef{
         .as_pct = 0.03,
     },
     .projectile_speed = 1500,
-    .visual_base = .glint,
+    .visual_base = .fiora,
     .skill_order = .{ 0, 1, 2 },
     .build = &.{ .dorans_ring, .ionian_boots, .zhonyas, .rabadons, .void_staff, .liandrys },
     .abilities = .{
@@ -322,7 +321,6 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
 pub fn onKill(g: *Game, killer: Entity, kh: *c.comp.Hero, victim: Entity, victim_kind: c.data.UnitKind) void {
     _ = kh;
     _ = victim_kind;
-    // Loaded Dice: weighted toward 6 while staying within 1..6.
     const r = g.prng.random().intRangeAtMost(u8, 0, 9);
     const bonus: u8 = if (r >= 5) 6 else r + 1;
     g.giveGold(killer, @floatFromInt(bonus), c.posOf(g, victim));
@@ -335,7 +333,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.slot) {
         0 => {
-            // Q - Wild Cards: 3 piercing cards in a fan (1 blue + 2 red).
             const r = @as(f32, @floatFromInt(@max(1, ctx.spell.rank) - 1));
             const dmg = 60.0 + 45.0 * r + 0.50 * bonusAd(ctx.h, ctx.stats) + 0.85 * ctx.stats.ap;
             const base_angle = c.dirTo(pos, ctx.cursor).angle();
@@ -364,7 +361,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             ctx.g.emit(.{ .area = .{ .p = pos, .dir = base_angle, .radius = 110, .a = ctx.spell.def, .src = ctx.e, .variant = 1 } });
         },
         1 => {
-            // W - Pick a Card: 1st cast starts cycling, 2nd cast locks current card.
             if (wState(ctx.h) == 0) {
                 setW(ctx.h, 1, .blue);
                 setTimer(d, 1, 2, ticksFromSec(w_window_sec));
@@ -382,7 +378,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         3 => {
-            // R - Destiny / Gate: 1st cast reveals all enemy heroes; 2nd cast channels 1.5s teleport.
             if (d.u[5] == 0) {
                 const dur = 6.0 + 2.0 * @as(f32, @floatFromInt(@max(1, ctx.spell.rank) - 1));
                 d.u[5] = 1;
@@ -427,7 +422,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const d = c.dyn(h);
     const team = c.teamOf(g, e);
 
-    // Emit Q windup fan telegraphs once per cast.
     if (h.cast.slot == 0 and h.cast.t > 0) {
         if (d.f[0] == 0) {
             d.f[0] = 1;
@@ -487,7 +481,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
 
     if (d.u[5] != 0) {
         if (d.u[5] == 2 and !d.channel.active) {
-            // Channel was interrupted before completion.
             g.fields.clearSlot(g, e, 3);
             d.u[5] = if (getTimer(d, 6, 7) > 0) 3 else 0;
         }
@@ -578,7 +571,6 @@ test "twisted fate Q wild cards and E stacked deck" {
     c.runSim(g, 0.9);
     try std.testing.expect(foe_hp.hp < before_hp);
 
-    // Build 3 E stacks and verify 4th attack deals bonus magic damage and resets stack counter.
     foe_hp.hp = foe_hp.max;
     g.command(p, .{ .attack = foe });
     var safety: usize = 0;
@@ -607,7 +599,6 @@ test "twisted fate W pick a card gold stun and blue mana restore" {
     const max_mp = g.w.get(p, .stats).?.mp;
     h.mp = max_mp;
 
-    // Cast W, wait until Gold card is up, lock it, and attack foe.
     g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6650, .y = 7000 } } });
     var steps: usize = 0;
     while (wCard(h) != .gold and steps < 200) : (steps += 1) g.tick();
@@ -621,7 +612,6 @@ test "twisted fate W pick a card gold stun and blue mana restore" {
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
     try std.testing.expectEqual(@as(u8, 0), wState(h));
 
-    // Wait for W cooldown, lower mana, lock Blue card, and verify mana restore.
     g.command(p, .{ .move = c.posOf(g, p) });
     c.runSim(g, 6.5);
     const foe_hp = g.w.get(foe, .health).?;
@@ -637,7 +627,6 @@ test "twisted fate W pick a card gold stun and blue mana restore" {
     c.runSim(g, 0.8);
     try std.testing.expect(h.mp > mp_after_lock + 80);
 
-    // Wait for W cooldown, lock Red card, and verify AoE slow + area explosion event.
     g.command(p, .{ .move = c.posOf(g, p) });
     c.runSim(g, 6.5);
     foe_hp.hp = foe_hp.max;
@@ -674,7 +663,6 @@ test "twisted fate P loaded dice and R destiny gate teleport" {
     onKill(g, p, h, foe, .melee);
     try std.testing.expect(h.gold >= gold_before + 1.0 and h.gold <= gold_before + 6.0);
 
-    // R1 Destiny reveals enemy heroes with golden mark, R2 Gate spawns slot 3 field + telegraph and teleports after 1.5s channel.
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 7600, .y = 7200 } } });
     g.tick();
     try std.testing.expectEqual(@as(u8, 1), c.dynConst(h).u[5]);

@@ -1,5 +1,3 @@
-//! `zig build vfxtex -- [set|all]`: paints every procedural effect texture and writes contact sheets
-//! zig-out/look/vfxtex_<set>.png (hero-tinted composite on dark + R/G/B/A channel strip) with metrics.
 const std = @import("std");
 const vt = @import("vfxtex/root.zig");
 const style = @import("style.zig");
@@ -9,7 +7,6 @@ const cols = 5;
 const thumb = 256;
 const strip = 64;
 
-/// The same tint split the particle shader uses: edges saturate and darken, the core brightens.
 pub fn shade(tint: [3]f32, px: []const u8) [3]f32 {
     const r = @as(f32, @floatFromInt(px[0])) / 255;
     const g = @as(f32, @floatFromInt(px[1])) / 255;
@@ -75,7 +72,6 @@ pub fn main(init: std.process.Init) !void {
                 }
             };
             cover += sum / (thumb * thumb);
-            // Channel strip: R shape, G core, B erode, A detail, each a 64px grey thumb from mip 2.
             const m2 = at.layer(l, 2);
             for (0..4) |chn| for (0..strip) |y| for (0..strip) |x| {
                 const v = m2[(y * 64 + x) * 4 + chn];

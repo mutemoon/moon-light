@@ -1,4 +1,3 @@
-//! Jayce, the Defender of Tomorrow — dual-form Hammer (melee) / Cannon (ranged) transformer.
 const c = @import("common.zig");
 const std = c.std;
 const data = c.data;
@@ -43,7 +42,7 @@ const capacitor_ms: f32 = 40;
 const transform_empower_dur: f32 = 5.0;
 
 pub const def: data.HeroDef = .{
-    .name = "Jayce",
+    .name = "杰斯",
     .title = "未来守护者",
     .role = "战士",
     .lore = "海克斯科技锤炮双形态战士，以远程炮击消耗并在近战重锤间切换压制。",
@@ -86,7 +85,6 @@ pub const def: data.HeroDef = .{
         .deaths_dance,
         .steraks_gage,
     },
-    // Form 0: Mercury Hammer (melee)
     .abilities = .{
         .{
             .name = "天空之极限",
@@ -151,7 +149,6 @@ pub const def: data.HeroDef = .{
             .recover = 0,
         },
     },
-    // Form 1: Mercury Cannon (ranged)
     .alt_abilities = .{
         .{
             .name = "电能震荡",
@@ -304,7 +301,6 @@ pub fn onAbilityCast(g: *Game, e: Entity, h: *comp.Hero, slot: u8) void {
 }
 
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
-    // Jayce begins with Transform R available from level 1.
     if (h.rank[3] == 0) h.rank[3] = 1;
     const d = c.dyn(h);
     d.u[7] = h.spell.form;
@@ -319,7 +315,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         if (d.f[5] <= 0) d.u[4] = 0;
     }
 
-    // Track active Cannon Q Shock Blast so it detonates cleanly at max range if no unit was struck.
     if (!d.ent[0].isNone()) {
         if (g.w.get(d.ent[0], .proj)) |pr| {
             d.pt[3] = c.posOf(g, d.ent[0]);
@@ -346,7 +341,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Hammer Q landing AoE slam once dash finishes.
     if (d.u[1] > 0) {
         if (g.w.get(e, .mover)) |m| {
             if (m.dash_t <= 0) resolveHammerSlam(g, e, h);
@@ -355,7 +349,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Hammer W active aura ticks every 1s for 4s around Jayce.
     if (d.f[1] > 0) {
         d.f[1] = @max(0.0, d.f[1] - c.dt);
         d.f[2] -= c.dt;
@@ -371,7 +364,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Cannon E Acceleration Gate: speed allies and empower Shock Blast orbs passing through.
     if (d.f[4] > 0) {
         d.f[4] = @max(0.0, d.f[4] - c.dt);
         const my_team = c.teamOf(g, e);
@@ -427,7 +419,6 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.k
     const st = g.w.get(e, .stats).?.*;
     var mod: c.kit_api.BasicAttackMod = .{};
 
-    // Cannon W Hyper Charge modifies the next 3 attacks' AD scaling.
     if (d.u[4] > 0 and d.f[5] > 0) {
         d.u[4] -= 1;
         if (d.u[4] == 0) d.f[5] = 0;
@@ -439,7 +430,6 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.k
         mod.vfx_variant = 1;
     }
 
-    // Transform swap empowered attack.
     if (d.u[2] > 0 and d.f[3] > 0) {
         d.u[2] = 0;
         d.f[3] = 0;
@@ -450,7 +440,6 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.k
                 mod.hit_style = .sunder;
             };
         } else {
-            // Cannon projectile will apply Armor/MR shred on impact in onDamageDealt.
             d.u[3] = 1;
             mod.hit_style = .bolt_magic;
             if (mod.vfx_slot >= 4) {
@@ -465,7 +454,6 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.k
 
 pub fn onBasicAttack(g: *Game, e: Entity, _: Entity) void {
     const h = g.w.get(e, .hero) orelse return;
-    // Hammer W passive: basic attacks in Hammer form restore mana.
     if (h.spell.form == 0 and h.rank[1] > 0) {
         const st = g.w.get(e, .stats).?.*;
         const restore = 15.0 + 2.0 * @as(f32, @floatFromInt(h.rank[1] - 1));
@@ -511,13 +499,11 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     const pos = c.posOf(g, e);
     const team = c.teamOf(g, e);
 
-    // Slot 3 (R): Transform between Mercury Hammer (0) and Mercury Cannon (1).
     if (ctx.slot == 3) {
         c.spellbook.toggleForm(g, e);
         const r_cd = ctx.spell.def.cooldown(ctx.spell.rank, ctx.stats);
         h.cd[3] = r_cd;
         h.cd_max[3] = r_cd;
-        // Hextech Capacitor: +40 MS and ghosting for 0.75s, plus empower next basic attack.
         if (g.w.get(e, .buffs)) |b| {
             b.add(.{ .kind = .stats, .stats = .{ .ms = capacitor_ms }, .time = capacitor_dur });
         }
@@ -529,10 +515,8 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
     }
 
     if (h.spell.form == 0) {
-        // Form 0: Mercury Hammer
         switch (ctx.slot) {
             0 => {
-                // Q: To the Skies!
                 const enemy = c.nearestEnemy(g, e, ctx.cursor, 180);
                 const dest = if (!enemy.isNone() and c.posOf(g, enemy).dist(pos) <= hammer_q_range)
                     c.posOf(g, enemy)
@@ -552,10 +536,9 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 }
             },
             1 => {
-                // W: Lightning Field
                 d.u[0] = ctx.spell.rank;
                 d.f[1] = hammer_w_dur;
-                d.f[2] = 0; // immediate first tick on next tick()
+                d.f[2] = 0;
                 g.fields.clearSlot(g, e, 1);
                 if (g.fields.spawnGroundZone(e, team, pos, hammer_w_radius, hammer_w_dur, 0, 0, .magic)) |fidx| {
                     g.fields.list[fidx].follow_owner = true;
@@ -563,7 +546,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 }
             },
             2 => {
-                // E: Thundering Blow
                 var tgt = c.nearestEnemy(g, e, ctx.cursor, 180);
                 if (tgt.isNone() or c.posOf(g, tgt).dist(pos) > hammer_e_range + 60.0) {
                     tgt = c.nearestEnemy(g, e, pos, hammer_e_range + 40.0);
@@ -591,10 +573,8 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             else => {},
         }
     } else {
-        // Form 1: Mercury Cannon
         switch (ctx.slot) {
             0 => {
-                // Q: Shock Blast (spawns normal; boosts mid-flight when crossing Acceleration Gate)
                 const dir = c.dirTo(pos, ctx.cursor);
                 const base_dmg = 55.0 + 55.0 * @as(f32, @floatFromInt(ctx.spell.rank - 1)) + 1.20 * bonusAd(h, ctx.stats);
 
@@ -627,14 +607,12 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 d.f[10] = cannon_q_range;
             },
             1 => {
-                // W: Hyper Charge
                 d.u[4] = cannon_w_charges;
                 d.u[5] = ctx.spell.rank;
                 d.f[5] = cannon_w_dur;
                 if (g.w.get(e, .attack)) |at| at.cd = 0;
             },
             2 => {
-                // E: Acceleration Gate
                 const to = ctx.cursor.sub(pos);
                 const dir = to.norm();
                 const dist = @min(to.len(), gate_range);
@@ -666,7 +644,6 @@ pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
     const dist = ctx.dist;
     const aim_p = ctx.tp.add(ctx.vel.mul(0.2));
     if (ctx.h.spell.form == 0) {
-        // Hammer: Q gap-close, W aura, E knockback/finisher, R to Cannon if enemy far away.
         if (slot == 0 and dist <= hammer_q_range * 0.92) {
             g.command(e, .{ .cast = .{ .slot = 0, .at = aim_p } });
             return true;
@@ -684,7 +661,6 @@ pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
             return true;
         }
     } else {
-        // Cannon: E gate in front of self, Q Shock Blast, W Hyper Charge in AA range, R to Hammer when close.
         if (slot == 2 and dist <= cannon_q_boost_range * 0.85 and ctx.h.cd[0] <= 0.5) {
             const gate_p = p.add(c.dirTo(p, aim_p).mul(160));
             g.command(e, .{ .cast = .{ .slot = 2, .at = gate_p } });
@@ -727,12 +703,10 @@ test "jayce kit" {
     const start_hp = hp_foe.hp;
     const h = g.w.get(p, .hero).?;
 
-    // Starts in Hammer form (melee range 125).
     try std.testing.expectEqual(@as(u8, 0), h.spell.form);
     try std.testing.expectEqual(@as(u8, 0), castVariant(h, 0));
     try std.testing.expectEqual(@as(f32, 125), g.w.get(p, .stats).?.range);
 
-    // Swap to Cannon form via R -> range 500, proj_speed 1800, ghost active, Cannon empower glow (u[2] == 2).
     g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, p) } });
     c.runSim(g, 0.2);
     try std.testing.expectEqual(@as(u8, 1), h.spell.form);
@@ -742,7 +716,6 @@ test "jayce kit" {
     try std.testing.expectEqual(@as(f32, 500), g.w.get(p, .stats).?.range);
     try std.testing.expectEqual(@as(f32, 1800), g.w.get(p, .attack).?.proj_speed);
 
-    // Normal Cannon Q without Gate has vfx_variant == 1.
     g.teleport(p, .{ .x = 6400, .y = 7000 });
     g.teleport(foe, .{ .x = 7300, .y = 7000 });
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 7300, .y = 7000 } } });
@@ -757,7 +730,6 @@ test "jayce kit" {
     c.runSim(g, 0.7);
     h.cd[0] = 0;
 
-    // Cannon E (Acceleration Gate) spawns .segment field in slot 2 + Cannon Q (Shock Blast) gets vfx_variant == 2 through gate.
     g.teleport(p, .{ .x = 6400, .y = 7000 });
     g.teleport(foe, .{ .x = 7700, .y = 7000 });
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6650, .y = 7000 } } });
@@ -780,7 +752,6 @@ test "jayce kit" {
     c.runSim(g, 0.8);
     try std.testing.expect(hp_foe.hp < start_hp);
 
-    // Cannon W (Hyper Charge) sets 3 empowered attacks with vfx_slot = 1, vfx_variant = 1.
     g.command(p, .{ .cast = .{ .slot = 1, .at = c.posOf(g, p) } });
     g.tick();
     try std.testing.expect(empoweredAttack(g, p, h));
@@ -789,7 +760,6 @@ test "jayce kit" {
     try std.testing.expectEqual(@as(u8, 1), w_mod.vfx_slot);
     try std.testing.expectEqual(@as(u8, 1), w_mod.vfx_variant);
 
-    // Wait for R CD, swap back to Hammer (u[2] == 1), test Hammer Q arc_h + W follow_owner field + E knockback.
     c.runSim(g, 6.0);
     g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, p) } });
     c.runSim(g, 0.2);

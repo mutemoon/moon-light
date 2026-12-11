@@ -1,4 +1,3 @@
-//! Akshan — The Rogue Sentinel (clean-room implementation).
 const c = @import("common.zig");
 const std = c.std;
 const data = c.data;
@@ -11,13 +10,13 @@ const dirty_mark_tag: f32 = 9101.0;
 const scoundrel_mark_tag: f32 = 9102.0;
 
 pub const def: data.HeroDef = .{
-    .name = "Akshan",
-    .title = "The Rogue Sentinel",
-    .role = "Marksman / Assassin",
-    .lore = "Raising an eyebrow at danger, Akshan fights evil with dashing charisma, righteous vengeance, and a conspicuous lack of shirts.",
+    .name = "阿克尚",
+    .title = "影哨",
+    .role = "射手 / 刺客",
+    .lore = "带着对危险的一抹挑衅，阿克尚以潇洒的魅力、正义的复仇和标志性的不羁对抗邪恶。",
     .passive = .{
-        "Dirty Fighting",
-        "Basic attacks fire a second shot for 50% AD (100% to minions); canceling it grants MS. Every 3rd hit deals bonus magic damage and grants a shield.",
+        "恩怨相报",
+        "基础攻击会连击第二枪造成50%AD伤害（对小兵100%）；取消第二枪可获得移速。每3次命中造成额外魔法伤害并获得护盾。",
     },
     .base = .{
         .hp = 630,
@@ -46,8 +45,8 @@ pub const def: data.HeroDef = .{
     .resource = .mana,
     .abilities = .{
         .{
-            .name = "Avengerang",
-            .desc = "Hurl a boomerang that deals physical damage, reveals enemies, and extends its range on every enemy hit.",
+            .name = "去而复返",
+            .desc = "掷出回旋镖造成物理伤害并显形敌人，每命中一个敌人会延长飞行距离。",
             .kind = .special,
             .style = .bolt_phys,
             .cd = 9,
@@ -64,8 +63,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.15,
         },
         .{
-            .name = "Going Rogue",
-            .desc = "Passive: Enemies who slay allies become Scoundrels; killing one revives slain allies. Active: Camouflage near terrain or brush with MS toward Scoundrels.",
+            .name = "焦点防御",
+            .desc = "被动：击杀友军的敌人会成为恶人，击杀恶人可复活死去友军。主动：靠近地形或草丛时进行伪装，并获得朝向恶人的移速。",
             .kind = .special,
             .style = .buff_haste,
             .cd = 18,
@@ -76,8 +75,8 @@ pub const def: data.HeroDef = .{
             .recover = 0,
         },
         .{
-            .name = "Heroic Swing",
-            .desc = "Grapple terrain to swing in an arc while firing rapid physical shots at the nearest marked enemy. Resets cooldown on champion takedowns.",
+            .name = "英雄登场",
+            .desc = "钩住地形并在弧形轨迹上荡跃，同时向最近的被标记敌人倾泻物理射击。参与击杀英雄可重置冷却时间。",
             .kind = .special,
             .style = .dash_strike,
             .cd = 18,
@@ -93,8 +92,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.1,
         },
         .{
-            .name = "Comeuppance",
-            .desc = "Channel for 2.5s to lock onto an enemy champion and fire 5-7 executing bullets dealing missing-health physical damage, blocked by the first unit or structure.",
+            .name = "恩怨相决",
+            .desc = "引导2.5秒锁敌并射出5-7发子弹造成基于已损失生命值的物理伤害，会被第一个单位或建筑阻挡。",
             .kind = .special,
             .style = .ult_burst,
             .cd = 100,
@@ -674,7 +673,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
 
     scanSlainAllies(g, e, h);
 
-    // Passive 2nd rapid shot (unless canceled by move order -> grants MS).
     if (h.kit.dyn.u[0] == 1) {
         if (o.kind == .move) {
             h.kit.dyn.u[0] = 0;
@@ -711,7 +709,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Q Avengerang range extension per enemy hit & turnaround apex pulse.
     if (!h.kit.dyn.ent[1].isNone()) {
         if (g.w.get(h.kit.dyn.ent[1], .proj)) |pr| {
             if (pr.mode == .boomerang_out and pr.src.eql(e) and pr.nhits > h.kit.dyn.u[1]) {
@@ -732,7 +729,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // W Going Rogue active camouflage & Scoundrel mana regen.
     if (h.kit.dyn.f[3] > 0) {
         if (u.reveal > 0 or u.stealth != .camouflage) {
             h.kit.dyn.f[3] = 0;
@@ -753,7 +749,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // E Heroic Swing grapple hook flight -> latch -> circular swing & rapid fire.
     if (h.kit.dyn.u[2] == 2) {
         const b = g.w.get(e, .buffs).?;
         if (c.effect.blocksDash(b)) {
@@ -847,7 +842,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // R Comeuppance channel charge count & bullet volley.
     if (h.kit.dyn.channel.active and h.kit.dyn.channel.slot == 3) {
         const ch = h.kit.dyn.channel;
         if (!m.moving and g.aliveUnit(ch.target) != null) {
@@ -888,7 +882,6 @@ test "akshan Q extends range on hit and passive 3-stack procs magic damage + shi
     c.runSim(g, 0.6);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp0);
 
-    // Trigger 3rd stack with basic attacks -> grants shield on champion proc.
     g.command(p, .{ .attack = foe });
     c.runSim(g, 1.0);
     try std.testing.expect(g.w.get(p, .health).?.shield > 0 or g.w.get(p, .hero).?.kit.dyn.f[1] > 0);
@@ -906,13 +899,11 @@ test "akshan E swing deals damage and resets on takedown; W marks scoundrel and 
     g.teleport(foe, .{ .x = 6700, .y = 7000 });
     g.tick();
 
-    // Foe slays ally -> becomes Scoundrel.
     g.w.get(ally, .health).?.hp = 1;
     g.hit(.{ .src = foe, .dst = ally, .amount = 500, .dtype = .true_damage });
     g.tick();
     try std.testing.expect(!g.w.get(ally, .unit).?.alive);
 
-    // Cast E near foe -> creates tether in slot 2 while swinging.
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6700, .y = 7000 } } });
     c.runSim(g, 0.6);
     try std.testing.expect(g.w.get(p, .hero).?.cd[2] > 0);
@@ -925,7 +916,6 @@ test "akshan E swing deals damage and resets on takedown; W marks scoundrel and 
     }
     try std.testing.expect(has_swing_tether);
 
-    // Akshan slays the Scoundrel -> E resets and ally revives.
     g.events.clearRetainingCapacity();
     g.w.get(foe, .health).?.hp = 1;
     g.hit(.{ .src = p, .dst = foe, .amount = 500, .dtype = .true_damage });

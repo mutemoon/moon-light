@@ -1,5 +1,3 @@
-//! Talking to the control plane: heartbeats and match reports over HTTP, on a thread of their own. Workers only push
-//! into a lock-free ring, so nothing here can delay a tick.
 const std = @import("std");
 const api = @import("api.zig");
 const wire = @import("wire.zig");
@@ -9,14 +7,12 @@ const Hmac = std.crypto.auth.hmac.sha2.HmacSha256;
 pub const Outcome = struct { seat: u8, left: bool, kills: u16, deaths: u16, assists: u16, cs: u16 };
 pub const Report = struct { match: wire.Id, winner: ?u1, duration_s: u16, outcomes: [rep.seats]Outcome, n: u8 };
 
-/// Written by one worker, read by the link's thread.
 pub const Mailbox = struct {
     ring: [64]Report = undefined,
     head: std.atomic.Value(u32) = .init(0),
     tail: std.atomic.Value(u32) = .init(0),
     rooms: std.atomic.Value(u32) = .init(0),
 
-    /// False when full; the caller keeps the match and tries again.
     pub fn push(m: *Mailbox, r: Report) bool {
         const h = m.head.load(.monotonic);
         if (h -% m.tail.load(.acquire) == m.ring.len) return false;
@@ -34,7 +30,6 @@ pub const Mailbox = struct {
 };
 
 pub const Options = struct {
-    /// Control plane, e.g. http://127.0.0.1:8787
     url: []const u8,
     key: wire.Key,
     server: []const u8,
@@ -55,7 +50,6 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, o: Options, boxes: []Mailbox, sto
     var beat: u32 = 0;
     while (!stop.load(.acquire)) : (beat += 1) {
         for (boxes) |*b| while (b.peek()) |r| {
-            // Kept until acknowledged; the control plane ignores repeats.
             if (!sendReport(gpa, io, &http, o, r)) break;
             b.drop();
         };
@@ -74,7 +68,6 @@ fn sendReport(gpa: std.mem.Allocator, io: std.Io, http: *std.http.Client, o: Opt
     return post(gpa, io, http, o, "/v1/fleet/report", .{ .server = o.server, .match = &id, .winner = r.winner, .duration_s = r.duration_s, .outcomes = r.outcomes[0..r.n] });
 }
 
-/// The field names must be the ones api.zig declares; checked when this compiles.
 fn same(comptime T: type, comptime V: type) void {
     const a = @typeInfo(T).@"struct".field_names;
     const b = @typeInfo(V).@"struct".field_names;

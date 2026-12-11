@@ -1,4 +1,3 @@
-//! Urgot (乌加斯 / the Dreadnought) — clean-room hero kit from docs/wiki/urgot.md.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 
@@ -49,31 +48,6 @@ const r_fear_dur: f32 = 1.5;
 const r_impale_mark: f32 = 83.0;
 const r_drag_mark: f32 = 84.0;
 
-// DynState layout:
-// u[0]: W active toggle (0/1)
-// u[1]: E dash active (0/1)
-// u[2]: R rank (1..3)
-// u[3]: Q rank (1..5)
-// u[4]: E rank (1..5)
-// u[5]: R phase (0=idle, 1=drill flying, 2=impaled/waiting, 3=R2 brace+harpoon, 4=reeling in, 5=chest grinding)
-// u[6]: R2 harpoon fired flag (0/1)
-// f[0..2]: Passive mark timers for ent[0..2]
-// f[3]: Passive W-proc internal cooldown
-// f[4]: W fire interval accumulator
-// f[5]: R2 computed reel-in speed (capped for dramatic close-range drag)
-// f[6]: Q delayed explosion timer
-// f[7]: R drill remaining range
-// f[8]: R drill damage snapshot
-// f[9]: R impale/brace/reel/grind phase timer
-// f[10]: Q damage snapshot
-// f[11]: Echoing Flames shotgun cone visual cooldown
-// ent[0..2]: Passive marked enemy entities
-// ent[3]: R visual drill projectile (phase 1) / R impaled enemy hero (phases 2..4)
-// pt[0]: Q explosion center
-// pt[1]: R drill world pos
-// pt[2]: R drill unit direction
-// pt[3]: E dash start pos
-
 pub const def: c.data.HeroDef = .{
     .name = "乌加斯",
     .title = "重装战士",
@@ -84,7 +58,7 @@ pub const def: c.data.HeroDef = .{
     .per = .{ .hp = 102, .mp = 45, .hp_regen = 0.14, .mp_regen = 0.16, .ad = 4.0, .armor = 4.6, .mr = 2.05, .as_pct = 0.037 },
     .projectile_speed = 2200,
     .abilities = .{
-        .{ .style = .zone_phys, .windup = 0.20, .recover = 0.12, .name = "腐蚀性Charge", .desc = "向目标区域发射腐蚀弹，造成范围物理伤害与短暂强减速，命中后可用 W 取消后摇", .kind = .special, .cd = 10, .cd_per = 0.5, .mana = 70, .dmg = 40, .dmg_per = 30, .ad = 0.60, .range = 800, .radius = 250, .dtype = .physical },
+        .{ .style = .zone_phys, .windup = 0.20, .recover = 0.12, .name = "腐蚀性电荷", .desc = "向目标区域发射腐蚀弹，造成范围物理伤害与短暂强减速，命中后可用 W 取消后摇", .kind = .special, .cd = 10, .cd_per = 0.5, .mana = 70, .dmg = 40, .dmg_per = 30, .ad = 0.60, .range = 800, .radius = 250, .dtype = .physical },
         .{ .style = .buff_haste, .windup = 0, .recover = 0, .name = "净化", .desc = "切换机枪扫射周围敌人并优先攻击被技能命中的英雄（自降 25% 移速），满级无消耗且可永久开启", .kind = .special, .cd = 12, .cd_per = 3, .mana = 40, .range = 490, .dtype = .physical },
         .{ .style = .dash_strike, .windup = 0.42, .recover = 0.14, .name = "蔑视", .desc = "获得护盾并向前冲刺（可穿薄墙），踩踏非英雄；撞到敌方英雄即停下并将其向后甩出", .kind = .special, .cd = 16, .cd_per = 0.5, .mana = 60, .dmg = 60, .dmg_per = 40, .ad = 1.0, .range = 475, .radius = 120, .dtype = .physical },
         .{ .style = .ult_burst, .windup = 0.45, .recover = 0.15, .name = "超越死亡的恐惧", .desc = "射出化学钻头穿刺首位敌方英雄；生命值低于阈值时直接拖入处决，恐惧周围敌人并大幅加速 3 秒", .kind = .special, .cd = 100, .cd_per = 15, .mana = 100, .dmg = 150, .dmg_per = 150, .ad = 1.0, .range = 2500, .radius = 80, .dtype = .physical },
@@ -267,7 +241,6 @@ pub fn intercept(g: *Game, e: Entity, h: *c.comp.Hero, slot: u8, cursor: Vec2) b
 
     if (slot != 1) return false;
 
-    // Toggle W off
     if (d.u[0] == 1) {
         d.u[0] = 0;
         d.f[4] = 0;
@@ -281,7 +254,6 @@ pub fn intercept(g: *Game, e: Entity, h: *c.comp.Hero, slot: u8, cursor: Vec2) b
         return true;
     }
 
-    // W cancels Q/E post-cast lock (when not currently mid-windup or dashing)
     if (h.cast_lock > 0 and h.cast.slot >= 4 and c.abilities.ready(h, 1)) {
         const m = g.w.get(e, .mover) orelse return false;
         if (m.dash_t > 0 or c.effect.blocksCast(b)) return false;
@@ -408,7 +380,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const pos = c.posOf(g, e);
     const b = g.w.get(e, .buffs).?;
 
-    // Decay passive marks
     for (0..3) |i| {
         if (d.f[i] > 0) {
             d.f[i] = @max(0.0, d.f[i] - dt);
@@ -418,7 +389,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     if (d.f[3] > 0) d.f[3] = @max(0.0, d.f[3] - dt);
     if (d.f[11] > 0) d.f[11] = @max(0.0, d.f[11] - dt);
 
-    // Q delayed detonation
     if (d.f[6] > 0) {
         d.f[6] -= dt;
         if (d.f[6] <= 0) {
@@ -430,17 +400,14 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // E dash collision (stop & fling first enemy hero, trample non-heroes)
     if (d.u[1] == 1) {
         tickEDash(g, e, h, d, st, u, pos);
     }
 
-    // W Purge rapid cannon
     if (d.u[0] == 1) {
         tickWPurge(g, e, h, d, st, u, pos, b);
     }
 
-    // R drill flight & impale/reel/grind state machine
     if (d.u[5] == 1) {
         tickRDrill(g, e, h, d, u);
     } else if (d.u[5] >= 2) {
@@ -474,7 +441,6 @@ fn tickEDash(g: *Game, e: Entity, h: *c.comp.Hero, d: *c.kits.DynState, st: c.da
         c.movement.stop(m);
         d.u[1] = 0;
 
-        // Trample non-heroes along traveled segment
         const seg_delta = pos.sub(d.pt[3]);
         if (seg_delta.len() > 1.0) {
             const trample_hits = c.effect.queryRect(g, e, u.team, d.pt[3], seg_delta.angle(), seg_delta.len(), 90.0, .{ .exclude = hit_hero });
@@ -485,7 +451,6 @@ fn tickEDash(g: *Game, e: Entity, h: *c.comp.Hero, d: *c.kits.DynState, st: c.da
             }
         }
 
-        // Strike, stun, and fling hero behind Urgot
         g.hit(.{ .src = e, .dst = hit_hero, .amount = dmg, .dtype = .physical, .flags = .{ .ability = true }, .style = ea.style });
         _ = c.effect.applyCc(g, e, hit_hero, .stun, e_stun_dur, 1);
         flingBehind(g, hit_hero, pos, dash_dir);
@@ -544,7 +509,6 @@ fn tickWPurge(g: *Game, e: Entity, h: *c.comp.Hero, d: *c.kits.DynState, st: c.d
         h.mp -= drain;
     }
 
-    // Suppress normal basic attacks while W fires
     if (g.w.get(e, .attack)) |at| {
         at.cd = @max(at.cd, 0.1);
         at.windup = 0;
@@ -597,7 +561,6 @@ fn tickWPurge(g: *Game, e: Entity, h: *c.comp.Hero, d: *c.kits.DynState, st: c.d
         g.hit(.{ .src = e, .dst = primary, .amount = passiveMagicDmg(g, h, st, primary), .dtype = .magic, .flags = .{ .proc = true }, .style = .zone_magic });
     }
 
-    // Secondary enemies within W AoE range
     const others = c.effect.queryCircle(g, e, u.team, pos, w_range + u.radius, .{ .exclude = primary });
     for (others.slice()) |dst| {
         g.hit(.{ .src = e, .dst = dst, .amount = shot_dmg * 0.5, .dtype = .physical, .flags = .{ .basic = true, .proc = true }, .style = wa.style });
@@ -918,12 +881,10 @@ test "urgot P: ability hit marks target for missing-HP bonus magic damage on bas
     g.teleport(foe, .{ .x = 6650, .y = 7000 });
     g.tick();
 
-    // Cast Q to mark foe (windup 0.20s + delay 0.45s = 0.65s)
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6650, .y = 7000 } } });
     c.runSim(g, 0.72);
     try testing.expect(isMarked(&h.kit.dyn, foe));
 
-    // Damaged target takes amplified passive magic bonus on basic attack
     const fhp = g.w.get(foe, .health).?;
     fhp.hp = fhp.max * 0.4;
     const hp_before = fhp.hp;
@@ -958,7 +919,6 @@ test "urgot Q: delayed AoE physical damage and brief slow with telegraph_ring" {
     };
     try testing.expect(saw_ring);
 
-    // Windup (0.20s) + delay (0.45s) = 0.65s; slow lasts 0.25s (expires around 0.90s)
     c.runSim(g, 0.42);
     try testing.expect(g.w.get(foe, .health).?.hp < hp0 - 50);
     try testing.expect(g.w.get(foe, .buffs).?.has(.slow));
@@ -978,7 +938,6 @@ test "urgot W: toggle rapid fire, self-slow 25%, priority on marked hero, and ca
     g.tick();
     const ms_base = g.w.get(p, .stats).?.ms;
 
-    // Q into immediate W cancels Q's post-cast recover lock
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6700, .y = 7000 } } });
     c.runSim(g, 0.24);
     g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6700, .y = 7000 } } });
@@ -990,7 +949,6 @@ test "urgot W: toggle rapid fire, self-slow 25%, priority on marked hero, and ca
     c.runSim(g, 0.8);
     try testing.expect(g.w.get(foe, .health).?.hp < hp_before - 200);
 
-    // Toggle W off (rank 5 W has 0s CD)
     g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6700, .y = 7000 } } });
     c.runSim(g, 0.05);
     try testing.expectEqual(@as(u8, 0), h.kit.dyn.u[0]);
@@ -1017,7 +975,6 @@ test "urgot E: windup shield, dash, stop on enemy hero, stun and fling behind" {
     c.runSim(g, 0.75);
     try testing.expect(g.w.get(foe, .health).?.hp < hp0 - 50);
     try testing.expect(g.w.get(foe, .buffs).?.has(.stun));
-    // Enemy flung behind Urgot (x < Urgot's x)
     try testing.expect(g.w.get(foe, .pos).?.p.x < g.w.get(p, .pos).?.p.x);
 }
 

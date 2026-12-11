@@ -1,16 +1,10 @@
-//! `zig build deps [-- edges]`: the `src/sim` import graph and its cycles (docs/sim-layers.md).
-//! `edges` also lists the imports inside each cycle, leaving out those from `heroes/`.
-//! lint.zig calls `analyze` and holds the number of modules in cycles to its budget.
 const std = @import("std");
 
 pub const root = "src/sim";
 
 pub const Report = struct {
-    /// Module names: paths under `root` without `.zig`, sorted.
     names: []const []const u8,
-    /// Imports of each module, as indices into `names`.
     deps: []const []const u32,
-    /// Strongly connected components with more than one module, largest first.
     cycles: []const []const u32,
     edges: usize,
 
@@ -21,7 +15,6 @@ pub const Report = struct {
     }
 };
 
-/// Everything is allocated in `arena`.
 pub fn analyze(arena: std.mem.Allocator, io: std.Io) !Report {
     var dir = try std.Io.Dir.cwd().openDir(io, root, .{ .iterate = true });
     defer dir.close(io);
@@ -56,13 +49,12 @@ pub fn analyze(arena: std.mem.Allocator, io: std.Io) !Report {
     return .{ .names = names.items, .deps = deps, .cycles = try tarjan(arena, deps), .edges = edges };
 }
 
-/// `importer`'s `@import` path as a module name under `root`, or null when it leaves `root` or is not a .zig file.
 fn resolve(arena: std.mem.Allocator, importer: []const u8, path: []const u8) !?[]const u8 {
     if (!std.mem.endsWith(u8, path, ".zig")) return null;
     var parts: std.ArrayList([]const u8) = .empty;
     var dir_it = std.mem.splitScalar(u8, importer, '/');
     while (dir_it.next()) |p| try parts.append(arena, p);
-    _ = parts.pop(); // the importer's own file name
+    _ = parts.pop();
     var it = std.mem.splitScalar(u8, path[0 .. path.len - 4], '/');
     while (it.next()) |p| {
         if (std.mem.eql(u8, p, ".")) continue;
@@ -83,7 +75,6 @@ fn lessThan(_: void, a: []const u8, b: []const u8) bool {
     return std.mem.lessThan(u8, a, b);
 }
 
-/// Tarjan's strongly connected components; only those with two or more modules.
 fn tarjan(arena: std.mem.Allocator, deps: []const []const u32) ![]const []const u32 {
     const none = std.math.maxInt(u32);
     const S = struct {
@@ -172,7 +163,6 @@ test "resolve keeps paths inside the root" {
 test "tarjan finds only multi-module cycles" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
-    // 0 -> 1 -> 2 -> 0 is a cycle; 3 -> 0 and the self-free leaf 4 are not.
     const deps = [_][]const u32{ &.{1}, &.{2}, &.{ 0, 4 }, &.{0}, &.{} };
     const cycles = try tarjan(arena.allocator(), &deps);
     try std.testing.expectEqual(1, cycles.len);

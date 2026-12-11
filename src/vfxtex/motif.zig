@@ -1,6 +1,3 @@
-//! Texture families. Each family is a comptime-parameterised pixel function returning four channels:
-//! shape (coverage), core (0 edge tint -> 1 hot tint), erode (0 dissolves first), detail (flow, tiles over the layer).
-//! Streak-like shapes run along +x with the head at x = +1. Rules: docs/art.md#特效贴图.
 const std = @import("std");
 const F = @import("field.zig");
 const sstep = F.sstep;
@@ -9,16 +6,13 @@ const mix = F.mix;
 const pi = F.pi;
 const tau = F.tau;
 
-/// x, y in [-1,1] within the cell; u, v in [0,1) over the whole layer; t = frame / (frames - 1).
 pub const P = struct { x: f32, y: f32, u: f32, v: f32, t: f32, frame: u32, frames: u32, px: f32, seed: u32 };
 pub const Px = [4]f32;
 pub const Gen = *const fn (P) Px;
 
-/// Coverage of a signed distance (negative inside) with a soft edge `soft` in cell units.
 pub fn fill(d: f32, soft: f32) f32 {
     return sstep(soft, -soft, d);
 }
-/// Streaky flow along x that tiles across the layer: `nx` x `ny` lattice cells.
 pub fn flowTile(u: f32, v: f32, nx: i32, ny: i32, seed: u32) f32 {
     var s: f32 = 0;
     var a: f32 = 0.55;
@@ -51,15 +45,11 @@ fn tileNoise(u: f32, v: f32, nx: i32, ny: i32, seed: u32) f32 {
     const y1 = @mod(iy + 1, ny);
     return mix(mix(F.hash(x0, y0, seed), F.hash(x1, y0, seed), tx), mix(F.hash(x0, y1, seed), F.hash(x1, y1, seed), tx), ty);
 }
-/// A pixel from four channels, each clamped to 0..1.
 pub fn px4(s: f32, c: f32, e: f32, d: f32) Px {
     return .{ clamp01(s), clamp01(c), clamp01(e), clamp01(d) };
 }
 
-// ------------------------------------------------------------------ soft light
-
 pub const GlowO = struct { power: f32 = 2.2, breakup: f32 = 0.35, wisps: f32 = 5, squash: f32 = 1 };
-/// Soft bloom whose rim breaks into wisps; the centre burns hot.
 pub fn glow(comptime o: GlowO) Gen {
     return struct {
         fn f(p: P) Px {
@@ -74,14 +64,11 @@ pub fn glow(comptime o: GlowO) Gen {
     }.f;
 }
 
-// ------------------------------------------------------------------ streaks and cuts
-
 pub const StreakO = struct { width: f32 = 0.32, head: f32 = 0.25, tail: f32 = 1.6, fibres: f32 = 9, kink: f32 = 0, ragged: f32 = 0.35, split: f32 = 0 };
-/// A long tapered streak: fibrous body, hot spine near the head, tail dissolves first.
 pub fn streak(comptime o: StreakO) Gen {
     return struct {
         fn f(p: P) Px {
-            const s = (p.x + 1) * 0.5; // 0 tail .. 1 head
+            const s = (p.x + 1) * 0.5;
             const bend = o.kink * (s * s - s) * 1.6;
             const y = p.y - bend;
             const prof = std.math.pow(f32, clamp01(s), o.tail) * std.math.pow(f32, clamp01((1 - s) / o.head), 0.5);
@@ -100,17 +87,16 @@ pub fn streak(comptime o: StreakO) Gen {
 }
 
 pub const CrescentO = struct {
-    span: f32 = 1.15, // half angle of the sweep
+    span: f32 = 1.15,
     radius: f32 = 0.86,
     thick: f32 = 0.34,
-    lead: f32 = 0.62, // where along the sweep (0 tail .. 1 head) the blade is widest
-    teeth: f32 = 0, // ragged chips on the outer edge, 0..1
+    lead: f32 = 0.62,
+    teeth: f32 = 0,
     fibres: f32 = 14,
-    hollow: f32 = 0.35, // dark inner lane between edge and fibres
-    curl: f32 = 0, // the head hooks inward
-    trail: f32 = 0.5, // soft wake behind the inner edge
+    hollow: f32 = 0.35,
+    curl: f32 = 0,
+    trail: f32 = 0.5,
 };
-/// Swept blade crescent: hard outer edge, fibrous body, soft wake; sweeps from tail (-span) to head (+span).
 pub fn crescent(comptime o: CrescentO) Gen {
     return struct {
         fn f(p: P) Px {
@@ -118,9 +104,9 @@ pub fn crescent(comptime o: CrescentO) Gen {
             const x = p.x;
             const y = p.y - cy;
             const r = F.len(x, y);
-            const a = F.angle(y, x); // 0 points down the cell (+y), positive toward +x
+            const a = F.angle(y, x);
             if (@abs(a) > o.span + 0.3) return .{ 0, 0, 0, F.fbmTile(p.u, p.v, 4, p.seed, 2) };
-            const s = clamp01((a + o.span) / (2 * o.span)); // 0 tail .. 1 head
+            const s = clamp01((a + o.span) / (2 * o.span));
             const k = @log(0.5) / @log(o.lead);
             const prof = std.math.pow(f32, @max(std.math.sin(pi * std.math.pow(f32, s, k)), 0), 0.8);
             const R = o.radius - o.curl * s * s * s * 0.25;
@@ -130,11 +116,11 @@ pub fn crescent(comptime o: CrescentO) Gen {
             const inner = (R - th) - r;
             const edge = @max(outer, inner);
             const end = sstep(-0.01, 0.07, s) * sstep(1.01, 0.93, s);
-            const depth = clamp01((R - r) / @max(th, 0.01)); // 0 outer edge .. 1 inner edge
+            const depth = clamp01((R - r) / @max(th, 0.01));
             const fib = F.ridge(s * 3 + 1, depth * o.fibres * 0.35, p.seed, 4);
             const body = fill(edge, 0.010 + 0.02 * (1 - s)) * end;
             const lane = 1 - o.hollow * F.band(depth, 0.5, 0.12, 0.15);
-            const wd = inner; // > 0 inside the inner edge
+            const wd = inner;
             const wake = if (wd > 0) o.trail * sstep(0.3 * prof + 0.02, 0, wd) * prof * end * (0.35 + 0.65 * F.fbm(s * 9, r * 7, p.seed +% 3, 3)) else 0;
             const cov = @max(body * (0.5 + 0.5 * fib) * lane, wake * 0.5);
             const hot = body * (sstep(0.4, 0, depth) * (0.35 + 0.65 * s) + fib * 0.15);
@@ -144,10 +130,7 @@ pub fn crescent(comptime o: CrescentO) Gen {
     }.f;
 }
 
-// ------------------------------------------------------------------ impacts
-
 pub const BurstO = struct { spikes: u32 = 7, long: f32 = 0.95, short: f32 = 0.45, width: f32 = 0.09, core: f32 = 0.32, ring: f32 = 0, jag: f32 = 0.3, dots: u32 = 0 };
-/// Impact star: one long spike, several short ones at uneven angles, hot core, optional broken ring and flecks.
 pub fn burst(comptime o: BurstO) Gen {
     return struct {
         fn f(p: P) Px {
@@ -189,7 +172,6 @@ pub fn burst(comptime o: BurstO) Gen {
 }
 
 pub const RingO = struct { r: f32 = 0.78, w: f32 = 0.06, breaks: f32 = 0.35, ticks: u32 = 0, tick_len: f32 = 0.12, inner: f32 = 0, brush: f32 = 0.5, glow: f32 = 0.35 };
-/// Brushed ring with uneven gaps and thickness, optional radial ticks and a second thin inner ring.
 pub fn ring(comptime o: RingO) Gen {
     return struct {
         fn f(p: P) Px {
@@ -223,7 +205,6 @@ pub fn ring(comptime o: RingO) Gen {
 }
 
 pub const CrackO = struct { scale: f32 = 5, radial: u32 = 6, web: f32 = 0.6, width: f32 = 0.022, reach: f32 = 0.95 };
-/// Spreading crack web: jagged radial splits plus a cellular web that thins toward the rim; erodes from the tips back.
 pub fn crack(comptime o: CrackO) Gen {
     return struct {
         fn f(p: P) Px {
@@ -252,10 +233,7 @@ pub fn crack(comptime o: CrackO) Gen {
     }.f;
 }
 
-// ------------------------------------------------------------------ solid bits (sheets of variants: grid 2, random frame)
-
 pub const ShardO = struct { sides: u32 = 5, sharp: f32 = 0.6, facets: u32 = 3, chip: f32 = 0.3, long: f32 = 1.0 };
-/// Glazed sherd: irregular polygon, faceted light, bright rim, crazing lines.
 pub fn shard(comptime o: ShardO) Gen {
     return struct {
         fn f(p: P) Px {
@@ -282,7 +260,6 @@ pub fn shard(comptime o: ShardO) Gen {
 }
 
 pub const LeafO = struct { width: f32 = 0.26, curve: f32 = 0.25, veins: f32 = 7, serrate: f32 = 0, feather: bool = false, split: f32 = 0, bulge: f32 = 0.7 };
-/// Leaf / feather / petal along x (tip at +x): midrib and veins (or barbs), torn splits; variants per frame.
 pub fn leaf(comptime o: LeafO) Gen {
     return struct {
         fn f(p: P) Px {
@@ -309,10 +286,7 @@ pub fn leaf(comptime o: LeafO) Gen {
     }.f;
 }
 
-// ------------------------------------------------------------------ flipbooks (grid 4: 16 frames, t runs 0..1)
-
 pub const SmokeO = struct { grow: f32 = 0.5, warp: f32 = 0.6, lumps: f32 = 3, thin: f32 = 0.7, rise: f32 = 0.2 };
-/// Billowing puff: grows, curls and thins out; core = top-lit shading for blended smoke.
 pub fn smoke(comptime o: SmokeO) Gen {
     return struct {
         fn f(p: P) Px {
@@ -336,18 +310,16 @@ pub fn smoke(comptime o: SmokeO) Gen {
 }
 
 pub const FlameO = struct { tongues: f32 = 3, lean: f32 = 0, height: f32 = 1.0, flicker: f32 = 1 };
-/// Rising flame cycling over the frames (loops: frame 0 follows the last): licks split off the top, wisps detach.
 pub fn flame(comptime o: FlameO) Gen {
     return struct {
         fn scroll(x: f32, y: f32, t: f32, seed: u32, k: f32) f32 {
-            // Two copies scrolling upward, cross-faded, so the cycle loops seamlessly.
             const a = F.fbm(x * k, (y - t) * k * 1.3, seed, 4);
             const b = F.fbm(x * k + 7.3, (y - t + 1) * k * 1.3, seed, 4);
             return mix(a, b, t);
         }
         fn f(p: P) Px {
             const x0 = p.x - o.lean * (p.y + 1) * 0.3;
-            const y = (0.85 - p.y) / (1.75 * o.height); // 0 base .. 1 top (image y grows downward)
+            const y = (0.85 - p.y) / (1.75 * o.height);
             const n1 = scroll(x0, y, p.t, p.seed, 2.2 * o.tongues / 3);
             const n2 = scroll(x0 * 2.3, y * 1.7, p.t, p.seed +% 9, 3.5);
             const x = x0 + (n1 - 0.5) * 0.55 * y * o.flicker;
@@ -363,7 +335,6 @@ pub fn flame(comptime o: FlameO) Gen {
 }
 
 pub const EmberO = struct { count: u32 = 5, tail: f32 = 0.5 };
-/// Glowing embers of uneven size, each with a short drift tail; variants per frame.
 pub fn ember(comptime o: EmberO) Gen {
     return struct {
         fn f(p: P) Px {
@@ -387,7 +358,6 @@ pub fn ember(comptime o: EmberO) Gen {
 }
 
 pub const StalkO = struct { width: f32 = 0.16, nodes: f32 = 3, leaves: f32 = 0.6 };
-/// Bamboo culm along x: uneven nodes with a swelling ring, cylindrical light, leaf spurs; tiles in u.
 pub fn stalk(comptime o: StalkO) Gen {
     return struct {
         fn f(p: P) Px {
@@ -399,7 +369,6 @@ pub fn stalk(comptime o: StalkO) Gen {
             const streaks = 0.75 + 0.25 * F.ridge(p.u * 4, p.y / w * 3, p.seed, 3);
             var cov = body * (0.65 + 0.35 * cyl) * streaks;
             var hot = body * (cyl * cyl * 0.7 + node * 0.6);
-            // Leaf spur at some nodes, alternating sides.
             const id: u32 = @intFromFloat(@floor(k));
             if (F.rnd(id, p.seed) < o.leaves) {
                 const side: f32 = if (id % 2 == 0) 1 else -1;
@@ -415,7 +384,6 @@ pub fn stalk(comptime o: StalkO) Gen {
 }
 
 pub const DustO = struct { clumps: f32 = 5, grain: f32 = 0.5 };
-/// Clumpy dust cloud with grit; variants per frame.
 pub fn dust(comptime o: DustO) Gen {
     return struct {
         fn f(p: P) Px {
@@ -432,10 +400,7 @@ pub fn dust(comptime o: DustO) Gen {
     }.f;
 }
 
-// ------------------------------------------------------------------ lines and cords
-
 pub const BoltO = struct { branches: u32 = 3, jag: f32 = 0.35, width: f32 = 0.035, glow: f32 = 0.18 };
-/// Forked lightning from x = -1 to +1; erodes in strike order.
 pub fn bolt(comptime o: BoltO) Gen {
     return struct {
         fn path(x: f32, seed: u32, amp: f32) f32 {
@@ -470,7 +435,6 @@ pub fn bolt(comptime o: BoltO) Gen {
 }
 
 pub const CordO = struct { strands: u32 = 3, twist: f32 = 9, width: f32 = 0.05, sag: f32 = 0, links: f32 = 0, beads: f32 = 0 };
-/// Twisted cord / silk strands / chain links running along x; tiles in u for long beams.
 pub fn cord(comptime o: CordO) Gen {
     return struct {
         fn f(p: P) Px {
@@ -512,7 +476,6 @@ pub fn cord(comptime o: CordO) Gen {
 }
 
 pub const SwirlO = struct { arms: u32 = 3, tight: f32 = 2.2, width: f32 = 0.5, hole: f32 = 0.18, fibres: f32 = 18 };
-/// Vortex of brushed spiral arms around a quiet eye.
 pub fn swirl(comptime o: SwirlO) Gen {
     return struct {
         fn f(p: P) Px {
@@ -532,7 +495,6 @@ pub fn swirl(comptime o: SwirlO) Gen {
 }
 
 pub const InkO = struct { drops: f32 = 0.5, spread: f32 = 0.55, rim: f32 = 0.5, streaks: u32 = 5 };
-/// Ink splash: lobed blot, thrown droplets and drag streaks; core = a bright rim (moon edge on the ink).
 pub fn ink(comptime o: InkO) Gen {
     return struct {
         fn f(p: P) Px {
@@ -558,7 +520,6 @@ pub fn ink(comptime o: InkO) Gen {
 }
 
 pub const ClawO = struct { n: u32 = 3, curve: f32 = 0.35, width: f32 = 0.07, spacing: f32 = 0.32 };
-/// Gouges dragged left to right, each a different length and depth; dark split with hot lips.
 pub fn claw(comptime o: ClawO) Gen {
     return struct {
         fn f(p: P) Px {
@@ -588,12 +549,7 @@ pub fn claw(comptime o: ClawO) Gen {
     }.f;
 }
 
-// ------------------------------------------------------------------ ground glyphs
-
-// ------------------------------------------------------------------ shell veils (wrap around u; v = 1 is the base)
-
 pub const VeilO = struct { cells: i32 = 0, crack_w: f32 = 0.035, streaks: i32 = 9, base: f32 = 0.6, film: f32 = 0.1, jit: f32 = 0.9 };
-/// A glowing skin for 3D shells: thin film, vertical flow streaks, optional crack web, a hot band at the base.
 pub fn veil(comptime o: VeilO) Gen {
     return struct {
         fn f(p: P) Px {
@@ -616,36 +572,30 @@ pub fn veil(comptime o: VeilO) Gen {
 }
 
 pub const SwingO = struct { fibres: u32 = 10, edge: f32 = 0.1, reach: f32 = 0.8, teeth: f32 = 0, chips: f32 = 0, wisp: f32 = 0, hollow: f32 = 0, ragged: f32 = 0.3 };
-/// Weapon trail laid along a swing: u = age (0 at the weapon, 1 oldest), v = across (0 outer edge, 1 toward the grip).
-/// Fibres of uneven length, a hot outer edge that cools fastest, optional saw teeth, chips flaking off, smoke curling off.
 pub fn swing(comptime o: SwingO) Gen {
     return struct {
         fn f(p: P) Px {
             const u = p.u;
             const v = p.v;
             const nf: f32 = @floatFromInt(o.fibres);
-            // Fibres: fine streaks along the swing, each strand ending at its own age, warped by the stroke.
             const wob = (F.fbm(u * 3, v * 2, p.seed +% 2, 2) - 0.5) * o.ragged;
             const vv = v + wob * 0.25;
             const strand = std.math.pow(f32, F.ridge(u * 1.3, vv * nf * 2.2, p.seed, 3), 1.8) * 1.6 + 0.25 * F.fbm(u * 2, vv * 6, p.seed +% 4, 3);
             const len_ = o.reach * (0.35 + 0.75 * F.fbm(3.7, vv * nf * 0.6, p.seed +% 19, 2)) * (1 - 0.3 * v);
             const fib = clamp01(strand) * sstep(len_, len_ * 0.35, u);
             var cov = fib * sstep(0, 0.04, u) * std.math.pow(f32, clamp01(1 - u), 0.5);
-            // The body narrows toward the old end and thins toward the grip; a hollow opens a gap in the middle.
             const vmax = 1 - 0.8 * u;
             cov *= sstep(vmax, vmax - 0.35, v) * (1 - o.hollow * F.band(v, 0.5, 0.14, 0.1));
             const edge = F.band(v, o.edge * 0.6, o.edge * 0.5, 0.05) * sstep(o.reach * 0.6, 0, u + wob * 0.2);
             cov = @max(cov, edge);
             var hot = edge * 0.95 + fib * sstep(0.35, 0, u) * 0.4;
             if (o.teeth > 0) {
-                // Saw notches bite the outer edge at uneven spacing.
                 const tn = F.fract(u * 14 + F.noise(u * 5, 2, p.seed) * 1.5);
                 const tooth = sstep(0.18, 0.0, @abs(tn - 0.5) - (0.32 - v * 1.6)) * sstep(0.3, 0.0, v) * sstep(o.reach, 0.1, u);
                 cov = @max(cov, tooth * o.teeth);
                 hot = @max(hot, tooth * o.teeth * 0.6);
             }
             if (o.chips > 0) {
-                // Chips flaking off behind the tail: cells that survive only past the body's end.
                 const c = F.cells(u * 22, v * 7, p.seed +% 17, 0.9);
                 const r = F.rnd(c.id, p.seed);
                 const chip = sstep(0.16 + 0.12 * r, 0.05, c.f1) * @as(f32, if (r < o.chips) 1 else 0) * sstep(0.2, 0.55, u) * sstep(1.0, 0.75, u) * sstep(0.9, 0.3, v);
@@ -653,7 +603,6 @@ pub fn swing(comptime o: SwingO) Gen {
                 hot = @max(hot, chip * 0.5 * (1 - u));
             }
             if (o.wisp > 0) {
-                // Smoke lifting off the old end of the trail.
                 const n = F.fbm(u * 4 - v * 1.5, v * 3, p.seed +% 23, 4);
                 const w = sstep(0.45, 0.75, n) * sstep(0.25, 0.7, u) * sstep(1.0, 0.8, u) * sstep(1.0, 0.4, v);
                 cov = @max(cov, w * 0.45 * o.wisp);
@@ -665,8 +614,6 @@ pub fn swing(comptime o: SwingO) Gen {
 
 pub const Pan = enum { licks, web, cloud, grain };
 pub const PanO = struct { kind: Pan, nx: i32 = 8, ny: i32 = 3, sharp: f32 = 2.5, width: f32 = 0.05 };
-/// Mask that tiles both ways, meant to scroll through another texture: licks run along v, web is a cell crack net,
-/// cloud is soft clumps, grain is scattered glints. Shape = what survives, core = where it is densest.
 pub fn pan(comptime o: PanO) Gen {
     return struct {
         fn f(p: P) Px {
@@ -710,7 +657,6 @@ pub fn pan(comptime o: PanO) Gen {
 
 pub const Motif = enum { seams, diamonds, moon_phases, kiln, bolts, feathers, bamboo, flames, threads, axes, fists, needles, snow, none };
 pub const SigilO = struct { rings: [3]f32 = .{ 0.92, 0.70, 0 }, spokes: u32 = 0, motif: Motif = .none, motif_n: u32 = 6, rough: f32 = 0.4 };
-/// Ground glyph: uneven concentric rings, irregular spokes, and a hero motif; erode = angular draw-in order.
 pub fn sigil(comptime o: SigilO) Gen {
     return struct {
         fn f(p: P) Px {
@@ -766,7 +712,6 @@ pub fn sigil(comptime o: SigilO) Gen {
                     best = .{ @max(best[0], c), @max(best[1], c * 0.8) };
                 },
                 .kiln => {
-                    // An arched kiln mouth: dome over a flat sill, dark inside with a hot lip.
                     const sx = p.x * 2.2;
                     const y = p.y * 2.2 + 0.1;
                     const dome = @max(F.len(sx, @min(y, 0)) - 0.42, @abs(sx) - 0.42);
@@ -809,7 +754,6 @@ pub fn sigil(comptime o: SigilO) Gen {
                     best = .{ c, c };
                 },
                 .diamonds => {
-                    // Six crisp faceted diamond shield crests orbiting a central diamond seal (Warden V3 镇岳阵).
                     const cd = @abs(p.x) / 0.16 + @abs(p.y) / 0.22 - 1.0;
                     const core_c = fill(cd, 0.06);
                     best = .{ core_c, core_c };

@@ -1,4 +1,3 @@
-//! LAN play in the client: hosting a room on a thread of our own, and listening for other people's.
 const std = @import("std");
 const lan = @import("net/lan.zig");
 const serve = @import("net/serve.zig");
@@ -36,7 +35,6 @@ pub const Hosted = struct {
 
 pub const Room = struct { at: Addr, humans: u8, same_version: bool, code: [lan.max_code]u8, code_len: u8, seen: f64 };
 
-/// Rooms answering on the network; entries fade after three seconds of silence.
 pub const Scan = struct {
     io: std.Io,
     sock: Udp,
@@ -75,7 +73,6 @@ pub const Scan = struct {
         const f = lan.parse(b) orelse return;
         var r: Room = .{ .at = from, .humans = f.humans, .same_version = f.same_version, .code = undefined, .code_len = @intCast(f.code.len), .seen = now };
         @memcpy(r.code[0..f.code.len], f.code);
-        // One room may answer on several addresses; the code tells.
         for (s.rooms[0..s.n]) |*x| if (std.mem.eql(u8, x.code[0..x.code_len], f.code)) {
             x.* = r;
             return;
@@ -98,12 +95,11 @@ test "a hosted room is found on this machine and goes away when it stops" {
     }
     const found = s.n;
     const same = found > 0 and s.rooms[0].same_version and std.mem.eql(u8, s.rooms[0].code[0..s.rooms[0].code_len], &h.code);
-    // Another program may hold the port on a developer's machine.
     const busy = h.failed.load(.acquire);
     h.finish();
     if (busy) return error.SkipZigTest;
     try std.testing.expect(found == 1 and same);
-    s.update(t); // drain any duplicate reply sent before h stopped
+    s.update(t);
     s.update(t + 10);
     try std.testing.expect(s.n == 0);
 }

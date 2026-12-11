@@ -1,4 +1,3 @@
-//! Nidalee (奈德丽) — dual-form hunter with Prowl hunt marks, long-range Javelin Toss, traps, heal/AS surge, and Cougar combo.
 const c = @import("common.zig");
 const data = c.data;
 const comp = c.comp;
@@ -26,12 +25,11 @@ const takedown_hunted_mult: f32 = 1.40;
 const pounce_base_range: f32 = 375.0;
 const pounce_hunted_range: f32 = 700.0;
 const pounce_speed: f32 = 1100.0;
-const pounce_arc_h: f32 = 95.0;
+const pounce_arc_h: f32 = 1.15;
 const pounce_radius: f32 = 185.0;
 const pounce_refund_frac: f32 = 0.60;
 const cougar_hunted_mult: f32 = 1.30;
 
-/// Static hero definition for Nidalee (Human Form 0 / Cougar Form 1).
 pub const def: data.HeroDef = .{
     .name = "奈德丽",
     .title = "狂野女猎手",
@@ -61,7 +59,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.032,
     },
     .projectile_speed = 1750,
-    .visual_base = .pyre,
+    .visual_base = .aatrox,
     .resource = .mana,
     .skill_order = .{ 0, 2, 1 },
     .build = &.{ .dorans_ring, .sorc_shoes, .liandrys, .riftmaker, .zhonyas, .rabadons, .void_staff },
@@ -255,7 +253,6 @@ fn cougarQPrimed(h: *const comp.Hero) bool {
     return h.spell.form == 1 and d.u[0] != 0 and d.f[2] > 0;
 }
 
-/// Scales Human Q/W/E mana cost by rank; Cougar abilities and R cost 0.
 pub fn manaCost(h: *const comp.Hero, slot: u8) f32 {
     if (h.spell.form == 1 or slot == 3) return 0;
     const r: f32 = @floatFromInt(h.rank[slot] -| 1);
@@ -267,23 +264,19 @@ pub fn manaCost(h: *const comp.Hero, slot: u8) f32 {
     };
 }
 
-/// Grants +75 attack range while Cougar Q (Takedown) is primed.
 pub fn extraRange(h: *const comp.Hero) f32 {
     return if (cougarQPrimed(h)) takedown_range_bonus else 0;
 }
 
-/// Keeps Cougar Q empowered attack windup uninterruptible.
 pub fn empoweredAttack(h: *const comp.Hero) bool {
     return cougarQPrimed(h);
 }
 
-/// Routes VFX variant by form: 0 = Human, 1 = Cougar.
 pub fn castVariant(h: *const comp.Hero, slot: u8) u8 {
     _ = slot;
     return h.spell.form;
 }
 
-/// Emits short cone telegraph during Cougar E (Swipe) windup.
 pub fn onAbilityCast(g: *Game, e: Entity, h: *comp.Hero, slot: u8) void {
     if (h.spell.form != 1 or slot != 2) return;
     const a = &def.alt_abilities.?[2];
@@ -300,7 +293,6 @@ pub fn onAbilityCast(g: *Game, e: Entity, h: *comp.Hero, slot: u8) void {
     });
 }
 
-/// Allows transforming with R from level 1 even before ranking R at 6/11/16.
 pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) bool {
     _ = cursor;
     if (slot != 3 or h.rank[3] > 0 or h.cd[3] > 0) return false;
@@ -320,7 +312,6 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
     return true;
 }
 
-/// Updates Prowl timers/MS, Takedown window, Cougar W pounce landing, trap count tracking, and spear distance damage scaling.
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const d = c.dyn(h);
     d.u[3] = h.spell.form;
@@ -340,7 +331,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         if (d.f[2] <= 0) d.u[0] = 0;
     }
 
-    // Resolve Cougar W (Pounce) impact and VFX on landing instead of dash takeoff.
     if (d.u[1] != 0) {
         if (g.aliveUnit(e) == null) {
             d.u[1] = 0;
@@ -377,7 +367,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         if (prowl_active) b.add(.{ .kind = .ms, .value = prowl_ms_bonus, .time = 0.25 });
     }
 
-    // Scale active Javelin Toss projectile damage continuously by travel distance (1.0x..2.5x).
     if (!d.ent[1].isNone()) {
         if (g.w.get(d.ent[1], .proj)) |p| {
             if (p.src.eql(e) and p.ability == &data.hero(h.kind).abilities[0]) {
@@ -393,7 +382,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     d.u[2] = @intCast(@min(countTraps(g, e), 255));
 }
 
-/// Applies Cougar Q (Takedown) missing-HP magic damage and +40% bonus against Hunted enemies.
 pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.kit_api.BasicAttackMod {
     if (!cougarQPrimed(h)) return .{};
     const st = g.w.get(e, .stats).?.*;
@@ -407,7 +395,6 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.k
     return .{ .bonus = -st.ad, .magic_bonus = dmg };
 }
 
-/// Consumes Cougar Q empowerment on attack release and emits Takedown bite burst at target.
 pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
     const h = g.w.get(e, .hero) orelse return;
     if (h.spell.form == 1 and h.kit.dyn.u[0] != 0) {
@@ -419,7 +406,6 @@ pub fn onBasicAttack(g: *Game, e: Entity, target: Entity) void {
     }
 }
 
-/// Marks enemies hit by Human Q or Bushwhack traps as Hunted and applies trap burn DoT + snap VFX.
 pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *const comp.Unit, dealt: f32, flags: comp.DamageFlags) void {
     _ = dealt;
     if (!flags.ability or flags.proc or tu.kind.structure()) return;
@@ -447,7 +433,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
     }
 }
 
-/// Refunds Cougar W (Pounce) cooldown when killing any unit in Cougar form.
 pub fn onKill(g: *Game, killer: Entity, kh: *comp.Hero, victim: Entity, victim_kind: data.UnitKind) void {
     _ = g;
     _ = killer;
@@ -458,7 +443,6 @@ pub fn onKill(g: *Game, killer: Entity, kh: *comp.Hero, victim: Entity, victim_k
     }
 }
 
-/// Executes Nidalee's Human and Cougar form abilities.
 pub fn special(ctx: c.kit_api.CastCtx) void {
     if (ctx.slot == 3) {
         c.spellbook.toggleForm(ctx.g, ctx.e);
@@ -587,7 +571,6 @@ fn castCougar(ctx: c.kit_api.CastCtx) void {
     }
 }
 
-/// Custom bot combo: poke and mark with Human Q/W, heal with E, swap to Cougar to execute hunted or close targets.
 pub fn aiCombo(ctx: c.kit_api.AiCtx) bool {
     const g = ctx.g;
     const e = ctx.e;
@@ -657,7 +640,6 @@ test "nidalee kit" {
         const ehp = g.w.get(enemy, .health).?;
         const before = ehp.hp;
 
-        // Cast Human Q spear at 580 range: damages & marks enemy as Hunted + adds marker buff.
         g.command(g.player, .{ .cast = .{ .slot = 0, .at = c.posOf(g, enemy) } });
         c.runSim(g, 1.1);
         try std.testing.expect(ehp.hp < before);
@@ -665,7 +647,6 @@ test "nidalee kit" {
         try std.testing.expect(isHunted(h, enemy));
         try std.testing.expectEqual(@as(u8, 0), castVariant(h, 0));
 
-        // Swap to Cougar form and verify Cougar Pounce landing delay + Swipe cone telegraph + Takedown.
         g.command(g.player, .{ .cast = .{ .slot = 3, .at = p } });
         c.runSim(g, 0.1);
         try std.testing.expectEqual(@as(u8, 1), h.spell.form);
@@ -674,13 +655,13 @@ test "nidalee kit" {
         const hp_before_pounce = ehp.hp;
         g.command(g.player, .{ .cast = .{ .slot = 1, .at = c.posOf(g, enemy) } });
         c.runSim(g, 0.15);
-        // Pounce does not detonate before landing (allow passive HP regen during flight).
         try std.testing.expectEqual(@as(u8, 1), h.kit.dyn.u[1]);
+        const pounce_mover = g.w.get(g.player, .mover).?;
+        try std.testing.expect(pounce_mover.dash_arc_h > 0.5 and pounce_mover.dash_arc_h < 3.0);
         try std.testing.expect(ehp.hp >= hp_before_pounce);
         c.runSim(g, 0.65);
         try std.testing.expect(ehp.hp < hp_before_pounce);
 
-        // Cougar E Swipe emits telegraph_cone during windup then hits.
         const hp_before_e = ehp.hp;
         g.command(g.player, .{ .cast = .{ .slot = 2, .at = c.posOf(g, enemy) } });
         c.runSim(g, 0.05);
@@ -693,7 +674,6 @@ test "nidalee kit" {
         c.runSim(g, 0.25);
         try std.testing.expect(ehp.hp < hp_before_e);
 
-        // Swap back to Human and test Bushwhack trap telegraph_ring, slot 1, and snap trigger.
         c.runSim(g, 3.0);
         g.command(g.player, .{ .cast = .{ .slot = 3, .at = p } });
         c.runSim(g, 0.1);

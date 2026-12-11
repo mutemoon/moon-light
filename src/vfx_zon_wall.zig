@@ -1,4 +1,3 @@
-//! `.zon` wall mist: a field that hugs the contour of the wall it was cast against, traced once and cached.
 const std = @import("std");
 const math = @import("math");
 const game = @import("sim/game.zig");
@@ -151,7 +150,6 @@ pub fn renderWallContourMist(
             const oy1 = state.gy(o1);
             const ctr = p0.lerp(o1, 0.5);
 
-            // Dark ground shadow base + textured billowing ground shroud.
             b.s.ribbons.append(b.gpa, .{
                 .a = .{ p0.x, y0 + 0.06, -p0.y, uv_u0 },
                 .b = .{ o0.x, oy0 + 0.06, -o0.y, uv_u0 },
@@ -166,11 +164,10 @@ pub fn renderWallContourMist(
                 .d = .{ o1.x, oy1 + 0.10, -o1.y, uv_u1 },
                 .color = .{ ground_c[0], ground_c[1], ground_c[2], fd.ground_a * edge_k },
                 .fx = fx_pk,
-                .sh = .{ 0.25, 0, 0, 1 }, // lint:ok ribbon params, not a colour
+                .sh = .{ 0.25, 0, 0, 1 }, // lint:ok
                 .ctr = .{ ctr.x, y0 + 0.1, -ctr.y, 0.18 },
                 .m = m_pk,
             }) catch {};
-            // Vertical billowing wall mist curtain.
             const c0 = p0.add(n0.mul(band_w * 0.18));
             const c1 = q1.add(qn1.mul(band_w * 0.18));
             b.s.ribbons.append(b.gpa, .{
@@ -180,11 +177,10 @@ pub fn renderWallContourMist(
                 .d = .{ c1.x, y1 + fd.h, -c1.y, uv_u1 },
                 .color = .{ col[0], col[1], col[2], fd.wall_a * edge_k },
                 .fx = fx_pk,
-                .sh = .{ 0.30, 0, 0, 1 }, // lint:ok ribbon params, not a colour
+                .sh = .{ 0.30, 0, 0, 1 }, // lint:ok
                 .ctr = .{ ctr.x, y0 + fd.h * 0.5, -ctr.y, 0.25 },
                 .m = m_pk,
             }) catch {};
-            // Crisp outer rim line along mist boundary.
             if (fd.perimeter_ring and fd.ring_a > 0.01) {
                 const seg_o = o1.sub(o0);
                 const sl_o = seg_o.len();

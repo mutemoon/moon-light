@@ -1,4 +1,3 @@
-//! 5v5 Tactical Draft / Champion Select screen (Proposal 3: Obsidian Terminal).
 const std = @import("std");
 const game = @import("sim/game.zig");
 const ui = @import("ui.zig");
@@ -13,9 +12,9 @@ const Rect = ui.Rect;
 pub const Action = enum { none, back, launch };
 
 pub const DraftState = struct {
-    ally: [game.team_size]data.HeroKind = .{ .warden, .ash, .pyre, .shard, .glint },
-    enemy: [game.team_size]data.HeroKind = .{ .grit, .plume, .cord, .soot, .storm },
-    active_team: u8 = 0, // 0 = ally, 1 = enemy
+    ally: [game.team_size]data.HeroKind = .{ .warden, .ash, .aatrox, .riven, .fiora },
+    enemy: [game.team_size]data.HeroKind = .{ .darius, .irelia, .camille, .mordekaiser, .volibear },
+    active_team: u8 = 0,
     active_slot: u8 = 0,
     yaw: f32 = 0,
     dragging: bool = false,
@@ -35,7 +34,6 @@ pub const DraftState = struct {
         }
     }
 
-    /// Randomizes all 10 seats to distinct heroes from the 160-hero roster.
     pub fn randomize(d: *DraftState) void {
         var pool: [data.hero_count]data.HeroKind = undefined;
         for (std.enums.values(data.HeroKind), 0..) |k, i| pool[i] = k;
@@ -54,7 +52,6 @@ pub const DraftState = struct {
         }
     }
 
-    /// Converts draft selections into a deterministic `game.Roster` aligned with `side`.
     pub fn buildRoster(d: *const DraftState, side: u8, autoplay: bool) game.Roster {
         var r: game.Roster = undefined;
         const my_t: usize = @intCast(side & 1);
@@ -84,18 +81,25 @@ pub fn fitLabel(u: *Ui, x: f32, y: f32, max_w: f32, base_sz: f32, al: ui.Align, 
     u.label(x, y, sz, al, col, str[0..end]);
 }
 
-/// Crisp obsidian filter bar (7 role tabs + search + < page >) shared by Draft & Hero Library.
-pub fn drawFilterBar(picker: *hero_select.PickerState, u: *Ui, r: Rect, pages: usize) void {
+pub fn drawFilterBar(picker: *hero_select.PickerState, u: *Ui, r: Rect, pages: usize) f32 {
     const white = ui.rgba(style.ui.text, 1);
     const dim = ui.rgba(style.ui.dim, 1);
     const acc = ui.rgba(style.ui.obs_accent, 1);
     const rim = ui.rgba(style.ui.obs_rim, 0.9);
     const roles = std.enums.values(hero_select.Role);
-    const rw: f32 = 44;
+    const n_roles: f32 = @floatFromInt(roles.len);
     const rgap: f32 = 3;
+    const pg_w: f32 = 96;
+    const min_sw: f32 = 88;
+    const single_rw: f32 = 44;
+    const single_tabs_w = n_roles * single_rw + (n_roles - 1) * rgap;
+    const single_row = r.w >= single_tabs_w + 6 + min_sw + 6 + pg_w;
+    const rw: f32 = if (single_row) single_rw else (r.w - (n_roles - 1) * rgap) / n_roles;
+
     var rx = r.x;
+    const ry = r.y;
     for (roles) |role| {
-        const br: Rect = .{ .x = rx, .y = r.y, .w = rw, .h = r.h };
+        const br: Rect = .{ .x = rx, .y = ry, .w = rw, .h = r.h };
         const sel = picker.role == role;
         const hov = u.hover(br);
         u.slateBar(
@@ -114,10 +118,10 @@ pub fn drawFilterBar(picker: *hero_select.PickerState, u: *Ui, r: Rect, pages: u
         rx += rw + rgap;
     }
 
-    const pg_w: f32 = 96;
-    const sx = rx + 6;
-    const sw = @max(88, r.x + r.w - sx - pg_w - 6);
-    const sr: Rect = .{ .x = sx, .y = r.y, .w = sw, .h = r.h };
+    const sx = if (single_row) r.x + single_tabs_w + 6 else r.x;
+    const sy = if (single_row) r.y else r.y + r.h + 4;
+    const sw = if (single_row) r.x + r.w - sx - pg_w - 6 else r.w - pg_w - 6;
+    const sr: Rect = .{ .x = sx, .y = sy, .w = sw, .h = r.h };
     const s_hov = u.hover(sr);
     u.slate(sr, 4, ui.rgba(style.ui.obs_bg, 0.92), if (picker.focused) acc else rim, if (s_hov or picker.focused) 0.7 else 0.0);
     if (picker.query_len == 0) {
@@ -127,11 +131,11 @@ pub fn drawFilterBar(picker: *hero_select.PickerState, u: *Ui, r: Rect, pages: u
     }
     if (picker.focused and @mod(picker.blink, 1.0) < 0.55) {
         const cx = sr.x + 8 + (if (picker.query_len > 0) u.textWidth(11, picker.querySlice()) else 0);
-        u.rect(.{ .x = @min(cx, sr.x + sr.w - 20), .y = sr.y + 6, .w = 1.5, .h = sr.h - 12 }, acc);
+        u.rect(.{ .x = @min(cx, sr.x + sr.w - 20), .y = sy + 6, .w = 1.5, .h = sr.h - 12 }, acc);
     }
     var cleared = false;
     if (picker.query_len > 0) {
-        const cr: Rect = .{ .x = sr.x + sr.w - 20, .y = sr.y + 2, .w = 18, .h = sr.h - 4 };
+        const cr: Rect = .{ .x = sr.x + sr.w - 20, .y = sy + 2, .w = 18, .h = sr.h - 4 };
         u.label(cr.x + 9, cr.y + cr.h * 0.5, 12, .center, if (u.hover(cr)) white else dim, "×");
         if (u.button(cr)) {
             picker.clearQuery();
@@ -145,8 +149,8 @@ pub fn drawFilterBar(picker: *hero_select.PickerState, u: *Ui, r: Rect, pages: u
     }
 
     const px = sr.x + sr.w + 6;
-    const prev_r: Rect = .{ .x = px, .y = r.y, .w = 24, .h = r.h };
-    const next_r: Rect = .{ .x = px + pg_w - 24, .y = r.y, .w = 24, .h = r.h };
+    const prev_r: Rect = .{ .x = px, .y = sy, .w = 24, .h = r.h };
+    const next_r: Rect = .{ .x = px + pg_w - 24, .y = sy, .w = 24, .h = r.h };
     for ([_]struct { br: Rect, txt: []const u8, prev: bool }{
         .{ .br = prev_r, .txt = "<", .prev = true },
         .{ .br = next_r, .txt = ">", .prev = false },
@@ -157,7 +161,8 @@ pub fn drawFilterBar(picker: *hero_select.PickerState, u: *Ui, r: Rect, pages: u
             picker.page = if (btn.prev) (if (picker.page > 0) picker.page - 1 else pages - 1) else (picker.page + 1) % pages;
         }
     }
-    u.print(px + pg_w * 0.5, r.y + r.h * 0.5, 11, .center, dim, "{d}/{d}", .{ picker.page + 1, pages });
+    u.print(px + pg_w * 0.5, sy + r.h * 0.5, 11, .center, dim, "{d}/{d}", .{ picker.page + 1, pages });
+    return if (single_row) r.h else r.h * 2 + 4;
 }
 
 pub fn drawTooltip(u: *Ui, anchor_x: f32, anchor_y: f32, title: []const u8, desc: []const u8, hue: [3]f32) void {
@@ -175,7 +180,6 @@ pub fn drawTooltip(u: *Ui, anchor_x: f32, anchor_y: f32, title: []const u8, desc
     _ = u.labelWrap(r.x + 14, r.y + 34, 11, tw - 24, 16, dim, desc, true);
 }
 
-/// Full 5v5 Tactical Draft overlay rendered below the persistent 48px top bar.
 pub fn draw(d: *DraftState, u: *Ui, side: *u8, scroll: f32, mouse_down: bool) Action {
     const white = ui.rgba(style.ui.text, 1);
     const dim = ui.rgba(style.ui.dim, 1);
@@ -191,11 +195,9 @@ pub fn draw(d: *DraftState, u: *Ui, side: *u8, scroll: f32, mouse_down: bool) Ac
     const right_x: f32 = u.w - 20 - u.safe_right - col_w;
     var act: Action = .none;
 
-    // Atmospheric edge scrims framing the central 3D spotlight.
     u.scrim(.{ .x = 0, .y = 0, .w = left_x + col_w + 80, .h = u.h }, 0, ui.rgba(style.ui.obs_bg, 0.72));
     u.scrim(.{ .x = right_x - 80, .y = 0, .w = u.w - (right_x - 80), .h = u.h }, 1, ui.rgba(style.ui.obs_bg, 0.72));
 
-    // Left 5 Ally seats + side toggle button.
     for (0..game.team_size) |i| {
         const sy = top + @as(f32, @floatFromInt(i)) * 82;
         const sr: Rect = .{ .x = left_x, .y = sy, .w = col_w, .h = 74 };
@@ -218,7 +220,6 @@ pub fn draw(d: *DraftState, u: *Ui, side: *u8, scroll: f32, mouse_down: bool) Ac
     u.label(side_r.x + col_w * 0.5, side_r.y + 17, 13, .center, white, if (side.* == 0) "蓝方" else "红方");
     if (u.button(side_r)) side.* ^= 1;
 
-    // Right 5 Enemy seats + randomize 10 heroes button.
     for (0..game.team_size) |i| {
         const sy = top + @as(f32, @floatFromInt(i)) * 82;
         const sr: Rect = .{ .x = right_x, .y = sy, .w = col_w, .h = 74 };
@@ -239,7 +240,6 @@ pub fn draw(d: *DraftState, u: *Ui, side: *u8, scroll: f32, mouse_down: bool) Ac
     u.label(rnd_r.x + col_w * 0.5, rnd_r.y + 17, 13, .center, white, "随机阵容");
     if (u.button(rnd_r)) d.randomize();
 
-    // Center 3D hero viewport drag-to-rotate + clean name/role overlay.
     const cx = left_x + col_w + 18;
     const cw = right_x - 18 - cx;
     const deck_y: f32 = 282;
@@ -259,7 +259,6 @@ pub fn draw(d: *DraftState, u: *Ui, side: *u8, scroll: f32, mouse_down: bool) Ac
     u.label(cx + 8, deck_y - 34, 28, .left, white, ahd.name);
     u.print(cx + 10 + u.textWidth(28, ahd.name) + 12, deck_y - 30, 12, .left, ui.rgba(ahd.color, 0.95), "{s}", .{ahd.role});
 
-    // Lower-Center 160-Hero Picker Deck (8 cols x 4 rows = 32/page).
     const deck_h = dock_y - deck_y - 10;
     const deck_r: Rect = .{ .x = cx, .y = deck_y, .w = cw, .h = deck_h };
     u.slate(deck_r, 8, ui.rgba(style.ui.obs_bg, 0.84), rim, 0.05);
@@ -276,7 +275,7 @@ pub fn draw(d: *DraftState, u: *Ui, side: *u8, scroll: f32, mouse_down: bool) Ac
         d.picker.page = if (scroll < 0) (d.picker.page + 1) % pages else (if (d.picker.page > 0) d.picker.page - 1 else pages - 1);
     }
 
-    drawFilterBar(&d.picker, u, .{ .x = cx + 10, .y = deck_y + 10, .w = cw - 20, .h = 28 }, pages);
+    const filter_h = drawFilterBar(&d.picker, u, .{ .x = cx + 10, .y = deck_y + 10, .w = cw - 20, .h = 28 }, pages);
 
     if (list.len == 0) {
         u.label(cx + cw * 0.5, deck_y + deck_h * 0.56, 13, .center, dim, "无匹配");
@@ -284,10 +283,10 @@ pub fn draw(d: *DraftState, u: *Ui, side: *u8, scroll: f32, mouse_down: bool) Ac
         const start = d.picker.page * per_page;
         const end = @min(start + per_page, list.len);
         const gx0 = cx + 10;
-        const gy0 = deck_y + 46;
+        const gy0 = deck_y + 18 + filter_h;
         const gap: f32 = 6;
         const cell_w = (cw - 20 - gap * @as(f32, @floatFromInt(cols - 1))) / @as(f32, @floatFromInt(cols));
-        const cell_h = (deck_h - 56 - gap * @as(f32, @floatFromInt(rows_n - 1))) / @as(f32, @floatFromInt(rows_n));
+        const cell_h = (deck_h - 28 - filter_h - gap * @as(f32, @floatFromInt(rows_n - 1))) / @as(f32, @floatFromInt(rows_n));
         for (list[start..end], 0..) |k, idx| {
             const c = idx % cols;
             const r_idx = idx / cols;
@@ -314,7 +313,6 @@ pub fn draw(d: *DraftState, u: *Ui, side: *u8, scroll: f32, mouse_down: bool) Ac
         }
     }
 
-    // Bottom Dock: Back + Q/W/E/R strip (hover tooltip only) + Lock In CTA.
     u.rect(.{ .x = 0, .y = dock_y, .w = u.w, .h = dock_h }, ui.rgba(style.ui.obs_bg, 0.94));
     u.hairline(.{ .x = 0, .y = dock_y, .w = u.w, .h = 1 }, rim);
 

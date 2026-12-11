@@ -82,6 +82,7 @@
     .skills = .{
         // Q: 暗影禁锢 (Dark Binding) — violet hand swirl -> comet orb + dark-violet wake -> shadow burst + tight root cage
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.42, .dur = 0.24, .tex = "dark_binding", .col = .b, .col2 = .a, .k = 1.75, .a = 0.86, .toon = true },
                 .{ .what = .halo, .pt = .grip, .r = 0.55, .dur = 0.22, .col = .a, .k = 1.50 },
@@ -89,20 +90,19 @@
             .release = .{
                 .{ .what = .flash, .pt = .grip, .fwd = 0.35, .r = 0.65, .dur = 0.14, .col = .b, .k = 1.65, .a = 0.78 },
                 .{ .what = .sprite, .pt = .grip, .fwd = 0.35, .r = 0.62, .dur = 0.16, .tex = "dark_binding", .col = .b, .col2 = .a, .k = 1.75, .a = 0.84, .toon = true },
-                .{ .what = .shock, .pt = .ground, .fwd = 0.40, .r = 0.95, .dur = 0.20, .col = .a, .k = 1.50, .a = 0.65 },
                 .{ .what = .emit, .at = 0.02, .pk = .smoke, .pt = .grip, .count = 10, .fwd = 0.55, .speed = .{ 1.8, 4.0 }, .jitter = 0.34, .s0 = 0.28, .s1 = 0.52, .add = 1.0, .tex = "shadow_smoke", .col = .a, .col2 = .d, .k = 1.15, .a = 0.60, .ramp = .smoke },
             },
             .proj = .{ .tex = "binding_orb", .mask = "shadow_flow", .shell_kind = .sphere, .r = 0.66, .h = 1.0, .spin = 3.6, .ink = true, .toon = true, .distort = true, .pal = .void_purple, .pal2 = .storm, .k = 1.75, .a = 0.96, .trail_w = 0.85, .trail_l = 3.20, .emit_pk = .smoke, .emit_tex = "shadow_smoke" },
             .on_hit = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.85, .dur = 0.16, .col = .b, .k = 1.60, .a = 0.78 },
                 .{ .what = .sprite, .pt = .chest, .r = 1.05, .dur = 0.24, .tex = "fallen_hit", .col = .b, .col2 = .a, .k = 1.75, .a = 0.86, .toon = true },
-                .{ .what = .shock, .at = 0.01, .pt = .ground, .r = 1.05, .dur = 0.24, .col = .a, .k = 1.45, .a = 0.65 },
                 .{ .what = .emit, .at = 0.02, .pk = .smoke, .pt = .chest, .radial = true, .count = 14, .jitter = 0.48, .speed = .{ 1.0, 2.5 }, .up_vel = 1.8, .s0 = 0.34, .s1 = 0.62, .add = 1.0, .tex = "shadow_smoke", .col = .a, .col2 = .d, .k = 1.20, .a = 0.68, .ramp = .smoke },
                 .{ .what = .motes, .at = 0.02, .pt = .ground, .count = 10, .speed = .{ 1.2, 2.8 }, .col = .b, .k = 1.65 },
             },
         },
         // W: 折磨之影 (Tormented Shadow) — sharp vertical violet drop beam -> dark void pool with crisp magenta->storm veins
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.40, .dur = 0.24, .tex = "dark_sigil", .col = .b, .col2 = .a, .k = 1.65, .a = 0.82, .toon = true },
             },
@@ -127,6 +127,7 @@
         },
         // E: 黑暗护盾 (Black Shield) — dark translucent deep-violet spherical barrier with crisp magenta swirls via live_vfx
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.34, .dur = 0.14, .tex = "dark_binding", .col = .b, .col2 = .a, .k = 1.45, .a = 0.78, .toon = true },
             },
@@ -134,12 +135,12 @@
             .area = .{
                 .{ .what = .flash, .pt = .ground, .up = 1.0, .r = 0.75, .dur = 0.14, .col = .a, .k = 1.20, .a = 0.32 },
                 .{ .what = .shell, .pt = .ground, .up = 1.02, .shell_kind = .sphere, .r = 1.18, .h = 1.18, .dur = 0.22, .tex = "shield_swirl", .mask = "shadow_flow", .distort = true, .ink = false, .toon = false, .col = .b, .col2 = .a, .k = 1.25, .a = 0.32, .spin = 1.6, .ramp = .strike },
-                .{ .what = .shock, .at = 0.02, .r = 1.25, .dur = 0.22, .col = .a, .k = 1.20, .a = 0.36 },
                 .{ .what = .motes, .at = 0.03, .pt = .ground, .count = 6, .speed = .{ 0.8, 1.8 }, .col = .b, .k = 1.35 },
             },
         },
         // R: 灵魂枷锁 (Soul Shackles) — spiky dark burst + magenta chain ring -> interlocking chain tethers + feathered wings -> violet stun spire & rune
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .chest, .r = 0.55, .dur = 0.24, .tex = "dark_binding", .col = .b, .col2 = .a, .k = 1.65, .a = 0.82, .toon = true },
                 .{ .what = .stamp, .dk = .scorch, .r = 1.55, .dur = 0.28, .col = .d, .a = 0.80, .add = 0, .height = 0.05 },

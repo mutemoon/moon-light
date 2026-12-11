@@ -1,4 +1,3 @@
-//! Lucian (卢锡安), The Purifier: mobile spell-weaving marksman with Lightslinger double-shots.
 const c = @import("common.zig");
 const std = c.std;
 const math = c.math;
@@ -40,7 +39,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.033,
     },
     .projectile_speed = 2200,
-    .visual_base = .pyre,
+    .visual_base = .aatrox,
     .resource = .mana,
     .skill_order = .{ 0, 2, 1 },
     .build = &.{ .dorans_blade, .berserkers, .eclipse, .infinity_edge, .bloodthirster, .bastionbreaker },
@@ -130,28 +129,6 @@ const r_dur: f32 = 3.0;
 const r_range: f32 = 1200;
 const r_speed: f32 = 2400;
 const r_width: f32 = 45;
-
-// DynState layout:
-// f[0]: Lightslinger remaining window
-// f[1]: Vigilance remaining window
-// f[2]: Vigilance enemy-CC trigger internal CD
-// f[3]: Vigilance ally/buff trigger internal CD
-// f[4]: W mark remaining duration
-// f[5]: W stored magic damage
-// f[6]: R minion double-damage window
-// f[7]: R volley accumulator
-// f[8]: R stored bullet damage
-// f[9]: R bullet interval
-// f[10]: W shot angle (for 45-degree rotated cross star alignment)
-// f[11]: W MS burst active timer (VFX aura gate)
-// u[1]: Vigilance charges (0..4)
-// u[2]: W rank (1..5)
-// u[3]: R remaining shots
-// u[4]: pending windup telegraph slot + 1
-// ent[0]: W flying projectile
-// ent[1..3]: up to 3 W-marked enemy entities
-// pt[0]: W projectile last known pos
-// pt[1]: R fixed cast direction
 
 pub fn manaCost(h: *const comp.Hero, slot: u8) f32 {
     return switch (slot) {
@@ -298,13 +275,11 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) c.k
 }
 
 pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *const comp.Unit, dealt: f32, flags: comp.DamageFlags) void {
-    // Lightslinger second shot reduces E cooldown.
     if (flags.basic and flags.proc) {
         const red: f32 = if (tu.kind == .hero) 2.0 else 1.0;
         h.cd[2] = @max(0.0, h.cd[2] - red);
     }
 
-    // Vigilance bonus magic damage on basic attacks / Lightslinger shots.
     if (flags.basic and h.kit.dyn.u[1] > 0 and !tu.kind.structure()) {
         h.kit.dyn.u[1] -= 1;
         if (h.kit.dyn.u[1] == 0) h.kit.dyn.f[1] = 0;
@@ -313,7 +288,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
         g.hit(.{ .src = src, .dst = dst, .amount = vig_dmg, .dtype = .magic, .flags = .{ .proc = true } });
     }
 
-    // W mark pop -> MS burst + Vigilance.
     if (h.kit.dyn.f[4] > 0 and !flags.proc and (h.kit.dyn.u[0] == 0 or flags.basic)) {
         for (h.kit.dyn.ent[1..4]) |*slot_e| {
             if (!slot_e.isNone() and slot_e.eql(dst)) {
@@ -331,7 +305,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
         }
     }
 
-    // R deals double damage to lane minions.
     if (h.kit.dyn.f[6] > 0 and flags.ability and !flags.basic and !flags.proc) {
         if (tu.kind == .melee or tu.kind == .ranged or tu.kind == .siege) {
             if (dealt > 0) g.hit(.{ .src = src, .dst = dst, .amount = dealt, .dtype = .true_damage, .flags = .{ .proc = true } });
@@ -454,7 +427,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     if (h.kit.dyn.f[6] > 0) h.kit.dyn.f[6] = @max(0.0, h.kit.dyn.f[6] - c.dt);
     if (h.kit.dyn.f[11] > 0) h.kit.dyn.f[11] = @max(0.0, h.kit.dyn.f[11] - c.dt);
 
-    // Emit Q windup telegraph_rect once when cast begins.
     const pos = c.posOf(g, e);
     const u = g.w.get(e, .unit).?;
     if (h.kit.dyn.u[4] != 0) {
@@ -475,7 +447,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Track W projectile flight and detonate cross star when it hits or expires.
     if (!h.kit.dyn.ent[0].isNone()) {
         if (g.w.get(h.kit.dyn.ent[0], .pos)) |pp| {
             h.kit.dyn.pt[0] = pp.p;
@@ -485,7 +456,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Vigilance triggers: ally heal/shield/buff or nearby CC'd enemy.
     if (h.kit.dyn.f[3] <= 0) {
         const has_buff = if (g.w.get(e, .buffs)) |b|
             (b.has(.shield) or b.has(.regen) or b.has(.lunar) or b.has(.ember))
@@ -511,7 +481,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // R movable channel bullet volleys.
     const ch = &h.kit.dyn.channel;
     if (ch.active and ch.slot == 3) {
         if (g.w.get(e, .attack)) |at| at.windup = 0;
@@ -552,13 +521,11 @@ test "lucian Q piercing light and Lightslinger double shot reduce E cd" {
     g.tick();
 
     const hp0 = g.w.get(foe, .health).?.hp;
-    // Put E on cooldown first.
     g.command(p, .{ .cast = .{ .slot = 2, .at = base_pos.add(.{ .x = -100, .y = 0 }) } });
     c.runSim(g, 0.25);
     const e_cd_before = g.w.get(p, .hero).?.cd[2];
     try std.testing.expect(e_cd_before > 5.0);
 
-    // Cast Q: emits telegraph_rect during windup, hits foe cleanly, and triggers Lightslinger second shot.
     g.command(p, .{ .cast = .{ .slot = 0, .at = foe_pos } });
     g.tick();
     var saw_q_telegraph = false;
@@ -608,7 +575,6 @@ test "lucian W mark grants MS burst and R fires while moving" {
     try std.testing.expect(g.w.get(p, .stats).?.ms > ms0);
     try std.testing.expect(!g.w.get(foe, .buffs).?.has(.stats));
 
-    // R movable channel spawns non-piercing vfx_slot=3 bolts
     const hp_before_r = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = foe_pos } });
     c.runSim(g, 0.22);

@@ -1,5 +1,3 @@
-//! Finds vulkan-1.dll at run time, so a machine without it gets an explanation instead of a loader error.
-//! Every Vulkan symbol the game links is a jump through `table`; add a name here when the linker misses one.
 const std = @import("std");
 
 extern "kernel32" fn LoadLibraryW([*:0]const u16) callconv(.winapi) ?*anyopaque;
@@ -72,6 +70,7 @@ const names = [_][:0]const u8{
     "vkGetDeviceQueue",
     "vkGetImageMemoryRequirements",
     "vkGetInstanceProcAddr",
+    "vkGetPhysicalDeviceFeatures",
     "vkGetPhysicalDeviceMemoryProperties",
     "vkGetPhysicalDeviceProperties",
     "vkGetPhysicalDeviceQueueFamilyProperties",

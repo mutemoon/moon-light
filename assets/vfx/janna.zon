@@ -79,6 +79,7 @@
     .skills = .{
         // Q: Howling Gale — growing icy-blue tornado funnel + extending icy path telegraph -> massive launching cyclone
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.46, .dur = 0.20, .tex = "zephyr_plume", .col = .a, .col2 = .c, .a = 0.72, .k = 1.06, .toon = false },
             },
@@ -96,6 +97,7 @@
         },
         // W: Zephyr — orbiting wind bird launches forward with icy-blue streak -> crisp chest feather burst
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.48, .dur = 0.24, .tex = "zephyr_plume", .col = .a, .col2 = .c, .a = 0.76, .k = 1.06, .toon = false },
             },
@@ -111,6 +113,7 @@
         },
         // E: Eye of the Storm — application wind swirl on target + persistent spherical shield in live_vfx
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.44, .dur = 0.20, .tex = "zephyr_plume", .col = .a, .col2 = .c, .a = 0.72, .toon = false },
             },
@@ -122,6 +125,7 @@
         },
         // R: Monsoon — explosive emerald knockback wave + persistent 7m perimeter ring, soft updraft pillar & healing star motes
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .halo, .pt = .chest, .r = 1.2, .dur = 0.20, .pal = .spectral, .k = 1.08 },
             },

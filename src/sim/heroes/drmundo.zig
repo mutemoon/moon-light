@@ -1,4 +1,3 @@
-//! Dr. Mundo — The Madman of Zaun. Spec: docs/wiki/drmundo.md.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 
@@ -6,25 +5,6 @@ const Vec2 = c.Vec2;
 const Game = c.Game;
 const Entity = c.Entity;
 
-// DynState slot indices:
-// f[0]: passive CC-immunity cooldown
-// f[1]: canister lifetime tracking (to detect early pickup vs expiry)
-// f[2]: W active timer (0 = inactive)
-// f[3]: W tick accumulator (0.25s intervals)
-// f[4]: W stored grey health
-// f[5]: E active empower timer (0 = inactive)
-// f[6]: R active timer (0 = inactive)
-// f[7]: R bonus max HP granted
-// f[8]: E swat-on-kill window for same-tick damage resolution
-// u[0]: passive pending canister spawn flag
-// u[1]: canister active flag
-// u[2]: Q bolt armed flag (awaiting onDamageDealt %HP proc)
-// u[3]: W cast rank
-// u[4]: E cast rank
-// u[5]: R cast rank
-// pt[0]: canister world position
-// pt[1]: E attacker origin position for swat knockback direction
-// ent[0]: E empowered attack target
 const F_P_CD = 0;
 const F_CAN_T = 1;
 const F_W_T = 2;
@@ -600,7 +580,6 @@ test "drmundo E grants passive AD from max HP, empowers basic attack, and swats 
     g.command(p, .stop);
     try c.std.testing.expect(fhp.hp < hp_before);
 
-    // Lethal E kill on a unit swats a line projectile into a second enemy behind it.
     const creep = g.spawnMinion(.melee, 1, 1, .{ .x = 6520, .y = 7000 }, false);
     g.w.get(creep, .health).?.hp = 10.0;
     const foe2 = g.heroes[1][1];

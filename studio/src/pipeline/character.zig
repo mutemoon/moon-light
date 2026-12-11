@@ -1,14 +1,3 @@
-//! True 5-Layer First-Principles Character Pipeline (`pipeline/character.zig`):
-//!   L0 ANSUR II Anthropometry (`AnatomyParams` -> `CharSpec` -> Posed `LandmarkAtlas`)
-//!   -> L1 Real 3D Skeleton (240k+ bone tris) + Single-Source `OsteoAnchors` + `BoneCortexSnapper` BVH
-//!   -> L2 First-Principles Sculpted Musculature & Tendons locked to NEW L1 bone cortex
-//!   -> L3 Subcutaneous Adipose Fat Pads dynamically seated onto NEW L1 Bone + L2 Muscle outer surface (`TissueSurfaceSnapper`)
-//!   -> L4 Superficial Venous Network seated inside solved hypodermis
-//!   -> L5 Physical Elastic Skin Shrink-Wrap Solver directly over 10-Part Exact Triangle BVH + TissueGrid
-//!   -> L6 Style Compilation + Full Causal `SculptTrace` for interactive process inspection!
-//!
-//! Includes `CharacterPipeline`: a clean dirty-stage incremental cache so editing Fat skips Bones+Muscles,
-//! editing Muscles skips Bones, and editing Bones cleanly cascades down the entire dependency graph!
 const std = @import("std");
 const spec = @import("../core/spec.zig");
 const params_mod = @import("../core/params.zig");
@@ -72,7 +61,6 @@ fn elapsedMs(io: std.Io, t0: std.Io.Timestamp) f32 {
     return @as(f32, @floatFromInt(@max(dt, 0))) / 1_000_000.0;
 }
 
-/// Incremental Dirty-Stage Character Pipeline for real-time interactive sculpting & process visualization.
 pub const CharacterPipeline = struct {
     gpa: std.mem.Allocator,
     initialized: bool = false,
@@ -82,14 +70,12 @@ pub const CharacterPipeline = struct {
     last_stage: bool = true,
     cur_spec: spec.CharSpec = .{},
 
-    // Baseline preset anchors & joints (so parameter edits show exact displacement arrows!)
     base_preset: params_mod.PresetId = .anime_teen,
     base_pose: pose_mod.PoseKind = .contrapposto,
     has_baseline: bool = false,
     baseline_joints: [spec.bone_count]spec.Vec3 = @splat(.{}),
     baseline_anchors: ba.OsteoAnchors = undefined,
 
-    // Cached Stage 1 (Skin Cages LOD1 & LOD2 + L1 Bones + Bone Anchors + Bone Cortex BVH)
     base_skin_lod1: qm.QuadMesh,
     base_skin_posed: qm.QuadMesh,
     pr_pre_ground: pose_mod.PoseResult = undefined,
@@ -100,19 +86,16 @@ pub const CharacterPipeline = struct {
     anchors: ba.OsteoAnchors = undefined,
     bone_snapper: ?ba.BoneCortexSnapper = null,
 
-    // Cached Stage 2 (L2 Muscles + Muscle-Bone Outer Surface Snapper + VRAM BVH Generation!)
     muscles_mesh: qm.QuadMesh,
     muscle_count: usize = 0,
     muscle_audit: ba.AttachmentAudit = .{},
     surface_snapper: ?ba.TissueSurfaceSnapper = null,
     surface_bvh_gen: u64 = 0,
 
-    // Optional Vulkan 1.3 GPU Compute Skin Solver Hook (0 Vulkan deps in pipeline!)
     gpu_hook: ?skin_wrap.GpuWrapHook = null,
     full_audit: bool = false,
     debug_profile: bool = false,
 
-    // Cached Per-Layer GPU Compiled Slices (editing Fat/Skin NEVER recompiles or copies Bones/Muscles!)
     comp_bone: compiler.LayerCompiled = .{},
     comp_muscle: compiler.LayerCompiled = .{},
     comp_fat: compiler.LayerCompiled = .{},
@@ -120,11 +103,9 @@ pub const CharacterPipeline = struct {
     comp_skin: compiler.LayerCompiled = .{},
     comp_stage: compiler.LayerCompiled = .{},
     layer_gens: [6]u64 = @splat(0),
-    /// When false (interactive `Stage3D.uploadDirtyLayers`), skips allocating/copying the 110 MB merged buffer!
     pack_merged: bool = true,
     comp_dy: f32 = 0.0,
 
-    // Cached Stage 3 (L3 Fat + L4 Vessels + Deep Fascia Scene)
     anat_scene: anat_sys.AnatomyScene,
     fat_mesh: qm.QuadMesh,
     vessels_mesh_cache: qm.QuadMesh,
@@ -145,7 +126,6 @@ pub const CharacterPipeline = struct {
     fat_strands: usize = 0,
     vessel_strands: usize = 0,
 
-    // Final Grounded + Compiled Output + Full Causal SculptTrace
     built: ?BuiltCharacter = null,
     trace: trace_mod.SculptTrace,
     trace_y_shift: f32 = 0.0,
@@ -218,9 +198,6 @@ pub const CharacterPipeline = struct {
         return out;
     }
 
-    /// Rebuilds ONLY the stages invalidated by `next_params` / `pose_kind`.
-    /// When `solve_skin` is false (e.g. inspecting L1-L3 anatomy or sculpt process Steps 0-5),
-    /// skips the heavy L5 XPBD skin solver for sub-second interactive sculpting and marks `skin_stale = true`!
     pub fn rebuild(
         self: *CharacterPipeline,
         io: std.Io,
@@ -247,7 +224,6 @@ pub const CharacterPipeline = struct {
         else
             params_mod.AnatomyParams.diffStage(self.last_params, next_params);
 
-        // Switching LOD1 <-> LOD2 ONLY invalidates L5 Skin (zero bone/muscle rebuild!)
         if (self.initialized and self.last_subdiv != subdiv_levels and @intFromEnum(dirty) < @intFromEnum(params_mod.DirtyStage.skin)) {
             dirty = .skin;
         }
@@ -256,7 +232,6 @@ pub const CharacterPipeline = struct {
         if (dirty == .none and solve_skin and self.skin_stale) dirty = .skin;
         if (dirty == .none and self.built != null) return self.last_timing;
 
-        // Undo previous grounding offset on cached trace so incremental rebuilds stay 0.000mm aligned!
         if (@abs(self.trace_y_shift) > 1e-6) {
             self.trace.applyYShift(-self.trace_y_shift);
             self.trace_y_shift = 0.0;
@@ -266,9 +241,6 @@ pub const CharacterPipeline = struct {
         const sp = ansur.deriveFromParams(next_params);
         self.cur_spec = sp;
 
-        // =====================================================================
-        // STAGE 1: Skin Control Cage + Posing + L1 Detailed Bones + OsteoAnchors + Bone BVH
-        // =====================================================================
         if (@intFromEnum(dirty) >= @intFromEnum(params_mod.DirtyStage.bone)) {
             const t0 = nowTime(io);
             var base = qm.QuadMesh.init(self.gpa);
@@ -317,15 +289,11 @@ pub const CharacterPipeline = struct {
 
         const atlas = ansur.LandmarkAtlas.init(sp, self.pr_pre_ground, self.pr_pre_ground.y_shift);
 
-        // =====================================================================
-        // STAGE 2: L2 Sculpted Musculature locked onto NEW L1 Bone Cortex + TissueSurfaceSnapper BVH
-        // =====================================================================
         if (@intFromEnum(dirty) >= @intFromEnum(params_mod.DirtyStage.muscle)) {
             const t0 = nowTime(io);
             resetMesh(&self.muscles_mesh);
             self.trace.clearFromMuscles();
 
-            // Restore clean bone-only proxy strands before L2/L3 append
             self.anat_scene.strands.clearRetainingCapacity();
             try self.anat_scene.strands.appendSlice(self.gpa, self.bone_strands_cache.items);
 
@@ -348,9 +316,6 @@ pub const CharacterPipeline = struct {
             timing.muscle_ms = elapsedMs(io, t0);
         }
 
-        // =====================================================================
-        // STAGE 3: L3 Adipose Pads dynamically seated on NEW L1 Bone + L2 Muscle outer surface + L4 Vessels
-        // =====================================================================
         if (@intFromEnum(dirty) >= @intFromEnum(params_mod.DirtyStage.fat)) {
             const t0 = nowTime(io);
             self.trace.clearFromFat();
@@ -384,9 +349,6 @@ pub const CharacterPipeline = struct {
             timing.fat_ms = elapsedMs(io, t0);
         }
 
-        // =====================================================================
-        // STAGE 4: L5 Physical Elastic Skin Shrink-Wrap (lazy when `solve_skin == false`!)
-        // =====================================================================
         var pr_final = self.pr_pre_ground;
         var dy: f32 = self.cached_ground_dy;
         if (solve_skin) {
@@ -463,7 +425,6 @@ pub const CharacterPipeline = struct {
             }
         } else {
             self.skin_stale = true;
-            // Fast grounding directly from lowest bone sole vertex when skin wrap is deferred!
             var min_bone_y: f32 = 999.0;
             for (self.bones_mesh.verts.items) |v| {
                 if (v.pos.y < min_bone_y) min_bone_y = v.pos.y;
@@ -481,9 +442,6 @@ pub const CharacterPipeline = struct {
             }
         }
 
-        // =====================================================================
-        // STAGE 5: Incremental Per-Layer Compile (NEVER recompiles unchanged layers!) + Fast Pack
-        // =====================================================================
         const t_comp = nowTime(io);
         const d_dy = dy - self.comp_dy;
         const dy_changed = @abs(d_dy) > 1e-4;
@@ -599,7 +557,6 @@ pub const CharacterPipeline = struct {
     }
 };
 
-/// One-shot headless build (100% compatible with existing `studio-look` diagnostic sheets).
 pub fn build(gpa: std.mem.Allocator, sp: spec.CharSpec, pose_kind: pose_mod.PoseKind, subdiv_levels: u32, include_stage: bool) !BuiltCharacter {
     var base = qm.QuadMesh.init(gpa);
     defer base.deinit();
@@ -709,7 +666,6 @@ pub fn build(gpa: std.mem.Allocator, sp: spec.CharSpec, pose_kind: pose_mod.Pose
     };
 }
 
-/// Ultra-fast bone-only compilation (`--bone=<region>`).
 pub fn buildBonesOnly(
     gpa: std.mem.Allocator,
     sp: spec.CharSpec,
@@ -740,7 +696,6 @@ pub fn buildBonesOnly(
     };
 }
 
-/// Ultra-fast Bones + Selected Muscle Region compilation (`--muscle=<region>`).
 pub fn buildMusclesOnly(
     gpa: std.mem.Allocator,
     sp: spec.CharSpec,
@@ -787,8 +742,6 @@ pub fn buildMusclesOnly(
     };
 }
 
-/// Shared-skeleton muscle builder (reuses a single prebuilt `bones_mesh + anchors + BoneCortexSnapper` across
-/// Base / Atrophy / Hypertrophy morph renders — eliminates 200% redundant skeleton & BVH construction!).
 pub const BoneBaseCache = struct {
     pose: pose_mod.PoseResult,
     bones_mesh: qm.QuadMesh,
@@ -848,7 +801,6 @@ pub fn buildMusclesOnBase(
     };
 }
 
-/// Dumps a complete L1 Bones + OsteoAnchors + prebuilt 20-tree Bone BVH binary snapshot to disk for instant micro-DLL reuse!
 pub fn dumpBonesSnapshot(gpa: std.mem.Allocator, io: std.Io, p: params_mod.AnatomyParams, pose_kind: pose_mod.PoseKind, out_path: []const u8) !void {
     const sp = ansur.deriveFromParams(p);
     var dummy = qm.QuadMesh.init(gpa);
@@ -866,7 +818,6 @@ pub fn dumpBonesSnapshot(gpa: std.mem.Allocator, io: std.Io, p: params_mod.Anato
     try snap_cache.saveBones(gpa, io, out_path, pr, &bones_mesh, anat.strands.items, &anchors, &snapper);
 }
 
-/// Dumps a complete L1 Bones + L2 Muscles + Posed Skin LOD1/LOD2 + prebuilt 20-tree Surface BVH snapshot to disk!
 pub fn dumpAnatomySnapshot(gpa: std.mem.Allocator, io: std.Io, p: params_mod.AnatomyParams, pose_kind: pose_mod.PoseKind, out_path: []const u8) !void {
     const sp = ansur.deriveFromParams(p);
     var base = qm.QuadMesh.init(gpa);

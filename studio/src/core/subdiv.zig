@@ -1,5 +1,3 @@
-//! Exact Catmull-Clark Subdivision Surface with semi-sharp creases and open-boundary preservation.
-//! Turns clean anatomical quad cages into G2-smooth sculptural surfaces while preserving quad edge flow.
 const std = @import("std");
 const math = @import("ui_kit").math;
 const qm = @import("quadmesh.zig");
@@ -45,7 +43,6 @@ fn avg4Vert(v0: Vertex, v1: Vertex, v2: Vertex, v3: Vertex) Vertex {
     return r;
 }
 
-/// Blends skeletal bone weights from up to 4 source vertices and keeps the top 4 normalized influences.
 fn mergeWeights(dst: *Vertex, srcs: []const Vertex, factors: []const f32) void {
     var acc_b: [16]u8 = undefined;
     var acc_w: [16]f32 = undefined;
@@ -70,7 +67,6 @@ fn mergeWeights(dst: *Vertex, srcs: []const Vertex, factors: []const f32) void {
             }
         }
     }
-    // Pick top 4 weights
     dst.bones = .{ 0, 0, 0, 0 };
     dst.weights = .{ 0, 0, 0, 0 };
     var total: f32 = 0;
@@ -101,10 +97,8 @@ pub fn subdivideOnce(gpa: std.mem.Allocator, src: *const QuadMesh) !QuadMesh {
     var out = QuadMesh.init(gpa);
     errdefer out.deinit();
 
-    // 1. Copy original vertex slots (updated in step 4)
     try out.verts.resize(gpa, nv + nf);
 
-    // 2. Compute face points at indices [nv .. nv + nf)
     for (src.quads.items, 0..) |q, fi| {
         out.verts.items[nv + fi] = avg4Vert(
             src.verts.items[q.v[0]],
@@ -114,7 +108,6 @@ pub fn subdivideOnce(gpa: std.mem.Allocator, src: *const QuadMesh) !QuadMesh {
         );
     }
 
-    // 3. Build undirected edge map and compute edge points
     var edges = std.AutoHashMap(EdgeKey, EdgeInfo).init(gpa);
     defer edges.deinit();
     try edges.ensureTotalCapacity(@intCast(nf * 2 + 16));
@@ -150,7 +143,6 @@ pub fn subdivideOnce(gpa: std.mem.Allocator, src: *const QuadMesh) !QuadMesh {
         info.edge_vert = try out.addVert(ev);
     }
 
-    // 4. Accumulate vertex updates (Catmull-Clark smooth / crease / boundary rules)
     const VAcc = struct {
         f_sum: Vec3 = .{},
         f_cnt: u32 = 0,
@@ -198,10 +190,8 @@ pub fn subdivideOnce(gpa: std.mem.Allocator, src: *const QuadMesh) !QuadMesh {
         var v = src.verts.items[vi];
         const a = acc[vi];
         if (a.b_cnt == 2) {
-            // Cubic B-spline boundary rule
             v.pos = v.pos.mul(0.75).add(a.b_sum.mul(0.125));
         } else if (a.b_cnt > 2) {
-            // Corner stays sharp
         } else if (a.f_cnt >= 3 and a.e_cnt == a.f_cnt) {
             const n: f32 = @floatFromInt(a.f_cnt);
             const F = a.f_sum.mul(1.0 / n);
@@ -221,7 +211,6 @@ pub fn subdivideOnce(gpa: std.mem.Allocator, src: *const QuadMesh) !QuadMesh {
         out.verts.items[vi] = v;
     }
 
-    // 5. Emit 4 sub-quads per original quad, preserving CCW winding & decaying creases softly
     try out.quads.ensureTotalCapacity(gpa, nf * 4);
     for (src.quads.items, 0..) |q, fi| {
         const f_idx: u32 = @intCast(nv + fi);

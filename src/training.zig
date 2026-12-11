@@ -1,4 +1,3 @@
-//! Training ground: three dummies on an empty lane, instant resets, DPS tracker, and 160-hero/dummy picker.
 const std = @import("std");
 const c = @import("c");
 const math = @import("math");
@@ -11,20 +10,18 @@ const hero_select = @import("hero_select.zig");
 const is_ios = @import("platform.zig").is_ios;
 const Vec2 = math.Vec2;
 
-/// Points written in the 106-unit layout frame (map centre 53,53) -> simulation units.
 fn layoutPoint(x: f32, y: f32) Vec2 {
     const k: f32 = 14000.0 / 106.0;
     return .{ .x = x * k, .y = y * k };
 }
 const Game = game.Game;
 
-/// Clear stretch of lane between two towers.
 pub const arena: Vec2 = layoutPoint(39, 39);
 const homes = [_]Vec2{ arena.add(.{ .x = 260, .y = 260 }), arena.add(.{ .x = 470, .y = 250 }), arena.add(.{ .x = 250, .y = 470 }) };
 
 pub const Training = struct {
-    free: bool = true, // no cooldowns, full mana
-    fight: bool = false, // dummies swing back (feeds the cracks)
+    free: bool = true,
+    fight: bool = false,
     down: [homes.len]f32 = @splat(0),
     page: usize = 0,
     picker: hero_select.PickerState = .{},
@@ -43,7 +40,6 @@ pub const Training = struct {
         while (h.level < game.data.max_level) g.giveXp(g.player, game.data.xpForNext(h.level));
         for (0..5) |_| for (0..4) |i| g.command(g.player, .{ .level = @intCast(3 - i) });
         h.gold = 20000;
-        // Towers stay as scenery.
         var q = g.w.query(&.{ .tower, .stats });
         while (q.next()) |r| r.get(.stats).range = 0;
         t.reset(g);
@@ -77,7 +73,6 @@ pub const Training = struct {
         g.w.get(e, .pos).?.face = face;
     }
 
-    /// Runs once per frame before the simulation advances.
     pub fn update(t: *Training, g: *Game, dt: f32) void {
         t.picker.blink += dt;
         const h = g.w.get(g.player, .hero).?;
@@ -114,7 +109,6 @@ pub const Training = struct {
             } else if (o.kind == .attack) {
                 g.command(e, .stop);
             }
-            // Left alone, a dummy heals and walks back to its mark.
             if (g.time - hp.last_hit > 2.5) {
                 hp.hp = @min(hp.max, hp.hp + hp.max * dt);
                 php.* = hp.hp;
@@ -169,7 +163,6 @@ pub const Training = struct {
 
     const keys = [_]c_int{ 'Z', 'X', 'C', 'V' };
 
-    /// Panel under the top-left corner. Returns a hero/dummy switch choice if picked.
     pub fn panel(
         t: *Training,
         u: *ui_mod.Ui,
@@ -182,6 +175,7 @@ pub const Training = struct {
     ) ?Choice {
         const h = g.w.get(g.player, .hero).?;
         const dummy_h = g.w.get(g.heroes[1][0], .hero).?;
+        if (!t.picker.drawer_open) t.picker.focused = false;
         const block_hotkeys = t.picker.focused or t.picker.drawer_open;
 
         if (t.picker.drawer_open) {
@@ -220,10 +214,8 @@ pub const Training = struct {
             }
         }
 
-        // Live DPS readout
         u.print(r.x + 14, r.y + 132, 11, .left, ui_mod.rgba(style.ui.dim, 1), "秒伤 {d:.0} · 单次 {d:.0}", .{ t.dps, t.last_hit });
 
-        // Hero & Dummy 160-hero modal launchers
         const half_w = (r.w - 26) * 0.5;
         const p_btn: ui_mod.Rect = .{ .x = r.x + 10, .y = r.y + 148, .w = half_w, .h = 24 };
         const d_btn: ui_mod.Rect = .{ .x = r.x + 16 + half_w, .y = r.y + 148, .w = half_w, .h = 24 };
@@ -238,6 +230,7 @@ pub const Training = struct {
             if (u.button(br)) {
                 if (t.picker.drawer_open and t.pick_target == item[3]) {
                     t.picker.drawer_open = false;
+                    t.picker.focused = false;
                 } else {
                     t.pick_target = item[3];
                     t.picker.drawer_open = true;
@@ -245,7 +238,6 @@ pub const Training = struct {
             }
         }
 
-        // Compact quick-switch grid (8 per page)
         var picked: ?Choice = null;
         const kinds = std.enums.values(game.data.HeroKind);
         const per_page: usize = 8;

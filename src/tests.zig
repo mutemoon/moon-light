@@ -11,10 +11,13 @@ const approx = std.testing.expectApproxEqAbs;
 
 test {
     _ = @import("ecs.zig");
+    _ = @import("lint.zig");
     _ = @import("deps.zig");
     _ = @import("keyinput.zig");
     _ = @import("pointer.zig");
     _ = @import("bar.zig");
+    _ = @import("hud_cc.zig");
+    _ = @import("sim/effect.zig");
     _ = @import("hero_select.zig");
     _ = @import("client_draft.zig");
     _ = @import("view.zig");
@@ -32,27 +35,28 @@ test {
     _ = @import("net/fleet.zig");
     _ = @import("lan_play.zig");
     _ = @import("udp.zig");
+    _ = @import("audio/adpcm.zig");
     _ = @import("audio/mixer.zig");
     _ = @import("audio/sound.zig");
     _ = @import("sim/data.zig");
     _ = @import("tests_ash.zig");
-    _ = @import("tests_pyre.zig");
+    _ = @import("tests_aatrox.zig");
+    _ = @import("tests_irelia.zig");
     _ = @import("tests_heroes_a.zig");
     _ = @import("tests_heroes_b.zig");
     _ = @import("tests_matrix.zig");
     _ = @import("tests_arch.zig");
+    _ = @import("tests_direction.zig");
     _ = @import("sim/summon.zig");
     _ = @import("sim/heroes/registry.zig");
     _ = @import("sim/map.zig");
     _ = @import("gait.zig");
 }
 
-/// Test coordinates are metres around the map centre (53,53) of the old 106-metre layout; 1 m = 100 units.
 fn at(x: f32, y: f32) math.Vec2 {
     return .{ .x = 7000 + (x - 53) * 100, .y = 7000 + (y - 53) * 100 };
 }
 
-/// No fog: most scenarios here are about combat or the jungle, and place enemies beyond any sight.
 fn newGame() !*Game {
     return Game.create(std.testing.allocator, .{ .seed = 7, .fog = false });
 }
@@ -66,7 +70,6 @@ fn run(g: *Game, seconds: f32) void {
     while (g.time < end and g.winner == null) g.tick();
 }
 
-/// Remove every bot so scenarios stay controlled.
 fn freeze(g: *Game) void {
     for (g.heroes) |t| for (t) |e| {
         if (g.w.get(e, .bot)) |b| b.think = 1e9;
@@ -77,7 +80,6 @@ test "brush hides a unit until an enemy steps in or it acts" {
     const g = try Game.create(std.testing.allocator, .{ .seed = 7, .sandbox = true });
     defer g.destroy();
     const T = game.map.terrain;
-    // Any patch the map has.
     var spot: ?@import("math").Vec2 = null;
     for (0..140) |y| for (0..140) |x| {
         const p: @import("math").Vec2 = .{ .x = @as(f32, @floatFromInt(x)) * 100 + 50, .y = @as(f32, @floatFromInt(y)) * 100 + 50 };
@@ -87,7 +89,7 @@ test "brush hides a unit until an enemy steps in or it acts" {
     g.teleport(foe, spot.?);
     g.tick();
     try expect(!g.aimable(foe, 0));
-    try expect(g.targetable(foe, 0)); // areas still hit
+    try expect(g.targetable(foe, 0));
     g.w.get(foe, .unit).?.reveal = 1;
     try expect(g.aimable(foe, 0));
     g.w.get(foe, .unit).?.reveal = 0;
@@ -103,14 +105,14 @@ test "fog: sight reaches a hero's radius and no further, even for a unit that ju
     const me = g.heroes[0][0];
     const foe = g.heroes[1][0];
     g.teleport(me, at(30, 30));
-    g.teleport(foe, at(50, 30)); // 20 m away, beyond the 14 m hero sight
+    g.teleport(foe, at(50, 30));
     g.w.get(foe, .unit).?.reveal = 1;
     g.tick();
     try expect(g.inSight(0, at(30, 30)));
     try expect(g.inSight(0, at(42, 30)));
     try expect(!g.inSight(0, at(50, 30)));
     try expect(!g.seen(foe, 0));
-    g.teleport(foe, at(38, 30)); // 8 m away: inside
+    g.teleport(foe, at(38, 30));
     g.w.get(foe, .unit).?.reveal = 1;
     g.tick();
     try expect(g.seen(foe, 0));
@@ -119,7 +121,6 @@ test "fog: sight reaches a hero's radius and no further, even for a unit that ju
 test "damage formula: resistances and penetration" {
     try approx(@as(f32, 50), combat.mitigate(100, .physical, .{}, .{ .armor = 100 }), 0.01);
     try approx(@as(f32, 100), combat.mitigate(100, .true_damage, .{}, .{ .armor = 500 }), 0.01);
-    // 100 armor, 30% pen, 10 flat -> 60 effective
     try approx(@as(f32, 62.5), combat.mitigate(100, .physical, .{ .armor_pen = 0.3, .lethality = 10 }, .{ .armor = 100 }), 0.01);
     try approx(@as(f32, 80), combat.mitigate(100, .magic, .{ .magic_pen = 0.5 }, .{ .mr = 50 }), 0.01);
 }
@@ -157,13 +158,12 @@ test "waves leave in single file on every lane and siege minions come every thir
     var first: u32 = 0;
     var q0 = g.w.query(&.{.lane});
     while (q0.next()) |_| first += 1;
-    try expect(first == 2 * 3); // single file: one doll per lane and team at a time
+    try expect(first == 2 * 3);
     run(g, 6 * Game.file_gap);
     var n: u32 = 0;
     var q = g.w.query(&.{.lane});
     while (q.next()) |_| n += 1;
     try expect(n == 2 * 3 * 6);
-    // Third wave adds one siege per lane and team.
     run(g, game.wave_interval * 2);
     var siege: u32 = 0;
     var q2 = g.w.query(&.{ .lane, .unit });
@@ -181,7 +181,7 @@ test "structures unlock in order" {
     g.hit(.{ .src = g.player, .dst = core, .amount = 99999, .dtype = .true_damage });
     g.tick();
     try expect(g.winner == null);
-    const order = [_]u8{ map.tier_outer, map.tier_inner, map.tier_high, 9, map.tier_guard }; // 9 = barracks
+    const order = [_]u8{ map.tier_outer, map.tier_inner, map.tier_high, 9, map.tier_guard };
     for (order) |tier| {
         var q = g.w.query(&.{ .tower, .unit });
         var left: u32 = 0;
@@ -192,7 +192,6 @@ test "structures unlock in order" {
                 continue;
             }
             left += 1;
-            // The next tier is protected while this one stands.
             try expect(t.vulnerable);
             g.hit(.{ .src = g.player, .dst = r.e, .amount = 99999, .dtype = .true_damage });
         }
@@ -227,7 +226,7 @@ test "broken barracks strengthen the enemy wave, then relight unless the high gr
     g.next_wave = 0;
     g.tick();
     g.next_wave = 1e9;
-    run(g, 6 * Game.file_gap); // the whole file is out
+    run(g, 6 * Game.file_gap);
     var own: u32 = 0;
     var strong: u32 = 0;
     var mq = g.w.query(&.{ .lane, .unit });
@@ -236,7 +235,6 @@ test "broken barracks strengthen the enemy wave, then relight unless the high gr
         strong += @intFromBool(r.get(.unit).team == 0 and r.get(.unit).empowered);
     };
     try expect(own == 5 and strong == 1);
-    // Held: an attacker standing up there stops the clock.
     for (0..2) |i| {
         const t0 = g.w.get(b, .tower).?.relight;
         g.teleport(g.player, if (i == 0) map.turned(.{ .x = 2500, .y = 2500 }) else map.core);
@@ -271,7 +269,7 @@ test "tower prefers minions, then punishes a hero who dives" {
     defer g.destroy();
     freeze(g);
     g.next_wave = 1e9;
-    const spot = map.turned(map.tower(1, 0)); // enemy mid outer
+    const spot = map.turned(map.tower(1, 0));
     var tower: game.Entity = .none;
     var q = g.w.query(&.{ .tower, .pos });
     while (q.next()) |r| if (r.get(.pos).p.dist(spot) < 1) {
@@ -297,13 +295,11 @@ test "shop: recursive component discount, boot limit, actives, passives, sell" {
     g.tick();
     const h = g.w.get(g.player, .hero).?;
     h.gold = 10000;
-    // Basic + Boot upgrade: boots (300) + dagger (250) + dagger (250) -> berserkers (1100, combine 300)
     g.command(g.player, .{ .buy = .boots });
     g.command(g.player, .{ .buy = .dagger });
     try approx(@as(f32, 9450), h.gold, 0.01);
-    g.command(g.player, .{ .buy = .berserkers }); // 1100 - 300 - 250 = 550
+    g.command(g.player, .{ .buy = .berserkers });
     try approx(@as(f32, 8900), h.gold, 0.01);
-    // Single-boot rule: cannot buy a second pair of boots.
     g.command(g.player, .{ .buy = .steelcaps });
     try approx(@as(f32, 8900), h.gold, 0.01);
     var n: u32 = 0;
@@ -313,7 +309,6 @@ test "shop: recursive component discount, boot limit, actives, passives, sell" {
     g.tick();
     try approx(ms + 45, g.w.get(g.player, .stats).?.ms, 0.01);
 
-    // 3-tier recursive recipe: 2x long_sword (700) -> ravenous_hydra (3300 - 700 = 2600)
     g.command(g.player, .{ .buy = .long_sword });
     g.command(g.player, .{ .buy = .long_sword });
     try approx(@as(f32, 8200), h.gold, 0.01);
@@ -321,16 +316,14 @@ test "shop: recursive component discount, boot limit, actives, passives, sell" {
     try approx(@as(f32, 5600), h.gold, 0.01);
     try expect(h.items[1] == .ravenous_hydra and h.items[2] == .none);
 
-    // Active: Zhonya's stasis grants untargetable & sets 120s CD
     g.command(g.player, .{ .buy = .zhonyas });
     g.command(g.player, .{ .use_item = 2 });
     try expect(g.w.get(g.player, .buffs).?.has(.stasis));
     try expect(game.kits.untargetable(g, g.player));
     try expect(h.item.stasis_cd > 119.0);
 
-    // Sell & range check
     const before_sell = h.gold;
-    g.command(g.player, .{ .sell = 0 }); // berserkers 1100 * 0.7 = 770
+    g.command(g.player, .{ .sell = 0 });
     try approx(before_sell + 770, h.gold, 0.5);
     g.teleport(g.player, at(53, 53));
     const out_gold = h.gold;
@@ -358,11 +351,9 @@ test "items: Sundered Sky, Black Cleaver, Death's Dance, Stridebreaker, Heartste
     g.teleport(foe, at(50, 50).add(.{ .x = 120, .y = 0 }));
     g.tick();
 
-    // Charge Heartsteel over 3.1s within 700 units
     for (0..96) |_| g.tick();
     try expect(h.item.heartsteel_charge >= 3.0);
 
-    // Basic hit: triggers Sundered Sky (6s CD), Black Cleaver shred, Heartsteel perm HP, DD stagger, Thornmail grievous
     g.w.get(p, .health).?.hp = 400;
     const fhp0 = g.w.get(foe, .health).?.hp;
     g.hit(.{ .src = p, .dst = foe, .amount = 100, .dtype = .physical, .flags = .{ .basic = true } });
@@ -374,7 +365,6 @@ test "items: Sundered Sky, Black Cleaver, Death's Dance, Stridebreaker, Heartste
     try expect(g.w.get(p, .buffs).?.has(.grievous));
     try expect(g.w.get(foe, .health).?.hp < fhp0);
 
-    // Stridebreaker active: damages + slows enemy and grants MS
     g.command(p, .{ .use_item = 2 });
     g.tick();
     try expect(h.item.tiamat_cd > 14.0);
@@ -396,12 +386,10 @@ test "wards & river objectives: stealth ward reveals fog, Dragon & Baron grant t
     g.tick();
     try expect(h.ward_charges == 0);
     try expect(h.ward_cd > 80.0);
-    // Move hero far away; ward still provides sight at ward spot
     g.teleport(p, at(10, 10));
     g.tick();
     try expect(g.inSight(0, wp.add(.{ .x = 450, .y = 0 })));
 
-    // River objectives: spawn Dragon & Baron, slay them and verify buffs
     g.objectives.pits[0].back = 0;
     g.objectives.pits[1].back = 0;
     g.tick();
@@ -422,7 +410,7 @@ test "abilities: rank gates, mana, cooldown, crowd control" {
     defer g.destroy();
     freeze(g);
     const h = g.w.get(g.player, .hero).?;
-    g.command(g.player, .{ .level = 3 }); // ultimate needs level 6
+    g.command(g.player, .{ .level = 3 });
     try expect(h.rank[3] == 0);
     g.command(g.player, .{ .level = 2 });
     try expect(h.rank[2] == 1);
@@ -435,7 +423,7 @@ test "abilities: rank gates, mana, cooldown, crowd control" {
     cast(g, 2, 58, 53);
     try approx(mp - 45, h.mp, 0.01);
     try expect(h.cd[2] > 10);
-    run(g, 0.2); // still winding up
+    run(g, 0.2);
     try approx(hp, g.w.get(foe, .health).?.hp, 5);
     run(g, 0.4);
     try expect(g.w.get(foe, .health).?.hp < hp - 30);
@@ -453,7 +441,7 @@ test "a stun during the windup eats the cast; a press during recovery is buffere
     try expect(h.kit.shell <= 0 and h.cast.slot == 255);
     cast(g, 0, 51, 53);
     run(g, 0.5);
-    cast(g, 1, 51, 53); // pressed during the recovery of Q
+    cast(g, 1, 51, 53);
     try approx(0, h.cd[1], 0.01);
     run(g, 0.5);
     try expect(g.w.get(g.player, .health).?.shield > 0);
@@ -508,7 +496,6 @@ test "player attack order walks into range and last-hits" {
     defer g.destroy();
     freeze(g);
     g.next_wave = 1e9;
-    // Towers off: the minion walks into our outer tower's range otherwise.
     var tq = g.w.query(&.{ .tower, .stats });
     while (tq.next()) |r| r.get(.stats).range = 0;
     g.teleport(g.player, at(42, 50));
@@ -540,7 +527,6 @@ test "blink preserves attack and attack_move orders and strikes immediately upon
     const o = g.w.get(g.player, .order).?;
     const h = g.w.get(g.player, .hero).?;
 
-    // 1. .attack order survives blink and triggers attack immediately in range.
     const hp0 = g.w.get(foe, .health).?.hp;
     g.command(g.player, .{ .attack = foe });
     g.tick();
@@ -551,7 +537,6 @@ test "blink preserves attack and attack_move orders and strikes immediately upon
     run(g, 0.45);
     try expect(g.w.get(foe, .health).?.hp < hp0 - 10.0);
 
-    // 2. .attack_move order survives blink and attacks immediately.
     g.teleport(g.player, at(47, 53));
     h.blink_cd = 0;
     g.w.get(g.player, .attack).?.cd = 0;
@@ -567,7 +552,6 @@ test "blink preserves attack and attack_move orders and strikes immediately upon
     run(g, 0.45);
     try expect(fhp.hp < hp1 - 10.0);
 
-    // 3. Plain .move order still clears on blink so player doesn't walk back.
     h.blink_cd = 0;
     g.command(g.player, .{ .move = at(45, 53) });
     g.command(g.player, .{ .blink = at(49, 53) });
@@ -593,13 +577,11 @@ test "scale: tower shots reach every distance they are fired at" {
     freeze(g);
     g.next_wave = 1e9;
     const spot = map.turned(map.tower(1, 0));
-    // Edge of the range: the farthest shot a tower can take.
     g.teleport(g.player, .{ .x = spot.x - data.tower_stats.range + 20, .y = spot.y });
     g.w.get(g.player, .order).?.* = .{};
     const hp = g.w.get(g.player, .health).?.hp;
     run(g, 1.2);
     try expect(g.w.get(g.player, .health).?.hp < hp - 80);
-    // Shots keep landing instead of piling up in the air.
     run(g, 3);
     var flying: u32 = 0;
     var q = g.w.query(&.{.proj});
@@ -623,7 +605,6 @@ test "scale: projectiles outrun every unit, blink outdoes a step, waves start in
     g.command(g.player, .{ .blink = from.add(.{ .x = 2000, .y = 2000 }) });
     try approx(game.blink_range, g.w.get(g.player, .pos).?.p.dist(from), map.cell_size * 2);
     try expect(game.blink_range > g.w.get(g.player, .stats).?.ms);
-    // Melee stand in front of ranged by more than their own width.
     run(g, game.first_wave - g.time + 0.05);
     var front: [2]f32 = .{ 0, 0 };
     const core = map.waypoint(1, 0, 0);
@@ -655,7 +636,6 @@ test "surrender: everyone with a hand on the mouse must agree; bots and empty se
     ro[1][4].control = .none;
     const g = try Game.create(std.testing.allocator, .{ .seed = 3, .roster = ro });
     defer g.destroy();
-    // Nobody can speak for a bot, and refusing opens nothing.
     g.command(g.seatHero(2), .{ .surrender = true });
     g.command(g.seatHero(0), .{ .surrender = false });
     g.tick();
@@ -668,8 +648,7 @@ test "surrender: everyone with a hand on the mouse must agree; bots and empty se
     try expect(g.surrender[0].left == 0 and g.surrender[0].cool > 0);
     g.command(g.seatHero(0), .{ .surrender = true });
     g.tick();
-    try expect(g.surrender[0].left == 0); // too soon
-    // Alone on a team: at once.
+    try expect(g.surrender[0].left == 0);
     g.command(g.seatHero(5), .{ .surrender = true });
     g.tick();
     try expect(g.winner.? == 0);
@@ -712,7 +691,7 @@ test "ten players clicking across the map every tick cannot stall the simulation
         g.tick();
         worst = @min(worst, g.nav.budget);
     }
-    try expect(worst > -20000); // at most one whole-map search past the limit
+    try expect(worst > -20000);
     const goal: math.Vec2 = .{ .x = 2400, .y = 2400 };
     for (0..10) |s| g.command(g.seatHero(@intCast(s)), .{ .move = goal });
     const from = g.w.get(g.seatHero(0), .pos).?.p.dist(goal);
@@ -730,7 +709,7 @@ test "jungle: camps stand at 1:30, fight back as one, give up past the leash and
     for (g.camps) |c| for (c.members) |m| {
         n += @intFromBool(g.aliveUnit(m) != null);
     };
-    try expect(n == 26); // 13 a half: buff, buff, turtle, 3 wolves, 5 hens, 2 bugs
+    try expect(n == 26);
     const wolves = for (g.camps) |c| {
         if (c.mark == 'w' and game.jungle.half(0) == 0) break c;
     } else unreachable;
@@ -740,7 +719,6 @@ test "jungle: camps stand at 1:30, fight back as one, give up past the leash and
     g.command(g.player, .{ .attack = big });
     run(g, 2);
     for (wolves.members[0..3]) |m| try expect(g.w.get(m, .order).?.target.eql(g.player));
-    // Run off: they follow to the leash, then turn home and mend.
     g.command(g.player, .{ .move = home.add(home.sub(at(53, 53)).norm().mul(-2500)) });
     run(g, 12);
     const hp = g.w.get(big, .health).?;
@@ -759,7 +737,7 @@ test "jungle: the blue buff monster hands its boon to the killer, and it passes 
     } else unreachable;
     g.teleport(g.player, g.w.get(blue, .pos).?.p.add(.{ .x = 200 }));
     g.command(g.player, .{ .attack = blue });
-    run(g, 1); // first blow lands: the camp now fights back instead of mending
+    run(g, 1);
     g.w.get(blue, .health).?.hp = 5;
     run(g, 3);
     try expect(!g.w.valid(blue));
@@ -818,7 +796,7 @@ test "a hero walks around a body standing in its way, which never budges" {
         fn go(blocked: bool) !Trip {
             const g = try Game.create(std.testing.allocator, .{ .seed = 7, .sandbox = true });
             defer g.destroy();
-            const lane_from = map.waypoint(2, 0, 3); // the long straight of the bottom lane
+            const lane_from = map.waypoint(2, 0, 3);
             const dir = map.waypoint(2, 0, 4).sub(lane_from).norm();
             const a = lane_from.add(dir.mul(800));
             const b = a.add(dir.mul(1400));
@@ -841,13 +819,12 @@ test "a hero walks around a body standing in its way, which never budges" {
                 g.tick();
                 closest = @min(closest, g.w.get(hero, .pos).?.p.dist(g.w.get(body, .pos).?.p));
             }
-            if (blocked) try expect(g.w.get(body, .pos).?.p.dist(spot) < 1); // never shoved aside
+            if (blocked) try expect(g.w.get(body, .pos).?.p.dist(spot) < 1);
             return .{ .seconds = g.time - t0, .closest = closest };
         }
     }.go;
     const open = try trip(false);
     const blocked = try trip(true);
-    // Barely slower than an empty lane, and never driven into the body.
     try expect(blocked.seconds < open.seconds * 1.1);
     try expect(blocked.closest > 65 + 40 - 10);
 }
@@ -863,7 +840,7 @@ test "a minion walking its lane goes around a standing hero without moving it" {
     const minion = g.spawnMinion(.melee, 0, 2, a, false);
     run(g, 4);
     try expect(g.w.get(g.player, .pos).?.p.dist(spot) < 1);
-    try expect(g.w.get(minion, .pos).?.p.sub(a).dot(dir) > 900); // walked past
+    try expect(g.w.get(minion, .pos).?.p.sub(a).dot(dir) > 900);
 }
 
 test "a hero does not squeeze into a gap narrower than itself: it goes around the pair" {
@@ -880,7 +857,6 @@ test "a hero does not squeeze into a gap narrower than itself: it goes around th
             const b = a.add(dir.mul(1400));
             const hero = g.player;
             g.teleport(hero, a.add(side.mul(lean)));
-            // Two standing minions 80 apart edge to edge: the hero is 130 wide.
             var pair: [2]game.Entity = undefined;
             var spots: [2]math.Vec2 = undefined;
             for (&pair, &spots, [_]f32{ -1, 1 }) |*e, *spot, s| {
@@ -903,7 +879,6 @@ test "a hero does not squeeze into a gap narrower than itself: it goes around th
         }
     }.go;
     const open = try trip(false, 0);
-    // Aimed straight at the gap, and a little off to either side of it.
     for ([_]f32{ 0, 20, -20 }) |lean| {
         const blocked = try trip(true, lean);
         try expect(blocked.seconds < open.seconds * 1.15);
@@ -914,7 +889,6 @@ test "a hero does not squeeze into a gap narrower than itself: it goes around th
 test "passing a hero, standing or coming the other way, never twitches back and forth" {
     const Run = struct { seconds: f32, flips: u32 };
     const pass = struct {
-        /// `oncoming`: the other hero walks the opposite way along a line `offset` to the side.
         fn go(oncoming: bool, offset: f32) !Run {
             const g = try Game.create(std.testing.allocator, .{ .seed = 7, .sandbox = true });
             defer g.destroy();
@@ -940,7 +914,7 @@ test "passing a hero, standing or coming the other way, never twitches back and 
                 const step = g.w.get(me, .pos).?.p.sub(before);
                 if (step.len() > 1) {
                     const s = step.norm();
-                    if (last.len() > 0 and s.dot(last) < 0.2) flips += 1; // turned more than ~80 degrees in one tick
+                    if (last.len() > 0 and s.dot(last) < 0.2) flips += 1;
                     last = s;
                 }
             }
@@ -968,7 +942,6 @@ test "a wall of standing bodies across the way: walk round its end, never into i
     const b = a.add(dir.mul(1400));
     const hero = g.player;
     g.teleport(hero, a);
-    // Five minions shoulder to shoulder (gaps 30 wide), slightly off the hero's line.
     var wall: [5]game.Entity = undefined;
     var spots: [5]math.Vec2 = undefined;
     for (&wall, &spots, 0..) |*e, *spot, k| {
@@ -989,8 +962,8 @@ test "a wall of standing bodies across the way: walk round its end, never into i
         g.tick();
         for (wall) |e| closest = @min(closest, g.w.get(e, .pos).?.p.dist(g.w.get(hero, .pos).?.p));
     }
-    try expect(g.w.get(hero, .pos).?.p.dist(b) <= 30); // got there
+    try expect(g.w.get(hero, .pos).?.p.dist(b) <= 30);
     try expect(g.time - t0 < 6.5);
-    try expect(closest > 65 + 36 - 5); // never pressed into anyone
+    try expect(closest > 65 + 36 - 5);
     for (wall, spots) |e, spot| try expect(g.w.get(e, .pos).?.p.dist(spot) < 1);
 }

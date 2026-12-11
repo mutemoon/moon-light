@@ -62,6 +62,7 @@
     .skills = .{
         // Q: 石穿 (Threaded Volley) — 5 sandstone shards + Worked Ground circle; Q2 3D boulder consumes Worked Ground & explodes
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.36, .dur = 0.15, .col = .b, .k = 0.98, .a = 0.72 },
             },
@@ -76,9 +77,8 @@
             .field = .{ .tex = "worked_ground", .shell_kind = null, .ground_tex = "worked_ground", .ground_col = .a, .ground_a = 0.38, .ground_add = 0, .k = 0.66, .spin = 0, .toon = true, .col = .a, .col2 = .d, .ink_ground = false, .perimeter_ring = true, .ring_col = .d, .ring_w = 0.045, .ring_a = 0.32 },
             .area = .{
                 // Variant 0: Q2 Boulder AoE impact detonation
-                .{ .what = .stamp, .when_variant = 0, .dk = .disc, .r = 0.40, .r_mul = 0.85, .dur = 0.58, .col = .d, .a = 0.38, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .when_variant = 0, .dk = .disc, .r = 0.40, .r_mul = 0.85, .dur = 0.58, .col = .d, .a = 0.38, .add = 0, .height = 0.05, .shake = 0.24 },
                 .{ .what = .stamp, .when_variant = 0, .at = 0.02, .r = 0.38, .r_mul = 0.82, .dur = 0.66, .tex = "boulder_crater", .col = .a, .col2 = .d, .k = 0.72, .a = 0.68, .toon = true, .ramp = .mark },
-                .{ .what = .shock, .when_variant = 0, .at = 0.02, .r = 2.0, .dur = 0.28, .col = .b, .k = 0.95, .a = 0.68, .shake = 0.24 },
                 .{ .what = .shards, .when_variant = 0, .at = 0.02, .r = 1.2, .count = 12, .speed = .{ 3.4, 6.8 }, .s0 = 0.26, .col = .a, .k = 0.58 },
                 .{ .what = .emit, .when_variant = 0, .at = 0.03, .pk = .sliver, .radial = true, .count = 14, .speed = .{ 2.8, 6.0 }, .up_vel = 2.2, .grav = 4.4, .jitter = 0.44, .s0 = 0.24, .s1 = 0.09, .tex = "pebble_shards", .col = .a, .col2 = .d, .k = 0.76, .a = 0.88 },
                 .{ .what = .emit, .when_variant = 0, .at = 0.04, .pk = .smoke, .radial = true, .count = 16, .speed = .{ 1.5, 3.8 }, .jitter = 0.54, .s0 = 0.38, .s1 = 0.70, .add = 0, .tex = "sand_dust", .col = .a, .col2 = .d, .k = 0.76, .a = 0.80, .ramp = .smoke },
@@ -95,6 +95,7 @@
         },
         // W: 地震推 (Seismic Shove) — fiery ring + direction telegraph -> erupting & sinking layered earthy sandstone rock slabs
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.38, .dur = 0.15, .col = .b, .k = 0.96, .a = 0.72 },
             },
@@ -111,6 +112,7 @@
         },
         // E: 破碎大地 (Unraveled Earth) — 6x3 staggered wave of earthy 3D boulders & fiery amber spike detonations on dash
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.40, .dur = 0.15, .pal = .ember, .k = 1.05, .a = 0.74 },
             },
@@ -122,12 +124,11 @@
                 .{ .what = .emit, .when_variant = 0, .at = 0.03, .pk = .sliver, .count = 14, .speed = .{ 2.2, 4.8 }, .up_vel = 1.8, .grav = 4.2, .jitter = 0.65, .s0 = 0.22, .s1 = 0.09, .tex = "pebble_shards", .col = .a, .col2 = .d, .k = 0.74, .a = 0.84 },
                 .{ .what = .emit, .when_variant = 0, .at = 0.04, .pk = .smoke, .count = 10, .speed = .{ 1.2, 3.0 }, .jitter = 0.75, .s0 = 0.34, .s1 = 0.56, .add = 0, .tex = "sand_dust", .col = .a, .col2 = .d, .k = 0.74, .a = 0.70, .ramp = .smoke },
                 // Variant 1: dash-triggered fiery amber crystal spike mine detonation
-                .{ .what = .stamp, .when_variant = 1, .dk = .disc, .r = 0.74, .dur = 0.52, .col = .d, .a = 0.48, .add = 0, .height = 0.05 },
+                .{ .what = .stamp, .when_variant = 1, .dk = .disc, .r = 0.74, .dur = 0.52, .col = .d, .a = 0.48, .add = 0, .height = 0.05, .shake = 0.18 },
                 .{ .what = .stamp, .when_variant = 1, .at = 0.01, .r = 0.72, .dur = 0.55, .tex = "unraveled_mine", .pal = .ember, .pal2 = .flame, .k = 1.24, .a = 0.88, .toon = true, .ramp = .strike },
                 .{ .what = .teeth, .when_variant = 1, .at = 0.01, .r = 0.58, .count = 6, .s0 = 0.38, .dur = 0.48, .tilt = 0.22, .pal = .ember, .k = 1.32 },
                 .{ .what = .shell, .when_variant = 1, .at = 0.02, .shell_kind = .spire, .r = 0.46, .h = 1.95, .dur = 0.44, .tex = "e_ember_burst", .ink = true, .toon = true, .pal = .ember, .pal2 = .amber, .k = 1.44, .a = 0.94 },
                 .{ .what = .emit, .when_variant = 1, .at = 0.02, .pk = .spark, .radial = true, .count = 16, .speed = .{ 2.8, 6.2 }, .up_vel = 4.0, .grav = 4.6, .jitter = 0.36, .s0 = 0.24, .s1 = 0.08, .tex = "e_ember_burst", .pal = .ember, .pal2 = .amber, .k = 1.28, .a = 0.92 },
-                .{ .what = .shock, .when_variant = 1, .at = 0.03, .r = 1.25, .dur = 0.24, .pal = .ember, .k = 1.20, .a = 0.72, .shake = 0.18 },
                 // Variant 2: expiry shatter of remaining rocks
                 .{ .what = .shards, .when_variant = 2, .r = 1.8, .count = 8, .speed = .{ 2.4, 4.8 }, .s0 = 0.22, .col = .a, .k = 0.56 },
                 .{ .what = .emit, .when_variant = 2, .at = 0.01, .pk = .sliver, .count = 10, .speed = .{ 2.0, 4.4 }, .up_vel = 1.6, .grav = 4.2, .jitter = 0.65, .s0 = 0.20, .s1 = 0.08, .tex = "pebble_shards", .col = .a, .col2 = .d, .k = 0.72, .a = 0.84 },
@@ -140,6 +141,7 @@
         },
         // R: 织墙者 (Weaver's Wall) — 0.9s leap windup -> progressive 3D earthy sandstone crag ridge + R2 surfboard
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.60, .dur = 0.26, .col = .b, .k = 1.02, .a = 0.78 },
                 .{ .what = .motes, .pt = .ground, .r = 1.2, .count = 12, .up_vel = 2.6, .col = .b, .k = 0.96 },

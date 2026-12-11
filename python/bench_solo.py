@@ -150,10 +150,10 @@ def _make_4pools(envs_tot: int, threads: int, mirror_frac: float = 0.67, seed: i
         n_mir = n_mir + 1 if n_mir < envs_tot else n_mir - 1
     n_crs = envs_tot - n_mir
     specs = [
-        ("shard", "shard", n_mir // 2),
-        ("grit", "grit", n_mir - n_mir // 2),
-        ("shard", "grit", n_crs // 2),
-        ("grit", "shard", n_crs - n_crs // 2),
+        ("riven", "riven", n_mir // 2),
+        ("darius", "darius", n_mir - n_mir // 2),
+        ("riven", "darius", n_crs // 2),
+        ("darius", "riven", n_crs - n_crs // 2),
     ]
     specs = [s for s in specs if s[2] > 0]
     tot_t = threads if threads > 0 else (os.cpu_count() or 8)
@@ -175,7 +175,7 @@ def _bench_sim_one(pool_mode: str, n_envs: int, threads: int, steps: int, act_mo
     if pool_mode == "1pool":
         e = MoonEnv(
             num_envs=n_envs,
-            seats=solo_seats("shard", "grit"),
+            seats=solo_seats("riven", "darius"),
             threads=threads,
             seed=11,
             **SOLO_KW,
@@ -654,19 +654,19 @@ def _bench_e2e_one(cfg: dict, sys_info: dict, n_upds: int) -> dict:
                         lp = lp.float()
                         ent = ent.float()
                         val = val.float()
-                        is_shard = mb_obs[:, :, 85] > 0.5
-                        m_sh = mb_lrn * is_shard.to(mb_lrn.dtype)
-                        m_gr = mb_lrn * (~is_shard).to(mb_lrn.dtype)
+                        is_riven = mb_obs[:, :, 85] > 0.5
+                        m_sh = mb_lrn * is_riven.to(mb_lrn.dtype)
+                        m_gr = mb_lrn * (~is_riven).to(mb_lrn.dtype)
                         n_sh, n_gr = m_sh.sum(), m_gr.sum()
                         ad = torch.zeros_like(mb_adv)
                         if n_sh >= 2.0:
                             mu_s = (mb_adv * m_sh).sum() / n_sh
                             var_s = ((mb_adv - mu_s).square() * m_sh).sum() / n_sh
-                            ad = torch.where(is_shard, (mb_adv - mu_s) / torch.sqrt(var_s + 1e-8), ad)
+                            ad = torch.where(is_riven, (mb_adv - mu_s) / torch.sqrt(var_s + 1e-8), ad)
                         if n_gr >= 2.0:
                             mu_g = (mb_adv * m_gr).sum() / n_gr
                             var_g = ((mb_adv - mu_g).square() * m_gr).sum() / n_gr
-                            ad = torch.where(~is_shard, (mb_adv - mu_g) / torch.sqrt(var_g + 1e-8), ad)
+                            ad = torch.where(~is_riven, (mb_adv - mu_g) / torch.sqrt(var_g + 1e-8), ad)
                         ratio = (lp - mb_old_lp).exp()
                         pg_loss = (torch.max(-ad * ratio, -ad * ratio.clamp(0.8, 1.2)) * mb_lrn).sum() / lrn_sum
                         v_loss = 0.5 * ((val - mb_ret).square() * mb_lrn).sum() / lrn_sum

@@ -1,4 +1,3 @@
-//! `.zon` projectiles and tethers.
 const std = @import("std");
 const math = @import("math");
 const game = @import("sim/game.zig");
@@ -113,8 +112,8 @@ pub fn projectile(v: *Vfx, b: Builder, g: *Game, proj_e: game.Entity, pr: *const
             .col2 = col2,
             .alpha = pv.a,
             .add = pv.add,
-            .rot = pv.fixed_rot,
-            .spin = if (pv.fixed_rot != null) 0 else pv.spin,
+            .rot = pv.fixed_rot orelse (if (pv.spin != 0) @mod(v.time * pv.spin, std.math.tau) else 0),
+            .spin = 0,
             .tex = tx,
         });
     }

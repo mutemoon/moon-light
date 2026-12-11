@@ -1,4 +1,3 @@
-//! Ashe (艾希): Frost Shot slows & crit-scaling bonus, Q Ranger's Focus flurry, W Volley fan, E Hawkshot scout, R Enchanted Crystal Arrow.
 const c = @import("common.zig");
 const std = c.std;
 const data = c.data;
@@ -56,7 +55,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.033,
     },
     .projectile_speed = 2000,
-    .visual_base = .plume,
+    .visual_base = .irelia,
     .resource = .mana,
     .skill_order = .{ 0, 1, 2 },
     .build = &.{ .dorans_blade, .berserkers, .infinity_edge, .botrk, .bloodthirster, .bastionbreaker },
@@ -275,7 +274,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Decay critical Frost slow from double slow down to normal Frost over the first second.
     const norm_s = normalFrostSlow(h.level);
     const crit_s = critFrostSlow(h.level);
     var bq = g.w.query(&.{ .buffs, .unit });
@@ -444,7 +442,7 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *comp.Hero, target: Entity) kit
     var bonus: f32 = (frost_mult - 1.0) * st.ad;
     if (h.kit.dyn.f[0] > 0) {
         const q_rank: f32 = @floatFromInt(@max(@as(u8, 1), h.kit.dyn.u[0]));
-        const per_arrow = 0.205 + 0.015 * q_rank; // 22%..28% AD per arrow
+        const per_arrow = 0.205 + 0.015 * q_rank;
         const eff_frost: f32 = if (is_struct) 1.0 else frost_mult;
         bonus = (5.0 * per_arrow * eff_frost - 1.0) * st.ad;
         return .{
@@ -497,7 +495,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
             h.kit.dyn.ent[0] = .none;
             return;
         }
-        // Volley arrow impact: deal damage once per enemy per cast and apply crit Frost to heroes.
         if (alreadyHitVolley(g, src, dst, h)) return;
         markVolleyHit(g, src, dst, h);
         const w_ability = &data.hero(h.kind).abilities[1];
@@ -671,13 +668,11 @@ test "ashe kit" {
         const hp_before = g.w.get(enemy, .health).?.hp;
         const ashe_h = g.w.get(g.player, .hero).?;
 
-        // W applies Frost slow & damages enemy.
         g.command(g.player, .{ .cast = .{ .slot = 1, .at = c.posOf(g, enemy) } });
         c.runSim(g, 0.7);
         try std.testing.expect(g.w.get(enemy, .health).?.hp < hp_before);
         try std.testing.expect(g.w.get(enemy, .buffs).?.has(.slow));
 
-        // 4 basic attacks build 4 Focus stacks, then Q activates flurry.
         var attacks: usize = 0;
         while (ashe_h.kit.dyn.stacks.count < 4 and attacks < 360) : (attacks += 1) {
             g.command(g.player, .{ .attack = enemy });
@@ -706,7 +701,6 @@ test "ashe kit" {
         }
         try std.testing.expect(q_flurry_projs >= 4);
 
-        // E Hawkshot reveals distant fog and emits arrival flare.
         g.command(g.player, .{ .stop = {} });
         g.events.clearRetainingCapacity();
         const far_pt = Vec2.init(11000, 11000);
@@ -720,7 +714,6 @@ test "ashe kit" {
         }
         try std.testing.expect(saw_e_area);
 
-        // R Enchanted Crystal Arrow spawns visual projectile, stuns enemy hero from distance, and emits area impact.
         g.events.clearRetainingCapacity();
         g.teleport(enemy, .{ .x = 8400, .y = 7000 });
         g.tick();

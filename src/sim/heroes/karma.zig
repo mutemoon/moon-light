@@ -42,7 +42,7 @@ const mantra_dur: f32 = 8.0;
 const passive_refund: f32 = 4.0;
 
 pub const def: c.data.HeroDef = .{
-    .name = "Karma",
+    .name = "卡尔玛",
     .title = "扇子妈",
     .role = "法师 / 辅助",
     .lore = "灵魂之火在双扇间流转，既能以光焰灼击来敌，亦能化作庇佑全军的疾风之盾。",
@@ -70,7 +70,7 @@ pub const def: c.data.HeroDef = .{
         .as_pct = 0.023,
     },
     .projectile_speed = 1200,
-    .visual_base = .glint,
+    .visual_base = .fiora,
     .skill_order = .{ 0, 2, 1 },
     .build = &.{ .dorans_ring, .sorc_shoes, .liandrys, .rylais, .rabadons, .void_staff },
     .abilities = .{
@@ -257,7 +257,6 @@ fn tickSoulflareProjectiles(g: *c.Game, e: c.Entity, h: *c.comp.Hero) void {
         return;
     }
 
-    // Projectile finished this tick (hit enemy or reached max range)
     h.kit.dyn.u[0] = 0;
     const reached_end = h.kit.dyn.u[1] != 0;
     h.kit.dyn.u[1] = 0;
@@ -582,7 +581,6 @@ test "karma starts with rank 1 mantra and passive reduces r cooldown on q hit" {
     while (g.w.get(foe, .hero).?.level < 18) g.giveXp(foe, 1000);
     g.w.get(player, .hero).?.mp = g.w.get(player, .stats).?.mp;
 
-    // Fresh Karma begins with Mantra available even before leveling R
     const h = g.w.get(player, .hero).?;
     try c.std.testing.expect(mantraRank(h) >= 1);
 
@@ -592,7 +590,6 @@ test "karma starts with rank 1 mantra and passive reduces r cooldown on q hit" {
     c.runSim(g, 0.05);
 
     g.command(player, .{ .stop = {} });
-    // Cast R then Q (Soulflare): R goes on CD, Q + Soulflare field deal two hits reducing R CD
     g.command(player, .{ .cast = .{ .slot = 3, .at = .{ .x = 6400, .y = 7000 } } });
     g.tick();
     const r_cd_start = h.cd[3];
@@ -621,7 +618,6 @@ test "karma starts with rank 1 mantra and passive reduces r cooldown on q hit" {
     };
     try c.std.testing.expect(saw_telegraph);
 
-    // Wait past 1.5s Soulflare field detonation
     c.runSim(g, 1.6);
     try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp_after_init);
     try c.std.testing.expect(h.cd[3] < r_cd_start - 7.0);
@@ -670,7 +666,6 @@ test "karma w tethers, roots after 2s, and mantra renewal heals twice" {
     }
     try c.std.testing.expect(saw_w_mark);
 
-    // Wait past 2.0s tether completion
     c.runSim(g, 2.0);
     try c.std.testing.expect(g.w.get(player, .health).?.hp > hp_after_first_heal + 50);
     try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.root));

@@ -92,6 +92,7 @@
     .skills = .{
         // Q: Wilding Claw — electric-blue stance activation (release) + empowered claw slashes (area) + lightning hit
         .{
+            .shape = .cone,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.45, .dur = 0.12, .col = .a, .pal = .azure, .k = 1.15, .a = 0.78 },
                 .{ .what = .flash, .pt = .off_grip, .r = 0.45, .dur = 0.12, .col = .a, .pal = .azure, .k = 1.15, .a = 0.78 },
@@ -119,6 +120,7 @@
         },
         // W: Iron Mantle — translucent jade-silver stone dome barrier + emerald healing punch
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.45, .dur = 0.12, .col = .c, .pal = .mist, .k = 1.08, .a = 0.72 },
             },
@@ -140,6 +142,7 @@
         },
         // E: Blazing Stampede — fiery orange-red ram horns + golden Unstoppable + fiery stun burst
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.50, .dur = 0.14, .col = .b, .pal = .flame, .k = 1.15, .a = 0.80 },
                 .{ .what = .light, .pt = .chest, .r = 4.8, .dur = 0.30, .col = .b, .pal = .flame, .k = 1.14 },
@@ -154,8 +157,7 @@
                 .{ .when_variant = 1, .what = .emit, .at = 0.03, .pk = .flame, .radial = true, .count = 18, .pt = .chest, .r = 0.9, .speed = .{ 3.2, 6.8 }, .up_vel = 1.8, .s0 = 0.28, .s1 = 0.10, .tex = "storm_motes", .col = .b, .pal = .gold, .pal2 = .flame, .k = 1.24, .a = 0.88, .ramp = .ember },
             },
             .area = .{
-                .{ .what = .shock, .r = 1.15, .dur = 0.24, .col = .b, .pal = .flame, .pal2 = .gold, .k = 1.20, .a = 0.72, .shake = 0.22 },
-                .{ .what = .sprite, .pt = .ground, .up = 1.0, .r = 1.05, .dur = 0.24, .tex = "flame_hit", .col = .b, .pal = .flame, .pal2 = .gold, .k = 1.24, .a = 0.90, .toon = true },
+                .{ .what = .sprite, .pt = .ground, .up = 1.0, .r = 1.05, .dur = 0.24, .tex = "flame_hit", .col = .b, .pal = .flame, .pal2 = .gold, .k = 1.24, .a = 0.90, .toon = true, .shake = 0.22 },
                 .{ .what = .emit, .pk = .flame, .pt = .ground, .up = 1.0, .count = 14, .jitter = 0.45, .speed = .{ 3.0, 6.4 }, .up_vel = 1.4, .s0 = 0.24, .s1 = 0.08, .tex = "storm_motes", .col = .b, .pal = .flame, .pal2 = .gold, .k = 1.22, .a = 0.86, .ramp = .ember },
             },
             .on_hit = .{
@@ -166,6 +168,7 @@
         },
         // R: Wingborne Storm — icy wing flare + low normal storm (live_vfx) + detached chasing glacial storm (field)
         .{
+            .shape = .circle,
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.60, .dur = 0.14, .col = .a, .pal = .azure, .k = 1.16, .a = 0.78 },
             },

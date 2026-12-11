@@ -29,7 +29,7 @@ pub const def: data.HeroDef = .{
     .base = .{ .hp = 625, .mp = 280, .hp_regen = 2.0, .mp_regen = 1.6, .ad = 66, .armor = 32, .mr = 32, .attack_speed = 0.67, .ms = 345, .range = 175 },
     .per = .{ .hp = 106, .mp = 45, .hp_regen = 0.16, .mp_regen = 0.14, .ad = 3.7, .armor = 4.6, .mr = 2.05, .as_pct = 0.025 },
     .projectile_speed = 0,
-    .visual_base = .storm,
+    .visual_base = .volibear,
     .abilities = .{
         .{ .style = .arc_slash, .windup = 0, .recover = 0, .name = "暴走", .desc = "挥戟横扫附近敌人造成物理伤害；命中敌方单位可叠加至多 4 层，每层增伤 15% 并缩减 0.5 秒冷却", .kind = .special, .cd = 4, .cd_per = 0, .mana = 28, .dmg = 60, .dmg_per = 25, .ad = 0.60, .radius = 350 },
         .{ .style = .zone_magic, .windup = 0, .recover = 0, .name = "恐惧之灵", .desc = "5 秒内提升双抗并持续对周围敌人造成魔法伤害，将范围内敌人所受伤害的 10–18% 转化为自身生命", .kind = .special, .cd = 16, .cd_per = 0.5, .mana = 50, .dmg = 20, .dmg_per = 10, .ad = 0.20, .dtype = .magic, .radius = 525 },
@@ -199,10 +199,11 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         if (m.dash_t <= 0) {
             d.u[U_R_DASH] = 0;
             const p = c.posOf(g, e);
+            const face = if (g.w.get(e, .pos)) |ps| ps.face else 0;
             const a = &def.abilities[3];
             const rr = @max(@as(u8, 1), d.u[U_R_RANK]);
             const fear_dur = 0.75 + 0.25 * @as(f32, @floatFromInt(rr - 1));
-            g.emit(.{ .area = .{ .p = p, .dir = 0, .radius = 300, .a = a, .src = e } });
+            g.emit(.{ .area = .{ .p = p, .dir = face, .radius = 300, .a = a, .src = e } });
             _ = c.circleHit(g, e, p, 300.0, a, 0, .{ .kind = .fear, .dur = fear_dur }, .{});
         }
     }
@@ -321,7 +322,6 @@ test "hecarim P: bonus movement speed grants bonus AD" {
     const base_ad = g.w.get(d.p, .stats).?.ad;
     const base_ms = g.w.get(d.p, .stats).?.ms;
 
-    // Cast E for +65% MS
     g.command(d.p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, d.foe) } });
     c.runSim(g, 0.05);
 
@@ -345,7 +345,6 @@ test "hecarim Q: deals physical damage, stacks up to 4, and reduces cooldown" {
     try std.testing.expectEqual(@as(u8, 1), ph.kit.dyn.stacks.count);
     try std.testing.expect(ph.cd[0] < 3.6);
 
-    // Wait for reduced CD and cast again to verify stack bonus & max 4 stacks
     for (0..4) |_| {
         c.runSim(g, 3.7);
         const before = fhp.hp;
@@ -379,13 +378,11 @@ test "hecarim W: grants armor/mr, deals aura magic damage, and heals from damage
     }
     try std.testing.expect(saw_w_field);
 
-    // Let W tick and also hit with Q for W healing
     g.command(d.p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, d.p) } });
     c.runSim(g, 1.2);
     try std.testing.expect(fhp.hp < hp_f0);
     try std.testing.expect(php.hp > hp_p0);
 
-    // Wait for W to expire and verify slot-1 field is cleared
     c.runSim(g, 4.0);
     var active_w_field = false;
     for (g.fields.list) |f| {
@@ -410,7 +407,6 @@ test "hecarim E: grants ghost, extra range, charge bonus damage, and 100 knockba
     try std.testing.expect(c.kits.ghost(ph));
     try std.testing.expect(c.kits.extraRange(ph) > 100.0);
 
-    // Run toward foe to charge distance, then basic attack
     g.command(d.p, .{ .move = .{ .x = 6820, .y = 7000 } });
     c.runSim(g, 0.6);
     const fpos_before = c.posOf(g, d.foe);
@@ -439,7 +435,6 @@ test "hecarim R: dashes to target, deals magic damage, and fears nearby enemies 
     const hp0 = fhp.hp;
 
     g.command(d.p, .{ .cast = .{ .slot = 3, .at = .{ .x = 7050, .y = 7000 } } });
-    // After 0.05s windup, dash starts with telegraph_rect + telegraph_ring
     c.runSim(g, 0.15);
     var saw_rect = false;
     var saw_ring = false;
@@ -452,7 +447,6 @@ test "hecarim R: dashes to target, deals magic damage, and fears nearby enemies 
     try std.testing.expect(saw_rect);
     try std.testing.expect(saw_ring);
 
-    // Wait for remaining dash to finish (650 / 1200 ~= 0.55s)
     c.runSim(g, 0.60);
 
     try std.testing.expect(c.posOf(g, d.p).dist(.{ .x = 7050, .y = 7000 }) < 100.0);

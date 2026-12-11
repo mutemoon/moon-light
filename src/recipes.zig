@@ -1,4 +1,3 @@
-//! What every event looks like, written only with the vfx.zig vocabulary. One hue per hero + moon + gold. Rules: docs/art.md.
 const std = @import("std");
 const math = @import("math");
 const game = @import("sim/game.zig");
@@ -13,15 +12,15 @@ const data = game.data;
 const map = game.map;
 const warden = @import("recipes_warden.zig");
 const ash = @import("recipes_ash.zig");
-const pyre = @import("recipes_pyre.zig");
-const fx_shard = @import("recipes_shard.zig");
-const fx_glint = @import("recipes_glint.zig");
-const fx_plume = @import("recipes_plume.zig");
-const fx_cord = @import("recipes_cord.zig");
-const fx_grit = @import("recipes_grit.zig");
-const fx_soot = @import("recipes_soot.zig");
-const fx_storm = @import("recipes_storm.zig");
-const fx_brawl = @import("recipes_brawl.zig");
+const aatrox = @import("recipes_aatrox.zig");
+const fx_riven = @import("recipes_riven.zig");
+const fx_fiora = @import("recipes_fiora.zig");
+const fx_irelia = @import("recipes_irelia.zig");
+const fx_camille = @import("recipes_camille.zig");
+const fx_darius = @import("recipes_darius.zig");
+const fx_mordekaiser = @import("recipes_mordekaiser.zig");
+const fx_volibear = @import("recipes_volibear.zig");
+const fx_sett = @import("recipes_sett.zig");
 const hits = @import("recipes_hit.zig");
 const Vec2 = math.Vec2;
 const Vec3 = math.Vec3;
@@ -35,7 +34,6 @@ const m3 = vfx.m3;
 const pi = std.math.pi;
 const moon = style.moon;
 const gold = style.gold;
-/// Sim positions and sizes are in units; everything here is drawn in metres.
 const toM: f32 = 1.0 / map.unit_per_m;
 fn wm(p: Vec2) Vec2 {
     return p.mul(toM);
@@ -51,15 +49,15 @@ pub fn event(v: *Vfx, g: *Game, ev: game.Event) void {
         .cast => |c| switch (@intFromEnum(kindOf(g, c.src))) {
             0 => warden.cast(v, g, c),
             1 => ash.cast(v, g, c),
-            2 => pyre.cast(v, g, c),
-            3 => fx_shard.cast(v, g, c),
-            4 => fx_glint.cast(v, g, c),
-            5 => fx_plume.cast(v, g, c),
-            6 => fx_cord.cast(v, g, c),
-            7 => fx_grit.cast(v, g, c),
-            8 => fx_soot.cast(v, g, c),
-            9 => fx_storm.cast(v, g, c),
-            10 => fx_brawl.cast(v, g, c),
+            2 => aatrox.cast(v, g, c),
+            3 => fx_riven.cast(v, g, c),
+            4 => fx_fiora.cast(v, g, c),
+            5 => fx_irelia.cast(v, g, c),
+            6 => fx_camille.cast(v, g, c),
+            7 => fx_darius.cast(v, g, c),
+            8 => fx_mordekaiser.cast(v, g, c),
+            9 => fx_volibear.cast(v, g, c),
+            10 => fx_sett.cast(v, g, c),
             else => if (!zon_play.cast(v, g, kindOf(g, c.src), c)) {
                 const hk = kindOf(g, c.src);
                 const clip = hero_anim.castClip(hk, c.slot);
@@ -70,30 +68,44 @@ pub fn event(v: *Vfx, g: *Game, ev: game.Event) void {
         .release => |c| switch (@intFromEnum(kindOf(g, c.src))) {
             0 => warden.release(v, g, c),
             1 => ash.release(v, g, c),
-            2 => pyre.release(v, g, c),
-            3 => fx_shard.release(v, g, c),
-            4 => fx_glint.release(v, g, c),
-            5 => fx_plume.release(v, g, c),
-            6 => fx_cord.release(v, g, c),
-            7 => fx_grit.release(v, g, c),
-            8 => fx_soot.release(v, g, c),
-            9 => fx_storm.release(v, g, c),
-            10 => fx_brawl.release(v, g, c),
+            2 => aatrox.release(v, g, c),
+            3 => fx_riven.release(v, g, c),
+            4 => fx_fiora.release(v, g, c),
+            5 => fx_irelia.release(v, g, c),
+            6 => fx_camille.release(v, g, c),
+            7 => fx_darius.release(v, g, c),
+            8 => fx_mordekaiser.release(v, g, c),
+            9 => fx_volibear.release(v, g, c),
+            10 => fx_sett.release(v, g, c),
             else => if (!zon_play.release(v, g, kindOf(g, c.src), c)) {
                 const cp = wm(c.p);
                 v.flash(at(cp, 0.9), 0.7, c.a.color, 0.16);
-                v.halo(at(cp, 0.7), @max(c.a.radius * toM, 0.9), c.a.color, 0.25);
+                if (c.a.kind == .nova or c.a.kind == .zone) {
+                    v.halo(at(cp, 0.7), @max(c.a.radius * toM, 0.9), c.a.color, 0.25);
+                }
             },
         },
         .cancel => |c| v.anims.get(c.src).clip = null,
-        .area => |a| switch (kindOf(g, a.src)) {
-            .warden => warden.area(v, g, a),
-            .ash => ash.area(v, a),
-            .pyre => pyre.area(v, a),
+        .area => |a| switch (@intFromEnum(kindOf(g, a.src))) {
+            0 => warden.area(v, g, a),
+            1 => ash.area(v, a),
+            2 => aatrox.area(v, a),
+            3 => fx_riven.area(v, a),
+            4 => fx_fiora.area(v, a),
+            5 => fx_irelia.area(v, a),
+            6 => fx_camille.area(v, a),
+            7 => fx_darius.area(v, a),
+            8 => fx_mordekaiser.area(v, a),
+            9 => fx_volibear.area(v, a),
+            10 => fx_sett.area(v, a),
             else => if (!zon_play.area(v, g, kindOf(g, a.src), a)) {
                 const p = wm(a.p);
-                v.shock(p, a.radius * toM, 0.35, a.a.color);
-                v.light(at(p, 1.0), k3(a.a.color, 2.0), a.radius * toM + 2.0, 0.3);
+                if (a.a.kind == .nova or a.a.kind == .zone) {
+                    v.shock(p, a.radius * toM, 0.35, a.a.color);
+                    v.light(at(p, 1.0), k3(a.a.color, 2.0), a.radius * toM + 2.0, 0.3);
+                } else {
+                    v.flash(at(p, 0.9), 0.65, a.a.color, 0.15);
+                }
             },
         },
         .shot => |s| onShot(v, g, s),
@@ -101,15 +113,15 @@ pub fn event(v: *Vfx, g: *Game, ev: game.Event) void {
         .kit => |k| switch (k.tag) {
             .reassemble => warden.reassemble(v, g, k),
             .plant, .perch, .slash, .vault, .launch, .ash_end => ash.kit(v, g, k),
-            .pyre_q, .pyre_tether, .pyre_pull, .pyre_ult => pyre.kit(v, g, k),
-            .shard_q, .shard_r => fx_shard.kit(v, g, k),
-            .glint_q, .glint_vital, .glint_parry, .glint_zone, .glint_r => fx_glint.kit(v, g, k),
-            .plume_w, .plume_e, .plume_cage => fx_plume.kit(v, g, k),
-            .cord_q, .cord_hook, .cord_cage => fx_cord.kit(v, g, k),
-            .grit_q, .grit_e, .grit_r => fx_grit.kit(v, g, k),
-            .soot_aura, .soot_q, .soot_w, .soot_e, .soot_realm => fx_soot.kit(v, g, k),
-            .storm_w, .storm_e, .storm_r => fx_storm.kit(v, g, k),
-            .brawl_w, .brawl_e, .brawl_r => fx_brawl.kit(v, g, k),
+            .aatrox_q, .aatrox_tether, .aatrox_pull, .aatrox_ult => aatrox.kit(v, g, k),
+            .riven_q, .riven_r => fx_riven.kit(v, g, k),
+            .fiora_q, .fiora_vital, .fiora_parry, .fiora_zone, .fiora_r => fx_fiora.kit(v, g, k),
+            .irelia_w, .irelia_e, .irelia_cage => fx_irelia.kit(v, g, k),
+            .camille_q, .camille_hook, .camille_cage => fx_camille.kit(v, g, k),
+            .darius_q, .darius_e, .darius_r => fx_darius.kit(v, g, k),
+            .mordekaiser_aura, .mordekaiser_q, .mordekaiser_w, .mordekaiser_e, .mordekaiser_realm => fx_mordekaiser.kit(v, g, k),
+            .volibear_w, .volibear_e, .volibear_r => fx_volibear.kit(v, g, k),
+            .sett_w, .sett_e, .sett_r => fx_sett.kit(v, g, k),
         },
         .flash => {},
         .ward => |w| v.halo(at(wm(w.p), 0.7), 0.85, style.ui.sprout, 0.45),
@@ -209,8 +221,6 @@ fn onKill(v: *Vfx, k: anytype) void {
         },
     }
 }
-
-// --------------------------------------------------------------- per frame
 
 pub fn frame(v: *Vfx, g: *Game, b: Builder, alpha: f32, dt: f32) void {
     projectiles(v, g, b, alpha, dt);
@@ -322,7 +332,6 @@ fn projectiles(v: *Vfx, g: *Game, b: Builder, alpha: f32, dt: f32) void {
         const face = if (ps.p.dist(ps.prev) > 0.01) ps.p.sub(ps.prev).angle() else ps.face;
         const u = g.w.get(pr.src, .unit);
         const is_tower = if (u) |x| x.kind == .tower else false;
-        // Homing shots leave a tall muzzle and drop onto the target.
         var h: f32 = 1.05;
         if (!pr.target.isNone()) if (g.w.get(pr.target, .pos)) |tp| {
             const left = p.dist(wm(tp.prev.lerp(tp.p, alpha)));
@@ -359,7 +368,9 @@ fn projectiles(v: *Vfx, g: *Game, b: Builder, alpha: f32, dt: f32) void {
         const w = at(p_vis, h);
         const col = pr.color;
         if (pr.ability != null or pr.vfx_slot < 4) {
-            if (!zon_play.projectile(v, b, g, row.e, pr, w, p_vis, face_vis, h, prog)) {
+            if (pr.ability != null and pr.ability.?.style == .aatrox_w) {
+                aatrox.projectile(v, b, pr, w, p_vis, face_vis, dt);
+            } else if (!zon_play.projectile(v, b, g, row.e, pr, w, p_vis, face_vis, h, prog)) {
                 v.part1(w, 1.3, k3(col, 1.2));
                 b.decalX(p_vis.sub(Vec2.fromAngle(face_vis).mul(1.3)), 1.7, 0.6, col, 0.9, .trail, face_vis, 0, h, 1, 0, 2);
                 b.light(w, k3(col, 2), 5);
@@ -417,15 +428,15 @@ fn units(v: *Vfx, g: *Game, b: Builder, alpha: f32, dt: f32) void {
             switch (@intFromEnum(h.kind)) {
                 0 => warden.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
                 1 => ash.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
-                2 => pyre.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
-                3 => fx_shard.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
-                4 => fx_glint.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
-                5 => fx_plume.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
-                6 => fx_cord.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
-                7 => fx_grit.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
-                8 => fx_soot.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
-                9 => fx_storm.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
-                10 => fx_brawl.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
+                2 => aatrox.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
+                3 => fx_riven.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
+                4 => fx_fiora.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
+                5 => fx_irelia.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
+                6 => fx_camille.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
+                7 => fx_darius.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
+                8 => fx_mordekaiser.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
+                9 => fx_volibear.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
+                10 => fx_sett.live(v, b, g, h, row.e, team, st, p, ps.face, dash, dt),
                 else => _ = zon_play.live(v, b, g, h, row.e, team, p, ps.face, dash, dt),
             }
             if (h.recall > 0) {
@@ -440,8 +451,7 @@ fn units(v: *Vfx, g: *Game, b: Builder, alpha: f32, dt: f32) void {
         if (m.dash_t > 0 and m.dash_slot == 254) {
             v.emit(.{ .kind = .spark, .n = v.rate(64, dt), .p = at(p, 0.95), .dir = vfx.dir3(m.dash_vel.angle() + pi), .speed = .{ 1.5, 3.8 }, .stretch = 0.10, .life = .{ 0.14, 0.24 }, .s0 = 0.16, .s1 = 0.04, .col = k3(moon, 1.35) });
         }
-        if (bf.has(.shield) and !zon_play.hasCustomShield(g, row.e)) { // plates of gilded ware orbit the bearer
-            // One big sherd, two scraps: never an even ring.
+        if (bf.has(.shield) and !zon_play.hasCustomShield(g, row.e)) {
             const plates = [_][3]f32{ .{ 0, 0.66, 1.05 }, .{ 2.2, 0.30, 1.30 }, .{ 3.4, 0.22, 0.85 } };
             for (plates) |pl| {
                 const an = v.time * 1.4 + pl[0];
@@ -507,16 +517,14 @@ fn structures(v: *Vfx, g: *Game, b: Builder, dt: f32) void {
     for (0..2) |t| {
         const p = wm(map.forTeam(map.fountain, @intCast(t)));
         if (!v.visible(p)) continue;
-        b.decalX(p, map.fountain_radius * toM, map.fountain_radius * toM, state.color(@intCast(t)), 0.45, .dial, 0, 1, 0.06, 1, 0, 1);
-        v.motes(at(p, 0.1), v.rate(10, dt), map.fountain_radius * toM, state.color(@intCast(t)), 0.9);
+        b.decalX(p, map.fountain_radius * toM, map.fountain_radius * toM, state.color(@intCast(t)), 0.035, .dial, 0, 1, 0.04, 1, 0, 1);
+        v.motes(at(p, 0.1), v.rate(5, dt), map.fountain_radius * toM, state.color(@intCast(t)), 0.65);
     }
 }
 
-/// Drifting motes and river glints keep the night alive.
 fn ambient(v: *Vfx, dt: f32) void {
     const o = v.focus.add(.{ .x = (v.rnd() - 0.5) * v.range * 1.5, .y = (v.rnd() - 0.4) * v.range });
     v.emit(.{ .kind = .glow, .n = v.rate(7, dt), .p = at(o, 0.5 + v.rnd() * 2.5), .speed = .{ 0.1, 0.4 }, .up = 0.1, .drag = 0, .life = .{ 2, 4 }, .s0 = 0.05, .s1 = 0.05, .col = moon, .alpha = 0.6 });
-    // Glints wherever the map says there is water.
     const q = v.focus.add(.{ .x = (v.rnd() - 0.5) * v.range * 1.4, .y = (v.rnd() - 0.5) * v.range * 1.2 });
     if (map.terrain.water(q) < -0.6 and map.terrain.wall(q) > 0) v.emit(.{ .kind = .star, .n = v.rate(40, dt), .p = at(q, 0.04), .life = .{ 0.4, 0.9 }, .s0 = 0.12, .col = moon });
 }

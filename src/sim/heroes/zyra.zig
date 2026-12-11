@@ -62,7 +62,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.021,
     },
     .projectile_speed = 1700,
-    .visual_base = .plume,
+    .visual_base = .irelia,
     .abilities = .{
         .{
             .name = "致命绽放",
@@ -463,7 +463,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const my_pos = c.posOf(g, e);
     const my_team = c.teamOf(g, e);
 
-    // E windup telegraph_rect
     if (h.cast.slot == 2) {
         if ((h.kit.dyn.u[1] & 0x01) == 0) {
             h.kit.dyn.u[1] |= 0x01;
@@ -483,7 +482,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         h.kit.dyn.u[1] &= ~@as(u8, 0x01);
     }
 
-    // Q delayed perpendicular rectangle detonation
     if (h.kit.dyn.f[1] > 0) {
         h.kit.dyn.f[1] -= c.dt;
         if (h.kit.dyn.f[1] <= 0) {
@@ -501,7 +499,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // W seed landing
     if (h.kit.dyn.f[3] > 0) {
         h.kit.dyn.f[3] -= c.dt;
         if (h.kit.dyn.f[3] <= 0) {
@@ -512,7 +509,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // E creeping projectile: displace newly hit targets, push friendly plants, and bloom seeds along path
     const pe = h.kit.dyn.ent[0];
     if (!pe.isNone()) {
         if (g.w.get(pe, .proj)) |pr| {
@@ -543,7 +539,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // R delayed 2.0s knockup snap & plant enrage
     if (h.kit.dyn.f[5] > 0) {
         h.kit.dyn.f[5] -= c.dt;
         if (h.kit.dyn.f[5] <= 0) {
@@ -561,7 +556,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Passive: periodic seed/plant growth
     var t = h.kit.dyn.f[0] + c.dt;
     if (t >= passive_interval) {
         t -= passive_interval;
@@ -592,7 +586,7 @@ test "zyra q emits telegraph_rect, delays 0.625s, damages enemy and creates atta
 
     const hp_before = g.w.get(foe, .health).?.hp;
     g.command(g.player, .{ .cast = .{ .slot = 0, .at = .{ .x = 6800, .y = 7000 } } });
-    c.runSim(g, 0.45); // past 0.25s windup, during 0.625s delay
+    c.runSim(g, 0.45);
     var saw_q_telegraph = false;
     var fq = g.w.query(&.{.fx});
     while (fq.next()) |r| if (r.get(.fx).kind == .telegraph_rect) {
@@ -601,11 +595,10 @@ test "zyra q emits telegraph_rect, delays 0.625s, damages enemy and creates atta
     try std.testing.expect(saw_q_telegraph);
     try std.testing.expectEqual(hp_before, g.w.get(foe, .health).?.hp);
 
-    c.runSim(g, 0.50); // past 0.625s detonation
+    c.runSim(g, 0.50);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp_before);
     try std.testing.expect(c.summon.countOwned(g, g.player, tag_plant) >= 1);
 
-    // Plant continues attacking the enemy.
     const hp_mid = g.w.get(foe, .health).?.hp;
     c.runSim(g, 2.0);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp_mid);
@@ -647,7 +640,7 @@ test "zyra e fires piercing projectile that roots and knocks back, and r delays 
     const start_x = c.posOf(g, foe).x;
     const hp_before = g.w.get(foe, .health).?.hp;
     g.command(g.player, .{ .cast = .{ .slot = 2, .at = .{ .x = 6850, .y = 7000 } } });
-    c.runSim(g, 0.12); // during windup
+    c.runSim(g, 0.12);
     var saw_e_telegraph = false;
     var efq = g.w.query(&.{.fx});
     while (efq.next()) |r| if (r.get(.fx).kind == .telegraph_rect) {
@@ -663,7 +656,7 @@ test "zyra e fires piercing projectile that roots and knocks back, and r delays 
     c.runSim(g, 0.3);
     const hp_pre_r = g.w.get(foe, .health).?.hp;
     g.command(g.player, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });
-    c.runSim(g, 0.5); // spread damage + telegraph_ring + field slot 3
+    c.runSim(g, 0.5);
     try std.testing.expect(g.w.get(foe, .health).?.hp < hp_pre_r);
     try std.testing.expect(!g.w.get(foe, .buffs).?.has(.knockup));
 
@@ -674,7 +667,7 @@ test "zyra e fires piercing projectile that roots and knocks back, and r delays 
     };
     try std.testing.expect(saw_r_telegraph);
 
-    c.runSim(g, 1.9); // past 2.0s knockup snap
+    c.runSim(g, 1.9);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.knockup));
 }
 

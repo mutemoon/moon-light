@@ -1,4 +1,3 @@
-//! Skarner (斯卡纳) — physical/melee juggernaut-tank kit. Spec: docs/wiki/skarner/<Q,W,E,R>.webm.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const std = c.std;
@@ -6,7 +5,6 @@ const Vec2 = c.Vec2;
 const Game = c.Game;
 const Entity = c.Entity;
 
-// DynState float slots
 const f_passive_ms_t: usize = 0;
 const f_q_timer: usize = 1;
 const f_w_timer: usize = 2;
@@ -18,10 +16,9 @@ const f_q_recast_lock: usize = 7;
 const f_q2_t: usize = 8;
 const f_q2_face: usize = 9;
 
-// DynState u8 slots
 const u_q_charges: usize = 0;
 const u_q_rank: usize = 1;
-const u_e_active: usize = 2; // 0 = idle, 1 = charging, 2 = carrying target
+const u_e_active: usize = 2;
 const u_r_count: usize = 3;
 const u_cast_tele: usize = 4;
 const u_q2_proj: usize = 5;
@@ -42,11 +39,11 @@ const r_drag_spread: f32 = 95.0;
 const r_pull_speed: f32 = 1500.0;
 
 pub const def: c.data.HeroDef = .{
-    .name = "Skarner",
+    .name = "斯卡纳",
     .title = "斯卡纳",
     .role = "坦克 / 战士",
     .lore = "以绪塔尔的远古巨蝎，撕裂大地、驾驭地脉震荡并将猎物拖入绝境。",
-    .passive = .{ "振动之链", "Skarner 攻击敌人时获得 55-75 移动速度加成（随等级提升），持续 1.5 秒。" },
+    .passive = .{ "振动之链", "斯卡纳 攻击敌人时获得 55-75 移动速度加成（随等级提升），持续 1.5 秒。" },
     .base = .{
         .hp = 610,
         .mp = 320,
@@ -219,7 +216,6 @@ pub fn modifyBasicAttack(g: *Game, e: Entity, h: *c.comp.Hero, target: Entity) c
         d.f[f_q_timer] = 0;
         d.f[f_q_recast_lock] = 0;
 
-        // 3rd empowered strike slams boulder in an AOE shockwave
         const tgt_p = c.posOf(g, target);
         const my_p = c.posOf(g, e);
         const face = c.dirTo(my_p, tgt_p).angle();
@@ -359,7 +355,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.slot) {
         0 => {
-            // Q: Shattered Earth — rip boulder and empower next 3 basic attacks + AS buff
             d.u[u_q_charges] = 3;
             d.u[u_q_rank] = @max(1, ctx.spell.rank);
             d.f[f_q_timer] = q_dur;
@@ -367,7 +362,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             if (ctx.g.w.get(ctx.e, .attack)) |at| at.cd = 0;
         },
         1 => {
-            // W: Seismic Bastion — immediate ground slam shockwave + 8% max HP shield
             const shield_amt = ctx.stats.hp * 0.08;
             c.effect.shieldUnit(ctx.g, ctx.e, shield_amt, w_shield_dur);
             d.f[f_w_timer] = w_shield_dur;
@@ -376,7 +370,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             detonateW(ctx.g, ctx.e, ctx.h, w_dmg);
         },
         2 => {
-            // E: Ixtal's Impact — unstoppable charge through walls
             const b = bonusStats(ctx.h, ctx.stats);
             const e_dmg = 30.0 + 30.0 * @as(f32, @floatFromInt(rk)) + 1.20 * b.ad + 0.06 * ctx.stats.hp;
             const dir = c.dirTo(my_pos, ctx.cursor);
@@ -395,7 +388,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             if (ctx.g.w.get(ctx.e, .pos)) |pos| pos.face = dir.angle();
         },
         3 => {
-            // R: Impale — suppress and drag up to 3 enemies with tethers
             const r_rk = c.rankIdx(ctx.spell.rank, 3);
             const r_dmg = 150.0 + 100.0 * @as(f32, @floatFromInt(r_rk)) + 1.0 * ctx.stats.ap;
             const dir = c.dirTo(my_pos, ctx.cursor);
@@ -411,7 +403,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
             var picked: [3]Entity = @splat(.none);
             var n: u8 = 0;
-            // Prioritize enemy heroes first
             for (hits.slice()) |tgt| {
                 if (n >= 3) break;
                 if (ctx.g.w.get(tgt, .unit)) |tu| if (tu.kind == .hero) {
@@ -419,7 +410,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                     n += 1;
                 };
             }
-            // Fill remaining slots up to 3 with non-hero targets
             for (hits.slice()) |tgt| {
                 if (n >= 3) break;
                 const already = for (picked[0..n]) |p| {
@@ -575,7 +565,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         } else {
             d.u[u_q2_proj] = 0;
             d.ent[0] = .none;
-            // Explode at max range if projectile expired without hitting an enemy
             if (d.f[f_q2_t] <= c.dt * 2.5) {
                 const a = &def.abilities[0];
                 const st = if (g.w.get(e, .stats)) |sp| sp.* else def.base;
@@ -612,7 +601,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
             finishCharge(g, e, h, .none);
             return;
         };
-        // Steer charge gently toward current aim target
         const desired = c.dirTo(pos.p, d.pt[1]);
         const cur_ang = d.pt[0].angle();
         const tgt_ang = desired.angle();
@@ -735,7 +723,6 @@ test "skarner P/Q/W/E/R mechanics" {
     h.mp = g.w.get(p, .stats).?.mp;
     g.w.get(foe, .health).?.hp = g.w.get(foe, .health).?.max;
 
-    // Static creep dummy without .mover for clean ability damage assertions
     const dummy = g.w.spawnWith(.{
         .pos = c.comp.Position{ .p = .{ .x = 6520, .y = 7000 }, .prev = .{ .x = 6520, .y = 7000 } },
         .unit = c.comp.Unit{ .kind = .melee, .team = 1, .radius = 40 },
@@ -745,7 +732,6 @@ test "skarner P/Q/W/E/R mechanics" {
     g.teleport(foe, .{ .x = 6650, .y = 7000 });
     g.tick();
 
-    // Test Q: 3 empowered attacks + AS buff + Passive MS + 11% max HP on 3rd strike
     const base_ms = g.w.get(p, .stats).?.ms;
     const base_as = g.w.get(p, .stats).?.as_pct;
     const dhp = g.w.get(dummy, .health).?;
@@ -755,17 +741,14 @@ test "skarner P/Q/W/E/R mechanics" {
     try std.testing.expect(g.w.get(p, .stats).?.as_pct > base_as + 0.35);
     try std.testing.expect(c.kits.empoweredAttack(g, p));
 
-    // Attack dummy 3 times
     g.command(p, .{ .attack = dummy });
     c.runSim(g, 2.8);
     g.command(p, .stop);
     try std.testing.expect(dhp.hp < d_before - 300.0);
     try std.testing.expect(g.w.get(p, .stats).?.ms >= base_ms + 70.0);
-    // Passive decays after 1.5s
     c.runSim(g, 1.6);
     try std.testing.expect(g.w.get(p, .stats).?.ms < base_ms + 5.0);
 
-    // Test Q2 recast boulder throw via intercept
     h.cd[0] = 0;
     h.mp = g.w.get(p, .stats).?.mp;
     const d_before_q2 = dhp.hp;
@@ -779,7 +762,6 @@ test "skarner P/Q/W/E/R mechanics" {
     g.w.kill(dummy);
     g.tick();
 
-    // Test W: windup telegraph_ring -> immediate slam damage + slow + 8% max HP shield
     h.mp = g.w.get(p, .stats).?.mp;
     const foe_hp = g.w.get(foe, .health).?;
     const foe_before_w = foe_hp.hp;
@@ -798,7 +780,6 @@ test "skarner P/Q/W/E/R mechanics" {
     try std.testing.expect(foe_hp.hp < foe_before_w);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
 
-    // Test E: windup telegraph_rect -> unstoppable charge grabs & stuns foe for 1.1s
     h.mp = g.w.get(p, .stats).?.mp;
     g.teleport(p, .{ .x = 6400, .y = 7000 });
     g.teleport(foe, .{ .x = 6680, .y = 7000 });
@@ -818,9 +799,8 @@ test "skarner P/Q/W/E/R mechanics" {
     try std.testing.expect(foe_hp.hp < foe_before_e);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
 
-    // Test R: 0.65s windup telegraph_rect -> impale suppresses foe, spawns tether, and drags while moving
     h.mp = g.w.get(p, .stats).?.mp;
-    c.runSim(g, 1.2); // let E stun expire
+    c.runSim(g, 1.2);
     g.teleport(p, .{ .x = 6400, .y = 7000 });
     g.teleport(foe, .{ .x = 6600, .y = 7000 });
     g.tick();

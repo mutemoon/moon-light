@@ -1,4 +1,3 @@
-//! 洛 (Rakan) — 幻翎：周期护盾、飞羽治疗、突进击飞、双跳护盾与魅惑加速。
 const c = @import("common.zig");
 const std = c.std;
 const math = c.math;
@@ -15,7 +14,7 @@ const u_w_state: usize = 3;
 const u_w_delay: usize = 4;
 const u_wr_hits: usize = 5;
 const u_r_ticks: usize = 6;
-const u_meta: usize = 7; // bit 0: r_first_hit, bits 1..4: w_rank, bit 5: e_recast_active
+const u_meta: usize = 7;
 
 const tag_q_heal: f32 = 301.0;
 const tag_e_recast: f32 = 302.0;
@@ -37,7 +36,7 @@ pub const def: data.HeroDef = .{
         .ad = 3.5, .armor = 4.9, .mr = 2.05, .as_pct = 0.03,
     },
     .projectile_speed = 1500,
-    .visual_base = .glint,
+    .visual_base = .fiora,
     .skill_order = .{ 1, 2, 0 },
     .build = &.{ .dorans_ring, .ionian_boots, .rylais, .zhonyas, .jaksho, .spirit_visage },
     .abilities = .{
@@ -319,7 +318,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     h.kit.dyn.u[u_wr_hits] = 0;
     if (h.kit.dyn.u[u_q_fly] > 0) h.kit.dyn.u[u_q_fly] -= 1;
 
-    // Passive: Fey Feathers
     const pas_cd = getU16(&h.kit.dyn.u, u_pas_hi);
     if (pas_cd > 0) {
         setU16(&h.kit.dyn.u, u_pas_hi, pas_cd - 1);
@@ -332,7 +330,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Q heal ring: detonate on nearby allied hero or after 3.0s
     if (findMarkerBuff(b, e, tag_q_heal)) |qb| {
         var ally_near = false;
         var aq = g.w.query(&.{ .hero, .unit, .pos, .health });
@@ -351,7 +348,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // W: Grand Entrance dash + delay
     switch (h.kit.dyn.u[u_w_state]) {
         1 => {
             if (m.dash_t <= 0) {
@@ -372,7 +368,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         else => {},
     }
 
-    // E: Battle Dance 5s recast window
     if (findMarkerBuff(b, e, tag_e_recast)) |eb| {
         if (eb.time <= c.dt * 1.5) {
             removeMarkerBuff(b, e, tag_e_recast);
@@ -387,7 +382,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         h.kit.dyn.u[u_meta] &= ~e_recast_bit;
     }
 
-    // R: The Quickness collision charm + slow
     if (h.kit.dyn.u[u_r_ticks] > 0) {
         h.kit.dyn.u[u_r_ticks] -= 1;
         const r_rank = @max(1, h.rank[3]);
@@ -541,7 +535,6 @@ test "rakan passive shield, Q heal, W knockup, E double-jump shield, and R charm
     const ahp = g.w.get(ally, .health).?;
     ahp.hp = ahp.max;
 
-    // Passive: Fey Feathers grants shield on tick 1
     try std.testing.expect(php.shield >= 200.0);
 
     g.teleport(p, .{ .x = 6400, .y = 7000 });
@@ -549,7 +542,6 @@ test "rakan passive shield, Q heal, W knockup, E double-jump shield, and R charm
     g.teleport(ally, .{ .x = 6100, .y = 7000 });
     g.tick();
 
-    // Q: Gleaming Quill hits foe, spawns slot 0 heal ring field, and triggers heal after 3s
     php.hp = php.max * 0.6;
     const hp_before_q = php.hp;
     const foe_hp_before_q = fhp.hp;
@@ -569,7 +561,6 @@ test "rakan passive shield, Q heal, W knockup, E double-jump shield, and R charm
     };
     try std.testing.expect(cleared_q_field);
 
-    // W: Grand Entrance emits telegraph_ring, dashes in arc, and knocks up foe after delay
     g.command(p, .{ .stop = {} });
     g.teleport(p, .{ .x = 6400, .y = 7000 });
     g.teleport(foe, .{ .x = 6750, .y = 7000 });
@@ -587,7 +578,6 @@ test "rakan passive shield, Q heal, W knockup, E double-jump shield, and R charm
     c.runSim(g, 0.70);
     try std.testing.expect(fhp.hp < foe_hp_before_w);
 
-    // E: Battle Dance shields ally (with src tag), dashes, and allows 2nd cast within 5s
     g.command(p, .{ .stop = {} });
     g.teleport(p, .{ .x = 6400, .y = 7000 });
     g.teleport(ally, .{ .x = 6750, .y = 7000 });
@@ -602,12 +592,10 @@ test "rakan passive shield, Q heal, W knockup, E double-jump shield, and R charm
     try std.testing.expect(has_e_shield_src);
     try std.testing.expect(ph.cd[2] == 0);
 
-    // E2 recast
     g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, ally) } });
     c.runSim(g, 0.35);
     try std.testing.expect(ph.cd[2] > 5.0);
 
-    // R: The Quickness grants MS and charms foe on collision
     g.command(p, .{ .stop = {} });
     g.teleport(p, .{ .x = 6400, .y = 7000 });
     g.teleport(foe, .{ .x = 6500, .y = 7000 });

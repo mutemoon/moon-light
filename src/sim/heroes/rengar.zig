@@ -20,8 +20,8 @@ const e_speed: f32 = 1800.0;
 const e_width: f32 = 70.0;
 
 const emp_e_ability: data.Ability = .{
-    .name = "Empowered Bola Strike",
-    .desc = "Throws a weighted bola that roots the first enemy hit for 1.75s.",
+    .name = "强化流星索",
+    .desc = "掷出重型流星索，将首个命中的敌人禁锢1.75秒。",
     .kind = .special,
     .style = .bolt_phys,
     .cd = 0,
@@ -36,13 +36,13 @@ const emp_e_ability: data.Ability = .{
 };
 
 pub const def: data.HeroDef = .{
-    .name = "Rengar",
-    .title = "the Pridestalker",
-    .role = "Assassin / Fighter",
-    .lore = "A ferocious vastayan trophy hunter who stalks prey from brush and shadow.",
+    .name = "雷恩加尔",
+    .title = "傲之追猎者",
+    .role = "刺客 / 战士",
+    .lore = "残暴的瓦斯塔亚战利品猎人，从草丛与阴影中潜行猎杀猎物。",
     .passive = .{
-        "Unseen Predator",
-        "In brush or camouflage, basic attacks leap to targets and build Ferocity. Unique takedowns grant % AD.",
+        "无形捕食者",
+        "在草丛或伪装状态下，普攻会向目标跃击并积累残暴值。独特击杀可获得额外AD。",
     },
     .base = .{
         .hp = 590,
@@ -67,14 +67,14 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.03,
     },
     .projectile_speed = 0,
-    .visual_base = .brawl,
+    .visual_base = .sett,
     .resource = .ferocity,
     .skill_order = .{ 0, 2, 1 },
     .build = &.{ .dorans_blade, .ionian_boots, .eclipse, .bastionbreaker, .infinity_edge, .deaths_dance },
     .abilities = .{
         .{
-            .name = "Savagery",
-            .desc = "Resets basic attack, deals bonus physical damage and grants attack speed. At 4 Ferocity, deals massive damage and ignores cooldown.",
+            .name = "残忍无情",
+            .desc = "重置普攻，造成额外物理伤害并获得攻速。4层残暴值时造成巨额伤害且无视冷却。",
             .kind = .special,
             .style = .arc_slash,
             .cd = 6.0,
@@ -89,8 +89,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Battle Roar",
-            .desc = "Roars for magic damage and heals 50% of recent damage taken. At 4 Ferocity, also cleanses all crowd control.",
+            .name = "战争呐喊",
+            .desc = "咆哮造成魔法伤害并治疗近期承受伤害的50%。4层残暴值时还可解除所有控制效果。",
             .kind = .special,
             .style = .zone_magic,
             .cd = 18.0,
@@ -105,8 +105,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.1,
         },
         .{
-            .name = "Bola Strike",
-            .desc = "Hurls a bola that deals physical damage and slows. At 4 Ferocity, roots the target for 1.75s.",
+            .name = "套索打击",
+            .desc = "掷出流星索造成物理伤害并减速。4层残暴值时将目标禁锢1.75秒。",
             .kind = .special,
             .style = .bolt_phys,
             .cd = 12.0,
@@ -126,8 +126,8 @@ pub const def: data.HeroDef = .{
             .cc_dur = 1.75,
         },
         .{
-            .name = "Thrill of the Hunt",
-            .desc = "Fades into camouflage with bonus movement speed, reveals the nearest enemy hero, and empowers the next leap to crit and shred armor.",
+            .name = "狩猎律动",
+            .desc = "隐入伪装并获得移速加成，显形最近的敌方英雄，并强化下次跃击以造成暴击并削弱护甲。",
             .kind = .special,
             .style = .ult_burst,
             .cd = 120.0,
@@ -227,7 +227,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         h.mp = 0;
     }
 
-    // Recent damage taken buckets (4 x 0.5s = 2.0s window)
     d.f[4] += c.dt;
     while (d.f[4] >= 0.5) {
         d.f[4] -= 0.5;
@@ -235,13 +234,11 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         d.f[d.u[6]] = 0;
     }
 
-    // Ferocity decay out of combat
     if (h.mp > 0) {
         d.f[6] -= c.dt;
         if (d.f[6] <= 0) spendAllFerocity(h);
     }
 
-    // Q empowered-attack and AS buff timers
     if (d.f[7] > 0) {
         d.f[7] -= c.dt;
         if (d.f[7] <= 0) {
@@ -260,7 +257,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const u = g.w.get(e, .unit).?;
     const pos = g.w.get(e, .pos).?;
 
-    // Emit E windup telegraph during cast
     if (h.cast.slot == 2) {
         if ((d.u[7] & 0x01) == 0) {
             d.u[7] |= 0x01;
@@ -280,7 +276,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         d.u[7] &= ~@as(u8, 0x01);
     }
 
-    // R fade -> camouflage -> reveal nearest enemy
     if (d.u[3] == 1) {
         d.f[5] -= c.dt;
         if (d.f[5] <= 0) {
@@ -304,14 +299,12 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Leap readiness from brush or R camouflage
     if (u.brush != 0 or d.u[3] == 2) {
         d.f[10] = leap_linger;
     } else if (d.f[10] > 0) {
         d.f[10] = @max(0.0, d.f[10] - c.dt);
     }
 
-    // Trigger leap dash onto basic-attack target when outside melee range
     const at = g.w.get(e, .attack).?;
     const m = g.w.get(e, .mover).?;
     if (d.u[5] != 0 and m.dash_t <= 0 and at.windup <= 0) {
@@ -506,7 +499,7 @@ pub fn intercept(g: *Game, e: Entity, h: *comp.Hero, slot: u8, cursor: Vec2) boo
     } else {
         u.reveal = 0;
     }
-    if (slot == 2) pos.face = cursor.sub(pos.p).norm().angle();
+    if (slot == 2 and cursor.sub(pos.p).len() > 1e-3) pos.face = cursor.sub(pos.p).norm().angle();
 
     g.emit(.{ .cast = .{ .src = e, .slot = slot, .p = pos.p, .dir = pos.face, .a = a, .variant = 1 } });
     g.emit(.{ .release = .{ .src = e, .slot = slot, .p = pos.p, .dir = pos.face, .a = a, .variant = 1 } });
@@ -651,7 +644,6 @@ test "rengar kit" {
         const ph = g.w.get(p, .hero).?;
         try c.std.testing.expectEqual(@as(f32, 0), ph.mp);
 
-        // Q builds Ferocity, emits .area VFX on strike, and deals bonus damage on basic attack
         const hp0 = g.w.get(foe, .health).?.hp;
         g.events.clearRetainingCapacity();
         g.command(p, .{ .cast = .{ .slot = 0, .at = c.posOf(g, foe) } });
@@ -666,7 +658,6 @@ test "rengar kit" {
         try c.std.testing.expect(saw_q_area);
         g.command(p, .{ .stop = {} });
 
-        // W heals 50% of recent damage taken and builds Ferocity
         g.hit(.{ .src = foe, .dst = p, .amount = 400, .dtype = .true_damage });
         c.runSim(g, 0.1);
         const php_before_w = g.w.get(p, .health).?.hp;
@@ -674,7 +665,6 @@ test "rengar kit" {
         c.runSim(g, 0.4);
         try c.std.testing.expect(g.w.get(p, .health).?.hp > php_before_w);
 
-        // E emits telegraph_rect during windup, spawns vfx_slot=2 projectile, slows and builds Ferocity
         g.teleport(foe, .{ .x = 6850, .y = 7000 });
         g.tick();
         const hp_before_e = g.w.get(foe, .health).?.hp;
@@ -698,7 +688,6 @@ test "rengar kit" {
         try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp_before_e);
         try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.slow));
 
-        // 4 Ferocity Empowered W cleanses stun and emits variant=1 area
         ph.mp = 4.0;
         _ = c.effect.applyCc(g, foe, p, .stun, 2.0, 1.0);
         try c.std.testing.expect(g.w.get(p, .buffs).?.has(.stun));
@@ -713,7 +702,6 @@ test "rengar kit" {
         };
         try c.std.testing.expect(saw_emp_w_area);
 
-        // 4 Ferocity Empowered E spawns vfx_variant=1 projectile and roots 1.75s
         ph.mp = 4.0;
         g.command(p, .{ .cast = .{ .slot = 2, .at = c.posOf(g, foe) } });
         c.runSim(g, 0.05);
@@ -727,7 +715,6 @@ test "rengar kit" {
         c.runSim(g, 0.6);
         try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.root));
 
-        // R grants camouflage, MS, marks nearest hero, leaps with arc_h, emits R area, and shreds armor
         g.command(p, .{ .move = c.posOf(g, p) });
         g.teleport(foe, .{ .x = 6950, .y = 7000 });
         g.tick();
@@ -759,7 +746,6 @@ test "rengar kit" {
         }
         try c.std.testing.expect(hunt_mark_cleared);
 
-        // Bonetooth Necklace unique hero takedowns grant % AD
         const ad0 = g.w.get(p, .stats).?.ad;
         onHeroTakedown(g, p, foe);
         g.tick();

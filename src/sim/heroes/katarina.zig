@@ -1,4 +1,3 @@
-//! Katarina (不祥之刃·卡特琳娜): Voracity & Sinister Steel, Bouncing Blade, Preparation, Shunpo, Death Lotus.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const data = c.data;
@@ -58,7 +57,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.0274,
     },
     .projectile_speed = 0,
-    .visual_base = .glint,
+    .visual_base = .fiora,
     .resource = .none,
     .skill_order = .{ 0, 2, 1 },
     .build = &.{ .dorans_ring, .sorc_shoes, .riftmaker, .liandrys, .rabadons, .void_staff },
@@ -399,11 +398,12 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
                 .color = style.vfx_pal.blood,
             });
             const toss_range: f32 = 8.0;
+            const toss_dir = if (g.w.get(e, .pos)) |ps| Vec2.fromAngle(ps.face) else Vec2.init(1, 0);
             _ = c.projectile.spawnLinear(g, .{
                 .src = e,
                 .team = my_team,
                 .start = pos,
-                .dir = .{ .x = 1, .y = 0 },
+                .dir = toss_dir,
                 .speed = toss_range / w_air_dur,
                 .range = toss_range,
                 .width = 16,
@@ -566,7 +566,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const pos = c.posOf(g, e);
     const my_team = c.teamOf(g, e);
 
-    // 1. W airborne dagger landing
     if (d.f[0] > 0) {
         d.f[0] -= c.dt;
         if (d.f[0] <= 0) {
@@ -576,7 +575,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // 1b. Q airborne dagger drop landing
     if (d.perm_f > 0) {
         d.perm_f -= c.dt;
         if (d.perm_f <= 0) {
@@ -586,7 +584,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // 2. Check ground daggers picked up by walking over them
     for (0..3) |i| {
         const tag_idx = d.u[4 + i];
         if (tag_idx == 0) continue;
@@ -600,7 +597,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // 3. Q bouncing blade flight
     if (d.u[0] != 0) {
         const tgt = d.ent[3];
         if (g.aliveUnit(tgt) == null) {
@@ -675,7 +671,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // 4. R Death Lotus stationary channel
     if (d.channel.active and d.channel.slot == 3) {
         if (g.w.get(e, .mover)) |m| c.movement.stop(m);
         if (g.w.get(e, .attack)) |at| at.windup = 0;
@@ -771,7 +766,6 @@ test "Katarina Q bounces, drops Dagger, and E Shunpo + Sinister Steel refunds E 
     };
     try std.testing.expect(dagger_pos != null);
 
-    // Move foe near dagger and Shunpo onto the dagger
     g.teleport(foe, dagger_pos.?.add(.{ .x = 80, .y = 0 }));
     const foe_hp1 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 2, .at = dagger_pos.? } });
@@ -796,7 +790,6 @@ test "Katarina W ghost/MS, R Grievous Wounds, and Voracity takedown reset" {
     c.runSim(g, 1.35);
     try std.testing.expect(!c.kits.ghost(h));
 
-    // R Death Lotus applies damage and 60% Grievous Wounds
     g.teleport(foe, c.posOf(g, p).add(.{ .x = 200, .y = 0 }));
     const foe_hp0 = g.w.get(foe, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 3, .at = c.posOf(g, foe) } });
@@ -804,7 +797,6 @@ test "Katarina W ghost/MS, R Grievous Wounds, and Voracity takedown reset" {
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0);
     try std.testing.expect(g.w.get(foe, .buffs).?.has(.grievous));
 
-    // Voracity reduces Q/W/E/R cooldowns by 15s immediately on takedown
     h.cd = .{ 16, 16, 16, 30 };
     c.kits.onHeroTakedown(g, p, foe);
     try std.testing.expectApproxEqAbs(@as(f32, 1.0), h.cd[0], 0.01);

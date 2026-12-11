@@ -1,4 +1,3 @@
-//! Shared game engine & UI kit re-exported for Moon Studio (single module root for shared src/ utilities).
 pub const math = @import("math");
 pub const png = @import("gfx/png.zig");
 pub const ui = @import("ui.zig");

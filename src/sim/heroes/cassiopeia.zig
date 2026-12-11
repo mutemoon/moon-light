@@ -1,4 +1,3 @@
-//! Cassiopeia (The Serpent's Embrace) — Poison battle mage with scaling MS, Grounding Miasma, Twin Fang spam, and Petrifying Gaze.
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const data = c.data;
@@ -25,11 +24,11 @@ const r_cc_dur: f32 = 2.0;
 const r_slow_amt: f32 = 0.40;
 
 pub const def: data.HeroDef = .{
-    .name = "Cassiopeia",
-    .title = "The Serpent's Embrace",
-    .role = "Mage",
-    .lore = "A deadly serpent sorceress who melts enemies with lingering venom and twin fangs.",
-    .passive = .{ "Serpentine Grace", "Gains 4 movement speed per level." },
+    .name = "卡西奥佩娅",
+    .title = "魔蛇之拥",
+    .role = "法师",
+    .lore = "一位致命的蛇发女巫，用挥之不去的剧毒和双生毒牙融化敌人。",
+    .passive = .{ "魔蛇之拥", "每级获得4点移动速度。" },
     .base = .{
         .hp = 590,
         .mp = 400,
@@ -53,11 +52,11 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.015,
     },
     .projectile_speed = 1200,
-    .visual_base = .pyre,
+    .visual_base = .aatrox,
     .abilities = .{
         .{
-            .name = "Noxious Blast",
-            .desc = "Blasts an area after a short delay, poisoning enemies for 3s and granting MS on hero hit.",
+            .name = "剧毒爆炸",
+            .desc = "短暂延迟后引爆目标区域，使敌人中毒3秒，并在命中英雄时获得移速加成。",
             .kind = .special,
             .style = .zone_magic,
             .cd = 3.5,
@@ -72,8 +71,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.10,
         },
         .{
-            .name = "Miasma",
-            .desc = "Launches a poison cloud that damages, slows, and grounds enemies inside.",
+            .name = "剧毒之雾",
+            .desc = "释放一团毒云，对其中的敌人造成伤害、减速并施加禁锢效果。",
             .kind = .special,
             .style = .wall_field,
             .cd = 24,
@@ -89,8 +88,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.10,
         },
         .{
-            .name = "Twin Fang",
-            .desc = "Fires homing fangs dealing bonus magic damage and healing vs Poisoned targets; refunds mana on kill.",
+            .name = "双生毒牙",
+            .desc = "发射追踪毒牙，对中毒目标造成额外魔法伤害并治疗自身；击杀时返还法力值。",
             .kind = .special,
             .style = .bolt_magic,
             .cd = 0.75,
@@ -105,8 +104,8 @@ pub const def: data.HeroDef = .{
             .recover = 0.05,
         },
         .{
-            .name = "Petrifying Gaze",
-            .desc = "Emits a cone blast that stuns enemies facing Cassiopeia for 2s and slows others by 40%.",
+            .name = "石化凝视",
+            .desc = "释放扇形冲击波，使面向卡西奥佩娅的敌人眩晕2秒，并使其他敌人减速40%。",
             .kind = .special,
             .style = .ult_control,
             .cd = 120,
@@ -337,7 +336,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const dyn = c.dyn(h);
     const u = g.w.get(e, .unit) orelse return;
 
-    // R Petrifying Gaze windup telegraph cone
     if (h.cast.slot == 3 and h.cast.t > def.abilities[3].windup - 1.5 * c.dt) {
         const pos = c.posOf(g, e);
         const dir = c.dirTo(pos, h.cast.at).angle();
@@ -369,7 +367,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Delayed Q Noxious Blast detonation
     if (dyn.u[0] == 1) {
         dyn.f[4] -= c.dt;
         if (dyn.f[4] <= 0) {
@@ -402,7 +399,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // Delayed W Miasma landing -> spawn 5-pool curved arc
     if (dyn.u[3] == 1) {
         dyn.f[8] -= c.dt;
         if (dyn.f[8] <= 0) {
@@ -423,7 +419,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // R Petrifying Gaze stone shatter when petrify stun expires
     const r_def = &data.hero(h.kind).abilities[3];
     var pq = g.w.query(&.{ .unit, .pos, .buffs });
     while (pq.next()) |pr| {
@@ -438,7 +433,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // W Miasma continuous slow + grounded + single-instance 0.5s DoT across all pools
     var w_active = false;
     var w_slow_amt: f32 = 0.40;
     for (g.fields.list) |f| {
@@ -553,7 +547,6 @@ test "cassiopeia Q emits telegraph_ring, boosts E damage, and grants MS on hero 
     c.runSim(g, 0.4);
     const dmg_unpoisoned = hp_before_raw_e - g.w.get(foe, .health).?.hp;
 
-    // Cast Q -> emits telegraph_ring during 0.4s delay, then poisons enemy hero and grants MS
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6700, .y = 7000 } } });
     c.runSim(g, 0.40);
     var saw_q_ring = false;
@@ -583,7 +576,6 @@ test "cassiopeia W launches arcing bolts into grounded pools and R telegraphs co
     g.tick();
     const hp0 = g.w.get(foe, .health).?.hp;
 
-    // Cast W at foe -> launches 5 arcing projectiles, then spawns 5 slot-1 pools that slow and ground
     g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6700, .y = 7000 } } });
     c.runSim(g, 0.35);
     var arc_count: usize = 0;
@@ -605,7 +597,6 @@ test "cassiopeia W launches arcing bolts into grounded pools and R telegraphs co
     try c.std.testing.expect(fb.has(.slow));
     try c.std.testing.expect(c.effect.blocksDash(fb));
 
-    // Clear foe buffs and test R telegraph_cone during windup, then facing stun
     fb.* = .{};
     g.w.get(foe, .pos).?.face = c.std.math.pi;
     g.command(p, .{ .cast = .{ .slot = 3, .at = .{ .x = 6700, .y = 7000 } } });
@@ -621,7 +612,6 @@ test "cassiopeia W launches arcing bolts into grounded pools and R telegraphs co
     try c.std.testing.expect(g.w.get(foe, .health).?.hp < hp0);
     try c.std.testing.expect(g.w.get(foe, .buffs).?.has(.stun));
 
-    // Reset CD & buffs, face foe away (face = 0) -> R should slow instead of stun
     g.w.get(foe, .buffs).?.* = .{};
     g.w.get(p, .hero).?.cd[3] = 0;
     g.w.get(foe, .pos).?.face = 0;

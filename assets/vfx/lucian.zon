@@ -69,6 +69,7 @@
     .skills = .{
         // Q: 透光圣光 (Piercing Light) — telegraph line -> crisp piercing blue-white laser
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.48, .dur = 0.28, .tex = "muzzle_flare", .col = .b, .col2 = .c, .k = 1.20, .a = 0.86, .toon = true },
                 .{ .what = .flash, .at = 0.14, .pt = .grip, .r = 0.62, .dur = 0.14, .col = .c, .k = 1.24, .a = 0.82 },
@@ -90,6 +91,7 @@
         },
         // W: 炽热魔弹 (Ardent Blaze) — blazing star bolt -> razor-sharp 4-point cross star detonation
         .{
+            .shape = .rect,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.44, .dur = 0.18, .tex = "ardent_bolt", .col = .b, .col2 = .c, .k = 1.18, .a = 0.84, .toon = true },
                 .{ .what = .halo, .pt = .grip, .r = 0.68, .dur = 0.18, .col = .b, .k = 1.12 },
@@ -113,6 +115,7 @@
         },
         // E: 无情追击 (Relentless Pursuit) — crisp blue dash wake (no ground rings, no solid clones)
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .flash, .pt = .chest, .r = 0.85, .dur = 0.15, .col = .b, .k = 1.22, .a = 0.82 },
                 .{ .what = .halo, .pt = .chest, .r = 0.72, .dur = 0.16, .col = .b, .k = 1.16 },
@@ -125,6 +128,7 @@
         },
         // R: 圣枪洗礼 (The Culling) — dual-barrel alternating ice-blue & gold-tipped light bolt barrage
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.58, .dur = 0.16, .col = .c, .k = 1.24, .a = 0.86 },
                 .{ .what = .flash, .pt = .off_grip, .r = 0.58, .dur = 0.16, .col = .b, .pal = .gold, .k = 1.24, .a = 0.86 },

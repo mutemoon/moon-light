@@ -1,4 +1,3 @@
-//! Per-hero spellbook state: form swaps, stolen/overridden slots, charge banks, and corpse morphing.
 const math = @import("math");
 const data = @import("data.zig");
 const comp = @import("components.zig");
@@ -15,7 +14,6 @@ pub const morph_duration: f32 = 10.0;
 pub const morph_heal_pct: f32 = 0.08;
 pub const sylas_ad_to_ap_ratio: f32 = 0.6;
 
-/// Temporary replacement for one of a hero's 4 ability slots (e.g. stolen ult or morph R).
 pub const SlotOverride = struct {
     active: bool = false,
     origin_hero: data.HeroKind = .warden,
@@ -27,7 +25,6 @@ pub const SlotOverride = struct {
     free_mana: bool = false,
 };
 
-/// Snapshot of the caster's original kit and items while transformed into a slain hero's corpse.
 pub const MorphState = struct {
     active: bool = false,
     original_kind: data.HeroKind = .warden,
@@ -42,7 +39,6 @@ pub const MorphState = struct {
 
 pub const ChargeSlot = effect.ChargeBank;
 
-/// Pure POD spellbook state embedded in `comp.Hero`.
 pub const State = struct {
     form: u8 = 0,
     alt_cd: [4]f32 = @splat(0),
@@ -52,7 +48,6 @@ pub const State = struct {
     morph: MorphState = .{},
 };
 
-/// Result of resolving which ability definition currently backs slot `0..3`.
 pub const ResolvedSpell = struct {
     def: *const data.Ability,
     owner_kind: data.HeroKind,
@@ -63,7 +58,6 @@ pub const ResolvedSpell = struct {
     free_mana: bool = false,
 };
 
-/// Resolves the active ability in `slot`: slot override -> alt form -> base kit.
 pub fn resolveSlot(h: *const comp.Hero, slot: u8) ResolvedSpell {
     const s: u8 = if (slot < 4) slot else 0;
     const ov = h.spell.overrides[s];
@@ -96,7 +90,6 @@ pub fn resolveSlot(h: *const comp.Hero, slot: u8) ResolvedSpell {
     };
 }
 
-/// Computes resolved spell damage, converting AP into AD on pure-AD stolen spells when enabled.
 pub fn computeDamage(sp: ResolvedSpell, st: data.Stats) f32 {
     if (sp.convert_ad_to_ap and sp.def.ad > 0 and sp.def.ap == 0) {
         var eff_stats = st;
@@ -106,12 +99,10 @@ pub fn computeDamage(sp: ResolvedSpell, st: data.Stats) f32 {
     return sp.def.damage(sp.rank, st);
 }
 
-/// Returns effective mana cost for a resolved spell (0 when cast via a free override).
 pub fn effectiveManaCost(sp: ResolvedSpell) f32 {
     return if (sp.free_mana) 0 else sp.def.mana;
 }
 
-/// Installs an overridden ability into `dst_slot` from `target_hero`'s `src_slot`.
 pub fn stealAbility(
     h: *comp.Hero,
     dst_slot: u8,
@@ -133,7 +124,6 @@ pub fn stealAbility(
     };
 }
 
-/// Consumes one use of an overridden slot and ends morph early when casting the morphed free R.
 pub fn consumeOverrideUse(g: *Game, e: Entity, h: *comp.Hero, slot: u8) void {
     if (slot >= 4) return;
     const ov = &h.spell.overrides[slot];
@@ -146,7 +136,6 @@ pub fn consumeOverrideUse(g: *Game, e: Entity, h: *comp.Hero, slot: u8) void {
     }
 }
 
-/// Toggles between base form (0) and alternate form (1), swapping cooldown arrays and projectile speed.
 pub fn toggleForm(g: *Game, e: Entity) void {
     const h = g.w.get(e, .hero) orelse return;
     h.spell.form = if (h.spell.form == 0) 1 else 0;
@@ -166,21 +155,18 @@ pub fn toggleForm(g: *Game, e: Entity) void {
     g.emit(.{ .form_swap = .{ .src = e, .form = h.spell.form } });
 }
 
-/// Returns bonus stats from the hero's alternate form when `form == 1`.
 pub fn activeFormStats(h: *const comp.Hero) data.Stats {
     if (h.spell.form != 1) return .{};
     if (data.hero(h.kind).alt_form) |af| return af.stats;
     return .{};
 }
 
-/// Returns attack-range delta from the hero's alternate form when `form == 1`.
 pub fn activeRangeDelta(h: *const comp.Hero) f32 {
     if (h.spell.form != 1) return 0;
     if (data.hero(h.kind).alt_form) |af| return af.range_delta;
     return 0;
 }
 
-/// Configures a charge bank for `slot` (e.g. multi-charge abilities).
 pub fn initCharges(h: *comp.Hero, slot: u8, max: u8, recharge: f32, start_charges: u8) void {
     if (slot >= 4) return;
     const cap = @max(1, max);
@@ -193,7 +179,6 @@ pub fn initCharges(h: *comp.Hero, slot: u8, max: u8, recharge: f32, start_charge
     };
 }
 
-/// Spends one charge from `slot` and starts recharging if needed; returns false if empty.
 pub fn consumeCharge(h: *comp.Hero, slot: u8) bool {
     if (slot >= 4) return false;
     const c = &h.spell.charges[slot];
@@ -204,7 +189,6 @@ pub fn consumeCharge(h: *comp.Hero, slot: u8) bool {
     return true;
 }
 
-/// Consumes a corpse field at `corpse_idx`, morphing the caster into that hero for 10s with a free R override.
 pub fn beginMorph(g: *Game, e: Entity, corpse_idx: usize) bool {
     if (corpse_idx >= g.fields.list.len) return false;
     const f = &g.fields.list[corpse_idx];
@@ -219,7 +203,6 @@ pub fn beginMorph(g: *Game, e: Entity, corpse_idx: usize) bool {
     f.left = 0;
     f.kind = .none;
 
-    // Restore original hero before chaining a second corpse so original_kind stays accurate.
     if (h.spell.morph.active) endMorph(g, e);
     h.spell.morph = .{
         .active = true,
@@ -257,7 +240,6 @@ pub fn beginMorph(g: *Game, e: Entity, corpse_idx: usize) bool {
     return true;
 }
 
-/// Restores the caster's snapshotted hero identity, items, cooldowns, and form after morph ends.
 pub fn endMorph(g: *Game, e: Entity) void {
     const h = g.w.get(e, .hero) orelse return;
     if (!h.spell.morph.active) return;
@@ -273,7 +255,6 @@ pub fn endMorph(g: *Game, e: Entity) void {
     g.emit(.{ .morph = .{ .src = e, .kind = h.kind, .start = false } });
 }
 
-/// Advances alt cooldowns, override expirations, multi-charge banks, and morph timer for `h`.
 pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     for (&h.spell.alt_cd) |*c| c.* = @max(0, c.* - dt);
     for (&h.spell.overrides) |*ov| {

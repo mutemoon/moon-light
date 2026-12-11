@@ -90,6 +90,7 @@
     .skills = .{
         // Q: Avengerang — sharp grip glint -> horizontal spinning double-crescent boomerang + wake + turnaround apex pulse + crisp chest impact
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .sprite, .pt = .grip, .r = 0.34, .dur = 0.22, .tex = "akshan_hit", .col = .a, .col2 = .a, .k = 0.96, .a = 0.90, .toon = true },
                 .{ .what = .flash, .pt = .grip, .r = 0.32, .dur = 0.18, .col = .a, .a = 0.84, .k = 0.96 },
@@ -112,6 +113,7 @@
         },
         // W: Going Rogue — tall golden+spectral activation spire + ground seal; windup=0 -> empty release; area = ally revival (v0) & Scoundrel kill burst (v1)
         .{
+            .shape = .self,
             .cast = .{
                 .{ .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 0.24, .h = 4.6, .dur = 0.45, .tex = "revive_beam", .col = .a, .col2 = .a, .k = 1.05, .a = 0.94, .toon = true },
                 .{ .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 0.34, .h = 5.4, .dur = 0.52, .tex = "revive_beam", .col = .d, .col2 = .b, .ink = true, .k = 0.90, .a = 0.72, .toon = true },
@@ -123,12 +125,10 @@
             .release = .{},
             .area = .{
                 .{ .when_variant = 0, .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 0.70, .h = 5.6, .dur = 0.95, .tex = "revive_beam", .col = .a, .col2 = .b, .k = 1.05, .a = 0.94, .toon = true },
-                .{ .when_variant = 0, .what = .shock, .pt = .ground, .r = 2.6, .dur = 0.55, .col = .b, .col2 = .c, .a = 0.76 },
                 .{ .when_variant = 0, .what = .stamp, .pt = .ground, .r = 2.0, .dur = 0.75, .tex = "sentinel_seal", .col = .a, .col2 = .b, .a = 0.72, .toon = true },
                 .{ .when_variant = 0, .what = .flash, .pt = .chest, .r = 1.10, .dur = 0.30, .col = .a, .a = 0.90, .k = 1.05 },
                 .{ .when_variant = 0, .what = .motes, .pt = .ground, .count = 16, .r = 1.2, .up_vel = 4.0, .dur = 0.90, .col = .a },
                 .{ .when_variant = 1, .what = .shell, .shell_kind = .pillar, .pt = .ground, .r = 0.65, .h = 6.0, .dur = 0.95, .tex = "revive_beam", .col = .a, .col2 = .b, .k = 1.05, .a = 0.92, .toon = true },
-                .{ .when_variant = 1, .what = .shock, .pt = .ground, .r = 3.0, .dur = 0.65, .col = .b, .col2 = .d, .a = 0.82 },
                 .{ .when_variant = 1, .what = .stamp, .pt = .ground, .r = 2.4, .dur = 0.85, .tex = "scoundrel_crest", .col = .a, .col2 = .d, .a = 0.74, .toon = true },
                 .{ .when_variant = 1, .what = .sprite, .pt = .ground, .up = 2.35, .r = 0.78, .dur = 0.90, .tex = "scoundrel_crest", .col = .a, .col2 = .a, .k = 0.96, .a = 0.92, .toon = true },
                 .{ .when_variant = 1, .what = .emit, .pk = .smoke, .pt = .ground, .count = 10, .jitter = 0.55, .up_vel = 1.4, .speed = .{ 1.2, 2.8 }, .s0 = 0.50, .s1 = 0.95, .tex = "spectral_mist", .col = .d, .col2 = .b, .a = 0.55, .add = 0.0 },
@@ -137,6 +137,7 @@
         },
         // E: Heroic Swing — grapple flash -> flying hook with golden-bronze cord (proj_variants[0]) -> latch seal -> taut golden-bronze tether + rapid golden tracer bolts
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .flash, .pt = .grip, .r = 0.34, .dur = 0.14, .col = .a, .a = 0.84, .k = 0.95 },
                 .{ .what = .emit, .pk = .spark, .pt = .grip, .count = 6, .jitter = 0.18, .speed = .{ 2.8, 5.4 }, .s0 = 0.14, .s1 = 0.04, .tex = "sand_spark", .col = .a, .col2 = .a, .k = 0.95, .a = 0.84 },
@@ -163,6 +164,7 @@
         },
         // R: Comeuppance — lock-on flare (empty release) + crisp muzzle flash + diamond recoil shockwave + sleek golden executing bullets + sharp chest impact
         .{
+            .shape = .line,
             .cast = .{
                 .{ .what = .halo, .pt = .chest, .r = 0.72, .dur = 0.32, .col = .a, .a = 0.76, .k = 0.95 },
                 .{ .what = .flash, .pt = .grip, .r = 0.40, .dur = 0.18, .col = .a, .a = 0.86, .k = 0.98 },

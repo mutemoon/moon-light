@@ -1,5 +1,3 @@
-//! 20 bone-local dynamic silhouette accessories rigged with bones 0 (hub), 1 (L/mid), 2 (R/tip).
-//! Mounted on `.chest` or `.hips` via `hero_look.drawAttachments`; uses GPU `pal_slot` 2..9.
 const std = @import("std");
 const math = @import("ui_kit").math;
 const hs = @import("hero_spec.zig");

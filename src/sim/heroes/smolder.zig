@@ -1,4 +1,3 @@
-//! Smolder (斯莫德) — 炽炎雏龙：龙族研习、超级灼热吐息、啊啾！、扑棱扑棱、妈呀呀呀！。
 const c = @import("common.zig");
 const style = @import("../../style.zig");
 const std = c.std;
@@ -9,7 +8,6 @@ const Entity = c.Entity;
 const Vec2 = c.Vec2;
 const map = c.game.map;
 
-// Burn DoT slots (3 targets): dyn.ent[0..3], dyn.f[0..3] = timer, dyn.f[4..7] = dps
 const max_burn_slots: usize = 3;
 const f_r_dmg: usize = 3;
 const f_r_heal: usize = 7;
@@ -73,7 +71,7 @@ pub const def: data.HeroDef = .{
         .as_pct = 0.02,
     },
     .projectile_speed = 1900,
-    .visual_base = .pyre,
+    .visual_base = .aatrox,
     .resource = .mana,
     .skill_order = .{ 0, 1, 2 },
     .build = &.{ .dorans_blade, .berserkers, .trinity_force, .spear_shojin, .infinity_edge, .bloodthirster },
@@ -367,7 +365,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
     const m = g.w.get(e, .mover) orelse return;
     const b = g.w.get(e, .buffs) orelse return;
 
-    // Windup telegraphs for W and R
     if (h.cast.slot == 1 and d.u[u_w_tele] == 0) {
         d.u[u_w_tele] = 1;
         const a = &def.abilities[1];
@@ -402,7 +399,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         d.u[u_r_tele] = 0;
     }
 
-    // E rapid fireballs & terrain-crossing flight
     if (d.f[f_e_t] > 0) {
         if (c.effect.blocksMove(b)) {
             d.f[f_e_t] = 0;
@@ -476,7 +472,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // R sweeping dragon-breath wave
     if (d.f[f_r_wave_t] > 0) {
         const origin = d.pt[1];
         const dir = d.pt[2];
@@ -521,7 +516,6 @@ pub fn tick(g: *Game, e: Entity, h: *comp.Hero) void {
         }
     }
 
-    // 225-stack true-damage burn DoT + execute check
     const stacks = d.perm_u;
     const exec_frac = executeThreshold(stacks);
     for (0..max_burn_slots) |i| {
@@ -712,7 +706,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
     const su = g.w.get(src, .unit) orelse return;
     const st = g.w.get(src, .stats).?.*;
 
-    // Q (basic + ability)
     if (flags.basic and flags.ability) {
         const stacks = d.perm_u;
         if (g.w.get(dst, .health)) |thp| {
@@ -725,7 +718,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
             const q_dmg = qBaseDamage(h, st);
             const base_dir = c.dirTo(c.posOf(g, src), dst_pos);
 
-            // 25+ stacks: AoE splash around target
             if (stacks >= 25) {
                 g.emit(.{ .area = .{
                     .p = dst_pos,
@@ -751,7 +743,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
                 }
             }
 
-            // 125+ stacks: extra fireballs behind target
             if (stacks >= 125) {
                 const q_var = qVfxVariant(stacks);
                 const count: usize = @min(4, 1 + @as(usize, stacks / 125));
@@ -782,7 +773,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
                 }
             }
 
-            // 225+ stacks: true damage + burn DoT + 6.5%+ execute
             if (stacks >= 225) {
                 const true_amt = q_dmg * 0.35 + @as(f32, @floatFromInt(stacks)) * 0.15;
                 g.hit(.{
@@ -800,7 +790,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
             }
         }
 
-        // Execute threshold check on primary and splash Q hits
         if (stacks >= 225 and !tu.kind.structure()) {
             if (g.w.get(dst, .health)) |thp| {
                 const exec_frac = executeThreshold(stacks);
@@ -812,7 +801,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
         return;
     }
 
-    // W glob hero impact -> stack + extra AoE explosion
     if (!flags.basic and flags.ability and !flags.proc) {
         if (tu.kind == .hero) {
             d.perm_u +|= 1;
@@ -842,7 +830,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *comp.Hero, tu: *con
         return;
     }
 
-    // E rapid fireball hero hit -> once per cast stack
     if (!flags.basic and flags.ability and flags.proc) {
         if (dealt > 0 and tu.kind == .hero and d.f[f_e_t] > 0 and d.u[u_e_stacked] == 0) {
             d.u[u_e_stacked] = 1;
@@ -894,13 +881,11 @@ test "smolder dragon practice stacks, Q evolutions, W glob explosion, E flight, 
     const foe_hp0 = g.w.get(foe, .health).?.hp;
     const sh = g.w.get(p, .hero).?;
 
-    // Q hits hero and grants Dragon Practice stack
     g.command(p, .{ .cast = .{ .slot = 0, .at = .{ .x = 6850, .y = 7000 } } });
     c.runSim(g, 0.8);
     try std.testing.expect(g.w.get(foe, .health).?.hp < foe_hp0);
     try std.testing.expect(sh.kit.dyn.perm_u >= 1);
 
-    // W emits telegraph_rect during windup, slows & explodes on hero hit
     const m = g.spawnMinion(.melee, 1, 1, .{ .x = 6950, .y = 7050 }, false);
     const m_hp0 = g.w.get(m, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 1, .at = .{ .x = 6850, .y = 7000 } } });
@@ -914,7 +899,6 @@ test "smolder dragon practice stacks, Q evolutions, W glob explosion, E flight, 
     c.runSim(g, 0.8);
     try std.testing.expect(g.w.get(m, .health).?.hp < m_hp0);
 
-    // 225+ stacks Q burn + execute below 6.5%+ HP (emits sky_drop execute ray)
     sh.kit.dyn.perm_u = 225;
     sh.cd[0] = 0;
     const fhp = g.w.get(foe, .health).?;
@@ -923,14 +907,12 @@ test "smolder dragon practice stacks, Q evolutions, W glob explosion, E flight, 
     c.runSim(g, 0.8);
     try std.testing.expect(!g.w.get(foe, .unit).?.alive);
 
-    // E flight + rapid homing fireballs onto lowest-HP enemy
     const m2 = g.spawnMinion(.melee, 1, 1, .{ .x = 6700, .y = 7000 }, false);
     const m2_hp0 = g.w.get(m2, .health).?.hp;
     g.command(p, .{ .cast = .{ .slot = 2, .at = .{ .x = 6400, .y = 7000 } } });
     c.runSim(g, 1.4);
     if (g.w.get(m2, .health)) |hp2| try std.testing.expect(hp2.hp < m2_hp0);
 
-    // R emits telegraph_rect during windup, then wave sweeps to heal Smolder & damage enemies
     const php = g.w.get(p, .health).?;
     php.hp = php.max * 0.5;
     const p_hp_before = php.hp;

@@ -1,4 +1,3 @@
-//! Quality and TBDR performance profile for desktop vs iOS.
 const std = @import("std");
 const c = @import("c");
 const platform = @import("../platform.zig");
@@ -16,7 +15,7 @@ pub const Profile = struct {
 
     pub const desktop: Profile = .{
         .samples = c.VK_SAMPLE_COUNT_4_BIT,
-        .shadow_size = 2048,
+        .shadow_size = 4096,
         .bloom_levels = max_bloom_levels,
         .render_scale = 1.0,
         .max_short_side = 4096,
@@ -24,7 +23,6 @@ pub const Profile = struct {
         .transient_msaa_depth = false,
     };
 
-    /// 60fps mobile smooth preset: cuts MSAA/shadow/bloom/fillrate for Apple TBDR GPUs while UI stays native-res.
     pub const mobile_smooth: Profile = .{
         .samples = c.VK_SAMPLE_COUNT_1_BIT,
         .shadow_size = 1024,

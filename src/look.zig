@@ -1,5 +1,3 @@
-//! Dev contact sheets: deterministic, fixed-step, hidden window, one PNG per topic plus metrics.
-//! `zig build look -- <topic>` writes zig-out/look/<topic>.png. Topics: replay:FILE smoke map props glow brush bars ui hero:K anim:K walk:K fx:K cast:K:A|Q|W|E|R hit:K metrics:K train tower bench
 const std = @import("std");
 const gait = @import("gait.zig");
 const math = @import("math");
@@ -11,7 +9,6 @@ const png = @import("gfx/png.zig");
 const online_sheets = @import("look_online.zig");
 const App = @import("app.zig").App;
 const Vec2 = math.Vec2;
-/// Points written in the 106-unit layout frame (map centre 53,53) -> simulation units.
 pub fn u(x: f32, y: f32) Vec2 {
     const k: f32 = 14000.0 / 106.0;
     return .{ .x = x * k, .y = y * k };
@@ -19,7 +16,6 @@ pub fn u(x: f32, y: f32) Vec2 {
 const Vec3 = math.Vec3;
 const Kind = game.data.HeroKind;
 const step: f32 = 1.0 / 60.0;
-/// Clear stretch of lane where heroes are reviewed (open_x/open_y = open river mouth).
 pub const arena: f32 = 39;
 const open_x: f32 = 53;
 const open_y: f32 = 53;
@@ -74,7 +70,6 @@ pub const Sheet = struct {
     }
 };
 
-/// BGRA box downsample to RGB, centre-cropped to the tile's aspect (close-ups render pre-squeezed and use the full width).
 fn shrink(px: []const u8, w: u32, h: u32, out: []u8, tw: u32, th: u32, crop: bool) void {
     const cw = if (crop) @min(w, h * tw / th) else w;
     const ox = (w - cw) / 2;
@@ -95,7 +90,6 @@ fn shrink(px: []const u8, w: u32, h: u32, out: []u8, tw: u32, th: u32, crop: boo
     };
 }
 
-/// Numbers to hold against docs/art.md instead of trusting the eye alone.
 fn report(name: []const u8, rgb: []const u8) void {
     var luma: f64 = 0;
     var sat: f64 = 0;
@@ -118,18 +112,21 @@ fn report(name: []const u8, rgb: []const u8) void {
 }
 
 pub fn run(gpa: std.mem.Allocator, io: std.Io, topic: []const u8, validate: bool, env: *const std.process.Environ.Map) !void {
-    const a = try App.init(gpa, io, .{ .hidden = true, .validate = validate, .seed = 7, .env = env });
+    const is_trailer = std.mem.eql(u8, topic, "trailer") or std.mem.startsWith(u8, topic, "trailer:");
+    const a = try App.init(gpa, io, .{ .hidden = true, .no_retina = is_trailer, .validate = validate, .seed = 7, .env = env });
     defer a.deinit();
-    while (a.sculpting) |f| { // a package sculpts first
+    while (a.sculpting) |f| {
         if (f.state.load(.acquire) == .failed) return error.ForgeFailed;
         try a.frame(step, false);
         a.io.sleep(.fromMilliseconds(50), .awake) catch {};
     }
+    if (is_trailer) return @import("look_trailer.zig").run(a, topic);
     if (std.mem.startsWith(u8, topic, "lobby:")) return online_sheets.lobbySheet(a, topic["lobby:".len..]);
     if (std.mem.startsWith(u8, topic, "net:")) return online_sheets.netSheet(a, topic["net:".len..]);
     if (std.mem.startsWith(u8, topic, "replay:")) return @import("look_replay.zig").replaySheet(a, "replay", topic[7..]);
     if (std.mem.startsWith(u8, topic, "zoom:")) return zoomSheet(a, topic, try std.fmt.parseFloat(f32, topic["zoom:".len..]));
     if (std.mem.startsWith(u8, topic, "lineup")) return @import("look_lineup.zig").lineupSheet(a, topic);
+    if (std.mem.eql(u8, topic, "atlas") or std.mem.startsWith(u8, topic, "atlas:")) return @import("look_world.zig").run(a, topic);
     var it = std.mem.splitScalar(u8, topic, ':');
     const t = it.first();
     const kind: Kind = if (it.next()) |k| std.meta.stringToEnum(Kind, k) orelse return error.UnknownHero else .warden;
@@ -138,33 +135,33 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, topic: []const u8, validate: bool
     if (eq(u8, t, "anim")) return animSheet(a, topic, kind);
     if (eq(u8, t, "walk")) return walkSheet(a, topic, kind);
     if (eq(u8, t, "fx")) return fx(a, topic, kind);
-    if (eq(u8, t, "cast")) return castSheet(a, topic, kind, if (it.next()) |x| x[0] else @as(u8, 'Q'));
+    if (eq(u8, t, "cast")) return castSheet(a, topic, kind, it.next() orelse "Q");
     if (eq(u8, t, "hit")) return hitSheet(a, topic, kind);
     if (eq(u8, t, "map")) return mapSheet(a, topic);
+    if (eq(u8, t, "perimeter")) return perimeterSheet(a, topic);
     if (eq(u8, t, "road")) return roadSheet(a, topic);
     if (eq(u8, t, "props")) return props(a, topic);
     if (eq(u8, t, "glow")) return glowSheet(a, topic);
     if (eq(u8, t, "camps") or eq(u8, t, "wild")) return if (eq(u8, t, "wild")) @import("look_camps.zig").wildSheet(a, topic) else @import("look_camps.zig").campSheet(a, topic);
     if (eq(u8, t, "brush")) return @import("look_brush.zig").brushSheet(a, topic);
-    if (eq(u8, t, "bars") or eq(u8, t, "barflow") or eq(u8, t, "barpanel") or eq(u8, t, "floats")) return @import("look_bars.zig").barsSheet(a, topic);
+    if (eq(u8, t, "bars") or eq(u8, t, "barflow") or eq(u8, t, "barpanel") or eq(u8, t, "floats") or eq(u8, t, "cc")) return @import("look_bars.zig").barsSheet(a, topic);
     if (eq(u8, t, "fog")) return @import("look_fog.zig").fogSheet(a, topic);
     if (eq(u8, t, "fade")) return @import("look_fog.zig").fadeSheet(a, topic);
     if (eq(u8, t, "minimap")) return @import("look_fog.zig").minimapSheet(a, topic);
     if (eq(u8, t, "lan")) return online_sheets.lanSheet(a, topic);
-    if (eq(u8, t, "ui") or eq(u8, t, "hud")) return if (eq(u8, t, "hud")) @import("look_bars.zig").hudSheet(a, topic) else uiSheet(a, topic);
+    if (eq(u8, t, "ui") or eq(u8, t, "hud")) return if (eq(u8, t, "hud")) @import("look_bars.zig").hudSheet(a, topic, kind) else uiSheet(a, topic);
     if (eq(u8, t, "pointer")) return @import("look_pointer.zig").pointerSheet(a, topic);
     if (eq(u8, t, "metrics")) {
         const i = @import("anim.zig").heroRig(kind);
         const h = a.r.heads[i * 2 + 1];
         const all: [*]const sk.Vertex = @ptrCast(@alignCast(a.r.geo.ptr));
         const ix: [*]const u32 = @ptrCast(@alignCast(a.r.geo.ptr + a.r.index_off));
-        // Indices are absolute in the shared buffer; hero vertices are one contiguous run.
         const idx = try a.gpa.alloc(u32, h.index_count);
         defer a.gpa.free(idx);
         for (idx, ix[h.first_index..][0..h.index_count]) |*d, v| d.* = v - h.first_vertex;
         return metrics.run(a.gpa, all[h.first_vertex..][0..h.vertex_count], idx, i);
     }
-    if (eq(u8, t, "train")) return train(a, topic);
+    if (eq(u8, t, "train")) return train(a, topic, kind);
     if (eq(u8, t, "smoke")) return smoke(a, topic);
     if (eq(u8, t, "tower")) return tower(a, topic);
     if (eq(u8, t, "bench")) return bench(a);
@@ -175,14 +172,11 @@ pub fn warm(a: *App, secs: f32) !void {
     var t: f32 = 0;
     while (t < secs) : (t += step) try a.frame(step, false);
 }
-/// A live bot match around the player.
 pub fn match(a: *App, kind: Kind, secs: f32, at: ?Vec2) !void { return matchFog(a, kind, secs, at, true); }
 
-/// A live bot match with explicit fog-of-war toggle (e.g. `fog = false` for terrain/road inspection).
 pub fn matchFog(a: *App, kind: Kind, secs: f32, at: ?Vec2, fog: bool) !void {
     a.selecting = false;
     try a.newGame(.{ .seed = 7, .player = kind, .autoplay = true, .fog = fog });
-    // Stop at the time limit or when the match ends: a finished game no longer advances its clock.
     while (a.g.time < secs and a.g.winner == null) {
         a.g.tick();
         a.g.events.clearRetainingCapacity();
@@ -206,7 +200,6 @@ fn hero(a: *App, topic: []const u8, kind: Kind) !void {
     a.stage = .{ .kind = kind, .spin = -1.1, .fy = 1.5, .fd = 3.4, .pose = .{ .time = 1, .crack = 0.8 } };
     try s.add("cracked");
     try silhouettes(a, &s, kind);
-    // In-game scale and lighting, which is what players actually see.
     a.stage = null;
     a.hide_ui = true;
     try sandbox(a, kind);
@@ -216,7 +209,6 @@ fn hero(a: *App, topic: []const u8, kind: Kind) !void {
     try s.finish(topic);
 }
 
-/// Four 64px silhouettes (stance, run, hit, side), enlarged: if you cannot name the hero here, the model fails.
 fn silhouettes(a: *App, s: *Sheet, kind: Kind) !void {
     const gpa = a.gpa;
     const px = try gpa.alloc(u8, @as(usize, a.r.extent.width) * a.r.extent.height * 4);
@@ -233,7 +225,7 @@ fn silhouettes(a: *App, s: *Sheet, kind: Kind) !void {
         var st: view.Stage = .{ .kind = kind, .spin = ([_]f32{ -1.0, -0.4, -0.9, 0.1 })[i], .fd = 6.8, .fy = 1.5, .lod = 1 };
         if (i == 1) st.pose = .{ .run = 1, .phase = 1.0, .time = 1 };
         if (i == 2) st.rig = @import("anim.zig").clips(kind).casts[3].sample(0.50);
-        st.pose.flash = 6; // light everything: only the outline matters
+        st.pose.flash = 6;
         for (0..2) |k| {
             st.hidden = k == 0;
             a.stage = st;
@@ -252,7 +244,6 @@ fn silhouettes(a: *App, s: *Sheet, kind: Kind) !void {
     try s.tiles.append(gpa, out);
 }
 
-/// Every action as played in the sim, close up, no dummies: 10 frames per row (run, A, A2, Q, W, E, R, return).
 fn animSheet(a: *App, topic: []const u8, kind: Kind) !void {
     var s: Sheet = .{ .app = a, .cols = 10, .tw = 220, .th = 220 };
     a.hide_ui = true;
@@ -295,7 +286,6 @@ fn animSheet(a: *App, topic: []const u8, kind: Kind) !void {
     try s.finish(topic);
 }
 
-/// One stride cycle from the side at jog and stroll speed: rhythm, reach, weight.
 fn walkSheet(a: *App, topic: []const u8, kind: Kind) !void {
     var s: Sheet = .{ .app = a, .cols = 8, .tw = 260, .th = 300 };
     a.hide_ui = true;
@@ -319,26 +309,27 @@ fn closeUp(a: *App) void {
     a.cam.at = a.g.w.get(a.g.player, .pos).?.p;
 }
 
-/// One ability in 15 frames at a readable distance, with effects and real targets. The sheet to iterate on.
-fn castSheet(a: *App, topic: []const u8, kind: Kind, key: u8) !void {
+fn castSheet(a: *App, topic: []const u8, kind: Kind, key_str: []const u8) !void {
+    const key = key_str[0];
+    const stage: u8 = if (key_str.len > 1 and key_str[1] >= '1' and key_str[1] <= '3') key_str[1] - '1' else 0;
     var s: Sheet = .{ .app = a, .cols = 5, .tw = 440, .th = 300 };
     a.hide_ui = true;
     try sandbox(a, kind);
     const g = a.g;
-    const slot: u8 = switch (key) {
-        'Q' => 0,
-        'W' => 1,
-        'E' => 2,
-        'R' => 3,
-        else => 255,
-    };
+    const slot: u8 = switch (key) { 'Q' => 0, 'W' => 1, 'E' => 2, 'R' => 3, else => 255 };
     a.cam.zoom = if (slot == 3) 14 else 10.5;
     a.cam.pitch = 0.80;
     a.cam.up0 = 0.6;
     a.cam.at = if (slot == 2) u(open_x + 2.6, open_y) else u(open_x + 1.6, open_y);
     primeKit(g, kind);
+    if (slot == 0 and stage > 0 and kind == .riven) {
+        const h = g.w.get(g.player, .hero).?;
+        h.kit.riven.q_stage = stage;
+        h.kit.riven.q_win = 4.0;
+    }
     try warm(a, 0.25);
-    if (slot < 4 and kind == .ash) @import("look_ash.zig").cast(a, slot, u(open_x + 5, open_y)) else if (slot < 4) g.command(g.player, .{ .cast = .{ .slot = slot, .at = u(open_x + 5, open_y) } }) else {
+    const cast_at = if (slot == 2 and kind == .irelia) u(open_x + 4.2, open_y + 2.8) else u(open_x + 5, open_y);
+    if (slot < 4 and kind == .ash) @import("look_ash.zig").cast(a, slot, cast_at) else if (slot < 4) g.command(g.player, .{ .cast = .{ .slot = slot, .at = cast_at } }) else {
         g.teleport(g.heroes[1][0], u(open_x + 2, open_y));
         g.command(g.player, .{ .attack = g.heroes[1][0] });
     }
@@ -348,14 +339,14 @@ fn castSheet(a: *App, topic: []const u8, kind: Kind, key: u8) !void {
         .{ 0.04, 0.10, 0.17, 0.23, 0.28, 0.33, 0.38, 0.43, 0.49, 0.56, 0.64, 0.75, 0.9, 1.15, 1.6 };
     var t: f32 = 0;
     for (times) |want| {
+        if (slot == 2 and kind == .irelia and t >= 0.24 and g.w.get(g.player, .hero).?.kit.irelia.e1_t > 0) g.command(g.player, .{ .cast = .{ .slot = 2, .at = u(open_x + 4.2, open_y - 0.8) } });
         while (t < want) : (t += step) try a.frame(step, false);
-        try s.add(&.{key});
+        try s.add(key_str);
         t += step;
     }
     try s.finish(topic);
 }
 
-/// Every kind of blow on the body that takes it: basic, crit, heavy ability, magic, true, then a minion and a blow from behind.
 fn hitSheet(a: *App, topic: []const u8, kind: Kind) !void {
     var s: Sheet = .{ .app = a, .cols = 6, .tw = 360, .th = 270 };
     a.hide_ui = true;
@@ -372,7 +363,7 @@ fn hitSheet(a: *App, topic: []const u8, kind: Kind) !void {
         try sandbox(a, kind);
         const g = a.g;
         var tq = g.w.query(&.{ .tower, .attack });
-        while (tq.next()) |tw| tw.get(.attack).cd = 1e9; // nobody else joins in
+        while (tq.next()) |tw| tw.get(.attack).cd = 1e9;
         for (g.heroes[1]) |e| g.teleport(e, u(110, 60));
         const mid = u(open_x + 2, open_y);
         var dst = g.heroes[1][0];
@@ -392,7 +383,7 @@ fn hitSheet(a: *App, topic: []const u8, kind: Kind) !void {
         a.cam.pitch = 0.80;
         a.cam.up0 = 0.8;
         a.cam.at = mid;
-        try warm(a, 1.4); // the teleport marks have to fade first
+        try warm(a, 1.4);
         a.fx.reset();
         try warm(a, 0.6);
         g.w.get(dst, .pos).?.* = .{ .p = mid, .prev = mid, .face = pi };
@@ -408,7 +399,6 @@ fn hitSheet(a: *App, topic: []const u8, kind: Kind) !void {
     try s.finish(topic);
 }
 
-/// Empty lane, no bots, no waves: the player at max level facing three training dummies.
 pub fn sandbox(a: *App, kind: Kind) !void {
     a.selecting = false;
     try a.newGame(.{ .seed = 7, .player = kind, .sandbox = true });
@@ -440,7 +430,6 @@ fn fx(a: *App, topic: []const u8, kind: Kind) !void {
         try sandbox(a, kind);
         const g = a.g;
         try warm(a, 0.2);
-        // Row 0 is the basic attack.
         if (row == 0) g.command(g.player, .{ .attack = g.heroes[1][0] }) else {
             primeKit(g, kind);
             g.command(g.player, .{ .cast = .{ .slot = @intCast(row - 1), .at = u(open_x + 4.5, open_y) } });
@@ -457,10 +446,9 @@ fn fx(a: *App, topic: []const u8, kind: Kind) !void {
 
 fn primeKit(g: *game.Game, kind: Kind) void {
     const k = &g.w.get(g.player, .hero).?.kit;
-    switch (@intFromEnum(kind)) { 0 => k.cracks = game.kits.crackCap(g.w.get(g.player, .health).?.max) * 0.8, 1 => k.ash.stacks = 90, 2 => k.pyre.passive_cd = 0, 3 => k.shard.passive_stacks = 3, 4 => k.glint.vital_t = 4, 5 => k.plume.stacks = 4, 6 => k.cord.shield_cd = 0, 7 => k.grit.wrath_t = 5, 8 => k.soot.aura_t = 4, 9 => k.storm.passive_icd = 0, 10 => k.brawl.grit = 500, else => k.dyn.stacks.count = 3 }
+    switch (@intFromEnum(kind)) { 0 => k.cracks = game.kits.crackCap(g.w.get(g.player, .health).?.max) * 0.8, 1 => k.ash.stacks = 90, 2 => k.aatrox.passive_cd = 0, 3 => k.riven.passive_stacks = 3, 4 => k.fiora.vital_t = 4, 5 => k.irelia.stacks = 4, 6 => k.camille.shield_cd = 0, 7 => k.darius.wrath_t = 5, 8 => k.mordekaiser.aura_t = 4, 9 => k.volibear.passive_icd = 0, 10 => k.sett.grit = 500, else => k.dyn.stacks.count = 3 }
 }
 
-/// The ground alone: lanes, embankments, the ford, the court.
 fn roadSheet(a: *App, topic: []const u8) !void {
     var s: Sheet = .{ .app = a, .cols = 3, .tw = 800, .th = 450 };
     a.hide_ui = true;
@@ -484,7 +472,6 @@ fn mapSheet(a: *App, topic: []const u8) !void {
     a.cam.locked = false;
     const V = struct { n: []const u8, x: f32, y: f32, z: f32 };
     a.cam.pitch = 1.45;
-    // Metres. The first tile is the whole map from above.
     for ([_]V{ .{ .n = "overview", .x = 70, .y = 68, .z = 205 }, .{ .n = "blue zone", .x = 34, .y = 70, .z = 26 }, .{ .n = "red zone", .x = 72, .y = 34, .z = 26 }, .{ .n = "base", .x = 24, .y = 24, .z = 30 }, .{ .n = "river", .x = 56, .y = 84, .z = 24 }, .{ .n = "corner", .x = 17, .y = 122, .z = 26 } }) |v| {
         if (v.z < 100) a.cam.pitch = 0.98;
         a.cam.at = .{ .x = v.x * 100, .y = v.y * 100 };
@@ -492,7 +479,6 @@ fn mapSheet(a: *App, topic: []const u8) !void {
         a.cam.zoom = v.z;
         try s.add(v.n);
     }
-    // The far side must read exactly like the near one: own base bottom-left, own colour blue.
     try a.newGame(.{ .seed = 7, .player = .warden, .autoplay = true, .side = 1, .fog = false });
     for (0..30 * 60) |_| { a.g.tick(); a.g.events.clearRetainingCapacity(); }
     a.cam.at = .{ .x = 11600, .y = 11600 };
@@ -505,6 +491,21 @@ fn mapSheet(a: *App, topic: []const u8) !void {
     try warm(a, 0.2);
     try s.add("red side: mid");
     @import("view_state.zig").side = 0;
+    try s.finish(topic);
+}
+
+fn perimeterSheet(a: *App, topic: []const u8) !void {
+    var s: Sheet = .{ .app = a, .cols = 4, .tw = 640, .th = 360 };
+    a.hide_ui = true;
+    try matchFog(a, .warden, 45, null, false);
+    a.cam.locked = false;
+    a.cam.pitch = 0.98;
+    const V = struct { n: []const u8, x: f32, y: f32, z: f32 };
+    for ([_]V{ .{ .n = "south pipe", .x = 82, .y = 5, .z = 24 }, .{ .n = "west culvert", .x = 6, .y = 75, .z = 22 }, .{ .n = "west bastion", .x = 3, .y = 48, .z = 22 }, .{ .n = "blue west", .x = 12, .y = 28, .z = 22 }, .{ .n = "east breach", .x = 141, .y = 43, .z = 24 }, .{ .n = "red citadel", .x = 136, .y = 136, .z = 28 }, .{ .n = "se overpass", .x = 134, .y = 14, .z = 24 }, .{ .n = "north pipe", .x = 66, .y = 141, .z = 24 } }) |v| {
+        a.cam.at = .{ .x = v.x * 100, .y = v.y * 100 };
+        a.cam.zoom = v.z;
+        try s.add(v.n);
+    }
     try s.finish(topic);
 }
 
@@ -527,7 +528,7 @@ fn props(a: *App, topic: []const u8) !void {
     a.cam.at = u(30, 30);
     a.cam.zoom = 9;
     try a.frame(step, false);
-    a.acc = -10; // hold still
+    a.acc = -10;
     for (0..30) |_| try a.frame(step, false);
     try s.add("minions");
     a.cam.at = u(45, 51);
@@ -536,7 +537,6 @@ fn props(a: *App, topic: []const u8) !void {
     try s.finish(topic);
 }
 
-/// Glows breathe: one camp stone, moon caps and a lantern across one breath (about 4.7 s), four frames.
 fn glowSheet(a: *App, topic: []const u8) !void {
     var s: Sheet = .{ .app = a, .cols = 4, .tw = 480, .th = 360 };
     a.hide_ui = true;
@@ -574,12 +574,11 @@ fn uiSheet(a: *App, topic: []const u8) !void {
     try s.finish(topic);
 }
 
-/// Training ground driven like a player: idle, Q on the dummies, kill one, reset.
-fn train(a: *App, topic: []const u8) !void {
+fn train(a: *App, topic: []const u8, kind: Kind) !void {
     var s: Sheet = .{ .app = a, .cols = 2, .tw = 800, .th = 450 };
     try warm(a, 0.3);
     try s.add("select");
-    try a.startTraining(.warden);
+    try a.startTraining(kind);
     const g = a.g;
     const foe = g.heroes[1][0];
     try warm(a, 1);
@@ -598,7 +597,7 @@ fn train(a: *App, topic: []const u8) !void {
     a.training.?.fight = true;
     g.teleport(g.player, foe_p.add(.{ .x = -120, .y = -60 }));
     try warm(a, 3);
-    std.debug.print("cracks from dummies {d:.0}\n", .{g.w.get(g.player, .hero).?.kit.cracks});
+    if (kind == .mordekaiser) std.debug.print("morde pool {d:.0}\n", .{g.w.get(g.player, .hero).?.kit.mordekaiser.pool}) else std.debug.print("cracks from dummies {d:.0}\n", .{g.w.get(g.player, .hero).?.kit.cracks});
     try s.add("fight");
     try s.finish(topic);
 }

@@ -1,4 +1,3 @@
-//! Data-driven .zon VFX asset schema, std.zon parser, 16-slot LRU cache, hot-reloader & validator.
 const std = @import("std");
 const game = @import("sim/game.zig");
 const style = @import("style.zig");
@@ -183,7 +182,6 @@ pub const BeatDef = struct {
     distort: bool = false,
     ramp: ?RampKind = null,
     shake: f32 = 0,
-    // shell extras
     shell_kind: vfx_mesh.Kind = .dome,
     half: f32 = 1.2,
     tilt: f32 = 0,
@@ -194,7 +192,6 @@ pub const BeatDef = struct {
     s0: f32 = 0.7,
     s1: ?f32 = null,
     ink: bool = false,
-    // stamp / sprite / emit extras
     rot_rel: f32 = 0,
     add: f32 = 1,
     over: bool = true,
@@ -213,14 +210,12 @@ pub const BeatDef = struct {
     radial: bool = false,
     height: f32 = 0.09,
     dk: ?vfx.DK = null,
-    // afterimage extras
     after_count: u8 = 0,
     hold_dur: f32 = 0,
     return_dur: f32 = 0,
     wake_tex: []const u8 = "",
     hold_strip_a: f32 = 0.75,
     return_only_wake: bool = false,
-    // overrides & radial placement
     pal: ?PalColor = null,
     pal2: ?PalColor = null,
     ring_r: f32 = 0,
@@ -487,7 +482,6 @@ pub const OrbitItem = struct {
 };
 
 pub const LiveRule = struct {
-    // Gates
     when_buff: ?game.comp.BuffKind = null,
     on_shielded_allies: bool = false,
     dyn_u_idx: u8 = 255,
@@ -496,7 +490,6 @@ pub const LiveRule = struct {
     when_dyn_f_pos: u8 = 255,
     when_dyn_f_zero: u8 = 255,
     when_channel: bool = false,
-    // Placement & texture
     pt: Pt = .chest,
     fwd: f32 = 0,
     up: f32 = 0,
@@ -542,7 +535,6 @@ pub const LiveRule = struct {
     rail_w: f32 = 0.0,
     reticle_ring: bool = true,
     body_glow: f32 = 0,
-    // Enemy marks, stacks & scent trails
     on_marked_enemies: bool = false,
     on_buffed_allies: bool = false,
     mark_val: f32 = 0,
@@ -625,6 +617,7 @@ pub const LiveRule = struct {
     body_rim_k: f32 = 0,
     pet_glow: f32 = 0.35,
     pet_tint_override: bool = false,
+    flicker: f32 = 0,
 };
 
 pub const SummonVfx = struct {
@@ -672,7 +665,17 @@ pub const SummonVfx = struct {
     cone_pal: ?PalColor = null,
 };
 
+pub const SkillShape = enum { circle, cone, rect, line, single, self, spin };
+
+pub const VariantShape = struct {
+    variant: u8,
+    shape: SkillShape,
+};
+
 pub const SkillVfx = struct {
+    shape: ?SkillShape = null,
+    alt_shape: ?SkillShape = null,
+    variant_shapes: []const VariantShape = &.{},
     cast: []const BeatDef = &.{},
     release: []const BeatDef = &.{},
     area: []const BeatDef = &.{},
@@ -837,7 +840,6 @@ pub const Manager = struct {
         s.dirty = true;
     }
 
-    /// Checks active resident `.zon` files every 0.25s and hot-reloads modified ones cleanly.
     pub fn pollHotReload(m: *Manager, dt: f32) void {
         m.reload_acc += dt;
         if (m.reload_acc < 0.25) return;
@@ -850,7 +852,6 @@ pub const Manager = struct {
             const st = std.Io.Dir.cwd().statFile(m.io, path, .{}) catch continue;
             const mt = st.mtime.toNanoseconds();
             if (mt != s.mtime) {
-                // Keep old valid slot alive if parse fails; just update mtime so we don't spam error parses.
                 m.loadIntoSlot(s, s.kind, path, mt) catch {
                     s.mtime = mt;
                 };
@@ -1055,6 +1056,104 @@ pub fn validateHeroVfx(def: *const HeroVfx, path: []const u8, err_buf: *[192]u8,
     return h;
 }
 
+pub fn inferSkillShape(ab: data.Ability) ?SkillShape {
+    return switch (ab.kind) {
+        .nova, .zone => .circle,
+        .cone => .cone,
+        .bolt => .line,
+        .self_buff => .self,
+        .dash => if (ab.radius > 0) .circle else .line,
+        .special => null,
+    };
+}
+
+fn checkBeatGeometry(
+    shape: SkillShape,
+    ab: data.Ability,
+    b: BeatDef,
+    slot: usize,
+    path: []const u8,
+    err_buf: *[192]u8,
+    err_len: *usize,
+) !void {
+    const is_shock_or_ripple = (b.what == .shock or b.what == .ripple) or
+        (b.what == .stamp and b.tex.len == 0 and (b.dk == .shock or b.dk == .ripple));
+    if (is_shock_or_ripple) {
+        switch (shape) {
+            .line, .rect, .cone, .single => {
+                const msg = std.fmt.bufPrint(err_buf, "{s}: skills[{d}] ({t}) 禁止使用 .{t}", .{ path, slot, shape, b.what }) catch err_buf[0..0];
+                err_len.* = msg.len;
+                return error.ShapeShockForbidden;
+            },
+            .circle, .self, .spin => {},
+        }
+    }
+    const is_arc_or_sweep = (b.what == .arc or b.what == .sweep) or
+        (b.what == .stamp and b.tex.len == 0 and b.dk == .arc);
+    if (is_arc_or_sweep) {
+        switch (shape) {
+            .circle, .line, .rect, .single, .self => {
+                const msg = std.fmt.bufPrint(err_buf, "{s}: skills[{d}] ({t}) 禁止使用 .{t}", .{ path, slot, shape, b.what }) catch err_buf[0..0];
+                err_len.* = msg.len;
+                return error.ShapeArcForbidden;
+            },
+            .cone, .spin => {},
+        }
+    }
+    if (shape == .cone and ab.kind == .cone) {
+        if (b.what == .arc or (b.what == .stamp and b.tex.len == 0 and b.dk == .arc)) {
+            if (b.half > ab.radius + 0.15) {
+                const msg = std.fmt.bufPrint(err_buf, "{s}: skills[{d}] cone .arc half={d:.2} 超出判定 {d:.2}", .{ path, slot, b.half, ab.radius }) catch err_buf[0..0];
+                err_len.* = msg.len;
+                return error.ConeArcTooWide;
+            }
+        }
+    }
+}
+
+fn findVariantShape(variant_shapes: []const VariantShape, variant: u8) ?SkillShape {
+    for (variant_shapes) |vs| if (vs.variant == variant) return vs.shape;
+    return null;
+}
+
+pub fn validateSkillGeometry(def: *const HeroVfx, kind: data.HeroKind, path: []const u8, err_buf: *[192]u8, err_len: *usize) !void {
+    const hd = data.hero(kind);
+    for (def.skills, 0..) |sk, slot| {
+        const ab = hd.abilities[slot];
+        const has_beats = sk.cast.len > 0 or sk.release.len > 0 or sk.area.len > 0 or sk.on_hit.len > 0;
+        const base_shape: SkillShape = sk.shape orelse inferSkillShape(ab) orelse {
+            if (has_beats) {
+                const msg = std.fmt.bufPrint(err_buf, "{s}: skills[{d}] (.special) 缺少 .shape 标注", .{ path, slot }) catch err_buf[0..0];
+                err_len.* = msg.len;
+                return error.MissingSkillShape;
+            }
+            continue;
+        };
+        const alt_ab: ?data.Ability = if (hd.alt_abilities) |alts| alts[slot] else null;
+        const alt_default: ?SkillShape = if (alt_ab) |aa| inferSkillShape(aa) else null;
+        for ([_][]const BeatDef{ sk.cast, sk.release, sk.area, sk.on_hit }) |beats| {
+            for (beats) |b| {
+                if (b.when_variant) |v| {
+                    const v_shape: SkillShape = findVariantShape(sk.variant_shapes, v) orelse
+                        if (v == 1) (sk.alt_shape orelse alt_default orelse base_shape) else base_shape;
+                    const v_ab = if (v == 1 and alt_ab != null) alt_ab.? else ab;
+                    try checkBeatGeometry(v_shape, v_ab, b, slot, path, err_buf, err_len);
+                } else {
+                    try checkBeatGeometry(base_shape, ab, b, slot, path, err_buf, err_len);
+                    if (sk.alt_shape) |as| {
+                        try checkBeatGeometry(as, alt_ab orelse ab, b, slot, path, err_buf, err_len);
+                    } else if (alt_default) |ad| {
+                        try checkBeatGeometry(ad, alt_ab.?, b, slot, path, err_buf, err_len);
+                    }
+                    for (sk.variant_shapes) |vs| {
+                        try checkBeatGeometry(vs.shape, ab, b, slot, path, err_buf, err_len);
+                    }
+                }
+            }
+        }
+    }
+}
+
 test "vfx_zon: parses, validates, and hashes unique .zon recipe" {
     const sample: [:0]const u8 =
         \\.{
@@ -1093,4 +1192,41 @@ test "vfx_zon: parses, validates, and hashes unique .zon recipe" {
     try std.testing.expect(def.skills[0].cast[0].ramp == null);
     try std.testing.expectEqual(@as(?f32, 0.6), def.skills[0].cast[1].s1);
     try std.testing.expectEqual(@as(?RampKind, .strike), def.skills[0].cast[1].ramp);
+}
+
+test "vfx_zon: validateSkillGeometry rejects shape mismatches" {
+    var eb: [192]u8 = undefined;
+    var el: usize = 0;
+    const dummy_tex = [_]rt.TexDef{.{ .name = "t", .layers = &.{.{ .prim = .{ .glow = .{} } }} }};
+    var def: HeroVfx = .{
+        .textures = &dummy_tex,
+        .skills = .{
+            .{ .area = &.{.{ .what = .shock }} },
+            .{ .shape = .self, .area = &.{.{ .what = .arc }} },
+            .{ .area = &.{.{ .what = .arc }} },
+            .{ .shape = .circle, .area = &.{.{ .what = .shock }} },
+        },
+    };
+    try std.testing.expectError(error.ShapeShockForbidden, validateSkillGeometry(&def, .warden, "warden.zon", &eb, &el));
+    def.skills[0].area = &.{.{ .what = .arc, .half = 1.2 }};
+    try std.testing.expectError(error.ConeArcTooWide, validateSkillGeometry(&def, .warden, "warden.zon", &eb, &el));
+    def.skills[0].area = &.{.{ .what = .arc, .half = 0.65 }};
+    try std.testing.expectError(error.ShapeArcForbidden, validateSkillGeometry(&def, .warden, "warden.zon", &eb, &el));
+    def.skills[1].area = &.{.{ .what = .halo }};
+    try std.testing.expectError(error.ShapeArcForbidden, validateSkillGeometry(&def, .warden, "warden.zon", &eb, &el));
+    def.skills[2].area = &.{.{ .what = .shock }};
+    try validateSkillGeometry(&def, .warden, "warden.zon", &eb, &el);
+    def.skills[3] = .{
+        .shape = .line,
+        .alt_shape = .cone,
+        .variant_shapes = &.{.{ .variant = 2, .shape = .circle }},
+        .area = &.{
+            .{ .when_variant = 0, .what = .flash },
+            .{ .when_variant = 1, .what = .arc, .half = 0.6 },
+            .{ .when_variant = 2, .what = .shock },
+        },
+    };
+    try validateSkillGeometry(&def, .warden, "warden.zon", &eb, &el);
+    def.skills[3].area = &.{.{ .when_variant = 0, .what = .shock }};
+    try std.testing.expectError(error.ShapeShockForbidden, validateSkillGeometry(&def, .warden, "warden.zon", &eb, &el));
 }

@@ -1,5 +1,3 @@
-//! Vulkan 1.3 renderer: dynamic rendering, synchronization2, 4x MSAA, one shadow map,
-//! one skinned-mesh pipeline for every asset, ground decals, particles and an SDF/glyph UI batch.
 const std = @import("std");
 const c = @import("c");
 const math = @import("math");
@@ -22,6 +20,8 @@ const barrier = sync.barrier;
 const undef = sync.undef;
 const toDst = sync.toDst;
 const VfxTex = @import("vfxtex_gpu.zig").Gpu;
+const ArchTex = @import("archtex_gpu.zig").Gpu;
+const LunarTex = @import("lunartex_gpu.zig").Gpu;
 const toRead = sync.toRead;
 const copyToImage = sync.copyToImage;
 const setViewport = sync.setViewport;
@@ -36,8 +36,7 @@ const Mat4 = math.Mat4;
 const frames = 2;
 const max_decals = vfx_pass.max_decals;
 const all_sight: scene.Fog = @splat(255);
-/// Mirrored in ground.vert and decal.vert.
-pub const tile_row = 14;
+pub const tile_row = 22;
 pub const water_tile = tile_row * tile_row;
 const tile_verts = 28 * 28 * 6;
 const max_ui = ui_pass.max_ui;
@@ -80,7 +79,7 @@ const Frame = struct {
     ribbons: Buffer,
     skinned: Buffer,
     bones: Buffer,
-    fog: Image, // fog of war grid, per frame so a frame still in flight never reads a rewrite
+    fog: Image,
     fog_staging: Buffer,
     set: c.VkDescriptorSet,
 };
@@ -94,6 +93,7 @@ pub const Renderer = struct {
     surface: c.VkSurfaceKHR,
     phys: c.VkPhysicalDevice,
     mem_props: c.VkPhysicalDeviceMemoryProperties,
+    max_aniso: f32 = 1.0,
     family: u32,
     dev: c.VkDevice,
     queue: c.VkQueue,
@@ -111,7 +111,6 @@ pub const Renderer = struct {
     bloom: [bloom_levels]Image = undefined,
     post_layout: c.VkDescriptorSetLayout,
     post_pool: c.VkDescriptorPool,
-    /// [0] hdr, [1..levels] bloom[i-1], last: hdr + bloom[0] for the composite
     post_sets: [bloom_levels + 2]c.VkDescriptorSet,
     depth: Image = undefined,
 
@@ -119,6 +118,8 @@ pub const Renderer = struct {
     ground: Image,
     font: Image,
     vfxtex: VfxTex,
+    archtex: ArchTex,
+    lunartex: LunarTex,
     font_staging: Buffer,
     sampler: c.VkSampler,
     shadow_sampler: c.VkSampler,
@@ -137,9 +138,7 @@ pub const Renderer = struct {
     needs_resize: bool = false,
     fifo: bool = false,
     frame_ready: bool = false,
-    /// When set, the next draw copies the BGRA frame here (extent.width * height * 4 bytes).
     capture: ?[]u8 = null,
-    /// When non-empty, uploads dirty dynamic 16-layer VFX texture slots safely before drawing.
     pending_vfx: []const PendingVfx = &.{},
     io: std.Io,
 
@@ -178,7 +177,6 @@ pub const Renderer = struct {
     pub fn createView(r: *Renderer, img: c.VkImage, format: c.VkFormat, aspect: u32) !c.VkImageView { return vk.createView(r.dev, img, format, aspect); }
     pub fn destroyImage(r: *Renderer, im: Image) void { vk.destroyImage(r.dev, im); }
 
-    /// `blob` holds two LODs per named asset, `land` one mesh per wall chunk; they share one buffer.
     pub fn setMeshes(r: *Renderer, blob: []const u8, land: []const u8) !void {
         const H = sk.Header;
         const hs = assets.named * 2 * @sizeOf(H);
@@ -214,7 +212,6 @@ pub const Renderer = struct {
     }
 
     fn initResources(r: *Renderer, ground_px: []const u8, gw: u32, gh: u32) !void {
-        // Nothing to draw until `setMeshes`.
         r.heads = @splat(std.mem.zeroes(sk.Header));
         r.index_off = 0;
         r.geo = try r.createBuffer(64, c.VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | c.VK_BUFFER_USAGE_INDEX_BUFFER_BIT);
@@ -238,7 +235,9 @@ pub const Renderer = struct {
         try check(c.vkCreateSampler(r.dev, &si, null, &r.shadow_sampler));
 
         r.vfxtex = try VfxTex.init(r.gpa, r.dev, r.mem_props);
-        var binds: [7]c.VkDescriptorSetLayoutBinding = undefined;
+        r.archtex = try ArchTex.init(r.gpa, r.dev, r.mem_props, r.max_aniso);
+        r.lunartex = try LunarTex.init(r.gpa, r.dev, r.mem_props, r.max_aniso);
+        var binds: [9]c.VkDescriptorSetLayoutBinding = undefined;
         for (&binds, 0..) |*b, i| b.* = .{
             .binding = @intCast(i),
             .descriptorType = if (i == 0) c.VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER else if (i == 4) c.VK_DESCRIPTOR_TYPE_STORAGE_BUFFER else c.VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
@@ -265,7 +264,7 @@ pub const Renderer = struct {
 
         const sizes = [_]c.VkDescriptorPoolSize{
             .{ .type = c.VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, .descriptorCount = frames },
-            .{ .type = c.VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = frames * 5 },
+            .{ .type = c.VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = frames * 7 },
             .{ .type = c.VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, .descriptorCount = frames },
         };
         const dpi: c.VkDescriptorPoolCreateInfo = .{ .sType = c.VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, .maxSets = frames, .poolSizeCount = sizes.len, .pPoolSizes = &sizes };
@@ -299,8 +298,10 @@ pub const Renderer = struct {
                 .{ .sampler = r.sampler, .imageView = r.font.view, .imageLayout = ro },
                 .{ .sampler = r.sampler, .imageView = f.fog.view, .imageLayout = ro },
                 r.vfxtex.info(),
+                r.archtex.info(),
+                r.lunartex.info(),
             };
-            var ws: [7]c.VkWriteDescriptorSet = undefined;
+            var ws: [9]c.VkWriteDescriptorSet = undefined;
             for (&ws, 0..) |*w, i| w.* = .{
                 .sType = c.VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
                 .dstSet = f.set,
@@ -308,12 +309,11 @@ pub const Renderer = struct {
                 .descriptorCount = 1,
                 .descriptorType = binds[i].descriptorType,
                 .pBufferInfo = if (i == 0) &bi else if (i == 4) &bb else null,
-                .pImageInfo = if (i > 0 and i < 4) &ii[i - 1] else if (i == 5) &ii[3] else if (i == 6) &ii[4] else null,
+                .pImageInfo = if (i > 0 and i < 4) &ii[i - 1] else if (i == 5) &ii[3] else if (i == 6) &ii[4] else if (i == 7) &ii[5] else if (i == 8) &ii[6] else null,
             };
-            c.vkUpdateDescriptorSets(r.dev, 7, &ws, 0, null);
+            c.vkUpdateDescriptorSets(r.dev, 9, &ws, 0, null);
         }
 
-        // One-shot upload of the ground mask; clear the font atlas.
         const staging = try r.createBuffer(ground_px.len, c.VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
         defer r.destroyBuffer(staging);
         @memcpy(staging.ptr[0..ground_px.len], ground_px);
@@ -326,7 +326,9 @@ pub const Renderer = struct {
         copyToImage(cmd, r.font_staging.buf, r.font.img, atlas_size, 0, atlas_size);
         toRead(cmd, r.font.img);
         r.vfxtex.record(cmd);
-        for (&r.frame) |*f| { // start with no fog: every cell in sight
+        r.archtex.record(cmd);
+        r.lunartex.record(cmd);
+        for (&r.frame) |*f| {
             @memset(f.fog_staging.ptr[0 .. scene.fog_side * scene.fog_side], 255);
             toDst(cmd, f.fog.img, c.VK_IMAGE_LAYOUT_UNDEFINED); copyToImage(cmd, f.fog_staging.buf, f.fog.img, scene.fog_side, 0, scene.fog_side); toRead(cmd, f.fog.img);
         }
@@ -336,6 +338,8 @@ pub const Renderer = struct {
         try check(c.vkQueueSubmit2(r.queue, 1, &sub, null));
         try check(c.vkQueueWaitIdle(r.queue));
         r.vfxtex.dropStaging(r.dev);
+        r.archtex.dropStaging(r.dev);
+        r.lunartex.dropStaging(r.dev);
     }
 
     pub fn createSemaphore(r: *Renderer) !c.VkSemaphore {
@@ -345,14 +349,11 @@ pub const Renderer = struct {
         return s;
     }
 
-    // -------------------------------------------------------------- frame
-
     fn begin(cmd: c.VkCommandBuffer) !void {
         const bi: c.VkCommandBufferBeginInfo = .{ .sType = c.VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, .flags = c.VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT };
         try check(c.vkBeginCommandBuffer(cmd, &bi));
     }
 
-    /// Wait at the start of a frame before polling input, preventing stale cursor coordinates and FIFO frame queuing.
     pub fn waitFrame(r: *Renderer) !void {
         if (r.paused or r.needs_resize) return;
         try check(c.vkWaitForFences(r.dev, 1, &r.frame[r.cur].fence, 1, std.math.maxInt(u64)));
@@ -382,7 +383,6 @@ pub const Renderer = struct {
         try check(c.vkResetFences(r.dev, 1, &f.fence));
         try check(c.vkResetCommandPool(r.dev, f.pool, 0));
 
-        // Upload this frame's data.
         @memcpy(f.uniform.ptr[0..@sizeOf(FrameUniform)], std.mem.asBytes(&s.uniform));
         const nd = @min(s.decals.items.len, max_decals);
         const db = std.mem.sliceAsBytes(s.decals.items[0..nd]);
@@ -403,7 +403,6 @@ pub const Renderer = struct {
         const nu = @min(s.ui.items.len, max_ui);
         const ub = std.mem.sliceAsBytes(s.ui.items[0..nu]);
         @memcpy(f.ui.ptr[0..ub.len], ub);
-        // No fog unless the scene brings a grid: an all-sight grid leaves the picture as it is.
         const fog: *const scene.Fog = s.fog orelse &all_sight;
         @memcpy(f.fog_staging.ptr[0..fog.len], fog);
 
@@ -417,7 +416,6 @@ pub const Renderer = struct {
         if (atlas.dirty_lo.* < atlas.dirty_hi.*) {
             const lo = atlas.dirty_lo.*;
             const hi = atlas.dirty_hi.*;
-            // Glyphs are append-only, so rewriting rows an earlier frame may still be reading is harmless.
             @memcpy(r.font_staging.ptr[lo * atlas_size .. hi * atlas_size], atlas.pixels[lo * atlas_size .. hi * atlas_size]);
             toDst(cmd, r.font.img, c.VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
             copyToImage(cmd, r.font_staging.buf, r.font.img, atlas_size, lo, hi);
@@ -428,7 +426,6 @@ pub const Renderer = struct {
         toDst(cmd, f.fog.img, c.VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL); copyToImage(cmd, f.fog_staging.buf, f.fog.img, scene.fog_side, 0, scene.fog_side); toRead(cmd, f.fog.img);
         c.vkCmdBindDescriptorSets(cmd, c.VK_PIPELINE_BIND_POINT_GRAPHICS, r.layout, 0, 1, &f.set, 0, null);
 
-        // Shadow pass.
         barrier(cmd, r.shadow.img, c.VK_IMAGE_ASPECT_DEPTH_BIT, .{ .stage = s_frag.stage, .access = 0, .layout = c.VK_IMAGE_LAYOUT_UNDEFINED }, s_depth);
         {
             const da: c.VkRenderingAttachmentInfo = .{
@@ -452,7 +449,6 @@ pub const Renderer = struct {
         }
         barrier(cmd, r.shadow.img, c.VK_IMAGE_ASPECT_DEPTH_BIT, s_depth, s_frag);
 
-        // Main pass (uses scene_extent for mobile fillrate scaling).
         const se = r.scene_extent;
         const use_msaa = r.profile.samples > 1;
         barrier(cmd, r.hdr.img, c.VK_IMAGE_ASPECT_COLOR_BIT, .{ .stage = s_frag.stage, .access = 0, .layout = c.VK_IMAGE_LAYOUT_UNDEFINED }, s_color);
@@ -495,11 +491,9 @@ pub const Renderer = struct {
             c.vkCmdEndRendering(cmd);
         }
 
-        // Bloom: progressive downsample, then additive tent upsample.
         const col = c.VK_IMAGE_ASPECT_COLOR_BIT;
         skin_pass.drawBloom(cmd, r.skin, r.layout, &r.post_sets, r.hdr, &r.bloom, r.profile.bloom_levels, se);
 
-        // Tonemap to the swapchain, then UI on top.
         barrier(cmd, r.images[idx], col, .{ .stage = s_color.stage, .access = 0, .layout = c.VK_IMAGE_LAYOUT_UNDEFINED }, s_blend);
         skin_pass.beginComposite(cmd, r.skin.composite, r.layout, r.post_sets[bloom_levels + 1], r.views[idx], r.extent);
         ui_pass.draw(cmd, r.p_ui, f.ui.buf, nu);
@@ -574,6 +568,8 @@ pub const Renderer = struct {
         c.vkDestroySampler(r.dev, r.shadow_sampler, null);
         for ([_]Image{ r.shadow, r.ground, r.font }) |im| r.destroyImage(im);
         r.vfxtex.deinit(r.dev);
+        r.archtex.deinit(r.dev);
+        r.lunartex.deinit(r.dev);
         r.destroyBuffer(r.geo);
         r.destroyBuffer(r.font_staging);
         c.vkDestroyDevice(r.dev, null);

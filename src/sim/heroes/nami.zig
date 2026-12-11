@@ -1,4 +1,3 @@
-//! Nami — The Tidecaller (潮灵)
 const std = @import("std");
 const c = @import("common.zig");
 const style = @import("../../style.zig");
@@ -53,7 +52,7 @@ pub const def: c.data.HeroDef = .{
         .as_pct = 0.0261,
     },
     .projectile_speed = 1500,
-    .visual_base = .plume,
+    .visual_base = .irelia,
     .skill_order = .{ 1, 2, 0 },
     .build = &.{ .dorans_ring, .ionian_boots, .rylais, .liandrys, .zhonyas, .rabadons },
     .abilities = .{
@@ -301,7 +300,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *c.comp.Hero, tu: *c
     if (flags.proc or tu.kind.structure()) return;
     if (!flags.basic and !flags.ability) return;
 
-    // R Tidal Wave distance-scaled 70% slow (2-4s) when knockup from R landed
     if (flags.ability) {
         if (g.w.get(dst, .buffs)) |b| {
             const has_our_knockup = for (b.list) |x| {
@@ -327,7 +325,6 @@ pub fn onDamageDealt(g: *Game, src: Entity, dst: Entity, h: *c.comp.Hero, tu: *c
         }
     }
 
-    // E Tidecaller's Blessing proc on Nami's own attacks or abilities
     consumeEBlessing(g, src, src, dst, c.data.hero(h.kind).color);
 }
 
@@ -478,7 +475,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
     const ap: f32 = if (g.w.get(e, .stats)) |st| st.ap else 0;
     stepWBounce(g, e, h);
 
-    // Decay Surging Tides MS linearly over 1.5s on all allies
     for (g.heroes[team]) |ally| {
         if (g.aliveUnit(ally) == null) continue;
         const b = g.w.get(ally, .buffs) orelse continue;
@@ -489,7 +485,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Check R Tidal Wave projectiles touching allies -> double Surging Tides
     var pq = g.w.query(&.{ .proj, .pos });
     while (pq.next()) |pr| {
         const proj = pr.get(.proj);
@@ -503,7 +498,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
         }
     }
 
-    // Process Q bubble landings & ally E blessing procs
     var has_active_e = false;
     for (&g.fields.list) |*f| {
         if (f.kind != .ground_zone or !f.owner.eql(e) or f.left <= 0) continue;
@@ -537,7 +531,6 @@ pub fn tick(g: *Game, e: Entity, h: *c.comp.Hero) void {
             }
             has_active_e = true;
             if (!f.target.eql(e)) {
-                // Track ally E blessing procs via enemy last_hit/last_src
                 const carrier = f.target;
                 var q = g.w.query(&.{ .unit, .health, .pos });
                 while (q.next()) |r| {
@@ -565,7 +558,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
 
     switch (ctx.spell.origin_slot) {
         0 => {
-            // Q: Aqua Prison — lobbed arcing orb + telegraph_ring landing after 0.726s
             const delta = ctx.cursor.sub(origin);
             const dist = @min(ctx.spell.def.range, delta.len());
             const dir = if (delta.len() > 1e-4) delta.norm() else Vec2.init(1, 0);
@@ -599,7 +591,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             g.fx(target_p, .{ .kind = .telegraph_ring, .dur = q_flight_time, .radius = q_radius, .team = team, .color = style.vfx_pal.aqua });
         },
         1 => {
-            // W: Ebb and Flow — sequential bouncing water streams alternating allies <-> enemies, -20% each bounce
             const base_heal = 55.0 + 25.0 * @as(f32, @floatFromInt(r_idx)) + 0.40 * ap;
             const base_dmg = ctx.dmg;
             const range = ctx.spell.def.range;
@@ -641,7 +632,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             }
         },
         2 => {
-            // E: Tidecaller's Blessing — 3 empowered attacks/abilities over 6s + Surging Tides + 3 orbiting spheres
             const ally = bestAllyNear(g, e, team, ctx.cursor, origin, ctx.spell.def.range, &.{});
             const tgt = if (!ally.isNone() and c.posOf(g, ally).dist(ctx.cursor) <= 220) ally else e;
             const slow_amt = 0.15 + 0.05 * @as(f32, @floatFromInt(r_idx)) + 0.05 * (ap / 100.0);
@@ -669,7 +659,6 @@ pub fn special(ctx: c.kit_api.CastCtx) void {
             g.emit(.{ .area = .{ .p = c.posOf(g, tgt), .dir = 0, .radius = 110, .a = ctx.spell.def, .src = e, .variant = 1 } });
         },
         3 => {
-            // R: Tidal Wave — huge piercing wave, knockup 0.5s, 70% slow (2-4s), double Surging Tides
             const dir = c.dirTo(origin, ctx.cursor);
             const wave_start = origin.sub(dir.mul(60.0));
             _ = c.projectile.spawnLinear(g, .{

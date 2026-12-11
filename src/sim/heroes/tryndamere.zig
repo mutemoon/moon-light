@@ -1,5 +1,3 @@
-//! Tryndamere (泰达米尔): Fury-based melee crit skirmisher with Battle Fury crit scaling,
-//! Bloodlust missing-HP AD & fury heal, Mocking Shout AD/MS debuff, Spinning Slash dash, and Undying Rage.
 const std = @import("std");
 const c = @import("common.zig");
 
@@ -50,7 +48,7 @@ pub const def: c.data.HeroDef = .{
         .as_pct = 0.034,
     },
     .projectile_speed = 0,
-    .visual_base = .grit,
+    .visual_base = .darius,
     .resource = .fury,
     .skill_order = .{ 0, 2, 1 },
     .build = &.{
@@ -459,7 +457,6 @@ test "tryndamere E dashes, deals damage, gains fury, and reduces CD on crit" {
     c.runSim(g, 0.15);
     try std.testing.expectApproxEqAbs(@as(f32, 0), c.dynConst(g.w.get(p, .hero).?).f[5], 0.01);
 
-    // Crit CD reduction check: Infinity Edge + 5 Crit Cloaks -> 100% crit.
     const h = g.w.get(p, .hero).?;
     h.gold = 20000;
     g.command(p, .{ .buy = .infinity_edge });

@@ -1,4 +1,3 @@
-//! Minion lane logic, tower targeting and hero bots.
 const std = @import("std");
 const math = @import("math");
 const data = @import("data.zig");
@@ -31,7 +30,6 @@ pub fn minionSystem(g: *Game) void {
 
         const keep = o.kind == .attack and g.aimable(o.target, u.team) and
             g.w.get(o.target, .pos).?.p.dist(p) < minion_sight + 300;
-        // Re-evaluate on a staggered schedule, or whenever the target is lost.
         const slot = (@as(u32, @intFromFloat(g.time * 30)) + r.e.index) % 10 == 0;
         if (!keep or (slot and isHero(g, o.target))) {
             const t = minionTarget(g, near.get(g), p, u.team, r.e);
@@ -57,7 +55,6 @@ fn isHero(g: *Game, e: Entity) bool {
     return g.w.has(e, .hero);
 }
 
-/// First waypoint that is ahead of `p` along the lane.
 pub fn nearestWaypoint(lane: usize, team: u8, p: Vec2) usize {
     const n = map.lanes[lane].len;
     var best: usize = 0;
@@ -72,8 +69,6 @@ pub fn nearestWaypoint(lane: usize, team: u8, p: Vec2) usize {
     return best;
 }
 
-/// Living lane-side units in the order `minionTarget` used to visit them. Nothing in `minionSystem` moves, spawns or kills,
-/// so one list serves the whole pass; built on first use.
 const Near = struct {
     const cap = comp.Unit.max_count + 8;
     const V = @Vector(8, f32);
@@ -84,7 +79,6 @@ const Near = struct {
     kind: [cap]data.UnitKind = undefined,
     len: usize = 0,
     built: bool = false,
-    /// only units that walk (towers skip buildings)
     movers: bool = false,
 
     fn get(n: *Near, g: *Game) *const Near {
@@ -92,7 +86,7 @@ const Near = struct {
             n.built = true;
             if (n.movers) n.fill(g, &.{ .unit, .pos, .health, .mover }) else n.fill(g, &.{ .unit, .pos, .health });
             for (n.len..n.len + 8) |i| {
-                n.x[i] = std.math.inf(f32); // never within reach
+                n.x[i] = std.math.inf(f32);
                 n.y[i] = 0;
                 n.radius[i] = 0;
             }
@@ -104,7 +98,7 @@ const Near = struct {
         var q = g.w.query(tags);
         while (q.next()) |r| {
             const u = r.get(.unit);
-            if (u.team == jungle.neutral or !u.alive) continue; // never aimable
+            if (u.team == jungle.neutral or !u.alive) continue;
             const p = r.get(.pos).p;
             n.x[n.len] = p.x;
             n.y[n.len] = p.y;
@@ -115,7 +109,6 @@ const Near = struct {
         }
     }
 
-    /// Visits, in list order, each candidate whose edge is within `reach` of `p`: `c.p.dist(p) - c.radius` per lane, as the scalar test.
     const Within = struct {
         n: *const Near,
         px: V,
@@ -156,11 +149,10 @@ fn minionTarget(g: *Game, near: *const Near, p: Vec2, team: u8, self: Entity) En
         switch (near.kind[c.i]) {
             .hero => {
                 const h = g.w.get(e, .hero).?;
-                // Defend allied heroes: a recent aggressor outranks everything nearby.
                 score += if (h.aggro_until > g.time) -2000 else 1200;
             },
             .tower, .core, .barracks => score += 600,
-            else => score += @as(f32, @floatFromInt((e.index ^ self.index) % 4)) * 40, // spread focus
+            else => score += @as(f32, @floatFromInt((e.index ^ self.index) % 4)) * 40,
         }
         if (score < bs) {
             bs = score;
@@ -180,7 +172,7 @@ pub fn towerSystem(g: *Game) void {
         }
         return;
     }
-    var walkers: Near = .{ .movers = true }; // camps are not the towers' business
+    var walkers: Near = .{ .movers = true };
     var q = g.w.query(&.{ .tower, .attack, .pos, .unit, .stats });
     while (q.next()) |r| {
         const u = r.get(.unit);
@@ -200,7 +192,6 @@ pub fn towerSystem(g: *Game) void {
         const prev = t.target;
         if (!g.aimable(t.target, u.team) or g.w.get(t.target, .pos).?.p.dist(p) > range + g.w.get(t.target, .unit).?.radius) t.target = .none;
 
-        // Dive protection: switch to a hero that just hurt an allied hero under this tower.
         var best: Entity = .none;
         var bs: f32 = std.math.floatMax(f32);
         const near = walkers.get(g);
@@ -214,7 +205,7 @@ pub fn towerSystem(g: *Game) void {
                 if (h.aggro_until > g.time and allyHeroNear(g, p, u.team, range)) {
                     if (!isHero(g, t.target)) t.target = ce;
                 }
-                s += 10000; // heroes last: a 100-metre penalty in the old scale
+                s += 10000;
             }
             if (s < bs) {
                 bs = s;
@@ -241,8 +232,6 @@ fn allyHeroNear(g: *Game, p: Vec2, team: u8, range: f32) bool {
     return false;
 }
 
-// ------------------------------------------------------------------- bots
-
 const think_interval: f32 = 0.2;
 
 pub fn botSystem(g: *Game) void {
@@ -256,33 +245,30 @@ pub fn botSystem(g: *Game) void {
     }
 }
 
-/// One bot decision for `e` now, whoever controls it (RL teacher: the env records what a bot would order).
 pub fn thinkFor(g: *Game, e: Entity, bot: *comp.Bot) void {
     const w = g.w;
     think(g, e, bot, w.get(e, .hero).?, w.get(e, .unit).?, w.get(e, .pos).?.p, w.get(e, .health).?, w.get(e, .stats).?);
 }
 
-/// Distance meaning "nothing found".
 const far: f32 = 1e9;
 
 const Scan = struct {
-    hero: Entity = .none, // weakest reachable enemy hero
+    hero: Entity = .none,
     hero_d: f32 = far,
     enemies: u8 = 0,
     allies: u8 = 1,
-    tower: Entity = .none, // closest enemy tower/core, vulnerable or not
+    tower: Entity = .none,
     tower_d: f32 = far,
-    barracks: Entity = .none, // closest one that can be hit
+    barracks: Entity = .none,
     barracks_d: f32 = far,
     last_hit: Entity = .none,
     minion: Entity = .none,
     minion_d: f32 = far,
-    front: ?Vec2 = null, // furthest-advanced allied minion in our lane
-    tanking: u8 = 0, // allied minions inside that tower's range
+    front: ?Vec2 = null,
+    tanking: u8 = 0,
 };
 
 fn progress(team: u8, p: Vec2, lane: u8) f32 {
-    // Distance travelled along the lane polyline.
     const n = map.lanes[lane].len;
     var acc: f32 = 0;
     var best: f32 = 0;
@@ -371,7 +357,6 @@ fn think(g: *Game, e: Entity, bot: *comp.Bot, h: *comp.Hero, u: *comp.Unit, p: V
     upkeep(g, e, bot, h);
     if (!u.alive) return;
 
-    // Late game: group up mid to close the match out.
     const lane: u8 = if (g.time > 14 * 60) 1 else bot.lane;
     const frac = hp.hp / hp.max;
     const home = map.forTeam(map.fountain, u.team);
@@ -381,7 +366,6 @@ fn think(g: *Game, e: Entity, bot: *comp.Bot, h: *comp.Hero, u: *comp.Unit, p: V
         if (frac < 0.95 or h.mp < st.mp * 0.8) return g.command(e, .{ .move = home });
         bot.retreat = false;
     }
-    // 隙 is thin-shelled: it leaves early, before a stun can pin it.
     if (frac < @as(f32, if (h.kind == .ash) 0.45 else 0.28)) bot.retreat = true;
     if (bot.retreat and frac > 0.85) bot.retreat = false;
     for (h.items, 0..) |it, i| switch (data.item(it).active) {
@@ -400,7 +384,6 @@ fn think(g: *Game, e: Entity, bot: *comp.Bot, h: *comp.Hero, u: *comp.Unit, p: V
         }
         return g.command(e, .{ .move = home });
     }
-    // Shopping trip when rich and the lane is calm.
     if (h.recall > 0) return;
     if (s.enemies == 0 and s.minion_d > 1200 and frac < 0.7 and g.time - hp.last_hit > 3 and wantsShop(bot, h)) return g.command(e, .recall);
 
@@ -413,7 +396,6 @@ fn think(g: *Game, e: Entity, bot: *comp.Bot, h: *comp.Hero, u: *comp.Unit, p: V
         const ehp = g.w.get(s.hero, .health).?;
         const eh = g.w.get(s.hero, .hero).?;
         const ep = g.w.get(s.hero, .pos).?.p;
-        // 隙 loses even brawls (no sustain, no hard crowd control): it only commits when well ahead.
         const nerve: f32 = if (h.kind == .ash) 0.7 else 1;
         const my = power(hp, h) * @as(f32, @floatFromInt(s.allies)) * nerve;
         const their = power(ehp, eh) * @as(f32, @floatFromInt(@max(s.enemies, 1)));
@@ -428,16 +410,13 @@ fn think(g: *Game, e: Entity, bot: *comp.Bot, h: *comp.Hero, u: *comp.Unit, p: V
         }
     }
 
-    // The jungler clears its own half's camps until the late-game push, waiting by the next one to return.
     if (bot.jungle and g.time < 14 * 60) {
         const calm = s.enemies == 0 and g.time - hp.last_hit > 2;
         const prey = jungle.prey(g, e, u.team, p);
         const fighting = if (prey) |m| g.camps[g.w.get(m, .wild).?.camp].foe.eql(e) else false;
-        // Between camps: heal up, or spend the gold.
         if (!fighting and calm and (frac < 0.45 or wantsShop(bot, h))) return g.command(e, .recall);
         if (prey) |m| if (fighting or frac > 0.45) {
             const mp = g.w.get(m, .pos).?.p;
-            // A camp in fog can't be attacked (the order is refused): walk there until it comes into sight.
             if (!g.seen(m, u.team)) return g.command(e, .{ .move = mp });
             if (fighting and (st.mp == 0 or h.mp > st.mp * 0.3)) combo(g, e, h, st, p, m, mp.dist(p), false);
             return g.command(e, .{ .attack = m });
@@ -445,14 +424,12 @@ fn think(g: *Game, e: Entity, bot: *comp.Bot, h: *comp.Hero, u: *comp.Unit, p: V
         return g.command(e, .{ .move = jungle.nextPost(g, u.team) });
     }
 
-    // Objectives: contest nearby Dragon / Baron when healthy and no enemy champion is closer.
     if (frac > 0.65 and s.hero_d > 1100 and tower_safe) for (g.objectives.pits) |pit| {
         if (!pit.entity.isNone() and g.targetable(pit.entity, u.team) and pit.home.dist(p) < 1300) {
             if (h.mp > st.mp * 0.4) farmCast(g, e, h, p, pit.entity);
             return g.command(e, .{ .attack = pit.entity });
         }
     };
-    // Objectives: hit a tower once minions absorb the shots.
     if (!s.tower.isNone() and g.targetable(s.tower, u.team) and s.tower_d < 1300 and tower_safe and s.tanking >= 2 and s.last_hit.isNone())
         return g.command(e, .{ .attack = s.tower });
     if (s.barracks_d < 1400 and tower_safe) return g.command(e, .{ .attack = s.barracks });
@@ -466,7 +443,6 @@ fn think(g: *Game, e: Entity, bot: *comp.Bot, h: *comp.Hero, u: *comp.Unit, p: V
         return g.command(e, .{ .attack = s.minion });
     }
 
-    // Follow the wave, staying a little behind the front; otherwise hold at the lane's frontline tower.
     var goal = frontTower(g, u.team, lane);
     if (s.front) |f| {
         const back = map.forTeam(map.core, u.team).sub(f).norm();
@@ -476,12 +452,10 @@ fn think(g: *Game, e: Entity, bot: *comp.Bot, h: *comp.Hero, u: *comp.Unit, p: V
     g.command(e, .{ .move = goal });
 }
 
-/// Skill points and the shop, the way bots spend them (also used for RL agents, src/rl).
 pub fn upkeep(g: *Game, e: Entity, bot: *comp.Bot, h: *comp.Hero) void {
     const d = data.hero(h.kind);
     for (0..4) |_| {
         if (abilities.canLevel(h, 3)) abilities.levelUp(h, 3);
-        // One point in each basic ability first, then max in order.
         for (d.skill_order) |s| if (h.rank[s] == 0) abilities.levelUp(h, s);
         for (d.skill_order) |s| abilities.levelUp(h, s);
     }
@@ -517,8 +491,6 @@ fn frontTower(g: *Game, team: u8, lane: u8) Vec2 {
     return best;
 }
 
-/// Offensive ability use with simple target leading.
-/// `ult`: the ultimate may go too (heroes); camps get the basic three only.
 fn combo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, target: Entity, dist: f32, ult: bool) void {
     const d = data.hero(h.kind);
     const tpos = g.w.get(target, .pos).?;
@@ -528,7 +500,6 @@ fn combo(g: *Game, e: Entity, h: *comp.Hero, st: *data.Stats, p: Vec2, target: E
         const slot: u8 = @intCast(3 - i);
         const a = &d.abilities[slot];
         if (!abilities.ready(h, slot)) continue;
-        // Keep the ultimate for real fights.
         if (slot == 3 and (!ult or ehp.hp > ehp.max * 0.7)) continue;
         switch (a.kind) {
             .bolt => if (dist < a.range * 0.9) {
@@ -600,7 +571,6 @@ fn buyNext(g: *Game, e: Entity, bot: *comp.Bot, h: *comp.Hero) void {
     const build = data.hero(h.kind).build;
     while (bot.next_item < build.len) {
         const want = build[bot.next_item];
-        // Make room for late-game items by selling potion or starter Doran's item when slots fill.
         if (bot.next_item >= 4) {
             var used: [6]bool = undefined;
             _ = shop.price(h.items, want, &used);
