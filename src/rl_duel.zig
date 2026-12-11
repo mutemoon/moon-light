@@ -17,37 +17,24 @@ const is_ios = plat_mod.is_ios;
 
 pub const Mode = enum { fair_lv6, uni_rand };
 
-const Pair = struct { human: game.data.HeroKind, ai: game.data.HeroKind };
-const cross_pairs = [_]Pair{
-    .{ .human = .shard, .ai = .grit },
-    .{ .human = .grit, .ai = .shard },
-    .{ .human = .glint, .ai = .shard },
-    .{ .human = .shard, .ai = .glint },
-    .{ .human = .glint, .ai = .grit },
-    .{ .human = .grit, .ai = .glint },
-};
+const cross9_heroes = [_]game.data.HeroKind{ .shard, .grit, .glint, .pyre, .plume, .cord, .soot, .storm, .brawl };
 
-fn pairForHero(h: game.data.HeroKind) usize {
-    return switch (h) {
-        .grit => 1,
-        .glint => 2,
-        else => 0,
-    };
+fn heroIdx(h: game.data.HeroKind) usize {
+    for (cross9_heroes, 0..) |ch, i| {
+        if (ch == h) return i;
+    }
+    return 0;
 }
 
 fn heroName(h: game.data.HeroKind) []const u8 {
-    return switch (h) {
-        .shard => "缺",
-        .grit => "砺",
-        .glint => "甄(剑姬)",
-        else => game.data.hero(h).name,
-    };
+    return game.data.hero(h).name;
 }
 
 pub const Duel = struct {
     stream: ?std.Io.net.Stream = null,
     port: u16 = 17777,
-    pair_idx: usize = 0,
+    human_idx: usize = 0,
+    ai_idx: usize = 1,
     mode: Mode = .fair_lv6,
     round: u32 = 0,
     human_wins: u32 = 0,
@@ -66,9 +53,11 @@ pub fn start(a: *App, hero: game.data.HeroKind, port: u16) !void {
     stop(a);
     a.training = null;
     const d = try a.gpa.create(Duel);
+    const hi = heroIdx(hero);
     d.* = .{
         .port = port,
-        .pair_idx = pairForHero(hero),
+        .human_idx = hi,
+        .ai_idx = (hi + 1) % cross9_heroes.len,
     };
     const addr: std.Io.net.IpAddress = .{ .ip4 = .loopback(port) };
     d.stream = addr.connect(a.io, .{ .mode = .stream }) catch null;
@@ -97,10 +86,11 @@ pub fn stop(a: *App) void {
 pub fn resetRound(a: *App, d: *Duel) !void {
     d.round += 1;
     const seed = a.seed ^ (@as(u64, d.round) *% 0x9E3779B97F4A7C15);
-    const pr = cross_pairs[d.pair_idx];
+    const human_h = cross9_heroes[d.human_idx];
+    const ai_h = cross9_heroes[d.ai_idx];
     var roster: game.Roster = @splat(@splat(.{ .control = .none, .hero = .shard }));
-    roster[0][0] = .{ .hero = pr.human, .control = .human };
-    roster[1][0] = .{ .hero = pr.ai, .control = .human };
+    roster[0][0] = .{ .hero = human_h, .control = .human };
+    roster[1][0] = .{ .hero = ai_h, .control = .human };
     try a.newGame(.{ .seed = seed, .roster = roster, .fog = true, .lanes = 0, .side = 0 });
 
     var setup: replay.Setup = .{
@@ -220,13 +210,14 @@ const f_keys = [_]c_int{
     if (is_ios) 290 else c.GLFW_KEY_F1,
     if (is_ios) 291 else c.GLFW_KEY_F2,
     if (is_ios) 292 else c.GLFW_KEY_F3,
+    if (is_ios) 293 else c.GLFW_KEY_F4,
 };
 
 pub fn panel(d: *Duel, a: *App, u: *ui_mod.Ui, pressed: []const bool) void {
     const r: ui_mod.Rect = if (is_ios)
-        .{ .x = 12 + u.safe_left + 188, .y = 12 + u.safe_top, .w = 228, .h = 166 }
+        .{ .x = 12 + u.safe_left + 188, .y = 12 + u.safe_top, .w = 228, .h = 194 }
     else
-        .{ .x = 10, .y = 28, .w = 242, .h = 166 };
+        .{ .x = 10, .y = 28, .w = 242, .h = 194 };
     u.panel(r);
 
     const ms = (d.frameskip * 1000 + 15) / 30;
@@ -242,9 +233,11 @@ pub fn panel(d: *Duel, a: *App, u: *ui_mod.Ui, pressed: []const bool) void {
     const score = std.fmt.bufPrint(&buf, "你 {d} : {d} AI", .{ d.human_wins, d.ai_wins }) catch "";
     u.label(r.x + r.w - 12, r.y + 18, 13, .right, ui_mod.rgba(style.ui.xp, 1), score);
 
-    const pr = cross_pairs[d.pair_idx];
     var m_buf: [64]u8 = undefined;
-    const matchup = std.fmt.bufPrint(&m_buf, "你: {s}  vs  AI: {s}", .{ heroName(pr.human), heroName(pr.ai) }) catch "";
+    const matchup = std.fmt.bufPrint(&m_buf, "你: {s}  vs  AI: {s}", .{
+        heroName(cross9_heroes[d.human_idx]),
+        heroName(cross9_heroes[d.ai_idx]),
+    }) catch "";
     u.label(r.x + 12, r.y + 40, 12, .left, ui_mod.rgba(style.ui.text, 1), matchup);
 
     const status = if (d.round_over)
@@ -258,8 +251,9 @@ pub fn panel(d: *Duel, a: *App, u: *ui_mod.Ui, pressed: []const bool) void {
 
     const rows = [_]struct { key: []const u8, name: []const u8 }{
         .{ .key = "F1", .name = "再来一局" },
-        .{ .key = "F2", .name = "切换对阵 (缺/砺/甄)" },
-        .{ .key = "F3", .name = if (d.mode == .fair_lv6) "切到全随机遭遇战" else "切到6级满血对拼" },
+        .{ .key = "F2", .name = "换我方英雄 (9上单)" },
+        .{ .key = "F3", .name = "换AI英雄 (9上单)" },
+        .{ .key = "F4", .name = if (d.mode == .fair_lv6) "切到全随机遭遇战" else "切到6级满血对拼" },
     };
     for (rows, 0..) |row, i| {
         const b: ui_mod.Rect = .{ .x = r.x + 10, .y = r.y + 78 + @as(f32, @floatFromInt(i)) * 27, .w = r.w - 20, .h = 23 };
@@ -270,7 +264,13 @@ pub fn panel(d: *Duel, a: *App, u: *ui_mod.Ui, pressed: []const bool) void {
         switch (i) {
             0 => resetRound(a, d) catch {},
             1 => {
-                d.pair_idx = (d.pair_idx + 1) % cross_pairs.len;
+                d.human_idx = (d.human_idx + 1) % cross9_heroes.len;
+                if (d.human_idx == d.ai_idx) d.ai_idx = (d.ai_idx + 1) % cross9_heroes.len;
+                resetRound(a, d) catch {};
+            },
+            2 => {
+                d.ai_idx = (d.ai_idx + 1) % cross9_heroes.len;
+                if (d.ai_idx == d.human_idx) d.ai_idx = (d.ai_idx + 1) % cross9_heroes.len;
                 resetRound(a, d) catch {};
             },
             else => {
